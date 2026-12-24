@@ -39,7 +39,7 @@ The plan is one page, `docs/plan.md`: what stands, what comes next, and the risk
 
 ## How the team works
 
-The lead is Opus 5.6 at extra-high effort. It **does the central work itself**: the engine, the picture, the objects, and every decision. It is not a dispatcher.
+The lead is Opus 5.6 at extra-high effort. It **does the central work itself**: the engine, the planets, the picture, the descent, and every decision. It is not a dispatcher.
 
 It brings in helpers when that saves time or adds fresh eyes, and sets the scale itself. Choose each helper's model and effort on purpose; otherwise it inherits the most expensive setting.
 
