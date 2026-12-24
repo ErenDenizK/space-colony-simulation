@@ -413,9 +413,9 @@ function deriveSite(parameters: PlanetParameters, inputs: SiteInputs): SiteFacts
     inputs.rayleighGreen * share;
 
   const { dayHours, nightHours, meanSine } = deriveDaylight(parameters, inputs.yearDays);
-  // Haze and clouds scatter most light forward, so it still arrives from the whole sky.
-  const transmitted = 1 / (1 + 0.16 * opticalDepthAbove) - 0.04 * Math.min(1, opticalDepthAbove);
-  const panelLight = inputs.star ? inputs.starlight * meanSine * clamp(transmitted, 0.01, 1) : 0;
+  const panelLight = inputs.star
+    ? inputs.starlight * meanSine * lightThrough(opticalDepthAbove)
+    : 0;
 
   const swing = inputs.star
     ? clamp(
@@ -455,6 +455,16 @@ function deriveSiteWarmth(parameters: PlanetParameters, inputs: SiteInputs): num
   return parameters.tidallyLocked
     ? 1 + (0.1 + 0.45 * uneven) * (height - 0.25)
     : 1 + (0.1 + 0.15 * uneven) * (height - 0.785);
+}
+
+/**
+ * Share of starlight that reaches a panel under haze or cloud.
+ *
+ * Most light is scattered forward and still arrives from the whole sky, so it
+ * falls much more slowly than the direct beam does.
+ */
+export function lightThrough(opticalDepth: number): number {
+  return clamp(1 / (1 + 0.16 * opticalDepth) - 0.04 * Math.min(1, opticalDepth), 0.01, 1);
 }
 
 interface Daylight {

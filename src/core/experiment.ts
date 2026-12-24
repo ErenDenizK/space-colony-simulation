@@ -1,0 +1,57 @@
+/** Default settings for a run on a given planet. */
+
+import { RULES_VERSION } from './colony/engine.ts';
+import type { ColonyParameters, Experiment } from './colony/types.ts';
+import type { Planet } from './planet/parameters.ts';
+import { RandomStream } from './random.ts';
+
+const COLONY_NAMES: readonly string[] = [
+  'Lantern',
+  'Harbor',
+  'Ember',
+  'Thornfield',
+  'Halden',
+  'Ostra',
+  'Winterlight',
+  'Kestrel',
+  'Longwatch',
+  'Marrow',
+  'Saltmarsh',
+  'Fairlee',
+  'Hollow Hill',
+  'Perch',
+  'Tern',
+  'Undine',
+  'Quiet Point',
+  'Vesper',
+];
+
+/** A colony that suits the planet: larger and better stocked where nobody can help. */
+export function defaultColony(planet: Planet, seed: number): ColonyParameters {
+  const alone = planet.parameters.supplyIntervalYears === 0;
+  const random = new RandomStream(seed, 'colony-name', planet.id);
+  return {
+    name: random.pick(COLONY_NAMES),
+    crew: alone ? 80 : 24,
+    cargoTonnes: alone ? 900 : 260,
+    caution: 0.5,
+    ambition: 0.5,
+    training: 0.7,
+  };
+}
+
+export function createExperiment(
+  planet: Planet,
+  seed: number,
+  changes: Partial<ColonyParameters> = {},
+  years = 100,
+): Experiment {
+  return {
+    version: RULES_VERSION,
+    seed,
+    planet,
+    colony: { ...defaultColony(planet, seed), ...changes },
+    years,
+    interventions: [],
+  };
+}

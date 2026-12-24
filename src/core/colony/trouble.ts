@@ -1,0 +1,154 @@
+/** Damage to structures, and shortages with a beginning, a cause, and an end. */
+
+import {
+  currentHome,
+  living,
+  luck,
+  record,
+  recordDeaths,
+  setStatus,
+  shortageCause,
+  structureName,
+} from './colony.ts';
+import type {
+  ColonyContext,
+  ColonyState,
+  EventCause,
+  ShortageKind,
+  Structure,
+  StructureKind,
+} from './types.ts';
+
+/** Stops a structure until someone repairs it. */
+export function breakStructure(
+  context: ColonyContext,
+  structure: Structure,
+  causes: EventCause[],
+  text: string,
+  weight: 0 | 1 | 2 = 1,
+): number {
+  const event = record(context.state, {
+    kind: 'failure',
+    weight,
+    text,
+    causes,
+    structures: [structure.id],
+  });
+  setStatus(context.state, structure, 'broken');
+  structure.brokenBy = event;
+  structure.repair = 0;
+  if (structure.kind === 'house') breachHouse(context, structure, event);
+  return event;
+}
+
+/** Ends the life of a structure. It stays in the landscape as a ruin. */
+export function ruinStructure(
+  context: ColonyContext,
+  structure: Structure,
+  causes: EventCause[],
+  text: string,
+  kind: 'worn-out' | 'abandoned' | 'impact' = 'worn-out',
+  weight: 0 | 1 | 2 = 1,
+): number {
+  const event = record(context.state, {
+    kind,
+    weight,
+    text,
+    causes,
+    structures: [structure.id],
+  });
+  setStatus(context.state, structure, 'ruined');
+  structure.condition = 0;
+  structure.brokenBy = event;
+  return event;
+}
+
+/** Where the air outside is thin, a cracked wall can kill the people behind it. */
+function breachHouse(context: ColonyContext, house: Structure, event: number): void {
+  const { state, facts } = context;
+  const danger = facts.site.pressureBar < 0.25 ? 0.1 : facts.site.pressureBar > 2 ? 0.05 : 0;
+  if (danger === 0) return;
+  const caught = living(state).filter(
+    (person) =>
+      currentHome(person) === house.id && luck(context, 'breach', person.id).chance(danger),
+  );
+  if (caught.length > 0) {
+    recordDeaths(
+      context,
+      caught,
+      'decompression',
+      [{ event }],
+      `when ${structureName(house)} loses its air`,
+    );
+  }
+}
+
+/** Points to the breakdowns that took structures of these kinds out of service. */
+export function outageCauses(
+  state: ColonyState,
+  kinds: readonly StructureKind[],
+  limit = 3,
+): EventCause[] {
+  const causes: EventCause[] = [];
+  for (let i = state.structures.length - 1; i >= 0 && causes.length < limit; i -= 1) {
+    const structure = state.structures[i];
+    if (!structure || structure.status === 'working' || !kinds.includes(structure.kind)) continue;
+    const change = structure.timeline.at(-1);
+    const recent = state.clock.day - (change?.day ?? 0) < 1100;
+    if (structure.brokenBy !== null && (structure.status === 'broken' || recent)) {
+      causes.push({ event: structure.brokenBy });
+    }
+  }
+  return causes;
+}
+
+export interface ShortageReport {
+  kind: ShortageKind;
+  /** Share of the need that is not met. */
+  depth: number;
+  /** Depth at which the log speaks of a shortage. */
+  threshold: number;
+  begins: string;
+  ends: string;
+  causes: () => EventCause[];
+  /** Used when nothing in particular can be blamed. */
+  otherwise: string;
+}
+
+const CALM_STEPS_TO_END = 4;
+
+/** Opens, deepens, or closes a shortage, and writes the log entry that belongs to it. */
+export function updateShortage(context: ColonyContext, report: ShortageReport): void {
+  const { state } = context;
+  const current = state.shortages[report.kind];
+  const active = report.depth > report.threshold;
+  if (!current) {
+    if (!active) return;
+    const causes = report.causes();
+    const event = record(state, {
+      kind: 'shortage',
+      weight: report.depth > 0.35 ? 2 : 1,
+      text: report.begins,
+      causes: causes.length > 0 ? causes : [{ fact: report.otherwise }],
+    });
+    state.shortages[report.kind] = {
+      startedDay: state.clock.day,
+      event,
+      depth: report.depth,
+      deepest: report.depth,
+      calmSteps: 0,
+    };
+    return;
+  }
+  current.depth = report.depth;
+  current.deepest = Math.max(current.deepest, report.depth);
+  current.calmSteps = active ? 0 : current.calmSteps + 1;
+  if (current.calmSteps < CALM_STEPS_TO_END) return;
+  record(state, {
+    kind: 'shortage-ended',
+    weight: 1,
+    text: report.ends,
+    causes: shortageCause(state, report.kind),
+  });
+  delete state.shortages[report.kind];
+}

@@ -1,0 +1,293 @@
+/** Homes, couples, births, growing up, and choosing a trade. */
+
+import { clamp } from '../../math.ts';
+import { RandomStream, chanceWithin } from '../../random.ts';
+import {
+  ageYears,
+  currentHome,
+  living,
+  luck,
+  record,
+  recentEvents,
+  standing,
+  structuresOf,
+} from '../colony.ts';
+import {
+  FIRST_NAMES_FEMALE,
+  FIRST_NAMES_MALE,
+  HOUSE_CAPACITY,
+  HOUSE_CROWDED,
+  LAST_NAMES,
+} from '../content.ts';
+import { updateShortage } from '../trouble.ts';
+import {
+  DAYS_PER_YEAR,
+  OCCUPATIONS,
+  STEP_DAYS,
+  type ColonyContext,
+  type ColonySystem,
+  type Occupation,
+  type Person,
+} from '../types.ts';
+import { WORKING_AGE } from './labor.ts';
+
+export interface NewPerson {
+  ageYears: number;
+  bornHere: boolean;
+  parents?: readonly [Person, Person];
+  occupation: Occupation | null;
+  skill: number;
+}
+
+export function addPerson(context: ColonyContext, draft: NewPerson): Person {
+  const { state } = context;
+  const id = state.counters.person;
+  state.counters.person += 1;
+  // Traits depend only on the seed and the number, not on the day of arrival.
+  const random = new RandomStream(context.experiment.seed, 'person', id);
+  const female = random.chance(0.5);
+  const familyName =
+    draft.parents?.[random.integer(0, 1)]?.name.split(' ').at(-1) ?? random.pick(LAST_NAMES);
+  const bornDay = Math.round(state.clock.day - draft.ageYears * DAYS_PER_YEAR);
+  const person: Person = {
+    id,
+    name: `${random.pick(female ? FIRST_NAMES_FEMALE : FIRST_NAMES_MALE)} ${familyName}`,
+    female,
+    bornDay,
+    arrivedDay: state.clock.day,
+    bornHere: draft.bornHere,
+    parents: draft.parents ? [draft.parents[0].id, draft.parents[1].id] : null,
+    partner: null,
+    children: [],
+    occupation: draft.occupation,
+    skill: draft.skill,
+    health: 0.95,
+    morale: 0.65,
+    temperament: clamp(random.normal(0, 0.08), -0.2, 0.2),
+    doseMilliSievert: 0,
+    homes: [],
+    end: null,
+  };
+  state.people.push(person);
+  return person;
+}
+
+/** The trade that is shortest of hands compared with its work. */
+export function scarcestTrade(context: ColonyContext): Occupation {
+  const { capacity, demand } = context.state.labor;
+  let scarcest: Occupation = 'builder';
+  let lowest = capacity.builder / Math.max(20, demand.engineer * 0.6);
+  for (const occupation of OCCUPATIONS) {
+    if (occupation === 'builder') continue;
+    const ratio = (capacity[occupation] + 1) / (demand[occupation] + 1);
+    if (ratio < lowest) {
+      lowest = ratio;
+      scarcest = occupation;
+    }
+  }
+  return scarcest;
+}
+
+export function assignHomes(context: ColonyContext): void {
+  const { state } = context;
+  const people = living(state);
+  const houses = structuresOf(state, 'house');
+  const load = new Map<number, number>(houses.map((house) => [house.id, 0]));
+  const homeless: Person[] = [];
+  for (const person of people) {
+    const home = currentHome(person);
+    if (home !== null && load.has(home)) load.set(home, (load.get(home) ?? 0) + 1);
+    else homeless.push(person);
+  }
+  const settle = (person: Person, house: number | null): void => {
+    if (currentHome(person) === house && person.homes.length > 0) return;
+    person.homes.push({ day: state.clock.day, house });
+    if (house !== null) load.set(house, (load.get(house) ?? 0) + 1);
+  };
+  const roomiest = (limit: number): number | null => {
+    // Fill houses in order, so that a small colony lives close together.
+    for (const house of houses) if ((load.get(house.id) ?? 0) < limit) return house.id;
+    return null;
+  };
+  for (const person of homeless) {
+    const partner = person.partner === null ? null : state.people[person.partner];
+    const parent = person.parents ? state.people[person.parents[0]] : null;
+    const age = ageYears(state, person);
+    const family = [partner, age < 20 ? parent : null]
+      .filter((relative) => relative && relative.end === null)
+      .map((relative) => (relative ? currentHome(relative) : null))
+      .find((house) => house !== null && (load.get(house) ?? 99) < HOUSE_CROWDED - 1);
+    settle(person, family ?? roomiest(HOUSE_CAPACITY) ?? roomiest(HOUSE_CROWDED));
+  }
+  // Crowded people move out as soon as a better place is free, one household at a time.
+  if (state.clock.step % 3 === 0) {
+    for (const person of people) {
+      const home = currentHome(person);
+      if (home === null || (load.get(home) ?? 0) <= HOUSE_CAPACITY) continue;
+      if (ageYears(state, person) < 18) continue;
+      const next = roomiest(HOUSE_CAPACITY - 1);
+      if (next === null) break;
+      load.set(home, (load.get(home) ?? 1) - 1);
+      settle(person, next);
+    }
+  }
+}
+
+function areKin(a: Person, b: Person): boolean {
+  if (a.parents?.includes(b.id) || b.parents?.includes(a.id)) return true;
+  return (
+    a.parents !== null && b.parents !== null && a.parents.some((id) => b.parents?.includes(id))
+  );
+}
+
+function matchCouples(context: ColonyContext, people: readonly Person[]): void {
+  const { state } = context;
+  const singles = people.filter((person) => {
+    const age = ageYears(state, person);
+    return person.partner === null && age >= 19 && age < 60;
+  });
+  for (const person of singles) {
+    if (person.partner !== null) continue;
+    const random = luck(context, 'courtship', person.id);
+    if (!random.chance(0.02)) continue;
+    const sameSex = random.chance(0.05);
+    const matches = singles.filter(
+      (other) =>
+        other.id !== person.id &&
+        other.partner === null &&
+        (other.female === person.female) === sameSex &&
+        Math.abs(other.bornDay - person.bornDay) < 11 * DAYS_PER_YEAR &&
+        !areKin(person, other),
+    );
+    if (matches.length === 0) continue;
+    const match = random.pick(matches);
+    person.partner = match.id;
+    match.partner = person.id;
+  }
+}
+
+function runBirths(context: ColonyContext, people: readonly Person[]): void {
+  const { state, facts } = context;
+  const { ambition } = context.experiment.colony;
+  const beds = standing(state, 'house').length * HOUSE_CAPACITY;
+  const room = clamp(1.6 - (1.3 * people.length) / Math.max(1, beds), 0.12, 1);
+  const hunger = state.society.rationing > 0 || state.shortages.food ? 0.35 : 1;
+  const trouble = state.shortages.oxygen || state.shortages.warmth ? 0.4 : 1;
+  // Radiation and strong gravity make pregnancies fail more often.
+  const burden = clamp(
+    1 - facts.site.radiationMilliSievertPerYear / 1500 - Math.max(0, facts.gravity - 12) / 30,
+    0.4,
+    1,
+  );
+  for (const mother of people) {
+    if (!mother.female || mother.partner === null || mother.health < 0.5) continue;
+    const age = ageYears(state, mother);
+    if (age < 20 || age > 43) continue;
+    const father = state.people[mother.partner];
+    if (!father || father.female || father.end) continue;
+    const youngest = mother.children.at(-1);
+    const last = youngest === undefined ? undefined : state.people[youngest];
+    if (last && state.clock.day - last.bornDay < 600) continue;
+    const wish =
+      (0.1 + 0.16 * ambition) * (1.25 - 0.18 * mother.children.length) * (0.4 + mother.morale);
+    const fertile = age < 34 ? 1 : 1 - (age - 34) / 12;
+    const rate = Math.max(0, wish) * fertile * room * hunger * trouble * burden;
+    if (!luck(context, 'birth', mother.id).chance(chanceWithin(rate, STEP_DAYS))) continue;
+    const child = addPerson(context, {
+      ageYears: 0,
+      bornHere: true,
+      parents: [mother, father],
+      occupation: null,
+      skill: 0,
+    });
+    mother.children.push(child.id);
+    father.children.push(child.id);
+    const first = !state.people.some((person) => person.bornHere && person.id !== child.id);
+    record(state, {
+      kind: 'birth',
+      weight: first ? 2 : 0,
+      text: first
+        ? `${child.name} is born, the first child of this world.`
+        : `${child.name} is born.`,
+      causes: [{ fact: `A child of ${mother.name} and ${father.name}.` }],
+      people: [child.id, mother.id, father.id],
+    });
+  }
+}
+
+function growUp(context: ColonyContext, people: readonly Person[]): void {
+  const { state } = context;
+  const schools = structuresOf(state, 'school').length;
+  const teaching = state.labor.coverage.teacher * (schools > 0 ? 1 : 0.55);
+  const years = STEP_DAYS / DAYS_PER_YEAR;
+  for (const person of people) {
+    const age = ageYears(state, person);
+    if (person.occupation === null) {
+      if (age < WORKING_AGE) continue;
+      person.occupation = scarcestTrade(context);
+      person.skill = 0.15 + 0.5 * teaching;
+    } else {
+      // Practice makes a specialist, but only as far as someone can teach the rest.
+      const ceiling = 0.55 + 0.45 * Math.min(1, state.society.technology + 0.4);
+      person.skill += (ceiling - person.skill) * 0.09 * years;
+    }
+  }
+  if (state.clock.step % 9 !== 0) return;
+  retrain(context, people);
+}
+
+/** Moves a few people from a trade with too many hands to one with too few. */
+function retrain(context: ColonyContext, people: readonly Person[]): void {
+  const { state } = context;
+  const target = scarcestTrade(context);
+  const { capacity, demand } = state.labor;
+  if (target === 'builder' || capacity[target] > demand[target] * 0.9) return;
+  const surplus = OCCUPATIONS.filter(
+    (occupation) =>
+      occupation !== target &&
+      (occupation === 'builder'
+        ? capacity.builder > 14
+        : capacity[occupation] > demand[occupation] * 1.15 + 6),
+  );
+  const candidates = people.filter(
+    (person) =>
+      person.occupation !== null &&
+      surplus.includes(person.occupation) &&
+      ageYears(state, person) < 50,
+  );
+  const wanted = Math.min(1 + Math.floor(people.length / 60), candidates.length);
+  for (let i = 0; i < wanted; i += 1) {
+    const person = candidates[candidates.length - 1 - i];
+    if (!person) return;
+    person.occupation = target;
+    person.skill *= 0.6;
+  }
+}
+
+export const populationSystem: ColonySystem = {
+  id: 'population',
+  purpose: 'Gives people homes, partners, children, and a trade.',
+  reads: ['clock', 'structures', 'labor', 'society', 'shortages'],
+  writes: ['people', 'counters', 'shortages', 'log'],
+  step(context) {
+    const { state } = context;
+    if (living(state).length === 0) return;
+    assignHomes(context);
+    const people = living(state);
+    matchCouples(context, people);
+    runBirths(context, people);
+    growUp(context, people);
+
+    const beds = structuresOf(state, 'house').length * HOUSE_CAPACITY;
+    updateShortage(context, {
+      kind: 'housing',
+      depth: clamp(1 - beds / people.length, 0, 1),
+      threshold: 0.18,
+      begins: 'There are not enough homes. Families share rooms.',
+      ends: 'Everyone has a home again.',
+      causes: () =>
+        recentEvents(state, ['abandoned', 'worn-out', 'impact', 'ship-arrived'], 700, 2),
+      otherwise: 'More people live here than the houses were built for.',
+    });
+  },
+};

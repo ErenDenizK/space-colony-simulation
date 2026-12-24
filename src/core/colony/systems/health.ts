@@ -1,0 +1,205 @@
+/** Aging, illness, accidents, and radiation, for every person separately. */
+
+import { clamp, exp } from '../../math.ts';
+import { chanceWithin } from '../../random.ts';
+import {
+  ageYears,
+  living,
+  luck,
+  record,
+  recordDeaths,
+  shortageCause,
+  standing,
+  structuresOf,
+} from '../colony.ts';
+import { HOUSE_CAPACITY } from '../content.ts';
+import {
+  DAYS_PER_YEAR,
+  STEP_DAYS,
+  type ColonyContext,
+  type ColonySystem,
+  type EventCause,
+  type Person,
+} from '../types.ts';
+import { WORKING_AGE } from './labor.ts';
+
+const ILLNESSES: readonly string[] = [
+  'a lung fever',
+  'a stomach fever',
+  'a new flu',
+  'a skin infection',
+  'a mold illness',
+];
+
+/** 0 means no care at all, 1 means a staffed clinic for everyone. */
+export function medicalCare(context: ColonyContext): number {
+  const { state } = context;
+  const clinics = structuresOf(state, 'clinic').length;
+  const people = living(state).length;
+  const room = clamp((clinics * 160) / Math.max(1, people), 0, 1);
+  return clamp((0.35 + 0.65 * room) * state.labor.coverage.medic, 0, 1);
+}
+
+export const healthSystem: ColonySystem = {
+  id: 'health',
+  purpose: 'Decides who falls ill, who recovers, and who dies, and of what.',
+  reads: ['clock', 'structures', 'labor', 'shortages'],
+  writes: ['people', 'society', 'log'],
+  step(context) {
+    const { state, facts, experiment } = context;
+    const people = living(state);
+    if (people.length === 0) return;
+    const care = medicalCare(context);
+    const years = STEP_DAYS / DAYS_PER_YEAR;
+    // Bermed walls stop about four fifths of the dose; people also work outside.
+    const dose = facts.site.radiationMilliSievertPerYear * 0.24 * years;
+    const outsideDanger =
+      1 +
+      (facts.site.pressureBar < 0.3 ? 0.8 : 0) +
+      (facts.site.kind === 'floating' ? 0.8 : 0) +
+      (facts.site.temperatureKelvin < 150 ? 0.5 : 0) +
+      clamp((facts.gravity - 9.8) / 10, 0, 1.2);
+    const fatigue = 1 + 1.5 * (1 - state.labor.coverage.engineer);
+    const outbreak = runOutbreak(context, people, care);
+
+    const accidents: Person[] = [];
+    for (const person of people) {
+      const age = ageYears(state, person);
+      const random = luck(context, 'life', person.id);
+      const fate = random.uniform();
+      const mishap = random.uniform();
+      const infection = random.uniform();
+      const survival = random.uniform();
+
+      person.doseMilliSievert += dose;
+      const best = clamp(
+        1 - Math.max(0, age - 45) * 0.008 - person.doseMilliSievert / 25_000,
+        0.3,
+        1,
+      );
+      person.health += (best - person.health) * (0.06 + 0.08 * care);
+
+      if (outbreak && infection < outbreak.spread) {
+        person.health -= 0.25;
+        const frail = 0.5 + (age > 60 || age < 4 ? 1.5 : 0) + (1 - clamp(person.health, 0, 1));
+        if (survival < outbreak.lethality * frail * (1.25 - care)) {
+          recordDeaths(
+            context,
+            [person],
+            'illness',
+            [{ event: outbreak.event }],
+            `of ${outbreak.name}`,
+          );
+          continue;
+        }
+      }
+
+      // Risk of death doubles about every eight years (Gompertz), and care lowers it.
+      const natural = 0.000062 * exp(0.086 * age) * (1.7 - 0.85 * care);
+      const infant = age < 1 ? 0.004 + 0.035 * (1 - care) : 0;
+      const weakness = person.health < 0.35 ? 0.6 * (0.35 - person.health) : 0;
+      const cancer = age > 28 ? ((person.doseMilliSievert / 1000) * 0.05) / 28 : 0;
+      const yearly = natural + infant + weakness + cancer;
+      if (fate < chanceWithin(yearly, STEP_DAYS)) {
+        const cause = cancer > natural + weakness ? 'cancer' : age > 66 ? 'old age' : 'illness';
+        const why = explainDeath(context, person, cause, care, weakness);
+        const detail =
+          cause === 'cancer'
+            ? 'of cancer'
+            : cause === 'old age'
+              ? 'of old age'
+              : 'after an illness';
+        recordDeaths(context, [person], cause, why, detail);
+        continue;
+      }
+      if (age >= WORKING_AGE && age < 70 && person.occupation) {
+        const risky = ['builder', 'miner', 'engineer'].includes(person.occupation) ? 1.5 : 0.4;
+        const rate = 0.0011 * risky * outsideDanger * fatigue * (1.5 - 0.5 * person.skill);
+        if (mishap < chanceWithin(rate, STEP_DAYS)) accidents.push(person);
+      }
+    }
+    for (const person of accidents) {
+      if (person.end) continue;
+      const causes: EventCause[] = [
+        {
+          fact:
+            experiment.planet.parameters.siteAltitudeKilometers > 0
+              ? 'Work on the platform happens above a very long fall.'
+              : facts.site.pressureBar < 0.3
+                ? 'Every job outside depends on one suit.'
+                : 'Heavy work far from help is dangerous.',
+        },
+      ];
+      if (fatigue > 1.3) causes.unshift({ fact: 'Too few engineers do too much work.' });
+      recordDeaths(context, [person], 'accident', causes, 'in an accident at work');
+    }
+  },
+};
+
+function explainDeath(
+  context: ColonyContext,
+  person: Person,
+  cause: string,
+  care: number,
+  weakness: number,
+): EventCause[] {
+  const { state } = context;
+  if (cause === 'cancer') {
+    return [
+      {
+        fact: `${Math.round(person.doseMilliSievert)} mSv of radiation in ${Math.round((state.clock.day - person.arrivedDay) / DAYS_PER_YEAR)} years here.`,
+      },
+    ];
+  }
+  const causes: EventCause[] = [];
+  if (weakness > 0) causes.push(...shortageCause(state, 'food'), ...shortageCause(state, 'warmth'));
+  if (care < 0.5) causes.push({ fact: 'There was hardly any medical care.' });
+  causes.push({
+    fact: cause === 'old age' ? 'A long life.' : 'Some illnesses cannot be healed here.',
+  });
+  return causes;
+}
+
+function runOutbreak(context: ColonyContext, people: readonly Person[], care: number) {
+  const { state } = context;
+  const { society } = state;
+  if (society.outbreak && state.clock.day >= society.outbreak.endDay) {
+    record(state, {
+      kind: 'outbreak-ended',
+      weight: 0,
+      text: `Nobody new falls ill with ${society.outbreak.name}.`,
+      causes: [{ event: society.outbreak.event }],
+    });
+    society.outbreak = null;
+  }
+  if (society.outbreak) return society.outbreak;
+
+  const beds = standing(state, 'house').length * HOUSE_CAPACITY;
+  const crowding = clamp(people.length / Math.max(1, beds), 0.5, 2);
+  const lastShip = state.log.findLast((event) => event.kind === 'ship-arrived');
+  const fresh = lastShip && state.clock.day - lastShip.day < 60 ? 3 : 1;
+  const rate = 0.045 * Math.sqrt(people.length / 30) * crowding * crowding * fresh;
+  const random = luck(context, 'outbreak');
+  if (people.length < 8 || !random.chance(chanceWithin(rate, STEP_DAYS))) return null;
+
+  const name = random.pick(ILLNESSES);
+  const severity = random.uniform();
+  const causes: EventCause[] = [];
+  if (fresh > 1 && lastShip) causes.push({ event: lastShip.id });
+  if (crowding > 1.1) causes.push({ fact: 'People live too close together.' });
+  causes.push({ fact: 'In closed air, one cough reaches everyone.' });
+  const event = record(state, {
+    kind: 'outbreak',
+    weight: severity > 0.7 ? 2 : 1,
+    text: `${name.charAt(0).toUpperCase()}${name.slice(1)} spreads through the houses.`,
+    causes,
+  });
+  society.outbreak = {
+    event,
+    name,
+    endDay: state.clock.day + random.between(20, 70),
+    spread: clamp(0.1 + 0.25 * severity * crowding, 0, 0.6),
+    lethality: 0.004 + 0.075 * severity * severity * severity * (1.3 - care),
+  };
+  return society.outbreak;
+}

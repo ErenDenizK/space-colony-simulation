@@ -1,0 +1,225 @@
+/** Small helpers that every system shares: stocks, events, people, structures. */
+
+import { RandomStream, type KeyPart } from '../random.ts';
+import { FLOATING_MATERIAL_SHARE, STRUCTURE_TYPES, type StructureType } from './content.ts';
+import {
+  DAYS_PER_YEAR,
+  RESOURCES,
+  type ColonyContext,
+  type ColonyEvent,
+  type ColonyState,
+  type DeathCause,
+  type EventCause,
+  type EventKind,
+  type Person,
+  type ShortageKind,
+  type Stocks,
+  type Structure,
+  type StructureKind,
+  type StructureStatus,
+} from './types.ts';
+
+export function emptyStocks(): Stocks {
+  return { water: 0, oxygen: 0, food: 0, material: 0, parts: 0, electronics: 0 };
+}
+
+/** Random numbers for one purpose, one entity, and the current step. */
+export function luck(context: ColonyContext, purpose: string, ...rest: KeyPart[]): RandomStream {
+  return new RandomStream(context.experiment.seed, purpose, context.state.clock.step, ...rest);
+}
+
+/**
+ * Changes stocks for a stated reason. This is the only way to do it.
+ *
+ * Every kilogram is booked under its reason, so a test can compare the stocks
+ * with the sum of all movements.
+ */
+export function move(state: ColonyState, reason: string, change: Partial<Stocks>): void {
+  const flow = (state.flows[reason] ??= emptyStocks());
+  for (const resource of RESOURCES) {
+    const amount = change[resource];
+    if (amount === undefined || amount === 0) continue;
+    const next = state.stocks[resource] + amount;
+    if (next < -1e-6 || Number.isNaN(next)) {
+      throw new Error(
+        `Not enough ${resource} for "${reason}": ${state.stocks[resource]} + ${amount}`,
+      );
+    }
+    const booked = next < 0 ? -state.stocks[resource] : amount;
+    state.stocks[resource] = Math.max(0, next);
+    flow[resource] += booked;
+  }
+}
+
+export interface EventDraft {
+  kind: EventKind;
+  weight: ColonyEvent['weight'];
+  text: string;
+  causes: EventCause[];
+  people?: number[];
+  structures?: number[];
+}
+
+/** Adds an event to the log and returns its number, for later events to point to. */
+export function record(state: ColonyState, draft: EventDraft): number {
+  if (draft.causes.length === 0) throw new Error(`Event without a cause: ${draft.text}`);
+  const id = state.log.length;
+  const causes: EventCause[] = [];
+  const seen = new Set<string>();
+  for (const cause of draft.causes) {
+    const key = 'event' in cause ? `e${cause.event}` : cause.fact;
+    if (!seen.has(key)) causes.push(cause);
+    seen.add(key);
+  }
+  state.log.push({
+    id,
+    day: state.clock.day,
+    kind: draft.kind,
+    weight: draft.weight,
+    text: draft.text,
+    causes,
+    people: draft.people ?? [],
+    structures: draft.structures ?? [],
+  });
+  return id;
+}
+
+export function living(state: ColonyState): Person[] {
+  return state.people.filter((person) => person.end === null);
+}
+
+export function ageYears(state: ColonyState, person: Person): number {
+  return (state.clock.day - person.bornDay) / DAYS_PER_YEAR;
+}
+
+export function typeOf(structure: Structure): StructureType {
+  return STRUCTURE_TYPES[structure.kind];
+}
+
+export function structureName(structure: Structure): string {
+  return `${typeOf(structure).label} ${structure.number}`;
+}
+
+export function structuresOf(
+  state: ColonyState,
+  kind: StructureKind,
+  status: StructureStatus = 'working',
+): Structure[] {
+  return state.structures.filter(
+    (structure) => structure.kind === kind && structure.status === status,
+  );
+}
+
+/** Structures that work or can still be repaired. */
+export function standing(state: ColonyState, kind: StructureKind): Structure[] {
+  return state.structures.filter(
+    (structure) => structure.kind === kind && structure.status !== 'ruined',
+  );
+}
+
+export function materialFor(context: ColonyContext, kind: StructureKind): number {
+  const share = context.facts.site.kind === 'floating' ? FLOATING_MATERIAL_SHARE : 1;
+  return STRUCTURE_TYPES[kind].material * share;
+}
+
+export function setStatus(state: ColonyState, structure: Structure, status: StructureStatus): void {
+  structure.status = status;
+  structure.timeline.push({ day: state.clock.day, status });
+}
+
+export function addStructure(context: ColonyContext, kind: StructureKind): Structure {
+  const { state } = context;
+  const structure: Structure = {
+    id: state.counters.structure,
+    kind,
+    number: 1 + state.structures.filter((other) => other.kind === kind).length,
+    builtDay: state.clock.day,
+    status: 'working',
+    condition: 1,
+    brokenBy: null,
+    repair: 0,
+    timeline: [{ day: state.clock.day, status: 'working' }],
+  };
+  state.counters.structure += 1;
+  state.structures.push(structure);
+  return structure;
+}
+
+export function currentHome(person: Person): number | null {
+  return person.homes.at(-1)?.house ?? null;
+}
+
+export function shortageCause(state: ColonyState, kind: ShortageKind): EventCause[] {
+  const shortage = state.shortages[kind];
+  return shortage ? [{ event: shortage.event }] : [];
+}
+
+/** Points to the latest events of some kinds, newest first. */
+export function recentEvents(
+  state: ColonyState,
+  kinds: readonly EventKind[],
+  withinDays: number,
+  limit = 2,
+): EventCause[] {
+  const causes: EventCause[] = [];
+  for (let i = state.log.length - 1; i >= 0 && causes.length < limit; i -= 1) {
+    const event = state.log[i];
+    if (!event || state.clock.day - event.day > withinDays) break;
+    if (kinds.includes(event.kind) && event.weight > 0) causes.push({ event: event.id });
+  }
+  return causes;
+}
+
+/** Removes a person from the colony. Everyone who dies has an event that says why. */
+export function endLife(
+  context: ColonyContext,
+  person: Person,
+  kind: 'died' | 'left',
+  cause: DeathCause | null,
+  event: number,
+): void {
+  person.end = { day: context.state.clock.day, kind, cause, event };
+  if (kind === 'died') context.state.society.recentLoss += 1;
+  if (person.partner !== null) {
+    const partner = context.state.people[person.partner];
+    if (partner) partner.partner = null;
+  }
+}
+
+/** Records the death of one or more people from the same cause. */
+export function recordDeaths(
+  context: ColonyContext,
+  people: readonly Person[],
+  cause: DeathCause,
+  causes: EventCause[],
+  detail: string,
+): number {
+  const { state } = context;
+  const first = people[0];
+  if (!first) throw new Error('Nobody died.');
+  const text =
+    people.length === 1
+      ? `${first.name}, ${Math.floor(ageYears(state, first))}, dies ${detail}.`
+      : `${people.length} people die ${detail}.`;
+  const share = people.length / Math.max(1, living(state).length);
+  const event = record(state, {
+    kind: 'death',
+    weight: share > 0.1 && people.length > 1 ? 3 : people.length > 1 ? 2 : 1,
+    text,
+    causes,
+    people: people.map((person) => person.id),
+  });
+  for (const person of people) endLife(context, person, 'died', cause, event);
+  return event;
+}
+
+/** Formats a number of days as months or years, for the log. */
+export function spokenDays(days: number): string {
+  if (days < 50) return `${Math.max(1, Math.round(days))} days`;
+  if (days < 700) return `${Math.round(days / 30.4)} months`;
+  return `${Math.round(days / DAYS_PER_YEAR)} years`;
+}
+
+export function countOf(amount: number, singular: string, plural = `${singular}s`): string {
+  return `${amount} ${amount === 1 ? singular : plural}`;
+}

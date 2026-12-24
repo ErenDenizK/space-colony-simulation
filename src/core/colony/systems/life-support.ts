@@ -1,0 +1,305 @@
+/** Air, water, food, and warmth: what is made, what is used, and who goes without. */
+
+import { clamp } from '../../math.ts';
+import {
+  ageYears,
+  living,
+  luck,
+  move,
+  recentEvents,
+  record,
+  recordDeaths,
+  shortageCause,
+  spokenDays,
+  structuresOf,
+} from '../colony.ts';
+import {
+  FOOD_USE,
+  GREENHOUSE_FEEDS,
+  GREENHOUSE_WATER,
+  OXYGEN_PLANT_OUTPUT,
+  OXYGEN_USE,
+  WATER_LOSS,
+  WATER_PER_OXYGEN,
+  WATER_PLANT_OUTPUT,
+} from '../content.ts';
+import { outageCauses, updateShortage } from '../trouble.ts';
+import {
+  STEP_DAYS,
+  type ColonyContext,
+  type ColonySystem,
+  type DeathCause,
+  type EventCause,
+} from '../types.ts';
+
+/** Days of use that the colony tries to keep in store. */
+export const WATER_TARGET_DAYS = 120;
+export const OXYGEN_TARGET_DAYS = 90;
+export const FOOD_TARGET_DAYS = 500;
+
+export interface DailyNeeds {
+  water: number;
+  oxygen: number;
+  food: number;
+}
+
+export function dailyNeeds(context: ColonyContext): DailyNeeds {
+  const { state, facts } = context;
+  let eaters = 0;
+  for (const person of living(state)) {
+    eaters += ageYears(state, person) < 10 ? 0.6 : 1;
+  }
+  const greenhouses = structuresOf(state, 'greenhouse').length;
+  const rooms = state.structures.filter((structure) => structure.status === 'working').length;
+  // Air leaks faster the larger the difference across the walls is.
+  const leak = 0.35 * rooms * clamp(Math.abs(0.6 - facts.site.pressureBar) / 0.6, 0.1, 2);
+  // Crops give back the oxygen that eating them uses.
+  const fromCrops = Math.min(eaters, greenhouses * GREENHOUSE_FEEDS) * OXYGEN_USE * 0.75;
+  const ration = 1 - 0.3 * state.society.rationing;
+  return {
+    oxygen: Math.max(0.05 * eaters, eaters * OXYGEN_USE - fromCrops) + leak,
+    water: eaters * WATER_LOSS * ration + greenhouses * GREENHOUSE_WATER,
+    food: eaters * FOOD_USE * ration,
+  };
+}
+
+/** Food that the greenhouses make in one day, in kilograms. */
+export function dailyHarvest(context: ColonyContext): number {
+  const { state } = context;
+  const lit = state.power.farming;
+  const care = state.labor.coverage.grower;
+  const knowledge = 1 + 0.35 * state.society.technology;
+  let harvest = 0;
+  for (const greenhouse of structuresOf(state, 'greenhouse')) {
+    harvest += GREENHOUSE_FEEDS * FOOD_USE * (0.6 + 0.4 * greenhouse.condition);
+  }
+  return harvest * lit * (0.25 + 0.75 * care) * knowledge;
+}
+
+function winWater(context: ColonyContext, daily: DailyNeeds): void {
+  const { state } = context;
+  const people = Math.max(1, living(state).length);
+  const target = Math.max(daily.water * WATER_TARGET_DAYS, people * 60);
+  const room = Math.max(0, target - state.stocks.water);
+  let output = 0;
+  for (const plant of structuresOf(state, 'water-plant')) {
+    output += WATER_PLANT_OUTPUT * (0.5 + 0.5 * plant.condition);
+  }
+  output *=
+    (state.power.lifeSupport * (0.2 + 0.8 * state.labor.coverage.miner) * STEP_DAYS) /
+    state.site.waterEffort;
+  const won = Math.min(room + daily.water * STEP_DAYS, output);
+  if (won > 0) {
+    move(state, 'water won', { water: won });
+    state.site.waterTaken += won;
+  }
+}
+
+function makeOxygen(context: ColonyContext, daily: DailyNeeds): void {
+  const { state } = context;
+  const target = daily.oxygen * OXYGEN_TARGET_DAYS + living(state).length * 15;
+  const room = Math.max(0, target - state.stocks.oxygen) + daily.oxygen * STEP_DAYS;
+  let output = 0;
+  for (const plant of structuresOf(state, 'oxygen-plant')) {
+    output += OXYGEN_PLANT_OUTPUT * (0.5 + 0.5 * plant.condition);
+  }
+  output *= state.power.lifeSupport * (0.4 + 0.6 * state.labor.coverage.engineer) * STEP_DAYS;
+  const made = Math.min(room, output, (state.stocks.water * 0.8) / WATER_PER_OXYGEN);
+  if (made > 0) move(state, 'oxygen made', { oxygen: made, water: -made * WATER_PER_OXYGEN });
+}
+
+/** Takes what is needed from a stock and returns the share that was missing. */
+function use(
+  context: ColonyContext,
+  resource: 'water' | 'oxygen' | 'food',
+  reason: string,
+  amount: number,
+): number {
+  const { state } = context;
+  const taken = Math.min(state.stocks[resource], amount);
+  if (taken > 0) move(state, reason, { [resource]: -taken });
+  return amount > 0 ? 1 - taken / amount : 0;
+}
+
+/** People who go without die by chance, in proportion to what is missing. */
+function sufferLack(
+  context: ColonyContext,
+  depth: number,
+  chancePerStep: number,
+  cause: DeathCause,
+  causes: EventCause[],
+  detail: string,
+): void {
+  if (depth <= 0.02 || causes.length === 0) return;
+  const lost = living(context.state).filter((person) => {
+    const frailty = 1.4 - 0.6 * person.health;
+    return luck(context, cause, person.id).chance(depth * chancePerStep * frailty);
+  });
+  if (lost.length > 0) recordDeaths(context, lost, cause, causes, detail);
+}
+
+function feed(context: ColonyContext, missing: number): void {
+  const { state } = context;
+  const starving: number[] = [];
+  for (const person of living(state)) {
+    if (missing > 0.05)
+      person.health -= missing * luck(context, 'hunger', person.id).between(0.05, 0.13);
+    if (person.health <= 0.08 && missing > 0.05) starving.push(person.id);
+  }
+  const lost = living(state).filter((person) => starving.includes(person.id));
+  if (lost.length > 0) {
+    recordDeaths(context, lost, 'hunger', shortageCause(state, 'food'), 'of hunger');
+  }
+}
+
+export const lifeSupportSystem: ColonySystem = {
+  id: 'life-support',
+  purpose: 'Keeps air, water, food, and warmth in balance, person by person.',
+  reads: ['clock', 'environment', 'structures', 'labor', 'power', 'society', 'site'],
+  writes: ['stocks', 'flows', 'site', 'people', 'society', 'shortages', 'log'],
+  step(context) {
+    const { state, facts } = context;
+    if (living(state).length === 0) return;
+    const daily = dailyNeeds(context);
+
+    winWater(context, daily);
+    makeOxygen(context, daily);
+    const harvest = dailyHarvest(context) * STEP_DAYS;
+    // The colony lets beds rest when its stores are full.
+    const wanted = Math.max(0, daily.food * FOOD_TARGET_DAYS - state.stocks.food);
+    const picked = Math.min(harvest, wanted + daily.food * STEP_DAYS);
+    if (picked > 0) move(state, 'food grown', { food: picked });
+
+    const missingOxygen = use(context, 'oxygen', 'oxygen used', daily.oxygen * STEP_DAYS);
+    const missingWater = use(context, 'water', 'water used', daily.water * STEP_DAYS);
+    const missingFood = use(context, 'food', 'food eaten', daily.food * STEP_DAYS);
+
+    const foodDays = state.stocks.food / Math.max(daily.food, 1e-6);
+    reportShortages(context, daily, { missingOxygen, missingWater, missingFood, foodDays });
+
+    sufferLack(
+      context,
+      missingOxygen,
+      0.85,
+      'suffocation',
+      shortageCause(state, 'oxygen'),
+      'when the air runs out',
+    );
+    sufferLack(
+      context,
+      Math.max(0, missingWater - 0.35),
+      0.8,
+      'thirst',
+      shortageCause(state, 'water'),
+      'of thirst',
+    );
+    feed(context, missingFood);
+
+    const outside = facts.site.temperatureKelvin + state.environment.temperatureDrift;
+    const severity = clamp(Math.abs(292 - outside) / 90, 0, 1);
+    const cold = clamp(1 - state.power.lifeSupport - 0.18, 0, 1) * severity;
+    updateShortage(context, {
+      kind: 'warmth',
+      depth: cold,
+      threshold: 0.05,
+      begins:
+        outside < 292 ? 'Frost creeps into the houses.' : 'The houses can no longer be cooled.',
+      ends: outside < 292 ? 'The houses are warm again.' : 'The houses are cool again.',
+      causes: () => shortageCause(state, 'power'),
+      otherwise: 'There is too little power for the houses.',
+    });
+    for (const person of living(state)) {
+      if (cold > 0.05) person.health -= cold * 0.12;
+    }
+    sufferLack(
+      context,
+      cold,
+      0.3,
+      outside < 292 ? 'cold' : 'heat',
+      shortageCause(state, 'warmth'),
+      outside < 292 ? 'of cold' : 'of heat',
+    );
+
+    updateRationing(context, foodDays, harvest / STEP_DAYS, daily.food);
+  },
+};
+
+interface Missing {
+  missingOxygen: number;
+  missingWater: number;
+  missingFood: number;
+  foodDays: number;
+}
+
+function reportShortages(context: ColonyContext, daily: DailyNeeds, missing: Missing): void {
+  const { state } = context;
+  const weakPower = (): EventCause[] =>
+    state.power.lifeSupport < 0.85 ? shortageCause(state, 'power') : [];
+  updateShortage(context, {
+    kind: 'oxygen',
+    depth: missing.missingOxygen,
+    threshold: 0.01,
+    begins: 'The oxygen is running out.',
+    ends: 'There is enough air again.',
+    causes: () => [
+      ...outageCauses(state, ['oxygen-plant']),
+      ...weakPower(),
+      ...(state.stocks.water < daily.water * 3 ? shortageCause(state, 'water') : []),
+    ],
+    otherwise: 'More people breathe here than the oxygen plants can supply.',
+  });
+  updateShortage(context, {
+    kind: 'water',
+    depth: missing.missingWater,
+    threshold: 0.02,
+    begins: 'The water tanks are empty.',
+    ends: 'The tanks fill again.',
+    causes: () => [
+      ...outageCauses(state, ['water-plant']),
+      ...weakPower(),
+      ...(state.site.waterEffort > 1.4 ? recentEvents(state, ['deposit'], 4000, 1) : []),
+    ],
+    otherwise: 'The water plants cannot win as much as the colony uses.',
+  });
+  updateShortage(context, {
+    kind: 'food',
+    depth: missing.missingFood,
+    threshold: 0.03,
+    begins: 'The food stores are empty.',
+    ends: 'There is enough to eat again.',
+    causes: () => [
+      ...outageCauses(state, ['greenhouse']),
+      ...(state.power.farming < 0.8 ? shortageCause(state, 'power') : []),
+      ...(state.labor.coverage.grower < 0.7
+        ? [{ fact: 'Too few hands are left to tend the crops.' }]
+        : []),
+    ],
+    otherwise: 'The greenhouses grow less than the colony eats.',
+  });
+}
+
+function updateRationing(
+  context: ColonyContext,
+  foodDays: number,
+  harvest: number,
+  need: number,
+): void {
+  const { state } = context;
+  const falling = harvest < need * 0.98;
+  const limit = 90 + 120 * state.society.caution;
+  const before = state.society.rationing;
+  const wanted = falling && foodDays < limit ? clamp(1 - foodDays / limit, 0.25, 1) : 0;
+  state.society.rationing = wanted > before ? wanted : Math.max(wanted, before - 0.04);
+  if (before === 0 && state.society.rationing > 0) {
+    record(state, {
+      kind: 'decision',
+      weight: 1,
+      text: 'The council rations food.',
+      causes: [
+        { fact: `The stores last ${spokenDays(foodDays)}, and the harvest does not keep up.` },
+        ...outageCauses(state, ['greenhouse'], 1),
+        ...shortageCause(state, 'power'),
+      ],
+    });
+  }
+}

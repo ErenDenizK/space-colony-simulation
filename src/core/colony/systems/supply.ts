@@ -1,0 +1,217 @@
+/** Ships from outside: what they bring, whom they take home, and when they stop coming. */
+
+import { clamp } from '../../math.ts';
+import { chanceWithin } from '../../random.ts';
+import {
+  countOf,
+  endLife,
+  living,
+  luck,
+  move,
+  record,
+  recentEvents,
+  spokenDays,
+  standing,
+} from '../colony.ts';
+import { FOOD_USE, HOUSE_CAPACITY } from '../content.ts';
+import {
+  DAYS_PER_YEAR,
+  STEP_DAYS,
+  type ColonyContext,
+  type ColonySystem,
+  type EventCause,
+} from '../types.ts';
+import { isDue } from './environment.ts';
+import { yearlyUpkeep } from './industry.ts';
+import { bestGenerator } from './planner.ts';
+import { addPerson, scarcestTrade } from './population.ts';
+
+const REACTOR_KIT_KILOGRAMS = 10_500;
+const PASSENGER_KILOGRAMS = 1_200;
+/** About one landing in twenty fails. Mars has seen worse; near-future ships should do better. */
+const LANDING_LOSS = 0.045;
+
+function scheduleNext(context: ColonyContext): void {
+  const { state, experiment } = context;
+  const interval = experiment.planet.parameters.supplyIntervalYears * DAYS_PER_YEAR;
+  const delay = luck(context, 'ship-delay').between(-0.02, 0.06) * interval;
+  state.supply.nextShipDay = state.clock.day + interval + delay;
+}
+
+function updateSupport(context: ColonyContext): void {
+  const { state } = context;
+  const { supply } = state;
+  if (supply.nextShipDay === null || state.society.leaving !== null) return;
+  const years = STEP_DAYS / DAYS_PER_YEAR;
+  const mood = clamp(0.4 + 0.6 * state.society.morale, 0, 1);
+  supply.support +=
+    (mood - supply.support) * 0.12 * years +
+    0.06 * Math.sqrt(years) * luck(context, 'support').normal();
+  supply.support = clamp(supply.support, 0, 1);
+  const rate = 0.016 + 0.1 * Math.max(0, 0.5 - supply.support);
+  const random = luck(context, 'support-cut');
+  if (!random.chance(chanceWithin(rate, STEP_DAYS))) return;
+  const forGood = random.chance(0.22);
+  const years2 = random.between(3, 11);
+  const causes: EventCause[] = [
+    { fact: random.pick(['A recession at home.', 'A war at home.', 'An election at home.']) },
+    ...recentEvents(state, ['death', 'shortage', 'unrest'], 700, 1),
+  ];
+  record(state, {
+    kind: 'support-changed',
+    weight: forGood ? 3 : 2,
+    text: forGood
+      ? 'The program ends. No more ships will come.'
+      : `The money for ships is cut. The next one will be ${spokenDays(years2 * DAYS_PER_YEAR)} late.`,
+    causes,
+  });
+  supply.nextShipDay = forGood ? null : supply.nextShipDay + years2 * DAYS_PER_YEAR;
+  supply.support = 0.45;
+}
+
+/** Loads what the colony lacks most, and unloads it into the stores. */
+function unload(context: ColonyContext, capacity: number): string {
+  const { state } = context;
+  let left = capacity;
+  const people = living(state).length;
+  const upkeep = yearlyUpkeep(context);
+  const years = Math.max(1, context.experiment.planet.parameters.supplyIntervalYears);
+  const load = (wanted: number): number => {
+    const amount = clamp(wanted, 0, left);
+    left -= amount;
+    return amount;
+  };
+  const electronics = load(
+    Math.max(0, upkeep.electronics * years * 1.8 + 1_200 - state.stocks.electronics),
+  );
+  const food =
+    state.society.rationing > 0 || state.stocks.food < people * FOOD_USE * 120
+      ? load(people * FOOD_USE * 300 * 1.5)
+      : 0;
+  let kits = 0;
+  const local = bestGenerator(context);
+  const shortOfPower = state.power.generation < state.power.demand * 1.15;
+  const reactors = standing(state, 'reactor').length;
+  if (local === null || local === 'reactor' || shortOfPower || reactors > 0) {
+    const wantedKits = clamp(
+      Math.ceil((state.power.demand * 1.3 - state.power.generation) / 140),
+      local === null ? 1 : 0,
+      3,
+    );
+    kits = Math.min(wantedKits, Math.floor(left / REACTOR_KIT_KILOGRAMS));
+    left -= kits * REACTOR_KIT_KILOGRAMS;
+    state.supply.reactorKits += kits;
+  }
+  const parts = load(Math.max(left * 0.75, upkeep.parts * years - state.stocks.parts));
+  const material = load(left);
+  move(state, 'ship cargo', { electronics, food, parts, material });
+  const items = ['spare parts'];
+  if (electronics > 100) items.push('electronics');
+  if (food > 0) items.push('food');
+  if (kits > 0) items.push(kits === 1 ? 'a reactor' : `${kits} reactors`);
+  return items.length === 1
+    ? items.join('')
+    : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`;
+}
+
+function takeLeavers(context: ColonyContext, seats: number, ship: number): number {
+  const { state } = context;
+  const everyone = state.society.leaving !== null;
+  const leavers = living(state)
+    .filter((person) => everyone || (person.morale < 0.33 && person.occupation !== null))
+    .slice(0, everyone ? seats : Math.min(seats, 12));
+  if (leavers.length === 0) return 0;
+  const all = leavers.length === living(state).length;
+  const event = record(state, {
+    kind: 'departure',
+    weight: all ? 3 : leavers.length > 5 ? 2 : 1,
+    text: all
+      ? 'The last people board the ship and leave.'
+      : `${countOf(leavers.length, 'person', 'people')} ${leavers.length === 1 ? 'goes' : 'go'} home.`,
+    causes: [
+      ...(state.society.leaving === null ? [] : [{ event: state.society.leaving }]),
+      { event: ship },
+      ...(everyone ? [] : [{ fact: 'They had lost faith in the place.' }]),
+    ],
+    people: leavers.map((person) => person.id),
+  });
+  for (const person of leavers) endLife(context, person, 'left', null, event);
+  return leavers.length;
+}
+
+function welcome(context: ColonyContext, capacity: number): number {
+  const { state, experiment } = context;
+  if (state.society.leaving !== null) return 0;
+  const beds = standing(state, 'house').length * HOUSE_CAPACITY - living(state).length;
+  const wish = 3 + 14 * experiment.colony.ambition + living(state).length * 0.04;
+  const seats = Math.floor(
+    Math.min(
+      Math.max(0, beds),
+      wish * state.supply.support * 1.3,
+      capacity / PASSENGER_KILOGRAMS / 3,
+    ),
+  );
+  for (let i = 0; i < seats; i += 1) {
+    const random = luck(context, 'passenger', state.counters.person);
+    addPerson(context, {
+      ageYears: random.between(24, 42),
+      bornHere: false,
+      occupation: scarcestTrade(context),
+      skill: random.between(0.5, 0.95),
+    });
+  }
+  return seats;
+}
+
+function receiveShip(context: ColonyContext, ordered: boolean): void {
+  const { state, experiment } = context;
+  const capacity = experiment.planet.parameters.supplyCargoTonnes * 1000;
+  const random = luck(context, 'landing');
+  const waited = state.log.findLast((event) => event.kind === 'support-changed');
+  if (random.chance(LANDING_LOSS)) {
+    record(state, {
+      kind: 'ship-lost',
+      weight: 2,
+      text: 'The supply ship is lost on the way down, with everything on board.',
+      causes: [{ fact: 'About one landing in twenty fails.' }],
+    });
+    return;
+  }
+  const seats = welcome(context, capacity);
+  const cargo = unload(context, capacity - seats * PASSENGER_KILOGRAMS);
+  state.supply.shipsArrived += 1;
+  const event = record(state, {
+    kind: 'ship-arrived',
+    weight: 1,
+    text:
+      seats > 0
+        ? `A ship lands with ${cargo}, and ${countOf(seats, 'newcomer')}.`
+        : `A ship lands with ${cargo}.`,
+    causes: ordered
+      ? [{ fact: 'You sent this ship.' }]
+      : waited && state.clock.day - waited.day < 4500
+        ? [{ event: waited.id }, { fact: 'The delayed ship has come at last.' }]
+        : [{ fact: 'It left when the planets stood right.' }],
+  });
+  takeLeavers(context, Math.max(12, capacity / 1000), event);
+}
+
+export const supplySystem: ColonySystem = {
+  id: 'supply',
+  purpose: 'Brings cargo and people from outside, for as long as someone there cares.',
+  reads: ['clock', 'structures', 'power', 'labor', 'environment', 'site'],
+  writes: ['supply', 'people', 'counters', 'stocks', 'flows', 'society', 'log'],
+  step(context) {
+    const { state, experiment } = context;
+    if (living(state).length === 0) return;
+    updateSupport(context);
+    if (
+      experiment.interventions.some((item) => item.kind === 'send-ship' && isDue(context, item.day))
+    ) {
+      receiveShip(context, true);
+    }
+    if (state.supply.nextShipDay === null || state.clock.day < state.supply.nextShipDay) return;
+    scheduleNext(context);
+    receiveShip(context, false);
+  },
+};

@@ -1,0 +1,210 @@
+/** Founds a colony, runs its systems in a fixed order, and stops when its story ends. */
+
+import { derivePlanet } from '../planet/physics.ts';
+import { addStructure, emptyStocks, living, materialFor, move, record } from './colony.ts';
+import { FOOD_USE, OXYGEN_USE, STRUCTURE_TYPES } from './content.ts';
+import { chronicleSystem } from './systems/chronicle.ts';
+import { constructionSystem } from './systems/construction.ts';
+import { environmentSystem } from './systems/environment.ts';
+import { healthSystem } from './systems/health.ts';
+import { industrySystem } from './systems/industry.ts';
+import { laborSystem } from './systems/labor.ts';
+import { lifeSupportSystem } from './systems/life-support.ts';
+import { liftSystem } from './systems/lift.ts';
+import { maintenanceSystem } from './systems/maintenance.ts';
+import { assessNeeds, bestGenerator, plannerSystem } from './systems/planner.ts';
+import { addPerson, assignHomes, populationSystem } from './systems/population.ts';
+import { powerSystem } from './systems/power.ts';
+import { societySystem } from './systems/society.ts';
+import { supplySystem } from './systems/supply.ts';
+import {
+  DAYS_PER_YEAR,
+  OCCUPATIONS,
+  STEP_DAYS,
+  type ColonyContext,
+  type ColonyState,
+  type ColonySystem,
+  type Experiment,
+  type Occupation,
+} from './types.ts';
+
+/** The rules of this version. Raise it when old experiments no longer replay. */
+export const RULES_VERSION = 1;
+
+/** Every system, in the order in which it runs. A new system is one more line. */
+export const SYSTEMS: readonly ColonySystem[] = [
+  environmentSystem,
+  supplySystem,
+  laborSystem,
+  powerSystem,
+  lifeSupportSystem,
+  liftSystem,
+  industrySystem,
+  maintenanceSystem,
+  constructionSystem,
+  plannerSystem,
+  healthSystem,
+  populationSystem,
+  societySystem,
+  chronicleSystem,
+];
+
+function blankState(experiment: Experiment): ColonyState {
+  const { colony, planet } = experiment;
+  const even = (value: number): Record<Occupation, number> => ({
+    engineer: value,
+    grower: value,
+    medic: value,
+    builder: value,
+    miner: value,
+    teacher: value,
+  });
+  const interval = planet.parameters.supplyIntervalYears;
+  return {
+    clock: { step: 0, day: 0 },
+    environment: { storm: null, dustFactor: 1, temperatureDrift: 0, lightFactor: 1 },
+    site: { waterTaken: 0, waterEffort: 1, depositsOpened: 0 },
+    people: [],
+    structures: [],
+    stocks: emptyStocks(),
+    flows: {},
+    power: { generation: 0, demand: 0, lifeSupport: 1, farming: 1, industry: 1 },
+    labor: { capacity: even(0), demand: even(0), coverage: even(1), spare: 0 },
+    projects: [],
+    society: {
+      morale: 0.65,
+      caution: colony.caution,
+      technology: 0.12 + 0.2 * colony.training,
+      rationing: 0,
+      strike: null,
+      outbreak: null,
+      leaving: null,
+      recentLoss: 0,
+    },
+    supply: {
+      nextShipDay: interval > 0 ? interval * DAYS_PER_YEAR : null,
+      shipsArrived: 0,
+      support: 0.75,
+      reactorKits: 0,
+    },
+    shortages: {},
+    log: [],
+    history: [],
+    counters: { person: 0, structure: 0, project: 0 },
+    outcome: null,
+  };
+}
+
+const FIRST_TRADES: readonly Occupation[] = [
+  'engineer',
+  'grower',
+  'builder',
+  'engineer',
+  'miner',
+  'medic',
+  'builder',
+  'engineer',
+  'grower',
+  'teacher',
+];
+
+/** Lands the first ship: people, a base that robots have prepared, and the rest of the cargo. */
+export function foundColony(experiment: Experiment): ColonyContext {
+  const facts = derivePlanet(experiment.planet.parameters);
+  const state = blankState(experiment);
+  const context: ColonyContext = { experiment, facts, state };
+  const { colony } = experiment;
+
+  for (let i = 0; i < colony.crew; i += 1) {
+    addPerson(context, {
+      ageYears: 25 + ((i * 7919) % 17),
+      bornHere: false,
+      occupation: FIRST_TRADES[i % FIRST_TRADES.length] ?? OCCUPATIONS[0] ?? 'engineer',
+      skill: 0.45 + 0.5 * colony.training,
+    });
+  }
+
+  let cargo = colony.cargoTonnes * 1000;
+  const stock = (change: Parameters<typeof move>[2], share = 1): void => {
+    const mass = Object.values(change).reduce((sum, value) => sum + value, 0) * share;
+    move(state, 'first cargo', change);
+    cargo -= mass;
+  };
+  // Stores first: food, water, and air for the first years, then spares.
+  stock({ food: colony.crew * FOOD_USE * 640 });
+  stock({ water: colony.crew * 130, oxygen: colony.crew * OXYGEN_USE * 70 });
+  stock({
+    parts: 3_000 + colony.crew * 110,
+    electronics: 420 + colony.crew * 26,
+  });
+
+  // A world without a good source of power gets reactors from the first cargo.
+  if (bestGenerator(context) === null || facts.site.panelLight < 60) {
+    const kits = Math.max(1, Math.min(6, Math.round((colony.crew * 11) / 150)));
+    state.supply.reactorKits = kits;
+    cargo -= kits * 8_000;
+  }
+  for (let guard = 0; guard < 400; guard += 1) {
+    const need = assessNeeds(context).find((candidate) => {
+      const type = STRUCTURE_TYPES[candidate.kind];
+      // Robots dug most of the material on site, so only machines count as cargo.
+      return type.parts + type.electronics + materialFor(context, candidate.kind) * 0.08 <= cargo;
+    });
+    if (!need) break;
+    const type = STRUCTURE_TYPES[need.kind];
+    if (need.kind === 'reactor') state.supply.reactorKits -= 1;
+    cargo -= type.parts + type.electronics + materialFor(context, need.kind) * 0.08;
+    addStructure(context, need.kind);
+  }
+  if (cargo > 0) {
+    move(state, 'first cargo', {
+      parts: cargo * 0.55,
+      electronics: cargo * 0.05,
+      material: cargo * 0.4,
+    });
+  }
+  move(state, 'material won', { material: 40_000 });
+
+  assignHomes(context);
+  record(state, {
+    kind: 'landing',
+    weight: 3,
+    text: `${colony.crew} people land and open the doors of ${colony.name}.`,
+    causes: [{ fact: 'Robots had prepared the place for two years.' }],
+    structures: state.structures.map((structure) => structure.id),
+    people: state.people.map((person) => person.id),
+  });
+  return context;
+}
+
+/** Advances the colony by one step. Does nothing once its story is over. */
+export function stepColony(context: ColonyContext): void {
+  const { state, experiment } = context;
+  if (state.outcome) return;
+  state.clock.step += 1;
+  state.clock.day += STEP_DAYS;
+  for (const system of SYSTEMS) {
+    system.step(context);
+    if (state.outcome) return;
+  }
+  if (state.clock.day >= experiment.years * DAYS_PER_YEAR) finishAlive(context);
+}
+
+function finishAlive(context: ColonyContext): void {
+  const { state, experiment } = context;
+  const people = living(state).length;
+  const event = record(state, {
+    kind: 'end',
+    weight: 3,
+    text: `After ${experiment.years} years, ${people} people live in ${experiment.colony.name}.`,
+    causes: [{ fact: 'The experiment ends here. The colony goes on.' }],
+  });
+  state.outcome = { kind: 'alive', day: state.clock.day, event };
+}
+
+/** Runs an experiment from the landing to its end. */
+export function runColony(experiment: Experiment): ColonyContext {
+  const context = foundColony(experiment);
+  while (!context.state.outcome) stepColony(context);
+  return context;
+}

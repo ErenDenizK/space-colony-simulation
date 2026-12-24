@@ -1,0 +1,198 @@
+/** Makes power and shares it out: life first, then food, then industry. */
+
+import { clamp } from '../../math.ts';
+import type { PlanetFacts } from '../../planet/physics.ts';
+import { living, structuresOf } from '../colony.ts';
+import {
+  BATTERY_KILOWATT_HOURS,
+  CROP_LIGHT,
+  LIVING_KILOWATTS,
+  REACTOR_KILOWATTS,
+  SOLAR_AREA,
+  SOLAR_EFFICIENCY,
+  STRUCTURE_TYPES,
+  WATER_PLANT_OUTPUT,
+  OXYGEN_KILOWATT_HOURS,
+  WELL_DEPTH_KILOMETERS,
+  WIND_ROTOR_AREA,
+} from '../content.ts';
+import { outageCauses, updateShortage } from '../trouble.ts';
+import type { ColonyContext, ColonySystem, EventCause, StructureKind } from '../types.ts';
+
+export const GENERATORS: readonly StructureKind[] = [
+  'solar-field',
+  'reactor',
+  'heat-well',
+  'wind-turbine',
+];
+
+/** Mean output of one new generator on this world, in kilowatts. */
+export function generatorOutput(facts: PlanetFacts, kind: StructureKind): number {
+  const site = facts.site;
+  switch (kind) {
+    case 'solar-field':
+      return (site.panelLight * SOLAR_AREA * SOLAR_EFFICIENCY) / 1000;
+    case 'reactor':
+      return REACTOR_KILOWATTS;
+    case 'wind-turbine': {
+      // Gusts carry about 1.9 times the power of a steady wind of the same mean speed.
+      const speed = Math.min(site.windMetersPerSecond, 14);
+      const flow = 0.5 * site.airDensity * speed * speed * speed * 1.9;
+      return Math.min((flow * WIND_ROTOR_AREA * 0.33) / 1000, 260);
+    }
+    case 'heat-well': {
+      if (site.kind === 'floating') return 0;
+      const warmer = facts.geothermalGradient * WELL_DEPTH_KILOMETERS;
+      const hot = site.temperatureKelvin + warmer;
+      // Half of the Carnot limit, with heat drawn in proportion to the difference.
+      const efficiency = 0.5 * (1 - site.temperatureKelvin / hot);
+      return Math.min(220 * (warmer / 100) * efficiency, 260);
+    }
+    default:
+      return 0;
+  }
+}
+
+/** Heating or cooling for one house, in kilowatts. */
+export function houseClimatePower(context: ColonyContext): number {
+  const site = context.facts.site;
+  const outside = site.temperatureKelvin + context.state.environment.temperatureDrift;
+  const difference = Math.abs(292 - outside);
+  const windChill = 0.6 + 0.4 * clamp(site.airDensity, 0, 2);
+  return 0.045 * difference * windChill;
+}
+
+/** Share of a greenhouse's light that the star supplies for free. */
+export function naturalCropLight(context: ColonyContext): number {
+  const { facts, state } = context;
+  if (!facts.star) return 0;
+  const light = facts.site.panelLight * state.environment.lightFactor;
+  return clamp(((light * facts.star.plantLightQuality) / CROP_LIGHT) * 0.65, 0, 0.75);
+}
+
+export interface PowerDemand {
+  lifeSupport: number;
+  farming: number;
+  industry: number;
+}
+
+export function measurePowerDemand(context: ColonyContext): PowerDemand {
+  const { state, facts } = context;
+  const people = living(state).length;
+  const houses = structuresOf(state, 'house').length;
+  const waterPlants = structuresOf(state, 'water-plant').length;
+  const oxygenPlants = structuresOf(state, 'oxygen-plant').length;
+  const waterPower =
+    (waterPlants *
+      WATER_PLANT_OUTPUT *
+      0.6 *
+      facts.waterKilowattHoursPerKilogram *
+      state.site.waterEffort) /
+    24;
+  const oxygenPower = (oxygenPlants * 34 * 0.6 * OXYGEN_KILOWATT_HOURS) / 24;
+  const envelopes = structuresOf(state, 'lifting-envelope').length * 2;
+  let industry = 0;
+  for (const kind of ['foundry', 'workshop', 'electronics-works', 'clinic', 'school'] as const) {
+    industry += structuresOf(state, kind).length * STRUCTURE_TYPES[kind].power;
+  }
+  const lamps = STRUCTURE_TYPES.greenhouse.power * (1 - 0.3 * state.society.technology);
+  return {
+    lifeSupport:
+      people * LIVING_KILOWATTS +
+      houses * houseClimatePower(context) +
+      waterPower +
+      oxygenPower +
+      envelopes,
+    farming:
+      structuresOf(state, 'greenhouse').length * (6 + lamps * (1 - naturalCropLight(context))),
+    industry,
+  };
+}
+
+export interface PowerSupply {
+  solar: number;
+  steady: number;
+  /** Energy that the batteries can carry into the night, in kilowatt-hours. */
+  storage: number;
+}
+
+export function measurePowerSupply(context: ColonyContext): PowerSupply {
+  const { state, facts } = context;
+  const care = 0.75 + 0.25 * state.labor.coverage.engineer;
+  let solar = 0;
+  let steady = 0;
+  for (const kind of GENERATORS) {
+    const output = generatorOutput(facts, kind) * (1 + 0.15 * state.society.technology);
+    for (const generator of structuresOf(state, kind)) {
+      const share = output * (0.65 + 0.35 * generator.condition) * care;
+      if (kind === 'solar-field') solar += share * state.environment.lightFactor;
+      else steady += share;
+    }
+  }
+  let storage = 0;
+  for (const bank of structuresOf(state, 'battery-bank')) {
+    storage += BATTERY_KILOWATT_HOURS * (0.5 + 0.5 * bank.condition);
+  }
+  return { solar, steady, storage };
+}
+
+/** Power that is really usable once the night has been bridged. */
+export function usablePower(context: ColonyContext, supply: PowerSupply, demand: number): number {
+  const { dayHours, nightHours } = context.facts.site;
+  if (nightHours <= 0 || supply.solar <= 0) return supply.solar + supply.steady;
+  const nightShare = nightHours / dayHours;
+  const missingAtNight = Math.max(0, demand - supply.steady);
+  const needed = missingAtNight * nightHours;
+  const bridged = needed > 0 ? clamp(supply.storage / needed, 0, 1) : 1;
+  return supply.steady + supply.solar * (1 - nightShare + nightShare * bridged);
+}
+
+function explainPowerShortage(context: ColonyContext): EventCause[] {
+  const { state, facts } = context;
+  const causes = outageCauses(state, [...GENERATORS, 'battery-bank']);
+  if (state.environment.storm && facts.site.panelLight > 0) {
+    if (structuresOf(state, 'solar-field').length > 0) {
+      causes.unshift({ event: state.environment.storm.event });
+    }
+  }
+  if (state.labor.coverage.engineer < 0.75) {
+    causes.push({ fact: 'There are too few engineers to keep the generators at full output.' });
+  }
+  return causes;
+}
+
+export const powerSystem: ColonySystem = {
+  id: 'power',
+  purpose: 'Compares power made with power needed, and sheds load in a fixed order.',
+  reads: ['environment', 'people', 'structures', 'labor', 'society', 'site'],
+  writes: ['power', 'shortages', 'log'],
+  step(context) {
+    const demand = measurePowerDemand(context);
+    const total = demand.lifeSupport + demand.farming + demand.industry;
+    const supply = measurePowerSupply(context);
+    let available = usablePower(context, supply, total);
+    const generation = available;
+
+    const serve = (need: number): number => {
+      const served = Math.min(need, Math.max(0, available));
+      available -= served;
+      return need > 0 ? served / need : 1;
+    };
+    context.state.power = {
+      generation,
+      demand: total,
+      lifeSupport: serve(demand.lifeSupport),
+      farming: serve(demand.farming),
+      industry: serve(demand.industry),
+    };
+    updateShortage(context, {
+      kind: 'power',
+      depth: total > 0 ? clamp(1 - generation / total, 0, 1) : 0,
+      threshold: 0.12,
+      begins: 'There is not enough power. The colony switches off what it can do without.',
+      ends: 'The power is back.',
+      causes: () => explainPowerShortage(context),
+      otherwise: `The colony needs ${Math.round(total)} kW and can make only ${Math.round(generation)} kW.`,
+    });
+  },
+};

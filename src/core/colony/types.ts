@@ -1,0 +1,368 @@
+/** The state of a colony: plain data that every system reads and writes. */
+
+import type { PlanetFacts } from '../planet/physics.ts';
+import type { Planet } from '../planet/parameters.ts';
+
+/** The simulation advances in steps of this many Earth days. */
+export const STEP_DAYS = 10;
+export const DAYS_PER_YEAR = 365;
+
+export interface ColonyParameters {
+  name: string;
+  /** People on the first ship. */
+  crew: number;
+  /** Mass of the first cargo, in tonnes. */
+  cargoTonnes: number;
+  /** 0 builds for today, 1 keeps large reserves and spare machines. */
+  caution: number;
+  /** 0 is content with its size, 1 wants to grow as fast as it can. */
+  ambition: number;
+  /** How well trained the first crew is, from 0 to 1. */
+  training: number;
+}
+
+/** Something that a visitor does to an experiment on a given day. */
+export interface Intervention {
+  day: number;
+  kind: 'send-ship' | 'start-storm' | 'break-machine';
+}
+
+/** Everything that is needed to repeat a run exactly. */
+export interface Experiment {
+  version: number;
+  seed: number;
+  planet: Planet;
+  colony: ColonyParameters;
+  years: number;
+  interventions: Intervention[];
+}
+
+/** Stocks in kilograms. */
+export interface Stocks {
+  water: number;
+  oxygen: number;
+  food: number;
+  material: number;
+  parts: number;
+  electronics: number;
+}
+export type Resource = keyof Stocks;
+export const RESOURCES: readonly Resource[] = [
+  'water',
+  'oxygen',
+  'food',
+  'material',
+  'parts',
+  'electronics',
+];
+
+export type StructureKind =
+  | 'house'
+  | 'greenhouse'
+  | 'solar-field'
+  | 'reactor'
+  | 'heat-well'
+  | 'wind-turbine'
+  | 'battery-bank'
+  | 'water-plant'
+  | 'oxygen-plant'
+  | 'foundry'
+  | 'workshop'
+  | 'electronics-works'
+  | 'clinic'
+  | 'school'
+  | 'lifting-envelope';
+
+export type StructureStatus = 'working' | 'broken' | 'ruined';
+
+export interface StatusChange {
+  day: number;
+  status: StructureStatus;
+}
+
+export interface Structure {
+  id: number;
+  kind: StructureKind;
+  /** Counts structures of one kind, for names such as "Greenhouse 3". */
+  number: number;
+  builtDay: number;
+  status: StructureStatus;
+  /** 1 is new, 0 is worn out. */
+  condition: number;
+  /** The event that broke it, so that later trouble can point to it. */
+  brokenBy: number | null;
+  /** Share of the repair that is done. */
+  repair: number;
+  /** Every change of status, so that any past day can be drawn. */
+  timeline: StatusChange[];
+}
+
+export type Occupation = 'engineer' | 'grower' | 'medic' | 'builder' | 'miner' | 'teacher';
+export const OCCUPATIONS: readonly Occupation[] = [
+  'engineer',
+  'grower',
+  'medic',
+  'builder',
+  'miner',
+  'teacher',
+];
+
+export type DeathCause =
+  | 'old age'
+  | 'illness'
+  | 'accident'
+  | 'cancer'
+  | 'hunger'
+  | 'thirst'
+  | 'suffocation'
+  | 'cold'
+  | 'heat'
+  | 'decompression'
+  | 'radiation'
+  | 'impact'
+  | 'the fall of the platform';
+
+export interface HomeChange {
+  day: number;
+  /** Null while the person has no home of their own. */
+  house: number | null;
+}
+
+export interface Person {
+  id: number;
+  name: string;
+  female: boolean;
+  bornDay: number;
+  /** Day of landing, or the day of birth for people born here. */
+  arrivedDay: number;
+  bornHere: boolean;
+  parents: readonly [number, number] | null;
+  partner: number | null;
+  children: number[];
+  occupation: Occupation | null;
+  /** 0 is untrained, 1 is a specialist. */
+  skill: number;
+  /** 0 is dying, 1 is well. */
+  health: number;
+  morale: number;
+  /** Lifts or lowers this person's morale for life. */
+  temperament: number;
+  doseMilliSievert: number;
+  homes: HomeChange[];
+  end: { day: number; kind: 'died' | 'left'; cause: DeathCause | null; event: number } | null;
+}
+
+export type EventCause = { event: number } | { fact: string };
+
+export type EventKind =
+  | 'landing'
+  | 'ship-arrived'
+  | 'ship-lost'
+  | 'ship-missed'
+  | 'support-changed'
+  | 'storm'
+  | 'storm-ended'
+  | 'flare'
+  | 'quake'
+  | 'impact'
+  | 'climate'
+  | 'deposit'
+  | 'built'
+  | 'failure'
+  | 'repaired'
+  | 'abandoned'
+  | 'worn-out'
+  | 'shortage'
+  | 'shortage-ended'
+  | 'decision'
+  | 'outbreak'
+  | 'outbreak-ended'
+  | 'birth'
+  | 'death'
+  | 'departure'
+  | 'unrest'
+  | 'knowledge'
+  | 'milestone'
+  | 'intervention'
+  | 'end';
+
+export interface ColonyEvent {
+  id: number;
+  day: number;
+  kind: EventKind;
+  /** 0 is daily life, 1 is notable, 2 is serious, 3 is a turning point. */
+  weight: 0 | 1 | 2 | 3;
+  text: string;
+  /** Why it happened. Never empty. */
+  causes: EventCause[];
+  people: number[];
+  structures: number[];
+}
+
+export type ShortageKind =
+  'power' | 'oxygen' | 'water' | 'food' | 'warmth' | 'housing' | 'parts' | 'electronics' | 'lift';
+
+export interface Shortage {
+  startedDay: number;
+  event: number;
+  /** Share of the need that is not met, from 0 to 1. */
+  depth: number;
+  deepest: number;
+  /** Steps in a row without a shortage. A few of them end it. */
+  calmSteps: number;
+}
+
+export interface Storm {
+  event: number;
+  endDay: number;
+  opticalDepth: number;
+}
+
+export interface EnvironmentState {
+  storm: Storm | null;
+  /** Slow change of the dust load over decades. 1 is normal. */
+  dustFactor: number;
+  /** Slow drift of the temperature, in kelvin. */
+  temperatureDrift: number;
+  /** Share of calm-weather starlight that reaches the panels now. */
+  lightFactor: number;
+}
+
+export interface SiteState {
+  /** Water that has been taken from the nearby deposit, in kilograms. */
+  waterTaken: number;
+  /** Multiplies the effort of winning water. Grows as the deposit thins out. */
+  waterEffort: number;
+  /** How many times the colony had to open a new deposit. */
+  depositsOpened: number;
+}
+
+export interface PowerState {
+  generation: number;
+  demand: number;
+  /** Share of each group's demand that is met. */
+  lifeSupport: number;
+  farming: number;
+  industry: number;
+}
+
+export interface LaborState {
+  /** Person-days of skilled work available per step, by occupation. */
+  capacity: Record<Occupation, number>;
+  demand: Record<Occupation, number>;
+  /** Share of the demand that is met. */
+  coverage: Record<Occupation, number>;
+  /** Person-days per step that are left for building. */
+  spare: number;
+}
+
+export interface Project {
+  id: number;
+  kind: StructureKind;
+  startedDay: number;
+  laborDone: number;
+  decision: number;
+}
+
+export interface Outbreak {
+  event: number;
+  name: string;
+  endDay: number;
+  /** Chance per step that a healthy person falls ill. */
+  spread: number;
+  /** Chance that an untreated case kills. */
+  lethality: number;
+}
+
+export interface SocietyState {
+  morale: number;
+  /** Current caution. Disasters raise it, and quiet years wear it down. */
+  caution: number;
+  technology: number;
+  rationing: number;
+  strike: { event: number; endDay: number } | null;
+  outbreak: Outbreak | null;
+  /** The event that made people decide to leave for good. */
+  leaving: number | null;
+  recentLoss: number;
+}
+
+export interface SupplyState {
+  /** Day of the next ship, or null when none will come. */
+  nextShipDay: number | null;
+  shipsArrived: number;
+  /** Willingness at home to keep sending ships, from 0 to 1. */
+  support: number;
+  /** Reactors that were delivered but are not built yet. */
+  reactorKits: number;
+}
+
+/** One line of the colony's statistics, taken every hundred days. */
+export interface Sample {
+  day: number;
+  population: number;
+  powerGeneration: number;
+  powerDemand: number;
+  foodDays: number;
+  waterDays: number;
+  oxygenDays: number;
+  partsKilograms: number;
+  electronicsKilograms: number;
+  morale: number;
+  caution: number;
+  technology: number;
+  structures: number;
+}
+
+export type OutcomeKind = 'alive' | 'died-out' | 'abandoned';
+
+export interface Outcome {
+  kind: OutcomeKind;
+  day: number;
+  event: number;
+}
+
+export interface ColonyState {
+  clock: { step: number; day: number };
+  environment: EnvironmentState;
+  site: SiteState;
+  people: Person[];
+  structures: Structure[];
+  stocks: Stocks;
+  /** Kilograms moved so far, by reason. Stocks always equal the sum of these. */
+  flows: Record<string, Stocks>;
+  power: PowerState;
+  labor: LaborState;
+  projects: Project[];
+  society: SocietyState;
+  supply: SupplyState;
+  shortages: Partial<Record<ShortageKind, Shortage>>;
+  log: ColonyEvent[];
+  history: Sample[];
+  counters: { person: number; structure: number; project: number };
+  outcome: Outcome | null;
+}
+
+/** What a system receives. The experiment and the facts never change during a run. */
+export interface ColonyContext {
+  experiment: Experiment;
+  facts: PlanetFacts;
+  state: ColonyState;
+}
+
+export type StatePart = keyof ColonyState;
+
+/**
+ * One part of colony life.
+ *
+ * `writes` is a promise that `test/core/contract.test.ts` checks. A new system
+ * needs its own file and one line in `SYSTEMS` in `engine.ts`.
+ */
+export interface ColonySystem {
+  id: string;
+  /** What the system is responsible for, in one sentence. */
+  purpose: string;
+  reads: readonly StatePart[];
+  writes: readonly StatePart[];
+  step(context: ColonyContext): void;
+}

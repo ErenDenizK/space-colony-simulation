@@ -1,0 +1,298 @@
+/**
+ * The council: compares what the colony has with what it will need, and starts
+ * the building that matters most.
+ *
+ * It knows nothing about particular planets. It compares costs and yields on
+ * this world, so one planet ends up with solar fields and another with wells.
+ */
+
+import { clamp } from '../../math.ts';
+import { living, materialFor, move, record, shortageCause, standing } from '../colony.ts';
+import {
+  BATTERY_KILOWATT_HOURS,
+  FOOD_USE,
+  GREENHOUSE_FEEDS,
+  HOUSE_CAPACITY,
+  OXYGEN_PLANT_OUTPUT,
+  STRUCTURE_TYPES,
+  WATER_PLANT_OUTPUT,
+} from '../content.ts';
+import type { ColonyContext, ColonySystem, EventCause, StructureKind } from '../types.ts';
+import { yearlyUpkeep } from './industry.ts';
+import { dailyNeeds } from './life-support.ts';
+import { envelopesNeeded } from './lift.ts';
+import { GENERATORS, generatorOutput, measurePowerDemand } from './power.ts';
+
+export interface Need {
+  kind: StructureKind;
+  have: number;
+  want: number;
+  /** Larger comes first. */
+  urgency: number;
+  reason: string;
+  causes: EventCause[];
+}
+
+function countOwned(context: ColonyContext, kind: StructureKind): number {
+  const { state } = context;
+  return (
+    standing(state, kind).length + state.projects.filter((project) => project.kind === kind).length
+  );
+}
+
+/** Labor, parts, and years of service for one kilowatt. Lower is better. */
+function costPerKilowatt(context: ColonyContext, kind: StructureKind): number {
+  const { facts, state } = context;
+  const output = generatorOutput(facts, kind);
+  if (output < 3) return Infinity;
+  const price = (item: StructureKind): number => {
+    const type = STRUCTURE_TYPES[item];
+    const scarce = state.stocks.electronics < 1_200 ? 3 : 1;
+    const effort =
+      type.labor / 400 +
+      type.parts / 4_000 +
+      (scarce * type.electronics) / 180 +
+      materialFor(context, item) / 20_000;
+    return effort * (24 / type.lifetimeYears);
+  };
+  let cost = price(kind);
+  if (kind === 'solar-field') {
+    const nightEnergy = output * facts.site.nightHours * 0.8;
+    cost += (nightEnergy / BATTERY_KILOWATT_HOURS) * price('battery-bank');
+  }
+  if (kind === 'reactor') {
+    if (state.supply.reactorKits <= 0) return Infinity;
+    cost *= 0.35;
+  }
+  return cost / output;
+}
+
+/** The generator that serves this world best, or null when nothing works here. */
+export function bestGenerator(context: ColonyContext): StructureKind | null {
+  let best: StructureKind | null = null;
+  let lowest = Infinity;
+  for (const kind of GENERATORS) {
+    const cost = costPerKilowatt(context, kind);
+    if (cost < lowest) {
+      lowest = cost;
+      best = kind;
+    }
+  }
+  return best;
+}
+
+export function assessNeeds(context: ColonyContext): Need[] {
+  const { state, facts } = context;
+  const { colony } = context.experiment;
+  const needs: Need[] = [];
+  const people = living(state).length;
+  const margin = 1.08 + 0.55 * state.society.caution;
+  const shipSoon =
+    state.supply.nextShipDay !== null && state.supply.nextShipDay - state.clock.day < 500;
+  const expected =
+    people * (1.03 + 0.1 * colony.ambition) + (shipSoon ? 2 + 8 * colony.ambition : 0);
+  const growth = expected / Math.max(1, people);
+
+  const add = (
+    kind: StructureKind,
+    want: number,
+    weight: number,
+    reason: string,
+    causes: EventCause[] = [],
+  ): void => {
+    const have = countOwned(context, kind);
+    if (want > have) {
+      needs.push({ kind, have, want, urgency: (weight * (want - have)) / want, reason, causes });
+    }
+  };
+
+  const daily = dailyNeeds(context);
+  add(
+    'oxygen-plant',
+    Math.ceil((daily.oxygen * growth * margin) / (OXYGEN_PLANT_OUTPUT * 0.8)) +
+      (state.society.caution > 0.35 ? 1 : 0),
+    6,
+    `The colony breathes and leaks ${Math.round(daily.oxygen)} kg of oxygen a day.`,
+    shortageCause(state, 'oxygen'),
+  );
+  const waterUse = daily.water + daily.oxygen * 1.125;
+  add(
+    'water-plant',
+    Math.ceil((waterUse * growth * margin * state.site.waterEffort) / (WATER_PLANT_OUTPUT * 0.75)) +
+      (state.society.caution > 0.5 ? 1 : 0),
+    5.5,
+    `The colony uses ${Math.round(waterUse)} kg of water a day.`,
+    shortageCause(state, 'water'),
+  );
+  const knowledge = 1 + 0.35 * state.society.technology;
+  const foodNeed = people * FOOD_USE * growth * margin;
+  add(
+    'greenhouse',
+    Math.ceil(foodNeed / (GREENHOUSE_FEEDS * FOOD_USE * 0.82 * knowledge)),
+    4,
+    `${Math.round(expected)} people will need ${Math.round(foodNeed)} kg of food a day.`,
+    shortageCause(state, 'food'),
+  );
+
+  addPowerNeeds(context, margin, growth, add);
+
+  add(
+    'house',
+    Math.ceil((expected * (1.02 + 0.12 * colony.ambition)) / HOUSE_CAPACITY),
+    2.4,
+    `There is room for ${standing(state, 'house').length * HOUSE_CAPACITY} people, and ${Math.round(expected)} are expected.`,
+  );
+  if (facts.site.kind === 'floating') {
+    add(
+      'lifting-envelope',
+      envelopesNeeded(context, 1.12 + 0.2 * state.society.caution),
+      7,
+      'Everything the colony builds has to be carried by the air.',
+      shortageCause(state, 'lift'),
+    );
+  }
+
+  const upkeep = yearlyUpkeep(context);
+  add('foundry', 1 + Math.floor(people / 90), 2, 'Building needs material from here.');
+  add(
+    'workshop',
+    Math.max(1, Math.ceil((upkeep.parts * 1.35 + people * 25) / 6_200)),
+    2.6,
+    `Upkeep uses ${Math.round(upkeep.parts)} kg of parts a year.`,
+    shortageCause(state, 'parts'),
+  );
+  add('clinic', people >= 12 ? 1 + Math.floor(people / 160) : 0, 1.6, 'The sick need a place.');
+  add(
+    'school',
+    people >= 26 ? 1 + Math.floor(people / 220) : 0,
+    1.1,
+    'Children are growing up here.',
+  );
+  if (people >= 85 && state.society.technology > 0.42) {
+    add(
+      'electronics-works',
+      Math.max(1, Math.ceil((upkeep.electronics * 1.3) / 290)),
+      2.2,
+      'Every lamp and pump depends on electronics that nobody here can make.',
+      shortageCause(state, 'electronics'),
+    );
+  }
+  return needs.sort((a, b) => b.urgency - a.urgency);
+}
+
+type AddNeed = (
+  kind: StructureKind,
+  want: number,
+  weight: number,
+  reason: string,
+  causes?: EventCause[],
+) => void;
+
+function addPowerNeeds(context: ColonyContext, margin: number, growth: number, add: AddNeed): void {
+  const { state, facts } = context;
+  const demand = measurePowerDemand(context);
+  const planned = state.projects.reduce(
+    (sum, project) => sum + STRUCTURE_TYPES[project.kind].power,
+    0,
+  );
+  const wanted =
+    (demand.lifeSupport + demand.farming + demand.industry + planned) * growth * margin;
+  let owned = 0;
+  let solar = 0;
+  for (const kind of GENERATORS) {
+    let count = countOwned(context, kind);
+    if (kind === 'reactor') {
+      // Reactors near the end of their fuel no longer count.
+      count = standing(state, 'reactor').filter((reactor) => reactor.condition > 0.14).length;
+      count += state.projects.filter((project) => project.kind === 'reactor').length;
+    }
+    const output = count * generatorOutput(facts, kind) * 0.84;
+    owned += output;
+    if (kind === 'solar-field') solar += output;
+  }
+  const best = bestGenerator(context);
+  if (best && owned < wanted) {
+    const more = Math.ceil((wanted - owned) / (generatorOutput(facts, best) * 0.84));
+    const have = countOwned(context, best);
+    add(
+      best,
+      have + more,
+      (4.8 * (have + more) * clamp(1 - owned / wanted, 0, 1)) / Math.max(more, 1),
+      `The colony will need ${Math.round(wanted)} kW and can count on ${Math.round(owned)} kW.`,
+      shortageCause(state, 'power'),
+    );
+  }
+  if (solar > 0 && facts.site.nightHours > 0) {
+    const steady = owned - solar;
+    const night = Math.max(0, wanted / margin - steady) * facts.site.nightHours;
+    add(
+      'battery-bank',
+      Math.ceil((night * (0.75 + 0.35 * state.society.caution)) / (BATTERY_KILOWATT_HOURS * 0.85)),
+      3.4,
+      `The night lasts ${Math.round(facts.site.nightHours)} hours, and the panels sleep through it.`,
+    );
+  }
+}
+
+/** Kilograms that stay in store for repairs instead of going into new buildings. */
+function repairReserve(context: ColonyContext): { parts: number; electronics: number } {
+  const upkeep = yearlyUpkeep(context);
+  const caution = context.state.society.caution;
+  return {
+    parts: upkeep.parts * (0.3 + 0.9 * caution),
+    electronics: upkeep.electronics * (0.6 + 2.4 * caution),
+  };
+}
+
+export const plannerSystem: ColonySystem = {
+  id: 'planner',
+  purpose: 'Decides what to build next, and says why.',
+  reads: ['clock', 'people', 'structures', 'society', 'supply', 'site', 'labor', 'shortages'],
+  writes: ['projects', 'stocks', 'flows', 'supply', 'counters', 'log'],
+  step(context) {
+    const { state } = context;
+    if (state.clock.step % 3 !== 0) return;
+    if (living(state).length === 0 || state.society.leaving !== null || state.society.strike)
+      return;
+    const slots = Math.min(7, 1 + Math.floor(state.labor.spare / 45));
+    const reserve = repairReserve(context);
+    for (const need of assessNeeds(context)) {
+      if (state.projects.length >= slots) return;
+      const type = STRUCTURE_TYPES[need.kind];
+      const urgent = need.urgency > 2;
+      const material = materialFor(context, need.kind);
+      const keepParts = urgent ? reserve.parts * 0.2 : reserve.parts;
+      const keepElectronics = urgent ? reserve.electronics * 0.2 : reserve.electronics;
+      if (
+        state.stocks.material < material ||
+        state.stocks.parts < type.parts + keepParts ||
+        state.stocks.electronics < type.electronics + keepElectronics
+      ) {
+        // Save up for what matters most instead of spending on something smaller.
+        if (urgent) return;
+        continue;
+      }
+      move(state, 'building', {
+        material: -material,
+        parts: -type.parts,
+        electronics: -type.electronics,
+      });
+      if (need.kind === 'reactor') state.supply.reactorKits -= 1;
+      const first = need.have === 0;
+      const decision = record(state, {
+        kind: 'decision',
+        weight: first || need.urgency > 2.5 ? 1 : 0,
+        text: `The council decides to build ${first ? 'the first' : 'another'} ${type.label.toLowerCase()}.`,
+        causes: [...need.causes, { fact: need.reason }],
+      });
+      state.projects.push({
+        id: state.counters.project,
+        kind: need.kind,
+        startedDay: state.clock.day,
+        laborDone: 0,
+        decision,
+      });
+      state.counters.project += 1;
+    }
+  },
+};

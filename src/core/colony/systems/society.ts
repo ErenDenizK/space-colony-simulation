@@ -1,0 +1,193 @@
+/** Mood, memory, knowledge, unrest, and the decision to leave. */
+
+import { clamp, power } from '../../math.ts';
+import { chanceWithin } from '../../random.ts';
+import { currentHome, living, luck, record, recentEvents, structuresOf } from '../colony.ts';
+import {
+  DAYS_PER_YEAR,
+  STEP_DAYS,
+  type ColonyContext,
+  type ColonySystem,
+  type EventCause,
+  type Person,
+  type ShortageKind,
+} from '../types.ts';
+
+const HARDSHIP: Record<ShortageKind, number> = {
+  power: 0.25,
+  oxygen: 0.9,
+  water: 0.6,
+  food: 0.7,
+  warmth: 0.8,
+  housing: 0.35,
+  parts: 0.1,
+  electronics: 0.1,
+  lift: 0.9,
+};
+
+const KNOWLEDGE_STEPS: readonly { level: number; text: string }[] = [
+  { level: 0.45, text: 'The workshops now copy most machines from the first landing.' },
+  { level: 0.65, text: 'The colony designs its own machines for this world.' },
+  { level: 0.85, text: 'Engineers here know this world better than anyone back home.' },
+];
+
+function hardship(context: ColonyContext): number {
+  let sum = 0;
+  for (const [kind, shortage] of Object.entries(context.state.shortages)) {
+    sum += HARDSHIP[kind as ShortageKind] * clamp(0.25 + shortage.depth, 0, 1);
+  }
+  return sum;
+}
+
+function updateMood(context: ColonyContext, people: readonly Person[]): void {
+  const { state, facts } = context;
+  const { society } = state;
+  const grief = clamp((society.recentLoss / people.length) * 2.2, 0, 0.55);
+  society.recentLoss *= 1 - STEP_DAYS / 420;
+  const load = hardship(context);
+  const dark = facts.star === null ? 0.05 : 0;
+  const alone = context.experiment.planet.parameters.supplyIntervalYears === 0 ? 0.03 : 0;
+  const shared = 0.68 - load * 0.55 - grief - 0.18 * society.rationing - dark - alone;
+  let total = 0;
+  for (const person of people) {
+    const bonds =
+      (person.partner === null ? -0.02 : 0.05) + Math.min(person.children.length, 3) * 0.015;
+    const home = currentHome(person) === null ? -0.12 : 0;
+    const target = clamp(shared + bonds + home + person.temperament, 0, 1);
+    person.morale += (target - person.morale) * 0.09;
+    total += person.morale;
+  }
+  society.morale = total / people.length;
+}
+
+/** Disasters teach caution, and quiet years unlearn it. */
+function updateCaution(context: ColonyContext): void {
+  const { state, experiment } = context;
+  const { society } = state;
+  const base = experiment.colony.caution * 0.75;
+  const years = STEP_DAYS / DAYS_PER_YEAR;
+  society.caution += (base - society.caution) * (years / 11);
+  for (let i = state.log.length - 1; i >= 0; i -= 1) {
+    const event = state.log[i];
+    if (!event || event.day < state.clock.day) break;
+    if (event.kind === 'shortage') society.caution += event.weight * 0.05;
+    if (event.kind === 'death' && event.weight >= 2) society.caution += 0.07;
+  }
+  society.caution = clamp(society.caution, 0, 1);
+}
+
+function updateKnowledge(context: ColonyContext, people: readonly Person[]): void {
+  const { state } = context;
+  const { society } = state;
+  const years = STEP_DAYS / DAYS_PER_YEAR;
+  let experts = 0;
+  for (const person of people) {
+    if (person.occupation === 'engineer' || person.occupation === 'teacher') {
+      experts += person.skill * person.health;
+    }
+  }
+  const schooled = structuresOf(state, 'school').length > 0 ? 1 : 0.6;
+  const before = society.technology;
+  const gain =
+    0.017 * power(experts / 25, 0.45) * schooled * state.labor.coverage.teacher * (1 - before);
+  // What only a few people know is forgotten when they die.
+  const loss = experts < 9 ? 0.012 * (1 - experts / 9) * before : 0;
+  society.technology = clamp(before + (gain - loss) * years, 0, 1);
+  for (const step of KNOWLEDGE_STEPS) {
+    if (before < step.level && society.technology >= step.level) {
+      record(state, {
+        kind: 'knowledge',
+        weight: 1,
+        text: step.text,
+        causes: [
+          { fact: `${Math.round(experts)} engineers and teachers pass on what they learn.` },
+        ],
+      });
+    }
+  }
+}
+
+function grievances(context: ColonyContext): EventCause[] {
+  const { state } = context;
+  const causes: EventCause[] = Object.values(state.shortages)
+    .sort((a, b) => b.depth - a.depth)
+    .slice(0, 2)
+    .map((shortage) => ({ event: shortage.event }));
+  causes.push(...recentEvents(state, ['death'], 400, 1));
+  if (causes.length === 0) causes.push({ fact: 'Years of hard work with little to show for it.' });
+  return causes;
+}
+
+function runUnrest(context: ColonyContext, people: readonly Person[]): void {
+  const { state } = context;
+  const { society } = state;
+  if (society.strike && state.clock.day >= society.strike.endDay) {
+    record(state, {
+      kind: 'unrest',
+      weight: 1,
+      text: 'People go back to work. A new council is elected.',
+      causes: [{ event: society.strike.event }],
+    });
+    society.strike = null;
+    for (const person of people) person.morale = clamp(person.morale + 0.12, 0, 1);
+  }
+  if (society.strike || people.length < 15 || society.morale > 0.36) return;
+  const random = luck(context, 'unrest');
+  if (!random.chance(chanceWithin(1.6 * (0.42 - society.morale) * 5, STEP_DAYS))) return;
+  const event = record(state, {
+    kind: 'unrest',
+    weight: 2,
+    text: 'Half of the colony refuses to work until the council steps down.',
+    causes: grievances(context),
+  });
+  society.strike = { event, endDay: state.clock.day + random.between(20, 60) };
+}
+
+/** Where ships still come, a colony that has lost hope packs up. */
+function considerLeaving(context: ColonyContext, people: readonly Person[]): void {
+  const { state } = context;
+  const { society, supply } = state;
+  if (supply.nextShipDay === null) {
+    society.leaving = null;
+    return;
+  }
+  if (society.leaving !== null) {
+    if (society.morale > 0.6 && Object.keys(state.shortages).length === 0) {
+      record(state, {
+        kind: 'decision',
+        weight: 2,
+        text: 'The colony decides to stay after all.',
+        causes: [{ event: society.leaving }],
+      });
+      society.leaving = null;
+    }
+    return;
+  }
+  const peak = Math.max(...state.history.map((sample) => sample.population), people.length);
+  const collapsed = people.length < peak * 0.35 && society.morale < 0.45;
+  const hopeless = society.morale < 0.24;
+  if (!collapsed && !hopeless) return;
+  if (!luck(context, 'leaving').chance(0.08)) return;
+  society.leaving = record(state, {
+    kind: 'decision',
+    weight: 3,
+    text: 'The colony votes to go home. Everyone will leave on the next ship.',
+    causes: grievances(context),
+  });
+}
+
+export const societySystem: ColonySystem = {
+  id: 'society',
+  purpose: 'Follows mood, caution, and knowledge, and what people do when hope runs out.',
+  reads: ['clock', 'structures', 'labor', 'supply', 'history', 'shortages'],
+  writes: ['society', 'people', 'log'],
+  step(context) {
+    const people = living(context.state);
+    if (people.length === 0) return;
+    updateMood(context, people);
+    updateCaution(context);
+    updateKnowledge(context, people);
+    runUnrest(context, people);
+    considerLeaving(context, people);
+  },
+};
