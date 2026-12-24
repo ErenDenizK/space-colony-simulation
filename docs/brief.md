@@ -72,22 +72,49 @@ Three-dimensional, in the browser. A living miniature from afar, a working place
 
 Experiment controls stay quiet until needed. Show a parameter only if it changes a decision or the picture. Offer a few meaningful choices first and the full set on request.
 
-## Architecture
+## Foundations
 
-- **Core:** deterministic, with units, no rendering code, runs in a worker and headless in tests.
-- **World definitions:** versioned, validated data files; the generator emits the same format.
-- **Experiment definition:** world, colony, seed, duration, and changes over time in one small document; this is what a link stores. Old links keep working or say clearly why they do not.
-- **View:** reads the core's documented output and never changes it. Structures are assembled from parts that fit the world.
+Eren approved these five decisions. They shape the core, so they hold from the first version even where the feature itself comes later.
 
-Settle these formats in stage 1, before anything is built on them.
+1. **The planet can change.** Air, temperature, and water are state, not constants, so a colony can alter its world.
+2. **People are individuals** with a name, an occupation, an age, and health. A very large population is computed as groups, without breaking totals.
+3. **More than one settlement is possible.** The first version has one; trade, migration, and breakaway colonies can follow.
+4. **Experiments accept interventions:** send a ship, start a storm, break a machine. Each is a dated entry in the experiment, so it replays exactly. Nobody can intervene in the shared colony.
+5. **Technology is present-day or near-future.** No teleportation and no artificial gravity except by spinning.
+
+## Built to grow
+
+New worlds, structures, vehicles, illnesses, politics, impacts, and views will keep arriving. The foundation must take them without being rewritten.
+
+**Simulation**
+
+- **Core:** deterministic, with units and no rendering code. It runs in a worker and headless in tests.
+- **Systems** such as power, air, health, and trade are separate modules. Each declares what it reads, writes, and conserves. They run in a fixed order and share state only through that contract.
+- **Content is data.** Worlds, structures, technologies, and event rules are versioned, validated files. The generator emits the same format.
+- **Every event records its causes,** from the first version. A report can then explain why a colony failed.
+- **Experiments are small documents:** world, colony, seed, duration, interventions. A link stores one. Old links keep working or say clearly why they do not.
+- **Random numbers are separated by system,** so a new system does not silently change every old result.
+
+**View**
+
+- It reads the core's documented output and never changes it.
+- **Sky, light, air, ground, and weather are derived from the world's physical values** and then art-directed. A new world does not need a new renderer.
+- **Structures are assembled from a kit** of parts with defined connections, materials, wear, night lighting, and levels of detail.
+- Unknown content appears as a clear, plain stand-in and is reported. It never breaks the scene.
+- Reference frames for fixed worlds, moments, and cameras are captured for every visual change, so quality cannot slip unnoticed.
+- Frame-time and memory budgets are written down, and there are quality levels for weaker machines.
+
+**Proof: the extension drill.** At the end of stages 1 and 3, a fresh agent that did not write the foundation adds one world, one structure, one event, and one new system, using only the documentation. Worlds, structures, and events must need no change to core code. A system must need only its own module and its registration. In stage 3 the additions must also look finished. Whatever gets in the way is fixed before work goes on.
+
+Do not build the later features early. Build the places where they attach, and only as far as the drill requires.
 
 ## Stages
 
 This is a large project. Stop after each stage and wait for Eren.
 
-1. **Exploration.** Three agents, without seeing each other's work, each build one real-time scene for one art direction. A fourth builds the first simulation core and world format, and runs the three starting worlds without graphics. See [art directions](art-directions.md). The lead reviews everything and brings Eren the images, how the worlds differed, and a few questions at most.
+1. **Exploration.** Three agents, without seeing each other's work, each build one real-time scene for one art direction. A fourth builds the first simulation core and world format, and runs the three starting worlds without graphics. It ends with the simulation half of the extension drill. See [art directions](art-directions.md). The lead reviews everything and brings Eren the images, how the worlds differed, and a few questions at most.
 2. **One world, one slice.** One area of the Mars colony in the chosen direction at final quality: day, night, moving closer, one ship landing, and the real core running.
-3. **A second world.** The one least like Mars, at the same quality. This proves the approach is general. If it needs special cases in the core, fix the design before going on.
+3. **A second world.** The one least like Mars, at the same quality. This proves the approach is general. It ends with the full extension drill. If it needs special cases in the core, fix the design before going on.
 4. **The laboratory.** Change parameters, generate a world, fork, repeat over many seeds, compare, and share.
 5. **Growth loop.** One subject per round: worlds, structures, events, weather, orbits, sound, speed. Build, run, look at the image, have a fresh agent review it, fix, and open a pull request.
 
@@ -100,7 +127,8 @@ Stop the loop when two rounds in a row bring no visible gain. Using up the allow
 3. Changing one important parameter changes the outcome in a direction that can be explained.
 4. Someone who sees three worlds without labels can tell them apart by how the settlement is built.
 5. Load time, frame time, and the time for ten simulated years are measured. Without a graphics card in the cloud, the frame-time verdict is left to Eren's computer and the documentation says so.
-6. The documents in `CONTRIBUTING.md` are complete and current.
+6. The extension drill passes for the simulation and the view.
+7. The documents in `CONTRIBUTING.md` are complete and current.
 
 ## Constraints
 
