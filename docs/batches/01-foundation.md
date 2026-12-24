@@ -22,8 +22,18 @@ Presets to begin with: Mars (calibration), Venus at cloud height, TRAPPIST-1e, a
 2. **Planet generator.** Presets from real data, and consistent random planets.
 3. **Picture from parameters.** The chosen light and air, adapting to any planet. Show the presets and several random planets the tuning never saw.
 4. **Descent.** Space to one window and back in one move. Prove it with plain shapes, then with the real look. Record it frame by frame and report jumps, cracks, and flicker. Without a graphics card, claim nothing about real smoothness.
-5. **A few excellent objects, no more.** They must survive a close look. Build **the same house twice**: once in code with three.js, once in Blender driven by a script and exported to glTF. Show both side by side in the same scene and light. If Blender cannot be installed, say so and go on. Finish two or three more objects the better way, then stop: Eren judges them before the set grows.
+5. **Room for good objects.** [Batch 1b](01b-objects.md) designs them at the same time in another session, under `objects/` on its own branch. Do not design final objects or edit that folder. Use plain stand-ins with the right size, place them through one small documented interface, and leave replacing them for later.
 6. **Many runs.** Hundreds of planets, many colonies on each. Find absurd results, trace the cause, fix the rule, and run again. This fills the remaining time and is what makes the simulation good.
+
+## Rounds
+
+Work in rounds until about 10:30 Turkish time (UTC+3). Finishing the list once is only the first round.
+
+- **Round 1:** the whole chain runs, however plain: parameters, planet, colony, picture, descent, report. Push it.
+- **Every later round:** run it as a visitor would, have a fresh reviewer name the weakest part, make that part clearly better, prove it, push it. Move between the simulation, the planets, the light and air, and the descent, so that none falls behind.
+- **Before you decide that you are finished,** compare the result with "What we are building" above. While something there is missing, faked, or ordinary, there is another round to do.
+- Stop earlier only if two rounds in a row brought no visible or measurable gain. Never add features just to fill the time.
+- If the usage limit interrupts you, everything is already pushed. Continue from `docs/plan.md` and the log.
 
 The plan is one page, `docs/plan.md`: what stands, what comes next, and the risks. Repeated parts in fixed sets are enough for now; a richer production system for objects comes later.
 
