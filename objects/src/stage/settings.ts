@@ -1,0 +1,167 @@
+/**
+ * A setting describes light, air, and ground as plain data. The three below are for judging.
+ * Colors are linear-light sRGB triples; intensities are relative, tuned by eye (assumed values).
+ */
+export type Rgb = readonly [number, number, number];
+
+export interface Setting {
+  title: string;
+  /** Direction toward the main light: elevation above the horizon and azimuth from +z toward +x. */
+  sun: {
+    elevationDegrees: number;
+    azimuthDegrees: number;
+    color: Rgb;
+    intensity: number;
+    /** Apparent half-width; decides how soft shadows get with distance. */
+    softnessDegrees: number;
+    /** Brightness of the visible disc; 0 hides it. */
+    disc: number;
+    discDegrees: number;
+  };
+  sky: {
+    zenith: Rgb;
+    horizon: Rgb;
+    /** Light scattered around the sun: a wide warm part and a narrow core. */
+    glow: Rgb;
+    core: Rgb;
+    /** Higher values keep the horizon color in a thinner band. */
+    falloff: number;
+    stars: number;
+    ambient: number;
+  };
+  air: {
+    /** Extinction per meter at the ground, and the height over which it falls by a factor e. */
+    densityPerMeter: number;
+    scaleHeightMeters: number;
+    /** Share of the haze light that comes straight from the sun and can be shadowed. */
+    sunShare: number;
+    /** How strongly lamps light the air. */
+    lampGlow: number;
+  };
+  ground: {
+    light: Rgb;
+    dark: Rgb;
+    /** Fine material that settles on objects. */
+    dust: Rgb;
+    strata: readonly [Rgb, Rgb, Rgb, Rgb];
+    roughness: number;
+  };
+  /** 0: lamps are off or unnoticed. 1: lamps carry the picture. */
+  nightness: number;
+  exposure: number;
+  bloom: number;
+}
+
+const SAND = {
+  light: [0.62, 0.36, 0.2],
+  dark: [0.4, 0.19, 0.1],
+  dust: [0.56, 0.32, 0.185],
+  strata: [
+    [0.5, 0.24, 0.13],
+    [0.66, 0.42, 0.27],
+    [0.33, 0.13, 0.08],
+    [0.74, 0.55, 0.4],
+  ],
+  roughness: 0.95,
+} as const satisfies Setting['ground'];
+
+export const SETTINGS = {
+  day: {
+    title: 'Day',
+    sun: {
+      elevationDegrees: 19,
+      azimuthDegrees: -62,
+      color: [1, 0.83, 0.64],
+      intensity: 5.4,
+      softnessDegrees: 0.9,
+      disc: 14,
+      discDegrees: 0.9,
+    },
+    sky: {
+      zenith: [0.36, 0.37, 0.42],
+      horizon: [1.08, 0.74, 0.5],
+      glow: [1.05, 0.66, 0.38],
+      // Martian dust scatters blue light forward, so the sky next to the sun is pale and cool.
+      core: [0.62, 0.72, 0.8],
+      falloff: 0.55,
+      stars: 0,
+      ambient: 0.85,
+    },
+    air: { densityPerMeter: 0.0021, scaleHeightMeters: 60, sunShare: 0.55, lampGlow: 0.2 },
+    ground: SAND,
+    nightness: 0,
+    exposure: 1.25,
+    bloom: 0.1,
+  },
+  night: {
+    title: 'Night',
+    sun: {
+      elevationDegrees: 36,
+      azimuthDegrees: -74,
+      color: [0.34, 0.6, 1],
+      intensity: 1.05,
+      softnessDegrees: 1.4,
+      disc: 0,
+      discDegrees: 0.6,
+    },
+    sky: {
+      zenith: [0.01, 0.03, 0.075],
+      horizon: [0.05, 0.125, 0.22],
+      glow: [0.05, 0.1, 0.16],
+      core: [0.05, 0.08, 0.12],
+      falloff: 0.6,
+      stars: 0.8,
+      ambient: 1.35,
+    },
+    air: { densityPerMeter: 0.0028, scaleHeightMeters: 55, sunShare: 0.45, lampGlow: 0.9 },
+    ground: SAND,
+    nightness: 1,
+    exposure: 1.7,
+    bloom: 0.34,
+  },
+  starless: {
+    title: 'Starless',
+    sun: {
+      elevationDegrees: 50,
+      azimuthDegrees: -140,
+      color: [0.55, 0.65, 1],
+      intensity: 0.05,
+      softnessDegrees: 6,
+      disc: 0,
+      discDegrees: 0.6,
+    },
+    sky: {
+      zenith: [0.003, 0.004, 0.0068],
+      horizon: [0.0085, 0.0092, 0.0125],
+      glow: [0, 0, 0],
+      core: [0, 0, 0],
+      falloff: 0.5,
+      stars: 1,
+      ambient: 1.6,
+    },
+    air: { densityPerMeter: 0.004, scaleHeightMeters: 30, sunShare: 0.2, lampGlow: 0.45 },
+    ground: {
+      light: [0.34, 0.35, 0.38],
+      dark: [0.13, 0.13, 0.15],
+      dust: [0.42, 0.43, 0.46],
+      strata: [
+        [0.22, 0.22, 0.25],
+        [0.36, 0.36, 0.4],
+        [0.1, 0.1, 0.12],
+        [0.5, 0.52, 0.56],
+      ],
+      roughness: 0.8,
+    },
+    nightness: 1,
+    exposure: 1.6,
+    bloom: 0.4,
+  },
+} as const satisfies Record<string, Setting>;
+
+export const SETTING_IDS: readonly string[] = Object.keys(SETTINGS);
+
+export function findSetting(id: string): Setting {
+  const setting = (SETTINGS as Record<string, Setting>)[id];
+  if (!setting) throw new Error(`Unknown setting "${id}". Known: ${SETTING_IDS.join(', ')}`);
+  return setting;
+}

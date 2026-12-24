@@ -1,0 +1,29 @@
+{
+  "name": "colony-objects",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Objects for the space colony, judged on one real-time stage.",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint . --max-warnings 0 && prettier --check .",
+    "format": "prettier --write .",
+    "test": "vitest run",
+    "shoot": "node tools/shoot.mjs"
+  },
+  "dependencies": {
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "@types/three": "^0.188.0",
+    "eslint": "^10.17.0",
+    "prettier": "^3.10.3",
+    "typescript": "6.0",
+    "typescript-eslint": "^8.77.0",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  }
+}
