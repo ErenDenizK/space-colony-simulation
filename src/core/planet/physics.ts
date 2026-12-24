@@ -1,0 +1,523 @@
+/**
+ * Derives everything about a planet that follows from its parameters.
+ *
+ * The relations are deliberately simple. Each one names its source, and
+ * `docs/model.md` lists how far they miss the real planets. They keep a planet
+ * consistent with itself; they do not predict real climates.
+ */
+
+import { DEGREES, PI, atan2, clamp, cos, exp, power, smoothstep } from '../math.ts';
+import { normalizeAir, type AirMix, type PlanetParameters } from './parameters.ts';
+
+const STEFAN_BOLTZMANN = 5.670374419e-8;
+const GAS_CONSTANT = 8.314462618;
+const EARTH_GRAVITY = 9.80665;
+const EARTH_RADIUS_KM = 6371;
+const EARTH_ESCAPE_KMS = 11.186;
+const SOLAR_CONSTANT = 1361;
+const SOLAR_TEMPERATURE = 5772;
+const BAR = 100_000;
+
+/** Grams per mole. */
+const MOLAR_MASS: AirMix = { co2: 44.01, n2: 28.01, o2: 32.0, h2: 2.016, ch4: 16.04 };
+
+/** Rayleigh scattering per molecule relative to Earth's air. */
+const RAYLEIGH_RELATIVE: AirMix = { co2: 2.4, n2: 1.0, o2: 0.86, h2: 0.23, ch4: 2.1 };
+
+export type GasName = keyof AirMix;
+export const GAS_NAMES: readonly GasName[] = ['co2', 'n2', 'o2', 'h2', 'ch4'];
+
+export type WaterState = 'sea' | 'ice' | 'ground-ice' | 'cloud-droplets' | 'scarce';
+
+/** What a colony stands on or in. It decides which structures make sense. */
+export type SiteKind = 'ground' | 'floating';
+
+export interface StarFacts {
+  luminositySolar: number;
+  radiusSolar: number;
+  temperatureKelvin: number;
+  /** Flares strong enough to disturb a colony, per Earth year. */
+  strongFlaresPerYear: number;
+  /** Share of starlight that plants can use, relative to sunlight. */
+  plantLightQuality: number;
+}
+
+export interface SiteFacts {
+  kind: SiteKind;
+  pressureBar: number;
+  temperatureKelvin: number;
+  /** Difference between the warmest and coldest hour. */
+  temperatureSwingKelvin: number;
+  airDensity: number;
+  /** Optical depth between the settlement and space, in calm weather. */
+  opticalDepthAbove: number;
+  /** Mean starlight on a well-placed panel, day and night averaged. */
+  panelLight: number;
+  /** The longest darkness that stores have to bridge. */
+  nightHours: number;
+  /** Length of one cycle of light and darkness. Zero when there is none. */
+  dayHours: number;
+  radiationMilliSievertPerYear: number;
+  windMetersPerSecond: number;
+}
+
+export interface PlanetFacts {
+  star: StarFacts | null;
+  /** Starlight at the top of the air, in watts per square meter. */
+  starlight: number;
+  /** Starlight relative to what Earth receives. */
+  insolationEarth: number;
+  yearDays: number | null;
+
+  radiusKilometers: number;
+  gravity: number;
+  escapeVelocityKms: number;
+  densityGramsPerCubicCentimeter: number;
+
+  /** The gas that is left after some of it froze, and its pressure. */
+  air: AirMix;
+  surfacePressureBar: number;
+  /** Pressure of each gas that lies frozen on the ground. */
+  frozenBar: AirMix;
+  /** Total of `frozenBar`. More than about 0.0001 whitens the ground. */
+  frostBar: number;
+  meanMolarMass: number;
+
+  albedo: number;
+  equilibriumKelvin: number;
+  surfaceKelvin: number;
+  /** Fall of temperature with height, in kelvin per kilometer. */
+  lapseRate: number;
+  scaleHeightKilometers: number;
+  /** Mass of air above each square centimeter, in grams. */
+  columnGrams: number;
+  /** Vertical optical depth from gas alone at 650, 550, and 450 nm. */
+  rayleighOpticalDepth: readonly [number, number, number];
+
+  water: WaterState;
+  /** Energy to win one kilogram of clean water. */
+  waterKilowattHoursPerKilogram: number;
+  /** Rise of temperature with depth, in kelvin per kilometer. */
+  geothermalGradient: number;
+
+  /** Regional or global dust and haze storms per Earth year. */
+  stormsPerYear: number;
+  stormOpticalDepth: number;
+  quakesPerYear: number;
+  impactsPerYear: number;
+
+  site: SiteFacts;
+}
+
+/** Main-sequence relations, after Eker et al. 2018 and Boyajian et al. 2012, simplified. */
+function deriveStar(parameters: PlanetParameters): StarFacts | null {
+  const mass = parameters.starMassSolar;
+  if (mass < 0.075) return null;
+  const relation = mass < 0.43 ? 0.23 * power(mass, 2.3) : power(mass, 4);
+  const luminositySolar = relation * parameters.calibration.starLuminosity;
+  const radiusSolar = power(mass, 0.8) * parameters.calibration.starRadius;
+  const temperatureKelvin =
+    SOLAR_TEMPERATURE * power(luminositySolar / (radiusSolar * radiusSolar), 0.25);
+  // Small stars stay active for billions of years; stars like the Sun calm down early.
+  const activity = power(clamp(0.6 / mass, 0.3, 8), 1.6);
+  const youth = 1 + 3 * exp(-parameters.systemAgeGigayears / 1.2);
+  const strongFlaresPerYear = 0.12 * activity * youth;
+  return {
+    luminositySolar,
+    radiusSolar,
+    temperatureKelvin,
+    strongFlaresPerYear,
+    plantLightQuality: plantLightShare(temperatureKelvin) / plantLightShare(SOLAR_TEMPERATURE),
+  };
+}
+
+/** Share of a black body's light between 400 and 700 nm. */
+function plantLightShare(temperatureKelvin: number): number {
+  let inside = 0;
+  const steps = 24;
+  for (let i = 0; i < steps; i += 1) {
+    const meters = (400 + (300 * (i + 0.5)) / steps) * 1e-9;
+    const x = 0.014387769 / (meters * temperatureKelvin);
+    inside += 3.741771852e-16 / (power(meters, 5) * (exp(x) - 1)) / steps;
+  }
+  return (inside * 300e-9) / (STEFAN_BOLTZMANN * power(temperatureKelvin, 4));
+}
+
+/** Vapor pressure of a gas over its own ice, in bar. Infinite where it cannot freeze. */
+export function frostPressureBar(gas: GasName, temperatureKelvin: number): number {
+  const t = Math.max(temperatureKelvin, 5);
+  switch (gas) {
+    case 'co2':
+      // James et al. 1992, https://doi.org/10.1002/2016JE005034 quotes the fit.
+      return exp(23.3494 - 3182.48 / t) / 1000;
+    case 'n2':
+      return 0.125 * exp(-815 * (1 / t - 1 / 63.15));
+    case 'o2':
+      return 0.0015 * exp(-1100 * (1 / t - 1 / 54.36));
+    case 'ch4':
+      return 0.117 * exp(-1165 * (1 / t - 1 / 90.69));
+    case 'h2':
+      return 0.0704 * exp(-124 * (1 / t - 1 / 13.8));
+  }
+}
+
+function meanMolarMass(air: AirMix): number {
+  let sum = 0;
+  for (const gas of GAS_NAMES) sum += air[gas] * MOLAR_MASS[gas];
+  return sum;
+}
+
+/**
+ * Infrared optical depth of the air (theoretical).
+ *
+ * The carbon dioxide term is a power law through Mars and Venus. The others
+ * are fitted to Earth, Titan, and Stevenson's hydrogen worlds
+ * (https://www.nature.com/articles/21811), one point each.
+ */
+function infraredDepth(
+  pressures: AirMix,
+  totalBar: number,
+  temperature: number,
+  wet: number,
+): number {
+  const co2 =
+    pressures.co2 > 0 ? 3.6 * power(pressures.co2, 0.8) * power(totalBar / pressures.co2, 0.35) : 0;
+  const vapor = wet * 0.8 * exp((Math.min(temperature, 340) - 288) / 38);
+  const hydrogen = 0.012 * power(pressures.h2, 1.9);
+  const methane = pressures.ch4 > 0 ? 1.6 * power(pressures.ch4, 0.35) * Math.min(1, totalBar) : 0;
+  return co2 + vapor + hydrogen + methane;
+}
+
+function deriveWaterState(
+  parameters: PlanetParameters,
+  surfaceKelvin: number,
+  pressureBar: number,
+): WaterState {
+  if (parameters.siteAltitudeKilometers > 0) return 'cloud-droplets';
+  if (parameters.waterCoverage > 0.12) {
+    if (surfaceKelvin > 268 && surfaceKelvin < 390 && pressureBar > 0.01) return 'sea';
+    if (surfaceKelvin <= 268) return 'ice';
+  }
+  if (parameters.groundIceShare > 0.02 && surfaceKelvin < 300) return 'ground-ice';
+  return 'scarce';
+}
+
+/** Energy to win a kilogram of water: dig, warm, melt, and clean (engineering estimate). */
+function deriveWaterEnergy(water: WaterState, temperature: number, iceShare: number): number {
+  const warming = (Math.max(0, 273 - temperature) * 2.0 + 334) / 3600;
+  switch (water) {
+    case 'sea':
+      return 0.01;
+    case 'ice':
+      return 0.1 + warming * 1.5;
+    case 'ground-ice':
+      return 0.25 + (warming * 1.5) / clamp(iceShare, 0.05, 1) + 0.08 / clamp(iceShare, 0.05, 1);
+    case 'cloud-droplets':
+      // Splitting sulfuric acid droplets into water and sulfur trioxide.
+      return 4.5;
+    case 'scarce':
+      return 9;
+  }
+}
+
+/**
+ * Dose from cosmic rays under a column of air, in millisieverts per year.
+ *
+ * Two exponentials through half of the deep-space dose (1.84 mSv a day in
+ * cruise), Curiosity's 0.64 mSv a day under about 19 g/cm², and Earth's sea level.
+ */
+function cosmicDose(columnGrams: number, magneticField: number): number {
+  const shield = 0.35 * exp(-columnGrams / 25) + 0.65 * exp(-columnGrams / 165);
+  return 336 * shield * (1 - 0.45 * clamp(magneticField, 0, 1));
+}
+
+export function derivePlanet(parameters: PlanetParameters): PlanetFacts {
+  const star = deriveStar(parameters);
+  const calibration = parameters.calibration;
+
+  const starlight = star
+    ? (SOLAR_CONSTANT * star.luminositySolar) /
+      (parameters.orbitAu * parameters.orbitAu * Math.sqrt(1 - power(parameters.eccentricity, 2)))
+    : 0;
+  const yearDays = star
+    ? 365.25 *
+      Math.sqrt(
+        (parameters.orbitAu * parameters.orbitAu * parameters.orbitAu) / parameters.starMassSolar,
+      )
+    : null;
+
+  // Zeng et al. 2016 for rock and iron, widened for water-rich planets.
+  const radiusEarth =
+    (1.07 - 0.21 * parameters.ironShare) *
+    power(parameters.massEarth, 1 / 3.7) *
+    (1 + 0.55 * parameters.waterShare) *
+    calibration.planetRadius;
+  const radiusKilometers = radiusEarth * EARTH_RADIUS_KM;
+  const gravity = (EARTH_GRAVITY * parameters.massEarth) / (radiusEarth * radiusEarth);
+  const escapeVelocityKms = EARTH_ESCAPE_KMS * Math.sqrt(parameters.massEarth / radiusEarth);
+  const densityGramsPerCubicCentimeter =
+    (5.514 * parameters.massEarth) / (radiusEarth * radiusEarth * radiusEarth);
+
+  const mix = normalizeAir(parameters.air);
+  const stated = parameters.pressureBar;
+  const cloudShare = 1 - exp(-parameters.cloudOpticalDepth * 0.11);
+
+  // Temperature, frozen gas, and albedo depend on each other, so settle them together.
+  // Starting warm picks the warm answer where both a thawed and a frozen planet are stable.
+  let surfaceKelvin = 290;
+  let equilibriumKelvin = 0;
+  let albedo = 0.2;
+  let surfacePressureBar = stated;
+  const pressures: AirMix = { co2: 0, n2: 0, o2: 0, h2: 0, ch4: 0 };
+  const frozenBar: AirMix = { co2: 0, n2: 0, o2: 0, h2: 0, ch4: 0 };
+  let frostBar = 0;
+  for (let i = 0; i < 60; i += 1) {
+    surfacePressureBar = 0;
+    frostBar = 0;
+    for (const gas of GAS_NAMES) {
+      const present = mix[gas] * stated;
+      const allowed = Math.min(present, frostPressureBar(gas, surfaceKelvin));
+      pressures[gas] = allowed;
+      frozenBar[gas] = present - allowed;
+      surfacePressureBar += allowed;
+      frostBar += present - allowed;
+    }
+    const icy = surfaceKelvin < 265 ? parameters.waterCoverage : 0;
+    const frosty = smoothstep(0.0001, 0.01, frostBar);
+    const ground =
+      0.17 + 0.4 * Math.max(icy, frosty) - 0.09 * (icy > 0 ? 0 : parameters.waterCoverage);
+    albedo = clamp((ground + (0.76 - ground) * cloudShare) * calibration.albedo, 0.02, 0.9);
+    const absorbed = (starlight * (1 - albedo)) / 4;
+    equilibriumKelvin = power(absorbed / STEFAN_BOLTZMANN, 0.25);
+    const wet =
+      parameters.waterCoverage > 0.05 && surfacePressureBar > 0.05
+        ? clamp(parameters.waterCoverage * 1.4, 0, 1)
+        : 0;
+    const depth =
+      infraredDepth(pressures, surfacePressureBar, surfaceKelvin, wet) * calibration.greenhouse;
+    const target = power(
+      ((absorbed + parameters.internalHeat) / STEFAN_BOLTZMANN) * (1 + 0.75 * depth),
+      0.25,
+    );
+    surfaceKelvin += (target - surfaceKelvin) * 0.35;
+  }
+
+  const air = surfacePressureBar > 0 ? normalizeAir(pressures) : mix;
+  const molarMass = meanMolarMass(air);
+  const scaleHeightKilometers =
+    (GAS_CONSTANT * surfaceKelvin) / ((molarMass / 1000) * gravity) / 1000;
+  const columnGrams = (surfacePressureBar * BAR) / gravity / 10;
+  // Dry adiabat. Carbon dioxide stores more heat per mole, and more so when hot. Vapor eases it.
+  const heatCapacity = 3.5 + air.co2 * (1 + 1.4 * smoothstep(200, 700, surfaceKelvin));
+  const moist = parameters.waterCoverage > 0.3 && surfaceKelvin > 255 ? 0.7 : 1;
+  const lapseRate =
+    ((moist * (gravity * (molarMass / 1000))) / (heatCapacity * GAS_CONSTANT)) * 1000;
+
+  let relativeScattering = 0;
+  for (const gas of GAS_NAMES) relativeScattering += air[gas] * RAYLEIGH_RELATIVE[gas];
+  const column = (surfacePressureBar / 1.01325) * (EARTH_GRAVITY / gravity) * (28.97 / molarMass);
+  // Earth's values at 650, 550, and 450 nm, from Hansen and Travis 1974.
+  const rayleighOpticalDepth = [0.049, 0.097, 0.221].map(
+    (depth) => depth * column * relativeScattering,
+  ) as [number, number, number];
+
+  const water = deriveWaterState(parameters, surfaceKelvin, surfacePressureBar);
+
+  const thickness = clamp(surfacePressureBar / 0.02, 0, 1);
+  const dryness = 1 - smoothstep(0.05, 0.5, parameters.waterCoverage);
+  const stormsPerYear =
+    parameters.siteAltitudeKilometers > 0
+      ? 0.9 + parameters.windMetersPerSecond / 30
+      : thickness * (0.1 + 0.9 * dryness) * clamp(parameters.windMetersPerSecond / 8, 0.1, 2.5);
+
+  const site = deriveSite(parameters, {
+    star,
+    starlight,
+    surfaceKelvin,
+    surfacePressureBar,
+    molarMass,
+    lapseRate,
+    gravity,
+    rayleighGreen: rayleighOpticalDepth[1],
+    yearDays,
+  });
+
+  return {
+    star,
+    starlight,
+    insolationEarth: starlight / SOLAR_CONSTANT,
+    yearDays,
+    radiusKilometers,
+    gravity,
+    escapeVelocityKms,
+    densityGramsPerCubicCentimeter,
+    air,
+    surfacePressureBar,
+    frozenBar: { ...frozenBar },
+    frostBar,
+    meanMolarMass: molarMass,
+    albedo,
+    equilibriumKelvin,
+    surfaceKelvin,
+    lapseRate,
+    scaleHeightKilometers,
+    columnGrams,
+    rayleighOpticalDepth,
+    water,
+    waterKilowattHoursPerKilogram: deriveWaterEnergy(
+      water,
+      surfaceKelvin,
+      parameters.groundIceShare,
+    ),
+    // Heat flow divided by the conductivity of rock, 2.5 W/m/K.
+    geothermalGradient: (parameters.internalHeat / 2.5) * 1000,
+    stormsPerYear,
+    stormOpticalDepth: clamp(1.5 + parameters.windMetersPerSecond * 0.35, 1.5, 9),
+    quakesPerYear:
+      0.35 * power(parameters.internalHeat / 0.087, 0.8) * power(parameters.massEarth, 0.3),
+    // Air burns up small meteoroids; without it, more of them arrive.
+    impactsPerYear: 0.012 * exp(-columnGrams / 60),
+    site,
+  };
+}
+
+interface SiteInputs {
+  star: StarFacts | null;
+  starlight: number;
+  surfaceKelvin: number;
+  surfacePressureBar: number;
+  molarMass: number;
+  lapseRate: number;
+  gravity: number;
+  rayleighGreen: number;
+  yearDays: number | null;
+}
+
+function deriveSite(parameters: PlanetParameters, inputs: SiteInputs): SiteFacts {
+  const altitude = parameters.siteAltitudeKilometers;
+  const kind: SiteKind = altitude > 0 ? 'floating' : 'ground';
+  const groundKelvin = inputs.surfaceKelvin * deriveSiteWarmth(parameters, inputs);
+  const temperatureKelvin = Math.max(groundKelvin - inputs.lapseRate * altitude, 20);
+  // Pressure along the same lapse rate, so that density, buoyancy, and warmth agree.
+  const exponent =
+    (inputs.gravity * (inputs.molarMass / 1000)) / (GAS_CONSTANT * (inputs.lapseRate / 1000));
+  const pressureBar = inputs.surfacePressureBar * power(temperatureKelvin / groundKelvin, exponent);
+  const share = inputs.surfacePressureBar > 0 ? pressureBar / inputs.surfacePressureBar : 0;
+  const airDensity =
+    (pressureBar * BAR * (inputs.molarMass / 1000)) / (GAS_CONSTANT * temperatureKelvin);
+
+  // A floating settlement rides in the upper cloud, with a fifth of it overhead.
+  const opticalDepthAbove =
+    parameters.hazeOpticalDepth * share +
+    parameters.cloudOpticalDepth * (kind === 'floating' ? 0.12 : 1) +
+    inputs.rayleighGreen * share;
+
+  const { dayHours, nightHours, meanSine } = deriveDaylight(parameters, inputs.yearDays);
+  // Haze and clouds scatter most light forward, so it still arrives from the whole sky.
+  const transmitted = 1 / (1 + 0.16 * opticalDepthAbove) - 0.04 * Math.min(1, opticalDepthAbove);
+  const panelLight = inputs.star ? inputs.starlight * meanSine * clamp(transmitted, 0.01, 1) : 0;
+
+  const swing = inputs.star
+    ? clamp(
+        (inputs.starlight / 1361) * 60 * exp(-pressureBar / 0.15) * clamp(dayHours / 24, 0.2, 2.5) +
+          6 * exp(-pressureBar / 4),
+        0,
+        150,
+      )
+    : 0;
+
+  return {
+    kind,
+    pressureBar,
+    temperatureKelvin,
+    temperatureSwingKelvin: parameters.tidallyLocked ? 0 : swing,
+    airDensity,
+    opticalDepthAbove,
+    panelLight,
+    nightHours,
+    dayHours,
+    radiationMilliSievertPerYear: cosmicDose(
+      (pressureBar * BAR) / inputs.gravity / 10,
+      parameters.magneticField,
+    ),
+    windMetersPerSecond: kind === 'floating' ? 1.5 : parameters.windMetersPerSecond,
+  };
+}
+
+/**
+ * How much warmer or colder the settlement is than the planet's mean (theoretical).
+ * Thick air evens out the difference between the equator and the poles.
+ */
+function deriveSiteWarmth(parameters: PlanetParameters, inputs: SiteInputs): number {
+  if (!inputs.star) return 1;
+  const height = cos(parameters.siteAngleDegrees * DEGREES);
+  const uneven = exp(-inputs.surfacePressureBar / 0.3);
+  return parameters.tidallyLocked
+    ? 1 + (0.1 + 0.45 * uneven) * (height - 0.25)
+    : 1 + (0.1 + 0.15 * uneven) * (height - 0.785);
+}
+
+interface Daylight {
+  dayHours: number;
+  nightHours: number;
+  /** Mean sine of the star's height on a tilted panel, night included. */
+  meanSine: number;
+}
+
+function deriveDaylight(parameters: PlanetParameters, yearDays: number | null): Daylight {
+  if (yearDays === null) return { dayHours: 0, nightHours: 0, meanSine: 0 };
+  if (parameters.tidallyLocked) {
+    const height = 90 - parameters.siteAngleDegrees;
+    if (height <= 0) return { dayHours: 0, nightHours: 0, meanSine: 0 };
+    // Panels stand upright and face the star all the time. Low light crosses more air.
+    return { dayHours: 0, nightHours: 0, meanSine: 0.92 * smoothstep(-2, 14, height) };
+  }
+  const yearHours = yearDays * 24;
+  const rate = Math.abs(1 / parameters.rotationHours - 1 / yearHours);
+  let dayHours = rate > 0 ? 1 / rate : yearHours;
+  if (parameters.siteAltitudeKilometers > 0 && dayHours > 200) {
+    // Fast high winds carry a floating settlement around the planet.
+    dayHours = Math.min(dayHours, 154);
+  }
+  const latitude = parameters.siteAngleDegrees * DEGREES;
+  // Half of every cycle is dark at an equinox; tilt makes winter nights longer.
+  const winter = clamp(
+    (Math.min(parameters.axialTiltDegrees, 90) * parameters.siteAngleDegrees) / (45 * 90),
+    0,
+    0.9,
+  );
+  const meanSine = Math.max(0.05, (cos(latitude * 0.6) / PI) * 1.08);
+  return { dayHours, nightHours: dayHours * (0.5 + 0.35 * winter), meanSine };
+}
+
+/** Height of the star above the horizon in degrees, where `hour` counts from noon. */
+export function starElevationDegrees(
+  parameters: PlanetParameters,
+  facts: PlanetFacts,
+  hour: number,
+): number {
+  if (!facts.star) return -90;
+  if (parameters.tidallyLocked) return 90 - parameters.siteAngleDegrees;
+  const latitude = parameters.siteAngleDegrees * DEGREES;
+  const angle = (hour / Math.max(facts.site.dayHours, 1e-6)) * 2 * PI;
+  const sine = cos(latitude) * cos(angle);
+  return atan2(sine, Math.sqrt(Math.max(0, 1 - sine * sine))) / DEGREES;
+}
+
+/** Colors a black body, for lamps and stars, as linear red, green, and blue with a peak of 1. */
+export function blackBodyColor(temperatureKelvin: number): [number, number, number] {
+  const channel = (nanometers: number): number => {
+    const x = 1.4387769e7 / (nanometers * temperatureKelvin);
+    return 1 / (power(nanometers / 1000, 5) * (exp(x) - 1));
+  };
+  const sample = (nanometers: number): number => {
+    // Relative to the Sun, so that sunlight counts as white.
+    const x = 1.4387769e7 / (nanometers * SOLAR_TEMPERATURE);
+    return channel(nanometers) * power(nanometers / 1000, 5) * (exp(x) - 1);
+  };
+  const red = sample(620);
+  const green = sample(540);
+  const blue = sample(455);
+  const peak = Math.max(red, green, blue);
+  return [red / peak, green / peak, blue / peak];
+}
