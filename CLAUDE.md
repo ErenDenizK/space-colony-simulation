@@ -7,3 +7,4 @@ Read `CONTRIBUTING.md` and `docs/brief.md` in full before you change anything. T
 - Ask when you plan or choose a direction. Otherwise proceed and record the reason in `docs/decisions/`.
 - Do not claim that something works unless you ran it. Say what you could not test.
 - Publishing, accounts, and paid services need Eren's explicit approval.
+- `docs/working/guide.md` covers models, effort, briefing, and review. Note surprises in `docs/working/log.md`, and improve the guide at each milestone.

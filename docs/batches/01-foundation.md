@@ -2,7 +2,7 @@
 
 One long autonomous run. Do not wait for Eren during it; make the best reversible choice and note it. Eren reviews the result afterwards.
 
-First read `CLAUDE.md`, `CONTRIBUTING.md`, the [brief](../brief.md), and the [visual direction](../visual-direction/README.md) with its images. Where they disagree, this page wins, then the visual direction, then the brief. Correct the brief and the art directions where they contradict this page.
+First read `CLAUDE.md`, `CONTRIBUTING.md`, the [working guide](../working/guide.md), the [brief](../brief.md), and the [visual direction](../visual-direction/README.md) with its images. Where they disagree, this page wins, then the visual direction, then the brief. Correct the brief and the art directions where they contradict this page.
 
 ## What we are building
 
@@ -35,14 +35,16 @@ It brings in helpers when that saves time or adds fresh eyes, and sets the scale
 
 | Work | Model and effort |
 |---|---|
-| Collecting planet data, reading sources, listing | Sonnet, medium |
-| A separate, well-defined piece of code | Opus 5.6, medium or high |
+| Collecting planet data, reading sources, listing | Sonnet 5.6, medium |
+| Reading that needs judgment | Opus 5.6, low |
+| A separate, well-defined piece of code | Opus 5.6, medium |
 | Fresh review of images, simulation, or code | Opus 5.6, high |
 | Running hundreds of colonies | Plain scripts, no model |
 
 - Give a helper a written task and a clear result to return, not a copy of the conversation.
 - Usually at most three helpers at once. Two never edit the same file. The lead checks their results.
 - After each numbered step, a fresh reviewer who did not build it tries to break it.
+- After that review, read the new log entries and improve the way of working, as the [guide](../working/guide.md#learning-as-we-go) describes. Compare the models and efforts you used with their results.
 - No ultracode, extra plugins, or MCP servers in this batch.
 
 ## Already learned
@@ -60,7 +62,7 @@ It brings in helpers when that saves time or adds fresh eyes, and sets the scale
 - Never push to `main`, merge, publish, enable Pages, or spend money. Push branches often and open few, reviewable pull requests.
 - The repository is public: no personal information, and a GitHub noreply address for commits.
 - Only well-known npm packages, plus Blender. The first pull request with code adds CI for types, linting, tests, and the build.
-- No AI-generated concept art. Show real running scenes, and improve your own images several times.
+- No AI-generated concept art. Show real running scenes, and improve your own images several times. Make visuals look better than a first pass would.
 - Never say that something works unless you ran it. Report failures plainly.
 
-Finish with one short message: images first, then what stands, what broke, what the many runs revealed, links, and at most one question.
+Finish with one short message: images first, then what stands, what broke, what the many runs revealed, what changed in the way of working, links, and at most one question.

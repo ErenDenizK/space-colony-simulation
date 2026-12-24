@@ -1,0 +1,89 @@
+# Working guide
+
+For whoever writes a task for this project, and for the session that carries it out. It holds what is known about the models, how to brief and review, and what this project has taught us. It is meant to change: see [Learning as we go](#learning-as-we-go).
+
+Statements are marked **official** (Anthropic), **measured** (independent test), **opinion**, or **ours** (seen in our own work).
+
+## Models and effort
+
+Opus 5.6 and Sonnet 5.6, checked on 2026-12-25. **Measured** by [Artificial Analysis](https://artificialanalysis.ai/articles/claude-opus-5-6-and-sonnet-5-6); the coding figures are [quoted from it here](https://vanja.io/opus-5-6-tuning/). Costs are API prices. They show proportions, not how a subscription limit is counted.
+
+| Opus 5.6 | General index | Coding agent index | Cost per coding task | Time per coding task |
+|---|---|---|---|---|
+| Low | 59 | 57.5 | $1.56 | 13 min |
+| Medium | 59 | 57.6 | $1.64 | 15 min |
+| High | 61 | 58.7 | $2.06 | 18 min |
+| Extra high | 62 | 59.7 | $3.11 | 24 min |
+| Max | 65 | 59.8 | $10.92 | 65 min |
+
+Sonnet 5.6 reaches 46, 49, 54, 57, and 59 on the general index, from low to max.
+
+What follows from this:
+
+- **Extra high suits the lead**, where one wrong decision is expensive. It costs about half as much again as high for one point.
+- **Medium is enough for most helpers.** Low, medium, and high are close. Medium is also the **official** starting point.
+- **Max is not worth it** for coding: the same score as extra high for three and a half times the cost.
+- **Opus at low effort beats Sonnet at high** on the general index (59 against 54) for about the same price. Use Sonnet for collecting and listing, and Opus at low or medium once judgment is needed.
+- **3D is an open question.** In an interactive 3D comparison at max effort, Sonnet scored 1259 and Opus 1246, nearly a tie. If an object will not come out right, let the other model try it once.
+
+No reliable user reports of whole-night runs with Opus 5.6 were found. Our own log will be the better source.
+
+## Writing a task
+
+For a batch, or for one helper:
+
+- Say what it is for, what is decided, what is open, what done looks like, and where the limits are. Then leave the method to whoever does it.
+- Quote the owner's own words where taste is involved. A summary loses the point. (**ours**)
+- Give a reason with a rule, so that the reader can judge cases the rule did not foresee.
+- Fewer rules work better. Before adding one, look for one to remove. (**opinion**, and **ours**)
+- Tell a helper what to return and how short. Ask it to separate what it ran from what it assumes.
+
+Habits of Opus 5.6 worth knowing, all **official** ([source](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-opus-5-6)):
+
+- **It keeps visual work simple unless asked for more.** Even the sentence "Make visuals look better" helped clearly. Ask for polish out loud, and go through several rounds.
+- **It can be too cautious.** Treat warnings from other agents, notes, and earlier plans as things to check, not as rules. Finish the task, report minor side effects, and stop only for real harm or for the limits in the task.
+- **It can spend long on slow commands.** Run the tests for what changed, and the full suite before a pull request. Split slow runs, and aim for checks that finish in about a minute.
+- **It may start without saying what it plans.** Say it in a sentence or two, and again when the direction changes.
+
+## Long runs
+
+From Anthropic's own multi-hour experiments ([1](https://www.anthropic.com/engineering/harness-design-long-running-apps), [2](https://anthropic.com/engineering/effective-harnesses-for-long-running-agents)), **official**, made with earlier models:
+
+- Keep the state in files and git, so that a fresh context can continue. Here: `docs/plan.md` for what is done and next, [the log](log.md) for what happened, and small commits.
+- Finish one thing before the next. Mark it done only after running it the way a visitor would, in a browser. Never weaken a test to pass it.
+- Whoever builds a thing judges it too kindly. Let someone who did not build it review the running result.
+- Heavy process was later removed as models improved. Add a step only when something goes wrong without it.
+
+## Reviewing
+
+The reviewer opens the running thing, tries to break it, and looks for parts that only pretend to work. It returns the few problems that matter, each with evidence. A finding is a claim to check: in one third-party test, a newer model found more real problems and also raised many more doubtful ones (**measured**).
+
+For pictures, look at the full-size image and ask:
+
+1. **Whole:** does it have one clear mood, and is the settlement found at a glance?
+2. **Own character:** could this be any space game? If so, it fails.
+3. **Craft:** do objects survive a close look: thickness, contact with the ground, edges, light?
+4. **Truth:** does the picture follow from the planet's parameters?
+
+Any clear no sends it back. Judge motion from a sequence of frames, never from one still.
+
+## Learning as we go
+
+The aim is simple: do not think through the same problem twice.
+
+1. **While working,** add a few lines to [the log](log.md) when something surprised you: a dead end, wasted time, a wrong assumption, or something that went better than expected. Routine work needs no entry. Save the *why*, not the diary.
+2. **At a milestone,** that is, after each numbered step of a batch, take a few minutes to read the new entries:
+   - The same problem twice becomes a test, a script, or a fix in the code. Another sentence would not stop it.
+   - A lesson that will matter again goes into the list below.
+   - Check whether earlier lessons helped. Change or delete those that did not.
+3. **At the start** of a batch or a new context, read this list and the latest log entries first.
+
+Keep the list to about ten lessons. In an earlier project the working rules grew past forty, contradicted each other, and had to be cut back to ten. If nothing was learned, write nothing.
+
+A lesson about how to work may be changed freely. The owner's decisions and the limits in a task may not: propose the change instead.
+
+### What this project has taught us
+
+- **A style cannot rescue weak objects.** Three visual styles over the same rough models all looked cheap up close. Improve the object first. (2026-12-25)
+- **Build the general system, not beautiful exceptions.** A scene tuned by hand for one planet is lost work when the next planet arrives. (2026-12-25)
+- **Look at the whole picture early.** Four small stills of each style settled the direction faster than any written description. (2026-12-25)
