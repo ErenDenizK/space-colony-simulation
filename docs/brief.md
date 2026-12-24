@@ -74,13 +74,14 @@ Experiment controls stay quiet until needed. Show a parameter only if it changes
 
 ## Foundations
 
-Eren approved these five decisions. They shape the core, so they hold from the first version even where the feature itself comes later.
+Eren approved these six decisions. They shape the core, so they hold from the first version even where the feature itself comes later.
 
 1. **The planet can change.** Air, temperature, and water are state, not constants, so a colony can alter its world.
 2. **People are individuals** with a name, an occupation, an age, and health. A very large population is computed as groups, without breaking totals.
 3. **More than one settlement is possible.** The first version has one; trade, migration, and breakaway colonies can follow.
 4. **Experiments accept interventions:** send a ship, start a storm, break a machine. Each is a dated entry in the experiment, so it replays exactly. Nobody can intervene in the shared colony.
 5. **Technology is present-day or near-future.** No teleportation and no artificial gravity except by spinning.
+6. **The descent is seamless.** One continuous move leads from the whole planet in space, through its air, to the settlement, and up to a single lit window, and back out again. No cut, no loading screen, no fade to hide a change.
 
 ## Built to grow
 
@@ -100,6 +101,8 @@ New worlds, structures, vehicles, illnesses, politics, impacts, and views will k
 - It reads the core's documented output and never changes it.
 - **Sky, light, air, ground, and weather are derived from the world's physical values** and then art-directed. A new world does not need a new renderer.
 - **Structures are assembled from a kit** of parts with defined connections, materials, wear, night lighting, and levels of detail.
+- **Scale is solved once.** Planet, region, and settlement are three linked frames of reference with a camera-relative origin and enough depth precision for all three. Terrain and structures refine as the camera approaches. The sun, the weather, and the time are the same at every height: a storm seen from orbit is the storm outside the window.
+- The same descent must work for a floating settlement and for a station in orbit, where there is no ground to arrive at.
 - Unknown content appears as a clear, plain stand-in and is reported. It never breaks the scene.
 - Reference frames for fixed worlds, moments, and cameras are captured for every visual change, so quality cannot slip unnoticed.
 - Frame-time and memory budgets are written down, and there are quality levels for weaker machines.
@@ -112,8 +115,8 @@ Do not build the later features early. Build the places where they attach, and o
 
 This is a large project. Stop after each stage and wait for Eren.
 
-1. **Exploration.** Three agents, without seeing each other's work, each build one real-time scene for one art direction. A fourth builds the first simulation core and world format, and runs the three starting worlds without graphics. It ends with the simulation half of the extension drill. See [art directions](art-directions.md). The lead reviews everything and brings Eren the images, how the worlds differed, and a few questions at most.
-2. **One world, one slice.** One area of the Mars colony in the chosen direction at final quality: day, night, moving closer, one ship landing, and the real core running.
+1. **Exploration.** Three agents, without seeing each other's work, each build one real-time scene for one art direction. A fourth builds the first simulation core and world format, and runs the three starting worlds without graphics. It ends with the simulation half of the extension drill. A fifth proves the seamless descent with plain materials on `spike/descent`. See [art directions](art-directions.md). The lead reviews everything and brings Eren the images, how the worlds differed, and a few questions at most.
+2. **One world, one slice.** One area of the Mars colony in the chosen direction at final quality: day, night, the seamless descent from space to a window, one ship landing, and the real core running.
 3. **A second world.** The one least like Mars, at the same quality. This proves the approach is general. It ends with the full extension drill. If it needs special cases in the core, fix the design before going on.
 4. **The laboratory.** Change parameters, generate a world, fork, repeat over many seeds, compare, and share.
 5. **Growth loop.** One subject per round: worlds, structures, events, weather, orbits, sound, speed. Build, run, look at the image, have a fresh agent review it, fix, and open a pull request.
@@ -126,9 +129,10 @@ Stop the loop when two rounds in a row bring no visible gain. Using up the allow
 2. Over at least 200 seeds per world, colonies take clearly different paths, and the worlds have clearly different typical problems, structures, and failures.
 3. Changing one important parameter changes the outcome in a direction that can be explained.
 4. Someone who sees three worlds without labels can tell them apart by how the settlement is built.
-5. Load time, frame time, and the time for ten simulated years are measured. Without a graphics card in the cloud, the frame-time verdict is left to Eren's computer and the documentation says so.
-6. The extension drill passes for the simulation and the view.
-7. The documents in `CONTRIBUTING.md` are complete and current.
+5. The full descent and return runs without a visible jump, pop, or stall, in a recording made on every starting world.
+6. Load time, frame time, and the time for ten simulated years are measured. Without a graphics card in the cloud, the frame-time verdict is left to Eren's computer and the documentation says so.
+7. The extension drill passes for the simulation and the view.
+8. The documents in `CONTRIBUTING.md` are complete and current.
 
 ## Constraints
 

@@ -14,6 +14,9 @@ Read the [brief](brief.md) first. Build ONE real-time scene that proves your ass
 - Final message under 120 words in Turkish: idea, honest verdict, frame time, start command, screenshot paths. Do not claim what you did not try.
 
 ## The three directions
+
+Whichever direction wins, the product has a seamless descent from space to a window. Judge each direction both from afar and up close. The technique is proved separately on `spike/descent`, so do not solve it here.
+
 - **A, Living miniature (`spikes/miniature`):** an architectural miniature on real Martian canyon terrain. Tilt-shift depth, low raking sun, dust in the light; at night small warm windows, greenhouse glow and rover headlights carry the picture. Magnificent terrain, engineered and bermed buildings, tiny people for scale. Not cute.
 - **B, Cross-section (`spikes/cross-section`):** the planet cut open like a geological section. A thin strip of surface and weather above; below, a lava-tube settlement spreading room by room through rock and ice, each room a small lit world, with real 3D depth and light spilling between chambers. The rock is as beautiful as the rooms. Not a mobile base builder.
 - **C, From orbit (`spikes/orbit`):** one continuous move from the whole planet in darkness, thin atmosphere and dust storms, down to a settlement whose lights spread along terrain over years. A painterly, tactile finish rather than plain photorealism. Both views worth framing.
@@ -24,3 +27,6 @@ Research life support, power, local resource production, failures, building rate
 ## Branches for this stage
 
 The scenes live on `spike/miniature`, `spike/cross-section`, and `spike/orbit`. They are experiments and do not merge as they are. The core goes on `feat/simulation-core`.
+
+## Fifth agent: the descent (`spikes/descent`, branch `spike/descent`)
+Prove one continuous move from the whole planet to a window two meters wide, and back, in the browser and with plain materials. Research how existing work handles coordinate precision, depth precision, terrain refinement, and the atmosphere seen from outside and inside; link it. Keep the sun and weather consistent at every height. Show the same move ending at a floating platform. Record a video, list every visible jump honestly, measure frame time and memory, and recommend an architecture in `NOTES.md`.
