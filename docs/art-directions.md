@@ -22,7 +22,7 @@ Whichever direction wins, the product has a seamless descent from space to a win
 - **C, From orbit (`spikes/orbit`):** one continuous move from the whole planet in darkness, thin atmosphere and dust storms, down to a settlement whose lights spread along terrain over years. A painterly, tactile finish rather than plain photorealism. Both views worth framing.
 
 ## Fourth agent: the model (`src/core/`, `docs/model.md`)
-Research life support, power, local resource production, failures, building rates and launch windows from NASA and peer-reviewed sources (sourced numbers apart from assumptions). Then a small deterministic TypeScript core whose events emerge from state, a documented view-independent output format, a versioned world format that holds Mars, Venus or Titan, and one generated world as data, and tests: determinism, conservation, days 1/30/365/3650, 200 seeds per world with a real spread of outcomes, time for ten real years.
+Research life support, power, local resource production, failures, building rates and launch windows from NASA and peer-reviewed sources (sourced numbers apart from assumptions). Then a small deterministic TypeScript core whose events emerge from state, a documented view-independent output format, a versioned world format that holds Mars, Venus or Titan, and one generated world as data, and tests: determinism, conservation, colony years 1/10/30/300, 200 seeds per world with a real spread of outcomes, time for ten real years.
 
 ## Branches for this stage
 

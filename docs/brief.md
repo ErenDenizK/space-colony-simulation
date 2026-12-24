@@ -13,7 +13,7 @@ A simulation of colonies that grow by themselves on very different worlds, and a
 
 ## Two ways to use it
 
-**Watch.** One shared colony lives at the pace of the real calendar: one real day is about one colony month. Its state is computed only from a start date and a seed, so everyone sees the same colony, with no server and no computer left on. It still loads quickly a year later, for example through checkpoints.
+**Watch.** One shared colony lives at the pace of the real calendar: one real day is about one colony month. Its state is computed only from a start date and a seed, so everyone sees the same colony, with no server and no computer left on. It still loads quickly years later, from checkpoints that a scheduled job computes and publishes with the site.
 
 **Experiment.** Choose a world or generate one, change its conditions and the colony's starting point, and run years in seconds. Then:
 
@@ -51,7 +51,7 @@ Derived values are computed, never entered: gravity from mass and radius, sunlig
 | A tidally locked planet | A settlement in the ring of permanent twilight, between fire and ice |
 | An orbital station | Spin gravity, no local material, everything recycled |
 
-Start with **three worlds that differ as much as possible**: Mars, Venus or Titan, and one generated world. Three deep worlds are worth more than twelve shallow ones.
+Start with **three worlds that differ as much as possible**: Mars, Venus or Titan, and one generated world. Three deep worlds are worth more than twelve shallow ones. A named world gets its own art direction. A generated world is assembled from the same parts and will look good but less singular; do not promise otherwise.
 
 ## The colony
 
@@ -64,6 +64,7 @@ Start with **three worlds that differ as much as possible**: Mars, Venus or Tita
 
 - Every quantity carries a unit. Every number is marked as sourced, derived, or assumed, with links for sourced ones.
 - Check the core against known results: surface gravity and escape velocity, equilibrium temperatures, the Earth-Mars launch interval of about 26 months, and Hohmann transfer times.
+- Study existing models before writing one, such as [SIMOC](https://github.com/overthesun/simoc), the [Mars Simulation Project](https://mars-sim.github.io), and the [2023 minimum-population study](https://arxiv.org/abs/2308.05916). Check licenses before reusing anything.
 - State what the model leaves out. A plausible picture must not hide an unknown.
 
 ## Look
@@ -90,6 +91,8 @@ New worlds, structures, vehicles, illnesses, politics, impacts, and views will k
 **Simulation**
 
 - **Core:** deterministic, with units and no rendering code. It runs in a worker and headless in tests.
+- **The same result in every browser.** JavaScript engines may approximate `Math.sin`, `Math.exp`, `Math.log`, and similar functions differently; Chrome's and Safari's engines did in a check on 2026-12-25. The core therefore uses its own versions, built only from `+`, `-`, `*`, `/`, and `Math.sqrt`. A lint rule bans the others in the core, and CI compares results across Chromium, WebKit, and Firefox.
+- **The shared colony's past is frozen.** A new release must not rewrite what visitors already saw. New rules take effect from a stated colony date, and checkpoints record the rule version.
 - **Systems** such as power, air, health, and trade are separate modules. Each declares what it reads, writes, and conserves. They run in a fixed order and share state only through that contract.
 - **Content is data.** Worlds, structures, technologies, and event rules are versioned, validated files. The generator emits the same format.
 - **Every event records its causes,** from the first version. A report can then explain why a colony failed.
@@ -98,6 +101,7 @@ New worlds, structures, vehicles, illnesses, politics, impacts, and views will k
 
 **View**
 
+- **Two clocks.** The calendar runs about 30 times faster than life, so a day on Mars passes in about 49 minutes, on Titan in about 12.6 hours, and at the Moon's pole in about 23 hours. People, vehicles, and machines move at natural speed; sped up 30 times, a walker would cross the screen at 30 m/s. The scene shows typical work for that moment of the colony, not a replay of every step.
 - It reads the core's documented output and never changes it.
 - **Sky, light, air, ground, and weather are derived from the world's physical values** and then art-directed. A new world does not need a new renderer.
 - **Structures are assembled from a kit** of parts with defined connections, materials, wear, night lighting, and levels of detail.
@@ -125,7 +129,8 @@ Stop the loop when two rounds in a row bring no visible gain. Using up the allow
 
 ## Definition of done
 
-1. Tests show that the same experiment gives the same result, resources never appear from nothing, and days 1, 30, 365, and 3650 compute on every world.
+1. Tests show that the same experiment gives the same result, resources never appear from nothing, and colony years 1, 10, 30, and 300 compute on every world. (The shared colony reaches year 300 after ten real years.)
+   Results are identical in Chromium, WebKit, and Firefox.
 2. Over at least 200 seeds per world, colonies take clearly different paths, and the worlds have clearly different typical problems, structures, and failures.
 3. Changing one important parameter changes the outcome in a direction that can be explained.
 4. Someone who sees three worlds without labels can tell them apart by how the settlement is built.
