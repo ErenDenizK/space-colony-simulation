@@ -1,6 +1,6 @@
 # Space Colony Simulation
 
-A space colony that grows by itself, in the browser. You do not manage it. You watch, move closer, and look back at its history. One real day is about one month in the colony, and the same moment shows the same colony on every device.
+Colonies that grow by themselves on very different worlds, in the browser. Watch one shared colony live through the real calendar, or run your own experiments: change the planet, its air, its orbit, or the crew, and see what happens.
 
 > **Status:** planning. There is nothing to run yet. The [brief](docs/brief.md) describes what gets built and in what order.
 
