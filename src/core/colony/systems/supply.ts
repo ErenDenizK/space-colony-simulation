@@ -102,10 +102,12 @@ function unload(context: ColonyContext, capacity: number): string {
     left -= kits * REACTOR_KIT_KILOGRAMS;
     state.supply.reactorKits += kits;
   }
-  const parts = load(Math.max(left * 0.75, upkeep.parts * years - state.stocks.parts));
-  const material = load(left);
+  // Ships come only as full as the colony needs. Nobody pays to land a heap of bolts.
+  const parts = load(12_000 + upkeep.parts * years * 1.6 - state.stocks.parts);
+  const material = load(Math.max(0, 50_000 - state.stocks.material));
   move(state, 'ship cargo', { electronics, food, parts, material });
-  const items = ['spare parts'];
+  const items: string[] = [];
+  if (parts > 500) items.push('spare parts');
   if (electronics > 100) items.push('electronics');
   if (food > 0) items.push('food');
   if (kits > 0) items.push(kits === 1 ? 'a reactor' : `${kits} reactors`);

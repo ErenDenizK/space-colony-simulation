@@ -66,6 +66,8 @@ export function ruinStructure(
 /** Where the air outside is thin, a cracked wall can kill the people behind it. */
 function breachHouse(context: ColonyContext, house: Structure, event: number): void {
   const { state, facts } = context;
+  // Most breakdowns are a pump or a door. One in four is a hole in the wall.
+  if (!luck(context, 'hole', house.id).chance(0.25)) return;
   const danger = facts.site.pressureBar < 0.25 ? 0.1 : facts.site.pressureBar > 2 ? 0.05 : 0;
   if (danger === 0) return;
   const caught = living(state).filter(

@@ -9,7 +9,7 @@ import {
   WORKSHOP_OUTPUT,
 } from '../content.ts';
 import { outageCauses, updateShortage } from '../trouble.ts';
-import { STEP_DAYS, type ColonyContext, type ColonySystem, type StructureKind } from '../types.ts';
+import { STEP_DAYS, type ColonyContext, type ColonySystem } from '../types.ts';
 
 /** Kilograms that upkeep of everything standing uses in one year. */
 export function yearlyUpkeep(context: ColonyContext): { parts: number; electronics: number } {
@@ -18,54 +18,78 @@ export function yearlyUpkeep(context: ColonyContext): { parts: number; electroni
   for (const structure of context.state.structures) {
     if (structure.status === 'ruined') continue;
     const type = STRUCTURE_TYPES[structure.kind];
-    parts += type.parts * 0.045;
+    parts += type.parts * 0.042;
     electronics += type.electronics * 0.05;
   }
   return { parts, electronics };
 }
 
-function outputOf(context: ColonyContext, kind: StructureKind, perDay: number): number {
+function outputOf(context: ColonyContext, kind: IndustryKind, perDay: number): number {
   let output = 0;
   for (const works of structuresOf(context.state, kind)) {
     output += perDay * (0.55 + 0.45 * works.condition);
   }
-  return output * context.state.power.industry * STEP_DAYS;
+  const { power, labor } = context.state;
+  return output * power.industry * labor.industry * STEP_DAYS;
+}
+
+export type IndustryKind = 'foundry' | 'workshop' | 'electronics-works';
+export const INDUSTRY_KINDS: readonly IndustryKind[] = ['foundry', 'workshop', 'electronics-works'];
+
+/** The store that each kind of works tries to fill, in kilograms. */
+export function industryTarget(context: ColonyContext, kind: IndustryKind): number {
+  const people = living(context.state).length;
+  const upkeep = yearlyUpkeep(context);
+  switch (kind) {
+    case 'foundry':
+      return 60_000 + people * 700;
+    case 'workshop':
+      return 9_000 + upkeep.parts * 2.5 + people * 60;
+    case 'electronics-works':
+      return 1_800 + upkeep.electronics * 4;
+  }
+}
+
+/** How hard a kind of works has to run now. Full stores send its people to other work. */
+export function industryLoad(context: ColonyContext, kind: IndustryKind): number {
+  const { stocks } = context.state;
+  const stock = {
+    foundry: stocks.material,
+    workshop: stocks.parts,
+    'electronics-works': stocks.electronics,
+  };
+  return clamp((1.12 - stock[kind] / industryTarget(context, kind)) * 4, 0.08, 1);
 }
 
 export const industrySystem: ColonySystem = {
   id: 'industry',
   purpose: 'Makes building material, spare parts, and, late and with effort, electronics.',
-  reads: ['structures', 'power', 'labor', 'society', 'people'],
+  reads: ['structures', 'power', 'labor', 'society', 'people', 'clock'],
   writes: ['stocks', 'flows', 'shortages', 'log'],
   step(context) {
     const { state, facts } = context;
-    const people = living(state).length;
-    if (people === 0) return;
+    if (living(state).length === 0) return;
     const upkeep = yearlyUpkeep(context);
     const skill = 0.8 + 0.4 * state.society.technology;
 
     // Air holds little to build with, so floating works are slow.
     const richness = facts.site.kind === 'floating' ? 0.4 : 1;
-    const materialTarget = 60_000 + people * 700;
     const material = Math.min(
-      outputOf(context, 'foundry', FOUNDRY_OUTPUT) * state.labor.coverage.miner * richness * skill,
-      Math.max(0, materialTarget - state.stocks.material),
+      outputOf(context, 'foundry', FOUNDRY_OUTPUT) * richness * skill,
+      Math.max(0, industryTarget(context, 'foundry') - state.stocks.material),
     );
     if (material > 0) move(state, 'material won', { material });
 
-    const partsTarget = 6_000 + upkeep.parts * 2.5 + people * 40;
     const parts = Math.min(
-      outputOf(context, 'workshop', WORKSHOP_OUTPUT) * state.labor.coverage.engineer * skill,
-      Math.max(0, partsTarget - state.stocks.parts),
+      outputOf(context, 'workshop', WORKSHOP_OUTPUT) * skill,
+      Math.max(0, industryTarget(context, 'workshop') - state.stocks.parts),
       state.stocks.material / 1.25,
     );
     if (parts > 0) move(state, 'parts made', { parts, material: -1.25 * parts });
 
     const electronics = Math.min(
-      outputOf(context, 'electronics-works', ELECTRONICS_OUTPUT) *
-        state.labor.coverage.engineer *
-        skill,
-      Math.max(0, 1_500 + upkeep.electronics * 4 - state.stocks.electronics),
+      outputOf(context, 'electronics-works', ELECTRONICS_OUTPUT) * skill,
+      Math.max(0, industryTarget(context, 'electronics-works') - state.stocks.electronics),
       state.stocks.parts / 3,
     );
     if (electronics > 0) {

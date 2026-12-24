@@ -170,7 +170,7 @@ function runBirths(context: ColonyContext, people: readonly Person[]): void {
   const { state, facts } = context;
   const { ambition } = context.experiment.colony;
   const beds = standing(state, 'house').length * HOUSE_CAPACITY;
-  const room = clamp(1.6 - (1.3 * people.length) / Math.max(1, beds), 0.12, 1);
+  const room = clamp(2.2 - (1.4 * people.length) / Math.max(1, beds), 0.15, 1);
   const hunger = state.society.rationing > 0 || state.shortages.food ? 0.35 : 1;
   const trouble = state.shortages.oxygen || state.shortages.warmth ? 0.4 : 1;
   // Radiation and strong gravity make pregnancies fail more often.

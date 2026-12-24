@@ -252,6 +252,8 @@ export interface LaborState {
   demand: Record<Occupation, number>;
   /** Share of the demand that is met. */
   coverage: Record<Occupation, number>;
+  /** Share of the industry's work that is staffed. Industry gets hands after life support. */
+  industry: number;
   /** Person-days per step that are left for building. */
   spare: number;
 }

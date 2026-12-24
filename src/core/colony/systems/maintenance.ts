@@ -11,6 +11,7 @@ import {
   setStatus,
   shortageCause,
   structureName,
+  structuresOf,
   typeOf,
 } from '../colony.ts';
 import { HOUSE_CAPACITY } from '../content.ts';
@@ -88,7 +89,7 @@ export const maintenanceSystem: ColonySystem = {
       const share = STEP_DAYS / DAYS_PER_YEAR;
       let care = 0;
       if (needed) {
-        const parts = type.parts * 0.03 * share;
+        const parts = type.parts * 0.022 * share;
         const electronics = type.electronics * 0.025 * share;
         const supplied = Math.min(
           1,
@@ -128,12 +129,14 @@ export const maintenanceSystem: ColonySystem = {
           causes.push({ fact: `It is ${years} years old and badly worn.` });
         }
         causes.push({ fact: reason });
+        const spares = structuresOf(state, structure.kind).length - 1;
+        const vital = type.priority <= 3;
         breakStructure(
           context,
           structure,
           causes,
           `${structureName(structure)} breaks down.`,
-          type.priority <= 1 ? 1 : 0,
+          vital && spares === 0 ? 1 : 0,
         );
       }
     }
@@ -197,8 +200,8 @@ function repair(
 function overhaul(context: ColonyContext, structure: Structure, hands: number): void {
   const { state } = context;
   const type = typeOf(structure);
-  const parts = type.parts * 0.38;
-  const electronics = type.electronics * 0.4;
+  const parts = type.parts * 0.3;
+  const electronics = type.electronics * 0.35;
   if (
     hands < 0.7 ||
     state.stocks.parts < parts * 1.6 ||

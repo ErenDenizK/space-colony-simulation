@@ -57,7 +57,7 @@ export const STRUCTURE_TYPES: Record<StructureKind, StructureType> = {
     electronics: 180,
     labor: 520,
     power: 80,
-    crew: { grower: 10 },
+    crew: { grower: 8 },
     lifetimeYears: 28,
     failuresPerYear: 0.1,
     priority: 3,
@@ -198,7 +198,7 @@ export const STRUCTURE_TYPES: Record<StructureKind, StructureType> = {
     electronics: 900,
     labor: 2_600,
     power: 110,
-    crew: { engineer: 42 },
+    crew: { engineer: 30 },
     lifetimeYears: 30,
     failuresPerYear: 0.12,
     priority: 5,
@@ -273,8 +273,8 @@ export const WELL_DEPTH_KILOMETERS = 3.5;
 export const WATER_PLANT_OUTPUT = 420;
 export const OXYGEN_PLANT_OUTPUT = 34;
 export const FOUNDRY_OUTPUT = 330;
-export const WORKSHOP_OUTPUT = 17;
-export const ELECTRONICS_OUTPUT = 0.8;
+export const WORKSHOP_OUTPUT = 22;
+export const ELECTRONICS_OUTPUT = 1.5;
 
 /** Per person and day, in kilograms. NASA's planning values, rounded. */
 export const OXYGEN_USE = 0.84;

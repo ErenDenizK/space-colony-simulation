@@ -69,7 +69,7 @@ function blankState(experiment: Experiment): ColonyState {
     stocks: emptyStocks(),
     flows: {},
     power: { generation: 0, demand: 0, lifeSupport: 1, farming: 1, industry: 1 },
-    labor: { capacity: even(0), demand: even(0), coverage: even(1), spare: 0 },
+    labor: { capacity: even(0), demand: even(0), coverage: even(1), industry: 1, spare: 0 },
     projects: [],
     society: {
       morale: 0.65,
@@ -117,7 +117,7 @@ export function foundColony(experiment: Experiment): ColonyContext {
 
   for (let i = 0; i < colony.crew; i += 1) {
     addPerson(context, {
-      ageYears: 25 + ((i * 7919) % 17),
+      ageYears: 22 + ((i * 7919) % 17),
       bornHere: false,
       occupation: FIRST_TRADES[i % FIRST_TRADES.length] ?? OCCUPATIONS[0] ?? 'engineer',
       skill: 0.45 + 0.5 * colony.training,

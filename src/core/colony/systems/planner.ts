@@ -138,7 +138,7 @@ export function assessNeeds(context: ColonyContext): Need[] {
 
   add(
     'house',
-    Math.ceil((expected * (1.02 + 0.12 * colony.ambition)) / HOUSE_CAPACITY),
+    Math.ceil((expected * (1.03 + 0.2 * colony.ambition)) / HOUSE_CAPACITY),
     2.4,
     `There is room for ${standing(state, 'house').length * HOUSE_CAPACITY} people, and ${Math.round(expected)} are expected.`,
   );
@@ -153,10 +153,17 @@ export function assessNeeds(context: ColonyContext): Need[] {
   }
 
   const upkeep = yearlyUpkeep(context);
-  add('foundry', 1 + Math.floor(people / 90), 2, 'Building needs material from here.');
+  // More works are useless without hands to run them.
+  const staffed = state.labor.industry > 0.7;
+  add(
+    'foundry',
+    staffed ? 1 + Math.floor(people / 90) : 1,
+    2,
+    'Building needs material from here.',
+  );
   add(
     'workshop',
-    Math.max(1, Math.ceil((upkeep.parts * 1.35 + people * 25) / 6_200)),
+    !staffed ? 1 : Math.max(1, Math.ceil((upkeep.parts * 1.35 + people * 25) / 7_500)),
     2.6,
     `Upkeep uses ${Math.round(upkeep.parts)} kg of parts a year.`,
     shortageCause(state, 'parts'),
@@ -168,10 +175,10 @@ export function assessNeeds(context: ColonyContext): Need[] {
     1.1,
     'Children are growing up here.',
   );
-  if (people >= 85 && state.society.technology > 0.42) {
+  if (people >= 85 && state.society.technology > 0.42 && staffed) {
     add(
       'electronics-works',
-      Math.max(1, Math.ceil((upkeep.electronics * 1.3) / 290)),
+      Math.max(1, Math.ceil((upkeep.electronics * 1.3) / 540)),
       2.2,
       'Every lamp and pump depends on electronics that nobody here can make.',
       shortageCause(state, 'electronics'),

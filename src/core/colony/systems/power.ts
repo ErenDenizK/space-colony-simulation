@@ -18,6 +18,7 @@ import {
 } from '../content.ts';
 import { outageCauses, updateShortage } from '../trouble.ts';
 import type { ColonyContext, ColonySystem, EventCause, StructureKind } from '../types.ts';
+import { INDUSTRY_KINDS, industryLoad } from './industry.ts';
 
 export const GENERATORS: readonly StructureKind[] = [
   'solar-field',
@@ -92,8 +93,12 @@ export function measurePowerDemand(context: ColonyContext): PowerDemand {
   const oxygenPower = (oxygenPlants * 34 * 0.6 * OXYGEN_KILOWATT_HOURS) / 24;
   const envelopes = structuresOf(state, 'lifting-envelope').length * 2;
   let industry = 0;
-  for (const kind of ['foundry', 'workshop', 'electronics-works', 'clinic', 'school'] as const) {
+  for (const kind of ['clinic', 'school'] as const) {
     industry += structuresOf(state, kind).length * STRUCTURE_TYPES[kind].power;
+  }
+  for (const kind of INDUSTRY_KINDS) {
+    const load = 0.15 + 0.85 * industryLoad(context, kind) * state.labor.industry;
+    industry += structuresOf(state, kind).length * STRUCTURE_TYPES[kind].power * load;
   }
   const lamps = STRUCTURE_TYPES.greenhouse.power * (1 - 0.3 * state.society.technology);
   return {
