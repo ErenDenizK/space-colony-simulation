@@ -45,7 +45,8 @@ vec3 bumped(vec3 n, vec3 p, float height) {
   vec3 fall = sign(size) * (dFdx(height) * a + dFdy(height) * b);
   // Next to an edge the difference says nothing about the slope, so it is held back.
   fall *= min(1.0, 1.2 * abs(size) / max(length(fall), 1e-6));
-  return normalize(abs(size) * n - fall);
+  // On the last pixel of a triangle, both differences can be zero.
+  return normalize(max(abs(size), 1e-9) * n - fall);
 }
 
 /** Broken rock, at most one piece per cell: height in meters, share of the pixel, and shade. */

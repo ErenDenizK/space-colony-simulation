@@ -24,10 +24,11 @@ out float vLift;
 #endif
 out vec3 vPosition; // on the still sea
 out vec3 vNormal;
-out vec4 vGround;
-out vec4 vCover;
+// Beside a thin triangle, plain ones would be drawn out far beyond their range.
+centroid out vec4 vGround;
+centroid out vec4 vCover;
 out float vSea;
-out float vHole;
+centroid out float vHole;
 void main() {
   vPosition = position;
   vNormal = normal;
@@ -273,10 +274,10 @@ uniform float uEmber; // its light
 uniform vec4 uDeckShade; // middle of the settlement's shade on the deck, radius
 in vec3 vPosition;
 in vec3 vNormal;
-in vec4 vGround;
-in vec4 vCover;
+centroid in vec4 vGround;
+centroid in vec4 vCover;
 in float vSea;
-in float vHole; // meters that craters add to the ground, below 0 in them
+centroid in float vHole; // meters that craters add to the ground, below 0 in them
 layout(location = 0) out vec4 outColor;
 
 /** Slope of small billows on a cloud deck. It fades where they get too small to see. */
