@@ -7,7 +7,8 @@ import { whileStepping } from '../../src/core/colony/colony.ts';
 import { livingUntil, RULES_VERSION, runColonyUntil } from '../../src/core/colony/engine.ts';
 import { changedPast, pastUntil } from '../../src/core/colony/past.ts';
 import type { ColonyContext, ColonyState, Rule } from '../../src/core/colony/types.ts';
-import { missingPart, UPGRADES, upgradeColony, type Saved } from '../../src/core/colony/upgrade.ts';
+import { UPGRADES, upgradeColony, type Saved } from '../../src/core/colony/upgrade.ts';
+import { exampleFor, missingPart } from '../../src/core/colony/whole.ts';
 import { createExperiment } from '../../src/core/experiment.ts';
 import { PRESETS } from '../../src/core/planet/presets.ts';
 import {
@@ -291,6 +292,18 @@ describe('the past of the shared colony', () => {
       'other statistics': ({ state }) => {
         state.history[4]!.population += 1;
       },
+      'a friend from long ago': ({ state }) => {
+        state.ties.friendships.push({ ...state.ties.friendships[0]!, from: day - 300 });
+      },
+      'friends who never met': ({ state }) => {
+        state.ties.friendships.pop();
+      },
+      'a lonely time that nobody knew of': ({ state }) => {
+        state.people[2]!.alone.push({ since: day - 90, until: null });
+      },
+      'a harvest that never failed': ({ state }) => {
+        state.farm.past.pop();
+      },
       'an end': ({ state }) => {
         state.outcome = { kind: 'died-out', day, event: state.log.length - 1 };
       },
@@ -350,6 +363,34 @@ describe('the past of the shared colony', () => {
         nothing,
       ),
     ).toThrow('state.people.7.claim');
+    // What is empty in most colonies is compared as well: a shortage, a sick harvest, a tie.
+    const { state: rich } = structuredClone(before);
+    const { ties, farm, people } = rich;
+    const [person] = people;
+    const example = exampleFor(before.experiment, {
+      ...rich,
+      shortages: { parts: { ...({} as NonNullable<ColonyState['shortages']['parts']>) } },
+    });
+    const parts: [name: string, part: object | null | undefined, put: (part: never) => void][] = [
+      ['shortages.parts', example.shortages.parts, (part) => (rich.shortages.parts = part)],
+      ['farm.blight', example.farm.blight, (part) => (farm.blight = part)],
+      ['farm.past.0', example.farm.past[0], (part) => (farm.past = [part])],
+      ['ties.quarrels.0', example.ties.quarrels[0], (part) => (ties.quarrels = [part])],
+      ['ties.friendships.0', example.ties.friendships[0], (part) => (ties.friendships = [part])],
+      ['people.0.alone.0', example.people[0]!.alone[0], (part) => (person!.alone = [part])],
+      ['rules.0', example.rules[0], (part) => (rich.rules = [part])],
+      ['society.outbreak', example.society.outbreak, (part) => (rich.society.outbreak = part)],
+    ];
+    for (const [name, part, put] of parts) {
+      for (const key of Object.keys(part!)) {
+        const cut = { ...part };
+        without(cut, key);
+        put(cut as never);
+        expect(missingPart({ ...before, state: rich })).toBe(`state.${name}.${key}`);
+      }
+      put({ ...part } as never);
+      expect(missingPart({ ...before, state: rich }), name).toBeNull();
+    }
     const poorer = structuredClone(before);
     without(poorer.experiment.planet.parameters, 'ringShare');
     expect(() => throughRules(poorer, nothing)).toThrow('planet.ringShare');
@@ -357,6 +398,28 @@ describe('the past of the shared colony', () => {
       experiment.planet.parameters.ringShare = 0;
     });
     expect(filled.experiment.planet.parameters.ringShare).toBe(0);
+  });
+
+  it('has an example of everything that a colony comes to have', () => {
+    /** The first thing in a colony for which the example has nothing to compare it with. */
+    const strange = (value: unknown, example: unknown, path: string): string | null => {
+      if (typeof value !== 'object' || value === null) return null;
+      if (typeof example !== 'object' || example === null) return path;
+      const isList = Array.isArray(value);
+      for (const [key, part] of Object.entries(value)) {
+        // A cause is an event or a fact, so no example could stand for all of them.
+        if (key === 'causes') continue;
+        const same = (example as Record<string, unknown>)[isList ? '0' : key];
+        const found = strange(part, same, `${path}.${isList ? '*' : key}`);
+        if (found) return found;
+      }
+      return null;
+    };
+    for (const state of [...moments, new SharedLife(SHORT).on(200 * YEAR).state])
+      expect(
+        strange(state, exampleFor(context.experiment, state), 'state'),
+        'Add an example of it to src/core/colony/whole.ts',
+      ).toBeNull();
   });
 
   it('is not handed to rules that cannot go on with it', () => {
@@ -466,6 +529,9 @@ describe('colonies of earlier rules', () => {
     expect(changedPast(before.state, later.state)).toBeNull();
     expect(later.state.log.slice(0, before.state.log.length)).toEqual(before.state.log);
     expect(later.state.clock.day).toBeGreaterThan(before.day);
+    // Nobody wakes up without friends because the record only now begins to know them.
+    const lonely = later.state.people.filter(({ alone }) => alone.length > 0);
+    expect(lonely.length).toBeLessThan(later.state.people.length / 4);
     // What the new rules make of it can be stored again, so no number got lost on the way.
     expect(() => writeCheckpoint(later, after.eras)).not.toThrow();
   });

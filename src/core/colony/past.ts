@@ -6,16 +6,30 @@
  * rules, must agree about every day that both have lived.
  */
 
-import type { ColonyState } from './types.ts';
+import type { ColonyState, TiesState } from './types.ts';
 
 /** Entries that were there on a day. Older rules may not have kept such a list at all. */
 function upTo<T>(list: readonly T[] | undefined, day: number, dayOf: (entry: T) => number): T[] {
   return (list ?? []).filter((entry) => dayOf(entry) <= day);
 }
 
+/** The same for a list that newer rules may fill in, because older ones did not keep it. */
+function kept<T, U>(
+  list: readonly T[] | undefined,
+  day: number,
+  dayOf: (entry: T) => number,
+  shown: (entry: T) => U,
+): U[] | undefined {
+  return list && upTo(list, day, dayOf).map(shown);
+}
+
 /** What a visitor who comes on some day can learn about that day and all days before it. */
 export function pastUntil(state: ColonyState, day: number): Record<string, unknown> {
   const { people } = state;
+  const ties = state.ties as TiesState | undefined;
+  // A disease has its last day from the start, and nobody there knows it.
+  const seen = Math.min(day, state.clock.day);
+  const over = (end: number | null): number | null => (end !== null && end > seen ? null : end);
   return {
     log: upTo(state.log, day, (event) => event.day),
     history: upTo(state.history, day, (sample) => sample.day),
@@ -33,6 +47,12 @@ export function pastUntil(state: ColonyState, day: number): Record<string, unkno
       partners: upTo(person.partners, day, (bond) => bond.from).map((bond) =>
         bond.until !== null && bond.until > day ? { ...bond, until: null, end: null } : bond,
       ),
+      alone: kept(
+        person.alone,
+        day,
+        ({ since }) => since,
+        ({ since, until }) => ({ since, until: over(until) }),
+      ),
       end: person.end && person.end.day <= day ? person.end : null,
     })),
     structures: upTo(state.structures, day, (structure) => structure.builtDay).map(
@@ -48,8 +68,26 @@ export function pastUntil(state: ColonyState, day: number): Record<string, unkno
       kind,
       since,
       event,
-      until: until !== null && until > day ? null : until,
+      until: over(until),
     })),
+    friendships: kept(
+      ties?.friendships,
+      day,
+      ({ from }) => from,
+      ({ a, b, ground, from, until }) => ({ a, b, ground, from, until: over(until) }),
+    ),
+    quarrels: kept(
+      ties?.quarrels,
+      day,
+      ({ since }) => since,
+      ({ until, ...quarrel }) => ({ ...quarrel, until: over(until) }),
+    ),
+    blights: kept(
+      state.farm.past,
+      day,
+      ({ startDay }) => startDay,
+      ({ endDay, ...blight }) => ({ ...blight, endDay: over(endDay) }),
+    ),
     outcome: state.outcome && state.outcome.day <= day ? state.outcome : null,
   };
 }

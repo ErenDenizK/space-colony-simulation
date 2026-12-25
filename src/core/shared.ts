@@ -21,7 +21,8 @@ import {
   type ColonyState,
   type Experiment,
 } from './colony/types.ts';
-import { missingPart, UPGRADES, upgradeColony, type Saved } from './colony/upgrade.ts';
+import { UPGRADES, upgradeColony, type Saved } from './colony/upgrade.ts';
+import { missingPart } from './colony/whole.ts';
 import { createExperiment } from './experiment.ts';
 
 /** One real day is a month there. A step of ten days then takes eight hours, without a rest. */
