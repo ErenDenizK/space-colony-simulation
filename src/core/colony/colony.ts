@@ -24,7 +24,16 @@ import {
 } from './types.ts';
 
 export function emptyStocks(): Stocks {
-  return { water: 0, oxygen: 0, food: 0, material: 0, parts: 0, electronics: 0, nitrogen: 0 };
+  return {
+    water: 0,
+    oxygen: 0,
+    food: 0,
+    material: 0,
+    parts: 0,
+    electronics: 0,
+    nitrogen: 0,
+    scrap: 0,
+  };
 }
 
 /**
@@ -335,6 +344,7 @@ export function addStructure(context: ColonyContext, kind: StructureKind): Struc
     brokenBy: null,
     repair: 0,
     improvised: false,
+    clearedDay: null,
     timeline: [{ day: state.clock.day, status: 'working' }],
   };
   state.counters.structure += 1;

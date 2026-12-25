@@ -118,13 +118,11 @@ in vec4 state; // row of the light table, packed neglect, dust, tone (2 on a hea
 out vec3 vPosition;
 out vec3 vNormal;
 out vec3 vLocal;
-flat out mat4 vPlace;
+flat out mat4x3 vPlace;
 out vec3 vColor;
 flat out vec3 vKind; // finish, room, how bright the room is
 out vec4 vTrait; // gloss, height up to which soil clings, share of the light around, lamp light from outside
 flat out vec4 vState;
-flat out vec4 vWear; // neglect, wreckage, straw, cut plants
-flat out float vHoar; // frost on the walls
 #ifdef BAR
 out vec3 vAxis; // nearest point on the middle line of a bar
 out vec4 vBar; // drawn radius, size of a pixel, share that is really covered, radius in pixels
@@ -208,7 +206,7 @@ void main() {
   }
   vPosition = world.xyz;
   vLocal = position;
-  vPlace = instanceMatrix;
+  vPlace = mat4x3(instanceMatrix);
   vColor = paint.rgb * paint.rgb;
 #ifdef HOSTED
   if (finish >= ${FINISH.skin}) {
@@ -227,9 +225,6 @@ void main() {
   // People bear no marks, and their colors are done.
   vState.w = 1.0;
 #endif
-  vec3 coat = coatOf(state.y);
-  vWear = vec4(wear, coat.xy);
-  vHoar = coat.z;
   gl_Position = projectionMatrix * modelViewMatrix * world;
 }
 `;
@@ -258,13 +253,11 @@ uniform vec3 uSoil; // share of the second soil at the settlement, and its slope
 in vec3 vPosition;
 in vec3 vNormal;
 in vec3 vLocal;
-flat in mat4 vPlace;
+flat in mat4x3 vPlace;
 in vec3 vColor;
 flat in vec3 vKind;
 in vec4 vTrait;
 flat in vec4 vState;
-flat in vec4 vWear;
-flat in float vHoar;
 #ifdef BAR
 in vec3 vAxis;
 in vec4 vBar;
@@ -272,13 +265,18 @@ in vec4 vBar;
 layout(location = 0) out vec4 outColor;
 
 ${MARKS}
+${WEAR}
+// Read from the state again, because a card has to store all that passes from a corner to a pixel.
+vec4 aging; // neglect, wreckage, straw, cut plants
+float hoar; // frost on the walls
+
 float grayOf(vec3 color) { return dot(color, vec3(0.3, 0.55, 0.15)); }
 
 /** Whether people have carried this part of a building away. The walls go sheet by sheet. */
 bool isCarriedOff() {
-  if (vWear.y <= 0.0 || int(vKind.x + 0.5) == 1 || !isTakenApart(vState.w)) return false;
+  if (aging.y <= 0.0 || int(vKind.x + 0.5) == 1 || !isTakenApart(vState.w)) return false;
   float luck = fract(sin(dot(floor(vLocal.xz / 1.4 + vState.z * 7.0), vec2(12.99, 78.23))) * 4375.85);
-  return vLocal.y > leftOf(vWear.y) * (0.95 + 0.25 * luck);
+  return vLocal.y > leftOf(aging.y) * (0.95 + 0.25 * luck);
 }
 
 /** What settles on things here: dust, snow, or, in the clouds, the residue of acid haze. */
@@ -289,8 +287,8 @@ vec3 settling() {
 /** How much of a surface that faces up so far is hidden by the frost of a cold building. */
 float hoarOn(float level) {
   float patches = texture(uNoise, vPosition / 2.3).r * 0.6 + texture(uNoise, vPosition / 0.7).g * 0.4;
-  float layer = vHoar * 1.5 - 0.5 + 0.3 * smoothstep(-0.2, 0.7, level);
-  return 0.9 * smoothstep(0.0, 0.35, layer + (patches - 0.5) * 0.9 * vHoar);
+  float layer = hoar * 1.5 - 0.5 + 0.3 * smoothstep(-0.2, 0.7, level);
+  return 0.9 * smoothstep(0.0, 0.35, layer + (patches - 0.5) * 0.9 * hoar);
 }
 
 /** Paint that years of light and grit have worn toward the tone of the ground. */
@@ -313,11 +311,11 @@ vec3 lampsOf(int room, vec3 p, vec3 n, float free) {
     vec3 tint = vec3(1.0);
     vec3 to = lamp - p;
 #else
-    vec3 lamp = (vPlace * vec4(at.xyz, 1.0)).xyz;
+    vec3 lamp = vPlace * vec4(at.xyz, 1.0);
     vec3 tint = uLampShape[i].rgb;
     vec3 to = lamp - p;
     // A row of lamps shines from its nearest place.
-    vec3 along = normalize(vPlace[0].xyz);
+    vec3 along = normalize(vPlace[0]);
     to -= along * clamp(dot(to, along), -uLampShape[i].w, uLampShape[i].w);
 #endif
     float d2 = dot(to, to);
@@ -338,21 +336,23 @@ vec3 shaded() {
   vec3 toEye = cameraPosition - vPosition;
   float away = length(toEye);
   vec3 eye = toEye / away;
-  float neglect = vWear.x;
-  float wreck = vWear.y;
+  float neglect = aging.x;
+  float wreck = aging.y;
 
   if (finish == 2) {
     float free = vTrait.x;
     // Under one warm lamp, an eye sees colors paler than they are.
     vec3 color = mix(vec3(grayOf(vColor)), vColor, 0.72);
-    if (neglect + wreck + vWear.z + vWear.w > 0.0) {
+    if (neglect + wreck + aging.z + aging.w > 0.0) {
       // Nothing else in a room is as green as leaves.
       float leaf = smoothstep(1.25, 1.6, color.g / max(max(color.r, color.b), 0.001));
       // A disease turns them to straw, also those that were hardly green.
       float plant = smoothstep(1.02, 1.2, color.g / max(max(color.r, color.b), 0.001));
+#ifdef TORN
       // People cut the beds, and new plants grow back in tufts.
-      if (vWear.w > 0.0 && plant > 0.3 && texture(uNoise, vLocal / vec3(3.1, 0.9, 0.9)).r * 0.6 + 0.2 < vWear.w) discard;
-      color = mix(color, mix(vec3(0.2, 0.135, 0.045), vec3(0.62, 0.45, 0.19), smoothstep(0.03, 0.3, color.g)), plant * vWear.z);
+      if (aging.w > 0.0 && plant > 0.3 && texture(uNoise, vLocal / vec3(3.1, 0.9, 0.9)).r * 0.6 + 0.2 < aging.w) discard;
+#endif
+      color = mix(color, mix(vec3(0.2, 0.135, 0.045), vec3(0.62, 0.45, 0.19), smoothstep(0.03, 0.3, color.g)), plant * aging.z);
       // Without care, plants dry out within two or three years, and without a roof at once.
       vec3 dry = mix(vec3(0.17, 0.1, 0.045), vec3(0.27, 0.19, 0.09), smoothstep(0.05, 0.25, color.g));
       color = mix(color, dry, leaf * smoothstep(0.02, 0.2, neglect + wreck));
@@ -362,6 +362,7 @@ vec3 shaded() {
     }
     // What comes in through the window falls on what faces it. The star reaches in as well, but
     // only the finest shadow map can tell where, so far from a window it does not count.
+    starFrom = vTrait.z > 0.02 ? 0.0 : 2.0;
     Light light = lightAt(vPosition, n, vTrait.z, uPlain);
     light.star *= smoothstep(0.02, 0.12, vTrait.z);
     // Walls and floor pass some of it on.
@@ -393,7 +394,7 @@ vec3 shaded() {
       // The object has its origin in the middle of the ramp, and its size changes. What stands
       // on the heap brings some of its soil along.
       vec3 edge = toneOf(vState.w) > 1.5 ? vec3(-9.0, 0.0, 12.0) : vec3(0.0, 0.0, ${DUG_EDGE.toFixed(1)});
-      color = dugSoil(vPosition, planet, (vLocal - edge) * length(vPlace[0].xyz), altitude, level, away, n);
+      color = dugSoil(vPosition, planet, (vLocal - edge) * length(vPlace[0]), altitude, level, away, n);
     } else {
       color = coveredGround(vPosition, planet, altitude, level, 0.0, 1.0,
         mixed, 0.0, worn, n, soilOpen);
@@ -402,7 +403,7 @@ vec3 shaded() {
 #endif
     }
   } else if (finish == 5) {
-    float size = length(vPlace[0].xyz);
+    float size = length(vPlace[0]);
     color = rockColor(vPosition, vLocal * size, up, size, vPosition.y - vPlace[3].y - 0.12 * size, vState.z, away, n);
   } else {
     bool cloud = uCloudWorld > 0.5;
@@ -414,7 +415,7 @@ vec3 shaded() {
 
     if (wreck > 0.0 && finish == 0 && !isTakenApart(vState.w)) {
       // Panels of the outer skin are gone here and there, and bare sheet shows below them.
-      vec3 m = abs(transpose(mat3(vPlace)) * n);
+      vec3 m = abs(n * mat3(vPlace));
       vec2 on = m.y > max(m.x, m.z) ? vLocal.xz : m.x > m.z ? vLocal.zy : vLocal.xy;
       vec2 sheet = on / vec2(1.7, 1.05) + (fine - 0.5) * 0.22;
       vec2 cell = floor(sheet);
@@ -445,7 +446,7 @@ vec3 shaded() {
     } else {
       // Soil gathers low on walls and on level surfaces. That ties an object to its ground.
       vec3 dust = mix(uPlain, uFrostColor, uFrost * max(smoothstep(0.3, 0.8, level), neglect));
-      float climb = vTrait.y + neglect * (0.7 + 1.5 * texture(uNoise, vPosition / 13.0).r);
+      float climb = vTrait.y + (neglect > 0.0 ? neglect * (0.7 + 1.5 * texture(uNoise, vPosition / 13.0).r) : 0.0);
       float low = climb > 0.0 ? 1.0 - smoothstep(climb * 0.6 * neglect, climb, base + (speck - 0.5) * 0.9) : 0.0;
       float lying = smoothstep(0.35, 0.95, level) * (0.25 + 0.35 * vState.z + 0.3 * uFrost);
       // Little stays on what is as smooth as solar film, and people wipe it.
@@ -457,7 +458,7 @@ vec3 shaded() {
       if (finish != 0) aged *= neglect;
       color = mix(color, dust, aged);
       gloss *= 1.0 - aged;
-      if (vHoar > 0.0) {
+      if (hoar > 0.0) {
         // Frozen air settles on what is cold: first on what faces the sky, then on every wall.
         float white = hoarOn(level);
         color = mix(color, uFrostColor, white);
@@ -480,6 +481,7 @@ vec3 shaded() {
 
   // Which part of the view its own object takes is known for each corner. Heaped soil lies in the open.
   float open = finish == 1 ? standingShade(vPosition) * soilOpen : vTrait.z;
+  if (finish != 1) starFrom = 0.0;
   Light light = lightAt(vPosition, n, open, uPlain);
 #ifndef BAR
   if (finish == 1)
@@ -544,8 +546,8 @@ vec4 filmed() {
   vec3 eye = normalize(cameraPosition - vPosition);
   if (dot(n, eye) < 0.0) n = -n;
   bool glass = vTrait.x > 0.9;
-  float neglect = vWear.x;
-  float wreck = vWear.y;
+  float neglect = aging.x;
+  float wreck = aging.y;
   if (wreck > 0.0) {
     // The skin of a ruined greenhouse hangs in rags, and panes are gone.
     float weak = texture(uNoise, vLocal / vec3(9.0, 23.0, 23.0) + vState.z).r * 0.7
@@ -557,6 +559,7 @@ vec4 filmed() {
   float sine = dot(up, uStarDirection);
   vec3 mirrored = reflect(-eye, n);
   float fresnel = 0.04 + 0.96 * pow(clamp(1.0 - dot(n, eye), 0.0, 1.0), 5.0);
+  starFrom = 0.0;
   Light light = lightAt(vPosition, n, 1.0, uPlain);
   vec3 above = uStarLight * skyAt(height, sine) / PI + uNight;
   vec3 below = uPlain * (above + uStarLight * starlightAt(0.0, sine) * max(sine, 0.0) / PI);
@@ -570,11 +573,11 @@ vec4 filmed() {
   float dust = glass ? 0.015 : 0.035 + 0.1 * smoothstep(0.35, 0.8, fine) + 0.12 * max(dot(n, up), 0.0);
   dust = mix(dust, clamp(0.25 + 0.75 * fine, 0.0, 0.8), neglect);
   vec3 lying = reflected(mix(settling(), vec3(0.6), glass ? 0.0 : 0.4), light);
-  if (vHoar > 0.0) dust = max(dust, hoarOn(dot(n, up)));
+  if (hoar > 0.0) dust = max(dust, hoarOn(dot(n, up)));
   // Lamps behind a film make it shine a little by night.
   if (!glass) {
     // The light has met the leaves before: it is green, or the color of straw, or that of bare beds.
-    vec3 met = mix(mix(vec3(0.76, 0.92, 0.4), vec3(1.0, 0.7, 0.32), vWear.z), vec3(0.66, 0.56, 0.44), vWear.w);
+    vec3 met = mix(mix(vec3(0.76, 0.92, 0.4), vec3(1.0, 0.7, 0.32), aging.z), vec3(0.66, 0.56, 0.44), aging.w);
     lying += uWindowLight * met * vKind.z * 0.55;
   }
   float share = clamp(fresnel + dust, 0.0, 1.0);
@@ -583,7 +586,14 @@ vec4 filmed() {
 #endif
 
 void main() {
+  vec3 coat = coatOf(vState.y);
+  aging = vec4(wearOf(vState.y), coat.xy);
+  hoar = coat.z;
+  // Many cards find out what lies behind something before they paint it, but only for a program
+  // that can leave no holes. So whatever is whole has a program of its own.
+#ifdef TORN
   if (isCarriedOff()) discard;
+#endif
 #ifdef FILM
   outColor = filmed();
 #elif !defined(BAR)
