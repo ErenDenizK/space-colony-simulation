@@ -59,6 +59,8 @@ export interface BodySight {
   /** 0 in the sky of the settlement, 1 where the whole system is in view. */
   outside: number;
   rotation: Matrix4;
+  /** The star that lights everything, from the center of the settled world. Null without one. */
+  star: Vector3 | null;
 }
 
 /** Most bodies in one sky: a star, a giant, home, a ship, this world, and seven neighbors. */
@@ -118,9 +120,8 @@ export class Bodies {
 
   /** Lays out all bodies for one picture. The farthest is drawn first. `share` fades them all. */
   show(bodies: readonly ShownBody[], sight: BodySight, share = 1): void {
-    const { eye, perRadian, pixelRatio, exposure, outside } = sight;
+    const { eye, perRadian, pixelRatio, exposure, outside, star } = sight;
     (this.mesh.material.uniforms.uRotation!.value as Matrix4).copy(sight.rotation);
-    const star = bodies.find(({ kind }) => kind === 'star');
     const seen = bodies
       .map((body) => {
         const way = body.position.clone().sub(eye);
@@ -138,7 +139,7 @@ export class Bodies {
       const toStar =
         kind === 'star' || !star
           ? direction.clone().negate()
-          : star.position.clone().sub(body.position).normalize();
+          : star.clone().sub(body.position).normalize();
       const point = kind === 'star' ? 0 : 1 - smoothstep(1.2, 3, pixels / pixelRatio);
       const lit = phaseLight(Math.acos(clamp(-toStar.dot(direction), -1, 1)));
 

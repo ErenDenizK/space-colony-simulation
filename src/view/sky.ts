@@ -37,7 +37,11 @@ export function starDirection(
   return sinkBelowHorizon(trueDirection(parameters, facts, clock));
 }
 
-export function trueDirection(parameters: PlanetParameters, facts: PlanetFacts, clock: number): Vector3 {
+export function trueDirection(
+  parameters: PlanetParameters,
+  facts: PlanetFacts,
+  clock: number,
+): Vector3 {
   if (!facts.star) return new Vector3(0, 1, 0);
   if (parameters.tidallyLocked) {
     // The pole of the picture's planet points at the star, so the star stands in the north.

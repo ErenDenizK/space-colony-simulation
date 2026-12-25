@@ -167,6 +167,8 @@ export interface Company {
   bodies: readonly ShownBody[];
   /** The settled world as the others see it. It takes over when the ground is too small to draw. */
   own: ShownBody;
+  /** The star that lights them all, from the center of the world. Null without one. */
+  star: Vector3 | null;
   /** Share of the star that nothing covers. */
   starShare: number;
   /** Light of a giant by night, where 1 is sunlight at Earth, and where it comes from. */
@@ -861,13 +863,13 @@ export class Stage {
     };
   }
 
-  /** Points the star. The shadow maps are redrawn only when it has moved. */
-  setStar(direction: Vector3): void {
+  /** Points the star. The shadow maps are redrawn only when it has moved, and `shadows` asks for it. */
+  setStar(direction: Vector3, shadows = true): void {
     if (direction.distanceTo(this.starDirection) < 1e-5) return;
     const now = direction.clone().normalize();
     if (now.equals(this.starDirection)) return;
     this.starDirection.copy(now);
-    for (const town of this.towns) town.setStar(now);
+    if (shadows) for (const town of this.towns) town.setStar(now);
   }
 
   /** Sets what stands in the sky. */
@@ -1196,13 +1198,10 @@ export class Stage {
         stars: stars.uStars!.value as number,
         outside,
         rotation: sky,
+        star: company.star,
       };
       this.bodies.show(company.bodies, sight);
-      this.point.show(
-        [...company.bodies.filter(({ kind }) => kind === 'star'), company.own].slice(-1),
-        sight,
-        1 - smoothstep(POINT.to, POINT.from, size),
-      );
+      this.point.show([company.own], sight, 1 - smoothstep(POINT.to, POINT.from, size));
     }
     this.point.mesh.visible = company !== null && size < POINT.from;
     this.terrain.visible = near;

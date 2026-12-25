@@ -134,5 +134,6 @@ export function outwardPose(path: OutwardPath, start: EyePose, u: number, aspect
     clearance: lerp(start.clearance, distance, settle),
     focus: distance,
     height: start.height,
+    outside: smoothstep(0.3, 0.92, u),
   };
 }

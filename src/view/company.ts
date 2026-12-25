@@ -53,9 +53,9 @@ const GIANT_COLORS: readonly { kelvin: number; bright: Rgb; dark: Rgb }[] = [
   // Ammonia clouds over brown ones, as on Jupiter and Saturn.
   { kelvin: 120, bright: [0.78, 0.69, 0.55], dark: [0.42, 0.275, 0.17] },
   // Clouds of water, white over gray-blue depths.
-  { kelvin: 210, bright: [0.8, 0.79, 0.76], dark: [0.36, 0.4, 0.45] },
+  { kelvin: 240, bright: [0.8, 0.79, 0.76], dark: [0.36, 0.4, 0.45] },
   // Too warm for any cloud. Only the deep, clear gas scatters light, and it scatters blue.
-  { kelvin: 340, bright: [0.2, 0.33, 0.52], dark: [0.08, 0.15, 0.31] },
+  { kelvin: 360, bright: [0.2, 0.33, 0.52], dark: [0.08, 0.15, 0.31] },
 ];
 
 function mixed(a: Rgb, b: Rgb, share: number): Rgb {
@@ -160,7 +160,10 @@ export class Surroundings {
    * and find their new places when time stands still. From outside, with `follow`, they go along
    * with every day. Returns whether anything moved.
    */
-  advance(seconds: number, { wait, follow, calm }: Record<'wait' | 'follow' | 'calm', boolean>): boolean {
+  advance(
+    seconds: number,
+    { wait, follow, calm }: Record<'wait' | 'follow' | 'calm', boolean>,
+  ): boolean {
     if (this.settled || (wait && !follow)) return false;
     const goal = anglesOn(this.system, this.day);
     const before = this.angles;
@@ -181,6 +184,14 @@ export class Surroundings {
     const { planet, facts } = this;
     const toStar = trueDirection(planet.parameters, facts, this.clock);
     return { toStar, plane: planeOf(this.system, toStar, planet.parameters.tidallyLocked) };
+  }
+
+  /** Distance to home at this moment, or null where nobody comes from. */
+  get homeAu(): number | null {
+    const { home, radiusKilometers } = this.system;
+    if (!home) return null;
+    const away = onOrbit(this.system, this.bearings, home.orbit, this.angles.home).length();
+    return (away * radiusKilometers) / 149_597_870.7;
   }
 
   /** Everything in the sky. `lowered` is where the picture has its star, seen from the ground. */
@@ -280,7 +291,11 @@ export class Surroundings {
       const { direction, distance, radius: size } = system.giant;
       const { bright, dark } = giantColors(facts.giant!.temperatureKelvin);
       const tint: Rgb = look.star?.color ?? [1, 1, 1];
-      const under = (color: Rgb): Rgb => [color[0] * tint[0], color[1] * tint[1], color[2] * tint[2]];
+      const under = (color: Rgb): Rgb => [
+        color[0] * tint[0],
+        color[1] * tint[1],
+        color[2] * tint[2],
+      ];
       bodies.push({
         kind: 'giant',
         position: place(direction.clone().multiplyScalar(distance)),
@@ -308,7 +323,7 @@ export class Surroundings {
         dark: this.color,
         light: look.star?.irradiance ?? 0.02,
       },
-      toStar: look.star ? toStar : null,
+      star: system.star && place(toStar.clone().multiplyScalar(system.star.distance)),
       starShare,
       giant: giantLight,
       turn,
@@ -324,7 +339,9 @@ export class Surroundings {
       .filter((day) => day >= this.day && day - home.flightDays <= this.day)
       .slice(0, 4)
       .map((day) =>
-        flownBy(this.system, bearings, day, this.day).map((at) => at.multiplyScalar(this.look.radius)),
+        flownBy(this.system, bearings, day, this.day).map((at) =>
+          at.multiplyScalar(this.look.radius),
+        ),
       )
       .filter((path) => path.length > 0);
   }
@@ -335,7 +352,9 @@ export class Surroundings {
     const { toStar, plane } = this.bearings;
     const { star, home, giant, neighbors } = system;
     const own = star?.distance ?? 0;
-    const orbits = neighbors.map(({ orbit }) => orbit).filter((orbit) => orbit < FAR_NEIGHBOR * own);
+    const orbits = neighbors
+      .map(({ orbit }) => orbit)
+      .filter((orbit) => orbit < FAR_NEIGHBOR * own);
     return {
       center,
       radius: look.radius,
@@ -382,8 +401,15 @@ export class Surroundings {
     if (giant) {
       const middle = giant.direction.clone().multiplyScalar(giant.distance);
       const from = giant.direction.clone().multiplyScalar(-giant.distance);
-      moonOrbit = circle((angle) => middle.clone().add(from.clone().applyAxisAngle(system.pole, angle)));
-      marks.push({ id: 'giant', kind: 'giant', name: 'The giant', position: scaled(middle.clone()) });
+      moonOrbit = circle((angle) =>
+        middle.clone().add(from.clone().applyAxisAngle(system.pole, angle)),
+      );
+      marks.push({
+        id: 'giant',
+        kind: 'giant',
+        name: 'The giant',
+        position: scaled(middle.clone()),
+      });
     }
     neighbors.forEach((one, i) => {
       if (one.orbit > FAR_NEIGHBOR * (star?.distance ?? 0)) return;

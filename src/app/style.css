@@ -787,7 +787,8 @@ footer {
 }
 
 .settled .others,
-.changed .others {
+.changed .others,
+.reaching .others {
   display: flex;
 }
 
@@ -801,6 +802,82 @@ footer {
 
 .onward {
   display: none;
+}
+
+/* The way out into the system: thin orbits, names, and a few words over the picture. */
+
+.far,
+.far svg {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.far {
+  overflow: hidden;
+  text-shadow: 0 0 10px #000c;
+}
+
+.orbit,
+.flown {
+  fill: none;
+  stroke: var(--quiet);
+  stroke-opacity: 0.45;
+  stroke-width: 1;
+}
+
+.flown {
+  stroke: var(--warm);
+  stroke-opacity: 0.9;
+}
+
+.far-name {
+  position: absolute;
+  left: 0;
+  top: 0;
+  line-height: 22px;
+  white-space: nowrap;
+  color: var(--quiet);
+  opacity: 0;
+  transition: opacity 0.4s ease;
+}
+
+.far-name.open {
+  opacity: 1;
+}
+
+.far-name.colony {
+  color: var(--text);
+}
+
+.far-name.ship {
+  color: var(--warm);
+}
+
+.far-words {
+  position: absolute;
+  display: grid;
+  align-items: end;
+}
+
+.far-words > div {
+  grid-row: 1;
+  grid-column: 1;
+  max-width: 34em;
+  font-size: 17px;
+}
+
+.far-words > .fine {
+  grid-row: 2;
+  margin-top: 10px;
+  font-size: 13px;
+  color: var(--quiet);
+}
+
+.far-words .gone {
+  visibility: hidden;
 }
 
 /* The little that stays when the sheet is folded away. */
@@ -953,6 +1030,15 @@ footer {
 
   .timeline-picture {
     height: 44px;
+  }
+
+  .far-words > div {
+    font-size: 15px;
+  }
+
+  .far-words > .fine {
+    margin-top: 4px;
+    font-size: 12px;
   }
 
   .fold {
