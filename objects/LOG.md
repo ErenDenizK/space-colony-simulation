@@ -1,0 +1,29 @@
+# Log for the objects
+
+Surprises worth remembering, newest first. The [guide](../docs/working/guide.md#learning-as-we-go) explains when to write here.
+
+## 2026-12-25: The rest of the set
+
+- **Shared parts made a family without a style police.** Doors, windows, straps, and bags were taken out of the winning house before anybody designed the next object. Seven designers who never spoke to each other then built objects that a fresh reviewer placed in one colony (belonging 6 to 9.5 of 10). The weakest was the person, the one object that could use almost none of those parts.
+- **Triangle budgets did not hold.** Six of eight objects ended at up to two and a half times their budget, although every brief named it, because each review asked for finer curves and nobody was asked to take anything away. Next time the test should set the budget before the first round, not after the last.
+- **The person was harder than the ship.** Three rounds brought it from craft 4 to 5, while hard objects reached 7 or 8. Faces, hands, and cloth over a body need another method than parts made of rounded boxes and swept straps.
+- **Low scores were useful, high ones less so.** From round 2 on, nearly every object got 8 for whole and character. The list of concrete faults kept moving the work, not the number.
+- **Helpers shared one scratch folder and overwrote each other's scripts,** because they chose names such as `count.ts`. Give each helper its own folder in the brief.
+- **Flat decks drew blocks into soft shadows.** The width of a soft edge was read from single texels. Soil hid it for hours; the first wide, flat, plain surface showed it at once. Blending between texels softened the blocks. A second fault remains: under a very low sun a deck shades itself, so people on the platform in `clouds` have almost no shadow. Two attempts made the shadows on the ground worse and were taken back. Test a stage on a flat plate too.
+- **People and crates gave the settlements their scale.** In the first composition everything stood apart in one row. Overlap, a lower camera, and a rover crossing the front helped more than any new object.
+
+## 2026-12-25: The house contest
+
+- **Designers judged their own houses kindly, reviewers did not, but they agreed on faults.** Five designers reported about 12 to 22 rounds and named few weak points. Three reviewers who had built nothing (Opus 5.6, high) found the same shadow streaks, blunt strap ends, and floating plates in several houses. Faults that appear in more than one entry were mostly faults of the stage or of a shared habit, and cheaper to fix once.
+- **Fresh reviewers kept asking for contact with the ground.** It was the lowest craft point in every round of both finalists. It needed parts made for it: a lip of soil, a sunken plate, a dark line.
+- **Blender and code reached the same quality.** One finalist came from each. What decided was reach: the language of the winner carries over to a rover or a balloon.
+- **One stage fault looked like bad craft in every entry.** Contact darkening read the depth between two pixels, which drew faint stripes on every slanted wall. Designers worked around it for an hour. Look for a stage fault first when several people report the same thing.
+- **Chromium refuses some ports** (6668, 6697). A random port for the picture server failed now and then. It now stays above 9000.
+- **Clouds as a mesh look like snow.** Marching them once as a volume into a panorama takes about 5 seconds without a graphics card, and nothing afterwards.
+
+## 2026-12-25: The stage
+
+- **Software rendering is fast enough to work with.** One 1600x1000 frame with soft shadows, contact darkening, and light in the air takes 0.7 to 0.9 seconds without a graphics card (4 cores, SwiftShader). A picture takes about 4 seconds in total, so looking often is cheap.
+- **Blender installs from PyPI.** `download.blender.org` is blocked in this environment, but the official `bpy` package (5.2.6 LTS, Python 3.13) is a complete headless Blender.
+- **A hard bloom threshold draws a contour across a bright sky.** It looked like a shadow of the house in the air. A wide threshold removes it.
+- **Contact darkening invented dark bands at the edge of the picture,** because samples outside the frame returned the depth of its border. They are skipped now.

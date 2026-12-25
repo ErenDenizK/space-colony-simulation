@@ -1,0 +1,170 @@
+import { Color, DoubleSide, Group, Mesh, type MeshStandardMaterial, Vector3 } from 'three';
+import type { Lamp, ObjectDefinition } from '../../contract';
+import { lerp } from '../../kit/shapes';
+import { createBody } from './body';
+import { addBoots } from './boots';
+import { addFace, createPerson } from './face';
+import { createContact, createLip } from './footing';
+import { addHands } from './hands';
+import { addHelmet, FACE_LAMP, visorGleam } from './helmet';
+import { addPack, addSeat } from './pack';
+import { createStance, POSES, SEAT_METERS } from './poses';
+import { solvePose } from './rig';
+import { SkinBin } from './skin-bin';
+import { ACCENTS, addSuit } from './suit';
+import { addDriver, addTether } from './tool';
+
+const COLLAR_LIGHT = new Color(1, 0.86, 0.7);
+
+/**
+ * A person dressed the way the house is built: soft cloth between straps, hard rings where parts
+ * join, and one colored sash that carries the crate from the shoulder to the opposite hip.
+ */
+export const definition: ObjectDefinition = {
+  id: 'person',
+  title: 'Person',
+  radiusMeters: 0.75,
+  heightMeters: 1.75,
+  parameters: {
+    pose: { label: 'Pose: stand, walk, work, sit', min: 0, max: 3, step: 1, initial: 0 },
+    accent: { label: 'Sash color', min: 0, max: ACCENTS.length - 1, step: 1, initial: 0 },
+    wear: { label: 'Wear', min: 0, max: 1, step: 0.1, initial: 0.5 },
+    dust: { label: 'Dust', min: 0, max: 1, step: 0.1, initial: 0.5 },
+    seat: { label: 'Bring a crate to sit on', min: 0, max: 1, step: 1, initial: 1 },
+    lit: { label: 'Collar light', min: 0, max: 1, step: 0.1, initial: 1 },
+  },
+  shots: {
+    whole: { position: [1.35, 1.35, 2.75], target: [0.02, 0.87, 0], fovDegrees: 40 },
+    close: { position: [0.55, 1.5, 1.45], target: [0.0, 1.36, 0], fovDegrees: 32 },
+    face: { position: [0.24, 1.58, 0.82], target: [-0.01, 1.565, 0.03], fovDegrees: 28 },
+    boots: { position: [0.6, 0.5, 1.05], target: [0.02, 0.13, 0.05], fovDegrees: 32 },
+    hands: { position: [0.42, 1.36, 0.95], target: [0.08, 1.23, 0.1], fovDegrees: 26 },
+    tool: { position: [0.28, 1.42, 1.15], target: [-0.1, 1.17, 0.3], fovDegrees: 28 },
+    profile: { position: [-1.5, 1.5, 0.25], target: [0, 1.45, 0], fovDegrees: 30 },
+    rest: { position: [-0.75, 0.95, 0.7], target: [-0.28, 0.79, 0.04], fovDegrees: 28 },
+    pack: { position: [0.7, 1.55, -1.35], target: [0, 1.22, -0.1], fovDegrees: 34 },
+  },
+  build: ({ surfaces, random, nightness, footing }, values) => {
+    const { pose = 0, accent = 0, wear = 0.5, dust = 0.5, seat = 1, lit = 1 } = values;
+    const name = POSES[Math.round(pose)] ?? 'stand';
+    const person = createPerson(random);
+    const girth = lerp(0.95, 1.06, random());
+    const sink = footing === 'soil' ? 0.014 : footing === 'ice' ? 0.004 : 0;
+    const stance = createStance(name, sink, random);
+    const rest = solvePose(stance.sculptAt);
+    const bin = new SkinBin(rest, wear);
+    const body = createBody(rest, { girth, shoulders: lerp(0.98, 1.05, person.jaw) });
+
+    addSuit(bin, body, rest, {
+      accent: ACCENTS[Math.round(accent)] ?? ACCENTS[0]!,
+      held: stance.grips.L === 'strap',
+      girth,
+    });
+    addHelmet(bin, rest);
+    addFace(bin, person);
+    addPack(bin);
+    addHands(bin, stance.grips, rest);
+    addBoots(bin, rest, footing);
+    if (footing === 'deck') addTether(bin, body.suit, rest);
+    if (name === 'work') addDriver(bin);
+    if (name === 'sit' && seat > 0.5) addSeat(bin, SEAT_METERS);
+
+    const open = { vertexColors: true, side: DoubleSide } as const;
+    const settle = 0.08 + 0.36 * dust;
+    const cloth = surfaces.createSurface({
+      ...open,
+      roughness: 0.88,
+      dust: settle,
+      dustBandMeters: 0.2 + 0.25 * dust,
+      variation: 0.2,
+      variationMeters: 0.5,
+    });
+    const hard = surfaces.createSurface({
+      ...open,
+      roughness: 0.55,
+      metalness: 0.05,
+      dust: settle * 0.8,
+      dustBandMeters: 0.12,
+      variation: 0.2,
+      variationMeters: 0.4,
+    });
+    const fittings = surfaces.createSurface({
+      ...open,
+      roughness: 0.36,
+      metalness: 0.5,
+      dust: settle * 0.5,
+      dustBandMeters: 0.12,
+    });
+    const light = lit * lerp(0.22, 1, nightness);
+    const face = surfaces.createSurface({
+      ...open,
+      roughness: 0.6,
+      dust: 0,
+      variation: 0,
+      room: {
+        position: FACE_LAMP.clone().applyMatrix4(rest.head),
+        color: COLLAR_LIGHT,
+        intensity: light * 0.62,
+      },
+    });
+    const glow = surfaces.createGlow(COLLAR_LIGHT, lit * (0.8 + 1.7 * nightness));
+
+    const root = new Group();
+    root.add(...bin.skeleton.bones);
+    const visor = bin.mesh(
+      'glass',
+      surfaces.createGlass({ opacity: 0.06, dust: 0.05 + 0.1 * dust }),
+      false,
+    );
+    const faceMesh = bin.mesh('face', face);
+    // The hood is thinner than the shadow map can tell apart, so its shade would come in patches.
+    faceMesh.receiveShadow = false;
+    root.add(
+      bin.mesh('cloth', cloth),
+      bin.mesh('hard', hard),
+      bin.mesh('fittings', fittings),
+      faceMesh,
+      bin.mesh('glow', glow, false),
+      visor,
+    );
+    const shine = surfaces.createGlow(new Color(1, 0.97, 0.92), lerp(1.1, 0.35, nightness));
+    shine.vertexColors = true;
+    shine.side = DoubleSide;
+    shine.transparent = true;
+    shine.depthWrite = false;
+    shine.opacity = 0.34;
+    const gleam = new Mesh(visorGleam(), shine);
+    gleam.name = 'gleam';
+    gleam.renderOrder = 2;
+    gleam.matrixAutoUpdate = false;
+    gleam.frustumCulled = false;
+    root.add(gleam);
+    if (footing === 'soil' && name !== 'walk') root.add(createLip(surfaces.ground, rest, sink));
+    const contact = createContact(surfaces);
+    root.add(contact.group);
+
+    const lamp: Lamp = {
+      position: new Vector3(),
+      target: new Vector3(),
+      halfAngle: 1.15,
+      color: COLLAR_LIGHT,
+      intensity: 0.12 * lit,
+      sizeMeters: 0.3,
+    };
+    const roomLamp = (face as MeshStandardMaterial).userData.surface.roomLamp as { value: Vector3 };
+    const update = (time: number): void => {
+      const frames = solvePose(stance.at(time));
+      bin.pose(frames);
+      contact.follow(frames);
+      gleam.matrix.copy(frames.head);
+      gleam.matrixWorldNeedsUpdate = true;
+      // The light is worn, so it moves with the head.
+      roomLamp.value.copy(FACE_LAMP).applyMatrix4(frames.head);
+      // High behind the pane: lower down it would only graze the chest and burn out the hands.
+      lamp.position.set(0, 0.2, 0.13).applyMatrix4(frames.head);
+      lamp.target.set(0, -1.1, 0.95).applyMatrix4(frames.head);
+    };
+    update(0);
+    return { root, lamps: lit > 0 ? [lamp] : [], update };
+  },
+};
