@@ -24,17 +24,31 @@ import {
   footprint,
   planSettlement,
   rackStep,
+  ROOM,
   type Placement,
   type SettlementPlan,
 } from './settlement.ts';
 import { giantBearing, starDirection } from './sky.ts';
-import { bankOf, driftAfter, padLift, rainOf, settlingOf, treadOf, type Pad } from './settling.ts';
+import {
+  bankOf,
+  driftAfter,
+  padLift,
+  rainOf,
+  settlingOf,
+  stoneInWind,
+  treadOf,
+  type Pad,
+} from './settling.ts';
 import { SignRecord, outdoorsOn } from './signs.ts';
 import { directionFromSite, type Terrain } from './terrain.ts';
 import type { TargetWindow, Town } from './town.ts';
 import { Traffic, type Outsider } from './traffic.ts';
 import { WarmthRecord } from './warmth.ts';
+import { drawnGround } from './near-ground.ts';
+import { NearStones } from './near-stones.ts';
+import { FARTHEST_BLOCK } from './scree.ts';
 import { Places } from './places.ts';
+import { stretchesOf, waysOf } from './ways.ts';
 import { assignWindows, atWork, statusAt, windowLights, type Stay } from './windows.ts';
 import { groundAt, shoreAt, type WorldData } from './world.ts';
 
@@ -115,6 +129,11 @@ interface Inside {
   placement: Placement;
 }
 
+/** A smaller stone gathers no sand that one could see, in meters. */
+const GATHERS = 0.25;
+/** The mesh of the ground is exact this far from the town, in meters. Stones farther out lie on its triangles. */
+const EXACT_WITHIN = 240;
+
 export class ShownColony {
   readonly state: ColonyState;
   readonly plan: SettlementPlan;
@@ -125,6 +144,8 @@ export class ShownColony {
   private readonly place: Place;
   readonly town: Town;
   private stays: Stay[];
+  /** The last day on which it is known who lives where. */
+  private readonly lastDay: number;
   /** Someone whose window the eye stays at for as long as they live, wherever they move. */
   private followed: number | null = null;
   private readonly neglect: NeglectRecord;
@@ -158,6 +179,8 @@ export class ShownColony {
   private shownKey = '';
   private readonly slopes = new Map<Placement, readonly [number, number]>();
   private pads: readonly Pad[] = [];
+  /** Null where no ground is. */
+  private readonly nearStones: NearStones | null = null;
   private settledKey = '';
   /** How many meshes had arrived when the foot of something was only a guess, or null. */
   private guessedAt: number | null = null;
@@ -165,15 +188,17 @@ export class ShownColony {
   private clock = 0.8;
   private lastStand: Stand | null | undefined;
 
-  constructor(place: Place, town: Town, state: ColonyState) {
+  /** With `growing`, later states of this colony will follow, and nothing may move until then. */
+  constructor(place: Place, town: Town, state: ColonyState, growing = false) {
     this.place = place;
     this.town = town;
     this.state = state;
     const { planet, facts, world, terrain } = place;
-    this.growth = heapGrowth(state, ({ kind, id }) => {
+    const growth = heapGrowth(state, ({ kind, id }) => {
       const { width, depth } = footprint(kind, id);
       return width * depth;
     });
+    this.growth = growing ? (day) => Math.min(growth(day), ROOM.scale) : growth;
     const evening = facts.star ? starDirection(planet.parameters, facts, EVENING) : null;
     const stones = stonesOf(state);
     this.stones = stones;
@@ -209,16 +234,37 @@ export class ShownColony {
           day,
           size: sizeOfStone(state.people[person]!),
         })),
+        growing,
       },
       world.surface.wind + Math.PI,
     );
     this.windward = world.surface.wind + Math.PI;
-    this.stays = assignWindows(state.people, state.clock.day);
+    // Its days go on until the next state is there, and people stay at home until then.
+    this.lastDay = growing && !state.outcome ? Infinity : state.clock.day;
+    this.stays = assignWindows(state.people, this.lastDay);
     this.neglect = new NeglectRecord(state);
     this.marks = new MarkRecord(state);
     this.signs = new SignRecord(state, this.plan.placements);
     this.errands = new ErrandRecord(state, stones);
     this.traffic = new Traffic(this.plan, new Places(this.plan, stones, this.ground), this.ground);
+    if (!world.look.cloudWorld) {
+      const drawn = drawnGround(world.mesh, FARTHEST_BLOCK);
+      for (const block of this.plan.placements)
+        if (block.kind === 'boulder' && Math.hypot(block.x, block.z) > EXACT_WITHIN)
+          block.y += drawn(block.x, block.z) - groundAt(world, terrain, block.x, block.z);
+      this.nearStones = new NearStones({
+        heightAt: (x, z) => drawn(x, z) + padLift(this.pads, x, z),
+        aboveSea: (x, z) => shoreAt(world, terrain, x, z).aboveSea,
+        footing: world.surface.footing,
+        blocks: world.mesh.blocks,
+        key: planet.id,
+      });
+      const { placements, paths } = this.plan;
+      this.nearStones.avoid(
+        placements,
+        stretchesOf(waysOf(placements, paths), () => 1),
+      );
+    }
     this.warmth =
       world.look.cloudWorld || world.look.ground.frost < LEAST_FROST || facts.frostBar <= 0
         ? null
@@ -290,10 +336,18 @@ export class ShownColony {
     return middle.divideScalar(Math.max(1, homes.length));
   }
 
+  /** Takes over the window and whoever is followed from an earlier state of the same colony. */
+  succeed(before: ShownColony): void {
+    if (before.followed !== null) this.follow(before.followed);
+    const { target, house } = before;
+    const row = this.plan.placements.findIndex((p) => p.kind === 'house' && p.structure === house);
+    if (target && row >= 0) this.target = { placement: row, slot: target.slot };
+  }
+
   /** Gives someone the front window of every home that they ever live in. */
   follow(person: number | null): void {
     this.followed = person;
-    this.stays = assignWindows(this.state.people, this.state.clock.day, person);
+    this.stays = assignWindows(this.state.people, this.lastDay, person);
   }
 
   /** The house of whoever is followed, or the last one that they lived in. */
@@ -520,6 +574,20 @@ export class ShownColony {
     if (this.guessedAt === null || this.guessedAt === meshesArrived()) return;
     this.settledKey = '';
     this.settleGround();
+  }
+
+  /** Lays stones around the eye. Does nothing until the eye has gone on by a step. */
+  strew({ x, y, z }: Vector3): void {
+    if (!this.nearStones) return;
+    const near = this.nearStones.around(x, z, y - this.ground(x, z));
+    if (!near) return;
+    const { footing } = this.place.world.surface;
+    this.town.setStones(
+      near,
+      near.stones
+        .filter(({ scale }) => scale > GATHERS)
+        .map((stone) => stoneInWind(stone, objectModel(stone.kind, stone.variant), footing)),
+    );
   }
 
   /** Lets people walk on and rotors turn. Returns false if nothing moves. */

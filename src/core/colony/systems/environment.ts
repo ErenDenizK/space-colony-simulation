@@ -22,6 +22,7 @@ import {
   record,
   recordDeaths,
   structureName,
+  typeOf,
 } from '../colony.ts';
 import { longNight, watchLongNight } from '../polar-night.ts';
 import { breakStructure, ruinStructure } from '../trouble.ts';
@@ -32,7 +33,6 @@ import {
   type ColonySystem,
   type EventCause,
   type Person,
-  type StructureKind,
 } from '../types.ts';
 import { worksOutside } from './labor.ts';
 
@@ -229,7 +229,7 @@ function runFlares(context: ColonyContext): void {
   const burnedOut = state.structures.filter(
     (structure) =>
       structure.status === 'working' &&
-      FRAGILE.includes(structure.kind) &&
+      typeOf(structure).longCables &&
       luck(context, 'surge', structure.id).chance(clamp(0.02 * surge, 0, 0.35)),
   );
   const irradiated: Person[] = [];
@@ -298,17 +298,6 @@ export const FLARES_THAT_KEEP_IN: readonly string[] = [
   FLARE_OUTSIDE,
 ];
 
-/** Machines with long cables, in which a shaken magnetic field drives currents. */
-const FRAGILE: readonly StructureKind[] = [
-  'solar-field',
-  'wind-turbine',
-  'high-kite',
-  'heat-well',
-  'battery-bank',
-  'oxygen-plant',
-  'electronics-works',
-];
-
 /** The body that shakes the ground, where most of the heat below comes from tides. */
 function kneading({ giant, tidalHeat, heatFromBelow }: PlanetFacts): EventCause[] {
   if (tidalHeat <= 0.5 * heatFromBelow) return [];
@@ -330,7 +319,7 @@ function runQuakes(context: ColonyContext): void {
   if (strength < 0.7) return;
   const cracked = state.structures.filter((structure) => {
     if (structure.status !== 'working') return false;
-    const weakness = (0.5 + (1 - structure.condition)) * (structure.kind === 'heat-well' ? 2 : 1);
+    const weakness = (0.5 + (1 - structure.condition)) * typeOf(structure).quakeWeakness;
     const chance = clamp(0.03 * strength * weakness, 0, 0.5);
     return luck(context, 'quake-damage', structure.id).chance(chance);
   });

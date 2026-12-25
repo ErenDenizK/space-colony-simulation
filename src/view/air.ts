@@ -153,68 +153,142 @@ function turned(model: AirModel, channel: number): number {
   return (scattered - straight) / Math.max(model.lost[channel]! - straight, 1e-12);
 }
 
-/** Light from two or more bounces, assumed equal from all directions. */
-function scatterTable(model: AirModel, transmittance: AirTable): AirTable {
-  const data = new Float32Array(S_WIDTH * S_HEIGHT * 4);
-  const { bottom, top, look } = model;
-  const directions = 56;
-  const steps = 18;
+/** How a cell of the scatter table is lit: by the star at once, and by every other cell. */
+interface Exchange {
+  /** Light after the first bounce, three channels per cell. */
+  first: Float32Array;
+  /** Share of each cell's light that arrives, one square table per channel. */
+  shares: readonly [Float32Array, Float32Array, Float32Array];
+}
+
+const CELLS = S_WIDTH * S_HEIGHT;
+const S_DIRECTIONS = 40;
+const S_STEPS = 16;
+
+/**
+ * Walks the air once around every cell, and notes from where its light comes.
+ *
+ * `level` asks for the light on level ground instead, for the lowest row only.
+ */
+function exchange(model: AirModel, transmittance: AirTable, level: boolean): Exchange {
+  const { bottom, top } = model;
+  const cells = level ? S_WIDTH : CELLS;
+  const first = new Float32Array(cells * 3);
+  const shares = [0, 1, 2].map(
+    () => new Float32Array(cells * CELLS),
+  ) as unknown as Exchange['shares'];
+  const ground = level ? undefined : exchange(model, transmittance, true);
   const light: Triple = [0, 0, 0];
-  const bounce = look.ground.plain;
-  for (let y = 0; y < S_HEIGHT; y += 1) {
-    const r = bottom + (top - bottom) * Math.pow(y / (S_HEIGHT - 1), 2) + 1;
-    for (let x = 0; x < S_WIDTH; x += 1) {
-      const sine = LOWEST_SINE + ((1 - LOWEST_SINE) * x) / (S_WIDTH - 1);
-      const flat = Math.sqrt(1 - sine * sine);
-      const second: Triple = [0, 0, 0];
-      const again: Triple = [0, 0, 0];
-      for (let k = 0; k < directions; k += 1) {
-        const mu = 1 - (2 * (k + 0.5)) / directions;
-        const angle = k * 2.399963229728653;
-        const side = Math.sqrt(1 - mu * mu);
-        const dx = side * Math.cos(angle);
-        const landing = model.landing(r, mu);
-        const reach = landing >= 0 ? landing : model.exit(r, mu);
-        const dt = reach / steps;
-        const through: Triple = [1, 1, 1];
-        for (let i = 0; i < steps; i += 1) {
-          const t = (i + 0.5) * dt;
-          // The star lies in the x-y plane.
-          const py = r + mu * t;
-          const px = dx * t;
-          const pz = side * Math.sin(angle) * t;
-          const pr = Math.sqrt(px * px + py * py + pz * pz);
-          const starSine = (px * flat + py * sine) / pr;
-          model.sample(pr - bottom);
-          starlightAt(model, transmittance, pr, starSine, light);
-          for (let c = 0; c < 3; c += 1) {
-            const lost = Math.max(model.lost[c]!, 1e-12);
-            const scattered = turned(model, c) * lost;
-            const kept = Math.exp(-lost * dt);
-            const gained = ((scattered * (1 - kept)) / lost) * through[c]!;
-            second[c]! += (gained * light[c]!) / (4 * Math.PI) / directions;
-            again[c]! += gained / directions;
-            through[c]! *= kept;
-          }
-        }
-        if (landing >= 0) {
-          const py = r + mu * reach;
-          const px = dx * reach;
-          const pz = side * Math.sin(angle) * reach;
-          const pr = Math.sqrt(px * px + py * py + pz * pz);
-          const starSine = (px * flat + py * sine) / pr;
-          starlightAt(model, transmittance, bottom + 1, starSine, light);
-          for (let c = 0; c < 3; c += 1) {
-            const lit = Math.max(0, starSine) * light[c]!;
-            second[c]! += (through[c]! * lit * bounce[c]!) / Math.PI / directions;
-          }
+  const through: Triple = [1, 1, 1];
+  const columnOf = (sine: number): number =>
+    Math.min(1, Math.max(0, (sine - LOWEST_SINE) / (1 - LOWEST_SINE))) * (S_WIDTH - 1);
+  for (let cell = 0; cell < cells; cell += 1) {
+    const r =
+      bottom + (top - bottom) * Math.pow(Math.floor(cell / S_WIDTH) / (S_HEIGHT - 1), 2) + 1;
+    const sine = LOWEST_SINE + ((1 - LOWEST_SINE) * (cell % S_WIDTH)) / (S_WIDTH - 1);
+    const flat = Math.sqrt(1 - sine * sine);
+    for (let k = 0; k < S_DIRECTIONS; k += 1) {
+      const spread = (k + 0.5) / S_DIRECTIONS;
+      const mu = level ? Math.sqrt(spread) : 1 - 2 * spread;
+      const angle = k * 2.399963229728653;
+      const side = Math.sqrt(1 - mu * mu);
+      // The star lies in the x-y plane.
+      const dx = side * Math.cos(angle);
+      const dz = side * Math.sin(angle);
+      const landing = level ? -1 : model.landing(r, mu);
+      const reach = landing >= 0 ? landing : model.exit(r, mu);
+      const weight = (level ? Math.PI : 1) / S_DIRECTIONS;
+      through.fill(1);
+      let before = 0;
+      for (let i = 0; i < S_STEPS; i += 1) {
+        const end = reach * Math.pow((i + 1) / S_STEPS, 1.7);
+        const dt = end - before;
+        const t = before + dt * 0.5;
+        before = end;
+        const py = r + mu * t;
+        const pr = Math.sqrt(dx * t * dx * t + py * py + dz * t * dz * t);
+        const starSine = (dx * t * flat + py * sine) / pr;
+        model.sample(pr - bottom);
+        starlightAt(model, transmittance, pr, starSine, light);
+        const fx = columnOf(starSine);
+        const fy =
+          Math.sqrt(Math.min(1, Math.max(0, (pr - bottom) / (top - bottom)))) * (S_HEIGHT - 1);
+        const x0 = Math.min(S_WIDTH - 2, Math.floor(fx));
+        const y0 = Math.min(S_HEIGHT - 2, Math.floor(fy));
+        const wx = fx - x0;
+        const wy = fy - y0;
+        const from = cell * CELLS + y0 * S_WIDTH + x0;
+        for (let c = 0; c < 3; c += 1) {
+          const kept = Math.exp(-model.lost[c]! * dt);
+          const sent = turned(model, c) * (1 - kept) * through[c]! * weight;
+          through[c]! *= kept;
+          first[cell * 3 + c]! += (sent * light[c]!) / (4 * Math.PI);
+          const share = shares[c]!;
+          share[from]! += sent * (1 - wx) * (1 - wy);
+          share[from + 1]! += sent * wx * (1 - wy);
+          share[from + S_WIDTH]! += sent * (1 - wx) * wy;
+          share[from + S_WIDTH + 1]! += sent * wx * wy;
         }
       }
-      const at = (y * S_WIDTH + x) * 4;
-      // Each further bounce repeats the same share, which sums to a geometric series.
-      for (let c = 0; c < 3; c += 1) data[at + c] = second[c]! / (1 - Math.min(again[c]!, 0.985));
-      data[at + 3] = 1;
+      if (!ground || landing < 0) continue;
+      const py = r + mu * reach;
+      const pr = Math.sqrt(dx * reach * dx * reach + py * py + dz * reach * dz * reach);
+      const starSine = (dx * reach * flat + py * sine) / pr;
+      const column = Math.round(columnOf(starSine));
+      starlightAt(model, transmittance, bottom + 1, starSine, light);
+      for (let c = 0; c < 3; c += 1) {
+        const sent = (through[c]! * model.look.ground.plain[c]! * weight) / Math.PI;
+        const direct = light[c]! * Math.max(0, starSine);
+        first[cell * 3 + c]! += sent * (direct + ground.first[column * 3 + c]!);
+        const share = shares[c]!;
+        const lit = ground.shares[c]!;
+        for (let n = 0; n < CELLS; n += 1)
+          share[cell * CELLS + n]! += sent * lit[column * CELLS + n]!;
+      }
     }
+  }
+  return { first, shares };
+}
+
+/** Rounds after which even thick air has settled. Thin air needs three or four. */
+const MOST_ROUNDS = 40;
+/** The light has settled when no cell changes by more than this share. */
+const SETTLED = 0.003;
+
+/**
+ * Light from two or more bounces, assumed equal from all directions.
+ *
+ * Hillaire adds up the further bounces as if all air were as bright as the air around a place. Deep
+ * under thick smog light comes from above, and that guess left the air near Titan's ground two to
+ * five times too dark: the sky was darker than the land. Here the cells light each other until
+ * nothing changes. On Titan this agrees with a Monte Carlo of the same air to about a tenth in red
+ * and green. The little blue that gets down there comes out up to a fifth too bright.
+ */
+function scatterTable(model: AirModel, transmittance: AirTable): AirTable {
+  const { first, shares } = exchange(model, transmittance, false);
+  const data = new Float32Array(CELLS * 4).fill(1);
+  for (let c = 0; c < 3; c += 1) {
+    const share = shares[c]!;
+    const light = new Float32Array(CELLS);
+    for (let cell = 0; cell < CELLS; cell += 1) {
+      let again = 0;
+      for (let n = 0; n < CELLS; n += 1) again += share[cell * CELLS + n]!;
+      // Hillaire's guess is a good place to begin.
+      light[cell] = first[cell * 3 + c]! / (1 - Math.min(again, 0.985));
+    }
+    for (let round = 0; round < MOST_ROUNDS; round += 1) {
+      let change = 0;
+      // Light comes from above, so the highest cells go first.
+      for (let cell = CELLS - 1; cell >= 0; cell -= 1) {
+        const row = cell * CELLS;
+        let sum = first[cell * 3 + c]!;
+        for (let n = 0; n < CELLS; n += 1) sum += share[row + n]! * light[n]!;
+        change = Math.max(change, Math.abs(sum - light[cell]!) / Math.max(sum, 1e-9));
+        light[cell] = sum;
+      }
+      if (change < SETTLED) break;
+    }
+    for (let cell = 0; cell < CELLS; cell += 1) data[cell * 4 + c] = light[cell]!;
   }
   return { width: S_WIDTH, height: S_HEIGHT, data };
 }

@@ -31,7 +31,7 @@ import {
 import { deriveSupply, type SupplyFacts } from './orbits.ts';
 import { HOURS_OUTSIDE, HOURS_OUTSIDE_OTHERS } from './rays.ts';
 import { deriveSeasons, type Seasons } from './seasons.ts';
-import { isLandless } from './water.ts';
+import { findFarRock, isLandless, shellKilometers, type FarRock } from './water.ts';
 import { moltenKilometers } from './below.ts';
 import { NO_SMOG, SMOG_ALBEDO, deriveSmog, shadeOf, smogAbove, type Smog } from './smog.ts';
 import { suitFor, type Suit } from './suit.ts';
@@ -191,6 +191,8 @@ export interface PlanetFacts {
   highWind: HighWind;
   /** The ground is ice down to a great depth. */
   iceBedrock: boolean;
+  /** The way to the nearest rock where it is out of reach, and with it all metal. Else null. */
+  farRock: FarRock | null;
 
   site: SiteFacts;
 }
@@ -518,6 +520,7 @@ export function derivePlanet(stated: PlanetParameters): PlanetFacts {
     yearDays,
   });
 
+  const iceBedrock = site.kind === 'ground' && isIceBedrock(parameters, surfaceKelvin);
   // Heat flow divided by the conductivity of rock, 2.5 W/m/K.
   const geothermalGradient = (heatFromBelow / 2.5) * 1000;
   return {
@@ -577,7 +580,18 @@ export function derivePlanet(stated: PlanetParameters): PlanetFacts {
       molarMass,
       floating: site.kind === 'floating',
     }),
-    iceBedrock: site.kind === 'ground' && isIceBedrock(parameters, surfaceKelvin),
+    iceBedrock,
+    farRock: findFarRock({
+      altitudeKilometers: parameters.siteAltitudeKilometers,
+      water,
+      waterCoverage: parameters.waterCoverage,
+      iceBedrock,
+      shellKilometers: shellKilometers(
+        radiusKilometers,
+        parameters.waterShare,
+        densityGramsPerCubicCentimeter,
+      ),
+    }),
     site,
   };
 }

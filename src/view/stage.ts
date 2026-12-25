@@ -21,6 +21,7 @@ import {
   HalfFloatType,
   InstancedBufferAttribute,
   InstancedBufferGeometry,
+  InstancedMesh,
   LessEqualCompare,
   LinearFilter,
   LinearMipmapLinearFilter,
@@ -59,6 +60,7 @@ import { AIR_TABLES, lightAtSite, type AirTables } from './air.ts';
 import { Bodies, type BodySight, type ShownBody } from './bodies.ts';
 import type { CloudMap } from './clouds.ts';
 import type { ModelMaterials } from './copies.ts';
+import { takeFirstCorner } from './first-corner.ts';
 import { feelUniforms } from './floor.ts';
 import { showUnseen, unseenUniforms } from './unseen.ts';
 import { UNSEEN_FRAGMENT } from './shaders/unseen.ts';
@@ -489,6 +491,8 @@ export class Stage {
   private readonly depths = new Group();
   private readonly lines = new Group();
   private readonly modelMaterials = new Map<ObjectModel, ModelMaterials>();
+  /** Its program is made after the first picture, or else the first collapse would wait for it. */
+  private torn: { material: RawShaderMaterial; isMade: boolean } | null = null;
   private readonly towns = new Set<Town>();
   /** The settlement, and the only one unless two futures are compared. */
   readonly town: Town;
@@ -545,6 +549,7 @@ export class Stage {
       alpha: false,
       powerPreference: 'high-performance',
     });
+    takeFirstCorner(this.renderer.getContext());
     this.renderer.autoClear = false;
     this.renderer.setClearColor(0x000000, 0);
     this.renderer.info.autoReset = false;
@@ -558,6 +563,7 @@ export class Stage {
     };
     // The graphics card may drop everything. three.js uploads it again, but not what was drawn once.
     canvas.addEventListener('webglcontextrestored', () => {
+      takeFirstCorner(this.renderer.getContext());
       for (const town of this.towns) town.forget();
     });
 
@@ -642,6 +648,7 @@ export class Stage {
       uStone: value(new Float32Array(SHORE_STONES * 4)),
       uStones: value(0),
       uSeaWind: value(new Float32Array(2)),
+      uFoamDrift: value(new Float32Array(2)),
       uSwallow: value(new Float32Array(3)),
       uSeaLamp: value(new Float32Array(SEA_LAMPS * 4)),
       uSeaLampLight: value(new Float32Array(SEA_LAMPS * 4)),
@@ -671,9 +678,12 @@ export class Stage {
       uSettledTown: value(new Vector4(0, 0, 1, 0)),
       uSettledNear: value(new Vector4(0, 0, 1, 0)),
       uTread: value(new Vector4()),
+      uBodies: value(new Vector3()),
       uNearGround: value(new Vector4(0, 0, 1, 0)),
+      uGroundStep: value((Math.PI * 2) / quality.terrainSegments),
       uCloudMap: value<Texture | null>(null),
       uCloudTurn: value(0),
+      uFairClouds: value(0),
       uLit: value<Texture | null>(null),
       uPlaces: value<Texture | null>(null),
       uFirstGuest: value(0),
@@ -822,6 +832,8 @@ export class Stage {
     if (known) return known;
     const made = this.objectMaterials(model);
     this.modelMaterials.set(model, made);
+    // All buildings share one program. Nothing breaks among what stands inside of them.
+    if (!model.hosted) this.torn ??= { material: made.torn, isMade: false };
     return made;
   }
 
@@ -946,7 +958,7 @@ export class Stage {
     for (const shown of this.airs.values()) shown.texture.dispose();
     this.airs.clear();
     const { cloud, low } = look;
-    set('uLow', new Vector4(low.extinction, low.scaleHeight, low.forward, 0));
+    set('uLow', new Vector4(low.extinction, low.scaleHeight, low.forward, low.spray));
     set('uLowColor', vector(low.color));
     set(
       'uShells',
@@ -970,6 +982,7 @@ export class Stage {
     (this.shared.uCloudMap!.value as Texture | null)?.dispose();
     set('uCloudMap', cloudTexture(world.clouds));
     set('uCloudTurn', world.clouds?.turn ?? 0);
+    set('uFairClouds', look.cloud.fair);
     set('uPlain', vector(look.ground.plain));
     set('uPatch', vector(look.ground.patch));
     set('uLava', look.ground.lava);
@@ -1061,7 +1074,6 @@ export class Stage {
     this.buildSpray(world);
     this.nearGround.setGround(
       mesh,
-      this.quality.terrainSegments,
       world.sea ? this.materials.nearShore : this.materials.nearTerrain,
     );
     for (const town of this.towns) town.forget();
@@ -1111,9 +1123,10 @@ export class Stage {
     } as const;
     return {
       solid: material({}),
-      bars: material({ BAR: 'NEAR' }),
-      lines: material({ BAR: 'FAR' }, { ...over, depthWrite: true }),
-      films: material({ FILM: 1 }, over),
+      torn: material({ TORN: 1 }),
+      bars: material({ BAR: 'NEAR', TORN: 1 }),
+      lines: material({ BAR: 'FAR', TORN: 1 }, { ...over, depthWrite: true }),
+      films: material({ FILM: 1, TORN: 1 }, over),
       depth: this.materials.objectDepth,
       hidden: this.materials.hidden,
     };
@@ -1366,7 +1379,8 @@ export class Stage {
     for (const [name, targets] of Object.entries({
       scene: [this.sceneTarget],
       air: [this.airTarget],
-      composed: [this.composed, this.lensed],
+      composed: [this.composed],
+      lens: [this.lensed],
       glow: [...this.downs, ...this.ups],
       developed: [this.developed],
     }))
@@ -1459,8 +1473,10 @@ export class Stage {
     // Houses then stand dark in front of the glow, and their windows shine.
     const closed = lerp(0.62, 0.2, smoothstep(-0.4, 0.95, toward));
     const lowStar = lerp(closed, 1, smoothstep(0.05, 0.38, sine));
-    const wide = 0.27 + 0.03 * look.cloud.coverage;
-    const key = lerp(0.05, wide * lowStar, this.daylight);
+    // A day under smog stays heavy. The sky is the lamp there, so the eye closes until it has a color,
+    // and the land lies dark below it.
+    const wide = (0.27 + 0.03 * look.cloud.coverage) * lerp(1, 0.55, look.smog);
+    const key = lerp(0.05, wide * lowStar * lerp(1, 0.6, look.smog), this.daylight);
     // Clouds should look white, so the eye does not adapt to them as it does to pale ground.
     const pale = look.cloudWorld ? 0.32 : 0.5;
     const ground = 0.16 + pale * luminance(look.ground.plain) + 0.1 * look.ground.frost;
@@ -1478,24 +1494,39 @@ export class Stage {
         // A deck under a high star is the brightest thing there is.
         (1 + 0.8 * (look.cloudWorld ? 1 : deck) * smoothstep(0.35, 0.85, sine))
       : near;
-    const exposure = Math.exp(lerp(Math.log(near), Math.log(orbit), height));
+    // From above, a layer of lit haze lies over the land. The eye closes until it sees through, and
+    // tells apart what little is left of light and shade. From orbit the layer is only a thin rim.
+    const { gas, haze } = look;
+    const layer = haze.extinction[1] * haze.scaleHeight + gas.extinction[1] * gas.scaleHeight;
+    const veil =
+      this.daylight *
+      Math.min(
+        0.36,
+        (1 - Math.exp(-2.2 * layer)) * -Math.expm1(-Math.max(altitude, 0) / haze.scaleHeight),
+      ) *
+      (1 - smoothstep(0.55, 0.95, height));
+    const exposure =
+      Math.exp(lerp(Math.log(near), Math.log(orbit), height)) * Math.exp(-2.6 * veil);
     this.exposureNow = exposure;
     const develop = this.developMaterial.uniforms;
     // In thick smog everything has nearly one tone, and an eye there learns to tell the rest apart.
-    const smog = smoothstep(1, 4, look.haze.extinction[1] * look.haze.scaleHeight);
+    const thick = smoothstep(1, 4, look.haze.extinction[1] * look.haze.scaleHeight);
+    const smog = Math.max(thick, 2.4 * look.smog);
     const dusk = 0.8 * (1 - lowStar) * this.daylight;
     develop.uContrast!.value = lerp(
       1.27 + 0.3 * smog + 0.16 * look.cloud.coverage * this.daylight + dusk,
       star ? 1.34 : 1.2,
       height,
     );
-    // Contrast draws color out as well, except for that of a low star, which has enough of it.
+    develop.uContrast!.value += 2.7 * veil;
+    // Contrast draws color out as well, except where a low star or smog has already given it enough.
     const contrast = develop.uContrast!.value as number;
-    develop.uColorfulness!.value = 1 + (contrast - 1) * 0.8 - dusk * (1 - height) * 0.4;
+    develop.uColorfulness!.value =
+      1 + (contrast - 1 - 2.4 * veil) * 0.8 - (dusk * 0.4 + 0.2 * look.smog) * (1 - height);
     // What the eye has adapted to stays; what is brighter or darker moves away from it. Before a low
     // star it closes further than it adapts, so that all of the land sinks below the lights in it.
     const adaptedTo = lerp(0.05, wide * lerp(1, lowStar, 0.4), this.daylight);
-    develop.uPivot!.value = lerp(adaptedTo * 0.62, 0.22, height);
+    develop.uPivot!.value = lerp(adaptedTo * 0.62, 0.22, height) * (1 - 1.1 * veil);
     this.shared.uExposure!.value = exposure;
     (develop.uShade!.value as Vector3).copy(
       star ? vector(shadeBeside(star.color, this.daylight)) : new Vector3(1, 1, 1),
@@ -1532,9 +1563,10 @@ export class Stage {
       ) as unknown as Rgb;
       (this.shared.uStarLight!.value as Vector3).copy(vector(seen, star.irradiance * share));
     } else (this.shared.uStarLight!.value as Vector3).set(0, 0, 0);
+    // Stars are as bright by day as by night. Only the eye closes, so they sink below the light of the
+    // sky at dawn, and by day none of them is left.
     (this.stars.material as RawShaderMaterial).uniforms.uStars!.value =
-      (7 / exposure) *
-      (star ? clamp(1.1 - Math.log10(1 + (arriving * 40) / Math.sqrt(faint)), 0, 1) : 1.15);
+      (7 / exposure) * Math.min(1.15, (2 * dark) / total);
   }
 
   /** Puts the air over a town into the shaders. */
@@ -1730,6 +1762,11 @@ export class Stage {
       renderer.clear(true, true, false);
       renderer.render(this.scene, camera);
     });
+    if (this.torn && !this.torn.isMade) {
+      const one = new InstancedMesh(new BufferGeometry(), this.torn.material, 1);
+      renderer.compile(one, camera, this.scene);
+      this.torn.isMade = true;
+    }
 
     shared.uDepth!.value = this.sceneTarget.depthTexture;
     // Where the world is a point, its air is thinner than a pixel.

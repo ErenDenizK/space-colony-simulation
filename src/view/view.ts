@@ -160,6 +160,25 @@ export class ColonyView {
     this.storms.length = Math.min(this.storms.length, known ? 1 : 0);
   }
 
+  /**
+   * Shows a colony that still lives, as far as it has come. Called again with a later state of it,
+   * the eye stays where it is, and so does everything that stood there before. Follows with the
+   * next `setMoment`.
+   */
+  grow(state: ColonyState): void {
+    const { place } = this;
+    if (!place) throw new Error('Set a world first.');
+    const [before] = this.colonies;
+    const next = new ShownColony(place, this.stage.town, state, true);
+    if (before) next.succeed(before);
+    else {
+      this.visited.clear();
+      this.storms.length = 0;
+    }
+    this.colonies = [next];
+    this.around?.setColony(state);
+  }
+
   /** Moves to a day of the run and an hour of the day, from 0 at midnight to 1. */
   setMoment(day: number, clock: number): void {
     this.day = day;
@@ -591,6 +610,7 @@ export class ColonyView {
     this.lightSky();
     for (const colony of this.colonies) colony.refine();
     const pose = override ?? this.pose(aspect);
+    if (pose) for (const colony of this.colonies) colony.strew(pose.position);
     const [, other] = this.colonies;
     // The wind blows only while pictures follow each other, so nothing jumps after a pause.
     if (this.place) {

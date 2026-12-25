@@ -26,6 +26,8 @@ export interface TimelineContent {
   /** The colony that lived before a change to the planet or the crew. */
   readonly earlier?: ColonyState | undefined;
   readonly other?: OtherFuture | undefined;
+  /** Where the line ends if that is today. An empty stretch beyond it would be a promise. */
+  readonly today?: number | undefined;
 }
 
 /** Distance to a mark, as a share of the line, within which the pointer means the mark. */
@@ -130,16 +132,15 @@ export class Timeline {
   }
 
   /** Shows a colony, and with it another one to compare it with, if there is one. */
-  show({ state, years, marks, earlier, other }: TimelineContent): void {
+  show({ state, years, marks, earlier, other, today }: TimelineContent): void {
     this.state = state;
     this.other = other ?? null;
     this.slider.disabled = false;
     this.seen = 0;
     this.lastDay = Math.max(
       1,
-      years * DAYS_PER_YEAR,
-      lastDayOf(state),
-      other ? lastDayOf(other.state) : 0,
+      today ??
+        Math.max(years * DAYS_PER_YEAR, lastDayOf(state), other ? lastDayOf(other.state) : 0),
     );
     const most = Math.max(
       mostIn(state),

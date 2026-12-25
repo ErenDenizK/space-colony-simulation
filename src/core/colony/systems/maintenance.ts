@@ -20,10 +20,11 @@ import {
   typeOf,
 } from '../colony.ts';
 import { mainLoss, raysAbove } from '../burden.ts';
-import { GREENHOUSE_FEEDS, HOUSE_CAPACITY } from '../content.ts';
+import { GENERATORS, GREENHOUSE_FEEDS, HOUSE_CAPACITY } from '../content.ts';
 import { EMPTY_AT, FUEL_LASTS, afterLastReactor } from '../fuel.ts';
+import { clearWrecks, isLastFoundry, keepWorn } from '../metal.ts';
 import { breakStructure, ruinStructure } from '../trouble.ts';
-import { FUEL_LEFT, GENERATORS } from './power.ts';
+import { FUEL_LEFT } from './power.ts';
 import {
   DAYS_PER_YEAR,
   STEP_DAYS,
@@ -134,6 +135,7 @@ export const maintenanceSystem: ColonySystem = {
     'shortages',
     'supply',
     'air',
+    'metal',
   ],
   writes: ['structures', 'stocks', 'flows', 'people', 'society', 'log'],
   step(context) {
@@ -159,6 +161,8 @@ export const maintenanceSystem: ColonySystem = {
     const flow = (state.flows.upkeep ??= emptyStocks());
     const { stocks } = state;
     const share = STEP_DAYS / DAYS_PER_YEAR;
+    const before = flow.parts;
+    clearWrecks(context);
     for (const structure of order) {
       // Something earlier in the list may have needed its machines.
       if (isGone(structure)) continue;
@@ -246,6 +250,7 @@ export const maintenanceSystem: ColonySystem = {
         );
       }
     }
+    keepWorn(context, before - flow.parts);
   },
 };
 
@@ -275,6 +280,7 @@ function repair(
     }
     if (state.stocks.parts >= parts && state.stocks.electronics >= electronics) {
       move(state, 'repairs', { parts: -parts, electronics: -electronics });
+      keepWorn(context, parts);
       structure.repair = 0.01;
       improvised = false;
     } else if (
@@ -283,6 +289,7 @@ function repair(
       luck(context, 'improvise', structure.id).chance(0.1 + 0.25 * state.society.technology)
     ) {
       move(state, 'repairs', { parts: -parts * 2.5 });
+      keepWorn(context, parts * 2.5);
       structure.repair = 0.01;
       improvised = true;
     }
@@ -359,8 +366,6 @@ function warnedAbout(state: ColonyState, kind: StructureKind): boolean {
 
 /** Share of a structure's machines that still fit somewhere else. */
 const SALVAGED_SHARE = 0.4;
-/** What the colony never takes apart for spares while it still works. */
-const KEPT: readonly StructureKind[] = ['workshop', 'electronics-works', 'lifting-envelope'];
 
 /**
  * Takes something apart so that something vital can run again.
@@ -395,12 +400,13 @@ function salvage(
   const rank = (structure: Structure): number => {
     const kind = typeOf(structure);
     if (structure.id === target.id || structure.status === 'ruined') return -1;
+    if (isLastFoundry(context, structure.kind)) return -1;
     // Never one vital machine for another that matters less.
     const spare = structure.kind === target.kind || kind.priority > type.priority;
     if (structure.status === 'broken' && structure.repair === 0) {
       return spare ? 100 + kind.priority : -1;
     }
-    if (KEPT.includes(structure.kind) || kind.priority <= 3) return -1;
+    if (kind.priority <= 3) return -1;
     // Beds that still feed people are not spare parts, whatever else stands still.
     if (structure.kind === 'greenhouse' && structuresOf(state, 'greenhouse').length <= fed) {
       return -1;
@@ -458,6 +464,7 @@ function overhaul(context: ColonyContext, structure: Structure, hands: number): 
     return;
   if (!luck(context, 'overhaul', structure.id).chance(0.12)) return;
   move(state, 'overhauls', { parts: -parts, electronics: -electronics });
+  keepWorn(context, parts);
   structure.condition = 0.94;
   structure.improvised = false;
   record(state, {

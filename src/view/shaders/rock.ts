@@ -1,12 +1,11 @@
 /**
  * Loose rock, the same as in the wall that it fell from. It broke along its layers and cracks, so
  * it has faces and edges at every size. The wind keeps the side bare that it blows on, and dust
- * stays on top and in the lee.
+ * stays on top and in the lee. Without air, small impacts round every edge instead.
  */
 
+/** Needs `uRubble`, `uStrata`, `uNoise`, `uWind`, `uWindFeel`, `uTread`, and the colors of the ground. */
 export const ROCK = /* glsl */ `
-uniform vec3 uRubble; // mean color of all layers of rock
-
 vec3 hash33(vec3 p) {
   p = fract(p * vec3(0.1031, 0.1030, 0.0973));
   p += dot(p, p.yxz + 33.33);
@@ -44,20 +43,21 @@ vec3 rockColor(vec3 p, vec3 on, vec3 up, float size, float foot, float chance, f
 
   float pixel = max(length(dFdx(on)), length(dFdy(on)));
   float broad = 1.0 - smoothstep(0.05, 0.2, pixel);
+  float sharp = mix(0.3, 1.0, uWindFeel.w);
   float close = 1.0 - smoothstep(0.012, 0.05, pixel);
   if (broad > 0.0) {
     // Large faces, flatter than wide because the rock splits along its layers.
     vec3 split = on + axis * along * 0.7;
     vec4 large = brokenAt(split / 0.36 + chance * 17.0);
-    n = normalize(n + large.xyz * 0.42 * broad);
+    n = normalize(n + large.xyz * 0.42 * sharp * broad);
     color *= 1.0 + 0.16 * large.x * broad;
     // Edges are worn pale.
-    color *= 1.0 + 0.22 * smoothstep(0.1, 0.0, large.w) * broad;
+    color *= 1.0 + 0.22 * sharp * smoothstep(0.1, 0.0, large.w) * broad;
     vec4 bands = texture(uNoise, vec3(along / 0.9 + chance, 0.21, chance));
     color *= mix(1.0, 0.8 + 0.4 * bands.g, broad);
     if (close > 0.0) {
       vec4 small = brokenAt(split / 0.105 + 5.0);
-      n = normalize(n + small.xyz * 0.24 * close);
+      n = normalize(n + small.xyz * 0.24 * sharp * close);
       color *= 1.0 + 0.14 * small.y * close;
       vec4 grit = texture(uNoise, on.yzx / 0.31);
       color *= 1.0 + 0.5 * (grit.r - 0.5) * close;
@@ -68,12 +68,17 @@ vec3 rockColor(vec3 p, vec3 on, vec3 up, float size, float foot, float chance, f
     color *= 1.0 - 0.62 * open * broad;
   }
 
-  // Dust lies where nothing takes it away: on level faces, in the lee, and around the foot.
+  // A film of the finest dust sticks to every face, so rock is never far from the color of its
+  // ground. Wind and rain take some of it away.
+  float calm = 1.0 - uTread.w;
+  color = mix(color, uPlain * 0.92, mix(0.16, 0.62, calm));
+  // Dust lies where nothing takes it away: on level faces, in the lee, and around the foot. Without
+  // wind it also stays on slopes, and it has no sharp edge.
   vec3 dust = mix(uPlain, uFrostColor, uFrost);
-  float uneven = texture(uNoise, on / 1.9 + chance).g - 0.5;
+  float uneven = (texture(uNoise, p / 1.9 + chance).g - 0.5) * mix(1.0, 0.5, calm);
   float level = dot(mix(whole, n, 0.6), up);
   float lee = uTread.w * dot(whole.xz, uWind);
-  float lies = smoothstep(0.62, 0.95, level + 0.22 * lee + 0.5 * uneven);
+  float lies = smoothstep(mix(0.62, 0.1, calm), 0.95, level + 0.22 * lee + 0.5 * uneven);
   lies = max(lies, 0.75 * uTread.w * smoothstep(0.35, 0.95, lee + 0.5 * uneven + 0.2 * level));
   float low = foot + uneven * 0.2 * size;
   lies = max(lies, 0.85 * smoothstep(0.2 * size + 0.05, 0.0, low));

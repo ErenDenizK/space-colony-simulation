@@ -13,6 +13,8 @@ export interface Foot {
   /** From its left to its right end, and from its back to its front. */
   across: readonly [number, number];
   along: readonly [number, number];
+  /** Radius of its corners, as a share of half its shorter side: 0 is a box, and 1 a round tower. */
+  round: number;
   /** How high it holds against the wind. Less than it stands, where wind passes through or below. */
   height: number;
 }
@@ -45,6 +47,7 @@ export function footOf(model: ObjectModel): Foot | null | undefined {
 export const guessedFoot = ({ width, depth, height }: ObjectModel): Foot => ({
   across: [-0.38 * width, 0.38 * width],
   along: [-0.33 * depth, 0.33 * depth],
+  round: 0,
   height: Math.min(0.6 * height, 4),
 });
 
@@ -95,7 +98,33 @@ function measure(model: ObjectModel, { geometry }: ObjectMesh): Foot | null {
   // Between legs, the wind runs through.
   const closed = (closedShare(wall, nx, nx, across) + closedShare(wall, nx, nz, along)) / 2;
   const wide = Math.sqrt((across[1] - across[0]) * (along[1] - along[0]));
-  return { across, along, height: Math.min(tops / cells, SLENDER * wide) * closed };
+  return {
+    ...{ across, along, round: roundness(inside, nx, across, along) },
+    height: Math.min(tops / cells, SLENDER * wide) * closed,
+  };
+}
+
+/** How round the corners of a box are, from the cells in them that no wall encloses. */
+function roundness(
+  inside: Uint8Array,
+  nx: number,
+  across: readonly [number, number],
+  along: readonly [number, number],
+): number {
+  const nz = inside.length / nx;
+  const cellOf = (at: number, count: number): number => Math.round(at / CELL + count / 2);
+  const [x0, x1] = [cellOf(across[0], nx), cellOf(across[1], nx)];
+  const [z0, z1] = [cellOf(along[0], nz), cellOf(along[1], nz)];
+  const cut = [0, 0, 0, 0];
+  for (let z = z0; z < z1; z += 1)
+    for (let x = x0; x < x1; x += 1)
+      if (!inside[z * nx + x])
+        cut[(x - x0 < (x1 - x0) / 2 ? 0 : 1) + (z - z0 < (z1 - z0) / 2 ? 0 : 2)]! += 1;
+  // A porch or an open door makes a gap in one corner. A round thing lacks a piece in all four.
+  const [, second] = cut.sort((a, b) => a - b);
+  // A square corner of side r holds (1 - pi / 4) r² more than a round one.
+  const radius = Math.sqrt(second! / (1 - Math.PI / 4));
+  return Math.min(1, (2 * radius) / Math.max(1, Math.min(x1 - x0, z1 - z0)));
 }
 
 /** Share of the lines through a box that meet a wall. They run along z for columns, else along x. */

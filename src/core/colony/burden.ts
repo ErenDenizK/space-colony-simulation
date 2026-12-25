@@ -1,7 +1,7 @@
 /** Finds what makes life here harder than elsewhere, so that a slow decline has a reason. */
 
 import { countOf, eventsOf, living } from './colony.ts';
-import { STRUCTURE_TYPES } from './content.ts';
+import { GENERATORS, STRUCTURE_TYPES } from './content.ts';
 import {
   DAYS_PER_YEAR,
   type ColonyContext,
@@ -17,14 +17,7 @@ interface Burden {
   causes: EventCause[];
 }
 
-const POWER_KINDS: readonly StructureKind[] = [
-  'solar-field',
-  'reactor',
-  'heat-well',
-  'wind-turbine',
-  'high-kite',
-  'battery-bank',
-];
+const POWER_KINDS: readonly StructureKind[] = [...GENERATORS, 'battery-bank'];
 
 /** The generators and stores that so little power per machine makes necessary. */
 function powerBurden(
