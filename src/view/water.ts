@@ -84,7 +84,7 @@ export class Water {
   private readonly causes: SeaCauses;
   private readonly scale: SeaScale;
   private readonly open: number;
-  private readonly lay: Lay;
+  private lay: Lay;
   /** Distance from the planet's center to the still sea. */
   private readonly seaRadius: number;
   private readonly period: number;
@@ -162,6 +162,16 @@ export class Water {
     const thrown = 0.12 + 1.1 * smoothstep(0.004, 0.04, whitecaps);
     uSpray.set([thrown, windIn(this.causes, depth), gravity, this.seaRadius]);
     this.setTime(this.seconds);
+  }
+
+  /** The waves of the moment, for whatever rides on them. */
+  get moment(): { state: SeaState; seconds: number } {
+    return { state: this.state, seconds: this.seconds };
+  }
+
+  /** Lets a town at sea say what it holds back. */
+  shelteredBy(lay: Lay): void {
+    this.lay = lay;
   }
 
   setTime(seconds: number): void {

@@ -32,7 +32,7 @@ import {
 } from 'three';
 import { clamp, smoothstep } from '../core/math.ts';
 import type { Footing } from '../core/planet/footing.ts';
-import { RandomStream } from '../core/random.ts';
+import { openKey, RandomStream } from '../core/random.ts';
 import { doorstepOf } from './doors.ts';
 import { objectModel } from './objects/catalog.ts';
 import type { Placement } from './settlement.ts';
@@ -70,7 +70,9 @@ export function feelUniforms(footing: Footing, bar: number): [Vector4, Vector4, 
 }
 
 /** Where people walked: a line with a number of walkers, and whether a rover drove there too. */
-interface Walk {
+export interface Walk {
+  /** Stays the same while the town changes around it. */
+  key: string;
   points: readonly (readonly [number, number])[];
   walkers: number;
   spread: number;
@@ -86,15 +88,16 @@ function walksOf(
   // Nobody breaks a new way through deep snow while there is an old one.
   const many = 4 * lasts * (1 - 0.6 * deep);
   const walks = ways.map(({ ends, points, used, half }): Walk => ({
+    key: ends.join(' '),
     points,
     walkers: 1 + Math.round(many * Math.min(used, 1)),
     spread: Math.max(half, 0.6) * (0.9 - 0.5 * deep),
     // A rover brought most houses to their place.
     rover: half > 0.5 || (ends.length === 1 && ends[0]! % 3 === 0),
   }));
-  const random = new RandomStream('errands');
   placements.forEach((p) => {
     if (p.kind !== 'house') return;
+    const random = new RandomStream('errands', p.structure ?? 0);
     const { width, depth } = objectModel(p.kind, p.variant);
     const s = Math.sin(p.heading);
     const c = Math.cos(p.heading);
@@ -113,6 +116,7 @@ function walksOf(
     const before = Math.max(front, d + 0.3);
     // Whoever lives here walks around the house and looks after its ropes and its skin.
     walks.push({
+      key: `around ${p.structure}`,
       points: [
         at(door, front),
         at(0, before + random.between(0, 0.8)),
@@ -133,6 +137,7 @@ function walksOf(
       const far = random.between(5, 17);
       const bend = random.between(-2.5, 2.5);
       walks.push({
+        key: `before ${p.structure} ${i}`,
         points: [
           at(door, front),
           at(door * 0.6 + Math.sin(angle) * far * 0.5 + bend, front + Math.cos(angle) * far * 0.5),
@@ -167,15 +172,71 @@ function rounded(points: Walk['points']): [number, number][] {
 }
 
 interface Prints {
+  /** Place in x and z, direction, and size of each print. */
   spots: number[];
   presses: number[];
 }
 
-/** Every print, the oldest first, because a later one wipes out what lies under it. */
-function printsOf(walks: readonly Walk[], footing: Footing, lasts: number): Prints {
+/** Middle of a tile along x and z, and half its width. */
+type Tile = Readonly<Pick<Vector3, 'x' | 'y' | 'z'>>;
+
+/** Half a print, and how far feet and wheels sway, in meters. */
+const SWAY = 1.5;
+/** Nobody strays farther from a way than this many times its spread. */
+const FARTHEST_STRAY = 3;
+/** How far a rover strays from a way, as a standard deviation in meters. */
+const ROVER_SPREAD = 0.5;
+
+/** How far a random line beside a way lies from it. */
+const strayOf = (random: RandomStream, spread: number): number =>
+  clamp(random.normal(0, spread), -FARTHEST_STRAY * spread, FARTHEST_STRAY * spread);
+
+/** Whether any print of a walk may lie in a tile. Rounded corners stay in the box around a line. */
+function comesTo({ points, spread, rover }: Walk, { x, y, z: half }: Tile): boolean {
+  const feet = FARTHEST_STRAY * spread;
+  const wheels = rover ? WHEEL_ASIDE + FARTHEST_STRAY * ROVER_SPREAD : 0;
+  const reach = half + Math.max(feet, wheels) + SWAY;
+  const lines = [points.map((point) => point[0] - x), points.map((point) => point[1] - y)];
+  return lines.every((line) => Math.min(...line) < reach && Math.max(...line) > -reach);
+}
+
+/** Goes along a line with even steps. `each` also gets the direction and the meters so far. */
+function along(
+  line: readonly [number, number][],
+  step: number,
+  each: (x: number, z: number, heading: number, at: number) => void,
+): void {
+  let ahead = 0;
+  let gone = 0;
+  for (let i = 0; i + 1 < line.length; i += 1) {
+    const [ax, az] = line[i]!;
+    const [bx, bz] = line[i + 1]!;
+    const length = Math.hypot(bx - ax, bz - az);
+    if (length < 1e-4) continue;
+    const heading = Math.atan2(bx - ax, bz - az);
+    let t = ahead;
+    for (; t < length; t += step)
+      each(ax + ((bx - ax) * t) / length, az + ((bz - az) * t) / length, heading, gone + t);
+    ahead = t - length;
+    gone += length;
+  }
+}
+
+/**
+ * Every print in a tile, the oldest first, because a later one wipes out what lies under it.
+ *
+ * A town has two million prints, and nearly all of them are far away. So each walker has random
+ * numbers of their own, and each of their steps too: a print looks the same in every tile and
+ * stays as it is when somebody else moves in.
+ */
+export function printsOf(
+  walks: readonly Walk[],
+  footing: Footing,
+  lasts: number,
+  tile: Tile,
+): Prints {
   const spots: number[] = [];
   const presses: number[] = [];
-  const random = new RandomStream('prints');
   // Drawn a little deeper than they are. On a small screen, a centimeter would not be seen.
   const sink =
     Math.max(footing.sinkMillimeters / 1000, 0.002) +
@@ -183,68 +244,78 @@ function printsOf(walks: readonly Walk[], footing: Footing, lasts: number): Prin
   const wheelSink = Math.min(sink * 0.8 + 0.004, 0.16);
   // Wind fills prints where it can lift grains, and the few that are left are fresh.
   const oldest = 1 - clamp(lasts * 1.6, 0.25, 0.95);
-  const along = (
-    line: readonly [number, number][],
-    step: number,
-    each: (x: number, z: number, heading: number, at: number) => void,
-  ): void => {
-    let left = 0;
-    let gone = 0;
-    for (let i = 0; i + 1 < line.length; i += 1) {
-      const [ax, az] = line[i]!;
-      const [bx, bz] = line[i + 1]!;
-      const length = Math.hypot(bx - ax, bz - az);
-      if (length < 1e-4) continue;
-      const heading = Math.atan2(bx - ax, bz - az);
-      let t = left;
-      for (; t < length; t += step)
-        each(ax + ((bx - ax) * t) / length, az + ((bz - az) * t) / length, heading, gone + t);
-      left = t - length;
-      gone += length;
-    }
+  const isWithin = (x: number, z: number, more: number): boolean =>
+    Math.max(Math.abs(x - tile.x), Math.abs(z - tile.y)) <= tile.z + more;
+  const keep = (x: number, z: number, heading: number, size: number, press: number[]): void => {
+    if (!isWithin(x, z, 1)) return;
+    spots.push(x, z, heading, size);
+    presses.push(...press);
   };
-  for (const { points, rover } of walks) {
+  const near = walks.filter((walk) => comesTo(walk, tile));
+  for (const { key, points, rover } of near) {
     if (!rover) continue;
-    const aside = random.normal(0, 0.5);
+    const random = new RandomStream('tracks', key);
+    const aside = strayOf(random, ROVER_SPREAD);
     const age = random.between(0.1, 0.4 + oldest * 0.5);
     along(rounded(points), 0.42, (x, z, heading, at) => {
       for (const side of [-WHEEL_ASIDE, WHEEL_ASIDE]) {
         const o = side + aside;
-        spots.push(x + Math.cos(heading) * o, z - Math.sin(heading) * o, heading, 0.27);
-        presses.push(0, wheelSink, age, at % 100);
+        const [toX, toZ] = [x + Math.cos(heading) * o, z - Math.sin(heading) * o];
+        keep(toX, toZ, heading, 0.27, [0, wheelSink, age, at % 100]);
       }
     });
   }
-  for (const { points, walkers, spread } of walks) {
+  for (const { key, points, walkers, spread } of near) {
     const line = rounded(points);
     for (let walker = 0; walker < walkers; walker += 1) {
-      const aside = random.normal(0, spread);
+      const own = openKey('prints', key, walker);
+      const random = RandomStream.after(own, 0);
+      const aside = strayOf(random, spread);
       const back = random.chance(0.5) ? Math.PI : 0;
       const age = random.between(0, 0.25 + oldest);
       const step = STEP * random.between(0.9, 1.08) * (sink > 0.12 ? 0.8 : 1);
       const sway = random.between(0, 6);
       let foot = 1;
+      let steps = 0;
       along(line, step, (x, z, heading, at) => {
         foot = -foot;
+        steps += 1;
+        if (!isWithin(x, z, Math.abs(aside) + SWAY)) return;
+        const luck = RandomStream.after(own, steps);
         const o =
           aside + foot * (ASIDE + (sink > 0.12 ? 0.03 : 0)) + Math.sin(at * 0.35 + sway) * 0.22;
-        const turn = heading + back + foot * 0.12 + random.normal(0, 0.06);
-        spots.push(
-          x + Math.cos(heading) * o,
-          z - Math.sin(heading) * o,
-          turn,
-          BOOT * (sink > 0.12 ? 1.2 : 1),
-        );
-        presses.push(
+        const turn = heading + back + foot * 0.12 + luck.normal(0, 0.06);
+        const size = BOOT * (sink > 0.12 ? 1.2 : 1);
+        keep(x + Math.cos(heading) * o, z - Math.sin(heading) * o, turn, size, [
           foot,
-          sink * random.between(0.75, 1.05),
-          clamp(age + random.normal(0, 0.08), 0, 1),
-          random.uniform() * 10,
-        );
+          sink * luck.between(0.75, 1.05),
+          clamp(age + luck.normal(0, 0.08), 0, 1),
+          luck.uniform() * 10,
+        ]);
       });
     }
   }
   return { spots, presses };
+}
+
+/** What differs between two sets of walks, as it was and as it is. */
+export function changedWalks(before: readonly Walk[], now: readonly Walk[]): Walk[] {
+  const known = new Map(before.map((walk) => [walk.key, walk]));
+  const changed: Walk[] = [];
+  for (const walk of now) {
+    const old = known.get(walk.key);
+    known.delete(walk.key);
+    const isSame =
+      old?.walkers === walk.walkers &&
+      old.spread === walk.spread &&
+      old.rover === walk.rover &&
+      old.points.length === walk.points.length &&
+      old.points.every(([x, z], i) => x === walk.points[i]![0] && z === walk.points[i]![1]);
+    if (isSame) continue;
+    changed.push(walk);
+    if (old) changed.push(old);
+  }
+  return [...changed, ...known.values()];
 }
 
 export class Floor {
@@ -261,8 +332,10 @@ export class Floor {
     uTile: { value: new Vector3() },
     uTexel: { value: 1 },
   };
-  private prints: { spots: Float32Array; presses: Float32Array } | null = null;
+  private walked: { walks: readonly Walk[]; footing: Footing; lasts: number } | null = null;
   private stale = true;
+  /** The prints in each tile, as long as they stay the same. */
+  private readonly prints = new Map<number, { tile: Vector3; mesh: Mesh | null }>();
 
   constructor(shared: Record<string, IUniform>, size: number) {
     this.size = size;
@@ -318,13 +391,17 @@ export class Floor {
   /** Takes the ways on which people go and the things that stand there. */
   setWalks(ways: readonly Way[], placements: readonly Placement[], footing: Footing): void {
     const lasts = clamp((Math.log10(footing.printDays) + 1) / 5, 0, 1);
-    const { spots, presses } = printsOf(
-      walksOf(placements, ways, lasts, smoothstep(60, 220, footing.sinkMillimeters)),
-      footing,
-      lasts,
-    );
-    this.prints = { spots: Float32Array.from(spots), presses: Float32Array.from(presses) };
-    this.stale = true;
+    const walks = walksOf(placements, ways, lasts, smoothstep(60, 220, footing.sinkMillimeters));
+    const before = this.walked;
+    this.walked = { walks, footing, lasts };
+    const changed = before?.footing === footing ? changedWalks(before.walks, walks) : null;
+    // While years pass, most days bring nobody new near the eye.
+    for (const [layer, { tile, mesh }] of this.prints) {
+      if (changed && !changed.some((walk) => comesTo(walk, tile))) continue;
+      this.stale = true;
+      mesh?.geometry.dispose();
+      this.prints.delete(layer);
+    }
   }
 
   /**
@@ -355,7 +432,7 @@ export class Floor {
     (this.own.uTile!.value as Vector3).copy(tile);
     this.own.uTexel!.value = texel;
     this.printScene.clear();
-    const mesh = layer < PRINTED ? this.printsNear(tile) : null;
+    const mesh = layer < PRINTED ? this.printsNear(layer, tile) : null;
     renderer.setRenderTarget(this.target, layer);
     // Coarser copies are made once, after the last step.
     const { texture } = this.target;
@@ -365,22 +442,23 @@ export class Floor {
     if (mesh) {
       this.printScene.add(mesh);
       renderer.render(this.printScene, FLAT);
-      mesh.geometry.dispose();
     }
   }
 
-  private printsNear({ x, y, z: half }: Vector3): Mesh | null {
-    if (!this.prints) return null;
-    const { spots, presses } = this.prints;
-    const near: number[] = [];
-    const how: number[] = [];
-    for (let i = 0; i < spots.length; i += 4) {
-      if (Math.abs(spots[i]! - x) > half + 1 || Math.abs(spots[i + 1]! - y) > half + 1) continue;
-      for (let k = 0; k < 4; k += 1) {
-        near.push(spots[i + k]!);
-        how.push(presses[i + k]!);
-      }
-    }
+  private printsNear(layer: number, tile: Vector3): Mesh | null {
+    const known = this.prints.get(layer);
+    if (known?.tile.equals(tile)) return known.mesh;
+    known?.mesh?.geometry.dispose();
+    const mesh = this.walked && this.meshOf(tile, this.walked);
+    this.prints.set(layer, { tile: tile.clone(), mesh });
+    return mesh;
+  }
+
+  private meshOf(
+    tile: Vector3,
+    { walks, footing, lasts }: NonNullable<Floor['walked']>,
+  ): Mesh | null {
+    const { spots: near, presses: how } = printsOf(walks, footing, lasts, tile);
     if (near.length === 0) return null;
     const geometry = new InstancedBufferGeometry();
     geometry.setAttribute(

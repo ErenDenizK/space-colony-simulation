@@ -18,11 +18,11 @@ Every rule carries one of the four labels that the project uses:
 ## How a run works
 
 - An experiment is a planet, a colony, a seed, a duration, and dated interventions. `foundColony` in `src/core/colony/engine.ts` lands the first ship.
-- Time advances in steps of ten Earth days. In each step, the 23 systems listed in `SYSTEMS` run in a fixed order: interventions, environment, giant, supply, labor, power, farm, life support, lift, industry, maintenance, nitrogen, fire, construction, planner, health, population, ties, society, council, rules, retreat, chronicle.
+- Time advances in steps of ten Earth days. In each step, the 24 systems listed in `SYSTEMS` run in a fixed order: interventions, environment, giant, supply, labor, power, farm, life support, lift, industry, maintenance, nitrogen, fire, construction, afloat, planner, health, population, ties, society, council, rules, retreat, chronicle.
 - Every event records at least one cause: an earlier event or a plain fact. The final report follows these causes back to a root.
 - Stocks change only through `move`, which books each kilogram under a reason. The books always balance, but they are not a closed mass balance. Harvested food, for example, appears without using up carbon or an equal mass of water, and buildings that are taken apart can return more electronics than simple controls had used.
 - Random numbers are looked up by seed, planet, purpose, step, and entity. A changed decision therefore doesn't reshuffle unrelated luck, and one seed gives each planet its own people. Editing a parameter keeps the planet's name in the key, so the people stay the same. The core uses its own `sin`, `exp`, and `log`, so that every browser can give the same result.
-- Some things are written down only for the picture: the mean share of power that reached the homes, the farms, and the industry between two samples, every crop disease with its first and last day, the day on which work on a broken machine began, and how each building ended. No rule reads them.
+- Some things are written down only for the picture: the mean share of power that reached the homes, the farms, and the industry between two samples, every crop disease with its first and last day, the day on which work on a broken machine began, how each building ended, and since when somebody has had their trade. No rule reads them.
 - Who walks outside is read from the record, too: whose stone is new, who came by ship, what is broken, who goes to school, who is close to whom. The hours, and how many of those with a usual reason are on their way at one moment, are invented: 42% of builders, miners, and engineers, 12% of all others, and a third of those who are out in the evening and have somebody close in another house. No rule reads any of it.
 
 ### Interventions
@@ -110,7 +110,7 @@ A calibration factor multiplies a general relation so that a real planet comes o
 | Color of the sky | Rayleigh depth scaled from [Earth][rayleigh] by the amount and kind of gas | Theoretical; ratios from [measured cross sections][cross-sections], except oxygen and methane, which are ours | Argon isn't a gas here; Mars counts it as nitrogen, so its 4.7% is two measured shares added up |
 | Day and night | From rotation and orbit. A tilt above 90° means backward spin. Winds of 250 km/h carry a floating settlement around its planet if that is faster than the day | Derived. The wind is that of [Venus at 54 km, 69 m/s][vega], and gives 6.3 days there | The same wind blows on every planet. On a locked planet, a floating settlement stands still |
 | Seasons, `planet/seasons.ts` | Kepler's equation and day length at the site; 24 samples a year | Derived light; invented response of temperature | None for years under 60 days. Mars swings by 24 K, but its light falls only 10% below the mean |
-| Storms | Ground: more often with air, dryness, and wind. Depth is 1.5 + 0.35 × wind, times a strength of 0.4 to 2.8, usually near 0.86. Dry ground gives dust; elsewhere a storm is thicker cloud | Invented | Mars gets 0.27 a year, usually τ near 3.4 and at most 11.1. A global storm comes [every 3 to 4 Martian years][mars-storm]; peaks of 8.5 and [10.8][mars-storm-peak] were reported |
+| Storms | Ground: more often with air, dryness, and wind. Depth is 1.5 + 0.35 × wind, times a strength of 0.4 to 2.8, usually near 0.86. Dry ground gives dust; elsewhere a storm is thicker cloud. On a sea without land, 0.12 a year for each m/s of mean wind, from 0.1 to 2.5 | Invented | Mars gets 0.27 a year, usually τ near 3.4 and at most 11.1. A global storm comes [every 3 to 4 Martian years][mars-storm]; peaks of 8.5 and [10.8][mars-storm-peak] were reported |
 | Cosmic rays | Two exponentials in the air's column mass; a magnetic field turns the slower ones away, see [below](#giants-moons-and-neighbors). Without a star, the dose is 2.3 times higher | Theoretical fit through [cruise][cruise], [Mars][dose], and Earth (from memory). The factor of 2.3 is our estimate | No secondary peak under thin shields |
 | Flares | More from small and young stars. The strength is star mass × distance^−1.2, at most 12 times that of the Sun at Earth. Air and a magnetic field stop it by the range of its protons: 0.5 GV leave 2% | Invented; the TRAPPIST-1 rate, 2.5 a year, is near the [reported 4][trappist] for the strongest | TRAPPIST-1e gets 6.2 times the Sun's effect at Earth, an estimate that nothing checks |
 | Quakes and impacts | Quakes follow the heat from below and mass. An airless site loses a building every 1,250 years, and more often on the moon of a giant | Invented; the impact rate is estimated from small craters on the Moon, without a source here | The impact rate doesn't grow with the settlement |
@@ -173,12 +173,28 @@ A calibration factor multiplies a general relation so that a real planet comes o
 | Stones around the eye | One in up to half of the cells of 3.3 m, and smaller ones in cells of 1.2 m. Fewer in moving sand, in snow, and without air. Twice as wide means a quarter as many | Invented |
 | Steepest ground with loose rock | 37°, a height of 0.75 of the distance | Estimated from the slope at which loose rock comes to rest, from memory |
 | Water on the ground | It stands where the ground rises less than 3.5%, and up to 10% in ruts and prints. Steeper ground shows wet streaks | Invented |
+| Where puddles lie | In few hollows of 40 to 70 m, most of them in the low parts of the land, and along ways. After rain they cover 2 to 4% of the ground | Invented |
+
+### What disasters leave, in the picture only
+
+`src/view/traces.ts`, `src/view/marks.ts`, and `src/view/graves.ts`. The day, the kind, and the building come from the log. No rule reads what they leave.
+
+| What | Rule | How sure |
+| --- | --- | --- |
+| Crater of an impact | 7 to 13 m wide and a fifth as deep, at the wall of the building that was hit | A stone of some 10 to 40 kg does this on the Moon (from memory). Depth as for young craters above. Size and place are invented |
+| Crack of a quake | 0.4 to 0.8 m wide, 0.7 m deep, and up to 26 m long on each side. One side sinks by 15 cm | Invented. The log only says which buildings a quake broke |
+| Soot without air | Lies up to 12 m in front of every opening, black at the opening | Theoretical: the rooms are vented to end the fire, and nothing slows down what flies out. The distance is estimated |
+| Soot in air | Lies up to 4 m in front of the openings. Smoke that rises along the wall is not drawn | Estimated |
+| How long a hollow lasts | It fills by half the growth of a drift, 3 cm a year in full rain, and 2 cm in snow | Invented |
+| How long soot lasts | 0.1 mm of dust hides most of it, which takes three months where sand flies. Rain washes half of it off in a year, and snow covers half in half a year | Estimated thickness, invented rates |
+| Without air | Everything stays | On the Moon, about 0.1 mm of dust settles in a century (from memory), so soot would grow paler toward the end of a run |
+| Stones after a quake | An ordinary quake tilts a stone by about 2° under the gravity of Mars, and by more where things weigh less. No stone leans further than 11° | Invented |
 
 ### Sites and imagined planets
 
 Outside, people need a pressure suit, a mask, or nothing (`planet/suit.ts`). A mask is enough between 0.5 and 4 bar, on Titan as in the clouds of Venus. The limits are theoretical and from memory: below, blood takes up too little oxygen, and above, breathing gets hard.
 
-A site is on the ground or afloat. Clouds count as acid where carbon dioxide dominates and the ground is above 450 K; otherwise they are mild. Acid clouds make machines wear 1.5 times as fast, and mild ones 1.2 times; heat and cold add to that as on the ground. No settlement is possible above 420 K, on the ground or afloat. A floating site gets its water from droplets, and has hardly any where the planet has no clouds. It also feels a calm 1.5 m/s wind and never changes its height unless it falls.
+A site is on the ground, in the clouds, or on a sea without land. Clouds count as acid where carbon dioxide dominates and the ground is above 450 K; otherwise they are mild. Acid clouds make machines wear 1.5 times as fast, and mild ones 1.2 times; heat and cold add to that as on the ground. No settlement is possible above 420 K, on the ground or in the clouds. A floating site gets its water from droplets, and has hardly any where the planet has no clouds. It also feels a calm 1.5 m/s wind and never changes its height unless it falls.
 
 On a locked planet, clouds gather below the star: the site at TRAPPIST-1e has about half of the mean cloud. The code credits a simplified Yang et al. 2013, which isn't in our research files. Panels there get 75 W/m², against 150 W/m² on Mars and 621 W/m² at the Venus site.
 
@@ -192,7 +208,7 @@ Two presets are more imagined than measured:
 `planet/generate.ts` first draws one of 14 kinds of world, such as a sea under a mild sky, a furnace below clouds, or bare rock kneaded by tides. One world in twelve is the moon of a giant instead. The kind only narrows the causes. Then come the star, light, mass, gases, water, and a site, each from the one before. A draw that turns into another kind is repeated. Chance alone made two of three planets thin, dry, and cold.
 
 - **Dust:** the air holds dust where gusts, taken as three times the mean wind, push harder than about 1.8 Pa for each m/s² of gravity. Elsewhere it is clear. The threshold is our rounding of what lifts sand on Earth and Mars. Smog is never drawn, because it follows from the gases.
-- **Drowned land:** a planet keeps dry land up to about 0.2% of water in its mass, whatever it weighs, as [Cowan and Abbot 2014][drowned] found for moving plates (excerpt). `planet/water.ts` turns that into one share from 0.1 to 0.3%, and the width is invented. Towns can't float on a sea yet. Until `TOWNS_AT_SEA` is switched on, a drawn world that would drown gets 0.2% of water instead and keeps a shore. Under ice it doesn't matter, because people can stand on it.
+- **Drowned land:** a planet keeps dry land up to about 0.2% of water in its mass, whatever it weighs, as [Cowan and Abbot 2014][drowned] found for moving plates (excerpt). `planet/water.ts` turns that into one share from 0.1 to 0.3%, and the width is invented. Where an open sea leaves no land, the town stands on rafts. Of 1,000 drawn worlds, 138 have an open sea, and 38 of those have no land. Under ice it doesn't matter, because people can stand on it.
 - **Lost seas:** a sea boils away above 1.06 times Earth's light, 0.92 times under a red star, and 1.6 times on a locked planet that clouds shade. The values are rounded from memory after Kopparapu et al. 2013 and Yang et al. 2013. A lost sea can leave oxygen behind.
 - **Tides:** where the kind asks for kneaded ground, the orbit is close and slightly out of round, and the heat follows from it. A neighbor then circles in step, at 3:2 or 2:1, because only that keeps an orbit out of round. Everywhere else, tides have rounded the orbit until at most 0.2 W/m² are left (invented).
 
@@ -293,9 +309,14 @@ The first ship is part of `foundColony`. Its stores aim at 640 days of food, 130
 | Metal without rock, `metal.ts` | Where the nearest rock is out of reach, in clouds, on a deep shell of ice, or on a sea without land, there is no ore. 80% of a spare part is metal, and 40% once everything is known. Of a worn part, 70% to 95% of the metal comes back | Invented. At home, 18 of 60 metals come back to more than half ([UNEP 2011][recycling], read in an excerpt), and steel to 70% to 90% (from memory) |
 | | The empty hull of the first ship adds 5% of its load in metal. A wreck is taken apart within 400 days and gives back 55% of its metal. Reactors stay | Invented |
 | | A council that has no ore starts nothing new unless the stores could still keep up the town for 3 to 13 years, a careful one for longer. While ships come, it is one and a half years. For what is urgent, it is one year, or a third of one | Invented |
+| Rafts, `afloat.ts`, `honeycomb.ts` | A raft is 48 m across and carries one to four things, counted in quarters of its deck. Its hull is cast out of the sea; 0.9 tonnes of joints come out of the store of parts | Invented |
+| | Waves tilt one raft against the next. Joints tire with the third power of that angle and the 3.5th of gravity; the second row gets less than a quarter of it, the third still less | The angle is our fit to a sum over the [spectrum of waves][waves] on rafts of this size. The rest is theoretical |
+| | An ordinary storm on Undine blows at 19 m/s. It breaks a sound joint of the outer row in 1.4% of all cases and one that is worn out in 15%. A raft whose joint is already broken is lost in 59%. In the second row, it is about a fifth of the first two and half of the last | Invented |
+| | Of the people who live on a raft, 12% drown when a storm takes it and 2% when it goes down in calm water | Invented |
+| | A foundry at sea draws magnesium out of the water. That takes 3.6 times the power and gives a third as much | 35 kWh/kg from a modeled plant, read in an excerpt |
 | Building, `construction.ts` | Spare hands finish projects; 160 (battery bank) to 2,600 (electronics works) person-days each | Invented |
 | Planning, `planner.ts` | Every 30 days the council ranks needs by urgency, keeps reserves, and picks the cheapest power source. It plans 2% (careless) to 32% (careful) more air and water than people need, and 8% to 16% more power and food. One more oxygen plant stands ready for every 60 people. A careful one also adds power that runs through storms. Generators and workshops become urgent when the works stand still or parts run low, and when nothing gets built for years, the council spends more of its reserve | Invented. It follows no plan beyond the next shortage |
-| Retreat, `retreat.ts` | When people fill less than 68% of the beds and engineers are short, surplus buildings close, and 45% of their parts are kept, less when worn | Invented |
+| Retreat, `retreat.ts` | When people fill less than 68% of the beds and engineers are short, surplus buildings close, and 45% of their parts are kept, less when worn. As many clinics, schools, and foundries stay as the council would want for so few people | Invented |
 | Water deposit, `chronicle.ts` | 4,000 tonnes plus 90,000 times the ice share, then a new and costlier one: the work grows by 0.3 times the root of the number of fields used up. Poorer ground makes a plant win less for the same power. Where people dig for water, luck multiplies the effort by 0.65 to 1.6 for the whole run | Invented |
 
 ### People
@@ -385,6 +406,28 @@ Without ore, a town can only shrink its losses. The same worlds and seeds with t
 
 **How to ask the ledger.** Only `metal.ts` has numbers for metal. `hasOre(facts)` says whether there is rock in reach; `facts.farRock` says what lies above it and how deep, and is found in one place, `findFarRock` in `planet/water.ts`. A rule that uses up parts takes them with `move` and then calls `keepWorn(context, kilograms)`, so that their metal goes into `stocks.scrap`. A rule that makes parts asks `mostParts` and calls `makeParts`. `partsToSpare` is what the council may give away, and `metalCauses` is why there are no parts, if metal is the reason. For the picture, `Structure.clearedDay` is the day on which a wreck is gone, and `Sample.metalShare` the least metal so far as a share of what landed.
 
+### What the sea decides
+
+The preset Undine is a sea without land. All of it is invented. Water, power, and room come from the sea, and no iron does. Twelve seeds for each row, over 100 years:
+
+| People and cargo at the landing | Alive | People at the end, middle | Alive if no wave ever worked a joint |
+| --- | --- | --- | --- |
+| 24, 600 tonnes | 11 | 52 | 12 |
+| 40, 600 tonnes | 11 | 66 | 11 |
+| 60, 600 tonnes, as the preset has it | 8 | 48 | 12 |
+| 80, 600 tonnes | 7 | 24 | 7 |
+| 24, 240 tonnes | 0 | 0 | 0 |
+| 40, 400 tonnes | 1 | 0 | not run |
+| 60, 240 tonnes | 0 | 0 | not run |
+| 80, 800 tonnes | 10 | 96 | not run |
+
+- **Metal decides, and a small town needs more of it for each person.** The 24 people with 240 tonnes all die, in the middle after 58 years. Give the same towns 100 tonnes more of nothing but spare parts, and 7 of 12 live. With ten tonnes for each person, 0, 1, 8, and 10 of 12 towns live as they grow from 24 to 80 people, probably because each needs some machines whatever its size.
+- **Lost rafts are what a visitor can see, and their weight in the outcome is not proven.** In the 48 pairs with 600 tonnes, 8 towns live only without waves and 4 only with them. That may be luck.
+- **To be alive after 100 years is not to be safe.** Towns of 60 have used up their ship after 34 to 59 years. From then on, they live on worn parts and on houses that they take apart. Six towns of 60 people were run for 200 years. All were gone by year 140.
+- **Of the 11 dead towns with 600 tonnes, the trail of each leads to a lost raft or to spare parts that nobody could make,** and four of them pass a raft.
+
+**How it is told.** The log names whatever goes down with a raft. A shortage at sea names the last loss that nobody made up for, even if the tanks lasted for years after it. On land, the log looks back three years.
+
 ### How an ending is explained
 
 This changes no run. It decides only which cause the log names first, and what the report makes of it.
@@ -441,6 +484,7 @@ hunger, and disease. No number here was fitted to them.
 We checked each item against the code.
 
 - **The planet doesn't answer.** A colony can't change the air, water, or climate. The weather is storms, a slow dust drift, and a slow temperature drift. There is no rain, snow, changing wind, or volcano. The tide of a giant moves no water.
+- **A town at sea never drifts.** On a deep sea no anchor holds, and where the star never sets, a town that loses its engines would leave the light. The waves come from one wind that never turns, and no current carries anyone.
 - **One settlement, in one place.** It never moves, splits, or meets another. Quarters that shut their gates and leave were built and [taken out again](decisions/0013-no-quarters-that-split.md). There are no trips, vehicles, trade, or migration between worlds. Ships are deliveries.
 - **Air outside is all or nothing.** A planet either has air that people can breathe or it does not; nothing lies between. Carbon dioxide buildup is missing, and so are fires in ordinary air. All rooms share one mix. The weight of nitrogen doesn't pull on a floating site, and nobody bakes nitrogen out of rock.
 - **Friends and grudges end no colony.** They decide who mourns, who goes home, and who stays. They don't slow work or repairs: that was [tried and left out](decisions/0024-friends-and-grief.md). Nobody becomes a friend by character, and nobody quarrels over anything but a death.
@@ -460,7 +504,7 @@ We checked each item against the code.
 2. **Change it.** Name the source in a comment, or say that the number is invented. A machine in the cloud may reach no web pages. Then say that a number comes from an excerpt or from memory, and never write a link that you have not seen. Use the functions in `src/core/math.ts`; a lint rule bans the engine's own. Change stocks with `move`, and give every event a cause.
 3. **Test it.** Run `npm test`. Add the case that showed the problem to `rules.test.ts`, or a file of its own for a new subject.
 4. **Compare many runs** before and after, with the same seeds.
-5. **Update this document.** Raise `RULES_VERSION` in `engine.ts`, now 16, if old experiments no longer replay. Then the shared colony needs a way over: add an entry to `UPGRADES` in `upgrade.ts` that gives new parts of the state a value, commit that, and then run `node tools/shared.ts fixture`. It stores a colony of the new rules under the name of the commit that made it. Never make an old one again with newer code.
+5. **Update this document.** Raise `RULES_VERSION` in `engine.ts`, now 18, if old experiments no longer replay. Then the shared colony needs a way over: add an entry to `UPGRADES` in `upgrade.ts` that gives new parts of the state a value, commit that, and then run `node tools/shared.ts fixture`. It stores a colony of the new rules under the name of the commit that made it. Never make an old one again with newer code.
 
 | Test in `test/core` | What it guards |
 |---|---|
@@ -476,6 +520,8 @@ We checked each item against the code.
 | `rules.test.ts` | Rules that once went wrong, launch windows, elections, retreat, and different people on each planet |
 | `blows.test.ts` | Rules after blows: who makes them, what they cost and save, and when they are forgotten |
 | `metal.test.ts` | Where rock is out of reach, that metal never grows without ships, that no wreck lies there for long, and that people are told before parts run out |
+| `afloat.test.ts` | Waves at the joints; that everything has its place on a raft for as long as it floats; that a storm takes only what was broken; that the end of a dead town leads to a raft or to the metal |
+| `honeycomb.test.ts` | Rows, neighbors, and free places among the rafts |
 | `homes.test.ts` | Who moves, who inherits a house, and who waits for one |
 | `ties.test.ts` | Whom a death falls on, who is left alone, who goes along on a ship, and that ties hold in both directions on every past day |
 | `partners.test.ts` | That a partnership stays on record after a death |
@@ -486,7 +532,7 @@ We checked each item against the code.
 | `moons.test.ts` | Colonies under a giant: rays told before they are blamed, quakes traced to the giant, ships that brake, and 400 drawn worlds |
 | `ships.test.ts` | That a cut never calls back a ship that has left |
 | `rays.test.ts` | One shelter for steady rays and flares, and who is hurt |
-| `water.test.ts` | When a sea drowns all land |
+| `water.test.ts` | When a sea drowns all land, and how many drawn worlds it drowns |
 | `below.test.ts` | How deep the rock is molten, and what a well gains from it |
 | `changes.test.ts` | Changes to a planet in a link |
 | `nitrogen.test.ts` | Where nitrogen comes from, the leak against the space station, warnings before the shortage, what a council closes, and fires |

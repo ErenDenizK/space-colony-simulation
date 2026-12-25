@@ -6,6 +6,7 @@
  * the way at this very hour is how the picture reads it, as it does for the lamps in the rooms.
  */
 
+import { tradeOn } from '../core/colony/colony.ts';
 import type { Stone } from '../core/colony/stones.ts';
 import { tiesOf, type Tie } from '../core/colony/ties.ts';
 import {
@@ -17,6 +18,7 @@ import {
   type StructureKind,
 } from '../core/colony/types.ts';
 import { RandomStream } from '../core/random.ts';
+import { BOARDING_DAYS } from './pad.ts';
 import { awakeAtHome, habitOf, statusAt } from './windows.ts';
 
 /** Reasons to go out. Whoever has several follows the first one. */
@@ -87,7 +89,7 @@ const BROUGHT = 9;
 const NEW_STONE_DAYS = 40;
 /** Days after the day of a death, in each later year. */
 const REMEMBERED_DAYS = 10;
-/** Days around a landing or a departure. */
+/** Days after a landing in which newcomers walk from the ship. */
 const SHIP_DAYS = 20;
 const NEWBORN_DAYS = 20;
 /** How much the dead have to have meant to those who come in later years. */
@@ -339,7 +341,7 @@ export class ErrandRecord {
       if (!here.isFree(person)) continue;
       const { arrivedDay, bornHere, end } = person;
       const came = !bornHere && arrivedDay > 0 && day - arrivedDay < SHIP_DAYS;
-      const goes = end?.kind === 'left' && end.day - day < SHIP_DAYS;
+      const goes = end?.kind === 'left' && end.day - day <= BOARDING_DAYS;
       if (!came && !goes) continue;
       const home = here.homeOf(person)!;
       const key = `${came} ${home}`;
@@ -373,7 +375,7 @@ export class ErrandRecord {
       const crew = here.people
         .filter(
           (person) =>
-            person.occupation === 'engineer' &&
+            tradeOn(person, day) === 'engineer' &&
             here.isFree(person) &&
             here.age(person) >= GROWN &&
             within(here.hour(person), 0.28, 0.95),
@@ -397,7 +399,7 @@ export class ErrandRecord {
       if (house === undefined) continue;
       const medic = here.people.find(
         (person) =>
-          person.occupation === 'medic' &&
+          tradeOn(person, here.day) === 'medic' &&
           here.isFree(person) &&
           here.age(person) >= GROWN &&
           here.homeOf(person) !== house &&
@@ -501,7 +503,7 @@ export class ErrandRecord {
   private toWork(here: Here, errands: Errand[], dares: (person: Person) => boolean): void {
     const groups = new Map<string, { home: number; to: number; people: Person[] }>();
     for (const person of here.people) {
-      const { occupation } = person;
+      const occupation = tradeOn(person, here.day);
       if (!occupation || here.age(person) < GROWN || !here.isFree(person)) continue;
       if (!within(here.hour(person), 0.28, 0.8) || !here.isOut(person) || !dares(person)) continue;
       if (luckOutside(person.id) >= (OUTDOOR_TRADES.has(occupation) ? OUTDOOR_WAYS : INDOOR_WAYS))

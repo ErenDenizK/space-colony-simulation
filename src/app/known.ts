@@ -38,8 +38,18 @@ export function foundersOf(state: ColonyState): Person[] {
 
 const first = (person: Person): string => person.name.split(' ')[0]!;
 
-const isHere = ({ arrivedDay, end }: Person, day: number): boolean =>
+/** Whether somebody lives here on a day. Whoever is born here arrives with their birth. */
+export const isHere = ({ arrivedDay, end }: Person, day: number): boolean =>
   arrivedDay <= day && (end === null || end.day > day);
+
+/**
+ * The one whose window the way down leads to on a day: whom the visitor met last, or else the one
+ * whom everybody gets to know. Null while that person is not born, has not landed, or is gone.
+ */
+export function hostOn(state: ColonyState, met: number | null, day: number): number | null {
+  const person = state.people[met ?? -1] ?? known(state);
+  return person && isHere(person, day) ? person.id : null;
+}
 
 const homeOn = ({ homes }: Person, day: number): number | null =>
   homes.findLast((home) => home.day <= day)?.house ?? null;
@@ -57,13 +67,16 @@ function familyOf(state: ColonyState, person: Person, day: number): string {
   const house = homeOn(person, day);
   const isNear = (other: Person): boolean => house !== null && homeOn(other, day) === house;
   const home: string[] = [];
-  if (mate && isHere(mate, day)) home.push(first(mate));
+  const isMateHere = mate !== null && isHere(mate, day);
+  if (isMateHere && isNear(mate)) home.push(first(mate));
   const near = children.filter(isNear);
   const [child] = near;
   if (child && near.length === 1)
     home.push(`${female ? 'her' : 'his'} ${child.female ? 'daughter' : 'son'} ${first(child)}`);
   else if (child) home.push(`${near.length} children`);
   if (home.length > 0) return ` and lives with ${home.join(' and ')}.`;
+  // Couples move together only when a house has room for both.
+  if (isMateHere) return `. ${female ? 'Her' : 'His'} partner ${first(mate)} lives here too.`;
   const [grown] = children;
   if (grown && children.length === 1)
     return `. ${female ? 'Her' : 'His'} ${grown.female ? 'daughter' : 'son'} ${first(grown)} lives here too.`;

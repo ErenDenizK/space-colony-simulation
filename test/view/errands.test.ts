@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
+import { tradeOn } from '../../src/core/colony/colony.ts';
 import { runColony } from '../../src/core/colony/engine.ts';
 import { stonesOf } from '../../src/core/colony/stones.ts';
 import { tiesOf } from '../../src/core/colony/ties.ts';
 import type { ColonyState } from '../../src/core/colony/types.ts';
 import { createExperiment } from '../../src/core/experiment.ts';
 import { PRESETS } from '../../src/core/planet/presets.ts';
-import { ErrandRecord, GROWN, RARE, type Errand } from '../../src/view/errands.ts';
+import { ErrandRecord, GROWN, RARE, WORKPLACES, type Errand } from '../../src/view/errands.ts';
+import { shipHeightOn, touchdownsOf } from '../../src/view/pad.ts';
 import { statusAt } from '../../src/view/windows.ts';
 
 const YEAR = 365;
@@ -68,11 +70,11 @@ describe('errands', () => {
       } else if (kind === 'from the ship') expect(day - who.arrivedDay).toBeLessThan(20);
       else if (kind === 'to the ship') expect(who.end!.day - day).toBeLessThan(20);
       else if (kind === 'repair') {
-        expect(who.occupation).toBe('engineer');
+        expect(tradeOn(who, day)).toBe('engineer');
         expect(statusAt(goal!, day)).toBe('broken');
         expect(goal!.timeline.findLast((one) => one.day <= day)!.workFrom).toBeLessThanOrEqual(day);
       } else if (kind === 'newborn') {
-        expect(who.occupation).toBe('medic');
+        expect(tradeOn(who, day)).toBe('medic');
         expect(day - person(about!).bornDay).toBeLessThan(20);
         expect(homeOf(about!, day)).toBe(goal!.id);
       } else if (kind === 'school') {
@@ -94,9 +96,29 @@ describe('errands', () => {
       else {
         expect(kind).toBe('work');
         expect(statusAt(goal!, day)).toBe('working');
+        // Somebody who learned another trade later still goes to the old place on that day.
+        expect(WORKPLACES[tradeOn(who, day)!]).toContain(goal!.kind);
       }
     }
     expect([...seen]).toEqual(expect.arrayContaining(['new stone', 'repair', 'school', 'work']));
+  });
+
+  it('lead people onto the ship that takes them home, while it stands on its pad', () => {
+    const touchdowns = touchdownsOf(mars);
+    const leaving = new Set(
+      mars.people.flatMap(({ end }) => (end?.kind === 'left' ? [end.day] : [])),
+    );
+    expect(leaving.size).toBeGreaterThan(2);
+    for (const day of leaving) {
+      let boarding = 0;
+      for (let before = 1; before <= 30; before += 1) {
+        const { errands } = record.on(day - before, 0.5);
+        if (!errands.some(({ kind }) => kind === 'to the ship')) continue;
+        boarding += 1;
+        expect(shipHeightOn(touchdowns, day - before), `${before} days before`).toBe(0);
+      }
+      expect(boarding).toBeGreaterThan(0);
+    }
   });
 
   it('are the same whichever day was asked before', () => {

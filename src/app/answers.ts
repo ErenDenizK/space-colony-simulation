@@ -5,7 +5,7 @@
  * is how the picture reads it, as it does for the lamps in the rooms.
  */
 
-import { countOf, listOf, structureName } from '../core/colony/colony.ts';
+import { countOf, listOf, structureName, tradeOn } from '../core/colony/colony.ts';
 import { tiesOf } from '../core/colony/ties.ts';
 import {
   DAYS_PER_YEAR,
@@ -16,6 +16,7 @@ import {
 } from '../core/colony/types.ts';
 import type { Asked } from '../view/asking.ts';
 import { GROWN, type Errand } from '../view/errands.ts';
+import { cracksOf } from '../view/marks.ts';
 import { statusAt } from '../view/windows.ts';
 import { HOW_ONE_DIES } from './people.ts';
 
@@ -136,7 +137,7 @@ class Words {
       case 'repair': {
         const broken = this.state.structures[(to as { structure: number }).structure]!;
         const since = broken.timeline.findLast((change) => change.day <= day)!.day;
-        return `${person.name}, ${person.occupation}, ${goes} ${structureName(broken)}${company}. It broke ${ago(day - since)}.`;
+        return `${person.name}, ${tradeOn(person, day)}, ${goes} ${structureName(broken)}${company}. It broke ${ago(day - since)}.`;
       }
       case 'newborn': {
         const where = this.place((to as { structure: number }).structure);
@@ -164,7 +165,8 @@ class Words {
       }
       case 'work': {
         const where = this.place((to as { structure: number }).structure);
-        const trade = person.occupation ? TRADES[person.occupation] : 'works';
+        const occupation = tradeOn(person, day);
+        const trade = occupation ? TRADES[occupation] : 'works';
         return `${name} ${trade}, and ${goes} ${where}${company}.`;
       }
       case 'home':
@@ -217,14 +219,25 @@ class Words {
       structure.builtDay < 1
         ? 'It came with the first ship.'
         : `Built in year ${yearOf(structure.builtDay)}.`;
-    if (statusAt(structure, day) === 'broken')
-      return `${name}. It broke ${ago(day - change!.day)}.`;
-    if (structure.kind !== 'house') return `${name}. ${built}`;
+    // The crack is still to be seen, so whoever asks should learn where it comes from.
+    const cracks = (cracksOf(state).get(structure.id) ?? []).filter((one) => one.day <= day);
+    const last = cracks.at(-1);
+    const cracked = !last
+      ? ''
+      : cracks.length === 1
+        ? ` A quake cracked it in year ${yearOf(last.day)}.`
+        : ` Quakes cracked it ${cracks.length} times, the last time in year ${yearOf(last.day)}.`;
+    if (statusAt(structure, day) === 'broken') {
+      const since = ago(day - change!.day);
+      if (last?.day === change!.day) return `${name}. A quake cracked it ${since}.`;
+      return `${name}. It broke ${since}.${cracked}`;
+    }
+    if (structure.kind !== 'house') return `${name}. ${built}${cracked}`;
     const residents = state.people.filter(
       (person) => isHere(person, day) && homeOn(person, day) === structure.id,
     ).length;
     const count = SMALL[residents] ?? `${residents} people`;
-    return `${name}. ${built} ${count}${residents > 1 && residents < SMALL.length ? ' people' : ''} ${residents > 1 ? 'live' : 'lives'} here.`;
+    return `${name}. ${built} ${count}${residents > 1 && residents < SMALL.length ? ' people' : ''} ${residents > 1 ? 'live' : 'lives'} here.${cracked}`;
   }
 }
 

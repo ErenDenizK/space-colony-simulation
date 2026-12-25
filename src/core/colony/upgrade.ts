@@ -10,6 +10,7 @@ import { clamp } from '../math.ts';
 import { derivePlanet } from '../planet/physics.ts';
 import { RandomStream } from '../random.ts';
 import { hasOre, metalInStore } from './metal.ts';
+import { WORKING_AGE } from './systems/labor.ts';
 import {
   DAYS_PER_YEAR,
   type Blight,
@@ -38,6 +39,8 @@ export const UPGRADES: Ways = {
   13: keepSigns,
   14: knowFriends,
   15: countMetal,
+  16: takeToSea,
+  17: noteTrades,
 };
 
 /** Rules 14 write down what the picture needs to show how a colony fares. */
@@ -164,6 +167,19 @@ function countMetal({ experiment, state }: Saved): void {
   state.metal = { told: 0, first, least: first, scarce: null, halted: null };
 }
 
+/**
+ * Rules 18 know since when somebody has had their trade. Before that, only the last trade was
+ * written down, so it counts from the landing or from the day on which they grew up. A shrinking
+ * town also decides in another way what it closes, and that needs nothing from the past.
+ */
+function noteTrades({ state }: Saved): void {
+  for (const person of state.people) {
+    const { occupation, bornHere, bornDay, arrivedDay } = person;
+    const day = bornHere ? bornDay + WORKING_AGE * DAYS_PER_YEAR : arrivedDay;
+    person.trades = occupation ? [{ day, occupation }] : [];
+  }
+}
+
 /** Changes a stored colony in place, one version of the rules after the other. */
 export function upgradeColony(saved: Saved, from: number, to: number, ways = UPGRADES): void {
   if (from > to) {
@@ -179,5 +195,15 @@ export function upgradeColony(saved: Saved, from: number, to: number, ways = UPG
       );
     }
     way(saved);
+  }
+}
+
+/** Rules 17 know towns on rafts. No colony of older rules has ever lived on one. */
+function takeToSea({ state }: Saved): void {
+  state.afloat = null;
+  for (const structure of state.structures) {
+    structure.raft = null;
+    structure.cell = null;
+    structure.sunkDay = null;
   }
 }

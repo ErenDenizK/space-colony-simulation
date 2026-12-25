@@ -42,6 +42,7 @@ export const HOW_THEY_DIE: Record<DeathCause, string> = {
   radiation: 'of radiation sickness',
   impact: 'under a falling rock',
   fire: 'in fires',
+  drowning: 'when their raft goes down',
   'the fall of the platform': 'when the platform falls',
 };
 
@@ -418,6 +419,7 @@ const SHORTAGE_WORDS: Record<ShortageKind, string> = {
   parts: 'spare parts',
   electronics: 'electronics',
   lift: 'lift',
+  rafts: 'rafts',
 };
 
 /** "68 storms", when a trouble is of a kind that a colony had often come through, or null. */

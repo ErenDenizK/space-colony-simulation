@@ -615,7 +615,8 @@ export class Traffic {
 
   private planRovers(living: number, seconds: number, anew: boolean): void {
     const wanted = Math.min(MOST_ROVERS, Math.ceil(living / PEOPLE_PER_ROVER), this.tracks.length);
-    if (anew) this.rovers = [];
+    // While a town shrinks, a rover finishes its lap. When nobody is left, nobody drives it.
+    if (anew || living === 0) this.rovers = [];
     this.rovers.forEach((rover, i) => {
       const lap = (2 * lengthOf(rover.line)) / rover.speed;
       if (i < wanted) rover.until = null;

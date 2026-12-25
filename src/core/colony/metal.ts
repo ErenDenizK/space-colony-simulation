@@ -11,7 +11,16 @@
 import type { FarRock } from '../planet/water.ts';
 import type { PlanetFacts } from '../planet/physics.ts';
 import { shipTrouble } from './burden.ts';
-import { living, move, record, structureName, standing, structuresOf, typeOf } from './colony.ts';
+import {
+  eventsOf,
+  living,
+  move,
+  record,
+  structureName,
+  standing,
+  structuresOf,
+  typeOf,
+} from './colony.ts';
 import type { ColonyContext, ColonyState, EventCause, Structure, StructureKind } from './types.ts';
 
 /** Kilograms of building material that go into a kilogram of parts, on rock (invented). */
@@ -146,6 +155,7 @@ export function clearWrecks(context: ColonyContext): void {
   if (hasOre(facts) || living(state).length === 0) return;
   for (const structure of state.structures) {
     if (structure.status !== 'ruined' || structure.clearedDay !== null) continue;
+    if (structure.sunkDay !== null) continue;
     if (structure.kind === 'reactor') continue;
     if (state.clock.day - structure.timeline.at(-1)!.day < CLEARING_DAYS) continue;
     clearWreck(state, structure);
@@ -178,12 +188,81 @@ const SCARCE_YEARS = 3;
 /** The same while ships still come and bring parts (invented). */
 const SCARCE_YEARS_WITH_SHIPS = 1;
 
+/** Metal that went down with the rafts, in kilograms, by what people could still have made of it. */
+function sunkMetal(state: ColonyState): number {
+  const parts = state.structures.reduce(
+    (sum, structure) => sum + (structure.sunkDay === null ? 0 : typeOf(structure).parts),
+    0,
+  );
+  return parts * metalShare(state);
+}
+
+/** Share of the first metal that has to lie on the bottom before it is a reason (invented). */
+const SUNK_COUNTS = 0.15;
+
+/** Points to the last raft that went down, once much of the metal lies on the bottom. */
+function sunkCauses(state: ColonyState): EventCause[] {
+  const sunk = sunkMetal(state);
+  if (!state.metal || sunk < SUNK_COUNTS * state.metal.first) return [];
+  const last = state.structures.findLast(
+    ({ kind, sunkDay }) => kind === 'raft' && sunkDay !== null,
+  );
+  if (!last || last.brokenBy === null) return [];
+  return [
+    { event: last.brokenBy },
+    { fact: `${Math.round(sunk / 1000)} tonnes of metal lie on the bottom of the sea.` },
+  ];
+}
+
+/** What is left of the ship when the log speaks of it, as shares of the metal that landed. */
+const THIRD_GONE = 2 / 3;
+const USED_UP = 0.08;
+
+const NO_SHIP_LEFT = 'The ship is used up. Broken machines are now the only source of new ones.';
+
+/** Whether a town at sea lives on worn parts alone, and the moment when that began. */
+export function onWornParts(state: ColonyState): EventCause[] {
+  const { metal, supply, afloat } = state;
+  if (!metal || !afloat || supply.nextShipDay !== null) return [];
+  if (metalInStore(state) > USED_UP * metal.first) return [];
+  const told = eventsOf(state, 'milestone').findLast(({ text }) => text === NO_SHIP_LEFT);
+  return told ? [{ event: told.id }] : [];
+}
+
+/** At sea, the ship that brought everyone is the only mine, and people watch it get shorter. */
+function watchShip(state: ColonyState, before: number): void {
+  const { first, least, told } = state.metal!;
+  const passes = (share: number): boolean => before > share * first && least <= share * first;
+  if (passes(THIRD_GONE)) {
+    record(state, {
+      kind: 'milestone',
+      weight: 1,
+      text: 'A third of the ship is gone. It is the only iron they have.',
+      causes: [
+        { event: told },
+        // 0.03 micrograms in a kilogram of sea water (textbook table, read in an excerpt).
+        { fact: 'One tonne of iron is spread through 33 cubic kilometers of sea water.' },
+      ],
+    });
+  }
+  if (passes(USED_UP)) {
+    record(state, {
+      kind: 'milestone',
+      weight: 2,
+      text: NO_SHIP_LEFT,
+      causes: [...sunkCauses(state), { event: told }],
+    });
+  }
+}
+
 /** Follows the metal of a town without rock, and says when it gets scarce. */
 export function watchMetal(context: ColonyContext, yearlyParts: number): void {
   const { state } = context;
   const { metal } = state;
   if (!metal) return;
-  metal.least = Math.min(metal.least, metalInStore(state));
+  const before = metal.least;
+  metal.least = Math.min(before, metalInStore(state));
+  if (state.afloat) watchShip(state, before);
   const years = partsInStore(state) / Math.max(1, yearlyParts);
   const few = state.supply.nextShipDay === null ? SCARCE_YEARS : SCARCE_YEARS_WITH_SHIPS;
   if (metal.scarce !== null) {
@@ -197,6 +276,7 @@ export function watchMetal(context: ColonyContext, yearlyParts: number): void {
     text: 'Metal is getting scarce. Wrecks are taken apart down to the last bolt.',
     causes: [
       ...shipTrouble(state),
+      ...sunkCauses(state),
       ...noMetal(state),
       {
         fact: `A worn part gives back ${Math.round(20 * metalKept(state)) * 5}% of its metal. Nothing here replaces the rest.`,
