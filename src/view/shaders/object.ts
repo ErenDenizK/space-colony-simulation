@@ -224,12 +224,12 @@ vec3 lampsOf(int room, vec3 p, vec3 n, float free) {
     float d2 = dot(to, to);
     float reach = distance(lamp, uLampPosition.xyz) < 0.05 && uLampPosition.w > 0.0 ? lampInside(p, n) : 1.0;
     // Pale walls all around throw much of the light back, so surfaces that face away are not black.
-    float facing = clamp(dot(n, to) / sqrt(d2 + 1e-4) * 0.62 + 0.38, 0.0, 1.0);
+    float facing = clamp(dot(n, to) / sqrt(d2 + 1e-4) * 0.84 + 0.16, 0.0, 1.0);
     float direct = pow(facing, 1.5) / (0.4 + 0.36 * d2) * mix(0.3, 1.0, reach) * mix(0.3, 1.0, free);
-    sum += tint * lit * (direct * 1.7 + 0.2 * free * free);
+    sum += tint * lit * (direct * 2.2 + 0.12 * free * free);
   }
   // A room with five lamps on is brighter than with one, but an eye gets used to it.
-  return sum * 0.9 / (1.0 + 0.55 * grayOf(sum));
+  return sum * 0.9 / (1.0 + 0.9 * grayOf(sum));
 }
 
 vec3 shaded() {
@@ -245,7 +245,7 @@ vec3 shaded() {
   if (finish == 2) {
     float free = vTrait.x;
     // Under one warm lamp, an eye sees colors paler than they are.
-    vec3 color = mix(vec3(grayOf(vColor)), vColor, 0.48);
+    vec3 color = mix(vec3(grayOf(vColor)), vColor, 0.42);
     if (neglect > 0.0) {
       // Plants dry out within two or three years. Nothing else in a room is this green.
       float leaf = smoothstep(1.25, 1.6, color.g / max(max(color.r, color.b), 0.001));
@@ -259,6 +259,8 @@ vec3 shaded() {
     // only the finest shadow map can tell where, so far from a window it does not count.
     Light light = lightAt(vPosition, n, vTrait.z, uPlain);
     light.star *= smoothstep(0.02, 0.12, vTrait.z);
+    // That lamp is for the ground outside. The room has lamps of its own.
+    light.lamp = vec3(0.0);
     // Walls and floor pass some of it on.
     light.sky += (uNight * PI + uStarLight * skyAt(0.0, uStarDirection.y)) * 0.05 * free;
     return reflected(color, light) + color * uWindowLight * lampsOf(room, vPosition, n, free);

@@ -1030,9 +1030,11 @@ export class Stage {
     const broken = this.town.broken(look);
     // Under a lid of smog nothing is bright, and the picture must not pretend that it is.
     const lid = smoothstep(1, 4, luminance(look.haze.extinction) * look.haze.scaleHeight);
+    // Without air, shadows are black, and the eye settles between them and the glare.
+    const airless = look.surfaceBar < 1e-3;
     // An evening stays darker than its noon.
     const evening = lerp(0.7, 1, smoothstep(0.05, 0.4, sine));
-    const day = lerp(0.26, 0.42, broken) * lerp(1, 0.45, lid) * evening;
+    const day = lerp(airless ? 0.2 : 0.26, 0.48, broken) * lerp(1, 0.36, lid) * evening;
     const key = lerp(0.064, day, this.daylight);
     // Clouds should look white, so the eye does not adapt to them as it does to pale ground.
     const pale = look.cloudWorld ? 0.32 : 0.5;
@@ -1055,14 +1057,13 @@ export class Stage {
         lerp(1, 0.75, lid)
       : near;
     // Behind the planet only a crescent is lit. Without air to carry its light, the eye opens up.
-    const airless = look.surfaceBar < 1e-3;
     const behind = star && airless ? smoothstep(0.4, 0.8, -facing) : 0;
     const exposure = Math.exp(
       lerp(Math.log(near), Math.log(orbit * lerp(airless ? 0.62 : 1, 9, behind)), height),
     );
     this.exposureNow = exposure;
     const develop = this.developMaterial.uniforms;
-    develop.uContrast!.value = lerp(1.35, 1.5, height);
+    develop.uContrast!.value = lerp(1.35, lerp(1.5, 1.85, lid), height);
     // Air between the eye and the ground pales colors, and in orbit there is none.
     develop.uVivid!.value = lerp(0.4, lerp(0.95, 0.12, lid), height);
     // What the eye has adapted to stays; what is brighter or darker moves away from it.
@@ -1078,7 +1079,10 @@ export class Stage {
       vector(NIGHT_SKY, 0.0001 * Math.pow(dark, 0.75) * lerp(through, 0.3, height)),
     );
     // By day a lamp fades against the light outside. By night the eye settles for the lamp.
-    const lamp = lerp(0.0105 * Math.pow(dark, 0.42), 0.016 * Math.pow(dark, 0.82), height);
+    // Under a lid of smog, noon is as dim as a room, so lamps burn through the day.
+    const burning = 1 + 1.8 * lid * this.daylight * (1 - height);
+    const lamp =
+      burning * lerp(0.0105 * Math.pow(dark, 0.42), 0.016 * Math.pow(dark, 0.82), height);
     const most = lerp(LAMP_SHOWN, 60, height) / exposure;
     (this.shared.uWindowLight!.value as Vector3).copy(vector(WARM, (lamp * most) / (lamp + most)));
     this.shared.uGlowBoost!.value = lerp(3, 150, height);

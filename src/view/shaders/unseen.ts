@@ -174,7 +174,8 @@ void main() {
   // Its triangles would give the dark globe corners.
   if (orbit) {
     float ground = sphere(from, ray, uRadius).x;
-    if (ground > 0.0) reach = min(reach, ground);
+    float round_ = ground > 0.0 ? ground : 1e9;
+    reach = uFalling > 0.0 ? min(reach, round_) : round_;
   }
   float rise = dot(ray, from) / length(from);
   float strength = 0.0;
@@ -198,7 +199,7 @@ void main() {
       sum += fieldAt(at + ray * mix(before, after, jitter)) * (after - before);
       before = after;
     }
-    strength += 0.42 * sum;
+    strength += (orbit ? 0.6 : 0.42) * sum;
 
     float glow = 0.0;
     for (int i = 0; i < AURORA_SHELLS; i++) {

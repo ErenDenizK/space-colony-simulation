@@ -74,7 +74,7 @@ const CASTS_SHADE = {
 
 /** Light that a drawn curtain lets out, and what other rooms of the target house and its porch get. */
 const CURTAIN = 0.16;
-const BESIDE = 0.42;
+const BESIDE = 0.6;
 const PORCH = 0.04;
 
 /** Width of a map for the lamp behind the target window, in texels. */
