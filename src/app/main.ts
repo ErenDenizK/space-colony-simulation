@@ -794,6 +794,11 @@ function hostToday(): number | null {
 
 /** Points the way down at the window of somebody known, or at the best one if they are gone. */
 function chooseWindow(): void {
+  // Whoever follows a life comes back to its window.
+  if (followed) {
+    view.retarget();
+    return;
+  }
   host = hostToday();
   keepsUp = host !== null;
   view.follow(host);
@@ -992,6 +997,8 @@ async function ask(question: Question, start = question.day): Promise<void> {
     showActions();
     return;
   }
+  // Somebody may have been followed meanwhile, whose life belongs to what was shown before.
+  dropOther();
   const states = [lived.state, result.state];
   const founding = foundingLine(lived.state, planet.parameters, facts);
   const telling = new Telling(states, tellBoth(lived.state, result.state, question, founding));
@@ -1194,6 +1201,8 @@ async function settle(): Promise<void> {
     showActions();
     return;
   }
+  // Somebody may have been followed meanwhile, whose life belongs to what was shown before.
+  dropOther();
   const founding = foundingLine(result.state, planet.parameters, facts);
   show({
     planet,
@@ -1272,8 +1281,11 @@ function act(): void {
     return;
   }
   if (isWaiting()) beginYears();
-  else if (isDown()) heading = 0;
-  else {
+  else if (isDown()) {
+    // A life that still waits for the eye would begin in orbit, where nobody sees it.
+    if (awaited) stopYears();
+    heading = 0;
+  } else {
     stopYears();
     passing = view.position < 0;
     view.furnished = true;
