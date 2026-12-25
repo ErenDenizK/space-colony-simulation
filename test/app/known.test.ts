@@ -34,12 +34,13 @@ describe('the person a visitor gets to know', () => {
     }
   });
 
-  it('is told in one short line as long as anybody is there, and not afterward', () => {
+  it('is told in one short line, and to the end once nobody is there', () => {
     for (const state of runs)
       for (const { people, line } of everyYear(state)) {
-        if (people.length === 0) expect(line).toBe('');
+        if (people.length === 0)
+          expect(line).toMatch(/^\S+ (died|went home) in (year \d+|the first year)\.$/);
         else expect(line).toMatch(/^[A-Z].*\.$/);
-        expect(line.length).toBeLessThan(90);
+        expect(line.length).toBeLessThan(65);
       }
   });
 
@@ -69,7 +70,7 @@ describe('the person a visitor gets to know', () => {
       if (!person.end) continue;
       const late = person.end.day + 20 * DAYS_PER_YEAR;
       const line = knownLine(state, person, late, person.end.day - 1);
-      if (line) expect(line).toMatch(/ (died|went home) in /);
+      expect(line).toMatch(/ (died|went home) in /);
     }
   });
 });

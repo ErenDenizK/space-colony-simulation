@@ -96,6 +96,11 @@ function memoryOf(
 ): string {
   const { female } = person;
   const end = person.end!;
+  const year = Math.floor(end.day / DAYS_PER_YEAR);
+  const when = year === 0 ? 'the first year' : `year ${year}`;
+  const fate = `${first(person)} ${end.kind === 'left' ? 'went home' : 'died'} in ${when}.`;
+  // Nobody is left who could remember, but whoever got to know them wants to hear the end.
+  if (here.length === 0) return fate;
   const her = female ? 'her' : 'him';
   const people = here.length;
   const knew = here.filter(
@@ -108,8 +113,8 @@ function memoryOf(
       heirs === 0
         ? ''
         : heirs === people
-          ? ` Everyone here descends from ${her}.`
-          : ` ${heirs} of the ${people} people ${heirs === 1 ? 'descends' : 'descend'} from ${her}.`;
+          ? ` Everyone descends from ${her}.`
+          : ` ${heirs === 1 ? 'One descends' : `${heirs} descend`} from ${her}.`;
     return `Nobody here has met ${first(person)}.${line}`;
   }
   const isNews = end.day > before || day - end.day < NEWS_YEARS * DAYS_PER_YEAR;
@@ -121,14 +126,12 @@ function memoryOf(
         ? `Everyone here knew ${whom}.`
         : `Of ${people} people, ${knew === 1 ? 'one' : knew} knew ${whom}.`;
   if (!isNews) return count;
-  const year = Math.floor(end.day / DAYS_PER_YEAR);
-  const when = year === 0 ? 'the first year' : `year ${year}`;
-  return `${first(person)} ${end.kind === 'left' ? 'went home' : 'died'} in ${when}. ${count}`;
+  return `${fate} ${count}`;
 }
 
 /**
- * One or two sentences about somebody on a day, or nothing once the settlement is empty. `before`
- * is the last day of which the reader was told, so that nobody is gone without a word.
+ * One or two sentences about somebody on a day. `before` is the last day of which the reader was
+ * told, so that nobody is gone without a word.
  */
 export function knownLine(
   state: ColonyState,
@@ -137,19 +140,18 @@ export function knownLine(
   before = Infinity,
 ): string {
   const here = state.people.filter((other) => isHere(other, day));
-  if (here.length === 0) return '';
   if (!isHere(person, day)) return memoryOf(state, person, here, day, before);
   const age = Math.floor((day - person.bornDay) / DAYS_PER_YEAR);
   const hasFamily =
     person.partners.some(({ from }) => from <= day) ||
     person.children.some((id) => state.people[id]!.bornDay <= day);
   if (day < DAYS_PER_YEAR && !hasFamily)
-    return `The youngest of the ${foundersOf(state).length} who came is ${person.name}, ${age}.`;
+    return `The youngest of the ${foundersOf(state).length} who came is ${person.name}.`;
   const familyYears = here.length <= VILLAGE ? VILLAGE_YEARS : FAMILY_YEARS;
   if (day < familyYears * DAYS_PER_YEAR)
     return `${first(person)} is ${age}${familyOf(state, person, day)}`;
   const founders = here.filter(isFounder).length;
   return founders === 1
-    ? `${first(person)}, ${age}, is the last here who came with the first ship.`
-    : `${first(person)}, ${age}, is one of ${founders} here who came with the first ship.`;
+    ? `${first(person)}, ${age}, is the last here from the first ship.`
+    : `${first(person)}, ${age}, is one of ${founders} here from the first ship.`;
 }

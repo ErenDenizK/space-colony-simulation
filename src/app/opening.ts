@@ -1,11 +1,11 @@
 /**
  * The first half minute after a landing. The eye goes from space to the window of one person,
  * stays for as long as it takes to read who that is, and moves away to the hill while the years
- * begin. It happens once on each planet, and whoever touches anything ends it.
+ * begin. It happens once on each planet, and whoever takes the picture into their own hands ends it.
  */
 
 /** Seconds at the window. The name has been in view since the last part of the way down. */
-const AT_THE_WINDOW_SECONDS = 4;
+const AT_THE_WINDOW_SECONDS = 3;
 
 /** What speaks against an opening, as the page knows it when a colony has landed. */
 export interface Arrival {

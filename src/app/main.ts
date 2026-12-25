@@ -691,10 +691,15 @@ function isWaiting(): boolean {
   return awaited && !followed && !other;
 }
 
-/** Begins the years at once, wherever the eye is. It goes on to the hill meanwhile. */
-function beginYears(): void {
+/**
+ * Begins the years, wherever the eye is. The first moment could be read on the way, so whoever has
+ * waited for the eye, or no longer wants to, gives it only a first look.
+ */
+function beginYears(look = FIRST_LOOK_SECONDS): void {
   stopYears();
   togglePlay();
+  const { telling } = (followed ?? other ?? run)!;
+  toldSeconds = Math.max(toldSeconds, telling.afterReading(day) - look);
 }
 
 /** The one whom the visitor got to know, while they live here and only one future is shown. */
@@ -1207,12 +1212,7 @@ function bothFutures(was: string, now: string): HTMLElement[] {
     ['As it was', was],
     [other!.question.label, now],
   ].map(([future, text]) =>
-    make(
-      'span',
-      { class: 'life' },
-      make('span', { class: 'future', text: `${future}: ` }),
-      text || 'Nobody lives here any more.',
-    ),
+    make('span', { class: 'life' }, make('span', { class: 'future', text: `${future}: ` }), text!),
   );
 }
 
@@ -1342,8 +1342,8 @@ canvas.addEventListener(
 /** The finger or mouse that pulls the eye up and down. Others are ignored. */
 let pull: { id: number; y: number; reach: [number, number] | null } | null = null;
 canvas.addEventListener('pointerdown', (event) => {
-  // A touch alone is enough to be free. The eye glides to a stop.
-  if (awaited) {
+  // A touch alone is enough to be free, on any way. The eye glides to a stop.
+  if (awaited || heading !== null) {
     stopYears();
     heading = null;
     passing = false;
@@ -1471,12 +1471,7 @@ function frame(now: number): void {
         : awaited
           ? ARRIVAL_SECONDS
           : DESCENT_SECONDS;
-    if (awaited && !opening.isOn && Math.abs(way) < NEARLY_THERE) {
-      beginYears();
-      // The first moment could be read on the way, so it does not need all of its time again.
-      const { telling } = (followed ?? other ?? run)!;
-      toldSeconds = Math.max(toldSeconds, telling.afterReading(day) - FIRST_LOOK_SECONDS);
-    }
+    if (awaited && !opening.isOn && Math.abs(way) < NEARLY_THERE) beginYears();
     // Both ways are slow where they meet, in orbit. Whoever only passes there does not wait.
     const hurry = passing ? 1 + 2 * Math.max(0, 1 - Math.abs(view.position) / 0.14) : 1;
     // The way itself is slow at both ends. Anywhere else, the eye slows down before it stops.
@@ -1497,7 +1492,8 @@ function frame(now: number): void {
     moving = true;
   } else if (opening.stay(seconds)) {
     heading = 'rest';
-    beginYears();
+    // The first days pass while the eye withdraws, and the years when it has come to the hill.
+    beginYears(Infinity);
   } else if (drift !== 0) {
     drift *= Math.exp(-seconds * 5);
     if (Math.abs(drift) < 0.002) drift = 0;
