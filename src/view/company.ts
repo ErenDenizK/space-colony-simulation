@@ -10,6 +10,7 @@ import type { Planet } from '../core/planet/parameters.ts';
 import type { PlanetFacts } from '../core/planet/physics.ts';
 import { steadyCompanions } from '../core/planet/neighbors.ts';
 import type { ShownBody } from './bodies.ts';
+import { riseOver, skyFor, type Rise, type SkyGiant } from './descent.ts';
 import type { Look, Rgb } from './look.ts';
 import type { OutwardPath } from './outward.ts';
 import { trueDirection } from './sky.ts';
@@ -38,6 +39,8 @@ const FAR_NEIGHBOR = 2.2;
 const GIANT_DAY_HOURS = 9.9;
 /** Share of the light that a full giant sends back (from memory, Jupiter). */
 const GIANT_BRIGHTNESS = 0.54;
+/** Angle between the star and the eye, seen from a giant that the eye passes. More than half is lit. */
+const SIDE_LIGHT = (66 * Math.PI) / 180;
 /** Planets larger than this, in Earths, are giants themselves. */
 const GIANT_RADIUS_EARTH = 3.5;
 
@@ -53,7 +56,7 @@ const GIANT_COLORS: readonly { kelvin: number; bright: Rgb; dark: Rgb }[] = [
   // Ammonia clouds over brown ones, as on Jupiter and Saturn.
   { kelvin: 120, bright: [0.78, 0.69, 0.55], dark: [0.42, 0.275, 0.17] },
   // Clouds of water, white over gray-blue depths.
-  { kelvin: 240, bright: [0.8, 0.79, 0.76], dark: [0.36, 0.4, 0.45] },
+  { kelvin: 240, bright: [0.84, 0.79, 0.7], dark: [0.29, 0.36, 0.46] },
   // Too warm for any cloud. Only the deep, clear gas scatters light, and it scatters blue.
   { kelvin: 360, bright: [0.2, 0.33, 0.52], dark: [0.08, 0.15, 0.31] },
 ];
@@ -104,6 +107,8 @@ export interface Landmark {
   name: string;
   /** From the center of the settled world, in meters of the picture. */
   position: Vector3;
+  /** Its true radius. */
+  radius: number;
 }
 
 /** Everything that circles, flies, and shines around one planet. */
@@ -118,6 +123,13 @@ export class Surroundings {
   private day = 0;
   private clock = 0.8;
   private settled = true;
+  private readonly passingHour: number | null;
+  /** Where the giant stands over the town, if a view of the town can take it in. */
+  readonly sky: SkyGiant | null;
+  /** Where the eye begins, so that the giant is in the first picture. Null without one. */
+  readonly rise: Rise | null;
+  /** How far the eye is on its way out, from 0 to 1. */
+  way = 0;
   private landings: readonly number[] = [];
   /** How far this world has gone around its star while the eye was outside. */
   private spun = 0;
@@ -149,6 +161,12 @@ export class Surroundings {
       latitude,
     );
     this.angles = anglesOn(this.system, 0);
+    this.passingHour = this.findPassingHour();
+    const { giant, star } = this.system;
+    const half = giant ? Math.asin(clamp(giant.radius / giant.distance, 0, 1)) : 0;
+    this.sky = giant && star ? skyFor(giant.direction, half) : null;
+    // Without a star, a giant is only a dark place among the stars.
+    this.rise = giant && star && !look.cloudWorld ? riseOver(giant.direction, half) : null;
   }
 
   /** The colony whose ships fly, or null while nobody has settled. */
@@ -187,9 +205,42 @@ export class Surroundings {
     return true;
   }
 
+  /**
+   * The hour that the sky shows. On the way out, some hours pass: the town goes into its night, and
+   * the light falls on the giant and its moon from the side, so that both look round.
+   */
+  get hour(): number {
+    return this.clock + this.laterHours * smoothstep(0.02, 0.27, this.way);
+  }
+
+  /** Part of a day between the hour below and the one at which the eye passes the giant. */
+  private get laterHours(): number {
+    if (this.passingHour === null) return 0;
+    const later = this.passingHour - this.clock;
+    return later - Math.round(later);
+  }
+
+  private findPassingHour(): number | null {
+    const { giant, star } = this.system;
+    if (!giant || !star) return null;
+    let best = 0;
+    let least = Infinity;
+    for (let i = 0; i < 480; i += 1) {
+      const toStar = trueDirection(this.planet.parameters, this.facts, i / 480);
+      const lit = Math.acos(clamp(-toStar.dot(giant.direction), -1, 1));
+      const miss = Math.abs(lit - SIDE_LIGHT) + 4 * Math.max(0, toStar.y + 0.2);
+      if (miss < least) [best, least] = [i / 480, miss];
+    }
+    return best;
+  }
+
   private get bearings(): Bearings {
+    return this.bearingsAt(this.hour);
+  }
+
+  private bearingsAt(hour: number): Bearings {
     const { planet, facts } = this;
-    const toStar = trueDirection(planet.parameters, facts, this.clock);
+    const toStar = trueDirection(planet.parameters, facts, hour);
     return { toStar, plane: planeOf(this.system, toStar, planet.parameters.tidallyLocked) };
   }
 
@@ -318,14 +369,14 @@ export class Surroundings {
         dark: under(dark),
         light: look.star?.irradiance ?? 0,
         pole: system.pole,
-        turn: (TAU * this.clock * planet.parameters.rotationHours) / GIANT_DAY_HOURS,
+        turn: (TAU * this.hour * planet.parameters.rotationHours) / GIANT_DAY_HOURS,
         rings: planet.parameters.ringShare,
       });
     }
     // Fixed stars turn around the pole with the hour, and around the orbit with the year.
     const turn = new Matrix4().makeRotationAxis(plane, -this.spun);
     if (!planet.parameters.tidallyLocked)
-      turn.multiply(new Matrix4().makeRotationAxis(system.pole, -TAU * this.clock));
+      turn.multiply(new Matrix4().makeRotationAxis(system.pole, -TAU * this.hour));
     return {
       bodies,
       own: {
@@ -363,7 +414,7 @@ export class Surroundings {
   /** What the eye needs to know for its way out. `center` is the center of this world. */
   outward(center: Vector3): OutwardPath {
     const { system, look } = this;
-    const { toStar, plane } = this.bearings;
+    const { toStar, plane } = this.bearingsAt(this.clock + this.laterHours);
     const { star, home, giant, neighbors } = system;
     const own = star?.distance ?? 0;
     const orbits = neighbors
@@ -374,6 +425,8 @@ export class Surroundings {
       radius: look.radius,
       star: star && toStar.clone().multiplyScalar(own * look.radius),
       giant: giant && giant.direction.clone().multiplyScalar(giant.distance * look.radius),
+      rising: this.rise !== null,
+      giantRadius: (giant?.radius ?? 0) * look.radius,
       plane,
       reach: Math.max(own, home?.orbit ?? 0, ...orbits) * look.radius,
       spun: this.spun,
@@ -389,11 +442,27 @@ export class Surroundings {
       Array.from({ length: 129 }, (_, i) => scaled(point((i / 128) * TAU)));
     const { star, home, giant, neighbors } = system;
     const marks: Landmark[] = [
-      { id: 'colony', kind: 'colony', name: 'The colony', position: new Vector3() },
+      {
+        id: 'colony',
+        kind: 'colony',
+        name: 'The colony',
+        position: new Vector3(),
+        radius: look.radius,
+      },
     ];
     const orbits: Vector3[][] = [];
     const flown = this.flights(bearings);
-    if (star) orbits.push(circle((angle) => onOrbit(system, bearings, star.distance, angle)));
+    if (star) {
+      orbits.push(circle((angle) => onOrbit(system, bearings, star.distance, angle)));
+      // Nobody has to read which one is the star. Names only keep away from it.
+      marks.push({
+        id: 'star',
+        kind: 'star',
+        name: '',
+        position: scaled(bearings.toStar.clone().multiplyScalar(star.distance)),
+        radius: star.radius * look.radius,
+      });
+    }
     if (home) {
       orbits.push(circle((angle) => onOrbit(system, bearings, home.orbit, angle)));
       marks.push({
@@ -401,6 +470,7 @@ export class Surroundings {
         kind: 'home',
         name: this.names.home,
         position: scaled(onOrbit(system, bearings, home.orbit, angles.home)),
+        radius: home.radius * look.radius,
       });
     }
     flown.forEach((path, i) =>
@@ -409,6 +479,7 @@ export class Surroundings {
         kind: 'ship',
         name: 'The next ship',
         position: path.at(-1)!,
+        radius: 0,
       }),
     );
     let moonOrbit: Vector3[] = [];
@@ -423,6 +494,7 @@ export class Surroundings {
         kind: 'giant',
         name: 'The giant',
         position: scaled(middle.clone()),
+        radius: giant.radius * look.radius,
       });
     }
     neighbors.forEach((one, i) => {
@@ -433,6 +505,7 @@ export class Surroundings {
         kind: 'neighbor',
         name: one.name,
         position: scaled(onOrbit(system, bearings, one.orbit, angles.neighbors[i]!)),
+        radius: one.radius * look.radius,
       });
     });
     return { orbits, moonOrbit, flown, marks };

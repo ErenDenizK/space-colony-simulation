@@ -38,6 +38,7 @@ import {
 import { clamp } from '../core/math.ts';
 import { RandomStream } from '../core/random.ts';
 import { Copies, type Copy, type ModelMaterials } from './copies.ts';
+import { Floor } from './floor.ts';
 import { GroundMap, NOTHING } from './ground-map.ts';
 import type { Rgb } from './look.ts';
 import { objectModel, type ObjectKind } from './objects/catalog.ts';
@@ -109,10 +110,19 @@ export interface StageTools {
   renderer: WebGLRenderer;
   /** The uniforms that every material reads. */
   shared: Record<string, IUniform>;
-  materials: { pools: RawShaderMaterial; sparks: RawShaderMaterial };
+  materials: {
+    pools: RawShaderMaterial;
+    sparks: RawShaderMaterial;
+    terrain: RawShaderMaterial;
+    /** The same for a world with a sea. */
+    shore: RawShaderMaterial;
+    terrainDepth: RawShaderMaterial;
+  };
   materialsFor: (model: ObjectModel) => ModelMaterials;
   depthTarget: (width: number, height: number) => WebGLRenderTarget;
   shadowSize: number;
+  /** Width of the maps of the ground's skin, in texels. */
+  floorSize: number;
   /** Texels along each half of the map of what has settled on the ground. */
   settledSize: number;
   /** What throws shadows. The ground is a part of it that can be left out. */
@@ -161,6 +171,9 @@ export class Town {
   private readonly shadowTarget: WebGLRenderTarget;
   /** What the lamp of the target room sees: out of the window, and back into the room. */
   private readonly lampTarget: WebGLRenderTarget;
+  private readonly floor: Floor;
+  private walksStale = true;
+  /** Sand and snow against the walls: once for the eye, and once for shadows. */
   private readonly shadowCenter = new Vector3();
   private readonly star = new Vector3(0, 1, 0);
   private copiesStale = true;
@@ -190,6 +203,7 @@ export class Town {
     // Shaders can read only sixteen textures, so maps that belong together share one.
     this.shadowTarget = tools.depthTarget(tools.shadowSize * 2, tools.shadowSize * 2);
     this.lampTarget = tools.depthTarget(LAMP_MAP * 2, LAMP_MAP);
+    this.floor = new Floor(tools.shared, tools.floorSize);
     // Shaders read every map, so each one has to exist before the first frame.
     for (const target of [this.shadowTarget, this.lampTarget]) {
       tools.renderer.setRenderTarget(target);
@@ -205,6 +219,8 @@ export class Town {
       uLampMatrix: new Matrix4(),
       uLampShadow: this.lampTarget.depthTexture,
       uLampBackMatrix: new Matrix4(),
+      uFloor: this.floor.target.texture,
+      uFloorTiles: this.floor.tiles,
       uLit: null as DataTexture | null,
       uPlaces: null as DataTexture | null,
       uFirstGuest: 0,
@@ -261,6 +277,7 @@ export class Town {
     this.poolsStale = true;
     this.lampStale = true;
     this.settled.forget();
+    this.floor.forget();
   }
 
   /** Points the star. The shadow maps are redrawn only when it has moved. */
@@ -276,6 +293,15 @@ export class Town {
   prepare(world: WorldData, eye: Pick<EyePose, 'position' | 'target'>, ground: number): void {
     // The ground throws shadows too, so it takes its shape first.
     this.settled.prepare(eye.position, eye.target, ground);
+    if (this.walksStale && !world.look.cloudWorld) {
+      this.walksStale = false;
+      const isUsed = ({ ends }: Way): boolean => ends.every((row) => (this.grown[row] ?? 0) > 0.2);
+      const homes = this.placements.filter((_, row) => (this.grown[row] ?? 0) > 0.6);
+      this.floor.setWalks(this.ways.filter(isUsed), homes, world.surface.footing);
+    }
+    // The skin runs over the shape below it, so it comes second.
+    if (!world.look.cloudWorld)
+      this.floor.prepare(this.tools.renderer, eye.position, eye.target, ground);
     if (this.copiesStale) this.arrangeCopies();
     if (this.shadowsStale && world.look.star) this.renderShadows(world);
     else if (this.nearShadowsStale && world.look.star) this.renderShadows(world, 2);
@@ -313,6 +339,7 @@ export class Town {
     if (paths !== this.paths) this.ways = paths.length > 0 ? planWays(placements, paths) : [];
     this.paths = paths;
     this.settled.setWays(stretchesOf(this.ways, growth));
+    this.walksStale = true;
     this.copiesStale = true;
     this.shadowsStale = true;
     this.poolsStale = true;
@@ -776,7 +803,9 @@ export class Town {
       const coarse = i === 3 && this.town < SHADOW_HALVES[2]! * 0.75 ? 6 : 2.5;
       const texel = texels.getComponent(i);
       this.chooseCasters(camera, texel * coarse, texel);
-      this.tools.shared.uFilled!.value = i === 3 ? 1 : 0;
+      // Craters shade themselves. Here they would do it again, with the corners of their triangles.
+      // The widest map does not even know them, but houses in it still have to stand on the ground.
+      this.tools.shared.uFilled!.value = i === 3 && coarse === 6 ? 1 : 0.5;
       this.drawDepths(this.shadowTarget, i & 1, i >> 1, this.tools.shadowSize, camera);
     });
     this.tools.shared.uFilled!.value = 0;

@@ -30,7 +30,7 @@ describe('people outside', () => {
       now.forEach((p, i) => {
         const b = before[i]!;
         // At the end of a track, a rover that turns around also changes sides.
-        expect(Math.hypot(p.x - b.x, p.z - b.z)).toBeLessThan(p.kind === 'rover' ? 3.7 : 0.6);
+        expect(Math.hypot(p.x - b.x, p.z - b.z)).toBeLessThan(p.kind === 'rover' ? 3.7 : 0.4);
       });
       before = now;
     }

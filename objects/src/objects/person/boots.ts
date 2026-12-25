@@ -42,6 +42,16 @@ export function soleOutline(sign: number, grow: number, count = 44): Vector3[] {
   });
 }
 
+/** The boot bends over the ball of the foot, a little farther back on top than in the sole. */
+function toeWeights(rest: Frames, side: Side): (point: Vector3) => number {
+  const toFoot = rest[`foot${side}`].clone().invert();
+  const p = new Vector3();
+  return (point) => {
+    p.copy(point).applyMatrix4(toFoot);
+    return smoothstep(SIZE.ball - 0.03, SIZE.ball + 0.018, p.z);
+  };
+}
+
 function bootForms(rest: Frames, side: Side): { boot: Field; foot: Field; shaft: Field } {
   const sign = signOf(side);
   const heel = ellipsoid([0, -0.03, -0.034], [0.042, 0.058, 0.05]);
@@ -109,14 +119,14 @@ function bootForms(rest: Frames, side: Side): { boot: Field; foot: Field; shaft:
 }
 
 /** Rubber with a heel: the arch does not touch the ground, and a groove runs around the side. */
-function addSole(bin: SkinBin, side: Side, sign: number): void {
+function addSole(bin: SkinBin, rest: Frames, side: Side, sign: number, bend: WeightsAt): void {
   const loop = (grow: number, y: number, arch = 0): Vector3[] =>
     soleOutline(sign, grow, 30).map((q) => {
       const free = smoothstep(-0.022, -0.012, q.z) * smoothstep(0.066, 0.03, q.z);
       return q.setY(y + arch * free);
     });
   const put = (geometry: Parameters<SkinBin['add']>[1], paint: Color): void => {
-    bin.addTo(`foot${side}`, 'hard', geometry, paint);
+    bin.add('hard', geometry.applyMatrix4(rest[`foot${side}`]), paint, bend);
   };
   put(
     loftLoops(
@@ -137,11 +147,11 @@ function addSole(bin: SkinBin, side: Side, sign: number): void {
     shade(PALETTE.rubber, 1.5),
   );
   // The welt: a cord that holds the leather to the rubber.
-  bin.addTo(
-    `foot${side}`,
+  bin.add(
     'cloth',
-    rope(loop(0.0008, SOLE_TOP + 0.0014), 0.003, 4, true),
+    rope(loop(0.0008, SOLE_TOP + 0.0014), 0.003, 4, true).applyMatrix4(rest[`foot${side}`]),
     shade(PALETTE.webbing, 1.1),
+    bend,
   );
 }
 
@@ -163,11 +173,21 @@ export function addBoots(bin: SkinBin, rest: Frames, footing: string): void {
         1 - 0.45 * closeness(boot, position, normal, 0.014),
       );
     };
+    const inToe = toeWeights(rest, side);
+    const bend: WeightsAt = (point) => {
+      const toe = inToe(point);
+      return [
+        [boneIndex(`foot${side}`), 1 - toe],
+        [boneIndex(`toe${side}`), toe],
+      ];
+    };
     const weights: WeightsAt = (point) => {
       const [a, b] = [foot(point.x, point.y, point.z), shaft(point.x, point.y, point.z)];
       const share = smoothstep(-0.016, 0.016, a - b);
+      const toe = inToe(point);
       return [
-        [boneIndex(`foot${side}`), 1 - share],
+        [boneIndex(`foot${side}`), (1 - share) * (1 - toe)],
+        [boneIndex(`toe${side}`), (1 - share) * toe],
         [boneIndex(`shin${side}`), share],
       ];
     };
@@ -199,7 +219,7 @@ export function addBoots(bin: SkinBin, rest: Frames, footing: string): void {
       .clone()
       .multiply(new Matrix4().setPosition(0, -CUFF.boot + 0.0045, 0.002));
     bin.add('cloth', roll.applyMatrix4(top), shade(leather, 1.12), `shin${side}`);
-    addSole(bin, side, sign);
+    addSole(bin, rest, side, sign, bend);
 
     // The strap that holds the boot comes up out of the welt on one side and goes in on the other.
     const middle = at(0, -0.045, 0.042).applyMatrix4(frame);
@@ -216,7 +236,7 @@ export function addBoots(bin: SkinBin, rest: Frames, footing: string): void {
       (q) => p.copy(q).applyMatrix4(toFoot).y > SOLE_TOP - 0.006,
     );
     const strap = band(path, boot, { width: 0.024, thickness: 0.0035 });
-    bin.add('cloth', strap.geometry, PALETTE.webbing, `foot${side}`);
+    bin.add('cloth', strap.geometry, PALETTE.webbing, bend);
     // The buckle sits high on the outside, where a hand comes down to it.
     const place = Math.round(strap.middle.length * 0.64);
     const along = strap.middle[place + 1]!.clone().sub(strap.middle[place - 1]!);

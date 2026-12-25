@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import * as bodies from '../../src/view/shaders/bodies.ts';
+import * as floor from '../../src/view/shaders/floor.ts';
 import * as object from '../../src/view/shaders/object.ts';
 import * as passes from '../../src/view/shaders/passes.ts';
+import * as spray from '../../src/view/shaders/spray.ts';
 import * as settled from '../../src/view/shaders/settled.ts';
 import * as terrain from '../../src/view/shaders/terrain.ts';
+import * as unseen from '../../src/view/shaders/unseen.ts';
 
 /**
  * What every browser with WebGL 2 has to offer, and what a program can count on. Software drawing
@@ -78,6 +81,19 @@ function declared(
   });
 }
 
+/** Brackets that stay open, or the first one that closes nothing. Merges leave them behind. */
+function unclosed(source: string): string {
+  const pairs: Record<string, string> = { ')': '(', ']': '[', '}': '{' };
+  let open = '';
+  for (const [one] of source.matchAll(/[()[\]{}]/g)) {
+    const opened = pairs[one];
+    if (opened === undefined) open += one;
+    else if (open.endsWith(opened)) open = open.slice(0, -1);
+    else return one;
+  }
+  return open;
+}
+
 const sum = (list: { size: number }[]): number => list.reduce((total, { size }) => total + size, 0);
 
 /** Every way in which a program is built: each switch that it asks for, on and off. */
@@ -94,7 +110,7 @@ function variants(source: string): Defines[] {
   return asks('HOSTED') ? shapes.flatMap((shape) => [shape, { ...shape, HOSTED: '1' }]) : shapes;
 }
 
-const programs = [bodies, object, passes, settled, terrain].flatMap((file) =>
+const programs = [bodies, floor, object, passes, settled, spray, terrain, unseen].flatMap((file) =>
   Object.entries(file).filter(
     (entry): entry is [string, string] =>
       typeof entry[1] === 'string' && entry[1].includes('void main'),
@@ -122,6 +138,11 @@ describe('programs for the graphics card', () => {
       const isTexture = ({ type }: { type: string }): boolean => type.includes('sampler');
       const isVertex = name.includes('VERTEX');
       const what = `${name} ${JSON.stringify(defines)}`;
+      expect(unclosed(text), `brackets of ${what}`).toBe('');
+      const names = [...text.matchAll(/^\s*uniform\b.*?(\w+)(?:\[\w+\])?;/gm)].map(
+        ([, one]) => one,
+      );
+      expect(names, `uniforms of ${what}`).toEqual([...new Set(names)]);
       expect(sum(uniforms.filter(isTexture)), `textures of ${what}`).toBeLessThanOrEqual(
         LEAST.textures,
       );

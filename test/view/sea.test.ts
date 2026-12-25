@@ -28,7 +28,14 @@ const CAUSES: SeaCauses = {
 };
 const SCALE = seaScale(CAUSES);
 /** A map of nothing, for a place far out at sea. */
-const OPEN: Lay = { values: new Float32Array(4), size: 1, half: 0, beach: 0.06, plane: [0, 0] };
+const OPEN: Lay = {
+  values: new Float32Array(4),
+  size: 1,
+  half: 0,
+  beach: 0.06,
+  plane: [0, 0],
+  beyond: [0, 0],
+};
 
 /** Runs the shader's own sum over the waves, word for word, with the numbers that it gets. */
 function shaderHeight(waves: Float32Array, x: number, z: number): number {
@@ -65,7 +72,7 @@ describe('the long waves', () => {
   });
 
   it('gives a raft the same height that the shader draws', () => {
-    const water = new Water(CAUSES, OPEN, 0, { ratio: 0.01, least: 2 });
+    const water = new Water(CAUSES, OPEN, 40_000, 0, { ratio: 0.01, least: 2 });
     water.setStorm(3);
     water.setTime(1234.5);
     for (const [x, z] of [
@@ -101,7 +108,7 @@ describe('the long waves', () => {
     const state = seaState(CAUSES, SCALE, 4);
     expect(swellAt(state, 10, 10, 3, 0).height).toBe(0);
     expect(openDepth(state.heightMeters)).toBeGreaterThan(1);
-    const frozen = new Water(CAUSES, OPEN, 1, { ratio: 0.01, least: 2 });
+    const frozen = new Water(CAUSES, OPEN, 40_000, 1, { ratio: 0.01, least: 2 });
     expect(Math.abs(frozen.ride(10, 20).height)).toBe(0);
   });
 

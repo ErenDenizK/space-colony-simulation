@@ -140,7 +140,7 @@ function breakMachine(context: ColonyContext): void {
 export const interventionSystem: ColonySystem = {
   id: 'interventions',
   purpose: 'Does what a visitor has changed about the run.',
-  reads: ['clock', 'people', 'structures', 'stocks', 'labor', 'rules'],
+  reads: ['clock', 'people', 'structures', 'stocks', 'labor', 'rules', 'ties'],
   writes: ['people', 'counters', 'structures', 'stocks', 'flows', 'supply', 'society', 'log'],
   step(context) {
     if (living(context.state).length === 0) return;

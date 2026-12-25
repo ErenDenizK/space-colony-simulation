@@ -34,12 +34,16 @@ interface Around {
   open: number[];
   /** Highest rise of the land in each direction, as a slope seen from the settlement. */
   rise: number[];
+  /** The same with the rims of craters, which `rise` leaves out. */
+  rims: number[];
   rough: number;
 }
 
 function lookAround(terrain: Terrain, up: Vector, parts: number, height: number): Around {
   const frame = frameAt(up, terrain.look.radius);
-  const around: Around = { shore: [], open: [], rise: [], rough: 0 };
+  const around: Around = { shore: [], open: [], rise: [], rims: [], rough: 0 };
+  const holes = terrain.craters.share > 0;
+  const own = holes ? terrain.craters.heightAt(up, 120) : 0;
   const wet = terrain.look.sea.kind !== 'none';
   for (let i = 0; i < parts; i += 1) {
     const angle = (i / parts) * Math.PI * 2;
@@ -47,7 +51,8 @@ function lookAround(terrain: Terrain, up: Vector, parts: number, height: number)
       terrain.sample(
         directionFromSite(frame, Math.sin(angle) * r, 0, Math.cos(angle) * r),
         spacing,
-        true,
+        // The rough shape widens the walls, and by the sea it would show land where there is water.
+        !wet || r > 400,
       );
     let shore = Infinity;
     let open = 0;
@@ -65,12 +70,18 @@ function lookAround(terrain: Terrain, up: Vector, parts: number, height: number)
     around.shore.push(shore);
     around.open.push(beyond > 0 ? open / beyond : 0);
     let highest = 0;
+    let rim = 0;
     for (const r of FAR) {
       // The planet curves away, so distant walls have to be taller.
       const seen = (at(r, 120).height - height - (r * r) / (2 * terrain.look.radius)) / r;
       highest = Math.max(highest, seen);
+      if (holes) {
+        const added = terrain.craters.heightAt(nearby(terrain, up, angle, r), 120) - own;
+        rim = Math.max(rim, seen + added / r);
+      }
     }
     around.rise.push(highest);
+    around.rims.push(rim);
   }
   return around;
 }
@@ -79,7 +90,7 @@ function lookAround(terrain: Terrain, up: Vector, parts: number, height: number)
  * How far the ground falls from one side of a town to the other because of craters, in meters.
  * People level bumps and fill small holes, but nobody builds on the wall of a large crater.
  */
-function craterFall(terrain: Terrain, up: Vector): number {
+export function craterFall(terrain: Terrain, up: Vector): number {
   const heights = [[0, 0], ...ring(8, 170)].map(([angle, r]) =>
     terrain.craters.heightAt(nearby(terrain, up, angle!, r!), 30),
   );
@@ -115,9 +126,9 @@ function rate(
   fixedStar: number | null,
   giant: number | null,
 ): Rated {
-  const center = terrain.sample(up, 60, true);
+  const center = terrain.sample(up, 60);
   if (center.aboveSea < 3) return { score: -Infinity, front: 0, against: 'nothing' };
-  const { shore, open, rise, rough } = lookAround(terrain, up, parts, center.height);
+  const { shore, open, rise, rims, rough } = lookAround(terrain, up, parts, center.height);
   let best: Rated = { score: -Infinity, front: 0, against: 'nothing' };
   const wide = Math.round(parts / 8);
   for (let i = 0; i < parts; i += 1) {
@@ -126,6 +137,7 @@ function rate(
     let behind = 0;
     let ahead = 0;
     let near = 0;
+    let circled = 0;
     for (let k = -wide; k <= wide; k += 1) {
       const front = (i + k + parts) % parts;
       const back = (front + Math.round(parts / 2)) % parts;
@@ -133,12 +145,20 @@ function rate(
       water += (far >= 130 && far <= 240 ? 1 : far >= 80 && far <= 310 ? 0.45 : 0) * open[front]!;
       if (shore[back]! < 420) near += 1;
       behind += framing(rise[back]!);
+      // Where there is no air, craters are the strongest feature. On the slope up to a large rim,
+      // the others lie open to the eye. On a level plain they would be thin lines.
+      circled += framing(rims[back]!) * terrain.craters.share;
       ahead += rise[front]!;
     }
     const count = 2 * wide + 1;
     water /= count;
     behind /= count;
-    let score = 34 * water + 24 * behind - (70 * ahead) / count - (30 * near) / count;
+    let score =
+      34 * water +
+      (45 * circled) / count +
+      24 * behind -
+      (70 * ahead) / count -
+      (30 * near) / count;
     // Whoever looks at the town from in front sees a giant above its roofs.
     if (giant !== null) score += 14 * Math.cos(turnBetween(angle + Math.PI, giant));
     // Without one, there is the star. If it never moves, it stands in the north. Homes turn their
