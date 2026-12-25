@@ -111,7 +111,7 @@ function at(planet: Planet, changes: Partial<PlanetParameters>): Planet {
 
 /** Eyes are placed in the space of the house that the pictures are about: x right, z out of its front. */
 const BESIDE: Setting['window'] = { from: [-7.5, 1.6, 10.5], to: [1.2, 1, 2.4], fov: 38 };
-const ACROSS: Setting['window'] = { from: [4.5, 2.3, 12.5], to: [-0.9, 0.9, 3], fov: 42 };
+const ACROSS: Setting['window'] = { from: [4.5, 2.3, 12.5], to: [-2.7, 1, 3], fov: 40 };
 const FACING: Setting['window'] = { from: [-1.2, 1.3, 13], to: [0.4, 1.6, 2], fov: 44 };
 const FROM_THE_HEAP: Setting['town'] = { from: [70, 16, 75], to: [0, 2, -10], fov: 30 };
 const FROM_THE_SIDE: Setting['town'] = { from: [-80, 9, 60], to: [0, 4, -20], fov: 28 };

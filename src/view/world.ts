@@ -60,8 +60,13 @@ export function buildWorld(planet: Planet, segments: number): WorldData {
   };
 }
 
-/** Share of a lamp's color that an eye stops seeing after some minutes. */
-const ADAPTATION = 0.68;
+/**
+ * Share of a lamp's color that an eye stops seeing after some minutes. Eyes could take away more,
+ * but the color of its star is what a world has to say, so most of it stays. The cones for blue
+ * give in first, which turns the orange of a cool star into coral.
+ */
+const LAMP_ADAPTATION: Rgb = [0.1, 0.1, 0.5];
+const ADAPTATION = 0.3;
 /** Sine of the height at which a star gives the light that people there call white. */
 const WHITE_SINE = 0.5;
 
@@ -75,13 +80,13 @@ function adaptedTo(look: Look, tables: AirTables): Rgb {
   const { direct, sky } = lightAtSite(look, tables, look.floatHeight, WHITE_SINE);
   const air: Rgb = [0, 1, 2].map((i) => direct[i]! * 0.7 + sky[i]! + 1e-6) as unknown as Rgb;
   // Orange smog fills the whole view, and nobody would call it white.
-  const forAir = lerp(0.2, ADAPTATION, smoothstep(0.55, 0.9, look.haze.albedo[2]));
-  const gain = (white: Rgb, share: number): number[] => {
+  const forAir = lerp(0.12, ADAPTATION, smoothstep(0.55, 0.9, look.haze.albedo[2]));
+  const gain = (white: Rgb, share: Rgb): number[] => {
     const mean = 0.2126 * white[0] + 0.7152 * white[1] + 0.0722 * white[2];
-    return white.map((c) => Math.pow(mean / Math.max(c, 1e-6), share));
+    return white.map((c, i) => Math.pow(mean / Math.max(c, 1e-6), share[i]!));
   };
-  const lamp = gain(color, ADAPTATION);
-  return gain(air, forAir).map((g, i) => g * lamp[i]!) as unknown as Rgb;
+  const lamp = gain(color, LAMP_ADAPTATION);
+  return gain(air, [forAir, forAir, forAir]).map((g, i) => g * lamp[i]!) as unknown as Rgb;
 }
 
 function layAround(terrain: Terrain, frame: SiteFrame): WorldData['lay'] {

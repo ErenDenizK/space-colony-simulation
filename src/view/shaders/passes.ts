@@ -197,7 +197,7 @@ Cloud marchCloud(vec3 from, vec3 ray, float t0, float t1, float cosine) {
     // Two terms stand for light that crossed the cloud once and light that bounced around in it.
     vec3 lit = direct * slopes * (phase * exp(-shade) + soft * 0.9 * exp(-shade * 0.22));
     float h = clamp((height - uCloud.z) / (uCloud.w - uCloud.z), 0.0, 1.0);
-    vec3 around = uStarLight * skyAt(height, sine) / PI * (0.45 + 0.75 * h) + uNight * (0.5 + 0.7 * h);
+    vec3 around = uStarLight * uSkyShade * skyAt(height, sine) / PI * (0.45 + 0.75 * h) + uNight * (0.5 + 0.7 * h);
     float kept = exp(-density * dt);
     // Lamps shine into the clouds above the town, so it can be found under a closed deck.
     vec3 gap = p - townAt;
@@ -288,7 +288,7 @@ void main() {
     vec3 lost = max(gas + haze, vec3(1e-9));
     vec3 dust = haze * uHazeAlbedo;
     vec3 direct = starlightAt(height, sine) * farShadow(site);
-    vec3 many = scatteredAt(height, sine);
+    vec3 many = scatteredAt(height, sine) * uAirShade;
     // What haze throws straight on is neither scattered nor lost.
     vec3 straight = dust * 0.75 * uHazeForward;
     vec3 source = uStarLight * (direct * (gas * phaseGas + dust * phaseHaze)
@@ -566,6 +566,7 @@ uniform float uExposure;
 uniform float uGlowShare;
 uniform float uContrast; // more from orbit, where no air lies in between
 uniform float uPivot; // brightness that the contrast leaves as it is
+uniform vec3 uDeep; // what the darkest tones lean to
 in vec2 vUv;
 layout(location = 0) out vec4 outColor;
 
@@ -588,6 +589,9 @@ void main() {
   float light = dot(color, vec3(0.25, 0.6, 0.15));
   color = mix(vec3(light), color, 1.0 + (uContrast - 1.0) * 0.8);
   color = max(color, 0.0) * pow(max(light, 1e-5) / uPivot, uContrast - 1.0);
+  // Film keeps a color where there is hardly any light, and so do eyes. Gray shadows look dead.
+  light = dot(color, vec3(0.2126, 0.7152, 0.0722));
+  color = mix(color, light * uDeep, 0.35 * smoothstep(0.14, 0.0, light));
   vec3 shown = encode(develop(color));
   outColor = vec4(shown, dot(shown, vec3(0.299, 0.587, 0.114)));
 }

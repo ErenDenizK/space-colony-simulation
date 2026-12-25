@@ -4,6 +4,7 @@ import { DUG_EDGE } from '../lookout.ts';
 import { WRECK_STEPS } from '../neglect.ts';
 import { BAR_MOST, SOILED_MOST, SPILL_MOST } from '../objects/corners.ts';
 import { AIR, LAY, LIGHT } from './air.ts';
+import { FOOTING } from './footing.ts';
 import { NEAR_AIR, RAY } from './passes.ts';
 import { GROUND } from './terrain.ts';
 
@@ -163,6 +164,7 @@ precision highp sampler2DShadow;
 ${AIR}
 ${LIGHT}
 ${GROUND}
+${FOOTING}
 ${BARS}
 #if defined(BAR) && BAR == FAR
 ${RAY}
@@ -270,6 +272,7 @@ vec3 shaded() {
   vec3 color = vColor;
   float base = vLocal.y;
   float soilOpen = 1.0;
+  Feel feel = Feel(0.0, 0.0, 0.0, 0.0, 0.0);
 
   if (finish == 1) {
     // Soil from here, so it has to look the same as the ground that it runs out on.
@@ -282,9 +285,9 @@ vec3 shaded() {
       float size = length(vPlace[0].xyz);
       color = dugSoil(vPosition, planet, (vLocal - vec3(0.0, 0.0, ${DUG_EDGE.toFixed(1)})) * size, altitude, level, away, n, soilOpen);
     } else {
-      ripple(vPosition, planet, away, worn, n, soilOpen);
       color = coveredGround(vPosition, planet, altitude, level, 0.0, 1.0,
         mixed, 0.0, worn, n, soilOpen);
+      feel = feelGround(vPosition, eye, away, worn, 1.0, color, n, soilOpen);
     }
   } else if (finish == 5) {
     // Loose rock comes from the walls around, each piece from its own layer.
@@ -350,6 +353,7 @@ vec3 shaded() {
   float open = finish == 1 ? standingShade(vPosition) * soilOpen : vTrait.z;
   Light light = lightAt(vPosition, n, open, uPlain);
   vec3 result = reflected(color, light);
+  if (finish == 1) result += feelLight(vPosition, n, up, eye, open, color, feel, light);
 
   // Smooth paint and glass mirror the sky and the star.
   if (gloss > 0.0) {
@@ -357,7 +361,7 @@ vec3 shaded() {
     float fresnel = 0.03 + 0.97 * pow(clamp(1.0 - dot(n, eye), 0.0, 1.0), 5.0);
     float height = length(vPosition - uCenter) - uRadius;
     float sine = dot(up, uStarDirection);
-    vec3 sky = uStarLight * skyAt(height, sine) / PI + uNight;
+    vec3 sky = uStarLight * uAirShade * skyAt(height, sine) / PI + uNight;
     sky *= smoothstep(-0.25, 0.25, dot(mirrored, up));
     float power = exp2(3.0 + gloss * 7.0);
     float shine = pow(max(dot(normalize(eye + uStarDirection), n), 0.0), power) * (power + 8.0) / 25.0;
@@ -366,7 +370,8 @@ vec3 shaded() {
     result += gloss * (fresnel * sky * open + star);
   }
 
-  result += color * uWindowLight * vTrait.w * 0.45;
+  // The lamp over the door leads people home. It is weaker and redder than the light of a room.
+  result += color * uWindowLight * vec3(1.0, 0.74, 0.5) * vTrait.w / (1.0 + 1.6 * vTrait.w) * 0.3;
   if (finish == 3) result += uWindowLight * vColor * vKind.z * 1.6;
   if (finish == 4) result += uWindowLight * vec3(1.0, 0.78, 0.5) * vKind.z * vTrait.x * 2.2;
   return result;
@@ -422,7 +427,7 @@ vec4 filmed() {
   vec3 mirrored = reflect(-eye, n);
   float fresnel = 0.04 + 0.96 * pow(clamp(1.0 - dot(n, eye), 0.0, 1.0), 5.0);
   Light light = lightAt(vPosition, n, 1.0, uPlain);
-  vec3 above = uStarLight * skyAt(height, sine) / PI + uNight;
+  vec3 above = uStarLight * uAirShade * skyAt(height, sine) / PI + uNight;
   vec3 below = uPlain * (above + uStarLight * starlightAt(0.0, sine) * max(sine, 0.0) / PI);
   vec3 seen = mix(below, above, smoothstep(-0.05, 0.08, dot(mirrored, up)));
   float power = glass ? 900.0 : 160.0;

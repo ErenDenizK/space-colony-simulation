@@ -1,6 +1,8 @@
 /** The ground: quiet open plains, layered rock walls, frost, and water. */
 
 import { AIR, LIGHT } from './air.ts';
+import { FOOTING } from './footing.ts';
+import { WIND } from './wind.ts';
 
 export const TERRAIN_VERTEX = /* glsl */ `
 precision highp float;
@@ -35,9 +37,11 @@ uniform sampler2D uStrata;
 uniform float uStrataHeight;
 uniform sampler2D uWorn;
 uniform vec2 uWornArea; // half width in meters, strength
-uniform float uRipples;
 uniform vec3 uGrain; // streaks, pits, nets
 uniform vec4 uSeam; // color of cracks between plates of ice, amount
+
+/** Share of a place that is under snow, as groundColor has found it. */
+float gSnow = 0.0;
 
 vec3 onPlanet(vec3 p) {
   vec3 q = p - uCenter;
@@ -66,10 +70,18 @@ vec3 groundColor(vec3 p, vec3 planet, float altitude, float level, float walls, 
   vec3 rock = texture(uStrata, vec2(band, 0.5)).rgb;
   color = mix(color, rock, walls);
   float hold = smoothstep(0.52, 0.8, level + (warp * 0.2));
-  return mix(color, uFrostColor, climateAt(planet).r * hold * mix(1.0, 0.86, soft));
+  float snow = climateAt(planet).r * hold * mix(1.0, 0.86, soft);
+  // A little snow does not lie as a veil. It gathers in patches, and bare ground shows between.
+  float close = 1.0 - smoothstep(150.0, 1500.0, length(cameraPosition - p));
+  if (close > 0.0 && snow > 0.0) {
+    float rank = texture(uNoise, vec3(planet.x, planet.y, planet.z) / 23.0).r * 0.7 + texture(uNoise, planet / 5.1).g * 0.3;
+    snow = mix(snow, smoothstep(rank - 0.1, rank + 0.1, snow * 1.15 - 0.05), close);
+  }
+  gSnow = snow;
+  return mix(color, uFrostColor, snow);
 }
 
-const vec2 WIND = vec2(0.36, 0.933);
+${WIND}
 
 /** Slow sway along a line, from 0 to 1. */
 float swayAt(float along) {
@@ -162,24 +174,7 @@ float grain(vec2 at, vec3 planet, float bare, inout vec3 n, inout float open, in
 /** How far feet and wheels have pressed the ground flat, from 0 to 1. */
 float wornAt(vec3 p) {
   if (uWornArea.y <= 0.0 || max(abs(p.x), abs(p.z)) >= uWornArea.x) return 0.0;
-  return texture(uWorn, p.xz / uWornArea.x * 0.5 + 0.5).r * uWornArea.y;
-}
-
-/** Fine relief near the eye, so that the ground has a scale. It fades before it can shimmer. */
-void ripple(vec3 p, vec3 planet, float away, float worn, inout vec3 n, inout float open) {
-  float close = (1.0 - smoothstep(20.0, 150.0, away)) * (1.0 - 0.75 * worn);
-  if (close <= 0.0) return;
-  // Wind lays loose ground into long ripples that bend, fork, and die out in patches.
-  vec2 at = p.xz;
-  vec4 wide = texture(uNoise, planet / 310.0);
-  vec4 bend = texture(uNoise, planet / 95.0);
-  float phase = dot(at, WIND) * 2.0 + (wide.r - 0.5) * 34.0 + (bend.a - 0.5) * 7.0;
-  float patches = smoothstep(0.3, 0.75, wide.g) * uRipples;
-  float fine = 1.0 - smoothstep(0.14, 0.6, fwidth(phase));
-  float crest = sin(phase);
-  vec3 slope = vec3(WIND.x, 0.0, WIND.y) * cos(phase + 0.35 * crest);
-  n = normalize(n - slope * 0.13 * patches * fine * close + vec3(bend.r - 0.5, 0.0, bend.g - 0.5) * 0.12 * close);
-  open *= 1.0 - 0.07 * close * fine * patches * (0.5 - 0.5 * crest);
+  return texture(uWorn, p.xz / uWornArea.x * 0.5 + 0.5).a * uWornArea.y;
 }
 
 /**
@@ -239,6 +234,7 @@ precision highp sampler2DShadow;
 ${AIR}
 ${LIGHT}
 ${GROUND}
+${FOOTING}
 uniform vec3 uSeaColor;
 uniform vec3 uIceColor;
 uniform float uSea; // 1 with a sea
@@ -338,9 +334,9 @@ void main() {
   // Halfway down, hills are too gentle to read. Drawn steeper, as on a map, they give the land its shape.
   float region = smoothstep(700.0, 2400.0, away) * (1.0 - smoothstep(9000.0, 24000.0, away));
   if (uCloudWorld < 0.5) n = normalize(up + (n - up * dot(n, up)) / max(dot(n, up), 0.2) * (1.0 + 1.5 * region));
-  if (uCloudWorld < 0.5) ripple(vPosition, planet, away, worn, n, open);
 
   vec3 color;
+  Feel feel = Feel(0.0, 0.0, 0.0, 0.0, 0.0);
   float walls = 0.0;
   float gloss = 0.0;
   if (uCloudWorld > 0.5) {
@@ -365,6 +361,7 @@ void main() {
     walls = max(smoothstep(0.9, 0.66, level), vGround.r * smoothstep(0.985, 0.86, level));
     float bare = (1.0 - walls) * (uSea > 0.5 ? smoothstep(0.0, 4.0, sea) : 1.0);
     color = coveredGround(vPosition, planet, altitude, level, walls, bare, vGround.b, vGround.g, worn, n, open);
+    feel = feelGround(vPosition, eye, away, worn, bare, color, n, open);
   }
 
   float wet = 0.0;
@@ -416,6 +413,7 @@ void main() {
 
   Light light = lightAt(vPosition, n, open, uPlain);
   vec3 result = reflected(color, light);
+  if (uCloudWorld < 0.5) result += feelLight(vPosition, n, up, eye, open, color, feel, light);
   if (uLava > 0.0) result += molten(planet, vGround.b, away) * (1.0 - walls);
 
   if (uCloudWorld > 0.5) {
@@ -435,7 +433,7 @@ void main() {
     vec3 mirrored = reflect(-eye, up);
     float sine = dot(up, uStarDirection);
     float low = pow(1.0 - max(dot(mirrored, up), 0.0), 3.0);
-    vec3 sky = uStarLight * skyAt(altitude, sine) / PI * (1.0 + 0.7 * low + 1.5 * pow(max(dot(mirrored, uStarDirection), 0.0), 4.0)) + uNight;
+    vec3 sky = uStarLight * uAirShade * skyAt(altitude, sine) / PI * (1.0 + 0.7 * low + 1.5 * pow(max(dot(mirrored, uStarDirection), 0.0), 4.0)) + uNight;
     float shine = pow(max(dot(normalize(eye + uStarDirection), up), 0.0), mix(220.0, 60.0, ice));
     vec3 glint = uStarLight * starlightAt(altitude, sine) * shine * mix(9.0, 0.6, ice);
     result += wet * mix(1.0, 0.35, ice) * fresnel * (sky + glint);

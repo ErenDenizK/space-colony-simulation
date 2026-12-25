@@ -17,6 +17,8 @@ import {
   HalfFloatType,
   InstancedBufferAttribute,
   InstancedBufferGeometry,
+  InstancedInterleavedBuffer,
+  InterleavedBufferAttribute,
   LinearFilter,
   LinearMipmapLinearFilter,
   Matrix4,
@@ -44,6 +46,7 @@ import { objectModel, type ObjectKind } from './objects/catalog.ts';
 import { MAX_LAMPS, type ObjectModel, type Opening } from './objects/model.ts';
 import type { WornPath } from './paths.ts';
 import type { Placement } from './settlement.ts';
+import { MIDDLE_HALF, NEAR_HALF, planTraces, STAMP_NUMBERS } from './traces.ts';
 import type { WorldData } from './world.ts';
 
 /** Half the width of each shadow map, in meters. */
@@ -85,10 +88,16 @@ export interface StageTools {
   renderer: WebGLRenderer;
   /** The uniforms that every material reads. */
   shared: Record<string, IUniform>;
-  materials: { pools: RawShaderMaterial; sparks: RawShaderMaterial };
+  materials: {
+    pools: RawShaderMaterial;
+    sparks: RawShaderMaterial;
+    traces: RawShaderMaterial;
+    worn: RawShaderMaterial;
+  };
   materialsFor: (model: ObjectModel) => ModelMaterials;
   depthTarget: (width: number, height: number) => WebGLRenderTarget;
   shadowSize: number;
+  traceSize: number;
   /** What throws shadows. The ground is a part of it that can be left out. */
   shadows: Scene;
   ground: Group;
@@ -122,6 +131,10 @@ export class Town {
   private lampPlaces: DataTexture | null = null;
   private wornCanvas: HTMLCanvasElement | null = null;
   private wornTexture: CanvasTexture | null = null;
+  private paths: readonly WornPath[] = [];
+  private readonly traceTarget: WebGLRenderTarget;
+  private readonly traceScene = new Scene();
+  private tracesStale = true;
   private sparks: Points | null = null;
   private readonly poolScene = new Scene();
   private poolMesh: Mesh | null = null;
@@ -155,10 +168,18 @@ export class Town {
       minFilter: LinearFilter,
       magFilter: LinearFilter,
     });
+    this.traceTarget = new WebGLRenderTarget(tools.traceSize, tools.traceSize, {
+      type: HalfFloatType,
+      depthBuffer: false,
+      generateMipmaps: true,
+      minFilter: LinearMipmapLinearFilter,
+      magFilter: LinearFilter,
+      anisotropy: 8,
+    });
     this.shadowTarget = tools.depthTarget(tools.shadowSize * 2, tools.shadowSize * 2);
     this.lampTarget = tools.depthTarget(LAMP_MAP * 2, LAMP_MAP);
     // Shaders read every map, so each one has to exist before the first frame.
-    for (const target of [this.shadowTarget, this.lampTarget]) {
+    for (const target of [this.shadowTarget, this.lampTarget, this.traceTarget]) {
       tools.renderer.setRenderTarget(target);
       tools.renderer.clear(true, true, false);
     }
@@ -172,8 +193,9 @@ export class Town {
       uLampMatrix: new Matrix4(),
       uLampShadow: this.lampTarget.depthTexture,
       uLampBackMatrix: new Matrix4(),
-      uWorn: null as CanvasTexture | null,
+      uWorn: this.traceTarget.texture,
       uWornArea: new Vector2(1, 0),
+      uTraceArea: new Vector4(0, 0, 1, 1),
       uLit: null as DataTexture | null,
       uPlaces: null as DataTexture | null,
       uFirstGuest: 0,
@@ -209,6 +231,7 @@ export class Town {
     this.shadowsStale = true;
     this.poolsStale = true;
     this.lampStale = true;
+    this.tracesStale = true;
   }
 
   /** Points the star. The shadow maps are redrawn only when it has moved. */
@@ -223,6 +246,7 @@ export class Town {
     if (this.shadowsStale && world.look.star) this.renderShadows(world);
     else if (this.nearShadowsStale && world.look.star) this.renderShadows(world, 2);
     this.nearShadowsStale = false;
+    if (this.tracesStale) this.pressTraces(world);
     if (this.poolsStale) this.buildPools();
     if (this.lampStale) this.renderLamp();
   }
@@ -251,7 +275,8 @@ export class Town {
       this.reach = Math.max(this.reach, away);
       if (p.kind !== 'boulder' && p.kind !== 'spoil-heap') this.town = Math.max(this.town, away);
     });
-    this.drawPaths(paths);
+    this.paths = paths;
+    this.tracesStale = true;
     this.copiesStale = true;
     this.shadowsStale = true;
     this.poolsStale = true;
@@ -316,8 +341,8 @@ export class Town {
   }
 
   /** Draws the paths into a small map that lies on the ground around the settlement. */
-  private drawPaths(paths: readonly WornPath[]): void {
-    const shown = paths.filter((path) => (this.grown[path.placement] ?? 0) > 0.2);
+  private drawPaths(): void {
+    const shown = this.paths.filter((path) => (this.grown[path.placement] ?? 0) > 0.2);
     const area = this.own.uWornArea;
     if (shown.length === 0) {
       area.set(1, 0);
@@ -362,16 +387,76 @@ export class Town {
       this.wornTexture.flipY = false;
       this.wornTexture.generateMipmaps = true;
       this.wornTexture.minFilter = LinearMipmapLinearFilter;
-      this.wornTexture.anisotropy = 8;
-      this.own.uWorn = this.wornTexture;
     }
     this.wornTexture.needsUpdate = true;
     area.set(half, 1);
   }
 
+  /**
+   * Presses the paths, the prints, and the drifts into one map with four meanings: height in the
+   * yard of the target house, height in its quarter, turned soil in the yard, and worn paths in
+   * the whole town.
+   */
+  private pressTraces({ look }: WorldData): void {
+    this.tracesStale = false;
+    this.drawPaths();
+    const { renderer, materials } = this.tools;
+    renderer.setRenderTarget(this.traceTarget);
+    renderer.setClearColor(0x000000, 0);
+    renderer.clear(true, false, false);
+    const area = this.own.uTraceArea;
+    if (look.cloudWorld) {
+      area.set(0, 0, 1, 1);
+      return;
+    }
+    const plan = planTraces(
+      this.placements,
+      this.paths,
+      (row) => (this.grown[row] ?? 0) > 0.3,
+      this.target?.placement ?? null,
+      look.footing,
+      look.gravity,
+    );
+    area.set(plan.x, plan.z, NEAR_HALF, MIDDLE_HALF);
+    const draw = (mesh: Mesh): void => {
+      mesh.frustumCulled = false;
+      this.traceScene.add(mesh);
+      renderer.render(this.traceScene, FLAT);
+      mesh.removeFromParent();
+    };
+    const corners = new BufferAttribute(new Float32Array([-1, -1, 1, -1, 1, 1, -1, 1]), 2);
+    const geometry = new InstancedBufferGeometry();
+    geometry.setAttribute('corner', corners);
+    geometry.setIndex([0, 1, 2, 0, 2, 3]);
+    const numbers = new InstancedInterleavedBuffer(plan.stamps, STAMP_NUMBERS);
+    geometry.setAttribute('spot', new InterleavedBufferAttribute(numbers, 4, 0));
+    geometry.setAttribute('shape', new InterleavedBufferAttribute(numbers, 4, 4));
+    geometry.instanceCount = plan.stamps.length / STAMP_NUMBERS;
+    const { uniforms } = materials.traces;
+    for (const [near, half] of [
+      [1, NEAR_HALF],
+      [0, MIDDLE_HALF],
+    ] as const) {
+      uniforms.uNear!.value = near;
+      (uniforms.uArea!.value as Vector4).set(plan.x, plan.z, half, 0);
+      draw(new Mesh(geometry, materials.traces));
+    }
+    geometry.dispose();
+    if (this.own.uWornArea.y <= 0) return;
+    materials.worn.uniforms.uPaths!.value = this.wornTexture;
+    const screen = new BufferGeometry();
+    screen.setAttribute(
+      'position',
+      new BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3),
+    );
+    draw(new Mesh(screen, materials.worn));
+    screen.dispose();
+  }
+
   /** Sets the brightness of every window, and which one the eye travels to. */
   setLights(lights: Float32Array, target: TargetWindow | null): void {
     this.lights = Float32Array.from(lights);
+    if (target?.placement !== this.target?.placement) this.tracesStale = true;
     this.target = target;
     const rows = Math.max(this.placements.length, 1);
     this.litTexture?.dispose();
@@ -697,7 +782,7 @@ export class Town {
     const level = this.roomLevel(this.target.placement, model, window.room);
     const lamp = this.toWorld(p, model.lamps[this.target.slot]!.at);
     const heading = p.heading + window.heading;
-    lampPosition.set(lamp.x, lamp.y, lamp.z, level * 34);
+    lampPosition.set(lamp.x, lamp.y, lamp.z, level * 52);
     this.tools.ground.visible = false;
     this.chooseCasters(LAMP_REACH, 0, 0, 0.02);
     const bias = new Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);

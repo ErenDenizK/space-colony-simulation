@@ -129,6 +129,8 @@ export interface Look {
   ground: GroundLook;
   /** What the ground feels like underfoot. Its picture has to be drawn from this. */
   footing: Footing;
+  /** Pull of the planet, in meters per second squared. Steps are long where it is weak. */
+  gravity: number;
   climate: ClimateLook;
   sea: SeaLook;
   star: StarLook | null;
@@ -269,7 +271,7 @@ export function createLook(planet: Planet, facts: PlanetFacts): Look {
   const hazeColor = blendWeighted([
     [scale(dustColor, 0.975), dust + 0.001],
     [[0.992, 0.993, 0.996], mist],
-    [[0.965, 0.8, 0.4], smog],
+    [[0.975, 0.875, 0.5], smog],
     [[0.999, 0.985, 0.9], acid],
     [[0.985, 0.99, 0.998], rime],
   ]);
@@ -283,7 +285,7 @@ export function createLook(planet: Planet, facts: PlanetFacts): Look {
   const hazeSlope = blendWeighted([
     [[0.97, 1, 1.03], dust + 0.001],
     [[1, 1, 1], mist],
-    [[0.72, 1, 1.45], smog],
+    [[0.8, 1, 1.4], smog],
     [[1, 1, 1.02], acid],
     [[0.94, 1, 1.08], rime],
   ]);
@@ -351,6 +353,7 @@ export function createLook(planet: Planet, facts: PlanetFacts): Look {
     cloud,
     ground: floating ? cloudDeckGround(cloudColor, facts) : ground,
     footing: deriveFooting(parameters, facts),
+    gravity: facts.gravity,
     climate,
     sea: {
       kind: hasSea ? 'water' : 'none',
@@ -607,7 +610,7 @@ function starLook(planet: Planet, facts: PlanetFacts): StarLook | null {
   const color = blackBodyColor(facts.star.temperatureKelvin);
   return {
     // Eyes get used to colored light, though not completely.
-    color: [power(color[0], 0.52), power(color[1], 0.52), power(color[2], 0.52)],
+    color: [power(color[0], 0.82), power(color[1], 0.82), power(color[2], 0.82)],
     irradiance: facts.insolationEarth,
     angularRadius: clamp(
       ((facts.star.radiusSolar * 0.00465) / planet.parameters.orbitAu) * 1.7,

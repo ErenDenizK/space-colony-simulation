@@ -14,6 +14,10 @@ uniform vec3 uHazeForward;
 uniform vec3 uStarDirection;
 uniform vec3 uStarLight;
 uniform vec3 uNight;
+// What eyes make of the hue of sky light: on the bright side, in the shade, and in the air itself.
+uniform vec3 uSkyOpen;
+uniform vec3 uSkyShade;
+uniform vec3 uAirShade;
 uniform sampler2D uTransmittance;
 uniform sampler2D uScatter;
 uniform sampler2D uSky;
@@ -155,6 +159,9 @@ uniform vec4 uLampPosition; // xyz, strength
 uniform mat4 uLampMatrix;
 uniform highp sampler2DShadow uLampShadow; // through the window on the left, the room on the right
 uniform mat4 uLampBackMatrix; // the same lamp, looking into its room
+/** What small edges in the ground leave of the light of the star, and of the lamp. */
+float gStarOpen = 1.0;
+float gLampOpen = 1.0;
 ${LAY}
 /** Height above the ground near the settlement. Nothing lies below a deck in the clouds. */
 float aboveGround(vec3 p) {
@@ -265,6 +272,7 @@ struct Light {
   vec3 sky; // with the light of the night
   vec3 night; // the part of it that comes from the night
   vec3 colony;
+  float lamp; // share of the lamp in the target room, for shine
 };
 
 /** Light that a dull surface sends to the eye. Eyes see little color at night, and mostly blue. */
@@ -298,7 +306,7 @@ Light lightAt(vec3 p, vec3 n, float open, vec3 ground) {
   }
   float facing = max(dot(n, uStarDirection), 0.0);
   float shade = facing > 0.0 && sine > -0.3 ? starShadow(p, n) : 1.0;
-  light.star = uStarLight * direct * facing * shade;
+  light.star = uStarLight * direct * facing * shade * gStarOpen;
 
   vec3 sky = skyAt(height, sine);
   // Clouds trade direct light for a soft gray light from everywhere.
@@ -310,7 +318,9 @@ Light lightAt(vec3 p, vec3 n, float open, vec3 ground) {
   float toward = max(0.5 + 0.5 * dot(n, normalize(up * 0.55 + uStarDirection)), 0.0);
   dome = mix(dome, 1.25 * toward * toward, 0.75 * overcast * smoothstep(-0.05, 0.1, sine));
   vec3 bounce = (direct * max(sine, 0.0) + sky) * ground * (0.5 - 0.5 * upward);
-  light.sky = uStarLight * (sky * dome + bounce * 0.8) * open;
+  // What sees most of the bright sky has its hue. Hollows and undersides have that of the shade.
+  float bright = smoothstep(0.3, 1.0, toward) * smoothstep(0.25, 1.0, open);
+  light.sky = uStarLight * (sky * dome * mix(mix(uSkyShade, uSkyOpen, bright), vec3(1.0), overcast * smoothstep(0.35, 1.0, upward)) + bounce * 0.8 * mix(vec3(1.0), uSkyShade, 0.4)) * open;
   // One side of the night sky is brighter, as with the Milky Way, so that shapes stay readable.
   float side = 0.5 + 0.5 * dot(n, normalize(vec3(-0.72, 0.12, -0.7)));
   light.night = uNight * PI * (0.3 + 0.7 * dome) * mix(open, 1.0, 0.1) * (0.2 + 2.6 * side * side * side);
@@ -323,7 +333,8 @@ Light lightAt(vec3 p, vec3 n, float open, vec3 ground) {
     float low = exp(-aboveGround(p) * 0.45);
     light.colony = uWindowLight * pool.rgb * low * (0.45 + 0.55 * upward);
   }
-  light.colony += uWindowLight * lampReach(p, n) * uLampPosition.w;
+  light.lamp = lampReach(p, n) * gLampOpen;
+  light.colony += uWindowLight * light.lamp * uLampPosition.w;
   return light;
 }
 
