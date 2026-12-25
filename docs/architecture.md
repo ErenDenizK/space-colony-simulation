@@ -272,6 +272,10 @@ Fires, quakes, and impacts leave something on the ground where they struck. `tra
 
 The traces are drawn into the map of the ground (`ground-map.ts`) by the program that draws drifts, so they cost no texture and no program. The channel for damp ground says below 0 how black it is. A crack on a wall and the one in the ground follow one function, `crackLine`.
 
+### What feet and weight do to the ground
+
+`ways.ts` lays the net of ways and counts who uses each of them. `prints.ts` turns the last walks into single prints and wheel tracks, which go into the tiles of `floor.ts`. `settling.ts` answers how deep a way, a bowl before a step, and the foot of a building lie on this world (`treadOf`), and what is left of them after some years without anybody (`tracesAfter`). `contact.ts` measures where each mesh touches the ground, so that banks follow the real wall and not its box. All of it lands in the map of the ground, which the mesh, the light, and the bodies of walkers read ([decision 0034](decisions/0034-where-people-tread.md)).
+
 ### Storms
 
 A storm is a depth of dust or cloud over the town on a day. `weather.ts` works out the light of the planet's air ahead of time for a few depths and mixes the nearest two, so a storm can rise and settle within days without a new computation. Each town has its own weather, because two futures may differ in it.

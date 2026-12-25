@@ -169,7 +169,11 @@ A calibration factor multiplies a general relation so that a real planet comes o
 | A stone in the wind | A tail in its lee that is 4.6 times half its width long, and a hollow before it a seventh of its height deep | Form from memory, numbers invented |
 | A stone without air | A low, hollow skirt, the same on all sides, up to 0.3 of its height. Its edges are ground down | Small impacts wear stones down evenly on the Moon, and what they lose lies around them, after [Ruesch and Wöhler 2021][fillets] (abstract). The height is invented |
 | Ways | People choose a line that costs less where others have walked, down to 0.6 of the open ground | Theoretical form by [Helbing and others 1997][trails]. The numbers are invented |
-| Depth of a way | Three times the depth of one step, at most 30 cm. Moving sand fills 60% of it | Invented |
+| Depth of a way | Up to 3.5 times the depth of one step, at most 30 cm, and 12 cm where sand flies | Invented |
+| How trodden a way is | Walks / (walks + 13), counted since the wind last wiped out prints, over at most 30 days. Ten walks a day lead from a house to the square | Invented |
+| How heavy things sink | Four times as deep as a boot in loose ground, at most 13 cm for the bank at the foot. The thing itself goes down by 0.6 of that, and by no more than 6% of its height | Invented. That feet press harder than boots is estimated |
+| Rovers at a gate | One to three a day at halls and plants, so that their lines are deeper than prints | Invented |
+| Once nobody comes any more | Single prints go with the next wind. Half of a way is gone after 30 times the life of a print, at least 4 years, and a bowl before a step in a third of that | Invented |
 | Stones around the eye | One in up to half of the cells of 3.3 m, and smaller ones in cells of 1.2 m. Fewer in moving sand, in snow, and without air. Twice as wide means a quarter as many | Invented |
 | Steepest ground with loose rock | 37°, a height of 0.75 of the distance | Estimated from the slope at which loose rock comes to rest, from memory |
 | Water on the ground | It stands where the ground rises less than 3.5%, and up to 10% in ruts and prints. Steeper ground shows wet streaks | Invented |

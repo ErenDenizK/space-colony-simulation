@@ -450,7 +450,9 @@ void main() {
   // Whoever goes in and out keeps the steps free, and what lies beside them runs out softly.
   outColor = vec4(1.0 - 0.96 * uTread.z * vLife.x * (1.0 - smoothstep(0.9, 2.3, r)), 1.0, 1.0, 1.0);
 #elif defined(WORN)
-  trodden(vLife.y * (1.0 - smoothstep(0.7, 1.25, r)));
+  // Everybody passes here, so the ground is trodden from the step to where the ways part.
+  float passed = length((at - vec2(0.0, 1.0)) / vec2(1.5, 2.1));
+  trodden(vLife.y * (1.0 - smoothstep(0.45, 1.05, passed)));
 #else
   float hollow = 1.0 - smoothstep(0.1, 1.0, r);
   float beside = 1.0 - 0.9 * smoothstep(0.35, 0.9, from.y / max(r, 0.1));
