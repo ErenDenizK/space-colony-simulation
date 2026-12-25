@@ -235,8 +235,9 @@ export const PARAMETER_DEFINITIONS: readonly ParameterDefinition[] = [
     key: 'moonEccentricity',
     label: 'How oval the way around it is',
     unit: '',
-    minimum: 0,
+    minimum: 0.0001,
     maximum: 0.03,
+    logarithmic: true,
     effect: 'An oval way kneads the ground and heats it. Only a sister moon keeps it oval.',
     group: 'giant',
   },
@@ -293,7 +294,8 @@ export const PARAMETER_DEFINITIONS: readonly ParameterDefinition[] = [
     minimum: 0.001,
     maximum: 3,
     logarithmic: true,
-    effect: 'Geothermal power, quakes, and the warmth of a starless planet.',
+    effect:
+      'Geothermal power, quakes, and the warmth of a starless planet. Tides add theirs to it.',
     group: 'body',
   },
   {
@@ -302,7 +304,7 @@ export const PARAMETER_DEFINITIONS: readonly ParameterDefinition[] = [
     unit: 'times Earth',
     minimum: 0,
     maximum: 1,
-    effect: 'Shelter from radiation. A stronger field than Earth’s would help no further.',
+    effect: 'Shelter from radiation where the air is thin, and most of all near the equator.',
     group: 'body',
   },
   {

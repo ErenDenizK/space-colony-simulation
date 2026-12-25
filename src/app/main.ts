@@ -226,7 +226,7 @@ for (const [key, label] of [
 const factList = make('dl', { class: 'facts' });
 const origins = make('p', {
   class: 'origins',
-  text: 'These six are derived from the values below.',
+  text: 'These are derived from the values below.',
 });
 const warnings = make('div', { class: 'warnings' });
 const planetRows = make('div');
@@ -465,7 +465,10 @@ function neighborEntries(): [string, string][] {
   const { giant, supply } = facts;
   const entries: [string, string][] = [];
   if (giant) {
-    entries.push(['Giant in the sky', `${spoken(giant.widthDegrees / 0.52)} times our Moon`]);
+    entries.push([
+      'Giant in the sky',
+      `${Math.round(giant.widthDegrees / 0.52)} times as wide as our Moon`,
+    ]);
     if (giant.eclipseHours > 0 && giant.heightDegrees > 0)
       entries.push(['Longest eclipse', `${spoken(giant.eclipseHours)} hours`]);
   }

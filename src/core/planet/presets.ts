@@ -261,8 +261,9 @@ const MAREN_PARAMETERS: PlanetParameters = settle({
   siteAngleDegrees: 22,
   giantMassJupiter: 3,
   giantDistanceKm: 760_000,
-  // Half of Io's. It gives half of Io's heat, enough to warm the wells and to break them.
-  moonEccentricity: 0.002,
+  // A third of Io's, for a sixth of its heat. At 0.002, rock would melt 2 km down, and lava
+  // would have to cover the ground now and then.
+  moonEccentricity: 0.0014,
   // Low over the roofs in the east, so that it is full at sunset.
   siteTurnDegrees: -75,
   ringShare: 0,
