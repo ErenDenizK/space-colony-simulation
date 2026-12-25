@@ -8,6 +8,7 @@ import { settle } from '../core/planet/neighbors.ts';
 import { derivePlanet } from '../core/planet/physics.ts';
 import { deriveUnseen } from '../core/planet/unseen.ts';
 import { PRESETS } from '../core/planet/presets.ts';
+import type { ErrandKind } from '../view/errands.ts';
 import type { ObjectKind } from '../view/objects/catalog.ts';
 import type { Placement } from '../view/settlement.ts';
 import { allArrived, meshesOnTheWay } from '../view/objects/library.ts';
@@ -16,7 +17,7 @@ import { QUALITIES, type EyePose, type Quality } from '../view/stage.ts';
 import { ColonyView } from '../view/view.ts';
 import { buildStormAir } from '../view/weather.ts';
 import { buildWorld } from '../view/world.ts';
-import { Vector3 } from 'three';
+import { Vector3, type WebGLRenderer } from 'three';
 
 interface LabRequest {
   /** A preset's id, or `r` and a number for an imagined planet. */
@@ -47,6 +48,8 @@ export interface LabShot {
   storm?: number;
   /** Seconds that everything has been moving: the sea, people, doors, and rotors. */
   seconds?: number;
+  /** Seconds that people walk on before the picture, from where the day has put them. */
+  wait?: number;
   /** A free eye: position and target in meters around the settlement. */
   eye?: {
     from: [number, number, number];
@@ -71,11 +74,15 @@ export interface LabShot {
     kind?: ObjectKind;
     /** Which one of that kind, from 0. Negative numbers count from the last one. */
     nth?: number;
+    /** Instead of a thing, somebody who is outside for this. */
+    errand?: ErrandKind;
     from: [number, number, number];
     to: [number, number, number];
     fov?: number;
     /** Moves the picture on the screen, as a share of its size. */
     shift?: [number, number];
+    /** Turns that space with the star, whichever way the thing faces: z points to it, x to the left. */
+    byStar?: boolean;
   };
   /** Shows the field and the rays that no eye can see, in the same scene. */
   unseen?: boolean;
@@ -98,6 +105,9 @@ const canvas = document.querySelector<HTMLCanvasElement>('#view')!;
 let view: ColonyView | null = null;
 let planet: Planet | null = null;
 let size = { width: 960, height: 600 };
+/** Where the last picture was taken from, unless that was a place on the way down. */
+let pose: EyePose | undefined;
+let moment = { day: 0, clock: 0 };
 
 export function planetByName(name: string): Planet {
   const preset = PRESETS.find((p) => p.id === name);
@@ -130,7 +140,7 @@ function poseInSpace(space: NonNullable<LabShot['space']>, star: Vector3): EyePo
   };
 }
 
-const lab = {
+export const lab = {
   load(request: LabRequest): Record<string, unknown> {
     const quality = QUALITIES[request.quality ?? 'high'];
     const base = request.custom ?? planetByName(request.planet);
@@ -190,15 +200,22 @@ const lab = {
       })),
       shot.seconds,
     );
-    view.setMoment((shot.year ?? 20) * 365, clock);
+    moment = { day: (shot.year ?? 20) * 365, clock };
+    view.setMoment(moment.day, clock);
     view.position = shot.s ?? 0;
     if (shot.rest) view.position = view.restOn(size.width / size.height);
+    if (shot.wait) {
+      const place = view.position;
+      view.position = 1;
+      for (let passed = 0; passed < shot.wait; passed += 0.1) view.advance(0.1);
+      view.position = place;
+    }
     view.weather(1);
     view.stage.unseen = shot.unseen ? deriveUnseen(planet.parameters, facts) : null;
     view.seaSeconds = shot.seconds ?? 20;
     if (shot.storm !== undefined) view.stage.setStorm(view.stage.town, shot.storm);
     const aspect = size.width / size.height;
-    let pose: EyePose | undefined;
+    pose = undefined;
     if (shot.eye) {
       const position = new Vector3(...shot.eye.from);
       const target = new Vector3(...shot.eye.to);
@@ -221,11 +238,14 @@ const lab = {
       };
     }
     if (shot.near) {
-      const place = view.placeOf(shot.near.kind, shot.near.nth);
-      if (!place) throw new Error(`Nothing of the kind "${shot.near.kind}" stands here.`);
+      const { kind, nth, errand, byStar } = shot.near;
+      const place = errand ? view.outsideFor(errand) : view.placeOf(kind, nth);
+      if (!place) throw new Error(`Nothing of the kind "${errand ?? kind}" is here.`);
+      const star = starDirection(planet.parameters, facts, clock);
+      const turn = byStar ? Math.atan2(star.x, star.z) : place.heading;
       const at = ([x, y, z]: [number, number, number]): Vector3 =>
         new Vector3(x, y, z)
-          .applyAxisAngle(new Vector3(0, 1, 0), place.heading)
+          .applyAxisAngle(new Vector3(0, 1, 0), turn)
           .add(new Vector3(place.x, place.y, place.z));
       const position = at(shot.near.from);
       const target = at(shot.near.to);
@@ -257,6 +277,25 @@ const lab = {
       calls: view.stage.renderer.info.render.calls,
       textures,
     };
+  },
+  /**
+   * Lets the last picture go on for some seconds, as the page does while somebody looks: people walk
+   * and rotors turn, but nothing else is asked for. With `days`, years pass meanwhile.
+   */
+  goOn(seconds: number, days = 0): void {
+    if (!view) throw new Error('Load a planet first.');
+    // Beside a house, things move as they do at the end of the way down.
+    if (pose && pose.height === 0) view.position = 1;
+    if (days > 0) {
+      moment.day += days;
+      view.setMoment(moment.day, moment.clock);
+    }
+    view.advance(seconds);
+    view.render(size.width / size.height, pose);
+  },
+  /** What draws the pictures, for tools that count. */
+  get renderer(): WebGLRenderer | null {
+    return view?.stage.renderer ?? null;
   },
 };
 

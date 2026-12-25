@@ -22,7 +22,8 @@ Every rule carries one of the four labels that the project uses:
 - Every event records at least one cause: an earlier event or a plain fact. The final report follows these causes back to a root.
 - Stocks change only through `move`, which books each kilogram under a reason. The books always balance, but they are not a closed mass balance. Harvested food, for example, appears without using up carbon or an equal mass of water, and buildings that are taken apart can return more electronics than simple controls had used.
 - Random numbers are looked up by seed, planet, purpose, step, and entity. A changed decision therefore doesn't reshuffle unrelated luck, and one seed gives each planet its own people. Editing a parameter keeps the planet's name in the key, so the people stay the same. The core uses its own `sin`, `exp`, and `log`, so that every browser can give the same result.
-- Some things are written down only for the picture: the mean share of power that reached the homes, the farms, and the industry between two samples, every crop disease with its first and last day, and the day on which work on a broken machine began. No rule reads them.
+- Some things are written down only for the picture: the mean share of power that reached the homes, the farms, and the industry between two samples, every crop disease with its first and last day, the day on which work on a broken machine began, and how each building ended. No rule reads them.
+- Who walks outside is read from the record, too: whose stone is new, who came by ship, what is broken, who goes to school, who is close to whom. The hours, and how many of those with a usual reason are on their way at one moment, are invented: 42% of builders, miners, and engineers, 12% of all others, and a third of those who are out in the evening and have somebody close in another house. No rule reads any of it.
 
 ### Interventions
 
@@ -118,6 +119,24 @@ A calibration factor multiplies a general relation so that a real planet comes o
 | Surf, `src/view/shore.ts` | Speed by depth after Fenton and McKee 1990; height grows by Green's law, up to 0.8 of the depth (McCowan 1894 has 0.78 for a single wave); rise and run-up at the beach after Stockdon and others 2006 | Published forms, all from memory. Invented: sets of waves, how much gets behind a headland, the most that water may climb (1.7 m), and the shelf that makes the sea floor shallower near the land | Only the picture. Gravity sets the height of the waves at sea and their speed. When they break depends on their shape and not on it |
 | Frozen shores, `src/view/water.ts` | Heaps of ice from 0.25 to 2.3 m, higher with stronger wind and weaker gravity | **Invented** | Only the picture. Cracks open and close every 24 s, far faster than any tide |
 
+### Craters, in the picture only
+
+`src/view/craters.ts` and `src/view/shaders/craters.ts`. The simulation doesn't know them. The picture's planet is much smaller than the real one, the Moon's by a factor of 67. Craters near a town have their true size in meters, and the largest have about their true share of the globe.
+
+| What | Rule | How sure |
+| --- | --- | --- |
+| Depth | A new crater is 0.19 of its width deep, from rim to floor | Measured: [about 0.2 on the Moon][crater-depth] for craters below 15 km. Fresh ones below 400 m are shallower, [0.11 to 0.17][crater-small] (excerpts). We keep the larger value for all |
+| Rim and wall | The rim stands up to 4% of the width above the plain. Walls rise by 31° | Measured rim, [3.6% of the width][crater-rim], quoted there from Pike 1977. The wall is the slope at which loose rock comes to rest, from memory |
+| What is thrown out | Thins with the cube of the distance, and ends at 1.7 radii | [Measured][crater-ejecta] by McGetchin and others 1973, quoted there. That it ends so early is invented |
+| Large craters | From a width of 1.8 km on, the depth grows only with width^0.3. A peak stands in the middle, and parts of the wall slide. The limit goes with 1/gravity | Measured: [15 km on the Moon][crater-depth], and a power of [0.30][crater-wide]. The 1.8 km are invented, as a middle between true meters and true share of the globe |
+| Wear | The oldest keep a fifth of their depth, and their rim is ten times as round | Theoretical: slopes creep like heat spreads, as [on the lunar plains][crater-wear]. The numbers are invented |
+| How many | Half as wide means four times as many. 90% of the places on the Moon are taken, 49% on Mars for large ones | Slope measured for old ground. Before the young wipe out the old, this is about 17% of the closest packing, by our own estimate. Studies find [1 to 10%][crater-count] on the Moon |
+| Smallest | 0.1 m wide for each g/cm² of air above the ground: 2 m on Mars | Estimated. Studies give [0.5 to 6 m][crater-least] for stones on Mars (excerpt) |
+| Sand and wind | Where air stops small ones, sand fills up to 55% of the depth | Invented |
+| Light in a hole | Every place in a bowl gets light from its walls in the share 1 / (1 + width² / 4 depth²), and loses the same share of the sky | Derived for a part of a sphere, as in [Ingersoll and others 1992][crater-light] |
+| Blocks | Around craters wider than 24 m, and fewer with age. The larger ones are 0.1 m × width^(2/3) wide, at most 4 m | Theoretical form, from memory (Moore 1971). How many is invented |
+| Rays | The five largest that are younger than 9% of the life of a crater, only without air. Up to 16 radii long | Invented |
+
 ### Sites and imagined planets
 
 Outside, people need a pressure suit, a mask, or nothing (`planet/suit.ts`). A mask is enough between 0.5 and 4 bar, on Titan as in the clouds of Venus. The limits are theoretical and from memory: below, blood takes up too little oxygen, and above, breathing gets hard.
@@ -166,11 +185,21 @@ A world can be the moon of a giant, and it can have other planets of its star as
 | Falling stones | The giant pulls more stones in: 1 + 2 (v/12)², with v the speed of the moon in km/s | Derived; the 12 km/s are invented | 3.6 times as many at Europa |
 | Limits, `check.ts` | A moon is lost beyond 0.49 of the giant's [Hill radius][hill], torn apart within the Roche distance, and has no solid ground above 3 W/m² of heat from tides | Theoretical; the 3 W/m² are invented | |
 
-How near the giant stands decides fates. On an airless moon of Jupiter, with 80 people and ships, 8 of 24 colonies lived for 100 years at 9 radii and 20 of 24 at 20 radii, with nothing else changed.
+How near the giant stands decides fates. On an airless moon of Jupiter, with 80 people and ships, 9 of 24 colonies lived for 100 years at 9 radii and 20 of 24 at 20 radii, with nothing else changed.
 
 **The preset Maren is imagined.** Its giant has 3 Jupiter masses and stands 11° wide in the sky, 21 times as wide as our Moon. It gives 1.20 W/m² of the 1.23 W/m² that come from below, a 60-hour day, an eclipse of up to 1.8 hours, and a tide of about 19 meters. Its air stops the belts completely. For its giant, the moon is twice as heavy as theory expects of all moons together, so it is possible but not likely.
 
 **Its rock is molten two kilometers down,** if all the heat seeps up through solid rock (`planet/below.ts`: 1,300 K, 2.5 W/m/K). So one short well there gives about 250 kW, eight times as much as on Earth, and the landing names this as a reason. What follows from such a thin crust is not simulated. If lava carried all the heat instead, it would cover the moon with 7 to 8 mm a year. In flows about ten meters thick, that buries a given place with a chance of about 7% in a century. The more heat lava carries, the thicker and colder the crust between the vents gets, as on Io, so 2 km is the thinnest that it can be. The picture shows flows far from the town, and the rules never let one arrive.
+
+Colonies alive after 100 years, with the ordinary crew and cargo, before giants and the shelter against rays existed and with them. The runs ended before the rules for the ground, smog, and kites were added, so they need a new count.
+
+| World | Before | After | Same seeds |
+| --- | --- | --- | --- |
+| Mars | 25 of 37 (68%) | 26 of 37 (70%) | 5 ended differently |
+| Venus | 28 of 41 (68%) | 25 of 41 (61%) | 7 ended differently |
+| TRAPPIST-1e | 21 of 24 (88%) | 21 of 24 (88%) | None ended differently |
+| Starless planet | 12 of 24 (50%) | 10 of 24 (42%) | 2 ended differently |
+| Maren | – | 68 of 120 (57%) | 11 of 52 losses go back to a quake of the giant |
 
 The heat of TRAPPIST-1e is now split: 0.04 W/m² of its own, which is invented, and 0.12 from tides. The starless planet has a quarter of Earth's field, because a full one, now that latitude counts, would have cut its dose to a third and made it a safe place.
 
@@ -477,6 +506,15 @@ The table shows, for each planet, how many colonies survive, their size, their c
 [vaesen]: https://pmc.ncbi.nlm.nih.gov/articles/PMC3404092
 [waves]: https://geo.libretexts.org/Bookshelves/Oceanography/Introduction_to_Physical_Oceanography_(Stewart)
 [titan-waves]: https://news.mit.edu/2026/waves-hit-different-on-other-planets-0416
+[crater-depth]: https://ntrs.nasa.gov/citations/19780057837
+[crater-rim]: https://arxiv.org/pdf/2203.07476
+[crater-wide]: https://arxiv.org/pdf/1906.08826
+[crater-small]: https://experts.arizona.edu/en/publications/relative-depths-of-simple-craters-and-the-nature-of-the-lunar-reg-2/
+[crater-ejecta]: https://arxiv.org/pdf/1902.07746
+[crater-wear]: https://ui.adsabs.harvard.edu/abs/2014JGRE..119.2255F
+[crater-count]: https://arxiv.org/pdf/1902.07746
+[crater-least]: https://repository.arizona.edu/handle/10150/655706
+[crater-light]: https://authors.library.caltech.edu/35838
 [layers]: https://pmc.ncbi.nlm.nih.gov/articles/PMC11918532/
 [villages]: https://www.ncbi.nlm.nih.gov/pmc/articles/PMC7340493/
 [friend]: https://pmc.ncbi.nlm.nih.gov/articles/PMC6448887

@@ -1,10 +1,12 @@
 /**
- * How somebody walks through a door: up to it, a moment of waiting while it opens, in, and out
- * again after a while. Everything follows from the time alone, so any moment can be drawn again.
+ * How somebody walks from one place to another: out of a door, along a way, up to the next door, a
+ * moment of waiting while it opens, and in. Everything follows from the time alone, so any moment
+ * can be drawn again.
  */
 
-import { clamp, smoothstep } from '../core/math.ts';
-import { objectModel } from './objects/catalog.ts';
+import { clamp } from '../core/math.ts';
+import { objectModel, type ObjectKind } from './objects/catalog.ts';
+import type { Doorway } from './objects/manifest.ts';
 import type { Placement } from './settlement.ts';
 
 /** How long somebody takes to stop or to get going, in seconds. */
@@ -14,25 +16,54 @@ const HOLD_SECONDS = 0.6;
 /** How long somebody takes to turn around. */
 export const TURN_SECONDS = 1.6;
 
+/**
+ * Homes and greenhouses have a door that does not open yet. The lamp over it hangs this far in
+ * front of its threshold, in meters. People go in there without stopping.
+ */
+const LAMP_OUT = 1;
+const SHUT_DOORS: Partial<Record<ObjectKind, number>> = { house: 0, greenhouse: Math.PI / 2 };
+/** Floor of every building over the ground, in meters. */
+const FLOOR = 0.36;
+
+function doorOf({ kind, variant }: Placement): (Doorway & { seconds: number }) | null {
+  const { door, joints, lamps } = objectModel(kind, variant);
+  const motion = door && joints?.motions[door.motion];
+  if (motion) return { ...door, seconds: motion.seconds };
+  const heading = SHUT_DOORS[kind];
+  const lamp = lamps.at(-1);
+  if (heading === undefined || !lamp) return null;
+  const [x, , z] = lamp.at;
+  return {
+    motion: '',
+    at: [x - Math.sin(heading) * LAMP_OUT, FLOOR, z - Math.cos(heading) * LAMP_OUT],
+    heading,
+    floorMeters: 1.4,
+    outMeters: 2.6,
+    inMeters: 1,
+    seconds: 0,
+  };
+}
+
 /** The way through a door, from the ground in front of it to where nobody outside sees anyone. */
 export interface Passage {
   /** Row of the building. */
   row: number;
-  /** How long its door takes to open. */
+  /** How long its door takes to open. 0 where none opens. */
   openSeconds: number;
   /** x, y, and z of the ground in front, both ends of the floor, and the last place inside. */
   points: readonly (readonly [number, number, number])[];
+  /** Direction in which the door looks, as an angle around y. */
+  heading: number;
 }
 
-/** The way through the door of a building, or null if it has none that opens. */
+/** The way through the door of a building, or null if it has none. */
 export function passageOf(
   building: Placement,
   row: number,
   height: (x: number, z: number) => number,
 ): Passage | null {
-  const { door, joints } = objectModel(building.kind, building.variant);
-  const motion = door && joints?.motions[door.motion];
-  if (!motion) return null;
+  const door = doorOf(building);
+  if (!door) return null;
   const { scale, heading, y } = building;
   const [sin, cos] = [Math.sin(heading), Math.cos(heading)];
   const place = (out: number, floor: boolean): [number, number, number] => {
@@ -46,7 +77,8 @@ export function passageOf(
   };
   return {
     row,
-    openSeconds: motion.seconds,
+    openSeconds: door.seconds,
+    heading: heading + door.heading,
     points: [
       place(door.outMeters, false),
       place(door.floorMeters, true),
@@ -55,116 +87,110 @@ export function passageOf(
   };
 }
 
-/** Where people wait in front of a door, and where the path to it ends: x and z. */
-export function doorstepOf(building: Placement): readonly [x: number, z: number] | null {
-  const point = passageOf(building, 0, () => 0)?.points[0];
-  return point ? [point[0], point[2]] : null;
+/** Where people wait in front of a door, where the path to it ends, and which way the door looks. */
+export function doorstepOf(building: Placement): { x: number; z: number; heading: number } | null {
+  const passage = passageOf(building, 0, () => 0);
+  if (!passage) return null;
+  const [[x, , z]] = passage.points as [readonly [number, number, number]];
+  return { x, z, heading: passage.heading };
 }
 
-/**
- * One round of somebody who walks to their goal and home again. If the goal has a door, they go
- * in and stay for a while.
- */
-export interface Round {
-  /** Meters from home to the goal, or to the ground in front of its door. */
+/** One way from place to place, and the time that is spent there. */
+export interface Trip {
+  /** Meters from the last place inside to the ground in front of the door. 0 without a door. */
+  outMeters: number;
+  /** Meters over the ground. */
   wayMeters: number;
-  /** Meters from there to the last place inside. 0 without a door. */
+  /** Meters from the ground in front of the door to the last place inside. 0 without a door. */
   inMeters: number;
   speed: number;
-  openSeconds: number;
-  /** Time at the goal, with a closing and an opening door. */
+  /** Seconds in which each door opens. 0 for a door that does not. */
+  outOpens: number;
+  inOpens: number;
+  /** Whether they are walking already when it begins. Otherwise they turn first. */
+  moving: boolean;
+  /** Seconds that the last of a group is behind the first at a door. */
+  behind: number;
+  /** Seconds that they spend at the end. */
   staySeconds: number;
 }
 
-export interface RoundMoment {
-  /** Meters from home, along the way and through the door. */
+export interface TripMoment {
+  /** Meters from the start. */
   atMeters: number;
-  /** Meters that their feet have covered in this round. */
-  walkedMeters: number;
   /** 1 while they walk at their usual speed, and 0 while they stand. */
   pace: number;
-  /** 0 on the way there, 1 on the way home, and up to 2 while they turn around at home. */
-  turned: number;
-  /** Whether they are inside, behind a closed door. */
+  /** How far each door is open, from 0 to 1. */
+  outOpen: number;
+  inOpen: number;
+  /** Whether they have not come out yet, or are inside behind a closed door. */
   hidden: boolean;
-  /** How far the door is open, from 0 to 1. */
-  open: number;
 }
 
-/** Seconds from one standstill to the next. */
-const legSeconds = (meters: number, speed: number): number =>
-  meters > 0 ? meters / speed + PACE_SECONDS : 0;
+/** Seconds from one standstill, or from a walk, to the next standstill. */
+const legSeconds = (meters: number, speed: number, moving: boolean): number =>
+  meters > 0 ? meters / speed + (moving ? 0.5 : 1) * PACE_SECONDS : 0;
 
-/** How far somebody has come between two standstills, and their pace. */
-function onLeg(seconds: number, meters: number, speed: number): [gone: number, pace: number] {
-  const from = (t: number): number =>
+/** How far somebody has come on such a leg, and their pace. */
+function onLeg(
+  seconds: number,
+  meters: number,
+  speed: number,
+  moving: boolean,
+): [gone: number, pace: number] {
+  const gained = (t: number): number =>
     t < PACE_SECONDS ? (speed * t * t) / (2 * PACE_SECONDS) : speed * (t - PACE_SECONDS / 2);
-  const left = legSeconds(meters, speed) - seconds;
+  const left = legSeconds(meters, speed, moving) - seconds;
+  if (left <= 0) return [meters, 0];
   return [
-    seconds < left ? from(seconds) : meters - from(left),
-    clamp(Math.min(seconds, left) / PACE_SECONDS, 0, 1),
+    seconds < left && !moving ? gained(seconds) : meters - gained(left),
+    clamp((moving ? left : Math.min(seconds, left)) / PACE_SECONDS, 0, 1),
   ];
 }
 
-/** Seconds of a whole round. */
-export const roundSeconds = (round: Round): number => Math.max(...endsOf(round));
-
-/** When each part of a round ends: there, door open, inside, on the way home, home, turned. */
-function endsOf({ wayMeters, inMeters, speed, openSeconds, staySeconds }: Round): number[] {
-  let sum = 0;
-  return [
-    legSeconds(wayMeters, speed),
-    openSeconds,
-    legSeconds(inMeters, speed),
-    staySeconds,
-    legSeconds(inMeters + wayMeters, speed),
-    TURN_SECONDS,
-  ].map((seconds) => (sum += seconds));
+/** When each part of a way ends. */
+function partsOf(trip: Trip): Record<'off' | 'there' | 'opened' | 'in' | 'end', number> {
+  const { outMeters, wayMeters, inMeters, speed, outOpens, inOpens, moving, staySeconds } = trip;
+  const off = moving ? 0 : outMeters > 0 ? outOpens : TURN_SECONDS;
+  // Nobody stops in front of a door that does not open.
+  const stops = inMeters > 0 && inOpens > 0;
+  const there = off + legSeconds(outMeters + wayMeters + (stops ? 0 : inMeters), speed, moving);
+  const opened = there + (stops ? inOpens : 0);
+  const inside = opened + (stops ? legSeconds(inMeters, speed, false) : 0);
+  return { off, there, opened, in: inside, end: inside + staySeconds };
 }
 
-/** What somebody does in their round after some seconds. */
-export function momentOf(round: Round, seconds: number): RoundMoment {
-  const { wayMeters, inMeters, speed, openSeconds } = round;
-  const [there, opened, inside, off, home, end] = endsOf(round) as [
-    number,
-    number,
-    number,
-    number,
-    number,
-    number,
-  ];
-  const all = wayMeters + inMeters;
-  const opening = (from: number): number =>
-    openSeconds > 0 ? clamp((seconds - from) / openSeconds, 0, 1) : 0;
-  // It opens for whoever stands in front of it and closes behind them, both times.
-  const open =
-    seconds < off - openSeconds
-      ? opening(there) - opening(inside + HOLD_SECONDS)
-      : opening(off - openSeconds) -
-        opening(off + inMeters / speed + PACE_SECONDS / 2 + HOLD_SECONDS);
-  const base = { open, pace: 0, turned: 0, hidden: false };
-  if (seconds < there) {
-    const [gone, pace] = onLeg(seconds, wayMeters, speed);
-    return { ...base, atMeters: gone, walkedMeters: gone, pace };
+/** Seconds of a way, with the stay at its end. */
+export const tripSeconds = (trip: Trip): number => partsOf(trip).end;
+
+/** Where the first one of a group is after some seconds. */
+export function momentOf(trip: Trip, seconds: number): TripMoment {
+  const { outMeters, wayMeters, inMeters, speed, outOpens, inOpens, moving, behind } = trip;
+  const parts = partsOf(trip);
+  const stops = inMeters > 0 && inOpens > 0;
+  const all = outMeters + wayMeters + inMeters;
+  const move = (from: number, takes: number): number =>
+    takes > 0 ? clamp((seconds - from) / takes, 0, 1) : 0;
+  // A door opens for whoever stands in front of it, and closes behind the last one.
+  const outOpen =
+    outMeters > 0
+      ? move(0, outOpens) -
+        move(parts.off + outMeters / speed + PACE_SECONDS + behind + HOLD_SECONDS, outOpens)
+      : 0;
+  const inOpen = stops
+    ? move(parts.there, inOpens) - move(parts.in + behind + HOLD_SECONDS, inOpens)
+    : 0;
+  const base = { outOpen, inOpen, pace: 0, hidden: false };
+  if (seconds < parts.off) return { ...base, atMeters: 0, hidden: outMeters > 0 && outOpen <= 0 };
+  if (seconds < parts.there) {
+    const meters = outMeters + wayMeters + (stops ? 0 : inMeters);
+    const [gone, pace] = onLeg(seconds - parts.off, meters, speed, moving);
+    return { ...base, atMeters: gone, pace, hidden: outMeters > 0 && gone <= 0 };
   }
-  if (seconds < opened) return { ...base, atMeters: wayMeters, walkedMeters: wayMeters };
-  if (seconds < inside) {
-    const [gone, pace] = onLeg(seconds - opened, inMeters, speed);
-    return { ...base, atMeters: wayMeters + gone, walkedMeters: wayMeters + gone, pace };
+  if (seconds < parts.opened) return { ...base, atMeters: outMeters + wayMeters };
+  if (seconds < parts.in) {
+    const [gone, pace] = onLeg(seconds - parts.opened, inMeters, speed, false);
+    return { ...base, atMeters: outMeters + wayMeters + gone, pace };
   }
-  if (seconds < off) {
-    const turned = smoothstep(off - TURN_SECONDS, off, seconds);
-    const hidden = inMeters > 0 && open <= 0;
-    return { ...base, atMeters: all, walkedMeters: all, turned, hidden };
-  }
-  if (seconds < home) {
-    const [gone, pace] = onLeg(seconds - off, all, speed);
-    return { ...base, atMeters: all - gone, walkedMeters: all + gone, pace, turned: 1 };
-  }
-  return {
-    ...base,
-    atMeters: 0,
-    walkedMeters: 2 * all,
-    turned: 1 + smoothstep(home, end, seconds),
-  };
+  return { ...base, atMeters: all, hidden: inMeters > 0 && inOpen <= 0 };
 }

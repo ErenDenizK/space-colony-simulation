@@ -29,7 +29,7 @@ out float vLift;
 #endif
 out vec3 vPosition; // on the still sea and the open plain
 out vec3 vNormal;
-// Beside a thin triangle, plain ones would be drawn out far beyond their range.
+// Beyond the edge of a triangle, these would be read far out of their range.
 centroid out vec4 vGround;
 centroid out vec4 vCover;
 out float vSea;
@@ -51,7 +51,8 @@ void main() {
   }
 #endif
   // What stands or walks there has changed the ground. The light knows of it from the same map.
-  if (sea > 0.0) at.y += settledHeight(position.xz);
+  // Blocks lie on the finer mesh too, so they never sink with the coarse one.
+  if (sea > 0.0) at.y += cover.w > 0.5 ? settledLift(position.xz) : settledHeight(position.xz);
   gl_Position = projectionMatrix * modelViewMatrix * vec4(at, 1.0);
 }
 `;
@@ -540,10 +541,10 @@ void main() {
   // From orbit a wall is thinner than a pixel. Its light would break up into dashes.
   // Towers of cloud would look like a crust, so of a deck only the slow swells remain.
   n = normalize(mix(n, up, mix(0.5, 0.86, uCloudWorld) * smoothstep(9000.0, 34000.0, away)));
-  Craters craters = cratersAt(planet, turned(eye), turned(uStarDirection), turned(n), away / uPixelsPerRadian);
-  // Beside the town, a smooth map of the land hides the edges of the triangles.
-  // A fallen block is a body of its own and keeps its sides.
+  // A fallen block is a body of its own and keeps its sides. They say nothing about the land around it.
   bool block = vCover.w > 0.5;
+  Craters craters = cratersAt(planet, turned(eye), turned(uStarDirection), turned(block ? up : n), away / uPixelsPerRadian);
+  // Beside the town, a smooth map of the land hides the edges of the triangles.
   float near = uLayHalf > 0.0 && !block ? smoothstep(0.95, 0.7, max(abs(vPosition.x), abs(vPosition.z)) / uLayHalf) : 0.0;
   near *= 1.0 - craters.touched;
   if (near > 0.0) {
@@ -628,15 +629,15 @@ void main() {
 #endif
     foot = widthOf(away, eye, n);
     Land land = Land(0.0, 0.1, 1.0, vCover.z, 0.5, 0.5);
-    // The wall of a young crater shows rock, and blocks lie around it.
-    vec3 thrown = vec3(clamp(craters.rocky, 0.0, 1.0), craters.coarse, craters.fall);
+    // The wall of a young crater shows rock, and stones lie around it.
+    vec3 thrown = vec3(clamp(craters.rocky, 0.0, 1.0), craters.coarse, vCover.z);
     vec4 lies = vCover;
 #ifdef SEA
     lies.y *= unburied(coast);
 #endif
     vec3 even = n;
     if (block) cover.deep = 9.0;
-    else cover = coverAt(vPosition, planet, up, eye, lies, thrown, walls, altitude, foot, n, open, land);
+    else cover = coverAt(vPosition, planet, up, lies, thrown, walls, altitude, foot, n, open, land);
     color = coveredGround(vPosition, planet, altitude, dot(n, up), 0.0, bare, vGround.b, vGround.g, worn, n, open);
     if (!block) settle(settled, even, n, cover, land, color);
 #ifdef SEA
@@ -648,7 +649,7 @@ void main() {
     float smoothOpen = open;
     skin = skinOf(vPosition, up, snowAt(color), worn, color, n, open);
     // Only loose ground has this skin. Rock, blocks, and what the sea has washed have their own.
-    float own = block ? 1.0 : max(smoothstep(land.unsure, -land.unsure, cover.deep), land.stone);
+    float own = block ? 1.0 : smoothstep(land.unsure, -land.unsure, cover.deep);
 #ifdef SEA
     own = max(own, rinsed);
 #endif

@@ -269,6 +269,7 @@ export class Floor {
       generateMipmaps: true,
       anisotropy: 8,
     });
+    this.target.texture.name = 'ground';
     const uniforms = { ...shared, ...this.own };
     this.material = new RawShaderMaterial({
       glslVersion: GLSL3,

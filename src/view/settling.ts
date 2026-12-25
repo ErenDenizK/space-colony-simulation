@@ -39,7 +39,7 @@ export interface Doorstep {
   z: number;
   heading: number;
   radius: number;
-  /** From 0 to 1. */
+  /** How much people still use it, from 0 to 1. */
   used: number;
 }
 
@@ -99,9 +99,6 @@ const PASSING = new Set<ObjectKind>([
 /** What people heap soil against where no air protects them. */
 const SHIELDED = new Set<ObjectKind>(['house', 'reactor', 'clinic', 'school', 'battery-bank']);
 
-/** Middle of the door of a home and how far its steps reach, in meters from its own middle. */
-const HOME_DOOR = { right: 4.4, ahead: 4.9 };
-
 /** Things without a door that people still walk up to: how far they tread the ground, in meters. */
 const VISITED: Partial<Record<ObjectKind, number>> = {
   reactor: 5,
@@ -120,32 +117,35 @@ export function driftAfter(years: number, { windReach, loose }: Footing): number
 
 /** Where people step out of a thing or walk up to it, and how far around they tread the ground. */
 export function doorOf(p: Placement): Omit<Doorstep, 'used'> | null {
-  const { heading } = p;
-  const step = doorstepOf(p);
-  if (step) return { x: step[0], z: step[1], heading, radius: 5 };
   const visited = VISITED[p.kind];
-  if (p.kind !== 'house' && !visited) return null;
-  const { depth } = objectModel(p.kind, p.variant);
-  const { right, ahead } = p.kind === 'house' ? HOME_DOOR : { right: 0, ahead: 0.36 * depth + 1.2 };
-  const [sin, cos] = [Math.sin(heading), Math.cos(heading)];
+  const step = doorstepOf(p);
+  if (step) return { ...step, radius: visited ?? (p.kind === 'house' ? 3.2 : 5) };
+  if (!visited) return null;
+  const { heading, scale } = p;
+  const ahead = (0.36 * objectModel(p.kind, p.variant).depth + 1.2) * scale;
   return {
-    x: p.x + (cos * right + sin * ahead) * p.scale,
-    z: p.z + (cos * ahead - sin * right) * p.scale,
+    x: p.x + Math.sin(heading) * ahead,
+    z: p.z + Math.cos(heading) * ahead,
     heading,
-    radius: visited ?? 3.2,
+    radius: visited,
   };
 }
 
 /**
  * What many feet do to this ground: how deep they press a way into it, and how high its rim stands,
  * both in meters. One step goes in as deep as `sinkMillimeters`, and a way about three times that.
+ * Where wind moves the ground, it fills every hollow between two walks, so a trench with sharp
+ * edges lasts only in calm air.
  */
-export function treadOf({ sinkMillimeters, loose, holdsEdges }: Footing): {
-  depth: number;
-  rim: number;
-} {
-  const depth = clamp(0.004 + (3 * sinkMillimeters * loose) / 1_000, 0.004, 0.3);
-  return { depth, rim: depth * lerp(0.35, 0.7, holdsEdges) };
+export function treadOf(footing: Footing): { depth: number; rim: number } {
+  const { sinkMillimeters, loose, holdsEdges, snow } = footing;
+  const pressed = clamp(0.004 + (3 * sinkMillimeters * loose) / 1_000, 0.004, 0.3);
+  const filled = driftAfter(Infinity, footing);
+  return {
+    depth: pressed * lerp(1, 0.4, filled),
+    // Snow gives way below a foot, where soil has to move aside.
+    rim: pressed * lerp(0.35, 0.7, holdsEdges) * lerp(1, 0.4, snow) * lerp(1, 0.25, filled),
+  };
 }
 
 export function settlingOf(
@@ -169,7 +169,7 @@ export function settlingOf(
     isRough ||= measured === undefined;
     const door = doorOf(p);
     const used = 1 - smoothstep(0.02, 0.5, neglect);
-    if (door && used > 0) doorsteps.push({ ...door, used });
+    if (door) doorsteps.push({ ...door, used });
     const foot = measured === undefined ? guessedFoot(model) : measured;
     if (!foot || PASSING.has(p.kind)) return;
     if (!isStone && p.kind !== 'stone')
