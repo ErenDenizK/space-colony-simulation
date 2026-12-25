@@ -22,7 +22,7 @@ The sea was a flat color with a mirrored sky, and it looked matte from every hei
 
 - The heights of the waves are the planet's own, although the picture's planet is small. A swell looks as large beside a house as it would there.
 - What floats fits the drawn water within about 120 m of the eye. Farther away, its height is right, but the light on the waves around it no longer belongs to them.
-- On a software renderer, a planet without a sea costs the same as before, and a picture with a sea 5 to 26% more. Nothing but sea costs 75% more. Nobody has measured it on a graphics card yet.
+- On a software renderer, a planet without a sea costs the same as before, to the pixel and within the noise of the clock. A picture with a sea took up to a third more time, and one of nothing but sea up to three quarters more. Nobody has measured it on a graphics card yet.
 - Waves do not bend toward the shore, and do not wrap around headlands.
 - Water near the settlement moves, so the page keeps drawing there. It stands still for visitors who ask for less motion, and from high above.
 - Waves do not touch the simulation yet. `RULES_VERSION` stays.
