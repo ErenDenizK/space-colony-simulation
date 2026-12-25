@@ -4,6 +4,17 @@ Surprises worth remembering, newest first. The [guide](guide.md#learning-as-we-g
 
 An entry is a few lines: what happened, why, and what it cost or saved. Name the model and effort when they mattered.
 
+## 2026-12-25: Batch 2, depth
+
+- **Six reviewers with one side each found what one reviewer with all sides had not.** Science, life, experiment, picture, experience, and speed (Opus 5.6, high) each got the running page, a place to build prototypes, and one question: what is missing? They came back with measurements instead of wishes: 8 of 12 towns in the same brown, 20 words a second where a person reads 4, and 3 of 72 large towns that ever ended. Ranking took an hour. Every item could be defended with a number.
+- **A clean-up looked like a mistake.** The picture before and after splitting the stage into towns differed in 8,568 pixels. The old copy had a simplifier for shapes installed that was two versions older, so its houses had other triangles. Before searching the new code, compare what both runs were built from.
+- **Two copies of the project fought over one cache.** Each threw away the finished objects that the other needed, so every start made about 40 objects again, on all four cores, for a minute or two. It looked like a slow machine for more than an hour. A shared cache must only forget what is old. Give each copy its own packages folder.
+- **The console had said it again.** One line about a texture of the wrong kind meant that the second town had lost the shadows of its lamp. The shader for the shadow maps read a map that nobody had given to it. With one town, chance had put something harmless into that slot.
+- **A storm was pink.** The first dust storm was right in its numbers and looked like strawberry milk. Three things were missing, all of them physics: dust that has been lifted is coarser and swallows more blue, a storm carries it higher, and an eye does not fully adapt to a dark day. A color that looks wrong is often a cause that is missing.
+- **Lives found a fault that charts had not.** The page can now tell one life from first to last. The first one read: a partner dies of hunger, days later there is a new partner, who dies of hunger too. The rule for couples knew nothing of grief or famine. Read the record as somebody's life, not as a table.
+- **One pair of futures says little.** In 3 of 20 trials the pair in the picture said the opposite of twenty others. The page now shows both: the pair, because it can be watched, and twenty lucks, because they can be believed.
+- **Saving a file stopped a recording, again.** The remedy is a script now and not another sentence: every recording runs from a frozen copy.
+
 ## 2026-12-25: Batch 1, the working foundation
 
 - **Nobody had drawn the extremes.** Six reviewers had pushed the rules to their limits, and none the picture. Sixteen edited worlds on one sheet take about two minutes and showed two faults at once: clouds like torn paper under a closed sky, and a halo that let one town light half a planet. `tools/extremes.ts` now lists them, for every change of light or air.
