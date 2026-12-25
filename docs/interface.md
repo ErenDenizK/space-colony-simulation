@@ -11,6 +11,9 @@ His words, translated. The Turkish stands behind those that must not get lost.
 - "More like frosted glass than glass." ("camdan daha çok hani buzlu cam gibi") "It should be able to show, to a degree, what is behind it." But: "I don't want to put glass everywhere."
 - "All clicks should come with wonderful transitions." ("tüm tıklayışlar harika animasyon geçişleriyle olmalı")
 - The bar: "something that feels as cared for as the simulation itself". Nothing that looks like a usual piece of CSS.
+- "Because we design it for the computer, there is no need for very large keys. Let it be small, minimal, plain. It should neither tire the eye nor occupy the screen." ("Ne göz yorsun, ne işgal etsin.") The computer comes first. The phone waits, and nothing may break there.
+- Transitions "spotless, flowing like oil, and fun to use" ("tertemiz, yağ gibi aksın, kullanması eğlenceli olsun").
+- Two modes will come. This one is for an observer: watch, step in, try, and see what came of it. A mode with goals follows later. Nothing is built for it now, and nothing may stand in its way.
 - The interface does not change with the planet, because there are endless planets.
 
 ## The idea
