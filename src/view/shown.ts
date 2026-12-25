@@ -39,6 +39,7 @@ import {
   treadOf,
   type Pad,
 } from './settling.ts';
+import { shipHeightOn, touchdownsOf } from './pad.ts';
 import { SignRecord, outdoorsOn } from './signs.ts';
 import { directionFromSite, type Terrain } from './terrain.ts';
 import type { TargetWindow, Town } from './town.ts';
@@ -72,10 +73,6 @@ const STORY = 10;
 const STORY_DAYS = 500;
 /** Share of the ground under frost below which nobody would see where it is gone. */
 const LEAST_FROST = 0.02;
-/** Days that a ship stands on its pad, days that it takes to come down or leave, and how high it goes. */
-const SHIP_STAY = 420;
-const SHIP_DAYS = 25;
-const SHIP_TOP = 2600;
 
 /** Days after which the ground around things is shaped anew. */
 const SETTLING_DAYS = 90;
@@ -153,8 +150,7 @@ export class ShownColony {
   private readonly signs: SignRecord;
   /** Null where no air lies frozen on the ground. */
   private readonly warmth: WarmthRecord | null;
-  /** Days on which a ship came down. */
-  private readonly landings: number[];
+  private readonly touchdowns: readonly number[];
   private readonly stones: readonly Stone[];
   private readonly errands: ErrandRecord;
   private readonly traffic: Traffic;
@@ -269,23 +265,11 @@ export class ShownColony {
       world.look.cloudWorld || world.look.ground.frost < LEAST_FROST || facts.frostBar <= 0
         ? null
         : new WarmthRecord(state, facts, this.plan.placements, this.neglect, this.signs);
-    this.landings = [
-      0,
-      ...state.log.filter((event) => event.kind === 'ship-arrived').map((event) => event.day),
-    ];
+    this.touchdowns = touchdownsOf(state);
   }
 
-  /**
-   * Height of the ship above its pad, or null while there is none. A ship stays until
-   * its way home opens, and the last one leaves an empty pad.
-   */
   private shipHeight(): number | null {
-    const landed = this.landings.findLast((day) => day <= this.day + SHIP_DAYS);
-    if (landed === undefined) return null;
-    const since = this.day - landed;
-    if (since > SHIP_STAY + SHIP_DAYS) return null;
-    const away = Math.max(0, -since, since - SHIP_STAY) / SHIP_DAYS;
-    return away * away * SHIP_TOP;
+    return shipHeightOn(this.touchdowns, this.day);
   }
 
   private growthOf(placement: Placement): number {
