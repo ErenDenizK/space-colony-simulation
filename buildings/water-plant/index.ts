@@ -4,6 +4,7 @@ import { PALETTE, shade } from '../../objects/src/kit/palette';
 import { PartBin } from '../../objects/src/kit/shapes';
 import { dress } from '../hall-parts/dress';
 import { crateSolid } from '../hall-parts/trim';
+import { withMotions } from '../motion';
 import { addCare, addTap } from './care';
 import { CLEAN, DIRTY, DOOR, SIGHT, Wrap } from './form';
 import { addMelter, MELT_LAMP } from './melter';
@@ -86,6 +87,7 @@ export const definition: ObjectDefinition = {
 
     const glow = lit * (1 + 2 * nightness);
     const root = dress(parts, context, {
+      leaf: door.leaf,
       dust,
       wear,
       rooms: {
@@ -118,6 +120,6 @@ export const definition: ObjectDefinition = {
         sizeMeters: 0.25,
       },
     ];
-    return { root, lamps };
+    return withMotions({ root, lamps }, { door: door.leaf.motion });
   },
 };

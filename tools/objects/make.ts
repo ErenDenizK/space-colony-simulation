@@ -157,7 +157,7 @@ async function findOrMake(): Promise<Objects> {
     if (missing.length > 0) {
       console.log(`Making ${missing.length} objects. This happens once after a change to them.`);
       const start = Date.now();
-      await carryOut(missing, worker, ({ entry, files }, { name }) => {
+      await carryOut(missing, worker, ({ entry, files, notes = [] }, { name }) => {
         const draft = path.join(CACHE, `draft-${name}`);
         rmSync(draft, { recursive: true, force: true });
         mkdirSync(draft);
@@ -165,6 +165,7 @@ async function findOrMake(): Promise<Objects> {
         writeFileSync(path.join(draft, 'entry.json'), JSON.stringify(entry));
         renameSync(draft, path.join(CACHE, name));
         console.log(`  ${entry.id}, ${Math.round((Date.now() - start) / 1000)} s`);
+        for (const note of notes) console.log(`    ${note}`);
       });
     }
     const names = new Set(orders.map(({ name }) => name));

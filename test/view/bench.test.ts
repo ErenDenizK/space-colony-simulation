@@ -6,11 +6,12 @@ import { DAYS_PER_YEAR } from '../../src/core/colony/types.ts';
 import { createExperiment } from '../../src/core/experiment.ts';
 import { findPreset } from '../../src/core/planet/presets.ts';
 import { benchOn, feelLikeSitting, isEvening, pennantAt, sittersOn } from '../../src/view/bench.ts';
+import { objectModel } from '../../src/view/objects/catalog.ts';
 import { chooseLookout, standOn } from '../../src/view/lookout.ts';
 
 const TOWN = [-60, 0, 60].map((x) => ({ x, y: 0, z: 0, radius: 9, home: true }));
 const lookout = chooseLookout(TOWN, 0, null, () => ({ y: 0, firm: true }))!;
-const calm = { sitters: [], pennant: 8, wind: 0 };
+const calm = { sitters: [], pennant: { variant: 1 as const }, wind: 0 };
 
 describe('the bench', () => {
   it('stands in sight of the eye, once the heap is large enough', () => {
@@ -54,15 +55,15 @@ describe('the bench', () => {
 
 describe('the pennant', () => {
   it('flies only when the wind can lift the cloth', () => {
-    const moments = (airDensity: number, windMetersPerSecond: number, gravity: number): number =>
-      new Set(
-        Array.from({ length: 60 }, (_, i) =>
-          pennantAt({ airDensity, windMetersPerSecond }, gravity, i * 0.1),
-        ),
-      ).size;
+    const flies = (airDensity: number, windMetersPerSecond: number, gravity: number): boolean => {
+      const { variant, motion } = pennantAt({ airDensity, windMetersPerSecond }, gravity, 3);
+      const known = objectModel('pennant', variant).joints?.motions ?? {};
+      if (motion) expect(known).toHaveProperty((motion as { name: string }).name);
+      return motion !== undefined;
+    };
     // A breeze on Earth lifts it. On Mars that takes a wind of about 7 meters per second.
-    expect(moments(1.2, 4, 9.8)).toBe(8);
-    expect(moments(0.02, 4, 3.7)).toBe(1);
-    expect(moments(0.02, 9, 3.7)).toBe(8);
+    expect(flies(1.2, 4, 9.8)).toBe(true);
+    expect(flies(0.02, 4, 3.7)).toBe(false);
+    expect(flies(0.02, 9, 3.7)).toBe(true);
   });
 });

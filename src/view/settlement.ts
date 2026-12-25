@@ -14,6 +14,7 @@ import { layStones, type Remembered } from './graves.ts';
 import { chooseLookout, heapAt, type Lookout } from './lookout.ts';
 import type { Pattern } from './look.ts';
 import { objectModel, type ObjectKind } from './objects/catalog.ts';
+import type { Movement } from './objects/motions.ts';
 import { planPaths, type WornPath } from './paths.ts';
 
 export interface Placement {
@@ -28,6 +29,8 @@ export interface Placement {
   /** Turn around its own forward axis, in radians. */
   roll?: number;
   scale: number;
+  /** How it moves now. Without one, it stands as it was designed. See `docs/objects.md`. */
+  motion?: Movement;
   /** Day on which a new structure takes the place of this fallen one. */
   until?: number;
   /** Day on which scenery appears. Without one, it has always been there. */

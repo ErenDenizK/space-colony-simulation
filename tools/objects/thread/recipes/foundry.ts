@@ -1,10 +1,10 @@
 /** Where ore becomes metal: the strongest light among the works. */
 
-import { FRONT, MOUTH } from '../../../../buildings/foundry/form';
+import { DOOR, FRONT, MOUTH } from '../../../../buildings/foundry/form';
 import { LAMPS } from '../../../../buildings/foundry/hearth';
 import { definition } from '../../../../buildings/foundry/index';
 import type { ColonyObject } from '../../../../objects/src/contract';
-import { pointOf, type Description, type Recipe } from '../recipe.ts';
+import { doorway, pointOf, type Description, type Recipe } from '../recipe.ts';
 
 /** Next to an ordinary warm lamp, molten metal is far redder, and brighter. */
 const FIRE = [2.7, 1.12, 0.27] as const;
@@ -33,6 +33,7 @@ function describe({ lamps = [] }: ColonyObject): Description {
     rooms: { room: 0, porch: 0 },
     shining: { melt: 0, hot: 0, ember: 0, glow: 0 },
     outside: { room: 0, lamps: [0, 1] },
+    door: doorway(DOOR),
   };
 }
 

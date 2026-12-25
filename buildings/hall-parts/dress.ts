@@ -2,6 +2,7 @@ import { type Color, DoubleSide, Group, type Material, Mesh, Vector3 } from 'thr
 import type { BuildContext } from '../../objects/src/contract';
 import type { PartBin } from '../../objects/src/kit/shapes';
 import { contactMesh } from '../../objects/src/kit/soft-parts';
+import type { Leaf } from './door';
 
 /** A group of parts that lamps light from inside. */
 export interface Room {
@@ -21,19 +22,22 @@ export interface Dressing {
   rooms: Readonly<Record<string, Room>>;
   /** Groups that shine, with their color and brightness. */
   glows: Readonly<Record<string, readonly [color: Color, brightness: number]>>;
+  /** The door, which turns on its own but is made like the rest. */
+  leaf?: Leaf;
 }
 
 /** Turns collected parts into a few meshes, each with the material that its name asks for. */
 export function dress(
   parts: PartBin,
   { surfaces, footing }: BuildContext,
-  { dust, wear, rooms, glows }: Dressing,
+  { dust, wear, rooms, glows, leaf }: Dressing,
 ): Group {
   const root = new Group();
   const base = { vertexColors: true, color: 0xffffff, side: DoubleSide } as const;
   const used = new Set(Object.keys(parts.count()));
   const add = (group: string, material: Material, shadows = true): void => {
     if (used.delete(group)) root.add(parts.mesh(group, material, shadows));
+    leaf?.dress(group, material, shadows);
   };
   add(
     'canvas',
@@ -79,6 +83,7 @@ export function dress(
   if (used.delete('contact')) root.add(contactMesh(parts));
   add('glass', surfaces.createGlass({ dust: 0.3 * dust }), false);
   if (used.size > 0) throw new Error(`No material for ${[...used].join(', ')}`);
+  if (leaf) root.add(leaf.hinge);
   return root;
 }
 

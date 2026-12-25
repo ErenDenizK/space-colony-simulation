@@ -1,18 +1,15 @@
-/** A streamer in the wind. Eight moments of one wave make it fly, and one hangs without wind. */
+/** A streamer that flies in the wind, and one that hangs without it. */
 
-import { definition, MOMENTS } from '../../../../buildings/pennant/index';
+import { definition } from '../../../../buildings/pennant/index';
 import type { Recipe } from '../recipe.ts';
 
-const make = (id: string, lift: number, moment: number): Recipe => ({
+const make = (id: string, lift: number): Recipe => ({
   id,
   definition,
   seed: 1,
-  values: { lift, moment, wear: 0.4, dust: 0.3 },
+  values: { lift, moment: 0, wear: 0.4, dust: 0.3 },
   footing: 'soil',
   describe: () => ({ lamps: [] }),
 });
 
-export const recipes: Recipe[] = [
-  ...Array.from({ length: MOMENTS }, (_, moment) => make(`pennant-${moment}`, 0.75, moment)),
-  make('pennant-calm', 0, 0),
-];
+export const recipes: Recipe[] = [make('pennant', 0.75), make('pennant-calm', 0)];

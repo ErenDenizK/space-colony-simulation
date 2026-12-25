@@ -1,10 +1,10 @@
 /** The cleanest house of the town, with one long window. */
 
 import { LAMPS } from '../../../../buildings/electronics-works/clean-room';
-import { SLIT } from '../../../../buildings/electronics-works/form';
+import { DOOR, SLIT } from '../../../../buildings/electronics-works/form';
 import { definition } from '../../../../buildings/electronics-works/index';
 import type { ColonyObject } from '../../../../objects/src/contract';
-import { pointOf, type Description, type Recipe } from '../recipe.ts';
+import { doorway, pointOf, type Description, type Recipe } from '../recipe.ts';
 
 /**
  * Small parts have to be told apart by their color, so the light is a true white. The scene
@@ -34,6 +34,7 @@ const describe = (staffed: boolean) => ({ lamps = [] }: ColonyObject): Descripti
     rooms: { room: 0, porch: 0, ...(staffed ? { people: 0 } : {}) },
     shining: { shine: 0, cyan: 0, ember: 0, glow: 0 },
     outside: { room: 0, lamps: lamps.map((_, i) => i) },
+    door: doorway(DOOR),
   };
 };
 

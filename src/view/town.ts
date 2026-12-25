@@ -44,6 +44,7 @@ import { Copies, type Copy, type ModelMaterials } from './copies.ts';
 import type { Rgb } from './look.ts';
 import { objectModel, type ObjectKind } from './objects/catalog.ts';
 import { MAX_LAMPS, type ObjectModel, type Opening } from './objects/model.ts';
+import type { Movement } from './objects/motions.ts';
 import type { WornPath } from './paths.ts';
 import type { Placement } from './settlement.ts';
 import { SEA_LAMPS } from './shaders/sea.ts';
@@ -135,6 +136,10 @@ export class Town {
   private placements: readonly Placement[] = [];
   private grown: number[] = [];
   private worn: number[] = [];
+  /** How buildings move, by their row. */
+  private acts: ReadonlyMap<number, Movement> = new Map();
+  /** The number of each row among the copies. */
+  private copyOf = new Map<number, number>();
   /** Distance of the farthest building from the middle, in meters. */
   private town = 0;
   /** Half the width of the settlement, in meters. */
@@ -300,26 +305,44 @@ export class Town {
   /** Hands every copy to the graphics card. */
   private arrangeCopies(): void {
     this.copiesStale = false;
+    this.copyOf.clear();
     const turn = new Quaternion();
-    const copies = this.placements.flatMap((p, row): Copy[] => {
+    const copies: Copy[] = [];
+    this.placements.forEach((p, row) => {
       // The heap grows every day, so it comes with what moves.
-      if (this.grown[row]! <= 0 || p.kind === 'spoil-heap') return [];
+      if (this.grown[row]! <= 0 || p.kind === 'spoil-heap') return;
       const grown = clamp(this.grown[row]!, 0.02, 1);
       const random = new RandomStream('tone', p.structure ?? row);
-      return [
-        {
-          model: objectModel(p.kind, p.variant),
-          matrix: new Matrix4().compose(
-            new Vector3(p.x, p.y, p.z),
-            turn.setFromEuler(new Euler(0, p.heading, p.roll ?? 0, 'YXZ')),
-            new Vector3(p.scale, p.scale * grown, p.scale),
-          ),
-          state: [row, this.worn[row]!, random.uniform(), p.dyes ?? random.between(0.9, 1.06)],
-          scale: p.scale,
-        },
-      ];
+      this.copyOf.set(row, copies.length);
+      copies.push({
+        model: objectModel(p.kind, p.variant),
+        matrix: new Matrix4().compose(
+          new Vector3(p.x, p.y, p.z),
+          turn.setFromEuler(new Euler(0, p.heading, p.roll ?? 0, 'YXZ')),
+          new Vector3(p.scale, p.scale * grown, p.scale),
+        ),
+        state: [row, this.worn[row]!, random.uniform(), p.dyes ?? random.between(0.9, 1.06)],
+        scale: p.scale,
+        motion: this.acts.get(row) ?? p.motion,
+      });
     });
     this.copies.set(copies);
+  }
+
+  /**
+   * Lets what stands in the settlement move: doors, rotors, people in their rooms. Rows are those
+   * of `setSettlement`. What is left out stands still again. Cheap enough for every frame.
+   */
+  act(acts: ReadonlyMap<number, Movement>, shadows = true): void {
+    const before = this.acts;
+    this.acts = acts;
+    if (this.copiesStale) return;
+    for (const row of new Set([...before.keys(), ...acts.keys()])) {
+      const number = this.copyOf.get(row);
+      if (number !== undefined)
+        this.copies.move(number, acts.get(row) ?? this.placements[row]!.motion);
+    }
+    if (shadows && before.size + acts.size > 0 && this.star.y > 0) this.nearShadowsStale = true;
   }
 
   /** See `Copies.chooseCasters`. */
@@ -331,20 +354,17 @@ export class Town {
   /** Places what moves outside. Cheap enough for every frame, except for the shadows. */
   setTraffic(placements: readonly Placement[], shadows = true): void {
     const upright = new Vector3(0, 1, 0);
-    const ahead = new Vector3(0, 0, 1);
     const turn = new Quaternion();
-    const roll = new Quaternion();
     const copies = placements.map((p): Copy => ({
       model: objectModel(p.kind, p.variant),
       matrix: new Matrix4().compose(
         new Vector3(p.x, p.y, p.z),
-        turn
-          .setFromAxisAngle(upright, p.heading)
-          .multiply(roll.setFromAxisAngle(ahead, p.roll ?? 0)),
+        turn.setFromAxisAngle(upright, p.heading),
         new Vector3().setScalar(p.scale),
       ),
       state: [this.placements.length + (p.dark ? 1 : 0), p.neglect ?? 0, 0.5, p.dug ? 2 : 1],
       scale: p.scale,
+      motion: p.motion,
     }));
     this.traffic.set(copies);
     if (shadows && this.star.y > 0) this.nearShadowsStale = true;

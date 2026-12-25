@@ -3,6 +3,7 @@ import type { Lamp, ObjectDefinition } from '../../objects/src/contract';
 import { PartBin } from '../../objects/src/kit/shapes';
 import { dress } from '../hall-parts/dress';
 import { entrance } from '../hall-parts/entrance';
+import { withMotions } from '../motion';
 import { addClassroom, ROOM_LAMP } from './classroom';
 import { DOOR, SHOW } from './form';
 import { addGround } from './ground';
@@ -64,6 +65,7 @@ export const definition: ObjectDefinition = {
 
     const glow = lit * (1.5 + 3 * nightness);
     const root = dress(parts, context, {
+      leaf: door.leaf,
       dust,
       wear,
       rooms: {
@@ -114,6 +116,6 @@ export const definition: ObjectDefinition = {
         sizeMeters: 0.6,
       },
     ];
-    return { root, lamps };
+    return withMotions({ root, lamps }, { door: door.leaf.motion });
   },
 };

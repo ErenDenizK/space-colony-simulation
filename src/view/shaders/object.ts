@@ -6,6 +6,7 @@ import { BAR_MOST, SOILED_MOST, SPILL_MOST } from '../objects/corners.ts';
 import { FINISH } from '../objects/model.ts';
 import { DYE_STEP, DYES } from '../objects/people.ts';
 import { AIR, LAY, LIGHT } from './air.ts';
+import { MOTION } from './motion.ts';
 import { NEAR_AIR, RAY } from './passes.ts';
 import { GROUND } from './terrain.ts';
 
@@ -117,13 +118,16 @@ uniform float uPixelsPerRadian;
 uniform vec3 uLens;
 ${WEAR}
 ${LAY}
+${MOTION}
 #ifdef HOSTED
 ${DYE}
 #endif
 void main() {
   vec2 wear = wearOf(state.y);
-  vec3 at = position;
+  vec3 here = position;
   vec3 n = unit(normal.xyz);
+  moved(here, n);
+  vec3 at = here;
   int finish = int(paint.a * 255.0 + 0.5);
   float room = floor(trait.y * 255.0 + 0.5);
   float bar = trait.w * trait.w * ${BAR_MOST};
@@ -132,16 +136,16 @@ void main() {
     at = vec3(0.0);
   } else if (finish == 1) {
     // Wind heaps soil higher against walls that nobody clears.
-    float lee = 0.5 + 0.5 * sin(position.x * 0.45 + position.z * 0.6 + state.z * 40.0);
+    float lee = 0.5 + 0.5 * sin(here.x * 0.45 + here.z * 0.6 + state.z * 40.0);
     float heap = 1.0 + wear.x * (0.1 + 0.25 * lee);
     at.y *= heap;
     n.y /= heap;
   } else if (wear.y > 0.0) {
     vec3 a = normalize(cross(n, abs(n.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0)));
     vec3 b = cross(n, a);
-    at = slumped(position, wear.y, state.z);
-    vec3 alongA = slumped(position + a * 0.05, wear.y, state.z) - at;
-    vec3 alongB = slumped(position + b * 0.05, wear.y, state.z) - at;
+    at = slumped(here, wear.y, state.z);
+    vec3 alongA = slumped(here + a * 0.05, wear.y, state.z) - at;
+    vec3 alongB = slumped(here + b * 0.05, wear.y, state.z) - at;
     n = normalize(cross(alongA, alongB));
   }
 #ifdef BAR
@@ -534,10 +538,14 @@ uniform float uCloudWorld;
 int finishOf() { return int(paint.a * 255.0 + 0.5); }
 ${WEAR}
 ${LAY}
+${MOTION}
 void main() {
   // Heaped soil keeps its first height here. Its shadow hardly differs.
   float wreck = finishOf() == 1 ? 0.0 : wearOf(state.y).y;
-  vec3 at = finishOf() == 1 && uCloudWorld > 0.5 ? vec3(0.0) : slumped(position, wreck, state.z);
+  vec3 here = position;
+  vec3 n = vec3(0.0, 1.0, 0.0);
+  moved(here, n);
+  vec3 at = finishOf() == 1 && uCloudWorld > 0.5 ? vec3(0.0) : slumped(here, wreck, state.z);
   vec4 world = instanceMatrix * vec4(at, 1.0);
   float lies = instanceMatrix[3].y;
   if (finishOf() == 1) world.y += layAt(world.xz, lies) - layAt(instanceMatrix[3].xz, lies);

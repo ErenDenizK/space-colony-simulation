@@ -131,7 +131,9 @@ Between orbit and the window there is one place to stand: the heap of soil that 
 ### Wear, wind, and focus
 
 - `neglect.ts` counts how long nobody has looked after a building. Its number reaches the shader of objects, which turns it into dust, rust, missing panels, and at last a wreck.
-- `rotors.ts` turns the blades of a turbine as fast as the wind and its state allow. A shader moves the blades. No object is loaded twice for it.
+- `rotors.ts` turns the blades of a turbine as fast as the wind and its state allow.
+- `doors.ts` lets people go into the halls: the door opens for whoever stands in front of it, and closes behind them.
+- `objects/motions.ts` keeps the motions of all objects in one texture, and `shaders/motion.ts` plays them. The first rows of that texture are written anew in every frame, for bodies that are posed one by one. See "Objects that move" in [objects.md](objects.md).
 - The picture has the focus of a real lens. It is wide open by night and narrow by day, so near things blur against the town only when the light is low. `Stage` reads the distance from the pose of the eye and leaves the pass out where nothing would blur.
 
 ### Limits of a graphics card

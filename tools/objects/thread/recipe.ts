@@ -7,7 +7,8 @@ import type {
   ParameterValues,
 } from '../../../objects/src/contract';
 import type { Vector3 } from 'three';
-import type { ObjectLamp, Opening, Point, Stand } from '../../../src/view/objects/manifest.ts';
+import type { Motion } from '../../../buildings/motion';
+import type { Doorway, ObjectLamp, Opening, Point, Stand } from '../../../src/view/objects/manifest.ts';
 import type { Finish } from '../../../src/view/objects/model.ts';
 
 export interface Description {
@@ -25,6 +26,8 @@ export interface Description {
   skip?: string[];
   /** Lamps of the design that shine on the outside, and the room that they belong to. */
   outside?: { room: number; lamps: number[] };
+  /** Where people walk in and out, if the design can open there. */
+  door?: Doorway;
 }
 
 export interface Recipe {
@@ -39,8 +42,20 @@ export interface Recipe {
   turns?: number;
   /** Seconds that the design has been moving for. */
   moment?: number;
+  /** Motions of a design that has none of its own in `motions`. */
+  motions?: (built: ColonyObject, recipe: Recipe) => Record<string, Motion>;
   /** Tells what is where, in the space of the design. */
   describe: (built: ColonyObject, recipe: Recipe) => Description;
 }
 
 export const pointOf = ({ x, y, z }: Vector3): Point => [x, y, z];
+
+/** The door of an entrance from `buildings/hall-parts/entrance.ts`, which faces +z. */
+export const doorway = ({ x, front, floor = 0.36 }: { x: number; front: number; floor?: number }): Doorway => ({
+  motion: 'door',
+  at: [x, floor, front - 0.56],
+  heading: 0,
+  floorMeters: 1.4,
+  outMeters: 2.5,
+  inMeters: 1.35,
+});
