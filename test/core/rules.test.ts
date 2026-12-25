@@ -14,6 +14,7 @@ import {
 } from '../../src/core/colony/colony.ts';
 import { foundColony, runColony, stepColony } from '../../src/core/colony/engine.ts';
 import { traceCauses, writeReport } from '../../src/core/colony/report.ts';
+import { environmentSystem } from '../../src/core/colony/systems/environment.ts';
 import { farmSystem } from '../../src/core/colony/systems/farm.ts';
 import { healthSystem } from '../../src/core/colony/systems/health.ts';
 import { laborSystem } from '../../src/core/colony/systems/labor.ts';
@@ -122,6 +123,56 @@ describe('a council without ships', () => {
     context.state.power.industry = 0.2;
     expect(calm).toBeGreaterThan(0);
     expect(urgency()).toBeGreaterThan(calm * 1.5);
+  });
+});
+
+describe('a water main', () => {
+  /** Cuts the power to life support and runs the weather until something happens. */
+  function freeze(id: string, steps = 400): ReturnType<typeof landed> {
+    const context = landed(id, 1, { crew: 40 });
+    context.state.power.lifeSupport = 0;
+    context.state.stocks.water = 40_000;
+    for (let step = 0; step < steps; step += 1) {
+      context.state.clock.step += 1;
+      context.state.clock.day += STEP_DAYS;
+      context.state.power.lifeSupport = 0;
+      context.state.stocks.water = Math.max(20_000, context.state.stocks.water);
+      environmentSystem.step(context);
+    }
+    return context;
+  }
+
+  it('freezes and bursts where the ground is below freezing and the pump stands still', () => {
+    const { state } = freeze('mars');
+    const bursts = state.log.filter((event) => event.text.includes('freezes and bursts'));
+    expect(bursts.length).toBeGreaterThan(0);
+    const [first] = bursts;
+    // It names the cold, and the plant it belongs to is broken.
+    expect(first!.causes.some((cause) => 'fact' in cause && cause.fact.includes('below freezing')));
+    const [id] = first!.structures;
+    expect(state.structures[id!]?.kind).toBe('water-plant');
+    expect(state.structures[id!]?.status).toBe('broken');
+    // The water that ran out is booked, like every other kilogram.
+    expect(state.flows['water lost through a burst main']?.water).toBeLessThan(0);
+  });
+
+  it('is dug in below the frost after the second burst, and bursts less often then', () => {
+    const { state } = freeze('starless');
+    const buried = state.log.find((event) => event.text.includes('dug in below the frost'));
+    expect(buried).toBeDefined();
+    const before = state.log.filter(
+      (event) => event.text.includes('freezes and bursts') && event.day <= buried!.day,
+    ).length;
+    const after = state.log.filter(
+      (event) => event.text.includes('freezes and bursts') && event.day > buried!.day,
+    ).length;
+    expect(before).toBe(2);
+    expect(after).toBeLessThan(before * 2);
+  });
+
+  it('never bursts above a planet, where the water stays inside', () => {
+    const { state } = freeze('venus');
+    expect(state.log.some((event) => event.text.includes('freezes and bursts'))).toBe(false);
   });
 });
 

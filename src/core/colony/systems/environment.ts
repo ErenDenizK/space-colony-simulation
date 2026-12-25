@@ -11,16 +11,22 @@ import {
   isSpared,
   living,
   luck,
+  move,
+  outsideKelvin,
   record,
   recordDeaths,
+  standing,
   structureName,
+  structuresOf,
 } from '../colony.ts';
-import { breakStructure, ruinStructure } from '../trouble.ts';
+import { breakStructure, ruinStructure, safetyFromKnowledge } from '../trouble.ts';
+import { powerCauses } from './power.ts';
 import {
   DAYS_PER_YEAR,
   STEP_DAYS,
   type ColonyContext,
   type ColonySystem,
+  type EventCause,
   type Person,
   type StructureKind,
 } from '../types.ts';
@@ -321,6 +327,86 @@ function runImpacts(context: ColonyContext): void {
   }
 }
 
+/**
+ * A water main freezes and bursts.
+ *
+ * The pipe from the plant to the tanks runs outside, under a bank of soil, where the ground
+ * is below freezing on most worlds. Moving water does not freeze: a pipe freezes when the pump
+ * stops or when the trace heating goes cold with the rest of life support. Water swells by
+ * about 9% as it turns to ice, and no pipe holds against that, so the burst comes with the thaw.
+ * The rate and the losses are invented; the cause is not.
+ */
+function runFrozenMains(context: ColonyContext): void {
+  const { state, facts } = context;
+  // A floating settlement keeps its water inside, a few meters from the tanks.
+  if (facts.site.kind === 'floating' || isSpared(context)) return;
+  const outside = outsideKelvin(context);
+  const cold = clamp((FREEZING_KELVIN - outside) / 40, 0, 1.5);
+  if (cold <= 0) return;
+  const plants = standing(state, 'water-plant');
+  if (plants.length === 0 || state.stocks.water <= 0) return;
+  const working = structuresOf(state, 'water-plant').length;
+  const stopped = 1 - working / plants.length;
+  // Power from the step before: the heating is the first thing a cut takes, and the pipe
+  // takes days to freeze through.
+  const unheated = clamp(1 - state.power.lifeSupport / 0.9, 0, 1);
+  const idle = Math.max(unheated, 0.65 * stopped);
+  if (idle < 0.05) return;
+  const pipe = plants.find((plant) => plant.status === 'working') ?? plants[0]!;
+  const worn = 0.6 + 0.8 * (1 - pipe.condition);
+  const buried = state.log.some((event) => event.text === MAIN_BURIED);
+  const rate =
+    BURSTS_AT_FORTY * cold * idle * worn * safetyFromKnowledge(state) * (buried ? BURIED_SHARE : 1);
+  const random = luck(context, 'frozen-main');
+  if (!random.chance(chanceWithin(rate, STEP_DAYS))) return;
+
+  const lost = Math.min(state.stocks.water, state.stocks.water * random.between(0.15, 0.5));
+  if (lost > 0) move(state, 'water lost through a burst main', { water: -lost });
+  const causes: EventCause[] = [];
+  if (unheated > 0.05) causes.push(...powerCauses(state));
+  if (stopped > 0 && pipe.brokenBy !== null) causes.push({ event: pipe.brokenBy });
+  if (state.environment.winter !== null) causes.push({ event: state.environment.winter });
+  const degrees = Math.round(FREEZING_KELVIN - outside);
+  causes.push({
+    fact:
+      unheated > 0.65 * stopped
+        ? `It is ${degrees} K below freezing outside, and there was not enough power to keep the pipe warm.`
+        : `It is ${degrees} K below freezing outside, and no water moved through the pipe.`,
+  });
+  const event = breakStructure(
+    context,
+    pipe,
+    causes,
+    `The main from ${structureName(pipe)} freezes and bursts. ${Math.round(lost)} kg of water drains into the ground.`,
+    2,
+  );
+  considerBurying(context, event);
+}
+
+/** The pipe is dug in below the frost after the second burst, if there are parts for it. */
+function considerBurying(context: ColonyContext, event: number): void {
+  const { state } = context;
+  const bursts = state.log.filter((entry) => entry.text.includes('freezes and bursts')).length;
+  if (bursts < 2 || state.log.some((entry) => entry.text === MAIN_BURIED)) return;
+  if (state.stocks.parts < BURYING_PARTS * 3) return;
+  move(state, 'burying the main', { parts: -BURYING_PARTS });
+  record(state, {
+    kind: 'decision',
+    weight: 1,
+    text: MAIN_BURIED,
+    causes: [{ event }, { fact: `It has burst ${bursts} times.` }],
+  });
+}
+
+const FREEZING_KELVIN = 273.15;
+/** Bursts per year of a pipe that stands still, cold, and new, 40 K below freezing (invented). */
+const BURSTS_AT_FORTY = 0.9;
+/** Share of the chance that is left once the main lies below the frost (invented). */
+const BURIED_SHARE = 0.3;
+/** Parts for digging in the main, in kilograms (invented). */
+const BURYING_PARTS = 600;
+const MAIN_BURIED = 'The council has the main dug in below the frost, and laid in a heated sleeve.';
+
 /** True where storms carry dust. */
 export function isDusty(context: ColonyContext): boolean {
   const { waterCoverage } = context.experiment.planet.parameters;
@@ -330,7 +416,7 @@ export function isDusty(context: ColonyContext): boolean {
 export const environmentSystem: ColonySystem = {
   id: 'environment',
   purpose: 'Decides what the planet and its star do to the colony.',
-  reads: ['clock', 'people', 'structures', 'rules', 'air'],
+  reads: ['clock', 'people', 'structures', 'rules', 'air', 'power', 'site', 'stocks'],
   writes: ['environment', 'structures', 'stocks', 'flows', 'people', 'society', 'log'],
   step(context) {
     driftClimate(context);
@@ -339,6 +425,7 @@ export const environmentSystem: ColonySystem = {
     runFlares(context);
     runQuakes(context);
     runImpacts(context);
+    runFrozenMains(context);
 
     const { environment } = context.state;
     const { hazeAbove, cloudAbove, starSine } = context.facts.site;
