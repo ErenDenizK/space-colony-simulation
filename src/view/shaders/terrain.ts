@@ -378,7 +378,7 @@ void main() {
   // The border of the ice breaks up into floes.
   float floes = texture(uNoise, planet / 7400.0).b * 0.6 + texture(uNoise, planet / 1900.0).b * 0.4;
   float ice = smoothstep(0.42, 0.58, climateAt(planet).g * 1.3 - 0.15 + (floes - 0.5) * 0.5);
-  Shore shore = shoreAt(vPosition.xz, coast, away, eye);
+  Shore shore = shoreAt(vPosition.xz, vLift, coast, away, eye);
   sea = mix(shore.sea, sea, ice);
   float wet = smoothstep(edge, -edge, sea);
   if (wet >= 1.0 && ice <= 0.0 && sea < -4.0 * edge && shore.depth > 1.5) {

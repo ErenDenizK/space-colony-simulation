@@ -111,6 +111,33 @@ function keptAfterTurn(cosine: number): number {
   return 0.08 + 0.92 * smoothstep(-0.5, 0.6, cosine);
 }
 
+/**
+ * Which places can see the open sea, looking against the waves, from 0 to 1. The edge of a shadow
+ * gets wider with the distance from the headland that casts it.
+ */
+function seenFromSea(depths: Float32Array, size: number, heading: number): Float32Array {
+  const [x, z] = [Math.sin(heading), Math.cos(heading)];
+  const seen = new Float32Array(size * size);
+  const alongX = Math.abs(x) >= Math.abs(z);
+  const [main, side] = alongX ? [x, z] : [z, x];
+  const back = side / Math.abs(main);
+  const at = (step: number, lane: number): number =>
+    alongX ? lane * size + step : step * size + lane;
+  for (let k = 0; k < size; k += 1) {
+    const step = main > 0 ? k : size - 1 - k;
+    const before = main > 0 ? step - 1 : step + 1;
+    for (let lane = 0; lane < size; lane += 1) {
+      if (depths[at(step, lane)]! <= 0) continue;
+      const from = lane - back;
+      const low = Math.floor(from);
+      const look = (other: number): number =>
+        k === 0 || other < 0 || other >= size ? 1 : seen[at(before, other)]!;
+      seen[at(step, lane)] = look(low) * (1 - from + low) + look(low + 1) * (from - low);
+    }
+  }
+  return seen;
+}
+
 /** When waves arrive at each place of a grid, in waves, and the share of their height that does. */
 export interface Arrivals {
   time: Float32Array;
@@ -135,6 +162,7 @@ export function sendWaves(
   const reach = new Float32Array(size * size);
   const done = new Uint8Array(size * size);
   const queue = new Queue();
+  const seen = seenFromSea(depths, size, heading);
   const plane = (i: number, row: number): number =>
     (((i + 0.5 - size / 2) * aheadX + (row + 0.5 - size / 2) * aheadZ) * step) / deep / period;
 
@@ -205,6 +233,9 @@ export function sendWaves(
     (at) => depths[at]! > 0,
     (at) => step / waveSpeed(depths[at]!, arriving) / period,
   );
+  // Behind a headland only what bends around it is left (the share is invented).
+  for (let at = 0; at < reach.length; at += 1)
+    reach[at] = reach[at]! * (0.3 + 0.7 * smoothstep(0, 0.6, seen[at]!));
   extendOntoLand(time, reach, done, size, Math.ceil(LAND_REACH_METERS / step));
   for (let at = 0; at < time.length; at += 1) if (time[at] === Infinity) time[at] = 0;
   return { time, reach };
@@ -351,7 +382,9 @@ export const TRAIN_WAVES = 64;
 /** Height of a wave over the depth of the water where it breaks (McCowan 1894). */
 const BREAKING_SHARE = 0.8;
 /** The water of a storm never climbs higher than this, or it would stand in the houses (invented). */
-const HIGHEST_CLIMB_METERS = 1.5;
+const HIGHEST_CLIMB_METERS = 1.7;
+/** Rise of the water at the beach on a calm day. The rest of it is part of the still sea (invented). */
+const USUAL_RISE_METERS = 0.08;
 
 /** The surf under some weather, as the shader gets it. See the uniforms of `SURF`. */
 export interface Surf {
@@ -365,6 +398,7 @@ export interface Surf {
 
 /**
  * The surf that waves of some height make. `length` is their length on the open sea, in meters.
+ * `usual` is the height times the length on a calm day.
  *
  * How high the water climbs follows Stockdon and others 2006 (measured on ten beaches, from
  * memory): it grows with the root of height times length, and on steep beaches with their slope.
@@ -373,6 +407,7 @@ export function surfOf(
   { gravity, period }: Omit<Arriving, 'heading'>,
   height: number,
   length: number,
+  usual: number,
   { beach, plane }: Pick<Lay, 'beach' | 'plane'>,
 ): Surf {
   const deep = (gravity * period) / TAU;
@@ -385,7 +420,8 @@ export function surfOf(
     0.45,
     beach / Math.sqrt(Math.max(height, 1e-6) / Math.max(length, 1e-6)),
   );
-  const rise = 0.12 * beach * root * steep + 0.006 * root * (1 - steep);
+  const more = 0.35 * beach * Math.max(root - Math.sqrt(usual), 0);
+  const rise = Math.min(USUAL_RISE_METERS, 0.1 * beach * root) + more;
   const swash =
     0.5 * root * Math.sqrt(0.563 * beach * beach + 0.004) * steep + 0.034 * root * (1 - steep);
   const held = Math.min(1, HIGHEST_CLIMB_METERS / Math.max(rise + 1.2 * swash, 1e-6));
@@ -423,6 +459,9 @@ function tallOf(n: number, x: number, z: number, { plane }: Surf): number {
   );
 }
 
+/** Share of a wave in front of its crest, for a depth in units of the depth where it breaks. */
+const frontOf = (r: number): number => 0.5 - 0.45 * smoothstep(2.6, 0.95, r);
+
 /** Height of the wave that arrives, above the water without it. `rollAt` in the shader. */
 export function rollAt(
   surf: Surf,
@@ -433,13 +472,13 @@ export function rollAt(
   reach: number,
 ): number {
   const { train } = surf;
-  const phase = train[0] - arrival;
+  const phase = train[0] - arrival + frontOf((1.4 * depth) / train[3]);
   const past = fraction(phase);
   const own = tallOf(Math.floor(phase), x, z, surf) * train[1] * reach;
   const breaks = Math.pow(own * train[2], 0.8) + 0.02;
   const r = depth / breaks;
   const broken = smoothstep(1.02, 0.8, r);
-  const front = 0.5 - 0.45 * smoothstep(2.6, 0.95, r);
+  const front = frontOf(r);
   const tall =
     0.8 * breaks * (r > 1 ? Math.pow(r, -0.25) : 0.08 + r * (0.55 + 0.37 * smoothstep(0.55, 1, r)));
   const sharp = 1 + 1.2 * smoothstep(5, 1.3, r) - 0.5 * broken;
@@ -460,7 +499,7 @@ export function climbAt(surf: Surf, x: number, z: number, arrival: number, reach
   const along = (-x * plane[1] + z * plane[0]) / Math.max(Math.hypot(plane[0], plane[1]), 1e-6);
   let highest = 0;
   for (let i = 0; i < 2; i += 1) {
-    const phase = train[0] - arrival - 0.05;
+    const phase = train[0] - arrival;
     const n = Math.floor(phase) - i;
     const share = (phase - n) / run[2];
     if (share >= 1) continue;
@@ -475,7 +514,8 @@ export function climbAt(surf: Surf, x: number, z: number, arrival: number, reach
 /** How high the surf stands above the still sea, or how thick its sheet on the beach is. */
 export function surfLift(surf: Surf, { sea, arrival, reach }: Coast, x: number, z: number): number {
   const depth = Math.max(-sea, 0);
-  const level = pushedUp(surf, depth, reach) + rollAt(surf, x, z, depth, arrival, reach);
+  const pushed = pushedUp(surf, depth, reach);
+  const level = pushed + rollAt(surf, x, z, depth + pushed, arrival, reach);
   if (sea <= 0) return level;
   const top = climbAt(surf, x, z, arrival, reach);
   return Math.max(level, 0) * clamp(1 - sea / Math.max(top, 1e-3), 0, 1);

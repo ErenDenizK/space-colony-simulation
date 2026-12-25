@@ -66,7 +66,7 @@ const BEACH_DROP = 1.2;
 /** Height at which half of that is reached, in meters. */
 const BEACH_BEND = 2;
 /** Share of its depth that shallow water has over the shelf that the waves have built (invented). */
-const SHELF_SHARE = 0.3;
+const SHELF_SHARE = 0.42;
 /** Depth below which waves no longer move the bed, in meters (invented). */
 const SHELF_DEPTH = 30;
 /** How fast the beach of a town rises, in meters per meter. */

@@ -71,16 +71,22 @@ struct Roll {
   float broken; // 0 before it breaks, 1 when it rolls on white
 };
 
+/** Share of a wave in front of its crest, for a depth in units of the depth where it breaks. */
+float frontOf(float r) { return mix(0.5, 0.05, smoothstep(2.6, 0.95, r)); }
+
+/** Moment in waves at a place. Whole numbers are crests, also where their fronts get steep. */
+float momentAt(float depth, float arrival) { return uTrain.x - arrival + frontOf(1.4 * depth / uTrain.w); }
+
 /** \`narrow\` is the least width of its front that can be drawn, as a share of a wave. */
 Roll rollAt(vec2 at, float depth, float arrival, float reach, float narrow) {
-  float phase = uTrain.x - arrival;
+  float phase = momentAt(depth, arrival);
   float n = floor(phase);
   float past = phase - n;
   float own = tallOf(n, at) * uTrain.y * reach;
   float breaks = pow(own * uTrain.z, 0.8) + 0.02;
   float r = depth / breaks;
   float broken = smoothstep(1.02, 0.8, r);
-  float front = max(mix(0.5, 0.05, smoothstep(2.6, 0.95, r)), min(narrow, 0.5));
+  float front = max(frontOf(r), min(narrow, 0.5));
   // It gets higher as it slows down, breaks where the water is hardly deeper than the wave, and shrinks.
   float tall = 0.8 * breaks * (r > 1.0 ? pow(r, -0.25) : 0.08 + r * (0.55 + 0.37 * smoothstep(0.55, 1.0, r)));
   float sharp = mix(1.0, 2.2, smoothstep(5.0, 1.3, r)) - 0.5 * broken;
@@ -109,7 +115,7 @@ float climbOf(float n, vec2 at) {
 float climbAt(vec2 at, float arrival, float reach) {
   float highest = 0.0;
   for (int i = 0; i < 2; i++) {
-    float phase = uTrain.x - arrival - 0.05;
+    float phase = uTrain.x - arrival;
     float n = floor(phase) - float(i);
     float share = (phase - n) / uRun.z;
     if (share < 1.0) highest = max(highest, climbOf(n, at) * share * (1.0 - share) * 4.0);
@@ -151,8 +157,9 @@ float seaLift(vec2 at, float sea, float grid) {
   float lift = sea < 0.0 ? swellHeight(at, depth, grid, freeSwell(depth, coast.z, inside)) : 0.0;
   if (reach <= 0.001 || depth > 4.5 * uTrain.w) return lift;
   // The front of a wave is never narrower than the triangles that draw it.
-  float narrow = grid / (uPlane.z * uPlane.w * sqrt(depth + 0.3));
-  float level = pushedUp(depth, reach) + rollAt(at, depth, coast.y, reach, narrow).height;
+  float narrow = 1.7 * grid / (uPlane.z * uPlane.w * sqrt(depth + 0.5));
+  float level = pushedUp(depth, reach);
+  level += rollAt(at, depth + level, coast.y, reach, narrow).height;
   if (coast.x <= 0.0) return lift + level;
   return max(level, 0.0) * clamp(1.0 - coast.x / max(climbAt(at, coast.y, reach), 1e-3), 0.0, 1.0);
 }
@@ -495,20 +502,21 @@ vec3 waterAt(vec3 p, vec3 up, vec3 eye, float away, vec3 bed, vec3 planet, Light
 
 /** Share of white in a net of bubbles of which only \`share\` is left. */
 float netOf(vec2 at, float share, float size, float seed, float foot) {
-  if (share <= 0.003) return 0.0;
+  if (share <= 0.03) return 0.0;
   // Thin walls stay longest, so old foam is a net with growing holes.
   float wide = 1.0 - noiseAt(vec3(at.x / (9.0 * size), seed + uCaps.w * 2.0, at.y / (9.0 * size)), foot / (9.0 * size)).b;
   float fine = 1.0 - noiseAt(vec3(at.y / (2.3 * size), seed - uCaps.w * 4.0, at.x / (2.3 * size)), foot / (2.3 * size)).b;
   float web = wide * 0.55 + fine * 0.45;
   float near = smoothstep(0.03, 0.008, foot / size);
   // Close by, every wall of it is made of bubbles.
+  near *= smoothstep(0.08, 0.35, share);
   if (near > 0.0) web = mix(web, web * 0.62 + 0.38 * (1.0 - noiseAt(vec3(at.x / (0.62 * size), seed + 0.41, at.y / (0.62 * size)), foot / (0.62 * size)).b), near);
-  float soft = mix(0.2, 0.5, smoothstep(0.1, 1.2, foot / size));
-  return smoothstep(1.0 - share - soft, 1.0 - share + soft, web) * smoothstep(0.0, 0.5, share);
+  float soft = mix(0.2, 0.55, smoothstep(0.02, 0.4, foot / size));
+  return smoothstep(1.0 - share - soft, 1.0 - share + soft, web) * smoothstep(0.03, 0.5, share);
 }
 
 /** The sea at its edge: waves arrive, break, climb the beach, and leave it wet. */
-Shore shoreAt(vec2 at, vec4 coast, float away, vec3 eye) {
+Shore shoreAt(vec2 at, float lift, vec4 coast, float away, vec3 eye) {
   float sea = coast.x;
   float inside = 1.0 - coast.w;
   float reach = coast.z * inside;
@@ -522,26 +530,28 @@ Shore shoreAt(vec2 at, vec4 coast, float away, vec3 eye) {
   vec2 ahead = march / number;
   vec2 toward = eye.xz / max(length(eye.xz), 1e-4);
   // How much of a wave one pixel covers, along its way.
+  float middle = foot / sqrt(max(eye.y, 0.04));
   float reachOut = foot * mix(1.0, 1.0 / max(eye.y, 0.04), abs(dot(ahead, toward)));
   float narrow = reachOut * number * 1.3;
   // Its front line is never as even as its way.
-  float torn = noiseAt(vec3(at.x / 3.1, uCaps.w * 8.0, at.y / 3.1), foot / 3.1).a * 0.6 + noiseAt(vec3(at.y / 0.9, 0.4 - uCaps.w * 12.0, at.x / 0.9), foot / 0.9).r * 0.4;
-  coast.y += (noiseAt(vec3(at.x / 23.0, uCaps.w, at.y / 23.0), foot / 23.0).r - 0.5) * 0.05 + (torn - 0.5) * 0.02;
-  Roll roll = rollAt(at, depth, coast.y, reach, narrow);
+  float torn = noiseAt(vec3(at.x / 3.1, uCaps.w * 8.0 + lift / 2.6, at.y / 3.1), middle / 3.1).a * 0.6 + noiseAt(vec3(at.y / 0.9, 0.4 - uCaps.w * 12.0 + lift / 0.8, at.x / 0.9), middle / 0.9).r * 0.4;
+  coast.y += (noiseAt(vec3(at.x / 23.0, uCaps.w, at.y / 23.0), middle / 23.0).r - 0.5) * 0.05 + (torn - 0.5) * 0.02;
+  float pushed = pushedUp(depth, reach);
+  Roll roll = rollAt(at, depth + pushed, coast.y, reach, narrow);
   float seen = 1.0 - smoothstep(0.25, 0.6, narrow);
   float seconds = uPlane.z;
 
   // Water that has just broken is a white wall with a carpet of foam behind it.
   float past = (roll.past - roll.front) * seconds;
-  float n = floor(uTrain.x - coast.y);
+  float n = floor(momentAt(depth + pushed, coast.y));
   float earlier = pow(tallOf(n - 1.0, at) * uTrain.y * reach * uTrain.z, 0.8) + 0.02;
-  float before = smoothstep(1.02, 0.8, depth / earlier);
+  float before = smoothstep(1.02, 0.8, (depth + pushed) / earlier);
   float lasts = 0.8 + 2.2 * sqrt(max(roll.tall, 0.0));
   float carpet = max(past > 0.0 ? roll.broken * exp(-past / lasts) : 0.0, before * exp(-(past + seconds) / lasts));
   // It rides on with each wave and slides back behind it.
   float swing = roll.past < roll.front + 0.25 ? smoothstep(0.0, roll.front + 0.25, roll.past) : 1.0 - smoothstep(roll.front + 0.25, 1.0, roll.past);
-  vec2 rides = at - ahead * swing * 0.07 / number;
-  float foam = 0.8 * netOf(rides, carpet * 0.9, 1.0, 0.17, foot);
+  vec2 rides = at - ahead * swing * min(0.07 / number, 3.0) * smoothstep(0.2, -0.8, sea);
+  float foam = 0.8 * netOf(rides, carpet * 0.9, 1.0, 0.17, middle);
   // The wall itself: thick at the top, torn at its foot.
   float up = clamp(roll.past / max(roll.front, 1e-3), 0.0, 1.0);
   float wall = roll.past < roll.front ? smoothstep(0.15, 0.75, up + (torn - 0.5) * 0.7 - 0.5 * (1.0 - roll.broken)) : smoothstep(0.09, 0.0, roll.past - roll.front + (torn - 0.5) * 0.06);
@@ -557,16 +567,16 @@ Shore shoreAt(vec2 at, vec4 coast, float away, vec3 eye) {
   shore.lost = 0.05 * roll.broken + 0.5 * roll.rise * roll.rise * number * number * (1.0 - seen);
   shore.thin = smoothstep(0.35, 0.95, up) * step(roll.past, roll.front + 0.06) * smoothstep(0.1, 0.8, roll.tall) * (1.0 - roll.broken);
 
-  float level = pushedUp(depth, reach) + roll.height;
+  float level = pushed + roll.height;
   shore.depth = max(depth + level, 0.0);
   if (sea > -1.0) {
     // On the beach, a sheet of water runs up, gets thin, and sinks back.
-    float ragged = (noiseAt(vec3(at.x / 5.3, 0.71, at.y / 5.3), foot / 5.3).r - 0.5) * 0.05 + (noiseAt(vec3(at.x / 1.3, 0.37, at.y / 1.3), foot / 1.3).g - 0.5) * 0.012;
+    float ragged = (noiseAt(vec3(at.x / 5.3, 0.71, at.y / 5.3), middle / 5.3).r - 0.5) * 0.05 + (noiseAt(vec3(at.x / 1.3, 0.37, at.y / 1.3), middle / 1.3).g - 0.5) * 0.012;
     float place = sea + ragged * smoothstep(0.0, 0.1, sea);
     float edge = foot * uRun.w * mix(1.0, 1.0 / max(eye.y, 0.04), 0.7);
     float still = uRun.x * reach;
     float top = climbAt(at, coast.y, reach);
-    float base = pushedUp(0.0, reach) + rollAt(at, 0.0, coast.y, reach, narrow).height;
+    float base = still + rollAt(at, still, coast.y, reach, narrow).height;
     float dry = place - top;
     if (sea > 0.0) {
       shore.sea = dry;
@@ -578,7 +588,7 @@ Shore shoreAt(vec2 at, vec4 coast, float away, vec3 eye) {
     float sheet = 0.0;
     float line = 0.0;
     for (int i = 0; i < 3; i++) {
-      float phase = uTrain.x - coast.y - 0.05;
+      float phase = uTrain.x - coast.y;
       float which = floor(phase) - float(i);
       float share = (phase - which) / uRun.z;
       float peak = still + reach * uRun.y * climbOf(which, at);
@@ -599,8 +609,8 @@ Shore shoreAt(vec2 at, vec4 coast, float away, vec3 eye) {
       if (share > left) shore.film = max(shore.film, covered * exp(-bared / 5.0));
       shore.damp = max(shore.damp, covered * step(0.5, share));
     }
-    float swash = max(0.9 * netOf(rides * 1.7, sheet, 0.55, 0.53, foot), 0.0);
-    float residue = netOf(at * 1.3, line * 0.8, 0.4, 0.29, foot);
+    float swash = max(0.9 * netOf(rides * 1.7, sheet, 0.55, 0.53, middle), 0.0);
+    float residue = netOf(at * 1.3, line * 0.8, 0.4, 0.29, middle);
     shore.foam = mix(shore.foam, dry < 0.0 ? max(swash, residue) : residue, beach);
     // Below the highest wave of the day, the ground never dries.
     shore.damp = max(shore.damp, 0.85 * smoothstep(still + 1.35 * uRun.y * reach, still + 0.5 * uRun.y * reach, place));

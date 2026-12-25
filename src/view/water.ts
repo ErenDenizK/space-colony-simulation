@@ -41,6 +41,8 @@ export class Water {
   private readonly open: number;
   private readonly lay: Lay;
   private readonly period: number;
+  /** Height times length of the waves on a calm day. */
+  private readonly usual: number;
   private state: SeaState;
   private surf: Surf;
   private seconds = 0;
@@ -58,6 +60,7 @@ export class Water {
     this.open = 1 - ice;
     this.period = surfPeriod(this.scale);
     this.state = this.stateIn(0);
+    this.usual = this.state.heightMeters * this.state.lengthMeters;
     this.surf = this.surfNow();
     this.uniforms.uSeaScale.set([1, meshStep.ratio, meshStep.least, 0]);
     this.uniforms.uSeaWind.set([Math.sin(causes.heading), Math.cos(causes.heading)]);
@@ -74,7 +77,8 @@ export class Water {
   private surfNow(): Surf {
     const { gravity } = this.causes;
     const { heightMeters, lengthMeters } = this.state;
-    return surfOf({ gravity, period: this.period }, heightMeters, lengthMeters, this.lay);
+    const waves = { gravity, period: this.period };
+    return surfOf(waves, heightMeters, lengthMeters, this.usual, this.lay);
   }
 
   /** Lets the wind of a storm raise the sea. Lengths of waves stay, so nothing jumps. */
