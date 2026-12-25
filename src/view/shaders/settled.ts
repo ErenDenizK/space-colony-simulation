@@ -166,6 +166,11 @@ void settle(Settled s, vec3 even, inout vec3 n, inout Cover cover, inout Land la
 }
 `;
 
+/** Size of the drifts around a building, from its width across the wind and its height, in meters. */
+const DRIFT_SIZE = /* glsl */ `
+float driftSize(float width, float height) { return pow(width * width * height, 1.0 / 3.0); }
+`;
+
 /** One rectangle for each thing, as far as its drift can reach. */
 export const SETTLING_VERTEX = /* glsl */ `
 precision highp float;
@@ -176,6 +181,7 @@ in vec4 spot; // x, z, and the direction ahead
 in vec4 size; // half its width, half its depth, its height, and a number that differs for each
 in vec4 life; // how far its drift has grown, how far it lies buried, 1 for a stone, soil that people heap up
 out vec2 vAt;
+${DRIFT_SIZE}
 flat out vec4 vSpot;
 flat out vec4 vSize;
 flat out vec4 vLife;
@@ -196,11 +202,12 @@ void main() {
 #else
   float reach = length(size.xy);
   // Wider than any drift, or the edge of the rectangle would cut it off.
-  vec2 along = vec2(-reach - 3.0 * size.z - 1.0, reach + 10.5 * size.z + 1.0);
+  vec2 aim = vec2(-uWind.y, uWind.x);
+  float wide = dot(size.xy, abs(vec2(dot(aim, vec2(spot.w, -spot.z)), dot(aim, spot.zw))));
+  vec2 along = vec2(-reach - 3.0 * size.z - 1.0, reach + mix(4.4, 6.4, life.y) * driftSize(2.0 * wide, size.z) + 1.0);
   if (life.z > 0.5) along.y = 9.0 * reach;
   float aside = reach + 3.0 * size.z + 1.0;
-  vec2 across = vec2(-uWind.y, uWind.x);
-  vec2 at = spot.xy + uWind * mix(along.x, along.y, corner.x * 0.5 + 0.5) + across * corner.y * aside;
+  vec2 at = spot.xy + uWind * mix(along.x, along.y, corner.x * 0.5 + 0.5) + aim * corner.y * aside;
 #endif
   vAt = at;
   vec2 place = (at - uTile.xy) / uTile.z;
@@ -231,6 +238,7 @@ flat in vec4 vLife;
 layout(location = 0) out vec4 outColor;
 uniform vec4 uTile;
 
+${DRIFT_SIZE}
 float ragged(vec2 at, float size) { return texture(uNoise, vec3(at.x / size, vSize.w, at.y / size)).g - 0.5; }
 /** The same without its finest parts, for lines that feet have made. */
 float wavy(vec2 at, float size) { return textureLod(uNoise, vec3(at.x / size, vSize.w, at.y / size), 2.0).g - 0.5; }
@@ -362,7 +370,7 @@ void main() {
       coarse += grown * dug * (1.0 - 0.8 * buried);
     }
     // The lee: two wings that start at the sides, run together, and end in one point.
-    float long_ = h * mix(5.5, 8.0, buried) * (1.0 + 0.25 * uBank.z) * (1.0 + 0.6 * wander);
+    float long_ = driftSize(2.0 * wide, h) * mix(2.7, 3.9, buried) * (1.0 + 0.25 * uBank.z) * (1.0 + 0.6 * wander);
     float t = clamp(behind / long_, 0.0, 1.0);
     float off = c + 0.7 * bent * t * wide;
     float apart = wide * 0.82 * (1.0 - smoothstep(0.0, 0.85, t));
