@@ -20,10 +20,10 @@ import {
   typeOf,
 } from '../colony.ts';
 import { mainLoss, raysAbove } from '../burden.ts';
-import { GREENHOUSE_FEEDS, HOUSE_CAPACITY } from '../content.ts';
+import { GENERATORS, GREENHOUSE_FEEDS, HOUSE_CAPACITY } from '../content.ts';
 import { EMPTY_AT, FUEL_LASTS, afterLastReactor } from '../fuel.ts';
 import { breakStructure, ruinStructure } from '../trouble.ts';
-import { FUEL_LEFT, GENERATORS } from './power.ts';
+import { FUEL_LEFT } from './power.ts';
 import {
   DAYS_PER_YEAR,
   STEP_DAYS,
@@ -359,8 +359,6 @@ function warnedAbout(state: ColonyState, kind: StructureKind): boolean {
 
 /** Share of a structure's machines that still fit somewhere else. */
 const SALVAGED_SHARE = 0.4;
-/** What the colony never takes apart for spares while it still works. */
-const KEPT: readonly StructureKind[] = ['workshop', 'electronics-works', 'lifting-envelope'];
 
 /**
  * Takes something apart so that something vital can run again.
@@ -400,7 +398,7 @@ function salvage(
     if (structure.status === 'broken' && structure.repair === 0) {
       return spare ? 100 + kind.priority : -1;
     }
-    if (KEPT.includes(structure.kind) || kind.priority <= 3) return -1;
+    if (kind.priority <= 3) return -1;
     // Beds that still feed people are not spare parts, whatever else stands still.
     if (structure.kind === 'greenhouse' && structuresOf(state, 'greenhouse').length <= fed) {
       return -1;

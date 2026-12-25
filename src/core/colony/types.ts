@@ -95,6 +95,9 @@ export type StructureKind =
   | 'school'
   | 'lifting-envelope';
 
+/** Who shares the same fate when power is short: the last group goes dark first. */
+export type PowerGroup = 'lifeSupport' | 'farming' | 'industry';
+
 export type StructureStatus = 'working' | 'broken' | 'ruined';
 
 /**

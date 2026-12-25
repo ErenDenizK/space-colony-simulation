@@ -28,7 +28,7 @@ import {
   standing,
   typeOf,
 } from '../colony.ts';
-import { FOOD_USE, STRUCTURE_TYPES } from '../content.ts';
+import { FOOD_USE, STRUCTURE_TYPES, kindsWhere } from '../content.ts';
 import { updateShortage } from '../trouble.ts';
 import {
   DAYS_PER_YEAR,
@@ -202,6 +202,15 @@ function reviewGrowth(context: ColonyContext): void {
   }
 }
 
+/** Halls of which a town may have too many, the least missed first. New kinds follow by themselves. */
+const CLOSED_FIRST: readonly StructureKind[] = [
+  ...new Set<StructureKind>([
+    'school',
+    'clinic',
+    ...kindsWhere(({ wanted, roomCubicMeters }) => wanted !== 'planner.ts' && roomCubicMeters > 0),
+  ]),
+];
+
 /**
  * What the colony could live without, the least missed first. It never closes what the planner
  * would build again. Workshops stay, because without parts everything else ends as well.
@@ -219,9 +228,10 @@ function spareRooms(context: ColonyContext): Structure[] {
     return all.slice(Math.ceil(kept)).reverse();
   };
   return [
-    ...spare('school', 1 + Math.floor(people / 220)),
-    ...spare('clinic', 1 + Math.floor(people / 160)),
-    ...spare('foundry', 1 + Math.floor(people / 90)),
+    ...CLOSED_FIRST.flatMap((kind) => {
+      const { wanted } = STRUCTURE_TYPES[kind];
+      return wanted === 'planner.ts' ? [] : spare(kind, 1 + Math.floor(people / wanted.each));
+    }),
     ...spare('greenhouse', greenhousesFor(state, people * FOOD_USE * MOST_FOOD)),
     ...spare('house', people / CLOSEST_LIVING),
   ];
