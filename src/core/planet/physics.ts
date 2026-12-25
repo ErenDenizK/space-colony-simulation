@@ -493,10 +493,14 @@ export function derivePlanet(stated: PlanetParameters): PlanetFacts {
 
   const thickness = clamp(surfacePressureBar / 0.02, 0, 1);
   const dryness = 1 - smoothstep(0.05, 0.5, parameters.waterCoverage);
+  const landless = isLandless(water, parameters.waterCoverage);
   const stormsPerYear =
     parameters.siteAltitudeKilometers > 0
       ? 0.9 + parameters.windMetersPerSecond / 30
-      : thickness * (0.1 + 0.9 * dryness) * clamp(parameters.windMetersPerSecond / 8, 0.1, 2.5);
+      : landless
+        ? // Over an open sea, a storm is wind and waves and no dust (invented).
+          clamp(0.12 * parameters.windMetersPerSecond, 0.1, 2.5)
+        : thickness * (0.1 + 0.9 * dryness) * clamp(parameters.windMetersPerSecond / 8, 0.1, 2.5);
 
   const giant = deriveGiant(parameters, {
     starlight,
@@ -518,6 +522,7 @@ export function derivePlanet(stated: PlanetParameters): PlanetFacts {
     clouds,
     air,
     yearDays,
+    landless,
   });
 
   const iceBedrock = site.kind === 'ground' && isIceBedrock(parameters, surfaceKelvin);
@@ -548,7 +553,7 @@ export function derivePlanet(stated: PlanetParameters): PlanetFacts {
     rayleighOpticalDepth,
     breathable: site.suit === 'none',
     water,
-    landless: isLandless(water, parameters.waterCoverage),
+    landless,
     clouds,
     waterKilowattHoursPerKilogram: deriveWaterEnergy(
       water,
@@ -611,11 +616,12 @@ interface SiteInputs {
   clouds: CloudKind;
   air: AirMix;
   yearDays: number | null;
+  landless: boolean;
 }
 
 function deriveSite(parameters: PlanetParameters, inputs: SiteInputs): SiteFacts {
   const altitude = parameters.siteAltitudeKilometers;
-  const kind: SiteKind = altitude > 0 ? 'floating' : 'ground';
+  const kind: SiteKind = altitude > 0 ? 'floating' : inputs.landless ? 'sea' : 'ground';
   const groundKelvin =
     inputs.surfaceKelvin *
     (inputs.star

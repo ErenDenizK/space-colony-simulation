@@ -102,13 +102,13 @@ export const CATALOG: Record<ObjectKind, CatalogEntry> = {
   'spoil-heap': plain(spoilHeap),
   // One for each of the dead.
   stone: plain(standIns.stone, standIns.STONE_VARIANTS),
-  // On soil, on ice, and on a deck.
   // What a town at sea stands on.
   raft: { variants: RAFT_VARIANTS, create: raft },
   'raft-link': { variants: 3, create: raftLink },
   'raft-stand': { variants: 1, create: raftStand },
   'ship-hull': { variants: HULL_SLICES + 1, create: shipHull },
   'name-plate': { variants: PLATE_VARIANTS, create: namePlate },
+  // On soil, on ice, and on a deck.
   bench: designed('lookout-bench', 'lookout-bench-ice', 'lookout-bench-deck'),
   // Leaning back, resting on the knees, turned to somebody, and a child.
   sitter: designed('sitter-0', 'sitter-1', 'sitter-2', 'sitter-3'),
