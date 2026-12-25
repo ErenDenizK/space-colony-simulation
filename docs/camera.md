@@ -14,6 +14,7 @@ A visitor moves the eye by hand, at every height from a street to beyond the out
 | `nearer(factor, spot)` | Comes nearer by a factor, toward a spot of the picture. Below 1, it goes away |
 | `goTo(target)`, `follow(target)` | Flies to something, and stays with it. Both return false if it is not here now |
 | `at` | `scale`, `height`, `size`, `heading`, `followed` |
+| `focus`, `isAtRest` | The place on the ground that it looks at, and whether nothing moves it |
 | `onChange` | Called when the camera goes free or back to the film, and when it follows somebody else |
 | `steer({ right, ahead, turn, tilt, nearer })` | What held keys or buttons ask for, each from -1 to 1, until it is called again |
 
@@ -27,17 +28,21 @@ A target is `'town'`, `'planet'`, `'system'`, `{ person }`, `{ structure }`, or 
 | Two fingers | Come nearer, turn, and tilt at once |
 | Right button, or Shift or Ctrl with a drag | Turns and tilts |
 | Wheel, pinch on a pad | Comes nearer to what lies under the pointer |
-| Double click | Goes there |
+| Double click | Goes to the building, goes along with the person, or comes nearer to that place |
 | W A S D or arrows, Q E, R F, + - | Slide, turn, tilt, come nearer |
 
-`options` has `isReady`, `onTap` for whoever points without moving, `onHover`, `onMove`, and `onDouble` to replace the flight to the ground, for example by one to the person under the pointer.
+`options` has `isReady`, `onTap` for whoever points without moving, `onHover`, `onMove`, and `onDouble`, which returns whether it has found something to go to. If not, the eye comes nearer to that place.
 
 **`view.position` still works.** While the camera is free, it says from where on the way of the film one would see as much, so whatever fades or appears by it goes on doing so. Setting it gives the eye back to the film.
+
+**The home that the hand has come to is the one that counts.** Once a free eye rests and sees less than 90 m, the nearest front window takes the place of the one that the film ended at: the lamp, the people in the rooms, and the words on the sheet belong to it. `view.isAtWindow` says whether the eye really stands there, because `position` only tells how close it is to whatever it looks at.
 
 ## How it works
 
 `orbit.ts` holds the place that the eye looks at, a level direction, and the size of the picture. The usual tilt and the lens follow from the size: level with a person in a street, about 36 to 40 degrees through a lens of 22 degrees above a town, and straight down on the globe. The visitor's own tilt is added to that. `flight.ts` finds the way between two views, `beyond.ts` takes over where the world gets small, and `camera.ts` holds the state, the runs, and the changes to and from the film.
 
 The eye keeps 1.6 m above the ground, the heap, and the decks, and rises over a roof before it reaches the wall. Far from the town the ground is made of large triangles, so the eye may not come as near there.
+
+The film may be somewhere else than the eye, so nothing in the picture may ask where the film is. `EyePose.hand` has the place that a free eye looks at, which way is up there, the size of the picture, and how much closer the narrow lens brings it.
 
 For pictures, `tools/shoot.ts` takes `"free": { "x": 0, "z": 0, "size": 300, "heading": 30, "lean": 0 }` in a shot.

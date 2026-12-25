@@ -162,10 +162,6 @@ let worldReady = false;
 let heading: number | 'rest' | null = null;
 /** Speed of the eye along the way, in ways per second. */
 let drift = 0;
-/** How far the head of the sheet has changed from the planet to whoever lives at the window. */
-let turned = 0;
-/** Where a hand has brought the eye, as far as the page has said it. */
-let noticed = '';
 /** Whether the eye passes through orbit without stopping there. */
 let passing = false;
 /** The way of the star to another hour: the first evening after the landing, or an eclipse. */
@@ -664,7 +660,7 @@ function restOn(): number {
 function isDown(): boolean {
   // The opening only passes by the window, on its way to the hill.
   if (opening.isOn) return false;
-  return heading === null ? view.position > 0.7 && view.isAtWindow : heading === 1;
+  return heading === null ? view.position > 0.7 : heading === 1;
 }
 
 /** Whether the eye is on its way out into the system, or already there. */
@@ -820,12 +816,9 @@ function leaveHost(): void {
 function playFrom(goal: 1 | 'rest'): void {
   const still = options.has('still');
   const place = goal === 'rest' ? restOn() : goal;
-  const { isFree } = view.camera;
-  const isAbove = isFree || view.position < place;
-  if (view.position < 0 || goal === 1 || (!still && isAbove)) heading = goal;
+  if (view.position < 0 || goal === 1 || (!still && view.position < place)) heading = goal;
   passing = view.position < 0;
-  const isFar = isFree || Math.abs(place - view.position) > NEARLY_THERE;
-  awaited = !still && isFar && heading === goal;
+  awaited = !still && Math.abs(place - view.position) > NEARLY_THERE && heading === goal;
   playing = !still && !awaited;
 }
 
@@ -880,7 +873,7 @@ function whoIsMeant(): number | null {
 function say(next: Reply | null): void {
   if (!next && !answer) return;
   answer = next;
-  const near = turned > 0.5 ? 1 : 0;
+  const near = view.position > 0.77 ? 1 : 0;
   if (next) heads[near].append(answerLine);
   answerLine.textContent = next?.text ?? '';
   planetSummary.hidden = next !== null && near === 0;
@@ -1422,7 +1415,7 @@ function attend(now: number): void {
   clock = shared.clock;
   const isLive = isToday();
   if (isLive && shared.hasNews) void liveOn();
-  if (isLive) shared.remember(view.position > 0.95 && view.isAtWindow ? whoIsThere() : null);
+  if (isLive) shared.remember(view.position > 0.95 ? whoIsThere() : null);
   view.setMoment(isLive ? shared.day : day, clock);
   dirty = true;
 }
@@ -1458,8 +1451,7 @@ function showResident(): void {
     );
   }
   smallWords.textContent =
-    answer?.text ??
-    (view.position > 0.77 && view.isAtWindow ? residentName.textContent : timeline.words);
+    answer?.text ?? (view.position > 0.77 ? residentName.textContent : timeline.words);
 }
 
 // ---------------------------------------------------------------------------
@@ -1537,23 +1529,6 @@ function answerAt(event: PointerEvent): void {
   dirty = true;
 }
 
-/** Goes to the building that somebody points at, or goes along with a person. */
-function goToward(event: PointerEvent): boolean {
-  const asked = run && worldReady ? view.ask(pointerOf(event), false)?.asked : undefined;
-  if (asked?.kind === 'walker') return view.camera.follow({ person: asked.person });
-  if (asked?.kind === 'structure') return view.camera.goTo({ structure: asked.structure });
-  return false;
-}
-
-/** Lets the page say what can be done where a hand has brought the eye. */
-function noticePlace(): void {
-  const place = [isDown(), isOutside(), isInOrbit(), whoIsThere()].join();
-  if (place === noticed) return;
-  noticed = place;
-  showResident();
-  showActions();
-}
-
 /** Whoever moves the eye by hand ends the film, wherever it is. */
 view.camera.onChange = () => {
   if (view.camera.isFree) {
@@ -1574,7 +1549,13 @@ bindGestures(canvas, view.camera, {
     dirty = true;
   },
   onTap: answerAt,
-  onDouble: goToward,
+  // Goes to the building that somebody points at, or goes along with a person.
+  onDouble: (event) => {
+    const asked = run && worldReady ? view.ask(pointerOf(event), false)?.asked : undefined;
+    if (asked?.kind === 'walker') return view.camera.follow({ person: asked.person });
+    if (asked?.kind === 'structure') return view.camera.goTo({ structure: asked.structure });
+    return false;
+  },
   onHover: (event) => {
     if (!run || event.timeStamp - lastHover <= HOVER_PAUSE) return;
     lastHover = event.timeStamp;
@@ -1689,9 +1670,7 @@ function frame(now: number): void {
         : awaited || isWithdrawing
           ? ARRIVAL_SECONDS
           : DESCENT_SECONDS;
-    const { isReturning } = view.camera;
-    const isClose = Math.abs(way) < NEARLY_THERE && !isReturning;
-    if (awaited && !opening.isOn && isClose) beginYears();
+    if (awaited && !opening.isOn && Math.abs(way) < NEARLY_THERE) beginYears();
     // Both ways are slow where they meet, in orbit. Whoever only passes there does not wait.
     const hurry = passing ? 1 + 2 * Math.max(0, 1 - Math.abs(view.position) / 0.14) : 1;
     // The way itself is slow at both ends. Anywhere else, the eye slows down before it stops.
@@ -1699,10 +1678,9 @@ function frame(now: number): void {
       heading === 'rest' ? Math.min(hurry, Math.abs(way) * 9 + 0.03) / wholeWay : hurry / wholeWay;
     drift += (Math.sign(way) * wanted - drift) * Math.min(1, seconds * 3);
     const next = clamp(view.position + drift * seconds, -1, 1);
-    const there = way === 0 || (drift * way > 0 && Math.abs(next - view.position) >= Math.abs(way));
+    const there = drift * way > 0 && Math.abs(next - view.position) >= Math.abs(way);
     view.position = there ? goal : next;
-    // A hand that has let go may still be on its way to the film.
-    if (there && !isReturning) {
+    if (there) {
       view.resting = heading === 'rest';
       heading = null;
       passing = false;
@@ -1722,12 +1700,10 @@ function frame(now: number): void {
     moving = true;
   }
   // From the lookout nobody sees into the rooms, and years pass more smoothly without them.
-  // A hand that wavers there may not send them in and out.
-  const roomsFrom = restOn() + (view.camera.isFree && view.furnished ? 0.02 : 0.05);
-  const seesRooms = view.position > roomsFrom;
+  const seesRooms = view.position > restOn() + 0.05;
   view.furnished = heading === 1 || seesRooms;
   // On its last steps to the hill, the eye would rise over the town if the host moved house.
-  if (host !== null && !view.camera.isFree && keepsUp !== (seesRooms || heading !== 'rest')) {
+  if (host !== null && keepsUp !== (seesRooms || heading !== 'rest')) {
     keepsUp = !keepsUp;
     view.follow(keepsUp ? host : null);
   }
@@ -1744,13 +1720,7 @@ function frame(now: number): void {
     moving = true;
   }
 
-  // The head of the sheet tells about whoever lives behind the window, but only at that window.
-  const wanted = view.isAtWindow ? smoothstep(0.66, 0.88, view.position) : 0;
-  // A hand comes to a window from anywhere, so there the heads need a moment to change places.
-  const step = view.camera.isFree ? seconds * 3 : 1;
-  if (turned !== wanted) moving = true;
-  turned += clamp(wanted - turned, -step, step);
-  if (view.camera.isFree && moving) noticePlace();
+  const turned = smoothstep(0.66, 0.88, view.position);
   const [above, below] = headHeights as [number, number];
   headRoom.style.height = `${above + (below - above) * turned}px`;
   heads[0].style.transform = `translateY(${-turned * above}px)`;
