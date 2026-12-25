@@ -167,7 +167,7 @@ const PALE_ROCK: Rgb = [0.47, 0.445, 0.415];
 /** Rock rich in iron that never rusted. */
 const DARK_ROCK: Rgb = [0.15, 0.138, 0.135];
 /** Olivine and its dust, on dry worlds with some air. */
-const OLIVE: Rgb = [0.305, 0.292, 0.165];
+const OLIVE: Rgb = [0.245, 0.262, 0.166];
 const LOAM: Rgb = [0.34, 0.285, 0.215];
 const RED_CLAY: Rgb = [0.44, 0.2, 0.115];
 const BLACK_SAND: Rgb = [0.13, 0.125, 0.135];
@@ -255,7 +255,7 @@ export function createLook(planet: Planet, facts: PlanetFacts): Look {
   const rime = smoothstep(140, 60, kelvin);
   const dust = Math.max(0, 1 - smog - acid - mist - rime);
   const peak = Math.max(...ground.plain);
-  const dustColor = mix([1, 1, 1], scale(ground.plain, 1 / peak), 0.36);
+  const dustColor = mix([1, 1, 1], scale(ground.plain, 1 / peak), 0.26);
   const hazeColor = blendWeighted([
     [scale(dustColor, 0.975), dust + 0.001],
     [[0.992, 0.993, 0.996], mist],
@@ -561,7 +561,7 @@ function starLook(planet: Planet, facts: PlanetFacts): StarLook | null {
   const color = blackBodyColor(facts.star.temperatureKelvin);
   return {
     // Eyes get used to colored light, though not completely.
-    color: [power(color[0], 0.62), power(color[1], 0.62), power(color[2], 0.62)],
+    color: [power(color[0], 0.52), power(color[1], 0.52), power(color[2], 0.52)],
     irradiance: facts.insolationEarth,
     angularRadius: clamp(
       ((facts.star.radiusSolar * 0.00465) / planet.parameters.orbitAu) * 1.7,

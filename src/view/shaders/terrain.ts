@@ -58,7 +58,7 @@ vec3 groundColor(vec3 p, vec3 planet, float altitude, float level, float walls, 
   vec4 near = texture(uNoise, planet / vec3(2900.0, 2100.0, 2900.0));
   float drift = smoothstep(0.26, 0.74, wide.g * 0.55 + near.r * 0.45);
   // From orbit, all these sheets together would look like camouflage.
-  drift = mix(drift, 0.6, smoothstep(5000.0, 30000.0, length(cameraPosition - p)));
+  drift = mix(drift, 0.6, 0.45 * smoothstep(500.0, 2000.0, length(cameraPosition - p)) + 0.55 * smoothstep(5000.0, 30000.0, length(cameraPosition - p)));
   vec3 color = mix(uPlain, uPatch, clamp(smoothstep(0.35, 0.85, soft) * 0.6 + (1.0 - drift) * 0.4, 0.0, 1.0));
   color *= mix(0.8, 1.1, drift);
   float warp = texture(uNoise, planet / 2300.0).g - 0.5;
@@ -258,6 +258,9 @@ void main() {
     n = normalize(mix(n, up, 0.85 * smoothstep(3.5, 0.0, sea) * smoothstep(2500.0, 900.0, away)));
     level = dot(n, up);
   }
+  // Halfway down, hills are too gentle to read. Drawn steeper, as on a map, they give the land its shape.
+  float region = smoothstep(700.0, 2400.0, away) * (1.0 - smoothstep(9000.0, 24000.0, away));
+  if (uCloudWorld < 0.5) n = normalize(up + (n - up * dot(n, up)) / max(dot(n, up), 0.2) * (1.0 + 1.5 * region));
   if (uCloudWorld < 0.5) ripple(vPosition, planet, away, worn, n, open);
 
   vec3 color;
@@ -295,13 +298,18 @@ void main() {
     // A dark, damp shore.
     float damp = mix(2.0, 9.0, smoothstep(1500.0, 7000.0, away));
     color *= mix(1.0, 0.62, smoothstep(damp, 0.0, sea) * (1.0 - wet) * (1.0 - ice));
-    float veins = texture(uNoise, planet / 5200.0).b;
-    // From orbit the cracks are thinner than a pixel and would break up into dashes.
-    float width = max(length(dFdx(planet)), length(dFdy(planet)));
-    float vein = smoothstep(0.035, 0.0, abs(veins - 0.5)) * 0.5 * (1.0 - smoothstep(14.0, 45.0, width));
+    // Sea ice breaks into plates. Dark water shows where they part, wide in some places, closed in others.
+    vec4 drifted = texture(uNoise, planet / 3300.0);
+    vec2 bent = vPosition.xz + (drifted.rg - 0.5) * 900.0;
+    float foot = max(length(dFdx(vPosition)), length(dFdy(vPosition)));
+    float wide = mix(4.0, 60.0, smoothstep(0.45, 0.85, drifted.a));
+    float leads = smoothstep(wide + foot, wide * 0.5, net(bent / 1500.0) * 1500.0) * smoothstep(0.3, 0.6, drifted.a)
+      + 0.5 * smoothstep(9.0 + foot, 3.0, net(bent / 380.0 + 7.0) * 380.0) * smoothstep(0.42, 0.7, drifted.b);
+    leads = min(leads, 1.0) * (1.0 - smoothstep(14.0, 60.0, foot)) * (1.0 - smoothstep(8000.0, 15000.0, length(vPosition.xz)));
+    float snowed = 0.84 + 0.22 * texture(uNoise, planet / 1500.0).g - 0.1 * texture(uNoise, planet / 420.0).r;
     // Shallow water shows a little of its bed.
     vec3 water = mix(uSeaColor, mix(uSeaColor, uPlain, 0.35), smoothstep(-26.0, 0.0, sea));
-    color = mix(color, mix(water, uIceColor * (1.0 - vein * 0.4), ice), wet);
+    color = mix(color, mix(water, mix(uIceColor * snowed, uSeaColor * 1.6, leads * 0.75), ice), wet);
     n = normalize(mix(n, up, wet * (1.0 - ice)));
   }
 

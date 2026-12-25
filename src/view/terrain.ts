@@ -272,13 +272,17 @@ export class Terrain {
       const field = smoothstep(0.02, 0.3, broad.sample(x / 2600, y / 2600 + 31, z / 2600));
       const strength = look.dunes * field * (1 - this.rock) * visible(105, spacing);
       if (strength > 0.01) {
-        const bend = fine.sample(x / 420, y / 420, z / 420) * 2.6;
+        // Crests swing, rise and sink along their length, and break off where they are lowest.
+        const bend =
+          fine.sample(x / 780, y / 780, z / 780) * 2.2 +
+          broad.sample(x / 210, y / 210 + 5, z / 210) * 0.7;
+        const tall = smoothstep(-0.3, 0.42, fine.sample(x / 300 + 8, y / 300, z / 300));
         const phase = (x * 0.8 + z * 0.35 + y * 0.45) / 105 + bend;
         const wave = phase - Math.floor(phase);
         // A long windward slope and a short steep lee.
         const crest = wave < 0.72 ? smoothstep(0, 0.72, wave) : 1 - smoothstep(0.72, 1, wave);
-        height += crest * 6.5 * strength;
-        this.dune = crest * strength;
+        height += crest * 9 * tall * strength;
+        this.dune = crest * tall * strength;
       }
     }
     return height;

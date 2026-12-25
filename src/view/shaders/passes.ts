@@ -44,6 +44,9 @@ uniform mat4 uShadowMatrix[4];
 uniform float uShadowOn;
 uniform vec4 uGlow[GLOWS]; // position, softness
 uniform vec3 uGlowLight[GLOWS];
+uniform float uExposure;
+/** Brightness, as the eye sees it, that lit haze only approaches. */
+const float GLOW_LIMIT = 0.05;
 uniform float uGlowBoost;
 in vec2 vUv;
 layout(location = 0) out vec4 outLight;
@@ -88,15 +91,23 @@ float deckTop(vec3 from, float high) {
   return cloudField(normalize(from) * uRadius).y + lumps * mix(0.3, 1.0, over);
 }
 
+/** Clouds end in tatters. Right above the town, the map keeps its word about the gap there. */
+vec2 raggedField(vec3 from, vec2 noise) {
+  float free = smoothstep(700.0, 3200.0, length(from + uCenter));
+  vec3 aside = vec3(noise.x - 0.5, 0.5 - noise.y, noise.y - noise.x) * 2600.0 * free;
+  return cloudField(normalize(from + aside) * uRadius);
+}
+
 /** \`grain\` is the distance between samples. Detail finer than that would only flicker. */
 float cloudDensity(vec3 from, float height, float grain) {
   float h = (height - uCloud.z) / (uCloud.w - uCloud.z);
   if (h <= 0.0 || h >= 1.0) return 0.0;
-  vec2 field = cloudField(normalize(from) * uRadius);
+  vec3 q = from + uDrift * 1.3;
+  vec4 lumps = textureLod(uNoise, q / 3900.0, log2(max(grain / 61.0, 1.0)));
+  vec2 field = raggedField(from, lumps.rg);
   float cover = field.x;
   if (cover <= 0.0) return 0.0;
-  vec3 q = from + uDrift * 1.3;
-  float large = textureLod(uNoise, q / 3900.0, log2(max(grain / 61.0, 1.0))).b;
+  float large = lumps.b;
   // Thick clouds tower and thin ones stay low, which gives a deck its hills.
   float over = smoothstep(0.4, 0.8, uCloud.x);
   float tall = clamp(field.y + (large - 0.5) * 0.5 * over * mix(1.0, 0.16, highAbove()), 0.12, 1.0);
@@ -309,6 +320,7 @@ void main() {
   }
 
   // The colony lights the air around it. For one lamp the sum along a ray has a closed form.
+  vec3 glow = vec3(0.0);
   for (int g = 0; g < GLOWS; g++) {
     if (dot(uGlowLight[g], vec3(1.0)) <= 0.0) continue;
     vec3 to = uGlow[g].xyz - uEye;
@@ -322,8 +334,10 @@ void main() {
     float place = pow(clamp((b - t0) / max(t1 - t0, 1.0), 0.0, 1.0), 1.0 / crowd) * float(STEPS);
     int k = int(place);
     vec3 way = mix(along[min(k, STEPS)], along[min(k + 1, STEPS)], fract(place));
-    light += uGlowLight[g] * scatter * sum / (4.0 * PI) * way * uGlowBoost;
+    glow += uGlowLight[g] * scatter * sum / (4.0 * PI) * way * uGlowBoost;
   }
+  // The eye gets used to a bright town. Without this, a large one would drown in its own haze.
+  light += glow / (1.0 + dot(glow, vec3(0.333)) * uExposure / GLOW_LIMIT);
 
   outLight = vec4(light, stored);
   outKept = vec4(kept, 1.0);
