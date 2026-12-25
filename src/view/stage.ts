@@ -647,6 +647,8 @@ export class Stage {
     set('uSoil', new Vector3(...world.soil));
     set('uLay', layTexture(world.lay));
     set('uLayHalf', world.lay?.half ?? 0);
+    // Loaded now. In the middle of the first shadow pass, three.js would draw with the wrong map.
+    this.renderer.initTexture(this.shared.uLay!.value as Texture);
     (this.shared.uClimate!.value as Texture | null)?.dispose();
     set('uClimate', climateTexture(look.climate));
     set('uTurn', [
