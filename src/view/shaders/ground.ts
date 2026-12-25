@@ -269,6 +269,18 @@ vec3 relief(vec2 at, float foot, float trodden) {
       sum += high * vec3(sin(phase), (WIND * 6.2832 / size + bend.yz * 2.4 * 6.2832 / (size * 9.0)) * slope);
     }
   }
+  // Powder drifts into soft low waves across the wind.
+  if (powder > 0.0 && air > 0.5) {
+    vec2 across = vec2(-WIND.y, WIND.x);
+    for (int i = 0; i < 2; i++) {
+      vec2 size = i == 0 ? vec2(1.5, 6.5) : vec2(0.5, 1.9);
+      float keep = powder * left * (1.0 - smoothstep(0.1, 0.45, foot / size.x)) * smoothstep(0.05, 0.5, uGrit.y);
+      if (keep <= 0.0) continue;
+      vec2 q = vec2(dot(at, WIND), dot(at, across)) / size + float(i) * 5.0;
+      vec3 w = wave(q + vec2(0.4 * wave(q).x, 0.0));
+      sum += keep * (i == 0 ? 0.075 : 0.017) * vec3(w.x, w.y / size.x * WIND + w.z / size.y * across);
+    }
+  }
   // Wind carves hard snow into long low ridges. Their noses stand steep against it, and their
   // backs run out in its lee. Between them lies the older crust, rough as a file.
   if (crust > 0.0) {
@@ -376,6 +388,18 @@ vec3 skinned(vec3 color, vec3 p, vec3 planet, float away, float bare, float worn
     if (uLampPosition.w > 0.0) skin.lampShade = mix(1.0, traceShade(at, normalize(toLamp), here), marks);
   }
 
+  // Beyond that map, ways between the houses are shallow troughs with a low bank on each side.
+  if (worn > 0.02 && foot < 1.6) {
+    float e = max(uWornArea.x / 512.0, foot);
+    vec2 rise = vec2(wornAt(p + vec3(e, 0.0, 0.0)) - wornAt(p - vec3(e, 0.0, 0.0)),
+      wornAt(p + vec3(0.0, 0.0, e)) - wornAt(p - vec3(0.0, 0.0, e))) / (2.0 * e);
+    float deep_ = 0.03 + 0.9 * uFeet.y;
+    float bank = 1.0 - 2.6 * smoothstep(0.12, 0.5, worn);
+    slope += rise * deep_ * bank * 1.6 * (1.0 - marks);
+    high -= deep_ * smoothstep(0.2, 0.7, worn) * (1.0 - marks);
+    cavity += 0.35 * smoothstep(0.25, 0.7, worn) * (1.0 - marks);
+  }
+
   // Stones of two sizes. Powder snow has buried them.
   Stone stone = stonesAt(at, 0.62, uGrit.x * (1.0 - 0.6 * trodden), foot, uStoneRound, toLamp);
   Stone small = stonesAt(at + 3.0, 0.19, uGrit.x * (1.0 - 0.8 * trodden), foot, uStoneRound, toLamp);
@@ -390,7 +414,7 @@ vec3 skinned(vec3 color, vec3 p, vec3 planet, float away, float bare, float worn
   float table = high - swell + (wide.r - 0.5) * 0.06 + (fine.g - 0.5) * 0.05 - 0.07 * sunk * wet - 0.02 * trodden * wet + 0.185 - 0.255 * wet;
   float soft = 0.003 + 0.012 * min(foot, 1.0);
   skin.film = smoothstep(soft, -soft, table) * smoothstep(0.1, 0.35, wet);
-  skin.damp = clamp(wet * (0.34 + 1.5 * smoothstep(0.085, 0.0, table) + 0.35 * beside + 0.5 * mark.b), 0.0, 1.0);
+  skin.damp = clamp(wet * (0.75 + 1.1 * smoothstep(0.085, 0.0, table) + 0.35 * beside + 0.5 * mark.b), 0.0, 1.0);
 
   // Fallen snow lies where the wind lets go of it: in long tongues, in hollows, behind stones.
   // It has a thickness, so its edge catches the light.
@@ -430,7 +454,7 @@ vec3 skinned(vec3 color, vec3 p, vec3 planet, float away, float bare, float worn
   color = mix(color, rock, on * mix(0.9, 0.55, uFeet.w));
   slope = mix(slope, stone.slope, on);
   float held = skin.damp * (1.0 - 0.35 * on);
-  color *= mix(1.0, 0.27, held);
+  color *= mix(1.0, 0.25, held);
   color = mix(color, uFrostColor * mix(1.0, 0.9, uFeet.x), skin.snow * mix(0.93, 1.0, uFeel.w) * (1.0 - on * 0.8));
   // Broken crust and trodden snow turn gray, and a boot turns up the darker soil below dust.
   float turned = clamp(0.8 * mark.b + 0.7 * smoothstep(0.2, 0.9, mark.r / (uFeet.y + 0.002)), 0.0, 1.0);
@@ -634,7 +658,8 @@ void main() {
     float behind = smoothstep(-0.4, 0.8, lee);
     float reach = mix(0.45, 2.7, behind);
     float high = depth * mix(0.45, 1.0, behind) * exp(-max(d, 0.0) * max(d, 0.0) / (reach * reach));
-    float dug = depth * 0.32 * smoothstep(0.1, -0.7, lee) * smoothstep(0.75, 0.0, abs(d - 1.5));
+    float dug = depth * 0.26 * smoothstep(0.1, -0.7, lee) * smoothstep(0.35, 0.65, soft(vWorld * 0.31 + 9.0))
+      * smoothstep(1.0, 0.0, abs(d - 1.6 + 1.6 * (soft(vWorld * 0.47) - 0.5)));
     outColor = vec4(dug, 0.0, 0.0, high * smoothstep(6.0, 4.5, d));
   }
 }

@@ -178,22 +178,15 @@ export function planTraces(
         6,
         0.34 * blown + 0.06,
       );
-  // Walls stand in the ground: people push soil against them, and it slumps.
-  for (const one of [house, ...others])
-    add(
-      MARK.berm,
-      one.x,
-      one.z,
-      one.heading,
-      [one.width / 2, one.depth / 2],
-      2.2,
-      PUSHED * (1 - 0.6 * footing.frozen * footing.crusted),
-    );
 
   // Where many walk, single steps vanish into a trodden way.
   const days = footing.printDays;
-  const most = lerp(MOST_PASSES, MOST_KEPT, smoothstep(1e3, 1e6, days) * footing.holdsEdges);
-  const passes = Math.round(clamp(VISITS_PER_DAY * days, 2, most) * (1 - 0.8 * sunk));
+  const most = lerp(
+    MOST_PASSES,
+    MOST_KEPT,
+    smoothstep(1e3, 1e6, days) * footing.holdsEdges * (1 - sunk),
+  );
+  const passes = Math.round(clamp(VISITS_PER_DAY * days, 2, most) * (1 - 0.6 * sunk));
   const trodden = smoothstep(0.5, 40, days);
   const packed = Math.min(deep * 0.62, 0.17);
   for (const { points, width } of ways) {
@@ -234,6 +227,7 @@ export function planTraces(
   const at = house.window;
   const stand = world(at + 0.35, front + 1.45);
   walk(bent(world(at + 3.4, front + half), world(at + 0.4, front + 1.75), 0.06), deep, 0);
+  walk(bent(world(at - 4.6, front + half), world(at + 0.3, front + 1.8), -0.13), deep, 0);
   for (const side of [-1, 1])
     add(
       MARK.boot,
@@ -269,6 +263,18 @@ export function planTraces(
       0,
     );
   }
+  // Walls stand in the ground: people push soil against them, and it slumps.
+  for (const one of [house, ...others])
+    add(
+      MARK.berm,
+      one.x,
+      one.z,
+      one.heading,
+      [one.width / 2, one.depth / 2],
+      2.2,
+      PUSHED * (1 - 0.6 * footing.frozen * footing.crusted),
+    );
+
   return {
     spots: Float32Array.from(spots),
     forms: Float32Array.from(forms),

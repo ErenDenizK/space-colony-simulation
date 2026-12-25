@@ -116,11 +116,13 @@ const FACING: Setting['window'] = { from: [-1.2, 1.3, 13], to: [0.4, 1.6, 2], fo
 const FROM_THE_HEAP: Setting['town'] = { from: [70, 16, 75], to: [6, 0, 8], fov: 24 };
 /** By night the smog is the larger half: the town is small at the bottom of it. */
 const UNDER_THE_SMOG: Setting['town'] = { ...FROM_THE_HEAP, to: [6, 15, 8], fov: 29 };
+/** By day the smog glows over a dark, wet plain, so half of the frame belongs to it. */
+const TOWARD_THE_GLOW: Setting['town'] = { ...FROM_THE_HEAP, to: [6, 7.5, 8], fov: 27 };
 const FROM_THE_SIDE: Setting['town'] = { from: [-80, 9, 60], to: [-3, 5, -2], fov: 22 };
 /** The same place, with the head up: without air, the sky is the darkest thing by day too. */
 const UNDER_THE_BLACK: Setting['town'] = { ...FROM_THE_SIDE, to: [-3, 14, -2] };
 /** The same place again, for an evening: the sky holds the light, and the town is its dark edge. */
-const UNDER_THE_GLOW: Setting['town'] = { ...FROM_THE_SIDE, to: [0, 11, -2] };
+const UNDER_THE_GLOW: Setting['town'] = { ...FROM_THE_SIDE, to: [-5, 12.4, -8], fov: 20 };
 const AT_THE_GABLE: Setting['town'] = { from: [-32, 1.7, 20], to: [6, 4.4, -8], fov: 38 };
 
 type Eyes = Pick<Setting, 'town' | 'window'>;
@@ -136,8 +138,8 @@ type Towns = Partial<Record<Hour, Setting['town']>>;
 function turning(planet: Planet, eyes: Eyes, dusk = DAY.dusk, towns: Towns = {}): World['hours'] {
   const base = { planet, seed: 3, crew: 60, year: 18, ...eyes };
   return {
-    noon: { ...base, shot: DAY.noon },
-    dusk: { ...base, shot: dusk },
+    noon: { ...base, shot: DAY.noon, town: towns.noon ?? eyes.town },
+    dusk: { ...base, shot: dusk, town: towns.dusk ?? eyes.town },
     night: { ...base, shot: DAY.night, town: towns.night ?? eyes.town },
   };
 }
@@ -171,6 +173,8 @@ export const WORLDS: readonly World[] = [
   {
     id: 'titan',
     hours: turning(TITAN, { town: FROM_THE_HEAP, window: BESIDE }, DAY.dusk, {
+      noon: TOWARD_THE_GLOW,
+      dusk: TOWARD_THE_GLOW,
       night: UNDER_THE_SMOG,
     }),
   },

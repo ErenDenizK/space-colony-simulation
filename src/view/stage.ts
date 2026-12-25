@@ -1068,14 +1068,18 @@ export class Stage {
     const exposure = Math.exp(
       lerp(Math.log(near), Math.log(orbit * lerp(airless ? 0.62 : 1, 9, behind)), height),
     );
-    this.exposureNow = exposure;
+    // Under a low star without air, most of what is near lies in black shade. The eye opens for it
+    // and lets the sunlit ground burn. That changes nothing between the lamp and the star.
+    const shaded = airless ? lerp(1.5, 1, smoothstep(0.1, 0.42, sine)) : 1;
+    const opened = exposure * lerp(1, shaded, this.daylight * (1 - height));
+    this.exposureNow = opened;
     const develop = this.developMaterial.uniforms;
-    develop.uContrast!.value = lerp(1.35, lerp(1.5, 1.85, lid), height);
+    develop.uContrast!.value = lerp(1.35 + 0.3 * lid * this.daylight, lerp(1.5, 1.85, lid), height);
     // Air between the eye and the ground pales colors, and in orbit there is none.
     develop.uVivid!.value = lerp(0.4, lerp(0.95, 0.12, lid), height);
     // What the eye has adapted to stays; what is brighter or darker moves away from it.
     develop.uPivot!.value = lerp(key * 0.8, 0.24, height);
-    this.shared.uExposure!.value = exposure;
+    this.shared.uExposure!.value = opened;
     // Molten rock is about as bright as sunlit ground. At night it would blind, so it is held back.
     this.shared.uEmber!.value = Math.min(0.05, 1.5 / exposure);
     // Lamps and the night sky are drawn relative to the adapted eye.
@@ -1092,8 +1096,11 @@ export class Stage {
     // and rooms stay bright beside it.
     const red = star ? Math.pow(star.visible, -0.36 * smoothstep(0, 0.4, this.daylight)) : 1;
     const burning = (1 + 1.8 * lid * this.daylight) * red;
-    const lamp =
-      lerp(burning * 0.0105 * Math.pow(dark, 0.42), 0.016 * Math.pow(dark, 0.82), height);
+    const lamp = lerp(
+      burning * 0.0105 * Math.pow(dark, 0.42),
+      0.016 * Math.pow(dark, 0.82),
+      height,
+    );
     const most = lerp(LAMP_SHOWN, 60, height) / exposure;
     (this.shared.uWindowLight!.value as Vector3).copy(vector(WARM, (lamp * most) / (lamp + most)));
     this.shared.uGlowBoost!.value = lerp(3, 150, height);
@@ -1114,8 +1121,10 @@ export class Stage {
     }
     (this.stars.material as RawShaderMaterial).uniforms.uStars!.value =
       (7 / exposure) *
+      // Bright air drowns them.
+      (airless ? 1 : 1 - smoothstep(0.12, 0.5, this.daylight)) *
       (star ? clamp(1.1 - Math.log10(1 + (arriving * 40) / Math.sqrt(faint)), 0, 1) : 1.15);
-    if (this.unseen) this.closeEye(this.unseen, look, exposure);
+    if (this.unseen) this.closeEye(this.unseen, look, opened);
   }
 
   /** Dims ordinary light to a memory of the place, and lets rays light the ground instead. */
@@ -1295,6 +1304,21 @@ export class Stage {
       this.draw(this.upMaterial, this.ups[i]!);
       below = this.ups[i]!;
     }
+    // Haze throws the light of a lamp a little aside, so in thick air every lamp has a halo. In
+    // empty space only the lens does that.
+    const { gas, haze } = this.world.look;
+    const fog =
+      1 -
+      Math.exp(
+        -luminance(
+          [0, 1, 2].map((i) => gas.extinction[i]! + haze.extinction[i]!) as unknown as Rgb,
+        ) * Math.min(eye.focus, 2000),
+      );
+    this.developMaterial.uniforms.uGlowShare!.value = lerp(
+      this.world.look.surfaceBar < 1e-3 ? 0.06 : 0.09 + 0.55 * fog,
+      0.1,
+      eye.height,
+    );
     this.developMaterial.uniforms.uImage!.value = image.texture;
     this.developMaterial.uniforms.uGlowImage!.value = below.texture;
     this.draw(this.developMaterial, this.developed);
