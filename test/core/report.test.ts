@@ -207,7 +207,7 @@ describe('the trail in the report', () => {
 describe('a vote to go home', () => {
   it('promises one ship only where one is enough', () => {
     const run = runColony(
-      createExperiment(generatePlanet(19), 1, { crew: 300, cargoTonnes: 3_300 }, 25),
+      createExperiment(generatePlanet(14), 1, { crew: 300, cargoTonnes: 3_300 }, 25),
     );
     const { log } = run.state;
     const vote = log.find((event) => event.text.startsWith('The colony votes to go home.'))!;

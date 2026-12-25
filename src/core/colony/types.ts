@@ -205,6 +205,7 @@ export type EventCause =
 
 export type EventKind =
   | 'landing'
+  | 'giant'
   | 'ship-arrived'
   | 'ship-lost'
   | 'ship-missed'
@@ -426,6 +427,12 @@ export interface SupplyState {
   nextShipDay: number | null;
   /** Number of the flight window that the next ship uses. Windows follow the orbits. */
   window: number;
+  /** Coming windows for which nobody at home will start a ship, because the money was cut. */
+  unsent: number[];
+  /** Window of the last ship, once the program has ended. */
+  last: number | null;
+  /** The last cut or lost ship, until a ship arrives that left after it. */
+  trouble: number | null;
   shipsArrived: number;
   /** Willingness at home to keep sending ships, from 0 to 1. */
   support: number;

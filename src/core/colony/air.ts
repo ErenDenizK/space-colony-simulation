@@ -211,7 +211,7 @@ export function nitrogenTarget(
   const waiting =
     nitrogenSource(context.facts) !== 'none'
       ? 0.5
-      : 1.5 * context.experiment.planet.parameters.supplyIntervalYears;
+      : 1.5 * (context.facts.supply?.intervalYears ?? 0);
   return (
     nitrogenNeeded(state) * (1.12 + 0.2 * state.society.caution) +
     (leaks + beds) * DAYS_PER_YEAR * waiting

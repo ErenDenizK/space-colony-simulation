@@ -2,6 +2,7 @@
 
 import '@fontsource-variable/atkinson-hyperlegible-next';
 import './style.css';
+import { spokenDays } from '../core/colony/colony.ts';
 import {
   questionsAt,
   readQuestion,
@@ -18,7 +19,7 @@ import { checkPlanet, type PlanetIssue } from '../core/planet/check.ts';
 import { generatePlanet } from '../core/planet/generate.ts';
 import type { Planet, PlanetParameters } from '../core/planet/parameters.ts';
 import { derivePlanet, type PlanetFacts } from '../core/planet/physics.ts';
-import { PRESETS } from '../core/planet/presets.ts';
+import { FIRST_WORLD, PRESETS, findPreset } from '../core/planet/presets.ts';
 import { eveningClock } from '../view/sky.ts';
 import { QUALITIES, type Quality } from '../view/stage.ts';
 import { ColonyView } from '../view/view.ts';
@@ -71,7 +72,7 @@ view.calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 /** Whether the sheet lies below the picture, as in style.css. */
 const upright = matchMedia('(max-width: 760px) and (max-aspect-ratio: 1)');
 
-let base: Planet = PRESETS[0]!;
+let base: Planet = findPreset(FIRST_WORLD);
 let planet: Planet = base;
 let facts: PlanetFacts = derivePlanet(planet.parameters);
 let seed = 1;
@@ -461,6 +462,22 @@ function celsius(kelvin: number): string {
   return `${value < 0 ? '−' : ''}${Math.abs(value)} °C`;
 }
 
+/** What the giant and the way from home mean for this world, where it has them. */
+function neighborEntries(): [string, string][] {
+  const { giant, supply } = facts;
+  const entries: [string, string][] = [];
+  if (giant) {
+    entries.push(['Giant in the sky', `${spoken(giant.widthDegrees / 0.52)} times our Moon`]);
+    if (giant.eclipseHours > 0 && giant.heightDegrees > 0)
+      entries.push(['Longest eclipse', `${spoken(giant.eclipseHours)} hours`]);
+  }
+  if (supply) {
+    entries.push(['Ships', `Every ${spokenDays(supply.intervalDays)}`]);
+    entries.push(['Flight from home', spokenDays(supply.flightDays)]);
+  }
+  return entries;
+}
+
 function showFacts(): void {
   const p = planet.parameters;
   const site = facts.site;
@@ -482,6 +499,7 @@ function showFacts(): void {
               : `${spoken(site.dayHours)} hours`,
     ],
     ['Year', facts.yearDays === null ? 'None' : `${spoken(facts.yearDays)} days`],
+    ...neighborEntries(),
   ];
   factList.replaceChildren(
     ...entries.map(([label, value]) =>
@@ -489,7 +507,7 @@ function showFacts(): void {
     ),
   );
   warnings.replaceChildren(
-    ...checkPlanet(p, facts).map((issue) =>
+    ...checkPlanet(p, facts, planet.companions).map((issue) =>
       make('p', { class: issue.severity, text: issue.message }),
     ),
   );
@@ -1275,10 +1293,10 @@ canvas.addEventListener('webglcontextrestored', () => {
 });
 
 function planetFromAddress(): Planet {
-  const name = options.get('planet') ?? 'mars';
+  const name = options.get('planet') ?? FIRST_WORLD;
   const number = /^(?:r|random-)(\d{1,9})$/.exec(name);
   if (number) return generatePlanet(Number(number[1]));
-  return PRESETS.find((preset) => preset.id === name) ?? PRESETS[0]!;
+  return PRESETS.find((preset) => preset.id === name) ?? findPreset(FIRST_WORLD);
 }
 
 seed = options.has('seed')
