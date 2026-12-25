@@ -508,9 +508,11 @@ export function addBornRoom(parts: PartBin, room: Room): RoomReport {
     );
   }
   const [tx, tz] = [-0.5, -1.8];
+  // The round window of a light world shows less at its sides.
+  const left = weight === 0 ? -1.1 : -1.38;
   addTable(parts, room, tx, tz);
   addDrum(parts, room, 0.32, -1.12, weight === 0);
-  addDrum(parts, room, -1.38, -1.2, weight === 0);
+  addDrum(parts, room, left, -1.2, weight === 0);
   // Tall leaves at the left of the glass, in a pot of coils.
   const potAt = at(-0.88, 0, -0.42);
   for (let i = 0; i < 5; i += 1)
@@ -639,11 +641,12 @@ export function addBornRoom(parts: PartBin, room: Room): RoomReport {
       { at: at(-0.86, 0, -0.95).toArray(), heading: 0.1, seated: false, task: 'plant' },
       { at: at(-0.38, 0, -2.72).toArray(), heading: 0.05, seated: false, task: 'table' },
       { at: at(0.32, 0, -1.12).toArray(), heading: -0.45, seated: true },
-      { at: at(-1.38, 0, -1.2).toArray(), heading: 0.6, seated: true },
       { at: at(0.46, 0, -0.92).toArray(), heading: 0.1, seated: false, low: true },
       { at: at(-0.32, 0, -0.75).toArray(), heading: 0.1, seated: false, low: true },
       { at: seatAt(184).toArray(), heading: 0.1, seated: true },
       { at: seatAt(212).toArray(), heading: 0.55, seated: true },
+      // Last, because leaves and frame hide half a face there on a light world.
+      { at: at(left, 0, -1.2).toArray(), heading: 0.6, seated: true },
     ],
   };
 }
