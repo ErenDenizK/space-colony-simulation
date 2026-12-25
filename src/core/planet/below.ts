@@ -22,7 +22,7 @@ export function describeBelow({
   moltenKilometers: depth,
   site,
 }: Pick<PlanetFacts, 'moltenKilometers' | 'site'>): string | null {
-  if (depth > NEAR_KILOMETERS || site.kind === 'floating') return null;
+  if (depth > NEAR_KILOMETERS || site.kind !== 'ground') return null;
   const whole = Math.max(1, Math.round(depth));
   const down =
     depth < 0.75

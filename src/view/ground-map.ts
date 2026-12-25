@@ -262,6 +262,11 @@ export class GroundMap {
     this.forget();
   }
 
+  /** Whether anything on the map has changed since it was last drawn. */
+  get isStale(): boolean {
+    return this.townStale;
+  }
+
   /** The next frame draws the map anew. */
   forget(): void {
     this.townStale = this.nearStale = true;

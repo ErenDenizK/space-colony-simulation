@@ -50,7 +50,7 @@ import { CRATES } from './objects/homes.ts';
 import { MAX_LAMPS, type ObjectModel, type Opening } from './objects/model.ts';
 import type { Movement } from './objects/motions.ts';
 import type { WornPath } from './paths.ts';
-import { stretchesOf, waysOf, type Way } from './ways.ts';
+import { isTrodden, stretchesOf, waysOf, type Way } from './ways.ts';
 import type { NearStone, NearStones } from './near-stones.ts';
 import type { Placement } from './settlement.ts';
 import type { Bank, Obstacle, Settling } from './settling.ts';
@@ -192,6 +192,8 @@ export class Town {
   private lampPlaces: DataTexture | null = null;
   private paths: readonly WornPath[] = [];
   private ways: readonly Way[] = [];
+  /** Whether anybody goes there by now, for each of them. */
+  private trodden: readonly boolean[] = [];
   /** The ground around all that stands here, for whoever draws finer things on it. */
   readonly settled: GroundMap;
   private sparks: Points | null = null;
@@ -327,15 +329,16 @@ export class Town {
    * first.
    */
   prepare(world: WorldData, eye: Pick<EyePose, 'position' | 'target'>, ground: number): void {
+    // The skin runs over the shape below it.
+    if (this.settled.isStale) this.floor.forget();
     // The ground throws shadows too, so it takes its shape first.
     this.settled.prepare(eye.position, eye.target, ground);
     if (this.walksStale && !world.look.cloudWorld) {
       this.walksStale = false;
-      const isUsed = ({ ends }: Way): boolean => ends.every((row) => (this.grown[row] ?? 0) > 0.2);
       const homes = this.placements.filter((_, row) => (this.grown[row] ?? 0) > 0.6);
-      this.floor.setWalks(this.ways.filter(isUsed), homes, world.surface.footing);
+      const ways = this.ways.filter((_, i) => this.trodden[i]);
+      this.floor.setWalks(ways, homes, world.surface.footing);
     }
-    // The skin runs over the shape below it, so it comes second.
     if (!world.look.cloudWorld)
       this.floor.prepare(this.tools.renderer, eye.position, eye.target, ground);
     // Their row in the table of lights comes after the last one of the settlement.
@@ -383,15 +386,25 @@ export class Town {
       if (p.kind !== 'boulder' && p.kind !== 'spoil-heap' && p.kind !== 'stone')
         this.town = Math.max(this.town, away);
     });
-    if (paths !== this.paths) this.ways = paths.length > 0 ? waysOf(placements, paths) : [];
-    this.paths = paths;
-    this.settled.setWays(stretchesOf(this.ways, growth));
+    this.layWays(paths);
     this.walksStale = true;
     this.copiesStale = true;
     this.shadowsStale = true;
     this.poolsStale = true;
     this.lampStale = true;
     this.windowsStale = true;
+  }
+
+  /** Presses the ways into the ground on which people go by now. Most days bring no other. */
+  private layWays(paths: readonly WornPath[]): void {
+    const isNew = paths !== this.paths;
+    if (isNew) this.ways = paths.length > 0 ? waysOf(this.placements, paths) : [];
+    this.paths = paths;
+    const growth = (row: number): number => this.grown[row]!;
+    const used = this.ways.map((way) => isTrodden(way, growth));
+    if (!isNew && used.every((one, i) => one === this.trodden[i])) return;
+    this.trodden = used;
+    this.settled.setWays(stretchesOf(this.ways, growth));
   }
 
   /** Changes how things look, but not their shape: their colors, and the plants in the beds. */

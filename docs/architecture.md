@@ -233,7 +233,7 @@ Nobody walks outside without a reason, and the record holds it. `errands.ts` fin
 - **At most 44 people** are drawn outside. Rare errands come first, then those near the place that the eye goes to.
 - **Company.** Children below nine go to school with a parent or an older child of the house, couples walk side by side, and in front of a door they fall in behind each other.
 
-`outdoorsOn` holds back all errands that can wait. A stone, a ship, a repair, and a newborn cannot.
+`outdoorsOn` holds back all errands that can wait, and where the rays of a giant leave less than 30% of the usual time outside, it holds them back on every day. A stone, a ship, a repair, and a newborn cannot.
 
 ### Asking
 
@@ -253,7 +253,7 @@ A visitor should see how a colony fares before the log says it. `signs.ts` reads
 - **Beds turn yellow, then bare.** A disease of the crops starts in one tunnel and reaches the others within 40 days. Sick beds are cut within 60 days and grow back within 120. Two small numbers per tunnel travel beside its wear in `state.y` (`packNeglect`): from 0 to 1 neglect, in steps of 2 wreckage, from 64 upward the beds, from 4096 upward the frost on the walls. So no object is built anew. The light behind the film takes the color of what grows there.
 - **Frost settles on what is cold.** Where air lies frozen on the ground, the wall of a heated house is still some degrees too warm for frost. `warmth.ts` turns the walls white within months after the last resident left, a machine stopped, or a tunnel went dark. How fast follows from the heat that a cold wall radiates.
 - **Warm things keep the ground bare.** Rings around reactors, heat wells, and, where there is hardly any air, homes. Only the radiated share of the heat counts, because wind carries off the rest. A ring grows with the cube root of time, as fast as the light can turn the frozen air into gas. `town.ts` draws the rings into the green channel of the map that has the paths in red, and only when a ring has moved by a twenty-fourth.
-- **The bench is empty.** When morale is below 0.45, nobody sits and looks at the town. The two on the bench are the largest people in the picture, and of all signs this one tells best how a colony will end. `outdoorsOn` says which share of the usual walks remains on a day: none for five days after a flare whose rays reach the ground, fewer in deep storms, 40% in a serious outbreak. The bench and the errands ask it.
+- **The bench is empty.** When morale is below 0.45, nobody sits and looks at the town. The two on the bench are the largest people in the picture, and of all signs this one tells best how a colony will end. `outdoorsOn` says which share of the usual walks remains on a day: none for five days after a flare whose rays reach the ground, fewer in deep storms, 40% in a serious outbreak, and never more than the rays of a giant allow. Where people live below, the bench stays empty. The bench and the errands ask it.
 
 ### Marks
 

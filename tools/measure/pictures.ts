@@ -73,8 +73,11 @@ export async function timePictures({
   const isGround = ({ name }: Object3D): boolean => /ground$/.test(name);
   const isObject = (thing: Object3D): boolean => (thing as InstancedMesh).isInstancedMesh;
   const nothing = (): boolean => false;
-  /** What to hide in the scene, and which steps to leave out. */
-  const parts: Record<string, { hides?: (thing: Object3D) => boolean; skips?: string[] }> = {
+  /** What to hide in the scene, which steps to leave out, and with how many samples to draw. */
+  const parts: Record<
+    string,
+    { hides?: (thing: Object3D) => boolean; skips?: string[]; samples?: number }
+  > = {
     'the whole picture': {},
     ...(renderer &&
       lab.goOn && {
@@ -83,7 +86,8 @@ export async function timePictures({
         'without both': { hides: (thing) => isGround(thing) || isObject(thing) },
         // All corners are worked out, and no pixel is painted.
         'scene without pixels': {},
-        'one sample for each pixel': {},
+        'two samples for each pixel': { samples: 2 },
+        'one sample for each pixel': { samples: 0 },
         'without the air': { skips: ['air'] },
         'without the lens': { skips: ['lens'] },
         'without the glow': { skips: ['glow'] },
@@ -140,7 +144,8 @@ export async function timePictures({
   for (let round = 0; round * (BLOCK - 1) < pictures; round += 1)
     for (const name of names) {
       part = name;
-      const samples = name === 'one sample for each pixel' ? sample(0) : null;
+      const wanted = parts[name]!.samples;
+      const samples = wanted === undefined ? null : sample(wanted);
       for (let i = 0; i < BLOCK; i += 1) {
         const one = draw();
         if (i > 0) found.get(name)!.push(one);

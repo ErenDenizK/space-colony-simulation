@@ -36,11 +36,13 @@ import {
   driftAfter,
   padLift,
   rainOf,
+  SETTLES_FROM,
   settlingOf,
   stoneInWind,
   treadOf,
   type Pad,
 } from './settling.ts';
+import { shipHeightOn, touchdownsOf } from './pad.ts';
 import { SignRecord, outdoorsOn } from './signs.ts';
 import { directionFromSite, type Terrain } from './terrain.ts';
 import type { TargetWindow, Town } from './town.ts';
@@ -78,10 +80,6 @@ const STORY = 10;
 const STORY_DAYS = 500;
 /** Share of the ground under frost below which nobody would see where it is gone. */
 const LEAST_FROST = 0.02;
-/** Days that a ship stands on its pad, days that it takes to come down or leave, and how high it goes. */
-const SHIP_STAY = 420;
-const SHIP_DAYS = 25;
-const SHIP_TOP = 2600;
 
 /** Days after which the ground around things is shaped anew. */
 const SETTLING_DAYS = 90;
@@ -164,8 +162,7 @@ export class ShownColony {
   private readonly signs: SignRecord;
   /** Null where no air lies frozen on the ground. */
   private readonly warmth: WarmthRecord | null;
-  /** Days on which a ship came down. */
-  private readonly landings: number[];
+  private readonly touchdowns: readonly number[];
   private readonly stones: readonly Stone[];
   private readonly errands: ErrandRecord;
   private readonly traffic: Traffic;
@@ -179,6 +176,8 @@ export class ShownColony {
   private watched = { closeUp: false, playing: false, calm: false };
   private walkedTo = 0;
   private planned: { key: string; day: number; seconds: number } | null = null;
+  /** Whether the day has changed since then while nobody saw it. */
+  private isOutdated = false;
   /** Things that a tool looks at. They stand on the ground. */
   beside: readonly Omit<Placement, 'y'>[] = [];
   private rotors: Rotor[] = [];
@@ -245,6 +244,7 @@ export class ShownColony {
       {
         glow: evening && Math.atan2(evening.x, evening.z),
         giant: giantBearing(planet.parameters, facts),
+        bySea: world.look.sea.kind !== 'none',
         scale: this.growth(state.clock.day),
         stones: stones.map(({ person, day }) => ({
           day,
@@ -305,23 +305,11 @@ export class ShownColony {
       world.look.cloudWorld || world.look.ground.frost < LEAST_FROST || facts.frostBar <= 0
         ? null
         : new WarmthRecord(state, facts, this.plan.placements, this.neglect, this.signs);
-    this.landings = [
-      0,
-      ...state.log.filter((event) => event.kind === 'ship-arrived').map((event) => event.day),
-    ];
+    this.touchdowns = touchdownsOf(state);
   }
 
-  /**
-   * Height of the ship above its pad, or null while there is none. A ship stays until
-   * its way home opens, and the last one leaves an empty pad.
-   */
   private shipHeight(): number | null {
-    const landed = this.landings.findLast((day) => day <= this.day + SHIP_DAYS);
-    if (landed === undefined) return null;
-    const since = this.day - landed;
-    if (since > SHIP_STAY + SHIP_DAYS) return null;
-    const away = Math.max(0, -since, since - SHIP_STAY) / SHIP_DAYS;
-    return away * away * SHIP_TOP;
+    return shipHeightOn(this.touchdowns, this.day);
   }
 
   private growthOf(placement: Placement): number {
@@ -406,12 +394,17 @@ export class ShownColony {
     return facts.star && !planet.parameters.tidallyLocked ? this.clock : null;
   }
 
+  /** Share of the usual ways outside that people do not put off today. */
+  private get outdoors(): number {
+    return outdoorsOn(this.state, this.day, this.place.facts.site.outsideShare);
+  }
+
   /** Moves to a moment and lights the lamps. What can be seen follows with `appear`. */
   moveTo(day: number, clock: number): void {
     const { state, plan } = this;
     this.day = day;
     this.clock = clock;
-    const areUpToIt = feelLikeSitting(this.signs.morale(day), outdoorsOn(state, day));
+    const areUpToIt = feelLikeSitting(this.signs.morale(day), this.outdoors);
     this.sitters = areUpToIt ? sittersOn(state, day) : [];
     const lights = windowLights({
       placements: plan.placements,
@@ -517,9 +510,12 @@ export class ShownColony {
     const { state, plan, planned, target, day, hour } = this;
     this.watched = { closeUp, playing, calm };
     const key = `${playing} ${day} ${hour?.toFixed(3)} ${closeUp && target?.placement} ${this.followed}`;
+    // Each plan takes many milliseconds, so what nobody sees waits until the eye is low enough.
+    this.isOutdated = planned !== null && planned.key !== key && (this.isOutdated || !seen);
+    if (this.isOutdated && !seen) return;
     const anew =
       !planned ||
-      !seen ||
+      this.isOutdated ||
       calm ||
       walked < planned.seconds ||
       (!playing && Math.abs(day - planned.day) > JUMP_DAYS);
@@ -532,7 +528,7 @@ export class ShownColony {
       for (const stay of this.stays)
         if (stay.house === this.house && stay.from <= day && day < stay.to) stayIn.add(stay.person);
     this.walkers.live(day, hour);
-    const outings = this.errands.on(day, hour, outdoorsOn(state, day), stayIn);
+    const outings = this.errands.on(day, hour, this.outdoors, stayIn);
     // Where nobody walks, people could only appear and vanish while the years pass.
     const isEmpty = calm && playing;
     this.traffic.plan(
@@ -559,6 +555,7 @@ export class ShownColony {
       (person) => (day - state.people[person]!.bornDay) / DAYS_PER_YEAR,
     );
     this.planned = { key, day, seconds: walked };
+    this.isOutdated = false;
   }
 
   /** Lets wind, rain, and feet shape the ground around everything that stands. */
@@ -570,7 +567,7 @@ export class ShownColony {
     const step = Math.floor(day / SETTLING_DAYS);
     const key = [
       step,
-      ...plan.placements.map((p) => (this.growthOf(p) >= 0.3 ? 1 : 0)),
+      ...plan.placements.map((p) => (this.growthOf(p) >= SETTLES_FROM ? 1 : 0)),
       this.deserted,
       this.traces?.keyOn(day),
     ].join('');
@@ -654,9 +651,12 @@ export class ShownColony {
 
   /** Lets people walk on and rotors turn. Returns false if nothing moves. */
   walk(walked: number, shadows: boolean): boolean {
+    const { isOutdated } = this;
     this.sendOut(this.watched.closeUp, { ...this.watched, walked, seen: true });
-    if (this.traffic.isEmpty && this.rotors.length === 0 && !this.plan.lookout) return false;
-    this.move(walked, shadows);
+    // Those who were outside when the eye last saw them have to leave, even if nobody follows.
+    if (!isOutdated && this.traffic.isEmpty && this.rotors.length === 0 && !this.plan.lookout)
+      return false;
+    this.move(walked, shadows || isOutdated, isOutdated);
     return true;
   }
 

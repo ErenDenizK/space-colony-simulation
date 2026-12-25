@@ -89,6 +89,8 @@ export interface Standing {
 
 /** Below this, no gust ever keeps sand moving. Matches the ripples of `deriveFooting`. */
 const LEAST_REACH = 0.25;
+/** How far a thing has risen, from 0 to 1, when the ground around it begins to settle. */
+export const SETTLES_FROM = 0.3;
 /** Years in which a drift grows to two thirds where gusts just reach the wind that lifts sand. */
 const DRIFT_YEARS = 3;
 
@@ -234,7 +236,7 @@ export function settlingOf(
   const shielded = (1 - driftAfter(Infinity, footing)) * (footing.windReach === 0 ? 1 : 0.45);
   placements.forEach((p, row) => {
     const { risen, years, neglect, slope } = standing(row);
-    if (risen < 0.3) return;
+    if (risen < SETTLES_FROM) return;
     const isStone = p.kind === 'boulder';
     const model = objectModel(p.kind, p.variant);
     const measured = isStone || p.kind === 'stone' ? guessedFoot(model) : footOf(model);
@@ -275,12 +277,45 @@ export function settlingOf(
 /** How wide the bank around a pad is, in meters, where the ground lies so far above or below it. */
 const bankWidth = (level: number): number => 1.2 + 2 * Math.abs(level);
 
-/** How far people have dug or filled the ground at a place, in meters. The same as in the shader. */
+/** Farther than this beside a pad, its bank has ended, in meters. */
+export const PAD_BANK = 12;
+/** How far a pad and its bank reach from its middle, in meters. */
+const padReach = (pad: Pad): number => pad.halfWidth + pad.halfDepth + PAD_BANK;
+
+/** Width of the cells in which pads are found quickly, in meters. */
+const CELL = 32;
+const cellOf = (i: number, k: number): number => i * 65_536 + k;
+const cells = new WeakMap<readonly Pad[], ReadonlyMap<number, readonly Pad[]>>();
+
+/** The pads around each cell. Everybody outside asks for the ground at every step. */
+function cellsOf(pads: readonly Pad[]): ReadonlyMap<number, readonly Pad[]> {
+  const known = cells.get(pads);
+  if (known) return known;
+  const found = new Map<number, Pad[]>();
+  for (const pad of pads) {
+    const reach = padReach(pad);
+    const last = (at: number): number => Math.floor((at + reach) / CELL);
+    for (let i = Math.floor((pad.x - reach) / CELL); i <= last(pad.x); i += 1)
+      for (let k = Math.floor((pad.z - reach) / CELL); k <= last(pad.z); k += 1) {
+        const list = found.get(cellOf(i, k));
+        if (list) list.push(pad);
+        else found.set(cellOf(i, k), [pad]);
+      }
+  }
+  cells.set(pads, found);
+  return found;
+}
+
+/**
+ * How far people have dug or filled the ground at a place, in meters. The same as in the shader.
+ * The list must not change after the first question about it.
+ */
 export function padLift(pads: readonly Pad[], x: number, z: number): number {
   let lift = 0;
-  for (const pad of pads) {
+  const near = cellsOf(pads).get(cellOf(Math.floor(x / CELL), Math.floor(z / CELL)));
+  for (const pad of near ?? []) {
     const [dx, dz] = [x - pad.x, z - pad.z];
-    const reach = pad.halfWidth + pad.halfDepth + 12;
+    const reach = padReach(pad);
     if (Math.abs(dx) > reach || Math.abs(dz) > reach) continue;
     const [sin, cos] = [Math.sin(pad.heading), Math.cos(pad.heading)];
     const away = Math.hypot(

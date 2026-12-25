@@ -31,7 +31,7 @@ import {
   type Provenance,
 } from './parameters.ts';
 import { giantRadiusKilometers, settle, steadyCompanions, tidalHeat } from './neighbors.ts';
-import { HALF_DROWNED, TOWNS_AT_SEA, landlessShare } from './water.ts';
+import { landlessShare } from './water.ts';
 import { derivePlanet, groundKelvinAt, type PlanetFacts } from './physics.ts';
 
 /** Draws in which a kind of world has to come about. After them, any world will do. */
@@ -249,7 +249,6 @@ export function generatePlanet(seed: number): Planet {
     const facts = derivePlanet(parameters);
     const issues = checkPlanet(parameters, facts);
     if (issues.some((issue) => issue.severity !== 'note')) continue;
-    if (facts.landless && !TOWNS_AT_SEA) continue;
     return {
       id: `random-${seed}`,
       name: drawName(seed),
@@ -549,10 +548,6 @@ function drawSurface(random: RandomStream, parameters: PlanetParameters, wish: W
   if (wetPlanet && keepsWater && !boiled && facts.surfaceKelvin < 360) {
     const drawn = random.between(0.2, 0.98);
     parameters.waterCoverage = lerp(drawn, 1, landlessShare(parameters.waterShare));
-    if (!TOWNS_AT_SEA && derivePlanet(parameters).landless) {
-      parameters.waterShare = HALF_DROWNED;
-      parameters.waterCoverage = drawn;
-    }
   } else if (facts.surfaceKelvin < 270) {
     parameters.waterCoverage = random.between(0, 0.08);
   }
@@ -663,7 +658,7 @@ function describeTrials(parameters: PlanetParameters, facts: PlanetFacts): strin
   const long = !parameters.tidallyLocked && star ? site.nightHours : 0;
   const trials: [string, number][] = [
     ['violent flares', star ? (star.strongFlaresPerYear * star.flareReach) / 2 : 0],
-    ['restless ground', (site.kind === 'floating' ? 0 : facts.quakesPerYear) / 0.6],
+    ['restless ground', (site.kind === 'ground' ? facts.quakesPerYear : 0) / 0.6],
     [
       'long storms',
       (facts.stormsPerYear / 0.7) * clamp(parameters.windMetersPerSecond / 8, 0.4, 1.5),
