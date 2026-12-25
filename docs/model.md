@@ -169,6 +169,16 @@ How near the giant stands decides fates. On an airless moon of Jupiter, with 80 
 
 **Its rock is molten two kilometers down,** if all the heat seeps up through solid rock (`planet/below.ts`: 1,300 K, 2.5 W/m/K). So one short well there gives about 250 kW, eight times as much as on Earth, and the landing names this as a reason. What follows from such a thin crust is not simulated. If lava carried all the heat instead, it would cover the moon with 7 to 8 mm a year. In flows about ten meters thick, that buries a given place with a chance of about 7% in a century. The more heat lava carries, the thicker and colder the crust between the vents gets, as on Io, so 2 km is the thinnest that it can be. The picture shows flows far from the town, and the rules never let one arrive.
 
+Colonies alive after 100 years, with the ordinary crew and cargo, before giants and the shelter against rays existed and with them. The runs ended before the rules for the ground, smog, and kites were added, so they need a new count.
+
+| World | Before | After | Same seeds |
+| --- | --- | --- | --- |
+| Mars | 25 of 37 (68%) | 26 of 37 (70%) | 5 ended differently |
+| Venus | 28 of 41 (68%) | 25 of 41 (61%) | 7 ended differently |
+| TRAPPIST-1e | 21 of 24 (88%) | 21 of 24 (88%) | None ended differently |
+| Starless planet | 12 of 24 (50%) | 10 of 24 (42%) | 2 ended differently |
+| Maren | – | 68 of 120 (57%) | 11 of 52 losses go back to a quake of the giant |
+
 The heat of TRAPPIST-1e is now split: 0.04 W/m² of its own, which is invented, and 0.12 from tides. The starless planet has a quarter of Earth's field, because a full one, now that latitude counts, would have cut its dose to a third and made it a safe place.
 
 ## The colony
