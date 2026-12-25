@@ -5,6 +5,8 @@ import type { PlanetParameters } from './parameters.ts';
 
 /** Moments of the year that are worked out ahead of time. */
 const SAMPLES = 24;
+/** Moments of the year that are tried to find the first and the last day without sun. */
+const NIGHT_STEPS = 480;
 /** Shorter years pass within a step or two, so nobody builds for their winter. */
 const SHORTEST_YEAR_DAYS = 60;
 
@@ -19,6 +21,8 @@ export interface Seasons {
   swingKelvin: number;
   /** What makes the winter. */
   reason: 'none' | 'tilt' | 'orbit';
+  /** When the sun does not rise at all, as shares of the year from its first day, or null. */
+  polarNight: { from: number; to: number } | null;
 }
 
 const NO_SEASONS: Seasons = {
@@ -27,6 +31,7 @@ const NO_SEASONS: Seasons = {
   winterLight: 1,
   swingKelvin: 0,
   reason: 'none',
+  polarNight: null,
 };
 
 export interface SeasonInputs {
@@ -47,22 +52,23 @@ export function deriveSeasons(parameters: PlanetParameters, inputs: SeasonInputs
   const tilt = parameters.tidallyLocked ? 0 : (lean > 90 ? 180 - lean : lean) * DEGREES;
   const latitude = Math.min(parameters.siteAngleDegrees, 89) * DEGREES;
 
-  const nearness: number[] = [];
-  const dayShares: number[] = [];
-  const panel: number[] = [];
-  const warmth: number[] = [];
-  for (let i = 0; i < SAMPLES; i += 1) {
-    const mean = (TAU * i) / SAMPLES;
+  const dayOf = (mean: number): { near: number; share: number; energy: number } => {
     // Kepler's equation, by Newton's method.
     let anomaly = mean + eccentricity * sin(mean);
     for (let round = 0; round < 12; round += 1) {
       anomaly -= (anomaly - eccentricity * sin(anomaly) - mean) / (1 - eccentricity * cos(anomaly));
     }
     const distance = 1 - eccentricity * cos(anomaly);
-    const near = 1 / (distance * distance);
     // The settlement leans away from the star most at midwinter.
     const declination = -tilt * cos(mean - TAU * parameters.calibration.winterTurn);
-    const day = daylight(latitude, declination);
+    return { near: 1 / (distance * distance), ...daylight(latitude, declination) };
+  };
+  const nearness: number[] = [];
+  const dayShares: number[] = [];
+  const panel: number[] = [];
+  const warmth: number[] = [];
+  for (let i = 0; i < SAMPLES; i += 1) {
+    const { near, ...day } = dayOf((TAU * i) / SAMPLES);
     nearness.push(near);
     dayShares.push(day.share);
     panel.push(near * day.share);
@@ -78,7 +84,14 @@ export function deriveSeasons(parameters: PlanetParameters, inputs: SeasonInputs
     (1 - 0.5 * parameters.waterCoverage) *
     clamp(Math.sqrt(yearDays / 365), 0.3, 1.2);
   // Settlers land when the days begin to grow, so the year starts just after its darkest day.
-  const darkest = panel.indexOf(Math.min(...panel));
+  let darkest = panel.indexOf(Math.min(...panel));
+  // Where the sun stays away for long, they wait for the end of that night.
+  for (
+    let i = 0;
+    i < SAMPLES && panel[darkest] === 0 && panel[(darkest + 1) % SAMPLES] === 0;
+    i += 1
+  )
+    darkest = (darkest + 1) % SAMPLES;
   const fromSpring = (values: readonly number[]): number[] =>
     values.map((_, i) => values[(darkest + 2 + i) % SAMPLES] ?? 0);
   const light = fromSpring(panel).map((value) => value / meanPanel);
@@ -88,9 +101,17 @@ export function deriveSeasons(parameters: PlanetParameters, inputs: SeasonInputs
   const winterLight = Math.min(...light);
   const swingKelvin = Math.max(...kelvin.map((value) => Math.abs(value)));
   if (winterLight > 0.9 && swingKelvin < 5) return { ...NO_SEASONS, light, kelvin };
+  // The samples are too coarse to say on which day the sun is gone, so this looks closer.
+  const first = (darkest + 2) / SAMPLES;
+  const isDark = (turn: number): boolean => dayOf(TAU * ((first + turn) % 1)).share === 0;
+  const moments = Array.from({ length: NIGHT_STEPS }, (_, i) => i / NIGHT_STEPS).filter(isDark);
+  const polarNight =
+    moments.length > 0 && moments.length < NIGHT_STEPS
+      ? { from: moments[0]!, to: moments.at(-1)! + 1 / NIGHT_STEPS }
+      : null;
   const dip = (values: readonly number[]): number => Math.min(...values) / average(values);
   const reason = dip(nearness) < dip(dayShares) ? 'orbit' : 'tilt';
-  return { light, kelvin, winterLight, swingKelvin, reason };
+  return { light, kelvin, winterLight, swingKelvin, reason, polarNight };
 }
 
 /** Share of the day that is light, and energy relative to a day with the star overhead. */

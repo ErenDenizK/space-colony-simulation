@@ -119,6 +119,21 @@ export const STRUCTURE_TYPES: Record<StructureKind, StructureType> = {
     failuresPerYear: 0.13,
     priority: 1,
   },
+  'high-kite': {
+    kind: 'high-kite',
+    label: 'High kite',
+    use: 'power from the wind far above',
+    material: 5_000,
+    // Sail, winch, and tens of kilometers of rope, which wear out in the wind.
+    parts: 9_000,
+    electronics: 260,
+    labor: 700,
+    power: 0,
+    crew: { engineer: 3 },
+    lifetimeYears: 14,
+    failuresPerYear: 0.35,
+    priority: 1,
+  },
   'battery-bank': {
     kind: 'battery-bank',
     label: 'Battery bank',

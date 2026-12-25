@@ -18,6 +18,9 @@ import {
   WIND_ROTOR_AREA,
 } from '../content.ts';
 import { mainLoss } from '../burden.ts';
+import { watchFuel } from '../fuel.ts';
+import { heatingLeft } from '../heat.ts';
+import { kitePower } from '../kites.ts';
 import { outageCauses, updateShortage } from '../trouble.ts';
 import {
   DAYS_PER_YEAR,
@@ -35,6 +38,7 @@ export const GENERATORS: readonly StructureKind[] = [
   'reactor',
   'heat-well',
   'wind-turbine',
+  'high-kite',
 ];
 
 /**
@@ -71,6 +75,8 @@ export function generatorOutput(facts: PlanetFacts, kind: StructureKind): number
       const flow = 0.5 * site.airDensity * speed * speed * speed * 1.9;
       return Math.min((flow * WIND_ROTOR_AREA * 0.33) / 1000, 260);
     }
+    case 'high-kite':
+      return kitePower(facts);
     case 'heat-well': {
       if (site.kind === 'floating') return 0;
       const warmer = facts.geothermalGradient * WELL_DEPTH_KILOMETERS;
@@ -119,6 +125,12 @@ export function measurePowerDemand(context: ColonyContext): PowerDemand {
   const nitrogenPower =
     nitrogenFromAir(facts) > 0 ? (state.air.wonPerDay * nitrogenKilowattHours(facts)) / 24 : 0;
   const envelopes = structuresOf(state, 'lifting-envelope').length * 2;
+  const climate = houses * houseClimatePower(context);
+  // Spare heat warms houses. It cannot cool them.
+  const heating =
+    outsideKelvin(context) < 292
+      ? heatingLeft(climate, structuresOf(state, 'reactor').length)
+      : climate;
   let industry = 0;
   for (const kind of ['clinic', 'school'] as const) {
     industry += structuresOf(state, kind).length * STRUCTURE_TYPES[kind].power;
@@ -130,12 +142,7 @@ export function measurePowerDemand(context: ColonyContext): PowerDemand {
   const lamps = STRUCTURE_TYPES.greenhouse.power * (1 - 0.3 * state.society.technology);
   return {
     lifeSupport:
-      people * LIVING_KILOWATTS +
-      houses * houseClimatePower(context) +
-      waterPower +
-      oxygenPower +
-      nitrogenPower +
-      envelopes,
+      people * LIVING_KILOWATTS + heating + waterPower + oxygenPower + nitrogenPower + envelopes,
     farming:
       structuresOf(state, 'greenhouse').length * (6 + lamps * (1 - naturalCropLight(context))),
     industry,
@@ -214,7 +221,9 @@ function explainPowerShortage(context: ColonyContext): EventCause[] {
       causes.unshift({ event: state.environment.storm.event });
     }
   }
-  if (state.environment.winter !== null) causes.push({ event: state.environment.winter });
+  // Under a faint sun, on ground that hardly cools, nobody notices the winter in the cables.
+  const felt = facts.site.panelLight > 25 || state.environment.seasonKelvin < -8;
+  if (state.environment.winter !== null && felt) causes.push({ event: state.environment.winter });
   if (state.labor.coverage.engineer < 0.75) {
     causes.push(...mainLoss(state, 6 * DAYS_PER_YEAR, 0.15), {
       fact: 'There are too few engineers to keep the generators at full output.',
@@ -234,6 +243,12 @@ export const powerSystem: ColonySystem = {
     const supply = measurePowerSupply(context);
     let available = usablePower(context, supply, total);
     const generation = available;
+    const others = GENERATORS.filter((kind) => kind !== 'reactor').reduce(
+      (sum, kind) =>
+        sum + structuresOf(context.state, kind).length * generatorOutput(context.facts, kind),
+      0,
+    );
+    watchFuel(context, demand.lifeSupport + demand.farming, others);
 
     const serve = (need: number): number => {
       const served = Math.min(need, Math.max(0, available));

@@ -84,6 +84,7 @@ export type StructureKind =
   | 'reactor'
   | 'heat-well'
   | 'wind-turbine'
+  | 'high-kite'
   | 'battery-bank'
   | 'water-plant'
   | 'oxygen-plant'

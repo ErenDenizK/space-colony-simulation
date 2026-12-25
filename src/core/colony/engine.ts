@@ -2,6 +2,7 @@
 
 import { clamp, exp } from '../math.ts';
 import { derivePlanet, isDug } from '../planet/physics.ts';
+import { noteArrival } from './arrival.ts';
 import { nitrogenFor, nitrogenNeeded, nitrogenSource } from './air.ts';
 import {
   addStructure,
@@ -52,7 +53,7 @@ import {
 } from './types.ts';
 
 /** The rules of this version. Raise it when old experiments no longer replay. */
-export const RULES_VERSION = 12;
+export const RULES_VERSION = 13;
 
 /** Every system, in the order in which it runs. A new system is one more line. */
 export const SYSTEMS: readonly ColonySystem[] = [
@@ -288,6 +289,7 @@ export function foundColony(experiment: Experiment): ColonyContext {
     structures: state.structures.map((structure) => structure.id),
     people: state.people.map((person) => person.id),
   });
+  noteArrival(context);
   return context;
 }
 

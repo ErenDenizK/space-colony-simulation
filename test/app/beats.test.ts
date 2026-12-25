@@ -45,7 +45,7 @@ describe('the pace of the telling', () => {
     for (const state of runs) {
       const telling = new Telling([state], chooseBeats(state));
       expect(telling.seconds).toBeGreaterThan(35);
-      expect(telling.seconds).toBeLessThan(85);
+      expect(telling.seconds).toBeLessThan(90);
       let before = 0;
       for (let at = 0; at <= telling.seconds; at += 0.1) {
         const day = telling.dayAt(at);

@@ -22,6 +22,7 @@ const POWER_KINDS: readonly StructureKind[] = [
   'reactor',
   'heat-well',
   'wind-turbine',
+  'high-kite',
   'battery-bank',
 ];
 
