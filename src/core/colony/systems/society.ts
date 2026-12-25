@@ -4,7 +4,17 @@ import { clamp, exp, power } from '../../math.ts';
 import { chanceWithin } from '../../random.ts';
 import { holdElection } from './council.ts';
 import { roomForAll } from './supply.ts';
-import { currentHome, living, luck, record, recentEvents, structuresOf } from '../colony.ts';
+import { exodus, griefOf } from './ties.ts';
+import { WORKING_AGE } from './labor.ts';
+import {
+  ageYears,
+  currentHome,
+  living,
+  luck,
+  record,
+  recentEvents,
+  structuresOf,
+} from '../colony.ts';
 import {
   DAYS_PER_YEAR,
   STEP_DAYS,
@@ -69,7 +79,6 @@ function hardship(context: ColonyContext): number {
 function updateMood(context: ColonyContext, people: readonly Person[]): void {
   const { state, facts } = context;
   const { society } = state;
-  const grief = clamp((society.recentLoss / people.length) * 2.2, 0, 0.55);
   society.recentLoss *= 1 - STEP_DAYS / 420;
   const load = hardship(context);
   const dark = facts.star === null ? 0.05 : 0;
@@ -82,13 +91,17 @@ function updateMood(context: ColonyContext, people: readonly Person[]): void {
   );
   const lost = 1 - people.length / most;
   const emptiness = 0.2 * lost * lost;
-  const shared = 0.68 - load * 0.55 - grief - emptiness - 0.18 * society.rationing - dark - alone;
+  const shared = 0.68 - load * 0.55 - emptiness - 0.18 * society.rationing - dark - alone;
   let total = 0;
   for (const person of people) {
     const bonds =
       (person.partner === null ? -0.02 : 0.05) + Math.min(person.children.length, 3) * 0.015;
     const home = currentHome(person) === null ? -0.12 : 0;
-    const target = clamp(shared + bonds + home + person.temperament, 0, 1);
+    const target = clamp(
+      shared + bonds + home + person.temperament - griefOf(state, person, people.length),
+      0,
+      1,
+    );
     person.morale += (target - person.morale) * 0.09;
     total += person.morale;
   }
@@ -187,6 +200,7 @@ function grievances(context: ColonyContext): EventCause[] {
   // A crowded house does not outweigh a day on which every street lost someone.
   if (worst && deadIn(state, worst) > EMPTY_STREETS * living(state).length) causes.unshift(worst);
   else if (worst) causes.push(worst);
+  causes.unshift(...exodus(state));
   if (causes.length === 0) causes.push({ fact: 'Years of hard work with little to show for it.' });
   return causes;
 }
@@ -243,23 +257,29 @@ function considerLeaving(context: ColonyContext, people: readonly Person[]): voi
     return;
   }
   const peak = Math.max(...state.history.map((sample) => sample.population), people.length);
-  const collapsed = people.length < peak * 0.5 && society.morale < 0.5;
-  const hopeless = society.morale < 0.26;
+  const shrunk = people.length < peak * 0.5;
   // Machines that nobody can mend any more are a reason to go while a ship still comes.
   const worn = [state.shortages.parts, state.shortages.electronics].some(
     (shortage) => shortage && state.clock.day - shortage.startedDay > 400,
   );
-  const tired = worn && society.morale < 0.52 && people.length < 150;
-  if (!collapsed && !hopeless && !tired) return;
-  const chance = tired && !collapsed && !hopeless ? 0.025 : 0.08;
+  const tired = worn && people.length < 150;
+  const grown = people.filter((person) => ageYears(state, person) >= WORKING_AGE);
+  /** How many would go. The harder the place, the sooner somebody votes for the ship. */
+  const vote = (limit: number): number => grown.filter((person) => person.morale < limit).length;
+  const most = grown.length / 2;
+  const now = vote(shrunk ? 0.5 : 0.26);
+  const count = now > most ? now : tired ? vote(0.52) : 0;
+  if (count <= most) return;
+  const chance = now > most ? 0.08 : 0.025;
   if (!luck(context, 'leaving').chance(chance)) return;
+  const result = count === grown.length ? '' : `, ${count} to ${grown.length - count}`;
   society.leaving = record(state, {
     kind: 'decision',
     weight: 3,
     text:
       people.length <= roomForAll(context)
-        ? 'The colony votes to go home. Everyone will leave on the next ship.'
-        : `The colony votes to go home. It will take several ships to carry ${people.length} people.`,
+        ? `The colony votes to go home${result}. Everyone will leave on the next ship.`
+        : `The colony votes to go home${result}. It will take several ships to carry ${people.length} people.`,
     causes: grievances(context),
   });
 }
@@ -267,7 +287,7 @@ function considerLeaving(context: ColonyContext, people: readonly Person[]): voi
 export const societySystem: ColonySystem = {
   id: 'society',
   purpose: 'Follows mood, caution, and knowledge, and what people do when hope runs out.',
-  reads: ['clock', 'structures', 'labor', 'supply', 'history', 'shortages'],
+  reads: ['clock', 'structures', 'labor', 'supply', 'history', 'shortages', 'ties'],
   writes: ['society', 'people', 'log'],
   step(context) {
     const people = living(context.state);

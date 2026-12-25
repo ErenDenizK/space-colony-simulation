@@ -38,6 +38,7 @@ import { powerSystem } from './systems/power.ts';
 import { societySystem } from './systems/society.ts';
 import { retreatSystem } from './systems/retreat.ts';
 import { rulesSystem } from './systems/rules.ts';
+import { tiesSystem } from './systems/ties.ts';
 import { landedShare, supplySystem } from './systems/supply.ts';
 import {
   DAYS_PER_YEAR,
@@ -52,7 +53,7 @@ import {
 } from './types.ts';
 
 /** The rules of this version. Raise it when old experiments no longer replay. */
-export const RULES_VERSION = 12;
+export const RULES_VERSION = 13;
 
 /** Every system, in the order in which it runs. A new system is one more line. */
 export const SYSTEMS: readonly ColonySystem[] = [
@@ -72,6 +73,7 @@ export const SYSTEMS: readonly ColonySystem[] = [
   plannerSystem,
   healthSystem,
   populationSystem,
+  tiesSystem,
   societySystem,
   councilSystem,
   rulesSystem,
@@ -149,6 +151,7 @@ function blankState(experiment: Experiment): ColonyState {
       recentLoss: 0,
     },
     rules: [],
+    ties: { friendships: [], quarrels: [], common: 0 },
     supply: {
       nextShipDay: interval > 0 ? interval * DAYS_PER_YEAR : null,
       window: 1,

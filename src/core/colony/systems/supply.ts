@@ -26,6 +26,7 @@ import {
   type EventCause,
   type Person,
 } from '../types.ts';
+import { tellWhoStays, whoGoes, whyTheFirstGoes } from './ties.ts';
 import { yearlyUpkeep } from './industry.ts';
 import { WORKING_AGE } from './labor.ts';
 import { bestGenerator, missingBackup } from './planner.ts';
@@ -245,24 +246,26 @@ function takeLeavers(context: ColonyContext, seats: number, ship: number): numbe
   // On the last voyage people sit on the floor before anyone is told to stay.
   const room = everyone ? seats * CROWDING : Math.min(seats, 12);
   const leavers: Person[] = [];
-  for (const party of travelParties(context, here)) {
-    // Whoever has lost faith takes the family along.
-    const wants =
-      everyone || party.some((person) => person.morale < 0.33 && person.occupation !== null);
-    if (wants && leavers.length + party.length <= room) leavers.push(...party);
-  }
+  const parties = travelParties(context, here);
+  const going = everyone ? parties : whoGoes(context, parties);
+  for (const party of going) if (leavers.length + party.length <= room) leavers.push(...party);
+  if (!everyone) tellWhoStays(context, parties, leavers, ship);
   if (leavers.length === 0) return 0;
   const rest = here.length - leavers.length;
+  const first = everyone ? null : whyTheFirstGoes(state, leavers);
   const event = record(state, {
     kind: 'departure',
     weight: rest === 0 ? 3 : leavers.length > 5 ? 2 : 1,
     text:
       rest === 0
         ? 'The last people board the ship and leave.'
-        : `${countOf(leavers.length, 'person', 'people')} ${leavers.length === 1 ? 'goes' : 'go'} home.` +
-          (everyone ? ` ${countOf(rest, 'person', 'people')} must wait for the next ship.` : ''),
+        : first
+          ? first.text
+          : `${countOf(leavers.length, 'person', 'people')} ${leavers.length === 1 ? 'goes' : 'go'} home.` +
+            (everyone ? ` ${countOf(rest, 'person', 'people')} must wait for the next ship.` : ''),
     causes: [
       ...(state.society.leaving === null ? [] : [{ event: state.society.leaving }]),
+      ...(first ? first.causes : []),
       { event: ship },
       ...(everyone ? [] : [{ fact: 'They had lost faith in the place.' }]),
       ...(everyone && rest > 0
@@ -346,7 +349,7 @@ export function receiveShip(context: ColonyContext, ordered: boolean): void {
 export const supplySystem: ColonySystem = {
   id: 'supply',
   purpose: 'Brings cargo and people from outside, for as long as someone there cares.',
-  reads: ['clock', 'structures', 'power', 'labor', 'environment', 'site', 'air'],
+  reads: ['clock', 'structures', 'power', 'labor', 'environment', 'site', 'air', 'ties'],
   writes: ['supply', 'people', 'counters', 'stocks', 'flows', 'society', 'log'],
   step(context) {
     const { state } = context;

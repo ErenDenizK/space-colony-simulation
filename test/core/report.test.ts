@@ -210,7 +210,7 @@ describe('a vote to go home', () => {
       createExperiment(generatePlanet(19), 1, { crew: 300, cargoTonnes: 3_300 }, 25),
     );
     const { log } = run.state;
-    const vote = log.find((event) => event.text.startsWith('The colony votes to go home.'))!;
+    const vote = log.find((event) => event.text.startsWith('The colony votes to go home'))!;
     const [, said] = /carry (\d+) people/.exec(vote.text)!;
     expect(Number(said)).toBeGreaterThan(roomForAll(run));
     const ships = log.filter((event) => event.kind === 'departure' && event.id > vote.id);
