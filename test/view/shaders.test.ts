@@ -94,6 +94,31 @@ function unclosed(source: string): string {
   return open;
 }
 
+/** What the language itself offers, as far as it is used here. */
+const LANGUAGE = new Set(
+  `if for while return switch layout float int uint bool vec2 vec3 vec4 ivec2 ivec3 ivec4 uvec2 uvec3
+  uvec4 bvec2 bvec3 bvec4 mat2 mat3 mat4 abs acos all any asin atan ceil clamp cos cosh cross dFdx dFdy
+  degrees determinant distance dot equal exp exp2 faceforward floatBitsToInt floatBitsToUint floor fract
+  fwidth greaterThan greaterThanEqual intBitsToFloat inverse inversesqrt isinf isnan length lessThan
+  lessThanEqual log log2 matrixCompMult max min mix mod modf normalize not notEqual outerProduct pow
+  radians reflect refract round roundEven sign sin sinh smoothstep sqrt step tan tanh texelFetch texture
+  textureGrad textureLod textureLodOffset textureOffset textureProj textureSize transpose trunc
+  uintBitsToFloat`.split(/\s+/),
+);
+
+/** Functions that are called before a line defines them. A merge can lose one that another file calls. */
+function undefinedCalls(source: string): string[] {
+  const known = new Set(LANGUAGE);
+  const lost = new Set<string>();
+  for (const [, type, name, open] of source.matchAll(/(?:\b(\w+)\s+)?\b([A-Za-z_]\w*)\s*([({])/g)) {
+    if (type === 'struct') known.add(name!);
+    else if (open !== '(') continue;
+    else if (type !== undefined && !['return', 'else', 'in'].includes(type)) known.add(name!);
+    else if (!known.has(name!)) lost.add(name!);
+  }
+  return [...lost];
+}
+
 const sum = (list: { size: number }[]): number => list.reduce((total, { size }) => total + size, 0);
 
 /** Every way in which a program is built: each switch that it asks for, on and off. */
@@ -136,6 +161,7 @@ describe('programs for the graphics card', () => {
       const isVertex = name.includes('VERTEX');
       const what = `${name} ${JSON.stringify(defines)}`;
       expect(unclosed(text), `brackets of ${what}`).toBe('');
+      expect(undefinedCalls(text), `functions of ${what}`).toEqual([]);
       const names = [...text.matchAll(/^\s*uniform\b.*?(\w+)(?:\[\w+\])?;/gm)].map(
         ([, one]) => one,
       );
@@ -154,6 +180,13 @@ describe('programs for the graphics card', () => {
       if (isVertex)
         expect(sum(declared(text, 'out')), `outputs of ${what}`).toBeLessThanOrEqual(LEAST.passed);
     }
+  });
+
+  it('notices a call of a function that is not there', () => {
+    const helper = 'float half_(float a) { return a / 2.0; }';
+    const main = 'void main() { float b = half_(max(1.0, 2.0)); }';
+    expect(undefinedCalls(`${helper}\n${main}`)).toEqual([]);
+    expect(undefinedCalls(`${main}\n${helper}`)).toEqual(['half_']);
   });
 
   it('draws every body in the sky with one texture', () => {
