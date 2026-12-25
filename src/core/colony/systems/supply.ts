@@ -50,9 +50,9 @@ export function landedShare(gravity: number): number {
 
 /** Ships fly when the orbits allow it, so a missed window costs a whole turn. */
 function scheduleNext(context: ColonyContext, skipped = 0): void {
-  const { state, experiment } = context;
+  const { state, experiment, facts } = context;
   const { supply } = state;
-  const interval = experiment.planet.parameters.supplyIntervalYears * DAYS_PER_YEAR;
+  const interval = facts.supply?.intervalDays ?? Infinity;
   supply.window += 1 + skipped;
   const early = fate(experiment, 'ship-delay', supply.window).between(-0.03, 0.05);
   supply.nextShipDay = Math.max(state.clock.day + 20, (supply.window + early) * interval);
@@ -78,7 +78,7 @@ function updateSupport(context: ColonyContext): void {
   const random = luck(context, 'support-cut');
   if (isSpared(context) || !random.chance(chanceWithin(rate, STEP_DAYS))) return;
   const forGood = random.chance(0.22);
-  const interval = experiment.planet.parameters.supplyIntervalYears;
+  const interval = context.facts.supply?.intervalYears ?? Infinity;
   const missed = Math.max(
     1,
     Math.round((random.between(1.2, 5) * clamp(interval, 0.7, 2)) / interval),
@@ -112,7 +112,7 @@ function unload(context: ColonyContext, capacity: number): string {
   let left = capacity;
   const people = living(state).length;
   const upkeep = yearlyUpkeep(context);
-  const years = Math.max(1, context.experiment.planet.parameters.supplyIntervalYears);
+  const years = Math.max(1, context.facts.supply?.intervalYears ?? 1);
   const load = (wanted: number): number => {
     const amount = clamp(wanted, 0, left);
     left -= amount;
@@ -335,7 +335,7 @@ export function receiveShip(context: ColonyContext, ordered: boolean): void {
         ? [{ event: waited.id }, { fact: 'The delayed ship has come at last.' }]
         : [
             {
-              fact: `Ships come every ${spokenDays(experiment.planet.parameters.supplyIntervalYears * DAYS_PER_YEAR)}.`,
+              fact: `Ships come every ${spokenDays(context.facts.supply?.intervalDays ?? 0)}.`,
             },
           ],
   });

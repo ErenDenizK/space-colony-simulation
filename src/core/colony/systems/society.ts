@@ -73,7 +73,7 @@ function updateMood(context: ColonyContext, people: readonly Person[]): void {
   society.recentLoss *= 1 - STEP_DAYS / 420;
   const load = hardship(context);
   const dark = facts.star === null ? 0.05 : 0;
-  const alone = context.experiment.planet.parameters.supplyIntervalYears === 0 ? 0.03 : 0;
+  const alone = facts.supply === null ? 0.03 : 0;
   // Whoever remembers full streets does not feel at home in empty ones.
   const since = state.clock.day - 20 * DAYS_PER_YEAR;
   const most = state.history.reduce(

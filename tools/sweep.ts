@@ -170,7 +170,7 @@ function printTable(runs: readonly RunSummary[], planetIds: readonly string[]): 
     const ended = group.filter((run) => run.outcome !== 'alive');
     console.log(
       `\n${planet.name} (${id}): ${planet.summary}\n` +
-        `  ${Math.round(facts.site.temperatureKelvin)} K, ${facts.site.pressureBar.toPrecision(2)} bar, light ${Math.round(facts.site.panelLight)} W/m², ships ${planet.parameters.supplyIntervalYears.toFixed(1)} y\n` +
+        `  ${Math.round(facts.site.temperatureKelvin)} K, ${facts.site.pressureBar.toPrecision(2)} bar, light ${Math.round(facts.site.panelLight)} W/m², ships ${(facts.supply?.intervalYears ?? 0).toFixed(1)} y\n` +
         `  alive ${share('alive')}%  died out ${share('died-out')}%  abandoned ${share('abandoned')}%` +
         `  | end year ${ended.length ? Math.round(median(ended.map((run) => run.years))) : '-'}` +
         `  | peak ${median(group.map((run) => run.peak))}  final ${median(group.map((run) => run.final))} (max ${Math.max(...group.map((run) => run.final))})` +

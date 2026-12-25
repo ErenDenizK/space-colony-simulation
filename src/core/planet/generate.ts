@@ -21,6 +21,7 @@ import {
 } from './check.ts';
 import {
   NO_CALIBRATION,
+  NO_GIANT,
   type AirMix,
   type ParameterKey,
   type Planet,
@@ -208,6 +209,16 @@ const KINDS: readonly Kind[] = [
   },
 ];
 
+/**
+ * The world that the settlers come from circles the same star, where the light is about as strong
+ * as on Earth. Two planets need room between them, so it moves aside where they come too close.
+ */
+function placeHome(orbitAu: number, luminosity: number, light: number): number {
+  const home = Math.sqrt(luminosity / light);
+  if (Math.abs(home / orbitAu - 1) >= 0.25) return home;
+  return home < orbitAu ? orbitAu / 1.35 : orbitAu * 1.35;
+}
+
 export function generatePlanet(seed: number): Planet {
   const kinds = new RandomStream(seed, 'planet-kind');
   const kind = KINDS[kinds.weighted(KINDS.map(({ weight }) => weight))]!;
@@ -287,16 +298,22 @@ function drawParameters(seed: number, attempt: number, kind: Kind | null): Plane
     reliefKilometers: 5,
     siteAltitudeKilometers: 0,
     siteAngleDegrees: 30,
-    supplyIntervalYears: random.chance(0.5) ? 0 : random.between(1.2, 6),
-    supplyCargoTonnes: random.logBetween(25, 150),
+    ...NO_GIANT,
+    homeOrbitAu: 0,
+    supplyCargoTonnes: 60,
     calibration: NO_CALIBRATION,
   };
+  // Half of the worlds have a home that still sends ships.
+  const homeLight = random.chance(0.5) ? 0 : random.between(0.5, 1.2);
+  parameters.supplyCargoTonnes = random.logBetween(25, 150);
 
   // Distance follows from how much light the planet receives, which is drawn evenly in octaves.
   if (!starless) {
     const luminosity = derivePlanet(parameters).star?.luminositySolar ?? 1;
     const light = random.logBetween(...(wish.light ?? [0.04, 2.6]));
     parameters.orbitAu = clamp(Math.sqrt(luminosity / light), 0.01, 30);
+    if (homeLight > 0)
+      parameters.homeOrbitAu = placeHome(parameters.orbitAu, luminosity, homeLight);
   }
 
   // Heat from below: radioactive decay in the bulk, and kneading by tides on tight orbits.
@@ -589,7 +606,7 @@ export function describePlanet(parameters: PlanetParameters, facts: PlanetFacts)
   const trials = describeTrials(parameters, facts);
   parts.push(...trials.slice(0, Math.max(1, 4 - parts.length)));
   if (parts.length === 1) parts.push('and nothing that stands in the way');
-  if (parameters.supplyIntervalYears === 0) parts.push('no help from outside');
+  if (!facts.supply) parts.push('no help from outside');
   return `${parts.slice(0, 5).join(', ')}.`;
 }
 

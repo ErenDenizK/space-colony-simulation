@@ -2,6 +2,8 @@
 
 import { RULES_VERSION } from './colony/engine.ts';
 import type { ColonyParameters, Experiment } from './colony/types.ts';
+import { settle } from './planet/neighbors.ts';
+import { deriveSupply } from './planet/orbits.ts';
 import type { Planet } from './planet/parameters.ts';
 import { RandomStream } from './random.ts';
 
@@ -28,7 +30,7 @@ const COLONY_NAMES: readonly string[] = [
 
 /** A colony that suits the planet: larger and better stocked where nobody can help. */
 export function defaultColony(planet: Planet, seed: number): ColonyParameters {
-  const alone = planet.parameters.supplyIntervalYears === 0;
+  const alone = deriveSupply(planet.parameters) === null;
   const random = new RandomStream(seed, 'colony-name', planet.id);
   return {
     name: random.pick(COLONY_NAMES),
@@ -49,7 +51,7 @@ export function createExperiment(
   return {
     version: RULES_VERSION,
     seed,
-    planet,
+    planet: { ...planet, parameters: settle(planet.parameters) },
     colony: { ...defaultColony(planet, seed), ...changes },
     years,
     interventions: [],
