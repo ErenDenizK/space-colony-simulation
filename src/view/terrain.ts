@@ -68,6 +68,9 @@ interface Grade {
   change: Float32Array;
 }
 
+/** Dust over the rock of a world without air, in meters. */
+const REGOLITH = 6;
+
 /** Directions and rings of a grade, and where the last ring lies, in meters. */
 const GRADE_TURNS = 72;
 const GRADE_RINGS = 90;
@@ -625,11 +628,11 @@ export class Terrain {
     this.grade = null;
     if (this.look.cloudWorld) return;
     this.frame = frameAt(direction, this.look.radius);
-    const { height } = this.sample(direction, 1);
+    const { height, crater } = this.sample(direction, 1);
     const plain = this.plainHeight(direction);
     const shore = plain < Infinity;
     this.grade = this.gradeAround(direction);
-    this.pad = { direction, height: Math.min(height, plain), inner, outer, shore };
+    this.pad = { direction, height: Math.min(height - crater, plain), inner, outer, shore };
     this.craters.settle(direction);
   }
 
@@ -718,6 +721,9 @@ export class Terrain {
         shore = 1 - keep;
       }
     }
+    // Without air, small impacts have ground the top meters of all level ground to dust. On the Moon
+    // they are 4 to 5 m deep in the plains and 10 to 15 m in the highlands (McKay and others 1991).
+    deep = lerp(deep, Math.max(deep, REGOLITH), this.look.grain.pits * (1 - rock));
     // A crater is a hole in whatever ground there is, so nothing levels it.
     // Whoever looks for a place to settle asks about craters separately, in `site.ts`.
     let crater = pad ? this.craters.heightAt(d, spacing) : 0;

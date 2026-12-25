@@ -103,9 +103,9 @@ vec2 craterProfile(float r, float deep, float round_, float wide, float lump) {
 /**
  * All craters at a place on the planet, in meters from its center. The vector eye points to the eye and
  * star to the star, both along the planet's axes, and so does land, the normal of the ground without
- * craters. A pixel on the ground is foot meters long and near meters wide.
+ * craters. A pixel is near meters wide there.
  */
-Craters cratersAt(vec3 place, vec3 eye, vec3 star, vec3 land, float foot, float near) {
+Craters cratersAt(vec3 place, vec3 eye, vec3 star, vec3 land, float near) {
   Craters all = Craters(vec3(0.0), 0.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
   if (uCraters.x <= 0.0) return all;
   vec3 up = normalize(place);
@@ -121,8 +121,10 @@ Craters cratersAt(vec3 place, vec3 eye, vec3 star, vec3 land, float foot, float 
   land = up - land / max(dot(land, up), 0.2); // its slope
 
   float step_ = max(min(length(up - town), 1.3) * uRadius * ${number(MESH_GROWTH)}, ${number(MESH_LEAST)});
-  float climb = max(dot(eye, up), 0.04);
   vec3 level = eye - up * dot(eye, up);
+  // Seen at a low angle, a pixel on the ground is far longer than it is wide.
+  float climb = max(dot(eye, up) - dot(land, level), 0.04);
+  float foot = near / climb;
   float high = dot(star, up);
   vec3 toStar = star - up * high;
   float flat_ = max(length(toStar), 1e-3);
@@ -233,6 +235,10 @@ Craters cratersAt(vec3 place, vec3 eye, vec3 star, vec3 land, float foot, float 
     vec3 out_ = v - up * dot(v, up);
     out_ /= max(length(out_), 1e-3);
     slope += out_ * here.y;
+    // The smaller ones lie on this slope, and it turns them toward the eye or away from it.
+    vec3 all_ = land + slope;
+    climb = max(dot(eye, up) - dot(all_, level), 0.04);
+    foot = near * sqrt(1.0 + dot(all_, all_)) / climb;
     // Near its rim, the wall of the larger one ends before that of the smaller one does.
     lean += out_ * here.y * mix(1.0, 0.2, smoothstep(0.65, 0.95, r));
     float covers = kept * (1.0 - smoothstep(1.0, ${number(REACH)}, r));

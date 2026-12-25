@@ -342,9 +342,7 @@ void main() {
   // From orbit a wall is thinner than a pixel. Its light would break up into dashes.
   // Towers of cloud would look like a crust, so of a deck only the slow swells remain.
   n = normalize(mix(n, up, mix(0.5, 0.86, uCloudWorld) * smoothstep(9000.0, 34000.0, away)));
-  // Level ground is seen at a low angle, so a pixel on it is far longer than it is wide.
-  vec2 pixel = vec2(length(dFdx(planet)), length(dFdy(planet)));
-  Craters craters = cratersAt(planet, turned(eye), turned(uStarDirection), turned(n), max(pixel.x, pixel.y), min(pixel.x, pixel.y));
+  Craters craters = cratersAt(planet, turned(eye), turned(uStarDirection), turned(n), away / uPixelsPerRadian);
   // Beside the town, a smooth map of the land hides the edges of the triangles.
   // A fallen block is a body of its own and keeps its sides.
   bool block = vCover.w > 0.5;
