@@ -29,7 +29,7 @@ import {
   type IUniform,
   type WebGLRenderer,
 } from 'three';
-import type { Bank, Doorstep, Settling } from './settling.ts';
+import type { Bank, Doorstep, Obstacle, Settling } from './settling.ts';
 import { SETTLING_FRAGMENT, SETTLING_VERTEX } from './shaders/settled.ts';
 import type { Ring } from './warmth.ts';
 import type { Stretch } from './ways.ts';
@@ -60,10 +60,11 @@ export class GroundMap {
   private readonly renderer: WebGLRenderer;
   private readonly target: WebGLRenderTarget;
   private readonly scene = new Scene();
+  private readonly heaped: Mesh;
   private readonly laid: Mesh;
   private readonly thawed: Mesh;
   private readonly pads: Mesh;
-  /** Each is drawn twice: once to clear drifts away, and once to mark where people walk. */
+  /** Each is drawn to clear drifts away, and to mark where people walk. */
   private readonly doors: readonly Mesh[];
   private readonly ways: readonly Mesh[];
   private readonly tile = new Vector4();
@@ -126,16 +127,19 @@ export class GroundMap {
       this.scene.add(mesh);
       return mesh;
     };
-    this.laid = layer(0, {}, 'adds');
-    this.thawed = layer(0, { THAWED: 1 }, 'adds');
+    // People heap soil against a wall but not before its door. Only then the wind comes.
+    this.heaped = layer(0, { HEAPED: 1 }, 'adds');
+    const gaps = layer(1, { SWEPT: 1, EVER: 1 }, 'clears');
+    this.laid = layer(2, {}, 'adds');
+    this.thawed = layer(2, { THAWED: 1 }, 'adds');
     const both = (defines: Record<string, number>): Mesh[] => [
-      layer(1, defines, 'clears'),
-      layer(3, defines, 'joins'),
+      layer(3, defines, 'clears'),
+      layer(5, defines, 'joins'),
     ];
-    this.doors = both({ SWEPT: 1 });
+    this.doors = [gaps, ...both({ SWEPT: 1 })];
     this.ways = both({ WAYS: 1 });
     // The level of a pad stays, also where people walk on it.
-    this.pads = layer(2, { PAD: 1 }, 'adds');
+    this.pads = layer(4, { PAD: 1 }, 'adds');
   }
 
   /** Pieces of all ways on which people go, for whoever draws their prints. */
@@ -163,14 +167,13 @@ export class GroundMap {
         ...[p.slope[0], p.slope[1], 0, 0],
       ]),
     );
-    fill(
-      [this.laid],
-      obstacles.map((o) => [
-        ...[o.x, o.z, Math.sin(o.heading), Math.cos(o.heading)],
-        ...[o.halfWidth, o.halfDepth, o.height, o.chance],
-        ...[o.grown, o.buried, o.isStone ? 1 : 0, o.banked],
-      ]),
-    );
+    const row = (o: Obstacle): number[] => [
+      ...[o.x, o.z, Math.sin(o.heading), Math.cos(o.heading)],
+      ...[o.halfWidth, o.halfDepth, o.height, o.chance],
+      ...[o.grown, o.buried, o.isStone ? 1 : 0, o.banked],
+    ];
+    fill([this.laid], obstacles.map(row));
+    fill([this.heaped], obstacles.filter(({ banked }) => banked > 0).map(row));
     fill(
       this.doors,
       doorsteps.map((d) => [

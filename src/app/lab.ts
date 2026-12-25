@@ -17,7 +17,7 @@ import { QUALITIES, type EyePose, type Quality } from '../view/stage.ts';
 import { ColonyView } from '../view/view.ts';
 import { buildStormAir } from '../view/weather.ts';
 import { buildWorld } from '../view/world.ts';
-import { Vector3 } from 'three';
+import { Vector3, type WebGLRenderer } from 'three';
 
 interface LabRequest {
   /** A preset's id, or `r` and a number for an imagined planet. */
@@ -105,6 +105,9 @@ const canvas = document.querySelector<HTMLCanvasElement>('#view')!;
 let view: ColonyView | null = null;
 let planet: Planet | null = null;
 let size = { width: 960, height: 600 };
+/** Where the last picture was taken from, unless that was a place on the way down. */
+let pose: EyePose | undefined;
+let moment = { day: 0, clock: 0 };
 
 export function planetByName(name: string): Planet {
   const preset = PRESETS.find((p) => p.id === name);
@@ -137,7 +140,7 @@ function poseInSpace(space: NonNullable<LabShot['space']>, star: Vector3): EyePo
   };
 }
 
-const lab = {
+export const lab = {
   load(request: LabRequest): Record<string, unknown> {
     const quality = QUALITIES[request.quality ?? 'high'];
     const base = request.custom ?? planetByName(request.planet);
@@ -197,7 +200,8 @@ const lab = {
       })),
       shot.seconds,
     );
-    view.setMoment((shot.year ?? 20) * 365, clock);
+    moment = { day: (shot.year ?? 20) * 365, clock };
+    view.setMoment(moment.day, clock);
     view.position = shot.s ?? 0;
     if (shot.rest) view.position = view.restOn(size.width / size.height);
     if (shot.wait) {
@@ -211,7 +215,7 @@ const lab = {
     view.seaSeconds = shot.seconds ?? 20;
     if (shot.storm !== undefined) view.stage.setStorm(view.stage.town, shot.storm);
     const aspect = size.width / size.height;
-    let pose: EyePose | undefined;
+    pose = undefined;
     if (shot.eye) {
       const position = new Vector3(...shot.eye.from);
       const target = new Vector3(...shot.eye.to);
@@ -273,6 +277,25 @@ const lab = {
       calls: view.stage.renderer.info.render.calls,
       textures,
     };
+  },
+  /**
+   * Lets the last picture go on for some seconds, as the page does while somebody looks: people walk
+   * and rotors turn, but nothing else is asked for. With `days`, years pass meanwhile.
+   */
+  goOn(seconds: number, days = 0): void {
+    if (!view) throw new Error('Load a planet first.');
+    // Beside a house, things move as they do at the end of the way down.
+    if (pose && pose.height === 0) view.position = 1;
+    if (days > 0) {
+      moment.day += days;
+      view.setMoment(moment.day, moment.clock);
+    }
+    view.advance(seconds);
+    view.render(size.width / size.height, pose);
+  },
+  /** What draws the pictures, for tools that count. */
+  get renderer(): WebGLRenderer | null {
+    return view?.stage.renderer ?? null;
   },
 };
 
