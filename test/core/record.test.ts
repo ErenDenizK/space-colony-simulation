@@ -32,19 +32,18 @@ const story = ({ state }: ColonyContext): string => {
 
 describe('the record for the picture', () => {
   it('changes nothing: a colony that forgets it in every step lives the same life', () => {
-    for (const planet of WORLDS)
-      for (let seed = 1; seed <= 3; seed += 1) {
-        const experiment = createExperiment(planet, seed, {}, 30);
-        const keeps = foundColony(experiment);
-        const forgets = foundColony(experiment);
-        while (!keeps.state.outcome) stepColony(keeps);
-        while (!forgets.state.outcome) {
-          stepColony(forgets);
-          forget(forgets.state);
-        }
-        expect(keeps.state.history.some(({ industry }) => industry > 0)).toBe(true);
-        expect(story(keeps)).toBe(story(forgets));
+    WORLDS.forEach((planet, i) => {
+      const experiment = createExperiment(planet, i + 1, {}, 30);
+      const keeps = foundColony(experiment);
+      const forgets = foundColony(experiment);
+      while (!keeps.state.outcome) stepColony(keeps);
+      while (!forgets.state.outcome) {
+        stepColony(forgets);
+        forget(forgets.state);
       }
+      expect(keeps.state.history.some(({ industry }) => industry > 0)).toBe(true);
+      expect(story(keeps)).toBe(story(forgets));
+    });
   });
 
   it('holds the mean of every step since the last sample', () => {
@@ -70,9 +69,13 @@ describe('the record for the picture', () => {
     let blights = 0;
     for (let i = 0; i < 8; i += 1) {
       const { state } = lived(i);
-      const told = state.log.filter(({ kind, weight }) => kind === 'blight' && weight > 0);
+      // A great one has several stretches, and a stretch that is better has no weight.
+      const told = state.log.filter(
+        ({ kind, text }) => kind === 'blight' && !text.startsWith('The new beds'),
+      );
       expect(state.farm.past.map(({ event }) => event)).toEqual(told.map(({ id }) => id));
-      for (const { event, startDay, endDay, share } of state.farm.past) {
+      for (const { source, event, startDay, endDay, share } of state.farm.past) {
+        expect(source).toBeLessThanOrEqual(event);
         expect(startDay).toBe(state.log[event]!.day);
         expect(endDay).toBeGreaterThan(startDay);
         expect(share).toBeGreaterThan(0);

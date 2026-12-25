@@ -160,7 +160,7 @@ function cutLoose(context: ColonyContext, balance: number): number {
 export const liftSystem: ColonySystem = {
   id: 'lift',
   purpose: 'Compares the lift of the balloons with the weight they carry.',
-  reads: ['people', 'structures', 'projects', 'stocks', 'shortages'],
+  reads: ['people', 'structures', 'projects', 'stocks', 'shortages', 'clock'],
   writes: ['stocks', 'flows', 'structures', 'people', 'society', 'shortages', 'log'],
   step(context) {
     const { state, facts } = context;

@@ -228,6 +228,26 @@ function spareRooms(context: ColonyContext): Structure[] {
 }
 
 const GIVEN_ON = 'air goes to the rooms that stay open.';
+const NOTHING_TO_CLOSE = 'There is nothing left to close.';
+
+/**
+ * Says once that the council has run out of rooms to give up. From here on the share of oxygen
+ * only rises, whatever anyone decides.
+ */
+function tellOfTheLimit(context: ColonyContext): void {
+  const { state } = context;
+  if (eventsOf(state, 'decision').some((event) => event.text.startsWith(NOTHING_TO_CLOSE))) return;
+  const percent = Math.round(100 * oxygenShare(state.air.filling));
+  record(state, {
+    kind: 'decision',
+    weight: 2,
+    text: `${NOTHING_TO_CLOSE} Every room that is left is a home, a bed of crops, or a workshop.`,
+    causes: [
+      ...reasons(context),
+      { fact: `The air holds ${percent}% oxygen, and it will hold more every year.` },
+    ],
+  });
+}
 
 /** Closes rooms and gives their air to the others. */
 function closeRooms(context: ColonyContext): void {
@@ -243,7 +263,10 @@ function closeRooms(context: ColonyContext): void {
     closed.push(structure);
     surplus -= nitrogenFor(structure.kind);
   }
-  if (closed.length === 0) return;
+  if (closed.length === 0) {
+    tellOfTheLimit(context);
+    return;
+  }
   const counts = new Map<StructureKind, number>();
   for (const { kind } of closed) counts.set(kind, (counts.get(kind) ?? 0) + 1);
   const names = [...counts].map(([kind, count]) => {
@@ -286,7 +309,17 @@ function closeRooms(context: ColonyContext): void {
 export const nitrogenSystem: ColonySystem = {
   id: 'nitrogen',
   purpose: 'Follows the nitrogen in the air, which leaks away and which nobody can make.',
-  reads: ['clock', 'people', 'structures', 'labor', 'power', 'society', 'supply', 'site'],
+  reads: [
+    'clock',
+    'people',
+    'structures',
+    'labor',
+    'power',
+    'society',
+    'supply',
+    'site',
+    'projects',
+  ],
   writes: ['air', 'stocks', 'flows', 'structures', 'shortages', 'log'],
   step(context) {
     const { state, facts } = context;

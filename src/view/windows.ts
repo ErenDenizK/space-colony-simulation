@@ -30,7 +30,15 @@ const NEVER_CLOSED: ReadonlySet<ObjectKind> = new Set<ObjectKind>([
   'oxygen-plant',
   'landing-pad',
   'gangway',
+  'stores-rack',
 ]);
+
+/**
+ * One workshop near the homes goes on in the evening, as long as there is power to spare. So at dusk
+ * a dark hall means that power is short, and not only that the day is over. Below the first share it
+ * closes, and above the second one it is fully lit (invented).
+ */
+const EVENING_SHIFT = [0.65, 0.85] as const;
 
 /** Lamps in a home that belong to one person each. The others hang at its entrance. */
 export const HOME_LAMPS = 5;
@@ -193,6 +201,13 @@ export function windowLights(inputs: LightInputs): Float32Array {
   }
 
   const working = atWork(clock);
+  // The first one of the plan stands where people see it from the heap.
+  const evening = placements.findIndex(
+    ({ kind, structure }) =>
+      kind === 'workshop' &&
+      structure !== null &&
+      statusAt(structures[structure]!, day) === 'working',
+  );
   placements.forEach((placement, row) => {
     if (placement.kind === 'house') return;
     const structure = placement.structure === null ? null : structures[placement.structure];
@@ -207,6 +222,8 @@ export function windowLights(inputs: LightInputs): Float32Array {
       else if (MACHINES.has(placement.kind)) level = 0.65 * (0.4 + 0.6 * power.whole);
       else if (placement.kind === 'mast') level = 1.4;
       else if (placement.kind === 'landing-ship') level = 0.5;
+      else if (row === evening && !working)
+        level = 0.65 * lit.get(row)! * smoothstep(...EVENING_SHIFT, power.industry);
       else if (lit.has(row)) level = open ? 0.65 * lit.get(row)! : 0;
       else level = open ? 0.65 * (0.4 + 0.6 * power.lifeSupport) : 0;
       lights[row * MAX_LAMPS + slot] = level;

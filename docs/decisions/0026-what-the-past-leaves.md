@@ -1,4 +1,4 @@
-# 0025: What the past leaves
+# 0026: What the past leaves
 
 - **Status:** proposed
 - **Date:** 2026-12-25

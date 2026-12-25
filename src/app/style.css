@@ -756,6 +756,22 @@ footer {
   opacity: 1;
 }
 
+.eclipse {
+  display: block;
+  height: 0;
+  overflow: hidden;
+  opacity: 0;
+  text-align: left;
+  transition:
+    height 0.4s ease,
+    opacity 0.4s ease;
+}
+
+.eclipse.open {
+  height: 26px;
+  opacity: 1;
+}
+
 .actions {
   display: flex;
   align-items: center;
@@ -999,7 +1015,8 @@ footer {
   .settled .head:first-child p:not(.answer),
   .changed .head:first-child p:not(.answer),
   #sheet:not(.near) .head:last-child p,
-  .settled:not([data-page='planet']) .hour {
+  .settled:not([data-page='planet']) .hour,
+  .settled:not([data-page='planet']) .eclipse {
     display: none;
   }
 

@@ -11,7 +11,6 @@ import {
   record,
   recordDeaths,
   setStatus,
-  shortageCause,
   standing,
   structureName,
 } from './colony.ts';
@@ -21,6 +20,7 @@ import type {
   ColonyState,
   Ending,
   EventCause,
+  Shortage,
   ShortageKind,
   Structure,
   StructureKind,
@@ -180,9 +180,38 @@ export interface ShortageReport {
   causes: () => EventCause[];
   /** Used when nothing in particular can be blamed. */
   otherwise: string;
+  /** What the log says when it gets much worse for a new reason. Without it, nothing is said. */
+  worse?: string;
 }
 
 const CALM_STEPS_TO_END = 4;
+/** A shortage that takes this much more of the need than on the day it was told is told again. */
+const MUCH_WORSE = 0.2;
+
+/**
+ * A shortage can last for years, and what turns it deadly is often a later blow. Then the log
+ * says so, and whatever follows points to that blow and not to the day on which it all began.
+ */
+function tellWorse(state: ColonyState, current: Shortage, report: ShortageReport): void {
+  // The later blow is over, and the old trouble is left. It keeps the depth it was told at, so
+  // that the same line is not written twice in one shortage.
+  if (current.event !== current.opened && report.depth < current.first + 0.05) {
+    current.event = current.opened;
+  }
+  if (!report.worse || report.depth < current.told + MUCH_WORSE) return;
+  const causes = report.causes();
+  const [reason] = causes;
+  const since = state.log[current.event]!.day;
+  if (!reason || !('event' in reason) || state.log[reason.event]!.day <= since) return;
+  current.told = report.depth;
+  current.event = record(state, {
+    kind: 'shortage',
+    weight: 2,
+    text: report.worse,
+    causes: [...causes, { event: current.event }],
+    shortage: report.kind,
+  });
+}
 
 /** Opens, deepens, or closes a shortage, and writes the log entry that belongs to it. */
 export function updateShortage(context: ColonyContext, report: ShortageReport): void {
@@ -206,19 +235,25 @@ export function updateShortage(context: ColonyContext, report: ShortageReport): 
     state.shortages[report.kind] = {
       startedDay: state.clock.day,
       event,
+      opened: event,
       depth: report.depth,
+      told: report.depth,
+      first: report.depth,
       calmSteps: 0,
     };
     return;
   }
   current.depth = report.depth;
   current.calmSteps = active ? 0 : current.calmSteps + 1;
-  if (current.calmSteps < CALM_STEPS_TO_END) return;
+  if (current.calmSteps < CALM_STEPS_TO_END) {
+    tellWorse(state, current, report);
+    return;
+  }
   record(state, {
     kind: 'shortage-ended',
-    weight: (state.log[current.event]?.weight ?? 0) > 0 ? 1 : 0,
+    weight: (state.log[current.opened]?.weight ?? 0) > 0 ? 1 : 0,
     text: report.ends,
-    causes: shortageCause(state, report.kind),
+    causes: [{ event: current.opened }],
     shortage: report.kind,
   });
   delete state.shortages[report.kind];

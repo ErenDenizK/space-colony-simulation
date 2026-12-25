@@ -90,9 +90,14 @@ export function remarks(
   const { supply, giant, star } = facts;
   const place = giant ? 'on the small point beside the giant' : 'on that small point';
   const all: Remark[] = [];
-  if (state) all.push({ from: 0.33, to: 0.56, lines: [`The whole town is ${place}.`] });
+  // Beside a giant, the moon is a small point only once the eye has passed both.
+  const [from, to] = giant ? [0.57, 0.76] : [0.48, 0.64];
+  const end = state?.outcome;
+  const over = end && end.kind !== 'alive' && end.day <= day;
+  const what = over ? 'All that they built' : 'The whole town';
+  if (state) all.push({ from, to, lines: [`${what} is ${place}.`] });
   else if (giant)
-    all.push({ from: 0.33, to: 0.56, lines: ['This world is the small point beside the giant.'] });
+    all.push({ from, to, lines: ['This world is the small point beside the giant.'] });
   if (homeAu !== null) {
     const minutes = homeAu * LIGHT_MINUTES_PER_AU;
     all.push({
