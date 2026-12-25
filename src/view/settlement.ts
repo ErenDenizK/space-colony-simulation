@@ -136,6 +136,8 @@ export type GroundProbe = (
   wet?: boolean;
   /** Height above the sea in meters. Infinity without one. */
   aboveSea?: number;
+  /** Whether the highest waves of a storm, or the ice of a frozen sea, would reach a floor there. */
+  flooded?: boolean;
   /** How much loose rock lies there. */
   blocks?: () => Blocks;
 };
@@ -247,6 +249,20 @@ function ahead(front: number, right: number, forward: number): { x: number; z: n
   const s = Math.sin(front);
   const c = Math.cos(front);
   return { x: right * c + forward * s, z: forward * c - right * s };
+}
+
+/** Whether the floor of something stays dry in a storm. A large one may stand on a slope to the sea. */
+function isDry(
+  probe: GroundProbe,
+  { x, z, heading }: Pick<Slot, 'x' | 'z' | 'heading'>,
+  { width, depth }: { width: number; depth: number },
+): boolean {
+  return [-0.5, 0, 0.5].every((right) =>
+    [-0.5, 0, 0.5].every((forward) => {
+      const at = ahead(heading, right * width, forward * depth);
+      return !probe(x + at.x, z + at.z).flooded;
+    }),
+  );
 }
 
 /** How far the ground around a place lies above or below its middle, in meters. */
@@ -763,7 +779,9 @@ function placesInView(
         if (best && cost >= best.cost) continue;
         if (unevenness(probe, { x, z }, reach) > 1.5) continue;
         // Its windows and its gate look toward the heap.
-        best = { x, z, heading: lookout.heading + own.aside + Math.PI, cost };
+        const slot = { x, z, heading: lookout.heading + own.aside + Math.PI, cost };
+        if (!isDry(probe, slot, { width, depth })) continue;
+        best = slot;
         bestSide = own.aside < 0 ? 0 : 1;
       }
     if (!best) continue;
@@ -872,6 +890,30 @@ function layTown(
   const fixed = [...taken];
 
   const used = new Set<Slot>();
+  const low = new Set<Slot>();
+  /** The best place that is left in its district. Where the sea may come in, only with `anywhere`. */
+  const choose = (structure: Structure, anywhere: boolean): Slot | undefined => {
+    const { district } = STRUCTURE_TYPES[structure.kind];
+    const radius = radiusOf(structure);
+    const list = slots[district];
+    for (let i = next[district]; i < list.length; i += 1) {
+      const slot = list[i]!;
+      if (used.has(slot)) {
+        if (i === next[district]) next[district] += 1;
+        continue;
+      }
+      if (low.has(slot) && !anywhere) continue;
+      if (!free(slot.x, slot.z, radius)) continue;
+      if (probe(slot.x, slot.z).steep) {
+        used.add(slot);
+        continue;
+      }
+      const size = footprint(structure.kind, versionOf(structure, homes));
+      if (anywhere || isDry(probe, slot, size)) return slot;
+      low.add(slot);
+    }
+    return undefined;
+  };
   // Without this, one place that is no longer free would make all later homes move up.
   const found = new Map<number, Slot>();
   const moving = new Set<StructureKind>(Object.keys(chosenPlaces) as StructureKind[]);
@@ -914,24 +956,8 @@ function layTown(
       placements.push(...unitsAt(structure, same));
       continue;
     }
-    const { district } = STRUCTURE_TYPES[structure.kind];
-    const radius = radiusOf(structure);
-    const list = slots[district];
-    let chosen: Slot | null = null;
-    for (let i = next[district]; i < list.length; i += 1) {
-      const slot = list[i]!;
-      if (used.has(slot)) {
-        if (i === next[district]) next[district] += 1;
-        continue;
-      }
-      if (!free(slot.x, slot.z, radius)) continue;
-      if (probe(slot.x, slot.z).steep) {
-        used.add(slot);
-        continue;
-      }
-      chosen = slot;
-      break;
-    }
+    // On a narrow beach, a wet floor is still better than no home.
+    const chosen = choose(structure, false) ?? choose(structure, true);
     if (!chosen) continue;
     used.add(chosen);
     found.set(structure.id, chosen);

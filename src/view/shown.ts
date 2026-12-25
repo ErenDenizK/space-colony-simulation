@@ -8,7 +8,7 @@ import type { Planet } from '../core/planet/parameters.ts';
 import type { PlanetFacts } from '../core/planet/physics.ts';
 import { homesOf } from './homes.ts';
 import { companyOf, lifeAtHome, placeFor, poseOf, skinOf } from './household.ts';
-import { fitPattern } from './look.ts';
+import { fitPattern, highestReach } from './look.ts';
 import { Leaning, standAmong } from './graves.ts';
 import { risenAt, SINKING_DAYS } from './afloat.ts';
 import type { Answering, Asked } from './asking.ts';
@@ -30,6 +30,7 @@ import {
   planSettlement,
   rackStep,
   ROOM,
+  type GroundProbe,
   type Placement,
   type SettlementPlan,
   versionOf,
@@ -149,6 +150,36 @@ const OLD_RAFT_YEARS = 40;
 /** After so many broken joints, mended places are all over it. */
 const MENDED_ALL_OVER = 10;
 
+/** How far above the highest waves people put their floors, in meters (invented). */
+const FREEBOARD_METERS = 0.5;
+
+/** What people find out about a place before they build there. */
+export function probeOf(world: WorldData, terrain: Terrain): GroundProbe {
+  const { look, frame } = world;
+  const dry =
+    look.sea.kind === 'none' ? -Infinity : highestReach(look, frame.up[1]) + FREEBOARD_METERS;
+  return (x, z) => {
+    const y = groundAt(world, terrain, x, z);
+    const lean = Math.max(
+      Math.abs(groundAt(world, terrain, x + 14, z) - y),
+      Math.abs(groundAt(world, terrain, x, z + 14) - y),
+    );
+    const { wet, aboveSea } = shoreAt(world, terrain, x, z);
+    // People build between the holes, not in them.
+    const hollow = [-7, 0, 7].some((step) =>
+      terrain.craters.isHollow(directionFromSite(frame, x + step, 0, z + step * 0.6)),
+    );
+    return {
+      y,
+      steep: lean > 5 || aboveSea < 0.75 || hollow,
+      wet,
+      aboveSea,
+      flooded: aboveSea < dry,
+      blocks: () => terrain.blocksAt(directionFromSite(frame, x, 0, z)),
+    };
+  };
+}
+
 /** The mesh of the ground is exact this far from the town, in meters. Stones farther out lie on its triangles. */
 const EXACT_WITHIN = 240;
 
@@ -237,25 +268,7 @@ export class ShownColony {
     const firm = !world.look.cloudWorld && !world.look.landless;
     this.plan = planSettlement(
       state.structures,
-      (x, z) => {
-        const y = groundAt(world, terrain, x, z);
-        const lean = Math.max(
-          Math.abs(groundAt(world, terrain, x + 14, z) - y),
-          Math.abs(groundAt(world, terrain, x, z + 14) - y),
-        );
-        const { wet, aboveSea } = shoreAt(world, terrain, x, z);
-        // People build between the holes, not in them.
-        const hollow = [-7, 0, 7].some((step) =>
-          terrain.craters.isHollow(directionFromSite(world.frame, x + step, 0, z + step * 0.6)),
-        );
-        return {
-          y,
-          steep: lean > 5 || aboveSea < 0.75 || hollow,
-          wet,
-          aboveSea,
-          blocks: () => terrain.blocksAt(directionFromSite(world.frame, x, 0, z)),
-        };
-      },
+      probeOf(world, terrain),
       world.look.landless
         ? 'sea'
         : world.look.cloudWorld
