@@ -30,7 +30,7 @@ import {
 import { heapAt, heapGrowth, standOn, stonesOn, type Stand } from './lookout.ts';
 import { Flotilla } from './flotilla.ts';
 import { MarkRecord } from './marks.ts';
-import { NeglectRecord, packAge, packNeglect, type Beds } from './neglect.ts';
+import { NeglectRecord, leftOfWreck, packAge, packNeglect, type Beds } from './neglect.ts';
 import { objectModel } from './objects/catalog.ts';
 import { meshesArrived } from './objects/library.ts';
 import { MAX_LAMPS, type ObjectModel } from './objects/model.ts';
@@ -381,6 +381,7 @@ export class ShownColony {
     // What a platform cuts loose falls into the clouds below it, and nothing of it stays.
     const end = this.marks.endOf(structure.id, this.day);
     if (end?.ending === 'cut loose') risen *= smoothstep(RISE_DAYS, 0, this.day - end.day);
+    risen *= leftOfWreck(structure, this.day);
     if (placement.until === undefined) return risen;
     // The wreck is gone before the new walls rise.
     return risen * smoothstep(-RISE_DAYS, -2 * RISE_DAYS, this.day - placement.until);
@@ -391,12 +392,12 @@ export class ShownColony {
     const { day } = this;
     if (day >= until) return 0;
     if (structure === null) return risenAt(from, day);
-    const { builtDay, sunkDay, clearedDay, raft } = this.state.structures[structure]!;
+    const one = this.state.structures[structure]!;
+    const { builtDay, sunkDay, raft } = one;
     const carrier = this.plan.fleet!.rafts.find(({ id }) => id === (raft ?? structure));
     if (sunkDay !== null && day >= sunkDay + SINKING_DAYS) return 0;
     // Waves and salt take the last of a wreck, and nobody has to clear it away.
-    const left = clearedDay === null ? 1 : smoothstep(clearedDay, clearedDay - DAYS_PER_YEAR, day);
-    return risenAt(Math.max(builtDay, carrier?.from ?? 0, from), day) * left;
+    return risenAt(Math.max(builtDay, carrier?.from ?? 0, from), day) * leftOfWreck(one, day);
   }
 
   /** The house that the descent ends at. */
@@ -404,8 +405,10 @@ export class ShownColony {
     return this.target && this.plan.placements[this.target.placement]!.structure;
   }
 
+  /** Whether people have taken something apart, or begun to carry its wreck away. */
   private isTakenApart(structure: number | null): boolean {
-    return this.marks.endOf(structure, this.day)?.ending === 'taken apart';
+    if (this.marks.endOf(structure, this.day)?.ending === 'taken apart') return true;
+    return structure !== null && leftOfWreck(this.state.structures[structure]!, this.day) < 1;
   }
 
   /** Whether people have taken the house apart that the descent ends at. */
