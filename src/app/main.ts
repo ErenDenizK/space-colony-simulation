@@ -550,6 +550,7 @@ function act(): void {
   if (isDown()) heading = 0;
   else {
     playing = false;
+    view.furnished = true;
     view.retarget();
     heading = 1;
   }
@@ -573,7 +574,6 @@ function moveTo(target: number): void {
   story.move(day);
   showResident();
   showToday();
-  smallWords.textContent = timeline.words;
   if (day >= last) playing = false;
   showActions();
   dirty = true;
@@ -586,11 +586,12 @@ function showResident(): void {
       run && view.lastResident !== null ? farewell(run.state, view.lastResident, day) : null;
     residentName.textContent = before?.name ?? 'An empty room';
     residentLife.textContent = before?.lines.join(' ') ?? 'Nobody has lived here yet.';
-    return;
+  } else {
+    const who = portrait(run.state, id, day);
+    residentName.textContent = who.name;
+    residentLife.textContent = who.lines.join(' ');
   }
-  const who = portrait(run.state, id, day);
-  residentName.textContent = who.name;
-  residentLife.textContent = who.lines.join(' ');
+  smallWords.textContent = view.position > 0.77 ? residentName.textContent : timeline.words;
 }
 
 // ---------------------------------------------------------------------------
@@ -750,6 +751,8 @@ function frame(now: number): void {
     showActions();
     moving = true;
   }
+  // From high above nobody sees into the rooms, and years pass more smoothly without them.
+  view.furnished = heading === 1 || view.position > 0.5;
   if (view.advance(seconds)) moving = true;
   if (view.slide !== slideEnd) {
     const slid = Math.min(1, (now - slideStart) / SLIDE_MILLISECONDS);
