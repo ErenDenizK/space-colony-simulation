@@ -39,7 +39,7 @@ export interface Doorstep {
   z: number;
   heading: number;
   radius: number;
-  /** From 0 to 1. */
+  /** How much people still use it, from 0 to 1. */
   used: number;
 }
 
@@ -169,7 +169,7 @@ export function settlingOf(
     isRough ||= measured === undefined;
     const door = doorOf(p);
     const used = 1 - smoothstep(0.02, 0.5, neglect);
-    if (door && used > 0) doorsteps.push({ ...door, used });
+    if (door) doorsteps.push({ ...door, used });
     const foot = measured === undefined ? guessedFoot(model) : measured;
     if (!foot || PASSING.has(p.kind)) return;
     if (!isStone && p.kind !== 'stone')

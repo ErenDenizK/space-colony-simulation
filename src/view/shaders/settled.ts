@@ -20,11 +20,16 @@ uniform sampler2D uSettled; // height, trodden, coarse, damp
 uniform vec4 uSettledTown; // middle along x and z, half its width, and 0 where nothing has settled
 uniform vec4 uSettledNear; // the same around the eye
 uniform vec4 uTread; // depth of a way in meters, height of its rim, whether anybody still walks, and whether wind moves sand
-vec4 settledTile(vec4 tile, float right, vec2 at) {
+/** What the map holds: height without ways, how much people walk there, coarse, and damp. */
+vec4 settledRaw(vec4 tile, float right, vec2 at) {
   vec2 size = vec2(textureSize(uSettled, 0));
   vec2 half_ = vec2(0.5 * size.x, size.y);
   vec2 q = clamp(((at - tile.xy) / tile.z * 0.5 + 0.5) * half_, vec2(0.5), half_ - 0.5);
-  vec4 here = textureLod(uSettled, (q + vec2(right * half_.x, 0.0)) / size, 0.0);
+  return textureLod(uSettled, (q + vec2(right * half_.x, 0.0)) / size, 0.0);
+}
+/** The same with ways pressed into the ground, and soil pushed to their sides. */
+vec4 settledTile(vec4 tile, float right, vec2 at) {
+  vec4 here = settledRaw(tile, right, at);
   float floor_ = uTread.z * smoothstep(0.3, 0.8, here.g);
   float rim = uTread.z * smoothstep(0.02, 0.24, here.g) * (1.0 - smoothstep(0.24, 0.5, here.g));
   here.r += rim * uTread.y - floor_ * uTread.x;
@@ -65,11 +70,29 @@ float settledLift(vec2 at) {
 export const SETTLED_VERTEX = /* glsl */ `
 ${SETTLED_MAP}
 uniform vec4 uNearGround; // middle along x and z of the finer mesh, half its width, and 0 without one
+/** Drifts without ways, and without anything that is smaller than a step of the planet's mesh. */
+float broadLift(vec2 at) {
+  float share = settledShare(uSettledTown, at);
+  if (share <= 0.0) return 0.0;
+  float sum = 0.0;
+  for (int i = 0; i < 4; i++)
+    sum += settledRaw(uSettledTown, 0.0, at + 0.7 * vec2(i % 2 * 2 - 1, i / 2 * 2 - 1)).r;
+  return 0.25 * share * sum;
+}
 float settledHeight(vec2 at) {
-  float lift = settledLift(at);
-#ifndef FINE
   vec2 off = abs(at - uNearGround.xy);
-  if (uNearGround.w > 0.0 && max(off.x, off.y) < uNearGround.z - 2.6) lift -= 3.0;
+  float edge = max(off.x, off.y);
+  float lift = broadLift(at);
+#ifdef FINE
+  // The crest beside a way is hardly wider than a step of this mesh, so each corner takes the mean
+  // of what lies around it.
+  float close = 0.0;
+  for (int i = 0; i < 4; i++) close += 0.25 * settledLift(at + 0.2 * vec2(i % 2 * 2 - 1, i / 2 * 2 - 1));
+  // A way is as narrow as the steps of the coarse mesh, which would cut it into teeth. So it is
+  // relief only here, and farther away the light alone shows it.
+  lift = mix(close, lift, smoothstep(0.7, 0.93, edge / uNearGround.z));
+#else
+  if (uNearGround.w > 0.0 && edge < uNearGround.z - 2.6) lift -= 3.0;
 #endif
   return lift;
 }
@@ -215,7 +238,12 @@ float drift(float x) { float y = max(0.0, 1.0 - abs(x)); return y * y * (2.0 - y
 void trodden(float much) {
 #ifdef CLEARS
   // Drifts do not cross a way that is in use, because somebody clears it.
-  outColor = vec4(1.0 - 0.92 * uTread.z * smoothstep(0.3, 0.8, much), 1.0, 1.0, 1.0);
+  float cleared = uTread.z * smoothstep(0.3, 0.8, much);
+#ifdef EVER
+  // Nobody ever heaped soil before a door, also where nobody goes in any more.
+  cleared = smoothstep(0.1, 0.5, much);
+#endif
+  outColor = vec4(1.0 - 0.92 * cleared, 1.0, 1.0, 1.0);
 #else
   // The larger number counts here, so the other three have to be smaller than any that is there.
   outColor = vec4(-1e3, much, -1.0, -1.0);
@@ -244,7 +272,11 @@ void main() {
 #elif defined(SWEPT)
   float reach = length(q * mat2(vSpot.w, -vSpot.z, vSpot.z, vSpot.w) * vec2(1.0, 0.8)) / vSize.x;
   reach += 0.6 * wavy(vAt, 31.0);
-  trodden(vLife.x * (1.0 - smoothstep(0.3, 1.25, reach)));
+  float much = 1.0 - smoothstep(0.3, 1.25, reach);
+#ifndef EVER
+  much *= vLife.x;
+#endif
+  trodden(much);
 #else
   // Into the space of the thing: to its right, and ahead of it.
   vec2 at = vec2(dot(q, vec2(vSpot.w, -vSpot.z)), dot(q, vSpot.zw));
@@ -289,8 +321,16 @@ void main() {
     lift += grown * 0.46 * h * ridge * (1.0 - t) * smoothstep(-0.9 * wide, 0.2 * wide, s);
     float hollow = hump((d - 0.25 * wide) / (0.6 * wide)) * smoothstep(-0.1, 0.8, faces);
     lift += grown * h * (0.05 * drift((d - 1.1 * wide) / (0.8 * wide)) * smoothstep(0.0, 0.9, faces) - 0.15 * hollow);
-    coarse += grown * hollow * 0.8;
+    coarse += grown * hollow * smoothstep(-0.1, 0.3, ragged(vAt, 7.0)) * 0.6;
     lift += 0.12 * h * exp(-d / (0.3 * wide)) * (1.0 - grown * smoothstep(-0.2, 0.5, faces));
+#ifdef HEAPED
+  } else {
+    // What people have pushed there lies as steep as soil can, load beside load, with its hollow in front.
+    float load = 0.3 * abs(sin((at.x + at.y) * 1.25 + 3.0 * wander)) + 0.5 * ragged(vAt, 9.0);
+    float pushed = vLife.w * h;
+    lift += pushed * 0.4 * smoothstep(0.0, 1.0, 1.0 - (d - 0.25 * load) / (0.62 * h * (0.75 + 0.25 * vLife.w)));
+    lift -= pushed * 0.03 * hump((d - 0.95 * h) / (0.4 * h));
+#else
   } else {
     // The crescent before the wall. When nobody shovels any more, it moves up to the wall.
     float crest = mix(0.62, 0.2, buried) * h * (1.0 + 0.6 * wander);
@@ -328,16 +368,12 @@ void main() {
     // Whatever the world is like, some ground lies against the foot of a wall.
     float lump = 0.85 + 0.9 * wavy(vAt, 13.0) + 0.5 * wavy(vAt.yx, 5.0);
     lift += uBank.x * lump * (1.0 - 0.7 * grown * before) * exp(-pow(d / uBank.y, 1.3));
-    // What people have pushed there lies as steep as soil can, load beside load, with its hollow in front.
-    float load = 0.3 * abs(sin((at.x + at.y) * 1.25 + 3.0 * wander)) + 0.5 * ragged(vAt, 9.0);
-    float pushed = vLife.w * h;
-    lift += pushed * 0.4 * smoothstep(0.0, 1.0, 1.0 - (d - 0.25 * load) / (0.62 * h * (0.75 + 0.25 * vLife.w)));
-    lift -= pushed * 0.03 * hump((d - 0.95 * h) / (0.4 * h));
     // Rain runs off the roof and washes a line around the house.
     float drip = uRain * hump((d - 0.42) / 0.2);
     lift -= 0.035 * drip;
     coarse += 0.6 * drip;
     damp += uRain * 0.8 * hump((d - 0.3) / 0.55);
+#endif
   }
   outColor = vec4(lift, 0.0, coarse, damp);
 #endif
