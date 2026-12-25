@@ -6,7 +6,6 @@
 
 export const ROCK = /* glsl */ `
 uniform vec3 uRubble; // mean color of all layers of rock
-uniform vec4 uTread; // its last value says whether wind moves sand
 
 vec3 hash33(vec3 p) {
   p = fract(p * vec3(0.1031, 0.1030, 0.0973));

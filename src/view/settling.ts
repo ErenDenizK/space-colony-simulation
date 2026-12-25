@@ -10,6 +10,7 @@
 import { clamp, exp, lerp, smoothstep } from '../core/math.ts';
 import type { Footing } from '../core/planet/footing.ts';
 import { doorstepOf } from './doors.ts';
+import { footOf, guessedFoot } from './foot.ts';
 import { objectModel, type ObjectKind } from './objects/catalog.ts';
 import type { Placement } from './settlement.ts';
 
@@ -42,9 +43,27 @@ export interface Doorstep {
   used: number;
 }
 
+/**
+ * Level ground that people made before they built. On a slope, they dug on its upper side and
+ * filled the lower one, so nothing hangs in the air.
+ */
+export interface Pad {
+  /** Where the thing stands. The level of the ground there is the level of the pad. */
+  x: number;
+  z: number;
+  heading: number;
+  halfWidth: number;
+  halfDepth: number;
+  /** How steeply the open ground rises along x and z, in meters per meter. */
+  slope: readonly [number, number];
+}
+
 export interface Settling {
+  pads: Pad[];
   obstacles: Obstacle[];
   doorsteps: Doorstep[];
+  /** Whether the foot of something is only a guess, because its mesh has not arrived. */
+  isRough: boolean;
 }
 
 /** What the picture knows about a thing on one day. */
@@ -55,6 +74,8 @@ export interface Standing {
   years: number;
   /** See `Neglect`. */
   neglect: number;
+  /** How steeply the ground rises below it along x and z, in meters per meter. */
+  slope: readonly [number, number];
 }
 
 /** Below this, no gust ever keeps sand moving. Matches the ripples of `deriveFooting`. */
@@ -62,44 +83,18 @@ const LEAST_REACH = 0.25;
 /** Years in which a drift grows to two thirds where gusts just reach the wind that lifts sand. */
 const DRIFT_YEARS = 3;
 
-/** What meets the wind and the ground, in the space of a thing: its ropes and porches do not count. */
-interface Body {
-  /** From its left to its right end, and from its back to its front, in meters. */
-  across: readonly [number, number];
-  along: readonly [number, number];
-  /** How high it holds against the wind. Panels stand on legs, and the wind runs on below them. */
-  height: number;
-}
-
-/** Measured from the meshes, between knee and hip. What is left out throws no drift. */
-const BODIES: Partial<Record<ObjectKind, Body>> = {
-  greenhouse: { across: [-7, 6.8], along: [-2.2, 2.5], height: 3 },
-  'solar-field': { across: [-12.5, 12.5], along: [-2.6, 1.6], height: 1.3 },
-  reactor: { across: [-4.1, 4.1], along: [-4.2, 4.1], height: 6 },
-  'heat-well': { across: [-5.6, 6.3], along: [-1.6, 2.4], height: 3 },
-  'battery-bank': { across: [-4.4, 5.2], along: [-2.9, 1.9], height: 2.6 },
-  'water-plant': { across: [-7.6, 6.7], along: [-4.8, 3.4], height: 4.8 },
-  'oxygen-plant': { across: [-6.6, 6.3], along: [-4.4, 4.3], height: 4.8 },
-  foundry: { across: [-11.8, 9.5], along: [-4, 4.8], height: 5.5 },
-  workshop: { across: [-7, 7.5], along: [-6, 3.8], height: 5 },
-  'electronics-works': { across: [-6.8, 8], along: [-4.3, 3.6], height: 4.2 },
-  clinic: { across: [-9.4, 11.2], along: [-4.6, 4.8], height: 4 },
-  school: { across: [-6.2, 12], along: [-7, 5.6], height: 5 },
-};
-
-/** Beyond its body, a home has the ropes of its sail on one side and a rack on the other. */
-const HOME = { left: 2.35, right: 1.85, along: [-2.6, 2.5], height: 3.4 } as const;
-
-function bodyOf(kind: ObjectKind, variant: number): Body | null {
-  const { width, depth, height } = objectModel(kind, variant);
-  if (kind === 'house') return { ...HOME, across: [HOME.left - width / 2, width / 2 - HOME.right] };
-  if (kind === 'staffed-electronics-works') return BODIES['electronics-works']!;
-  if (kind === 'boulder')
-    return { across: [-0.42 * width, 0.42 * width], along: [-0.42 * depth, 0.42 * depth], height };
-  if (kind === 'stone')
-    return { across: [-width / 2, width / 2], along: [-depth / 2, depth / 2], height };
-  return BODIES[kind] ?? null;
-}
+/** What only passes by, hangs in the air, or is ground itself. */
+const PASSING = new Set<ObjectKind>([
+  'lifting-envelope',
+  'platform',
+  'gangway',
+  'landing-ship',
+  'person',
+  'walker',
+  'rover',
+  'sitter',
+  'spoil-heap',
+]);
 
 /** What people heap soil against where no air protects them. */
 const SHIELDED = new Set<ObjectKind>(['house', 'reactor', 'clinic', 'school', 'battery-bank']);
@@ -130,8 +125,8 @@ export function doorOf(p: Placement): Omit<Doorstep, 'used'> | null {
   if (step) return { x: step[0], z: step[1], heading, radius: 5 };
   const visited = VISITED[p.kind];
   if (p.kind !== 'house' && !visited) return null;
-  const { right, ahead } =
-    p.kind === 'house' ? HOME_DOOR : { right: 0, ahead: BODIES[p.kind]!.along[1] + 1 };
+  const { depth } = objectModel(p.kind, p.variant);
+  const { right, ahead } = p.kind === 'house' ? HOME_DOOR : { right: 0, ahead: 0.36 * depth + 1.2 };
   const [sin, cos] = [Math.sin(heading), Math.cos(heading)];
   return {
     x: p.x + (cos * right + sin * ahead) * p.scale,
@@ -158,17 +153,36 @@ export function settlingOf(
   standing: (row: number) => Standing,
   footing: Footing,
 ): Settling {
+  const pads: Pad[] = [];
   const obstacles: Obstacle[] = [];
   const doorsteps: Doorstep[] = [];
-  // Under a bare sky, soil against the walls keeps out rays and small impacts. No wind shapes it.
-  const shielded = footing.windReach === 0 ? 1 : 0;
+  let isRough = false;
+  // Where the wind brings nothing, people push soil against their walls: a little against the cold,
+  // and under a bare sky as much as they can, against rays and small impacts.
+  const shielded = (1 - driftAfter(Infinity, footing)) * (footing.windReach === 0 ? 1 : 0.45);
   placements.forEach((p, row) => {
-    const { risen, years, neglect } = standing(row);
+    const { risen, years, neglect, slope } = standing(row);
     if (risen < 0.3) return;
     const isStone = p.kind === 'boulder';
-    const body = bodyOf(p.kind, p.variant);
-    if (!body) return;
-    const { across, along } = body;
+    const model = objectModel(p.kind, p.variant);
+    const measured = isStone || p.kind === 'stone' ? guessedFoot(model) : footOf(model);
+    isRough ||= measured === undefined;
+    const door = doorOf(p);
+    const used = 1 - smoothstep(0.02, 0.5, neglect);
+    if (door && used > 0) doorsteps.push({ ...door, used });
+    const foot = measured === undefined ? guessedFoot(model) : measured;
+    if (!foot || PASSING.has(p.kind)) return;
+    if (!isStone && p.kind !== 'stone')
+      pads.push({
+        x: p.x,
+        z: p.z,
+        heading: p.heading,
+        // Its steps and ropes need firm ground as well.
+        halfWidth: 0.46 * model.width * p.scale,
+        halfDepth: 0.5 * model.depth * p.scale,
+        slope,
+      });
+    const { across, along, height } = foot;
     const [sin, cos] = [Math.sin(p.heading), Math.cos(p.heading)];
     /** From meters to its right and ahead of it to a place in the town. */
     const at = (right: number, ahead: number): { x: number; z: number } => ({
@@ -183,20 +197,57 @@ export function settlingOf(
       heading: p.heading,
       halfWidth: ((across[1] - across[0]) / 2) * p.scale,
       halfDepth: ((along[1] - along[0]) / 2) * p.scale,
-      height: body.height * p.scale,
+      height: height * p.scale,
       chance,
       grown,
       buried: isStone ? 0 : grown * neglect,
       isStone,
       banked: SHIELDED.has(p.kind) ? shielded * (0.7 + 0.3 * chance) : 0,
     });
-
-    const used = 1 - smoothstep(0.02, 0.5, neglect);
-    if (used <= 0 || isStone) return;
-    const door = doorOf(p);
-    if (door) doorsteps.push({ ...door, used });
   });
-  return { obstacles, doorsteps };
+  return { pads, obstacles, doorsteps, isRough };
+}
+
+/** How wide the bank around a pad is, in meters, where the ground lies so far above or below it. */
+const bankWidth = (level: number): number => 1.2 + 2 * Math.abs(level);
+
+/** How far people have dug or filled the ground at a place, in meters. The same as in the shader. */
+export function padLift(pads: readonly Pad[], x: number, z: number): number {
+  let lift = 0;
+  for (const pad of pads) {
+    const [dx, dz] = [x - pad.x, z - pad.z];
+    const reach = pad.halfWidth + pad.halfDepth + 12;
+    if (Math.abs(dx) > reach || Math.abs(dz) > reach) continue;
+    const [sin, cos] = [Math.sin(pad.heading), Math.cos(pad.heading)];
+    const away = Math.hypot(
+      Math.max(Math.abs(cos * dx - sin * dz) - pad.halfWidth, 0),
+      Math.max(Math.abs(sin * dx + cos * dz) - pad.halfDepth, 0),
+    );
+    const level = -(dx * pad.slope[0] + dz * pad.slope[1]);
+    lift += level * (1 - smoothstep(0, bankWidth(level), away));
+  }
+  return lift;
+}
+
+/** How high loose ground lies against every wall, and how far it runs out, both in meters. */
+export interface Bank {
+  height: number;
+  reach: number;
+  /** How much of it is snow, from 0 to 1. Snow piles up higher in the lee, and farther. */
+  snow: number;
+}
+
+/**
+ * What has gathered along a wall on its own. Snow falls there and stays, and deep powder leans on
+ * whatever stands in it. Under a crust it holds a steeper and a wider bank.
+ */
+export function bankOf({ snow, crusted, sinkMillimeters }: Footing): Bank {
+  const deep = smoothstep(30, 250, sinkMillimeters);
+  return {
+    height: clamp(0.1 + 0.2 * snow + 0.13 * deep, 0.08, 0.45),
+    reach: 0.4 + 0.9 * snow + 0.4 * crusted,
+    snow,
+  };
 }
 
 /** How much rain drips from the roofs, from 0 to 1. */

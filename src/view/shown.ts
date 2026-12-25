@@ -13,12 +13,13 @@ import { benchOn, isEvening, pennantAt, sittersOn, feelLikeSitting } from './ben
 import { heapAt, heapGrowth, standOn, stonesOn, type Stand } from './lookout.ts';
 import { NeglectRecord, neglectAfter, packNeglect, type Beds } from './neglect.ts';
 import { objectModel } from './objects/catalog.ts';
+import { meshesArrived } from './objects/library.ts';
 import { MAX_LAMPS } from './objects/model.ts';
 import { figureOf, RESIDENTS } from './objects/people.ts';
 import { rotorOf, turned, type Rotor } from './rotors.ts';
 import { footprint, planSettlement, type Placement, type SettlementPlan } from './settlement.ts';
 import { giantBearing, starDirection } from './sky.ts';
-import { driftAfter, rainOf, settlingOf, treadOf } from './settling.ts';
+import { bankOf, driftAfter, padLift, rainOf, settlingOf, treadOf, type Pad } from './settling.ts';
 import { SignRecord, outdoorsOn } from './signs.ts';
 import { directionFromSite, type Terrain } from './terrain.ts';
 import type { TargetWindow, Town } from './town.ts';
@@ -103,7 +104,11 @@ export class ShownColony {
   private readonly growth: (day: number) => number;
   private lights: Float32Array = new Float32Array(0);
   private shownKey = '';
+  private readonly slopes = new Map<Placement, readonly [number, number]>();
+  private pads: readonly Pad[] = [];
   private settledKey = '';
+  /** How many meshes had arrived when the foot of something was only a guess, or null. */
+  private guessedAt: number | null = null;
   private day = 0;
   private clock = 0.8;
   private lastStand: Stand | null | undefined;
@@ -355,14 +360,41 @@ export class ShownColony {
           // Rocks have lain there since long before.
           years: p.kind === 'boulder' ? Infinity : (day - since) / DAYS_PER_YEAR,
           neglect: p.kind === 'boulder' ? 0 : neglect.at(p.structure, day).neglect,
+          slope: p.structure === null ? [0, 0] : this.slopeAt(p),
         };
       },
       footing,
     );
     const gone = neglectAfter((day - neglect.endedDay) / DAYS_PER_YEAR);
     const { depth, rim } = treadOf(footing);
-    const sand = driftAfter(Infinity, footing);
-    this.town.setSettling(settling, rainOf(footing), new Vector4(depth, rim, 1 - gone, sand));
+    const tread = new Vector4(depth, rim, 1 - gone, driftAfter(Infinity, footing));
+    this.town.setSettling(settling, rainOf(footing), tread, bankOf(footing));
+    this.pads = settling.pads;
+    this.guessedAt = settling.isRough ? meshesArrived() : null;
+  }
+
+  /** How steeply the open ground rises below a thing along x and z. */
+  private slopeAt(p: Placement): readonly [number, number] {
+    let slope = this.slopes.get(p);
+    if (!slope) {
+      const { world, terrain } = this.place;
+      const { width, depth } = objectModel(p.kind, p.variant);
+      const half = 0.25 * (width + depth) * p.scale;
+      const rise = (dx: number, dz: number): number =>
+        (groundAt(world, terrain, p.x + dx, p.z + dz) -
+          groundAt(world, terrain, p.x - dx, p.z - dz)) /
+        (2 * half);
+      slope = [rise(half, 0), rise(0, half)];
+      this.slopes.set(p, slope);
+    }
+    return slope;
+  }
+
+  /** Looks again at what stands here once more of its meshes have arrived. */
+  refine(): void {
+    if (this.guessedAt === null || this.guessedAt === meshesArrived()) return;
+    this.settledKey = '';
+    this.settle();
   }
 
   /** Lets people walk on and rotors turn. Returns false if nothing moves. */
@@ -373,7 +405,7 @@ export class ShownColony {
   }
 
   private readonly ground = (x: number, z: number): number =>
-    groundAt(this.place.world, this.place.terrain, x, z);
+    groundAt(this.place.world, this.place.terrain, x, z) + padLift(this.pads, x, z);
 
   /** Size of the heap of soil on the shown day, against its shape. */
   get heap(): number {

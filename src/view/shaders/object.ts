@@ -342,7 +342,7 @@ vec3 shaded() {
   if (finish == 1) {
     // Soil from here, so it has to look the same as the ground that it runs out on.
     vec3 planet = onPlanet(vPosition);
-    float worn = wornAt(vPosition);
+    float worn = settledAt(vPosition.xz).packed;
     float mixed = clamp(uSoil.x + dot(uSoil.yz, vPosition.xz), 0.0, 1.0);
     float altitude = length(vPosition - uCenter) - uRadius;
     if (vTrait.x > 0.5) {

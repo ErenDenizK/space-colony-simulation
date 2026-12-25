@@ -577,8 +577,6 @@ export class Stage {
       uLayHalf: value(0),
       uBelts: value(new Vector2()),
       uDeckShade: value(new Vector4()),
-      uWorn: value<Texture | null>(null),
-      uWornArea: value(new Vector2(1, 0)),
       uSettled: value<Texture | null>(null),
       uSettledTown: value(new Vector4(0, 0, 1, 0)),
       uSettledNear: value(new Vector4(0, 0, 1, 0)),

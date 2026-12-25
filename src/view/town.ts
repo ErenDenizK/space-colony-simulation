@@ -9,7 +9,6 @@
 import {
   BufferAttribute,
   BufferGeometry,
-  CanvasTexture,
   DataTexture,
   DataUtils,
   FloatType,
@@ -18,7 +17,6 @@ import {
   InstancedBufferAttribute,
   InstancedBufferGeometry,
   LinearFilter,
-  LinearMipmapLinearFilter,
   Matrix4,
   Mesh,
   OrthographicCamera,
@@ -29,7 +27,6 @@ import {
   RGBAFormat,
   RedFormat,
   Scene,
-  Vector2,
   Vector3,
   Vector4,
   WebGLRenderTarget,
@@ -41,7 +38,7 @@ import {
 import { clamp } from '../core/math.ts';
 import { RandomStream } from '../core/random.ts';
 import { Copies, type Copy, type ModelMaterials } from './copies.ts';
-import { GroundMap } from './ground-map.ts';
+import { GroundMap, NOTHING } from './ground-map.ts';
 import type { Rgb } from './look.ts';
 import { objectModel, type ObjectKind } from './objects/catalog.ts';
 import { MAX_LAMPS, type ObjectModel, type Opening } from './objects/model.ts';
@@ -49,7 +46,7 @@ import type { Movement } from './objects/motions.ts';
 import type { WornPath } from './paths.ts';
 import { planWays, stretchesOf, type Way } from './ways.ts';
 import type { Placement } from './settlement.ts';
-import type { Settling } from './settling.ts';
+import type { Bank, Settling } from './settling.ts';
 import { SEA_LAMPS } from './shaders/sea.ts';
 import type { EyePose } from './stage.ts';
 import type { Ring } from './warmth.ts';
@@ -82,9 +79,6 @@ const CASTS_SHADE = {
     kind !== 'stone' &&
     kind !== 'boulder',
 };
-
-/** The map of warm ground falls from 1 to 0 between these shares of a ring, and is a half at 1. */
-const RING_FADES = [0.55, 1.45] as const;
 
 /** Marks a lamp that an object does not have. */
 export const NO_ROOM = 99;
@@ -156,11 +150,9 @@ export class Town {
   private lampPlaces: DataTexture | null = null;
   private paths: readonly WornPath[] = [];
   private ways: readonly Way[] = [];
-  private rings: readonly Ring[] = [];
   /** What stands here has shaped the ground. */
-  private readonly settled: GroundMap;
-  private wornCanvas: HTMLCanvasElement | null = null;
-  private wornTexture: CanvasTexture | null = null;
+  /** The ground around all that stands here, for whoever draws finer things on it. */
+  readonly settled: GroundMap;
   private sparks: Points | null = null;
   private readonly poolScene = new Scene();
   private poolMesh: Mesh | null = null;
@@ -213,8 +205,6 @@ export class Town {
       uLampMatrix: new Matrix4(),
       uLampShadow: this.lampTarget.depthTexture,
       uLampBackMatrix: new Matrix4(),
-      uWorn: null as CanvasTexture | null,
-      uWornArea: new Vector2(1, 0),
       uLit: null as DataTexture | null,
       uPlaces: null as DataTexture | null,
       uFirstGuest: 0,
@@ -246,15 +236,21 @@ export class Town {
       () => 0,
     );
     this.setLights(new Float32Array(0), null);
-    this.setSettling({ obstacles: [], doorsteps: [] }, 0, new Vector4());
+    this.settled.setWarmth([]);
+    this.setSettling(NOTHING, 0, new Vector4(), {
+      height: 0,
+      reach: 1,
+      snow: 0,
+    });
   }
 
   /**
    * Shapes the ground around what stands here. `rain` is how much drips from the roofs, from 0 to
-   * 1, and `tread` holds what feet do to this ground, as `uTread` in the shaders.
+   * 1, `tread` holds what feet do to this ground, as `uTread` in the shaders, and `bank` what lies
+   * along every wall.
    */
-  setSettling(settling: Settling, rain: number, tread: Vector4): void {
-    this.settled.set(settling, rain, tread);
+  setSettling(settling: Settling, rain: number, tread: Vector4, bank: Bank): void {
+    this.settled.set(settling, rain, tread, bank);
     this.shadowsStale = true;
   }
 
@@ -316,7 +312,7 @@ export class Town {
     });
     if (paths !== this.paths) this.ways = paths.length > 0 ? planWays(placements, paths) : [];
     this.paths = paths;
-    this.drawGround();
+    this.settled.setWays(stretchesOf(this.ways, growth));
     this.copiesStale = true;
     this.shadowsStale = true;
     this.poolsStale = true;
@@ -400,85 +396,7 @@ export class Town {
 
   /** Clears the frost around whatever is warm. */
   setWarmth(rings: readonly Ring[]): void {
-    const same = ({ x, z, radius }: Ring, i: number): boolean => {
-      const old = this.rings[i];
-      return old?.x === x && old.z === z && old.radius === radius;
-    };
-    if (rings.length === this.rings.length && rings.every(same)) return;
-    this.rings = rings;
-    this.drawGround();
-  }
-
-  /**
-   * Draws a small map that lies on the ground around the settlement: paths in red, and in green how
-   * warm the ground is.
-   */
-  private drawGround(): void {
-    const { rings } = this;
-    const stretches = stretchesOf(this.ways, (row) => this.grown[row] ?? 0);
-    this.settled.setWays(stretches);
-    const area = this.own.uWornArea;
-    if (stretches.length + rings.length === 0) {
-      area.set(1, 0);
-      return;
-    }
-    const size = 1024;
-    let half = 120;
-    for (const { from } of stretches)
-      for (const value of from) half = Math.max(half, Math.abs(value) + 20);
-    half = Math.min(half, 420);
-    // Reactors and wells stand farther out than any path leads.
-    for (const { x, z, radius } of rings)
-      half = Math.max(half, Math.max(Math.abs(x), Math.abs(z)) + radius * RING_FADES[1]);
-    half = Math.min(half, 640);
-    const canvas = (this.wornCanvas ??= Object.assign(document.createElement('canvas'), {
-      width: size,
-      height: size,
-    }));
-    const context = canvas.getContext('2d')!;
-    context.setTransform(1, 0, 0, 1, 0, 0);
-    context.globalCompositeOperation = 'source-over';
-    context.fillStyle = '#000';
-    context.fillRect(0, 0, size, size);
-    context.setTransform(size / 2 / half, 0, 0, size / 2 / half, size / 2, size / 2);
-    context.globalCompositeOperation = 'lighter';
-    context.lineCap = 'round';
-    context.lineJoin = 'round';
-    // Seen from far away, a way is only a tone. Near the eye, `GroundMap` draws the same ways.
-    context.globalCompositeOperation = 'lighten';
-    for (const { from, to, half: beside, pressed } of stretches)
-      for (const [wide, level] of [
-        [beside * 3, 0.45],
-        [beside * 1.8, 1],
-      ] as const) {
-        context.strokeStyle = `rgb(${Math.round(255 * pressed * level)},0,0)`;
-        context.lineWidth = wide;
-        context.beginPath();
-        context.moveTo(...from);
-        context.lineTo(...to);
-        context.stroke();
-      }
-    context.globalCompositeOperation = 'lighter';
-    // Where two rings meet, both warm the ground, so they join into one clearing.
-    for (const { x, z, radius } of rings) {
-      const far = radius * RING_FADES[1];
-      const glow = context.createRadialGradient(x, z, radius * RING_FADES[0], x, z, far);
-      glow.addColorStop(0, 'rgb(0,255,0)');
-      glow.addColorStop(1, 'rgb(0,0,0)');
-      context.fillStyle = glow;
-      context.fillRect(x - far, z - far, 2 * far, 2 * far);
-    }
-    if (!this.wornTexture) {
-      this.wornTexture = new CanvasTexture(canvas);
-      this.wornTexture.flipY = false;
-      this.wornTexture.generateMipmaps = true;
-      this.wornTexture.minFilter = LinearMipmapLinearFilter;
-      this.wornTexture.anisotropy = 8;
-      this.own.uWorn = this.wornTexture;
-    }
-    this.wornTexture.needsUpdate = true;
-    area.set(half, 1);
-    this.settled.forget();
+    this.settled.setWarmth(rings);
   }
 
   /** Sets the brightness of every window, and which one the eye travels to. */

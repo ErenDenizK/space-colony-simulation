@@ -88,8 +88,8 @@ function variants(source: string): Defines[] {
   if (asks('FILM')) shapes.push({ FILM: '1' });
   if (asks('SEA')) shapes.push({ SEA: '1' });
   if (asks('FINE')) shapes.push({ FINE: '1' }, { FINE: '1', SEA: '1' });
-  if (asks('WAYS')) shapes.push({ WAYS: '1' });
-  if (asks('SWEPT')) shapes.push({ SWEPT: '1' }, { SWEPT: '2' });
+  for (const layer of ['WAYS', 'SWEPT', 'THAWED', 'PAD'])
+    if (asks(layer)) shapes.push({ [layer]: '1' }, { [layer]: '1', CLEARS: '1' });
   return asks('HOSTED') ? shapes.flatMap((shape) => [shape, { ...shape, HOSTED: '1' }]) : shapes;
 }
 
@@ -103,7 +103,9 @@ const programs = [bodies, object, passes, settled, terrain].flatMap((file) =>
 describe('programs for the graphics card', () => {
   it('are all looked at', () => {
     expect(programs.length).toBeGreaterThan(12);
-    const known = new Set('BAR FILM HOSTED SEA NEAR FAR FINE WAYS SWEPT SOILED defined'.split(' '));
+    const known = new Set(
+      'BAR FILM HOSTED SEA NEAR FAR FINE WAYS SWEPT THAWED PAD CLEARS SOILED defined'.split(' '),
+    );
     for (const [name, source] of programs)
       for (const [, condition] of source.matchAll(/^\s*#\s*(?:if|ifdef|ifndef|elif)\s+(.*)$/gm))
         for (const [word] of condition!.matchAll(/\b[A-Za-z_]\w*/g))

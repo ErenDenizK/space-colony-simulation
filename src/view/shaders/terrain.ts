@@ -53,6 +53,7 @@ void main() {
 
 /** Colors of open ground and rock. Objects banked with soil use the same function. */
 export const GROUND = /* glsl */ `
+${SETTLED_MAP}
 uniform vec3 cameraPosition;
 uniform vec3 uPlain;
 uniform vec3 uPatch;
@@ -61,8 +62,6 @@ uniform float uFrost; // at the settlement
 uniform sampler2D uClimate; // snow and sea ice along the planet's axis
 uniform sampler2D uStrata;
 uniform float uStrataHeight;
-uniform sampler2D uWorn;
-uniform vec2 uWornArea; // half width in meters, strength
 uniform float uRipples;
 uniform vec2 uWind; // direction toward which the wind blows, along x and z
 uniform vec3 uGrain; // streaks, unused, nets
@@ -85,8 +84,8 @@ vec2 climateAt(vec3 planet) {
 
 /** How far whatever is warm has cleared the ground of frost, from 0 to 1. */
 float warmAt(vec3 p) {
-  if (uWornArea.y <= 0.0 || max(abs(p.x), abs(p.z)) >= uWornArea.x) return 0.0;
-  float warm = texture(uWorn, p.xz / uWornArea.x * 0.5 + 0.5).g;
+  if (uFrost <= 0.0) return 0.0;
+  float warm = settledAt(p.xz).damp;
   if (warm <= 0.0) return 0.0;
   // Its edge follows small hollows and stones.
   float uneven = texture(uNoise, vec3(p.x / 31.0, 0.29, p.z / 31.0)).r * 0.6 + texture(uNoise, vec3(p.z / 9.0, 0.61, p.x / 9.0)).g * 0.4;
@@ -174,12 +173,6 @@ float grain(vec2 at, vec3 planet, float bare, inout vec3 n, inout float open, in
     open *= 1.0 - 0.12 * seams;
   }
   return clamp(soft, -1.0, 1.0) * near;
-}
-
-/** How far feet and wheels have pressed the ground flat, from 0 to 1. */
-float wornAt(vec3 p) {
-  if (uWornArea.y <= 0.0 || max(abs(p.x), abs(p.z)) >= uWornArea.x) return 0.0;
-  return texture(uWorn, p.xz / uWornArea.x * 0.5 + 0.5).r * uWornArea.y;
 }
 
 /** Fine relief near the eye, so that the ground has a scale. It fades before it can shimmer. */
@@ -407,8 +400,9 @@ void main() {
 
   // Level ground is seen at a low angle, so a pixel is far longer than it is wide.
   float foot = sqrt(length(dFdx(vPosition)) * length(dFdy(vPosition)));
-  Settled settled = settledAt(vPosition.xz, foot);
-  float worn = mix(wornAt(vPosition), settled.packed, seen(3.0, foot) * settledShare(uSettledTown, vPosition.xz));
+  Settled settled = settledAt(vPosition.xz);
+  // From far away, single ways would break up into dots.
+  float worn = settled.packed *= 1.0 - smoothstep(1.5, 6.0, foot);
   // The triangles are too coarse to draw the water's edge beside a town.
 #ifdef SEA
   vec4 coast = coastAt(vPosition.xz, vSea);
@@ -433,7 +427,8 @@ void main() {
   // Halfway down, hills are too gentle to read. Drawn steeper, as on a map, they give the land its shape.
   float region = smoothstep(700.0, 2400.0, away) * (1.0 - smoothstep(9000.0, 24000.0, away));
   if (uCloudWorld < 0.5) n = normalize(up + (n - up * dot(n, up)) / max(dot(n, up), 0.2) * (1.0 + 1.5 * region));
-  n = normalize(n - vec3(settled.slope.x, 0.0, settled.slope.y));
+  vec2 rises = settledSlope(vPosition.xz, foot);
+  n = normalize(n - vec3(rises.x, 0.0, rises.y));
   if (uCloudWorld < 0.5) ripple(vPosition, planet, away, worn, n, open);
 
   vec3 color;
@@ -473,7 +468,7 @@ void main() {
     cover = coverAt(vPosition, planet, up, lies, walls, altitude, foot, n, open, land);
     color = coveredGround(vPosition, planet, altitude, dot(n, up), 0.0, bare, vGround.b, vGround.g, worn, n, open);
     cover.packed = worn;
-    settle(vPosition, settled, foot, even, n, open, cover, land, color);
+    settle(settled, even, n, cover, land, color);
     color = coverColor(cover, land, planet, altitude, color);
   }
 
