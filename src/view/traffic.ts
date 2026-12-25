@@ -47,6 +47,8 @@ const STAY = [20, 75] as const;
 /** How far beside the middle of a path people walk, and over which way they get there, in meters. */
 const ASIDE = 0.45;
 const ASIDE_WITHIN = 5;
+/** Paths this close to each other have met, in meters. */
+const MEET = 2;
 
 export type HeightProbe = (x: number, z: number) => number;
 
@@ -61,6 +63,21 @@ function measure(flat: readonly number[], height: HeightProbe): Pick<Walk, 'poin
     if (i > 0) along[i] = along[i - 1]! + Math.hypot(x - flat[i * 2 - 2]!, z - flat[i * 2 - 1]!);
   }
   return { points, along };
+}
+
+/**
+ * The way from one door to another. Both paths lead to the square, but nobody walks up to it and
+ * back again if the paths have met before.
+ */
+function shortcut(home: Float32Array, goal: Float32Array): number[] {
+  for (let i = 0; i < home.length; i += 2)
+    for (let k = 0; k < goal.length; k += 2)
+      if (Math.hypot(home[i]! - goal[k]!, home[i + 1]! - goal[k + 1]!) < MEET) {
+        const way = [...home.subarray(0, i)];
+        for (let j = k; j >= 0; j -= 2) way.push(goal[j]!, goal[j + 1]!);
+        return way;
+      }
+  return [...home, ...shortcut(goal.slice(-2), goal)];
 }
 
 /** Lets somebody go in where their way ends at a door, and plans their round. */
@@ -129,12 +146,9 @@ export function planTraffic(
     const night = clock !== null && (clock < 0.22 || clock > 0.92);
     if (!random.chance((outdoors ? 0.42 : 0.12) * (night ? 0.25 : 1))) continue;
     const goal = goals[random.integer(0, goals.length - 1)]!;
-    const back: number[] = [];
-    for (let i = goal.points.length - 2; i >= 0; i -= 2)
-      back.push(goal.points[i]!, goal.points[i + 1]!);
     const walk = {
       kind: 'walker' as const,
-      ...measure([...home, ...back], height),
+      ...measure(shortcut(home, goal.points), height),
       speed: random.between(0.8, 1.15),
       offset: random.between(0, 2000),
     };
