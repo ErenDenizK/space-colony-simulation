@@ -1,6 +1,6 @@
 /** Moves the joints of an object. See `src/view/objects/motions.ts`. */
 
-import { MOTION_WIDTH } from '../objects/motions.ts';
+import { LIVE_ROWS, LIVE_TEXELS, MOTION_WIDTH } from '../objects/motions.ts';
 
 /**
  * `moved` takes a corner and its normal from rest to where they are now. What stands still reads
@@ -46,6 +46,10 @@ void carry(float number, inout vec3 p, inout vec3 n) {
   }
   p = spun(turn, p - motionAt(other.z + index).xyz) * place.w + place.xyz;
   n = spun(turn, n);
+}
+/** Whether this is somebody who walks outside on their own feet. */
+bool isAfoot() {
+  return pose.x > ${LIVE_TEXELS - 1}.5 && pose.x < ${LIVE_ROWS * MOTION_WIDTH - 1}.5;
 }
 void moved(inout vec3 p, inout vec3 n) {
   if (pose.x < 0.5) return;

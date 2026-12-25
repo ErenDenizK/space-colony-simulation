@@ -48,7 +48,7 @@ import { directionFromSite, type Terrain } from './terrain.ts';
 import type { TargetWindow, Town } from './town.ts';
 import { TraceRecord } from './traces.ts';
 import { Traffic, type Outsider } from './traffic.ts';
-import { Walkers } from './walkers.ts';
+import { Walkers, type Rehearsal } from './walkers.ts';
 import { WarmthRecord } from './warmth.ts';
 import { drawnGround } from './near-ground.ts';
 import { NearStones } from './near-stones.ts';
@@ -115,6 +115,9 @@ const placeOf = ({
   heading,
 });
 
+/** A thing that a tool puts on the ground. With `walks`, it is somebody with a body of their own. */
+export type Staged = Omit<Placement, 'y'> & { walks?: Rehearsal };
+
 /** How a visitor sees the people outside just now. */
 export interface Watch {
   /** Seconds for which the people outside have been walking. */
@@ -179,7 +182,9 @@ export class ShownColony {
   /** Whether the day has changed since then while nobody saw it. */
   private isOutdated = false;
   /** Things that a tool looks at. They stand on the ground. */
-  beside: readonly Omit<Placement, 'y'>[] = [];
+  beside: readonly Staged[] = [];
+  /** Whether a tool draws single pictures. Then nobody waits for a body of their own. */
+  isExact = false;
   private rotors: Rotor[] = [];
   /** Who comes to the bench on the heap in these evenings. */
   private sitters: Sitter[] = [];
@@ -709,12 +714,18 @@ export class ShownColony {
       shadows,
     );
     this.outside = this.traffic.at(walked);
-    const moves = this.eye && this.walkers.pose(this.outside, this.eye, walked, this.ground, anew);
+    const moves =
+      this.eye &&
+      this.walkers.pose(this.outside, this.eye, walked, this.ground, anew && this.isExact);
     const moving = this.outside.map((one, row): Placement => {
       const motion = moves?.get(row);
       return motion ? { ...one, motion } : one;
     });
-    for (const thing of this.beside) moving.push({ ...thing, y: this.ground(thing.x, thing.z) });
+    this.walkers.rehearseAnew();
+    for (const { walks, ...thing } of this.beside) {
+      const body = walks && this.walkers.rehearse(thing, walks, walked, this.ground);
+      moving.push({ ...thing, ...body, y: this.ground(thing.x, thing.z) });
+    }
     this.seated = [];
     const { heap } = this;
     if (lookout && heap > 0.05) {
