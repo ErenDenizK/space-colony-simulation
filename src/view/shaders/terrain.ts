@@ -63,8 +63,11 @@ vec3 groundColor(vec3 p, vec3 planet, float altitude, float level, float walls, 
   float drift = smoothstep(0.26, 0.74, wide.g * 0.55 + near.r * 0.45);
   // From orbit, all these sheets together would look like camouflage.
   drift = mix(drift, 0.6, 0.45 * smoothstep(500.0, 2000.0, length(cameraPosition - p)) + 0.55 * smoothstep(5000.0, 30000.0, length(cameraPosition - p)));
-  vec3 color = mix(uPlain, uPatch, clamp(smoothstep(0.35, 0.85, soft) * 0.6 + (1.0 - drift) * 0.4, 0.0, 1.0));
-  color *= mix(0.8, 1.1, drift);
+  float far = smoothstep(4000.0, 16000.0, length(cameraPosition - p)) * uGrain.y;
+  // From orbit, old lava has ragged shores and is all that breaks up the gray.
+  soft = mix(soft, smoothstep(0.2, 0.95, soft + (wide.r - 0.5) * 0.55 + (near.r - 0.5) * 0.35) * 1.1, far);
+  vec3 color = mix(uPlain, uPatch * mix(1.0, 0.62, far), clamp(smoothstep(0.35, 0.85, soft) * 0.6 + (1.0 - drift) * 0.4, 0.0, 1.0));
+  color *= mix(0.8, 1.1, drift) * (1.0 + ((wide.r - 0.5) * 0.16 + (near.g - 0.5) * 0.08) * far);
   float warp = texture(uNoise, planet / 2300.0).g - 0.5;
   float band = (altitude + warp * 26.0) / uStrataHeight;
   vec3 rock = texture(uStrata, vec2(band, 0.5)).rgb;
@@ -298,6 +301,21 @@ vec3 molten(vec3 planet, float basin, float away) {
   return uEmber * heat * mix(vec3(1.0, 0.075, 0.008), vec3(1.0, 0.27, 0.04), clamp(heat, 0.0, 1.0));
 }
 
+/** Craters too small for the mesh, all around the planet. Laid out on the six sides of a cube. */
+vec3 farCraters(vec3 planet, float foot) {
+  vec3 size = abs(planet);
+  int side = size.x > size.y && size.x > size.z ? 0 : size.y > size.z ? 1 : 2;
+  float most = max(size.x, max(size.y, size.z));
+  float next = size.x + size.y + size.z - most - min(size.x, min(size.y, size.z));
+  vec2 at = (side == 0 ? planet.yz : side == 1 ? planet.zx : planet.xy) / most * uRadius;
+  at += side == 0 ? 0.0 : side == 1 ? 40000.0 : 80000.0;
+  vec3 sum = pits(at, 3100.0, 0.5, foot) + pits(at + 911.0, 1500.0, 0.55, foot)
+    + pits(at + 170.0, 760.0, 0.6, foot) + pits(at + 410.0, 390.0, 0.6, foot);
+  vec2 s = sum.xy * smoothstep(1.0, 0.93, next / most);
+  vec3 way = side == 0 ? vec3(0.0, s) : side == 1 ? vec3(s.y, 0.0, s.x) : vec3(s, 0.0);
+  return -vec3(dot(uTurn[0], way), dot(uTurn[1], way), dot(uTurn[2], way));
+}
+
 void main() {
   vec3 fromCenter = vPosition - uCenter;
   float r = length(fromCenter);
@@ -310,7 +328,7 @@ void main() {
   vec3 eye = toEye / away;
   // From orbit a wall is thinner than a pixel. Its light would break up into dashes.
   // Towers of cloud would look like a crust, so of a deck only the slow swells remain.
-  n = normalize(mix(n, up, mix(0.5, 0.86, uCloudWorld) * smoothstep(9000.0, 34000.0, away)));
+  n = normalize(mix(n, up, mix(0.5 - 0.3 * uGrain.y, 0.86, uCloudWorld) * smoothstep(9000.0, 34000.0, away)));
   // Beside the town, a smooth map of the land hides the edges of the triangles.
   float near = uLayHalf > 0.0 ? smoothstep(0.95, 0.7, max(abs(vPosition.x), abs(vPosition.z)) / uLayHalf) : 0.0;
   if (near > 0.0) {
@@ -321,12 +339,23 @@ void main() {
     n = normalize(mix(n, normalize(vec3(-fall.x, 1.0, -fall.y)), near));
   }
   float open = vGround.a * standingShade(vPosition);
+  if (uGrain.y > 0.0 && away > 5000.0) {
+    // Without air nothing wears a mountain down. From orbit such land looks rough to the last bit.
+    float foot = max(length(dFdx(planet)), length(dFdy(planet)));
+    float keep = uGrain.y * smoothstep(5000.0, 16000.0, away);
+    vec3 slope = billows(planet * 1.3, foot * 1.3);
+    slope -= up * dot(slope, up);
+    n = normalize(n - slope * 0.005 * keep * (1.0 - 0.7 * smoothstep(0.4, 0.7, vGround.b)) + farCraters(planet, foot) * keep);
+  }
   float level = dot(n, up);
 
   float worn = wornAt(vPosition);
   // The triangles are too coarse to draw the water's edge beside a town.
   float sea = uSea > 0.5 ? seaAt(vPosition.xz, vSea) : vSea;
   if (uSea > 0.5) {
+    // Waves and ice have pushed the beach around, so its edge wanders.
+    float close = smoothstep(2500.0, 700.0, away);
+    if (close > 0.0) sea += close * ((texture(uNoise, planet / 230.0).r - 0.5) * 1.5 + (texture(uNoise, planet / 41.0).r - 0.5) * 0.45) * smoothstep(9.0, 1.0, abs(sea));
     // The same holds for the light on the last steps down to the water.
     n = normalize(mix(n, up, 0.85 * smoothstep(3.5, 0.0, sea) * smoothstep(2500.0, 900.0, away)));
     level = dot(n, up);
@@ -383,12 +412,26 @@ void main() {
     float leads = smoothstep(wide + foot, wide * 0.5, net(bent / 1500.0) * 1500.0) * smoothstep(0.3, 0.6, drifted.a)
       + 0.5 * smoothstep(9.0 + foot, 3.0, net(bent / 380.0 + 7.0) * 380.0) * smoothstep(0.42, 0.7, drifted.b);
     leads = min(leads, 1.0) * (1.0 - smoothstep(14.0, 60.0, foot)) * (1.0 - smoothstep(8000.0, 15000.0, length(vPosition.xz)));
+    // Near the shore the plates are small, and tides keep on breaking them.
+    float by = smoothstep(900.0, 200.0, away) * ice * wet;
+    if (by > 0.0) {
+      vec4 torn = texture(uNoise, planet / 57.0);
+      vec2 at = vPosition.xz + (torn.rg - 0.5) * 16.0;
+      float broken = smoothstep(-7.0, -0.4, sea + (torn.a - 0.5) * 3.0);
+      float line = net(at / 23.0) * 23.0;
+      float open_ = mix(0.05, 1.1, broken * torn.r);
+      leads = max(leads, by * smoothstep(open_ + foot * 1.2, open_ * 0.5, line) * mix(0.35, 1.0, broken) * (1.0 - smoothstep(1.0, 5.0, foot)));
+      // Snow lies on them in drifts, and their rims are pushed up.
+      vec4 drift = texture(uNoise, vec3(dot(vPosition.xz, WIND) / 37.0, 0.44, dot(vPosition.xz, vec2(-WIND.y, WIND.x)) / 13.0));
+      vec2 tilt = (vec2(drift.r, drift.g) - 0.5) * 0.16 + (vec2(torn.g, torn.r) - 0.5) * 0.08;
+      n = normalize(n - vec3(tilt.x, 0.0, tilt.y) * by * (1.0 - smoothstep(1.0, 6.0, foot)));
+    }
     // From orbit these drifts would look like woven cloth.
     float snowed = 0.9 + (0.22 * texture(uNoise, planet / 1500.0).g - 0.1 * texture(uNoise, planet / 420.0).r - 0.06) * (1.0 - smoothstep(4000.0, 20000.0, away));
     // Shallow water shows a little of its bed.
     vec3 water = mix(uSeaColor, mix(uSeaColor, uPlain, 0.35), smoothstep(-26.0, 0.0, sea));
     color = mix(color, mix(water, mix(uIceColor * snowed, uSeaColor * 1.6, leads * 0.75), ice), wet);
-    n = normalize(mix(n, up, wet * (1.0 - ice)));
+    n = normalize(mix(n, up, wet * max(1.0 - ice, leads * 0.8)));
   }
 
   // Thin cloud lies in the gaps between billows and in front of distant ones.

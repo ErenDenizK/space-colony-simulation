@@ -371,7 +371,7 @@ vec3 shaded() {
   }
 
   // The lamp over the door leads people home. It is weaker and redder than the light of a room.
-  result += color * uWindowLight * vec3(1.0, 0.74, 0.5) * vTrait.w / (1.0 + 1.6 * vTrait.w) * 0.3;
+  result += color * uWindowLight * vec3(1.0, 0.74, 0.5) * vTrait.w / (1.0 + 1.6 * vTrait.w) * 0.12;
   if (finish == 3) result += uWindowLight * vColor * vKind.z * 1.6;
   if (finish == 4) result += uWindowLight * vec3(1.0, 0.78, 0.5) * vKind.z * vTrait.x * 2.2;
   return result;

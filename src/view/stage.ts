@@ -53,7 +53,7 @@ import { clamp, lerp, smoothstep } from '../core/math.ts';
 import type { Unseen } from '../core/planet/unseen.ts';
 import { RandomStream } from '../core/random.ts';
 import { lightAtSite, type AirTable, type AirTables } from './air.ts';
-import { chordAt } from './chord.ts';
+import { chordAt, otherChord, type Chord } from './chord.ts';
 import type { CloudMap } from './clouds.ts';
 import type { ModelMaterials } from './copies.ts';
 import type { ClimateLook, Look, Medium, Rgb } from './look.ts';
@@ -87,6 +87,7 @@ import {
   TERRAIN_FRAGMENT,
   TERRAIN_VERTEX,
 } from './shaders/terrain.ts';
+import { UNSEEN_FRAGMENT } from './shaders/unseen.ts';
 import { TRACE_FRAGMENT, TRACE_VERTEX, WORN_FRAGMENT } from './shaders/traces.ts';
 import { airIn, hazeIn, type StormAir } from './weather.ts';
 import { buildNoiseBlock, type WorldData } from './world.ts';
@@ -173,6 +174,12 @@ const STORM_DIMMING = 0.42;
 const FOCAL_LENGTH = 0.037;
 /** Brightness of the night sky before the eye adapts to it. */
 const NIGHT_LIGHT = 0.00015;
+/** Turns the disc of the galaxy away from the horizon. */
+const GALAXY_TILT = { axis: new Vector3(0.6, 0.1, 0.79).normalize(), angle: 1.05 };
+const GALAXY_POLE = new Vector3(0, 1, 0).applyAxisAngle(GALAXY_TILT.axis, GALAXY_TILT.angle);
+/** Doses are read at this many heights, up to so many times the height over which air thins. */
+const DOSES = 16;
+const DOSE_HEIGHTS = 9;
 function lampUniforms({ lamps, outside }: ObjectModel): {
   uOutside: IUniform<number>;
   uLamps: IUniform<Vector4[]>;
@@ -338,6 +345,7 @@ export class Stage {
   private readonly screenCamera = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
   private airMaterial: RawShaderMaterial;
   private readonly composeMaterial: RawShaderMaterial;
+  private readonly unseenMaterial: RawShaderMaterial;
   private readonly downMaterial: RawShaderMaterial;
   private readonly upMaterial: RawShaderMaterial;
   private readonly lensMaterial: RawShaderMaterial;
@@ -497,6 +505,21 @@ export class Stage {
       uScene: value<Texture | null>(null),
       uStarDisc: value(new Vector3()),
       uStarRadius: value(0),
+      uStars: value(0),
+      uGalaxy: value(GALAXY_POLE),
+    });
+    this.unseenMaterial = this.pass(UNSEEN_FRAGMENT, {
+      uImage: value<Texture | null>(null),
+      uFilm: value(new Vector3()),
+      uRays: value(new Vector3()),
+      uEdge: value(new Vector3()),
+      uAxis: value(new Vector3(0, 1, 0)),
+      uField: value(new Vector4()),
+      uDose: value<number[]>([]),
+      uDoseTop: value(1),
+      uColumn: value(0),
+      uFlares: value(0),
+      uFromOrbit: value(0),
     });
     this.downMaterial = this.pass(DOWN_FRAGMENT, {
       uImage: value<Texture | null>(null),
@@ -602,7 +625,7 @@ export class Stage {
       const angle = random.between(0, Math.PI * 2);
       const flat = Math.sqrt(1 - y * y);
       const p = new Vector3(Math.cos(angle) * flat, y, Math.sin(angle) * flat);
-      p.applyAxisAngle(new Vector3(0.6, 0.1, 0.79).normalize(), 1.05);
+      p.applyAxisAngle(GALAXY_TILT.axis, GALAXY_TILT.angle);
       positions.set([p.x, p.y, p.z], i * 3);
       const bright = Math.min(1, 0.05 * Math.pow(1 - random.uniform(), -0.75));
       const warm = random.between(-0.18, 0.2);
@@ -1059,7 +1082,9 @@ export class Stage {
       ? 4.1 /
         Math.pow(star.irradiance * (0.35 + lerp(ground, 0.78, deck)), 0.85) /
         // A deck under a high star is the brightest thing there is.
-        (1 + 0.8 * (look.cloudWorld ? 1 : deck) * smoothstep(0.35, 0.85, sine))
+        (1 + (look.cloudWorld ? 0.8 : 1.15 * deck) * smoothstep(0.35, 0.85, sine)) /
+        // Without air, nothing softens the light. A little less of it keeps the gray of the rock.
+        lerp(1.35, 1, smoothstep(0.0005, 0.05, look.surfaceBar))
       : near;
     const exposure = Math.exp(lerp(Math.log(near), Math.log(orbit), height));
     this.exposureNow = exposure;
@@ -1073,7 +1098,10 @@ export class Stage {
     // Lamps and the night sky are drawn relative to the adapted eye.
     const dark = 260 / exposure;
     (this.shared.uNight!.value as Vector3).copy(
-      vector(chord.night, NIGHT_LIGHT * chord.nightLevel * Math.pow(dark, 0.75)),
+      vector(
+        chord.night,
+        NIGHT_LIGHT * chord.nightLevel * Math.pow(dark, 0.75) * lerp(1, 0.55, height),
+      ),
     );
     (this.shared.uWindowLight!.value as Vector3).copy(
       vector(chord.lamp, 0.0135 * Math.pow(dark, 0.82) * lerp(1, 1.5, height)),
@@ -1098,9 +1126,47 @@ export class Stage {
       (this.shared.uStarLight!.value as Vector3).set(0, 0, 0);
       this.composeMaterial.uniforms.uStarRadius!.value = 0;
     }
-    (this.stars.material as RawShaderMaterial).uniforms.uStars!.value =
+    const stars =
       (7 / exposure) *
       (star ? clamp(1.1 - Math.log10(1 + (arriving * 40) / Math.sqrt(faint)), 0, 1) : 1.15);
+    (this.stars.material as RawShaderMaterial).uniforms.uStars!.value = stars;
+    this.composeMaterial.uniforms.uStars!.value = stars;
+    if (this.unseen) this.lookOtherwise(this.unseen, chord, height);
+  }
+
+  /** Prepares the picture for an eye that sees fields and rays. */
+  private lookOtherwise(unseen: Unseen, chord: Chord, height: number): void {
+    const { look } = this.world!;
+    const { uniforms } = this.unseenMaterial;
+    const { film, rays, edge } = otherChord(
+      chord,
+      look.star?.color ?? [1, 1, 1],
+      look.air,
+      smoothstep(0, 0.01, look.surfaceBar),
+    );
+    uniforms.uFilm!.value = vector(film);
+    uniforms.uRays!.value = vector(rays);
+    uniforms.uEdge!.value = vector(edge);
+    uniforms.uAxis!.value = new Vector3(...unseen.axis).normalize();
+    // Pressures differ by powers of ten, so the picture shows the power.
+    const push =
+      unseen.windPressure > 0 ? clamp(0.4 + 0.3 * Math.log10(unseen.windPressure), 0.06, 1) : 0;
+    uniforms.uField!.value = new Vector4(
+      unseen.field,
+      unseen.standoffRadii ?? 0,
+      ((unseen.auroraLatitudeDegrees ?? 90) * Math.PI) / 180,
+      push,
+    );
+    // The picture's air is deeper than the real one, so heights are counted in its own measure.
+    const doses = Array.from({ length: DOSES }, (_, i) => {
+      const heights = (i / (DOSES - 1)) * DOSE_HEIGHTS;
+      return unseen.doseAt(heights * look.airScaleKilometers) / unseen.doseInSpace;
+    });
+    uniforms.uDose!.value = doses;
+    uniforms.uDoseTop!.value = look.gas.scaleHeight * DOSE_HEIGHTS;
+    uniforms.uColumn!.value = unseen.columnGrams * 2.2e-5;
+    uniforms.uFlares!.value = clamp((unseen.flaresPerYear * unseen.flareReach) / 15, 0, 1);
+    uniforms.uFromOrbit!.value = height;
   }
 
   /** Puts the air over a town into the shaders. */
@@ -1228,6 +1294,11 @@ export class Stage {
       renderer.clear(false, true, false);
       renderer.render(this.barScene, camera);
     });
+    if (this.unseen) {
+      this.unseenMaterial.uniforms.uImage!.value = image.texture;
+      image = image === this.composed ? this.lensed! : this.composed!;
+      this.draw(this.unseenMaterial, image);
+    }
 
     // Very bright spots are capped, so that a single pixel cannot flood the picture.
     this.downMaterial.uniforms.uLimit!.value = 24 / this.exposureNow;

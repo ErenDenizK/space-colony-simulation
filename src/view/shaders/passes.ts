@@ -213,6 +213,103 @@ Cloud marchCloud(vec3 from, vec3 ray, float t0, float t1, float cosine) {
   return cloud;
 }
 
+/** How early clouds form at a place, with tatters finer than the map, both from 0 to 1. */
+float deckValue(vec3 d) {
+  vec3 q = d * uRadius + uDrift * 1.3;
+  vec4 wide = textureLod(uNoise, q / 5600.0, 0.0);
+  float fine = textureLod(uNoise, q / 1500.0, 0.0).r;
+  return textureLod(uCloudMap, cloudPlace(d), 0.0).r + (wide.r - 0.5) * 0.17 + (wide.g - 0.5) * 0.07 + (fine - 0.5) * 0.075;
+}
+/** Height of the deck, from 0 to 1. Its hills follow the flow of the map, not the finer noise. */
+float deckHeight(vec3 d) {
+  vec2 at = cloudPlace(d);
+  float n = textureLod(uCloudMap, at, 0.0).r;
+  float x = clamp((n - 1.0 + uCloud.x) / max(uCloud.x, 0.2), 0.0, 1.0);
+  float rise = (n - textureLod(uCloudMap, at, 4.0).r) + 0.8 * (n - textureLod(uCloudMap, at, 5.5).r);
+  vec3 q = d * uRadius + uDrift * 1.3;
+  float rough = textureLod(uNoise, q / 3100.0, 0.0).r + 0.4 * textureLod(uNoise, q / 1100.0, 0.0).g - 0.7;
+  // Seen whole, cumulus is too small to tell. Only its unrest at the borders of a deck shows.
+  return clamp(0.62 * sqrt(x) + 0.8 * rise + 0.1 * rough * (1.25 - x), 0.0, 1.2);
+}
+
+/**
+ * The weather from orbit, in two layers that answer the light separately. Below lies a deck with
+ * hills, which throw shadows on it. Above it, ice blows off the highest clouds and is drawn out
+ * along the flow. That veil still catches the star when the deck under it has lost it.
+ */
+Cloud marchOrbit(vec3 from, vec3 ray, float t1, float cosine) {
+  Cloud cloud;
+  cloud.at = 1e8;
+  cloud.light = vec3(0.0);
+  cloud.kept = 1.0;
+  float middle = mix(uCloud.z, uCloud.w, 0.5);
+  vec2 hit = sphere(from, ray, uRadius + middle);
+  if (hit.x > hit.y || hit.x <= 0.0 || hit.x >= t1) return cloud;
+  cloud.at = hit.x;
+  vec3 d = normalize(from + ray * hit.x);
+  float sine = dot(d, uStarDirection);
+  float edge = 1.0 - uCloud.x;
+  float value = deckValue(d);
+  float cover = smoothstep(edge - 0.02, edge + 0.13, value);
+  float own = deckHeight(d);
+
+  vec3 side = uStarDirection - d * sine;
+  float leaning = max(length(side), 1e-3);
+  side /= leaning;
+  const float TALL = 1500.0;
+  float climb = max(sine, 0.0) / leaning;
+  float hidden = 0.0;
+  float reach = min(TALL / max(climb, 0.14), 5200.0);
+  for (int k = 1; k <= 8; k++) {
+    float s = reach * pow(float(k) / 8.0, 1.6);
+    float rise = (deckHeight(normalize(d + side * s / uRadius)) - own) * TALL;
+    hidden = max(hidden, (rise - s * climb) / (70.0 + 0.1 * s));
+  }
+  float shade = 1.0 - 0.9 * smoothstep(0.0, 1.0, hidden);
+  float e = 130.0 / uRadius;
+  float slope = (deckHeight(normalize(d + side * e)) - deckHeight(normalize(d - side * e))) * TALL / 260.0;
+  float facing = clamp((sine - slope * leaning * 0.7) / sqrt(1.0 + slope * slope * 0.5), 0.0, 1.0);
+  // Deep places see less of the sky than hills do.
+  float low = cloudRelief(d);
+  float free = clamp(0.86 + 1.7 * low, 0.35, 1.2);
+  float solid = 1.0 - exp(-0.45 * uCloud.y * (uCloud.w - uCloud.z));
+  // Thick smog above it blurs whatever lies below.
+  cover *= solid * mix(1.0, 0.2, smoothstep(1.0, 4.0, uHaze.g * uHazeHeight));
+
+  vec3 star = uStarLight * starlightAt(uCloud.w, sine);
+  vec3 filled = (uStarLight * skyAt(uCloud.w, sine) * 0.9 + star * max(sine, 0.0) * 0.2) * uSkyShade * free / PI;
+  vec3 lit = star * (0.86 * facing * shade + 0.1 * max(sine, 0.0)) * free / PI;
+  vec3 gap = d * (uRadius + middle) - townAt;
+  vec3 below = townLight * (TOWN_IN_CLOUD * uGlowBoost) / (dot(gap, gap) + 250000.0);
+  vec3 deck = uCloudColor * (lit + filled + uNight * 0.8 + below);
+  cloud.light = deck * cover;
+  cloud.kept = 1.0 - cover;
+
+  // The flow runs along the lines of equal value of the map.
+  vec2 at = cloudPlace(d);
+  vec2 step_ = vec2(3.0 / 1024.0, 3.0 / 512.0);
+  float east = textureLod(uCloudMap, at + vec2(step_.x, 0.0), 2.0).r - textureLod(uCloudMap, at - vec2(step_.x, 0.0), 2.0).r;
+  float north = textureLod(uCloudMap, at + vec2(0.0, step_.y), 2.0).r - textureLod(uCloudMap, at - vec2(0.0, step_.y), 2.0).r;
+  vec3 pole = vec3(uTurn[0].y, uTurn[1].y, uTurn[2].y);
+  vec3 toEast = normalize(cross(pole, d) + vec3(1e-4));
+  vec3 flow = -toEast * north + cross(d, toEast) * east;
+  float speed = length(flow);
+  flow = speed > 1e-4 ? flow / speed : toEast;
+  float streak = 0.0;
+  for (int i = -3; i <= 3; i++) {
+    vec3 q = d * uRadius + flow * float(i) * 210.0;
+    streak += textureLod(uNoise, q / 2300.0, 0.0).r * 0.6 + textureLod(uNoise, q / 900.0 + 0.3, 0.0).g * 0.4;
+  }
+  streak /= 7.0;
+  float source = textureLod(uCloudMap, cloudPlace(normalize(d - flow * 0.05)), 3.0).r;
+  float veil = smoothstep(edge + 0.02, 1.0, source) * smoothstep(0.38, 0.66, streak) * 0.5 * solid;
+  vec3 high = uStarLight * starlightAt(uCloud.w * 2.4, sine) * (0.3 * smoothstep(-0.12, 0.35, sine) + 0.55 * max(sine, 0.0)) / PI;
+  high += uStarLight * uSkyShade * skyAt(uCloud.w, sine) * 0.5 / PI + uNight * 0.6;
+  cloud.light = cloud.light * (1.0 - veil) + high * veil;
+  cloud.kept *= 1.0 - veil;
+  return cloud;
+}
+
 void main() {
   vec3 ray = rayAt(vUv);
   float depth = texture(uDepth, vUv).r;
@@ -228,6 +325,20 @@ void main() {
   float stored = open ? 65000.0 : min(reach * 0.25, 60000.0);
   outLight = vec4(0.0, 0.0, 0.0, stored);
   outKept = vec4(1.0);
+  // Above thick smog floats one more, thinner layer. Only its gas scatters, so it is blue.
+  float fog = uHaze.g * uHazeHeight;
+  float orbit = highAbove();
+  vec3 apart = vec3(0.0);
+  if (orbit > 0.0 && fog > 1.0 && uCloudWorld < 0.5) {
+    float b = dot(from, ray);
+    vec3 nearest = from - ray * b;
+    float pass_ = length(nearest) - uRadius;
+    float line = (pass_ - uAirTop * 1.04) / (uAirTop * 0.045);
+    float lit = dot(normalize(nearest), uStarDirection);
+    if (b < 0.0) apart = uStarLight * uGas / max(uGas.b, 1e-9) * vec3(1.9, 0.95, 0.9) * orbit * smoothstep(1.0, 4.0, fog)
+      * exp(-line * line) * smoothstep(-0.25, 0.5, lit) * 0.045;
+  }
+  outLight.rgb = apart;
   if (t1 <= t0) return;
 
   float cosine = dot(ray, uStarDirection);
@@ -237,8 +348,10 @@ void main() {
   // The ray can cross the cloud layer twice: near the eye and again beyond the horizon.
   Cloud first;
   Cloud second;
+  Cloud far_;
   first.at = 1e8; first.light = vec3(0.0); first.kept = 1.0;
   second = first;
+  far_ = first;
   if (uCloud.x > 0.0) {
     gatherTown();
     // Seen edge-on from orbit, the layer is thinner than a pixel and would break into dashes.
@@ -246,7 +359,8 @@ void main() {
     float lowest = sqrt(max(dot(from, from) - across * across, 0.0)) - uRadius;
     float limb = across < 0.0 ? smoothstep(-400.0, 300.0, lowest)
       * smoothstep(4000.0, 16000.0, length(from) - uRadius) : 0.0;
-    vec2 outer = sphere(from, ray, uRadius + uCloud.w);
+    if (orbit > 0.0 && uCloudWorld < 0.5) far_ = marchOrbit(from, ray, t1, cosine);
+    vec2 outer = orbit < 1.0 || uCloudWorld > 0.5 ? sphere(from, ray, uRadius + uCloud.w) : vec2(1.0, -1.0);
     vec2 inner = sphere(from, ray, uRadius + uCloud.z);
     if (outer.y > 0.0 && outer.x < outer.y) {
       float a0 = max(outer.x, 0.0);
@@ -263,6 +377,23 @@ void main() {
       second.light *= 1.0 - 0.85 * limb;
       second.kept = mix(second.kept, 1.0, 0.85 * limb);
     }
+  }
+
+  if (far_.kept < 1.0) {
+    first.light = mix(first.light, far_.light, orbit);
+    first.kept = mix(first.kept, far_.kept, orbit);
+    first.at = first.at < 1e7 ? mix(first.at, far_.at, orbit) : far_.at;
+  }
+
+  // Slow winds sort smog by latitude: faint belts, and a darker hood over one pole.
+  vec3 albedo = uHazeAlbedo;
+  if (orbit > 0.0 && fog > 1.0) {
+    vec3 d = normalize(from + ray * max(sphere(from, ray, uRadius + uHazeHeight * 2.0).x, t0));
+    float along = dot(vec3(uTurn[0].y, uTurn[1].y, uTurn[2].y), d);
+    float wave = (texture(uNoise, d * 0.4).r - 0.5) * 0.12;
+    float belts = 0.45 * sin((along + wave) * 9.0 + 1.0) + 0.3 * sin((along + wave * 1.5) * 21.0) + 0.55 * along;
+    float hood = smoothstep(0.74, 0.86, along + wave * 0.5);
+    albedo = pow(uHazeAlbedo, vec3(1.0 + orbit * clamp(0.5 * belts + 1.1 * hood + 0.85, 0.2, 2.2)));
   }
 
   // Steps crowd near an eye inside the air and spread evenly for an eye outside it.
@@ -286,7 +417,7 @@ void main() {
     vec3 gas = uGas * exp(-height / uGasHeight);
     vec3 haze = uHaze * exp(-height / uHazeHeight) * hazePattern(site, height);
     vec3 lost = max(gas + haze, vec3(1e-9));
-    vec3 dust = haze * uHazeAlbedo;
+    vec3 dust = haze * albedo;
     vec3 direct = starlightAt(height, sine) * farShadow(site);
     vec3 many = scatteredAt(height, sine) * uAirShade;
     // What haze throws straight on is neither scattered nor lost.
@@ -347,7 +478,7 @@ void main() {
   limit = mix(limit, 0.018, smoothstep(6e4, 6e5, above));
   light += glow / (1.0 + dot(glow, vec3(0.333)) * uExposure / limit);
 
-  outLight = vec4(light, stored);
+  outLight = vec4(light + apart, stored);
   outKept = vec4(kept, 1.0);
 }
 `;
@@ -378,6 +509,9 @@ uniform vec3 uForward;
 uniform vec3 uStarDirection;
 uniform vec3 uStarDisc;
 uniform float uStarRadius;
+uniform float uStars;
+uniform vec3 uGalaxy; // square to the disc of the galaxy
+uniform highp sampler3D uNoise;
 in vec2 vUv;
 layout(location = 0) out vec4 outColor;
 
@@ -461,6 +595,28 @@ void main() {
   float solid = clamp(scene.a, 0.0, 1.0);
   vec3 color = scene.rgb * mix(skyKept, solidKept, solid);
   color += solidLight * solid + skyLight.rgb * (1.0 - solid);
+
+  if (solid < 1.0 && uStars > 0.0) {
+    // Stars too faint to count, seen through lanes of dust. Brightest toward the galaxy's middle.
+    float off = dot(ray, uGalaxy);
+    vec3 middle = normalize(cross(uGalaxy, vec3(0.21, 0.9, 0.4)));
+    float toward = 0.5 + 0.5 * dot(ray, middle);
+    vec4 wide = texture(uNoise, ray * 0.47);
+    vec4 fine = texture(uNoise, ray * 1.35);
+    float width = 0.13 + 0.1 * toward * toward;
+    float band = exp(-off * off / (width * width)) * (0.35 + 0.65 * toward);
+    float lanes = smoothstep(0.3, 0.75, wide.r * 0.55 + fine.r * 0.45 + 2.2 * abs(off));
+    vec3 milk = mix(vec3(0.62, 0.72, 1.0), vec3(1.0, 0.84, 0.66), toward * exp(-off * off * 60.0));
+    vec3 sky = milk * band * mix(0.12, 1.0, lanes) * (0.6 + 0.8 * fine.g) * 0.0052;
+    // Dust between the planets glows along their common path, brightest beside the star.
+    if (uStarRadius > 0.0) {
+      vec3 to = ray - uStarDirection;
+      float above = dot(to, normalize(vec3(-0.25, 0.93, 0.28)));
+      float away = sqrt(max(dot(to, to) + 6.0 * above * above, 1e-6));
+      sky += uStarDisc / max(max(uStarDisc.r, uStarDisc.g), 1e-6) * vec3(0.026, 0.0215, 0.0155) * exp(-away / 0.15);
+    }
+    color += sky * uStars * skyKept * (1.0 - solid);
+  }
 
   if (uStarRadius > 0.0 && solid < 1.0) {
     float angle = acos(clamp(dot(ray, uStarDirection), -1.0, 1.0));

@@ -57,8 +57,7 @@ function pointsOf({ points }: WornPath): [number, number][] {
 /** A soft curve through a few places. */
 function bend(places: [number, number][]): [number, number][] {
   const line: [number, number][] = [];
-  const at = (i: number): [number, number] =>
-    places[Math.min(Math.max(i, 0), places.length - 1)]!;
+  const at = (i: number): [number, number] => places[Math.min(Math.max(i, 0), places.length - 1)]!;
   for (let i = 0; i + 1 < places.length; i += 1) {
     const [p, q, r, s] = [at(i - 1), at(i), at(i + 1), at(i + 2)];
     const steps = Math.max(2, Math.round(Math.hypot(r[0] - q[0], r[1] - q[1]) / 0.5));

@@ -9,6 +9,7 @@
  */
 
 import { clamp, lerp, smoothstep } from '../core/math.ts';
+import type { AirMix } from '../core/planet/parameters.ts';
 import { lightAtSite, type AirTables } from './air.ts';
 import type { Look, Rgb } from './look.ts';
 
@@ -78,8 +79,8 @@ function against(hue: Rgb, distance: number): Triple {
 const NIGHT_UNDER_RED: Rgb = [0.05, 0.36, 0.4];
 const NIGHT_UNDER_WHITE: Rgb = [0.2, 0.25, 0.92];
 const NIGHT_IN_SMOG: Rgb = [0.62, 0.13, 0.2];
-const SHADE_IN_SMOG: Rgb = [0.46, 0.2, 0.3];
-const AFTERGLOW_IN_SMOG: Rgb = [0.5, 0.2, 0.55];
+const SHADE_IN_SMOG: Rgb = [0.48, 0.2, 0.25];
+const AFTERGLOW_IN_SMOG: Rgb = [0.58, 0.22, 0.34];
 const NIGHT_WITHOUT_AIR: Rgb = [0.5, 0.6, 0.85];
 
 /** How red a star is, from 0 for anything like the Sun to 1. */
@@ -103,7 +104,7 @@ function nightOf(look: Look, sine: number): { hue: Triple; level: number } {
   const after = smog * smoothstep(-0.32, 0.02, sine) * smoothstep(0.4, 0.1, sine);
   const smoggy = blend(NIGHT_IN_SMOG, AFTERGLOW_IN_SMOG, after);
   const hue = colorOf(hueOf(blend(NIGHT_WITHOUT_AIR, blend(clear, smoggy, smog), air)));
-  return { hue, level: lerp(0.7, lerp(0.75, lerp(0.3, 2.6, after), smog), air) };
+  return { hue, level: lerp(0.7, lerp(0.75, lerp(0.3, 1.9, after), smog), air) };
 }
 
 export function chordAt(look: Look, tables: AirTables, adapted: Rgb, sine: number): Chord {
@@ -141,7 +142,9 @@ export function chordAt(look: Look, tables: AirTables, adapted: Rgb, sine: numbe
   const smog = thick * smogOf(look);
   const plum = map(hueOf(SHADE_IN_SMOG), (v, i) => v - domeHue[i]!);
   const shade = colorOf(blend(push, plum, smog));
-  const air = colorOf(map(push, (v) => v * lerp(0.55, 0.12, thick)));
+  const plainAir = colorOf(map(push, (v) => v * lerp(0.55, 0.12, thick)));
+  // Blue gas in front of orange smog would add up to olive.
+  const air = blend(plainAir, [1.14, 0.95, 0.9], smog);
 
   // Used to an orange day, an eye finds its lamps pale. In the dark they are warm again.
   const day = smoothstep(-0.1, 0.12, sine);
@@ -158,6 +161,86 @@ export function chordAt(look: Look, tables: AirTables, adapted: Rgb, sine: numbe
     night: night.hue,
     nightLevel: night.level,
     lamp: map(lamp, (v) => v / peak),
-    deep: blend(map(night.hue, (v) => v * night.level), shade, 0.7 * day),
+    deep: blend(
+      map(night.hue, (v) => v * night.level),
+      blend(shade, colorOf(hueOf(SHADE_IN_SMOG)), smog),
+      0.7 * day,
+    ),
+  };
+}
+
+/** Colors of the same place for an eye that sees fields and rays instead of light. */
+export interface OtherChord {
+  /** The scene itself, quiet and dark. */
+  film: Rgb;
+  /** Whatever rays and field lines light up. */
+  rays: Rgb;
+  /** The wind of the star, where it meets the field. */
+  edge: Rgb;
+}
+
+/** Light that each gas gives off when fast particles strike it, as in auroras. */
+const STRUCK: Record<keyof AirMix, Rgb> = {
+  co2: [0.5, 1, 0.2],
+  o2: [0.5, 1, 0.2],
+  n2: [0.5, 0.45, 1],
+  h2: [1, 0.3, 0.5],
+  ch4: [0.2, 0.9, 1],
+};
+
+/** Weight of the gas against the wish for a hue that the first picture does not have. Traces count, by their square root, because some glow more easily than others. */
+const GAS_SAYS = 0.9;
+
+/** A full color on the wheel, at a share of one turn. */
+function onWheel(turn: number, pale: number): Rgb {
+  const channel = (shift: number): number => {
+    const t = Math.abs((((turn + shift) % 1) + 1) % 1) * 6;
+    return lerp(clamp(Math.abs(t - 3) - 1, 0, 1), 1, pale);
+  };
+  return [channel(0), channel(2 / 3), channel(1 / 3)];
+}
+
+/** Closeness of two hues on the wheel, from -1 to 1. Gray has no hue. */
+function closeness(a: Rgb, b: Rgb): number {
+  const flat = (c: Rgb): [number, number] => [
+    c[0] - (c[1] + c[2]) / 2,
+    ((c[1] - c[2]) * Math.sqrt(3)) / 2,
+  ];
+  const [ax, ay] = flat(a);
+  const [bx, by] = flat(b);
+  const size = Math.hypot(ax, ay) * Math.hypot(bx, by);
+  return size < 1e-6 ? 0 : (ax * bx + ay * by) / size;
+}
+
+/**
+ * The second chord answers the first one, as an infrared photograph answers what the eye saw: its
+ * hue lies as far as it can from the light and from the shade of the same hour. Where two hues are
+ * equally far, the gas of the air decides, by the color in which it glows when rays strike it.
+ * The thickness of the air runs from 0 for none to 1.
+ */
+export function otherChord(chord: Chord, star: Rgb, air: AirMix, thickness: number): OtherChord {
+  const seen: Rgb[] = [
+    map(star, (v, i) => v * chord.light[i]!),
+    chord.night,
+    map(chord.shade, (v) => v),
+  ];
+  const weights = [0.7, 1, 0.6];
+  let best = 0;
+  let most = -Infinity;
+  for (let i = 0; i < 72; i += 1) {
+    const hue = onWheel(i / 72, 0);
+    const near = Math.max(...seen.map((color, k) => weights[k]! * closeness(hue, color)));
+    let gas = 0;
+    for (const kind of Object.keys(STRUCK) as (keyof AirMix)[])
+      gas += Math.sqrt(air[kind]) * closeness(hue, STRUCK[kind]);
+    const score = GAS_SAYS * gas - near;
+    if (score > most) [most, best] = [score, i / 72];
+  }
+  // Rock without air has no gas to give the glow a color, so there it is almost white.
+  const pale = lerp(0.72, 0.3, smoothstep(0, 0.5, Math.max(...Object.values(air)) * thickness));
+  return {
+    film: colorOf(map(hueOf(onWheel(best - 0.05, pale)), (v) => v * 0.8)),
+    rays: colorOf(hueOf(onWheel(best, pale))),
+    edge: colorOf(hueOf(onWheel(best - 0.09, 0.45))),
   };
 }
