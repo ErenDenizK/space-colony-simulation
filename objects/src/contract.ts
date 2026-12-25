@@ -53,7 +53,14 @@ export interface BuildContext {
   random: () => number;
   /** 0 when the sun carries the picture, 1 when lamps do. */
   nightness: number;
+  /**
+   * What the object stands on: loose soil, hard ice, or the deck of a floating platform. Banks of
+   * soil belong only on `soil`, anchors and warm feet on `ice`, and a deck needs neither.
+   */
+  footing: Footing;
 }
+
+export type Footing = 'soil' | 'ice' | 'deck';
 
 export interface ObjectDefinition {
   id: string;
@@ -62,6 +69,11 @@ export interface ObjectDefinition {
   radiusMeters: number;
   /** Overall height in meters. */
   heightMeters: number;
+  /**
+   * Height at which the stage hangs an object that floats. Its origin is then the middle of its
+   * deck, so that others can stand on it at y = 0.
+   */
+  floatsAtMeters?: number;
   parameters?: Record<string, Parameter>;
   /** Named close cameras. `close` is required; add others for details worth judging. */
   shots: { close: CameraShot } & Record<string, CameraShot>;

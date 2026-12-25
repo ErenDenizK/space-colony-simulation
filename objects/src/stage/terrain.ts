@@ -14,6 +14,7 @@ import {
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createRandom } from '../kit/random';
 import { NOISE_GLSL } from './glsl';
+import { createPressureRidges } from './ice';
 import { fractalNoise, smoothstep, valueNoise } from './noise';
 import type { Setting } from './settings';
 import { toColor } from './sky';
@@ -32,12 +33,14 @@ export function groundHeight(x: number, z: number): number {
 }
 
 /** Rings of vertices that grow with distance: fine near the site, coarse at the horizon. */
-function createGroundGeometry(): BufferGeometry {
-  const segments = 256;
-  const rings = 190;
+export function createGroundGeometry(
+  height: (x: number, z: number) => number,
+  segments = 256,
+  rings = 190,
+): BufferGeometry {
   const positions = new Float32Array((rings * segments + 1) * 3);
   const indices: number[] = [];
-  positions.set([0, groundHeight(0, 0), 0], 0);
+  positions.set([0, height(0, 0), 0], 0);
   for (let ring = 0; ring < rings; ring += 1) {
     const radius = 1.2 * (GROUND_RADIUS_METERS / 1.2) ** (ring / (rings - 1));
     for (let segment = 0; segment < segments; segment += 1) {
@@ -45,7 +48,7 @@ function createGroundGeometry(): BufferGeometry {
       const x = Math.cos(angle) * radius;
       const z = Math.sin(angle) * radius;
       const vertex = 1 + ring * segments + segment;
-      positions.set([x, groundHeight(x, z), z], vertex * 3);
+      positions.set([x, height(x, z), z], vertex * 3);
       const next = 1 + ring * segments + ((segment + 1) % segments);
       if (ring === 0) indices.push(0, next, vertex);
       else {
@@ -89,6 +92,16 @@ export function createGroundMaterial(setting: Setting): MeshStandardMaterial {
           float patches = smoothstep(0.42, 0.72, valueNoise(vec3(p * 0.075, 8.0)));
           return (wave * 0.5 + 0.5) * (wave * 0.5 + 0.5) * patches * 0.016;
         }
+        // Distance in meters to the line where a noise field crosses its middle, so width is even.
+        float crackLine(vec2 p, float scale, float seed, float halfWidth) {
+          vec2 q = p * scale;
+          float here = valueNoise(vec3(q, seed)) - 0.5;
+          vec2 slope = vec2(valueNoise(vec3(q + vec2(0.04, 0.0), seed)) - 0.5 - here,
+            valueNoise(vec3(q + vec2(0.0, 0.04), seed)) - 0.5 - here) / 0.04;
+          float meters = abs(here) / max(length(slope), 0.25) / scale;
+          float blur = length(vViewPosition) * 0.0015 + 0.02;
+          return (1.0 - smoothstep(halfWidth - blur, halfWidth + blur, meters)) * min(1.0, halfWidth / blur);
+        }
         float groundRelief(vec2 p) {
           return ripple(p) + valueNoise(vec3(p * 0.9, 2.0)) * 0.035 + valueNoise(vec3(p * 3.4, 6.0)) * 0.006;
         }`,
@@ -99,7 +112,15 @@ export function createGroundMaterial(setting: Setting): MeshStandardMaterial {
         float broad = fractalNoise(vec3(vGround.xz * 0.011, 3.0));
         float mid = fractalNoise(vec3(vGround.xz * 0.12, 5.0));
         float tone = smoothstep(0.34, 0.7, broad) * 0.6 + smoothstep(0.35, 0.8, mid) * 0.28;
-        diffuseColor.rgb = mix(groundLight, groundDark, tone);`,
+        diffuseColor.rgb = mix(groundLight, groundDark, tone);
+        #ifdef FROZEN
+          // Old cracks that closed again: clear dark ice between fields of wind-packed snow.
+          float wide = 0.05 + 0.3 * valueNoise(vec3(vGround.xz * 0.09, 12.0));
+          float open_ = smoothstep(0.45, 0.62, valueNoise(vec3(vGround.xz * 0.02, 40.0)));
+          float clear_ = crackLine(vGround.xz, 0.05, 21.0, wide) + crackLine(vGround.xz, 0.14, 33.0, wide * 0.4) * open_;
+          clear_ = saturate(clear_) * smoothstep(12.0, 20.0, length(vGround.xz));
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.09, 0.24, 0.33), clear_ * 0.8);
+        #endif`,
       )
       .replace(
         '#include <normal_fragment_maps>',
@@ -115,7 +136,8 @@ export function createGroundMaterial(setting: Setting): MeshStandardMaterial {
         }`,
       );
   };
-  material.customProgramCacheKey = () => 'colony-ground';
+  if (setting.land === 'ice') material.defines = { ...material.defines, FROZEN: '' };
+  material.customProgramCacheKey = () => `colony-ground-${setting.land}`;
   return material;
 }
 
@@ -271,10 +293,16 @@ function createStones(setting: Setting): InstancedMesh {
 export function createTerrain(setting: Setting): Group {
   const terrain = new Group();
   terrain.name = 'terrain';
-  const ground = new Mesh(createGroundGeometry(), createGroundMaterial(setting));
+  // Above the clouds there is no land; the sky draws the cloud sea.
+  if (setting.land === 'cloud') return terrain;
+  const ground = new Mesh(createGroundGeometry(groundHeight), createGroundMaterial(setting));
   ground.receiveShadow = true;
   ground.name = 'ground';
-  terrain.add(ground, createStones(setting));
+  // On ice the same table mountains read as icebergs, locked in a sea that froze around them.
+  terrain.add(
+    ground,
+    setting.land === 'ice' ? createPressureRidges(setting) : createStones(setting),
+  );
   const rock = createRockMaterial(setting);
   for (const { x, z, radius, height, seed } of MESAS) {
     const mesa = new Mesh(createMesaGeometry(radius, height, seed), rock);

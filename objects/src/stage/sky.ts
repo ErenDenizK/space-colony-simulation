@@ -64,6 +64,9 @@ uniform vec3 discColor;
 uniform float discCosine;
 uniform float stars;
 uniform float forEnvironment;
+#ifdef CLOUD_SEA
+uniform sampler2D cloudSea;
+#endif
 ${SKY_UNIFORMS_GLSL}
 ${NOISE_GLSL}
 ${SKY_GLSL}
@@ -79,14 +82,21 @@ float starField(vec3 direction) {
 void main() {
   vec3 direction = normalize(vDirection);
   vec3 color = skyGradient(direction) + skyScatter(direction);
-  if (forEnvironment > 0.5) {
-    color = mix(color, groundColor, smoothstep(0.02, -0.12, direction.y));
-  } else {
+  #ifdef CLOUD_SEA
+    vec2 panorama = vec2(atan(direction.x, direction.z) / 6.2831853 + 0.5, asin(clamp(direction.y, -1.0, 1.0)) / 3.14159265 + 0.5);
+    // The seam of the panorama lies where atan jumps; an explicit level avoids a visible line.
+    vec4 cloud = textureLod(cloudSea, panorama, 0.0);
+  #else
+    vec4 cloud = vec4(0.0);
+    if (forEnvironment > 0.5) color = mix(color, groundColor, smoothstep(0.02, -0.12, direction.y));
+  #endif
+  if (forEnvironment < 0.5) {
     float cosine = dot(direction, sunDirection);
     float edge = (1.0 - discCosine) * 0.16;
     color += discColor * smoothstep(discCosine - edge, discCosine + edge, cosine);
     color += vec3(0.85, 0.92, 1.0) * stars * starField(direction) * smoothstep(0.0, 0.25, direction.y);
   }
+  color = color * (1.0 - cloud.a) + cloud.rgb;
   gl_FragColor = vec4(color, 1.0);
 }`;
 
@@ -94,6 +104,7 @@ function createSkyMaterial(
   setting: Setting,
   uniforms: SkyUniforms,
   forEnvironment: boolean,
+  cloudSea?: Texture,
 ): ShaderMaterial {
   const sun = toColor(setting.sun.color);
   // Light the ground sends back up: its color times the light that falls on it.
@@ -114,7 +125,9 @@ function createSkyMaterial(
     depthWrite: false,
     vertexShader: SKY_VERTEX,
     fragmentShader: SKY_FRAGMENT,
+    defines: cloudSea ? { CLOUD_SEA: '' } : {},
     uniforms: {
+      cloudSea: { value: cloudSea ?? null },
       ...uniforms,
       groundColor: { value: bounce },
       discColor: { value: sun.clone().multiplyScalar(setting.sun.disc) },
@@ -125,8 +138,11 @@ function createSkyMaterial(
   });
 }
 
-export function createSkyMesh(setting: Setting, uniforms: SkyUniforms): Mesh {
-  const mesh = new Mesh(new SphereGeometry(1, 48, 24), createSkyMaterial(setting, uniforms, false));
+export function createSkyMesh(setting: Setting, uniforms: SkyUniforms, cloudSea?: Texture): Mesh {
+  const mesh = new Mesh(
+    new SphereGeometry(1, 48, 24),
+    createSkyMaterial(setting, uniforms, false, cloudSea),
+  );
   mesh.frustumCulled = false;
   mesh.renderOrder = -1000;
   mesh.name = 'sky';
@@ -138,9 +154,13 @@ export function createEnvironment(
   renderer: WebGLRenderer,
   setting: Setting,
   uniforms: SkyUniforms,
+  cloudSea?: Texture,
 ): Texture | DataTexture {
   const scene = new Scene();
-  const mesh = new Mesh(new SphereGeometry(10, 48, 24), createSkyMaterial(setting, uniforms, true));
+  const mesh = new Mesh(
+    new SphereGeometry(10, 48, 24),
+    createSkyMaterial(setting, uniforms, true, cloudSea),
+  );
   scene.add(mesh);
   const generator = new PMREMGenerator(renderer);
   const target = generator.fromScene(scene, 0, 0.1, 20);

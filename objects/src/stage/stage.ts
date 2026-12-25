@@ -1,6 +1,7 @@
 import {
   BasicShadowMap,
   type BufferGeometry,
+  CylinderGeometry,
   DirectionalLight,
   Group,
   InstancedMesh,
@@ -23,6 +24,7 @@ import type {
 } from '../contract';
 import { createRandom, hashText } from '../kit/random';
 import { SurfaceKit } from '../kit/surfaces';
+import { createCloudPanorama } from './cloud-sea';
 import { MAX_LAMPS, PostPipeline } from './post';
 import type { Setting } from './settings';
 import {
@@ -84,8 +86,10 @@ export class Stage {
 
     const { setting } = this;
     const sky = createSkyUniforms(setting);
-    this.scene.add(createSkyMesh(setting, sky));
-    this.scene.environment = createEnvironment(this.renderer, setting, sky);
+    const cloudSea =
+      setting.land === 'cloud' ? createCloudPanorama(this.renderer, setting, sky) : undefined;
+    this.scene.add(createSkyMesh(setting, sky, cloudSea));
+    this.scene.environment = createEnvironment(this.renderer, setting, sky, cloudSea);
     this.scene.environmentIntensity = setting.sky.ambient;
     this.scene.add(createTerrain(setting), this.objects);
 
@@ -93,7 +97,10 @@ export class Stage {
     for (let index = 0; index < MAX_LAMPS; index += 1) this.lamps.push(this.createLampLight());
 
     this.surfaces = new SurfaceKit(
-      { worldDust: { value: toColor(setting.ground.dust) }, worldDustiness: { value: 1 } },
+      {
+        worldDust: { value: toColor(setting.ground.dust) },
+        worldDustiness: { value: setting.land === 'cloud' ? 0 : 1 },
+      },
       createGroundMaterial(setting),
     );
     this.post = new PostPipeline(this.renderer, setting, sky, options.samples);
@@ -153,6 +160,7 @@ export class Stage {
       surfaces: this.surfaces,
       random: createRandom(hashText(definition.id) + (at.seed ?? 1)),
       nightness: this.setting.nightness,
+      footing: this.setting.land === 'cloud' ? 'deck' : this.setting.land,
     };
     const built = await definition.build(context, complete);
     const holder = new Group();
@@ -194,6 +202,18 @@ export class Stage {
       light.shadow.radius = (lamp.sizeMeters ?? 0.12) / (2 * Math.tan(light.angle));
       light.updateMatrixWorld();
     });
+  }
+
+  /** In the clouds nothing can stand on the ground, so a single object gets a bare round deck. */
+  addPlainDeck(radiusMeters: number): void {
+    const material = this.surfaces.createSurface({ color: 0x8f8a80, roughness: 0.8 });
+    const deck = new Mesh(
+      new CylinderGeometry(radiusMeters + 2.5, radiusMeters + 2, 0.5, 96),
+      material,
+    );
+    deck.position.y = -0.25;
+    deck.receiveShadow = deck.castShadow = true;
+    this.scene.add(deck);
   }
 
   setSize(width: number, height: number, pixelRatio: number): void {

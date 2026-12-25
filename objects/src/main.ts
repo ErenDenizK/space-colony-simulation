@@ -1,13 +1,13 @@
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { Vector3 } from 'three';
-import type { ObjectDefinition } from './contract';
+import type { CameraShot, ObjectDefinition } from './contract';
 import { loadDefinition, OBJECT_IDS } from './registry';
 import { allShots, applyShot } from './stage/cameras';
 import { findSetting, SETTING_IDS, SETTINGS } from './stage/settings';
 import { type ObjectCost, Stage } from './stage/stage';
 
 /**
- * URL: ?object=<id>&setting=day|night|starless&view=far|near|close&still=1&time=4&p.length=9
+ * URL: ?object=<id>&setting=day|night|starless|ice|clouds&view=far|near|close&still=1&time=4&p.length=9
  * `still` draws one frame, hides the controls, and reports through `window.stageReport`.
  */
 declare global {
@@ -36,6 +36,12 @@ function addSelect(label: string, key: string, options: readonly string[], curre
   document.querySelector('#controls')?.append(select);
 }
 
+function raise(shot: CameraShot, y: number): CameraShot {
+  const [px, py, pz] = shot.position;
+  const [tx, ty, tz] = shot.target;
+  return { ...shot, position: [px, py + y, pz], target: [tx, ty + y, tz] };
+}
+
 async function start(): Promise<void> {
   const canvas = document.querySelector<HTMLCanvasElement>('#view');
   if (!canvas) throw new Error('The page has no canvas');
@@ -47,9 +53,10 @@ async function start(): Promise<void> {
   const shot = shots[viewId];
   if (!shot) throw new Error(`Unknown view "${viewId}". Known: ${Object.keys(shots).join(', ')}`);
 
+  const setting = findSetting(settingId);
   const stage = new Stage({
     canvas,
-    setting: findSetting(settingId),
+    setting,
     samples: 4,
     shadowMapSize: Number(query.get('shadow') ?? 4096),
   });
@@ -59,11 +66,14 @@ async function start(): Promise<void> {
   };
   resize();
   stage.focusShadow(
-    new Vector3(0, 0, 0),
+    new Vector3(0, definition.floatsAtMeters ?? 0, 0),
     Math.max(definition.radiusMeters * 1.8, definition.heightMeters * 2, 9),
   );
-  await stage.place(definition, readParameters(), { seed: Number(query.get('seed') ?? 1) });
-  const target = applyShot(stage.camera, shot);
+  const y = setting.land === 'cloud' ? 0 : (definition.floatsAtMeters ?? 0);
+  if (setting.land === 'cloud' && !definition.floatsAtMeters)
+    stage.addPlainDeck(definition.radiusMeters);
+  await stage.place(definition, readParameters(), { y, seed: Number(query.get('seed') ?? 1) });
+  const target = applyShot(stage.camera, raise(shot, y));
 
   if (still) {
     document.querySelector('#controls')?.setAttribute('hidden', '');

@@ -4,8 +4,12 @@
  */
 export type Rgb = readonly [number, number, number];
 
+/** What the site is made of. It decides the shape of the land and how a building is founded. */
+export type Land = 'soil' | 'ice' | 'cloud';
+
 export interface Setting {
   title: string;
+  land: Land;
   /** Direction toward the main light: elevation above the horizon and azimuth from +z toward +x. */
   sun: {
     elevationDegrees: number;
@@ -68,6 +72,7 @@ const SAND = {
 export const SETTINGS = {
   day: {
     title: 'Day',
+    land: 'soil',
     sun: {
       elevationDegrees: 19,
       azimuthDegrees: -62,
@@ -95,6 +100,7 @@ export const SETTINGS = {
   },
   night: {
     title: 'Night',
+    land: 'soil',
     sun: {
       elevationDegrees: 36,
       azimuthDegrees: -74,
@@ -121,6 +127,7 @@ export const SETTINGS = {
   },
   starless: {
     title: 'Starless',
+    land: 'soil',
     sun: {
       elevationDegrees: 50,
       azimuthDegrees: -140,
@@ -155,6 +162,84 @@ export const SETTINGS = {
     nightness: 1,
     exposure: 1.6,
     bloom: 0.4,
+  },
+  /** The edge between day and night on a world that always shows its red star the same side. */
+  ice: {
+    title: 'Ice under a red star',
+    land: 'ice',
+    sun: {
+      elevationDegrees: 8,
+      azimuthDegrees: -58,
+      color: [1, 0.42, 0.2],
+      intensity: 6.6,
+      softnessDegrees: 1.6,
+      disc: 9,
+      discDegrees: 2.1,
+    },
+    sky: {
+      zenith: [0.035, 0.085, 0.15],
+      horizon: [0.3, 0.34, 0.4],
+      glow: [1.25, 0.4, 0.16],
+      core: [0.7, 0.3, 0.14],
+      falloff: 0.5,
+      stars: 0.5,
+      ambient: 0.85,
+    },
+    air: { densityPerMeter: 0.0024, scaleHeightMeters: 42, sunShare: 0.5, lampGlow: 0.6 },
+    ground: {
+      light: [0.72, 0.8, 0.86],
+      dark: [0.5, 0.64, 0.74],
+      dust: [0.8, 0.86, 0.9],
+      strata: [
+        [0.5, 0.68, 0.78],
+        [0.78, 0.86, 0.9],
+        [0.26, 0.46, 0.6],
+        [0.86, 0.9, 0.93],
+      ],
+      roughness: 0.62,
+    },
+    nightness: 0.55,
+    exposure: 1.45,
+    bloom: 0.24,
+  },
+  /** High in a thick atmosphere, where the air has the pressure and warmth of a mild evening. */
+  clouds: {
+    title: 'Above the clouds',
+    land: 'cloud',
+    sun: {
+      elevationDegrees: 13,
+      azimuthDegrees: -70,
+      color: [1, 0.76, 0.46],
+      intensity: 6.2,
+      softnessDegrees: 2.4,
+      disc: 7,
+      discDegrees: 1.6,
+    },
+    sky: {
+      zenith: [0.1, 0.24, 0.48],
+      horizon: [0.92, 0.72, 0.58],
+      glow: [0.95, 0.62, 0.3],
+      core: [0.9, 0.75, 0.5],
+      falloff: 0.42,
+      stars: 0,
+      ambient: 0.85,
+    },
+    air: { densityPerMeter: 0.00028, scaleHeightMeters: 60, sunShare: 0.45, lampGlow: 0.2 },
+    ground: {
+      light: [0.86, 0.8, 0.74],
+      dark: [0.78, 0.68, 0.55],
+      dust: [0.8, 0.72, 0.5],
+      strata: [
+        [0.8, 0.7, 0.55],
+        [0.85, 0.75, 0.6],
+        [0.7, 0.6, 0.5],
+        [0.9, 0.82, 0.7],
+      ],
+      roughness: 1,
+    },
+    nightness: 0.12,
+    exposure: 1.15,
+    bloom: 0.14,
   },
 } as const satisfies Record<string, Setting>;
 
