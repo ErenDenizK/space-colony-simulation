@@ -20,7 +20,7 @@ import {
 } from './feet.ts';
 import { groundUnder, type Plan, planWalk } from './plan.ts';
 import { shoulderOf } from './bones.ts';
-import { type Air, flutterSeconds, ribbonAt } from './ribbon.ts';
+import { type Air, flutterSeconds, RIBBON_LATE, RIBBON_PIECES, ribbonAt } from './ribbon.ts';
 import {
   type ArmPose,
   chance,
@@ -93,7 +93,7 @@ export function journeyOf(
 ): Journey {
   const { back = true, aside = 0, waitHere = 2, waitThere = 3, height } = options;
   const habits = habitsOf(self, world);
-  const { scale, key, tired } = habits;
+  const { scale, key, tired, heavy } = habits;
   const corners = typeof line === 'number' ? [0, 0, 0, Math.max(line, 0.5)] : Array.from(line);
   const way = layWay(
     corners.map((value) => value / scale),
@@ -105,10 +105,13 @@ export function journeyOf(
   // Between the ends people stop now and then: to look at something, or because they have to.
   const stops: Stop[] = [];
   const pauses = (from: number, to: number, place: number): void => {
-    const every = habits.speed * (tired > 0.45 ? lerp(75, 24, tired) : 95);
+    // Seconds from one stop to the next. Every step costs work, and more with more weight.
+    const worn = tired > 0.45;
+    const spent = Math.max(worn ? tired : 0, 0.75 * heavy);
+    const every = habits.speed * Math.min(worn ? lerp(75, 24, tired) : 95, lerp(95, 38, heavy));
     let at = from + every * (0.35 + 0.8 * lot(key, place));
     for (let i = 1; to - at > 4 && i < 60; i += 1) {
-      const rest = tired > 0.45 && lot(key, place + i) < 0.4 + tired * 0.5;
+      const rest = spent > 0.45 && lot(key, place + i) < 0.4 + spent * 0.5;
       const bend = way.bends.some((one) => at > one.from - 1 && at < one.to + 1);
       if (!bend) stops.push({ at, seconds: rest ? 5 + 4 * tired : 3 + 2 * lot(key, i), rest });
       at += every * (0.6 + 0.8 * lot(key, place + 100 + i));
@@ -291,6 +294,18 @@ const softly = (value: number, below: number, above: number): number => {
   return most * Math.tanh(value / most);
 };
 
+/** Moment of a hanging arm with its sleeve and glove, for a weight of 1 m/s2 and a radian: 3.5 kg, 0.15 m. */
+const ARM_WEIGHT = 0.53;
+
+/** Pressures in pascals between which a forearm comes up before the visor. */
+const LOWERS_AT = 110;
+const RAISES_AT = 300;
+/** Meters that a raised hand gives way for each pascal: 0.05 m2 on an arm that holds with 150 N/m. */
+const SHAKES = 0.00033;
+/** The pressure of the wind at this moment, in pascals. */
+const pressureOf = ({ density, blow }: Wind, time: number): number =>
+  0.5 * density * blow(time) ** 2;
+
 /** Legs give way before they are stretched out, in the air and while a foot is left behind. */
 const REACHES = legBent(5);
 const HANGS = legBent(26);
@@ -303,27 +318,27 @@ function bodyOf(
   /** Seconds after which everything has to be as it was, or 0. */
   round = 0,
 ): (time: number, clock: number) => Moment {
-  const { key, scale, gravity, lightness, old, tired, habit, heavy, child, skill } = habits;
+  const { key, scale, gravity, lightness, old, tired, habit, heavy, child, tone } = habits;
   const { beats } = plan;
   const last = beats.length - 1;
   const inAir: Flight = { share: 0, x: 0, y: 0, z: 0, pitch: 0, toe: 0 };
   const roll: [number, number] = [0, 0];
+  const passes = new Float64Array(2 * RIBBON_PIECES);
   const breathSeconds = lerp(4.6, 2.1, clamp(0.6 * tired + 0.3 * heavy + 0.2 * old, 0, 1));
   const breathDepth = 0.012 * (1 + 1.1 * tired + 0.5 * heavy);
   const phase = lot(key, 50);
-  // Where little pulls the arms down they float: elbows bent and away from the body, as in films
-  // from space stations. The angles are an estimate. Tired arms, and heavy ones, only hang.
-  const elbow =
-    0.17 +
-    0.2 * lightness ** 1.5 +
-    0.5 * old * (1 - 0.6 * tired) +
-    0.12 * child +
-    0.2 * habit -
-    0.12 * Math.max(tired, heavy);
-  const apart = 0.15 + 0.14 * lightness ** 1.5 * (1 - 0.3 * skill) + 0.05 * old + 0.05 * heavy;
-  // Seconds by which each joint follows the one above it.
-  const swing = swingSeconds(gravity) * (1 + 0.9 * tired);
-  const [lateArm, lateFore, lateHand] = [0.07 * swing, 0.15 * swing, 0.23 * swing];
+  /**
+   * How far an arm rises out of its hanging place, from 0 to 1, by the weight that it feels. Muscles at
+   * rest hold it bent and away from the body, as one sees on space stations, and its weight pulls it
+   * straight. So it hangs like a plumb line on a heavy world, and floats on the Moon and in free fall.
+   */
+  const rises = (borne: number): number => tone / (tone + ARM_WEIGHT * gravity * borne);
+  // Seconds by which each joint follows the one above it: a share of the swing of a pendulum, which
+  // is slow where little pulls. Tired arms are not helped along.
+  const swing = swingSeconds(gravity) * (1 + 0.5 * tired);
+  const [lateArm, lateFore, lateHand] = [0.09 * swing, 0.2 * swing, 0.29 * swing];
+  /** Half the seconds that arms need to answer a change of their weight. */
+  const takes = Math.max(0.075, lateArm);
   /** Radians per second of something that comes back after some seconds. A round has whole ones. */
   const paceOf = (seconds: number): number =>
     round > 0 ? (TURN * Math.round(round / seconds)) / round : TURN / seconds;
@@ -359,7 +374,11 @@ function bodyOf(
     return bodyAt(beat, gravity, Math.max(0, time - beat.start)).height;
   };
   /** A mark some seconds ago. */
-  const late = (name: 'swing' | 'twist', time: number, delay: number): number => {
+  const late = (
+    name: 'swing' | 'twist' | 'tips' | 'topples',
+    time: number,
+    delay: number,
+  ): number => {
     let i = cursor;
     while (i > 0 && beats[i]!.start > time - delay) i -= 1;
     const from = beats[i]!;
@@ -428,8 +447,16 @@ function bodyOf(
     const pushed = (joint: 0 | 1 | 2): number =>
       (heights[joint]! - 2 * heights[joint + 1]! + heights[joint + 2]!) / PASSES_ON ** 2;
     const [inSpine, inPack, inHead] = [pushed(0), pushed(1), pushed(2)];
-    const sag = softly(0.0018 * inSpine, 0.004, 0.018);
-    const packSag = softly(0.0024 * inPack, 0.006, 0.024);
+    // Weight that arms and straps feel, as a share of the usual one: 0 in free fall, and more than 1
+    // while the legs catch a landing. They need a moment to answer, as long as they need to swing.
+    const thrown = heights[0]! - 2 * heightAt(time - takes) + heightAt(time - 2 * takes);
+    const borne = 1 + softly(thrown / (takes ** 2 * gravity), 1, 1.4);
+    // A back that has to carry more is held more firmly.
+    const jolt = inSpine * Math.min(1, 9.81 / gravity);
+    const sag = softly(0.0018 * jolt, 0.004, 0.018);
+    // Straps stretch under the pack, too.
+    const packSag =
+      softly(0.0024 * inPack, 0.006, 0.032) + 0.0011 * (gravity - 9.81) * Number(gravity > 9.81);
     // A knee gives way with every shove that is not yet answered, unless it is bent far already.
     const gives =
       brace * 0.5 * forwardOf(1.3 * (push - answer) + 0.08) * ease(0.64, 0.8, body.height);
@@ -449,7 +476,7 @@ function bodyOf(
     const sway = unsteady * slow(2.9, 61);
     const stoop = mark('pitch') + unsteady * 0.7 * slow(3.7, 62);
     const upright =
-      stoop + fallen(time, 0.05) - 0.02 * tired * breathing + 0.004 * softly(inSpine, 3, 9);
+      stoop + fallen(time, 0.05) - 0.02 * tired * breathing + 0.004 * softly(jolt, 3, 9);
     const twist = mark('twist');
     // Whoever turns looks there first. The shoulders follow, and the hips come with the feet.
     const turning = 1.1 * Math.tanh(headingAt(time + 0.5) - heading);
@@ -463,7 +490,7 @@ function bodyOf(
     const chestTurn: Triple = [
       lerp(upright, 1.14 + 0.02 * breathing, rest) + pitchWind,
       late('twist', time, 0.08 * swing) + 0.22 * aside + shoulders,
-      -0.55 * drop - lurch - 0.055 * loose + rollWind + sway,
+      -0.55 * drop - lurch - 0.055 * loose + rollWind + sway + mark('topples'),
     ];
     const headTurn: Triple = [
       0.04 +
@@ -575,7 +602,7 @@ function bodyOf(
         const over = Math.atan2(knee[2] - ankle[2], knee[1] - ankle[1]) + tilt - DEEPEST;
         if (over > 0) {
           const turn =
-            (1.3 * over * over * glide(clamp(8 * Math.min(way, 1 - way), 0, 1))) / (over + 0.06);
+            (1.45 * over * over * glide(clamp(8 * Math.min(way, 1 - way), 0, 1))) / (over + 0.06);
           tilt -= turn;
           ankle = [ankle[0], ankle[1] + 0.16 * turn, ankle[2]];
         }
@@ -601,35 +628,65 @@ function bodyOf(
     // Shoulders sink when somebody tires, come up with every deep breath, and are drawn up in a storm.
     const shrug =
       -0.024 * tired -
-      0.008 * old +
+      0.008 * old -
+      0.014 * heavy +
       (0.004 + 0.011 * tired + 0.008 * rest) * breathing +
       0.022 * Math.max(guard, brace) -
       0.0016 * softly(inPack, 4, 9);
-    const float = 0.1 * body.climb;
+    // An arm needs a moment to float up, and a landing flings it down again.
+    const raised = rises(0.35 + 0.65 * borne);
+    const [elbow, apart] = [1.25 * raised, 0.1 + 0.36 * raised + 0.04 * old];
+    // Arms are thrown against a fall: back when the trunk tips forward, and out on the other side.
+    const [tips, topples] = [late('tips', time, 0.14), late('topples', time, 0.14)];
+    /** 0 to 1: the forearm is up. People take it down when a gust lets go of them. */
+    const shields = guard * ease(LOWERS_AT, RAISES_AT, wind.felt(clock));
+    // Wind takes hold of that arm before the shoulder has answered, and shakes it.
+    const pressed = pressureOf(wind, clock) - wind.felt(clock);
+    const shaken = softly(SHAKES * pressed, 0.05, 0.07);
     const facing = chestTurn[1] * 0.6;
-    const blown = Math.atan(1.7 * push);
+    const blown = Math.atan(2.4 * push);
     const strap = mark('strap');
     const armOf = (sign: 1 | -1): ArmPose => {
       // In a gust the arm on the side of the turned helmet stays close, and forgets to swing.
-      const swings = sign === shield ? 1 - 0.75 * facesGust : 1;
-      const upper = -sign * swings * late('swing', time, lateArm) + 0.16 * (1 - swings);
-      const lower = forwardOf(-sign * swings * late('swing', time, lateFore)) + 0.5 * (1 - swings);
+      // Arms that are held out for balance hardly swing.
+      const swings = (sign === shield ? 1 - 0.75 * facesGust : 1) * (1 - 0.5 * spread);
+      const upper =
+        -sign * swings * late('swing', time, lateArm) + 0.16 * facesGust * Number(sign === shield);
+      const behind = -sign * swings * late('swing', time, lateFore);
+      const lower = forwardOf(behind) + 0.4 * facesGust * Number(sign === shield);
       const hand = forwardOf(-sign * late('swing', time, lateHand));
       const own = 0.05 * chance(key, 70 + sign);
-      const balance = spread * (0.75 + 0.25 * slow(1.7, 66 + sign));
-      const flex = upper - 0.3 * upper * upper - 0.05 + 0.5 * own + blown * blowAhead;
+      // Like the pole of somebody on a rope: out to the sides, where a hand has the most hold on the
+      // body, with one arm up while the other one is down.
+      const balance = spread * (0.75 + 0.35 * sign * slow(1.9, 66) + 0.15 * slow(1.3, 67 + sign));
+      // Both arms answer a fall, but one is always ahead of the other.
+      const throws = tips * (sign === shield ? 1.35 : 0.65);
+      const flex =
+        upper -
+        0.3 * upper * upper -
+        0.05 +
+        0.5 * own +
+        blown * blowAhead -
+        2.6 * throws -
+        0.12 * spread;
       const bend =
-        elbow +
-        0.4 * lower * (1 - 0.7 * tired) * (1 - 0.6 * heavy) +
-        0.3 * balance +
+        elbow * (1 - 0.35 * spread) +
+        0.5 * lower +
+        0.3 * (behind - upper) +
+        1.2 * Math.abs(throws) +
         0.02 * slow(3.1, 68 + sign);
-      const wide = apart + own + float + 0.75 * balance + 0.35 * Math.max(0, sign * rollWind);
+      const wide =
+        apart +
+        own +
+        0.7 * balance +
+        3.4 * forwardOf(sign * topples) +
+        0.35 * Math.max(0, sign * rollWind);
       const out = wide + Math.max(-0.7 * wide, sign * blown * blowAside);
       const shoulder = shoulderOf({ shrug }, waist, chest, sign);
       const first = limb(facing, sign * out, flex);
       const second = limb(
-        facing - sign * (0.2 + 0.35 * lower),
-        sign * (out * 0.8 + 0.1 * balance),
+        facing - sign * (0.2 + 0.35 * lower - 1.1 * spread),
+        sign * (out * 0.8 + 0.25 * balance),
         flex + bend,
       );
       const fingers = limb(
@@ -657,13 +714,19 @@ function bodyOf(
           back: [sign * 0.25, 0.1, 0.95],
         });
       }
-      if (guard > 1e-4 && sign === shield) {
+      if (shields > 1e-4 && sign === shield) {
         // The forearm across the visor, against dust and small stones, and the hand on its far edge.
-        const before = moved(waist, chest, sign * 0.07, 0.545 + 0.1 * shove, 0.235);
-        arm = between(arm, guard, {
+        const before = moved(
+          waist,
+          chest,
+          sign * (0.07 + 0.3 * shaken),
+          0.545 - 0.8 * shaken - 0.09 * (1 - shields),
+          0.22 - 0.5 * shaken,
+        );
+        arm = between(arm, shields, {
           wrist: before,
           pole: along(chest, sign * 0.95, -0.25, 0.1),
-          fingers: along(chest, -sign * 0.93, 0.3, 0.05),
+          fingers: along(chest, -sign * 0.93, 0.3 - 5 * shaken, 0.05 - 3 * shaken),
           back: along(chest, sign * 0.05, 0.25, 0.95),
         });
       }
@@ -690,17 +753,25 @@ function bodyOf(
     const curlOf = (sign: 1 | -1): number => {
       const own = 0.16 + 0.1 * chance(key, 80 + sign) + 0.05 * slow(4.1, 82 + sign);
       const loosely = own + 0.12 * heavy + 0.1 * tired + 0.12 * old - 0.2 * lightness;
-      const open = lerp(loosely, -0.85, clamp(1.4 * spread + 0.25 * habit, 0, 1));
+      const open = lerp(
+        loosely,
+        -0.85,
+        clamp(1.4 * spread + 0.25 * habit + 4 * Math.abs(tips), 0, 1),
+      );
       const holds = sign === shield ? 0 : strap;
       const against = sign === shield ? -0.15 * guard : 0.8 * Math.max(guard, brace);
       return lerp(lerp(open + against * (1 - spread), 0.95, holds), 0.1, rest);
     };
 
-    const blow = wind.blow(clock);
-    const passes: [number, number] = [
-      (blow * wx - body.speedX * scale) * cos - (blow * wz - body.speedZ * scale) * sin,
-      (blow * wx - body.speedX * scale) * sin + (blow * wz - body.speedZ * scale) * cos,
-    ];
+    // The air that passes each piece of the strap. Webbing has some mass, so it answers the mean of a
+    // short while, and the lower pieces answer later.
+    const blows = [0, 1, 2, 3, 4, 5].map((ago) => wind.blow(clock - ago * RIBBON_LATE));
+    for (let i = 0; i < RIBBON_PIECES; i += 1) {
+      const blow = (blows[i]! + blows[i + 1]! + blows[i + 2]!) / 3;
+      const [x, z] = [blow * wx - body.speedX * scale, blow * wz - body.speedZ * scale];
+      passes[2 * i] = x * cos - z * sin;
+      passes[2 * i + 1] = x * sin + z * cos;
+    }
     return {
       x: body.x * scale,
       y: ground * scale,
@@ -718,7 +789,7 @@ function bodyOf(
         packSag,
         shrug,
         curl: { L: curlOf(1), R: curlOf(-1) },
-        ribbon: ribbonAt(air, passes, body.climb, chestTurn[1], clock, phase),
+        ribbon: ribbonAt(air, passes, borne, body.climb, chestTurn[1], clock, phase),
         arms: { L: armOf(1), R: armOf(-1) },
         legs,
       },

@@ -124,9 +124,18 @@ const FOLLOWS_UP = 0.13;
 const DRAWS_UP = 0.13;
 
 /**
- * The foot on its way, seen from the center of mass at `body`. In a walk it swings all the time. In
- * the long flights of a lope it trails far behind the body, passes it while the other leg pushes, and
- * then reaches out in front. Before the ground it draws back, so that it meets the ground at rest.
+ * Shares of its way that a foot makes in the first half of a long flight, until it hangs under the
+ * body, and then while the other one pushes. Estimates.
+ */
+const GATHERED = 0.56;
+const PASSES = 0.26;
+/** Meters that a foot is drawn up in the middle of its way when it has long to go. An estimate. */
+const GATHERS = 0.15;
+
+/**
+ * The foot on its way, seen from the center of mass at `body`. It swings all the time: in a lope it
+ * trails behind the body, is gathered, passes under it while the other leg pushes, and then reaches
+ * out in front. Before the ground it draws back, so that it meets the ground at rest.
  */
 export function flightAt(
   from: Contact,
@@ -155,8 +164,16 @@ export function flightAt(
 
   const { place: a, speed: u } = from.leaves!;
   const { place: b, speed: v } = from.arrives!;
-  const width = clamp((0.28 + 0.36 * seconds) / seconds, 0.4, 1) / 2;
-  const across = ease(0.5 - width, 0.5 + width, share);
+  const width = clamp((0.12 + 0.82 * seconds) / seconds, 0.4, 1) / 2;
+  // Whoever has long to fly does not keep the legs apart: the one behind is drawn under the body at
+  // once, passes slowly with a bent knee while the other one lands and pushes, and then reaches out.
+  const across = lerp(
+    ease(0.5 - width, 0.5 + width, share),
+    GATHERED * ease(0.08, 0.32, share) +
+      PASSES * ease(0.36, 0.64, share) +
+      (1 - GATHERED - PASSES) * ease(0.7, 0.97, share),
+    ease(1, 1.8, seconds),
+  );
   const since = time - from.end;
   const left = to.start - time;
   const [follows, draws] = [Math.min(seconds, FOLLOWS), Math.min(seconds, DRAWS_BACK)];
@@ -166,7 +183,12 @@ export function flightAt(
   const rises = left < DRAWS_UP ? -left * (1 - left / DRAWS_UP) ** 2 : 0;
   out.x = body[0] + lerp(a[0], b[0], across) + u[0] * after + v[0] * before;
   out.z = body[2] + lerp(a[2], b[2], across) + u[2] * after + v[2] * before;
-  const hanging = body[1] + lerp(a[1], b[1], across) + u[1] * lifts + v[1] * rises;
+  // In a long flight nothing weighs the legs down. They are gathered while they come forward, and let
+  // down again to meet the ground, so they never hang still.
+  // Knees that were deeply bent already have little left to draw up.
+  const room = ease(-0.65, -0.82, Math.max(a[1], b[1]));
+  const gathers = GATHERS * room * ease(0.8, 1.7, seconds) * 16 * (share * (1 - share)) ** 2;
+  const hanging = body[1] + lerp(a[1], b[1], across) + u[1] * lifts + v[1] * rises + gathers;
   // The ankle is carried just high enough for heel, ball, and toes to pass, and a little more.
   const [cos, sin] = [Math.cos(out.pitch), Math.sin(out.pitch)];
   const middle = (share * (1 - share)) ** 2;
@@ -179,4 +201,6 @@ export function flightAt(
     lowest +
     to.lift * 20 * share * share * (1 - share) ** 2.4;
   out.y = larger(clear, hanging, 1e-6 + 0.6 * middle);
+  // High over the ground the boot tilts with the shin that is drawn up.
+  out.pitch -= 0.8 * gathers;
 }

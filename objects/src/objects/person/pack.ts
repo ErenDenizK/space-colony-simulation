@@ -16,6 +16,10 @@ function addRibbon(bin: SkinBin, rest: Frames, color: Color): void {
   band.translate(0, -length / 2, 0).applyMatrix4(rest.ribbon1);
   const top = new Vector3().setFromMatrixPosition(rest.ribbon1).y;
   const first = boneIndex('ribbon1');
+  // The steel tongue at its tip is what draws it down when the wind lets go.
+  const tongue = new BoxGeometry(0.007, 0.03, 0.037);
+  tongue.translate(0, 0.008 - length, 0).applyMatrix4(rest.ribbon1);
+  bin.add('fittings', tongue, PALETTE.steel, 'ribbon4');
   bin.add('cloth', band, color, ({ y }) => {
     // In the middle of a piece its own bone carries the cloth, and at a joint both do.
     const along = Math.min(Math.max((top - y) / RIBBON_PIECE - 0.5, 0), RIBBON_PIECES - 1);

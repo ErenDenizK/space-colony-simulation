@@ -15,13 +15,13 @@ const TURN_PER_STEP = 0.62;
 const TOO_HARD = 0.5;
 
 /** Share of the weight that a gust may press with before people stop to wait. An estimate. */
-const GIVES_UP = 0.24;
-/** They do not wait long: after two or three such whiles they fight for a step, or lose one. */
+const GIVES_UP = 0.225;
+/** They do not wait long: after such a while they fight for a step, or lose one. */
 const BRACED_SECONDS = 0.6;
 /** Whoever has fought for that many steps stops choosing the moment, and goes on bent low. */
 const MOST_FIGHTS = 36;
 /** Pushed by that share of the weight, somebody who tries a step ends up behind where they were. */
-const LOSES_GROUND = 0.33;
+const LOSES_GROUND = 0.27;
 /** Share of the weight, and pressure in pascals, from which on an arm goes up before the visor. */
 const GUARDS_AT = 0.13;
 const HURTS_AT = 130;
@@ -115,7 +115,7 @@ export function draftWalk(
   const unit = Math.sqrt(LEG / gravity);
   /** Where little weight pulls a body down again, everything that it does in a storm takes longer. */
   const heavily = clamp(Math.sqrt(8 / gravity), 0.85, 2);
-  const standing = gaitAt(habits, 0.3 * habits.speed);
+  const standing = gaitAt(habits, 0.3 * habits.speed, true);
   let clock = 0;
   let count = 0;
   let until = 0;
@@ -231,7 +231,7 @@ export function draftWalk(
 
     let startle = 0;
     let braced = GIVES_UP;
-    let patience = 2;
+    let patience = 1;
     let guarded = 0;
     let fights = 0;
     let gaveGround = false;
@@ -261,24 +261,34 @@ export function draftWalk(
       }
       guarded -= 1;
       if (patience === 0 && waits && count > 1 && left > 1) {
-        // A long low step with the foot from behind. In the worst gusts it goes back even farther.
-        const lost: boolean = !gaveGround && against > LOSES_GROUND && distance - stop.at > 1;
+        // A long low step with the foot from behind. In the worst gusts the front one, on which little
+        // weight rests, has to catch the body behind the other instead.
+        const lost: boolean =
+          !gaveGround &&
+          drafts.at(-1)!.braces &&
+          against > LOSES_GROUND &&
+          distance - stop.at > 1 &&
+          lot(key, place + 6400) < 0.6;
         gaveGround = lost;
         fights += 1;
         const own = 0.8 + 0.4 * lot(key, place + 6200);
-        const gains = lost ? -0.11 * own : 0.26 * own * clamp(1.6 - 2.4 * against, 0.6, 1);
-        const gait = gaitAt(habits, 0.4 * habits.speed);
+        const gains = lost ? -0.2 * own : 0.36 * own * clamp(1.9 - 3.6 * against, 0.4, 1);
+        const gait = gaitAt(habits, 0.4 * habits.speed, true);
         const seconds = Math.min(gait.seconds, (lost ? 0.55 : 0.75) * heavily);
+        if (lost) side = side === 1 ? -1 : 1;
         const meets = { lands: true, bounces: true, side, guard, brace: 1, widen: 0.03 };
+        // The body goes ahead while the foot is on its way, so it never hangs back behind its feet.
+        const ahead = drafts.at(-1)!.braces ? 0.45 * gains : 0;
+        distance += ahead;
         add({ ...meets, gait, seconds, distance, speed: (0.5 * gains) / seconds });
-        distance += gains;
+        distance += gains - ahead;
         speed = 0.12 * habits.speed;
         side = lost ? side : side === 1 ? -1 : 1;
         count += 1;
-        patience = 1 + Math.round(1.6 * lot(key, place + 6300));
+        patience = lost || lot(key, place + 6300) < 0.75 ? 1 : 0;
         continue;
       }
-      patience = 2 + Math.round(1.4 * lot(key, place + 6300));
+      patience = 1;
       if (!waits) braced = GIVES_UP;
       let goalSpeed = Math.min(limit(distance), limit(distance + speed * cruise.seconds));
       if (waits) goalSpeed = Math.min(goalSpeed, 0.3 * habits.speed);
@@ -294,7 +304,7 @@ export function draftWalk(
           ),
         );
       let target = after(cruise.seconds);
-      let gait = gaitAt(habits, (speed + target) / 2);
+      let gait = gaitAt(habits, (speed + target) / 2, waits);
       // Turning on the spot takes many short steps, at the pace of long ones.
       const longest = (gait.step * bend > TURN_PER_STEP ? 1 : 1.12) * cruise.seconds;
       if (gait.seconds > longest) gait = shortened(gait, longest);
@@ -312,10 +322,13 @@ export function draftWalk(
       // Old legs do not push too hard, and nobody does at a crawl.
       const eager = habit * lightness * (1 - 0.8 * old) * ease(0.2, 0.6, speed / habits.speed);
       const leap = eager * clamp(0.35 + 0.9 * chanceOf(place + 5000), 0, 1);
-      let stretch = 1 + 0.025 * chanceOf(place) + tired * 0.09 * chanceOf(place + 1000);
+      // Two steps are never the same. In a lope the chance is in the push, and weak gravity makes
+      // more of it: a tenth more speed upward is a tenth more time in the air.
+      let stretch = 1 + (0.03 + 0.03 * old + 0.045 * gait.flight) * chanceOf(place);
+      stretch += tired * 0.09 * chanceOf(place + 1000);
       stretch *= 1 + unevenOf(habits, side);
       // Into a gust the steps get shorter, at the speed that is left.
-      if (against > 0) stretch *= 1 - 0.16 * ease(45, 130, wind.felt(clock));
+      if (against > 0) stretch *= 1 - 0.2 * ease(10, 130, wind.felt(clock));
       // A worn-out foot stays on the ground too long now and then, and the next one has to catch that.
       const scuffs: boolean =
         !stumbles && !even && lot(key, place + 6400) < 0.3 * ease(0.45, 0.9, tired);
@@ -339,12 +352,13 @@ export function draftWalk(
         lands: true,
         // Tired feet do not keep to a line.
         widen:
-          0.045 * wide + (catching ? 0.035 : 0) + (0.012 + 0.028 * tired) * chanceOf(place + 2000),
+          0.045 * wide +
+          (catching ? 0.035 : 0) +
+          (0.012 + 0.028 * tired + 0.012 * old) * chanceOf(place + 2000),
         spread: clamp(Math.max(wide, habit * (0.25 + 0.75 * leap) * (0.4 + lightness)), 0, 1),
         lookDown: 0.12 * habit,
         guard,
         brace: waits ? 0.6 : 0,
-        strap: guard > 0 ? 0 : strapAt(habits, count),
         scuffs,
         trips: stumbles ? 0.09 : 0,
       });
@@ -373,15 +387,6 @@ export function draftWalk(
     });
   });
   return drafts;
-}
-
-/**
- * Whoever has carried a pack for years hangs an arm into its strap for a while. That takes the weight
- * of the arm off the shoulder, so it pays where weight is great, and is never done where arms float.
- */
-function strapAt({ key, load, skill, habit, tired }: Habits, count: number): number {
-  const wish = 0.1 + 0.75 * skill * (load - 0.75) + 0.25 * tired * (load - 0.6);
-  return lot(key, 6500 + Math.floor(count / 11)) < clamp(wish, 0, 0.75) * (1 - habit) ? 1 : 0;
 }
 
 /** Whoever has a sore knee takes the weight off it early, so the step that follows it is short. */

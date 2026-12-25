@@ -20,10 +20,26 @@ import {
 } from './beats.ts';
 import { type Draft, type PlanOptions, draftWalk, evenSteps } from './draft.ts';
 import { type Contact, footprint, rolled, type Seen, soleTilt } from './feet.ts';
-import { type Gait, type Habits, LEG, legBent } from './gait.ts';
+import { CARRIED, EARTH_GRAVITY, type Gait, type Habits, LEG, legBent } from './gait.ts';
 import { leanAgainst } from './gusts.ts';
 import { type Bounce } from './push.ts';
 import { chance, clamp, glide, lerp, SIZE, type Triple } from './skeleton.ts';
+
+/** How much farther ahead a foot comes down when a gust is to be held out on it, in meters. */
+const WIDE = 0.12;
+/** How far behind the weight a foot is set down in a step back. Farther off, the leg would be too short. */
+const FARTHEST_BEHIND = 0.55;
+/** Height of the hips while somebody holds out: low, but no lower than the thighs like. */
+const HELD_OUT = 0.83;
+
+/**
+ * Wind from ahead asks for a push backward at every step, as a slope does. On a slope of a tenth
+ * people tip the trunk by about as much again (Leroux et al. 2002), and so they do here. That is an
+ * estimate, in radians for a push of the whole weight, and at most. It comes on top of the lean that
+ * balances the wind.
+ */
+const TIPS_INTO = 1.15;
+const TIPS_AT_MOST = 0.12;
 
 /** The ankle of somebody who stands is a little behind the weight. */
 const UNDER_ANKLE = 0.045;
@@ -39,16 +55,32 @@ export interface Plan {
   beats: readonly Beat[];
 }
 
-/** How far somebody leans forward, besides the pack, the wind, and what a step does. */
+/**
+ * How far somebody leans forward, besides the pack, the wind, and what a step does. A trunk that leans
+ * is held by the back, and the more weight there is, the more that costs. So whoever has the strength
+ * stands up straight under a great weight, and whoever has lost it is bent by it.
+ */
 function stoopOf(habits: Habits, { speed, flight }: Gait, moving: number): number {
-  const { gravity, old, tired, heavy, skill } = habits;
-  return (
+  const { gravity, load, bowed, tired, weary, skill } = habits;
+  const chosen =
     0.035 * (1 - skill) +
     0.05 * (speed / Math.sqrt(gravity * LEG)) * moving +
-    0.05 * flight * (1 - 0.4 * skill) +
-    0.2 * old * (1 - 0.3 * tired) +
-    0.07 * tired +
-    0.12 * heavy * (1 - 0.5 * skill)
+    0.05 * flight * (1 - 0.4 * skill);
+  return (
+    chosen / Math.max(1, load / CARRIED) + 0.2 * bowed * (1 - 0.3 * tired) + 0.125 * (weary + tired)
+  );
+}
+
+/**
+ * How far the arms swing, in radians. They answer the turn of the legs, so a longer step swings them
+ * more. A shoulder lifts an arm against its weight, so the same strength swings it farther where that
+ * is small. Old shoulders do not go far, and tired ones let the arms swing as they like.
+ */
+function swingOf({ gravity, old, tired, bounce }: Habits, { step, flight }: Gait): number {
+  const reach = Math.min(1.1, (step / 0.7) ** 0.6);
+  const lifted = clamp((EARTH_GRAVITY / gravity) ** 0.25, 0.8, 1.25);
+  return (
+    0.29 * reach * lifted * (1 + 0.3 * bounce + 0.1 * flight) * (1 - 0.5 * old) * (1 - 0.25 * tired)
   );
 }
 
@@ -153,10 +185,12 @@ function solve(habits: Habits, options: PlanOptions, drafts: readonly Draft[]): 
     const blown = Math.tan(leanAgainst(push)) * MIDDLE;
     const turning = draft.speed ** 2 * spot.curve;
     const lean = MIDDLE / gravity;
+    const against = -push * (s * wind.toward[0] + c * wind.toward[1]);
+    const into = clamp(TIPS_INTO * against, 0, TIPS_AT_MOST);
     const dx = blown * wind.toward[0] - lean * turning * c;
     const dz = blown * wind.toward[1] + lean * turning * s;
     // Whoever leans against the wind has less leg left for a long step.
-    let farthest = clamp(0.47 - 0.85 * blown, 0.08, 0.42);
+    let farthest = clamp(0.47 - 0.85 * blown, 0.08, 0.42) + (next?.braces ? WIDE : 0);
     if (draft.lands) {
       // Nor can it reach farther than it is long, when a slower step follows a high one.
       rolled(draft.stands ? 0.4 * gait.strike : gait.strike, roll);
@@ -184,8 +218,14 @@ function solve(habits: Habits, options: PlanOptions, drafts: readonly Draft[]): 
         : draft.distance +
           (draft.brace === 1
             ? // A fought step comes down where the body is braced by it afterwards.
-              moves + (moves > 0 ? 0.08 : -0.1)
-            : clamp(aheadOf(gait, draft.speed, contact) - lean * gain, -0.12, farthest));
+              moves > 0
+              ? moves + WIDE
+              : Math.max(moves - 0.2, blown - FARTHEST_BEHIND)
+            : clamp(
+                aheadOf(gait, draft.speed, contact) - lean * gain + (next?.braces ? 2 * WIDE : 0),
+                -0.12,
+                farthest,
+              ));
       const [offX, offZ] = draft.stands ? [heldX, heldZ] : [dx, dz];
       Object.assign(foot, footAt(ahead, side, half, offX, offZ, draft.until));
       if (draft.scuffs) foot.lift = 0;
@@ -194,7 +234,9 @@ function solve(habits: Habits, options: PlanOptions, drafts: readonly Draft[]): 
       if (draft.brace > 0) foot.strike = (moves < 0 ? -0.35 : -0.12) * draft.brace;
       foot.landing = Math.min(foot.landing, 0.3);
       foot.end = clock + contact;
-      if (!next || !next.bounces) foot.end = Infinity;
+      // Before a stand the foot stays, unless its push throws the body up once more.
+      const hops = (next?.lands ?? false) && gait.flight > 0.5;
+      if (!next || !(next.bounces || hops)) foot.end = Infinity;
       const braces = next?.braces ?? false;
       put(side, foot);
       // The foot behind leaves when its share of the push is over.
@@ -212,7 +254,11 @@ function solve(habits: Habits, options: PlanOptions, drafts: readonly Draft[]): 
     const moving = clamp(draft.speed / (0.5 * habits.speed), 0, 1);
     const reachArms = clamp(gait.step / 0.7, 0, 1.15) * moving;
     const stepping = draft.lands && !draft.stands ? side : 0;
-    const wobble = even ? 0 : habit * 0.09 * chance(key, 7000 + i) * moving;
+    // Nobody is sure of a weight that is new to them, nor on worn joints.
+    const unsure = even ? 0 : moving * (0.09 * habit + 0.022 * old + 0.02 * tired);
+    const tips = unsure * chance(key, 7000 + i) + 0.6 * draft.trips;
+    const topples = unsure * (0.8 * chance(key, 7100 + i) - 0.3 * side * draft.leap);
+    const vigor = even ? 1 : 1 + (0.16 + 0.12 * old) * chance(key, 7200 + i);
     const sway = clamp((0.66 * gravity * gait.halfWidth * seconds) / (2 * MIDDLE), 0, 0.3);
     const lateral = draft.bounces ? sway * side : 0;
     // Between two feet the body is a little faster than over one. In flight nothing slows it, so
@@ -259,7 +305,11 @@ function solve(habits: Habits, options: PlanOptions, drafts: readonly Draft[]): 
           clamp(0.4 + draft.speed / habits.speed, 0, 1)
         : 0,
       fall: draft.bounces
-        ? (0.034 + 0.03 * gait.flight + 0.045 * heavy + 0.13 * tired - 0.02 * old) *
+        ? (0.034 +
+            0.03 * gait.flight * (1 - 0.7 * old) +
+            0.015 * heavy +
+            0.16 * tired -
+            0.02 * old) *
             (1 + 0.9 * draft.leap) *
             clamp(draft.speed / habits.speed, 0, 1) +
           draft.trips
@@ -272,19 +322,14 @@ function solve(habits: Habits, options: PlanOptions, drafts: readonly Draft[]): 
         packLean +
         stoopOf(habits, gait, moving) +
         0.75 * Math.atan(gain / gravity) +
-        wobble +
+        tips +
+        into * (1 - draft.rest) +
         0.5 * draft.rest,
       twist:
         stepping * 0.14 * reachArms * (1 - 0.65 * old) * (1 - 0.35 * tired) * (1 - 0.3 * heavy),
-      swing:
-        stepping *
-        0.3 *
-        reachArms *
-        (1 - 0.7 * old) *
-        (1 - 0.6 * tired) *
-        (1 - 0.3 * habits.skill * (1 - habits.lightness)) *
-        (1 + 0.3 * habits.bounce + 0.15 * gait.flight) *
-        (1 - 0.6 * heavy),
+      swing: stepping * moving * vigor * swingOf(habits, gait),
+      tips,
+      topples,
       rest: draft.rest,
       spread: draft.spread,
       lookAside: draft.lookAside,
@@ -309,6 +354,7 @@ function solve(habits: Habits, options: PlanOptions, drafts: readonly Draft[]): 
     }
     [one.x, one.z] = [end.x, end.z];
     [one.leeX, one.leeZ] = [end.leeX, end.leeZ];
+    one.pitch = end.pitch;
   }
 
   // A foot that is asked to leave must have landed first.
@@ -330,8 +376,9 @@ function solve(habits: Habits, options: PlanOptions, drafts: readonly Draft[]): 
   const standing = { height: upright, speed: 0 };
   beats.forEach((beat, i) => {
     beat.ground = (beat.left.ground + beat.right.ground) / 2;
-    const now = steady[i];
-    const last = i > 0 ? steady[i - 1] : now;
+    const heldOut = { height: HELD_OUT, speed: 0 };
+    const now = drafts[i]!.braces ? heldOut : steady[i];
+    const last = i > 0 ? (drafts[i - 1]!.braces ? heldOut : steady[i - 1]) : now;
     const [a, b] = [now ?? standing, last ?? standing];
     beat.height = meetingHeight(a.height, b.height);
     beat.climb = (a.speed + b.speed) / 2;

@@ -57,7 +57,10 @@ export interface Mark {
   /** Turn of the pelvis and swing of the arms: positive when the left foot is in front. */
   twist: number;
   swing: number;
-  /** 0 to 1: hands on the thighs, arms spread for balance, a trunk that falls forward. */
+  /** A near-fall: how far the trunk tips forward and to the right, in radians, before it is caught. */
+  tips: number;
+  topples: number;
+  /** 0 to 1: hands on the thighs, arms spread for balance. */
   rest: number;
   spread: number;
   lookAside: number;
@@ -206,9 +209,10 @@ function ridden(
       sum[1] += weight * swing[1];
     }
   }
-  // However quick the leg is, the body can only fall.
+  // However quick the leg is, the body can only fall. Nor does a leg that gives way catch it with more
+  // than about two and a half times the weight, as in running.
   const rate = (Math.PI * 2) / seconds;
-  let fastest = 1e-9;
+  let [fastest, hardest] = [1e-9, 1e-9];
   for (let k = 0; k < SAMPLES; k += 1) {
     let down = 0;
     for (let i = 0; i < KEPT.length; i += 1) {
@@ -217,8 +221,9 @@ function ridden(
       down += (sum[0] * swing[0] + sum[1] * swing[1]) * (rate * (i + 1)) ** 2;
     }
     fastest = Math.max(fastest, down);
+    hardest = Math.max(hardest, -down);
   }
-  const kept = Math.min(1, (0.9 * gravity) / fastest);
+  const kept = Math.min(1, (0.9 * gravity) / fastest, (1.5 * gravity) / hardest);
   return { mean, waves: sums.map(([c, s]) => [c * kept, s * kept]) };
 }
 
@@ -235,7 +240,12 @@ export function cycleOf(
 ): { bounce: Bounce; height: number; speed: number } {
   let { contact } = gait;
   if (contact > gait.seconds) contact *= seconds / gait.seconds;
-  const thrust: Thrust = { contact, impulse: gravity * seconds, early: gait.early };
+  const thrust: Thrust = {
+    contact,
+    impulse: gravity * seconds,
+    early: gait.early,
+    flat: gait.flat,
+  };
   const both = contact / seconds - 1;
   const arch = clamp(both / 0.12, 0, 1);
   const { mean, waves } = arch > 0 ? ridden(gait, seconds, contact, gravity, behind, lifted) : NONE;
@@ -286,9 +296,9 @@ function hipsOver(
 }
 
 /** How long a leg gets, and how high its heel, when it throws the body up. */
-const LEAPING = legBent(31);
-const LEAPING_HEEL = 0.75;
-const THROWING = legBent(34);
+const LEAPING = legBent(24);
+const LEAPING_HEEL = 0.62;
+const THROWING = legBent(28);
 
 /** The hip over a foot, seen from the ankle's place on the flat sole. */
 function hipOver(
@@ -444,6 +454,8 @@ export function steerUp(
   });
 }
 
+/** How far the heel of a leg is up that is pushed against the wind, in radians. */
+const PUSHING_HEEL = 0.4;
 /** Nobody walks with the hips lower than that, in meters. A foot that is out of reach comes off. */
 const LOWEST = 0.6;
 
@@ -476,7 +488,11 @@ export function lowerWhereShort(
         if (now > foot.end) continue;
         let tilt = soleTilt(foot, now);
         const leaps = beat.window < beat.seconds;
-        const heel = Math.min(leaps ? LEAPING_HEEL : HIGHEST_HEEL, heelFree(foot, now));
+        // Whoever holds out against a gust pushes with the leg behind, and its heel may come up.
+        const heel = Math.max(
+          Math.min(leaps ? LEAPING_HEEL : HIGHEST_HEEL, heelFree(foot, now)),
+          PUSHING_HEEL * Math.min(beat.brace, next.brace),
+        );
         if (tilt <= 0) tilt = Math.min(tilt, -heel);
         rolled(tilt, roll);
         const x =

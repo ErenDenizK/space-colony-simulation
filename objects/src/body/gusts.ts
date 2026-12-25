@@ -20,19 +20,22 @@ export const MOST_LEAN = 0.44;
 const BLOWN_OVER = Math.tan(MOST_LEAN);
 
 /**
- * Gusts from a slow swell to the buffeting that shakes a body: cycles per second and share. Above the
- * slowest ones the strength of a wave falls with the cube root of its pace, as in the spectrum of
- * Kaimal et al. 1972. Waves shorter than a person push on one side only, so the last are weaker.
+ * Gusts from a slow swell to the buffeting that shakes a body: cycles per second in a fresh wind, and
+ * share. The strength of a wave falls with the cube root of its pace above a pace that is given by the
+ * height over the ground, as in the spectrum of Kaimal et al. 1972. At the height of a chest that
+ * begins late, so there is much in the middle. Waves shorter than a person push on one side only.
  */
 const WAVES: readonly (readonly [cycles: number, share: number])[] = [
-  [0.043, 0.24],
-  [0.097, 0.2],
+  [0.043, 0.19],
+  [0.097, 0.18],
   [0.19, 0.17],
-  [0.37, 0.135],
-  [0.71, 0.105],
-  [1.37, 0.08],
+  [0.37, 0.16],
+  [0.71, 0.13],
+  [1.37, 0.095],
   [2.3, 0.045],
 ];
+/** Meters per second at which they have that pace. Gusts drift with the wind (Taylor 1938). */
+const FRESH = 10;
 
 export interface Wind {
   /** Share of the weight that presses against the body, felt at once and answered late. */
@@ -63,8 +66,9 @@ export function windOn(world: BodyWorld, scale: number, kilograms: number, key: 
   const swing = 0.32 + (PEAK - 1 - 0.32) * strength;
   /** Seconds until a body has followed the wind. Longer where weight pulls it over slowly. */
   const lag = 0.32 * Math.sqrt(9.81 / gravity) + 0.1;
+  const drift = clamp(speed / FRESH, 0.6, 2);
   const waves = WAVES.map(([cycles, share], i) => {
-    const rate = cycles * Math.PI * 2 * (0.9 + 0.2 * lot(key, 900 + i));
+    const rate = drift * cycles * Math.PI * 2 * (0.9 + 0.2 * lot(key, 900 + i));
     const phase = lot(key, 910 + i) * Math.PI * 2;
     return {
       rate,

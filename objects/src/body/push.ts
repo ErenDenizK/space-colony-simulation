@@ -2,33 +2,40 @@
  * The center of mass between two touchdowns, solved instead of drawn.
  *
  * In the air nothing but gravity acts, so its path is a parabola. On the ground the legs push, and
- * they can only push, never pull. The pushes have the first term of the series that Alexander and Jayes
- * (1980, "Fourier analysis of forces exerted in walking and running") fitted to people. They are
+ * they can only push, never pull. The pushes have the first two terms of the series that Alexander and
+ * Jayes (1980, "Fourier analysis of forces exerted in walking and running") fitted to people. They are
  * integrated twice by hand, so that any moment can be asked for.
  */
 
 /**
  * The push of one foot in a lope: how long, and how much speed it gives in all. With `early` the
  * push is hardest before the middle, as in runners. The body then leaves the ground higher than it
- * came down, on a longer leg. 0 is even, and more than 0.5 would pull.
+ * came down, on a longer leg. 0 is even, and more than 0.5 would pull. `flat` is their factor q: 0 is
+ * one short kick, as in running, and 0.7 has the two humps of a slow walk. The flatter a push is, the
+ * less the body sinks while it lasts.
  */
 export interface Thrust {
   contact: number;
   impulse: number;
   early: number;
+  flat: number;
 }
 
 /** Acceleration, speed, and way that a push has given some seconds after touchdown. */
 export type Motion = [acceleration: number, speed: number, way: number];
 
-function thrustAt({ contact, impulse, early }: Thrust, time: number, out: Motion): Motion {
+function thrustAt({ contact, impulse, early, flat }: Thrust, time: number, out: Motion): Motion {
   const share = Math.max(0, Math.min(1, time / contact)) * Math.PI;
   const [sin, cos] = [Math.sin(share), Math.cos(share)];
+  // Three times the angle.
+  const [sin3, cos3] = [sin * (3 - 4 * sin * sin), cos * (4 * cos * cos - 3)];
   const inside = time > 0 && time < contact;
-  out[0] = inside ? ((impulse * Math.PI) / (2 * contact)) * sin * (1 + 2 * early * cos) : 0;
-  out[1] = (impulse / 2) * (1 - cos + early * sin * sin);
+  const part = impulse / (2 + (2 / 3) * flat);
+  out[0] = inside ? ((part * Math.PI) / contact) * (sin * (1 + 2 * early * cos) + flat * sin3) : 0;
+  out[1] = part * (1 - cos + early * sin * sin + (flat / 3) * (1 - cos3));
   out[2] =
-    ((impulse * contact) / (2 * Math.PI)) * (share - sin + (early / 2) * (share - sin * cos)) +
+    ((part * contact) / Math.PI) *
+      (share - sin + (early / 2) * (share - sin * cos) + (flat / 3) * (share - sin3 / 3)) +
     Math.max(0, time - contact) * impulse;
   return out;
 }

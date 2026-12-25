@@ -8,7 +8,7 @@ import {
   Vector3,
 } from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { BONE_NUMBERS, BONES, bonesFrom } from '../src/body/bones';
+import { BONE_NUMBERS, BONES, bonesFrom, solveBones } from '../src/body/bones';
 import { gaitAt, habitsOf, LEG } from '../src/body/gait';
 import { canStand, leanAgainst, windOn } from '../src/body/gusts';
 import { kneeOf, lot, type Pose, SIZE, type Triple } from '../src/body/skeleton';
@@ -533,6 +533,197 @@ describe('what the walk tells', () => {
   });
 });
 
+describe('weight and years', () => {
+  const old = person({ ageYears: 80, yearsHere: 40 });
+  const spent = person({ tired: 0.95 });
+  const range = (values: readonly number[]): number => Math.max(...values) - Math.min(...values);
+  /** Share of a round in which neither boot touches the ground. */
+  const aloft = (tread: Tread): number =>
+    mean(
+      moments(tread, 400).map((pose) =>
+        Math.min(...sole(pose, 'L'), ...sole(pose, 'R')) > 0.004 ? 1 : 0,
+      ),
+    );
+
+  it('let the arms of the old swing slowly on Mars, and those of the strong fast at 18 m/s2', () => {
+    // Both feet, and both arms, take one round. The ratio of two pendulums would be 2.2.
+    const strong = treadOf(person(), WORLDS.giant!).seconds;
+    expect(treadOf(old, WORLDS.mars!).seconds).toBeGreaterThan(1.35 * strong);
+    expect(treadOf(spent, WORLDS.mars!).seconds).toBeGreaterThan(1.25 * strong);
+    expect(treadOf(person(), WORLDS.mars!).seconds).toBeGreaterThan(1.35 * strong);
+  });
+
+  it('take nothing from the time in the air on Mars', () => {
+    // Whoever goes down that far into the knees is thrown up again, or it would be a comic squat.
+    for (const self of [person(), old, spent]) {
+      const air = aloft(treadOf(self, WORLDS.mars!));
+      console.log(`in the air on Mars for ${(air * 100).toFixed(0)} % of the time`);
+      expect(air).toBeGreaterThan(0.12);
+    }
+    expect(aloft(treadOf(person(), WORLDS.mars!))).toBeGreaterThan(0.3);
+    for (const self of [person(), old]) expect(aloft(treadOf(self, WORLDS.giant!))).toBe(0);
+  });
+
+  it('are told apart by the trunk and the knees', () => {
+    const giant = WORLDS.giant!;
+    const [strong, bowed] = [moments(treadOf(person(), giant)), moments(treadOf(old, giant))];
+    const stoop = (poses: Pose[]): number => mean(poses.map((pose) => pose.chestTurn[0]));
+    const bob = (poses: Pose[]): number => range(poses.map((pose) => pose.pelvis[1]));
+    // A strong body braces its trunk under the load, and its knees give at every landing and push
+    // back. An old one stoops, and lets nothing fall on its legs.
+    expect(stoop(bowed)).toBeGreaterThan(stoop(strong) + 0.12);
+    expect(bob(strong)).toBeGreaterThan(2 * bob(bowed));
+  });
+
+  it('leave the forearms hanging, and the hands off the chest', () => {
+    // Without a storm, in which a hand has the visor to shield.
+    for (const world of [{ ...WORLDS.trappist!, storm: 0 }, WORLDS.giant!])
+      for (const self of [person(), old]) {
+        const usual = treadOf(self, world).speed;
+        const journey = journeyOf(self, world, 30, { back: false });
+        for (let t = 5; t < journey.seconds - 5; t += 0.05) {
+          const { pose, speed } = journey.at(t);
+          if (speed < 0.6 * usual) continue;
+          for (const { wrist } of [pose.arms.L, pose.arms.R])
+            expect(wrist[1] - pose.pelvis[1]).toBeLessThan(0.08);
+        }
+      }
+  });
+
+  it('make a strong person rest more under great weight', () => {
+    /** Share of the time between both ends in which somebody stands. */
+    const rests = (world: BodyWorld): number => {
+      const stands: number[] = [];
+      for (let key = 0; key < 8; key += 1) {
+        const calm = { ...world, windSpeed: 0, storm: 0 };
+        const journey = journeyOf(person({ key }), calm, 200, { back: false });
+        for (let t = 5; t < journey.seconds - 5; t += 0.2)
+          stands.push(journey.at(t).speed < 0.03 ? 1 : 0);
+      }
+      return mean(stands);
+    };
+    expect(rests(WORLDS.giant!)).toBeGreaterThan(2 * rests(WORLDS.trappist!));
+  });
+
+  it('throw nobody higher than legs can', () => {
+    for (let n = 0; n < 150; n += 1) {
+      const journey = journeyOf(...anybody(n + 1000), 7);
+      for (let t = 0; t < Math.min(40, journey.seconds); t += 0.1)
+        expect(journey.at(t).pose.pelvis[1], `${n + 1000} at ${t}`).toBeLessThan(1.1);
+    }
+  });
+
+  it('let no step of a journey be a copy of the last', () => {
+    const journey = journeyOf(person(), WORLDS.mars!, 40, { back: false });
+    const heights: number[] = [];
+    let [before, last] = [0, 0];
+    for (let t = 5; t < journey.seconds - 6; t += 1 / 60) {
+      const now = journey.at(t).pose.pelvis[1];
+      if (last > before && last >= now) heights.push(last);
+      [before, last] = [last, now];
+    }
+    expect(heights.length).toBeGreaterThan(8);
+    expect(range(heights)).toBeGreaterThan(0.006);
+  });
+
+  it('keep the legs moving through a long flight', () => {
+    // Trailing, gathering, reaching: no quarter of a second in the air is a still picture.
+    const tread = treadOf(person({ bornHere: true, ageYears: 26 }), WORLDS.moon!);
+    /** The tilts of both thighs and both shins. */
+    const tilts = (pose: Pose): number[] =>
+      (['L', 'R'] as const).flatMap((side) => {
+        const { ankle: at, pole } = pose.legs[side];
+        const hip = hipOf(pose, side);
+        const knee = kneeOf(hip, at, pole);
+        return [
+          Math.atan2(knee[2] - hip[2], hip[1] - knee[1]),
+          Math.atan2(at[2] - knee[2], knee[1] - at[1]),
+        ];
+      });
+    let least = Infinity;
+    for (let t = 0; t < tread.seconds; t += 1 / 60) {
+      const [from, to] = [tread.at(t), tread.at(t + 0.25)];
+      const flies = [from, tread.at(t + 0.125), to].every(
+        (pose) => Math.min(...sole(pose, 'L'), ...sole(pose, 'R')) > 0.004,
+      );
+      if (!flies) continue;
+      const [before, after] = [tilts(from), tilts(to)];
+      const moved = after.map((tilt, i) => Math.abs(tilt - before[i]!));
+      least = Math.min(least, Math.max(...moved));
+    }
+    console.log(`legs in flight move by ${((least * 180) / Math.PI).toFixed(0)} degrees or more`);
+    expect(least).toBeLessThan(Infinity);
+    expect((least * 180) / Math.PI).toBeGreaterThan(8);
+  });
+
+  it('draw the legs together in the middle of a long flight, and open them again', () => {
+    const tread = treadOf(person({ bornHere: true, ageYears: 26 }), WORLDS.moon!);
+    const gaps: number[] = [];
+    for (let t = 0; t < tread.seconds / 2; t += 1 / 120) {
+      const pose = tread.at(t);
+      if (Math.min(...sole(pose, 'L'), ...sole(pose, 'R')) > 0.004)
+        gaps.push(Math.abs(ankle(pose, 'L')[2] - ankle(pose, 'R')[2]));
+    }
+    const closest = Math.min(...gaps);
+    expect(Math.max(...gaps.slice(0, gaps.length / 2))).toBeGreaterThan(2 * closest);
+    // The front leg reaches for the ground before it comes down.
+    expect(Math.max(...gaps.slice(gaps.indexOf(closest)))).toBeGreaterThan(1.3 * closest);
+  });
+
+  it('tell an old person on Mars from one who is worn out', () => {
+    const facts = [old, spent].map((self) => {
+      const journey = journeyOf(self, WORLDS.mars!, 60, { back: false });
+      const usual = treadOf(self, WORLDS.mars!).speed;
+      const poses: Pose[] = [];
+      for (let t = 5; t < journey.seconds - 6; t += 1 / 30) {
+        const { pose, speed } = journey.at(t);
+        if (speed > 0.6 * usual) poses.push(pose);
+      }
+      const trunk = poses.map((pose) => pose.chestTurn[0]);
+      return {
+        trunk: mean(trunk),
+        nods: range(trunk),
+        sinks: range(poses.map((pose) => pose.pelvis[1])),
+        head: mean(poses.map((pose) => pose.headTurn[0])),
+        step: treadOf(self, WORLDS.mars!).seconds / 2,
+      };
+    });
+    console.table(facts);
+    const [stiff, limp] = facts as [(typeof facts)[0], (typeof facts)[0]];
+    // Stiff joints keep the body level and the trunk still. Spent muscles let it sink and fall
+    // forward at each landing, and take longer to bring it up again.
+    expect(limp.nods).toBeGreaterThan(2 * stiff.nods);
+    expect(limp.sinks).toBeGreaterThan(1.4 * stiff.sinks);
+    expect(limp.trunk).toBeGreaterThan(stiff.trunk + 0.07);
+    expect(limp.head).toBeGreaterThan(stiff.head + 0.1);
+    expect(limp.step).toBeGreaterThan(stiff.step * 1.04);
+  });
+
+  it('let nobody new to the Moon carry the arms level before them', () => {
+    const journey = journeyOf(person({ yearsHere: 0.02 }), WORLDS.moon!, 40, { back: false });
+    const bones = new Float64Array(BONE_NUMBERS);
+    let [level, longest] = [0, 0];
+    const [ahead, aside]: number[][] = [[], []];
+    for (let t = 5; t < journey.seconds - 5; t += 0.05) {
+      const { pose } = journey.at(t);
+      solveBones(pose, bones);
+      const points = (['L', 'R'] as const).map((side) => {
+        const { wrist } = pose.arms[side];
+        ahead!.push(wrist[2] - pose.pelvis[2]);
+        aside!.push(Math.abs(wrist[0] - pose.pelvis[0]));
+        // The last number of the third row of a bone is how far ahead it is.
+        const elbow = bones[BONES.indexOf(`fore${side}`) * 12 + 11]!;
+        return (wrist[2] - elbow) / SIZE.foreArm;
+      });
+      level = Math.max(...points) > 0.85 ? level + 0.05 : 0;
+      longest = Math.max(longest, level);
+    }
+    expect(longest).toBeLessThan(0.5);
+    // They are held out to the sides instead, where they help.
+    expect(mean(aside!)).toBeGreaterThan(3 * mean(ahead!));
+  });
+});
+
 describe('wind', () => {
   it('is balanced by a lean', () => {
     for (const speed of [5, 9, 14, 18]) {
@@ -602,6 +793,32 @@ describe('a storm', () => {
 });
 
 describe('somebody in a storm', () => {
+  it('holds out on a leg that pushes from behind, and leaves no foot in place for long', () => {
+    const world = { ...place(8, 1.2, 9, 0.7), windHeading: Math.PI };
+    for (let key = 0; key < 6; key += 1) {
+      const journey = journeyOf(person({ key }), world, 20, { back: false });
+      const [behind, before]: number[][] = [[], []];
+      let [since, longest] = [6, 0];
+      let feet: number[] = [];
+      for (let t = 6; t < Math.min(60, journey.seconds - 6); t += 0.05) {
+        const { z, pose, speed } = journey.at(t);
+        const [left, right] = [ankle(pose, 'L')[2], ankle(pose, 'R')[2]];
+        const now = [left, right].map((at) => z + at * journey.scale);
+        if (!feet.length || now.some((at, i) => Math.abs(at - feet[i]!) > 0.08))
+          [feet, since] = [now, t];
+        longest = Math.max(longest, t - since);
+        if (speed > 0.12 || Math.abs(left - right) < 0.25) continue;
+        const [rear, front] = left < right ? (['L', 'R'] as const) : (['R', 'L'] as const);
+        behind!.push(-ankle(pose, rear)[2]);
+        before!.push(-ankle(pose, front)[2]);
+      }
+      expect(longest, `${key}`).toBeLessThan(1.5);
+      // One foot far back, against which the body leans, and the other one nearly under it.
+      expect(mean(behind!), `${key}`).toBeGreaterThan(0.35);
+      expect(mean(before!), `${key}`).toBeLessThan(0.2);
+    }
+  });
+
   it('never freezes: a foot moves every few seconds, and the body all the time', () => {
     const world = { ...place(8, 1.2, 9, 0.6), windHeading: Math.PI };
     for (let key = 0; key < 6; key += 1) {
@@ -671,6 +888,70 @@ describe('the ribbon on the pack', () => {
     expect(heldOut(WORLDS.moon!)).toBeLessThan(0.45);
     expect(heldOut(WORLDS.trappist!)).toBeGreaterThan(0.9);
     expect(heldOut(place(3.7, 0.015, 30))).toBeGreaterThan(heldOut(WORLDS.mars!) + 0.2);
+  });
+});
+
+describe('the wind of a moment', () => {
+  /** Degrees by which the strap hangs below a level line, from its root to its tip. */
+  const droop = (pose: Pose): number => {
+    const sum = pose.ribbon!.reduce<Triple>(
+      (all, [x, y, z]) => [all[0] + x, all[1] + y, all[2] + z],
+      [0, 0, 0],
+    );
+    return (Math.atan2(-sum[1], Math.hypot(sum[0], sum[2])) * 180) / Math.PI;
+  };
+  const related = (a: readonly number[], b: readonly number[]): number => {
+    const [x, y] = [mean(a), mean(b)];
+    const sum = (one: readonly number[], two: readonly number[], p: number, q: number): number =>
+      one.reduce((all, value, i) => all + (value - p) * (two[i]! - q), 0);
+    return sum(a, b, x, y) / Math.sqrt(sum(a, a, x, x) * sum(b, b, y, y));
+  };
+
+  it('is told by the strap, the lean, and the raised arm', () => {
+    const world = { ...place(8, 1.2, 9, 0.7), windHeading: Math.PI };
+    const self = person();
+    const journey = journeyOf(self, world, 30, { back: false });
+    const { scale, kilograms } = habitsOf(self, world);
+    const wind = windOn(world, scale, kilograms, self.key);
+    const facts = { pressure: [], straps: [], leans: [], hands: [] } as Record<string, number[]>;
+    for (let t = 6; t < Math.min(60, journey.seconds - 6); t += 0.05) {
+      const { pose } = journey.at(t);
+      // The strap answers within a fifth of a second, and a body within half a second.
+      facts.pressure!.push(wind.blow(t - 0.15) ** 2);
+      facts.straps!.push(droop(pose));
+      facts.leans!.push(pose.chestTurn[0]);
+      facts.hands!.push(Math.max(pose.arms.L.wrist[1], pose.arms.R.wrist[1]));
+    }
+    const spread = (values: number[]): number => Math.max(...values) - Math.min(...values);
+    const { pressure, straps, leans, hands } = facts as Record<string, number[]>;
+    console.log(
+      `strap ${related(pressure!, straps!).toFixed(2)}, lean ${related(pressure!, leans!).toFixed(2)}`,
+    );
+    expect(related(pressure!, straps!)).toBeLessThan(-0.4);
+    expect(spread(straps!)).toBeGreaterThan(8);
+    expect(related(pressure!, leans!)).toBeGreaterThan(0.4);
+    // The arm that shields the visor goes down in a lull.
+    expect(spread(hands!)).toBeGreaterThan(0.3);
+  });
+
+  it('tips the trunk of whoever walks against it, also when no storm blows', () => {
+    const trunk = (world: BodyWorld): number =>
+      mean(moments(treadOf(person(), world), 60).map((pose) => pose.chestTurn[0]));
+    const against = (gravity: number, density: number, speed: number): number =>
+      trunk({ ...place(gravity, density, speed), windHeading: Math.PI }) - trunk(place(gravity));
+    const degrees = (against(8, 1.2, 9) * 180) / Math.PI;
+    console.log(`a fresh wind tips the trunk by ${degrees.toFixed(1)} degrees`);
+    expect(degrees).toBeGreaterThan(4);
+    expect(degrees).toBeLessThan(12);
+    // The same wind in the air of Mars weighs nothing.
+    expect(Math.abs(against(3.7, 0.015, 9))).toBeLessThan(0.01);
+  });
+
+  it('holds a strap up less where the strap weighs more', () => {
+    const wind = { airDensity: 1.2, windSpeed: 9, windHeading: Math.PI };
+    const hangs = (gravity: number): number =>
+      mean(moments(treadOf(person(), { ...place(gravity), ...wind }), 60).map(droop));
+    expect(hangs(18.2)).toBeGreaterThan(hangs(8) + 8);
   });
 });
 
