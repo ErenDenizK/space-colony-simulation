@@ -49,6 +49,7 @@ function write(place: HTMLElement, said: Said): void {
 }
 
 export class Sheet implements Face {
+  readonly canStepIn = false;
   private readonly visit: Visit;
   private readonly sheet = make('main', { attributes: { id: 'sheet' } });
   /** Whether the sheet lies below the picture, as in sheet.css. */

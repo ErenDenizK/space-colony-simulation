@@ -24,10 +24,11 @@ visit.open();
 /** For tools that drive the page. */
 declare global {
   interface Window {
-    page: { view: ColonyView; moveTo: (day: number) => void; ready: () => boolean };
+    page: { visit: Visit; view: ColonyView; moveTo: (day: number) => void; ready: () => boolean };
   }
 }
 window.page = {
+  visit,
   view: visit.view,
   moveTo: (day) => visit.moveTo(day),
   ready: () => visit.worldReady && !visit.running && visit.view.slide === 0,

@@ -17,6 +17,8 @@ export interface Covered {
 }
 
 export interface Face {
+  /** Whether somebody can do something to a colony here, and not only ask what if. */
+  readonly canStepIn: boolean;
   /** Another planet has been chosen. `words` is what the page says to somebody new there. */
   showPlanet(words: string): void;
   /** What follows from the values of the planet has changed. */

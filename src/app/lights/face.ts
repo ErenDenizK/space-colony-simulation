@@ -53,6 +53,7 @@ function write(place: HTMLElement, said: Said): void {
 }
 
 export class Lights implements Face {
+  readonly canStepIn = true;
   private readonly visit: Visit;
   private readonly root = make('main', { class: 'lights' });
 

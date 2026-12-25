@@ -11,7 +11,12 @@ import {
 } from '../core/colony/questions.ts';
 import { spokenDays } from '../core/colony/colony.ts';
 import type { Report } from '../core/colony/report.ts';
-import { DAYS_PER_YEAR, type ColonyParameters, type ColonyState } from '../core/colony/types.ts';
+import {
+  DAYS_PER_YEAR,
+  type ColonyParameters,
+  type ColonyState,
+  type Experiment,
+} from '../core/colony/types.ts';
 import { readChanges, writeChanges, type Choices } from '../core/changes.ts';
 import { RULES_VERSION } from '../core/colony/engine.ts';
 import { createExperiment, defaultColony } from '../core/experiment.ts';
@@ -82,6 +87,10 @@ export interface Lived {
   state: ColonyState;
   report: Report;
   telling: Telling;
+  /** What the visitor has done to it, the first one first. */
+  deeds: readonly Question[];
+  /** The same colony without the last of these deeds. */
+  before: Lived | null;
 }
 
 /** Another future of the same colony, in which one thing is different from some day on. */
@@ -90,6 +99,8 @@ export interface Other {
   state: ColonyState;
   report: Report;
   telling: Telling;
+  /** The colony in this future, for whoever wants to live on in it. */
+  changed: Lived;
 }
 
 /** A single life that is told instead of the whole story, with the eye at its window. */
@@ -108,6 +119,9 @@ export type OfferName =
   | 'let go'
   | 'new planet'
   | 'what if'
+  | 'live on'
+  | 'see without'
+  | 'take back'
   | 'other luck'
   | 'undo';
 
@@ -164,6 +178,8 @@ export class Visit {
   private sharedQuestion: string | null;
   /** Someone whose life the address asks for, until it is told. */
   private sharedLife: number | null;
+  /** What was done to the colony of the address, until it has been done again. */
+  private sharedDeeds: string[];
 
   day = 0;
   clock = 0.8;
@@ -196,6 +212,9 @@ export class Visit {
   private movingUntil = 0;
   /** Counts the runs, so that a stopped one cannot speak for the next. */
   private runTicket = 0;
+  /** Counts the landings. All lives of one landing share the ground that they stand on. */
+  private landed = 0;
+  private town: { state: ColonyState; landed: number } | null = null;
 
   private worldShown = false;
   private gone: Promise<void> = Promise.resolve();
@@ -223,6 +242,7 @@ export class Visit {
     this.quality = chooseQuality(options);
     this.shared = openShared(options, (source, today) => this.jobs.shared(source, today));
     this.sharedQuestion = options.get('if');
+    this.sharedDeeds = options.get('did')?.split('*') ?? [];
     this.sharedLife = options.has('life') ? Number(options.get('life')) : null;
     // An object has arrived in more detail.
     this.view = new ColonyView(canvas, this.quality, () => this.redraw());
@@ -418,6 +438,11 @@ export class Visit {
       () => this.openQuestions(),
       running,
     );
+    add('live on', other !== null, 'Live on with this', () => this.liveOnWithThis());
+    const deed = run?.deeds.at(-1);
+    const isChanged = deed !== undefined && isWhole && !down;
+    add('see without', isChanged, 'See it without this', () => this.seeWithout(), running);
+    add('take back', isChanged, 'Take it back', () => this.takeBack(), running);
     // Beside another future, there is one thing to do next, and that is to ask again. Whoever has
     // just asked about somebody can follow them, and four actions do not fit on a phone.
     const mayTryAgain = run !== null && isWhole && there === null && !down;
@@ -440,8 +465,14 @@ export class Visit {
   /** The questions that can be asked on the shown day. */
   get questions(): Question[] {
     if (!this.run) return [];
-    const { planet, seed, colony, day } = this;
-    return questionsAt(this.run.state, createExperiment(planet, seed, colony, YEARS), day);
+    return questionsAt(this.run.state, this.experimentWith(this.run.deeds), this.day);
+  }
+
+  /** Everything that it takes to live this colony again, with what the visitor has done to it. */
+  private experimentWith(deeds: readonly Question[]): Experiment {
+    const { planet, seed, colony } = this;
+    const interventions = deeds.map(({ intervention }) => intervention);
+    return { ...createExperiment(planet, seed, colony, YEARS), interventions };
   }
 
   /** The planet and the colony as they are offered before anyone changes something. */
@@ -843,8 +874,25 @@ export class Visit {
   /** Lives the colony again with one thing changed, and shows both futures from `start` on. */
   async ask(question: Question, start = question.day): Promise<void> {
     const lived = this.run;
+    const changed = await this.liveWith(question);
+    if (lived && changed) this.showBoth(lived, changed, question, start);
+  }
+
+  /**
+   * Does something to the colony that is shown. From this day on it lives another life, and that is
+   * now its only one. What was done on later days no longer happens.
+   */
+  async stepIn(question: Question): Promise<void> {
+    const { playing } = this;
+    const changed = await this.liveWith(question);
+    if (changed) this.adopt(changed, question.day, playing);
+  }
+
+  /** Lives the colony that is shown again with one thing changed. Null if nothing came of it. */
+  private async liveWith(question: Question): Promise<Lived | null> {
+    const lived = this.run;
     // Nothing can change what happens to the shared colony.
-    if (!lived || this.running || this.shared) return;
+    if (!lived || this.running || this.shared) return null;
     // The picture must not show a future that nobody can ask about any more.
     if (this.other) this.showAlone(lived, this.day);
     this.dropOther();
@@ -852,39 +900,49 @@ export class Visit {
     this.running = true;
     this.stopYears();
     this.face.showActions();
-    const experiment = createExperiment(this.planet, this.seed, this.colony, YEARS);
+    const deeds = lived.deeds.filter(({ intervention }) => intervention.day <= question.day);
     this.runTicket += 1;
     const ticket = this.runTicket;
     let result: Awaited<ReturnType<Jobs['fork']>> = null;
     try {
-      result = await this.jobs.fork(experiment, question);
+      result = await this.jobs.fork(this.experimentWith(deeds), question);
     } catch (error) {
-      if (ticket === this.runTicket) this.fail('This run broke off. Ask something else.', error);
+      if (ticket === this.runTicket) this.fail('This run broke off. Try something else.', error);
     }
-    if (ticket !== this.runTicket) return;
+    if (ticket !== this.runTicket) return null;
     this.running = false;
     if (!result) {
       this.face.showActions();
-      return;
+      return null;
     }
+    const { planet, colony, seed } = lived;
+    const founding = foundingLine(result.state, planet.parameters, this.facts);
+    const telling = new Telling([result.state], chooseBeats(result.state, founding));
+    const changed = [...deeds, question];
+    return { planet, colony, seed, ...result, telling, deeds: changed, before: lived };
+  }
+
+  /** Shows a colony and what becomes of it with one thing changed, side by side. */
+  private showBoth(lived: Lived, changed: Lived, question: Question, start: number): void {
     // Somebody may have been followed meanwhile, whose life belongs to what was shown before.
     this.dropOther();
     const founding = foundingLine(lived.state, this.planet.parameters, this.facts);
-    const beats = tellBoth(lived.state, result.state, question, founding);
-    const telling = new Telling([lived.state, result.state], beats);
-    this.other = { question, ...result, telling };
-    this.view.setRun(lived.state, result.state);
+    const beats = tellBoth(lived.state, changed.state, question, founding);
+    const telling = new Telling([lived.state, changed.state], beats);
+    this.run = lived;
+    this.other = { question, state: changed.state, report: changed.report, telling, changed };
+    this.view.setRun(lived.state, changed.state);
     this.face.showYears({
       state: lived.state,
       years: YEARS,
       marks: telling.beats,
-      other: { state: result.state, day: question.day },
+      other: { state: changed.state, day: question.day },
     });
-    const answer = new Answer(lived, result, question, YEARS, () =>
+    const answer = new Answer(lived, changed, question, YEARS, () =>
       this.showAlone(lived, this.day),
     );
     this.face.tellBoth(answer.node);
-    this.jobs.tryLucks(experiment, question, LUCKS, (trial) => {
+    this.jobs.tryLucks(this.experimentWith(lived.deeds), question, LUCKS, (trial) => {
       if (this.other?.question === question) answer.add(trial);
     });
     this.borderStart = performance.now();
@@ -894,6 +952,35 @@ export class Visit {
     this.playFrom('rest');
     this.toldSeconds = telling.secondsAt(start);
     this.face.showActions();
+  }
+
+  /** Lets the colony live on in the future that is shown beside it. */
+  private liveOnWithThis(): void {
+    const { other, day, playing } = this;
+    if (other) this.adopt(other.changed, Math.max(day, other.question.day), playing);
+  }
+
+  /** Makes another life of the colony the one that is shown, from a day on. */
+  private adopt(lived: Lived, day: number, playing: boolean): void {
+    // The picture keeps a town that it shows already where it is, beside the other one.
+    if (this.other && this.run) this.view.setRun(this.run.state);
+    this.showAlone(lived, day);
+    if (playing) this.togglePlay();
+    this.face.showActions();
+  }
+
+  /** Shows what would have become of the colony without the last thing that was done to it. */
+  private seeWithout(): void {
+    const { run, day } = this;
+    const deed = run?.deeds.at(-1);
+    if (run?.before && deed) this.showBoth(run.before, run, deed, Math.max(day, deed.day));
+  }
+
+  /** Lets the last thing that was done never have happened. */
+  private takeBack(): void {
+    const { run } = this;
+    const deed = run?.deeds.at(-1);
+    if (run?.before && deed) this.adopt(run.before, Math.min(this.day, deed.day), false);
   }
 
   moveBorder(share: number): void {
@@ -915,6 +1002,7 @@ export class Visit {
     this.face.showEarlierYears(this.earlier.state);
     this.keepLastFrame();
     this.view.clearRun();
+    this.town = null;
     this.stopYears();
     this.host = null;
     this.say(null);
@@ -944,6 +1032,7 @@ export class Visit {
     if (!world || wanted !== this.planet) return;
     if (!arriving) this.keepLastFrame();
     view.setWorld(wanted, world);
+    this.town = null;
     if (arriving)
       this.clock = shared?.clock ?? arrivalClock(wanted.parameters, this.facts, ARRIVAL_SINE);
     view.setMoment(0, this.clock);
@@ -1005,6 +1094,7 @@ export class Visit {
     // The luck belongs to the address only once someone has lived with it.
     set('seed', this.run && String(this.seed));
     set('rules', this.run && String(RULES_VERSION));
+    set('did', this.run && this.run.deeds.map(writeQuestion).join('*'));
     set('if', this.other && writeQuestion(this.other.question));
     set('life', this.followed && String(this.followed.life.person));
     const { parameters } = this.planet;
@@ -1055,12 +1145,16 @@ export class Visit {
     const { state } = result;
     const founding = foundingLine(state, planet.parameters, this.facts);
     const telling = new Telling([state], chooseBeats(state, founding));
-    this.show({ planet, colony, seed, ...result, telling });
+    this.landed += 1;
+    this.show({ planet, colony, seed, ...result, telling, deeds: [], before: null });
     this.face.openPage('story');
+    await this.repeatDeeds();
+    if (!this.run) return;
+    const { state: now } = this.run;
     // Whoever follows a link to two futures sees both, from the landing on.
-    const question = this.sharedQuestion && readQuestion(state, this.sharedQuestion);
+    const question = this.sharedQuestion && readQuestion(now, this.sharedQuestion);
     this.sharedQuestion = null;
-    const person = state.people[this.sharedLife ?? -1];
+    const person = now.people[this.sharedLife ?? -1];
     this.sharedLife = null;
     const asked = options.has('still') || Boolean(question) || person !== undefined;
     this.opening.begin({ world: this.base.id, asked, calm: this.view.calm });
@@ -1071,7 +1165,32 @@ export class Visit {
     this.toldSeconds = 0;
     this.face.showActions();
     if (question) await this.ask(question, this.day);
-    if (person && !question) this.follow(lifeOf(state, person));
+    if (person && !question) this.follow(lifeOf(now, person));
+  }
+
+  /** Does everything again that was done to the colony of the address. */
+  private async repeatDeeds(): Promise<void> {
+    const deeds = this.sharedDeeds;
+    this.sharedDeeds = [];
+    for (const text of deeds) {
+      const question = this.run && readQuestion(this.run.state, text);
+      if (question) await this.stepIn(question);
+    }
+  }
+
+  /**
+   * Builds the town of a colony. Whoever can step in never knows how it goes on, and neither does
+   * its plan. So it keeps room for what may come, and no house moves when somebody steps in.
+   */
+  private build(state: ColonyState): void {
+    const isHere = this.town?.state === state;
+    if (!this.face.canStepIn || isHere) this.view.setRun(state);
+    else {
+      // The same place with another past is another town.
+      if (this.town?.landed !== this.landed) this.view.clearRun();
+      this.view.grow(state);
+    }
+    this.town = { state, landed: this.landed };
   }
 
   /** Puts a colony on the planet, on the line of years, and into the story. */
@@ -1087,7 +1206,7 @@ export class Visit {
       this.face.tell();
       return;
     }
-    this.view.setRun(state);
+    this.build(state);
     this.face.showYears({ state, years: YEARS, marks, earlier: this.earlier?.state });
     this.face.tell(this.earlier?.report);
     this.rememberInAddress();
@@ -1150,7 +1269,7 @@ export class Visit {
       const founding = foundingLine(state, planet.parameters, this.facts);
       const telling = new Telling([state], chooseBeats(state, founding));
       const isKnown = isFirst || this.host !== null;
-      this.show({ planet, colony, seed, ...lived, telling });
+      this.show({ planet, colony, seed, ...lived, telling, deeds: [], before: null });
       this.moveTo(this.lastDay);
       if (isKnown) this.chooseWindow();
       if (isFirst) {
