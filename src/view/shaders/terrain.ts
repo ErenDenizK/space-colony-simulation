@@ -345,6 +345,7 @@ Skin skinOf(vec3 p, vec3 up, vec3 land, float cover, float worn, inout vec3 colo
   float hue = 1.0 - min(color.r, min(color.g, color.b)) / max(max(color.r, max(color.g, color.b)), 1e-4);
   color *= 1.0 + sorted * (1.0 - cover) * mix(vec3(0.56), vec3(0.5, 0.56, 0.72), smoothstep(0.1, 0.5, hue));
   float soaked = 0.0;
+  float pool = 0.0;
   if (wet > 0.0) {
     // Water stands only where it cannot run off: on level ground, and a little longer in a rut or a
     // print. On a slope it leaves dark streaks.
@@ -353,12 +354,15 @@ Skin skinOf(vec3 p, vec3 up, vec3 land, float cover, float worn, inout vec3 colo
     float steep = length(rises);
     float holds = mix(0.035, 0.1, here.y * covered);
     float stands = 1.0 - smoothstep(holds, 2.2 * holds, steep);
-    soaked = lying * stands;
+    pool = lying * stands;
+    soaked = pool;
     if (stands < 1.0) soaked += (1.0 - stands) * 0.5 * covered * runnels(at, rises) * smoothstep(0.0, 0.4, wet);
   }
-  // Around each puddle the ground is darker.
-  color *= 1.0 - 0.38 * smoothstep(0.0, 1.0, soaked);
-  skin.film = smoothstep(0.52, 0.8, soaked);
+  // Around each puddle the ground is wet and dark. A pixel that holds both water and bank shows a
+  // share of each, or the edge of a puddle far away would be a row of steps.
+  color *= 1.0 - 0.55 * smoothstep(0.08, 0.62, soaked);
+  float mixed = clamp(0.5 * fwidth(pool), 0.0, 0.4);
+  skin.film = smoothstep(0.6 - mixed, 0.86 + mixed, pool) * mix(1.0, 0.75, smoothstep(0.02, 0.12, skin.foot));
   float dusted = uFeel.z > 0.0 ? 0.0 : lying * (1.0 - cover);
   color = mix(color, uFrostColor, dusted * 0.85);
   skin.snow = max(skin.snow, dusted);

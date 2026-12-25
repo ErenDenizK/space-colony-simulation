@@ -22,7 +22,7 @@ This record covers the form of the ground, half a meter and more. Record 0023 sa
 - **A stone lies along its slope.** On ground that is too steep for loose rock, none is placed.
 - **What is wider than a hand is a body.** Skin only bends the light, and a stone of a meter that is only skin looks like a lid. Such stones are bodies around the eye, in `src/view/near-stones.ts`. They come from the place, so they lie where they lay when somebody returns.
 - **One form of rock for all.** Boulders, stones around the eye, and the thousands of blocks on the slopes share six forms and one color. Within 120 m of the eye, a finer body takes the place of a block, and its shape and color stay.
-- **Water stands only where it cannot run off:** on level ground, and in ruts and prints. On a slope, it leaves soft, dark streaks.
+- **Water stands in few places.** It needs level ground in a low part of the land, or a rut or a print. On a slope, it leaves soft, dark streaks. Its outline comes from the same few hollows on every map, so a puddle far away is a calm sheen with a dark bank.
 
 ## Consequences
 
@@ -39,3 +39,4 @@ This record covers the form of the ground, half a meter and more. Record 0023 sa
 - **Ways as relief in the coarse mesh.** Steps of 2 m cut them into teeth.
 - **Soil heaped all around a house.** On worlds without air it closed the doors of the living.
 - **Water in thin, winding lines down a slope.** It looked like the grain of wood.
+- **Puddles with fine outlines on every map.** The coarsest map has steps of 42 cm, and a hard limit on finer noise cut its puddles into stairs. White scraps covered 8 to 15% of the ground, and their pattern came again every 71 m.
