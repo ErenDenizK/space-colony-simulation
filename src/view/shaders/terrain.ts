@@ -1,7 +1,9 @@
 /** The ground: quiet open plains, layered rock walls, frost, and water. */
 
 import { AIR, LIGHT } from './air.ts';
+import { COVER } from './cover.ts';
 import { SWELL, WATER } from './sea.ts';
+import { SETTLED } from './settled.ts';
 
 export const TERRAIN_VERTEX = /* glsl */ `
 precision highp float;
@@ -50,6 +52,7 @@ uniform float uStrataHeight;
 uniform sampler2D uWorn;
 uniform vec2 uWornArea; // half width in meters, strength
 uniform float uRipples;
+uniform vec2 uWind; // direction toward which the wind blows, along x and z
 uniform vec3 uGrain; // streaks, pits, nets
 uniform vec4 uSeam; // color of cracks between plates of ice, amount
 
@@ -93,7 +96,6 @@ vec3 groundColor(vec3 p, vec3 planet, float altitude, float level, float walls, 
   return mix(color, uFrostColor, climateAt(planet).r * hold * mix(1.0, 0.86, soft) * (1.0 - warmAt(p)));
 }
 
-const vec2 WIND = vec2(0.36, 0.933);
 
 /** Slow sway along a line, from 0 to 1. */
 float swayAt(float along) {
@@ -156,7 +158,7 @@ float grain(vec2 at, vec3 planet, float bare, inout vec3 n, inout float open, in
   // Streaks lie along the wind, long and thin, and bend around hills.
   if (uGrain.x > 0.0) {
     vec2 bent = at + (wide.rg - 0.5) * 260.0;
-    vec2 along = vec2(dot(bent, WIND), dot(bent, vec2(-WIND.y, WIND.x)));
+    vec2 along = vec2(dot(bent, uWind), dot(bent, vec2(-uWind.y, uWind.x)));
     float long_ = texture(uNoise, vec3(along.x / 2600.0, along.y / 430.0, 0.37)).r;
     float thin = texture(uNoise, vec3(along.x / 1100.0, along.y / 120.0, 0.71)).g;
     float streak = smoothstep(0.35, 0.95, long_) * 0.6 + smoothstep(0.4, 1.0, thin * (0.6 + 0.5 * long_)) * 0.7;
@@ -197,11 +199,11 @@ void ripple(vec3 p, vec3 planet, float away, float worn, inout vec3 n, inout flo
   vec2 at = p.xz;
   vec4 wide = texture(uNoise, planet / 310.0);
   vec4 bend = texture(uNoise, planet / 95.0);
-  float phase = dot(at, WIND) * 2.0 + (wide.r - 0.5) * 34.0 + (bend.a - 0.5) * 7.0;
+  float phase = dot(at, uWind) * 2.0 + (wide.r - 0.5) * 34.0 + (bend.a - 0.5) * 7.0;
   float patches = smoothstep(0.3, 0.75, wide.g) * uRipples;
   float fine = 1.0 - smoothstep(0.14, 0.6, fwidth(phase));
   float crest = sin(phase);
-  vec3 slope = vec3(WIND.x, 0.0, WIND.y) * cos(phase + 0.35 * crest);
+  vec3 slope = vec3(uWind.x, 0.0, uWind.y) * cos(phase + 0.35 * crest);
   n = normalize(n - slope * 0.13 * patches * fine * close + vec3(bend.r - 0.5, 0.0, bend.g - 0.5) * 0.12 * close);
   open *= 1.0 - 0.07 * close * fine * patches * (0.5 - 0.5 * crest);
 }
@@ -264,6 +266,8 @@ precision highp sampler2DShadow;
 ${AIR}
 ${LIGHT}
 ${GROUND}
+${COVER}
+${SETTLED}
 uniform vec3 uSeaColor;
 uniform vec3 uIceColor;
 #ifdef SEA
@@ -388,7 +392,7 @@ void main() {
 
   vec3 color;
   float walls = 0.0;
-  float gloss = 0.0;
+  Cover cover = Cover(1.0, 0.0, 0.0, 0.0);
   if (uCloudWorld > 0.5) {
     // Winds draw the clouds out into belts. Their borders wave and curl.
     float along = normalize(planet).y;
@@ -414,14 +418,15 @@ void main() {
     bare *= smoothstep(0.0, 4.0, sea);
 #endif
     color = coveredGround(vPosition, planet, altitude, level, walls, bare, vGround.b, vGround.g, worn, n, open);
+    cover = Cover(mix(1.0, -1.0, walls), walls, 0.0, worn);
+    settle(vPosition, cover);
   }
 
 #ifdef SEA
-  // A dark, damp shore, darkest where the last wave has been.
-  float damp = mix(2.0, 9.0, smoothstep(1500.0, 7000.0, away));
+  wash(sea, shore, away, cover);
   float soaked = shore.soaked * (1.0 - wet) * (1.0 - ice);
   vec3 dry = color;
-  color *= mix(1.0, 0.72, smoothstep(damp, 0.0, sea) * (1.0 - ice)) * mix(1.0, 0.7, soaked);
+  color *= mix(1.0, 0.72, cover.damp * (1.0 - ice)) * mix(1.0, 0.7, soaked);
   if (ice > 0.0) {
     // Sea ice breaks into plates. Dark water shows where they part, wide in some places, closed in others.
     vec4 drifted = texture(uNoise, planet / 3300.0);

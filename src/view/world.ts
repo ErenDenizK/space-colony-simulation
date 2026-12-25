@@ -11,6 +11,7 @@ import { buildTerrainMesh, type TerrainMeshData } from './terrain-mesh.ts';
 import { seaCauses, type SeaCauses } from './sea.ts';
 import { chooseSite, type Site } from './site.ts';
 import { giantBearing } from './sky.ts';
+import { surfaceOf, type Surface } from './surface.ts';
 import { Terrain, directionFromSite, frameAt, type SiteFrame, type Vector } from './terrain.ts';
 
 /** Heights above the sea are stored as h / (1 + |h| / range). See `seaAt` in the shaders. */
@@ -28,6 +29,8 @@ export interface WorldData {
   mesh: TerrainMeshData;
   /** Null for a clear sky. */
   clouds: CloudMap | null;
+  /** What the ground is made of, and what keeps changing it. */
+  surface: Surface;
   /** What moves the sea, or null without one. */
   sea: SeaCauses | null;
   /** Distance from the planet's center to the still sea. */
@@ -57,6 +60,7 @@ export function buildWorld(planet: Planet, segments: number): WorldData {
   );
   const frame = prepareSite(terrain, up);
   const air = buildAirTables(look);
+  const surface = surfaceOf(planet, facts, { front, against });
   return {
     look,
     air,
@@ -64,10 +68,11 @@ export function buildWorld(planet: Planet, segments: number): WorldData {
     frame,
     mesh: buildTerrainMesh(terrain, frame, segments),
     clouds: buildCloudMap(look, planet.parameters, frame),
+    surface,
     sea: seaCauses(
       look.sea,
       facts,
-      front + Math.PI,
+      surface.wind,
       (openWater(terrain, frame, front) * facts.radiusKilometers * 1000) / look.radius,
     ),
     seaRadius: look.radius + terrain.seaLevel,
