@@ -15,6 +15,20 @@ uniform vec4 uWindFeel; // how often wind lifts grains, meters between ripples, 
 uniform vec2 uWind; // direction toward which the wind blows, along x and z
 `;
 
+/** The outline of a boot, for everything that draws prints. */
+const SOLE = /* glsl */ `
+/** Distance to the edge of a sole of 30 cm, in meters, below 0 inside. Its outer side is at +x. */
+float sole(vec2 p) {
+  // A wide front, a narrower heel, and a waist that leans inward.
+  vec2 front = p - vec2(-0.006, 0.052);
+  vec2 heel = p - vec2(0.004, -0.09);
+  float a = length(front * vec2(1.0, 0.72)) - 0.058;
+  float b = length(heel * vec2(1.0, 0.92)) - 0.045;
+  float w = clamp(0.5 + 0.5 * (b - a) / 0.09, 0.0, 1.0);
+  return mix(b, a, w) - 0.08 * w * (1.0 - w);
+}
+`;
+
 export const FLOOR_VERTEX = /* glsl */ `
 precision highp float;
 uniform vec3 uTile; // middle of the map in x and z, half its width
@@ -144,6 +158,47 @@ float craters(vec2 at, float cell, float share) {
   return sum;
 }
 
+${SOLE}
+/**
+ * Ground on which many have walked: soles over soles, in every direction, until no print is whole
+ * any more. Each foot came at another time, so where only few go, only a few of them are there.
+ * Returns how deep the last foot went, from 0 to about -1, and the share of the ground that feet
+ * have reached.
+ */
+vec2 churned(vec2 at, float much) {
+  float keep = shows(0.3);
+  vec2 all = vec2(-0.5 * much, much);
+  if (keep <= 0.0) return all;
+  // Dry sand runs back in from all sides, and what sticks together keeps its edges.
+  float soft = max(mix(0.045, 0.024, uSnowFeel.z), 0.8 * uTexel);
+  vec4 lumps = cut(at, 1.9);
+  vec2 sum = vec2(0.0);
+  for (int layer = 0; layer < 4; layer++) {
+    float cell = 0.24 + 0.03 * float(layer);
+    float turn = 0.6 + 1.9 * float(layer);
+    vec2 q = vec2(cos(turn) * at.x + sin(turn) * at.y, cos(turn) * at.y - sin(turn) * at.x) / cell;
+    vec2 home = floor(q);
+    for (int y = -1; y <= 1; y++)
+      for (int x = -1; x <= 1; x++) {
+        vec2 one = home + vec2(x, y);
+        vec3 h = hash3(one + 53.0 * float(layer + 1));
+        vec3 luck = fract(h * vec3(17.3, 9.1, 23.7));
+        float there = smoothstep(0.0, 0.1, much - 0.9 * fract(h.y * 43.7));
+        if (there <= 0.0) continue;
+        vec2 to = (q - one - 0.1 - 0.8 * h.xy) * cell;
+        float angle = h.z * 6.28;
+        vec2 own = vec2(cos(angle) * to.x + sin(angle) * to.y, cos(angle) * to.y - sin(angle) * to.x);
+        float d = sole(vec2(luck.z > 0.5 ? own.x : -own.x, own.y)) + (lumps.r - 0.5) * 0.04;
+        float inside = there * (1.0 - smoothstep(-soft, soft, d));
+        // No foot comes down level.
+        float deep = -0.15 - 0.85 * luck.x + 3.5 * own.y * (luck.y - 0.5) + 5.0 * own.x * (luck.z - 0.5);
+        sum += vec2(min(deep, sum.x + 0.25) - sum.x, 1.0 - sum.y) * inside * vec2(0.85, 1.0);
+      }
+  }
+  sum.x += (lumps.g - 0.5) * 0.7 * sum.y;
+  return mix(all, sum, keep);
+}
+
 /** Old hard snow, cut by the wind into tongues with steps along their sides. */
 float carved(vec2 at) {
   vec2 way = withWind(at + (cut(at, 23.0).rg - 0.5) * 2.4);
@@ -212,8 +267,15 @@ void main() {
   float stone = clamp(rock.y * field + more.y * mix(0.3, 1.0, field), 0.0, 1.0) * clear;
   stone *= smoothstep(-0.01, 0.012, height);
 
-  // Many feet press the ground flat. The lane that they dig belongs to its shape.
-  height = mix(height, height * 0.35, worn);
+  // Many feet wipe out whatever lay there and leave their own. The lane that they dig belongs to
+  // its shape. In the middle, where most go, even the edges of prints are ground down.
+  if (worn > 0.0) {
+    float boot = min(max(uSnowFeel.y, 0.002) + 0.012 * smoothstep(0.001, 0.008, uSnowFeel.y), 0.06);
+    vec2 tread = churned(vAt, worn);
+    float ground = smoothstep(0.8, 1.0, worn);
+    height = mix(height, height * 0.16, max(tread.y, 0.6 * worn)) + boot * tread.x * mix(1.0, 0.6, ground);
+    worn = mix(tread.y * mix(0.75, 1.0, clamp(-1.4 * tread.x, 0.0, 1.0)), 0.95, 0.6 * ground);
+  }
 
   // Water stands where the ground is low. A trace of snow lies there too, out of the wind.
   float lying = 0.0;
@@ -249,20 +311,23 @@ void main() {
 export const PRINT_VERTEX = /* glsl */ `
 precision highp float;
 uniform vec3 uTile;
+uniform vec2 uWind;
 in vec2 corner;
 in vec4 spot; // x, z, heading, half its length
-in vec4 press; // 1 or -1 for a right or left boot, 0 for a wheel; depth; age; place along the track
+in vec4 press; // 1 or more for a left boot, -1 or less for a right one, 0 for a wheel; depth; age; place along the track
 out vec2 vOn;
 flat out vec4 vPress;
 flat out float vHalf;
+flat out vec2 vFrom; // where the wind comes from, in the space of the print
 void main() {
-  float reach = press.x == 0.0 ? 1.3 : 1.7;
+  float reach = press.x == 0.0 ? 1.3 : 1.8;
   vec2 p = corner * spot.w * reach;
   float s = sin(spot.z);
   float c = cos(spot.z);
   vOn = p;
   vPress = press;
   vHalf = spot.w;
+  vFrom = -vec2(c * uWind.x - s * uWind.y, s * uWind.x + c * uWind.y);
   vec2 world = spot.xy + vec2(c * p.x + s * p.y, -s * p.x + c * p.y);
   gl_Position = vec4((world - uTile.xy) / uTile.z, 0.0, 1.0);
 }
@@ -275,8 +340,10 @@ ${FEEL}
 in vec2 vOn;
 flat in vec4 vPress;
 flat in float vHalf;
+flat in vec2 vFrom;
 layout(location = 0) out vec4 outColor;
 
+${SOLE}
 void main() {
   bool wheel = vPress.x == 0.0;
   float depth = vPress.y;
@@ -284,36 +351,57 @@ void main() {
   float hold = uSnowFeel.z;
   float d; // distance to the edge in meters, negative inside
   float tread;
+  float lean = 0.0; // how much deeper it is here than in the middle, as a share
   float seed = fract(vPress.w * 7.31);
   vec2 rag = texture(uNoise, vec3(vOn * 2.4, seed)).rg - 0.5;
-  vec2 p = vOn + rag * mix(0.05, 0.012, hold) * (1.0 + 2.0 * min(depth, 0.2) / 0.1);
+  vec2 p = vOn + rag * mix(0.05, 0.016, hold) * (1.0 + 2.0 * min(depth, 0.2) / 0.1);
   if (wheel) {
     d = abs(p.x) - 0.17;
     float along = vPress.w + p.y;
     // Cleats in the shape of an arrow.
     tread = smoothstep(0.35, 0.65, abs(fract((along + abs(p.x) * 0.9) / 0.19) - 0.5) * 2.0) * smoothstep(1.6, 3.2, 0.19 / uTexel);
   } else {
-    p.x *= vPress.x;
-    // A wide front, a narrower heel, and a waist that leans inward.
-    vec2 front = p - vec2(0.006, 0.055);
-    vec2 heel = p - vec2(-0.004, -0.095);
-    float a = length(front * vec2(1.0, 0.72)) - 0.063;
-    float b = length(heel * vec2(1.0, 0.95)) - 0.05;
-    float w = clamp(0.5 + 0.5 * (b - a) / 0.09, 0.0, 1.0);
-    d = mix(b, a, w) - 0.09 * w * (1.0 - w);
-    tread = smoothstep(0.3, 0.7, abs(fract(p.y / 0.048) - 0.5) * 2.0) * smoothstep(1.8, 3.0, 0.048 / uTexel);
+    float size = vHalf / 0.15;
+    p /= size;
+    p.x *= sign(vPress.x);
+    float slur = abs(vPress.x) - 1.0;
+    d = sole(p);
+    if (slur > 0.0) {
+      // The foot turned on its ball while it was down, and swept the ground aside with its heel.
+      vec2 ball = vec2(-0.006, 0.052);
+      for (int i = 1; i <= 3; i++) {
+        float turn = slur * 0.42 * float(i) * (seed > 0.5 ? 1.0 : -0.8);
+        vec2 q = p - ball;
+        d = min(d, sole(ball + vec2(cos(turn) * q.x - sin(turn) * q.y, sin(turn) * q.x + cos(turn) * q.y)) + 0.004 * float(i));
+      }
+    }
+    d *= size;
+    // The heel comes down hard, the waist hardly touches, and the toes push off. No two feet press alike.
+    float heel = smoothstep(-0.02, -0.09, p.y);
+    float toe = smoothstep(0.03, 0.12, p.y);
+    float shallow = 1.0 - smoothstep(0.015, 0.05, depth);
+    lean = mix(-0.15, 0.25, fract(seed * 5.3)) * heel + mix(-0.1, 0.4, fract(seed * 3.7)) * toe
+      - 0.5 * shallow * (1.0 - heel) * smoothstep(0.03, -0.01, p.y)
+      + (fract(seed * 11.9) - 0.5) * p.x * 7.0;
+    // What the toes pushed back lies in a small heap behind them.
+    lean -= 0.45 * exp(-pow((p.y - 0.035) / 0.022, 2.0)) * fract(seed * 7.1) * (1.0 - shallow);
+    tread = smoothstep(0.3, 0.7, abs(fract(p.y / 0.048) - 0.5) * 2.0) * smoothstep(1.8, 3.0, 0.048 / uTexel) * (1.0 - min(slur, 1.0));
   }
-  float soft = max(uTexel * 0.9, mix(0.05, 0.007, hold * (1.0 - age)) + min(depth, 0.25) * 0.12);
+  // Dry sand runs in from the sides at once. Time does the same to everything else.
+  float soft = max(uTexel * 0.9, mix(0.045, 0.007, hold * (1.0 - age)) + min(depth, 0.25) * 0.12);
   float inside = 1.0 - smoothstep(-soft, soft * 0.6, d);
   float fades = wheel ? 1.0 - smoothstep(0.8, 1.25, abs(vOn.y) / vHalf) : 1.0;
-  float stay = 1.0 - 0.8 * age;
-  // Grains that were pushed aside stand around it.
-  float rim = exp(-pow(max(d, 0.0) / (0.02 + depth * 0.35), 2.0)) * (1.0 - inside) * (0.3 + 0.7 * uFeel.x);
-  float share = inside * fades * mix(1.0, stay, 0.5);
-  float floor_ = -depth * stay * (1.0 - 0.22 * tread * hold);
+  float stay = 1.0 - age;
+  // Wind drops what it carries where the edge shelters the ground, so that side fills up first.
+  float filled = uWindFeel.w * smoothstep(0.25, 0.8, uWindFeel.x) * smoothstep(0.1, 0.6, age) * smoothstep(-0.05, 0.11, dot(vOn, vFrom));
+  // Grains that were pushed aside stand around it, more of them on one side.
+  float rim = exp(-pow(max(d, 0.0) / (0.016 + depth * 0.4), 2.0)) * (1.0 - inside) * (0.35 + 0.65 * uFeel.x);
+  rim *= wheel ? 1.0 : 1.0 + 1.1 * dot(normalize(vOn + 1e-4), vec2(cos(seed * 40.0), sin(seed * 40.0)));
+  float share = inside * fades * smoothstep(0.0, 0.3, stay);
+  float floor_ = -depth * stay * max(1.0 + lean, 0.15) * (1.0 - 0.22 * tread * hold) * (1.0 - 0.75 * filled);
   // Where it is wet, water seeps into the deepest prints.
   float seep = uFeel.z * smoothstep(0.35, 0.75, uFeel.z + (seed - 0.5) * 0.5) * 0.9;
-  outColor = vec4(floor_ * share + rim * depth * 0.3 * stay * fades * (0.7 + rag.x), (0.35 + 0.65 * stay) * share, seep * share, share);
+  outColor = vec4(floor_ * share + rim * depth * 0.42 * stay * fades * (0.7 + rag.x), (0.3 + 0.6 * stay) * (1.0 - 0.6 * filled) * share, seep * share, share);
 }
 `;
 

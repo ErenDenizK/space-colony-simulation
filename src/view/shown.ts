@@ -30,10 +30,10 @@ import {
 import { heapAt, heapGrowth, standOn, stonesOn, type Stand } from './lookout.ts';
 import { Flotilla } from './flotilla.ts';
 import { MarkRecord } from './marks.ts';
-import { NeglectRecord, neglectAfter, packAge, packNeglect, type Beds } from './neglect.ts';
+import { NeglectRecord, packAge, packNeglect, type Beds } from './neglect.ts';
 import { objectModel } from './objects/catalog.ts';
 import { meshesArrived } from './objects/library.ts';
-import { MAX_LAMPS } from './objects/model.ts';
+import { MAX_LAMPS, type ObjectModel } from './objects/model.ts';
 import { figureOf, RESIDENTS } from './objects/people.ts';
 import { rotorOf, turned, type Rotor } from './rotors.ts';
 import {
@@ -55,10 +55,12 @@ import {
   SETTLES_FROM,
   settlingOf,
   stoneInWind,
+  tracesAfter,
   treadOf,
   type Pad,
 } from './settling.ts';
 import { shipHeightOn, touchdownsOf } from './pad.ts';
+import type { OpenGround } from './sills.ts';
 import { SignRecord, outdoorsOn } from './signs.ts';
 import { directionFromSite, type Terrain } from './terrain.ts';
 import type { TargetWindow, Town } from './town.ts';
@@ -69,6 +71,7 @@ import { WarmthRecord } from './warmth.ts';
 import { drawnGround } from './drawn-ground.ts';
 import { NearStones } from './near-stones.ts';
 import { FARTHEST_BLOCK } from './scree.ts';
+import { isExact } from './contact.ts';
 import { Places } from './places.ts';
 import { stretchesOf, waysOf } from './ways.ts';
 import { assignWindows, atWork, statusAt, windowLights, type Stay } from './windows.ts';
@@ -250,12 +253,17 @@ export class ShownColony {
   private lights: Float32Array = new Float32Array(0);
   private shownKey = '';
   private readonly slopes = new Map<Placement, readonly [number, number]>();
+  /** Height of the open ground as its mesh has it, which rounds small humps off. */
+  private openGround: OpenGround = (x, z) => groundAt(this.place.world, this.place.terrain, x, z);
   private pads: readonly Pad[] = [];
   /** Null where no ground is. */
   private readonly nearStones: NearStones | null = null;
   private settledKey = '';
   /** How many meshes had arrived when the foot of something was only a guess, or null. */
   private guessedAt: number | null = null;
+  /** Whether the foot of something is only a guess, and models that are not known exactly yet. */
+  private isGuessed = false;
+  private vague: readonly ObjectModel[] = [];
   private day = 0;
   private clock = 0.8;
   private lastStand: Stand | null | undefined;
@@ -331,6 +339,7 @@ export class ShownColony {
     );
     if (firm) {
       const drawn = drawnGround(world.mesh, FARTHEST_BLOCK);
+      this.openGround = drawn;
       for (const block of this.plan.placements)
         if (block.kind === 'boulder' && Math.hypot(block.x, block.z) > EXACT_WITHIN)
           block.y += drawn(block.x, block.z) - groundAt(world, terrain, block.x, block.z);
@@ -680,13 +689,17 @@ export class ShownColony {
       },
       footing,
       this.traces?.on(day),
+      this.openGround,
     );
-    const gone = neglectAfter((day - neglect.endedDay) / DAYS_PER_YEAR);
-    const { depth, rim } = treadOf(footing);
-    const tread = new Vector4(depth, rim, 1 - gone, driftAfter(Infinity, footing));
-    this.town.setSettling(settling, rainOf(footing), tread, bankOf(footing));
+    const { way } = tracesAfter((day - neglect.endedDay) / DAYS_PER_YEAR, footing);
+    const treading = treadOf(footing);
+    const { depth, rim } = treading;
+    const tread = new Vector4(depth, rim, way, driftAfter(Infinity, footing));
+    this.town.setSettling(settling, rainOf(footing), tread, bankOf(footing), treading);
     this.pads = settling.pads;
-    this.guessedAt = settling.isRough ? meshesArrived() : null;
+    this.vague = settling.vague;
+    this.guessedAt = settling.isRough || this.vague.length > 0 ? meshesArrived() : null;
+    this.isGuessed = settling.isRough;
   }
 
   /** How steeply the open ground rises below a thing along x and z. */
@@ -709,6 +722,9 @@ export class ShownColony {
   /** Looks again at what stands here once more of its meshes have arrived. */
   refine(): void {
     if (this.guessedAt === null || this.guessedAt === meshesArrived()) return;
+    this.guessedAt = meshesArrived();
+    // What is far away never needs a finer mesh, so only an arrival that says more counts.
+    if (!this.isGuessed && !this.vague.some(isExact)) return;
     this.settledKey = '';
     this.settleGround();
   }
@@ -753,6 +769,14 @@ export class ShownColony {
 
   private readonly ground = (x: number, z: number): number =>
     groundAt(this.place.world, this.place.terrain, x, z) + padLift(this.pads, x, z);
+
+  /**
+   * Where a live body stands before anything has changed the ground. The shader adds all that has,
+   * also the leveled ground around a building, which would count twice otherwise.
+   */
+  private openAt({ x, y, z }: { x: number; y: number; z: number }): number {
+    return y - padLift(this.pads, x, z);
+  }
 
   /** What people walk on: the ground, or the decks of a town at sea. */
   private readonly floor = (x: number, z: number): number =>
@@ -810,14 +834,15 @@ export class ShownColony {
       this.walkers.pose(this.outside, this.eye, walked, this.floor, anew && this.isExact);
     const moving = this.outside.map((one, row): Placement => {
       const motion = moves?.get(row);
-      return motion ? { ...one, motion } : one;
+      return motion ? { ...one, y: this.openAt(one), motion } : one;
     });
     const ship = this.ship();
     if (ship) moving.push(ship);
     this.walkers.rehearseAnew();
     for (const { walks, ...thing } of this.beside) {
       const body = walks && this.walkers.rehearse(thing, walks, walked, this.floor);
-      moving.push({ ...thing, ...body, y: this.floor(thing.x, thing.z) });
+      const y = this.floor(thing.x, thing.z);
+      moving.push({ ...thing, ...body, y: body ? this.openAt({ ...thing, y }) : y });
     }
     this.seated = [];
     const { heap } = this;
