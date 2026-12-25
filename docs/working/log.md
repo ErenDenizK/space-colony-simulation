@@ -6,6 +6,7 @@ An entry is a few lines: what happened, why, and what it cost or saved. Name the
 
 ## 2026-12-25: Batch 2, depth
 
+- **Early trials said that friends save colonies, and more seeds took it back.** In the first 175 pairs of runs, seven colonies lived only with friends and one only without. With other seeds it was two against two. Pairs with the same luck still drift apart by chance after decades, so a handful of flips is no effect ([decision 0020](../decisions/0020-friends-and-grief.md)).
 - **Two thirds of all triangles were drawn for shadows that nobody saw.** Beside a window in a town of 400 buildings, one frame cost 26 million triangles, because low light throws long shadows and every house within their reach was drawn into the finest map. Now a map draws only what stands in its own column of light: 9 million, and the pictures are the same to the pixel. We found it by counting per pass, not by guessing from the total.
 - **Worktrees that shared one cache destroyed each other's work.** `tools/objects/make.ts` deletes results that it does not name, so the tool of an older branch threw out what the main branch had just made, about an hour of computing. Each worktree now has its own `node_modules` folder with links, and its own `.cache` inside.
 - **A machine that restarts takes the helpers with it, but not their files.** Worktrees and transcripts survived, and every helper went on from its last message. One workflow was reported as resuming by itself and never did; the times of its files showed it after 25 minutes.

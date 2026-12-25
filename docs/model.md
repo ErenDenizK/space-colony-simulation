@@ -18,7 +18,7 @@ Every rule carries one of the four labels that the project uses:
 ## How a run works
 
 - An experiment is a planet, a colony, a seed, a duration, and dated interventions. `foundColony` in `src/core/colony/engine.ts` lands the first ship.
-- Time advances in steps of ten Earth days. In each step, the 21 systems listed in `SYSTEMS` run in a fixed order: interventions, environment, supply, labor, power, farm, life support, lift, industry, maintenance, nitrogen, fire, construction, planner, health, population, society, council, rules, retreat, chronicle.
+- Time advances in steps of ten Earth days. In each step, the 22 systems listed in `SYSTEMS` run in a fixed order: interventions, environment, supply, labor, power, farm, life support, lift, industry, maintenance, nitrogen, fire, construction, planner, health, population, ties, society, council, rules, retreat, chronicle.
 - Every event records at least one cause: an earlier event or a plain fact. The final report follows these causes back to a root.
 - Stocks change only through `move`, which books each kilogram under a reason. The books always balance, but they are not a closed mass balance. Harvested food, for example, appears without using up carbon or an equal mass of water, and buildings that are taken apart can return more electronics than simple controls had used.
 - Random numbers are looked up by seed, planet, purpose, step, and entity. A changed decision therefore doesn't reshuffle unrelated luck, and one seed gives each planet its own people. Editing a parameter keeps the planet's name in the key, so the people stay the same. The core uses its own `sin`, `exp`, and `log`, so that every browser can give the same result.
@@ -190,9 +190,13 @@ The first ship is part of `foundColony`. Its stores aim at 640 days of food, 130
 | Cold and heat, `life-support.ts` | Below 80% of life-support power, people share a few warm rooms and slowly weaken. Below 45%, they start to die. A mild climate softens both | Invented |
 | Birth, `population.ts` | Partnered women from 20 to 43; more with ambition, morale, and room; less with hunger. Weak gravity, strong gravity, and radiation make pregnancies fail: 78% end well on Mars, 88% on the starless planet | Invented. Nobody knows the effect of weak gravity. The radiation is the 24% that reaches people behind their walls |
 | Homes, `homes.ts` | Five beds a house, eight at worst. Partners and their children under 18 move as one household. People move to marry, to take an empty house from 21, out of a crowded one, or out of one that is gone or has been broken for 60 days, and go back when it works. A grown child without a house of its own gets a parent's | Invented |
+| Friends, `ties.ts` | Everybody has room for one to five friends for life, on top of the family. They come from the same ship, the same house, the same work, childhood, or the one who taught the trade. Whoever has room finds one with a chance of 20% a quarter | Measured that people have [about five close ones][layers], and that adults in Honduran villages name [about 4.3 ties and 0.67 bad ones][villages]; that is our division of the totals. The chances are invented |
+| Grief, `ties.ts` | A death takes 2.2 from the morale of all others together. A partner carries up to 0.55 of it, a child, parent, sibling, or friend 0.1 to 0.5, and everybody shares the rest. Somebody who goes home is missed half as much, by those who were close only. It fades to a third in 420 days | Measured that a friend's death is felt for [at least four years][friend]; the numbers are invented |
+| Death after a loss, `ties.ts` | Natural death is 41% more likely for half a year after a partner's death, and 14% more after that. Whoever has nobody dies half as often again | Measured: [widows and widowers][widows], and [people with few ties][ties]. The second is a ratio of odds over many kinds of ties, used here as a ratio of risks |
+| Quarrels, `ties.ts` | After one death in four, the closest blames somebody, if there is anybody to blame: a workmate, a medic, an engineer, the leader, or whoever let a rule go. They stop speaking. Friends of both may take a side. It ends with 1.2% a quarter, or with one half at a grave where both stand. It costs no work and causes no accident | Invented |
 | Morale, `society.ts` | Rests near 0.68, lowered by shortages, grief, rationing, darkness, isolation, and by empty streets: 0.2 times the square of the share of people lost since the best of the last 20 years. Raised by family | Invented |
 | Strikes, `society.ts` | From 30 people when morale is at most 0.36; half the work stops for 20 to 60 days. Then the next council gets 900 days | Invented |
-| Leaving, `society.ts` | If a ship is due, a vote can pass when morale is below 0.26; below 0.5 once half of the people are gone; or below 0.52 in a town of fewer than 150 whose spares have been short for 400 days. If the ship brings those spares, people vote again and may stay | Invented |
+| Leaving, `society.ts` | If a ship is due, a vote can pass when more than half of the grown-ups have a morale below 0.26; below 0.5 once half of the people are gone; or below 0.52 in a town of fewer than 150 whose spares have been short for 400 days. If the ship brings those spares, people vote again and may stay. Without a vote, up to 12 people take each ship. A family thinks of it when the lowest morale in it is below 0.38. That line moves by up to 0.1, up when their close ones go or have gone within four years, down when they stay | Invented. That people follow others who leave is measured among [Swedish emigrants][emigrants], without a number that fits here |
 | Knowledge, `society.ts` | One number from 0 to 1. Experts and schools raise it toward what they can hold between them: 0.35 + 0.65 × (1 − exp(−experts / 24)). Above that, it fades by up to 4.5% a year of the difference | Theoretical. That small, cut-off groups lose crafts is an [idea from anthropology][tasmania] that others [dispute][vaesen]; the numbers are invented. Knowledge improves harvests, power, work, and repairs |
 | Caution, `society.ts` | Disasters raise it; quiet years pull it back toward three quarters of the council's wish over about 11 years | Invented |
 | Rules, `rules.ts` | See [below](#rules-that-blows-leave-behind) | Invented |
@@ -260,6 +264,7 @@ We checked each item against the code.
 - **The planet doesn't answer.** A colony can't change the air, water, or climate. The weather is storms, a slow dust drift, and a slow temperature drift. There is no rain, snow, changing wind, volcano, or moon.
 - **One settlement, in one place.** It never moves, splits, or meets another. Quarters that shut their gates and leave were built and [taken out again](decisions/0013-no-quarters-that-split.md). There are no trips, vehicles, trade, or migration between worlds. Ships are deliveries.
 - **Air outside is all or nothing.** A planet either has air that people can breathe or it does not; nothing lies between. Carbon dioxide buildup is missing, and so are fires in ordinary air. All rooms share one mix. The weight of nitrogen doesn't pull on a floating site, and nobody bakes nitrogen out of rock.
+- **Friends and grudges end no colony.** They decide who mourns, who goes home, and who stays. They don't slow work or repairs: that was [tried and left out](decisions/0020-friends-and-grief.md). Nobody becomes a friend by character, and nobody quarrels over anything but a death.
 - **Disease isn't an epidemic model.** During an outbreak, everyone has the same chance in each step. Nobody infects anyone, and nobody becomes immune.
 - **No genetics.** Parents, children, and siblings don't become couples, but inbreeding has no cost. This hides a known limit on small populations.
 - **Hardly any politics.** Elections change two numbers, caution and ambition, and a council can drop a rule. There are no parties, laws, money, crime, or war in the colony. A war at home is only a reason for fewer ships.
@@ -276,7 +281,7 @@ We checked each item against the code.
 2. **Change it.** Name the source in a comment, or say that the number is invented. Use the functions in `src/core/math.ts`; a lint rule bans the engine's own. Change stocks with `move`, and give every event a cause.
 3. **Test it.** Run `npm test`. Add the case that showed the problem to `rules.test.ts`.
 4. **Compare many runs** before and after, with the same seeds.
-5. **Update this document.** Raise `RULES_VERSION` in `engine.ts`, now 12, if old experiments no longer replay.
+5. **Update this document.** Raise `RULES_VERSION` in `engine.ts`, now 13, if old experiments no longer replay.
 
 | Test in `test/core` | What it guards |
 |---|---|
@@ -286,6 +291,7 @@ We checked each item against the code.
 | `rules.test.ts` | Rules that once went wrong, launch windows, elections, retreat, and different people on each planet |
 | `blows.test.ts` | Rules after blows: who makes them, what they cost and save, and when they are forgotten |
 | `homes.test.ts` | Who moves, who inherits a house, and who waits for one |
+| `ties.test.ts` | Whom a death falls on, who is left alone, who goes along on a ship, and that ties hold in both directions on every past day |
 | `partners.test.ts` | That a partnership stays on record after a death |
 | `report.test.ts` | The words of the trail: waves, long shortages, deaths before a ship, power behind dust |
 | `changes.test.ts` | Changes to a planet in a link |
@@ -352,3 +358,9 @@ The table shows, for each planet, how many colonies survive, their size, their c
 [jamestown]: https://en.wikipedia.org/wiki/Starving_Time
 [tasmania]: https://henrich.fas.harvard.edu/resource/pdf-69
 [vaesen]: https://pmc.ncbi.nlm.nih.gov/articles/PMC3404092
+[layers]: https://pmc.ncbi.nlm.nih.gov/articles/PMC11918532/
+[villages]: https://www.ncbi.nlm.nih.gov/pmc/articles/PMC7340493/
+[friend]: https://pmc.ncbi.nlm.nih.gov/articles/PMC6448887
+[widows]: https://www.ncbi.nlm.nih.gov/pmc/articles/PMC3157386/
+[ties]: https://pmc.ncbi.nlm.nih.gov/articles/PMC2910600
+[emigrants]: https://ideas.repec.org/a/taf/rpstxx/v74y2020i1p103-118.html
