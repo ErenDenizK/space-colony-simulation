@@ -81,6 +81,8 @@ export class ShownColony {
   /** Days on which a ship came down. */
   private readonly landings: number[];
   private walks: Walk[] = [];
+  /** Things that a tool looks at. They stand on the ground. */
+  beside: readonly Omit<Placement, 'y'>[] = [];
   private rotors: Rotor[] = [];
   /** Who comes to the bench on the heap in these evenings. */
   private sitters: number[] = [];
@@ -346,6 +348,7 @@ export class ShownColony {
       shadows,
     );
     const moving: Placement[] = trafficAt(this.walks, walked).filter(({ inside }) => !inside);
+    for (const thing of this.beside) moving.push({ ...thing, y: this.ground(thing.x, thing.z) });
     const { heap } = this;
     if (lookout && heap > 0.05) {
       const scenery = { structure: null, variant: 0 };
