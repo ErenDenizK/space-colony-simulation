@@ -10,7 +10,7 @@
  * another kind of world, is thrown away and repeated.
  */
 
-import { DEGREES, clamp, cos, power, smoothstep } from '../math.ts';
+import { DEGREES, clamp, cos, lerp, power, smoothstep } from '../math.ts';
 import { RandomStream } from '../random.ts';
 import {
   airLossPressure,
@@ -30,6 +30,7 @@ import {
   type Provenance,
 } from './parameters.ts';
 import { giantRadiusKilometers, settle, steadyCompanions, tidalHeat } from './neighbors.ts';
+import { HALF_DROWNED, TOWNS_AT_SEA, landlessShare } from './water.ts';
 import { derivePlanet, groundKelvinAt, type PlanetFacts } from './physics.ts';
 
 /** Draws in which a kind of world has to come about. After them, any world will do. */
@@ -247,6 +248,7 @@ export function generatePlanet(seed: number): Planet {
     const facts = derivePlanet(parameters);
     const issues = checkPlanet(parameters, facts);
     if (issues.some((issue) => issue.severity !== 'note')) continue;
+    if (facts.landless && !TOWNS_AT_SEA) continue;
     return {
       id: `random-${seed}`,
       name: drawName(seed),
@@ -292,7 +294,9 @@ function drawParameters(seed: number, attempt: number, kind: Kind | null): Plane
   const drawnMass = random.logBetween(...(wish.mass ?? [0.06, 6]));
   const giant = wish.moon ? drawGiant(seed, attempt) : null;
   const massEarth = giant?.massEarth ?? drawnMass;
-  const waterShare = random.chance(0.25) ? random.between(0.05, 0.4) : random.between(0, 0.02);
+  const waterShare = random.chance(0.1)
+    ? random.between(0.05, 0.4)
+    : random.logBetween(0.0001, 0.006);
 
   const parameters: PlanetParameters = {
     starMassSolar,
@@ -529,6 +533,9 @@ function drawAir(
   parameters.pressureBar = clamp(parameters.pressureBar, 1e-7, 150);
 }
 
+/** Water that a planet can hide in its rock and still be dry, as a share of its mass. */
+const MOST_HIDDEN = 0.001;
+
 /** Water, clouds, dust, wind, and relief follow from the air and the temperature. */
 function drawSurface(random: RandomStream, parameters: PlanetParameters, wish: Wish): void {
   let facts = derivePlanet(parameters);
@@ -539,10 +546,18 @@ function drawSurface(random: RandomStream, parameters: PlanetParameters, wish: W
   // A runaway greenhouse boils a sea away long before the ground itself is that hot.
   const boiled = facts.star !== null && facts.insolationEarth > boilingLight(parameters, facts);
   if (wetPlanet && keepsWater && !boiled && facts.surfaceKelvin < 360) {
-    parameters.waterCoverage = random.between(0.2, 0.98);
+    const drawn = random.between(0.2, 0.98);
+    parameters.waterCoverage = lerp(drawn, 1, landlessShare(parameters.waterShare));
+    if (!TOWNS_AT_SEA && derivePlanet(parameters).landless) {
+      parameters.waterShare = HALF_DROWNED;
+      parameters.waterCoverage = drawn;
+    }
   } else if (facts.surfaceKelvin < 270) {
     parameters.waterCoverage = random.between(0, 0.08);
   }
+  // Where the ground is dry, the planet never had enough water to cover it, or has lost it.
+  if (parameters.waterCoverage < 0.15)
+    parameters.waterShare = Math.min(parameters.waterShare, MOST_HIDDEN);
   facts = derivePlanet(parameters);
 
   const cold = facts.surfaceKelvin < 268;
@@ -699,7 +714,8 @@ export function describePlanet(parameters: PlanetParameters, facts: PlanetFacts)
   else if (celsius < -60) parts.push('deep cold');
   else if (celsius > 45) parts.push('heat');
 
-  if (facts.water === 'sea') parts.push('open water');
+  if (facts.landless) parts.push('a sea without a shore');
+  else if (facts.water === 'sea') parts.push('open water');
   else if (facts.water === 'ice') parts.push('ice to the horizon');
   else if (facts.water === 'scarce') parts.push('hardly any water');
   if (facts.gravity > 13) parts.push('heavy gravity');

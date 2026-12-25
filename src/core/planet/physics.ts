@@ -26,6 +26,7 @@ import {
 } from './neighbors.ts';
 import { deriveSupply, type SupplyFacts } from './orbits.ts';
 import { deriveSeasons, type Seasons } from './seasons.ts';
+import { isLandless } from './water.ts';
 
 const STEFAN_BOLTZMANN = 5.670374419e-8;
 const GAS_CONSTANT = 8.314462618;
@@ -147,6 +148,8 @@ export interface PlanetFacts {
   breathable: boolean;
 
   water: WaterState;
+  /** Whether an open sea covers everything. */
+  landless: boolean;
   clouds: CloudKind;
   /** Energy to win one kilogram of clean water. */
   waterKilowattHoursPerKilogram: number;
@@ -491,6 +494,7 @@ export function derivePlanet(stated: PlanetParameters): PlanetFacts {
     rayleighOpticalDepth,
     breathable: isBreathable(air, site.pressureBar, clouds),
     water,
+    landless: isLandless(water, parameters.waterCoverage),
     clouds,
     waterKilowattHoursPerKilogram: deriveWaterEnergy(
       water,

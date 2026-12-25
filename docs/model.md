@@ -112,6 +112,7 @@ Two presets are more imagined than measured:
 `planet/generate.ts` first draws one of 14 kinds of world, such as a sea under a mild sky, a furnace below clouds, or bare rock kneaded by tides. One world in twelve is the moon of a giant instead. The kind only narrows the causes. Then come the star, light, mass, gases, water, and a site, each from the one before. A draw that turns into another kind is repeated. Chance alone made two of three planets thin, dry, and cold.
 
 - **Dust:** the air holds dust where gusts, taken as three times the mean wind, push harder than about 1.8 Pa for each m/s² of gravity. Elsewhere it is clear. The threshold is our rounding of what lifts sand on Earth and Mars.
+- **Drowned land:** a planet keeps dry land up to about 0.2% of water in its mass, whatever it weighs, as [Cowan and Abbot 2014][drowned] found for moving plates (excerpt). `planet/water.ts` turns that into one share from 0.1 to 0.3%, and the width is invented. Towns can't float on a sea yet. Until `TOWNS_AT_SEA` is switched on, a drawn world that would drown gets 0.2% of water instead and keeps a shore. Under ice it doesn't matter, because people can stand on it.
 - **Lost seas:** a sea boils away above 1.06 times Earth's light, 0.92 times under a red star, and 1.6 times on a locked planet that clouds shade. The values are rounded from memory after Kopparapu et al. 2013 and Yang et al. 2013. A lost sea can leave oxygen behind.
 - **Tides:** where the kind asks for kneaded ground, the orbit is close and slightly out of round, and the heat follows from it. A neighbor then circles in step, at 3:2 or 2:1, because only that keeps an orbit out of round. Everywhere else, tides have rounded the orbit until at most 0.2 W/m² are left (invented).
 
@@ -359,6 +360,7 @@ The table shows, for each planet, how many colonies survive, their size, their c
 [io]: https://arxiv.org/abs/2310.12382
 [trappist-tides]: https://arxiv.org/abs/2601.03408
 [hill]: https://arxiv.org/abs/1007.4500
+[drowned]: https://arxiv.org/abs/1401.0720
 [locking]: https://www.wikiwand.com/en/Tidal_locking
 [mountains]: https://arxiv.org/pdf/1511.04297
 [oxygen]: https://www.frontiersin.org/journals/space-technologies/articles/10.3389/frspt.2024.1461389/full

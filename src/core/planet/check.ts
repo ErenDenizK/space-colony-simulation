@@ -4,6 +4,7 @@ import { power } from '../math.ts';
 import { GAS_NAMES, type GasName, type PlanetFacts, frostPressureBar } from './physics.ts';
 import { giantRadiusKilometers, hasGiant, steadyCompanions } from './neighbors.ts';
 import { hillShare } from './orbits.ts';
+import { landlessShare } from './water.ts';
 import type { Companion, PlanetParameters } from './parameters.ts';
 
 export interface PlanetIssue {
@@ -190,6 +191,15 @@ export function checkPlanet(
 
   if (parameters.waterCoverage > 0.05 && facts.surfaceKelvin > 390) {
     issues.push({ severity: 'impossible', message: 'The seas would boil away.' });
+  }
+
+  if (facts.landless) {
+    issues.push({ severity: 'note', message: 'There is no land here, only sea.' });
+  } else if (facts.water === 'sea' && landlessShare(parameters.waterShare) === 1) {
+    issues.push({
+      severity: 'note',
+      message: 'With so much water in the planet, the sea would leave no land.',
+    });
   }
 
   if (parameters.air.o2 > 0.05) {

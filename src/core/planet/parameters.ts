@@ -283,7 +283,7 @@ export const PARAMETER_DEFINITIONS: readonly ParameterDefinition[] = [
     unit: 'share of mass',
     minimum: 0,
     maximum: 0.5,
-    effect: 'A wetter planet is larger and pulls less.',
+    effect: 'A wetter planet is larger and pulls less. Above about 0.003, no land is left.',
     group: 'body',
   },
   {
