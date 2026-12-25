@@ -728,7 +728,7 @@ export class Stage {
       uMotions: MOTIONS.uniform,
     };
     this.materials = this.createMaterials();
-    this.eyes = new Eyes(this.renderer, this.shared, this.modelMaterials);
+    this.eyes = new Eyes(this.renderer, this.shared, this.modelMaterials, quality.samples);
     this.nearGround = new NearGround(NEAR_HALF * 0.8, quality.nearStep);
 
     this.stars = this.createStars();

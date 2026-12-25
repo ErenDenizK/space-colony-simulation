@@ -20,7 +20,12 @@ import {
 } from '../../core/colony/content.ts';
 import { heatingLeft } from '../../core/colony/heat.ts';
 import { climateKilowatts } from '../../core/colony/systems/power.ts';
-import type { ColonyState, Structure, StructureKind } from '../../core/colony/types.ts';
+import {
+  STEP_DAYS,
+  type ColonyState,
+  type Structure,
+  type StructureKind,
+} from '../../core/colony/types.ts';
 import type { PlanetFacts } from '../../core/planet/physics.ts';
 import { seasonOn } from '../../core/planet/seasons.ts';
 import { UNITS, type Placement } from '../settlement.ts';
@@ -56,6 +61,10 @@ const JOULES_PER_KELVIN = 850;
 /** Hour of the day at which the ground is warmest, a little after noon (from memory). */
 const WARMEST_HOUR = 0.56;
 const DAY_SECONDS = 86_400;
+/** Days after which nobody can tell any more that something was warm. */
+const REMEMBERS = 400;
+/** Steps between cold and warm. */
+const STEPS = 64;
 
 /** What one thing in the plan does with warmth, in watts per square meter where not said otherwise. */
 export interface Warmth {
@@ -87,11 +96,17 @@ export interface TownWarmth {
   walker: number;
 }
 
-/** Temperature outside at a moment, as far as the record tells. The slow drift of years is not in it. */
-export function outsideAt(facts: PlanetFacts, day: number, clock: number): Outside {
+/**
+ * Temperature outside at a moment, as far as the record tells. The slow drift of years is not in it.
+ * Without an hour, it is the mean of the day.
+ */
+export function outsideAt(facts: PlanetFacts, day: number, clock: number | null): Outside {
   const { site, yearDays } = facts;
   const season = seasonOn(site.seasons, yearDays, day).kelvin;
-  const hour = Math.cos((clock - WARMEST_HOUR) * Math.PI * 2) * 0.5 * site.temperatureSwingKelvin;
+  const hour =
+    clock === null
+      ? 0
+      : Math.cos((clock - WARMEST_HOUR) * Math.PI * 2) * 0.5 * site.temperatureSwingKelvin;
   return {
     temperatureKelvin: Math.max(20, site.temperatureKelvin + season + hour),
     pressureBar: site.pressureBar,
@@ -118,10 +133,11 @@ const BODY_WATTS = (FOOD_USE * JOULES_PER_FOOD) / DAY_SECONDS;
 /** Something as cold as the land. Whoever is in there still has the warmth of a body. */
 const COLD: Warmth = { wall: 0, pane: 0, room: 0, body: BODY_WATTS / SUIT_AREA };
 
-/** A stretch of time in which a structure is kept warm. */
+/** A stretch of time in which a structure is kept warm, or at a share of that. */
 interface Span {
   from: number;
   to: number;
+  level?: number;
 }
 
 /** When a structure works, as long as anybody lives here to run it. */
@@ -144,15 +160,67 @@ function runs({ builtDay, timeline }: Structure, endedDay: number): Span[] {
 export function keptWarm(spans: readonly Span[], day: number, slowness: number): number {
   let warm = 0;
   let last = -Infinity;
-  for (const { from, to } of spans) {
+  for (const { from, to, level = 1 } of spans) {
     if (from > day) break;
     // What was built came warm. After a repair, the rooms warm up again.
-    const before = last === -Infinity ? 1 : warm * Math.exp(-(from - last) / slowness);
+    const before = last === -Infinity ? level : warm * Math.exp(-(from - last) / slowness);
     const until = Math.min(day, to);
-    warm = 1 - (1 - before) * Math.exp(-(until - from) / slowness);
+    warm = level - (level - before) * Math.exp(-(until - from) / slowness);
     last = until;
   }
   return last === -Infinity ? 0 : warm * Math.exp(-(day - last) / slowness);
+}
+
+/**
+ * The most that a house still gets while the log says that frost creeps into it. The simulation
+ * lets people die of cold below this share of the power for life support.
+ */
+const FREEZES_BELOW = 0.45;
+
+/**
+ * Share of the need for life support that was met, from the first day to the last. The record holds
+ * means over a hundred days, and a frost can be over in thirty. So whatever a mean is short of has
+ * to have been missing on the days for which the log tells of the frost.
+ */
+export function supplyOf({ log, history, clock }: ColonyState): Span[] {
+  const frosts: { from: number; to: number }[] = [];
+  for (const { kind, day, shortage } of log) {
+    if (shortage !== 'warmth') continue;
+    if (kind === 'shortage-ended') frosts.at(-1)!.to = day;
+    // A line in the log speaks of the step that ends on its day.
+    else if ((frosts.at(-1)?.to ?? 0) < Infinity)
+      frosts.push({ from: day - STEP_DAYS, to: Infinity });
+  }
+  const spans: Span[] = [];
+  let from = 0;
+  for (const { day: to, lifeSupport } of history) {
+    if (to <= from) continue;
+    const cold = frosts
+      .map((one) => ({ from: Math.max(from, one.from), to: Math.min(to, one.to) }))
+      .filter((one) => one.to > one.from);
+    const days = cold.reduce((sum, one) => sum + one.to - one.from, 0);
+    const level =
+      days > 0 ? clamp(1 - ((1 - lifeSupport) * (to - from)) / days, 0, FREEZES_BELOW) : 1;
+    let at = from;
+    for (const one of cold) {
+      if (one.from > at) spans.push({ from: at, to: one.from, level: 1 });
+      spans.push({ ...one, level });
+      at = one.to;
+    }
+    if (to > at) spans.push({ from: at, to, level: days > 0 ? 1 : lifeSupport });
+    from = to;
+  }
+  spans.push({ from, to: Math.max(clock.day, from) + 1, level: spans.at(-1)?.level ?? 1 });
+  return spans;
+}
+
+/** Stretches in which something runs, cut by how much of its need arrives in each of them. */
+function during(spans: readonly Span[], supply: readonly Span[]): Span[] {
+  return spans.flatMap(({ from, to }) =>
+    supply
+      .filter((one) => one.to > from && one.from < to)
+      .map((one) => ({ ...one, from: Math.max(from, one.from), to: Math.min(to, one.to) })),
+  );
 }
 
 interface Row {
@@ -171,6 +239,7 @@ export class HeatRecord {
   private readonly signs: SignRecord;
   private readonly placements: readonly Placement[];
   private readonly rows: (Row | null)[];
+  private readonly supply: readonly Span[];
 
   /** `glassOf` says how many square meters of glass a thing in the plan has. */
   constructor(
@@ -184,6 +253,7 @@ export class HeatRecord {
     this.facts = facts;
     this.signs = signs;
     this.placements = placements;
+    this.supply = supplyOf(state);
     const ended = state.outcome && state.outcome.kind !== 'alive' ? state.outcome.day : Infinity;
     const spans = state.structures.map((structure) => runs(structure, ended));
     this.rows = placements.map((placement) => {
@@ -201,69 +271,110 @@ export class HeatRecord {
   at(day: number, clock: number): TownWarmth {
     const { facts, signs } = this;
     const outside = outsideAt(facts, day, clock);
+    // The simulation heats against the mean of the day, because walls are thick.
+    const mean = outsideAt(facts, day, null);
     const lit = signs.lit(day);
-    const served = signs.power(day).lifeSupport;
-    const heating = this.heatingOn(day, outside, served);
+    // Nothing remembers for longer than this how warm it was.
+    const recent = this.supply.filter(({ from, to }) => to > day - 2 * REMEMBERS && from <= day);
+    const served = recent.at(-1)?.level ?? 1;
+    const { byPower, throughPipes } = this.heatingOn(day, mean);
+    const heating = recent.map(({ level = 1, ...span }) => ({
+      ...span,
+      // Where people freeze, the warmth of the reactors has not reached them either.
+      level: level <= FREEZES_BELOW ? level : 1 - byPower * (1 - level),
+    }));
     const sources: Source[] = [];
+    // Many things are alike, and each answer takes hundreds of steps to find.
+    const known = new Map<string, { warmth: Warmth; radiated: number }>();
     const rows = this.rows.map((row, i) => {
       if (!row) return COLD;
-      const { structure, spans, share, glass } = row;
+      const { structure, spans, glass } = row;
       const { kind } = structure;
       const { form, material, parts, powerGroup } = STRUCTURE_TYPES[kind];
       const isHome = form === 'home';
       const all = isHome
-        ? 1000 * climateKilowatts(outside.temperatureKelvin, facts.site.airDensity)
-        : this.wattsOf(kind, day);
+        ? 1000 * climateKilowatts(mean.temperatureKelvin, facts.site.airDensity)
+        : this.wattsOf(kind, day) - (kind === 'reactor' ? throughPipes : 0);
       if (all <= 0) return COLD;
-      const skin = SKIN * (form === 'hall' ? HALL_SKINS : 1);
-      const colder = Math.max(20, Math.abs(ROOM_KELVIN - outside.temperatureKelvin));
-      const slowness = ((material + parts) * JOULES_PER_KELVIN * colder) / all / DAY_SECONDS;
-      const arrives = isHome ? heating : powerGroup === 'lifeSupport' ? served : (lit.get(i) ?? 1);
-      const level = keptWarm(spans, day, slowness) * arrives;
-      if (level <= 0.001) return COLD;
-      const watts = all * share * level;
-      const radiator = form === 'machine';
-      const { x, z } = this.placements[i]!;
-      const warmer = outside.temperatureKelvin < ROOM_KELVIN ? 1 : -1;
-      if (radiator) {
-        const kelvin = lerpKelvin(outside.temperatureKelvin, RADIATOR_KELVIN, level);
-        sources.push({ x, z, watts: watts * radiatedShare(kelvin, outside) });
-        return { ...COLD, wall: givenOff(kelvin, outside) };
+      const colder = Math.max(20, Math.abs(ROOM_KELVIN - mean.temperatureKelvin));
+      const slowness = Math.min(
+        REMEMBERS / 4,
+        ((material + parts) * JOULES_PER_KELVIN * colder) / all / DAY_SECONDS,
+      );
+      let level = keptWarm(isHome ? during(spans, heating) : spans, day, slowness);
+      if (!isHome && form !== 'machine')
+        level *= powerGroup === 'lifeSupport' ? served : (lit.get(i) ?? 1);
+      level = Math.round(level * STEPS) / STEPS;
+      if (level <= 0) return COLD;
+      const key = `${kind} ${level} ${glass}`;
+      let answer = known.get(key);
+      if (!answer) {
+        answer = this.answer(row, all * row.share * level, level, mean);
+        known.set(key, answer);
       }
-      const roomKelvin = lerpKelvin(outside.temperatureKelvin, ROOM_KELVIN, level);
-      const pane = throughPane(roomKelvin, outside);
-      // The panes take their part out of the same number, so that nothing is counted twice.
-      const whole = isHome ? warmer * watts : watts;
-      const wall = whole > 0 ? Math.max(0, whole - pane * glass) / skin : whole / skin;
-      if (whole > 0)
-        sources.push({ x, z, watts: whole * radiatedShare(wallKelvin(wall, outside), outside) });
-      const still = { ...outside, windMetersPerSecond: 0 };
-      const indoors = { ...still, temperatureKelvin: roomKelvin };
-      return {
-        wall,
+      const { x, z } = this.placements[i]!;
+      if (answer.radiated > 0) sources.push({ x, z, watts: answer.radiated });
+      return answer.warmth;
+    });
+    const hasGround = facts.site.kind === 'ground';
+    const walker = BODY_WATTS / SUIT_AREA;
+    return { outside, rows, sources: hasGround ? sources : [], walker };
+  }
+
+  /** What something gives off that has so many watts to get rid of, and how much of it shines. */
+  private answer(
+    { structure, glass }: Row,
+    watts: number,
+    level: number,
+    outside: Outside,
+  ): { warmth: Warmth; radiated: number } {
+    const { form } = STRUCTURE_TYPES[structure.kind];
+    const cold = outside.temperatureKelvin;
+    if (form === 'machine') {
+      const kelvin = cold + (RADIATOR_KELVIN - cold) * level;
+      const warmth = { ...COLD, wall: givenOff(kelvin, outside) };
+      return { warmth, radiated: watts * radiatedShare(kelvin, outside) };
+    }
+    const isHome = form === 'home';
+    const skin = SKIN * (form === 'hall' ? HALL_SKINS : 1);
+    const roomKelvin = cold + (ROOM_KELVIN - cold) * level;
+    const pane = throughPane(roomKelvin, outside);
+    // What the panes let through is a part of the same number, so that nothing is counted twice.
+    const wall = (isHome ? Math.max(0, watts - Math.abs(pane) * glass) : watts) / skin;
+    const outward = isHome && cold > ROOM_KELVIN ? -1 : 1;
+    const still = { ...outside, windMetersPerSecond: 0 };
+    const indoors = { ...still, temperatureKelvin: roomKelvin };
+    return {
+      warmth: {
+        wall: outward * wall,
         // Only for homes does the simulation know what it takes to keep them warm.
         pane: isHome ? pane : wall,
         room: givenOff(roomKelvin, still),
         body: givenOff(wallKelvin(BODY_WATTS / SUIT_AREA, indoors), still),
-      };
-    });
-    return { outside, rows, sources, walker: BODY_WATTS / SUIT_AREA };
+      },
+      radiated: outward > 0 ? watts * radiatedShare(wallKelvin(wall, outside), outside) : 0,
+    };
   }
 
-  /** Share of the warmth that the houses need and get: by pipes from reactors, and by power. */
-  private heatingOn(day: number, outside: Outside, served: number): number {
+  /**
+   * The share of their warmth that houses need as power, and the watts that each reactor sends them
+   * through pipes instead of giving them off itself.
+   */
+  private heatingOn(day: number, outside: Outside): { byPower: number; throughPipes: number } {
     const { state, facts } = this;
-    if (outside.temperatureKelvin >= ROOM_KELVIN) return served;
     const works = ({ timeline, builtDay }: Structure): boolean =>
       builtDay <= day &&
       (timeline.findLast((change) => change.day <= day)?.status ?? 'working') === 'working';
     const count = (kind: StructureKind): number =>
       state.structures.filter((one) => one.kind === kind && works(one)).length;
+    const reactors = count('reactor');
+    if (reactors === 0 || outside.temperatureKelvin >= ROOM_KELVIN)
+      return { byPower: 1, throughPipes: 0 };
     const needed =
       count('house') * climateKilowatts(outside.temperatureKelvin, facts.site.airDensity);
-    if (needed <= 0) return served;
-    const byPower = heatingLeft(needed, count('reactor')) / needed;
-    return clamp(1 - byPower * (1 - served), 0, 1);
+    if (needed <= 0) return { byPower: 1, throughPipes: 0 };
+    const left = heatingLeft(needed, reactors);
+    return { byPower: left / needed, throughPipes: (1000 * (needed - left)) / reactors };
   }
 
   /** Watts that a structure gives off while it runs with all the power it asks for. */
@@ -283,8 +394,6 @@ export class HeatRecord {
     return draws === 'steady' || form === 'hall' ? 1000 * power : 0;
   }
 }
-
-const lerpKelvin = (from: number, to: number, share: number): number => from + (to - from) * share;
 
 /** How much warmer the ground is at a distance from a source, in kelvin. */
 export function groundWarmer(watts: number, meters: number, outside: Outside): number {

@@ -10,6 +10,7 @@ import {
   HeatRecord,
   keptWarm,
   outsideAt,
+  supplyOf,
   throughPane,
   type Warmth,
 } from '../../src/view/eyes/heat.ts';
@@ -56,7 +57,8 @@ function houses({ state, placements }: typeof titan, rows: readonly Warmth[], da
 
 describe('warmth that leaves a house', () => {
   it('adds up to what the simulation spends on it, panes and walls together', () => {
-    const { rows, outside } = titan.heat().at(DAY, 0.5);
+    const { rows } = titan.heat().at(DAY, 0.5);
+    const outside = outsideAt(titan.facts, DAY, null);
     const all = 1000 * climateKilowatts(outside.temperatureKelvin, titan.facts.site.airDensity);
     const known = houses(titan, rows);
     expect(known.length).toBeGreaterThan(3);
@@ -90,6 +92,43 @@ describe('warmth that leaves a house', () => {
     expect(at(DAY + 120).room).toBeLessThan(0.02 * before.room);
     // Whoever still sits in there is warmer than the room.
     expect(at(DAY + 60).body).toBeGreaterThan(at(DAY + 60).room + 20);
+  });
+});
+
+describe('a town that freezes', () => {
+  it('has no warm house on the days on which people die of cold', () => {
+    const mars = townOn('mars', 4);
+    const cold = mars.state.log.filter(
+      ({ kind, people }) =>
+        kind === 'death' && people.some((id) => mars.state.people[id]!.end?.cause === 'cold'),
+    );
+    expect(cold.length).toBeGreaterThan(0);
+    const record = mars.heat();
+    for (const { day } of cold) {
+      const { rows } = record.at(day, 0.5);
+      const outside = outsideAt(mars.facts, day, null);
+      const all = 1000 * climateKilowatts(outside.temperatureKelvin, mars.facts.site.airDensity);
+      mars.placements.forEach(({ kind }, row) => {
+        if (kind === 'house') expect(rows[row]!.wall * SKIN).toBeLessThan(0.62 * all);
+      });
+    }
+  });
+
+  it('is short of exactly what the record misses', () => {
+    const { state } = townOn('mars', 4);
+    const spans = supplyOf(state);
+    let from = 0;
+    for (const { day, lifeSupport } of state.history) {
+      const mean = spans.reduce(
+        (sum, one) =>
+          sum + (one.level ?? 1) * Math.max(0, Math.min(day, one.to) - Math.max(from, one.from)),
+        0,
+      );
+      // A frost never leaves more than the share below which people freeze.
+      expect(mean / (day - from)).toBeLessThanOrEqual(lifeSupport + 1e-6);
+      expect(mean / (day - from)).toBeGreaterThan(lifeSupport - 0.4);
+      from = day;
+    }
   });
 });
 

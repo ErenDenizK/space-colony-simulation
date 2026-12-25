@@ -18,7 +18,7 @@ import { SignRecord } from '../signs.ts';
 import type { Town } from '../town.ts';
 import { groundWarmth, HeatRecord, type TownWarmth } from './heat.ts';
 import { likeness, subjectOf, table, type Moment, type Sight } from './sight.ts';
-import { HEAT_FRAGMENT, WARM_OBJECT_FRAGMENT, WARM_TERRAIN_FRAGMENT } from './shaders.ts';
+import { HEAT_FRAGMENT, warmObjectFragment, warmTerrainFragment } from './shaders.ts';
 
 /** Kinds that are people in suits. */
 const SUITED = ['walker', 'sitter'] as const;
@@ -62,6 +62,10 @@ function tablesOf(warmth: TownWarmth, placements: readonly Placement[]): TownTab
   };
 }
 
+function disposeAll({ uWarmth, uHosts, uWarmGround }: TownTables): void {
+  for (const texture of [uWarmth, uHosts, uWarmGround]) texture.dispose();
+}
+
 export class HeatSight implements Sight {
   readonly over = HEAT_FRAGMENT;
   readonly uniforms: Record<string, IUniform> = {};
@@ -80,6 +84,8 @@ export class HeatSight implements Sight {
     uWarmHalf: { value: 1 },
   };
   private readonly suit = { value: 0 };
+  private readonly ground = warmTerrainFragment();
+  private readonly things = warmObjectFragment();
 
   /** `materials` holds what draws the light of each object that has been drawn so far. */
   constructor(materials: ReadonlyMap<ObjectModel, ModelMaterials>) {
@@ -98,12 +104,17 @@ export class HeatSight implements Sight {
       record = new HeatRecord(state, place.facts, plan.placements, signs, glassOf);
       this.records.set(colony, record);
     }
-    if (told)
-      for (const texture of [told.tables.uWarmth, told.tables.uHosts, told.tables.uWarmGround])
-        texture.dispose();
+    if (told) disposeAll(told.tables);
     const warmth = record.at(day, clock);
     this.suit.value = warmth.walker;
     this.towns.set(town, { colony, placements, key, tables: tablesOf(warmth, placements) });
+  }
+
+  forget(town: Town): void {
+    const told = this.towns.get(town);
+    if (!told) return;
+    disposeAll(told.tables);
+    this.towns.delete(town);
   }
 
   hold(town: Town): boolean {
@@ -116,7 +127,7 @@ export class HeatSight implements Sight {
   materialFor(light: RawShaderMaterial): RawShaderMaterial | null {
     const subject = subjectOf(light);
     if (!subject) return null;
-    return likeness(light, subject === 'ground' ? WARM_TERRAIN_FRAGMENT : WARM_OBJECT_FRAGMENT, {
+    return likeness(light, subject === 'ground' ? this.ground : this.things, {
       ...this.own,
       uSuit: this.isSuit(light) ? this.suit : { value: -1 },
     });

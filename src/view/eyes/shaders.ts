@@ -46,9 +46,10 @@ float groundAtWork(vec2 at) {
 }
 `;
 
-export const WARM_TERRAIN_FRAGMENT = withMain(
-  TERRAIN_FRAGMENT,
-  /* glsl */ `
+export const warmTerrainFragment = (): string =>
+  withMain(
+    TERRAIN_FRAGMENT,
+    /* glsl */ `
 ${WRITE}
 void main() {
   float watts = groundAtWork(vPosition.xz);
@@ -60,11 +61,12 @@ void main() {
   outColor = written(watts, 1.0, 1.0);
 }
 `,
-);
+  );
 
-export const WARM_OBJECT_FRAGMENT = withMain(
-  OBJECT_FRAGMENT,
-  /* glsl */ `
+export const warmObjectFragment = (): string =>
+  withMain(
+    OBJECT_FRAGMENT,
+    /* glsl */ `
 ${WRITE}
 uniform sampler2D uWarmth; // for each row of the plan: wall, pane, room, body
 uniform float uWarmRows;
@@ -125,6 +127,11 @@ void main() {
     // Cloth can be a lampshade in a room, or the wall itself. Only the wall sees the sky.
     if (finish == ${FINISH.membrane}) watts = mix(watts, warmth.x, smoothstep(0.02, 0.12, vTrait.z));
     if (finish == ${FINISH.room}) open = clamp(vTrait.x, 0.0, 1.0);
+#ifdef TORN
+    // People cut sick beds, and new plants grow back in tufts, as in the ordinary picture.
+    float plant = smoothstep(1.02, 1.2, vColor.g / max(max(vColor.r, vColor.b), 0.001));
+    if (aging.w > 0.0 && plant > 0.3 && texture(uNoise, vLocal / vec3(3.1, 0.9, 0.9)).r * 0.6 + 0.2 < aging.w) discard;
+#endif
   } else if (finish == ${FINISH.soil}) {
     // The soil against a wall is warm at the wall and as cold as the land at its foot.
     watts = max(groundAtWork(vPosition.xz), warmth.x * smoothstep(0.1, 1.6, vLocal.y));
@@ -145,7 +152,7 @@ void main() {
   outColor = written(watts, form, cover);
 }
 `,
-);
+  );
 
 /** Lays the warmth over the finished picture. Its colors are those of a screen, as in that picture. */
 export const HEAT_FRAGMENT = /* glsl */ `

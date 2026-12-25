@@ -27,6 +27,8 @@ export interface Sight {
    * see by itself whether anything has changed.
    */
   tell(colony: ShownColony, moment: Moment): void;
+  /** Lets go of all that belongs to a town, because nobody lives there or nobody looks. */
+  forget(town: Town): void;
   /** Puts the numbers of a town into its uniforms. Returns false if it knows nothing of that town. */
   hold(town: Town): boolean;
   /** What draws a thing for this eye, or null for what it does not show, such as stars and spray. */

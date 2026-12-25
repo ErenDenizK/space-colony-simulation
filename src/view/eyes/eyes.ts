@@ -52,11 +52,14 @@ interface Drawer {
   /** What it uses in place of each ordinary material. */
   materials: Map<Material, RawShaderMaterial | null>;
   over: RawShaderMaterial;
+  /** The towns that it knows something about. */
+  towns: Set<Town>;
 }
 
 export class Eyes {
   private readonly renderer: WebGLRenderer;
   private readonly shared: Record<string, IUniform>;
+  private readonly samples: number;
   private readonly made: Record<EyeKind, () => Sight>;
   private readonly drawers = new Map<EyeKind, Drawer>();
   private kind: EyeKind | null = null;
@@ -72,7 +75,9 @@ export class Eyes {
     renderer: WebGLRenderer,
     shared: Record<string, IUniform>,
     materials: ReadonlyMap<ObjectModel, ModelMaterials>,
+    samples: number,
   ) {
+    this.samples = samples;
     this.renderer = renderer;
     this.shared = shared;
     this.made = { heat: () => new HeatSight(materials) };
@@ -82,6 +87,7 @@ export class Eyes {
   set(kind: EyeKind | null, now = false): void {
     this.kind = kind;
     if (now) this.open.splice(0, Infinity, ...(kind ? [{ kind, share: 1 }] : []));
+    this.tidy();
   }
 
   /** Whether an eye has to be drawn. */
@@ -109,13 +115,36 @@ export class Eyes {
     if (!top) return false;
     top.share -= step;
     if (top.share <= 0) open.pop();
+    this.tidy();
     return true;
+  }
+
+  /** Gives back what only an open eye needs. Its programs stay, because making them takes longest. */
+  private tidy(): void {
+    for (const [kind, { sight, towns }] of this.drawers) {
+      if (this.open.some((one) => one.kind === kind)) continue;
+      for (const town of towns) sight.forget(town);
+      towns.clear();
+    }
+    if (this.isOpen || !this.images) return;
+    for (const one of [this.images.drawn, ...this.images.laid]) one.dispose();
+    this.images = null;
   }
 
   /** Brings what the open eyes know of each colony to a moment. */
   follow(colonies: readonly ShownColony[], moment: Moment): void {
-    for (const { kind } of this.open)
-      for (const colony of colonies) this.drawer(kind).sight.tell(colony, moment);
+    for (const { kind } of this.open) {
+      const { sight, towns } = this.drawer(kind);
+      for (const town of towns)
+        if (!colonies.some((colony) => colony.town === town)) {
+          sight.forget(town);
+          towns.delete(town);
+        }
+      for (const colony of colonies) {
+        sight.tell(colony, moment);
+        towns.add(colony.town);
+      }
+    }
   }
 
   /** Lays the open eyes over the picture, and returns what they have made of it. */
@@ -157,7 +186,7 @@ export class Eyes {
         depthTest: false,
         depthWrite: false,
       });
-      drawer = { sight, materials: new Map(), over };
+      drawer = { sight, materials: new Map(), over, towns: new Set() };
       this.drawers.set(kind, drawer);
     }
     return drawer;
@@ -210,7 +239,7 @@ export class Eyes {
     if (this.images) for (const one of [this.images.drawn, ...this.images.laid]) one.dispose();
     const drawn = new WebGLRenderTarget(width, height, {
       type: HalfFloatType,
-      samples: 4,
+      samples: this.samples,
       // The coarser copies become the glow around what is bright.
       generateMipmaps: true,
       minFilter: LinearMipmapLinearFilter,

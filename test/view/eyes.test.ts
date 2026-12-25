@@ -4,12 +4,12 @@ import { Eyes, OPENING_SECONDS } from '../../src/view/eyes/eyes.ts';
 import { pruned } from '../../src/view/eyes/prune.ts';
 import {
   HEAT_FRAGMENT,
-  WARM_OBJECT_FRAGMENT,
-  WARM_TERRAIN_FRAGMENT,
+  warmObjectFragment,
+  warmTerrainFragment,
 } from '../../src/view/eyes/shaders.ts';
 
 describe('opening an eye', () => {
-  const eyes = (): Eyes => new Eyes(null as unknown as WebGLRenderer, {}, new Map());
+  const eyes = (): Eyes => new Eyes(null as unknown as WebGLRenderer, {}, new Map(), 0);
 
   it('takes its time, stops when it is open, and leaves nothing when it is shut', () => {
     const one = eyes();
@@ -37,6 +37,9 @@ describe('opening an eye', () => {
     expect(one.isOpen).toBe(false);
   });
 });
+
+const WARM_OBJECT_FRAGMENT = warmObjectFragment();
+const WARM_TERRAIN_FRAGMENT = warmTerrainFragment();
 
 describe('shaders of the eyes', () => {
   it('name far fewer textures than a graphics card has to offer', () => {
