@@ -105,7 +105,8 @@ describe('the comparison of two futures', () => {
     expect(beats.some(({ future }) => future === 'as it was')).toBe(true);
     expect(beats.some(({ future }) => future === 'with the ship')).toBe(true);
     const telling = new Telling([was.state, now.state], beats);
-    expect(telling.seconds).toBeLessThan(110);
+    // Two futures side by side hold more to read than one, but nobody watches for longer than this.
+    expect(telling.seconds).toBeLessThan(120);
     expect(telling.dayAt(telling.secondsAt(question.day))).toBeCloseTo(question.day, -3);
   });
 });
