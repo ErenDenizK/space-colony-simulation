@@ -65,7 +65,7 @@ const RULE: Rule = {
   droppedBy: null,
   memory: 0,
 };
-const METAL: MetalState = { told: 0, first: 0, least: 0, scarce: null };
+const METAL: MetalState = { told: 0, first: 0, least: 0, scarce: null, halted: null };
 const FRIENDSHIP: Friendship = { a: 0, b: 0, ground: 'ship', strength: 0, from: 0, until: null };
 const QUARREL: Quarrel = { a: 0, b: 0, since: 0, until: null, event: 0, over: 0 };
 const EVENT: ColonyEvent = {

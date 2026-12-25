@@ -146,7 +146,11 @@ function cutLoose(context: ColonyContext, balance: number): number {
     causes: shortageCause(state, 'lift'),
     structures: lost.map(({ id }) => id),
   });
-  for (const structure of lost) endStructure(state, structure, 'cut loose', event);
+  for (const structure of lost) {
+    endStructure(state, structure, 'cut loose', event);
+    // Its metal lies far below.
+    structure.clearedDay = state.clock.day;
+  }
   return buoyancy(context);
 }
 

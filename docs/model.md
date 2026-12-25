@@ -268,6 +268,9 @@ The first ship is part of `foundColony`. Its stores aim at 640 days of food, 130
 | | Without electronics, a vital machine may be improvised: 2.5 times the parts, a 10% to 35% chance per step, slower work | Invented |
 | | Each machine lasts 0.5 to 1.9 times its normal life, by luck; reactors don't vary, and a repair brings them no new fuel | Invented |
 | | Broken or less vital structures yield 40% of their parts, less when worn. After 900 days a broken one is given up | Invented |
+| Metal without rock, `metal.ts` | Where the nearest rock is out of reach, in clouds, on a deep shell of ice, or on a sea without land, there is no ore. 80% of a spare part is metal, and 40% once everything is known. Of a worn part, 70% to 95% of the metal comes back | Invented. At home, 18 of 60 metals come back to more than half ([UNEP 2011][recycling], read in an excerpt), and steel to 70% to 90% (from memory) |
+| | The empty hull of the first ship adds 5% of its load in metal. A wreck is taken apart within 400 days and gives back 55% of its metal. Reactors stay | Invented |
+| | A council that has no ore starts nothing new unless the stores could still keep up the town for 3 to 13 years, a careful one for longer. While ships come, it is one and a half years. For what is urgent, it is one year, or a third of one | Invented |
 | Building, `construction.ts` | Spare hands finish projects; 160 (battery bank) to 2,600 (electronics works) person-days each | Invented |
 | Planning, `planner.ts` | Every 30 days the council ranks needs by urgency, keeps reserves, and picks the cheapest power source. It plans 2% (careless) to 32% (careful) more air and water than people need, and 8% to 16% more power and food. One more oxygen plant stands ready for every 60 people. A careful one also adds power that runs through storms. Generators and workshops become urgent when the works stand still or parts run low, and when nothing gets built for years, the council spends more of its reserve | Invented. It follows no plan beyond the next shortage |
 | Retreat, `retreat.ts` | When people fill less than 68% of the beds and engineers are short, surplus buildings close, and 45% of their parts are kept, less when worn | Invented |
@@ -340,6 +343,24 @@ The same blow was set on copies of 124 towns of more than 200 people, 60 to 90 y
 | Accidents in ten years | 3.3 dead | 1.7 | 1.0 |
 
 These runs copied the state by hand and set the blow, the rule, and a full store. Without its rule, a small town loses a larger share to a lost row or a plague, and a large one to a failed harvest.
+
+### What metal decides
+
+Without ore, a town can only shrink its losses. The same worlds and seeds with the rules before and with metal, over 100 years:
+
+| World | Pairs | Alive before | Alive after | People at the end, middle, before and after |
+| --- | --- | --- | --- | --- |
+| Venus | 12 | 7 | 7 | 831 and 400 |
+| Titan | 12 | 7 | 6 | 604 and 671 |
+| Imagined, in clouds or on ice, with ships | 18 | 10 | 8 | 644 and 329 |
+| The same, without ships | 6 | 4 | 0 | – |
+| 44 runs on 40 worlds with rock | 44 | same | same | Not one entry of the log differs |
+
+- **Without ships and without rock, nobody lasted a century.** The six towns ended in the years 67 to 97. Every cycle of a part loses some of its metal, so what landed runs out. A larger ship buys time.
+- **It is the counting that saves Venus.** In a trial without a council that holds metal back, 2 of 5 colonies lived where 5 of 5 live with it. They had grown on parts that nobody could replace.
+- On the ground of an ordinary world, the ledger is empty and changes nothing.
+
+**How to ask the ledger.** Only `metal.ts` has numbers for metal. `hasOre(facts)` says whether there is rock in reach; `facts.farRock` says what lies above it and how deep, and is found in one place, `findFarRock` in `planet/water.ts`. A rule that uses up parts takes them with `move` and then calls `keepWorn(context, kilograms)`, so that their metal goes into `stocks.scrap`. A rule that makes parts asks `mostParts` and calls `makeParts`. `partsToSpare` is what the council may give away, and `metalCauses` is why there are no parts, if metal is the reason. For the picture, `Structure.clearedDay` is the day on which a wreck is gone, and `Sample.metalShare` the least metal so far as a share of what landed.
 
 ### How an ending is explained
 
@@ -416,7 +437,7 @@ We checked each item against the code.
 2. **Change it.** Name the source in a comment, or say that the number is invented. Use the functions in `src/core/math.ts`; a lint rule bans the engine's own. Change stocks with `move`, and give every event a cause.
 3. **Test it.** Run `npm test`. Add the case that showed the problem to `rules.test.ts`.
 4. **Compare many runs** before and after, with the same seeds.
-5. **Update this document.** Raise `RULES_VERSION` in `engine.ts`, now 15, if old experiments no longer replay. Then the shared colony needs a way over: add an entry to `UPGRADES` in `upgrade.ts` that gives new parts of the state a value, commit that, and then run `node tools/shared.ts fixture`. It stores a colony of the new rules under the name of the commit that made it. Never make an old one again with newer code.
+5. **Update this document.** Raise `RULES_VERSION` in `engine.ts`, now 16, if old experiments no longer replay. Then the shared colony needs a way over: add an entry to `UPGRADES` in `upgrade.ts` that gives new parts of the state a value, commit that, and then run `node tools/shared.ts fixture`. It stores a colony of the new rules under the name of the commit that made it. Never make an old one again with newer code.
 
 | Test in `test/core` | What it guards |
 |---|---|
@@ -429,6 +450,7 @@ We checked each item against the code.
 | `record.test.ts` | That what is written down for the picture is true and changes no run |
 | `rules.test.ts` | Rules that once went wrong, launch windows, elections, retreat, and different people on each planet |
 | `blows.test.ts` | Rules after blows: who makes them, what they cost and save, and when they are forgotten |
+| `metal.test.ts` | Where rock is out of reach, that metal never grows without ships, that no wreck lies there for long, and that people are told before parts run out |
 | `homes.test.ts` | Who moves, who inherits a house, and who waits for one |
 | `ties.test.ts` | Whom a death falls on, who is left alone, who goes along on a ship, and that ties hold in both directions on every past day |
 | `partners.test.ts` | That a partnership stays on record after a death |
@@ -506,6 +528,7 @@ The table shows, for each planet, how many colonies survive, their size, their c
 [ammonia]: https://arxiv.org/pdf/1908.04046
 [oxygen-fire]: https://ntrs.nasa.gov/citations/20260003042
 [panel-dust]: https://www.sciencedirect.com/science/article/pii/S0032063321001768
+[recycling]: https://resourcepanel.org/reports/recycling-rates-metals
 [reactor]: https://ntrs.nasa.gov/api/citations/20230006731/downloads/NETS%202023%20FSP%20Presentation%20FINAL.pdf
 [battery]: https://ntrs.nasa.gov/api/citations/20130013133/downloads/20130013133.pdf
 [synodic]: http://www.heavens-above.com/mars.aspx

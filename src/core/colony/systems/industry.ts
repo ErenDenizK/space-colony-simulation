@@ -11,14 +11,7 @@ import {
 import { outageCauses, updateShortage } from '../trouble.ts';
 import { ageYears, living as livingPeople, record } from '../colony.ts';
 import { heaviestBurden, mainLoss, shipTrouble } from '../burden.ts';
-import {
-  hasOre,
-  keepWorn,
-  makeParts,
-  metalCauses,
-  mostParts,
-  watchMetal,
-} from '../metal.ts';
+import { hasOre, keepWorn, makeParts, metalCauses, mostParts, watchMetal } from '../metal.ts';
 import {
   DAYS_PER_YEAR,
   STEP_DAYS,

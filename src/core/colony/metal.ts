@@ -21,7 +21,7 @@ const MATERIAL_PER_PART = 1.25;
  * Share of a spare part that has to be metal. Whoever knows more makes pipes and brackets out of
  * plastic and fibers (invented).
  */
-function metalShare({ society }: ColonyState): number {
+export function metalShare({ society }: ColonyState): number {
   return 0.8 - 0.4 * society.technology;
 }
 
@@ -36,10 +36,11 @@ function metalKept({ society }: ColonyState): number {
 
 /** Share of the first ship's load that its empty hull adds in metal (invented). */
 const HULL_SHARE = 0.05;
-/** Share of the metal of a wreck that people get out of it (invented). */
-const WRECK_SHARE = 0.6;
-/** The same for a building that was taken apart for its machines before (invented). */
-const PICKED_SHARE = 0.35;
+/**
+ * Share of the metal of a wreck that people get out of it (invented). Machines that found a use
+ * elsewhere before are at most 45% of it.
+ */
+const WRECK_SHARE = 0.55;
 /** Days in which a town without rock takes a wreck apart (invented). */
 const CLEARING_DAYS = 400;
 
@@ -105,7 +106,7 @@ export function noteFarRock({ facts, state }: ColonyContext): void {
     causes: [{ fact: describeWayDown(farRock, facts), always: true }],
   });
   const first = metalInStore(state);
-  state.metal = { told, first, least: first, scarce: null };
+  state.metal = { told, first, least: first, scarce: null, halted: null };
 }
 
 const NO_ROCK: Record<FarRock['through'], string> = {
@@ -122,8 +123,15 @@ function sayKilometers(kilometers: number): string {
 
 function describeWayDown({ through, kilometers }: FarRock, { surfaceKelvin }: PlanetFacts): string {
   const far = sayKilometers(kilometers);
+  const what = through === 'ice' ? 'ice' : 'water';
+  // Under so much ice, nobody knows how far it is pressed together.
+  if (through !== 'air' && kilometers > 1000) {
+    return `More than a thousand kilometers of ${what} lie above the nearest rock.`;
+  }
   if (through !== 'air') {
-    return `About ${far} ${far === '1' ? 'kilometer' : 'kilometers'} of ${through === 'ice' ? 'ice' : 'water'} lie above the nearest rock.`;
+    return far === '1'
+      ? `About a kilometer of ${what} lies above the nearest rock.`
+      : `About ${far} kilometers of ${what} lie above the nearest rock.`;
   }
   const celsius = Math.round(surfaceKelvin - 273.15);
   return `The nearest ore lies ${far} kilometers below, where it is ${celsius} °C ${celsius > 0 ? 'hot' : 'cold'}.`;
@@ -131,23 +139,21 @@ function describeWayDown({ through, kilometers }: FarRock, { surfaceKelvin }: Pl
 
 /**
  * A town without rock has one mine: its own wrecks. After about a year, nothing is left of one
- * where it stood. A spent reactor stays, because nobody can touch what is in it, and what was cut
- * loose is gone.
+ * where it stood. A reactor stays, because nobody can touch what is in it.
  */
 export function clearWrecks(context: ColonyContext): void {
   const { state, facts } = context;
   if (hasOre(facts) || living(state).length === 0) return;
   for (const structure of state.structures) {
     if (structure.status !== 'ruined' || structure.clearedDay !== null) continue;
-    const { day, ending } = structure.timeline.at(-1)!;
-    if (ending === 'spent' || ending === 'cut loose') continue;
-    if (state.clock.day - day < CLEARING_DAYS) continue;
-    clearWreck(state, structure, ending === 'taken apart' ? PICKED_SHARE : WRECK_SHARE);
+    if (structure.kind === 'reactor') continue;
+    if (state.clock.day - structure.timeline.at(-1)!.day < CLEARING_DAYS) continue;
+    clearWreck(state, structure);
   }
 }
 
-function clearWreck(state: ColonyState, structure: Structure, share: number): void {
-  const metal = typeOf(structure).parts * metalShare(state) * share;
+function clearWreck(state: ColonyState, structure: Structure): void {
+  const metal = typeOf(structure).parts * metalShare(state) * WRECK_SHARE;
   move(state, 'wrecks', { scrap: metal });
   structure.clearedDay = state.clock.day;
   record(state, {
@@ -169,6 +175,8 @@ function noMetal({ metal }: ColonyState): EventCause[] {
 
 /** Years of upkeep in parts and scrap below which metal counts as scarce (invented). */
 const SCARCE_YEARS = 3;
+/** The same while ships still come and bring parts (invented). */
+const SCARCE_YEARS_WITH_SHIPS = 1;
 
 /** Follows the metal of a town without rock, and says when it gets scarce. */
 export function watchMetal(context: ColonyContext, yearlyParts: number): void {
@@ -177,11 +185,12 @@ export function watchMetal(context: ColonyContext, yearlyParts: number): void {
   if (!metal) return;
   metal.least = Math.min(metal.least, metalInStore(state));
   const years = partsInStore(state) / Math.max(1, yearlyParts);
+  const few = state.supply.nextShipDay === null ? SCARCE_YEARS : SCARCE_YEARS_WITH_SHIPS;
   if (metal.scarce !== null) {
-    if (years > SCARCE_YEARS * 1.6) metal.scarce = null;
+    if (years > few * 1.6) metal.scarce = null;
     return;
   }
-  if (years > SCARCE_YEARS) return;
+  if (years > few) return;
   metal.scarce = record(state, {
     kind: 'decision',
     weight: 2,
@@ -198,7 +207,8 @@ export function watchMetal(context: ColonyContext, yearlyParts: number): void {
 
 /**
  * Parts that the council lets go into new buildings, in kilograms, by what all metal in store
- * would give. Without ore, a careful council holds back more for the years to come (invented).
+ * would give. Without ore, it holds back some years of upkeep, a careful one more than a bold
+ * one, and fewer while ships still bring parts (invented).
  */
 export function partsToSpare(
   { state, facts }: ColonyContext,
@@ -207,12 +217,32 @@ export function partsToSpare(
 ): number {
   if (hasOre(facts)) return Infinity;
   const alone = state.supply.nextShipDay === null;
-  const years = urgent ? 1.5 : alone ? 2 + 8 * state.society.caution : 2;
+  const years = alone ? (urgent ? 1 : 3 + 10 * state.society.caution) : urgent ? 0.3 : 1.5;
   return partsInStore(state) - years * yearlyParts;
 }
 
+/** Says that the council saves metal instead of building, once until it builds again. */
+export function haltBuilding({ state }: ColonyContext, yearlyParts: number): void {
+  const { metal } = state;
+  if (!metal || metal.halted !== null) return;
+  const before = state.log.some(({ text }) => text === HALTED);
+  metal.halted = record(state, {
+    kind: 'decision',
+    weight: before ? 0 : 2,
+    text: HALTED,
+    causes: [
+      { event: metal.scarce ?? metal.told },
+      {
+        fact: `All the metal in store would make ${Math.round(partsInStore(state) / 1000)} tonnes of spare parts. Upkeep uses ${Math.round(yearlyParts / 1000)} tonnes a year.`,
+      },
+    ],
+  });
+}
+
+const HALTED = 'The council stops building. The metal that is left goes into repairs.';
+
 /** Years of upkeep for which scrap has to be there before other reasons count (invented). */
-const EMPTY_YEARS = 0.1;
+const EMPTY_YEARS = 0.5;
 
 /** Why no parts can be made, if it is for want of metal and not of hands or power. */
 export function metalCauses({ state }: ColonyContext, yearlyParts: number): EventCause[] {

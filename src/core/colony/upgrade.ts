@@ -161,7 +161,7 @@ function countMetal({ experiment, state }: Saved): void {
   if (ore) return;
   const first = metalInStore(state);
   // The landing stands for the day on which people saw that there was no rock.
-  state.metal = { told: 0, first, least: first, scarce: null };
+  state.metal = { told: 0, first, least: first, scarce: null, halted: null };
 }
 
 /** Changes a stored colony in place, one version of the rules after the other. */

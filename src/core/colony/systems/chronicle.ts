@@ -169,7 +169,7 @@ function closeStory(context: ColonyContext): void {
 export const chronicleSystem: ColonySystem = {
   id: 'chronicle',
   purpose: 'Writes down what happened, and notices when the story is over.',
-  reads: ['clock', 'people', 'stocks', 'power', 'society', 'air', 'labor', 'farm'],
+  reads: ['clock', 'people', 'stocks', 'power', 'society', 'air', 'labor', 'farm', 'metal'],
   writes: ['history', 'tally', 'site', 'structures', 'people', 'society', 'log', 'outcome'],
   step(context) {
     const { state } = context;

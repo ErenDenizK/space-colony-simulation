@@ -142,7 +142,8 @@ export interface Structure {
   improvised: boolean;
   /**
    * The day on which nothing was left of its wreck, because a town without rock uses every bolt
-   * again. Null while it stands, and for wrecks that lie where they fell.
+   * again, or because it was cut loose. Null while it stands, and for wrecks that lie where they
+   * fell.
    */
   clearedDay: number | null;
   /** Every change of status, so that any past day can be drawn. */
@@ -586,6 +587,8 @@ export interface MetalState {
   least: number;
   /** The log entry that says that metal gets scarce, until there is enough again. */
   scarce: number | null;
+  /** The log entry that says that the council saves metal, until it builds again. */
+  halted: number | null;
 }
 
 /** One line of the colony's statistics, taken every hundred days. */
