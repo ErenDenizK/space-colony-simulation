@@ -75,6 +75,14 @@ Shadow maps are fixed to the settlement and not to the camera, so shadows do not
 
 `Stage.adapt` sets the exposure from the light at the settlement and the height of the eye, never from the image. Nothing in the picture can therefore make it flicker.
 
+### The sea
+
+`src/core/planet/waves.ts` says how high the wind raises the sea. `src/view/sea.ts` turns that into ten long waves and one texture of short ones, and `Water` holds them as numbers for the shaders, for the weather over one town. `shaders/sea.ts` draws them. `Stage.waterLevel` and `Water.ride` return the height and slope of the drawn surface, for anything that floats.
+
+No wave is drawn that is smaller than a pixel. Its slope widens the reflections instead: of the star, of the sky, and of up to 24 lamps on the shore. Whitecaps, too small to see from above, become a share of white.
+
+The ground has two materials, and only planets with a sea get the one that can draw it. See [decision 0009](decisions/0009-the-sea.md).
+
 ### One frame
 
 1. Ground and objects, with depth.
