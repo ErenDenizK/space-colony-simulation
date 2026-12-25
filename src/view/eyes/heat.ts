@@ -69,7 +69,6 @@ export interface Warmth {
   body: number;
 }
 
-
 /** A place that warms the ground around it. */
 export interface Source {
   x: number;

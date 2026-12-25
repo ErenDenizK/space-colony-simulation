@@ -140,6 +140,8 @@ void main() {
   vec3 eye = normalize(seenFrom(vPlace[3].xz, cameraPosition) - vPosition);
   float facing = abs(dot(n, eye));
   float form = mix(0.35, 1.0, open) * mix(0.5, 1.0, smoothstep(0.0, 0.8, facing)) * (0.9 - 0.12 * n.y);
+  // A round body glows in its middle and cools toward its outline.
+  if (uSuit >= 0.0) form = mix(0.35, 1.15, pow(facing, 1.4)) * mix(0.55, 1.0, open) * (1.0 - 0.1 * n.y);
   outColor = written(watts, form, cover);
 }
 `,
@@ -219,7 +221,7 @@ void main() {
   vec3 color = mix(cold, warmColor(gives) * form, share * shows);
   color = mix(color, HOLLOW * (0.6 + 1.2 * low), smoothstep(0.02, 0.4, takes) * 0.85);
   float glow = softly(3.0) * 0.4 + softly(4.0) * 0.35 + softly(5.0) * 0.25;
-  color += mix(RUST, AMBER, clamp(glow * 1.6, 0.0, 1.0)) * pow(glow, 1.4) * 0.55 * (1.0 - 0.8 * share) * shows;
+  color += mix(RUST, AMBER, clamp(glow * 1.6, 0.0, 1.0)) * pow(glow, 1.2) * 0.8 * (1.0 - 0.8 * share) * shows;
   color = mix(texture(uBefore, vUv).rgb, color, cools);
   outColor = vec4(color, dot(color, vec3(0.299, 0.587, 0.114)));
 }

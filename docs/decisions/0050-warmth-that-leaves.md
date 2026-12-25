@@ -1,0 +1,47 @@
+# 0050: Warmth that leaves
+
+- **Status:** proposed
+- **Date:** 2026-12-25
+
+## Context
+
+The page can say that power is short, but nobody could see what the power is for. A visitor should be able to ask the picture itself: where does this colony lose its life?
+
+## Decision
+
+An eye for warmth lies over the living scene. It draws the same things at the same places, but in the color of the heat that leaves each surface. Whatever gives off nothing stays in the blue of a night without lamps.
+
+**It shows a flow, not a temperature.** On Titan, a wall is only three kelvin warmer than the dense air that strips it, and a camera for heat would hardly see it. Yet it loses five times as much as a wall on Mars. So the color stands for watts per square meter, on one scale of powers for all worlds: about 6 for a house by the mild sea, 13 on Mars, 55 for a person, 80 for a greenhouse, and thousands for a reactor.
+
+**Nothing is counted twice.** What goes in as power comes out as heat:
+
+| What | Where its number comes from |
+|---|---|
+| House | `climateKilowatts`, times the share of heating that arrives by power and by pipes from reactors |
+| Greenhouse, halls | The power that they draw, times the share of it that they get on that day |
+| Reactor, heat well | The heat that they cannot turn into power, from a radiator of 400 K as in `warmth.ts` |
+| Person | What they eat, 0.62 kg of dry food a day |
+| Ground | What falls on it from all of these, as for the rings without frost |
+| Outside | Season and hour of the site |
+
+A building cools as slowly as its mass and its walls let it, so a heater that broke three days ago still leaves a tepid house.
+
+## Reasons for the details
+
+- **Few colors.** Night blue, a dark red, amber, and nearly white, always brighter where more is lost. A rainbow has no order that an eye knows without a legend.
+- **The light of lamps is taken out.** It lights the ground and hardly warms it. By night, whatever has little blue in it is lamplight.
+- **Panes are not quite closed.** Real glass stops this kind of light. The eye still sees half of what is behind it, because whoever sits in a cold room is the story.
+- **People at home stand out more than they would.** Clothes are only a few kelvin warmer than a room, so that difference is drawn eight times as large.
+
+## What the simulation does not know
+
+- **Joints.** Leaking air carries about 0.03 W out of a house, so joints would stay dark. Heat that a frame conducts is not simulated, and so it is not shown.
+- **How a house loses its heat.** There is one number for each house. The eye lets 1 W through each square meter of glass for each kelvin (from memory), takes that out of this number, and leaves the rest to the walls.
+- **Rovers, the ship after its landing, batteries, turbines, and panels.** They are as cold as the land.
+- **The slow drift of the temperature over decades** is not kept for past days.
+
+## Consequences
+
+- While an eye is open, the scene is drawn a second time into an image of its own, with four samples and its own depth, and one more pass over the whole picture follows, which reads 50 texels. While it opens over another eye, both are drawn. When all are shut, nothing is made and nothing is drawn.
+- How smoothly this runs on a real graphics card has not been measured.
+- A new eye implements `Sight` in `src/view/eyes/sight.ts` and gets one line in `eyes.ts`.
