@@ -242,6 +242,13 @@ void main() {
   float level = dot(n, up);
 
   float worn = wornAt(vPosition);
+  // The triangles are too coarse to draw the water's edge beside a town.
+  float sea = uSea > 0.5 ? seaAt(vPosition.xz, vSea) : vSea;
+  if (uSea > 0.5) {
+    // The same holds for the light on the last steps down to the water.
+    n = normalize(mix(n, up, 0.85 * smoothstep(3.5, 0.0, sea) * smoothstep(2500.0, 900.0, away)));
+    level = dot(n, up);
+  }
   if (uCloudWorld < 0.5) ripple(vPosition, planet, away, worn, n, open);
 
   vec3 color;
@@ -264,7 +271,7 @@ void main() {
     n = normalize(n - slope * mix(0.036, 0.012, smoothstep(8000.0, 30000.0, away)) * lively);
   } else {
     walls = max(smoothstep(0.9, 0.66, level), vGround.r * smoothstep(0.985, 0.86, level));
-    float bare = (1.0 - walls) * (uSea > 0.5 ? smoothstep(0.0, 4.0, vSea) : 1.0);
+    float bare = (1.0 - walls) * (uSea > 0.5 ? smoothstep(0.0, 4.0, sea) : 1.0);
     color = coveredGround(vPosition, planet, altitude, level, walls, bare, vGround.b, vGround.g, worn, n, open);
   }
 
@@ -274,17 +281,17 @@ void main() {
     // The border of the ice breaks up into floes.
     float floes = texture(uNoise, planet / 7400.0).b * 0.6 + texture(uNoise, planet / 1900.0).b * 0.4;
     ice = smoothstep(0.42, 0.58, climateAt(planet).g * 1.3 - 0.15 + (floes - 0.5) * 0.5);
-    float edge = max(fwidth(vSea), 0.02);
-    wet = smoothstep(edge, -edge, vSea);
+    float edge = max(fwidth(sea), 0.02);
+    wet = smoothstep(edge, -edge, sea);
     // A dark, damp shore.
     float damp = mix(2.0, 9.0, smoothstep(1500.0, 7000.0, away));
-    color *= mix(1.0, 0.62, smoothstep(damp, 0.0, vSea) * (1.0 - wet) * (1.0 - ice));
+    color *= mix(1.0, 0.62, smoothstep(damp, 0.0, sea) * (1.0 - wet) * (1.0 - ice));
     float veins = texture(uNoise, planet / 5200.0).b;
     // From orbit the cracks are thinner than a pixel and would break up into dashes.
     float width = max(length(dFdx(planet)), length(dFdy(planet)));
     float vein = smoothstep(0.035, 0.0, abs(veins - 0.5)) * 0.5 * (1.0 - smoothstep(14.0, 45.0, width));
     // Shallow water shows a little of its bed.
-    vec3 water = mix(uSeaColor, mix(uSeaColor, uPlain, 0.35), smoothstep(-26.0, 0.0, vSea));
+    vec3 water = mix(uSeaColor, mix(uSeaColor, uPlain, 0.35), smoothstep(-26.0, 0.0, sea));
     color = mix(color, mix(water, uIceColor * (1.0 - vein * 0.4), ice), wet);
     n = normalize(mix(n, up, wet * (1.0 - ice)));
   }

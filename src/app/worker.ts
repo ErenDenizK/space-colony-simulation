@@ -31,7 +31,7 @@ scope.onmessage = ({ data }) => {
         sea.buffer,
         indices.buffer,
         ...(world.clouds ? [world.clouds.data.buffer] : []),
-        ...(world.lay ? [world.lay.heights.buffer] : []),
+        ...(world.lay ? [world.lay.values.buffer] : []),
       ]);
     } else {
       const context = runColony(data.experiment);

@@ -209,9 +209,9 @@ function climateTexture(climate: ClimateLook): DataTexture {
 }
 
 function layTexture(lay: WorldData['lay']): DataTexture {
-  const { heights, size } = lay ?? { heights: new Float32Array(1), size: 1 };
-  const half = Uint16Array.from(heights, (height) => DataUtils.toHalfFloat(height));
-  const texture = new DataTexture(half, size, size, RedFormat, HalfFloatType);
+  const { values, size } = lay ?? { values: new Float32Array(2), size: 1 };
+  const half = Uint16Array.from(values, (value) => DataUtils.toHalfFloat(value));
+  const texture = new DataTexture(half, size, size, RGFormat, HalfFloatType);
   texture.minFilter = LinearFilter;
   texture.magFilter = LinearFilter;
   texture.unpackAlignment = 1;

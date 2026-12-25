@@ -1,5 +1,6 @@
 /** Everything heavy about a planet's picture, computed once and away from the main thread. */
 
+import { clamp } from '../core/math.ts';
 import type { Planet } from '../core/planet/parameters.ts';
 import { derivePlanet } from '../core/planet/physics.ts';
 import { buildAirTables, type AirTables } from './air.ts';
@@ -23,8 +24,11 @@ export interface WorldData {
   /** Direction that the settlement looks toward. The finest view stays behind it. */
   front: number;
   against: Site['against'];
-  /** Heights of the ground around the settlement, row by row, or null where decks float. */
-  lay: { heights: Float32Array<ArrayBuffer>; size: number; half: number } | null;
+  /**
+   * The land around the settlement, row by row, or null where decks float. Each place has two
+   * numbers: the height of the ground, and the height above the sea.
+   */
+  lay: { values: Float32Array<ArrayBuffer>; size: number; half: number } | null;
   /** Share of the second kind of soil at the settlement, and how it changes per meter along x and z. */
   soil: [number, number, number];
 }
@@ -52,14 +56,17 @@ export function buildWorld(planet: Planet, segments: number): WorldData {
 function layAround(terrain: Terrain, frame: SiteFrame): WorldData['lay'] {
   const size = 280;
   const half = 420;
-  const heights = new Float32Array(size * size);
+  const values = new Float32Array(size * size * 2);
   for (let row = 0; row < size; row += 1)
     for (let i = 0; i < size; i += 1) {
       const x = ((i + 0.5) / size - 0.5) * 2 * half;
       const z = ((row + 0.5) / size - 0.5) * 2 * half;
-      heights[row * size + i] = heightAt(terrain, frame, x, z, 3);
+      const ground = terrain.sample(directionFromSite(frame, x, 0, z), 3);
+      const at = (row * size + i) * 2;
+      values[at] = inFrame(terrain, frame, x, z, ground.height);
+      values[at + 1] = clamp(ground.aboveSea, -100, 100);
     }
-  return { heights, size, half };
+  return { values, size, half };
 }
 
 function soilAround(terrain: Terrain, frame: SiteFrame): [number, number, number] {
@@ -98,8 +105,12 @@ function heightAt(
   z: number,
   spacing: number,
 ): number {
-  const s = terrain.sample(directionFromSite(frame, x, 0, z), spacing);
-  const R = terrain.look.radius + s.height;
+  const { height } = terrain.sample(directionFromSite(frame, x, 0, z), spacing);
+  return inFrame(terrain, frame, x, z, height);
+}
+
+function inFrame(terrain: Terrain, frame: SiteFrame, x: number, z: number, height: number): number {
+  const R = terrain.look.radius + height;
   // The ground falls away with distance, because the planet is round.
   return Math.sqrt(Math.max(0, R * R - x * x - z * z)) - frame.distance;
 }
