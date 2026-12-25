@@ -93,12 +93,12 @@ float ripples(vec2 at, float size, float ahead) {
   vec2 way = withWind(at) + vec2(ahead, 0.0);
   // Crests wind gently. Bent more, they would close into rings, like the grain of wood.
   vec4 wide = texture(uNoise, vec3(way / (size * vec2(150.0, 330.0)), 0.37));
-  vec4 bend = texture(uNoise, vec3(way / (size * vec2(34.0, 60.0)), 0.71));
-  float phase = way.x / size + (wide.r - 0.5) * 6.0 + (bend.g - 0.5) * 1.1;
+  vec4 bend = texture(uNoise, vec3(way / (size * vec2(40.0, 110.0)), 0.71));
+  float phase = way.x / size + (wide.r - 0.5) * 6.0 + (bend.g - 0.5) * 0.9;
   // Two rows that hardly differ meet in forks.
-  float other = way.x / (size * 1.17) + (wide.g - 0.5) * 6.5 + (bend.b - 0.5) * 1.1 + 0.4;
+  float other = way.x / (size * 1.17) + (wide.g - 0.5) * 6.5 + (bend.b - 0.5) * 0.9 + 0.4;
   float rows = mix(wave(phase), wave(other), smoothstep(0.42, 0.58, wide.a));
-  return (rows - 0.5) * smoothstep(0.12, 0.55, bend.a * 0.5 + wide.b * 0.6) * shows(size);
+  return (rows - 0.5) * shows(size);
 }
 
 /**
@@ -223,13 +223,20 @@ void main() {
   float deep = 0.5 - textureLod(uNoise, vec3(along / vec2(71.0, 43.0), 0.45 + (along.x + 0.6 * along.y) / 290.0), 0.8).r;
   float region = 0.5 - textureLod(uNoise, vec3(vAt / 330.0, 0.8), 0.0).g;
 
+  // Loose sand lies in pockets, most of them in hollows. Between them the wind has swept the ground
+  // hard and flat, and close to a stone it leaves only what is too heavy.
+  float heap = textureLod(uNoise, vec3(along / vec2(19.0, 12.0), 0.21 + (along.x - 0.4 * along.y) / 211.0), 1.6).b - 0.5;
+  // Fresh snow is loose everywhere.
+  float scarce = mix(mix(0.16, -0.2, smoothstep(0.5, 1.0, loose) * smoothstep(0.25, 3.5, reach)), -0.5, powder);
+  float pocket = smoothstep(scarce, scarce + 0.24, heap + 0.6 * deep) * (1.0 - smoothstep(0.08, 0.5, shape.coarse)) * (1.0 - 0.6 * laid);
+
   // Ripples, and the long low waves that the same wind draws where sand or snow lies deeper. Around
-  // whatever stands in their way, they bend.
+  // whatever stands in their way, they bend. In sand they are nearly as low as on Earth.
   float height = 0.0;
   float ahead = 1.5 * shape.lift + min(1.2 * uWindFeel.y, 0.3) * shape.coarse;
-  height += ripples(vAt, uWindFeel.y, ahead) * uWindFeel.y * mix(0.13, 0.2, moved) * (1.0 - wet) * (1.0 - 0.9 * crusted) * smoothstep(0.25, 0.8, reach);
-  height += ripples(vAt, 2.6, ahead) * 0.14 * moved;
-  height += (middle.r - 0.5) * 0.05 * moved * shows(0.4);
+  height += ripples(vAt, uWindFeel.y, ahead) * uWindFeel.y * mix(mix(0.065, 0.1, moved), 0.13, powder) * pocket * (1.0 - wet) * (1.0 - 0.9 * crusted) * smoothstep(0.25, 0.8, reach);
+  height += ripples(vAt, 2.6, ahead) * 0.09 * moved * pocket;
+  height += (middle.r - 0.5) * mix(0.012, 0.04, pocket) * moved * shows(0.4);
 
   // Clods and crumbs, where damp or frost holds grains together. Flour only lies in soft lumps.
   float clods = bare * mix(0.35 * loose, 1.0, clamp(wet + 0.6 * frozen, 0.0, 1.0)) * (1.0 - 0.75 * moved);
@@ -273,13 +280,22 @@ void main() {
     lying = smoothstep(0.1, 1.5, full) * there;
     // The bank begins outside of the water. On a slope nothing stands, see skinOf.
     height -= 0.06 * there * (1.0 - smoothstep(0.035, 0.08, length(land.xy))) * smoothstep(0.0, 1.1, full);
-  } else if (snow < 0.98) {
-    // Wind sweeps open ground bare and leaves snow in long tongues, most of it in the same few hollows.
-    vec2 way = withWind(vAt + (middle.rg - 0.5) * 1.6);
-    float tongue = texture(uNoise, vec3(way / vec2(27.0, 5.5), 0.13)).r * 0.65 + texture(uNoise, vec3(way / vec2(9.0, 1.7), 0.57)).g * 0.35;
-    float hollow = texture(uNoise, vec3(withWind(vAt) / vec2(71.0, 43.0), 0.45)).r;
-    float gathered = (0.5 - hollow) * 2.6 + (tongue - 0.5) * 1.7 - height * 7.0 + snow * 0.75 + 0.7 * laid;
-    lying = smoothstep(0.42, 0.8, gathered + (fine.g - 0.5) * 0.35) * smoothstep(0.0, 0.1, snow) * (1.0 - worn);
+  } else if (snow > 0.0 && snow < 0.98) {
+    // The wind has dug long hollows and leaves snow in them, up to one level. So its edge follows
+    // the relief: first it fills the troughs between the ripples, and farther in it covers them.
+    // Its tongues are read without what is finer than a step, or they would crumple the ground.
+    float tongue = (textureLod(uNoise, vec3(along / vec2(27.0, 5.5), 0.13), 2.5).r - 0.5) * 0.9
+      + (textureLod(uNoise, vec3(along / vec2(9.0, 1.7), 0.57), 3.5).g - 0.5) * 0.35 * shows(0.8);
+    float there = smoothstep(0.0, 0.1, snow);
+    float dug = 0.09 * tongue - 0.16 * deep;
+    float fill = mix(-0.055, 0.12, snow) - 0.06 * (1.0 - there) + 0.09 * region + 0.4 * sag - dug - 0.85 * height
+      + 0.03 * laid + 0.5 * max(-shape.lift, 0.0) - 0.15 * max(worn, shape.damp);
+    // Where this map is too coarse for ripples, the edge shows the share between them.
+    float between = 0.12 * uWindFeel.y * (1.0 - shows(uWindFeel.y)) + 0.03 * uTexel;
+    lying = smoothstep(-0.002 - between, 0.014 + between, fill + (fine.g - 0.5) * 0.006 * shows(0.2));
+    // Toward its rim it grows thin, so the crests look through before it ends.
+    float own = ripples(vAt + 3.0, 1.7 * uWindFeel.y, ahead) * 0.05 * uWindFeel.y + (middle.g - 0.5) * 0.012;
+    height += 1.1 * dug * there + lying * (0.016 + max(fill, 0.0) + own);
   }
   outColor = vec4(height, worn, lying, stone);
 }
