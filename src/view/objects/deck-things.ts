@@ -293,6 +293,108 @@ export function deckLamp(): ObjectModel {
   return { ...plain, levels };
 }
 
+/** Height of the light on a buoy above the water, in meters. */
+const BUOY_LIGHT = 3.05;
+
+/**
+ * A buoy over a raft that went down, so that no skiff runs into what still hangs there. The origin
+ * is the still water.
+ */
+export function wreckBuoy(): ObjectModel {
+  const y = BUOY_LIGHT;
+  const build = (fine: boolean): ObjectMesh => {
+    const shape = new Shape();
+    const around = fine ? 28 : 10;
+    const thin = fine ? 7 : 4;
+    // Weed grows where the water always reaches, and above it the paint has faded.
+    shape.use({ color: toned(WEED, 1.4), gloss: 0.3 });
+    shape.lathe(
+      [
+        [0.2, -1.1],
+        [0.62, -0.62],
+        [0.92, -0.12],
+        [0.945, 0.14],
+      ],
+      around,
+    );
+    shape.use({ color: toned(PAINTS[0]!, 0.9), gloss: 0.2 });
+    shape.lathe(
+      [
+        [0.945, 0.14],
+        [0.95, 0.34],
+        [0.9, 0.44],
+        [0.3, 0.62],
+        [0.02, 0.64],
+      ],
+      around,
+    );
+    shape.use({ color: toned(STEEL, 0.9), gloss: 0.26 });
+    const ring = (radius: number, high: number, thick: number): void => {
+      const count = fine ? 18 : 6;
+      shape.cord(
+        Array.from({ length: count + 1 }, (_, i): Point => {
+          const angle = (i / count) * Math.PI * 2;
+          return [Math.sin(angle) * radius, high, Math.cos(angle) * radius];
+        }),
+        thick,
+        thin,
+      );
+    };
+    ring(0.96, 0.36, 0.035);
+    for (let i = 0; i < 4; i += 1) {
+      const angle = (i * Math.PI) / 2 + 0.4;
+      const [s, c] = [Math.sin(angle), Math.cos(angle)];
+      shape.bar([s * 0.66, 0.5, c * 0.66], [s * 0.16, y + 0.2, c * 0.16], 0.03, thin);
+    }
+    ring(0.4, 1.75, 0.022);
+    shape.lathe(
+      [
+        [0.24, y + 0.16],
+        [0.23, y + 0.2],
+        [0.05, y + 0.34],
+        [0.02, y + 0.42],
+      ],
+      around,
+    );
+    shape.lathe(
+      [
+        [0.02, y - 0.2],
+        [0.17, y - 0.2],
+        [0.17, y - 0.16],
+        [0.02, y - 0.15],
+      ],
+      around,
+    );
+    shape.use({ color: [1, 0.72, 0.38], gloss: 0.5, finish: FINISH.lamp, slot: 0 });
+    shape.lathe(
+      [
+        [0.09, y - 0.15],
+        [0.115, y - 0.05],
+        [0.115, y + 0.08],
+        [0.09, y + 0.16],
+      ],
+      fine ? 14 : 6,
+    );
+    return shape.build();
+  };
+  const levels = [
+    { error: 0, mesh: build(true), request: () => {} },
+    { error: 0.05, mesh: build(false), request: () => {} },
+  ];
+  const glow = { lamp: [0, y, 0], center: [0, y, 0], width: 1.5, height: 1.5 } as const;
+  const plain = modelOf({
+    width: 2,
+    depth: 2,
+    height: y + 0.42,
+    mesh: levels[0]!.mesh,
+    windows: [
+      { ...glow, heading: 0 },
+      { ...glow, heading: Math.PI },
+    ],
+  });
+  return { ...plain, levels };
+}
+
 function withLevels(
   build: (fine: boolean) => ObjectMesh,
   size: { width: number; depth: number; height: number },

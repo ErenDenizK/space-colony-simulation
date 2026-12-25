@@ -652,6 +652,7 @@ vec3 shaded() {
     vec2 middle = cellAt(vPlace[3].xz).zw;
     float still = sqrt(uSpray.w * uSpray.w - dot(middle, middle)) + uCenter.y;
     saltedAt(vPosition.y - still, exposureAt(middle), deck ? 0.3 + 0.7 * age : 0.0, color, gloss);
+    if (deck && away < 700.0) surged(vPosition, n.y, vPosition.y - still, color, gloss);
   }
   else if (uSpray.w > 0.0) {
     float stands = length(vPosition - uCenter) - uSpray.w;

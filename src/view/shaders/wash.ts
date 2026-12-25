@@ -61,11 +61,11 @@ float washed(vec2 at, float lift, float foot, inout Shore shore) {
   float tall = uTrain.y * shore.free;
   float beats = smoothstep(-0.45, 0.6, lift / max(tall, 0.05) + 0.25 * (noiseAt(vec3(at.x / 11.0, uCaps.w * 8.0, at.y / 11.0), foot / 11.0).r - 0.5));
   float wide = 0.45 + 2.6 * tall * meets * (0.4 + 0.9 * beats);
-  float power = smoothstep(0.25, 2.2, tall) * meets * (0.35 + 0.65 * beats);
+  float power = smoothstep(0.1, 1.5, tall) * meets * (0.35 + 0.65 * beats);
   float share = max(0.42 * exp(-max(off, 0.0) / 0.22), 0.95 * power * exp(-max(off, 0.0) / wide));
   // What the waves have torn off drifts away in patches.
   float drift = noiseAt(vec3(at.x / 17.0, uCaps.w * 2.0, at.y / 17.0), foot / 17.0).g;
-  share = max(share, 0.5 * smoothstep(0.4, 2.4, tall) * meets * smoothstep(0.5, 0.75, drift) * exp(-max(off, 0.0) / (3.0 * wide)));
+  share = max(share, 0.6 * smoothstep(0.3, 1.8, tall) * meets * smoothstep(0.5, 0.75, drift) * exp(-max(off, 0.0) / (3.0 * wide)));
   shore.foam = max(shore.foam, 0.9 * netOf(at, share, 0.8, 0.33, foot) * smoothstep(-0.9, 0.0, off));
   // Under a deck it is dark, and between two of them half of the sky is hidden.
   return mix(0.1, 1.0, smoothstep(-${DECK_HEIGHT.toFixed(1)}, 0.1, off)) * mix(0.62, 1.0, smoothstep(0.0, 4.5, off));

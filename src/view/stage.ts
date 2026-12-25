@@ -104,6 +104,7 @@ import { NEAR_HALF, nearMiddle } from './ground-map.ts';
 import { NearGround } from './near-ground.ts';
 import { buildChop } from './sea.ts';
 import { SEA_LAMPS } from './shaders/sea.ts';
+import { RIM_SPRAY_VERTEX } from './shaders/rim-spray.ts';
 import { SPRAY_FRAGMENT, SPRAY_VERTEX } from './shaders/spray.ts';
 import { SHORE_STONES, pickStones } from './shore-stones.ts';
 import { sprayPlaces } from './spray.ts';
@@ -515,6 +516,8 @@ export class Stage {
   private readonly point: Bodies;
   /** Spray above the surf. */
   private readonly spray: Mesh<InstancedBufferGeometry, RawShaderMaterial>;
+  /** Spray at the outer rafts of a town at sea. Each town brings its own places. */
+  private readonly rimSpray: Mesh<InstancedBufferGeometry, RawShaderMaterial>;
   private company: Company | null = null;
   private world: WorldData | null = null;
   private storms: StormAir = [];
@@ -735,6 +738,10 @@ export class Stage {
     this.spray = new Mesh(new InstancedBufferGeometry(), this.materials.spray);
     this.spray.frustumCulled = false;
     this.spray.renderOrder = 15;
+    this.rimSpray = new Mesh(new InstancedBufferGeometry(), this.materials.rimSpray);
+    this.rimSpray.frustumCulled = false;
+    this.rimSpray.visible = false;
+    this.rimSpray.renderOrder = 15;
     this.galaxy = this.createGalaxy();
     this.scene.add(
       this.galaxy,
@@ -744,6 +751,7 @@ export class Stage {
       this.nearGround.mesh,
       this.solids,
       this.spray,
+      this.rimSpray,
     );
     this.shadowScene.add(this.terrainDepth, this.depths);
     this.barScene.add(this.lines, this.point.mesh);
@@ -1146,6 +1154,18 @@ export class Stage {
   /** Made once. three.js never forgets a material that is dropped without being disposed. */
   private createMaterials() {
     const glslVersion = GLSL3;
+    const puffs = (vertexShader: string): RawShaderMaterial =>
+      new RawShaderMaterial({
+        glslVersion,
+        vertexShader,
+        fragmentShader: SPRAY_FRAGMENT,
+        uniforms: this.shared,
+        transparent: true,
+        depthWrite: false,
+        blending: CustomBlending,
+        blendSrc: OneFactor,
+        blendDst: OneMinusSrcAlphaFactor,
+      });
     return {
       terrain: new RawShaderMaterial({
         glslVersion,
@@ -1230,17 +1250,8 @@ export class Stage {
         blendDstAlpha: OneFactor,
         side: DoubleSide,
       }),
-      spray: new RawShaderMaterial({
-        glslVersion,
-        vertexShader: SPRAY_VERTEX,
-        fragmentShader: SPRAY_FRAGMENT,
-        uniforms: this.shared,
-        transparent: true,
-        depthWrite: false,
-        blending: CustomBlending,
-        blendSrc: OneFactor,
-        blendDst: OneMinusSrcAlphaFactor,
-      }),
+      spray: puffs(SPRAY_VERTEX),
+      rimSpray: puffs(RIM_SPRAY_VERTEX),
       hidden: new RawShaderMaterial({ visible: false }),
     };
   }
@@ -1627,7 +1638,9 @@ export class Stage {
     shared.uAfloat!.value = flotilla?.turn ?? ASHORE;
     shared.uDecks!.value = flotilla?.decks ?? NO_DECKS;
     shared.uLay!.value = flotilla?.shelter.texture ?? this.layTexture;
+    this.rimSpray.visible = flotilla !== null;
     if (!flotilla) return;
+    this.rimSpray.geometry = flotilla.spray.geometry;
     flotilla.ride(this.airOver(town).water?.moment ?? null);
     shared.uRide!.value = flotilla.planes;
     shared.uRafts!.value = flotilla.cells;

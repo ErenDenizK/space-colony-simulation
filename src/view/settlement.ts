@@ -15,7 +15,7 @@ import { namesOnRail, overlook, planAtSea, type Fleet, type Overlook } from './a
 import { scatterBlocks } from './blocks.ts';
 import { layStones, type Remembered } from './graves.ts';
 import { keptOnDecks } from './deck-life.ts';
-import { planDeckWays } from './deck-ways.ts';
+import { planDeckWays, type AtRail } from './deck-ways.ts';
 import { chooseLookout, heapAt, standOn, type Lookout } from './lookout.ts';
 import type { Pattern } from './look.ts';
 import { objectModel, type ObjectKind } from './objects/catalog.ts';
@@ -65,6 +65,8 @@ export interface SettlementPlan {
   /** The rafts of a town at sea, and where somebody stands who looks at it. */
   fleet?: Fleet;
   watch?: Overlook;
+  /** Where its people stand in the evening, and where they think of their dead. */
+  rail?: readonly AtRail[];
 }
 
 /** What the town needs to know about its heap of soil before it is laid out. */
@@ -983,10 +985,18 @@ function planOnRafts(
   placements.push(...keptOnDecks(structures, fleet.rafts, front, fleet.corner, level));
   const days = names.map(({ day }) => day);
   placements.push(...namesOnRail(days, front, fleet.corner, level));
-  const paths = planDeckWays(placements, structures, fleet.rafts, stands, front);
+  const { paths, rail } = planDeckWays(
+    placements,
+    structures,
+    fleet.rafts,
+    stands,
+    front,
+    fleet.corner,
+  );
   return {
     placements,
     paths,
+    rail,
     front,
     lookout: null,
     fleet,

@@ -330,7 +330,7 @@ export function watchSpar(): ObjectModel {
  * the left of someone who comes out of the gate. `front` is the turn from there to the front of the
  * watch.
  */
-export const SPAR = { out: 13.6, aside: 7.2, front: -(2 * Math.PI) / 3 + 0.1 };
+export const SPAR = { out: 13.6, aside: 7.2, front: -(2 * Math.PI) / 3 - 0.06 };
 /** From the middle of the gate to the tube, and its direction as the watch sees it. */
 const GANGWAY = {
   length: Math.hypot(SPAR.out, SPAR.aside),

@@ -9,7 +9,7 @@ import { RAFT_HALF } from './honeycomb.ts';
 
 export type Flat = readonly [right: number, ahead: number];
 
-/** The ground that a thing covers. Its sides run along the two axes of the deck. */
+/** The ground that a thing covers. Without `tilt`, its sides run along the two axes of the deck. */
 export interface Spot {
   right: number;
   ahead: number;
@@ -17,6 +17,26 @@ export interface Spot {
   turn: number;
   wide: number;
   long: number;
+  /** How far its sides are turned against those of the deck. */
+  tilt?: number;
+}
+
+/** The two directions along the sides of a spot. */
+function axesOf({ tilt = 0 }: Spot): readonly [Flat, Flat] {
+  const [s, c] = [Math.sin(tilt), Math.cos(tilt)];
+  return [
+    [c, -s],
+    [s, c],
+  ];
+}
+
+/** How far a spot reaches from its middle in a direction, in meters. */
+function reachOf(spot: Spot, [x, z]: Flat): number {
+  const [a, b] = axesOf(spot);
+  return (
+    (Math.abs(a[0] * x + a[1] * z) * spot.wide) / 2 +
+    (Math.abs(b[0] * x + b[1] * z) * spot.long) / 2
+  );
 }
 
 /** Room that a building leaves for the rail and for whoever walks along it, in meters. */
@@ -38,21 +58,24 @@ export const outOf = (right: number, ahead: number): number =>
   Math.max(...SIDES.map(([s, c]) => right * s + ahead * c));
 
 /** How far a spot reaches over the edge that buildings keep, in meters. */
-export function overEdge({ right, ahead, wide, long }: Spot): number {
+export function overEdge(spot: Spot): number {
   let out = -Infinity;
-  for (const [s, c] of SIDES)
-    out = Math.max(
-      out,
-      right * s + ahead * c + (Math.abs(s) * wide) / 2 + (Math.abs(c) * long) / 2,
-    );
+  for (const side of SIDES)
+    out = Math.max(out, spot.right * side[0] + spot.ahead * side[1] + reachOf(spot, side));
   return Math.max(0, out - (RAFT_HALF - FROM_EDGE));
 }
 
 /** How deep two spots stand in each other, in meters, with `room` between them. */
 export function overlap(a: Spot, b: Spot, room = 0): number {
-  const across = (a.wide + b.wide) / 2 + room - Math.abs(a.right - b.right);
-  const along = (a.long + b.long) / 2 + room - Math.abs(a.ahead - b.ahead);
-  return Math.max(0, Math.min(across, along));
+  let least = Infinity;
+  // Two boxes stand apart if they do so along one of their sides.
+  for (const one of a.tilt === b.tilt ? [a] : [a, b])
+    for (const side of axesOf(one)) {
+      const away = Math.abs((a.right - b.right) * side[0] + (a.ahead - b.ahead) * side[1]);
+      least = Math.min(least, reachOf(a, side) + reachOf(b, side) + room - away);
+      if (least <= 0) return 0;
+    }
+  return least;
 }
 
 /** How much of the free cross in the middle a spot covers, in meters. */
@@ -120,6 +143,8 @@ export class DeckMap {
   private readonly blocked = new Uint8Array(GRID * GRID);
   /** Where all ways of this deck meet. */
   readonly hub: Flat;
+  /** For each place, the next one on the way to the hub, once somebody has asked. */
+  private next: Int32Array | null = null;
 
   constructor(spots: readonly Spot[]) {
     for (let at = 0; at < this.blocked.length; at += 1) {
@@ -131,8 +156,13 @@ export class DeckMap {
     this.hub = this.placeOf(this.nearest(0, 0));
   }
 
-  private isIn({ right, ahead, wide, long }: Spot, x: number, z: number): boolean {
-    return Math.abs(x - right) < wide / 2 + ELBOW && Math.abs(z - ahead) < long / 2 + ELBOW;
+  private isIn(spot: Spot, x: number, z: number): boolean {
+    const [a, b] = axesOf(spot);
+    const [dx, dz] = [x - spot.right, z - spot.ahead];
+    return (
+      Math.abs(dx * a[0] + dz * a[1]) < spot.wide / 2 + ELBOW &&
+      Math.abs(dx * b[0] + dz * b[1]) < spot.long / 2 + ELBOW
+    );
   }
 
   private placeOf(at: number): Flat {
@@ -164,7 +194,17 @@ export class DeckMap {
 
   /** The way from a place to where all ways meet, without its first point. */
   toHub(right: number, ahead: number): Flat[] {
+    this.next ??= this.search();
     const start = this.nearest(right, ahead, true);
+    const goal = this.nearest(...this.hub);
+    if (start !== goal && this.next[start] === -1) return [this.hub];
+    const line: Flat[] = [];
+    for (let at = start; at !== -1; at = this.next[at]!) line.push(this.placeOf(at));
+    return this.straightened(line);
+  }
+
+  /** Finds the shortest way to the hub from everywhere. */
+  private search(): Int32Array {
     const goal = this.nearest(...this.hub);
     const cost = new Float32Array(GRID * GRID).fill(Infinity);
     const from = new Int32Array(GRID * GRID).fill(-1);
@@ -186,10 +226,7 @@ export class DeckMap {
           (buckets[Math.floor(total * 2)] ??= []).push(next);
         }
       }
-    if (cost[start] === Infinity) return [this.hub];
-    const line: Flat[] = [];
-    for (let at = start; at !== -1; at = from[at]!) line.push(this.placeOf(at));
-    return this.straightened(line);
+    return from;
   }
 
   /** Leaves out every point that a straight line passes closely, as long as nothing is in its way. */

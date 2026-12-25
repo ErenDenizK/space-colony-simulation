@@ -5,13 +5,23 @@ import { runColony } from '../../src/core/colony/engine.ts';
 import type { ColonyState, Structure } from '../../src/core/colony/types.ts';
 import { createExperiment } from '../../src/core/experiment.ts';
 import { findPreset } from '../../src/core/planet/presets.ts';
-import { anchorAt, namesOnRail, overlook, sunkAt, type RaftLife } from '../../src/view/afloat.ts';
-import { cellAt } from '../../src/core/colony/honeycomb.ts';
+import {
+  anchorAt,
+  marksOf,
+  namesOnRail,
+  overlook,
+  SINKING_DAYS,
+  sunkAt,
+  windAtSea,
+  type RaftLife,
+} from '../../src/view/afloat.ts';
+import { cellAt, placeOf } from '../../src/core/colony/honeycomb.ts';
 import { objectModel } from '../../src/view/objects/catalog.ts';
 import { SPAR, STAND_FLOOR } from '../../src/view/objects/watch-spar.ts';
 import { deckAt } from '../../src/view/deck-ways.ts';
 import { placeOfCell, RAFT_HALF } from '../../src/view/honeycomb.ts';
 import { DECK_HEIGHT, RAFT_CORNER } from '../../src/view/objects/rafts.ts';
+import { openSides } from '../../src/view/rim-spray.ts';
 import { nearestCell } from '../../src/view/riding.ts';
 import { planSettlement, roomOnDeck, type Placement } from '../../src/view/settlement.ts';
 
@@ -123,20 +133,26 @@ describe('a town at sea', () => {
   it('lets no building stand in another one', () => {
     for (const { state, plan } of towns) {
       const all = roomy(buildings(state, plan.placements));
-      for (const [i, a] of all.entries())
-        for (const b of all.slice(i + 1)) {
-          if (!meet(a.structure, b.structure)) continue;
-          const [s, c] = [Math.abs(Math.sin(FRONT)), Math.cos(FRONT)];
-          const [dx, dz] = [b.x - a.x, b.z - a.z];
-          const [right, ahead] = [Math.abs(dx * c - dz * s), Math.abs(dx * s + dz * c)];
-          const size = (one: typeof a): readonly [number, number] =>
-            Math.abs(Math.sin(one.heading - FRONT)) > 0.5
-              ? [one.depth, one.width]
-              : [one.width, one.depth];
-          const [[aw, ad], [bw, bd]] = [size(a), size(b)];
-          const deep = Math.min((aw + bw) / 2 - right, (ad + bd) / 2 - ahead);
-          expect(deep, `${a.structure.kind} ${b.structure.kind}`).toBeLessThan(0.5);
-        }
+      for (const a of all) {
+        const others = all.filter((b) => b !== a && meet(a.structure, b.structure));
+        const [s, c] = [Math.sin(a.heading), Math.cos(a.heading)];
+        let deepest = 0;
+        for (let u = -0.5; u <= 0.5; u += 1 / 32)
+          for (let v = -0.5; v <= 0.5; v += 1 / 32) {
+            const [right, ahead] = [u * a.width, v * a.depth];
+            const [x, z] = [a.x + right * c + ahead * s, a.z + ahead * c - right * s];
+            for (const b of others)
+              deepest = Math.max(
+                deepest,
+                Math.min(
+                  inside(b, x, z),
+                  a.width * (0.5 - Math.abs(u)),
+                  a.depth * (0.5 - Math.abs(v)),
+                ),
+              );
+          }
+        expect(deepest, `${a.structure.kind} ${a.structure.id}`).toBeLessThan(0.3);
+      }
     }
   });
 
@@ -162,8 +178,8 @@ describe('a town at sea', () => {
           ];
           const turn = Math.atan2(x, z) - view;
           const left = Math.atan2(Math.sin(turn), Math.cos(turn));
-          // To the left of someone who looks along the rim, there is only water.
-          if (Math.abs(left) < 1.2) expect(left, p.kind).toBeLessThan(0.02);
+          // The rim lies in the middle of the picture. On its left half, there is only water.
+          if (Math.abs(left) < 1.2) expect(left, p.kind).toBeLessThan(0.07);
         }
       }
     }
@@ -194,6 +210,48 @@ describe('a town at sea', () => {
       const { x, z } = anchorAt(FRONT, plan.fleet!.corner);
       expect(walk.x + SPAR.aside * c + (SPAR.out - 1) * s).toBeCloseTo(x);
       expect(walk.z - SPAR.aside * s + (SPAR.out - 1) * c).toBeCloseTo(z);
+    }
+  });
+
+  it('shows the visitor a window of whoever keeps the watch', () => {
+    for (const { state, plan } of towns) {
+      const { corner, rafts } = plan.fleet!;
+      const { eye, target } = overlook(FRONT, corner, level);
+      const outermost = rafts.find(({ cell, from }) => cell === cellAt(...corner) && from === 0)!;
+      const home = state.structures.find(
+        ({ kind, raft }) => kind === 'house' && raft === outermost.id,
+      )!;
+      const p = plan.placements.find(({ structure }) => structure === home.id)!;
+      const { center } = objectModel('house', p.variant).windows[0]!;
+      const [s, c] = [Math.sin(p.heading), Math.cos(p.heading)];
+      const [x, z] = [p.x + center[0] * c + center[2] * s, p.z + center[2] * c - center[0] * s];
+      const [dx, dz] = [eye[0] - x, eye[2] - z];
+      // It looks at the eye, stands in the picture, and nothing stands before it.
+      expect((dx * s + dz * c) / Math.hypot(dx, dz)).toBeGreaterThan(0.95);
+      const beside = Math.atan2(-dx, -dz) - Math.atan2(target[0] - eye[0], target[2] - eye[2]);
+      expect(Math.abs(Math.atan2(Math.sin(beside), Math.cos(beside)))).toBeLessThan(0.43);
+      const walls = buildings(state, plan.placements).filter(({ structure }) => structure !== home);
+      for (let share = 0.05; share < 0.7; share += 0.01)
+        for (const wall of walls)
+          expect(inside(wall, x + dx * share, z + dz * share)).toBeLessThan(0);
+    }
+  });
+
+  it('has room at the outer rail, and a way there from the first raft', () => {
+    for (const { state, plan } of towns) {
+      expect(plan.rail!.length).toBeGreaterThan(4);
+      const walls = buildings(state, plan.placements);
+      const [bench] = plan.fleet!.benches;
+      for (const { x, z, path } of plan.rail!) {
+        const { out } = outAt(x, z);
+        expect(out).toBeLessThan(RAFT_HALF - 0.8);
+        expect(out).toBeGreaterThan(RAFT_HALF - 1.5);
+        expect([path[0], path[1]]).toEqual([Math.fround(x), Math.fround(z)]);
+        expect(Math.hypot(path.at(-2)!, path.at(-1)!)).toBeLessThan(RAFT_HALF);
+        expect(walls.some((wall) => inside(wall, x, z) > -0.4)).toBe(false);
+        expect(Math.hypot(bench!.x - x, bench!.z - z)).toBeGreaterThan(1.8);
+      }
+      expect(walls.some((wall) => inside(wall, bench!.x, bench!.z) > -1)).toBe(false);
     }
   });
 
@@ -236,6 +294,53 @@ describe('the names at the rail', () => {
         expect(Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z)).toBeGreaterThan(0.08);
     const { eye } = overlook(FRONT, CORNER, level);
     expect(Math.hypot(names[0]!.x - eye[0], names[0]!.z - eye[2])).toBeLessThan(3.2);
+  });
+});
+
+/** A raft in a cell, from one day to another. */
+const raftIn = (id: number, cell: number, from = 0, until = Infinity): RaftLife => ({
+  ...{ id, cell, from, until },
+  ...placeOfCell(placeOf(cell), FRONT),
+});
+
+describe('spray at the rim', () => {
+  it('flies where waves meet a raft, and neither behind the town nor between its rafts', () => {
+    const wind = windAtSea(FRONT);
+    const rafts = Array.from({ length: 13 }, (_, cell) => raftIn(cell, cell));
+    const sides = openSides(rafts, FRONT, wind);
+    expect(sides.length).toBeGreaterThan(4);
+    for (const { x, z, out } of sides) {
+      // Two steps farther out, there is no raft, and the wind comes from there.
+      const beyond = cellAt(...nearestCell(x + 8 * Math.sin(out), z + 8 * Math.cos(out), FRONT));
+      expect(beyond).not.toBeLessThan(13);
+      expect(Math.cos(out - wind)).toBeLessThan(0.1);
+    }
+    // Where one goes down, the raft behind it lies open.
+    const left = openSides(
+      rafts.filter(({ cell }) => cell !== 11),
+      FRONT,
+      wind,
+    );
+    const inner = rafts[4]!;
+    const ofInner = (all: typeof sides): number =>
+      all.filter(({ x, z }) => Math.hypot(x - inner.x, z - inner.z) < RAFT_CORNER).length;
+    expect(ofInner(left)).toBeGreaterThanOrEqual(ofInner(sides));
+    expect(left.length).toBeGreaterThan(sides.length - 3);
+  });
+});
+
+describe('a gap', () => {
+  it('gets a buoy that somebody beside it tends, until a new raft comes', () => {
+    const rafts = [raftIn(0, 0), raftIn(1, 1, 0, 1000), raftIn(2, 2, 0, 9000)];
+    const [mark] = marksOf(rafts);
+    // Of its two neighbors, the one tends it that will be there for longer.
+    expect(mark!.tended).toBe(0);
+    expect(mark!.from).toBeGreaterThan(1000 + SINKING_DAYS);
+    expect(mark!.until).toBe(Infinity);
+    expect(cellAt(...nearestCell(mark!.x, mark!.z, FRONT))).toBe(1);
+    const [short] = marksOf([...rafts, raftIn(3, 1, 3000)]);
+    expect(short!.until).toBeLessThan(3000);
+    expect(marksOf([raftIn(1, 1, 0, 1000)])).toHaveLength(0);
   });
 });
 

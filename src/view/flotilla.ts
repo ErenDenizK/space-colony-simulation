@@ -6,6 +6,7 @@ import { smoothstep } from '../core/math.ts';
 import { anchorAt, isAfloat, SINKING_DAYS, type Fleet } from './afloat.ts';
 import { Moorings, type Berth } from './berth.ts';
 import { DECK_HEIGHT } from './objects/rafts.ts';
+import { openSides, RimSpray } from './rim-spray.ts';
 import {
   indexOf,
   nearestCell,
@@ -35,6 +36,7 @@ export class Flotilla {
   /** One bit for each cell in which a raft lies. */
   readonly cells = new Uint32Array(4);
   readonly shelter: Shelter;
+  readonly spray = new RimSpray();
   /** Where the ship lies on the day that is shown. */
   berth: Berth | null = null;
   private readonly fleet: Fleet;
@@ -73,6 +75,7 @@ export class Flotilla {
       this.known = known;
       this.rafts = ridersOn(rafts, day, SINKING_DAYS, front, this.wind);
       this.shelter.setRafts(afloat, this.wind);
+      this.spray.setSides(openSides(afloat, front, this.wind));
       this.cells.fill(0);
       for (const { cell } of afloat) {
         const at = indexOf(placeOf(cell));
@@ -82,6 +85,11 @@ export class Flotilla {
     this.berth = this.moorings.on(day);
     this.riders = [this.anchor, ...this.rafts];
     if (this.berth) this.riders.unshift(this.shipIn(this.berth, afloat));
+    for (const { cell, x, z, from, until } of this.fleet.marks) {
+      if (day < from || day >= until) continue;
+      const rows = rowsBefore(afloat, x, z, this.wind);
+      this.riders.unshift({ cell, x, z, rows, until: Infinity, free: [0, 0], isSmall: true });
+    }
   }
 
   /** The ship rides like a raft of its own, in the free cell where it lies. */
@@ -114,5 +122,6 @@ export class Flotilla {
 
   dispose(): void {
     this.shelter.dispose();
+    this.spray.dispose();
   }
 }

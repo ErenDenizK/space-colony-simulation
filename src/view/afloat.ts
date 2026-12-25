@@ -41,7 +41,7 @@ const CAST_DAYS = 40;
 const ANCHOR_SIDE = 2;
 /**
  * Direction in which the visitor looks, against that of the first neighbor. The outer rafts lie in
- * that direction one behind the other, and the view leaves them a little to the open side.
+ * that direction one behind the other, with the open sea on one side and the town on the other.
  */
 const VIEW_TURN = SPAR.front + (ANCHOR_SIDE * Math.PI) / 3;
 
@@ -67,10 +67,20 @@ const CROWDED: readonly Place[] = [
   { right: 0, ahead: -20, turn: Math.PI },
 ];
 
+/**
+ * The home of whoever keeps the watch, on the outermost raft beside the gangway. Its window looks at
+ * the sea anchor, so whoever stands there sees a light in the evening.
+ */
+const KEEPER = { right: 13.5, ahead: 4.5, slot: 0 };
+/** On the raft behind it, a home looks back along the rim. This is one of `PLACES`. */
+const NEXT_HOME = 2;
+/** The bench on the outermost raft, from which people see the evening over the open sea, in meters. */
+const BENCH = { right: 23.4, ahead: 0.4, turn: 0.62, wide: 2.6, long: 1.7 };
+
 /** How far the evening glow stands beside the middle of that view, over the open sea, in radians. */
 const GLOW_ASIDE = 0.2;
 /** From where the wind comes, against that view: over the open sea, almost straight at the rim. */
-const WIND_TURN = 1.4;
+const WIND_TURN = 1.56;
 
 /**
  * Direction of the first neighbor of the first raft, as an angle around y. A town at sea can turn as
@@ -97,12 +107,38 @@ export interface RaftLife {
 /** The ground that each structure covers on its raft, by the number of the raft, and until when. */
 export type Stands = ReadonlyMap<number, readonly { spot: Spot; until: number }[]>;
 
+/** Ground on a raft that waits for a home. Until one comes, only what finds no other place goes there. */
+interface Kept {
+  slot: number;
+  /** The exact spot for a home of a size, or null if it looks for one around the place of the slot. */
+  spot: ((size: { width: number; depth: number }) => Spot) | null;
+}
+
 /** Everything that the picture keeps in mind about a floating town besides what stands there. */
 export interface Fleet {
   front: number;
   /** The cell of the outermost raft to windward, at which the sea anchor lies. */
   corner: Steps;
   rafts: readonly RaftLife[];
+  benches: readonly Bench[];
+  /** The buoys over rafts that went down. */
+  marks: readonly Mark[];
+}
+
+/** A buoy where a raft was, as long as nothing else lies there. */
+export interface Mark extends RaftLife {
+  /** The raft from which somebody tends its light. */
+  tended: number;
+}
+
+/** A bench on a deck, and the days on which it is there. */
+export interface Bench {
+  x: number;
+  y: number;
+  z: number;
+  heading: number;
+  from: number;
+  until: number;
 }
 
 /** Somewhere to stand, what one looks at from there, and the middle of the deck. As in `aloft.ts`. */
@@ -114,6 +150,22 @@ export interface Overlook {
 
 /** A tower would cut the view of the visitor in two, so it stands at the side. */
 const isTall = ({ kind }: Structure): boolean => kind === 'wind-turbine';
+
+/** The ground that waits for a home on a raft, or null. */
+function keptOn(cell: number, corner: Steps): Kept | null {
+  if (cell === cellAt(corner[0] + 1, corner[1])) return { slot: NEXT_HOME, spot: null };
+  if (cell !== cellAt(...corner)) return null;
+  const { right, ahead, slot } = KEEPER;
+  const angle = (ANCHOR_SIDE * Math.PI) / 3;
+  const [s, c] = [Math.sin(angle), Math.cos(angle)];
+  const out = RAFT_HALF + SPAR.out;
+  const [anchorRight, anchorAhead] = [out * s + SPAR.aside * c, out * c - SPAR.aside * s];
+  const turn = Math.atan2(anchorRight - right, anchorAhead - ahead);
+  return {
+    slot,
+    spot: ({ width, depth }) => ({ right, ahead, turn, wide: width, long: depth, tilt: turn }),
+  };
+}
 
 /** Meters to the side and ahead, turned with the town. */
 function turned(front: number, right: number, ahead: number): { x: number; z: number } {
@@ -195,20 +247,39 @@ export function planAtSea(
     const way = Math.atan2(raft.x + at.x - eye[0], raft.z + at.z - eye[2]) - view;
     return Math.abs(Math.atan2(Math.sin(way), Math.cos(way)));
   };
+  // The bench stands there from the first day on.
+  for (const { id, cell } of rafts.values())
+    if (cell === cellAt(...corner)) stands.set(id, [{ spot: { ...BENCH }, until: Infinity }]);
+  const homes = structures.filter(({ kind }) => kind === 'house');
+  const [usual] = homes.map(roomOf);
   for (const structure of inOrder) {
     const raft = rafts.get(structure.raft!);
     if (!raft) continue;
     const until = taken.get(raft.id) ?? PLACES.map(() => -Infinity);
     taken.set(raft.id, until);
     const size = slotsOf(structure.kind);
-    const isFree = (i: number): boolean => until[i]! <= structure.builtDay;
-    const free = PLACES.map((_, i) => i).filter(
-      (i) => i % size === 0 && until.slice(i, i + size).every((_, k) => isFree(i + k)),
-    );
+    const kept = keptOn(raft.cell, corner);
+    const isHome = structure.kind === 'house';
+    const isEmpty = (i: number): boolean => until[i]! <= structure.builtDay;
+    const isFree = (i: number): boolean => isEmpty(i) && i !== kept?.slot;
+    const slotsWith = (isOpen: (i: number) => boolean): number[] =>
+      PLACES.map((_, i) => i).filter(
+        (i) => i % size === 0 && until.slice(i, i + size).every((_, k) => isOpen(i + k)),
+      );
+    const free = slotsWith(isFree);
+    const isShared = (i: number): boolean => size === 1 && !isFree(i ^ 1);
+    const isAside = (i: number): boolean => PLACES[i]!.right < 0;
     // Small things share a side, so that a large one finds the other side free.
-    const slot = isTall(structure)
-      ? free.sort((a, b) => beside(raft, b) - beside(raft, a))[0]
-      : (free.find((i) => size === 1 && !isFree(i ^ 1)) ?? free[0]);
+    const chosen = isTall(structure)
+      ? free.sort(
+          (a, b) =>
+            Number(isAside(b)) - Number(isAside(a)) ||
+            Number(isShared(b)) - Number(isShared(a)) ||
+            beside(raft, b) - beside(raft, a),
+        )[0]
+      : (free.find(isShared) ?? free[0]);
+    const takesKept = isHome && kept !== null && isEmpty(kept.slot);
+    const slot = takesKept ? kept.slot : (chosen ?? slotsWith(isEmpty)[0]);
     if (slot === undefined) crowded += 1;
     else until.fill(structure.clearedDay ?? Infinity, slot, slot + size);
     const own =
@@ -222,11 +293,11 @@ export function planAtSea(
     };
     const there = stands.get(raft.id) ?? [];
     stands.set(raft.id, there);
-    const spot = findSpot(
-      roomOf(structure),
-      wish,
-      there.filter((one) => one.until > structure.builtDay).map((one) => one.spot),
-    );
+    const others = there.filter((one) => one.until > structure.builtDay).map((one) => one.spot);
+    // Nothing else comes too close to the ground that waits for a home.
+    if (kept?.spot && !takesKept && isEmpty(kept.slot) && usual) others.push(kept.spot(usual));
+    const exact = takesKept ? kept.spot?.(roomOf(structure)) : undefined;
+    const spot = exact ?? findSpot(roomOf(structure), wish, others);
     there.push({ spot, until: structure.clearedDay ?? Infinity });
     const at = turned(front, spot.right, spot.ahead);
     placements.push(
@@ -237,7 +308,15 @@ export function planAtSea(
       ),
     );
   }
-  return { placements, fleet: { front, corner, rafts: [...rafts.values()] }, stands };
+  const all = [...rafts.values()];
+  const benches = benchesOf(all, front, corner, level);
+  const marks = marksOf(all);
+  for (const { x, z, from, until, tended } of marks)
+    placements.push({
+      ...{ kind: 'wreck-buoy', variant: 0, structure: tended, x, y: level(x, z), z },
+      ...{ heading: 0, scale: 1, from, until },
+    });
+  return { placements, fleet: { front, corner, rafts: all, benches, marks }, stands };
 }
 
 /** A bridge with its joints for every two rafts that ever lay side by side. */
@@ -333,6 +412,56 @@ export function overlook(
       eye[2] + Math.cos(heading) * far,
     ],
   };
+}
+
+/** Days after which people have anchored a buoy where a raft has gone down. */
+const MARKED_DAYS = SINKING_DAYS + 30;
+/** From the middle of the gap toward the open sea, from where the boats come, in meters. */
+const MARK_OUT = 17;
+
+/** A buoy with a light over every gap. A new raft takes its place, if there ever is one. */
+export function marksOf(rafts: readonly RaftLife[]): Mark[] {
+  return rafts.flatMap((raft): Mark[] => {
+    if (raft.until === Infinity) return [];
+    const from = raft.until + MARKED_DAYS;
+    const beside = new Set(neighbors(raft.cell));
+    // Whoever lives longest beside the gap looks after the light.
+    const [host] = rafts
+      .filter((other) => beside.has(other.cell) && other.from <= from && other.until > from)
+      .sort((a, b) => b.until - a.until);
+    const next = Math.min(
+      ...rafts
+        .filter((other) => other.cell === raft.cell && other.from > raft.until)
+        .map((r) => r.from),
+      Infinity,
+    );
+    const until = Math.min(next - CAST_DAYS, host?.until ?? -Infinity);
+    if (!host || until <= from) return [];
+    const far = Math.hypot(raft.x, raft.z) || 1;
+    return [
+      {
+        ...raft,
+        ...{ x: raft.x * (1 + MARK_OUT / far), z: raft.z * (1 + MARK_OUT / far) },
+        ...{ from, until, tended: host.id },
+      },
+    ];
+  });
+}
+
+/** The bench on every raft that ever lies at the watch. It stands where the deck ends in the open sea. */
+function benchesOf(
+  rafts: readonly RaftLife[],
+  front: number,
+  corner: Steps,
+  level: (x: number, z: number) => number,
+): Bench[] {
+  const at = turned(front, BENCH.right, BENCH.ahead);
+  return rafts
+    .filter(({ cell }) => cell === cellAt(...corner))
+    .map(({ x, z, from, until }) => ({
+      ...{ x: x + at.x, y: level(x, z) + DECK_HEIGHT, z: z + at.z },
+      ...{ heading: front + BENCH.turn, from, until },
+    }));
 }
 
 /** The sea anchor with the watch on it, and its gangway to each raft that ever lay beside it. */
