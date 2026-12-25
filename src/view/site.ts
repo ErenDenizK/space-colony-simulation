@@ -14,6 +14,7 @@ import {
   type Terrain,
   type Vector,
 } from './terrain.ts';
+import { safeHeight } from './look.ts';
 
 export interface Site {
   up: Vector;
@@ -37,33 +38,43 @@ interface Around {
   /** The same with the rims of craters, which `rise` leaves out. */
   rims: number[];
   rough: number;
+  /** Share of the ground for homes that the sea could reach, from 0 to 1. */
+  low: number;
 }
 
-function lookAround(terrain: Terrain, up: Vector, parts: number, height: number): Around {
+function lookAround(
+  terrain: Terrain,
+  up: Vector,
+  parts: number,
+  height: number,
+  safe: number,
+): Around {
   const frame = frameAt(up, terrain.look.radius);
-  const around: Around = { shore: [], open: [], rise: [], rims: [], rough: 0 };
+  const around: Around = { shore: [], open: [], rise: [], rims: [], rough: 0, low: 0 };
   const holes = terrain.craters.share > 0;
   const own = holes ? terrain.craters.heightAt(up, 120) : 0;
   const wet = terrain.look.sea.kind !== 'none';
   for (let i = 0; i < parts; i += 1) {
     const angle = (i / parts) * Math.PI * 2;
+    const toward = (r: number): Vector =>
+      directionFromSite(frame, Math.sin(angle) * r, 0, Math.cos(angle) * r);
     const at = (r: number, spacing: number) =>
-      terrain.sample(
-        directionFromSite(frame, Math.sin(angle) * r, 0, Math.cos(angle) * r),
-        spacing,
-        // The rough shape widens the walls, and by the sea it would show land where there is water.
-        !wet || r > 400,
-      );
+      // The rough shape widens the walls, and by the sea it would show land where there is water.
+      terrain.sample(toward(r), spacing, !wet || r > 400);
     let shore = Infinity;
     let open = 0;
     let beyond = 0;
     for (const r of NEAR) {
       if (!wet && r > 400) break;
       const s = at(r, 40);
-      if (s.aboveSea < 0) {
+      // Craters lie on top of whatever `sample` knows.
+      const aboveSea = wet ? s.aboveSea + terrain.craters.heightAt(toward(r), 40) : Infinity;
+      if (aboveSea < 0) {
         if (r < shore) shore = r;
         open += 1;
       }
+      // The beach itself may be low. Where the first homes stand, the ground should not be.
+      if (r <= 130 && aboveSea < 0.6 * safe) around.low += 1 / (2 * parts);
       if (shore < Infinity) beyond += 1;
       else if (r <= 400) around.rough += (Math.abs(s.height - height) + s.rock * 30) / parts;
     }
@@ -127,8 +138,17 @@ function rate(
   giant: number | null,
 ): Rated {
   const center = terrain.sample(up, 60);
-  if (center.aboveSea < 3) return { score: -Infinity, front: 0, against: 'nothing' };
-  const { shore, open, rise, rims, rough } = lookAround(terrain, up, parts, center.height);
+  const above = center.aboveSea + terrain.craters.heightAt(up, 60);
+  if (above < 3) return { score: -Infinity, front: 0, against: 'nothing' };
+  // Whoever knows the storms of a sea builds above their reach.
+  const safe = safeHeight(terrain.look, up[1]);
+  const { shore, open, rise, rims, rough, low } = lookAround(
+    terrain,
+    up,
+    parts,
+    center.height,
+    safe,
+  );
   let best: Rated = { score: -Infinity, front: 0, against: 'nothing' };
   const wide = Math.round(parts / 8);
   for (let i = 0; i < parts; i += 1) {
@@ -181,7 +201,8 @@ function rate(
     best.score -= 260 * Math.max(0, high - Math.sin(fixedStar) * 0.6);
   }
   best.score -= 1.5 * Math.max(0, craterFall(terrain, up) - LEVEL_ENOUGH);
-  best.score -= rough * 0.42 + center.rock * 40 + Math.max(0, center.aboveSea - 45) * 0.1;
+  best.score -= 16 * low + Math.min(1.6 * Math.max(0, safe - above), 12);
+  best.score -= rough * 0.42 + center.rock * 40 + Math.max(0, above - 45) * 0.1;
   return best;
 }
 

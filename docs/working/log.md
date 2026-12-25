@@ -15,6 +15,8 @@ An entry is a few lines: what happened, why, and what it cost or saved. Name the
 
 ## 2026-12-25: Batch 2, depth
 
+- **The shadow fell from a rim that was gone.** Black wedges lay in small craters under a high sun. The shadow map was the first suspect, and filling every crater in it changed nothing. A small crater had cut away the rim of a larger one, and the formula still used that rim. A script that walked along the real ground beside the formula showed within minutes that nothing should be dark there.
+- **A hole that only the eye knows cannot carry a house.** Small craters were dug for the line of sight and not in the mesh. A house beside one seemed to float half a meter high. Where people walk, the ground may have only one height.
 - **Opening a door shows the room behind it.** The first door that swung open led into a black hole, because nobody had ever needed the back of a lock. Everything that starts to move uncovers something. Look there first.
 - **A walk that breathes never comes full circle.** The designed walk took each breath at its own pace, so its last moment did not meet its first, and the tool rightly refused it as a loop. What lives beside a motion, such as breath, belongs to a second motion or to the one who moves it.
 - **A number from a source can still be used in the wrong place.** Frozen nitrogen was counted on worlds whose own ground is 240 K, because the frost was computed for the coldest point of the planet. A rule that takes a planet-wide value needs the site's value next to it.

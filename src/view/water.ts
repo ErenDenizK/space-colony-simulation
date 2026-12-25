@@ -1,6 +1,7 @@
 /** The sea under the weather of one town, as numbers that the shaders read. */
 
-import { smoothstep } from '../core/math.ts';
+import { clamp, smoothstep } from '../core/math.ts';
+import { SEA_WATER } from '../core/planet/waves.ts';
 import {
   BEYOND_DEPTH,
   BEYOND_REACH,
@@ -34,6 +35,16 @@ import {
 
 /** Seconds after which torn foam has gone through all of its shapes (invented). */
 const FOAM_SECONDS = 48;
+/** Seconds in which the cracks of a frozen sea open and close once (invented). */
+const BREATH_SECONDS = 24;
+
+/**
+ * How well a liquid foams, next to sea water. Bubbles last where the skin of the liquid is strong,
+ * and that of methane is weak (the shape of the curve is invented).
+ */
+function foamOf({ surfaceTensionNewtonsPerMeter }: SeaCauses['liquid']): number {
+  return smoothstep(0, SEA_WATER.surfaceTensionNewtonsPerMeter, surfaceTensionNewtonsPerMeter);
+}
 
 export class Water {
   readonly uniforms = {
@@ -49,6 +60,7 @@ export class Water {
     uBeyond: new Float32Array(4),
     uSpray: new Float32Array(4),
     uSurfStep: new Float32Array(2),
+    uIce: new Float32Array(4),
     uSeaWind: new Float32Array(2),
     uSwallow: new Float32Array(3),
   };
@@ -91,6 +103,11 @@ export class Water {
     this.uniforms.uSwallow.set(causes.swallow);
     this.uniforms.uSurfStep.set([surfStep.ratio, surfStep.least]);
     this.uniforms.uBeyond.set([...lay.beyond, BEYOND_DEPTH, BEYOND_REACH * this.open]);
+    // Wind piles up the ice that it pushes against the shore. Where a stone weighs less, it piles
+    // it higher. All of these numbers are invented.
+    const push = smoothstep(0, 60, causes.airDensity * causes.wind * causes.wind);
+    const heaps = (0.35 + 1.1 * push) * clamp(Math.sqrt(9.8 / causes.gravity), 0.7, 1.6);
+    this.uniforms.uIce.set([smoothstep(0.75, 0.95, ice), heaps, 0.05 + 0.3 * push, 0]);
     this.setStorm(0);
   }
 
@@ -120,11 +137,12 @@ export class Water {
     uRipple.set([ripples, this.causes.mirror, streaks * whitecaps * 4, this.stormLine]);
     uCaps[0] = deviationOf(whitecaps);
     uCaps[1] = whitecaps;
+    uCaps[2] = foamOf(this.causes.liquid);
     uRun.set(this.surf.run);
     uPlane.set(this.surf.plane);
     // Drops leave the crests where the wind is strong enough to tear foam from them.
     const { gravity } = this.causes;
-    const thrown = 0.12 + 0.7 * smoothstep(0.004, 0.04, whitecaps);
+    const thrown = 0.12 + 1.1 * smoothstep(0.004, 0.04, whitecaps);
     uSpray.set([thrown, windIn(this.causes, depth), gravity, this.seaRadius]);
     this.setTime(this.seconds);
   }
@@ -137,6 +155,7 @@ export class Water {
     );
     uChopPlace.set(chopPlaces(this.causes, this.scale, seconds));
     uCaps[3] = (seconds / FOAM_SECONDS) % 1;
+    this.uniforms.uIce[3] = (seconds / BREATH_SECONDS) % 1;
     this.surf.train[0] = trainAt(this.period, seconds);
     uTrain.set(this.surf.train);
   }
