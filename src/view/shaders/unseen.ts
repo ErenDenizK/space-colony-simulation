@@ -229,7 +229,7 @@ void main() {
     // Seen edge-on it is a ring of light, and looked through it is almost nothing.
     shell *= shell / (shell + 0.7);
     // From below, the deeper the way through the air, the less of that glow is left.
-    strength += shell * (orbit ? 1.0 : smoothstep(0.02, 0.3, rise) * 1.6);
+    strength += shell * (orbit ? 1.0 : smoothstep(0.02, 0.3, rise) * 2.4);
   }
 
   if (uFalling > 0.0) strength += uFalling * tracksAt(ray, reach, orbit);

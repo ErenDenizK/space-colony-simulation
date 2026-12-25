@@ -1079,7 +1079,8 @@ export class Stage {
       vector(NIGHT_SKY, 0.0001 * Math.pow(dark, 0.75) * lerp(through, 0.3, height)),
     );
     // By day a lamp fades against the light outside. By night the eye settles for the lamp.
-    // Under a lid of smog, noon is as dim as a room, so lamps burn through the day.
+    // Under a lid of smog, noon is about as dim as a room, so a lamp shows by day too. Against bare
+    // sunlight it cannot, not even from a black shadow.
     const burning = 1 + 1.8 * lid * this.daylight * (1 - height);
     const lamp =
       burning * lerp(0.0105 * Math.pow(dark, 0.42), 0.016 * Math.pow(dark, 0.82), height);
