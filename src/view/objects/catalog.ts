@@ -5,6 +5,7 @@ import { spoilHeap } from '../lookout.ts';
 import { designedModel } from './library.ts';
 import type { ObjectModel } from './model.ts';
 import { RACK_STEPS } from './racks.ts';
+import { HULL_SLICES, raft, RAFT_VARIANTS, raftLink, shipHull } from './rafts.ts';
 import { RESIDENTS } from './people.ts';
 import { boulder, BOULDER_VARIANTS } from './rocks.ts';
 import { modelOf, type StandIn } from './stand-in.ts';
@@ -27,7 +28,10 @@ export type SceneryKind =
   | 'bench'
   | 'sitter'
   | 'pennant'
-  | 'stores-rack';
+  | 'stores-rack'
+  | 'raft'
+  | 'raft-link'
+  | 'ship-hull';
 export type ObjectKind = StructureKind | SceneryKind;
 
 export interface CatalogEntry {
@@ -94,6 +98,10 @@ export const CATALOG: Record<ObjectKind, CatalogEntry> = {
   // One for each of the dead.
   stone: plain(standIns.stone, standIns.STONE_VARIANTS),
   // On soil, on ice, and on a deck.
+  // What a town at sea stands on.
+  raft: { variants: RAFT_VARIANTS, create: raft },
+  'raft-link': { variants: 3, create: raftLink },
+  'ship-hull': { variants: HULL_SLICES + 1, create: shipHull },
   bench: designed('lookout-bench', 'lookout-bench-ice', 'lookout-bench-deck'),
   // Leaning back, resting on the knees, turned to somebody, and a child.
   sitter: designed('sitter-0', 'sitter-1', 'sitter-2', 'sitter-3'),

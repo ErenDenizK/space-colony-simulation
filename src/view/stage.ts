@@ -107,6 +107,7 @@ import { SHORE_STONES, pickStones } from './shore-stones.ts';
 import { sprayPlaces } from './spray.ts';
 import { Water } from './water.ts';
 import { airIn, hazeIn, type StormAir } from './weather.ts';
+import { RIDE_CELLS } from './riding.ts';
 import { SURF_STEP } from './shore-mesh.ts';
 import { FINE_SEGMENTS, buildNoiseBlock, type WorldData } from './world.ts';
 
@@ -462,6 +463,8 @@ function strataTexture(look: Look): DataTexture {
 
 /** What `uSpray` holds on a planet without a sea. */
 const NO_SEA = new Float32Array(4);
+/** What the shaders read of a town that stands on land. */
+const ASHORE = [0, 1, 0];
 
 /** One triangle that covers the whole picture. */
 function wholeScreen(): BufferGeometry {
@@ -484,6 +487,8 @@ export class Stage {
   private readonly terrain = new Group();
   private readonly terrainDepth = new Group();
   private readonly nearGround: NearGround;
+  /** The map of the land around the settlement. */
+  private layTexture: Texture | null = null;
   private readonly barScene = new Scene();
   private readonly solids = new Group();
   private readonly depths = new Group();
@@ -664,6 +669,8 @@ export class Stage {
       uDuneShade: value(0),
       uSoil: value(new Vector3()),
       uLay: value<Texture | null>(null),
+      uRide: value(new Float32Array(RIDE_CELLS * 4)),
+      uAfloat: value(ASHORE),
       uLayHalf: value(0),
       uBelts: value(new Vector2()),
       uDeckShade: value(new Vector4()),
@@ -943,7 +950,8 @@ export class Stage {
     set('uAirTop', look.airTop);
     set('uGasHeight', look.gas.scaleHeight);
     set('uGas', vector(look.gas.extinction));
-    for (const name of ['uStrata', 'uLay']) (this.shared[name]!.value as Texture | null)?.dispose();
+    (this.shared.uStrata!.value as Texture | null)?.dispose();
+    this.layTexture?.dispose();
     this.storms = [];
     for (const shown of this.airs.values()) shown.texture.dispose();
     this.airs.clear();
@@ -1018,7 +1026,8 @@ export class Stage {
     set('uSeam', new Vector4(...look.ground.seamColor, look.landforms.plates));
     set('uDuneShade', look.duneShade);
     set('uSoil', new Vector3(...world.soil));
-    set('uLay', layTexture(world.lay));
+    this.layTexture = layTexture(world.lay);
+    set('uLay', this.layTexture);
     set('uLayHalf', world.lay?.half ?? 0);
     // Loaded now. In the middle of the first shadow pass, three.js would draw with the wrong map.
     this.renderer.initTexture(this.shared.uLay!.value as Texture);
@@ -1169,6 +1178,7 @@ export class Stage {
           uniforms: {
             uLay: this.shared.uLay!,
             uLayHalf: this.shared.uLayHalf!,
+            uAfloat: this.shared.uAfloat!,
             uMotions: this.shared.uMotions!,
           },
           fragmentShader: DEPTH_FRAGMENT,
@@ -1545,6 +1555,31 @@ export class Stage {
       (7 / exposure) * Math.min(1.15, (2 * dark) / total);
   }
 
+  /** Lets a town at sea ride on the waves of the moment, or stand still if it has none. */
+  private float(town: Town): void {
+    const { shared } = this;
+    const { flotilla } = town;
+    shared.uAfloat!.value = flotilla?.turn ?? ASHORE;
+    shared.uLay!.value = flotilla?.shelter.texture ?? this.layTexture;
+    if (!flotilla) return;
+    flotilla.ride(this.airOver(town).water?.moment ?? null);
+    shared.uRide!.value = flotilla.planes;
+    this.renderer.initTexture(flotilla.shelter.texture);
+  }
+
+  /** An eye on a raft rises and falls with it. It never leans, because nobody likes that for long. */
+  private aboard(eye: EyePose): EyePose {
+    const { flotilla } = this.town;
+    if (!flotilla || !this.world) return eye;
+    flotilla.ride(this.airOver(this.town).water?.moment ?? null);
+    const lift = new Vector3(0, flotilla.liftAt(eye.position), 0);
+    return {
+      ...eye,
+      position: eye.position.clone().add(lift),
+      target: eye.target.clone().add(lift),
+    };
+  }
+
   /** Puts the air over a town into the shaders. */
   private breathe(town: Town): void {
     const { texture, haze, water } = this.airOver(town);
@@ -1618,8 +1653,9 @@ export class Stage {
    * Draws a frame. With a split, the settlement stands on the left of the border and the other
    * one on the right, on the same ground and under the same sky.
    */
-  render(eye: EyePose, split: Split | null = null): void {
+  render(pose: EyePose, split: Split | null = null): void {
     if (!this.world || !this.sceneTarget) return;
+    const eye = this.aboard(pose);
     const { renderer, camera, shared } = this;
     const { look, frame } = this.world;
     const outside = eye.outside ?? 0;
@@ -1642,6 +1678,7 @@ export class Stage {
     const ground = this.heightBelow(eye.position);
     for (const { town } of parts) {
       town.hold();
+      this.float(town);
       if (near) town.prepare(this.world, eye, ground);
     }
     this.layNearGround(eye, near && eye.position.y - ground < NEAR_GROUND_BELOW);
@@ -1724,6 +1761,7 @@ export class Stage {
         target.scissor.set(left, 0, Math.round(to * target.width) - left, target.height);
         town.hold();
         this.breathe(town);
+        this.float(town);
         this.findShoreStones(town, camera.position);
         this.shadeDeck(town, eye);
         step();

@@ -10,6 +10,7 @@ import { deriveUnseen } from '../core/planet/unseen.ts';
 import { PRESETS } from '../core/planet/presets.ts';
 import type { ErrandKind } from '../view/errands.ts';
 import type { ObjectKind } from '../view/objects/catalog.ts';
+import { setAfloat, type Loss } from '../view/sea-draft.ts';
 import type { Placement } from '../view/settlement.ts';
 import { allArrived, meshesOnTheWay } from '../view/objects/library.ts';
 import { eveningClock, starDirection } from '../view/sky.ts';
@@ -29,6 +30,9 @@ interface LabRequest {
   years?: number;
   crew?: number;
   quality?: Quality['name'];
+  /** For the draft of a town at sea: which cells are lost in which year, and what is left of the ship. */
+  losses?: Loss[];
+  shipLeft?: number;
   /** The moment that decides which window the pictures are about. */
   aim?: Pick<LabShot, 'year' | 'clock' | 'sine'>;
   width: number;
@@ -152,6 +156,11 @@ export const lab = {
     const context = runColony(
       createExperiment(planet, request.seed ?? 1, changes, request.years ?? 40),
     );
+    if (
+      world.look.landless &&
+      !context.state.structures.some(({ kind }) => String(kind) === 'raft')
+    )
+      setAfloat(context.state, request.losses ?? [], request.shipLeft ?? 0.6);
     const t2 = performance.now();
     view ??= new ColonyView(canvas, quality);
     view.stage.onRefusal = (reason) =>

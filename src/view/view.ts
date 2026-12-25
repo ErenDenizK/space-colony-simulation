@@ -348,7 +348,9 @@ export class ColonyView {
           p.kind === 'stone' ||
           p.kind === 'spoil-heap' ||
           p.kind === 'mast' ||
-          p.kind === 'wind-turbine'
+          p.kind === 'wind-turbine' ||
+          p.kind === 'raft' ||
+          p.kind === 'raft-link'
         )
           continue;
         const model = objectModel(p.kind, p.variant);

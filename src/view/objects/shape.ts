@@ -180,6 +180,35 @@ export class Shape {
     return this;
   }
 
+  /** A rope or a bent pipe through these points. Its ends stay open, so they belong inside of something. */
+  cord(points: readonly Point[], radius: number, sides = 5): this {
+    const places = points.map((p) => new Vector3(...p));
+    const rings = places.map((place, i) => {
+      const axis = (places[i + 1] ?? place).clone().sub(places[i - 1] ?? place).normalize();
+      const side = new Vector3(0, 1, 0);
+      if (Math.abs(axis.y) > 0.9) side.set(1, 0, 0);
+      side.cross(axis).normalize();
+      const other = new Vector3().crossVectors(axis, side);
+      return Array.from({ length: sides + 1 }, (_, j) => {
+        const angle = (j / sides) * Math.PI * 2;
+        const n = side
+          .clone()
+          .multiplyScalar(Math.cos(angle))
+          .addScaledVector(other, Math.sin(angle));
+        const id = this.vertex(place.clone().addScaledVector(n, radius).toArray(), n.toArray());
+        if (radius < 0.2) this.traits[id * 4 + 3] = radius;
+        return id;
+      });
+    });
+    for (let i = 0; i < rings.length - 1; i += 1)
+      for (let j = 0; j < sides; j += 1) {
+        const [a, b] = [rings[i]![j]!, rings[i]![j + 1]!];
+        const [c, d] = [rings[i + 1]![j]!, rings[i + 1]![j + 1]!];
+        this.triangle(a, b, d).triangle(a, d, c);
+      }
+    return this;
+  }
+
   /** A ball, or an ellipsoid with three radii. */
   ball(center: Point, radii: number | Point, segments = 20): this {
     const [rx, ry, rz] = typeof radii === 'number' ? [radii, radii, radii] : radii;
