@@ -149,6 +149,7 @@ describe('lamps that go out in an order', () => {
       for (let day = 10; day < state.outcome!.day; day += 10) {
         const now = signs.lit(day);
         let moved = 0;
+        let standing = 0;
         for (const [row, level] of now) {
           widest = Math.max(widest, Math.abs(level - last.get(row)!));
           const workshop = works.get(row);
@@ -156,9 +157,13 @@ describe('lamps that go out in an order', () => {
             lampYears += 10 / 365;
             if (level > 0.5 !== last.get(row)! > 0.5) switches += 1;
           }
+          // Ruins keep their number in the row, but have no lamps.
+          const status = statusAt(state.structures[placements[row]!.structure!]!, day);
+          if (status === 'unbuilt' || status === 'ruined') continue;
+          standing += 1;
           moved += level - last.get(row)!;
         }
-        expect(Math.abs(moved) / now.size).toBeLessThan(0.1);
+        expect(Math.abs(moved) / Math.max(5, standing)).toBeLessThan(0.08);
         last = now;
       }
     }
