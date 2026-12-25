@@ -97,6 +97,12 @@ export type StructureKind =
 
 export type StructureStatus = 'working' | 'broken' | 'ruined';
 
+/**
+ * How the life of a structure ended. People take one apart for its parts, a reactor is spent when
+ * its fuel is burned, a deck is cut loose, and the rest falls to age, fire, or a meteorite.
+ */
+export type Ending = 'taken apart' | 'spent' | 'fallen' | 'burned' | 'struck' | 'cut loose';
+
 export interface StatusChange {
   day: number;
   status: StructureStatus;
@@ -105,6 +111,8 @@ export interface StatusChange {
    * Only for the picture; no rule reads it.
    */
   workFrom?: number;
+  /** Set on a ruin: how it ended. Only for the picture and its sentences; no rule reads it. */
+  ending?: Ending;
 }
 
 export interface Structure {

@@ -27,8 +27,8 @@ export interface Remembered {
 }
 
 /** From one stone to the next in a row, and from row to row, in meters. */
-const ASIDE = 2.1;
-const BEHIND = 3.1;
+export const SLAB_METERS = 2.1;
+export const ROW_METERS = 3.1;
 /** The field is about this many times as wide as it is deep. */
 const WIDE = 2.6;
 /** Free ground around a stone, in meters. Nobody wants them at the door. */
@@ -69,8 +69,8 @@ export function layStones(
   ];
   const from = seenFrom(lookout, scale) + 2;
   const width = 2 * COLUMNS + 1;
-  const rightOf = (cell: number): number => ((cell % width) - COLUMNS) * ASIDE;
-  const aheadOf = (cell: number): number => from + Math.floor(cell / width) * BEHIND;
+  const rightOf = (cell: number): number => ((cell % width) - COLUMNS) * SLAB_METERS;
+  const aheadOf = (cell: number): number => from + Math.floor(cell / width) * ROW_METERS;
   const free = Array.from({ length: width * ROWS }, (_, cell) =>
     open(...seen(rightOf(cell), aheadOf(cell)), FREE),
   );
@@ -78,8 +78,8 @@ export function layStones(
     column >= 0 && column < width && row >= 0 && row < ROWS && free[row * width + column]!;
 
   // Half the size that the whole field will have.
-  const deep = Math.sqrt((room * ASIDE * BEHIND) / WIDE) / 2;
-  const half = { columns: (deep * WIDE) / ASIDE, rows: deep / BEHIND };
+  const deep = Math.sqrt((room * SLAB_METERS * ROW_METERS) / WIDE) / 2;
+  const half = { columns: (deep * WIDE) / SLAB_METERS, rows: deep / ROW_METERS };
   let first = -1;
   let least = Infinity;
   free.forEach((usable, cell) => {
