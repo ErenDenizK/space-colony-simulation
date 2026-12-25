@@ -303,7 +303,7 @@ We checked each item against the code.
 2. **Change it.** Name the source in a comment, or say that the number is invented. Use the functions in `src/core/math.ts`; a lint rule bans the engine's own. Change stocks with `move`, and give every event a cause.
 3. **Test it.** Run `npm test`. Add the case that showed the problem to `rules.test.ts`.
 4. **Compare many runs** before and after, with the same seeds.
-5. **Update this document.** Raise `RULES_VERSION` in `engine.ts`, now 13, if old experiments no longer replay.
+5. **Update this document.** Raise `RULES_VERSION` in `engine.ts`, now 13, if old experiments no longer replay. Then the shared colony needs a way over: add an entry to `UPGRADES` in `upgrade.ts` that gives new parts of the state a value, and run `node tools/shared.ts fixture`. Never edit an old fixture.
 
 | Test in `test/core` | What it guards |
 |---|---|
@@ -317,6 +317,8 @@ We checked each item against the code.
 | `partners.test.ts` | That a partnership stays on record after a death |
 | `report.test.ts` | The words of the trail: waves, long shortages, deaths before a ship, power behind dust |
 | `neighbors.test.ts` | Tides against Io and Europa, months, windows for ships, eclipses against a sky watched for a year, fields, belts, and what a giant leaves unchanged |
+| `shared.test.ts` | The shared colony: its calendar, a stored state that goes on as if nothing had stopped it, a past that no other rules can change, and a rising version whenever a colony lives in another way |
+| `shared-store.test.ts` | Which code may store it and when, and that files are only added |
 | `moons.test.ts` | Colonies under a giant: rays told before they are blamed, quakes traced to the giant, ships that brake, and 400 drawn worlds |
 | `ships.test.ts` | That a cut never calls back a ship that has left |
 | `changes.test.ts` | Changes to a planet in a link |

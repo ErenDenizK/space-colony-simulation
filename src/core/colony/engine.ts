@@ -350,7 +350,14 @@ export function runColony(experiment: Experiment): ColonyContext {
 
 /** Runs an experiment from the landing to the last step that does not go past a day. */
 export function runColonyUntil(experiment: Experiment, day: number): ColonyContext {
-  const context = foundColony(experiment);
+  return livingUntil(foundColony(experiment), day);
+}
+
+/**
+ * Lets a colony live on to the last step that does not go past a day, or to its end. A day that
+ * lies behind it changes nothing. The context itself moves on, and nothing is copied.
+ */
+export function livingUntil(context: ColonyContext, day: number): ColonyContext {
   while (!context.state.outcome && context.state.clock.day + STEP_DAYS <= day) stepColony(context);
   return context;
 }

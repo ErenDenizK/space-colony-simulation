@@ -222,6 +222,11 @@ export function whileStepping(state: ColonyState, step: () => void): void {
   }
 }
 
+/** Whether a step of this colony is under way, so that its state is neither before nor after it. */
+export function isStepping(state: ColonyState): boolean {
+  return state === stepping;
+}
+
 /** What is known about the structures of this step, or null outside a step. */
 export function structureIndex(state: ColonyState): StructureIndex | null {
   if (state !== stepping) return null;
