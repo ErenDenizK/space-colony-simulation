@@ -128,7 +128,7 @@ Systems are in `src/core/colony/systems`. What can be built, and its masses, lab
 | Food, `life-support.ts` | 0.62 kg of dry food per person and day; a 600 m² greenhouse feeds 12 | Theoretical: [0.62 kg][food] and [about 50 m² per person][area] |
 | | Food target of 110 to 410 days, depending on caution | Invented |
 | Crop disease, `farm.ts` | 0.045 outbreaks a year at four greenhouses, taking 25% to 80% of the harvest for 80 to 210 days. For three years afterward, the same disease can return, 0.42 times a year where nobody knows better | Invented. No closed farm ran long enough to know |
-| | In a large farm, up to 35% of new outbreaks take nearly everything, 90% to 98% of the harvest, and last 140 to 420 days. The chance grows between 12 and 70 greenhouses, and none follows for 20 years | Theoretical that one plant in every bed falls to one disease; the numbers are invented |
+| | In a large farm, up to 35% of new outbreaks take 70% to 88% of the harvest and last 170 to 540 days. The chance grows between 12 and 70 greenhouses, and none follows for 20 years | Theoretical that one plant in every bed falls to one disease; the numbers are invented |
 | Power, `power.ts` | 1.7 kW per person; 80 kW of lamps per greenhouse; life support first, then farms, then industry | Living power is invented. The lamps match [0.2 kW/m² for 16 hours][lamps], an illustrative assumption |
 | | Solar field: 2,000 m² at 24%. On Mars, 72 kW | Invented. On dry ground with air, output falls to 55% when no engineer is left to wipe off dust. Measured losses are [0.2% a sol][panel-dust]; here dust doesn't build up over time |
 | | Reactor: 150 kW for 14 years, about 80 kg of imports per kW, and 64 kg packed for the first ship | Optimistic: a study has [40 kW, 6.6 tonnes, and 8 years][reactor], or 165 kg per kW |
@@ -199,7 +199,7 @@ A rule lasts while people remember why. Each grown-up who was there, and at leas
 
 `state.rules` keeps every rule, also the dropped ones, with `kind`, `since`, `until`, `event`, and `author`.
 
-In 140 runs of 100 years, blows made 155 rules, and 38 of them were dropped after 5 to 74 years, half of them within 43. Second doors came back 18 times. No sealed store was dropped, because the great crop failures came late.
+These two measurements are older than the present numbers for great crop failures, which take less and last longer now. In 140 runs of 100 years, blows made 155 rules, and 38 of them were dropped after 5 to 74 years, half of them within 43. Second doors came back 18 times. No sealed store was dropped, because the great crop failures came late.
 
 The same blow was set on copies of 124 towns of more than 200 people, 60 to 90 years old, and on 191 young ones of about 110 people. Rows were tested only where the air outside kills, in 49 and 109 towns. A dropped rule protects as little as one that never was.
 
@@ -212,7 +212,30 @@ The same blow was set on copies of 124 towns of more than 200 people, 60 to 90 y
 
 These runs copied the state by hand and set the blow, the rule, and a full store. Without its rule, a small town loses a larger share to a lost row or a plague, and a large one to a failed harvest.
 
-`burden.ts` names the heaviest burden behind a shortage of parts or electronics, such as weak generators, strong gravity, or fast growth. It only explains; it changes no state.
+### How an ending is explained
+
+This changes no run. It decides only which cause the log names first, and what the report makes of it.
+
+- `burden.ts` names the heaviest burden behind a shortage of parts or electronics, such as weak generators, strong gravity, or fast growth. Where a quarter of the people died or left within eight years, that comes first. Ships that no longer come count for twelve years.
+- A parts shortage names a power cut first only if it has lasted more than 90 days.
+- An empty food store names what took most of the harvest: a disease now or in the last 500 days, too few or worn greenhouses, too little power, or too few hands. Diseases and power cuts count in full only after 180 days, because a store that holds months empties slowly.
+- A vote to go home says whether one ship is enough. It names a day first on which more than 6% of the people died.
+- `report.ts` tells a wave of broken machines as one, says how long a shortage had lasted before it did harm, and how many died or how many ships it took after a vote. It names the greatest blow of a famine, with the number that the summary gives.
+- A storm, flare, or illness of a kind that the colony had come through three times is called the last push. The trail then goes on to the years without spares, or to how little of the power was left without the sun.
+
+### How large towns end
+
+The four presets and 40 imagined planets, two seeds, and crews of 24, 80, 200, and 300 with 11 tonnes of cargo a head, at least 260: 352 runs of 100 years. A large town is one that passed 200 people and grew by a quarter. "Before" is the version without rules after blows, nitrogen, and homes that stay in a family.
+
+| | Before | Now |
+|---|---|---|
+| Large towns that ended or were abandoned | 56 of 223, 25% | 62 of 223, 28% |
+| Of those, landed with 24 or 80 people | 5 of 66 | 7 of 67 |
+| Colonies that never passed 200 people and ended | 101 of 110 | 102 of 109 |
+| Presets with their ordinary cargo and crews of 24, 50, and 80, eight seeds | 45 of 96 | 45 of 96 |
+| Large towns whose trail begins more than ten years before the end | 30 of 56 | 29 of 62 |
+
+The trails of the 62 begin with a shortage of spares in 20, a crop disease in 12, a breakdown in 12, a lack of power in 5, the end of support from home in 4, and others in 9. No first cause stands behind more than a third. How people die is less varied: hunger took the most in 46 of the 62, against 29 of 56 before. Spare oxygen plants made suffocation rarer, and whatever fails slowly now ends in an empty store.
 
 Historical settlements such as [Jamestown][jamestown] failed through a similar mix of late ships, hunger, and disease. No number here was fitted to them.
 
@@ -221,7 +244,7 @@ Historical settlements such as [Jamestown][jamestown] failed through a similar m
 We checked each item against the code.
 
 - **The planet doesn't answer.** A colony can't change the air, water, or climate. The weather is storms, a slow dust drift, and a slow temperature drift. There is no rain, snow, changing wind, volcano, or moon.
-- **One settlement, in one place.** It never moves, splits, or meets another. There are no trips, vehicles, trade, or migration between worlds. Ships are deliveries.
+- **One settlement, in one place.** It never moves, splits, or meets another. Quarters that shut their gates and leave were built and [taken out again](decisions/0010-no-quarters-that-split.md). There are no trips, vehicles, trade, or migration between worlds. Ships are deliveries.
 - **Air outside is all or nothing.** A planet either has air that people can breathe or it does not; nothing lies between. Carbon dioxide buildup is missing, and so are fires in ordinary air. All rooms share one mix. The weight of nitrogen doesn't pull on a floating site, and nobody bakes nitrogen out of rock.
 - **Disease isn't an epidemic model.** During an outbreak, everyone has the same chance in each step. Nobody infects anyone, and nobody becomes immune.
 - **No genetics.** Parents, children, and siblings don't become couples, but inbreeding has no cost. This hides a known limit on small populations.
@@ -239,7 +262,7 @@ We checked each item against the code.
 2. **Change it.** Name the source in a comment, or say that the number is invented. Use the functions in `src/core/math.ts`; a lint rule bans the engine's own. Change stocks with `move`, and give every event a cause.
 3. **Test it.** Run `npm test`. Add the case that showed the problem to `rules.test.ts`.
 4. **Compare many runs** before and after, with the same seeds.
-5. **Update this document.** Raise `RULES_VERSION` in `engine.ts`, now 11, if old experiments no longer replay.
+5. **Update this document.** Raise `RULES_VERSION` in `engine.ts`, now 12, if old experiments no longer replay.
 
 | Test in `test/core` | What it guards |
 |---|---|
@@ -248,6 +271,10 @@ We checked each item against the code.
 | `colony.test.ts` | Same seed, same result; balanced books; no electronics or reactors from nothing; causes; every person accounted for; what each system may write |
 | `rules.test.ts` | Rules that once went wrong, launch windows, elections, retreat, and different people on each planet |
 | `blows.test.ts` | Rules after blows: who makes them, what they cost and save, and when they are forgotten |
+| `homes.test.ts` | Who moves, who inherits a house, and who waits for one |
+| `partners.test.ts` | That a partnership stays on record after a death |
+| `report.test.ts` | The words of the trail: waves, long shortages, deaths before a ship, power behind dust |
+| `changes.test.ts` | Changes to a planet in a link |
 | `nitrogen.test.ts` | Where nitrogen comes from, the leak against the space station, warnings before the shortage, what a council closes, and fires |
 | `math.test.ts` | Accuracy and exact bits of the math; the random numbers |
 
