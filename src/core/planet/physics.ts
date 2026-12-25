@@ -68,7 +68,7 @@ export function isDug(water: WaterState): boolean {
 }
 
 /** What a colony stands on or in. It decides which structures make sense. */
-export type SiteKind = 'ground' | 'floating';
+export type SiteKind = 'ground' | 'floating' | 'sea';
 
 export interface StarFacts {
   luminositySolar: number;

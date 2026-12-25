@@ -78,6 +78,8 @@ export const CATALOG: Record<ObjectKind, CatalogEntry> = {
   school: designed('school-0', 'school-1'),
   // An envelope and the deck that it carries are one design.
   'lifting-envelope': designed('platform'),
+  // Nobody has drawn a raft yet, and no town has one.
+  raft: designed('platform'),
   platform: designed('platform'),
   gangway: designed('gangway'),
   mast: designed('antenna'),

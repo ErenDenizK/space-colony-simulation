@@ -549,6 +549,35 @@ export const STRUCTURE_TYPES: Record<StructureKind, StructureType> = {
     form: 'balloon',
     openAtNight: false,
   },
+  // Every number of the raft is invented. Its hull is magnesium out of the sea, and its joints
+  // are steel, which the sea does not give.
+  raft: {
+    kind: 'raft',
+    label: 'Raft',
+    use: 'room to stand on',
+    material: 60_000,
+    parts: 900,
+    electronics: 15,
+    labor: 300,
+    wanted: 'planner.ts',
+    priority: 0,
+    overboard: null,
+    power: 0,
+    draws: 'steady',
+    powerGroup: 'lifeSupport',
+    aloneAsSource: null,
+    crew: { engineer: 0.5 },
+    roomCubicMeters: 0,
+    peopleInside: 0,
+    lifetimeYears: 32,
+    failuresPerYear: 0.04,
+    longCables: false,
+    quakeWeakness: 0,
+    district: 'works',
+    footing: 'air',
+    form: 'machine',
+    openAtNight: false,
+  },
 };
 
 export const STRUCTURE_KINDS = Object.keys(STRUCTURE_TYPES) as StructureKind[];
