@@ -39,4 +39,22 @@ describe('lives worth following', () => {
       expect(whatRemains(state!, person)).toMatch(/\.$/);
     }
   });
+
+  it('tell of a silence between two people', () => {
+    let told = 0;
+    for (const state of runs)
+      for (const { a, b } of state.ties.quarrels.slice(0, 20))
+        for (const [id, other] of [
+          [a, b],
+          [b, a],
+        ] as const) {
+          const { moments } = lifeOf(state, state.people[id]!);
+          const name = state.people[other]!.name.split(' ')[0]!;
+          const line = moments.find(
+            ({ text }) => text.includes('no longer speaks to') && text.includes(name),
+          );
+          if (line) told += 1;
+        }
+    expect(told).toBeGreaterThan(5);
+  });
 });

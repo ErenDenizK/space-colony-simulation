@@ -16,7 +16,13 @@ import { objectModel } from './objects/catalog.ts';
 import { MAX_LAMPS } from './objects/model.ts';
 import { figureOf, RESIDENTS } from './objects/people.ts';
 import { rotorOf, turned, type Rotor } from './rotors.ts';
-import { footprint, planSettlement, type Placement, type SettlementPlan } from './settlement.ts';
+import {
+  footprint,
+  planSettlement,
+  rackStep,
+  type Placement,
+  type SettlementPlan,
+} from './settlement.ts';
 import { giantBearing, starDirection } from './sky.ts';
 import { SignRecord, outdoorsOn } from './signs.ts';
 import type { Terrain } from './terrain.ts';
@@ -259,9 +265,11 @@ export class ShownColony {
     const flying = this.shipHeight();
     const wind = this.place.facts.site.windMetersPerSecond;
     this.rotors = [];
+    const stores = this.signs.stores(this.day);
     const placements = [
       ...plan.placements.map((p, row) => {
         if (p.kind === 'landing-ship' && flying) return { ...p, y: p.y + flying };
+        if (p.kind === 'stores-rack') return { ...p, variant: rackStep(p.variant, stores) };
         if (p.kind === 'electronics-works' && atWork(this.hour) && lights[row * MAX_LAMPS]! > 0)
           return { ...p, kind: 'staffed-electronics-works' as const };
         const rotor = p.kind === 'wind-turbine' ? rotorOf(p, row, state, this.day, wind) : null;
@@ -283,6 +291,9 @@ export class ShownColony {
     const beds = this.signs.beds(this.day);
     const hoar = this.warmth?.hoar(this.day);
     const key = [
+      placements
+        .flatMap(({ kind, variant }) => (kind === 'stores-rack' ? [variant] : []))
+        .join('/'),
       ...plan.placements.map((p) => {
         if (p.structure === null && p.from === undefined) return '';
         return `${Math.round(this.growthOf(p) * 20)}`;

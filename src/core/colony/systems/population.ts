@@ -64,6 +64,11 @@ export function addPerson(context: ColonyContext, draft: NewPerson): Person {
     doseMilliSievert: 0,
     homes: [],
     claim: null,
+    friends: [],
+    quarrels: [],
+    grief: 0,
+    misses: null,
+    alone: [],
     partners: [],
     end: null,
   };

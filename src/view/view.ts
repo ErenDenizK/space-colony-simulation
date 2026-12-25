@@ -44,6 +44,7 @@ export interface SystemChart {
   orbits: OnCanvas[][];
   moonOrbit: OnCanvas[][];
   flown: OnCanvas[][];
+  /** Here, a radius is a share of the height. */
   marks: (Omit<Landmark, 'position'> & OnCanvas)[];
 }
 
@@ -245,6 +246,11 @@ export class ColonyView {
     }
   }
 
+  /** Radius of the planet in the picture, in meters. */
+  get radius(): number {
+    return this.place?.world.look.radius ?? 1;
+  }
+
   /** Homes with a lit front window at this moment. */
   get litHomes(): number {
     return this.lead?.litHomes ?? 0;
@@ -318,14 +324,17 @@ export class ColonyView {
       this.turned = 0;
     }
     this.among = among;
+    // Among the stones, one looks at them and not at the sky.
+    const sky = among ? null : this.around?.sky;
     this.path = clearOf(obstacles, {
-      ...(stand ? { stand } : {}),
+      ...(stand ? { stand: { ...stand, ...(sky ? { sky } : {}) } } : {}),
       window,
       heading,
       orbitHeading,
       radius: world.look.radius,
       airTop: world.look.airTop,
       floating: world.look.cloudWorld,
+      ...(this.around?.rise ? { rise: this.around.rise } : {}),
       ground: (x, z) => groundAt(world, terrain, x, z),
     });
   }
@@ -359,8 +368,7 @@ export class ColonyView {
   advance(seconds: number): boolean {
     this.sinceDrawn += seconds;
     const { playing: wait, calm } = this;
-    const ahead = this.position < 0 ? 0 : this.skyDays;
-    this.around?.setMoment(this.day + ahead, this.clock);
+    this.keepSky();
     const circling = this.around?.advance(seconds, { wait, follow: this.position < 0, calm });
     const changing = this.weather(1 - Math.exp(-seconds / WEATHER_SECONDS)) || circling === true;
     // People outside are too small to be seen from high above.
@@ -495,9 +503,10 @@ export class ColonyView {
       orbits: lines(orbits),
       moonOrbit: lines([moonOrbit]),
       flown: lines(flown),
-      marks: marks.flatMap(({ position, ...mark }) => {
+      marks: marks.flatMap(({ position, radius, ...mark }) => {
         const at = project(position);
-        return at ? [{ ...mark, ...at }] : [];
+        const deep = position.clone().add(from).dot(ahead);
+        return at ? [{ ...mark, ...at, radius: radius / deep / high / 2 }] : [];
       }),
     };
   }
@@ -514,10 +523,19 @@ export class ColonyView {
     return clamp(aside, -0.35, 0.35) * (1 - smoothstep(0.6, 0.85, this.position));
   }
 
+  /** Gives the sky its day and hour. From outside, it is the day of the town. */
+  private keepSky(): void {
+    const ahead = this.position < 0 ? 0 : this.skyDays;
+    this.around?.setMoment(this.day + ahead, this.clock);
+  }
+
   /** Puts the star and everything else into the sky, as this height of the eye sees it. */
   private lightSky(): void {
-    const { place, around, clock } = this;
+    const { place, around } = this;
     if (!place || !around) return;
+    around.way = Math.max(0, -this.position);
+    this.keepSky();
+    const clock = around.hour;
     const { parameters } = place.planet;
     // Seen from outside, a star that has set may not hang lower than its light comes from.
     const lowered = starDirection(parameters, place.facts, clock);
@@ -525,7 +543,7 @@ export class ColonyView {
     const seen =
       share > 0 ? lowered.lerp(trueDirection(parameters, place.facts, clock), share) : lowered;
     seen.normalize();
-    if (place.facts.star) this.stage.setStar(seen, seen.y >= 0);
+    if (place.facts.star) this.stage.setStar(seen, seen.y >= 0 && this.position > -0.1);
     this.stage.setCompany(around.company(seen));
   }
 
