@@ -349,18 +349,27 @@ void main() {
   at += 0.55 * vec2(wavy(vAt, 13.0), wavy(vAt.yx, 11.0));
   vec2 from = (at - vec2(0.0, 0.32)) / vec2(vSize.x, mix(0.62, 1.05, smoothstep(-0.2, 0.7, at.y)));
   float r = length(from);
+#if defined(CLEARS)
+  // Feet keep what the wind lays against the house from lying on the lowest step.
+  outColor = vec4(1.0 - 0.95 * uTread.z * vLife.x * (1.0 - smoothstep(0.7, 1.2, r)), 1.0, 1.0, 1.0);
+#elif defined(WORN)
+  trodden(vLife.y * (1.0 - smoothstep(0.7, 1.25, r)));
+#else
   float hollow = 1.0 - smoothstep(0.1, 1.0, r);
   float beside = 1.0 - 0.9 * smoothstep(0.35, 0.9, from.y / max(r, 0.1));
   // The step itself keeps feet from the ground below it.
   float rim = drift((r - 1.16) / 0.42) * beside * smoothstep(-1.1, -0.5, from.y);
   float dug = vLife.y * uPress.z * (1.0 - smoothstep(0.2, 0.6, uTile.z / float(TILE)));
   outColor = vec4(dug * (0.42 * rim * (1.0 + 1.2 * wavy(vAt, 7.0)) - hollow), 0.0, 0.0, 0.0);
+#endif
 #elif defined(CONTACT)
   vec2 right = vec2(vSpot.w, -vSpot.z);
   vec2 at = vec2(dot(q, right), dot(q, vSpot.zw)) / vSize.w;
   vec4 here = contactAt(at) * vSize.w;
   float d = here.x;
   float wide = here.y;
+  // Little gets in below a floor, or it would come up through its boards.
+  float beneath = smoothstep(-0.45, -0.05, here.z);
   float edge = 1.0 - smoothstep(0.86, 1.0, max(abs(at.x - vLife.x) / vSize.x, abs(at.y - vLife.y) / vSize.y));
 #ifdef VISITED
   // Whoever built it has dug and driven all around it, and whoever mends it walks around it.
@@ -375,6 +384,18 @@ void main() {
   float run = 0.07 + 1.3 * high;
   float around = d > 0.0 ? exp(-pow(d / run, 1.5)) : 1.0 - smoothstep(0.0, 0.35, -d);
   outColor = vec4(edge * high * around * (1.0 - smoothstep(0.12, 0.4, texel)), 0.0, 0.0, 0.0);
+#elif defined(CLOSE)
+  // Nobody walks or shovels right along a wall. So there the ground is as loose as the wind has
+  // left it, and it is never even: here it covers the lowest edge, and there the wall comes out.
+  float away = max(here.z, 0.0);
+  float heavy = smoothstep(0.15, 0.9, here.w);
+#if defined(CLEARS)
+  float free = heavy * edge * (1.0 - smoothstep(0.12, 0.5, away + 0.5 * wavy(vAt, 5.0)));
+  outColor = vec4(1.0, 1.0 - 0.92 * free, 1.0, 1.0);
+#else
+  float lump = 0.75 + 1.7 * wavy(vAt, 11.0) + 0.8 * wavy(vAt.yx, 5.0);
+  outColor = vec4(edge * beneath * heavy * 0.5 * uBank.x * max(lump, 0.05) * exp(-pow(away / 0.42, 1.5)), 0.0, 0.0, 0.0);
+#endif
 #else
   vec2 wind = vec2(dot(uWind, right), dot(uWind, vSpot.zw));
   // How far apart both samples are decides how softly the side of the wind turns into the lee. Read
@@ -386,11 +407,10 @@ void main() {
   float grown = vLife.z;
   // Wind also closes a low gap below a wall, so there the wall counts and not its feet.
   float heavy = smoothstep(0.15, 0.9, here.w);
-  // Whatever the world is like, some ground lies against the foot of a wall. It is never even:
-  // here it covers the lowest edge, and there the wall comes out of it.
+  // Whatever the world is like, some ground lies against the foot of a wall.
   float lump = 0.8 + 1.7 * wavy(vAt, 19.0) + 0.7 * wavy(vAt.yx, 6.0);
   float away = max(here.z, 0.0);
-  float lift = uBank.x * heavy * max(lump, 0.12) * (1.0 - 0.7 * grown * smoothstep(0.1, 0.9, faces.z)) * exp(-pow(away / uBank.y, 1.3));
+  float lift = 0.6 * uBank.x * beneath * heavy * max(lump, 0.12) * (1.0 - 0.7 * grown * smoothstep(0.1, 0.9, faces.z)) * exp(-pow(away / uBank.y, 1.3));
   // Each foot, peg, and bag has a small drift behind it, and a dent before it.
   float light = 1.0 - smoothstep(0.15, 0.7, wide);
   float shelter = 0.0;

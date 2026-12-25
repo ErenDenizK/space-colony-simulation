@@ -51,8 +51,11 @@ export const CONTACT_SIZE = 128;
 export const CONTACT_REACH = 2.6;
 /** What ends lower than this stands on the ground, in meters. */
 const TOUCHES = 0.07;
-/** Sand and snow that the wind lays against a wall close a gap below it up to this height. */
-const CLOSES = 0.26;
+/**
+ * What the wind lays against a wall also closes a gap below it, and it lies before the edge of a
+ * low floor and not on it. So a floor counts as a wall up to this height.
+ */
+const CLOSES = 0.45;
 /** Finest cells in which the outline is found, in meters, and how many there may be along a side. */
 const CELL = 0.05;
 const MOST_CELLS = 256;
@@ -120,14 +123,15 @@ function eachLow(
       Math.ceil((longest * (isFlat ? 1 : (top - low) / (high - low))) / step),
     );
     for (let row = 0; row <= rows; row += 1) {
-      const level = isFlat ? row / rows : low + ((top - low) * row) / rows;
+      // A rounded sum above the highest corner would divide by 0 below, and never come to an end.
+      const level = isFlat ? row / rows : Math.min(low + ((top - low) * row) / rows, top);
       const middle = isFlat ? 0.5 : at[b + 1]!;
       const [from, to] = isFlat ? [0, 1] : [low, high];
       const start = on(a, c, (level - from) / (to - from));
       const end =
         level <= middle
           ? on(a, b, middle > from ? (level - from) / (middle - from) : 1)
-          : on(b, c, (level - middle) / (to - middle));
+          : on(b, c, to > middle ? (level - middle) / (to - middle) : 1);
       const steps = Math.max(1, Math.ceil(Math.hypot(end[0] - start[0], end[1] - start[1]) / step));
       for (let k = 0; k <= steps; k += 1)
         found(

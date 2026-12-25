@@ -48,6 +48,11 @@ export function neglectAfter(years: number): number {
   return aged / (1 + aged);
 }
 
+/** Years without care that lead to some neglect. The inverse of `neglectAfter`. */
+export function yearsOf(neglect: number): number {
+  return neglect <= 0 ? 0 : HALF_YEARS * Math.pow(neglect / Math.max(1 - neglect, 1e-9), 1 / BEND);
+}
+
 /**
  * Packs everything into the one number that each instance carries, also how white its walls are
  * with frost. The shader reads it back: `steps = floor(x / BED_UNIT)` holds straw, bare, and frost

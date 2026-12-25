@@ -365,9 +365,8 @@ export class Town {
 
   /** The ways and homes that people have used, and how much somebody still does. */
   private walked(): [ways: InUse<Way>[], homes: InUse<Placement>[]] {
-    const all = this.settled.uniforms.uTread.z;
-    const steps = new Map(this.settled.doorsteps.map(({ row, used }) => [row, used]));
-    const usedAt = (row: number): number => all * (steps.get(row) ?? 1);
+    const { fresh } = this.settled;
+    const usedAt = (row: number): number => fresh[row] ?? 1;
     return [
       this.ways.flatMap((what, i) =>
         this.trodden[i] ? [{ what, used: Math.min(...what.ends.map(usedAt)) }] : [],

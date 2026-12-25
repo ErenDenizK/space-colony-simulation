@@ -47,6 +47,7 @@ const WARM_REACH = 1.45;
 
 /** An empty place. */
 export const NOTHING: Settling = {
+  fresh: [],
   pads: [],
   obstacles: [],
   doorsteps: [],
@@ -76,7 +77,7 @@ export class GroundMap {
   private readonly pads: Mesh;
   /** What each foot of a thing does to the ground: drifts, a wall of what gave way, and steps. */
   private readonly feet: readonly Mesh[];
-  private readonly bowls: Mesh;
+  private readonly bowls: readonly Mesh[];
   private readonly contacts = new ContactImages();
   private readonly contactImages: IUniform<ContactImages['texture']> = {
     value: this.contacts.texture,
@@ -164,10 +165,17 @@ export class GroundMap {
     // Nobody clears away the ground that a foot has pushed up, or it would stand on a table again.
     this.feet = [
       layer(2, { CONTACT: 1 }, 'adds'),
+      layer(3.1, { CONTACT: 1, CLOSE: 1 }, 'adds'),
       layer(4, { CONTACT: 1, PRESSED: 1 }, 'adds'),
       layer(5, { CONTACT: 1, VISITED: 1 }, 'joins'),
+      layer(5.1, { CONTACT: 1, CLOSE: 1 }, 'clears'),
     ];
-    this.bowls = layer(4, { BOWL: 1 }, 'adds');
+    // Feet clear and tread the ground before a step, whatever lies along the wall beside it.
+    this.bowls = [
+      layer(3.2, { BOWL: 1 }, 'clears'),
+      layer(4, { BOWL: 1 }, 'adds'),
+      layer(5.2, { BOWL: 1, WORN: 1 }, 'joins'),
+    ];
   }
 
   /** Pieces of all ways on which people go, for whoever draws their prints. */
@@ -178,6 +186,11 @@ export class GroundMap {
   /** Where people step out of a door, for the same. */
   get doorsteps(): readonly Doorstep[] {
     return this.standing.doorsteps;
+  }
+
+  /** How much is left of the last prints before each thing, from 0 to 1. */
+  get fresh(): readonly number[] {
+    return this.standing.fresh;
   }
 
   /**
@@ -220,7 +233,7 @@ export class GroundMap {
     );
     const steps = doorsteps.filter(({ worn, isStep }) => isStep && worn > 0.02);
     fill(
-      [this.bowls],
+      this.bowls,
       steps.map((d) => [
         ...[d.x, d.z, Math.sin(d.heading), Math.cos(d.heading)],
         ...[0.95, 0, 0, Math.abs(d.x * 0.37 + d.z * 0.61) % 1],

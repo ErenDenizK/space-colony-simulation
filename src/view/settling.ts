@@ -7,11 +7,14 @@
  * the rules. The formula of the shape is in `shaders/settled.ts`.
  */
 
+import { DAYS_PER_YEAR } from '../core/colony/types.ts';
 import { clamp, exp, lerp, smoothstep } from '../core/math.ts';
 import type { Footing } from '../core/planet/footing.ts';
+
 import { contactOf, isExact, type Touching } from './contact.ts';
 import { doorstepOf } from './doors.ts';
 import { footOf, guessedFoot, wallEndsOf, type Foot } from './foot.ts';
+import { yearsOf } from './neglect.ts';
 import { objectModel, type ObjectKind } from './objects/catalog.ts';
 import type { ObjectModel } from './objects/model.ts';
 import type { Placement } from './settlement.ts';
@@ -42,8 +45,6 @@ export interface Obstacle {
 
 /** Ground in front of a door, kept free and trodden as long as somebody goes in and out. */
 export interface Doorstep {
-  /** Row of the thing among the placements. */
-  row: number;
   x: number;
   z: number;
   heading: number;
@@ -74,6 +75,8 @@ export interface Pad {
 }
 
 export interface Settling {
+  /** For each placement, how much is left of the last prints before it. See `Traces`. */
+  fresh: number[];
   pads: Pad[];
   obstacles: Obstacle[];
   doorsteps: Doorstep[];
@@ -152,7 +155,7 @@ export function driftAfter(years: number, { windReach, loose }: Footing): number
 }
 
 /** Where people step out of a thing or walk up to it, and how far around they tread the ground. */
-export function doorOf(p: Placement): Omit<Doorstep, 'row' | 'used' | 'worn'> | null {
+export function doorOf(p: Placement): Omit<Doorstep, 'used' | 'worn'> | null {
   const visited = VISITED[p.kind];
   const step = doorstepOf(p);
   if (step) return { ...step, radius: visited ?? (p.kind === 'house' ? 3.2 : 5), isStep: true };
@@ -213,6 +216,27 @@ export function treadOf(footing: Footing): Treading {
     sink: clamp(0.003 + shown + 4 * boot * loose, 0.003, 0.13),
     walks,
   };
+}
+
+/** What is left of the work of feet once nobody comes any more, from 1 to 0. */
+export interface Traces {
+  /** Single prints. The next wind wipes them out. */
+  prints: number;
+  /** The hollow before a step. It is narrow and deep, so whatever flies by falls into it. */
+  bowl: number;
+  /** Ways. Pressed ground stays harder than the rest for years, also below what covers it. */
+  way: number;
+}
+
+/** Wind and rain need at least so long to take back half of a way. */
+const WAY_YEARS = 4;
+
+/** What a world has left of all tracks after some years in which nobody walked there. */
+export function tracesAfter(years: number, { printDays }: Footing): Traces {
+  const wayDays = Math.max(30 * printDays, WAY_YEARS * DAYS_PER_YEAR);
+  const days = Math.max(years, 0) * DAYS_PER_YEAR;
+  const left = (half: number): number => 1 / (1 + (days / half) ** 1.5);
+  return { prints: exp(-days / printDays), bowl: left(wayDays / 3), way: left(wayDays) };
 }
 
 /** The last piece of a wall that runs out into the ground, in meters. */
@@ -286,6 +310,7 @@ export function settlingOf(
   const obstacles: Obstacle[] = [];
   const doorsteps: Doorstep[] = [];
   const touching: Touching[] = [];
+  const fresh = placements.map(() => 1);
   const vague = new Set<ObjectModel>();
   const { walks, sink } = treadOf(footing);
   let isRough = false;
@@ -301,15 +326,17 @@ export function settlingOf(
     isRough ||= measured === undefined;
     const door = doorOf(p);
     const used = 1 - smoothstep(0.02, 0.5, neglect);
+    const left = tracesAfter(yearsOf(neglect), footing);
+    fresh[row] = left.prints;
     // At a door, everybody takes several steps on the same spot, and the house keeps off the wind.
-    if (door) doorsteps.push({ ...door, row, used, worn: used * trampled(8 * walks) });
+    if (door) doorsteps.push({ ...door, used, worn: left.bowl * trampled(8 * walks) });
     const foot = measured === undefined ? guessedFoot(model) : measured;
     if (PASSING.has(p.kind)) return;
     const grown = driftAfter(years, footing) * risen;
     const contact = isStone ? null : contactOf(model);
     if (contact) {
       const { x, z, heading, scale } = p;
-      const visited = used * (AROUND[p.kind] ?? SOMETIMES);
+      const visited = left.way * (AROUND[p.kind] ?? SOMETIMES);
       touching.push({ x, z, heading, scale, contact, grown, visited });
     }
     if (!isStone && !isExact(model)) vague.add(model);
@@ -341,7 +368,7 @@ export function settlingOf(
     });
     obstacles.push(...heapsAt(p, model, obstacles.at(-1)!));
   });
-  return { pads, obstacles, doorsteps, touching, isRough, vague: [...vague] };
+  return { fresh, pads, obstacles, doorsteps, touching, isRough, vague: [...vague] };
 }
 
 /** How wide the bank around a pad is, in meters, where the ground lies so far above or below it. */

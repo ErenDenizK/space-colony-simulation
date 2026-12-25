@@ -3,7 +3,9 @@
 import { describe, expect, it } from 'vitest';
 import type { Footing } from '../../src/core/planet/footing.ts';
 import { RandomStream } from '../../src/core/random.ts';
-import { changedWalks, printsOf, type Walk } from '../../src/view/prints.ts';
+import { doorstepOf } from '../../src/view/doors.ts';
+import { changedWalks, printsOf, walksOf, type Walk } from '../../src/view/prints.ts';
+import type { Placement } from '../../src/view/settlement.ts';
 
 const footing: Footing = {
   loose: 1,
@@ -66,6 +68,60 @@ describe('prints in a tile', () => {
     // Boots come after all wheels, so what is new lies in between.
     const presses = new Set(after.presses);
     expect(before.presses.filter((one) => !presses.has(one))).toEqual([]);
+  });
+
+  it('differ from each other, left and right, and deeper under a load', () => {
+    const { presses, spots } = printsOf(
+      walks().filter(({ rover }) => !rover),
+      footing,
+      { x: 0, y: 0, z: 60 },
+    );
+    const feet = presses.filter((_, i) => i % 4 === 0);
+    const depths = presses.filter((_, i) => i % 4 === 1);
+    const lengths = spots.filter((_, i) => i % 4 === 3).map((half) => 2 * half);
+    const left = feet.filter((foot) => foot > 0).length / feet.length;
+    expect(left).toBeGreaterThan(0.45);
+    expect(left).toBeLessThan(0.55);
+    expect(feet.filter((foot) => Math.abs(foot) > 1).length).toBeGreaterThan(0.02 * feet.length);
+    // A boot is about 30 cm long.
+    expect(Math.min(...lengths)).toBeGreaterThan(0.24);
+    expect(Math.max(...lengths)).toBeLessThan(0.36);
+    expect(Math.max(...depths)).toBeGreaterThan(1.8 * Math.min(...depths));
+  });
+
+  it('gather on the ways and before the doors', () => {
+    const home: Placement = {
+      ...{ kind: 'house', variant: 0, x: 0, y: 0, z: 0, heading: 0.4, scale: 1 },
+      structure: 0,
+    };
+    const door = doorstepOf(home)!;
+    const points = Array.from({ length: 12 }, (_, i): [number, number] => [
+      door.x + 4 * i * Math.sin(0.4),
+      door.z + 4 * i * Math.cos(0.4),
+    ]);
+    const way = { ends: [0], points, used: 1, half: 0.3, loads: 0, gate: null };
+    const count = (printDays: number, used: number): number[] => {
+      const calm = { ...footing, printDays };
+      const all = walksOf([{ what: home, used }], [{ what: way, used }], calm);
+      const { spots } = printsOf(all, calm, { x: door.x, y: door.z, z: 25 });
+      const near = [0, 0, 0];
+      for (let i = 0; i < spots.length; i += 4) {
+        const [x, z] = [spots[i]! - door.x, spots[i + 1]! - door.z];
+        const along = x * Math.sin(0.4) + z * Math.cos(0.4);
+        const aside = Math.abs(x * Math.cos(0.4) - z * Math.sin(0.4));
+        if (Math.hypot(x, z) < 1.5) near[0]! += 1;
+        if (along > 0 && aside < 1.5) near[1]! += 1;
+        near[2]! += 1;
+      }
+      return near;
+    };
+    const [atDoor, onWay, all] = count(1000, 1) as [number, number, number];
+    expect(onWay / all).toBeGreaterThan(0.5);
+    // The ground before the door is 7 square meters of the 2500 in the tile.
+    expect(atDoor / all).toBeGreaterThan(0.1);
+    // Where rain wipes the ground every few hours, only the last walks are left.
+    expect(count(0.05, 1)[2]).toBeLessThan(all / 3);
+    expect(count(1000, 0)[2]).toBe(0);
   });
 
   it('are worked out again only for walks that have changed', () => {

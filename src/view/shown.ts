@@ -15,7 +15,7 @@ import { ErrandRecord } from './errands.ts';
 import { benchOn, feelLikeSitting, isEvening, pennantAt, sittersOn, type Sitter } from './bench.ts';
 import { heapAt, heapGrowth, standOn, stonesOn, type Stand } from './lookout.ts';
 import { MarkRecord } from './marks.ts';
-import { NeglectRecord, neglectAfter, packNeglect, type Beds } from './neglect.ts';
+import { NeglectRecord, packNeglect, type Beds } from './neglect.ts';
 import { objectModel } from './objects/catalog.ts';
 import { meshesArrived } from './objects/library.ts';
 import { MAX_LAMPS, type ObjectModel } from './objects/model.ts';
@@ -38,6 +38,7 @@ import {
   rainOf,
   settlingOf,
   stoneInWind,
+  tracesAfter,
   trampled,
   treadOf,
   type Pad,
@@ -574,11 +575,11 @@ export class ShownColony {
       },
       footing,
     );
-    const gone = neglectAfter((day - neglect.endedDay) / DAYS_PER_YEAR);
+    const { way } = tracesAfter((day - neglect.endedDay) / DAYS_PER_YEAR, footing);
     const treading = treadOf(footing);
     const { depth, rim, walks } = treading;
-    this.laneDepth = depth * trampled(walks) * (1 - gone);
-    const tread = new Vector4(depth, rim, 1 - gone, driftAfter(Infinity, footing));
+    this.laneDepth = depth * trampled(walks) * way;
+    const tread = new Vector4(depth, rim, way, driftAfter(Infinity, footing));
     this.town.setSettling(settling, rainOf(footing), tread, bankOf(footing), treading);
     this.pads = settling.pads;
     this.vague = settling.vague;
