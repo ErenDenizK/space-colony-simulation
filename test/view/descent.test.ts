@@ -115,4 +115,21 @@ describe('the lookout', () => {
       expect(pose.position.distanceTo(STAND.eye)).toBeLessThan(0.02);
       expect(pose.target.distanceTo(STAND.target)).toBeLessThan(0.02);
     });
+
+  it('is reached without a last drop from the height that clears the hill below it', () => {
+    const { eye } = STAND;
+    const hill = (x: number, z: number): number =>
+      Math.max(0, eye.y - 1.6 - 0.1 * Math.hypot(x - eye.x, z - eye.z));
+    const track = clearOf(ROOFS, path({ stand: STAND, ground: hill }));
+    const rest = restOn(track, 1.6)!;
+    for (const step of [-0.001, 0.001])
+      expect(descentPose(track, rest + step, 1.6).position.distanceTo(eye)).toBeLessThan(1.2);
+    let before = descentPose(track, rest - 0.04, 1.6).position;
+    for (let s = rest - 0.0395; s < rest + 0.04; s += 0.0005) {
+      const { position } = descentPose(track, s, 1.6);
+      expect(position.y).toBeGreaterThan(hill(position.x, position.z) + 0.5);
+      expect(Math.abs(position.y - before.y)).toBeLessThan(0.35);
+      before = position;
+    }
+  });
 });

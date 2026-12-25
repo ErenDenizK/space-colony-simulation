@@ -141,6 +141,8 @@ let awaited = false;
 const opening = new Opening();
 /** Whom the window at the end of the way down belongs to, as long as they live here. */
 let host: number | null = null;
+/** Whether the way down bends to each new house of theirs. */
+let keepsUp = false;
 /** Seconds of the telling that have passed, where time follows the story. */
 let toldSeconds = 0;
 let running = false;
@@ -711,6 +713,7 @@ function hostToday(): number | null {
 /** Points the way down at the window of somebody known, or at the best one if they are gone. */
 function chooseWindow(): void {
   host = hostToday();
+  keepsUp = host !== null;
   view.follow(host);
   if (host === null) view.retarget();
 }
@@ -719,6 +722,7 @@ function chooseWindow(): void {
 function leaveHost(): void {
   if (host !== null) view.follow(null);
   host = null;
+  keepsUp = false;
 }
 
 /** Sends the eye somewhere, and lets the years begin once it is there. */
@@ -1208,11 +1212,9 @@ function showSummary(): void {
 
 /** Two sentences about one thing, each with the future that it belongs to. */
 function bothFutures(was: string, now: string): HTMLElement[] {
-  return [
-    ['As it was', was],
-    [other!.question.label, now],
-  ].map(([future, text]) =>
-    make('span', { class: 'life' }, make('span', { class: 'future', text: `${future}: ` }), text!),
+  const both = [['As it was', was] as const, [other!.question.label, now] as const];
+  return both.map(([future, text]) =>
+    make('span', { class: 'life' }, make('span', { class: 'future', text: `${future}: ` }), text),
   );
 }
 
@@ -1501,6 +1503,11 @@ function frame(now: number): void {
     if (Math.abs(drift) < 0.002) drift = 0;
     view.position = clamp(view.position + drift * seconds, view.position < 0 ? -1 : 0, 1);
     moving = true;
+  }
+  // On its way to the hill, the eye would rise over the town whenever they move to another house.
+  if (host !== null && keepsUp !== (heading !== 'rest')) {
+    keepsUp = !keepsUp;
+    view.follow(keepsUp ? host : null);
   }
   // From the lookout nobody sees into the rooms, and years pass more smoothly without them.
   view.furnished = heading === 1 || view.position > restOn() + 0.05;
