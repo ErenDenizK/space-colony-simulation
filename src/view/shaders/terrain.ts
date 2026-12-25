@@ -642,7 +642,8 @@ void main() {
     vec3 glint = uStarLight * starlightAt(altitude, sine) * shine * mix(9.0, 0.6, ice);
     vec3 sent = wet * mix(1.0, 0.22, ice) * fresnel * (sky + glint);
     result += sent;
-    mirrorShare = max(mirrorShare * (1.0 - wet), wet * clamp(dot(sent, vec3(0.333)) / max(dot(result, vec3(0.333)), 1e-9), 0.0, 1.0));
+    // Ice is too rough for a clear image. Searched for there, a house would leave a few black dots.
+    mirrorShare = max(mirrorShare * (1.0 - wet), wet * (1.0 - ice) * clamp(dot(sent, vec3(0.333)) / max(dot(result, vec3(0.333)), 1e-9), 0.0, 1.0));
   }
   // Above 1, the last number says how much of this light is a mirror image. See COMPOSE_FRAGMENT.
   outColor = vec4(result, 1.0 + mirrorShare);

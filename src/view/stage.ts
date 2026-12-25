@@ -1048,9 +1048,9 @@ export class Stage {
       star ? 1.34 : 1.2,
       height,
     );
-    // Contrast draws color out as well. Smog has more than enough of it, and seen for hours it pales.
+    // Contrast draws color out as well.
     const contrast = develop.uContrast!.value as number;
-    develop.uColorfulness!.value = 1 + (contrast - 1) * 0.8 - 0.48 * smog * (1 - height);
+    develop.uColorfulness!.value = 1 + (contrast - 1) * 0.8;
     // What the eye has adapted to stays; what is brighter or darker moves away from it.
     develop.uPivot!.value = lerp(key * 0.62, 0.22, height);
     this.shared.uExposure!.value = exposure;

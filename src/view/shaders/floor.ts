@@ -184,7 +184,8 @@ void main() {
   float many = mix(0.35, 0.62, max(wet, frozen)) * mix(1.0, 0.55, still) * mix(1.0, 0.4, moved);
   vec2 rock = stones(vAt, 0.27, many * 0.8 * show, round_, tail);
   vec2 more = stones(vAt + 7.3, 0.9, many * show, round_, tail);
-  vec2 most = stones(vAt + 21.1, 3.4, many * 0.62 * show, round_, tail);
+  // Rivers grind stones small. Large round ones would all look alike, so only broken rock is large.
+  vec2 most = stones(vAt + 21.1, 3.4, many * 0.62 * show * (1.0 - round_), round_, tail);
   // Stones lie in fields, with open ground between.
   float field = smoothstep(0.3, 0.75, wide.g);
   height += (rock.x * field + more.x * mix(0.3, 1.0, field) + most.x) * (1.0 - worn);
@@ -202,7 +203,13 @@ void main() {
   // Puddles follow the land, so most of them lie together, and wide stretches are only damp.
   float hollow = texture(uNoise, vec3(withWind(vAt) / vec2(71.0, 43.0), 0.45)).r;
   if (wet > 0.0) lying = smoothstep(0.6, 1.4, low * 0.62 + (0.5 - hollow) * 1.6 + wet * 0.92) * smoothstep(0.02, 0.3, wet);
-  else if (snow < 0.98) lying = smoothstep(0.62, 0.95, low * 0.8 + snow * 1.15 + (fine.g - 0.5) * 0.3) * smoothstep(0.0, 0.1, snow) * (1.0 - worn);
+  else if (snow < 0.98) {
+    // Wind sweeps open ground bare and leaves snow in long tongues, most of it in the same few hollows.
+    vec2 way = withWind(vAt + (middle.rg - 0.5) * 1.6);
+    float tongue = texture(uNoise, vec3(way / vec2(27.0, 5.5), 0.13)).r * 0.65 + texture(uNoise, vec3(way / vec2(9.0, 1.7), 0.57)).g * 0.35;
+    float gathered = (0.5 - hollow) * 2.6 + (tongue - 0.5) * 1.7 - height * 7.0 + snow * 0.75;
+    lying = smoothstep(0.42, 0.8, gathered + (fine.g - 0.5) * 0.35) * smoothstep(0.0, 0.1, snow) * (1.0 - worn);
+  }
   outColor = vec4(height, worn, lying, stone);
 }
 `;
