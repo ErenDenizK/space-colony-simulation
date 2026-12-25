@@ -16,6 +16,7 @@ import { scatterBlocks } from './blocks.ts';
 import { layStones, type Remembered } from './graves.ts';
 import { chooseLookout, heapAt, standOn, type Lookout } from './lookout.ts';
 import type { Pattern } from './look.ts';
+import { layLines } from './moorings.ts';
 import { objectModel, type ObjectKind } from './objects/catalog.ts';
 import type { Movement } from './objects/motions.ts';
 import { RACK_STEPS } from './objects/racks.ts';
@@ -890,16 +891,16 @@ function planFloating(
       from: Math.max(day, before),
     });
   }
+  for (const line of layLines(rafts.decks, from, rafts.rafts, front))
+    placements.push({ ...line, structure: null });
   const first = Math.min(...from.filter((day) => day !== undefined));
   const watch = first < Infinity ? rafts.watch() : null;
-  if (watch)
-    placements.push({
-      ...watch.deck,
-      kind: 'platform',
-      structure: null,
-      variant: 0,
-      scale: 1,
-      from: first,
-    });
+  if (watch) {
+    const scenery = { structure: null, variant: 0, scale: 1, from: first };
+    placements.push(
+      { ...watch.deck, ...scenery, kind: 'platform' },
+      { ...watch.pulpit, ...scenery, kind: 'pulpit' },
+    );
+  }
   return { placements, paths: [], front, lookout: null, watch };
 }

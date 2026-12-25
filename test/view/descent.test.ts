@@ -39,6 +39,10 @@ const ROOFS: readonly Obstacle[] = Array.from({ length: 24 }, (_, i) => {
 /** Somewhere to stand in front of the town, on a heap of soil. */
 const STAND = { eye: new Vector3(210, 17, 205), target: new Vector3(0, 3, 0) };
 
+/** The same on a deck that floats, where one looks down at the clouds. */
+const ALOFT: Partial<DescentPath> = { floating: true, ground: () => -900 };
+const RAILING = { eye: new Vector3(150, 7, 130), target: new Vector3(20, -36, -40) };
+
 /** A giant at a height, given as a sine, behind the town. */
 function lifted(sine: number): Partial<DescentPath> {
   const level = -Math.sqrt(1 - sine * sine);
@@ -52,6 +56,12 @@ const PATHS: Record<string, DescentPath> = {
     ground: (x, z) => 60 * Math.sin(x / 310) * Math.cos(z / 270) + 9 * Math.sin(x / 41),
   }),
   'a floating settlement': path({ floating: true, ground: () => -900 }),
+  'a railing high above the clouds': path({ ...ALOFT, stand: RAILING }),
+  'a railing from which the way bends around other decks': path({
+    ...ALOFT,
+    stand: RAILING,
+    bend: { steep: 0.28, angle: -0.48 },
+  }),
   'half a turn on the way down': path({ orbitHeading: 0.4 + Math.PI * 0.97 }),
   'a small planet': path({ radius: 26_000, airTop: 4_200 }),
   'a town in the way': clearOf(ROOFS, path({})),

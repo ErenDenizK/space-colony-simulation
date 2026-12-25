@@ -35,13 +35,13 @@ const LANE = { half: 13, spread: 0.075, far: 700 };
 /** Angle between the middle of the view and the lane, to the right of it, in radians. */
 const LANE_ASIDE = 0.13;
 /** The view passes the middle of the town by this much, in radians. The town lies to the left. */
-const VIEW_ASIDE = 0.1;
+const VIEW_ASIDE = 0.14;
 
 /**
- * Somebody at the railing: to the right of the middle of the watch, ahead, and up, in meters. One
- * of the lines that carry the deck stands just inside of the picture.
+ * Somebody on the step outside of the railing: to the right of the middle of the watch, ahead, and
+ * up, in meters. See `objects/pulpit.ts`.
  */
-const EYE = { right: 10.35, ahead: -5.35, up: 1.65 };
+const EYE = { right: 10.35, ahead: -9, up: 1.65 };
 /** How far below the horizontal the eye looks, in radians. It sees the town above and the clouds below. */
 const LOOKS_DOWN = 0.235;
 
@@ -67,6 +67,8 @@ export interface Watch {
   deck: { x: number; y: number; z: number; heading: number };
   eye: [number, number, number];
   target: [number, number, number];
+  /** The step on which they stand. */
+  pulpit: { x: number; y: number; z: number; heading: number };
   /** All other decks that the town ever gets. */
   town: readonly Deck[];
 }
@@ -96,6 +98,16 @@ export function inFrame(heading: number, right: number, ahead: number): { x: num
   const c = Math.cos(heading);
   return { x: right * c + ahead * s, z: ahead * c - right * s };
 }
+
+const RESERVED: Raft = {
+  right: NEIGHBOR.right,
+  ahead: NEIGHBOR.ahead,
+  y: NEIGHBOR.up,
+  rows: 2,
+  turn: 0.02,
+  homes: true,
+  parent: 0,
+};
 
 /** Direction from the watch over the town, against the direction in which homes look. */
 const VIEW = Math.atan2(WATCH.right + EYE.right, WATCH.ahead + EYE.ahead) - VIEW_ASIDE;
@@ -183,7 +195,7 @@ export class Rafts {
       index === 0
         ? { ...own, right: 0, ahead: 0, y: 0, parent: null }
         : index === 2 && homes
-          ? { ...own, ...NEIGHBOR, y: NEIGHBOR.up, rows: 2, turn: 0.02, parent: 0 }
+          ? RESERVED
           : this.nextTo(own, random);
     if (!raft) return false;
     rafts.push(raft);
@@ -210,22 +222,23 @@ export class Rafts {
       .map((raft, i) => ({ raft, i }))
       .filter(({ i }) => isNew || i >= this.clump || rafts.length < 5);
     for (const all of [parents, rafts.map((raft, i) => ({ raft, i }))]) {
-      let best: Raft | null = null;
-      let least = Infinity;
-      for (const { raft, i } of all)
-        for (const [right, ahead] of WAYS) {
+      const spots = all.flatMap(({ raft, i }) =>
+        WAYS.map(([right, ahead]) => {
           const back = ahead < -40 ? ahead - (raft.rows - 1) * DECK_STEP : ahead;
           const spot = {
             right: raft.right + right * gap + random.between(-3, 3),
             ahead: raft.ahead + back * gap + random.between(-9, 9),
           };
           const cost = this.costOf(spot, own.homes) + random.between(0, 26);
-          if (cost >= least || !this.isFree({ ...own, ...spot, y: 0, parent: i })) continue;
-          least = cost;
-          best = { ...own, ...spot, y: 0, parent: i };
-        }
-      if (!best) continue;
-      const { y } = rafts[best.parent!]!;
+          return { ...spot, cost, parent: i };
+        }),
+      );
+      spots.sort((a, b) => a.cost - b.cost);
+      const spot = spots.find((one) => this.isFree({ ...own, ...one, y: 0 }));
+      if (!spot) continue;
+      const { right, ahead, parent } = spot;
+      const best: Raft = { ...own, right, ahead, parent, y: 0 };
+      const { y } = rafts[parent]!;
       const far = Math.hypot(best.right, best.ahead);
       // Works weigh more and find their balance lower down. Whoever hangs behind wants to look over
       // the others.
@@ -250,7 +263,9 @@ export class Rafts {
 
   private isFree(raft: Raft): boolean {
     for (let row = 0; row < raft.rows; row += 1) if (isKeptOpen(rowOf(raft, row))) return false;
-    return this.rafts.every((other) => {
+    // The place beside the watch is kept until somebody moves in.
+    const others = this.rafts.length < 3 ? [...this.rafts, RESERVED] : this.rafts;
+    return others.every((other) => {
       for (let row = 0; row < raft.rows; row += 1)
         for (let k = 0; k < other.rows; k += 1) {
           const [a, b] = [rowOf(raft, row), rowOf(other, k)];
@@ -279,6 +294,7 @@ export class Rafts {
     return {
       deck,
       eye,
+      pulpit: { x: eye[0], y: deck.y, z: eye[2], heading: front + Math.PI + VIEW },
       town: this.decks,
       target: [eye[0] + look.x, eye[1] - Math.tan(LOOKS_DOWN) * far, eye[2] + look.z],
     };
@@ -298,6 +314,26 @@ const WAYS: readonly (readonly [right: number, ahead: number])[] = [-1, 1]
     [-34, -64],
     [34, -64],
   ]);
+
+/**
+ * The tallest clouds around the town, as somebody on the watch sees them when the town arrives: angle
+ * to the left of the middle of the view in radians, distance, and how far they rise above the others,
+ * in meters. One stands beside the lane, where its height can be read against the horizon.
+ */
+const TOWERS = [
+  { aside: -0.235, away: 3700, rise: 430 },
+  { aside: 0.06, away: 6600, rise: 520 },
+  { aside: 0.47, away: 2300, rise: 300 },
+] as const;
+
+/** Where these clouds stand, in the frame of the picture, and how far they rise. */
+export function towersAround(front: number): { x: number; z: number; rise: number }[] {
+  const eye = inFrame(front, WATCH.right + EYE.right, WATCH.ahead + EYE.ahead);
+  return TOWERS.map(({ aside, away, rise }) => {
+    const at = inFrame(front + Math.PI + VIEW + aside, 0, away);
+    return { x: eye.x + at.x, z: eye.z + at.z, rise };
+  });
+}
 
 /** Room between the eye and what it passes, in meters. */
 const ROOM = 0.9;

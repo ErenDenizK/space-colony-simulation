@@ -344,8 +344,10 @@ export class ColonyView {
     const [first] = this.colonies;
     // Beside another future, both heaps lie at one place, and the eye stands on the higher one.
     const heap = Math.max(...this.colonies.map((colony) => colony.heap));
-    // Once nobody is left, there is nobody on the bench either. The eye goes down to the stones.
-    const among = this.colonies.length === 1 && first!.deserted;
+    // Once nobody is left, there is nobody on the bench either. The eye goes down to the stones, and
+    // a floating town has none.
+    const among =
+      this.colonies.length === 1 && first!.deserted && first!.plan.watch === null;
     const stand = first?.lookout(heap, among);
     const bend = lead?.target ? lead.bendTo(lead.target.placement) : null;
     if (among !== this.among && this.path && this.position > 0.02) {

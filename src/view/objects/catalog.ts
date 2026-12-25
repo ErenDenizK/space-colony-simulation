@@ -6,7 +6,9 @@ import { designedModel } from './library.ts';
 import type { ObjectModel } from './model.ts';
 import { RACK_STEPS } from './racks.ts';
 import { RESIDENTS } from './people.ts';
+import { pulpit } from './pulpit.ts';
 import { boulder, BOULDER_VARIANTS } from './rocks.ts';
+import * as ropes from './ropes.ts';
 import { modelOf, type StandIn } from './stand-in.ts';
 import * as standIns from './stand-ins.ts';
 
@@ -14,6 +16,9 @@ import * as standIns from './stand-ins.ts';
 export type SceneryKind =
   | 'platform'
   | 'gangway'
+  | 'pulpit'
+  | 'mooring'
+  | 'plumb-line'
   | 'mast'
   | 'staffed-electronics-works'
   | 'landing-pad'
@@ -80,6 +85,10 @@ export const CATALOG: Record<ObjectKind, CatalogEntry> = {
   'lifting-envelope': designed('platform'),
   platform: designed('platform'),
   gangway: designed('gangway'),
+  pulpit: plain(pulpit),
+  mooring: plain(ropes.mooring, ropes.MOORING_VARIANTS),
+  // Without lanterns, and with them.
+  'plumb-line': plain(ropes.plumbLine, 2),
   mast: designed('antenna'),
   'landing-pad': designed('landing-pad'),
   'landing-ship': designed('ship'),

@@ -189,6 +189,7 @@ vec3 townLight = vec3(0.0);
 void gatherTown() {
   float sum = 0.0;
   townAt = vec3(0.0);
+  townLight = vec3(0.0);
   for (int g = 0; g < GLOWS; g++) {
     float weight = dot(uGlowLight[g], vec3(0.333));
     townAt += (uGlow[g].xyz - uCenter) * weight;
@@ -570,6 +571,9 @@ void main() {
     vec3 site = p + uCenter;
     vec3 gas = uGas * exp(-height / uGasHeight);
     vec3 haze = uHaze * exp(-height / uHazeHeight) * hazePattern(site, height);
+#ifdef DECK
+    haze *= clearness(length(site));
+#endif
     vec3 lost = max(gas + haze, vec3(1e-9));
     vec3 dust = haze * uHazeAlbedo;
     vec3 direct = starlightAt(height, sine) * farShadow(site);
@@ -643,7 +647,10 @@ void main() {
   else light += kept * veil.rgb;
   kept *= veil.a;
   light += shellLight(from, ray, t1, cosine) * kept;
+#ifndef DECK
+  // Mist creeps over the ground. Below a town that floats, there is none.
   throughLow(ray, t1, cosine, light, kept);
+#endif
   light += shaftOfWindow(ray, t1);
 
   outLight = vec4(light, stored);

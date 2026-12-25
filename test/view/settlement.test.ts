@@ -2,6 +2,12 @@
 
 import { describe, expect, it } from 'vitest';
 import type { Structure } from '../../src/core/colony/types.ts';
+import {
+  MOORING_LENGTH,
+  PLUMB_LAG,
+  PLUMB_LENGTH,
+  mooringRise,
+} from '../../src/view/objects/ropes.ts';
 import { generatePlanet } from '../../src/core/planet/generate.ts';
 import { derivePlanet } from '../../src/core/planet/physics.ts';
 import { findPreset } from '../../src/core/planet/presets.ts';
@@ -140,6 +146,44 @@ describe('a floating town', () => {
       );
       if (own.length > 0) expect(deck.from).toBe(Math.min(...own.map((p) => p.structure! * 30)));
     }
+  });
+
+  it('ties every raft to another one, and hangs lines into the clouds', () => {
+    const placements = town('lines');
+    const decks = placements.filter((p) => p.kind === 'platform');
+    /** Decks from which a point hangs, by its height above them. */
+    const hangsAt = (x: number, y: number, z: number, from: number) =>
+      decks.filter((deck) => {
+        const up = y - deck.y;
+        return Math.hypot(deck.x - x, deck.z - z) < 18.5 && up > -2 && up < 9 && (deck.from ?? 0) <= from;
+      });
+    const ropes = placements.filter((p) => p.kind === 'mooring');
+    const plumbs = placements.filter((p) => p.kind === 'plumb-line');
+    expect(ropes.length).toBeGreaterThan(20);
+    // Water comes up at the first raft, even where only homes are.
+    expect(plumbs.length).toBeGreaterThan(0);
+    for (const { variant, x, y, z, heading, scale, from = 0 } of ropes) {
+      const length = MOORING_LENGTH * scale;
+      const rise = mooringRise(variant) * length;
+      const starts = hangsAt(x, y, z, from);
+      const ends = hangsAt(
+        x + Math.sin(heading) * length,
+        y + rise,
+        z + Math.cos(heading) * length,
+        from,
+      );
+      expect(starts).not.toEqual([]);
+      expect(ends).not.toEqual([]);
+    }
+    for (const { x, y, z, heading, from = 0 } of plumbs)
+      expect(
+        hangsAt(
+          x - Math.sin(heading) * PLUMB_LAG,
+          y + PLUMB_LENGTH,
+          z - Math.cos(heading) * PLUMB_LAG,
+          from,
+        ),
+      ).not.toEqual([]);
   });
 });
 

@@ -56,6 +56,7 @@ import { clamp, lerp, smoothstep } from '../core/math.ts';
 import type { Unseen } from '../core/planet/unseen.ts';
 import { RandomStream } from '../core/random.ts';
 import { AIR_TABLES, lightAtSite, type AirTables } from './air.ts';
+import { towersAround } from './aloft.ts';
 import { Bodies, type BodySight, type ShownBody } from './bodies.ts';
 import type { CloudMap } from './clouds.ts';
 import type { ModelMaterials } from './copies.ts';
@@ -98,7 +99,7 @@ import {
 } from './shaders/terrain.ts';
 import { LEAST_STEP } from './terrain-mesh.ts';
 import { Craters, RAYS } from './craters.ts';
-import { gloryOf } from './deck.ts';
+import { clearShare, clearnessAt, gloryOf } from './deck.ts';
 import { NEAR_HALF, nearMiddle } from './ground-map.ts';
 import { NearGround } from './near-ground.ts';
 import { buildChop } from './sea.ts';
@@ -109,6 +110,7 @@ import { sprayPlaces } from './spray.ts';
 import { Water } from './water.ts';
 import { airIn, hazeIn, type StormAir } from './weather.ts';
 import { SURF_STEP } from './shore-mesh.ts';
+import { directionFromSite } from './terrain.ts';
 import { FINE_SEGMENTS, buildNoiseBlock, type WorldData } from './world.ts';
 
 /** How much work a frame may take. */
@@ -678,6 +680,8 @@ export class Stage {
       uDroplet: value(new Vector4()),
       uAirFoot: value(0),
       uStarWidth: value(0),
+      uClearShare: value(1),
+      uTowers: value(Array.from({ length: 3 }, () => new Vector4())),
       uSettled: value<Texture | null>(null),
       uSettledTown: value(new Vector4(0, 0, 1, 0)),
       uSettledNear: value(new Vector4(0, 0, 1, 0)),
@@ -1016,6 +1020,11 @@ export class Stage {
     set('uBelts', new Vector2(look.belts.count, look.belts.contrast));
     set('uDroplet', new Vector4(...gloryOf(look.droplets)));
     set('uStarWidth', look.star?.angularRadius ?? 0);
+    towersAround(world.front).forEach(({ x, z, rise }, i) => {
+      const [east, up, south] = directionFromSite(frame, x, 0, z);
+      const r = look.radius;
+      (this.shared.uTowers!.value as Vector4[])[i]!.set(east * r, up * r, south * r, rise);
+    });
     set('uGrain', new Vector3(look.grain.streaks, look.grain.pits, look.grain.nets));
     const craters = new Craters(look);
     const { shares, filled, seed, flatter } = craters.numbers;
@@ -1570,6 +1579,8 @@ export class Stage {
     this.shared.uAirTables!.value = texture;
     this.shared.uHazeHeight!.value = haze.scaleHeight;
     (this.shared.uHaze!.value as Vector3).copy(vector(haze.extinction));
+    const calm = this.world!.look.haze.extinction[1];
+    this.shared.uClearShare!.value = clearShare(haze.extinction[1] / Math.max(calm, 1e-12));
     (this.shared.uHazeAlbedo!.value as Vector3).copy(vector(haze.albedo));
     (this.shared.uHazeForward!.value as Vector3).copy(vector(haze.forward));
   }
@@ -1758,14 +1769,18 @@ export class Stage {
     // Where the world is a point, its air is thinner than a pixel.
     const air = look.cloudWorld ? this.deckMaterial : this.airMaterial;
     shared.uAirFoot!.value = 1 / (perRadian * this.quality.airScale);
-    const { gas, haze } = look;
+    // The haze of this day, which a storm may have made thicker.
+    const { gas } = look;
     const aloft = Math.max(0, camera.position.distanceTo(center) - look.radius);
-    const [thinGas, thinHaze] = [gas, haze].map(({ scaleHeight }) =>
-      look.cloudWorld ? Math.exp(-aloft / scaleHeight) : 0,
-    ) as [number, number];
-    (shared.uNearLoss!.value as Vector3).fromArray(
-      gas.extinction.map((lost, i) => lost * thinGas + haze.extinction[i]! * thinHaze),
-    );
+    const clear = clearnessAt(camera.position.length(), shared.uClearShare!.value as number);
+    const thinGas = look.cloudWorld ? Math.exp(-aloft / gas.scaleHeight) : 0;
+    const thinHaze = look.cloudWorld
+      ? clear * Math.exp(-aloft / (shared.uHazeHeight!.value as number))
+      : 0;
+    (shared.uNearLoss!.value as Vector3)
+      .copy(shared.uHaze!.value as Vector3)
+      .multiplyScalar(thinHaze)
+      .add(vector(gas.extinction, thinGas));
     if (near) each(this.airTarget!, () => this.draw(air, this.airTarget));
     this.composeMaterial.uniforms.uAway!.value = near ? 0 : 1;
 

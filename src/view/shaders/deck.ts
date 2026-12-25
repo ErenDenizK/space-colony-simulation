@@ -1,3 +1,5 @@
+import { CLEAR_AIR } from '../deck.ts';
+
 /**
  * The closed cloud below a town that floats.
  *
@@ -19,9 +21,11 @@ uniform vec4 uDeckShade; // middle of the settlement's shade on the deck as seen
 uniform vec4 uDroplet; // angle of the ring of a glory for red, green, and blue, and its strength
 uniform float uAirFoot; // width of a pixel of this picture at a distance of one meter
 uniform float uStarWidth; // half the width of the star, in radians
+uniform float uClearShare; // share of the haze that is left near the town
+uniform vec4 uTowers[3]; // where the tallest clouds around the town rise, from the planet's center, and how high
 
 /** Heights between which clouds can be, in meters around the middle of the deck. */
-const vec2 DECK_REACH = vec2(-460.0, 560.0);
+const vec2 DECK_REACH = vec2(-460.0, 760.0);
 /** Optical depth of a meter of cloud. Real ones have about as much, 0.01 to 0.1. */
 const float DECK_THICK = 0.034;
 /** Half of the way on which a cloud begins, in meters. */
@@ -31,11 +35,11 @@ const float DECK_SOFT = 20.0;
  * How much brighter than they are the lamps of the town light the deck. The picture shows the night
  * far brighter than it is against a lamp, and they would drown in it.
  */
-const float LAMPS_ON_DECK = 30.0;
+const float LAMPS_ON_DECK = 16.0;
 
 /** What does not hang together with the town passes below it. */
 vec3 deckPlace(vec3 p) {
-  p += uDrift * 0.35;
+  p += uDrift * 0.2;
   return uTurn[0] * p.x + uTurn[1] * p.y + uTurn[2] * p.z;
 }
 
@@ -46,29 +50,41 @@ vec3 deckPlace(vec3 p) {
 vec2 deckTop(vec3 q, float foot, int detail) {
   // Winds draw the deck out along the equator.
   vec4 wide = textureLod(uNoise, vec3(q.x, q.y * 1.9, q.z) / 33000.0, log2(max(foot / 516.0, 1.0)));
-  vec4 heap = textureLod(uNoise, q / 7300.0 + 0.31, log2(max(foot / 114.0, 1.0)));
-  // Warm air rises in some regions and leaves others calm and smooth.
-  float lively = 0.24 + 0.98 * smoothstep(0.3, 0.86, wide.g);
-  float swell = (wide.r - 0.5) * 240.0;
+  // From orbit, heaps this small would look like wool long before they are as small as a pixel.
+  float calm = foot * (1.0 + 1.7 * smoothstep(40.0, 110.0, foot));
+  vec4 heap = textureLod(uNoise, q / 7300.0 + 0.31, log2(max(calm / 114.0, 1.0)));
+  // Warm air rises in some regions and leaves others calm and smooth. Towns drift along in a lively
+  // one, where the wind goes up and down and brings them droplets.
+  vec3 level = q * (uRadius / length(q));
+  float near = 1.0 - smoothstep(5000.0, 17000.0, distance(level, uTowers[0].xyz));
+  float lively = max(0.24 + 0.98 * smoothstep(0.3, 0.86, wide.g), 1.1 * near);
+  float swell = (wide.r - 0.5) * 240.0 * (1.0 - 0.6 * near);
   // Where the deck is calm, waves run through it, as they do over the mountains of Venus.
   float waves = smoothstep(0.55, 0.2, wide.g) * (1.0 - smoothstep(160.0, 600.0, foot));
   swell += 21.0 * waves * sin(dot(q, vec3(0.0021, 0.0036, 0.0016)) + heap.r * 2.4);
   // Tops are round, and the air sinks again in narrow creases between them.
   float crease = 1.0 - heap.b;
-  float rise = (0.66 - crease * crease) * 235.0;
-  rise += 210.0 * smoothstep(0.74, 1.0, heap.r);
+  float rise = (0.62 - crease * crease) * 290.0;
+  rise += 190.0 * smoothstep(0.74, 1.0, heap.r);
+  if (near > 0.0)
+    for (int k = 0; k < 3; k++) {
+      vec3 off = level - uTowers[k].xyz;
+      rise += uTowers[k].w * exp(-dot(off, off) / 420000.0) * (0.55 + 0.6 * heap.b);
+    }
   if (detail > 0) {
     vec4 small = textureLod(uNoise, q / 2300.0 + 0.57, log2(max(foot / 36.0, 1.0)));
-    rise += (small.b - 0.5) * 118.0 * (0.4 + 0.9 * heap.b);
+    rise += (small.b - 0.5) * 135.0 * (0.4 + 0.9 * heap.b);
     if (detail > 1) {
       vec4 tiny = textureLod(uNoise, q / 610.0 + 0.13, log2(max(foot / 9.5, 1.0)));
       rise += (tiny.b * 0.7 + tiny.a * 0.3 - 0.5) * 46.0 * (0.4 + 0.9 * small.b);
     }
   }
-  return vec2(swell + rise * lively, swell);
+  float top = swell + rise * lively;
+  // Above this height the air is warmer than what rises, and tops spread out below it.
+  return vec2(top < 260.0 ? top : 260.0 + 480.0 * (1.0 - exp((260.0 - top) / 480.0)), swell);
 }
 /** The most that the finer heaps can add, in meters. */
-const float DECK_FINE = 125.0;
+const float DECK_FINE = 140.0;
 
 /** Optical depth of the cloud between a place and the star. */
 float towardStar(vec3 p, float foot, int detail) {
@@ -136,6 +152,14 @@ vec3 glory(float back) {
   return 1.0 + uDroplet.w * (0.75 * exp(-at * at / 0.16) + ring);
 }
 
+/**
+ * Share of the haze that is left at this distance from the town. Between the tops of clouds the air
+ * is clearer than farther off, so the nearest ones stand out from the rest. See \`CLEAR_AIR\`.
+ */
+float clearness(float away) {
+  return mix(uClearShare, 1.0, smoothstep(${CLEAR_AIR.from.toFixed(1)}, ${CLEAR_AIR.to.toFixed(1)}, away));
+}
+
 /** Share of cloud between two places on a ray whose heights above the top are known. */
 float softShare(float u) {
   return u <= 0.0 ? 0.0 : u < 1.0 ? u * u * u * (1.0 - 0.5 * u) : u - 0.5;
@@ -153,7 +177,7 @@ Cloud marchDeck(vec3 from, vec3 ray, float t0, float t1, float cosine) {
   // Light that goes straight on, light that was turned a few times, and light that has wandered.
   float silver = 1.15 * lobe(0.8, cosine) + 0.1 * lobe(-0.3, cosine);
   float bent = 0.62 * lobe(0.42, cosine);
-  const float LOST = 3.1 / (4.0 * PI);
+  const float LOST = 2.4 / (4.0 * PI);
   vec3 rings = glory(-cosine);
   float shaded = -1.0;
   vec3 color = vec3(0.0);
@@ -194,11 +218,13 @@ Cloud marchDeck(vec3 from, vec3 ray, float t0, float t1, float cosine) {
         shaded = underTown(s, sine);
         color = deckColor(q, t, smoothstep(0.3, 0.75, sine));
       }
-      float depth = sine > -0.2 ? towardStar(s, foot, 2) : 40.0;
-      float open = smoothstep(-150.0, 130.0, high - top.y);
+      // Seen as a whole planet, the deck is smooth. Its colors tell more than its hollows.
+      float whole = smoothstep(30.0, 110.0, foot);
+      float depth = sine > -0.2 ? towardStar(s, foot, 2) * (1.0 - 0.8 * whole) : 40.0;
+      float open = mix(smoothstep(-170.0, 190.0, high - top.y), 0.62, 0.75 * whole);
       vec3 star = uStarLight * starlightAt(high, sine) * shaded;
-      vec3 lit = star * (silver * exp(-depth) + bent * exp(-0.32 * depth) + LOST * rings * exp(-0.075 * depth));
-      vec3 around = uStarLight * skyAt(high, sine) / PI * (0.36 + 0.7 * open) + uNight * (0.45 + 0.6 * open);
+      vec3 lit = star * (silver * exp(-depth) + bent * exp(-0.32 * depth) + LOST * rings * (0.62 + 0.42 * open) * exp(-0.115 * depth));
+      vec3 around = uStarLight * skyAt(high, sine) / PI * (0.26 + 0.75 * open) + uNight * (0.45 + 0.6 * open);
       // Lamps shine down on the clouds below the town.
       vec3 to = s - townAt;
       around += townLight * (LAMPS_ON_DECK * uWindowLight + 0.9 * uGlowBoost * highAbove()) / (dot(to, to) + 9e4);

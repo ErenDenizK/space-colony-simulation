@@ -7,6 +7,7 @@
  * 1.2 micrometers by it (Markiewicz et al. 2014). Drops of water in clouds on Earth have about 10.
  */
 
+import { lerp, smoothstep } from '../core/math.ts';
 import type { PlanetFacts } from '../core/planet/physics.ts';
 
 /** Wavelengths of red, green, and blue light, in micrometers. */
@@ -35,4 +36,24 @@ export function gloryOf(micrometers: number): [number, number, number, number] {
     (wavelength) => (RING * wavelength) / (2 * Math.PI * micrometers),
   ) as [number, number, number];
   return [red, green, blue, STRENGTH];
+}
+
+/**
+ * Haze around a floating town, as a share of what lies farther off, and the distances from the town
+ * between which it thickens, in meters (invented). Real haze is patchy as well, and through an even
+ * one nobody would see how deep the clouds lie.
+ */
+export const CLEAR_AIR = { share: 0.4, from: 1500, to: 9000 } as const;
+
+/**
+ * The share near the town when the air loses `thicker` times as much light as on a calm day. A storm
+ * over a closed deck is thicker cloud, and most of it stays below the town.
+ */
+export const clearShare = (thicker: number): number =>
+  CLEAR_AIR.share * Math.pow(Math.max(thicker, 1), -0.6);
+
+/** The same for an eye at this distance from the town, where so much is left near it. */
+export function clearnessAt(away: number, share: number): number {
+  const { from, to } = CLEAR_AIR;
+  return lerp(share, 1, smoothstep(from, to, away));
 }
