@@ -4,13 +4,16 @@ import {
   Path,
   Shape,
   ShapeGeometry,
+  SphereGeometry,
   Vector2,
   Vector3,
 } from 'three';
 import {
   button,
   gridSurface,
+  lerp,
   loftLoops,
+  orientOutward,
   type PartBin,
   place,
   profileRing,
@@ -21,8 +24,8 @@ import {
   turned,
   webbing,
 } from './geometry';
-import { clothRoll } from './roll';
-import { PALETTE, shade, wornEdges } from './palette';
+import { sandHeight } from './ground';
+import { blend, PALETTE, shade, wornEdges } from './palette';
 
 /**
  * The crate is the only hard volume. It carried the folded house, and it stays as the airlock.
@@ -39,11 +42,36 @@ const MIDDLE = new Vector3(
 const CORNER_RADIUS = 0.34;
 const WALL = 0.13;
 const FLOOR = 0.36;
-const DOOR = { x: MIDDLE.x, width: 1.02, height: 2.1, z: 1.28 };
+const DOOR = { x: MIDDLE.x, width: 1.02, height: 1.91, z: 1.28 };
+const EYE_METERS = FLOOR + 1.5;
 
-const HATCH = { y: 1.3, z: -0.1, width: 1.36, height: 1.16, radius: 0.18 };
+const HATCH = { y: 1.3, z: 0, width: 1.36, height: 1.16, radius: 0.18 };
+/** Width of the hatch frame around its opening. */
+const HATCH_FRAME = 0.085;
+/** The two lashing hoops run along the edges of the hatch frame, so they and the hatch share lines. */
+const HOOP_HALF_WIDTH = 0.06;
+export const HOOP_METERS = HATCH.width / 2 + HATCH_FRAME + HOOP_HALF_WIDTH;
+/** The lashing rings sit at the height of the upper edge of the hatch frame. */
+export const LASHING_METERS = HATCH.y + HATCH.height / 2 + HATCH_FRAME;
 
-const SHELL_SHAPE = { width: WIDTH, height: HEIGHT, radius: CORNER_RADIUS, cornerSteps: 9 };
+/** Fields pressed into the end wall. They stiffen the sheet and are as high as the hatch frame. */
+const FIELD_GAP = 0.16;
+const FIELD = {
+  width: CRATE.front - 0.13 - 0.1 - (HOOP_METERS + HOOP_HALF_WIDTH + FIELD_GAP / 2),
+  height: HATCH.height + HATCH_FRAME * 2,
+  radius: 0.16,
+};
+const FIELD_Z = HOOP_METERS + HOOP_HALF_WIDTH + FIELD_GAP / 2 + FIELD.width / 2;
+
+/** Steps in each rounded corner. The front lip is seen from an arm's length away. */
+const SHELL_STEPS = 12;
+
+const SHELL_SHAPE = {
+  width: WIDTH,
+  height: HEIGHT,
+  radius: CORNER_RADIUS,
+  cornerSteps: SHELL_STEPS,
+};
 
 /** Space of the shell's section: x and y as in the world, height along the depth of the crate. */
 const alongDepth = (x: number, y: number, z: number): Vector3 =>
@@ -60,16 +88,15 @@ function addShell(parts: PartBin): void {
         [-0.1, back - 0.03],
         [-0.035, back - 0.02],
         [0, back + 0.03],
-        [0, HATCH.z - 0.8],
       ],
       alongDepth,
       { orient: false },
     ),
     PALETTE.shell,
   );
-  // Around the service hatch, the flat right face is a plate with a hole; the rest bends around.
-  const band = roundedRectangle(WIDTH, HEIGHT, CORNER_RADIUS, 9);
-  const cuts = [HATCH.z - 0.8, HATCH.z + 0.8] as const;
+  // The flat end wall is a plate with three holes in one row; the rest of the shell bends around.
+  const band = roundedRectangle(WIDTH, HEIGHT, CORNER_RADIUS, SHELL_STEPS);
+  const cuts = [back + 0.03, front - 0.13] as const;
   parts.add(
     'hard',
     loftLoops(
@@ -78,32 +105,47 @@ function addShell(parts: PartBin): void {
     ),
     PALETTE.shell,
   );
-  const plate = new Shape(roundedRectangle(1.6, HEIGHT - CORNER_RADIUS * 2, 0.0006, 1));
-  plate.holes.push(
-    new Path(
-      roundedRectangle(HATCH.width, HATCH.height, HATCH.radius, 7)
-        .map((p) => p.add(new Vector2(0, HATCH.y - MIDDLE.y)))
-        .reverse(),
-    ),
+  const plateMiddle = (cuts[0] + cuts[1]) / 2;
+  const plate = new Shape(
+    roundedRectangle(cuts[1] - cuts[0], HEIGHT - CORNER_RADIUS * 2, 0.0006, 1),
   );
+  // The plate is turned by a quarter, so its x axis runs against z.
+  const addHole = (z: number, hole: { width: number; height: number; radius: number }): void => {
+    plate.holes.push(
+      new Path(
+        roundedRectangle(hole.width, hole.height, hole.radius, 14)
+          .map((p) => p.add(new Vector2(plateMiddle - z, HATCH.y - MIDDLE.y)))
+          .reverse(),
+      ),
+    );
+  };
+  addHole(HATCH.z, HATCH);
+  for (const side of [-1, 1]) addHole(side * FIELD_Z, FIELD);
   parts.add(
     'hard',
-    place(new ShapeGeometry(plate), [CRATE.right, MIDDLE.y, HATCH.z], [0, Math.PI / 2, 0]),
+    place(new ShapeGeometry(plate), [CRATE.right, MIDDLE.y, plateMiddle], [0, Math.PI / 2, 0]),
     PALETTE.shell,
   );
-  parts.add(
-    'hard',
-    profileRing(
-      SHELL_SHAPE,
-      [
-        [0, HATCH.z + 0.8],
-        [0, front - 0.13],
-      ],
-      alongDepth,
-      { orient: false },
-    ),
-    PALETTE.shell,
-  );
+  for (const side of [-1, 1])
+    parts.add(
+      'hard',
+      profileRing(
+        { ...FIELD, cornerSteps: 14 },
+        [
+          [0, 0],
+          [-0.014, -0.006],
+          [-0.082, -0.066],
+          [-0.1, -0.072],
+        ],
+        (x, y, z) => new Vector3(CRATE.right + z, HATCH.y + y, side * FIELD_Z - x),
+        { capEnd: true, orient: false },
+      ),
+      (position) => {
+        const depth = (CRATE.right - position.x) / 0.072;
+        // Paint wears thin on the rim, and the corners at the foot of the bevel lie in shade.
+        return shade(PALETTE.shell, depth < 0.1 ? 1.35 : depth < 0.95 ? 0.86 : 1.12);
+      },
+    );
   parts.add(
     'hard',
     profileRing(
@@ -124,7 +166,7 @@ function addShell(parts: PartBin): void {
     wornEdges(PALETTE.shellDark),
   );
   parts.add(
-    'hard',
+    'porch',
     profileRing(
       SHELL_SHAPE,
       [
@@ -154,40 +196,95 @@ function addShell(parts: PartBin): void {
     ),
     PALETTE.shell,
   );
-  // Two hoops take the lashing. Their feet are where the crate stands.
-  for (const z of [-1.05, 0.86]) {
+  // Two hoops take the lashing, and the crate stands on their lower ends.
+  for (const z of [-HOOP_METERS, HOOP_METERS]) {
     parts.add(
       'hard',
       profileRing(
         SHELL_SHAPE,
         [
-          [-0.01, z - 0.075],
-          [0.032, z - 0.06],
-          [0.032, z + 0.06],
-          [-0.01, z + 0.075],
+          [-0.01, z - HOOP_HALF_WIDTH],
+          [0.024, z - HOOP_HALF_WIDTH + 0.003],
+          [0.032, z - HOOP_HALF_WIDTH + 0.012],
+          [0.032, z + HOOP_HALF_WIDTH - 0.012],
+          [0.024, z + HOOP_HALF_WIDTH - 0.003],
+          [-0.01, z + HOOP_HALF_WIDTH],
         ],
         alongDepth,
         { closeProfile: true },
       ),
       PALETTE.shellDark,
     );
-    for (const x of [CRATE.left + 0.42, CRATE.right - 0.42]) {
-      parts.add('hard', softBox([0.42, 0.24, 0.34], [x, 0.1, z], 0.035), PALETTE.fitting);
-      parts.add('hard', softBox([0.62, 0.05, 0.5], [x, 0.015, z], 0.018), PALETTE.fitting);
-    }
-    for (const y of [0.72, 2.6]) {
-      const at = new Vector3(CRATE.right + 0.03, y, z);
-      parts.add('fittings', button(at, new Vector3(1, 0, 0), 0.036, 0.03, 10), PALETTE.steel);
-      const ring = Array.from({ length: 14 }, (_, i) => {
-        const angle = (i / 14) * Math.PI * 2;
-        return new Vector3(
-          at.x + 0.024,
-          at.y - 0.06 + Math.cos(angle) * 0.062,
-          at.z + Math.sin(angle) * 0.05,
-        );
-      });
-      parts.add('fittings', rope(ring, 0.011, 6, true), PALETTE.steel);
-    }
+    const at = new Vector3(CRATE.right + 0.03, LASHING_METERS + 0.06, z);
+    const eye = Array.from({ length: 16 }, (_, i) => {
+      const angle = (i / 16) * Math.PI * 2;
+      return new Vector3(
+        at.x + 0.03,
+        LASHING_METERS - 0.025 + Math.cos(angle) * 0.05,
+        z + Math.sin(angle) * 0.05,
+      );
+    });
+    parts.add('fittings', rope(eye, 0.012, 8, true), PALETTE.steel);
+    parts.add(
+      'hard',
+      softBox([0.05, 0.07, 0.09], [at.x + 0.012, LASHING_METERS - 0.08, z], 0.016, [0, 0, 0], 2),
+      PALETTE.fitting,
+    );
+  }
+  addSkid(parts);
+}
+
+/**
+ * The crate was dragged into place on a skid and then leveled. The skid carries it clear of the
+ * sand, and a screw foot on each hoop takes the slope out of the ground.
+ */
+function addSkid(parts: PartBin): void {
+  const [left, right] = [CRATE.left + 0.16, CRATE.right - 0.2];
+  const edge = CRATE.front - 0.2;
+  const y = 0.115;
+  for (const side of [-1, 1])
+    parts.add(
+      'hard',
+      softBox([right - left, 0.17, 0.12], [(left + right) / 2, y, side * edge], 0.02),
+      PALETTE.fitting,
+    );
+  for (const x of [left + 0.06, right - 0.06])
+    parts.add('hard', softBox([0.12, 0.17, edge * 2], [x, y, 0], 0.02), PALETTE.fitting);
+  for (const z of [-HOOP_METERS, HOOP_METERS]) {
+    const x = CRATE.right + 0.125;
+    const ground = sandHeight(x, z);
+    // A bracket grips the hoop. The screw turns in it, and its square head takes a wrench.
+    parts.add('hard', softBox([0.24, 0.12, 0.13], [x - 0.045, 0.43, z], 0.022), PALETTE.fitting);
+    parts.add(
+      'hard',
+      softBox([0.05, 0.3, 0.13], [CRATE.right + 0.05, 0.5, z], 0.016),
+      PALETTE.fitting,
+    );
+    for (const dy of [0.555, 0.615])
+      parts.add(
+        'fittings',
+        button(new Vector3(CRATE.right + 0.074, dy, z), new Vector3(1, 0, 0), 0.016, 0.012, 6),
+        PALETTE.steel,
+      );
+    parts.add('fittings', rod(at3(x, ground, z), at3(x, 0.56, z), 0.024, 16), PALETTE.steel);
+    parts.add('fittings', rod(at3(x, 0.485, z), at3(x, 0.515, z), 0.042, 6), PALETTE.steel);
+    parts.add(
+      'hard',
+      turned(
+        [
+          [0.17, -0.05],
+          [0.17, 0.012],
+          [0.158, 0.024],
+          [0.07, 0.034],
+          [0.055, 0.045],
+          [0.05, 0.09],
+          [0.036, 0.1],
+        ],
+        [x, ground, z],
+        28,
+      ),
+      PALETTE.fitting,
+    );
   }
 }
 
@@ -234,34 +331,6 @@ function addRadiator(parts: PartBin): void {
   );
 }
 
-/** Spare canvas rides on the roof, tied to the lashing points like a bedroll on a trunk. */
-function addRoofRolls(parts: PartBin): void {
-  const roof = CRATE.top;
-  for (const [z, radius, length] of [
-    [-0.5, 0.235, 2.0],
-    [-0.9, 0.165, 1.85],
-  ] as const) {
-    const center = new Vector3(MIDDLE.x + 0.06, roof + radius - 0.015, z);
-    parts.add('canvas', clothRoll(center, length, radius, [-0.55, 0.55]), PALETTE.ballast);
-    for (const x of [-0.55, 0.55]) {
-      const path: Vector3[] = [];
-      const normals: Vector3[] = [];
-      const add = (dz: number, y: number, nz: number, ny: number): void => {
-        path.push(new Vector3(center.x + x, y, z + dz));
-        normals.push(new Vector3(0, ny, nz).normalize());
-      };
-      const r = radius * 0.955;
-      add(-r * 1.25, roof + 0.004, -1, 0.6);
-      for (let i = 0; i <= 12; i += 1) {
-        const angle = Math.PI * (1.06 - 1.12 * (i / 12));
-        add(Math.cos(angle) * r, center.y + Math.sin(angle) * r, Math.cos(angle), Math.sin(angle));
-      }
-      add(r * 1.25, roof + 0.004, 1, 0.6);
-      parts.add('canvas', webbing(path, normals, 0.06, 0.01), PALETTE.webbing);
-    }
-  }
-}
-
 /** Light for the service bay sits at its opening and shines in on the bottles. */
 export const BAY_LAMP = new Vector3(CRATE.right + 0.12, HATCH.y + HATCH.height / 2 - 0.02, HATCH.z);
 
@@ -269,7 +338,7 @@ export const BAY_LAMP = new Vector3(CRATE.right + 0.12, HATCH.y + HATCH.height /
 function addServiceBay(parts: PartBin): void {
   const face = CRATE.right;
   const center = new Vector3(face, HATCH.y, HATCH.z);
-  const size = { ...HATCH, cornerSteps: 7 };
+  const size = { ...HATCH, cornerSteps: 14 };
   const toSpace = (x: number, y: number, z: number): Vector3 =>
     new Vector3(center.x + z, center.y + y, center.z - x);
   parts.add(
@@ -277,8 +346,8 @@ function addServiceBay(parts: PartBin): void {
     profileRing(
       size,
       [
-        [0.085, 0],
-        [0.075, 0.024],
+        [HATCH_FRAME, 0],
+        [HATCH_FRAME - 0.01, 0.028],
         [0.02, 0.024],
         [0, 0.004],
       ],
@@ -301,7 +370,11 @@ function addServiceBay(parts: PartBin): void {
     ),
     shade(PALETTE.shellInside, 0.8),
   );
-  for (const z of [-0.42, 0, 0.42]) {
+  // Two bottles, one for each gas, and the hose that fills them where the third one stood.
+  for (const [z, color] of [
+    [0.42, PALETTE.linen],
+    [0.04, PALETTE.shell],
+  ] as const) {
     parts.add(
       'bay',
       turned(
@@ -316,9 +389,9 @@ function addServiceBay(parts: PartBin): void {
           [0.042, 0.85],
         ],
         [face - 0.15, 0.74, center.z + z],
-        18,
+        24,
       ),
-      PALETTE.linen,
+      color,
     );
     parts.add(
       'bay',
@@ -327,10 +400,11 @@ function addServiceBay(parts: PartBin): void {
     );
     parts.add(
       'bay',
-      button(new Vector3(face - 0.1, 1.59, center.z + z), new Vector3(1, 0, 0), 0.032, 0.03, 8),
+      button(new Vector3(face - 0.1, 1.59, center.z + z), new Vector3(1, 0, 0), 0.032, 0.03, 12),
       PALETTE.accent,
     );
   }
+  addFillingHose(parts, new Vector3(face - 0.16, 1.3, center.z - 0.4));
   // A strip under the top edge, so that a bottle can be changed at night.
   parts.add(
     'glow',
@@ -368,10 +442,10 @@ function addServiceBay(parts: PartBin): void {
   for (const y of [0.92, 1.3]) {
     const path: Vector3[] = [];
     const normals: Vector3[] = [];
-    for (let i = 0; i <= 48; i += 1) {
-      const u = i / 48;
-      const z = center.z - 0.62 + u * 1.24;
-      const nearest = [-0.42, 0, 0.42].reduce(
+    for (let i = 0; i <= 20; i += 1) {
+      const u = i / 20;
+      const z = center.z - 0.125 + u * 0.745;
+      const nearest = [0.04, 0.42].reduce(
         (best, offset) => Math.min(best, Math.abs(z - center.z - offset)),
         1,
       );
@@ -385,13 +459,12 @@ function addServiceBay(parts: PartBin): void {
     'bay',
     rope(
       [
-        [-0.42, 1.66],
-        [0, 1.67],
-        [0.42, 1.67],
-        [0.52, 1.66],
-        [0.57, 1.6],
-        [0.58, 1.4],
-        [0.58, 0.76],
+        [0.42, 1.665],
+        [0.04, 1.665],
+        [-0.3, 1.665],
+        [-0.37, 1.65],
+        [-0.4, 1.6],
+        [-0.4, 1.3],
       ].map(([z, y]) => new Vector3(face - 0.14, y!, center.z + z!)),
       0.015,
       8,
@@ -400,10 +473,136 @@ function addServiceBay(parts: PartBin): void {
   );
 }
 
+/** A hose hangs in loops on a round holder, its brass coupling turned to the front. */
+function addFillingHose(parts: PartBin, at: Vector3): void {
+  parts.add(
+    'bay',
+    button(at.clone().add(at3(-0.12, 0, 0)), new Vector3(1, 0, 0), 0.1, 0.16, 24),
+    PALETTE.fitting,
+  );
+  parts.add(
+    'bay',
+    button(at.clone().add(at3(0.03, 0, 0)), new Vector3(1, 0, 0), 0.128, 0.014, 24),
+    PALETTE.steel,
+  );
+  const coil: Vector3[] = [];
+  const turns = 3;
+  const steps = 22;
+  for (let i = 0; i <= turns * steps; i += 1) {
+    const angle = (i / steps) * Math.PI * 2;
+    const loop = i / (turns * steps);
+    // Loops hang lower than they rise, because they carry their own weight.
+    const down = Math.max(0, -Math.cos(angle));
+    coil.push(
+      new Vector3(
+        at.x - 0.075 + loop * 0.09,
+        at.y + Math.cos(angle) * 0.124 - down * (0.17 + 0.05 * loop),
+        at.z + Math.sin(angle) * (0.125 + 0.012 * down),
+      ),
+    );
+  }
+  const end = coil[coil.length - 1]!;
+  coil.push(
+    end.clone().add(at3(0.015, -0.03, 0.08)),
+    end.clone().add(at3(0.02, -0.13, 0.13)),
+    end.clone().add(at3(0.02, -0.24, 0.135)),
+  );
+  parts.add('bay', rope(coil, 0.017, 8), PALETTE.wool);
+  const tail = coil[coil.length - 1]!;
+  parts.add('bay', rod(tail.clone().setY(tail.y - 0.09), tail, 0.025, 14), PALETTE.accent);
+}
+
 const frontSpace =
   (x: number, y: number, z: number) =>
   (a: number, b: number, c: number): Vector3 =>
     new Vector3(x + a, y + b, z + c);
+
+/**
+ * One long lever turns a shaft, and the shaft swings two dogs behind wedges on the frame. They sit
+ * opposite the hinges, so the leaf is held at four points and pressed on its seal all around.
+ */
+function addLatch(parts: PartBin, doorMiddle: number): void {
+  const x = DOOR.x + 0.425;
+  const z = DOOR.z + 0.075;
+  const reach = 0.62;
+  const front = new Vector3(0, 0, 1);
+  parts.add(
+    'fittings',
+    rod(
+      new Vector3(x, doorMiddle - reach - 0.075, z),
+      new Vector3(x, doorMiddle + reach + 0.075, z),
+      0.017,
+      20,
+    ),
+    PALETTE.steel,
+  );
+  for (const dy of [-reach + 0.16, reach - 0.16])
+    parts.add(
+      'hard',
+      softBox([0.075, 0.09, 0.09], [x, doorMiddle + dy, DOOR.z + 0.055], 0.016, [0, 0, 0], 2),
+      PALETTE.fitting,
+    );
+  for (const dy of [-reach, reach]) {
+    const y = doorMiddle + dy;
+    parts.add(
+      'fittings',
+      rod(at3(x, y - 0.045, z), at3(x, y + 0.045, z), 0.032, 24),
+      PALETTE.steel,
+    );
+    parts.add(
+      'fittings',
+      softBox([0.19, 0.05, 0.026], [x + 0.095, y, z + 0.035], 0.01, [0, 0, 0], 2),
+      PALETTE.steel,
+    );
+    // The wedge on the frame, polished where the dog slides up on it.
+    parts.add(
+      'hard',
+      softBox([0.085, 0.13, 0.04], [x + 0.158, y, DOOR.z + 0.078], 0.012, [0, -0.12, 0], 2),
+      PALETTE.fitting,
+    );
+    for (const side of [-1, 1])
+      parts.add(
+        'fittings',
+        button(at3(x + 0.158, y + side * 0.046, DOOR.z + 0.094), front, 0.011, 0.007, 12),
+        PALETTE.steel,
+      );
+  }
+  const y = FLOOR + 1.12;
+  parts.add('fittings', rod(at3(x, y - 0.05, z), at3(x, y + 0.05, z), 0.036, 24), PALETTE.fitting);
+  parts.add(
+    'fittings',
+    rope(
+      [
+        [0, 0, 0],
+        [-0.03, 0, 0.035],
+        [-0.07, 0, 0.052],
+        [-0.14, 0, 0.055],
+        [-0.36, 0, 0.055],
+      ].map(([dx, dy, dz]) => at3(x + dx!, y + dy!, z + dz!)),
+      0.013,
+      14,
+    ),
+    PALETTE.steel,
+  );
+  parts.add(
+    'hard',
+    rope(
+      [
+        [-0.15, 0.6],
+        [-0.153, 0.95],
+        [-0.165, 1],
+        [-0.36, 1],
+        [-0.375, 0.9],
+        [-0.38, 0.4],
+      ].map(([dx]) => at3(x + dx!, y, z + 0.055)),
+      (u) => (u < 0.1 || u > 0.95 ? 0.014 : 0.022),
+      18,
+    ),
+    PALETTE.rubber,
+  );
+}
+
+const at3 = (x: number, y: number, z: number): Vector3 => new Vector3(x, y, z);
 
 /** The pressure wall behind the open front, and the door in it. */
 function addDoor(parts: PartBin): void {
@@ -414,19 +613,19 @@ function addDoor(parts: PartBin): void {
     radius: CORNER_RADIUS - WALL,
   };
   const wall = new Shape(
-    roundedRectangle(inside.width, inside.height, inside.radius, 9).map((p) =>
+    roundedRectangle(inside.width, inside.height, inside.radius, SHELL_STEPS).map((p) =>
       p.add(new Vector2(MIDDLE.x, MIDDLE.y)),
     ),
   );
   wall.holes.push(
     new Path(
-      roundedRectangle(DOOR.width + 0.1, DOOR.height + 0.1, 0.3, 8)
+      roundedRectangle(DOOR.width + 0.1, DOOR.height + 0.1, 0.3, 16)
         .map((p) => p.add(new Vector2(DOOR.x, doorMiddle)))
         .reverse(),
     ),
   );
   parts.add(
-    'hard',
+    'porch',
     place(new ExtrudeGeometry(wall, { depth: 0.16, bevelEnabled: false }), [0, 0, DOOR.z - 0.16]),
     PALETTE.shellInside,
   );
@@ -438,7 +637,7 @@ function addDoor(parts: PartBin): void {
   );
 
   const at = frontSpace(DOOR.x, doorMiddle, DOOR.z);
-  const shape = { width: DOOR.width, height: DOOR.height, radius: 0.27, cornerSteps: 8 };
+  const shape = { width: DOOR.width, height: DOOR.height, radius: 0.27, cornerSteps: 13 };
   // Frame ring with a dark seal, then the leaf, which pressure pushes against it from inside.
   parts.add(
     'hard',
@@ -489,11 +688,11 @@ function addDoor(parts: PartBin): void {
     PALETTE.accent,
   );
   // The field of the leaf has a real hole, and a lit lock behind it.
-  const field = new Shape(roundedRectangle(DOOR.width - 0.38, DOOR.height - 0.38, 0.08, 8));
-  const eyeY = FLOOR + 1.7;
+  const field = new Shape(roundedRectangle(DOOR.width - 0.38, DOOR.height - 0.38, 0.08, 16));
+  const eyeY = EYE_METERS;
   field.holes.push(
     new Path(
-      roundedRectangle(0.3, 0.3, 0.15, 7)
+      roundedRectangle(0.3, 0.3, 0.15, 14)
         .map((p) => p.add(new Vector2(0, eyeY - doorMiddle)))
         .reverse(),
     ),
@@ -506,7 +705,7 @@ function addDoor(parts: PartBin): void {
   for (const dy of [-0.62, 0.62]) {
     parts.add(
       'hard',
-      softBox([0.34, 0.1, 0.05], [DOOR.x - 0.5, doorMiddle + dy, DOOR.z + 0.075], 0.015),
+      softBox([0.27, 0.1, 0.05], [DOOR.x - 0.535, doorMiddle + dy, DOOR.z + 0.075], 0.015),
       PALETTE.fitting,
     );
     parts.add(
@@ -520,24 +719,40 @@ function addDoor(parts: PartBin): void {
       PALETTE.steel,
     );
   }
-  const lever = new Vector3(DOOR.x + 0.34, FLOOR + 1.12, DOOR.z + 0.02);
-  parts.add('fittings', button(lever, new Vector3(0, 0, 1), 0.06, 0.05, 16), PALETTE.fitting);
+  addLatch(parts, doorMiddle);
+  // Boots push the leaf open and scrape it. A plate fills the foot of the pressed field, up to the
+  // line of the hinge.
+  const kick = { width: DOOR.width - 0.38 - 0.03, height: 0.2, radius: 0.06, cornerSteps: 8 };
+  const kickMiddle = doorMiddle - (DOOR.height - 0.38) / 2 + 0.015 + kick.height / 2;
   parts.add(
-    'fittings',
-    rope(
+    'hard',
+    profileRing(
+      kick,
       [
-        [0, 0, 0.06],
-        [-0.03, 0.02, 0.085],
-        [-0.26, 0.03, 0.085],
-      ].map(([x, y, z]) => lever.clone().add(new Vector3(x!, y!, z!))),
-      0.016,
-      8,
+        [0, -0.014],
+        [0, -0.004],
+        [-0.005, 0.001],
+      ],
+      frontSpace(DOOR.x, kickMiddle, DOOR.z),
+      { capEnd: true },
     ),
-    PALETTE.steel,
+    wornEdges(PALETTE.fitting),
   );
+  for (const dx of [-1, 1])
+    parts.add(
+      'fittings',
+      button(
+        at3(DOOR.x + dx * (kick.width / 2 - 0.045), kickMiddle + 0.055, DOOR.z),
+        new Vector3(0, 0, 1),
+        0.011,
+        0.005,
+        16,
+      ),
+      PALETTE.steel,
+    );
 
-  const eye = frontSpace(DOOR.x, FLOOR + 1.7, DOOR.z);
-  const round = { width: 0.3, height: 0.3, radius: 0.15, cornerSteps: 7 };
+  const eye = frontSpace(DOOR.x, EYE_METERS, DOOR.z);
+  const round = { width: 0.3, height: 0.3, radius: 0.15, cornerSteps: 11 };
   parts.add(
     'hard',
     profileRing(
@@ -557,7 +772,7 @@ function addDoor(parts: PartBin): void {
   );
   parts.add(
     'glass',
-    loftLoops([roundedRectangle(0.3, 0.3, 0.15, 7).map((p) => eye(p.x, p.y, 0.01))], {
+    loftLoops([roundedRectangle(0.3, 0.3, 0.15, 14).map((p) => eye(p.x, p.y, 0.01))], {
       capEnd: true,
       orient: false,
     }),
@@ -568,62 +783,137 @@ function addDoor(parts: PartBin): void {
 
 export const LOCK_LAMP = new Vector3(DOOR.x - 0.5, 2.6, 0.9);
 
-/** The chamber between two doors, seen only through the round light: a bench, a suit, a far door. */
+/** The chamber between two doors, seen through the round light: a padded wall and a suit. */
 function addLock(parts: PartBin): void {
-  const back = -0.55;
+  const back = -0.05;
   const front = DOOR.z - 0.17;
-  const depth = front - back;
   const z = (front + back) / 2;
-  parts.add(
-    'lock',
-    softBox([WIDTH - 0.84, 2.6, 0.04], [MIDDLE.x, 1.65, back], 0.01),
-    PALETTE.woodDark,
-  );
+  const width = WIDTH - 0.86;
+  for (const y of [0.36, 2.94])
+    parts.add(
+      'lock',
+      softBox([width, 0.04, front - back], [MIDDLE.x, y, z], 0.01),
+      y < 1 ? PALETTE.woodDark : PALETTE.lining,
+    );
   for (const side of [-1, 1])
     parts.add(
       'lock',
-      softBox([0.04, 2.6, depth], [MIDDLE.x + side * (WIDTH / 2 - 0.42), 1.65, z], 0.01),
-      PALETTE.shellInside,
+      softBox([0.04, 2.6, front - back], [MIDDLE.x + (side * width) / 2, 1.65, z], 0.01),
+      PALETTE.lining,
     );
-  parts.add(
-    'lock',
-    softBox([WIDTH - 0.84, 0.04, depth], [MIDDLE.x, 2.9, z], 0.01),
-    PALETTE.woodDark,
+  // The far wall is padded in upright fields.
+  const fields = 6;
+  const rows = Array.from({ length: 2 }, (_, row) =>
+    Array.from({ length: fields * 8 + 1 }, (_, column) => {
+      const u = column / (fields * 8);
+      const across = Math.abs(Math.sin(u * fields * Math.PI)) ** 0.5;
+      return new Vector3(MIDDLE.x + (u - 0.5) * width, 0.36 + row * 2.58, back + 0.06 * across);
+    }),
   );
-  parts.add(
-    'lock',
-    softBox([0.95, 0.4, 0.4], [DOOR.x - 0.55, 1.3, back + 0.2], 0.08),
-    PALETTE.wood,
+  // Darker than the suit, so that the helmet stands out.
+  parts.add('lock', gridSurface(rows), shade(PALETTE.lining, 0.6));
+  addSuit(parts, new Vector3(DOOR.x + 0.075, EYE_METERS + 0.045, 0.8));
+}
+
+/**
+ * A suit hangs ready behind the round light. `at` is the middle of its helmet, placed so that the
+ * light shows the visor, the neck ring, and a shoulder: outside, one lives in this.
+ */
+function addSuit(parts: PartBin, at: Vector3): void {
+  const turn = 0.12;
+  const toWorld = (x: number, y: number, z: number): Vector3 =>
+    new Vector3(
+      at.x + x * Math.cos(turn) + z * Math.sin(turn),
+      at.y + y,
+      at.z - x * Math.sin(turn) + z * Math.cos(turn),
+    );
+  const radius = 0.14;
+  const around = 24;
+  const ringOf = (point: (angle: number) => Vector3): Vector3[] =>
+    Array.from({ length: around }, (_, i) => point((i / around) * Math.PI * 2));
+  const helmet = Array.from({ length: 12 }, (_, i) => {
+    const tilt = lerp(-1.0, Math.PI / 2, i / 11);
+    const wide = Math.max(0.002, Math.cos(tilt) * radius);
+    return ringOf((a) =>
+      toWorld(Math.cos(a) * wide, Math.sin(tilt) * radius * 1.06, Math.sin(a) * wide),
+    );
+  });
+  parts.add('lock', orientOutward(gridSurface(helmet, { closed: true })), PALETTE.linen);
+  // The visor follows the helmet, a little outside of it, and a raised rim holds its edge.
+  const onHelmet = (a: number, share: number, lift: number): Vector3 => {
+    const c = Math.cos(a);
+    const s = Math.sin(a);
+    const yaw = Math.sign(c) * Math.abs(c) ** 0.75 * 0.98 * share;
+    const pitch = 0.04 + Math.sign(s) * Math.abs(s) ** 0.75 * 0.5 * share;
+    const r = radius + lift;
+    return toWorld(
+      Math.sin(yaw) * Math.cos(pitch) * r,
+      Math.sin(pitch) * r * 1.06,
+      Math.cos(yaw) * Math.cos(pitch) * r,
+    );
+  };
+  const visor = Array.from({ length: 8 }, (_, ring) =>
+    ringOf((a) => onHelmet(a, Math.max(0.01, ring / 7), 0.009)),
   );
+  // Its upper part mirrors the lamp of the lock.
+  parts.add('lock', orientOutward(gridSurface(visor, { closed: true })), (position) => {
+    const up = (position.y - at.y) / radius;
+    return blend(PALETTE.ink, PALETTE.linen, 0.7 * Math.exp(-(((up - 0.36) / 0.07) ** 2)));
+  });
   parts.add(
     'lock',
-    turned(
-      [
-        [0.1, 0],
-        [0.17, 0.07],
-        [0.19, 0.17],
-        [0.16, 0.28],
-        [0.08, 0.34],
-      ],
-      [DOOR.x + 0.02, 1.98, back + 1.05],
-      16,
+    rope(
+      ringOf((a) => onHelmet(a, 1, 0.007)),
+      0.011,
+      6,
+      true,
     ),
-    PALETTE.linen,
+    PALETTE.accent,
   );
-  parts.add(
-    'lock',
-    turned(
-      [
-        [0.12, 0],
-        [0.24, 0.08],
-        [0.23, 0.5],
-        [0.15, 0.6],
-      ],
-      [DOOR.x + 0.02, 1.4, back + 1.05],
-      14,
-    ),
-    PALETTE.linen,
-  );
+  // Neck ring, shoulders, and the upper arms.
+  for (const [r, y, thick, color] of [
+    [0.117, -0.135, 0.018, PALETTE.steel],
+    [0.125, -0.162, 0.014, PALETTE.wool],
+  ] as const)
+    parts.add(
+      'lock',
+      rope(
+        ringOf((a) => toWorld(Math.cos(a) * r, y, Math.sin(a) * r)),
+        thick,
+        7,
+        true,
+      ),
+      color,
+    );
+  const body = Array.from({ length: 9 }, (_, i) => {
+    const u = i / 8;
+    const y = lerp(-0.165, -0.85, u ** 1.4);
+    const full = Math.sin(Math.min(1, 0.32 + u * 2.6) * 1.57);
+    return ringOf((a) => toWorld(Math.cos(a) * 0.255 * full, y, Math.sin(a) * 0.165 * full));
+  });
+  parts.add('lock', orientOutward(gridSurface(body, { closed: true })), PALETTE.lining);
+  for (const side of [-1, 1])
+    parts.add(
+      'lock',
+      rope(
+        [
+          [0.16, -0.23],
+          [0.25, -0.245],
+          [0.31, -0.32],
+          [0.34, -0.45],
+          [0.345, -0.62],
+          [0.33, -0.8],
+        ].map(([x, y]) => toWorld(side * x!, y!, 0)),
+        (u) => 0.085 - 0.02 * u,
+        10,
+      ),
+      PALETTE.lining,
+    );
+}
+
+/** The round head of a joint. */
+function ball(center: Vector3, radius: number): BufferGeometry {
+  return new SphereGeometry(radius, 18, 12).translate(center.x, center.y, center.z);
 }
 
 /** Half of the lid. It keeps the round corners of the opening it closed. */
@@ -643,76 +933,112 @@ function lidHalf(length: number, thickness: number, inset: number): BufferGeomet
     bevelSize: 0.015,
     bevelThickness: 0.015,
     bevelSegments: 2,
-    curveSegments: 8,
+    curveSegments: 9,
   });
 }
 
-/** Things that live by a door on a dusty world: boots, a brush, and a safety line on its hook. */
+/** Dust must not come in: a brush for the suit hangs by the door, at the height of a hand. */
 function addThreshold(parts: PartBin): void {
-  const left = MIDDLE.x - WIDTH / 2 + WALL;
-  for (const [x, turn] of [
-    [left + 0.24, 0.15],
-    [left + 0.4, -0.1],
-  ] as const) {
-    const z = 1.62;
-    parts.add(
-      'hard',
-      softBox([0.115, 0.075, 0.3], [x, FLOOR + 0.06, z + 0.05], 0.036, [0, turn, 0], 2),
-      PALETTE.rubber,
-    );
-    parts.add(
-      'hard',
-      softBox([0.125, 0.035, 0.32], [x, FLOOR + 0.018, z + 0.05], 0.014, [0, turn, 0]),
-      PALETTE.steel,
-    );
-    parts.add(
-      'hard',
-      turned(
-        [
-          [0.052, 0],
-          [0.056, 0.06],
-          [0.062, 0.2],
-          [0.07, 0.21],
-          [0.07, 0.27],
-          [0.056, 0.27],
-          [0.05, 0.12],
-        ],
-        [x, FLOOR + 0.06, z - 0.05],
-        14,
-      ),
-      PALETTE.webbing,
-    );
-  }
-  // The brush leans in the corner on the other side.
   const right = MIDDLE.x + WIDTH / 2 - WALL;
-  const foot = new Vector3(right - 0.2, FLOOR + 0.16, 1.62);
-  const head = new Vector3(right - 0.035, FLOOR + 1.35, 1.44);
-  parts.add('hard', rod(foot, head, 0.013, 8), PALETTE.wood);
-  parts.add(
-    'hard',
-    softBox([0.28, 0.045, 0.06], [foot.x, foot.y, foot.z], 0.012, [0.1, 0, 0.12]),
-    PALETTE.wood,
-  );
-  parts.add(
-    'hard',
-    softBox([0.27, 0.13, 0.05], [foot.x + 0.01, foot.y - 0.08, foot.z], 0.012, [0.1, 0, 0.12]),
-    PALETTE.canvasSoil,
-  );
-  // The line hangs in loops from a peg.
-  const peg = new Vector3(left + 0.29, 1.95, DOOR.z);
-  parts.add('fittings', button(peg, new Vector3(0, 0, 1), 0.028, 0.11, 10), PALETTE.steel);
-  for (let turn = 0; turn < 4; turn += 1) {
-    const loop = Array.from({ length: 26 }, (_, i) => {
-      const angle = (i / 26) * Math.PI * 2;
-      const width = 0.1 + turn * 0.008;
-      const drop = 0.24 + turn * 0.012;
-      return new Vector3(
-        peg.x + Math.sin(angle) * width * (0.72 + 0.28 * Math.cos(angle / 2) ** 2),
-        peg.y + 0.02 - drop + Math.cos(angle) * drop,
-        peg.z + 0.03 + turn * 0.017,
+  addSuitBrush(parts, new Vector3(right - 0.17, 1.82, DOOR.z));
+  // A bar on each side of the door, where a gloved hand looks for hold on the last step.
+  const inset = DOOR.x - DOOR.width / 2 - 0.13 - 0.12;
+  for (const x of [inset, 2 * DOOR.x - inset]) {
+    const [low, high, out] = [1.12, 1.82, DOOR.z + 0.085];
+    const bar = [
+      new Vector3(x, low, DOOR.z - 0.01),
+      new Vector3(x, low, out - 0.04),
+      new Vector3(x, low + 0.012, out - 0.012),
+      new Vector3(x, low + 0.04, out),
+      new Vector3(x, (low + high) / 2, out),
+      new Vector3(x, high - 0.04, out),
+      new Vector3(x, high - 0.012, out - 0.012),
+      new Vector3(x, high, out - 0.04),
+      new Vector3(x, high, DOOR.z - 0.01),
+    ];
+    // Its shadow is thinner than the shadow map can draw without breaking.
+    parts.add('shadowless', rope(bar, 0.02, 18), PALETTE.accent);
+    for (const y of [low, high])
+      parts.add(
+        'fittings',
+        button(new Vector3(x, y, DOOR.z), new Vector3(0, 0, 1), 0.045, 0.012, 28),
+        PALETTE.steel,
       );
-    });
-    parts.add('canvas', rope(loop, 0.009, 5, true), turn === 3 ? PALETTE.accent : PALETTE.rope);
+  }
+}
+
+/** A long flat brush on a hook. Its strap goes around a glove; its bristles are worn at the tip. */
+function addSuitBrush(parts: PartBin, hook: Vector3): void {
+  const { x, y, z } = hook;
+  parts.add('fittings', button(hook, new Vector3(0, 0, 1), 0.03, 0.012, 24), PALETTE.steel);
+  parts.add(
+    'fittings',
+    rope(
+      [
+        [0, 0],
+        [0, 0.04],
+        [-0.005, 0.062],
+        [0.012, 0.078],
+        [0.035, 0.08],
+      ].map(([dy, dz]) => at3(x, y + dy!, z + dz!)),
+      0.0075,
+      10,
+    ),
+    PALETTE.steel,
+  );
+  const loop = [
+    [0, 0.008],
+    [0.022, -0.02],
+    [0.02, -0.07],
+    [0.006, -0.115],
+    [-0.006, -0.115],
+    [-0.02, -0.07],
+    [-0.022, -0.02],
+  ].map(([dx, dy]) => at3(x + dx!, y + dy!, z + 0.055));
+  parts.add('hard', rope(loop, 0.005, 7, true), PALETTE.webbing);
+  // Handle and back are one piece of wood, thin at the neck.
+  const outline: [number, number][] = [
+    [-0.1, 0.012],
+    [-0.108, 0.02],
+    [-0.13, 0.024],
+    [-0.2, 0.025],
+    [-0.26, 0.022],
+    [-0.3, 0.027],
+    [-0.335, 0.044],
+    [-0.36, 0.05],
+    [-0.45, 0.052],
+    [-0.56, 0.05],
+    [-0.59, 0.04],
+    [-0.602, 0.018],
+  ];
+  const wood = outline.map(([dy, half]) =>
+    Array.from({ length: 24 }, (_, i) => {
+      const angle = (i / 24) * Math.PI * 2;
+      return at3(x + Math.cos(angle) * half, y + dy, z + 0.055 + Math.sin(angle) * 0.0135);
+    }),
+  );
+  parts.add('hard', orientOutward(gridSurface(wood, { closed: true })), (position) =>
+    // Paler where the hand goes.
+    blend(PALETTE.woodDark, PALETTE.wood, position.y > y - 0.3 ? 1 : 0.45),
+  );
+  // Bristles stand in fine rows, worn round at the corners of the block.
+  const count = 27;
+  for (let row = 0; row < count; row += 1) {
+    const end = Math.abs((row / (count - 1)) * 2 - 1) ** 6;
+    parts.add(
+      'hard',
+      softBox(
+        [0.084 - 0.014 * end, 0.0068, 0.052 - 0.01 * end],
+        [
+          x + 0.0012 * Math.sin(row * 2.1),
+          y - 0.348 - row * 0.0088,
+          z + 0.062 + 0.026 - 0.005 * end,
+        ],
+        0.003,
+        [0.12, 0, 0],
+      ),
+      (position) => blend(PALETTE.woodDark, PALETTE.ballast, position.z > z + 0.09 ? 0.8 : 0),
+    );
   }
 }
 
@@ -722,21 +1048,30 @@ function addLid(parts: PartBin): void {
   const length = HEIGHT / 2 - 0.02;
   const z0 = CRATE.front + 0.045;
   // Deck: the lower half, folded down on two feet.
+  // Its inner side carries boards with real gaps, so that sand falls through.
   parts.add(
     'hard',
-    place(lidHalf(length, 0.09, 0), [MIDDLE.x, 0.345, z0], [Math.PI / 2, 0, 0]),
+    place(lidHalf(length, 0.07, 0), [MIDDLE.x, 0.312, z0], [Math.PI / 2, 0, 0]),
     PALETTE.shell,
   );
-  for (let i = 0; i < 6; i += 1)
+  const boards = 7;
+  const pitch = (length - 0.1) / boards;
+  for (let i = 0; i < boards; i += 1) {
+    const middle = 0.055 + (i + 0.5) * pitch;
+    const corner = Math.max(0, CORNER_RADIUS - middle + pitch / 2);
+    const shorter = i < 1 ? 2 * (CORNER_RADIUS - Math.sqrt(CORNER_RADIUS ** 2 - corner ** 2)) : 0;
     parts.add(
       'hard',
-      softBox(
-        [WIDTH - (i === 0 ? 0.75 : 0.34), 0.018, 0.115],
-        [MIDDLE.x, 0.352, z0 + 0.2 + i * 0.205],
-        0.007,
-      ),
-      PALETTE.fitting,
+      softBox([WIDTH - 0.2 - shorter, 0.036, pitch - 0.018], [MIDDLE.x, 0.33, z0 + middle], 0.009),
+      // Boots wear a paler path down the middle boards toward the step.
+      (position) =>
+        blend(
+          shade(PALETTE.canvasSoil, 0.62 + 0.07 * Math.sin(i * 2.4)),
+          PALETTE.canvasSoil,
+          0.55 * Math.exp(-(((position.x - DOOR.x) / 0.5) ** 2)),
+        ),
     );
+  }
   for (const side of [-1, 1]) {
     const x = MIDDLE.x + side * (WIDTH / 2 - 0.2);
     parts.add(
@@ -761,7 +1096,7 @@ function addLid(parts: PartBin): void {
     PALETTE.shell,
   );
   parts.add(
-    'hard',
+    'porch',
     place(lidHalf(length, 0.045, 0.09), hinge.clone().addScaledVector(below, 0.055).toArray(), [
       Math.PI / 2 - tilt,
       0,
@@ -773,13 +1108,9 @@ function addLid(parts: PartBin): void {
     const x = MIDDLE.x + side * (WIDTH / 2 - 0.12);
     const foot = new Vector3(x, 2.25, CRATE.front + 0.02);
     const head = hinge.clone().addScaledVector(along, 0.95).addScaledVector(below, 0.1).setX(x);
-    parts.add('fittings', rod(foot, foot.clone().lerp(head, 0.55), 0.026, 10), PALETTE.fitting);
-    parts.add('fittings', rod(foot.clone().lerp(head, 0.5), head, 0.015, 8), PALETTE.steel);
-    parts.add(
-      'fittings',
-      button(foot.clone().add(new Vector3(0, 0, -0.03)), new Vector3(0, 0, 1), 0.045, 0.05, 10),
-      PALETTE.steel,
-    );
+    parts.add('fittings', rod(foot, foot.clone().lerp(head, 0.55), 0.026, 16), PALETTE.fitting);
+    parts.add('fittings', rod(foot.clone().lerp(head, 0.5), head, 0.015, 12), PALETTE.steel);
+    parts.add('fittings', ball(foot, 0.046), PALETTE.steel);
   }
   for (const side of [-1, 1])
     for (const y of [CRATE.top - 0.02, 0.3])
@@ -834,5 +1165,4 @@ export function addCrate(parts: PartBin): void {
   addLid(parts);
   addThreshold(parts);
   addRadiator(parts);
-  addRoofRolls(parts);
 }

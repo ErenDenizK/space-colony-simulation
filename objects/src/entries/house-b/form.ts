@@ -30,17 +30,26 @@ export interface Opening {
   side: Side;
 }
 
+/** One horizontal line for the head of the window frame and of the door frame. */
+export const HEAD_LINE_METERS = 2.5;
+/** The fold between wall and roof is level, and meets the crate where its corner starts to turn. */
+export const EAVE_METERS = 2.76;
+
+/** Its middle lies under the roof strap that carries it. */
 export const WINDOW: Opening = {
-  center: new Vector3(-1.22, 1.56, HALF_WIDTH_METERS + 0.17),
+  center: new Vector3(-1.376, 1.71, HALF_WIDTH_METERS + 0.17),
   width: 2.1,
-  height: 1.3,
+  height: 1.25,
   radius: 0.24,
   side: 1,
 };
 
-/** Looks out of the kitchen, so that the back of the house has a face too. */
+/**
+ * Looks out of the kitchen, so that the back of the house has a face too. Its middle lies as
+ * high as the light in the door: at the eyes of somebody who stands.
+ */
 export const PORTHOLE: Opening = {
-  center: new Vector3(-0.42, 1.72, -HALF_WIDTH_METERS - 0.17),
+  center: new Vector3(-0.42, FLOOR_METERS + 1.5, -HALF_WIDTH_METERS - 0.17),
   width: 0.62,
   height: 0.62,
   radius: 0.31,
@@ -50,8 +59,7 @@ export const PORTHOLE: Opening = {
 export const OPENINGS = [WINDOW, PORTHOLE] as const;
 
 /** The ridge dips like a slack line and climbs to the end frame, which is what pulls it tight. */
-export const ridgeHeight = (t: number): number => 2.8 - 0.06 * t + 2.32 * t * t;
-export const eaveHeight = (t: number): number => 2.12 + 0.36 * t + 0.45 * t * t;
+export const ridgeHeight = (t: number): number => 3 - 0.06 * t + 2.12 * t * t;
 /** The canvas leaves the crate through a neck and swells to its full width within one bay. */
 export const halfWidth = (t: number): number =>
   HALF_WIDTH_METERS - 0.3 * (1 - smoothstep(-0.02, 0.26, t));
@@ -96,7 +104,7 @@ const KNOTS = [0, LOW_SEAM, 0.3, 0.46, EAVE, 0.72, 0.87, 1] as const;
 
 function controlPoints(t: number): [number, number][] {
   const w = halfWidth(t);
-  const eave = eaveHeight(t);
+  const eave = EAVE_METERS;
   const ridge = ridgeHeight(t);
   return [
     [w + 0.1, 0],
@@ -163,7 +171,7 @@ export function distanceTo(opening: Opening, x: number, y: number): number {
 const STRAP_HALF_METERS = 0.045;
 
 /** 0 at a restraint, then swelling steeply and flattening: how pressed cloth leaves a strap. */
-function swell(distanceMeters: number, halfWidthMeters: number, sharpness: number): number {
+export function swell(distanceMeters: number, halfWidthMeters: number, sharpness: number): number {
   const d = clamp01((distanceMeters - STRAP_HALF_METERS) / (halfWidthMeters - STRAP_HALF_METERS));
   return (1 - (1 - d) ** 2) ** sharpness;
 }
@@ -205,7 +213,9 @@ function quilting(t: number, s: number, side: Side): number {
     height = 0.155 * leaveEave * lerp(1, 0.18, smoothstep(0.45, 1, up));
   } else {
     seam = Math.min(s - LOW_SEAM, EAVE - s) * 5;
-    height = 0.19 * swell(Math.max(0, seam) + STRAP_HALF_METERS, 0.9, 0.5);
+    // The pockets hold loose soil, so they hang fuller below the middle than above it.
+    const low = (EAVE - s) / (EAVE - LOW_SEAM);
+    height = 0.19 * swell(Math.max(0, seam) + STRAP_HALF_METERS, 0.9, 0.5) * lerp(0.82, 1.22, low);
   }
   height *= swell(across, reach, 0.55) * (1 + 0.13 * character(seed));
 

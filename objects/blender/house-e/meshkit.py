@@ -7,8 +7,11 @@ can be compared with camera positions and lamps.
 
 from __future__ import annotations
 
+import json
 import math
 import random
+import struct
+from pathlib import Path
 
 import bmesh
 import bpy
@@ -229,7 +232,7 @@ def tube(
     path: list,
     radius: float | list[float],
     segments: int = 8,
-    color: Color = (1, 1, 1),
+    color: Color | list[Color] = (1, 1, 1),
 ) -> None:
     """A round bar along a path, with a frame that does not twist."""
     points = [Vector(p) for p in path]
@@ -278,6 +281,8 @@ def beam(
             (w - c, h), (w, h - c), (w, -h + c), (w - c, -h),
             (-w + c, -h), (-w, -h + c), (-w, h - c), (-w + c, h),
         ]  # fmt: skip
+        if c == 0:
+            outline = [(w, h), (w, -h), (-w, -h), (-w, h)]
         loops.append([p + across * a + up * b for a, b in outline])
     loft(material, loops, color)
 
@@ -384,6 +389,104 @@ def vertex_normals(sink: Sink) -> list[Vector]:
         for i in face:
             normals[i] += normal
     return [n.normalized() if n.length > 1e-12 else Vector((0, 1, 0)) for n in normals]
+
+
+def drop_hidden_faces(names: list[str], hiding: list[str], tight: float = 0.004) -> None:
+    """Removes faces that nobody can see: those inside another part, or pressed against one.
+
+    A ray that starts inside a closed part meets the back of a face first. `hiding` names all parts
+    that can hide a face."""
+    tree = tree_of(hiding)
+    directions = hemisphere(9, 11)
+    for name in names:
+        sink = SINKS[name]
+        kept = []
+        for face in sink.faces:
+            corners = [sink.vertices[i] for i in face]
+            normal = Vector()
+            for k in range(1, len(corners) - 1):
+                normal += (corners[k] - corners[0]).cross(corners[k + 1] - corners[0])
+            if normal.length < 1e-10:
+                continue
+            normal.normalize()
+            helper = Vector((0, 1, 0)) if abs(normal.y) < 0.9 else Vector((1, 0, 0))
+            side = normal.cross(helper).normalized()
+            up = side.cross(normal)
+            center = sum(corners, Vector()) / len(corners)
+            hidden = True
+            for spot in [center, *(center.lerp(c, 0.92) for c in corners[:: max(1, len(corners) // 4)])]:
+                for d in directions:
+                    ray = side * d.x + up * d.y + normal * d.z
+                    _, other, _, distance = tree.ray_cast(spot + normal * 0.003, ray, 12)
+                    if distance is None or (other.dot(ray) < 0 and distance > tight):
+                        hidden = False
+                        break
+                if not hidden:
+                    break
+            if not hidden:
+                kept.append(face)
+        keep_faces(sink, kept)
+
+
+def drop_deep_faces(names: list[str], level: float) -> None:
+    """Removes faces that lie wholly below a level in the ground."""
+    for name in names:
+        sink = SINKS[name]
+        keep_faces(sink, [face for face in sink.faces if any(sink.vertices[i].y > level for i in face)])
+
+
+def keep_faces(sink: Sink, kept: list[tuple[int, ...]]) -> None:
+    used = sorted({i for face in kept for i in face})
+    index = {old: new for new, old in enumerate(used)}
+    sink.vertices = [sink.vertices[i] for i in used]
+    sink.colors = [sink.colors[i] for i in used]
+    sink.faces = [tuple(index[i] for i in face) for face in kept]
+
+
+def merge_kept() -> None:
+    """Joins each sink whose name ends in `~` to its material. Such parts keep all their faces: they
+    have edges so fine that the search for hidden faces would tear them."""
+    for name in [n for n in SINKS if n.endswith('~')]:
+        part = SINKS.pop(name)
+        sink = SINKS.setdefault(name[:-1], Sink())
+        start = len(sink.vertices)
+        sink.vertices += part.vertices
+        sink.colors += part.colors
+        sink.faces += [tuple(start + i for i in face) for face in part.faces]
+
+
+def pack_normals(path: Path) -> None:
+    """Stores normals as 16-bit numbers (KHR_mesh_quantization), which saves 4 bytes per vertex."""
+    data = path.read_bytes()
+    length = struct.unpack_from('<I', data, 12)[0]
+    gltf = json.loads(data[20 : 20 + length])
+    binary = data[28 + length :]
+    views = gltf['bufferViews']
+    normals = set()
+    for mesh in gltf['meshes']:
+        for primitive in mesh['primitives']:
+            accessor = gltf['accessors'][primitive['attributes']['NORMAL']]
+            accessor.update(componentType=5122, normalized=True)
+            normals.add(accessor['bufferView'])
+    packed = bytearray()
+    for i, view in enumerate(views):
+        start = view.get('byteOffset', 0)
+        part = binary[start : start + view['byteLength']]
+        if i in normals:
+            values = struct.unpack(f'<{len(part) // 4}f', part)
+            rows = zip(values[::3], values[1::3], values[2::3])
+            part = b''.join(struct.pack('<4h', *(round(v * 32767) for v in row), 0) for row in rows)
+            view['byteStride'] = 8
+        view.update(byteOffset=len(packed), byteLength=len(part))
+        packed += part + b'\0' * (-len(part) % 4)
+    gltf['buffers'][0]['byteLength'] = len(packed)
+    for key in ('extensionsUsed', 'extensionsRequired'):
+        gltf[key] = [*gltf.get(key, []), 'KHR_mesh_quantization']
+    text = json.dumps(gltf, separators=(',', ':')).encode()
+    text += b' ' * (-len(text) % 4)
+    size = 28 + len(text) + len(packed)
+    header = struct.pack('<4sIIII', b'glTF', 2, size, len(text), 0x4E4F534A)
+    path.write_bytes(header + text + struct.pack('<II', len(packed), 0x004E4942) + packed)
 
 
 def bake_occlusion(

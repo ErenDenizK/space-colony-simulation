@@ -1,6 +1,7 @@
 import { Color, DoubleSide, Group, Vector3 } from 'three';
 import type { ObjectDefinition } from '../../contract';
 import { addCanvas, createSkylight } from './canvas';
+import { createContactShade } from './contact';
 import { addCrate, BAY_LAMP, DOOR_LAMP, LOCK_LAMP } from './crate';
 import { PORTHOLE, WINDOW } from './form';
 import { addCrateClamp, addFrame, HOOD_LAMP } from './frame';
@@ -24,7 +25,10 @@ export const definition: ObjectDefinition = {
     close: { position: [-0.1, 1.72, 5.0], target: [-1.3, 1.5, 1.4], fovDegrees: 42 },
     door: { position: [3.0, 1.75, 6.4], target: [4.35, 1.45, 2.2], fovDegrees: 42 },
     ground: { position: [-2.9, 0.75, 5.1], target: [-4.6, 0.55, 2.3], fovDegrees: 40 },
-    room: { position: [-0.75, 1.68, 2.75], target: [-1.75, 1.4, -0.6], fovDegrees: 58 },
+    room: { position: [-1.38, 1.7, 2.72], target: [-1.96, 1.4, -0.6], fovDegrees: 58 },
+    end: { position: [-13.6, 2.4, 1.3], target: [-4.8, 2.3, 0], fovDegrees: 38 },
+    foot: { position: [-8.2, 2.7, -4.6], target: [-4.8, 1.3, -1.6], fovDegrees: 40 },
+    rear: { position: [-1.4, 2.2, -8.6], target: [-2.0, 2.0, -1.6], fovDegrees: 42 },
     side2: { position: [9.4, 1.75, 3.2], target: [5.4, 1.4, -0.1], fovDegrees: 40 },
     ridge: { position: [-0.6, 3.7, 4.4], target: [-2.3, 3.5, 0.4], fovDegrees: 44 },
     neck: { position: [2.0, 2.3, 5.2], target: [3.0, 2.2, 1.6], fovDegrees: 40 },
@@ -43,32 +47,51 @@ export const definition: ObjectDefinition = {
 
     const root = new Group();
     const base = { vertexColors: true, color: 0xffffff } as const;
+    const canvas = surfaces.createSurface({
+      ...base,
+      roughness: 0.86,
+      side: DoubleSide,
+      dust: 0.3,
+      dustBandMeters: 0.45,
+      variation: 0.18,
+      // The lit ridge spills a little light on the upper canvas and shines through the rest.
+      ...(nightness > 0 && {
+        room: { position: new Vector3(-2.7, 5.1, 0), color: WARM, intensity: 0.1 * nightness },
+      }),
+    });
+    const shadowless = parts.mesh('shadowless', canvas);
+    shadowless.castShadow = false;
+    const rearRoof = parts.mesh('rearRoof', canvas);
+    rearRoof.receiveShadow = false;
+    const hard = surfaces.createSurface({
+      ...base,
+      roughness: 0.62,
+      metalness: 0.05,
+      side: DoubleSide,
+      dust: 0.35,
+      dustBandMeters: 0.4,
+      variation: 0.25,
+    });
     root.add(
+      parts.mesh('canvas', canvas),
+      shadowless,
+      rearRoof,
+      parts.mesh('hard', hard),
+      // The pale lining of the porch takes the light of its lamp evenly, up to the hood itself.
       parts.mesh(
-        'canvas',
-        surfaces.createSurface({
-          ...base,
-          roughness: 0.86,
-          side: DoubleSide,
-          dust: 0.3,
-          dustBandMeters: 0.45,
-          variation: 0.18,
-          // The lit ridge spills a little light on the upper canvas and shines through the rest.
-          ...(nightness > 0 && {
-            room: { position: new Vector3(-2.7, 5.1, 0), color: WARM, intensity: 0.1 * nightness },
-          }),
-        }),
-      ),
-      parts.mesh(
-        'hard',
+        'porch',
         surfaces.createSurface({
           ...base,
           roughness: 0.62,
-          metalness: 0.05,
           side: DoubleSide,
           dust: 0.35,
           dustBandMeters: 0.4,
           variation: 0.25,
+          room: {
+            position: DOOR_LAMP.clone().add(new Vector3(0, -0.22, -0.1)),
+            color: new Color(1, 0.76, 0.48),
+            intensity: 0.28 * nightness,
+          },
         }),
       ),
       parts.mesh(
@@ -118,6 +141,7 @@ export const definition: ObjectDefinition = {
           },
         }),
       ),
+      createContactShade(surfaces),
       parts.mesh('ground', surfaces.ground),
       parts.mesh('glass', surfaces.createGlass(), false),
     );
@@ -136,8 +160,9 @@ export const definition: ObjectDefinition = {
         },
         {
           position: DOOR_LAMP,
-          target: new Vector3(DOOR_LAMP.x, 0, 2.0),
-          halfAngle: 1.3,
+          // Tilted to the door, so that the edge of its cone does not cross the wall.
+          target: new Vector3(DOOR_LAMP.x, 0.3, 1.25),
+          halfAngle: 1.25,
           color: new Color(1, 0.76, 0.48),
           intensity: 1.5,
           sizeMeters: 0.2,

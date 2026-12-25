@@ -9,21 +9,24 @@ export const REVEAL_DEPTH = 0.56;
 /** A hard frame clamped through the canvas: flange, bolts, nose, seal, glass, and a deep reveal. */
 function addOpening(parts: PartBin, opening: Opening, bolts: number): void {
   const { center, side } = opening;
-  const shape = { ...opening, cornerSteps: 9 };
+  const shape = { ...opening, cornerSteps: 12 };
   const toSpace = (x: number, y: number, z: number): Vector3 =>
     new Vector3(center.x + x * side, center.y + y, center.z + z * side);
-  // The small round opening bends the canvas more, so its flange has to reach farther.
-  const reach = opening === PORTHOLE ? 0.195 : 0.165;
+  // The small round opening bends the canvas more, so its flange has to reach farther
+  // and stand higher.
+  const isRound = opening === PORTHOLE;
+  const reach = isRound ? 0.235 : 0.165;
+  const face = isRound ? 0.042 : -0.005;
   parts.add(
     'hard',
     profileRing(
       shape,
       [
         [reach, -0.12],
-        [reach, -0.022],
-        [0.15, -0.005],
-        [0.075, -0.005],
-        [0.062, 0.01],
+        [reach, face - 0.017],
+        [reach - 0.015, face],
+        [0.075, face],
+        [0.062, face + 0.015],
         [0.062, 0.075],
         [0.042, 0.095],
         [0.004, 0.095],
@@ -51,10 +54,10 @@ function addOpening(parts: PartBin, opening: Opening, bolts: number): void {
     PALETTE.rubber,
   );
   const outline = roundedRectangle(
-    opening.width + 0.23,
-    opening.height + 0.23,
-    opening.radius + 0.115,
-    10,
+    opening.width + reach + 0.07,
+    opening.height + reach + 0.07,
+    opening.radius + (reach + 0.07) / 2,
+    20,
   );
   outline.push(outline[0]!);
   const lengths = [0];
@@ -72,12 +75,12 @@ function addOpening(parts: PartBin, opening: Opening, bolts: number): void {
     const p = outline[index - 1]!.clone().lerp(outline[index]!, share);
     parts.add(
       'fittings',
-      button(toSpace(p.x, p.y, -0.006), new Vector3(0, 0, side), 0.015, 0.013, 6),
+      button(toSpace(p.x, p.y, face - 0.001), new Vector3(0, 0, side), 0.015, 0.013, 6),
       PALETTE.steel,
     );
   }
   const glass = new ShapeGeometry(
-    new Shape(roundedRectangle(opening.width, opening.height, opening.radius, 8)),
+    new Shape(roundedRectangle(opening.width, opening.height, opening.radius, 12)),
   );
   parts.add(
     'glass',
@@ -88,16 +91,19 @@ function addOpening(parts: PartBin, opening: Opening, bolts: number): void {
     ]),
     PALETTE.linen,
   );
+  // The round light takes a narrow ring, which stays clear of the worktop and the shelves.
+  const lip = isRound ? 0.15 : 0.235;
   parts.add(
     'room',
     profileRing(
-      shape,
+      isRound ? { ...shape, cornerSteps: 16 } : shape,
       [
         [0.0, -0.1],
         [0.05, -REVEAL_DEPTH + 0.02],
         [0.065, -REVEAL_DEPTH],
-        [0.18, -REVEAL_DEPTH],
-        [0.18, -REVEAL_DEPTH + 0.04],
+        [lip - 0.012, -REVEAL_DEPTH],
+        [lip, -REVEAL_DEPTH + 0.012],
+        [lip, -REVEAL_DEPTH + 0.05],
       ],
       toSpace,
       { orient: false },
