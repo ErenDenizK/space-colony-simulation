@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { smoothstep } from '../../src/core/math.ts';
-import { triangleAt } from '../../src/view/near-ground.ts';
+import { triangleAt } from '../../src/view/drawn-ground.ts';
 import { SETTLED_VERTEX } from '../../src/view/shaders/settled.ts';
 
 /** Half the width of the finer mesh, about as in `stage.ts`, in meters. */

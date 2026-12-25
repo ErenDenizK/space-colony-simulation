@@ -25,14 +25,15 @@ function allMetal({ state }: ColonyContext): number {
 }
 
 describe('the nearest rock', () => {
-  it('is out of reach in the clouds and on ice as deep as that of Titan', () => {
+  it('is out of reach in the clouds, on ice as deep as that of Titan, and under a deep sea', () => {
     const far = (id: string) => derivePlanet(findPreset(id).parameters).farRock;
     expect(far('titan')!.through).toBe('ice');
     expect(far('titan')!.kilometers).toBeGreaterThan(450);
     expect(far('titan')!.kilometers).toBeLessThan(550);
     expect(far('venus')).toEqual({ through: 'air', kilometers: 54 });
     for (const { id, parameters, name } of PRESETS) {
-      if (id !== 'titan' && id !== 'venus')
+      if (id === 'undine') expect(derivePlanet(parameters).farRock!.through).toBe('sea');
+      else if (id !== 'titan' && id !== 'venus')
         expect(derivePlanet(parameters).farRock, name).toBeNull();
     }
   });

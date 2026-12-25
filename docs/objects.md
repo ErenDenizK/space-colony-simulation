@@ -27,7 +27,7 @@ house: designed('house-0', 'house-1', 'house-2', 'house-3'),
 
 3. Run `node tools/objects/make.ts`. It makes only what has changed. `npm run dev`, `npm run build`, and the tests do the same by themselves.
 
-The settlement hands out the versions evenly, so that repetition does not show. All copies of a version are drawn in one call.
+The settlement hands out the versions evenly, so that repetition does not show. Houses are the exception: `src/view/homes.ts` picks the version that fits the world and whoever moved in first ([decision 0029](decisions/0029-homes-that-answer-their-world.md)). `tools/objects/homes.ts` lists the homes that are made. All copies of a version are drawn in one call.
 
 ## What the tool does with a design
 
@@ -54,6 +54,7 @@ A structure can be many things of one kind. `UNITS` in `src/view/settlement.ts` 
 |---|---|---|
 | `solid` | Walls, metal, paint | Dust or frost settles on it, lower and on level faces first |
 | `soil` | Ground banked against a wall | Takes the color and grain of the planet's own ground, bends with it, and lies flat on a platform |
+| `earth` | Walls made of the ground outside | A recipe names the mesh and its share of soil under `earth`, and that share takes the color of the planet's ground |
 | `room` | Inside faces of a room behind a window | Lit by the lamps of that room; dark when nobody is awake |
 | `lamp` | Portholes, door lamps, beacons | Glows when its slot is lit |
 | `membrane` | Cloth with a lamp behind it | Light from inside shines through the skin |
@@ -141,7 +142,7 @@ Everything has to follow from the time and the state of the colony. Then a frame
 - What stands in the settlement gets its motions from `Town.act`, by row, in every frame. `rotors.ts` and `doors.ts` show how.
 - What changes places comes with `Town.setTraffic`, motion included.
 
-**Doors.** A recipe names where people go in: `door: doorway(DOOR)`. Paths then end in front of it, and whoever walks there stops, waits until it is open, goes in, and stays for a while. `doors.ts` works that out. Houses have no such door yet.
+**Doors.** A recipe names where people go in: `door: doorway(DOOR)`. Paths then end in front of it, and whoever walks there stops, waits until it is open, goes in, and stays for a while. `doors.ts` works that out. A `door` without a `motion` stays shut, and people go in through it. That is how the homes do it, and `tools/objects/thread/homes.ts` finds the way up their steps. The crates have no `door` yet.
 
 Keep it rare. A town in which everything wiggles is wrong: a door moves because somebody comes.
 
@@ -155,7 +156,9 @@ MOTIONS.pose(place, model.joints, matrices); // in every frame
 placement.motion = { live: place };
 ```
 
-`matrices` holds three rows of four numbers for each bone, in the order of the skeleton: the place of the bone in the space of the object, times the inverse of its place when bound. The shader reads them from the same texture as everything else. `from` works between a live pose and a motion in both directions, so somebody who comes closer changes over without a jump. There are 127 places for all towns together.
+`matrices` holds three rows of four numbers for each bone, in the order of the skeleton: the place of the bone in the space of the object, times the inverse of its place when bound. The shader reads them from the same texture as everything else. `from` works between a live pose and a motion in both directions, so somebody who comes closer changes over without a jump. There are 127 places for all towns together. `binds` in the manifest holds that inverse for each joint.
+
+`src/view/walkers.ts` does this for the 24 people nearest to the eye. Their stride comes from `treadOf` in `objects/`, so it follows weight, air, age, and years on the planet, and wind makes them lean. `steps.ts` keeps each foot where it came down until it leaves the ground.
 
 ### Look at a motion
 

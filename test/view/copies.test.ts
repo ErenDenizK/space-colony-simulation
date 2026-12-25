@@ -37,6 +37,7 @@ function modelWith(joints: Partial<ModelJoints> | null): ObjectModel {
       strays: 0,
       motions: { turn: { seconds: 1, loops: true, moments: 10, first: 0 } },
       bones: null,
+      binds: null,
       address: 5000,
       request: () => {},
       ...joints,

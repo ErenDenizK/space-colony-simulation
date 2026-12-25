@@ -9,7 +9,7 @@ import {
   traitBytes,
   type Corners,
 } from '../../../src/view/objects/corners.ts';
-import { FINISH } from '../../../src/view/objects/model.ts';
+import { FINISH, isOutdoors } from '../../../src/view/objects/model.ts';
 import { compacted } from './levels.ts';
 import { AT, STRIDE, type RawMesh } from './raw.ts';
 
@@ -40,8 +40,7 @@ export function toCorners(mesh: RawMesh, moves = false): Corners {
     position.set(c.subarray(0, 3), i * 3);
     normal.set(normalBytes(c[AT.facing]!, c[AT.facing + 1]!, c[AT.facing + 2]!, c[AT.open]!), i * 4);
     paint.set(paintBytes(c[AT.color]!, c[AT.color + 1]!, c[AT.color + 2]!, c[AT.finish]!), i * 4);
-    const outside = c[AT.finish] === FINISH.solid || c[AT.finish] === FINISH.soil;
-    const slot = outside ? spillByte(c[AT.spill]!) : c[AT.slot]!;
+    const slot = isOutdoors(c[AT.finish]!) ? spillByte(c[AT.spill]!) : c[AT.slot]!;
     trait.set(traitBytes(c[AT.gloss]!, slot, c[AT.soiled]!, c[AT.bar]!), i * 4);
     joint.set([c[AT.joint]!, c[AT.second]!, Math.round(c[AT.share]! * 255)], i * 4);
   }

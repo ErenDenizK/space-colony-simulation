@@ -348,6 +348,12 @@ export function beltDoseOutside(
   return 365 * hoursOutside * aboveMilliSievertPerDay * throughBelt(columnGrams + CAB_GRAMS);
 }
 
+/**
+ * Below this share of the usual time outside, people live below, and nobody goes up without need.
+ * The log and the page say so, and the picture shows it (invented).
+ */
+export const LIFE_BELOW = 0.3;
+
 /** Share of the usual work outside that is left when nobody may get more than the yearly limit. */
 export function outsideShare(yearlyMilliSievert: number): number {
   return clamp(YEARLY_LIMIT / Math.max(yearlyMilliSievert, 1e-9), DONE_BY_MACHINES, 1);

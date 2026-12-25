@@ -2,9 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { FLARE_OUTSIDE } from '../../src/core/colony/systems/environment.ts';
 import { eventsOf } from '../../src/core/colony/colony.ts';
 import { PARTS_RUN_OUT } from '../../src/core/colony/systems/maintenance.ts';
+import { runColonyUntil } from '../../src/core/colony/engine.ts';
 import type { ColonyState, Sample, Structure } from '../../src/core/colony/types.ts';
+import { createExperiment } from '../../src/core/experiment.ts';
+import { generatePlanet } from '../../src/core/planet/generate.ts';
+import { derivePlanet } from '../../src/core/planet/physics.ts';
 import { planSettlement, type Placement } from '../../src/view/settlement.ts';
 import { SignRecord, bedsAfter, levelOf, outdoorsOn } from '../../src/view/signs.ts';
+import { ErrandRecord, RARE } from '../../src/view/errands.ts';
 import { assignWindows, statusAt, windowLights } from '../../src/view/windows.ts';
 import { MAX_LAMPS } from '../../src/view/objects/model.ts';
 import { lived } from '../core/lived.ts';
@@ -161,7 +166,15 @@ describe('lamps that go out in an order', () => {
           if (status === 'unbuilt' || status === 'ruined') continue;
           standing += 1;
           widest = Math.max(widest, Math.abs(level - last.get(row)!));
-          moved += level - last.get(row)!;
+          // What breaks goes dark for a reason. The others must not move with it.
+          const { timeline } = state.structures[placements[row]!.structure!]!;
+          const broke = timeline.some(
+            (change, i) =>
+              change.status === 'broken' &&
+              change.day < day &&
+              day < (timeline[i + 1]?.day ?? Infinity) + 60,
+          );
+          if (!broke) moved += level - last.get(row)!;
         }
         expect(Math.abs(moved) / Math.max(5, standing)).toBeLessThan(0.08);
         last = now;
@@ -209,7 +222,7 @@ describe('sick beds', () => {
     }
   });
 
-  it('or dark ones mostly show months before the council rations food', () => {
+  it('dark ones, or wrecks mostly show months before the council rations food', () => {
     let rations = 0;
     let warned = 0;
     for (let i = 0; i < 8; i += 1) {
@@ -220,16 +233,23 @@ describe('sick beds', () => {
         rations += 1;
         const lit = signs.lit(day - 100);
         const beds = signs.beds(day - 100);
-        const standing = gardens.filter((row) => {
-          const { builtDay, timeline } = state.structures[placements[row]!.structure!]!;
-          const ruin = timeline.find(({ status }) => status === 'ruined');
-          return builtDay <= day - 100 && (ruin?.day ?? Infinity) > day - 100;
-        });
-        const lost = standing.map((row) => {
+        const fell = (row: number): number =>
+          state.structures[placements[row]!.structure!]!.timeline.find(
+            ({ status }) => status === 'ruined',
+          )?.day ?? Infinity;
+        // Wrecks of the last five years count. An older one is no sign of what comes now.
+        const known = gardens.filter(
+          (row) =>
+            state.structures[placements[row]!.structure!]!.builtDay <= day - 100 &&
+            fell(row) > day - 100 - 5 * 365,
+        );
+        const lost = known.map((row) => {
+          if (fell(row) <= day - 100) return 1;
           const { straw, bare } = beds.get(row) ?? { straw: 0, bare: 0 };
           return Math.max(1 - lit.get(row)!, straw, bare);
         });
-        if (mean(lost) > 0.1) warned += 1;
+        // In a town with ten greenhouses, one that is dark or gone is a sign.
+        if (mean(lost) > 0.09) warned += 1;
       }
     }
     expect(rations).toBeGreaterThan(5);
@@ -264,6 +284,26 @@ describe('days on which people stay in', () => {
     expect(outdoorsOn(storm(0.8), 130)).toBe(1);
     expect(outdoorsOn(storm(2.5), 130)).toBeCloseTo(0.5, 5);
     expect(outdoorsOn(storm(6), 130)).toBe(0);
+  });
+
+  it('are all days under a giant whose rays keep people below', () => {
+    const planet = Array.from({ length: 40 }, (_, i) => generatePlanet(i + 1)).find(
+      ({ parameters }) => derivePlanet(parameters).site.outsideShare < 0.3,
+    )!;
+    const { state, facts } = runColonyUntil(createExperiment(planet, 1), 400);
+    expect(state.log.map(({ text }) => text).join()).toContain('People stay below');
+    const { outsideShare } = facts.site;
+    const errands = new ErrandRecord(state, []);
+    for (const day of [100, 200, 390]) {
+      expect(outdoorsOn(state, day, outsideShare)).toBe(0);
+      for (const clock of [0.33, 0.5, 0.78]) {
+        const out = errands.on(day, clock, outdoorsOn(state, day, outsideShare)).errands;
+        expect(out.filter(({ kind }) => !RARE.has(kind))).toEqual([]);
+      }
+    }
+    // Where nobody may work outside for long, fewer people walk, and a plague makes them fewer still.
+    expect(outdoorsOn(quiet, 100, 0.6)).toBeCloseTo(0.6, 5);
+    expect(outdoorsOn(logged([100, 'outbreak', 2]), 150, 0.5)).toBeCloseTo(0.2, 5);
   });
 });
 

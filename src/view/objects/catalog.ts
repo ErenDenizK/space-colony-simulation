@@ -2,9 +2,14 @@
 
 import type { StructureKind } from '../../core/colony/types.ts';
 import { spoilHeap } from '../lookout.ts';
+import { deckLamp, RACK_VARIANTS, skiff, SKIFF_VARIANTS, weedRack } from './deck-things.ts';
+import { HOUSES } from './homes.ts';
 import { designedModel } from './library.ts';
 import type { ObjectModel } from './model.ts';
 import { RACK_STEPS } from './racks.ts';
+import { namePlate, PLATE_VARIANTS } from './name-plates.ts';
+import { raftStand } from './raft-stand.ts';
+import { HULL_SLICES, raft, RAFT_VARIANTS, raftLink, shipHull } from './rafts.ts';
 import { RESIDENTS } from './people.ts';
 import { boulder, BOULDER_VARIANTS } from './rocks.ts';
 import { modelOf, type StandIn } from './stand-in.ts';
@@ -27,7 +32,14 @@ export type SceneryKind =
   | 'bench'
   | 'sitter'
   | 'pennant'
-  | 'stores-rack';
+  | 'stores-rack'
+  | 'raft-link'
+  | 'raft-stand'
+  | 'skiff'
+  | 'weed-rack'
+  | 'deck-lamp'
+  | 'ship-hull'
+  | 'name-plate';
 export type ObjectKind = StructureKind | SceneryKind;
 
 export interface CatalogEntry {
@@ -54,7 +66,8 @@ const designed = (...ids: string[]): CatalogEntry => ({
 const [LONG, SHORT, REEFED] = ['solar-field-0', 'solar-field-1', 'solar-field-2'] as const;
 
 export const CATALOG: Record<ObjectKind, CatalogEntry> = {
-  house: designed('house-0', 'house-1', 'house-2', 'house-3', 'house-4', 'house-5'),
+  // First the crates from the ship, then what people built here. `homes.ts` chooses.
+  house: designed(...HOUSES),
   greenhouse: designed('greenhouse-0', 'greenhouse-1'),
   // One row in seven is half rolled up.
   'solar-field': designed(LONG, SHORT, LONG, REEFED, LONG, SHORT, LONG),
@@ -93,6 +106,15 @@ export const CATALOG: Record<ObjectKind, CatalogEntry> = {
   'spoil-heap': plain(spoilHeap),
   // One for each of the dead.
   stone: plain(standIns.stone, standIns.STONE_VARIANTS),
+  // What a town at sea stands on.
+  raft: { variants: RAFT_VARIANTS, create: raft },
+  'raft-link': { variants: 3, create: raftLink },
+  'raft-stand': { variants: 1, create: raftStand },
+  skiff: { variants: SKIFF_VARIANTS, create: skiff },
+  'weed-rack': { variants: RACK_VARIANTS, create: weedRack },
+  'deck-lamp': { variants: 1, create: deckLamp },
+  'ship-hull': { variants: HULL_SLICES + 1, create: shipHull },
+  'name-plate': { variants: PLATE_VARIANTS, create: namePlate },
   // On soil, on ice, and on a deck.
   bench: designed('lookout-bench', 'lookout-bench-ice', 'lookout-bench-deck'),
   // Leaning back, resting on the knees, turned to somebody, and a child.

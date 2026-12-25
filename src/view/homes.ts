@@ -1,0 +1,62 @@
+/**
+ * Which house stands where a colony built one.
+ *
+ * `objects/src/homes/plan.ts` knows why a house is what it is. This file tells it about the world
+ * and about the people the house was built for, and finds the version that was made ready.
+ */
+
+import { planHome, type HomeWorld } from '../../objects/src/homes/plan.ts';
+import { DAYS_PER_YEAR, type ColonyState } from '../core/colony/types.ts';
+import type { PlanetFacts } from '../core/planet/physics.ts';
+import { RandomStream } from '../core/random.ts';
+import { CRATES, homeVariant } from './objects/homes.ts';
+
+/** Ages at which people found a household of their own and need a house, in days. */
+const FOUNDING_DAYS = [18 * DAYS_PER_YEAR, 36 * DAYS_PER_YEAR] as const;
+
+/** What the builders of a house have to answer. */
+export function homeWorldOf({ gravity, site, water }: PlanetFacts): HomeWorld {
+  return {
+    gravity,
+    outsideBar: site.pressureBar,
+    kelvin: site.temperatureKelvin,
+    milliSievertPerYear:
+      site.radiationMilliSievertPerYear + DAYS_PER_YEAR * site.beltMilliSievertPerDay,
+    floats: site.kind === 'floating',
+    icy: water === 'ice',
+    dry: water === 'scarce',
+  };
+}
+
+/** Share of the young grown people alive on a day who were born here. A house is built for them. */
+function bornHereOn(day: number, { people }: ColonyState): number {
+  const [from, to] = FOUNDING_DAYS;
+  const young = people.filter(
+    ({ arrivedDay, bornDay, end }) =>
+      arrivedDay <= day && day - bornDay >= from && day - bornDay < to && !(end && end.day <= day),
+  );
+  return young.filter(({ bornHere }) => bornHere).length / Math.max(1, young.length);
+}
+
+/**
+ * The version of every house in the catalog, by the number of its structure.
+ *
+ * A house looks the same on every day of the record, and in a colony that still lives, it must not
+ * change when its first people move in. So it follows only from what was known on the day it was
+ * begun. A lot decides whether those who built it were born here, with their share of the
+ * young people of that day, who found the new households. In the years between, both ways to build stand side by side.
+ */
+export function homesOf(state: ColonyState, facts: PlanetFacts): Map<number, number> {
+  const world = homeWorldOf(facts);
+  const crew = state.people.filter(({ arrivedDay }) => arrivedDay <= 0).length;
+  const houses = state.structures.filter(({ kind }) => kind === 'house');
+  return new Map(
+    houses.map(({ id, builtDay }, number) => {
+      const lot = new RandomStream('home', id);
+      const bornHere = lot.chance(bornHereOn(builtDay, state)) ? 1 : 0;
+      const plan = planHome(world, { number, crew, bornHere });
+      const { way } = plan;
+      return [id, way === 'crate' ? id % CRATES : homeVariant({ ...plan, way }, number)];
+    }),
+  );
+}

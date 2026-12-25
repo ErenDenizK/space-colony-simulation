@@ -1,9 +1,12 @@
+import { BoxGeometry, BufferGeometry, Float32BufferAttribute, Uint8BufferAttribute } from 'three';
 import { describe, expect, it } from 'vitest';
 import { deriveFooting, type Footing } from '../../src/core/planet/footing.ts';
 import { generatePlanet } from '../../src/core/planet/generate.ts';
 import { derivePlanet } from '../../src/core/planet/physics.ts';
 import { PRESETS } from '../../src/core/planet/presets.ts';
+import { footOf, wallEndsOf } from '../../src/view/foot.ts';
 import { objectModel } from '../../src/view/objects/catalog.ts';
+import { FINISH, type ObjectModel } from '../../src/view/objects/model.ts';
 import type { Placement } from '../../src/view/settlement.ts';
 import { driftAfter, padLift, settlingOf, stoneInWind, treadOf } from '../../src/view/settling.ts';
 
@@ -67,5 +70,28 @@ describe('what settles around things', () => {
     expect(padLift(pads, home.x + 3, home.z)).toBeCloseTo(-0.3, 5);
     expect(padLift(pads, home.x - 3, home.z)).toBeCloseTo(0.3, 5);
     expect(padLift(pads, home.x + 25, home.z)).toBe(0);
+  });
+});
+
+describe('a wall that runs out into the ground', () => {
+  /** A block of 6 m by 4 m, with a wall of earth before it that falls to the ground at x = 6. */
+  const model = (finish: number): ObjectModel => {
+    const block = new BoxGeometry(6, 3, 4).translate(0, 1.5, 0).toNonIndexed();
+    const wall = [-3, 0, 2, 6, 0, 2, -3, 2.5, 2];
+    const position = [...block.getAttribute('position').array, ...wall];
+    const count = position.length / 3;
+    const paint = Array.from({ length: count }, (_, i) => [0, 0, 0, i < count - 3 ? 0 : finish]);
+    const geometry = new BufferGeometry()
+      .setAttribute('position', new Float32BufferAttribute(position, 3))
+      .setAttribute('paint', new Uint8BufferAttribute(paint.flat(), 4, true))
+      .setIndex(Array.from({ length: count }, (_, i) => i));
+    return { width: 12, depth: 4, height: 3, levels: [{ mesh: { geometry } }] } as never;
+  };
+
+  it('has an end that sand can find, if it is made of earth', () => {
+    const earth = model(FINISH.earth);
+    expect(footOf(earth)!.across[1]).toBeLessThan(5);
+    expect(wallEndsOf(earth)).toEqual([[6, 2]]);
+    expect(wallEndsOf(model(FINISH.solid))).toEqual([]);
   });
 });

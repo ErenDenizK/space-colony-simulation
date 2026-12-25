@@ -158,6 +158,8 @@ const SAND_SHARE = 0.1;
 const SAND_ENDS = [0.68, 1] as const;
 /** Cells on each side of the map of distances to the water. */
 const COAST_CELLS = 72;
+/** Depth of the water over the highest mountain of a world without land, in meters. */
+const DROWNED_METERS = 200;
 /** People fill up at most so much, in meters. */
 const FILL_METERS = 1.5;
 /** Height of the cliffs beside a town that people can still dig away, in meters. */
@@ -236,6 +238,8 @@ export class Terrain {
 
   private scatterVolcanoes(): Volcano[] {
     const random = new RandomStream(this.look.key, 'volcanoes');
+    // Under kilometers of water, nobody sees one.
+    if (this.look.landless) return [];
     const { volcanoes, span } = this.look.landforms;
     const most = MOST_VOLCANOES;
     return Array.from({ length: most }, (_, i) => {
@@ -265,6 +269,8 @@ export class Terrain {
       heights.push(this.landHeight([Math.cos(angle) * flat, y, Math.sin(angle) * flat], 400, true));
     }
     heights.sort((a, b) => a - b);
+    // No rock pierces a sea without a shore, also none that lies between two of these places.
+    if (this.look.landless) return heights.at(-1)! + DROWNED_METERS;
     return heights[Math.floor(this.look.sea.coverage * (count - 1))]!;
   }
 
@@ -803,7 +809,7 @@ export class Terrain {
   prepare(direction: Vector, inner: number, outer: number): void {
     this.pad = null;
     this.grade = null;
-    if (this.look.cloudWorld) return;
+    if (this.look.cloudWorld || this.look.landless) return;
     this.frame = frameAt(direction, this.look.radius);
     const { height, crater } = this.sample(direction, 1);
     const shore = this.isByWater(direction);

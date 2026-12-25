@@ -7,7 +7,7 @@
 
 import { Vector3 } from 'three';
 import type { Lamp } from '../../../objects/src/contract';
-import { FINISH, isIndoors } from '../../../src/view/objects/model.ts';
+import { FINISH, isIndoors, isOutdoors } from '../../../src/view/objects/model.ts';
 import { AT, STRIDE, type RawMesh } from './raw.ts';
 import { RayTree } from './rays.ts';
 
@@ -161,7 +161,7 @@ export function spill(mesh: RawMesh, tree: RayTree, lamps: readonly Lamp[]): voi
   const way = new Vector3();
   for (let i = 0; i < mesh.corners.length; i += STRIDE) {
     const finish = mesh.corners[i + AT.finish];
-    if (finish !== FINISH.solid && finish !== FINISH.soil && finish !== FINISH.membrane) continue;
+    if (!isOutdoors(finish!) && finish !== FINISH.membrane) continue;
     n.fromArray(mesh.corners, i + AT.facing);
     p.fromArray(mesh.corners, i + AT.place).addScaledVector(n, 0.04);
     let sum = 0;
