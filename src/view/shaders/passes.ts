@@ -109,11 +109,29 @@ float cloudDensity(vec3 from, float height, float grain) {
   return smoothstep(0.02, 0.75, shape * 1.2 - (1.0 - detail) * 0.42) * uCloud.y;
 }
 
+/** Share of the lamps' light that a cloud sends on toward the eye. */
+const float TOWN_IN_CLOUD = 0.9;
+
 struct Cloud {
   float at;
   vec3 light;
   float kept;
 };
+
+vec3 townAt;
+vec3 townLight = vec3(0.0);
+/** Adds up all lamps of the colony. From inside a cloud they are one soft light. */
+void gatherTown() {
+  float sum = 0.0;
+  townAt = vec3(0.0);
+  for (int g = 0; g < GLOWS; g++) {
+    float weight = dot(uGlowLight[g], vec3(0.333));
+    townAt += (uGlow[g].xyz - uCenter) * weight;
+    townLight += uGlowLight[g];
+    sum += weight;
+  }
+  if (sum > 0.0) townAt /= sum;
+}
 
 Cloud marchCloud(vec3 from, vec3 ray, float t0, float t1, float cosine) {
   Cloud cloud;
@@ -171,7 +189,10 @@ Cloud marchCloud(vec3 from, vec3 ray, float t0, float t1, float cosine) {
     float h = clamp((height - uCloud.z) / (uCloud.w - uCloud.z), 0.0, 1.0);
     vec3 around = uStarLight * skyAt(height, sine) / PI * (0.45 + 0.75 * h) + uNight * (0.5 + 0.7 * h);
     float kept = exp(-density * dt);
-    vec3 gained = uCloudColor * (lit + around * 0.55) * (1.0 - kept) * cloud.kept;
+    // Lamps shine into the clouds above the town, so it can be found under a closed deck.
+    vec3 gap = p - townAt;
+    vec3 below = townLight * (TOWN_IN_CLOUD * uGlowBoost) / (dot(gap, gap) + 250000.0);
+    vec3 gained = uCloudColor * (lit + around * 0.55 + below) * (1.0 - kept) * cloud.kept;
     cloud.light += gained;
     sum += t * cloud.kept * (1.0 - kept);
     weight += cloud.kept * (1.0 - kept);
@@ -209,6 +230,7 @@ void main() {
   first.at = 1e8; first.light = vec3(0.0); first.kept = 1.0;
   second = first;
   if (uCloud.x > 0.0) {
+    gatherTown();
     // Seen edge-on from orbit, the layer is thinner than a pixel and would break into dashes.
     float across = dot(from, ray);
     float lowest = sqrt(max(dot(from, from) - across * across, 0.0)) - uRadius;
