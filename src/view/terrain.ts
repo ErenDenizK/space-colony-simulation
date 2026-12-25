@@ -32,6 +32,16 @@ export interface GroundSample {
   fall: number;
 }
 
+/** Loose blocks of rock at a place: how they came there, how likely one is, and how large. */
+export interface Blocks {
+  /** 0 is a place without any, 1 is a heap of nothing else. */
+  likely: number;
+  /** Width of a usual block. Single ones may be three times as wide. */
+  meters: number;
+  /** Fallen from a wall above, or loosened from the rock right below. */
+  from: 'wall' | 'rock';
+}
+
 interface Crater {
   direction: Vector;
   radius: number;
@@ -68,10 +78,12 @@ const GRADE_TO = 4500;
 /** Where the slope toward a wall begins, how far away a wall may stand, and how high its foot. */
 const GRADE_FROM = 300;
 const GRADE_WALL = 2800;
-const GRADE_FOOT = 0.022;
+const GRADE_FOOT = 0.045;
+/** Where the level ground of a town has gone over into the land where no wall stands, in meters. */
+const GRADE_EASE = 1200;
 /** The most that the slope may take from the land, and add to it, in meters. */
 const GRADE_CUT = 25;
-const GRADE_FILL = 50;
+const GRADE_FILL = 60;
 
 interface Step {
   threshold: number;
@@ -86,7 +98,7 @@ function visible(wavelength: number, spacing: number): number {
 /** How far a wall spreads what it sheds over the plain, in meters, where walls are of usual width. */
 const APRON_REACH = 1500;
 /** Height of that apron at the foot of the wall, as a share of all that the wall rises. */
-const APRON_RISE = 0.17;
+const APRON_RISE = 0.24;
 /** Slope of the field of the mesas below which distances from it would run away, per meter. */
 const APRON_SLOPE = 1.7e-4;
 /** Height of the heap of broken rock right under a wall, as a share of the wall, and its slope. */
@@ -313,7 +325,7 @@ export class Terrain {
       let all = 0;
       for (const step of this.steps) all += step.rise * mesas;
       const near = clamp(1 + (outside + Math.min(0, cut)) / reach, 0, 1);
-      const high = Math.min(APRON_RISE * all, 0.42 * lowest);
+      const high = Math.min(APRON_RISE * all, 0.62 * lowest);
       if (!rough) {
         // Everything on the apron came down from one place on the wall: straight up the slope.
         const up = -outside / slope;
@@ -326,7 +338,7 @@ export class Terrain {
         const rills = fine.value(qx / 170, qy / 170 + 3.4, qz / 170) * visible(170, spacing);
         this.fall = clamp(0.5 + mouth * 0.6 + rills * 0.22, 0, 1);
         // Large pieces stay under the wall, and only gravel and sand reach the far end.
-        this.coarse = near * near * (0.45 + 0.35 * fan);
+        this.coarse = near * near * (0.6 + 0.3 * fan);
         this.deep = 1.5 + 5 * near * (1 - near) * 4;
       }
       for (const [i, step] of this.steps.entries()) {
@@ -607,7 +619,15 @@ export class Terrain {
       }
       // Right beside the town, nothing hides the foot of a wall.
       const needed = smoothstep(450, 800, wall);
-      if (needed === 0) continue;
+      if (needed === 0) {
+        // Without a wall to climb to, the level ground of the town goes over into the land.
+        for (let ring = 0; ring < GRADE_RINGS && ring * step < GRADE_EASE; ring += 1) {
+          const r = ring * step;
+          const change = (level + bend(r) - plainAt(r)) * smoothstep(GRADE_EASE, GRADE_FROM, r);
+          raw[i * GRADE_RINGS + ring] = clamp(change, -GRADE_CUT, GRADE_FILL);
+        }
+        continue;
+      }
       const from = Math.min(GRADE_FROM, wall * 0.5);
       const natural = plainAt(wall);
       const foot = Math.max(natural - bend(wall) - level, wall * GRADE_FOOT);
@@ -754,6 +774,8 @@ export class Terrain {
         rock *= keep;
         dune *= keep;
         deep = lerp(2, deep, keep);
+        // People have picked up the stones where they walk and build.
+        coarse *= lerp(0.35, 1, keep);
         shore = 1 - keep;
       }
     }
@@ -796,6 +818,18 @@ export class Terrain {
         1,
       ),
     };
+  }
+
+  /**
+   * How likely a loose block is at a place, and how large. They lie closest under a wall, and the
+   * largest roll farthest beyond its foot. Out on the plain, a few remain of rock that has broken up.
+   */
+  blocksAt(d: Vector): Blocks {
+    const { coarse, deep, rock, aboveSea } = this.sample(d, 4);
+    if (aboveSea < 0) return { likely: 0, meters: 0, from: 'rock' };
+    if (coarse > 0.08)
+      return { likely: coarse * (1 - 0.7 * rock), meters: lerp(0.4, 2.6, coarse), from: 'wall' };
+    return { likely: 0.08 * smoothstep(3, -0.5, deep), meters: 0.6, from: 'rock' };
   }
 
   private iceRidges(d: Vector, spacing: number): number {
