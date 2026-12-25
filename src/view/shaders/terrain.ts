@@ -70,6 +70,7 @@ uniform sampler2D uStrata;
 uniform float uStrataHeight;
 uniform vec3 uGrain; // streaks, unused, nets
 uniform vec4 uSeam; // color of cracks between plates of ice, amount
+uniform float uDuneShade; // how much darker the sand of long dunes is than the plain, from 0 to 1
 uniform vec4 uRays[${RAYS}]; // young craters: where, along the planet's axes, and their radius
 ${ON_FLOOR}
 
@@ -239,6 +240,7 @@ vec3 coveredGround(vec3 p, vec3 planet, float altitude, float level, float walls
   float tone = 1.0;
   float soft = grain(p.xz, planet, bare * (1.0 - 0.8 * worn), n, open, tone);
   vec3 color = groundColor(p, planet, altitude, level, walls, clamp(mixed + soft * 0.45, 0.0, 1.0)) * tone;
+  color *= 1.0 - uDuneShade * dune;
   return mix(color * (1.0 - 0.1 * dune * (1.0 - uFrost) * (1.0 - uSeam.a)), uSeam.rgb, dune * uSeam.a * 0.62);
 }
 

@@ -201,6 +201,8 @@ export interface Look {
   dunes: number;
   /** 0 to 1: how far sand has gathered into dunes as large as hills, in long rows over wide plains. */
   longDunes: number;
+  /** 0 to 1: how much darker their sand is than the plain between them. */
+  duneShade: number;
   /** Height at which the air no longer shows. */
   airTop: number;
 }
@@ -390,6 +392,10 @@ export function createLook(planet: Planet, facts: PlanetFacts): Look {
   // Where it rains methane, it gathers in the basins that water ice would fill elsewhere.
   const methane = !floating && parameters.waterCoverage > 0.12 && methaneRuns(facts);
 
+  const sand = floating ? 0 : dry * longDunesOf(footing, facts.site.pressureBar);
+  // Half a dune is only a bump, so there are rows or there are none.
+  const longDunes = sand < 0.15 ? 0 : sand;
+
   const relief =
     (190 + 330 * Math.sqrt(parameters.reliefKilometers / 30)) *
     // Strong gravity keeps rock low.
@@ -453,7 +459,10 @@ export function createLook(planet: Planet, facts: PlanetFacts): Look {
     dunes: floating
       ? 0
       : dry * smoothstep(0.001, 0.01, bar) * smoothstep(1, 7, parameters.windMetersPerSecond),
-    longDunes: floating ? 0 : dry * longDunesOf(footing, facts.site.pressureBar),
+    longDunes,
+    // Grains that smog has rained down are dark. On Titan, brighter ice lies between the rows. How
+    // much darker is invented.
+    duneShade: longDunes * lerp(0.1, 0.5, smoothstep(0.003, 0.02, facts.air.ch4)),
     pattern: choosePattern(planet, facts),
     surfaceBar: bar,
     airTop: Math.max(gasHeight * 7, haze.scaleHeight * 4),
