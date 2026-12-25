@@ -32,7 +32,7 @@ There is no graphics card where the lead works. Whoever has the MacBook measures
 
 | Commit | What to do | What should be seen |
 |---|---|---|
-| The push of 23:45 UTC on 25 December | Look at a large town at night from the hill: `node tools/shoot.ts out '[{"load":{"planet":"maren","seed":1,"years":60,"width":1440,"height":900},"shots":[{"name":"night","year":50,"sine":-0.4,"rest":true}]}]'` | Windows of far homes are lit. The first corner of a triangle decided its color on Apple chips, the last one here, so nobody could see the error here |
+| `6a58b62` | Look at a large town at night from the hill: `node tools/shoot.ts out '[{"load":{"planet":"maren","seed":1,"years":60,"width":1440,"height":900},"shots":[{"name":"night","year":50,"sine":-0.4,"rest":true}]}]'` | Windows of far homes are lit. The first corner of a triangle decided its color on Apple chips, the last one here, so nobody could see the error here |
 | The same | `npm run measure -- --only mars` | The first number to compare with. The meshes are new, and ways, heaps, and clouds have been added |
 
 ## How sessions work together
