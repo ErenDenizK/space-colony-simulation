@@ -60,6 +60,9 @@ export function summarize(report: Report): string[] {
     );
   else if (report.losses.length > 0) sentences.push(byLoss(report.losses));
   if (report.why) sentences.push(report.why);
+  if (report.withoutStone === 1) sentences.push('Nobody was left to set a stone for the last one.');
+  else if (report.withoutStone > 1)
+    sentences.push(`Nobody was left to set a stone for the last ${report.withoutStone}.`);
   return sentences;
 }
 
