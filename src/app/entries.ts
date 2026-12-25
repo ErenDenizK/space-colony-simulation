@@ -2,6 +2,7 @@
 
 import { STRUCTURE_TYPES } from '../core/colony/content.ts';
 import { countOf, listOf, spokenDays } from '../core/colony/colony.ts';
+import { EVENT_TYPES } from '../core/colony/events.ts';
 import { HOW_THEY_DIE } from '../core/colony/report.ts';
 import {
   DAYS_PER_YEAR,
@@ -9,6 +10,7 @@ import {
   type ColonyState,
   type DeathCause,
   type EventCause,
+  type EventKind,
   type ShortageKind,
   type StructureKind,
 } from '../core/colony/types.ts';
@@ -77,9 +79,7 @@ function causeOf(state: ColonyState, event: ColonyEvent): DeathCause | null {
 function keyOf(state: ColonyState, event: ColonyEvent): string {
   if (event.kind === 'death') return `death ${causeOf(state, event)}`;
   if (event.text.includes(' taken apart ')) return 'salvage';
-  if (event.kind === 'failure' || event.kind === 'worn-out' || event.kind === 'abandoned') {
-    return `${event.kind} ${kindOf(state, event)}`;
-  }
+  if (EVENT_TYPES[event.kind].machines) return `${event.kind} ${kindOf(state, event)}`;
   return event.text;
 }
 
@@ -129,12 +129,7 @@ export function describeEntry(state: ColonyState, entry: Entry): string {
   }
   const kind = kindOf(state, first);
   if (structures.size < 2 || !kind) return events.at(-1)!.text;
-  const verb = {
-    failure: 'break down',
-    'worn-out': 'are worn out',
-    abandoned: 'are given up',
-  }[first.kind as 'failure' | 'worn-out' | 'abandoned'];
-  return `${structures.size} ${plural(kind)} ${verb}.`;
+  return `${structures.size} ${plural(kind)} ${EVENT_TYPES[first.kind].machines}.`;
 }
 
 /** The reasons of an entry: those of its first event, which the others usually share. */
@@ -148,14 +143,6 @@ export function reasonsOf(entry: Entry): readonly EventCause[] {
 const NEWS = 3;
 /** Years after which a reason is worth telling again. */
 const FORGET_YEARS = 25;
-
-const COUNTED: Partial<Record<ColonyEvent['kind'], readonly [string, string]>> = {
-  storm: ['storm', 'storms'],
-  flare: ['flare', 'flares'],
-  quake: ['quake', 'quakes'],
-  blight: ['crop disease', 'crop diseases'],
-  outbreak: ['wave of illness', 'waves of illness'],
-};
 
 /** Whether an event is only one more of its kind, in a colony that has seen many of them. */
 function isRoutine(state: ColonyState, event: ColonyEvent, seen: number, people: number): boolean {
@@ -171,7 +158,7 @@ function isRoutine(state: ColonyState, event: ColonyEvent, seen: number, people:
     const lastOne = / still runs| runs now/.test(event.text);
     return kind !== undefined && (!lastOne || seen >= NEWS * 2);
   }
-  return event.kind === 'shortage' || event.kind === 'ship-arrived' || event.kind in COUNTED;
+  return EVENT_TYPES[event.kind].fades !== null;
 }
 
 /**
@@ -184,14 +171,14 @@ function sumUp(state: ColonyState, events: readonly ColonyEvent[], years: number
     for (const key of keys) counts.set(key, (counts.get(key) ?? 0) + 1);
     return [...counts].sort((a, b) => b[1] - a[1]);
   };
-  const of = (kind: ColonyEvent['kind']): ColonyEvent[] =>
-    events.filter((event) => event.kind === kind);
+  const of = (kind: EventKind): ColonyEvent[] => events.filter((event) => event.kind === kind);
   const deaths = tally(of('death').flatMap((e) => e.people.map(() => causeOf(state, e) ?? '')));
   const worn = tally(of('worn-out').map((event) => kindOf(state, event) ?? ''));
-  const seen = (Object.keys(COUNTED) as ColonyEvent['kind'][])
-    .map((kind) => [kind, of(kind).length] as const)
-    .filter(([, count]) => count > 0)
-    .map(([kind, count]) => countOf(count, ...COUNTED[kind]!));
+  // Winters come by the calendar, so nobody counts them here.
+  const seen = Object.entries(EVENT_TYPES).flatMap(([kind, { counted, fades }]) => {
+    const count = counted && fades ? of(kind as EventKind).length : 0;
+    return counted && count > 0 ? [countOf(count, ...counted)] : [];
+  });
   const short = tally(of('shortage').map((event) => SHORT_WORDS[event.shortage!]));
   const ships = of('ship-arrived').length;
   const rest = deaths.slice(3).reduce((sum, [, count]) => sum + count, 0);
@@ -258,9 +245,7 @@ export function newsOf(state: ColonyState): ColonyEvent[] {
     decade.push(event);
     if (event.weight < 1) continue;
     while (state.history[sample + 1] && state.history[sample + 1]!.day <= event.day) sample += 1;
-    // One illness or one ship is much like the next, whatever it is called or brings.
-    const same = ['ship-arrived', 'blight', 'outbreak'].includes(event.kind);
-    const key = same ? event.kind : keyOf(state, event);
+    const key = EVENT_TYPES[event.kind].fades === 'kind' ? event.kind : keyOf(state, event);
     const times = seen.get(key) ?? 0;
     seen.set(key, times + 1);
     const cause = event.causes[0];

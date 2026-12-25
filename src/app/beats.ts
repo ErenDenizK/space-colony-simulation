@@ -10,6 +10,7 @@
 
 import { countOf, spokenDays } from '../core/colony/colony.ts';
 import { hasTwin } from '../core/colony/compare.ts';
+import { EVENT_TYPES } from '../core/colony/events.ts';
 import type { Question } from '../core/colony/questions.ts';
 import { HOW_THEY_DIE, traceCauses } from '../core/colony/report.ts';
 import { YOURS } from '../core/colony/systems/interventions.ts';
@@ -44,22 +45,6 @@ const MOST = 8;
 const LONGEST_SILENCE = 0.3;
 /** Years after which nobody would still say that one thing came of another. */
 const REACH_YEARS = 3;
-/** Things that a colony meets for the first time only once. */
-const FIRSTS: ReadonlySet<EventKind> = new Set([
-  'storm',
-  'quake',
-  'flare',
-  'impact',
-  'outbreak',
-  'blight',
-  'knowledge',
-  'support-changed',
-  'ship-lost',
-  'deposit',
-  'climate',
-  'unrest',
-]);
-
 /** Everything in a run that the choice needs more than once. */
 interface Reading {
   state: ColonyState;
@@ -177,7 +162,7 @@ function worth(record: Reading, event: ColonyEvent, toll: Toll, first: boolean):
   value += Math.min(1.5, toll.broken * 0.12);
   if (event.kind === 'shortage' && toll.dead === 0) value -= 2;
   if (event.kind === 'shortage-ended') value -= 1.5;
-  if (first && FIRSTS.has(event.kind)) value += 1.5;
+  if (first && EVENT_TYPES[event.kind].first) value += 1.5;
   if (event.kind === 'death' && event.people.length === 1) {
     const id = event.people[0]!;
     const fame = record.known.get(id);
@@ -186,8 +171,7 @@ function worth(record: Reading, event: ColonyEvent, toll: Toll, first: boolean):
   if (event.kind === 'milestone' && /^\d/.test(event.text)) value += 0.5;
   if (event.kind === 'knowledge') value += 1;
   if (event.kind === 'departure') value += Math.min(4, (event.people.length / people) * 14);
-  if (event.kind === 'failure' || event.kind === 'worn-out' || event.kind === 'abandoned')
-    value -= 1;
+  if (EVENT_TYPES[event.kind].machines) value -= 1;
   return value;
 }
 

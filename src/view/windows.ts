@@ -5,6 +5,7 @@
  * scattered for effect: when people die or leave, their windows go dark.
  */
 
+import { kindsWhere } from '../core/colony/content.ts';
 import type { Person, Structure } from '../core/colony/types.ts';
 import { smoothstep } from '../core/math.ts';
 import { RandomStream } from '../core/random.ts';
@@ -13,21 +14,11 @@ import { MAX_LAMPS } from './objects/model.ts';
 import type { Placement } from './settlement.ts';
 import type { SignRecord } from './signs.ts';
 
-const MACHINES: ReadonlySet<ObjectKind> = new Set<ObjectKind>([
-  'reactor',
-  'heat-well',
-  'wind-turbine',
-  'high-kite',
-  'battery-bank',
-  'solar-field',
-]);
+const MACHINES: ReadonlySet<ObjectKind> = new Set(kindsWhere(({ form }) => form === 'machine'));
 
 /** Where someone always is, or where people walk at any hour. A furnace that goes cold is lost. */
 const NEVER_CLOSED: ReadonlySet<ObjectKind> = new Set<ObjectKind>([
-  'clinic',
-  'foundry',
-  'water-plant',
-  'oxygen-plant',
+  ...kindsWhere(({ openAtNight }) => openAtNight),
   'landing-pad',
   'gangway',
   'stores-rack',

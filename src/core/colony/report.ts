@@ -12,6 +12,7 @@ import {
   structuresOf,
 } from './colony.ts';
 import { STRUCTURE_TYPES } from './content.ts';
+import { EVENT_TYPES } from './events.ts';
 import { RULE_KINDS, describeLapse, lapsedRule } from './rules.ts';
 import { generatorOutput } from './systems/power.ts';
 import { stonesOf } from './stones.ts';
@@ -117,18 +118,12 @@ function causeEvents(state: ColonyState, event: ColonyEvent): ColonyEvent[] {
   return events;
 }
 
-const WAVE_VERBS: Partial<Record<ColonyEvent['kind'], string>> = {
-  failure: 'break down',
-  'worn-out': 'are worn out',
-  abandoned: 'are given up',
-};
-
 /**
  * One broken machine starves no town. Where many of a kind went within a year, tells of all of
  * them, and otherwise repeats the event.
  */
 function waveOf(state: ColonyState, event: ColonyEvent): string {
-  const verb = WAVE_VERBS[event.kind];
+  const verb = EVENT_TYPES[event.kind].machines;
   const kind = state.structures[event.structures[0] ?? -1]?.kind;
   // Whoever gives up a whole street has said so.
   if (!verb || !kind || event.structures.length > 1) return event.text;
@@ -421,28 +416,10 @@ const SHORTAGE_WORDS: Record<ShortageKind, string> = {
   lift: 'lift',
 };
 
-const LONE_SOURCES: Partial<Record<StructureKind, string>> = {
-  'solar-field': 'All its power came from the sun, and nothing could take over.',
-  'wind-turbine': 'All its power came from the wind, and nothing could take over.',
-  'high-kite': 'All its power came from the wind far above, and nothing could take over.',
-  'heat-well': 'All its power came from the heat below, and nothing could take over.',
-  reactor: 'All its power came from reactors, and nothing could take over.',
-};
-
-/** Troubles that visit most worlds again and again. One of them alone ends no sound colony. */
-const COMMON_TROUBLES: Partial<Record<ColonyEvent['kind'], string>> = {
-  storm: 'storms',
-  flare: 'flares',
-  quake: 'quakes',
-  season: 'winters',
-  blight: 'crop diseases',
-  outbreak: 'illnesses',
-};
-
 /** "68 storms", when a trouble is of a kind that a colony had often come through, or null. */
 function usualTrouble(state: ColonyState, root: ColonyEvent): string | null {
   // The heaviest kind is unlike anything that came before.
-  const name = root.weight === 3 ? undefined : COMMON_TROUBLES[root.kind];
+  const name = root.weight === 3 ? undefined : EVENT_TYPES[root.kind].counted?.[1];
   if (!name) return null;
   const earlier = eventsOf(state, root.kind).filter((event) => event.id < root.id).length;
   return earlier < 3 ? null : `${earlier} ${name}`;
@@ -473,7 +450,7 @@ function describeReserves(state: ColonyState, steps: readonly ColonyEvent[], day
 function sourcesOn(state: ColonyState, day: number): Map<StructureKind, number> {
   const sources = new Map<StructureKind, number>();
   for (const { kind, builtDay, timeline } of state.structures) {
-    if (LONE_SOURCES[kind] === undefined || builtDay > day) continue;
+    if (STRUCTURE_TYPES[kind].aloneAsSource === null || builtDay > day) continue;
     if (timeline.some((change) => change.status === 'ruined' && change.day <= day)) continue;
     sources.set(kind, (sources.get(kind) ?? 0) + 1);
   }
@@ -491,7 +468,7 @@ function describeBackup(
   const others = [...sources].filter(([kind]) => kind !== 'solar-field');
   const made = others.reduce((sum, [kind, n]) => sum + n * generatorOutput(context.facts, kind), 0);
   if (!sources.has('solar-field') || need === 0 || made > 0.8 * need) return '';
-  if (others.length === 0) return LONE_SOURCES['solar-field']!;
+  if (others.length === 0) return STRUCTURE_TYPES['solar-field'].aloneAsSource!;
   const names = others.map(([kind, n]) => {
     const { label } = STRUCTURE_TYPES[kind];
     return countOf(n, label.toLowerCase(), pluralOf(label));
@@ -529,7 +506,7 @@ function describeWeakness(
   if (steps.some((event) => event.shortage === 'power')) {
     const sources = sourcesOn(state, root.day);
     const [only] = sources.keys();
-    if (sources.size === 1 && only) words.push(LONE_SOURCES[only]!);
+    if (sources.size === 1 && only) words.push(STRUCTURE_TYPES[only].aloneAsSource!);
     else words.push(describeBackup(context, sources, root));
   }
   return words.filter(Boolean).join(' ');
@@ -585,7 +562,9 @@ function leadOn(context: ColonyContext, chain: CauseStep[]): CauseStep[] {
   const sources = sourcesOn(state, root.day);
   const [only] = sources.keys();
   const backup =
-    sources.size === 1 && only ? LONE_SOURCES[only]! : describeBackup(context, sources, root);
+    sources.size === 1 && only
+      ? STRUCTURE_TYPES[only].aloneAsSource!
+      : describeBackup(context, sources, root);
   return backup ? [...upToRoot, { day: root.day, text: backup, event: null }] : chain;
 }
 
@@ -857,28 +836,9 @@ function countHits(event: ColonyEvent): number {
   return Math.max(event.structures.length, Number(/(\d+) buildings/.exec(event.text)?.[1] ?? 0));
 }
 
-/** A blow from outside, in a few words that fit into a list. */
+/** A blow, in a few words that fit into a list. */
 function nameBlow(event: ColonyEvent): string | null {
-  const hit = countHits(event);
-  switch (event.kind) {
-    case 'storm':
-      return event.text.includes('dust') ? 'a great dust storm' : 'a great storm';
-    case 'quake':
-      return hit > 1 ? `a quake that cracked ${hit} buildings` : 'a violent quake';
-    case 'flare':
-      return hit > 1 ? `a flare that burned out ${hit} machines` : 'a great flare';
-    case 'fire':
-      return 'a great fire';
-    case 'impact':
-      return 'a hit by a small meteoroid';
-    case 'outbreak':
-    case 'blight': {
-      const name = /^(?:An?|The) (.+?) (?:spreads|takes|is back)/.exec(event.text)?.[1];
-      return name ? `${/^[aeiou]/.test(name) ? 'an' : 'a'} ${name}` : null;
-    }
-    default:
-      return null;
-  }
+  return EVENT_TYPES[event.kind].blow?.(event, countHits(event)) ?? null;
 }
 
 /**
