@@ -29,6 +29,7 @@ import { Chart } from './chart.ts';
 import { colonyControls, planetControls } from './controls.ts';
 import { make, spoken } from './dom.ts';
 import { remarks, type Remark } from './far.ts';
+import { foundingLine } from './founding.ts';
 import { Jobs } from './jobs.ts';
 import { lifeOf, whatRemains, type Life } from './lives.ts';
 import { farewell, portrait, type Portrait } from './people.ts';
@@ -818,7 +819,8 @@ async function ask(question: Question, start = question.day): Promise<void> {
     return;
   }
   const states = [lived.state, result.state];
-  const telling = new Telling(states, tellBoth(lived.state, result.state, question));
+  const founding = foundingLine(lived.state, planet.parameters, facts);
+  const telling = new Telling(states, tellBoth(lived.state, result.state, question, founding));
   other = { question, ...result, telling };
   view.setRun(lived.state, result.state);
   timeline.show({
@@ -1015,12 +1017,13 @@ async function settle(): Promise<void> {
     showActions();
     return;
   }
+  const founding = foundingLine(result.state, planet.parameters, facts);
   show({
     planet,
     colony,
     seed,
     ...result,
-    telling: new Telling([result.state], chooseBeats(result.state)),
+    telling: new Telling([result.state], chooseBeats(result.state, founding)),
   });
   openPage('story');
   moveTo((Number(options.get('still')) || 0) * DAYS_PER_YEAR);
