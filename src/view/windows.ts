@@ -17,6 +17,7 @@ const MACHINES: ReadonlySet<ObjectKind> = new Set<ObjectKind>([
   'reactor',
   'heat-well',
   'wind-turbine',
+  'high-kite',
   'battery-bank',
   'solar-field',
 ]);

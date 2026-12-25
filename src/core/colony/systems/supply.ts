@@ -46,8 +46,16 @@ const LANDING_LOSS = 0.045;
  * Strong gravity turns cargo into fuel for the landing. Invented, but the
  * direction follows from the rocket equation. Moons cost more, because their giant pulls as well.
  */
-export function landedShare({ gravity, giant, surfacePressureBar }: PlanetFacts): number {
-  return clamp(exp(-(gravity - 3.7) / 20), 0.3, 1.15) * shareAfterClimb(giant, surfacePressureBar);
+export function landedShare({
+  gravity,
+  giant,
+  escapeVelocityKms,
+  surfacePressureBar,
+}: PlanetFacts): number {
+  return (
+    clamp(exp(-(gravity - 3.7) / 20), 0.3, 1.15) *
+    shareAfterClimb(giant, escapeVelocityKms, surfacePressureBar)
+  );
 }
 
 /** Ships fly when the orbits allow it, so a missed window costs a whole turn. */

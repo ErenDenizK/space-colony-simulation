@@ -207,6 +207,7 @@ export function chooseLookout(
 const ON_FEET: ReadonlySet<StructureKind> = new Set<StructureKind>([
   'solar-field',
   'wind-turbine',
+  'high-kite',
   'battery-bank',
   'lifting-envelope',
 ]);
