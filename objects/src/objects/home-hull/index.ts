@@ -20,15 +20,15 @@ export const definition: ObjectDefinition = {
   },
   shots: {
     // The two houses have their windows and doors in different places. These fit the landed one.
-    close: { position: [-0.3, 2.3, 7.4], target: [-1.2, 2.0, 1], fovDegrees: 42 },
-    window: { position: [-0.56, 2.13, 5.6], target: [-1.44, 1.98, 1.9], fovDegrees: 44 },
-    door: { position: [4.6, 2.3, 6.9], target: [2.7, 1.8, 1.2], fovDegrees: 46 },
-    back: { position: [-8.5, 3.4, -8.5], target: [0, 2.3, 0], fovDegrees: 46 },
+    close: { position: [-0.2, 2.9, 8.2], target: [-1.2, 2.4, 1], fovDegrees: 44 },
+    window: { position: [-0.76, 2.58, 5.6], target: [-1.64, 2.43, 1.9], fovDegrees: 44 },
+    door: { position: [5.2, 2.9, 8.4], target: [3.6, 2.2, 1.2], fovDegrees: 46 },
+    back: { position: [-8.5, 3.6, -9], target: [0, 2.6, 0], fovDegrees: 48 },
     bornClose: { position: [0.9, 2.75, 7.4], target: [0, 2.5, 1], fovDegrees: 42 },
     bornWindow: { position: [0.88, 2.71, 6.47], target: [0, 2.56, 2.77], fovDegrees: 44 },
     bornDoor: { position: [6.6, 2.5, 6.8], target: [4.1, 1.9, 1.2], fovDegrees: 40 },
     nest: { position: [-7.6, 1.2, 4.2], target: [-4.3, 1.8, -0.6], fovDegrees: 42 },
-    whole: { position: [5.5, 3.2, 15.5], target: [0, 3.0, 0], fovDegrees: 40 },
+    whole: { position: [6.5, 3.6, 16.5], target: [0, 3.1, 0], fovDegrees: 42 },
   },
   build: (context, values) =>
     (values.hands ?? 0) >= 0.5 ? buildBorn(context, values) : buildLanded(context, values),

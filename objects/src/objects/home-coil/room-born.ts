@@ -14,7 +14,7 @@ import {
 import { addGlobe, HERE } from './born';
 import { insideRing } from './form';
 import { addShell, type Niche, type Room, type RoomReport } from './room';
-import { addCushion, addFruit, drape, jar, mug, plant, pot } from './things';
+import { addCushion, coiledPot, drape, mug, plant, pot } from './things';
 
 const RAD = Math.PI / 180;
 
@@ -68,7 +68,8 @@ function addHollow(parts: PartBin, room: Room, niche: Niche): Vector3 {
   const { form } = room;
   const space = room.onWall(niche.angle, niche.y);
   const curved = room.onCurve(niche.angle, niche.y);
-  let depth = 0.9;
+  // A thick wall and the gap behind the lining of an ice house leave less room for it.
+  let depth = 0.9 - (form.isFrigid ? 0.25 : 0) - (form.isIce ? 0.2 : 0);
   const fits = (d: number): boolean =>
     [-0.5, 0, 0.5].every((side) => {
       const p = space(side * niche.width, niche.height / 2, -d);
@@ -78,7 +79,7 @@ function addHollow(parts: PartBin, room: Room, niche: Niche): Vector3 {
           p.x,
           p.y,
           p.z,
-          (form.weight === 2 ? 0.55 : 0.3) + (form.isFrigid ? 0.2 : 0),
+          (form.weight === 2 ? 0.55 : 0.3) + (form.isFrigid ? 0.2 : 0) + (form.isIce ? 0.2 : 0),
         ) < 1
       );
     });
@@ -146,55 +147,193 @@ function addMat(parts: PartBin, room: Room, x: number, z: number, radius: number
     const angle = t * turns * Math.PI * 2;
     return room.at(x + Math.cos(angle) * radius * t, 0.013, z + Math.sin(angle) * radius * t);
   });
-  parts.add('room', rope(line, radius / turns / 1.85, 5), (p) => {
+  const plait = rope(line, radius / turns / 1.85, 5);
+  // Reed lies flat: a foot does not feel it.
+  const floor = room.form.floor;
+  plait
+    .translate(0, -floor, 0)
+    .scale(1, 0.11, 1)
+    .translate(0, floor + 0.011, 0);
+  parts.add('room', plait, (p) => {
     const away = Math.hypot(p.x - room.at(x, 0, z).x, p.z - room.at(x, 0, z).z) / radius;
     const ring = Math.floor(away * turns);
     return ring === 6 || ring === 3 ? HERE.madder : HERE.mat;
   });
 }
 
-/** Bowls and jars were thrown on one wheel, so they belong together. */
-function addCrockery(parts: PartBin, room: Room, angles: readonly number[], y: number): void {
+/**
+ * The shape of vessels follows the weight as the shape of the houses does: a long neck where clay
+ * carries itself, a jar, and a wide low bowl where a high wall would slump before it is fired.
+ */
+function vesselOutline(weight: 0 | 1 | 2, radius: number): (v: number) => number {
+  if (weight === 0)
+    return (v) =>
+      radius *
+        (0.55 + 0.45 * Math.sin(Math.min(1, v * 1.9) * Math.PI * 0.72)) *
+        (1 - 0.72 * smoothstep(0.42, 0.82, v)) +
+      0.012 * smoothstep(0.86, 1, v);
+  if (weight === 1)
+    return (v) =>
+      radius *
+      (0.62 + 0.38 * Math.sin(Math.min(1, v * 1.25) * Math.PI * 0.8)) *
+      (1 - 0.34 * smoothstep(0.62, 0.95, v));
+  return (v) => radius * (0.66 + 0.34 * Math.sin(Math.min(1, v * 1.05) * Math.PI * 0.62));
+}
+
+const VESSEL = [
+  { radius: 0.088, height: 0.4, coils: 17 },
+  { radius: 0.105, height: 0.25, coils: 10 },
+  { radius: 0.15, height: 0.145, coils: 5 },
+] as const;
+
+/** Every vessel was wound here. They stand as they were put back, not in a row. */
+function addCrockery(
+  parts: PartBin,
+  room: Room,
+  y: number,
+  places: readonly (readonly [degrees: number, size: number, glaze: number])[],
+): void {
+  const { weight } = room.form;
   const glazes = [HERE.clay, blend(HERE.indigo, PALETTE.linen, 0.35), PALETTE.linen, HERE.ochre];
-  angles.forEach((angle, i) => {
-    const p = room.onWall(angle, y)(0, 0, 0.12);
-    const color = glazes[(i * 3 + 1) % 4]!;
-    if (i % 3 === 0) jar(parts, p.x, p.y, p.z, 0.2 + 0.05 * (i % 2), color);
-    else if (i % 3 === 1)
-      parts.add(
-        'room',
-        turned(
-          [
-            [0.045, 0],
-            [0.085, 0.03],
-            [0.1, 0.09],
-            [0.085, 0.16],
-            [0.045, 0.2],
-            [0.055, 0.225],
-            [0.045, 0.225],
-          ],
-          p.toArray(),
-          16,
-        ),
-        color,
-      );
-    else
-      for (let k = 0; k < 3; k += 1)
-        parts.add(
-          'room',
-          turned(
-            [
-              [0.035, 0],
-              [0.09, 0.045],
-              [0.084, 0.045],
-              [0.03, 0.012],
-            ],
-            [p.x, p.y + k * 0.024, p.z],
-            16,
-          ),
-          k === 1 ? color : shade(color, 0.88),
-        );
-  });
+  for (const [degrees, size, glaze] of places) {
+    const { radius, height, coils } = VESSEL[weight];
+    const p = room.onWall(degrees * RAD, y)(0, 0, 0.13);
+    coiledPot(
+      parts,
+      p,
+      { height: height * size, coils: Math.max(4, Math.round(coils * size)), sides: 16 },
+      vesselOutline(weight, radius * size ** 0.7),
+      glazes[glaze]!,
+    );
+  }
+}
+
+/** A pot that somebody is winding, with the roll of clay still hanging from its last turn. */
+function addWinding(parts: PartBin, at: Vector3, weight: 0 | 1 | 2): void {
+  const { radius, height, coils } = VESSEL[weight];
+  const [big, share] = [weight === 0 ? 1.15 : 1.3, 0.62];
+  const outline = vesselOutline(weight, radius * big);
+  const wet = blend(HERE.clay, HERE.plaster, 0.35);
+  const base = at.clone().add(new Vector3(0, 0.03, 0));
+  parts.add(
+    'room',
+    turned(
+      [
+        [radius * big + 0.05, 0],
+        [radius * big + 0.062, 0.008],
+        [radius * big + 0.062, 0.022],
+        [radius * big + 0.05, 0.03],
+      ],
+      at.toArray(),
+      26,
+    ),
+    HERE.bambooDark,
+  );
+  coiledPot(
+    parts,
+    base,
+    { height: height * big * share, coils: Math.round(coils * share), sides: 24 },
+    (v) => outline(v * share),
+    wet,
+  );
+  const thick = (height * big) / coils / 2;
+  const top = base.y + height * big * share + thick * 0.7;
+  const rim = outline(share);
+  // Three quarters of the next turn lie on the rim, then the roll runs down and over the table.
+  const roll: Vector3[] = [];
+  for (let i = 0; i <= 20; i += 1) {
+    const angle = -2.3 + (i / 20) * 4.6;
+    roll.push(new Vector3(base.x + Math.sin(angle) * rim, top, base.z + Math.cos(angle) * rim));
+  }
+  const last = roll.at(-1)!;
+  const low = at.y + thick;
+  const reach = 0.24;
+  for (let i = 1; i <= 16; i += 1) {
+    const u = i / 16;
+    const fall = smoothstep(0, 0.45, u);
+    roll.push(
+      new Vector3(
+        last.x + reach * (0.35 * Math.sin(u * 1.9) + 0.55 * u),
+        top + (low - top) * fall,
+        last.z + 0.05 * u + 0.2 * smoothstep(0.3, 1, u),
+      ),
+    );
+  }
+  parts.add(
+    'room',
+    rope(roll, (t) => thick * (t > 0.96 ? 0.7 : 1), 8),
+    wet,
+  );
+  // Clay in a heap under a damp cloth, and a bowl of water for the hands.
+  parts.add(
+    'room',
+    softBox([0.19, 0.1, 0.15], [at.x + 0.36, at.y + 0.05, at.z - 0.14], 0.045, [0, 0.5, 0], 3),
+    wet,
+  );
+  parts.add(
+    'room',
+    turned(
+      [
+        [0.04, 0],
+        [0.075, 0.02],
+        [0.085, 0.05],
+        [0.078, 0.05],
+        [0.068, 0.036],
+      ],
+      [at.x - 0.33, at.y, at.z + 0.06],
+      18,
+    ),
+    blend(HERE.indigo, PALETTE.linen, 0.3),
+  );
+}
+
+/**
+ * One line, laid by a finger's breadth of clay into the wet wall. It comes up from the bench, winds
+ * in to its middle, as the house does when one looks down on it. The small discs are the neighbors,
+ * each where their house stands.
+ */
+function addRelief(parts: PartBin, room: Room, middle: number, y: number, radius: number): void {
+  const wall = (x: number, dy: number, z: number): Vector3 => room.onBack(middle + x, y + dy, z);
+  const paint = blend(HERE.madder, HERE.plaster, 0.22);
+  // Mats hang in folds, and the line lies on the highest of them.
+  const raised = room.form.isIce ? 0.058 : 0.022;
+  const line: Vector3[] = [];
+  const point = (x: number, dy: number): Vector3 => wall(x, dy, raised);
+  const turns = 4;
+  const steps = 200;
+  const foot = 0.44 - y;
+  // Up from the bench.
+  for (let i = 0; i < 14; i += 1) {
+    const u = i / 14;
+    line.push(point(-radius * (1.55 - 0.55 * u ** 2), foot * (1 - u) ** 1.6));
+  }
+  // In, on the way that starts at the left.
+  for (let i = 0; i <= steps; i += 1) {
+    const u = i / steps;
+    const turn = Math.PI - u * turns * Math.PI * 2;
+    // In to the middle, and out between its own turns.
+    const r = radius * Math.max(0.09, 1 - u * 1.0);
+    line.push(point(Math.cos(turn) * r, Math.sin(turn) * r));
+  }
+  parts.add(
+    'room',
+    rope(line, (t) => 0.026 * (1 - 0.45 * smoothstep(0.75, 1, t)), 7),
+    paint,
+  );
+  const homes: [number, number, number][] = [
+    [1.22, 0.42, 0],
+    [1.52, 0.2, 1],
+    [1.62, 0.62, 2],
+    [-1.12, 0.62, 1],
+    [-1.28, 0.2, 0],
+  ];
+  for (const [x, dy, glaze] of homes) {
+    const [low, high] = [
+      wall(x * radius, dy * radius, 0),
+      wall(x * radius, dy * radius, raised + 0.012),
+    ];
+    parts.add('room', rod(low, high, 0.034, 14), [HERE.indigo, HERE.ochre, PALETTE.linen][glaze]!);
+  }
 }
 
 /** A table for this weight: a thin disc on cane where things are light, a drum where they are heavy. */
@@ -263,37 +402,8 @@ function addTable(parts: PartBin, room: Room, x: number, z: number): void {
       HERE.rope,
     );
   }
-  const y = top.y + 0.74;
-  mug(parts, top.x - 0.3, y, top.z + 0.2, HERE.clay);
-  mug(parts, top.x + 0.34, y, top.z + 0.02, blend(HERE.indigo, PALETTE.linen, 0.3));
-  parts.add(
-    'room',
-    turned(
-      [
-        [0.06, 0],
-        [0.13, 0.03],
-        [0.175, 0.085],
-        [0.165, 0.085],
-        [0.11, 0.035],
-      ],
-      [top.x + 0.04, y, top.z - 0.1],
-      22,
-    ),
-    HERE.clay,
-  );
-  for (let i = 0; i < 5; i += 1) {
-    const angle = i * 1.9;
-    addFruit(
-      parts,
-      new Vector3(
-        top.x + 0.04 + Math.cos(angle) * 0.07,
-        y + (i > 3 ? 0.12 : 0.075),
-        top.z - 0.1 + Math.sin(angle) * 0.06,
-      ),
-      0.04,
-      i,
-    );
-  }
+  addWinding(parts, top.clone().add(new Vector3(0, 0.74, 0)), form.weight);
+  mug(parts, top.x + 0.2, top.y + 0.74, top.z + 0.3, HERE.clay);
 }
 
 /** A drum of coils to sit on, with a pad of reed. */
@@ -386,15 +496,15 @@ function addLoft(parts: PartBin, room: Room): void {
     );
   }
   const top = [
-    at(left + 0.45, y + 0.13, front + 0.03),
-    at(right - 0.75, y + 0.13, front + 0.03),
+    at(left + 0.5, y + 0.14, front + 0.085),
+    at(right - 1.05, y + 0.14, front + 0.085),
   ] as [Vector3, Vector3];
   parts.add(
     'room',
     softBox([2.3, 0.12, 1.1], at(-0.35, y + 0.09, front - 0.62).toArray(), 0.05, [0, 0, 0], 2),
     PALETTE.linen,
   );
-  parts.add('room', drape(top, new Vector3(0, 0, 1), 0.36, 6, 0.02), HERE.madder);
+  parts.add('room', drape(top, new Vector3(0, 0, 1), 0.27, 5, 0.012), HERE.madder);
 }
 
 /** Short arches that come down as pillars: under this weight the ceiling wants to be held often. */
@@ -430,17 +540,18 @@ export function addBornRoom(parts: PartBin, room: Room): RoomReport {
   const { weight } = form;
   const wall = form.isIce ? HERE.mat : blend(HERE.plaster, PALETTE.linen, 0.3);
   const niche: Niche = {
-    angle: (weight === 0 ? 236 : 233) * RAD,
+    angle: (weight === 0 ? 222 : 220) * RAD,
     y: weight === 2 ? 1.02 : 1.12,
     width: weight === 2 ? 1.2 : 1.12,
     height: weight === 2 ? 0.92 : 1.06,
   };
-  const course = weight === 2 ? 0.17 : 0.14;
+  const course = weight === 2 ? 0.21 : weight === 1 ? 0.17 : 0.15;
   addShell(parts, room, {
     wall,
     floor: shade(HERE.clay, 0.86),
     columns: 88,
-    rows: weight === 0 ? 74 : weight === 1 ? 60 : 44,
+    rows: 0,
+    pitch: form.isIce ? 0.12 : course / 4,
     niches: [niche],
     // The same coils as outside, smoothed by hand. On ice, mats hang there in upright folds.
     relief: (angle, y) => {
@@ -448,8 +559,8 @@ export function addBornRoom(parts: PartBin, room: Room): RoomReport {
         const u = Math.abs(Math.sin(angle * 11));
         return { inward: 0.05 * (1 - u ** 0.5), shade: 0.88 + 0.12 * u ** 0.5 };
       }
-      const u = Math.abs(Math.sin(((y + (angle / (Math.PI * 2)) * course) / course) * Math.PI));
-      return { inward: 0.016 * Math.sqrt(u), shade: 0.9 + 0.1 * u ** 0.5 };
+      const u = Math.abs(Math.sin((y / course) * Math.PI));
+      return { inward: 0.034 * u ** 0.6, shade: 0.86 + 0.14 * u ** 0.5 };
     },
   });
   // Tiles of fired clay under the mat, worn paler where everybody walks.
@@ -465,8 +576,8 @@ export function addBornRoom(parts: PartBin, room: Room): RoomReport {
   });
   const pads: [number, typeof HERE.indigo][] = [
     [268, HERE.indigo],
-    [184, HERE.madder],
-    [158, HERE.ochre],
+    [178, HERE.madder],
+    [150, HERE.ochre],
   ];
   for (const [degrees, color] of pads) {
     const space = room.onWall(degrees * RAD, 0.42);
@@ -478,40 +589,59 @@ export function addBornRoom(parts: PartBin, room: Room): RoomReport {
   const shelfY = weight === 2 ? 1.22 : 1.4;
   const shelf = blend(wall, HERE.clay, 0.3);
   addLedge(parts, room, {
-    from: 146 * RAD,
-    to: 199 * RAD,
+    from: 126 * RAD,
+    to: 163 * RAD,
     top: shelfY,
     depth: 0.27,
     under: shelfY - 0.09,
     paint: shelf,
+    ends: 0.2,
   });
-  addCrockery(
-    parts,
-    room,
-    [152, 158, 164, 170, 176.5, 183, 189, 194].map((d) => d * RAD),
-    shelfY,
-  );
+  addCrockery(parts, room, shelfY, [
+    [134, 0.7, 0],
+    [142, 1, 1],
+    [149, 0.72, 2],
+    [152.5, 0.55, 3],
+    [159, 0.85, 0],
+  ]);
   if (weight !== 2) {
     addLedge(parts, room, {
-      from: 154 * RAD,
-      to: 192 * RAD,
-      top: shelfY + 0.42,
+      from: 132 * RAD,
+      to: 158 * RAD,
+      top: shelfY + 0.44,
       depth: 0.23,
-      under: shelfY + 0.34,
+      under: shelfY + 0.36,
       paint: shelf,
+      ends: 0.2,
     });
-    addCrockery(
-      parts,
-      room,
-      [160, 167, 174, 181].map((d) => d * RAD),
-      shelfY + 0.42,
-    );
+    addCrockery(parts, room, shelfY + 0.44, [
+      [138, 0.6, 2],
+      [145, 0.8, 3],
+      [148.5, 0.5, 0],
+    ]);
   }
+  const reliefY = weight === 2 ? 1.2 : 1.42;
+  addRelief(parts, room, -0.42, reliefY, weight === 2 ? 0.4 : 0.47);
+  // How tall the children were, year by year, in lines drawn with a finger into the clay.
+  [0.7, 0.81, 0.9, 0.98, 1.09, 1.17, 1.29, 1.36, 1.5].forEach((height, i) => {
+    const paint = [HERE.indigo, HERE.madder, HERE.ochre][(i * 2) % 3]!;
+    const wide = 0.05 + 0.02 * (i % 3);
+    parts.add(
+      'room',
+      rod(
+        room.onBack(-1.42 - wide, height, form.isIce ? 0.06 : 0.036),
+        room.onBack(-1.42 + wide, height, form.isIce ? 0.06 : 0.036),
+        0.011,
+        6,
+      ),
+      paint,
+    );
+  });
   const [tx, tz] = [-0.5, -1.8];
   // The round window of a light world shows less at its sides.
   const left = weight === 0 ? -1.1 : -1.38;
   addTable(parts, room, tx, tz);
-  addDrum(parts, room, 0.32, -1.12, weight === 0);
+  addDrum(parts, room, 0.38, -1.16, weight === 0);
   addDrum(parts, room, left, -1.2, weight === 0);
   // Tall leaves at the left of the glass, in a pot of coils.
   const potAt = at(-0.88, 0, -0.42);
@@ -539,31 +669,33 @@ export function addBornRoom(parts: PartBin, room: Room): RoomReport {
     droop: weight === 0 ? 0.03 : weight === 1 ? 0.14 : 0.26,
     seed: 1.2,
   });
-  // A low round seat at the glass belongs to the children. Pebbles lie on the sill, in a row.
+  // A low round seat at the glass belongs to the children.
   addCushion(
     parts,
     [0.74, 0.16, 0.66],
-    at(0.46, 0.09, -0.6).toArray(),
+    at(0.74, 0.09, -0.56).toArray(),
     HERE.madder,
     [0, 0.3, 0],
     true,
   );
   const sill = form.window.y - form.window.height / 2 - form.floor;
-  [0.2, 0.31, 0.4, 0.5].forEach((x, i) =>
-    parts.add(
-      'room',
-      turned(
-        [
-          [0.02, 0],
-          [0.036 - i * 0.004, 0.012],
-          [0.022, 0.026],
-        ],
-        at(x, sill + 0.006, 0.12).toArray(),
-        10,
-      ),
-      blend(HERE.clay, PALETTE.linen, 0.25 * (i % 4)),
-    ),
-  );
+  // Houses, wound by hands that are four years old.
+  for (const [x, size, glaze] of [
+    [0.2, 0.75, 0],
+    [0.34, 1, 1],
+    [0.47, 0.6, 2],
+  ] as const) {
+    const { form: name } = room;
+    const high = [0.12, 0.085, 0.055][name.weight]! * size;
+    const wide = [0.036, 0.046, 0.055][name.weight]! * size;
+    coiledPot(
+      parts,
+      at(x, sill + 0.004, 0.1),
+      { height: high, coils: name.weight === 2 ? 4 : 6, sides: 12 },
+      (v) => (name.weight === 0 ? vesselOutline(0, wide)(v) : wide * (1 - 0.72 * v ** 1.5)),
+      blend(HERE.clay, PALETTE.linen, 0.24 * glaze),
+    );
+  }
   if (weight === 0) addLoft(parts, room);
   if (weight === 2) {
     addArches(parts, room);
@@ -605,8 +737,9 @@ export function addBornRoom(parts: PartBin, room: Room): RoomReport {
     );
   }
   // Lamps: cast glass, one large over the table, small ones where somebody sits.
-  const lantern = at(tx + 0.1, weight === 2 ? 1.6 : 1.72, tz + 0.05);
-  const hook = at(tx + 0.1, weight === 2 ? ceiling - 0.05 : ceiling * 0.93, tz + 0.05);
+  const [lx, lz] = [0.36, -2.05];
+  const lantern = at(lx, weight === 2 ? 1.46 : 1.74, lz);
+  const hook = at(lx, weight === 2 ? ceiling - 0.05 : ceiling * 0.93, lz);
   parts.add(
     'room',
     rod(lantern.clone().add(new Vector3(0, 0.12, 0)), hook, weight === 2 ? 0.012 : 0.004, 5),
@@ -627,7 +760,7 @@ export function addBornRoom(parts: PartBin, room: Room): RoomReport {
   );
   addGlobe(parts, 'lantern', lantern, 0.125);
   addGlobe(parts, 'lantern', hollow, 0.05);
-  const small = room.onWall(207 * RAD, shelfY + (weight === 2 ? 0.1 : 0.22))(0, 0, 0.16);
+  const small = room.onWall(166 * RAD, shelfY + (weight === 2 ? 0.1 : 0.16))(0, 0, 0.16);
   addGlobe(parts, 'lantern', small, 0.06);
   const seatAt = (degrees: number): Vector3 => {
     const p = room.onWall(degrees * RAD, 0.42)(0, 0, bench * 0.72);
@@ -640,11 +773,11 @@ export function addBornRoom(parts: PartBin, room: Room): RoomReport {
     stands: [
       { at: at(-0.86, 0, -0.95).toArray(), heading: 0.1, seated: false, task: 'plant' },
       { at: at(-0.38, 0, -2.72).toArray(), heading: 0.05, seated: false, task: 'table' },
-      { at: at(0.32, 0, -1.12).toArray(), heading: -0.45, seated: true },
-      { at: at(0.46, 0, -0.92).toArray(), heading: 0.1, seated: false, low: true },
-      { at: at(-0.32, 0, -0.75).toArray(), heading: 0.1, seated: false, low: true },
-      { at: seatAt(184).toArray(), heading: 0.1, seated: true },
-      { at: seatAt(212).toArray(), heading: 0.55, seated: true },
+      { at: at(0.38, 0, -1.16).toArray(), heading: -0.45, seated: true },
+      { at: at(0.1, 0, -0.6).toArray(), heading: 0.1, seated: false, low: true },
+      { at: at(-0.4, 0, -0.62).toArray(), heading: 0.1, seated: false, low: true },
+      { at: seatAt(178).toArray(), heading: 0.1, seated: true },
+      { at: seatAt(204).toArray(), heading: 0.45, seated: true },
       // Last, because leaves and frame hide half a face there on a light world.
       { at: at(left, 0, -1.2).toArray(), heading: 0.6, seated: true },
     ],

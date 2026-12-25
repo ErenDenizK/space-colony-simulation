@@ -375,6 +375,48 @@ export function trailing(
   }
 }
 
+/** A bean on its string: a stem that winds up, and a leaf at every half turn. */
+export function climber(corner: Corner, from: Vector3, to: Vector3, seed: number): void {
+  const long = from.distanceTo(to);
+  const turn = (u: number): number => seed + u * long * 7.5;
+  const stem = (u: number): Vector3 =>
+    from
+      .clone()
+      .lerp(to, u)
+      .add(v3(Math.cos(turn(u)) * 0.014, 0, Math.sin(turn(u)) * 0.014));
+  const steps = Math.round(long / 0.06);
+  corner.add(
+    rope(
+      Array.from({ length: steps + 1 }, (_, i) => stem(i / steps)),
+      0.0055,
+      4,
+    ),
+    PALETTE.leafDark,
+  );
+  const leaves = Math.round(long / 0.085);
+  for (let i = 1; i <= leaves; i += 1) {
+    const u = i / leaves;
+    const angle = i * 2.4 + seed;
+    const out = v3(Math.cos(angle), 0, Math.sin(angle) * 0.8).normalize();
+    const side = v3(-out.z, 0, out.x);
+    const size = 0.115 * (1 - 0.6 * u ** 3) * (0.8 + 0.35 * ((i * 0.61 + seed) % 1));
+    const base = stem(u).addScaledVector(out, 0.035);
+    const rows = [0, 0.3, 0.65, 1].map((w, k) =>
+      [-1, 0, 1].map((lane) =>
+        base
+          .clone()
+          .addScaledVector(out, size * w)
+          .addScaledVector(side, size * [0.1, 0.52, 0.38, 0.02][k]! * lane)
+          .add(v3(0, size * (0.12 * Math.abs(lane) - 0.55 * w * w + 0.1), 0)),
+      ),
+    );
+    corner.add(
+      gridSurface(rows),
+      blend(PALETTE.leafDark, PALETTE.leaf, 0.25 + 0.75 * ((i * 0.37 + seed) % 1)),
+    );
+  }
+}
+
 export function pot(
   corner: Corner,
   at: Vector3,

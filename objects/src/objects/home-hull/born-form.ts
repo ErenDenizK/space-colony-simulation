@@ -92,7 +92,7 @@ const BUILDS: Record<WeightClass, Build> = {
     ],
     ribs: 30,
     ribRadius: 0.056,
-    window: { y: 1.17, halfWidth: 1.34, halfHeight: 0.64, power: 2.8 },
+    window: { y: 1.14, halfWidth: 1.36, halfHeight: 0.7, power: 2.8 },
     door: { halfWidth: 0.56, halfHeight: 0.86, power: 3.4 },
     hoops: [-0.02, 0.16, 0.36, 1.98, 2.24, 2.5],
     gutter: 2.02,
@@ -104,6 +104,12 @@ const BUILDS: Record<WeightClass, Build> = {
 };
 
 const LINING = 0.24;
+/** At the window the lining comes forward to the pane, as the mouth of a gourd does. */
+const LIP = 0.085;
+const BOWS = [
+  { heading: 2.08, reach: 5.15 },
+  { heading: -0.13, reach: 6.5 },
+] as const;
 
 /** All measures of a home whose builders have never stood on a ground. */
 export class BornForm {
@@ -186,6 +192,12 @@ export class BornForm {
     ]);
   }
 
+  /** How far the inner skin of the large husk lies behind the outer one. */
+  readonly inner = (turn: number, y: number): number => {
+    const share = Math.min(1, this.main.distanceTo(this.window, turn, y) / 0.52);
+    return -(LIP + (LINING - LIP) * share * share * (3 - 2 * share));
+  };
+
   get window(): Opening {
     return this.main.openings[0]!;
   }
@@ -223,19 +235,20 @@ export class BornForm {
   /** The bends that carry everything, from the deck over the tip, and their thickness. */
   get bows(): { path: Vector3[]; culms: number; radius: number }[] {
     const top = this.tip.y;
-    if (this.weight === 2) return [];
     if (this.weight === 1)
-      return [0.47, -0.47].map((lean, i) => ({
+      // Door and window each open into a free bay: one bow comes down between the window and the
+      // small husk, the other behind the door.
+      return BOWS.map(({ heading, reach }, i) => ({
         culms: 3,
         radius: 0.052,
         path: Array.from({ length: 73 }, (_, k) => {
           const angle = (k / 72) * Math.PI;
-          const along = Math.cos(angle) * 6.45;
+          const along = Math.cos(angle) * reach;
           const crown = top + 0.62 + 0.1 * i;
           return v3(
-            along * Math.cos(lean),
+            along * Math.cos(heading),
             crown * Math.sin(angle) ** 0.72 + 0.02,
-            along * Math.sin(lean),
+            along * Math.sin(heading),
           );
         }),
       }));

@@ -1,6 +1,16 @@
 import { Color, type Vector3 } from 'three';
 import { blend, PALETTE, shade } from '../../kit/palette';
-import { gridSurface, lerp, type PartBin, rod, rope, softBox, turned } from '../../kit/shapes';
+import {
+  gridSurface,
+  lerp,
+  loftLoops,
+  type PartBin,
+  rod,
+  rope,
+  smoothstep,
+  softBox,
+  turned,
+} from '../../kit/shapes';
 import type { BornForm } from './born-form';
 import { REED } from './born-outside';
 import {
@@ -13,12 +23,9 @@ import {
   culm,
   cushion,
   drape,
-  fruit,
-  jar,
   lashing,
   mug,
   plant,
-  pot,
   slab,
   stool,
   straight,
@@ -26,7 +33,7 @@ import {
   trailing,
   v3,
 } from './furnish';
-import type { Husk } from './husk';
+import { type Husk, wrapAngle } from './husk';
 import { flipped } from './lit-skin';
 
 const UP = v3(0, 1, 0);
@@ -47,58 +54,60 @@ export const freeRadius = (form: BornForm, y: number): number =>
 /** Seats at the table: the first one is best seen from the window. */
 export const STOOLS = [
   [-0.78, 0.12],
-  [0.86, -0.28],
+  [0.88, -0.36],
 ] as const;
 
 export const tableAt = (): Vector3 => v3(0.12, 0, -0.05);
 export const lampOverTable = (form: BornForm): Vector3 =>
-  tableAt().setY(form.floor + (form.weight === 2 ? 1.72 : 1.98));
+  tableAt().setY(form.floor + (form.weight === 2 ? 1.96 : 1.98));
 
 /** The inner skin with the ribs in front of it, as one sees them from the table. */
 function addLining(parts: PartBin, husk: Husk, form: BornForm, group: string): void {
   const room = new Corner(parts, group);
   const from = husk.shareAt(form.floor - 0.3);
   const isMain = husk === form.main;
+  // Around the window the inner skin comes forward to the pane, and ribs and reed run into its rim.
+  const behind = (by: number) => (turn: number, y: number) =>
+    (isMain ? form.inner(turn, y) : -form.lining) - by;
   for (const { geometry, places } of husk.skin(from, 0.96, {
-    out: -form.lining,
+    out: behind(0),
     puff: 0.05,
     columns: isMain ? 4 : 3,
-    rowMeters: isMain ? 0.28 : 0.4,
+    rowMeters: isMain ? 0.2 : 0.4,
   }))
     room.add(flipped(geometry), (_p, _n, index) => {
       const [, y] = places[index]!;
       return shade(FILM, 1 - 0.05 * Math.max(0, y - form.floor - 2));
     });
-  for (let i = 0; i < husk.form.ribs; i += 1)
+  for (let i = 0; i < husk.form.ribs; i += 1) {
+    const isNear = isMain && Math.abs(wrapAngle((i + 0.5) * husk.pitch)) < 0.85;
     room.add(
       culm(
-        husk.rib(i, from, 0.95, isMain ? 24 : 14, -form.lining - 0.015),
+        husk.rib(i, from, 0.95, isNear ? 30 : isMain ? 17 : 11, behind(0.015)),
         form.build.ribRadius * 0.62,
-        {
-          every: 5,
-          phase: i * 2,
-          sides: 5,
-        },
+        { every: isNear ? 7 : 5, phase: i * 2, sides: 5 },
       ),
       shade(BAMBOO, 0.9 + 0.12 * ((i * 0.37) % 1)),
     );
-  // Reed is woven between the ribs as high as children reach.
-  const rows = form.weight === 2 ? 9 : 11;
+  }
   // A thick withe hides the joint where the floor meets the wall.
-  for (const run of husk.hoop(form.floor + 0.02, 0.05, -form.lining - 0.03, 0, { perGore: 2 }))
+  for (const run of husk.hoop(form.floor + 0.02, 0.05, behind(0.03), 0, { perGore: 2 }))
     room.add(run, BAMBOO_OLD);
+  // Broad bands of split reed are woven between the ribs as high as children reach, each a little
+  // closer to the color of the film, so that the wall fades instead of ending.
+  const rows = isMain ? 6 : 5;
   for (let i = 0; i < rows; i += 1)
-    for (const run of husk.hoop(form.floor + 0.05 + i * 0.088, 0.036, -form.lining - 0.01, 0.024, {
+    for (const run of husk.hoop(form.floor + 0.13 + i * 0.15, 0.062, behind(-0.012), 0.026, {
       phase: i % 2,
-      sides: 4,
+      sides: 5,
       perGore: 2,
     }))
-      room.add(run, shade(REED, 0.92 + 0.1 * ((i * 0.43) % 1)));
+      room.add(run, blend(REED, FILM, 0.24 + 0.1 * i));
   for (const y of form.build.hoops.filter((h) => h > 0.5))
     for (const run of husk.hoop(
       form.floor + y * (husk === form.main ? 1 : 0.7),
       0.02,
-      -form.lining - 0.03,
+      behind(0.03),
       0.02,
     ))
       room.add(run, BAMBOO_OLD);
@@ -134,6 +143,23 @@ function addPanes(parts: PartBin, form: BornForm): void {
   ] as const) {
     parts.add('glass', husk.pane(opening, 0.012).geometry, PALETTE.linen);
     parts.add('cane', rope(husk.edge(opening, 88, 0.012), 0.017, 6, true), PALETTE.rubber);
+    if (opening === form.window) {
+      const lip = -form.inner(opening.turn, opening.y);
+      parts.add(
+        group,
+        husk.reveal(opening, [
+          [0, 0],
+          [-lip - 0.01, 0.012],
+        ]),
+        shade(BAMBOO, 1.06),
+      );
+      parts.add(
+        group,
+        rope(husk.edge(opening, 88, -lip - 0.012, 0.03), 0.032, 8, true),
+        shade(BAMBOO, 1.02),
+      );
+      continue;
+    }
     parts.add(
       group,
       husk.reveal(opening, [
@@ -219,34 +245,70 @@ function addTable(parts: PartBin, form: BornForm): void {
       blend(color, PALETTE.linen, 0.18),
     );
   });
-  // Gourds grow in every size, so they are cups, bowls, and jugs here.
+  // Gourds grow in every size, so they are cups and bottles here.
   const on = (x: number, z: number): Vector3 => at.clone().add(v3(x, top, z));
-  bowl(room, on(0.1, 0.05), 0.15, blend(PALETTE.accent, PALETTE.woodDark, 0.35));
-  for (const [i, [x, y, z]] of (
-    [
-      [0.05, 0.075, 0.03],
-      [0.15, 0.072, 0.06],
-      [0.1, 0.075, 0.12],
-      [0.1, 0.13, 0.06],
-    ] as const
-  ).entries())
-    fruit(room, on(x, z).add(v3(0, y, 0)), 0.045, blend(MADDER, PALETTE.accent, 0.2 + 0.22 * i));
-  mug(room, on(-0.36, 0.14), CAST);
-  mug(room, on(0.42, -0.1), CAST);
+  addUnfinished(room, on(0.13, 0.02), form.weight);
+  mug(room, on(-0.4, 0.2), CAST);
   // Seats of plaited reed, one pulled back for whoever comes next.
   for (const [x, z] of STOOLS) stool(room, v3(x, floor, z), REED, BAMBOO_OLD, x);
-  // A strip of reed that somebody is plaiting.
+}
+
+/**
+ * What the evening is for: everything here is plaited, the house first of all. A basket is half
+ * done, its stakes still open like the rays of a flower. The lighter the reed, the taller they work.
+ */
+function addUnfinished(room: Corner, at: Vector3, weight: BornForm['weight']): void {
+  const [low, tall, wide] = (
+    [
+      [0.25, 0.6, 0.17],
+      [0.17, 0.42, 0.2],
+      [0.1, 0.24, 0.26],
+    ] as const
+  )[weight];
+  const outline = (u: number): number => wide * (0.72 + 0.34 * Math.sin(u * 1.9));
+  basket(room, at, outline, low, { color: blend(REED, PALETTE.accent, 0.3), sides: 22 });
+  const stakes = 11;
+  for (let i = 0; i < stakes; i += 1) {
+    const a = (i / stakes) * Math.PI * 2 + 0.2;
+    const out = v3(Math.cos(a), 0, Math.sin(a));
+    const high = tall * (0.86 + 0.2 * ((i * 0.618) % 1));
+    room.add(
+      rope(
+        [0, 0.35, 0.7, 1].map((u) =>
+          at
+            .clone()
+            .addScaledVector(out, outline(1) - 0.012 + 0.15 * u * u)
+            .add(v3(0, lerp(low * 0.7, high, u), 0)),
+        ),
+        (u) => 0.007 - 0.003 * u,
+        5,
+      ),
+      i % 4 ? shade(REED, 1.12) : MADDER,
+    );
+  }
+  // The strand that is on its way, and the bundle from which it comes.
   room.add(
     rope(
-      Array.from({ length: 22 }, (_, i) => {
-        const u = i / 21;
-        return on(-0.24 + 0.2 * Math.sin(u * 9) * (1 - u), -0.22 + 0.22 * u).add(v3(0, 0.014, 0));
+      Array.from({ length: 26 }, (_, i) => {
+        const u = i / 25;
+        const a = 2.6 + u * 1.5;
+        const r = outline(1) + 0.03 + 0.34 * u * u;
+        return at
+          .clone()
+          .add(v3(Math.cos(a) * r, lerp(low, 0.012, Math.min(1, u * 1.6) ** 0.7), Math.sin(a) * r));
       }),
-      0.013,
-      6,
+      0.0075,
+      5,
     ),
-    REED,
+    MADDER,
   );
+  for (let i = 0; i < 6; i += 1) {
+    const from = at.clone().add(v3(-0.5, 0.012 + 0.008 * (i % 2), -0.13 - 0.016 * i));
+    room.add(
+      rod(from, from.clone().add(v3(0.34, 0.004, 0.05 + 0.012 * (i % 3))), 0.007, 5),
+      i % 3 ? REED : INDIGO,
+    );
+  }
 }
 
 /** A long seat that follows the wall, with room below it for baskets. */
@@ -283,12 +345,12 @@ function addBench(parts: PartBin, form: BornForm, from: number, to: number): voi
     );
   }
   for (const [share, color, lean] of [
-    [0.16, PALETTE.linen, 0.2],
-    [0.42, MADDER, -0.15],
-    [0.8, REED, 0.1],
+    // They lie between the places of two sitters and at the end, never behind a back.
+    [0.02, PALETTE.linen, 0.2],
+    [0.5, MADDER, 0],
   ] as const) {
     const turn = lerp(from, to, share);
-    cushion(room, [0.42, 0.13, 0.36], inRoom(form, turn, outer - 0.1, 0.66).toArray(), color, [
+    cushion(room, [0.3, 0.12, 0.34], inRoom(form, turn, outer - 0.09, 0.66).toArray(), color, [
       -1.25,
       turn + Math.PI + lean,
       0,
@@ -369,18 +431,8 @@ function addKitchen(parts: PartBin, form: BornForm, from: number, to: number): v
     PALETTE.fitting,
   );
   bowl(room, on(0.3, 0.24, top + 0.02), 0.14, shade(PALETTE.steel, 0.75));
-  jar(room, on(0.52, 0.14), 0.2, CAST, BAMBOO_OLD);
-  jar(room, on(0.6, 0.15), 0.15, MADDER, BAMBOO_OLD);
-  jar(room, on(0.67, 0.13), 0.18, CAST, BAMBOO_OLD);
-  pot(room, on(0.86, 0.2), 0.1, 0.13, REED);
-  plant(room, on(0.86, 0.2, top + 0.12), {
-    leaves: 10,
-    height: 0.26,
-    reach: 0.17,
-    width: 0.024,
-    droop: 0.03,
-    seed: 1.1,
-  });
+  // Cloud water, let through sand and coal, stands in cast glass for whoever comes in.
+  basin(room, on(0.6, 0.22), 0.15);
   // The shelf hangs in cords, for a home that sways.
   const high = form.weight === 2 ? 1.3 : 1.42;
   const shelfOut = freeRadius(form, high) - 0.02;
@@ -416,18 +468,87 @@ function addKitchen(parts: PartBin, form: BornForm, from: number, to: number): v
       ),
       CORD,
     );
-  const colors = [
-    CAST,
-    MADDER,
-    PALETTE.linen,
-    INDIGO,
-    blend(PALETTE.accent, PALETTE.woodDark, 0.3),
+  // Gourds hang from it by their necks. What weighs much stands on it instead.
+  const skins = [
+    blend(PALETTE.accent, PALETTE.woodDark, 0.25),
+    blend(PALETTE.accent, PALETTE.lining, 0.35),
+    blend(PALETTE.clay, PALETTE.accent, 0.4),
   ];
-  for (let k = 0; k < 9; k += 1) {
-    const at = inRoom(form, lerp(from, to, 0.1 + k * 0.095), shelfOut - 0.11, high);
-    if (k % 3 === 2) bowl(room, at, 0.075, colors[k % 5]!);
-    else jar(room, at, 0.13 + 0.05 * ((k * 0.37) % 1), colors[(k * 2) % 5]!, BAMBOO_OLD);
+  const count = form.weight === 2 ? 5 : 8;
+  for (let k = 0; k < count; k += 1) {
+    const share = 0.1 + (k + 0.1 * Math.sin(k * 2.1)) * (0.84 / count);
+    const at = inRoom(form, lerp(from, to, share), shelfOut - 0.13, high);
+    const size = 0.055 + 0.03 * ((k * 0.618) % 1);
+    if (form.weight === 2) gourd(room, at, size * 1.15, skins[k % 3]!, false);
+    else {
+      const drop = 0.1 + 0.16 * ((k * 0.37) % 1) * (form.weight === 0 ? 1.6 : 1);
+      const foot = at.clone().add(v3(0, -drop - size * 4.1, 0));
+      room.add(rod(foot.clone().add(v3(0, size * 3.8, 0)), at, 0.004, 4), CORD);
+      gourd(room, foot, size, skins[k % 3]!, true);
+    }
   }
+  if (form.weight < 2)
+    for (const k of [0.2, 0.62])
+      basket(room, inRoom(form, lerp(from, to, k), shelfOut - 0.12, high), () => 0.095, 0.13, {
+        color: REED,
+        sides: 14,
+        hasLid: true,
+      });
+}
+
+/** A bottle that grew: a belly, a waist, a neck, and a stopper of cord. */
+function gourd(room: Corner, at: Vector3, r: number, color: Color, isHung: boolean): void {
+  const outline = (
+    [
+      [0.3, 0],
+      [0.86, 0.35],
+      [1, 0.95],
+      [0.8, 1.6],
+      [0.46, 2.05],
+      [0.5, 2.5],
+      [0.44, 2.9],
+      [0.2, 3.3],
+      [0.17, 3.8],
+    ] as const
+  ).map(([x, y]) =>
+    Array.from({ length: 12 }, (_, i) => {
+      const a = (i / 12) * Math.PI * 2;
+      return at.clone().add(v3(Math.cos(a) * x * r, y * r, Math.sin(a) * x * r));
+    }),
+  );
+  room.add(gridSurface(outline, { closed: true, flip: true }), color);
+  if (isHung) room.add(lashing(at.clone().add(v3(0, r * 2.1, 0)), UP, r * 0.5, 0.032, 8), CORD);
+}
+
+/** A round vessel of cast glass with water in it. */
+function basin(room: Corner, at: Vector3, r: number): void {
+  room.add(
+    turned(
+      [
+        [r * 0.45, 0],
+        [r * 0.9, r * 0.35],
+        [r, r * 0.85],
+        [r * 0.88, r * 1.4],
+        [r * 0.92, r * 1.5],
+        [r * 0.8, r * 1.5],
+        [r * 0.78, r * 1.36],
+      ],
+      at.toArray(),
+      24,
+    ),
+    CAST,
+  );
+  room.add(
+    turned(
+      [
+        [r * 0.8, r * 1.34],
+        [r * 0.8, r * 1.35],
+      ],
+      at.toArray(),
+      20,
+    ),
+    shade(blend(PALETTE.ink, PALETTE.linen, 0.3), 1),
+  );
 }
 
 /** Beds under the roof, behind a rail. With much weight nobody sleeps where one can fall. */
@@ -508,34 +629,75 @@ function addWindowPlace(parts: PartBin, form: BornForm): void {
   const bottom = window.y - window.halfHeight + 0.03;
   const z = main.beside(window, 0, -window.halfHeight, -lining).z;
   const wide = window.halfWidth;
-  // A shelf inside the ring of withes. Children kneel on it, so its edge is round.
+  // Culms side by side, worn smooth: the best seat of the house is half garden, half child.
+  const sill = bottom + 0.05;
+  const lie = 0.044;
+  for (let i = 0; i < 5; i += 1) {
+    const back = z + 0.07 - i * 0.09;
+    const half = wide * (0.74 + 0.045 * Math.min(i, 3));
+    room.add(
+      culm(straight(v3(-half, sill - lie, back), v3(half, sill - lie, back), 14), lie, {
+        phase: i * 2,
+        every: 6,
+        sides: 9,
+      }),
+      shade(BAMBOO, 1.02 + 0.05 * Math.sin(i * 2.3)),
+    );
+  }
+  for (const x of [-wide * 0.62, wide * 0.62]) {
+    const head = v3(x, sill - lie * 2, z - 0.2);
+    room.add(rod(head, v3(x, floor, z - 0.28), 0.03, 8), BAMBOO_OLD);
+    room.add(lashing(v3(x, sill - lie, z - 0.29), v3(1, 0, 0), 0.05, 0.05, 10), CORD);
+  }
+  // Next year's rafters: seedlings of reed in a split culm.
+  const [t0, t1, tz] = [-wide * 0.72, -wide * 0.02, z - 0.02];
+  const trough = [
+    [0.075, 0.09],
+    [0.062, 0.02],
+    [0.03, 0],
+    [-0.03, 0],
+    [-0.062, 0.02],
+    [-0.075, 0.09],
+    [-0.06, 0.09],
+    [-0.05, 0.07],
+    [0.05, 0.07],
+    [0.06, 0.09],
+    [0.075, 0.09],
+  ] as const;
   room.add(
-    softBox([wide * 1.5, 0.045, 0.34], [0, bottom + 0.035, z - 0.1], 0.02, [0, 0, 0], 3),
-    shade(BAMBOO, 1.08),
+    loftLoops(
+      [t0, t1].map((x) => trough.map(([dz, y]) => v3(x, sill + y, tz + dz))),
+      { capStart: true, capEnd: true },
+    ),
+    BAMBOO_OLD,
   );
-  for (const x of [-wide * 0.6, wide * 0.6])
-    room.add(rod(v3(x, bottom, z - 0.12), v3(x, floor, z - 0.18), 0.026, 8), BAMBOO_OLD);
-  const sill = bottom + 0.058;
-  pot(room, v3(-wide * 0.44, sill, z - 0.08), 0.085, 0.13, MADDER);
-  plant(room, v3(-wide * 0.44, sill + 0.11, z - 0.08), {
-    leaves: 13,
-    height: 0.46,
-    reach: 0.27,
-    width: 0.04,
-    droop: 0.12,
-    seed: 0.8,
-  });
-  pot(room, v3(-wide * 0.2, sill, z - 0.06), 0.05, 0.075, CAST);
-  plant(room, v3(-wide * 0.2, sill + 0.06, z - 0.06), {
-    leaves: 7,
-    height: 0.13,
-    reach: 0.09,
-    width: 0.018,
-    droop: 0.02,
-    seed: 2.6,
-  });
+  room.add(
+    softBox([t1 - t0 - 0.02, 0.02, 0.1], [(t0 + t1) / 2, sill + 0.068, tz], 0.005),
+    shade(PALETTE.woodDark, 0.55),
+  );
+  const clumps = 7;
+  for (let i = 0; i < clumps; i += 1) {
+    const u = (i + 0.5) / clumps;
+    // They grow where the lamp and the window both reach, and shorter to the side.
+    plant(room, v3(lerp(t0, t1, u), sill + 0.07, tz), {
+      leaves: 6,
+      height: lerp(0.5, 0.2, u) * (0.85 + 0.3 * ((i * 0.618) % 1)),
+      reach: 0.13,
+      width: 0.016,
+      droop: 0.04,
+      seed: i * 1.9,
+    });
+  }
+  cushion(
+    room,
+    [wide * 0.6, 0.09, 0.36],
+    [wide * 0.42, sill + 0.035, z - 0.13],
+    INDIGO,
+    [0, 0, 0],
+    true,
+  );
   // A bird of folded reed: the only animal that anybody here has ever drawn from memory of a tale.
-  const bird = v3(wide * 0.36, sill + 0.05, z - 0.08);
+  const bird = v3(wide * 0.66, sill + 0.13, z - 0.02);
   room.add(
     gridSurface([
       [
@@ -591,7 +753,7 @@ export const childAt = (form: BornForm): Vector3 =>
 export function lampOutline(form: BornForm): { rows: Vector3[][]; at: Vector3 } {
   const at = lampOverTable(form);
   const [height, wide] =
-    form.weight === 0 ? [0.62, 0.17] : form.weight === 1 ? [0.42, 0.2] : [0.24, 0.27];
+    form.weight === 0 ? [0.62, 0.17] : form.weight === 1 ? [0.42, 0.2] : [0.2, 0.25];
   const folds = form.weight === 2 ? 5 : 9;
   const rows = Array.from({ length: folds * 2 + 1 }, (_, i) => {
     const u = i / (folds * 2);
@@ -809,7 +971,7 @@ export function skinPaint(
     // Rain dries last along the ribs and leaves a faint line there.
     const edge = Math.abs(across * 2 - 1) ** 6;
     // The reed behind it shows as a warmer band, and the belly stays in its own shade.
-    const reed = y < floor ? 0.2 : y < floor + 1 ? 0.13 : 0;
+    const reed = 0.2 * (1 - smoothstep(floor - 0.5, floor + 1.9, y));
     return blend(blend(tone, REED, reed), PALETTE.canvasSoil, 0.22 * edge);
   };
 }

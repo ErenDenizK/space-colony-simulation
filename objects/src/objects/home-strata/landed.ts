@@ -1,9 +1,9 @@
 import { type BufferGeometry, Color, Vector2, Vector3 } from 'three';
 import type { ColonyObject } from '../../contract';
 import type { HomeDescription, Point } from '../../homes/description';
+import { grabRail, lampStrip, steps } from '../../kit/hard-fittings';
 import { clampedWindow, doorHole, pressureDoor } from '../../kit/hard-openings';
 import { crateShell } from '../../kit/hard-shell';
-import { grabRail, lampStrip, steps } from '../../kit/hard-fittings';
 import { blend, PALETTE, shade } from '../../kit/palette';
 import {
   clamp01,
@@ -14,29 +14,36 @@ import {
   place,
   rod,
   rope,
-  smoothstep,
   softBox,
   turned,
-  webbing,
 } from '../../kit/shapes';
+import { addBank, type Bank, bankOf, PIPE } from './bank';
 import type { Lights } from './born';
-import { addCabin, BUNK, CABIN, CABIN_LAMP, CHAIRS, TABLE } from './cabin';
-import { type Colors, type Form, frameAt } from './form';
+import { addCabin, cabinOf } from './cabin';
+import {
+  type Colors,
+  coursesOf,
+  crateHeight,
+  type Form,
+  glassOf,
+  liftJoints,
+  SMALL_SPLAY,
+  WINDOW_SPLAY,
+} from './form';
 import { from, Furnisher } from './furniture';
-import { drift } from './land';
-import { crispTunnel, sheet } from './reveals';
-import { wobble } from './wall';
+import { addIce, crispTunnel, sheet, tunnel } from './reveals';
 
-const WHITE = new Color(1, 1, 1);
-/** The crate that is now the porch: it stands through the wall, two thirds outside. */
-export const CRATE = { width: 2.02, height: 2.46, depth: 1.7, ahead: 0.95, recess: 1.12 };
+/** The crate that is now the porch: it stands through the wall, and the bank leans on it. */
+const CRATE = { width: 2.02, depth: 1.9, ahead: 0.5, recess: 1.12 };
 const WALL_PLATE = 0.12;
 
 /** Where the crate stands: the middle of its front lip, at the height of its floor. */
-export function crateFront(form: Form): Vector3 {
+function crateFront(form: Form): Vector3 {
   const { at, out } = form.wall.station(form.door.s);
   return at.addScaledVector(out, CRATE.ahead).setY(form.floor);
 }
+
+const crateLeft = (form: Form): number => crateFront(form).x - CRATE.width / 2;
 
 export function addLandedHouse(
   parts: PartBin,
@@ -45,6 +52,7 @@ export function addLandedHouse(
   random: () => number,
 ): Lights {
   const { window, small, glass, about } = form;
+  const bank = bankOf(form, crateLeft(form));
   clampedWindow(parts, {
     at: { position: glass },
     groups: { lining: 'room' },
@@ -55,14 +63,15 @@ export function addLandedHouse(
     reach: 0.17,
     stand: 0.02,
     innerReach: 0.2,
-    mullions: [0.96],
-    sill: true,
+    // Under weak weight the wall carries two windows of the ship side by side.
+    mullions: about.weight === 'light' ? [0] : [],
     detail: 0.8,
     liningPaint: blend(PALETTE.wood, PALETTE.linen, 0.5),
   });
-  for (const hole of small)
+  addReveal(parts, form, colors, form.mouths[0]!, form.glassDepth, WINDOW_SPLAY - 0.15);
+  small.forEach((hole, i) => {
     clampedWindow(parts, {
-      at: { position: frameAt(form.wall, hole) },
+      at: { position: smallGlass(form, hole) },
       groups: { lining: 'den' },
       width: hole.a * 2 - 0.12,
       height: hole.b * 2 - 0.12,
@@ -75,12 +84,18 @@ export function addLandedHouse(
       boltPitch: 0.2,
       boltScale: 0.8,
     });
+    addReveal(parts, form, colors, form.mouths[i + 1]!, SMALL_DEPTH, SMALL_SPLAY - 0.04);
+  });
   addPorch(parts, form);
-  addLintel(parts, form);
-  addCoping(parts, form);
-  addTies(parts, form);
+  if (about.weight === 'light') addShade(parts, form);
+  else addLintel(parts, form);
+  addBearerHoles(parts, form, colors);
+  if (about.weight !== 'light') addCrack(parts, form);
+  if (about.weight === 'usual') addShores(parts, form);
   addYard(parts, form, colors);
-  addBank(parts, form);
+  addBags(parts, form, bank);
+  addBank(parts, form, bank, crateLeft(form));
+  addVentPipe(parts, bank);
   const { lantern, den } = addCabin(parts, form, random);
   for (const vent of form.vents) {
     parts.add(
@@ -101,15 +116,62 @@ export function addLandedHouse(
   return { lantern, denLamp: den, porchLamp: porchLampOf(form) };
 }
 
+const SMALL_DEPTH = 0.46;
+const smallGlass = (form: Form, hole: Form['small'][number]): Vector3 =>
+  glassOf(form.wall, hole, SMALL_DEPTH);
+
+/** The opening as somebody cut it through the thick wall: wide outside, close to the frame inside. */
+function addReveal(
+  parts: PartBin,
+  form: Form,
+  colors: Colors,
+  mouth: Form['small'][number],
+  depth: number,
+  drawn: number,
+): void {
+  const { isIce } = form.about;
+  const steps = Math.round((mouth.a + mouth.b) * 60);
+  const rings = [
+    [0.055, 0.02],
+    [0.05, 0.0],
+    [0.03, -0.004],
+    [0.008, 0.014],
+    [0, 0.05],
+    [-drawn * 0.5, depth * 0.55],
+    [-drawn, depth - 0.02],
+    [-drawn - 0.02, depth + 0.03],
+  ] as const;
+  if (isIce) {
+    // Cut ice is thinnest beside the frame, so the light of the room is strongest there.
+    const face = form.wall.atHeight(mouth.s, mouth.y).z;
+    addIce(form, tunnel(form.wall, mouth, rings, steps, 0.3), colors.ice[3]!, (p) =>
+      lerp(mouth.a > 0.8 ? 0.72 : 0.5, 0.95, clamp01((face - p.z) / depth)),
+    );
+    return;
+  }
+  // The layers run on through the thickness of the wall.
+  const layers = coursesOf(form, colors);
+  const start = form.wall.station(0).at.x;
+  const cut = (p: Vector3): Color => {
+    const s = p.x - start;
+    const layer = layers.find(({ high }) => high(s) > p.y);
+    return layer ? blend(layer.color(s, p.y, 0), colors.worn, 0.12) : colors.worn;
+  };
+  parts.add('clay', tunnel(form.wall, mouth, rings, steps, 0.3), (p, normal) =>
+    shade(cut(p), 0.94 + 0.12 * Math.max(0, normal.y)),
+  );
+}
+
 export function porchLampOf(form: Form): Vector3 {
-  return crateFront(form).add(from(0, CRATE.height - 2 * WALL_PLATE - 0.1, -0.55));
+  return crateFront(form).add(from(0, crateHeight(form.about) - 2 * WALL_PLATE - 0.1, -0.55));
 }
 
 function addPorch(parts: PartBin, form: Form): void {
   const front = crateFront(form);
-  const { height, width, depth, recess } = CRATE;
+  const { width, depth, recess } = CRATE;
+  const height = crateHeight(form.about);
   const middle = front.clone().add(from(0, height / 2 - WALL_PLATE, -depth / 2));
-  const leaf = { width: 0.98, height: 1.86 };
+  const leaf = { width: 0.98, height: height - 0.6 };
   const leafMiddle = front.y + 0.07 + leaf.height / 2;
   crateShell(parts, {
     at: { position: middle },
@@ -134,6 +196,7 @@ function addPorch(parts: PartBin, form: Form): void {
     ...leaf,
     detail: 0.6,
     hingeSide: 'left',
+    leafPaint: blend(PALETTE.canvas, PALETTE.shell, 0.12),
   });
   lampStrip(parts, {
     at: { position: porchLampOf(form).add(from(0, 0.09, 0)), facing: [0, -1, 0] },
@@ -163,27 +226,25 @@ function addPorch(parts: PartBin, form: Form): void {
     run: 0.32,
     handrail: form.about.isFrigid ? 'both' : 'none',
   });
-  // Without its landing legs the crate lies on bags.
-  for (const side of [-1, 1])
-    addBag(
-      parts,
-      from(front.x + side * 0.82, (front.y - 0.14) / 2 - 0.02, front.z - 0.34),
-      [0.42, front.y - 0.1, 0.62],
-      0,
-      side,
-    );
+  // Without its landing legs the crate lies on a bag. The bank holds its other side.
+  addBag(
+    parts,
+    from(front.x + 0.8, (front.y - 0.14) / 2 - 0.02, front.z - 0.3),
+    [0.42, Math.max(0.12, front.y - 0.1), 0.6],
+    0,
+    1,
+  );
 }
 
-/** A piece of the hull, cut out with a torch, carries the wall over the window. It has already sagged. */
+/** A piece of the hull, cut out with a torch, is let into the wall over the window. It has already sagged. */
 function addLintel(parts: PartBin, form: Form): void {
-  const { window, wall, about } = form;
-  const half = window.a + 0.62;
-  const [low, high] = [
-    window.y + window.b + 0.185,
-    window.y + window.b + (about.weight === 'light' ? 0.45 : 0.6),
-  ];
+  const { wall, about } = form;
+  const window = form.mouths[0]!;
+  const half = window.a + 0.34;
+  const low = window.y + window.b - 0.1;
+  const high = low + (about.weight === 'heavy' ? 0.5 : 0.36);
   const { at, right, out } = wall.station(window.s);
-  const face = wall.atHeight(window.s, low).sub(at).dot(out);
+  const face = wall.atHeight(window.s, high).sub(at).dot(out) - 0.01;
   const rowAt = (v: number, back: number): Vector3[] =>
     Array.from({ length: 41 }, (_, i) => {
       const u = i / 40;
@@ -198,7 +259,7 @@ function addLintel(parts: PartBin, form: Form): void {
     });
   const vs = [0, 0.02, 0.15, 0.3, 0.45, 0.6, 0.62, 0.76, 0.78, 0.9, 0.98, 1];
   const rows = [
-    rowAt(0, 0.16),
+    rowAt(0, 0.42),
     rowAt(0, 0.012),
     ...vs.map((v) => rowAt(v, 0)),
     rowAt(1, 0.012),
@@ -232,58 +293,302 @@ function addLintel(parts: PartBin, form: Form): void {
         PALETTE.steel,
       );
     }
-  if (about.weight !== 'heavy') return;
-  // Nobody trusted it under this weight, so two legs of the lander stand below.
-  for (const side of [-1, 1]) {
-    const x = side * (window.a + 0.42);
-    const foot = at
+}
+
+/**
+ * Under weak weight a sheet of the hull hangs on three thin rods, far out over all windows. It is as
+ * long as the piece that they cut, and nobody asked against what: there is no rain.
+ */
+function addShade(parts: PartBin, form: Form): void {
+  const { wall, mouths } = form;
+  const [window] = mouths;
+  const [from_, to] = [-window!.a - 0.35, 4.05];
+  const y = window!.y + window!.b + 0.26;
+  const reach = 1.35;
+  const { at, right, out } = wall.station(0);
+  const face = wall.atHeight(0, y).sub(at).dot(out);
+  const spot = (s: number, high: number, away: number): Vector3 =>
+    at
       .clone()
-      .addScaledVector(right, x)
-      .addScaledVector(out, face + 0.2);
+      .addScaledVector(right, s)
+      .addScaledVector(out, face + away)
+      .setY(high);
+  const rowAt = (t: number, drop: number): Vector3[] =>
+    Array.from({ length: 33 }, (_, i) => {
+      const u = i / 32;
+      const s = lerp(from_, to, u);
+      const cut = t > 0.99 ? 0.012 * Math.sin(i * 1.7) : 0;
+      return spot(
+        s,
+        y + 0.34 * Math.sin(t * 1.35) - 0.3 * t * t - drop - 0.05 * Math.sin(Math.PI * u) * t,
+        -0.12 + (reach + 0.12) * t + cut,
+      );
+    });
+  const ts = [0, 0.15, 0.3, 0.45, 0.6, 0.75, 0.88, 1];
+  const cream = shade(PALETTE.canvas, 0.94);
+  parts.add('hard', gridSurface(ts.map((t) => rowAt(t, 0))), (p) =>
+    p.x > 3.3 + at.x && p.x < 3.62 + at.x ? PALETTE.accent : cream,
+  );
+  parts.add(
+    'hard',
+    gridSurface(
+      ts.map((t) => rowAt(t, 0.024)),
+      { flip: true },
+    ),
+    shade(cream, 0.8),
+  );
+  parts.add('hard', gridSurface([rowAt(1, 0), rowAt(1, 0.024)]), PALETTE.fitting);
+  for (const c of [0, 32])
     parts.add(
       'hard',
-      turned(
-        [
-          [0.19, -0.03],
-          [0.19, 0.03],
-          [0.17, 0.05],
-          [0.07, 0.07],
-        ],
-        foot.toArray(),
-        22,
+      gridSurface([ts.map((t) => rowAt(t, 0)[c]!), ts.map((t) => rowAt(t, 0.024)[c]!)], {
+        flip: c === 0,
+      }),
+      PALETTE.fitting,
+    );
+  // The frames of the hull are still on it.
+  for (const u of [0.02, 0.26, 0.5, 0.74, 0.98]) {
+    const i = Math.round(u * 32);
+    parts.add(
+      'hard',
+      rope(
+        ts.map((t) => rowAt(t, 0.045)[i]!),
+        0.022,
+        6,
       ),
-      PALETTE.shell,
+      PALETTE.shellDark,
     );
+  }
+  for (const u of [0.02, 0.5, 0.98]) {
+    const tip = rowAt(0.88, -0.01)[Math.round(u * 32)]!;
+    const s = lerp(from_, to, u);
+    const high = Math.min(y + 1.25, wall.shape.crest(s) - 0.35);
+    const root = wall.atHeight(s, high);
+    parts.add('fittings', rod(root, tip, 0.012, 8), PALETTE.steel);
+    addPlate(parts, form, s, high, 0.13);
+  }
+}
+
+/** A plate from the ship with one bolt, as on the walls of old houses that a rod holds together. */
+function addPlate(parts: PartBin, form: Form, s: number, y: number, size: number): void {
+  const spot = form.wall.atHeight(s, y);
+  parts.add(
+    'hard',
+    place(softBox([size * 2, size * 2, 0.03], [0, 0, 0], 0.012), spot, [-0.08, 0, 0.785]),
+    PALETTE.shellDark,
+  );
+  parts.add(
+    'fittings',
+    rod(spot.clone(), spot.clone().add(from(0, 0, 0.045)), size * 0.24, 6),
+    PALETTE.steel,
+  );
+}
+
+/**
+ * The gable has cracked. The air in the rooms pushes the wall outward, and nothing in a house from
+ * Earth holds against that. Clamps from the ship keep the two sides together.
+ */
+function addCrack(parts: PartBin, form: Form): void {
+  const { wall, about } = form;
+  const [window] = form.mouths;
+  const low = window!.y + window!.b + (about.weight === 'heavy' ? 0.45 : 0.33);
+  const s0 = window!.a + 0.02;
+  const high = wall.shape.crest(s0 + 0.35);
+  const steps = 26;
+  const line = Array.from({ length: steps + 1 }, (_, i) => {
+    const t = i / steps;
+    const jag = 0.05 * Math.sin(i * 2.1) + 0.035 * Math.sin(i * 4.7 + 1);
+    return {
+      s: s0 + 0.42 * t + jag * (0.4 + 0.6 * t),
+      y: lerp(low, high, t),
+      wide: 0.008 + 0.034 * t,
+    };
+  });
+  const side = (sign: number, lift: number, more = 0): Vector3[] =>
+    line.map(({ s, y, wide }) => wall.atHeight(s + sign * (wide + more), y, lift));
+  parts.add('clay', gridSurface([side(-1, 0.017), side(1, 0.017)]), new Color(0.035, 0.028, 0.024));
+  // Its lower lip stands out and catches the light.
+  const lit = blend(PALETTE.canvasSoil, PALETTE.clay, 0.2);
+  if (!about.isIce)
+    parts.add('clay', gridSurface([side(1, 0.018), side(1, 0.02, 0.012)]), shade(lit, 1.05));
+  for (const [t, tilt] of about.weight === 'heavy'
+    ? ([[0.5, 0.2]] as const)
+    : ([
+        [0.3, 0.12],
+        [0.68, -0.1],
+      ] as const)) {
+    const { s, y } = line[Math.round(t * steps)]!;
+    const spot = wall.atHeight(s, y, 0.03);
+    const at = (geometry: BufferGeometry): BufferGeometry => place(geometry, spot, [-0.1, 0, tilt]);
+    parts.add('hard', at(softBox([0.62, 0.09, 0.024], [0, 0, 0], 0.01)), PALETTE.shell);
+    for (const dx of [-0.25, 0.25])
+      parts.add('fittings', at(rod(from(dx, 0, 0.01), from(dx, 0, 0.034), 0.02, 6)), PALETTE.steel);
+  }
+}
+
+/** Two legs of the lander lean against the wall, where it has begun to belly out. */
+function addShores(parts: PartBin, form: Form): void {
+  const { wall } = form;
+  for (const [s, y, away] of [
+    [-2.28, 2.2, 1.05],
+    [4.24, 2.05, 1.15],
+  ] as const) {
+    const head = wall.atHeight(s, y, 0.05);
+    const { at, out } = wall.station(s);
+    const foot = at.addScaledVector(out, away).setY(0.05);
+    const way = head.clone().sub(foot);
+    const tilt = Math.atan2(way.z, way.y);
+    const middle = foot.clone().addScaledVector(way, 0.5);
+    parts.add('hard', rod(foot, middle, 0.07, 18), PALETTE.shell);
     parts.add(
       'hard',
-      rod(foot.clone().setY(0.05), foot.clone().setY(1.0), 0.075, 18),
-      PALETTE.shell,
-    );
-    parts.add(
-      'hard',
-      turned(
-        [
-          [0.09, 0],
-          [0.095, 0.02],
-          [0.095, 0.08],
-          [0.08, 0.1],
-        ],
-        foot.clone().setY(0.92).toArray(),
+      rod(
+        middle.clone().addScaledVector(way, -0.02),
+        middle.clone().addScaledVector(way, 0.02),
+        0.09,
         18,
       ),
       PALETTE.fitting,
     );
+    parts.add('fittings', rod(middle, head, 0.045, 16), PALETTE.steel);
     parts.add(
-      'fittings',
-      rod(foot.clone().setY(1.0), foot.clone().setY(low - 0.03), 0.05, 16),
-      PALETTE.steel,
+      'hard',
+      place(
+        softBox([0.46, 0.34, 0.05], [0, 0, 0], 0.016, [0, 0, 0], 2),
+        head.clone().add(from(0, 0, -0.02)),
+        [-0.1, 0, 0],
+      ),
+      PALETTE.shell,
     );
     parts.add(
       'hard',
-      softBox([0.32, 0.035, 0.34], [foot.x, low - 0.03, foot.z - 0.06], 0.012),
+      place(
+        turned(
+          [
+            [0.2, -0.05],
+            [0.2, 0.0],
+            [0.17, 0.03],
+            [0.08, 0.05],
+          ],
+          [0, 0, 0],
+          22,
+        ),
+        foot.clone().setY(0.02),
+        [tilt * 0.35, 0, 0],
+      ),
       PALETTE.shell,
     );
   }
+}
+
+/** Soil in sacks, wherever the heap would otherwise run into the way. */
+function addBags(parts: PartBin, form: Form, bank: Bank): void {
+  const { wall, about } = form;
+  const { corner } = form.front!;
+  const front = crateFront(form);
+  const edge = front.x - CRATE.width / 2;
+  // They hold the slope beside the way to the door.
+  const rows = about.weight === 'heavy' ? 2 : 4;
+  for (let row = 0; row < rows; row += 1)
+    for (let i = 0; i < 3 - Math.ceil(row / 2); i += 1)
+      addBag(
+        parts,
+        from(
+          edge - 0.24 - row * 0.05,
+          0.1 + row * 0.215,
+          front.z + 0.22 + i * 0.62 + (row % 2) * 0.26,
+        ),
+        [0.68, 0.25, 0.42],
+        0.03 * Math.sin(i * 3 + row),
+        row * 5 + i + 20,
+        Math.PI / 2 + 0.1 * Math.sin(i * 2 + row),
+      );
+  // On the shoulder of the gable, where the roof of a house on Earth would have had its gutter.
+  const { crest } = wall.shape;
+  [-1.25, -0.6, 0.02].forEach((d, i) => {
+    const s = corner + d;
+    const slope = Math.atan2(crest(s + 0.1) - crest(s - 0.1), 0.2);
+    const { at, out } = wall.station(s);
+    const face = wall.point(s, wall.shoulderOf(s)[1]).sub(at).dot(out);
+    const spot = at.addScaledVector(out, face - 0.2);
+    addBag(
+      parts,
+      spot.setY(Math.max(crest(s) + 0.1, bank(spot.x, spot.z - 0.3) + 0.02)),
+      [0.7, 0.24, 0.46],
+      Math.max(-0.5, slope),
+      i + 3,
+      0.08 * Math.sin(i * 2),
+    );
+  });
+}
+
+/** The bearers of the boards went through the wall. Their holes stay, and in some the wood stays too. */
+function addBearerHoles(parts: PartBin, form: Form, colors: Colors): void {
+  const { wall, door, about, mouths } = form;
+  if (about.isIce) return;
+  const { left, end, piers } = form.front!;
+  const taken = [
+    { ...door, a: 1.3, b: 1.7 },
+    ...mouths.map((hole) => ({ ...hole, a: hole.a + 0.22, b: hole.b + 0.2 })),
+  ];
+  liftJoints(form)
+    .slice(1)
+    .forEach(({ low }, row) => {
+      for (let s = left + 0.7 + (row % 2) * 0.55; s < end - 0.2; s += 1.12) {
+        const at = s + 0.05 * Math.sin(s * 9 + row);
+        const y = low(at) + 0.07;
+        if (y > wall.shape.crest(at) - 0.42) continue;
+        if (piers.some((pier) => Math.abs(at - pier) < 0.55)) continue;
+        if (taken.some((hole) => Math.abs(at - hole.s) < hole.a && Math.abs(y - hole.y) < hole.b))
+          continue;
+        const spot = wall.atHeight(at, y, 0.012);
+        const half = 0.052;
+        const square = (size: number, lift: number): Vector3[] =>
+          [
+            [-1, -1],
+            [1, -1],
+            [1, 1],
+            [-1, 1],
+          ].map(([u, v]) => spot.clone().add(from(u! * size, v! * size, lift)));
+        const hole = gridSurface([square(half, 0.002), square(0.0005, 0.002)], { closed: true });
+        parts.add('clay', orientedOut(hole), shade(colors.strata[0]!, 0.22));
+        if ((row * 5 + Math.round(s * 7)) % 4 !== 0) continue;
+        parts.add(
+          'hard',
+          softBox(
+            [0.075, 0.075, 0.24],
+            [spot.x, spot.y - 0.008, spot.z + 0.05],
+            0.009,
+            [0.05, 0, 0],
+          ),
+          shade(PALETTE.woodDark, 0.92),
+        );
+      }
+    });
+}
+
+/** Turns a flat piece so that it looks out of the wall. */
+function orientedOut(geometry: BufferGeometry): BufferGeometry {
+  if (geometry.getAttribute('normal').getZ(0) >= 0) return geometry;
+  const index = Array.from(geometry.index!.array).reverse();
+  geometry.setIndex(index);
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+/** A bench as in a garden, the lid of a crate on two blocks, although nobody sits in the sun here. */
+function addYard(parts: PartBin, form: Form, colors: Colors): void {
+  const { wall, about, small } = form;
+  if (about.weight === 'heavy') return;
+  const seat = (small[0]!.s + small.at(-1)!.s) / 2 + 0.05;
+  const { at, out } = wall.station(seat);
+  const face = wall.atHeight(seat, 0.4).sub(at).dot(out);
+  const kit = new Furnisher(parts, from(at.x, 0, at.z + face), 'hard');
+  const blockOf = about.isIce ? colors.ice[2]! : colors.strata[3]!;
+  kit.box([1.5, 0.055, 0.42], [0, 0.455, 0.34], shade(PALETTE.canvas, 0.86), 0.022, [0, 0, 0], 2);
+  kit.box([1.38, 0.04, 0.3], [0, 0.415, 0.34], PALETTE.shellDark, 0.01);
+  for (const dx of [-0.52, 0.52])
+    kit.box([0.28, 0.44, 0.34], [dx, 0.18, 0.34], blockOf, 0.04, [0, 0.08 * dx, 0], 2);
 }
 
 /** A sack filled by hand: full in the middle, flat where it lies, gathered at both ends. */
@@ -323,222 +628,10 @@ export function addBag(
   parts.add('canvas', at(rope(seam, 0.006, 4)), shade(PALETTE.webbing, 1.1));
 }
 
-/** Bags hold the edge of the roof down. On this slope they would slide, so straps hold the bags. */
-function addCoping(parts: PartBin, form: Form): void {
-  const { wall } = form;
-  const { crest } = wall.shape;
-  const [left, right] = edgesOf(form);
-  const pitch = 0.7;
-  const spotAt = (s: number): { p: Vector3; tilt: number } => {
-    const tilt = Math.atan2(crest(s + 0.1) - crest(s - 0.1), 0.2);
-    const { at, out } = wall.station(s);
-    const face = wall
-      .atHeight(s, crest(s) - 0.1)
-      .sub(at)
-      .dot(out);
-    return { p: at.addScaledVector(out, face - 0.2).setY(crest(s) + 0.09), tilt };
-  };
-  const count = Math.floor((right - left - 0.1) / pitch);
-  const step = (right - left - 0.1) / count;
-  for (let i = 0; i < count; i += 1) {
-    const { p, tilt } = spotAt(left + 0.05 + step * (i + 0.5));
-    addBag(
-      parts,
-      p,
-      [step + 0.04, 0.21 + 0.02 * Math.sin(i * 3), 0.44],
-      tilt + 0.03 * Math.sin(i * 2.7),
-      i + 1,
-      0.05 * Math.sin(i * 1.9),
-    );
-  }
-  for (const s of [left + step * 2 + 0.05, -0.9, 1.3, right - step * 2 - 0.05]) {
-    const { at, out } = wall.station(s);
-    const face = wall
-      .atHeight(s, crest(s) - 0.4)
-      .sub(at)
-      .dot(out);
-    const spot = (d: number, y: number): Vector3 =>
-      at
-        .clone()
-        .addScaledVector(out, face + d)
-        .setY(crest(s) + y);
-    const path = [
-      spot(-0.62, 0.05),
-      spot(-0.46, 0.13),
-      spot(-0.34, 0.2),
-      spot(-0.2, 0.225),
-      spot(-0.06, 0.205),
-      spot(0.035, 0.13),
-      spot(0.045, 0.02),
-      spot(0.02, -0.12),
-      spot(0.014, -0.5),
-    ];
-    const normals = path.map((_, i) =>
-      from(0, i < 5 ? 1 : 0.1, [-0.5, -0.4, -0.2, 0, 0.4, 0.9, 1, 1, 1][i]!).normalize(),
-    );
-    parts.add('canvas', webbing(path, normals, 0.06, 0.009), PALETTE.webbing);
-    const plate = spot(0.004, -0.52);
-    parts.add(
-      'hard',
-      place(softBox([0.17, 0.2, 0.02], [0, 0, 0], 0.012), plate),
-      PALETTE.shellDark,
-    );
-    parts.add(
-      'fittings',
-      rod(
-        plate.clone().add(from(-0.045, 0.05, 0.022)),
-        plate.clone().add(from(0.045, 0.05, 0.022)),
-        0.011,
-        8,
-      ),
-      PALETTE.steel,
-    );
-    for (const dx of [-0.055, 0.055])
-      parts.add(
-        'fittings',
-        place(
-          turned(
-            [
-              [0.012, 0],
-              [0.012, 0.008],
-            ],
-            [0, 0, 0],
-            8,
-          ),
-          plate.clone().add(from(dx, -0.06, 0.01)),
-          [Math.PI / 2, 0, 0],
-        ),
-        PALETTE.steel,
-      );
-  }
-}
-
-export function edgesOf(form: Form): [number, number] {
-  const { wall } = form;
-  const turnAt = (from_: number, step: number): number => {
-    let s = from_;
-    while (Math.abs(wall.shape.heading(s + step)) < 0.01) s += step;
-    return s;
-  };
-  return [turnAt(0, -0.05), turnAt(0, 0.05)];
-}
-
-/** The rods that held the shutters together left a hole in every panel, and somebody plugged them. */
-function addTies(parts: PartBin, form: Form): void {
-  const { wall, window, door, small, about } = form;
-  if (about.isIce) return;
-  const [left, right] = edgesOf(form);
-  const taken = [
-    { ...window, a: window.a + 0.7, b: window.b + 0.75 },
-    { ...door, a: 1.25, b: 1.7 },
-    ...small.map((hole) => ({ ...hole, a: hole.a + 0.2, b: hole.b + 0.2 })),
-  ];
-  for (let s = left + 0.45; s < right - 0.2; s += 0.98)
-    for (let y = 0.63; y < wall.shape.crest(s) - 0.62; y += 0.6) {
-      if (taken.some((hole) => Math.abs(s - hole.s) < hole.a && Math.abs(y - hole.y) < hole.b))
-        continue;
-      const p = wall.atHeight(s, y);
-      parts.add(
-        'hard',
-        place(
-          turned(
-            [
-              [0.034, -0.01],
-              [0.034, 0.003],
-              [0.026, 0.004],
-              [0.024, -0.004],
-              [0.002, -0.004],
-            ],
-            [0, 0, 0],
-            12,
-          ),
-          p,
-          [Math.PI / 2, 0, 0],
-        ),
-        shade(PALETTE.shellInside, 0.55),
-      );
-    }
-}
-
-/** What stands in front: habits from Earth that make little sense here, and are kept all the same. */
-function addYard(parts: PartBin, form: Form, colors: Colors): void {
-  const { wall, window, about } = form;
-  const { at, out } = wall.station(window.s);
-  const face = wall.atHeight(window.s, 1).sub(at).dot(out);
-  const kit = new Furnisher(parts, from(at.x, 0, at.z + face), 'hard');
-  // A box for flowers. Nothing grows in it, so it holds stones.
-  const top = window.y - window.b - 0.36;
-  kit.box([1.36, 0.19, 0.24], [-0.35, top - 0.1, 0.15], PALETTE.shell, 0.018, [0, 0, 0], 2);
-  kit.box([1.3, 0.012, 0.18], [-0.35, top - 0.016, 0.15], colors.strata[0]!, 0.004);
-  for (const x of [-0.85, 0.15])
-    kit.box([0.05, 0.24, 0.2], [x, top - 0.22, 0.09], PALETTE.shellDark, 0.012);
-  for (let i = 0; i < 8; i += 1) {
-    const size = 0.05 + 0.022 * Math.abs(Math.sin(i * 7.7));
-    kit.add(
-      place(
-        turned(
-          [
-            [size * 0.8, -0.01],
-            [size, size * 0.45],
-            [size * 0.7, size * 0.95],
-            [size * 0.2, size * 1.15],
-          ],
-          [0, 0, 0],
-          9,
-        ),
-        [-0.93 + i * 0.165, top - 0.014, 0.15 + 0.03 * Math.sin(i * 4)],
-        [0.2 * Math.sin(i), i, 0.15],
-      ),
-      blend([PALETTE.shell, PALETTE.clay, PALETTE.linen][i % 3]!, colors.strata[2]!, 0.4),
-      'clay',
-    );
-  }
-  // A bench as in a garden: the lid of a crate on two blocks.
-  const seat = 2.95;
-  kit.box(
-    [1.62, 0.055, 0.42],
-    [seat, 0.455, 0.33],
-    shade(PALETTE.canvas, 0.86),
-    0.022,
-    [0, 0, 0],
-    2,
-  );
-  kit.box([1.5, 0.04, 0.3], [seat, 0.415, 0.33], PALETTE.shellDark, 0.01);
-  for (const dx of [-0.58, 0.58])
-    kit.box(
-      [0.26, 0.42, 0.34],
-      [seat + dx, 0.19, 0.33],
-      about.isIce ? colors.ice[2]! : colors.strata[3]!,
-      0.02,
-      [0, 0.04 * dx, 0],
-      2,
-    );
-  // Bags lean where the corner has started to crumble.
-  const [, right] = edgesOf(form);
-  const corner = wall.station(right).at;
-  const stack: [number, number, number][] = [
-    [-0.38, 0, 0.3],
-    [0.36, 0, 0.22],
-    [-0.05, 1, 0.24],
-    [-0.25, 2, 0.16],
-  ];
-  for (const [i, [x, row, z]] of stack.entries())
-    addBag(
-      parts,
-      from(corner.x + x, 0.13 + row * 0.23, corner.z + face + z),
-      [0.72, 0.25, 0.42],
-      0.03 * Math.sin(i * 3),
-      i + 20,
-      0.12 * Math.sin(i * 2.1),
-    );
-  addVentPipe(parts, form);
-}
-
 /** A pipe through the roof, with its flange from the ship and a hood against rain that never falls. */
-function addVentPipe(parts: PartBin, form: Form): void {
-  const x = -2.05;
-  const z = -0.75;
-  const y = roofAt(form, x, z);
+function addVentPipe(parts: PartBin, bank: Bank): void {
+  const { x, z } = PIPE;
+  const y = bank(x, z);
   const at: [number, number, number] = [x, y, z];
   parts.add(
     'hard',
@@ -610,115 +703,36 @@ function addVentPipe(parts: PartBin, form: Form): void {
   }
 }
 
-const softLess = (a: number, b: number, k: number): number => {
-  const h = clamp01(0.5 + (0.5 * (b - a)) / k);
-  return lerp(b, a, h) - k * h * (1 - h);
-};
-
-/** Height of the soil that lies on the house and around it. */
-function roofAt(form: Form, x: number, z: number): number {
-  const { wall } = form;
-  const [left, right] = edgesOf(form);
-  const start = wall.station(0).at.x;
-  const [west, east] = [start + left, start + right];
-  const inside = Math.min(east, Math.max(west, x));
-  const ridge = wall.shape.crest(inside - start) + 0.03;
-  const aside = Math.max(0, west - x, x - east);
-  const back = Math.max(0, -3.1 - z);
-  // The pitch of the roof goes on for a few steps, and then loose soil lies as it falls.
-  let high = ridge - 0.055 * Math.max(0, 0.6 - z) - 0.74 * Math.hypot(back, aside);
-  if (aside > 0) high = softLess(high, (0.62 - z) * 1.7, 0.6);
-  return Math.max(-0.05, high + 0.06 * wobble(x * 0.7, z * 0.8) * smoothstep(0, 1.5, 0.6 - z));
-}
-
-/** The heap over the back, thrown up with shovels: a ridge like a roof, and plain slopes. */
-function addBank(parts: PartBin, form: Form): void {
-  const [left, right] = edgesOf(form);
-  const start = form.wall.station(0).at.x;
-  const [west, east] = [start + left, start + right];
-  const lines = (low: number, high: number, step: number, extra: readonly number[]): number[] => {
-    const count = Math.ceil((high - low) / step);
-    return [...Array.from({ length: count + 1 }, (_, i) => lerp(low, high, i / count)), ...extra]
-      .sort((a, b) => a - b)
-      .filter((v, i, all) => i === 0 || v - all[i - 1]! > 0.004);
-  };
-  const xs = lines(west - 5.4, east + 5.4, 0.3, [
-    west - 0.02,
-    west + 0.05,
-    east - 0.05,
-    east + 0.02,
-    start - 0.4,
-  ]);
-  const zs = lines(-9, 0.66, 0.3, [-0.35]);
-  const rows = zs.map((z) => xs.map((x) => from(x, roofAt(form, x, z), z)));
-  parts.add(
-    'ground',
-    gridSurface(rows, {
-      flip: true,
-      keep: (r, c) =>
-        [rows[r]![c]!, rows[r]![c + 1]!, rows[r + 1]![c]!, rows[r + 1]![c + 1]!].some(
-          (p) => p.y > -0.045,
-        ),
-    }),
-    WHITE,
-  );
-  // Blown soil at the foot of the wall.
-  const { at } = form.wall.station(0);
-  const front = at.z;
-  parts.add('ground', drift(from(west + 0.1, 0, front + 0.1), 1.3, 0.75, 0.24, 0.1), WHITE);
-  parts.add('ground', drift(from(east - 0.4, 0, front + 0.15), 1.9, 0.8, 0.2, -0.05), WHITE);
-  const foot = Array.from({ length: 6 }, (_, r) =>
-    Array.from({ length: 49 }, (_c, c) => {
-      const x = lerp(west - 0.05, east + 0.05, c / 48);
-      const t = r / 5;
-      return from(
-        x,
-        (0.1 + 0.03 * wobble(x * 1.3)) * (1 - t) ** 2.1 - 0.012 * t,
-        front - 0.03 + 0.36 * t,
-      );
-    }),
-  );
-  parts.add('ground', gridSurface(foot, { flip: true }), WHITE);
-}
-
 export function describeLanded(built: ColonyObject, form: Form): HomeDescription {
-  const { glass, floor, window, small, wall } = form;
+  const { glass, floor, window, small, about } = form;
   const at = (x: number, y: number, z: number): Point => [glass.x + x, floor + y, glass.z + z];
   const names = new Set<string>();
   built.root.traverse((child) => names.add(child.name));
-  const [lx, ly, lz] = CABIN_LAMP;
-  const [tx, tz] = TABLE;
+  const cabin = cabinOf(form);
+  const [lx, ly, lz] = cabin.lamp;
   const front = crateFront(form);
   return {
     lamps: [
       { at: at(lx, ly - 0.05, lz), room: 0 },
-      { at: at(CABIN.left + 0.25, 1.38, BUNK.z - 0.3), room: 0 },
-      { at: at(0.4, 2.1, CABIN.back + 0.7), room: 0 },
-      { at: at(-1.9, 2.0, -1.3), room: 0 },
-      { at: at(1.1, 2.0, -1.2), room: 0 },
+      { at: at(cabin.left + 0.3, Math.min(1.5, cabin.high - 0.4), -2.6), room: 0 },
+      { at: at(0.4, cabin.high - 0.35, cabin.back + 0.7), room: 0 },
+      { at: at(-1.9, cabin.high - 0.45, -1.3), room: 0 },
+      { at: at(1.1, cabin.high - 0.45, -1.2), room: 0 },
       { at: porchLampOf(form).toArray(), room: 2 },
     ],
     windows: [
       { center: glass.toArray(), heading: 0, width: window.a * 2, height: window.b * 2, room: 0 },
       ...small.map((hole) => ({
-        center: frameAt(wall, hole).toArray(),
+        center: smallGlass(form, hole).toArray(),
         heading: 0,
         width: hole.a * 2 - 0.12,
         height: hole.b * 2 - 0.12,
         room: 1,
       })),
     ],
-    stands: [
-      { at: at(-1.1, 0, -0.98), heading: 0.3, seated: false, task: 'plant' },
-      { at: at(CHAIRS.left[0], 0, CHAIRS.left[1]), heading: 1.2, seated: true },
-      { at: at(tx - 0.2, 0, tz - 0.78), heading: 0.1, seated: false, task: 'table' },
-      { at: at(CHAIRS.right[0], 0, CHAIRS.right[1]), heading: -0.75, seated: true },
-      { at: at(-0.15, 0, -0.98), heading: 0.1, seated: false, low: true },
-      { at: at(tx - 0.85, 0, tz - 0.72), heading: 0.15, seated: false },
-      { at: at(BUNK.x + 0.62, 0, BUNK.z + 0.1), heading: 0.9, seated: true },
-    ],
+    stands: cabin.stands.map(({ at: [x, z], ...rest }) => ({ at: at(x, 0, z), ...rest })),
     rooms: { room: 0, den: 1, porch: 2 },
     shining: { lantern: 0, doorLamp: 2, ...(names.has('ice') && { ice: 0 }) },
-    door: [front.x, 0, front.z + 1.1],
+    door: [front.x, 0, front.z + (about.isFrigid ? 1.4 : 1.1)],
   };
 }

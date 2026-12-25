@@ -1,5 +1,6 @@
 import { MeshWriter, type Point3 } from './mesh-writer';
-import { bezierTrace, createPlanCurve, mix, smooth } from './plan-curve';
+import { bezierTrace, type Corner, createPlanCurve, mix, smooth } from './plan-curve';
+import { facePoint } from './printed-wall';
 import type { ShellPlan } from './shell';
 
 const COURSE_METERS = 0.13;
@@ -121,49 +122,68 @@ function driftHeight(plan: ShellPlan, s: number): number {
   return height * (1 - smooth(0.93, 0.99, share));
 }
 
-/** Sand settled against the foot of the walls. It uses the ground's own material. */
+/**
+ * Sand settled against the foot of the walls. It uses the ground's own material. Each column starts
+ * inside the coils at its own height and leaves them at their true face, folds included, so that the
+ * sand never shows as an island on a coil.
+ */
 export function writeDrift(writer: MeshWriter, plan: ShellPlan): void {
   const write = (
     count: number,
-    placeAt: (share: number) => { x: number; z: number; nx: number; nz: number; height: number },
+    /** Height of the sand there, and a point on the face of the coils at a height. */
+    placeAt: (share: number) => { height: number; face: (y: number) => Point3; out: Corner },
     flip: boolean,
   ): void => {
-    const columns = Array.from({ length: count + 1 }, (_, index) => placeAt(index / count));
-    const steps = 7;
-    const rows = Array.from({ length: steps + 1 }, (_, row) =>
-      columns.map(({ x, z, nx, nz, height }): Point3 => {
+    const steps = 8;
+    const rows: Point3[][] = Array.from({ length: steps + 2 }, () => []);
+    for (let index = 0; index <= count; index += 1) {
+      const { height, face, out } = placeAt(index / count);
+      const [nx, nz] = out;
+      const [x, , z] = face(Math.max(0.02, height));
+      const widest = [0, 0.15, 0.3, 0.45, 0.6, 0.75, 0.9].reduce((most, v) => {
+        const [fx, , fz] = face(Math.max(0.02, height * v));
+        return Math.max(most, (fx - x) * nx + (fz - z) * nz);
+      }, 0.02);
+      rows[0]!.push([x - nx * 0.12, height - 0.05, z - nz * 0.12]);
+      for (let row = 0; row <= steps; row += 1) {
         const share = row / steps;
-        const reach = 0.12 + height * 4.4;
-        const out = mix(-0.15, reach, share);
         // Steep at the wall, then running out level, so that no edge shows on the ground.
-        return [x + nx * out, height * (1 - share) ** 2.3 - 0.006, z + nz * out];
-      }),
-    );
+        const reach = -0.03 + share * (0.15 + height * 4.2) + widest * Math.min(1, share * 6);
+        const y = height > 0.012 ? height * (1 - share) ** 2.3 - 0.006 * share : -0.05;
+        rows[row + 1]!.push([x + nx * reach, y, z + nz * reach]);
+      }
+    }
     writer.strip(rows.reverse(), 1, flip);
   };
   const { ring, arm, wall, armWall, form } = plan;
+  const total = ring.lengthMeters;
   // Under a house on feet the wind keeps the ground clean.
   if (form.lift === 0)
     write(
-      100,
+      200,
       (share) => {
-        const s = share * ring.lengthMeters;
-        const point = wall.place?.(s, 0) ?? ring.at(s);
-        return { ...point, height: driftHeight(plan, s) };
+        const s = share * total;
+        const { nx, nz } = ring.at(s);
+        // Where the line starts and where the stair leaves, the coils lie over each other.
+        const ends = smooth(0.012, 0.06, share);
+        return {
+          height: driftHeight(plan, s) * ends,
+          face: (y) => facePoint(wall, s, y),
+          out: [nx, nz],
+        };
       },
       false,
     );
   write(
-    40,
+    80,
     (share) => {
       const s = share * arm.lengthMeters * 0.97;
-      const point = armWall.place?.(s, 0) ?? arm.at(s);
-      const out = form.isBorn && form.weight < 2 ? armWall.offset(s, 0.3) : 0;
+      const { nx, nz } = arm.at(s);
       const height =
-        mix(form.lift > 0 ? 0.05 : 0.3, 0.12, share) *
+        mix(form.lift > 0 ? 0.05 : 0.24, 0.1, share) *
         (1 - smooth(0.7, 1, share)) *
-        smooth(-0.01, 0.1, share);
-      return { ...point, x: point.x + point.nx * out, z: point.z + point.nz * out, height };
+        smooth(0.06, 0.2, share);
+      return { height, face: (y) => facePoint(armWall, s, y), out: [nx, nz] };
     },
     true,
   );

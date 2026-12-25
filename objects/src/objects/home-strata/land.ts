@@ -37,7 +37,7 @@ function runOf(form: Form, s: number): { level: number; run: number } {
   const level = 3.1 * smoothstep(1.4, 3.4, high) * (1 - smoothstep(2.4, 6, Math.abs(s + 0.6)));
   // To the right the wind lays the sand down long and flat.
   const long = 1.7 * smoothstep(1.2, 3.4, s) * smoothstep(0.3, 1.6, high);
-  return { level: level + long * 0.6, run: 0.9 + high * 1.62 + long * 0.6 };
+  return { level: level + long * 0.6, run: 1 + high * 1.85 + long * 0.6 };
 }
 
 /** Height of the dune behind the curve, as a share of the crest, at a distance behind it. */
@@ -45,7 +45,8 @@ function fall(form: Form, s: number, back: number): number {
   const high = form.wall.shape.crest(s);
   const { level, run } = runOf(form, s);
   const t = clamp01((back - level) / run);
-  const slope = (1 - t) ** 1.75 * (1 + 1.55 * t);
+  // It leaves the crest round and meets the plain almost level.
+  const slope = (1 - t) ** 2.4 * (1 + 2.2 * t);
   return high * slope * (1 - 0.055 * clamp01(back / 2.5));
 }
 
@@ -65,12 +66,19 @@ export function addDune(parts: PartBin, form: Form): (s: number, back: number) =
     const start = wall.point(s, wall.topOf(s)).sub(at).dot(out);
     // Its end runs out below the ground, so that no edge of it shows.
     const alive = smoothstep(0, 1.8, to - s) * smoothstep(0, 0.5, s - from);
+    const { level, run } = runOf(form, s);
+    // Toward its foot the dune lies down flat and ends in the ground without a lip.
+    const settled = 1 - smoothstep(level + run * 0.55, level + run * 0.97, back);
     const swell =
       0.07 * wobble(s * 0.9, back * 0.55) * smoothstep(0, 1.5, back) * clamp01(crest(s) / 2);
     return at
       .addScaledVector(out, start - back)
       .setY(
-        lerp(-0.4, fall(form, s, back) + swell + 0.02, lerp(1, alive, smoothstep(0, 0.35, back))),
+        lerp(
+          -0.4,
+          fall(form, s, back) + swell * settled + 0.05 * settled - 0.03,
+          lerp(1, alive, smoothstep(0, 0.35, back)),
+        ),
       );
   };
   const rows: Vector3[][] = [];
@@ -90,7 +98,7 @@ export function addDune(parts: PartBin, form: Form): (s: number, back: number) =
       along.map((s) => {
         const { level, run } = runOf(form, s);
         const p = surface(s, 0.02 + (level + run) * (i / steps));
-        if (i === steps) p.y = -0.4;
+        if (i === steps) p.y = -0.12;
         return p;
       }),
     );

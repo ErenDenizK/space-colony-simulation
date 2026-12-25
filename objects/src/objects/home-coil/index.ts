@@ -46,8 +46,8 @@ interface Built {
 
 /** Everything that follows from the parameters alone. */
 function assemble(values: ParameterValues): Built {
-  const form = planForm(values);
-  const plan = planShell(form);
+  const plan = planShell(planForm(values));
+  const { form } = plan;
   const parts = new PartBin();
   const entrance = form.isBorn ? addBornParts(parts, plan) : addLandedParts(parts, plan);
   if (form.lift > 0)
@@ -84,8 +84,8 @@ function createIceLight(): DataTexture {
   for (let x = 0; x < width; x += 1) {
     const u = x / (width - 1);
     // Ice swallows red first, so what comes from deep inside is less warm than the lamp.
-    const light = new Color(0.2, 0.5, 0.72)
-      .lerp(new Color(1, 0.66, 0.34), u ** 0.8)
+    const light = new Color(0.08, 0.4, 0.62)
+      .lerp(new Color(1, 0.58, 0.24), u ** 0.7)
       .multiplyScalar(u ** 1.4);
     light.convertLinearToSRGB();
     data.set(
@@ -113,28 +113,28 @@ function build(context: BuildContext, values: ParameterValues): ColonyObject {
   const dust = surfaces.world.worldDust.value;
   // The wall is the ground of the place, wetted and bound, so it takes its color from there.
   const wallColor = form.isIce
-    ? new Color(0.47, 0.67, 0.78)
+    ? new Color(1, 1, 1)
     : dust.clone().lerp(new Color(0.74, 0.69, 0.6), form.isBorn ? 0.58 : 0.74);
   const surface = {
     color: wallColor,
-    roughness: form.isIce ? 0.42 : 0.9,
+    roughness: form.isIce ? 0.24 : 0.9,
     vertexColors: true,
-    dust: form.isIce ? 0.12 : 0.4,
+    dust: form.isIce ? 0.05 : 0.4,
     dustBandMeters: 0.35,
-    variation: 0.2,
+    variation: form.isIce ? 0.45 : 0.2,
     variationMeters: 2.4,
     ...(form.isIce && {
       emissive: new Color(1, 1, 1),
       emissiveMap: createIceLight(),
-      emissiveIntensity: lit * (0.12 + 0.5 * nightness),
+      emissiveIntensity: lit * (0.3 + 1.5 * nightness),
     }),
   };
   const shell = [buildShellGeometry(plan)];
-  if (form.isIce && form.isBorn) {
-    // Around window and door the wall is one clear sheet, and the room shines through it.
+  if (form.isIce) {
+    // Deep in the gap around each frame the light of the room falls on the ice.
     const { geometry } = parts.mesh('ice', surfaces.ground);
     const count = geometry.getAttribute('position').count;
-    const light = Array.from({ length: count }, () => [0.62, 0.5]).flat();
+    const light = Array.from({ length: count }, () => [0.78, 0.5]).flat();
     geometry.setAttribute('uv', new Float32BufferAttribute(light, 2));
     shell.push(geometry);
   }
@@ -158,18 +158,14 @@ function build(context: BuildContext, values: ParameterValues): ColonyObject {
   }
 
   const base = { vertexColors: true, color: 0xffffff, side: DoubleSide } as const;
-  add(
-    parts.mesh(
-      'hard',
-      surfaces.createSurface({
-        ...base,
-        roughness: 0.72,
-        dust: 0.3,
-        dustBandMeters: 0.4,
-        variation: 0.14,
-      }),
-    ),
-  );
+  const hard = surfaces.createSurface({
+    ...base,
+    roughness: 0.72,
+    dust: 0.3,
+    dustBandMeters: 0.4,
+    variation: 0.14,
+  });
+  add(parts.mesh('hard', hard));
   add(
     parts.mesh(
       'fittings',
@@ -246,7 +242,8 @@ export const definition: ObjectDefinition = {
   id: 'home-coil',
   title: 'Wound home',
   radiusMeters: 6.4,
-  heightMeters: 5,
+  // The tallest of them: a born house on a light world ends 8.5 m up, in a neck as wide as a door.
+  heightMeters: 6.6,
   shots: {
     close: { position: [-0.62, 1.78, 5.9], target: [-1.5, 1.6, 1.8], fovDegrees: 42 },
     window: { position: [-1.0, 1.72, 3.4], target: [-1.8, 1.45, 0], fovDegrees: 58 },
@@ -272,14 +269,13 @@ export const describeHome: HomeModule['describeHome'] = (_built, values) => {
     return [x, y, z + form.shift];
   };
   const { window } = form;
-  const ports = plan.ports.map(({ opening, width }) => {
-    const line = plan.ring.at(opening.center);
-    const at = plan.wall.place?.(opening.center, form.floor + 1.36) ?? line;
+  const ports = plan.ports.map(({ opening, width, height, space }) => {
+    const { nx, nz } = plan.ring.at(opening.center);
     return {
-      center: moved([at.x - line.nx * 0.4, form.floor + 1.36, at.z - line.nz * 0.4]),
-      heading: Math.atan2(line.nx, line.nz),
+      center: moved(space(0, 0, 0)),
+      heading: Math.atan2(nx, nz),
       width,
-      height: Math.min(width, 0.5),
+      height,
       room: 0,
     };
   });

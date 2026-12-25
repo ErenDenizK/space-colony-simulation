@@ -246,11 +246,21 @@ function addWay(parts: PartBin, form: Form, colors: Colors): void {
     const at = way(side * (door.a + 0.32 + wide * 0.55), 0, long * 0.42);
     parts.add('ground', drift(at, long, wide, high, Math.PI / 2 - turn - side * 0.18), WHITE);
   };
-  if (about.weight === 'heavy') addRamp(parts, form, way, stone);
+  if (about.weight === 'heavy') addRamp(parts, form, colors, way, stone);
   else if (about.weight === 'light' || sill > 0.3) addHighSteps(parts, way, stone, sill, turn);
   // Banks on both sides, so that one walks down between them out of the wind.
-  kerb(-1, 2.9, 0.42, 1.9);
-  kerb(1, 2.1, 0.17, 1.1);
+  if (about.weight === 'heavy') {
+    // The ramp fills the hollow. Sand has only gathered low against its outer sides.
+    for (const side of [-1, 1])
+      parts.add(
+        'ground',
+        drift(way(side * (door.a + 0.62), 0, 1.5), 1.5, 0.42, 0.13, Math.PI / 2 - turn),
+        WHITE,
+      );
+  } else {
+    kerb(-1, 2.9, 0.42, 1.9);
+    kerb(1, 2.1, 0.17, 1.1);
+  }
   if (about.weight !== 'heavy') addPaving(parts, way, stone, about.weight === 'light' ? 1.0 : 0.3);
   addBrush(parts, form, leaf.y);
 }
@@ -316,65 +326,138 @@ function addHighSteps(parts: PartBin, way: Way, stone: Color, sill: number, turn
   parts.add('made', rope(pole, 0.019, 9), PALETTE.wood);
 }
 
-/** Broad and shallow, with stout rails: a fall weighs more here. */
-function addRamp(parts: PartBin, form: Form, way: Way, stone: Color): void {
-  const { sill, door } = form;
-  const long = Math.max(1.4, sill * 9.5);
-  const half = door.a + 0.12;
-  const rows = [
-    [-half - 0.1, -0.1],
-    [-half - 0.04, 0],
-    [-half, 0.02],
-    [half, 0.02],
-    [half + 0.04, 0],
-    [half + 0.1, -0.1],
-  ].map(([x, lift]) =>
-    Array.from({ length: 15 }, (_, i) => {
-      const t = i / 14;
-      const y = sill * (1 - t) - 0.025;
-      return way(x!, lift! < -0.05 ? -0.1 : y + lift! * 0.8, 0.16 + long * t);
+/**
+ * Broad and shallow, because a fall weighs more here. One steps out onto a level landing, takes hold
+ * of a rail that is let into the wall, and only then goes down. Curbs of fired brick keep a foot or
+ * a cart from leaving the edge, and a line of brick across the way tells the sole how far it is.
+ */
+function addRamp(parts: PartBin, form: Form, colors: Colors, way: Way, stone: Color): void {
+  const { sill, door, wall } = form;
+  const [landing, long] = [0.85, Math.max(1.9, sill * 9)];
+  const half = door.a + 0.2;
+  const start = 0.12;
+  const total = landing + long;
+  /** Height of the way at a distance from its start. Its foot lies a finger above the soil. */
+  const levelAt = (d: number): number =>
+    lerp(sill, 0.015, clamp01((d - landing) / long)) - 0.012 * smoothstep(0, 0.2, landing - d);
+  const steps = 26;
+  const deck = Array.from({ length: 13 }, (_, r) =>
+    Array.from({ length: steps + 1 }, (_c, c) => {
+      const d = (total * c) / steps;
+      const x = lerp(-half, half, r / 12);
+      return way(x, levelAt(d) - 0.006 * Math.exp(-((x / 0.34) ** 2)), start + d);
     }),
   );
-  parts.add('clay', gridSurface(rows, { flip: true }), (p, n) =>
-    shade(stone, (n.y > 0.7 ? 0.95 : 0.78) + 0.05 * Math.sin(p.x * 4 + p.z * 3)),
+  const pale = blend(stone, PALETTE.linen, 0.22);
+  parts.add('clay', gridSurface(deck), (p) =>
+    shade(pale, 0.98 + 0.03 * Math.sin(p.x * 5 + p.z * 3)),
   );
+  const nose = [deck.map((row) => row[steps]!), deck.map((row) => row[steps]!.clone().setY(-0.1))];
+  parts.add('clay', gridSurface(nose, { flip: true }), shade(pale, 0.85));
+
+  const brick = form.about.isIce ? colors.ice[1]! : colors.clay;
+  const across = way(1, 0, 0).sub(way(0, 0, 0));
+  const turn = Math.atan2(-across.z, across.x);
+  const slope = Math.atan2(sill - 0.015, long);
+  const lay = (
+    size: [number, number, number],
+    x: number,
+    d: number,
+    lift: number,
+    tone: number,
+  ): void => {
+    const box = softBox(size, [0, 0, 0], Math.min(...size) * 0.24, [0, 0, 0], 2);
+    if (d > landing) box.rotateX(slope);
+    parts.add(
+      'clay',
+      place(box, way(x, levelAt(d) + lift, start + d), [0, turn, 0]),
+      shade(brick, tone),
+    );
+  };
+  const count = Math.round(total / 0.26);
+  for (const side of [-1, 1])
+    for (let i = 0; i < count; i += 1)
+      lay(
+        [0.17, 0.42, total / count - 0.012],
+        side * (half + 0.07),
+        ((i + 0.5) * total) / count,
+        -0.1 + 0.006 * Math.sin(i * 3.1 + side),
+        0.94 + 0.1 * Math.abs(Math.sin(i * 2.3 + side)),
+      );
+  for (let d = landing; d < total - 0.12; d += 0.32)
+    lay([half * 2 - 0.03, 0.04, 0.055], 0, d, -0.012, 0.92);
+
   for (const side of [-1, 1]) {
-    const x = side * (half + 0.06);
-    const at = (t: number): number => sill * (1 - t);
-    for (const t of [0.04, 0.5, 0.96]) {
-      const p = way(x, 0, 0.16 + long * t);
+    const x = side * (half + 0.27);
+    for (const d of [landing, landing + long * 0.5, total - 0.12])
       parts.add(
         'clay',
         turned(
           [
-            [0.13, -0.05],
-            [0.12, 0.1],
-            [0.095, at(t) + 0.5],
-            [0.1, at(t) + 0.62],
-            [0.07, at(t) + 0.67],
+            [0.14, -levelAt(d) - 0.08],
+            [0.125, 0.1],
+            [0.095, 0.5],
+            [0.1, 0.62],
+            [0.07, 0.67],
           ],
-          p.toArray(),
+          way(x, levelAt(d), start + d).toArray(),
           18,
         ),
-        shade(stone, 0.86),
+        shade(stone, 0.9),
       );
-    }
-    const rail = Array.from({ length: 12 }, (_, i) => {
-      const t = i / 11;
-      return way(x, at(0.04 + 0.92 * t) + 0.72, 0.16 + long * (0.0 + 1.0 * t));
-    });
-    parts.add('made', rope(rail, 0.04, 12), PALETTE.wood);
-    for (const p of [rail[0]!, rail[11]!])
-      parts.add(
-        'made',
-        rod(
-          p.clone().addScaledVector(way(0, 0, 1).sub(way(0, 0, 0)), -0.004),
-          p.clone().addScaledVector(way(0, 0, 1).sub(way(0, 0, 0)), 0.004),
-          0.041,
-          12,
-        ),
-        PALETTE.woodDark,
-      );
+    // The rail begins inside the wall, beside the brick of the door and not across it.
+    const s = door.s + x;
+    const inWall = wall.atHeight(s, sill + 0.74).addScaledVector(wall.station(s).out, -0.08);
+    const rail = [
+      inWall,
+      ...Array.from({ length: 14 }, (_, i) => {
+        const d = lerp(0.35, total + 0.08, i / 13);
+        return way(x, levelAt(d) + 0.74, start + d);
+      }),
+    ];
+    parts.add('made', rope(rail, 0.042, 12), PALETTE.wood);
+    const tip = rail.at(-1)!;
+    parts.add(
+      'made',
+      rod(tip.clone().lerp(rail.at(-2)!, 0.03), tip.clone().lerp(rail.at(-2)!, -0.03), 0.043, 12),
+      PALETTE.woodDark,
+    );
+  }
+}
+
+/**
+ * Stones lead from the end of the court up the long back of the dune to the light well: somebody
+ * sweeps its pane after every storm.
+ */
+function addClimb(
+  parts: PartBin,
+  form: Form,
+  colors: Colors,
+  dune: (s: number, back: number) => Vector3,
+  [side, middle]: [side: number, middle: number],
+): void {
+  const stone = form.about.isIce ? colors.ice[3]! : colors.worn;
+  // Where weight is low one leaps from stone to stone, where it is high one takes small steps.
+  const stride = { light: 0.92, usual: 0.64, heavy: 0.5 }[form.about.weight];
+  for (let i = 0; i < 16; i += 1) {
+    const s = side + 0.95 + i * stride;
+    const back = middle + 0.3 * Math.sin(s * 0.9) + (i % 2 ? 0.13 : -0.13);
+    const place = dune(s, back);
+    if (place.y < 0.06 || place.x > 6.8) break;
+    const loop = (grow: number, lift: number): Vector3[] =>
+      Array.from({ length: 22 }, (_, k) => {
+        const t = (k / 22) * Math.PI * 2;
+        const edge = 1 + 0.07 * Math.sin(t * 3 + i * 2) + grow;
+        const p = dune(s + Math.cos(t) * 0.19 * edge, back + Math.sin(t) * 0.27 * edge);
+        return p.setY(p.y + lift);
+      });
+    parts.add(
+      'clay',
+      orientOutward(
+        loftLoops([loop(0.03, -0.12), loop(0.02, 0.03), loop(-0.06, 0.052)], { capEnd: true }),
+      ),
+      shade(stone, 0.9 + 0.12 * Math.abs(Math.sin(i * 4))),
+    );
   }
 }
 
@@ -469,6 +552,7 @@ function addWell(
       ),
     );
   const paint = about.isIce ? colors.ice[2]! : colors.clay;
+  addClimb(parts, form, colors, dune, [s, edge - z]);
   parts.add(
     'clay',
     ring([

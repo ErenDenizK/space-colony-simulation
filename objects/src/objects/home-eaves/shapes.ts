@@ -183,10 +183,12 @@ export function framedPane(
     /** Reach of the ring on the inner wall. */
     inner?: number;
     steps?: number;
+    /** How far the outer side of the frame reaches back into the wall. */
+    back?: number;
   },
 ): void {
   const { x, y, width, height, radius } = opening;
-  const { z, depth, face, stand, paint, lining, inner = 0.09, steps = 6 } = options;
+  const { z, depth, face, stand, paint, lining, inner = 0.09, steps = 6, back = 0.08 } = options;
   const shape = { width, height, radius, cornerSteps: steps };
   const lay = (px: number, py: number, pz: number): Vector3 => at(x + px, y + py, z + pz);
   const soft = Math.min(0.03, face * 0.3);
@@ -195,7 +197,7 @@ export function framedPane(
     profileRing(
       shape,
       [
-        [face, -0.08],
+        [face, -back],
         [face, stand - soft],
         [face - soft * 0.3, stand - soft * 0.3],
         [face - soft, stand],

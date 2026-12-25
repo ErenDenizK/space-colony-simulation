@@ -13,8 +13,8 @@ import {
 } from '../../kit/shapes';
 import { middleAt, shareAt } from './form';
 import type { Entrance } from './landed';
-import { addNook, carry, closingWall, doorReveal, openingSpace, windowField } from './places';
-import { grooveLines, type ShellPlan } from './shell';
+import { addBedding, addNook, carry } from './places';
+import { grooveLines, REACH, type ShellPlan, SIDE_DOOR } from './shell';
 
 /** Few materials, and all of them grow, are fired, or are poured here. */
 export const HERE = {
@@ -30,9 +30,6 @@ export const HERE = {
   madder: blend(PALETTE.wool, PALETTE.woodDark, 0.25),
   ochre: PALETTE.accent,
 } as const;
-
-/** Clear ice takes the color of the wall. */
-const CLEAR = new Color(1, 1, 1);
 
 /** A ring of fired clay around a pane. Its pieces were laid one by one, so it shows their joints. */
 function addClayRing(
@@ -97,9 +94,13 @@ function addPane(
   bulge = 0.05,
 ): void {
   const rows = [1, 0.8, 0.55, 0.28, 0.02].map((share) =>
-    roundedRectangle(size.width * share, size.height * share, size.radius * share, 7, 3).map((p) =>
-      space(p.x, p.y, bulge * (1 - share ** 2)),
-    ),
+    roundedRectangle(
+      size.width * share + 0.03,
+      size.height * share + 0.03,
+      size.radius * share + 0.015,
+      7,
+      3,
+    ).map((p) => space(p.x, p.y, bulge * (1 - share ** 2))),
   );
   parts.add('glass', gridSurface(rows, { closed: true }), PALETTE.linen);
 }
@@ -108,25 +109,13 @@ function addPane(
 function addDoor(parts: PartBin, plan: ShellPlan): Entrance {
   const { door, isIce } = plan.form;
   const middle = door.floor + door.height / 2;
-  const space = openingSpace(plan, plan.doorOpening, middle, plan.form.recess * 0.92);
+  const space = plan.doorSpace;
   const radius = door.width * 0.485;
   const size = { width: door.width, height: door.height, radius };
   const portY = Math.min(door.height * 0.27, 1.5 - middle + door.floor);
   const port = { width: 0.3, height: 0.3, radius: 0.15 };
-  parts.add(
-    isIce ? 'ice' : 'hard',
-    closingWall(plan, plan.doorOpening, middle, within(space, { position: [0, 0, -0.02] }), {
-      y: 0,
-      ...size,
-    }),
-    isIce ? CLEAR : HERE.plaster,
-  );
-  parts.add(
-    isIce ? 'ice' : 'hard',
-    doorReveal(plan, plan.doorOpening, middle, space),
-    isIce ? CLEAR : HERE.plaster,
-  );
-  addClayRing(parts, space, size, { reach: 0.15, stand: 0.09, pieces: 12 });
+  addBedding(parts, plan, space, size, REACH.born.door, plan.doorOpening);
+  addClayRing(parts, space, size, { reach: REACH.born.door, stand: 0.09, pieces: 12 });
   const staves = Math.round(door.width / 0.087);
   const pitch = door.width / staves;
   for (let i = 0; i < staves; i += 1) {
@@ -270,23 +259,10 @@ export function addGlobe(parts: PartBin, group: string, at: Vector3, radius: num
 /** The low door that the neighbors use, and most of all their children. */
 function addSideDoor(parts: PartBin, plan: ShellPlan): void {
   const opening = plan.backOpening;
-  const size = { width: 0.82, height: 1.36, radius: 0.4 };
-  const middle = 0.14 + size.height / 2;
-  const space = openingSpace(plan, opening, middle, plan.form.recess * 0.62);
-  parts.add(
-    'hard',
-    closingWall(plan, opening, middle, within(space, { position: [0, 0, -0.02] }), {
-      y: 0,
-      ...size,
-    }),
-    plan.form.isIce ? HERE.mat : HERE.plaster,
-  );
-  parts.add(
-    'hard',
-    doorReveal(plan, opening, middle, space),
-    plan.form.isIce ? HERE.mat : HERE.plaster,
-  );
-  addClayRing(parts, space, size, { reach: 0.12, stand: 0.08, pieces: 9 });
+  const size = SIDE_DOOR;
+  const space = plan.backSpace;
+  addBedding(parts, plan, space, size, REACH.born.back, opening);
+  addClayRing(parts, space, size, { reach: REACH.born.back, stand: 0.08, pieces: 9 });
   parts.add(
     'hard',
     profileRing(
@@ -428,12 +404,9 @@ export function addBornParts(parts: PartBin, plan: ShellPlan): Entrance & { well
   const { form } = plan;
   const { window } = form;
   const space: Space = (x, y, z) => new Vector3(window.x + x, window.y + y, plan.glassZ + z);
-  parts.add(
-    form.isIce ? 'ice' : 'hard',
-    windowField(plan, { z: plan.glassZ + 0.03, pads: 0 }),
-    form.isIce ? CLEAR : HERE.plaster,
-  );
-  addClayRing(parts, within(space, { position: [0, 0, 0.03] }), window, { pieces: 18 });
+  const ring = within(space, { position: [0, 0, 0.03] });
+  addBedding(parts, plan, ring, window, REACH.born.window);
+  addClayRing(parts, ring, window, { pieces: 18, reach: REACH.born.window });
   addPane(parts, space, window);
   // The reveal runs back to the room and opens on the way, to let more light in.
   parts.add(
@@ -452,17 +425,10 @@ export function addBornParts(parts: PartBin, plan: ShellPlan): Entrance & { well
   );
   const entrance = addDoor(parts, plan);
   addSideDoor(parts, plan);
-  const y = form.floor + 1.36;
-  plan.ports.forEach(({ opening, width }, index) => {
-    const at = openingSpace(plan, opening, y, form.recess * 0.75);
-    const height = Math.min(width, 0.5);
+  plan.ports.forEach(({ width, height, opening, space: at }, index) => {
     const size = { width, height, radius: height / 2 };
-    parts.add(
-      'hard',
-      closingWall(plan, opening, y, within(at, { position: [0, 0, -0.02] }), { y: 0, ...size }),
-      form.isIce ? HERE.mat : HERE.plaster,
-    );
-    addClayRing(parts, at, size, { reach: 0.1, stand: 0.07, pieces: 7 });
+    addBedding(parts, plan, at, size, REACH.born.port, opening);
+    addClayRing(parts, at, size, { reach: REACH.born.port, stand: 0.07, pieces: 7 });
     addPane(parts, at, size, 0.03);
     entrance.nooks.push(
       addNook(

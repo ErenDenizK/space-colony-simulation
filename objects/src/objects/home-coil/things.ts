@@ -258,83 +258,42 @@ export function pot(
   );
 }
 
-/** A round fruit with a dimple at its stem. */
-export function addFruit(parts: PartBin, at: Vector3, radius: number, index: number): void {
-  const rows = Array.from({ length: 9 }, (_, ring) => {
-    const tilt = -Math.PI / 2 + (ring / 8) * Math.PI;
-    const wide = Math.max(0.0004, Math.cos(tilt) * radius);
-    const dimple = 0.2 * radius * Math.exp(-(((Math.PI / 2 - tilt) / 0.35) ** 2));
-    return Array.from({ length: 14 }, (_, i) => {
-      const angle = (i / 14) * Math.PI * 2;
-      return from(
-        Math.cos(angle) * wide,
-        Math.sin(tilt) * radius * 0.94 - dimple,
-        Math.sin(angle) * wide,
-      );
-    });
-  });
-  const turn: [number, number, number] = [
-    0.35 * Math.sin(index * 2.2),
-    0,
-    0.4 * Math.cos(index * 1.7),
-  ];
-  parts.add(
-    'room',
-    place(orientOutward(gridSurface(rows, { closed: true })), at, turn),
-    blend(PALETTE.accent, PALETTE.wool, 0.12 + 0.13 * index),
-  );
-  parts.add(
-    'room',
-    place(rod(from(0, radius * 0.7, 0), from(0.004, radius * 1.02, 0), 0.0028, 6), at, turn),
-    PALETTE.woodDark,
-  );
-}
-
-/** An open book, face up, where somebody left it: a cover, a spine, and two arched blocks of pages. */
-export function addOpenBook(parts: PartBin, at: Vector3, turn: number): void {
-  const [half, depth] = [0.128, 0.18];
-  const rotation: [number, number, number] = [0, turn, 0];
-  parts.add(
-    'room',
-    place(softBox([half * 2 + 0.014, 0.005, depth + 0.012], [0, 0.0028, 0], 0.002), at, rotation),
-    PALETTE.wool,
-  );
-  // More pages lie on the left, because the reader is past the middle.
-  for (const [side, thick] of [
-    [-1, 0.021],
-    [1, 0.014],
-  ] as const) {
-    const arch = Array.from({ length: 13 }, (_, i) => {
-      const u = i / 12;
-      // Pages dive into the spine, rise beside it, and settle toward the outer edge.
-      const height = thick * (1.18 * (1 - (1 - Math.min(1, u * 3.2)) ** 2) - 0.32 * u) + 0.0035;
-      return [side * half * u, 0.005 + height] as const;
-    });
-    const rowAt = (z: number, isFoot = false): Vector3[] =>
-      arch.map(([x, y]) => from(x, isFoot ? 0.005 : y, z));
-    const page = gridSurface([rowAt(-depth / 2), rowAt(0), rowAt(depth / 2)]);
-    // The gutter between the pages lies in their own shade.
-    parts.add('room', place(page, at, rotation), (_position, _normal, index) =>
-      shade(PALETTE.linen, index % 13 === 0 ? 0.62 : index % 13 === 1 ? 0.86 : 1),
-    );
-    const edges = [
-      gridSurface([rowAt(-depth / 2, true), rowAt(-depth / 2)]),
-      gridSurface([rowAt(depth / 2, true), rowAt(depth / 2)]),
-      gridSurface(
-        [-depth / 2, depth / 2].map((z) => [
-          from(side * half, 0.005, z),
-          from(side * half, arch[12]![1], z),
-        ]),
-      ),
-    ];
-    for (const edge of edges)
-      parts.add('room', place(edge, at, rotation), shade(PALETTE.linen, 0.8));
+/**
+ * A vessel wound from one roll of clay, the way the house was. `outline` gives its radius from the
+ * foot, 0, to the rim, 1.
+ */
+export function coiledPot(
+  parts: PartBin,
+  at: Vector3,
+  size: { height: number; coils: number; sides?: number },
+  outline: (v: number) => number,
+  color: Color,
+): void {
+  const { height, coils, sides = 20 } = size;
+  const pitch = height / coils;
+  const points: [number, number][] = [];
+  for (let i = 0; i < coils; i += 1) {
+    const radius = outline((i + 0.5) / coils);
+    const groove = pitch * 0.2;
+    if (i === 0) points.push([radius - groove, 0]);
+    points.push([radius, (i + 0.3) * pitch], [radius, (i + 0.72) * pitch]);
+    points.push([
+      Math.min(radius, outline(Math.min(1, (i + 1.5) / coils))) - groove,
+      (i + 1) * pitch,
+    ]);
   }
+  // Over the rim and a little way in, so that the vessel is hollow.
+  const rim = points.at(-1)![0];
+  points.push([rim - pitch * 0.35, height * 0.985], [rim - pitch * 0.5, height * 0.8]);
+  parts.add('room', turned(points, at.toArray(), sides), (p) =>
+    shade(color, 1 - 0.1 * Math.abs(Math.sin(((p.y - at.y) / pitch) * Math.PI + 1.57))),
+  );
 }
 
 /** Two crossed frames and a piece of canvas between them: it folds flat with one hand. */
 export function addStool(parts: PartBin, at: Vector3, turn: number, group = 'room'): void {
-  const [width, depth, height] = [0.36, 0.32, 0.45];
+  // The canvas sags to the height of a seat.
+  const [width, depth, height] = [0.36, 0.32, 0.52];
   const rotation: [number, number, number] = [0, turn, 0];
   const add = (geometry: BufferGeometry, color: Color): unknown =>
     parts.add(group, place(geometry, at, rotation), color);
@@ -366,10 +325,10 @@ export function addStool(parts: PartBin, at: Vector3, turn: number, group = 'roo
 }
 
 /** Stiff leaves like blades, with pale edges, that stand up from one root. */
-export function uprightPlant(parts: PartBin, at: Vector3, seed: number): void {
+export function uprightPlant(parts: PartBin, at: Vector3, seed: number, tall = 1): void {
   for (let leaf = 0; leaf < 9; leaf += 1) {
     const angle = leaf * 2.4 + seed;
-    const height = 0.34 + 0.27 * ((leaf * 0.37 + seed) % 1);
+    const height = (0.34 + 0.27 * ((leaf * 0.37 + seed) % 1)) * tall;
     const [lean, half] = [0.05 + 0.07 * (leaf / 9), 0.024 + 0.006 * (leaf % 2)];
     const out = from(Math.cos(angle), 0, Math.sin(angle));
     const across = from(-Math.sin(angle + 0.5), 0, Math.cos(angle + 0.5));

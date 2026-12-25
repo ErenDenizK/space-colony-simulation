@@ -13,6 +13,7 @@ import {
   softBox,
   turned,
 } from '../../kit/shapes';
+import { caveOf } from './cave';
 import type { Colors, Form } from './form';
 import { Furnisher } from './furniture';
 import { type Hole, outlineOf } from './openings';
@@ -177,17 +178,30 @@ function addWedge(
     parts.add('clay', wedge, shade(colors.clay, tone));
     return;
   }
-  const { r, g, b } = shade(colors.ice[index % 2 ? 2 : 3]!, tone + 0.06);
-  const count = wedge.getAttribute('position').count;
-  const paint = new Float32Array(count * 3);
-  const glow = new Float32Array(count * 2);
-  for (let i = 0; i < count; i += 1) {
-    paint.set([r, g, b], i * 3);
-    glow[i * 2] = index === 0 ? 0 : 0.42 + 0.4 * steady(index + 3);
+  // Water froze in the joints. They are a little darker than the blocks, but light passes them too.
+  addIce(form, wedge, shade(colors.ice[3]!, index === 0 ? 0.9 : 0.97 + 0.4 * (tone - 1)), () =>
+    index === 0 ? 0.46 : 0.66 + 0.1 * steady(index + 3),
+  );
+}
+
+/** A piece of ice that is one body with the wall. `glow` says how much light reaches each corner. */
+export function addIce(
+  form: Form,
+  piece: BufferGeometry,
+  { r, g, b }: Color,
+  glow: (p: Vector3) => number,
+): void {
+  const position = piece.getAttribute('position');
+  const colors = new Float32Array(position.count * 3);
+  const glows = new Float32Array(position.count * 2);
+  const p = new Vector3();
+  for (let i = 0; i < position.count; i += 1) {
+    colors.set([r, g, b], i * 3);
+    glows.set([glow(p.fromBufferAttribute(position, i)), 0.5], i * 2);
   }
-  wedge.setAttribute('color', new BufferAttribute(paint, 3));
-  wedge.setAttribute('uv', new BufferAttribute(glow, 2));
-  form.glowing.push(wedge);
+  piece.setAttribute('color', new BufferAttribute(colors, 3));
+  piece.setAttribute('uv', new BufferAttribute(glows, 2));
+  form.glowing.push(piece);
 }
 
 /** Adds an opening of the born: a clay ring in the face, a rubbed reveal, a dark seal, and glass. */
@@ -279,7 +293,8 @@ export function addPorchDoor(parts: PartBin, form: Form, colors: Colors, glaze: 
   const inPorch = (x: number, y: number, depth: number): Vector3 =>
     face.clone().addScaledVector(right, x).addScaledVector(out, -depth).setY(y);
   // From the outline of the ring to the outline of the leaf.
-  const outer = ringOn(wall, door, [0.004, 0.19], steps, 0.4);
+  // It begins behind the ring, whose faces cover its edge, so that nothing shows between them.
+  const outer = ringOn(wall, door, [0.012, 0.1], steps, 0.5);
   const frame = outlineOf({ ...leaf, a: leaf.a + 0.1, b: leaf.b + 0.1, base: -0.2 }, steps).map(
     (p) => inPorch(p.x, leaf.y + p.y, porchDepth),
   );
@@ -288,10 +303,11 @@ export function addPorchDoor(parts: PartBin, form: Form, colors: Colors, glaze: 
     const ease = t < 0.72 ? 0.2 * (t / 0.72) : 0.2 + 0.8 * ((t - 0.72) / 0.28) ** 1.4;
     return outer.map((p, k) => {
       const q = frame[k]!;
-      const depth = (1 - t) * 0.19 + t * porchDepth;
+      const depth = (1 - t) * 0.1 + t * porchDepth;
       const flat = p.clone().lerp(q, ease);
       const along = flat.clone().sub(face).dot(right);
-      return inPorch(along, flat.y, depth);
+      // The face of the wall is bent, so the first steps follow it before the porch turns straight.
+      return i === 0 ? p.clone() : inPorch(along, flat.y, depth).lerp(p, Math.max(0, 0.6 - t * 3));
     });
   });
   parts.add('porch', gridSurface(rows, { flip: true }), (p, normal) =>
@@ -498,6 +514,25 @@ function keepUnder(wall: Wall, hole: Hole, dune: Dune, room: BufferGeometry): vo
   room.computeVertexNormals();
 }
 
+/** Earth stays between a small chamber and the large room, beside it or in front of it. */
+function keepOutOfCave(form: Form, hole: Hole, geometry: BufferGeometry): void {
+  const { front, right } = caveFaces(form);
+  const isBeside = hole.s > right;
+  const position = geometry.getAttribute('position');
+  for (let i = 0; i < position.count; i += 1) {
+    if (position.getX(i) > right || position.getZ(i) > front) continue;
+    if (isBeside) position.setX(i, right);
+    else position.setZ(i, front);
+  }
+  geometry.computeVertexNormals();
+}
+
+/** Where the earth around the large room ends, toward its neighbors and toward the front. */
+function caveFaces(form: Form): { front: number; right: number } {
+  const cave = caveOf(form);
+  return { front: form.glass.z - 0.4, right: form.glass.x + cave.right + 0.14 };
+}
+
 /** The small chamber behind a small window: a hollow in the earth, with something of its owner in it. */
 export function addDen(
   parts: PartBin,
@@ -522,8 +557,14 @@ export function addDen(
   ];
   const steps = 40;
   const hollow = tunnel(wall, hole, cup, steps, 0.01);
-  keepUnder(wall, hole, dune, hollow);
-  parts.add('den', hollow, blend(colors.plaster, colors.clay, 0.12));
+  // The hollow is closed at its end, a little before its last ring.
+  const shrink = hole.b * 0.8;
+  const end = sheet(wall, { ...hole, a: hole.a - shrink, b: hole.b - shrink }, depth + 0.89, steps);
+  for (const plaster of [hollow, end]) {
+    keepUnder(wall, hole, dune, plaster);
+    keepOutOfCave(form, hole, plaster);
+    parts.add('den', plaster, blend(colors.plaster, colors.clay, 0.12));
+  }
   const { at, right, out } = wall.station(hole.s);
   const face = wall.atHeight(hole.s, hole.y).sub(at).dot(out);
   const inside = (x: number, y: number, z: number): Vector3 =>
@@ -535,6 +576,10 @@ export function addDen(
   const lamp = inside(0.16, hole.b * 0.8, -0.45);
   const over = wall.point(hole.s, wall.topOf(hole.s)).sub(at).dot(out) - (face - depth - 0.45);
   lamp.y = Math.min(lamp.y, dune(hole.s + 0.25, Math.max(0, over + 0.1)).y - 0.32);
+  lamp.z = Math.max(
+    lamp.z,
+    hole.s > caveFaces(form).right ? -Infinity : caveFaces(form).front + 0.1,
+  );
   parts.add(
     'lantern',
     place(

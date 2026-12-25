@@ -27,6 +27,8 @@ export const OILED = blend(PALETTE.woodDark, PALETTE.webbing, 0.32);
 export const PLASTER = blend(PALETTE.lining, PALETTE.linen, 0.35);
 export const ICE = new Color(0xb9d2da);
 export const ICE_DEEP = new Color(0x86acba);
+/** Snow, rime, and the sawn edge of a block. */
+export const FROST = blend(ICE, PALETTE.linen, 0.62);
 export const STONE = blend(PALETTE.shellInside, PALETTE.shell, 0.45);
 
 /** A tone nobody could mix twice. */

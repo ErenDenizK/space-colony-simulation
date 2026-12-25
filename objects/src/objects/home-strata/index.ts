@@ -17,8 +17,9 @@ import { HOME_PARAMETERS, type HomeModule } from '../../homes/description';
 import { PartBin } from '../../kit/shapes';
 import type { SurfaceKit } from '../../kit/surfaces';
 import { addBornHouse, describeBorn } from './born';
-import { caseOf, colorsOf, coursesOf, createForm } from './form';
+import { caseOf, colorsOf, coreOf, coursesOf, createForm } from './form';
 import { addLandedHouse, describeLanded } from './landed';
+import type { Hole } from './openings';
 import { joinGlowing, layCourses } from './wall';
 
 const WARM = new Color(1, 0.66, 0.36);
@@ -37,7 +38,7 @@ export const definition: ObjectDefinition = {
     length: { label: 'How far the wall runs out', min: 0, max: 1, step: 0.05, initial: 0.7 },
   },
   shots: {
-    close: { position: [1.58, 1.87, 3.75], target: [0.45, 1.68, 0], fovDegrees: 40 },
+    close: { position: [1.75, 2.1, 5.5], target: [0.6, 1.98, 0], fovDegrees: 42 },
     window: { position: [1.6, 1.75, 2.5], target: [0.35, 1.55, -1], fovDegrees: 46 },
     door: { position: [-0.7, 1.75, 5.4], target: [-2.9, 1.35, 1.1], fovDegrees: 42 },
     back: { position: [-13.5, 6.2, -14], target: [0.4, 1.2, -1.5], fovDegrees: 40 },
@@ -49,18 +50,22 @@ export const definition: ObjectDefinition = {
     const form = createForm(about);
     const colors = colorsOf(surfaces.world.worldDust.value, about.isIce);
     const parts = new PartBin();
-    // The rings and frames around the openings cover the cut edge of the wall.
-    const lip = about.isBorn ? 0.045 : 0;
-    const covered = [form.window, ...form.small, form.door].map((hole) => ({
+    const wider = (hole: Hole, lip: number): Hole => ({
       ...hole,
       a: hole.a + lip,
       b: hole.b + lip,
-    }));
-    const holes = [...covered, ...form.vents];
+    });
+    // The rings and frames around the openings cover the cut edge of the wall.
+    const holesOf = (lip: number): Hole[] => [
+      ...form.mouths.map((hole) => wider(hole, lip)),
+      wider(form.door, about.isBorn ? lip : 0),
+      ...form.vents,
+    ];
     const bond = about.isIce
-      ? { joint: 0.014, bevel: 0.03, pitch: 0.14 }
-      : { joint: 0.009, bevel: 0.022, pitch: 0.12 };
-    const wall = layCourses(form.wall, coursesOf(form, colors), holes, bond);
+      ? { joint: 0.016, bevel: 0.034, pitch: 0.14, tone: 1.14 }
+      : { joint: 0.009, bevel: 0.022, pitch: 0.12, tone: 0.8 };
+    const face = layCourses(form.wall, coursesOf(form, colors), holesOf(0.045), bond);
+    const core = layCourses(form.wall, coreOf(form, colors), holesOf(0.015), bond);
     const built = about.isBorn
       ? addBornHouse(parts, form, colors, random)
       : addLandedHouse(parts, form, colors, random);
@@ -95,13 +100,13 @@ export const definition: ObjectDefinition = {
       });
     if (about.isIce)
       add(
-        joinGlowing([wall, ...form.glowing]),
+        joinGlowing([face, core, ...form.glowing]),
         'ice',
         iceOf(surfaces, home * (0.15 + 0.5 * nightness)),
       );
     else
       add(
-        joinGlowing([wall]),
+        joinGlowing([face, core]),
         'strata',
         surfaces.createSurface({
           ...base,

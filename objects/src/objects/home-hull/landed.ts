@@ -8,12 +8,12 @@ import { createLitCloth } from '../house/glow';
 import type { WeightClass } from './born-form';
 import { v3 } from './furnish';
 import {
+  ASIDE,
   FLOOR,
   LandedForm,
   LOCK,
   MAIN_LAMP,
   NOSE,
-  PORCH,
   TABLE,
   TANK,
   WINDOW,
@@ -57,13 +57,13 @@ export function buildLanded(context: BuildContext, values: ParameterValues): Col
     'fittings',
     surfaces.createSurface({ ...base, roughness: 0.38, metalness: 0.55, dust: 0.12 }),
   );
-  add('porch', inside(form.lantern, PORCH_LIGHT, 0.5 * nightness, 0.62));
-  add('room', inside(MAIN_LAMP, ROOM_LIGHT, 1.5 - 0.35 * nightness));
-  add('snug', inside(form.bunkLamp, ROOM_LIGHT, 0.9));
-  add('lock', inside(v3(LOCK.x, 2.6, 1.4), new Color(1, 0.8, 0.56), 0.9));
+  add('porch', inside(form.porch(form.lantern), PORCH_LIGHT, 0.5 * nightness, 0.62));
+  add('room', inside(form.up(MAIN_LAMP), ROOM_LIGHT, 1.5 - 0.35 * nightness));
+  add('snug', inside(form.up(form.bunkLamp), ROOM_LIGHT, 0.9));
+  add('lock', inside(form.porch(v3(LOCK.x, 2.6, 1.4)), new Color(1, 0.8, 0.56), 0.9));
   add('glow', surfaces.createGlow(new Color(1, 0.8, 0.56), (1.5 + nightness * 3) * lit), false);
   add('glass', surfaces.createGlass({ dust: 0.12 }), false);
-  const shade: Mesh = createLitCloth(surfaces, lampShade(), {
+  const shade: Mesh = createLitCloth(surfaces, lampShade(form), {
     name: 'shade',
     color: PALETTE.linen,
     strength: 1.7 * lit,
@@ -78,7 +78,7 @@ export function buildLanded(context: BuildContext, values: ParameterValues): Col
     lit > 0
       ? [
           {
-            position: MAIN_LAMP.clone().add(v3(0, -0.2, 0.3)),
+            position: form.up(MAIN_LAMP).add(v3(0, -0.2, 0.3)),
             target: v3(WINDOW.x, 0.5, 3.6),
             halfAngle: 0.8,
             color: WARM,
@@ -86,16 +86,16 @@ export function buildLanded(context: BuildContext, values: ParameterValues): Col
             sizeMeters: 0.1,
           },
           {
-            position: lantern.clone(),
-            target: v3(NOSE.x - 0.2, 0.6, NOSE.z + 1.2),
+            position: form.porch(lantern),
+            target: form.porch(v3(NOSE.x - 0.2, 0.6, NOSE.z + 1.2)),
             halfAngle: 1.2,
             color: PORCH_LIGHT,
             intensity: 1.6 * lit,
             sizeMeters: 0.18,
           },
           {
-            position: form.bunkLamp,
-            target: v3(porthole.x, 1, 3.4),
+            position: form.up(form.bunkLamp),
+            target: form.up(v3(porthole.x, 1, 3.4)),
             halfAngle: 0.5,
             color: WARM,
             intensity: 1.4 * lit,
@@ -113,22 +113,23 @@ export function buildLanded(context: BuildContext, values: ParameterValues): Col
 export function describeLanded(values: ParameterValues): HomeDescription {
   const form = landedForm(values);
   const { shift } = form;
-  const moved = ({ x, y, z }: Vector3): Point => [x + shift, y, z];
-  const at = (x: number, z: number): Point => [x + shift, FLOOR, z];
+  const { lift } = form.build;
+  const moved = ({ x, y, z }: Vector3): Point => [x + shift, y + lift, z];
+  const at = (x: number, z: number, y = FLOOR): Point => moved(v3(x, y, z));
   return {
     lamps: [
       { at: moved(MAIN_LAMP), room: 0 },
-      { at: at(-2.4, -0.3).map((v, i) => (i === 1 ? 2.3 : v)) as unknown as Point, room: 0 },
-      { at: [0.3 + shift, 2.2, -0.6], room: 0 },
-      { at: [-2.3 + shift, 2.2, 0.8], room: 0 },
-      { at: [0.1 + shift, 2.1, 0.9], room: 0 },
+      { at: at(-2.4, -0.3, 2.3), room: 0 },
+      { at: at(0.3, -0.6, 2.2), room: 0 },
+      { at: at(-2.3, 0.8, 2.2), room: 0 },
+      { at: at(0.1, 0.9, 2.1), room: 0 },
       { at: moved(form.bunkLamp), room: 1 },
-      { at: [LOCK.x + shift, 2.6, 1.0], room: 2 },
-      { at: moved(form.lantern), room: 3 },
+      { at: at(LOCK.x + ASIDE, 1.0, 2.6), room: 2 },
+      { at: moved(form.lantern.add(v3(ASIDE, 0, 0))), room: 3 },
     ],
     windows: [
       {
-        center: [WINDOW.x + shift, WINDOW.y, WINDOW.z],
+        center: at(WINDOW.x, WINDOW.z, WINDOW.y),
         heading: 0,
         width: WINDOW.width,
         height: WINDOW.height,
@@ -138,7 +139,7 @@ export function describeLanded(values: ParameterValues): HomeDescription {
       ...(form.smallWindows >= 2
         ? [
             {
-              center: [form.left - TANK.dome + shift, TANK.y, 0] as Point,
+              center: at(form.left - TANK.dome, 0, TANK.y),
               heading: -Math.PI / 2,
               width: 0.68,
               height: 0.68,
@@ -148,15 +149,15 @@ export function describeLanded(values: ParameterValues): HomeDescription {
         : []),
     ],
     stands: [
-      { at: at(-2.22, 0.72), heading: 0.45, seated: false, task: 'plant' },
-      { at: at(TABLE.x - 0.12, TABLE.z - 0.66), heading: -0.05, seated: false, task: 'table' },
-      { at: at(-0.95, 0.86), heading: -0.1, seated: false, low: true },
+      { at: at(-2.22, 0.62), heading: 0.45, seated: false, task: 'plant' },
+      { at: at(TABLE.x + 0.02, TABLE.z - 0.66), heading: -0.05, seated: false, task: 'table' },
+      { at: at(-1.12, 0.86), heading: -0.1, seated: false, low: true },
       { at: at(STOOL[0], STOOL[1]), heading: 0.9, seated: true },
-      { at: at(-1.62, -0.7), heading: 0.2, seated: true },
-      { at: at(-2.15, -0.7), heading: 0.35, seated: true },
+      { at: at(-2.1, -0.7), heading: 0.35, seated: true },
+      { at: at(-1.05, -0.7), heading: 0.1, seated: true },
     ],
     rooms: { room: 0, snug: 1, lock: 2, porch: 3 },
     shining: { shade: 0, glow: 3 },
-    door: [LOCK.x + shift, 0, PORCH.front + 1.1],
+    door: form.wayUp.map((v, i) => (i === 0 ? v + shift : v)) as unknown as Point,
   };
 }

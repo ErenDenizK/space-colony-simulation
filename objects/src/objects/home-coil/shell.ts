@@ -1,4 +1,5 @@
 import type { BufferGeometry } from 'three';
+import { type Space, toSpace } from '../../kit/hard-space';
 import { type Form, middleAt, shareAt } from './form';
 import { MeshWriter, type Point3 } from './mesh-writer';
 import {
@@ -11,14 +12,28 @@ import {
   smooth,
 } from './plan-curve';
 import {
+  boundaryAt,
   facePoint,
+  type Frame,
+  halfOpenAt,
   isPresent,
+  leastRise,
   liftedHeight,
   type Opening,
   type PrintedWall,
+  returnPath,
   spaceColumns,
   writePrintedWall,
 } from './printed-wall';
+
+/** Half of a crate in the back wall of the landed, where bottles are changed from outside. */
+export const BOTTLE_BAY = { width: 1.9, height: 1.36, radius: 0.3 } as const;
+
+/** The low door that the neighbors use. */
+export const SIDE_DOOR = { width: 0.82, height: 1.36, radius: 0.4, floor: 0.14 } as const;
+
+const by3 = (weight: 0 | 1 | 2, light: number, usual: number, heavy: number): number =>
+  [light, usual, heavy][weight]!;
 
 /** Azimuth where the line has gone once around. */
 const LINE_START_DEGREES = 84;
@@ -94,10 +109,15 @@ export interface ShellPlan {
   benchWall: PrintedWall;
   windowOpening: Opening;
   doorOpening: Opening;
-  /** Small windows, each with half of its width. The first ones look forward. */
-  ports: { opening: Opening; width: number }[];
+  /** Space of the door: the middle of its leaf, x to the right, z out of the wall. */
+  doorSpace: Space;
+  backSpace: Space;
+  /** Small windows with their middle on the face of their frame. The first ones look forward. */
+  ports: { opening: Opening; width: number; height: number; space: Space }[];
   /** Second way in, at the back or at the end that the neighbors come to. */
   backOpening: Opening;
+  /** How far the line has climbed within its course when it comes to an opening. */
+  climbedAt: (opening: Opening) => number;
   /** Depth at which the glass of the large window stands. */
   glassZ: number;
 }
@@ -120,17 +140,27 @@ function archesOf(form: Form, ring: PlanCurve, keepOut: readonly [number, number
     }));
 }
 
-export function planShell(form: Form): ShellPlan {
-  const { isBorn, weight, window, door, crest, floor, lift } = form;
-  const { levels, grooves, tones } = readSessions(form);
-  const power = 2 / form.squareness;
+/** How far each frame reaches beyond its opening. */
+export const REACH = {
+  born: { window: 0.17, door: 0.15, back: 0.12, port: 0.1 },
+  landed: { window: 0.155, door: 0, back: 0, port: 0.122 },
+} as const;
+/** Slush freezes at a hand's distance from the lining. Air moves in the gap, or the wall melts. */
+const GAP_METERS = 0.1;
+
+export function planShell(planned: Form): ShellPlan {
+  const { isBorn, isIce, weight, door, crest, floor, lift } = planned;
+  const reach = isBorn ? REACH.born : REACH.landed;
+  const gap = isIce ? GAP_METERS : -0.01;
+  const { levels, grooves, tones } = readSessions(planned);
+  const power = 2 / planned.squareness;
   const bent = (value: number): number => Math.sign(value) * Math.abs(value) ** power;
   const ring = createPlanCurve(
     (t) => {
       const angle = (LINE_START_DEGREES / 180) * Math.PI + t * Math.PI * 2;
-      const x = bent(Math.sin(angle)) * form.halfLength;
+      const x = bent(Math.sin(angle)) * planned.halfLength;
       // The left end is narrower than the right, so the ring reads as wound, not as cast.
-      return { x, z: bent(Math.cos(angle)) * form.halfDepth * (isBorn ? 1 : 1 + x * 0.016) };
+      return { x, z: bent(Math.cos(angle)) * planned.halfDepth * (isBorn ? 1 : 1 + x * 0.016) };
     },
     { closed: true, outwardSign: 1 },
   );
@@ -144,40 +174,104 @@ export function planShell(form: Form): ShellPlan {
       0,
     );
 
-  const windowOpening: Opening = {
-    center: ring.nearest(window.x + 0.04, 3),
-    halfWidth: window.width / 2 + (isBorn ? 0.3 : 0.34),
-    sill: near(window.y - window.height / 2 - (isBorn ? 0.24 : 0.12)),
-    spring: near(window.y + window.height * (weight === 0 && isBorn ? 0.22 : 0.19)),
-    rise: window.height * (isBorn ? 0.42 : 0.36) + 0.33,
+  /** Set at the end, when the wall is known that the frames stand in. */
+  const spaces = new Map<Frame, Space>();
+  const frameOf = (
+    y: number,
+    size: { width: number; height: number; radius: number },
+    beyond: number,
+    more: Pick<Frame, 'deep' | 'splay' | 'turn' | 'isDoor'>,
+  ): Frame => {
+    const frame: Frame = {
+      place: (x, z) => spaces.get(frame)!(x, 0, z),
+      y,
+      halfWidth: size.width / 2 + beyond + gap,
+      halfHeight: size.height / 2 + beyond + gap,
+      radius: size.radius + beyond + gap,
+      ...more,
+      deep: isIce ? more.deep - 0.2 : more.deep,
+    };
+    return frame;
+  };
+  const openingOf = (
+    center: number,
+    frame: Frame,
+    options: Pick<Opening, 'sill' | 'spring' | 'bendHalfWidth' | 'fadeMeters' | 'hoodMeters'> & {
+      clear: number;
+    },
+  ): Opening => {
+    const { clear, ...rest } = options;
+    const opening = { ...rest, center, frame, rise: 0 };
+    return {
+      ...opening,
+      halfWidth: frame.halfWidth + frame.splay + frame.turn * 0.4,
+      rise: leastRise({ ...opening, halfWidth: 1 }, frame, rest.spring + climbed, clear),
+    };
+  };
+
+  // The frame stands on a course, so the window comes to the height that the print allows.
+  const windowAt = ring.nearest(planned.window.x + 0.04, 3);
+  const halfWindow = planned.window.height / 2 + reach.window + gap;
+  const wanted = planned.window.y - halfWindow;
+  const sillIndex = Math.max(
+    1,
+    levels.findLastIndex((level) => level + climbed < wanted + 0.06),
+  );
+  const sillLevel = levels[sillIndex]!;
+  const climb = isBorn ? ((levels[sillIndex + 1]! - sillLevel) * windowAt) / total : 0;
+  const window = { ...planned.window, y: sillLevel + climb + halfWindow - (isIce ? 0 : 0.02) };
+  const form: Form = { ...planned, window };
+
+  const windowFrame = frameOf(window.y, window, reach.window, {
+    deep: isBorn ? -0.05 : -0.1,
+    splay: isBorn ? by3(weight, 0.24, 0.24, 0.3) : 0.14,
+    turn: isBorn ? by3(weight, 0.17, 0.22, 0.26) : 0.14,
+  });
+  const windowOpening = openingOf(windowAt, windowFrame, {
+    sill: sillLevel,
+    spring: near(window.y + window.height * (weight === 0 && isBorn ? 0.12 : 0.19)),
     bendHalfWidth: isBorn && weight === 0 ? 2.8 : 2.7,
     fadeMeters: 2.5,
     hoodMeters: form.hood,
-  };
-  const doorOpening: Opening = {
-    center: ring.nearest(door.x, 3),
-    halfWidth: door.width / 2 + (isBorn ? 0.3 : 0.12),
+    clear: isBorn ? 0.015 : 0.03,
+  });
+  const doorRadius = isBorn ? door.width * 0.485 : 0.32;
+  const doorY = door.floor + door.height / 2;
+  const doorFrame = frameOf(doorY, { ...door, radius: doorRadius }, reach.door, {
+    deep: isBorn ? -0.05 : -0.42,
+    splay: isBorn ? 0.12 : 0.02,
+    turn: isBorn ? 0.2 : 0.13,
+    isDoor: true,
+  });
+  const doorOpening = openingOf(ring.nearest(door.x, 3), doorFrame, {
     sill: 0,
-    spring: near(door.floor + door.height * (isBorn ? 0.7 : 0.74)),
-    rise: isBorn ? door.height * 0.3 + 0.42 : 1.12,
+    spring: near(door.floor + door.height * (isBorn ? 0.66 : 0.74)),
     bendHalfWidth: isBorn ? door.width / 2 + 1.15 : 2.15,
     fadeMeters: 2.9,
-    hoodMeters: form.hood * 1.15,
-  };
+    // On the round flank of a light house the door already looks out from under the belly.
+    hoodMeters: form.hood * (isBorn && weight === 0 ? 0.6 : 1.15),
+    clear: isBorn ? 0.02 : 0.2,
+  });
   const portWidth = form.isFrigid ? 0.36 : 0.5;
-  const port = (x: number, z: number, width: number): { opening: Opening; width: number } => ({
-    width,
-    opening: {
-      center: ring.nearest(x, z),
-      halfWidth: width / 2 + 0.16,
-      sill: near(floor + 1.36 - 0.42),
-      spring: near(floor + 1.36 + 0.02),
-      rise: 0.26,
-      bendHalfWidth: width / 2 + 0.55,
+  const portY = floor + 1.36;
+  const port = (x: number, z: number, width: number, y = portY) => {
+    const height = Math.min(width, 0.5);
+    const frame = frameOf(y, { width, height, radius: height / 2 }, reach.port, {
+      // Behind a small pane the wall is thin, and the gap of an ice house must not reach the room.
+      deep: isIce ? 0.08 : -0.05,
+      splay: 0.07,
+      turn: 0.1,
+    });
+    const opening = openingOf(ring.nearest(x, z), frame, {
+      sill: near(y - frame.halfHeight - 0.02),
+      spring: near(y + 0.02),
+      bendHalfWidth: frame.halfWidth + 0.5,
       fadeMeters: 1.5,
       hoodMeters: 0.14 * (weight === 2 ? 0.2 : 1),
-    },
-  });
+      clear: 0.02,
+    });
+    return { width, height, opening };
+  };
   const front = form.halfDepth;
   const ports = [
     ...(form.windows >= 1
@@ -185,30 +279,42 @@ export function planShell(form: Form): ShellPlan {
       : []),
     ...(form.windows >= 2 ? [port(-form.halfLength, -front * 0.4, portWidth)] : []),
     port(-2.3, -front, portWidth * 1.7),
+    // Up where the bunk is, a second pane from the ship: a light world gives height for little.
+    ...(form.room.highPort ? [port(0.68, front, 0.5, floor + form.room.highPort)] : []),
   ];
+  const backFrame = frameOf(SIDE_DOOR.floor + SIDE_DOOR.height / 2, SIDE_DOOR, reach.back, {
+    // The hollow of the children lies close behind it.
+    deep: isIce ? 0.15 : -0.05,
+    splay: 0.08,
+    turn: 0.14,
+    isDoor: true,
+  });
+  // The bay of the landed for their bottles, lined with half a crate.
+  const bayFloor = near(0.36 + lift);
+  const bayFrame = frameOf(bayFloor + BOTTLE_BAY.height / 2, BOTTLE_BAY, 0, {
+    deep: -0.1,
+    splay: 0.06,
+    turn: 0.14,
+  });
   const backOpening: Opening = isBorn
-    ? {
-        // The door for neighbors is lower than the other: children use it most.
-        // It stands beside the small window at the back, and the hollow of the children comes after it.
-        center: ring.nearest(-2.3, -front) + (weight === 0 ? 1.35 : 1.7),
-        halfWidth: 0.62,
+    ? // The door for neighbors is lower than the other: children use it most.
+      // It stands beside the small window at the back, and the hollow of the children comes after it.
+      openingOf(ring.nearest(-2.3, -front) + (weight === 0 ? 1.4 : 1.75), backFrame, {
         sill: 0,
-        spring: near(1.25),
-        rise: 0.6,
+        spring: near(1.05),
         bendHalfWidth: 1.5,
         fadeMeters: 1.7,
         hoodMeters: form.hood * 0.5,
-      }
-    : {
-        center: ring.nearest(1.5, -3),
-        halfWidth: 0.95,
-        sill: near(0.36 + lift),
-        spring: near(1.33 + lift),
-        rise: 0.62,
-        bendHalfWidth: 1.7,
+        clear: 0.02,
+      })
+    : openingOf(ring.nearest(1.5, -3), bayFrame, {
+        sill: bayFloor,
+        spring: near(bayFrame.y + 0.24),
+        bendHalfWidth: 1.9,
         fadeMeters: 2,
         hoodMeters: 0.25,
-      };
+        clear: 0.02,
+      });
   // Two windows at the left end would meet the neighbors' door.
   const free = isBorn ? ports.filter((_, i) => !(i === 1 && form.windows >= 2)) : ports;
   const large = [windowOpening, doorOpening, backOpening, ...free.map(({ opening }) => opening)];
@@ -294,6 +400,7 @@ export function planShell(form: Form): ShellPlan {
       y < lift + 0.2 ||
       large.some(
         (opening) =>
+          !opening.frame &&
           y > opening.sill - 0.2 &&
           y < opening.spring + 0.3 &&
           Math.abs(s - opening.center) < opening.halfWidth + 0.45,
@@ -329,6 +436,23 @@ export function planShell(form: Form): ShellPlan {
     benchWall.glow = () => 0.06;
   }
   const face = facePoint(wall, windowOpening.center, window.y - 0.2);
+  const glassZ = face[2] - form.recess;
+  // The flange of the ship's window lies in front of its pane, the ring of clay on it.
+  const frameZ = glassZ + (isBorn ? 0.03 : 0.2);
+  spaces.set(windowFrame, toSpace({ position: [window.x, window.y, frameZ] }));
+  /** Space of an opening, that deep in the wall. */
+  const spaceIn = (opening: Opening, y: number, inwardMeters: number): Space => {
+    const { nx, nz } = ring.at(opening.center);
+    const low = Math.min(y, opening.spring - 0.25);
+    const [x, , z] = facePoint(wall, opening.center, low, inwardMeters);
+    const space = toSpace({ position: [x, y, z], facing: [nx, 0, nz] });
+    if (opening.frame) spaces.set(opening.frame, space);
+    return space;
+  };
+  const doorSpace = spaceIn(doorOpening, doorY, isBorn ? form.recess * 0.92 : 0.42);
+  const backSpace = isBorn
+    ? spaceIn(backOpening, backFrame.y, form.recess * 0.62)
+    : spaceIn(backOpening, bayFrame.y, 0.2);
   return {
     form,
     ring,
@@ -339,9 +463,18 @@ export function planShell(form: Form): ShellPlan {
     benchWall,
     windowOpening,
     doorOpening,
-    ports: free,
+    doorSpace,
+    backSpace,
+    ports: free.map((one) => ({
+      ...one,
+      space: spaceIn(one.opening, one.opening.frame!.y, isBorn ? form.recess * 0.6 : 0.3),
+    })),
     backOpening,
-    glassZ: face[2] - form.recess,
+    climbedAt: ({ center, spring }) => {
+      const index = levels.indexOf(spring);
+      return index < 0 ? 0 : boundaryAt(wall, index, center) - spring;
+    },
+    glassZ,
   };
 }
 
@@ -527,17 +660,39 @@ export function grooveLines(plan: ShellPlan): Point3[][] {
     if (level < 0.7 || level > form.crest[1] - 0.5) return;
     if (wall.grooves[index] !== GROOVE_BETWEEN_SESSIONS_METERS) return;
     let run: Point3[] = [];
+    let last = 0;
+    /** Into an opening, the rope follows its groove back to the frame and is tied there. */
+    const openingAt = (s: number, side: number, more: number): Opening | undefined =>
+      wall.openings.find(({ center, frame }, i) => {
+        if (!frame || Math.sign(s - center) !== side) return false;
+        const half = halfOpenAt(wall, wall.openings[i]!, index, side as 1 | -1);
+        return isPassed(wall.openings[i]!, level) && Math.abs(s - center) < half + more;
+      });
+    const isPassed = ({ sill, spring }: Opening, y: number): boolean => y >= sill && y < spring;
+    const tail = (s: number, side: 1 | -1): Point3[] => {
+      const opening = openingAt(s, side, 0.7);
+      if (!opening) return [];
+      const way = returnPath(wall, opening, index, side);
+      return way.map(({ at, y }, i): Point3 => {
+        const [a, b] = [way[Math.max(0, i - 1)]!.at, way[Math.min(way.length - 1, i + 1)]!.at];
+        const long = Math.hypot(b.x - a.x, b.z - a.z) || 1;
+        // As deep in its groove as on the face.
+        const deep = (0.03 * side) / long;
+        return [at.x - (b.z - a.z) * deep, y, at.z + (b.x - a.x) * deep];
+      });
+    };
     const flush = (): void => {
-      if (run.length > 14) lines.push(run);
+      if (run.length > 14) lines.push([...run, ...tail(last, -1)]);
       run = [];
     };
     const { lengthMeters } = wall.line;
     const stops = [...wall.columns.filter((_, i) => i % 2 === 0), lengthMeters - 0.001];
     for (const s of stops) {
       if (!isPresent(wall, index - 1, s) || !isPresent(wall, index, s)) flush();
-      else {
-        const y = mix(level, wall.levels[index + 1] ?? level, s / lengthMeters);
-        run.push(facePoint(wall, s, y, 0.03));
+      else if (!openingAt(s, 1, 0.3) && !openingAt(s, -1, 0.3)) {
+        if (run.length === 0) run.push(...tail(s, 1).reverse());
+        run.push(facePoint(wall, s, boundaryAt(wall, index, s), 0.03));
+        last = s;
       }
     }
     flush();

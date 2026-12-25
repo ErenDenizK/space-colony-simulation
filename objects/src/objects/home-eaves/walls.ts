@@ -2,6 +2,7 @@ import { type Color, Vector3 } from 'three';
 import { blend, PALETTE, shade } from '../../kit/palette';
 import { gridSurface, lerp, profileRing, rod, softBox, turned } from '../../kit/shapes';
 import { byWeight, type Form, type House } from './form';
+import { layIce } from './ice';
 import type { LitParts } from './lit';
 import {
   cane,
@@ -61,63 +62,11 @@ interface Course {
 }
 
 /** One layer of whatever the walls are made of, along x or along z. */
-function layCourse(house: House, lit: Lit, course: Course): void {
-  const { form, random } = house;
-  const { wishes, window } = form;
-  const { index, y0, y1, from, to, across, depth, axis } = course;
-  const long = to - from;
-  const high = y1 - y0;
-  if (long < 0.05 || high < 0.03) return;
-  const joint = wishes.isIce ? 0.006 : 0.002;
-  const put = (a: number, b: number, thick: number, radius: number, segments: number) => {
-    const middle = (a + b) / 2;
-    return axis === 'x'
-      ? softBox(
-          [b - a, high - joint, thick],
-          [middle, (y0 + y1) / 2, across],
-          radius,
-          [0, 0, 0],
-          segments,
-        )
-      : softBox(
-          [thick, high - joint, b - a],
-          [across, (y0 + y1) / 2, middle],
-          radius,
-          [0, 0, 0],
-          segments,
-        );
-  };
-  if (wishes.isIce) {
-    const count = Math.max(1, Math.round(long / 0.66));
-    const shift = index % 2 ? 0.5 : 0;
-    for (let i = -1; i < count; i += 1) {
-      const a = Math.max(from, lerp(from, to, (i + shift) / count));
-      const b = Math.min(to, lerp(from, to, (i + 1 + shift) / count));
-      if (b - a < 0.08) continue;
-      const own = 0.72 + random() * 0.4;
-      lit.ice.add(
-        put(a + 0.004, b - 0.004, depth, 0.035, 2),
-        vary(blend(ICE, ICE_DEEP, random() * 0.7), 0.05, random),
-        (p) => {
-          // Lamps of the room stand behind the middle; the gap behind the lining carries their light up.
-          const near =
-            axis === 'x'
-              ? Math.exp(-(((p.x - window.x + 0.4) / 3.0) ** 2))
-              : 0.35 * Math.exp(-(((p.z + 0.3) / 1.6) ** 2));
-          const inBlock = Math.exp(
-            -((((axis === 'x' ? p.x : p.z) - (a + b) / 2) / (b - a)) ** 2) * 2.2,
-          );
-          return 0.72 * near * own * inBlock * (0.75 + 0.35 * ((p.y - form.floor) / 2.4));
-        },
-      );
-    }
-    return;
-  }
-  if (wishes.isFrigid) {
-    layFur(house, course);
-    return;
-  }
-  layEarth(house, course);
+function layCourse(house: House, course: Course): void {
+  const { y0, y1, from, to } = course;
+  if (to - from < 0.05 || y1 - y0 < 0.03) return;
+  if (house.form.wishes.isFrigid) layFur(house, course);
+  else layEarth(house, course);
 }
 
 /** Rammed soil: each layer follows the one below, never quite level, and has the color of its pit. */
@@ -202,21 +151,21 @@ function layFur({ parts, random }: House, course: Course): void {
   }
 }
 
-/** Heights of the layers. Whoever lays blocks cuts them so that a joint meets each window. */
+/** Heights of the layers. A joint meets the foot and the head of each window. */
 function coursesBetween(
   { wishes }: Form,
   low: number,
   high: number,
   holes: readonly Hole[] = [],
 ): [number, number][] {
-  const step = wishes.isIce ? 0.36 : wishes.isFrigid ? 0.3 : 0.17;
+  const step = wishes.isFrigid ? 0.3 : 0.17;
   const marks = holes
     .flatMap(({ y0, y1 }) => [y0, y1])
     .sort((a, b) => a - b)
     .filter((mark, i, all) => i === 0 || mark - all[i - 1]! > 0.05);
   const edges = ticks(low, high, step, marks);
-  // Rammed layers differ a little; blocks and skirts of reed do not.
-  const bend = wishes.isIce || wishes.isFrigid ? 0 : 0.055;
+  // Rammed layers differ a little; skirts of reed do not.
+  const bend = wishes.isFrigid ? 0 : 0.055;
   const bent = edges.map((y, i) =>
     marks.includes(y) || i === 0 || i === edges.length - 1 ? y : y + bend * Math.sin(i * 2.7),
   );
@@ -240,15 +189,16 @@ function addFrontWall(house: House, lit: Lit): void {
     y0: floor,
     y1: floor + door.height,
   };
-  // Ice stands clear of the warm lining, so its outer face stays frozen.
-  const depth = wishes.isIce ? Math.min(0.24, wallDepth * 0.6) : wallDepth - 0.05;
-  for (const [index, [y0, y1]] of coursesBetween(form, floor - 0.04, solidTop, holes).entries())
+  const depth = wallDepth - 0.05;
+  if (wishes.isIce) addIceFront(house, lit, { solidTop, under, doorHole, face });
+  const courses = wishes.isIce ? [] : coursesBetween(form, floor - 0.04, solidTop, holes);
+  for (const [index, [y0, y1]] of courses.entries())
     for (const [a, b] of freeSpans(left, right, y0, y1, [...holes, doorHole])) {
       // Under a bowed roof the ends of the upper layers are shorter.
       let [from, to] = [a, b];
       while (from < to && under(from) < y1) from += 0.08;
       while (to > from && under(to) < y1) to -= 0.08;
-      layCourse(house, lit, {
+      layCourse(house, {
         index,
         y0,
         y1,
@@ -260,38 +210,39 @@ function addFrontWall(house: House, lit: Lit): void {
         out: 1,
       });
     }
-  // Behind the courses lies the core of the wall, so that no joint is a gap.
-  const core = wishes.isIce ? ICE_DEEP : wishes.isFrigid ? shade(REED, 0.6) : shade(EARTH[2], 0.8);
-  parts.add(
-    'hard',
-    sheet(
-      ticks(
-        left + 0.05,
-        right - 0.05,
-        0.4,
-        openings.flatMap((o) => [holeOf(o).x0, holeOf(o).x1]),
-      ),
-      ticks(
-        0,
-        1,
-        0.1,
-        openings.flatMap((o) =>
-          [holeOf(o).y0, holeOf(o).y1].map((y) => (y - floor) / (solidTop - floor)),
-        ),
-      ),
-      openings.map((o) => {
-        const { x0, x1, y0, y1 } = holeOf(o);
-        return {
-          x0,
-          x1,
-          y0: (y0 - floor) / (solidTop - floor),
-          y1: (y1 - floor) / (solidTop - floor),
-        };
-      }),
-      (x, v) => at(x, Math.min(floor + v * (solidTop - floor), under(x) + 0.04), wallZ - 0.09),
+  // Behind the courses lies the core of the wall, so that no joint is a gap. Behind ice it is the
+  // lining: oiled cloth on canes, and the light that it lets out goes on through the blocks.
+  const core = wishes.isFrigid ? shade(REED, 0.6) : shade(EARTH[2], 0.8);
+  const coreZ = wishes.isIce ? wallZ - LINING_GAP : wallZ - 0.09;
+  const coreSheet = sheet(
+    ticks(
+      left + 0.05,
+      right - 0.05,
+      0.4,
+      openings.flatMap((o) => [holeOf(o).x0, holeOf(o).x1]),
     ),
-    core,
+    ticks(
+      0,
+      1,
+      0.1,
+      openings.flatMap((o) =>
+        [holeOf(o).y0, holeOf(o).y1].map((y) => (y - floor) / (solidTop - floor)),
+      ),
+    ),
+    openings.map((o) => {
+      const { x0, x1, y0, y1 } = holeOf(o);
+      return {
+        x0,
+        x1,
+        y0: (y0 - floor) / (solidTop - floor),
+        y1: (y1 - floor) / (solidTop - floor),
+      };
+    }),
+    (x, v) => at(x, Math.min(floor + v * (solidTop - floor), under(x) + 0.04), coreZ),
   );
+  if (wishes.isIce)
+    lit.screens.add(coreSheet, shade(PLASTER, 0.8), (p) => 0.34 * lampsBehind(form)(p.x, p.y));
+  else parts.add('hard', coreSheet, core);
   const lintelPaint = wishes.weight === 2 ? FIRED : shade(CANE, 0.88);
   const lining = blend(PLASTER, PALETTE.wood, 0.25);
   for (const [i, o] of openings.entries())
@@ -303,7 +254,8 @@ function addFrontWall(house: House, lit: Lit): void {
       paint: OILED,
       lining,
       inner: i ? 0.06 : 0.1,
-      steps: i ? 4 : 6,
+      steps: 8,
+      ...(wishes.isIce && { back: LINING_GAP }),
     });
   // The sill is one plank or slab, deep enough for a cup from either side.
   const sill = (o: typeof window): void => {
@@ -381,6 +333,54 @@ function addFrontWall(house: House, lit: Lit): void {
   }
 }
 
+/** Clear width between the lining of a house of ice and the outer line of its wall. */
+const LINING_GAP = 0.21;
+
+/** Lamps of the room stand behind the middle, and the gap carries their light to both sides. */
+const lampsBehind =
+  ({ window, floor }: Form) =>
+  (x: number, y: number): number =>
+    (0.16 + 0.62 * Math.exp(-(((x - window.x + 0.2) / 2.0) ** 2))) *
+    (0.72 + 0.28 * Math.min(1, Math.max(0, (y - floor) / 1.6)));
+
+/**
+ * Warm rooms melt their own walls. So the ice stands a hand's breadth in front of the lining, held off
+ * by canes, and stops short of every window: there one sees the gap, and how thin the blocks are.
+ */
+function addIceFront(
+  { parts, form, random }: House,
+  lit: Lit,
+  {
+    solidTop,
+    under,
+    doorHole,
+    face,
+  }: { solidTop: number; under: (x: number) => number; doorHole: Hole; face: number },
+): void {
+  const { floor, wallZ, left, right, window, others } = form;
+  const holes = [window, ...others].map((o) => holeOf(o, face + 0.15));
+  const posts = ticks(left + 0.3, right - 0.3, 0.62).filter((x) =>
+    [window, ...others].every((o) => Math.abs(x - o.x) > o.width / 2 + face + 0.05),
+  );
+  layIce(
+    lit.ice,
+    { axis: 'x', out: 1, face: wallZ + 0.09, posts, light: lampsBehind(form) },
+    { from: left - 0.02, to: right + 0.02, low: floor - 0.04, high: solidTop },
+    { holes: [...holes, doorHole], topAt: (x) => under(x) + 0.03, random },
+  );
+  for (const x of posts)
+    parts.add(
+      'hard',
+      rod(
+        at(x, floor, wallZ - LINING_GAP + 0.05),
+        at(x, Math.min(solidTop, under(x)), wallZ - LINING_GAP + 0.05),
+        0.034,
+        8,
+      ),
+      shade(CANE, 0.9),
+    );
+}
+
 /** The two ends: thick, blind walls that rise with the roof and hold it against the wind. */
 function addEndWall(house: House, lit: Lit, side: -1 | 1): void {
   const { form, parts } = house;
@@ -391,7 +391,7 @@ function addEndWall(house: House, lit: Lit, side: -1 | 1): void {
   const under = (z: number): number => roof.heightAt(x, z, -thick - 0.02);
   const crest = Math.max(...ticks(-1.5, wallZ, 0.25).map(under));
   // The core follows the roof itself, so that no light shows over the steps of the layers.
-  const face = x + side * (depth / 2 - 0.1);
+  const face = x + side * (depth / 2 - (wishes.isIce ? 0.24 : 0.1));
   const zs = ticks(roof.depthAt(x, low + 0.1, -thick - 0.02) + 0.05, wallZ - 0.06, 0.3);
   parts.add(
     'hard',
@@ -399,8 +399,24 @@ function addEndWall(house: House, lit: Lit, side: -1 | 1): void {
       [0, 0.5, 1].map((v) => zs.map((z) => at(face, lerp(low, under(z) + 0.05, v), z))),
       { flip: side > 0 },
     ),
-    wishes.isIce ? ICE_DEEP : wishes.isFrigid ? shade(REED, 0.6) : shade(EARTH[2], 0.86),
+    wishes.isIce ? PLASTER : wishes.isFrigid ? shade(REED, 0.6) : shade(EARTH[2], 0.86),
   );
+  if (wishes.isIce) {
+    const back = zs[0]! - 0.04;
+    layIce(
+      lit.ice,
+      {
+        axis: 'z',
+        out: side,
+        face: x + side * (depth / 2 + 0.06),
+        posts: ticks(back, wallZ, 0.66).slice(1, -1),
+        light: (z, y) => 0.4 * Math.exp(-(((z + 0.2) / 1.7) ** 2)) * (y < floor ? 0.25 : 1),
+      },
+      { from: back, to: wallZ - 0.06, low, high: crest },
+      { topAt: (z) => under(z) + 0.03, random: house.random },
+    );
+    return;
+  }
   for (const [index, [y0, y1]] of coursesBetween(form, low, crest).entries()) {
     let front = wallZ - 0.02;
     while (front > -1.5 && under(front) < y1 - 0.02) front -= 0.06;
@@ -416,7 +432,7 @@ function addEndWall(house: House, lit: Lit, side: -1 | 1): void {
         ),
         shade(REED, 0.6),
       );
-    layCourse(house, lit, {
+    layCourse(house, {
       index: index + 2,
       y0,
       y1,
@@ -437,7 +453,6 @@ function addHallFloor(house: House, lit: Lit): void {
   const [from, to] = [left - 0.3, right + 0.55];
   const middle = (from + to) / 2;
   const isFrigid = wishes.isFrigid;
-  const solid = wishes.isIce ? ICE : EARTH[1];
   if (isFrigid) {
     // Boards on beams on feet: below them the wind keeps the frozen ground frozen.
     parts.add(
@@ -488,6 +503,31 @@ function addHallFloor(house: House, lit: Lit): void {
             shade(CANE, 0.7),
           );
       }
+  } else if (footing !== 'deck' && wishes.isIce) {
+    parts.add(
+      'hard',
+      softBox(
+        [to - from - 0.2, floor, hallZ - wallZ + 0.4],
+        [middle, floor / 2 - 0.08, (hallZ + wallZ - 0.5) / 2],
+        0.02,
+      ),
+      ICE_DEEP,
+    );
+    const light = (): number => 0.05;
+    const area = { low: -0.1, high: floor - 0.055 };
+    layIce(
+      lit.ice,
+      { axis: 'x', out: 1, face: hallZ + 0.06, light },
+      { ...area, from, to },
+      { random },
+    );
+    for (const side of [-1, 1] as const)
+      layIce(
+        lit.ice,
+        { axis: 'z', out: side, face: side < 0 ? from - 0.02 : to + 0.02, light },
+        { ...area, from: wallZ - 0.4, to: hallZ - 0.09 },
+        { random },
+      );
   } else if (footing !== 'deck') {
     const layers = Math.max(2, Math.round(floor / 0.14));
     for (let i = 0; i < layers; i += 1) {
@@ -505,7 +545,7 @@ function addHallFloor(house: House, lit: Lit): void {
           [0, 0, 0],
           2,
         ),
-        vary(wishes.isIce ? solid : EARTH[(i + 1) % 4]!, 0.04, random),
+        vary(EARTH[(i + 1) % 4]!, 0.04, random),
       );
     }
   }
@@ -973,7 +1013,10 @@ function addHallThings(house: House, lit: Lit): void {
   const last = others.at(-1);
   if (last && !wishes.isFrigid) slidingScreen(house, lit, last.x + last.width * 0.62, last);
   // Low table for a game with stones, stools around it, at the open end.
-  const [tx, tz] = [Math.min(right - 0.75, 3.35), Math.min(hallZ - 0.75, wallZ + 1.75)];
+  const [tx, tz] = [
+    Math.min(right - 0.75, wishes.weight === 2 ? 2.95 : 3.35),
+    Math.min(hallZ - 0.75, wallZ + 1.75),
+  ];
   const table = wishes.weight === 2 ? 0.5 : 0.56;
   parts.add(
     'hard',

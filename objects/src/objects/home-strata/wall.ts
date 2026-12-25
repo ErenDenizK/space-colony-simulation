@@ -29,6 +29,8 @@ export interface WallShape {
   bulge?: (s: number, y: number) => number;
   /** How far the flat top runs back behind the shoulder. */
   top?: number;
+  /** Places along the wall that need a line of corners, such as the edges of a pier. */
+  uprights?: readonly number[];
 }
 
 const STEP = 0.02;
@@ -183,6 +185,10 @@ export interface Course {
   glow?: (s: number, y: number, piece: number) => number;
   /** How far this course stands out. */
   proud?: number;
+  /** Depth of the joints below and above it, as a share of the usual one. */
+  seam?: readonly [low: number, high: number];
+  /** From 0 to 1, how far warmth has closed the joints and rounded them away. */
+  melt?: (s: number, y: number) => number;
 }
 
 export interface Bond {
@@ -191,6 +197,8 @@ export interface Bond {
   bevel: number;
   /** Distance between corners along the wall. */
   pitch: number;
+  /** Brightness of the joints beside the faces: below 1 in soil, above 1 where snow fills them. */
+  tone: number;
 }
 
 /**
@@ -204,8 +212,8 @@ export function layCourses(
   bond: Bond,
 ): BufferGeometry {
   const { from, to } = wall.shape;
-  const { joint, bevel, pitch } = bond;
-  const lines: number[] = [];
+  const { joint, bevel, pitch, tone } = bond;
+  const lines: number[] = [...(wall.shape.uprights ?? [])];
   const count = Math.ceil((to - from) / pitch);
   for (let i = 0; i <= count; i += 1) lines.push(from + ((to - from) * i) / count);
   for (const { s, a, power } of holes) {
@@ -221,7 +229,7 @@ export function layCourses(
   const glows: number[] = [];
   const indices: number[] = [];
   courses.forEach((course) => {
-    const { joints = [], proud = 0 } = course;
+    const { joints = [], proud = 0, seam = [1, 1], melt } = course;
     const ends = [from, ...joints.filter((s) => s > from + 0.1 && s < to - 0.1), to];
     ends.slice(0, -1).forEach((start, piece) => {
       const end = ends[piece + 1]!;
@@ -299,14 +307,22 @@ export function layCourses(
               const isCut = Math.abs(q - row.q) > 1e-6;
               const isLow = isEnd || (row.edge === 1 && !isCut);
               const normal = wall.normal(s, q);
-              const place = wall.point(s, q).addScaledVector(normal, isLow ? -joint : proud);
-              if (isEnd) normal.addScaledVector(wall.station(s).right, s === start ? -0.6 : 0.6);
-              if (row.edge && !isCut) normal.addScaledVector(new Vector3(0, 1, 0), row.up * 0.6);
+              const flat = wall.point(s, q);
+              const open = 1 - (melt?.(s, flat.y) ?? 0);
+              const depth = joint * open * (isEnd ? 1 : row.up < 0 ? seam[0] : seam[1]);
+              const place = flat.addScaledVector(normal, isLow ? -depth : proud * open);
+              if (isEnd)
+                normal.addScaledVector(wall.station(s).right, (s === start ? -0.6 : 0.6) * open);
+              if (row.edge && !isCut)
+                normal.addScaledVector(
+                  new Vector3(0, 1, 0),
+                  row.up * 0.6 * open * Math.min(1, depth / joint),
+                );
               normal.normalize();
               positions.push(...place.toArray());
               normals.push(...normal.toArray());
               const paint = course.color(s, place.y, piece);
-              const dim = isLow && joint > 0.004 ? 0.8 : 1;
+              const dim = isLow ? lerp(1, tone, Math.min(1.3, depth / joint)) : 1;
               colors.push(paint.r * dim, paint.g * dim, paint.b * dim);
               glows.push(course.glow?.(s, place.y, piece) ?? 0, 0.5);
               if (i === 1 || r + 1 === total) return;

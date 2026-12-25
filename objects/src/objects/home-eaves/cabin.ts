@@ -13,7 +13,9 @@ import {
 } from '../../kit/hard-parts';
 import { blend, PALETTE, shade } from '../../kit/palette';
 import { clamp01, gridSurface, lerp, place, rod, rope, softBox, turned } from '../../kit/shapes';
+import { addCasings, addIceCoat, addQuiltStraps, quiltTone } from './coat';
 import { byWeight, type Form, type House } from './form';
+import type { LitParts } from './lit';
 import { cane, type Hole, holeOf, ticks } from './shapes';
 import { at } from './things';
 import { stone, waterJar } from './things-outside';
@@ -26,9 +28,11 @@ const CORNER = 0.5;
 export const CRATE = { width: 1.72, height: 2.42, depth: 2.6 };
 
 /** The pressure cabin of the ship in its padded coat, the crate that was its lock, and a veranda. */
-export function addCabin(house: House): void {
+export function addCabin(house: House, ice: LitParts): void {
   addBody(house);
   addWindows(house);
+  addCasings(house);
+  addIceCoat(house, ice);
   addLock(house);
   addFeet(house);
   addVeranda(house);
@@ -42,12 +46,17 @@ const puff = (toSeam: number, half: number): number =>
 const nearest = (value: number, seams: readonly number[]): number =>
   Math.min(...seams.map((seam) => Math.abs(seam - value)));
 
-function addBody({ parts, form }: House): void {
+function addBody(house: House): void {
+  const { parts, form } = house;
   const { floor, wallZ, left, right, window, others, wishes } = form;
   const [bottom, top] = [floor - BELLY, floor + HIGH];
   const back = -2.35;
   const holes: Hole[] = [window, ...others].map((o) => holeOf(o, 0.03));
-  const seams = [left, -1.42, 1.42, ...(right > 4.2 ? [3.0] : [2.98]), right];
+  const hoops = [-1.42, 1.42, ...(right > 4.2 ? [3.0] : [2.98])];
+  // Quilts are narrower than the pads of the ship.
+  const seams = wishes.isFrigid
+    ? [left, -2.3, -1.42, -0.7, 0, 0.7, 1.42, 2.2, 2.98, right]
+    : [left, ...hoops, right];
   const levels = [bottom, floor + 0.44, floor + 2.27, top];
   const xs = ticks(
     left,
@@ -86,7 +95,7 @@ function addBody({ parts, form }: House): void {
   corner(back + CORNER, bottom + CORNER, Math.PI);
 
   // Pads are fuller where the cold asks for more filling.
-  const full = wishes.isFrigid ? 0.125 : 0.085;
+  const full = wishes.isFrigid ? 0.17 : 0.085;
   const end = 0.42;
   const lay = (x: number, p: (typeof section)[number]): Vector3 => {
     const toEnd = Math.min(x - left, right - x);
@@ -99,7 +108,9 @@ function addBody({ parts, form }: House): void {
         return p.nz > 0.05 ? clamp01((Math.hypot(dx, dy) - 0.21) / 0.26) : 1;
       }),
     );
-    const out = full * puff(nearest(x, seams), 0.5) * puff(p.seam, 0.3) * flat - inset;
+    const out =
+      full * puff(nearest(x, seams), wishes.isFrigid ? 0.36 : 0.5) * puff(p.seam, 0.3) * flat -
+      inset;
     return at(x, p.y + p.ny * out, p.z + p.nz * out);
   };
   const isCut = (r: number, c: number): boolean => {
@@ -115,7 +126,7 @@ function addBody({ parts, form }: House): void {
       loop.map((p) => xs.map((x) => lay(x, p))),
       { keep: (r, c) => !isCut(r, c) },
     ),
-    SAGE,
+    wishes.isFrigid ? (p) => quiltTone(p.x, p.y, form) : SAGE,
   );
   for (const [x, flip] of [
     [left, true],
@@ -132,8 +143,12 @@ function addBody({ parts, form }: House): void {
     );
     parts.add('hard', gridSurface(rings, { closed: true, flip: !flip }), SAGE);
   }
+  if (wishes.isFrigid) {
+    addQuiltStraps(house, hoops, section);
+    return;
+  }
   // Hoops of the ship hold the coat, and every one ends in a foot below.
-  for (const x of seams.slice(1, -1))
+  for (const x of hoops)
     parts.add(
       'hard',
       rope(
@@ -162,7 +177,6 @@ function addWindows({ parts, form }: House): void {
     height,
     radius,
     innerReach: 0.13,
-    mullions: [0.62],
     sill: true,
     boltPitch: 0.27,
     detail: 0.7,
@@ -309,7 +323,8 @@ function addVeranda(house: House): void {
   const from = door.x - CRATE.width / 2 - 0.18;
   const to = right + 0.35;
   const count = Math.round((to - from) / 0.165);
-  const deckBack = (x: number): number => (x < form.left + 0.05 ? door.z + 0.04 : wallZ + 0.1);
+  const deckBack = (x: number): number =>
+    x < form.left + 0.05 ? door.z + 0.04 : wallZ + Math.max(0.1, wishes.isFrigid ? 0 : form.coat);
   for (let i = 0; i < count; i += 1) {
     const x = lerp(from, to, (i + 0.5) / count);
     const back = deckBack(x);
@@ -384,7 +399,9 @@ function addVeranda(house: House): void {
 /** Signs of people: a bench with boots, a broom, bottles, a hose, stones from walks. */
 function addHabits(house: House): void {
   const { parts, form, random } = house;
-  const { floor, right, wallZ, window, wishes } = form;
+  const { floor, right, window, wishes, coat } = form;
+  // What stands against the wall stands against the outermost skin.
+  const wallZ = form.wallZ + coat;
   const benchX = Math.min(right - 0.85, 2.75);
   const seat = floor + (wishes.weight === 2 ? 0.42 : 0.45);
   parts.add('hard', softBox([1.45, 0.045, 0.36], [benchX, seat, wallZ + 0.42], 0.014), BIRCH);
@@ -420,12 +437,12 @@ function addHabits(house: House): void {
   // Broom.
   parts.add(
     'hard',
-    rod(at(1.5, floor + 0.05, wallZ + 0.38), at(1.44, floor + 1.4, wallZ + 0.13), 0.013, 7),
+    rod(at(-2.42, floor + 0.05, wallZ + 0.38), at(-2.48, floor + 1.4, wallZ + 0.11), 0.013, 7),
     PALETTE.wood,
   );
   parts.add(
     'hard',
-    softBox([0.24, 0.2, 0.07], [1.51, floor + 0.12, wallZ + 0.36], 0.02, [-0.16, 0, 0.03]),
+    softBox([0.24, 0.2, 0.07], [-2.41, floor + 0.12, wallZ + 0.36], 0.02, [-0.16, 0, 0.03]),
     PALETTE.accent,
   );
   // Stones on the sill, one from every walk.
@@ -435,14 +452,17 @@ function addHabits(house: House): void {
       at(
         window.x - 0.72 + i * 0.19 + random() * 0.05,
         window.y - window.height / 2 - 0.005,
-        wallZ + 0.17,
+        form.wallZ + 0.17,
       ),
       0.022 + random() * 0.018,
     );
   // Air for the lock, at the end of the cabin.
   for (const [i, dz] of [0.75, 0.3].entries())
     bottle(parts, {
-      at: { position: [right + 0.3, floor * 0.1, dz + 0.1], facing: [1, 0, 0] },
+      at: {
+        position: [right + (coat ? 0.66 : 0.3), Math.min(0.12, floor * 0.1), dz + 0.1],
+        facing: [1, 0, 0],
+      },
       groups: allIn('hard'),
       height: 1.35,
       radius: 0.17,
@@ -491,6 +511,7 @@ function addHabits(house: House): void {
     PALETTE.linen,
   );
   // A gutter: at home rain was sweet water.
+  if (wishes.isIce || wishes.isFrigid) return;
   if (wishes.weight !== 0) {
     const reach = form.roof.reach - 0.02;
     const path = ticks(-reach, reach, 0.6).map((x) =>

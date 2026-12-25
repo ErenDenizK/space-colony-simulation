@@ -14,23 +14,30 @@ import {
 } from '../../kit/shapes';
 import {
   book,
-  bowl,
+  climber,
   Corner,
   cushion,
   drape,
   fruit,
   jar,
   mug,
-  openBook,
-  plant,
-  pot,
   slab,
   stool,
   tableTop,
-  trailing,
   v3,
 } from './furnish';
-import { FLOOR, type LandedForm, MAIN_LAMP, PARTITION, TABLE, TANK, WINDOW } from './landed-form';
+import {
+  FLOOR,
+  type LandedForm,
+  LOCK,
+  MAIN_LAMP,
+  PARTITION,
+  TABLE,
+  TANK,
+  WINDOW,
+} from './landed-form';
+import { addGauge, addSewing, CHUTE } from './landed-sewing';
+import { ShiftedBin } from './shifted-bin';
 import { onTank } from './landed-hull';
 
 const WOOD = blend(PALETTE.wood, PALETTE.linen, 0.16);
@@ -140,12 +147,18 @@ function addLining(parts: PartBin, form: LandedForm, group: 'room' | 'snug'): vo
 }
 
 /** A bed-sofa fitted to the curve of the far wall. */
-function addSofa(room: Corner): void {
+function addSofa(room: Corner, form: LandedForm): void {
   const [x0, x1] = [-2.6, 0.0];
+  const isLight = form.weight === 0;
   const seat = FLOOR + 0.36;
   const middle = (x0 + x1) / 2;
-  room.add(softBox([x1 - x0, 0.28, 0.62], [middle, FLOOR + 0.14, -0.9], 0.014), WOOD);
-  for (let i = 0; i < 3; i += 1) {
+  if (isLight) {
+    // Boards on pins are enough to carry somebody here, and the space below holds what may drift.
+    room.add(softBox([x1 - x0, 0.03, 0.62], [middle, FLOOR + 0.265, -0.9], 0.009), WOOD);
+    for (const x of [x0 + 0.06, middle, x1 - 0.06])
+      room.add(rod(v3(x, FLOOR, -0.64), v3(x, FLOOR + 0.26, -0.62), 0.014, 8), WOOD_DARK);
+  } else room.add(softBox([x1 - x0, 0.28, 0.62], [middle, FLOOR + 0.14, -0.9], 0.014), WOOD);
+  for (let i = 0; i < (isLight ? 0 : 3); i += 1) {
     const x = x0 + ((x1 - x0) * (i + 0.5)) / 3;
     room.add(
       softBox([(x1 - x0) / 3 - 0.05, 0.2, 0.022], [x, FLOOR + 0.15, -0.585], 0.009),
@@ -154,12 +167,10 @@ function addSofa(room: Corner): void {
     room.add(softBox([0.13, 0.02, 0.03], [x, FLOOR + 0.2, -0.57], 0.009), WOOD_DARK);
   }
   for (const [i, x] of [x0 + 0.65, x0 + 1.95].entries())
-    cushion(room, [1.3, 0.2, 0.68], [x, seat, -0.88], shade(TEAL, 1 + 0.06 * i));
+    cushion(room, [1.3, isLight ? 0.15 : 0.2, 0.68], [x, seat, -0.88], shade(TEAL, 1 + 0.06 * i));
   for (const [dx, color, roll] of [
-    [0.3, OCHER, 0.1],
-    [0.74, CREAM, -0.06],
-    [1.72, RUST, 0.05],
-    [2.2, CREAM, -0.12],
+    [0.92, OCHER, 0.1],
+    [2.3, CREAM, -0.12],
   ] as const)
     cushion(room, [0.45, 0.15, 0.4], [x0 + dx, seat + 0.27, -1.2], color, [-1.28, 0, roll]);
   // A blanket from home, thrown over the edge.
@@ -179,7 +190,7 @@ function addSofa(room: Corner): void {
     ).map(([y, z]) => v3(x, seat + y + fold + 0.012, z + fold));
   });
   room.add(gridSurface(rows, { flip: true }), (_p, _n, index) =>
-    Math.floor(index / 7) % 5 === 2 ? CREAM : RUST,
+    Math.floor(index / 7) % 5 === 2 ? TEAL : CREAM,
   );
 }
 
@@ -209,145 +220,210 @@ function books(
   }
 }
 
-/** They brought books by the kilogram, and a picture of a sea. */
-function addShelves(room: Corner): void {
-  for (const [y, x0, x1, deep] of [
-    [2.18, -2.7, 0.42, 0.25],
-    [2.64, -2.7, -0.66, 0.24],
-  ] as const) {
-    const back = wallZ(y + 0.12);
-    room.add(softBox([x1 - x0, 0.034, deep], [(x0 + x1) / 2, y, back + deep / 2], 0.009), WOOD);
-    for (const x of [x0 + 0.3, (x0 + x1) / 2, x1 - 0.3])
+/** Rolls of film, felt, and canvas: the stock from which every hole in the house is mended. */
+function rolls(room: Corner, from: Vector3, count: number, deep: number): void {
+  const tones = [CREAM, CHUTE, PALETTE.canvas, TEAL, OCHER, PALETTE.shellInside];
+  for (let i = 0; i < count; i += 1) {
+    const r = 0.052 + 0.016 * ((i * 0.43) % 1);
+    const at = from.clone().add(v3(i * 0.145, r + 0.002, 0));
+    const color = tones[i % tones.length]!;
+    const back = at.clone().add(v3(0, 0, -deep / 2));
+    const front = at.clone().add(v3(0, 0, deep / 2 - 0.02 * (i % 2)));
+    room.add(rod(back, front, r, 14), color);
+    room.add(rod(front, front.clone().add(v3(0, 0, 0.004)), r * 0.3, 8), WOOD_DARK);
+  }
+}
+
+/**
+ * The far wall, where one sees what weight does to people from Earth. They hang the room full where
+ * nothing pulls. Where everything pulls, the board bends, and a post stands below it.
+ */
+function addFarWall(room: Corner, form: LandedForm): void {
+  const { weight } = form;
+  if (weight === 0) {
+    // Nothing needs a shelf that hardly falls.
+    addHammock(room);
+    addGauge(room, v3(-0.98, 2.3, wallZ(2.3) + 0.07), 0.2, 0.2);
+    return;
+  }
+  const y = weight === 2 ? 1.98 : 2.24;
+  const [x0, x1, deep] = [-2.7, 0.42, 0.27];
+  const back = wallZ(y + 0.12);
+  const z = back + deep / 2;
+  const sag = weight === 2 ? 0.085 : 0;
+  const board = (x: number, up: number): Vector3 => {
+    const u = ((x - x0) / (x1 - x0)) * 2;
+    return v3(x, y + up - sag * Math.sin((u % 1) * Math.PI), 0);
+  };
+  const columns = Array.from({ length: 25 }, (_, i) => lerp(x0, x1, i / 24));
+  const at = (x: number, up: number, dz: number): Vector3 => board(x, up).setZ(back + dz);
+  room.add(
+    gridSurface(
+      (
+        [
+          [0.017, 0],
+          [0.017, deep],
+          [-0.017, deep],
+          [-0.017, 0],
+        ] as const
+      ).map(([up, dz]) => columns.map((x) => at(x, up, dz))),
+      { flip: true },
+    ),
+    WOOD,
+  );
+  const supports = weight === 2 ? [x0 + 0.03, (x0 + x1) / 2, x1 - 0.03] : [x0 + 0.3, x1 - 0.3];
+  for (const x of supports)
+    room.add(
+      softBox([0.026, 0.11, deep * 0.6], [x, y - 0.07, back + deep * 0.36], 0.009),
+      WOOD_DARK,
+    );
+  const on = (x: number): Vector3 => board(x, 0.017).setZ(z);
+  if (weight === 2) {
+    // Two struts of the landing gear, from the seat to the board.
+    for (const x of [x0 + (x1 - x0) * 0.25, x0 + (x1 - x0) * 0.75]) {
+      const head = at(x, -0.02, deep - 0.05);
+      const foot = v3(x, FLOOR + 0.28, head.z + 0.12);
+      room.add(rod(foot, head, 0.034, 12), PALETTE.shellInside);
+      room.add(softBox([0.2, 0.035, 0.12], [x, head.y - 0.012, head.z], 0.01), WOOD_DARK);
       room.add(
-        softBox([0.026, 0.11, deep * 0.6], [x, y - 0.07, back + deep * 0.36], 0.009),
+        rod(foot.clone().lerp(head, 0.42), foot.clone().lerp(head, 0.5), 0.046, 12),
         WOOD_DARK,
       );
-  }
-  const [low, high] = [wallZ(2.3) + 0.14, wallZ(2.76) + 0.13];
-  books(room, -2.6, 2.197, low, 0.62, 4);
-  books(room, -0.6, 2.197, low, 0.42, 9);
-  books(room, -1.75, 2.657, high, 0.5, 14);
-  for (const [x, color, tall] of [
-    [-1.75, OCHER, 0.15],
-    [-1.62, CREAM, 0.18],
-    [-1.49, RUST, 0.13],
-    [0.04, CREAM, 0.18],
-    [0.18, TEAL, 0.14],
-  ] as const)
-    jar(room, v3(x, 2.197, low), tall, color, WOOD_DARK);
-  // The radio of the ship. It has been silent for some years.
-  room.add(softBox([0.3, 0.17, 0.13], [-1.16, 2.283, low], 0.028, [0, 0, 0], 2), PALETTE.shell);
-  room.add(
-    turned(
-      [
-        [0.05, 0],
-        [0.045, 0.012],
-      ],
-      [0, 0, 0],
-      16,
-    )
-      .rotateX(Math.PI / 2)
-      .translate(-1.23, 2.283, low + 0.064),
-    CREAM,
-  );
-  room.add(rod(v3(-1.04, 2.36, low), v3(-0.94, 2.58, low), 0.004, 6), PALETTE.steel);
-  for (const x of [-2.5, -2.14])
-    room.add(softBox([0.3, 0.2, 0.2], [x, 2.757, high], 0.028, [0, 0, 0], 2), PALETTE.shellInside);
-  const at = v3(-0.86, 2.657, high);
-  pot(room, at, 0.075, 0.11, PALETTE.clay);
-  trailing(room, at.clone().add(v3(0, 0.09, 0.03)), 8, 0.42, 1.4);
-  const [px, py] = [0.02, 2.76];
-  const lean = 0.5;
-  const pz = wallZ(py) + 0.09;
-  const frame = (x: number, y: number, z: number): Vector3 =>
-    v3(
-      px + x,
-      py + y * Math.cos(lean) - z * Math.sin(lean),
-      pz + y * Math.sin(lean) + z * Math.cos(lean),
-    );
-  room.add(
-    gridSurface([-0.17, 0.17].map((y) => [-0.24, 0.24].map((x) => frame(x, y, 0.0)))),
-    WOOD_DARK,
-  );
-  for (const [from, to, color] of [
-    [-0.14, 0, blend(PALETTE.ink, TEAL, 0.4)],
-    [0, 0.14, blend(PALETTE.linen, TEAL, 0.25)],
-  ] as const)
+    }
+    // At the height of the hand a rail runs along the whole room.
+    const rail = 1.62;
     room.add(
-      gridSurface([from, to].map((y) => [-0.21, 0.21].map((x) => frame(x, y, 0.012)))),
-      color,
+      rod(v3(-2.95, rail, wallZ(rail) + 0.1), v3(0.7, rail, wallZ(rail) + 0.1), 0.026, 10),
+      OCHER,
     );
+  }
+  const from = on(x0 + 0.12);
+  if (weight === 2) {
+    rolls(room, from, 4, 0.24);
+    rolls(room, on(-0.95), 3, 0.24);
+  } else rolls(room, from, 6, 0.24);
+  // The few books that were allowed: one a person.
+  books(room, -0.35, on(-0.2).y, z, 0.24, 9);
+
+  addGauge(
+    room,
+    weight === 2 ? v3(-1.13, 2.62, wallZ(2.62) + 0.07) : v3(-1.13, 2.72, wallZ(2.72) + 0.07),
+    0.215,
+    0.42,
+  );
+  if (weight === 1) {
+    // Bread, thread, and onions hang from the ribs in nets, as they did in the ship.
+    for (const [x, size] of [
+      [-2.35, 0.15],
+      [0.28, 0.17],
+    ] as const)
+      netBag(room, v3(x, 3.36, -0.5), 0.34, size);
+  }
+}
+
+/** A bag of net on a line, with something round in it. */
+function netBag(room: Corner, hook: Vector3, line: number, size: number): void {
+  const at = hook.clone().add(v3(0, -line - size, 0));
+  const color = PALETTE.webbing;
+  for (let i = 0; i < 9; i += 1) {
+    const a = (i / 9) * Math.PI * 2;
+    for (const turn of [0.7, -0.7])
+      room.add(
+        rope(
+          Array.from({ length: 8 }, (_, k) => {
+            const u = k / 7;
+            const r = size * Math.sin(Math.PI * Math.min(1, 0.06 + u * 0.94)) ** 0.7;
+            const b = a + turn * u;
+            return at.clone().add(v3(Math.cos(b) * r, size * (1.15 - 2.2 * u), Math.sin(b) * r));
+          }),
+          0.004,
+          4,
+        ),
+        color,
+      );
+  }
+  room.add(rod(hook, at.clone().add(v3(0, size, 0)), 0.006, 5), color);
+  for (const [dx, dy, dz, r, tone] of [
+    [-0.4, -0.45, 0.1, 0.42, PALETTE.clay],
+    [0.35, -0.5, -0.1, 0.45, OCHER],
+    [0, 0.12, 0.15, 0.46, PALETTE.leaf],
+  ] as const)
+    fruit(
+      room,
+      at.clone().add(v3(dx * size, dy * size, dz * size)),
+      r * size,
+      blend(tone, CREAM, 0.15),
+    );
+}
+
+/** A bed that weighs nothing, for people who weigh next to nothing: cloth between two ribs. */
+function addHammock(room: Corner): void {
+  const [a, b] = [v3(-2.85, 3.02, -0.85), v3(-0.75, 3.02, -0.85)];
+  const rows = Array.from({ length: 15 }, (_, i) => {
+    const u = i / 14;
+    const full = Math.sin(u * Math.PI) ** 0.6;
+    return Array.from({ length: 9 }, (__, k) => {
+      const s = (k / 8) * 2 - 1;
+      return a
+        .clone()
+        .lerp(b, 0.08 + 0.84 * u)
+        .add(v3(0, -0.34 * Math.sin(u * Math.PI) + 0.17 * s * s * full, 0.27 * s * full));
+    });
+  });
+  room.add(gridSurface(rows), (_p, _n, index) =>
+    shade(TEAL, index % 9 === 0 || index % 9 === 8 ? 1.5 : 1.05),
+  );
+  for (const [end, row] of [
+    [a, rows[0]!],
+    [b, rows[14]!],
+  ] as const)
+    room.add(rod(end, row[4]!, 0.01, 6), PALETTE.rope);
+  slab(room, [0.4, 0.13, 0.34], [-2.3, 2.88, -0.85], CREAM);
+  // What one needs is tied to a line and comes along when one pulls.
+  const line = [v3(-0.7, 3.12, -0.8), v3(0.05, 2.99, -0.75), v3(0.75, 3.12, -0.7)];
+  room.add(rope(line, 0.007, 5), PALETTE.rope);
+  for (const [x, size] of [
+    [-0.32, 0.13],
+    [0.12, 0.16],
+    [0.5, 0.12],
+  ] as const)
+    netBag(room, v3(x, 3.0, -0.76), 0.1, size);
 }
 
 export const STOOL = [TABLE.x - 0.86, TABLE.z + 0.04] as const;
 
-function addTable(room: Corner): void {
+function addTable(room: Corner, form: LandedForm): void {
   const { x, z } = TABLE;
   const top = FLOOR + 0.74;
+  const { weight } = form;
+  const leg = [0.014, 0.022, 0.042][weight]!;
   tableTop(room, v3(x, top, z), 1.14, 0.74, 0.18, shade(WOOD, 1.06));
-  for (const sx of [-0.42, 0.42])
-    for (const sz of [-0.24, 0.24])
-      room.add(
-        rod(v3(x + sx * 1.1, FLOOR, z + sz * 1.12), v3(x + sx, top - 0.03, z + sz), 0.02, 10),
-        WOOD_DARK,
-      );
-  const on = (dx: number, dz: number): Vector3 => v3(x + dx, top, z + dz);
-  mug(room, on(0.3, 0.14), CREAM);
-  mug(room, on(-0.08, -0.2), TEAL);
-  // A teapot that crossed the space between two worlds in somebody's own five kilograms.
-  const at = on(0.12, -0.08);
-  room.add(
-    turned(
-      [
-        [0.055, 0],
-        [0.085, 0.035],
-        [0.088, 0.07],
-        [0.065, 0.115],
-        [0.038, 0.126],
-        [0.036, 0.136],
-        [0.012, 0.142],
-        [0.015, 0.162],
-      ],
-      at.toArray(),
-      22,
-    ),
-    RUST,
-  );
-  room.add(
-    rope(
-      [v3(-0.07, 0.05, 0), v3(-0.115, 0.08, 0), v3(-0.145, 0.125, 0)].map((p) => p.add(at)),
-      (u) => 0.018 - 0.009 * u,
-      8,
-    ),
-    RUST,
-  );
-  room.add(
-    rope(
-      [
-        v3(0.07, 0.105, 0),
-        v3(0.12, 0.105, 0),
-        v3(0.136, 0.07, 0),
-        v3(0.116, 0.035, 0),
-        v3(0.082, 0.03, 0),
-      ].map((p) => p.add(at)),
-      0.008,
-      6,
-    ),
-    RUST,
-  );
-  bowl(room, on(-0.32, 0.04), 0.125, CREAM);
-  for (const [i, [dx, dy, dz]] of (
-    [
-      [-0.035, 0.06, 0.02],
-      [0.04, 0.06, 0.03],
-      [0, 0.06, -0.045],
-      [0.005, 0.105, 0.005],
-    ] as const
-  ).entries())
-    fruit(room, on(-0.32 + dx, 0.04 + dz).add(v3(0, dy, 0)), 0.04, blend(RUST, OCHER, 0.28 * i));
-  openBook(room, on(0.36, -0.12), 0.35, PALETTE.ink);
-  stool(room, v3(STOOL[0], FLOOR, STOOL[1]), WOOD, WOOD_DARK, 0.4);
-  stool(room, v3(x + 0.22, FLOOR, z - 0.62), WOOD, WOOD_DARK, 1.1);
+  const foot = (sx: number, sz: number): Vector3 => v3(x + sx * 0.46, FLOOR, z + sz * 0.27);
+  for (const sx of [-1, 1])
+    for (const sz of [-1, 1])
+      room.add(rod(foot(sx, sz), v3(x + sx * 0.42, top - 0.03, z + sz * 0.24), leg, 10), WOOD_DARK);
+  // Somebody nailed laths across after the first table had folded up.
+  if (weight === 2)
+    for (const sz of [-1, 1])
+      for (const sx of [-1, 1])
+        room.add(
+          rod(
+            foot(sx, sz).add(v3(0, 0.08, 0.03 * sz)),
+            foot(-sx, sz).add(v3(0, 0.66, 0.03 * sz)),
+            0.02,
+            8,
+          ),
+          WOOD,
+        );
+  addSewing(room);
+  mug(room, v3(x + 0.47, top, z + 0.2), CREAM);
+  if (weight === 2)
+    // A stool on thin legs broke. A case of the ship cannot break.
+    room.add(
+      softBox([0.42, 0.45, 0.4], [STOOL[0], FLOOR + 0.225, STOOL[1]], 0.045, [0, 0.4, 0], 3),
+      PALETTE.shell,
+    );
+  else stool(room, v3(STOOL[0], FLOOR, STOOL[1]), WOOD, WOOD_DARK, 0.4);
   const rug = (share: number, y: number): Vector3[] =>
     roundedRectangle(2.3 * share, 1.1 * share, 0.08 * share, 4).map((p) =>
       v3(-1.05 + p.x, FLOOR + y, 0.36 - p.y),
@@ -356,11 +432,14 @@ function addTable(room: Corner): void {
     gridSurface([rug(1, 0.002), rug(0.995, 0.016), rug(0.88, 0.018)], { closed: true }),
     CREAM,
   );
-  room.add(gridSurface([rug(0.88, 0.018), rug(0.004, 0.018)], { closed: true }), shade(RUST, 0.92));
+  room.add(
+    gridSurface([rug(0.88, 0.018), rug(0.004, 0.018)], { closed: true }),
+    blend(TEAL, CREAM, 0.35),
+  );
 }
 
 /** A shade of parachute cloth. It shines, so its cloth is drawn apart. */
-export function lampShade(): Vector3[][] {
+export function lampShade(form: LandedForm): Vector3[][] {
   return [
     [0.052, 0.19],
     [0.1, 0.12],
@@ -371,7 +450,7 @@ export function lampShade(): Vector3[][] {
   ].map(([r, y]) =>
     Array.from({ length: 33 }, (_, i) => {
       const angle = (i / 32) * Math.PI * 2;
-      return MAIN_LAMP.clone().add(v3(Math.cos(angle) * r!, y!, Math.sin(angle) * r!));
+      return form.up(MAIN_LAMP).add(v3(Math.cos(angle) * r!, y!, Math.sin(angle) * r!));
     }),
   );
 }
@@ -438,27 +517,27 @@ function addPartition(room: Corner): void {
   room.add(gridSurface(rows, { closed: true, flip: true }), OCHER);
 }
 
+/** Beans climb on strings to the light. What grows at the window need not be carried up. */
 function addGreen(room: Corner): void {
-  const at = v3(-1.78, FLOOR, 0.92);
-  pot(room, at, 0.17, 0.3, PALETTE.clay);
-  plant(room, at.clone().add(v3(0, 0.27, 0)), {
-    leaves: 17,
-    height: 1.0,
-    reach: 0.42,
-    width: 0.062,
-    droop: 0.24,
-    seed: 0.4,
-  });
+  const [x0, x1, z] = [-2.24, -1.5, 1.02];
   const sill = WINDOW.y - WINDOW.height / 2;
-  const small = v3(-0.3, sill + 0.004, 1.62);
-  pot(room, small, 0.07, 0.11, CREAM);
-  plant(room, small.clone().add(v3(0, 0.1, 0)), {
-    leaves: 10,
-    height: 0.22,
-    reach: 0.14,
-    width: 0.024,
-    droop: 0.04,
-    seed: 2.1,
+  room.add(
+    softBox([x1 - x0 + 0.16, 0.2, 0.24], [(x0 + x1) / 2, FLOOR + 0.24, z], 0.05, [0, 0, 0], 3),
+    PALETTE.shellInside,
+  );
+  room.add(
+    softBox([x1 - x0 + 0.06, 0.03, 0.15], [(x0 + x1) / 2, FLOOR + 0.335, z], 0.008),
+    shade(PALETTE.woodDark, 0.5),
+  );
+  for (const x of [x0 + 0.08, x1 - 0.08])
+    room.add(softBox([0.05, 0.15, 0.2], [x, FLOOR + 0.075, z], 0.012), WOOD_DARK);
+  const tall = [1.5, 0.9, 1.25, 1.62];
+  tall.forEach((height, i) => {
+    const x = lerp(x0 + 0.04, x1 - 0.02, i / 3);
+    const foot = v3(x, FLOOR + 0.34, z);
+    const head = v3(x + 0.03, 2.98, 1.12);
+    room.add(rod(foot, head, 0.0035, 4), PALETTE.rope);
+    climber(room, foot, foot.clone().lerp(head, height / (head.y - foot.y)), i * 1.7);
   });
   // The reveal is as deep as a bench, so it is one. A crate below it lifts small feet.
   room.add(softBox([1.2, 0.045, 0.42], [-1.62, sill - 0.02, 1.4], 0.014, [0, 0, 0], 2), WOOD);
@@ -507,7 +586,7 @@ function addSnug(parts: PartBin, form: LandedForm): void {
 }
 
 function addHatch(room: Corner): void {
-  const [x, z0, wide, tall] = [RIGHT, 0.12, 0.86, 1.86];
+  const [x, z0, wide, tall] = [RIGHT, LOCK.neckZ, 0.86, 1.86];
   const ring = (
     steps: readonly (readonly [number, number])[],
     color: Color,
@@ -545,13 +624,14 @@ function addHatch(room: Corner): void {
   );
 }
 
-export function addLandedRoom(parts: PartBin, form: LandedForm): void {
+export function addLandedRoom(deck: PartBin, form: LandedForm): void {
+  const parts = new ShiftedBin(deck, form.up(v3(0, 0, 0)));
   const room = new Corner(parts, 'room');
   addLining(parts, form, 'room');
   addLining(parts, form, 'snug');
-  addSofa(room);
-  addShelves(room);
-  addTable(room);
+  addSofa(room, form);
+  addFarWall(room, form);
+  addTable(room, form);
   addPartition(room);
   addGreen(room);
   addHatch(room);

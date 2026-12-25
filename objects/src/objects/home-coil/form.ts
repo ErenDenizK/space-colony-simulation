@@ -43,7 +43,14 @@ export interface Form {
   recess: number;
   hood: number;
   door: { x: number; width: number; height: number; floor: number };
-  room: { ceiling: number; left: number; right: number; depth: number };
+  room: {
+    ceiling: number;
+    left: number;
+    right: number;
+    depth: number;
+    /** Height of a second window above the floor, where the room is tall enough for one. */
+    highPort?: number;
+  };
   /** Moves the house back, so that its yard lies on its own ground. */
   shift: number;
 }
@@ -61,6 +68,8 @@ export function planForm(values: ParameterValues): Form {
   const deep = isFrigid ? 0.16 : 0;
   const floor = 0.28 + lift;
   const size = values.size ?? 1;
+  // Slush sags before it freezes, so its coils are fatter.
+  const fat = isIce ? 1.3 : 1;
   const common = { isBorn, isIce, weight, isFrigid, lift, floor, windows: values.windows ?? 1 };
   if (!isBorn) {
     // The same house as on Mars, printed a little thinner or a little thicker. Its window, its door,
@@ -85,12 +94,18 @@ export function planForm(values: ParameterValues): Form {
         // Thicker than this the coils would meet each other inside the corners.
         [isFrigid ? 0.5 : 0.62, isFrigid ? 0.76 : 0.9],
       ).map((t) => t + deep) as [number, number],
-      course: by(weight, 1, 1, 1.12),
+      course: by(weight, 1, 1, 1.12) * fat,
       window: { x: -1.5, y: floor + 1.32, width: 2.12, height: 1.2, radius: 0.24 },
-      recess: 0.6 + deep,
+      recess: 0.74 + deep,
       hood: by(weight, 0.42, 0.34, 0.24),
       door: { x: 2.78, width: 1.9, height: 2.52, floor: 0.12 },
-      room: { ceiling: by(weight, 2.6, 2.45, 2.3), left: 2.95, right: 1.75, depth: 4.5 },
+      room: {
+        ceiling: by(weight, 3.7, 2.45, 2.22),
+        left: 2.95,
+        right: 1.75,
+        depth: 4.5,
+        highPort: weight === 0 ? 2.95 : undefined,
+      },
       shift: -0.7,
     };
   }
@@ -141,15 +156,15 @@ export function planForm(values: ParameterValues): Form {
       [0.42, 0.42],
       [isFrigid ? 0.6 : 0.72, isFrigid ? 0.78 : 0.95],
     ).map((t) => t + deep) as [number, number],
-    course: by(weight, 0.92, 1, 1.3),
+    course: by(weight, 0.92, 1, 1.3) * fat,
     window: {
       x: by(weight, -1.35, -1.5, -1.5),
-      y: floor + by(weight, 1.52, 1.34, 1.22),
+      y: floor + by(weight, 1.42, 1.22, 1.12),
       width: by(weight, 1.72, 2.05, 2),
       height: by(weight, 1.62, 1.3, 1.08),
       radius: by(weight, 0.8, 0.6, 0.42),
     },
-    recess: by(weight, 0.5, 0.55, 0.72) + deep,
+    recess: by(weight, 0.56, 0.62, 0.78) + deep,
     hood: by(weight, 0.72, 0.36, 0.02),
     door: {
       x: by(weight, 2.35, 2.75, 2.85),

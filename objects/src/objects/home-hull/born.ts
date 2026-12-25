@@ -2,7 +2,7 @@ import { Color, DoubleSide, Group, type Mesh, type Vector3 } from 'three';
 import type { BuildContext, ColonyObject, Lamp, ParameterValues } from '../../contract';
 import type { HomeDescription, Point } from '../../homes/description';
 import { PALETTE } from '../../kit/palette';
-import { PartBin } from '../../kit/shapes';
+import { PartBin, smoothstep } from '../../kit/shapes';
 import { contactMesh } from '../../kit/soft-parts';
 import { createLitCloth } from '../house/glow';
 import { BornForm, type WeightClass } from './born-form';
@@ -78,8 +78,8 @@ export function buildBorn(context: BuildContext, values: ParameterValues): Colon
         paint: skinPaint(floor, seed),
         glowAt: (across, y) => {
           const up = y - floor;
-          // Reed is woven behind the lower part, and below the floor there is no lamp.
-          const wall = up < -0.02 ? 0.07 : up < 1 ? 0.34 : 1;
+          // Below the floor there is no lamp, and light fades slowly into the reed behind the skin.
+          const wall = 0.08 + 0.3 * smoothstep(-0.12, 0.3, up) + 0.62 * smoothstep(0.35, 1.7, up);
           const near = Math.exp(-(((up - 1.7) / (build.leaves * 0.75)) ** 2));
           const thin = 0.72 + 0.28 * (4 * across * (1 - across)) ** 0.6;
           const light = wall * near * thin;

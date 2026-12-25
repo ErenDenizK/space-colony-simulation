@@ -45,6 +45,8 @@ export interface Form {
   floor: number;
   /** Outer face of the front wall. */
   wallZ: number;
+  /** How far a second skin of ice stands out from the hull, or 0. Only the cabin has one. */
+  coat: number;
   wallDepth: number;
   window: Opening;
   others: Opening[];
@@ -82,18 +84,22 @@ export const byWeight = <T>({ weight }: Wishes, light: T, usual: T, heavy: T): T
 export const planHouse = (wishes: Wishes): Form =>
   wishes.isBorn ? planSweep(wishes) : planCabin(wishes);
 
+/** Front posts of the cabin where everything weighs too much. */
+const CABIN_POSTS = [-4.95, -1.72, 1.85, 4.95];
+
 /**
  * The cabin of the ship under a roof from Earth. Its builders draw the same house on every world:
  * steps of 18 cm, a door for Earth, a gable against rain. Only posts and overhang give in a little.
  */
 function planCabin(wishes: Wishes): Form {
-  const floor = wishes.isFrigid ? 0.95 : 0.58;
+  const floor = wishes.isFrigid ? 1.16 : 0.58;
   const wallZ = 1.5;
   const right = [3.3, 4.0, 4.6][wishes.length]!;
   const left = -3.05;
   const window = { x: 0.05, y: floor + 1.36, width: 2.1, height: 1.36, radius: 0.24 };
   const smaller = wishes.isFrigid ? 0.62 : 0.86;
-  const others = [2.5, 3.66]
+  // Beside deep frames there is less room.
+  const others = (wishes.isFrigid || wishes.isIce ? [2.92] : [2.5, 3.66])
     .filter((x, i) => i < wishes.panes && x + smaller / 2 < right - 0.42)
     .map((x) => ({
       x,
@@ -102,15 +108,17 @@ function planCabin(wishes: Wishes): Form {
       height: smaller,
       radius: wishes.isFrigid ? smaller / 2 : 0.24,
     }));
-  const lift = byWeight(wishes, 0.35, 0, -0.3) + floor - 0.58;
+  // Quilts lie on top of the hull as well.
+  const lift = byWeight(wishes, 0.35, 0, -0.3) + floor - 0.58 + (wishes.isFrigid ? 0.24 : 0);
   const reach = byWeight(wishes, 6.95, 6.7, 6.2) - (2 - wishes.length) * 0.35;
   const eaveZ = byWeight(wishes, 4.05, 3.85, 3.55);
   const roof = new Sweep((x) => {
     const share = clamp01((x + reach) / (2 * reach));
     // The ridge climbs to the right, where the weather comes from.
     const climb = byWeight(wishes, 1.55, 1.25, 0.75) * share ** 2.1;
-    // Under too much weight the long front beam sags between its posts.
-    const sag = wishes.weight === 2 ? 0.07 * Math.sin((x + reach) * 1.75) ** 2 : 0;
+    // Under too much weight the front beam gave way in one place, between the last two posts.
+    const along = clamp01((x - CABIN_POSTS[2]!) / (CABIN_POSTS[3]! - CABIN_POSTS[2]!));
+    const sag = wishes.weight === 2 ? 0.2 * Math.sin(along * Math.PI) ** 1.4 : 0;
     const ridge = 4.55 + lift + climb;
     const eave = 3.12 + lift + 0.42 * climb - sag;
     return [
@@ -124,16 +132,14 @@ function planCabin(wishes: Wishes): Form {
       [-4.55, 1.35 + lift * 0.5],
     ];
   }, reach);
-  const bays = byWeight(
-    wishes,
-    [-5.0, -1.6, 1.72, 5.3],
-    [-5.0, -1.6, 1.72, 5.1],
-    [-4.85, -3.0, -1.4, 1.65, 3.2, 4.85],
-  ).map((x) => (x > 4 ? x - (2 - wishes.length) * 0.35 : x));
+  const bays = byWeight(wishes, [-5.0, -1.6, 1.72, 5.3], [-5.0, -1.6, 1.72, 5.1], CABIN_POSTS).map(
+    (x) => (x > 4 ? x - (2 - wishes.length) * 0.35 : x),
+  );
   return {
     wishes,
     floor,
     wallZ,
+    coat: wishes.isIce ? 0.46 : 0,
     wallDepth: 0.42,
     window,
     others,
@@ -228,12 +234,13 @@ function planSweep(wishes: Wishes): Form {
     wishes,
     [-5.2, -1.75, 2.2, 5.6],
     [-5.55, -1.6, 2.1, 5.5],
-    [-5.7, -4.35, -2.05, -0.95, 1.85, 3.0, 4.15, 5.4],
+    [-5.6, -4.45, -1.5, 2.0, 3.8, 5.5],
   ).filter((x) => x < reach - 0.45);
   return {
     wishes,
     floor,
     wallZ,
+    coat: 0,
     wallDepth,
     window,
     others,

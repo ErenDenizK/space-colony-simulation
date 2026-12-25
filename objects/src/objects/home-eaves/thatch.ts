@@ -1,7 +1,15 @@
-import { type Vector3 } from 'three';
+import type { BufferGeometry, Vector3 } from 'three';
 import { blend, PALETTE, shade } from '../../kit/palette';
-import { chamferedOutline, gridSurface, lerp, softBox, sweepInPlane } from '../../kit/shapes';
-import { byWeight, type House } from './form';
+import {
+  chamferedOutline,
+  gridSurface,
+  lerp,
+  orientOutward,
+  roundedRectangle,
+  softBox,
+  sweepInPlane,
+} from '../../kit/shapes';
+import { byWeight, type Form, type House } from './form';
 import { cane, lashing, ticks } from './shapes';
 import { at } from './things';
 import { slungStone, stone, waterJar } from './things-outside';
@@ -24,7 +32,8 @@ export function addSweep(house: House): void {
     if (!isHeavy) addPost(house, x);
   }
   addPurlins(house);
-  if (!isHeavy) addRopes(house);
+  if (isHeavy) addArcade(house);
+  else addRopes(house);
 }
 
 /** Courses of reed: each lies on the one below and ends in a thick cut edge. */
@@ -219,46 +228,136 @@ function addArch(house: House, x: number): void {
 /** Rammed and burned on the spot, so a leg is paler than what came out of the kiln. */
 const LEG = blend(FIRED, EARTH[1], 0.55);
 
-/**
- * A rib of fired clay, laid in pieces. In front it bends down and becomes a leg that leans outward, so
- * that the shell is held between feet and nothing hangs over.
- */
-function addRib({ parts, form, random }: House, x: number): void {
-  const { roof, thick, frame, postsZ, floor, left, right } = form;
+/** What stands under the front of a heavy roof: where, how high its feet and its cap are. */
+interface Pier {
+  x: number;
+  z: number;
+  foot: number;
+  /** Where the arches begin, and the underside of the rib above. */
+  spring: number;
+  head: number;
+}
+
+function pierAt({ roof, thick, frame, postsZ, floor, left, right }: Form, x: number): Pier {
   const z = Math.min(postsZ, roof.on(x, 0).z - 0.42);
-  const start = roof.shareAtZ(x, z - 0.42);
-  const lift = -thick - frame / 2;
   const isOutside = x < left - 0.3 || x > right + 0.55;
-  const foot = isOutside ? -0.08 : floor - 0.02;
-  const over = Array.from({ length: 33 }, (_, i) => {
-    const p = roof.at(x, lerp(start, 0.955, i / 32), lift);
-    return p.setX(x);
-  });
-  const top = over[0]!;
-  const leg = [
-    at(x, foot, z + 0.2),
-    at(x, lerp(foot, top.y, 0.3), z + 0.2),
-    at(x, lerp(foot, top.y, 0.62), z + 0.13),
-    at(x, lerp(foot, top.y, 0.86), z - 0.06),
-  ];
-  const line = [...leg, ...over];
-  const widths = line.map((_, i) => (i < 5 ? [0.44, 0.35, 0.3, 0.3, 0.3][i]! : 0.3));
-  // Pieces of four steps each, with a fine joint between them.
-  for (let i = 0; i + 1 < line.length; i += i < 4 ? 2 : 4) {
-    const piece = line.slice(i, i + (i < 4 ? 3 : 5));
-    if (piece.length < 2) break;
-    const deep = i < 4 ? frame * 1.12 : frame;
+  const head = roof.heightAt(x, z, -thick - frame * 0.9);
+  return { x, z, head, foot: isOutside ? -0.08 : floor, spring: Math.min(floor + 1.5, head - 0.4) };
+}
+
+/** A solid with round corners through sections of [height, half width, half depth]. */
+function battered(
+  x: number,
+  z: number,
+  levels: readonly (readonly [y: number, halfX: number, halfZ: number])[],
+): BufferGeometry {
+  const rows = levels.map(([y, hx, hz]) =>
+    roundedRectangle(hx * 2, hz * 2, Math.min(hx, hz) * 0.34, 3).map((p) =>
+      at(x + p.x, y, z + p.y),
+    ),
+  );
+  return orientOutward(gridSurface(rows, { closed: true }));
+}
+
+/** A rib of fired clay, laid in pieces of four steps each, with a fine joint between them. */
+function addRib({ parts, form, random }: House, x: number): void {
+  const { roof, thick, frame } = form;
+  const { z } = pierAt(form, x);
+  const start = roof.shareAtZ(x, z + 0.2);
+  const line = Array.from({ length: 33 }, (_, i) =>
+    roof.at(x, lerp(start, 0.955, i / 32), -thick - frame / 2).setX(x),
+  );
+  for (let i = 0; i + 4 < line.length; i += 4)
     parts.add(
       'hard',
-      sweepInPlane(piece, at(1, 0, 0), chamferedOutline(deep, widths[i]!, 0.055)),
-      vary(i < 4 ? LEG : shade(FIRED, 0.96), 0.05, random),
+      sweepInPlane(line.slice(i, i + 5), at(1, 0, 0), chamferedOutline(frame, 0.32, 0.055)),
+      vary(shade(FIRED, 0.96), 0.05, random),
+    );
+}
+
+/**
+ * Where everything weighs so much, only weight that goes straight down is safe. So the front is an
+ * arcade: piers that widen toward the foot, broad caps, and a true arch from each to the next.
+ */
+function addArcade(house: House): void {
+  const { parts, form, random } = house;
+  const { roof, thick } = form;
+  const piers = form.bays.map((x) => pierAt(form, x));
+  for (const { x, z, foot, spring, head } of piers) {
+    const tone = vary(LEG, 0.05, random);
+    parts.add(
+      'hard',
+      battered(x, z, [
+        [foot - 0.06, 0.39, 0.36],
+        [foot + 0.1, 0.39, 0.36],
+        [foot + 0.14, 0.36, 0.33],
+      ]),
+      shade(tone, 0.86),
+    );
+    parts.add(
+      'hard',
+      battered(x, z, [
+        [foot + 0.1, 0.33, 0.3],
+        [lerp(foot, spring, 0.3), 0.275, 0.26],
+        [lerp(foot, spring, 0.65), 0.235, 0.235],
+        [spring - 0.17, 0.215, 0.22],
+      ]),
+      tone,
+    );
+    parts.add(
+      'hard',
+      battered(x, z, [
+        [spring - 0.2, 0.215, 0.22],
+        [spring - 0.09, 0.31, 0.27],
+        [spring - 0.075, 0.335, 0.295],
+        [spring - 0.005, 0.335, 0.295],
+        [spring + 0.01, 0.31, 0.27],
+        [spring + 0.01, 0.1, 0.1],
+      ]),
+      shade(FIRED, 1.08),
+    );
+    parts.add(
+      'hard',
+      battered(x, z, [
+        [spring, 0.22, 0.16],
+        [head + 0.12, 0.22, 0.16],
+      ]),
+      shade(LEG, 0.94),
     );
   }
-  parts.add(
-    'hard',
-    softBox([0.56, 0.16, 0.56], [x, foot + 0.06, z + 0.2], 0.05, [0, 0, 0], 2),
-    shade(LEG, 0.88),
-  );
+  for (let i = 1; i < piers.length; i += 1) {
+    const [a, b] = [piers[i - 1]!, piers[i]!];
+    const count = 34;
+    const base = Array.from({ length: count + 1 }, (_, k) => {
+      const u = k / count;
+      // Points gather where the curve is steep.
+      const t = lerp(0.12 / (b.x - a.x), 1 - 0.12 / (b.x - a.x), (1 - Math.cos(u * Math.PI)) / 2);
+      return { t, x: lerp(a.x, b.x, t), z: lerp(a.z, b.z, t), y: lerp(a.spring, b.spring, t) };
+    });
+    const ceiling = (x: number, z: number): number => roof.heightAt(x, z, -thick) - 0.13;
+    const room = Math.min(...base.slice(9, -9).map(({ x, y, z }) => ceiling(x, z) - y));
+    const rise = Math.min(room, (b.x - a.x) * 0.36);
+    const arch = base.map(({ x, y, z }, k) => {
+      const c = Math.cos((k / count) * Math.PI);
+      return at(x, y + 0.02 + rise * (1 - Math.abs(c) ** 2.3) ** (1 / 2.3), z);
+    });
+    const out = at(a.z - b.z, 0, b.x - a.x).normalize();
+    const tone = vary(shade(FIRED, 1.04), 0.04, random);
+    parts.add('hard', sweepInPlane(arch, out, chamferedOutline(0.2, 0.38, 0.045)), tone);
+    for (const side of [-1, 1])
+      parts.add(
+        'hard',
+        gridSurface(
+          [0, 1].map((v) =>
+            arch.map((p) =>
+              at(p.x, lerp(p.y, ceiling(p.x, p.z) + 0.2, v), p.z).addScaledVector(out, side * 0.13),
+            ),
+          ),
+          { flip: side < 0 },
+        ),
+        shade(LEG, 0.98),
+      );
+  }
 }
 
 /** Canes along the house, on which the reed is sewn. */

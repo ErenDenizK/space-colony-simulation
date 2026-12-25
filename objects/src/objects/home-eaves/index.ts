@@ -49,7 +49,7 @@ function build(
     addBornRoom(house, plan);
   } else {
     addGable(house);
-    addCabin(house);
+    addCabin(house, lit.ice);
     addLandedRoom(house, plan);
   }
   if (footing !== 'deck') addBank(house);
@@ -108,12 +108,12 @@ function build(
     root.add(
       lit.ice.mesh(surfaces, {
         name: 'ice',
-        strength: Math.max(0.03, shine),
+        strength: Math.max(0.03, home * (0.28 + 0.6 * nightness)),
         roughness: 0.32,
-        // Ice takes the red out of the light on its way, except right in front of the lamp.
+        // Ice takes the red out of the light on its way, except right in front of a lamp.
         ramp: (light) =>
-          new Color(0.24, 0.52, 0.66)
-            .lerp(new Color(1, 0.74, 0.46), Math.min(1, light * 1.3))
+          new Color(0.25, 0.47, 0.57)
+            .lerp(new Color(1, 0.72, 0.44), Math.min(1, Math.max(0, light * 1.7 - 0.5)))
             .multiplyScalar(light),
       }),
     );
@@ -196,8 +196,8 @@ export const definition: ObjectDefinition = {
   radiusMeters: 7,
   heightMeters: 6,
   shots: {
-    close: { position: [1.0, 2.4, 5.25], target: [0.05, 1.9, 1.4], fovDegrees: 40 },
-    window: { position: [1.15, 2.05, 5.1], target: [0.25, 1.85, 1.3], fovDegrees: 36 },
+    // Low enough to look in below a heavy roof, wide enough for a window over a raised floor.
+    close: { position: [1.05, 1.78, 5.1], target: [0.2, 2.08, 1.3], fovDegrees: 46 },
     door: { position: [-1.6, 2.1, 7.2], target: [-3.4, 1.6, 2.2], fovDegrees: 42 },
     back: { position: [-7.5, 3.4, -9.5], target: [0, 1.9, -1.5], fovDegrees: 46 },
     end: { position: [11.5, 2.4, 5.5], target: [2.4, 1.9, 0.6], fovDegrees: 40 },

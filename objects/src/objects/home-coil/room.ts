@@ -21,7 +21,9 @@ export interface Room {
   wall: (angle: number, y: number) => Vector3;
   /** Space on that face: x along it to the right for whoever looks at it, y up, z into the room. */
   onWall: (angle: number, y: number) => Space;
-  /** The same, but it bends with the wall. */
+  /** A point on the back wall as seen from the window: x and y as in the room, z out of the wall. */
+  onBack: (x: number, y: number, z: number) => Vector3;
+  /** The same as `onWall`, but it bends with the wall. */
   onCurve: (angle: number, y: number) => Space;
 }
 
@@ -127,7 +129,17 @@ export function planRoom(plan: ShellPlan): Room {
     const out = flat(0, 0, 1).sub(zero);
     return (px, py, pz) => wall(angle + px * turn, y + py).addScaledVector(out, pz);
   };
-  return { form, ceiling, depth, at, wall, onWall, onCurve };
+  const onBack = (x: number, y: number, z: number): Vector3 => {
+    const wanted = at(x, 0, 0).x;
+    let [low, high] = [Math.PI / 2, (Math.PI * 3) / 2];
+    for (let i = 0; i < 20; i += 1) {
+      const middleAngle = (low + high) / 2;
+      if (wall(middleAngle, y).x > wanted) low = middleAngle;
+      else high = middleAngle;
+    }
+    return onWall((low + high) / 2, y)(0, 0, z);
+  };
+  return { form, ceiling, depth, at, wall, onWall, onCurve, onBack };
 }
 
 /** Floor, wall, ceiling, and the front wall that keeps the light in, except at the window. */
@@ -141,6 +153,8 @@ export function addShell(
     relief: (angle: number, y: number) => { inward: number; shade: number };
     columns: number;
     rows: number;
+    /** Even rows of this height instead, where the wall shows its coils. */
+    pitch?: number;
     niches?: readonly Niche[];
   },
 ): void {
@@ -148,10 +162,18 @@ export function addShell(
   const { niches = [] } = options;
   const center = at((form.room.right - form.room.left) / 2, 0, -room.depth / 2);
   const tones: number[] = [];
-  const heights = Array.from(
-    { length: options.rows + 1 },
-    (_, r) => ceiling * (1 - (1 - r / options.rows) ** 1.25) * 0.9995,
-  );
+  const heights = options.pitch
+    ? [
+        ...Array.from(
+          { length: Math.floor((ceiling * 0.94) / options.pitch) },
+          (_, r) => r * options.pitch!,
+        ),
+        ...[0.95, 0.975, 0.99, 0.9995].map((share) => ceiling * share),
+      ]
+    : Array.from(
+        { length: options.rows + 1 },
+        (_, r) => ceiling * (1 - (1 - r / options.rows) ** 1.25) * 0.9995,
+      );
   const angles = Array.from(
     { length: options.columns + 1 },
     (_, c) => (c / options.columns) * Math.PI * 2,

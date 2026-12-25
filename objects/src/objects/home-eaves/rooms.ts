@@ -8,26 +8,21 @@ import {
 } from 'three';
 import type { HomeDescription } from '../../homes/description';
 import { blend, PALETTE, shade } from '../../kit/palette';
-import { gridSurface, lerp, rod, softBox, turned } from '../../kit/shapes';
+import { gridSurface, lerp, rod, rope, softBox, turned } from '../../kit/shapes';
 import { addStool } from '../house/room';
 import { byWeight, type Form, type House } from './form';
 import { cane, type Hole, holeOf, lashing, sheet, ticks } from './shapes';
+import { addCushion, addMattress, addRadio, at, book, drape, mug, plant, pot } from './things';
 import {
-  addCushion,
-  addFruit,
-  addMattress,
-  addOpenBook,
-  addRadio,
-  at,
-  book,
-  drape,
-  jar,
-  mug,
-  plant,
-  pot,
-  uprightPlant,
-} from './things';
-import { BIRCH, CANE, CORD, FIRED, SAGE, vary } from './tints';
+  addBread,
+  addDryBundle,
+  addPapyrus,
+  addTileTries,
+  addTomatoes,
+  addWeaving,
+  bowl,
+} from './made-here';
+import { BIRCH, CANE, CORD, FIRED, REED_NEW, SAGE, TILE, vary } from './tints';
 import { basket, wallTone } from './walls';
 
 type Stand = HomeDescription['stands'][number];
@@ -58,7 +53,7 @@ export function planRoom(form: Form): RoomPlan {
       lamp,
       lamps: [
         lamp,
-        at(w - 1.75, floor + 1.72, -1.72),
+        at(w - 2.35, floor + berthLampOf(form), room.back + 0.13),
         at(w + 0.9, floor + 1.32, -1.62),
         at(w + 1.75, floor + 1.7, -0.6),
         at(w - 0.95, floor + 2.1, 0.45),
@@ -70,7 +65,8 @@ export function planRoom(form: Form): RoomPlan {
         stand(w + 0.32, 0.5, 0.15, { low: true }),
         stand(w - 0.25, -1.16, 0.05, { task: 'table' }),
         stand(w + 0.74, -1.12, -0.1),
-        stand(w - 1.62, -0.92, 0.45, { seated: true }),
+        // Where everything is heavy the bed lies on the floor, and nobody sits on it.
+        ...(wishes.weight < 2 ? [stand(w - 1.3, -1.12, 0.3, { seated: true })] : []),
       ],
     };
   }
@@ -89,17 +85,24 @@ export function planRoom(form: Form): RoomPlan {
       at(w + 1.15, floor + 1.72, room.back + 0.32),
     ],
     stands: [
-      stand(w - 0.5, 0.36, -0.5, { task: 'plant' }),
-      stand(w - 0.98, -0.42, 0.75, { seated: true }),
+      stand(plantOf(form) + 0.42, 0.36, -0.55, { task: 'plant' }),
+      stand(w - 1.2, -0.42, 0.85, { seated: true }),
       stand(w + 0.78, -0.4, -0.4, { seated: true }),
       stand(w + 0.3, 0.36, 0.15, { low: true }),
       stand(w - 0.3, -1.22, 0.05, { task: 'table' }),
       stand(w + 0.42, -1.18, -0.05),
       // The bench at the wall shows only through a wide window.
-      ...(window.width > 2.4 ? [stand(w - 1.98, -0.66, 0.9, { seated: true })] : []),
+      ...(window.width > 2.4 ? [stand(w - 2.05, -0.66, 0.9, { seated: true })] : []),
     ],
   };
 }
+
+/** Height of the light at the berth: below the bunk where one hops up to it. */
+const berthLampOf = ({ wishes }: Form): number => byWeight(wishes, 1.24, 1.72, 1.3);
+
+/** Place of the large plant beside the window of the born. */
+const plantOf = ({ window }: Form): number =>
+  window.x - window.width / 2 + (window.width > 2.4 ? 0.22 : 0.02);
 
 /** What stands on a floor, for the soft shade below it: middle, half sizes, and strength. */
 type Footprint = readonly [x: number, z: number, halfX: number, halfZ: number, dark: number];
@@ -245,33 +248,18 @@ export function addLandedRoom(house: House, plan: RoomPlan): void {
     parts.add('room', cane(rib, 0.035, 7, 1), blend(SAGE, PALETTE.linen, 0.2));
   }
   addShipKitchen(house, w);
+  addShelves(house, w);
   addBerth(house, w);
   addRoundTable(house, plan);
   addStool(parts, at(w - 1.02, floor, -0.32), 0.6);
   addCrewSeat(house, at(w + 0.95, floor, -0.38), -0.35);
 
-  // Things at the window: a tall plant from the first seeds, a radio that hears the ship.
-  pot(parts, at(w - 0.95, floor, 0.68), 0.17, 0.3, PALETTE.clay);
-  plant(parts, at(w - 0.95, floor + 0.27, 0.68), {
-    leaves: 13,
-    height: 0.98,
-    reach: 0.42,
-    width: 0.055,
-    droop: 0.22,
-    seed: random() * 6,
-  });
+  // Things at the window: the first tomatoes, a radio that hears the ship, a cat.
+  addTomatoes(parts, at(w - 0.95, floor, 0.68), form.wishes.weight, random);
   const sill = window.y - window.height / 2 + 0.005;
-  addRadio(parts, at(w + 0.3, sill, room.front + 0.2));
-  pot(parts, at(w + 0.82, sill, room.front + 0.2), 0.05, 0.08, PALETTE.linen);
-  plant(parts, at(w + 0.82, sill + 0.07, room.front + 0.2), {
-    leaves: 9,
-    height: 0.13,
-    reach: 0.1,
-    width: 0.019,
-    droop: 0.03,
-    seed: 2.2,
-  });
+  addRadio(parts, at(w + 0.8, sill, room.front + 0.2));
   addCat(parts, at(w - 0.28, sill, room.front + 0.2), -0.5);
+  addHolds(house, w);
   // A trunk from Earth, low enough for a child to sit on.
   parts.add(
     'room',
@@ -324,7 +312,7 @@ export function addLandedRoom(house: House, plan: RoomPlan): void {
   );
 }
 
-function addShipKitchen({ parts, form, random }: House, w: number): void {
+function addShipKitchen({ parts, form }: House, w: number): void {
   const { floor, room } = form;
   const z = room.back + 0.24;
   const [from, to] = [w - 0.72, w + 2.0];
@@ -395,35 +383,83 @@ function addShipKitchen({ parts, form, random }: House, w: number): void {
     ),
     PALETTE.ink,
   );
+  const [thick, high] = byWeight<[number, number]>(
+    form.wishes,
+    [0.24, 0.42],
+    [0.26, 0.34],
+    [0.3, 0.2],
+  );
   parts.add(
     'room',
-    softBox([0.24, 0.34, 0.02], [w + 0.42, top + 0.17, room.back + 0.06], 0.008, [-0.14, 0, 0]),
+    softBox(
+      [thick, high, 0.02],
+      [w + 0.44, top + high / 2, room.back + 0.06],
+      0.008,
+      [-0.14, 0, 0],
+    ),
     PALETTE.woodDark,
   );
-  for (let i = 0; i < 4; i += 1)
-    jar(
-      parts,
-      w + 0.72 + i * 0.13,
-      top,
-      z - 0.1,
-      0.15 + 0.03 * ((i * 7) % 3),
-      [PALETTE.clay, PALETTE.linen, PALETTE.accent, PALETTE.linen][i]!,
-    );
-  // Two shelves on brackets.
-  const [low, up] = [floor + 1.36, floor + 1.72];
-  for (const y of [low, up]) {
+}
+
+/**
+ * Two boards on brackets, as at home. Where things weigh little they went up to where only a hop
+ * reaches. Where things weigh much the upper one came down in the first year, and the lower one split.
+ */
+function addShelves({ parts, form, random }: House, w: number): void {
+  const { floor, room, wishes } = form;
+  const isHeavy = wishes.weight === 2;
+  const top = floor + 0.9;
+  const z = room.back + 0.13;
+  const [low, up] = [
+    floor + byWeight(wishes, 1.58, 1.36, 1.34),
+    isHeavy ? top : floor + byWeight(wishes, 2.0, 1.72, 0),
+  ];
+  const board = (y: number, x0: number, x1: number, fall = 0): void => {
+    const long = Math.hypot(x1 - x0, fall);
     parts.add(
       'room',
-      softBox([2.35, 0.03, 0.22], [w + 0.6, y - 0.015, room.back + 0.13], 0.008),
+      softBox(
+        [long, wishes.weight === 0 ? 0.018 : 0.03, 0.22],
+        [(x0 + x1) / 2, y - 0.015 - fall / 2, z],
+        0.008,
+        [0, 0, -Math.atan2(fall, x1 - x0)],
+      ),
       BIRCH,
     );
-    for (const dx of [-0.95, 0, 0.95])
-      parts.add(
-        'room',
-        softBox([0.025, 0.1, 0.16], [w + 0.6 + dx, y - 0.075, room.back + 0.1], 0.006),
-        PALETTE.shellDark,
-      );
+  };
+  const bracket = (x: number, y: number, tall: number): void => {
+    parts.add(
+      'room',
+      softBox([0.025, tall, 0.16], [x, y - 0.025 - tall / 2, room.back + 0.1], 0.006),
+      PALETTE.shellDark,
+    );
+  };
+  const [from, to] = [w - 0.57, w + 1.78];
+  // The split board still holds, because a rod of the ship was set below it.
+  const split = w + 0.62;
+  const drop = 0.11;
+  const lowAt = (x: number): number =>
+    isHeavy ? low - drop * Math.max(0, 1 - Math.abs(x - split) / (split - from)) : low;
+  if (isHeavy) {
+    board(low, from, split - 0.004, drop);
+    board(low - drop, split + 0.004, to, -drop);
+    parts.add(
+      'room',
+      rod(at(split, top, z + 0.02), at(split, low - drop - 0.05, z + 0.02), 0.026, 10),
+      PALETTE.accent,
+    );
+    parts.add(
+      'room',
+      softBox([0.2, 0.03, 0.16], [split, low - drop - 0.045, z], 0.01),
+      PALETTE.shellDark,
+    );
+  } else {
+    board(low, from, to);
+    board(up, from, to);
   }
+  for (const dx of [-0.95, 0, 0.95])
+    for (const y of isHeavy ? (dx ? [low] : []) : [low, up])
+      bracket(w + 0.6 + dx, y, wishes.weight === 2 ? 0.2 : 0.1);
   let x = w - 0.42;
   for (const [thick, high, color] of [
     [0.032, 0.23, PALETTE.ink],
@@ -435,23 +471,33 @@ function addShipKitchen({ parts, form, random }: House, w: number): void {
     [0.026, 0.21, PALETTE.ink],
     [0.034, 0.22, PALETTE.linen],
   ] as const) {
-    book(parts, [x, low + high / 2, room.back + 0.13], [thick, high, 0.15], color);
+    book(parts, [x, lowAt(x) + high / 2, z], [thick, high, 0.15], color);
     x += thick + 0.004;
   }
-  for (let i = 0; i < 3; i += 1)
-    mug(parts, w + 0.35 + i * 0.13, low, room.back + 0.14, [PALETTE.linen, PALETTE.wool, SAGE][i]!);
-  pot(parts, at(w + 1.0, up, room.back + 0.14), 0.07, 0.1, PALETTE.linen);
-  plant(parts, at(w + 1.0, up + 0.085, room.back + 0.14), {
+  for (let i = 0; i < 3; i += 1) {
+    const mx = w + 1.0 + i * 0.13;
+    mug(parts, mx, lowAt(mx), room.back + 0.14, [PALETTE.linen, PALETTE.wool, SAGE][i]!);
+  }
+  addTileTries(parts, at(w + (isHeavy ? 0.9 : 0.42), up, z), [
+    TILE,
+    blend(TILE, PALETTE.clay, 0.45),
+    PALETTE.canvasSoil,
+    ...(isHeavy ? [] : [blend(TILE, PALETTE.ink, 0.3)]),
+  ]);
+  const vine = at(w + (isHeavy ? 1.55 : 1.25), up, room.back + 0.14);
+  pot(parts, vine, 0.07, 0.1, PALETTE.linen);
+  // Its leaves hang from the shelf as far as they are pulled.
+  plant(parts, vine.clone().add(at(0, 0.085, 0)), {
     leaves: 13,
-    height: 0.1,
-    reach: 0.22,
+    height: byWeight(wishes, 0.24, 0.1, 0.06),
+    reach: byWeight(wishes, 0.24, 0.22, 0.18),
     width: 0.026,
-    droop: 0.34,
+    droop: byWeight(wishes, 0.06, 0.34, 0.16),
     seed: 1 + random(),
   });
   // The planet they left, as big as an apple.
   const sea = blend(PALETTE.ink, PALETTE.linen, 0.22).offsetHSL(0, 0.18, 0.02);
-  const g = at(w + 0.12, up + 0.17, room.back + 0.14);
+  const g = at(w + (isHeavy ? -0.42 : 0.12), up + 0.17, room.back + 0.16);
   parts.add('room', new SphereGeometry(0.115, 26, 18).translate(g.x, g.y, g.z), (p) => {
     const q = p.clone().sub(g).divideScalar(0.115);
     const land =
@@ -475,35 +521,110 @@ function addShipKitchen({ parts, form, random }: House, w: number): void {
     ),
     PALETTE.woodDark,
   );
-  for (const [i, dx] of [-0.35, -0.22].entries())
-    jar(parts, w + dx, up, room.back + 0.13, 0.17 - i * 0.03, i ? PALETTE.clay : PALETTE.linen);
+}
+
+/** What hands found out they need: loops overhead to swing by, or bars to pull oneself up with. */
+function addHolds({ parts, form }: House, w: number): void {
+  const { floor, room, wishes } = form;
+  if (wishes.weight === 0) {
+    const [y, z] = [floor + 2.24, -0.02];
+    parts.add('room', rod(at(w - 1.5, y, z), at(w + 1.7, y, z), 0.016, 8), PALETTE.accent);
+    for (const dx of [-0.98, -0.52, 0.72, 1.18]) {
+      const swing = 0.03 * Math.sin(dx * 9);
+      parts.add(
+        'room',
+        softBox([0.034, 0.2, 0.006], [w + dx + swing / 2, y - 0.1, z], 0.002, [0, 0, swing * 5]),
+        PALETTE.webbing,
+      );
+      const ring = Array.from({ length: 16 }, (_, i) => {
+        const angle = (i / 16) * Math.PI * 2;
+        return at(w + dx + swing + Math.cos(angle) * 0.062, y - 0.255 + Math.sin(angle) * 0.062, z);
+      });
+      parts.add('room', rope(ring, 0.011, 6, true), PALETTE.accent);
+    }
+  }
+  if (wishes.weight === 2) {
+    // Beside the bed from floor to ceiling, and all along the counter.
+    const x = w - 0.92;
+    const z = room.back + 0.92;
+    parts.add('room', rod(at(x, floor, z), at(x, floor + 2.4, z), 0.024, 10), PALETTE.accent);
+    for (const y of [0.02, 2.38])
+      parts.add(
+        'room',
+        rod(at(x, floor + y - 0.02, z), at(x, floor + y + 0.02, z), 0.07, 14),
+        PALETTE.shellDark,
+      );
+    const rail = floor + 0.8;
+    const front = room.back + 0.62;
+    parts.add(
+      'room',
+      rod(at(w - 0.7, rail, front), at(w + 1.98, rail, front), 0.02, 9),
+      PALETTE.accent,
+    );
+    for (const dx of [-0.6, 0.64, 1.88])
+      parts.add(
+        'room',
+        rod(at(w + dx, rail, front), at(w + dx, rail, front - 0.12), 0.013, 7),
+        PALETTE.steel,
+      );
+  }
 }
 
 /** A berth of the ship with a curtain. The picture over it shows a sea. */
 function addBerth({ parts, form }: House, w: number): void {
-  const { floor, room } = form;
+  const { floor, room, wishes } = form;
   const [x, z] = [w - 1.78, room.back + 0.5];
-  parts.add(
-    'room',
-    softBox([1.56, 0.34, 0.94], [x, floor + 0.18, z], 0.05, [0, 0, 0], 2),
-    blend(SAGE, PALETTE.leafDark, 0.25),
-  );
-  addMattress(parts, [1.52, 0.17, 0.92], [x, floor + 0.42, z], PALETTE.linen);
-  addMattress(parts, [1.0, 0.1, 0.96], [x + 0.24, floor + 0.485, z], PALETTE.wool);
-  parts.add(
-    'room',
-    drape(
-      [at(x - 0.24, floor + 0.51, z + 0.475), at(x + 0.72, floor + 0.51, z + 0.475)],
-      at(0, 0, 1),
-      0.3,
-      3,
-      0.012,
-    ),
-    PALETTE.wool,
-  );
-  addCushion(parts, [0.4, 0.18, 0.6], [x - 0.52, floor + 0.58, z], PALETTE.linen, [0, 0, 0.3]);
+  const green = blend(SAGE, PALETTE.leafDark, 0.25);
+  /** Upper side of what the mattress lies on. */
+  const base = floor + byWeight(wishes, 1.5, 0.25, 0.05);
+  if (wishes.weight === 0) {
+    // A bunk under the ceiling, for whoever can hop that high. Below it is room to sit.
+    parts.add('room', softBox([1.56, 0.07, 0.94], [x, base - 0.035, z], 0.02), green);
+    parts.add('room', softBox([1.56, 0.13, 0.025], [x, base + 0.05, z + 0.47], 0.01), BIRCH);
+    for (const dx of [-0.6, 0.62])
+      parts.add(
+        'room',
+        rod(at(x + dx, base - 0.02, z + 0.4), at(x + dx, floor + 2.38, z + 0.2), 0.009, 6),
+        PALETTE.webbing,
+      );
+    parts.add('room', softBox([1.56, 0.36, 0.94], [x, floor + 0.18, z], 0.05, [0, 0, 0], 2), green);
+    addMattress(
+      parts,
+      [1.52, 0.1, 0.92],
+      [x, floor + 0.4, z],
+      blend(PALETTE.ink, PALETTE.linen, 0.2),
+    );
+    addCushion(
+      parts,
+      [0.4, 0.14, 0.4],
+      [x + 0.35, floor + 0.62, room.back + 0.14],
+      PALETTE.accent,
+      [1.3, 0, 0],
+    );
+  } else
+    parts.add(
+      'room',
+      softBox([1.56, base - floor, 0.94], [x, (floor + base) / 2 + 0.005, z], 0.05, [0, 0, 0], 2),
+      wishes.weight === 2 ? BIRCH : green,
+    );
+  addMattress(parts, [1.52, 0.17, 0.92], [x, base + 0.085, z], PALETTE.linen);
+  addMattress(parts, [1.0, 0.1, 0.96], [x + 0.24, base + 0.15, z], PALETTE.wool);
+  // Up in the bunk a board keeps the blanket in.
+  if (wishes.weight > 0)
+    parts.add(
+      'room',
+      drape(
+        [at(x - 0.24, base + 0.175, z + 0.475), at(x + 0.72, base + 0.175, z + 0.475)],
+        at(0, 0, 1),
+        byWeight(wishes, 0, 0.25, 0.2),
+        3,
+        0.012,
+      ),
+      PALETTE.wool,
+    );
+  addCushion(parts, [0.4, 0.18, 0.6], [x - 0.52, base + 0.245, z], PALETTE.linen, [0, 0, 0.3]);
   // A sea, a beach, a sky.
-  const [px, py] = [x + 0.1, floor + 1.5];
+  const [px, py] = [x + 0.1, floor + byWeight(wishes, 1.12, 1.5, 1.16)];
   parts.add(
     'room',
     softBox([0.66, 0.46, 0.03], [px, py, room.back + 0.02], 0.008),
@@ -534,7 +655,11 @@ function addBerth({ parts, form }: House, w: number): void {
   // Reading lamp.
   parts.add(
     'lantern',
-    new SphereGeometry(0.045, 12, 8).translate(w - 1.75 - 0.6, floor + 1.72, room.back + 0.13),
+    new SphereGeometry(0.045, 12, 8).translate(
+      w - 2.35,
+      floor + berthLampOf(form),
+      room.back + 0.13,
+    ),
     PALETTE.linen,
   );
 }
@@ -572,15 +697,17 @@ function addCrewSeat({ parts }: House, foot: Vector3, turn: number): void {
 }
 
 function addRoundTable({ parts, form }: House, { table }: RoomPlan): void {
-  const top = form.floor + table.high;
+  const { floor, wishes } = form;
+  const top = floor + table.high;
   const { x, z } = table;
+  const thick = byWeight(wishes, 0.024, 0.04, 0.075);
   parts.add(
     'room',
     turned(
       [
-        [0.2, -0.04],
-        [0.55, -0.038],
-        [0.565, -0.025],
+        [0.2, -thick],
+        [0.55, -thick + 0.002],
+        [0.565, -thick + 0.012],
         [0.565, -0.01],
         [0.55, 0],
       ],
@@ -589,54 +716,27 @@ function addRoundTable({ parts, form }: House, { table }: RoomPlan): void {
     ),
     BIRCH,
   );
+  const leg = byWeight(wishes, 0.02, 0.038, 0.1);
+  const foot = byWeight(wishes, 0.17, 0.26, 0.36);
   parts.add(
     'room',
     turned(
       [
-        [0.26, 0],
-        [0.24, 0.03],
-        [0.05, 0.08],
-        [0.038, 0.3],
-        [0.045, 0.62],
-        [0.16, 0.7],
+        [foot, 0],
+        [foot * 0.92, 0.03],
+        [leg * 1.3, 0.05 + leg],
+        [leg, 0.3],
+        [leg * 1.15, 0.62 - leg],
+        [Math.max(0.12, leg * 2), table.high - thick],
       ],
-      [x, form.floor, z],
+      [x, floor, z],
       18,
     ),
     PALETTE.shellDark,
   );
-  setTable(parts, top, x, z, PALETTE.linen);
-}
-
-/** A bowl of fruit, cups, and an open book: somebody sat here a minute ago. */
-function setTable(parts: House['parts'], top: number, x: number, z: number, color: Color): void {
-  parts.add(
-    'room',
-    turned(
-      [
-        [0.05, 0],
-        [0.09, 0.02],
-        [0.135, 0.075],
-        [0.128, 0.075],
-        [0.08, 0.026],
-      ],
-      [x + 0.12, top, z - 0.14],
-      20,
-    ),
-    color,
-  );
-  for (const [i, [dx, dy, dz, r]] of (
-    [
-      [-0.045, 0.062, -0.02, 0.043],
-      [0.045, 0.06, -0.012, 0.041],
-      [0.002, 0.06, 0.048, 0.039],
-      [0.004, 0.112, 0.002, 0.04],
-    ] as const
-  ).entries())
-    addFruit(parts, at(x + 0.12 + dx, top + dy, z - 0.14 + dz), r, i);
-  mug(parts, x - 0.3, top, z + 0.05, color);
-  mug(parts, x + 0.38, top, z + 0.12, PALETTE.ink);
-  addOpenBook(parts, at(x - 0.06, top, z + 0.26), 0.2);
+  addBread(parts, at(x + 0.1, top, z - 0.1), wishes.weight);
+  mug(parts, x - 0.33, top, z + 0.08, PALETTE.linen);
+  mug(parts, x + 0.36, top, z + 0.2, PALETTE.ink);
 }
 
 /** The room under the sweep: arches overhead, a bed in the wall, clay, cane, and cloth. */
@@ -657,7 +757,7 @@ export function addBornRoom(house: House, plan: RoomPlan): void {
       print(w + 0.75, room.back + 0.25, 1.2, 0.25, 0.6),
       print(room.left + 0.2, -0.5, 0.25, 0.9, 0.55),
       print(w + 0.78, -0.4, 0.12, 0.12, 0.45),
-      print(w - 0.95, 0.4, 0.12, 0.12, 0.5),
+      print(plantOf(form), 0.42, 0.13, 0.13, 0.5),
     ],
   );
   // Ceiling: a mat below the reed.
@@ -741,20 +841,14 @@ export function addBornRoom(house: House, plan: RoomPlan): void {
   addLongTable(house, plan);
   addSeats(house, plan);
 
-  // Plants stand where the light is, in the pots they were sown in.
-  const px = w - window.width / 2 + 0.16;
-  pot(parts, at(px, floor, 0.42), 0.19, 0.34, FIRED);
-  if (random() > 0.45)
-    plant(parts, at(px, floor + 0.3, 0.42), {
-      leaves: 15,
-      // Behind a small window it stays small, or nobody would see the room.
-      height: window.width > 2.4 ? 1.02 : 0.78,
-      reach: window.width > 2.4 ? 0.44 : 0.3,
-      width: 0.055,
-      droop: 0.2,
-      seed: random() * 6,
-    });
-  else uprightPlant(parts, at(px, floor + 0.3, 0.42), random() * 3);
+  // The reed of the roof stands where the light is. Behind a small window it stays small.
+  addPapyrus(
+    parts,
+    at(plantOf(form), floor, 0.42),
+    wishes.weight,
+    window.width > 2.4 ? byWeight(wishes, 1.3, 1.05, 0.7) : byWeight(wishes, 1.0, 0.85, 0.62),
+    random,
+  );
   const sill = window.y - window.height / 2 + 0.005;
   for (const [i, dx] of [0.62, 0.8, 0.95].entries()) {
     const foot = at(w + dx * (window.width / 2.6), sill, room.front + 0.12);
@@ -1120,25 +1214,8 @@ function addHearthSide(house: House): void {
     PALETTE.woodDark,
   );
   // Bowls and a tall pitcher.
-  const bowl = (x: number, y: number, bz: number, r: number, color: Color): void => {
-    parts.add(
-      'room',
-      turned(
-        [
-          [r * 0.45, 0],
-          [r * 0.8, r * 0.2],
-          [r, r * 0.58],
-          [r * 0.94, r * 0.58],
-          [r * 0.7, r * 0.22],
-        ],
-        [x, y, bz],
-        20,
-      ),
-      color,
-    );
-  };
   for (let i = 0; i < 3; i += 1)
-    bowl(w + 0.02, top + i * 0.03, z, 0.13 - i * 0.012, i % 2 ? PALETTE.linen : FIRED);
+    bowl(parts, at(w + 0.02, top + i * 0.03, z), 0.13 - i * 0.012, i % 2 ? PALETTE.linen : FIRED);
   parts.add(
     'room',
     turned(
@@ -1156,7 +1233,9 @@ function addHearthSide(house: House): void {
     ),
     blend(PALETTE.ink, PALETTE.linen, 0.3),
   );
-  const [low, up] = [floor + 1.3, floor + 1.64];
+  const [low, up] = byWeight(wishes, [1.52, 1.92], [1.36, 1.7], [1.3, 1.56]).map(
+    (y) => floor + y,
+  ) as [number, number];
   const [sa, sb] = [w - 0.3, Math.min(to - 0.05, w + 1.55)];
   for (const y of [low, up])
     for (const dz of [0.07, 0.15, 0.23])
@@ -1176,19 +1255,30 @@ function addHearthSide(house: House): void {
       ),
       CORD,
     );
-  for (let i = 0; i < 6; i += 1) {
-    const x = sa + 0.26 + i * 0.2;
-    if (x > sb - 0.2) break;
-    if (i % 3 === 1) bowl(x, low, room.back + 0.15, 0.085, PALETTE.linen);
-    else
-      jar(
-        parts,
-        x,
-        low,
-        room.back + 0.15,
-        0.14 + 0.03 * (i % 2),
-        [FIRED, PALETTE.linen, PALETTE.accent, blend(PALETTE.ink, PALETTE.linen, 0.3)][i % 4]!,
-      );
+  for (const [i, dx] of [0.3, 0.52, 0.72].entries())
+    bowl(
+      parts,
+      at(sa + dx, low, room.back + 0.15),
+      0.095 - 0.012 * i,
+      i === 1 ? FIRED : PALETTE.linen,
+    );
+  // What dries hangs from the shelf over the warm bench.
+  const long = byWeight(wishes, 0.4, 0.27, 0.2);
+  for (const [i, dx] of [0.62, 0.8, 1.06, 1.62].entries()) {
+    const x = sa + dx;
+    if (x > sb - 0.08) break;
+    addDryBundle(
+      parts,
+      at(x, low - 0.03, room.back + 0.2),
+      long * (0.85 + 0.12 * (i % 3)),
+      byWeight(wishes, 0.036, 0.045, 0.058),
+      [
+        REED_NEW,
+        blend(PALETTE.leafDark, PALETTE.webbing, 0.45),
+        blend(PALETTE.wool, PALETTE.woodDark, 0.3),
+        REED_NEW,
+      ][i]!,
+    );
   }
   basket(house, at(sa + 0.4, up, room.back + 0.16), 0.12, 0.15, 'room');
   for (const [i, color] of [PALETTE.ink, PALETTE.linen, PALETTE.accent].entries())
@@ -1206,7 +1296,6 @@ function addHearthSide(house: House): void {
     droop: 0.34,
     seed: random() * 5,
   });
-  void wishes;
 }
 
 /** One slab with round ends on three bundles of cane: everybody eats here, and whoever comes by. */
@@ -1230,7 +1319,14 @@ function addLongTable({ parts, form }: House, { table }: RoomPlan): void {
         ),
         wishes.weight === 2 ? FIRED : CANE,
       );
-  setTable(parts, top, x, z, blend(PALETTE.linen, PALETTE.clay, 0.12));
+  addWeaving(
+    parts,
+    at(x + 0.12, top, z - 0.06),
+    wishes.weight,
+    blend(PALETTE.ink, PALETTE.linen, 0.12),
+  );
+  bowl(parts, at(x - 0.36, top, z - 0.14), 0.1, blend(PALETTE.linen, PALETTE.clay, 0.12));
+  bowl(parts, at(x + 0.52, top, z - 0.12), 0.075, FIRED);
 }
 
 function addSeats({ parts, form, random }: House, { stands }: RoomPlan): void {
@@ -1273,12 +1369,12 @@ function addSeats({ parts, form, random }: House, { stands }: RoomPlan): void {
   const z = -0.62;
   parts.add(
     'room',
-    softBox([0.5, 0.42, long], [room.left + 0.22, floor + 0.2, z], 0.06, [0, 0, 0], 3),
+    softBox([0.64, 0.42, long], [room.left + 0.29, floor + 0.2, z], 0.06, [0, 0, 0], 3),
     blend(wallTone(form), FIRED, 0.28),
   );
   parts.add(
     'room',
-    softBox([0.46, 0.075, long - 0.12], [room.left + 0.23, floor + 0.425, z], 0.035, [0, 0, 0], 3),
+    softBox([0.6, 0.075, long - 0.12], [room.left + 0.3, floor + 0.425, z], 0.035, [0, 0, 0], 3),
     blend(PALETTE.ink, PALETTE.linen, 0.2),
   );
   addCushion(

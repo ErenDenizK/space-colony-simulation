@@ -1,11 +1,20 @@
 import { type Color, Vector3 } from 'three';
 import { blend, PALETTE, shade } from '../../kit/palette';
-import { chamferedOutline, lerp, rod, rope, softBox, sweepInPlane } from '../../kit/shapes';
+import {
+  chamferedOutline,
+  gridSurface,
+  lerp,
+  rod,
+  rope,
+  softBox,
+  sweepInPlane,
+} from '../../kit/shapes';
 import { crateWeight } from './things-outside';
-import { byWeight, type House } from './form';
+import { addRime } from './coat';
+import { byWeight, type Form, type House } from './form';
 import { facets, ticks } from './shapes';
 import { at } from './things';
-import { BEAM, TILE, vary } from './tints';
+import { BEAM, BIRCH, SAGE, TILE, vary } from './tints';
 
 /**
  * The roof as they had it at home: tiles on battens, battens on rafters, a beam on posts, and a
@@ -19,7 +28,11 @@ export function addGable(house: House): void {
   for (const x of form.bays) addRafter(house, x);
   addFrontBeam(house);
   if (form.wishes.weight === 0) addTies(house);
-  if (form.wishes.weight === 2) addProps(house);
+  if (form.wishes.weight === 2) {
+    addProps(house);
+    addPatch(house);
+  }
+  if (form.wishes.isFrigid) addRime(house);
 }
 
 type Quad = [Vector3, Vector3, Vector3, Vector3];
@@ -88,6 +101,7 @@ function addTiles(house: House): void {
         const x0 = Math.max(-reach, lerp(-reach, reach, (i + shift) / count) + 0.004);
         const x1 = Math.min(reach, lerp(-reach, reach, (i + 1 + shift) / count) - 0.004);
         if (x1 - x0 < 0.12) continue;
+        if (from === 0 && isPatched(form, (x0 + x1) / 2, (row + 0.5) / rows)) continue;
         // A few were pressed again in later years, from the soil of another pit.
         const isNew = random() > 0.975;
         addTile(
@@ -173,7 +187,7 @@ function addVerges({ parts, form }: House): void {
 /** A curved rafter from the front beam over the ridge to a short post behind the house. */
 function addRafter(house: House, x: number): void {
   const { parts, form } = house;
-  const { roof, frame, wishes, postsZ, floor } = form;
+  const { roof, frame, wishes, postsZ, floor, right } = form;
   const lift = -0.03 - frame / 2;
   const path = Array.from({ length: 25 }, (_, i) => roof.at(x, lerp(0.02, 0.975, i / 24), lift));
   for (const p of path) p.x = x;
@@ -182,19 +196,27 @@ function addRafter(house: House, x: number): void {
     sweepInPlane(path, at(1, 0, 0), chamferedOutline(frame, frame * 0.62, 0.014)),
     BEAM,
   );
-  const radius = byWeight(wishes, 0.05, 0.066, 0.105);
+  const radius = byWeight(wishes, 0.05, 0.066, 0.13);
   const head = roof.heightAt(x, postsZ, lift) - frame / 2;
-  // Steel posts of the ship, with a shoe on the deck and a brace to both sides.
+  // The roof is longer than the deck, so the last post goes past it to the ground.
+  const isBeside = x + radius * 2 > right + 0.35;
+  // Steel posts of the ship, with a shoe below and a brace to both sides.
   parts.add(
     'hard',
-    rod(at(x, floor - 0.1, postsZ), at(x, head, postsZ), radius, 14),
+    rod(at(x, isBeside ? 0 : floor - 0.1, postsZ), at(x, head, postsZ), radius, 14),
     PALETTE.shellDark,
   );
   parts.add(
     'hard',
-    softBox([radius * 4, 0.03, radius * 4], [x, floor + 0.016, postsZ], 0.01),
+    softBox([radius * 4, 0.03, radius * 4], [x, isBeside ? 0.105 : floor + 0.016, postsZ], 0.01),
     PALETTE.shellDark,
   );
+  if (isBeside)
+    parts.add(
+      'hard',
+      softBox([0.46, 0.16, 0.46], [x, 0.02, postsZ], 0.035, [0, 0.06, 0], 2),
+      PALETTE.shellInside,
+    );
   for (const [dx, dy] of [
     [-1, 0.05],
     [1, 0.05],
@@ -297,26 +319,126 @@ function strap(path: Vector3[], normals: Vector3[], width: number) {
   return facets(quads.flat());
 }
 
-/** On a heavy world the front beam sagged in the second year. Whatever was at hand went below it. */
-function addProps({ parts, form }: House): void {
+/** Where the tiles were taken off again, as shares of the front slope and places along it. */
+const PATCH = { from: 2.15, to: 4.75, low: 0.1, high: 0.88 };
+const isPatched = ({ wishes }: Form, x: number, share: number): boolean =>
+  wishes.weight === 2 && x > PATCH.from && x < PATCH.to && share > PATCH.low && share < PATCH.high;
+
+/** The beam gave way in the second year. A jack of the ship went below it, and by the door a pile. */
+function addProps(house: House): void {
+  const { parts, form, random } = house;
   const { roof, bays, postsZ, frame, floor } = form;
-  for (const [i, x] of [
-    (bays[0]! + bays[1]!) / 2 + 0.75,
-    (bays[3]! + bays[4]!) / 2,
-    (bays[4]! + bays[5]!) / 2 + 0.1,
-  ].entries()) {
-    const top = roof.heightAt(x, postsZ, -0.03 - frame) - 0.05 - frame * 0.45;
+  const under = (x: number): number =>
+    roof.heightAt(x, postsZ, -0.03 - frame) - 0.05 - frame * 0.45;
+  const x = (bays[2]! + bays[3]!) / 2;
+  const top = under(x);
+  const z = postsZ + 0.02;
+  parts.add(
+    'hard',
+    rod(at(x + 0.1, floor + 0.05, z), at(x, top - 0.08, z), 0.06, 14),
+    PALETTE.steel,
+  );
+  parts.add(
+    'hard',
+    rod(at(x + 0.1, floor + 0.05, z), at(x + 0.05, floor + 1.15, z), 0.088, 14),
+    PALETTE.accent,
+  );
+  parts.add(
+    'hard',
+    rod(at(x - 0.13, floor + 1.17, z), at(x + 0.23, floor + 1.17, z), 0.02, 8),
+    PALETTE.fitting,
+  );
+  for (const [px, y] of [
+    [x + 0.1, floor + 0.03],
+    [x, top - 0.05],
+  ] as const)
+    parts.add('hard', softBox([0.44, 0.08, 0.3], [px, y, z], 0.014), BIRCH);
+  // Full crates carry as well as any pillar, as long as nobody needs what is in them.
+  const pile = -2.72;
+  const high = under(pile) - 0.1;
+  const count = 5;
+  const step = (high - floor) / count;
+  for (let i = 0; i < count; i += 1) {
+    const wide = 0.62 - i * 0.03;
+    const turn = [0.05, -0.08, 0.03, 0.12, -0.04][i]!;
+    const center: [number, number, number] = [
+      pile + 0.05 * Math.sin(i * 2.4),
+      floor + step * (i + 0.5),
+      postsZ - 0.03,
+    ];
+    const color = [PALETTE.shell, PALETTE.canvasSoil, PALETTE.canvas, PALETTE.shell, SAGE][i]!;
     parts.add(
       'hard',
-      rod(at(x, floor, postsZ + 0.02), at(x, top - 0.1, postsZ + 0.02), 0.075, 12),
-      i === 1 ? PALETTE.accent : PALETTE.steel,
+      softBox([wide, step - 0.012, 0.46], center, 0.05, [0, turn, 0], 2),
+      vary(color, 0.05, random),
     );
     parts.add(
       'hard',
-      rod(at(x, floor + 0.7, postsZ + 0.02), at(x, floor + 1.1, postsZ + 0.02), 0.095, 12),
-      PALETTE.steel,
+      softBox([wide + 0.014, 0.05, 0.474], [center[0], center[1] + step * 0.3, center[2]], 0.012, [
+        0,
+        turn,
+        0,
+      ]),
+      shade(color, 0.72),
     );
-    for (const y of [floor + 0.03, top - 0.05])
-      parts.add('hard', softBox([0.34, 0.07, 0.26], [x, y, postsZ + 0.02], 0.012), BEAM);
   }
+  for (const [i, dx] of [-0.13, 0.13].entries())
+    parts.add(
+      'hard',
+      softBox([0.3, 0.1, 0.34], [pile + dx, high + 0.05, postsZ], 0.012, [0, 0, i ? -0.16 : 0.16]),
+      BIRCH,
+    );
+}
+
+/** Above the sag the tiles came down again, and a sail of the ship went up under battens. */
+function addPatch({ parts, form, random }: House): void {
+  const { roof } = form;
+  const crest = roof.crestAt(0);
+  const { from, to, low, high } = PATCH;
+  const xs = ticks(from - 0.12, to + 0.12, 0.16);
+  const ss = ticks(low - 0.03, high + 0.03, 0.05);
+  const battens = [0.24, 0.5, 0.76].map((t) => lerp(low, high, t));
+  parts.add(
+    'hard',
+    gridSurface(
+      ss.map((t) =>
+        xs.map((x) => {
+          const held = Math.min(...battens.map((b) => Math.abs(b - t))) / 0.13;
+          const swell = 0.035 * Math.min(1, held) * (0.7 + 0.3 * Math.sin(x * 5));
+          return roof.at(x, t * crest, 0.062 + swell);
+        }),
+      ),
+    ),
+    blend(PALETTE.canvas, PALETTE.canvasSoil, 0.18),
+  );
+  for (const t of battens)
+    parts.add(
+      'hard',
+      sweepInPlane(
+        ticks(from - 0.2, to + 0.2, 0.3).map((x) => roof.at(x, t * crest, 0.075)),
+        at(0, 0, 1),
+        chamferedOutline(0.035, 0.08, 0.008),
+      ),
+      BIRCH,
+    );
+  // The tiles wait in piles beside the house, for a beam that can bear them.
+  // Where ice is sawn, that corner is taken.
+  const back = form.wishes.isIce ? -2.1 : 0;
+  for (const [i, [x, z, count]] of (
+    [
+      [form.right + 1.0, 1.75, 9],
+      [form.right + 1.05, 1.12, 6],
+    ] as const
+  ).entries())
+    for (let k = 0; k < count; k += 1)
+      parts.add(
+        'hard',
+        softBox(
+          [0.5, 0.045, 0.42],
+          [x + 0.02 * Math.sin(k * 3 + i), 0.02 + k * 0.05, z + back + 0.015 * Math.cos(k * 5)],
+          0.01,
+          [0, 0.1 * Math.sin(k * 2.1 + i), 0],
+        ),
+        vary(shade(TILE, 1.1), 0.14, random),
+      );
 }

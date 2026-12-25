@@ -31,6 +31,11 @@ export interface SkinPatch {
   places: [number, number][];
 }
 
+/** Meters outward from the husk: one value, or one for each place. */
+type Out = number | ((turn: number, y: number) => number);
+const outAt = (out: Out, turn: number, y: number): number =>
+  typeof out === 'number' ? out : out(turn, y);
+
 const TURN = Math.PI * 2;
 const SAMPLES = 240;
 /** Skin between the edge of an opening and the ribs beside it. */
@@ -158,11 +163,23 @@ export class Husk {
   }
 
   /** Points along a rib. */
-  rib(index: number, from: number, to: number, steps: number, out: number): Vector3[] {
+  rib(index: number, from: number, to: number, steps: number, out: Out): Vector3[] {
     return Array.from({ length: steps + 1 }, (_, i) => {
       const share = lerp(from, to, i / steps);
-      return this.at(this.ribTurn(index, this.heightAt(share)), share, out);
+      const y = this.heightAt(share);
+      const turn = this.ribTurn(index, y);
+      return this.at(turn, share, outAt(out, turn, y));
     });
+  }
+
+  /** About how many meters a place lies outside the edge of an opening. */
+  distanceTo(opening: Opening, turn: number, y: number): number {
+    const across = wrapAngle(turn - opening.turn) * this.metersPerTurn(opening);
+    const { halfWidth, halfHeight, power } = opening;
+    const share =
+      (Math.abs(across / halfWidth) ** power + Math.abs((y - opening.y) / halfHeight) ** power) **
+      (1 / power);
+    return Math.max(0, share - 1) * Math.min(halfWidth, halfHeight);
   }
 
   /** Points on the edge of an opening. `grow` widens it on all sides. */
@@ -198,7 +215,7 @@ export class Husk {
   skin(
     from: number,
     to: number,
-    options: { out?: number; puff?: number; columns?: number; rowMeters?: number } = {},
+    options: { out?: Out; puff?: number; columns?: number; rowMeters?: number } = {},
   ): SkinPatch[] {
     const { out = 0, puff = this.form.puff, columns = 6, rowMeters = 0.19 } = options;
     const patches: SkinPatch[] = [];
@@ -207,7 +224,7 @@ export class Husk {
       const swell = (across: number, y: number, share: number): number => {
         const wide =
           Math.abs(this.ribTurn(gore + 1, y) - this.ribTurn(gore, y)) * this.radiusAt(share);
-        return out + puff * Math.min(1, wide / 0.5) * (4 * across * (1 - across)) ** 0.62;
+        return puff * Math.min(1, wide / 0.5) * (4 * across * (1 - across)) ** 0.62;
       };
       const add = (start: number, end: number): void => {
         const steps = Math.max(1, Math.round(((end - start) * length) / rowMeters));
@@ -219,7 +236,8 @@ export class Husk {
           return Array.from({ length: columns + 1 }, (_, c) => {
             const across = c / columns;
             places.push([across, y]);
-            return this.at(lerp(a, b, across), share, swell(across, y, share));
+            const turn = lerp(a, b, across);
+            return this.at(turn, share, outAt(out, turn, y) + swell(across, y, share));
           });
         });
         patches.push({ geometry: gridSurface(rows, { flip: false }), places });
@@ -246,7 +264,7 @@ export class Husk {
     opening: Opening,
     gore: number,
     swell: (across: number, y: number, share: number) => number,
-    out: number,
+    out: Out,
   ): SkinPatch {
     const scale = this.metersPerTurn(opening);
     const half = opening.halfHeight + BAND;
@@ -286,9 +304,9 @@ export class Husk {
         const across = clamp01((x * t - left) / (right - left));
         const height = opening.y + y * t;
         places.push([across, height]);
-        const full = swell(across, height, this.shareAt(height)) - out;
-        const share = ring / rings;
-        return this.beside(opening, x * t, y * t, out + full * Math.min(1, share * 1.3));
+        const full = swell(across, height, this.shareAt(height));
+        const own = outAt(out, opening.turn + (x * t) / scale, height);
+        return this.beside(opening, x * t, y * t, own + full * Math.min(1, (ring / rings) * 1.3));
       }),
     );
     return { geometry: gridSurface(rows, { closed: true, flip: true }), places };
@@ -326,7 +344,7 @@ export class Husk {
   hoop(
     y: number,
     radius: number,
-    out: number,
+    out: Out,
     weave: number,
     options: { phase?: number; sides?: number; perGore?: number; swell?: number } = {},
   ): BufferGeometry[] {
@@ -346,7 +364,7 @@ export class Husk {
       }
       const wave = Math.cos(((i / perGore + phase) % 2) * Math.PI) * weave;
       const between = 4 * within * (1 - within);
-      run.push(this.at(turn, share, out + wave + between * swell));
+      run.push(this.at(turn, share, outAt(out, turn, y) + wave + between * swell));
     }
     if (run.length > 1) runs.push(run);
     return runs.map((path) => rope(path, radius, sides));

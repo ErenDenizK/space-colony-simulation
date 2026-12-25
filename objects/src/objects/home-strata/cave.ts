@@ -1,7 +1,7 @@
 import { type BufferGeometry, Color, Vector2, Vector3 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { blend, PALETTE, shade } from '../../kit/palette';
-import { gridSurface, lerp, type PartBin, softBox } from '../../kit/shapes';
+import { gridSurface, lerp, type PartBin, rope, softBox } from '../../kit/shapes';
 import type { Colors, Form } from './form';
 import { BAMBOO, from, Furnisher, REED } from './furniture';
 import { type Hole, outlineOf, spanAt } from './openings';
@@ -31,7 +31,10 @@ export function caveOf(form: Form): Cave {
     back: -3.72,
     high,
     table,
-    lantern: from(table[0] - 0.12, by(2.35, 2.02, 1.72), table[1] + 0.05),
+    lantern:
+      weight === 'heavy'
+        ? from(-1.35, high - 0.14, table[1] - 0.25)
+        : from(table[0] - 0.12, by(2.35, 2.04, 0), table[1] + 0.05),
     bed: {
       s: by(-1.55, -1.75, -1.75),
       a: by(0.62, 0.92, 1.0),
@@ -55,7 +58,8 @@ function plate(
   for (const { s, a } of holes)
     for (let i = 0; i <= 18; i += 1) lines.push(s - a * Math.cos((i / 18) * Math.PI));
   const columns = lines
-    .filter((x) => x >= left && x <= right)
+    // Rounding may put the last line a hair outside, and without it a whole strip would be missing.
+    .filter((x) => x > left - 1e-6 && x < right + 1e-6)
     .sort((p, q) => p - q)
     .filter((x, i, all) => i === 0 || x - all[i - 1]! > 1e-4);
   const parts: BufferGeometry[] = [];
@@ -105,6 +109,8 @@ function sectionOf(cave: Cave, inset: number): Vector2[] {
     new Vector2(r, 0),
   ];
 }
+
+const UP = new Vector2(0, 1);
 
 /** Where a ray from the middle of the window meets the vault. */
 function meet(outline: readonly Vector2[], origin: Vector2, direction: Vector2): Vector2 {
@@ -192,17 +198,37 @@ export function addCave(
   kit.add(gridSurface(shell, { closed: true, flip: true }), wash);
 
   const end = sectionOf(cave, 0.45);
+  // The wall at the end reaches a hand's breadth into the vault around it, so that no gap can open.
+  const tuck = 0.1;
   const highAt = (x: number): number =>
-    Math.max(0.02, meet(end, new Vector2(x, 0.01), new Vector2(0, 1)).y);
+    tuck +
+    Math.max(
+      0.02,
+      meet(end, new Vector2(Math.min(right - 0.47, Math.max(left + 0.47, x)), 0.01), UP).y,
+    );
   const niches = NICHES(about.weight);
-  const span: [number, number] = [left + 0.452, right - 0.452];
+  const span: [number, number] = [left + 0.45 - tuck, right - 0.45 + tuck];
   const cut = [bed, ...niches];
   kit.add(
-    plate((x, y) => from(x, y, back), span, [0, (x) => Math.min(washHigh, highAt(x))], cut),
+    plate((x, y) => from(x, y, back), span, [0, () => washHigh], cut),
     burnished,
   );
   kit.add(
     plate((x, y) => from(x, y, back), span, [washHigh, (x) => Math.max(washHigh, highAt(x))], cut),
+    plaster,
+  );
+  // The earth behind the plaster, a hand's breadth outside the vault. Where two pieces of plaster
+  // meet without shared corners, a hairline would show the sky. Here it shows more plaster.
+  const behindEnd = back - 0.24;
+  kit.add(
+    gridSurface(
+      [atDepth(-0.05, front - 0.02), atDepth(-0.05, back + 0.4), atDepth(0.38, behindEnd)],
+      { closed: true, flip: true },
+    ),
+    plaster,
+  );
+  kit.add(
+    plate((x, y) => from(x, y, behindEnd), span, [0, highAt], cut),
     plaster,
   );
   for (const hole of [bed, ...niches]) {
@@ -245,18 +271,24 @@ export function addCave(
 
   addFloor(kit, cave, clay, front);
   addBed(kit, form, cave);
-  addShelves(kit, niches, back, colors);
+  addShelves(kit, niches, back, colors, about.weight);
   addBenches(kit, form, cave, worn, front);
   addTable(kit, form, table, colors);
   addWindowSeat(kit, form, colors, random);
   addPlay(kit, colors, front);
-  kit.lantern(
-    cave.lantern.toArray(),
-    0.17,
-    0.3,
-    Math.max(0.1, cave.high - cave.lantern.y - 0.2),
-    6,
-  );
+  if (about.weight === 'heavy') {
+    // Nothing hangs over a head here. One lamp clings to the vault, and one stands on the bench.
+    const { x, y, z } = cave.lantern;
+    kit.lantern([x, y, z], 0.24, 0.12, 0.04, 3);
+    kit.lantern([1.12, 0.6, back + 0.34], 0.15, 0.3, 0.001, 6);
+  } else
+    kit.lantern(
+      cave.lantern.toArray(),
+      0.17,
+      0.3,
+      Math.max(0.1, cave.high - cave.lantern.y - 0.2),
+      6,
+    );
   addWellMouth(kit, form, cave, clay);
   return cave;
 }
@@ -344,29 +376,24 @@ function addShelves(
   niches: readonly Hole[],
   back: number,
   { clay, plaster }: Colors,
+  weight: Form['about']['weight'],
 ): void {
   const glazes = [PALETTE.ink, PALETTE.linen, PALETTE.leafDark, clay, PALETTE.accent];
   niches.forEach((hole, i) => {
     const y = hole.base! + 0.004;
     const z = back - 0.1;
+    // What came out of the kiln, in the colors of their own glazes.
+    const fits = { light: 0.052, usual: 0.062, heavy: 0.07 }[weight];
     if (i === 0) {
-      kit.jug([hole.s - 0.08, y, z], 0.066, 0.2, glazes[0]!);
-      kit.jug([hole.s + 0.08, y, z - 0.02], 0.05, 0.13, glazes[1]!, 0.6);
+      vessel(kit, weight, [hole.s - 0.085, y, z], fits, glazes[0]!);
+      vessel(kit, weight, [hole.s + 0.095, y, z - 0.02], fits * 0.78, glazes[1]!);
     } else if (i === 1) {
       for (let n = 0; n < 4; n += 1)
         kit.bowl([hole.s - 0.1, y + n * 0.022, z], 0.082, 0.05, n % 2 ? plaster : clay);
-      kit.pot([hole.s + 0.11, y, z], 0.05, 0.08, PALETTE.linen);
-      kit.plant([hole.s + 0.11, y + 0.07, z], {
-        leaves: 8,
-        height: 0.1,
-        reach: 0.15,
-        width: 0.022,
-        droop: 0.2,
-        seed: 1.3,
-      });
+      vessel(kit, weight, [hole.s + 0.11, y, z], fits * 0.8, glazes[4]!);
     } else {
-      kit.jug([hole.s - 0.03, y, z], 0.085, 0.17, glazes[2]!, 0.35);
-      kit.mug([hole.s + 0.11, y, z + 0.02], glazes[4]!, false);
+      vessel(kit, weight, [hole.s - 0.04, y, z], fits * 1.05, glazes[2]!);
+      kit.mug([hole.s + 0.12, y, z + 0.02], glazes[1]!, false);
     }
   });
 }
@@ -432,12 +459,8 @@ function addBenches(
   );
 }
 
-function addTable(
-  kit: Furnisher,
-  form: Form,
-  [x, z]: [number, number],
-  { clay, plaster }: Colors,
-): void {
+function addTable(kit: Furnisher, form: Form, [x, z]: [number, number], colors: Colors): void {
+  const { clay } = colors;
   const { weight } = form.about;
   const top = 0.74;
   const slab = weight === 'heavy' ? 0.085 : weight === 'light' ? 0.024 : 0.045;
@@ -499,32 +522,7 @@ function addTable(
         0.021,
       );
     }
-  // Supper for several, from vessels of the same clay.
-  kit.bowl([x + 0.05, top, z - 0.08], 0.15, 0.085, PALETTE.ink);
-  for (const [i, [dx, dz]] of (
-    [
-      [-0.03, -0.05],
-      [0.1, -0.03],
-      [0.04, -0.14],
-      [0.045, -0.075],
-    ] as const
-  ).entries())
-    kit.fruit(
-      [x + dx + 0.01, top + (i === 3 ? 0.115 : 0.075), z + dz],
-      0.042,
-      [PALETTE.accent, PALETTE.wool, blend(PALETTE.accent, PALETTE.leaf, 0.3), PALETTE.wool][i]!,
-    );
-  for (const [i, [dx, dz]] of (
-    [
-      [-0.36, 0.12],
-      [0.36, 0.2],
-      [0.3, -0.34],
-    ] as const
-  ).entries()) {
-    kit.bowl([x + dx, top, z + dz], 0.072, 0.045, i === 1 ? clay : plaster);
-    kit.mug([x + dx + 0.12, top, z + dz - 0.06], i === 1 ? PALETTE.linen : PALETTE.leafDark, false);
-  }
-  kit.jug([x - 0.24, top, z - 0.24], 0.075, 0.23, blend(clay, PALETTE.linen, 0.15), 0.4);
+  addClayWork(kit, form, [x, top, z], colors);
   // Low stools, turned on a wheel like the pots, with a pad of woven reed.
   for (const [sx, sz] of [STOOLS.left, STOOLS.right]) {
     if (weight === 'heavy')
@@ -563,7 +561,141 @@ function addTable(
   }
 }
 
-export const STOOLS = { left: [-1.42, -1.95], right: [0.4, -1.5] } as const;
+/**
+ * What a pot looks like here. Wet clay sinks under its own weight, so where that is weak a wall can
+ * be as thin as a leaf and rise as high as an arm, and where it is strong a vessel stays low and
+ * thick, with a wide foot.
+ */
+function vessel(
+  kit: Furnisher,
+  weight: Form['about']['weight'],
+  at: [number, number, number],
+  size: number,
+  color: Color,
+): void {
+  const outline = {
+    light: [
+      [0.26, 0],
+      [0.3, 0.05],
+      [0.42, 1.3],
+      [0.5, 2.3],
+      [0.36, 3.1],
+      [0.13, 3.7],
+      [0.11, 4.7],
+      [0.17, 5],
+      [0.14, 4.95],
+    ],
+    usual: [
+      [0.5, 0],
+      [0.62, 0.12],
+      [0.98, 0.9],
+      [0.92, 1.5],
+      [0.55, 2.05],
+      [0.46, 2.3],
+      [0.58, 2.5],
+      [0.5, 2.46],
+    ],
+    heavy: [
+      [1.05, 0],
+      [1.12, 0.12],
+      [1.3, 0.5],
+      [1.28, 0.82],
+      [1.12, 1],
+      [0.92, 0.98],
+      [0.88, 0.6],
+    ],
+  }[weight] as [number, number][];
+  // The wheel leaves a round belly, not a row of rings.
+  const smooth = outline.slice(1).flatMap(([r1, y1], i): [number, number][] => {
+    const [r0, y0] = outline[i]!;
+    return [0, 0.5].map((t) => [lerp(r0, r1, t) * (t > 0 && y1 > y0 ? 1.015 : 1), lerp(y0, y1, t)]);
+  });
+  kit.turned(
+    [...smooth, outline.at(-1)!].map(([r, y]): [number, number] => [r * size, y * size]),
+    at,
+    color,
+    22,
+  );
+}
+
+/** Raw clay is dark and dull. It gets its color in the kiln. */
+const RAW = blend(PALETTE.shell, PALETTE.woodDark, 0.45);
+
+/**
+ * Somebody makes pots at this table, every evening, from the ground of this world: a pot in work on
+ * its turning plate, coil on coil, a lump of clay under a wet cloth, and two that dry.
+ */
+function addClayWork(
+  kit: Furnisher,
+  form: Form,
+  [x, y, z]: [number, number, number],
+  { clay, plaster }: Colors,
+): void {
+  const { weight } = form.about;
+  const wheel: [number, number] = [x + 0.06, z + 0.04];
+  kit.turned(
+    [
+      [0.06, 0],
+      [0.06, 0.03],
+      [0.17, 0.034],
+      [0.172, 0.05],
+      [0.166, 0.054],
+    ],
+    [wheel[0], y, wheel[1]],
+    PALETTE.woodDark,
+    30,
+  );
+  // Coils laid by hand, smooth below and still open above.
+  const [count, thick, wide] = {
+    light: [15, 0.011, 0.062],
+    usual: [8, 0.0125, 0.1],
+    heavy: [4, 0.019, 0.145],
+  }[weight] as [number, number, number];
+  for (let i = 0; i < count; i += 1) {
+    const v = i / (count - 1);
+    const r = wide * (0.72 + 0.34 * Math.sin(Math.PI * (0.12 + 0.66 * v)));
+    const loop = Array.from({ length: 26 }, (_, k) => {
+      const t = (k / 26) * Math.PI * 2;
+      return from(
+        wheel[0] + Math.cos(t) * r,
+        y + 0.054 + thick * (1 + 1.72 * i),
+        wheel[1] + Math.sin(t) * r,
+      );
+    });
+    kit.add(rope(loop, thick, 6, true), shade(RAW, 0.96 + 0.1 * v));
+  }
+  const end = y + 0.054 + thick * (1 + 1.72 * count);
+  kit.turned(
+    [
+      [wide * 0.8, 0],
+      [wide * 0.8, 0.004],
+    ],
+    [wheel[0], end - thick * 3.2, wheel[1]],
+    shade(RAW, 0.5),
+    20,
+  );
+  // The lump, and the bowl of water for the fingers.
+  kit.add(
+    softBox([0.19, 0.12, 0.15], [x - 0.36, y + 0.058, z + 0.1], 0.05, [0, 0.4, 0], 3),
+    shade(RAW, 0.9),
+  );
+  kit.drape(
+    [x - 0.47, y + 0.124, z + 0.16],
+    [x - 0.27, y + 0.124, z + 0.17],
+    0.1,
+    1,
+    0.008,
+    plaster,
+  );
+  kit.bowl([x + 0.37, y, z + 0.2], 0.075, 0.05, PALETTE.ink);
+  // Two that dry, each a little paler than when it was wet.
+  const size = { light: 0.075, usual: 0.082, heavy: 0.088 }[weight];
+  vessel(kit, weight, [x - 0.22, y, z - 0.27], size, blend(RAW, plaster, 0.45));
+  vessel(kit, weight, [x + 0.33, y, z - 0.24], size * 0.86, blend(RAW, plaster, 0.62));
+  kit.mug([x - 0.12, y, z + 0.36], blend(clay, PALETTE.linen, 0.3), false);
+}
+
+const STOOLS = { left: [-1.42, -1.95], right: [0.4, -1.5] } as const;
 
 /** The horn of the window is a seat. Somebody sits there every evening, so it has its own cushions. */
 function addWindowSeat(kit: Furnisher, form: Form, { clay }: Colors, random: () => number): void {
@@ -583,13 +715,14 @@ function addWindowSeat(kit: Furnisher, form: Form, { clay }: Colors, random: () 
   const shelf = Math.max(lie(x), bottom + 0.05) + 0.02;
   kit.box([0.3, 0.035, 0.32], [x, shelf, -0.24], clay, 0.012);
   kit.pot([x, shelf + 0.017, -0.23], 0.088, 0.15, blend(clay, PALETTE.linen, 0.5));
-  const tall = Math.min(0.6, window.b * 0.62);
+  // It stays low, so that whoever sits behind it can be seen, except where stems weigh nothing.
+  const isTall = about.weight === 'light';
   kit.plant([x, shelf + 0.15, -0.23], {
-    leaves: 13,
-    height: tall,
-    reach: 0.3,
-    width: 0.042,
-    droop: 0.16,
+    leaves: isTall ? 13 : 17,
+    height: isTall ? 0.6 : 0.2,
+    reach: isTall ? 0.3 : 0.22,
+    width: isTall ? 0.042 : 0.026,
+    droop: 0.1,
     seed: 0.4 + random() * 3,
   });
   // Stones that children carried home.
