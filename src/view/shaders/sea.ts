@@ -319,11 +319,12 @@ vec3 waterAt(vec3 p, vec3 up, vec3 eye, float away, float depth, vec3 bed, vec3 
 
   // Whitecaps stand on the highest crests. What is too small to see counts as a share.
   float foam = 0.0;
-  float blur = sqrt(waves.blind * waves.blind + 0.004);
+  float blur = sqrt(waves.blind * waves.blind + 0.02);
   if (uCaps.y > 1e-5 && bellAbove(uCaps.x, waves.crest + 0.57, blur) > 0.002) {
-    float torn = noiseAt(vec3(lee.x / 9.0, uCaps.w * 2.0, lee.y / 21.0), middle / 9.0).r * 0.55
-      + noiseAt(vec3(lee.x / 2.3, uCaps.w * 4.0, lee.y / 3.1), middle / 2.3).g * 0.45;
-    foam = bellAbove(uCaps.x, waves.crest + (torn - 0.62) * 1.5, blur) * gust;
+    vec4 fine = noiseAt(vec3(lee.x / 2.3, uCaps.w * 4.0, lee.y / 3.1), middle / 2.3);
+    float torn = noiseAt(vec3(lee.x / 9.0, uCaps.w * 2.0, lee.y / 21.0), middle / 9.0).r * 0.55 + fine.g * 0.45;
+    // It is thick at the crest and thin at its torn edge.
+    foam = bellAbove(uCaps.x, waves.crest + (torn - 0.62) * 1.5, blur) * gust * (0.45 + 0.7 * smoothstep(0.15, 0.85, fine.a));
     // Close by, foam is a net of bubbles with holes in it.
     float holes = noiseAt(vec3(lee.x / 0.9, uCaps.w * 6.0, lee.y / 0.6), middle / 0.6).b * 0.6
       + noiseAt(vec3(lee.x / 0.23, 0.7, lee.y / 0.17), middle / 0.17).g * 0.4;
