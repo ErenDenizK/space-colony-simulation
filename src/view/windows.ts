@@ -1,0 +1,129 @@
+/**
+ * Which windows are lit at a given hour of a given day.
+ *
+ * One lit window in a home is one person who is awake there. Nothing is
+ * scattered for effect: when people die or leave, their windows go dark.
+ */
+
+import type { Person, Sample, Structure } from '../core/colony/types.ts';
+import { RandomStream } from '../core/random.ts';
+import { MAX_WINDOW_SLOTS } from './objects/model.ts';
+import type { Placement } from './settlement.ts';
+
+/** One person's stay in one room. */
+export interface Stay {
+  person: number;
+  house: number;
+  slot: number;
+  from: number;
+  to: number;
+}
+
+/** Gives every resident a window of their own. The large front window goes first. */
+export function assignWindows(people: readonly Person[], lastDay: number): Stay[] {
+  const moves: { person: number; house: number; from: number; to: number }[] = [];
+  for (const person of people) {
+    const end = person.end ? person.end.day : lastDay + 1;
+    person.homes.forEach((home, i) => {
+      if (home.house === null) return;
+      const next = person.homes[i + 1];
+      const to = Math.min(end, next ? next.day : lastDay + 1);
+      if (to > home.day) moves.push({ person: person.id, house: home.house, from: home.day, to });
+    });
+  }
+  moves.sort((a, b) => a.from - b.from || a.person - b.person);
+  const rooms = new Map<number, Stay[]>();
+  const stays: Stay[] = [];
+  for (const move of moves) {
+    const list = rooms.get(move.house) ?? [];
+    const busy = new Set(list.filter((stay) => stay.to > move.from).map((stay) => stay.slot));
+    let slot = 0;
+    while (busy.has(slot) && slot < MAX_WINDOW_SLOTS - 1) slot += 1;
+    const stay = { ...move, slot };
+    list.push(stay);
+    rooms.set(move.house, list);
+    stays.push(stay);
+  }
+  return stays;
+}
+
+export interface LightInputs {
+  placements: readonly Placement[];
+  structures: readonly Structure[];
+  stays: readonly Stay[];
+  history: readonly Sample[];
+  day: number;
+  /** Position within the day, from 0 at midnight to 1. Null where no star sets the rhythm. */
+  clock: number | null;
+}
+
+/** Whether someone is awake at home, by the clock that they live by. */
+export function awakeAtHome(person: number, day: number, clock: number | null): boolean {
+  const habit = new RandomStream('habit', person);
+  const late = habit.normal(0, 0.035);
+  const shift = habit.uniform();
+  // Without a star, people keep three shifts, so some window is always lit.
+  const time = clock === null ? shift : (((clock - late) % 1) + 1) % 1;
+  const out = new RandomStream('evening', person, Math.floor(day)).uniform();
+  if (clock === null) return time > 0.34 && time < 0.68 ? out < 0.9 : out < 0.12;
+  if (time > 0.27 && time < 0.35) return out < 0.8;
+  if (time >= 0.35 && time < 0.71) return out < 0.18;
+  if (time >= 0.71 && time < 0.95) return out < 0.86;
+  return out < 0.06;
+}
+
+export function statusAt(structure: Structure, day: number): 'unbuilt' | 'working' | 'broken' | 'ruined' {
+  if (day < structure.builtDay) return 'unbuilt';
+  let status: 'working' | 'broken' | 'ruined' = 'working';
+  for (const change of structure.timeline) {
+    if (change.day > day) break;
+    status = change.status;
+  }
+  return status;
+}
+
+/** Brightness of every window slot, `MAX_WINDOW_SLOTS` per placement. */
+export function windowLights(inputs: LightInputs): Float32Array {
+  const { placements, structures, stays, history, day, clock } = inputs;
+  const lights = new Float32Array(placements.length * MAX_WINDOW_SLOTS);
+  const byStructure = new Map<number, number>();
+  placements.forEach((placement, row) => {
+    if (placement.structure !== null) byStructure.set(placement.structure, row);
+  });
+
+  let sample: Sample | undefined;
+  for (const line of history) {
+    if (line.day > day) break;
+    sample = line;
+  }
+  const populated = (sample?.population ?? 1) > 0;
+  const power = sample
+    ? Math.min(1, sample.powerGeneration / Math.max(sample.powerDemand, 1e-6))
+    : 1;
+
+  for (const stay of stays) {
+    if (day < stay.from || day >= stay.to) continue;
+    const row = byStructure.get(stay.house);
+    if (row === undefined || !awakeAtHome(stay.person, day, clock)) continue;
+    const tone = new RandomStream('lamp', stay.person).between(0.72, 1.12);
+    lights[row * MAX_WINDOW_SLOTS + stay.slot] = tone * (0.45 + 0.55 * power);
+  }
+
+  const working = clock === null || (clock > 0.3 && clock < 0.76);
+  placements.forEach((placement, row) => {
+    if (placement.kind === 'house') return;
+    const structure = placement.structure === null ? null : structures[placement.structure];
+    if (structure && statusAt(structure, day) !== 'working') return;
+    if (!populated) return;
+    const luck = new RandomStream('shift', placement.structure ?? row, Math.floor(day));
+    for (let slot = 0; slot < MAX_WINDOW_SLOTS; slot += 1) {
+      let level = 0;
+      if (placement.kind === 'greenhouse') level = power > 0.55 ? 0.16 : 0;
+      else if (placement.kind === 'mast') level = 1.4;
+      else if (placement.kind === 'landing-ship') level = 0.5;
+      else level = luck.chance(working ? 0.85 : 0.4) ? 0.65 * (0.4 + 0.6 * power) : 0;
+      lights[row * MAX_WINDOW_SLOTS + slot] = level;
+    }
+  });
+  return lights;
+}

@@ -1,0 +1,71 @@
+/**
+ * Takes pictures of the real scene, without a window or a graphics card.
+ *
+ *   node tools/shoot.ts <folder> '<json>'
+ *
+ * The JSON holds `load` (what to show) and `shots` (a name and an eye for each
+ * picture). See `src/app/lab.ts` for the fields.
+ */
+
+import { mkdirSync } from 'node:fs';
+import { chromium } from 'playwright';
+import { createServer } from 'vite';
+
+interface Job {
+  load: Record<string, unknown> & { width?: number; height?: number };
+  shots: (Record<string, unknown> & { name: string })[];
+  scale?: number;
+}
+
+const [folder, json] = process.argv.slice(2);
+if (!folder || !json) throw new Error('Usage: node tools/shoot.ts <folder> <json>');
+const jobs = JSON.parse(json) as Job | Job[];
+mkdirSync(folder, { recursive: true });
+
+const server = await createServer({ server: { port: 0, host: '127.0.0.1' }, logLevel: 'error' });
+await server.listen();
+const address = server.httpServer!.address();
+if (address === null || typeof address === 'string') throw new Error('No port.');
+const browser = await chromium.launch({
+  args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
+});
+for (const job of Array.isArray(jobs) ? jobs : [jobs]) {
+  const width = job.load.width ?? 960;
+  const height = job.load.height ?? 600;
+  const page = await browser.newPage({
+    viewport: { width, height },
+    deviceScaleFactor: job.scale ?? 1,
+  });
+  const seen = new Set<string>();
+  page.on('console', (message) => {
+    const text = message.text().replace(/0x[0-9a-f]+/g, '');
+    // Reading a picture back always stalls; that says nothing about the scene.
+    if (text.includes('GPU stall') || seen.has(text) || seen.size > 6) return;
+    seen.add(text);
+    if (message.type() === 'error' || message.type() === 'warning')
+      console.log(`[${message.type()}]`, text.slice(0, 3000));
+  });
+  page.on('pageerror', (error) => console.log('[page error]', error.message));
+  await page.goto(`http://127.0.0.1:${address.port}/lab.html`);
+  await page.waitForFunction(() => 'lab' in window);
+  const loaded = await page.evaluate(
+    (load) => (window as never as { lab: { load(r: unknown): unknown } }).lab.load(load),
+    { ...job.load, width, height },
+  );
+  console.log(JSON.stringify(loaded));
+  for (const { name, ...shot } of job.shots) {
+    // Shoot and read inside one task, so that the browser cannot clear the canvas in between.
+    const result = await page.evaluate((request) => {
+      const lab = (window as never as { lab: { shoot(r: unknown): Record<string, unknown> } }).lab;
+      const info = lab.shoot(request);
+      const url = document.querySelector('canvas')!.toDataURL('image/png');
+      return { info, url };
+    }, shot);
+    const { writeFileSync } = await import('node:fs');
+    writeFileSync(`${folder}/${name}.png`, Buffer.from(result.url.split(',')[1]!, 'base64'));
+    console.log(name, JSON.stringify(result.info));
+  }
+  await page.close();
+}
+await browser.close();
+await server.close();

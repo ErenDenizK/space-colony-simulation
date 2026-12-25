@@ -1,0 +1,217 @@
+/** Shared shader code: reading the air tables, and the light at any point. */
+
+/** Uniforms and lookups for air. Matches the tables in `src/view/air.ts`. */
+export const AIR = /* glsl */ `
+uniform vec3 uCenter;
+uniform float uRadius;
+uniform float uAirTop;
+uniform float uGasHeight;
+uniform float uHazeHeight;
+uniform vec3 uGas;
+uniform vec3 uHaze;
+uniform vec3 uHazeAlbedo;
+uniform vec3 uHazeForward;
+uniform vec3 uStarDirection;
+uniform vec3 uStarLight;
+uniform vec3 uNight;
+uniform sampler2D uTransmittance;
+uniform sampler2D uScatter;
+uniform sampler2D uSky;
+uniform highp sampler3D uNoise;
+uniform vec3 uDrift;
+uniform vec4 uCloud; // coverage, optical depth per meter, base, top
+uniform vec3 uCloudColor;
+uniform float uCloudWorld;
+
+const float PI = 3.14159265;
+const float LOWEST_SINE = -0.5;
+
+/** Share of starlight that reaches a height, for a star at a given sine above the horizon. */
+vec3 starlightAt(float height, float sine) {
+  float r = uRadius + clamp(height, 0.0, uAirTop - 1.0);
+  float top = uRadius + uAirTop;
+  float horizon = sqrt(top * top - uRadius * uRadius);
+  float rho = sqrt(max(0.0, r * r - uRadius * uRadius));
+  float edge = -rho / r;
+  float clear = clamp((sine - edge) / 0.02 + 0.5, 0.0, 1.0);
+  float mu = max(sine, edge);
+  float d = -r * mu + sqrt(max(0.0, r * r * (mu * mu - 1.0) + top * top));
+  float nearest = top - r;
+  float farthest = rho + horizon;
+  vec2 uv = vec2((d - nearest) / max(farthest - nearest, 1e-3), rho / horizon);
+  uv = (uv * vec2(159.0, 47.0) + 0.5) / vec2(160.0, 48.0);
+  return texture(uTransmittance, uv).rgb * clear;
+}
+
+vec3 scatteredAt(float height, float sine) {
+  vec2 uv = vec2((sine - LOWEST_SINE) / (1.0 - LOWEST_SINE), sqrt(clamp(height / uAirTop, 0.0, 1.0)));
+  uv = (clamp(uv, 0.0, 1.0) * vec2(31.0, 19.0) + 0.5) / vec2(32.0, 20.0);
+  return texture(uScatter, uv).rgb;
+}
+
+/** Light of the whole sky on level ground, per unit of starlight. */
+vec3 skyAt(float height, float sine) {
+  vec2 uv = vec2(
+    (sine - LOWEST_SINE) / (1.0 - LOWEST_SINE),
+    sqrt(clamp(height / (uAirTop * 0.6), 0.0, 1.0))
+  );
+  uv = (clamp(uv, 0.0, 1.0) * vec2(47.0, 7.0) + 0.5) / vec2(48.0, 8.0);
+  return texture(uSky, uv).rgb;
+}
+
+float lobe(float g, float cosine) {
+  return (1.0 - g * g) / (4.0 * PI * pow(1.0 + g * g - 2.0 * g * cosine, 1.5));
+}
+vec3 hazePhase(float cosine) {
+  float back = 0.18 * lobe(-0.25, cosine);
+  return vec3(
+    0.82 * lobe(uHazeForward.r, cosine) + back,
+    0.82 * lobe(uHazeForward.g, cosine) + back,
+    0.82 * lobe(uHazeForward.b, cosine) + back
+  );
+}
+
+/** Cloud cover, 0 to 1, over a point on the ground, seen from the planet's center. */
+float cloudCover(vec3 onSphere) {
+  if (uCloud.x <= 0.0) return 0.0;
+  vec3 p = onSphere + uDrift;
+  float wide = texture(uNoise, p / 31000.0).r;
+  float mid = texture(uNoise, p / 11700.0 + 0.37).r;
+  float n = wide * 0.55 + mid * 0.45;
+  float edge = 1.0 - uCloud.x;
+  // The stored noise is spread evenly between 0 and 1, so the cover matches the parameter.
+  return smoothstep(edge - 0.02, edge + 0.22, n + 0.06);
+}
+`;
+
+/** Everything that lights a surface: star, sky, night, and the colony itself. */
+export const LIGHT = /* glsl */ `
+uniform highp sampler2DShadow uShadow0;
+uniform highp sampler2DShadow uShadow1;
+uniform highp sampler2DShadow uShadow2;
+uniform highp sampler2DShadow uShadow3;
+uniform mat4 uShadowMatrix[4];
+uniform vec4 uShadowTexel; // size of one shadow texel in meters, per map
+uniform float uShadowOn;
+uniform float uShadowStep;
+uniform sampler2D uPools;
+uniform vec4 uPoolArea; // center x, center z, half width, unused
+uniform vec3 uWindowLight; // light that a lit window gives off
+uniform vec4 uLampPosition; // xyz, strength
+uniform mat4 uLampMatrix;
+uniform highp sampler2DShadow uLampShadow;
+
+float tap(highp sampler2DShadow map, vec3 at, float texel) {
+  float sum = 0.0;
+  for (int y = -1; y <= 1; y++)
+    for (int x = -1; x <= 1; x++)
+      sum += texture(map, vec3(at.xy + vec2(x, y) * texel, at.z));
+  return sum / 9.0;
+}
+
+/** Share of direct starlight at a point. Maps are fixed to the settlement, never to the camera. */
+float starShadow(vec3 p, vec3 n) {
+  if (uShadowOn < 0.5) return 1.0;
+  float lit = 1.0;
+  float open = 1.0;
+  float slant = 1.0 - max(dot(n, uStarDirection), 0.0);
+  for (int i = 0; i < 4; i++) {
+    float size = uShadowTexel[i];
+    vec3 q = p + n * size * (0.9 + 2.2 * slant);
+    vec3 at = (uShadowMatrix[i] * vec4(q, 1.0)).xyz;
+    vec2 border = abs(at.xy - 0.5) * 2.0;
+    float inside = 1.0 - smoothstep(0.82, 0.97, max(border.x, border.y));
+    if (inside <= 0.0 || at.z <= 0.0 || at.z >= 1.0) continue;
+    float texel = uShadowStep;
+    float s;
+    if (i == 0) s = tap(uShadow0, at, texel);
+    else if (i == 1) s = tap(uShadow1, at, texel);
+    else if (i == 2) s = tap(uShadow2, at, texel);
+    else s = tap(uShadow3, at, texel);
+    lit = mix(lit, s, inside * open);
+    open *= 1.0 - inside;
+    if (open < 0.01) break;
+  }
+  return lit;
+}
+
+/** Light of the target room's lamp that falls out through its window. */
+float lampReach(vec3 p, vec3 n) {
+  if (uLampPosition.w <= 0.0) return 0.0;
+  vec3 away = uLampPosition.xyz - p;
+  float d2 = dot(away, away);
+  if (d2 > 3600.0) return 0.0;
+  vec4 at = uLampMatrix * vec4(p + n * 0.02, 1.0);
+  if (at.w <= 0.0) return 0.0;
+  vec3 q = at.xyz / at.w;
+  if (q.x < 0.0 || q.x > 1.0 || q.y < 0.0 || q.y > 1.0) return 0.0;
+  // The lamp has a size, so shadows soften with distance.
+  float spread = 0.0011 + 0.0006 * sqrt(d2) * 0.5;
+  float sum = 0.0;
+  for (int y = -2; y <= 2; y++)
+    for (int x = -2; x <= 2; x++)
+      sum += texture(uLampShadow, vec3(q.xy + vec2(x, y) * spread, q.z));
+  float facing = max(dot(n, away) / sqrt(d2), 0.0);
+  float fade = 1.0 - smoothstep(900.0, 3600.0, d2);
+  return sum / 25.0 * facing * fade / (d2 + 1.0);
+}
+
+struct Light {
+  vec3 star;
+  vec3 sky;
+  vec3 colony;
+};
+
+/** \`open\` is how much of the sky the point sees. */
+Light lightAt(vec3 p, vec3 n, float open, vec3 ground) {
+  vec3 out_ = p - uCenter;
+  float r = length(out_);
+  vec3 up = out_ / r;
+  float height = r - uRadius;
+  float sine = dot(up, uStarDirection);
+  Light light;
+
+  vec3 direct = starlightAt(height, sine);
+  float overcast = 0.0;
+  if (uCloud.x > 0.0 && height < uCloud.z) {
+    // Where the star's ray crosses the cloud layer decides whether this spot lies in shade.
+    float climb = (0.5 * (uCloud.z + uCloud.w) - height) / max(sine, 0.12);
+    vec3 cross_ = normalize(out_ + uStarDirection * climb) * uRadius;
+    float cover = cloudCover(cross_);
+    float depth = uCloud.y * (uCloud.w - uCloud.z);
+    direct *= exp(-cover * depth * 0.55);
+    overcast = uCloud.x * (1.0 - exp(-depth * 0.35));
+  }
+  float facing = max(dot(n, uStarDirection), 0.0);
+  float shade = facing > 0.0 && sine > -0.3 ? starShadow(p, n) : 1.0;
+  light.star = uStarLight * direct * facing * shade;
+
+  vec3 sky = skyAt(height, sine);
+  // Clouds trade direct light for a soft gray light from everywhere.
+  vec3 above = starlightAt(uCloud.w, sine) * max(sine, 0.0) + sky;
+  sky = mix(sky, above * 0.45, overcast);
+  float upward = dot(n, up);
+  float dome = 0.5 + 0.5 * upward;
+  vec3 bounce = (direct * max(sine, 0.0) + sky) * ground * (0.5 - 0.5 * upward);
+  light.sky = uStarLight * (sky * dome + bounce * 0.8) * open;
+  light.sky += uNight * PI * (0.35 + 0.65 * dome) * mix(open, 1.0, 0.15);
+
+  light.colony = vec3(0.0);
+  vec2 at = (p.xz - uPoolArea.xy) / uPoolArea.z;
+  if (max(abs(at.x), abs(at.y)) < 1.0 && uPoolArea.z > 0.0) {
+    vec4 pool = texture(uPools, at * 0.5 + 0.5);
+    float low = exp(-max(p.y, 0.0) * 0.45);
+    light.colony = uWindowLight * pool.rgb * low * (0.45 + 0.55 * upward);
+  }
+  light.colony += uWindowLight * lampReach(p, n) * uLampPosition.w;
+  return light;
+}
+
+/** Softens contact: what stands on the ground takes sky light away from it. */
+float standingShade(vec3 p) {
+  vec2 at = (p.xz - uPoolArea.xy) / uPoolArea.z;
+  if (max(abs(at.x), abs(at.y)) >= 1.0 || uPoolArea.z <= 0.0) return 1.0;
+  float shade = texture(uPools, at * 0.5 + 0.5).a;
+  return 1.0 - clamp(shade, 0.0, 0.85) * exp(-max(p.y, 0.0) * 0.5);
+}
+`;

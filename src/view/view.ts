@@ -1,0 +1,212 @@
+/** Shows one run on one planet at one moment: the only door between the app and the picture. */
+
+import { Vector3 } from 'three';
+import { smoothstep } from '../core/math.ts';
+import type { ColonyState } from '../core/colony/types.ts';
+import type { Planet } from '../core/planet/parameters.ts';
+import { derivePlanet, type PlanetFacts } from '../core/planet/physics.ts';
+import { descentPose, type DescentPath } from './descent.ts';
+import { objectModel } from './objects/catalog.ts';
+import { MAX_WINDOW_SLOTS } from './objects/model.ts';
+import { planSettlement, type Placement, type SettlementPlan } from './settlement.ts';
+import { starDirection } from './sky.ts';
+import { Stage, type EyePose, type Quality, type TargetWindow } from './stage.ts';
+import type { Terrain } from './terrain.ts';
+import { assignWindows, statusAt, windowLights, type Stay } from './windows.ts';
+import { groundAt, terrainOf, type WorldData } from './world.ts';
+
+/** Days that a new structure takes to rise in the picture. */
+const RISE_DAYS = 40;
+
+export class ColonyView {
+  readonly stage: Stage;
+  private planet: Planet | null = null;
+  private facts: PlanetFacts | null = null;
+  private world: WorldData | null = null;
+  private terrain: Terrain | null = null;
+  private state: ColonyState | null = null;
+  private plan: SettlementPlan | null = null;
+  private stays: Stay[] = [];
+  private path: DescentPath | null = null;
+  private target: TargetWindow | null = null;
+  private day = 0;
+  private clock = 0.8;
+  private shownKey = '';
+  /** 0 in orbit, 1 at the window. */
+  position = 0;
+
+  constructor(canvas: HTMLCanvasElement, quality: Quality) {
+    this.stage = new Stage(canvas, quality);
+  }
+
+  setWorld(planet: Planet, world: WorldData): void {
+    this.planet = planet;
+    this.facts = derivePlanet(planet.parameters);
+    this.world = world;
+    this.terrain = terrainOf(world);
+    this.stage.setWorld(world);
+    this.state = null;
+    this.plan = null;
+    this.target = null;
+    this.path = null;
+    this.stage.setSettlement([], () => 0, () => 0);
+    this.stage.setLights(new Float32Array(0), null);
+    this.stage.setStar(starDirection(planet.parameters, this.facts, this.clock));
+    this.updatePath();
+  }
+
+  /** Shows the settlement of a finished run. */
+  setRun(state: ColonyState): void {
+    if (!this.world || !this.terrain || !this.planet) throw new Error('Set a world first.');
+    this.state = state;
+    const world = this.world;
+    const terrain = this.terrain;
+    this.plan = planSettlement(
+      state.structures,
+      (x, z) => {
+        const y = groundAt(world, terrain, x, z);
+        const lean = Math.max(
+          Math.abs(groundAt(world, terrain, x + 14, z) - y),
+          Math.abs(groundAt(world, terrain, x, z + 14) - y),
+        );
+        return { y, steep: lean > 5 };
+      },
+      world.look.cloudWorld,
+      world.front,
+      this.planet.id,
+    );
+    this.stays = assignWindows(state.people, state.clock.day);
+    this.shownKey = '';
+    this.target = null;
+  }
+
+  /** Moves to a day of the run and an hour of the day, from 0 at midnight to 1. */
+  setMoment(day: number, clock: number): void {
+    this.day = day;
+    this.clock = clock;
+    if (!this.planet || !this.facts) return;
+    this.stage.setStar(starDirection(this.planet.parameters, this.facts, clock));
+    this.refresh();
+  }
+
+  private refresh(): void {
+    const { state, plan } = this;
+    if (!state || !plan) return;
+    const growthOf = (placement: Placement): number => {
+      if (placement.structure === null) return 1;
+      const structure = state.structures[placement.structure]!;
+      if (structure.builtDay <= 0) return this.day >= 0 ? 1 : 0;
+      return smoothstep(-RISE_DAYS, 0, this.day - structure.builtDay);
+    };
+    const key = plan.placements
+      .map((p) => {
+        const structure = p.structure === null ? null : state.structures[p.structure]!;
+        return `${Math.round(growthOf(p) * 20)}${structure ? statusAt(structure, this.day)[0] : ''}`;
+      })
+      .join();
+    const lights = windowLights({
+      placements: plan.placements,
+      structures: state.structures,
+      stays: this.stays,
+      history: state.history,
+      day: this.day,
+      clock: this.facts?.star && !this.planet?.parameters.tidallyLocked ? this.clock : null,
+    });
+    plan.placements.forEach((p, row) => {
+      if (growthOf(p) < 1) lights.fill(0, row * MAX_WINDOW_SLOTS, (row + 1) * MAX_WINDOW_SLOTS);
+    });
+    if (key !== this.shownKey) {
+      this.shownKey = key;
+      this.stage.setSettlement(
+        plan.placements,
+        (row) => growthOf(plan.placements[row]!),
+        (row) => {
+          const p = plan.placements[row]!;
+          if (p.structure === null) return 0;
+          const status = statusAt(state.structures[p.structure]!, this.day);
+          return status === 'ruined' ? 1 : status === 'broken' ? 0.35 : 0;
+        },
+      );
+    }
+    this.target ??= this.chooseTarget(lights, (row) => growthOf(plan.placements[row]!) >= 1);
+    this.stage.setLights(lights, this.target);
+    this.updatePath();
+  }
+
+  /** Picks a lit front window with a free view, so that the eye can come close. */
+  private chooseTarget(lights: Float32Array, stands: (row: number) => boolean): TargetWindow | null {
+    const plan = this.plan!;
+    let best: TargetWindow | null = null;
+    let bestScore = -Infinity;
+    plan.placements.forEach((p, row) => {
+      if (p.kind !== 'house' || !stands(row)) return;
+      const lit = (lights[row * MAX_WINDOW_SLOTS] ?? 0) > 0;
+      const sin = Math.sin(p.heading);
+      const cos = Math.cos(p.heading);
+      let blocked = 0;
+      for (const [index, other] of plan.placements.entries()) {
+        if (other === p || !stands(index) || other.kind === 'platform' || other.kind === 'lifting-envelope') continue;
+        const dx = other.x - p.x;
+        const dz = other.z - p.z;
+        const ahead = dx * sin + dz * cos;
+        const aside = Math.abs(dx * cos - dz * sin);
+        const model = objectModel(other.kind, other.variant);
+        const reach = Math.max(model.width, model.depth) * 0.5;
+        if (ahead > 4 && ahead < 130 && aside < reach + 5 + ahead * 0.1) blocked += 1;
+      }
+      const facing = Math.cos(p.heading - plan.front);
+      const score = (lit ? 6 : 0) - blocked * 3 + facing * 2 - Math.hypot(p.x, p.z) * 0.002;
+      if (score > bestScore) {
+        bestScore = score;
+        best = { placement: row, slot: 0 };
+      }
+    });
+    return best;
+  }
+
+  /** Person who lives behind the window that the descent ends at. */
+  get resident(): number | null {
+    if (!this.target || !this.plan) return null;
+    const house = this.plan.placements[this.target.placement]!.structure;
+    const stay = this.stays.find(
+      (s) => s.house === house && s.slot === this.target!.slot && s.from <= this.day && this.day < s.to,
+    );
+    return stay ? stay.person : null;
+  }
+
+  private updatePath(): void {
+    const { world, terrain } = this;
+    if (!world || !terrain) return;
+    const placement = this.target ? this.plan!.placements[this.target.placement]! : null;
+    const window = this.target ? this.stage.windowPosition(this.target) : new Vector3(0, 2, 0);
+    const heading = placement ? placement.heading : world.front;
+    const star = starDirection(this.planet!.parameters, this.facts!, this.clock);
+    let orbitHeading = heading + 0.5;
+    if (this.facts!.star) {
+      // Keep the lit side at the left or right edge, whichever is closer to the window's side.
+      const toStar = Math.atan2(star.x, star.z);
+      const wrap = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
+      const left = wrap(toStar - 1.75 - heading);
+      const right = wrap(toStar + 1.75 - heading);
+      orbitHeading = heading + (Math.abs(left) < Math.abs(right) ? left : right);
+    }
+    this.path = {
+      window,
+      heading,
+      orbitHeading,
+      radius: world.look.radius,
+      airTop: world.look.airTop,
+      floating: world.look.cloudWorld,
+      ground: (x, z) => groundAt(world, terrain, x, z),
+    };
+  }
+
+  pose(aspect: number): EyePose | null {
+    return this.path ? descentPose(this.path, this.position, aspect) : null;
+  }
+
+  render(aspect: number, override?: EyePose): void {
+    const pose = override ?? this.pose(aspect);
+    if (pose) this.stage.render(pose);
+  }
+}

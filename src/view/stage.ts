@@ -1,0 +1,1100 @@
+/**
+ * Draws a planet, its air, and its settlement.
+ *
+ * The origin is the settlement, so numbers stay small where the eye comes
+ * close. One frame is: solid things into a high-range image, a march through
+ * the air at half size, both joined, a soft glow, and the final tones.
+ */
+
+import {
+  BufferAttribute,
+  BufferGeometry,
+  CustomBlending,
+  Data3DTexture,
+  DataTexture,
+  DataUtils,
+  DepthTexture,
+  DoubleSide,
+  FloatType,
+  FrontSide,
+  GLSL3,
+  Group,
+  HalfFloatType,
+  InstancedBufferAttribute,
+  InstancedBufferGeometry,
+  InstancedMesh,
+  LessEqualCompare,
+  LinearFilter,
+  LinearMipmapLinearFilter,
+  Matrix4,
+  Mesh,
+  NearestFilter,
+  OneFactor,
+  OrthographicCamera,
+  PerspectiveCamera,
+  Points,
+  Quaternion,
+  RawShaderMaterial,
+  RedFormat,
+  RepeatWrapping,
+  RGBAFormat,
+  Scene,
+  UnsignedByteType,
+  UnsignedIntType,
+  Vector2,
+  Vector3,
+  Vector4,
+  WebGLRenderer,
+  WebGLRenderTarget,
+  ZeroFactor,
+  type IUniform,
+  type Texture,
+} from 'three';
+import { clamp, lerp } from '../core/math.ts';
+import { RandomStream } from '../core/random.ts';
+import { lightAtSite, type AirTable } from './air.ts';
+import type { Look, Rgb } from './look.ts';
+import { objectModel, type ObjectKind } from './objects/catalog.ts';
+import { MAX_WINDOW_SLOTS, type ObjectModel } from './objects/model.ts';
+import type { Placement } from './settlement.ts';
+import {
+  OBJECT_DEPTH_VERTEX,
+  OBJECT_FRAGMENT,
+  OBJECT_VERTEX,
+  POOL_FRAGMENT,
+  POOL_VERTEX,
+  SPARK_FRAGMENT,
+  SPARK_VERTEX,
+  STAR_FRAGMENT,
+  STAR_VERTEX,
+} from './shaders/object.ts';
+import {
+  AIR_FRAGMENT,
+  COMPOSE_FRAGMENT,
+  DEVELOP_FRAGMENT,
+  DOWN_FRAGMENT,
+  FINISH_FRAGMENT,
+  SCREEN_VERTEX,
+  UP_FRAGMENT,
+} from './shaders/passes.ts';
+import {
+  DEPTH_FRAGMENT,
+  TERRAIN_DEPTH_VERTEX,
+  TERRAIN_FRAGMENT,
+  TERRAIN_VERTEX,
+} from './shaders/terrain.ts';
+import { buildNoiseBlock, type WorldData } from './world.ts';
+
+/** How much work a frame may take. */
+export interface Quality {
+  name: 'low' | 'medium' | 'high';
+  /** Largest number of device pixels per CSS pixel. */
+  pixelRatio: number;
+  samples: number;
+  /** Size of the air image relative to the screen. */
+  airScale: number;
+  airSteps: number;
+  cloudSteps: number;
+  shadowSize: number;
+  /** Segments of the terrain mesh around the settlement. */
+  terrainSegments: number;
+}
+
+export const QUALITIES: Record<Quality['name'], Quality> = {
+  low: { name: 'low', pixelRatio: 1.25, samples: 0, airScale: 0.34, airSteps: 14, cloudSteps: 6, shadowSize: 1024, terrainSegments: 360 },
+  medium: { name: 'medium', pixelRatio: 1.5, samples: 4, airScale: 0.5, airSteps: 22, cloudSteps: 9, shadowSize: 2048, terrainSegments: 560 },
+  high: { name: 'high', pixelRatio: 2, samples: 4, airScale: 0.5, airSteps: 32, cloudSteps: 14, shadowSize: 2048, terrainSegments: 768 },
+};
+
+/** Where the eye is, and how close it has come. */
+export interface EyePose {
+  position: Vector3;
+  target: Vector3;
+  up: Vector3;
+  /** Vertical field of view in degrees. */
+  fieldOfView: number;
+  /** Moves the picture on the screen, as a share of its size. */
+  shift: readonly [number, number];
+  /** Distance to the nearest thing that must stay visible, in meters. */
+  clearance: number;
+  /** 0 on the ground, 1 in orbit. It decides how the eye adapts to the light. */
+  height: number;
+}
+
+export interface TargetWindow {
+  placement: number;
+  slot: number;
+}
+
+const SHADOW_HALVES = [15, 120, 700, 6500];
+const GLOWS = 6;
+const WARM: Rgb = [1, 0.62, 0.27];
+const NIGHT_BLUE: Rgb = [0.2, 0.42, 1];
+
+function tableTexture(table: AirTable): DataTexture {
+  const half = new Uint16Array(table.data.length);
+  for (let i = 0; i < table.data.length; i += 1) half[i] = DataUtils.toHalfFloat(table.data[i]!);
+  const texture = new DataTexture(half, table.width, table.height, RGBAFormat, HalfFloatType);
+  texture.minFilter = LinearFilter;
+  texture.magFilter = LinearFilter;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+function vector(color: Rgb, factor = 1): Vector3 {
+  return new Vector3(color[0] * factor, color[1] * factor, color[2] * factor);
+}
+
+function luminance(color: Rgb): number {
+  return color[0] * 0.2126 + color[1] * 0.7152 + color[2] * 0.0722;
+}
+
+/** Builds the bands of rock as one repeating strip. */
+function strataTexture(look: Look): DataTexture {
+  const size = 512;
+  const random = new RandomStream(look.key, 'strata');
+  const bands: { color: Rgb; end: number }[] = [];
+  let total = 0;
+  const colors = look.ground.strata;
+  for (let i = 0; i < 19; i += 1) {
+    total += random.logBetween(0.35, 2.4);
+    bands.push({ color: colors[(i * 3 + random.integer(0, 2)) % colors.length]!, end: total });
+  }
+  const data = new Uint8Array(size * 4);
+  for (let i = 0; i < size; i += 1) {
+    const at = ((i + 0.5) / size) * total;
+    const index = bands.findIndex((band) => at <= band.end);
+    const band = bands[Math.max(index, 0)]!;
+    for (let c = 0; c < 3; c += 1)
+      data[i * 4 + c] = Math.round(255 * Math.sqrt(clamp(band.color[c]!, 0, 1)));
+    data[i * 4 + 3] = 255;
+  }
+  // Stored as linear light, because the shader mixes colors.
+  for (let i = 0; i < size * 4; i += 1)
+    if (i % 4 !== 3) data[i] = Math.round((data[i]! / 255) ** 2 * 255);
+  const texture = new DataTexture(data, size, 1, RGBAFormat, UnsignedByteType);
+  texture.wrapS = RepeatWrapping;
+  texture.wrapT = RepeatWrapping;
+  texture.minFilter = LinearMipmapLinearFilter;
+  texture.magFilter = LinearFilter;
+  texture.generateMipmaps = true;
+  texture.anisotropy = 8;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+interface ObjectBatch {
+  mesh: InstancedMesh;
+  depth: InstancedMesh;
+  rows: number[];
+}
+
+export class Stage {
+  readonly renderer: WebGLRenderer;
+  readonly camera = new PerspectiveCamera(36, 1, 0.1, 1000);
+  private quality: Quality;
+  private readonly scene = new Scene();
+  private readonly shadowScene = new Scene();
+  private readonly shared: Record<string, IUniform>;
+  private terrain: Mesh | null = null;
+  private terrainDepth: Mesh | null = null;
+  private batches: ObjectBatch[] = [];
+  private readonly objects = new Group();
+  private readonly objectDepths = new Group();
+  private sparks: Points | null = null;
+  private readonly stars: Points;
+  private world: WorldData | null = null;
+  private placements: readonly Placement[] = [];
+  private grown: number[] = [];
+  private lights = new Float32Array(0);
+  private target: TargetWindow | null = null;
+  private litTexture: DataTexture | null = null;
+
+  private readonly screen: Mesh;
+  private readonly screenScene = new Scene();
+  private readonly screenCamera = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  private airMaterial: RawShaderMaterial;
+  private readonly composeMaterial: RawShaderMaterial;
+  private readonly downMaterial: RawShaderMaterial;
+  private readonly upMaterial: RawShaderMaterial;
+  private readonly developMaterial: RawShaderMaterial;
+  private readonly finishMaterial: RawShaderMaterial;
+  private readonly poolScene = new Scene();
+  private poolMesh: Mesh | null = null;
+
+  private sceneTarget: WebGLRenderTarget | null = null;
+  private airTarget: WebGLRenderTarget | null = null;
+  private composed: WebGLRenderTarget | null = null;
+  private developed: WebGLRenderTarget | null = null;
+  private downs: WebGLRenderTarget[] = [];
+  private ups: WebGLRenderTarget[] = [];
+  private readonly shadowTargets: WebGLRenderTarget[] = [];
+  private readonly lampTarget: WebGLRenderTarget;
+  private readonly poolTarget: WebGLRenderTarget;
+  private shadowsStale = true;
+  private poolsStale = true;
+  private lampStale = true;
+  private readonly starDirection = new Vector3(0, 1, 0);
+  private readonly shadowCenter = new Vector3();
+  private exposureNow = 1;
+
+  constructor(canvas: HTMLCanvasElement, quality: Quality) {
+    this.quality = quality;
+    this.renderer = new WebGLRenderer({
+      canvas,
+      antialias: false,
+      alpha: false,
+      powerPreference: 'high-performance',
+    });
+    this.renderer.autoClear = false;
+    this.renderer.setClearColor(0x000000, 0);
+    this.renderer.info.autoReset = false;
+
+    const noise = new Data3DTexture(buildNoiseBlock(64), 64, 64, 64);
+    noise.format = RGBAFormat;
+    noise.type = UnsignedByteType;
+    noise.wrapS = noise.wrapT = noise.wrapR = RepeatWrapping;
+    noise.minFilter = LinearMipmapLinearFilter;
+    noise.magFilter = LinearFilter;
+    noise.generateMipmaps = true;
+    noise.unpackAlignment = 1;
+    noise.needsUpdate = true;
+
+    const value = <T>(initial: T): IUniform<T> => ({ value: initial });
+    this.poolTarget = new WebGLRenderTarget(1024, 1024, {
+      type: HalfFloatType,
+      depthBuffer: false,
+      minFilter: LinearFilter,
+      magFilter: LinearFilter,
+    });
+    for (let i = 0; i < 4; i += 1) this.shadowTargets.push(this.depthTarget(quality.shadowSize));
+    this.lampTarget = this.depthTarget(1024);
+    this.shared = {
+      uCenter: value(new Vector3(0, -1, 0)),
+      uRadius: value(1),
+      uAirTop: value(1),
+      uGasHeight: value(1),
+      uHazeHeight: value(1),
+      uGas: value(new Vector3()),
+      uHaze: value(new Vector3()),
+      uHazeAlbedo: value(new Vector3()),
+      uHazeForward: value(new Vector3()),
+      uStarDirection: value(this.starDirection),
+      uStarLight: value(new Vector3()),
+      uNight: value(new Vector3()),
+      uTransmittance: value<Texture | null>(null),
+      uScatter: value<Texture | null>(null),
+      uSky: value<Texture | null>(null),
+      uNoise: value(noise),
+      uDrift: value(new Vector3()),
+      uCloud: value(new Vector4()),
+      uCloudColor: value(new Vector3()),
+      uCloudWorld: value(0),
+      uShadow0: value(this.shadowTargets[0]!.depthTexture),
+      uShadow1: value(this.shadowTargets[1]!.depthTexture),
+      uShadow2: value(this.shadowTargets[2]!.depthTexture),
+      uShadow3: value(this.shadowTargets[3]!.depthTexture),
+      uShadowMatrix: value([new Matrix4(), new Matrix4(), new Matrix4(), new Matrix4()]),
+      uShadowTexel: value(new Vector4()),
+      uShadowOn: value(0),
+      uShadowStep: value(1 / quality.shadowSize),
+      uPools: value(this.poolTarget.texture),
+      uPoolArea: value(new Vector4(0, 0, 0, 0)),
+      uWindowLight: value(new Vector3()),
+      uLampPosition: value(new Vector4()),
+      uLampMatrix: value(new Matrix4()),
+      uLampShadow: value(this.lampTarget.depthTexture),
+      uPlain: value(new Vector3()),
+      uPatch: value(new Vector3()),
+      uFrostColor: value(new Vector3()),
+      uFrost: value(0),
+      uStrata: value<Texture | null>(null),
+      uStrataHeight: value(1),
+      uTurn: value([new Vector3(1, 0, 0), new Vector3(0, 1, 0), new Vector3(0, 0, 1)]),
+      uSeaColor: value(new Vector3()),
+      uSeaKind: value(0),
+      uLit: value<Texture | null>(null),
+      uGlow: value(Array.from({ length: GLOWS }, () => new Vector4())),
+      uGlowLight: value(Array.from({ length: GLOWS }, () => new Vector3())),
+      uGlowBoost: value(1),
+      uEye: value(new Vector3()),
+      uRay: value(new Matrix4()),
+      uClip: value(new Vector2(0.1, 1000)),
+      uForward: value(new Vector3()),
+      uPixelsPerRadian: value(1000),
+      uPixelRatio: value(1),
+      uExposure: value(1),
+    };
+
+    // Shaders read every map, so each one has to exist before the first frame.
+    for (const target of [...this.shadowTargets, this.lampTarget]) {
+      this.renderer.setRenderTarget(target);
+      this.renderer.clear(true, true, false);
+    }
+
+    this.stars = this.createStars();
+    this.scene.add(this.stars, this.objects);
+    this.shadowScene.add(this.objectDepths);
+    this.scene.matrixWorldAutoUpdate = false;
+
+    const triangle = new BufferGeometry();
+    triangle.setAttribute(
+      'position',
+      new BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3),
+    );
+    this.screen = new Mesh(triangle);
+    this.screen.frustumCulled = false;
+    this.screenScene.add(this.screen);
+    this.airMaterial = this.createAirMaterial();
+    this.composeMaterial = this.pass(COMPOSE_FRAGMENT, {
+      uScene: value<Texture | null>(null),
+      uDepth: value<Texture | null>(null),
+      uAirLight: value<Texture | null>(null),
+      uAirKept: value<Texture | null>(null),
+      uAirSize: value(new Vector2()),
+      uStarDisc: value(new Vector3()),
+      uStarRadius: value(0),
+    });
+    this.downMaterial = this.pass(DOWN_FRAGMENT, {
+      uImage: value<Texture | null>(null),
+      uTexel: value(new Vector2()),
+      uLimit: value(1e6),
+    });
+    this.upMaterial = this.pass(UP_FRAGMENT, {
+      uImage: value<Texture | null>(null),
+      uBelow: value<Texture | null>(null),
+      uTexel: value(new Vector2()),
+      uSpread: value(0.6),
+    });
+    this.developMaterial = this.pass(DEVELOP_FRAGMENT, {
+      uImage: value<Texture | null>(null),
+      uGlowImage: value<Texture | null>(null),
+      uGlowShare: value(0.1),
+    });
+    this.finishMaterial = this.pass(FINISH_FRAGMENT, {
+      uImage: value<Texture | null>(null),
+      uTexel: value(new Vector2()),
+      uSmooth: value(1),
+    });
+  }
+
+  private depthTarget(size: number): WebGLRenderTarget {
+    const depthTexture = new DepthTexture(size, size, UnsignedIntType);
+    depthTexture.compareFunction = LessEqualCompare;
+    depthTexture.minFilter = LinearFilter;
+    depthTexture.magFilter = LinearFilter;
+    return new WebGLRenderTarget(size, size, {
+      depthTexture,
+      format: RedFormat,
+      type: UnsignedByteType,
+      minFilter: NearestFilter,
+      magFilter: NearestFilter,
+    });
+  }
+
+  private pass(fragmentShader: string, own: Record<string, IUniform>): RawShaderMaterial {
+    return new RawShaderMaterial({
+      glslVersion: GLSL3,
+      vertexShader: SCREEN_VERTEX,
+      fragmentShader,
+      uniforms: { ...this.shared, ...own },
+      depthTest: false,
+      depthWrite: false,
+    });
+  }
+
+  private createAirMaterial(): RawShaderMaterial {
+    return this.pass(
+      AIR_FRAGMENT.replaceAll('__STEPS__', String(this.quality.airSteps)).replaceAll(
+        '__CLOUD_STEPS__',
+        String(this.quality.cloudSteps),
+      ),
+      { uDepth: { value: null } },
+    );
+  }
+
+  private createStars(): Points {
+    const count = 2600;
+    const random = new RandomStream('stars');
+    const positions = new Float32Array(count * 3);
+    const tints = new Float32Array(count * 4);
+    for (let i = 0; i < count; i += 1) {
+      const band = random.chance(0.45);
+      let y = random.between(-1, 1);
+      // Many stars crowd along one great circle, the disc of the galaxy.
+      if (band) y = clamp(random.normal(0, 0.11), -1, 1);
+      const angle = random.between(0, Math.PI * 2);
+      const flat = Math.sqrt(1 - y * y);
+      const p = new Vector3(Math.cos(angle) * flat, y, Math.sin(angle) * flat);
+      p.applyAxisAngle(new Vector3(0.6, 0.1, 0.79).normalize(), 1.05);
+      positions.set([p.x, p.y, p.z], i * 3);
+      const bright = Math.min(1, 0.05 * Math.pow(1 - random.uniform(), -0.75));
+      const warm = random.between(-0.18, 0.2);
+      tints.set(
+        [bright * (1 + warm), bright, bright * (1 - warm), 2.1 + 1.5 * Math.sqrt(bright)],
+        i * 4,
+      );
+    }
+    const geometry = new BufferGeometry();
+    geometry.setAttribute('position', new BufferAttribute(positions, 3));
+    geometry.setAttribute('tint', new BufferAttribute(tints, 4));
+    const material = new RawShaderMaterial({
+      glslVersion: GLSL3,
+      vertexShader: STAR_VERTEX,
+      fragmentShader: STAR_FRAGMENT,
+      uniforms: {
+        uRotation: { value: new Matrix4() },
+        uPixelRatio: this.shared.uPixelRatio!,
+        uStars: { value: 1 },
+      },
+      blending: CustomBlending,
+      blendSrc: OneFactor,
+      blendDst: OneFactor,
+      transparent: true,
+      depthWrite: false,
+      depthTest: true,
+    });
+    const stars = new Points(geometry, material);
+    stars.frustumCulled = false;
+    stars.renderOrder = 10;
+    return stars;
+  }
+
+  /** Shows another planet. */
+  setWorld(world: WorldData): void {
+    this.world = world;
+    const { look, air, frame, mesh } = world;
+    const set = (name: string, v: unknown): void => {
+      this.shared[name]!.value = v;
+    };
+    set('uCenter', new Vector3(0, -frame.distance, 0));
+    set('uRadius', look.radius);
+    set('uAirTop', look.airTop);
+    set('uGasHeight', look.gas.scaleHeight);
+    set('uHazeHeight', look.haze.scaleHeight);
+    set('uGas', vector(look.gas.extinction));
+    set('uHaze', vector(look.haze.extinction));
+    set('uHazeAlbedo', vector(look.haze.albedo));
+    set('uHazeForward', vector(look.haze.forward));
+    for (const name of ['uTransmittance', 'uScatter', 'uSky', 'uStrata'])
+      (this.shared[name]!.value as Texture | null)?.dispose();
+    set('uTransmittance', tableTexture(air.transmittance));
+    set('uScatter', tableTexture(air.scatter));
+    set('uSky', tableTexture(air.sky));
+    const { cloud } = look;
+    set(
+      'uCloud',
+      new Vector4(
+        cloud.coverage,
+        cloud.opticalDepth / Math.max((cloud.top - cloud.base) * 0.62, 1),
+        cloud.base,
+        cloud.top,
+      ),
+    );
+    set('uCloudColor', vector(cloud.color));
+    set('uCloudWorld', look.cloudWorld ? 1 : 0);
+    set('uPlain', vector(look.ground.plain));
+    set('uPatch', vector(look.ground.patch));
+    set('uFrostColor', vector(look.ground.frostColor));
+    set('uFrost', look.ground.frost);
+    set('uStrata', strataTexture(look));
+    set('uStrataHeight', 240);
+    set('uSeaColor', vector(look.sea.color));
+    set('uSeaKind', look.sea.kind === 'none' ? 0 : look.sea.kind === 'liquid' ? 1 : 2);
+    set('uTurn', [new Vector3(...frame.east), new Vector3(...frame.up), new Vector3(...frame.south)]);
+    set('uShadowOn', look.star ? 1 : 0);
+
+    this.terrain?.geometry.dispose();
+    this.terrain?.removeFromParent();
+    this.terrainDepth?.removeFromParent();
+    const geometry = new BufferGeometry();
+    geometry.setAttribute('position', new BufferAttribute(mesh.positions, 3));
+    geometry.setAttribute('normal', new BufferAttribute(mesh.normals, 3, true));
+    geometry.setAttribute('ground', new BufferAttribute(mesh.ground, 4, true));
+    geometry.setAttribute('sea', new BufferAttribute(mesh.sea, 1));
+    geometry.setIndex(new BufferAttribute(mesh.indices, 1));
+    this.terrain = new Mesh(
+      geometry,
+      new RawShaderMaterial({
+        glslVersion: GLSL3,
+        vertexShader: TERRAIN_VERTEX,
+        fragmentShader: TERRAIN_FRAGMENT,
+        uniforms: this.shared,
+      }),
+    );
+    this.terrainDepth = new Mesh(
+      geometry,
+      new RawShaderMaterial({
+        glslVersion: GLSL3,
+        vertexShader: TERRAIN_DEPTH_VERTEX,
+        fragmentShader: DEPTH_FRAGMENT,
+        side: DoubleSide,
+      }),
+    );
+    for (const mesh_ of [this.terrain, this.terrainDepth]) {
+      mesh_.frustumCulled = false;
+      mesh_.matrixAutoUpdate = false;
+    }
+    this.scene.add(this.terrain);
+    this.shadowScene.add(this.terrainDepth);
+    this.shadowsStale = true;
+  }
+
+  /** Places the settlement's objects. */
+  setSettlement(placements: readonly Placement[], growth: (row: number) => number, ruin: (row: number) => number): void {
+    this.placements = placements;
+    this.grown = placements.map((_, row) => growth(row));
+    for (const batch of this.batches) {
+      batch.mesh.removeFromParent();
+      batch.depth.removeFromParent();
+      batch.mesh.dispose();
+      batch.depth.dispose();
+    }
+    this.batches = [];
+    const groups = new Map<ObjectModel, { kind: ObjectKind; rows: number[] }>();
+    placements.forEach((placement, row) => {
+      if (growth(row) <= 0) return;
+      const model = objectModel(placement.kind, placement.variant);
+      const group = groups.get(model) ?? { kind: placement.kind, rows: [] };
+      group.rows.push(row);
+      groups.set(model, group);
+    });
+    for (const [model, { rows }] of groups) {
+      // One geometry per batch, because each batch has its own per-copy state.
+      const geometry = model.geometry.clone();
+      const state = new Float32Array(rows.length * 4);
+      const mesh = new InstancedMesh(geometry, this.objectMaterial(model), rows.length);
+      rows.forEach((row, i) => {
+        const p = placements[row]!;
+        const grown = clamp(growth(row), 0.02, 1);
+        mesh.setMatrixAt(
+          i,
+          new Matrix4().compose(
+            new Vector3(p.x, p.y, p.z),
+            new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), p.heading),
+            new Vector3(p.scale, p.scale * grown, p.scale),
+          ),
+        );
+        const random = new RandomStream('tone', p.structure ?? row);
+        state.set([row, ruin(row), random.uniform(), random.between(0.9, 1.06)], i * 4);
+      });
+      geometry.setAttribute('state', new InstancedBufferAttribute(state, 4));
+      const depth = new InstancedMesh(geometry, this.depthMaterial(), rows.length);
+      depth.instanceMatrix = mesh.instanceMatrix;
+      for (const m of [mesh, depth]) {
+        m.frustumCulled = false;
+        m.matrixAutoUpdate = false;
+      }
+      this.objects.add(mesh);
+      this.objectDepths.add(depth);
+      this.batches.push({ mesh, depth, rows });
+    }
+    this.shadowsStale = true;
+    this.poolsStale = true;
+    this.lampStale = true;
+  }
+
+  private objectMaterial(model: ObjectModel): RawShaderMaterial {
+    const lamps = Array.from({ length: MAX_WINDOW_SLOTS }, (_, i) => {
+      const slot = model.windows[i];
+      return slot ? new Vector3(...slot.lamp) : new Vector3();
+    });
+    return new RawShaderMaterial({
+      glslVersion: GLSL3,
+      vertexShader: OBJECT_VERTEX,
+      fragmentShader: OBJECT_FRAGMENT,
+      uniforms: { ...this.shared, uLamps: { value: lamps } },
+      side: FrontSide,
+    });
+  }
+
+  private sharedDepthMaterial: RawShaderMaterial | null = null;
+  private depthMaterial(): RawShaderMaterial {
+    this.sharedDepthMaterial ??= new RawShaderMaterial({
+      glslVersion: GLSL3,
+      vertexShader: OBJECT_DEPTH_VERTEX,
+      fragmentShader: DEPTH_FRAGMENT,
+      side: DoubleSide,
+    });
+    return this.sharedDepthMaterial;
+  }
+
+  /** Sets the brightness of every window, and which one the eye travels to. */
+  setLights(lights: Float32Array, target: TargetWindow | null): void {
+    this.lights = Float32Array.from(lights);
+    this.target = target;
+    const rows = Math.max(this.placements.length, 1);
+    this.litTexture?.dispose();
+    const data = new Uint16Array(rows * MAX_WINDOW_SLOTS);
+    for (let i = 0; i < lights.length; i += 1) data[i] = DataUtils.toHalfFloat(lights[i]!);
+    this.litTexture = new DataTexture(data, MAX_WINDOW_SLOTS, rows, RedFormat, HalfFloatType);
+    this.litTexture.needsUpdate = true;
+    this.shared.uLit!.value = this.litTexture;
+    this.buildSparks();
+    this.buildGlows();
+    this.poolsStale = true;
+    this.lampStale = true;
+    const center = target ? this.windowPosition(target) : new Vector3();
+    if (center.distanceTo(this.shadowCenter) > 0.01) {
+      this.shadowCenter.copy(center);
+      this.shadowsStale = true;
+    }
+  }
+
+  /** Middle of a window in the world. */
+  windowPosition(target: TargetWindow): Vector3 {
+    const p = this.placements[target.placement]!;
+    const slot = objectModel(p.kind, p.variant).windows[target.slot]!;
+    return this.toWorld(p, slot.center);
+  }
+
+  private toWorld(p: Placement, local: readonly [number, number, number]): Vector3 {
+    const s = Math.sin(p.heading);
+    const c = Math.cos(p.heading);
+    return new Vector3(
+      p.x + p.scale * (c * local[0] + s * local[2]),
+      p.y + p.scale * local[1],
+      p.z + p.scale * (-s * local[0] + c * local[2]),
+    );
+  }
+
+  private *litWindows(): Generator<{
+    row: number;
+    slot: number;
+    level: number;
+    center: Vector3;
+    heading: number;
+    area: number;
+    height: number;
+    color: Rgb;
+  }> {
+    for (let row = 0; row < this.placements.length; row += 1) {
+      const p = this.placements[row]!;
+      const model = objectModel(p.kind, p.variant);
+      for (let slot = 0; slot < model.windows.length; slot += 1) {
+        const level = this.lights[row * MAX_WINDOW_SLOTS + slot] ?? 0;
+        if (level <= 0) continue;
+        const w = model.windows[slot]!;
+        yield {
+          row,
+          slot,
+          level,
+          center: this.toWorld(p, w.center),
+          heading: p.heading + w.heading,
+          area: w.width * w.height * p.scale * p.scale,
+          height: w.center[1] * p.scale,
+          color: p.kind === 'greenhouse' ? [0.95, 1, 0.8] : p.kind === 'mast' ? [1, 0.4, 0.3] : [1, 1, 1],
+        };
+      }
+    }
+  }
+
+  private buildSparks(): void {
+    this.sparks?.geometry.dispose();
+    this.sparks?.removeFromParent();
+    const positions: number[] = [];
+    const facings: number[] = [];
+    const tints: number[] = [];
+    for (const w of this.litWindows()) {
+      const n = new Vector3(Math.sin(w.heading), 0, Math.cos(w.heading));
+      const at = w.center.clone().addScaledVector(n, 0.4);
+      positions.push(at.x, at.y + 0.1, at.z);
+      facings.push(n.x, n.y, n.z, Math.min(w.area, 6));
+      const strength = Math.min(1.3, 0.55 + 0.45 * w.level) * (w.area < 1 ? 0.75 : 1);
+      tints.push(w.color[0] * strength, w.color[1] * strength, w.color[2] * strength);
+    }
+    const geometry = new BufferGeometry();
+    geometry.setAttribute('position', new BufferAttribute(new Float32Array(positions), 3));
+    geometry.setAttribute('facing', new BufferAttribute(new Float32Array(facings), 4));
+    geometry.setAttribute('tint', new BufferAttribute(new Float32Array(tints), 3));
+    this.sparks = new Points(
+      geometry,
+      new RawShaderMaterial({
+        glslVersion: GLSL3,
+        vertexShader: SPARK_VERTEX,
+        fragmentShader: SPARK_FRAGMENT,
+        uniforms: this.shared,
+        transparent: true,
+        depthWrite: false,
+        blending: CustomBlending,
+        blendSrc: OneFactor,
+        blendDst: OneFactor,
+        blendSrcAlpha: ZeroFactor,
+        blendDstAlpha: OneFactor,
+      }),
+    );
+    this.sparks.frustumCulled = false;
+    this.sparks.renderOrder = 20;
+    this.scene.add(this.sparks);
+  }
+
+  /** Gathers lit windows into a few soft lamps that light the air. */
+  private buildGlows(): void {
+    const windows = [...this.litWindows()];
+    const glow = this.shared.uGlow!.value as Vector4[];
+    const glowLight = this.shared.uGlowLight!.value as Vector3[];
+    glowLight.forEach((light) => light.set(0, 0, 0));
+    if (windows.length === 0) return;
+    // A few rounds of k-means, started from windows that lie far apart.
+    const centers: Vector3[] = [windows[0]!.center.clone()];
+    while (centers.length < Math.min(GLOWS, windows.length)) {
+      let far = windows[0]!;
+      let farthest = -1;
+      for (const w of windows) {
+        const d = Math.min(...centers.map((c) => c.distanceToSquared(w.center)));
+        if (d > farthest) {
+          farthest = d;
+          far = w;
+        }
+      }
+      centers.push(far.center.clone());
+    }
+    const owner = new Array<number>(windows.length).fill(0);
+    for (let round = 0; round < 8; round += 1) {
+      windows.forEach((w, i) => {
+        let best = Infinity;
+        centers.forEach((c, k) => {
+          const d = c.distanceToSquared(w.center);
+          if (d < best) {
+            best = d;
+            owner[i] = k;
+          }
+        });
+      });
+      centers.forEach((c, k) => {
+        const mine = windows.filter((_, i) => owner[i] === k);
+        if (mine.length === 0) return;
+        c.set(0, 0, 0);
+        for (const w of mine) c.addScaledVector(w.center, 1 / mine.length);
+      });
+    }
+    centers.forEach((c, k) => {
+      const mine = windows.filter((_, i) => owner[i] === k);
+      if (mine.length === 0) return;
+      let spread = 0;
+      const sum = glowLight[k]!;
+      for (const w of mine) {
+        spread += w.center.distanceToSquared(c) / mine.length;
+        const strength = Math.min(w.area, 6) * w.level;
+        sum.add(vector(w.color, strength));
+      }
+      glow[k]!.set(c.x, c.y + 6, c.z, 26 + Math.sqrt(spread) * 0.9);
+    });
+  }
+
+  private buildPools(): void {
+    const spots: number[] = [];
+    const lights: number[] = [];
+    let reach = 60;
+    for (const w of this.litWindows()) {
+      if (w.height > 12 || w.height < 0) continue;
+      // The real lamp behind the target window lights the ground there.
+      if (this.target && w.row === this.target.placement && w.slot === this.target.slot) continue;
+      const far = 9 + w.height * 3.2;
+      spots.push(w.center.x, w.center.z, w.heading, far);
+      const strength = w.level * Math.min(w.area, 5) * 1.5;
+      lights.push(w.color[0] * strength, w.color[1] * strength, w.color[2] * strength, w.height + 0.4);
+      reach = Math.max(reach, Math.abs(w.center.x) + far, Math.abs(w.center.z) + far);
+    }
+    for (const [row, p] of this.placements.entries()) {
+      if ((this.grown[row] ?? 0) <= 0.3) continue;
+      if (p.kind === 'lifting-envelope' || p.kind === 'platform' || p.kind === 'mast') continue;
+      const model = objectModel(p.kind, p.variant);
+      const banked = p.kind === 'house' ? 0.62 : 0.94;
+      spots.push(p.x, p.z, p.heading, Math.hypot(model.width, model.depth) * 0.5 + 6);
+      lights.push(model.width * banked, model.depth * 0.94, 0, -1);
+      reach = Math.max(reach, Math.abs(p.x) + 40, Math.abs(p.z) + 40);
+    }
+    reach = Math.min(reach, 900);
+    (this.shared.uPoolArea!.value as Vector4).set(0, 0, reach, 0);
+    this.poolMesh?.geometry.dispose();
+    this.poolMesh?.removeFromParent();
+    const geometry = new InstancedBufferGeometry();
+    geometry.setAttribute(
+      'corner',
+      new BufferAttribute(new Float32Array([-1, -1, 1, -1, 1, 1, -1, 1]), 2),
+    );
+    geometry.setIndex([0, 1, 2, 0, 2, 3]);
+    geometry.setAttribute('spot', new InstancedBufferAttribute(new Float32Array(spots), 4));
+    geometry.setAttribute('light', new InstancedBufferAttribute(new Float32Array(lights), 4));
+    geometry.instanceCount = spots.length / 4;
+    this.poolMesh = new Mesh(
+      geometry,
+      new RawShaderMaterial({
+        glslVersion: GLSL3,
+        vertexShader: POOL_VERTEX,
+        fragmentShader: POOL_FRAGMENT,
+        uniforms: { uPoolArea: this.shared.uPoolArea! },
+        depthTest: false,
+        depthWrite: false,
+        transparent: true,
+        blending: CustomBlending,
+        blendSrc: OneFactor,
+        blendDst: OneFactor,
+        blendSrcAlpha: OneFactor,
+        blendDstAlpha: OneFactor,
+        side: DoubleSide,
+      }),
+    );
+    this.poolMesh.frustumCulled = false;
+    this.poolScene.add(this.poolMesh);
+    this.renderer.setRenderTarget(this.poolTarget);
+    this.renderer.setClearColor(0x000000, 0);
+    this.renderer.clear(true, false, false);
+    this.renderer.render(this.poolScene, this.screenCamera);
+    this.poolsStale = false;
+  }
+
+  /** Points the star. The shadow maps are redrawn only when it has moved. */
+  setStar(direction: Vector3): void {
+    if (direction.distanceTo(this.starDirection) < 1e-5) return;
+    this.starDirection.copy(direction).normalize();
+    this.shadowsStale = true;
+  }
+
+  /** Moves the haze and the clouds. */
+  setDrift(meters: Vector3): void {
+    (this.shared.uDrift!.value as Vector3).copy(meters);
+  }
+
+  private renderShadows(): void {
+    const matrices = this.shared.uShadowMatrix!.value as Matrix4[];
+    const texels = this.shared.uShadowTexel!.value as Vector4;
+    const bias = new Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
+    const relief = (this.world?.look.relief ?? 300) * 2.4;
+    SHADOW_HALVES.forEach((half, i) => {
+      const camera = new OrthographicCamera(-half, half, half, -half, 0, 1);
+      const center = i === 0 ? this.shadowCenter : new Vector3();
+      const back = Math.min(half * 3 + relief, half * 3 + 2600);
+      camera.position.copy(center).addScaledVector(this.starDirection, back);
+      camera.up.set(0, Math.abs(this.starDirection.y) > 0.95 ? 0 : 1, Math.abs(this.starDirection.y) > 0.95 ? 1 : 0);
+      camera.lookAt(center);
+      camera.near = 0;
+      camera.far = back * 2;
+      camera.updateProjectionMatrix();
+      camera.updateMatrixWorld();
+      matrices[i]!.copy(bias).multiply(camera.projectionMatrix).multiply(camera.matrixWorldInverse);
+      texels.setComponent(i, (2 * half) / this.quality.shadowSize);
+      this.renderer.setRenderTarget(this.shadowTargets[i]!);
+      this.renderer.clear(true, true, false);
+      this.renderer.render(this.shadowScene, camera);
+    });
+    this.shadowsStale = false;
+  }
+
+  /** Draws what the lamp in the target room sees, so that its light falls out in the right shape. */
+  private renderLamp(): void {
+    this.lampStale = false;
+    const lampPosition = this.shared.uLampPosition!.value as Vector4;
+    lampPosition.set(0, 0, 0, 0);
+    if (!this.target) return;
+    const p = this.placements[this.target.placement]!;
+    const slot = objectModel(p.kind, p.variant).windows[this.target.slot]!;
+    const level = this.lights[this.target.placement * MAX_WINDOW_SLOTS + this.target.slot] ?? 0;
+    const lamp = this.toWorld(p, slot.lamp);
+    const heading = p.heading + slot.heading;
+    const camera = new PerspectiveCamera(128, 1, 0.3, 80);
+    camera.position.copy(lamp);
+    camera.lookAt(lamp.clone().add(new Vector3(Math.sin(heading), -0.42, Math.cos(heading))));
+    camera.updateMatrixWorld();
+    const bias = new Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
+    (this.shared.uLampMatrix!.value as Matrix4)
+      .copy(bias)
+      .multiply(camera.projectionMatrix)
+      .multiply(camera.matrixWorldInverse);
+    lampPosition.set(lamp.x, lamp.y, lamp.z, level * 34);
+    const ground = this.terrainDepth;
+    if (ground) ground.visible = false;
+    this.renderer.setRenderTarget(this.lampTarget);
+    this.renderer.clear(true, true, false);
+    this.renderer.render(this.shadowScene, camera);
+    if (ground) ground.visible = true;
+  }
+
+  resize(width: number, height: number, pixelRatio: number): void {
+    const ratio = Math.min(pixelRatio, this.quality.pixelRatio);
+    this.renderer.setPixelRatio(ratio);
+    this.renderer.setSize(width, height, false);
+    this.camera.aspect = width / height;
+    const w = Math.max(1, Math.floor(width * ratio));
+    const h = Math.max(1, Math.floor(height * ratio));
+    for (const target of [this.sceneTarget, this.airTarget, this.composed, this.developed, ...this.downs, ...this.ups])
+      target?.dispose();
+    const depthTexture = new DepthTexture(w, h, FloatType);
+    this.sceneTarget = new WebGLRenderTarget(w, h, {
+      type: HalfFloatType,
+      samples: this.quality.samples,
+      depthTexture,
+      minFilter: NearestFilter,
+      magFilter: NearestFilter,
+    });
+    const aw = Math.max(1, Math.round(w * this.quality.airScale));
+    const ah = Math.max(1, Math.round(h * this.quality.airScale));
+    this.airTarget = new WebGLRenderTarget(aw, ah, {
+      count: 2,
+      type: HalfFloatType,
+      depthBuffer: false,
+      minFilter: NearestFilter,
+      magFilter: NearestFilter,
+    });
+    const plain = {
+      type: HalfFloatType,
+      depthBuffer: false,
+      minFilter: LinearFilter,
+      magFilter: LinearFilter,
+    } as const;
+    this.composed = new WebGLRenderTarget(w, h, plain);
+    this.developed = new WebGLRenderTarget(w, h, plain);
+    this.downs = [];
+    this.ups = [];
+    let dw = w;
+    let dh = h;
+    for (let i = 0; i < 7 && Math.min(dw, dh) > 8; i += 1) {
+      dw = Math.max(1, Math.round(dw / 2));
+      dh = Math.max(1, Math.round(dh / 2));
+      this.downs.push(new WebGLRenderTarget(dw, dh, plain));
+      this.ups.push(new WebGLRenderTarget(dw, dh, plain));
+    }
+    this.shared.uPixelRatio!.value = ratio;
+  }
+
+  private draw(material: RawShaderMaterial, target: WebGLRenderTarget | null): void {
+    this.screen.material = material;
+    this.renderer.setRenderTarget(target);
+    this.renderer.render(this.screenScene, this.screenCamera);
+  }
+
+  /**
+   * Chooses how bright the picture is, as an eye would. It depends on the light
+   * at the settlement and on the height of the eye, never on what is in view,
+   * so nothing can make it flicker.
+   */
+  private adapt(height: number): void {
+    const { look, air } = this.world!;
+    const star = look.star;
+    const sine = this.starDirection.y;
+    let arriving = 0;
+    if (star) {
+      const { direct, sky } = lightAtSite(look, air, look.floatHeight, sine);
+      const covered = 1 - look.cloud.coverage * 0.55;
+      arriving =
+        star.irradiance *
+        luminance([
+          (direct[0] * Math.max(sine, 0) * covered + sky[0]) * star.color[0],
+          (direct[1] * Math.max(sine, 0) * covered + sky[1]) * star.color[1],
+          (direct[2] * Math.max(sine, 0) * covered + sky[2]) * star.color[2],
+        ]);
+    }
+    const night = 0.0022;
+    const total = arriving + night;
+    // Dark scenes stay darker than bright ones, though far less than they really are.
+    const key = lerp(0.05, 0.3, clamp((Math.log10(total) + 2.66) / 2.4, 0, 1));
+    const ground = 0.16 + 0.5 * luminance(look.ground.plain) + 0.1 * look.ground.frost;
+    const near = (key * Math.PI) / (ground * total);
+    // From orbit the lit side is in view, so the eye settles for it.
+    const orbit = star ? 3.4 / Math.pow(star.irradiance * (0.35 + ground), 0.85) : near;
+    const exposure = Math.exp(lerp(Math.log(near), Math.log(orbit), height));
+    this.exposureNow = exposure;
+    this.shared.uExposure!.value = exposure;
+    // Lamps and the night sky are drawn relative to the adapted eye.
+    const dark = 260 / exposure;
+    (this.shared.uNight!.value as Vector3).copy(
+      vector(NIGHT_BLUE, 0.00125 * Math.pow(dark, 0.75) * lerp(1, 0.75, height)),
+    );
+    (this.shared.uWindowLight!.value as Vector3).copy(
+      vector(WARM, 0.0105 * Math.pow(dark, 0.82) * lerp(1, 1.5, height)),
+    );
+    this.shared.uGlowBoost!.value = lerp(26, 150, height);
+    if (star) {
+      (this.shared.uStarLight!.value as Vector3).copy(vector(star.color, star.irradiance));
+      const disc = this.composeMaterial.uniforms;
+      (disc.uStarDisc!.value as Vector3).copy(vector(star.color, star.irradiance * 90));
+      disc.uStarRadius!.value = star.angularRadius;
+    } else {
+      (this.shared.uStarLight!.value as Vector3).set(0, 0, 0);
+      this.composeMaterial.uniforms.uStarRadius!.value = 0;
+    }
+    (this.stars.material as RawShaderMaterial).uniforms.uStars!.value =
+      (7 / exposure) * (star ? clamp(1.1 - Math.log10(1 + arriving * 40), 0.12, 1) : 1.15);
+  }
+
+  render(eye: EyePose): void {
+    if (!this.world || !this.sceneTarget) return;
+    const { renderer, camera, shared } = this;
+    renderer.info.reset();
+    if (this.shadowsStale && this.world.look.star) this.renderShadows();
+    if (this.poolsStale) this.buildPools();
+    if (this.lampStale) this.renderLamp();
+    this.adapt(eye.height);
+
+    camera.position.copy(eye.position);
+    camera.up.copy(eye.up);
+    camera.lookAt(eye.target);
+    camera.fov = eye.fieldOfView;
+    camera.near = clamp(eye.clearance * 0.06, 0.06, 4000);
+    camera.far = eye.position.length() + this.world.look.radius * 4;
+    camera.updateProjectionMatrix();
+    camera.projectionMatrix.elements[8]! += eye.shift[0] * 2;
+    camera.projectionMatrix.elements[9]! += eye.shift[1] * 2;
+    camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+    camera.updateMatrixWorld();
+
+    (shared.uEye!.value as Vector3).copy(camera.position);
+    const rotation = new Matrix4().extractRotation(camera.matrixWorld);
+    (shared.uRay!.value as Matrix4).copy(rotation).multiply(camera.projectionMatrixInverse);
+    (shared.uClip!.value as Vector2).set(camera.near, camera.far);
+    camera.getWorldDirection(shared.uForward!.value as Vector3);
+    const { width, height } = this.sceneTarget;
+    shared.uPixelsPerRadian!.value = height / 2 / Math.tan((camera.fov * Math.PI) / 360);
+    const rotationView = new Matrix4().copy(rotation).invert();
+    ((this.stars.material as RawShaderMaterial).uniforms.uRotation!.value as Matrix4)
+      .copy(camera.projectionMatrix)
+      .multiply(rotationView);
+
+    renderer.setRenderTarget(this.sceneTarget);
+    renderer.setClearColor(0x000000, 0);
+    renderer.clear(true, true, false);
+    renderer.render(this.scene, camera);
+
+    this.airMaterial.uniforms.uDepth!.value = this.sceneTarget.depthTexture;
+    this.draw(this.airMaterial, this.airTarget);
+
+    const compose = this.composeMaterial.uniforms;
+    compose.uScene!.value = this.sceneTarget.texture;
+    compose.uDepth!.value = this.sceneTarget.depthTexture;
+    compose.uAirLight!.value = this.airTarget!.textures[0]!;
+    compose.uAirKept!.value = this.airTarget!.textures[1]!;
+    (compose.uAirSize!.value as Vector2).set(this.airTarget!.width, this.airTarget!.height);
+    this.draw(this.composeMaterial, this.composed);
+
+    // Very bright spots are capped, so that a single pixel cannot flood the picture.
+    this.downMaterial.uniforms.uLimit!.value = 24 / this.exposureNow;
+    let source = this.composed!;
+    for (const down of this.downs) {
+      const u = this.downMaterial.uniforms;
+      u.uImage!.value = source.texture;
+      (u.uTexel!.value as Vector2).set(1 / source.width, 1 / source.height);
+      this.draw(this.downMaterial, down);
+      source = down;
+    }
+    let below = this.downs[this.downs.length - 1]!;
+    for (let i = this.downs.length - 2; i >= 0; i -= 1) {
+      const u = this.upMaterial.uniforms;
+      u.uImage!.value = this.downs[i]!.texture;
+      u.uBelow!.value = below.texture;
+      (u.uTexel!.value as Vector2).set(1 / below.width, 1 / below.height);
+      this.draw(this.upMaterial, this.ups[i]!);
+      below = this.ups[i]!;
+    }
+    this.developMaterial.uniforms.uImage!.value = this.composed!.texture;
+    this.developMaterial.uniforms.uGlowImage!.value = below.texture;
+    this.draw(this.developMaterial, this.developed);
+    this.finishMaterial.uniforms.uImage!.value = this.developed!.texture;
+    (this.finishMaterial.uniforms.uTexel!.value as Vector2).set(1 / width, 1 / height);
+    this.draw(this.finishMaterial, null);
+  }
+
+  dispose(): void {
+    this.renderer.dispose();
+  }
+}

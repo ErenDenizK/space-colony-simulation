@@ -1,0 +1,329 @@
+/**
+ * Turns a planet into everything the picture needs, and nothing else decides it.
+ *
+ * Every function here is continuous in the parameters: moving a slider a
+ * little changes the picture a little. Sizes are those of the picture, which
+ * shows a small planet; colors are linear, and light is relative to the Sun
+ * seen from Earth.
+ */
+
+import { clamp, exp, lerp, power, smoothstep } from '../core/math.ts';
+import type { Planet } from '../core/planet/parameters.ts';
+import { blackBodyColor, type PlanetFacts } from '../core/planet/physics.ts';
+
+export type Rgb = readonly [number, number, number];
+
+/** A medium that thins out evenly with height. */
+export interface Medium {
+  scaleHeight: number;
+  /** Extinction per meter at the ground. */
+  extinction: Rgb;
+  /** Share of the lost light that is scattered instead of absorbed. */
+  albedo: Rgb;
+  /** How strongly it scatters forward, from 0 to 1. */
+  forward: Rgb;
+}
+
+export interface CloudLook {
+  /** Share of the sky with cloud. */
+  coverage: number;
+  /** Optical depth through a cloud, straight down. */
+  opticalDepth: number;
+  base: number;
+  top: number;
+  color: Rgb;
+}
+
+export interface GroundLook {
+  /** The quiet color of open ground. */
+  plain: Rgb;
+  /** A second, close tone for large soft patches. */
+  patch: Rgb;
+  /** Bands of rock from bottom to top, repeated. */
+  strata: readonly Rgb[];
+  /** 0 is bare, 1 is covered with frost or snow wherever it is flat. */
+  frost: number;
+  frostColor: Rgb;
+}
+
+export interface SeaLook {
+  kind: 'none' | 'liquid' | 'ice';
+  /** Share of the planet below the sea. */
+  coverage: number;
+  color: Rgb;
+}
+
+export interface StarLook {
+  color: Rgb;
+  /** Light at the top of the air, where 1 is sunlight at Earth. */
+  irradiance: number;
+  /** Half of its apparent size, in radians. Drawn larger than it is. */
+  angularRadius: number;
+}
+
+export interface Look {
+  /** Identifies the terrain, so that editing the air leaves the hills alone. */
+  key: string;
+  /** Radius of the planet in the picture, in meters. */
+  radius: number;
+  /** True where the visible surface is the top of a cloud deck. */
+  cloudWorld: boolean;
+  /** Height of the settlement above that surface, for floating settlements. */
+  floatHeight: number;
+  gas: Medium;
+  haze: Medium;
+  cloud: CloudLook;
+  ground: GroundLook;
+  sea: SeaLook;
+  star: StarLook | null;
+  /** Height of the tallest rock steps, in meters. */
+  relief: number;
+  /** 0 has no craters, 1 is covered with them. */
+  craters: number;
+  /** 0 has no dunes, 1 has them wherever the ground is open. */
+  dunes: number;
+  /** Height at which the air no longer shows. */
+  airTop: number;
+}
+
+const EARTH_RADIUS_KM = 6371;
+
+function mix(a: Rgb, b: Rgb, amount: number): Rgb {
+  return [lerp(a[0], b[0], amount), lerp(a[1], b[1], amount), lerp(a[2], b[2], amount)];
+}
+
+function scale(a: Rgb, factor: number): Rgb {
+  return [a[0] * factor, a[1] * factor, a[2] * factor];
+}
+
+function blendWeighted(parts: readonly (readonly [Rgb, number])[]): Rgb {
+  let sum = 0;
+  const out: [number, number, number] = [0, 0, 0];
+  for (const [color, weight] of parts) {
+    sum += weight;
+    for (let i = 0; i < 3; i += 1) out[i]! += color[i]! * weight;
+  }
+  return sum > 0 ? [out[0] / sum, out[1] / sum, out[2] / sum] : [0.4, 0.4, 0.4];
+}
+
+const RUST: Rgb = [0.52, 0.255, 0.125];
+const SAND: Rgb = [0.6, 0.44, 0.27];
+const BASALT: Rgb = [0.235, 0.215, 0.205];
+const LOAM: Rgb = [0.34, 0.285, 0.215];
+const TAR: Rgb = [0.36, 0.215, 0.1];
+const SULFUR: Rgb = [0.66, 0.53, 0.2];
+const ICE_ROCK: Rgb = [0.4, 0.43, 0.47];
+const SNOW: Rgb = [0.78, 0.82, 0.87];
+const CREAM: Rgb = [0.8, 0.7, 0.55];
+
+export function createLook(planet: Planet, facts: PlanetFacts): Look {
+  const parameters = planet.parameters;
+  const kelvin = facts.surfaceKelvin;
+  const bar = facts.surfacePressureBar;
+  const floating = facts.site.kind === 'floating';
+  const dry = 1 - smoothstep(0.05, 0.5, parameters.waterCoverage);
+
+  // The picture planet is small, but a larger world still looks larger.
+  const radius = clamp(
+    46_000 * Math.sqrt(facts.radiusKilometers / EARTH_RADIUS_KM),
+    26_000,
+    60_000,
+  );
+  const gasHeight = clamp(560 + 29 * facts.scaleHeightKilometers, 600, 1_500);
+
+  // Gas scatters blue light most. Its optical depth is the planet's own.
+  const gas: Medium = {
+    scaleHeight: gasHeight,
+    extinction: scale(facts.rayleighOpticalDepth, 1 / gasHeight),
+    albedo: [1, 1, 1],
+    forward: [0, 0, 0],
+  };
+
+  const ground = groundLook(facts, parameters.waterCoverage, parameters.internalHeat, dry);
+
+  // What hangs in the air: dust of the ground, sea mist, methane smog, or acid haze.
+  const smog = smoothstep(0.004, 0.05, facts.air.ch4) * smoothstep(0.02, 0.4, bar);
+  const acid = smoothstep(2, 20, bar) * facts.air.co2 * smoothstep(330, 480, kelvin);
+  const mist = (1 - dry) * smoothstep(150, 262, kelvin);
+  const rime = smoothstep(140, 60, kelvin);
+  const dust = Math.max(0, 1 - smog - acid - mist - rime);
+  const peak = Math.max(...ground.plain);
+  const dustColor = mix([1, 1, 1], scale(ground.plain, 1 / peak), 0.36);
+  const hazeColor = blendWeighted([
+    [scale(dustColor, 0.975), dust + 0.001],
+    [[0.992, 0.993, 0.996], mist],
+    [[0.97, 0.86, 0.6], smog],
+    [[0.999, 0.985, 0.9], acid],
+    [[0.985, 0.99, 0.998], rime],
+  ]);
+  const hazeForward = blendWeighted([
+    [[0.62, 0.68, 0.77], dust + 0.001],
+    [[0.74, 0.74, 0.75], mist],
+    [[0.6, 0.62, 0.64], smog],
+    [[0.7, 0.72, 0.74], acid],
+    [[0.66, 0.67, 0.69], rime],
+  ]);
+  const hazeSlope = blendWeighted([
+    [[0.97, 1, 1.03], dust + 0.001],
+    [[1, 1, 1], mist],
+    [[0.72, 1, 1.45], smog],
+    [[1, 1, 1.02], acid],
+    [[0.94, 1, 1.08], rime],
+  ]);
+  const hazeHeight =
+    gasHeight *
+    blendWeighted([
+      [[0.95, 0, 0], dust + 0.001],
+      [[0.6, 0, 0], mist],
+      [[1.2, 0, 0], smog],
+      [[1, 0, 0], acid],
+      [[0.6, 0, 0], rime],
+    ])[0];
+  // A storm triples what calm weather holds; that is applied while drawing.
+  // Level sight lines cross far more haze here than on a real planet for the same depth
+  // overhead, because the picture's air is so shallow. A share of it is left out for that.
+  const hazeDepth = parameters.hazeOpticalDepth * (floating ? 0.45 : 0.62);
+  const haze: Medium = {
+    scaleHeight: hazeHeight,
+    extinction: scale(hazeSlope, hazeDepth / hazeHeight),
+    albedo: hazeColor,
+    forward: hazeForward,
+  };
+
+  const coverage = floating ? 0 : clamp(1 - exp(-parameters.cloudOpticalDepth * 0.42), 0, 1);
+  const cloudColor = blendWeighted([
+    [[0.985, 0.988, 0.995], 1],
+    [[0.98, 0.93, 0.78], acid * 4],
+    [[0.95, 0.8, 0.58], smog * 2],
+  ]);
+  const cloudBase = gasHeight * 1.05;
+  const cloud: CloudLook = {
+    coverage,
+    opticalDepth: coverage > 0 ? parameters.cloudOpticalDepth / coverage : 0,
+    base: cloudBase,
+    top: cloudBase + gasHeight * (0.35 + 0.35 * smoothstep(1, 12, parameters.cloudOpticalDepth)),
+    color: cloudColor,
+  };
+
+  const seaKind =
+    parameters.waterCoverage > 0.12
+      ? kelvin > 268 && kelvin < 390 && bar > 0.01
+        ? 'liquid'
+        : kelvin <= 268
+          ? 'ice'
+          : 'none'
+      : 'none';
+
+  const relief =
+    (190 + 330 * Math.sqrt(parameters.reliefKilometers / 30)) *
+    // Strong gravity keeps rock low.
+    clamp(power(9.8 / facts.gravity, 0.2), 0.7, 1.35);
+
+  return {
+    key: planet.id,
+    radius,
+    cloudWorld: floating,
+    floatHeight: floating ? 900 : 0,
+    gas: floating ? thinForFloating(gas, facts) : gas,
+    haze,
+    cloud,
+    ground: floating ? cloudDeckGround(cloudColor) : ground,
+    sea: {
+      kind: floating ? 'none' : seaKind,
+      coverage: floating || seaKind === 'none' ? 0 : parameters.waterCoverage,
+      color: seaKind === 'ice' ? mix([0.62, 0.7, 0.78], ground.frostColor, 0.4) : [0.02, 0.05, 0.075],
+    },
+    star: starLook(planet, facts),
+    relief: floating ? 420 : relief,
+    craters: floating ? 0 : clamp(exp(-facts.columnGrams / 120) * (1 - 0.6 * (1 - dry)), 0, 1),
+    dunes: floating
+      ? 0
+      : dry * smoothstep(0.001, 0.01, bar) * smoothstep(1, 7, parameters.windMetersPerSecond),
+    airTop: gasHeight * 7,
+  };
+}
+
+/** The gas above a floating settlement: only the share of the column that is overhead. */
+function thinForFloating(gas: Medium, facts: PlanetFacts): Medium {
+  const share = clamp(facts.site.pressureBar / Math.max(facts.surfacePressureBar, 1e-6), 0, 1);
+  // The deck hides everything below it, so the column starts there, at about twice the pressure.
+  return { ...gas, extinction: scale(gas.extinction, share * 1.8) };
+}
+
+function cloudDeckGround(cloudColor: Rgb): GroundLook {
+  const warm = mix(cloudColor, [0.9, 0.74, 0.5], 0.35);
+  return {
+    plain: scale(cloudColor, 0.86),
+    patch: scale(warm, 0.8),
+    strata: [cloudColor, warm],
+    frost: 0,
+    frostColor: SNOW,
+  };
+}
+
+function groundLook(
+  facts: PlanetFacts,
+  waterCoverage: number,
+  internalHeat: number,
+  dry: number,
+): GroundLook {
+  const kelvin = facts.surfaceKelvin;
+  const bar = facts.surfacePressureBar;
+  // Iron rusts where there was water or oxygen and some air, and shows where it is dry.
+  const oxidizing = clamp(facts.air.co2 * 0.8 + facts.air.o2 * 3, 0, 1);
+  const rust = oxidizing * dry * smoothstep(0.0005, 0.004, bar) * smoothstep(420, 330, kelvin);
+  const sand = (0.25 + dry) * smoothstep(0.03, 1.5, bar) * smoothstep(170, 260, kelvin);
+  const basalt = 0.3 + smoothstep(0.004, 0.0005, bar) + smoothstep(330, 480, kelvin);
+  const loam = (1 - dry) * smoothstep(250, 275, kelvin) * 1.4;
+  const tar = smoothstep(0.005, 0.05, facts.air.ch4) * 1.6;
+  const sulfur = smoothstep(0.8, 3, internalHeat) * 1.2;
+  const ice = smoothstep(190, 70, kelvin) * 1.6;
+  const plain = blendWeighted([
+    [RUST, rust * 2],
+    [SAND, sand * 0.8],
+    [BASALT, basalt * 0.45],
+    [LOAM, loam],
+    [TAR, tar],
+    [SULFUR, sulfur],
+    [ICE_ROCK, ice],
+  ]);
+  const rock = mix(scale(plain, 0.82), BASALT, 0.18);
+  const pale = mix(scale(plain, 1.35), CREAM, 0.3);
+  const red: Rgb = [rock[0] * 1.02, rock[1] * 0.78, rock[2] * 0.68];
+  // Snow needs water and cold; frozen air needs only cold.
+  const snow = smoothstep(268, 235, kelvin) * smoothstep(0.1, 0.5, waterCoverage);
+  const frost = clamp(Math.max(snow * 0.85, smoothstep(0.0002, 0.05, facts.frostBar)), 0, 1);
+  // Old frozen gas turns faintly pink under radiation, as on Pluto.
+  const aged = smoothstep(90, 40, kelvin);
+  return {
+    plain,
+    patch: mix(scale(plain, 0.8), red, 0.35),
+    strata: [
+      scale(rock, 0.74),
+      pale,
+      rock,
+      scale(red, 0.86),
+      mix(rock, pale, 0.55),
+      scale(rock, 0.6),
+      mix(red, pale, 0.3),
+      scale(pale, 1.1),
+    ],
+    frost,
+    frostColor: mix(SNOW, [0.8, 0.74, 0.69], aged * 0.45),
+  };
+}
+
+function starLook(planet: Planet, facts: PlanetFacts): StarLook | null {
+  if (!facts.star) return null;
+  const color = blackBodyColor(facts.star.temperatureKelvin);
+  return {
+    // Eyes get used to colored light, though not completely.
+    color: [power(color[0], 0.62), power(color[1], 0.62), power(color[2], 0.62)],
+    irradiance: facts.insolationEarth,
+    angularRadius: clamp(
+      ((facts.star.radiusSolar * 0.00465) / planet.parameters.orbitAu) * 1.7,
+      0.007,
+      0.07,
+    ),
+  };
+}

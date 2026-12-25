@@ -1,0 +1,115 @@
+/** A bare page for tools: it draws exactly what a script asks for, with no interface around it. */
+
+import { runColony } from '../core/colony/engine.ts';
+import { createExperiment } from '../core/experiment.ts';
+import { generatePlanet } from '../core/planet/generate.ts';
+import type { Planet, PlanetParameters } from '../core/planet/parameters.ts';
+import { derivePlanet } from '../core/planet/physics.ts';
+import { PRESETS } from '../core/planet/presets.ts';
+import { eveningClock } from '../view/sky.ts';
+import { QUALITIES, type EyePose, type Quality } from '../view/stage.ts';
+import { ColonyView } from '../view/view.ts';
+import { buildWorld } from '../view/world.ts';
+import { Vector3 } from 'three';
+
+interface LabRequest {
+  /** A preset's id, or `r` and a number for an imagined planet. */
+  planet: string;
+  changes?: Partial<PlanetParameters>;
+  seed?: number;
+  years?: number;
+  crew?: number;
+  quality?: Quality['name'];
+  width: number;
+  height: number;
+}
+
+export interface LabShot {
+  /** 0 in orbit, 1 at the window. */
+  s?: number;
+  year?: number;
+  /** Hour as a share of the day, or the star's height as a sine in the evening. */
+  clock?: number;
+  sine?: number;
+  /** A free eye: position and target in meters around the settlement. */
+  eye?: { from: [number, number, number]; to: [number, number, number]; height?: number; fov?: number };
+}
+
+const canvas = document.querySelector<HTMLCanvasElement>('#view')!;
+let view: ColonyView | null = null;
+let planet: Planet | null = null;
+let size = { width: 960, height: 600 };
+
+export function planetByName(name: string): Planet {
+  const preset = PRESETS.find((p) => p.id === name);
+  return preset ?? generatePlanet(Number(name.replace(/\D/g, '')));
+}
+
+const lab = {
+  load(request: LabRequest): Record<string, unknown> {
+    const quality = QUALITIES[request.quality ?? 'high'];
+    const base = planetByName(request.planet);
+    planet = { ...base, parameters: { ...base.parameters, ...request.changes } };
+    const t0 = performance.now();
+    const world = buildWorld(planet, quality.terrainSegments);
+    const t1 = performance.now();
+    const changes = request.crew === undefined ? {} : { crew: request.crew };
+    const context = runColony(createExperiment(planet, request.seed ?? 1, changes, request.years ?? 40));
+    const t2 = performance.now();
+    view ??= new ColonyView(canvas, quality);
+    size = { width: request.width, height: request.height };
+    canvas.style.width = `${size.width}px`;
+    canvas.style.height = `${size.height}px`;
+    view.stage.resize(size.width, size.height, window.devicePixelRatio);
+    view.setWorld(planet, world);
+    view.setRun(context.state);
+    return {
+      name: planet.name,
+      worldMs: Math.round(t1 - t0),
+      runMs: Math.round(t2 - t1),
+      outcome: context.state.outcome,
+      structures: context.state.structures.length,
+    };
+  },
+  shoot(shot: LabShot): Record<string, unknown> {
+    if (!view || !planet) throw new Error('Load a planet first.');
+    const facts = derivePlanet(planet.parameters);
+    const clock =
+      shot.clock ?? (shot.sine === undefined ? 0.8 : eveningClock(planet.parameters, facts, shot.sine));
+    const t0 = performance.now();
+    view.setMoment((shot.year ?? 20) * 365, clock);
+    view.position = shot.s ?? 0;
+    const aspect = size.width / size.height;
+    let pose: EyePose | undefined;
+    if (shot.eye) {
+      const position = new Vector3(...shot.eye.from);
+      pose = {
+        position,
+        target: new Vector3(...shot.eye.to),
+        up: new Vector3(0, 1, 0),
+        fieldOfView: shot.eye.fov ?? 36,
+        shift: [0, 0],
+        clearance: Math.max(3, position.length() * 0.2),
+        height: shot.eye.height ?? 0,
+      };
+    }
+    view.render(aspect, pose);
+    const gl = view.stage.renderer.getContext();
+    gl.finish();
+    const own = view.pose(aspect);
+    return {
+      ms: Math.round(performance.now() - t0),
+      eye: own ? own.position.toArray().map(Math.round) : null,
+      error: gl.getError(),
+      triangles: view.stage.renderer.info.render.triangles,
+      calls: view.stage.renderer.info.render.calls,
+    };
+  },
+};
+
+declare global {
+  interface Window {
+    lab: typeof lab;
+  }
+}
+window.lab = lab;

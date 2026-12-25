@@ -1,0 +1,444 @@
+/** Full-screen passes: air, composition, glow, and the final image. */
+
+import { AIR } from './air.ts';
+
+export const SCREEN_VERTEX = /* glsl */ `
+precision highp float;
+in vec3 position;
+out vec2 vUv;
+void main() {
+  vUv = position.xy * 0.5 + 0.5;
+  gl_Position = vec4(position.xy, 0.0, 1.0);
+}
+`;
+
+const RAY = /* glsl */ `
+uniform vec3 uEye;
+uniform mat4 uRay; // from clip space to a direction, without the camera's position
+uniform vec2 uClip; // near, far
+vec3 rayAt(vec2 uv) {
+  vec4 far = uRay * vec4(uv * 2.0 - 1.0, 1.0, 1.0);
+  return normalize(far.xyz / far.w);
+}
+/** Distance along the view axis for a stored depth. */
+float axisDistance(float depth) {
+  float z = depth * 2.0 - 1.0;
+  return 2.0 * uClip.x * uClip.y / (uClip.y + uClip.x - z * (uClip.y - uClip.x));
+}
+`;
+
+/** Marches through the air once per pixel. Writes light gained and light kept. */
+export const AIR_FRAGMENT = /* glsl */ `
+precision highp float;
+precision highp sampler2DShadow;
+${AIR}
+${RAY}
+#define STEPS __STEPS__
+#define CLOUD_STEPS __CLOUD_STEPS__
+#define GLOWS 6
+uniform sampler2D uDepth;
+uniform vec3 uForward;
+uniform highp sampler2DShadow uShadow3;
+uniform highp sampler2DShadow uShadow2;
+uniform mat4 uShadowMatrix[4];
+uniform float uShadowOn;
+uniform vec4 uGlow[GLOWS]; // position, softness
+uniform vec3 uGlowLight[GLOWS];
+uniform float uGlowBoost;
+in vec2 vUv;
+layout(location = 0) out vec4 outLight;
+layout(location = 1) out vec4 outKept;
+
+/** Enter and exit distances of a sphere around the planet's center. */
+vec2 sphere(vec3 from, vec3 ray, float radius) {
+  float b = dot(from, ray);
+  // Written this way, it stays exact for large radii.
+  vec3 nearest = from - ray * b;
+  float inside = radius * radius - dot(nearest, nearest);
+  if (inside < 0.0) return vec2(1.0, -1.0);
+  float root = sqrt(inside);
+  return vec2(-b - root, -b + root);
+}
+
+float hazePattern(vec3 p, float height) {
+  // Haze gathers in slow banks near the ground and evens out higher up.
+  float bank = texture(uNoise, (p + uDrift) / vec3(5200.0, 2600.0, 5200.0)).g;
+  float low = exp(-height / (uHazeHeight * 1.4));
+  return mix(1.0, 0.35 + 1.3 * bank, low);
+}
+
+float farShadow(vec3 p) {
+  if (uShadowOn < 0.5) return 1.0;
+  vec3 at = (uShadowMatrix[3] * vec4(p, 1.0)).xyz;
+  vec2 border = abs(at.xy - 0.5) * 2.0;
+  float inside = 1.0 - smoothstep(0.8, 0.98, max(border.x, border.y));
+  if (inside <= 0.0 || at.z >= 1.0 || at.z <= 0.0) return 1.0;
+  return mix(1.0, texture(uShadow3, at), inside);
+}
+
+float cloudDensity(vec3 from, float height) {
+  float h = (height - uCloud.z) / (uCloud.w - uCloud.z);
+  if (h <= 0.0 || h >= 1.0) return 0.0;
+  float cover = cloudCover(normalize(from) * uRadius);
+  if (cover <= 0.0) return 0.0;
+  float shape = cover * smoothstep(0.0, 0.18, h) * smoothstep(1.0, 0.45, h);
+  vec3 q = from + uDrift * 1.3;
+  float detail = texture(uNoise, q / 2900.0).b * 0.65 + texture(uNoise, q / 880.0).g * 0.35;
+  return smoothstep(0.18, 0.75, shape - (1.0 - detail) * 0.55 + 0.12) * uCloud.y;
+}
+
+struct Cloud {
+  float at;
+  vec3 light;
+  float kept;
+};
+
+Cloud marchCloud(vec3 from, vec3 ray, float t0, float t1, float cosine) {
+  Cloud cloud;
+  cloud.at = t0;
+  cloud.light = vec3(0.0);
+  cloud.kept = 1.0;
+  if (t1 <= t0) return cloud;
+  float dt = (t1 - t0) / float(CLOUD_STEPS);
+  float sum = 0.0;
+  float weight = 0.0;
+  float phase = mix(lobe(0.72, cosine), lobe(-0.2, cosine), 0.35);
+  float soft = mix(lobe(0.3, cosine), 1.0 / (4.0 * PI), 0.5);
+  for (int i = 0; i < CLOUD_STEPS; i++) {
+    float t = t0 + (float(i) + 0.5) * dt;
+    vec3 p = from + ray * t;
+    float r = length(p);
+    float height = r - uRadius;
+    float density = cloudDensity(p, height);
+    if (density <= 1e-7) continue;
+    vec3 up = p / r;
+    float sine = dot(up, uStarDirection);
+    // How much cloud lies between here and the star.
+    float shade = 0.0;
+    float reach = (uCloud.w - uCloud.z) * 0.35;
+    for (int k = 1; k <= 3; k++) {
+      vec3 q = p + uStarDirection * reach * float(k) * 0.8;
+      shade += cloudDensity(q, length(q) - uRadius) * reach * 0.8;
+    }
+    vec3 direct = uStarLight * starlightAt(height, sine);
+    // Two terms stand for light that crossed the cloud once and light that bounced around in it.
+    vec3 lit = direct * (phase * exp(-shade) + soft * 0.9 * exp(-shade * 0.22));
+    float h = clamp((height - uCloud.z) / (uCloud.w - uCloud.z), 0.0, 1.0);
+    vec3 around = uStarLight * skyAt(height, sine) / PI * (0.45 + 0.75 * h) + uNight * (0.5 + 0.7 * h);
+    float kept = exp(-density * dt);
+    vec3 gained = uCloudColor * (lit + around * 0.55) * (1.0 - kept) * cloud.kept;
+    cloud.light += gained;
+    sum += t * cloud.kept * (1.0 - kept);
+    weight += cloud.kept * (1.0 - kept);
+    cloud.kept *= kept;
+    if (cloud.kept < 0.01) break;
+  }
+  if (weight > 0.0) cloud.at = sum / weight;
+  return cloud;
+}
+
+void main() {
+  vec3 ray = rayAt(vUv);
+  float depth = texture(uDepth, vUv).r;
+  bool open = depth >= 1.0;
+  float reach = open ? 1e7 : axisDistance(depth) / dot(ray, uForward);
+  vec3 from = uEye - uCenter;
+  vec2 shell = sphere(from, ray, uRadius + uAirTop);
+  float t0 = max(shell.x, 0.0);
+  float t1 = min(shell.y, reach);
+  vec3 light = vec3(0.0);
+  vec3 kept = vec3(1.0);
+  // Distances are stored in units of 4 m, so that they fit into 16 bits.
+  float stored = open ? 65000.0 : min(reach * 0.25, 60000.0);
+  outLight = vec4(0.0, 0.0, 0.0, stored);
+  outKept = vec4(1.0);
+  if (t1 <= t0) return;
+
+  float cosine = dot(ray, uStarDirection);
+  vec3 phaseHaze = hazePhase(cosine);
+  float phaseGas = 3.0 / (16.0 * PI) * (1.0 + cosine * cosine);
+
+  // The ray can cross the cloud layer twice: near the eye and again beyond the horizon.
+  Cloud first;
+  Cloud second;
+  first.at = 1e8; first.light = vec3(0.0); first.kept = 1.0;
+  second = first;
+  if (uCloud.x > 0.0) {
+    vec2 outer = sphere(from, ray, uRadius + uCloud.w);
+    vec2 inner = sphere(from, ray, uRadius + uCloud.z);
+    if (outer.y > 0.0 && outer.x < outer.y) {
+      float a0 = max(outer.x, 0.0);
+      float a1 = min(inner.x < inner.y && inner.x > 0.0 ? inner.x : (inner.x < inner.y && inner.y > 0.0 ? -1.0 : outer.y), t1);
+      a1 = min(a1, a0 + 26000.0);
+      if (a1 > a0) first = marchCloud(from, ray, a0, a1, cosine);
+      if (inner.x < inner.y && inner.y > 0.0) {
+        float b0 = inner.y;
+        float b1 = min(min(outer.y, t1), b0 + 26000.0);
+        if (b1 > b0) second = marchCloud(from, ray, b0, b1, cosine);
+      }
+    }
+  }
+
+  // Steps crowd near an eye inside the air and spread evenly for an eye outside it.
+  float height0 = length(from) - uRadius;
+  float crowd = mix(2.1, 1.0, smoothstep(0.15, 1.0, height0 / uAirTop));
+  float before = 0.0;
+  vec3 along[STEPS + 1];
+  along[0] = kept;
+  for (int i = 0; i < STEPS; i++) {
+    float after = pow(float(i + 1) / float(STEPS), crowd);
+    float ta = t0 + (t1 - t0) * before;
+    float tb = t0 + (t1 - t0) * after;
+    before = after;
+    float t = 0.5 * (ta + tb);
+    float dt = tb - ta;
+    vec3 p = from + ray * t;
+    float r = length(p);
+    float height = max(r - uRadius, 0.0);
+    float sine = dot(p, uStarDirection) / r;
+    vec3 site = p + uCenter;
+    vec3 gas = uGas * exp(-height / uGasHeight);
+    vec3 haze = uHaze * exp(-height / uHazeHeight) * hazePattern(site, height);
+    vec3 lost = max(gas + haze, vec3(1e-9));
+    vec3 dust = haze * uHazeAlbedo;
+    vec3 direct = starlightAt(height, sine) * farShadow(site);
+    vec3 many = scatteredAt(height, sine);
+    vec3 source = uStarLight * (direct * (gas * phaseGas + dust * phaseHaze)
+      + many * (gas + dust * (1.0 - 0.75 * uHazeForward)));
+    source += uNight * (gas + dust) * 0.42;
+    vec3 stay = exp(-lost * dt);
+    vec3 gained = source * (1.0 - stay) / lost;
+
+    // A cloud inside this step splits it in two.
+    if (first.at < tb) {
+      float share = clamp((first.at - ta) / max(dt, 1e-3), 0.0, 1.0);
+      light += kept * gained * share;
+      vec3 at = kept * pow(stay, vec3(share));
+      light += at * first.light;
+      light += kept * gained * (1.0 - share) * first.kept;
+      kept *= stay * first.kept;
+      first.at = 1e9;
+    } else if (second.at < tb) {
+      float share = clamp((second.at - ta) / max(dt, 1e-3), 0.0, 1.0);
+      light += kept * gained * share;
+      light += kept * pow(stay, vec3(share)) * second.light;
+      light += kept * gained * (1.0 - share) * second.kept;
+      kept *= stay * second.kept;
+      second.at = 1e9;
+    } else {
+      light += kept * gained;
+      kept *= stay;
+    }
+    along[i + 1] = kept;
+  }
+
+  // The colony lights the air around it. For one lamp the sum along a ray has a closed form.
+  for (int g = 0; g < GLOWS; g++) {
+    if (dot(uGlowLight[g], vec3(1.0)) <= 0.0) continue;
+    vec3 to = uGlow[g].xyz - uEye;
+    float b = dot(to, ray);
+    float h = sqrt(max(dot(to, to) - b * b, 0.0) + uGlow[g].w * uGlow[g].w);
+    float sum = (atan((t1 - b) / h) - atan((t0 - b) / h)) / h;
+    float height = max(length(uGlow[g].xyz - uCenter) - uRadius, 0.0);
+    vec3 scatter = uGas * exp(-height / uGasHeight) + uHaze * uHazeAlbedo * exp(-height / uHazeHeight);
+    // Even clear air gets a trace, so that a settlement never looks cut out.
+    scatter = max(scatter, vec3(2.5e-5));
+    float place = pow(clamp((b - t0) / max(t1 - t0, 1.0), 0.0, 1.0), 1.0 / crowd) * float(STEPS);
+    int k = int(place);
+    vec3 way = mix(along[min(k, STEPS)], along[min(k + 1, STEPS)], fract(place));
+    light += uGlowLight[g] * scatter * sum / (4.0 * PI) * way * uGlowBoost;
+  }
+
+  outLight = vec4(light, stored);
+  outKept = vec4(kept, 1.0);
+}
+`;
+
+/** Joins the scene and the air, and draws the star. */
+export const COMPOSE_FRAGMENT = /* glsl */ `
+precision highp float;
+${RAY}
+uniform sampler2D uScene;
+uniform sampler2D uDepth;
+uniform sampler2D uAirLight;
+uniform sampler2D uAirKept;
+uniform vec2 uAirSize;
+uniform vec3 uForward;
+uniform vec3 uStarDirection;
+uniform vec3 uStarDisc;
+uniform float uStarRadius;
+in vec2 vUv;
+layout(location = 0) out vec4 outColor;
+
+void main() {
+  vec4 scene = texture(uScene, vUv);
+  vec3 ray = rayAt(vUv);
+  float depth = texture(uDepth, vUv).r;
+  float own = depth >= 1.0 ? 65000.0 : min(axisDistance(depth) / dot(ray, uForward) * 0.25, 60000.0);
+
+  // Four air samples lie around this pixel. Solid parts use those at a like distance, and
+  // open sky uses those that saw the sky. At an outline, both are mixed by how much of the
+  // pixel each one covers.
+  vec2 spot = vUv * uAirSize - 0.5;
+  vec2 base = floor(spot);
+  vec2 f = spot - base;
+  vec4 solidLight = vec4(0.0);
+  vec4 skyLight = vec4(0.0);
+  vec3 solidKept = vec3(0.0);
+  vec3 skyKept = vec3(0.0);
+  float nearest = own;
+  float distances[4];
+  vec4 lights[4];
+  vec3 kepts[4];
+  float weights[4];
+  float farthest = 0.0;
+  for (int i = 0; i < 4; i++) {
+    vec2 o = vec2(i & 1, i >> 1);
+    ivec2 at = ivec2(clamp(base + o, vec2(0.0), uAirSize - 1.0));
+    lights[i] = texelFetch(uAirLight, at, 0);
+    kepts[i] = texelFetch(uAirKept, at, 0).rgb;
+    distances[i] = lights[i].a;
+    weights[i] = mix(1.0 - f.x, f.x, o.x) * mix(1.0 - f.y, f.y, o.y) + 0.002;
+    nearest = min(nearest, distances[i]);
+    farthest = max(farthest, distances[i]);
+  }
+  float goal = depth >= 1.0 ? nearest : own;
+  float solidSum = 0.0;
+  float skySum = 0.0;
+  for (int i = 0; i < 4; i++) {
+    float like = 1.0 / (0.02 + abs(distances[i] - goal) / max(goal, 0.25));
+    float w = weights[i] * like;
+    solidLight += lights[i] * w;
+    solidKept += kepts[i] * w;
+    solidSum += w;
+    float s = weights[i] * (distances[i] >= farthest * 0.999 ? 1.0 : 1e-4);
+    skyLight += lights[i] * s;
+    skyKept += kepts[i] * s;
+    skySum += s;
+  }
+  solidLight /= solidSum;
+  solidKept /= solidSum;
+  skyLight /= skySum;
+  skyKept /= skySum;
+
+  float solid = clamp(scene.a, 0.0, 1.0);
+  vec3 color = scene.rgb * mix(skyKept, solidKept, solid);
+  color += solidLight.rgb * solid + skyLight.rgb * (1.0 - solid);
+
+  if (uStarRadius > 0.0 && solid < 1.0) {
+    float angle = acos(clamp(dot(ray, uStarDirection), -1.0, 1.0));
+    float width = max(fwidth(angle), 1e-5);
+    float disc = 1.0 - smoothstep(uStarRadius - width, uStarRadius + width, angle);
+    float limb = sqrt(max(0.0, 1.0 - pow(min(angle / uStarRadius, 1.0), 2.0)));
+    color += uStarDisc * disc * (0.55 + 0.45 * limb) * skyKept * (1.0 - solid);
+  }
+  outColor = vec4(color, 1.0);
+}
+`;
+
+/** Halves an image with a wide, stable filter. */
+export const DOWN_FRAGMENT = /* glsl */ `
+precision highp float;
+uniform sampler2D uImage;
+uniform vec2 uTexel;
+uniform float uLimit;
+in vec2 vUv;
+layout(location = 0) out vec4 outColor;
+vec3 at(float x, float y) {
+  return min(texture(uImage, vUv + vec2(x, y) * uTexel).rgb, vec3(uLimit));
+}
+void main() {
+  vec3 center = at(0.0, 0.0);
+  vec3 inner = at(-1.0, -1.0) + at(1.0, -1.0) + at(-1.0, 1.0) + at(1.0, 1.0);
+  vec3 cross_ = at(-2.0, 0.0) + at(2.0, 0.0) + at(0.0, -2.0) + at(0.0, 2.0);
+  vec3 corner = at(-2.0, -2.0) + at(2.0, -2.0) + at(-2.0, 2.0) + at(2.0, 2.0);
+  outColor = vec4(center * 0.125 + inner * 0.125 + cross_ * 0.0625 + corner * 0.03125, 1.0);
+}
+`;
+
+export const UP_FRAGMENT = /* glsl */ `
+precision highp float;
+uniform sampler2D uImage;
+uniform sampler2D uBelow;
+uniform vec2 uTexel;
+uniform float uSpread;
+in vec2 vUv;
+layout(location = 0) out vec4 outColor;
+vec3 at(float x, float y) { return texture(uBelow, vUv + vec2(x, y) * uTexel).rgb; }
+void main() {
+  vec3 wide = at(0.0, 0.0) * 4.0
+    + (at(-1.0, 0.0) + at(1.0, 0.0) + at(0.0, -1.0) + at(0.0, 1.0)) * 2.0
+    + at(-1.0, -1.0) + at(1.0, -1.0) + at(-1.0, 1.0) + at(1.0, 1.0);
+  outColor = vec4(mix(texture(uImage, vUv).rgb, wide / 16.0, uSpread), 1.0);
+}
+`;
+
+/** Brings the light into the range of a screen. */
+export const DEVELOP_FRAGMENT = /* glsl */ `
+precision highp float;
+uniform sampler2D uImage;
+uniform sampler2D uGlowImage;
+uniform float uExposure;
+uniform float uGlowShare;
+in vec2 vUv;
+layout(location = 0) out vec4 outColor;
+
+/** A soft shoulder that keeps hue, with highlights that lose color only near white. */
+vec3 develop(vec3 c) {
+  float peak = max(max(c.r, c.g), max(c.b, 1e-6));
+  float mapped = peak < 0.55 ? peak : 0.55 + 0.45 * (1.0 - exp(-(peak - 0.55) / 0.45));
+  vec3 kept = c * (mapped / peak);
+  vec3 each = mix(c, 1.0 - exp(-c * 1.15), smoothstep(0.35, 0.9, c));
+  float over = smoothstep(0.55, 6.0, peak);
+  return mix(kept, vec3(mapped), over * 0.72) * 0.75 + min(each, vec3(1.0)) * 0.25;
+}
+vec3 encode(vec3 c) {
+  c = clamp(c, 0.0, 1.0);
+  return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
+}
+void main() {
+  vec3 color = mix(texture(uImage, vUv).rgb, texture(uGlowImage, vUv).rgb, uGlowShare);
+  vec3 shown = encode(develop(color * uExposure));
+  outColor = vec4(shown, dot(shown, vec3(0.299, 0.587, 0.114)));
+}
+`;
+
+/** Smooths remaining stairs along edges (after Lottes, FXAA 3.11), then avoids banding. */
+export const FINISH_FRAGMENT = /* glsl */ `
+precision highp float;
+uniform sampler2D uImage;
+uniform vec2 uTexel;
+uniform float uSmooth;
+in vec2 vUv;
+layout(location = 0) out vec4 outColor;
+float luma(vec2 at) { return texture(uImage, at).a; }
+float hash(vec2 p) {
+  vec3 q = fract(vec3(p.xyx) * 0.1031);
+  q += dot(q, q.yzx + 33.33);
+  return fract((q.x + q.y) * q.z);
+}
+void main() {
+  vec3 color = texture(uImage, vUv).rgb;
+  float m = luma(vUv);
+  float nw = luma(vUv + vec2(-1.0, -1.0) * uTexel);
+  float ne = luma(vUv + vec2(1.0, -1.0) * uTexel);
+  float sw = luma(vUv + vec2(-1.0, 1.0) * uTexel);
+  float se = luma(vUv + vec2(1.0, 1.0) * uTexel);
+  float low = min(m, min(min(nw, ne), min(sw, se)));
+  float high = max(m, max(max(nw, ne), max(sw, se)));
+  if (uSmooth > 0.5 && high - low > max(0.035, high * 0.11)) {
+    vec2 dir = vec2(-((nw + ne) - (sw + se)), (nw + sw) - (ne + se));
+    float reduce = max((nw + ne + sw + se) * 0.03125, 0.0078125);
+    float shrink = 1.0 / (min(abs(dir.x), abs(dir.y)) + reduce);
+    dir = clamp(dir * shrink, vec2(-6.0), vec2(6.0)) * uTexel;
+    vec3 a = 0.5 * (texture(uImage, vUv + dir * (1.0 / 3.0 - 0.5)).rgb
+      + texture(uImage, vUv + dir * (2.0 / 3.0 - 0.5)).rgb);
+    vec3 b = a * 0.5 + 0.25 * (texture(uImage, vUv + dir * -0.5).rgb + texture(uImage, vUv + dir * 0.5).rgb);
+    float lb = dot(b, vec3(0.299, 0.587, 0.114));
+    color = lb < low || lb > high ? a : b;
+  }
+  // Half a step of noise hides the steps of an 8-bit screen. It is too faint to see.
+  float noise = hash(gl_FragCoord.xy) + hash(gl_FragCoord.xy + 17.3) - 1.0;
+  outColor = vec4(color + noise / 255.0, 1.0);
+}
+`;
