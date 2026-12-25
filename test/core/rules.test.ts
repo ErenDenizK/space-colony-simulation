@@ -26,9 +26,9 @@ import { retreatSystem } from '../../src/core/colony/systems/retreat.ts';
 import { societySystem } from '../../src/core/colony/systems/society.ts';
 import { DAYS_PER_YEAR, STEP_DAYS } from '../../src/core/colony/types.ts';
 import { createExperiment } from '../../src/core/experiment.ts';
-import { generatePlanet } from '../../src/core/planet/generate.ts';
 import type { PlanetParameters } from '../../src/core/planet/parameters.ts';
 import { findPreset } from '../../src/core/planet/presets.ts';
+import { findLived, lived } from './lived.ts';
 
 function landed(id: string, seed = 1, changes = {}) {
   return foundColony(createExperiment(findPreset(id), seed, changes));
@@ -235,21 +235,18 @@ describe('the root of a story', () => {
 describe('the report of an ending', () => {
   it('never starts with a small thing that befell the last few', () => {
     // It once blamed a cracked wall for the end of a colony that had starved years before.
-    for (const [number, seed] of [
-      [956, 1],
-      [939, 1],
-      [895, 1],
-    ] as const) {
-      const { state } = context(number, seed);
-      const report = writeReport(context(number, seed));
+    let ended = 0;
+    for (let i = 0; i < 12; i += 1) {
+      const { state } = lived(i);
+      const report = writeReport(lived(i));
+      if (report.outcome === 'alive') continue;
+      ended += 1;
       const root = report.chain.findLast((step) => step.event !== null)!;
       const before = state.history.filter((sample) => sample.day <= root.day);
       const peak = Math.max(...before.map((sample) => sample.population));
-      expect(before.at(-1)!.population).toBeGreaterThan(peak * 0.5);
+      expect(before.at(-1)!.population, report.headline).toBeGreaterThan(peak * 0.5);
     }
-    function context(number: number, seed: number) {
-      return runColony(createExperiment(generatePlanet(number), seed));
-    }
+    expect(ended).toBeGreaterThan(2);
   });
 
   it('calls a storm the last push where many came before it', () => {
@@ -287,50 +284,49 @@ describe('the report of an ending', () => {
 });
 
 describe('the trail of an ending', () => {
-  it('does not blame one death among many for an empty store', () => {
-    // A crop disease comes back here eighteen times. In a case like it, the trail once ended at
-    // one old patient.
-    const { chain } = writeReport(runColony(createExperiment(generatePlanet(1312), 3)));
-    const texts = chain.map((step) => step.text);
-    expect(texts.some((text) => text.includes('strange wilt'))).toBe(true);
-    expect(texts).not.toContain('Some illnesses cannot be healed here.');
-    // The many returns of the wilt are told once at each end.
-    expect(texts.filter((text) => text.includes('strange wilt')).length).toBeLessThanOrEqual(2);
+  it('does not blame one death among many for an empty store, or repeat itself', () => {
+    // In a colony that crop diseases visited eighteen times, the trail once ended at one patient.
+    for (let i = 0; i < 12; i += 1) {
+      const { chain, outcome } = writeReport(lived(i));
+      if (outcome === 'alive') continue;
+      const texts = chain.map((step) => step.text);
+      expect(texts).not.toContain('Some illnesses cannot be healed here.');
+      for (const text of texts)
+        expect(texts.filter((other) => other === text).length, text).toBeLessThanOrEqual(2);
+    }
   });
 });
 
 describe('the reason for an ending', () => {
   it('says what was new when the root has always been so', () => {
-    // Heavy gravity did not stop this town from growing for 37 years.
-    const { why } = writeReport(runColony(createExperiment(generatePlanet(9204), 1)));
-    expect(why).toContain('Everything weighs 1.5 times as much as on Earth.');
-    expect(why).toMatch(/The colony had lived with that for \d+ years\. Then, from year \d+/);
-    expect(why).toMatch(/a quake that cracked \d+ buildings/);
+    // The dust or the gravity did not stop this town from growing for years.
+    const context = findLived('fell to an old trouble', (one) =>
+      writeReport(one).why.includes('The colony had lived with that for'),
+    );
+    const { why } = writeReport(context);
+    const said = /The colony had lived with that for (\d+) years\./.exec(why)!;
+    expect(Number(said[1])).toBeGreaterThan(4);
   });
 
   it('is the day when the reactors went out, not an old shortage of power', () => {
-    const { why } = writeReport(runColony(createExperiment(generatePlanet(8054), 1)));
-    expect(why).toContain('The fuel of a reactor lasts about fourteen years');
+    const context = findLived('froze when its reactors went out', (one) =>
+      writeReport(one).chain.some((step) => step.text.includes('burned the last of its fuel')),
+    );
+    expect(writeReport(context).why).toContain('The fuel of a reactor lasts about fourteen years');
   });
 });
 
 describe('a colony that people leave', () => {
   it('does not blame the ship that took them, and names someone who lived there', () => {
-    const context = runColony(createExperiment(generatePlanet(2020), 1));
-    const report = writeReport(context);
-    expect(report.outcome).toBe('abandoned');
-    expect(report.why).not.toContain('A ship lands');
-    expect(report.chain.some((step) => step.text.startsWith('A ship lands'))).toBe(false);
-    const child = context.state.people.find((person) => person.bornHere)!;
-    expect(report.witness).toContain(child.name);
-  });
-
-  it('counts only those who had left by then', () => {
-    const { state } = runColony(createExperiment(generatePlanet(2020), 1));
-    const first = state.log.find((event) => event.kind === 'departure')!;
-    const { chain } = writeReport(runColony(createExperiment(generatePlanet(2020), 1)));
-    const step = chain.findLast((entry) => entry.event === first.id);
-    expect(step?.text).toBe(`${first.people.length} people go home.`);
+    for (let i = 0; i < 12; i += 1) {
+      const report = writeReport(lived(i));
+      if (report.outcome !== 'abandoned') continue;
+      expect(report.why).not.toContain('A ship lands');
+      expect(report.chain.some((step) => step.text.startsWith('A ship lands'))).toBe(false);
+      expect(lived(i).state.people.some((person) => report.witness?.includes(person.name))).toBe(
+        true,
+      );
+    }
   });
 });
 

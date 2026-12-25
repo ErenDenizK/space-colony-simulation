@@ -1,13 +1,16 @@
 /**
  * Draws imaginary planets that agree with themselves.
  *
- * Nothing is drawn alone. The star decides the light, light and mass decide
- * which gases stay, air decides temperature, dust, and water, and the settlers
- * then choose the best place they can find. A draw that breaks a law is thrown
- * away and repeated.
+ * First comes the kind of world, because chance alone nearly always lands on
+ * the same few. The kind narrows the causes: where the planet circles, how
+ * heavy it is, what could be left of its air. From there on nothing is drawn
+ * alone. The star decides the light, light and mass decide which gases stay,
+ * air decides temperature, dust, and water, and the settlers then choose the
+ * best place they can find. A draw that breaks a law, or that ends up as
+ * another kind of world, is thrown away and repeated.
  */
 
-import { DEGREES, clamp, cos, exp, power } from '../math.ts';
+import { DEGREES, clamp, cos, exp, power, smoothstep } from '../math.ts';
 import { RandomStream } from '../random.ts';
 import {
   airLossPressure,
@@ -26,7 +29,9 @@ import {
 } from './parameters.ts';
 import { derivePlanet, groundKelvinAt, type PlanetFacts } from './physics.ts';
 
-const MAXIMUM_ATTEMPTS = 200;
+/** Draws in which a kind of world has to come about. After them, any world will do. */
+const ATTEMPTS_FOR_KIND = 220;
+const MAXIMUM_ATTEMPTS = 600;
 const EARTH_HEAT = 0.087;
 
 const NAME_STARTS = [
@@ -50,9 +55,165 @@ const NAME_STARTS = [
 const NAME_MIDDLES = ['la', 'ri', 'no', 've', 'sha', 'mu', 'te', 'go', 'ny', 'du', 'ra', 'li'];
 const NAME_ENDS = ['n', 'ra', 's', 'th', 'l', 'ma', 'r', 've', 'ta', 'ne', '', 'sk'];
 
+type Range = readonly [low: number, high: number];
+
+/** What a kind of world asks of its causes. Everything left out is drawn freely. */
+interface Wish {
+  starless?: boolean;
+  /** Mass of the star, in suns. */
+  star?: Range;
+  /** Starlight, relative to Earth. */
+  light?: Range;
+  /** Mass of the planet, in Earths. */
+  mass?: Range;
+  air?: 'none' | 'co2' | 'n2' | 'ch4' | 'h2' | 'o2';
+  /** Pressure in bar. */
+  pressure?: Range;
+  wet?: boolean;
+  /** Heat from below, in watts per square meter, where tides knead the planet. */
+  heat?: Range;
+  /** Angle between the site and the point below the star, on a locked planet. */
+  twilight?: Range;
+}
+
+interface Kind {
+  name: string;
+  weight: number;
+  wish: (random: RandomStream) => Wish;
+  /** Whether the draw became what it was meant to be. */
+  came: (facts: PlanetFacts, parameters: PlanetParameters) => boolean;
+}
+
+const KINDS: readonly Kind[] = [
+  {
+    name: 'without a star',
+    weight: 8,
+    wish: () => ({ starless: true }),
+    came: () => true,
+  },
+  {
+    name: 'mild seas',
+    weight: 12,
+    wish: (random) => ({
+      air: random.chance(0.7) ? 'n2' : 'co2',
+      light: [0.35, 1],
+      mass: [0.3, 4],
+      pressure: [0.4, 5],
+      wet: true,
+    }),
+    came: ({ water, surfaceKelvin }) => water === 'sea' && surfaceKelvin < 325,
+  },
+  {
+    name: 'oxygen',
+    weight: 6,
+    // Life makes it beside a sea. A sea that boiled away leaves it behind.
+    wish: (random) =>
+      random.chance(0.5)
+        ? { air: 'o2', light: [0.6, 1], mass: [0.4, 3], pressure: [0.4, 2], wet: true }
+        : { air: 'o2', light: [1.1, 2.2], mass: [0.4, 3], pressure: [0.2, 2.5], wet: false },
+    came: ({ air, site }) => air.o2 > 0.12 && site.temperatureKelvin < 350,
+  },
+  {
+    name: 'furnace below the clouds',
+    weight: 9,
+    wish: () => ({ air: 'co2', light: [1.1, 4], mass: [0.4, 4], pressure: [12, 110], wet: false }),
+    came: ({ surfaceKelvin }) => surfaceKelvin > 480,
+  },
+  {
+    name: 'hydrogen',
+    weight: 5,
+    wish: () => ({ air: 'h2', light: [0.004, 0.12], mass: [1.5, 6], pressure: [0.5, 40] }),
+    came: ({ air, surfacePressureBar }) => air.h2 > 0.5 && surfacePressureBar > 0.3,
+  },
+  {
+    name: 'methane rain',
+    weight: 6,
+    wish: () => ({ air: 'ch4', light: [0.006, 0.03], mass: [0.05, 2], pressure: [0.4, 4] }),
+    came: ({ air, surfaceKelvin, surfacePressureBar }) =>
+      air.ch4 > 0.004 && surfaceKelvin < 130 && surfacePressureBar > 0.1,
+  },
+  {
+    name: 'kneaded by tides',
+    weight: 8,
+    wish: (random) => ({
+      star: [0.09, 0.4],
+      light: [0.05, 1.6],
+      mass: [0.05, 2],
+      heat: [0.9, 3],
+      ...(random.chance(0.4) ? ({ air: 'none' } as const) : {}),
+    }),
+    came: (_, { internalHeat }) => internalHeat > 0.8,
+  },
+  {
+    name: 'air frozen to the ground',
+    weight: 6,
+    wish: (random) => ({
+      air: random.chance(0.6) ? 'co2' : 'n2',
+      light: random.chance(0.5) ? [0.0008, 0.02] : [0.05, 0.35],
+      mass: [0.1, 3],
+      pressure: [0.05, 1.5],
+    }),
+    came: ({ frostBar, surfacePressureBar }) => frostBar > surfacePressureBar && frostBar > 0.02,
+  },
+  {
+    name: 'ice below an open sky',
+    weight: 8,
+    wish: () => ({ light: [0.12, 0.6], mass: [0.2, 3], pressure: [0.05, 2], wet: true }),
+    came: ({ water, surfacePressureBar }, { waterCoverage }) =>
+      water === 'ice' && waterCoverage > 0.2 && surfacePressureBar > 0.02,
+  },
+  {
+    name: 'ice without air',
+    weight: 6,
+    wish: () => ({ air: 'none', light: [0.01, 0.2], mass: [0.02, 0.4], wet: true }),
+    came: ({ surfacePressureBar }, { waterCoverage }) =>
+      surfacePressureBar < 0.001 && waterCoverage > 0.2,
+  },
+  {
+    name: 'bare rock',
+    weight: 7,
+    wish: () => ({ air: 'none', light: [0.2, 6], mass: [0.02, 1.5], wet: false }),
+    came: ({ surfacePressureBar }, { waterCoverage }) =>
+      surfacePressureBar < 0.001 && waterCoverage < 0.1,
+  },
+  {
+    name: 'thin air over a desert',
+    weight: 7,
+    wish: () => ({ light: [0.2, 1.4], mass: [0.05, 1], pressure: [0.004, 0.12], wet: false }),
+    came: ({ surfacePressureBar }, { waterCoverage }) =>
+      surfacePressureBar > 0.003 && surfacePressureBar < 0.15 && waterCoverage < 0.12,
+  },
+  {
+    name: 'desert below a heavy sky',
+    weight: 7,
+    wish: () => ({ light: [0.5, 1.6], mass: [0.4, 5], pressure: [0.3, 5], wet: false }),
+    came: ({ surfaceKelvin, surfacePressureBar }, { waterCoverage }) =>
+      surfacePressureBar > 0.2 &&
+      surfaceKelvin > 235 &&
+      surfaceKelvin < 345 &&
+      waterCoverage < 0.12,
+  },
+  {
+    name: 'ring of dusk',
+    weight: 6,
+    wish: (random) => ({
+      star: [0.09, 0.5],
+      light: [0.5, 2],
+      mass: [0.9, 5],
+      pressure: [0.1, 3],
+      wet: random.chance(0.5),
+      twilight: [78, 88],
+    }),
+    came: ({ surfacePressureBar }, { tidallyLocked }) => tidallyLocked && surfacePressureBar > 0.1,
+  },
+];
+
 export function generatePlanet(seed: number): Planet {
+  const kinds = new RandomStream(seed, 'planet-kind');
+  const kind = KINDS[kinds.weighted(KINDS.map(({ weight }) => weight))]!;
   for (let attempt = 0; attempt < MAXIMUM_ATTEMPTS; attempt += 1) {
-    const parameters = drawParameters(seed, attempt);
+    const parameters = drawParameters(seed, attempt, attempt < ATTEMPTS_FOR_KIND ? kind : null);
+    if (!parameters) continue;
     const facts = derivePlanet(parameters);
     const issues = checkPlanet(parameters, facts);
     if (issues.some((issue) => issue.severity !== 'note')) continue;
@@ -85,21 +246,30 @@ function radiogenicHeat(ageGigayears: number): number {
   );
 }
 
-function drawParameters(seed: number, attempt: number): PlanetParameters {
+/** Draws every cause in turn. Returns null when the world became another kind than was asked for. */
+function drawParameters(seed: number, attempt: number, kind: Kind | null): PlanetParameters | null {
   const random = new RandomStream(seed, 'planet', attempt);
-  const starless = random.chance(0.09);
-  const starMassSolar = starless ? 0 : drawStarMass(random);
+  const wish = kind?.wish(random) ?? {};
+  const starless = wish.starless ?? false;
+  const starMassSolar = starless
+    ? 0
+    : wish.star
+      ? random.between(...wish.star)
+      : drawStarMass(random);
   const systemAgeGigayears = random.between(0.8, 10);
   // Most rocky planets are no heavier than twice Earth, but the tail is interesting.
-  const massEarth = random.logBetween(0.08, 6);
+  const massEarth = random.logBetween(...(wish.mass ?? [0.06, 6]));
   const waterShare = random.chance(0.25) ? random.between(0.05, 0.4) : random.between(0, 0.02);
 
   const parameters: PlanetParameters = {
     starMassSolar,
     systemAgeGigayears,
     orbitAu: 1,
-    eccentricity: starless ? 0 : clamp(Math.abs(random.normal(0, 0.09)), 0, 0.5),
-    axialTiltDegrees: starless ? 0 : random.between(0, 50),
+    // Most orbits are nearly round. Where giants passed by, a few are far from it.
+    eccentricity: starless
+      ? 0
+      : clamp(Math.abs(random.normal(0, random.chance(0.25) ? 0.28 : 0.07)), 0, 0.55),
+    axialTiltDegrees: starless ? 0 : drawTilt(random),
     rotationHours: random.chance(0.15) ? random.logBetween(100, 3000) : random.logBetween(8, 80),
     tidallyLocked: false,
     massEarth,
@@ -125,17 +295,20 @@ function drawParameters(seed: number, attempt: number): PlanetParameters {
   // Distance follows from how much light the planet receives, which is drawn evenly in octaves.
   if (!starless) {
     const luminosity = derivePlanet(parameters).star?.luminositySolar ?? 1;
-    // Settlers rarely choose a planet at the far ends, so most draws stay near the middle.
-    const insolation = random.chance(0.72)
-      ? random.logBetween(0.28, 1.8)
-      : random.logBetween(0.04, 2.6);
-    parameters.orbitAu = clamp(Math.sqrt(luminosity / insolation), 0.01, 12);
+    const light = random.logBetween(...(wish.light ?? [0.04, 2.6]));
+    parameters.orbitAu = clamp(Math.sqrt(luminosity / light), 0.01, 30);
   }
 
   // Heat from below: radioactive decay in the bulk, and kneading by tides on tight orbits.
   const bare = derivePlanet(parameters);
   const gravity = bare.gravity / 9.81;
-  const tides = starless ? 0 : 0.4 * parameters.eccentricity * exp(-parameters.orbitAu / 0.04);
+  // A neighbor in step keeps an orbit out of round, and with it the kneading.
+  const tides =
+    wish.heat && parameters.orbitAu < 0.2
+      ? random.between(...wish.heat)
+      : starless
+        ? 0
+        : 0.4 * parameters.eccentricity * exp(-parameters.orbitAu / 0.04);
   parameters.internalHeat = clamp(
     EARTH_HEAT * gravity * radiogenicHeat(systemAgeGigayears) * random.logBetween(0.5, 2) + tides,
     0.002,
@@ -146,12 +319,29 @@ function drawParameters(seed: number, attempt: number): PlanetParameters {
   if (parameters.tidallyLocked) {
     parameters.axialTiltDegrees = 0;
     parameters.rotationHours = clamp((bare.yearDays ?? 1) * 24, 5, 6000);
+    parameters.eccentricity = Math.min(parameters.eccentricity, 0.05);
   }
 
-  drawAir(random, parameters, bare);
-  drawSurface(random, parameters);
-  chooseSite(random, parameters);
+  drawAir(random, parameters, bare, wish);
+  drawSurface(random, parameters, wish);
+  if (kind && !kind.came(derivePlanet(parameters), parameters)) return null;
+  chooseSite(random, parameters, wish.twilight);
   return parameters;
+}
+
+/** Planets end up at any angle after their last great collision, so the axis points anywhere. */
+function drawTilt(random: RandomStream): number {
+  // Half of the draws stay moderate, because upright planets need no story.
+  if (random.chance(0.5)) return random.between(0, 35);
+  const toward = random.uniform();
+  // The angle whose cosine is evenly spread, without an inverse cosine.
+  let [low, high] = [0, 90];
+  for (let i = 0; i < 20; i += 1) {
+    const middle = (low + high) / 2;
+    if (cos(middle * DEGREES) > toward) low = middle;
+    else high = middle;
+  }
+  return (low + high) / 2;
 }
 
 function drawStarMass(random: RandomStream): number {
@@ -164,7 +354,12 @@ function drawStarMass(random: RandomStream): number {
 }
 
 /** Chooses the gases that this planet can hold, and how much of them. */
-function drawAir(random: RandomStream, parameters: PlanetParameters, bare: PlanetFacts): void {
+function drawAir(
+  random: RandomStream,
+  parameters: PlanetParameters,
+  bare: PlanetFacts,
+  wish: Wish,
+): void {
   const loss = airLossPressure(bare);
   const holdsHydrogen = gasRetention('h2', bare) > 7;
   const holdsNitrogen = gasRetention('n2', bare) > 7;
@@ -174,17 +369,21 @@ function drawAir(random: RandomStream, parameters: PlanetParameters, bare: Plane
     return;
   }
   const kept = clamp(1 - loss / 1.2, 0, 1);
-  if (kept <= 0 || random.chance(0.12)) {
-    parameters.pressureBar = random.logBetween(1e-6, 0.004);
+  if (kept <= 0 || wish.air === 'none' || (!wish.air && !wish.pressure && random.chance(0.12))) {
+    parameters.pressureBar = random.logBetween(1e-6, wish.air === 'none' ? 1e-4 : 0.004);
     return;
   }
 
-  const kind = random.weighted([
-    1, // Carbon dioxide, like Mars and Venus.
-    1.1, // Nitrogen with carbon dioxide, like early Earth.
-    bare.equilibriumKelvin < 130 && bare.star ? 0.8 : 0.05, // Nitrogen and methane, like Titan.
-    holdsHydrogen && bare.insolationEarth < 0.1 ? 1.2 : 0, // Hydrogen that never left.
-  ]);
+  const kinds = ['co2', 'n2', 'ch4', 'h2', 'o2'] as const;
+  const kind = wish.air
+    ? kinds.indexOf(wish.air)
+    : random.weighted([
+        1, // Carbon dioxide, like Mars and Venus.
+        1.1, // Nitrogen with carbon dioxide, like early Earth.
+        bare.equilibriumKelvin < 130 && bare.star ? 0.8 : 0.05, // Nitrogen and methane, like Titan.
+        holdsHydrogen && bare.insolationEarth < 0.1 ? 1.2 : 0, // Hydrogen that never left.
+      ]);
+  if (kind === 3 && !holdsHydrogen) return;
   const volume = power(parameters.massEarth, 0.8) * kept;
   let air: AirMix;
   if (kind === 0) {
@@ -199,23 +398,31 @@ function drawAir(random: RandomStream, parameters: PlanetParameters, bare: Plane
     const ch4 = random.between(0.01, 0.06);
     air = { co2: 0, n2: 1 - ch4, o2: 0, h2: 0, ch4 };
     parameters.pressureBar = random.logBetween(0.2, 4) * volume;
+  } else if (kind === 4) {
+    const o2 = wish.wet ? random.between(0.14, 0.32) : random.between(0.2, 0.7);
+    const co2 = random.logBetween(0.0003, 0.02);
+    air = { co2, n2: 1 - o2 - co2, o2, h2: 0, ch4: 0 };
+    parameters.pressureBar = random.logBetween(0.2, 2.5) * volume;
   } else {
     const n2 = random.between(0.02, 0.3);
     air = { co2: 0, n2, o2: 0, h2: 1 - n2, ch4: 0 };
     parameters.pressureBar = random.logBetween(0.03, 30) * volume;
   }
   parameters.air = air;
+  if (wish.pressure) parameters.pressureBar = random.logBetween(...wish.pressure);
   parameters.pressureBar = clamp(parameters.pressureBar, 1e-7, 150);
 }
 
 /** Water, clouds, dust, wind, and relief follow from the air and the temperature. */
-function drawSurface(random: RandomStream, parameters: PlanetParameters): void {
+function drawSurface(random: RandomStream, parameters: PlanetParameters, wish: Wish): void {
   let facts = derivePlanet(parameters);
   const pressure = facts.surfacePressureBar;
-  const wetPlanet = parameters.waterShare > 0.02 || random.chance(0.32);
+  const wetPlanet = wish.wet ?? (parameters.waterShare > 0.02 || random.chance(0.32));
   const keepsWater = pressure > 0.02 || facts.surfaceKelvin < 215;
 
-  if (wetPlanet && keepsWater && facts.surfaceKelvin < 360) {
+  // A runaway greenhouse boils a sea away long before the ground itself is that hot.
+  const boiled = facts.star !== null && facts.insolationEarth > boilingLight(parameters, facts);
+  if (wetPlanet && keepsWater && !boiled && facts.surfaceKelvin < 360) {
     parameters.waterCoverage = random.between(0.2, 0.98);
   } else if (facts.surfaceKelvin < 270) {
     parameters.waterCoverage = random.between(0, 0.08);
@@ -238,6 +445,7 @@ function drawSurface(random: RandomStream, parameters: PlanetParameters): void {
         : airy * moist * random.between(1, 9) * (parameters.starMassSolar > 0 ? 1 : 0.15);
   }
   const dry = parameters.waterCoverage < 0.15 && pressure > 0.002;
+  // Where the wind can lift grains, the air is full of them. Elsewhere it is clear to the horizon.
   const heating = clamp(power(facts.insolationEarth + 0.0005, 0.35), 0.05, 1.3);
   parameters.windMetersPerSecond = clamp(
     pressure > 1e-4 ? random.logBetween(3, 16) * heating * power(1 + pressure, -0.35) : 0,
@@ -247,10 +455,11 @@ function drawSurface(random: RandomStream, parameters: PlanetParameters): void {
   parameters.hazeOpticalDepth =
     pressure < 1e-4
       ? 0
-      : dry
-        ? random.logBetween(0.15, 1.6) * clamp(parameters.windMetersPerSecond / 6, 0.2, 1.5)
-        : parameters.air.ch4 > 0.005
-          ? random.between(1, 3)
+      : parameters.air.ch4 > 0.005 && parameters.air.h2 < 0.5
+        ? // Sunlight turns methane into smog, whatever lies below it.
+          random.between(1, 3)
+        : dry
+          ? random.logBetween(0.2, 1.7) * (0.05 + 0.95 * dustLifted(parameters, facts))
           : random.logBetween(0.04, 0.4);
 
   const steep = highestRelief(facts.gravity);
@@ -258,11 +467,32 @@ function drawSurface(random: RandomStream, parameters: PlanetParameters): void {
   parameters.reliefKilometers = clamp(steep * random.between(0.25, 0.95) * worn, 0.4, 30);
 }
 
+/**
+ * How well the wind lifts sand and dust, from 0 to 1. Heavy grains hold on until the push of a
+ * gust reaches about 1.8 pascals for each meter per second squared of gravity. That is what
+ * 20 km/h do on Earth and what 90 km/h do on Mars. Gusts are taken as three times the mean wind.
+ */
+function dustLifted(parameters: PlanetParameters, facts: PlanetFacts): number {
+  const gust = 3 * parameters.windMetersPerSecond;
+  const push = 0.5 * facts.site.airDensity * gust * gust;
+  return smoothstep(0.35, 1.6, push / (1.8 * facts.gravity));
+}
+
+/**
+ * Starlight, relative to Earth, above which a sea boils away. Red light warms the air itself, so
+ * less of it is enough. On a locked planet, clouds below the star shade the sea and allow more.
+ * After Kopparapu et al. 2013 and Yang et al. 2013, rounded.
+ */
+function boilingLight(parameters: PlanetParameters, facts: PlanetFacts): number {
+  const red = smoothstep(4500, 3000, facts.star?.temperatureKelvin ?? 5772);
+  return parameters.tidallyLocked ? 1.6 : 1.06 - 0.14 * red;
+}
+
 /** Settlers look at several places and heights and take the one that is easiest to live in. */
-function chooseSite(random: RandomStream, parameters: PlanetParameters): void {
+function chooseSite(random: RandomStream, parameters: PlanetParameters, twilight?: Range): void {
   let best = { score: -Infinity, altitude: 0, angle: 30 };
   const angles = [0, 1, 2, 3, 4, 5].map(() =>
-    random.between(0, parameters.tidallyLocked ? 100 : 65),
+    twilight ? random.between(...twilight) : random.between(0, parameters.tidallyLocked ? 100 : 65),
   );
   const ground = derivePlanet(parameters);
   const altitudes = [0];
@@ -340,7 +570,8 @@ export function describePlanet(parameters: PlanetParameters, facts: PlanetFacts)
     );
   }
   const pressure = facts.site.pressureBar;
-  if (pressure < 0.0005) parts.push('almost no air');
+  if (facts.breathable) parts.push('air that people can breathe');
+  else if (pressure < 0.0005) parts.push('almost no air');
   else if (pressure < 0.05) parts.push('thin air');
   else if (pressure > 4) parts.push('air as heavy as deep water');
   else if (facts.air.h2 > 0.5) parts.push('hydrogen air');

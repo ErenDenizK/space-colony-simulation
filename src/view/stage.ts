@@ -438,6 +438,8 @@ export class Stage {
       uLampBackShadow: value(this.lampBackTarget.depthTexture),
       uPlain: value(new Vector3()),
       uPatch: value(new Vector3()),
+      uLava: value(0),
+      uEmber: value(0),
       uFrostColor: value(new Vector3()),
       uFrost: value(0),
       uStrata: value<Texture | null>(null),
@@ -657,6 +659,7 @@ export class Stage {
     set('uCloudTurn', world.clouds?.turn ?? 0);
     set('uPlain', vector(look.ground.plain));
     set('uPatch', vector(look.ground.patch));
+    set('uLava', look.ground.lava);
     set('uFrostColor', vector(look.ground.frostColor));
     set('uFrost', look.ground.frost);
     set('uStrata', strataTexture(look));
@@ -1383,10 +1386,12 @@ export class Stage {
           (direct[2] * facing + sky[2]) * star.color[2],
         ]);
     }
-    const night = 0.0022;
+    // Under a far, faint star the eye settles for less, so a day there still looks like a day.
+    const faint = star ? Math.pow(clamp(star.irradiance / 0.2, 0.002, 1), 0.8) : 1;
+    const night = 0.0022 * faint;
     const total = arriving + night;
     // Dark scenes stay darker than bright ones, though far less than they really are.
-    const key = lerp(0.064, 0.3, clamp((Math.log10(total) + 2.66) / 2.4, 0, 1));
+    const key = lerp(0.064, 0.3, clamp(Math.log10(total / night) / 2.4, 0, 1));
     // Clouds should look white, so the eye does not adapt to them as it does to pale ground.
     const pale = look.cloudWorld ? 0.32 : 0.5;
     const ground = 0.16 + pale * luminance(look.ground.plain) + 0.1 * look.ground.frost;
@@ -1409,6 +1414,8 @@ export class Stage {
     // What the eye has adapted to stays; what is brighter or darker moves away from it.
     develop.uPivot!.value = lerp(key * 0.62, 0.22, height);
     this.shared.uExposure!.value = exposure;
+    // Molten rock is about as bright as sunlit ground. At night it would blind, so it is held back.
+    this.shared.uEmber!.value = Math.min(0.05, 1.5 / exposure);
     // Lamps and the night sky are drawn relative to the adapted eye.
     const dark = 260 / exposure;
     (this.shared.uNight!.value as Vector3).copy(
@@ -1419,7 +1426,13 @@ export class Stage {
     );
     this.shared.uGlowBoost!.value = lerp(3, 150, height);
     if (star) {
-      (this.shared.uStarLight!.value as Vector3).copy(vector(star.color, star.irradiance));
+      const { adapted } = this.world!;
+      const seen: Rgb = [
+        star.color[0] * adapted[0],
+        star.color[1] * adapted[1],
+        star.color[2] * adapted[2],
+      ];
+      (this.shared.uStarLight!.value as Vector3).copy(vector(seen, star.irradiance));
       const disc = this.composeMaterial.uniforms;
       (disc.uStarDisc!.value as Vector3).copy(vector(star.color, star.irradiance * 90));
       disc.uStarRadius!.value = star.angularRadius;
@@ -1428,7 +1441,8 @@ export class Stage {
       this.composeMaterial.uniforms.uStarRadius!.value = 0;
     }
     (this.stars.material as RawShaderMaterial).uniforms.uStars!.value =
-      (7 / exposure) * (star ? clamp(1.1 - Math.log10(1 + arriving * 40), 0, 1) : 1.15);
+      (7 / exposure) *
+      (star ? clamp(1.1 - Math.log10(1 + (arriving * 40) / Math.sqrt(faint)), 0, 1) : 1.15);
   }
 
   render(eye: EyePose): void {

@@ -79,6 +79,11 @@ function framing(rise: number): number {
   return rise < 0.17 ? rise / 0.17 : Math.max(0, 1 - (rise - 0.17) * 9);
 }
 
+/** Smallest turn from one direction to another, in radians. */
+function turnBetween(from: number, to: number): number {
+  return Math.atan2(Math.sin(to - from), Math.cos(to - from));
+}
+
 interface Rated {
   score: number;
   front: number;
@@ -114,6 +119,9 @@ function rate(terrain: Terrain, up: Vector, parts: number, fixedStar: number | n
     // A star that never moves stands in the north. Homes turn their windows to the shade, and
     // the star's glow stays in the picture, to one side.
     if (fixedStar !== null) score += 9 * Math.cos(angle - 0.6);
+    // Elsewhere it sets in the west. Its glow then stands behind the town, a little to one side,
+    // and the windows are in front of it.
+    else score += 9 * Math.cos(Math.abs(turnBetween(angle, Math.PI / 2)) - 0.7);
     if (score > best.score)
       best = {
         score,

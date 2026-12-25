@@ -71,7 +71,7 @@ A calibration factor multiplies a general relation so that a real planet comes o
 | Albedo | Ground 0.17, brighter with ice or frost, darker with seas; clouds approach 0.76 | Invented, tuned to Earth and Venus | Mars needs a factor of 1.42 |
 | Temperature | T⁴ = T₀⁴ (1 + 0.75 τ), including heat from below; τ depends on each gas | Theoretical form. The hydrogen and other gas terms are fits through very few points; hydrogen follows [Stevenson][stevenson] | A mean temperature, not a climate. It picks the warm answer when a frozen one is also stable |
 | Local warmth | The mean temperature shifts with the star's height, by up to 25% (rotating) or 55% (locked) in thin air and 10% in thick air | Invented | Makes the ground at the Venus site 15 K warmer than the mean, which real Venus is unlikely to show |
-| Frozen air | Each gas is capped at its vapor pressure over ice | Carbon dioxide: theoretical fit from [James et al., quoted here][james]. Others: our estimates | Frost is spread evenly; there are no polar caps |
+| Frozen air | Each gas is capped at its vapor pressure over ice | Carbon dioxide: theoretical fit from [James et al., quoted here][james]. Others: our estimates | On a locked planet the coldest place of the night side sets the cap, so thin air can freeze out there altogether. Elsewhere frost is spread evenly, without polar caps |
 | Pressure and temperature with height | Dry adiabat, eased by moisture | Derived; the heat capacities are approximate | Too warm at 52 km on Venus if the Venera 4 value holds |
 | Light through haze and cloud | Clouds only scatter, by Eddington's two-stream solution. Dust also absorbs. Low light takes a longer way. Upright panels on a locked planet get the beam and half of the bright sky | Theoretical form. The dust term is fitted, from memory, to what Opportunity's panels got in 2018 | 3% of the light at the Mars site arrives at τ = 10.8. The angle is one value for the whole year |
 | Color of the sky | Rayleigh depth scaled from [Earth][rayleigh] by the amount and kind of gas | Theoretical; ratios from [measured cross sections][cross-sections], except oxygen and methane, which are ours | Argon isn't a gas here; Mars counts it as nitrogen, so its 4.7% is two measured shares added up |
@@ -95,13 +95,19 @@ Two presets are more imagined than measured:
 - **TRAPPIST-1e:** mass, orbit, and star are [measured or derived][agol]. The air is invented. Webb [can't yet tell][jwst] whether there is any.
 - **The starless planet:** it has 46 K at the surface and 0.05 bar of mostly hydrogen, above frozen nitrogen. [Stevenson's][stevenson] warm starless worlds need 100 to 10,000 bar, so its air and its mass are invented. Its internal heat fits the [Steppenwolf][steppenwolf] scaling for its mass and younger age.
 
-`planet/generate.ts` draws the star first, then light, mass, gases, water, and a site. `planet/check.ts` rejects draws that break a rule:
+`planet/generate.ts` first draws one of 14 kinds of world, such as a sea under a mild sky, a furnace below clouds, or bare rock kneaded by tides. The kind only narrows the causes. Then come the star, light, mass, gases, water, and a site, each from the one before. A draw that turns into another kind is repeated. Chance alone made two of three planets thin, dry, and cold.
+
+- **Dust:** the air holds dust where gusts, taken as three times the mean wind, push harder than about 1.8 Pa for each m/s² of gravity. Elsewhere it is clear. The threshold is our rounding of what lifts sand on Earth and Mars.
+- **Lost seas:** a sea boils away above 1.06 times Earth's light, 0.92 times under a red star, and 1.6 times on a locked planet that clouds shade. The values are rounded from memory after Kopparapu et al. 2013 and Yang et al. 2013. A lost sea can leave oxygen behind.
+- **Tides:** where the kind asks for a restless ground, the heat from below is drawn, not derived. A neighbor that keeps the orbit out of round is assumed.
+
+`planet/check.ts` rejects draws that break a rule:
 
 - Gas escape and the [cosmic shoreline][shoreline] decide which air survives. The shoreline constant is loose: 20, where an anchor at Mars gives 10.6.
 - Tidal locking uses the [Gladman formula][locking] with typical values from memory.
 - Relief is capped at 24 km times Earth's gravity over local gravity, and at 30 km. The inverse scaling is [theoretical][mountains]; the 24 km are ours.
 
-The distributions of star types, masses, and air are invented for variety. They are not a census. Half of the imagined planets receive ships every 1.2 to 6 years, which is a story choice and not a claim about interstellar travel.
+The kinds, their weights, and the distributions of star types, masses, and air are invented for variety. They are not a census. Half of the imagined planets receive ships every 1.2 to 6 years, which is a story choice and not a claim about interstellar travel.
 
 ## The colony
 
@@ -197,7 +203,7 @@ We checked each item against the code.
 2. **Change it.** Name the source in a comment, or say that the number is invented. Use the functions in `src/core/math.ts`; a lint rule bans the engine's own. Change stocks with `move`, and give every event a cause.
 3. **Test it.** Run `npm test`. Add the case that showed the problem to `rules.test.ts`.
 4. **Compare many runs** before and after, with the same seeds.
-5. **Update this document.** Raise `RULES_VERSION` in `engine.ts`, now 10, if old experiments no longer replay.
+5. **Update this document.** Raise `RULES_VERSION` in `engine.ts`, now 11, if old experiments no longer replay.
 
 | Test in `test/core` | What it guards |
 |---|---|

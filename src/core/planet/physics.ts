@@ -6,7 +6,7 @@
  * consistent with itself; they do not predict real climates.
  */
 
-import { DEGREES, PI, clamp, cos, exp, power, sin, smoothstep } from '../math.ts';
+import { DEGREES, PI, clamp, cos, exp, lerp, power, sin, smoothstep } from '../math.ts';
 import { normalizeAir, type AirMix, type PlanetParameters } from './parameters.ts';
 import { deriveSeasons, type Seasons } from './seasons.ts';
 
@@ -338,12 +338,18 @@ export function derivePlanet(parameters: PlanetParameters): PlanetFacts {
   const pressures: AirMix = { co2: 0, n2: 0, o2: 0, h2: 0, ch4: 0 };
   const frozenBar: AirMix = { co2: 0, n2: 0, o2: 0, h2: 0, ch4: 0 };
   let frostBar = 0;
-  for (let i = 0; i < 60; i += 1) {
+  for (let i = 0; i < 90; i += 1) {
+    // Air passes over the side that never sees its star, and freezes there before anywhere else.
+    // The thinner it is, the less warmth it brings along, so a thin one can vanish altogether.
+    const coldest =
+      star && parameters.tidallyLocked
+        ? surfaceKelvin * localWarmth(parameters, surfacePressureBar, -1)
+        : surfaceKelvin;
     surfacePressureBar = 0;
     frostBar = 0;
     for (const gas of GAS_NAMES) {
       const present = mix[gas] * stated;
-      const allowed = Math.min(present, frostPressureBar(gas, surfaceKelvin));
+      const allowed = Math.min(present, frostPressureBar(gas, coldest));
       pressures[gas] = allowed;
       frozenBar[gas] = present - allowed;
       surfacePressureBar += allowed;
@@ -552,9 +558,12 @@ function deriveSite(parameters: PlanetParameters, inputs: SiteInputs): SiteFacts
  */
 function localWarmth(parameters: PlanetParameters, pressureBar: number, height: number): number {
   const uneven = exp(-pressureBar / 0.3);
-  return parameters.tidallyLocked
-    ? 1 + (0.1 + 0.45 * uneven) * (height - 0.25)
-    : 1 + (0.1 + 0.15 * uneven) * (height - 0.785);
+  if (!parameters.tidallyLocked) return 1 + (0.1 + 0.15 * uneven) * (height - 0.785);
+  const carried = 1 + (0.1 + 0.45 * uneven) * (height - 0.25);
+  // Without air, each place keeps the balance of its own starlight, and heat from below is all
+  // that is left on the dark side.
+  const alone = Math.max(1.41 * power(Math.max(height, 0) + 1e-9, 0.25), 0.2);
+  return lerp(alone, carried, smoothstep(0.0003, 0.02, pressureBar));
 }
 
 /**

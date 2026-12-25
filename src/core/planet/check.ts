@@ -138,9 +138,17 @@ export function checkPlanet(parameters: PlanetParameters, facts: PlanetFacts): P
   }
 
   if (parameters.air.o2 > 0.05) {
+    // Light splits steam, hydrogen leaves, and oxygen stays behind.
+    const lostSea =
+      facts.star !== null && parameters.waterCoverage < 0.1 && facts.insolationEarth > 0.9;
+    const alive = facts.water === 'sea';
     issues.push({
-      severity: 'unlikely',
-      message: 'Free oxygen needs life, or an ocean that was lost, to explain it.',
+      severity: lostSea || alive ? 'note' : 'unlikely',
+      message: alive
+        ? 'Something alive in the sea has to keep making this oxygen.'
+        : lostSea
+          ? 'This oxygen is what is left of a sea that boiled away.'
+          : 'Free oxygen needs life, or a sea that was lost, to explain it.',
     });
   }
 

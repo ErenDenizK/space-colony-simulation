@@ -73,7 +73,11 @@ describe('the pattern', () => {
     expect(patternOf(findPreset('trappist-1e'))).toBe('rows');
     expect(patternOf(findPreset('starless'))).toBe('yards');
     expect(patternOf(findPreset('mars'))).toBe('lanes');
-    expect(patternOf(generatePlanet(7))).toBe('street');
+    // On bare rock without air, people build wall to wall.
+    const airless = Array.from({ length: 60 }, (_, i) => generatePlanet(i + 1)).find(
+      (planet) => derivePlanet(planet.parameters).site.pressureBar < 0.0005,
+    )!;
+    expect(patternOf(airless)).toBe('street');
   });
 });
 

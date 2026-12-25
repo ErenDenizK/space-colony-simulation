@@ -209,6 +209,8 @@ export class Terrain {
   }
 
   private rock = 0;
+  /** Height of the broad basins and highlands, from about -1 to 1. */
+  private basin = 0;
   private dune = 0;
   /** Dark seam between plates of ice, from 0 to 1. */
   private seam = 0;
@@ -226,6 +228,7 @@ export class Terrain {
     const k0 = 1 / (R * 0.62);
     let base = broad.sample(x * k0 + 7.1, y * k0, z * k0) * 1.1;
     base += broad.sample(x * k0 * 2.1, y * k0 * 2.1 + 3.7, z * k0 * 2.1) * 0.5;
+    this.basin = base;
     let height = base * look.relief * 0.75;
 
     if (look.cloudWorld) return this.cloudTop(x, y, z, height, spacing);
@@ -498,6 +501,7 @@ export class Terrain {
     const R = this.look.radius;
     let height = this.landHeight(d, spacing);
     let rock = this.rock;
+    const basin = this.basin;
     let dune = Math.max(this.dune, this.seam * this.look.landforms.plates);
     const pad = this.pad;
     let shore = 0;
@@ -557,7 +561,14 @@ export class Terrain {
       rock,
       dune,
       aboveSea: sea === 'none' ? 1e4 : aboveSea,
-      patch: clamp(0.5 + patchNoise * 0.9 + wide * 0.8, 0, 1),
+      // The basins have a floor of their own, with an edge that can be seen from space.
+      patch: clamp(
+        0.9 * smoothstep(0.1, -0.02, basin + patchNoise * 0.13 + wide * 0.12) +
+          0.12 +
+          patchNoise * 0.18,
+        0,
+        1,
+      ),
     };
   }
 

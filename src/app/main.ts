@@ -167,7 +167,7 @@ const warnings = make('div', { class: 'warnings' });
 const planetRows = make('div');
 const INVITATION = `Settle this planet and watch ${YEARS} years pass. Every person has a name, and nobody knows how it ends.`;
 const OLD_LINK =
-  'This link was made with older rules. The planet is the same, but its story may have changed.';
+  'This link was made with older rules, so its story, or even its planet, may have changed.';
 const purpose = make('p', { class: 'purpose' });
 pages.planet.append(factList, origins, warnings, purpose, planetRows);
 

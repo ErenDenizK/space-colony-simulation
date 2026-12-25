@@ -122,7 +122,7 @@ function placeAt(path: DescentPath, e: number, aspect: number) {
   // High above the settlement at first, and level with the window at the end.
   let steep = path.floating
     ? lerp(0.86, 0.02, smoothstep(0.05, 0.72, e))
-    : lerp(0.88, 0.035, Math.pow(smoothstep(0, 1.06, e), 0.9));
+    : lerp(0.88, 0.035, Math.pow(smoothstep(0, 1.02, e), 0.7));
   // The larger of the two, without a kink where they meet.
   if (path.over) steep = Math.pow(steep ** 6 + overAt(path.over, e) ** 6, 1 / 6);
   const swing = turn(path.heading, path.orbitHeading) * (1 - smoothstep(0.1, 0.86, e));
@@ -171,7 +171,7 @@ export function descentPose(path: DescentPath, s: number, aspect: number): EyePo
     target,
     up: new Vector3(0, 1, 0),
     fieldOfView: fieldOfViewFor(aspect),
-    shift: [0.11 * settle * wide, 0.12 * settle + 0.14 * low],
+    shift: [0.11 * settle * wide, 0.12 * settle + 0.2 * low],
     clearance: distance,
     height,
   };

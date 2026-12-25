@@ -2,9 +2,10 @@
 
 import type { Planet } from '../core/planet/parameters.ts';
 import { derivePlanet } from '../core/planet/physics.ts';
-import { buildAirTables, type AirTables } from './air.ts';
+import { buildAirTables, lightAtSite, type AirTables } from './air.ts';
 import { buildCloudMap, type CloudMap } from './clouds.ts';
-import { createLook, type Look } from './look.ts';
+import { createLook, type Look, type Rgb } from './look.ts';
+import { lerp, smoothstep } from '../core/math.ts';
 import { Noise } from './noise.ts';
 import { buildTerrainMesh, type TerrainMeshData } from './terrain-mesh.ts';
 import { chooseSite, type Site } from './site.ts';
@@ -19,6 +20,8 @@ const PAD = { inner: 190, outer: 430 };
 export interface WorldData {
   look: Look;
   air: AirTables;
+  /** How far an eye that lives here weakens or strengthens red, green, and blue. */
+  adapted: Rgb;
   frame: SiteFrame;
   mesh: TerrainMeshData;
   /** Null for a clear sky. */
@@ -42,9 +45,11 @@ export function buildWorld(planet: Planet, segments: number): WorldData {
   const { siteAngleDegrees, tidallyLocked } = planet.parameters;
   const { up, front, against } = chooseSite(terrain, siteAngleDegrees, tidallyLocked);
   const frame = prepareSite(terrain, up);
+  const air = buildAirTables(look);
   return {
     look,
-    air: buildAirTables(look),
+    air,
+    adapted: adaptedTo(look, air),
     frame,
     mesh: buildTerrainMesh(terrain, frame, segments),
     clouds: buildCloudMap(look, planet.parameters, frame),
@@ -53,6 +58,30 @@ export function buildWorld(planet: Planet, segments: number): WorldData {
     soil: soilAround(terrain, frame),
     lay: look.cloudWorld ? null : layAround(terrain, frame),
   };
+}
+
+/** Share of a lamp's color that an eye stops seeing after some minutes. */
+const ADAPTATION = 0.68;
+/** Sine of the height at which a star gives the light that people there call white. */
+const WHITE_SINE = 0.5;
+
+/**
+ * Whoever lives under a red star sees white walls as white, as people do under an old light bulb.
+ * The reference is the light at noon, so evenings still turn warm and nights blue.
+ */
+function adaptedTo(look: Look, tables: AirTables): Rgb {
+  if (!look.star) return [1, 1, 1];
+  const { color } = look.star;
+  const { direct, sky } = lightAtSite(look, tables, look.floatHeight, WHITE_SINE);
+  const air: Rgb = [0, 1, 2].map((i) => direct[i]! * 0.7 + sky[i]! + 1e-6) as unknown as Rgb;
+  // Orange smog fills the whole view, and nobody would call it white.
+  const forAir = lerp(0.2, ADAPTATION, smoothstep(0.55, 0.9, look.haze.albedo[2]));
+  const gain = (white: Rgb, share: number): number[] => {
+    const mean = 0.2126 * white[0] + 0.7152 * white[1] + 0.0722 * white[2];
+    return white.map((c) => Math.pow(mean / Math.max(c, 1e-6), share));
+  };
+  const lamp = gain(color, ADAPTATION);
+  return gain(air, forAir).map((g, i) => g * lamp[i]!) as unknown as Rgb;
 }
 
 function layAround(terrain: Terrain, frame: SiteFrame): WorldData['lay'] {

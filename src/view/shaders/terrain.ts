@@ -200,6 +200,8 @@ uniform vec3 uSeaColor;
 uniform vec3 uIceColor;
 uniform float uSea; // 1 with a sea
 uniform vec2 uBelts; // number, contrast
+uniform float uLava; // share of the basins where molten rock shows
+uniform float uEmber; // its light
 uniform vec4 uDeckShade; // middle of the settlement's shade on the deck, radius
 in vec3 vPosition;
 in vec3 vNormal;
@@ -223,6 +225,38 @@ vec3 billows(vec3 planet, float foot) {
   }
   // From the planet's own axes back to the picture's.
   return vec3(dot(uTurn[0], slope), dot(uTurn[1], slope), dot(uTurn[2], slope));
+}
+
+/**
+ * Light of molten rock where the crust of a basin has cracked. It keeps a distance from the
+ * settlement, because nobody would have landed on it.
+ */
+vec3 molten(vec3 planet, float basin, float away) {
+  float field = uLava * smoothstep(0.62, 0.86, basin) * smoothstep(900.0, 2600.0, length(vPosition));
+  if (field <= 0.0) return vec3(0.0);
+  float foot = max(length(dFdx(planet)), length(dFdy(planet)));
+  vec4 wide = texture(uNoise, planet / 9100.0);
+  vec4 middle = texture(uNoise, planet / 2300.0 + 0.31);
+  // Most of the crust is cold and black. It breaks open only here and there.
+  float lively = smoothstep(0.56, 0.86, wide.b * 0.72 + middle.a * 0.42);
+  // Cracks run where a smooth field crosses its middle. Dividing by its slope gives their width.
+  float light = 0.0;
+  float size = 5200.0;
+  for (int i = 0; i < 3; i++) {
+    vec3 q = planet / size + wide.rgb * 0.16;
+    float v = texture(uNoise, q).r - 0.5;
+    float slope = max(fwidth(v) / max(foot, 1e-3), 0.1 / size);
+    float apart = abs(v) / slope;
+    float width = size * mix(0.0008, 0.006, lively);
+    // A crack thinner than a pixel is drawn as wide as one, and dimmer.
+    float drawn = max(width, foot * 0.8);
+    light += smoothstep(drawn * 1.5, drawn * 0.3, apart) * min(1.0, width / drawn) * (1.0 - 0.25 * float(i));
+    size *= 0.36;
+  }
+  float lake = smoothstep(0.8, 0.84, wide.r * 0.45 + middle.g * 0.55) * 1.2;
+  float heat = field * clamp(light * (0.12 + 1.1 * lively) + lake * lively, 0.0, 1.3);
+  // Hot rock is orange, and what has begun to cool is red.
+  return uEmber * heat * mix(vec3(1.0, 0.075, 0.008), vec3(1.0, 0.27, 0.04), clamp(heat, 0.0, 1.0));
 }
 
 void main() {
@@ -309,7 +343,8 @@ void main() {
     float leads = smoothstep(wide + foot, wide * 0.5, net(bent / 1500.0) * 1500.0) * smoothstep(0.3, 0.6, drifted.a)
       + 0.5 * smoothstep(9.0 + foot, 3.0, net(bent / 380.0 + 7.0) * 380.0) * smoothstep(0.42, 0.7, drifted.b);
     leads = min(leads, 1.0) * (1.0 - smoothstep(14.0, 60.0, foot)) * (1.0 - smoothstep(8000.0, 15000.0, length(vPosition.xz)));
-    float snowed = 0.84 + 0.22 * texture(uNoise, planet / 1500.0).g - 0.1 * texture(uNoise, planet / 420.0).r;
+    // From orbit these drifts would look like woven cloth.
+    float snowed = 0.9 + (0.22 * texture(uNoise, planet / 1500.0).g - 0.1 * texture(uNoise, planet / 420.0).r - 0.06) * (1.0 - smoothstep(4000.0, 20000.0, away));
     // Shallow water shows a little of its bed.
     vec3 water = mix(uSeaColor, mix(uSeaColor, uPlain, 0.35), smoothstep(-26.0, 0.0, sea));
     color = mix(color, mix(water, mix(uIceColor * snowed, uSeaColor * 1.6, leads * 0.75), ice), wet);
@@ -338,6 +373,7 @@ void main() {
 
   Light light = lightAt(vPosition, n, open, uPlain);
   vec3 result = reflected(color, light);
+  if (uLava > 0.0) result += molten(planet, vGround.b, away) * (1.0 - walls);
 
   if (uCloudWorld > 0.5) {
     // Cloud lets light in and scatters it on, so shaded sides glow and edges facing the star burn.

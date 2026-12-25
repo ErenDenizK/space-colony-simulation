@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { checkPlanet } from '../../src/core/planet/check.ts';
 import { generatePlanet } from '../../src/core/planet/generate.ts';
 import { whyIdle } from '../../src/core/planet/idle.ts';
+import type { Planet } from '../../src/core/planet/parameters.ts';
 import {
   NO_CALIBRATION,
   PARAMETER_DEFINITIONS,
@@ -124,6 +125,25 @@ describe('presets', () => {
   });
 });
 
+/** What a visitor would call a planet after one look. */
+function whatIsStriking({ parameters }: Planet): string {
+  const facts = derivePlanet(parameters);
+  const { air, water, surfaceKelvin, surfacePressureBar: bar, frostBar } = facts;
+  const wet = parameters.waterCoverage > 0.15;
+  if (!facts.star) return 'no star';
+  if (air.o2 > 0.05) return 'oxygen';
+  if (surfaceKelvin > 390 && bar > 0.1) return 'furnace';
+  if (air.h2 > 0.5 && bar > 0.01) return 'hydrogen';
+  if (air.ch4 > 0.004 && surfaceKelvin < 130 && bar > 0.05) return 'methane';
+  if (parameters.internalHeat > 0.8) return 'volcanoes';
+  if (parameters.tidallyLocked && parameters.siteAngleDegrees > 77 && bar > 0.05) return 'dusk';
+  if (water === 'sea') return 'sea';
+  if (frostBar > Math.max(bar, 0.01)) return 'frozen air';
+  if (wet) return bar > 0.001 ? 'ice under air' : 'ice without air';
+  if (bar < 0.001) return 'bare rock';
+  return bar < 0.15 ? 'thin air' : 'heavy air';
+}
+
 describe('generated planets', () => {
   const planets = Array.from({ length: 300 }, (_, index) => generatePlanet(index + 1));
 
@@ -146,14 +166,44 @@ describe('generated planets', () => {
     }
   });
 
-  it('differ from each other in kind', () => {
-    const kinds = new Set(
-      planets.map((planet) => {
-        const facts = derivePlanet(planet.parameters);
-        return `${facts.star ? 'star' : 'dark'} ${facts.site.kind} ${facts.water}`;
-      }),
+  it('differ from each other in kind, and no kind rules', () => {
+    const count = new Map<string, number>();
+    for (const planet of planets) {
+      const kind = whatIsStriking(planet);
+      count.set(kind, (count.get(kind) ?? 0) + 1);
+    }
+    // Chance alone once made two of three planets thin, dry, and cold.
+    expect(count.size).toBeGreaterThanOrEqual(12);
+    for (const [kind, number] of count) {
+      expect(number, kind).toBeGreaterThanOrEqual(3);
+      expect(number, kind).toBeLessThan(planets.length * 0.2);
+    }
+  });
+
+  it('are dusty where the wind can lift dust, and clear elsewhere', () => {
+    const dry = planets.filter(
+      ({ parameters }) =>
+        parameters.waterCoverage < 0.1 &&
+        parameters.air.ch4 < 0.005 &&
+        parameters.siteAltitudeKilometers === 0,
     );
-    expect(kinds.size).toBeGreaterThanOrEqual(6);
+    const push = (planet: Planet): number => {
+      const facts = derivePlanet(planet.parameters);
+      return (
+        (0.5 * facts.site.airDensity * (3 * planet.parameters.windMetersPerSecond) ** 2) /
+        facts.gravity
+      );
+    };
+    const calm = dry.filter((planet) => push(planet) < 0.4);
+    const windy = dry.filter((planet) => push(planet) > 4);
+    expect(calm.length).toBeGreaterThan(5);
+    expect(windy.length).toBeGreaterThan(5);
+    const middle = (some: Planet[]): number =>
+      some.map(({ parameters }) => parameters.hazeOpticalDepth).sort((x, y) => x - y)[
+        some.length >> 1
+      ]!;
+    expect(middle(calm)).toBeLessThan(0.1);
+    expect(middle(windy)).toBeGreaterThan(0.35);
   });
 });
 

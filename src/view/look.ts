@@ -9,6 +9,7 @@
 
 import { clamp, exp, lerp, power, smoothstep } from '../core/math.ts';
 import type { Planet } from '../core/planet/parameters.ts';
+import { RandomStream } from '../core/random.ts';
 import {
   blackBodyColor,
   frostPressureBar,
@@ -49,6 +50,8 @@ export interface GroundLook {
   /** Frost or snow at the settlement: 0 is bare, 1 covers everything flat. */
   frost: number;
   frostColor: Rgb;
+  /** How much molten rock shows in the basins, from 0 to 1. */
+  lava: number;
   /** Cracks between plates of ice, stained by what comes up through them. */
   seamColor: Rgb;
 }
@@ -174,10 +177,10 @@ const BLACK_SAND: Rgb = [0.13, 0.125, 0.135];
 const LIME: Rgb = [0.56, 0.515, 0.43];
 const GRAY_GREEN: Rgb = [0.225, 0.25, 0.205];
 const TAR: Rgb = [0.36, 0.215, 0.1];
-const SULFUR: Rgb = [0.7, 0.55, 0.16];
+const SULFUR: Rgb = [0.68, 0.565, 0.25];
+const LAVA: Rgb = [0.062, 0.057, 0.06];
 const ICE_ROCK: Rgb = [0.4, 0.43, 0.47];
 const SNOW: Rgb = [0.78, 0.82, 0.87];
-const CREAM: Rgb = [0.8, 0.7, 0.55];
 
 /**
  * How people set out their homes.
@@ -251,15 +254,17 @@ export function createLook(planet: Planet, facts: PlanetFacts): Look {
   // What hangs in the air: dust of the ground, sea mist, methane smog, or acid haze.
   const smog = smoothstep(0.004, 0.05, facts.air.ch4) * smoothstep(0.02, 0.4, bar);
   const acid = smoothstep(2, 20, bar) * facts.air.co2 * smoothstep(330, 480, kelvin);
-  const mist = (1 - dry) * smoothstep(150, 262, kelvin);
-  const rime = smoothstep(140, 60, kelvin);
+  const mist = (1 - dry) * smoothstep(150, 262, kelvin) * (1 - smog);
+  const rime = smoothstep(140, 60, kelvin) * (1 - smog);
   const dust = Math.max(0, 1 - smog - acid - mist - rime);
   const peak = Math.max(...ground.plain);
-  const dustColor = mix([1, 1, 1], scale(ground.plain, 1 / peak), 0.26);
+  // Only rust is strong enough to color a whole sky. Dust of gray or pale ground stays gray.
+  const rusty = smoothstep(1.6, 3.2, ground.plain[0] / Math.max(ground.plain[2], 1e-3));
+  const dustColor = mix([1, 1, 1], scale(ground.plain, 1 / peak), 0.05 + 0.23 * rusty);
   const hazeColor = blendWeighted([
     [scale(dustColor, 0.975), dust + 0.001],
     [[0.992, 0.993, 0.996], mist],
-    [[0.97, 0.86, 0.6], smog],
+    [[0.965, 0.83, 0.5], smog],
     [[0.999, 0.985, 0.9], acid],
     [[0.985, 0.99, 0.998], rime],
   ]);
@@ -421,6 +426,7 @@ function cloudDeckGround(cloudColor: Rgb, facts: PlanetFacts): GroundLook {
     patch: scale(warm, 0.68),
     strata: [cloudColor, warm],
     frost: 0,
+    lava: 0,
     frostColor: SNOW,
     seamColor: warm,
   };
@@ -488,6 +494,35 @@ function seaColor(facts: PlanetFacts, soil: Rgb): Rgb {
   return mix(clear, scale(soil, 0.32), 0.16);
 }
 
+/** Number of layers that a wall of rock repeats. */
+const LAYERS = 8;
+
+/**
+ * What the walls are made of, bottom to top. Each kind of layer records something that happened
+ * here, and its share follows from how likely that was.
+ */
+function bedsOf(
+  planet: Planet,
+  facts: PlanetFacts,
+  { bedrock, rust, dry }: { bedrock: Rgb; rust: number; dry: number },
+): [Rgb, number][] {
+  const { internalHeat, groundIceShare } = planet.parameters;
+  const water = waterPast(planet);
+  const oxygen = smoothstep(0.01, 0.12, facts.air.o2);
+  const rusted = Math.max(rust, oxygen);
+  const cold = smoothstep(235, 175, facts.surfaceKelvin);
+  return [
+    [scale(bedrock, 0.85), 0.6],
+    [scale(LAVA, 1.4), 0.35 + 2.4 * Math.min(1, internalHeat)],
+    [[0.46, 0.37, 0.26], 0.9 * water], // Ash and sulfate that settled in lakes.
+    [[0.5, 0.485, 0.45], 0.45 * water * dry], // Salt of a sea that dried out.
+    [[0.4, 0.135, 0.07], 1.5 * rusted], // Sand that rusted.
+    [[0.21, 0.26, 0.255], 0.9 * water * (1 - rusted)], // Clay that never met oxygen.
+    [[0.38, 0.46, 0.53], 1.5 * cold * groundIceShare], // Buried ice.
+    [SULFUR, 1.2 * smoothstep(0.5, 1.8, internalHeat)],
+  ];
+}
+
 function groundLook(
   planet: Planet,
   facts: PlanetFacts,
@@ -508,7 +543,7 @@ function groundLook(
   const basalt = 0.3 + smoothstep(0.004, 0.0005, bar) + smoothstep(330, 480, kelvin);
   const loam = (1 - dry) * smoothstep(250, 275, kelvin) * 1.4;
   const tar = smoothstep(0.005, 0.05, facts.air.ch4) * 1.6;
-  const sulfur = smoothstep(0.8, 3, internalHeat) * 1.2;
+  const sulfur = smoothstep(0.5, 1.8, internalHeat) * 1.5;
   const ice = smoothstep(190, 70, kelvin) * 1.6;
   const materials: [Rgb, number][] = [
     [RUST, rust * 2],
@@ -529,29 +564,31 @@ function groundLook(
     ruling.filter(([, share]) => share < strongest * strongest).concat([[bedrock, 0.05]]),
   );
   const rock = mix(scale(plain, 0.82), BASALT, 0.18);
-  const pale = mix(scale(plain, 1.35), CREAM, 0.3);
-  const red: Rgb = [rock[0] * 1.02, rock[1] * 0.78, rock[2] * 0.68];
   // Old frozen gas turns faintly pink under radiation, as on Pluto.
   const aged = smoothstep(90, 40, kelvin);
   // Without fresh snow or air above it, ice gathers dust and darkens, as on Ganymede.
   const dirt = 0.62 * smoothstep(0.02, 0.0005, bar);
   // Broken rock without layers has one color; layered rock shows its bands.
-  const banded = clamp(0.22 + landforms.mesas, 0, 1);
+  const banded = clamp(0.3 + landforms.mesas, 0, 1);
+  const lava = smoothstep(0.7, 1.8, internalHeat) * (1 - landforms.plates);
+  const beds = bedsOf(planet, facts, { bedrock, rust, dry });
+  const layers = new RandomStream(planet.id, 'layers');
+  const bed = (): Rgb => {
+    const [color] = beds[layers.weighted(beds.map(([, share]) => share))]!;
+    // Rubble and dust from above lie on every ledge.
+    return mix(color, plain, 0.22);
+  };
   return {
     plain,
-    // Dark sand and old lava gather in some regions, as on Mars.
-    patch: mix(mix(scale(plain, 0.8), red, 0.3), scale(second, 0.9), 0.6 * (1 - frost)),
-    strata: [
-      scale(rock, 0.74),
-      pale,
-      rock,
-      scale(red, 0.86),
-      mix(rock, pale, 0.55),
-      scale(rock, 0.6),
-      mix(red, pale, 0.3),
-      scale(pale, 1.1),
-    ].map((color) => mix(rock, color, banded)),
+    // Another kind of ground shows in the basins: old lava, or whatever lies below the soil.
+    patch: mix(
+      mix(mix(bed(), scale(second, 0.8), 0.55), plain, 0.18 + 0.72 * frost),
+      LAVA,
+      lava * 0.94,
+    ),
+    strata: Array.from({ length: LAYERS }, () => mix(rock, bed(), banded)),
     frost,
+    lava,
     seamColor: mix(scale(plain, 0.5), [0.32, 0.2, 0.13], 0.55),
     frostColor: mix(mix(SNOW, [0.8, 0.74, 0.69], aged * 0.45), scale(plain, 1.5), dirt),
   };
