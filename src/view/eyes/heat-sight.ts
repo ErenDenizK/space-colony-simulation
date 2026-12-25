@@ -16,7 +16,7 @@ import type { Placement } from '../settlement.ts';
 import type { ShownColony } from '../shown.ts';
 import { SignRecord } from '../signs.ts';
 import type { Town } from '../town.ts';
-import { groundWarmth, HeatRecord, type TownWarmth } from './heat.ts';
+import { groundWarmth, HeatRecord, type Shape, type TownWarmth } from './heat.ts';
 import { likeness, subjectOf, table, type Moment, type Sight } from './sight.ts';
 import { HEAT_FRAGMENT, warmObjectFragment, warmTerrainFragment } from './shaders.ts';
 
@@ -32,10 +32,10 @@ interface TownTables {
   uWarmHalf: number;
 }
 
-/** Square meters of glass that a thing has. */
-function glassOf({ kind, variant, scale }: Placement): number {
-  const { windows } = objectModel(kind, variant);
-  return windows.reduce((sum, { width, height }) => sum + width * height, 0) * scale * scale;
+function shapeOf({ kind, variant, scale }: Placement): Shape {
+  const { windows, width, depth } = objectModel(kind, variant);
+  const glass = windows.reduce((sum, one) => sum + one.width * one.height, 0) * scale * scale;
+  return { glass, width: width * scale, depth: depth * scale };
 }
 
 function tablesOf(warmth: TownWarmth, placements: readonly Placement[]): TownTables {
@@ -101,7 +101,7 @@ export class HeatSight implements Sight {
     let record = this.records.get(colony);
     if (!record) {
       const signs = new SignRecord(state, plan.placements);
-      record = new HeatRecord(state, place.facts, plan.placements, signs, glassOf);
+      record = new HeatRecord(state, place.facts, plan.placements, signs, shapeOf);
       this.records.set(colony, record);
     }
     if (told) disposeAll(told.tables);

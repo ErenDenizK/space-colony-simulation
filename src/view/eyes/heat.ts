@@ -84,6 +84,18 @@ export interface Source {
   z: number;
   /** Watts that it sends out as light. */
   watts: number;
+  /** What each square meter of its walls sends out, and the ground that they stand on, in meters. */
+  wall: number;
+  width: number;
+  depth: number;
+  heading: number;
+}
+
+/** What has to be known about the shape of a thing in the plan, in meters and square meters. */
+export interface Shape {
+  glass: number;
+  width: number;
+  depth: number;
 }
 
 /** Warmth of a whole town at one moment. */
@@ -228,8 +240,15 @@ interface Row {
   spans: Span[];
   /** Share of the structure that stands in this row. */
   share: number;
-  /** Area of its panes in square meters. */
-  glass: number;
+  shape: Shape;
+}
+
+/** What one thing does with its warmth, and what of it arrives elsewhere as light. */
+interface Answer {
+  warmth: Warmth;
+  /** All of it in watts, and what one square meter of wall sends out. */
+  radiated: number;
+  shines: number;
 }
 
 /** Answers for one run what gives off warmth, and how much. */
@@ -241,13 +260,12 @@ export class HeatRecord {
   private readonly rows: (Row | null)[];
   private readonly supply: readonly Span[];
 
-  /** `glassOf` says how many square meters of glass a thing in the plan has. */
   constructor(
     state: ColonyState,
     facts: PlanetFacts,
     placements: readonly Placement[],
     signs: SignRecord,
-    glassOf: (placement: Placement) => number,
+    shapeOf: (placement: Placement) => Shape,
   ) {
     this.state = state;
     this.facts = facts;
@@ -263,7 +281,7 @@ export class HeatRecord {
         structure: state.structures[structure]!,
         spans: spans[structure]!,
         share: 1 / (UNITS[kind]?.length ?? 1),
-        glass: glassOf(placement),
+        shape: shapeOf(placement),
       };
     });
   }
@@ -285,10 +303,10 @@ export class HeatRecord {
     }));
     const sources: Source[] = [];
     // Many things are alike, and each answer takes hundreds of steps to find.
-    const known = new Map<string, { warmth: Warmth; radiated: number }>();
+    const known = new Map<string, Answer>();
     const rows = this.rows.map((row, i) => {
       if (!row) return COLD;
-      const { structure, spans, glass } = row;
+      const { structure, spans, shape } = row;
       const { kind } = structure;
       const { form, material, parts, powerGroup } = STRUCTURE_TYPES[kind];
       const isHome = form === 'home';
@@ -306,14 +324,18 @@ export class HeatRecord {
         level *= powerGroup === 'lifeSupport' ? served : (lit.get(i) ?? 1);
       level = Math.round(level * STEPS) / STEPS;
       if (level <= 0) return COLD;
-      const key = `${kind} ${level} ${glass}`;
+      const key = `${kind} ${level} ${shape.glass}`;
       let answer = known.get(key);
       if (!answer) {
         answer = this.answer(row, all * row.share * level, level, mean);
         known.set(key, answer);
       }
-      const { x, z } = this.placements[i]!;
-      if (answer.radiated > 0) sources.push({ x, z, watts: answer.radiated });
+      const { x, z, heading } = this.placements[i]!;
+      const { width, depth } = shape;
+      if (answer.radiated > 0) {
+        const wall = answer.shines;
+        sources.push({ x, z, watts: answer.radiated, wall, width, depth, heading });
+      }
       return answer.warmth;
     });
     const hasGround = facts.site.kind === 'ground';
@@ -323,17 +345,18 @@ export class HeatRecord {
 
   /** What something gives off that has so many watts to get rid of, and how much of it shines. */
   private answer(
-    { structure, glass }: Row,
+    { structure, shape: { glass } }: Row,
     watts: number,
     level: number,
     outside: Outside,
-  ): { warmth: Warmth; radiated: number } {
+  ): Answer {
     const { form } = STRUCTURE_TYPES[structure.kind];
     const cold = outside.temperatureKelvin;
     if (form === 'machine') {
       const kelvin = cold + (RADIATOR_KELVIN - cold) * level;
       const warmth = { ...COLD, wall: givenOff(kelvin, outside) };
-      return { warmth, radiated: watts * radiatedShare(kelvin, outside) };
+      const share = radiatedShare(kelvin, outside);
+      return { warmth, radiated: watts * share, shines: warmth.wall * share };
     }
     const isHome = form === 'home';
     const skin = SKIN * (form === 'hall' ? HALL_SKINS : 1);
@@ -344,6 +367,7 @@ export class HeatRecord {
     const outward = isHome && cold > ROOM_KELVIN ? -1 : 1;
     const still = { ...outside, windMetersPerSecond: 0 };
     const indoors = { ...still, temperatureKelvin: roomKelvin };
+    const share = outward > 0 ? radiatedShare(wallKelvin(wall, outside), outside) : 0;
     return {
       warmth: {
         wall: outward * wall,
@@ -352,7 +376,8 @@ export class HeatRecord {
         room: givenOff(roomKelvin, still),
         body: givenOff(wallKelvin(BODY_WATTS / SUIT_AREA, indoors), still),
       },
-      radiated: outward > 0 ? watts * radiatedShare(wallKelvin(wall, outside), outside) : 0,
+      radiated: watts * share,
+      shines: wall * share,
     };
   }
 
@@ -413,14 +438,24 @@ export interface GroundWarmth {
 
 /** Nobody sees ground that is warmer by less than this, in kelvin. */
 const LEAST_WARMER = 0.25;
-const GRID = 256;
+const GRID = 512;
+/** Height of a wall as the ground before it sees it, in meters. */
+const WALL_HEIGHT = 3;
+/** Farther than this from a wall, only the whole building counts, in meters. */
+const BESIDE = 9;
+
+/** Share of the view of level ground that a long wall takes up at a distance from its foot. */
+const wallInView = (meters: number): number => 0.5 * (1 - meters / Math.hypot(meters, WALL_HEIGHT));
 
 export function groundWarmth({
   sources,
   outside,
 }: Pick<TownWarmth, 'sources' | 'outside'>): GroundWarmth {
-  const reaches = sources.map(({ watts }) =>
-    Math.min(120, bareRadius(watts, outside) / Math.cbrt(LEAST_WARMER)),
+  const reaches = sources.map(({ watts, width, depth }) =>
+    Math.max(
+      Math.min(120, bareRadius(watts, outside) / Math.cbrt(LEAST_WARMER)),
+      Math.hypot(width, depth) / 2 + BESIDE,
+    ),
   );
   const half = sources.reduce(
     (most, { x, z }, i) => Math.max(most, Math.abs(x) + reaches[i]!, Math.abs(z) + reaches[i]!),
@@ -429,21 +464,30 @@ export function groundWarmth({
   const values = new Float32Array(GRID * GRID);
   const step = (2 * half) / GRID;
   const flow = passedOn(outside);
-  sources.forEach(({ x, z, watts }, i) => {
+  sources.forEach(({ x, z, watts, wall, width, depth, heading }, i) => {
     const reach = reaches[i]!;
     const [left, top] = [(x + half) / step - 0.5, (z + half) / step - 0.5];
     const wide = reach / step;
+    const [sin, cos] = [Math.sin(heading), Math.cos(heading)];
     for (let v = Math.max(0, Math.ceil(top - wide)); v <= Math.min(GRID - 1, top + wide); v += 1)
       for (
         let u = Math.max(0, Math.ceil(left - wide));
         u <= Math.min(GRID - 1, left + wide);
         u += 1
       ) {
-        const away = Math.hypot(u - left, v - top) * step;
+        const [dx, dz] = [(u - left) * step, (v - top) * step];
+        const away = Math.hypot(dx, dz);
         if (away > reach) continue;
         // Fades to nothing at the edge, so that no circle shows there.
         const edge = 1 - (away / reach) ** 2;
-        values[v * GRID + u]! += flow * groundWarmer(watts, away, outside) * edge;
+        const beside = Math.hypot(
+          Math.max(0, Math.abs(cos * dx - sin * dz) - width / 2),
+          Math.max(0, Math.abs(sin * dx + cos * dz) - depth / 2),
+        );
+        const far = flow * groundWarmer(watts, away, outside);
+        // Close to it, the ground sees a wall and no point. What it gets there is known as well.
+        const near = beside < BESIDE ? wall * wallInView(beside) : 0;
+        values[v * GRID + u]! += Math.max(Math.min(far, wall), near) * edge;
       }
   });
   return { half, size: GRID, values };

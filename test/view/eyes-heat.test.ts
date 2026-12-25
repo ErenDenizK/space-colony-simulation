@@ -35,9 +35,11 @@ function townOn(
   const level = (): { y: number; steep: boolean } => ({ y: 0, steep: false });
   const { placements } = planSettlement(state.structures, level, 'yards', 0, id);
   const heat = (of = state): HeatRecord =>
-    new HeatRecord(of, facts, placements, new SignRecord(of, placements), ({ kind }) =>
-      kind === 'house' ? GLASS : 0,
-    );
+    new HeatRecord(of, facts, placements, new SignRecord(of, placements), ({ kind }) => ({
+      glass: kind === 'house' ? GLASS : 0,
+      width: 10,
+      depth: 8,
+    }));
   return { facts, state, placements, heat };
 }
 
@@ -163,7 +165,10 @@ describe('the parts of the answer', () => {
 
   it('keeps the land dark where nothing warms it, and brightest at the source', () => {
     const outside = { temperatureKelvin: 46, pressureBar: 0.05, windMetersPerSecond: 2 };
-    const ground = groundWarmth({ outside, sources: [{ x: 10, z: -20, watts: 3e5 }] });
+    const ground = groundWarmth({
+      outside,
+      sources: [{ x: 10, z: -20, watts: 3e5, wall: 900, width: 6, depth: 6, heading: 0.4 }],
+    });
     const { half, size, values } = ground;
     const at = (x: number, z: number): number => {
       const cell = (value: number): number => Math.floor(((value + half) / (2 * half)) * size);

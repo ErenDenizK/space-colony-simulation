@@ -33,6 +33,8 @@ float onScale(float watts) { return sign(watts) * log(1.0 + abs(watts) / 5.0) / 
  */
 const WRITE = /* glsl */ `
 ${SCALE}
+/** Stands where a thing has its shape, and says that this is the ground. */
+const float GROUND_FORM = 2.0;
 vec4 written(float watts, float form, float cover) {
   float at = onScale(watts);
   return vec4(max(at, 0.0), max(-at, 0.0), form, 1.0) * cover;
@@ -58,7 +60,7 @@ void main() {
     float glows = molten(onPlanet(vPosition), length(cameraPosition - vPosition)).y;
     watts = max(watts, 60000.0 * pow(glows, 4.0));
   }
-  outColor = written(watts, 1.0, 1.0);
+  outColor = written(watts, GROUND_FORM, 1.0);
 }
 `,
   );
@@ -126,7 +128,12 @@ void main() {
     watts = 0.7 * warmth.z;
     // Cloth can be a lampshade in a room, or the wall itself. Only the wall sees the sky.
     if (finish == ${FINISH.membrane}) watts = mix(watts, warmth.x, smoothstep(0.02, 0.12, vTrait.z));
-    if (finish == ${FINISH.room}) open = clamp(vTrait.x, 0.0, 1.0);
+    if (finish == ${FINISH.room}) {
+      open = clamp(vTrait.x, 0.0, 1.0);
+      // A shell can have slits that nobody meant. The back of a room in one of them is wall, or it
+      // would look as if warmth leaked there.
+      if (!gl_FrontFacing) watts = warmth.x;
+    }
 #ifdef TORN
     // People cut sick beds, and new plants grow back in tufts, as in the ordinary picture.
     float plant = smoothstep(1.02, 1.2, vColor.g / max(max(vColor.r, vColor.b), 0.001));
@@ -146,7 +153,7 @@ void main() {
   vec3 n = unit(vNormal);
   vec3 eye = normalize(seenFrom(vPlace[3].xz, cameraPosition) - vPosition);
   float facing = abs(dot(n, eye));
-  float form = mix(0.35, 1.0, open) * mix(0.5, 1.0, smoothstep(0.0, 0.8, facing)) * (0.9 - 0.12 * n.y);
+  float form = mix(0.55, 1.0, sqrt(open)) * mix(0.5, 1.0, smoothstep(0.0, 0.8, facing)) * (0.92 - 0.16 * n.y);
   // A round body glows in its middle and cools toward its outline.
   if (uSuit >= 0.0) form = mix(0.35, 1.15, pow(facing, 1.4)) * mix(0.55, 1.0, open) * (1.0 - 0.1 * n.y);
   outColor = written(watts, form, cover);
@@ -216,6 +223,11 @@ void main() {
   float low = light / (mix(0.95, 0.35, night) + light);
   vec3 cold = low < 0.4 ? mix(DEEP, NIGHT, low / 0.4) : mix(NIGHT, PALE, (low - 0.4) / 0.6);
   float form = warm.a > 0.01 ? warm.b / warm.a : 1.0;
+  float isThing = warm.a > 0.01 ? 1.0 - smoothstep(1.2, 1.9, form) : 0.0;
+  form = mix(1.0, form, isThing);
+  // What people built and what has gone cold has to stand out from the land, or nobody finds it.
+  float cover = clamp(warm.a, 0.0, 1.0);
+  cold = mix(cold, mix(NIGHT, PALE, 0.22) * form * form, 0.75 * cover * (1.0 - smoothstep(0.0, 0.1, warm.r)) * isThing);
   float gives = warm.r;
   float takes = warm.g;
   // Thick air lies before what is far away.
