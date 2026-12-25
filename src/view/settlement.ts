@@ -66,6 +66,46 @@ export interface HeapPlan {
   scale: number;
   /** One for each of the dead who got one, in the order in which they are set. */
   stones: readonly Remembered[];
+  /** Whether more will come that nobody knows yet. Then room is kept, so that nothing has to move. */
+  growing?: boolean;
+}
+
+/**
+ * The town for which a colony is laid out while nobody knows what becomes of it: about what 80
+ * people on the moon of a giant had after 40 years, in rehearsals, with the stones and the heap of
+ * 130. A larger town keeps the heap so far away that the first houses are lost in the view. After
+ * that, houses go around what is there, and the field and the heap grow no more.
+ */
+export const ROOM: { scale: number; stones: number; town: Partial<Record<StructureKind, number>> } =
+  {
+    scale: 1.6,
+    stones: 300,
+    town: {
+      house: 48,
+      greenhouse: 20,
+      'oxygen-plant': 8,
+      'water-plant': 4,
+      'heat-well': 9,
+      workshop: 6,
+      foundry: 2,
+      clinic: 1,
+      school: 1,
+    },
+  };
+
+/** Number of the first structure that is only expected. No town has as many. */
+const FIRST_TO_COME = 1_000_000;
+
+/** What landed with the first ship, and as much beside it as there is room for. */
+function townToCome(structures: readonly Structure[]): Structure[] {
+  const town = structures.filter(({ builtDay }) => builtDay <= 0);
+  const [first] = town;
+  if (!first) return town;
+  for (const [kind, count] of Object.entries(ROOM.town) as [StructureKind, number][])
+    for (let i = town.filter((one) => one.kind === kind).length; i < count; i += 1)
+      // Its number decides what it looks like, so it has to be the same on every day.
+      town.push({ ...first, id: FIRST_TO_COME + i, kind, builtDay: 1, timeline: [] });
+  return town;
 }
 
 /** Day by which rovers have worn a track to the heap. */
@@ -501,7 +541,12 @@ function planOnGround(
 ): SettlementPlan {
   const slots = groundSlots(pattern, front, probe, key);
   const heightAt = (x: number, z: number): number => probe(x, z).y;
-  let town = layTown(structures, probe, pattern, front, slots, []);
+  const { growing = false } = heap;
+  // Where more may come, everything that cannot move later is placed for the town to come.
+  const scale = growing ? ROOM.scale : heap.scale;
+  const room = growing ? ROOM.stones : heap.stones.length;
+  const expected = growing ? townToCome(structures) : structures;
+  let town = layTown(expected, probe, pattern, front, slots, []);
   const lookout = chooseLookout(
     town.placements.map(({ kind, variant, x, y, z }) => {
       const { width, depth } = objectModel(kind, variant);
@@ -515,47 +560,66 @@ function planOnGround(
     },
     heap.giant,
   );
+  const reserved: Circle[] = [];
+  const scenery: Placement[] = [];
   if (lookout) {
-    const at = heapAt(lookout, heap.scale, heightAt);
+    const at = heapAt(lookout, scale, heightAt);
     const { sin, cos } = { sin: Math.sin(at.heading), cos: Math.cos(at.heading) };
     const under = [-50, -20, 10, 40].map((along) => ({
-      x: at.x + sin * along * heap.scale,
-      z: at.z + cos * along * heap.scale,
-      r: 34 * heap.scale,
+      x: at.x + sin * along * scale,
+      z: at.z + cos * along * scale,
+      r: 34 * scale,
     }));
     const { fixed } = town;
-    const stones = layStones(
-      heap.stones,
-      lookout,
-      heap.scale,
-      (x, z, radius) => {
-        const { steep, wet } = probe(x, z);
-        return !steep && !wet && isFree(fixed, x, z, radius);
-      },
-      heightAt,
-      key,
-    );
+    const field = (stones: readonly Remembered[]): Placement[] =>
+      layStones(
+        stones,
+        lookout,
+        scale,
+        (x, z, radius) => {
+          const { steep, wet } = probe(x, z);
+          return !steep && !wet && isFree(fixed, x, z, radius);
+        },
+        heightAt,
+        key,
+        room,
+      );
+    const stones = field(heap.stones);
     // Nobody builds on the field, or in front of it. So the homes find their places once more.
-    if (stones.length > 0)
-      town = layTown(structures, probe, pattern, front, slots, [
+    const kept = growing
+      ? field(Array.from({ length: room }, () => ({ day: 0, size: 1 })))
+      : stones;
+    if (kept.length > 0)
+      reserved.push(
         ...under,
-        ...stones.flatMap(({ x, z }) =>
+        ...kept.flatMap(({ x, z }) =>
           [1, 0.8].map((share) => ({
             x: lerp(lookout.x, x, share),
             z: lerp(lookout.z, z, share),
             r: 4,
           })),
         ),
-      ]);
+      );
     else town.taken.push(...under);
-    town.placements.push(
+    scenery.push(
       { ...at, kind: 'spoil-heap', variant: 0, structure: null, from: HEAP_FROM },
       ...stones,
     );
   }
+  const boulders: Placement[] = [];
+  if (growing) {
+    // Rocks lie where they lie. Whoever builds there clears them away.
+    const land = [...town.taken, ...reserved];
+    scatterBoulders(boulders, probe, (x, z, r) => isFree(land, x, z, r), key);
+  }
+  if (growing || reserved.length > 0)
+    town = layTown(structures, probe, pattern, front, slots, reserved);
   const { placements, taken } = town;
+  placements.push(...scenery);
   const paths = planPaths(placements, key);
-  scatterBoulders(placements, probe, (x, z, r) => isFree(taken, x, z, r), key);
+  if (growing)
+    placements.push(...boulders.filter(({ x, z, scale: size }) => isFree(taken, x, z, size + 7)));
+  else scatterBoulders(placements, probe, (x, z, r) => isFree(taken, x, z, r), key);
   return { placements, paths, front, lookout };
 }
 

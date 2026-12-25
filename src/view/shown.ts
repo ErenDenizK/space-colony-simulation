@@ -16,7 +16,13 @@ import { objectModel } from './objects/catalog.ts';
 import { MAX_LAMPS } from './objects/model.ts';
 import { figureOf, RESIDENTS } from './objects/people.ts';
 import { rotorOf, turned, type Rotor } from './rotors.ts';
-import { footprint, planSettlement, type Placement, type SettlementPlan } from './settlement.ts';
+import {
+  footprint,
+  planSettlement,
+  ROOM,
+  type Placement,
+  type SettlementPlan,
+} from './settlement.ts';
 import { giantBearing, starDirection } from './sky.ts';
 import { SignRecord, outdoorsOn } from './signs.ts';
 import type { Terrain } from './terrain.ts';
@@ -103,15 +109,17 @@ export class ShownColony {
   private clock = 0.8;
   private lastStand: Stand | null | undefined;
 
-  constructor(place: Place, town: Town, state: ColonyState) {
+  /** With `growing`, later states of this colony will follow, and nothing may move until then. */
+  constructor(place: Place, town: Town, state: ColonyState, growing = false) {
     this.place = place;
     this.town = town;
     this.state = state;
     const { planet, facts, world, terrain } = place;
-    this.growth = heapGrowth(state, ({ kind, id }) => {
+    const growth = heapGrowth(state, ({ kind, id }) => {
       const { width, depth } = footprint(kind, id);
       return width * depth;
     });
+    this.growth = growing ? (day) => Math.min(growth(day), ROOM.scale) : growth;
     const evening = facts.star ? starDirection(planet.parameters, facts, EVENING) : null;
     this.plan = planSettlement(
       state.structures,
@@ -135,6 +143,7 @@ export class ShownColony {
           day,
           size: sizeOfStone(state.people[person]!),
         })),
+        growing,
       },
     );
     this.windward =
@@ -199,6 +208,14 @@ export class ShownColony {
     const middle = new Vector3();
     for (const { x, y, z } of homes) middle.add(new Vector3(x, y, z));
     return middle.divideScalar(Math.max(1, homes.length));
+  }
+
+  /** Takes over the window and whoever is followed from an earlier state of the same colony. */
+  succeed(before: ShownColony): void {
+    if (before.followed !== null) this.follow(before.followed);
+    const { target, house } = before;
+    const row = this.plan.placements.findIndex((p) => p.kind === 'house' && p.structure === house);
+    if (target && row >= 0) this.target = { placement: row, slot: target.slot };
   }
 
   /** Gives someone the front window of every home that they ever live in. */

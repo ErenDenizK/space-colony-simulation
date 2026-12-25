@@ -56,6 +56,8 @@ export function layStones(
   open: (x: number, z: number, radius: number) => boolean,
   heightAt: (x: number, z: number) => number,
   key: string,
+  /** For how many the field is laid out. It takes no more. */
+  room = stones.length,
 ): Placement[] {
   if (stones.length === 0) return [];
   const { x, z, heading } = lookout;
@@ -76,7 +78,7 @@ export function layStones(
     column >= 0 && column < width && row >= 0 && row < ROWS && free[row * width + column]!;
 
   // Half the size that the whole field will have.
-  const deep = Math.sqrt((stones.length * ASIDE * BEHIND) / WIDE) / 2;
+  const deep = Math.sqrt((room * ASIDE * BEHIND) / WIDE) / 2;
   const half = { columns: (deep * WIDE) / ASIDE, rows: deep / BEHIND };
   let first = -1;
   let least = Infinity;
@@ -105,7 +107,7 @@ export function layStones(
   const waiting = new Map([[first, 0]]);
   const taken = new Set<number>();
   const placements: Placement[] = [];
-  for (const { day, size } of stones) {
+  for (const { day, size } of stones.slice(0, room)) {
     let cell = -1;
     let nearest = Infinity;
     for (const [one, away] of waiting)
