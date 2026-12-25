@@ -791,6 +791,7 @@ export class Stage {
       depthTest: true,
     });
     const stars = new Points(geometry, material);
+    stars.name = 'stars';
     stars.frustumCulled = false;
     stars.renderOrder = 10;
     return stars;
@@ -933,6 +934,7 @@ export class Stage {
       ] as const) {
         const patch = new Mesh(geometry, material);
         patch.matrixAutoUpdate = false;
+        patch.name = 'ground';
         group.add(patch);
       }
     }
@@ -1183,6 +1185,15 @@ export class Stage {
       this.ups.push(new WebGLRenderTarget(dw, dh, plain));
     }
     this.shared.uPixelRatio!.value = ratio;
+    // `tools/cost.ts` and debuggers of graphics cards tell the passes apart by these names.
+    for (const [name, targets] of Object.entries({
+      scene: [this.sceneTarget],
+      air: [this.airTarget],
+      composed: [this.composed, this.lensed],
+      glow: [...this.downs, ...this.ups],
+      developed: [this.developed],
+    }))
+      for (const { texture } of targets) texture.name = name;
   }
 
   /**

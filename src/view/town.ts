@@ -204,6 +204,9 @@ export class Town {
     // Shaders can read only sixteen textures, so maps that belong together share one.
     this.shadowTarget = tools.depthTarget(tools.shadowSize * 2, tools.shadowSize * 2);
     this.lampTarget = tools.depthTarget(LAMP_MAP * 2, LAMP_MAP);
+    this.poolTarget.texture.name = 'pools';
+    this.shadowTarget.texture.name = 'shadow';
+    this.lampTarget.texture.name = 'lamp';
     this.floor = new Floor(tools.shared, tools.floorSize);
     // Shaders read every map, so each one has to exist before the first frame.
     for (const target of [this.shadowTarget, this.lampTarget]) {
@@ -282,7 +285,10 @@ export class Town {
     );
     this.solids.add(this.drifts[0]!);
     this.depths.add(this.drifts[1]!);
-    for (const mesh of this.drifts) mesh.matrixAutoUpdate = false;
+    for (const mesh of this.drifts) {
+      mesh.name = 'drifts';
+      mesh.matrixAutoUpdate = false;
+    }
     this.shadowsStale = true;
   }
 
@@ -652,6 +658,7 @@ export class Town {
     geometry.setAttribute('facing', new BufferAttribute(new Float32Array(facings), 4));
     geometry.setAttribute('tint', new BufferAttribute(new Float32Array(tints), 3));
     this.sparks = new Points(geometry, this.tools.materials.sparks);
+    this.sparks.name = 'sparks';
     this.sparks.frustumCulled = false;
     this.sparks.renderOrder = 20;
     this.solids.add(this.sparks);
