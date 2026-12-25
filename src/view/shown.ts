@@ -184,10 +184,9 @@ export class ShownColony {
           size: sizeOfStone(state.people[person]!),
         })),
       },
+      world.surface.wind + Math.PI,
     );
-    this.windward =
-      this.plan.placements.find(({ kind }) => kind === 'wind-turbine')?.heading ??
-      this.plan.front + 1.1;
+    this.windward = world.surface.wind + Math.PI;
     this.stays = assignWindows(state.people, state.clock.day);
     this.neglect = new NeglectRecord(state);
     this.marks = new MarkRecord(state);

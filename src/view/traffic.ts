@@ -167,13 +167,18 @@ function pointAt({ points, along }: Line, at: number): [x: number, y: number, z:
   return [value(0), value(1), value(2)];
 }
 
-/** Direction of a line at some meters, as an angle around y. Bends are walked in a curve. */
-function headingAt(line: Line, at: number): number {
+/**
+ * Direction of a line at some meters, as an angle around y, and how straight it is there, from 0
+ * to 1. Bends are walked in a curve.
+ */
+function directionAt(line: Line, at: number): { heading: number; straight: number } {
   const length = lengthOf(line);
   const middle = clamp(at, Math.min(BEND, length / 2), Math.max(length - BEND, length / 2));
   const [ax, , az] = pointAt(line, middle - BEND);
   const [bx, , bz] = pointAt(line, middle + BEND);
-  return Math.atan2(bx - ax, bz - az);
+  const [dx, dz] = [bx - ax, bz - az];
+  const straight = Math.min(1, Math.hypot(dx, dz) / Math.min(2 * BEND, length));
+  return { heading: Math.atan2(dx, dz), straight };
 }
 
 /** The shorter way around from one angle to another. */
@@ -221,9 +226,12 @@ function drawn(walk: Walk, index: number, seconds: number): Drawn {
   const at = now.atMeters;
   const fromStart = trip.moving ? ASIDE_WITHIN : at - outMeters;
   const fromEnd = Math.min(fromStart, front - at);
-  const right = ASIDE * smoothstep(0, ASIDE_WITHIN, fromEnd) - left * (1 - inLine);
+
   const [x, y, z] = pointAt(line, at);
-  let heading = headingAt(line, at);
+  const { straight, heading: ahead } = directionAt(line, at);
+  // Where a way doubles back, everybody turns in the middle of it.
+  const right = (ASIDE * smoothstep(0, ASIDE_WITHIN, fromEnd) - left * (1 - inLine)) * straight;
+  let heading = ahead;
   // Whoever has arrived turns to what they came for, and whoever sets out turned that way before.
   if (inMeters === 0) heading += turnTo(heading, to.heading) * smoothstep(front - 0.8, front, at);
   const eased = figures[index]!.shift;
@@ -404,7 +412,7 @@ export class Traffic {
     let starts = 0;
     for (const one of waiting) {
       const isRare = RARE.has(one.errand.kind);
-      if (count + one.ages.length > most && (!isRare || fast)) continue;
+      if (count + one.ages.length > most) continue;
       if (fast && !anew && starts >= MOST_STARTS) break;
       starts += 1;
       count += one.ages.length;
@@ -659,11 +667,13 @@ export class Traffic {
       const homeward = lap > length;
       const at = homeward ? 2 * length - lap : lap;
       const [x, y, z] = pointAt(line, at);
-      const heading = headingAt(line, at) + (homeward ? Math.PI : 0);
+      const direction = directionAt(line, at);
+      const heading = direction.heading + (homeward ? Math.PI : 0);
       // Rovers keep to the right as well.
+      const aside = 1.6 * direction.straight;
       seen.push({
         ...thing,
-        ...{ kind: 'rover', x: x - Math.cos(heading) * 1.6, y, z: z + Math.sin(heading) * 1.6 },
+        ...{ kind: 'rover', x: x - Math.cos(heading) * aside, y, z: z + Math.sin(heading) * aside },
         ...{ heading, scale: 1, figure: -1, person: -1, errand: null, homeward },
       });
     }

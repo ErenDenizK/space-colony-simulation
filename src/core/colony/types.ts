@@ -84,6 +84,7 @@ export type StructureKind =
   | 'reactor'
   | 'heat-well'
   | 'wind-turbine'
+  | 'high-kite'
   | 'battery-bank'
   | 'water-plant'
   | 'oxygen-plant'
@@ -205,6 +206,16 @@ export interface Person {
   homes: HomeChange[];
   /** The house that broke and that they go back to once it works again, or null. */
   claim: number | null;
+  /** Numbers of friendships in `ties.friendships`, also of those that are over. */
+  friends: number[];
+  /** Numbers of quarrels in `ties.quarrels`. */
+  quarrels: number[];
+  /** What the loss of others takes from this person's morale now. It fades over years. */
+  grief: number;
+  /** The person whom they miss the most, for as long as the grief lasts. */
+  misses: number | null;
+  /** The times without anybody here who matters to them, the first one first. */
+  alone: { since: number; until: number | null }[];
   end: { day: number; kind: 'died' | 'left'; cause: DeathCause | null; event: number } | null;
 }
 
@@ -246,6 +257,7 @@ export type EventKind =
   | 'birth'
   | 'death'
   | 'departure'
+  | 'tie'
   | 'unrest'
   | 'knowledge'
   | 'milestone'
@@ -487,6 +499,39 @@ export interface Rule {
   memory: number;
 }
 
+/** What two people shared when they became friends. */
+export type Ground = 'ship' | 'house' | 'work' | 'childhood' | 'teaching';
+
+export interface Friendship {
+  a: number;
+  b: number;
+  ground: Ground;
+  /** How much they matter to each other, from 0 to 1. */
+  strength: number;
+  from: number;
+  /** The day it ended for another reason than that one of them died or left. */
+  until: number | null;
+}
+
+/** Two people who do not speak to each other. */
+export interface Quarrel {
+  a: number;
+  b: number;
+  since: number;
+  until: number | null;
+  /** The log entry that says why. */
+  event: number;
+  /** The dead whom it is about. */
+  over: number;
+}
+
+export interface TiesState {
+  friendships: Friendship[];
+  quarrels: Quarrel[];
+  /** Grief over those whom somebody knew only by sight, summed over everybody. */
+  common: number;
+}
+
 /** One line of the colony's statistics, taken every hundred days. */
 export interface Sample {
   day: number;
@@ -546,6 +591,8 @@ export interface ColonyState {
   society: SocietyState;
   /** Rules that blows have left behind, the oldest first. Dropped ones stay in the list. */
   rules: Rule[];
+  /** Friends and quarrels, the oldest first. Families are in `people`. */
+  ties: TiesState;
   supply: SupplyState;
   shortages: Partial<Record<ShortageKind, Shortage>>;
   log: ColonyEvent[];

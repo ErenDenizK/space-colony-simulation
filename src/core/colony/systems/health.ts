@@ -2,6 +2,7 @@
 
 import { clamp, exp, smoothstep } from '../../math.ts';
 import { chanceWithin, happensWithin } from '../../random.ts';
+import { HOURS_OUTSIDE, HOURS_OUTSIDE_OTHERS, coverAt, doseShare } from '../../planet/rays.ts';
 import {
   ageYears,
   eventsOf,
@@ -15,7 +16,7 @@ import {
   standing,
   structuresOf,
 } from '../colony.ts';
-import { DOSE_INDOORS, HOUSE_CAPACITY } from '../content.ts';
+import { HOUSE_CAPACITY } from '../content.ts';
 import { DISTANCE_SPREAD, WATCHED_ACCIDENTS, blameLapse, praiseRule, ruleOf } from '../rules.ts';
 import { safetyFromKnowledge } from '../trouble.ts';
 import {
@@ -26,7 +27,8 @@ import {
   type EventCause,
   type Person,
 } from '../types.ts';
-import { OUTSIDE, WORKING_AGE } from './labor.ts';
+import { lonelyRisk, lossOf } from './ties.ts';
+import { OUTSIDE, WORKING_AGE, worksOutside } from './labor.ts';
 import { NO_CHILDREN } from './population.ts';
 
 const ILLNESSES: readonly string[] = [
@@ -60,7 +62,7 @@ export function medicalCare(context: ColonyContext): number {
 export const healthSystem: ColonySystem = {
   id: 'health',
   purpose: 'Decides who falls ill, who recovers, and who dies, and of what.',
-  reads: ['clock', 'structures', 'labor', 'shortages', 'rules'],
+  reads: ['clock', 'structures', 'labor', 'shortages', 'rules', 'ties'],
   writes: ['people', 'society', 'log'],
   step(context) {
     const { state, facts, experiment } = context;
@@ -68,8 +70,14 @@ export const healthSystem: ColonySystem = {
     if (people.length === 0) return;
     const care = medicalCare(context);
     const years = STEP_DAYS / DAYS_PER_YEAR;
-    const dose = facts.site.radiationMilliSievertPerYear * DOSE_INDOORS * years;
-    const doseAtWork = facts.site.beltAtWorkMilliSievertPerYear * years;
+    const { site } = facts;
+    const cover = coverAt(site.kind);
+    const [doseAtWork, doseAtHome] = [
+      site.radiationMilliSievertPerYear * doseShare(HOURS_OUTSIDE * site.outsideShare, cover) +
+        site.beltAtWorkMilliSievertPerYear,
+      site.radiationMilliSievertPerYear * doseShare(HOURS_OUTSIDE_OTHERS, cover) +
+        site.beltForOthersMilliSievertPerYear,
+    ];
     const outsideDanger =
       1 +
       (facts.site.pressureBar < 0.3 ? 0.8 : 0) +
@@ -94,10 +102,7 @@ export const healthSystem: ColonySystem = {
       const infection = random.uniform();
       const survival = random.uniform();
 
-      person.doseMilliSievert += dose;
-      if (person.occupation && age >= WORKING_AGE && OUTSIDE.includes(person.occupation)) {
-        person.doseMilliSievert += doseAtWork;
-      }
+      person.doseMilliSievert += (worksOutside(state, person) ? doseAtWork : doseAtHome) * years;
       const best = clamp(
         1 -
           Math.max(0, age - 45) * 0.008 -
@@ -124,10 +129,17 @@ export const healthSystem: ColonySystem = {
       const weakness = person.health < 0.35 ? 0.6 * (0.35 - person.health) : 0;
       // Five percent for each sievert, spread over the fifty years after the age of 28.
       const cancer = age > 28 ? ((person.doseMilliSievert / 1000) * 0.05) / 50 : 0;
-      const yearly = natural + infant + weakness + cancer;
+      const lonely = lonelyRisk(state, person);
+      const yearly = natural * (1 + lonely) + infant + weakness + cancer;
       if (happensWithin(fate, yearly, STEP_DAYS)) {
         const cause = cancer > natural + weakness ? 'cancer' : age > 66 ? 'old age' : 'illness';
-        const why = explainDeath(context, person, cause, care, weakness);
+        const why = [
+          // Would they have lived with somebody beside them?
+          ...(happensWithin(fate, yearly - natural * lonely, STEP_DAYS)
+            ? []
+            : lossOf(state, person)),
+          ...explainDeath(context, person, cause, care, weakness),
+        ];
         const detail =
           cause === 'cancer'
             ? 'of cancer'

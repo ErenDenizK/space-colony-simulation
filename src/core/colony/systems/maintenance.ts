@@ -21,6 +21,7 @@ import {
 } from '../colony.ts';
 import { mainLoss, raysAbove } from '../burden.ts';
 import { HOUSE_CAPACITY } from '../content.ts';
+import { EMPTY_AT, FUEL_LASTS, afterLastReactor } from '../fuel.ts';
 import { breakStructure, ruinStructure } from '../trouble.ts';
 import {
   DAYS_PER_YEAR,
@@ -147,7 +148,7 @@ export const maintenanceSystem: ColonySystem = {
       if (structure.condition < 0.4 && needed && structure.kind !== 'reactor') {
         overhaul(context, structure, hands);
       }
-      if (structure.condition <= 0.02) {
+      if (structure.condition <= EMPTY_AT) {
         retire(context, structure, needed);
         continue;
       }
@@ -431,8 +432,8 @@ function retire(context: ColonyContext, structure: Structure, needed: boolean): 
       context,
       structure,
       'spent',
-      [{ fact: 'The fuel of a reactor lasts about fourteen years, and none can be made here.' }],
-      `${name} has burned the last of its fuel.`,
+      [FUEL_LASTS],
+      `${name} has burned the last of its fuel.${afterLastReactor(context, structure)}`,
     );
     return;
   }

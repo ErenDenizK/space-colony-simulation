@@ -2,6 +2,7 @@
 
 import { clamp, smoothstep } from '../../math.ts';
 import type { PlanetFacts } from '../../planet/physics.ts';
+import { HOURS_OUTSIDE_OTHERS, coverAt, doseShare } from '../../planet/rays.ts';
 import { happensWithin } from '../../random.ts';
 import {
   ageYears,
@@ -13,13 +14,7 @@ import {
   standing,
   structuresOf,
 } from '../colony.ts';
-import {
-  DOSE_INDOORS,
-  FIRST_NAMES_FEMALE,
-  FIRST_NAMES_MALE,
-  HOUSE_CAPACITY,
-  LAST_NAMES,
-} from '../content.ts';
+import { FIRST_NAMES_FEMALE, FIRST_NAMES_MALE, HOUSE_CAPACITY, LAST_NAMES } from '../content.ts';
 import { updateShortage } from '../trouble.ts';
 import {
   DAYS_PER_YEAR,
@@ -69,6 +64,11 @@ export function addPerson(context: ColonyContext, draft: NewPerson): Person {
     doseMilliSievert: 0,
     homes: [],
     claim: null,
+    friends: [],
+    quarrels: [],
+    grief: 0,
+    misses: null,
+    alone: [],
     partners: [],
     end: null,
   };
@@ -145,7 +145,9 @@ export function pregnancyShare(facts: PlanetFacts): number {
   const weight = facts.gravity / 9.81;
   const light = 0.12 + 0.88 * smoothstep(0.08, 0.5, weight);
   const heavy = 1 - clamp((weight - 1.25) / 3, 0, 0.5);
-  const rays = 1 - clamp((facts.site.radiationMilliSievertPerYear * DOSE_INDOORS) / 1100, 0, 0.7);
+  const { kind, radiationMilliSievertPerYear } = facts.site;
+  const dose = radiationMilliSievertPerYear * doseShare(HOURS_OUTSIDE_OTHERS, coverAt(kind));
+  const rays = 1 - clamp(dose / 1100, 0, 0.7);
   return light * heavy * rays;
 }
 

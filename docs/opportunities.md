@@ -23,19 +23,21 @@ He also asked questions that the list did not answer. Designers look for answers
 | Where does the person outside come from, and to whom do they go? Can the page begin with one person and move away as the colony grows? | Today they walk at random. Each of them should have an errand that the record knows | [T](#t-ties-between-people) |
 | Which events are only a line in the log? | Most of them. A quake, an impact, a flare, and a fire should each leave something in the town that can be read years later | [M](#m-marks-that-events-leave) |
 | Is it worth looking at on any world, in any year, at any hour? | Not known. A draw by lot will say it, with every picture kept, the poor ones too | [A](#a-any-moment) |
+| Where and why does one surface turn into another: sand into rock, plain into hill, sea into land, ground into a wall? | Nowhere yet. Colors were blended, and things stood on the ground as if put down there | [N](#n-where-one-thing-turns-into-another) |
 | A colony in orbit, a world where nothing presses, or a whole system: which gives a truly different life? | Being weighed | [O](#o-more-ways-to-live) |
 
 ## The ranking
 
-Ranked again on 2026-12-25 at 14:00 UTC, with these questions beside the list. The worlds themselves come first now. Light, color, and the look of the air wait, because another session tries them out in three directions.
+Ranked again on 2026-12-25 at 15:30 UTC, with these questions beside the list. The ground comes first now, because Eren saw it on a real graphics card and did not believe it. Then come the worlds themselves. Light, color, and the look of the air wait, because another session tries them out in three directions.
 
 | | What a visitor would notice | Needs | State |
 |---|---|---|---|
 | 1, 2, 3, 6, P | Planets that differ, a century told in a minute, the laboratory, lives, a place to stand | | Built |
+| N | [Where one thing turns into another](#n-where-one-thing-turns-into-another): waves that arrive, sand behind a house, a hill that begins at the town, craters that are holes | | In work |
 | 4 | [Large towns that fail](#4-large-towns-that-fail-for-reasons) slowly, for reasons that can be followed | | Built, being repaired after three skeptics |
 | 8 | [The moon of a giant](#8-the-moon-of-a-giant): a striped planet over the roofs that warms the ground and shakes it. **It becomes the first world that a visitor meets**, and Mars stays for testing | | In work |
 | 8b | [The way outward](#8-the-moon-of-a-giant): from the lit window to a point of light beside its star, with home as another point | 8 | In work |
-| K | [Known worlds from their causes](#k-known-worlds-from-their-causes): Titan is orange, and lives by kites | | In work |
+| K | [Known worlds from their causes](#k-known-worlds-from-their-causes): Titan is orange, and lives by kites | | Titan is built, without its lakes |
 | C | [Signs](#c-signs-of-how-it-goes) by which one sees how a colony fares, before the log says it | | In work |
 | S | [A town at sea](#s-a-town-at-sea) on a world without land | | Water nearly done, town designed |
 | G | [The ground under a town](#g-the-ground-under-a-town): rock, ore, and ice that decide its place and its fate | | Being designed |
@@ -104,6 +106,18 @@ The pictures are clean and complete, and that is what gives them away: a drone h
 - **A lens.** What is near the lens is soft, light spills a little, and bright windows are not all equally white. No effect that calls attention to itself.
 - **Hands.** The eye breathes. It never swings.
 - **A moment.** Somebody is just closing a door, dust drifts, a flag shows the wind.
+
+## N. Where one thing turns into another
+
+The houses are full of detail, and the ground around them was empty. The plain ended in a line, and the hill stood behind it like a stage set. Waves went flat where they should break. In nature one surface becomes another for a reason, and a visitor senses the reason without knowing it: wind carries, water wets and sorts, slopes shed, and people tread.
+
+- **Cover over relief.** Loose ground lies on rock, deep in hollows and in the lee, thin on what is steep. Rock shows where its own relief stands higher than the cover is deep. No border is a blend of two colors.
+- **The shore.** A wave comes from the open sea, bends toward the coast, rises, breaks, climbs the sand, and drains. What it leaves behind is dark, sorted, and lined with wrack.
+- **The foot of a house.** Years of one wind pile sand behind it and scour its corners. People keep their doors free for as long as there are people.
+- **The foot of a hill.** It begins at the town, with what the wall has shed.
+- **Craters** are holes that fill with shadow.
+
+With another world, each of these must be different: without wind, frozen, heavy, or beside a sea of methane.
 
 ## S. A town at sea
 

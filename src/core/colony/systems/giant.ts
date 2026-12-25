@@ -1,7 +1,7 @@
 /** Tells people what the giant above them will do to their lives, before it does it. */
 
 import { DAYS_PER_YEAR, STEP_DAYS, type ColonyContext, type ColonySystem } from '../types.ts';
-import { HOURS_OUTSIDE } from '../../planet/neighbors.ts';
+import { HOURS_OUTSIDE } from '../../planet/rays.ts';
 import { eventsOf, record } from '../colony.ts';
 
 /** Eclipses are told where the giant stands clear of the horizon. */

@@ -1,7 +1,9 @@
 /** Founds a colony, runs its systems in a fixed order, and stops when its story ends. */
 
 import { clamp, exp } from '../math.ts';
+import { describeBelow } from '../planet/below.ts';
 import { derivePlanet, isDug } from '../planet/physics.ts';
+import { noteArrival } from './arrival.ts';
 import { nitrogenFor, nitrogenNeeded, nitrogenSource } from './air.ts';
 import {
   addStructure,
@@ -39,6 +41,7 @@ import { powerSystem } from './systems/power.ts';
 import { societySystem } from './systems/society.ts';
 import { retreatSystem } from './systems/retreat.ts';
 import { rulesSystem } from './systems/rules.ts';
+import { tiesSystem } from './systems/ties.ts';
 import { landedShare, supplySystem } from './systems/supply.ts';
 import {
   DAYS_PER_YEAR,
@@ -74,6 +77,7 @@ export const SYSTEMS: readonly ColonySystem[] = [
   plannerSystem,
   healthSystem,
   populationSystem,
+  tiesSystem,
   societySystem,
   councilSystem,
   rulesSystem,
@@ -151,6 +155,7 @@ function blankState(experiment: Experiment): ColonyState {
       recentLoss: 0,
     },
     rules: [],
+    ties: { friendships: [], quarrels: [], common: 0 },
     supply: {
       nextShipDay: facts.supply?.intervalDays ?? null,
       window: 1,
@@ -277,12 +282,14 @@ export function foundColony(experiment: Experiment): ColonyContext {
   else hangBalloons(context);
 
   assignHomes(context);
+  const below = describeBelow(facts);
   record(state, {
     kind: 'landing',
     weight: 3,
     text: `${colony.crew} people land and open the doors of ${colony.name}.`,
     causes: [
       { fact: 'Robots had prepared the place for two years.' },
+      ...(below ? [{ fact: `${below} A short well finds plenty of heat for power.` }] : []),
       ...(packed < 0.95
         ? [
             {
@@ -294,6 +301,7 @@ export function foundColony(experiment: Experiment): ColonyContext {
     structures: state.structures.map((structure) => structure.id),
     people: state.people.map((person) => person.id),
   });
+  noteArrival(context);
   return context;
 }
 

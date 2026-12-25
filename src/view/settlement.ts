@@ -171,6 +171,7 @@ const DISTRICTS: Record<StructureKind, District> = {
   reactor: 'reactors',
   'heat-well': 'wells',
   'wind-turbine': 'wind',
+  'high-kite': 'wind',
   'lifting-envelope': 'works',
 };
 
@@ -442,6 +443,7 @@ function fieldSlots(
 function groundSlots(
   pattern: Pattern,
   front: number,
+  windward: number,
   probe: GroundProbe,
   key: string,
 ): Record<District, Slot[]> {
@@ -463,7 +465,10 @@ function groundSlots(
     panels: sorted(fieldSlots(front, behind - 1.2, 0.42, 190, 66, 78, 2, false, random)),
     reactors: sorted(fieldSlots(front, behind + 0.42, 0.25, 420, 70, 70, 10, true, random)),
     wells: sorted(fieldSlots(front, behind - 0.15, 0.95, 250, 84, 84, 20, true, random)),
-    wind: sorted(fieldSlots(front, behind + 0.1, 1.2, 380, 95, 105, 24, false, random)),
+    // Rotors face the wind.
+    wind: sorted(fieldSlots(front, behind + 0.1, 1.2, 380, 95, 105, 24, false, random)).map(
+      (slot) => ({ ...slot, heading: windward }),
+    ),
   };
 }
 
@@ -476,10 +481,12 @@ export function planSettlement(
   key: string,
   /** What people dig out. */
   heap: HeapPlan = { glow: null, scale: 1, stones: [] },
+  /** Where the wind comes from, as an angle around y. */
+  windward = front + 0.5 + Math.PI,
 ): SettlementPlan {
   return pattern === null
     ? planFloating(structures, front, key)
-    : planOnGround(structures, probe, pattern, front, key, heap);
+    : planOnGround(structures, probe, pattern, front, windward, key, heap);
 }
 
 /** Days that people need to clear a wreck away before they build in its place. */
@@ -496,10 +503,11 @@ function planOnGround(
   probe: GroundProbe,
   pattern: Pattern,
   front: number,
+  windward: number,
   key: string,
   heap: HeapPlan,
 ): SettlementPlan {
-  const slots = groundSlots(pattern, front, probe, key);
+  const slots = groundSlots(pattern, front, windward, probe, key);
   const heightAt = (x: number, z: number): number => probe(x, z).y;
   let town = layTown(structures, probe, pattern, front, slots, []);
   const lookout = chooseLookout(

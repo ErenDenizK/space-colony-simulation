@@ -418,6 +418,7 @@ const SHORTAGE_WORDS: Record<ShortageKind, string> = {
 const LONE_SOURCES: Partial<Record<StructureKind, string>> = {
   'solar-field': 'All its power came from the sun, and nothing could take over.',
   'wind-turbine': 'All its power came from the wind, and nothing could take over.',
+  'high-kite': 'All its power came from the wind far above, and nothing could take over.',
   'heat-well': 'All its power came from the heat below, and nothing could take over.',
   reactor: 'All its power came from reactors, and nothing could take over.',
 };
