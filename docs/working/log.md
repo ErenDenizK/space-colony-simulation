@@ -4,6 +4,15 @@ Surprises worth remembering, newest first. The [guide](guide.md#learning-as-we-g
 
 An entry is a few lines: what happened, why, and what it cost or saved. Name the model and effort when they mattered.
 
+## 2026-12-25: Three looks, and the one that was chosen
+
+- **The owner chose what the maker would not have named.** Haze and dark surroundings do one job together. A trial that set them against each other took both away, and he disliked it for a reason that had nothing to do with the question. Before drawing a pair, check that each side really has what it stands for.
+- **A blind viewer never saw what the makers saw.** The picture of rays and fields was clear to everyone who had built it. The owner thought that he was looking at the planet from behind. Show such a picture to a fresh agent without a word, and count only what it says.
+- **Three frames that were not equal were compared as if they were.** One look was the darkest in all six, and its camera stood elsewhere. Measure the mean brightness and compare the cameras before anyone judges.
+- **Titan was gray for the eye's sake.** From orbit, the eye was still used to the orange under the smog, which it cannot see from there, and took it away. The smog had been right all along.
+- **Chosen frames flattered the look.** Of twelve moments drawn by lot, four were good, and the poor ones nearly all lay in full daylight. The six test frames held one such hour. Draw by lot early, not at the end.
+- **More light in the lamp did not make it stand out.** Windows were brighter in the picture that he rejected. The ratio to the wall behind it told the two apart, the brightness did not.
+
 ## 2026-12-25: Batch 2, depth
 
 - **A number from a source can still be used in the wrong place.** Frozen nitrogen was counted on worlds whose own ground is 240 K, because the frost was computed for the coldest point of the planet. A rule that takes a planet-wide value needs the site's value next to it.
