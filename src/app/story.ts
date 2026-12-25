@@ -26,8 +26,25 @@ function list(items: readonly string[]): string {
   return `${items.slice(0, -1).join(', ')}${items.length > 2 ? ',' : ''} and ${items.at(-1)}`;
 }
 
+/** The same causes in the past tense, short enough for a list of numbers. */
+const IN_NUMBERS: Record<DeathCause, string> = {
+  'old age': 'of old age',
+  illness: 'of illness',
+  cancer: 'of cancer',
+  accident: 'at work',
+  hunger: 'of hunger',
+  thirst: 'of thirst',
+  suffocation: 'for want of air',
+  cold: 'of cold',
+  heat: 'of heat',
+  decompression: 'behind broken walls',
+  radiation: 'of radiation sickness',
+  impact: 'under a falling rock',
+  'the fall of the platform': 'when the platform fell',
+};
+
 function byCause(counts: readonly (readonly [DeathCause, number])[]): string {
-  const listed = counts.slice(0, 3).map(([cause, count]) => `${count} of ${cause}`);
+  const listed = counts.slice(0, 3).map(([cause, count]) => `${count} ${IN_NUMBERS[cause]}`);
   const rest = counts.slice(3).reduce((sum, [, count]) => sum + count, 0);
   if (rest > 0) listed.push(`${rest} of other causes`);
   return list(listed);
