@@ -185,7 +185,7 @@ const FIXTURE_YEARS = 25;
 function writeFixture(): void {
   const folder = new URL('test/fixtures/', ROOT);
   mkdirSync(folder, { recursive: true });
-  const eras = [{ from: 0, rules: RULES_VERSION, commit: 'fixture' }];
+  const eras = [{ from: 0, rules: RULES_VERSION, commit: commitHere() }];
   const life = new SharedLife(REHEARSAL);
   const text = writeCheckpoint(life.on(FIXTURE_YEARS * DAYS_PER_YEAR), eras);
   writeFileSync(
