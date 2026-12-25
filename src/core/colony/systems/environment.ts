@@ -3,6 +3,14 @@
 import { chanceWithin } from '../../random.ts';
 import { clamp, exp, log, smoothstep } from '../../math.ts';
 import { lightOnPanels, type PlanetFacts } from '../../planet/physics.ts';
+import {
+  HOURS_OUTSIDE,
+  HOURS_OUTSIDE_OTHERS,
+  caughtShare,
+  coverAt,
+  flareDose,
+  shelterGrams,
+} from '../../planet/rays.ts';
 import { seasonOn } from '../../planet/seasons.ts';
 import {
   countOf,
@@ -15,20 +23,21 @@ import {
   recordDeaths,
   structureName,
 } from '../colony.ts';
+import { longNight, watchLongNight } from '../polar-night.ts';
 import { breakStructure, ruinStructure } from '../trouble.ts';
 import {
   DAYS_PER_YEAR,
   STEP_DAYS,
   type ColonyContext,
   type ColonySystem,
+  type EventCause,
   type Person,
   type StructureKind,
 } from '../types.ts';
+import { worksOutside } from './labor.ts';
 
 const DUST_MEMORY_YEARS = 9;
 const TEMPERATURE_MEMORY_YEARS = 35;
-/** Share of a flare's dose that still reaches people in the deepest rooms. */
-const DEEP_SHELTER = 0.35;
 
 function driftClimate(context: ColonyContext): void {
   const { state, facts } = context;
@@ -74,6 +83,10 @@ function turnSeasons(context: ColonyContext): number {
   const { seasons } = facts.site;
   const { light, kelvin } = seasonOn(seasons, facts.yearDays, state.clock.day);
   state.environment.seasonKelvin = kelvin;
+  if (longNight(context) > 0) {
+    watchLongNight(context);
+    return light;
+  }
   if (seasons.winterLight > 0.8 || (facts.yearDays ?? 0) < 200) return light;
   // Winter begins and ends six tenths of the way down to its darkest day.
   const edge = 1 - 0.6 * (1 - seasons.winterLight);
@@ -140,7 +153,8 @@ function runStorms(context: ColonyContext): void {
   const depth = facts.stormOpticalDepth * strength;
   const force = floating ? 0 : strength * gustForce(facts);
   // Without light to lose and without wind to fear, a storm is only weather.
-  const matters = floating || facts.star !== null || force > 0.1;
+  const lit = facts.star !== null && facts.site.panelLight > 2;
+  const matters = floating || lit || force > 0.1;
   const heavy = matters && (strength > 1.4 || days > 110);
   const event = record(state, {
     kind: ordered ? 'intervention' : 'storm',
@@ -148,7 +162,7 @@ function runStorms(context: ColonyContext): void {
     text: floating
       ? 'The platform is carried into a belt of violent updrafts.'
       : heavy
-        ? facts.star
+        ? lit
           ? isDusty(context)
             ? 'A great dust storm rises and hides the sky.'
             : 'A great storm rises and hides the sky.'
@@ -203,46 +217,59 @@ function runFlares(context: ColonyContext): void {
   const strength = exp(random.normal(0, 1.1));
   const column = (facts.site.pressureBar * 100_000) / facts.gravity / 10;
   const magnetic = clamp(context.experiment.planet.parameters.magneticField, 0, 1);
-  // Walls keep out most of it, and the crew has hours of warning.
   const reach = strength * facts.star.flareReach;
-  // After the first great flare, everyone knows where the deepest room is.
-  const learned = state.log.some((event) => event.kind === 'flare' && event.weight >= 2);
-  const dose = 45 * reach * exp(-column / 30) * (1 - 0.8 * magnetic) * (learned ? DEEP_SHELTER : 1);
+  const { cutoffGigavolts, kind } = facts.site;
+  const { orbitAu } = context.experiment.planet.parameters;
+  const indoors = flareDose(reach, column + shelterGrams(coverAt(kind)), cutoffGigavolts);
+  // Whoever is outside sees the warning, and runs. How far they get is a matter of distance.
+  const outside = flareDose(reach, column, cutoffGigavolts) * caughtShare(orbitAu);
   // Air stops the particles, but the shaken magnetic field still drives currents through cables.
   const surge = reach * (0.2 + 0.8 * exp(-column / 200)) * (1 - 0.5 * magnetic);
-  if (dose < 8 && surge < 1.5) return;
+  if (outside < 8 && surge < 1.5) return;
   const burnedOut = state.structures.filter(
     (structure) =>
       structure.status === 'working' &&
       FRAGILE.includes(structure.kind) &&
       luck(context, 'surge', structure.id).chance(clamp(0.02 * surge, 0, 0.35)),
   );
+  const irradiated: Person[] = [];
+  let hurt = 0;
+  for (const person of living(state)) {
+    const hours = worksOutside(state, person)
+      ? HOURS_OUTSIDE * facts.site.outsideShare
+      : HOURS_OUTSIDE_OTHERS;
+    const random = luck(context, 'flare-dose', person.id);
+    const received = (random.chance(hours) ? outside : indoors) * random.between(0.4, 1.6);
+    person.doseMilliSievert += received;
+    if (received > 700) {
+      person.health = Math.max(0.05, person.health - received / 4000);
+      hurt += 1;
+    }
+    // About half of those who get four sieverts at once die of it.
+    if (luck(context, 'flare-death', person.id).chance(smoothstep(1500, 6500, received)))
+      irradiated.push(person);
+  }
   const event = record(state, {
     kind: 'flare',
-    weight: dose > 120 || burnedOut.length > 3 ? 2 : dose > 8 || burnedOut.length > 0 ? 1 : 0,
+    weight: outside > 500 || burnedOut.length > 3 ? 2 : outside > 8 || burnedOut.length > 0 ? 1 : 0,
     text:
-      dose > 120
-        ? 'A great flare. Everyone hurries below, but not everyone is fast enough.'
-        : burnedOut.length > 1
-          ? `The star flares, and currents in the cables burn out ${burnedOut.length} machines.`
-          : dose > 8
-            ? 'The star flares. People stay under cover for days.'
-            : 'The star flares. Lights dim, and machines behave strangely.',
+      irradiated.length > 0
+        ? GREAT_FLARE
+        : hurt > 0
+          ? FLARE_ILL
+          : outside > 120
+            ? FLARE_IN_TIME
+            : burnedOut.length > 1
+              ? `The star flares, and currents in the cables burn out ${burnedOut.length} machines.`
+              : outside > 8
+                ? FLARE_OUTSIDE
+                : 'The star flares. Lights dim, and machines behave strangely.',
     causes: [
       {
         fact: `This star throws off a strong flare ${describeRate(facts.star.strongFlaresPerYear)}.`,
       },
     ],
   });
-  const irradiated: Person[] = [];
-  for (const person of living(state)) {
-    const received = dose * luck(context, 'flare-dose', person.id).between(0.4, 1.6);
-    person.doseMilliSievert += received;
-    if (received > 700) person.health = Math.max(0.05, person.health - received / 4000);
-    // About half of those who get four sieverts at once die of it.
-    if (luck(context, 'flare-death', person.id).chance(smoothstep(1500, 6500, received)))
-      irradiated.push(person);
-  }
   if (irradiated.length > 0) {
     recordDeaths(context, irradiated, 'radiation', [{ event }], 'of radiation sickness');
   }
@@ -257,15 +284,42 @@ function runFlares(context: ColonyContext): void {
   }
 }
 
+/** What the log says when the rays of a flare reach the ground, so that nobody goes outside. */
+export const GREAT_FLARE =
+  'A great flare. Everyone hurries below, but not everyone is fast enough.';
+const FLARE_ILL = 'A great flare. Those who were outside come back ill.';
+const FLARE_IN_TIME = 'A great flare. Everyone hurries below in time.';
+export const FLARE_OUTSIDE = 'The star flares. People stay under cover for days.';
+/** Every line about a flare that keeps people indoors. */
+export const FLARES_THAT_KEEP_IN: readonly string[] = [
+  GREAT_FLARE,
+  FLARE_ILL,
+  FLARE_IN_TIME,
+  FLARE_OUTSIDE,
+];
+
 /** Machines with long cables, in which a shaken magnetic field drives currents. */
 const FRAGILE: readonly StructureKind[] = [
   'solar-field',
   'wind-turbine',
+  'high-kite',
   'heat-well',
   'battery-bank',
   'oxygen-plant',
   'electronics-works',
 ];
+
+/** The body that shakes the ground, where most of the heat below comes from tides. */
+function kneading({ giant, tidalHeat, heatFromBelow }: PlanetFacts): EventCause[] {
+  if (tidalHeat <= 0.5 * heatFromBelow) return [];
+  return [
+    {
+      fact: giant
+        ? 'The giant pulls at this moon as it circles, and kneads it. That warms the ground, and it shakes the ground.'
+        : 'The star pulls at this planet on its oval way, and kneads it. That warms the ground, and it shakes the ground.',
+    },
+  ];
+}
 
 function runQuakes(context: ColonyContext): void {
   const { state, facts } = context;
@@ -287,6 +341,7 @@ function runQuakes(context: ColonyContext): void {
       cracked.length > 0 ? `, and ${countOf(cracked.length, 'building')} crack` : ''
     }${cracked.length === 1 ? 's' : ''}.`,
     causes: [
+      ...kneading(facts),
       {
         fact: `The ground is restless: a strong quake comes ${describeRate(facts.quakesPerYear * 0.39)}.`,
       },
@@ -341,12 +396,12 @@ export const environmentSystem: ColonySystem = {
     runImpacts(context);
 
     const { environment } = context.state;
-    const { hazeAbove, cloudAbove, starSine } = context.facts.site;
+    const { hazeAbove, smogAbove, cloudAbove, starSine } = context.facts.site;
     const { tidallyLocked } = context.experiment.planet.parameters;
     const storm = environment.storm?.opticalDepth ?? 0;
     // Dry ground gives dust, which swallows light. Over seas and in clouds, a storm is only cloud.
     const dusty = isDusty(context);
-    const haze = hazeAbove * environment.dustFactor + (dusty ? storm : 0);
+    const haze = (hazeAbove - smogAbove) * environment.dustFactor + smogAbove + (dusty ? storm : 0);
     const cloud = cloudAbove + (dusty ? 0 : storm * 3);
     environment.lightFactor =
       season *

@@ -8,8 +8,19 @@ import { createLook, type Look, type Rgb } from './look.ts';
 import { lerp, smoothstep } from '../core/math.ts';
 import { Noise } from './noise.ts';
 import { buildTerrainMesh, type TerrainMeshData } from './terrain-mesh.ts';
+import { seaCauses, type SeaCauses } from './sea.ts';
 import { chooseSite, type Site } from './site.ts';
-import { Terrain, directionFromSite, frameAt, type SiteFrame, type Vector } from './terrain.ts';
+import { giantBearing } from './sky.ts';
+import { surfaceOf, type Surface } from './surface.ts';
+import {
+  LAVA_LAKE,
+  Terrain,
+  directionFromSite,
+  frameAt,
+  type SiteFrame,
+  type Vector,
+  type Volcano,
+} from './terrain.ts';
 
 /** Heights above the sea are stored as h / (1 + |h| / range). See `seaAt` in the shaders. */
 const LAY_SEA_RANGE = 3;
@@ -24,8 +35,18 @@ export interface WorldData {
   adapted: Rgb;
   frame: SiteFrame;
   mesh: TerrainMeshData;
+  /** Volcanoes from which lava runs. */
+  vents: readonly Volcano[];
+  /** The lava lake that the town sees, in its own frame, or null. */
+  crater: { at: Vector; radius: number } | null;
   /** Null for a clear sky. */
   clouds: CloudMap | null;
+  /** What the ground is made of, and what keeps changing it. */
+  surface: Surface;
+  /** What moves the sea, or null without one. */
+  sea: SeaCauses | null;
+  /** Distance from the planet's center to the still sea. */
+  seaRadius: number;
   /** Direction that the settlement looks toward. The finest view stays behind it. */
   front: number;
   against: Site['against'];
@@ -43,20 +64,57 @@ export function buildWorld(planet: Planet, segments: number): WorldData {
   const look = createLook(planet, facts);
   const terrain = new Terrain(look);
   const { siteAngleDegrees, tidallyLocked } = planet.parameters;
-  const { up, front, against } = chooseSite(terrain, siteAngleDegrees, tidallyLocked);
+  const giant = giantBearing(planet.parameters, facts);
+  const { up, front, against } = chooseSite(terrain, siteAngleDegrees, tidallyLocked, giant);
   const frame = prepareSite(terrain, up);
+  terrain.bringVolcano(frame, volcanoBearing(front, against, giant));
   const air = buildAirTables(look);
+  const surface = surfaceOf(planet, facts, { front, against });
   return {
     look,
     air,
     adapted: adaptedTo(look, air),
     frame,
     mesh: buildTerrainMesh(terrain, frame, segments),
+    vents: terrain.vents,
+    crater: craterOf(terrain, frame),
     clouds: buildCloudMap(look, planet.parameters, frame),
+    surface,
+    sea: seaCauses(
+      look.sea,
+      facts,
+      surface.wind,
+      (openWater(terrain, frame, front) * facts.radiusKilometers * 1000) / look.radius,
+    ),
+    seaRadius: look.radius + terrain.seaLevel,
     front,
     against,
     soil: soilAround(terrain, frame),
     lay: look.cloudWorld ? null : layAround(terrain, frame),
+  };
+}
+
+/**
+ * Where a volcano belongs, as an angle around y, so that whoever looks at the town sees it too. By
+ * the water, the only firm place for the heap is along the beach. Elsewhere the eye looks at the
+ * homes from in front.
+ */
+function volcanoBearing(front: number, against: Site['against'], giant: number | null): number {
+  const side = giant !== null && Math.sin(giant - front) < 0 ? -1 : 1;
+  // Beside a giant, not in front of it.
+  return against === 'shore' ? front + side * 1.45 : front + Math.PI + side * 0.4;
+}
+
+function craterOf(terrain: Terrain, frame: SiteFrame): WorldData['crater'] {
+  const volcano = terrain.vents[0];
+  if (!volcano) return null;
+  const { direction, radius } = volcano;
+  const far = terrain.look.radius + terrain.sample(direction, 60).height;
+  const along = (axis: Vector): number =>
+    (direction[0] * axis[0] + direction[1] * axis[1] + direction[2] * axis[2]) * far;
+  return {
+    at: [along(frame.east), along(frame.up) - frame.distance, along(frame.south)],
+    radius: radius * LAVA_LAKE,
   };
 }
 
@@ -75,13 +133,37 @@ function adaptedTo(look: Look, tables: AirTables): Rgb {
   const { direct, sky } = lightAtSite(look, tables, look.floatHeight, WHITE_SINE);
   const air: Rgb = [0, 1, 2].map((i) => direct[i]! * 0.7 + sky[i]! + 1e-6) as unknown as Rgb;
   // Orange smog fills the whole view, and nobody would call it white.
-  const forAir = lerp(0.2, ADAPTATION, smoothstep(0.55, 0.9, look.haze.albedo[2]));
+  const forDust = lerp(0.2, ADAPTATION, smoothstep(0.55, 0.9, look.haze.albedo[2]));
+  const forAir = forDust * (1 - look.smog);
   const gain = (white: Rgb, share: number): number[] => {
     const mean = 0.2126 * white[0] + 0.7152 * white[1] + 0.0722 * white[2];
     return white.map((c) => Math.pow(mean / Math.max(c, 1e-6), share));
   };
   const lamp = gain(color, ADAPTATION);
   return gain(air, forAir).map((g, i) => g * lamp[i]!) as unknown as Rgb;
+}
+
+/** How far the water in front of a town goes on, on average, in meters of the picture. */
+function openWater(terrain: Terrain, frame: SiteFrame, front: number): number {
+  if (terrain.look.sea.kind === 'none') return 0;
+  const farthest = terrain.look.radius * 0.5;
+  let sum = 0;
+  const rays = [-0.7, -0.35, 0, 0.35, 0.7];
+  for (const turn of rays) {
+    const [x, z] = [Math.sin(front + turn), Math.cos(front + turn)];
+    let start = 0;
+    for (let r = 100; r < farthest; r *= 1.15) {
+      const wet = terrain.sample(directionFromSite(frame, x * r, 0, z * r), r * 0.1).aboveSea < 0;
+      if (wet) start = start || r;
+      else if (start > 0) {
+        sum += (r - start) / rays.length;
+        break;
+      } else if (r > 1500) break;
+      if (r * 1.15 >= farthest) sum += farthest / rays.length;
+    }
+  }
+  // A town that sees no water has no say in how far the next sea reaches.
+  return sum > 0 ? sum : farthest * terrain.look.sea.coverage;
 }
 
 function layAround(terrain: Terrain, frame: SiteFrame): WorldData['lay'] {
@@ -123,6 +205,7 @@ function prepareSite(terrain: Terrain, up: Vector): SiteFrame {
 export function terrainOf(world: WorldData): Terrain {
   const terrain = new Terrain(world.look);
   if (!world.look.cloudWorld) terrain.prepare(world.frame.up, PAD.inner, PAD.outer);
+  if (world.vents[0]) terrain.moveVolcano(world.vents[0]);
   return terrain;
 }
 

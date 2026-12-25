@@ -84,6 +84,7 @@ export type StructureKind =
   | 'reactor'
   | 'heat-well'
   | 'wind-turbine'
+  | 'high-kite'
   | 'battery-bank'
   | 'water-plant'
   | 'oxygen-plant'
@@ -99,6 +100,11 @@ export type StructureStatus = 'working' | 'broken' | 'ruined';
 export interface StatusChange {
   day: number;
   status: StructureStatus;
+  /**
+   * Set on a break: the day from which people really work on it. Until then it waits for parts.
+   * Only for the picture; no rule reads it.
+   */
+  workFrom?: number;
 }
 
 export interface Structure {
@@ -192,6 +198,16 @@ export interface Person {
   homes: HomeChange[];
   /** The house that broke and that they go back to once it works again, or null. */
   claim: number | null;
+  /** Numbers of friendships in `ties.friendships`, also of those that are over. */
+  friends: number[];
+  /** Numbers of quarrels in `ties.quarrels`. */
+  quarrels: number[];
+  /** What the loss of others takes from this person's morale now. It fades over years. */
+  grief: number;
+  /** The person whom they miss the most, for as long as the grief lasts. */
+  misses: number | null;
+  /** The times without anybody here who matters to them, the first one first. */
+  alone: { since: number; until: number | null }[];
   end: { day: number; kind: 'died' | 'left'; cause: DeathCause | null; event: number } | null;
 }
 
@@ -205,6 +221,7 @@ export type EventCause =
 
 export type EventKind =
   | 'landing'
+  | 'giant'
   | 'ship-arrived'
   | 'ship-lost'
   | 'ship-missed'
@@ -232,6 +249,7 @@ export type EventKind =
   | 'birth'
   | 'death'
   | 'departure'
+  | 'tie'
   | 'unrest'
   | 'knowledge'
   | 'milestone'
@@ -269,9 +287,15 @@ export type ShortageKind =
 
 export interface Shortage {
   startedDay: number;
+  /** The event that later trouble points to: the last one that made it clearly worse. */
   event: number;
+  /** The event that began it. */
+  opened: number;
   /** Share of the need that is not met, from 0 to 1. */
   depth: number;
+  /** The depth on the day of `event`, and on the first day. */
+  told: number;
+  first: number;
   /** Steps in a row without a shortage. A few of them end it. */
   calmSteps: number;
 }
@@ -336,9 +360,26 @@ export interface AirState {
 
 /** A disease of the crops. */
 export interface Blight {
+  /** The last event that made it worse. */
   event: number;
+  startedDay: number;
   endDay: number;
-  /** Share of the harvest that is lost. */
+  /** Share of the harvest that is lost now. */
+  share: number;
+  disease: string;
+  /** How a great failure goes on from sowing to sowing, the next turn first. */
+  turns: { day: number; share: number }[];
+}
+
+/** One stretch of a disease of the crops as the record keeps it, for the picture. */
+export interface PastBlight {
+  /** The event that began the disease. A great failure has several stretches with one source. */
+  source: number;
+  /** The event that began this stretch. */
+  event: number;
+  startDay: number;
+  endDay: number;
+  /** Share of the harvest that was lost. */
   share: number;
 }
 
@@ -354,6 +395,22 @@ export interface FarmState {
   /** The last one that is over. */
   lastBlight: Blight | null;
   spores: Spores | null;
+  /** Every one so far, the first one first, so that the beds of any day can be drawn. */
+  past: PastBlight[];
+}
+
+/** What the workshops did not make, so that empty shelves can be explained years later. */
+export interface WorksState {
+  /** Share of the workshops that has had people over the last months. */
+  staffed: number;
+  /** Days in a row in which fewer than half of the workshops had hands. */
+  shortDays: number;
+  /** The event that told of empty workshops, while they are empty. */
+  empty: number | null;
+  /** The warning that the shelves are getting empty, until they are full again. */
+  thinning: number | null;
+  /** Spare parts that were not made, in kilograms, by what was missing. They fade over years. */
+  missed: { hands: number; power: number };
 }
 
 export interface PowerState {
@@ -426,6 +483,12 @@ export interface SupplyState {
   nextShipDay: number | null;
   /** Number of the flight window that the next ship uses. Windows follow the orbits. */
   window: number;
+  /** Coming windows for which nobody at home will start a ship, because the money was cut. */
+  unsent: number[];
+  /** Window of the last ship, once the program has ended. */
+  last: number | null;
+  /** The last cut or lost ship, until a ship arrives that left after it. */
+  trouble: number | null;
   shipsArrived: number;
   /** Willingness at home to keep sending ships, from 0 to 1. */
   support: number;
@@ -460,6 +523,39 @@ export interface Rule {
   memory: number;
 }
 
+/** What two people shared when they became friends. */
+export type Ground = 'ship' | 'house' | 'work' | 'childhood' | 'teaching';
+
+export interface Friendship {
+  a: number;
+  b: number;
+  ground: Ground;
+  /** How much they matter to each other, from 0 to 1. */
+  strength: number;
+  from: number;
+  /** The day it ended for another reason than that one of them died or left. */
+  until: number | null;
+}
+
+/** Two people who do not speak to each other. */
+export interface Quarrel {
+  a: number;
+  b: number;
+  since: number;
+  until: number | null;
+  /** The log entry that says why. */
+  event: number;
+  /** The dead whom it is about. */
+  over: number;
+}
+
+export interface TiesState {
+  friendships: Friendship[];
+  quarrels: Quarrel[];
+  /** Grief over those whom somebody knew only by sight, summed over everybody. */
+  common: number;
+}
+
 /** One line of the colony's statistics, taken every hundred days. */
 export interface Sample {
   day: number;
@@ -477,6 +573,21 @@ export interface Sample {
   structures: number;
   /** Share of oxygen in the air of the rooms. Everything burns faster above 0.4. */
   oxygenShare: number;
+  /**
+   * Share of each group's demand for power that was met, as the mean of all steps since the last
+   * sample. A single step would miss a dark spell of ninety days between two samples.
+   */
+  lifeSupport: number;
+  farming: number;
+  industry: number;
+}
+
+/** Sums of `PowerState` since the last sample. */
+export interface PowerTally {
+  steps: number;
+  lifeSupport: number;
+  farming: number;
+  industry: number;
 }
 
 export type OutcomeKind = 'alive' | 'died-out' | 'abandoned';
@@ -499,15 +610,20 @@ export interface ColonyState {
   /** Kilograms moved so far, by reason. Stocks always equal the sum of these. */
   flows: Record<string, Stocks>;
   power: PowerState;
+  works: WorksState;
   labor: LaborState;
   projects: Project[];
   society: SocietyState;
   /** Rules that blows have left behind, the oldest first. Dropped ones stay in the list. */
   rules: Rule[];
+  /** Friends and quarrels, the oldest first. Families are in `people`. */
+  ties: TiesState;
   supply: SupplyState;
   shortages: Partial<Record<ShortageKind, Shortage>>;
   log: ColonyEvent[];
   history: Sample[];
+  /** What the next sample is the mean of. */
+  tally: PowerTally;
   counters: { person: number; structure: number; project: number };
   outcome: Outcome | null;
 }
@@ -524,7 +640,8 @@ export type StatePart = keyof ColonyState;
 /**
  * One part of colony life.
  *
- * `writes` is a promise that `test/core/colony.test.ts` checks. A new system
+ * `reads` and `writes` are promises that `test/core/colony.test.ts` checks. What a system
+ * writes, it may also read. A new system
  * needs its own file and one line in `SYSTEMS` in `engine.ts`.
  */
 export interface ColonySystem {

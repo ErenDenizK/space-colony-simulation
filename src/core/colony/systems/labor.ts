@@ -10,8 +10,10 @@ import {
   OCCUPATIONS,
   STEP_DAYS,
   type ColonyContext,
+  type ColonyState,
   type ColonySystem,
   type Occupation,
+  type Person,
   type StructureKind,
 } from '../types.ts';
 import { INDUSTRY_KINDS, industryLoad, type IndustryKind } from './industry.ts';
@@ -26,6 +28,15 @@ const ORDER: readonly Occupation[] = ['engineer', 'grower', 'miner', 'medic', 't
 
 /** Trades whose work is mostly outside, or beside heavy machines. */
 export const OUTSIDE: readonly Occupation[] = ['builder', 'miner', 'engineer'];
+
+/** Whether someone's trade is done outside, and they are old enough for it. */
+export function worksOutside(state: ColonyState, person: Person): boolean {
+  return (
+    person.occupation !== null &&
+    OUTSIDE.includes(person.occupation) &&
+    ageYears(state, person) >= WORKING_AGE
+  );
+}
 
 export const WORKING_AGE = 16;
 export const RETIREMENT_AGE = 72;
@@ -56,6 +67,8 @@ function measureCapacity(context: ColonyContext): Record<Occupation, number> {
     capacity[person.occupation] +=
       WORK_DAYS_PER_STEP * vigor * person.health * will * effort * (0.55 + 0.55 * person.skill);
   }
+  // Rays from the belts of a giant send people below. Some of the work, machines do alone.
+  for (const occupation of OUTSIDE) capacity[occupation] *= context.facts.site.outsideShare;
   if (ruleOf(state, 'never-alone')) {
     for (const occupation of OUTSIDE) capacity[occupation] *= 1 - WATCHER_SHARE;
   }
@@ -126,6 +139,7 @@ export const laborSystem: ColonySystem = {
     'shortages',
     'rules',
     'air',
+    'environment',
   ],
   writes: ['labor'],
   step(context) {

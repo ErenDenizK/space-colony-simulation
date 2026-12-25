@@ -2,12 +2,13 @@
 
 import { addStructure, record, structureName } from '../colony.ts';
 import { STRUCTURE_TYPES } from '../content.ts';
+import { firstKite } from '../kites.ts';
 import type { ColonySystem } from '../types.ts';
 
 export const constructionSystem: ColonySystem = {
   id: 'construction',
   purpose: 'Spends the hands that are left on the projects that the council started.',
-  reads: ['labor', 'projects'],
+  reads: ['labor', 'projects', 'clock', 'society'],
   writes: ['projects', 'structures', 'counters', 'log'],
   step(context) {
     const { state } = context;
@@ -27,11 +28,13 @@ export const constructionSystem: ColonySystem = {
     state.projects = state.projects.filter((project) => !finished.includes(project));
     for (const project of finished) {
       const structure = addStructure(context, project.kind);
+      const kite =
+        structure.kind === 'high-kite' && structure.number === 1 ? firstKite(context.facts) : null;
       record(state, {
         kind: 'built',
         weight: structure.number === 1 ? 1 : 0,
-        text: `${structureName(structure)} is finished.`,
-        causes: [{ event: project.decision }],
+        text: kite ? kite.text : `${structureName(structure)} is finished.`,
+        causes: [{ event: project.decision }, ...(kite ? kite.causes : [])],
         structures: [structure.id],
       });
     }

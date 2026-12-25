@@ -2,12 +2,17 @@
  * Planets to begin with. Measured values keep their source.
  *
  * Mars calibrates the model. Venus asks for a settlement without ground.
- * TRAPPIST-1e never turns away from its star. The starless planet has no star
- * at all, and its warmth comes from below.
+ * TRAPPIST-1e never turns away from its star. Titan has air to lean on and a
+ * cold that kills. The starless planet has no star at all, and its warmth comes
+ * from below. Maren circles a giant, which sets its day, warms its ground, and
+ * shakes it.
  */
 
+import { settle } from './neighbors.ts';
 import {
   NO_CALIBRATION,
+  NO_GIANT,
+  type Companion,
   type ParameterKey,
   type Planet,
   type PlanetParameters,
@@ -16,6 +21,8 @@ import {
 
 const MARS_SHEET = 'https://nssdc.gsfc.nasa.gov/planetary/factsheet/marsfact.html';
 const VENUS_SHEET = 'https://nssdc.gsfc.nasa.gov/planetary/factsheet/venusfact.html';
+const SATURN_SHEET = 'https://nssdc.gsfc.nasa.gov/planetary/factsheet/saturnfact.html';
+const SATURNIAN_SHEET = 'https://nssdc.gsfc.nasa.gov/planetary/factsheet/saturniansatfact.html';
 const AGOL_2021 = 'https://arxiv.org/abs/2010.01074';
 
 function measured(source: string): Provenance {
@@ -53,12 +60,13 @@ const MARS_PARAMETERS: PlanetParameters = {
   reliefKilometers: 29.4,
   siteAltitudeKilometers: 0,
   siteAngleDegrees: 40,
-  supplyIntervalYears: 2.135,
+  ...NO_GIANT,
+  homeOrbitAu: 1,
   supplyCargoTonnes: 100,
   calibration: {
     starLuminosity: 1,
     starRadius: 1,
-    planetRadius: 0.954,
+    planetRadius: 1,
     albedo: 1.42,
     greenhouse: 1,
     // Northern midwinter comes about a month after the closest approach.
@@ -86,7 +94,7 @@ const MARS_SOURCES: Sources = {
   hazeOpticalDepth: { basis: 'theoretical' },
   groundIceShare: derived('https://iopscience.iop.org/article/10.3847/PSJ/ad9b24'),
   reliefKilometers: measured('https://geology.com/articles/highest-point-on-mars.shtml'),
-  supplyIntervalYears: derived('http://www.heavens-above.com/mars.aspx'),
+  homeOrbitAu: measured('http://www.heavens-above.com/mars.aspx'),
   supplyCargoTonnes: theoretical('https://www.nature.com/articles/s41598-024-54012-0'),
 };
 
@@ -113,14 +121,15 @@ const VENUS_PARAMETERS: PlanetParameters = {
   reliefKilometers: 13,
   siteAltitudeKilometers: 54,
   siteAngleDegrees: 10,
-  supplyIntervalYears: 1.6,
+  ...NO_GIANT,
+  homeOrbitAu: 1,
   supplyCargoTonnes: 60,
   calibration: {
     starLuminosity: 1,
     starRadius: 1,
     planetRadius: 0.998,
     albedo: 1.025,
-    greenhouse: 1.03,
+    greenhouse: 1.06,
     winterTurn: 0.25,
   },
 };
@@ -140,7 +149,7 @@ const VENUS_SOURCES: Sources = {
   cloudOpticalDepth: measured('https://ntrs.nasa.gov/citations/19780050700'),
   windMetersPerSecond: measured('https://en.wikipedia.org/wiki/Atmosphere_of_Venus'),
   reliefKilometers: measured('https://en.wikipedia.org/wiki/Venus'),
-  supplyIntervalYears: derived('https://en.wikipedia.org/wiki/Venus'),
+  homeOrbitAu: measured('https://en.wikipedia.org/wiki/Venus'),
 };
 
 const TRAPPIST_PARAMETERS: PlanetParameters = {
@@ -153,8 +162,9 @@ const TRAPPIST_PARAMETERS: PlanetParameters = {
   tidallyLocked: true,
   massEarth: 0.692,
   ironShare: 0.25,
-  waterShare: 0.01,
-  internalHeat: 0.12,
+  waterShare: 0.002,
+  // Its own heat. Tides add 0.12 more.
+  internalHeat: 0.04,
   magneticField: 0.2,
   pressureBar: 0.9,
   air: { co2: 0.06, n2: 0.94, o2: 0, h2: 0, ch4: 0 },
@@ -166,7 +176,8 @@ const TRAPPIST_PARAMETERS: PlanetParameters = {
   reliefKilometers: 11,
   siteAltitudeKilometers: 0,
   siteAngleDegrees: 81,
-  supplyIntervalYears: 0,
+  ...NO_GIANT,
+  homeOrbitAu: 0,
   supplyCargoTonnes: 60,
   calibration: {
     starLuminosity: 0.694,
@@ -191,6 +202,74 @@ const TRAPPIST_SOURCES: Sources = {
   ironShare: derived(AGOL_2021),
 };
 
+const TITAN_PARAMETERS: PlanetParameters = settle({
+  starMassSolar: 1,
+  systemAgeGigayears: 4.6,
+  // The way of Saturn around the Sun. Titan's own way around Saturn is its day.
+  orbitAu: 9.58,
+  eccentricity: 0.0565,
+  axialTiltDegrees: 26.7,
+  rotationHours: 382.69,
+  tidallyLocked: false,
+  massEarth: 0.0225,
+  ironShare: 0,
+  // This gives about 500 km of ice, as Cassini found.
+  waterShare: 0.3,
+  internalHeat: 0.005,
+  magneticField: 0,
+  pressureBar: 1.467,
+  air: { co2: 0, n2: 0.9425, o2: 0, h2: 0.001, ch4: 0.0565 },
+  // Its orange smog is not typed in here. Starlight makes it out of the methane.
+  hazeOpticalDepth: 0,
+  cloudOpticalDepth: 0.3,
+  windMetersPerSecond: 0.6,
+  waterCoverage: 0,
+  groundIceShare: 0.9,
+  reliefKilometers: 1.5,
+  siteAltitudeKilometers: 0,
+  siteAngleDegrees: 72,
+  // Saturn. Its field holds few rays so far out, and nobody has ever seen it through the smog.
+  giantMassJupiter: 0.2994,
+  giantDistanceKm: 1_221_870,
+  moonEccentricity: 0.0288,
+  siteTurnDegrees: -50,
+  ringShare: 1,
+  homeOrbitAu: 1,
+  supplyCargoTonnes: 100,
+  calibration: {
+    ...NO_CALIBRATION,
+    planetRadius: 1.046,
+    // Midwinter in the north comes about nine months before the closest approach.
+    winterTurn: 0.976,
+  },
+});
+
+const TITAN_SOURCES: Sources = {
+  starMassSolar: measured(SATURN_SHEET),
+  systemAgeGigayears: measured('https://en.wikipedia.org/wiki/Age_of_Earth'),
+  orbitAu: measured(SATURN_SHEET),
+  eccentricity: measured(SATURN_SHEET),
+  axialTiltDegrees: measured(SATURN_SHEET),
+  rotationHours: measured(SATURNIAN_SHEET),
+  tidallyLocked: measured(SATURNIAN_SHEET),
+  massEarth: measured(SATURNIAN_SHEET),
+  ironShare: theoretical('https://en.wikipedia.org/wiki/Titan_(moon)'),
+  waterShare: theoretical('https://en.wikipedia.org/wiki/Titan_(moon)'),
+  internalHeat: { basis: 'theoretical' },
+  pressureBar: measured('https://doi.org/10.1038/nature04314'),
+  air: measured('https://doi.org/10.1029/2010JE003659'),
+  windMetersPerSecond: measured('https://doi.org/10.1038/nature04060'),
+  hazeOpticalDepth: { basis: 'derived' },
+  cloudOpticalDepth: { basis: 'theoretical' },
+  waterCoverage: measured('https://en.wikipedia.org/wiki/Titan_(moon)'),
+  groundIceShare: { basis: 'theoretical' },
+  reliefKilometers: { basis: 'theoretical' },
+  giantMassJupiter: measured(SATURN_SHEET),
+  giantDistanceKm: measured(SATURNIAN_SHEET),
+  moonEccentricity: measured(SATURNIAN_SHEET),
+  homeOrbitAu: measured(SATURN_SHEET),
+};
+
 const STARLESS_PARAMETERS: PlanetParameters = {
   starMassSolar: 0,
   systemAgeGigayears: 2.1,
@@ -201,9 +280,10 @@ const STARLESS_PARAMETERS: PlanetParameters = {
   tidallyLocked: false,
   massEarth: 2.4,
   ironShare: 0.35,
-  waterShare: 0.03,
+  waterShare: 0.002,
   internalHeat: 0.26,
-  magneticField: 1,
+  // Enough to turn half of the rays away under so little air.
+  magneticField: 0.25,
   pressureBar: 0.6,
   air: { co2: 0.05, n2: 0.87, o2: 0, h2: 0.08, ch4: 0 },
   hazeOpticalDepth: 0.18,
@@ -214,7 +294,8 @@ const STARLESS_PARAMETERS: PlanetParameters = {
   reliefKilometers: 7,
   siteAltitudeKilometers: 0,
   siteAngleDegrees: 20,
-  supplyIntervalYears: 0,
+  ...NO_GIANT,
+  homeOrbitAu: 0,
   supplyCargoTonnes: 60,
   calibration: NO_CALIBRATION,
 };
@@ -224,11 +305,73 @@ const STARLESS_SOURCES: Sources = {
   internalHeat: theoretical('https://arxiv.org/abs/1102.1108'),
 };
 
+/** Everything here is invented. Giants at this distance from a star are known, moons are not. */
+const MAREN_PARAMETERS: PlanetParameters = settle({
+  starMassSolar: 0.82,
+  systemAgeGigayears: 4,
+  orbitAu: 0.62,
+  eccentricity: 0.03,
+  axialTiltDegrees: 4,
+  // The giant sets both of these.
+  rotationHours: 60,
+  tidallyLocked: false,
+  massEarth: 0.22,
+  ironShare: 0.28,
+  waterShare: 0.002,
+  internalHeat: 0.03,
+  magneticField: 0.15,
+  pressureBar: 0.8,
+  air: { co2: 0.02, n2: 0.98, o2: 0, h2: 0, ch4: 0 },
+  hazeOpticalDepth: 0.15,
+  cloudOpticalDepth: 1.6,
+  windMetersPerSecond: 6,
+  waterCoverage: 0.45,
+  groundIceShare: 0,
+  reliefKilometers: 12,
+  siteAltitudeKilometers: 0,
+  siteAngleDegrees: 22,
+  giantMassJupiter: 3,
+  giantDistanceKm: 760_000,
+  // Half of Io's, for half of its heat. The rock is molten 2 km down. A rounder way of 0.0014
+  // would leave 6 km of crust, but then the giant hardly decides who lives.
+  moonEccentricity: 0.002,
+  // Low over the roofs in the east, so that it is full at sunset.
+  siteTurnDegrees: -75,
+  ringShare: 0,
+  homeOrbitAu: 0,
+  supplyCargoTonnes: 60,
+  calibration: NO_CALIBRATION,
+});
+
+const MAREN_SOURCES: Sources = {
+  rotationHours: { basis: 'derived' },
+  tidallyLocked: { basis: 'derived' },
+};
+
+const JUPITER: Companion = {
+  name: 'Jupiter',
+  massEarth: 317.8,
+  radiusEarth: 10.97,
+  orbitAu: 5.203,
+  phase: 0.62,
+};
+
+/** Masses, sizes, and orbits after Agol et al. 2021, from memory. The phases are invented. */
+const TRAPPIST_COMPANIONS: readonly Companion[] = [
+  { name: 'TRAPPIST-1b', massEarth: 1.374, radiusEarth: 1.116, orbitAu: 0.01154, phase: 0.31 },
+  { name: 'TRAPPIST-1c', massEarth: 1.308, radiusEarth: 1.097, orbitAu: 0.0158, phase: 0.84 },
+  { name: 'TRAPPIST-1d', massEarth: 0.388, radiusEarth: 0.788, orbitAu: 0.02227, phase: 0.12 },
+  { name: 'TRAPPIST-1f', massEarth: 1.039, radiusEarth: 1.045, orbitAu: 0.03849, phase: 0.97 },
+  { name: 'TRAPPIST-1g', massEarth: 1.321, radiusEarth: 1.129, orbitAu: 0.04683, phase: 0.45 },
+  { name: 'TRAPPIST-1h', massEarth: 0.326, radiusEarth: 0.755, orbitAu: 0.06189, phase: 0.7 },
+];
+
 export const PRESETS: readonly Planet[] = [
   {
     id: 'mars',
     name: 'Mars',
     summary: 'Thin air, dust, and ice, with a supply ship every 26 months.',
+    companions: [JUPITER],
     parameters: MARS_PARAMETERS,
     provenance: MARS_SOURCES,
   },
@@ -236,6 +379,7 @@ export const PRESETS: readonly Planet[] = [
     id: 'venus',
     name: 'Venus, 54 km up',
     summary: 'A floating settlement in acid clouds. There is no ground to stand on.',
+    companions: [JUPITER],
     parameters: VENUS_PARAMETERS,
     provenance: VENUS_SOURCES,
   },
@@ -245,8 +389,17 @@ export const PRESETS: readonly Planet[] = [
     summary: 'The star never sets and never rises. Nobody will ever send help.',
     // A mild world. With 40 people every colony lives, and with 20 almost none does.
     mission: { crew: 28, cargoTonnes: 300 },
+    companions: TRAPPIST_COMPANIONS,
     parameters: TRAPPIST_PARAMETERS,
     provenance: TRAPPIST_SOURCES,
+  },
+  {
+    id: 'titan',
+    name: 'Titan',
+    summary:
+      'Orange haze, lakes of methane, and air so thick that nobody needs a pressure suit. The cold is what kills.',
+    parameters: TITAN_PARAMETERS,
+    provenance: TITAN_SOURCES,
   },
   {
     id: 'starless',
@@ -256,7 +409,19 @@ export const PRESETS: readonly Planet[] = [
     parameters: STARLESS_PARAMETERS,
     provenance: STARLESS_SOURCES,
   },
+  {
+    id: 'maren',
+    name: 'Maren',
+    summary:
+      'A striped giant stands over the town and never moves. It warms the ground, and it shakes it.',
+    mission: { crew: 24, cargoTonnes: 260 },
+    parameters: MAREN_PARAMETERS,
+    provenance: MAREN_SOURCES,
+  },
 ];
+
+/** The world that someone meets who did not choose one. Tests and tools use `PRESETS[0]`. */
+export const FIRST_WORLD = 'mars';
 
 export function findPreset(id: string): Planet {
   const planet = PRESETS.find((candidate) => candidate.id === id);

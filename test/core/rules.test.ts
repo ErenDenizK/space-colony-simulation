@@ -28,6 +28,7 @@ import { societySystem } from '../../src/core/colony/systems/society.ts';
 import { DAYS_PER_YEAR, STEP_DAYS } from '../../src/core/colony/types.ts';
 import { createExperiment } from '../../src/core/experiment.ts';
 import type { PlanetParameters } from '../../src/core/planet/parameters.ts';
+import { derivePlanet } from '../../src/core/planet/physics.ts';
 import { findPreset } from '../../src/core/planet/presets.ts';
 import { findLived, lived } from './lived.ts';
 
@@ -61,7 +62,15 @@ describe('work', () => {
       text: 'Spare parts are running out.',
       causes: [{ fact: 'A test.' }],
     });
-    state.shortages.parts = { startedDay: 0, event, depth: 1, calmSteps: 0 };
+    state.shortages.parts = {
+      startedDay: 0,
+      event,
+      opened: event,
+      depth: 1,
+      told: 1,
+      first: 1,
+      calmSteps: 0,
+    };
     laborSystem.step(context);
     expect(state.labor.workshops).toBeGreaterThanOrEqual(calm);
     expect(state.labor.workshops).toBe(state.labor.coverage.engineer);
@@ -244,6 +253,8 @@ describe('the report of an ending', () => {
       ended += 1;
       const root = report.chain.findLast((step) => step.event !== null)!;
       const before = state.history.filter((sample) => sample.day <= root.day);
+      // A cause from the day of the landing comes before everybody's end.
+      if (before.length === 0) continue;
       const peak = Math.max(...before.map((sample) => sample.population));
       expect(before.at(-1)!.population, report.headline).toBeGreaterThan(peak * 0.5);
     }
@@ -356,7 +367,7 @@ describe('greenhouses', () => {
 describe('ships', () => {
   it('keep to the windows that the orbits give', () => {
     const mars = findPreset('mars');
-    const interval = mars.parameters.supplyIntervalYears * 365;
+    const interval = derivePlanet(mars.parameters).supply!.intervalDays;
     const { state } = runColony(createExperiment(mars, 3, {}, 40));
     const arrivals = state.log.filter((event) =>
       ['ship-arrived', 'ship-lost'].includes(event.kind),

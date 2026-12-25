@@ -8,6 +8,7 @@ import {
   nitrogenFor,
   nitrogenFromAir,
   nitrogenInIce,
+  nitrogenKilowattHours,
   nitrogenNeeded,
   nitrogenSource,
   oxygenShare,
@@ -63,6 +64,25 @@ describe('nitrogen', () => {
     expect(nitrogenFromAir(mars)).toBeLessThan(nitrogenFromAir(facts(findPreset('venus'))));
   });
 
+  it('lies on the ground only where the ground is cold enough for it', () => {
+    // A locked world whose frost lies in the endless night, far from a site at 240 K.
+    const warm = facts(generatePlanet(118));
+    expect(warm.frozenBar.n2).toBeGreaterThan(0.001);
+    expect(warm.site.temperatureKelvin).toBeGreaterThan(200);
+    expect(nitrogenSource(warm)).not.toBe('frost');
+    expect(nitrogenInIce(warm)).toBe(0);
+  });
+
+  it('is dug where digging costs less than pressing it out of thick, poor air', () => {
+    const thick = facts(generatePlanet(23));
+    expect(thick.site.pressureBar).toBeGreaterThan(1);
+    expect(thick.frozenBar.n2).toBeGreaterThan(0.1);
+    // More than a thousand kilowatt-hours for one kilogram: nobody builds that.
+    expect(nitrogenKilowattHours(thick)).toBeGreaterThan(1000);
+    expect(nitrogenSource(thick)).toBe('frost');
+    expect(nitrogenFromAir(thick)).toBe(0);
+  });
+
   it('leaks about as fast as the space station loses its air', () => {
     const context = foundColony(createExperiment(BARE, 1));
     const { state } = context;
@@ -91,9 +111,10 @@ describe('nitrogen', () => {
     expect(state.history.every((sample) => sample.oxygenShare < 0.36)).toBe(true);
   });
 
-  it('is announced in the first weeks where there is none, and troubles nobody for ten years', () => {
+  it('is announced in the first weeks where there is none, and troubles nobody for ten years while ships come', () => {
+    const interventions = [{ day: 10, kind: 'keep-ships' as const }];
     for (const seed of [1, 2, 3]) {
-      const { state } = runColony(createExperiment(BARE, seed, {}, 10));
+      const { state } = runColony({ ...createExperiment(BARE, seed, {}, 10), interventions });
       const first = state.log.find((event) => event.text.includes('nitrogen'))!;
       expect(first.day).toBeLessThan(60);
       expect(state.log.some((event) => event.shortage === 'nitrogen')).toBe(false);
@@ -174,7 +195,15 @@ describe('a fire', () => {
       causes: [{ fact: 'A test.' }],
       shortage: 'nitrogen',
     });
-    state.shortages.nitrogen = { startedDay: state.clock.day, event, depth: 0.7, calmSteps: 0 };
+    state.shortages.nitrogen = {
+      startedDay: state.clock.day,
+      event,
+      opened: event,
+      depth: 0.7,
+      told: 0.7,
+      first: 0.7,
+      calmSteps: 0,
+    };
     burn(0.3);
     const fires = state.log.filter((entry) => entry.kind === 'fire');
     expect(fires.length).toBeGreaterThan(2);
@@ -186,7 +215,7 @@ describe('a fire', () => {
 
 describe('a town on bare rock that no ship visits', () => {
   // The first trial of this rule ended every colony. A long decline is right, a sudden end is not.
-  const alone = { ...BARE, parameters: { ...BARE.parameters, supplyIntervalYears: 0 } };
+  const alone = { ...BARE, parameters: { ...BARE.parameters, homeOrbitAu: 0 } };
   const experiment = createExperiment(alone, 5, { crew: 80, cargoTonnes: 900 });
   const run = runColony(experiment);
 

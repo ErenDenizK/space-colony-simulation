@@ -5,16 +5,19 @@
  * scattered for effect: when people die or leave, their windows go dark.
  */
 
-import type { Person, Sample, Structure } from '../core/colony/types.ts';
+import type { Person, Structure } from '../core/colony/types.ts';
+import { smoothstep } from '../core/math.ts';
 import { RandomStream } from '../core/random.ts';
 import type { ObjectKind } from './objects/catalog.ts';
 import { MAX_LAMPS } from './objects/model.ts';
 import type { Placement } from './settlement.ts';
+import type { SignRecord } from './signs.ts';
 
 const MACHINES: ReadonlySet<ObjectKind> = new Set<ObjectKind>([
   'reactor',
   'heat-well',
   'wind-turbine',
+  'high-kite',
   'battery-bank',
   'solar-field',
 ]);
@@ -31,6 +34,9 @@ const NEVER_CLOSED: ReadonlySet<ObjectKind> = new Set<ObjectKind>([
 
 /** Lamps in a home that belong to one person each. The others hang at its entrance. */
 export const HOME_LAMPS = 5;
+
+/** Share of the power for the homes at which their entrance lamps are off, and the rooms still lit. */
+const ENTRANCES_OFF = 0.7;
 
 /** One person's stay in one room. */
 export interface Stay {
@@ -85,7 +91,9 @@ export interface LightInputs {
   placements: readonly Placement[];
   structures: readonly Structure[];
   stays: readonly Stay[];
-  history: readonly Sample[];
+  signs: SignRecord;
+  /** Whether anybody is left. */
+  populated: boolean;
   day: number;
   /** Position within the day, from 0 at midnight to 1. Null where no star sets the rhythm. */
   clock: number | null;
@@ -133,22 +141,18 @@ export function atWork(clock: number | null): boolean {
 
 /** Brightness of every lamp, `MAX_LAMPS` per placement. */
 export function windowLights(inputs: LightInputs): Float32Array {
-  const { placements, structures, stays, history, day, clock } = inputs;
+  const { placements, structures, stays, signs, populated, day, clock } = inputs;
   const lights = new Float32Array(placements.length * MAX_LAMPS);
   const byStructure = new Map<number, number>();
   placements.forEach((placement, row) => {
     if (placement.structure !== null) byStructure.set(placement.structure, row);
   });
 
-  let sample: Sample | undefined;
-  for (const line of history) {
-    if (line.day > day) break;
-    sample = line;
-  }
-  const populated = (sample?.population ?? 1) > 0;
-  const power = sample
-    ? Math.min(1, sample.powerGeneration / Math.max(sample.powerDemand, 1e-6))
-    : 1;
+  const power = signs.power(day);
+  const lit = signs.lit(day);
+  // The homes come last. First they go without the lamps at their doors.
+  const entrance = 0.7 * smoothstep(ENTRANCES_OFF, 1, power.lifeSupport);
+  const rooms = 0.45 + 0.55 * Math.min(1, power.lifeSupport / ENTRANCES_OFF);
 
   for (const stay of stays) {
     if (day < stay.from || day >= stay.to) continue;
@@ -156,12 +160,12 @@ export function windowLights(inputs: LightInputs): Float32Array {
     if (row === undefined) continue;
     // Whoever has a home leaves its entrance lit, so that the others find it.
     for (let lamp = HOME_LAMPS; lamp < MAX_LAMPS; lamp += 1)
-      lights[row * MAX_LAMPS + lamp] = 0.35 + 0.35 * power;
+      lights[row * MAX_LAMPS + lamp] = entrance;
     if (!awakeAtHome(stay, clock)) continue;
     const tone = new RandomStream('lamp', stay.person).between(0.72, 1.12);
     lights[row * MAX_LAMPS + stay.slot] = Math.max(
       lights[row * MAX_LAMPS + stay.slot]!,
-      tone * (0.45 + 0.55 * power),
+      tone * rooms,
     );
   }
 
@@ -175,12 +179,13 @@ export function windowLights(inputs: LightInputs): Float32Array {
     const open = NEVER_CLOSED.has(placement.kind) || luck.chance(working ? 0.85 : 0.4);
     for (let slot = 0; slot < MAX_LAMPS; slot += 1) {
       let level: number;
-      if (placement.kind === 'greenhouse') level = power > 0.55 ? 0.16 : 0;
+      if (placement.kind === 'greenhouse') level = 0.16 * lit.get(row)!;
       // Lamps of machines tell that they run, and nobody turns them off.
-      else if (MACHINES.has(placement.kind)) level = 0.65 * (0.4 + 0.6 * power);
+      else if (MACHINES.has(placement.kind)) level = 0.65 * (0.4 + 0.6 * power.whole);
       else if (placement.kind === 'mast') level = 1.4;
       else if (placement.kind === 'landing-ship') level = 0.5;
-      else level = open ? 0.65 * (0.4 + 0.6 * power) : 0;
+      else if (lit.has(row)) level = open ? 0.65 * lit.get(row)! : 0;
+      else level = open ? 0.65 * (0.4 + 0.6 * power.lifeSupport) : 0;
       lights[row * MAX_LAMPS + slot] = level;
     }
   });

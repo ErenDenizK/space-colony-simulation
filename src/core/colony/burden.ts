@@ -1,6 +1,6 @@
 /** Finds what makes life here harder than elsewhere, so that a slow decline has a reason. */
 
-import { living } from './colony.ts';
+import { countOf, eventsOf, living } from './colony.ts';
 import { STRUCTURE_TYPES } from './content.ts';
 import {
   DAYS_PER_YEAR,
@@ -22,6 +22,7 @@ const POWER_KINDS: readonly StructureKind[] = [
   'reactor',
   'heat-well',
   'wind-turbine',
+  'high-kite',
   'battery-bank',
 ];
 
@@ -117,6 +118,15 @@ export function heaviestBurden(
       ],
     });
   }
+  const rays = raysAbove(context);
+  if (rays.length > 0) {
+    const done = Math.round(20 * facts.site.outsideShare) * 5;
+    burdens.push({
+      // Three quarters of the hands missing weigh as much as machines that last half as long.
+      weight: 1.3 * (1 - facts.site.outsideShare),
+      causes: [...rays, { fact: `Only ${done}% of the usual work outside gets done.` }],
+    });
+  }
   const power = powerBurden(context, outputOf);
   if (power) burdens.push(power);
   const growth = growthBurden(state);
@@ -132,14 +142,19 @@ export function heaviestBurden(
 /** Whoever has lived this long without ships has learned to. Something else is wrong then. */
 const WEANED = 12 * DAYS_PER_YEAR;
 
-/** The last bad news from home, if no ship has come since and it is still news. */
+/** The last bad news from home, if no ship has left home since and it is still news. */
 export function shipTrouble(state: ColonyState): EventCause[] {
-  const event = state.log.findLast((entry) =>
-    ['ship-arrived', 'ship-lost', 'support-changed'].includes(entry.kind),
-  );
-  return event && event.kind !== 'ship-arrived' && state.clock.day - event.day < WEANED
-    ? [{ event: event.id }]
+  const { trouble } = state.supply;
+  return trouble !== null && state.clock.day - state.log[trouble]!.day < WEANED
+    ? [{ event: trouble }]
     : [];
+}
+
+/** The rays that keep people inside, where they take hands from the work that is short of them. */
+export function raysAbove({ state, facts }: ColonyContext): EventCause[] {
+  if (facts.site.outsideShare >= 0.95) return [];
+  const told = eventsOf(state, 'giant').find((event) => event.weight > 0);
+  return told ? [{ event: told.id }] : [];
 }
 
 /** The event that stands for most deaths of the last years, if they cost a real share of people. */
@@ -170,7 +185,7 @@ export function mainLoss(state: ColonyState, withinDays: number, smallestShare =
   const years = Math.round(withinDays / DAYS_PER_YEAR);
   return [
     {
-      fact: `In ${years} years, ${worst.count} people died of old age, and only ${born} children were born.`,
+      fact: `In ${years} years, ${worst.count} people died of old age, and only ${countOf(born, 'child', 'children')} ${born === 1 ? 'was' : 'were'} born.`,
     },
   ];
 }

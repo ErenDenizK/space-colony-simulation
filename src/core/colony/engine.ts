@@ -1,7 +1,9 @@
 /** Founds a colony, runs its systems in a fixed order, and stops when its story ends. */
 
 import { clamp, exp } from '../math.ts';
+import { describeBelow } from '../planet/below.ts';
 import { derivePlanet, isDug } from '../planet/physics.ts';
+import { noteArrival } from './arrival.ts';
 import { nitrogenFor, nitrogenNeeded, nitrogenSource } from './air.ts';
 import {
   addStructure,
@@ -26,6 +28,7 @@ import { healthSystem } from './systems/health.ts';
 import { assignHomes } from './systems/homes.ts';
 import { industrySystem, yearlyUpkeep } from './systems/industry.ts';
 import { fireSystem } from './systems/fire.ts';
+import { giantSystem } from './systems/giant.ts';
 import { interventionSystem } from './systems/interventions.ts';
 import { laborSystem } from './systems/labor.ts';
 import { lifeSupportSystem } from './systems/life-support.ts';
@@ -38,6 +41,7 @@ import { powerSystem } from './systems/power.ts';
 import { societySystem } from './systems/society.ts';
 import { retreatSystem } from './systems/retreat.ts';
 import { rulesSystem } from './systems/rules.ts';
+import { tiesSystem } from './systems/ties.ts';
 import { landedShare, supplySystem } from './systems/supply.ts';
 import {
   DAYS_PER_YEAR,
@@ -52,12 +56,13 @@ import {
 } from './types.ts';
 
 /** The rules of this version. Raise it when old experiments no longer replay. */
-export const RULES_VERSION = 12;
+export const RULES_VERSION = 13;
 
 /** Every system, in the order in which it runs. A new system is one more line. */
 export const SYSTEMS: readonly ColonySystem[] = [
   interventionSystem,
   environmentSystem,
+  giantSystem,
   supplySystem,
   laborSystem,
   powerSystem,
@@ -72,6 +77,7 @@ export const SYSTEMS: readonly ColonySystem[] = [
   plannerSystem,
   healthSystem,
   populationSystem,
+  tiesSystem,
   societySystem,
   councilSystem,
   rulesSystem,
@@ -89,9 +95,9 @@ function blankState(experiment: Experiment): ColonyState {
     miner: value,
     teacher: value,
   });
-  const interval = planet.parameters.supplyIntervalYears;
+  const facts = derivePlanet(planet.parameters);
   // Only what lies hidden in the ground can surprise anyone.
-  const waterLuck = isDug(derivePlanet(planet.parameters).water)
+  const waterLuck = isDug(facts.water)
     ? clamp(exp(fate(experiment, 'ground').normal(0, 0.22)), 0.65, 1.6)
     : 1;
   return {
@@ -116,11 +122,18 @@ function blankState(experiment: Experiment): ColonyState {
       asked: null,
       fire: null,
     },
-    farm: { blight: null, lastBlight: null, spores: null },
+    farm: { blight: null, lastBlight: null, spores: null, past: [] },
     people: [],
     structures: [],
     stocks: emptyStocks(),
     flows: {},
+    works: {
+      staffed: 1,
+      shortDays: 0,
+      empty: null,
+      thinning: null,
+      missed: { hands: 0, power: 0 },
+    },
     power: { generation: 0, demand: 0, lifeSupport: 1, farming: 1, industry: 1 },
     labor: {
       capacity: even(0),
@@ -149,9 +162,13 @@ function blankState(experiment: Experiment): ColonyState {
       recentLoss: 0,
     },
     rules: [],
+    ties: { friendships: [], quarrels: [], common: 0 },
     supply: {
-      nextShipDay: interval > 0 ? interval * DAYS_PER_YEAR : null,
+      nextShipDay: facts.supply?.intervalDays ?? null,
       window: 1,
+      unsent: [],
+      last: null,
+      trouble: null,
       shipsArrived: 0,
       support: 0.75,
       reactorKits: 0,
@@ -159,6 +176,7 @@ function blankState(experiment: Experiment): ColonyState {
     shortages: {},
     log: [],
     history: [],
+    tally: { steps: 0, lifeSupport: 0, farming: 0, industry: 0 },
     counters: { person: 0, structure: 0, project: 0 },
     outcome: null,
   };
@@ -201,7 +219,7 @@ export function foundColony(experiment: Experiment): ColonyContext {
     });
   }
 
-  let cargo = colony.cargoTonnes * 1000 * landedShare(facts.gravity);
+  let cargo = colony.cargoTonnes * 1000 * landedShare(facts);
   // Stores first: food, water, and air for the first years, then spares. Too many people
   // on too small a ship land with less of everything.
   const stores = {
@@ -220,7 +238,7 @@ export function foundColony(experiment: Experiment): ColonyContext {
 
   // Where the world outside has no nitrogen, all of it lies in tanks on the ship.
   const source = nitrogenSource(facts);
-  const alone = experiment.planet.parameters.supplyIntervalYears === 0;
+  const alone = facts.supply === null;
   const reserve = source === 'air' ? 0 : cargo * (alone ? RESERVE_ALONE : RESERVE_WITH_SHIPS);
   cargo -= reserve;
 
@@ -271,12 +289,14 @@ export function foundColony(experiment: Experiment): ColonyContext {
   else hangBalloons(context);
 
   assignHomes(context);
+  const below = describeBelow(facts);
   record(state, {
     kind: 'landing',
     weight: 3,
     text: `${colony.crew} people land and open the doors of ${colony.name}.`,
     causes: [
       { fact: 'Robots had prepared the place for two years.' },
+      ...(below ? [{ fact: `${below} A short well finds plenty of heat for power.` }] : []),
       ...(packed < 0.95
         ? [
             {
@@ -288,6 +308,7 @@ export function foundColony(experiment: Experiment): ColonyContext {
     structures: state.structures.map((structure) => structure.id),
     people: state.people.map((person) => person.id),
   });
+  noteArrival(context);
   return context;
 }
 

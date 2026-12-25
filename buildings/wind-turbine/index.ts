@@ -3,6 +3,7 @@ import type { Lamp, ObjectDefinition } from '../../objects/src/contract';
 import { PALETTE } from '../../objects/src/kit/palette';
 import { PartBin, softBox } from '../../objects/src/kit/shapes';
 import { contactMesh } from '../../objects/src/kit/soft-parts';
+import { withMotions } from '../motion';
 import { finishes } from '../power-kit/materials';
 import { buildRotor } from '../wind-rotor/rotor';
 import { HUB } from './form';
@@ -16,7 +17,7 @@ const RADIAN = Math.PI / 180;
 
 /**
  * A wind turbine that came lying in a crate and was raised by a winch: a mast on a pin, guys, and
- * three soft wings that a line can fold. Set `rotor` to 0 to leave the rotor to the scene.
+ * three soft wings that a line can fold.
  */
 export const definition: ObjectDefinition = {
   id: 'wind-turbine',
@@ -25,7 +26,6 @@ export const definition: ObjectDefinition = {
   heightMeters: 40,
   parameters: {
     angle: { label: 'Angle of the rotor, degrees', min: 0, max: 119, step: 1, initial: 19 },
-    rotor: { label: 'With rotor', min: 0, max: 1, step: 1, initial: 1 },
     wear: { label: 'Wear', min: 0, max: 1, step: 0.05, initial: 0.4 },
     dust: { label: 'Dust', min: 0, max: 1, step: 0.05, initial: 0.4 },
     lit: { label: 'Lamps', min: 0, max: 1, step: 0.05, initial: 1 },
@@ -38,7 +38,7 @@ export const definition: ObjectDefinition = {
     sixty: { position: [26, 1.7, 54], target: [0, 17.5, 0], fovDegrees: 48 },
   },
   build: ({ surfaces, nightness, footing }, values) => {
-    const { angle = 19, rotor = 1, wear = 0.4, dust = 0.4, lit = 1 } = values;
+    const { angle = 19, wear = 0.4, dust = 0.4, lit = 1 } = values;
     const parts = new PartBin();
     addMast(parts);
     addHeel(parts, footing);
@@ -81,18 +81,28 @@ export const definition: ObjectDefinition = {
         sizeMeters: 0.1,
       },
     ];
-    if (rotor > 0) {
-      const { meshes, lamps: own } = buildRotor(surfaces, { wear, lit, nightness });
-      const turning = new Group();
-      turning.position.copy(HUB);
-      turning.rotation.z = -angle * RADIAN;
-      turning.add(...meshes);
-      root.add(turning);
-      for (const lamp of own) {
-        for (const point of [lamp.position, lamp.target]) point.add(HUB);
-        lamps.push(lamp);
-      }
+    const { meshes, lamps: own } = buildRotor(surfaces, { wear, lit, nightness });
+    const turning = new Group();
+    turning.position.copy(HUB);
+    turning.rotation.z = -angle * RADIAN;
+    turning.add(...meshes);
+    root.add(turning);
+    for (const lamp of own) {
+      for (const point of [lamp.position, lamp.target]) point.add(HUB);
+      lamps.push(lamp);
     }
-    return { root, lamps };
+    return withMotions(
+      { root, lamps },
+      {
+        // One turn. How fast it goes is up to the wind, and seen from there it goes clockwise.
+        turn: {
+          seconds: 1,
+          loops: true,
+          pose: (seconds) => {
+            turning.rotation.z = -angle * RADIAN - seconds * Math.PI * 2;
+          },
+        },
+      },
+    );
   },
 };

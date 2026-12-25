@@ -13,9 +13,7 @@ export type SceneryKind =
   | 'platform'
   | 'gangway'
   | 'mast'
-  | 'wind-mast'
   | 'staffed-electronics-works'
-  | 'wind-rotor'
   | 'landing-pad'
   | 'landing-ship'
   | 'person'
@@ -52,9 +50,6 @@ const designed = (...ids: string[]): CatalogEntry => ({
 });
 const [LONG, SHORT, REEFED] = ['solar-field-0', 'solar-field-1', 'solar-field-2'] as const;
 
-/** Moments of a step. Playing them in turn makes the figure walk. */
-export const STEPS = 8;
-
 export const CATALOG: Record<ObjectKind, CatalogEntry> = {
   house: designed('house-0', 'house-1', 'house-2', 'house-3', 'house-4', 'house-5'),
   greenhouse: designed('greenhouse-0', 'greenhouse-1'),
@@ -63,9 +58,8 @@ export const CATALOG: Record<ObjectKind, CatalogEntry> = {
   reactor: designed('reactor'),
   'heat-well': designed('heat-well'),
   'wind-turbine': designed('wind-turbine-0', 'wind-turbine-1'),
-  // A turbine in two parts, for as long as the wind turns it.
-  'wind-mast': designed('wind-mast'),
-  'wind-rotor': designed('wind-rotor'),
+  // A plain housing stands in for the drum house until someone draws it with its rope.
+  'high-kite': designed('battery-bank-0', 'battery-bank-1'),
   'battery-bank': designed('battery-bank-0', 'battery-bank-1'),
   'water-plant': designed('water-plant-0', 'water-plant-1'),
   'oxygen-plant': designed('oxygen-plant-0', 'oxygen-plant-1'),
@@ -90,7 +84,7 @@ export const CATALOG: Record<ObjectKind, CatalogEntry> = {
     variants: RESIDENTS.length,
     create: (variant) => ({ ...designedModel(`resident-${variant}`), hosted: true }),
   },
-  walker: designed(...Array.from({ length: STEPS }, (_, step) => `walker-${step}`)),
+  walker: designed('walker'),
   rover: designed('rover'),
   boulder: plain(standIns.boulder, standIns.BOULDER_VARIANTS),
   'spoil-heap': plain(spoilHeap),
@@ -100,8 +94,8 @@ export const CATALOG: Record<ObjectKind, CatalogEntry> = {
   bench: designed('lookout-bench', 'lookout-bench-ice', 'lookout-bench-deck'),
   // Leaning back, resting on the knees, turned to somebody, and a child.
   sitter: designed('sitter-0', 'sitter-1', 'sitter-2', 'sitter-3'),
-  // Eight moments of one wave, and the last one hangs without wind.
-  pennant: designed(...Array.from({ length: 8 }, (_, i) => `pennant-${i}`), 'pennant-calm'),
+  // One flies, and one hangs without wind.
+  pennant: designed('pennant', 'pennant-calm'),
 };
 
 const models = new Map<string, ObjectModel>();

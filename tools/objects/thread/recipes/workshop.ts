@@ -1,10 +1,10 @@
 /** The hall that stands open, with a rail out of its mouth. */
 
-import { MOUTH } from '../../../../buildings/workshop/form';
+import { DOOR, MOUTH } from '../../../../buildings/workshop/form';
 import { definition } from '../../../../buildings/workshop/index';
 import { LAMPS } from '../../../../buildings/workshop/shop';
 import type { ColonyObject } from '../../../../objects/src/contract';
-import { pointOf, type Description, type Recipe } from '../recipe.ts';
+import { doorway, pointOf, type Description, type Recipe } from '../recipe.ts';
 
 function describe({ lamps = [] }: ColonyObject): Description {
   const door = lamps[1]!;
@@ -27,6 +27,7 @@ function describe({ lamps = [] }: ColonyObject): Description {
     rooms: { room: 0, porch: 0 },
     shining: { shine: 0, transom: 0, glow: 0 },
     outside: { room: 0, lamps: [0, 1] },
+    door: doorway(DOOR),
   };
 }
 

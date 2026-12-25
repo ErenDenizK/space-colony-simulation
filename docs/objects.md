@@ -55,32 +55,132 @@ A structure can be many things of one kind. `UNITS` in `src/view/settlement.ts` 
 - `dyed` names the parts of a design that take the colors of each copy, by the name of their mesh.
 - `footing` is `soil`, `ice`, or `deck`.
 
-## Stand-ins
+## Objects that move
 
-What has no design yet is a plain shape of the right size, made in `src/view/objects/stand-ins.ts`:
+Any design can move: a door opens, a rotor turns, a body walks. The design says how, the tool writes it down, and the graphics card plays it for every copy at its own time ([decision 0017](decisions/0017-motions-in-a-texture.md)).
 
-| Object | Width × depth × height in meters |
+### Export a motion
+
+`build` returns `motions` beside `root`. Each has a name, and `buildings/motion.ts` holds the type:
+
+```ts
+return {
+  root,
+  motions: {
+    door: {
+      seconds: 2.6,
+      loops: false,
+      pose: (seconds) => {
+        hinge.rotation.y = -1.78 * smoothstep(0, 1, seconds / 2.6);
+      },
+    },
+  },
+};
+```
+
+`pose` puts the object into its shape at a moment. It moves either whole nodes, such as the `hinge` here, or the bones of a `SkinnedMesh`. Nothing else has to be named or marked: the tool plays every motion once and sees for itself which nodes move. If a design has no `motions`, a recipe can add them ([`person.ts`](../tools/objects/thread/recipes/person.ts) does that). A design without motions gives the same bytes as ever.
+
+Good examples to copy: `buildings/hall-parts/door.ts` for a part that turns, `buildings/pennant/streamer.ts` for cloth on a row of bones, and `tools/objects/thread/plain-body.ts` for the plainest body that walks.
+
+What the tool insists on. It stops with an error that names the motion:
+
+- **At most 64 joints** in one object. A joint is a node that moves, or a bone that carries corners.
+- **Only the two strongest bones of a corner count.** The rest of its weights is dropped, so a corner with three equal bones will not lie where it should.
+- **Turn, move, and scale evenly.** A joint that is stretched along one axis by more than 5 percent cannot be shown. A breath is within that.
+- **No changed corners.** `pose` must not touch the geometry, and there are no morph targets.
+- **The root stays where it is.** Whoever places the object moves it as a whole. In a gait, the feet move back under a body that stays above the origin.
+- **A loop ends where it begins**, to 6 millimeters. A breath that runs at a pace of its own breaks a walk.
+- **`pose` depends on nothing but the time.** The tool asks for moments in any order.
+- **Feet do not slide.** A gait says in `meters` how far one loop carries the body toward +z. The tool follows whatever touches the ground, and refuses more than 6 percent of slip. It prints how much there is.
+
+`node tools/objects/make.ts` prints a line for each motion: how many joints it has, how many moments were kept, and how far the picture is from the design at worst.
+
+### What happens to it
+
+The tool plays each motion and keeps as few moments as it can, so that no corner is more than 4 millimeters off (2 with `fine`), but at most 56 in a second. Between two moments the picture goes straight. A kink in a movement, such as a foot that leaves the ground, is rounded by one or two centimeters for a fiftieth of a second.
+
+| Where | What to know |
 |---|---|
-| water-plant | 15.6 × 10.9 × 6.5 |
-| oxygen-plant | 13.2 × 8.9 × 5.0 |
-| foundry | 38.3 × 26.0 × 13.6 |
-| gangway | 2.6 × 18.8 × 4.1 |
-| landing-pad | 30.0 × 30.0 × 0.3 |
-| boulder | 1.0 × 0.9 × 0.6 |
+| Shade | Worked out once, in the pose that the design was built in. Parts that move as a whole also get the shade of the pose farthest from it, and keep whichever is lighter. So the back of a door is not black when it opens, and a closed door has no dark rim. Under the arms of a body, shade stays as it was. |
+| Light of lamps | Belongs to the pose that the design was built in. A lamp on a moving part shines from its first place. |
+| Shadows | The same corners in the same moment, so a door and a leg throw the shadow of what they do. |
+| Distance | Each moving part gets plainer versions of its own, so it never tears off. A skin also keeps its outline in the poses farthest from rest. |
+| Space | The settlement keeps the ground free that the object takes as it was built. An open door may reach over it. |
+
+A skeleton may be bound in any pose. Nobody will see it: without a motion, a copy stands as the design was built.
+
+### Let a copy move
+
+A placement says what it does now:
+
+```ts
+{ kind: 'walker', x, y, z, heading, motion: { name: 'walk', share: walkedMeters / meters } }
+{ kind: 'workshop', ..., motion: { name: 'door', seconds: 1.2 } }
+```
+
+`seconds` or `share` say how far the motion has come. One that loops starts over, and others stay at their end. To go from one motion to another without a jump, `from` names the other one and how much of it is still seen:
+
+```ts
+motion: { name: 'walk', share, from: { name: 'stand', share: 0, kept: 1 - pace } }
+```
+
+Everything has to follow from the time and the state of the colony. Then a frame can be drawn again, two futures side by side each keep their own time, and `ColonyView.calm`, for readers who asked for less motion, stops it all. A name that nobody knows leaves the object as it was built, with one warning in the console.
+
+- What stands in the settlement gets its motions from `Town.act`, by row, in every frame. `rotors.ts` and `doors.ts` show how.
+- What changes places comes with `Town.setTraffic`, motion included.
+
+**Doors.** A recipe names where people go in: `door: doorway(DOOR)`. Paths then end in front of it, and whoever walks there stops, waits until it is open, goes in, and stays for a while. `doors.ts` works that out. Houses have no such door yet.
+
+Keep it rare. A town in which everything wiggles is wrong: a door moves because somebody comes.
+
+### Bodies that are posed live
+
+A crowd plays motions. The few people near the eye can be posed one by one in every frame:
+
+```ts
+const [place] = MOTIONS.claim(1); // once
+MOTIONS.pose(place, model.joints, matrices); // in every frame
+placement.motion = { live: place };
+```
+
+`matrices` holds three rows of four numbers for each bone, in the order of the skeleton: the place of the bone in the space of the object, times the inverse of its place when bound. The shader reads them from the same texture as everything else. `from` works between a live pose and a motion in both directions, so somebody who comes closer changes over without a jump. There are 127 places for all towns together.
+
+### Look at a motion
+
+`stand` puts things beside whatever `near` names, in any moment of a motion, and `seconds` tells the whole town how late it is:
+
+```bash
+node tools/shoot.ts output/look '{"load":{"planet":"mars","seed":1},"shots":[
+  {"name":"step","year":20,"clock":0.45,
+   "near":{"kind":"workshop","from":[3,1.6,16],"to":[0,1,12],"fov":40},
+   "stand":[
+     {"kind":"walker","at":[-1,12],"motion":{"name":"walk","share":0.1}},
+     {"kind":"walker","at":[0,12],"motion":{"name":"walk","share":0.35}},
+     {"kind":"workshop","at":[-14,0],"motion":{"name":"door","share":1}}]}]}'
+```
+
+### What it costs
+
+A corner that moves with one joint reads the texture five times, one between two bones ten times, and nine and eighteen times while its copy goes over to another motion. A live pose takes three and six. Corners that stand still read nothing. Shadows ask the same again for each map that shows the object. The processor writes eight numbers for each copy and nothing for each joint. Fifty live bodies of 32 bones cost it about a quarter of a millisecond and 51 kB on the way to the graphics card.
+
+## Loose rock
+
+A boulder and the stones for the dead have no designer. `src/view/objects/stand-ins.ts` breaks them out of a block with random cuts: rounded lumps for the boulder, and eight upright slabs of one meter for the stones, which take their color from the rock layers of the planet.
+
+A new kind of structure can start the same way, as a plain shape of the right size, until a design replaces it.
 
 ## People
 
 `buildings/resident/` makes the people at home. `src/view/objects/people.ts` lists them by age, build, and what they do, and gives every person their own skin, hair, and clothes ([decision 0010](decisions/0010-people-with-a-face.md)). `src/view/household.ts` decides who is in the room and what each of them does there, from the state of the colony: the partner first, then the children.
 
-People outside wear suits: `walker` for eight moments of a step, and `sitter` for those on the bench.
+People outside wear suits: `walker`, who walks and stands, and `sitter` for those on the bench.
 
 ## Who uses the paths
 
-`traffic.ts` moves two kinds of objects. A `walker` is eight moments of one step, played in turn while it covers 1.24 meters. A `rover` drives on the wide tracks. Both face +z and stand on y = 0. The `landing-pad` always lies there. The `landing-ship` stands on it only for a while after a landing.
+`traffic.ts` moves two kinds of objects. A `walker` plays its walk as fast as it moves, and stands still while it waits for a door or turns around. A `rover` drives on the wide tracks. Both face +z and stand on y = 0. The `landing-pad` always lies there. The `landing-ship` stands on it only for a while after a landing.
 
 ## What an object cannot do yet
 
-- **Move its parts.** The designs have an `update(time)`, but the picture shows one moment of it.
 - **Bring its own grain.** The kit gives surfaces a fine texture that the corners cannot hold.
 - **Throw light with shadows.** Only the lamp behind the target window does. All other windows light the ground as soft pools.
 

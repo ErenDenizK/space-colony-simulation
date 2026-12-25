@@ -8,18 +8,21 @@ import type { Planet } from '../core/planet/parameters.ts';
 import type { PlanetFacts } from '../core/planet/physics.ts';
 import { companyOf, lifeAtHome, placeFor, poseOf, skinOf } from './household.ts';
 import { fitPattern } from './look.ts';
-import { benchOn, isEvening, pennantAt, sittersOn } from './bench.ts';
-import { heapAt, heapGrowth, standOn, stonesOn } from './lookout.ts';
-import { NeglectRecord, packNeglect } from './neglect.ts';
+import { standAmong } from './graves.ts';
+import { benchOn, isEvening, pennantAt, sittersOn, feelLikeSitting } from './bench.ts';
+import { heapAt, heapGrowth, standOn, stonesOn, type Stand } from './lookout.ts';
+import { NeglectRecord, packNeglect, type Beds } from './neglect.ts';
 import { objectModel } from './objects/catalog.ts';
 import { MAX_LAMPS } from './objects/model.ts';
 import { figureOf, RESIDENTS } from './objects/people.ts';
 import { rotorOf, turned, type Rotor } from './rotors.ts';
 import { footprint, planSettlement, type Placement, type SettlementPlan } from './settlement.ts';
-import { starDirection } from './sky.ts';
+import { giantBearing, starDirection } from './sky.ts';
+import { SignRecord, outdoorsOn } from './signs.ts';
 import type { Terrain } from './terrain.ts';
 import type { TargetWindow, Town } from './town.ts';
-import { planTraffic, trafficAt, type Walk } from './traffic.ts';
+import { planTraffic, trafficAt, type Walk, doorsAt } from './traffic.ts';
+import { WarmthRecord } from './warmth.ts';
 import { assignWindows, atWork, windowLights, type Stay } from './windows.ts';
 import { groundAt, shoreAt, type WorldData } from './world.ts';
 
@@ -35,11 +38,15 @@ const COMPANY_SIGHT = 45;
 const STORY = 10;
 /** Days before the end after which a last resident counts only about a third as much. */
 const STORY_DAYS = 500;
+/** Share of the ground under frost below which nobody would see where it is gone. */
+const LEAST_FROST = 0.02;
 /** Days that a ship stands on its pad, days that it takes to come down or leave, and how high it goes. */
 const SHIP_STAY = 420;
 const SHIP_DAYS = 25;
 const SHIP_TOP = 2600;
 
+/** Height of a roof over the ground of its house, in meters. */
+const ROOF = 4;
 /** Children get smaller stones. */
 function sizeOfStone({ bornDay, end }: Person): number {
   const ageYears = ((end?.day ?? bornDay) - bornDay) / DAYS_PER_YEAR;
@@ -75,9 +82,14 @@ export class ShownColony {
   /** Someone whose window the eye stays at for as long as they live, wherever they move. */
   private followed: number | null = null;
   private readonly neglect: NeglectRecord;
+  private readonly signs: SignRecord;
+  /** Null where no air lies frozen on the ground. */
+  private readonly warmth: WarmthRecord | null;
   /** Days on which a ship came down. */
   private readonly landings: number[];
   private walks: Walk[] = [];
+  /** Things that a tool looks at. They stand on the ground. */
+  beside: readonly Omit<Placement, 'y'>[] = [];
   private rotors: Rotor[] = [];
   /** Who comes to the bench on the heap in these evenings. */
   private sitters: number[] = [];
@@ -89,6 +101,7 @@ export class ShownColony {
   private shownKey = '';
   private day = 0;
   private clock = 0.8;
+  private lastStand: Stand | null | undefined;
 
   constructor(place: Place, town: Town, state: ColonyState) {
     this.place = place;
@@ -116,18 +129,23 @@ export class ShownColony {
       planet.id,
       {
         glow: evening && Math.atan2(evening.x, evening.z),
+        giant: giantBearing(planet.parameters, facts),
         scale: this.growth(state.clock.day),
         stones: stonesOf(state).map(({ person, day }) => ({
           day,
           size: sizeOfStone(state.people[person]!),
         })),
       },
+      world.surface.wind + Math.PI,
     );
-    this.windward =
-      this.plan.placements.find(({ kind }) => kind === 'wind-turbine')?.heading ??
-      this.plan.front + 1.1;
+    this.windward = world.surface.wind + Math.PI;
     this.stays = assignWindows(state.people, state.clock.day);
     this.neglect = new NeglectRecord(state);
+    this.signs = new SignRecord(state, this.plan.placements);
+    this.warmth =
+      world.look.cloudWorld || world.look.ground.frost < LEAST_FROST || facts.frostBar <= 0
+        ? null
+        : new WarmthRecord(state, facts, this.plan.placements, this.neglect, this.signs);
     this.landings = [
       0,
       ...state.log.filter((event) => event.kind === 'ship-arrived').map((event) => event.day),
@@ -213,12 +231,14 @@ export class ShownColony {
     const { state, plan } = this;
     this.day = day;
     this.clock = clock;
-    this.sitters = sittersOn(state, day);
+    const areUpToIt = feelLikeSitting(this.signs.morale(day), outdoorsOn(state, day));
+    this.sitters = areUpToIt ? sittersOn(state, day) : [];
     const lights = windowLights({
       placements: plan.placements,
       structures: state.structures,
       stays: this.stays,
-      history: state.history,
+      signs: this.signs,
+      populated: this.day < this.neglect.endedDay,
       day: this.day,
       clock: this.hour,
     });
@@ -244,11 +264,9 @@ export class ShownColony {
         if (p.kind === 'landing-ship' && flying) return { ...p, y: p.y + flying };
         if (p.kind === 'electronics-works' && atWork(this.hour) && lights[row * MAX_LAMPS]! > 0)
           return { ...p, kind: 'staffed-electronics-works' as const };
-        if (p.kind !== 'wind-turbine' || this.growthOf(p) < 1) return p;
-        const rotor = rotorOf(p, state, this.day, wind);
-        if (!rotor) return p;
-        this.rotors.push(rotor);
-        return { ...p, kind: 'wind-mast' as const, variant: 0 };
+        const rotor = p.kind === 'wind-turbine' ? rotorOf(p, row, state, this.day, wind) : null;
+        if (rotor) this.rotors.push(rotor);
+        return p;
       }),
       ...inside.map((p) => p.placement),
     ];
@@ -262,6 +280,8 @@ export class ShownColony {
 
     // Neglect moves in small steps, so that the settlement is not rebuilt for every day.
     const wear = placements.map((p) => this.wearOf(p));
+    const beds = this.signs.beds(this.day);
+    const hoar = this.warmth?.hoar(this.day);
     const key = [
       ...plan.placements.map((p) => {
         if (p.structure === null && p.from === undefined) return '';
@@ -269,7 +289,6 @@ export class ShownColony {
       }),
       flying,
       placements.filter(({ kind }) => kind === 'staffed-electronics-works').length,
-      this.rotors.map(({ placement }) => placement.structure).join('/'),
       ...wear,
       ...inside.map(
         ({ key, placement }) => `${key}/${placement.variant}/${placement.scale.toFixed(2)}`,
@@ -284,6 +303,15 @@ export class ShownColony {
         (row) => wear[row]!,
       );
     }
+    this.town.setWarmth(this.warmth?.rings(this.day) ?? []);
+    // A disease changes the color of leaves and throws no other shadow, so nothing is built anew.
+    this.town.setWear(
+      placements.map((p, row) =>
+        beds.has(row) || hoar?.has(row)
+          ? this.wearOf(p, beds.get(row), hoar?.get(row))
+          : wear[row]!,
+      ),
+    );
     this.town.setLights(allLights, this.target);
     const goal = this.target ? plan.placements[this.target.placement]! : { x: 0, z: 0 };
     this.walks = planTraffic(state, plan, this.stays, this.day, this.hour, this.ground, goal);
@@ -305,17 +333,46 @@ export class ShownColony {
     return this.growth(this.day);
   }
 
-  /** Where somebody stands who looks at the town from the heap, and what they look at. */
-  lookout(heap = this.heap): { eye: Vector3; target: Vector3 } | null {
+  /** Whether everybody is gone. */
+  get deserted(): boolean {
+    const { outcome } = this.state;
+    return outcome !== null && outcome.kind !== 'alive' && outcome.day <= this.day;
+  }
+
+  /**
+   * Where somebody stands who looks at the town, and what they look at. With `among`, they stand
+   * among the stones of the dead, if there are any, and otherwise on the heap.
+   */
+  lookout(heap = this.heap, among = false): { eye: Vector3; target: Vector3 } | null {
     const { lookout } = this.plan;
     if (!lookout) return null;
-    const { eye, target } = standOn(lookout, heap, this.ground);
+    const { eye, target } =
+      (among ? this.amongStones(heap) : null) ?? standOn(lookout, heap, this.ground);
     return { eye: new Vector3(...eye), target: new Vector3(...target) };
+  }
+
+  /** Nobody sets another stone once all are gone, so the place is looked for only once. */
+  private amongStones(heap: number): Stand | null {
+    if (this.lastStand === undefined) {
+      const { lookout, placements } = this.plan;
+      const stands = placements.filter(({ from = 0 }) => from <= this.day);
+      const homes = stands
+        .filter(({ kind }) => kind === 'house')
+        .map(({ x, y, z }) => ({ x, y: y + ROOF, z }));
+      const stones = stands.filter(({ kind }) => kind === 'stone');
+      this.lastStand = standAmong(stones, homes, lookout!, heap, this.ground);
+    }
+    return this.lastStand;
   }
 
   private move(walked: number, shadows: boolean): void {
     const { lookout } = this.plan;
-    const moving = [...trafficAt(this.walks, walked), ...turned(this.rotors, walked)];
+    this.town.act(
+      new Map([...doorsAt(this.walks, walked), ...turned(this.rotors, walked)]),
+      shadows,
+    );
+    const moving: Placement[] = trafficAt(this.walks, walked).filter(({ inside }) => !inside);
+    for (const thing of this.beside) moving.push({ ...thing, y: this.ground(thing.x, thing.z) });
     const { heap } = this;
     if (lookout && heap > 0.05) {
       const scenery = { structure: null, variant: 0 };
@@ -338,9 +395,9 @@ export class ShownColony {
   }
 
   /** How neglected a thing looks, packed into one number. Rocks and people never do. */
-  private wearOf(placement: Placement): number {
+  private wearOf(placement: Placement, beds?: Beds, hoar?: number): number {
     if (placement.kind === 'boulder' || placement.kind === 'person') return 0;
-    return packNeglect(this.neglect.at(placement.structure, this.day));
+    return packNeglect(this.neglect.at(placement.structure, this.day), beds, hoar);
   }
 
   /** How much a house has to do with the end of the colony. 0 while people still live here. */

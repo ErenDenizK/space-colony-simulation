@@ -2,7 +2,10 @@
 
 import { power } from '../math.ts';
 import { GAS_NAMES, type GasName, type PlanetFacts, frostPressureBar } from './physics.ts';
-import type { PlanetParameters } from './parameters.ts';
+import { giantRadiusKilometers, hasGiant, steadyCompanions } from './neighbors.ts';
+import { hillShare } from './orbits.ts';
+import { landlessShare } from './water.ts';
+import type { Companion, PlanetParameters } from './parameters.ts';
 
 export interface PlanetIssue {
   /** `impossible` breaks a law. `unlikely` needs a good story. `note` only explains. */
@@ -75,8 +78,61 @@ export function liftPerCubicMeter(facts: PlanetFacts): number {
   return facts.site.airDensity * Math.max(0, 1 - 4 / facts.meanMolarMass);
 }
 
-export function checkPlanet(parameters: PlanetParameters, facts: PlanetFacts): PlanetIssue[] {
+/**
+ * Distance at which a giant tears its moon apart, in kilometers. Closer in, its pull on the near
+ * side outweighs what holds the moon together (derived, Roche's limit for a body that flows).
+ */
+export function tearingKilometers(parameters: PlanetParameters, facts: PlanetFacts): number {
+  const radius = giantRadiusKilometers(parameters.giantMassJupiter);
+  // Jupiter has 1.33 grams in each cubic centimeter.
+  const density = (1.326 * parameters.giantMassJupiter) / power(radius / 69_911, 3);
+  return 2.44 * radius * power(density / facts.densityGramsPerCubicCentimeter, 1 / 3);
+}
+
+/** What the giant would do to its moon, or the moon's ground to its people. */
+function checkMoon(parameters: PlanetParameters, facts: PlanetFacts): PlanetIssue[] {
   const issues: PlanetIssue[] = [];
+  if (hillShare(parameters) > 1) {
+    issues.push({
+      severity: 'impossible',
+      message: 'So far out, the star would pull this moon away from the giant.',
+    });
+  }
+  if (parameters.giantDistanceKm < tearingKilometers(parameters, facts)) {
+    issues.push({
+      severity: 'impossible',
+      message: 'So close to the giant, this moon would be torn into a ring.',
+    });
+  }
+  if (parameters.massEarth > parameters.giantMassJupiter * 0.3178) {
+    issues.push({ severity: 'unlikely', message: 'Giants rarely have moons this heavy.' });
+  }
+  return issues;
+}
+
+/** Most heat from tides under which the ground still carries a town, in watts per square meter. */
+export const MELTING_HEAT = 3;
+
+export function checkPlanet(
+  parameters: PlanetParameters,
+  facts: PlanetFacts,
+  companions: readonly Companion[] = [],
+): PlanetIssue[] {
+  const issues: PlanetIssue[] = hasGiant(parameters) ? checkMoon(parameters, facts) : [];
+  if (facts.tidalHeat > MELTING_HEAT) {
+    issues.push({
+      severity: 'impossible',
+      message: hasGiant(parameters)
+        ? 'The giant kneads this moon so hard that its ground would melt.'
+        : 'The star kneads this planet so hard that its ground would melt.',
+    });
+  }
+  if (facts.star && steadyCompanions(parameters, companions).length < companions.length) {
+    issues.push({
+      severity: 'note',
+      message: 'At this distance the paths of two planets would cross. One of them would be gone.',
+    });
+  }
 
   for (const gas of GAS_NAMES) {
     if (facts.air[gas] < 0.01 || facts.surfacePressureBar < 1e-6) continue;
@@ -137,6 +193,15 @@ export function checkPlanet(parameters: PlanetParameters, facts: PlanetFacts): P
     issues.push({ severity: 'impossible', message: 'The seas would boil away.' });
   }
 
+  if (facts.landless) {
+    issues.push({ severity: 'note', message: 'There is no land here, only sea.' });
+  } else if (facts.water === 'sea' && landlessShare(parameters.waterShare) === 1) {
+    issues.push({
+      severity: 'note',
+      message: 'With so much water in the planet, the sea would leave no land.',
+    });
+  }
+
   if (parameters.air.o2 > 0.05) {
     // Light splits steam, hydrogen leaves, and oxygen stays behind.
     const lostSea =
@@ -153,7 +218,12 @@ export function checkPlanet(parameters: PlanetParameters, facts: PlanetFacts): P
   }
 
   const lockYears = tidalLockYears(parameters, facts);
-  if (facts.star && !parameters.tidallyLocked && lockYears < parameters.systemAgeGigayears * 1e8) {
+  if (
+    facts.star &&
+    !parameters.tidallyLocked &&
+    !hasGiant(parameters) &&
+    lockYears < parameters.systemAgeGigayears * 1e8
+  ) {
     issues.push({
       severity: 'unlikely',
       message: 'This close to its star, the planet should always show it the same face.',

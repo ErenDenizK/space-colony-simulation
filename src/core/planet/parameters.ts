@@ -67,7 +67,7 @@ export interface PlanetParameters {
   /** Surface pressure of all the gas, before any of it freezes out. */
   pressureBar: number;
   air: AirMix;
-  /** How much dust or haze hangs in the air in calm weather (optical depth). */
+  /** How much dust or mist hangs in the air in calm weather (optical depth). Smog is not in it. */
   hazeOpticalDepth: number;
   /** Mean thickness of the clouds (optical depth). */
   cloudOpticalDepth: number;
@@ -89,12 +89,36 @@ export interface PlanetParameters {
    */
   siteAngleDegrees: number;
 
-  /** Years between supply ships. Zero means that nobody will ever come. */
-  supplyIntervalYears: number;
+  /** Mass of the giant that this world circles, in Jupiters. Below 0.05 there is none. */
+  giantMassJupiter: number;
+  /** Distance between the middles of the giant and of its moon. */
+  giantDistanceKm: number;
+  /** Eccentricity of the way around the giant. It kneads the ground. */
+  moonEccentricity: number;
+  /**
+   * Where the giant stands in the sky, as an hour angle: 0 is highest, negative is in the east.
+   * It never moves, because the moon always shows it the same side.
+   */
+  siteTurnDegrees: number;
+  /** How dense the rings of the giant are, from 0 to 1. */
+  ringShare: number;
+
+  /** Distance of the home world from the same star. Zero means that nobody will ever come. */
+  homeOrbitAu: number;
   /** Cargo that each supply ship lands, in tonnes. */
   supplyCargoTonnes: number;
 
   calibration: Calibration;
+}
+
+/** Another planet of the same star, seen from the settled world as a point or a small disc. */
+export interface Companion {
+  name: string;
+  massEarth: number;
+  radiusEarth: number;
+  orbitAu: number;
+  /** Where it stands on its orbit on the day of the landing, from 0 to 1. Invented everywhere. */
+  phase: number;
 }
 
 export interface Planet {
@@ -107,6 +131,8 @@ export interface Planet {
   provenance: Partial<Record<ParameterKey, Provenance>>;
   /** The first ship, where the usual one would settle the outcome before the start. */
   mission?: { crew: number; cargoTonnes: number };
+  /** The other planets of its star. The home of the settlers is not among them. */
+  companions?: readonly Companion[];
 }
 
 export type NumericParameterKey = {
@@ -125,7 +151,7 @@ export interface ParameterDefinition {
   logarithmic?: boolean;
   /** What changes for the colony when this value moves. */
   effect: string;
-  group: 'star' | 'body' | 'air' | 'ground' | 'site';
+  group: 'star' | 'giant' | 'body' | 'air' | 'ground' | 'site';
 }
 
 /** Every number that a visitor can edit, with its limits. */
@@ -187,10 +213,57 @@ export const PARAMETER_DEFINITIONS: readonly ParameterDefinition[] = [
     group: 'star',
   },
   {
+    key: 'giantMassJupiter',
+    label: 'Mass of the giant',
+    unit: 'Jupiters',
+    minimum: 0,
+    maximum: 10,
+    effect: 'With a giant, this world is its moon. Below 0.05 there is none.',
+    group: 'giant',
+  },
+  {
+    key: 'giantDistanceKm',
+    label: 'Distance to the giant',
+    unit: 'km',
+    minimum: 100_000,
+    maximum: 3_000_000,
+    logarithmic: true,
+    effect: 'Closer means a larger giant, a shorter day, a warmer ground, and more rays.',
+    group: 'giant',
+  },
+  {
+    key: 'moonEccentricity',
+    label: 'How oval the way around it is',
+    unit: '',
+    minimum: 0.0001,
+    maximum: 0.03,
+    logarithmic: true,
+    effect: 'An oval way kneads the ground and heats it. Only a sister moon keeps it oval.',
+    group: 'giant',
+  },
+  {
+    key: 'siteTurnDegrees',
+    label: 'Where the giant stands',
+    unit: 'degrees',
+    minimum: -180,
+    maximum: 180,
+    effect: 'At 0 it stands highest. Beyond 90 it never rises, and no eclipse comes.',
+    group: 'giant',
+  },
+  {
+    key: 'ringShare',
+    label: 'Rings of the giant',
+    unit: '',
+    minimum: 0,
+    maximum: 1,
+    effect: 'From the ground, rings are only a thin line.',
+    group: 'giant',
+  },
+  {
     key: 'massEarth',
     label: 'Planet mass',
     unit: 'Earth masses',
-    minimum: 0.01,
+    minimum: 0.002,
     maximum: 8,
     logarithmic: true,
     effect: 'Gravity, and whether the planet can hold on to its air.',
@@ -211,7 +284,7 @@ export const PARAMETER_DEFINITIONS: readonly ParameterDefinition[] = [
     unit: 'share of mass',
     minimum: 0,
     maximum: 0.5,
-    effect: 'A wetter planet is larger and pulls less.',
+    effect: 'A wetter planet is larger and pulls less. Above about 0.003, no land is left.',
     group: 'body',
   },
   {
@@ -221,7 +294,8 @@ export const PARAMETER_DEFINITIONS: readonly ParameterDefinition[] = [
     minimum: 0.001,
     maximum: 3,
     logarithmic: true,
-    effect: 'Geothermal power, quakes, and the warmth of a starless planet.',
+    effect:
+      'Geothermal power, quakes, and the warmth of a starless planet. Tides add theirs to it.',
     group: 'body',
   },
   {
@@ -230,7 +304,7 @@ export const PARAMETER_DEFINITIONS: readonly ParameterDefinition[] = [
     unit: 'times Earth',
     minimum: 0,
     maximum: 1,
-    effect: 'Shelter from radiation. A stronger field than Earth’s would help no further.',
+    effect: 'Shelter from radiation where the air is thin, and most of all near the equator.',
     group: 'body',
   },
   {
@@ -249,7 +323,7 @@ export const PARAMETER_DEFINITIONS: readonly ParameterDefinition[] = [
     unit: 'optical depth',
     minimum: 0,
     maximum: 4,
-    effect: 'Dims sunlight, wears machines, and colors the sky.',
+    effect: 'Dust and mist. Smog from methane comes by itself.',
     group: 'air',
   },
   {
@@ -316,12 +390,13 @@ export const PARAMETER_DEFINITIONS: readonly ParameterDefinition[] = [
     group: 'site',
   },
   {
-    key: 'supplyIntervalYears',
-    label: 'Years between supply ships',
-    unit: 'years',
+    key: 'homeOrbitAu',
+    label: 'Home’s distance from the star',
+    unit: 'au',
     minimum: 0,
-    maximum: 12,
-    effect: 'Zero means that the colony is alone for good.',
+    maximum: 30,
+    logarithmic: true,
+    effect: 'It decides how often a ship can fly, and for how long. At 0, nobody comes.',
     group: 'site',
   },
   {
@@ -344,6 +419,18 @@ export const NO_CALIBRATION: Calibration = {
   greenhouse: 1,
   winterTurn: 0.25,
 };
+
+/**
+ * A world on its own orbit, with no giant and no ships. The numbers beside a missing giant are
+ * those with which it appears when someone moves the slider for its mass.
+ */
+export const NO_GIANT = {
+  giantMassJupiter: 0,
+  giantDistanceKm: 760_000,
+  moonEccentricity: 0.001,
+  siteTurnDegrees: -75,
+  ringShare: 0,
+} as const;
 
 /** Returns the same mix with fractions that add up to one. */
 export function normalizeAir(air: AirMix): AirMix {

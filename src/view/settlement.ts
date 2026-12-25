@@ -14,6 +14,7 @@ import { layStones, type Remembered } from './graves.ts';
 import { chooseLookout, heapAt, type Lookout } from './lookout.ts';
 import type { Pattern } from './look.ts';
 import { objectModel, type ObjectKind } from './objects/catalog.ts';
+import type { Movement } from './objects/motions.ts';
 import { planPaths, type WornPath } from './paths.ts';
 
 export interface Placement {
@@ -28,6 +29,8 @@ export interface Placement {
   /** Turn around its own forward axis, in radians. */
   roll?: number;
   scale: number;
+  /** How it moves now. Without one, it stands as it was designed. See `docs/objects.md`. */
+  motion?: Movement;
   /** Day on which a new structure takes the place of this fallen one. */
   until?: number;
   /** Day on which scenery appears. Without one, it has always been there. */
@@ -57,6 +60,8 @@ export interface SettlementPlan {
 export interface HeapPlan {
   /** Direction of the evening light as an angle around y, or null without a star. */
   glow: number | null;
+  /** Direction in which a giant stands over the horizon. It counts for more than the evening. */
+  giant?: number | null;
   /** Its size at the end, against the shape in `lookout.ts`. */
   scale: number;
   /** One for each of the dead who got one, in the order in which they are set. */
@@ -100,7 +105,7 @@ const rows = (across: number, along: number, right: number, forward: number): Un
   }));
 
 /** Structures that are many things of one kind, side by side. */
-const UNITS: Partial<Record<ObjectKind, readonly Unit[]>> = {
+export const UNITS: Partial<Record<ObjectKind, readonly Unit[]>> = {
   // About 600 square meters of beds.
   greenhouse: rows(2, 3, 17.6, 6.4),
   // About 2,000 square meters of film. People paced the rows off, so no two of them line up.
@@ -166,6 +171,7 @@ const DISTRICTS: Record<StructureKind, District> = {
   reactor: 'reactors',
   'heat-well': 'wells',
   'wind-turbine': 'wind',
+  'high-kite': 'wind',
   'lifting-envelope': 'works',
 };
 
@@ -437,6 +443,7 @@ function fieldSlots(
 function groundSlots(
   pattern: Pattern,
   front: number,
+  windward: number,
   probe: GroundProbe,
   key: string,
 ): Record<District, Slot[]> {
@@ -447,14 +454,21 @@ function groundSlots(
   const round = pattern === 'ring';
   return {
     homes: sorted(homeSlots(pattern, front, probe, random)),
-    works: sorted(fieldSlots(front, behind, 0.62, round ? 128 : 74, 37, 40, 5, true, random)),
+    // Their gates open toward the homes. That is where people come from, and it is where they look
+    // to see whether the works still have light.
+    works: sorted(fieldSlots(front, behind, 0.62, round ? 128 : 74, 37, 40, 5, true, random)).map(
+      (slot) => ({ ...slot, heading: slot.heading + Math.PI }),
+    ),
     gardens: sorted(
       fieldSlots(front, behind + 1.22, 0.5, round ? 150 : 112, 41, 27, 1.5, true, random),
     ),
     panels: sorted(fieldSlots(front, behind - 1.2, 0.42, 190, 66, 78, 2, false, random)),
     reactors: sorted(fieldSlots(front, behind + 0.42, 0.25, 420, 70, 70, 10, true, random)),
     wells: sorted(fieldSlots(front, behind - 0.15, 0.95, 250, 84, 84, 20, true, random)),
-    wind: sorted(fieldSlots(front, behind + 0.1, 1.2, 380, 95, 105, 24, false, random)),
+    // Rotors face the wind.
+    wind: sorted(fieldSlots(front, behind + 0.1, 1.2, 380, 95, 105, 24, false, random)).map(
+      (slot) => ({ ...slot, heading: windward }),
+    ),
   };
 }
 
@@ -467,10 +481,12 @@ export function planSettlement(
   key: string,
   /** What people dig out. */
   heap: HeapPlan = { glow: null, scale: 1, stones: [] },
+  /** Where the wind comes from, as an angle around y. */
+  windward = front + 0.5 + Math.PI,
 ): SettlementPlan {
   return pattern === null
     ? planFloating(structures, front, key)
-    : planOnGround(structures, probe, pattern, front, key, heap);
+    : planOnGround(structures, probe, pattern, front, windward, key, heap);
 }
 
 /** Days that people need to clear a wreck away before they build in its place. */
@@ -487,10 +503,11 @@ function planOnGround(
   probe: GroundProbe,
   pattern: Pattern,
   front: number,
+  windward: number,
   key: string,
   heap: HeapPlan,
 ): SettlementPlan {
-  const slots = groundSlots(pattern, front, probe, key);
+  const slots = groundSlots(pattern, front, windward, probe, key);
   const heightAt = (x: number, z: number): number => probe(x, z).y;
   let town = layTown(structures, probe, pattern, front, slots, []);
   const lookout = chooseLookout(
@@ -504,6 +521,7 @@ function planOnGround(
       const { y, steep, wet } = probe(x, z);
       return { y, firm: !steep && !wet };
     },
+    heap.giant,
   );
   if (lookout) {
     const at = heapAt(lookout, heap.scale, heightAt);

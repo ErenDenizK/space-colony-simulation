@@ -99,9 +99,12 @@ const AIRLOCK_NITROGEN = 0.01;
  */
 const FARM_NITROGEN = 0.0024;
 
-/** How hard the air pushes out. Where the air outside is as dense, a little still gets swapped. */
+/**
+ * How hard the air pushes out. Where the air outside is as dense or denser, it pushes in, and only
+ * a little still gets swapped at the doors (invented).
+ */
 function outwardPush(facts: PlanetFacts): number {
-  return clamp(Math.abs(ROOM_BAR - facts.site.pressureBar) / ROOM_BAR, 0.1, 1);
+  return clamp((ROOM_BAR - facts.site.pressureBar) / ROOM_BAR, 0.1, 1);
 }
 
 /** Air that leaks out of all rooms in one day, in cubic meters of ordinary room air. */
@@ -153,29 +156,22 @@ const FROST_PER_WATER = 0.25;
 /** Pumps that press thin air together turn this share of their power into pressure (invented). */
 const PUMP_EFFICIENCY = 0.4;
 
-/** Nitrogen that comes with each kilogram of ice, or none where the ground holds only rock. */
-export function nitrogenInIce(facts: PlanetFacts): number {
-  if (facts.site.kind !== 'ground') return 0;
-  if (facts.frozenBar.n2 > 0.001) return FROST_PER_WATER;
-  const icy = facts.water === 'ice' || facts.water === 'ground-ice';
-  // 14 of the 17 parts of ammonia are nitrogen.
-  return icy && facts.site.temperatureKelvin < AMMONIA_KEEPS_BELOW ? (AMMONIA_IN_ICE * 14) / 17 : 0;
-}
+/** Nitrogen boils above this at one bar, and freezes at 63 K. In such cold, it lies on the ground. */
+const NITROGEN_LIES_BELOW = 77;
+/**
+ * Kilowatt-hours for a kilogram above which nobody presses nitrogen out of the air (invented).
+ * Mars asks for 4 and Venus for 1.
+ */
+const MOST_FOR_AIR = 50;
 
-/** Nitrogen that one oxygen plant can draw from the air outside in one day, in kilograms. */
-export function nitrogenFromAir(facts: PlanetFacts): number {
-  const pascals = facts.air.n2 * facts.site.pressureBar * 1e5;
-  const density =
-    (pascals * NITROGEN_KILOGRAMS_PER_MOLE) / (GAS_CONSTANT * facts.site.temperatureKelvin);
-  const daily = density * INTAKE * 86_400 * 0.6;
-  // Below one kilogram a day, a town would need more pumps than houses.
-  return daily < 1 ? 0 : Math.min(daily, 200);
-}
-
-export function nitrogenSource(facts: PlanetFacts): NitrogenSource {
-  if (facts.breathable || nitrogenFromAir(facts) > 0) return 'air';
-  if (nitrogenInIce(facts) === 0) return 'none';
-  return facts.frozenBar.n2 > 0.001 ? 'frost' : 'ammonia';
+/**
+ * Whether people can dig frozen nitrogen where they live. On a planet that always shows its star
+ * the same side, it lies out of reach, in the endless night.
+ */
+function hasFrost({ site, frozenBar }: PlanetFacts): boolean {
+  return (
+    site.kind === 'ground' && frozenBar.n2 > 0.001 && site.temperatureKelvin < NITROGEN_LIES_BELOW
+  );
 }
 
 /** Kilowatt-hours that it takes to press one kilogram of nitrogen out of the air outside. */
@@ -186,6 +182,42 @@ export function nitrogenKilowattHours(facts: PlanetFacts): number {
   const joules =
     (GAS_CONSTANT * temperatureKelvin * squeeze) / Math.max(facts.air.n2, 1e-6) / PUMP_EFFICIENCY;
   return joules / NITROGEN_KILOGRAMS_PER_MOLE / 3.6e6;
+}
+
+/** Nitrogen that one oxygen plant could draw from the air outside in one day, in kilograms. */
+function nitrogenInReach(facts: PlanetFacts): number {
+  const pascals = facts.air.n2 * facts.site.pressureBar * 1e5;
+  const density =
+    (pascals * NITROGEN_KILOGRAMS_PER_MOLE) / (GAS_CONSTANT * facts.site.temperatureKelvin);
+  return density * INTAKE * 86_400 * 0.6;
+}
+
+/** Where the colony wins its nitrogen: the cheapest way that this world offers. */
+export function nitrogenSource(facts: PlanetFacts): NitrogenSource {
+  if (facts.breathable) return 'air';
+  const frost = hasFrost(facts);
+  const fromAir = nitrogenKilowattHours(facts);
+  const dug = facts.waterKilowattHoursPerKilogram / FROST_PER_WATER;
+  // Below one kilogram a day, a town would need more pumps than houses.
+  if (nitrogenInReach(facts) >= 1 && fromAir < (frost ? dug : MOST_FOR_AIR)) return 'air';
+  if (frost) return 'frost';
+  const icy = facts.water === 'ice' || facts.water === 'ground-ice';
+  return facts.site.kind === 'ground' && icy && facts.site.temperatureKelvin < AMMONIA_KEEPS_BELOW
+    ? 'ammonia'
+    : 'none';
+}
+
+/** Nitrogen that comes with each kilogram of ice, or none where nobody digs for it. */
+export function nitrogenInIce(facts: PlanetFacts): number {
+  const source = nitrogenSource(facts);
+  if (source === 'frost') return FROST_PER_WATER;
+  // 14 of the 17 parts of ammonia are nitrogen.
+  return source === 'ammonia' ? (AMMONIA_IN_ICE * 14) / 17 : 0;
+}
+
+/** Nitrogen that one oxygen plant draws from the air outside in one day, in kilograms. */
+export function nitrogenFromAir(facts: PlanetFacts): number {
+  return nitrogenSource(facts) === 'air' ? Math.min(nitrogenInReach(facts), 200) : 0;
 }
 
 /** Nitrogen that the plants can win in one day at full power, in kilograms. */
@@ -211,7 +243,7 @@ export function nitrogenTarget(
   const waiting =
     nitrogenSource(context.facts) !== 'none'
       ? 0.5
-      : 1.5 * context.experiment.planet.parameters.supplyIntervalYears;
+      : 1.5 * (context.facts.supply?.intervalYears ?? 0);
   return (
     nitrogenNeeded(state) * (1.12 + 0.2 * state.society.caution) +
     (leaks + beds) * DAYS_PER_YEAR * waiting

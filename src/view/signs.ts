@@ -1,0 +1,272 @@
+/**
+ * Signs by which a visitor sees how a colony fares, before the log says it.
+ *
+ * Like `neglect.ts`, everything here depends only on the finished run and the day, so the picture is
+ * the same whether a visitor plays forward, plays back, or jumps. A hundred years can pass in a
+ * minute. So nothing follows a single day: values are means over many days, and what goes out goes
+ * out one thing after the other.
+ */
+
+import { clamp, smoothstep } from '../core/math.ts';
+import { RandomStream } from '../core/random.ts';
+import { FLARES_THAT_KEEP_IN } from '../core/colony/systems/environment.ts';
+import type { ColonyState, PastBlight, Sample } from '../core/colony/types.ts';
+import type { Beds } from './neglect.ts';
+import type { ObjectKind } from './objects/catalog.ts';
+import type { Placement } from './settlement.ts';
+import { stormDepthOn } from './weather.ts';
+
+/**
+ * Power is the mean over so many days before and after the shown one. The run is finished, so the
+ * days after are known, and a lamp is half gone on the true day.
+ */
+const SMOOTH_DAYS = 200;
+/** Half of the span in which one lamp of a row fades, as a share of the whole row. */
+const SOFT = 0.06;
+/** Days in which a new or a fallen structure joins or leaves its row. */
+const JOIN_DAYS = 200;
+
+/** Days in which a crop disease spreads from the first tunnel to the last one that it reaches. */
+const SPREAD_DAYS = 40;
+/** Days before the new beds are planted in which people cut the sick ones bare. */
+const CUTTING_DAYS = 60;
+/** Days until the new plants stand as high as the old ones, as for most crops under lamps. */
+const REGROWTH_DAYS = 120;
+
+/** Share of the needed power that reaches each group. The simulation serves them in this order. */
+export interface PowerShares {
+  lifeSupport: number;
+  farming: number;
+  industry: number;
+  /** Share of all demand that is met. */
+  whole: number;
+}
+
+/** What goes dark together: first the works, then the greenhouses. */
+type Row = 'farming' | 'industry';
+
+const ROWS: Partial<Record<ObjectKind, Row>> = {
+  greenhouse: 'farming',
+  workshop: 'industry',
+  foundry: 'industry',
+  'electronics-works': 'industry',
+  clinic: 'industry',
+  school: 'industry',
+};
+
+/** How much of a thing is on when it has this rank in its row, from 0 to 1, and so much is left. */
+export function levelOf(rank: number, left: number): number {
+  const u = SOFT + (1 - 2 * SOFT) * rank;
+  return smoothstep(u - SOFT, u + SOFT, left);
+}
+
+/** Means of a value that holds from one sample back to the one before. */
+class Mean {
+  private readonly days: number[] = [0];
+  private readonly sums: number[] = [0];
+
+  constructor(history: readonly Sample[], read: (sample: Sample) => number) {
+    for (const sample of history) {
+      const passed = sample.day - this.days.at(-1)!;
+      if (passed <= 0) continue;
+      this.days.push(sample.day);
+      this.sums.push(this.sums.at(-1)! + passed * read(sample));
+    }
+  }
+
+  private sumTo(day: number): number {
+    const { days, sums } = this;
+    let low = 0;
+    let high = days.length - 1;
+    while (high - low > 1) {
+      const middle = (low + high) >> 1;
+      if (days[middle]! <= day) low = middle;
+      else high = middle;
+    }
+    const share = (day - days[low]!) / (days[high]! - days[low]!);
+    return sums[low]! + (sums[high]! - sums[low]!) * share;
+  }
+
+  /** The mean over the days around a day, as far as the record goes. */
+  around(day: number): number {
+    const last = this.days.at(-1)!;
+    if (last <= 0) return 1;
+    const to = Math.min(last, Math.max(day + SMOOTH_DAYS, 1));
+    const from = Math.max(0, Math.min(day - SMOOTH_DAYS, last - 1));
+    return (this.sumTo(to) - this.sumTo(from)) / (to - from);
+  }
+}
+
+/** One member of a row, and when it stands. */
+interface Member {
+  placement: number;
+  from: number;
+  to: number;
+}
+
+/** How far a member belongs to its row on a day, from 0 to 1. */
+function share({ from, to }: Member, day: number): number {
+  const come = from <= 0 ? 1 : smoothstep(0, JOIN_DAYS, day - from);
+  return come * (1 - smoothstep(0, JOIN_DAYS, day - to));
+}
+
+/** One crop disease, and how early it reaches each greenhouse: 0 at its source, and 1 at the last. */
+interface Outbreak {
+  blight: PastBlight;
+  reached: { placement: number; rank: number }[];
+}
+
+/**
+ * The beds of a tunnel in the course of a disease. The leaves turn to straw from its source outward.
+ * Then people cut them in the same order, and green comes back.
+ */
+export function bedsAfter(
+  { share, startDay, endDay }: PastBlight,
+  rank: number,
+  day: number,
+): Beds {
+  const sick = levelOf(rank, share * smoothstep(0, SPREAD_DAYS, day - startDay));
+  if (sick <= 0) return { straw: 0, bare: 0 };
+  if (day <= endDay) {
+    const cut = clamp((day - endDay + CUTTING_DAYS) / CUTTING_DAYS, 0, 1);
+    return { straw: sick, bare: Math.min(sick, levelOf(rank, share * cut)) };
+  }
+  const since = (day - endDay) / REGROWTH_DAYS;
+  // What was left of the old plants is gone before the new ones show.
+  return {
+    straw: sick * (1 - smoothstep(0, 0.2, since)),
+    bare: sick * (1 - smoothstep(0.1, 1, since)),
+  };
+}
+
+/** Answers for one run what its town shows on any day. */
+export class SignRecord {
+  private readonly means: Record<keyof PowerShares, Mean>;
+  private readonly hearts: Mean;
+  /** The members of each row, those next to the homes first. */
+  private readonly rows: Record<Row, Member[]> = { farming: [], industry: [] };
+  private readonly outbreaks: Outbreak[];
+
+  constructor(state: ColonyState, placements: readonly Placement[]) {
+    const mean = (read: (sample: Sample) => number): Mean => new Mean(state.history, read);
+    this.means = {
+      lifeSupport: mean((sample) => sample.lifeSupport),
+      farming: mean((sample) => sample.farming),
+      industry: mean((sample) => sample.industry),
+      whole: mean(({ powerGeneration, powerDemand }) =>
+        Math.min(1, powerGeneration / Math.max(powerDemand, 1e-6)),
+      ),
+    };
+    this.hearts = mean((sample) => sample.morale);
+    const homes = placements.filter(({ kind }) => kind === 'house');
+    const middle = { x: 0, z: 0 };
+    for (const { x, z } of homes) {
+      middle.x += x / homes.length;
+      middle.z += z / homes.length;
+    }
+    const away = ({ placement }: Member): number => {
+      const { x, z } = placements[placement]!;
+      return Math.hypot(x - middle.x, z - middle.z);
+    };
+    placements.forEach(({ kind, structure }, placement) => {
+      const row = ROWS[kind];
+      if (!row || structure === null) return;
+      const { builtDay, timeline } = state.structures[structure]!;
+      const ruin = timeline.find(({ status }) => status === 'ruined');
+      this.rows[row].push({ placement, from: builtDay, to: ruin?.day ?? Infinity });
+    });
+    for (const row of Object.values(this.rows)) row.sort((a, b) => away(a) - away(b));
+    this.outbreaks = state.farm.past.map((blight) => {
+      const standing = this.rows.farming
+        .filter(({ from, to }) => from <= blight.startDay && blight.startDay < to)
+        .map(({ placement }) => placement);
+      const first = new RandomStream('blight', blight.source).integer(0, standing.length - 1);
+      const source = placements[standing[first] ?? -1];
+      const far = (placement: number): number => {
+        const { x, z } = placements[placement]!;
+        return source ? Math.hypot(x - source.x, z - source.z) : 0;
+      };
+      standing.sort((a, b) => far(a) - far(b));
+      return {
+        blight,
+        reached: standing.map((placement, i) => ({ placement, rank: (i + 0.5) / standing.length })),
+      };
+    });
+  }
+
+  /** How people feel in the months around a day. */
+  morale(day: number): number {
+    return this.hearts.around(day);
+  }
+
+  power(day: number): PowerShares {
+    const { lifeSupport, farming, industry, whole } = this.means;
+    return {
+      lifeSupport: lifeSupport.around(day),
+      farming: farming.around(day),
+      industry: industry.around(day),
+      whole: whole.around(day),
+    };
+  }
+
+  /**
+   * How far each greenhouse, workshop, clinic, and school still has light, by its place in the plan.
+   * What lies farthest from the homes goes dark first, so the share that is lit is the share of the
+   * power. A new building moves the others within the row, but slowly.
+   */
+  lit(day: number): Map<number, number> {
+    const power = this.power(day);
+    const levels = new Map<number, number>();
+    for (const [row, members] of Object.entries(this.rows) as [Row, Member[]][]) {
+      const shares = members.map((member) => share(member, day));
+      const all = shares.reduce((sum, one) => sum + one, 0);
+      let before = 0;
+      members.forEach(({ placement }, i) => {
+        const rank = all > 0 ? (before + shares[i]! / 2) / all : 0;
+        levels.set(placement, levelOf(rank, power[row]));
+        before += shares[i]!;
+      });
+    }
+    return levels;
+  }
+
+  /** The beds of every greenhouse that a crop disease has changed, by its place in the plan. */
+  beds(day: number): Map<number, Beds> {
+    const found = new Map<number, Beds>();
+    for (const { blight, reached } of this.outbreaks) {
+      if (day <= blight.startDay || day >= blight.endDay + REGROWTH_DAYS) continue;
+      for (const { placement, rank } of reached) {
+        const { straw, bare } = bedsAfter(blight, rank, day);
+        if (straw <= 0 && bare <= 0) continue;
+        const other = found.get(placement);
+        found.set(placement, {
+          straw: Math.max(straw, other?.straw ?? 0),
+          bare: Math.max(bare, other?.bare ?? 0),
+        });
+      }
+    }
+    return found;
+  }
+}
+
+/** Days for which people stay below after a flare. */
+const FLARE_DAYS = 5;
+/** Depths of a storm at which people begin to stay in, and at which nobody goes out (invented). */
+const STORM_KEEPS_IN = [1, 4] as const;
+/** Share of the usual walks in a serious outbreak (invented). */
+const OUTBREAK_WALKS = 0.4;
+
+/** Share of those who would be outside on an ordinary day and go out on this one. */
+export function outdoorsOn(state: ColonyState, day: number): number {
+  let share = 1 - smoothstep(...STORM_KEEPS_IN, stormDepthOn(state, day));
+  let outbreak = false;
+  for (const event of state.log) {
+    if (event.day > day) break;
+    // Below thick air, a flare harms only machines.
+    if (day < event.day + FLARE_DAYS && FLARES_THAT_KEEP_IN.includes(event.text)) return 0;
+    if (event.kind === 'outbreak') outbreak = event.weight >= 2;
+    if (event.kind === 'outbreak-ended') outbreak = false;
+  }
+  if (outbreak) share *= OUTBREAK_WALKS;
+  return share;
+}
