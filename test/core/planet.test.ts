@@ -135,7 +135,7 @@ function whatIsStriking({ parameters }: Planet): string {
   if (surfaceKelvin > 390 && bar > 0.1) return 'furnace';
   if (air.h2 > 0.5 && bar > 0.01) return 'hydrogen';
   if (air.ch4 > 0.004 && surfaceKelvin < 130 && bar > 0.05) return 'methane';
-  if (parameters.internalHeat > 0.8) return 'volcanoes';
+  if (facts.heatFromBelow > 0.8) return 'volcanoes';
   if (parameters.tidallyLocked && parameters.siteAngleDegrees > 77 && bar > 0.05) return 'dusk';
   if (water === 'sea') return 'sea';
   if (frostBar > Math.max(bar, 0.01)) return 'frozen air';
