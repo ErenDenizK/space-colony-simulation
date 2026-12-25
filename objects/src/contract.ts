@@ -26,12 +26,32 @@ export interface CameraShot {
   fovDegrees: number;
 }
 
+/**
+ * A movement that the scene can play back. A tool samples it into joint matrices, so it may turn
+ * and shift named nodes or the bones of one `Skeleton` (at most 64), and never change a geometry.
+ * The two strongest bones of each corner count.
+ */
+export interface Motion {
+  seconds: number;
+  /** Whether the end meets the beginning. */
+  loops: boolean;
+  /** For a gait: how far one loop carries the body over the ground, in meters. */
+  meters?: number;
+  /**
+   * Puts the object into its pose at this moment. It depends on nothing but the time. In a gait the
+   * root stays at the origin and faces +z; whoever plays it moves the root along the way.
+   */
+  pose: (secondsIntoMotion: number) => void;
+}
+
 /** What `build` returns. The root's origin is on the ground, y is up, and the front faces +z. */
 export interface ColonyObject {
   root: Object3D;
   lamps?: Lamp[];
   /** Moves living parts. Must depend only on the time, so that a frame can be repeated. */
   update?: (timeSeconds: number) => void;
+  /** Movements by name, such as `walk`, `stand`, or `door` (from closed to open). */
+  motions?: Record<string, Motion>;
 }
 
 /** One adjustable number of an object. */
