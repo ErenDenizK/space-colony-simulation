@@ -25,7 +25,17 @@ export interface Lay {
   beach: number;
   /** Waves per meter on the open sea, along x and z. The third number of each place is on top of it. */
   plane: readonly [number, number];
+  /**
+   * When waves arrive outside of the map, on top of the plane: the first number, and the second
+   * times the root of the depth plus half a meter, down to a depth of `BEYOND_DEPTH`.
+   */
+  beyond: readonly [number, number];
 }
+
+/** Depth from which waves no longer feel the bed outside of the map, in meters. */
+export const BEYOND_DEPTH = 25;
+/** Share of the height of the waves that arrives outside of the map (invented). */
+export const BEYOND_REACH = 0.8;
 
 /** Heights above the sea are stored as h / (1 + |h| / range). See `coastAt` in the shaders. */
 export const LAY_SEA_RANGE = 3;
@@ -297,7 +307,7 @@ export function layOf(
     values[at * 4] = ground[at]!;
     values[at * 4 + 1] = squeezed(aboveSea[at]!);
   }
-  if (!arriving) return { values, size, half, beach: 0.06, plane: [0, 0] };
+  if (!arriving) return { values, size, half, beach: 0.06, plane: [0, 0], beyond: [0, 0] };
   const { time, reach } = sendWaves(
     aboveSea.map((height) => -height),
     size,
@@ -328,7 +338,27 @@ export function layOf(
       values[at * 4 + 2] = time[at]! - first - plane[0] * x - plane[1] * z;
       values[at * 4 + 3] = reach[at]!;
     }
-  return { values, size, half, beach: beachSlope(aboveSea, size, step), plane };
+  const beyond = delayByDepth(values, aboveSea);
+  return { values, size, half, beach: beachSlope(aboveSea, size, step), plane, beyond };
+}
+
+/** The line that tells best how much later waves arrive over shallow water, from all of the map. */
+function delayByDepth(values: Float32Array, aboveSea: Float32Array): [number, number] {
+  let [count, x, y, xx, xy] = [0, 0, 0, 0, 0];
+  for (let at = 0; at < aboveSea.length; at += 1) {
+    const depth = -aboveSea[at]!;
+    if (depth <= 0 || depth > BEYOND_DEPTH || values[at * 4 + 3]! < 0.6) continue;
+    const [root, delay] = [Math.sqrt(depth + 0.5), values[at * 4 + 2]!];
+    count += 1;
+    x += root;
+    y += delay;
+    xx += root * root;
+    xy += root * delay;
+  }
+  const spread = count * xx - x * x;
+  if (spread < 1e-3) return [0, -1];
+  const slope = Math.min((count * xy - x * y) / spread, -0.2);
+  return [(y - slope * x) / count, slope];
 }
 
 /** How steeply the ground rises over the first meters beside the water, the middle of all places. */
@@ -357,9 +387,9 @@ export interface Coast {
   reach: number;
 }
 
-/** Reads the map between its places. Null outside of it. */
+/** Reads the map between its places. Null near its rim, where the picture turns to less exact waves. */
 export function coastAt({ values, size, half, plane }: Lay, x: number, z: number): Coast | null {
-  if (Math.max(Math.abs(x), Math.abs(z)) >= half * 0.97) return null;
+  if (Math.max(Math.abs(x), Math.abs(z)) >= half * 0.8) return null;
   const u = ((x / half) * 0.5 + 0.5) * size - 0.5;
   const v = ((z / half) * 0.5 + 0.5) * size - 0.5;
   const i = clamp(Math.floor(u), 0, size - 2);
@@ -436,6 +466,11 @@ export function surfOf(
     ],
     plane: [plane[0], plane[1], period, Math.sqrt(gravity)],
   };
+}
+
+/** How high above the still sea the highest waves of this surf climb, in meters. */
+export function highestClimb({ run }: Surf): number {
+  return run[0] + 1.15 * run[1];
 }
 
 /** Moment of the surf in waves, counted from 0 to 64. */

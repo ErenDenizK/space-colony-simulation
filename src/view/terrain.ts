@@ -84,6 +84,8 @@ const GRADE_EASE = 1200;
 /** The most that the slope may take from the land, and add to it, in meters. */
 const GRADE_CUT = 25;
 const GRADE_FILL = 60;
+/** Height above the sea from which on all of that change counts, in meters (invented). */
+const COAST_RISE = 12;
 
 interface Step {
   threshold: number;
@@ -660,6 +662,17 @@ export class Terrain {
     return { change };
   }
 
+  /**
+   * Height of the solid ground with the slopes that lead up to the walls. They end at the coast,
+   * because raised ground would turn water into land.
+   */
+  private gradedHeight(d: Vector, spacing: number, rough = false): number {
+    const height = this.landHeight(d, spacing, rough);
+    const change = this.gradeAt(d);
+    if (change === 0 || this.look.sea.kind === 'none') return height + change;
+    return height + change * smoothstep(this.seaLevel, this.seaLevel + COAST_RISE, height);
+  }
+
   /** Meters by which the ground at a place differs from its natural swell. */
   private gradeAt(d: Vector): number {
     const { grade, frame } = this;
@@ -710,7 +723,7 @@ export class Terrain {
       const reach = i % 2 === 0 ? 8 : 15;
       const [x, z] = [Math.sin(angle), Math.cos(angle)];
       const place = directionFromSite(frame, x * reach, 0, z * reach);
-      const there = this.landHeight(place, spacing) + this.gradeAt(place);
+      const there = this.gradedHeight(place, spacing);
       sum += there;
       across += (there * x) / reach / 4;
       along += (there * z) / reach / 4;
@@ -740,7 +753,7 @@ export class Terrain {
    */
   sample(d: Vector, spacing: number, rough = false): GroundSample {
     const R = this.look.radius;
-    let height = this.landHeight(d, spacing, rough) + this.gradeAt(d);
+    let height = this.gradedHeight(d, spacing, rough);
     let { rock, deep, coarse } = this;
     const { fall } = this;
     const basin = this.basin;

@@ -19,6 +19,8 @@ import {
   GLSL3,
   Group,
   HalfFloatType,
+  InstancedBufferAttribute,
+  InstancedBufferGeometry,
   LessEqualCompare,
   LinearFilter,
   LinearMipmapLinearFilter,
@@ -91,9 +93,12 @@ import { LEAST_STEP } from './terrain-mesh.ts';
 import { Craters, RAYS } from './craters.ts';
 import { buildChop } from './sea.ts';
 import { SEA_LAMPS } from './shaders/sea.ts';
+import { SPRAY_FRAGMENT, SPRAY_VERTEX } from './shaders/spray.ts';
+import { sprayPlaces } from './spray.ts';
 import { Water } from './water.ts';
 import { airIn, hazeIn, type StormAir } from './weather.ts';
-import { buildNoiseBlock, type WorldData } from './world.ts';
+import { SURF_STEP } from './shore-mesh.ts';
+import { FINE_SEGMENTS, buildNoiseBlock, type WorldData } from './world.ts';
 
 /** How much work a frame may take. */
 export interface Quality {
@@ -420,6 +425,8 @@ export class Stage {
   private readonly bodies: Bodies;
   /** The settled world from far away. */
   private readonly point: Bodies;
+  /** Spray above the surf. */
+  private readonly spray: Mesh<InstancedBufferGeometry, RawShaderMaterial>;
   private company: Company | null = null;
   private world: WorldData | null = null;
   private storms: StormAir = [];
@@ -546,6 +553,9 @@ export class Stage {
       uTrain: value(new Float32Array(4)),
       uRun: value(new Float32Array(4)),
       uPlane: value(new Float32Array(4)),
+      uBeyond: value(new Float32Array(4)),
+      uSpray: value(new Float32Array(4)),
+      uSurfStep: value(new Float32Array(2)),
       uSeaWind: value(new Float32Array(2)),
       uSwallow: value(new Float32Array(3)),
       uSeaLamp: value(new Float32Array(SEA_LAMPS * 4)),
@@ -599,7 +609,10 @@ export class Stage {
     this.point = new Bodies(this.shared.uNoise!);
     // After the stars, which they hide, and before everything that is thin enough to see through.
     this.bodies.mesh.renderOrder = 12;
-    this.scene.add(this.stars, this.bodies.mesh, this.terrain, this.solids);
+    this.spray = new Mesh(new InstancedBufferGeometry(), this.materials.spray);
+    this.spray.frustumCulled = false;
+    this.spray.renderOrder = 15;
+    this.scene.add(this.stars, this.bodies.mesh, this.terrain, this.solids, this.spray);
     this.shadowScene.add(this.terrainDepth, this.depths);
     this.barScene.add(this.lines, this.point.mesh);
     this.town = this.addTown();
@@ -909,7 +922,25 @@ export class Stage {
         group.add(patch);
       }
     }
+    this.buildSpray(world);
     for (const town of this.towns) town.forget();
+  }
+
+  /** Lays out where spray can fly up. */
+  private buildSpray({ lay, sea }: WorldData): void {
+    this.spray.geometry.dispose();
+    const geometry = new InstancedBufferGeometry();
+    const places = sea && lay ? sprayPlaces(lay) : null;
+    if (places) {
+      const corners = new Float32Array([-1, -1, 1, -1, 1, 1, -1, 1]);
+      geometry.setAttribute('corner', new BufferAttribute(corners, 2));
+      geometry.setIndex([0, 1, 2, 0, 2, 3]);
+      geometry.setAttribute('place', new InstancedBufferAttribute(places.place, 4));
+      geometry.setAttribute('chance', new InstancedBufferAttribute(places.chance, 4));
+      geometry.instanceCount = places.count;
+    }
+    this.spray.geometry = geometry;
+    this.spray.visible = places !== null && places.count > 0;
   }
 
   /** The lamps of an object are its own, so each object needs its own materials. */
@@ -1014,6 +1045,17 @@ export class Stage {
         blendDstAlpha: OneFactor,
         side: DoubleSide,
       }),
+      spray: new RawShaderMaterial({
+        glslVersion,
+        vertexShader: SPRAY_VERTEX,
+        fragmentShader: SPRAY_FRAGMENT,
+        uniforms: this.shared,
+        transparent: true,
+        depthWrite: false,
+        blending: CustomBlending,
+        blendSrc: OneFactor,
+        blendDst: OneMinusSrcAlphaFactor,
+      }),
       hidden: new RawShaderMaterial({ visible: false }),
     };
   }
@@ -1048,10 +1090,17 @@ export class Stage {
       haze: look.haze,
       texture: tablesTexture(air),
       water: sea
-        ? new Water(sea, this.world!.lay!, climateAt(look.climate.ice, frame.up[1]), {
-            ratio: (Math.PI * 2) / this.quality.terrainSegments,
-            least: LEAST_STEP,
-          })
+        ? new Water(
+            sea,
+            this.world!.lay!,
+            this.world!.seaRadius,
+            climateAt(look.climate.ice, frame.up[1]),
+            {
+              ratio: (Math.PI * 2) / this.quality.terrainSegments,
+              least: LEAST_STEP,
+            },
+            this.quality.terrainSegments >= FINE_SEGMENTS ? SURF_STEP : undefined,
+          )
         : null,
     };
     shown.water?.setTime(this.seaSeconds);
@@ -1410,6 +1459,11 @@ export class Stage {
     }
     this.point.mesh.visible = company !== null && size < POINT.from;
     this.terrain.visible = near;
+    // From far away, spray is part of the white line along the shore.
+    this.spray.visible =
+      this.spray.geometry.instanceCount > 0 &&
+      this.spray.geometry.instanceCount < Infinity &&
+      camera.position.length() < 2500;
     this.solids.visible = near;
     this.lines.visible = near;
 

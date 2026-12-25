@@ -419,7 +419,7 @@ void main() {
   // The border of the ice breaks up into floes.
   float floes = texture(uNoise, planet / 7400.0).b * 0.6 + texture(uNoise, planet / 1900.0).b * 0.4;
   float ice = smoothstep(0.42, 0.58, climateAt(planet).g * 1.3 - 0.15 + (floes - 0.5) * 0.5);
-  Shore shore = shoreAt(vPosition.xz, vLift, coast, away, eye);
+  Shore shore = shoreAt(vPosition.xz, vLift, coast, fallOf(vPosition.xz, sea), edge, away, eye);
   sea = mix(shore.sea, sea, ice);
   float wet = smoothstep(edge, -edge, sea);
   if (wet >= 1.0 && ice <= 0.0 && sea < -4.0 * edge && shore.depth > 1.5) {
@@ -478,9 +478,11 @@ void main() {
   }
 
 #ifdef SEA
-  wash(sea, shore, away, cover);
+  wash(vPosition, coast.x, coast, shore, away, cover);
   float soaked = shore.film * (1.0 - wet) * (1.0 - ice);
   vec3 dry = color;
+  // Stones are darker than the sand that lies between them.
+  color *= 1.0 - 0.9 * cover.coarse * (1.0 - walls);
   color *= mix(1.0, 0.72, cover.damp * (1.0 - ice)) * mix(1.0, 0.7, soaked);
   if (ice > 0.0) {
     // Sea ice breaks into plates. Dark water shows where they part, wide in some places, closed in others.
@@ -551,11 +553,8 @@ void main() {
     float shine = pow(max(dot(normalize(eye + uStarDirection), up), 0.0), 60.0);
     result += wet * ice * 0.35 * fresnel * (sky + uStarLight * starlightAt(altitude, sine) * shine * 0.6);
   }
-  if (soaked > 0.0) {
-    // A film of water is left on the beach for a moment and shines.
-    float film = 0.02 + 0.7 * pow(1.0 - max(dot(up, eye), 0.0), 5.0);
-    result += soaked * film * light.sky / PI;
-  }
+  // A film of water is left on the beach for a moment and shines.
+  if (soaked > 0.01) result += soaked * filmLight(vPosition, up, eye, lightAt(vPosition, up, open, uPlain));
   if (wet * (1.0 - ice) > 0.0) {
     Light above = lightAt(vPosition, up, open, uPlain);
     vec3 water = waterAt(vPosition, up, eye, away, mix(dry, uPlain, smoothstep(0.4, 1.5, shore.depth)) * 0.6, planet, above, shore);
