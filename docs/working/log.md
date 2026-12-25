@@ -6,6 +6,8 @@ An entry is a few lines: what happened, why, and what it cost or saved. Name the
 
 ## 2026-12-25: Batch 2, depth
 
+- **The shadow fell from a rim that was gone.** Black wedges lay in small craters under a high sun. The shadow map was the first suspect, and filling every crater in it changed nothing. A small crater had cut away the rim of a larger one, and the formula still used that rim. A script that walked along the real ground beside the formula showed within minutes that nothing should be dark there.
+- **A hole that only the eye knows cannot carry a house.** Small craters were dug for the line of sight and not in the mesh. A house beside one seemed to float half a meter high. Where people walk, the ground may have only one height.
 - **Priorities changed nothing for hours.** Twelve helpers shared four cores, and `nice` seemed to be ignored. Linux first shares the processor between groups of processes, one for each session of a shell, and looks at `nice` only inside a group. Writing the priority to `/proc/<pid>/autogroup` made drawing about three times faster.
 - **The lava was perfect and nobody could see it.** On a planet with a radius of 38 km, the horizon is 1.5 km away, and the nearest volcano stood at 16 km. The same small planet cuts off the foot of every hill. Work out what can be seen before drawing it.
 - **A command that waits does not always wait.** `gl.finish()` returned after 20 ms for pictures that took seconds. Only reading back a pixel proves that a picture is finished, so `npm run measure` does that.

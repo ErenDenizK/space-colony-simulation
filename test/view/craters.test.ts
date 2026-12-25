@@ -127,7 +127,9 @@ describe('where craters are', () => {
       // Out here, less than a thousandth of its radius is left of what it threw out.
       const out = (crater.radius * 1.72) / look.radius;
       const [cos, sin] = [Math.cos(angle) * out, Math.sin(angle) * out];
-      const edge = [0, 1, 2].map((i) => crater.direction[i]! + u[i]! * cos + v[i]! * sin) as unknown as Vector;
+      const edge = [0, 1, 2].map(
+        (i) => crater.direction[i]! + u[i]! * cos + v[i]! * sin,
+      ) as unknown as Vector;
       // Which cell is this place in, and is it the same as that of the middle?
       const cell = (d: Vector): string => {
         const sizes = d.map(Math.abs);
@@ -206,7 +208,8 @@ describe('where craters are', () => {
       const size = Math.hypot(a, b) || 1;
       const reach = (radius * 1.05) / look.radius;
       const d = [a - (b / size) * reach, b + (a / size) * reach, c];
-      return craters.blocksAt(d.map((value) => value / Math.hypot(...d)) as unknown as Vector).likely;
+      return craters.blocksAt(d.map((value) => value / Math.hypot(...d)) as unknown as Vector)
+        .likely;
     };
     const mean = (some: Crater[]): number =>
       some.reduce((sum, crater) => sum + onRim(crater), 0) / some.length;
@@ -238,7 +241,6 @@ function translated(name: string, ...given: string[]): (...values: number[]) => 
     const pair = (a, b) => [a, b];
     const plus = (a, b) => [a[0] + b[0], a[1] + b[1]];`;
   // The text is our own shader, so running it is safe.
-  // eslint-disable-next-line @typescript-eslint/no-implied-eval
   return new Function(...inputs, ...given, `${tools}\n${body}`) as (...v: number[]) => number[];
 }
 

@@ -416,11 +416,10 @@ void main() {
     // pixel taken from the triangles themselves would show every one of them.
     float foot = away / uPixelsPerRadian / sqrt(max(dot(eye, n), 0.03));
     Land land = Land(0.0, 0.1, 1.0, vCover.z, 0.5, 0.5);
-    // The wall of a young crater shows rock, and blocks lie around it.
+    // The wall of a young crater shows rock, and stones lie around it.
     vec4 lies = vCover;
     lies.x = mix(lies.x, 0.42, clamp(craters.rocky, 0.0, 1.0));
     lies.y = max(lies.y, craters.coarse);
-    lies.z = mix(lies.z, craters.fall, step(0.01, max(craters.coarse, craters.rocky)));
     if (block) cover.deep = 9.0;
     else cover = coverAt(vPosition, planet, up, eye, lies, walls, altitude, foot, n, open, land);
     color = coveredGround(vPosition, planet, altitude, dot(n, up), 0.0, bare, vGround.b, vGround.g, worn, n, open);

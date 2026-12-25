@@ -64,7 +64,11 @@ The picture's planet has a radius of 26 to 60 km, so that its curve shows early 
 
 The price: a view from far to the side would look coarse. A settlement that moves needs a new mesh, which takes a few seconds in the worker.
 
-Details below the size of a triangle come from the shader: ripples, small craters, cracks in frozen ground, streaks of dust, and small billows on a cloud deck. Each fades out before it gets smaller than a pixel.
+Details below the size of a triangle come from the shader: ripples, cracks in frozen ground, streaks of dust, and small billows on a cloud deck. Each fades out before it gets smaller than a pixel.
+
+### Craters
+
+`craters.ts` defines every crater of a planet by numbers drawn from the cells of 20 grids, and stores none. `Terrain` digs those into the mesh that are large enough for its triangles. `shaders/craters.ts` finds the same ones, follows the line of sight into the rest, and works out slopes, shadows, and light for all of them. Whoever changes a formula in one file has to change it in the other; `test/view/craters.test.ts` compares them. [Decision 0022](decisions/0022-craters-are-holes.md) has the reasons.
 
 ### Light and air
 
