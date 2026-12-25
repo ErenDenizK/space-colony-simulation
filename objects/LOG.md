@@ -2,6 +2,15 @@
 
 Surprises worth remembering, newest first. The [guide](../docs/working/guide.md#learning-as-we-go) explains when to write here.
 
+## 2026-12-25: Asking people who know nothing
+
+- **Blind viewers found what everybody who knew the answer had missed.** Three viewers with fresh eyes got gray pictures of houses and films of walks without any name. They read air, ground, and the order of the years from the houses in every one of 36 answers. The walks failed at first: a strong body under 1.9 g looked old, and an old body on Mars looked heavy. Numbers and our own eyes had said that both were fine.
+- **They also find faults that nobody asked about.** All three said that the first house on Mars hovers, and that a tiled roof is black.
+- **Cloth that is built inside out turns black in the page.** The page works out for each corner how much sky it sees on the side of its normal. The lab draws both sides alike and hides the mistake. It happened in three objects on one day. `tests/cloth.test.ts` asks two of them now.
+- **Old, tired, and heavy are three things.** Mixing them into one number of "effort" made them look the same. Each has its own cause, so each got its own.
+- **One person in a test is not enough.** A slide of the feet of up to 11 cm stayed unseen in the page, because its test asks one person per world and that one happened to stand well.
+- **Lighter was also more beautiful.** Greenhouse, battery bank, water plant, and house lost half to four fifths of their triangles near the eye, and looked better, because what went was detail smaller than a pixel. Clear parts with clear tones came in its place.
+
 ## 2026-12-25: Homes and bodies in the real page
 
 - **Fine relief turns into grit from afar.** Coils of 10 cm looked perfect at 20 m and like television snow at 150 m. The mesh was sound: grooves thinner than a pixel gave stray bright points, whatever the simplifier did. Painting the bands and leaving the relief out for coarse levels made it calm, and 40 to 65 percent lighter. Look at everything from 150 m in the page before it is called done.

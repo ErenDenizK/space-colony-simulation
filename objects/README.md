@@ -2,7 +2,7 @@
 
 ![The eight objects by day](screenshots/set-day.jpg)
 
-A kit of objects that survive a close look, and the one stage where they are judged. See [the task](../docs/batches/01b-objects.md), [the design language](LANGUAGE.md), and [the log](LOG.md). The [five houses](screenshots/contest-five-houses.jpg) of the contest are kept in `src/entries/`; the one built further is in `src/objects/house/`.
+A kit of objects that survive a close look, and the one stage where they are judged. See [the task](../docs/batches/01b-objects.md), [the design language](LANGUAGE.md), [what the page needs](HANDOVER.md), and [the log](LOG.md). The [five houses](screenshots/contest-five-houses.jpg) of the contest are kept in `src/entries/`; the one built further is in `src/objects/house/`.
 
 ## Run it
 
@@ -27,6 +27,12 @@ Many objects together, as listed in `src/settlements.ts`:
 node tools/shoot.mjs --settlement soil,ice,clouds --view wide,street --out .shots
 ```
 
+Films of people, as MP4, for the names in `src/film/films/`:
+
+```bash
+node tools/film.mjs --film walk-worlds --out .shots --size 1280x480
+```
+
 `npm run build`, `npm run lint`, and `npm test` must pass before a commit.
 
 ## How it fits together
@@ -39,6 +45,10 @@ node tools/shoot.mjs --settlement soil,ice,clouds --view wide,street --out .shot
 | `src/settlements.ts` | Settlements as data: which object stands where, with which seed and parameters       |
 | `src/entries/`       | Entries of the house contest, one folder each                                        |
 | `src/objects/`       | The finished set, one folder each                                                    |
+| `src/homes/`         | Which house fits a world, its builders, and its years                                |
+| `src/body/`          | How people walk, wait, and live at home, from weight, wind, age, and tiredness       |
+| `src/film/`          | Short films of bodies in motion, to judge the motion alone                           |
+| `recipes/`           | How the page makes its meshes from the newer objects                                 |
 | `blender/`           | Scripts that build glTF files with Blender, and nothing else                         |
 
 An object is found automatically when its folder has an `index.ts` that exports `definition`.
