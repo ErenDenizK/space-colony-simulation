@@ -154,6 +154,11 @@ h3 {
   color: var(--quiet);
 }
 
+/* This line gets shorter and longer with the years, and nothing below it may move with it. */
+.settled .head:first-child p {
+  min-height: 2lh;
+}
+
 /* Pages */
 
 .pages {
@@ -177,6 +182,10 @@ h3 {
 
 .page.open {
   visibility: visible;
+}
+
+.about {
+  margin-bottom: 18px;
 }
 
 .facts {
@@ -999,7 +1008,7 @@ footer {
 
   /* Once people live here, their story needs the room. The planet keeps its own page. */
   .settled:not([data-page='planet']) .switcher,
-  .settled .head:first-child p,
+  .settled[data-page='planet'] .head:first-child p,
   .changed .head:first-child p,
   #sheet:not(.near) .head:last-child p,
   .settled:not([data-page='planet']) .hour,
@@ -1009,6 +1018,23 @@ footer {
 
   .settled:not([data-page='planet']) .onward {
     display: block;
+  }
+
+  /* One line for the person whom the visitor knows, whatever the width. */
+  .settled .head:first-child p {
+    min-height: 0;
+    font-size: clamp(12.5px, 3.6vw, 14px);
+  }
+
+  .settled .head:first-child p:not(:has(.life)),
+  .settled .head:first-child .life {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .life + .life {
+    margin-top: 0;
   }
 
   /* Beside a colony's past, the other planets take one line, so that the values stay in reach. */
@@ -1124,6 +1150,7 @@ footer {
 
   .timeline-words {
     align-items: center;
+    min-height: 44px;
   }
 
   .play,

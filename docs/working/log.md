@@ -15,6 +15,8 @@ An entry is a few lines: what happened, why, and what it cost or saved. Name the
 
 ## 2026-12-25: Batch 2, depth
 
+- **A clock moved by hand shows what a slow machine hides.** Without a graphics card, a frame takes seconds, and the page never counts more than a tenth of a second for it. A film of the first minute would have taken an hour and shown the wrong years. A small script now replaces the clock of the page, moves it in steps of 50 ms without drawing, and draws only the pictures that somebody wants to look at. Forty seconds of the page take three, so twelve ways to interrupt the opening could be tried in a minute.
+- **The giant was in the log all along.** No told moment on its moon named it. The reason had 20 words, the limit for a reason was 16, and nothing said that a sentence had been dropped. When a rule leaves something out, count what it leaves out.
 - **Opening a door shows the room behind it.** The first door that swung open led into a black hole, because nobody had ever needed the back of a lock. Everything that starts to move uncovers something. Look there first.
 - **A walk that breathes never comes full circle.** The designed walk took each breath at its own pace, so its last moment did not meet its first, and the tool rightly refused it as a loop. What lives beside a motion, such as breath, belongs to a second motion or to the one who moves it.
 - **A number from a source can still be used in the wrong place.** Frozen nitrogen was counted on worlds whose own ground is 240 K, because the frost was computed for the coldest point of the planet. A rule that takes a planet-wide value needs the site's value next to it.
