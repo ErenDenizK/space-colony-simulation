@@ -51,6 +51,14 @@ describe('the next ship', () => {
 });
 
 describe('the sentences on the way out', () => {
+  it('speak of what is left only after the end', () => {
+    const over: ColonyState = { ...state, outcome: { kind: 'abandoned', day: 900, event: 0 } };
+    const facts = derivePlanet(findPreset('mars').parameters);
+    const first = (day: number): string => remarks(facts, over, day, 1)[0]!.lines[0]!;
+    expect(first(899)).toBe('The whole town is on that small point.');
+    expect(first(900)).toBe('All that they built is on that small point.');
+  });
+
   it('follow from the planet', () => {
     const text = (id: string, au: number | null): string =>
       remarks(derivePlanet(findPreset(id).parameters), state, 0, au)
@@ -73,6 +81,7 @@ describe('names over the picture', () => {
     name: 'A name',
     x,
     y,
+    radius: 0,
   });
   it('stay inside, apart from each other, and leave out the least important', () => {
     const marks = [
@@ -85,6 +94,16 @@ describe('names over the picture', () => {
     expect(placed.map(({ id }) => id)).toEqual(['c', 'h', 's']);
     expect(placed.find(({ id }) => id === 'h')!.side).toBe('left');
     expect(placeNames(marks, room, 2)).toHaveLength(2);
+  });
+
+  it('keep off the star, and are left out behind it', () => {
+    const marks = [
+      { ...mark('star', 'star', 200, 100), radius: 40 },
+      mark('c', 'colony', 140, 100),
+      mark('n', 'neighbor', 210, 110),
+    ];
+    const placed = placeNames(marks, room, 4);
+    expect(placed.map(({ id, side }) => [id, side])).toEqual([['c', 'left']]);
   });
 
   it('keep their side while there is room', () => {
