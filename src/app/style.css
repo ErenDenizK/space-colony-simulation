@@ -1048,7 +1048,7 @@ footer {
     font-size: clamp(12.5px, 3.6vw, 14px);
   }
 
-  .settled .head:first-child p:not(:has(.life, .news)),
+  .settled .head:first-child p:not(.answer, :has(.life, .news)),
   .settled .head:first-child .life {
     overflow: hidden;
     text-overflow: ellipsis;

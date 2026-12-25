@@ -183,6 +183,7 @@ const nextWindow = make('button', {
   attributes: { type: 'button' },
   on: {
     click: () => {
+      say(null);
       if (followed) letGo();
       leaveHost();
       view.retarget(true);
@@ -317,6 +318,7 @@ const hourSlider = make('input', {
   attributes: { type: 'range', min: '0', max: '240', step: '1', 'aria-label': 'Time of day' },
   on: {
     input: () => {
+      say(null);
       const share = Number(hourSlider.value) / 240;
       // Where the star never moves, the slider moves the neighbors through the days.
       if (view.skyLength > 0) view.skyDays = share * view.skyLength;
@@ -341,6 +343,7 @@ const eclipseButton = make('button', {
     click: () => {
       const goal = eclipseClock(planet.parameters, facts);
       if (goal === null) return;
+      say(null);
       // Forward through the night: the star rises, and the giant takes it away.
       const to = goal > clock ? goal : goal + 1;
       evening = {
@@ -400,6 +403,7 @@ const spaceButton = make('button', {
   on: {
     click: () => {
       const out = mayGoOut() && !isOutside() && (isInOrbit() || arrival() !== null);
+      say(null);
       // Years that have begun go on in orbit. Those that wait for the eye do not begin there.
       if (awaited || out || isOutside()) stopYears();
       passing = out && view.position > 0;
@@ -861,7 +865,10 @@ function whoIsMeant(): number | null {
   return answer?.person ?? (isDown() ? whoIsThere() : null);
 }
 
-/** Puts an answer under the name on the sheet, or gives the place back to what it says otherwise. */
+/**
+ * Puts an answer under the name on the sheet, or gives the place back to what it says otherwise.
+ * Every move through time or space has to clear the answer, because it holds for one moment.
+ */
 function say(next: Reply | null): void {
   if (!next && !answer) return;
   answer = next;
@@ -1044,6 +1051,7 @@ function forget(): void {
   view.clearRun();
   stopYears();
   host = null;
+  say(null);
   day = 0;
   showSummary();
   // Whoever changes a planet from far outside wants to see the orbits change.
@@ -1109,6 +1117,7 @@ async function showPlanet(next: Planet, changes = '', words = INVITATION): Promi
   earlier = null;
   stopYears();
   host = null;
+  say(null);
   evening = null;
   day = 0;
   heading = null;
@@ -1280,6 +1289,7 @@ function act(): void {
     void settle();
     return;
   }
+  say(null);
   if (isWaiting()) beginYears();
   else if (isDown()) {
     // A life that still waits for the eye would begin in orbit, where nobody sees it.
