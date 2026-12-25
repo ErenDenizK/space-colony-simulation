@@ -48,8 +48,8 @@ export function addPort(leaf: Bench, y: number, isOpen: boolean): void {
       ],
       at,
       Z,
-      68,
-      2,
+      60,
+      1,
     ),
     (_position, normal) => {
       const edge = Math.min(Math.abs(normal.z), Math.hypot(normal.x, normal.y));
@@ -68,7 +68,7 @@ export function addPort(leaf: Bench, y: number, isOpen: boolean): void {
       ],
       at,
       Z,
-      48,
+      40,
       1,
     ),
     PALETTE.rubber,
@@ -100,7 +100,7 @@ export function addPort(leaf: Bench, y: number, isOpen: boolean): void {
       ],
       at,
       Z,
-      56,
+      44,
     ),
     (position) =>
       blend(shade(PALETTE.shellInside, 0.5), PALETTE.shellInside, smoothstep(0, -0.12, position.z)),
@@ -117,7 +117,7 @@ export function addPort(leaf: Bench, y: number, isOpen: boolean): void {
       ],
       at,
       Z,
-      56,
+      44,
     ),
     shade(PALETTE.fitting, 1.3),
   );

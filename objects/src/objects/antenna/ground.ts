@@ -140,7 +140,7 @@ export function addCable(parts: PartBin, form: AntennaForm, random: () => number
     const along = end.clone().sub(way.at(-2)!).setY(0).normalize();
     const port = end.clone().addScaledVector(along, 0.36).setY(0.062);
     const path = smooth([...drop, ...way, port.clone().addScaledVector(along, -0.12), port], 6);
-    parts.add('hard', rope(path, CABLE, 12), PALETTE.rubber);
+    parts.add('hard', rope(path, CABLE, 8), PALETTE.rubber);
     addCableShade(
       parts,
       path.filter((p) => p.y < down + 0.012),
@@ -154,7 +154,7 @@ export function addCable(parts: PartBin, form: AntennaForm, random: () => number
   const [from, to] = [start.x + 2.5, start.x + 4.1];
   const sunk = line.map((p) => p.clone().setY(p.y - CABLE * 1.9 * smoothstep(from, to, p.x)));
   const seen = sunk.filter((p) => p.x < to + 0.3);
-  parts.add('hard', rope(seen, CABLE, 12), PALETTE.rubber);
+  parts.add('hard', rope(seen, CABLE, 8), PALETTE.rubber);
   addCableShade(
     parts,
     seen.filter((p) => p.y < down + 0.012 && p.x < to - 0.4),
@@ -211,7 +211,7 @@ function addDeckSocket(parts: PartBin, port: Vector3, along: Vector3): void {
     PALETTE.shell,
   );
   const out = along.clone().negate();
-  parts.add('fittings', stud(at(0, 0.066, -0.037), out, 0.052, 0.014, 30), PALETTE.steel);
+  parts.add('fittings', stud(at(0, 0.066, -0.037), out, 0.052, 0.014, 20), PALETTE.steel);
   parts.add('hard', stud(at(0, 0.066, -0.024), out, 0.045, 0.045, 12), PALETTE.accent);
   gland(parts, at(0, 0.064, 0.02), out, CABLE * 0.9);
   contactShade(

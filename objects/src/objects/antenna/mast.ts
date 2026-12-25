@@ -185,7 +185,7 @@ export function addHeel(parts: PartBin, form: AntennaForm): void {
       point.z + Math.sin(angle) * 0.026,
     );
   });
-  parts.add('fittings', rope(ring, 0.0036, 7), PALETTE.accent);
+  parts.add('fittings', rope(ring, 0.0036, 4), PALETTE.accent);
   // The shoe rounds off the end, so that the mast can swing down.
   parts.add(
     'foot',
@@ -293,7 +293,7 @@ export function addHoist(parts: PartBin, form: AntennaForm): void {
         drumAt.clone().addScaledVector(drum.front, -0.056),
       ],
       0.0085,
-      8,
+      6,
     ),
     PALETTE.webbing,
   );
@@ -306,7 +306,7 @@ export function addHoist(parts: PartBin, form: AntennaForm): void {
     const eye = form.line(edge, side * form.halfWidth(edge) * 0.66, 0).point;
     parts.add(
       'canvas',
-      rope([eye, eye.clone().lerp(knot, 0.5), knot.clone().setX(side * 0.022)], 0.0085, 8),
+      rope([eye, eye.clone().lerp(knot, 0.5), knot.clone().setX(side * 0.022)], 0.0085, 6),
       PALETTE.webbing,
     );
     parts.add(
@@ -379,7 +379,7 @@ export function addRiser(parts: PartBin, form: AntennaForm, endAt: Vector3): voi
           endAt.clone().add(new Vector3(0, 0, -0.07)),
           endAt,
         ],
-        4,
+        3,
       ),
       0.0145,
       7,
@@ -394,7 +394,7 @@ export function addRiser(parts: PartBin, form: AntennaForm, endAt: Vector3): voi
         spot(share).addScaledVector(along, -0.014),
         spot(share).addScaledVector(along, 0.014),
         0.021,
-        12,
+        9,
       ),
       PALETTE.steel,
     );

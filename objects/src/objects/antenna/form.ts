@@ -12,18 +12,18 @@ export const TURN = -25 * RADIAN;
 
 export const SAIL_COUNT = 4;
 /** Half of the width across the tubes, at the crate and at the head. One long sail, cut in four. */
-const HALF_WIDTH = { low: 1.2, high: 0.56 };
+const HALF_WIDTH = { low: 1.2, high: 0.52 };
 /**
  * The sails grow toward the crate in both directions, so that the chain reads as one sail that opens
- * out. Each is this share of the average length; the longest still fits on the lid.
+ * out: each is this much longer than the one above it. The longest still fits on the lid.
  */
-const LENGTH_SHARES = [1.07, 1.03, 0.98, 0.92] as const;
+const GROWTH = 1.13;
 /** Between two frames, where the hinges sit. */
 export const JOINT_GAP = 0.07;
 /** The tube a frame is bent from, and the bend in its corners. */
 export const TUBE = { radius: 0.025, bend: 0.17 };
 
-export const CRATE = { width: 2.5, height: 0.96, depth: 1.72, radius: 0.22, lift: 0.13 };
+export const CRATE = { width: 2.5, height: 0.96, depth: 1.86, radius: 0.22, lift: 0.13 };
 /** The shallow tray on the lid that the sails traveled in. `rise` is the height of its rim. */
 export const TRAY = { width: 2.02, rise: 0.075, rim: 0.05, front: 0.055, floor: 0.012 };
 /** Height of the lowest hinge above the lid. */
@@ -93,13 +93,15 @@ export class AntennaForm {
       this.hinge.z + CRATE.depth / 2 - 0.05,
     );
     const first = 0.1;
-    const bridle = 0.42;
-    const average = (this.arcLength - first - bridle - JOINT_GAP * (SAIL_COUNT - 1)) / SAIL_COUNT;
+    const bridle = 0.6;
+    const cloth = this.arcLength - first - bridle - JOINT_GAP * (SAIL_COUNT - 1);
+    const shares = Array.from({ length: SAIL_COUNT }, (_, i) => GROWTH ** -i);
+    const longest = cloth / shares.reduce((sum, share) => sum + share, 0);
     const all: Sail[] = [];
     let start = first;
-    for (const [index, share] of LENGTH_SHARES.entries()) {
+    for (const [index, share] of shares.entries()) {
       const from = start;
-      const length = average * share;
+      const length = longest * share;
       all.push({
         index,
         start: from,

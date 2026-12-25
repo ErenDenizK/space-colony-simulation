@@ -64,7 +64,7 @@ function addGuide(bench: Bench, y: number, wear: number): void {
         ],
         new Vector3(x, y + side * 0.029, z),
         new Vector3(0, side, 0),
-        28,
+        20,
       ),
       shade(PALETTE.steel, 0.72),
     );
@@ -93,7 +93,7 @@ function addDog(bench: Bench, y: number, turn: number): void {
       ],
       new Vector3(x, y, z),
       Y,
-      28,
+      20,
     ),
     PALETTE.steel,
   );
@@ -175,7 +175,7 @@ function addLever(bench: Bench, at: Vector3, turn: number, out: 1 | -1): void {
         ],
         new Vector3(0, 0, 0.0135),
         Z,
-        28,
+        20,
       ),
     ),
     shade(PALETTE.steel, 0.7),
@@ -189,7 +189,7 @@ function addLever(bench: Bench, at: Vector3, turn: number, out: 1 | -1): void {
   bench.add(
     'fittings',
     place(
-      rope(along(0.028, 0.16, 10), (u) => 0.0118 + 0.0085 * (1 - smoothstep(0, 0.42, u)) ** 2, 20),
+      rope(along(0.028, 0.16, 10), (u) => 0.0118 + 0.0085 * (1 - smoothstep(0, 0.42, u)) ** 2, 14),
     ),
     PALETTE.steel,
   );
@@ -209,7 +209,7 @@ function addLever(bench: Bench, at: Vector3, turn: number, out: 1 | -1): void {
           ],
           new Vector3(-from, 0, 0),
           X.clone().negate(),
-          28,
+          20,
         ),
       ),
       polished,
@@ -226,7 +226,7 @@ function addLever(bench: Bench, at: Vector3, turn: number, out: 1 | -1): void {
             u > 0.12 && u < 0.88 ? 0.0011 * (0.5 - 0.5 * Math.cos(u * Math.PI * 16)) : 0;
           return 0.0195 + 0.0028 * Math.sin(u * Math.PI) - groove;
         },
-        20,
+        14,
       ),
     ),
     shade(PALETTE.rubber, 1.25),
@@ -261,7 +261,7 @@ export function addLatch({ frame, leaf, open, wear }: LatchOptions): void {
       ],
       new Vector3(x, 0, z),
       Y,
-      28,
+      20,
     ),
     PALETTE.steel,
   );
@@ -286,7 +286,7 @@ export function addLatch({ frame, leaf, open, wear }: LatchOptions): void {
         ],
         new Vector3(x, leverAt + end * 0.0575, z),
         new Vector3(0, end, 0),
-        28,
+        20,
       ),
       shade(PALETTE.steel, 0.72),
     );
@@ -315,7 +315,7 @@ export function addLatch({ frame, leaf, open, wear }: LatchOptions): void {
       ],
       new Vector3(x, leverAt, 0.103),
       Z,
-      28,
+      20,
     ),
     shade(PALETTE.steel, 0.85),
   );
@@ -334,7 +334,7 @@ export function addLatch({ frame, leaf, open, wear }: LatchOptions): void {
       ],
       new Vector3(x - 0.045, leverAt, -0.112),
       Z.clone().negate(),
-      28,
+      20,
     ),
     PALETTE.steel,
   );

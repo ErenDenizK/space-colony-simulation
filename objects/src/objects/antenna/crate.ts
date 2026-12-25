@@ -182,7 +182,7 @@ function addSocket(parts: PartBin, form: AntennaForm): void {
       hexagon(spot(0.026).add(new Vector3(0, y * 0.077, z * 0.077)), X, 0.0095, 0.008),
       PALETTE.steel,
     );
-  parts.add('fittings', stud(spot(0.026), X, 0.066, 0.02, 30), PALETTE.steel);
+  parts.add('fittings', stud(spot(0.026), X, 0.066, 0.02, 24), PALETTE.steel);
   // The ring that a gloved hand turns to free the plug.
   parts.add('hard', stud(spot(0.044), X, 0.058, 0.05, 12), PALETTE.accent);
   parts.add('hard', rod(spot(0.09), spot(0.15), 0.036, 22), PALETTE.rubber);
@@ -204,7 +204,7 @@ function rollOf(form: AntennaForm): { y: number; z: number; radius: number; half
 
 /** Wound by hand and lying on its side, it sags a little. */
 const OVAL = { y: 0.93, z: 1.07 };
-const TURNS = 4.6;
+const TURNS = 4.25;
 /** Places around one turn. */
 const AROUND = 28;
 
@@ -218,9 +218,7 @@ function wound(form: AntennaForm, x: number, angle: number): Vector3 {
   const press = 1 - 0.17 * Math.exp(-((near / 0.075) ** 2));
   const full = 1 + 0.012 * Math.sin(x * 9 + 1.3 + angle) * smoothstep(0.08, 0.3, near);
   const share = angle / (TURNS * Math.PI * 2);
-  // No hand winds evenly: some turns lie close, others leave a finger of air.
-  const loose = 0.0045 * Math.sin(angle * 1.7 + 0.6) * smoothstep(0, 2, angle);
-  const r = (radius * (1 - 0.88 * share) + loose) * press * full;
+  const r = radius * (1 - 0.88 * share) * press * full;
   const lift = lidOf(form) + TRAY.floor + 0.004;
   return new Vector3(
     x,
@@ -329,48 +327,35 @@ function addSpare(parts: PartBin, form: AntennaForm): void {
   for (const side of [-1, 1]) {
     // As many places as the skin has around one turn, so that its bound edge lies on it.
     const steps = Math.round(TURNS * AROUND);
-    // Its turns step in and out, because nobody rolls a sail true.
-    const turn = (i: number, inward: number): Vector3 => {
-      const angle = (i / AROUND) * Math.PI * 2;
-      const step =
-        smoothstep(6.4, 9, angle) *
-        (0.013 * Math.sin(angle * 0.41 + side) + 0.008 * Math.sin(angle * 0.93 + 2));
-      const place = wound(form, side * half, angle);
-      // The inner side of a layer lies a finger's width in, clear of the skin around it.
-      if (inward > 0) {
-        const { y, z } = rollOf(form);
-        place.lerp(new Vector3(place.x, y, z), 0.05);
-      }
-      return place.setX(side * (half + step - inward));
-    };
-    const line = Array.from({ length: steps + 1 }, (_, i) => turn(i, 0));
-    parts.add('canvas', rope(line, 0.0075, 4), PALETTE.rope);
+    const edgeAt = (angle: number): Vector3 => wound(form, side * half, angle);
     parts.add(
       'canvas',
-      gridSurface([line, Array.from({ length: steps + 1 }, (_, i) => turn(i, 0.05))], {
-        flip: side > 0,
-      }),
-      shade(PALETTE.canvas, 0.62),
+      rope(
+        Array.from({ length: steps + 1 }, (_, i) => edgeAt((i / AROUND) * Math.PI * 2)),
+        // Thick enough that only a fine line of shade is left between two turns.
+        0.0112,
+        5,
+      ),
+      shade(PALETTE.canvas, 0.94),
     );
+    // The turns lie on a shaded ground, close behind their edges, so that no gap looks into the dark.
     const { y, z } = rollOf(form);
-    const dark = Array.from({ length: 28 }, (_, i) =>
-      wound(form, side * half, (i / 28) * Math.PI * 2 + 0.2)
-        .lerp(new Vector3(side * half, y, z), 0.1)
-        .setX(side * (half - 0.045)),
+    const middle = new Vector3(side * (half - 0.006), y, z);
+    const ground = Array.from({ length: AROUND }, (_, i) =>
+      edgeAt((i / AROUND) * Math.PI * 2)
+        .setX(middle.x)
+        .lerp(middle, 0.02),
     );
     parts.add(
       'canvas',
-      gridSurface([dark, dark.map(() => new Vector3(side * (half - 0.045), y, z))], {
-        closed: true,
-        flip: side > 0,
-      }),
-      shade(PALETTE.webbing, 0.16),
+      gridSurface([ground, ground.map(() => middle)], { closed: true, flip: side > 0 }),
+      shade(PALETTE.webbing, 0.7),
     );
     // The bound side of the part that lies flat.
     const edge = Array.from({ length: 15 }, (_, i) =>
       unrolled(form, side * (half - 0.004), i / 14, 0.001),
     );
-    parts.add('canvas', rope(edge, 0.0065, 6), PALETTE.rope);
+    parts.add('canvas', rope(edge, 0.0065, 4), PALETTE.rope);
   }
   // Its end is a sand-colored hem, with the eyelets of a sail that waits for its frame.
   const up = new Vector3(0, 1, 0);

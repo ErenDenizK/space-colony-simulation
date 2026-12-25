@@ -53,14 +53,14 @@ const touch = (tube: TubeSpot, from: Vector3, radius: number): number =>
 /** A frame bent from one tube, with the corners of the crate it traveled on. */
 function addFrame(parts: PartBin, sail: Sail, cloth: Cloth, detail: number): void {
   const axis = frameAxis(sail).map((p) => sail.at(p.x, p.y));
-  parts.add('hard', rope(axis, TUBE.radius, detail < 1 ? 8 : 13, true), PALETTE.shellDark);
+  parts.add('hard', rope(axis, TUBE.radius, detail < 1 ? 7 : 10, true), PALETTE.shellDark);
   for (const v of BATTENS) {
     const [left, right] = [3, 1].map((edge) => cloth.tubeBeside(edge, edge === 1 ? v : -v).center);
-    const inside = Array.from({ length: 11 }, (_, i) => {
-      const u = (i / 10) * 1.9 - 0.95;
+    const inside = Array.from({ length: 7 }, (_, i) => {
+      const u = (i / 6) * 1.9 - 0.95;
       return cloth.at(u, v, -0.022).point;
     });
-    parts.add('hard', rope([left!, ...inside, right!], 0.011, detail < 1 ? 5 : 8), PALETTE.fitting);
+    parts.add('hard', rope([left!, ...inside, right!], 0.011, detail < 1 ? 4 : 6), PALETTE.fitting);
   }
 }
 
@@ -175,7 +175,8 @@ function addLacing(parts: PartBin, cords: CordBin, cloth: Cloth, detail: number)
     };
     const thumb = (CORD * 2.1) / cloth.edgeHalf(edge);
     const [start, end] = [holes[0]!, holes.at(-1)!];
-    const ends = Math.round(11 * detail);
+    const turns = detail < 1 ? 4 : 6;
+    const ends = Math.round(9 * detail);
     wrap(start - pitch * 0.4 - thumb, thumb, Math.PI * 1.35, -Math.PI * 0.62, ends);
     for (const t of holes) {
       const hole = cloth.fromEdge(edge, t, HOLE_INSET);
@@ -192,19 +193,19 @@ function addLacing(parts: PartBin, cords: CordBin, cloth: Cloth, detail: number)
         vanish.push(i < 2 ? 1 : 0.25);
       }
       const from = touch(cloth.tubeBeside(edge, t), hole.point, radius);
-      wrap(t, pitch * 0.42, from, -from, Math.round(7 * detail));
+      wrap(t, pitch * 0.42, from, -from, turns);
       // Where the strand first meets the tube it is still seen.
-      vanish[vanish.length - Math.round(7 * detail) - 1] = 0.25;
-      addEyelet(parts, hole, 0.0078, Math.round(11 * detail));
+      vanish[vanish.length - turns - 1] = 0.25;
+      addEyelet(parts, hole, 0.0078, Math.round(9 * detail));
     }
     wrap(end + pitch * 0.42, thumb, -Math.PI * 0.62, -Math.PI * 2.6, ends);
-    cords.add(path, CORD, detail < 1 ? 4 : 5, shade(PALETTE.rope, 0.95), vanish);
+    cords.add(path, CORD, detail < 1 ? 3 : 4, shade(PALETTE.rope, 0.95), vanish);
   }
 }
 
 /** The corners carry the pull: a sewn patch, an eyelet, and webbing around the bend of the tube. */
 function addCorners(parts: PartBin, sail: Sail, cloth: Cloth, detail: number): void {
-  const [bow, wrap] = detail < 1 ? [6, 5] : [10, 9];
+  const [bow, wrap] = detail < 1 ? [5, 5] : [8, 7];
   for (const end of [-1, 1])
     for (const side of [-1, 1]) {
       const patch = (reach: number, share: number, above: number): Spot => {
@@ -268,7 +269,13 @@ function addCorners(parts: PartBin, sail: Sail, cloth: Cloth, detail: number): v
       for (const a of [0.027, 0.051])
         parts.add(
           'fittings',
-          stud(cloth.fromCorner(side, end, a, a, 0.0142).point, inside.normal, 0.0085, 0.004, 12),
+          stud(
+            cloth.fromCorner(side, end, a, a, 0.0142).point,
+            inside.normal,
+            0.0085,
+            0.004,
+            detail < 1 ? 6 : 9,
+          ),
           PALETTE.steel,
         );
     }
@@ -280,7 +287,7 @@ const saddle = (at: Vector3, length: number) =>
     at.clone().addScaledVector(X, -length / 2),
     at.clone().addScaledVector(X, length / 2),
     TUBE.radius + 0.006,
-    20,
+    14,
   );
 
 /** Hinges, and beside them the cable that bridges the joint in a loose bow. */
@@ -322,15 +329,15 @@ function addJoint(parts: PartBin, form: AntennaForm, sail: Sail): void {
     for (const arc of [end - TUBE.radius, end + JOINT_GAP + TUBE.radius])
       parts.add('hard', saddle(form.line(arc, x).point, 0.13), PALETTE.fitting);
   }
-  const bow = Array.from({ length: 17 }, (_, i) => {
-    const t = i / 16;
+  const bow = Array.from({ length: 13 }, (_, i) => {
+    const t = i / 12;
     return form.line(
       end + lerp(-0.2, JOINT_GAP + 0.2, t),
       half * 0.8,
       -0.02 - 0.13 * Math.sin(Math.PI * t),
     ).point;
   });
-  parts.add('hard', rope(bow, 0.011, 10), PALETTE.rubber);
+  parts.add('hard', rope(bow, 0.011, 6), PALETTE.rubber);
 }
 
 /** One tear in the border, sewn shut with cloth from a ballast bag. */
@@ -453,8 +460,8 @@ export function cellGeometry(form: AntennaForm, spare: CellField | null): Buffer
     const columns = Math.round(width / 0.2);
     const rows = Math.round(length / 0.165);
     const across = Array.from(
-      { length: 15 },
-      (_, i) => Math.sin(((i / 14) * 2 - 1) * 1.25) / Math.sin(1.25),
+      { length: 11 },
+      (_, i) => Math.sin(((i / 10) * 2 - 1) * 1.25) / Math.sin(1.25),
     );
     const along: number[] = [];
     const bend = [0.015, 0.05, 0.13, 0.25, 0.42, 0.68, 1].map(
@@ -487,7 +494,9 @@ export function cellGeometry(form: AntennaForm, spare: CellField | null): Buffer
           .cross(at(u, t + e, 0).sub(at(u, t - e, 0)))
           .normalize();
         calm.push(normal.x, normal.y, normal.z);
-        colors.push(0.0022, 0.0072, 0.0235);
+        // Deep blue that opens a little toward the upper edge and the middle, as film does that swells.
+        const light = 0.72 + 0.62 * smoothstep(0, 1, row / rows) + 0.16 * (1 - s * s);
+        colors.push(0.0014 * light, 0.0074 * light, 0.0255 * light);
         cells.push(((s * left + 1) / 2) * columns, row + index * 16);
       }
     }

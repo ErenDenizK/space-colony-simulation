@@ -9,9 +9,10 @@ import {
   steps,
 } from '../../kit/hard-parts';
 import { blend, PALETTE } from '../../kit/palette';
-import { lerp, place, rod, softBox } from '../../kit/shapes';
+import { gridSurface, lerp, place, rod, softBox } from '../../kit/shapes';
 import { type AirlockForm, CRATE, DOOR, FLAP_LENGTH, HOOPS, LID_TILT, WALL } from './form';
 import type { Bar } from './recess-light';
+import { film } from './shade';
 import type { Airlock } from './traits';
 
 /** The crate, open at the front like a trunk, with the pressure wall deep inside it. */
@@ -165,6 +166,18 @@ export function addFlaps({ parts, form, traits }: Airlock): void {
     sideRim: 0.13,
     ...(traits.wear > 0.2 && { wornAt: DOOR.x }),
   });
+  // Little light gets between the boards: films right below their edges make the gaps dark lines.
+  // They follow the pitch of the deck in the kit.
+  const [half, first, boards] = [CRATE.width / 2 - 0.17, z0 + 0.1, 6];
+  const pitch = (FLAP_LENGTH - 0.2 - 0.016) / boards;
+  const dark = (x0: number, x1: number, near: number, far: number): void => {
+    const row = (z: number): Vector3[] => [x0, x1].map((x) => new Vector3(x, form.deck - 0.007, z));
+    parts.add('contact', gridSurface([row(near), row(far)], { flip: true }), film(0.92));
+  };
+  for (let i = 0; i <= boards; i += 1)
+    dark(-half, half, first + i * pitch - 0.003, first + i * pitch + 0.019);
+  for (const side of [-1, 1])
+    dark(side * half - 0.004, side * half + 0.004, first, first + FLAP_LENGTH - 0.2);
   if (form.isBuried) return;
   // The crate is the heavy part, so it stands on feet of its own, right under its front frame.
   for (const side of [-1, 1])

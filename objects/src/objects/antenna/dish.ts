@@ -151,19 +151,19 @@ function addRibs(parts: PartBin): void {
       .normalize();
     parts.add(
       'fittings',
-      rod(tip, tip.clone().addScaledVector(on, 0.034), 0.0155, 9),
+      rod(tip, tip.clone().addScaledVector(on, 0.034), 0.0155, 8),
       PALETTE.steel,
     );
     parts.add(
       'fittings',
-      stud(tip.clone().addScaledVector(on, 0.034), on, 0.0155, 0.007, 9),
+      stud(tip.clone().addScaledVector(on, 0.034), on, 0.0155, 0.007, 8),
       PALETTE.steel,
     );
 
     // Stretchers push the ribs open from the runner, exactly as in an umbrella.
     const joint = place(STRETCH_AT, 0.062);
     const from = polar(angle, RUNNER.radius, RUNNER.z);
-    parts.add('fittings', rod(from, joint, 0.0095, 6), PALETTE.steel);
+    parts.add('fittings', rod(from, joint, 0.0095, 5), PALETTE.steel);
     parts.add('hard', softClip(joint, side), PALETTE.fitting);
     parts.add(
       'fittings',
@@ -171,7 +171,7 @@ function addRibs(parts: PartBin): void {
         joint.clone().addScaledVector(side, -0.026),
         joint.clone().addScaledVector(side, 0.026),
         0.007,
-        8,
+        5,
       ),
       PALETTE.steel,
     );
@@ -179,7 +179,7 @@ function addRibs(parts: PartBin): void {
 }
 
 const softClip = (at: Vector3, side: Vector3) =>
-  rod(at.clone().addScaledVector(side, -0.02), at.clone().addScaledVector(side, 0.02), 0.019, 9);
+  rod(at.clone().addScaledVector(side, -0.02), at.clone().addScaledVector(side, 0.02), 0.019, 8);
 
 function addHub(parts: PartBin): void {
   // The shaft on which the runner slides.

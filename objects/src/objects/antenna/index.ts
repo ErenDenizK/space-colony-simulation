@@ -15,6 +15,8 @@ import { addSails, cellGeometry } from './sails';
 
 const RADIAN = Math.PI / 180;
 const WARM = new Color(1, 0.66, 0.36);
+/** What reaches the ground outside is paler: on red soil the full color would glow like a coal. */
+const SPILL = new Color(1, 0.79, 0.6);
 
 export const definition: ObjectDefinition = {
   id: 'antenna',
@@ -122,7 +124,7 @@ export const definition: ObjectDefinition = {
     });
     const cells = new Mesh(
       cellGeometry(form, spareCells(form)),
-      createCellMaterial(surfaces, dusty(0.02)),
+      createCellMaterial(surfaces, dusty(0.006), nightness),
     );
     cells.receiveShadow = true;
     line.add(
@@ -159,18 +161,18 @@ export const definition: ObjectDefinition = {
     const up = new Vector3(0, 1, 0);
     const lamps: Lamp[] = [
       {
-        // Close to the wall and wide, so that its light begins at the foot of the crate.
+        // High, clear of the wall, and turned away from it, so that its light spreads without an edge.
         position: window
           .clone()
-          .add(new Vector3(0.24, 0.06, 0))
+          .add(new Vector3(0.55, 0.74, 0))
           .applyAxisAngle(up, TURN),
         target: window
           .clone()
-          .add(new Vector3(0.5, -0.6, 0))
+          .add(new Vector3(0.9, -0.6, 0))
           .applyAxisAngle(up, TURN),
-        halfAngle: 1.18,
-        color: WARM,
-        intensity: 0.11 * lit * nightness,
+        halfAngle: 1.19,
+        color: SPILL,
+        intensity: 0.125 * lit * nightness,
         sizeMeters: 0.12,
       },
       {

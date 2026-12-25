@@ -102,7 +102,7 @@ export function screwHead(
     ],
     at,
     axis,
-    14,
+    10,
   );
   const hole = lathe(
     [

@@ -164,7 +164,7 @@ export const definition: ObjectDefinition = {
         lamps.push({
           position: new Vector3(side * 1.36, form.top - 0.6, CRATE.back - JOINT / 2),
           target: new Vector3(side * 2, form.isBuried ? 0.7 : 0, CRATE.back - 0.15),
-          halfAngle: 1.05,
+          halfAngle: 0.8,
           color: new Color(1, 0.66, 0.34),
           intensity: 0.4,
           sizeMeters: 0.3,

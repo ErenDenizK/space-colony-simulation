@@ -303,7 +303,7 @@ function addLooseLayer(airlock: Airlock, edge: Vector3, heightAt: HeightAt): voi
     PALETTE.linen,
   );
   // The first two are seen from closest.
-  steps.forEach((step, i) => addPrint(airlock, step, heightAt, i < 2 ? 1 : 0.62));
+  steps.forEach((step, i) => addPrint(airlock, step, heightAt, i < 2 ? 0.8 : 0.45));
 }
 
 /** A soft scratch in the ground: a dark film, clear at its edges and ends. */

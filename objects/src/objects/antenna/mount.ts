@@ -104,7 +104,7 @@ export function addHeadCable(parts: PartBin): void {
     end.clone().add(new Vector3(0.09, 0, 0)),
     end,
   ];
-  parts.add('hard', rope(smooth(path, 7), 0.0145, 10), PALETTE.rubber);
+  parts.add('hard', rope(smooth(path, 6), 0.0145, 7), PALETTE.rubber);
 }
 
 /** Where the pinion of the tilt drive bites into the quadrant, below the tilting axis. */

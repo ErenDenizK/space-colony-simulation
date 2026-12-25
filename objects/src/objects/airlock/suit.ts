@@ -57,7 +57,12 @@ export function addSuit(
   const put = (rows: Vector3[][], paint: Paint): void => {
     parts.add(CHAMBER, orientOutward(gridSurface(rows, { closed: true })), paint);
   };
-  const hull = (rings: readonly Ring[], paint: Paint, power = 0.86, sides = 24): void =>
+  const hull = (
+    rings: readonly Ring[],
+    paint: Paint,
+    power = 0.86,
+    sides = isWhole ? 24 : 16,
+  ): void =>
     put(
       rings.map(([y, rx, rz, z = 0]) =>
         ringOf(sides, (a) =>
@@ -98,10 +103,10 @@ export function addSuit(
   );
   // The soft lower body has sunk into itself, in folds, because nothing fills it.
   const soft: Ring[] = [];
-  const folds = 20;
+  const folds = isWhole ? 20 : 14;
   for (let i = 0; i <= folds; i += 1) {
     const u = i / folds;
-    const fold = 0.0115 * Math.sin(u * 21) * (1 - smoothstep(0.55, 0.9, u));
+    const fold = 0.0115 * Math.sin(u * (isWhole ? 21 : 14)) * (1 - smoothstep(0.55, 0.9, u));
     const wide = lerp(0.176, 0.168, u) * (1 - 0.32 * smoothstep(0.8, 1, u));
     const deep = lerp(0.124, 0.092, smoothstep(0, 0.6, u)) * (1 - 0.45 * smoothstep(0.8, 1, u));
     soft.push([lerp(0.962, 0.665, u), wide + fold, deep + fold, 0.012 * u]);
@@ -128,7 +133,7 @@ export function addSuit(
       const near = Math.exp(-(((u - joint) / 0.13) ** 2));
       const fold = 0.0085 * Math.sin((u - joint) * 78) * near + 0.003 * Math.sin(u * 31);
       const r = width(u) + fold;
-      return ringOf(14, (a) =>
+      return ringOf(isWhole ? 14 : 10, (a) =>
         center
           .clone()
           .addScaledVector(across, Math.cos(a) * r)
@@ -156,7 +161,7 @@ export function addSuit(
         ],
         center,
         axis,
-        22,
+        isWhole ? 22 : 14,
       ),
       paint,
     );
@@ -221,7 +226,7 @@ export function addSuit(
   // Neck: a dark ring that locks, with a bright one that turns in it.
   ring(at(0, NECK + 0.002, 0), UP, 0.128, DARK, 0.03);
   ring(at(0, NECK + 0.032, 0), UP, 0.12, PALETTE.steel, 0.014);
-  addHelmet(parts, (x, y, z) => at(x, y + HEAD, z + 0.012));
+  addHelmet(parts, (x, y, z) => at(x, y + HEAD, z + 0.012), isWhole ? 32 : 22);
   addChest(parts, at, way);
   // The pack stays on the suit. Its frame rests against the wall and keeps the whole upright.
   const pack = slab(0.31, 0.5, 0.06, 0.12, 0.018, 8);
@@ -379,8 +384,7 @@ function addChest(parts: PartBin, at: Local, way: Local): void {
  * The hood stands open and empty: one looks through the frame of the visor on the pale lining
  * behind it, dark toward its edges.
  */
-function addHelmet(parts: PartBin, at: Local): void {
-  const around = 32;
+function addHelmet(parts: PartBin, at: Local, around: number): void {
   const size = [0.15, 0.16, 0.157] as const;
   const tilt = -0.07;
   const rim = (angle: number): { yaw: number; pitch: number } => {
