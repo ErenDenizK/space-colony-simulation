@@ -139,10 +139,15 @@ function spreadEvenly(raw: Float32Array): Uint8Array<ArrayBuffer> {
   return data;
 }
 
+/** Distances from a town, in radians, at which clouds may hide its coast. The last is 12 degrees. */
+const COAST_RINGS = [0.045, 0.09, 0.13, 0.17, 0.21];
+/** Share of that coast that clouds may cover and still leave its shape to be seen. */
+const COAST_VEIL = 0.4;
+
 /**
  * Picks the moment of the weather in which the settlement can be seen from
  * space, if this sky has gaps at all. Where the star never moves, its light
- * should find a gap too.
+ * should find a gap too. By a sea, the coast around the town should be seen as well.
  */
 function chooseTurn(data: Uint8Array, look: Look, frame: SiteFrame, locked: boolean): number {
   const edge = (1 - look.cloud.coverage) * 255;
@@ -156,11 +161,13 @@ function chooseTurn(data: Uint8Array, look: Look, frame: SiteFrame, locked: bool
   // The star of a locked planet stands over its pole. This is where its rays cross the clouds.
   const climb = (0.5 * (look.cloud.base + look.cloud.top)) / Math.max(frame.up[1], 0.12);
   const sunward = climb / look.radius;
-  const moments: { turn: number; near: number; around: number }[] = [];
+  const moments: { turn: number; near: number; around: number; hidden: number }[] = [];
+  const byCoast = look.sea.kind !== 'none';
   for (let i = 0; i < 90; i += 1) {
     const turn = (i / 90) * Math.PI * 2;
     let near = 0;
     let around = 0;
+    let veiled = 0;
     for (let k = 0; k < 16; k += 1) {
       const angle = (k / 16) * Math.PI * 2;
       const c = Math.cos(angle);
@@ -169,6 +176,9 @@ function chooseTurn(data: Uint8Array, look: Look, frame: SiteFrame, locked: bool
       for (const r of [0, 0.045, 0.09]) {
         near += Math.max(0, read(latitude + s * r, longitude + turn + c * r * widen) - edge + 12);
       }
+      if (byCoast)
+        for (const r of COAST_RINGS)
+          if (read(latitude + s * r, longitude + turn + c * r * widen) > edge) veiled += r;
       around += Math.min(
         40,
         Math.max(0, read(latitude + s * 0.3, longitude + turn + c * 0.3 * widen) - edge),
@@ -182,11 +192,14 @@ function chooseTurn(data: Uint8Array, look: Look, frame: SiteFrame, locked: bool
         }
       }
     }
-    moments.push({ turn, near, around });
+    const share = veiled / (16 * COAST_RINGS.reduce((sum, r) => sum + r, 0));
+    moments.push({ turn, near, around, hidden: Math.max(0, share - COAST_VEIL) });
   }
   // Of all the moments that are clear enough, the one with the most weather around the gap.
   const clear = Math.min(...moments.map(({ near }) => near)) + 420;
-  return moments
-    .filter(({ near }) => near <= clear)
+  const open = moments.filter(({ near }) => near <= clear);
+  const least = Math.min(...open.map(({ hidden }) => hidden));
+  return open
+    .filter(({ hidden }) => hidden <= least)
     .reduce((best, moment) => (moment.around > best.around ? moment : best)).turn;
 }

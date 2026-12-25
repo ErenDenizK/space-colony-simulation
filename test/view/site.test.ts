@@ -5,6 +5,7 @@ import { generatePlanet } from '../../src/core/planet/generate.ts';
 import { derivePlanet } from '../../src/core/planet/physics.ts';
 import type { Planet } from '../../src/core/planet/parameters.ts';
 import { PRESETS, findPreset } from '../../src/core/planet/presets.ts';
+import { buildCloudMap } from '../../src/view/clouds.ts';
 import { climateAt, createLook } from '../../src/view/look.ts';
 import { chooseSite, coastShape, type Site } from '../../src/view/site.ts';
 import { giantBearing } from '../../src/view/sky.ts';
@@ -51,6 +52,32 @@ describe('the site of a town', () => {
     // A world without water has no coast.
     const { terrain, site } = founded(findPreset('mars'));
     expect(coastShape(terrain, site.up)).toBe(0);
+  });
+
+  it('shows its coast from space, where the sky has a gap that is wide enough', () => {
+    for (const id of ['trappist-1e', 'maren']) {
+      const planet = findPreset(id);
+      const { terrain, site } = founded(planet);
+      const { look } = terrain;
+      const frame = frameAt(site.up, look.radius);
+      const { data, width, height, turn } = buildCloudMap(look, planet.parameters, frame)!;
+      const isVeiled = (degrees: number, angle: number): boolean => {
+        const r = Math.tan((degrees * Math.PI) / 180) * look.radius;
+        const d = directionFromSite(frame, Math.sin(angle) * r, 0, Math.cos(angle) * r);
+        const row = Math.floor((Math.asin(d[1]) / Math.PI + 0.5) * height);
+        const round = (Math.atan2(d[2], d[0]) + turn) / (Math.PI * 2) + 0.5;
+        const column = Math.floor((round - Math.floor(round)) * width);
+        return data[row * width + column]! > (1 - look.cloud.coverage) * 255;
+      };
+      let veiled = 0;
+      let all = 0;
+      for (const degrees of [3, 6, 9, 12])
+        for (let i = 0; i < 40; i += 1) {
+          all += degrees;
+          if (isVeiled(degrees, (i / 40) * Math.PI * 2)) veiled += degrees;
+        }
+      expect(veiled / all, id).toBeLessThan(0.45);
+    }
   });
 
   it('has a bed of sand before it, over which waves can arrive', () => {
