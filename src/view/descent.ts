@@ -51,6 +51,8 @@ export interface Ring {
   steep: number;
   angle: number;
   share: number;
+  /** How much of the turn toward the star it takes. Below a star overhead, all sides are alike. */
+  turn: number;
 }
 
 /** Where the eye begins if a giant is to stand over the edge of the world. */
@@ -272,11 +274,14 @@ export function beforeStar(star: Vector3, stand: DescentPath['stand'], window: V
   const angle = Math.atan2(star.x, star.z);
   const after = Math.atan2(stand.eye.x - window.x, stand.eye.z - window.z);
   const share = smoothstep(0.22, 0.42, up) * (1 - smoothstep(1.6, 2.4, Math.abs(turn(angle, after))));
-  // A little lower than the light, so that the town does not hide all of its shadow.
-  return share > 0 ? { steep: Math.min(up, STEEPEST) - BESIDE_SHADOW, angle, share } : null;
+  // Lower than the light, so that the town does not hide its own shadow.
+  if (share <= 0) return null;
+  const steep = Math.min(up, STEEPEST) - BESIDE_SHADOW;
+  return { steep, angle, share, turn: 1 - 0.8 * smoothstep(1.05, 1.4, up) };
 }
-const STEEPEST = 1.3;
-const BESIDE_SHADOW = 0.1;
+const STEEPEST = 1.15;
+/** From the town to the middle of its shadow, seen from where the ring is, in radians. */
+const BESIDE_SHADOW = 0.19;
 
 function overAt(over: Float32Array, e: number): number {
   const at = ((e - OVER_FROM) / (1 - OVER_FROM)) * OVER_STEPS;
@@ -359,11 +364,14 @@ function placeAt(path: DescentPath, e: number, aspect: number) {
       angle += path.bend.angle * aside;
     }
   }
-  if (path.ring) {
-    // The town and its shadow both fit into the ring at this distance, about 2 km.
-    const share = path.ring.share * smoothstep(0.14, 0.39, e) * (1 - smoothstep(0.42, 0.64, e));
-    steep += (path.ring.steep - steep) * share;
-    angle += turn(angle, path.ring.angle) * share;
+  let aligned = 0;
+  if (path.ring && stand) {
+    // The town and its shadow both fit into the ring at this distance, about 2 km. Whatever the star
+    // does, the way has to be back at the railing in time.
+    const back = 1 - smoothstep(0.42, Math.max(0.46, stand.e - 0.04), e);
+    aligned = path.ring.share * smoothstep(0.14, 0.39, e) * back;
+    steep += (path.ring.steep - steep) * aligned;
+    angle += turn(angle, path.ring.angle) * aligned * path.ring.turn;
   }
   const level = Math.cos(steep) * distance;
   const x = path.window.x + Math.sin(angle) * level;
@@ -381,6 +389,12 @@ function placeAt(path: DescentPath, e: number, aspect: number) {
     distance,
     start,
     near,
+    // From the town to its shadow as the eye sees them, in radians.
+    below: new Vector3(
+      Math.sin(steep) * Math.sin(angle),
+      -Math.cos(steep),
+      Math.sin(steep) * Math.cos(angle),
+    ).multiplyScalar(aligned * BESIDE_SHADOW),
   };
 }
 
@@ -400,7 +414,7 @@ export function restOn(path: DescentPath, aspect: number): number | null {
 /** The eye at one point of the way, from 0 in orbit to 1 at the glass. */
 export function descentPose(path: DescentPath, s: number, aspect: number): EyePose {
   const e = ease(s);
-  const { x, y, z, distance, start, near } = placeAt(path, e, aspect);
+  const { x, y, z, distance, start, near, below } = placeAt(path, e, aspect);
   const position = new Vector3(x, y, z);
   if (!path.floating && distance < 6000 && near < 1) {
     // Never fly through a hill. The place to stand is on one, so the last steps lead down to it.
@@ -430,6 +444,7 @@ export function descentPose(path: DescentPath, s: number, aspect: number): EyePo
   const target = path.window.clone();
   target.y -= 0.08 * smoothstep(0.8, 1, e);
   if (path.stand) target.lerp(path.stand.target, near);
+  target.addScaledVector(below, distance);
   const rising = rise ? 1 - smoothstep(0.02, 0.4, e) : 0;
   if (rise && rising > 0) {
     const look = target.clone().sub(position);

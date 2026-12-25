@@ -150,7 +150,7 @@ vec3 glory(float back) {
   vec3 at = acos(min(back, 1.0)) / uDroplet.rgb;
   vec3 ring = exp(-(at - 1.0) * (at - 1.0) / 0.05) + 0.35 * exp(-(at - 1.95) * (at - 1.95) / 0.06);
   // What the rings have more, the cloud around them has less.
-  vec3 less = 0.5 * (1.0 - smoothstep(1.5, 3.0, at));
+  vec3 less = 0.4 * (1.0 - smoothstep(1.5, 3.0, at));
   return 1.0 + uDroplet.w * (0.75 * exp(-at * at / 0.16) + ring - less);
 }
 
@@ -181,6 +181,8 @@ Cloud marchDeck(vec3 from, vec3 ray, float t0, float t1, float cosine) {
   float bent = 0.62 * lobe(0.42, cosine);
   const float LOST = 2.4 / (4.0 * PI);
   vec3 rings = glory(-cosine);
+  // Whoever looks along the light sees no shadows, because each lies behind what throws it.
+  float along = smoothstep(0.8, 0.985, -cosine);
   float shaded = -1.0;
   vec3 color = vec3(0.0);
   vec3 last = vec3(0.0);
@@ -225,7 +227,9 @@ Cloud marchDeck(vec3 from, vec3 ray, float t0, float t1, float cosine) {
       float depth = sine > -0.2 ? towardStar(s, foot, 2) * (1.0 - 0.8 * whole) : 40.0;
       float open = mix(smoothstep(-170.0, 190.0, high - top.y), 0.62, 0.75 * whole);
       vec3 star = uStarLight * starlightAt(high, sine) * shaded;
-      vec3 lit = star * (silver * exp(-depth) + bent * exp(-0.32 * depth) + LOST * rings * (0.4 + 0.72 * open) * exp(-0.115 * depth));
+      // A place on the deck gets more light the higher the star stands.
+      float flat_ = LOST * (0.85 + 0.6 * smoothstep(0.2, 0.9, sine));
+      vec3 lit = star * (silver * exp(-depth) + bent * exp(-0.32 * depth) + flat_ * rings * mix(0.4 + 0.72 * open, 1.0, 0.85 * along) * exp(-0.115 * depth));
       vec3 around = uStarLight * skyAt(high, sine) / PI * (0.26 + 0.75 * open) + uNight * (0.24 + 0.92 * open);
       // Lamps shine down on the clouds below the town.
       vec3 to = s - townAt;

@@ -256,7 +256,7 @@ describe('the way down to a floating town', () => {
       closest = Math.min(closest, target.clone().sub(position).angleTo(star.clone().negate()));
     }
     // The ring over droplets of acid is 13 degrees wide on each side.
-    expect(closest).toBeLessThan(0.16);
+    expect(closest).toBeLessThan(0.05);
   });
 
   it('leaves a low star alone, and one that stands before the railing', () => {
