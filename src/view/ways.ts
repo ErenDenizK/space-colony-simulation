@@ -12,6 +12,7 @@ import { clamp } from '../core/math.ts';
 import { WORKPLACES } from './errands.ts';
 import type { WornPath } from './paths.ts';
 import { objectModel } from './objects/catalog.ts';
+import { Plot } from './plot.ts';
 import type { Placement } from './settlement.ts';
 import { doorOf } from './settling.ts';
 
@@ -121,16 +122,24 @@ function planWays(placements: readonly Placement[], paths: readonly WornPath[]):
   };
   const homes = placements.flatMap((p, row) => (p.kind === 'house' ? [row] : []));
   const doors = placements.map((p) => doorOf(p));
-  /** Ground right before a door is free, whatever stands beside it. */
-  const start = (row: number): number => {
-    const door = doors[row]!;
-    return cellOf(door.x + 1.5 * Math.sin(door.heading), door.z + 1.5 * Math.cos(door.heading));
+  /** Where whoever goes straight on from a door has passed the walls beside it. */
+  const offs = placements.map((p, row) => {
+    const door = doors[row];
+    return door ? new Plot(p).leftFrom([door.x, door.z], door.heading) : null;
+  });
+  const start = (row: number): number => cellOf(...offs[row]!);
+  /** The straight piece from a door, or nothing where the door is beside the walls already. */
+  const straightFrom = (row: number | undefined): [number, number][] => {
+    const [door, off] = [doors[row ?? -1], offs[row ?? -1]];
+    return door && off && Math.hypot(off[0] - door.x, off[1] - door.z) > 0.01
+      ? [[door.x, door.z]]
+      : [];
   };
   const link = (home: number, other: number, used: number, from: Int32Array): void => {
-    const line: [number, number][] = [[doors[home]!.x, doors[home]!.z]];
+    const line: [number, number][] = [offs[home]!];
     for (let cell = start(home); cell >= 0 && line.length < 400; cell = from[cell]!)
       line.push(placeOf(cell));
-    line.push([doors[other]!.x, doors[other]!.z]);
+    line.push(offs[other]!);
     const points = smooth(line);
     ways.push({ ends: [home, other], points, used, half: 0.3 });
     tread(points);
@@ -171,7 +180,26 @@ function planWays(placements: readonly Placement[], paths: readonly WornPath[]):
       if (cell >= 0 && total[cell]! < Infinity) link(home, row, 0.3, from);
     }
   }
-  return join(ways);
+  // Ways only join each other where they have passed the walls, so nobody turns before that.
+  const straight = ways.map(({ ends, points }) => {
+    const [first] = straightFrom(ends[0]);
+    if (ends.length > 1) return { before: first ? [first] : [], after: straightFrom(ends[1]) };
+    const [[x, z]] = points as [[number, number]];
+    const isDoor = first && Math.hypot(first[0] - x, first[1] - z) < 0.01;
+    return { before: isDoor ? [first] : [], after: [] };
+  });
+  const joined = join(
+    ways.map((way, i) =>
+      way.ends.length === 1
+        ? { ...way, points: way.points.slice(straight[i]!.before.length) }
+        : way,
+    ),
+    homes.map((row) => new Plot(placements[row]!)),
+  );
+  return joined.map((way, i) => ({
+    ...way,
+    points: [...straight[i]!.before, ...way.points, ...straight[i]!.after],
+  }));
 }
 
 /** Two ways this close to each other, in meters, are one: whoever comes later takes the older one. */
@@ -184,9 +212,9 @@ const PIECE = 3;
 /**
  * Lets ways that run side by side share their corners. Feet widen a way before they wear a second
  * one next to it. The ways to the square come first. Doors stay where they are, and so do the wide
- * tracks, because rovers keep to them.
+ * tracks, because rovers keep to them. No way crosses one of the `plots`.
  */
-function join(ways: readonly Way[]): Way[] {
+function join(ways: readonly Way[], plots: readonly Plot[]): Way[] {
   interface Knot {
     x: number;
     z: number;
@@ -243,7 +271,21 @@ function join(ways: readonly Way[]): Way[] {
     });
     loose.forEach((corner, i) => ([corner.x, corner.z] = moved[i]!));
   }
-  return ways.map((way, i) => ({ ...way, points: lines[i]!.map(({ x, z }) => [x, z] as const) }));
+  for (const corner of loose)
+    for (const plot of plots) [corner.x, corner.z] = plot.beside([corner.x, corner.z]);
+  return ways.map((way, i) => {
+    const points = lines[i]!.map(({ x, z }) => [x, z] as const);
+    return { ...way, points: plots.reduce(roundTheEdge, points) };
+  });
+}
+
+/** Leads a way around the corner of a plot that it would cut. In both directions, it is the same. */
+function roundTheEdge(points: Way['points'], plot: Plot): Way['points'] {
+  return points.flatMap((from, i) => {
+    const to = points[i + 1];
+    const corner = to && plot.cornerBetween(from, to);
+    return corner ? [from, corner] : [from];
+  });
 }
 
 /** The same line with corners at nearly equal distances. */
