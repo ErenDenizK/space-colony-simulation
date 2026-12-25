@@ -1,0 +1,838 @@
+import { CatmullRomCurve3, Vector3 } from 'three';
+import { blend, PALETTE, shade } from '../../kit/palette';
+import {
+  gridSurface,
+  lerp,
+  orientOutward,
+  type PartBin,
+  rod,
+  rope,
+  smoothstep,
+  softBox,
+  sweepInPlane,
+  turned,
+} from '../../kit/shapes';
+import { circleLoop, contactShade, groundAnchor } from '../../kit/soft-parts';
+import type { BornForm } from './born-form';
+import { BAMBOO, BAMBOO_OLD, basket, CORD, Corner, culm, lashing, straight, v3 } from './furnish';
+import { type Husk, type Opening, wrapAngle } from './husk';
+
+const UP = v3(0, 1, 0);
+/** Reed that rain has bleached, over reed that it has not reached. */
+export const REED = blend(PALETTE.ballast, PALETTE.wood, 0.35);
+const LEAF = blend(PALETTE.shell, PALETTE.ballast, 0.28);
+
+/** The cage of a husk: ribs, hoops that weave through them, and the frames of its openings. */
+function addCage(parts: PartBin, husk: Husk, ribRadius: number, hoops: readonly number[]): void {
+  const cage = new Corner(parts, 'cane');
+  const isLarge = husk.openings.some(({ halfWidth }) => halfWidth > 0.8);
+  for (let i = 0; i < husk.form.ribs; i += 1) {
+    // The eye stands close to the ribs that part around the window, so those bend in more steps.
+    const isNear = isLarge && Math.abs(wrapAngle((i + 0.5) * husk.pitch)) < 0.85;
+    const steps = isNear ? 60 : isLarge ? 28 : 20;
+    const path = husk.rib(i, 0.03, 0.985, steps, ribRadius * 0.7);
+    cage.add(
+      culm(path, ribRadius, { every: isNear ? 10 : 5, phase: i * 2, sides: isNear ? 9 : 6 }),
+      shade(BAMBOO, 0.86 + 0.16 * ((i * 0.37) % 1)),
+    );
+  }
+  hoops.forEach((y, h) => {
+    for (const run of husk.hoop(y, ribRadius * 0.5, ribRadius * 1.5, ribRadius * 0.2, {
+      phase: h % 2,
+      perGore: 4,
+      sides: 4,
+      // Tight over the ribs, and pushed out by the skin between them.
+      swell: husk.form.puff * 0.72,
+    }))
+      cage.add(run, blend(BAMBOO, CORD, 0.3));
+  });
+  for (const opening of husk.openings)
+    if (!isPassage(opening)) addFrame(parts, husk, opening, ribRadius);
+}
+
+/** Openings between two husks lie inside a sleeve, which has hoops of its own. */
+const isPassage = ({ halfWidth, power }: Opening): boolean => halfWidth === 0.55 && power === 3;
+
+/** Three withes bent around a hole and bound, so that no rib has to be cut. */
+function addFrame(parts: PartBin, husk: Husk, opening: Opening, ribRadius: number): void {
+  const cage = new Corner(parts, 'cane');
+  const thick = Math.max(0.028, ribRadius * 0.85);
+  const isLarge = opening.halfWidth > 0.45;
+  const steps = isLarge ? 72 : 44;
+  for (const [out, grow] of [
+    [thick * 0.9, thick * 0.6],
+    [thick * 0.4, thick * 2.3],
+    [thick * 2.3, thick * 1.55],
+  ] as const)
+    cage.add(
+      rope(husk.edge(opening, steps, out, grow), thick, 7, true),
+      shade(BAMBOO, grow > thick * 2 ? 0.82 : 0.98),
+    );
+  // Bindings stand where the ribs touch the frame and halfway between.
+  const loop = husk.edge(opening, 240, thick * 1.15, thick * 1.45);
+  const count = isLarge ? 14 : 6;
+  for (let i = 0; i < count; i += 1) {
+    const k = Math.round(((i + 0.5) / count) * 240) % 240;
+    const along = loop[(k + 1) % 240]!.clone().sub(loop[(k + 239) % 240]!);
+    cage.add(lashing(loop[k]!, along, thick * 2.35, 0.062, 10), CORD);
+  }
+}
+
+/** Leaves of woven reed over the tip. Each lies over the gap between two below, as scales do. */
+function addLeaves(
+  parts: PartBin,
+  husk: Husk,
+  options: { count: number; low: number; lift: number; brow?: { turn: number; low: number } },
+): void {
+  const { count, low, brow } = options;
+  // Clear of the skin where it swells most.
+  const lift = options.lift + husk.form.puff * 0.75;
+  const isLarge = husk.openings.some(({ halfWidth }) => halfWidth > 0.8);
+  const top = 0.955;
+  for (const [layer, share] of [
+    [0, 1],
+    [1, 0.6],
+  ] as const)
+    for (let i = 0; i < count; i += 1) {
+      const turn = ((i + layer * 0.5) / count) * Math.PI * 2 + 0.12;
+      const isBrow =
+        layer === 0 &&
+        brow !== undefined &&
+        Math.abs(Math.atan2(Math.sin(turn - brow.turn), Math.cos(turn - brow.turn))) <
+          Math.PI / count;
+      const end = husk.shareAt(isBrow ? brow.low : low);
+      const tip = lerp(top, end, share) + 0.012 * Math.sin(i * 2.3 + layer);
+      const half = (Math.PI / count) * 1.22;
+      const steps = isLarge ? 14 : 10;
+      const lanes = isLarge ? 6 : 4;
+      const thickness = 0.022;
+      const rows = Array.from({ length: steps + 1 }, (_, r) => {
+        const u = r / steps;
+        const at = lerp(top, tip, u);
+        const wide = half * (1 - Math.max(0, (u - 0.45) / 0.55) ** 2.4) ** 0.6 + 0.004;
+        const out =
+          lift +
+          0.035 +
+          layer * 0.055 +
+          0.11 * smoothstep(0.72, 1, u) +
+          (isBrow ? 0.22 * u * u : 0);
+        const point = (lane: number, depth: number): Vector3 => {
+          const s = lane / lanes - 0.5;
+          // The middle vein is a fold, and the edges curl down onto the husk.
+          const crown = 0.05 * (1 - (2 * s) ** 2) * Math.sin(Math.PI * Math.min(1, u * 1.1));
+          const vein = -0.012 * Math.exp(-((s / 0.06) ** 2));
+          return husk.at(turn + 2 * s * wide, at, out + crown + vein - depth);
+        };
+        return [
+          ...Array.from({ length: lanes + 1 }, (__, lane) => point(lane, 0)),
+          ...Array.from({ length: lanes + 1 }, (__, lane) => point(lanes - lane, thickness)),
+        ];
+      });
+      const tone = shade(LEAF, 0.88 + 0.2 * ((i * 0.41 + layer * 0.3) % 1));
+      parts.add('cloth', orientOutward(gridSurface(rows, { closed: true })), (_p, _n, index) => {
+        const lane = index % (lanes * 2 + 2);
+        return shade(tone, lane === 0 || lane === lanes ? 1.22 : lane > lanes ? 0.6 : 1);
+      });
+    }
+  const [neck, end] = [husk.at(0, 0.955), husk.at(0, 1)];
+  const middle = v3(husk.form.center.x, 0, husk.form.center.z);
+  const r = Math.hypot(neck.x - middle.x, neck.z - middle.z) + lift + 0.13;
+  const cane = new Corner(parts, 'cane');
+  cane.add(lashing(middle.clone().setY(neck.y - 0.02), UP, r, 0.16, 20), CORD);
+  cane.add(
+    turned(
+      [
+        [r * 0.72, -0.1],
+        [r * 0.5, 0.0],
+        [r * 0.28, 0.12],
+        [r * 0.22, 0.2],
+      ],
+      [middle.x, end.y - 0.06, middle.z],
+      18,
+    ),
+    BAMBOO_OLD,
+  );
+}
+
+/** Half a culm bent around the husk: what runs down the skin is caught here and led to a chain. */
+function addGutter(parts: PartBin, form: BornForm): void {
+  const { main, floor, build } = form;
+  const share = main.shareAt(floor + build.gutter);
+  const out = 0.19;
+  const y = floor + build.gutter;
+  const spout = -0.78;
+  const ring = (offset: number, turn: number): Vector3 => {
+    const point = main.at(turn, share, offset);
+    // It falls a hand's width toward the spout, so that nothing stands in it.
+    return point.setY(y + 0.09 * (1 - Math.cos(turn - spout)) - 0.09);
+  };
+  const steps = 72;
+  const path = Array.from({ length: steps }, (_, i) => ring(out, (i / steps) * Math.PI * 2));
+  const section: [number, number][] = [
+    [0.062, 0.03],
+    [0.05, -0.02],
+    [0.022, -0.046],
+    [-0.022, -0.046],
+    [-0.05, -0.02],
+    [-0.062, 0.03],
+    [-0.05, 0.03],
+    [-0.038, -0.012],
+    [0, -0.032],
+    [0.038, -0.012],
+    [0.05, 0.03],
+  ];
+  parts.add('cane', sweepInPlane(path, UP, section, true), shade(BAMBOO, 0.9));
+  for (let i = 0; i < build.ribs; i += 2) {
+    const turn = main.ribTurn(i, y);
+    parts.add('cane', rod(ring(0, turn), ring(out + 0.05, turn), 0.016, 6), BAMBOO_OLD);
+  }
+  // A chain of small cups leads the water down without a splash.
+  const from = ring(out + 0.03, spout);
+  const rim = 0.62;
+  const cups = Math.max(3, Math.round((from.y - rim) / 0.21));
+  const cane = new Corner(parts, 'cane');
+  cane.add(rod(from, from.clone().setY(rim - 0.1), 0.006, 5), CORD);
+  for (let i = 0; i < cups; i += 1) {
+    const at = from.clone().setY(lerp(from.y - 0.16, rim + 0.1, i / Math.max(1, cups - 1)));
+    cane.add(
+      turned(
+        [
+          [0.016, 0],
+          [0.042, 0.03],
+          [0.056, 0.085],
+          [0.046, 0.085],
+          [0.03, 0.03],
+        ],
+        at.toArray(),
+        12,
+      ),
+      i % 2 ? BAMBOO : BAMBOO_OLD,
+    );
+  }
+  const foot = from.clone().setY(0);
+  basket(cane, foot.clone().setY(0.07), (u) => 0.3 + 0.1 * Math.sin(u * 2), 0.52, {
+    color: REED,
+    sides: 28,
+  });
+  parts.add(
+    'film belly',
+    turned(
+      [
+        [0.33, 0],
+        [0.33, 0.004],
+      ],
+      [foot.x, 0.5, foot.z],
+      28,
+    ),
+    PALETTE.linen,
+  );
+  for (let i = 0; i < 3; i += 1) {
+    const angle = (i / 3) * Math.PI * 2 + 0.4;
+    const p = foot.clone().add(v3(Math.cos(angle) * 0.24, 0, Math.sin(angle) * 0.24));
+    cane.add(rod(p, p.clone().setY(0.12), 0.03, 8), BAMBOO_OLD);
+  }
+  contactShade(parts, circleLoop(foot, 0.3), { reachMeters: 0.16, strength: 0.5 });
+}
+
+/** A bundle of culms along a path, bound every meter and a half. */
+function addBundle(
+  parts: PartBin,
+  path: Vector3[],
+  count: number,
+  radius: number,
+  taper = 1,
+): void {
+  const cane = new Corner(parts, 'cane');
+  const last = path.length - 1;
+  const spread = count === 1 ? 0 : radius * (count > 3 ? 1.35 : 1.12);
+  const wide = (t: number): number => 1 + (taper - 1) * t;
+  const frames = path.map((point, i) => {
+    const along = path[Math.min(last, i + 1)]!.clone()
+      .sub(path[Math.max(0, i - 1)]!)
+      .normalize();
+    const side = v3(0, 0, 1).addScaledVector(along, -along.z).normalize();
+    return { point, along, side, other: along.clone().cross(side) };
+  });
+  for (let k = 0; k < count; k += 1) {
+    const angle = (k / count) * Math.PI * 2 + 0.5;
+    const line = frames.map(({ point, side, other }, i) =>
+      point
+        .clone()
+        .addScaledVector(side, Math.cos(angle) * spread * wide(i / last))
+        .addScaledVector(other, Math.sin(angle) * spread * wide(i / last)),
+    );
+    cane.add(
+      culm(line, radius, { taper, every: 5, phase: k * 2, sides: 7 }),
+      shade(BAMBOO, 0.78 + 0.12 * (k % 3)),
+    );
+  }
+  if (count === 1) return;
+  let since = 1;
+  for (let i = 1; i < last; i += 1) {
+    since += path[i]!.distanceTo(path[i - 1]!);
+    if (since < 1.25) continue;
+    since = 0;
+    const { point, along } = frames[i]!;
+    cane.add(lashing(point, along, (spread + radius) * wide(i / last), 0.11, 12), CORD);
+  }
+}
+
+/** A turned block that spreads the load of a post over the deck, tied to a ring beside it. */
+function addShoe(parts: PartBin, at: Vector3, radius: number, isTied = true): void {
+  const foot = at.clone().setY(0);
+  const cane = new Corner(parts, 'cane');
+  cane.add(
+    turned(
+      [
+        [radius * 1.75, 0],
+        [radius * 1.75, 0.035],
+        [radius * 1.45, 0.07],
+        [radius * 1.25, 0.17],
+        [radius * 1.1, 0.19],
+      ],
+      foot.toArray(),
+      isTied ? 24 : 14,
+    ),
+    BAMBOO_OLD,
+  );
+  contactShade(parts, circleLoop(foot, radius * 1.75), {
+    reachMeters: 0.14,
+    strength: 0.55,
+    detail: isTied ? 0.4 : 0.3,
+    steps: isTied ? 4 : 3,
+  });
+  if (!isTied) return;
+  const out = foot.clone().normalize();
+  for (const side of [-1, 1]) {
+    const across = v3(-out.z, 0, out.x).multiplyScalar(side);
+    const ring = groundAnchor(parts, 'deck', {
+      at: foot.clone().addScaledVector(across, radius + 0.24),
+      pull: across
+        .clone()
+        .negate()
+        .add(v3(0, 0.9, 0))
+        .normalize(),
+      detail: 0.3,
+    });
+    cane.add(
+      rope([ring.center, foot.clone().addScaledVector(across, radius).setY(0.36)], 0.011, 6),
+      CORD,
+    );
+  }
+  cane.add(lashing(foot.clone().setY(0.37), UP, radius * 1.02, 0.09, 12), CORD);
+}
+
+/** A taut cord from the husk to a ring in the deck. A toggle of wood tightens it. */
+function addMooring(parts: PartBin, from: Vector3, to: Vector3): void {
+  const pull = from.clone().sub(to).normalize();
+  const ring = groundAnchor(parts, 'deck', { at: to, pull, detail: 0.3 });
+  const cane = new Corner(parts, 'cane');
+  cane.add(rod(ring.center, from, 0.013, 6), CORD);
+  const length = from.distanceTo(ring.center);
+  const toggle = ring.center.clone().addScaledVector(pull, Math.min(0.55, length * 0.4));
+  cane.add(
+    rod(
+      toggle.clone().addScaledVector(pull, -0.09),
+      toggle.clone().addScaledVector(pull, 0.09),
+      0.027,
+      10,
+    ),
+    BAMBOO,
+  );
+}
+
+/** How the husks are carried. Less weight needs fewer supports, which can stand farther away. */
+function addSupports(parts: PartBin, form: BornForm): void {
+  const { main, nest, lock, floor, weight } = form;
+  const cane = new Corner(parts, 'cane');
+  const hang = (husk: Husk, to: Vector3): void => {
+    const tip = husk.at(0, 1).setX(husk.form.center.x).setZ(husk.form.center.z);
+    cane.add(rope(straight(tip.clone().add(v3(0, -0.05, 0)), to, 4), 0.026, 8), CORD);
+    cane.add(lashing(tip.clone().add(v3(0, 0.16, 0)), UP, 0.05, 0.14, 12), BAMBOO_OLD);
+  };
+  const moor = (husk: Husk, turns: readonly number[], reach: number): void => {
+    for (const turn of turns) {
+      const share = husk.shareAt(floor - 0.05);
+      const from = husk.at(turn, share, 0.05);
+      const to = husk.at(turn, share, reach).setY(0);
+      addMooring(parts, from, to);
+    }
+  };
+
+  if (weight === 0) {
+    const curve = new CatmullRomCurve3(form.stalk, false, 'centripetal');
+    const path = curve.getSpacedPoints(120);
+    addBundle(parts, path, 5, 0.062, 0.42);
+    const foot = form.stalk[0]!;
+    addShoe(parts, foot, 0.17);
+    // Two raking struts and two stays keep the stalk from turning around its foot.
+    const knee = curve.getPointAt(0.2);
+    for (const end of [v3(3.9, 0, -4.7), v3(6.75, 0, 0.1)]) {
+      addBundle(parts, straight(end, knee, 18), 1, 0.055);
+      addShoe(parts, end, 0.085, false);
+    }
+    cane.add(lashing(knee, curve.getTangentAt(0.2), 0.19, 0.26, 18), CORD);
+    const high = curve.getPointAt(0.38);
+    addMooring(parts, high, v3(6.7, 0, -4.6));
+    addMooring(parts, high, v3(6.9, 0, -0.9));
+    hang(main, curve.getPoint(5 / 8));
+    hang(nest, path[path.length - 1]!);
+    moor(main, [-0.75, 0.62, 2.4, 3.6], 1.15);
+    moor(nest, [-0.6, -2.4], 0.75);
+    for (const turn of [0.75, 2.4, -2.4, -0.75]) addStilt(parts, lock, turn, floor, 0.05);
+    return;
+  }
+  if (weight === 1) {
+    const bows = form.bows;
+    for (const { path, culms, radius } of bows) {
+      addBundle(parts, path, culms, radius);
+      addShoe(parts, path[0]!, 0.125);
+      addShoe(parts, path[path.length - 1]!, 0.125);
+    }
+    const crown = bows[0]!.path[36]!;
+    cane.add(lashing(crown.clone().add(v3(0, 0.05, 0)), v3(1, 0, 0), 0.17, 0.34, 18), CORD);
+    hang(main, crown);
+    moor(main, [-0.62, 0.62, 2.1, 3.14, -2.3], 0.95);
+    // The small husks stand on thin legs, so that the large one may sway between them.
+    for (const turn of [-0.4, -1.7, -2.9]) addStilt(parts, nest, turn, floor, 0.055);
+    for (const turn of [0.75, 2.3, -2.3, -0.75]) addStilt(parts, lock, turn, floor, 0.055);
+    return;
+  }
+  moor(main, [2.0, 2.6, 3.4, 4.0], 1.1);
+  // Every second rib runs on into a stout leg, and the legs lean out like the roots of a tree.
+  for (const husk of [main, nest, lock]) {
+    const isMain = husk === main;
+    const count = isMain ? 14 : 7;
+    for (let i = 0; i < count; i += 1) {
+      const turn = ((i + 0.5) / count) * Math.PI * 2;
+      const base = husk.at(turn, husk.shareAt(floor + 0.35), 0.46).setY(0);
+      if ([main, nest, lock].some((other) => other !== husk && isUnder(other, base))) continue;
+      const isFront = Math.abs(Math.atan2(Math.sin(turn), Math.cos(turn))) < 0.62;
+      const top = floor + (isMain && !isFront ? 1.35 : 0.22);
+      const head = husk.at(turn, husk.shareAt(top), 0.1);
+      addBundle(parts, straight(base, head, 6), 2, 0.062);
+      cane.add(lashing(head.clone().add(v3(0, -0.12, 0)), UP, 0.14, 0.1, 10), CORD);
+      addShoe(parts, base, 0.115, false);
+    }
+  }
+}
+
+/** Whether a foot would stand in another husk or right below it. */
+function isUnder(husk: Husk, { x, z }: Vector3): boolean {
+  const { center } = husk.form;
+  const widest = Math.max(...husk.form.profile.map(([r]) => r));
+  return Math.hypot(x - center.x, z - center.z) < widest + 0.05;
+}
+
+function addStilt(parts: PartBin, husk: Husk, turn: number, floor: number, radius: number): void {
+  const head = husk.at(turn, husk.shareAt(floor + 0.05), 0.06);
+  const base = husk.at(turn, husk.shareAt(floor), 0.24).setY(0);
+  addBundle(parts, straight(base, head, 9), 1, radius);
+  addShoe(parts, base, radius * 1.5, false);
+  new Corner(parts, 'cane').add(lashing(head, UP, radius * 1.3, 0.13, 12), CORD);
+}
+
+/** Mats that hang below the floor. They swing back when wind gets under the husk and break it up. */
+function addFlaps(parts: PartBin, form: BornForm): void {
+  const { main, floor, weight } = form;
+  if (weight === 2) return;
+  const drop = weight === 0 ? 0.62 : 0.55;
+  const y = floor - 0.05;
+  const share = main.shareAt(y);
+  const count = weight === 0 ? 14 : 18;
+  for (let i = 0; i < count; i += 1) {
+    const middle = ((i + 0.5) / count) * Math.PI * 2;
+    const half = (Math.PI / count) * 0.84;
+    const swing = 0.1 + 0.05 * Math.sin(i * 2.1);
+    const slats = 6;
+    for (let s = 0; s < slats; s += 1) {
+      const u = (s + 0.5) / slats;
+      const path = Array.from({ length: 4 }, (_, k) => {
+        const turn = middle + half * (k / 1.5 - 1);
+        return main.at(turn, share, 0.1 + swing * u).setY(y - 0.06 - drop * u);
+      });
+      parts.add(
+        'cloth',
+        rope(path, 0.034, 5),
+        shade(REED, 0.82 + 0.16 * ((s * 0.43 + i * 0.3) % 1)),
+      );
+    }
+    for (const side of [-0.6, 0.6]) {
+      const turn = middle + half * side;
+      parts.add(
+        'cane',
+        rod(
+          main.at(turn, share, 0.09).setY(y + 0.05),
+          main.at(turn, share, 0.14 + swing).setY(y - 0.08 - drop),
+          0.009,
+          5,
+        ),
+        CORD,
+      );
+    }
+  }
+}
+
+/** Two rails around a landing: one for the hands of a grown-up, one for those of a child. */
+export function rail(
+  parts: PartBin,
+  path: Vector3[],
+  posts: readonly number[],
+  heights: readonly number[] = [0.98, 0.56, 0.2],
+): void {
+  const cane = new Corner(parts, 'cane');
+  for (const [i, height] of heights.entries())
+    cane.add(
+      culm(
+        path.map((p) => p.clone().add(v3(0, height, 0))),
+        i === 0 ? 0.03 : 0.018,
+        { every: 4, phase: i },
+      ),
+      i === 0 ? shade(BAMBOO, 1.08) : BAMBOO_OLD,
+    );
+  for (const k of posts) {
+    const p = path[k]!;
+    cane.add(rod(p, p.clone().add(v3(0, heights[0]! + 0.05, 0)), 0.026, 8), BAMBOO_OLD);
+    for (const height of heights)
+      cane.add(lashing(p.clone().add(v3(0, height, 0)), UP, 0.034, 0.05, 10), CORD);
+  }
+}
+
+/** The landing before the door, and the way down: hops, steps, or a ramp. */
+function addWayIn(parts: PartBin, form: BornForm): void {
+  const { floor, weight } = form;
+  const { x, near, far, end, width } = form.landing;
+  const cane = new Corner(parts, 'cane');
+  const board = (from: Vector3, to: Vector3, wide: number, tone: number): void => {
+    const middle = from.clone().lerp(to, 0.5);
+    const slope = Math.atan2(to.y - from.y, to.z - from.z);
+    cane.add(
+      softBox([wide, 0.042, from.distanceTo(to)], middle.toArray(), 0.014, [-slope, 0, 0]),
+      shade(BAMBOO, tone),
+    );
+  };
+  const top = floor - 0.025;
+  // Split culms, laid across. Those that every foot meets are paler.
+  const slats = Math.round((far - near + 0.35) / 0.115);
+  for (let i = 0; i < slats; i += 1) {
+    const z = lerp(near - 0.35, far, (i + 0.5) / slats);
+    cane.add(
+      softBox(
+        [width - 0.02 * (i % 2), 0.04, (far - near + 0.35) / slats - 0.014],
+        [x, top - 0.02, z],
+        0.014,
+      ),
+      (p) =>
+        shade(
+          BAMBOO,
+          0.78 + 0.05 * Math.sin(i * 2.4) + 0.26 * Math.exp(-(((p.x - x) / 0.42) ** 2)),
+        ),
+    );
+  }
+  for (const side of [-1, 1]) {
+    cane.add(
+      rod(
+        v3(x + side * (width / 2 - 0.12), top - 0.09, near - 0.3),
+        v3(x + side * (width / 2 - 0.12), top - 0.09, far - 0.02),
+        0.045,
+        10,
+      ),
+      BAMBOO_OLD,
+    );
+    const post = v3(x + side * (width / 2 - 0.12), 0, far - 0.14);
+    addBundle(parts, straight(post, post.clone().setY(top - 0.05), 6), weight === 2 ? 2 : 1, 0.05);
+    addShoe(parts, post, 0.08, false);
+  }
+  cane.add(
+    rod(
+      v3(x - width / 2 + 0.02, top - 0.1, far - 0.08),
+      v3(x + width / 2 - 0.02, top - 0.1, far - 0.08),
+      0.042,
+      10,
+    ),
+    BAMBOO_OLD,
+  );
+
+  const way = weight === 2 ? 1.35 : 0.95;
+  const inner = x - way / 2;
+  const outer = x + way / 2;
+  if (weight === 2) {
+    // A child of two with a full bucket walks up here, and so does somebody of eighty.
+    const count = Math.round((end - far) / 0.13);
+    for (let i = 0; i < count; i += 1) {
+      const at = (u: number): Vector3 => v3(x, lerp(top - 0.01, 0.03, u), lerp(far, end, u));
+      board(at((i + 0.06) / count), at((i + 0.94) / count), way, 0.86 + 0.14 * ((i * 0.38) % 1));
+    }
+    for (const side of [-1, 1])
+      cane.add(
+        rod(
+          v3(x + side * (way / 2 - 0.1), top - 0.09, far - 0.03),
+          v3(x + side * (way / 2 - 0.1), 0.03, end - 0.22),
+          0.045,
+          10,
+        ),
+        BAMBOO_OLD,
+      );
+  } else {
+    const count = weight === 0 ? 3 : 5;
+    const rise = floor / (count + 1);
+    const run = (end - far) / count;
+    for (let i = 0; i < count; i += 1) {
+      const y = floor - rise * (i + 1);
+      const z = far + run * (i + 0.5);
+      for (const dz of [-0.075, 0.075])
+        board(v3(x, y - 0.02, z + dz - 0.068), v3(x, y - 0.02, z + dz + 0.068), way, 0.96);
+      if (weight === 0)
+        // Each step stands on its own two posts, as high above the last one as a knee.
+        for (const side of [-1, 1]) {
+          const p = v3(x + side * (way / 2 - 0.1), 0, z);
+          cane.add(culm(straight(p, p.clone().setY(y - 0.04), 6), 0.034, { phase: i }), BAMBOO);
+          addShoe(parts, p, 0.05, false);
+        }
+    }
+    if (weight === 1)
+      for (const side of [-1, 1]) {
+        const cheek = x + side * (way / 2 - 0.09);
+        cane.add(
+          rod(v3(cheek, top - 0.12, far - 0.05), v3(cheek, 0.02, end - 0.02), 0.05, 10),
+          BAMBOO_OLD,
+        );
+      }
+  }
+  // The rail follows the edge of the landing and then the way down.
+  const slope = (u: number): number => lerp(top, 0, u);
+  for (const side of [-1, 1]) {
+    const edge = x + side * (width / 2 - 0.07);
+    const gate = side < 0 ? inner - 0.02 : outer + 0.02;
+    const path = [
+      ...straight(v3(edge, top, near + 0.02), v3(edge, top, far - 0.07), 6),
+      ...straight(v3(edge, top, far - 0.07), v3(gate, top, far - 0.05), 3).slice(1),
+      ...straight(v3(gate, top, far - 0.05), v3(gate, slope(0.93), lerp(far, end, 0.93)), 8).slice(
+        1,
+      ),
+    ];
+    rail(parts, path, weight === 2 ? [0, 3, 6, 9, 13, 17] : [0, 6, 9, 17]);
+  }
+  // Somebody made the sill of the hardest wood, and still it is hollow in the middle.
+  const { x: doorX, z: doorZ } = form.lock.beside(form.door, 0, -form.door.halfHeight, 0.05);
+  cane.add(
+    softBox(
+      [form.door.halfWidth * 1.7, 0.07, 0.3],
+      [doorX, floor + 0.015, doorZ],
+      0.03,
+      [0, form.door.turn, 0],
+      3,
+    ),
+    (p) => shade(BAMBOO_OLD, 0.85 + 0.5 * Math.exp(-(((p.x - doorX) / 0.2) ** 2))),
+  );
+}
+
+/** The husk's own door: a leaf of split culms in a bent rim, with a pane at the height of the eyes. */
+function addDoor(parts: PartBin, form: BornForm): void {
+  const { lock, door, weight } = form;
+  const cane = new Corner(parts, 'cane');
+  const back = -0.07;
+  const { halfWidth: a, halfHeight: b, power } = door;
+  const paneUp = b * 0.42;
+  const paneRadius = 0.15;
+  const count = 9;
+  for (let i = 0; i < count; i += 1) {
+    const [left, right] = [lerp(-a, a, (i + 0.07) / count), lerp(-a, a, (i + 0.93) / count)];
+    const middle = (left + right) / 2;
+    const tall = b * (1 - Math.min(1, Math.abs(middle / a)) ** power) ** (1 / power);
+    const spans: [number, number][] = [];
+    const cut = Math.sqrt(
+      Math.max(0, (paneRadius + 0.02) ** 2 - Math.min(Math.abs(left), Math.abs(right)) ** 2),
+    );
+    if (cut > 0.02) spans.push([-tall, paneUp - cut], [paneUp + cut, tall]);
+    else spans.push([-tall, tall]);
+    for (const [low, high] of spans) {
+      const steps = Math.max(2, Math.round((high - low) / 0.16));
+      const rows = Array.from({ length: steps + 1 }, (_, r) => {
+        const up = lerp(low, high, r / steps);
+        return [
+          [left, -0.02],
+          [left, 0.006],
+          [(left * 3 + right) / 4, 0.02],
+          [(left + right * 3) / 4, 0.02],
+          [right, 0.006],
+          [right, -0.02],
+        ].map(([x, out]) => lock.beside(door, x!, up, back + out!));
+      });
+      cane.add(
+        gridSurface(rows),
+        shade(blend(PALETTE.clay, PALETTE.shell, 0.26), 0.98 + 0.12 * ((i * 0.43) % 1)),
+      );
+    }
+  }
+  cane.add(rope(lock.edge(door, 72, back + 0.012, -0.035), 0.036, 8, true), BAMBOO);
+  const eye: Opening = {
+    ...door,
+    y: door.y + paneUp,
+    halfWidth: paneRadius,
+    halfHeight: paneRadius,
+    power: 2,
+  };
+  cane.add(rope(lock.edge(eye, 32, back + 0.02, 0.012), 0.026, 8, true), BAMBOO);
+  // Felt behind the slats keeps the warmth in.
+  const felt = [lock.edge(door, 48, back - 0.012, -0.01), lock.edge(eye, 48, back - 0.012, 0.004)];
+  cane.add(gridSurface(felt, { closed: true }), shade(PALETTE.clay, 0.42));
+  parts.add('glass', lock.pane(eye, back + 0.01).geometry, PALETTE.linen);
+  // Two battens, a pull of cord, and hinges that are only cord as well.
+  for (const up of [-b * 0.62, -b * 0.02]) {
+    const half = a * 0.86;
+    cane.add(
+      rope(
+        Array.from({ length: 7 }, (_, i) =>
+          lock.beside(door, lerp(-half, half, i / 6), up, back + 0.036),
+        ),
+        0.026,
+        8,
+      ),
+      BAMBOO_OLD,
+    );
+    const hinge = lock.beside(door, -a - 0.005, up, 0);
+    cane.add(lashing(hinge, UP, 0.062, 0.14, 12), CORD);
+  }
+  const hand = Array.from({ length: 9 }, (_, i) => {
+    const u = i / 8;
+    return lock.beside(
+      door,
+      a * 0.62,
+      lerp(-0.26, 0.12, u),
+      back + 0.045 + 0.06 * Math.sin(u * Math.PI),
+    );
+  });
+  cane.add(rope(hand, 0.017, 8), PALETTE.accent);
+  // The lamp hangs under the longest leaf and marks the entrance.
+  const lamp = lampOverDoor(form);
+  parts.add(
+    'glow',
+    turned(
+      [
+        [0.03, -0.1],
+        [0.075, -0.05],
+        [0.082, 0.02],
+        [0.05, 0.085],
+      ],
+      lamp.toArray(),
+      18,
+    ),
+    PALETTE.linen,
+  );
+  for (const [dy, r] of [
+    [0.09, 0.055],
+    [-0.1, 0.035],
+  ] as const)
+    cane.add(lashing(lamp.clone().add(v3(0, dy, 0)), UP, r, 0.03, 14), BAMBOO_OLD);
+  cane.add(rod(lamp, lamp.clone().add(v3(0, 0.5, -0.06)), 0.006, 5), CORD);
+  if (weight === 2) addBench(parts, form);
+}
+
+export const lampOverDoor = (form: BornForm): Vector3 =>
+  form.lock.beside(form.door, 0, form.door.halfHeight + 0.17, 0.34);
+
+/** Where weight tires everybody, there is a seat wherever one stops. */
+function addBench(parts: PartBin, form: BornForm): void {
+  const { x, near, far, width } = form.landing;
+  const cane = new Corner(parts, 'cane');
+  const left = x - width / 2 + 0.29;
+  const y = form.floor - 0.03;
+  for (let i = 0; i < 4; i += 1)
+    cane.add(
+      rod(
+        v3(left - 0.14 + i * 0.095, y + 0.42, near + 0.12),
+        v3(left - 0.14 + i * 0.095, y + 0.42, far - 0.12),
+        0.045,
+        10,
+      ),
+      shade(BAMBOO, 0.95 + 0.05 * (i % 2)),
+    );
+  for (const z of [near + 0.22, far - 0.22])
+    for (const dx of [-0.12, 0.13])
+      cane.add(rod(v3(left + dx, y, z), v3(left + dx, y + 0.4, z), 0.045, 10), BAMBOO_OLD);
+}
+
+/** What bridges the gap between two husks: a sleeve on hoops that lets both of them sway. */
+function addSleeve(
+  parts: PartBin,
+  a: Husk,
+  from: Opening,
+  b: Husk,
+  to: Opening,
+  lining: number,
+): void {
+  const steps = 48;
+  const mirrored = (loop: Vector3[]): Vector3[] =>
+    loop.map((_, i) => loop[(steps * 1.5 - i) % steps]!);
+  const loft = (out: number, grow: number, swell: number, count: number): Vector3[][] => {
+    const start = a.edge(from, steps, out, grow);
+    const end = mirrored(b.edge(to, steps, out, grow));
+    const middle = start
+      .reduce((sum, p, i) => sum.add(p).add(end[i]!), v3(0, 0, 0))
+      .divideScalar(steps * 2);
+    return Array.from({ length: count * 4 + 1 }, (_, r) => {
+      const u = r / (count * 4);
+      const full = swell * Math.abs(Math.sin(u * count * Math.PI)) ** 0.7;
+      return start.map((p, i) => {
+        const point = p.clone().lerp(end[i]!, u);
+        const away = point
+          .clone()
+          .sub(middle)
+          .setY(point.y - middle.y);
+        const axis = end[i]!.clone().sub(p).normalize();
+        away.addScaledVector(axis, -away.dot(axis)).normalize();
+        return point.addScaledVector(away, full);
+      });
+    });
+  };
+  const outside = loft(0.01, 0.07, 0.06, 2);
+  parts.add(
+    'cloth',
+    orientOutward(gridSurface(outside, { closed: true })),
+    shade(PALETTE.canvas, 0.92),
+  );
+  for (const k of [0, 4, 8]) parts.add('cane', rope(outside[k]!, 0.034, 8, true), BAMBOO_OLD);
+  parts.add('room', gridSurface(loft(-lining, 0.02, 0, 1), { closed: true }), PALETTE.lining);
+}
+
+export function addBornOutside(parts: PartBin, form: BornForm): void {
+  const { main, nest, lock, build, floor } = form;
+  const lowHoops = build.hoops.map((y) => floor + y);
+  addCage(parts, main, build.ribRadius, lowHoops);
+  const small = build.ribRadius * 0.82;
+  const hoopsOf = (tall: number): number[] =>
+    lowHoops.map((y) => (y > floor ? floor + (y - floor) * tall : y));
+  addCage(
+    parts,
+    nest,
+    small,
+    [...hoopsOf(build.nest.tall), floor - 0.28].filter((y) => y > nest.heightAt(0.05)),
+  );
+  addCage(parts, lock, small, hoopsOf(build.lock.tall));
+  const count = form.weight === 0 ? 7 : form.weight === 1 ? 9 : 11;
+  addLeaves(parts, main, { count, low: floor + build.leaves, lift: build.ribRadius });
+  addLeaves(parts, nest, {
+    count: 7,
+    low: floor + (build.leaves - 0.1) * build.nest.tall,
+    lift: small,
+  });
+  const { door } = form;
+  addLeaves(parts, lock, {
+    count: 7,
+    low: floor + Math.max(build.leaves * build.lock.tall, door.halfHeight * 2 + 0.25),
+    lift: small,
+    brow: { turn: door.turn, low: floor + door.halfHeight * 2 + 0.16 },
+  });
+  addGutter(parts, form);
+  addSupports(parts, form);
+  addFlaps(parts, form);
+  addSleeve(parts, main, main.openings[1]!, nest, nest.openings[0]!, form.lining);
+  addSleeve(parts, main, main.openings[2]!, lock, lock.openings[0]!, form.lining);
+  addDoor(parts, form);
+  addWayIn(parts, form);
+  contactShade(parts, circleLoop(v3(0, 0, 0), 1.4), {
+    reachMeters: 1.9,
+    strength: form.weight === 2 ? 0.5 : 0.32,
+  });
+}
