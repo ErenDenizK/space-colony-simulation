@@ -76,6 +76,8 @@ export interface LabShot {
     fov?: number;
     /** Moves the picture on the screen, as a share of its size. */
     shift?: [number, number];
+    /** Turns that space with the star, whichever way the thing faces: z points to it, x to the left. */
+    byStar?: boolean;
   };
   /** Shows the field and the rays that no eye can see, in the same scene. */
   unseen?: boolean;
@@ -223,9 +225,11 @@ const lab = {
     if (shot.near) {
       const place = view.placeOf(shot.near.kind, shot.near.nth);
       if (!place) throw new Error(`Nothing of the kind "${shot.near.kind}" stands here.`);
+      const star = starDirection(planet.parameters, facts, clock);
+      const turn = shot.near.byStar ? Math.atan2(star.x, star.z) : place.heading;
       const at = ([x, y, z]: [number, number, number]): Vector3 =>
         new Vector3(x, y, z)
-          .applyAxisAngle(new Vector3(0, 1, 0), place.heading)
+          .applyAxisAngle(new Vector3(0, 1, 0), turn)
           .add(new Vector3(place.x, place.y, place.z));
       const position = at(shot.near.from);
       const target = at(shot.near.to);

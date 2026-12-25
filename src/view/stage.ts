@@ -226,7 +226,7 @@ const STORM_DIMMING = 0.42;
 /** Focal length of a lens with this field of view on 35 mm film, in meters. */
 const FOCAL_LENGTH = 0.037;
 /** Light of the stars. Blue, but only as much as shade needs: more would lie over all as a veil. */
-const NIGHT_BLUE: Rgb = [0.3, 0.5, 1];
+const NIGHT_BLUE: Rgb = [0.27, 0.48, 1.05];
 /** Strength of a lamp over a door or in a store, next to one in a room that has a window. */
 const PASSAGE_LAMP = 0.1;
 /** Steam above molten rock, lit from below. */
@@ -322,6 +322,24 @@ interface ShownAir {
 
 function vector(color: Rgb, factor = 1): Vector3 {
   return new Vector3(color[0] * factor, color[1] * factor, color[2] * factor);
+}
+
+/** How much of the opposite of a light's color an eye sees in the shade beside it (invented). */
+const COLORED_SHADE = 0.4;
+
+/**
+ * Next to yellow light, gray shade looks blue: Goethe saw it, and painters use it. The stronger the
+ * color of a star, the more its shade leans the other way, at the same brightness.
+ */
+function shadeBeside(light: Rgb, share: number): Rgb {
+  const mean = luminance(light);
+  const other = light.map((c) => Math.pow(mean / Math.max(c, 0.05), COLORED_SHADE * share)) as [
+    number,
+    number,
+    number,
+  ];
+  const own = luminance(other);
+  return [other[0] / own, other[1] / own, other[2] / own];
 }
 
 function luminance(color: Rgb): number {
@@ -727,6 +745,7 @@ export class Stage {
       uContrast: value(1),
       uColorfulness: value(1),
       uPivot: value(0.2),
+      uShade: value(new Vector3(1, 1, 1)),
     });
     this.finishMaterial = this.pass(FINISH_FRAGMENT, {
       uImage: value<Texture | null>(null),
@@ -1364,10 +1383,17 @@ export class Stage {
 
   /**
    * Chooses how bright the picture is, as an eye would. It depends on the light
-   * at the settlement and on the height of the eye, never on what is in view,
-   * so nothing can make it flicker.
+   * at the settlement, on the height of the eye, and on how far it is turned toward
+   * the star, never on the picture itself, so nothing can make it flicker.
+   *
+   * @param toward 1 where the eye looks at the place below the star, and -1 where it has it behind.
    */
-  private adapt(height: number, altitude: number, airs: readonly AirTables[]): void {
+  private adapt(
+    height: number,
+    altitude: number,
+    toward: number,
+    airs: readonly AirTables[],
+  ): void {
     const { look } = this.world!;
     const { star } = look;
     const share = this.company?.starShare ?? 1;
@@ -1407,9 +1433,12 @@ export class Stage {
     const total = arriving + night;
     // Dark scenes stay darker than bright ones, though far less than they really are.
     this.daylight = clamp(Math.log10(total / night) / 2.4, 0, 1);
-    // A low star stands in the picture itself, and an eye turned toward it closes a little.
-    const lowStar = lerp(0.72, 1, smoothstep(0.05, 0.38, sine));
-    const key = lerp(0.05, (0.27 + 0.03 * look.cloud.coverage) * lowStar, this.daylight);
+    // A low star makes the sky far brighter than the land, and an eye turned toward it closes.
+    // Houses then stand dark in front of the glow, and their windows shine.
+    const closed = lerp(0.62, 0.2, smoothstep(-0.4, 0.95, toward));
+    const lowStar = lerp(closed, 1, smoothstep(0.05, 0.38, sine));
+    const wide = 0.27 + 0.03 * look.cloud.coverage;
+    const key = lerp(0.05, wide * lowStar, this.daylight);
     // Clouds should look white, so the eye does not adapt to them as it does to pale ground.
     const pale = look.cloudWorld ? 0.32 : 0.5;
     const ground = 0.16 + pale * luminance(look.ground.plain) + 0.1 * look.ground.frost;
@@ -1432,20 +1461,23 @@ export class Stage {
     const develop = this.developMaterial.uniforms;
     // In thick smog everything has nearly one tone, and an eye there learns to tell the rest apart.
     const smog = smoothstep(1, 4, look.haze.extinction[1] * look.haze.scaleHeight);
+    const dusk = 0.8 * (1 - lowStar) * this.daylight;
     develop.uContrast!.value = lerp(
-      1.27 +
-        0.3 * smog +
-        0.16 * look.cloud.coverage * this.daylight +
-        0.8 * (1 - lowStar) * this.daylight,
+      1.27 + 0.3 * smog + 0.16 * look.cloud.coverage * this.daylight + dusk,
       star ? 1.34 : 1.2,
       height,
     );
-    // Contrast draws color out as well.
+    // Contrast draws color out as well, except for that of a low star, which has enough of it.
     const contrast = develop.uContrast!.value as number;
-    develop.uColorfulness!.value = 1 + (contrast - 1) * 0.8;
-    // What the eye has adapted to stays; what is brighter or darker moves away from it.
-    develop.uPivot!.value = lerp(key * 0.62, 0.22, height);
+    develop.uColorfulness!.value = 1 + (contrast - 1) * 0.8 - dusk * (1 - height) * 0.4;
+    // What the eye has adapted to stays; what is brighter or darker moves away from it. Before a low
+    // star it closes further than it adapts, so that all of the land sinks below the lights in it.
+    const adaptedTo = lerp(0.05, wide * lerp(1, lowStar, 0.4), this.daylight);
+    develop.uPivot!.value = lerp(adaptedTo * 0.62, 0.22, height);
     this.shared.uExposure!.value = exposure;
+    (develop.uShade!.value as Vector3).copy(
+      star ? vector(shadeBeside(star.color, this.daylight)) : new Vector3(1, 1, 1),
+    );
     // Molten rock is about as bright as sunlit ground. At night it would blind, so it is held back.
     const ember = Math.min(0.05, 3.2 / exposure);
     this.shared.uEmber!.value = ember;
@@ -1456,7 +1488,7 @@ export class Stage {
     const overhead = lightAtSite(look, this.world!.air, look.floatHeight, 0.6);
     // By day under smog, the light of the night sky would drown the orange.
     const nightShare = lerp(1, night / total, look.smog);
-    const glow = nightShare * 0.00034 * Math.pow(open, 0.75) * lerp(1, 0.6, height);
+    const glow = nightShare * 0.00055 * Math.pow(open, 0.75) * lerp(1, 0.6, height);
     const nightly = NIGHT_BLUE.map(
       (blue, i) =>
         (blue + (GIANT_WHITE[i]! * giantLight) / dark) *
@@ -1469,7 +1501,7 @@ export class Stage {
     (this.shared.uWindowLight!.value as Vector3).copy(
       vector(WARM, 0.0073 * Math.pow(open, 0.9) * lerp(1, 1.5, height)),
     );
-    this.shared.uGlowBoost!.value = lerp(3, 150, height);
+    this.shared.uGlowBoost!.value = lerp(1.5, 150, height);
     if (star) {
       // From orbit nobody lives under that air, and the eye knows the star's own light.
       const { adapted, adaptedInSpace } = this.world!;
@@ -1570,9 +1602,12 @@ export class Stage {
       if (near) town.prepare(this.world, eye, ground);
     }
     this.layNearGround(eye, near && eye.position.y - ground < NEAR_GROUND_BELOW);
+    const ahead = eye.target.clone().sub(eye.position).setY(0).normalize();
+    const { x, z } = this.starDirection;
     this.adapt(
       eye.height,
       eye.position.y,
+      (ahead.x * x + ahead.z * z) / Math.max(Math.hypot(x, z), 1e-3),
       parts.map(({ town }) => this.airOver(town).tables),
     );
 
