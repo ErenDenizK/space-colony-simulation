@@ -263,29 +263,6 @@ struct Skin {
 };
 
 /**
- * Where water has run down a slope, from 0 to 1: a few long, soft streaks that point downhill. The
- * vector rises points uphill along x and z.
- */
-float runnels(vec2 at, vec2 rises) {
-  // The direction changes from place to place, and turning the whole plane with it would tear the
-  // streaks. So they are read along two fixed directions next to it, and mixed.
-  float turn = atan(rises.y, rises.x) / 6.2831853 * 16.0;
-  float first = floor(turn);
-  float sum = 0.0;
-  for (int i = 0; i < 2; i++) {
-    float angle = (first + float(i)) / 16.0 * 6.2831853;
-    vec2 down = vec2(cos(angle), sin(angle));
-    vec2 q = vec2(dot(at, down), dot(at, vec2(-down.y, down.x)));
-    // Without the finest parts of the noise, because water runs together.
-    float streak = textureLod(uNoise, vec3(q.x / 83.0, q.y / 9.0, 0.29), 2.0).g;
-    sum += (i == 0 ? 1.0 - (turn - first) : turn - first) * streak;
-  }
-  // Most of a slope drains without a trace.
-  float field = textureLod(uNoise, vec3(at / 97.0, 0.61), 1.0).r;
-  return smoothstep(0.48, 0.85, sum) * smoothstep(0.4, 0.7, field);
-}
-
-/**
  * Presses the relief of the floor into a place: its slopes, its hollows, what lies in them, and
  * what boots have brought up. The vector land is the normal of the ground without all of that.
  */
@@ -312,7 +289,11 @@ Skin skinOf(vec3 p, vec3 up, vec3 land, float cover, float worn, inout vec3 colo
 
   float pressed = mix(worn, here.y, covered);
   float lying = here.z * covered;
-  float stone = here.w * covered;
+  float stone = max(here.w, 0.0) * covered;
+  // Below its widest part a stone lets no light in, so the ground is dark where the two meet.
+  float shaded = max(-here.w, 0.0) * covered;
+  open *= 1.0 - 0.75 * shaded;
+  color *= 1.0 - 0.45 * shaded;
   float wet = uFeel.z;
   float deep = smoothstep(0.03, 0.15, uSnowFeel.y);
   skin.snow = cover * (1.0 - stone);

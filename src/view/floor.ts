@@ -7,6 +7,7 @@
  */
 
 import {
+  AddEquation,
   BufferAttribute,
   BufferGeometry,
   CustomBlending,
@@ -17,6 +18,7 @@ import {
   LinearFilter,
   LinearMipmapLinearFilter,
   Mesh,
+  MinEquation,
   OneFactor,
   OneMinusSrcAlphaFactor,
   OrthographicCamera,
@@ -36,7 +38,14 @@ import { RandomStream } from '../core/random.ts';
 import { doorstepOf } from './doors.ts';
 import { objectModel } from './objects/catalog.ts';
 import type { Placement } from './settlement.ts';
-import { FLOOR_FRAGMENT, FLOOR_VERTEX, PRINT_FRAGMENT, PRINT_VERTEX } from './shaders/floor.ts';
+import {
+  CONTACT_FRAGMENT,
+  CONTACT_VERTEX,
+  FLOOR_FRAGMENT,
+  FLOOR_VERTEX,
+  PRINT_FRAGMENT,
+  PRINT_VERTEX,
+} from './shaders/floor.ts';
 import type { Way } from './ways.ts';
 
 /** Half the width of each map, in meters. */
@@ -247,6 +256,17 @@ function printsOf(walks: readonly Walk[], footing: Footing, lasts: number): Prin
   return { spots, presses };
 }
 
+/** One square for each thing that is drawn into a map. */
+function squares(): InstancedBufferGeometry {
+  const geometry = new InstancedBufferGeometry();
+  geometry.setAttribute(
+    'corner',
+    new BufferAttribute(new Float32Array([-1, -1, 1, -1, 1, 1, -1, 1]), 2),
+  );
+  geometry.setIndex([0, 1, 2, 0, 2, 3]);
+  return geometry;
+}
+
 export class Floor {
   /** Three maps in one image, because graphics cards read few images at once. */
   readonly target: WebGLArrayRenderTarget;
@@ -255,8 +275,10 @@ export class Floor {
   private readonly size: number;
   private readonly scene = new Scene();
   private readonly printScene = new Scene();
+  private readonly contactScene = new Scene();
   private readonly material: RawShaderMaterial;
   private readonly printMaterial: RawShaderMaterial;
+  private readonly contacts: Mesh<InstancedBufferGeometry>;
   private readonly own: Record<string, IUniform> = {
     uTile: { value: new Vector3() },
     uTexel: { value: 1 },
@@ -300,6 +322,24 @@ export class Floor {
       blendSrcAlpha: ZeroFactor,
       blendDstAlpha: OneMinusSrcAlphaFactor,
     });
+    const contactMaterial = new RawShaderMaterial({
+      glslVersion: GLSL3,
+      vertexShader: CONTACT_VERTEX,
+      fragmentShader: CONTACT_FRAGMENT,
+      uniforms,
+      depthTest: false,
+      depthWrite: false,
+      transparent: true,
+      blending: CustomBlending,
+      blendSrc: ZeroFactor,
+      blendDst: OneFactor,
+      blendEquation: AddEquation,
+      blendEquationAlpha: MinEquation,
+    });
+    this.contacts = new Mesh(squares(), contactMaterial);
+    this.contacts.frustumCulled = false;
+    this.contacts.visible = false;
+    this.contactScene.add(this.contacts);
     const triangle = new BufferGeometry();
     triangle.setAttribute(
       'position',
@@ -325,6 +365,22 @@ export class Floor {
     );
     this.prints = { spots: Float32Array.from(spots), presses: Float32Array.from(presses) };
     this.stale = true;
+  }
+
+  /** Takes the stones near the eye that are bodies. The next map darkens the ground at their feet. */
+  setStones(stones: readonly Pick<Placement, 'x' | 'z' | 'scale'>[]): void {
+    const { geometry } = this.contacts;
+    // Or the graphics card would keep the old ones.
+    geometry.dispose();
+    geometry.setAttribute(
+      'stone',
+      new InstancedBufferAttribute(
+        Float32Array.from(stones.flatMap(({ x, z, scale }) => [x, z, scale])),
+        3,
+      ),
+    );
+    geometry.instanceCount = stones.length;
+    this.contacts.visible = stones.length > 0;
   }
 
   /**
@@ -356,17 +412,18 @@ export class Floor {
     this.own.uTexel!.value = texel;
     this.printScene.clear();
     const mesh = layer < PRINTED ? this.printsNear(tile) : null;
+    if (mesh) this.printScene.add(mesh);
+    const steps = [this.scene];
+    if (layer < PRINTED && this.contacts.visible) steps.push(this.contactScene);
+    if (mesh) steps.push(this.printScene);
     renderer.setRenderTarget(this.target, layer);
     // Coarser copies are made once, after the last step.
     const { texture } = this.target;
-    texture.generateMipmaps = mesh === null;
-    renderer.render(this.scene, FLAT);
-    texture.generateMipmaps = true;
-    if (mesh) {
-      this.printScene.add(mesh);
-      renderer.render(this.printScene, FLAT);
-      mesh.geometry.dispose();
-    }
+    steps.forEach((step, i) => {
+      texture.generateMipmaps = i === steps.length - 1;
+      renderer.render(step, FLAT);
+    });
+    mesh?.geometry.dispose();
   }
 
   private printsNear({ x, y, z: half }: Vector3): Mesh | null {
@@ -382,12 +439,7 @@ export class Floor {
       }
     }
     if (near.length === 0) return null;
-    const geometry = new InstancedBufferGeometry();
-    geometry.setAttribute(
-      'corner',
-      new BufferAttribute(new Float32Array([-1, -1, 1, -1, 1, 1, -1, 1]), 2),
-    );
-    geometry.setIndex([0, 1, 2, 0, 2, 3]);
+    const geometry = squares();
     geometry.setAttribute('spot', new InstancedBufferAttribute(new Float32Array(near), 4));
     geometry.setAttribute('press', new InstancedBufferAttribute(new Float32Array(how), 4));
     geometry.instanceCount = near.length / 4;

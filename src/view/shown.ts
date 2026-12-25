@@ -137,7 +137,7 @@ interface Inside {
 }
 
 /** A smaller stone gathers no sand that one could see, in meters. */
-const GATHERS = 0.25;
+const GATHERS = 0.2;
 /** The mesh of the ground is exact this far from the town, in meters. Stones farther out lie on its triangles. */
 const EXACT_WITHIN = 240;
 
@@ -275,6 +275,7 @@ export class ShownColony {
         heightAt: (x, z) => drawn(x, z) + padLift(this.pads, x, z),
         aboveSea: (x, z) => shoreAt(world, terrain, x, z).aboveSea,
         footing: world.surface.footing,
+        wind: world.surface.wind,
         blocks: world.mesh.blocks,
         key: planet.id,
       });
