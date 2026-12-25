@@ -397,7 +397,7 @@ vec3 shaded() {
       color = coveredGround(vPosition, planet, altitude, level, 0.0, 1.0,
         mixed, 0.0, worn, n, soilOpen);
 #ifndef BAR
-      skin = skinOf(vPosition, up, snowAt(color), worn, color, n, soilOpen);
+      skin = skinOf(vPosition, up, n, snowAt(color), worn, color, n, soilOpen);
 #endif
     }
   } else if (finish == 5) {
