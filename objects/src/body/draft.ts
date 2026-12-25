@@ -2,16 +2,32 @@
  * What somebody intends, step by step, before it is known whether legs and ground allow it: when to set
  * off, how fast to go, where to slow down, and where to stop.
  */
-import { type Gait, gaitAt, type Habits, LEG, swingSeconds } from './gait.ts';
+import { type Gait, gaitAt, type Habits, LEG, legBent, swingSeconds } from './gait.ts';
 import { type Wind } from './gusts.ts';
-import { chance, clamp, lerp, lot } from './skeleton.ts';
+import { chance, clamp, ease, lerp, lot } from './skeleton.ts';
+import { MIDDLE } from './beats.ts';
 import { type Way } from './way.ts';
 
 /** The farthest that anybody turns from one foot to the other, in radians. */
 const TURN_PER_STEP = 0.62;
 
-/** How much longer a step lasts at most when somebody pushes as hard as on Earth. An estimate. */
-const LEAP = 0.42;
+/** Speed upward, in meters per second, that a push meant for the weight of Earth gives at most. */
+const TOO_HARD = 0.5;
+
+/** Share of the weight that a gust may press with before people stop to wait. An estimate. */
+const GIVES_UP = 0.24;
+/** They do not wait long: after two or three such whiles they fight for a step, or lose one. */
+const BRACED_SECONDS = 0.6;
+/** Whoever has fought for that many steps stops choosing the moment, and goes on bent low. */
+const MOST_FIGHTS = 36;
+/** Pushed by that share of the weight, somebody who tries a step ends up behind where they were. */
+const LOSES_GROUND = 0.33;
+/** Share of the weight, and pressure in pascals, from which on an arm goes up before the visor. */
+const GUARDS_AT = 0.13;
+const HURTS_AT = 130;
+
+/** Meters that the body gets ahead while the first foot is on its way. */
+const FIRST_STEP = 0.4;
 
 /** What a step or a while of standing should be. The solver turns a list of them into beats. */
 export interface Draft {
@@ -19,8 +35,6 @@ export interface Draft {
   gait: Gait;
   /** False for a while in which the weight is carried evenly, as in standing. */
   bounces: boolean;
-  /** Steps of a skip come in pairs: this one follows or leads another. */
-  pair: 0 | 1 | 2;
   distance: number;
   speed: number;
   side: 1 | -1;
@@ -28,6 +42,8 @@ export interface Draft {
   lands: boolean;
   /** This foot comes down beside the other one, to stand. */
   stands: boolean;
+  /** Both feet stay where they are, one far behind the other, until a gust is over. */
+  braces: boolean;
   /** Where the weight is at the beginning: 1 is over the left foot. */
   over: number;
   /** Nobody steps beyond the place where they stop. */
@@ -36,8 +52,17 @@ export interface Draft {
   spread: number;
   lookAside: number;
   lookDown: number;
+  loose: number;
+  strap: number;
   widen: number;
-  /** How much longer this step is in the air than its push was meant for. 0 for a good step. */
+  /** An arm before the visor, and how much of the body gives way to each shove of the wind. */
+  guard: number;
+  brace: number;
+  /** This foot is dragged along the ground instead of being lifted. */
+  scuffs: boolean;
+  /** How far the trunk falls before it is caught, besides what every step does. */
+  trips: number;
+  /** How far too hard the push of this step is for the weight, from 0 to 1. */
   leap: number;
 }
 
@@ -66,17 +91,31 @@ export function speedInWind(speed: number, along: number): number {
     : speed * (1 + 0.25 * Math.min(1, along * 3)) - speed * Math.min(0.4, along * along * 2);
 }
 
-export function draftWalk(habits: Habits, { way, stops, wind, even }: PlanOptions): Draft[] {
-  const { key, gravity, tired, habit, lightness, native, old, grip } = habits;
+/**
+ * Share of the speed that is left on a slope: 0.1 rises a meter in ten. Hiking function of Tobler
+ * 1993, with the plain as 1.
+ */
+const speedOnSlope = (slope: number): number =>
+  Math.exp(-3.5 * (Math.abs(clamp(slope, -0.6, 0.6) + 0.05) - 0.05));
+
+export function draftWalk(
+  habits: Habits,
+  { way, stops, wind, height, even }: PlanOptions,
+): Draft[] {
+  const { key, gravity, tired, habit, lightness, skill, old, grip, wear } = habits;
   const chanceOf = (place: number): number => (even ? 0 : chance(key, place));
-  // Whoever leans can speed up and slow down by that share of gravity, and no more.
-  const start = Math.min(1.1, gravity * grip * lerp(0.17, 0.27, native)) * (1 - 0.4 * old);
-  const brake = Math.min(1.2, gravity * grip * lerp(0.19, 0.26, native)) * (1 - 0.35 * old);
+  const cruise = gaitAt(habits, habits.speed);
+  // Whoever leans can speed up and slow down by that share of gravity, and no more. Whoever flies has
+  // less time for it, because only the ground can be pushed against.
+  const pushes = Math.min(1, (1.8 * cruise.contact) / cruise.seconds);
+  const start = Math.min(1.1, gravity * grip * lerp(0.17, 0.27, skill)) * (1 - 0.4 * old) * pushes;
+  const brake = Math.min(1.2, gravity * grip * lerp(0.19, 0.26, skill)) * (1 - 0.35 * old) * pushes;
   const drafts: Draft[] = [];
   const firstSide: 1 | -1 = lot(key, 20) > 0.5 ? 1 : -1;
   const unit = Math.sqrt(LEG / gravity);
+  /** Where little weight pulls a body down again, everything that it does in a storm takes longer. */
+  const heavily = clamp(Math.sqrt(8 / gravity), 0.85, 2);
   const standing = gaitAt(habits, 0.3 * habits.speed);
-  const cruise = gaitAt(habits, habits.speed);
   let clock = 0;
   let count = 0;
   let until = 0;
@@ -84,35 +123,53 @@ export function draftWalk(habits: Habits, { way, stops, wind, even }: PlanOption
     drafts.push({
       gait: standing,
       bounces: false,
-      pair: 0,
       side: firstSide,
       lands: false,
       stands: false,
+      braces: false,
       over: 0,
       until,
       rest: 0,
       spread: 0,
       lookAside: 0,
       lookDown: 0,
+      loose: 0,
+      strap: 0,
       widen: 0,
+      guard: 0,
+      brace: 0,
+      scuffs: false,
+      trips: 0,
       leap: 0,
       ...draft,
     });
     clock += draft.seconds;
   };
-  /** A while on both feet: looking around, or bent over to catch breath. */
+  /**
+   * A while on both feet: the weight on one leg and then on the other, a look around, a hand on the
+   * strap; or bent over to catch breath.
+   */
   const stand = (stop: Stop, distance: number): void => {
-    const parts = Math.max(1, Math.round(stop.seconds / (stop.rest ? 1.6 : 1.5)));
+    const parts = Math.max(1, Math.round(stop.seconds / (stop.rest ? 1.6 : 1.15)));
+    let leg = lot(key, 3000 + drafts.length) > 0.5 ? 1 : -1;
+    let hand = 0;
     for (let i = 0; i < parts; i += 1) {
-      const place = 3000 + drafts.length;
+      const place = 3100 + 10 * drafts.length;
+      const settled = !stop.rest && i > 0;
+      // People change legs every few seconds, sooner when these hurt.
+      if (i > 1 && lot(key, place) < 0.3 + 0.3 * tired + 0.3 * wear) leg = -leg;
+      if (i > 1 && lot(key, place + 1) < 0.5) hand = lot(key, place + 2) < 0.5 ? 1 : 0;
+      const firm = 0.75 + 0.25 * lot(key, place + 3);
       add({
         seconds: stop.seconds / parts,
         distance,
         speed: 0,
-        over: i === 0 ? 0 : 0.5 * chance(key, place),
+        over: settled ? 0.62 * firm * leg : stop.rest && i > 0 ? 0.15 * leg : 0,
+        loose: settled ? firm * leg : 0,
+        strap: settled && i + 1 < parts ? hand : 0,
         rest: stop.rest && i > 0 ? 1 : 0,
-        lookAside: stop.rest || i === 0 ? 0 : 0.75 * chance(key, place + 7),
-        lookDown: stop.rest && i > 0 ? 0.25 : 0,
+        lookAside: settled ? 0.75 * chance(key, place + 7) : 0,
+        lookDown: stop.rest && i > 0 ? 0.25 : settled ? 0.12 * chance(key, place + 8) : 0,
       });
     }
   };
@@ -126,12 +183,17 @@ export function draftWalk(habits: Habits, { way, stops, wind, even }: PlanOption
     const mood = 1 + 0.05 * chanceOf(40 + stopIndex);
     /** How fast it may be at a place: the way ahead bends, ends, or blows against the chest. */
     const limit = (distance: number): number => {
-      const { heading, curve } = way.at(distance);
+      const { x, z, heading, curve } = way.at(distance);
+      const [aheadX, aheadZ] = [x + 0.8 * Math.sin(heading), z + 0.8 * Math.cos(heading)];
+      const slope = (height(aheadX, aheadZ) - height(x, z)) / 0.8;
       const push =
         wind.answer(clock) *
         (Math.sin(heading) * wind.toward[0] + Math.cos(heading) * wind.toward[1]);
-      let speed = speedInWind(habits.speed, push) * mood;
+      let speed = speedInWind(habits.speed, push) * speedOnSlope(slope) * mood;
       speed *= 1 - Math.min(0.5, 0.9 * wind.answer(clock) * (Math.abs(curve) > 0 ? 1.4 : 1));
+      // Whoever is worn out falls back, notices it, and pulls themselves together again.
+      const ebb = Math.sin((clock / (9 + 4 * lot(key, 42)) + lot(key, 43)) * Math.PI * 2);
+      speed *= 1 - 0.24 * tired * tired * (1 + ebb) ** 1.5;
       for (const { from, to, radius } of way.bends) {
         if (distance > to || from - distance > 9) continue;
         const slow = Math.min(
@@ -142,9 +204,15 @@ export function draftWalk(habits: Habits, { way, stops, wind, even }: PlanOption
         speed = Math.min(speed, Math.sqrt(slow * slow + 2 * brake * free));
       }
       // Nobody goes faster than they can stop within a few steps, on ice least of all.
-      speed = Math.min(speed, Math.sqrt(2 * brake * 3.2));
+      speed = Math.min(speed, Math.sqrt((2 * brake * 3.2) / pushes));
       const left = Math.max(0, goal.at - distance);
       return Math.min(speed, Math.sqrt(2 * brake * left + 0.01));
+    };
+    /** Share of the weight that the wind presses with against the chest. */
+    const againstAt = (distance: number): number => {
+      const { heading } = way.at(distance);
+      const along = Math.sin(heading) * wind.toward[0] + Math.cos(heading) * wind.toward[1];
+      return along < -0.4 ? wind.answer(clock) : 0;
     };
     let distance = stop.at;
     let side = firstSide;
@@ -155,20 +223,67 @@ export function draftWalk(habits: Habits, { way, stops, wind, even }: PlanOption
     const first = Math.min(limit(distance), start * (lift + shift * 0.4), 0.5 * habits.speed);
     let speed = 0.3 * first;
     distance += 0.35 * speed * shift;
-    add({ seconds: lift, distance, speed, over: -side * 0.72 });
-    distance += ((speed + first) / 2) * lift;
+    // The leg that stays behind can span only so much.
+    const setsOff = Math.min(lift, FIRST_STEP / ((speed + first) / 2));
+    add({ seconds: setsOff, distance, speed, over: -side * 0.72 });
+    distance += ((speed + first) / 2) * setsOff;
     speed = first;
 
     let startle = 0;
-    for (let guard = 0; guard < 4000; guard += 1) {
+    let braced = GIVES_UP;
+    let patience = 2;
+    let guarded = 0;
+    let fights = 0;
+    let gaveGround = false;
+    let stumbles = false;
+    for (let tries = 0; tries < 4000; tries += 1) {
       const left = goal.at - distance;
       if (left < 0.4 && (left < 0.16 || left < 0.6 * speed * lift + 0.1)) break;
       const place = 100 + count;
-      // The two steps of a skip are decided at once.
-      const ahead = cruise.seconds * (cruise.skip > 0 ? 2 : 1);
-      const goalSpeed = Math.min(limit(distance), limit(distance + speed * ahead));
+      // Nobody gains ground against the peak of a storm. They wait, one foot far behind, until it
+      // lets go of them for a moment or they lose their patience.
+      const against = againstAt(distance);
+      const waits = against > braced && fights < MOST_FIGHTS;
+      if (against > GUARDS_AT && wind.felt(clock) > HURTS_AT) guarded = 4;
+      const guard = guarded > 0 ? 1 : 0;
+      if (count > 1 && left > 1 && waits && patience > 0 && speed < 0.42 * habits.speed) {
+        // The wind takes the last of the speed, so the foot in front stays under the body.
+        const before = drafts.at(-1)!;
+        if (before.brace < 1) distance = lerp(before.distance, distance, 0.25);
+        patience -= 1;
+        // The weight goes back and forth between the feet.
+        const sways = 0.05 * chance(key, place + 6000 + patience);
+        const seconds = BRACED_SECONDS * heavily * (0.85 + 0.3 * lot(key, place + 6100 + patience));
+        add({ seconds, distance: distance + sways, speed: 0, side, braces: true, guard, brace: 1 });
+        speed = 0.12 * habits.speed;
+        braced = GIVES_UP - 0.07;
+        continue;
+      }
+      guarded -= 1;
+      if (patience === 0 && waits && count > 1 && left > 1) {
+        // A long low step with the foot from behind. In the worst gusts it goes back even farther.
+        const lost: boolean = !gaveGround && against > LOSES_GROUND && distance - stop.at > 1;
+        gaveGround = lost;
+        fights += 1;
+        const own = 0.8 + 0.4 * lot(key, place + 6200);
+        const gains = lost ? -0.11 * own : 0.26 * own * clamp(1.6 - 2.4 * against, 0.6, 1);
+        const gait = gaitAt(habits, 0.4 * habits.speed);
+        const seconds = Math.min(gait.seconds, (lost ? 0.55 : 0.75) * heavily);
+        const meets = { lands: true, bounces: true, side, guard, brace: 1, widen: 0.03 };
+        add({ ...meets, gait, seconds, distance, speed: (0.5 * gains) / seconds });
+        distance += gains;
+        speed = 0.12 * habits.speed;
+        side = lost ? side : side === 1 ? -1 : 1;
+        count += 1;
+        patience = 1 + Math.round(1.6 * lot(key, place + 6300));
+        continue;
+      }
+      patience = 2 + Math.round(1.4 * lot(key, place + 6300));
+      if (!waits) braced = GIVES_UP;
+      let goalSpeed = Math.min(limit(distance), limit(distance + speed * cruise.seconds));
+      if (waits) goalSpeed = Math.min(goalSpeed, 0.3 * habits.speed);
       const bend = Math.abs(way.at(distance).curve);
-      const least = Math.min(bend > 0 ? goalSpeed : 0.25 * habits.speed, habits.speed);
+      const least = Math.min(bend > 0 || waits ? goalSpeed : 0.25 * habits.speed, habits.speed);
       const after = (seconds: number): number =>
         Math.max(
           least,
@@ -183,45 +298,63 @@ export function draftWalk(habits: Habits, { way, stops, wind, even }: PlanOption
       // Turning on the spot takes many short steps, at the pace of long ones.
       const longest = (gait.step * bend > TURN_PER_STEP ? 1 : 1.12) * cruise.seconds;
       if (gait.seconds > longest) gait = shortened(gait, longest);
+      // Whoever speeds up or brakes hangs out before the feet or behind them. Where little weight
+      // helps, that takes most of what the legs can span, and leaves short steps.
+      const hangsOut = (MIDDLE * Math.abs(target - speed)) / (cruise.seconds * gravity);
+      const spans = Math.max(0.3, 2 * (0.45 - hangsOut));
+      if (gait.flight < 0.5 && gait.step > spans) {
+        gait = shortened(gait, (gait.seconds * spans) / gait.step);
+        target = after(gait.seconds);
+      }
       // A gust that has not been answered yet, and one push too hard, are both met by a quick step.
       const shove = Math.abs(wind.push(clock) - wind.answer(clock));
       const wide = clamp((shove - 0.05) * 6, 0, 1);
-      const leap = habit * lightness * clamp(0.35 + 0.9 * chanceOf(place + 5000), 0, 1);
-      let stretch = 1 + 0.03 * chanceOf(place) + tired * 0.05 * chanceOf(place + 1000);
-      stretch *= 1 + tired * 0.045 * side;
-      const catching = startle > 0.55 || wide > 0.45;
+      // Old legs do not push too hard, and nobody does at a crawl.
+      const eager = habit * lightness * (1 - 0.8 * old) * ease(0.2, 0.6, speed / habits.speed);
+      const leap = eager * clamp(0.35 + 0.9 * chanceOf(place + 5000), 0, 1);
+      let stretch = 1 + 0.025 * chanceOf(place) + tired * 0.09 * chanceOf(place + 1000);
+      stretch *= 1 + unevenOf(habits, side);
+      // Into a gust the steps get shorter, at the speed that is left.
+      if (against > 0) stretch *= 1 - 0.16 * ease(45, 130, wind.felt(clock));
+      // A worn-out foot stays on the ground too long now and then, and the next one has to catch that.
+      const scuffs: boolean =
+        !stumbles && !even && lot(key, place + 6400) < 0.3 * ease(0.45, 0.9, tired);
+      const catching = startle > 0.55 || wide > 0.45 || stumbles;
       if (catching) {
         stretch *= 0.74;
         startle = 0;
       } else {
-        stretch *= 1 + LEAP * leap;
         startle = leap;
+        if (leap > 0.15) gait = hopped(gait, gravity, leap);
       }
-      const skips = gait.skip > 0 && !catching && goalSpeed > 0.8 * habits.speed;
-      if (skips) target = after(ahead);
-      const common = {
+      const seconds = gait.seconds * stretch;
+      add({
         gait,
-        leap: catching ? 0 : LEAP * leap,
+        seconds,
+        distance,
+        speed,
+        side,
+        leap: catching ? 0 : leap,
         bounces: true,
         lands: true,
-        widen: 0.045 * wide + (catching ? 0.035 : 0) + 0.012 * chanceOf(place + 2000),
+        // Tired feet do not keep to a line.
+        widen:
+          0.045 * wide + (catching ? 0.035 : 0) + (0.012 + 0.028 * tired) * chanceOf(place + 2000),
         spread: clamp(Math.max(wide, habit * (0.25 + 0.75 * leap) * (0.4 + lightness)), 0, 1),
         lookDown: 0.12 * habit,
-      };
-      const seconds = gait.seconds * stretch;
-      const uneven = skips ? gait.skip : 0;
-      const from = speed;
-      const steps = skips ? 2 : 1;
-      for (let i = 0; i < steps; i += 1) {
-        const part = seconds * (1 + (i === 0 ? -uneven : uneven));
-        const until = lerp(from, target, (i + 1) / steps);
-        const pair = (skips ? i + 1 : 0) as 0 | 1 | 2;
-        add({ ...common, seconds: part, distance, speed, side, pair });
-        distance += ((speed + until) / 2) * part;
-        speed = until;
-        side = side === 1 ? -1 : 1;
-        count += 1;
-      }
+        guard,
+        brace: waits ? 0.6 : 0,
+        strap: guard > 0 ? 0 : strapAt(habits, count),
+        scuffs,
+        trips: stumbles ? 0.09 : 0,
+      });
+      stumbles = scuffs;
+      // Only the ground can change the speed. In the air the body goes on with what it has.
+      const grounded = Math.min(gait.contact, gait.seconds) * stretch;
+      distance += ((speed + target) / 2) * grounded + target * (seconds - grounded);
+      speed = target;
+      side = side === 1 ? -1 : 1;
+      count += 1;
     }
     // The last foot lands where the walk ends, and the other one joins it.
     const left = goal.at - distance;
@@ -242,10 +375,39 @@ export function draftWalk(habits: Habits, { way, stops, wind, even }: PlanOption
   return drafts;
 }
 
+/**
+ * Whoever has carried a pack for years hangs an arm into its strap for a while. That takes the weight
+ * of the arm off the shoulder, so it pays where weight is great, and is never done where arms float.
+ */
+function strapAt({ key, load, skill, habit, tired }: Habits, count: number): number {
+  const wish = 0.1 + 0.75 * skill * (load - 0.75) + 0.25 * tired * (load - 0.6);
+  return lot(key, 6500 + Math.floor(count / 11)) < clamp(wish, 0, 0.75) * (1 - habit) ? 1 : 0;
+}
+
+/** Whoever has a sore knee takes the weight off it early, so the step that follows it is short. */
+export const unevenOf = ({ wear, sore, tired }: Habits, side: 1 | -1): number =>
+  -0.26 * wear * side * sore + 0.035 * tired * side;
+
+/** Whoever still pushes as on Earth is thrown up by it, and hangs in the air until gravity is done. */
+function hopped(gait: Gait, gravity: number, leap: number): Gait {
+  const contact = 0.34;
+  const seconds = contact + (2 * TOO_HARD * leap) / gravity;
+  return {
+    ...gait,
+    contact,
+    seconds,
+    step: gait.speed * seconds,
+    reach: legBent(26),
+    pushOff: 0.5 + 0.45 * Math.min(1, gait.speed),
+    under: 0.09,
+    flight: 1,
+  };
+}
+
 /** The same speed with shorter and quicker steps, as when somebody sets off or turns around. */
 function shortened(gait: Gait, seconds: number): Gait {
   const share = seconds / gait.seconds;
-  const { step, contact, strike, pushOff, rise } = gait;
+  const { step, contact, strike, pushOff, knee } = gait;
   return {
     ...gait,
     seconds,
@@ -253,7 +415,8 @@ function shortened(gait: Gait, seconds: number): Gait {
     contact: contact * share,
     strike: strike * share,
     pushOff: pushOff * Math.sqrt(share),
-    rise: rise * share * share,
+    // A short step falls less far.
+    knee: { ...knee, gives: lerp(knee.meets, knee.gives, share) },
   };
 }
 
@@ -263,29 +426,33 @@ export const EVEN_STEPS = 8;
 export function evenSteps(habits: Habits, { wind }: PlanOptions): Draft[] {
   const speed = speedInWind(habits.speed, wind.steady * wind.toward[1]);
   const gait = gaitAt(habits, speed);
-  const uneven = gait.skip;
   let distance = 0;
   return Array.from({ length: EVEN_STEPS * 3 }, (_, i) => {
-    const second = i % 2 === 1;
-    const seconds =
-      gait.seconds * (1 + (second ? uneven : -uneven) + habits.tired * (second ? 0.045 : -0.045));
+    const side = i % 2 === 1 ? -1 : 1;
+    const seconds = gait.seconds * (1 + unevenOf(habits, side));
     const draft: Draft = {
       seconds,
       gait,
       bounces: true,
-      pair: uneven > 0 ? (second ? 2 : 1) : 0,
       distance,
       speed,
-      side: second ? -1 : 1,
+      side,
       lands: true,
       stands: false,
+      braces: false,
       over: 0,
       until: Infinity,
       rest: 0,
       spread: habits.habit * (0.3 + 0.4 * habits.lightness),
       lookAside: 0,
       lookDown: 0.12 * habits.habit,
+      loose: 0,
+      strap: 0,
       widen: 0,
+      guard: wind.steady * -wind.toward[1] > GUARDS_AT ? 1 : 0,
+      brace: 0,
+      scuffs: false,
+      trips: 0,
       leap: 0,
     };
     distance += speed * seconds;

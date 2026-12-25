@@ -52,6 +52,15 @@ export interface Pose {
   headTurn: Triple;
   /** Share by which the chest widens with a breath. */
   breath: number;
+  /** Meters by which the spine is pressed together, and by which the pack has sunk in its straps. */
+  sag?: number;
+  packSag?: number;
+  /** Meters by which the shoulders are drawn up, or hang when this is negative. */
+  shrug?: number;
+  /** Fingers of each hand: 0 is loose, 1 a fist, -1 stretched out. */
+  curl?: Record<Side, number>;
+  /** Where each piece of the loose ribbon on the pack points, from the pack outward. */
+  ribbon?: readonly Triple[];
   arms: Record<Side, ArmPose>;
   legs: Record<Side, LegPose>;
 }
@@ -64,6 +73,9 @@ export const ease = (from: number, to: number, value: number): number => {
   const t = clamp((value - from) / (to - from), 0, 1);
   return t * t * (3 - 2 * t);
 };
+
+/** From one mark to the next without a corner. */
+export const glide = (t: number): number => (1 - Math.cos(Math.PI * t)) / 2;
 
 /** A number from 0 to 1 that belongs to a person and a place in their life. Always the same. */
 export function lot(key: number, place: number): number {
@@ -89,6 +101,8 @@ export function hermite(a: number, slopeA: number, b: number, slopeB: number, t:
 
 /** Where a loaded ankle in a boot stops to bend, about 34 degrees. An estimate. */
 export const DEEPEST = 0.6;
+/** How far a boot lets the toes point away from the shin, about 32 degrees. A bare foot does 50. */
+export const POINTED = -0.56;
 
 /** The knee, found the same way as in the skeleton of the figure. */
 export function kneeOf(hip: Triple, ankle: Triple, pole: Triple): Triple {
@@ -107,3 +121,29 @@ export function kneeOf(hip: Triple, ankle: Triple, pole: Triple): Triple {
     hip[2] + uz * share + pz * out,
   ];
 }
+
+/** A turn as its three rows. */
+export type Matrix = readonly number[];
+/** Turn around y, then tilt around x, then lean around z, for angles in the order x, y, z. */
+export function turnMatrix([x, y, z]: Triple): Matrix {
+  const [a, b] = [Math.cos(x), Math.sin(x)];
+  const [c, d] = [Math.cos(y), Math.sin(y)];
+  const [e, f] = [Math.cos(z), Math.sin(z)];
+  return [
+    c * e + d * b * f,
+    d * b * e - c * f,
+    a * d,
+    a * f,
+    a * e,
+    -b,
+    c * b * f - d * e,
+    d * f + c * b * e,
+    a * c,
+  ];
+}
+/** A place given in the space of a bone. */
+export const moved = (origin: Triple, m: Matrix, x: number, y: number, z: number): Triple => [
+  origin[0] + m[0]! * x + m[1]! * y + m[2]! * z,
+  origin[1] + m[3]! * x + m[4]! * y + m[5]! * z,
+  origin[2] + m[6]! * x + m[7]! * y + m[8]! * z,
+];

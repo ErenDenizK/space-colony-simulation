@@ -1,7 +1,7 @@
 import { Color, DoubleSide, Group, Mesh, type MeshStandardMaterial, Vector3 } from 'three';
-import type { ColonyObject, Lamp, ObjectDefinition, ParameterValues } from '../../contract';
+import type { ColonyObject, Lamp, Motion, ObjectDefinition, ParameterValues } from '../../contract';
 import type { BodySelf, BodyWorld } from '../../body/traits.ts';
-import { treadOf } from '../../body/walk.ts';
+import { type Tread, treadOf, waitOf } from '../../body/walk.ts';
 import { lerp } from '../../kit/shapes';
 import { createBody } from './body';
 import { addBoots } from './boots';
@@ -10,7 +10,7 @@ import { createContact, createLip } from './footing';
 import { addHands } from './hands';
 import { addHelmet, FACE_LAMP, visorGleam } from './helmet';
 import { addPack, addSeat } from './pack';
-import { createStance, POSES, SEAT_METERS, sunk } from './poses';
+import { createStance, POSES, ROUND_SECONDS, SEAT_METERS, sunk } from './poses';
 import { type Pose, solvePose } from './rig';
 import { SkinBin } from './skin-bin';
 import { ACCENTS, addSuit } from './suit';
@@ -21,6 +21,8 @@ const COLLAR_LIGHT = new Color(1, 0.86, 0.7);
 /** A person who can be put into any pose, such as the moments of a `Journey`. */
 export interface Figure extends ColonyObject {
   show: (pose: Pose) => void;
+  /** The pose whose bones do not bend the figure at all, for `bonesFrom`. */
+  sculptedIn: Pose;
 }
 
 /** What the walk follows from: the world, and who walks. */
@@ -95,7 +97,9 @@ export const definition = {
     const person = createPerson(random);
     const girth = lerp(0.95, 1.06, random());
     const sink = footing === 'soil' ? 0.014 : footing === 'ice' ? 0.004 : 0;
-    const stance = createStance(name, sink, random, treadOf(...bodyFrom(values)).at);
+    const [self, world] = bodyFrom(values);
+    const walk = treadOf(self, world);
+    const stance = createStance(name, sink, random, walk.at);
     const rest = solvePose(stance.sculptAt);
     const bin = new SkinBin(rest, wear);
     const body = createBody(rest, { girth, shoulders: lerp(0.98, 1.05, person.jaw) });
@@ -107,7 +111,7 @@ export const definition = {
     });
     addHelmet(bin, rest);
     addFace(bin, person);
-    addPack(bin);
+    addPack(bin, ACCENTS[Math.round(accent)] ?? ACCENTS[0]!);
     addHands(bin, stance.grips, rest);
     addBoots(bin, rest, footing);
     if (footing === 'deck') addTether(bin, body.suit, rest);
@@ -211,11 +215,30 @@ export const definition = {
     };
     const update = (time: number): void => put(stance.at(time));
     update(0);
+
+    const looping = ({ seconds, meters, at, scale }: Tread): Motion => ({
+      seconds,
+      loops: true,
+      // The figure keeps its size of 1.75 m here. Whoever plays it scales it, and the way with it.
+      ...(meters > 0 && { meters: meters / scale }),
+      pose: (time) => put(sunk(at(time), sink)),
+    });
+    // Hands are sculpted around what they hold, so a figure has the movements that suit its hands.
+    const motions: Record<string, Motion> =
+      name === 'walk'
+        ? {
+            walk: looping(walk),
+            stand: looping(waitOf(self, world)),
+            rest: looping(waitOf(self, world, true)),
+          }
+        : { [name]: { seconds: ROUND_SECONDS, loops: true, pose: update } };
     return {
       root,
       lamps: lit > 0 ? [lamp] : [],
       update,
       show: (pose) => put(sunk(pose, sink)),
+      sculptedIn: stance.sculptAt,
+      motions,
     };
   },
 } satisfies ObjectDefinition;

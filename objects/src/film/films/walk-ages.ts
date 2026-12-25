@@ -1,5 +1,5 @@
 import type { Film } from '../main';
-import { enter, secondsTo, somebody, WORLDS } from './walk-one';
+import { abreast, enter, secondsTo, somebody, WORLDS } from './walk-one';
 
 /**
  * One world, five people: a child who was born here, a grown person, an old one, a worn-out one, and
@@ -29,17 +29,19 @@ export const film: Film = {
       }
     }
     const apart = 1.7;
-    studio.look([0, 1.3, 14.5], [0, 0.92, 0], 20, 7);
-    const starts = walkers.map(({ journey }) => secondsTo(journey, 6));
-    const rest = spent.journey.at(pause + 2).x;
-    return (time) => {
-      walkers.forEach(({ journey, show }, i) => {
-        const from = starts[i]!;
-        const a = journey.at(from).x;
-        const b = journey.at(from + film.seconds).x;
-        show(from + time, a + ((b - a) * time) / film.seconds - (i - 2) * apart);
-      });
-      spent.show(pause + time, rest - 2 * apart);
-    };
+    studio.look([0, 2.5, 14.5], [0, 0.92, 0], 20, 7);
+    return abreast(
+      studio,
+      [
+        ...walkers.map((walker, i) => ({
+          walker,
+          from: secondsTo(walker.journey, 6),
+          atX: (i - 2) * apart,
+        })),
+        { walker: spent, from: pause, atX: 2 * apart },
+      ],
+      film.seconds,
+      apart - 0.1,
+    );
   },
 };

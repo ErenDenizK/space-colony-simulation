@@ -7,21 +7,28 @@
  * integrated twice by hand, so that any moment can be asked for.
  */
 
-/** The push of one foot in a lope: how long, and how much speed it gives in all. */
+/**
+ * The push of one foot in a lope: how long, and how much speed it gives in all. With `early` the
+ * push is hardest before the middle, as in runners. The body then leaves the ground higher than it
+ * came down, on a longer leg. 0 is even, and more than 0.5 would pull.
+ */
 export interface Thrust {
   contact: number;
   impulse: number;
+  early: number;
 }
 
 /** Acceleration, speed, and way that a push has given some seconds after touchdown. */
 export type Motion = [acceleration: number, speed: number, way: number];
 
-function thrustAt({ contact, impulse }: Thrust, time: number, out: Motion): Motion {
+function thrustAt({ contact, impulse, early }: Thrust, time: number, out: Motion): Motion {
   const share = Math.max(0, Math.min(1, time / contact)) * Math.PI;
-  out[0] = time > 0 && time < contact ? ((impulse * Math.PI) / (2 * contact)) * Math.sin(share) : 0;
-  out[1] = (impulse / 2) * (1 - Math.cos(share));
+  const [sin, cos] = [Math.sin(share), Math.cos(share)];
+  const inside = time > 0 && time < contact;
+  out[0] = inside ? ((impulse * Math.PI) / (2 * contact)) * sin * (1 + 2 * early * cos) : 0;
+  out[1] = (impulse / 2) * (1 - cos + early * sin * sin);
   out[2] =
-    ((impulse * contact) / (2 * Math.PI)) * (share - Math.sin(share)) +
+    ((impulse * contact) / (2 * Math.PI)) * (share - sin + (early / 2) * (share - sin * cos)) +
     Math.max(0, time - contact) * impulse;
   return out;
 }
@@ -65,27 +72,30 @@ export function steer(
 }
 
 /**
- * One step in the vertical. A walking body rides over the standing leg like a pendulum on its head:
- * both feet together push hardest between two steps. A loping body is thrown by one foot at a time.
+ * One step in the vertical. A walking body rides over the standing leg, which gives way under the
+ * landing and straightens again: `ridden` in beats.ts finds that path. A loping body is thrown by one
+ * foot at a time.
  */
 export interface Bounce {
   seconds: number;
   /** 1 is walking, 0 a lope. Between them, near the change, a body does some of both. */
   arch: number;
-  /** Rise of a walking body, and the moment when both feet push hardest. */
-  rise: number;
-  peak: number;
+  /** Path of a walking body: how much of one, two, and three swings in a step it has. */
+  waves: Waves;
   own: Thrust;
   /** The foot before, and how long it had been on the ground at this touchdown. */
   last: Thrust;
   lastAge: number;
 }
 
+/** Share of the cosine and of the sine of each swing, in meters. */
+export type Waves = readonly (readonly [cos: number, sin: number])[];
+
 const scratch: Motion = [0, 0, 0];
 
 /** What weight and both feet do to the center of mass after a touchdown, without its first speed. */
 export function bounceAt(bounce: Bounce, gravity: number, time: number, out: Motion): Motion {
-  const { own, last, lastAge, arch, rise, peak, seconds } = bounce;
+  const { own, last, lastAge, arch, waves, seconds } = bounce;
   out[0] = out[1] = out[2] = 0;
   if (arch < 1) {
     thrustAt(own, time, out);
@@ -99,38 +109,33 @@ export function bounceAt(bounce: Bounce, gravity: number, time: number, out: Mot
   }
   if (arch > 0) {
     const rate = (Math.PI * 2) / seconds;
-    const size = Math.min(rise / 2, (0.9 * gravity) / (rate * rate)) * arch;
-    const [now, then] = [rate * (time - peak), -rate * peak];
-    out[0] += size * rate * rate * Math.cos(now);
-    out[1] += size * rate * (Math.sin(now) - Math.sin(then));
-    out[2] += size * (Math.cos(then) - Math.cos(now) - rate * Math.sin(then) * time);
+    // The first swing gives all others. This runs often, so it makes no arrays.
+    const c1 = Math.cos(rate * time);
+    const s1 = Math.sin(rate * time);
+    let c = 1;
+    let s = 0;
+    let pull = 0;
+    let climb = 0;
+    let up = 0;
+    for (let i = 0; i < waves.length; i += 1) {
+      const wave = waves[i]!;
+      const cos = wave[0];
+      const sin = wave[1];
+      const turned = c * c1 - s * s1;
+      s = s * c1 + c * s1;
+      c = turned;
+      const pace = rate * (i + 1);
+      pull -= pace * pace * (cos * c + sin * s);
+      climb += pace * (sin * (c - 1) - cos * s);
+      up += cos * (c - 1) + sin * (s - pace * time);
+    }
+    out[0] += arch * pull;
+    out[1] += arch * climb;
+    out[2] += arch * up;
   }
   return out;
 }
 
-/** Vertical speed and height at each touchdown of a gait that repeats, the first one at 0. */
-export function settle(
-  steps: readonly Bounce[],
-  gravity: number,
-): { speed: number; height: number }[] {
-  const ends = steps.map((step) => bounceAt(step, gravity, step.seconds, [0, 0, 0]));
-  let speed = 0;
-  let height = 0;
-  let total = 0;
-  steps.forEach((step, i) => {
-    height += speed * step.seconds + ends[i]![2];
-    speed += ends[i]![1];
-    total += step.seconds;
-  });
-  // The first speed that brings the body back to the same height.
-  const first = -height / total;
-  let at = { speed: first, height: 0 };
-  return steps.map((step, i) => {
-    const now = at;
-    at = {
-      speed: now.speed + ends[i]![1],
-      height: now.height + now.speed * step.seconds + ends[i]![2],
-    };
-    return now;
-  });
-}
+/** Vertical speed at the touchdowns of a step that goes on forever and comes down where it began. */
+export const settle = (step: Bounce, gravity: number): number =>
+  -bounceAt(step, gravity, step.seconds, [0, 0, 0])[2] / step.seconds;

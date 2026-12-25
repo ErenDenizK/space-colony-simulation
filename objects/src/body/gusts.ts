@@ -4,8 +4,9 @@
  * Push = half the density times the square of the speed times the area. Thin air pushes on nobody:
  * 30 m/s on Mars weighs less than a full glass of water.
  */
+import { habitsOf } from './gait.ts';
 import { clamp, lot } from './skeleton.ts';
-import type { BodyWorld } from './traits.ts';
+import type { BodySelf, BodyWorld } from './traits.ts';
 
 /** Drag area of a grown person in a suit with a pack, in square meters. Estimate from 0.75 x 1.1. */
 const DRAG_AREA = 0.82;
@@ -15,14 +16,22 @@ const STORM_PASCALS = 1000;
 const PEAK = 1.6;
 /** Nobody leans farther and still walks. */
 export const MOST_LEAN = 0.44;
+/** Share of the weight that is more than anybody can lean against. */
+const BLOWN_OVER = Math.tan(MOST_LEAN);
 
-/** Gusts from a slow swell to a quick shove: cycles per second and share. An estimate. */
+/**
+ * Gusts from a slow swell to the buffeting that shakes a body: cycles per second and share. Above the
+ * slowest ones the strength of a wave falls with the cube root of its pace, as in the spectrum of
+ * Kaimal et al. 1972. Waves shorter than a person push on one side only, so the last are weaker.
+ */
 const WAVES: readonly (readonly [cycles: number, share: number])[] = [
-  [0.043, 0.3],
-  [0.097, 0.28],
-  [0.19, 0.22],
-  [0.37, 0.13],
-  [0.71, 0.07],
+  [0.043, 0.24],
+  [0.097, 0.2],
+  [0.19, 0.17],
+  [0.37, 0.135],
+  [0.71, 0.105],
+  [1.37, 0.08],
+  [2.3, 0.045],
 ];
 
 export interface Wind {
@@ -33,8 +42,12 @@ export interface Wind {
   steady: number;
   /** Where it blows to, as x and z. */
   toward: readonly [number, number];
-  /** Mean speed in meters per second. */
+  /** Speed at a moment, in meters per second, and its mean. */
+  blow: (time: number) => number;
   speed: number;
+  density: number;
+  /** Pressure of the moving air in pascals, as a face turned into it feels it a little later. */
+  felt: (time: number) => number;
 }
 
 /**
@@ -63,21 +76,29 @@ export function windOn(world: BodyWorld, scale: number, kilograms: number, key: 
   });
   const weight = kilograms * gravity;
   const ratio = (0.5 * airDensity * speed * speed * DRAG_AREA * scale * scale) / weight;
-  const at = (time: number, own: boolean): number => {
-    let share = 1;
-    for (const wave of waves)
-      share += own
-        ? wave.share * Math.sin(wave.rate * time + wave.phase)
-        : wave.weak * Math.sin(wave.rate * time + wave.late);
-    return ratio * share * share;
-  };
+  const own = (time: number): number =>
+    waves.reduce((sum, { share, rate, phase }) => sum + share * Math.sin(rate * time + phase), 1);
+  const late = (time: number): number =>
+    waves.reduce((sum, wave) => sum + wave.weak * Math.sin(wave.rate * time + wave.late), 1);
   return {
-    push: (time) => at(time, true),
-    answer: (time) => at(time, false),
+    push: (time) => ratio * own(time) ** 2,
+    answer: (time) => ratio * late(time) ** 2,
+    blow: (time) => speed * own(time),
+    density: airDensity,
+    felt: (time) => 0.5 * airDensity * (speed * late(time)) ** 2,
     steady: ratio * (1 + waves.reduce((sum, wave) => sum + wave.share ** 2 / 2, 0)),
     toward: [Math.sin(windHeading), Math.cos(windHeading)],
     speed,
   };
+}
+
+/**
+ * Whether somebody can be outside on their feet. Dense air on a light world can push with more than
+ * the weight. Then nobody walks: people wait inside, or lie down and hold on.
+ */
+export function canStand(self: BodySelf, world: BodyWorld): boolean {
+  const { scale, kilograms, key } = habitsOf(self, world);
+  return windOn(world, scale, kilograms, key).steady < BLOWN_OVER;
 }
 
 /**

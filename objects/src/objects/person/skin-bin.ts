@@ -14,6 +14,9 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { type Paint, PartBin } from '../../kit/shapes';
 import { type BoneName, boneIndex, BONES, type Frames } from './rig';
 
+/** The page plays people with two bones for each corner, so the figure is made for two. */
+const STRONGEST = 2;
+
 export type Weights = readonly (readonly [bone: number, share: number])[];
 export type WeightsAt = (point: Vector3) => Weights;
 
@@ -26,7 +29,8 @@ export class SkinBin {
   readonly skeleton: Skeleton;
 
   constructor(
-    private readonly rest: Frames,
+    /** The skeleton in the pose that everything is sculpted in. */
+    readonly rest: Frames,
     /** 0 is new, 1 has seen years of work. */
     readonly wear = 0,
   ) {
@@ -61,7 +65,7 @@ export class SkinBin {
       }
       const weights = [...carried(point.fromBufferAttribute(position, i))]
         .sort((a, b) => b[1] - a[1])
-        .slice(0, 4);
+        .slice(0, STRONGEST);
       const total = weights.reduce((sum, [, share]) => sum + share, 0);
       weights.forEach(([bone, share], slot) => {
         indices[i * 4 + slot] = bone;

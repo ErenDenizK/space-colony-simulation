@@ -2,6 +2,7 @@ import { Color, Vector3 } from 'three';
 import { blend, PALETTE, shade } from '../../kit/palette';
 import { lerp, smoothstep } from '../../kit/shapes';
 import { CUFF } from './body';
+import { KNUCKLES, MIDDLE_JOINTS } from '../../body/bones.ts';
 import { cast } from './mesher';
 import type { Grip } from './poses';
 import { boneIndex, type Frames, type Side, SIDES } from './rig';
@@ -136,7 +137,10 @@ const palm: Field = (x, y, z) => {
  * Palm, fingers, and thumb as one skin. Near the knuckles the fingers grow out of the palm with a
  * web between them; farther out a shallow valley parts them, as in a thick mitten.
  */
-function gloveForm(grip: GripShape, held?: Field): { form: Field; joints: Vector3[] } {
+function gloveForm(
+  grip: GripShape,
+  held?: Field,
+): { form: Field; joints: Vector3[]; onThumb: (x: number, y: number, z: number) => boolean } {
   const fingers = FINGERS.map((finger, i) => {
     const joints = fingerJoints(grip, i);
     return { joints, form: digit(joints, finger.radius), knuckle: joints[1]! };
@@ -146,6 +150,10 @@ function gloveForm(grip: GripShape, held?: Field): { form: Field; joints: Vector
   // The ball of the thumb belongs to the palm, so the thumb grows out of it.
   const ball = capsule(ROOT, triple(joints[0]!.clone().lerp(joints[1]!, 0.75)), 0.016, 0.0135);
   return {
+    onThumb: (x, y, z) => {
+      const near = Math.min(thumb(x, y, z), ball(x, y, z));
+      return fingers.every(({ form }) => form(x, y, z) > near);
+    },
     joints: [...fingers.flatMap((finger) => finger.joints), ...joints],
     form: (x, y, z) => {
       let d = blendMin(palm(x, y, z), ball(x, y, z), 0.02);
@@ -166,7 +174,7 @@ export function addHands(bin: SkinBin, grips: Record<Side, Grip>, rest: Frames):
     const mirror = side === 'L' ? 1 : -1;
     const hand = rest[`hand${side}`];
     const fore = rest[`fore${side}`];
-    const { form, joints } = gloveForm(
+    const { form, joints, onThumb } = gloveForm(
       GRIPS[grips[side]],
       grips[side] === 'steady' ? BARREL : undefined,
     );
@@ -177,14 +185,26 @@ export function addHands(bin: SkinBin, grips: Record<Side, Grip>, rest: Frames):
     // The cuff is narrower than the ring that clamps it, however the hand is turned in it.
     const cuff = capsule(triple(inRing), triple(wrist), 0.0375, 0.0305);
     const skin: Field = (x, y, z) => blendMin(glove(x, y, z), cuff(x, y, z), 0.018);
+    const toHand = hand.clone().invert();
+    const q = new Vector3();
+    const [knuckles, middles] = [KNUCKLES[1], KNUCKLES[1] + MIDDLE_JOINTS[1]];
     const weights: WeightsAt = (point) => {
       const share = smoothstep(0.034, 0.008, point.distanceTo(inRing));
+      if (share > 0)
+        return [
+          [boneIndex(`hand${side}`), 1 - share],
+          [boneIndex(`fore${side}`), share],
+        ];
+      q.copy(point).applyMatrix4(toHand);
+      if (onThumb(q.x * mirror, q.y, q.z)) return [[boneIndex(`hand${side}`), 1]];
+      const inPalm = smoothstep(knuckles + 0.012, knuckles - 0.012, q.y);
+      const inFingers = smoothstep(middles + 0.01, middles - 0.01, q.y);
       return [
-        [boneIndex(`hand${side}`), 1 - share],
-        [boneIndex(`fore${side}`), share],
+        [boneIndex(`hand${side}`), 1 - inPalm],
+        [boneIndex(`palm${side}`), inPalm - inFingers],
+        [boneIndex(`fingers${side}`), inFingers],
       ];
     };
-    const toHand = hand.clone().invert();
     const toFore = fore.clone().invert();
     const p = new Vector3();
     const back = shade(PALETTE.ballast, 0.98);
