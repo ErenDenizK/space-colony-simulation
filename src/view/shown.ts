@@ -122,7 +122,7 @@ export class ShownColony {
           Math.abs(groundAt(world, terrain, x, z + 14) - y),
         );
         const { wet, aboveSea } = shoreAt(world, terrain, x, z);
-        return { y, steep: lean > 5 || aboveSea < 1.2, wet };
+        return { y, steep: lean > 5 || aboveSea < 0.75, wet };
       },
       world.look.cloudWorld ? null : fitPattern(world.look.pattern, world.against),
       world.front,

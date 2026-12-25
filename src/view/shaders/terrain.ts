@@ -1,8 +1,8 @@
 /** The ground: quiet open plains, layered rock walls, frost, and water. */
 
-import { AIR, LIGHT } from './air.ts';
+import { AIR, LAY, LIGHT } from './air.ts';
 import { COVER } from './cover.ts';
-import { SWELL, WATER } from './sea.ts';
+import { SURF, SWELL, WATER } from './sea.ts';
 import { SETTLED } from './settled.ts';
 
 export const TERRAIN_VERTEX = /* glsl */ `
@@ -14,6 +14,8 @@ in vec3 normal;
 in vec4 ground;
 in float sea;
 #ifdef SEA
+${LAY}
+${SURF}
 ${SWELL}
 out float vLift;
 #endif
@@ -30,8 +32,8 @@ void main() {
 #ifdef SEA
   vLift = 0.0;
   float away = length(position.xz);
-  if (sea < 0.0 && away < 6000.0) {
-    vLift = swellHeight(position.xz, -sea, max(away * uSeaScale.y, uSeaScale.z)) * smoothstep(6000.0, 4000.0, away);
+  if (sea < 5.0 && away < 6000.0) {
+    vLift = seaLift(position.xz, sea, max(away * uSeaScale.y, uSeaScale.z)) * smoothstep(6000.0, 4000.0, away);
     at.y += vLift;
   }
 #endif
@@ -271,6 +273,7 @@ ${SETTLED}
 uniform vec3 uSeaColor;
 uniform vec3 uIceColor;
 #ifdef SEA
+${SURF}
 ${SWELL}
 ${WATER}
 in float vLift;
@@ -366,7 +369,8 @@ void main() {
   float worn = wornAt(vPosition);
   // The triangles are too coarse to draw the water's edge beside a town.
 #ifdef SEA
-  float sea = seaAt(vPosition.xz, vSea);
+  vec4 coast = coastAt(vPosition.xz, vSea);
+  float sea = coast.x;
   float edge = max(fwidth(sea), 0.02);
   // The same holds for the light on the last steps down to the water.
   n = normalize(mix(n, up, 0.85 * smoothstep(3.5, 0.0, sea) * smoothstep(2500.0, 900.0, away)));
@@ -374,14 +378,13 @@ void main() {
   // The border of the ice breaks up into floes.
   float floes = texture(uNoise, planet / 7400.0).b * 0.6 + texture(uNoise, planet / 1900.0).b * 0.4;
   float ice = smoothstep(0.42, 0.58, climateAt(planet).g * 1.3 - 0.15 + (floes - 0.5) * 0.5);
-  Shore shore = Shore(sea, 0.0, 0.0);
-  if (ice < 1.0) shore = shoreAt(vPosition.xz, sea, away, edge);
+  Shore shore = shoreAt(vPosition.xz, coast, away, eye);
   sea = mix(shore.sea, sea, ice);
   float wet = smoothstep(edge, -edge, sea);
-  if (wet >= 1.0 && ice <= 0.0 && sea < -4.0 * edge) {
+  if (wet >= 1.0 && ice <= 0.0 && sea < -4.0 * edge && shore.depth > 1.5) {
     // Open water has nothing in common with the ground, and most of the picture may be water.
     Light above = lightAt(vPosition, up, open, uPlain);
-    outColor = vec4(waterAt(vPosition, up, eye, away, -sea, uPlain * 0.6, planet, above, shore.foam), 1.0);
+    outColor = vec4(waterAt(vPosition, up, eye, away, uPlain * 0.6, planet, above, shore), 1.0);
     return;
   }
 #endif
@@ -424,7 +427,7 @@ void main() {
 
 #ifdef SEA
   wash(sea, shore, away, cover);
-  float soaked = shore.soaked * (1.0 - wet) * (1.0 - ice);
+  float soaked = shore.film * (1.0 - wet) * (1.0 - ice);
   vec3 dry = color;
   color *= mix(1.0, 0.72, cover.damp * (1.0 - ice)) * mix(1.0, 0.7, soaked);
   if (ice > 0.0) {
@@ -494,7 +497,7 @@ void main() {
   }
   if (wet * (1.0 - ice) > 0.0) {
     Light above = lightAt(vPosition, up, open, uPlain);
-    vec3 water = waterAt(vPosition, up, eye, away, max(-sea, 0.0), dry * 0.6, planet, above, shore.foam);
+    vec3 water = waterAt(vPosition, up, eye, away, mix(dry, uPlain, smoothstep(0.4, 1.5, shore.depth)) * 0.6, planet, above, shore);
     result = mix(result, water, wet * (1.0 - ice));
   }
 #endif

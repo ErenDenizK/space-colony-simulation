@@ -8,14 +8,12 @@ import { createLook, type Look, type Rgb } from './look.ts';
 import { lerp, smoothstep } from '../core/math.ts';
 import { Noise } from './noise.ts';
 import { buildTerrainMesh, type TerrainMeshData } from './terrain-mesh.ts';
-import { seaCauses, type SeaCauses } from './sea.ts';
+import { seaCauses, seaScale, surfPeriod, type SeaCauses } from './sea.ts';
+import { layOf, type Lay } from './shore.ts';
 import { chooseSite, type Site } from './site.ts';
 import { giantBearing } from './sky.ts';
 import { surfaceOf, type Surface } from './surface.ts';
 import { Terrain, directionFromSite, frameAt, type SiteFrame, type Vector } from './terrain.ts';
-
-/** Heights above the sea are stored as h / (1 + |h| / range). See `seaAt` in the shaders. */
-const LAY_SEA_RANGE = 3;
 
 /** Radius of the level ground under a settlement, and where it runs out, in meters. */
 const PAD = { inner: 190, outer: 430 };
@@ -38,11 +36,8 @@ export interface WorldData {
   /** Direction that the settlement looks toward. The finest view stays behind it. */
   front: number;
   against: Site['against'];
-  /**
-   * The land around the settlement, row by row, or null where decks float. Each place has two
-   * numbers: the height of the ground, and the height above the sea, squeezed into a small range.
-   */
-  lay: { values: Float32Array<ArrayBuffer>; size: number; half: number } | null;
+  /** The land around the settlement and the waves that reach it, or null where decks float. */
+  lay: Lay | null;
   /** Share of the second kind of soil at the settlement, and how it changes per meter along x and z. */
   soil: [number, number, number];
 }
@@ -61,6 +56,12 @@ export function buildWorld(planet: Planet, segments: number): WorldData {
   const frame = prepareSite(terrain, up);
   const air = buildAirTables(look);
   const surface = surfaceOf(planet, facts, { front, against });
+  const sea = seaCauses(
+    look.sea,
+    facts,
+    surface.wind,
+    (openWater(terrain, frame, front) * facts.radiusKilometers * 1000) / look.radius,
+  );
   return {
     look,
     air,
@@ -69,17 +70,12 @@ export function buildWorld(planet: Planet, segments: number): WorldData {
     mesh: buildTerrainMesh(terrain, frame, segments),
     clouds: buildCloudMap(look, planet.parameters, frame),
     surface,
-    sea: seaCauses(
-      look.sea,
-      facts,
-      surface.wind,
-      (openWater(terrain, frame, front) * facts.radiusKilometers * 1000) / look.radius,
-    ),
+    sea,
     seaRadius: look.radius + terrain.seaLevel,
     front,
     against,
     soil: soilAround(terrain, frame),
-    lay: look.cloudWorld ? null : layAround(terrain, frame),
+    lay: look.cloudWorld ? null : layAround(terrain, frame, sea),
   };
 }
 
@@ -130,22 +126,27 @@ function openWater(terrain: Terrain, frame: SiteFrame, front: number): number {
   return sum > 0 ? sum : farthest * terrain.look.sea.coverage;
 }
 
-function layAround(terrain: Terrain, frame: SiteFrame): WorldData['lay'] {
+function layAround(terrain: Terrain, frame: SiteFrame, sea: SeaCauses | null): Lay {
   const size = 400;
   // Far enough for the heap of soil outside a large town.
   const half = 600;
-  const values = new Float32Array(size * size * 2);
+  const heights = new Float32Array(size * size);
+  const aboveSea = new Float32Array(size * size);
   for (let row = 0; row < size; row += 1)
     for (let i = 0; i < size; i += 1) {
       const x = ((i + 0.5) / size - 0.5) * 2 * half;
       const z = ((row + 0.5) / size - 0.5) * 2 * half;
       const ground = terrain.sample(directionFromSite(frame, x, 0, z), 3);
-      const at = (row * size + i) * 2;
-      values[at] = inFrame(terrain, frame, x, z, ground.height);
-      // Squeezed, so that a steep drop under water does not push the shoreline around.
-      values[at + 1] = ground.aboveSea / (1 + Math.abs(ground.aboveSea) / LAY_SEA_RANGE);
+      const at = row * size + i;
+      heights[at] = inFrame(terrain, frame, x, z, ground.height);
+      aboveSea[at] = ground.aboveSea;
     }
-  return { values, size, half };
+  const arriving = sea && {
+    heading: sea.heading,
+    gravity: sea.gravity,
+    period: surfPeriod(seaScale(sea)),
+  };
+  return layOf(heights, aboveSea, size, half, arriving);
 }
 
 function soilAround(terrain: Terrain, frame: SiteFrame): [number, number, number] {

@@ -62,11 +62,27 @@ function visible(wavelength: number, spacing: number): number {
 /** Height of the ground below a town that stands by the water, in meters. */
 const PLAIN_ABOVE_SEA = 7;
 /** How much lower the ground beside the water lies where the waves have leveled it, in meters. */
-const BEACH_DROP = 2;
+const BEACH_DROP = 1.2;
+/** Height at which half of that is reached, in meters. */
+const BEACH_BEND = 2;
+/** Share of its depth that shallow water has over the shelf that the waves have built (invented). */
+const SHELF_SHARE = 0.3;
+/** Depth below which waves no longer move the bed, in meters (invented). */
+const SHELF_DEPTH = 30;
 /** How fast the beach of a town rises, in meters per meter. */
 const BEACH_SLOPE = 0.17;
 /** Height of the cliffs beside a town that people can still dig away, in meters. */
 const CLIFF_LIMIT = 150;
+
+/**
+ * Waves wear the land down and lay it out again as a shelf that sinks slowly, so they arrive over
+ * shallow water. Without it, they would stand right in front of the beach.
+ */
+function shelved(aboveSea: number): number {
+  return aboveSea >= 0
+    ? aboveSea
+    : aboveSea * lerp(SHELF_SHARE, 1, smoothstep(0, -SHELF_DEPTH, aboveSea));
+}
 
 export class Terrain {
   readonly look: Look;
@@ -536,8 +552,9 @@ export class Terrain {
         shore = 1 - keep;
       }
     }
-    const aboveSea = height - this.seaLevel;
     const sea = this.look.sea.kind;
+    let aboveSea = height - this.seaLevel;
+    if (sea !== 'none') aboveSea = shelved(aboveSea);
     const patchNoise = this.broad.value(
       (d[0] * R) / 1700,
       (d[1] * R) / 1700,
@@ -553,8 +570,10 @@ export class Terrain {
       rock = 0;
       dune = 0;
     } else if (sea !== 'none' && shore > 0) {
-      // A town's beach runs out level, so that coarse triangles still meet the water in one line.
-      height -= (shore * (BEACH_DROP * aboveSea)) / (aboveSea + BEACH_DROP);
+      // A town's beach gets gentler toward the water, as sand does that every wave carries up and back.
+      const drop = (shore * (BEACH_DROP * aboveSea)) / (aboveSea + BEACH_BEND);
+      height -= drop;
+      aboveSea -= drop;
     }
     return {
       height,
