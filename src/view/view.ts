@@ -534,8 +534,13 @@ export class ColonyView {
     const pose = override ?? this.pose(aspect);
     const [, other] = this.colonies;
     // The wind blows only while pictures follow each other, so nothing jumps after a pause.
-    const wind = this.place?.facts.site.windMetersPerSecond ?? 0;
-    this.drift.x += Math.min(0.1, this.sinceDrawn) * Math.max(1, wind) * WIND_HASTE;
+    if (this.place) {
+      const { wind, windMetersPerSecond } = this.place.world.surface;
+      const meters = Math.min(0.1, this.sinceDrawn) * Math.max(1, windMetersPerSecond) * WIND_HASTE;
+      // Clouds are read this far upwind of where they are drawn.
+      this.drift.x -= Math.sin(wind) * meters;
+      this.drift.z -= Math.cos(wind) * meters;
+    }
     this.sinceDrawn = 0;
     if (!this.calm) this.stage.setDrift(this.drift);
     this.stage.setSeaTime(this.seaSeconds);
