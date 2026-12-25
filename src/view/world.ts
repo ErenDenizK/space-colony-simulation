@@ -10,6 +10,7 @@ import { Noise } from './noise.ts';
 import { buildTerrainMesh, type TerrainMeshData } from './terrain-mesh.ts';
 import { seaCauses, type SeaCauses } from './sea.ts';
 import { chooseSite, type Site } from './site.ts';
+import { giantBearing } from './sky.ts';
 import { Terrain, directionFromSite, frameAt, type SiteFrame, type Vector } from './terrain.ts';
 
 /** Heights above the sea are stored as h / (1 + |h| / range). See `seaAt` in the shaders. */
@@ -48,7 +49,12 @@ export function buildWorld(planet: Planet, segments: number): WorldData {
   const look = createLook(planet, facts);
   const terrain = new Terrain(look);
   const { siteAngleDegrees, tidallyLocked } = planet.parameters;
-  const { up, front, against } = chooseSite(terrain, siteAngleDegrees, tidallyLocked);
+  const { up, front, against } = chooseSite(
+    terrain,
+    siteAngleDegrees,
+    tidallyLocked,
+    giantBearing(planet.parameters, facts),
+  );
   const frame = prepareSite(terrain, up);
   const air = buildAirTables(look);
   return {

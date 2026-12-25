@@ -32,6 +32,7 @@ uniform vec3 uHazeForward;
 uniform vec3 uStarDirection;
 uniform vec3 uStarLight;
 uniform vec3 uNight;
+uniform vec3 uNightSide; // the side of the night sky that is brighter than the rest
 uniform sampler2D uAirTables; // see AIR_TABLES
 uniform highp sampler3D uNoise;
 uniform vec3 uDrift;
@@ -318,7 +319,7 @@ Light lightAt(vec3 p, vec3 n, float open, vec3 ground) {
   vec3 bounce = (direct * max(sine, 0.0) + sky) * ground * (0.5 - 0.5 * upward);
   light.sky = uStarLight * (sky * dome + bounce * 0.8) * open;
   // One side of the night sky is brighter, as with the Milky Way, so that shapes stay readable.
-  float side = 0.5 + 0.5 * dot(n, normalize(vec3(-0.72, 0.12, -0.7)));
+  float side = 0.5 + 0.5 * dot(n, uNightSide);
   light.night = uNight * PI * (0.3 + 0.7 * dome) * mix(open, 1.0, 0.1) * (0.2 + 2.6 * side * side * side);
   light.sky += light.night;
 

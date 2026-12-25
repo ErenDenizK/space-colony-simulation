@@ -25,8 +25,10 @@ import { QUALITIES, type Quality } from '../view/stage.ts';
 import { ColonyView } from '../view/view.ts';
 import type { WorldData } from '../view/world.ts';
 import { Telling, chooseBeats, tellBoth } from './beats.ts';
+import { Chart } from './chart.ts';
 import { colonyControls, planetControls } from './controls.ts';
 import { make, spoken } from './dom.ts';
+import { remarks, type Remark } from './far.ts';
 import { Jobs } from './jobs.ts';
 import { lifeOf, whatRemains, type Life } from './lives.ts';
 import { farewell, portrait, type Portrait } from './people.ts';
@@ -38,6 +40,10 @@ import { Answer, LUCKS, questionList } from './whatif.ts';
 const YEARS = 100;
 /** Seconds for the way down, or back up. */
 const DESCENT_SECONDS = 19;
+/** Seconds in which one window for ships passes, or one year where nobody comes, seen from outside. */
+const WINDOW_SECONDS = 10;
+/** Pause, in milliseconds, after which the wheel begins a new pull. */
+const PULL_PAUSE = 250;
 /** Height of the star, as a sine, when a planet appears: enough light to see what the place is. */
 const ARRIVAL_SINE = 0.34;
 /** Height of the star once people live there: dusk, so that their windows can be seen. */
@@ -124,10 +130,15 @@ let playing = false;
 let toldSeconds = 0;
 let running = false;
 let worldReady = false;
-/** Where the eye is going: 1 is the window, 0 is orbit, 'rest' is the lookout, null stays put. */
+/**
+ * Where the eye is going: 1 is the window, 0 is orbit, -1 is far outside, 'rest' is the lookout,
+ * null stays put.
+ */
 let heading: number | 'rest' | null = null;
 /** Speed of the eye along the way, in ways per second. */
 let drift = 0;
+/** Whether the eye passes through orbit without stopping there. */
+let passing = false;
 /** The first evening after the landing, while it falls. */
 let evening: { from: number; to: number; start: number } | null = null;
 let dirty = true;
@@ -268,10 +279,15 @@ const hourSlider = make('input', {
   attributes: { type: 'range', min: '0', max: '240', step: '1', 'aria-label': 'Time of day' },
   on: {
     input: () => {
-      clock = Number(hourSlider.value) / 240;
-      evening = null;
+      const share = Number(hourSlider.value) / 240;
+      // Where the star never moves, the slider moves the neighbors through the days.
+      if (view.skyLength > 0) view.skyDays = share * view.skyLength;
+      else {
+        clock = share;
+        evening = null;
+        view.setMoment(day, clock);
+      }
       showHour();
-      view.setMoment(day, clock);
       dirty = true;
     },
   },
@@ -318,11 +334,12 @@ const onwardButton = make('button', {
 });
 const spaceButton = make('button', {
   class: 'quiet',
-  text: 'Back to space',
   attributes: { type: 'button' },
   on: {
     click: () => {
-      heading = 0;
+      const out = mayGoOut() && !isOutside() && isInOrbit();
+      if (out || isOutside()) playing = false;
+      heading = out ? -1 : 0;
       showActions();
     },
   },
@@ -361,6 +378,10 @@ const smallWords = make('span');
 const smallButton = make('button', { attributes: { type: 'button' }, on: { click: () => act() } });
 const small = make('div', { class: 'small' }, smallButton, smallWords);
 sheet.after(small);
+
+/** What is written over the picture once the eye is on its way out. */
+const chart = new Chart();
+canvas.after(chart.node);
 
 /** The line between two futures. It can be moved, so that either can be seen whole. */
 const borderWas = make('span', { text: 'As it was' });
@@ -526,10 +547,18 @@ function buildColonyPage(): void {
 }
 
 function showHour(): void {
-  const cycle = facts.star !== null && !planet.parameters.tidallyLocked;
+  // Far outside, no hour of the day can be seen.
+  const days = view.skyLength;
+  const cycle =
+    facts.star !== null && (days > 0 || !planet.parameters.tidallyLocked) && !isOutside();
   hourRow.classList.toggle('open', cycle);
   hourSlider.disabled = !cycle;
-  hourSlider.value = String(Math.round(clock * 240));
+  hourSlider.setAttribute('aria-label', days > 0 ? 'Days in the sky' : 'Time of day');
+  hourSlider.value = String(Math.round((days > 0 ? view.skyDays / days : clock) * 240));
+  if (days > 0) {
+    hourWords.textContent = `Day ${Math.round(view.skyDays)}`;
+    return;
+  }
   const minutes = Math.round(clock * 24 * 6) * 10;
   hourWords.textContent = `${Math.floor(minutes / 60) % 24}:${String(minutes % 60).padStart(2, '0')}`;
 }
@@ -544,8 +573,27 @@ function isDown(): boolean {
   return heading === null ? view.position > 0.7 : heading === 1;
 }
 
+/** Whether the eye is on its way out into the system, or already there. */
+function isOutside(): boolean {
+  return heading === null ? view.position < -0.02 : heading === -1;
+}
+
+/** Whether the eye is in orbit, or on its way there. */
+function isInOrbit(): boolean {
+  return heading === null ? Math.abs(view.position) <= 0.02 : heading === 0;
+}
+
+/**
+ * Two futures share one sky, but not their ships, and whoever follows a life stays at its window.
+ * So the way out is only there for one whole colony, or for a planet without one.
+ */
+function mayGoOut(): boolean {
+  return worldReady && !other && !followed;
+}
+
 function showActions(): void {
   const down = isDown();
+  const outside = isOutside();
   const hopeless = !run && checkPlanet(planet.parameters, facts).some(isImpossible);
   mainButton.disabled = running || !worldReady || hopeless;
   mainButton.textContent = running
@@ -567,7 +615,15 @@ function showActions(): void {
   sheet.classList.toggle('over', over && !down);
   sheet.classList.toggle('changed', run === null && earlier !== null);
   againButton.disabled = running;
-  spaceButton.hidden = down || heading === 0 || view.position < 0.02;
+  const orbiting = isInOrbit();
+  spaceButton.hidden = down || (orbiting && !mayGoOut());
+  spaceButton.textContent = outside
+    ? 'Back to the planet'
+    : orbiting
+      ? 'See the system'
+      : 'Back to space';
+  sheet.classList.toggle('reaching', !run && !spaceButton.hidden);
+  showHour();
   nextWindow.hidden = !down || view.litHomes < 2;
   const there = down && !followed && !other ? whoIsThere() : null;
   followButton.hidden = there === null;
@@ -661,6 +717,7 @@ function follow(life: Life): void {
   moveTo(life.from);
   view.follow(life.person);
   view.furnished = true;
+  passing = view.position < 0;
   heading = 1;
   playing = !options.has('still');
   toldSeconds = followed.telling.secondsAt(life.from);
@@ -765,7 +822,8 @@ async function ask(question: Question, start = question.day): Promise<void> {
   openPage('story');
   pages.story.scrollTop = 0;
   playing = !options.has('still');
-  if (playing && view.position < restOn()) heading = 'rest';
+  if (view.position < 0 || (playing && view.position < restOn())) heading = 'rest';
+  passing = view.position < 0;
   moveTo(start);
   toldSeconds = telling.secondsAt(start);
   showActions();
@@ -786,7 +844,8 @@ function forget(): void {
   view.clearRun();
   playing = false;
   day = 0;
-  if (heading !== null || view.position > 0) heading = 0;
+  // Whoever changes a planet from far outside wants to see the orbits change.
+  if ((heading !== null && heading !== -1) || view.position > 0) heading = 0;
   showActions();
 }
 
@@ -946,6 +1005,7 @@ async function settle(): Promise<void> {
   openPage('story');
   playing = !options.has('still');
   if (playing && view.position < restOn()) heading = 'rest';
+  passing = view.position < 0;
   moveTo((Number(options.get('still')) || 0) * DAYS_PER_YEAR);
   toldSeconds = 0;
   showActions();
@@ -1000,6 +1060,7 @@ function act(): void {
   if (isDown()) heading = 0;
   else {
     playing = false;
+    passing = view.position < 0;
     view.furnished = true;
     view.retarget();
     heading = 1;
@@ -1117,18 +1178,43 @@ function keepLastFrame(): void {
   still.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 700, easing: 'ease-in-out' });
 }
 
+/** The stretch of the way that one pull of the wheel or the finger may cover. */
+let reach: [number, number] = [0, 1];
+let lastWheel = -Infinity;
+
+/**
+ * A pull ends in orbit. Only a new one goes on to the other side, so that nobody falls out of
+ * orbit, or down from it, without wanting to.
+ */
+function reachFrom(by: number): [number, number] {
+  const outward = view.position < 0 || (view.position === 0 && by < 0);
+  if (outward) return mayGoOut() ? [-1, 0] : [0, 0];
+  return run ? [0, 1] : [0, 0];
+}
+
+/** Moves the eye along its way by hand. */
+function pullBy(by: number): void {
+  playing = false;
+  heading = null;
+  passing = false;
+  view.resting = false;
+  drift = 0;
+  if (view.position === 0 && by > 0 && reach[1] > 0) view.retarget();
+  // A pull covers the same part of a distance on both sides of the orbit.
+  const pace = reach[0] < 0 ? DESCENT_SECONDS / view.outwardSeconds(innerWidth / innerHeight) : 1;
+  view.position = clamp(view.position + by * pace, ...reach);
+}
+
 canvas.addEventListener(
   'wheel',
   (event) => {
     event.preventDefault();
-    if (!run) return;
-    playing = false;
-    heading = null;
-    view.resting = false;
-    drift = 0;
-    if (view.position <= 0 && event.deltaY > 0) view.retarget();
+    if (!worldReady) return;
+    const now = performance.now();
+    if (now - lastWheel > PULL_PAUSE) reach = reachFrom(event.deltaY);
+    lastWheel = now;
     const lines = event.deltaMode === 1 ? 30 : 1;
-    view.position = clamp(view.position + event.deltaY * lines * 0.00016, 0, 1);
+    pullBy(event.deltaY * lines * 0.00016);
     showResident();
     showActions();
     dirty = true;
@@ -1137,19 +1223,17 @@ canvas.addEventListener(
 );
 
 /** The finger or mouse that pulls the eye up and down. Others are ignored. */
-let pull: { id: number; y: number } | null = null;
+let pull: { id: number; y: number; reach: [number, number] | null } | null = null;
 canvas.addEventListener('pointerdown', (event) => {
   if (pull) return;
-  pull = { id: event.pointerId, y: event.clientY };
+  pull = { id: event.pointerId, y: event.clientY, reach: null };
   canvas.setPointerCapture(event.pointerId);
 });
 canvas.addEventListener('pointermove', (event) => {
-  if (pull?.id !== event.pointerId || !run) return;
-  playing = false;
-  heading = null;
-  view.resting = false;
-  drift = 0;
-  view.position = clamp(view.position + ((pull.y - event.clientY) / innerHeight) * 0.6, 0, 1);
+  if (pull?.id !== event.pointerId || !worldReady || event.clientY === pull.y) return;
+  const by = ((pull.y - event.clientY) / innerHeight) * 0.6;
+  reach = pull.reach ??= reachFrom(by);
+  pullBy(by);
   pull.y = event.clientY;
   dirty = true;
   showActions();
@@ -1192,6 +1276,25 @@ function adapt(elapsed: number): void {
   }
 }
 
+let said: Remark[] = [];
+
+/** Draws orbits, names, and sentences where the picture has just put the planets. */
+function showChart(): void {
+  const { left, bottom } = view.covered;
+  const seen = view.chart(innerWidth / innerHeight);
+  // A planet that slides out of the picture takes its own words along.
+  if (seen && view.slide === 0) said = remarks(facts, run?.state ?? null, day, view.homeAu);
+  const edge = innerWidth > 760 ? 28 : 20;
+  const folded = small.classList.contains('open') ? 48 : 0;
+  chart.node.style.opacity = String(Math.max(0, 1 - Math.abs(view.slide) * 3));
+  chart.show(seen, said, innerWidth, innerHeight, {
+    left: left * innerWidth + edge,
+    right: innerWidth - edge,
+    top: edge,
+    bottom: (1 - bottom) * innerHeight - edge - folded,
+  });
+}
+
 let last = performance.now();
 let lastMoment = 0;
 
@@ -1201,7 +1304,21 @@ function frame(now: number): void {
   last = now;
   let moving = now < movingUntil;
 
-  if (playing && run) {
+  if (playing && run && view.position < 0) {
+    // Out here, a year takes long enough to follow the planets around and to see a ship arrive.
+    const { supply, yearDays } = facts;
+    day = Math.min(
+      day + (seconds * (supply?.windowDays ?? yearDays ?? 365)) / WINDOW_SECONDS,
+      lastDay(),
+    );
+    view.setSky(day);
+    moving = true;
+    if (now - lastMoment > 90 || day >= lastDay()) {
+      lastMoment = now;
+      toldSeconds = run.telling.secondsAt(day);
+      moveTo(day);
+    }
+  } else if (playing && run) {
     const end = lastDay();
     toldSeconds += seconds;
     day = (followed ?? other ?? run).telling.dayAt(toldSeconds);
@@ -1210,7 +1327,9 @@ function frame(now: number): void {
       moveTo(day);
     }
   }
-  if (evening) {
+  // Nobody sees an evening from outside, so it waits until the eye is back.
+  if (evening && view.position < 0) evening.start = now;
+  else if (evening) {
     const passed = Math.min(1, (now - evening.start) / 1000 / EVENING_SECONDS);
     clock = evening.from + (evening.to - evening.from) * smoothstep(0, 1, passed);
     if (passed >= 1) evening = null;
@@ -1222,18 +1341,23 @@ function frame(now: number): void {
     view.resting = false;
     const goal = heading === 'rest' ? restOn() : heading;
     const way = goal - view.position;
+    const wholeWay =
+      view.position < 0 || goal < 0
+        ? view.outwardSeconds(innerWidth / innerHeight)
+        : DESCENT_SECONDS;
+    // Both ways are slow where they meet, in orbit. Whoever only passes there does not wait.
+    const hurry = passing ? 1 + 2 * Math.max(0, 1 - Math.abs(view.position) / 0.14) : 1;
     // The way itself is slow at both ends. Anywhere else, the eye slows down before it stops.
     const wanted =
-      heading === 'rest'
-        ? Math.min(1, Math.abs(way) * 9 + 0.03) / DESCENT_SECONDS
-        : 1 / DESCENT_SECONDS;
+      heading === 'rest' ? Math.min(hurry, Math.abs(way) * 9 + 0.03) / wholeWay : hurry / wholeWay;
     drift += (Math.sign(way) * wanted - drift) * Math.min(1, seconds * 3);
-    const next = clamp(view.position + drift * seconds, 0, 1);
+    const next = clamp(view.position + drift * seconds, -1, 1);
     const there = drift * way > 0 && Math.abs(next - view.position) >= Math.abs(way);
     view.position = there ? goal : next;
     if (there) {
       view.resting = heading === 'rest';
       heading = null;
+      passing = false;
       drift = 0;
     }
     showResident();
@@ -1242,6 +1366,7 @@ function frame(now: number): void {
   }
   // From the lookout nobody sees into the rooms, and years pass more smoothly without them.
   view.furnished = heading === 1 || view.position > restOn() + 0.05;
+  view.playing = playing;
   if (view.advance(seconds)) moving = true;
   if (view.slide !== slideEnd) {
     const slid = Math.min(1, (now - slideStart) / SLIDE_MILLISECONDS);
@@ -1280,6 +1405,7 @@ function frame(now: number): void {
     view.covered.bottom = wide ? 0 : clamp((innerHeight - bounds.top) / innerHeight, 0, 0.7);
     placeBorder();
     view.render(innerWidth / innerHeight);
+    showChart();
     if (moving) adapt(elapsed);
     dirty = false;
   }

@@ -52,6 +52,7 @@ import {
 import { clamp, lerp, smoothstep } from '../core/math.ts';
 import { RandomStream } from '../core/random.ts';
 import { AIR_TABLES, lightAtSite, type AirTables } from './air.ts';
+import { Bodies, type BodySight, type ShownBody } from './bodies.ts';
 import type { CloudMap } from './clouds.ts';
 import type { ModelMaterials } from './copies.ts';
 import { climateAt, type ClimateLook, type Look, type Medium, type Rgb } from './look.ts';
@@ -160,6 +161,24 @@ export interface EyePose {
   focus: number;
   /** 0 on the ground, 1 in orbit. It decides how the eye adapts to the light. */
   height: number;
+  /** 0 in orbit and below, 1 where the whole system is in view. */
+  outside?: number;
+}
+
+/** What stands in the sky at one moment, and what it does to the light. */
+export interface Company {
+  /** The star, the giant, home, neighbors, and a ship. */
+  bodies: readonly ShownBody[];
+  /** The settled world as the others see it. It takes over when the ground is too small to draw. */
+  own: ShownBody;
+  /** The star that lights them all, from the center of the world. Null without one. */
+  star: Vector3 | null;
+  /** Share of the star that nothing covers. */
+  starShare: number;
+  /** Light of a giant by night, where 1 is sunlight at Earth, and where it comes from. */
+  giant: { light: number; direction: Vector3 } | null;
+  /** How the sky of fixed stars has turned. */
+  turn: Matrix4;
 }
 
 /** Two towns in one picture: the second one begins at this share of its width. */
@@ -179,6 +198,14 @@ const NIGHT_BLUE: Rgb = [0.2, 0.42, 1];
  * something. The lamps get a part of that back on the water, or their paths would drown in it.
  */
 const NIGHT_LAMP_GAIN = 28;
+/** Light of a clear night without a moon, in the same unit as starlight on the ground. */
+const NIGHT_LIGHT = 0.0022;
+/** Brighter side of the night sky, where no giant shines. */
+const NIGHT_SIDE = new Vector3(-0.72, 0.12, -0.7).normalize();
+/** Light of a giant after the eye has lost most of its color. */
+const GIANT_WHITE: Rgb = [0.36, 0.42, 0.52];
+/** Radius of the world, in pixels of the page, below which a plain body replaces the ground. */
+const POINT = { from: 4, to: 2 };
 
 function lampUniforms({ lamps, outside }: ObjectModel): {
   uOutside: IUniform<number>;
@@ -354,6 +381,10 @@ export class Stage {
   /** The settlement, and the only one unless two futures are compared. */
   readonly town: Town;
   private readonly stars: Points;
+  private readonly bodies: Bodies;
+  /** The settled world from far away. */
+  private readonly point: Bodies;
+  private company: Company | null = null;
   private world: WorldData | null = null;
   private storms: StormAir = [];
   private seaSeconds = 0;
@@ -434,6 +465,7 @@ export class Stage {
       uStarDirection: value(this.starDirection),
       uStarLight: value(new Vector3()),
       uNight: value(new Vector3()),
+      uNightSide: value(NIGHT_SIDE.clone()),
       uAirTables: value<Texture | null>(null),
       uNoise: value(noise),
       uDrift: value(new Vector3()),
@@ -513,9 +545,13 @@ export class Stage {
     this.materials = this.createMaterials();
 
     this.stars = this.createStars();
-    this.scene.add(this.stars, this.terrain, this.solids);
+    this.bodies = new Bodies(this.shared.uNoise!);
+    this.point = new Bodies(this.shared.uNoise!);
+    // After the stars, which they hide, and before everything that is thin enough to see through.
+    this.bodies.mesh.renderOrder = 12;
+    this.scene.add(this.stars, this.bodies.mesh, this.terrain, this.solids);
     this.shadowScene.add(this.terrainDepth, this.depths);
-    this.barScene.add(this.lines);
+    this.barScene.add(this.lines, this.point.mesh);
     this.town = this.addTown();
     onArrival(() => {
       for (const town of this.towns) town.forget();
@@ -534,8 +570,7 @@ export class Stage {
     this.airMaterial = this.createAirMaterial();
     this.composeMaterial = this.pass(COMPOSE_FRAGMENT, {
       uScene: value<Texture | null>(null),
-      uStarDisc: value(new Vector3()),
-      uStarRadius: value(0),
+      uAway: value(0),
     });
     this.downMaterial = this.pass(DOWN_FRAGMENT, {
       uImage: value<Texture | null>(null),
@@ -882,13 +917,18 @@ export class Stage {
     };
   }
 
-  /** Points the star. The shadow maps are redrawn only when it has moved. */
-  setStar(direction: Vector3): void {
+  /** Points the star. The shadow maps are redrawn only when it has moved, and `shadows` asks for it. */
+  setStar(direction: Vector3, shadows = true): void {
     if (direction.distanceTo(this.starDirection) < 1e-5) return;
     const now = direction.clone().normalize();
     if (now.equals(this.starDirection)) return;
     this.starDirection.copy(now);
-    for (const town of this.towns) town.setStar(now);
+    if (shadows) for (const town of this.towns) town.setStar(now);
+  }
+
+  /** Sets what stands in the sky. */
+  setCompany(company: Company): void {
+    this.company = company;
   }
 
   /** Sets the air that storms bring. Until it is there, every day looks calm. */
@@ -1055,7 +1095,8 @@ export class Stage {
    */
   private adapt(height: number, altitude: number, airs: readonly AirTables[]): void {
     const { look } = this.world!;
-    const star = look.star;
+    const { star } = look;
+    const share = this.company?.starShare ?? 1;
     const sine = this.starDirection.y;
     let arriving = 0;
     let calm = 0;
@@ -1068,6 +1109,7 @@ export class Stage {
         const { direct, sky } = lightAtSite(look, air, look.floatHeight, sine);
         return (
           star.irradiance *
+          share *
           luminance([
             (direct[0] * facing + sky[0]) * star.color[0],
             (direct[1] * facing + sky[1]) * star.color[1],
@@ -1080,7 +1122,10 @@ export class Stage {
     }
     // Under a far, faint star the eye settles for less, so a day there still looks like a day.
     const faint = star ? Math.pow(clamp(star.irradiance / 0.2, 0.002, 1), 0.8) : 1;
-    const night = 0.0022 * faint;
+    const dark = NIGHT_LIGHT * faint;
+    const giant = this.company?.giant ?? null;
+    const giantLight = giant ? giant.light * smoothstep(-0.02, 0.15, giant.direction.y) : 0;
+    const night = dark + giantLight;
     const total = arriving + night;
     // Dark scenes stay darker than bright ones, though far less than they really are.
     this.daylight = clamp(Math.log10(total / night) / 2.4, 0, 1);
@@ -1112,12 +1157,15 @@ export class Stage {
     // Molten rock is about as bright as sunlit ground. At night it would blind, so it is held back.
     this.shared.uEmber!.value = Math.min(0.05, 1.5 / exposure);
     // Lamps and the night sky are drawn relative to the adapted eye.
-    const dark = 260 / exposure;
-    (this.shared.uNight!.value as Vector3).copy(
-      vector(NIGHT_BLUE, (star ? 0.001 : 0.0008) * Math.pow(dark, 0.75) * lerp(1, 0.75, height)),
-    );
+    const open = 260 / exposure;
+    const glow = (star ? 0.001 : 0.0008) * Math.pow(open, 0.75) * lerp(1, 0.75, height);
+    (this.shared.uNight!.value as Vector3)
+      .copy(vector(NIGHT_BLUE, glow))
+      .add(vector(GIANT_WHITE, (glow * giantLight) / dark));
+    const side = (this.shared.uNightSide!.value as Vector3).copy(NIGHT_SIDE);
+    if (giant) side.lerp(giant.direction, giantLight / night).normalize();
     (this.shared.uWindowLight!.value as Vector3).copy(
-      vector(WARM, 0.0105 * Math.pow(dark, 0.82) * lerp(1, 1.5, height)),
+      vector(WARM, 0.0105 * Math.pow(open, 0.82) * lerp(1, 1.5, height)),
     );
     this.shared.uGlowBoost!.value = lerp(3, 150, height);
     if (star) {
@@ -1127,14 +1175,8 @@ export class Stage {
         star.color[1] * adapted[1],
         star.color[2] * adapted[2],
       ];
-      (this.shared.uStarLight!.value as Vector3).copy(vector(seen, star.irradiance));
-      const disc = this.composeMaterial.uniforms;
-      (disc.uStarDisc!.value as Vector3).copy(vector(star.color, star.irradiance * 90));
-      disc.uStarRadius!.value = star.angularRadius;
-    } else {
-      (this.shared.uStarLight!.value as Vector3).set(0, 0, 0);
-      this.composeMaterial.uniforms.uStarRadius!.value = 0;
-    }
+      (this.shared.uStarLight!.value as Vector3).copy(vector(seen, star.irradiance * share));
+    } else (this.shared.uStarLight!.value as Vector3).set(0, 0, 0);
     (this.stars.material as RawShaderMaterial).uniforms.uStars!.value =
       (7 / exposure) *
       (star ? clamp(1.1 - Math.log10(1 + (arriving * 40) / Math.sqrt(faint)), 0, 1) : 1.15);
@@ -1180,6 +1222,16 @@ export class Stage {
   render(eye: EyePose, split: Split | null = null): void {
     if (!this.world || !this.sceneTarget) return;
     const { renderer, camera, shared } = this;
+    const { look, frame } = this.world;
+    const outside = eye.outside ?? 0;
+    const { width, height } = this.sceneTarget;
+    const perRadian = height / 2 / Math.tan((eye.fieldOfView * Math.PI) / 360);
+    const pixelRatio = shared.uPixelRatio!.value as number;
+    const center = new Vector3(0, -frame.distance, 0);
+    const away = eye.position.distanceTo(center);
+    /** Radius of the settled world, in pixels of the page. */
+    const size = ((look.radius / away) * perRadian) / pixelRatio;
+    const near = size > POINT.to;
     renderer.info.reset();
     const parts = split
       ? [
@@ -1189,7 +1241,7 @@ export class Stage {
       : [{ town: this.town, from: 0, to: 1 }];
     for (const { town } of parts) {
       town.hold();
-      town.prepare(this.world);
+      if (near) town.prepare(this.world);
     }
     this.adapt(
       eye.height,
@@ -1201,8 +1253,12 @@ export class Stage {
     camera.up.copy(eye.up);
     camera.lookAt(eye.target);
     camera.fov = eye.fieldOfView;
-    camera.near = clamp(eye.clearance * 0.06, 0.06, 4000);
-    camera.far = eye.position.length() + this.world.look.radius * 4;
+    // From far outside, the nearest thing is the world itself, and depth has to tell its hills apart.
+    camera.near = Math.max(
+      clamp(eye.clearance * 0.06, 0.06, 4000),
+      (away - 1.6 * look.radius) * 0.5,
+    );
+    camera.far = eye.position.length() + look.radius * 4;
     camera.updateProjectionMatrix();
     camera.projectionMatrix.elements[8]! += eye.shift[0] * 2;
     camera.projectionMatrix.elements[9]! += eye.shift[1] * 2;
@@ -1214,19 +1270,37 @@ export class Stage {
     (shared.uRay!.value as Matrix4).copy(rotation).multiply(camera.projectionMatrixInverse);
     (shared.uClip!.value as Vector2).set(camera.near, camera.far);
     camera.getWorldDirection(shared.uForward!.value as Vector3);
-    const { width, height } = this.sceneTarget;
-    const perRadian = height / 2 / Math.tan((camera.fov * Math.PI) / 360);
     shared.uPixelsPerRadian!.value = perRadian;
     // By day, no eye would find these paths.
     const dark = this.world.look.star ? 1 - smoothstep(-0.06, 0.14, this.starDirection.y) : 1;
     shared.uSeaLampGain!.value = NIGHT_LAMP_GAIN * dark;
-    if (this.world.sea)
+    if (this.world.sea && near)
       for (const { town } of parts)
-        town.mirrorLamps(dark > 0, camera.position, perRadian, shared.uPixelRatio!.value as number);
-    const rotationView = new Matrix4().copy(rotation).invert();
-    ((this.stars.material as RawShaderMaterial).uniforms.uRotation!.value as Matrix4)
-      .copy(camera.projectionMatrix)
-      .multiply(rotationView);
+        town.mirrorLamps(dark > 0, camera.position, perRadian, pixelRatio);
+    const sky = new Matrix4().copy(camera.projectionMatrix).multiply(rotation.invert());
+    const stars = (this.stars.material as RawShaderMaterial).uniforms;
+    stars.uStars!.value = lerp(stars.uStars!.value as number, 4.5 / this.exposureNow, outside);
+    (stars.uRotation!.value as Matrix4).copy(sky);
+    const { company } = this;
+    if (company) {
+      (stars.uRotation!.value as Matrix4).multiply(company.turn);
+      const sight: BodySight = {
+        eye: eye.position.clone().sub(center),
+        perRadian,
+        pixelRatio,
+        exposure: this.exposureNow,
+        stars: stars.uStars!.value as number,
+        outside,
+        rotation: sky,
+        star: company.star,
+      };
+      this.bodies.show(company.bodies, sight);
+      this.point.show([company.own], sight, 1 - smoothstep(POINT.to, POINT.from, size));
+    }
+    this.point.mesh.visible = company !== null && size < POINT.from;
+    this.terrain.visible = near;
+    this.solids.visible = near;
+    this.lines.visible = near;
 
     // Two towns share every image, each in its own part. The later steps look a little over the
     // border, so all parts of one image are finished before the next one begins.
@@ -1243,7 +1317,8 @@ export class Stage {
     };
 
     each(this.sceneTarget, () => {
-      for (const { town } of parts) if (town.solids.visible) town.choose(camera, perRadian);
+      if (near)
+        for (const { town } of parts) if (town.solids.visible) town.choose(camera, perRadian);
       renderer.setRenderTarget(this.sceneTarget);
       renderer.setClearColor(0x000000, 0);
       renderer.clear(true, true, false);
@@ -1251,7 +1326,9 @@ export class Stage {
     });
 
     shared.uDepth!.value = this.sceneTarget.depthTexture;
-    each(this.airTarget!, () => this.draw(this.airMaterial, this.airTarget));
+    // Where the world is a point, its air is thinner than a pixel.
+    if (near) each(this.airTarget!, () => this.draw(this.airMaterial, this.airTarget));
+    this.composeMaterial.uniforms.uAway!.value = near ? 0 : 1;
 
     const compose = this.composeMaterial.uniforms;
     compose.uScene!.value = this.sceneTarget.texture;
