@@ -66,6 +66,14 @@ export function giantBearing(parameters: PlanetParameters, facts: PlanetFacts): 
   return Math.atan2(-Math.sin(turn), Math.sin(latitude) * Math.cos(turn));
 }
 
+/** Hour, from 0 to 1, at which a giant covers the star over the settlement. Null if none does. */
+export function eclipseClock(parameters: PlanetParameters, facts: PlanetFacts): number | null {
+  if (!facts.star || !facts.giant || facts.giant.eclipseHours <= 0) return null;
+  // A giant that stands below the horizon covers the star only at night.
+  if (facts.giant.heightDegrees < 4) return null;
+  return 0.5 + parameters.siteTurnDegrees / 360;
+}
+
 /** Hour of the evening at which the star stands at a height, given as a sine. */
 export function eveningClock(
   parameters: PlanetParameters,

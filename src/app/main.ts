@@ -20,7 +20,7 @@ import { generatePlanet } from '../core/planet/generate.ts';
 import type { Planet, PlanetParameters } from '../core/planet/parameters.ts';
 import { derivePlanet, type PlanetFacts } from '../core/planet/physics.ts';
 import { FIRST_WORLD, PRESETS, findPreset } from '../core/planet/presets.ts';
-import { eveningClock } from '../view/sky.ts';
+import { eclipseClock, eveningClock } from '../view/sky.ts';
 import { QUALITIES, type Quality } from '../view/stage.ts';
 import { ColonyView } from '../view/view.ts';
 import type { WorldData } from '../view/world.ts';
@@ -28,7 +28,7 @@ import { Telling, chooseBeats, tellBoth } from './beats.ts';
 import { Chart } from './chart.ts';
 import { colonyControls, planetControls } from './controls.ts';
 import { make, spoken } from './dom.ts';
-import { remarks, type Remark } from './far.ts';
+import { nextShip, remarks, type Remark } from './far.ts';
 import { Jobs } from './jobs.ts';
 import { lifeOf, whatRemains, type Life } from './lives.ts';
 import { farewell, portrait, type Portrait } from './people.ts';
@@ -50,6 +50,8 @@ const ARRIVAL_SINE = 0.34;
 const SETTLED_SINE = -0.1;
 /** Seconds in which the first evening falls. */
 const EVENING_SECONDS = 4;
+/** Seconds for the way through a night to the hour at which a giant covers the star. */
+const ECLIPSE_SECONDS = 8;
 
 type Page = 'planet' | 'colony' | 'story';
 
@@ -139,8 +141,8 @@ let heading: number | 'rest' | null = null;
 let drift = 0;
 /** Whether the eye passes through orbit without stopping there. */
 let passing = false;
-/** The first evening after the landing, while it falls. */
-let evening: { from: number; to: number; start: number } | null = null;
+/** The way of the star to another hour: the first evening after the landing, or an eclipse. */
+let evening: { from: number; to: number; start: number; seconds: number } | null = null;
 let dirty = true;
 /** Counts the runs, so that a stopped one cannot speak for the next. */
 let runTicket = 0;
@@ -295,6 +297,27 @@ const hourSlider = make('input', {
 const hourWords = make('span');
 const hourRow = make('label', { class: 'hour' }, hourWords, hourSlider);
 
+/** Years play at dusk, so nobody would meet an eclipse. Whoever pauses is told its hour. */
+const eclipseButton = make('button', {
+  class: 'quiet eclipse',
+  attributes: { type: 'button' },
+  on: {
+    click: () => {
+      const goal = eclipseClock(planet.parameters, facts);
+      if (goal === null) return;
+      // Forward through the night: the star rises, and the giant takes it away.
+      const to = goal > clock ? goal : goal + 1;
+      evening = {
+        from: clock,
+        to,
+        start: performance.now(),
+        seconds: view.calm ? 0.01 : ECLIPSE_SECONDS,
+      };
+      dirty = true;
+    },
+  },
+});
+
 const mainButton = make('button', {
   class: 'main',
   attributes: { type: 'button' },
@@ -337,8 +360,9 @@ const spaceButton = make('button', {
   attributes: { type: 'button' },
   on: {
     click: () => {
-      const out = mayGoOut() && !isOutside() && isInOrbit();
+      const out = mayGoOut() && !isOutside() && (isInOrbit() || arrival() !== null);
       if (out || isOutside()) playing = false;
+      passing = out && view.position > 0;
       heading = out ? -1 : 0;
       showActions();
     },
@@ -356,6 +380,7 @@ const footer = make(
   {},
   history,
   hourRow,
+  eclipseButton,
   make('div', { class: 'actions' }, mainButton),
   make(
     'div',
@@ -555,12 +580,22 @@ function showHour(): void {
   hourSlider.disabled = !cycle;
   hourSlider.setAttribute('aria-label', days > 0 ? 'Days in the sky' : 'Time of day');
   hourSlider.value = String(Math.round((days > 0 ? view.skyDays / days : clock) * 240));
+  const covered = eclipseClock(planet.parameters, facts);
+  const offered = cycle && !playing && covered !== null;
+  eclipseButton.classList.toggle('open', offered);
+  eclipseButton.inert = !offered;
+  if (covered !== null)
+    eclipseButton.textContent = `The giant covers the sun at ${hourOf(covered)}`;
   if (days > 0) {
     hourWords.textContent = `Day ${Math.round(view.skyDays)}`;
     return;
   }
-  const minutes = Math.round(clock * 24 * 6) * 10;
-  hourWords.textContent = `${Math.floor(minutes / 60) % 24}:${String(minutes % 60).padStart(2, '0')}`;
+  hourWords.textContent = hourOf(clock);
+}
+
+function hourOf(share: number): string {
+  const minutes = Math.round(share * 24 * 6) * 10;
+  return `${Math.floor(minutes / 60) % 24}:${String(minutes % 60).padStart(2, '0')}`;
 }
 
 /** Where on its way the eye comes to the lookout. */
@@ -591,6 +626,17 @@ function mayGoOut(): boolean {
   return worldReady && !other && !followed;
 }
 
+/**
+ * Says when the ship lands that is under way on this day. It is the way out for those who would
+ * not look for one. While years pass, it would change all the time, so it waits for a pause.
+ */
+function arrival(): string | null {
+  if (!run || playing || !mayGoOut()) return null;
+  const next = nextShip(run.state, facts, day);
+  if (next.kind !== 'flying') return null;
+  return next.landsIn < 1 ? 'Ship lands today' : `Ship in ${spokenDays(next.landsIn)}`;
+}
+
 function showActions(): void {
   const down = isDown();
   const outside = isOutside();
@@ -617,11 +663,10 @@ function showActions(): void {
   againButton.disabled = running;
   const orbiting = isInOrbit();
   spaceButton.hidden = down || (orbiting && !mayGoOut());
+  const ship = down || outside ? null : arrival();
   spaceButton.textContent = outside
     ? 'Back to the planet'
-    : orbiting
-      ? 'See the system'
-      : 'Back to space';
+    : (ship ?? (orbiting ? 'See the system' : 'Back to space'));
   sheet.classList.toggle('reaching', !run && !spaceButton.hidden);
   showHour();
   nextWindow.hidden = !down || view.litHomes < 2;
@@ -958,7 +1003,7 @@ function rememberInAddress(): void {
 function startEvening(): void {
   if (!facts.star || planet.parameters.tidallyLocked) return;
   const goal = eveningClock(planet.parameters, facts, SETTLED_SINE);
-  evening = { from: clock, to: goal, start: performance.now() };
+  evening = { from: clock, to: goal, start: performance.now(), seconds: EVENING_SECONDS };
 }
 
 function isImpossible(issue: PlanetIssue): boolean {
@@ -1074,6 +1119,9 @@ function togglePlay(): void {
   // With two futures, the story starts where they part, and a life starts with its first day.
   if (!playing && day >= lastDay() - 1) moveTo(followed?.life.from ?? other?.question.day ?? 0);
   playing = !playing;
+  // The years would pass in the shadow of the giant.
+  const covered = eclipseClock(planet.parameters, facts);
+  if (playing && covered !== null && Math.abs(clock - covered) < 0.03) startEvening();
   toldSeconds = (followed ?? other ?? run).telling.secondsAt(day);
   showActions();
 }
@@ -1330,8 +1378,8 @@ function frame(now: number): void {
   // Nobody sees an evening from outside, so it waits until the eye is back.
   if (evening && view.position < 0) evening.start = now;
   else if (evening) {
-    const passed = Math.min(1, (now - evening.start) / 1000 / EVENING_SECONDS);
-    clock = evening.from + (evening.to - evening.from) * smoothstep(0, 1, passed);
+    const passed = Math.min(1, (now - evening.start) / 1000 / evening.seconds);
+    clock = (evening.from + (evening.to - evening.from) * smoothstep(0, 1, passed)) % 1;
     if (passed >= 1) evening = null;
     showHour();
     view.setMoment(day, clock);
