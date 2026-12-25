@@ -75,6 +75,7 @@ import {
   DEVELOP_FRAGMENT,
   DOWN_FRAGMENT,
   FINISH_FRAGMENT,
+  LENS_FRAGMENT,
   SCREEN_VERTEX,
   UP_FRAGMENT,
 } from './shaders/passes.ts';
@@ -146,6 +147,8 @@ export interface EyePose {
   shift: readonly [number, number];
   /** Distance to the nearest thing that must stay visible, in meters. */
   clearance: number;
+  /** Distance at which the picture is sharpest, in meters. */
+  focus: number;
   /** 0 on the ground, 1 in orbit. It decides how the eye adapts to the light. */
   height: number;
 }
@@ -159,6 +162,8 @@ export interface Split {
 const WARM: Rgb = [1, 0.62, 0.27];
 /** Share of the lost light, on a scale of powers, by which a storm looks darker than a clear day. */
 const STORM_DIMMING = 0.42;
+/** Focal length of a lens with this field of view on 35 mm film, in meters. */
+const FOCAL_LENGTH = 0.037;
 const NIGHT_BLUE: Rgb = [0.2, 0.42, 1];
 function lampUniforms({ lamps, outside }: ObjectModel): {
   uOutside: IUniform<number>;
@@ -316,17 +321,21 @@ export class Stage {
   private readonly composeMaterial: RawShaderMaterial;
   private readonly downMaterial: RawShaderMaterial;
   private readonly upMaterial: RawShaderMaterial;
+  private readonly lensMaterial: RawShaderMaterial;
   private readonly developMaterial: RawShaderMaterial;
   private readonly finishMaterial: RawShaderMaterial;
 
   private sceneTarget: WebGLRenderTarget | null = null;
   private airTarget: WebGLRenderTarget | null = null;
   private composed: WebGLRenderTarget | null = null;
+  private lensed: WebGLRenderTarget | null = null;
   private developed: WebGLRenderTarget | null = null;
   private downs: WebGLRenderTarget[] = [];
   private ups: WebGLRenderTarget[] = [];
   private readonly starDirection = new Vector3(0, 1, 0);
   private exposureNow = 1;
+  /** 0 by night, 1 in full daylight. */
+  private daylight = 0;
   /** Called when the picture would look different although nothing was asked of it. */
   onChange: () => void = () => {};
 
@@ -435,6 +444,7 @@ export class Stage {
       uAirKept: value<Texture | null>(null),
       uAirSize: value(new Vector2()),
       uPixelsPerRadian: value(1000),
+      uLens: value(new Vector3()),
       uPixelRatio: value(1),
       uExposure: value(1),
     };
@@ -476,6 +486,7 @@ export class Stage {
       uTexel: value(new Vector2()),
       uSpread: value(0.6),
     });
+    this.lensMaterial = this.pass(LENS_FRAGMENT, { uImage: value<Texture | null>(null) });
     this.developMaterial = this.pass(DEVELOP_FRAGMENT, {
       uImage: value<Texture | null>(null),
       uGlowImage: value<Texture | null>(null),
@@ -846,6 +857,7 @@ export class Stage {
       this.sceneTarget,
       this.airTarget,
       this.composed,
+      this.lensed,
       this.developed,
       ...this.downs,
       ...this.ups,
@@ -875,6 +887,7 @@ export class Stage {
       magFilter: LinearFilter,
     } as const;
     this.composed = new WebGLRenderTarget(w, h, { ...plain, depthBuffer: true });
+    this.lensed = new WebGLRenderTarget(w, h, { ...plain, depthBuffer: true });
     this.developed = new WebGLRenderTarget(w, h, plain);
     this.downs = [];
     this.ups = [];
@@ -887,6 +900,30 @@ export class Stage {
       this.ups.push(new WebGLRenderTarget(dw, dh, plain));
     }
     this.shared.uPixelRatio!.value = ratio;
+  }
+
+  /**
+   * Opens the lens as wide as the light asks for: wide by night, narrow by day. Near things need a
+   * smaller opening, or too little of them would be sharp. Returns whether anything is blurred.
+   */
+  private focusLens(eye: EyePose, perRadian: number): boolean {
+    const lens = this.shared.uLens!.value as Vector3;
+    if (this.quality.name === 'low' || eye.clearance > 400) {
+      lens.set(0, 0, 0);
+      return false;
+    }
+    const near = 1 - smoothstep(4, 30, eye.focus);
+    const stop = Math.max(2 * Math.pow(4, this.daylight), 4 * near);
+    const perDiopter = (FOCAL_LENGTH / stop / 2) * perRadian;
+    // Nothing in the picture is much nearer than this.
+    const nearest = Math.max(1.2, eye.clearance * 0.4);
+    const largest = perDiopter * Math.max(1 / nearest - 1 / eye.focus, 1 / eye.focus);
+    lens.set(
+      perDiopter,
+      1 / eye.focus,
+      Math.min(largest, 14 * (this.shared.uPixelRatio!.value as number)),
+    );
+    return lens.z > 0.7;
   }
 
   private draw(material: RawShaderMaterial, target: WebGLRenderTarget | null): void {
@@ -930,7 +967,8 @@ export class Stage {
     const night = 0.0022 * faint;
     const total = arriving + night;
     // Dark scenes stay darker than bright ones, though far less than they really are.
-    const key = lerp(0.064, 0.3, clamp(Math.log10(total / night) / 2.4, 0, 1));
+    this.daylight = clamp(Math.log10(total / night) / 2.4, 0, 1);
+    const key = lerp(0.064, 0.3, this.daylight);
     // Clouds should look white, so the eye does not adapt to them as it does to pale ground.
     const pale = look.cloudWorld ? 0.32 : 0.5;
     const ground = 0.16 + pale * luminance(look.ground.plain) + 0.1 * look.ground.frost;
@@ -1098,15 +1136,23 @@ export class Stage {
     shared.uAirLight!.value = this.airTarget!.textures[0]!;
     shared.uAirKept!.value = this.airTarget!.textures[1]!;
     (shared.uAirSize!.value as Vector2).set(this.airTarget!.width, this.airTarget!.height);
-    each(this.composed!, () => {
-      this.draw(this.composeMaterial, this.composed);
+    each(this.composed!, () => this.draw(this.composeMaterial, this.composed));
+    let image = this.composed!;
+    if (this.focusLens(eye, perRadian)) {
+      this.lensMaterial.uniforms.uImage!.value = image.texture;
+      image = this.lensed!;
+      image.scissorTest = false;
+      this.draw(this.lensMaterial, image);
+    }
+    each(image, () => {
+      renderer.setRenderTarget(image);
       renderer.clear(false, true, false);
       renderer.render(this.barScene, camera);
     });
 
     // Very bright spots are capped, so that a single pixel cannot flood the picture.
     this.downMaterial.uniforms.uLimit!.value = 24 / this.exposureNow;
-    let source = this.composed!;
+    let source = image;
     for (const down of this.downs) {
       const u = this.downMaterial.uniforms;
       u.uImage!.value = source.texture;
@@ -1123,7 +1169,7 @@ export class Stage {
       this.draw(this.upMaterial, this.ups[i]!);
       below = this.ups[i]!;
     }
-    this.developMaterial.uniforms.uImage!.value = this.composed!.texture;
+    this.developMaterial.uniforms.uImage!.value = image.texture;
     this.developMaterial.uniforms.uGlowImage!.value = below.texture;
     this.draw(this.developMaterial, this.developed);
     this.finishMaterial.uniforms.uImage!.value = this.developed!.texture;

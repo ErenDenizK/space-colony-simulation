@@ -5,7 +5,7 @@ import { clamp, lerp, smoothstep } from '../core/math.ts';
 import type { ColonyState } from '../core/colony/types.ts';
 import type { Planet } from '../core/planet/parameters.ts';
 import { derivePlanet } from '../core/planet/physics.ts';
-import { clearOf, descentPose, type DescentPath, type Obstacle } from './descent.ts';
+import { clearOf, descentPose, restOn, type DescentPath, type Obstacle } from './descent.ts';
 import { objectModel, type ObjectKind } from './objects/catalog.ts';
 import type { Placement } from './settlement.ts';
 import { ShownColony, type Place } from './shown.ts';
@@ -23,6 +23,8 @@ const WEATHER_SECONDS = 0.9;
 const WIND_HASTE = 9;
 /** How far back up the way the eye rises to clear the roofs between two windows. */
 const TURN_RISE = 0.24;
+/** Where the eye rests if there is nowhere to stand: near enough to see the town grow. */
+const HOVER = 0.46;
 
 export class ColonyView {
   readonly stage: Stage;
@@ -54,6 +56,8 @@ export class ColonyView {
   calm = false;
   /** 0 in orbit, 1 at the window. */
   position = 0;
+  /** Whether the eye stands at the lookout. There it rises with the heap below it. */
+  resting = false;
   /** Part of the canvas that something else covers, as shares of its width and height. */
   readonly covered = { left: 0, right: 0, top: 0, bottom: 0 };
   /** Moves the planet sideways out of the picture. 1 is far enough to hide it. */
@@ -217,7 +221,13 @@ export class ColonyView {
       for (const p of this.colonies.flatMap(({ plan }) => plan.placements)) {
         if (p.structure === placement?.structure && p.kind === 'house') continue;
         if (Math.hypot(p.x - window.x, p.z - window.z) > 900) continue;
-        if (p.kind === 'boulder' || p.kind === 'mast' || p.kind === 'wind-turbine') continue;
+        if (
+          p.kind === 'boulder' ||
+          p.kind === 'spoil-heap' ||
+          p.kind === 'mast' ||
+          p.kind === 'wind-turbine'
+        )
+          continue;
         const model = objectModel(p.kind, p.variant);
         // The ship comes and goes, so the eye always leaves it room.
         obstacles.push({
@@ -227,7 +237,12 @@ export class ColonyView {
           top: p.y + model.height,
         });
       }
+    const [first] = this.colonies;
+    // Beside another future, both heaps lie at one place, and the eye stands on the higher one.
+    const heap = Math.max(...this.colonies.map((colony) => colony.heap));
+    const stand = first?.lookout(heap);
     this.path = clearOf(obstacles, {
+      ...(stand ? { stand } : {}),
       window,
       heading,
       orbitHeading,
@@ -302,18 +317,33 @@ export class ColonyView {
     return changed;
   }
 
+  /** Proportions of the part of the canvas that nothing covers. */
+  private freeAspect(aspect: number): number {
+    const { left, right, top, bottom } = this.covered;
+    return (aspect * (1 - left - right)) / (1 - top - bottom);
+  }
+
+  /** Where on its way the eye rests while the years pass: on foot, looking at the whole town. */
+  restOn(aspect: number): number {
+    return (this.path && restOn(this.path, this.freeAspect(aspect))) ?? HOVER;
+  }
+
   pose(aspect: number): EyePose | null {
     if (!this.path) return null;
     const { left, right, top, bottom } = this.covered;
     const width = 1 - left - right;
     const height = 1 - top - bottom;
-    const free = (aspect * width) / height;
-    const rise = this.oldPath
-      ? TURN_RISE * this.position * Math.sin(Math.PI * this.turned) ** 2
-      : 0;
+    const free = this.freeAspect(aspect);
+    // Whoever stands at the lookout stays there, whichever window comes next.
+    if (this.resting) this.position = restOn(this.path, free) ?? HOVER;
+    const rise =
+      this.oldPath && !this.resting
+        ? TURN_RISE * this.position * Math.sin(Math.PI * this.turned) ** 2
+        : 0;
     const pose = descentPose(this.path, this.position - rise, free);
     if (this.oldPath) {
-      const old = descentPose(this.oldPath, this.position - rise, free);
+      const from = (this.resting && restOn(this.oldPath, free)) || this.position;
+      const old = descentPose(this.oldPath, from - rise, free);
       const k = 1 - smoothstep(0, 1, this.turned);
       pose.position.lerp(old.position, k);
       pose.target.lerp(old.target, k);

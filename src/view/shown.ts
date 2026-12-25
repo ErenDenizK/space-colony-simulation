@@ -7,12 +7,13 @@ import type { Planet } from '../core/planet/parameters.ts';
 import type { PlanetFacts } from '../core/planet/physics.ts';
 import { companyOf, lifeAtHome, poseOf } from './household.ts';
 import { fitPattern } from './look.ts';
+import { heapAt, heapGrowth, standOn, stonesOn } from './lookout.ts';
 import { NeglectRecord, packNeglect } from './neglect.ts';
 import { objectModel } from './objects/catalog.ts';
 import { MAX_LAMPS } from './objects/model.ts';
 import { figureOf } from './objects/people.ts';
 import { rotorOf, turned, type Rotor } from './rotors.ts';
-import { planSettlement, type Placement, type SettlementPlan } from './settlement.ts';
+import { footprint, planSettlement, type Placement, type SettlementPlan } from './settlement.ts';
 import { starDirection } from './sky.ts';
 import type { Terrain } from './terrain.ts';
 import type { TargetWindow, Town } from './town.ts';
@@ -22,6 +23,8 @@ import { groundAt, shoreAt, type WorldData } from './world.ts';
 
 /** Days that a new structure takes to rise in the picture. */
 const RISE_DAYS = 40;
+/** Hour at which the last light stands beside the town, as a share of the day. */
+const EVENING = 0.77;
 /** How far from the target window people are drawn in their rooms, in meters. */
 const SIGHT = 100;
 /** Within this distance, families are drawn together, in meters. */
@@ -68,6 +71,8 @@ export class ShownColony {
   private readonly landings: number[];
   private walks: Walk[] = [];
   private rotors: Rotor[] = [];
+  /** Size of the heap of soil on any day. */
+  private readonly growth: (day: number) => number;
   private lights: Float32Array = new Float32Array(0);
   private shownKey = '';
   private day = 0;
@@ -77,7 +82,12 @@ export class ShownColony {
     this.place = place;
     this.town = town;
     this.state = state;
-    const { planet, world, terrain } = place;
+    const { planet, facts, world, terrain } = place;
+    this.growth = heapGrowth(state, ({ kind, id }) => {
+      const { width, depth } = footprint(kind, id);
+      return width * depth;
+    });
+    const evening = facts.star ? starDirection(planet.parameters, facts, EVENING) : null;
     this.plan = planSettlement(
       state.structures,
       (x, z) => {
@@ -92,6 +102,10 @@ export class ShownColony {
       world.look.cloudWorld ? null : fitPattern(world.look.pattern, world.against),
       world.front,
       planet.id,
+      {
+        glow: evening && Math.atan2(evening.x, evening.z),
+        scale: this.growth(state.clock.day),
+      },
     );
     this.stays = assignWindows(state.people, state.clock.day);
     this.neglect = new NeglectRecord(state);
@@ -252,15 +266,7 @@ export class ShownColony {
     }
     this.town.setLights(allLights, this.target);
     const goal = this.target ? plan.placements[this.target.placement]! : { x: 0, z: 0 };
-    this.walks = planTraffic(
-      state,
-      plan,
-      this.stays,
-      this.day,
-      this.hour,
-      (x, z) => groundAt(this.place.world, this.place.terrain, x, z),
-      goal,
-    );
+    this.walks = planTraffic(state, plan, this.stays, this.day, this.hour, this.ground, goal);
     this.move(walked, true);
   }
 
@@ -271,11 +277,33 @@ export class ShownColony {
     return true;
   }
 
+  private readonly ground = (x: number, z: number): number =>
+    groundAt(this.place.world, this.place.terrain, x, z);
+
+  /** Size of the heap of soil on the shown day, against its shape. */
+  get heap(): number {
+    return this.growth(this.day);
+  }
+
+  /** Where somebody stands who looks at the town from the heap, and what they look at. */
+  lookout(heap = this.heap): { eye: Vector3; target: Vector3 } | null {
+    const { lookout } = this.plan;
+    if (!lookout) return null;
+    const { eye, target } = standOn(lookout, heap, this.ground);
+    return { eye: new Vector3(...eye), target: new Vector3(...target) };
+  }
+
   private move(walked: number, shadows: boolean): void {
-    this.town.setTraffic(
-      [...trafficAt(this.walks, walked), ...turned(this.rotors, walked)],
-      shadows,
-    );
+    const { lookout } = this.plan;
+    const moving = [...trafficAt(this.walks, walked), ...turned(this.rotors, walked)];
+    const { heap } = this;
+    if (lookout && heap > 0.05) {
+      const scenery = { structure: null, variant: 0 };
+      moving.push({ ...scenery, ...heapAt(lookout, heap), kind: 'spoil-heap' });
+      for (const stone of stonesOn(lookout, heap, this.ground))
+        moving.push({ ...scenery, ...stone, kind: 'boulder' });
+    }
+    this.town.setTraffic(moving, shadows);
   }
 
   /** How neglected a thing looks, packed into one number. Rocks and people never do. */

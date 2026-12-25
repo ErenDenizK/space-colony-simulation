@@ -1,5 +1,6 @@
 /** Everything that people built, with one shader for outside and inside. */
 
+import { DUG_EDGE } from '../lookout.ts';
 import { WRECK_STEPS } from '../neglect.ts';
 import { BAR_MOST, SOILED_MOST, SPILL_MOST } from '../objects/corners.ts';
 import { AIR, LAY, LIGHT } from './air.ts';
@@ -89,6 +90,7 @@ out vec4 vBar; // drawn radius, size of a pixel, share that is really covered, r
 #endif
 uniform vec3 cameraPosition;
 uniform float uPixelsPerRadian;
+uniform vec3 uLens;
 ${WEAR}
 ${LAY}
 void main() {
@@ -122,7 +124,9 @@ void main() {
   vBar = vec4(bar, pixel, 1.0, bar / pixel);
 #if BAR == FAR
   // A bar thinner than a pixel would break into dashes, so it stays as wide and turns faint.
-  float wide = max(bar, 0.5 * pixel);
+  // So does one that the lens is not focused on.
+  float off = uLens.x * abs(1.0 / distance(vAxis, cameraPosition) - uLens.y);
+  float wide = max(bar, max(0.5, off) * pixel);
   vBar.x = wide + 0.5 * pixel;
   vBar.z = bar / wide;
   at = middle + n * vBar.x;
@@ -262,7 +266,7 @@ vec3 shaded() {
 
   vec3 up = normalize(vPosition - uCenter);
   float level = dot(n, up);
-  float gloss = finish == 4 ? 0.1 : vTrait.x;
+  float gloss = finish == 4 ? 0.1 : finish == 1 ? 0.0 : vTrait.x;
   vec3 color = vColor;
   float base = vLocal.y;
   float soilOpen = 1.0;
@@ -272,9 +276,16 @@ vec3 shaded() {
     vec3 planet = onPlanet(vPosition);
     float worn = wornAt(vPosition);
     float mixed = clamp(uSoil.x + dot(uSoil.yz, vPosition.xz), 0.0, 1.0);
-    ripple(vPosition, planet, away, worn, n, soilOpen);
-    color = coveredGround(vPosition, planet, length(vPosition - uCenter) - uRadius, level, 0.0, 1.0,
-      mixed, 0.0, worn, n, soilOpen);
+    float altitude = length(vPosition - uCenter) - uRadius;
+    if (vTrait.x > 0.5) {
+      // The object has its origin in the middle of the ramp, and its size changes.
+      float size = length(vPlace[0].xyz);
+      color = dugSoil(vPosition, planet, (vLocal - vec3(0.0, 0.0, ${DUG_EDGE.toFixed(1)})) * size, altitude, level, away, n, soilOpen);
+    } else {
+      ripple(vPosition, planet, away, worn, n, soilOpen);
+      color = coveredGround(vPosition, planet, altitude, level, 0.0, 1.0,
+        mixed, 0.0, worn, n, soilOpen);
+    }
   } else if (finish == 5) {
     // Loose rock comes from the walls around, each piece from its own layer.
     vec3 planet = onPlanet(vPosition);

@@ -64,6 +64,7 @@ const CASTS_SHADE = {
     kind !== 'mast' &&
     kind !== 'person' &&
     kind !== 'landing-pad' &&
+    kind !== 'spoil-heap' &&
     kind !== 'boulder',
 };
 
@@ -248,7 +249,7 @@ export class Town {
       if (this.grown[row]! <= 0) return;
       const away = Math.hypot(p.x, p.z);
       this.reach = Math.max(this.reach, away);
-      if (p.kind !== 'boulder') this.town = Math.max(this.town, away);
+      if (p.kind !== 'boulder' && p.kind !== 'spoil-heap') this.town = Math.max(this.town, away);
     });
     this.drawPaths(paths);
     this.copiesStale = true;
@@ -264,7 +265,8 @@ export class Town {
     const upright = new Vector3(0, 1, 0);
     const turn = new Quaternion();
     const copies = this.placements.flatMap((p, row): Copy[] => {
-      if (this.grown[row]! <= 0) return [];
+      // The heap grows every day, so it comes with what moves.
+      if (this.grown[row]! <= 0 || p.kind === 'spoil-heap') return [];
       // Loose rocks lie far out, up on slopes and down in hollows.
       if (p.kind !== 'boulder') this.bottom = Math.min(this.bottom, p.y);
       const grown = clamp(this.grown[row]!, 0.02, 1);

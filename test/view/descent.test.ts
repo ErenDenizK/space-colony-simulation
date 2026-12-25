@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { Vector3 } from 'three';
-import { clearOf, descentPose, type DescentPath, type Obstacle } from '../../src/view/descent.ts';
+import {
+  clearOf,
+  descentPose,
+  restOn,
+  type DescentPath,
+  type Obstacle,
+} from '../../src/view/descent.ts';
 
 const STEPS = 3000;
 
@@ -28,6 +34,9 @@ const ROOFS: readonly Obstacle[] = Array.from({ length: 24 }, (_, i) => {
   };
 });
 
+/** Somewhere to stand in front of the town, on a heap of soil. */
+const STAND = { eye: new Vector3(210, 17, 205), target: new Vector3(0, 3, 0) };
+
 const PATHS: Record<string, DescentPath> = {
   'flat ground': path({}),
   'hills in the way': path({
@@ -37,6 +46,10 @@ const PATHS: Record<string, DescentPath> = {
   'half a turn on the way down': path({ orbitHeading: 0.4 + Math.PI * 0.97 }),
   'a small planet': path({ radius: 26_000, airTop: 4_200 }),
   'a town in the way': clearOf(ROOFS, path({})),
+  'a lookout on the way': clearOf(ROOFS, path({ stand: STAND })),
+  'a lookout off to the side': path({
+    stand: { eye: new Vector3(-215, 11, 190), target: new Vector3(0, 3, 0) },
+  }),
 };
 
 describe('the way from space to a window', () => {
@@ -92,4 +105,14 @@ describe('the way from space to a window', () => {
       }
     }
   });
+});
+
+describe('the lookout', () => {
+  for (const aspect of [16 / 10, 9 / 19])
+    it(`is a place that the eye comes to exactly, ${aspect > 1 ? 'on a wide screen' : 'on a phone'}`, () => {
+      const track = clearOf(ROOFS, path({ stand: STAND }));
+      const pose = descentPose(track, restOn(track, aspect)!, aspect);
+      expect(pose.position.distanceTo(STAND.eye)).toBeLessThan(0.02);
+      expect(pose.target.distanceTo(STAND.target)).toBeLessThan(0.02);
+    });
 });

@@ -71,6 +71,11 @@ vec3 groundColor(vec3 p, vec3 planet, float altitude, float level, float walls, 
 
 const vec2 WIND = vec2(0.36, 0.933);
 
+/** Slow sway along a line, from 0 to 1. */
+float swayAt(float along) {
+  return texture(uNoise, vec3(along / 61.0, 0.13, 0.57)).r;
+}
+
 vec3 hash3(vec2 p) {
   vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
   q += dot(q, q.yxz + 33.33);
@@ -175,6 +180,44 @@ void ripple(vec3 p, vec3 planet, float away, float worn, inout vec3 n, inout flo
   vec3 slope = vec3(WIND.x, 0.0, WIND.y) * cos(phase + 0.35 * crest);
   n = normalize(n - slope * 0.13 * patches * fine * close + vec3(bend.r - 0.5, 0.0, bend.g - 0.5) * 0.12 * close);
   open *= 1.0 - 0.07 * close * fine * patches * (0.5 - 0.5 * crest);
+}
+
+/**
+ * Ground that people dug out and tipped in a heap: darker than what the wind has covered, full of
+ * clods, with a streak below the place where each load went over. The vector at is a place on the heap in
+ * meters, with the ramp along z.
+ */
+vec3 dugSoil(vec3 p, vec3 planet, vec3 at, float altitude, float level, float away, inout vec3 n, inout float open) {
+  float steep = 1.0 - smoothstep(0.82, 0.97, level);
+  // Loads differ, because they come from different depths. Each one runs down as a streak.
+  float load = texture(uNoise, vec3(at.x / 71.0, at.y / 260.0, at.z / 71.0)).r;
+  float rill = texture(uNoise, vec3(at.x / 26.0, at.y / 190.0, at.z / 26.0) + 0.37).g;
+  // Older parts lie under dust or snow again, first where the heap is flat.
+  float fresh = smoothstep(-34.0, 0.0, at.z + (load - 0.5) * 40.0);
+  float settled = level * mix(mix(1.0, 0.86, steep), 0.5, fresh);
+  vec3 color = groundColor(p, planet, altitude, settled, 0.0, load);
+  // Some of it is crushed rock, which has no layers left.
+  vec3 rock = (texture(uStrata, vec2(0.2, 0.5)).rgb + texture(uStrata, vec2(0.5)).rgb + texture(uStrata, vec2(0.8, 0.5)).rgb) / 3.0;
+  color = mix(color, rock, 0.3 * (1.0 - climateAt(planet).r * smoothstep(0.52, 0.8, settled)));
+  color *= mix(0.8, 1.0, smoothstep(0.3, 0.7, load)) * mix(1.0, mix(0.9, 1.06, smoothstep(0.35, 0.65, rill)), steep);
+  // Stones and clods, as large as a fist or a head, fade before they can shimmer.
+  float close = 1.0 - smoothstep(18.0, 90.0, away);
+  if (close > 0.0) {
+    // No flow in it, so three samples along different axes stand for one of finer grain.
+    vec4 clods = texture(uNoise, p / 3.7);
+    vec4 fine = texture(uNoise, p.zxy / 1.13);
+    vec4 dust = texture(uNoise, p.yzx / 0.41);
+    float near = 1.0 - smoothstep(6.0, 26.0, away);
+    vec3 bumps = (clods.rgb - 0.5) * 0.05 * close + (fine.gbr - 0.5) * 0.12 * close + (dust.brg - 0.5) * 0.22 * near;
+    n = normalize(n + vec3(bumps.x, 0.0, bumps.z));
+    float lump = clods.g * 0.3 + fine.r * 0.4 + dust.g * 0.3 - 0.5;
+    color *= 1.0 + lump * 0.26 * close;
+    open *= 1.0 - 0.2 * close * smoothstep(0.02, -0.16, lump);
+  }
+  // Wheels keep the way up flat, in two tracks.
+  float track = smoothstep(0.42, 0.2, abs(abs(at.x + (swayAt(at.z) - 0.5) * 1.6) - 0.95)) * (1.0 - steep) * smoothstep(-1.0, -9.0, at.z);
+  color = mix(color, color * 0.78, track);
+  return color;
 }
 
 /** The ground with all that lies on it: grain, cracks in ice, and paths. */

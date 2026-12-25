@@ -1,6 +1,7 @@
 /** Which object stands for what. Swap an entry to replace a stand-in; nothing else changes. */
 
 import type { StructureKind } from '../../core/colony/types.ts';
+import { spoilHeap } from '../lookout.ts';
 import { designedModel } from './library.ts';
 import type { ObjectModel } from './model.ts';
 import { PERSON_VARIANTS, person } from './people.ts';
@@ -20,7 +21,8 @@ export type SceneryKind =
   | 'person'
   | 'walker'
   | 'rover'
-  | 'boulder';
+  | 'boulder'
+  | 'spoil-heap';
 export type ObjectKind = StructureKind | SceneryKind;
 
 export interface CatalogEntry {
@@ -84,6 +86,7 @@ export const CATALOG: Record<ObjectKind, CatalogEntry> = {
   walker: designed(...Array.from({ length: STEPS }, (_, step) => `walker-${step}`)),
   rover: designed('rover'),
   boulder: plain(standIns.boulder, standIns.BOULDER_VARIANTS),
+  'spoil-heap': plain(spoilHeap),
 };
 
 const models = new Map<string, ObjectModel>();

@@ -40,8 +40,6 @@ const DESCENT_SECONDS = 19;
 const ARRIVAL_SINE = 0.34;
 /** Height of the star once people live there: dusk, so that their windows can be seen. */
 const SETTLED_SINE = -0.1;
-/** Where the eye waits while the years pass: near enough to see the settlement grow. */
-const HOVER = 0.46;
 /** Seconds in which the first evening falls. */
 const EVENING_SECONDS = 4;
 
@@ -107,8 +105,8 @@ let playing = false;
 let toldSeconds = 0;
 let running = false;
 let worldReady = false;
-/** Where the eye is going: 1 is the window, 0 is orbit, null stays put. */
-let heading: number | null = null;
+/** Where the eye is going: 1 is the window, 0 is orbit, 'rest' is the lookout, null stays put. */
+let heading: number | 'rest' | null = null;
 /** Speed of the eye along the way, in ways per second. */
 let drift = 0;
 /** The first evening after the landing, while it falls. */
@@ -481,6 +479,11 @@ function showHour(): void {
   hourWords.textContent = `${Math.floor(minutes / 60) % 24}:${String(minutes % 60).padStart(2, '0')}`;
 }
 
+/** Where on its way the eye comes to the lookout. */
+function restOn(): number {
+  return view.restOn(innerWidth / innerHeight);
+}
+
 /** Whether the eye is at the window, or on the way there. */
 function isDown(): boolean {
   return heading === null ? view.position > 0.7 : heading === 1;
@@ -639,7 +642,7 @@ async function ask(question: Question, start = question.day): Promise<void> {
   openPage('story');
   pages.story.scrollTop = 0;
   playing = !options.has('still');
-  if (playing && view.position < HOVER) heading = HOVER;
+  if (playing && view.position < restOn()) heading = 'rest';
   moveTo(start);
   toldSeconds = telling.secondsAt(start);
   showActions();
@@ -724,6 +727,7 @@ async function showPlanet(next: Planet, changes = '', words = INVITATION): Promi
   evening = null;
   day = 0;
   heading = null;
+  view.resting = false;
   drift = 0;
   for (const [id, button] of choices) button.setAttribute('aria-current', String(id === next.id));
   another.setAttribute('aria-current', String(!choices.has(next.id)));
@@ -816,7 +820,7 @@ async function settle(): Promise<void> {
   if (!options.has('hour')) startEvening();
   openPage('story');
   playing = !options.has('still');
-  if (playing && view.position < HOVER) heading = HOVER;
+  if (playing && view.position < restOn()) heading = 'rest';
   moveTo((Number(options.get('still')) || 0) * DAYS_PER_YEAR);
   toldSeconds = 0;
   showActions();
@@ -992,6 +996,7 @@ canvas.addEventListener(
     if (!run) return;
     playing = false;
     heading = null;
+    view.resting = false;
     drift = 0;
     if (view.position <= 0 && event.deltaY > 0) view.retarget();
     const lines = event.deltaMode === 1 ? 30 : 1;
@@ -1014,6 +1019,7 @@ canvas.addEventListener('pointermove', (event) => {
   if (pull?.id !== event.pointerId || !run) return;
   playing = false;
   heading = null;
+  view.resting = false;
   drift = 0;
   view.position = clamp(view.position + ((pull.y - event.clientY) / innerHeight) * 0.6, 0, 1);
   pull.y = event.clientY;
@@ -1076,17 +1082,20 @@ function frame(now: number): void {
     moving = true;
   }
   if (heading !== null) {
-    const way = heading - view.position;
+    view.resting = false;
+    const goal = heading === 'rest' ? restOn() : heading;
+    const way = goal - view.position;
     // The way itself is slow at both ends. Anywhere else, the eye slows down before it stops.
     const wanted =
-      heading === HOVER
+      heading === 'rest'
         ? Math.min(1, Math.abs(way) * 9 + 0.03) / DESCENT_SECONDS
         : 1 / DESCENT_SECONDS;
     drift += (Math.sign(way) * wanted - drift) * Math.min(1, seconds * 3);
     const next = clamp(view.position + drift * seconds, 0, 1);
     const there = drift * way > 0 && Math.abs(next - view.position) >= Math.abs(way);
-    view.position = there ? heading : next;
+    view.position = there ? goal : next;
     if (there) {
+      view.resting = heading === 'rest';
       heading = null;
       drift = 0;
     }
@@ -1094,8 +1103,8 @@ function frame(now: number): void {
     showActions();
     moving = true;
   }
-  // From high above nobody sees into the rooms, and years pass more smoothly without them.
-  view.furnished = heading === 1 || view.position > 0.5;
+  // From the lookout nobody sees into the rooms, and years pass more smoothly without them.
+  view.furnished = heading === 1 || view.position > restOn() + 0.05;
   if (view.advance(seconds)) moving = true;
   if (view.slide !== slideEnd) {
     const slid = Math.min(1, (now - slideStart) / SLIDE_MILLISECONDS);

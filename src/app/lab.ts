@@ -30,6 +30,8 @@ interface LabRequest {
 export interface LabShot {
   /** 0 in orbit, 1 at the window. */
   s?: number;
+  /** Stands where the eye rests on its way. */
+  rest?: boolean;
   year?: number;
   /** Hour as a share of the day, or the star's height as a sine in the evening. */
   clock?: number;
@@ -107,6 +109,7 @@ const lab = {
     const t0 = performance.now();
     view.setMoment((shot.year ?? 20) * 365, clock);
     view.position = shot.s ?? 0;
+    if (shot.rest) view.position = view.restOn(size.width / size.height);
     view.weather(1);
     if (shot.storm !== undefined) view.stage.setStorm(view.stage.town, shot.storm);
     const aspect = size.width / size.height;
@@ -120,6 +123,7 @@ const lab = {
         fieldOfView: shot.eye.fov ?? 36,
         shift: [0, 0],
         clearance: Math.max(3, position.length() * 0.2),
+        focus: position.length(),
         height: shot.eye.height ?? 0,
       };
     }
@@ -139,6 +143,7 @@ const lab = {
         fieldOfView: shot.near.fov ?? 36,
         shift: [0, 0],
         clearance: Math.max(1, position.distanceTo(target) * 0.3),
+        focus: position.distanceTo(target),
         height: 0,
       };
     }
