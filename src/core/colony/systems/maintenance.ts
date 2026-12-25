@@ -22,7 +22,7 @@ import {
 import { mainLoss, raysAbove } from '../burden.ts';
 import { GENERATORS, GREENHOUSE_FEEDS, HOUSE_CAPACITY } from '../content.ts';
 import { EMPTY_AT, FUEL_LASTS, afterLastReactor } from '../fuel.ts';
-import { clearWrecks, keepWorn } from '../metal.ts';
+import { clearWrecks, isLastFoundry, keepWorn } from '../metal.ts';
 import { breakStructure, ruinStructure } from '../trouble.ts';
 import { FUEL_LEFT } from './power.ts';
 import {
@@ -400,6 +400,7 @@ function salvage(
   const rank = (structure: Structure): number => {
     const kind = typeOf(structure);
     if (structure.id === target.id || structure.status === 'ruined') return -1;
+    if (isLastFoundry(context, structure.kind)) return -1;
     // Never one vital machine for another that matters less.
     const spare = structure.kind === target.kind || kind.priority > type.priority;
     if (structure.status === 'broken' && structure.repair === 0) {

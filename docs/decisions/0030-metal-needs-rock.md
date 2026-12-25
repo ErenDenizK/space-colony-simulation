@@ -21,12 +21,13 @@ People learn it on the first day: "There is no rock here, only ice. The metal on
 ## Reasons for the details
 
 - **Nothing changes on rock.** Ore there is no harder to win than the building material, so the old rule stands, and 44 runs on 40 worlds kept every line of their logs.
-- **The counting was not planned as the main thing.** With metal alone, the towns of Venus grew as before and then fell within a few years. With a council that holds metal back, they stay about half as large and live. So the rule shows as something that people decide.
+- **The counting was not planned as the main thing.** With metal alone, towns grew as before and then fell within a few years. With a council that holds metal back, they stay about half as large, and more of them live: 19 of 28 instead of 12, with the same seeds. So the rule shows as something that people decide.
 - **Reactors stay.** Nobody can touch what is in them. On these worlds they are the only wrecks that a visitor finds.
 - **No heap of scrap in the picture, and no ore of different quality.** Both were planned. Neither changed what people decide.
 
 ## Consequences
 
 - Towns without rock end about half as large. Of 12 on Venus, 7 live as before, and of 12 on Titan, 6 instead of 7.
-- Without rock and without ships, none of six towns lasted a century, and four did before. This follows from the ledger: each round of use loses a little. A larger ship buys decades, not safety.
+- Without rock and without ships, four of six towns still live after a century, as before, but with about 40 people instead of 270. Each round of use loses a little. Hardly any metal is left in their stores, and three of the four are still losing people.
+- The last foundry counts as part of the workshops. A part is metal and building material, and a town that took its last foundry apart for a workshop later starved for parts beside a heap of scrap.
 - The picture gets `Structure.clearedDay` and `Sample.metalShare`. The first says when a wreck is gone, and the second how much metal is left of what landed.
