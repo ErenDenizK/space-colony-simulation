@@ -6,6 +6,7 @@ import { passageOf, type Passage } from './doors.ts';
 import type { Goal } from './errands.ts';
 import { ROW_METERS, SLAB_METERS } from './graves.ts';
 import type { Placement, SettlementPlan } from './settlement.ts';
+import { Net, waysOf } from './ways.ts';
 
 export type HeightProbe = (x: number, z: number) => number;
 
@@ -51,6 +52,8 @@ export class Places {
   private readonly field: { path: ArrayLike<number>; stones: Placement[] } | null = null;
   private readonly pad: { building: Placement; path: ArrayLike<number> } | null = null;
   private readonly known = new Map<string, Place | null>();
+  /** Made when somebody first sets out. */
+  private net: Net | null = null;
 
   constructor(plan: SettlementPlan, stones: readonly Stone[], height: HeightProbe) {
     this.plan = plan;
@@ -86,6 +89,19 @@ export class Places {
       this.known.set(key, place);
     }
     return place;
+  }
+
+  /**
+   * The way that people take from one path to another: over ground that feet have worn. `isThere`
+   * tells which buildings stand and are used.
+   */
+  between(
+    from: ArrayLike<number>,
+    to: ArrayLike<number>,
+    isThere: (row: number) => boolean,
+  ): number[] {
+    this.net ??= new Net(waysOf(this.plan.placements, this.plan.paths));
+    return this.net.between(from, to, isThere) ?? wayBetween(from, to);
   }
 
   private building(structure: number, key: string, mends: boolean): Place | null {
@@ -198,10 +214,10 @@ function amongStones(
 }
 
 /**
- * The way from one path to another. Both lead to the square, and where they meet or come close, it
- * goes over from one to the other.
+ * The way from one path to another where the net does not reach. Both lead to the square, and where
+ * they meet or come close, it goes over from one to the other.
  */
-export function wayBetween(from: ArrayLike<number>, to: ArrayLike<number>): number[] {
+function wayBetween(from: ArrayLike<number>, to: ArrayLike<number>): number[] {
   const count = from.length / 2;
   const ends = to.length / 2;
   let leaves = count - 1;

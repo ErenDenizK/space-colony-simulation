@@ -108,7 +108,7 @@ const OUTDOOR_TRADES: ReadonlySet<Occupation> = new Set<Occupation>([
 ]);
 
 /** Where each trade works. The first kind that stands counts. */
-const WORKPLACES: Record<Occupation, readonly StructureKind[]> = {
+export const WORKPLACES: Record<Occupation, readonly StructureKind[]> = {
   grower: ['greenhouse'],
   medic: ['clinic'],
   teacher: ['school'],
