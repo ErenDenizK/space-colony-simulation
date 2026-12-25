@@ -243,6 +243,8 @@ describe('the waves that arrive', () => {
 
   it('do not move a sea under ice, and leave a sea without wind still', () => {
     const frozen = new Water(CAUSES, STRAIGHT, 40_000, 1, { ratio: 0.01, least: 2 });
+    // Others divide by the depth in which waves break.
+    expect(frozen.uniforms.uTrain[3]).toBeGreaterThan(0);
     frozen.setTime(33);
     for (let x = -200; x < 0; x += 13)
       expect(Math.abs(frozen.ride(x, 4).height)).toBeLessThan(0.03);
