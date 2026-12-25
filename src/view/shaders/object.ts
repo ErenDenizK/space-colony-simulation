@@ -349,8 +349,10 @@ vec3 shaded() {
       float leaf = smoothstep(1.25, 1.6, color.g / max(max(color.r, color.b), 0.001));
       // A disease turns them to straw, also those that were hardly green.
       float plant = smoothstep(1.02, 1.2, color.g / max(max(color.r, color.b), 0.001));
+#ifdef TORN
       // People cut the beds, and new plants grow back in tufts.
       if (vWear.w > 0.0 && plant > 0.3 && texture(uNoise, vLocal / vec3(3.1, 0.9, 0.9)).r * 0.6 + 0.2 < vWear.w) discard;
+#endif
       color = mix(color, mix(vec3(0.2, 0.135, 0.045), vec3(0.62, 0.45, 0.19), smoothstep(0.03, 0.3, color.g)), plant * vWear.z);
       // Without care, plants dry out within two or three years, and without a roof at once.
       vec3 dry = mix(vec3(0.17, 0.1, 0.045), vec3(0.27, 0.19, 0.09), smoothstep(0.05, 0.25, color.g));
@@ -582,7 +584,11 @@ vec4 filmed() {
 #endif
 
 void main() {
+  // Many cards find out what lies behind something before they paint it, but only for a program
+  // that can leave no holes. So whatever is whole has a program of its own.
+#ifdef TORN
   if (isCarriedOff()) discard;
+#endif
 #ifdef FILM
   outColor = filmed();
 #elif !defined(BAR)
