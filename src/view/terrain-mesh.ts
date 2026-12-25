@@ -6,6 +6,9 @@
  * settlement, this mesh never has to change during one: there are no levels
  * of detail to switch, and so nothing that could pop or crack. A settlement
  * that moves gets a new mesh around its new place.
+ *
+ * The triangles are sorted into patches that share all corners. A patch that is
+ * out of view can be left out, and no seam can open between two of them.
  */
 
 import { directionFromSite, type SiteFrame, type Terrain } from './terrain.ts';
@@ -19,7 +22,22 @@ export interface TerrainMeshData {
   /** Height above the sea in meters, cut off at 100. */
   sea: Float32Array<ArrayBuffer>;
   indices: Uint32Array<ArrayBuffer>;
+  patches: TerrainPatch[];
 }
+
+/** Neighboring triangles that are drawn or left out together. */
+export interface TerrainPatch {
+  /** First index of the patch, and how many follow. */
+  start: number;
+  count: number;
+  /** Middle and radius of a ball around the patch, in meters. */
+  center: [number, number, number];
+  radius: number;
+}
+
+/** Patches from the middle outward, and around it. */
+const PATCH_BANDS = 10;
+const PATCH_SECTORS = 10;
 
 /** Distance of the first ring from the focus, in meters. */
 const FIRST_RING = 1.2;
@@ -107,28 +125,76 @@ export function buildTerrainMesh(
     indices[cursor + 2] = c;
     cursor += 3;
   };
-  for (let j = 0; j < segments; j += 1) triangle(0, 1 + ((j + 1) % segments), 1 + j);
-  for (let i = 0; i < rings - 1; i += 1) {
-    for (let j = 0; j < segments; j += 1) {
-      const next = (j + 1) % segments;
-      const a = 1 + i * segments + j;
-      const b = 1 + i * segments + next;
-      const c = 1 + (i + 1) * segments + j;
-      const d = 1 + (i + 1) * segments + next;
-      if (i % 2 === 0) {
-        triangle(a, b, c);
-        triangle(b, d, c);
-      } else {
-        triangle(a, b, d);
-        triangle(a, d, c);
+  const outerRing = 1 + (rings - 1) * segments;
+  const patches: TerrainPatch[] = [];
+  for (let band = 0; band < PATCH_BANDS; band += 1) {
+    const firstRing = Math.round(((rings - 1) * band) / PATCH_BANDS);
+    const endRing = Math.round(((rings - 1) * (band + 1)) / PATCH_BANDS);
+    for (let sector = 0; sector < PATCH_SECTORS; sector += 1) {
+      const from = Math.round((segments * sector) / PATCH_SECTORS);
+      const to = Math.round((segments * (sector + 1)) / PATCH_SECTORS);
+      const start = cursor;
+      if (band === 0)
+        for (let j = from; j < to; j += 1) triangle(0, 1 + ((j + 1) % segments), 1 + j);
+      for (let i = firstRing; i < endRing; i += 1) {
+        for (let j = from; j < to; j += 1) {
+          const next = (j + 1) % segments;
+          const a = 1 + i * segments + j;
+          const b = 1 + i * segments + next;
+          const c = 1 + (i + 1) * segments + j;
+          const d = 1 + (i + 1) * segments + next;
+          if (i % 2 === 0) {
+            triangle(a, b, c);
+            triangle(b, d, c);
+          } else {
+            triangle(a, b, d);
+            triangle(a, d, c);
+          }
+        }
       }
+      if (band === PATCH_BANDS - 1)
+        for (let j = from; j < to; j += 1)
+          triangle(last, outerRing + j, outerRing + ((j + 1) % segments));
+      patches.push({
+        start,
+        count: cursor - start,
+        ...ballAround(positions, indices, start, cursor),
+      });
     }
   }
-  const outerRing = 1 + (rings - 1) * segments;
-  for (let j = 0; j < segments; j += 1)
-    triangle(last, outerRing + j, outerRing + ((j + 1) % segments));
 
-  return { positions, normals: smoothNormals(positions, indices), ground, sea, indices };
+  return { positions, normals: smoothNormals(positions, indices), ground, sea, indices, patches };
+}
+
+function ballAround(
+  positions: Float32Array,
+  indices: Uint32Array,
+  start: number,
+  end: number,
+): Pick<TerrainPatch, 'center' | 'radius'> {
+  const low = [Infinity, Infinity, Infinity];
+  const high = [-Infinity, -Infinity, -Infinity];
+  for (let i = start; i < end; i += 1) {
+    for (let axis = 0; axis < 3; axis += 1) {
+      const value = positions[indices[i]! * 3 + axis]!;
+      if (value < low[axis]!) low[axis] = value;
+      if (value > high[axis]!) high[axis] = value;
+    }
+  }
+  const center = low.map((value, axis) => (value + high[axis]!) / 2) as [number, number, number];
+  let radius = 0;
+  for (let i = start; i < end; i += 1) {
+    const at = indices[i]! * 3;
+    radius = Math.max(
+      radius,
+      Math.hypot(
+        positions[at]! - center[0],
+        positions[at + 1]! - center[1],
+        positions[at + 2]! - center[2],
+      ),
+    );
+  }
+  return { center, radius };
 }
 
 function smoothNormals(positions: Float32Array, indices: Uint32Array): Int16Array<ArrayBuffer> {

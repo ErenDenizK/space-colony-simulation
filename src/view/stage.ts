@@ -42,6 +42,7 @@ import {
   RepeatWrapping,
   RGBAFormat,
   Scene,
+  Sphere,
   UnsignedByteType,
   UnsignedIntType,
   Vector2,
@@ -159,6 +160,8 @@ export interface TargetWindow {
 }
 
 const SHADOW_HALVES = [15, 120, 700, 6500];
+/** How far the lamp of the target room is followed, in meters. */
+const LAMP_REACH = 80;
 const GLOWS = 6;
 const WARM: Rgb = [1, 0.62, 0.27];
 const NIGHT_BLUE: Rgb = [0.2, 0.42, 1];
@@ -274,8 +277,25 @@ interface ObjectBatch {
   bars: InstancedMesh | null;
   state: InstancedBufferAttribute;
   capacity: number;
+  /** Distance of each copy's outer edge from the target window, in meters, nearest first. */
+  away: number[];
+  /** The largest side of any copy, and the highest point, in meters. */
+  size: number;
+  top: number;
   /** Materials that belong to this batch alone. */
   own: RawShaderMaterial[];
+}
+
+/** How many of the ascending numbers are at most `limit`. */
+function countUpTo(sorted: readonly number[], limit: number): number {
+  let low = 0;
+  let high = sorted.length;
+  while (low < high) {
+    const middle = (low + high) >> 1;
+    if (sorted[middle]! <= limit) low = middle + 1;
+    else high = middle;
+  }
+  return low;
 }
 
 function setCount(batch: ObjectBatch, count: number): void {
@@ -290,8 +310,8 @@ export class Stage {
   private readonly shadowScene = new Scene();
   private readonly shared: Record<string, IUniform>;
   private readonly materials: ReturnType<Stage['createMaterials']>;
-  private terrain: Mesh | null = null;
-  private terrainDepth: Mesh | null = null;
+  private readonly terrain = new Group();
+  private readonly terrainDepth = new Group();
   private readonly batches = new Map<ObjectModel, ObjectBatch>();
   private readonly traffic = new Map<ObjectModel, ObjectBatch>();
   private readonly objects = new Group();
@@ -302,6 +322,12 @@ export class Stage {
   private world: WorldData | null = null;
   private placements: readonly Placement[] = [];
   private grown: number[] = [];
+  private worn: number[] = [];
+  /** Distance of the farthest building from the middle, in meters. */
+  private town = 0;
+  /** Height of the lowest ground under the settlement, in meters. */
+  private bottom = 0;
+  private copiesStale = false;
   private lights = new Float32Array(0);
   private target: TargetWindow | null = null;
   private litTexture: DataTexture | null = null;
@@ -464,8 +490,8 @@ export class Stage {
     }
 
     this.stars = this.createStars();
-    this.scene.add(this.stars, this.objects);
-    this.shadowScene.add(this.objectDepths);
+    this.scene.add(this.stars, this.terrain, this.objects);
+    this.shadowScene.add(this.terrainDepth, this.objectDepths);
     this.scene.matrixWorldAutoUpdate = false;
 
     const triangle = new BufferGeometry();
@@ -658,27 +684,37 @@ export class Stage {
     ]);
     set('uShadowOn', look.star ? 1 : 0);
 
-    this.terrain?.geometry.dispose();
-    this.terrain?.removeFromParent();
-    this.terrainDepth?.removeFromParent();
-    const geometry = new BufferGeometry();
-    geometry.setAttribute('position', new BufferAttribute(mesh.positions, 3));
-    geometry.setAttribute('normal', new BufferAttribute(mesh.normals, 3, true));
-    geometry.setAttribute('ground', new BufferAttribute(mesh.ground, 4, true));
-    geometry.setAttribute('sea', new BufferAttribute(mesh.sea, 1));
-    geometry.setIndex(new BufferAttribute(mesh.indices, 1));
-    this.terrain = new Mesh(geometry, this.materials.terrain);
-    this.terrainDepth = new Mesh(geometry, this.materials.terrainDepth);
-    for (const mesh_ of [this.terrain, this.terrainDepth]) {
-      mesh_.frustumCulled = false;
-      mesh_.matrixAutoUpdate = false;
+    for (const patch of this.terrain.children) (patch as Mesh).geometry.dispose();
+    this.terrain.clear();
+    this.terrainDepth.clear();
+    const corners = {
+      position: new BufferAttribute(mesh.positions, 3),
+      normal: new BufferAttribute(mesh.normals, 3, true),
+      ground: new BufferAttribute(mesh.ground, 4, true),
+      sea: new BufferAttribute(mesh.sea, 1),
+    };
+    const index = new BufferAttribute(mesh.indices, 1);
+    for (const { start, count, center, radius } of mesh.patches) {
+      const geometry = new BufferGeometry();
+      for (const [name, attribute] of Object.entries(corners))
+        geometry.setAttribute(name, attribute);
+      geometry.setIndex(index);
+      geometry.setDrawRange(start, count);
+      // three.js leaves a patch out of any view, a shadow's too, that misses this ball.
+      geometry.boundingSphere = new Sphere(new Vector3(...center), radius);
+      for (const [group, material] of [
+        [this.terrain, this.materials.terrain],
+        [this.terrainDepth, this.materials.terrainDepth],
+      ] as const) {
+        const patch = new Mesh(geometry, material);
+        patch.matrixAutoUpdate = false;
+        group.add(patch);
+      }
     }
-    this.scene.add(this.terrain);
-    this.shadowScene.add(this.terrainDepth);
     this.shadowsStale = true;
   }
 
-  /** Places the settlement's objects. Rows of `growth` and `ruin` match `placements`. */
+  /** Places the settlement's objects. Rows of `growth` and `wear` match `placements`. */
   setSettlement(
     placements: readonly Placement[],
     paths: readonly WornPath[],
@@ -687,23 +723,55 @@ export class Stage {
   ): void {
     this.placements = placements;
     this.grown = placements.map((_, row) => growth(row));
-    const groups = new Map<ObjectModel, number[]>();
-    placements.forEach((placement, row) => {
+    this.worn = placements.map((_, row) => wear(row));
+    this.reach = 0;
+    this.town = 0;
+    placements.forEach((p, row) => {
       if (this.grown[row]! <= 0) return;
-      const model = objectModel(placement.kind, placement.variant);
-      const rows = groups.get(model);
-      if (rows) rows.push(row);
-      else groups.set(model, [row]);
+      const away = Math.hypot(p.x, p.z);
+      this.reach = Math.max(this.reach, away);
+      if (p.kind !== 'boulder') this.town = Math.max(this.town, away);
+    });
+    this.drawPaths(paths);
+    this.copiesStale = true;
+    this.shadowsStale = true;
+    this.poolsStale = true;
+    this.lampStale = true;
+  }
+
+  /** Hands every copy to the graphics card, those closest to the target window first. */
+  private arrangeCopies(): void {
+    this.copiesStale = false;
+    const { placements, shadowCenter } = this;
+    const groups = new Map<ObjectModel, { row: number; away: number }[]>();
+    this.bottom = 0;
+    placements.forEach((p, row) => {
+      if (this.grown[row]! <= 0) return;
+      const model = objectModel(p.kind, p.variant);
+      const away =
+        Math.hypot(p.x - shadowCenter.x, p.z - shadowCenter.z) -
+        Math.hypot(model.width, model.depth) * 0.5 * p.scale;
+      // Loose rocks lie far out, up on slopes and down in hollows.
+      if (p.kind !== 'boulder') this.bottom = Math.min(this.bottom, p.y);
+      const copies = groups.get(model);
+      if (copies) copies.push({ row, away });
+      else groups.set(model, [{ row, away }]);
     });
     for (const [model, batch] of this.batches) {
-      if (!groups.has(model)) setCount(batch, 0);
+      if (groups.has(model)) continue;
+      batch.away = [];
+      setCount(batch, 0);
     }
     const upright = new Vector3(0, 1, 0);
     const turn = new Quaternion();
     const matrix = new Matrix4();
-    for (const [model, rows] of groups) {
-      const batch = this.batchFor(model, rows.length);
-      rows.forEach((row, i) => {
+    for (const [model, copies] of groups) {
+      const batch = this.batchFor(model, copies.length);
+      copies.sort((a, b) => a.away - b.away || a.row - b.row);
+      batch.away = copies.map((copy) => copy.away);
+      batch.size = 0;
+      batch.top = -Infinity;
+      copies.forEach(({ row }, i) => {
         const p = placements[row]!;
         const grown = clamp(this.grown[row]!, 0.02, 1);
         matrix.compose(
@@ -713,20 +781,28 @@ export class Stage {
         );
         batch.mesh.setMatrixAt(i, matrix);
         const random = new RandomStream('tone', p.structure ?? row);
-        batch.state.setXYZW(i, row, wear(row), random.uniform(), random.between(0.9, 1.06));
+        const tone = random.uniform();
+        batch.state.setXYZW(i, row, this.worn[row]!, tone, random.between(0.9, 1.06));
+        const side = Math.max(model.width, model.depth, model.height);
+        batch.size = Math.max(batch.size, side * p.scale);
+        batch.top = Math.max(batch.top, p.y + model.height * p.scale);
       });
-      setCount(batch, rows.length);
+      setCount(batch, copies.length);
       batch.mesh.instanceMatrix.needsUpdate = true;
       batch.state.needsUpdate = true;
     }
-    this.reach = 0;
-    placements.forEach((p, row) => {
-      if (this.grown[row]! > 0) this.reach = Math.max(this.reach, Math.hypot(p.x, p.z));
-    });
-    this.drawPaths(paths);
-    this.shadowsStale = true;
-    this.poolsStale = true;
-    this.lampStale = true;
+  }
+
+  /**
+   * Leaves out of a shadow map what cannot matter in it: copies whose shadow ends before it comes
+   * within `limit` of the target window, and things smaller than `least`. Both are in meters, and
+   * `stretch` is the length of a shadow for each meter of height.
+   */
+  private chooseCasters(limit: number, stretch: number, least: number): void {
+    for (const batch of this.batches.values()) {
+      const shadow = (batch.top - this.bottom + 3) * stretch;
+      batch.depth.count = batch.size < least ? 0 : countUpTo(batch.away, limit + shadow);
+    }
   }
 
   /** Places what moves outside. Cheap enough for every frame, except for the shadows. */
@@ -794,7 +870,7 @@ export class Stage {
     }
     this.objects.add(mesh);
     this.objectDepths.add(depth);
-    const batch = { mesh, depth, bars, state, capacity, own };
+    const batch = { mesh, depth, bars, state, capacity, away: [], size: 0, top: 0, own };
     batches.set(model, batch);
     return batch;
   }
@@ -948,6 +1024,7 @@ export class Stage {
     const center = target ? this.windowPosition(target) : new Vector3();
     if (center.distanceTo(this.shadowCenter) > 0.01) {
       this.shadowCenter.copy(center);
+      this.copiesStale = true;
       this.shadowsStale = true;
     }
   }
@@ -1149,7 +1226,9 @@ export class Stage {
   /** Points the star. The shadow maps are redrawn only when it has moved. */
   setStar(direction: Vector3): void {
     if (direction.distanceTo(this.starDirection) < 1e-5) return;
-    this.starDirection.copy(direction).normalize();
+    const now = direction.clone().normalize();
+    if (now.equals(this.starDirection)) return;
+    this.starDirection.copy(now);
     this.shadowsStale = true;
   }
 
@@ -1163,6 +1242,8 @@ export class Stage {
     const texels = this.shared.uShadowTexel!.value as Vector4;
     const bias = new Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
     const relief = (this.world?.look.relief ?? 300) * 2.4;
+    const { y } = this.starDirection;
+    const stretch = Math.sqrt(1 - y * y) / Math.max(y, 0.01);
     SHADOW_HALVES.slice(0, maps).forEach((half, i) => {
       const camera = new OrthographicCamera(-half, half, half, -half, 0, 1);
       const center = i === 0 ? this.shadowCenter : new Vector3();
@@ -1180,10 +1261,15 @@ export class Stage {
       camera.updateMatrixWorld();
       matrices[i]!.copy(bias).multiply(camera.projectionMatrix).multiply(camera.matrixWorldInverse);
       texels.setComponent(i, (2 * half) / this.quality.shadowSize);
+      const middle = i === 0 ? 0 : Math.hypot(this.shadowCenter.x, this.shadowCenter.z);
+      // The widest map is for hills, unless the town grows out of the one before it.
+      const coarse = i === 3 && this.town < SHADOW_HALVES[2]! * 0.75 ? 6 : 2.5;
+      this.chooseCasters(half * Math.SQRT2 + middle, stretch, texels.getComponent(i) * coarse);
       this.renderer.setRenderTarget(this.shadowTargets[i]!);
       this.renderer.clear(true, true, false);
       this.renderer.render(this.shadowScene, camera);
     });
+    this.chooseCasters(Infinity, 0, 0);
     if (maps === SHADOW_HALVES.length) this.shadowsStale = false;
   }
 
@@ -1199,8 +1285,8 @@ export class Stage {
     const lamp = this.toWorld(p, slot.lamp);
     const heading = p.heading + slot.heading;
     lampPosition.set(lamp.x, lamp.y, lamp.z, level * 34);
-    const ground = this.terrainDepth;
-    if (ground) ground.visible = false;
+    this.terrainDepth.visible = false;
+    this.chooseCasters(LAMP_REACH, 0, 0);
     const bias = new Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
     const look = (
       way: 1 | -1,
@@ -1220,9 +1306,10 @@ export class Stage {
       this.renderer.clear(true, true, false);
       this.renderer.render(this.shadowScene, camera);
     };
-    look(1, this.shared.uLampMatrix!.value as Matrix4, this.lampTarget, 128, 80);
+    look(1, this.shared.uLampMatrix!.value as Matrix4, this.lampTarget, 128, LAMP_REACH);
     look(-1, this.shared.uLampBackMatrix!.value as Matrix4, this.lampBackTarget, 146, 8);
-    if (ground) ground.visible = true;
+    this.terrainDepth.visible = true;
+    this.chooseCasters(Infinity, 0, 0);
   }
 
   resize(width: number, height: number, pixelRatio: number): void {
@@ -1357,6 +1444,7 @@ export class Stage {
     if (!this.world || !this.sceneTarget) return;
     const { renderer, camera, shared } = this;
     renderer.info.reset();
+    if (this.copiesStale) this.arrangeCopies();
     if (this.shadowsStale && this.world.look.star) this.renderShadows();
     else if (this.nearShadowsStale && this.world.look.star) this.renderShadows(2);
     this.nearShadowsStale = false;
