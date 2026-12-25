@@ -158,24 +158,29 @@ export function planTraffic(
   return walks.filter((walk) => walk.along.at(-1)! > 12);
 }
 
+/** Meters before a corner at which people begin to turn into the next street. */
+const TURNS_WITHIN = 0.9;
+
 /** The place at some meters along a way, and the direction in which it goes on. */
-function placeOn(
-  { points, along }: Walk,
-  at: number,
-): Pick<Placement, 'x' | 'y' | 'z' | 'heading'> {
+function placeOn(walk: Walk, at: number): Pick<Placement, 'x' | 'y' | 'z' | 'heading'> {
+  const here = pointOn(walk, at);
+  // The direction is the way from a little before to a little after, so nobody snaps around.
+  const before = pointOn(walk, Math.max(0, at - TURNS_WITHIN));
+  const after = pointOn(walk, Math.min(walk.along.at(-1)!, at + TURNS_WITHIN));
+  return { ...here, heading: Math.atan2(after.x - before.x, after.z - before.z) };
+}
+
+function pointOn({ points, along }: Walk, at: number): Pick<Placement, 'x' | 'y' | 'z'> {
   let i = 1;
   while (i < along.length - 1 && along[i]! < at) i += 1;
   const from = along[i - 1]!;
   const t = (at - from) / Math.max(1e-3, along[i]! - from);
   const a = (i - 1) * 3;
   const b = i * 3;
-  const dx = points[b]! - points[a]!;
-  const dz = points[b + 2]! - points[a + 2]!;
   return {
-    x: points[a]! + dx * t,
+    x: points[a]! + (points[b]! - points[a]!) * t,
     y: points[a + 1]! + (points[b + 1]! - points[a + 1]!) * t,
-    z: points[a + 2]! + dz * t,
-    heading: Math.atan2(dx, dz),
+    z: points[a + 2]! + (points[b + 2]! - points[a + 2]!) * t,
   };
 }
 
