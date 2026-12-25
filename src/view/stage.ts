@@ -299,9 +299,9 @@ function climateTexture(climate: ClimateLook): DataTexture {
 }
 
 function layTexture(lay: WorldData['lay']): DataTexture {
-  const { values, size } = lay ?? { values: new Float32Array(2), size: 1 };
+  const { values, size } = lay ?? { values: new Float32Array(4), size: 1 };
   const half = Uint16Array.from(values, (value) => DataUtils.toHalfFloat(value));
-  const texture = new DataTexture(half, size, size, RGFormat, HalfFloatType);
+  const texture = new DataTexture(half, size, size, RGBAFormat, HalfFloatType);
   texture.minFilter = LinearFilter;
   texture.magFilter = LinearFilter;
   texture.unpackAlignment = 1;
@@ -515,7 +515,9 @@ export class Stage {
       uChopSlope: value(new Float32Array(4)),
       uRipple: value(new Float32Array(4)),
       uCaps: value(new Float32Array(4)),
-      uSurf: value(new Float32Array(4)),
+      uTrain: value(new Float32Array(4)),
+      uRun: value(new Float32Array(4)),
+      uPlane: value(new Float32Array(4)),
       uSeaWind: value(new Float32Array(2)),
       uSwallow: value(new Float32Array(3)),
       uSeaLamp: value(new Float32Array(SEA_LAMPS * 4)),
@@ -978,7 +980,7 @@ export class Stage {
       haze: look.haze,
       texture: tablesTexture(air),
       water: sea
-        ? new Water(sea, climateAt(look.climate.ice, frame.up[1]), {
+        ? new Water(sea, this.world!.lay!, climateAt(look.climate.ice, frame.up[1]), {
             ratio: (Math.PI * 2) / this.quality.terrainSegments,
             least: LEAST_STEP,
           })
