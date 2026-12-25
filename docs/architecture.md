@@ -37,6 +37,7 @@ Two consequences matter most:
 
 - **Stocks move only through `move()`.** It keeps a ledger, and a test checks that every stock equals the sum of what moved.
 - **A link holds a whole experiment.** `src/core/changes.ts` writes what differs from the preset or the imagined planet as one short text. The address also carries the seed and the version of the rules, so the page can say when an old link may tell another story.
+- **What only the picture needs is written down, too.** The core keeps the mean of a hundred days of power, past crop diseases, and the start of each repair, because the picture shows any day of a finished run. No system may read them, and `test/core/record.test.ts` runs colonies that forget them in every step to prove it.
 - **Events are recorded with causes.** `record()` takes the text, a weight from 0 to 3, and the events or facts that led to it. The report walks these links backward from the end.
 - **Random numbers are looked up, not drawn in sequence.** `RandomStream` takes a key such as seed, planet, system, person, and date. A new system therefore does not change old results.
 - **Math is our own.** `src/core/math.ts` builds sine, exponential, and logarithm from basic arithmetic, because browsers disagree in the last digits, and a colony amplifies them.

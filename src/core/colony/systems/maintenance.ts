@@ -237,6 +237,8 @@ function repair(
       improvised = true;
     }
     structure.improvised = improvised;
+    const broken = structure.timeline.at(-1);
+    if (structure.repair > 0 && broken) broken.workFrom = state.clock.day;
   }
   if (structure.repair > 0) {
     // A small job takes a step or two when there are hands, a big one a season.
