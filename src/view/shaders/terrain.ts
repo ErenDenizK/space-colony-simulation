@@ -191,8 +191,6 @@ float grain(vec2 at, vec3 planet, float bare, inout vec3 n, inout float open, in
   return clamp(soft, -1.0, 1.0) * near;
 }
 
-}
-
 /**
  * Ground that people dug out and tipped in a heap: darker than what the wind has covered, full of
  * clods, with a streak below the place where each load went over. The vector at is a place on the heap in
