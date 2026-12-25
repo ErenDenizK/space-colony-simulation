@@ -62,12 +62,25 @@ vec4 pieces(vec2 at, float cell, float share, float foot) {
 }
 
 /**
- * The land before anybody touches it. The vector lies has what the mesh knows: depth, coarseness,
- * and the number that stays the same down a slope. Turns the normal to the steps of the rock.
+ * What came down a slope lies in tongues and between rills that all run down it. The number fall stays
+ * the same down the slope. Each flood leaves its load where it loses speed, so a tongue ends in a ragged
+ * front, which the number front decides. From far away, tongues would look like hair, so only their mean
+ * remains as apart goes to 0.
  */
-Cover coverAt(vec3 p, vec3 planet, vec3 up, vec3 eye, vec4 lies, float walls, float altitude, float foot,
+float tongues(float coarse, float fall, float along, float front, float apart) {
+  if (coarse <= 0.0) return 0.0;
+  float load = texture(uNoise, vec3(fall * 1.7, 0.31, along)).r * 0.6 + front;
+  return clamp(coarse * mix(0.8, mix(0.25, 1.35, smoothstep(0.42, 0.6, load + (coarse - 0.4) * 0.12)), apart), 0.0, 1.0);
+}
+
+/**
+ * The land before anybody touches it. The vector lies has what the mesh knows: depth, coarseness,
+ * and the number that stays the same down a slope. The vector thrown has what a crater dug up: how much
+ * rock its wall shows, coarseness, and such a number again. Turns the normal to the steps of the rock.
+ */
+Cover coverAt(vec3 p, vec3 planet, vec3 up, vec3 eye, vec4 lies, vec3 thrown, float walls, float altitude, float foot,
   inout vec3 n, inout float open, out Land land) {
-  Cover cover = Cover((lies.x * 2.0 - 1.0) * 8.0, lies.y, 0.0, 0.0);
+  Cover cover = Cover((mix(lies.x, 0.42, thrown.x) * 2.0 - 1.0) * 8.0, lies.y, 0.0, 0.0);
   land = Land(walls, 0.1, 0.0, 0.5, 0.5, 0.5);
 
   // Relief of the rock: ridges and hollows from 150 meters down to 2. Small patches seen from high
@@ -123,17 +136,11 @@ Cover coverAt(vec3 p, vec3 planet, vec3 up, vec3 eye, vec4 lies, float walls, fl
     open *= 1.0 - walls * 0.35 * smoothstep(0.5, 0.0, rib);
   }
 
-  // What came down the slope lies in tongues and between rills that all run down from the wall.
-  float slope = 1.0 - dot(n, up);
-  if (cover.coarse > 0.02) {
-    float rill = texture(uNoise, vec3(lies.z * 1.7, 0.31, dot(planet, vec3(0.4, 0.5, 0.3)) / 2600.0)).r;
-    // Each flood leaves its load where it loses speed, so a tongue ends in a ragged front.
-    float load = rill * 0.6 + broad.a * 0.25 + small.r * 0.15 * fine;
-    // From far away, the tongues would look like hair, and only their mean remains.
-    float apart = (1.0 - walls) * wide;
-    cover.coarse *= mix(0.8, mix(0.25, 1.35, smoothstep(0.42, 0.6, load + (cover.coarse - 0.4) * 0.12)), apart);
-    cover.coarse = clamp(cover.coarse, 0.0, 1.0);
-  }
+  // From the walls comes one load, and from a crater another. Whichever is coarser shows.
+  float along = dot(planet, vec3(0.4, 0.5, 0.3)) / 2600.0;
+  float front = broad.a * 0.25 + small.r * 0.15 * fine;
+  float apart = (1.0 - walls) * wide;
+  cover.coarse = max(tongues(cover.coarse, lies.z, along, front, apart), tongues(thrown.y, thrown.z, along, front, apart));
   cover.deep -= stand;
   // Where the cover is thin, wind and frost bring up the stones below it.
   cover.coarse = max(cover.coarse, 0.5 * smoothstep(0.9, 0.0, cover.deep) * (1.0 - walls));

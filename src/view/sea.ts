@@ -101,6 +101,8 @@ export interface SeaState {
   swell: readonly Wave[];
   /** Height of the highest third of the waves, in meters, old swell included. */
   heightMeters: number;
+  /** Length of the waves that carry the most energy, in meters. */
+  lengthMeters: number;
   /** Mean square slope of each layer of short waves, and of the ripples that no layer holds. */
   chop: readonly number[];
   ripples: number;
@@ -189,6 +191,8 @@ export function seaState(causes: SeaCauses, scale: SeaScale, storm = 0): SeaStat
   return {
     swell,
     heightMeters: Math.hypot(waves.significantHeightMeters, old),
+    // In still air, only the swell of far storms is left.
+    lengthMeters: waves.peakWavelengthMeters || worst.peakWavelengthMeters || 30,
     chop: [0.15, 0.15, 0.3, 0.28].map((share) => share * left),
     ripples: 0.12 * left,
     whitecaps: whitecapShare(now),
@@ -216,18 +220,18 @@ export function phaseAt({ frequency, phase }: Wave, seconds: number): number {
 }
 
 /**
- * Where the long waves lift the water at a place and time, for whatever floats on it. The shader
- * draws the same surface near the settlement (`swell` in `shaders/sea.ts`).
+ * Where the long waves lift the water at a place and time, for whatever floats on it. `open` is the
+ * share of them that is left there. The shader draws the same surface near the settlement
+ * (`swellHeight` in `shaders/sea.ts`).
  */
 export function swellAt(
-  { swell, heightMeters }: SeaState,
+  { swell }: SeaState,
   x: number,
   z: number,
   seconds: number,
-  depthMeters = Infinity,
+  open = 1,
 ): Ride {
   const ride: Ride = { height: 0, slopeX: 0, slopeZ: 0 };
-  const open = smoothstep(0, openDepth(heightMeters), depthMeters);
   for (const wave of swell) {
     const angle = wave.x * x + wave.z * z + phaseAt(wave, seconds);
     const steep = wave.amplitude * Math.hypot(wave.x, wave.z);

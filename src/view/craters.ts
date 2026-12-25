@@ -44,6 +44,12 @@ const MOON_GRAVITY = 1.62;
 export const MESH_GROWTH = (Math.PI * 2) / 560;
 export const MESH_LEAST = 2;
 
+/** How many young craters may have rays. */
+export const RAYS = 5;
+/** A crater with rays is at most so old, and at least so wide, in radii of the planet. */
+const RAYS_FADE = 0.09;
+const RAYS_FROM = 0.011;
+
 export interface Crater {
   direction: Vector;
   /** In meters. */
@@ -97,8 +103,10 @@ let slopeThere = 0;
 /**
  * Height of the ground in a crater, `r` radii from its middle, before `worn`. The wall is a cone with
  * a blunt tip, a floor cuts it off, and what was thrown out thins with the cube of the distance.
+ * `wide` is 1 for craters so large that they caved in: the ground springs back to a peak in their
+ * middle, and their wall slides down in steps. `lump` makes both uneven.
  */
-export function profile(r: number, floor: number, round: number): number {
+export function profile(r: number, floor: number, round: number, wide = 0, lump = 1): number {
   const { wall, rim } = SHAPE;
   const root = Math.sqrt(r * r + 0.04);
   const cone = wall * (root - 1.0198) + rim;
@@ -113,7 +121,16 @@ export function profile(r: number, floor: number, round: number): number {
   const outsideSlope = (-3 * outside) / s - (thin * ends * 4 * past) / (REACH - 1);
   const within = clamp(0.5 + (0.5 * (outside - inside)) / round, 0, 1);
   slopeThere = lerp(outsideSlope, insideSlope, within);
-  return lerp(outside, inside, within) - round * within * (1 - within);
+  const height = lerp(outside, inside, within) - round * within * (1 - within);
+  if (wide <= 0) return height;
+  const q = (r * lump) / 0.2;
+  const peak = 0.45 * floor * wide * Math.exp(-q * q);
+  // Only parts of a wall slide, so no step runs all the way around.
+  const slid = 0.014 * wide * smoothstep(0.86, 1.14, lump);
+  const steps = slid * smoothstep(0.58, 0.72, r) * smoothstep(1, 0.92, r);
+  const turn = 30 * r * lump;
+  slopeThere += ((-2 * q * lump) / 0.2) * peak + steps * 30 * lump * Math.cos(turn);
+  return height + peak + steps * Math.sin(turn);
 }
 
 /** Slope of `profile` at the place that it was last asked for. */
@@ -133,10 +150,15 @@ export interface CraterNumbers {
 
 /** Craters that the air of a planet lets through, and what its gravity makes of them. */
 export function craterNumbers(look: Look): CraterNumbers {
-  const random = new RandomStream(look.key, 'craters');
+  const random = new RandomStream(look.key, 'craters', 5);
   const { pits } = look.grain;
   return {
-    shares: [look.craters * 0.6, look.craters * pits * 0.6, look.smallestCrater / 2],
+    // Wind and dust have buried many of the old ones where there is some air.
+    shares: [
+      look.craters * lerp(0.36, 0.6, pits),
+      look.craters * pits * 0.6,
+      look.smallestCrater / 2,
+    ],
     flatter: FLATTER_ON_THE_MOON * (MOON_GRAVITY / look.gravity),
     filled: 0.55 * (1 - pits),
     seed: [random.integer(0, 65535), random.integer(0, 65535)],
@@ -232,6 +254,23 @@ export class Craters {
   }
 
   /**
+   * The youngest of the large craters. What they threw out is still bright, because rays and dust
+   * from space have had no time to darken it. Where there is air, wind has long covered it.
+   */
+  withRays(): Crater[] {
+    if (this.numbers.filled > 0.05) return [];
+    const found: Crater[] = [];
+    for (let layer = 0; this.most[layer]! > RAYS_FROM * this.planet; layer += 1)
+      for (let face = 0; face < 6; face += 1)
+        for (let i = 0; i < SIDES[layer]! ** 2; i += 1) {
+          const crater = this.at(layer, face, i % SIDES[layer]!, Math.floor(i / SIDES[layer]!));
+          if (crater && crater.age < RAYS_FADE && crater.radius > RAYS_FROM * this.planet)
+            found.push(crater);
+        }
+    return found.sort((a, b) => b.radius - a.radius).slice(0, RAYS);
+  }
+
+  /**
    * Height that craters add to the ground, in meters. Before anybody has settled, `spacing` is the
    * distance between two samples. Afterward the distance from the town decides, so that everything
    * that stands on the ground meets the same ground, and the shader knows what is left for it.
@@ -274,13 +313,24 @@ export class Craters {
       if (away > REACH * BULGE * radius) continue;
       const cx = axis === 0 ? y : axis === 1 ? z : x;
       const cy = axis === 0 ? z : axis === 1 ? x : y;
-      const r = away / (radius * outline(cx, cy, turn));
+      const bulge = outline(cx, cy, turn);
+      const r = away / (radius * (1 + bulge));
       const inMesh = smoothstep(2.5, 5, radius / step);
       // An old crater under a young one is gone. A young one in an old one is a hole in a hole.
       const left = kept * (1 - smoothstep(1, 1.5, age * radius * wiped));
       if (left > 0 && inMesh > 0 && r < REACH)
         height +=
-          radius * worn(age) * left * inMesh * profile(r, floorOf(radius, numbers), rounded(age));
+          radius *
+          worn(age) *
+          left *
+          inMesh *
+          profile(
+            r,
+            floorOf(radius, numbers),
+            rounded(age),
+            smoothstep(1.1, 2.4, radius / numbers.flatter) * (1 - age),
+            1 + 4 * bulge,
+          );
       wiped = Math.max(wiped, (kept * smoothstep(REACH, 1, r)) / Math.max(age * radius, 1e-3));
     }
     return height;
@@ -290,7 +340,7 @@ export class Craters {
 /** Between these distances from the middle of a town, small craters begin to appear, in meters. */
 export const TOWN_FILLS = [90, 330] as const;
 
-/** How far the outline of a crater lies from a circle at one place around it, near 1. */
+/** How far the outline of a crater stands out from a circle at one place around it, as a share. */
 export function outline(x: number, y: number, turn: number): number {
   const angle = turn * Math.PI * 2;
   const c = Math.cos(angle);
@@ -298,5 +348,5 @@ export function outline(x: number, y: number, turn: number): number {
   const r2 = x * x + y * y + 1e-6;
   const two = ((x * x - y * y) * c + 2 * x * y * s) / r2;
   const three = (x * (x * x - 3 * y * y) * s + y * (3 * x * x - y * y) * c) / (r2 * Math.sqrt(r2));
-  return 1 + 0.035 * two + 0.03 * three;
+  return 0.035 * two + 0.03 * three;
 }
