@@ -26,7 +26,7 @@ import type { Setting } from './settings';
 import type { SkyUniforms } from './sky';
 import { LAMP_FAR_METERS } from './soft-shadows';
 
-export const MAX_LAMPS = 4;
+export const MAX_LAMPS = 6;
 
 const QUAD_VERTEX = /* glsl */ `
 varying vec2 vUv;
@@ -66,7 +66,7 @@ float gather(vec3 p, vec3 n, float radius, float turn) {
     if (any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0)))) continue;
     vec3 q = viewPosition(uv) - p;
     float d2 = dot(q, q);
-    float facing = max(dot(q, n) - 0.012 * -p.z * 0.1, 0.0) / sqrt(d2 + 0.0001);
+    float facing = max(dot(q, n) - 0.004 * -p.z - 0.04 * sqrt(d2), 0.0) / sqrt(d2 + 0.0001);
     sum += facing * max(0.0, 1.0 - d2 / (radius * radius));
   }
   return sum / 12.0;
@@ -151,6 +151,8 @@ void main() {
   if (lampCount > 1) LAMP_STEP(1)
   if (lampCount > 2) LAMP_STEP(2)
   if (lampCount > 3) LAMP_STEP(3)
+  if (lampCount > 4) LAMP_STEP(4)
+  if (lampCount > 5) LAMP_STEP(5)
   gl_FragColor = vec4(lampLight, lit / max(weight, 0.0001));
 }`;
 

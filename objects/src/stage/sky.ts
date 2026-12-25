@@ -106,6 +106,9 @@ function createSkyMaterial(
       )
       .add(toColor(setting.sky.horizon).multiplyScalar(0.6)),
   );
+  // Half of the color is taken out: at full strength every shaded face turns the color of the sand.
+  const gray = bounce.r * 0.2126 + bounce.g * 0.7152 + bounce.b * 0.0722;
+  bounce.lerp(new Color(gray, gray, gray), 0.5);
   return new ShaderMaterial({
     side: BackSide,
     depthWrite: false,

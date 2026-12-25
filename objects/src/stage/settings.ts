@@ -53,9 +53,9 @@ export interface Setting {
 }
 
 const SAND = {
-  light: [0.62, 0.36, 0.2],
-  dark: [0.4, 0.19, 0.1],
-  dust: [0.56, 0.32, 0.185],
+  light: [0.6, 0.37, 0.235],
+  dark: [0.37, 0.19, 0.115],
+  dust: [0.55, 0.34, 0.215],
   strata: [
     [0.5, 0.24, 0.13],
     [0.66, 0.42, 0.27],
@@ -71,21 +71,21 @@ export const SETTINGS = {
     sun: {
       elevationDegrees: 19,
       azimuthDegrees: -62,
-      color: [1, 0.83, 0.64],
-      intensity: 5.4,
+      color: [1, 0.85, 0.67],
+      intensity: 6.6,
       softnessDegrees: 0.9,
       disc: 14,
       discDegrees: 0.9,
     },
     sky: {
-      zenith: [0.36, 0.37, 0.42],
-      horizon: [1.08, 0.74, 0.5],
-      glow: [1.05, 0.66, 0.38],
+      zenith: [0.25, 0.33, 0.43],
+      horizon: [0.98, 0.76, 0.57],
+      glow: [1.05, 0.7, 0.42],
       // Martian dust scatters blue light forward, so the sky next to the sun is pale and cool.
       core: [0.62, 0.72, 0.8],
       falloff: 0.55,
       stars: 0,
-      ambient: 0.85,
+      ambient: 0.72,
     },
     air: { densityPerMeter: 0.0021, scaleHeightMeters: 60, sunShare: 0.55, lampGlow: 0.2 },
     ground: SAND,

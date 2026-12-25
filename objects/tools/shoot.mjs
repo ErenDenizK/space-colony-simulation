@@ -90,7 +90,12 @@ await takeSlot();
 const server = await createServer({
   root,
   logLevel: 'error',
-  server: { port: 5200 + (process.pid % 3000), hmr: false, watch: null },
+  server: {
+    // Chromium blocks some ports below 7000, so stay above them.
+    port: 9000 + (process.pid % 900),
+    hmr: false,
+    watch: null,
+  },
   optimizeDeps: { noDiscovery: true, include: [] },
 });
 await server.listen();
