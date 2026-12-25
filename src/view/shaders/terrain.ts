@@ -399,6 +399,11 @@ void main() {
     // The border of the ice breaks up into floes.
     float floes = texture(uNoise, planet / 7400.0).b * 0.6 + texture(uNoise, planet / 1900.0).b * 0.4;
     ice = smoothstep(0.42, 0.58, climateAt(planet).g * 1.3 - 0.15 + (floes - 0.5) * 0.5);
+    // The first ice of the year holds on to the shore, in thin and ragged pans.
+    float cold = climateAt(planet).g;
+    float pans = texture(uNoise, planet / 19.0).g * 0.6 + texture(uNoise, planet / 4.3).r * 0.4;
+    float rim = smoothstep(-1.1, -0.05, sea) * smoothstep(0.02, 0.3, cold) * smoothstep(900.0, 200.0, away);
+    ice = max(ice, smoothstep(0.0, 0.06, rim * 0.85 - pans));
     float edge = max(fwidth(sea), 0.02);
     wet = smoothstep(edge, -edge, sea);
     // A dark, damp shore.
@@ -473,13 +478,27 @@ void main() {
     float steepness = max(dot(up, eye), 0.0);
     float calm = texture(uNoise, planet / 210.0).r * 0.6 + texture(uNoise, planet / 1300.0).g * 0.4;
     float fresnel = 0.02 + 0.98 * pow(1.0 - steepness, mix(5.0, 2.6 + 1.6 * calm, 1.0 - ice));
-    vec3 mirrored = reflect(-eye, up);
+    vec3 m = up;
+    // Close by, the wind draws ripples on the water, and each one mirrors another part of the sky.
+    float foot = max(length(dFdx(vPosition)), length(dFdy(vPosition)));
+    float fine = (1.0 - ice) * (1.0 - smoothstep(0.1, 0.6, foot));
+    float broad = (1.0 - ice) * (1.0 - smoothstep(0.6, 3.0, foot));
+    if (broad > 0.0) {
+      vec2 w = vec2(dot(vPosition.xz, WIND), dot(vPosition.xz, vec2(-WIND.y, WIND.x)));
+      vec4 swell = texture(uNoise, vec3(w.x / 7.0, 0.2, w.y / 16.0));
+      vec4 ripples = texture(uNoise, vec3(w.x / 1.7, 0.6, w.y / 4.1));
+      float gust = smoothstep(0.2, 0.8, texture(uNoise, planet / 83.0).g);
+      vec2 tilt = (swell.rg - 0.5) * 0.028 * broad + (ripples.rg - 0.5) * 0.03 * fine * gust;
+      m = normalize(up + vec3(tilt.x * WIND.x - tilt.y * WIND.y, 0.0, tilt.x * WIND.y + tilt.y * WIND.x));
+      fresnel = mix(fresnel, 0.02 + 0.98 * pow(1.0 - max(dot(m, eye), 0.0), 4.2), broad);
+    }
+    vec3 mirrored = reflect(-eye, m);
     float sine = dot(up, uStarDirection);
     float low = pow(1.0 - max(dot(mirrored, up), 0.0), 3.0);
     vec3 sky = uStarLight * uAirShade * skyAt(altitude, sine) / PI * (1.0 + 0.7 * low + 1.5 * pow(max(dot(mirrored, uStarDirection), 0.0), 4.0)) + uNight;
-    float shine = pow(max(dot(normalize(eye + uStarDirection), up), 0.0), mix(220.0, 60.0, ice));
+    float shine = pow(max(dot(normalize(eye + uStarDirection), m), 0.0), mix(220.0, 60.0, ice));
     vec3 glint = uStarLight * starlightAt(altitude, sine) * shine * mix(9.0, 0.6, ice);
-    result += wet * mix(1.0, 0.35, ice) * fresnel * (sky + glint);
+    result += wet * mix(1.0, 0.35, ice) * fresnel * (sky * 0.62 + glint);
   }
   outColor = vec4(result, 1.0);
 }

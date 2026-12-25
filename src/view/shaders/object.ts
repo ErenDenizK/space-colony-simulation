@@ -248,6 +248,9 @@ vec3 shaded() {
     float free = vTrait.x;
     // Under one warm lamp, an eye sees colors paler than they are.
     vec3 color = mix(vec3(grayOf(vColor)), vColor, 0.84);
+    // Leaves and curtains keep their green, but in lamplight it is olive and does not shout.
+    float green = smoothstep(1.05, 1.7, color.g / max(max(color.r, color.b), 0.001));
+    color = mix(color, grayOf(color) * vec3(0.95, 0.86, 0.5), 0.62 * green);
     if (neglect > 0.0) {
       // Plants dry out within two or three years. Nothing else in a room is this green.
       float leaf = smoothstep(1.25, 1.6, color.g / max(max(color.r, color.b), 0.001));
@@ -275,6 +278,8 @@ vec3 shaded() {
   Feel feel = Feel(0.0, 0.0, 0.0, 0.0, 0.0);
 
   if (finish == 1) {
+    // Where the heap runs out it lies as flat as the ground, or its border would show as a line.
+    n = unit(mix(up, n, smoothstep(0.0, 0.07, base)));
     // Soil from here, so it has to look the same as the ground that it runs out on.
     vec3 planet = onPlanet(vPosition);
     float worn = wornAt(vPosition);

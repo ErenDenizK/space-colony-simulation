@@ -171,7 +171,7 @@ Feel feelGround(vec3 p, vec3 eye, float away, float worn, float bare, inout vec3
       float share = uBoot.w * (1.0 - 0.9 * worn) * (1.0 - turned);
       for (int i = 0; i < 3; i++) {
         float cell = i == 0 ? 1.7 : i == 1 ? 0.62 : 0.23;
-        vec4 stone = stones(at + float(i) * 7.3, cell, share, foot, tone) * near;
+        vec4 stone = stones(at + float(i) * 7.3, cell, share, foot, tone) * near * (1.0 - smoothstep(22.0, 75.0, away));
         n = normalize(n - vec3(stone.x, 0.0, stone.y));
         color = mix(color * (1.0 - 0.45 * stone.w * (1.0 - stone.z)), uPlain * mix(0.62, 1.35, tone), stone.z * (1.0 - 0.8 * gSnow));
         open *= 1.0 - 0.4 * stone.w * (1.0 - stone.z);
@@ -183,7 +183,7 @@ Feel feelGround(vec3 p, vec3 eye, float away, float worn, float bare, inout vec3
     // Where more liquid gathers than the grains can hold, it stands open and lies perfectly level.
     float rank = noiseOn(at, 17.0, 0.29).r * 0.75 + noiseOn(at, 3.1, 0.71).g * 0.25;
     float brim = smoothstep(0.985 - 0.42 * uStuff.z, 1.03 - 0.42 * uStuff.z, rank - 0.25 * smoothstep(0.02, 0.12, own)) * smoothstep(0.35, 0.55, uStuff.z);
-    float standing = brim * soil * near;
+    float standing = brim * soil * near * (1.0 - smoothstep(30.0, 90.0, away));
     n = normalize(mix(n, vec3(0.0, 1.0, 0.0), 0.94 * standing));
     color = mix(color, uPlain * 0.16, 0.85 * standing);
     feel.wet = mix(feel.wet, 1.0, standing);
@@ -200,7 +200,7 @@ Feel feelGround(vec3 p, vec3 eye, float away, float worn, float bare, inout vec3
     }
   }
   // A film of liquid between the grains lets light in and hardly out again.
-  color = mix(color, pow(max(color, 1e-4), vec3(1.5)) * 0.8, min(feel.wet * 1.1, 1.0) * (1.0 - gStanding));
+  color = mix(color, pow(max(color, 1e-4), vec3(1.5)) * 0.62, min(feel.wet * 1.1, 1.0) * (1.0 - gStanding));
   return feel;
 }
 

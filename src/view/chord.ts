@@ -77,7 +77,7 @@ function against(hue: Rgb, distance: number): Triple {
 
 /** Colors of the night: what little light there is, by where it comes from. */
 const NIGHT_UNDER_RED: Rgb = [0.05, 0.36, 0.4];
-const NIGHT_UNDER_WHITE: Rgb = [0.2, 0.25, 0.92];
+const NIGHT_UNDER_WHITE: Rgb = [0.12, 0.27, 0.8];
 const NIGHT_IN_SMOG: Rgb = [0.62, 0.13, 0.2];
 const SHADE_IN_SMOG: Rgb = [0.48, 0.2, 0.25];
 const AFTERGLOW_IN_SMOG: Rgb = [0.58, 0.22, 0.34];
@@ -104,7 +104,7 @@ function nightOf(look: Look, sine: number): { hue: Triple; level: number } {
   const after = smog * smoothstep(-0.32, 0.02, sine) * smoothstep(0.4, 0.1, sine);
   const smoggy = blend(NIGHT_IN_SMOG, AFTERGLOW_IN_SMOG, after);
   const hue = colorOf(hueOf(blend(NIGHT_WITHOUT_AIR, blend(clear, smoggy, smog), air)));
-  return { hue, level: lerp(0.7, lerp(0.75, lerp(0.3, 1.9, after), smog), air) };
+  return { hue, level: lerp(0.7, lerp(0.6, lerp(0.3, 1.7, after), smog), air) };
 }
 
 export function chordAt(look: Look, tables: AirTables, adapted: Rgb, sine: number): Chord {

@@ -180,7 +180,13 @@ const GALAXY_POLE = new Vector3(0, 1, 0).applyAxisAngle(GALAXY_TILT.axis, GALAXY
 /** Doses are read at this many heights, up to so many times the height over which air thins. */
 const DOSES = 16;
 const DOSE_HEIGHTS = 9;
-function lampUniforms({ lamps, outside }: ObjectModel): {
+/**
+ * How a lamp shines where no window looks in, as in a porch. It only shows people the way home, so
+ * it is weaker and redder than the light of a room, which is where the eye should go first.
+ */
+const PORCH_LAMP: Rgb = [0.17, 0.12, 0.085];
+
+function lampUniforms({ lamps, outside, windows }: ObjectModel): {
   uOutside: IUniform<number>;
   uLamps: IUniform<Vector4[]>;
   uLampShape: IUniform<Vector4[]>;
@@ -194,7 +200,13 @@ function lampUniforms({ lamps, outside }: ObjectModel): {
       ),
     },
     uLampShape: {
-      value: list.map((lamp) => new Vector4(...(lamp?.tint ?? [1, 1, 1]), lamp?.reach ?? 0)),
+      value: list.map((lamp) => {
+        const [r, g, b] = lamp?.tint ?? [1, 1, 1];
+        const behindWindow =
+          windows.length === 0 || windows.some(({ room }) => room === lamp?.room);
+        const [dr, dg, db] = behindWindow ? [1, 1, 1] : PORCH_LAMP;
+        return new Vector4(r * dr, g * dg, b * db, lamp?.reach ?? 0);
+      }),
     },
   };
 }

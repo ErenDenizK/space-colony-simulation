@@ -6,7 +6,7 @@
  * are left follows from the footing of the planet. `shaders/traces.ts` presses them into a map.
  */
 
-import { clamp } from '../core/math.ts';
+import { clamp, lerp } from '../core/math.ts';
 import type { Footing } from '../core/planet/footing.ts';
 import { RandomStream } from '../core/random.ts';
 import { objectModel } from './objects/catalog.ts';
@@ -118,6 +118,7 @@ export function planTraces(
   const stride = 0.68 * clamp(Math.pow(9.8 / gravity, 0.3), 0.85, 1.8);
   const walks = walksLeft(footing);
   const depth = footing.sinkMillimeters / 1_000;
+  const strolls = Math.round(1.7 * clamp(Math.log10(1 + footing.printDays) - 3, 0, 6));
   // Nobody wades through deep snow twice. Everybody takes the trench that the first one trod.
   const deep = depth > 0.1;
   const ways: Way[] = [];
@@ -174,6 +175,21 @@ export function planTraces(
       walks: deep ? 1 : Math.max(1, Math.round(walks * 0.3)),
       stray: 0.35,
     });
+    // Where prints last for many years, people have crossed the yard at every angle.
+    for (let i = 0; i < (deep ? 0 : strolls); i += 1) {
+      const from = r(-14, 14);
+      const to = from + r(-9, 9);
+      ways.push({
+        points: bend([
+          spot(from - 5, front + r(9, 15)),
+          spot(lerp(from, to, 0.4), front + r(4, 9)),
+          spot(to, front + r(2, 7)),
+          spot(to + r(5, 12), front + r(3, 12)),
+        ]),
+        walks: 1,
+        stray: 0.4,
+      });
+    }
     // Off to a neighbor, each time by another way.
     for (let i = 0; i < (deep ? 1 : Math.max(1, walks * 0.35)); i += 1) {
       const way = side * r(-1.25, 0.7);
@@ -223,7 +239,9 @@ export function planTraces(
             (shift + stray * 0.6 * Math.sin(next * 0.21 + phase)) * clamp(next / 5, 0, 1);
           const px = ax + (bx - ax) * t + Math.cos(heading) * off;
           const pz = az + (bz - az) * t - Math.sin(heading) * off;
-          if (near(px, pz)) {
+          // Prints are too small for the wide map, so there only the first walkers leave some.
+          const inYard = Math.max(Math.abs(px - x), Math.abs(pz - z)) < NEAR_HALF + 0.5;
+          if (inYard || (round < 2 && near(px, pz, -40))) {
             const turned = heading + left * 0.12 + random.normal(0, 0.06);
             add(px, pz, turned, TRACE.boot, 0.31, 0.12, depth, random.uniform());
             steps += 1;

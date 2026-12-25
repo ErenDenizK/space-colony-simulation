@@ -9,6 +9,7 @@ in vec2 corner;
 in vec4 spot; // x, z, heading, kind
 in vec4 shape; // length, width, depth, chance
 out vec2 vAt; // meters across, meters along
+out vec2 vCorner;
 flat out vec4 vShape;
 flat out int vKind;
 flat out vec2 vWind; // in the space of the stamp
@@ -22,6 +23,7 @@ void main() {
   float c = cos(spot.z);
   vec2 world = spot.xy + vec2(c * p.x + s * p.y, -s * p.x + c * p.y);
   vAt = p;
+  vCorner = corner;
   vShape = shape;
   vKind = kind;
   vWind = vec2(c * WIND.x - s * WIND.y, s * WIND.x + c * WIND.y);
@@ -36,6 +38,7 @@ uniform vec4 uGrit; // grain in meters, how well edges hold, how dust clings, ri
 uniform vec4 uBoot; // snow, how deep a boot goes, how often wind lifts grains, share of steps that are fresh
 uniform float uNear; // 1 for the map of the yard, 0 for that of the quarter
 in vec2 vAt;
+in vec2 vCorner;
 flat in vec4 vShape;
 flat in int vKind;
 flat in vec2 vWind;
@@ -118,6 +121,11 @@ void main() {
     high = size * (0.32 * tail + 0.1 * exp(-pow((r - 1.0) / 0.35, 2.0)) - 0.12 * carried * smoothstep(0.0, 1.0, -along) * exp(-pow((r - 1.3) / 0.4, 2.0)));
     high *= smoothstep(8.0, 5.0, r);
   }
+  // Nothing may end at the border of its stamp, or that border would show as a step.
+  vec2 rest = smoothstep(1.0, 0.86, abs(vCorner));
+  if (vKind == 1 || vKind == 5) rest.y = 1.0;
+  high *= rest.x * rest.y;
+  turned *= rest.x * rest.y;
   outColor = uNear > 0.5 ? vec4(high, 0.0, turned, 0.0) : vec4(0.0, high, 0.0, 0.0);
 }
 `;
