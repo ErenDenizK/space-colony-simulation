@@ -169,9 +169,12 @@ export function traceCauses(state: ColonyState, start: number): CauseStep[] {
       previous.event !== null &&
       state.log[previous.event]?.kind === event.kind &&
       event.kind === 'death';
-    const { worst, text } = blowOf(state, event, previous?.day ?? Infinity);
+    const blow = blowOf(state, event, previous?.day ?? Infinity);
+    // A blow that has been told already says nothing new, so the trail goes on from the event.
+    const told = visited.has(blow.worst.id);
+    const worst = told ? event : blow.worst;
     visited.add(event.id).add(worst.id);
-    if (!sameKind) steps.push({ day: worst.day, text, event: worst.id });
+    if (!sameKind && !told) steps.push({ day: worst.day, text: blow.text, event: worst.id });
     const root = worst.causes[0];
     const fact = worst.causes.find((cause) => 'fact' in cause);
     const events = causeEvents(state, worst).filter(

@@ -205,9 +205,9 @@ describe('the trail in the report', () => {
 
 describe('a vote to go home', () => {
   it('promises one ship only where one is enough', () => {
-    // A crowded colony on Venus that gives up in its fiftieth year.
+    // A crowded colony on Venus that gives up in its fortieth year.
     const run = runColony(
-      createExperiment(findPreset('venus'), 4, { crew: 200, cargoTonnes: 2_200 }, 55),
+      createExperiment(findPreset('venus'), 5, { crew: 200, cargoTonnes: 2_200 }, 55),
     );
     const { log } = run.state;
     const vote = log.find((event) => event.text.startsWith('The colony votes to go home'))!;

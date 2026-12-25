@@ -253,6 +253,8 @@ describe('the report of an ending', () => {
       ended += 1;
       const root = report.chain.findLast((step) => step.event !== null)!;
       const before = state.history.filter((sample) => sample.day <= root.day);
+      // A cause from the day of the landing comes before everybody's end.
+      if (before.length === 0) continue;
       const peak = Math.max(...before.map((sample) => sample.population));
       expect(before.at(-1)!.population, report.headline).toBeGreaterThan(peak * 0.5);
     }

@@ -273,6 +273,7 @@ export const powerSystem: ColonySystem = {
     'stocks',
     'clock',
     'supply',
+    'projects',
   ],
   writes: ['power', 'shortages', 'log'],
   step(context) {
