@@ -197,13 +197,14 @@ function unitsOf(
   { x, z, heading }: { x: number; z: number; heading: number },
   heightAt: (x: number, z: number) => number,
   depth = Infinity,
+  scale = 1,
 ): Placement[] {
   const model = objectModel(kind, version);
   const fitting = (UNITS[kind] ?? [{ right: 0, ahead: 0 }]).filter(
     (unit, _, all) => all.length === 1 || Math.abs(unit.ahead) + model.depth / 2 <= depth / 2 + 1,
   );
   return fitting.map((unit, i) => {
-    const at = ahead(heading, unit.right, unit.ahead);
+    const at = ahead(heading, unit.right * scale, unit.ahead * scale);
     // The doorstep meets the ground. The back digs into a slope or stands on its footing.
     const step = ahead(heading, 0, model.depth * 0.4);
     return {
@@ -214,7 +215,7 @@ function unitsOf(
       y: heightAt(x + at.x + step.x, z + at.z + step.z),
       z: z + at.z,
       heading: heading + (unit.turn ?? 0),
-      scale: 1,
+      scale,
     };
   });
 }
@@ -922,6 +923,20 @@ function layTown(
   return { placements, taken, fixed, found };
 }
 
+/** Width of the foot of a tower, in meters. People walk below everything else of it. */
+const TOWER_FOOT = 7;
+
+/** Tunnels of beds are cut a little shorter at sea, so that two greenhouses fit on one deck. */
+const scaleOnDeck = (kind: ObjectKind): number => (kind === 'greenhouse' ? 0.94 : 1);
+
+/** Room that a structure takes on the deck of a raft, in meters. */
+export function roomOnDeck(kind: ObjectKind, version: number): { width: number; depth: number } {
+  if (kind === 'wind-turbine') return { width: TOWER_FOOT, depth: TOWER_FOOT };
+  const { width, depth } = footprint(kind, version);
+  const scale = scaleOnDeck(kind);
+  return { width: width * scale, depth: depth * scale };
+}
+
 /** A town on a sea without a shore. See `afloat.ts`. */
 function planOnRafts(
   structures: readonly Structure[],
@@ -931,17 +946,33 @@ function planOnRafts(
   /** The dead, whose names hang at the rail. */
   names: HeapPlan['stones'],
 ): SettlementPlan {
-  const { placements, fleet } = planAtSea(
+  const { placements, fleet, stands } = planAtSea(
     structures,
     front,
-    (structure, at, y) => unitsOf(structure, versionOf(structure, homes), at, () => y),
+    (structure, at, y) =>
+      unitsOf(
+        structure,
+        versionOf(structure, homes),
+        at,
+        () => y,
+        Infinity,
+        scaleOnDeck(structure.kind),
+      ),
     level,
+    (structure) => roomOnDeck(structure.kind, versionOf(structure, homes)),
   );
-  placements.push(...keptOnDecks(structures, fleet.rafts, front, level));
+  placements.push(...keptOnDecks(structures, fleet.rafts, front, fleet.corner, level));
   const days = names.map(({ day }) => day);
-  placements.push(...namesOnRail(days, front, level));
-  const paths = planDeckWays(placements, structures, fleet.rafts, front);
-  return { placements, paths, front, lookout: null, fleet, watch: overlook(front) };
+  placements.push(...namesOnRail(days, front, fleet.corner, level));
+  const paths = planDeckWays(placements, structures, fleet.rafts, stands, front);
+  return {
+    placements,
+    paths,
+    front,
+    lookout: null,
+    fleet,
+    watch: overlook(front, fleet.corner, level),
+  };
 }
 
 /** Length and depth of a deck, in meters. Its envelope hangs above it. */

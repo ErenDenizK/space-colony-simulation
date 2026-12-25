@@ -48,17 +48,18 @@ void weathered(vec3 p, float level, float away, float age, float patched, inout 
   }
   spray *= 0.35 + 0.65 * smoothstep(0.1, 1.0, tall);
 
-  vec3 at = vec3(p.x, 40.0 * luck, p.z);
-  float broad = texture(uNoise, at / 23.0).r;
-  float blots = texture(uNoise, at.zyx / 9.0).g;
-  float speck = texture(uNoise, at / 2.7).r;
+  // The noise repeats like tiles, but a cut through it at a slant does not.
+  vec3 at = vec3(p.x, 40.0 * luck + 0.618 * p.x - 0.414 * p.z, p.z);
+  float broad = texture(uNoise, at / 47.0).r;
+  float blots = texture(uNoise, at.zyx / 13.0).g;
+  float speck = texture(uNoise, at / 3.7).r;
   float feet = level > 0.5 ? troddenAt(p.xz) : 0.0;
 
   // The years: a new coat is pale, an old one is dull and full of stains, and each raft has its own.
   color *= mix(1.42, 1.0, smoothstep(0.0, 0.3, age)) * mix(0.86, 1.14, luck);
   color *= mix(vec3(1.0), mix(vec3(1.05, 1.0, 0.92), vec3(0.93, 1.0, 1.04), fract(luck * 7.0)), 0.8);
-  float stained = age * smoothstep(0.42, 0.72, broad * 0.6 + blots * 0.4);
-  color *= mix(vec3(1.0), vec3(0.62, 0.6, 0.57), stained * (0.55 + 0.45 * speck));
+  float stained = age * smoothstep(0.45, 0.95, broad * 0.6 + blots * 0.4);
+  color *= mix(vec3(1.0), vec3(0.6, 0.58, 0.55), stained * (0.5 + 0.3 * speck));
 
   if (level > 0.5) {
     // Sheets that were laid over a crack or in place of rotten planks.
@@ -67,13 +68,13 @@ void weathered(vec3 p, float level, float away, float age, float patched, inout 
     vec2 slot = own / size + 13.0 * luck;
     vec2 id = floor(slot);
     vec3 h = fract(sin(vec3(dot(id, vec2(127.1, 311.7)), dot(id, vec2(269.5, 183.3)), dot(id, vec2(419.2, 371.9))) + 90.0 * luck) * 43758.5453);
-    if (h.x < 0.015 + 0.05 * age + 0.2 * patched) {
+    if (h.x < 0.006 + 0.012 * age + 0.07 * patched) {
       vec2 in_ = (0.5 - abs(fract(slot) - 0.5)) * size - vec2(0.12 + 0.7 * h.y, 0.1 + 0.5 * h.z);
       float inside = min(in_.x, in_.y);
       float near = 1.0 - smoothstep(25.0, 90.0, away);
-      vec3 sheet = h.y < 0.3 ? vec3(0.23, 0.17, 0.12) : h.y < 0.75 ? vec3(0.34, 0.34, 0.325) : vec3(0.16, 0.175, 0.18);
+      vec3 sheet = h.y < 0.3 ? vec3(0.2, 0.165, 0.13) : h.y < 0.75 ? vec3(0.3, 0.3, 0.287) : vec3(0.16, 0.172, 0.176);
       float edge = max(fwidth(inside), 0.004);
-      color = mix(color, sheet * (0.85 + 0.3 * speck), 0.85 * smoothstep(-edge, edge, inside));
+      color = mix(color, sheet * (0.9 + 0.2 * speck), 0.8 * smoothstep(-edge, edge, inside));
       color *= 1.0 - 0.6 * near * smoothstep(0.035 + edge, 0.01, abs(inside));
     }
     // Rust runs from the steel at the edge: the posts for the ropes, and the joints.
@@ -86,14 +87,15 @@ void weathered(vec3 p, float level, float away, float age, float patched, inout 
   color = mix(color, color * 1.5 + vec3(0.018, 0.017, 0.015), 0.62 * feet * (0.7 + 0.6 * speck));
   gloss = max(gloss, 0.2 * feet);
 
-  float wetness = 1.3 * spray + 0.5 * (blots - 0.5) + 0.45 * (speck - 0.5);
-  float wet = smoothstep(0.5, 0.72, wetness);
-  float crust = smoothstep(0.16, 0.46, wetness) * (1.0 - smoothstep(0.52, 0.7, wetness)) * smoothstep(0.02, 0.12, spray);
-  crust *= (0.55 + 0.6 * smoothstep(0.35, 0.65, texture(uNoise, at / 1.1).g)) * (1.0 - 0.8 * feet);
-  color = mix(color, vec3(0.62, 0.62, 0.6), clamp(0.8 * crust, 0.0, 0.9));
-  gloss *= 1.0 - 0.8 * clamp(crust, 0.0, 1.0);
-  // Rain and mist stay in shallow places on every deck.
-  if (level > 0.9) wet = max(wet, 0.75 * smoothstep(0.62, 0.68, 0.62 * texture(uNoise, at / 6.1).b + 0.38 * speck));
+  float wetness = 1.3 * spray + 0.42 * (blots - 0.5) + 0.22 * (speck - 0.5);
+  float wet = smoothstep(0.46, 0.8, wetness);
+  // Where it dries before the next storm, the salt stays: most at the edge of the wet, less inward.
+  float crust = smoothstep(0.0, 0.62, wetness + 0.25 * (broad - 0.5)) * (1.0 - smoothstep(0.46, 0.74, wetness)) * smoothstep(0.015, 0.2, spray);
+  crust *= (0.35 + 0.65 * texture(uNoise, at / 1.3).g) * (1.0 - 0.8 * feet);
+  color = mix(color, vec3(0.6, 0.6, 0.58), min(0.62 * crust, 0.4));
+  gloss *= 1.0 - 0.8 * min(crust, 1.0);
+  // Rain stays in a few shallow places.
+  if (level > 0.9) wet = max(wet, 0.6 * smoothstep(0.93, 1.0, 0.6 * blots + 0.4 * broad + 0.12 * (speck - 0.5)));
   color *= 1.0 - 0.5 * wet;
   gloss = max(gloss, 0.7 * wet);
 }
