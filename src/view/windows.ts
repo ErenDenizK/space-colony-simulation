@@ -19,6 +19,16 @@ const MACHINES: ReadonlySet<ObjectKind> = new Set<ObjectKind>([
   'solar-field',
 ]);
 
+/** Where someone always is, or where people walk at any hour. A furnace that goes cold is lost. */
+const NEVER_CLOSED: ReadonlySet<ObjectKind> = new Set<ObjectKind>([
+  'clinic',
+  'foundry',
+  'water-plant',
+  'oxygen-plant',
+  'landing-pad',
+  'gangway',
+]);
+
 /** Lamps in a home that belong to one person each. The others hang at its entrance. */
 export const HOME_LAMPS = 5;
 
@@ -162,8 +172,7 @@ export function windowLights(inputs: LightInputs): Float32Array {
     if (structure && statusAt(structure, day) !== 'working') return;
     if (!populated) return;
     const luck = new RandomStream('shift', placement.structure ?? row);
-    // A clinic never closes.
-    const open = placement.kind === 'clinic' || luck.chance(working ? 0.85 : 0.4);
+    const open = NEVER_CLOSED.has(placement.kind) || luck.chance(working ? 0.85 : 0.4);
     for (let slot = 0; slot < MAX_LAMPS; slot += 1) {
       let level: number;
       if (placement.kind === 'greenhouse') level = power > 0.55 ? 0.16 : 0;

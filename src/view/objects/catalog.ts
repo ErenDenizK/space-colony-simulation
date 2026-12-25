@@ -67,9 +67,9 @@ export const CATALOG: Record<ObjectKind, CatalogEntry> = {
   'wind-mast': designed('wind-mast'),
   'wind-rotor': designed('wind-rotor'),
   'battery-bank': designed('battery-bank-0', 'battery-bank-1'),
-  'water-plant': plain(standIns.waterPlant),
-  'oxygen-plant': plain(standIns.oxygenPlant),
-  foundry: plain(standIns.foundry),
+  'water-plant': designed('water-plant-0', 'water-plant-1'),
+  'oxygen-plant': designed('oxygen-plant-0', 'oxygen-plant-1'),
+  foundry: designed('foundry-0', 'foundry-1'),
   workshop: designed('workshop-0', 'workshop-1'),
   'electronics-works': designed('electronics-works-0', 'electronics-works-1'),
   // The same with people at the benches.
@@ -82,9 +82,9 @@ export const CATALOG: Record<ObjectKind, CatalogEntry> = {
   // An envelope and the deck that it carries are one design.
   'lifting-envelope': designed('platform'),
   platform: designed('platform'),
-  gangway: plain(standIns.gangway),
+  gangway: designed('gangway'),
   mast: designed('antenna'),
-  'landing-pad': plain(standIns.landingPad),
+  'landing-pad': designed('landing-pad'),
   'landing-ship': designed('ship'),
   person: {
     variants: RESIDENTS.length,
