@@ -443,6 +443,20 @@ export class Terrain {
     return level;
   }
 
+  /**
+   * Some of the larger craters, which are young enough to have rays. Air and weather would have
+   * covered those long ago.
+   */
+  rayedCraters(count: number): [number, number, number, number][] {
+    if (this.look.surfaceBar > 1e-4) return [];
+    return this.craters
+      .filter(({ radius }) => radius > 500)
+      .filter((_, index) => index % 3 === 2)
+      .sort((a, b) => b.radius - a.radius)
+      .slice(1, count + 1)
+      .map(({ direction, radius }) => [...direction, radius]);
+  }
+
   private craterHeight(x: number, y: number, z: number): number {
     if (this.craters.length === 0) return 0;
     const cell = this.craterCell;
@@ -588,6 +602,7 @@ export class Terrain {
       (d[2] * R) / 1700 + 17,
     );
     const wide = this.fine.value(d[0] * 3.1, d[1] * 3.1 + 8, d[2] * 3.1);
+    const ragged = this.fine.value((d[0] * R) / 640, (d[1] * R) / 640, (d[2] * R) / 640);
     if (sea !== 'none' && aboveSea < 0) {
       // Water is level. Ice is nearly so, with pressure ridges.
       let surface = this.seaLevel;
@@ -607,7 +622,7 @@ export class Terrain {
       aboveSea: sea === 'none' ? 1e4 : aboveSea,
       // The basins have a floor of their own, with an edge that can be seen from space.
       patch: clamp(
-        0.9 * smoothstep(0.1, -0.02, basin + patchNoise * 0.13 + wide * 0.12) +
+        0.9 * smoothstep(0.16, -0.08, basin + patchNoise * 0.13 + wide * 0.12 + ragged * 0.05) +
           0.12 +
           patchNoise * 0.18,
         0,
