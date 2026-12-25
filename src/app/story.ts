@@ -35,7 +35,6 @@ function byCause(counts: readonly (readonly [DeathCause, number])[]): string {
 function byLoss(losses: Report['losses']): string {
   const parts = losses.map(({ cause, count, day }, i) => {
     if (cause === 'left') return `${count} went home from year ${yearOf(day)} on`;
-    if (cause === 'split') return `${count} left with their quarter in year ${yearOf(day)}`;
     const again = losses[i - 1]?.cause === cause;
     return `${count} ${again ? 'more' : `died ${IN_NUMBERS[cause]}`} in year ${yearOf(day)}`;
   });
@@ -68,9 +67,7 @@ export function summarize(report: Report): string[] {
   sentences.push(
     `In all, ${report.arrived} came by ship and ${report.bornHere} ${report.bornHere === 1 ? 'was' : 'were'} born ${there}${
       report.left > 0 ? `, and ${report.left} went home` : ''
-    }.${
-      report.split > 0 ? ` ${report.split} left with their quarter to live on their own.` : ''
-    }${total > lost ? ` ${total} died: ${byCause(deaths)}.` : ''}`,
+    }.${total > lost ? ` ${total} died: ${byCause(deaths)}.` : ''}`,
   );
   return sentences;
 }

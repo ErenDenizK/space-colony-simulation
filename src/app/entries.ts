@@ -2,7 +2,7 @@
 
 import { STRUCTURE_TYPES } from '../core/colony/content.ts';
 import { countOf, listOf, spokenDays } from '../core/colony/colony.ts';
-import { HOW_THEY_DIE } from '../core/colony/words.ts';
+import { HOW_THEY_DIE } from '../core/colony/report.ts';
 import {
   DAYS_PER_YEAR,
   type ColonyEvent,

@@ -1,7 +1,6 @@
 /** Tells who lives behind a window, as far as the visitor has come in time. */
 
-import { isSplit } from '../core/colony/quarters.ts';
-import { HOW_THEY_DIE } from '../core/colony/words.ts';
+import { HOW_THEY_DIE } from '../core/colony/report.ts';
 import { DAYS_PER_YEAR, type ColonyState, type Person } from '../core/colony/types.ts';
 
 export interface Portrait {
@@ -40,12 +39,7 @@ export function farewell(state: ColonyState, id: number, day: number): Portrait 
       `Lived here until year ${year(moved?.day ?? day)}, and then moved to another house.`,
     );
   } else if (end.kind === 'left') {
-    const own = isSplit(state.log[end.event]!);
-    lines.push(
-      own
-        ? `Lived here until year ${year(end.day)}, when the whole quarter left to live on its own.`
-        : `Lived here until year ${year(end.day)}, and went home by ship.`,
-    );
+    lines.push(`Lived here until year ${year(end.day)}, and went home by ship.`);
   } else {
     const age = Math.floor((end.day - person.bornDay) / DAYS_PER_YEAR);
     lines.push(

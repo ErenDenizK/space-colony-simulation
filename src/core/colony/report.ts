@@ -13,9 +13,7 @@ import {
 } from './colony.ts';
 import { STRUCTURE_TYPES } from './content.ts';
 import { RULE_KINDS, describeLapse, lapsedRule } from './rules.ts';
-import { GRUDGES, isSplit } from './quarters.ts';
 import { generatorOutput } from './systems/power.ts';
-import { HOW_THEY_DIE } from './words.ts';
 import {
   DAYS_PER_YEAR,
   type ColonyContext,
@@ -26,6 +24,24 @@ import {
   type ShortageKind,
   type StructureKind,
 } from './types.ts';
+
+/** How a sentence about several deaths ends. */
+export const HOW_THEY_DIE: Record<DeathCause, string> = {
+  'old age': 'of old age',
+  illness: 'of illness',
+  cancer: 'of cancer',
+  accident: 'in accidents at work',
+  hunger: 'of hunger',
+  thirst: 'of thirst',
+  suffocation: 'when the air runs out',
+  cold: 'of cold',
+  heat: 'of heat',
+  decompression: 'behind walls that lose their air',
+  radiation: 'of radiation sickness',
+  impact: 'under a falling rock',
+  fire: 'in fires',
+  'the fall of the platform': 'when the platform falls',
+};
 
 export interface CauseStep {
   day: number;
@@ -45,10 +61,10 @@ export interface Crisis {
   root: string;
 }
 
-/** A time in which many people died of the same thing, went home, or left with their quarter. */
+/** A time in which many people died of the same thing, or went home. */
 export interface Loss {
   day: number;
-  cause: DeathCause | 'left' | 'split';
+  cause: DeathCause | 'left';
   count: number;
 }
 
@@ -80,8 +96,6 @@ export interface Report {
   arrived: number;
   /** People who went home by ship. */
   left: number;
-  /** People who left with their quarter to live on their own. */
-  split: number;
   deaths: Partial<Record<DeathCause, number>>;
   structures: Partial<Record<StructureKind, number>>;
   /** The worst times, the earliest first, with where each of them began. */
@@ -595,21 +609,6 @@ function fillGaps(state: ColonyState, chain: readonly CauseStep[]): CauseStep[] 
   });
 }
 
-/** What a quarter did that had stopped trusting the town, where it lay on the way to the end. */
-function describeQuarter(state: ColonyState, chain: readonly CauseStep[]): string {
-  const steps = chain.flatMap(({ event }) => (event === null ? [] : [state.log[event]!]));
-  const shut = steps.find((event) => event.text.includes(' shuts its gate.'));
-  if (!shut) return '';
-  const [name] = shut.text.split(' shuts');
-  const [cause] = shut.causes;
-  const complaint = cause && 'event' in cause ? state.log[cause.event]!.text : '';
-  const told = Object.values(GRUDGES).find(({ says }) => complaint.includes(says))?.told;
-  const year = (event: ColonyEvent): number => Math.floor(event.day / DAYS_PER_YEAR);
-  const gone = steps.findLast((event) => event.kind === 'departure' && event.day > shut.day);
-  const left = gone ? `, and in year ${year(gone)} its people left` : '';
-  return `${name}, ${told ? `${told}, ` : ''}shut its gate in year ${year(shut)}${left}.`;
-}
-
 /** What the lack of nitrogen did, where it lay on the way to the end. */
 function describeAir(state: ColonyState, chain: readonly CauseStep[]): string {
   const first = eventsOf(state, 'shortage').find((event) => event.shortage === 'nitrogen');
@@ -667,8 +666,7 @@ function listDepartures(state: ColonyState, until = Infinity): Departure[] {
     if (event.day > until) break;
     if (event.kind !== 'departure') continue;
     const known = found.at(-1);
-    const near = known && event.day - known.last < 3 * DAYS_PER_YEAR;
-    if (near && !isSplit(event) && !isSplit(known.first)) {
+    if (known && event.day - known.last < 3 * DAYS_PER_YEAR) {
       known.count += event.people.length;
       known.last = event.day;
     } else found.push({ first: event, last: event.day, count: event.people.length });
@@ -692,7 +690,6 @@ function greatestLosses(
       text: `${count} people die ${HOW_THEY_DIE[cause]}.`,
     })),
     ...listDepartures(state, until).map(({ first, last, count }) => {
-      if (isSplit(first)) return { first, count, text: first.text };
       const year = Math.floor(last / DAYS_PER_YEAR);
       const span = year > Math.floor(first.day / DAYS_PER_YEAR) ? `Up to year ${year}, ` : '';
       return { first, count, text: `${span}${countOf(count, 'person goes', 'people go')} home.` };
@@ -713,14 +710,14 @@ function greatestLosses(
   return [...single, ...slow];
 }
 
-/** Finds the times that took the most people, by death, by ship, or on foot. */
+/** Finds the times that took the most people, by death or by ship. */
 function findLosses(state: ColonyState): Loss[] {
   const peak = Math.max(1, ...state.history.map((sample) => sample.population));
   return [
     ...listCrises(state).map(({ first, cause, count }): Loss => ({ day: first.day, cause, count })),
     ...listDepartures(state).map(({ first, count }): Loss => ({
       day: first.day,
-      cause: isSplit(first) ? 'split' : 'left',
+      cause: 'left',
       count,
     })),
   ]
@@ -959,9 +956,7 @@ export function writeReport(context: ColonyContext): Report {
     headline: headline(context),
     root: ended ? describeRoot(state, chain) : '',
     why: ended
-      ? [explainEnding(context, trail), describeQuarter(state, chain), describeAir(state, chain)]
-          .filter(Boolean)
-          .join(' ')
+      ? [explainEnding(context, trail), describeAir(state, chain)].filter(Boolean).join(' ')
       : '',
     witness: findWitness(state),
     losses: findLosses(state),
@@ -974,8 +969,7 @@ export function writeReport(context: ColonyContext): Report {
     trend: findTrend(state),
     bornHere: count((person) => person.bornHere),
     arrived: count((person) => !person.bornHere),
-    left: count((person) => person.end?.kind === 'left' && !isSplit(state.log[person.end.event]!)),
-    split: count((person) => person.end?.kind === 'left' && isSplit(state.log[person.end.event]!)),
+    left: count((person) => person.end?.kind === 'left'),
     deaths,
     structures,
     crises: crises.length > 0 ? crises : closestCall(state),

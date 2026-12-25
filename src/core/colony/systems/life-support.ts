@@ -29,7 +29,6 @@ import {
   WATER_PLANT_OUTPUT,
 } from '../content.ts';
 import { mainLoss } from '../burden.ts';
-import { dealOut, quarterOf, remember } from '../quarters.ts';
 import { blameLapse, praiseRule, sealedDays, SEALED_SPOILS } from '../rules.ts';
 import { outageCauses, updateShortage } from '../trouble.ts';
 import {
@@ -39,7 +38,6 @@ import {
   type ColonySystem,
   type DeathCause,
   type EventCause,
-  type Person,
 } from '../types.ts';
 import { powerCauses } from './power.ts';
 
@@ -146,12 +144,11 @@ function sufferLack(
   cause: DeathCause,
   causes: EventCause[],
   detail: string,
-  borne: (person: Person) => number = () => depth,
 ): void {
   if (depth <= 0.02 || causes.length === 0) return;
   const lost = living(context.state).filter((person) => {
     const frailty = 1.4 - 0.6 * person.health;
-    return luck(context, cause, person.id).chance(borne(person) * chancePerStep * frailty);
+    return luck(context, cause, person.id).chance(depth * chancePerStep * frailty);
   });
   if (lost.length > 0) recordDeaths(context, lost, cause, causes, detail);
 }
@@ -159,13 +156,11 @@ function sufferLack(
 function feed(context: ColonyContext, missing: number): void {
   const { state } = context;
   const starving: number[] = [];
-  const shares = dealOut(state, missing);
-  if (missing > 0.05) remember(state, 'food', shares, missing);
   for (const person of living(state)) {
     if (missing > 0.05) {
       // Some bodies last far longer than others, so a famine takes people one by one.
       const frailty = fate(context.experiment, 'frailty', person.id);
-      const loss = shares(quarterOf(state, person)) * frailty.between(0.07, 0.25);
+      const loss = missing * frailty.between(0.07, 0.25);
       person.health = Math.max(0, person.health - loss);
     }
     if (person.health <= 0.08 && missing > 0.05) starving.push(person.id);
@@ -192,7 +187,7 @@ export const lifeSupportSystem: ColonySystem = {
     'rules',
     'air',
   ],
-  writes: ['stocks', 'flows', 'site', 'people', 'society', 'shortages', 'town', 'log'],
+  writes: ['stocks', 'flows', 'site', 'people', 'society', 'shortages', 'log'],
   step(context) {
     const { state } = context;
     if (living(state).length === 0) return;
@@ -252,20 +247,9 @@ export const lifeSupportSystem: ColonySystem = {
       causes: () => powerCauses(state),
       otherwise: 'There is too little power for the houses.',
     });
-    const chillIn = dealOut(state, chill);
-    const coldIn = dealOut(state, cold);
-    if (chill > 0.02) {
-      const felt = (chilly: number, freezing: number): number => clamp(3 * chilly + freezing, 0, 1);
-      remember(
-        state,
-        'warmth',
-        (quarter) => felt(chillIn(quarter), coldIn(quarter)),
-        felt(chill, cold),
-      );
-      for (const person of living(state)) {
-        const quarter = quarterOf(state, person);
-        const lost = coldIn(quarter) * 0.12 + chillIn(quarter) * 0.03;
-        person.health = Math.max(0, person.health - lost);
+    for (const person of living(state)) {
+      if (chill > 0.02) {
+        person.health = Math.max(0, person.health - cold * 0.12 - chill * 0.03);
       }
     }
     sufferLack(
@@ -275,7 +259,6 @@ export const lifeSupportSystem: ColonySystem = {
       outside < 292 ? 'cold' : 'heat',
       shortageCause(state, 'warmth'),
       outside < 292 ? 'of cold' : 'of heat',
-      (person) => coldIn(quarterOf(state, person)),
     );
 
     guardStore(context, daily.food, harvest / STEP_DAYS);
@@ -330,12 +313,12 @@ function reportShortages(context: ColonyContext, daily: DailyNeeds, missing: Mis
   });
 }
 
-/** What took the harvest, the greatest loss first. */
 /** Days after which a failed harvest counts in full. A store that holds months empties slowly. */
 const SLOW_DAYS = 180;
 /** Days after a crop disease in which an empty store still goes back to it. */
 const HEALING_DAYS = 500;
 
+/** What took the harvest, the greatest loss first. */
 function blameForHunger(context: ColonyContext, daily: DailyNeeds): EventCause[] {
   const { state } = context;
   const houses = structuresOf(state, 'greenhouse');

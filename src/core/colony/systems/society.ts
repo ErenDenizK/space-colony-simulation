@@ -3,16 +3,7 @@
 import { clamp, exp, power } from '../../math.ts';
 import { chanceWithin } from '../../random.ts';
 import { holdElection } from './council.ts';
-import {
-  currentHome,
-  eventsOf,
-  living,
-  luck,
-  record,
-  recentEvents,
-  structuresOf,
-} from '../colony.ts';
-import { quarterOf } from '../quarters.ts';
+import { currentHome, living, luck, record, recentEvents, structuresOf } from '../colony.ts';
 import {
   DAYS_PER_YEAR,
   STEP_DAYS,
@@ -39,9 +30,6 @@ const HARDSHIP: Record<ShortageKind, number> = {
   electronics: 0.18,
   lift: 0.9,
 };
-
-/** Trust in the town below which people of a quarter lose heart. */
-const GRUDGE_BELOW = 0.6;
 
 const KNOWLEDGE_STEPS: readonly { level: number; text: string; lost: string }[] = [
   {
@@ -94,18 +82,12 @@ function updateMood(context: ColonyContext, people: readonly Person[]): void {
   const lost = 1 - people.length / most;
   const emptiness = 0.2 * lost * lost;
   const shared = 0.68 - load * 0.55 - grief - emptiness - 0.18 * society.rationing - dark - alone;
-  const grudges = new Map(
-    state.town.quarters
-      .filter(({ trust }) => trust < GRUDGE_BELOW)
-      .map(({ id, trust }) => [id, 0.3 * (GRUDGE_BELOW - trust)]),
-  );
   let total = 0;
   for (const person of people) {
     const bonds =
       (person.partner === null ? -0.02 : 0.05) + Math.min(person.children.length, 3) * 0.015;
     const home = currentHome(person) === null ? -0.12 : 0;
-    const grudge = grudges.size === 0 ? 0 : (grudges.get(quarterOf(state, person) ?? -1) ?? 0);
-    const target = clamp(shared + bonds + home + person.temperament - grudge, 0, 1);
+    const target = clamp(shared + bonds + home + person.temperament, 0, 1);
     person.morale += (target - person.morale) * 0.09;
     total += person.morale;
   }
@@ -185,7 +167,7 @@ function deadIn(state: ColonyState, cause: EventCause): number {
 const EMPTY_STREETS = 0.06;
 
 /** What people would name if somebody asked them why they have had enough. */
-export function grievances(context: ColonyContext): EventCause[] {
+function grievances(context: ColonyContext): EventCause[] {
   const { state } = context;
   // Cold and hunger weigh more than a crowded house, however crowded it is.
   const causes: EventCause[] = Object.entries(state.shortages)
@@ -201,13 +183,6 @@ export function grievances(context: ColonyContext): EventCause[] {
     (best, cause) => (best && deadIn(state, best) >= deadIn(state, cause) ? best : cause),
     null,
   );
-  // A whole quarter that went away is remembered longer than a day of deaths.
-  const [gone] = eventsOf(state, 'departure').filter(
-    (event) =>
-      state.clock.day - event.day < 3 * DAYS_PER_YEAR &&
-      event.people.length > EMPTY_STREETS * living(state).length,
-  );
-  if (gone) causes.unshift({ event: gone.id });
   // A crowded house does not outweigh a day on which every street lost someone.
   if (worst && deadIn(state, worst) > EMPTY_STREETS * living(state).length) causes.unshift(worst);
   else if (worst) causes.push(worst);
@@ -288,7 +263,7 @@ function considerLeaving(context: ColonyContext, people: readonly Person[]): voi
 export const societySystem: ColonySystem = {
   id: 'society',
   purpose: 'Follows mood, caution, and knowledge, and what people do when hope runs out.',
-  reads: ['clock', 'structures', 'labor', 'supply', 'history', 'shortages', 'town'],
+  reads: ['clock', 'structures', 'labor', 'supply', 'history', 'shortages'],
   writes: ['society', 'people', 'log'],
   step(context) {
     const people = living(context.state);

@@ -10,15 +10,8 @@ import {
   setStatus,
 } from '../../src/core/colony/colony.ts';
 import { foundColony } from '../../src/core/colony/engine.ts';
-import { GRUDGES } from '../../src/core/colony/quarters.ts';
 import { writeReport } from '../../src/core/colony/report.ts';
-import { COMPLAINTS } from '../../src/core/colony/systems/quarters.ts';
-import type {
-  ColonyContext,
-  EventCause,
-  Grievance,
-  ShortageKind,
-} from '../../src/core/colony/types.ts';
+import type { ColonyContext, EventCause, ShortageKind } from '../../src/core/colony/types.ts';
 import { createExperiment } from '../../src/core/experiment.ts';
 import { findPreset } from '../../src/core/planet/presets.ts';
 
@@ -163,17 +156,5 @@ describe('the trail in the report', () => {
     const chain = end(21, [dies(20.1, 90, [dark])]);
     expect(chain.at(-1)).toMatch(/^Without the sun, its 1 reactor could make only \d+% of the/);
     expect(writeReport(context).why).toContain('4 storms');
-  });
-
-  it('repeats what a quarter had complained about', () => {
-    for (const kind of Object.keys(COMPLAINTS) as Grievance[])
-      expect(COMPLAINTS[kind]('the third quarter')).toContain(GRUDGES[kind].says);
-    const { tell, dies, end, context } = story();
-    const said = tell(10, 'quarter', COMPLAINTS.repairs('the third quarter'));
-    const shut = tell(14, 'quarter', 'The third quarter shuts its gate. It keeps a share.', [said]);
-    end(21, [dies(20, 90, [shut])]);
-    expect(writeReport(context).why).toContain(
-      'The third quarter, which had always waited longest for spares, shut its gate in year 14.',
-    );
   });
 });
