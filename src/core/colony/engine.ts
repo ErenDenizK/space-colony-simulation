@@ -41,6 +41,7 @@ import { powerSystem } from './systems/power.ts';
 import { societySystem } from './systems/society.ts';
 import { retreatSystem } from './systems/retreat.ts';
 import { rulesSystem } from './systems/rules.ts';
+import { tiesSystem } from './systems/ties.ts';
 import { landedShare, supplySystem } from './systems/supply.ts';
 import {
   DAYS_PER_YEAR,
@@ -76,6 +77,7 @@ export const SYSTEMS: readonly ColonySystem[] = [
   plannerSystem,
   healthSystem,
   populationSystem,
+  tiesSystem,
   societySystem,
   councilSystem,
   rulesSystem,
@@ -153,6 +155,7 @@ function blankState(experiment: Experiment): ColonyState {
       recentLoss: 0,
     },
     rules: [],
+    ties: { friendships: [], quarrels: [], common: 0 },
     supply: {
       nextShipDay: facts.supply?.intervalDays ?? null,
       window: 1,
