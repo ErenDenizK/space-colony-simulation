@@ -57,6 +57,8 @@ These values were computed with the presets on 2026-12-25.
 | Scale height (km) | 10.96 | 11.0 to 11.1 | 15.8 | 15.9 |
 | Surface dose (mSv/year) | 259 | 234 to 245 | not compared | none found |
 
+The Moon, added later, is checked in `planet.test.ts` rather than in this table: radius 1,737 km, gravity 1.62 m/s², escape speed 2.38 km/s, Bond albedo 0.110, equilibrium 270 K, and a day of 708.7 hours, all from the [Moon fact sheet][moon] and all but the day calibrated to it. Two rows miss: the dose is 336 mSv a year against the 500 that [Chang'E 4 measured][change4], because the model's airless case is anchored to half of the deep-space dose and knows nothing of the albedo neutrons of the ground; and the mean temperature at the site, 220 K, is about 20 K above what [Diviner][diviner] reports for the sunlit polar ridges, because local warmth is one smooth function of latitude.
+
 Most published values are from the NASA fact sheets for [Mars][mars] and [Venus][venus]. Others are the [Mars temperature][mars-temperature], the [Venus temperature][venus-temperature], the [Venus day and orbit][venus-wiki], and the dose measured by [Curiosity][dose] and reported by [SwRI][swri].
 
 In the Venusian clouds, the model gives 348 K and 1.08 bar at 50 km, and 316 K and 0.62 bar at the settlement, 54 km up. The reference profile, from memory, has 350 K and 1.07 bar at 50 km, and 302 K and 0.53 bar at 55 km. The model gives 308 K and 0.53 bar there. At 52 km the model gives 332 K, while [Venera 4][venera] reported about 306 K.
@@ -65,13 +67,15 @@ In the Venusian clouds, the model gives 348 K and 1.08 bar at 50 km, and 316 K a
 
 A calibration factor multiplies a general relation so that a real planet comes out right. Agreement in a calibrated row is therefore no proof of the relation. Without calibration, Mars would have a radius of 3,554 km, an albedo of 0.18, and a temperature of 217 K. Venus would have 6,058 km, 0.74, and 740 K.
 
-| Factor | Mars | Venus | TRAPPIST-1e | Imagined and starless |
-|---|---|---|---|---|
-| Star luminosity | 1 | 1 | 0.694 | 1 |
-| Star radius | 1 | 1 | 1.043 | 1 |
-| Planet radius | 0.954 | 0.998 | 0.993 | 1 |
-| Albedo | 1.42 | 1.025 | 1 | 1 |
-| Greenhouse | 1 | 1.03 | 1 | 1 |
+| Factor | Mars | Venus | TRAPPIST-1e | The Moon | Imagined and starless |
+|---|---|---|---|---|---|
+| Star luminosity | 1 | 1 | 0.694 | 1 | 1 |
+| Star radius | 1 | 1 | 1.043 | 1 | 1 |
+| Planet radius | 0.954 | 0.998 | 0.993 | 0.839 | 1 |
+| Albedo | 1.42 | 1.025 | 1 | 0.647 | 1 |
+| Greenhouse | 1 | 1.03 | 1 | 1 | 1 |
+
+The Moon needs the two largest factors of any preset. Zeng's mass-radius relation is meant for 1 to 8 Earth masses and the Moon has 0.0123, so it comes out 19% too large; and a ground albedo of 0.17 is far too bright for the darkest rock in the inner system, so 0.647 pulls it to the measured 0.11.
 
 `winterTurn` is stored with these factors but isn't a ratio. It is the share of the year between the closest approach to the star and midwinter at the settlement. It is 0.045 on Mars, our estimate for the northern hemisphere, and an invented 0.25 elsewhere.
 
@@ -108,6 +112,7 @@ On a locked planet, clouds gather below the star: the site at TRAPPIST-1e has ab
 Two presets are more imagined than measured:
 
 - **TRAPPIST-1e:** mass, orbit, and star are [measured or derived][agol]. The air is invented. Webb [can't yet tell][jwst] whether there is any.
+- **The Moon's south pole:** every parameter is measured except the ice near the settlement, which is the 5.6% by mass that [LCROSS][lcross] found in Cabeus, and the first ship. What the model cannot say is the one thing that makes the place: **a ridge of near-constant light.** The site is a latitude and nothing else, so the model gives it the pole's full fortnight of darkness, 363 hours, where [LROC][lroc] reports ridges near Shackleton that are lit up to 90% of the time. The only parameter that would remove the night is `tidallyLocked`, which would be a false statement about the Moon. The preset therefore asks for far more batteries and reactors than the real site would, and the cheapest power on the real south pole, a tall panel on a lit ridge, cannot be described at all. A horizon or illumination parameter is the smallest honest fix.
 - **The starless planet:** it has 46 K at the surface and 0.05 bar of mostly hydrogen, above frozen nitrogen. [Stevenson's][stevenson] warm starless worlds need 100 to 10,000 bar, so its air and its mass are invented. Its internal heat fits the [Steppenwolf][steppenwolf] scaling for its mass and younger age.
 
 `planet/generate.ts` first draws one of 14 kinds of world, such as a sea under a mild sky, a furnace below clouds, or bare rock kneaded by tides. The kind only narrows the causes. Then come the star, light, mass, gases, water, and a site, each from the one before. A draw that turns into another kind is repeated. Chance alone made two of three planets thin, dry, and cold.
@@ -323,6 +328,11 @@ The table shows, for each planet, how many colonies survive, their size, their c
 [rayleigh]: https://openlab.citytech.cuny.edu/remote_sensing/files/2011/07/Rayleigh-Optical-Depth-Comp-from-various-sources.pdf
 [cross-sections]: https://cefrc.princeton.edu/document/38
 [trappist]: https://en.wikipedia.org/wiki/TRAPPIST-1
+[moon]: https://nssdc.gsfc.nasa.gov/planetary/factsheet/moonfact.html
+[change4]: https://www.science.org/doi/10.1126/sciadv.aaz1334
+[diviner]: https://doi.org/10.1126/science.1187726
+[lcross]: https://doi.org/10.1126/science.1186986
+[lroc]: https://www.lroc.asu.edu/images/1105
 [agol]: https://arxiv.org/pdf/2010.01074
 [jwst]: https://arxiv.org/pdf/2509.05414
 [gradient]: https://glossary.slb.com/terms/g/geothermal_gradient

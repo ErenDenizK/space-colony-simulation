@@ -59,6 +59,25 @@ describe('planet physics against published values', () => {
     expect(facts.site.kind).toBe('floating');
   });
 
+  it("reproduces the Moon's south pole", () => {
+    const facts = derivePlanet(findPreset('moon-south-pole').parameters);
+    expectWithin(facts.radiusKilometers, 1737.4, 0.005);
+    expectWithin(facts.gravity, 1.62, 0.01);
+    expectWithin(facts.escapeVelocityKms, 2.38, 0.01);
+    expectWithin(facts.albedo, 0.11, 0.01);
+    // One turn in 655.72 hours against a year of 365.25 days: the synodic month.
+    expectWithin(facts.site.dayHours, 708.7, 0.001);
+    expectWithin(facts.equilibriumKelvin, 270.4, 0.01);
+    // Diviner finds about 200 K in the yearly mean on the sunlit polar ridges.
+    expect(facts.site.temperatureKelvin).toBeGreaterThan(190);
+    expect(facts.site.temperatureKelvin).toBeLessThan(240);
+    // Chang'E 4 measured 1,369 uSv a day, which is 500 mSv a year. The model is a third low.
+    expect(facts.site.radiationMilliSievertPerYear).toBeGreaterThan(300);
+    expect(facts.water).toBe('ground-ice');
+    // Nothing hangs in a vacuum, so no storm ever rises.
+    expect(facts.stormsPerYear).toBeLessThan(1e-9);
+  });
+
   it('gives Venus the long day of a planet that spins backward', () => {
     const { parameters } = findPreset('venus');
     const facts = derivePlanet({ ...parameters, siteAltitudeKilometers: 0 });

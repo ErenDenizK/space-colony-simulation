@@ -224,6 +224,86 @@ const STARLESS_SOURCES: Sources = {
   internalHeat: theoretical('https://arxiv.org/abs/1102.1108'),
 };
 
+const MOON_SHEET = 'https://nssdc.gsfc.nasa.gov/planetary/factsheet/moonfact.html';
+
+/**
+ * The Moon's south pole, on a ridge beside the permanent shadows.
+ *
+ * The Moon turns once in 655.72 hours and circles the Sun with the Earth, so the model
+ * computes a day of 708.7 hours by itself: the real synodic month. The settlement stands as
+ * near the pole as the controls allow, at 88 degrees; Shackleton's rim lies at 89.4.
+ */
+const MOON_PARAMETERS: PlanetParameters = {
+  starMassSolar: 1,
+  systemAgeGigayears: 4.6,
+  orbitAu: 1,
+  eccentricity: 0.0167,
+  // To the ecliptic, which is what counts for the light at the pole, not the 6.68 to its orbit.
+  axialTiltDegrees: 1.54,
+  rotationHours: 655.72,
+  // Locked to the Earth, and not to the Sun, so the Sun still rises and sets here.
+  tidallyLocked: false,
+  massEarth: 0.0123,
+  // The core holds at most 1.5% of the mass, far less than any rocky planet's.
+  ironShare: 0.015,
+  waterShare: 0,
+  internalHeat: 0.012,
+  magneticField: 0,
+  pressureBar: 3e-15,
+  // Argon, helium, and sodium, which this model has no place for. At a femtobar, nothing of it
+  // matters: Mars counts its argon as nitrogen, and the Moon counts all of it as nitrogen.
+  air: { co2: 0, n2: 1, o2: 0, h2: 0, ch4: 0 },
+  // Nothing hangs in a vacuum. What dust there is, people carry in on their suits.
+  hazeOpticalDepth: 0,
+  cloudOpticalDepth: 0,
+  windMetersPerSecond: 0,
+  waterCoverage: 0,
+  // Ice lies in the permanent shadows, a few kilometers away and a hundred kelvin colder.
+  groundIceShare: 0.056,
+  reliefKilometers: 19.8,
+  siteAltitudeKilometers: 0,
+  // The controls stop at 88. The ridges of near-constant light are at 89.4; see docs/model.md.
+  siteAngleDegrees: 88,
+  supplyIntervalYears: 0.5,
+  supplyCargoTonnes: 13,
+  calibration: {
+    starLuminosity: 1,
+    starRadius: 1,
+    // Zeng's relation is meant for whole planets, and the Moon is a fiftieth of one.
+    planetRadius: 0.839,
+    // A ground albedo of 0.17 would be far too bright for the darkest rock in the inner system.
+    albedo: 0.647,
+    greenhouse: 1,
+    // Midwinter at the south pole comes about a month after the closest approach to the Sun.
+    winterTurn: 0.03,
+  },
+};
+
+const MOON_SOURCES: Sources = {
+  starMassSolar: measured(MOON_SHEET),
+  systemAgeGigayears: measured('https://en.wikipedia.org/wiki/Age_of_Earth'),
+  orbitAu: measured(MOON_SHEET),
+  eccentricity: measured(MOON_SHEET),
+  axialTiltDegrees: measured('https://en.wikipedia.org/wiki/Moon'),
+  rotationHours: measured(MOON_SHEET),
+  tidallyLocked: measured(MOON_SHEET),
+  massEarth: measured(MOON_SHEET),
+  ironShare: derived('https://doi.org/10.1002/2013JE004559'),
+  // 21 and 16 mW/m2 at the Apollo 15 and 17 holes, corrected to 18 and 12 for their regions.
+  internalHeat: measured('https://doi.org/10.1029/2018JE005579'),
+  magneticField: measured(MOON_SHEET),
+  pressureBar: measured(MOON_SHEET),
+  air: measured(MOON_SHEET),
+  // 5.6 +- 2.9 percent by mass at the LCROSS impact site in Cabeus. Later work gives 4 to 8.
+  groundIceShare: measured('https://doi.org/10.1126/science.1186986'),
+  // Kaguya's altimeter: 19.81 km from the Dirichlet-Jackson rim to the floor of Antoniadi.
+  reliefKilometers: measured('https://doi.org/10.1126/science.1164146'),
+  // Two cargo landers of 12 to 15 tonnes are planned, from Artemis VII on.
+  supplyCargoTonnes: theoretical(
+    'https://www.nasa.gov/wp-content/uploads/2024/06/acr24-lunar-surface-cargo.pdf',
+  ),
+};
+
 export const PRESETS: readonly Planet[] = [
   {
     id: 'mars',
@@ -231,6 +311,17 @@ export const PRESETS: readonly Planet[] = [
     summary: 'Thin air, dust, and ice, with a supply ship every 26 months.',
     parameters: MARS_PARAMETERS,
     provenance: MARS_SOURCES,
+  },
+  {
+    id: 'moon-south-pole',
+    name: "The Moon's south pole",
+    summary: 'A fortnight of night, ice in shadows that never see the Sun, and dust that cuts.',
+    // With 20 people and one cargo lander, all eight seeds go home within 18 years: water costs
+    // 4.2 kWh a kilogram here and the night runs for 15 days. About seven landers' worth of cargo
+    // and 28 people stand at the edge, where 2 of 8 colonies live through a century.
+    mission: { crew: 28, cargoTonnes: 100 },
+    parameters: MOON_PARAMETERS,
+    provenance: MOON_SOURCES,
   },
   {
     id: 'venus',
