@@ -72,30 +72,37 @@ A person is an object too. Its `lamp` tells where the room's lamp is in its own 
 
 | Object | Width × depth × height in meters |
 |---|---|
-| house | 17.0 × 14.0 × 5.2 |
-| greenhouse | 21.0 × 40.0 × 4.4 |
-| solar-field | 62.0 × 72.0 × 3.0 |
-| reactor | 43.0 × 43.0 × 6.5 |
-| heat-well | 24.0 × 10.0 × 15.6 |
-| wind-turbine | 10.0 × 10.0 × 45.0 |
-| battery-bank | 21.0 × 11.0 × 2.9 |
-| water-plant | 19.0 × 13.0 × 6.6 |
-| oxygen-plant | 15.0 × 12.0 × 5.2 |
-| foundry | 24.0 × 29.0 × 7.6 |
-| workshop | 22.0 × 25.0 × 6.4 |
-| electronics-works | 20.0 × 15.0 × 5.5 |
-| clinic | 19.0 × 20.0 × 5.0 |
-| school | 21.0 × 21.0 × 5.0 |
-| lifting-envelope | 0.0 × 0.0 × 88.0 |
+| house | 23.2 × 12.4 × 5.0 |
+| greenhouse | 18.4 × 38.0 × 4.3 |
+| solar-field | 59.6 × 67.1 × 2.9 |
+| reactor | 42.0 × 42.0 × 6.5 |
+| heat-well | 16.9 × 8.1 × 15.6 |
+| wind-turbine | 27.8 × 8.2 × 43.0 |
+| battery-bank | 19.4 × 9.2 × 2.8 |
+| water-plant | 15.6 × 10.9 × 6.5 |
+| oxygen-plant | 13.2 × 8.9 × 5.0 |
+| foundry | 35.1 × 26.0 × 13.6 |
+| workshop | 29.9 × 25.2 × 8.5 |
+| electronics-works | 18.0 × 13.1 × 5.5 |
+| clinic | 23.2 × 17.0 × 5.2 |
+| school | 33.0 × 33.0 × 9.9 |
+| lifting-envelope | 52.0 × 52.0 × 88.1 |
 | platform | 68.0 × 68.0 × 1.2 |
-| mast | 4.0 × 4.0 × 26.5 |
-| landing-ship | 32.0 × 32.0 × 22.5 |
-| person | 0.5 × 0.4 × 1.8 |
-| boulder | 1.0 × 1.0 × 0.8 |
+| mast | 15.6 × 13.6 × 26.5 |
+| landing-pad | 30.0 × 30.0 × 0.3 |
+| landing-ship | 10.9 × 10.9 × 22.0 |
+| person | 0.5 × 1.0 × 1.8 |
+| walker | 0.8 × 0.6 × 1.9 |
+| rover | 2.6 × 4.1 × 3.1 |
+| boulder | 1.0 × 0.9 × 0.6 |
+
+## Who uses the paths
+
+`traffic.ts` moves two kinds of objects. A `walker` has eight steps of one walk and three colors for the marks on the suit, so its variant number is `step + 8 × color`. A `rover` keeps one shape and drives on the wide tracks. Both face +z, stand on y = 0, and repeat after 1.5 meters of walking. The `landing-pad` always lies there. The `landing-ship` stands on it only for a while after a landing.
 
 ## What an object cannot do yet
 
-- **Move.** There is no time in the interface. Rovers, turning turbines, and walking people need an `update(time)` that depends only on the time, as in the contract of batch 1b.
+- **Move its parts.** People and rovers travel as a whole, and a walk is eight models in turn. Turning turbines or an opening door need an `update(time)` that depends only on the time, as in the contract of batch 1b.
 - **Bring its own material.** Batch 1b's kit gives surfaces a grain and an edge wear that the attributes above cannot carry. Adopting it means one more texture per finish in `src/view/shaders/object.ts`, not a new way of placing things.
 - **Throw light with shadows.** Only the lamp behind the target window does. All other windows light the ground as soft pools.
 
