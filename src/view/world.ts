@@ -84,8 +84,8 @@ function adaptedTo(look: Look, tables: AirTables): Rgb {
   const { color } = look.star;
   const { direct, sky } = lightAtSite(look, tables, look.floatHeight, WHITE_SINE);
   const air: Rgb = [0, 1, 2].map((i) => direct[i]! * 0.7 + sky[i]! + 1e-6) as unknown as Rgb;
-  // Orange smog fills the whole view, and nobody would call it white.
-  const forAir = lerp(0.33, 0.37, smoothstep(0.55, 0.9, look.haze.albedo[2]));
+  // The stronger the tint, the more of it an eye forgets, but orange smog never turns white.
+  const forAir = lerp(0.43, 0.37, smoothstep(0.55, 0.9, look.haze.albedo[2]));
   const lamp = adaptedBy(color, ADAPTATION);
   return adaptedBy(air, forAir).map((g, i) => g * lamp[i]!) as unknown as Rgb;
 }
