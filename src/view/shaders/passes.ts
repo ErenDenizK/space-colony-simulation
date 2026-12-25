@@ -364,7 +364,8 @@ void throughLow(vec3 ray, float t1, float cosine, inout vec3 light, inout vec3 k
   }
   // Over bright land or water, as much light comes from below as from the sky.
   vec3 above = skyAt(0.0, sine);
-  vec3 around = uStarLight * skySide(cosine) * (above * 0.6 + (above + starlightAt(0.0, sine) * max(sine, 0.0)) * 0.16) / PI + uNight;
+  // Mist is as bright as the sky around it, or it would stand before it as a dark strip.
+  vec3 around = uStarLight * skySide(cosine) * (above * (uLow.w > 0.0 ? 0.95 : 0.6) + (above + starlightAt(0.0, sine) * max(sine, 0.0)) * 0.16) / PI + uNight;
   float before = 0.0;
   float gone = 0.0;
   vec3 sum = vec3(0.0);
@@ -374,7 +375,8 @@ void throughLow(vec3 ray, float t1, float cosine, inout vec3 light, inout vec3 k
     float dt = (after - before) * far;
     before = after;
     vec3 p = uEye + ray * t;
-    float height = max(p.y - layAt(p.xz, 0.0), 0.0);
+    // Beyond the known land, the ground or the sea falls away with the curve of the planet.
+    float height = max(p.y - layAt(p.xz, -0.5 * dot(p.xz, p.xz) / uRadius), 0.0);
     if (height > max(uLow.y, uLow.w > 0.0 ? SPRAY_HEIGHT : 0.0) * 6.0) continue;
     // It drifts in sheets that the wind draws out.
     float sheet = texture(uNoise, vec3(dot(p.xz, uWind) + uDrift.x * 2.0, p.y * 6.0, dot(p.xz, vec2(-uWind.y, uWind.x)) * 3.5) / 190.0).g;

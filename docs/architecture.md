@@ -64,6 +64,8 @@ One colony lives by the real calendar and is the same for everybody. `src/core/s
 
 `src/app/shared.ts` holds what the page needs during a visit, and `visit-words.ts` the sentences for somebody who comes back. A town that still grows keeps every house in its place, so `ColonyView.grow` takes in a later state while the eye stays where it is.
 
+`src/app/watching.ts` says what a visitor is looking at: the colony as it is now, one day of it, its years, or something told apart from the town. Only the first of these is today, although a life or an old day can end on the same date. Four things ask it: whether the next step is shown, on which day the picture stands, what the button beside the years says and does, and whether the visit is remembered. A step that is over while the visitor looks at something else waits, and counts as news until the page has shown it.
+
 ## Adding something
 
 What the code knows about one kind of thing stands in one record, and the compiler asks for every field. The tests then ask whether anything comes of it. In every case, these come last:
@@ -259,14 +261,14 @@ A visitor should see how a colony fares before the log says it. `signs.ts` reads
 
 What happened to a town stays visible in it. `marks.ts` reads the finished run and answers for any day what each building bears. All marks of one building are one whole number, and it travels above the tone of its paint in `state.w`: `tone + 4 · marks`. The shader takes it apart again with `toneOf` and `markOf`. So a mark costs no attribute, no texture, and no draw call.
 
-- **Three ways to end.** The record says how each building ended (`StatusChange.ending`). What fell to age or was given up leans and rusts, as before. What people took apart sinks from the top down within 240 days to its floor and walls of about a meter, cut in the shader of objects (`isCarriedOff`). A reactor without fuel stands as it stood and gathers dust. What a platform cuts loose is gone.
+- **Three ways to end.** The record says how each building ended (`StatusChange.ending`). What fell to age or was given up leans, its cloth tears beside straps and frames, and its panes are broken from one point outward (`brokenAt`). What people took apart sinks from the top down within 240 days to its floor and walls of about a meter, cut in the shader of objects (`isCarriedOff`). A reactor without fuel stands as it stood and gathers dust. What a platform cuts loose is gone.
 - **Burned** is a mark of its own. The cloth between the ribs is eaten away, the rooms behind the panes are dark, and soot stands around every opening. `vents.ts` finds the openings from the windows and the door of the object, once for the walls and once for the ground.
 - **Cracked** walls show the crack of a quake until their next repair, and then the dark seam that closed it. The log says which failures had a quake as their cause.
 - **Leaning stones.** Every strong quake tilts the stones of the dead a little further. Nobody straightens them.
 
 ### Traces on the ground
 
-Fires, quakes, and impacts leave something on the ground where they struck. `traces.ts` reads their days and buildings from the log and answers what still lies there on any day: soot in front of each opening, a crack that runs under the building and on up its wall, a crater at the wall of what was hit, with the blocks around it. How long each lasts follows from the footing of the world. Drifts, rain, and snow fill a hollow by its depth and hide a film of soot by the year. Without air nothing does, and all of it stays.
+Fires, quakes, and impacts leave something on the ground where they struck. `traces.ts` reads their days and buildings from the log and answers what still lies there on any day: soot in front of each opening, a crack that runs under the building and on up its wall, a crater at the wall of what was hit, with the blocks around it. How long each lasts follows from the footing of the world. Drifts, rain, and snow fill a hollow by its depth and hide a film of soot by the year. Without air nothing does, and all of it stays ([decision 0032](decisions/0032-what-disasters-leave.md)). Whoever points at soot or a crater gets the answer of the building that was hit.
 
 The traces are drawn into the map of the ground (`ground-map.ts`) by the program that draws drifts, so they cost no texture and no program. The channel for damp ground says below 0 how black it is. A crack on a wall and the one in the ground follow one function, `crackLine`.
 

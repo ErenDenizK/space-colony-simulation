@@ -293,7 +293,7 @@ export class ShownColony {
     this.lastDay = growing && !state.outcome ? Infinity : state.clock.day;
     this.stays = assignWindows(state.people, this.lastDay);
     this.neglect = new NeglectRecord(state);
-    this.marks = new MarkRecord(state);
+    this.marks = new MarkRecord(state, (structure) => versionOf(structure, homes));
     this.signs = new SignRecord(state, this.plan.placements);
     this.errands = new ErrandRecord(state, stones);
     this.walkers = new Walkers(state, facts, world.surface.wind);
@@ -847,6 +847,20 @@ export class ShownColony {
           : { kind: 'structure', structure };
       const size = box(placement, this.isTakenApart(structure) ? FLOOR_HEIGHT : undefined);
       things.push({ ...placeOf(placement), asked, size });
+    }
+    // Soot and craters answer for the building that was hit. A crack runs too crooked for a box.
+    for (const { kind, structure, x, z, heading, halfWidth, halfDepth } of this.traces?.on(day) ??
+      []) {
+      if (kind === 'crack') continue;
+      const ahead = kind === 'soot' ? halfDepth / 2 : 0;
+      things.push({
+        asked: { kind: 'structure', structure },
+        x: x + Math.sin(heading) * ahead,
+        y: this.ground(x, z),
+        z: z + Math.cos(heading) * ahead,
+        heading,
+        size: [2 * halfWidth, 0.2, kind === 'soot' ? halfDepth : 2 * halfDepth],
+      });
     }
     return things;
   }
