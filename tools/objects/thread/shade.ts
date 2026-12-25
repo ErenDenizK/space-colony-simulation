@@ -7,7 +7,7 @@
 
 import { Vector3 } from 'three';
 import type { Lamp } from '../../../objects/src/contract';
-import { FINISH } from '../../../src/view/objects/model.ts';
+import { FINISH, isIndoors } from '../../../src/view/objects/model.ts';
 import { AT, STRIDE, type RawMesh } from './raw.ts';
 import { RayTree } from './rays.ts';
 
@@ -46,6 +46,8 @@ export interface Surroundings {
   grounded: boolean;
   /** Distance from a face at which a ray starts, in meters. */
   clear: number;
+  /** Whether every corner asks for itself, for things that the eye meets from close by. */
+  fine: boolean;
 }
 
 /**
@@ -56,7 +58,7 @@ export function shade(
   mesh: RawMesh,
   tree: RayTree,
   large: (corner: number) => boolean,
-  { grounded, clear }: Surroundings,
+  { grounded, clear, fine }: Surroundings,
 ): number {
   const answers = new Map<string, number>();
   const way = new Vector3();
@@ -72,7 +74,7 @@ export function shade(
     const i = corner * STRIDE;
     p.fromArray(mesh.corners, i + AT.place);
     n.fromArray(mesh.corners, i + AT.facing);
-    const inside = mesh.corners[i + AT.finish] === FINISH.room;
+    const inside = isIndoors(mesh.corners[i + AT.finish]!);
     const keyFor = (meters: number, turns: number): string =>
       [
         ...[p.x, p.y, p.z].map((value) => Math.round(value / meters)),
@@ -82,7 +84,9 @@ export function shade(
       ].join();
     const key = keyFor(SHARED_METERS, 1.6);
     const wide = keyFor(SHARED_BY_SMALL_METERS, 1);
-    const same = answers.get(key) ?? (large(corner) ? undefined : answers.get(wide));
+    const same = fine
+      ? undefined
+      : (answers.get(key) ?? (large(corner) ? undefined : answers.get(wide)));
     if (same !== undefined) {
       mesh.corners[i + AT.open] = mesh.corners[same + AT.open]!;
       if (inside) mesh.corners[i + AT.gloss] = mesh.corners[same + AT.gloss]!;
@@ -117,6 +121,28 @@ export function shade(
     if (inside) mesh.corners[i + AT.gloss] = free / RAYS;
   }
   return asked;
+}
+
+/** Evens out the shade between neighbors, because a few rays give rough answers. */
+export function soften({ corners, indices }: RawMesh, rounds: number): void {
+  const count = corners.length / STRIDE;
+  for (const at of [AT.open, AT.gloss])
+    for (let round = 0; round < rounds; round += 1) {
+      const sum = new Float32Array(count);
+      const number = new Float32Array(count);
+      for (let i = 0; i < indices.length; i += 1) {
+        const from = indices[i]!;
+        const to = indices[i % 3 === 2 ? i - 2 : i + 1]!;
+        sum[from]! += corners[to * STRIDE + at]!;
+        sum[to]! += corners[from * STRIDE + at]!;
+        number[from]! += 1;
+        number[to]! += 1;
+      }
+      for (let i = 0; i < count; i += 1) {
+        const own = i * STRIDE + at;
+        if (number[i]! > 0) corners[own] = (corners[own]! + sum[i]! / number[i]!) / 2;
+      }
+    }
 }
 
 /** Closer than this, a lamp gets no brighter, because it has a size. */

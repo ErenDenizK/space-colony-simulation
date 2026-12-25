@@ -279,7 +279,7 @@ export class Town {
             turn.setFromAxisAngle(upright, p.heading),
             new Vector3(p.scale, p.scale * grown, p.scale),
           ),
-          state: [row, this.worn[row]!, random.uniform(), random.between(0.9, 1.06)],
+          state: [row, this.worn[row]!, random.uniform(), p.dyes ?? random.between(0.9, 1.06)],
           scale: p.scale,
         },
       ];

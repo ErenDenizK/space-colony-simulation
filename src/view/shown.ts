@@ -5,13 +5,13 @@ import { smoothstep } from '../core/math.ts';
 import { DAYS_PER_YEAR, type ColonyState } from '../core/colony/types.ts';
 import type { Planet } from '../core/planet/parameters.ts';
 import type { PlanetFacts } from '../core/planet/physics.ts';
-import { companyOf, lifeAtHome, poseOf } from './household.ts';
+import { companyOf, lifeAtHome, placeFor, poseOf, skinOf } from './household.ts';
 import { fitPattern } from './look.ts';
 import { heapAt, heapGrowth, standOn, stonesOn } from './lookout.ts';
 import { NeglectRecord, packNeglect } from './neglect.ts';
 import { objectModel } from './objects/catalog.ts';
 import { MAX_LAMPS } from './objects/model.ts';
-import { figureOf } from './objects/people.ts';
+import { figureOf, RESIDENTS } from './objects/people.ts';
 import { rotorOf, turned, type Rotor } from './rotors.ts';
 import { footprint, planSettlement, type Placement, type SettlementPlan } from './settlement.ts';
 import { starDirection } from './sky.ts';
@@ -354,18 +354,28 @@ export class ShownColony {
       const { stands } = objectModel(home.kind, home.variant);
       const sin = Math.sin(home.heading);
       const cos = Math.cos(home.heading);
+      const taken: number[] = [];
       for (const [i, id] of [owner.id, ...company].entries()) {
-        const stand = stands[i];
         const person = state.people[id]!;
         const ageYears = (this.day - person.bornDay) / DAYS_PER_YEAR;
-        if (!stand || ageYears < 2) continue;
+        if (ageYears < 2) continue;
         const pose = poseOf(
           person,
-          { first: i === 0, company: company.length > 0, bench: !stands[0]!.seated },
+          {
+            first: i === 0,
+            company: company.length > 0,
+            tasks: stands.map(({ task, low }) => (low ? undefined : task)),
+          },
           life,
           ageYears,
         );
-        const figure = figureOf({ key: id, female: person.female, ageYears }, pose, stand.seated);
+        const skin = skinOf(state.people, id);
+        const looks = { key: id, skin, female: person.female, ageYears };
+        const place = placeFor(RESIDENTS[figureOf(looks, pose).variant]!, stands, taken);
+        const stand = stands[place];
+        if (!stand) continue;
+        taken.push(place);
+        const figure = figureOf(looks, pose, stand.seated);
         const [dx, dy, dz] = stand.at;
         found.push({
           key: `person ${id}`,
@@ -380,6 +390,7 @@ export class ShownColony {
             heading: home.heading + stand.heading,
             scale: figure.scale,
             host: row,
+            dyes: figure.dyes,
           },
         });
       }

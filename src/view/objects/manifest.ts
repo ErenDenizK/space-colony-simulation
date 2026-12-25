@@ -36,6 +36,10 @@ export interface Stand {
   /** Direction they face, as an angle around y. */
   heading: number;
   seated: boolean;
+  /** Work that can only be done here. */
+  task?: 'plant' | 'table';
+  /** For children only: of grown people, one would not see the face, or nothing else. */
+  low?: boolean;
 }
 
 export interface LevelEntry {

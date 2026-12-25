@@ -4,7 +4,7 @@ import { parentPort } from 'node:worker_threads';
 import { FINISH } from '../../../src/view/objects/model.ts';
 import type { LevelEntry, ObjectEntry, Point } from '../../../src/view/objects/manifest.ts';
 import type { Made, Order } from '../made.ts';
-import { bake, LEVEL_ERRORS } from './bake.ts';
+import { bake } from './bake.ts';
 import { packed } from './pack.ts';
 import { AT, STRIDE } from './raw.ts';
 import type { Recipe } from './recipe.ts';
@@ -26,7 +26,7 @@ const FIRST_COARSE = 2;
 export async function make({ id, name }: Order, log?: (text: string) => void): Promise<Made> {
   const recipe = all.find((r) => r.id === id);
   if (!recipe) throw new Error(`Unknown object "${id}"`);
-  const { levels, about } = await bake(recipe, log);
+  const { levels, errors, about } = await bake(recipe, log);
   const low = [Infinity, Infinity, Infinity];
   const high = [-Infinity, -Infinity, -Infinity];
   const { corners } = levels[0]!;
@@ -46,7 +46,7 @@ export async function make({ id, name }: Order, log?: (text: string) => void): P
     const file = near ? `${name}-${i}.bin` : coarse;
     if (near) files.push({ name: file, bytes: parts[i]! });
     entries.push({
-      error: LEVEL_ERRORS[i]!,
+      error: errors[i]!,
       corners: level.corners.length / STRIDE,
       triangles: level.indices.length / 3,
       file,

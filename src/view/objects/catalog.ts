@@ -4,7 +4,7 @@ import type { StructureKind } from '../../core/colony/types.ts';
 import { spoilHeap } from '../lookout.ts';
 import { designedModel } from './library.ts';
 import type { ObjectModel } from './model.ts';
-import { PERSON_VARIANTS, person } from './people.ts';
+import { RESIDENTS } from './people.ts';
 import { modelOf, type StandIn } from './stand-in.ts';
 import * as standIns from './stand-ins.ts';
 
@@ -52,7 +52,7 @@ const [LONG, SHORT, REEFED] = ['solar-field-0', 'solar-field-1', 'solar-field-2'
 export const STEPS = 8;
 
 export const CATALOG: Record<ObjectKind, CatalogEntry> = {
-  house: designed('house-0', 'house-1', 'house-2', 'house-3'),
+  house: designed('house-0', 'house-1', 'house-2', 'house-3', 'house-4', 'house-5'),
   greenhouse: designed('greenhouse-0', 'greenhouse-1'),
   // One row in seven is half rolled up.
   'solar-field': designed(LONG, SHORT, LONG, REEFED, LONG, SHORT, LONG),
@@ -82,7 +82,10 @@ export const CATALOG: Record<ObjectKind, CatalogEntry> = {
   mast: designed('antenna'),
   'landing-pad': plain(standIns.landingPad),
   'landing-ship': designed('ship'),
-  person: plain(person, PERSON_VARIANTS),
+  person: {
+    variants: RESIDENTS.length,
+    create: (variant) => ({ ...designedModel(`resident-${variant}`), hosted: true }),
+  },
   walker: designed(...Array.from({ length: STEPS }, (_, step) => `walker-${step}`)),
   rover: designed('rover'),
   boulder: plain(standIns.boulder, standIns.BOULDER_VARIANTS),

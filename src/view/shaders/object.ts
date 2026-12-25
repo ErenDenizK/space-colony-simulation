@@ -3,6 +3,8 @@
 import { DUG_EDGE } from '../lookout.ts';
 import { WRECK_STEPS } from '../neglect.ts';
 import { BAR_MOST, SOILED_MOST, SPILL_MOST } from '../objects/corners.ts';
+import { FINISH } from '../objects/model.ts';
+import { DYE_STEP, DYES } from '../objects/people.ts';
 import { AIR, LAY, LIGHT } from './air.ts';
 import { NEAR_AIR, RAY } from './passes.ts';
 import { GROUND } from './terrain.ts';
@@ -61,6 +63,20 @@ const BARS = /* glsl */ `
 #define FAR 2
 `;
 
+/** People bring their own colors: skin, hair, top, and trousers, in one packed number. */
+const DYE = /* glsl */ `
+const vec3 DYES[${DYES.length * DYE_STEP}] = vec3[](${DYES.flatMap((list) =>
+  Array.from(
+    { length: DYE_STEP },
+    (_, i) => `vec3(${list[i % list.length]!.map((v) => v.toFixed(4)).join()})`,
+  ),
+).join()});
+vec3 dyeOf(int part, float packed) {
+  int choice = (int(packed + 0.5) >> (part * ${Math.log2(DYE_STEP)})) & ${DYE_STEP - 1};
+  return DYES[part * ${DYE_STEP} + choice];
+}
+`;
+
 export const OBJECT_VERTEX = /* glsl */ `
 ${BARS}
 precision highp float;
@@ -74,7 +90,7 @@ in vec4 normal; // direction, share of the light around that arrives
 in vec4 paint; // square roots of the color, finish
 in vec4 trait; // gloss, room, height up to which soil clings, square root of the radius of a bar
 in mat4 instanceMatrix;
-in vec4 state; // row of the light table, packed neglect, dust, tone
+in vec4 state; // row of the light table, packed neglect, dust, tone or the colors of a person
 out vec3 vPosition;
 out vec3 vNormal;
 out vec3 vLocal;
@@ -93,6 +109,9 @@ uniform float uPixelsPerRadian;
 uniform vec3 uLens;
 ${WEAR}
 ${LAY}
+#ifdef HOSTED
+${DYE}
+#endif
 void main() {
   vec2 wear = wearOf(state.y);
   vec3 at = position;
@@ -147,6 +166,12 @@ void main() {
   vLocal = position;
   vPlace = instanceMatrix;
   vColor = paint.rgb * paint.rgb;
+#ifdef HOSTED
+  if (finish >= ${FINISH.skin}) {
+    vColor *= dyeOf(finish - ${FINISH.skin}, state.w);
+    finish = ${FINISH.room};
+  }
+#endif
   vKind = vec3(float(finish), room, finish == 3 || finish == 4 || finish == 6 ? roomLevel(int(room + 0.5), int(state.x + 0.5)) : 0.0);
   float spill = finish == 0 || finish == 1 ? trait.y * trait.y * ${SPILL_MOST}.0 : 0.0;
   vTrait = vec4(trait.x, trait.z * ${SOILED_MOST}, max(normal.w, 0.0),

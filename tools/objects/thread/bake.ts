@@ -9,10 +9,11 @@ import { drawBars, takeBars } from './bars.ts';
 import { compacted, joined, ready, simplified, survivors, welded } from './levels.ts';
 import { readObject, STRIDE, type RawMesh } from './raw.ts';
 import { pointOf, type Description, type Recipe } from './recipe.ts';
-import { shade, spill, treeOf } from './shade.ts';
+import { shade, soften, spill, treeOf } from './shade.ts';
 
 /** Greatest distance from the designed surface at each level, in meters. */
-export const LEVEL_ERRORS = [0.004, 0.014, 0.05, 0.17, 0.5, 1.5];
+const LEVEL_ERRORS = [0.004, 0.014, 0.05, 0.17, 0.5, 1.5];
+const FINE_ERROR = 0.0012;
 const BAR_SIDES = [8, 6, 4, 3, 3, 3];
 
 const UP = new Vector3(0, 1, 0);
@@ -57,7 +58,8 @@ function sizeOf({ corners }: RawMesh): number {
 
 export async function bake(recipe: Recipe, log = (text: string): void => void text) {
   await ready;
-  const { definition, seed, footing } = recipe;
+  const { definition, seed, footing, fine = false } = recipe;
+  const errors = LEVEL_ERRORS.map((error, i) => (fine && i === 0 ? FINE_ERROR : error));
   const ground = new MeshStandardMaterial();
   const kit = new SurfaceKit({ worldDust: { value: new Color() }, worldDustiness: { value: 1 } }, ground);
   const values = Object.fromEntries(
@@ -76,6 +78,7 @@ export async function bake(recipe: Recipe, log = (text: string): void => void te
   const raw = readObject(built.root as Object3D, {
     ground,
     rooms: about.rooms ?? {},
+    dyed: about.dyed,
     lamps: about.shining ?? {},
     skip: about.skip,
   });
@@ -85,15 +88,18 @@ export async function bake(recipe: Recipe, log = (text: string): void => void te
   const whole = welded(rest);
   mark(`weld ${whole.corners.length / STRIDE} corners, ${whole.indices.length / 3}`);
   // What hides the light may be plain. The rays then have to start clear of the difference.
-  const rough = Math.min(0.02, Math.max(0.005, sizeOf(whole) * 0.0012));
+  const rough = fine ? 0.002 : Math.min(0.02, Math.max(0.005, sizeOf(whole) * 0.0012));
   const hiding = simplified(whole, rough);
-  const finest = simplified(whole, LEVEL_ERRORS[0]!);
+  // Seen from close by, soft shade on a plain face needs corners too, so it is worked out first.
+  const finest = fine ? whole : simplified(whole, errors[0]!);
   mark(`simplify ${finest.corners.length / STRIDE} corners, ${finest.indices.length / 3}; hiding ${hiding.indices.length / 3}`);
   const tree = treeOf(hiding);
   const asked = shade(finest, tree, survivors(finest, simplified(finest, 0.012)), {
     grounded: footing !== 'deck',
     clear: rough * 1.8 + 0.004,
+    fine,
   });
+  if (fine) soften(finest, 4);
   const { lamps = [] } = about.outside ?? {};
   spill(
     finest,
@@ -101,12 +107,12 @@ export async function bake(recipe: Recipe, log = (text: string): void => void te
     lamps.map((i) => turnedLamp(built.lamps![i]!, recipe.turns ?? 0)),
   );
   mark(`shade ${asked}`);
-  const levels: RawMesh[] = LEVEL_ERRORS.map((error, i) => {
-    const mesh = i === 0 ? finest : simplified(finest, error);
+  const levels: RawMesh[] = errors.map((error, i) => {
+    const mesh = i === 0 && !fine ? finest : simplified(finest, error);
     const shown = bars.filter(({ radius }) => radius > error / 20);
     const level = compacted(joined([mesh, drawBars(shown, BAR_SIDES[i]!, error * 0.5)]));
     mark(`level ${error}: ${level.corners.length / STRIDE} corners, ${level.indices.length / 3} triangles, ${shown.length} bars`);
     return level;
   });
-  return { levels, about, bars };
+  return { levels, errors, about, bars };
 }

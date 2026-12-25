@@ -33,6 +33,8 @@ export interface Placement {
   from?: number;
   /** Row of the house whose lamps light it, for people indoors. */
   host?: number;
+  /** Colors of a person indoors, as `figureOf` packs them. */
+  dyes?: number;
 }
 
 export interface SettlementPlan {
