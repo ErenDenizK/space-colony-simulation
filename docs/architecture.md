@@ -86,6 +86,8 @@ Shadow maps are fixed to the settlement and not to the camera, so shadows do not
 
 No wave is drawn that is smaller than a pixel. Its slope widens the reflections instead: of the star, of the sky, and of up to 24 lamps on the shore. Whitecaps, too small to see from above, become a share of white.
 
+Near the shore, one train of numbered waves takes over. `shore.ts` works out on the map around the town when each of them arrives, and how it rises, breaks, and climbs the beach. The block `SURF` in `shaders/sea.ts` holds the same formulas, and `shore.test.ts` runs both. `shore-mesh.ts` makes the triangles of the ground smaller in the surf, `spray.ts` and `shaders/spray.ts` draw the drops above it, `shore-stones.ts` picks the stones that foam, and `shaders/ice.ts` draws a frozen shore.
+
 The ground has two materials, and only planets with a sea get the one that can draw it. See [decision 0014](decisions/0014-the-sea.md).
 
 ### One frame

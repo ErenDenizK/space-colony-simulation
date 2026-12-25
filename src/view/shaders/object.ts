@@ -225,6 +225,10 @@ uniform sampler2D uDepth;
 uniform vec3 uForward;
 #endif
 ${LAMPS}
+uniform vec4 uTrain; // the sea as in \`SURF\`, all 0 without one
+uniform vec4 uRun;
+uniform vec4 uSpray;
+uniform vec4 uIce;
 uniform vec3 uSoil; // share of the second soil at the settlement, and its slope per meter
 in vec3 vPosition;
 in vec3 vNormal;
@@ -425,6 +429,18 @@ vec3 shaded() {
         color = mix(color, uFrostColor, white);
         gloss *= 1.0 - white;
       }
+    }
+  }
+
+  // Up to where waves reach, stone and wood are dark and shine. Without a sea, the radius is 0.
+  if (uSpray.w > 0.0) {
+    float stands = length(vPosition - uCenter) - uSpray.w;
+    if (stands < 4.0) {
+      float reaches = uRun.x + 1.1 * uRun.y + 0.25 * uTrain.y + 0.05;
+      float splashed = texture(uNoise, vPosition / 2.3).g - 0.5;
+      float wet = 0.9 * smoothstep(1.25, 0.8, stands / reaches + 0.5 * splashed) * (1.0 - uIce.x);
+      color *= 1.0 - 0.52 * wet;
+      gloss = max(gloss, 0.5 * wet);
     }
   }
 

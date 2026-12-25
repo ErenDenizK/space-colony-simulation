@@ -229,6 +229,18 @@ describe('the waves that arrive', () => {
     expect(storm[0]! + 1.25 * storm[1]!).toBeLessThan(1.8);
   });
 
+  it('never lift ground that no wave reaches', () => {
+    for (const [storm, seconds] of [
+      [0, 20],
+      [4, 333],
+    ] as const) {
+      const surf = surfIn(waterOver(STRAIGHT, storm, seconds));
+      for (let x = 40; x < 230; x += 7)
+        for (let z = -200; z < 200; z += 31)
+          expect(surfLift(surf, coastAt(STRAIGHT, x, z)!, x, z)).toBe(0);
+    }
+  });
+
   it('do not move a sea under ice, and leave a sea without wind still', () => {
     const frozen = new Water(CAUSES, STRAIGHT, 40_000, 1, { ratio: 0.01, least: 2 });
     frozen.setTime(33);
