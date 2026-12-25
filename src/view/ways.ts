@@ -149,7 +149,93 @@ export function planWays(placements: readonly Placement[], paths: readonly WornP
       if (cell >= 0 && total[cell]! < Infinity) link(home, row, 0.3, from);
     }
   }
-  return ways;
+  return join(ways);
+}
+
+/** Two ways this close to each other, in meters, are one: whoever comes later takes the older one. */
+const JOINS = 2.4;
+/** Distance between two corners of a joined way, in meters. */
+const PIECE = 3;
+
+/**
+ * Lets ways that run side by side share their corners. Feet widen a way before they wear a second
+ * one next to it. The ways to the square come first and stay where they are, because the people
+ * whom the page shows walk on them.
+ */
+function join(ways: readonly Way[]): Way[] {
+  interface Corner {
+    x: number;
+    z: number;
+    fixed: boolean;
+    next: Map<Corner, number>;
+  }
+  const cells = new Map<string, Corner[]>();
+  const cornerAt = (x: number, z: number, fixed: boolean): Corner => {
+    const [i, k] = [Math.floor(x / JOINS), Math.floor(z / JOINS)];
+    let nearest: Corner | null = null;
+    let least = fixed ? 0.6 : JOINS;
+    for (let di = -1; di <= 1; di += 1)
+      for (let dk = -1; dk <= 1; dk += 1)
+        for (const corner of cells.get(`${i + di},${k + dk}`) ?? []) {
+          const away = Math.hypot(corner.x - x, corner.z - z);
+          if (away < least) [nearest, least] = [corner, away];
+        }
+    if (nearest) return nearest;
+    const corner = { x, z, fixed, next: new Map<Corner, number>() };
+    const key = `${i},${k}`;
+    cells.set(key, [...(cells.get(key) ?? []), corner]);
+    return corner;
+  };
+  const lines = ways.map(({ ends, points, used }) => {
+    const toSquare = ends.length === 1;
+    const line: Corner[] = [];
+    resample(points, PIECE).forEach(([x, z], i, all) => {
+      const isEnd = i === 0 || i === all.length - 1;
+      const corner = cornerAt(x, z, toSquare || isEnd);
+      const before = line.at(-1);
+      if (corner === before) return;
+      if (before) {
+        before.next.set(corner, (before.next.get(corner) ?? 0) + used);
+        corner.next.set(before, (corner.next.get(before) ?? 0) + used);
+      }
+      line.push(corner);
+    });
+    return line;
+  });
+  // Where a way leaves another one, it bends. The more people go straight on, the less they do.
+  const loose = [...cells.values()].flat().filter(({ fixed, next }) => !fixed && next.size > 0);
+  for (let round = 0; round < 6; round += 1) {
+    const moved = loose.map(({ x, z, next }) => {
+      let [sumX, sumZ, sum] = [0, 0, 0];
+      for (const [other, load] of next) {
+        sumX += other.x * load;
+        sumZ += other.z * load;
+        sum += load;
+      }
+      return [0.5 * x + (0.5 * sumX) / sum, 0.5 * z + (0.5 * sumZ) / sum] as const;
+    });
+    loose.forEach((corner, i) => ([corner.x, corner.z] = moved[i]!));
+  }
+  return ways.map((way, i) => ({ ...way, points: lines[i]!.map(({ x, z }) => [x, z] as const) }));
+}
+
+/** The same line with corners at nearly equal distances. */
+function resample(line: Way['points'], step: number): [number, number][] {
+  const out: [number, number][] = [[...line[0]!]];
+  let left = step;
+  for (let i = 0; i + 1 < line.length; i += 1) {
+    const [[x, z], [toX, toZ]] = [line[i]!, line[i + 1]!];
+    const length = Math.hypot(toX - x, toZ - z);
+    let at = left;
+    for (; at < length; at += step)
+      out.push([x + ((toX - x) * at) / length, z + ((toZ - z) * at) / length]);
+    left = at - length;
+  }
+  const [endX, endZ] = line.at(-1)!;
+  const last = out.at(-1)!;
+  if (out.length > 1 && Math.hypot(endX - last[0], endZ - last[1]) < 0.5 * step) out.pop();
+  out.push([endX, endZ]);
+  return out;
 }
 
 /** Finds the easiest way from everywhere to the nearest of some cells. */
@@ -221,8 +307,8 @@ export function stretchesOf(ways: readonly Way[], grown: (row: number) => number
     if (share < 0.2) continue;
     for (let i = 0; i + 1 < points.length; i += 1) {
       const [from, to] = [points[i]!, points[i + 1]!];
-      // Ways that share a piece run less than a step apart there.
-      const key = [...from, ...to].map((value) => Math.round(value / 1.5)).join();
+      // Ways that have been joined share their corners exactly, in either direction.
+      const key = [from.join(), to.join()].sort().join();
       const known = pieces.get(key);
       if (known) {
         known.load += used;
