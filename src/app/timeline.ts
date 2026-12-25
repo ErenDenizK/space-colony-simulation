@@ -10,6 +10,13 @@ const YEARS_AFTER = 25;
 /** Distance to a mark, as a share of the line, within which the pointer means the mark. */
 const NEAR = 0.012;
 
+/** Everyone who lives in the colony on a day, to the very person. */
+export function populationOn(state: ColonyState, day: number): number {
+  return state.people.filter(
+    ({ arrivedDay, end }) => arrivedDay <= day && (end === null || end.day > day),
+  ).length;
+}
+
 /** Day on which nobody was left, or null while people live there. */
 export function endOf(state: ColonyState): number | null {
   return state.outcome && state.outcome.kind !== 'alive' ? state.outcome.day : null;
@@ -94,14 +101,15 @@ export class Timeline {
     this.seen = 0;
     this.lastDay = Math.max(1, years * DAYS_PER_YEAR, lastDayOf(state));
     const end = endOf(state);
-    const most = Math.max(1, ...state.history.map((sample) => sample.population));
+    const landed = populationOn(state, 0);
+    const most = Math.max(1, landed, ...state.history.map((sample) => sample.population));
     const x = (day: number): number => (Math.min(day, this.lastDay) / this.lastDay) * WIDTH;
     const y = (population: number): number => HEIGHT - 2 - (population / most) * (HEIGHT - 8);
     const points = state.history
       .filter((sample) => sample.day <= (end ?? this.lastDay + 100))
       .map((sample) => `${x(sample.day).toFixed(1)} ${y(sample.population).toFixed(1)}`);
     if (end !== null) points.push(`${x(end).toFixed(1)} ${y(0).toFixed(1)}`, `${WIDTH} ${y(0)}`);
-    const start = `0 ${y(state.history[0]?.population ?? 0).toFixed(1)}`;
+    const start = `0 ${y(landed).toFixed(1)}`;
     const line = `M${[start, ...points].join('L')}`;
     const area = `${line}L${WIDTH} ${HEIGHT}L0 ${HEIGHT}Z`;
     this.turns = state.log.filter((event) => event.weight >= 3 && event.day > 0);
@@ -166,9 +174,7 @@ export class Timeline {
   private nameDay(): void {
     const { state, day } = this;
     if (!state) return;
-    const sample = state.history.findLast((s) => s.day <= day) ?? state.history[0];
-    const over = day >= (endOf(state) ?? Infinity);
-    const people = over ? 0 : (sample?.population ?? 0);
+    const people = populationOn(state, day);
     this.year.textContent = `Year ${Math.floor(day / DAYS_PER_YEAR)}`;
     this.people.textContent =
       people === 0 ? 'Nobody left' : `${people.toLocaleString('en-US')} people`;

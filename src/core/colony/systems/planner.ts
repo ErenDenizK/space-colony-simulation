@@ -407,7 +407,6 @@ export const plannerSystem: ColonySystem = {
         state.projects.push({
           id: state.counters.project,
           kind: need.kind,
-          startedDay: state.clock.day,
           laborDone: 0,
           decision,
         });

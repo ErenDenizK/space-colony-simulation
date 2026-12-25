@@ -9,7 +9,7 @@ The brief first asked for a few worlds, each with its own art direction. Batch 1
 
 ## Decision
 
-A planet is 24 numbers and an air mix. `derivePlanet` computes everything else, and `createLook` is the only place where physics becomes color, haze, and landforms. Presets, imagined planets, and edited ones take the same path. No code asks for a planet's name.
+A planet is 22 numbers, one switch, and an air mix. `derivePlanet` computes everything else, and `createLook` is the only place where physics becomes color, haze, and landforms. Presets, imagined planets, and edited ones take the same path. No code asks for a planet's name.
 
 Differences that a visitor should see have to follow from a parameter. Homes, for example, stand in rows where the wind pushes hard, around yards where the cold is deep, and wall to wall where no air stops the rays.
 

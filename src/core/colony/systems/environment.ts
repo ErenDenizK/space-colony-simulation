@@ -157,9 +157,11 @@ export function describeRate(perYear: number): string {
   return `once in ${Math.max(2, Math.round(1 / Math.max(perYear, 1e-3)))} years`;
 }
 
+/** Whether an intervention falls into this step. Those of the landing day belong to the first. */
 export function isDue(context: ColonyContext, day: number): boolean {
   const now = context.state.clock.day;
-  return day > now - STEP_DAYS && day <= now;
+  const due = Math.max(day, 1);
+  return due > now - STEP_DAYS && due <= now;
 }
 
 function runFlares(context: ColonyContext): void {

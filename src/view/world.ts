@@ -20,7 +20,6 @@ import {
 const PAD = { inner: 330, outer: 820 };
 
 export interface WorldData {
-  planetId: string;
   look: Look;
   air: AirTables;
   frame: SiteFrame;
@@ -39,7 +38,6 @@ export function buildWorld(planet: Planet, segments: number): WorldData {
   const up = findSite(terrain, siteAngleDegrees, tidallyLocked);
   const frame = prepareSite(terrain, up);
   return {
-    planetId: planet.id,
     look,
     air: buildAirTables(look),
     frame,

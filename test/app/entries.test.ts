@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { addEvent, describeEntry, monthOf, type Entry } from '../../src/app/entries.ts';
-import { paceAt } from '../../src/app/timeline.ts';
+import { paceAt, populationOn } from '../../src/app/timeline.ts';
 import {
   addStructure,
   living,
@@ -20,6 +20,16 @@ const WHY = [{ fact: 'A test.' }];
 function landed() {
   return foundColony(createExperiment(findPreset('mars'), 1));
 }
+
+describe('the number of people', () => {
+  it('counts everyone from the landing to the last day', () => {
+    const { state } = landed();
+    expect(populationOn(state, 0)).toBe(24);
+    state.people[0]!.end = { day: 50, kind: 'died', cause: 'illness', event: 0 };
+    expect(populationOn(state, 49)).toBe(24);
+    expect(populationOn(state, 50)).toBe(23);
+  });
+});
 
 describe('the log', () => {
   it('counts deaths of the same kind within a year as one line', () => {

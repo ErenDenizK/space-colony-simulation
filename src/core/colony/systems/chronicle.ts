@@ -33,6 +33,25 @@ function takeSample(context: ColonyContext): void {
   });
 }
 
+/** How people speak of the water in their ground: as ice, or as damp earth. */
+function groundWords(context: ColonyContext): Record<'poor' | 'rich' | 'thin' | 'empty', string> {
+  const { water, site } = context.facts;
+  if (water === 'ground-ice' && site.temperatureKelvin < 273) {
+    return {
+      poor: 'The ice here is dirtier and deeper than the probes had shown.',
+      rich: 'The ice here is purer than anyone had hoped.',
+      thin: 'The ice near the settlement is getting thin. Water costs more work every year.',
+      empty: 'The old ice field is empty. Miners open a new one, farther out.',
+    };
+  }
+  return {
+    poor: 'The ground here holds less water than the probes had shown.',
+    rich: 'The ground here holds more water than anyone had hoped.',
+    thin: 'The ground near the settlement is running dry. Water costs more work every year.',
+    empty: 'The old diggings are dry. Miners open new ones, farther out.',
+  };
+}
+
 /** After the first months, the miners know whether the probes told the truth. */
 function judgeGround(context: ColonyContext): void {
   const { state } = context;
@@ -42,10 +61,7 @@ function judgeGround(context: ColonyContext): void {
   record(state, {
     kind: 'deposit',
     weight: 1,
-    text:
-      waterLuck > 1
-        ? 'The ice here is dirtier and deeper than the probes had shown.'
-        : 'The ice here is purer than anyone had hoped.',
+    text: waterLuck > 1 ? groundWords(context).poor : groundWords(context).rich,
     causes: [{ fact: 'A few drill holes from robots are not the whole ground.' }],
   });
 }
@@ -68,7 +84,7 @@ function watchDeposit(context: ColonyContext): void {
     record(state, {
       kind: 'deposit',
       weight: 1,
-      text: 'The ice near the settlement is getting thin. Water costs more work every year.',
+      text: groundWords(context).thin,
       causes: [
         { fact: `${Math.round(state.site.waterTaken / 1000)} tonnes have been taken so far.` },
       ],
@@ -79,7 +95,7 @@ function watchDeposit(context: ColonyContext): void {
     record(state, {
       kind: 'deposit',
       weight: 1,
-      text: 'The old ice field is empty. Miners open a new one, farther out.',
+      text: groundWords(context).empty,
       causes: [
         { fact: `${Math.round(state.site.waterTaken / 1000)} tonnes have been taken so far.` },
       ],

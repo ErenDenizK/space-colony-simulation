@@ -18,11 +18,11 @@ npm ci
 npm run dev
 ```
 
-Open the address that it prints. `?planet=starless&seed=7` opens a certain planet and settles it with a certain luck; `r42` is the imagined planet number 42. Whatever you change is kept in the address, so a link brings back the whole experiment. `&quality=low`, `medium`, or `high` sets how much the picture costs.
+Open the address that it prints. `?planet=starless&seed=7` opens a certain planet with a certain luck, and `&settle` lands the colony at once; `r42` is the imagined planet number 42. Whatever you change is kept in the address, so a link brings back the whole experiment. `&quality=low`, `medium`, or `high` sets how much the picture costs.
 
 ## What it does
 
-- **Any planet.** 24 numbers and an air mix describe Mars, Venus at cloud height, TRAPPIST-1e, a planet without a star, or an imagined one. All of them take the same path through the code.
+- **Any planet.** 22 numbers, one switch, and an air mix describe Mars, Venus at cloud height, TRAPPIST-1e, a planet without a star, or an imagined one. All of them take the same path through the code.
 - **A colony that can be explained.** People have names, trades, and lives. Every event names its causes, and the report follows them back from the end.
 - **The same result every time.** One planet, one set of settings, and one seed give one history.
 - **A picture that follows from physics.** Haze, light, landforms, and the way homes stand come from the planet's numbers.

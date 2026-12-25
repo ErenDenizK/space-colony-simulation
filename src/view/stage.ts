@@ -258,6 +258,8 @@ interface ObjectBatch {
   bars: InstancedMesh | null;
   state: InstancedBufferAttribute;
   capacity: number;
+  /** Materials that belong to this batch alone. */
+  own: RawShaderMaterial[];
 }
 
 function setCount(batch: ObjectBatch, count: number): void {
@@ -271,6 +273,7 @@ export class Stage {
   private readonly scene = new Scene();
   private readonly shadowScene = new Scene();
   private readonly shared: Record<string, IUniform>;
+  private readonly materials: ReturnType<Stage['createMaterials']>;
   private terrain: Mesh | null = null;
   private terrainDepth: Mesh | null = null;
   private readonly batches = new Map<ObjectModel, ObjectBatch>();
@@ -329,6 +332,12 @@ export class Stage {
     this.renderer.autoClear = false;
     this.renderer.setClearColor(0x000000, 0);
     this.renderer.info.autoReset = false;
+    // The graphics card may drop everything. three.js uploads it again, but not what was drawn once.
+    canvas.addEventListener('webglcontextrestored', () => {
+      this.shadowsStale = true;
+      this.poolsStale = true;
+      this.lampStale = true;
+    });
 
     const noise = new Data3DTexture(buildNoiseBlock(64), 64, 64, 64);
     noise.format = RGBAFormat;
@@ -420,6 +429,7 @@ export class Stage {
       uPixelRatio: value(1),
       uExposure: value(1),
     };
+    this.materials = this.createMaterials();
 
     // Shaders read every map, so each one has to exist before the first frame.
     for (const target of [...this.shadowTargets, this.lampTarget]) {
@@ -624,24 +634,8 @@ export class Stage {
     geometry.setAttribute('ground', new BufferAttribute(mesh.ground, 4, true));
     geometry.setAttribute('sea', new BufferAttribute(mesh.sea, 1));
     geometry.setIndex(new BufferAttribute(mesh.indices, 1));
-    this.terrain = new Mesh(
-      geometry,
-      new RawShaderMaterial({
-        glslVersion: GLSL3,
-        vertexShader: TERRAIN_VERTEX,
-        fragmentShader: TERRAIN_FRAGMENT,
-        uniforms: this.shared,
-      }),
-    );
-    this.terrainDepth = new Mesh(
-      geometry,
-      new RawShaderMaterial({
-        glslVersion: GLSL3,
-        vertexShader: TERRAIN_DEPTH_VERTEX,
-        fragmentShader: DEPTH_FRAGMENT,
-        side: DoubleSide,
-      }),
-    );
+    this.terrain = new Mesh(geometry, this.materials.terrain);
+    this.terrainDepth = new Mesh(geometry, this.materials.terrainDepth);
     for (const mesh_ of [this.terrain, this.terrainDepth]) {
       mesh_.frustumCulled = false;
       mesh_.matrixAutoUpdate = false;
@@ -710,6 +704,7 @@ export class Stage {
         mesh?.removeFromParent();
         mesh?.dispose();
       }
+      for (const material of old.own) material.dispose();
     }
     const capacity = Math.max(8, 2 ** Math.ceil(Math.log2(count)));
     // Copies share the corner data of the model. Only what differs per copy is their own.
@@ -721,14 +716,14 @@ export class Stage {
     geometry.setAttribute('state', state);
     for (const { start, count: corners, materialIndex } of model.geometry.groups)
       geometry.addGroup(start, corners, materialIndex);
-    const solid = this.objectMaterial(model);
-    const near = this.objectMaterial(model, 'NEAR');
-    const mesh = new InstancedMesh(geometry, [solid, near], capacity);
-    const depth = new InstancedMesh(geometry, this.depthMaterial(), capacity);
+    const own = [this.objectMaterial(model), this.objectMaterial(model, 'NEAR')];
+    const mesh = new InstancedMesh(geometry, own.slice(), capacity);
+    const depth = new InstancedMesh(geometry, this.materials.objectDepth, capacity);
     let bars: InstancedMesh | null = null;
     if (geometry.groups.length > 1) {
-      const hidden = new RawShaderMaterial({ visible: false });
-      bars = new InstancedMesh(geometry, [hidden, this.objectMaterial(model, 'FAR')], capacity);
+      const far = this.objectMaterial(model, 'FAR');
+      own.push(far);
+      bars = new InstancedMesh(geometry, [this.materials.hidden, far], capacity);
       bars.instanceMatrix = mesh.instanceMatrix;
       this.barScene.add(bars);
     }
@@ -739,7 +734,7 @@ export class Stage {
     }
     this.objects.add(mesh);
     this.objectDepths.add(depth);
-    const batch = { mesh, depth, bars, state, capacity };
+    const batch = { mesh, depth, bars, state, capacity, own };
     this.batches.set(model, batch);
     return batch;
   }
@@ -821,15 +816,58 @@ export class Stage {
     });
   }
 
-  private sharedDepthMaterial: RawShaderMaterial | null = null;
-  private depthMaterial(): RawShaderMaterial {
-    this.sharedDepthMaterial ??= new RawShaderMaterial({
-      glslVersion: GLSL3,
-      vertexShader: OBJECT_DEPTH_VERTEX,
-      fragmentShader: DEPTH_FRAGMENT,
-      side: DoubleSide,
-    });
-    return this.sharedDepthMaterial;
+  /** Made once. three.js never forgets a material that is dropped without being disposed. */
+  private createMaterials() {
+    const glslVersion = GLSL3;
+    return {
+      terrain: new RawShaderMaterial({
+        glslVersion,
+        vertexShader: TERRAIN_VERTEX,
+        fragmentShader: TERRAIN_FRAGMENT,
+        uniforms: this.shared,
+      }),
+      terrainDepth: new RawShaderMaterial({
+        glslVersion,
+        vertexShader: TERRAIN_DEPTH_VERTEX,
+        fragmentShader: DEPTH_FRAGMENT,
+        side: DoubleSide,
+      }),
+      objectDepth: new RawShaderMaterial({
+        glslVersion,
+        vertexShader: OBJECT_DEPTH_VERTEX,
+        fragmentShader: DEPTH_FRAGMENT,
+        side: DoubleSide,
+      }),
+      sparks: new RawShaderMaterial({
+        glslVersion,
+        vertexShader: SPARK_VERTEX,
+        fragmentShader: SPARK_FRAGMENT,
+        uniforms: this.shared,
+        transparent: true,
+        depthWrite: false,
+        blending: CustomBlending,
+        blendSrc: OneFactor,
+        blendDst: OneFactor,
+        blendSrcAlpha: ZeroFactor,
+        blendDstAlpha: OneFactor,
+      }),
+      pools: new RawShaderMaterial({
+        glslVersion,
+        vertexShader: POOL_VERTEX,
+        fragmentShader: POOL_FRAGMENT,
+        uniforms: { uPoolArea: this.shared.uPoolArea! },
+        depthTest: false,
+        depthWrite: false,
+        transparent: true,
+        blending: CustomBlending,
+        blendSrc: OneFactor,
+        blendDst: OneFactor,
+        blendSrcAlpha: OneFactor,
+        blendDstAlpha: OneFactor,
+        side: DoubleSide,
+      }),
+      hidden: new RawShaderMaterial({ visible: false }),
+    };
   }
 
   /** Sets the brightness of every window, and which one the eye travels to. */
@@ -933,22 +971,7 @@ export class Stage {
     geometry.setAttribute('position', new BufferAttribute(new Float32Array(positions), 3));
     geometry.setAttribute('facing', new BufferAttribute(new Float32Array(facings), 4));
     geometry.setAttribute('tint', new BufferAttribute(new Float32Array(tints), 3));
-    this.sparks = new Points(
-      geometry,
-      new RawShaderMaterial({
-        glslVersion: GLSL3,
-        vertexShader: SPARK_VERTEX,
-        fragmentShader: SPARK_FRAGMENT,
-        uniforms: this.shared,
-        transparent: true,
-        depthWrite: false,
-        blending: CustomBlending,
-        blendSrc: OneFactor,
-        blendDst: OneFactor,
-        blendSrcAlpha: ZeroFactor,
-        blendDstAlpha: OneFactor,
-      }),
-    );
+    this.sparks = new Points(geometry, this.materials.sparks);
     this.sparks.frustumCulled = false;
     this.sparks.renderOrder = 20;
     this.scene.add(this.sparks);
@@ -1051,24 +1074,7 @@ export class Stage {
     geometry.setAttribute('spot', new InstancedBufferAttribute(new Float32Array(spots), 4));
     geometry.setAttribute('light', new InstancedBufferAttribute(new Float32Array(lights), 4));
     geometry.instanceCount = spots.length / 4;
-    this.poolMesh = new Mesh(
-      geometry,
-      new RawShaderMaterial({
-        glslVersion: GLSL3,
-        vertexShader: POOL_VERTEX,
-        fragmentShader: POOL_FRAGMENT,
-        uniforms: { uPoolArea: this.shared.uPoolArea! },
-        depthTest: false,
-        depthWrite: false,
-        transparent: true,
-        blending: CustomBlending,
-        blendSrc: OneFactor,
-        blendDst: OneFactor,
-        blendSrcAlpha: OneFactor,
-        blendDstAlpha: OneFactor,
-        side: DoubleSide,
-      }),
-    );
+    this.poolMesh = new Mesh(geometry, this.materials.pools);
     this.poolMesh.frustumCulled = false;
     this.poolScene.add(this.poolMesh);
     this.renderer.setRenderTarget(this.poolTarget);
@@ -1356,9 +1362,5 @@ export class Stage {
     this.finishMaterial.uniforms.uImage!.value = this.developed!.texture;
     (this.finishMaterial.uniforms.uTexel!.value as Vector2).set(1 / width, 1 / height);
     this.draw(this.finishMaterial, null);
-  }
-
-  dispose(): void {
-    this.renderer.dispose();
   }
 }

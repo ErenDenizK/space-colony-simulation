@@ -58,6 +58,13 @@ export class ColonyView {
     this.world = world;
     this.terrain = terrainOf(world);
     this.stage.setWorld(world);
+    this.clearRun();
+    this.stage.setStar(starDirection(planet.parameters, this.facts, this.clock));
+    this.updatePath();
+  }
+
+  /** Takes the settlement away, because nobody has settled under these conditions. */
+  clearRun(): void {
     this.state = null;
     this.plan = null;
     this.target = null;
@@ -69,8 +76,6 @@ export class ColonyView {
       () => 0,
     );
     this.stage.setLights(new Float32Array(0), null);
-    this.stage.setStar(starDirection(planet.parameters, this.facts, this.clock));
-    this.updatePath();
   }
 
   /** Shows the settlement of a finished run. */
@@ -114,8 +119,11 @@ export class ColonyView {
     const growthOf = (placement: Placement): number => {
       if (placement.structure === null) return 1;
       const structure = state.structures[placement.structure]!;
-      if (structure.builtDay <= 0) return this.day >= 0 ? 1 : 0;
-      return smoothstep(-RISE_DAYS, 0, this.day - structure.builtDay);
+      const risen =
+        structure.builtDay <= 0 ? 1 : smoothstep(-RISE_DAYS, 0, this.day - structure.builtDay);
+      if (placement.until === undefined) return risen;
+      // The wreck is gone before the new walls rise.
+      return risen * smoothstep(-RISE_DAYS, -2 * RISE_DAYS, this.day - placement.until);
     };
     const lights = windowLights({
       placements: plan.placements,

@@ -254,8 +254,6 @@ export const HOUSE_CAPACITY = 5;
 /** People who can squeeze into one house for a while. */
 export const HOUSE_CROWDED = 8;
 
-/** Growing area of a greenhouse in square meters. */
-export const GREENHOUSE_AREA = 600;
 /** People that a well-lit greenhouse feeds. About 50 m² feed one person (NASA, 2020). */
 export const GREENHOUSE_FEEDS = 12;
 /** Starlight, day and night averaged, that crops need without lamps, in W/m². */

@@ -1,6 +1,6 @@
 /** What happened and why, newest first, with the final report on top once the end is reached. */
 
-import type { Report } from '../core/colony/report.ts';
+import type { CauseStep, Report } from '../core/colony/report.ts';
 import type { ColonyEvent, ColonyState, DeathCause } from '../core/colony/types.ts';
 import { make } from './dom.ts';
 import {
@@ -15,6 +15,8 @@ import {
 
 /** Lines that are shown at first, and added with each look further back. */
 const PAGE = 60;
+/** A chain of causes with more steps than this is folded in the middle. */
+const LONG_CHAIN = 9;
 /** A year with this many lines is told month by month. */
 const CROWDED = 4;
 
@@ -91,24 +93,34 @@ export class Story {
       report.root && make('p', { text: report.root }),
       ...summarize(report).map((text) => make('p', { text })),
       chain.length > 1 && make('h3', { text: 'Why it ended, back to the beginning' }),
-      chain.length > 1 &&
-        make(
-          'ol',
-          { class: 'chain' },
-          ...chain.map((step) =>
-            make(
-              'li',
-              {},
-              step.event === null
-                ? make('span', { text: step.text })
-                : this.link(step.day, step.text),
-            ),
-          ),
-        ),
+      chain.length > 1 && make('ol', { class: 'chain' }, ...this.steps(chain)),
       report.dangers.length > 0 && make('h3', { text: 'What could end it' }),
       ...report.dangers.map((text) => make('p', { text })),
     );
     this.report.replaceChildren(inner);
+  }
+
+  /** The way back to the root. A long one keeps its middle folded until someone asks. */
+  private steps(chain: readonly CauseStep[]): HTMLElement[] {
+    const items = chain.map((step) =>
+      make(
+        'li',
+        {},
+        step.event === null ? make('span', { text: step.text }) : this.link(step.day, step.text),
+      ),
+    );
+    if (items.length <= LONG_CHAIN) return items;
+    const middle = items.slice(4, -3);
+    const more = make('li');
+    more.append(
+      make('button', {
+        class: 'link',
+        text: `${middle.length} more steps`,
+        attributes: { type: 'button' },
+        on: { click: () => more.replaceWith(...middle) },
+      }),
+    );
+    return [...items.slice(0, 4), more, ...items.slice(-3)];
   }
 
   private restart(): void {

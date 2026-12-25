@@ -140,6 +140,9 @@ function blankState(experiment: Experiment): ColonyState {
   };
 }
 
+/** A reactor in the first cargo, before it is set up. */
+const FIRST_KIT_KILOGRAMS = 8_000;
+
 const FIRST_TRADES: readonly Occupation[] = [
   'engineer',
   'grower',
@@ -187,18 +190,23 @@ export function foundColony(experiment: Experiment): ColonyContext {
     cargo -= stores[key] * packed;
   }
 
-  // A world without a good source of power gets reactors from the first cargo.
-  const darkestLight = facts.site.panelLight * facts.site.seasons.winterLight;
-  if (bestGenerator(context) === null || darkestLight < 60) {
-    const kits = Math.max(1, Math.min(6, Math.round((colony.crew * 11) / 150)));
-    state.supply.reactorKits = kits;
-    cargo -= kits * 8_000;
-  }
   // Robots dug most of the material on site, so only machines count as cargo.
   const massOf = (kind: StructureKind): number => {
     const type = STRUCTURE_TYPES[kind];
     return type.parts + electronicsFor(state, kind) + materialFor(context, kind) * 0.08;
   };
+  // Whoever lands needs a door to open, however small the ship.
+  addStructure(context, 'house');
+  cargo = Math.max(0, cargo - massOf('house'));
+
+  // A world without a good source of power gets reactors from the first cargo.
+  const darkestLight = facts.site.panelLight * facts.site.seasons.winterLight;
+  if (bestGenerator(context) === null || darkestLight < 60) {
+    const wanted = clamp(Math.round((colony.crew * 11) / 150), 1, 6);
+    const kits = Math.min(wanted, Math.floor((cargo * 0.7) / FIRST_KIT_KILOGRAMS));
+    state.supply.reactorKits = kits;
+    cargo -= kits * FIRST_KIT_KILOGRAMS;
+  }
   for (let guard = 0; guard < 400; guard += 1) {
     // Two years of spare parts matter more than one more building.
     const spares = Math.max(0, yearlyUpkeep(context).parts * 2 - state.stocks.parts);

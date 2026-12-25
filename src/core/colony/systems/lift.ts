@@ -129,7 +129,9 @@ export const liftSystem: ColonySystem = {
         living(state),
         'the fall of the platform',
         shortageCause(state, 'lift'),
-        'as the platform falls into the heat below',
+        context.facts.surfaceKelvin > 330
+          ? 'as the platform falls into the heat below'
+          : 'as the platform falls',
       );
     }
   },

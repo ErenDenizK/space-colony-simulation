@@ -1,4 +1,4 @@
-/** Sends work to the worker and hands back promises. */
+/** Sends work to the workers and hands back promises. */
 
 import type { Report } from '../core/colony/report.ts';
 import type { ColonyState, Experiment } from '../core/colony/types.ts';
@@ -6,47 +6,68 @@ import type { Planet } from '../core/planet/parameters.ts';
 import type { WorldData } from '../view/world.ts';
 import type { Request, Response } from './worker.ts';
 
-type RequestBody = Request extends infer R
-  ? R extends { id: number }
-    ? Omit<R, 'id'>
-    : never
-  : never;
+interface Task {
+  resolve: (value: Response | null) => void;
+  reject: (error: Error) => void;
+}
 
-export class Jobs {
-  private readonly worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
-  private readonly waiting = new Map<
-    number,
-    { resolve: (value: Response) => void; reject: (error: Error) => void }
-  >();
-  private next = 1;
+/** A worker of which only the latest question matters. A new one stops the work on the last. */
+class LatestOnly {
+  private worker = this.start();
+  private task: Task | null = null;
 
-  constructor() {
-    this.worker.onmessage = ({ data }: MessageEvent<Response>) => {
-      const job = this.waiting.get(data.id);
-      this.waiting.delete(data.id);
-      if (data.kind === 'error') job?.reject(new Error(data.message));
-      else job?.resolve(data);
+  private start(): Worker {
+    const worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
+    worker.onmessage = ({ data }: MessageEvent<Response>) => {
+      const { task } = this;
+      this.task = null;
+      if (data.kind === 'error') task?.reject(new Error(data.message));
+      else task?.resolve(data);
     };
+    worker.onerror = (event) => {
+      const { task } = this;
+      this.task = null;
+      task?.reject(new Error(event.message || 'The worker did not start.'));
+    };
+    return worker;
   }
 
-  private send(body: RequestBody): Promise<Response> {
-    const id = this.next;
-    this.next += 1;
+  /** The answer, or null if something newer was asked or the work was stopped. */
+  ask(request: Request): Promise<Response | null> {
+    this.stop();
     return new Promise((resolve, reject) => {
-      this.waiting.set(id, { resolve, reject });
-      this.worker.postMessage({ ...body, id });
+      this.task = { resolve, reject };
+      this.worker.postMessage(request);
     });
   }
 
-  async world(planet: Planet, segments: number): Promise<WorldData> {
-    const answer = await this.send({ kind: 'world', planet, segments });
-    if (answer.kind !== 'world') throw new Error('Unexpected answer.');
-    return answer.world;
+  stop(): void {
+    if (!this.task) return;
+    // A worker deep in its work hears nothing, so it is replaced.
+    this.worker.terminate();
+    this.worker = this.start();
+    this.task.resolve(null);
+    this.task = null;
+  }
+}
+
+export class Jobs {
+  private readonly builder = new LatestOnly();
+  private readonly runner = new LatestOnly();
+
+  /** Builds a planet. Null if another one was asked for in the meantime. */
+  async world(planet: Planet, segments: number): Promise<WorldData | null> {
+    const answer = await this.builder.ask({ kind: 'world', planet, segments });
+    return answer?.kind === 'world' ? answer.world : null;
   }
 
-  async run(experiment: Experiment): Promise<{ state: ColonyState; report: Report }> {
-    const answer = await this.send({ kind: 'run', experiment });
-    if (answer.kind !== 'run') throw new Error('Unexpected answer.');
-    return { state: answer.state, report: answer.report };
+  /** Runs a colony. Null if the run was stopped. */
+  async run(experiment: Experiment): Promise<{ state: ColonyState; report: Report } | null> {
+    const answer = await this.runner.ask({ kind: 'run', experiment });
+    return answer?.kind === 'run' ? { state: answer.state, report: answer.report } : null;
+  }
+
+  stopRun(): void {
+    this.runner.stop();
   }
 }

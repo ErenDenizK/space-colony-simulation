@@ -2,9 +2,9 @@
  * Where every structure stands.
  *
  * A structure keeps its place for the whole run, because each one is placed
- * after those that came before it and never moves. Homes stand in front, in a
- * pattern that the planet asks for. Workshops stand behind them, and fields
- * spread at the edge.
+ * after those that came before it and never moves. Where one has fallen, the
+ * next of its kind takes the place. Homes stand in front, in a pattern that the
+ * planet asks for. Workshops stand behind them, and fields spread at the edge.
  */
 
 import type { Structure, StructureKind } from '../core/colony/types.ts';
@@ -23,14 +23,14 @@ export interface Placement {
   z: number;
   heading: number;
   scale: number;
+  /** Day on which a new structure takes the place of this fallen one. */
+  until?: number;
 }
 
 export interface SettlementPlan {
   placements: Placement[];
   /** Ways worn into the ground. Empty where there is no ground. */
   paths: WornPath[];
-  /** Distance from the center that holds nearly everything. */
-  reach: number;
   /** Direction that the homes look toward, as an angle around y. */
   front: number;
 }
@@ -190,9 +190,10 @@ function fieldSlots(
   random: RandomStream,
 ): Slot[] {
   const slots: Slot[] = [];
-  for (let r = start; r < 1500; r += along) {
+  for (let r = start; r < 2100; r += along) {
     const step = across / r;
-    const half = Math.floor(spread / step);
+    // Far out, nothing else needs the room.
+    const half = Math.floor((spread * (1 + (r / 1100) ** 2)) / step);
     const lean = random.between(-0.5, 0.5) * step;
     for (let i = -half; i <= half; i += 1) {
       const angle = sector + i * step + lean + random.between(-jitter, jitter) / r;
@@ -239,6 +240,9 @@ export function planSettlement(
     : planOnGround(structures, probe, pattern, front, key);
 }
 
+/** Days that people need to clear a wreck away before they build in its place. */
+const CLEARING_DAYS = 100;
+
 function planOnGround(
   structures: readonly Structure[],
   probe: GroundProbe,
@@ -279,8 +283,30 @@ function planOnGround(
   put('landing-ship', null, { ...place(front, 1.02, 205), heading: front, cost: 0 }, 0);
 
   const used = new Set<Slot>();
+  const fallen = new Map<StructureKind, { day: number; row: number }[]>();
   for (const structure of structures) {
     if (structure.kind === 'lifting-envelope') continue;
+    const wrecks = fallen.get(structure.kind) ?? [];
+    fallen.set(structure.kind, wrecks);
+    const fell = structure.timeline.find((change) => change.status === 'ruined')?.day;
+    const wreck = wrecks.findIndex(({ day }) => day <= structure.builtDay - CLEARING_DAYS);
+    if (wreck >= 0) {
+      const old = placements[wrecks.splice(wreck, 1)[0]!.row]!;
+      old.until = structure.builtDay;
+      if (fell !== undefined) wrecks.push({ day: fell, row: placements.length });
+      const { x, y, z, heading } = old;
+      placements.push({
+        kind: structure.kind,
+        variant: structure.id,
+        structure: structure.id,
+        x,
+        y,
+        z,
+        heading,
+        scale: 1,
+      });
+      continue;
+    }
     const district = DISTRICTS[structure.kind];
     const model = objectModel(structure.kind, structure.id);
     const radius = Math.hypot(model.width, model.depth) * 0.36;
@@ -302,12 +328,12 @@ function planOnGround(
     }
     if (!chosen) continue;
     used.add(chosen);
+    if (fell !== undefined) wrecks.push({ day: fell, row: placements.length });
     put(structure.kind, structure.id, chosen, structure.id);
   }
-  const reach = reachOf(placements);
   const paths = planPaths(placements, key);
   scatterBoulders(placements, probe, free, key);
-  return { placements, paths, reach, front };
+  return { placements, paths, front };
 }
 
 /** Leaves loose rock where nobody has cleared it away: more of it farther out. */
@@ -465,10 +491,5 @@ function planFloating(
       });
     }
   }
-  return { placements, paths: [], reach: reachOf(placements), front };
-}
-
-function reachOf(placements: readonly Placement[]): number {
-  const distances = placements.map((p) => Math.hypot(p.x, p.z)).sort((a, b) => a - b);
-  return Math.max(90, distances[Math.floor(distances.length * 0.95)] ?? 0);
+  return { placements, paths: [], front };
 }

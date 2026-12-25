@@ -216,7 +216,6 @@ export interface Shortage {
   event: number;
   /** Share of the need that is not met, from 0 to 1. */
   depth: number;
-  deepest: number;
   /** Steps in a row without a shortage. A few of them end it. */
   calmSteps: number;
 }
@@ -292,7 +291,6 @@ export interface LaborState {
 export interface Project {
   id: number;
   kind: StructureKind;
-  startedDay: number;
   laborDone: number;
   decision: number;
 }

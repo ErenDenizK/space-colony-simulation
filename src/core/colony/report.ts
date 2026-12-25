@@ -61,11 +61,11 @@ function causeEvents(state: ColonyState, event: ColonyEvent): ColonyEvent[] {
  * Systems list their causes with the most important first, so the walk stops
  * where a fact comes first, and otherwise follows the first event it finds.
  */
-export function traceCauses(state: ColonyState, start: number, limit = 9): CauseStep[] {
+export function traceCauses(state: ColonyState, start: number): CauseStep[] {
   const steps: CauseStep[] = [];
   const visited = new Set<number>();
   let current = state.log[start];
-  while (current && !visited.has(current.id) && steps.length < limit) {
+  while (current && !visited.has(current.id)) {
     visited.add(current.id);
     const previous = steps.at(-1);
     const event: ColonyEvent = current;

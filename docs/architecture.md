@@ -18,7 +18,7 @@ A lint rule guards the first row: it bans rendering imports and the built-in fun
 
 ```text
 PlanetParameters ──► derivePlanet() ──► PlanetFacts ──┬─► runColony() ──► ColonyState ──► writeReport()
-  24 numbers,          physics.ts        gravity, air, │     engine.ts      log, people,      report.ts
+  22 numbers,          physics.ts        gravity, air, │     engine.ts      log, people,      report.ts
   each with its                          warmth, light │                    buildings
   source                                               └─► createLook() ──► Look ──► buildWorld() ──► Stage
                                                              look.ts        colors,    terrain, air    draws one

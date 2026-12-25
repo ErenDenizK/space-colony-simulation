@@ -6,7 +6,7 @@
  * consistent with itself; they do not predict real climates.
  */
 
-import { DEGREES, PI, atan2, clamp, cos, exp, power, sin, smoothstep } from '../math.ts';
+import { DEGREES, PI, clamp, cos, exp, power, sin, smoothstep } from '../math.ts';
 import { normalizeAir, type AirMix, type PlanetParameters } from './parameters.ts';
 import { deriveSeasons, type Seasons } from './seasons.ts';
 
@@ -33,9 +33,12 @@ export type CloudKind = 'acid' | 'mild';
 
 export type WaterState = 'sea' | 'ice' | 'ground-ice' | 'cloud-droplets' | 'scarce';
 
-/** Whether people dig for their water, so that it can run thin or turn out better than hoped. */
+/**
+ * Whether people search the ground for their water, so that it can run thin or turn out
+ * better than hoped. A sheet of ice to the horizon does neither.
+ */
 export function isDug(water: WaterState): boolean {
-  return water === 'ground-ice' || water === 'scarce' || water === 'ice';
+  return water === 'ground-ice' || water === 'scarce';
 }
 
 /** What a colony stands on or in. It decides which structures make sense. */
@@ -631,20 +634,6 @@ function deriveDaylight(
 export function leanDegrees(parameters: PlanetParameters): number {
   const tilt = parameters.axialTiltDegrees;
   return tilt > 90 ? 180 - tilt : tilt;
-}
-
-/** Height of the star above the horizon in degrees, where `hour` counts from noon. */
-export function starElevationDegrees(
-  parameters: PlanetParameters,
-  facts: PlanetFacts,
-  hour: number,
-): number {
-  if (!facts.star) return -90;
-  if (parameters.tidallyLocked) return 90 - parameters.siteAngleDegrees;
-  const latitude = parameters.siteAngleDegrees * DEGREES;
-  const angle = (hour / Math.max(facts.site.dayHours, 1e-6)) * 2 * PI;
-  const sine = cos(latitude) * cos(angle);
-  return atan2(sine, Math.sqrt(Math.max(0, 1 - sine * sine))) / DEGREES;
 }
 
 /** Colors a black body, for lamps and stars, as linear red, green, and blue with a peak of 1. */

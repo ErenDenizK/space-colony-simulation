@@ -144,13 +144,11 @@ export function updateShortage(context: ColonyContext, report: ShortageReport): 
       startedDay: state.clock.day,
       event,
       depth: report.depth,
-      deepest: report.depth,
       calmSteps: 0,
     };
     return;
   }
   current.depth = report.depth;
-  current.deepest = Math.max(current.deepest, report.depth);
   current.calmSteps = active ? 0 : current.calmSteps + 1;
   if (current.calmSteps < CALM_STEPS_TO_END) return;
   record(state, {

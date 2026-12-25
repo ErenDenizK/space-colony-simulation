@@ -50,6 +50,20 @@ describe('every pattern', () => {
   });
 });
 
+describe('a place where a house has fallen', () => {
+  it('goes to the next house, but not before the wreck is cleared', () => {
+    const town = houses(12);
+    town[3]!.timeline = [{ day: 500, status: 'ruined' }];
+    town[10]!.builtDay = 550;
+    town[11]!.builtDay = 900;
+    const { placements } = planSettlement(town, flat, 'lanes', 0.7, 'test');
+    const [old, early, late] = [3, 10, 11].map((id) => placements.find((p) => p.structure === id)!);
+    expect([late!.x, late!.z]).toEqual([old!.x, old!.z]);
+    expect(old!.until).toBe(900);
+    expect(Math.hypot(early!.x - old!.x, early!.z - old!.z)).toBeGreaterThan(14);
+  });
+});
+
 describe('the pattern', () => {
   const patternOf = (planet: ReturnType<typeof findPreset>) =>
     createLook(planet, derivePlanet(planet.parameters)).pattern;

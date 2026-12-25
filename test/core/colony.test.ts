@@ -131,7 +131,7 @@ describe('a colony run', () => {
       const end = context.state.outcome;
       expect(end).not.toBeNull();
       if (!end) continue;
-      const chain = traceCauses(context.state, end.event, 50);
+      const chain = traceCauses(context.state, end.event);
       expect(chain.at(-1)?.event).toBeNull();
       const report = writeReport(context);
       expect(report.headline).toContain(context.experiment.colony.name);

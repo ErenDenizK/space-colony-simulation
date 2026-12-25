@@ -16,6 +16,7 @@ import { PRESETS } from '../core/planet/presets.ts';
 import { eveningClock } from '../view/sky.ts';
 import { QUALITIES, type Quality } from '../view/stage.ts';
 import { ColonyView } from '../view/view.ts';
+import type { WorldData } from '../view/world.ts';
 import { colonyControls, planetControls } from './controls.ts';
 import { make, spoken } from './dom.ts';
 import { Jobs } from './jobs.ts';
@@ -69,8 +70,8 @@ let heading: 0 | 1 | null = null;
 /** The first evening after the landing, while it falls. */
 let evening: { from: number; to: number; start: number } | null = null;
 let dirty = true;
-/** Counts the requests for a planet, so that a late answer to an old one is dropped. */
-let worldTicket = 0;
+/** Counts the runs, so that a stopped one cannot speak for the next. */
+let runTicket = 0;
 
 // ---------------------------------------------------------------------------
 // The sheet
@@ -308,10 +309,23 @@ function showActions(): void {
 // ---------------------------------------------------------------------------
 // What the visitor does
 
+/** Stops a run that nobody waits for any more. */
+function stopRunning(): void {
+  runTicket += 1;
+  running = false;
+  jobs.stopRun();
+}
+
 /** Forgets the run, because its conditions no longer hold. */
 function forget(): void {
+  if (running) {
+    stopRunning();
+    showActions();
+  }
   if (!run) return;
   run = null;
+  keepLastFrame();
+  view.clearRun();
   playing = false;
   day = 0;
   if (heading === 1 || view.position > 0) heading = 0;
@@ -322,8 +336,6 @@ function changeParameters(parameters: PlanetParameters, resting: boolean): void 
   planet = {
     ...planet,
     parameters,
-    id: base.id,
-    summary: base.summary,
   };
   facts = derivePlanet(parameters);
   showFacts();
@@ -333,15 +345,22 @@ function changeParameters(parameters: PlanetParameters, resting: boolean): void 
   void loadWorld(false);
 }
 
-async function loadWorld(arriving: boolean): Promise<void> {
-  worldTicket += 1;
-  const ticket = worldTicket;
+async function loadWorld(chosen: boolean): Promise<void> {
+  // An edit of a planet that is still on its way has to bring it into the picture as well.
+  const arriving = chosen || slideEnd === 1;
   worldReady = false;
   showActions();
   const wanted = planet;
-  const world = await jobs.world(wanted, quality.terrainSegments);
-  if (arriving) await gone;
-  if (ticket !== worldTicket) return;
+  let world: WorldData | null;
+  try {
+    world = await jobs.world(wanted, quality.terrainSegments);
+    if (arriving) await gone;
+  } catch (error) {
+    fail('This planet could not be built. Change a value or choose another one.', error);
+    return;
+  }
+  // Someone has chosen another planet in the meantime.
+  if (!world || wanted !== planet) return;
   if (!arriving) keepLastFrame();
   view.setWorld(wanted, world);
   if (arriving) clock = eveningClock(wanted.parameters, facts, ARRIVAL_SINE);
@@ -361,6 +380,7 @@ async function showPlanet(next: Planet, changes = '', words = INVITATION): Promi
   planet = { ...next, parameters: chosen.parameters };
   colony = chosen.colony;
   facts = derivePlanet(planet.parameters);
+  stopRunning();
   run = null;
   playing = false;
   evening = null;
@@ -416,16 +436,31 @@ function isImpossible(issue: PlanetIssue): boolean {
   return issue.severity === 'impossible';
 }
 
+/** Says that something went wrong, in the one place that is always on the first page. */
+function fail(words: string, error: unknown): void {
+  console.error(error);
+  purpose.textContent = words;
+  openPage('planet');
+  showActions();
+}
+
 async function settle(): Promise<void> {
   if (checkPlanet(planet.parameters, facts).some(isImpossible)) return;
   running = true;
   playing = false;
   showActions();
   const experiment = createExperiment(planet, seed, colony, YEARS);
-  const ticket = worldTicket;
-  const result = await jobs.run(experiment);
+  runTicket += 1;
+  const ticket = runTicket;
+  let result: Awaited<ReturnType<Jobs['run']>> = null;
+  try {
+    result = await jobs.run(experiment);
+  } catch (error) {
+    if (ticket === runTicket) fail('This run broke off. Try other luck or another value.', error);
+  }
+  if (ticket !== runTicket) return;
   running = false;
-  if (ticket !== worldTicket) {
+  if (!result) {
     showActions();
     return;
   }
@@ -437,7 +472,7 @@ async function settle(): Promise<void> {
   story.show(result.state, result.report);
   openPage('story');
   playing = !options.has('still');
-  moveTo(options.has('still') ? Number(options.get('still')) * DAYS_PER_YEAR : 0);
+  moveTo((Number(options.get('still')) || 0) * DAYS_PER_YEAR);
   showActions();
 }
 
@@ -509,6 +544,9 @@ function slideTo(from: number, to: number): void {
 }
 
 function leave(): Promise<void> {
+  // Whoever chooses twice in a row finds the picture leaving or already gone.
+  if (slideDone) return gone;
+  if (view.slide === 1) return Promise.resolve();
   // The way back to space and the way out of the picture happen as one move.
   slideTo(view.slide, 1);
   return new Promise((resolve) => {
@@ -545,23 +583,27 @@ canvas.addEventListener(
   { passive: false },
 );
 
-let pinch: number | null = null;
+/** The finger or mouse that pulls the eye up and down. Others are ignored. */
+let pull: { id: number; y: number } | null = null;
 canvas.addEventListener('pointerdown', (event) => {
-  pinch = event.clientY;
+  if (pull) return;
+  pull = { id: event.pointerId, y: event.clientY };
   canvas.setPointerCapture(event.pointerId);
 });
 canvas.addEventListener('pointermove', (event) => {
-  if (pinch === null || !run) return;
+  if (pull?.id !== event.pointerId || !run) return;
   playing = false;
   heading = null;
-  view.position = clamp(view.position + ((pinch - event.clientY) / innerHeight) * 0.6, 0, 1);
-  pinch = event.clientY;
+  view.position = clamp(view.position + ((pull.y - event.clientY) / innerHeight) * 0.6, 0, 1);
+  pull.y = event.clientY;
   dirty = true;
   showActions();
 });
-canvas.addEventListener('pointerup', () => {
-  pinch = null;
-});
+for (const end of ['pointerup', 'pointercancel'] as const) {
+  canvas.addEventListener(end, (event) => {
+    if (pull?.id === event.pointerId) pull = null;
+  });
+}
 
 let scale = 1;
 const frameTimes: number[] = [];
@@ -658,10 +700,13 @@ function frame(now: number): void {
 
 addEventListener('resize', resize);
 resize();
+canvas.addEventListener('webglcontextrestored', () => {
+  dirty = true;
+});
 
 function planetFromAddress(): Planet {
   const name = options.get('planet') ?? 'mars';
-  const number = /^(?:r|random-)(\d+)$/.exec(name);
+  const number = /^(?:r|random-)(\d{1,9})$/.exec(name);
   if (number) return generatePlanet(Number(number[1]));
   return PRESETS.find((preset) => preset.id === name) ?? PRESETS[0]!;
 }
