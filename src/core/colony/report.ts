@@ -365,7 +365,8 @@ function explainEnding(state: ColonyState, chain: readonly CauseStep[]): string 
   const root = state.log[step?.event ?? -1];
   if (!root) return '';
   const weakness = describeWeakness(state, chain, root);
-  const name = COMMON_TROUBLES[root.kind];
+  // The heaviest kind is unlike anything that came before.
+  const name = root.weight === 3 ? undefined : COMMON_TROUBLES[root.kind];
   const earlier = name
     ? state.log.filter((event) => event.kind === root.kind && event.id < root.id).length
     : 0;
@@ -383,6 +384,7 @@ function explainEnding(state: ColonyState, chain: readonly CauseStep[]): string 
 }
 
 interface Blow {
+  /** The event that took the most people. */
   first: ColonyEvent;
   last: number;
   cause: DeathCause;
@@ -402,6 +404,8 @@ function listCrises(state: ColonyState): Blow[] {
     if (known) {
       known.count += event.people.length;
       known.last = event.day;
+      // The worst day tells why. A single death the month before does not.
+      if (event.people.length > known.first.people.length) known.first = event;
     } else found.push({ first: event, last: event.day, cause, count: event.people.length });
   }
   return found;

@@ -1,6 +1,6 @@
 /** Aging, illness, accidents, and radiation, for every person separately. */
 
-import { clamp, exp } from '../../math.ts';
+import { clamp, exp, smoothstep } from '../../math.ts';
 import { chanceWithin } from '../../random.ts';
 import {
   ageYears,
@@ -32,6 +32,17 @@ const ILLNESSES: readonly string[] = [
   'a skin infection',
   'a mold illness',
 ];
+
+/**
+ * Chance that an illness in a large town is a new kind that nobody has any defense against.
+ * Germs need many people to keep going and to change (theoretical: the critical community size
+ * of crowd diseases). The numbers are invented.
+ */
+const PLAGUE_CHANCE = 0.14;
+/** Survivors and their children keep some defense for this long. */
+const PLAGUE_MEMORY_YEARS = 25;
+
+const PLAGUES: readonly string[] = ['a lung fever', 'a blood fever', 'a sleeping sickness'];
 
 /** 0 means no care at all, 1 means a staffed clinic for everyone. */
 export function medicalCare(context: ColonyContext): number {
@@ -67,6 +78,7 @@ export const healthSystem: ColonySystem = {
     const outbreak = runOutbreak(context, people, care);
 
     const accidents: Person[] = [];
+    const taken: Person[] = [];
     for (const person of people) {
       const age = ageYears(state, person);
       const random = luck(context, 'life', person.id);
@@ -91,13 +103,7 @@ export const healthSystem: ColonySystem = {
         person.health = Math.max(0, person.health - 0.25);
         const frail = 0.5 + (age > 60 || age < 4 ? 1.5 : 0) + (1 - clamp(person.health, 0, 1));
         if (survival < outbreak.lethality * frail * (1.25 - care)) {
-          recordDeaths(
-            context,
-            [person],
-            'illness',
-            [{ event: outbreak.event }],
-            `of ${outbreak.name}`,
-          );
+          taken.push(person);
           continue;
         }
       }
@@ -132,6 +138,9 @@ export const healthSystem: ColonySystem = {
           (1 + 3 * force);
         if (mishap < chanceWithin(rate, STEP_DAYS)) accidents.push(person);
       }
+    }
+    if (outbreak && taken.length > 0) {
+      recordDeaths(context, taken, 'illness', [{ event: outbreak.event }], `of ${outbreak.name}`);
     }
     for (const person of accidents) {
       if (person.end) continue;
@@ -204,24 +213,45 @@ function runOutbreak(context: ColonyContext, people: readonly Person[], care: nu
   const random = luck(context, 'outbreak');
   if (people.length < 8 || !random.chance(chanceWithin(rate, STEP_DAYS))) return null;
 
-  const name = random.pick(ILLNESSES);
+  let name = random.pick(ILLNESSES);
   const severity = random.uniform();
+  const lastPlague = state.log.findLast((event) => event.kind === 'outbreak' && event.weight === 3);
+  const plague =
+    random.chance(PLAGUE_CHANCE * smoothstep(150, 1200, people.length)) &&
+    (!lastPlague || state.clock.day - lastPlague.day > PLAGUE_MEMORY_YEARS * DAYS_PER_YEAR);
+  if (plague) name = random.pick(PLAGUES);
   const causes: EventCause[] = [];
   if (fresh > 1 && lastShip) causes.push({ event: lastShip.id });
   if (crowding > 1.1) causes.push({ fact: 'People live too close together.' });
-  causes.push({ fact: 'In closed air, one cough reaches everyone.' });
+  causes.push({
+    fact: plague
+      ? `Among ${people.length} people in closed rooms, a harmless germ had years to change.`
+      : 'In closed air, one cough reaches everyone.',
+  });
+  const title = `${name.charAt(0).toUpperCase()}${name.slice(1)}`;
   const event = record(state, {
     kind: 'outbreak',
-    weight: severity > 0.7 ? 2 : 1,
-    text: `${name.charAt(0).toUpperCase()}${name.slice(1)} spreads through the houses.`,
+    weight: plague ? 3 : severity > 0.7 ? 2 : 1,
+    text: plague
+      ? `${title} spreads, of a kind that nobody has ever seen. The doors between the houses are shut.`
+      : `${title} spreads through the houses.`,
     causes,
   });
-  society.outbreak = {
-    event,
-    name,
-    endDay: state.clock.day + random.between(20, 70),
-    spread: clamp(0.1 + 0.25 * severity * crowding, 0, 0.6),
-    lethality: 0.004 + 0.075 * severity * severity * severity * (1.3 - care),
-  };
+  society.outbreak = plague
+    ? {
+        event,
+        name,
+        endDay: state.clock.day + random.between(60, 130),
+        // A careful council shuts the doors early.
+        spread: random.between(0.3, 0.45) * (1.2 - 0.4 * society.caution),
+        lethality: random.between(0.05, 0.16),
+      }
+    : {
+        event,
+        name,
+        endDay: state.clock.day + random.between(20, 70),
+        spread: clamp(0.1 + 0.25 * severity * crowding, 0, 0.6),
+        lethality: 0.004 + 0.075 * severity * severity * severity * (1.3 - care),
+      };
   return society.outbreak;
 }

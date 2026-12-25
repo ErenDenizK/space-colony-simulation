@@ -15,15 +15,16 @@ import {
 import { foundColony, runColony, stepColony } from '../../src/core/colony/engine.ts';
 import { traceCauses, writeReport } from '../../src/core/colony/report.ts';
 import { farmSystem } from '../../src/core/colony/systems/farm.ts';
+import { healthSystem } from '../../src/core/colony/systems/health.ts';
 import { laborSystem } from '../../src/core/colony/systems/labor.ts';
 import { dailyNeeds } from '../../src/core/colony/systems/life-support.ts';
 import { buoyancy, liftSystem } from '../../src/core/colony/systems/lift.ts';
 import { maintenanceSystem } from '../../src/core/colony/systems/maintenance.ts';
 import { assessNeeds } from '../../src/core/colony/systems/planner.ts';
-import { assignHomes } from '../../src/core/colony/systems/population.ts';
+import { addPerson, assignHomes } from '../../src/core/colony/systems/population.ts';
 import { retreatSystem } from '../../src/core/colony/systems/retreat.ts';
 import { societySystem } from '../../src/core/colony/systems/society.ts';
-import { DAYS_PER_YEAR } from '../../src/core/colony/types.ts';
+import { DAYS_PER_YEAR, STEP_DAYS } from '../../src/core/colony/types.ts';
 import { createExperiment } from '../../src/core/experiment.ts';
 import { generatePlanet } from '../../src/core/planet/generate.ts';
 import { findPreset } from '../../src/core/planet/presets.ts';
@@ -409,6 +410,43 @@ describe('a crop disease', () => {
     const back = state.log.filter((entry) => entry.text.startsWith('The mildew is back'));
     expect(back.length).toBeGreaterThan(5);
     expect(back[0]!.causes[0]).toEqual({ event });
+  });
+});
+
+describe('a plague', () => {
+  /** Share of a crowd of adults that a plague takes within ten years, for each seed that has one. */
+  function plagues(people: number, seeds: number): number[] {
+    const shares: number[] = [];
+    for (let seed = 1; seed <= seeds; seed += 1) {
+      const context = landed('mars', seed);
+      const { state } = context;
+      while (living(state).length < people) {
+        addPerson(context, { ageYears: 25, bornHere: false, occupation: null, skill: 0.6 });
+      }
+      let before = 0;
+      const plague = () => state.log.find((e) => e.kind === 'outbreak' && e.weight === 3);
+      for (let step = 0; step < 360 && !(plague() && !state.society.outbreak); step += 1) {
+        if (!plague()) before = living(state).length;
+        state.clock.day += STEP_DAYS;
+        state.clock.step += 1;
+        healthSystem.step(context);
+      }
+      if (plague()) shares.push(1 - living(state).length / before);
+    }
+    return shares;
+  }
+
+  it('needs a large town, and takes a share of it that people remember', () => {
+    const shares = plagues(1200, 8);
+    expect(shares.length).toBeGreaterThan(0);
+    for (const share of shares) {
+      expect(share).toBeGreaterThan(0.03);
+      expect(share).toBeLessThan(0.7);
+    }
+  });
+
+  it('never starts in a village', () => {
+    expect(plagues(120, 8)).toEqual([]);
   });
 });
 
