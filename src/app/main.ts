@@ -1465,10 +1465,12 @@ function frame(now: number): void {
     view.resting = false;
     const goal = heading === 'rest' ? restOn() : heading;
     const way = goal - view.position;
+    // Only the opening leads from a window back to the hill.
+    const isWithdrawing = heading === 'rest' && way < 0;
     const wholeWay =
       view.position < 0 || goal < 0
         ? view.outwardSeconds(innerWidth / innerHeight)
-        : awaited
+        : awaited || isWithdrawing
           ? ARRIVAL_SECONDS
           : DESCENT_SECONDS;
     if (awaited && !opening.isOn && Math.abs(way) < NEARLY_THERE) beginYears();

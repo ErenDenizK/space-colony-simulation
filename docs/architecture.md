@@ -168,6 +168,10 @@ A worker (`src/app/worker.ts`) runs colonies and builds worlds, so that the pict
 
 A run writes thousands of lines, far more than anyone can read in a minute. `beats.ts` chooses about nine moments that carry the story: those that cost or changed the most, spread over the years, with few of the same kind. `Telling` maps seconds to days: time slows down at each moment for as long as it takes to read, and hurries on in between. With two futures, it says for each moment which of them it belongs to.
 
+The first moment is the landing. It has no cause in the log, so `founding.ts` gives it one: the fact about this world that decides most. Every fact there has a condition and a weight, and no text belongs to a certain planet. The first storm, quake, flare, or impact that is told says what in this world does it.
+
+The years wait until the eye is in its place (`awaited` in `main.ts`). For the first colony on a planet, `opening.ts` leads the eye past the window of one person. `known.ts` chooses the person and writes the sentence about them under the name of the planet. While the years pass, it is written for the day of the last told moment, so it never changes by itself.
+
 ## Dependencies
 
 | Package | Why |
