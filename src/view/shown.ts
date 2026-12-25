@@ -19,7 +19,7 @@ import { footprint, planSettlement, type Placement, type SettlementPlan } from '
 import { starDirection } from './sky.ts';
 import type { Terrain } from './terrain.ts';
 import type { TargetWindow, Town } from './town.ts';
-import { planTraffic, trafficAt, type Walk } from './traffic.ts';
+import { doorsAt, planTraffic, trafficAt, type Walk } from './traffic.ts';
 import { assignWindows, atWork, windowLights, type Stay } from './windows.ts';
 import { groundAt, shoreAt, type WorldData } from './world.ts';
 
@@ -244,11 +244,9 @@ export class ShownColony {
         if (p.kind === 'landing-ship' && flying) return { ...p, y: p.y + flying };
         if (p.kind === 'electronics-works' && atWork(this.hour) && lights[row * MAX_LAMPS]! > 0)
           return { ...p, kind: 'staffed-electronics-works' as const };
-        if (p.kind !== 'wind-turbine' || this.growthOf(p) < 1) return p;
-        const rotor = rotorOf(p, state, this.day, wind);
-        if (!rotor) return p;
-        this.rotors.push(rotor);
-        return { ...p, kind: 'wind-mast' as const, variant: 0 };
+        const rotor = p.kind === 'wind-turbine' ? rotorOf(p, row, state, this.day, wind) : null;
+        if (rotor) this.rotors.push(rotor);
+        return p;
       }),
       ...inside.map((p) => p.placement),
     ];
@@ -269,7 +267,6 @@ export class ShownColony {
       }),
       flying,
       placements.filter(({ kind }) => kind === 'staffed-electronics-works').length,
-      this.rotors.map(({ placement }) => placement.structure).join('/'),
       ...wear,
       ...inside.map(
         ({ key, placement }) => `${key}/${placement.variant}/${placement.scale.toFixed(2)}`,
@@ -315,7 +312,11 @@ export class ShownColony {
 
   private move(walked: number, shadows: boolean): void {
     const { lookout } = this.plan;
-    const moving = [...trafficAt(this.walks, walked), ...turned(this.rotors, walked)];
+    this.town.act(
+      new Map([...doorsAt(this.walks, walked), ...turned(this.rotors, walked)]),
+      shadows,
+    );
+    const moving: Placement[] = trafficAt(this.walks, walked).filter(({ inside }) => !inside);
     const { heap } = this;
     if (lookout && heap > 0.05) {
       const scenery = { structure: null, variant: 0 };

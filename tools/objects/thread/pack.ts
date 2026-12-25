@@ -13,8 +13,11 @@ import { FINISH } from '../../../src/view/objects/model.ts';
 import { compacted } from './levels.ts';
 import { AT, STRIDE, type RawMesh } from './raw.ts';
 
-/** Sorts triangles into solid parts, thin bars, and films, because each is drawn in its own way. */
-export function toCorners(mesh: RawMesh): Corners {
+/**
+ * Sorts triangles into solid parts, thin bars, and films, because each is drawn in its own
+ * way. With `moves`, corners also say which joints carry them.
+ */
+export function toCorners(mesh: RawMesh, moves = false): Corners {
   const groups: [number[], number[], number[]] = [[], [], []];
   for (let i = 0; i < mesh.indices.length; i += 3) {
     const corner = mesh.indices[i]! * STRIDE;
@@ -31,6 +34,7 @@ export function toCorners(mesh: RawMesh): Corners {
   const normal = new Int8Array(count * 4);
   const paint = new Uint8Array(count * 4);
   const trait = new Uint8Array(count * 4);
+  const joint = new Uint8Array(count * 4);
   for (let i = 0; i < count; i += 1) {
     const c = corners.subarray(i * STRIDE, (i + 1) * STRIDE);
     position.set(c.subarray(0, 3), i * 3);
@@ -39,11 +43,13 @@ export function toCorners(mesh: RawMesh): Corners {
     const outside = c[AT.finish] === FINISH.solid || c[AT.finish] === FINISH.soil;
     const slot = outside ? spillByte(c[AT.spill]!) : c[AT.slot]!;
     trait.set(traitBytes(c[AT.gloss]!, slot, c[AT.soiled]!, c[AT.bar]!), i * 4);
+    joint.set([c[AT.joint]!, c[AT.second]!, Math.round(c[AT.share]! * 255)], i * 4);
   }
   const parts = [groups[0].length, groups[1].length, groups[2].length] as const;
-  return { position, normal, paint, trait, index: indices, parts };
+  const packed = { position, normal, paint, trait, index: indices, parts };
+  return moves ? { ...packed, joint } : packed;
 }
 
-export function packed(mesh: RawMesh): Uint8Array {
-  return gzipSync(encodeCorners(toCorners(mesh)), { level: 9 });
+export function packed(mesh: RawMesh, moves = false): Uint8Array {
+  return gzipSync(encodeCorners(toCorners(mesh, moves)), { level: 9 });
 }

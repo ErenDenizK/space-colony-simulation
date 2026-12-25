@@ -56,6 +56,7 @@ import type { CloudMap } from './clouds.ts';
 import type { ModelMaterials } from './copies.ts';
 import type { ClimateLook, Look, Medium, Rgb } from './look.ts';
 import { onArrival } from './objects/library.ts';
+import { MOTIONS } from './objects/motions.ts';
 import { MAX_LAMPS, type ObjectModel } from './objects/model.ts';
 import { Town, NO_ROOM } from './town.ts';
 import {
@@ -170,6 +171,18 @@ const STORM_DIMMING = 0.42;
 /** Focal length of a lens with this field of view on 35 mm film, in meters. */
 const FOCAL_LENGTH = 0.037;
 const NIGHT_BLUE: Rgb = [0.2, 0.42, 1];
+/** Tells a material what it reads for objects without joints: nothing moves. */
+function still(material: RawShaderMaterial): RawShaderMaterial {
+  Object.assign(material.defaultAttributeValues, {
+    joint: [0, 0, 255, 0],
+    pose: [0, 0, 0, 0],
+    other: [0, 0, 0, 0],
+  });
+  // Graphics cards are slow if the first attribute is one that has only such a value.
+  material.index0AttributeName = 'position';
+  return material;
+}
+
 function lampUniforms({ lamps, outside }: ObjectModel): {
   uOutside: IUniform<number>;
   uLamps: IUniform<Vector4[]>;
@@ -463,6 +476,7 @@ export class Stage {
       uLens: value(new Vector3()),
       uPixelRatio: value(1),
       uExposure: value(1),
+      uMotions: MOTIONS.uniform,
     };
     this.materials = this.createMaterials();
 
@@ -746,15 +760,17 @@ export class Stage {
       defines: Record<string, string | number>,
       more: ShaderMaterialParameters = {},
     ): RawShaderMaterial =>
-      new RawShaderMaterial({
-        glslVersion: GLSL3,
-        vertexShader: OBJECT_VERTEX,
-        fragmentShader: OBJECT_FRAGMENT,
-        uniforms,
-        defines: model.hosted ? { ...defines, HOSTED: 1 } : defines,
-        side: DoubleSide,
-        ...more,
-      });
+      still(
+        new RawShaderMaterial({
+          glslVersion: GLSL3,
+          vertexShader: OBJECT_VERTEX,
+          fragmentShader: OBJECT_FRAGMENT,
+          uniforms,
+          defines: model.hosted ? { ...defines, HOSTED: 1 } : defines,
+          side: DoubleSide,
+          ...more,
+        }),
+      );
     const over = {
       transparent: true,
       depthWrite: false,
@@ -788,14 +804,20 @@ export class Stage {
         fragmentShader: DEPTH_FRAGMENT,
         side: DoubleSide,
       }),
-      objectDepth: new RawShaderMaterial({
-        glslVersion,
-        vertexShader: OBJECT_DEPTH_VERTEX,
-        // What lies on the ground follows it in the shadow maps too.
-        uniforms: { uLay: this.shared.uLay!, uLayHalf: this.shared.uLayHalf! },
-        fragmentShader: DEPTH_FRAGMENT,
-        side: DoubleSide,
-      }),
+      objectDepth: still(
+        new RawShaderMaterial({
+          glslVersion,
+          vertexShader: OBJECT_DEPTH_VERTEX,
+          // What lies on the ground follows it in the shadow maps too.
+          uniforms: {
+            uLay: this.shared.uLay!,
+            uLayHalf: this.shared.uLayHalf!,
+            uMotions: this.shared.uMotions!,
+          },
+          fragmentShader: DEPTH_FRAGMENT,
+          side: DoubleSide,
+        }),
+      ),
       sparks: new RawShaderMaterial({
         glslVersion,
         vertexShader: SPARK_VERTEX,
@@ -1099,6 +1121,7 @@ export class Stage {
           { town: split.other, from: split.at, to: 1 },
         ].filter(({ from, to }) => to > from)
       : [{ town: this.town, from: 0, to: 1 }];
+    MOTIONS.upload(renderer);
     for (const { town } of parts) {
       town.hold();
       town.prepare(this.world);
