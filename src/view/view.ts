@@ -33,6 +33,7 @@ import { starDirection, trueDirection } from './sky.ts';
 import { Stage, type EyePose, type Quality } from './stage.ts';
 import type { Town } from './town.ts';
 import type { Outsider } from './traffic.ts';
+import { WALKERS_REACH } from './walkers.ts';
 import { stormDepthOn, type StormAir } from './weather.ts';
 import { groundAt, terrainOf, type WorldData } from './world.ts';
 
@@ -54,6 +55,21 @@ const TOWN_REACH = 900;
 const NEAR_SPACING = 4;
 /** Position of the eye from which on people and stones can be told apart. */
 const ASKS_FROM = 0.4;
+
+/** The same, but once they are drawn. A wavering hand would else send everybody out anew. */
+const LOSES_WALKERS = 0.37;
+/** Place up to which rotors turn. They are far larger than people. */
+const ROTORS_FROM = 0.2;
+/** Height of the picture below which a free eye looks at one home, in meters. */
+const SEES_HOMES = 90;
+/** How far it moves on before other homes and other people count, in meters. */
+const MOVES_ON = 25;
+/** A window has to be closer than the one before by this much to take its place, in meters. */
+const CLEARLY_CLOSER = 4;
+/** Least seconds between two looks at which home is meant. */
+const LOOKS_AGAIN = 0.6;
+/** How near the middle of the picture a window is that one stands at, in meters. */
+const AT_WINDOW = 14;
 
 /** A point on the canvas, as shares of its width and height from the top left corner. */
 export interface OnCanvas {
@@ -129,6 +145,7 @@ export class ColonyView {
   /** The place on that way from which one sees as much as through the free eye. */
   private handWay = 0;
   private handSize = 0;
+  private sinceLooked = 0;
   private walls: readonly Wall[] | null = null;
   /** Whether years pass. The planets in the sky then wait, unless the eye is outside. */
   playing = false;
@@ -316,22 +333,67 @@ export class ColonyView {
     if (!colony || other || house === null || house === colony.house) return;
     const row = colony.rowOf(house);
     if (row === null) return;
-    const before = colony.target && this.position > 0.02 ? this.path : null;
+    const before = colony.target ? this.pathToLeave : null;
     colony.target = { placement: row, slot: 0 };
     if (!before) return;
     this.oldPath = before;
     this.turned = 0;
   }
 
+  /** The way that the film turns away from when its window changes. A free eye is on none. */
+  private get pathToLeave(): DescentPath | null {
+    return this.position > 0.02 && !this.camera.isFree ? this.path : null;
+  }
+
   /** From high above, people outside are too small to be seen. */
   private get areWalkersSeen(): boolean {
-    return this.position > 0.4;
+    return this.position > (this.shownWalkers ? LOSES_WALKERS : ASKS_FROM);
+  }
+
+  /** Whether the eye is at the window that the page tells about, or could go straight down to it. */
+  get isAtWindow(): boolean {
+    const { focus } = this.camera;
+    const window = this.lead?.window;
+    return !focus || (!!window && focus.distanceTo(window) < AT_WINDOW);
+  }
+
+  /**
+   * Lets the home that a visitor has come to be the one that the page tells about, and draws people
+   * around it. Returns whether that has changed.
+   */
+  private lookAround(seconds: number): boolean {
+    this.sinceLooked += seconds;
+    const { focus, at } = this.camera;
+    const wasNear = this.colonies.some(({ near }) => near !== null);
+    if (!focus) {
+      for (const colony of this.colonies) colony.near = null;
+      return wasNear;
+    }
+    // While the hand moves, nobody can look at anybody, and this costs a moment.
+    if (this.sinceLooked < LOOKS_AGAIN || !(at.followed || this.camera.isAtRest)) return false;
+    this.sinceLooked = 0;
+    let isElsewhere = false;
+    for (const colony of this.colonies) {
+      const { near } = colony;
+      if (near && Math.hypot(near.x - focus.x, near.z - focus.z) < MOVES_ON) continue;
+      colony.near = { x: focus.x, z: focus.z };
+      isElsewhere = true;
+    }
+    const [colony, other] = this.colonies;
+    if (!colony || other || colony.isFollowing || at.size > SEES_HOMES) return isElsewhere;
+    const found = colony.windowNear(focus);
+    if (!found || found.placement === colony.target?.placement) return isElsewhere;
+    const away = (window: Vector3 | null): number => window?.distanceTo(focus) ?? Infinity;
+    if (away(colony.town.windowPosition(found)) > away(colony.window) - CLEARLY_CLOSER)
+      return isElsewhere;
+    colony.target = found;
+    return true;
   }
 
   /** Where people have taken a house apart, there is no window any more. The eye turns to another. */
   private leaveFloor(): void {
     if (!this.colonies.some((colony) => colony.hasLostTarget)) return;
-    const before = this.position > 0.02 ? this.path : null;
+    const before = this.pathToLeave;
     for (const colony of this.colonies) colony.target = null;
     if (!before) return;
     this.oldPath = before;
@@ -453,7 +515,7 @@ export class ColonyView {
     const bend = lead?.target ? lead.bendTo(lead.target.placement) : null;
     const ring =
       world.look.cloudWorld && facts.star && stand ? beforeStar(star, stand, window) : null;
-    if (among !== this.among && this.path && this.position > 0.02) {
+    if (among !== this.among && this.pathToLeave) {
       this.oldPath = this.path;
       this.turned = 0;
     }
@@ -486,7 +548,7 @@ export class ColonyView {
       if (this.visited.size >= lead.litHomes) this.visited.clear();
       if (another) this.visited.add(lead.house!);
     }
-    const before = this.position > 0.02 ? this.path : null;
+    const before = this.pathToLeave;
     for (const colony of this.colonies) colony.target = null;
     this.refresh();
     this.oldPath = before;
@@ -499,6 +561,9 @@ export class ColonyView {
     this.closeUp = wanted;
     this.refresh();
   }
+  get furnished(): boolean {
+    return this.closeUp;
+  }
 
   /** Lets seconds pass for the eye and for the people outside. Returns whether anything moved. */
   advance(seconds: number): boolean {
@@ -508,15 +573,24 @@ export class ColonyView {
     const circling = this.around?.advance(seconds, { wait, follow: this.position < 0, calm });
     const opening = this.stage.eyes.advance(seconds);
     this.camera.calm = calm;
+    this.camera.carry(circling ? (this.around?.turnedBy ?? 0) : 0);
     const steered = this.camera.advance(seconds);
     if (this.camera.isFree) this.findPlace();
+    const elsewhere = this.lookAround(seconds);
     const changing =
       this.weather(1 - Math.exp(-seconds / WEATHER_SECONDS)) ||
       circling === true ||
       opening ||
+      elsewhere ||
       steered;
     let walking = false;
-    if (calm && (wait !== this.shownPlaying || (this.areWalkersSeen && !this.shownWalkers))) {
+    if (elsewhere) {
+      this.refresh();
+      walking = true;
+    } else if (
+      calm &&
+      (wait !== this.shownPlaying || (this.areWalkersSeen && !this.shownWalkers))
+    ) {
       // People stand outside again once the years stand still, and leave when they go on. Nobody
       // has kept them up to date while the eye was too high to see them.
       this.refresh();
@@ -527,6 +601,10 @@ export class ColonyView {
       const walked = this.walked + seconds;
       const stepped = Math.floor(walked * 7) > step;
       for (const colony of this.colonies) if (colony.walk(walked, stepped)) walking = true;
+      if (walking) this.walked = walked;
+    } else if (this.position > ROTORS_FROM && !calm) {
+      const walked = this.walked + seconds;
+      for (const colony of this.colonies) if (colony.spin(walked)) walking = true;
       if (walking) this.walked = walked;
     }
     // The eye has to be low to see waves move, and ice lies still.
@@ -826,7 +904,9 @@ export class ColonyView {
     const pose = override ?? this.pose(aspect);
     if (pose)
       for (const colony of this.colonies) {
-        colony.seenFrom(pose.position);
+        if (pose.hand)
+          colony.seenFrom(pose.hand.focus, clamp(pose.hand.size * 1.6, 20, WALKERS_REACH));
+        else colony.seenFrom(pose.position);
         colony.strew(pose.position);
       }
     const [, other] = this.colonies;

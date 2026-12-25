@@ -197,6 +197,32 @@ export class ViewCamera {
     return { scale, height, size, heading: headingOf(orbit), followed: this.followed };
   }
 
+  /** The place on the ground that the eye looks at, or null while it belongs to the film. */
+  get focus(): Vector3 | null {
+    if (!this.free || !this.world) return null;
+    return this.world.center.clone().addScaledVector(this.orbit.up, this.floor);
+  }
+
+  /** Whether nobody moves the eye just now, and nothing carries it on. */
+  get isAtRest(): boolean {
+    const { push, steered } = this;
+    return (
+      !this.flying &&
+      !this.held &&
+      push.speed === 0 &&
+      push.turn === 0 &&
+      push.tilt === 0 &&
+      Object.values(steered).every((share) => Math.abs(share) < 0.01) &&
+      Math.abs(Math.log(this.wanted / this.orbit.size)) < 0.01
+    );
+  }
+
+  /** Turns with the fixed stars by an angle while the years pass, as far out as they are seen. */
+  carry(angle: number): void {
+    const path = this.free && angle !== 0 ? this.world?.beyond() : null;
+    if (path) this.orbit.round -= angle * outsideShare(path, this.orbit.size);
+  }
+
   /** Comes to another world, or lets go of the last one. The film has the eye then. */
   setWorld(world: Surroundings | null): void {
     this.world = world;

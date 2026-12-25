@@ -23,8 +23,8 @@ export interface GestureOptions {
   onMove?: () => void;
   /** Whether the camera may be moved now. */
   isReady?: () => boolean;
-  /** Goes to what lies under a double click. Without it, the eye goes to that place of the ground. */
-  onDouble?: (event: PointerEvent, spot: Spot) => void;
+  /** Goes to what a double click points at. If it returns false, the eye goes to that place. */
+  onDouble?: (event: PointerEvent) => boolean;
 }
 
 /** Way that a finger may tremble while it points at something, in pixels. */
@@ -169,9 +169,7 @@ export function bindGestures(
       options.onTap?.(event);
       return;
     }
-    const spot = spotOf(at(event));
-    if (options.onDouble) options.onDouble(event, spot);
-    else camera.leapTo(spot, LEAP);
+    if (!options.onDouble?.(event)) camera.leapTo(spotOf(at(event)), LEAP);
     onMove();
   };
   listen('pointerup', lift);

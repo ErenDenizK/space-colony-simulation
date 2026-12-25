@@ -206,6 +206,34 @@ describe('an eye that moves', () => {
     expect(changes).toBe(2);
   });
 
+  it('says what it looks at once it rests', () => {
+    const { camera } = over({ hills: 30 });
+    expect(camera.focus).toBeNull();
+    camera.place(300, -120, 200, 0.4);
+    expect(camera.isAtRest).toBe(true);
+    const focus = camera.focus!;
+    expect(focus.x).toBeCloseTo(300, 0);
+    expect(focus.z).toBeCloseTo(-120, 0);
+    expect(camera.pose(ASPECT)!.hand!.focus.distanceTo(focus)).toBeLessThan(0.01);
+    camera.nearer(4);
+    expect(camera.isAtRest).toBe(false);
+    pass(camera, 4);
+    expect(camera.isAtRest).toBe(true);
+    expect(camera.pose(ASPECT)!.hand!.size).toBeCloseTo(50, 0);
+  });
+
+  it('turns with the stars only where they are all around', () => {
+    const turned = (size: number): number => {
+      const { camera } = over();
+      camera.place(0, 0, size, 0);
+      const before = lookOf(camera.pose(ASPECT)!);
+      camera.carry(0.5);
+      return before.angleTo(lookOf(camera.pose(ASPECT)!));
+    };
+    expect(turned(400)).toBeLessThan(1e-6);
+    expect(turned(2e9)).toBeGreaterThan(0.1);
+  });
+
   it('stays with somebody who walks, while a visitor turns', () => {
     const walker = new Vector3(20, 1, 10);
     const { camera } = over({ whereIs: () => ({ position: walker.clone(), size: 9 }) });
