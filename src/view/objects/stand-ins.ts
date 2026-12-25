@@ -20,45 +20,57 @@ const WALL: Rgb = [0.74, 0.6, 0.41];
 const shell = (color: Rgb = SHELL): Paint => ({ color, gloss: 0.2, soiled: 1.1 });
 const soil: Paint = { color: SHELL, finish: FINISH.soil, gloss: 0 };
 
-/** Soil banked along the two sides of a hall, which also shields it from radiation. */
+/**
+ * Soil banked along the two sides of a hall, which also shields it from radiation.
+ *
+ * Each side is one heap: high against the wall, round at both ends, and running
+ * out flat, so that no edge shows where it meets the ground.
+ */
 function addBanks(shape: Shape, width: number, height: number, length: number): void {
   shape.use(soil);
-  const profile: [number, number][] = [];
-  let steps = 9;
-  for (let i = 0; i <= steps; i += 1) {
-    const u = i / steps;
-    // From the wall outward, first steep, then running out flat.
-    const out = u * height * 1.9;
-    profile.push([width / 2 - 0.55 + out, height * 0.62 * Math.pow(1 - u, 1.7) - 0.05]);
-  }
-  // The edge goes on below the ground, so that it stays closed over a hollow.
-  steps += 1;
-  profile.push([width / 2 - 0.55 + height * 1.9 + 1.6, -0.9]);
+  const parts = 22;
+  const steps = 11;
+  const wall = width / 2 - 0.55;
   for (const side of [1, -1]) {
+    const at = (t: number, u: number): Point => {
+      const along = 2 * t - 1;
+      const round = Math.pow(Math.max(0, 1 - Math.pow(Math.abs(along), 3.2)), 0.7);
+      // Nobody shovels a straight line.
+      const uneven = 1 + 0.05 * Math.sin(along * 3.1 + side * 1.3);
+      const reach = height * (0.12 + 1.95 * round * uneven);
+      const crest = height * 0.64 * Math.pow(round, 0.8) * uneven;
+      const x = wall + u * reach;
+      const heap = 0.5 + 0.5 * Math.cos(Math.PI * u);
+      const y = crest * (0.7 * heap + 0.3 * Math.pow(1 - u, 1.7)) - 0.09 * u * u;
+      // The ends lean inward, around the corner of the hall.
+      return [side * x, y, along * (length / 2 + 0.7 - 0.5 * u * Math.abs(along))];
+    };
     const rows: number[][] = [];
-    const parts = 12;
     for (let k = 0; k <= parts; k += 1) {
       const t = k / parts;
-      // The bank thins out at both ends.
-      const end = Math.min(1, Math.sin(Math.PI * Math.min(1, Math.max(0, t))) * 2.4);
-      const z = (t - 0.5) * (length + 1.6);
-      rows.push(
-        profile.map(([x, y], i) => {
-          const px = width / 2 - 0.55 + (x - width / 2 + 0.55) * (0.45 + 0.55 * end);
-          const next = profile[Math.min(i + 1, steps)]!;
-          const before = profile[Math.max(i - 1, 0)]!;
-          const nx = before[1] - next[1];
-          const ny = next[0] - before[0];
-          const l = Math.hypot(nx, ny);
-          return shape.vertex(
-            [side * px, y < -0.1 ? y : Math.max(-0.05, y * end), z],
-            [(side * nx) / l, ny / l, (t < 0.12 ? -0.5 : t > 0.88 ? 0.5 : 0) * end],
-          );
-        }),
-      );
+      const row: number[] = [];
+      for (let i = 0; i <= steps; i += 1) {
+        const u = i / steps;
+        const d = 0.012;
+        const [a, b] = [at(Math.max(0, t - d), u), at(Math.min(1, t + d), u)];
+        const [c, e] = [at(t, Math.max(0, u - d)), at(t, Math.min(1, u + d))];
+        const [px, py, pz] = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+        const [qx, qy, qz] = [e[0] - c[0], e[1] - c[1], e[2] - c[2]];
+        const n: Point = [
+          side * (py * qz - pz * qy),
+          side * (pz * qx - px * qz),
+          side * (px * qy - py * qx),
+        ];
+        const l = Math.hypot(...n) || 1;
+        row.push(shape.vertex(at(t, u), [n[0] / l, n[1] / l, n[2] / l]));
+      }
+      // The edge goes on below the ground, so that it stays closed over a hollow.
+      const [x, , z] = at(t, 1);
+      row.push(shape.vertex([x + side * 1.6, -0.9, z], [0, 1, 0]));
+      rows.push(row);
     }
     for (let k = 0; k < parts; k += 1)
-      for (let i = 0; i < steps; i += 1) {
+      for (let i = 0; i <= steps; i += 1) {
         const a = rows[k]![i]!;
         const b = rows[k]![i + 1]!;
         const c = rows[k + 1]![i]!;

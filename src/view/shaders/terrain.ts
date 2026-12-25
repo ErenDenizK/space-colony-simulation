@@ -262,7 +262,7 @@ void main() {
     n = normalize(n - slope * 0.05 * lively);
   } else {
     walls = max(smoothstep(0.9, 0.66, level), vGround.r * smoothstep(0.985, 0.86, level));
-    float bare = (1.0 - walls) * (uSea > 0.5 ? smoothstep(0.0, 6.0, vSea) : 1.0);
+    float bare = (1.0 - walls) * (uSea > 0.5 ? smoothstep(0.0, 4.0, vSea) : 1.0);
     color = coveredGround(vPosition, planet, altitude, level, walls, bare, vGround.b, vGround.g, worn, n, open);
   }
 
@@ -275,7 +275,8 @@ void main() {
     float edge = max(fwidth(vSea), 0.02);
     wet = smoothstep(edge, -edge, vSea);
     // A dark, damp shore.
-    color *= mix(1.0, 0.62, smoothstep(9.0, 0.0, vSea) * (1.0 - wet) * (1.0 - ice));
+    float damp = mix(2.0, 9.0, smoothstep(1500.0, 7000.0, away));
+    color *= mix(1.0, 0.62, smoothstep(damp, 0.0, vSea) * (1.0 - wet) * (1.0 - ice));
     float veins = texture(uNoise, planet / 5200.0).b;
     // From orbit the cracks are thinner than a pixel and would break up into dashes.
     float width = max(length(dFdx(planet)), length(dFdy(planet)));

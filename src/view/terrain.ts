@@ -59,6 +59,9 @@ function visible(wavelength: number, spacing: number): number {
   return smoothstep(2.2, 5, wavelength / Math.max(spacing, 0.01));
 }
 
+/** Height of the ground below a town that stands by the water, in meters. */
+const PLAIN_ABOVE_SEA = 7;
+
 export class Terrain {
   readonly look: Look;
   readonly seaLevel: number;
@@ -430,7 +433,37 @@ export class Terrain {
   prepare(direction: Vector, inner: number, outer: number): void {
     this.pad = null;
     if (this.look.cloudWorld) return;
-    this.pad = { direction, height: this.sample(direction, 1).height, inner, outer };
+    const { height } = this.sample(direction, 1);
+    this.pad = { direction, height: Math.min(height, this.plainHeight(direction)), inner, outer };
+  }
+
+  /** Mean height over a few steps around a place. A cliff in the sea would leave a ragged edge. */
+  private softened(d: Vector, height: number, spacing: number): number {
+    const frame = frameAt(d, this.look.radius);
+    let sum = height * 2;
+    for (let i = 0; i < 8; i += 1) {
+      const angle = (i / 8) * Math.PI * 2;
+      const reach = i % 2 === 0 ? 8 : 15;
+      const at = directionFromSite(frame, Math.sin(angle) * reach, 0, Math.cos(angle) * reach);
+      sum += this.landHeight(at, spacing);
+    }
+    return sum / 10;
+  }
+
+  /** Towns by the water stand on a low plain, so that the ground meets the water gently. */
+  private plainHeight(direction: Vector): number {
+    if (this.look.sea.kind === 'none') return Infinity;
+    const frame = frameAt(direction, this.look.radius);
+    for (let i = 0; i < 16; i += 1) {
+      const angle = (i / 16) * Math.PI * 2;
+      for (const reach of [140, 260, 380]) {
+        const [x, z] = [Math.sin(angle) * reach, Math.cos(angle) * reach];
+        if (this.sample(directionFromSite(frame, x, 0, z), 20).aboveSea < 0) {
+          return this.seaLevel + PLAIN_ABOVE_SEA;
+        }
+      }
+    }
+    return Infinity;
   }
 
   /** The ground in one direction. `spacing` is the distance between samples, in meters. */
@@ -446,9 +479,12 @@ export class Terrain {
       const dz = (d[2] - pad.direction[2]) * R;
       const distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
       if (distance < pad.outer) {
+        if (this.look.sea.kind !== 'none' && Math.abs(height - this.seaLevel) < 45) {
+          height = this.softened(d, height, spacing);
+        }
         const keep = smoothstep(pad.inner, pad.outer, distance);
         // Streets need gentle ground, though not a table. Nobody moves the water's edge.
-        const beach = smoothstep(this.seaLevel + 9, this.seaLevel, height);
+        const beach = smoothstep(this.seaLevel + 11, this.seaLevel, height);
         height = lerp(pad.height + (height - pad.height) * 0.2, height, Math.max(keep, beach));
         rock *= keep;
         dune *= keep;
