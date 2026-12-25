@@ -295,15 +295,60 @@ bool isCarriedOff() {
   return vLocal.y > leftOf(aging.y) * (0.95 + 0.25 * luck);
 }
 
-/** Whether a sheet of the skin of a wreck is gone. The place is that of the pixel, on its wall. */
-float goneAt(vec2 cell, float most) {
-  float luck = fract(sin(dot(cell, vec2(12.99, 78.23)) + vState.z * 91.0) * 4375.85);
-  return step(luck, most);
-}
-
 ${BLACKENED}
-#if !defined(BAR) && !defined(FILM) && !defined(HOSTED)
+#ifndef HOSTED
 uniform vec4 uVents[${MAX_VENTS}]; // x, top, z, and half the width of each opening, 0 without one
+#endif
+#if defined(FILM) && !defined(HOSTED)
+float luckOf(float i, float seed) { return fract(sin(i * 12.99 + seed * 78.23) * 4375.85); }
+/**
+ * How a pane has broken: whether nothing is left here, and how much a crack shows. Something hit it
+ * at one point. From there, cracks run out in straight lines. Between them, splinters hold on to the
+ * frame and point back to where it was hit.
+ */
+vec2 brokenAt(float much, float pixel) {
+  vec4 row = vec4(0.0);
+  float nearest = 1e3;
+  for (int i = 0; i < ${MAX_VENTS}; i++) {
+    float off = uVents[i].w > 0.0 ? length(vLocal.xz - uVents[i].xz) - uVents[i].w : 1e3;
+    if (off < nearest) { nearest = off; row = uVents[i]; }
+  }
+  if (row.w <= 0.0) return vec2(0.0);
+  // A long row of panes was hit more than once.
+  float hits = max(1.0, floor(row.w / 1.7));
+  float wide = 2.0 * row.w / hits;
+  float along = vLocal.x + vLocal.z - row.x - row.z + row.w;
+  float cell = clamp(floor(along / wide), 0.0, hits - 1.0);
+  float seed = vState.z + 0.37 * cell;
+  vec2 to = vec2(along - wide * (cell + 0.2 + 0.6 * luckOf(1.0, seed)), vLocal.y - row.y + 0.35 + 0.5 * luckOf(2.0, seed));
+  float r = length(to);
+  // Eleven cracks at uneven angles. The place lies between two of them.
+  float turn = 11.0 * (atan(to.y, to.x) / (2.0 * PI) + 0.5);
+  float close = floor(turn + 0.5);
+  float line = close + 0.7 * (luckOf(mod(close, 11.0), seed + 0.1) - 0.5);
+  float beyond = turn < line ? close - 1.0 : close + 1.0;
+  float other = beyond + 0.7 * (luckOf(mod(beyond, 11.0), seed + 0.1) - 0.5);
+  float share = (turn - line) / (other - line);
+  float first = mod(min(close, beyond), 11.0);
+  // The tip of the splinter between them, and how far the pane is gone along both cracks.
+  float at = 0.25 + 0.5 * luckOf(first, seed + 0.2);
+  if (turn < line) at = 1.0 - at;
+  float size = much * (0.6 + 0.6 * luckOf(3.0, seed));
+  float tip = size * (0.1 + 0.55 * luckOf(first, seed + 0.3));
+  float gone = size * (0.45 + 0.9 * luckOf(mod(share < at ? close : beyond, 11.0), seed + 0.4));
+  float edge = share < at ? share / at : (1.0 - share) / (1.0 - at);
+  // The inverse of a distance changes evenly along a straight line.
+  float rim = 1.0 / mix(1.0 / gone, 1.0 / max(tip, 0.02), edge);
+  float off = r * min(abs(share), abs(1.0 - share)) * abs(other - line) * 2.0 * PI / 11.0;
+  float run = size * (0.9 + 1.6 * luckOf(mod(share < 0.5 ? close : beyond, 11.0), seed + 0.5));
+  float width = max(0.003, 0.7 * pixel);
+  float crack = smoothstep(width, 0.3 * width, off) * smoothstep(run, 0.7 * run, r) * min(1.0, 0.004 / width);
+  // Broken edges catch the light.
+  float glint = smoothstep(2.5 * width, 0.0, r - rim) * min(1.0, 0.008 / width);
+  return vec2(step(r, rim), max(crack, glint));
+}
+#endif
+#if !defined(BAR) && !defined(FILM) && !defined(HOSTED)
 /**
  * What a fire has left on the walls. Black smoke flew out of every opening to all sides. The cloth
  * between the ribs is burned away, and behind it, it is dark.
@@ -476,25 +521,29 @@ vec3 shaded() {
   } else {
     bool cloud = uCloudWorld > 0.5;
     vec3 grime = settling();
-    float speck = texture(uNoise, vPosition / 7.0).g;
-    float fine = neglect > 0.0 ? texture(uNoise, vPosition / 1.7).r : 0.5;
+    vec4 speckled = texture(uNoise, vPosition / 7.0);
+    float speck = speckled.g;
+    bool aging = neglect + wreck > 0.0;
+    vec4 grain = aging ? texture(uNoise, vPosition / 0.43) : vec4(0.5);
+    vec4 streaks = aging ? texture(uNoise, vLocal * vec3(1.9, 0.17, 1.9)) : vec4(0.5);
+    // In folds, beside straps, and below frames, less of the sky is seen.
+    float nook = 1.0 - vTrait.z;
     float tone = toneOf(vState.w);
     if (finish == 0) color *= cloud || tone > 1.5 ? 1.0 : tone;
 
     if (wreck > 0.0 && finish == 0 && !isTakenApart(vState.w)) {
-      // Panels of the outer skin are gone here and there, and bare sheet shows below them.
-      vec3 m = abs(n * mat3(vPlace));
-      vec2 on = m.y > max(m.x, m.z) ? vLocal.xz : m.x > m.z ? vLocal.zy : vLocal.xy;
-      vec2 sheet = on / vec2(1.7, 1.05) + (fine - 0.5) * 0.22;
-      vec2 cell = floor(sheet);
-      // Wind starts at a weak spot and takes the neighbors, so gaps come in groups.
-      float weak = smoothstep(0.38, 0.68, texture(uNoise, vLocal / 19.0 + vState.z * 3.0).r);
+      // The cloth gives way where it was sewn: along a strap or a frame, where a fold takes the light.
+      // Wind starts at a weak spot, so tears come in groups.
+      float weak = smoothstep(0.3, 0.7, speckled.r) * smoothstep(0.2, 0.9, wreck);
+      float torn = 1.15 * nook + 0.55 * (streaks.g - 0.5) + 0.05 * (grain.g - 0.5) - mix(0.85, 0.22, weak);
       // Doors and frames are darker than the skin and stay in place.
       // So does the cloth of the gas envelopes, far above the decks.
       float skin = smoothstep(0.24, 0.32, grayOf(color)) * step(vLocal.y, 30.0);
-      float gone = goneAt(cell, 0.05 + 0.5 * weak) * smoothstep(0.35, 0.9, wreck) * skin;
-      float under = smoothstep(1.0, 0.8, sheet.y - cell.y);
-      color = mix(color, color * vec3(0.6, 0.52, 0.44) * (0.7 + 0.5 * fine) * mix(0.6, 1.0, under), gone);
+      // The edge has curled up and catches the light, and what lies behind it is in its shadow.
+      float rim = smoothstep(-0.07, -0.015, torn) * smoothstep(0.012, -0.004, torn);
+      float gone = smoothstep(-0.004, 0.012, torn);
+      vec3 behind = color * vec3(0.4, 0.35, 0.31) * (0.6 + 0.8 * grain.r) * mix(0.35, 1.0, smoothstep(0.0, 0.14, torn));
+      color = mix(color * (1.0 + 0.14 * rim * skin), behind, gone * skin);
       gloss *= 1.0 - wreck;
     }
 #if !defined(BAR) && !defined(FILM) && !defined(HOSTED)
@@ -517,14 +566,20 @@ vec3 shaded() {
     } else {
       // Soil gathers low on walls and on level surfaces. That ties an object to its ground.
       vec3 dust = mix(uPlain, uFrostColor, uFrost * max(smoothstep(0.3, 0.8, level), neglect));
-      float climb = vTrait.y + (neglect > 0.0 ? neglect * (0.7 + 1.5 * texture(uNoise, vPosition / 13.0).r) : 0.0);
-      float low = climb > 0.0 ? 1.0 - smoothstep(climb * 0.6 * neglect, climb, base + (speck - 0.5) * 0.9) : 0.0;
+      float climb = vTrait.y + neglect * (0.7 + 1.5 * speckled.b);
+      float low = climb > 0.0 ? 1.0 - smoothstep(climb * 0.6 * neglect, climb, base + (speck - 0.5) * 0.9 + (grain.g - 0.5) * 0.3) : 0.0;
       float lying = smoothstep(0.35, 0.95, level) * (0.25 + 0.35 * vState.z + 0.3 * uFrost);
       // Little stays on what is as smooth as solar film, and people wipe it.
       lying *= 1.0 - 0.75 * smoothstep(0.42, 0.5, vTrait.x);
       float covered = clamp(low * mix(0.75, 0.95, neglect) + lying * (0.6 + 0.8 * speck), 0.0, 0.92);
-      // Without anyone to sweep, a film covers walls, and roofs disappear below it.
-      float film = 0.1 + 0.36 * fine + 0.8 * smoothstep(0.1, 0.8, level);
+      // Without anyone to sweep, dust gathers on the upper side of every fold, in every nook, and
+      // where the wind blows it against a wall. From there it runs down in streaks and thins out.
+      float upright = 1.0 - smoothstep(0.2, 0.75, abs(level));
+      float blown = uTread.w * max(dot(n.xz, -uWind), 0.0);
+      float runs = smoothstep(0.44, 0.74, streaks.r) * (0.4 + nook);
+      float film = 0.08 + 0.85 * smoothstep(-0.04, 0.55, level) + 0.5 * smoothstep(0.08, 0.5, nook)
+        + upright * (0.6 * runs + 0.25 * blown);
+      film += (grain.r - 0.5) * 1.1 * film * max(1.25 - film, 0.0);
       float aged = max(covered, clamp(neglect * film, 0.0, 0.95));
       if (finish != 0) aged *= neglect;
       color = mix(color, dust, aged);
@@ -626,8 +681,15 @@ vec4 filmed() {
   float neglect = aging.x;
   float wreck = aging.y;
   bool burned = isBurned(vState.w);
-  if (wreck > 0.0 || burned) {
-    // The skin of a ruined greenhouse hangs in rags, and panes are gone. Fire leaves little of it.
+  float splits = 0.0;
+  if (glass && (wreck > 0.0 || burned)) {
+#ifndef HOSTED
+    vec2 broken = brokenAt(burned ? 1.6 : smoothstep(0.1, 0.8, wreck), length(cameraPosition - vPosition) / 900.0);
+    if (broken.x > 0.5) discard;
+    splits = broken.y;
+#endif
+  } else if (wreck > 0.0 || burned) {
+    // The skin of a ruined greenhouse hangs in rags. Fire leaves little of it.
     float weak = texture(uNoise, vLocal / vec3(9.0, 23.0, 23.0) + vState.z).r * 0.7
       + texture(uNoise, vLocal / vec3(1.6, 4.0, 4.0)).g * 0.3;
     if (weak > (burned ? 0.39 : mix(0.95, 0.5, wreck))) discard;
@@ -649,7 +711,10 @@ vec4 filmed() {
   // Dust lies on what faces up, and rain or wind has drawn it down in streaks.
   float fine = texture(uNoise, vPosition / 1.3).g * 0.6 + texture(uNoise, vPosition * vec3(1.7, 0.35, 1.7)).r * 0.4;
   float dust = glass ? 0.015 : 0.035 + 0.1 * smoothstep(0.35, 0.8, fine) + 0.12 * max(dot(n, up), 0.0);
-  dust = mix(dust, clamp(0.25 + 0.75 * fine, 0.0, 0.8), neglect);
+  // Behind a pane that nobody wipes, most of it lies on the sill and in the lower corners.
+  float sill = glass ? smoothstep(1.0, 0.0, (vLocal.y - 1.05) / (0.4 + 1.3 * fine)) : 0.0;
+  dust = mix(dust, glass ? 0.1 + 0.32 * fine + 0.62 * sill * sill : clamp(0.25 + 0.75 * fine, 0.0, 0.8), neglect);
+  dust = max(dust, 0.75 * splits);
   vec3 lying = reflected(mix(settling(), vec3(0.6), glass ? 0.0 : 0.4), light);
   if (hoar > 0.0) dust = max(dust, hoarOn(dot(n, up)));
   // Lamps behind a film make it shine a little by night.
