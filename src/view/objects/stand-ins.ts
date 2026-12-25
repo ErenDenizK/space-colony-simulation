@@ -223,8 +223,20 @@ export function house(variant: number): ObjectModel {
   const wallColor: Rgb = [WALL, [0.66, 0.6, 0.48], [0.72, 0.52, 0.36]][pick(3)] as Rgb;
   shape.use(room(wallColor));
   shape.face([[left, floor, far], [right, floor, far], [right, top, far], [left, top, far]]);
-  shape.face([[left, floor, near], [left, floor, far], [left, top, far], [left, top, near]]);
-  shape.face([[right, floor, far], [right, floor, near], [right, top, near], [right, top, far]]);
+  // Under the shell, the outer wall leans inward.
+  const bend = 1.75;
+  const lean = 0.75;
+  const outer = mirror > 0 ? left : right;
+  const upper = outer + lean * mirror;
+  const wall = (x0: number, y0: number, x1: number, y1: number, x: 'left' | 'right'): void => {
+    if (x === 'left') shape.face([[x0, y0, near], [x0, y0, far], [x1, y1, far], [x1, y1, near]]);
+    else shape.face([[x0, y0, far], [x0, y0, near], [x1, y1, near], [x1, y1, far]]);
+  };
+  const side = mirror > 0 ? 'left' : 'right';
+  wall(outer, floor, outer, bend, side);
+  wall(outer, bend, upper, top, side);
+  const other = mirror > 0 ? right : left;
+  wall(other, floor, other, top, mirror > 0 ? 'right' : 'left');
   shape.use(room([0.68, 0.6, 0.48]));
   shape.face([[left, top, far], [right, top, far], [right, top, near], [left, top, near]]);
   shape.use(room([0.24, 0.13, 0.065]));

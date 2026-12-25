@@ -114,7 +114,7 @@ void main() {
   if (finish == 2) {
     // Walls of a room that are seen almost from their edge get an inexact depth and could
     // shine through the front of the house. Everything inside counts as a little farther away.
-    float away = gl_Position.w + 1.5;
+    float away = gl_Position.w + 0.6;
     gl_Position.z = (projectionMatrix[3][2] - projectionMatrix[2][2] * away) * gl_Position.w / away;
   }
 }
