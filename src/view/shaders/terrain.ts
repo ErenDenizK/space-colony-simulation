@@ -305,6 +305,7 @@ Skin skinOf(vec3 p, vec3 up, vec3 land, float cover, float worn, inout vec3 colo
   float covered = uFloorTiles[2].z > 0.0 ? 1.0 - smoothstep(0.78, 0.97, max(abs(at.x - uFloorTiles[2].x), abs(at.y - uFloorTiles[2].y)) / uFloorTiles[2].z) : 0.0;
   covered *= flat_;
   // Hollows see less of the sky than the ground around them.
+  float unpressed = open;
   float around = floorAt(at, vec2(0.3, 0.0), vec2(0.0, 0.3)).x;
   open *= mix(1.0, clamp(1.0 + (here.x - around) * 9.0, 0.45, 1.08), covered);
   n = normalize(n - vec3(slope.x, 0.0, slope.y) * covered);
@@ -353,15 +354,22 @@ Skin skinOf(vec3 p, vec3 up, vec3 land, float cover, float worn, inout vec3 colo
     float steep = length(rises);
     float holds = mix(0.035, 0.1, here.y * covered);
     float stands = 1.0 - smoothstep(holds, 2.2 * holds, steep);
-    pool = lying * stands;
-    soaked = pool;
+    // Read as wide as a pixel is long, which is many times its width where one looks along the ground.
+    // Otherwise the small lumps at the edge of a puddle would become a row of steps.
+    pool = floorAt(at, vec2(wide, 0.0), vec2(0.0, wide)).z * covered * stands;
+    // The ground draws water up around it, over half a meter and more.
+    float drawn = max(wide, 0.6);
+    soaked = max(pool, floorAt(at, vec2(drawn, 0.0), vec2(0.0, drawn)).z * covered * stands);
     if (stands < 1.0) soaked += (1.0 - stands) * 0.5 * covered * runnels(at, rises) * smoothstep(0.0, 0.4, wet);
   }
   // Around each puddle the ground is wet and dark. A pixel that holds both water and bank shows a
-  // share of each, or the edge of a puddle far away would be a row of steps.
+  // share of each.
   color *= 1.0 - 0.55 * smoothstep(0.08, 0.62, soaked);
   float mixed = clamp(0.5 * fwidth(pool), 0.0, 0.4);
-  skin.film = smoothstep(0.6 - mixed, 0.86 + mixed, pool) * mix(1.0, 0.75, smoothstep(0.02, 0.12, skin.foot));
+  skin.film = smoothstep(0.6 - mixed, 0.76 + mixed, pool) * mix(1.0, 0.75, smoothstep(0.02, 0.12, skin.foot));
+  // Below water, little light and shadow is left of the relief.
+  n = normalize(mix(n, land, 0.85 * skin.film));
+  open = mix(open, unpressed, 0.85 * skin.film);
   float dusted = uFeel.z > 0.0 ? 0.0 : lying * (1.0 - cover);
   color = mix(color, uFrostColor, dusted * 0.85);
   skin.snow = max(skin.snow, dusted);
@@ -370,7 +378,7 @@ Skin skinOf(vec3 p, vec3 up, vec3 land, float cover, float worn, inout vec3 colo
 
   skin.lit = 1.0;
   skin.lamp = 1.0;
-  float sharp = covered * (1.0 - smoothstep(0.02, 0.09, skin.foot));
+  float sharp = covered * (1.0 - skin.film) * (1.0 - smoothstep(0.02, 0.09, skin.foot));
   if (sharp > 0.0) {
     float sine = dot(up, uStarDirection);
     if (uShadowOn > 0.5 && sine > 0.0 && sine < 0.85)
@@ -433,7 +441,8 @@ vec3 answered(Skin skin, vec3 color, vec3 p, vec3 n, vec3 up, vec3 eye, Light li
   float damp = uFeel.z * (1.0 - skin.snow) * 0.28 * smoothstep(0.0, 0.3, uFeel.z);
   float film = max(skin.film, damp);
   if (film > 0.01) {
-    vec3 calm = normalize(mix(n, up, 0.93 * skin.film));
+    // The share of a pixel that is water is already flat.
+    vec3 calm = normalize(mix(n, up, 0.95 * smoothstep(0.0, 0.3, skin.film)));
     float fresnel = 0.02 + 0.98 * pow(clamp(1.0 - dot(calm, eye), 0.0, 1.0), 5.0);
     vec3 way = reflect(-eye, calm);
     vec3 mirrored = skyOnWet(way, up, light.sky) * smoothstep(-0.05, 0.1, dot(way, up));
@@ -713,6 +722,8 @@ void main() {
     vec3 smoothNormal = n;
     float smoothOpen = open;
     skin = skinOf(vPosition, up, normalize(vNormal), snowAt(color), worn, color, n, open);
+    // What holds water is full of mud, so no rock looks out of a puddle.
+    cover.deep = mix(cover.deep, max(cover.deep, 3.0 * land.unsure), smoothstep(0.0, 0.5, skin.film));
     // Only loose ground has this skin. Rock, blocks, and what the sea has washed have their own.
     float own = block ? 1.0 : smoothstep(land.unsure, -land.unsure, cover.deep);
 #ifdef SEA
