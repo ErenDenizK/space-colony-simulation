@@ -297,7 +297,28 @@ export function siteScore(facts: PlanetFacts): number {
   return warmth + load + light + water + winter;
 }
 
-/** Names the three or four things about a planet that a settler would notice first. */
+/** Dangers and hardships that will decide life on a planet, the worst first. */
+function describeTrials(parameters: PlanetParameters, facts: PlanetFacts): string[] {
+  const { site, star } = facts;
+  const long = !parameters.tidallyLocked && star ? site.nightHours : 0;
+  const trials: [string, number][] = [
+    ['violent flares', star ? (star.strongFlaresPerYear * star.flareReach) / 2 : 0],
+    ['restless ground', (site.kind === 'floating' ? 0 : facts.quakesPerYear) / 0.6],
+    [
+      'long storms',
+      (facts.stormsPerYear / 0.7) * clamp(parameters.windMetersPerSecond / 8, 0.4, 1.5),
+    ],
+    [`nights of ${Math.round(long / 24)} days`, long / 24 / 4],
+    ['little light', star ? 1.6 - site.panelLight / 55 : 0],
+    ['hard radiation', site.radiationMilliSievertPerYear / 450],
+  ];
+  return trials
+    .filter(([, weight]) => weight >= 1)
+    .sort((a, b) => b[1] - a[1])
+    .map(([text]) => text);
+}
+
+/** Names what a settler would notice first about a planet, and what will decide life there. */
 export function describePlanet(parameters: PlanetParameters, facts: PlanetFacts): string {
   const parts: string[] = [];
   if (!facts.star) parts.push('No star, heat from below');
@@ -334,6 +355,9 @@ export function describePlanet(parameters: PlanetParameters, facts: PlanetFacts)
   else if (facts.water === 'scarce') parts.push('hardly any water');
   if (facts.gravity > 13) parts.push('heavy gravity');
   else if (facts.gravity < 3) parts.push('weak gravity');
+  const trials = describeTrials(parameters, facts);
+  parts.push(...trials.slice(0, Math.max(1, 4 - parts.length)));
+  if (parts.length === 1) parts.push('and nothing that stands in the way');
   if (parameters.supplyIntervalYears === 0) parts.push('no help from outside');
   return `${parts.slice(0, 5).join(', ')}.`;
 }

@@ -63,6 +63,8 @@ export interface Report {
   root: string;
   /** Why it ended, in a few sentences: what had weakened the colony, and what came then. */
   why: string;
+  /** One person whose life stands for the colony, in a sentence. Empty if nobody fits. */
+  witness: string;
   /** The greatest losses of people, the earliest first. */
   losses: Loss[];
   /** From the end back to its root. */
@@ -114,17 +116,20 @@ export function traceCauses(state: ColonyState, start: number): CauseStep[] {
       previous.event !== null &&
       state.log[previous.event]?.kind === event.kind &&
       event.kind === 'death';
-    const { first, text } = blowOf(state, event);
-    visited.add(event.id).add(first.id);
-    if (!sameKind) steps.push({ day: first.day, text, event: first.id });
-    const root = first.causes[0];
+    const { worst, text } = blowOf(state, event);
+    visited.add(event.id).add(worst.id);
+    if (!sameKind) steps.push({ day: worst.day, text, event: worst.id });
+    const root = worst.causes[0];
     const next =
       root && 'fact' in root
         ? undefined
-        : causeEvents(state, first).find((candidate) => !visited.has(candidate.id));
+        : causeEvents(state, worst).find(
+            // A ship makes it possible to leave. It is never the reason.
+            (candidate) => !visited.has(candidate.id) && candidate.kind !== 'ship-arrived',
+          );
     if (!next) {
-      const fact = first.causes.find((cause) => 'fact' in cause);
-      if (fact && 'fact' in fact) steps.push({ day: first.day, text: fact.fact, event: null });
+      const fact = worst.causes.find((cause) => 'fact' in cause);
+      if (fact && 'fact' in fact) steps.push({ day: worst.day, text: fact.fact, event: null });
     }
     current = next;
   }
@@ -148,7 +153,7 @@ function traceEnding(state: ColonyState, end: number): CauseStep[] {
     const left = before.at(-1)?.population ?? 0;
     if (left > peak * 0.5) return chain;
     const known = new Set(chain.map((step) => step.event));
-    const earlier = greatestLosses(state).find(
+    const earlier = greatestLosses(state, root.day).find(
       ({ first, count }) =>
         first.day < root.day && !known.has(first.id) && count >= Math.max(4, (peak - left) * 0.3),
     );
@@ -241,24 +246,26 @@ function lastLosses(state: ColonyState, years: number): Report['lastLosses'] {
 
 /**
  * Deaths from one cause, with less than a year between them, are one blow. Returns the
- * first of them and how many people it took up to the given event.
+ * worst of them, and how many people died up to the given event.
  */
-function blowOf(state: ColonyState, event: ColonyEvent): { first: ColonyEvent; text: string } {
+function blowOf(state: ColonyState, event: ColonyEvent): { worst: ColonyEvent; text: string } {
   const causeOf = (id: number | undefined): DeathCause | null =>
     state.people[id ?? -1]?.end?.cause ?? null;
   const cause = event.kind === 'death' ? causeOf(event.people[0]) : null;
-  if (!cause || cause === 'old age') return { first: event, text: event.text };
+  if (!cause || cause === 'old age') return { worst: event, text: event.text };
   let first = event;
+  let worst = event;
   let count = event.people.length;
   for (let id = event.id - 1; id >= 0; id -= 1) {
     const other = state.log[id]!;
     if (first.day - other.day > DAYS_PER_YEAR) break;
     if (other.kind !== 'death' || causeOf(other.people[0]) !== cause) continue;
     first = other;
+    if (other.people.length >= worst.people.length) worst = other;
     count += other.people.length;
   }
   const text = first === event ? event.text : `${count} people die ${HOW_THEY_DIE[cause]}.`;
-  return { first, text };
+  return { worst, text };
 }
 
 const SHORTAGE_WORDS: Record<ShortageKind, string> = {
@@ -370,7 +377,7 @@ function explainEnding(state: ColonyState, chain: readonly CauseStep[]): string 
   const earlier = name
     ? state.log.filter((event) => event.kind === root.kind && event.id < root.id).length
     : 0;
-  if (earlier < 3) return `${describeRoot(chain)} ${weakness}`.trim();
+  if (earlier < 3) return `${describeRoot(state, chain)} ${weakness}`.trim();
   const year = Math.floor(root.day / DAYS_PER_YEAR);
   const sudden = (state.outcome?.day ?? state.clock.day) - root.day < 5 * DAYS_PER_YEAR;
   return [
@@ -392,9 +399,10 @@ interface Blow {
 }
 
 /** Every time in which people died of the same thing, with less than a year between them. */
-function listCrises(state: ColonyState): Blow[] {
+function listCrises(state: ColonyState, until = Infinity): Blow[] {
   const found: Blow[] = [];
   for (const event of state.log) {
+    if (event.day > until) break;
     if (event.kind !== 'death') continue;
     const cause = state.people[event.people[0] ?? -1]?.end?.cause;
     if (!cause || cause === 'old age' || cause === 'cancer') continue;
@@ -418,9 +426,10 @@ interface Departure {
 }
 
 /** Every time in which people went home, with less than a few years between the ships. */
-function listDepartures(state: ColonyState): Departure[] {
+function listDepartures(state: ColonyState, until = Infinity): Departure[] {
   const found: Departure[] = [];
   for (const event of state.log) {
+    if (event.day > until) break;
     if (event.kind !== 'departure') continue;
     const known = found.at(-1);
     if (known && event.day - known.last < 3 * DAYS_PER_YEAR) {
@@ -432,22 +441,25 @@ function listDepartures(state: ColonyState): Departure[] {
 }
 
 /**
- * What a colony lost most people to, the worst first: single blows, then slow bleeding from
+ * What a colony lost most people to until a certain day, the worst first: single blows, then slow bleeding from
  * one cause over years.
  */
-function greatestLosses(state: ColonyState): { first: ColonyEvent; count: number; text: string }[] {
-  const blows = listCrises(state);
+function greatestLosses(
+  state: ColonyState,
+  until: number,
+): { first: ColonyEvent; count: number; text: string }[] {
+  const blows = listCrises(state, until);
   const single = [
     ...blows.map(({ first, cause, count }) => ({
       first,
       count,
       text: `${count} people die ${HOW_THEY_DIE[cause]}.`,
     })),
-    ...listDepartures(state).map(({ first, count }) => ({
-      first,
-      count,
-      text: `${count} people go home.`,
-    })),
+    ...listDepartures(state, until).map(({ first, last, count }) => {
+      const year = Math.floor(last / DAYS_PER_YEAR);
+      const span = year > Math.floor(first.day / DAYS_PER_YEAR) ? `Up to year ${year}, ` : '';
+      return { first, count, text: `${span}${countOf(count, 'person goes', 'people go')} home.` };
+    }),
   ].sort((a, b) => b.count - a.count);
   const slow = [...new Set(blows.map((blow) => blow.cause))]
     .map((cause) => {
@@ -481,6 +493,34 @@ function findLosses(state: ColonyState): Loss[] {
     .sort((a, b) => a.day - b.day);
 }
 
+/** How soon a shortage kills. Days without air weigh more than months without spare power. */
+const DEADLINESS: Partial<Record<ShortageKind, number>> = {
+  oxygen: 6,
+  lift: 6,
+  water: 3,
+  warmth: 3,
+  food: 1,
+  power: 0.4,
+};
+
+/** The most dangerous time without something vital, for a colony that never lost many people at once. */
+function closestCall(state: ColonyState): Crisis[] {
+  let worst = 0;
+  let call: ColonyEvent | null = null;
+  for (const over of state.log) {
+    const cause = over.kind === 'shortage-ended' ? over.causes[0] : undefined;
+    const event = cause && 'event' in cause ? state.log[cause.event] : undefined;
+    if (!event || event.weight < 2 || event.kind !== 'shortage') continue;
+    const danger = (over.day - event.day) * (DEADLINESS[event.shortage!] ?? 0);
+    if (danger <= worst) continue;
+    worst = danger;
+    call = event;
+  }
+  if (!call) return [];
+  const root = traceCauses(state, call.id).at(-1)!.text;
+  return [{ day: call.day, event: call.id, text: call.text, root: root === call.text ? '' : root }];
+}
+
 /** Finds up to three times in which many people died of the same thing. */
 function findCrises(state: ColonyState): Crisis[] {
   const populationAt = (day: number): number =>
@@ -509,12 +549,48 @@ function findCrises(state: ColonyState): Crisis[] {
 }
 
 /** Tells where the chain of causes begins: the first event, and the fact behind it. */
-function describeRoot(chain: readonly CauseStep[]): string {
+function describeRoot(state: ColonyState, chain: readonly CauseStep[]): string {
   const fact = chain.at(-1);
   const event = chain.findLast((step) => step.event !== null);
   if (!fact || !event) return '';
   const year = Math.floor(event.day / DAYS_PER_YEAR);
-  return `The trail leads back to year ${year}. ${event.text}${fact === event ? '' : ` ${fact.text}`}`;
+  // An empty store follows from its reason, and says little without it.
+  const shortage = fact !== event && state.log[event.event!]?.kind === 'shortage';
+  const told = shortage ? [fact, event] : fact === event ? [event] : [event, fact];
+  return `The trail leads back to year ${year}. ${told.map((step) => step.text).join(' ')}`;
+}
+
+/**
+ * One life that stands for the colony: the first child of this world while it goes on or when
+ * everyone leaves, and the youngest of the last ones when it dies.
+ */
+function findWitness(state: ColonyState): string {
+  const outcome = state.outcome?.kind ?? 'alive';
+  if (outcome === 'died-out') {
+    const last = state.people.filter((person) => person.end?.day === state.outcome!.day);
+    const youngest = last.reduce<Person | null>(
+      (best, person) => (best && best.bornDay >= person.bornDay ? best : person),
+      null,
+    );
+    if (!youngest) return '';
+    const age = Math.floor(ageYears(state, youngest));
+    const home = youngest.bornHere ? ' and born there' : '';
+    return last.length === 1
+      ? `The last of them was ${youngest.name}, ${age} years old${home}.`
+      : `Of the last ${last.length}, ${youngest.name} was the youngest, ${age} years old${home}.`;
+  }
+  const child = state.people.find((person) => person.bornHere);
+  if (!child) return outcome === 'abandoned' ? 'No child was ever born there.' : '';
+  const who = `${child.name}, the first child of this world,`;
+  const until = child.end?.day ?? state.clock.day;
+  const age = Math.floor((until - child.bornDay) / DAYS_PER_YEAR);
+  if (child.end?.kind === 'died') {
+    const year = Math.floor(until / DAYS_PER_YEAR);
+    return `${who} died in year ${year}, ${age < 1 ? 'before the first birthday' : `at the age of ${age}`}.`;
+  }
+  if (child.end) return `${who} was ${age < 1 ? 'a baby' : age} on the day of leaving.`;
+  const children = child.children.length;
+  return `${who} is ${age} now${children > 0 ? ` and has ${countOf(children, 'child', 'children')}` : ''}.`;
 }
 
 function headline(context: ColonyContext): string {
@@ -556,12 +632,14 @@ export function writeReport(context: ColonyContext): Report {
   const ended = state.outcome !== null && state.outcome.kind !== 'alive';
   const chain = ended ? traceEnding(state, end) : traceCauses(state, end);
   const count = (test: (person: Person) => boolean): number => people.filter(test).length;
+  const crises = findCrises(state);
   return {
     outcome: state.outcome?.kind ?? 'alive',
     years: (state.outcome?.day ?? state.clock.day) / DAYS_PER_YEAR,
     headline: headline(context),
-    root: ended ? describeRoot(chain) : '',
+    root: ended ? describeRoot(state, chain) : '',
     why: ended ? explainEnding(state, chain) : '',
+    witness: findWitness(state),
     losses: findLosses(state),
     chain,
     lastLosses: state.outcome ? lastLosses(state, 3) : [],
@@ -575,7 +653,7 @@ export function writeReport(context: ColonyContext): Report {
     left: count((person) => person.end?.kind === 'left'),
     deaths,
     structures,
-    crises: findCrises(state),
+    crises: crises.length > 0 ? crises : closestCall(state),
     dangers: findDangers(context),
   };
 }

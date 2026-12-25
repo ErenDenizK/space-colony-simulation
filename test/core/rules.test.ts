@@ -285,6 +285,26 @@ describe('the report of an ending', () => {
   });
 });
 
+describe('a colony that people leave', () => {
+  it('does not blame the ship that took them, and names someone who lived there', () => {
+    const context = runColony(createExperiment(generatePlanet(2020), 1));
+    const report = writeReport(context);
+    expect(report.outcome).toBe('abandoned');
+    expect(report.why).not.toContain('A ship lands');
+    expect(report.chain.some((step) => step.text.startsWith('A ship lands'))).toBe(false);
+    const child = context.state.people.find((person) => person.bornHere)!;
+    expect(report.witness).toContain(child.name);
+  });
+
+  it('counts only those who had left by then', () => {
+    const { state } = runColony(createExperiment(generatePlanet(2020), 1));
+    const first = state.log.find((event) => event.kind === 'departure')!;
+    const { chain } = writeReport(runColony(createExperiment(generatePlanet(2020), 1)));
+    const step = chain.findLast((entry) => entry.event === first.id);
+    expect(step?.text).toBe(`${first.people.length} people go home.`);
+  });
+});
+
 describe('caution', () => {
   it('keeps more air plants in spare', () => {
     const wanted = (caution: number): number => {

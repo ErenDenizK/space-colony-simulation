@@ -8,6 +8,7 @@ import {
   DAYS_PER_YEAR,
   STEP_DAYS,
   type ColonyContext,
+  type ColonyState,
   type ColonySystem,
   type EventCause,
   type Person,
@@ -157,13 +158,22 @@ function updateKnowledge(context: ColonyContext, people: readonly Person[]): voi
   }
 }
 
+function deadIn(state: ColonyState, cause: EventCause): number {
+  return 'event' in cause ? (state.log[cause.event]?.people.length ?? 0) : 0;
+}
+
 function grievances(context: ColonyContext): EventCause[] {
   const { state } = context;
   const causes: EventCause[] = Object.values(state.shortages)
     .sort((a, b) => b.depth - a.depth)
     .slice(0, 2)
     .map((shortage) => ({ event: shortage.event }));
-  causes.push(...recentEvents(state, ['death'], 400, 1));
+  // The worst day counts, not the last one.
+  const worst = recentEvents(state, ['death'], 400, Infinity).reduce<EventCause | null>(
+    (best, cause) => (best && deadIn(state, best) >= deadIn(state, cause) ? best : cause),
+    null,
+  );
+  if (worst) causes.push(worst);
   if (causes.length === 0) causes.push({ fact: 'Years of hard work with little to show for it.' });
   return causes;
 }

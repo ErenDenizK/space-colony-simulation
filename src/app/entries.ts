@@ -162,14 +162,18 @@ function isRoutine(state: ColonyState, event: ColonyEvent, seen: number, people:
   if (event.kind === 'decision') return / another | more /.test(event.text);
   if (event.kind === 'failure' || event.kind === 'worn-out') {
     const kind = kindOf(state, event);
-    // The last machine of its kind stays news for longer.
+    // The last machine of its kind stays news for longer, and its end always is.
+    if (event.kind === 'worn-out' && / runs now/.test(event.text)) return false;
     const lastOne = / still runs| runs now/.test(event.text);
     return kind !== undefined && (!lastOne || seen >= NEWS * 2);
   }
   return event.kind === 'shortage' || event.kind === 'ship-arrived' || event.kind in COUNTED;
 }
 
-/** Ten years of small things in a few sentences. */
+/**
+ * Ten years of small things in a few sentences. `events` holds everything that happened in that
+ * time, also what the story has told already, so that every number is a true total.
+ */
 function sumUp(state: ColonyState, events: readonly ColonyEvent[], years: number): string {
   const tally = (keys: readonly string[]): [string, number][] => {
     const counts = new Map<string, number>();
@@ -180,26 +184,30 @@ function sumUp(state: ColonyState, events: readonly ColonyEvent[], years: number
     events.filter((event) => event.kind === kind);
   const deaths = tally(of('death').flatMap((e) => e.people.map(() => causeOf(state, e) ?? '')));
   const worn = tally(of('worn-out').map((event) => kindOf(state, event) ?? ''));
-  const broken = of('failure').length;
   const seen = (Object.keys(COUNTED) as ColonyEvent['kind'][])
     .map((kind) => [kind, of(kind).length] as const)
     .filter(([, count]) => count > 0)
     .map(([kind, count]) => countOf(count, ...COUNTED[kind]!));
   const short = tally(of('shortage').map((event) => SHORT_WORDS[event.shortage!]));
   const ships = of('ship-arrived').length;
+  const rest = deaths.slice(3).reduce((sum, [, count]) => sum + count, 0);
   const sentences = [
-    deaths.map(
-      ([cause, count], i) =>
-        `${i === 0 ? countOf(count, 'person', 'people') + ' died' : count} ${IN_NUMBERS[cause as DeathCause]}`,
-    ),
     [
-      ...worn.map(([kind, count]) =>
+      ...deaths
+        .slice(0, 3)
+        .map(
+          ([cause, count], i) =>
+            `${i === 0 ? countOf(count, 'person', 'people') + ' died' : count} ${IN_NUMBERS[cause as DeathCause]}`,
+        ),
+      ...(rest > 0 ? [`${rest} of other causes`] : []),
+    ],
+    worn
+      .slice(0, 2)
+      .map(([kind, count]) =>
         count === 1
           ? `1 ${STRUCTURE_TYPES[kind as StructureKind].label.toLowerCase()} wore out`
           : `${count} ${plural(kind as StructureKind)} wore out`,
       ),
-      ...(broken > 0 ? [`${countOf(broken, 'machine')} broke down`] : []),
-    ],
     seen.length > 0 ? [`The colony came through ${listOf(seen)}`] : [],
     short.map(([word, count]) => `${word} ran short ${count === 1 ? 'once' : `${count} times`}`),
     ships > 0 ? [`${countOf(ships, 'ship')} landed`] : [],
@@ -216,13 +224,14 @@ export function newsOf(state: ColonyState): ColonyEvent[] {
   const seen = new Map<string, number>();
   const hidden = new Set<number>();
   const end = state.outcome?.day ?? state.clock.day;
-  let routine: ColonyEvent[] = [];
+  let decade: ColonyEvent[] = [];
+  let routine = false;
   let from = 0;
   let sample = 0;
   const close = (day: number): void => {
     const years = Math.round((day - from) / DAYS_PER_YEAR);
-    if (routine.length > 0 && years > 1) {
-      const text = sumUp(state, routine, years);
+    if (routine && years > 1) {
+      const text = sumUp(state, decade, years);
       const causes: EventCause[] = [];
       const id = -1 - news.length;
       news.push({
@@ -236,12 +245,14 @@ export function newsOf(state: ColonyState): ColonyEvent[] {
         structures: [],
       });
     }
-    routine = [];
+    decade = [];
+    routine = false;
     from = day;
   };
   for (const event of state.log) {
-    if (event.weight < 1) continue;
     while (event.day >= from + 10 * DAYS_PER_YEAR) close(from + 10 * DAYS_PER_YEAR);
+    decade.push(event);
+    if (event.weight < 1) continue;
     while (state.history[sample + 1] && state.history[sample + 1]!.day <= event.day) sample += 1;
     // One illness or one ship is much like the next, whatever it is called or brings.
     const same = ['ship-arrived', 'blight', 'outbreak'].includes(event.kind);
@@ -253,13 +264,13 @@ export function newsOf(state: ColonyState): ColonyEvent[] {
     if (over && hidden.has(cause.event)) continue;
     if (isRoutine(state, event, times, state.history[sample]?.population ?? 0)) {
       hidden.add(event.id);
-      routine.push(event);
+      routine = true;
       continue;
     }
     if (event.kind === 'end') close(end);
     news.push(event);
   }
-  if (routine.length > 0) close(end);
+  if (routine) close(end);
   return news;
 }
 

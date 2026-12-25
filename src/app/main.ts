@@ -382,7 +382,11 @@ function showActions(): void {
       : down
         ? 'Back to space'
         : 'Go down to a window';
+  // The ruins can be watched for years after the end, but the story is over then.
+  const over =
+    run !== null && day >= Math.min(run.state.outcome?.day ?? Infinity, lastDayOf(run.state) - 1);
   sheet.classList.toggle('settled', run !== null);
+  sheet.classList.toggle('over', over && !down);
   sheet.classList.toggle('changed', run === null && earlier !== null);
   againButton.disabled = running;
   spaceButton.hidden = down || heading === 0 || view.position < 0.02;
@@ -396,7 +400,7 @@ function showActions(): void {
   againButton.hidden = run === null;
   playButton.hidden = run === null;
   // The end is where someone looks for the next planet.
-  onwardButton.hidden = run === null || down || day < lastDayOf(run.state) - 1;
+  onwardButton.hidden = down || !over;
   playButton.textContent = playing ? 'Pause' : 'Play';
   emptyStory.hidden = run !== null;
   story.node.hidden = run === null;

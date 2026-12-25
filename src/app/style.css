@@ -678,6 +678,14 @@ footer {
     width: 100%;
     height: 58%;
     padding-block: 10px max(14px, env(safe-area-inset-bottom));
+    transition:
+      transform 0.6s cubic-bezier(0.6, 0, 0.2, 1),
+      height 0.6s cubic-bezier(0.6, 0, 0.2, 1);
+  }
+
+  /* At the end, the reason matters more than the picture. */
+  #sheet.over:not(.near)[data-page='story'] {
+    height: 76%;
   }
 
   #sheet.folded {

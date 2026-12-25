@@ -46,6 +46,7 @@ export function summarize(report: Report): string[] {
   const alive = report.outcome === 'alive';
   const there = alive ? 'here' : 'there';
   const sentences = [
+    ...(report.witness ? [report.witness] : []),
     `At its height, in year ${Math.round(report.peakYear)}, ${report.peakPopulation} people lived ${there}.${byLoss(report.losses)}`,
   ];
   if (report.why) sentences.push(report.why);
@@ -61,7 +62,7 @@ export function summarize(report: Report): string[] {
   );
   const total = deaths.reduce((sum, [, count]) => sum + count, 0);
   sentences.push(
-    `In all, ${report.arrived} came by ship and ${report.bornHere} were born ${there}${
+    `In all, ${report.arrived} came by ship and ${report.bornHere} ${report.bornHere === 1 ? 'was' : 'were'} born ${there}${
       report.left > 0 ? `, and ${report.left} went home` : ''
     }.${total > lost ? ` ${total} died: ${byCause(deaths)}.` : ''}`,
   );

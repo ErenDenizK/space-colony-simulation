@@ -110,7 +110,7 @@ describe('the log', () => {
     expect(news.filter((event) => event.kind === 'storm')).toHaveLength(3);
     const sums = news.filter((event) => event.id < 0).map((event) => event.text);
     expect(sums).toEqual([
-      'Ten years in short: The colony came through 6 storms.',
+      'Ten years in short: The colony came through 9 storms.',
       'Ten years in short: The colony came through 10 storms.',
     ]);
     // The reason is told with the first storm, and not with the next two.
