@@ -182,7 +182,7 @@ The [brief](brief.md) also promises **one shared colony that lives by the real c
 
 ## X. The drill
 
-The [brief](brief.md) asks for a proof: an agent that did not write any of this adds one world, one structure, one event, and one system, with the documents as its only help. Whatever gets in its way is fixed first. The first agent got through, but only by reading the code: a structure touched eleven files, and six of them said nothing when they were forgotten. [Decision 0028](decisions/0028-one-entry-per-thing.md) says what changed. The proof is still open until a second one gets through with the documents alone.
+The [brief](brief.md) asks for a proof: an agent that did not write any of this adds one world, one structure, one event, and one system, with the documents as its only help. Whatever gets in its way is fixed first. The first agent got through, but only by reading the code: a structure touched eleven files, and six of them said nothing when they were forgotten. [Decision 0028](decisions/0028-one-entry-per-thing.md) says what changed. The proof is still open. A second one has to get through with the documents alone, and the brief wants structures and events without any change to core code, which is not so today. The decision says what that would take. Eren chooses.
 
 ## K. Known worlds from their causes
 
