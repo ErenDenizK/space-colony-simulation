@@ -480,13 +480,15 @@ function longDunesOf({ windReach, loose, snow }: Footing, bar: number): number {
 }
 
 function lowHaze(footing: Footing, facts: PlanetFacts, ground: GroundLook, dust: Rgb): LowHaze {
-  const { pressureBar, temperatureKelvin } = facts.site;
+  const { pressureBar, temperatureKelvin, smogAbove } = facts.site;
   const { wet, snow, loose, windReach } = footing;
   const air = smoothstep(0.002, 0.3, pressureBar);
   const blown = smoothstep(0.6, 2.6, windReach) * loose * (1 - wet);
   const crystals = snow * smoothstep(272, 240, temperatureKelvin);
+  // Smog is thickest where it sinks, so the far end of a town already fades into its light.
+  const sunk = 1 - exp(-smogAbove);
   return {
-    extinction: air * (0.0008 + 0.005 * blown + 0.0034 * wet + 0.0026 * crystals),
+    extinction: air * (0.0008 + 0.005 * blown + 0.0034 * wet + 0.0026 * crystals + 0.0052 * sunk),
     scaleHeight: 1.7 + 2.6 * wet + 1.6 * crystals,
     color: mix(
       mix(dust, scale(ground.plain, 1.7), 0.5 * blown),
