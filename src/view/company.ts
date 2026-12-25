@@ -82,12 +82,19 @@ function ownColor({ cloudWorld, ground, sea, cloud }: Look): Rgb {
   return mixed(surface, [0.72, 0.73, 0.75], cloud.coverage * 0.8);
 }
 
-/** The days on which ships from home land, or are lost on the way down. */
-export function landingsOf(state: ColonyState): number[] {
-  return state.log
+/** The days on which ships from home land, or are lost on the way down, with the one to come. */
+export function landingsOf(state: ColonyState, flightDays: number): number[] {
+  const landed = state.log
     .filter(({ kind }) => kind === 'ship-arrived' || kind === 'ship-lost')
     .filter(({ causes }) => !causes.some((one) => 'fact' in one && one.fact.startsWith('You sent')))
     .map(({ day }) => day);
+  // A record may stop, because its years are over or nobody is left, while a ship is on its way.
+  const { nextShipDay } = state.supply;
+  if (nextShipDay === null || nextShipDay <= (landed.at(-1) ?? -1)) return landed;
+  // Nobody starts a ship to a town that is gone.
+  const gone = state.outcome !== null && state.outcome.kind !== 'alive';
+  if (gone && nextShipDay - flightDays > state.outcome.day) return landed;
+  return [...landed, nextShipDay];
 }
 
 /** A named place in the system, for the lines and words over the picture. */
@@ -146,7 +153,7 @@ export class Surroundings {
 
   /** The colony whose ships fly, or null while nobody has settled. */
   setColony(state: ColonyState | null): void {
-    this.landings = state ? landingsOf(state) : [];
+    this.landings = state ? landingsOf(state, this.system.home?.flightDays ?? 0) : [];
   }
 
   setMoment(day: number, clock: number): void {

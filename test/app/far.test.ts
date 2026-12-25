@@ -14,7 +14,7 @@ const { state } = runColony(createExperiment(mars, 1, {}, 40));
 
 describe('the next ship', () => {
   it('is under way for as long as the flight takes, and lands when the log says so', () => {
-    const [, second] = landingsOf(state);
+    const [, second] = landingsOf(state, facts.supply!.flightDays);
     const { flightDays } = facts.supply!;
     expect(nextShip(state, facts, second! - 100)).toEqual({ kind: 'flying', landsIn: 100 });
     const before = nextShip(state, facts, second! - flightDays - 30);
@@ -24,14 +24,24 @@ describe('the next ship', () => {
   });
 
   it('is only a plan until it leaves, whatever comes later', () => {
-    const end = { id: 9, day: 1500, kind: 'support-changed', weight: 3, text: '', causes: [] };
-    const cut = {
-      ...state,
-      log: [...state.log.filter(({ day }) => day < 1400), end],
-    } as unknown as ColonyState;
-    // Before the end of the program, everyone still expects the next one.
-    expect(nextShip(cut, facts, 1450).kind).toBe('waiting');
-    expect(nextShip(cut, facts, 1600).kind).toBe('none');
+    const { flightDays, intervalDays } = facts.supply!;
+    const news = 2 * intervalDays - 100;
+    const end = { id: 9, day: news, kind: 'support-changed', weight: 3, text: '', causes: [] };
+    const cut = (ships: number[], next: number | null): ColonyState =>
+      ({
+        ...state,
+        log: [...ships.map((day) => ({ ...end, day, kind: 'ship-arrived', weight: 1 })), end].sort(
+          (a, b) => a.day - b.day,
+        ),
+        supply: { ...state.supply, nextShipDay: next },
+      }) as unknown as ColonyState;
+    // The program ends while a ship is on its way. That one still lands, and it is the last.
+    const last = cut([intervalDays, 2 * intervalDays], null);
+    expect(nextShip(last, facts, news - flightDays).kind).toBe('waiting');
+    expect(nextShip(last, facts, news + 10)).toEqual({ kind: 'flying', landsIn: 90 });
+    expect(nextShip(last, facts, 2 * intervalDays + 1)).toEqual({ kind: 'none' });
+    // The record can stop before it lands.
+    expect(nextShip(cut([intervalDays], 2 * intervalDays), facts, news + 10).kind).toBe('flying');
   });
 
   it('does not come where nobody sends one', () => {

@@ -25,35 +25,40 @@ export type NextShip =
   { kind: 'none' } | { kind: 'flying'; landsIn: number } | { kind: 'waiting'; leavesIn: number };
 
 /**
- * The next ship, as people know it on a day. Until a ship leaves, that is the plan: nobody knows
- * yet that its money will be cut. A ship that has left comes, whatever happens at home.
+ * The next ship, as people know it on a day. A ship that has left lands, whatever happens at home
+ * or in the town meanwhile. Until it leaves there is only the plan: nobody knows yet that its
+ * money will be cut.
  */
 export function nextShip(state: ColonyState, facts: PlanetFacts, day: number): NextShip {
   const { supply } = facts;
-  const end = endOf(state);
-  if (!supply || (end !== null && day >= end)) return { kind: 'none' };
-  const landing = landingsOf(state).find((one) => one >= day);
+  if (!supply) return { kind: 'none' };
+  const landings = landingsOf(state, supply.flightDays);
+  const landing = landings.find((one) => one >= day);
   if (landing !== undefined && landing - day <= supply.flightDays)
     return { kind: 'flying', landsIn: landing - day };
+  const end = endOf(state);
+  if (end !== null && day >= end) return { kind: 'none' };
   const news = state.log.findLast((event) => event.kind === 'support-changed' && event.day <= day);
   if (news?.weight === 3) return { kind: 'none' };
-  const cut = news !== undefined && !landingsOf(state).some((one) => one >= news.day && one < day);
+  // A cut is over with the first ship that has left after it.
+  const cut =
+    news !== undefined && !landings.some((one) => one < day && one - supply.flightDays > news.day);
   const planned = Math.ceil((day + supply.flightDays) / supply.intervalDays) * supply.intervalDays;
   const near =
     landing !== undefined && Math.abs(landing - planned) < supply.intervalDays * EARLY_OR_LATE;
   const goal = landing !== undefined && (near || cut) ? landing : planned;
-  return cut && landing === undefined
-    ? { kind: 'none' }
-    : { kind: 'waiting', leavesIn: Math.max(1, goal - supply.flightDays - day) };
+  return { kind: 'waiting', leavesIn: Math.max(1, goal - supply.flightDays - day) };
 }
 
 function aboutShips(state: ColonyState, facts: PlanetFacts, day: number): string {
   const next = nextShip(state, facts, day);
   if (next.kind === 'none') return 'No ship is on its way.';
   if (next.kind === 'waiting') return `The next ship leaves in ${spokenDays(next.leavesIn)}.`;
-  return next.landsIn < 1
-    ? 'The ship lands today.'
-    : `The next ship is on its way. It lands in ${spokenDays(next.landsIn)}.`;
+  const when = next.landsIn < 1 ? 'today' : `in ${spokenDays(next.landsIn)}`;
+  const end = endOf(state);
+  if (end !== null && day >= end)
+    return `A ship is still on its way. It lands ${when}, and nobody will be there.`;
+  return `The next ship is on its way. It lands ${when}.`;
 }
 
 function yearsInWords(years: number): string {
