@@ -20,6 +20,7 @@ import {
 import type { PlanetFacts } from '../core/planet/physics.ts';
 import { RandomStream } from '../core/random.ts';
 import type { Rgb, SeaLook } from './look.ts';
+import { runUp } from './shore.ts';
 
 /** Number of long waves. The shader counts on it. */
 export const SWELL_WAVES = 10;
@@ -54,7 +55,7 @@ const OLD_SWELL = 0.035;
 const OLD_SWELL_LIMIT_METERS = 0.35;
 
 export function seaCauses(
-  look: SeaLook,
+  look: Pick<SeaLook, 'kind'>,
   facts: PlanetFacts,
   heading: number,
   fetchMeters: number,
@@ -75,6 +76,17 @@ export function seaCauses(
     // drifts in it near a shore swallows all colors, and most of it blue (invented).
     swallow: methane ? [0.16, 0.24, 0.42] : [0.5, 0.24, 0.27],
   };
+}
+
+/** Slope of the beach for which people work out how far a storm reaches, in meters per meter. */
+const USUAL_BEACH = 0.1;
+
+/** How high the worst storm of a sea climbs an open beach, in meters above the still water. */
+export function stormReach(look: Pick<SeaLook, 'kind'>, facts: PlanetFacts): number {
+  const causes = seaCauses(look, facts, 0, OPEN_SEA_FETCH_METERS);
+  if (!causes) return 0;
+  const { heightMeters, lengthMeters } = seaState(causes, seaScale(causes), causes.stormDepth);
+  return runUp(heightMeters, lengthMeters, USUAL_BEACH);
 }
 
 /** The wind over the sea while a storm of some optical depth hangs there. */
@@ -101,6 +113,8 @@ export interface SeaState {
   swell: readonly Wave[];
   /** Height of the highest third of the waves, in meters, old swell included. */
   heightMeters: number;
+  /** Length of the waves that carry the most energy, in meters. */
+  lengthMeters: number;
   /** Mean square slope of each layer of short waves, and of the ripples that no layer holds. */
   chop: readonly number[];
   ripples: number;
@@ -189,6 +203,8 @@ export function seaState(causes: SeaCauses, scale: SeaScale, storm = 0): SeaStat
   return {
     swell,
     heightMeters: Math.hypot(waves.significantHeightMeters, old),
+    // In still air, only the swell of far storms is left.
+    lengthMeters: waves.peakWavelengthMeters || worst.peakWavelengthMeters || 30,
     chop: [0.15, 0.15, 0.3, 0.28].map((share) => share * left),
     ripples: 0.12 * left,
     whitecaps: whitecapShare(now),
@@ -216,18 +232,18 @@ export function phaseAt({ frequency, phase }: Wave, seconds: number): number {
 }
 
 /**
- * Where the long waves lift the water at a place and time, for whatever floats on it. The shader
- * draws the same surface near the settlement (`swell` in `shaders/sea.ts`).
+ * Where the long waves lift the water at a place and time, for whatever floats on it. `open` is the
+ * share of them that is left there. The shader draws the same surface near the settlement
+ * (`swellHeight` in `shaders/sea.ts`).
  */
 export function swellAt(
-  { swell, heightMeters }: SeaState,
+  { swell }: SeaState,
   x: number,
   z: number,
   seconds: number,
-  depthMeters = Infinity,
+  open = 1,
 ): Ride {
   const ride: Ride = { height: 0, slopeX: 0, slopeZ: 0 };
-  const open = smoothstep(0, openDepth(heightMeters), depthMeters);
   for (const wave of swell) {
     const angle = wave.x * x + wave.z * z + phaseAt(wave, seconds);
     const steep = wave.amplitude * Math.hypot(wave.x, wave.z);

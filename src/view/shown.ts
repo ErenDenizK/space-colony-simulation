@@ -1,6 +1,6 @@
 /** One colony in the picture: what has risen, who is at home, and how it has aged. */
 
-import { Vector3 } from 'three';
+import { Vector3, Vector4 } from 'three';
 import { smoothstep } from '../core/math.ts';
 import { stonesOf, type Stone } from '../core/colony/stones.ts';
 import { DAYS_PER_YEAR, type ColonyState, type Person } from '../core/colony/types.ts';
@@ -14,8 +14,9 @@ import { ErrandRecord } from './errands.ts';
 import { benchOn, feelLikeSitting, isEvening, pennantAt, sittersOn, type Sitter } from './bench.ts';
 import { heapAt, heapGrowth, standOn, stonesOn, type Stand } from './lookout.ts';
 import { MarkRecord } from './marks.ts';
-import { NeglectRecord, packNeglect, type Beds } from './neglect.ts';
+import { NeglectRecord, neglectAfter, packNeglect, type Beds } from './neglect.ts';
 import { objectModel } from './objects/catalog.ts';
+import { meshesArrived } from './objects/library.ts';
 import { MAX_LAMPS } from './objects/model.ts';
 import { figureOf, RESIDENTS } from './objects/people.ts';
 import { rotorOf, turned, type Rotor } from './rotors.ts';
@@ -28,12 +29,13 @@ import {
   type SettlementPlan,
 } from './settlement.ts';
 import { giantBearing, starDirection } from './sky.ts';
+import { bankOf, driftAfter, padLift, rainOf, settlingOf, treadOf, type Pad } from './settling.ts';
 import { SignRecord, outdoorsOn } from './signs.ts';
-import type { Terrain } from './terrain.ts';
+import { directionFromSite, type Terrain } from './terrain.ts';
 import type { TargetWindow, Town } from './town.ts';
 import { Traffic, type Outsider } from './traffic.ts';
 import { WarmthRecord } from './warmth.ts';
-import { Places } from './ways.ts';
+import { Places } from './places.ts';
 import { assignWindows, atWork, statusAt, windowLights, type Stay } from './windows.ts';
 import { groundAt, shoreAt, type WorldData } from './world.ts';
 
@@ -61,6 +63,9 @@ const LEAST_FROST = 0.02;
 const SHIP_STAY = 420;
 const SHIP_DAYS = 25;
 const SHIP_TOP = 2600;
+
+/** Days after which the ground around things is shaped anew. */
+const SETTLING_DAYS = 90;
 
 /** Height of a roof over the ground of its house, in meters. */
 const ROOF = 4;
@@ -154,6 +159,11 @@ export class ShownColony {
   private readonly growth: (day: number) => number;
   private lights: Float32Array = new Float32Array(0);
   private shownKey = '';
+  private readonly slopes = new Map<Placement, readonly [number, number]>();
+  private pads: readonly Pad[] = [];
+  private settledKey = '';
+  /** How many meshes had arrived when the foot of something was only a guess, or null. */
+  private guessedAt: number | null = null;
   private day = 0;
   private clock = 0.8;
   private lastStand: Stand | null | undefined;
@@ -181,7 +191,17 @@ export class ShownColony {
           Math.abs(groundAt(world, terrain, x, z + 14) - y),
         );
         const { wet, aboveSea } = shoreAt(world, terrain, x, z);
-        return { y, steep: lean > 5 || aboveSea < 1.2, wet };
+        // People build between the holes, not in them.
+        const hollow = [-7, 0, 7].some((step) =>
+          terrain.craters.isHollow(directionFromSite(world.frame, x + step, 0, z + step * 0.6)),
+        );
+        return {
+          y,
+          steep: lean > 5 || aboveSea < 0.75 || hollow,
+          wet,
+          aboveSea,
+          blocks: () => terrain.blocksAt(directionFromSite(world.frame, x, 0, z)),
+        };
       },
       world.look.cloudWorld ? null : fitPattern(world.look.pattern, world.against),
       world.front,
@@ -398,6 +418,7 @@ export class ShownColony {
       );
     }
     this.town.setWarmth(this.warmth?.rings(this.day) ?? []);
+    this.settleGround();
     // A disease changes the color of leaves and throws no other shadow, so nothing is built anew.
     this.town.setWear(
       placements.map((p, row) =>
@@ -455,6 +476,68 @@ export class ShownColony {
     this.planned = { key, day, seconds: walked };
   }
 
+  /** Lets wind, rain, and feet shape the ground around everything that stands. */
+  private settleGround(): void {
+    const { plan, state, day, place, neglect } = this;
+    if (place.world.look.cloudWorld) return;
+    const { footing } = place.world.surface;
+    // A drift grows over years, so a few steps in each of them are enough.
+    const step = Math.floor(day / SETTLING_DAYS);
+    const key = [
+      step,
+      ...plan.placements.map((p) => (this.growthOf(p) >= 0.3 ? 1 : 0)),
+      this.deserted,
+    ].join('');
+    if (key === this.settledKey) return;
+    this.settledKey = key;
+    const settling = settlingOf(
+      plan.placements,
+      (row) => {
+        const p = plan.placements[row]!;
+        const since =
+          p.structure === null ? (p.from ?? 0) : state.structures[p.structure]!.builtDay;
+        return {
+          risen: this.growthOf(p),
+          // Rocks have lain there since long before.
+          years: p.kind === 'boulder' ? Infinity : (day - since) / DAYS_PER_YEAR,
+          neglect: p.kind === 'boulder' ? 0 : neglect.at(p.structure, day).neglect,
+          slope: p.structure === null ? [0, 0] : this.slopeAt(p),
+        };
+      },
+      footing,
+    );
+    const gone = neglectAfter((day - neglect.endedDay) / DAYS_PER_YEAR);
+    const { depth, rim } = treadOf(footing);
+    const tread = new Vector4(depth, rim, 1 - gone, driftAfter(Infinity, footing));
+    this.town.setSettling(settling, rainOf(footing), tread, bankOf(footing));
+    this.pads = settling.pads;
+    this.guessedAt = settling.isRough ? meshesArrived() : null;
+  }
+
+  /** How steeply the open ground rises below a thing along x and z. */
+  private slopeAt(p: Placement): readonly [number, number] {
+    let slope = this.slopes.get(p);
+    if (!slope) {
+      const { world, terrain } = this.place;
+      const { width, depth } = objectModel(p.kind, p.variant);
+      const half = 0.25 * (width + depth) * p.scale;
+      const rise = (dx: number, dz: number): number =>
+        (groundAt(world, terrain, p.x + dx, p.z + dz) -
+          groundAt(world, terrain, p.x - dx, p.z - dz)) /
+        (2 * half);
+      slope = [rise(half, 0), rise(0, half)];
+      this.slopes.set(p, slope);
+    }
+    return slope;
+  }
+
+  /** Looks again at what stands here once more of its meshes have arrived. */
+  refine(): void {
+    if (this.guessedAt === null || this.guessedAt === meshesArrived()) return;
+    this.settledKey = '';
+    this.settleGround();
+  }
+
   /** Lets people walk on and rotors turn. Returns false if nothing moves. */
   walk(walked: number, shadows: boolean): boolean {
     this.sendOut(this.watched.closeUp, { ...this.watched, walked, seen: true });
@@ -464,7 +547,7 @@ export class ShownColony {
   }
 
   private readonly ground = (x: number, z: number): number =>
-    groundAt(this.place.world, this.place.terrain, x, z);
+    groundAt(this.place.world, this.place.terrain, x, z) + padLift(this.pads, x, z);
 
   /** Size of the heap of soil on the shown day, against its shape. */
   get heap(): number {

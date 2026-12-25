@@ -78,7 +78,11 @@ The picture's planet has a radius of 26 to 60 km, so that its curve shows early 
 
 The price: a view from far to the side would look coarse. A settlement that moves needs a new mesh, which takes a few seconds in the worker.
 
-Details below the size of a triangle come from the shader: ripples, small craters, cracks in frozen ground, streaks of dust, and small billows on a cloud deck. Each fades out before it gets smaller than a pixel.
+Details below the size of a triangle come from the shader: ripples, cracks in frozen ground, streaks of dust, and small billows on a cloud deck. Each fades out before it gets smaller than a pixel.
+
+### Craters
+
+`craters.ts` defines every crater of a planet by numbers drawn from the cells of 20 grids, and stores none. `Terrain` digs those into the mesh that are large enough for its triangles. `shaders/craters.ts` finds the same ones, follows the line of sight into the rest, and works out slopes, shadows, and light for all of them. Whoever changes a formula in one file has to change it in the other; `test/view/craters.test.ts` compares them. [Decision 0022](decisions/0022-craters-are-holes.md) has the reasons.
 
 ### Light and air
 
@@ -86,7 +90,7 @@ Details below the size of a triangle come from the shader: ripples, small crater
 
 A cloud deck gets its shape from the same field at every distance: tall storms seen from orbit, hills and valleys from close by. Above a closed deck, the eye adapts to the bright cloud instead of the dim ground.
 
-Shadow maps are fixed to the settlement and not to the camera, so shadows do not crawl during a descent. They are redrawn only when the star or the settlement changes.
+Shadow maps are fixed to the settlement and not to the camera, so shadows do not crawl during a descent. What stands still is drawn into them once and kept (`kept-depths.ts`), until the star or the settlement changes. When a walker, a rotor, or a door moves, a copy of what was kept comes back, and only what moves is drawn over it.
 
 `Stage.adapt` sets the exposure from the light at the settlement and the height of the eye, never from the image. Nothing in the picture can therefore make it flicker.
 
@@ -95,6 +99,8 @@ Shadow maps are fixed to the settlement and not to the camera, so shadows do not
 `src/core/planet/waves.ts` says how high the wind raises the sea. `src/view/sea.ts` turns that into ten long waves and one texture of short ones, and `Water` holds them as numbers for the shaders, for the weather over one town. `shaders/sea.ts` draws them. `Stage.waterLevel` and `Water.ride` return the height and slope of the drawn surface, for anything that floats.
 
 No wave is drawn that is smaller than a pixel. Its slope widens the reflections instead: of the star, of the sky, and of up to 24 lamps on the shore. Whitecaps, too small to see from above, become a share of white.
+
+Near the shore, one train of numbered waves takes over. `shore.ts` works out on the map around the town when each of them arrives, and how it rises, breaks, and climbs the beach. The block `SURF` in `shaders/sea.ts` holds the same formulas, and `shore.test.ts` runs both. `shore-mesh.ts` makes the triangles of the ground smaller in the surf, `spray.ts` and `shaders/spray.ts` draw the drops above it, `shore-stones.ts` picks the stones that foam, and `shaders/ice.ts` draws a frozen shore.
 
 The ground has two materials, and only planets with a sea get the one that can draw it. See [decision 0014](decisions/0014-the-sea.md).
 
@@ -130,7 +136,7 @@ Nobody walks outside without a reason, and the record holds it. `errands.ts` fin
 - **What is true and what is read into it.** That somebody lost a brother 26 days ago is in the record. That they are on the way at this very hour is how the picture reads it, as for the lamps in the rooms. No event may follow from it.
 - **Who mourns and who is visited** comes from `ties.ts`. Family and friends who still spoke with the dead go to the new stone. On the day of every later year it is one person, the closest who is left. Nobody visits a person whom they don't speak to.
 - **Nobody is in two places.** Whoever is on an errand is not in a room and not on the bench, and whoever is followed stays at the window.
-- **Places.** `ways.ts` knows every place that people go to: doors, the stair of the ship, the square, and the front of every stone, with a way through the gaps of the field. A way between two places follows both of their paths and crosses over where they meet.
+- **Places.** `places.ts` knows every place that people go to: doors, the stair of the ship, the square, and the front of every stone, with a way through the gaps of the field. A way between two places follows both of their paths and crosses over where they meet.
 - **Figures outlast errands.** At the speed of the telling, a month passes in the blink of an eye, and a walk through the town takes a hundred years. So `traffic.ts` keeps figures, and four times a second it finds out whom each of them can be now: somebody with the same errand, somebody on the same way, or a resident of the house that they walk to. A figure comes out of a door and goes in at a door. Only when hardly anybody is alive does one vanish on its way.
 - **When the years stand still,** everybody gets an errand of that day, and new groups set out within 25 seconds.
 - **At most 44 people** are drawn outside. Rare errands come first, then those near the place that the eye goes to.

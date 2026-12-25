@@ -11,7 +11,9 @@
  * out of view can be left out, and no seam can open between two of them.
  */
 
-import { directionFromSite, type SiteFrame, type Terrain } from './terrain.ts';
+import { lerp } from '../core/math.ts';
+import { layScree } from './scree.ts';
+import { directionFromSite, type SiteFrame, type Terrain, type Vector } from './terrain.ts';
 
 export interface TerrainMeshData {
   /** Positions relative to the settlement, in meters. */
@@ -19,8 +21,15 @@ export interface TerrainMeshData {
   normals: Int16Array<ArrayBuffer>;
   /** Rock, dune crest, soft patch, and openness to the sky, from 0 to 255. */
   ground: Uint8Array<ArrayBuffer>;
+  /**
+   * What lies on the rock, from 0 to 255: how deep (see `DEEPEST`), how coarse, and the number that
+   * stays the same down a slope. The fourth value marks a fallen block, whose third is its shade.
+   */
+  cover: Uint8Array<ArrayBuffer>;
   /** Height above the sea in meters, cut off at 100. */
   sea: Float32Array<ArrayBuffer>;
+  /** The part of the height that craters add, in meters. */
+  holes: Float32Array<ArrayBuffer>;
   indices: Uint32Array<ArrayBuffer>;
   patches: TerrainPatch[];
 }
@@ -35,9 +44,15 @@ export interface TerrainPatch {
   radius: number;
 }
 
+/** Loose ground is stored from as far below 0 as above it, in meters. Below 0, rock stands out. */
+export const DEEPEST = 8;
+
 /** Patches from the middle outward, and around it. */
 const PATCH_BANDS = 10;
 const PATCH_SECTORS = 10;
+
+/** Distance between corners from which a cliff at the sea would show teeth, in meters. */
+const COARSE = 7;
 
 /** Distance of the first ring from the focus, in meters. */
 const FIRST_RING = 1.2;
@@ -62,43 +77,118 @@ export function buildTerrainMesh(
     r += Math.max(Math.min(r, R * 1.3) * (ratio - 1), LEAST_STEP);
   }
   const rings = radii.length;
-  const count = rings * segments + 2;
+  const scree = terrain.look.cloudWorld ? null : layScree(terrain, frame);
+  const own = rings * segments + 2;
+  const count = own + (scree ? scree.positions.length / 3 : 0);
   const positions = new Float32Array(count * 3);
   const heights = new Float32Array(count);
+  // The same corners without craters. The shader knows the slopes of those better than triangles do.
+  const smooth = new Float32Array(count * 3);
   const ground = new Uint8Array(count * 4);
+  const cover = new Uint8Array(count * 4);
   const sea = new Float32Array(count);
+  const holes = new Float32Array(count);
 
-  const place = (index: number, x: number, y: number, z: number, spacing: number): void => {
+  const place = (
+    index: number,
+    x: number,
+    y: number,
+    z: number,
+    spacing: number,
+    atWaterline = false,
+  ): void => {
     // The site's frame has its origin at the settlement, so the center is far below.
     const direction = directionFromSite(frame, x, y - frame.distance, z);
     const s = terrain.sample(direction, spacing);
+    if (atWaterline) Object.assign(s, { height: terrain.seaLevel, aboveSea: 0, crater: 0 });
     const distance = R + s.height;
     const length = Math.sqrt(x * x + y * y + z * z);
     positions[index * 3] = (x / length) * distance;
     positions[index * 3 + 1] = (y / length) * distance - frame.distance;
     positions[index * 3 + 2] = (z / length) * distance;
-    heights[index] = s.height;
+    smooth[index * 3] = (x / length) * (distance - s.crater);
+    smooth[index * 3 + 1] = (y / length) * (distance - s.crater);
+    smooth[index * 3 + 2] = (z / length) * (distance - s.crater);
+    heights[index] = s.height - s.crater;
+    holes[index] = s.crater;
     ground[index * 4] = Math.round(s.rock * 255);
     ground[index * 4 + 1] = Math.round(s.dune * 255);
     ground[index * 4 + 2] = Math.round(s.patch * 255);
     ground[index * 4 + 3] = 255;
+    const deep = Math.max(-1, Math.min(1, s.deep / DEEPEST));
+    cover[index * 4] = Math.round((deep * 0.5 + 0.5) * 255);
+    cover[index * 4 + 1] = Math.round(s.coarse * 255);
+    cover[index * 4 + 2] = Math.round(s.fall * 255);
     sea[index] = Math.min(s.aboveSea, 100);
   };
 
-  place(0, 0, 1, 0, 1);
-  for (let i = 0; i < rings; i += 1) {
+  /** Direction of a corner from the planet's center, in the frame of the site. */
+  const corner = (i: number, j: number): Vector => {
     const angle = radii[i]! / R;
-    const out = Math.sin(angle);
-    const up = Math.cos(angle);
-    const spacing = Math.max(radii[i]! * (ratio - 1), 0.5);
-    for (let j = 0; j < segments; j += 1) {
-      // Every other ring turns by half a step, which keeps triangles even.
-      const turn = ((j + (i % 2) * 0.5) / segments) * Math.PI * 2;
-      place(1 + i * segments + j, out * Math.cos(turn), up, out * Math.sin(turn), spacing);
+    // Every other ring turns by half a step, which keeps triangles even.
+    const turn = ((j + (i % 2) * 0.5) / segments) * Math.PI * 2;
+    return [Math.sin(angle) * Math.cos(turn), Math.cos(angle), Math.sin(angle) * Math.sin(turn)];
+  };
+  const spacingOf = (i: number): number => Math.max(radii[i]! * (ratio - 1), 0.5);
+  place(0, 0, 1, 0, 1);
+  for (let i = 0; i < rings; i += 1)
+    for (let j = 0; j < segments; j += 1)
+      place(1 + i * segments + j, ...corner(i, j), spacingOf(i));
+  const last = own - 1;
+  place(last, 0, -1, 0, 400);
+
+  // A coarse triangle that reaches from the water up to the edge of a cliff looks like a tooth. So the
+  // corner that is nearer to the waterline moves onto it, and the cliff stands in the sea in one line.
+  if (terrain.look.sea.kind !== 'none') {
+    const before = sea.slice();
+    for (let i = 1; i < rings - 1; i += 1) {
+      const spacing = spacingOf(i);
+      if (spacing < COARSE) continue;
+      const side = i % 2 === 0 ? -1 : 1;
+      for (let j = 0; j < segments; j += 1) {
+        const wet = before[1 + i * segments + j]! < 0;
+        const here = corner(i, j);
+        /** Share of the way to a neighbor at which the ground crosses the waterline. */
+        let nearest = 0.5;
+        let onLine: Vector | null = null;
+        for (const [ring, turn] of [
+          [i, j - 1],
+          [i, j + 1],
+          [i - 1, j],
+          [i - 1, j + side],
+          [i + 1, j],
+          [i + 1, j + side],
+        ] as const) {
+          const other = (turn + segments) % segments;
+          if (before[1 + ring * segments + other]! < 0 === wet) continue;
+          const there = corner(ring, other);
+          const at = (share: number): Vector => [
+            lerp(here[0], there[0], share),
+            lerp(here[1], there[1], share),
+            lerp(here[2], there[2], share),
+          ];
+          const wetAt = (share: number): boolean => {
+            const [x, y, z] = at(share);
+            return (
+              terrain.sample(directionFromSite(frame, x, y - frame.distance, z), spacing).aboveSea <
+              0
+            );
+          };
+          if (wetAt(nearest) === wet) continue;
+          let from = 0;
+          for (let step = 0; step < 4; step += 1) {
+            const middle = (from + nearest) / 2;
+            if (wetAt(middle) === wet) from = middle;
+            else nearest = middle;
+          }
+          onLine = at(nearest);
+        }
+        if (!onLine) continue;
+        const index = 1 + i * segments + j;
+        place(index, ...onLine, spacing, true);
+      }
     }
   }
-  const last = count - 1;
-  place(last, 0, -1, 0, 400);
 
   // Openness: how much of the sky the surrounding ground leaves free.
   for (let i = 0; i < rings; i += 1) {
@@ -123,7 +213,9 @@ export function buildTerrainMesh(
     }
   }
 
-  const indices = new Uint32Array((rings - 1) * segments * 6 + segments * 6);
+  const indices = new Uint32Array(
+    (rings - 1) * segments * 6 + segments * 6 + (scree?.indices.length ?? 0),
+  );
   let cursor = 0;
   const triangle = (a: number, b: number, c: number): void => {
     indices[cursor] = a;
@@ -169,7 +261,35 @@ export function buildTerrainMesh(
     }
   }
 
-  return { positions, normals: smoothNormals(positions, indices), ground, sea, indices, patches };
+  const normals = smoothNormals(smooth, indices);
+  if (scree) {
+    positions.set(scree.positions, own * 3);
+    normals.set(
+      scree.normals.map((value) => Math.round(value * 32767)),
+      own * 3,
+    );
+    for (const [i, shade] of scree.shades.entries()) {
+      ground.set([0, 0, 0, 255], (own + i) * 4);
+      cover.set([255, 0, Math.round(shade * 255), 255], (own + i) * 4);
+      sea[own + i] = 100;
+      holes[own + i] = scree.holes[i]!;
+    }
+    indices.set(
+      scree.indices.map((index) => own + index),
+      cursor,
+    );
+    for (const [i, from] of scree.starts.entries()) {
+      const to = scree.starts[i + 1] ?? scree.indices.length;
+      if (to === from) continue;
+      const start = cursor + from;
+      patches.push({
+        start,
+        count: to - from,
+        ...ballAround(positions, indices, start, cursor + to),
+      });
+    }
+  }
+  return { positions, normals, ground, cover, sea, holes, indices, patches };
 }
 
 function ballAround(

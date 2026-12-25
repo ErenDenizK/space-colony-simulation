@@ -7,7 +7,7 @@ import { momentOf, passageOf, tripSeconds, type Trip } from '../../src/view/door
 import { ErrandRecord } from '../../src/view/errands.ts';
 import { planSettlement } from '../../src/view/settlement.ts';
 import { MOST_WALKERS, Traffic, type Outsider } from '../../src/view/traffic.ts';
-import { Places } from '../../src/view/ways.ts';
+import { Places } from '../../src/view/places.ts';
 import { statusAt } from '../../src/view/windows.ts';
 
 const { state } = runColony(createExperiment(PRESETS[0]!, 2, {}, 45));

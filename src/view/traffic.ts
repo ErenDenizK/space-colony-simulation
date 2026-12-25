@@ -14,7 +14,7 @@ import { GROWN, RARE, type Errand, type Outings } from './errands.ts';
 import { objectModel } from './objects/catalog.ts';
 import type { Movement } from './objects/motions.ts';
 import type { Placement, SettlementPlan } from './settlement.ts';
-import { restOf, wayBetween, type HeightProbe, type Place, type Places } from './ways.ts';
+import { restOf, wayBetween, type HeightProbe, type Place, type Places } from './places.ts';
 
 /** Most people whom the picture shows outside. */
 export const MOST_WALKERS = 44;

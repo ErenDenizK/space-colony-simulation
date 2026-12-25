@@ -9,6 +9,8 @@ import { DYE_STEP, DYES } from '../objects/people.ts';
 import { AIR, LAY, LIGHT } from './air.ts';
 import { MOTION } from './motion.ts';
 import { NEAR_AIR, RAY } from './passes.ts';
+import { ROCK } from './rock.ts';
+import { SETTLED_MAP } from './settled.ts';
 import { GROUND } from './terrain.ts';
 
 /** Reads the packed number of `src/view/neglect.ts`, and lets wrecks give way. */
@@ -137,6 +139,10 @@ ${MOTION}
 #ifdef HOSTED
 ${DYE}
 #endif
+#if !defined(BAR) && !defined(FILM) && !defined(HOSTED)
+#define SOILED
+${SETTLED_MAP}
+#endif
 void main() {
   vec2 wear = wearOf(state.y);
 #ifdef HOSTED
@@ -193,6 +199,12 @@ void main() {
     vec2 fall = vec2(layAt(world.xz + e.xy, lies) - layAt(world.xz - e.xy, lies),
       layAt(world.xz + e.yx, lies) - layAt(world.xz - e.yx, lies)) / 5.0;
     vNormal -= vec3(fall.x, 0.0, fall.y) * max(vNormal.y, 0.0);
+#ifdef SOILED
+    // Wind and feet have shaped the ground around it since. A thin skirt disappears below that,
+    // and a bank stands in it.
+    float bank = smoothstep(0.1, 0.6, at.y);
+    world.y += settledLift(world.xz) * (1.0 - bank) - 0.25 * (1.0 - bank);
+#endif
   }
   vPosition = world.xyz;
   vLocal = position;
@@ -228,6 +240,7 @@ precision highp sampler2DShadow;
 ${AIR}
 ${LIGHT}
 ${GROUND}
+${ROCK}
 ${BARS}
 #if defined(BAR) && BAR == FAR
 ${RAY}
@@ -236,6 +249,10 @@ uniform sampler2D uDepth;
 uniform vec3 uForward;
 #endif
 ${LAMPS}
+uniform vec4 uTrain; // the sea as in \`SURF\`, all 0 without one
+uniform vec4 uRun;
+uniform vec4 uSpray;
+uniform vec4 uIce;
 uniform vec3 uSoil; // share of the second soil at the settlement, and its slope per meter
 in vec3 vPosition;
 in vec3 vNormal;
@@ -368,7 +385,7 @@ vec3 shaded() {
   if (finish == 1) {
     // Soil from here, so it has to look the same as the ground that it runs out on.
     vec3 planet = onPlanet(vPosition);
-    float worn = wornAt(vPosition);
+    float worn = settledAt(vPosition.xz).packed;
     float mixed = clamp(uSoil.x + dot(uSoil.yz, vPosition.xz), 0.0, 1.0);
     float altitude = length(vPosition - uCenter) - uRadius;
     if (vTrait.x > 0.5) {
@@ -384,10 +401,8 @@ vec3 shaded() {
 #endif
     }
   } else if (finish == 5) {
-    // Loose rock comes from the walls around, each piece from its own layer.
-    vec3 planet = onPlanet(vPosition);
-    float layer = vState.z * 900.0 + base * 6.0;
-    color = groundColor(vPosition, planet, layer, level, 0.8, 0.5) * mix(0.8, 1.0, smoothstep(0.0, 0.5, base));
+    float size = length(vPlace[0].xyz);
+    color = rockColor(vPosition, vLocal * size, up, size, vPosition.y - vPlace[3].y - 0.12 * size, vState.z, away, n);
   } else {
     bool cloud = uCloudWorld > 0.5;
     vec3 grime = settling();
@@ -447,6 +462,18 @@ vec3 shaded() {
         color = mix(color, uFrostColor, white);
         gloss *= 1.0 - white;
       }
+    }
+  }
+
+  // Up to where waves reach, stone and wood are dark and shine. Without a sea, the radius is 0.
+  if (uSpray.w > 0.0) {
+    float stands = length(vPosition - uCenter) - uSpray.w;
+    if (stands < 4.0) {
+      float reaches = uRun.x + 1.1 * uRun.y + 0.25 * uTrain.y + 0.05;
+      float splashed = texture(uNoise, vPosition / 2.3).g - 0.5;
+      float wet = 0.9 * smoothstep(1.25, 0.8, stands / reaches + 0.5 * splashed) * (1.0 - uIce.x);
+      color *= 1.0 - 0.52 * wet;
+      gloss = max(gloss, 0.5 * wet);
     }
   }
 
@@ -604,7 +631,8 @@ void main() {
   }
   vec4 world = instanceMatrix * vec4(at, 1.0);
   float lies = instanceMatrix[3].y;
-  if (finishOf() == 1) world.y += layAt(world.xz, lies) - layAt(instanceMatrix[3].xz, lies);
+  // A thin skirt of soil lies below the ground that wind and feet have shaped since.
+  if (finishOf() == 1) world.y += layAt(world.xz, lies) - layAt(instanceMatrix[3].xz, lies) - 0.7 * (1.0 - smoothstep(0.1, 0.6, at.y));
   gl_Position = projectionMatrix * modelViewMatrix * world;
 }
 `;

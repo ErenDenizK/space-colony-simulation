@@ -1,286 +1,325 @@
-/** Where people go to on foot, and how they get there from anywhere else. */
-
-import type { Stone } from '../core/colony/stones.ts';
-import { RandomStream } from '../core/random.ts';
-import { passageOf, type Passage } from './doors.ts';
-import type { Goal } from './errands.ts';
-import { ROW_METERS, SLAB_METERS } from './graves.ts';
-import type { Placement, SettlementPlan } from './settlement.ts';
-
-export type HeightProbe = (x: number, z: number) => number;
-
-/** One end of a way. */
-export interface Place {
-  /** The same for everything that happens at one spot. */
-  readonly key: string;
-  /** x and z of every corner of the path from here to the square. */
-  readonly path: ArrayLike<number>;
-  /** The door that they go through, or null where they stay outside. */
-  readonly passage: Passage | null;
-  /** Direction in which they look while they stand here, as an angle around y. */
-  readonly heading: number;
-  /** Seconds that they spend here. */
-  readonly staySeconds: number;
-}
-
-/** Seconds that people spend behind a door, at a stone, at work on something, and anywhere else. */
-const STAY = { inside: 60, stone: 40, work: 60, other: 20 };
-/** Foot and top of the stair of a ship, and a place behind its door, in the space of the ship. */
-const SHIP_STAIR = [
-  [1.84, 0.1, 3.7],
-  [1.84, 2.5, 2],
-  [1.84, 2.5, 0.2],
-] as const;
-/** How far in front of a slab people stand, in meters. */
-const BEFORE_STONE = 0.9;
-/** Free ground at the edge of the field of stones, in meters. */
-const FIELD_EDGE = 3;
-/** How far from the middle of the square people stop, in meters. */
-const SQUARE = [4, 9] as const;
-/** Two paths this close to each other are one, in meters. */
-const SAME_PATH = 4.5;
-/** Corners that people leave out where they go over from one path to another. */
-const MOST_CUT = 3;
-
-/** Knows every place of a town. The plan of a town never changes, so each is worked out once. */
-export class Places {
-  private readonly plan: SettlementPlan;
-  private readonly height: HeightProbe;
-  private readonly paths = new Map<number, { row: number; path: ArrayLike<number> }>();
-  private readonly stoneOf = new Map<number, Placement>();
-  private readonly field: { path: ArrayLike<number>; stones: Placement[] } | null = null;
-  private readonly pad: { building: Placement; path: ArrayLike<number> } | null = null;
-  private readonly known = new Map<string, Place | null>();
-
-  constructor(plan: SettlementPlan, stones: readonly Stone[], height: HeightProbe) {
-    this.plan = plan;
-    this.height = height;
-    const placed = plan.placements.filter(({ kind }) => kind === 'stone');
-    placed.forEach((placement, i) => this.stoneOf.set(stones[i]?.person ?? -1, placement));
-    for (const { placement: row, points } of plan.paths) {
-      const building = plan.placements[row]!;
-      if (building.structure !== null) this.paths.set(building.structure, { row, path: points });
-      else if (building.kind === 'stone') this.field = { path: points, stones: placed };
-      else if (building.kind === 'landing-pad') this.pad = { building, path: points };
-    }
-  }
-
-  /** The place of a goal. `mends` is set for whoever works on a building from outside. */
-  of(goal: Goal, person: number, mends = false): Place | null {
-    const key =
-      'structure' in goal
-        ? `${mends ? 'mend' : 'structure'} ${goal.structure}`
-        : 'stone' in goal
-          ? `stone ${goal.stone}`
-          : `${goal.place} ${goal.place === 'square' ? person : ''}`;
-    let place = this.known.get(key);
-    if (place === undefined) {
-      place =
-        'structure' in goal
-          ? this.building(goal.structure, key, mends)
-          : 'stone' in goal
-            ? this.stone(goal.stone, key)
-            : goal.place === 'pad'
-              ? this.ship(key)
-              : square(key, person);
-      this.known.set(key, place);
-    }
-    return place;
-  }
-
-  private building(structure: number, key: string, mends: boolean): Place | null {
-    const found = this.paths.get(structure);
-    if (!found) return null;
-    const { row, path } = found;
-    const building = this.plan.placements[row]!;
-    const passage = passageOf(building, row, this.height);
-    return {
-      key,
-      path,
-      passage: mends ? null : passage,
-      heading: (passage?.heading ?? building.heading) + Math.PI,
-      staySeconds: mends || !passage ? STAY.work : STAY.inside,
-    };
-  }
-
-  /** Up the stair of the ship that stands on the pad. */
-  private ship(key: string): Place | null {
-    if (!this.pad) return null;
-    const { building, path } = this.pad;
-    const { x, y, z, heading } = building;
-    const [sin, cos] = [Math.sin(heading), Math.cos(heading)];
-    const points = SHIP_STAIR.map(([right, up, ahead]): [number, number, number] => [
-      x + cos * right + sin * ahead,
-      y + up,
-      z - sin * right + cos * ahead,
-    ]);
-    const [foot] = points as [[number, number, number]];
-    return {
-      key,
-      path: [foot[0], foot[2], ...Array.from(path)],
-      passage: { row: -1, openSeconds: 0, points, heading },
-      heading,
-      staySeconds: STAY.other,
-    };
-  }
-
-  private stone(person: number, key: string): Place | null {
-    const stone = this.stoneOf.get(person);
-    if (!stone || !this.field) return null;
-    const heading = this.plan.lookout?.heading ?? stone.heading;
-    const path = amongStones(this.field.path, this.field.stones, stone, heading);
-    return { key, path, passage: null, heading: heading + Math.PI, staySeconds: STAY.stone };
-  }
-}
-
-function square(key: string, person: number): Place {
-  const luck = new RandomStream('square', person);
-  const angle = luck.between(0, 2 * Math.PI);
-  const away = luck.between(...SQUARE);
-  const [x, z] = [Math.sin(angle) * away, Math.cos(angle) * away];
-  return { key, path: [x, z, 0, 0], passage: null, heading: angle, staySeconds: STAY.other };
-}
-
 /**
- * The path to the field, and from its edge through the gaps between slabs and rows to the front of
- * one stone. `heading` is the direction from the hill to the town, which every slab looks in.
+ * The net of ways that feet wear into the ground.
+ *
+ * `planPaths` knows how everybody gets to the square. People also go to work, to the greenhouse,
+ * and to the neighbors, and nobody goes by the square for that. Each of these ways is the easiest
+ * one from door to door, and ground that others have already trodden is easier. So ways join and
+ * part on their own, as on a lawn between houses (Helbing, Keltsch, and Molnár 1997,
+ * https://doi.org/10.1038/40353).
  */
-function amongStones(
-  path: ArrayLike<number>,
-  stones: readonly Placement[],
-  goal: Placement,
-  heading: number,
-): number[] {
-  const [first] = stones as [Placement];
-  const [sin, cos] = [Math.sin(heading), Math.cos(heading)];
-  /** Meters to the right along a row, and ahead from row to row, as `layStones` counts them. */
-  const inField = (x: number, z: number): [right: number, ahead: number] => {
-    const [dx, dz] = [x - first.x, z - first.z];
-    return [dz * sin - dx * cos, dx * sin + dz * cos];
-  };
-  const inWorld = (right: number, ahead: number): [number, number] => [
-    first.x + sin * ahead - cos * right,
-    first.z + cos * ahead + sin * right,
-  ];
-  let [left, right, back, front] = [Infinity, -Infinity, Infinity, -Infinity];
-  for (const { x, z } of stones) {
-    const [u, v] = inField(x, z);
-    left = Math.min(left, u);
-    right = Math.max(right, u);
-    back = Math.min(back, v);
-    front = Math.max(front, v);
-  }
-  // Coming from the town, the field begins here.
-  let enters = path.length - 2;
-  for (; enters > 0; enters -= 2) {
-    const [u, v] = inField(path[enters]!, path[enters + 1]!);
-    const isIn =
-      u > left - FIELD_EDGE &&
-      u < right + FIELD_EDGE &&
-      v > back - FIELD_EDGE &&
-      v < front + FIELD_EDGE;
-    if (isIn) break;
-  }
-  const [fromRight, fromAhead] = inField(path[enters]!, path[enters + 1]!);
-  const [toRight, toAhead] = inField(goal.x, goal.z);
-  const gapBefore = (ahead: number): number => (Math.round(ahead / ROW_METERS) + 0.5) * ROW_METERS;
-  const column = Math.round(toRight / SLAB_METERS) * SLAB_METERS;
-  const aisle = column + (fromRight > column ? 0.5 : -0.5) * SLAB_METERS;
-  const enter = (Math.round(fromAhead / ROW_METERS - 0.5) + 0.5) * ROW_METERS;
-  const corners: [number, number][] = [
-    [toRight, toAhead + BEFORE_STONE],
-    [aisle, gapBefore(toAhead)],
-    [aisle, enter],
-  ];
-  const points = corners.flatMap(([u, v]) => inWorld(u, v));
-  for (let i = enters; i < path.length; i += 1) points.push(path[i]!);
-  return points;
+
+import type { WornPath } from './paths.ts';
+import { objectModel, type ObjectKind } from './objects/catalog.ts';
+import type { Placement } from './settlement.ts';
+import { doorOf } from './settling.ts';
+
+/** A way between two doors, or from one door to the square. */
+export interface Way {
+  /** Rows of the placements at its ends. The square has none. */
+  ends: readonly number[];
+  points: readonly (readonly [number, number])[];
+  /** How many people use it, against everybody of one house on the way to the square. */
+  used: number;
+  /** Half the width that one of them needs, in meters. Rovers need more than feet. */
+  half: number;
 }
 
-/**
- * The way from one path to another. Both lead to the square, and where they meet or come close, it
- * goes over from one to the other.
- */
-export function wayBetween(from: ArrayLike<number>, to: ArrayLike<number>): number[] {
-  const count = from.length / 2;
-  const ends = to.length / 2;
-  let leaves = count - 1;
-  let joins = ends - 1;
-  for (let i = 0; i < count; i += 1) {
-    let nearest = SAME_PATH;
-    for (let j = 0; j < ends; j += 1) {
-      const away = Math.hypot(from[2 * i]! - to[2 * j]!, from[2 * i + 1]! - to[2 * j + 1]!);
-      if (away >= nearest) continue;
-      nearest = away;
-      joins = j;
-    }
-    if (nearest === SAME_PATH) continue;
-    leaves = i;
-    break;
-  }
-  /** Whether somebody would turn back at the middle one of three corners. */
-  const isSpike = (ax: number, az: number, bx: number, bz: number, cx: number, cz: number) =>
-    (bx - ax) * (cx - bx) + (bz - az) * (cz - bz) < 0;
-  const fromAt = (i: number): [number, number] => [from[2 * i]!, from[2 * i + 1]!];
-  const toAt = (j: number): [number, number] => [to[2 * j]!, to[2 * j + 1]!];
-  for (let k = 0; k < MOST_CUT && joins > 0; k += 1) {
-    if (!isSpike(...fromAt(leaves), ...toAt(joins), ...toAt(joins - 1))) break;
-    joins -= 1;
-  }
-  for (let k = 0; k < MOST_CUT && leaves > 0; k += 1) {
-    if (!isSpike(...fromAt(leaves - 1), ...fromAt(leaves), ...toAt(joins))) break;
-    leaves -= 1;
-  }
-  const points: number[] = [];
-  for (let i = 0; i <= leaves; i += 1) points.push(from[2 * i]!, from[2 * i + 1]!);
-  for (let j = joins; j >= 0; j -= 1) points.push(to[2 * j]!, to[2 * j + 1]!);
-  return rounded(points, leaves);
+/** A straight piece of a way, as the map draws it. */
+export interface Stretch {
+  from: readonly [number, number];
+  to: readonly [number, number];
+  /** Half the width of the pressed ground, in meters. */
+  half: number;
+  /** How firmly it is pressed, from 0 to 1. */
+  pressed: number;
 }
 
-/** Cuts the corners around one point of a way, as people do. */
-function rounded(points: number[], at: number): number[] {
-  let line = points;
-  let [low, high] = [Math.max(1, at - 1), at + 3];
-  for (let round = 0; round < 2; round += 1) {
-    const count = line.length / 2;
-    const next: number[] = [];
-    for (let i = 0; i < count; i += 1) {
-      const [x, z] = [line[2 * i]!, line[2 * i + 1]!];
-      if (i < low || i > high || i >= count - 1) {
-        next.push(x, z);
-        continue;
+const CELL = 3;
+const HALF = 110;
+const SIZE = HALF * 2 + 1;
+/** Trodden ground is this much easier to walk on than open ground. */
+const TRODDEN = 0.55;
+const BLOCKED = 60;
+
+/** Where people go from home, how many of a house do, and how far they walk for it, in meters. */
+const ERRANDS: readonly { to: readonly ObjectKind[]; used: number; farthest: number }[] = [
+  {
+    to: ['water-plant', 'oxygen-plant', 'foundry', 'workshop', 'staffed-electronics-works'],
+    used: 0.8,
+    farthest: 260,
+  },
+  { to: ['greenhouse'], used: 0.5, farthest: 160 },
+  { to: ['school', 'clinic'], used: 0.4, farthest: 260 },
+];
+/** Neighbors that a house visits, and how far away they may be. */
+const NEIGHBORS = 2;
+const NEIGHBOR_METERS = 48;
+
+const cellOf = (x: number, z: number): number => {
+  const i = Math.round(x / CELL) + HALF;
+  const k = Math.round(z / CELL) + HALF;
+  return i < 1 || k < 1 || i >= SIZE - 1 || k >= SIZE - 1 ? -1 : k * SIZE + i;
+};
+const placeOf = (cell: number): [number, number] => {
+  const i = cell % SIZE;
+  return [(i - HALF) * CELL, ((cell - i) / SIZE - HALF) * CELL];
+};
+
+/** All ways of a town. Rows are those of `placements`. */
+export function planWays(placements: readonly Placement[], paths: readonly WornPath[]): Way[] {
+  const cost = new Float32Array(SIZE * SIZE).fill(1);
+  const cover = (p: Placement, halfWidth: number, halfDepth: number): void => {
+    const [s, c] = [Math.sin(p.heading), Math.cos(p.heading)];
+    for (let a = -halfWidth; a <= halfWidth; a += CELL / 2)
+      for (let b = -halfDepth; b <= halfDepth; b += CELL / 2) {
+        const cell = cellOf(p.x + c * a + s * b, p.z - s * a + c * b);
+        if (cell >= 0) cost[cell] = BLOCKED;
       }
-      const cut = (other: number): void => {
-        next.push(x + (line[2 * other]! - x) / 4, z + (line[2 * other + 1]! - z) / 4);
-      };
-      cut(i - 1);
-      cut(i + 1);
-    }
-    high = 2 * high - low + 1;
-    low = Math.max(1, low);
-    line = next;
+  };
+  for (const p of placements) {
+    if (p.kind === 'mast' || p.kind === 'landing-ship') continue;
+    const { width, depth } = objectModel(p.kind, p.variant);
+    cover(p, (width / 2) * p.scale, (depth / 2) * p.scale);
   }
-  return line;
+
+  const ways: Way[] = [];
+  const tread = (points: readonly (readonly [number, number])[]): void => {
+    points.forEach(([x, z], i) => {
+      const [toX, toZ] = points[i + 1] ?? [x, z];
+      const steps = Math.ceil(Math.hypot(toX - x, toZ - z) / CELL) + 1;
+      for (let j = 0; j < steps; j += 1) {
+        const cell = cellOf(x + ((toX - x) * j) / steps, z + ((toZ - z) * j) / steps);
+        if (cell >= 0 && cost[cell] === 1) cost[cell] = TRODDEN;
+      }
+    });
+  };
+  for (const { placement, points, width } of paths) {
+    const line = Array.from({ length: points.length / 2 }, (_, i): [number, number] => [
+      points[i * 2]!,
+      points[i * 2 + 1]!,
+    ]);
+    const door = doorOf(placements[placement]!);
+    if (door && placements[placement]!.kind === 'house') line[0] = [door.x, door.z];
+    ways.push({ ends: [placement], points: line, used: 1, half: width > 2 ? 1 : 0.3 });
+    tread(line);
+  }
+
+  const homes = placements.flatMap((p, row) => (p.kind === 'house' ? [row] : []));
+  const doors = placements.map((p) => doorOf(p));
+  /** Ground right before a door is free, whatever stands beside it. */
+  const start = (row: number): number => {
+    const door = doors[row]!;
+    return cellOf(door.x + 1.5 * Math.sin(door.heading), door.z + 1.5 * Math.cos(door.heading));
+  };
+  const link = (home: number, other: number, used: number, from: Int32Array): void => {
+    const line: [number, number][] = [[doors[home]!.x, doors[home]!.z]];
+    for (let cell = start(home); cell >= 0 && line.length < 400; cell = from[cell]!)
+      line.push(placeOf(cell));
+    line.push([doors[other]!.x, doors[other]!.z]);
+    const points = smooth(line);
+    ways.push({ ends: [home, other], points, used, half: 0.24 });
+    tread(points);
+  };
+
+  for (const { to, used, farthest } of ERRANDS) {
+    const goals = placements.flatMap((p, row) => (to.includes(p.kind) && doors[row] ? [row] : []));
+    if (goals.length === 0) continue;
+    const { from, total, source } = search(cost, goals.map(start), farthest / CELL);
+    for (const home of homes) {
+      const cell = start(home);
+      if (cell >= 0 && total[cell]! < Infinity) link(home, goals[source[cell]!]!, used, from);
+    }
+  }
+
+  const known = new Set<string>();
+  for (const home of homes) {
+    const { x, z } = doors[home]!;
+    const near = homes
+      .map((row) => ({ row, away: Math.hypot(doors[row]!.x - x, doors[row]!.z - z) }))
+      .filter(({ row, away }) => row !== home && away < NEIGHBOR_METERS)
+      .sort((a, b) => a.away - b.away || a.row - b.row)
+      .slice(0, NEIGHBORS)
+      .filter(({ row }) => !known.has([home, row].sort((a, b) => a - b).join()));
+    if (near.length === 0) continue;
+    // Seen from the neighbor's door, so that the way can be followed from this one.
+    for (const { row } of near) {
+      known.add([home, row].sort((a, b) => a - b).join());
+      const { from, total } = search(cost, [start(row)], (2.2 * NEIGHBOR_METERS) / CELL);
+      const cell = start(home);
+      if (cell >= 0 && total[cell]! < Infinity) link(home, row, 0.3, from);
+    }
+  }
+  return join(ways);
 }
 
-/** What is left of a path to the square for somebody at x and z on it. */
-export function restOf(path: ArrayLike<number>, x: number, z: number): number[] {
-  const count = path.length / 2;
-  let nearest = 0;
-  let least = Infinity;
-  for (let i = 0; i < count; i += 1) {
-    const away = Math.hypot(path[2 * i]! - x, path[2 * i + 1]! - z);
-    if (away >= least) continue;
-    least = away;
-    nearest = i;
+/** Two ways this close to each other, in meters, are one: whoever comes later takes the older one. */
+const JOINS = 2.4;
+/** Distance between two corners of a joined way, in meters. */
+const PIECE = 3;
+
+/**
+ * Lets ways that run side by side share their corners. Feet widen a way before they wear a second
+ * one next to it. The ways to the square come first and stay where they are, because the people
+ * whom the page shows walk on them.
+ */
+function join(ways: readonly Way[]): Way[] {
+  interface Corner {
+    x: number;
+    z: number;
+    fixed: boolean;
+    next: Map<Corner, number>;
   }
-  // Nobody walks back to a corner that lies behind them.
-  if (nearest < count - 1) {
-    const [ax, az] = [path[2 * nearest]!, path[2 * nearest + 1]!];
-    const [bx, bz] = [path[2 * nearest + 2]!, path[2 * nearest + 3]!];
-    if ((bx - ax) * (x - ax) + (bz - az) * (z - az) >= 0) nearest += 1;
+  const cells = new Map<string, Corner[]>();
+  const cornerAt = (x: number, z: number, fixed: boolean): Corner => {
+    const [i, k] = [Math.floor(x / JOINS), Math.floor(z / JOINS)];
+    let nearest: Corner | null = null;
+    let least = fixed ? 0.6 : JOINS;
+    for (let di = -1; di <= 1; di += 1)
+      for (let dk = -1; dk <= 1; dk += 1)
+        for (const corner of cells.get(`${i + di},${k + dk}`) ?? []) {
+          const away = Math.hypot(corner.x - x, corner.z - z);
+          if (away < least) [nearest, least] = [corner, away];
+        }
+    if (nearest) return nearest;
+    const corner = { x, z, fixed, next: new Map<Corner, number>() };
+    const key = `${i},${k}`;
+    cells.set(key, [...(cells.get(key) ?? []), corner]);
+    return corner;
+  };
+  const lines = ways.map(({ ends, points, used }) => {
+    const toSquare = ends.length === 1;
+    const line: Corner[] = [];
+    resample(points, PIECE).forEach(([x, z], i, all) => {
+      const isEnd = i === 0 || i === all.length - 1;
+      const corner = cornerAt(x, z, toSquare || isEnd);
+      const before = line.at(-1);
+      if (corner === before) return;
+      if (before) {
+        before.next.set(corner, (before.next.get(corner) ?? 0) + used);
+        corner.next.set(before, (corner.next.get(before) ?? 0) + used);
+      }
+      line.push(corner);
+    });
+    return line;
+  });
+  // Where a way leaves another one, it bends. The more people go straight on, the less they do.
+  const loose = [...cells.values()].flat().filter(({ fixed, next }) => !fixed && next.size > 0);
+  for (let round = 0; round < 6; round += 1) {
+    const moved = loose.map(({ x, z, next }) => {
+      let [sumX, sumZ, sum] = [0, 0, 0];
+      for (const [other, load] of next) {
+        sumX += other.x * load;
+        sumZ += other.z * load;
+        sum += load;
+      }
+      return [0.5 * x + (0.5 * sumX) / sum, 0.5 * z + (0.5 * sumZ) / sum] as const;
+    });
+    loose.forEach((corner, i) => ([corner.x, corner.z] = moved[i]!));
   }
-  const points = [x, z];
-  for (let i = nearest; i < count; i += 1) points.push(path[2 * i]!, path[2 * i + 1]!);
-  return points;
+  return ways.map((way, i) => ({ ...way, points: lines[i]!.map(({ x, z }) => [x, z] as const) }));
+}
+
+/** The same line with corners at nearly equal distances. */
+function resample(line: Way['points'], step: number): [number, number][] {
+  const out: [number, number][] = [[...line[0]!]];
+  let left = step;
+  for (let i = 0; i + 1 < line.length; i += 1) {
+    const [[x, z], [toX, toZ]] = [line[i]!, line[i + 1]!];
+    const length = Math.hypot(toX - x, toZ - z);
+    let at = left;
+    for (; at < length; at += step)
+      out.push([x + ((toX - x) * at) / length, z + ((toZ - z) * at) / length]);
+    left = at - length;
+  }
+  const [endX, endZ] = line.at(-1)!;
+  const last = out.at(-1)!;
+  if (out.length > 1 && Math.hypot(endX - last[0], endZ - last[1]) < 0.5 * step) out.pop();
+  out.push([endX, endZ]);
+  return out;
+}
+
+/** Finds the easiest way from everywhere to the nearest of some cells. */
+function search(
+  cost: Float32Array,
+  goals: readonly number[],
+  farthest: number,
+): { from: Int32Array; total: Float64Array; source: Int32Array } {
+  const from = new Int32Array(cost.length).fill(-1);
+  const source = new Int32Array(cost.length).fill(-1);
+  const total = new Float64Array(cost.length).fill(Infinity);
+  // Every step costs between half a cell and 85, so buckets a tenth of a cell wide keep the order.
+  const buckets: number[][] = [];
+  const push = (cell: number): void => {
+    (buckets[Math.floor(total[cell]! * 10)] ??= []).push(cell);
+  };
+  goals.forEach((cell, i) => {
+    if (cell < 0) return;
+    total[cell] = 0;
+    source[cell] = i;
+    push(cell);
+  });
+  for (let at = 0; at < buckets.length; at += 1) {
+    if (at > farthest * 10) break;
+    const cells = buckets[at];
+    if (!cells) continue;
+    for (const cell of cells) {
+      if (Math.floor(total[cell]! * 10) !== at) continue;
+      const i = cell % SIZE;
+      const k = (cell - i) / SIZE;
+      if (i < 1 || k < 1 || i >= SIZE - 1 || k >= SIZE - 1) continue;
+      for (let dk = -1; dk <= 1; dk += 1)
+        for (let di = -1; di <= 1; di += 1) {
+          if (di === 0 && dk === 0) continue;
+          const next = cell + dk * SIZE + di;
+          const length = di !== 0 && dk !== 0 ? 1.41421 : 1;
+          const sum = total[cell]! + length * 0.5 * (cost[cell]! + cost[next]!);
+          if (sum >= total[next]!) continue;
+          total[next] = sum;
+          from[next] = cell;
+          source[next] = source[cell]!;
+          push(next);
+        }
+    }
+  }
+  return { from, total, source };
+}
+
+/** Takes the zigzag of the grid out of a line, whose ends stay where they are. */
+function smooth(line: readonly (readonly [number, number])[]): [number, number][] {
+  let out = line.map(([x, z]): [number, number] => [x, z]);
+  for (let round = 0; round < 4; round += 1)
+    out = out.map((p, i) => {
+      const [a, b] = [out[i - 1], out[i + 1]];
+      return a && b ? [(a[0] + 2 * p[0] + b[0]) / 4, (a[1] + 2 * p[1] + b[1]) / 4] : p;
+    });
+  // Every second corner is enough for a line this smooth.
+  return out.filter((_, i) => i % 2 === 0 || i === out.length - 1);
+}
+
+/** Cuts the ways that exist so far into pieces. Where many go, the ground is pressed wider. */
+export function stretchesOf(ways: readonly Way[], grown: (row: number) => number): Stretch[] {
+  const pieces = new Map<
+    string,
+    { from: Way['points'][0]; to: Way['points'][0]; load: number; half: number }
+  >();
+  for (const { ends, points, used, half } of ways) {
+    const share = Math.min(...ends.map(grown));
+    if (share < 0.2) continue;
+    for (let i = 0; i + 1 < points.length; i += 1) {
+      const [from, to] = [points[i]!, points[i + 1]!];
+      // Ways that have been joined share their corners exactly, in either direction.
+      const key = [from.join(), to.join()].sort().join();
+      const known = pieces.get(key);
+      if (known) {
+        known.load += used;
+        known.half = Math.max(known.half, half);
+      } else pieces.set(key, { from, to, load: used, half });
+    }
+  }
+  return [...pieces.values()].map(({ from, to, load, half }) => ({
+    from,
+    to,
+    half: Math.min(half + 0.09 * Math.sqrt(load), Math.max(half, 1.25)),
+    pressed: 1 - 0.42 * Math.exp(-load / 1.4),
+  }));
 }
