@@ -185,7 +185,7 @@ function clearWreck(state: ColonyState, structure: Structure): void {
   record(state, {
     kind: 'cleared',
     weight: 0,
-    text: `Nothing is left of ${structureName(structure)}. Its metal becomes spare parts.`,
+    text: `Nothing is left of ${structureName(structure)}. Its metal goes into the stores.`,
     causes: [
       ...(structure.brokenBy === null ? [] : [{ event: structure.brokenBy }]),
       ...noMetal(state),
@@ -289,7 +289,7 @@ export function watchMetal(context: ColonyContext, yearlyParts: number): void {
   metal.scarce = record(state, {
     kind: 'decision',
     weight: 2,
-    text: 'Metal is getting scarce. Wrecks are taken apart down to the last bolt.',
+    text: 'Metal is getting scarce.',
     causes: [
       ...shipTrouble(state),
       ...sunkCauses(state),
@@ -302,9 +302,17 @@ export function watchMetal(context: ColonyContext, yearlyParts: number): void {
 }
 
 /**
+ * Years of upkeep that the council holds back without ore, a careful one more than a bold one,
+ * and fewer while ships still bring parts (invented).
+ */
+function yearsHeld({ supply, society }: ColonyState, urgent: boolean): number {
+  if (supply.nextShipDay !== null) return urgent ? 0.3 : 1.5;
+  return urgent ? 1 : 3 + 10 * society.caution;
+}
+
+/**
  * Parts that the council lets go into new buildings, in kilograms, by what all metal in store
- * would give. Without ore, it holds back some years of upkeep, a careful one more than a bold
- * one, and fewer while ships still bring parts (invented).
+ * would give.
  */
 export function partsToSpare(
   { state, facts }: ColonyContext,
@@ -312,9 +320,7 @@ export function partsToSpare(
   urgent: boolean,
 ): number {
   if (hasOre(facts)) return Infinity;
-  const alone = state.supply.nextShipDay === null;
-  const years = alone ? (urgent ? 1 : 3 + 10 * state.society.caution) : urgent ? 0.3 : 1.5;
-  return partsInStore(state) - years * yearlyParts;
+  return partsInStore(state) - yearsHeld(state, urgent) * yearlyParts;
 }
 
 /**
@@ -325,15 +331,18 @@ export function isLastFoundry({ state, facts }: ColonyContext, kind: StructureKi
   return kind === 'foundry' && !hasOre(facts) && standing(state, 'foundry').length <= 1;
 }
 
-/** Says that the council saves metal instead of building, once until it builds again. */
+/** Says that the council saves metal instead of building, once until that is over. */
 export function haltBuilding({ state }: ColonyContext, yearlyParts: number): void {
-  const { metal } = state;
-  if (!metal || metal.halted !== null) return;
-  const before = state.log.some(({ text }) => text === HALTED);
+  const { metal, supply } = state;
+  if (!metal) return;
+  const text = supply.nextShipDay === null ? HALTED : WAITING;
+  // A town that waited for a ship says it again when no ship will come any more.
+  if (metal.halted !== null && state.log[metal.halted]!.text === text) return;
+  const before = state.log.some((event) => event.text === text);
   metal.halted = record(state, {
     kind: 'decision',
-    weight: before ? 0 : 2,
-    text: HALTED,
+    weight: before ? 0 : text === HALTED ? 2 : 1,
+    text,
     causes: [
       { event: metal.scarce ?? metal.told },
       {
@@ -344,6 +353,21 @@ export function haltBuilding({ state }: ColonyContext, yearlyParts: number): voi
 }
 
 const HALTED = 'The council stops building. The metal that is left goes into repairs.';
+const WAITING = 'The council waits for the next ship before it builds again.';
+
+/**
+ * Notes that the council no longer saves metal. While ships come, it is over with the next new
+ * building. Without them, only a store that is really full again ends it.
+ */
+export function endHalt({ state }: ColonyContext, yearlyParts: number): void {
+  const { metal, supply, projects } = state;
+  if (!metal || metal.halted === null) return;
+  const over =
+    supply.nextShipDay === null
+      ? partsInStore(state) > 1.6 * yearsHeld(state, false) * yearlyParts
+      : projects.length > 0;
+  if (over) metal.halted = null;
+}
 
 /** Years of upkeep that the stores have to allow before other reasons count (invented). */
 const EMPTY_YEARS = 0.5;
