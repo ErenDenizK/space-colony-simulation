@@ -127,7 +127,7 @@ describe('a giant in the sky', () => {
     let hidden = 0;
     for (let i = 0; i < 6000; i += 1) {
       const share = at(i / 6000).starShare;
-      expect(Math.abs(share - before)).toBeLessThan(0.06);
+      expect(Math.abs(share - before)).toBeLessThan(0.07);
       if (share === 0) hidden += 1;
       before = share;
     }

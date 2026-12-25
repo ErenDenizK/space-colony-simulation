@@ -62,6 +62,10 @@ function yearsInWords(years: number): string {
     : `${years.toFixed(1).replace('.0', '')} years`;
 }
 
+function flightInWords(days: number): string {
+  return days < 1000 ? `${Math.round(days)} days` : yearsInWords(days / DAYS_PER_YEAR);
+}
+
 /** Minutes, or hours when it takes long. */
 function lightTime(minutes: number): string {
   if (minutes < 90) return `${Math.max(1, Math.round(minutes))} minutes`;
@@ -99,7 +103,7 @@ export function remarks(
     if (state) last.push(aboutShips(state, facts, day));
     last.push(
       `The planets line up for a ship once in ${yearsInWords(supply.windowDays / DAYS_PER_YEAR)}.` +
-        ` The flight takes ${spokenDays(supply.flightDays)}.`,
+        ` The flight takes ${flightInWords(supply.flightDays)}.`,
     );
   } else if (star) last.push('Home is at another star. Nobody is coming.');
   else
