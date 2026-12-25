@@ -92,7 +92,7 @@ export function generatorOutput(facts: PlanetFacts, kind: StructureKind): number
     case 'high-kite':
       return kitePower(facts);
     case 'heat-well': {
-      if (site.kind === 'floating') return 0;
+      if (site.kind !== 'ground') return 0;
       const warmer = clamp(
         facts.geothermalGradient * WELL_DEPTH_KILOMETERS,
         0,
@@ -128,6 +128,12 @@ export function naturalCropLight(context: ColonyContext): number {
   return clamp(((light * facts.star.plantLightQuality) / CROP_LIGHT) * 0.65, 0, 0.75);
 }
 
+/**
+ * A foundry at sea draws magnesium out of the water, which takes 35 kWh for each kilogram (a
+ * modeled plant of the PNNL, read in an excerpt). So it draws more power, and gives less.
+ */
+const FOUNDRY_AT_SEA = 3.6;
+
 export type PowerDemand = Record<PowerGroup, number>;
 
 /** Kinds that draw what their entry says for as long as they work. */
@@ -159,7 +165,8 @@ export function measurePowerDemand(context: ColonyContext): PowerDemand {
   let { industry } = steady;
   for (const kind of INDUSTRY_KINDS) {
     const load = 0.15 + 0.85 * industryLoad(context, kind) * state.labor.industry;
-    industry += structuresOf(state, kind).length * STRUCTURE_TYPES[kind].power * load;
+    const effort = kind === 'foundry' && facts.site.kind === 'sea' ? FOUNDRY_AT_SEA : 1;
+    industry += structuresOf(state, kind).length * STRUCTURE_TYPES[kind].power * load * effort;
   }
   const lamps = STRUCTURE_TYPES.greenhouse.power * (1 - 0.3 * state.society.technology);
   return {
