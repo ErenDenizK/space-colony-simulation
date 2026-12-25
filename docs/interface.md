@@ -13,6 +13,18 @@ His words, translated. The Turkish stands behind those that must not get lost.
 - The bar: "something that feels as cared for as the simulation itself". Nothing that looks like a usual piece of CSS.
 - The interface does not change with the planet, because there are endless planets.
 
+## The idea
+
+**The operating system of the simulation that runs behind it.** His words: "This interface could work not like the menu of a game but like an operating system. There is a simulation running behind it, and this is its operating system." As charge, sound, and the clock stand in the corner of a computer, "the weather, the last data of the wind, all the data, metrics, and parameters of the simulation" have a place. "Everything can be measured." And: "Think of each component: why is it there, what is it for. Raise the minimalism, and join parts where that is needed."
+
+Everything can be measured, and the screen stays plain. Depth joins the two:
+
+1. **At a glance:** a few small readings that stand there all the time. Which ones is decided by the world and the moment, because a place without air has no wind, and food comes to the front when it runs low. Their place and form never change.
+2. **On a touch:** the past of one reading as a small line, and why it is so.
+3. **On request:** one place where everything is measured, and nothing is missing.
+
+What is taken from an operating system is its logic: a state that is always there, windows that are called and can be moved, a look at what is running, news. Its look is not taken. Nothing may imitate a desktop. Every number comes from the simulation, with its unit and its time (`play/measures.ts`).
+
 The measure: somebody who knows nothing sees one still picture and thinks that they can play this, not watch it.
 
 ## Rules
@@ -29,6 +41,12 @@ The measure: somebody who knows nothing sees one still picture and thinks that t
 10. **Everything works while the years stand still.** Looking at a thing stops them, and letting go lets them pass on.
 11. **It costs next to nothing.** The aim is 60 pictures a second on an ordinary laptop. Glass stays small in area, and nothing is computed while nothing changes. `?glass=off` draws the same pieces without looking through them, to measure the difference.
 
+## When a piece is done
+
+A piece is done only when all three are true: somebody who knows nothing can say what it is; the land behind it is as beautiful with it as without it; and its opening, its rest, and its closing were looked at one by one, frame by frame. A few pieces, all of them finished, are better than many that are half done.
+
+Each piece has one line here that says why it is there, what would be lost without it, and with which other it could be joined. A piece with a weak answer goes.
+
 ## Keys
 
 Space pauses. 1, 2, and 3 set the speed. H goes home. Escape lets go. Each key of the page shows its letter when the pointer rests on it.
@@ -41,6 +59,7 @@ Space pauses. 1, 2, and 3 set the speed. H goes home. Escape lets go. Each key o
 | `play/play.ts` | The chosen thing, the tool in the hand, the way of seeing, and where all of them are on the screen |
 | `play/things.ts` | What there is to say about a thing |
 | `play/tools.ts` | Ways of seeing, and ways of stepping in |
+| `play/measures.ts` | Every reading of a day: value, unit, when it holds, its past, and why. `atAGlance` chooses the few that count now |
 | `play/eye.ts` | Where the eye is and can go: window, town, planet, system |
 | `frost/` | The material, the springs, the panes, the signs |
 | `studio/` | Takes pictures and films of the running page |

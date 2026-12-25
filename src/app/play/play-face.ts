@@ -22,6 +22,7 @@ import { Story, inNumbers } from '../story.ts';
 import { peopleInWords, type TimelineContent } from '../timeline.ts';
 import { colonyToday } from '../today.ts';
 import type { Visit } from '../visit.ts';
+import { measuresOn, type Measure } from './measures.ts';
 import { Play } from './play.ts';
 
 /** How many times faster the years can pass. */
@@ -113,6 +114,13 @@ export abstract class PlayFace implements Face {
     const words = [peopleInWords(run.state, day)];
     if (other && day > other.question.day) words.push(peopleInWords(other.state, day));
     return words;
+  }
+
+  /** Everything that is measured on the shown day, in one of the futures. */
+  protected measures(future = 0): Measure[] {
+    const { run, other, day, facts } = this.visit;
+    const state = future === 1 ? other?.state : run?.state;
+    return state ? measuresOn(state, facts, day) : [];
   }
 
   /** The numbers of the town on the shown day, and at the end those of its whole life. */

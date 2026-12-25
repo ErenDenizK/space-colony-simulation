@@ -23,7 +23,7 @@ import { SCENES, SIZES, type Scene, type Step } from './scenes.ts';
 
 const BACKDROPS = path.resolve('output/backdrops');
 /** Milliseconds of one step of the clock. */
-const STEP = 50;
+const STEP = 1000 / 60;
 
 const words = process.argv.slice(2);
 const has = (name: string): boolean => words.includes(name);
@@ -97,7 +97,11 @@ async function waitUntilReady(page: Page): Promise<void> {
 }
 
 /** Clicks on the largest thing of a kind near the middle of the picture. */
-async function pick(page: Page, kind: (Step & { pick: string })['pick']): Promise<void> {
+async function pick(
+  page: Page,
+  kind: (Step & { pick: string })['pick'],
+  after: number,
+): Promise<void> {
   const place = await page.evaluate((wanted) => {
     if (wanted === 'sky') return { x: innerWidth * 0.58, y: innerHeight * 0.16 };
     const { visit, face, view } = window.page;
@@ -126,22 +130,24 @@ async function pick(page: Page, kind: (Step & { pick: string })['pick']): Promis
   }, kind);
   if (!place) throw new Error(`No ${kind} is in the picture.`);
   await page.mouse.click(place.x, place.y);
-  await tick(page, 100);
+  if (after > 0) await tick(page, after);
 }
 
-async function take(page: Page, step: Step): Promise<void> {
+/** Does one step. A film shows what comes of it from the first moment on, so `after` is 0 there. */
+async function take(page: Page, step: Step, after = 100): Promise<void> {
   if ('wait' in step) await tick(page, step.wait);
   else if ('click' in step) {
     await page.locator(step.click).first().click();
-    await tick(page, 100);
+    if (after === 0) return;
+    await tick(page, after);
     await waitUntilReady(page);
   } else if ('press' in step) await page.keyboard.press(step.press);
   else if ('hover' in step) await page.mouse.move(...step.hover);
   else if ('point' in step) {
     const { width, height } = page.viewportSize()!;
     await page.mouse.click(step.point[0] * width, step.point[1] * height);
-    await tick(page, 100);
-  } else if ('pick' in step) await pick(page, step.pick);
+    if (after > 0) await tick(page, after);
+  } else if ('pick' in step) await pick(page, step.pick, after);
   else if ('stand' in step) {
     await page.evaluate((place) => {
       const { view } = (window as never as { page: { view: Record<string, unknown> } }).page;
@@ -158,6 +164,19 @@ async function take(page: Page, step: Step): Promise<void> {
     await page.evaluate((year) => {
       (window as never as { page: { moveTo(day: number): void } }).page.moveTo(year * 365);
     }, step.year);
+}
+
+/** The fades of the browser have a clock of their own. In a film, both go at the same pace. */
+async function passFades(page: Page, milliseconds: number): Promise<void> {
+  await page.evaluate((time) => {
+    for (const one of document.getAnimations()) {
+      one.pause();
+      const end = Number(one.effect?.getComputedTiming().endTime ?? 0);
+      const next = Number(one.currentTime ?? 0) + time;
+      if (next >= end) one.finish();
+      else one.currentTime = next;
+    }
+  }, milliseconds);
 }
 
 async function shoot(browser: Browser, address: string, scene: Scene): Promise<void> {
@@ -199,11 +218,14 @@ async function shoot(browser: Browser, address: string, scene: Scene): Promise<v
   await settle();
   if (takesBackdrops) await page.screenshot({ path: backdrop, timeout: 120_000 });
   else if (scene.film) {
-    for (let i = 0; i < scene.film.frames; i += 1) {
+    const { acts, frames, every } = scene.film;
+    for (let i = 0; i < frames; i += 1) {
+      const act = acts.find(({ at }) => at === i);
+      if (act) await take(page, act.step, 0);
       const name = `${scene.name}-${String(i).padStart(2, '0')}.png`;
       await page.screenshot({ path: path.join(folder!, name), timeout: 120_000 });
-      await tick(page, scene.film.every);
-      await new Promise((resolve) => setTimeout(resolve, scene.film!.every));
+      await tick(page, every);
+      await passFades(page, every);
     }
   } else await page.screenshot({ path: path.join(folder!, `${scene.name}.png`), timeout: 120_000 });
   console.log(scene.name);

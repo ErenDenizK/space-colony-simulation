@@ -34,7 +34,13 @@ export interface Scene {
   readonly backdrop?: string;
   /** The way of seeing that its photograph needs. */
   readonly sight?: 'heat';
-  readonly film?: { readonly frames: number; readonly every: number };
+  /** Frames that are taken after the steps, and what is done while they are, each at its frame. */
+  readonly film?: {
+    readonly acts: readonly { readonly at: number; readonly step: Step }[];
+    readonly frames: number;
+    /** Milliseconds between two frames. */
+    readonly every: number;
+  };
 }
 
 type Place = Omit<Scene, 'size'>;
@@ -129,6 +135,41 @@ const DOINGS: readonly Place[] = [
   },
 ];
 
+/** The transitions, frame by frame. */
+const FILMS: readonly Place[] = [
+  {
+    name: 'film-pick',
+    query: YOUNG,
+    backdrop: 'mars-young',
+    steps: ON_THE_HILL,
+    film: {
+      // Chooses a house, chooses a machine before the first pane has settled, and lets go.
+      acts: [
+        { at: 1, step: { pick: 'house' } },
+        { at: 14, step: { pick: 'machine' } },
+        { at: 28, step: { press: 'Escape' } },
+      ],
+      frames: 38,
+      every: 34,
+    },
+  },
+  {
+    name: 'film-tools',
+    query: YOUNG,
+    backdrop: 'mars-young',
+    steps: ON_THE_HILL,
+    film: {
+      acts: [
+        { at: 1, step: { click: '[data-open="hands"]' } },
+        { at: 14, step: { click: '[data-open="eyes"]' } },
+        { at: 26, step: { press: 'Escape' } },
+      ],
+      frames: 36,
+      every: 34,
+    },
+  },
+];
+
 const withSize =
   (size: keyof typeof SIZES) =>
   (scene: Place): Scene => ({
@@ -144,8 +185,8 @@ const withSize =
   });
 
 export const SCENES: readonly Scene[] = [
-  ...[...PLACES, ...DOINGS].map(withSize('desktop')),
-  ...[...PLACES, ...DOINGS].map(withSize('phone')),
+  ...[...PLACES, ...DOINGS, ...FILMS].map(withSize('desktop')),
+  ...[...PLACES, ...DOINGS, ...FILMS].map(withSize('phone')),
   ...[...PLACES, ...DOINGS]
     .filter(({ name }) => ['mars-new', 'mars-young', 'pick-house', 'open-world'].includes(name))
     .map(withSize('low')),
