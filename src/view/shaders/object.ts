@@ -2,6 +2,7 @@
 
 import { WRECK_STEPS } from '../neglect.ts';
 import { AIR, LIGHT } from './air.ts';
+import { NEAR_AIR, RAY } from './passes.ts';
 import { GROUND } from './terrain.ts';
 
 /** Reads the packed number of `src/view/neglect.ts`, and lets wrecks give way. */
@@ -26,7 +27,17 @@ vec3 slumped(vec3 p, float wreck, float seed) {
 }
 `;
 
+/**
+ * Bars such as ropes and rails are drawn twice, and each pixel shows one of the two: thick ones
+ * as part of the scene, and thin ones as soft lines over the finished scene and its air.
+ */
+const BARS = /* glsl */ `
+#define NEAR 1
+#define FAR 2
+`;
+
 export const OBJECT_VERTEX = /* glsl */ `
+${BARS}
 precision highp float;
 uniform float uCloudWorld;
 uniform mat4 modelViewMatrix;
@@ -47,7 +58,10 @@ flat out vec2 vKind; // finish, window slot
 out vec2 vTrait; // gloss, height up to which soil clings
 flat out vec4 vState;
 flat out vec2 vWear; // neglect, wreckage
-out float vShare; // of a pixel that a thin bar really covers
+#ifdef BAR
+out vec3 vAxis; // nearest point on the middle line of a bar
+out vec4 vBar; // drawn radius, size of a pixel, share that is really covered, radius in pixels
+#endif
 uniform vec3 cameraPosition;
 uniform float uPixelsPerRadian;
 ${WEAR}
@@ -73,14 +87,19 @@ void main() {
     vec3 alongB = slumped(position + b * 0.05, wear.y, state.z) - at;
     n = normalize(cross(alongA, alongB));
   }
-  vShare = 1.0;
-  if (trait.w > 0.0) {
-    // Ropes thinner than a pixel would break into dashes, so they stay as wide and turn faint.
-    float pixel = distance((instanceMatrix * vec4(at, 1.0)).xyz, cameraPosition) / uPixelsPerRadian;
-    float radius = max(trait.w, 0.7 * pixel);
-    at += n * (radius - trait.w);
-    vShare = trait.w / radius;
-  }
+#ifdef BAR
+  vec3 middle = at - n * trait.w;
+  vAxis = (instanceMatrix * vec4(middle, 1.0)).xyz;
+  float pixel = distance(vAxis, cameraPosition) / uPixelsPerRadian;
+  vBar = vec4(trait.w, pixel, 1.0, trait.w / pixel);
+#if BAR == FAR
+  // A bar thinner than a pixel would break into dashes, so it stays as wide and turns faint.
+  float wide = max(trait.w, 0.5 * pixel);
+  vBar.x = wide + 0.5 * pixel;
+  vBar.z = trait.w / wide;
+  at = middle + n * vBar.x;
+#endif
+#endif
   vec4 world = instanceMatrix * vec4(at, 1.0);
   vPosition = world.xyz;
   vNormal = mat3(instanceMatrix) * n;
@@ -107,6 +126,13 @@ precision highp sampler2DShadow;
 ${AIR}
 ${LIGHT}
 ${GROUND}
+${BARS}
+#if defined(BAR) && BAR == FAR
+${RAY}
+${NEAR_AIR}
+uniform sampler2D uDepth;
+uniform vec3 uForward;
+#endif
 uniform vec3 cameraPosition;
 uniform sampler2D uLit;
 uniform vec3 uLamps[8];
@@ -119,7 +145,10 @@ flat in vec2 vKind;
 in vec2 vTrait;
 flat in vec4 vState;
 flat in vec2 vWear;
-in float vShare;
+#ifdef BAR
+in vec3 vAxis;
+in vec4 vBar;
+#endif
 layout(location = 0) out vec4 outColor;
 
 float grayOf(vec3 color) { return dot(color, vec3(0.3, 0.55, 0.15)); }
@@ -135,7 +164,7 @@ vec3 fadedPaint(vec3 color, vec3 tone) {
   return mix(vec3(gray), tone * (gray * 0.8 + 0.06) / max(grayOf(tone), 0.02), 0.55);
 }
 
-void main() {
+vec3 shaded() {
   int finish = int(vKind.x + 0.5);
   int slot = int(vKind.y + 0.5);
   vec3 n = normalize(vNormal);
@@ -180,8 +209,7 @@ void main() {
       Light light = lightAt(place, normalize(turn[2]), standingShade(place), uPlain);
       result = mix(result, reflected(settling() * 0.85, light), dirt);
     }
-    outColor = vec4(result, 1.0);
-    return;
+    return result;
   }
 
   vec3 up = normalize(vPosition - uCenter);
@@ -295,7 +323,51 @@ void main() {
       result += color * uStarLight * starlightAt(length(vPosition - uCenter) - uRadius, sine) * sine * 0.07 * wreck;
     }
   }
-  outColor = vec4(result, 1.0) * vShare;
+  return result;
+}
+
+#if defined(BAR) && BAR == FAR
+/** How much of this pixel the bar covers, with soft edges. */
+float covered(vec3 ray) {
+  vec3 along = dFdx(vAxis);
+  vec3 other = dFdy(vAxis);
+  if (dot(other, other) > dot(along, along)) along = other;
+  vec3 side = cross(along, ray);
+  float off = abs(dot(vPosition - vAxis, side)) / max(length(side), 1e-9);
+  return clamp((vBar.x - off) / vBar.y, 0.0, 1.0) * vBar.z;
+}
+
+/** Puts the air between the eye and the bar in front of it. */
+vec3 throughAir(vec3 color, float away) {
+  float goal = away * 0.25;
+  vec2 spot = gl_FragCoord.xy / vec2(textureSize(uDepth, 0)) * uAirSize - 0.5;
+  float best = 1e9;
+  ivec2 at = ivec2(0);
+  for (int i = 0; i < 4; i++) {
+    ivec2 one = ivec2(clamp(floor(spot) + vec2(i & 1, i >> 1), vec2(0.0), uAirSize - 1.0));
+    float far = abs(texelFetch(uAirLight, one, 0).a - goal);
+    if (far < best) { best = far; at = one; }
+  }
+  vec4 light = texelFetch(uAirLight, at, 0);
+  vec3 kept = texelFetch(uAirKept, at, 0).rgb;
+  shorten(light.rgb, kept, light.a, goal);
+  return color * kept + light.rgb;
+}
+#endif
+
+void main() {
+#ifndef BAR
+  outColor = vec4(shaded(), 1.0);
+#elif BAR == NEAR
+  if (vBar.w < 1.0) discard;
+  outColor = vec4(shaded(), 1.0);
+#else
+  vec3 ray = vPosition - cameraPosition;
+  float cover = covered(normalize(ray));
+  float behind = axisDistance(texelFetch(uDepth, ivec2(gl_FragCoord.xy), 0).r);
+  if (vBar.w >= 1.0 || cover < 0.02 || dot(ray, uForward) > behind * 1.003 + 0.03) discard;
+  outColor = vec4(throughAir(shaded(), length(ray)), 1.0) * cover;
+#endif
 }
 `;
 

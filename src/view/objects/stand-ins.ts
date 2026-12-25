@@ -625,7 +625,7 @@ export function platform(): ObjectModel {
   const r = 34;
   shape.use({ color: [0.36, 0.3, 0.24], gloss: 0.1 }).lathe([[r, -0.5], [r, -0.05], [r - 0.3, 0], [0.001, 0]], 72);
   shape.use({ color: [0.24, 0.09, 0.055], gloss: 0.25 });
-  shape.lathe([[1.2, -12.5], [4, -12], [15, -7.4], [27, -3.4], [r + 0.4, -1.4], [r + 0.4, -0.5]], 72);
+  shape.lathe([[1.2, -12.5], [4, -12], [15, -7.4], [27, -3.4], [r, -1.4], [r, -0.5]], 72);
   shape.use({ color: METAL, gloss: 0.3 });
   const posts = 60;
   for (let i = 0; i < posts; i += 1) {

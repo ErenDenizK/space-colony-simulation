@@ -254,8 +254,14 @@ function strataTexture(look: Look): DataTexture {
 interface ObjectBatch {
   mesh: InstancedMesh;
   depth: InstancedMesh;
+  /** Its thin bars, which are drawn over the finished air. */
+  bars: InstancedMesh | null;
   state: InstancedBufferAttribute;
   capacity: number;
+}
+
+function setCount(batch: ObjectBatch, count: number): void {
+  for (const mesh of [batch.mesh, batch.depth, batch.bars]) if (mesh) mesh.count = count;
 }
 
 export class Stage {
@@ -270,6 +276,7 @@ export class Stage {
   private readonly batches = new Map<ObjectModel, ObjectBatch>();
   private readonly objects = new Group();
   private readonly objectDepths = new Group();
+  private readonly barScene = new Scene();
   private sparks: Points | null = null;
   private readonly stars: Points;
   private world: WorldData | null = null;
@@ -405,6 +412,10 @@ export class Stage {
       uRay: value(new Matrix4()),
       uClip: value(new Vector2(0.1, 1000)),
       uForward: value(new Vector3()),
+      uDepth: value<Texture | null>(null),
+      uAirLight: value<Texture | null>(null),
+      uAirKept: value<Texture | null>(null),
+      uAirSize: value(new Vector2()),
       uPixelsPerRadian: value(1000),
       uPixelRatio: value(1),
       uExposure: value(1),
@@ -432,10 +443,6 @@ export class Stage {
     this.airMaterial = this.createAirMaterial();
     this.composeMaterial = this.pass(COMPOSE_FRAGMENT, {
       uScene: value<Texture | null>(null),
-      uDepth: value<Texture | null>(null),
-      uAirLight: value<Texture | null>(null),
-      uAirKept: value<Texture | null>(null),
-      uAirSize: value(new Vector2()),
       uStarDisc: value(new Vector3()),
       uStarRadius: value(0),
     });
@@ -493,7 +500,7 @@ export class Stage {
         '__CLOUD_STEPS__',
         String(this.quality.cloudSteps),
       ),
-      { uDepth: { value: null } },
+      {},
     );
   }
 
@@ -662,7 +669,7 @@ export class Stage {
       else groups.set(model, [row]);
     });
     for (const [model, batch] of this.batches) {
-      if (!groups.has(model)) batch.mesh.count = batch.depth.count = 0;
+      if (!groups.has(model)) setCount(batch, 0);
     }
     const upright = new Vector3(0, 1, 0);
     const turn = new Quaternion();
@@ -681,7 +688,7 @@ export class Stage {
         const random = new RandomStream('tone', p.structure ?? row);
         batch.state.setXYZW(i, row, wear(row), random.uniform(), random.between(0.9, 1.06));
       });
-      batch.mesh.count = batch.depth.count = rows.length;
+      setCount(batch, rows.length);
       batch.mesh.instanceMatrix.needsUpdate = true;
       batch.state.needsUpdate = true;
     }
@@ -699,9 +706,9 @@ export class Stage {
     const old = this.batches.get(model);
     if (old && old.capacity >= count) return old;
     if (old) {
-      for (const mesh of [old.mesh, old.depth]) {
-        mesh.removeFromParent();
-        mesh.dispose();
+      for (const mesh of [old.mesh, old.depth, old.bars]) {
+        mesh?.removeFromParent();
+        mesh?.dispose();
       }
     }
     const capacity = Math.max(8, 2 ** Math.ceil(Math.log2(count)));
@@ -712,23 +719,27 @@ export class Stage {
     geometry.setIndex(model.geometry.index);
     const state = new InstancedBufferAttribute(new Float32Array(capacity * 4), 4);
     geometry.setAttribute('state', state);
-    const mesh = new InstancedMesh(geometry, this.objectMaterial(model), capacity);
+    for (const { start, count: corners, materialIndex } of model.geometry.groups)
+      geometry.addGroup(start, corners, materialIndex);
+    const solid = this.objectMaterial(model);
+    const near = this.objectMaterial(model, 'NEAR');
+    const mesh = new InstancedMesh(geometry, [solid, near], capacity);
     const depth = new InstancedMesh(geometry, this.depthMaterial(), capacity);
-    // Bars that may turn faint are drawn last, over whatever stands behind them.
-    const traits = model.geometry.getAttribute('trait');
-    for (let i = 0; i < traits.count; i += 1)
-      if (traits.getW(i) > 0) {
-        mesh.renderOrder = 5;
-        break;
-      }
+    let bars: InstancedMesh | null = null;
+    if (geometry.groups.length > 1) {
+      const hidden = new RawShaderMaterial({ visible: false });
+      bars = new InstancedMesh(geometry, [hidden, this.objectMaterial(model, 'FAR')], capacity);
+      bars.instanceMatrix = mesh.instanceMatrix;
+      this.barScene.add(bars);
+    }
     depth.instanceMatrix = mesh.instanceMatrix;
-    for (const m of [mesh, depth]) {
+    for (const m of bars ? [mesh, depth, bars] : [mesh, depth]) {
       m.frustumCulled = false;
       m.matrixAutoUpdate = false;
     }
     this.objects.add(mesh);
     this.objectDepths.add(depth);
-    const batch = { mesh, depth, state, capacity };
+    const batch = { mesh, depth, bars, state, capacity };
     this.batches.set(model, batch);
     return batch;
   }
@@ -787,7 +798,7 @@ export class Stage {
     area.set(half, 1);
   }
 
-  private objectMaterial(model: ObjectModel): RawShaderMaterial {
+  private objectMaterial(model: ObjectModel, bar?: 'NEAR' | 'FAR'): RawShaderMaterial {
     const lamps = Array.from({ length: MAX_WINDOW_SLOTS }, (_, i) => {
       const lamp = model.lamp ?? model.windows[i]?.lamp;
       return lamp ? new Vector3(...lamp) : new Vector3();
@@ -798,12 +809,15 @@ export class Stage {
       fragmentShader: OBJECT_FRAGMENT,
       uniforms: { ...this.shared, uLamps: { value: lamps } },
       side: FrontSide,
-      // Only thin bars let anything shine through; everything else covers fully.
-      blending: CustomBlending,
-      blendSrc: OneFactor,
-      blendDst: OneMinusSrcAlphaFactor,
-      blendSrcAlpha: OneFactor,
-      blendDstAlpha: OneMinusSrcAlphaFactor,
+      ...(bar ? { defines: { BAR: bar } } : {}),
+      ...(bar === 'FAR'
+        ? {
+            transparent: true,
+            blending: CustomBlending,
+            blendSrc: OneFactor,
+            blendDst: OneMinusSrcAlphaFactor,
+          }
+        : {}),
     });
   }
 
@@ -1173,7 +1187,7 @@ export class Stage {
       minFilter: LinearFilter,
       magFilter: LinearFilter,
     } as const;
-    this.composed = new WebGLRenderTarget(w, h, plain);
+    this.composed = new WebGLRenderTarget(w, h, { ...plain, depthBuffer: true });
     this.developed = new WebGLRenderTarget(w, h, plain);
     this.downs = [];
     this.ups = [];
@@ -1305,16 +1319,17 @@ export class Stage {
     renderer.clear(true, true, false);
     renderer.render(this.scene, camera);
 
-    this.airMaterial.uniforms.uDepth!.value = this.sceneTarget.depthTexture;
+    shared.uDepth!.value = this.sceneTarget.depthTexture;
     this.draw(this.airMaterial, this.airTarget);
 
     const compose = this.composeMaterial.uniforms;
     compose.uScene!.value = this.sceneTarget.texture;
-    compose.uDepth!.value = this.sceneTarget.depthTexture;
-    compose.uAirLight!.value = this.airTarget!.textures[0]!;
-    compose.uAirKept!.value = this.airTarget!.textures[1]!;
-    (compose.uAirSize!.value as Vector2).set(this.airTarget!.width, this.airTarget!.height);
+    shared.uAirLight!.value = this.airTarget!.textures[0]!;
+    shared.uAirKept!.value = this.airTarget!.textures[1]!;
+    (shared.uAirSize!.value as Vector2).set(this.airTarget!.width, this.airTarget!.height);
     this.draw(this.composeMaterial, this.composed);
+    renderer.clear(false, true, false);
+    renderer.render(this.barScene, camera);
 
     // Very bright spots are capped, so that a single pixel cannot flood the picture.
     this.downMaterial.uniforms.uLimit!.value = 24 / this.exposureNow;

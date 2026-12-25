@@ -12,7 +12,7 @@ void main() {
 }
 `;
 
-const RAY = /* glsl */ `
+export const RAY = /* glsl */ `
 uniform vec3 uEye;
 uniform mat4 uRay; // from clip space to a direction, without the camera's position
 uniform vec2 uClip; // near, far
@@ -270,22 +270,11 @@ void main() {
 }
 `;
 
-/** Joins the scene and the air, and draws the star. */
-export const COMPOSE_FRAGMENT = /* glsl */ `
-precision highp float;
-${RAY}
-uniform sampler2D uScene;
-uniform sampler2D uDepth;
+/** The image of the air, and how to read it for something that stands in the middle of it. */
+export const NEAR_AIR = /* glsl */ `
 uniform sampler2D uAirLight;
 uniform sampler2D uAirKept;
 uniform vec2 uAirSize;
-uniform vec3 uForward;
-uniform vec3 uStarDirection;
-uniform vec3 uStarDisc;
-uniform float uStarRadius;
-in vec2 vUv;
-layout(location = 0) out vec4 outColor;
-
 /** What the air in front of something close adds and lets through, guessed from a longer path. */
 void shorten(inout vec3 light, inout vec3 kept, float far, float near) {
   float length = min(far, 2000.0); // 8 km, in units of 4 m
@@ -295,7 +284,22 @@ void shorten(inout vec3 light, inout vec3 kept, float far, float near) {
   light *= (1.0 - some) / (1.0 - all);
   kept = some;
 }
+`;
 
+/** Joins the scene and the air, and draws the star. */
+export const COMPOSE_FRAGMENT = /* glsl */ `
+precision highp float;
+${RAY}
+uniform sampler2D uScene;
+uniform sampler2D uDepth;
+uniform vec3 uForward;
+uniform vec3 uStarDirection;
+uniform vec3 uStarDisc;
+uniform float uStarRadius;
+in vec2 vUv;
+layout(location = 0) out vec4 outColor;
+
+${NEAR_AIR}
 void main() {
   vec4 scene = texture(uScene, vUv);
   vec3 ray = rayAt(vUv);
@@ -320,6 +324,7 @@ void main() {
   vec4 skyLight = vec4(0.0);
   vec3 solidKept = vec3(0.0);
   vec3 skyKept = vec3(0.0);
+  float skySum = 0.0;
   float nearest = own;
   float distances[4];
   vec4 lights[4];
@@ -336,9 +341,22 @@ void main() {
     nearest = min(nearest, distances[i]);
     farthest = max(farthest, distances[i]);
   }
+  if (scene.a < 0.999 && farthest < 50000.0) {
+    // Two ropes side by side can hide the sky from all four samples. Look around them for it.
+    ivec2 last = ivec2(uAirSize) - 1;
+    for (int k = 0; k < 24 && farthest < 50000.0; k++) {
+      ivec2 way = ivec2(k % 3, (k / 3) % 3) - 1;
+      ivec2 at = clamp(ivec2(floor(spot + 0.5)) + way * (2 + k / 9), ivec2(0), last);
+      vec4 light = texelFetch(uAirLight, at, 0);
+      if (light.a <= farthest) continue;
+      farthest = light.a;
+      skyLight = light;
+      skyKept = texelFetch(uAirKept, at, 0).rgb;
+      skySum = 1.0;
+    }
+  }
   float goal = depth >= 1.0 ? nearest : own;
   float solidSum = 0.0;
-  float skySum = 0.0;
   for (int i = 0; i < 4; i++) {
     float like = 1.0 / (0.02 + abs(distances[i] - goal) / max(goal, 0.25));
     float w = weights[i] * like;

@@ -157,7 +157,7 @@ export class Shape {
         const n = side.clone().multiplyScalar(Math.cos(angle)).addScaledVector(other, Math.sin(angle));
         const p = start.clone().addScaledVector(axis, t * length).addScaledVector(n, r);
         const id = this.vertex([p.x, p.y, p.z], [n.x, n.y, n.z]);
-        // Far away, the picture keeps thin bars at least a pixel wide and fades them instead.
+        // From afar, the picture keeps thin bars a pixel wide and fades them instead.
         if (r < 0.2) this.traits[id * 4 + 3] = r;
         return id;
       });
@@ -363,7 +363,16 @@ export class Shape {
     geometry.setAttribute('normal', new BufferAttribute(new Float32Array(this.normals), 3));
     geometry.setAttribute('paint', new BufferAttribute(new Float32Array(this.paints), 4));
     geometry.setAttribute('trait', new BufferAttribute(new Float32Array(this.traits), 4));
-    geometry.setIndex(this.indices);
+    // Bars come last, because the picture draws them in their own way when they are thin.
+    const solid: number[] = [];
+    const thin: number[] = [];
+    for (let i = 0; i < this.indices.length; i += 3) {
+      const corners = this.indices.slice(i, i + 3);
+      (corners.some((corner) => this.traits[corner * 4 + 3]! > 0) ? thin : solid).push(...corners);
+    }
+    geometry.setIndex([...solid, ...thin]);
+    geometry.addGroup(0, solid.length, 0);
+    if (thin.length > 0) geometry.addGroup(solid.length, thin.length, 1);
     geometry.computeBoundingSphere();
     return geometry;
   }
