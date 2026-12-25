@@ -14,8 +14,11 @@ import {
   BULGE,
   LARGEST,
   LAYERS,
+  MESH_ALL,
+  MESH_FROM,
   MESH_GROWTH,
   MESH_LEAST,
+  MOST_AROUND,
   RAYS,
   REACH,
   ROCK_ALL,
@@ -23,6 +26,7 @@ import {
   SHAPE,
   SIDES,
   TOWN_FILLS,
+  WALKED,
 } from '../craters.ts';
 
 const number = (value: number): string => {
@@ -134,9 +138,13 @@ Craters cratersAt(vec3 place, vec3 eye, vec3 star, vec3 land, float near) {
   vec2 w = unbend(up.xy / size[axis]) * 0.5 + 0.5;
   vec3 slope = vec3(0.0);
   vec3 lean = vec3(0.0); // the same, for the way to the rim of a crater in a crater
-  float wiped = 0.0;
+  // The larger craters that reach here: how much they cover, and the time since they fell.
+  float covers[${MOST_AROUND}];
+  float since[${MOST_AROUND}];
+  int around = 0;
   // How far the ray to the star passes above the rims, in meters, and how wide its half shadow is.
   float margin = 1e5;
+  float reach = 1e5; // meters to the rim that hides the star
   float blur = 0.0;
   float edge = 0.6 * near * (0.3 + abs(rise));
   for (int layer = 0; layer < ${LAYERS}; layer++) {
@@ -165,7 +173,13 @@ Craters cratersAt(vec3 place, vec3 eye, vec3 star, vec3 land, float near) {
     float clear_ = length(center - town) * uRadius - 1.3 * radius;
     float filled = 1.05 * (1.0 - smoothstep(${number(TOWN_FILLS[0])}, ${number(TOWN_FILLS[1])}, clear_));
     float kept = max(smoothstep(filled - 0.05, filled, float((h.z >> 16u) & 255u) / 256.0), smoothstep(200.0, 300.0, radius));
-    float left = kept * (1.0 - smoothstep(1.0, 1.5, age * radius * wiped));
+    // Where people walk and build, the ground is as they see it. Nothing is left to the line of sight.
+    float walked = max(length(center - town) * uRadius * ${number(MESH_GROWTH)}, ${number(MESH_LEAST)});
+    kept *= max(smoothstep(${number(WALKED[0])}, ${number(WALKED[1])}, clear_), smoothstep(${number(MESH_ALL * 0.8)}, ${number(MESH_ALL)}, radius / walked));
+    // A large one wipes out what is older, all of it inside, and less and less farther out.
+    float fell = age * radius;
+    float left = kept;
+    for (int i = 0; i < around; i++) left *= 1.0 - covers[i] * smoothstep(1.0, 1.5, fell / since[i]);
     // It fades before it gets smaller than a pixel.
     left *= smoothstep(1.2, 3.6, radius / foot);
     if (left <= 0.0) continue;
@@ -174,7 +188,7 @@ Craters cratersAt(vec3 place, vec3 eye, vec3 star, vec3 land, float near) {
     float deep = ${number(SHAPE.floor)} * (1.0 - uCraters.w) * min(1.0, pow(uCraterSeed.z / radius, 0.7));
     float young = 1.0 - age;
     float tall = (0.2 + 0.8 * young * sqrt(young)) * left;
-    float inMesh = smoothstep(2.5, 5.0, radius / step_);
+    float inMesh = smoothstep(${number(MESH_FROM)}, ${number(MESH_ALL)}, radius / step_);
 
     // What the triangles leave out, the line of sight goes down into: to the wall of a bowl.
     float missing = tall * (1.0 - inMesh) * deep / radius;
@@ -213,8 +227,10 @@ Craters cratersAt(vec3 place, vec3 eye, vec3 star, vec3 land, float near) {
       clears = -ahead - sqrt(max(1.0 - beside, 0.0));
       crest *= beside < 1.0 ? 1.0 : 1.0 / (beside * sqrt(beside));
     }
-    // Whatever stands higher here gets out of the shadows of the larger ones, and a hole deeper into them.
-    margin += here.x * radius;
+    // Whatever stands higher here gets out of the shadows of the larger ones, and a hole deeper into
+    // them. But where the hole has taken away the very rim that casts the shadow, it brings no more.
+    float exit_ = max(clears, 0.0) * radius;
+    margin += here.x * radius * (here.x < 0.0 ? smoothstep(0.7, 1.5, reach / max(exit_, 1e-2)) : 1.0);
     float sunlit = smoothstep(-0.1 * radius, 0.0, margin);
     if (clears > 0.0) {
       float over = (here.x + clears * (rise - dot(land + lean, toStar)) - crest) * radius;
@@ -222,7 +238,9 @@ Craters cratersAt(vec3 place, vec3 eye, vec3 star, vec3 land, float near) {
       over += radius * smoothstep(1.35, 1.65, r);
       if (over < margin) {
         margin = over;
-        blur = 0.02 * clears * radius;
+        reach = exit_;
+        // The rim of an old or small one is uneven, so its shadow has no sharp edge.
+        blur = exit_ * (0.015 + 0.08 * age + 0.04 * smoothstep(60.0, 10.0, radius));
       }
     }
 
@@ -241,9 +259,9 @@ Craters cratersAt(vec3 place, vec3 eye, vec3 star, vec3 land, float near) {
     foot = near * sqrt(1.0 + dot(all_, all_)) / climb;
     // Near its rim, the wall of the larger one ends before that of the smaller one does.
     lean += out_ * here.y * mix(1.0, 0.2, smoothstep(0.65, 0.95, r));
-    float covers = kept * (1.0 - smoothstep(1.0, ${number(REACH)}, r));
+    float covered = kept * (1.0 - smoothstep(1.0, ${number(REACH)}, r));
     float new_ = left * young * young;
-    all.fresh = max(all.fresh, covers * left * smoothstep(0.25, 0.0, age));
+    all.fresh = max(all.fresh, covered * left * smoothstep(0.25, 0.0, age));
     // A small one only stirs dust. A larger one reaches rock and breaks it into blocks.
     float reached = new_ * smoothstep(${number(ROCK_FROM)}, ${number(ROCK_ALL)}, radius);
     float wall = smoothstep(0.25, 0.5, here.y / max(tall, 0.05)) * left;
@@ -258,10 +276,14 @@ Craters cratersAt(vec3 place, vec3 eye, vec3 star, vec3 land, float near) {
       float thrown = r > 1.0 ? smoothstep(1.6, 1.0, r) : 0.8 * smoothstep(0.75, 0.35, r);
       all.coarse = max(all.coarse, reached * thrown * 0.7 * smoothstep(1.0, 0.25, near) * smoothstep(6.0, 2.0, foot));
     }
-    wiped = max(wiped, covers / max(age * radius, 1e-3));
+    if (around < ${MOST_AROUND}) {
+      covers[around] = covered;
+      since[around] = max(fell, 1e-3);
+      around++;
+    }
   }
   // The edge of a shadow is as soft as the star is wide, and never sharper than a pixel.
-  all.lit = smoothstep(-2.0 * edge - blur, 0.0, margin);
+  all.lit = smoothstep(-2.0 * edge - blur, 0.5 * blur, margin);
   if (axis == 0) slope = slope.zxy;
   if (axis == 1) slope = slope.yzx;
   all.slope = vec3(dot(uTurn[0], slope), dot(uTurn[1], slope), dot(uTurn[2], slope));
@@ -296,7 +318,7 @@ float raysAt(vec3 place) {
 void holeLight(Craters craters, float share, vec3 ground, float altitude, float sine, inout vec3 color, inout Light light) {
   light.star *= mix(1.0, craters.lit, share);
   light.sky += uStarLight * starlightAt(altitude, sine) * max(sine, 0.0) * ground * craters.glow * share;
-  color *= 1.0 + (0.18 * craters.fresh + 0.8 * craters.runs) * share;
+  color *= 1.0 + (0.18 * craters.fresh + 0.5 * craters.runs) * share;
 }
 
 /** Leans a normal by the slopes of the craters. */

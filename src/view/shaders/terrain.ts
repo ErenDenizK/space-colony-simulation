@@ -529,12 +529,13 @@ precision highp float;
 uniform mat4 modelViewMatrix;
 uniform mat4 projectionMatrix;
 uniform vec3 uCenter;
-uniform float uFilled;
+uniform float uFilled; // 0 leaves craters as they are, 0.5 takes away their rims, 1 fills them
 in vec3 position;
+in vec4 cover;
 in float hole;
 void main() {
-  // The widest map is too coarse for the rims of craters, whose shadows the ground works out alone.
-  vec3 at = position - normalize(position - uCenter) * hole * uFilled;
+  float lower = uFilled > 0.75 ? hole : uFilled > 0.25 && cover.w < 0.5 ? max(hole, 0.0) : 0.0;
+  vec3 at = position - normalize(position - uCenter) * lower;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(at, 1.0);
 }
 `;

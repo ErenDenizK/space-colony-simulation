@@ -19,7 +19,7 @@ import { rotorOf, turned, type Rotor } from './rotors.ts';
 import { footprint, planSettlement, type Placement, type SettlementPlan } from './settlement.ts';
 import { giantBearing, starDirection } from './sky.ts';
 import { SignRecord, outdoorsOn } from './signs.ts';
-import type { Terrain } from './terrain.ts';
+import { directionFromSite, type Terrain } from './terrain.ts';
 import type { TargetWindow, Town } from './town.ts';
 import { planTraffic, trafficAt, type Walk, doorsAt } from './traffic.ts';
 import { WarmthRecord } from './warmth.ts';
@@ -122,7 +122,11 @@ export class ShownColony {
           Math.abs(groundAt(world, terrain, x, z + 14) - y),
         );
         const { wet, aboveSea } = shoreAt(world, terrain, x, z);
-        return { y, steep: lean > 5 || aboveSea < 1.2, wet };
+        // People build between the holes, not in them.
+        const hollow = [-7, 0, 7].some((step) =>
+          terrain.craters.isHollow(directionFromSite(world.frame, x + step, 0, z + step * 0.6)),
+        );
+        return { y, steep: lean > 5 || aboveSea < 1.2 || hollow, wet };
       },
       world.look.cloudWorld ? null : fitPattern(world.look.pattern, world.against),
       world.front,

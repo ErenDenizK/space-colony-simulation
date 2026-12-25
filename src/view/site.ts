@@ -34,7 +34,7 @@ interface Around {
   open: number[];
   /** Highest rise of the land in each direction, as a slope seen from the settlement. */
   rise: number[];
-  /** The same for the rims of craters, which `rise` leaves out. */
+  /** The same with the rims of craters, which `rise` leaves out. */
   rims: number[];
   rough: number;
 }
@@ -43,6 +43,7 @@ function lookAround(terrain: Terrain, up: Vector, parts: number, height: number)
   const frame = frameAt(up, terrain.look.radius);
   const around: Around = { shore: [], open: [], rise: [], rims: [], rough: 0 };
   const holes = terrain.craters.share > 0;
+  const own = holes ? terrain.craters.heightAt(up, 120) : 0;
   const wet = terrain.look.sea.kind !== 'none';
   for (let i = 0; i < parts; i += 1) {
     const angle = (i / parts) * Math.PI * 2;
@@ -70,13 +71,13 @@ function lookAround(terrain: Terrain, up: Vector, parts: number, height: number)
     let highest = 0;
     let rim = 0;
     for (const r of FAR) {
-      if (holes) {
-        const height = terrain.craters.heightAt(nearby(terrain, up, angle, r), 120);
-        rim = Math.max(rim, (height - (r * r) / (2 * terrain.look.radius)) / r);
-      }
       // The planet curves away, so distant walls have to be taller.
       const seen = (at(r, 120).height - height - (r * r) / (2 * terrain.look.radius)) / r;
       highest = Math.max(highest, seen);
+      if (holes) {
+        const added = terrain.craters.heightAt(nearby(terrain, up, angle, r), 120) - own;
+        rim = Math.max(rim, seen + added / r);
+      }
     }
     around.rise.push(highest);
     around.rims.push(rim);
@@ -153,7 +154,7 @@ function rate(
     behind /= count;
     let score =
       34 * water +
-      (24 * circled) / count +
+      (45 * circled) / count +
       24 * behind -
       (70 * ahead) / count -
       (30 * near) / count;

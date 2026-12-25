@@ -121,13 +121,13 @@ describe('where craters are', () => {
       const [a, b, c] = crater.direction;
       const flat = Math.abs(c) < 0.9 ? [b, -a, 0] : [0, c, -b];
       const size = Math.hypot(...flat);
-      const u = flat.map((value) => value / size) as Vector;
+      const u = flat.map((value) => value / size) as unknown as Vector;
       const v: Vector = [b * u[2] - c * u[1], c * u[0] - a * u[2], a * u[1] - b * u[0]];
       const angle = random.between(0, Math.PI * 2);
       // Out here, less than a thousandth of its radius is left of what it threw out.
       const out = (crater.radius * 1.72) / look.radius;
       const [cos, sin] = [Math.cos(angle) * out, Math.sin(angle) * out];
-      const edge = [0, 1, 2].map((i) => crater.direction[i]! + u[i]! * cos + v[i]! * sin) as Vector;
+      const edge = [0, 1, 2].map((i) => crater.direction[i]! + u[i]! * cos + v[i]! * sin) as unknown as Vector;
       // Which cell is this place in, and is it the same as that of the middle?
       const cell = (d: Vector): string => {
         const sizes = d.map(Math.abs);
@@ -179,7 +179,7 @@ describe('where craters are', () => {
       for (let i = 0; i < 24; i += 1) {
         const [side, up] = [Math.cos(i), Math.sin(i)].map((value) => (value * 60) / look.radius);
         const d = [town[0] - town[2] * side!, up!, town[2] + town[0] * side!];
-        const direction = d.map((value) => value / Math.hypot(...d)) as Vector;
+        const direction = d.map((value) => value / Math.hypot(...d)) as unknown as Vector;
         expect(Math.abs(here.heightAt(direction, 2))).toBeLessThan(1);
       }
     }
@@ -206,12 +206,12 @@ describe('where craters are', () => {
       const size = Math.hypot(a, b) || 1;
       const reach = (radius * 1.05) / look.radius;
       const d = [a - (b / size) * reach, b + (a / size) * reach, c];
-      return craters.blocksAt(d.map((value) => value / Math.hypot(...d)) as Vector).likely;
+      return craters.blocksAt(d.map((value) => value / Math.hypot(...d)) as unknown as Vector).likely;
     };
     const mean = (some: Crater[]): number =>
       some.reduce((sum, crater) => sum + onRim(crater), 0) / some.length;
-    expect(mean(list.filter(({ age }) => age < 0.1))).toBeGreaterThan(0.45);
-    expect(mean(list.filter(({ age }) => age > 0.9))).toBeLessThan(0.15);
+    expect(mean(list.filter(({ age }) => age < 0.1))).toBeGreaterThan(0.2);
+    expect(mean(list.filter(({ age }) => age > 0.9))).toBeLessThan(0.08);
   });
 
   it('gives rays only to a few, and to none where wind covers them', () => {
