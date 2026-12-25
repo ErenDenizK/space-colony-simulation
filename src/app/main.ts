@@ -2,6 +2,7 @@
 
 import '@fontsource-variable/atkinson-hyperlegible-next';
 import './style.css';
+import { spokenDays } from '../core/colony/colony.ts';
 import {
   questionsAt,
   readQuestion,
@@ -459,6 +460,22 @@ function celsius(kelvin: number): string {
   return `${value < 0 ? '−' : ''}${Math.abs(value)} °C`;
 }
 
+/** What the giant and the way from home mean for this world, where it has them. */
+function neighborEntries(): [string, string][] {
+  const { giant, supply } = facts;
+  const entries: [string, string][] = [];
+  if (giant) {
+    entries.push(['Giant in the sky', `${spoken(giant.widthDegrees / 0.52)} times our Moon`]);
+    if (giant.eclipseHours > 0 && giant.heightDegrees > 0)
+      entries.push(['Longest eclipse', `${spoken(giant.eclipseHours)} hours`]);
+  }
+  if (supply) {
+    entries.push(['Ships', `Every ${spokenDays(supply.intervalDays)}`]);
+    entries.push(['Flight from home', spokenDays(supply.flightDays)]);
+  }
+  return entries;
+}
+
 function showFacts(): void {
   const p = planet.parameters;
   const site = facts.site;
@@ -480,6 +497,7 @@ function showFacts(): void {
               : `${spoken(site.dayHours)} hours`,
     ],
     ['Year', facts.yearDays === null ? 'None' : `${spoken(facts.yearDays)} days`],
+    ...neighborEntries(),
   ];
   factList.replaceChildren(
     ...entries.map(([label, value]) =>
