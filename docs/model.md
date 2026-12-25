@@ -41,7 +41,9 @@ The page asks each question again under twenty other lucks. It speaks of help or
 
 ## The planet
 
-Parameters are in `planet/parameters.ts`, presets and their sources in `planet/presets.ts`, and the relations below in `planet/physics.ts` unless another file is named. All paths in this section are under `src/core`. A preset parameter without a source counts as invented.
+Parameters are in `planet/parameters.ts`, each with its unit, its limits, and what it changes. Presets and their sources are in `planet/presets.ts`, and the relations below in `planet/physics.ts` unless another file is named. All paths in this section are under `src/core`. A preset parameter without a source counts as invented. [Adding a world](architecture.md#a-world) says what a preset needs.
+
+`checkPlanet` in `planet/check.ts` finds what cannot exist, such as air that would escape or relief that would sink, and warns of what is unlikely. It does not notice a wrong number that is possible.
 
 ### Model against measurement
 
@@ -360,7 +362,7 @@ This changes no run. It decides only which cause the log names first, and what t
 
 ### How large towns end
 
-The four presets and 40 imagined planets, seeds 3 and 4, and crews of 24, 80, 200, and 300 with 11
+Mars, Venus, TRAPPIST-1e, the starless planet, and 40 imagined planets, seeds 3 and 4, and crews of 24, 80, 200, and 300 with 11
 tonnes of cargo a head, at least 260: 352 runs of 100 years. A large town is one that passed 200
 people and grew by a quarter. "Before" is the same 352 runs with the version of the last batch. The
 figures of earlier batches were measured with seeds 1 and 2, so they are not the same runs.
@@ -412,9 +414,9 @@ We checked each item against the code.
 
 ## How to change a rule
 
-1. **Find it.** Planet relations are in `src/core/planet/physics.ts`, structure data in `src/core/colony/content.ts`, and behavior in one file per system. A new system needs its own file and one line in `SYSTEMS`.
-2. **Change it.** Name the source in a comment, or say that the number is invented. Use the functions in `src/core/math.ts`; a lint rule bans the engine's own. Change stocks with `move`, and give every event a cause.
-3. **Test it.** Run `npm test`. Add the case that showed the problem to `rules.test.ts`.
+1. **Find it.** Planet relations are in `src/core/planet/physics.ts`, structure data in `src/core/colony/content.ts`, and behavior in one file per system. For something new, see [Adding something](architecture.md#adding-something).
+2. **Change it.** Name the source in a comment, or say that the number is invented. A machine in the cloud may reach no web pages. Then say that a number comes from an excerpt or from memory, and never write a link that you have not seen. Use the functions in `src/core/math.ts`; a lint rule bans the engine's own. Change stocks with `move`, and give every event a cause.
+3. **Test it.** Run `npm test`. Add the case that showed the problem to `rules.test.ts`, or a file of its own for a new subject.
 4. **Compare many runs** before and after, with the same seeds.
 5. **Update this document.** Raise `RULES_VERSION` in `engine.ts`, now 13, if old experiments no longer replay.
 
@@ -425,7 +427,9 @@ We checked each item against the code.
 | `smog.test.ts` | Titan against Huygens; where smog forms and where it does not; Pluto, the Moon, Mercury, and Europa; the warmth in the clouds of Venus; the wind that kites reach |
 | `titan.test.ts` | Legs, kites, warmth from reactors, the long night, and the warning before the last reactor goes dark |
 | `seasons.test.ts` | Yearly means, tilt, stretched orbits, and polar night |
-| `colony.test.ts` | Same seed, same result; balanced books; no electronics or reactors from nothing; causes; every person accounted for; what each system may write |
+| `colony.test.ts` | Same seed, same result; balanced books; no electronics or reactors from nothing; causes; every person accounted for; what each system may read and write |
+| `structures.test.ts` | That every kind of structure is wanted somewhere, draws its power, and does something |
+| `events.test.ts` | That a visitor can take away what chance brings, and that great blows have a name |
 | `record.test.ts` | That what is written down for the picture is true and changes no run |
 | `rules.test.ts` | Rules that once went wrong, launch windows, elections, retreat, and different people on each planet |
 | `blows.test.ts` | Rules after blows: who makes them, what they cost and save, and when they are forgotten |
