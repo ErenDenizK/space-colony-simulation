@@ -29,7 +29,11 @@ import { REST } from './objects/manifest.ts';
 import { POSE, writePose, type Movement } from './objects/motions.ts';
 
 /** Largest error of a mesh on the screen, in device pixels. */
-const ERROR_PIXELS = 0.75;
+const ERROR_PIXELS = 1.5;
+/** The same for greenhouses. With plainer leaves behind it, their film turns from green to brown. */
+const FILMED_PIXELS = 0.75;
+/** Share of film in a mesh from which on it counts as a greenhouse. Windows have far less. */
+const FILMED = 0.05;
 /** A program that can leave holes comes later, so that whatever is whole can hide things from it. */
 const AFTER_WHOLE = 1;
 /** What `rests` holds for a copy that stands still. */
@@ -375,13 +379,14 @@ export class Copies {
       this.settle(batch);
       let changed = batch.stale;
       const nearest = model.levels.map(() => Infinity);
+      const pixels = isFilmed(model) ? FILMED_PIXELS : ERROR_PIXELS;
       for (let i = 0; i < batch.count; i += 1) {
         sphere.center.fromArray(spheres, i * 4);
         sphere.radius = spheres[i * 4 + 3]!;
         const middle = Math.hypot(sphere.center.x - x, sphere.center.y - y, sphere.center.z - z);
         const away = Math.max(middle - sphere.radius, 2);
         const level = this.frustum.intersectsSphere(sphere)
-          ? this.available(batch, (ERROR_PIXELS * away) / perRadian, true)
+          ? this.available(batch, (pixels * away) / perRadian, true)
           : -1;
         if (level >= 0)
           nearest[level] = Math.min(nearest[level]!, Math.max(middle - sphere.radius, 0));
@@ -456,6 +461,14 @@ function isWanted(which: Casters, rests: number): boolean {
   return which === 'still' ? rests >= RESTED : rests < RESTED;
 }
 
+/** Whether much of a model is clear film. Any mesh of it can tell. */
+function isFilmed({ levels }: ObjectModel): boolean {
+  const geometry = levels.find(({ mesh }) => mesh)?.mesh?.geometry;
+  const film = geometry?.groups.find(({ materialIndex }) => materialIndex === 2)?.count ?? 0;
+  return film > FILMED * (geometry?.index?.count ?? 0);
+}
+
+/** Radius of the thickest bar of a mesh, in meters. */
 function thickestBar({ groups, index, attributes: { trait } }: BufferGeometry): number {
   let thickest = 0;
   for (const { start, count, materialIndex } of groups)
