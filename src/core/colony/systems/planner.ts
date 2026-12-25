@@ -31,9 +31,11 @@ import {
 import {
   BATTERY_KILOWATT_HOURS,
   FOOD_USE,
+  GENERATORS,
   GREENHOUSE_FEEDS,
   HOUSE_CAPACITY,
   OXYGEN_PLANT_OUTPUT,
+  STRUCTURE_KINDS,
   STRUCTURE_TYPES,
   WATER_PLANT_OUTPUT,
 } from '../content.ts';
@@ -50,7 +52,7 @@ import { DISTANCE_ROOMS, SEALED_SPOILS, ruleOf, sealedDays } from '../rules.ts';
 import { yearlyUpkeep } from './industry.ts';
 import { dailyNeeds } from './life-support.ts';
 import { envelopesNeeded } from './lift.ts';
-import { GENERATORS, generatorOutput, measurePowerDemand } from './power.ts';
+import { generatorOutput, measurePowerDemand } from './power.ts';
 
 export interface Need {
   kind: StructureKind;
@@ -244,12 +246,18 @@ export function assessNeeds(context: ColonyContext): Need[] {
   const staffed = state.labor.industry > 0.7;
   const crewed = (kind: StructureKind, share: number): number =>
     1 + Math.floor((people * share * 6) / (STRUCTURE_TYPES[kind].crew.engineer ?? 1));
-  add(
-    'foundry',
-    staffed ? 1 + Math.floor(people / 90) : 1,
-    2,
-    'Building needs material from here.',
-  );
+  for (const kind of STRUCTURE_KINDS) {
+    const { wanted, crew } = STRUCTURE_TYPES[kind];
+    if (wanted === 'planner.ts') continue;
+    const needed = people >= wanted.from && (children || !wanted.forChildren);
+    const idle = !staffed && Object.keys(crew).length > 0;
+    add(
+      kind,
+      needed ? 1 + (idle ? 0 : Math.floor(people / wanted.each)) : 0,
+      wanted.weight,
+      wanted.reason,
+    );
+  }
   add(
     'workshop',
     !staffed
@@ -263,13 +271,6 @@ export function assessNeeds(context: ColonyContext): Need[] {
     2.6 + 3.4 * clamp(1 - state.stocks.parts / Math.max(1, upkeep.parts), 0, 1),
     `Upkeep uses ${Math.round(upkeep.parts)} kg of parts a year.`,
     shortageCause(state, 'parts'),
-  );
-  add('clinic', people >= 12 ? 1 + Math.floor(people / 160) : 0, 1.6, 'The sick need a place.');
-  add(
-    'school',
-    people >= 26 && children ? 1 + Math.floor(people / 220) : 0,
-    1.1,
-    'Children are growing up here.',
   );
   // With ships, a chip works can wait until the colony is large. Without them it cannot.
   const alone = state.supply.nextShipDay === null;

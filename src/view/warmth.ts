@@ -49,16 +49,6 @@ const DAY_SECONDS = 86_400;
 
 /** Halls and workshops lose about as much heat as so many houses, from as much more skin. */
 const HALL_HOUSES = 2;
-const HALLS: ReadonlySet<StructureKind> = new Set<StructureKind>([
-  'clinic',
-  'school',
-  'workshop',
-  'foundry',
-  'electronics-works',
-  'water-plant',
-  'oxygen-plant',
-]);
-
 export interface Ring {
   x: number;
   z: number;
@@ -122,7 +112,7 @@ export function radiatedWatts(kind: StructureKind, facts: PlanetFacts): number {
     watts * radiatedShare(wallKelvin(watts / SKIN, site), site);
   const house = 1000 * climateKilowatts(site.temperatureKelvin, site.airDensity);
   if (kind === 'house') return skin(house);
-  if (HALLS.has(kind)) return HALL_HOUSES * skin(house);
+  if (STRUCTURE_TYPES[kind].form === 'hall') return HALL_HOUSES * skin(house);
   // All light of the lamps ends as heat.
   if (kind === 'greenhouse')
     return skin((1000 * STRUCTURE_TYPES.greenhouse.power) / UNITS.greenhouse!.length);

@@ -4,7 +4,8 @@
  *   node tools/sweep.ts --presets --random 60 --seeds 20 --years 100
  *
  * The table is for people. `output/sweep.json` holds every run for closer work;
- * `--name` gives that file another name, and `--threads` limits the load.
+ * `--only mars,titan` takes some of the presets, `--name` gives that file another name, and
+ * `--threads` limits the load.
  */
 
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -17,7 +18,7 @@ import { createExperiment } from '../src/core/experiment.ts';
 import { generatePlanet } from '../src/core/planet/generate.ts';
 import type { Planet } from '../src/core/planet/parameters.ts';
 import { derivePlanet } from '../src/core/planet/physics.ts';
-import { PRESETS } from '../src/core/planet/presets.ts';
+import { PRESETS, findPreset } from '../src/core/planet/presets.ts';
 
 interface Job {
   planetId: string;
@@ -193,7 +194,7 @@ function printTable(runs: readonly RunSummary[], planetIds: readonly string[]): 
 }
 
 const COLONY_OPTIONS = ['crew', 'cargoTonnes', 'caution', 'ambition', 'training'] as const;
-const OPTIONS = ['presets', 'random', 'first', 'seeds', 'years', 'threads', 'name'];
+const OPTIONS = ['presets', 'only', 'random', 'first', 'seeds', 'years', 'threads', 'name'];
 
 async function main(): Promise<void> {
   const known = [...OPTIONS, ...COLONY_OPTIONS].map((name) => `--${name}`);
@@ -205,15 +206,19 @@ async function main(): Promise<void> {
   const years = option('years', 100);
   const randomPlanets = option('random', 0);
   const firstPlanet = option('first', 1);
-  const ids: string[] = process.argv.includes('--presets')
-    ? PRESETS.map((planet) => planet.id)
-    : [];
+  const chosen = process.argv.indexOf('--only');
+  const ids =
+    chosen >= 0
+      ? process.argv[chosen + 1]!.split(',').map((id) => findPreset(id).id)
+      : process.argv.includes('--presets')
+        ? PRESETS.map((planet) => planet.id)
+        : [];
   for (let i = 0; i < randomPlanets; i += 1) ids.push(`random-${firstPlanet + i}`);
   const colony: Partial<ColonyParameters> = {};
   for (const key of COLONY_OPTIONS) {
     if (process.argv.includes(`--${key}`)) colony[key] = option(key, 0);
   }
-  if (ids.length === 0) throw new Error('No planets. Use --presets, --random, or both.');
+  if (ids.length === 0) throw new Error('No planets. Use --presets, --only, or --random.');
   const jobs: Job[] = ids.flatMap((planetId) =>
     Array.from({ length: seeds }, (_, index) => ({ planetId, seed: index + 1, years, colony })),
   );

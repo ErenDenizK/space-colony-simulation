@@ -41,6 +41,7 @@ uniform vec3 uCloudColor;
 uniform float uCloudWorld;
 uniform sampler2D uCloudMap;
 uniform float uCloudTurn;
+uniform float uFairClouds; // share of the ground near the town that small clouds shade, on a fair day
 uniform vec2 uVeil; // share of the sky under high clouds of ice, and their height
 uniform vec3 uTurn[3]; // the planet's own axes, so that patterns stay with the planet
 
@@ -120,6 +121,13 @@ vec2 cloudField(vec3 onSphere) {
   // around the town, where the map has promised a gap.
   vec3 q = normalize(onSphere) * uRadius;
   float free = smoothstep(900.0, 5200.0, length(q + uCenter));
+  float fair = 0.0;
+  if (uFairClouds > 0.0 && free < 1.0) {
+    // Small clouds of a fair day drift through that gap, and their shade wanders over the land.
+    vec3 adrift = q + uDrift * 1.3;
+    float puffs = textureLod(uNoise, adrift / 3100.0, 0.0).r * 0.65 + textureLod(uNoise, adrift / 1150.0, 0.0).g * 0.35;
+    fair = (1.0 - free) * smoothstep(0.63 - 0.15 * uFairClouds, 0.76 - 0.15 * uFairClouds, puffs) * 0.8;
+  }
   if (free > 0.0) {
     vec4 swirl = textureLod(uNoise, q / 13700.0, 0.0);
     q += (swirl.rgb - 0.5) * 2600.0;
@@ -128,7 +136,7 @@ vec2 cloudField(vec3 onSphere) {
   }
   // The map is spread evenly between 0 and 1, so the cover matches the parameter.
   // Thin veils surround thick cores.
-  float cover = smoothstep(edge - 0.06, edge + 0.4, n);
+  float cover = max(smoothstep(edge - 0.06, edge + 0.4, n), fair);
   // The thickest clouds close the last gaps. Left open, they would end like torn paper.
   float closed = smoothstep(0.98, 0.998, uCloud.x);
   cover = mix(cover, 1.0, closed);

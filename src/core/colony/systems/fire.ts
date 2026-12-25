@@ -16,14 +16,13 @@ import {
   structureName,
   structuresOf,
 } from '../colony.ts';
-import { STRUCTURE_KINDS } from '../content.ts';
+import { STRUCTURE_KINDS, STRUCTURE_TYPES } from '../content.ts';
 import {
   STEP_DAYS,
   type ColonyContext,
   type ColonySystem,
   type Person,
   type Structure,
-  type StructureKind,
 } from '../types.ts';
 
 /**
@@ -34,16 +33,6 @@ import {
 const SAFE_SHARE = 0.37;
 /** Great fires per building and year at 50% oxygen (invented). */
 const FIRES_AT_HALF = 0.0016;
-
-/** People who are inside at an ordinary hour, besides those who live there (invented). */
-const INSIDE: Partial<Record<StructureKind, number>> = {
-  greenhouse: 5,
-  clinic: 9,
-  school: 22,
-  workshop: 10,
-  foundry: 10,
-  'electronics-works': 18,
-};
 
 /** Great fires per building and year. Most things burn faster and faster as the share rises. */
 export function fireRate(share: number): number {
@@ -72,7 +61,7 @@ function caughtIn(context: ColonyContext, rooms: readonly Structure[], share: nu
   const { state } = context;
   const people = living(state);
   const homes = new Set(rooms.filter(({ kind }) => kind === 'house').map(({ id }) => id));
-  const crowd = rooms.reduce((sum, { kind }) => sum + (INSIDE[kind] ?? 0), 0);
+  const crowd = rooms.reduce((sum, { kind }) => sum + STRUCTURE_TYPES[kind].peopleInside, 0);
   // A small colony does not fill its halls.
   const halls = Math.min(crowd, people.length * 0.25) / Math.max(1, people.length);
   const risk = clamp(0.2 + 1.1 * (share - SAFE_SHARE), 0.2, 0.7);

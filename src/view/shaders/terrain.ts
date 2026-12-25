@@ -328,7 +328,11 @@ Skin skinOf(vec3 p, vec3 up, vec3 land, float cover, float worn, inout vec3 colo
   color = mix(color, below, pressed * mix(0.85, 0.7, cover) * (1.0 - stone));
   skin.snow *= 1.0 - pressed * (1.0 - deep) * 0.7;
   // Damp soil is dark, and darkest where water stands.
-  color *= mix(1.0, 0.3 + 0.3 * smoothstep(0.3, 0.8, texture(uNoise, vec3(at, 1.7) / 47.0).g), wet * (1.0 - cover) * (1.0 - 0.7 * smoothstep(900.0, 6000.0, length(at))));
+  vec4 patchy = texture(uNoise, vec3(at, 1.7) / 47.0);
+  color *= mix(1.0, 0.3 + 0.3 * smoothstep(0.3, 0.8, patchy.g), wet * (1.0 - cover) * (1.0 - 0.7 * smoothstep(900.0, 6000.0, length(at))));
+  // Wind sorts dry ground. Fine and pale grains gather in one place, coarse and dark ones in another.
+  float sorted = ((patchy.r - 0.5) * 1.3 + (patchy.a - 0.5) * 0.7) * (1.0 - cover);
+  color *= 1.0 + sorted * vec3(0.5, 0.56, 0.72);
   float soaked = 0.0;
   if (wet > 0.0) {
     // Water stands only where it cannot run off: on level ground, and a little longer in a rut or a
@@ -380,6 +384,9 @@ float imaged = 0.0; // share of the light that answered() returned which is a mi
 vec3 answered(Skin skin, vec3 color, vec3 p, vec3 n, vec3 up, vec3 eye, Light light) {
   float back = max(dot(eye, uStarDirection), 0.0);
   light.star *= skin.lit * mix(1.0, 0.86 + 0.5 * pow(back, 5.0) + 0.75 * pow(back, 60.0), skin.powder);
+  // Between coarse grains lie shadows. Whoever looks away from the star sees none of them, and
+  // whoever looks toward it sees them all, so a plain has a bright side and a dark one.
+  light.star *= 1.0 + (0.3 * dot(eye, uStarDirection) + 0.12 * pow(back, 12.0)) * (1.0 - skin.powder) * (1.0 - skin.snow);
   light.colony *= skin.lamp;
   vec3 result = reflected(color, light);
   float facing = dot(n, uStarDirection);
@@ -399,7 +406,10 @@ vec3 answered(Skin skin, vec3 color, vec3 p, vec3 n, vec3 up, vec3 eye, Light li
     vec3 lampWay = normalize(uLampPosition.xyz - p);
     float spark = pow(max(dot(tilted, normalize(eye + lampWay)), 0.0), 340.0);
     float seen = (1.0 - smoothstep(0.012, 0.06, skin.foot)) * spot * skin.snow;
-    result += seen * (light.beam * skin.lit * glint * 2.6 + light.colony * spark * 2.2);
+    // Good crystals are rare, and those that mirror the star lie where one looks toward it.
+    seen *= step(0.72, fract(dot(h, vec3(7.1, 13.7, 3.3))));
+    float ahead = smoothstep(-0.1, 0.6, -dot(eye, uStarDirection));
+    result += seen * (light.beam * skin.lit * glint * 2.6 * ahead + light.colony * spark * 2.2);
   }
   if (skin.crust > 0.0) {
     float shine = pow(max(dot(normalize(eye + uStarDirection), n), 0.0), 46.0);

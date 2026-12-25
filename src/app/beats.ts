@@ -10,6 +10,7 @@
 
 import { countOf, spokenDays } from '../core/colony/colony.ts';
 import { hasTwin } from '../core/colony/compare.ts';
+import { EVENT_TYPES } from '../core/colony/events.ts';
 import type { Question } from '../core/colony/questions.ts';
 import { HOW_THEY_DIE, traceCauses } from '../core/colony/report.ts';
 import { YOURS } from '../core/colony/systems/interventions.ts';
@@ -44,24 +45,6 @@ const MOST = 8;
 const LONGEST_SILENCE = 0.3;
 /** Years after which nobody would still say that one thing came of another. */
 const REACH_YEARS = 3;
-/** Things that a colony meets for the first time only once. */
-const FIRSTS: ReadonlySet<EventKind> = new Set([
-  'storm',
-  'quake',
-  'flare',
-  'impact',
-  'outbreak',
-  'blight',
-  'knowledge',
-  'support-changed',
-  'ship-lost',
-  'deposit',
-  'climate',
-  'unrest',
-]);
-
-/** Blows that the world deals. The first of each kind that is told says what in this world does it. */
-const FROM_THE_WORLD: ReadonlySet<EventKind> = new Set(['storm', 'quake', 'flare', 'impact']);
 /** Words of a reason, at most, so that it can be read in passing. */
 const LONGEST_REASON = 16;
 
@@ -182,7 +165,7 @@ function worth(record: Reading, event: ColonyEvent, toll: Toll, first: boolean):
   value += Math.min(1.5, toll.broken * 0.12);
   if (event.kind === 'shortage' && toll.dead === 0) value -= 2;
   if (event.kind === 'shortage-ended') value -= 1.5;
-  if (first && FIRSTS.has(event.kind)) value += 1.5;
+  if (first && EVENT_TYPES[event.kind].first) value += 1.5;
   if (event.kind === 'death' && event.people.length === 1) {
     const id = event.people[0]!;
     const fame = record.known.get(id);
@@ -191,8 +174,7 @@ function worth(record: Reading, event: ColonyEvent, toll: Toll, first: boolean):
   if (event.kind === 'milestone' && /^\d/.test(event.text)) value += 0.5;
   if (event.kind === 'knowledge') value += 1;
   if (event.kind === 'departure') value += Math.min(4, (event.people.length / people) * 14);
-  if (event.kind === 'failure' || event.kind === 'worn-out' || event.kind === 'abandoned')
-    value -= 1;
+  if (EVENT_TYPES[event.kind].machines) value -= 1;
   return value;
 }
 
@@ -217,9 +199,11 @@ function explain(record: Reading, event: ColonyEvent, toll: Toll, told: Set<stri
     told.add(reason);
     parts.push(reason);
   };
-  const isFirst = FROM_THE_WORLD.has(event.kind) && !told.has(event.kind);
+  // The first of each kind that is told says what in this world does it.
+  const { fromTheWorld } = EVENT_TYPES[event.kind];
+  const isFirst = fromTheWorld && !told.has(event.kind);
   if (isFirst) tell(reasonOf(event, told));
-  if (FROM_THE_WORLD.has(event.kind)) told.add(event.kind);
+  if (fromTheWorld) told.add(event.kind);
   const alone = event.people.length === 1 && (event.kind === 'death' || event.kind === 'birth');
   if (event.kind === 'death' && !alone) {
     // The text of the beat already counts them.
@@ -420,6 +404,14 @@ export function tellBoth(
 
 /** Seconds that the years between the moments take, all together. */
 const TRAVEL_SECONDS = 24;
+/**
+ * After the landing, time gathers speed, or else whoever has just met somebody would see them nine
+ * years older within two seconds. Each entry is a number of years and the seconds for them.
+ */
+const FIRST_YEARS: readonly (readonly [years: number, seconds: number])[] = [
+  [3, 3],
+  [6, 3],
+];
 /** Seconds that the ruins are watched after the end. */
 const AFTERMATH_SECONDS = 9;
 /** Words that a calm reader takes in per second. */
@@ -445,7 +437,7 @@ export class Telling {
     // The story goes on for as long as people live in one of the futures.
     const end = ends.reduce((a, b) => (a === null || b === null ? null : Math.max(a, b)));
     const years = last / DAYS_PER_YEAR;
-    const travel = TRAVEL_SECONDS * clamp(years / 70, 0.4, 1);
+    let travel = TRAVEL_SECONDS * clamp(years / 70, 0.4, 1);
     // Where many people are about to die, a day takes longer.
     const step = 60;
     const slow: number[] = [0];
@@ -463,6 +455,13 @@ export class Telling {
       this.points.push({ at, day });
     };
     for (const [i, beat] of beats.entries()) {
+      for (const [spell, seconds] of i === 1 ? FIRST_YEARS : []) {
+        const share = Math.min(1, (beat.day - day) / (spell * DAYS_PER_YEAR));
+        if (share <= 0) break;
+        add(seconds * share, day + share * spell * DAYS_PER_YEAR);
+        // The later years give back half of it, so that the whole story takes hardly longer.
+        travel -= (seconds * share) / 2;
+      }
       if (beat.day > day)
         add(Math.max(0.8, (travel * (passed(beat.day) - passed(day))) / whole), beat.day);
       const next = beats[i + 1]?.day ?? last;
