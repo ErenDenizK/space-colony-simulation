@@ -98,7 +98,8 @@ function adaptedTo(look: Look, tables: AirTables): Rgb {
   const { direct, sky } = lightAtSite(look, tables, look.floatHeight, WHITE_SINE);
   const air: Rgb = [0, 1, 2].map((i) => direct[i]! * 0.7 + sky[i]! + 1e-6) as unknown as Rgb;
   // Orange smog fills the whole view, and nobody would call it white.
-  const forAir = lerp(0.2, ADAPTATION, smoothstep(0.55, 0.9, look.haze.albedo[2]));
+  const forDust = lerp(0.2, ADAPTATION, smoothstep(0.55, 0.9, look.haze.albedo[2]));
+  const forAir = forDust * (1 - look.smog);
   const gain = (white: Rgb, share: number): number[] => {
     const mean = 0.2126 * white[0] + 0.7152 * white[1] + 0.0722 * white[2];
     return white.map((c) => Math.pow(mean / Math.max(c, 1e-6), share));

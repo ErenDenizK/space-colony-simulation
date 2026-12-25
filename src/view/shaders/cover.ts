@@ -35,19 +35,6 @@ float seen(float size, float foot) {
   return 1.0 - smoothstep(0.2, 0.75, foot / size);
 }
 
-/** Bends the light on a surface by a small relief of known height, without reading it again. */
-vec3 bumped(vec3 n, vec3 p, float height) {
-  vec3 along = dFdx(p);
-  vec3 across = dFdy(p);
-  vec3 a = cross(across, n);
-  vec3 b = cross(n, along);
-  float size = dot(along, a);
-  vec3 fall = sign(size) * (dFdx(height) * a + dFdy(height) * b);
-  // Next to an edge the difference says nothing about the slope, so it is held back.
-  fall *= min(1.0, 1.2 * abs(size) / max(length(fall), 1e-6));
-  return normalize(abs(size) * n - fall);
-}
-
 /**
  * Broken rock, at most one piece per cell: its slope along x and z, the share of the pixel that it
  * covers, and its shade. A piece smaller than two pixels is left to the color of the ground.
@@ -116,14 +103,16 @@ Cover coverAt(vec3 p, vec3 planet, vec3 up, vec3 eye, vec4 lies, float walls, fl
     float relief = (joints.r - 0.5) * 2.2 * fine;
     stand = mix(stand, relief, walls);
     land.unsure = mix(land.unsure, 0.15 + 1.5 * (1.0 - fine), walls);
-    // Read twice more, along the wall and up it. A slope taken from the triangles would show them.
+    // Read twice more, along the wall and up it. A slope taken from the triangles would show them,
+    // and one taken from the pixels beside this one would break up into squares.
     float reach = max(3.0, foot);
     vec3 aside = normalize(cross(up, n) + 1e-4);
     vec3 upward = cross(n, aside);
     vec2 fall = vec2(texture(uNoise, normalize(onPlanet(p + aside * reach)) * uRadius / 420.0).r,
       texture(uNoise, normalize(onPlanet(p + upward * reach)) * uRadius / 420.0).r) - ribs.r;
     n = normalize(n - (aside * fall.x + upward * fall.y) * (13.0 * wide * walls / reach));
-    n = bumped(n, p, walls * relief * 0.3);
+    // Joints break the rock into faces that look left and right, up and down.
+    n = normalize(n + (aside * (joints.g - 0.5) + upward * (joints.a - 0.5)) * (0.9 * fine * walls * step_));
     open *= 1.0 - walls * 0.35 * smoothstep(0.5, 0.1, ribs.r);
   }
 

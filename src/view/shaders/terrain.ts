@@ -2,6 +2,7 @@
 
 import { AIR, LIGHT } from './air.ts';
 import { COVER } from './cover.ts';
+import { CRATERS } from './craters.ts';
 import { SWELL, WATER } from './sea.ts';
 import { SETTLED } from './settled.ts';
 
@@ -56,12 +57,15 @@ uniform sampler2D uWorn;
 uniform vec2 uWornArea; // half width in meters, strength
 uniform float uRipples;
 uniform vec2 uWind; // direction toward which the wind blows, along x and z
-uniform vec3 uGrain; // streaks, pits, nets
+uniform vec3 uGrain; // streaks, unused, nets
 uniform vec4 uSeam; // color of cracks between plates of ice, amount
 
-vec3 onPlanet(vec3 p) {
-  vec3 q = p - uCenter;
+/** A direction of the picture along the planet's own axes. */
+vec3 turned(vec3 q) {
   return uTurn[0] * q.x + uTurn[1] * q.y + uTurn[2] * q.z;
+}
+vec3 onPlanet(vec3 p) {
+  return turned(p - uCenter);
 }
 
 /** Snow and sea ice at a place. Weather and hills make their borders ragged. */
@@ -111,24 +115,6 @@ vec3 hash3(vec2 p) {
   return fract((q.xxy + q.yzz) * q.zyx);
 }
 
-/** Small craters, at most one per cell. Returns the slope and how deep inside one a point is. */
-vec3 pits(vec2 at, float cell, float share, float foot) {
-  vec2 home = floor(at / cell);
-  vec3 h = hash3(home + cell);
-  if (h.z > share) return vec3(0.0);
-  float radius = cell * mix(0.1, 0.36, h.z / share * h.x);
-  float keep = 1.0 - smoothstep(0.16, 0.5, foot / radius);
-  if (keep <= 0.0) return vec3(0.0);
-  float room = radius * 1.35 / cell;
-  vec2 to = at - (home + mix(vec2(room), vec2(1.0 - room), h.xy)) * cell;
-  float q = length(to) / radius;
-  if (q > 1.35) return vec3(0.0);
-  float slope = q < 1.0 ? 1.15 * q * smoothstep(1.0, 0.82, q) * smoothstep(0.1, 0.5, q)
-    : -0.55 * smoothstep(1.35, 1.06, q) * smoothstep(1.0, 1.05, q);
-  float fresh = mix(0.35, 1.0, fract(h.x * 7.3));
-  return vec3(to / max(length(to), 1e-3) * slope * 0.55 * fresh, (1.0 - smoothstep(0.5, 1.0, q)) * fresh) * keep;
-}
-
 /** Distance to the nearest line of an irregular net, as a share of its cells. */
 float net(vec2 p) {
   vec2 home = floor(p);
@@ -167,12 +153,6 @@ float grain(vec2 at, vec3 planet, float bare, inout vec3 n, inout float open, in
     float streak = smoothstep(0.35, 0.95, long_) * 0.6 + smoothstep(0.4, 1.0, thin * (0.6 + 0.5 * long_)) * 0.7;
     tone += near * uGrain.x * (streak - 0.42) * 0.24;
     soft += uGrain.x * (streak - 0.42) * 0.8;
-  }
-  if (uGrain.y > 0.0) {
-    vec3 sum = pits(at, 420.0, 0.5, foot) + pits(at + 91.0, 150.0, 0.55, foot)
-      + pits(at + 17.0, 52.0, 0.6, foot) + pits(at + 41.0, 19.0, 0.6, foot);
-    n = normalize(n - vec3(sum.x, 0.0, sum.y) * near * uGrain.y);
-    open *= 1.0 - min(sum.z, 1.0) * 0.22 * near * uGrain.y;
   }
   if (uGrain.z > 0.0) {
     // Large nets split into smaller ones.
@@ -271,6 +251,7 @@ ${LIGHT}
 ${GROUND}
 ${COVER}
 ${SETTLED}
+${CRATERS}
 uniform vec3 uSeaColor;
 uniform vec3 uIceColor;
 #ifdef SEA
@@ -357,10 +338,13 @@ void main() {
   // From orbit a wall is thinner than a pixel. Its light would break up into dashes.
   // Towers of cloud would look like a crust, so of a deck only the slow swells remain.
   n = normalize(mix(n, up, mix(0.5, 0.86, uCloudWorld) * smoothstep(9000.0, 34000.0, away)));
+  // Level ground is seen at a low angle, so a pixel on it is far longer than it is wide.
+  Craters craters = cratersAt(planet, turned(eye), turned(uStarDirection), turned(n), max(length(dFdx(planet)), length(dFdy(planet))));
   // Beside the town, a smooth map of the land hides the edges of the triangles.
   // A fallen block is a body of its own and keeps its sides.
   bool block = vCover.w > 0.5;
   float near = uLayHalf > 0.0 && !block ? smoothstep(0.95, 0.7, max(abs(vPosition.x), abs(vPosition.z)) / uLayHalf) : 0.0;
+  near *= 1.0 - craters.touched;
   if (near > 0.0) {
     const vec2 E = vec2(4.0, 0.0);
     vec2 at = vPosition.xz;
@@ -479,7 +463,13 @@ void main() {
     color *= uDeckShade.w > 0.0 ? 1.0 - 0.5 * smoothstep(1.25, 0.55, edge) : 1.0;
   }
 
-  Light light = lightAt(vPosition, n, open, uPlain);
+  float dug = 1.0;
+#ifdef SEA
+  dug = 1.0 - wet;
+#endif
+  if (!block) n = leaned(n, up, craters.slope * dug);
+  Light light = lightAt(vPosition, n, open * mix(1.0, craters.open, dug), uPlain);
+  holeLight(craters, dug, uPlain, altitude, dot(up, uStarDirection), color, light);
   vec3 result = reflected(color, light);
   if (uLava > 0.0) result += molten(planet, vGround.b, away) * (1.0 - walls);
 

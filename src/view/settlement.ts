@@ -171,6 +171,7 @@ const DISTRICTS: Record<StructureKind, District> = {
   reactor: 'reactors',
   'heat-well': 'wells',
   'wind-turbine': 'wind',
+  'high-kite': 'wind',
   'lifting-envelope': 'works',
 };
 
