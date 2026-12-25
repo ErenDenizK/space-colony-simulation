@@ -23,6 +23,8 @@ export interface Placement {
   y: number;
   z: number;
   heading: number;
+  /** Turn around its own forward axis, in radians. */
+  roll?: number;
   scale: number;
   /** Day on which a new structure takes the place of this fallen one. */
   until?: number;
@@ -63,6 +65,8 @@ interface Unit {
   /** Meters to the right of the middle, and ahead of it. */
   right: number;
   ahead: number;
+  /** Turn against the others, in radians. */
+  turn?: number;
 }
 
 const rows = (across: number, along: number, right: number, forward: number): Unit[] =>
@@ -75,6 +79,12 @@ const rows = (across: number, along: number, right: number, forward: number): Un
 const UNITS: Partial<Record<ObjectKind, readonly Unit[]>> = {
   // About 600 square meters of beds.
   greenhouse: rows(2, 3, 17.6, 6.4),
+  // About 2,000 square meters of film. People paced the rows off, so no two of them line up.
+  'solar-field': rows(2, 7, 30.2, 9.1).map(({ right, ahead }, i) => ({
+    right: right + 0.8 * Math.sin(i * 2.4 + 1),
+    ahead: ahead + 0.45 * Math.sin(i * 4.1),
+    turn: 0.022 * Math.sin(i * 1.7),
+  })),
 };
 
 /** Space that a structure takes, in meters. */
@@ -109,7 +119,7 @@ function unitsOf(
       x: x + at.x,
       y: heightAt(x + at.x + step.x, z + at.z + step.z),
       z: z + at.z,
-      heading,
+      heading: heading + (unit.turn ?? 0),
       scale: 1,
     };
   });

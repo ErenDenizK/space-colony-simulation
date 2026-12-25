@@ -294,12 +294,16 @@ export class Town {
   /** Places what moves outside. Cheap enough for every frame, except for the shadows. */
   setTraffic(placements: readonly Placement[], shadows = true): void {
     const upright = new Vector3(0, 1, 0);
+    const ahead = new Vector3(0, 0, 1);
     const turn = new Quaternion();
+    const roll = new Quaternion();
     const copies = placements.map((p): Copy => ({
       model: objectModel(p.kind, p.variant),
       matrix: new Matrix4().compose(
         new Vector3(p.x, p.y, p.z),
-        turn.setFromAxisAngle(upright, p.heading),
+        turn
+          .setFromAxisAngle(upright, p.heading)
+          .multiply(roll.setFromAxisAngle(ahead, p.roll ?? 0)),
         new Vector3().setScalar(p.scale),
       ),
       state: [0, 0, 0.5, 1],

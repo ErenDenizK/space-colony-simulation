@@ -7,8 +7,17 @@
 
 import type { Person, Sample, Structure } from '../core/colony/types.ts';
 import { RandomStream } from '../core/random.ts';
+import type { ObjectKind } from './objects/catalog.ts';
 import { MAX_LAMPS } from './objects/model.ts';
 import type { Placement } from './settlement.ts';
+
+const MACHINES: ReadonlySet<ObjectKind> = new Set<ObjectKind>([
+  'reactor',
+  'heat-well',
+  'wind-turbine',
+  'battery-bank',
+  'solar-field',
+]);
 
 /** Lamps in a home that belong to one person each. The others hang at its entrance. */
 export const HOME_LAMPS = 5;
@@ -147,6 +156,8 @@ export function windowLights(inputs: LightInputs): Float32Array {
     for (let slot = 0; slot < MAX_LAMPS; slot += 1) {
       let level: number;
       if (placement.kind === 'greenhouse') level = power > 0.55 ? 0.16 : 0;
+      // Lamps of machines tell that they run, and nobody turns them off.
+      else if (MACHINES.has(placement.kind)) level = 0.65 * (0.4 + 0.6 * power);
       else if (placement.kind === 'mast') level = 1.4;
       else if (placement.kind === 'landing-ship') level = 0.5;
       else level = luck.chance(working ? 0.85 : 0.4) ? 0.65 * (0.4 + 0.6 * power) : 0;

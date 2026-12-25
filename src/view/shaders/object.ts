@@ -323,6 +323,8 @@ vec3 shaded() {
       float climb = vTrait.y + neglect * (0.7 + 1.5 * texture(uNoise, vPosition / 13.0).r);
       float low = climb > 0.0 ? 1.0 - smoothstep(climb * 0.6 * neglect, climb, base + (speck - 0.5) * 0.9) : 0.0;
       float lying = smoothstep(0.35, 0.95, level) * (0.25 + 0.35 * vState.z + 0.3 * uFrost);
+      // Little stays on what is as smooth as solar film, and people wipe it.
+      lying *= 1.0 - 0.75 * smoothstep(0.42, 0.5, vTrait.x);
       float covered = clamp(low * mix(0.75, 0.95, neglect) + lying * (0.6 + 0.8 * speck), 0.0, 0.92);
       // Without anyone to sweep, a film covers walls, and roofs disappear below it.
       float film = 0.1 + 0.36 * fine + 0.8 * smoothstep(0.1, 0.8, level);

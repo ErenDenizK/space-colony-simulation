@@ -12,6 +12,8 @@ export type SceneryKind =
   | 'platform'
   | 'gangway'
   | 'mast'
+  | 'wind-mast'
+  | 'wind-rotor'
   | 'landing-pad'
   | 'landing-ship'
   | 'person'
@@ -30,10 +32,18 @@ const plain = (create: (variant: number) => StandIn, variants = 1): CatalogEntry
   variants,
   create: (variant) => modelOf(create(variant)),
 });
+const shared = new Map<string, ObjectModel>();
+/** Name a version more than once to see it more often. All its copies share one model. */
 const designed = (...ids: string[]): CatalogEntry => ({
   variants: ids.length,
-  create: (variant) => designedModel(ids[variant]!),
+  create: (variant) => {
+    const id = ids[variant]!;
+    const model = shared.get(id) ?? designedModel(id);
+    shared.set(id, model);
+    return model;
+  },
 });
+const [LONG, SHORT, REEFED] = ['solar-field-0', 'solar-field-1', 'solar-field-2'] as const;
 
 /** Moments of a step. Playing them in turn makes the figure walk. */
 export const STEPS = 8;
@@ -41,11 +51,15 @@ export const STEPS = 8;
 export const CATALOG: Record<ObjectKind, CatalogEntry> = {
   house: designed('house-0', 'house-1', 'house-2', 'house-3'),
   greenhouse: designed('greenhouse-0', 'greenhouse-1'),
-  'solar-field': plain(standIns.solarField),
-  reactor: plain(standIns.reactor),
-  'heat-well': plain(standIns.heatWell),
-  'wind-turbine': plain(standIns.windTurbine),
-  'battery-bank': plain(standIns.batteryBank),
+  // One row in seven is half rolled up.
+  'solar-field': designed(LONG, SHORT, LONG, REEFED, LONG, SHORT, LONG),
+  reactor: designed('reactor'),
+  'heat-well': designed('heat-well'),
+  'wind-turbine': designed('wind-turbine-0', 'wind-turbine-1'),
+  // A turbine in two parts, for as long as the wind turns it.
+  'wind-mast': designed('wind-mast'),
+  'wind-rotor': designed('wind-rotor'),
+  'battery-bank': designed('battery-bank-0', 'battery-bank-1'),
   'water-plant': plain(standIns.waterPlant),
   'oxygen-plant': plain(standIns.oxygenPlant),
   foundry: plain(standIns.foundry),

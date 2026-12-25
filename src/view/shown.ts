@@ -11,6 +11,7 @@ import { NeglectRecord, packNeglect } from './neglect.ts';
 import { objectModel } from './objects/catalog.ts';
 import { MAX_LAMPS } from './objects/model.ts';
 import { figureOf } from './objects/people.ts';
+import { rotorOf, turned, type Rotor } from './rotors.ts';
 import { planSettlement, type Placement, type SettlementPlan } from './settlement.ts';
 import { starDirection } from './sky.ts';
 import type { Terrain } from './terrain.ts';
@@ -66,6 +67,7 @@ export class ShownColony {
   /** Days on which a ship came down. */
   private readonly landings: number[];
   private walks: Walk[] = [];
+  private rotors: Rotor[] = [];
   private lights: Float32Array = new Float32Array(0);
   private shownKey = '';
   private day = 0;
@@ -201,10 +203,17 @@ export class ShownColony {
     const { state, plan, lights } = this;
     const inside = closeUp ? this.households() : [];
     const flying = this.shipHeight();
+    const wind = this.place.facts.site.windMetersPerSecond;
+    this.rotors = [];
     const placements = [
-      ...plan.placements.map((p) =>
-        p.kind === 'landing-ship' && flying ? { ...p, y: p.y + flying } : p,
-      ),
+      ...plan.placements.map((p) => {
+        if (p.kind === 'landing-ship' && flying) return { ...p, y: p.y + flying };
+        if (p.kind !== 'wind-turbine' || this.growthOf(p) < 1) return p;
+        const rotor = rotorOf(p, state, this.day, wind);
+        if (!rotor) return p;
+        this.rotors.push(rotor);
+        return { ...p, kind: 'wind-mast' as const, variant: 0 };
+      }),
       ...inside.map((p) => p.placement),
     ];
     const allLights = new Float32Array(placements.length * MAX_LAMPS);
@@ -223,6 +232,7 @@ export class ShownColony {
         return `${Math.round(this.growthOf(p) * 20)}`;
       }),
       flying,
+      this.rotors.map(({ placement }) => placement.structure).join('/'),
       ...wear,
       ...inside.map(
         ({ key, placement }) => `${key}/${placement.variant}/${placement.scale.toFixed(2)}`,
@@ -248,14 +258,21 @@ export class ShownColony {
       (x, z) => groundAt(this.place.world, this.place.terrain, x, z),
       goal,
     );
-    this.town.setTraffic(trafficAt(this.walks, walked));
+    this.move(walked, true);
   }
 
-  /** Lets the people outside walk on. Returns false if nobody is there. */
+  /** Lets people walk on and rotors turn. Returns false if nothing moves. */
   walk(walked: number, shadows: boolean): boolean {
-    if (this.walks.length === 0) return false;
-    this.town.setTraffic(trafficAt(this.walks, walked), shadows);
+    if (this.walks.length + this.rotors.length === 0) return false;
+    this.move(walked, shadows);
     return true;
+  }
+
+  private move(walked: number, shadows: boolean): void {
+    this.town.setTraffic(
+      [...trafficAt(this.walks, walked), ...turned(this.rotors, walked)],
+      shadows,
+    );
   }
 
   /** How neglected a thing looks, packed into one number. Rocks and people never do. */
