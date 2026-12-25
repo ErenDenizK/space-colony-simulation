@@ -207,6 +207,7 @@ export function buildTerrainMesh(
       ground.set([0, 0, 0, 255], (own + i) * 4);
       cover.set([255, 0, Math.round(shade * 255), 255], (own + i) * 4);
       sea[own + i] = 100;
+      holes[own + i] = scree.holes[i]!;
     }
     indices.set(
       scree.indices.map((index) => own + index),

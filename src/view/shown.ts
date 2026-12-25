@@ -132,9 +132,13 @@ export class ShownColony {
           Math.abs(groundAt(world, terrain, x, z + 14) - y),
         );
         const { wet, aboveSea } = shoreAt(world, terrain, x, z);
+        // People build between the holes, not in them.
+        const hollow = [-7, 0, 7].some((step) =>
+          terrain.craters.isHollow(directionFromSite(world.frame, x + step, 0, z + step * 0.6)),
+        );
         return {
           y,
-          steep: lean > 5 || aboveSea < 0.75,
+          steep: lean > 5 || aboveSea < 0.75 || hollow,
           wet,
           aboveSea,
           blocks: () => terrain.blocksAt(directionFromSite(world.frame, x, 0, z)),
