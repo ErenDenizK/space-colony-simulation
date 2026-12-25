@@ -245,7 +245,7 @@ vec3 shaded() {
   if (finish == 2) {
     float free = vTrait.x;
     // Under one warm lamp, an eye sees colors paler than they are.
-    vec3 color = mix(vec3(grayOf(vColor)), vColor, 0.84);
+    vec3 color = mix(vec3(grayOf(vColor)), vColor, 0.48);
     if (neglect > 0.0) {
       // Plants dry out within two or three years. Nothing else in a room is this green.
       float leaf = smoothstep(1.25, 1.6, color.g / max(max(color.r, color.b), 0.001));
@@ -282,9 +282,12 @@ vec3 shaded() {
       float size = length(vPlace[0].xyz);
       color = dugSoil(vPosition, planet, (vLocal - vec3(0.0, 0.0, ${DUG_EDGE.toFixed(1)})) * size, altitude, level, away, n, soilOpen);
     } else {
-      ripple(vPosition, planet, away, worn, n, soilOpen);
-      color = coveredGround(vPosition, planet, altitude, level, 0.0, 1.0,
-        mixed, 0.0, worn, n, soilOpen);
+      // Where heaped soil runs out, it lies as flat as the ground beside it.
+      n = normalize(mix(up, n, smoothstep(0.0, 0.16, aboveGround(vPosition))));
+      vec3 stand = vPosition;
+      float marks = enter(stand, eye, away);
+      color = coveredGround(stand, planet, altitude, level, 0.0, 1.0,
+        mixed, 0.0, worn, marks, away, n, soilOpen);
     }
   } else if (finish == 5) {
     // Loose rock comes from the walls around, each piece from its own layer.
@@ -348,8 +351,30 @@ vec3 shaded() {
 
   // Which part of the view its own object takes is known for each corner. Heaped soil lies in the open.
   float open = finish == 1 ? standingShade(vPosition) * soilOpen : vTrait.z;
+  // What the wind and the feet of people have pushed against a wall lies there like the ground.
+  if (finish != 1 && finish != 5 && uCloudWorld < 0.5) {
+    float up_ = aboveGround(vPosition);
+    if (up_ < 0.7) {
+      float bank = bankAt(vPosition);
+      float lies = smoothstep(bank, bank * 0.72 - 0.015, up_);
+      if (lies > 0.0) {
+        vec3 wall = n;
+        vec3 rest = normalize(wall * vec3(1.0, 0.0, 1.0) * 0.8 + up);
+        vec3 crumb = wave(vPosition.xz * 6.0 + vPosition.y * 9.0) * 0.12;
+        rest = normalize(rest - vec3(crumb.y, 0.0, crumb.z));
+        n = normalize(mix(wall, rest, lies));
+        float wet = uFeel.z;
+        vec3 ground = mix(uPlain * mix(1.0, 0.45, wet), uFrostColor, max(uFeel.w * step(0.5, uFeel.w), uFrost));
+        color = mix(color, ground, lies);
+        gloss *= 1.0 - lies;
+        open = mix(open, min(open + 0.25, 1.0) * mix(0.55, 1.0, clamp(up_ / max(bank, 0.02), 0.0, 1.0)), lies);
+      }
+      // Below that, everything sinks into its own shade.
+      open *= mix(0.45, 1.0, smoothstep(0.0, 0.3, up_ + 0.1 * lies));
+    }
+  }
   Light light = lightAt(vPosition, n, open, uPlain);
-  vec3 result = reflected(color, light);
+  vec3 result = finish == 1 ? groundLight(color, light, vPosition, n, eye, up, open) : reflected(color, light);
 
   // Smooth paint and glass mirror the sky and the star.
   if (gloss > 0.0) {
@@ -368,7 +393,7 @@ vec3 shaded() {
 
   result += color * uWindowLight * vTrait.w * 0.45;
   if (finish == 3) result += uWindowLight * vColor * vKind.z * 1.6;
-  if (finish == 4) result += uWindowLight * vec3(1.0, 0.78, 0.5) * vKind.z * vTrait.x * 2.2;
+  if (finish == 4) result += uWindowLight * vec3(1.0, 0.78, 0.5) * vKind.z * vTrait.x * 0.8;
   return result;
 }
 

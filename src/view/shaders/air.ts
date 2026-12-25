@@ -74,6 +74,23 @@ vec3 hazePhase(float cosine) {
   );
 }
 
+uniform vec4 uGaze; // x and z of what the picture is about, radius of the gap above it, how broken the clouds are
+/**
+ * Where clouds are broken, their shade leaves patches of light on the ground. One of them lies
+ * where the eye goes, and the others lie far apart. 1 in the light, 0 in the shade.
+ */
+float cloudGap(vec2 at, float height) {
+  if (uGaze.w <= 0.0) return 1.0;
+  vec2 from = at - uGaze.xy;
+  float away = length(from);
+  float rough = textureLod(uNoise, vec3(at / 61.0, 0.31), 0.0).r - 0.5 + 0.4 * (textureLod(uNoise, vec3(at / 17.0, 0.77), 0.0).g - 0.5);
+  float here = smoothstep(uGaze.z * 1.25, uGaze.z * 0.8, away + rough * uGaze.z * 0.8);
+  float others = smoothstep(0.7, 0.8, textureLod(uNoise, vec3(at / 1900.0, 0.43), 0.0).g) * smoothstep(uGaze.z * 4.0, uGaze.z * 12.0, away);
+  // The picture shows the shade of its own clouds from higher up.
+  float low = uGaze.w * (1.0 - smoothstep(300.0, 900.0, height)) * (1.0 - smoothstep(2600.0, 5200.0, away));
+  return mix(1.0, max(here, others), low);
+}
+
 vec2 cloudPlace(vec3 onSphere) {
   vec3 d = normalize(onSphere);
   d = uTurn[0] * d.x + uTurn[1] * d.y + uTurn[2] * d.z;
@@ -155,6 +172,7 @@ uniform vec4 uLampPosition; // xyz, strength
 uniform mat4 uLampMatrix;
 uniform highp sampler2DShadow uLampShadow; // through the window on the left, the room on the right
 uniform mat4 uLampBackMatrix; // the same lamp, looking into its room
+uniform vec4 uLampFloor; // middle of the light that falls on the ground, and how much there is
 ${LAY}
 /** Height above the ground near the settlement. Nothing lies below a deck in the clouds. */
 float aboveGround(vec3 p) {
@@ -249,7 +267,8 @@ float lampReach(vec3 p, vec3 n) {
   vec3 q = at.xyz / at.w;
   if (q.x < 0.0 || q.x > 1.0 || q.y < 0.0 || q.y > 1.0) return 0.0;
   // The lamp has a size, so shadows soften with distance.
-  float spread = 0.0011 + 0.0006 * sqrt(d2) * 0.5;
+  // Farther apart than two texels, the taps would leave stripes.
+  float spread = min(0.0009 + 0.00016 * sqrt(d2), 0.0021);
   float sum = 0.0;
   for (int y = -2; y <= 2; y++)
     for (int x = -2; x <= 2; x++)
@@ -260,17 +279,21 @@ float lampReach(vec3 p, vec3 n) {
   return sum / 25.0 * facing * fade / (d2 + 1.0);
 }
 
+uniform float uBounce; // share of the light on the ground that it sends up to walls
+/** Direct and scattered light under a thick cloud, against the light in a gap. */
+const vec2 GAP_SHADE = vec2(0.05, 0.22);
 struct Light {
   vec3 star;
   vec3 sky; // with the light of the night
   vec3 night; // the part of it that comes from the night
   vec3 colony;
+  vec3 lamp; // from the lamp behind the window that the picture is about
 };
 
 /** Light that a dull surface sends to the eye. Eyes see little color at night, and mostly blue. */
 vec3 reflected(vec3 color, Light light) {
   float gray = dot(color, vec3(0.25, 0.5, 0.25));
-  return (color * (light.star + max(light.sky - light.night, 0.0) + light.colony)
+  return (color * (light.star + max(light.sky - light.night, 0.0) + light.colony + light.lamp)
     + mix(color, vec3(gray), 0.72) * light.night) / PI;
 }
 
@@ -286,13 +309,16 @@ Light lightAt(vec3 p, vec3 n, float open, vec3 ground) {
   vec3 direct = starlightAt(height, sine);
   float overcast = 0.0;
   float thin = 0.0;
+  float heavy = 1.0;
   if (uCloud.x > 0.0 && height < uCloud.z) {
     // Where the star's ray crosses the cloud layer decides whether this spot lies in shade.
     float climb = (0.5 * (uCloud.z + uCloud.w) - height) / max(sine, 0.12);
     vec3 cross_ = normalize(out_ + uStarDirection * climb) * uRadius;
     vec2 field = cloudField(cross_);
     float depth = uCloud.y * (uCloud.w - uCloud.z);
-    direct *= exp(-field.x * depth * 0.55);
+    float gap = cloudGap(p.xz, height);
+    direct *= exp(-field.x * depth * 0.55 * (1.0 - gap * uGaze.w)) * mix(GAP_SHADE.x, 1.0, gap);
+    heavy = mix(1.0, mix(GAP_SHADE.y, 0.5, gap), uGaze.w);
     overcast = uCloud.x * (1.0 - exp(-depth * 0.35));
     thin = 1.0 - field.y * field.x;
   }
@@ -303,14 +329,14 @@ Light lightAt(vec3 p, vec3 n, float open, vec3 ground) {
   vec3 sky = skyAt(height, sine);
   // Clouds trade direct light for a soft gray light from everywhere.
   vec3 above = starlightAt(uCloud.w, sine) * max(sine, 0.0) + sky;
-  sky = mix(sky, above * 0.45 * (0.72 + 0.7 * thin), overcast);
+  sky = mix(sky, above * 0.45 * (0.72 + 0.7 * thin), overcast) * heavy;
   float upward = dot(n, up);
   float dome = 0.5 + 0.5 * upward;
   // A deck glows most where the star stands behind it, which gives things a bright side.
   float toward = max(0.5 + 0.5 * dot(n, normalize(up * 0.55 + uStarDirection)), 0.0);
   dome = mix(dome, 1.25 * toward * toward, 0.75 * overcast * smoothstep(-0.05, 0.1, sine));
-  vec3 bounce = (direct * max(sine, 0.0) + sky) * ground * (0.5 - 0.5 * upward);
-  light.sky = uStarLight * (sky * dome + bounce * 0.8) * open;
+  vec3 bounce = (direct * max(sine, 0.0) + sky) * ground * (0.5 - 0.5 * upward) * uBounce;
+  light.sky = uStarLight * (sky * dome + bounce) * open;
   // One side of the night sky is brighter, as with the Milky Way, so that shapes stay readable.
   float side = 0.5 + 0.5 * dot(n, normalize(vec3(-0.72, 0.12, -0.7)));
   light.night = uNight * PI * (0.3 + 0.7 * dome) * mix(open, 1.0, 0.1) * (0.2 + 2.6 * side * side * side);
@@ -323,7 +349,14 @@ Light lightAt(vec3 p, vec3 n, float open, vec3 ground) {
     float low = exp(-aboveGround(p) * 0.45);
     light.colony = uWindowLight * pool.rgb * low * (0.45 + 0.55 * upward);
   }
-  light.colony += uWindowLight * lampReach(p, n) * uLampPosition.w;
+  light.lamp = uWindowLight * lampReach(p, n) * uLampPosition.w;
+  // The lit ground throws some of that light back at the wall, and nothing else does.
+  if (uLampFloor.w > 0.0) {
+    vec3 to = uLampFloor.xyz - p;
+    float d2 = dot(to, to);
+    float leaving = max(-to.y, 0.0) / sqrt(d2 + 0.01) + 0.12;
+    light.colony += uWindowLight * ground * uLampFloor.w * max(dot(n, to) / sqrt(d2 + 0.01), 0.0) * leaving / (d2 + 3.0) * open;
+  }
   return light;
 }
 

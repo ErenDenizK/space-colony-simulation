@@ -44,6 +44,8 @@ uniform float uShadowOn;
 uniform vec4 uGlow[GLOWS]; // position, softness
 uniform vec3 uGlowLight[GLOWS];
 uniform float uExposure;
+/** Light in the air under a thick cloud, against the light in a gap. */
+const float GAP_SHAFT = 0.25;
 /** Brightness, as the eye sees it, that lit haze only approaches: near the ground and from orbit. */
 const vec2 GLOW_LIMIT = vec2(0.011, 0.05);
 uniform float uGlowBoost;
@@ -194,6 +196,8 @@ Cloud marchCloud(vec3 from, vec3 ray, float t0, float t1, float cosine) {
       shade += cloudDensity(q, length(q) - uRadius, reach) * reach * 0.8;
     }
     vec3 direct = uStarLight * starlightAt(height, sine);
+    // Seen from below, a cloud is dark where it is thick and bright at its edges.
+    if (length(from) - uRadius < uCloud.z) direct *= mix(0.4, 0.2, uGaze.w);
     // Two terms stand for light that crossed the cloud once and light that bounced around in it.
     vec3 lit = direct * slopes * (phase * exp(-shade) + soft * 0.9 * exp(-shade * 0.22));
     float h = clamp((height - uCloud.z) / (uCloud.w - uCloud.z), 0.0, 1.0);
@@ -287,7 +291,10 @@ void main() {
     vec3 haze = uHaze * exp(-height / uHazeHeight) * hazePattern(site, height);
     vec3 lost = max(gas + haze, vec3(1e-9));
     vec3 dust = haze * uHazeAlbedo;
-    vec3 direct = starlightAt(height, sine) * farShadow(site);
+    // Shafts of light stand in the air under a gap in the clouds.
+    vec3 fall = site - uStarDirection * height / max(sine, 0.08);
+    float shaft = height < uCloud.z ? mix(GAP_SHAFT, 1.0, cloudGap(fall.xz, height)) : 1.0;
+    vec3 direct = starlightAt(height, sine) * farShadow(site) * shaft;
     vec3 many = scatteredAt(height, sine);
     // What haze throws straight on is neither scattered nor lost.
     vec3 straight = dust * 0.75 * uHazeForward;
@@ -565,18 +572,22 @@ uniform sampler2D uGlowImage;
 uniform float uExposure;
 uniform float uGlowShare;
 uniform float uContrast; // more from orbit, where no air lies in between
+uniform float uVivid; // how far contrast also deepens colors
 uniform float uPivot; // brightness that the contrast leaves as it is
 in vec2 vUv;
 layout(location = 0) out vec4 outColor;
 
-/** A soft shoulder that keeps hue, with highlights that lose color only near white. */
+/**
+ * A long shoulder that keeps hue, as film does: a bright sky stays gold, and only a lamp or the
+ * star itself burns out to white.
+ */
 vec3 develop(vec3 c) {
   float peak = max(max(c.r, c.g), max(c.b, 1e-6));
-  float mapped = peak < 0.55 ? peak : 0.55 + 0.45 * (1.0 - exp(-(peak - 0.55) / 0.45));
+  float mapped = peak < 0.42 ? peak : 0.42 + 0.58 * (1.0 - exp(-(peak - 0.42) / 0.72));
   vec3 kept = c * (mapped / peak);
-  vec3 each = mix(c, 1.0 - exp(-c * 1.15), smoothstep(0.35, 0.9, c));
-  float over = smoothstep(0.55, 6.0, peak);
-  return mix(kept, vec3(mapped), over * 0.72) * 0.75 + min(each, vec3(1.0)) * 0.25;
+  vec3 each = 1.0 - exp(-c * 1.1);
+  float over = smoothstep(1.1, 12.0, peak);
+  return mix(mix(kept, each, 0.22), vec3(mapped), over * 0.75);
 }
 vec3 encode(vec3 c) {
   c = clamp(c, 0.0, 1.0);
@@ -586,7 +597,7 @@ void main() {
   vec3 color = mix(texture(uImage, vUv).rgb, texture(uGlowImage, vUv).rgb, uGlowShare);
   color *= uExposure;
   float light = dot(color, vec3(0.25, 0.6, 0.15));
-  color = mix(vec3(light), color, 1.0 + (uContrast - 1.0) * 0.8);
+  color = mix(vec3(light), color, 1.0 + (uContrast - 1.0) * uVivid);
   color = max(color, 0.0) * pow(max(light, 1e-5) / uPivot, uContrast - 1.0);
   vec3 shown = encode(develop(color));
   outColor = vec4(shown, dot(shown, vec3(0.299, 0.587, 0.114)));

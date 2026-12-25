@@ -36,14 +36,16 @@ import {
   type RawShaderMaterial,
   type WebGLRenderer,
 } from 'three';
-import { clamp } from '../core/math.ts';
+import { clamp, smoothstep } from '../core/math.ts';
 import { RandomStream } from '../core/random.ts';
 import { Copies, type Copy, type ModelMaterials } from './copies.ts';
-import type { Rgb } from './look.ts';
+import type { Look, Rgb } from './look.ts';
 import { objectModel, type ObjectKind } from './objects/catalog.ts';
 import { MAX_LAMPS, type ObjectModel, type Opening } from './objects/model.ts';
 import type { WornPath } from './paths.ts';
+import { planTraces, type HouseFoot } from './traces.ts';
 import type { Placement } from './settlement.ts';
+import { HOME_LAMPS } from './windows.ts';
 import type { WorldData } from './world.ts';
 
 /** Half the width of each shadow map, in meters. */
@@ -54,6 +56,8 @@ const LAMP_REACH = 80;
 const BEACON_LIGHT: readonly [number, number, number] = [9, 1.5, 0.9];
 /** How much of that light reaches the ground below the mast. */
 const BEACON_POOL = 0.0035;
+/** Radius of the gap in the clouds through which the star shines on the target window, in meters. */
+const GAP_METERS = 24;
 /** Number of soft lamps that light the air. The shaders count on it. */
 const GLOWS = 6;
 /** Things that hang in the air, stand indoors, or are too slim take no sky light from the ground. */
@@ -68,8 +72,18 @@ const CASTS_SHADE = {
     kind !== 'boulder',
 };
 
+/** Light that a drawn curtain lets out, and what other rooms of the target house and its porch get. */
+const CURTAIN = 0.16;
+const BESIDE = 0.42;
+const PORCH = 0.04;
+
 /** Width of a map for the lamp behind the target window, in texels. */
 const LAMP_MAP = 1024;
+/** Half the width of the ground around the target house whose marks are drawn, and texels across it. */
+const TRACE_HALF = 15;
+const TRACE_MAP = 2048;
+/** How far ropes and the porch of a house reach out at each end, in meters. */
+const ROPES_METERS = 1.4;
 /** Marks a lamp that an object does not have. */
 export const NO_ROOM = 99;
 /** Looks straight at a square, for maps that are not seen from anywhere. */
@@ -85,7 +99,7 @@ export interface StageTools {
   renderer: WebGLRenderer;
   /** The uniforms that every material reads. */
   shared: Record<string, IUniform>;
-  materials: { pools: RawShaderMaterial; sparks: RawShaderMaterial };
+  materials: { pools: RawShaderMaterial; sparks: RawShaderMaterial; traces: RawShaderMaterial };
   materialsFor: (model: ObjectModel) => ModelMaterials;
   depthTarget: (width: number, height: number) => WebGLRenderTarget;
   shadowSize: number;
@@ -126,6 +140,9 @@ export class Town {
   private readonly poolScene = new Scene();
   private poolMesh: Mesh | null = null;
   private readonly poolTarget: WebGLRenderTarget;
+  private readonly traceTarget: WebGLRenderTarget;
+  private paths: readonly WornPath[] = [];
+  private tracesStale = true;
   /**
    * The maps for the star, two by two, and the two for the lamp, side by side. Real graphics cards
    * often read no more than 16 images in one step, so maps share one wherever they can.
@@ -155,6 +172,13 @@ export class Town {
       minFilter: LinearFilter,
       magFilter: LinearFilter,
     });
+    this.traceTarget = new WebGLRenderTarget(TRACE_MAP, TRACE_MAP, {
+      type: HalfFloatType,
+      depthBuffer: false,
+      minFilter: LinearMipmapLinearFilter,
+      magFilter: LinearFilter,
+      generateMipmaps: true,
+    });
     this.shadowTarget = tools.depthTarget(tools.shadowSize * 2, tools.shadowSize * 2);
     this.lampTarget = tools.depthTarget(LAMP_MAP * 2, LAMP_MAP);
     // Shaders read every map, so each one has to exist before the first frame.
@@ -168,10 +192,16 @@ export class Town {
       uShadowTexel: new Vector4(),
       uPools: this.poolTarget.texture,
       uPoolArea: new Vector4(),
+      uTrace: this.traceTarget.texture,
+      uTraceArea: new Vector4(),
+      uHouse: new Vector4(),
+      uHouseSize: new Vector2(),
       uLampPosition: new Vector4(),
       uLampMatrix: new Matrix4(),
       uLampShadow: this.lampTarget.depthTexture,
       uLampBackMatrix: new Matrix4(),
+      uLampFloor: new Vector4(),
+      uGaze: new Vector4(),
       uWorn: null as CanvasTexture | null,
       uWornArea: new Vector2(1, 0),
       uLit: null as DataTexture | null,
@@ -209,6 +239,7 @@ export class Town {
     this.shadowsStale = true;
     this.poolsStale = true;
     this.lampStale = true;
+    this.tracesStale = true;
   }
 
   /** Points the star. The shadow maps are redrawn only when it has moved. */
@@ -217,13 +248,21 @@ export class Town {
     this.shadowsStale = true;
   }
 
+  /** Whether clouds are thick and broken enough to leave patches of light on the ground, 0 to 1. */
+  broken({ cloud, cloudWorld }: Look): number {
+    if (cloudWorld) return 0;
+    return smoothstep(0.2, 0.5, cloud.coverage) * smoothstep(0.6, 2.4, cloud.opticalDepth);
+  }
+
   /** Brings the maps of this town up to date. Call `hold` first. */
   prepare(world: WorldData): void {
+    this.own.uGaze.w = this.broken(world.look);
     if (this.copiesStale) this.arrangeCopies();
     if (this.shadowsStale && world.look.star) this.renderShadows(world);
     else if (this.nearShadowsStale && world.look.star) this.renderShadows(world, 2);
     this.nearShadowsStale = false;
     if (this.poolsStale) this.buildPools();
+    if (this.tracesStale) this.pressTraces(world);
     if (this.lampStale) this.renderLamp();
   }
 
@@ -251,7 +290,9 @@ export class Town {
       this.reach = Math.max(this.reach, away);
       if (p.kind !== 'boulder' && p.kind !== 'spoil-heap') this.town = Math.max(this.town, away);
     });
+    this.paths = paths;
     this.drawPaths(paths);
+    this.tracesStale = true;
     this.copiesStale = true;
     this.shadowsStale = true;
     this.poolsStale = true;
@@ -373,10 +414,11 @@ export class Town {
   setLights(lights: Float32Array, target: TargetWindow | null): void {
     this.lights = Float32Array.from(lights);
     this.target = target;
+    this.drawCurtains();
     const rows = Math.max(this.placements.length, 1);
     this.litTexture?.dispose();
     const data = new Uint16Array(rows * MAX_LAMPS);
-    for (let i = 0; i < lights.length; i += 1) data[i] = DataUtils.toHalfFloat(lights[i]!);
+    for (let i = 0; i < lights.length; i += 1) data[i] = DataUtils.toHalfFloat(this.lights[i]!);
     this.litTexture = new DataTexture(data, MAX_LAMPS, rows, RedFormat, HalfFloatType);
     this.litTexture.needsUpdate = true;
     this.own.uLit = this.litTexture;
@@ -386,11 +428,34 @@ export class Town {
     this.poolsStale = true;
     this.lampStale = true;
     const center = target ? this.windowPosition(target) : new Vector3();
+    this.own.uGaze.set(center.x, center.z, GAP_METERS, this.own.uGaze.w);
     if (center.distanceTo(this.shadowCenter) > 0.01) {
       this.shadowCenter.copy(center);
+      this.tracesStale = true;
       this.copiesStale = true;
       this.shadowsStale = true;
     }
+  }
+
+  /**
+   * One window stands open and the others have their curtains drawn, as people do at night. A
+   * picture needs one light that counts, and a town at rest looks like this.
+   */
+  private drawCurtains(): void {
+    if (!this.target) return;
+    const { placement, slot } = this.target;
+    const own = this.placements[placement]!;
+    const { room } = objectModel(own.kind, own.variant).lamps[slot]!;
+    this.placements.forEach((p, row) => {
+      if (row === placement || p.host === placement) {
+        const { lamps } = objectModel(own.kind, own.variant);
+        for (let i = 0; i < MAX_LAMPS; i += 1)
+          if (lamps[i]?.room !== room)
+            this.lights[row * MAX_LAMPS + i]! *= i < HOME_LAMPS ? BESIDE : PORCH;
+        return;
+      }
+      for (let i = 0; i < MAX_LAMPS; i += 1) this.lights[row * MAX_LAMPS + i]! *= CURTAIN;
+    });
   }
 
   /** Tells people indoors where the lamps of their house are. */
@@ -644,6 +709,69 @@ export class Town {
     this.poolsStale = false;
   }
 
+  private footOf(row: number): HouseFoot {
+    const p = this.placements[row]!;
+    const model = objectModel(p.kind, p.variant);
+    const window = model.windows.reduce<Opening | null>(
+      (best, w) => (best && best.width * best.height >= w.width * w.height ? best : w),
+      null,
+    );
+    return {
+      x: p.x,
+      z: p.z,
+      heading: p.heading,
+      // Ropes and the porch stand out from the walls, and the ground lies free below them.
+      width: Math.max(model.width - 2 * ROPES_METERS, 2) * p.scale,
+      depth: 2 * Math.abs(window?.center[2] ?? model.depth / 2) * p.scale,
+      window: (window?.center[0] ?? 0) * p.scale,
+      door: (p.variant % 2 === 0 ? 1.95 : -1.95) * p.scale,
+    };
+  }
+
+  /** Presses the marks of feet, wheels, and wind into the ground around the target house. */
+  private pressTraces({ look }: WorldData): void {
+    this.tracesStale = false;
+    const area = this.own.uTraceArea;
+    area.w = 0;
+    this.own.uHouse.w = 0;
+    if (!this.target || look.cloudWorld) return;
+    const row = this.target.placement;
+    const house = this.footOf(row);
+    area.set(house.x, house.z, TRACE_HALF, 1);
+    this.own.uHouse.set(house.x, house.z, house.heading, 1);
+    this.own.uHouseSize.set(house.width, house.depth);
+    const near = this.placements.flatMap((p, i) =>
+      i !== row &&
+      p.kind === 'house' &&
+      this.grown[i]! >= 1 &&
+      Math.max(Math.abs(p.x - house.x), Math.abs(p.z - house.z)) < TRACE_HALF + 12
+        ? [this.footOf(i)]
+        : [],
+    );
+    const ways = this.paths.filter((path) => (this.grown[path.placement] ?? 0) > 0.2);
+    const key = `${look.key}/${this.placements[row]!.structure}`;
+    const plan = planTraces(house, near, ways, look.footing, TRACE_HALF, key);
+    const geometry = new InstancedBufferGeometry();
+    geometry.setAttribute(
+      'corner',
+      new BufferAttribute(new Float32Array([-1, -1, 1, -1, 1, 1, -1, 1]), 2),
+    );
+    geometry.setIndex([0, 1, 2, 0, 2, 3]);
+    geometry.setAttribute('spot', new InstancedBufferAttribute(plan.spots, 4));
+    geometry.setAttribute('form', new InstancedBufferAttribute(plan.forms, 4));
+    geometry.setAttribute('size', new InstancedBufferAttribute(plan.sizes, 2));
+    geometry.instanceCount = plan.spots.length / 4;
+    const mesh = new Mesh(geometry, this.tools.materials.traces);
+    mesh.frustumCulled = false;
+    const scene = new Scene();
+    scene.add(mesh);
+    this.tools.renderer.setRenderTarget(this.traceTarget);
+    this.tools.renderer.setClearColor(0x000000, 0);
+    this.tools.renderer.clear(true, false, false);
+    this.tools.renderer.render(scene, FLAT);
+    geometry.dispose();
+  }
+
   /** Sends what is drawn next into one square of an image. */
   private drawInto(target: WebGLRenderTarget, x: number, y: number, size: number): void {
     target.viewport.set(x, y, size, size);
@@ -690,6 +818,7 @@ export class Town {
     this.lampStale = false;
     const lampPosition = this.own.uLampPosition;
     lampPosition.set(0, 0, 0, 0);
+    this.own.uLampFloor.set(0, 0, 0, 0);
     if (!this.target) return;
     const p = this.placements[this.target.placement]!;
     const model = objectModel(p.kind, p.variant);
@@ -697,7 +826,15 @@ export class Town {
     const level = this.roomLevel(this.target.placement, model, window.room);
     const lamp = this.toWorld(p, model.lamps[this.target.slot]!.at);
     const heading = p.heading + window.heading;
-    lampPosition.set(lamp.x, lamp.y, lamp.z, level * 34);
+    lampPosition.set(lamp.x, lamp.y, lamp.z, level * 90);
+    const floor = this.windowPosition(this.target);
+    const out = 3.4;
+    this.own.uLampFloor.set(
+      floor.x + Math.sin(heading) * out,
+      floor.y - window.center[1] * p.scale,
+      floor.z + Math.cos(heading) * out,
+      level * 11,
+    );
     this.tools.ground.visible = false;
     this.chooseCasters(LAMP_REACH, 0, 0, 0.02);
     const bias = new Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);

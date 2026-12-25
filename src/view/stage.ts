@@ -23,6 +23,7 @@ import {
   LinearFilter,
   LinearMipmapLinearFilter,
   Matrix4,
+  MaxEquation,
   Mesh,
   NearestFilter,
   OneFactor,
@@ -55,10 +56,11 @@ import { RandomStream } from '../core/random.ts';
 import { lightAtSite, type AirTable, type AirTables } from './air.ts';
 import type { CloudMap } from './clouds.ts';
 import type { ModelMaterials } from './copies.ts';
-import type { ClimateLook, Look, Medium, Rgb } from './look.ts';
+import { climateAt, type Look, type Medium, type Rgb } from './look.ts';
 import { onArrival } from './objects/library.ts';
 import { MAX_LAMPS, type ObjectModel } from './objects/model.ts';
 import { Town, NO_ROOM } from './town.ts';
+import { stepDepth } from './traces.ts';
 import {
   OBJECT_DEPTH_VERTEX,
   OBJECT_FRAGMENT,
@@ -70,6 +72,7 @@ import {
   STAR_FRAGMENT,
   STAR_VERTEX,
 } from './shaders/object.ts';
+import { TRACE_FRAGMENT, TRACE_VERTEX } from './shaders/ground.ts';
 import {
   AIR_FRAGMENT,
   COMPOSE_FRAGMENT,
@@ -163,9 +166,12 @@ export interface Split {
 const WARM: Rgb = [1, 0.62, 0.27];
 /** Share of the lost light, on a scale of powers, by which a storm looks darker than a clear day. */
 const STORM_DIMMING = 0.42;
+/** Brightest that a lamp may look, where 1 is white. More would burn out the room behind the glass. */
+const LAMP_SHOWN = 3.4;
 /** Focal length of a lens with this field of view on 35 mm film, in meters. */
 const FOCAL_LENGTH = 0.037;
-const NIGHT_BLUE: Rgb = [0.2, 0.42, 1];
+/** Light of a sky without a star in it. It only draws edges, so it must never fill the dark. */
+const NIGHT_SKY: Rgb = [0.3, 0.48, 1];
 function lampUniforms({ lamps, outside }: ObjectModel): {
   uOutside: IUniform<number>;
   uLamps: IUniform<Vector4[]>;
@@ -219,21 +225,6 @@ function luminance(color: Rgb): number {
   return color[0] * 0.2126 + color[1] * 0.7152 + color[2] * 0.0722;
 }
 
-function climateTexture(climate: ClimateLook): DataTexture {
-  const width = climate.snow.length;
-  const data = new Uint8Array(width * 2);
-  for (let i = 0; i < width; i += 1) {
-    data[i * 2] = Math.round(climate.snow[i]! * 255);
-    data[i * 2 + 1] = Math.round(climate.ice[i]! * 255);
-  }
-  const texture = new DataTexture(data, width, 1, RGFormat, UnsignedByteType);
-  texture.minFilter = LinearFilter;
-  texture.magFilter = LinearFilter;
-  texture.unpackAlignment = 1;
-  texture.needsUpdate = true;
-  return texture;
-}
-
 function layTexture(lay: WorldData['lay']): DataTexture {
   const { values, size } = lay ?? { values: new Float32Array(2), size: 1 };
   const half = Uint16Array.from(values, (value) => DataUtils.toHalfFloat(value));
@@ -258,7 +249,13 @@ function cloudTexture(clouds: CloudMap | null): DataTexture {
   return texture;
 }
 
-/** Builds the bands of rock as one repeating strip. */
+/** Rows of each half of the strip below. Coarser copies stay apart for as many halvings. */
+const STRIP_ROWS = 32;
+
+/**
+ * The bands of rock as one repeating strip, and above them the climate from one end of the
+ * planet's axis to the other. They share an image, because a graphics card reads only 16.
+ */
 function strataTexture(look: Look): DataTexture {
   const size = 512;
   const random = new RandomStream(look.key, 'strata');
@@ -281,13 +278,20 @@ function strataTexture(look: Look): DataTexture {
   // Stored as linear light, because the shader mixes colors.
   for (let i = 0; i < size * 4; i += 1)
     if (i % 4 !== 3) data[i] = Math.round((data[i]! / 255) ** 2 * 255);
-  const texture = new DataTexture(data, size, 1, RGBAFormat, UnsignedByteType);
+  const climate = new Uint8Array(size * 4);
+  for (let i = 0; i < size; i += 1) {
+    const along = (i / (size - 1)) * 2 - 1;
+    climate[i * 4] = Math.round(climateAt(look.climate.snow, along) * 255);
+    climate[i * 4 + 1] = Math.round(climateAt(look.climate.ice, along) * 255);
+  }
+  const strip = new Uint8Array(size * STRIP_ROWS * 2 * 4);
+  for (let row = 0; row < STRIP_ROWS * 2; row += 1)
+    strip.set(row < STRIP_ROWS ? data : climate, row * size * 4);
+  const texture = new DataTexture(strip, size, STRIP_ROWS * 2, RGBAFormat, UnsignedByteType);
   texture.wrapS = RepeatWrapping;
-  texture.wrapT = RepeatWrapping;
   texture.minFilter = LinearMipmapLinearFilter;
   texture.magFilter = LinearFilter;
   texture.generateMipmaps = true;
-  texture.anisotropy = 8;
   texture.needsUpdate = true;
   return texture;
 }
@@ -402,6 +406,8 @@ export class Stage {
       uLampMatrix: value(new Matrix4()),
       uLampShadow: value<Texture | null>(null),
       uLampBackMatrix: value(new Matrix4()),
+      uLampFloor: value(new Vector4()),
+      uGaze: value(new Vector4()),
       uPlain: value(new Vector3()),
       uPatch: value(new Vector3()),
       uLava: value(0),
@@ -414,8 +420,14 @@ export class Stage {
       uSeaColor: value(new Vector3()),
       uSea: value(0),
       uIceColor: value(new Vector3()),
-      uClimate: value<Texture | null>(null),
-      uRipples: value(0),
+      uTrace: value<Texture | null>(null),
+      uTraceArea: value(new Vector4()),
+      uHouse: value(new Vector4()),
+      uHouseSize: value(new Vector2()),
+      uBounce: value(1),
+      uFeel: value(new Vector4()),
+      uFeet: value(new Vector4()),
+      uGrit: value(new Vector4()),
       uGrain: value(new Vector3()),
       uSeam: value(new Vector4()),
       uSoil: value(new Vector3()),
@@ -492,6 +504,7 @@ export class Stage {
       uGlowShare: value(0.1),
       uContrast: value(1),
       uPivot: value(0.2),
+      uVivid: value(0.4),
     });
     this.finishMaterial = this.pass(FINISH_FRAGMENT, {
       uImage: value<Texture | null>(null),
@@ -652,12 +665,23 @@ export class Stage {
     set('uSeaColor', vector(look.sea.color));
     set('uIceColor', vector(look.sea.iceColor));
     set('uSea', look.sea.kind === 'none' ? 0 : 1);
+    const { footing } = look;
+    // Dust without air throws light back to where it came from, so little of it reaches a wall.
+    set('uBounce', look.surfaceBar < 1e-3 ? lerp(0.8, 0.16, footing.clings) : 0.8);
+    set('uFeel', new Vector4(footing.loose, footing.frozen, footing.wet, footing.snow));
     set(
-      'uRipples',
-      look.cloudWorld
-        ? 0
-        : smoothstep(0.0005, 0.02, look.dunes + look.ground.frost * 0.3) *
-            smoothstep(0.0005, 0.003, look.surfaceBar),
+      'uFeet',
+      new Vector4(footing.crusted, stepDepth(footing), footing.holdsEdges, footing.clings),
+    );
+    set(
+      'uGrit',
+      new Vector4(
+        // Where wind cannot carry the coarse grains away, stones stay among them.
+        smoothstep(0.2, 0.45, footing.grainMillimeters) * (1 - footing.snow),
+        footing.windReach,
+        footing.rippleMeters,
+        0.12 * smoothstep(0.08, 0.15, footing.grainMillimeters),
+      ),
     );
     set('uBelts', new Vector2(look.belts.count, look.belts.contrast));
     set('uGrain', new Vector3(look.grain.streaks, look.grain.pits, look.grain.nets));
@@ -667,8 +691,6 @@ export class Stage {
     set('uLayHalf', world.lay?.half ?? 0);
     // Loaded now. In the middle of the first shadow pass, three.js would draw with the wrong map.
     this.renderer.initTexture(this.shared.uLay!.value as Texture);
-    (this.shared.uClimate!.value as Texture | null)?.dispose();
-    set('uClimate', climateTexture(look.climate));
     set('uTurn', [
       new Vector3(...frame.east),
       new Vector3(...frame.up),
@@ -789,6 +811,24 @@ export class Stage {
         blendDst: OneFactor,
         blendSrcAlpha: OneFactor,
         blendDstAlpha: OneFactor,
+        side: DoubleSide,
+      }),
+      traces: new RawShaderMaterial({
+        glslVersion,
+        vertexShader: TRACE_VERTEX,
+        fragmentShader: TRACE_FRAGMENT,
+        uniforms: {
+          uTraceArea: this.shared.uTraceArea!,
+          uFeel: this.shared.uFeel!,
+          uFeet: this.shared.uFeet!,
+        },
+        depthTest: false,
+        depthWrite: false,
+        transparent: true,
+        blending: CustomBlending,
+        blendEquation: MaxEquation,
+        blendSrc: OneFactor,
+        blendDst: OneFactor,
         side: DoubleSide,
       }),
       hidden: new RawShaderMaterial({ visible: false }),
@@ -943,7 +983,8 @@ export class Stage {
     let arriving = 0;
     let calm = 0;
     if (star) {
-      const covered = 1 - look.cloud.coverage * 0.55;
+      // Broken clouds let the star through where the eye goes.
+      const covered = 1 - look.cloud.coverage * 0.55 * (1 - this.town.broken(look));
       // Walls and slopes face a low star, so the eye never adapts to level ground alone.
       const facing = Math.max(sine, 0.14 * smoothstep(-0.03, 0.03, sine)) * covered;
       // With two futures in one picture, the eye settles between their skies.
@@ -967,10 +1008,18 @@ export class Stage {
     const total = arriving + night;
     // Dark scenes stay darker than bright ones, though far less than they really are.
     this.daylight = clamp(Math.log10(total / night) / 2.4, 0, 1);
-    const key = lerp(0.064, 0.3, this.daylight);
+    // Under broken clouds only a gap is lit, so the eye may settle for its light.
+    const broken = this.town.broken(look);
+    // Under a lid of smog nothing is bright, and the picture must not pretend that it is.
+    const lid = smoothstep(1, 4, luminance(look.haze.extinction) * look.haze.scaleHeight);
+    // An evening stays darker than its noon.
+    const evening = lerp(0.7, 1, smoothstep(0.05, 0.4, sine));
+    const day = lerp(0.26, 0.42, broken) * lerp(1, 0.45, lid) * evening;
+    const key = lerp(0.064, day, this.daylight);
     // Clouds should look white, so the eye does not adapt to them as it does to pale ground.
     const pale = look.cloudWorld ? 0.32 : 0.5;
-    const ground = 0.16 + pale * luminance(look.ground.plain) + 0.1 * look.ground.frost;
+    const damp = 1 - 0.5 * look.footing.wet * (1 - lid);
+    const ground = 0.16 + pale * luminance(look.ground.plain) * damp + 0.1 * look.ground.frost;
     // Above a closed deck, the clouds are the ground: far brighter than the land under them.
     const deck = smoothstep(0.35, 0.8, look.cloud.coverage) * (look.cloudWorld ? 0 : 1);
     const above = deck * smoothstep(look.cloud.base, look.cloud.top * 1.25, altitude);
@@ -988,20 +1037,23 @@ export class Stage {
     const exposure = Math.exp(lerp(Math.log(near), Math.log(orbit), height));
     this.exposureNow = exposure;
     const develop = this.developMaterial.uniforms;
-    develop.uContrast!.value = lerp(1.12, star ? 1.32 : 1.12, height);
+    develop.uContrast!.value = lerp(1.35, 1.45, height);
     // What the eye has adapted to stays; what is brighter or darker moves away from it.
-    develop.uPivot!.value = lerp(key * 0.62, 0.22, height);
+    develop.uPivot!.value = lerp(key * 0.8, 0.24, height);
     this.shared.uExposure!.value = exposure;
     // Molten rock is about as bright as sunlit ground. At night it would blind, so it is held back.
     this.shared.uEmber!.value = Math.min(0.05, 1.5 / exposure);
     // Lamps and the night sky are drawn relative to the adapted eye.
     const dark = 260 / exposure;
+    // Little of the light of the stars comes through smog or clouds.
+    const through = (1 - 0.75 * lid) * (1 - 0.5 * look.cloud.coverage);
     (this.shared.uNight!.value as Vector3).copy(
-      vector(NIGHT_BLUE, (star ? 0.001 : 0.0008) * Math.pow(dark, 0.75) * lerp(1, 0.75, height)),
+      vector(NIGHT_SKY, 0.0001 * Math.pow(dark, 0.75) * lerp(through, 0.3, height)),
     );
-    (this.shared.uWindowLight!.value as Vector3).copy(
-      vector(WARM, 0.0105 * Math.pow(dark, 0.82) * lerp(1, 1.5, height)),
-    );
+    // By day a lamp fades against the light outside. By night the eye settles for the lamp.
+    const lamp = lerp(0.0105 * Math.pow(dark, 0.42), 0.016 * Math.pow(dark, 0.82), height);
+    const most = lerp(LAMP_SHOWN, 60, height) / exposure;
+    (this.shared.uWindowLight!.value as Vector3).copy(vector(WARM, (lamp * most) / (lamp + most)));
     this.shared.uGlowBoost!.value = lerp(3, 150, height);
     if (star) {
       const { adapted } = this.world!;
