@@ -74,6 +74,7 @@ export interface EventDraft {
   causes: EventCause[];
   people?: number[];
   structures?: number[];
+  shortage?: ShortageKind;
 }
 
 /** Adds an event to the log and returns its number, for later events to point to. */
@@ -96,6 +97,7 @@ export function record(state: ColonyState, draft: EventDraft): number {
     causes,
     people: draft.people ?? [],
     structures: draft.structures ?? [],
+    ...(draft.shortage ? { shortage: draft.shortage } : {}),
   });
   return id;
 }

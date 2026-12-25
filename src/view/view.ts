@@ -9,6 +9,8 @@ import { descentPose, type DescentPath } from './descent.ts';
 import { objectModel } from './objects/catalog.ts';
 import { MAX_WINDOW_SLOTS } from './objects/model.ts';
 import { figureOf } from './objects/people.ts';
+import { facadeVariant } from './objects/facade.ts';
+import { companyOf, facadeFor, isMirrored, lifeAtHome, poseOf, roomFor } from './household.ts';
 import { NeglectRecord, packNeglect } from './neglect.ts';
 import { planSettlement, type Placement, type SettlementPlan } from './settlement.ts';
 import { starDirection } from './sky.ts';
@@ -19,12 +21,26 @@ import { groundAt, terrainOf, type WorldData } from './world.ts';
 
 /** Days that a new structure takes to rise in the picture. */
 const RISE_DAYS = 40;
-/** How far from the target window people are drawn, in meters. */
-const SIGHT = 130;
+/** How far from the target window rooms are furnished, in meters. */
+const SIGHT = 100;
+/** Within this distance, families are drawn together, in meters. */
+const COMPANY_SIGHT = 45;
 /** Score for ending at the home of the last people alive, once nobody is left. */
 const STORY = 10;
 /** Days before the end after which a last resident counts only about a third as much. */
 const STORY_DAYS = 500;
+
+/** Seconds in which the eye turns from one window to another. */
+const TURN_SECONDS = 6;
+/** How far back up the way the eye rises to clear the roofs between two windows. */
+const TURN_RISE = 0.24;
+
+/** Something that stands in a lit or dark room. */
+interface Inside {
+  key: string;
+  light: number;
+  placement: Placement;
+}
 
 export class ColonyView {
   readonly stage: Stage;
@@ -37,6 +53,14 @@ export class ColonyView {
   private stays: Stay[] = [];
   private neglect: NeglectRecord | null = null;
   private path: DescentPath | null = null;
+  /** The way to the window before, while the eye turns from it to the new one. */
+  private oldPath: DescentPath | null = null;
+  private turned = 1;
+  /** Homes that the eye has already been to. */
+  private readonly visited = new Set<number>();
+  private closeUp = true;
+  /** Homes with a lit front window at this moment. */
+  litHomes = 0;
   private target: TargetWindow | null = null;
   private day = 0;
   private clock = 0.8;
@@ -67,6 +91,9 @@ export class ColonyView {
   clearRun(): void {
     this.state = null;
     this.plan = null;
+    this.oldPath = null;
+    this.visited.clear();
+    this.litHomes = 0;
     this.target = null;
     this.path = null;
     this.stage.setSettlement(
@@ -136,13 +163,17 @@ export class ColonyView {
     plan.placements.forEach((p, row) => {
       if (growthOf(p) < 1) lights.fill(0, row * MAX_WINDOW_SLOTS, (row + 1) * MAX_WINDOW_SLOTS);
     });
+    this.litHomes = plan.placements.reduce(
+      (sum, p, row) => sum + (p.kind === 'house' && lights[row * MAX_WINDOW_SLOTS]! > 0 ? 1 : 0),
+      0,
+    );
     this.target ??= this.chooseTarget(lights, (row) => growthOf(plan.placements[row]!) >= 1);
 
-    const people = this.peopleAtHome(lights);
-    const placements = [...plan.placements, ...people.map((p) => p.placement)];
+    const inside = this.households(lights);
+    const placements = [...plan.placements, ...inside.map((p) => p.placement)];
     const allLights = new Float32Array(placements.length * MAX_WINDOW_SLOTS);
     allLights.set(lights);
-    people.forEach((p, i) => {
+    inside.forEach((p, i) => {
       allLights[(plan.placements.length + i) * MAX_WINDOW_SLOTS] = p.light;
     });
 
@@ -154,7 +185,9 @@ export class ColonyView {
         return `${Math.round(growthOf(p) * 20)}`;
       }),
       ...wear,
-      ...people.map((p) => `${p.id}/${p.placement.variant}/${p.placement.scale.toFixed(2)}`),
+      ...inside.map(
+        ({ key, placement }) => `${key}/${placement.variant}/${placement.scale.toFixed(2)}`,
+      ),
     ].join();
     if (key !== this.shownKey) {
       this.shownKey = key;
@@ -185,49 +218,88 @@ export class ColonyView {
     return story - 4 * neglect.at(placement.structure, day).wreck;
   }
 
-  /** Stands everyone who is awake behind their own window, as far as the eye could make them out. */
-  private peopleAtHome(
-    lights: Float32Array,
-  ): { id: number; light: number; placement: Placement }[] {
+  private facade(houseVariant: number): number {
+    const style = facadeFor(this.facts!, this.world!.look.cloudWorld);
+    return facadeVariant(style, isMirrored(houseVariant));
+  }
+
+  /** Furnishes the homes around the target window, and stands those who are awake in their rooms. */
+  private households(lights: Float32Array): Inside[] {
     const { state, plan, target } = this;
-    if (!state || !plan || !target) return [];
+    if (!state || !plan || !target || !this.closeUp) return [];
     const center = plan.placements[target.placement]!;
-    const rows = new Map<number, number>();
+    const homes = new Map<number, { row: number; away: number; stays: Stay[]; last?: Stay }>();
     plan.placements.forEach((p, row) => {
-      if (p.structure !== null && Math.hypot(p.x - center.x, p.z - center.z) < SIGHT)
-        rows.set(p.structure, row);
+      if (p.kind !== 'house' || p.structure === null) return;
+      const away = Math.hypot(p.x - center.x, p.z - center.z);
+      if (away < SIGHT) homes.set(p.structure, { row, away, stays: [] });
     });
-    const found: { id: number; light: number; placement: Placement }[] = [];
     for (const stay of this.stays) {
-      if (this.day < stay.from || this.day >= stay.to) continue;
-      const row = rows.get(stay.house);
-      if (row === undefined) continue;
-      const light = lights[row * MAX_WINDOW_SLOTS + stay.slot] ?? 0;
+      const home = homes.get(stay.house);
+      if (!home || this.day < stay.from) continue;
+      if (this.day < stay.to) home.stays.push(stay);
+      else if (stay.slot === 0 && stay.to > (home.last?.to ?? 0)) home.last = stay;
+    }
+    const sample = state.history.findLast((line) => line.day <= this.day);
+    const found: Inside[] = [];
+    for (const { row, away, stays, last } of homes.values()) {
+      const lit = (stay: Stay): boolean => lights[row * MAX_WINDOW_SLOTS + stay.slot]! > 0;
+      const resident = stays.find((stay) => stay.slot === 0);
+      const owner = state.people[(resident ?? last)?.person ?? -1];
+      if (!owner) continue;
       const home = plan.placements[row]!;
-      const stand = objectModel(home.kind, home.variant).windows[stay.slot]?.stand;
-      if (light <= 0 || !stand) continue;
-      const person = state.people[stay.person]!;
-      const ageYears = (this.day - person.bornDay) / DAYS_PER_YEAR;
-      if (ageYears < 2) continue;
-      const figure = figureOf({ key: person.id, female: person.female, ageYears });
-      const s = Math.sin(home.heading);
-      const c = Math.cos(home.heading);
-      const [x, y, z] = stand.at;
+      const light = lights[row * MAX_WINDOW_SLOTS]!;
+      const life = lifeAtHome(sample, resident !== undefined);
+      const awake = stays.filter(lit).map((stay) => stay.person);
+      const family = stays.filter(({ person }) =>
+        [owner.partner, ...owner.children, ...(owner.parents ?? [])].includes(person),
+      ).length;
+      const room = roomFor(owner, family, home.variant, life);
+      const { x, y, z, heading, structure } = home;
+      const place = { x, y, z, heading, structure };
       found.push({
-        id: person.id,
+        key: `room ${row}`,
         light,
-        placement: {
-          kind: 'person',
-          variant: figure.variant,
-          structure: null,
-          x: home.x + c * x + s * z,
-          y: home.y + y,
-          z: home.z - s * x + c * z,
-          // Whoever does not water the plant turns halfway toward the window.
-          heading: home.heading + stand.heading * (figure.watering ? 1 : 0.45),
-          scale: figure.scale,
-        },
+        placement: { ...place, kind: 'belongings', variant: room, scale: 1 },
       });
+      found.push({
+        key: `front ${row}`,
+        light,
+        placement: { ...place, kind: 'facade', variant: this.facade(home.variant), scale: 1 },
+      });
+      if (!resident || light <= 0) continue;
+      const company = away < COMPANY_SIGHT ? companyOf(state, owner, awake, this.day) : [];
+      const model = objectModel('belongings', room);
+      const sin = Math.sin(home.heading);
+      const cos = Math.cos(home.heading);
+      for (const [i, id] of [owner.id, ...company].entries()) {
+        const stand = model.stands?.[i];
+        const person = state.people[id]!;
+        const ageYears = (this.day - person.bornDay) / DAYS_PER_YEAR;
+        if (!stand || ageYears < 2) continue;
+        const pose = poseOf(
+          person,
+          { first: i === 0, company: company.length > 0, bench: !model.stands![0]!.seated },
+          life,
+          ageYears,
+        );
+        const figure = figureOf({ key: id, female: person.female, ageYears }, pose, stand.seated);
+        const [dx, dy, dz] = stand.at;
+        found.push({
+          key: `person ${id}`,
+          light,
+          placement: {
+            kind: 'person',
+            variant: figure.variant,
+            structure: null,
+            x: x + cos * dx + sin * dz,
+            y: y + dy,
+            z: z - sin * dx + cos * dz,
+            heading: heading + stand.heading,
+            scale: figure.scale,
+          },
+        });
+      }
     }
     return found;
   }
@@ -277,8 +349,9 @@ export class ColonyView {
       // A lit window shows best in a wall that the star does not reach.
       const shade = star.y > -0.02 ? -(sin * star.x + cos * star.z) : 0;
       const score =
-        (lit ? 6 : 0) +
+        (lit ? 12 : 0) +
         this.storyOf(p) -
+        (this.visited.has(row) ? 20 : 0) -
         blocked * 3 +
         facing * 2 +
         shade * 1.5 -
@@ -329,10 +402,48 @@ export class ColonyView {
     };
   }
 
-  /** Lets the next descent end at whichever window suits this moment best. */
-  retarget(): void {
+  /**
+   * Lets the descent end at whichever window suits this moment best. The eye turns
+   * there within a few seconds, wherever it is. With `another`, it leaves the window it knows.
+   */
+  retarget(another = false): void {
+    if (this.target) {
+      // Whoever has seen every home starts over.
+      if (this.visited.size >= this.litHomes) this.visited.clear();
+      if (another) this.visited.add(this.target.placement);
+    }
+    const before = this.position > 0.02 ? this.path : null;
     this.target = null;
     this.refresh();
+    this.oldPath = before;
+    this.turned = before ? 0 : 1;
+  }
+
+  /** Whether rooms are furnished. Set it before the eye goes down, because it takes a moment. */
+  set furnished(wanted: boolean) {
+    if (wanted === this.closeUp) return;
+    this.closeUp = wanted;
+    this.refresh();
+  }
+
+  /** Lets time pass for the eye. Returns whether it is still turning to another window. */
+  advance(seconds: number): boolean {
+    if (this.turned >= 1) return false;
+    this.turned = Math.min(1, this.turned + seconds / TURN_SECONDS);
+    if (this.turned >= 1) this.oldPath = null;
+    return true;
+  }
+
+  /** The person who lived behind the target window last, once the room is empty. */
+  get lastResident(): number | null {
+    if (!this.target || !this.plan) return null;
+    const house = this.plan.placements[this.target.placement]!.structure;
+    let last: Stay | null = null;
+    for (const stay of this.stays) {
+      if (stay.house !== house || stay.slot !== this.target.slot || stay.to > this.day) continue;
+      if (!last || stay.to > last.to) last = stay;
+    }
+    return last?.person ?? null;
   }
 
   pose(aspect: number): EyePose | null {
@@ -340,7 +451,17 @@ export class ColonyView {
     const { left, right, top, bottom } = this.covered;
     const width = 1 - left - right;
     const height = 1 - top - bottom;
-    const pose = descentPose(this.path, this.position, (aspect * width) / height);
+    const free = (aspect * width) / height;
+    const rise = this.oldPath
+      ? TURN_RISE * this.position * Math.sin(Math.PI * this.turned) ** 2
+      : 0;
+    const pose = descentPose(this.path, this.position - rise, free);
+    if (this.oldPath) {
+      const old = descentPose(this.oldPath, this.position - rise, free);
+      const k = 1 - smoothstep(0, 1, this.turned);
+      pose.position.lerp(old.position, k);
+      pose.target.lerp(old.target, k);
+    }
     // The free part of the canvas keeps its full field of view, and the rest continues it.
     const half = Math.tan((pose.fieldOfView * Math.PI) / 360) / height;
     return {

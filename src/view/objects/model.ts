@@ -36,8 +36,15 @@ export interface WindowSlot {
   height: number;
   /** Position of the lamp behind the window. */
   lamp: readonly [number, number, number];
-  /** Where a person stands in the room, and which way they face. Leave it out for small windows. */
-  stand?: { at: readonly [number, number, number]; heading: number };
+}
+
+/** A place for someone in a room, in the space of the house. */
+export interface Stand {
+  /** On the floor below them, also when they sit. */
+  at: readonly [number, number, number];
+  /** Direction they face, as an angle around y. */
+  heading: number;
+  seated: boolean;
 }
 
 export interface ObjectModel {
@@ -54,6 +61,8 @@ export interface ObjectModel {
   depth: number;
   height: number;
   windows: readonly WindowSlot[];
+  /** For the things in a room: where its people stand or sit, the most visible place first. */
+  stands?: readonly Stand[];
   /** For things that stand inside a lit room, such as a person: the lamp in their own space. */
   lamp?: readonly [number, number, number];
 }

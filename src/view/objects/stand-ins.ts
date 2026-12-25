@@ -16,8 +16,6 @@ const METAL: Rgb = [0.34, 0.35, 0.36];
 const PANEL: Rgb = [0.02, 0.03, 0.052];
 const ACCENT: Rgb = [0.42, 0.1, 0.045];
 const WALL: Rgb = [0.74, 0.6, 0.41];
-const WOOD: Rgb = [0.3, 0.16, 0.075];
-const LEAF: Rgb = [0.075, 0.2, 0.065];
 
 const shell = (color: Rgb = SHELL): Paint => ({ color, gloss: 0.2, soiled: 1.1 });
 const soil: Paint = { color: SHELL, finish: FINISH.soil, gloss: 0 };
@@ -95,59 +93,6 @@ function addPorthole(
     .bar(front, lens, radius, 18);
 }
 
-function addPottedPlant(shape: Shape, x: number, y: number, z: number, slot: number): void {
-  const room = { finish: FINISH.room, slot, gloss: 0.1 } as const;
-  shape.use({ ...room, color: [0.36, 0.105, 0.04] }).lathe(
-    [
-      [0.001, 0],
-      [0.13, 0],
-      [0.175, 0.24],
-      [0.195, 0.24],
-      [0.195, 0.29],
-      [0.16, 0.29],
-      [0.15, 0.25],
-      [0.001, 0.25],
-    ],
-    18,
-    [x, y, z],
-  );
-  const leaves = 11;
-  for (let i = 0; i < leaves; i += 1) {
-    const angle = i * 2.4;
-    const lean = 0.16 + 0.05 * (i % 4);
-    const tall = 0.42 + 0.075 * ((i * 5) % 8);
-    const tip: Point = [
-      x + Math.cos(angle) * lean * 1.3,
-      y + 0.27 + tall,
-      z + Math.sin(angle) * lean,
-    ];
-    shape
-      .use({ ...room, color: [0.1, 0.19, 0.06] })
-      .bar([x + Math.cos(angle) * 0.03, y + 0.24, z + Math.sin(angle) * 0.03], tip, 0.011, 6, 0.007);
-    // A leaf bends over at the end of its stem.
-    const side: Point = [-Math.sin(angle), 0, Math.cos(angle)];
-    const reach = 0.3 + 0.03 * (i % 3);
-    shape.use({ ...room, color: i % 3 === 0 ? [0.12, 0.27, 0.075] : LEAF });
-    let left: Point = tip;
-    let right: Point = tip;
-    const segments = 6;
-    for (let k = 1; k <= segments; k += 1) {
-      const u = k / segments;
-      const wide = Math.sin(Math.PI * Math.pow(u, 0.75)) * 0.085;
-      const out = u * reach;
-      const drop = 0.1 * Math.sin(u * 2.1) - 0.24 * u * u;
-      const cx = tip[0] + Math.cos(angle) * out;
-      const cz = tip[2] + Math.sin(angle) * out;
-      const cy = tip[1] + drop;
-      const l: Point = [cx + side[0] * wide, cy + wide * 0.35, cz + side[2] * wide];
-      const r: Point = [cx - side[0] * wide, cy + wide * 0.35, cz - side[2] * wide];
-      shape.face([left, right, r, l]).face([l, r, right, left]);
-      left = l;
-      right = r;
-    }
-  }
-}
-
 /** Mixes a small number into choices, so that variants differ but stay the same every time. */
 function chooser(variant: number): (count: number) => number {
   let state = (variant * 2654435761 + 97) >>> 0;
@@ -157,7 +102,7 @@ function chooser(variant: number): (count: number) => number {
   };
 }
 
-export const HOUSE_VARIANTS = 3;
+export const HOUSE_VARIANTS = 6;
 
 /**
  * A home for five people: an arched hall with one large window in front and
@@ -172,11 +117,11 @@ export function house(variant: number): ObjectModel {
   const front = length / 2 - 0.75;
   const floor = 0.42;
 
-  shape.use(shell()).vault(width, height, length, 0.34, 26);
+  shape.use(shell()).vault(width, height, length, 0.34, 48);
   // Two ribs give the shell a scale.
   for (const z of [-3.4, 0.4]) {
     shape.use(shell([0.5, 0.48, 0.44])).at(0, 0, z);
-    shape.vault(width + 0.16, height + 0.08, 0.34, 0.2, 26);
+    shape.vault(width + 0.16, height + 0.08, 0.34, 0.2, 48);
   }
   shape.at(0, 0, 0);
   addBanks(shape, width, height, length - 3.3);
@@ -186,7 +131,7 @@ export function house(variant: number): ObjectModel {
   const door = { x: 1.95 * mirror, y: 1.3, w: 1.0, h: 1.95 };
   const windowHole = roundedRectangle(window.x, window.y, window.w, window.h, 0.3, 7);
   const doorHole = roundedRectangle(door.x, door.y, door.w, door.h, 0.42, 7);
-  const inner = archOutline(width - 0.66, height - 0.33);
+  const inner = archOutline(width - 0.66, height - 0.33, 48);
   shape.use(shell([0.4, 0.4, 0.4])).wall(inner, [windowHole, doorHole], front, 0.3);
   shape.use(shell([0.4, 0.4, 0.4])).wall(inner, [], -front, 0.3);
 
@@ -203,7 +148,8 @@ export function house(variant: number): ObjectModel {
   shape.box([window.x + 0.78 * mirror * -1, window.y - window.h / 2, front - 0.17], [0.055, window.h, 0.08], 0.015);
 
   // The door sits back in its opening.
-  shape.use({ color: ACCENT, gloss: 0.3, soiled: 0.5 });
+  const paint = [ACCENT, [0.05, 0.2, 0.22], [0.42, 0.25, 0.05]][Math.floor(variant / 2) % 3] as Rgb;
+  shape.use({ color: paint, gloss: 0.3, soiled: 0.5 });
   shape.plate(doorHole, front - 0.17);
   shape
     .use({ color: TRIM, gloss: 0.4 })
@@ -212,7 +158,7 @@ export function house(variant: number): ObjectModel {
   addPorthole(shape, [door.x, 1.78, front - 0.2], [0, 0, 1], 0.15, 1);
   shape.use({ color: METAL, soiled: 0.5 }).box([door.x, 0, front + 0.62], [1.4, 0.22, 1.15], 0.05);
 
-  // The room behind the window.
+  // The room behind the window. `belongings.ts` furnishes it for whoever lives there.
   const depth = 3.1;
   const left = window.x - 1.75;
   const right = window.x + 1.75;
@@ -244,20 +190,6 @@ export function house(variant: number): ObjectModel {
   shape.use(room(wallColor));
   shape.face([[left, floor, near], [left, 1.21, near], [right, 1.21, near], [right, floor, near]]);
 
-  // A shelf with books, a clock, and a low bench under the window.
-  const shelfX = window.x + (pick(2) === 0 ? -0.55 : 0.1);
-  shape.use(room(WOOD)).box([shelfX, 2.05, far + 0.16], [1.75, 0.045, 0.3], 0.01);
-  for (let i = 0; i < 9; i += 1) {
-    const tones: Rgb[] = [[0.3, 0.09, 0.05], [0.1, 0.16, 0.2], [0.42, 0.3, 0.12], [0.5, 0.46, 0.38]];
-    const tall = 0.2 + 0.035 * pick(4);
-    shape.use(room(tones[pick(4)]!));
-    shape.box([shelfX + 0.05 + i * 0.075, 2.095, far + 0.15], [0.055, tall, 0.2], 0.006);
-  }
-  shape.use(room([0.7, 0.68, 0.62])).ball([shelfX - 0.55, 2.24, far + 0.17], [0.15, 0.15, 0.07], 18);
-  shape.use(room([0.04, 0.045, 0.05])).ball([shelfX - 0.55, 2.24, far + 0.235], [0.1, 0.09, 0.02], 16);
-  const benchY = 0.98;
-  shape.use(room(WOOD)).box([window.x, benchY, near - 0.42], [3.3, 0.06, 0.62], 0.02);
-  addPottedPlant(shape, window.x - 0.62 * mirror, benchY + 0.06, near - 0.42, 0);
   // The lamp hangs where it throws the figure's shadow onto the ground outside.
   const lamp: Point = [window.x + 0.25 * mirror, 2.5, near - 1.95];
   shape
@@ -272,8 +204,6 @@ export function house(variant: number): ObjectModel {
       width: window.w,
       height: window.h,
       lamp,
-      // Beside the bench, turned toward the plant.
-      stand: { at: [window.x + 0.42 * mirror, floor, near - 0.98], heading: Math.atan2(-mirror, 0.5) },
     },
     { center: [door.x, 1.78, front - 0.1], heading: 0, width: 0.3, height: 0.3, lamp: [door.x, 1.9, front - 1] },
   ];

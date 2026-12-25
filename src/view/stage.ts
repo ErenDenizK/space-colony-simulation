@@ -169,6 +169,8 @@ const CASTS_SHADE = {
     kind !== 'platform' &&
     kind !== 'mast' &&
     kind !== 'person' &&
+    kind !== 'belongings' &&
+    kind !== 'facade' &&
     kind !== 'boulder',
 };
 
@@ -1041,9 +1043,11 @@ export class Stage {
       if (w.height > 12 || w.height < 0) continue;
       // The real lamp behind the target window lights the ground there.
       if (this.target && w.row === this.target.placement && w.slot === this.target.slot) continue;
-      const far = 9 + w.height * 3.2;
+      // A whole greenhouse glows, not only its windows.
+      const wide = this.placements[w.row]!.kind === 'greenhouse' ? 4 : 1;
+      const far = 13 + w.height * 4.5 + wide * 2;
       spots.push(w.center.x, w.center.z, w.heading, far);
-      const strength = w.level * Math.min(w.area, 5) * 1.5;
+      const strength = w.level * Math.min(w.area, 5) * 1.5 * wide;
       lights.push(
         w.color[0] * strength,
         w.color[1] * strength,
@@ -1253,7 +1257,7 @@ export class Stage {
     // Lamps and the night sky are drawn relative to the adapted eye.
     const dark = 260 / exposure;
     (this.shared.uNight!.value as Vector3).copy(
-      vector(NIGHT_BLUE, 0.00125 * Math.pow(dark, 0.75) * lerp(1, 0.75, height)),
+      vector(NIGHT_BLUE, (star ? 0.001 : 0.0008) * Math.pow(dark, 0.75) * lerp(1, 0.75, height)),
     );
     (this.shared.uWindowLight!.value as Vector3).copy(
       vector(WARM, 0.0105 * Math.pow(dark, 0.82) * lerp(1, 1.5, height)),

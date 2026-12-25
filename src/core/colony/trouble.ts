@@ -139,6 +139,7 @@ export function updateShortage(context: ColonyContext, report: ShortageReport): 
       weight: report.depth > 0.35 ? 2 : again ? 0 : 1,
       text: report.begins,
       causes: causes.length > 0 ? causes : [{ fact: report.otherwise }],
+      shortage: report.kind,
     });
     state.shortages[report.kind] = {
       startedDay: state.clock.day,
@@ -156,6 +157,7 @@ export function updateShortage(context: ColonyContext, report: ShortageReport): 
     weight: (state.log[current.event]?.weight ?? 0) > 0 ? 1 : 0,
     text: report.ends,
     causes: shortageCause(state, report.kind),
+    shortage: report.kind,
   });
   delete state.shortages[report.kind];
 }

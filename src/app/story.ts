@@ -2,6 +2,7 @@
 
 import type { CauseStep, Report } from '../core/colony/report.ts';
 import type { ColonyEvent, ColonyState, DeathCause } from '../core/colony/types.ts';
+import { countOf } from '../core/colony/colony.ts';
 import { make } from './dom.ts';
 import {
   addEvent,
@@ -37,9 +38,13 @@ export function summarize(report: Report): string[] {
   const sentences: string[] = [];
   const last = report.lastLosses.map(({ cause, count }) => [cause, count] as const);
   const lost = last.reduce((sum, [, count]) => sum + count, 0);
-  if (lost > 0) sentences.push(`In its last three years, ${lost} people died: ${byCause(last)}.`);
+  const alive = report.outcome === 'alive';
+  if (lost > 0) {
+    const when = alive ? 'In the past three years' : 'In its last three years';
+    sentences.push(`${when}, ${countOf(lost, 'person', 'people')} died: ${byCause(last)}.`);
+  }
   sentences.push(
-    `At most ${report.peakPopulation} people lived there, in year ${Math.round(report.peakYear)}. ${report.arrived} came by ship and ${report.bornHere} were born there${
+    `At most ${report.peakPopulation} people lived ${alive ? 'here' : 'there'}, in year ${Math.round(report.peakYear)}. ${report.arrived} came by ship and ${report.bornHere} were born ${alive ? 'here' : 'there'}${
       report.left > 0 ? `, and ${report.left} went home` : ''
     }.`,
   );
@@ -90,10 +95,26 @@ export class Story {
       'div',
       {},
       make('h2', { text: report.headline }),
-      report.root && make('p', { text: report.root }),
+      report.root && make('p', { text: `${report.root} ${report.weakness}`.trim() }),
       ...summarize(report).map((text) => make('p', { text })),
       chain.length > 1 && make('h3', { text: 'Why it ended, back to the beginning' }),
       chain.length > 1 && make('ol', { class: 'chain' }, ...this.steps(chain)),
+      report.outcome === 'alive' &&
+        report.crises.length > 0 &&
+        make('h3', { text: report.crises.length > 1 ? 'Its worst times' : 'Its worst time' }),
+      report.outcome === 'alive' &&
+        make(
+          'ol',
+          { class: 'chain' },
+          ...report.crises.map((crisis) =>
+            make(
+              'li',
+              {},
+              this.link(crisis.day, crisis.text),
+              crisis.root && make('p', { text: `It began with this: ${crisis.root}` }),
+            ),
+          ),
+        ),
       report.dangers.length > 0 && make('h3', { text: 'What could end it' }),
       ...report.dangers.map((text) => make('p', { text })),
     );
@@ -198,7 +219,9 @@ export class Story {
       const label = this.nodes.get(entry)?.querySelector('.when');
       if (!label) continue;
       const crowded = perYear.get(entry.year)! >= CROWDED;
-      const month = `onth ${monthOf(entry.events.at(-1)!.day)}`;
+      const first = monthOf(entry.events[0]!.day);
+      const last = monthOf(entry.events.at(-1)!.day);
+      const month = first === last ? `onth ${first}` : `onths ${first} to ${last}`;
       label.textContent =
         entry.year !== above
           ? `Year ${entry.year}${crowded ? `, m${month}` : ''}`

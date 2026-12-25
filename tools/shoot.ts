@@ -42,6 +42,8 @@ for (const job of Array.isArray(jobs) ? jobs : [jobs]) {
     // Reading a picture back always stalls; that says nothing about the scene.
     if (text.includes('GPU stall') || seen.has(text) || seen.size > 6) return;
     seen.add(text);
+    // A broken shader leaves things out without stopping, so the tool has to say so.
+    if (message.type() === 'error') process.exitCode = 1;
     if (message.type() === 'error' || message.type() === 'warning')
       console.log(`[${message.type()}]`, text.slice(0, 3000));
   });

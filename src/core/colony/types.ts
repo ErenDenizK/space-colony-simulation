@@ -206,6 +206,8 @@ export interface ColonyEvent {
   causes: EventCause[];
   people: number[];
   structures: number[];
+  /** What runs short, for the beginning and the end of a shortage. */
+  shortage?: ShortageKind;
 }
 
 export type ShortageKind =

@@ -137,6 +137,11 @@ export class Timeline {
     this.move(0);
   }
 
+  /** The shown day and its people, in words. */
+  get words(): string {
+    return `${this.year.textContent}, ${this.people.textContent}`;
+  }
+
   move(day: number): void {
     const { state } = this;
     if (!state) return;
@@ -147,10 +152,7 @@ export class Timeline {
     this.seenBox.setAttribute('width', String((this.seen / this.lastDay) * WIDTH));
     this.slider.value = String(Math.round(share * 1000));
     this.nameDay();
-    this.slider.setAttribute(
-      'aria-valuetext',
-      `${this.year.textContent}, ${this.people.textContent}`,
-    );
+    this.slider.setAttribute('aria-valuetext', this.words);
   }
 
   /** The turn that a place on the line points at, if the visitor has already lived it. */

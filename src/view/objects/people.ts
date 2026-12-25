@@ -10,7 +10,9 @@ import { FINISH, type ObjectModel } from './model.ts';
 import { Shape, type Paint, type Point } from './shape.ts';
 
 const HAIR_STYLES = ['bun', 'short', 'long'] as const;
-const POSES = ['watering', 'cup', 'book'] as const;
+/** The last one is for hard times: arms wrapped around a coat. */
+const POSES = ['watering', 'cup', 'book', 'working', 'talking', 'cold'] as const;
+export type Pose = (typeof POSES)[number];
 
 const SKINS: readonly Rgb[] = [
   [0.44, 0.25, 0.16],
@@ -29,6 +31,13 @@ const TOPS: readonly Rgb[] = [
   [0.08, 0.17, 0.24],
   [0.42, 0.085, 0.035],
   [0.12, 0.2, 0.13],
+  [0.5, 0.46, 0.38],
+  [0.2, 0.09, 0.14],
+];
+const COATS: readonly Rgb[] = [
+  [0.11, 0.12, 0.1],
+  [0.2, 0.12, 0.06],
+  [0.07, 0.09, 0.13],
 ];
 
 /** What can be told about a person from across the street. */
@@ -39,35 +48,60 @@ export interface Appearance {
   ageYears: number;
 }
 
-export const PERSON_VARIANTS = POSES.length * HAIR_STYLES.length * TOPS.length * 2;
+const SIZES = [
+  POSES.length,
+  HAIR_STYLES.length,
+  TOPS.length,
+  SKINS.length,
+  HAIRS.length + 1,
+  2,
+] as const;
+export const PERSON_VARIANTS = SIZES.reduce((product, size) => product * size, 1);
 
 /** The version of the figure that fits a person, and how tall they stand. */
-export function figureOf(person: Appearance): { variant: number; scale: number; watering: boolean } {
-  const child = person.ageYears < 13;
-  const pose = child ? 1 + (person.key % 2) : person.key % POSES.length;
-  const hair = person.female ? (person.key % 3 === 1 ? 2 : 0) : 1;
-  const palette = (person.key * 7 + (person.key >> 2)) % TOPS.length;
-  const gray = person.ageYears > 57 ? 1 : 0;
-  const grown = Math.min(1, Math.max(0, (person.ageYears - 1) / 15));
+export function figureOf(
+  person: Appearance,
+  pose: Pose,
+  seated: boolean,
+): { variant: number; scale: number } {
+  const { key, female, ageYears } = person;
+  const style = female ? (key % 3 === 1 ? 2 : key % 7 === 3 ? 1 : 0) : 1;
+  const hair = ageYears > 57 ? HAIRS.length : (key * 5 + (key >> 3)) % HAIRS.length;
+  const choices = [
+    POSES.indexOf(pose),
+    style,
+    (key * 7 + (key >> 2)) % TOPS.length,
+    (key * 3 + (key >> 4)) % SKINS.length,
+    hair,
+    seated ? 1 : 0,
+  ];
+  let variant = 0;
+  for (let i = SIZES.length - 1; i >= 0; i -= 1) variant = variant * SIZES[i]! + choices[i]!;
+  const grown = Math.min(1, Math.max(0, (ageYears - 1) / 15));
   const height = 0.5 + 0.5 * Math.pow(grown, 0.8);
-  return {
-    variant: pose + POSES.length * (hair + HAIR_STYLES.length * (palette + TOPS.length * gray)),
-    scale: height * (person.female ? 0.97 : 1.03),
-    watering: pose === 0,
-  };
+  return { variant, scale: height * (female ? 0.97 : 1.03) };
 }
 
+/** How far someone of full height sinks when they sit down, in meters. */
+const SEAT_DROP = 0.4;
+
 export function person(variant: number): ObjectModel {
-  const pose = POSES[variant % POSES.length]!;
-  let rest = Math.floor(variant / POSES.length);
-  const hair = HAIR_STYLES[rest % HAIR_STYLES.length]!;
-  rest = Math.floor(rest / HAIR_STYLES.length);
-  const palette = rest % TOPS.length;
-  const gray = Math.floor(rest / TOPS.length) > 0;
+  let rest = variant;
+  const [poseAt, hairAt, topAt, skinAt, hairColor, seat] = SIZES.map((size) => {
+    const choice = rest % size;
+    rest = Math.floor(rest / size);
+    return choice;
+  }) as [number, number, number, number, number, number];
+  const pose = POSES[poseAt]!;
+  const hair = HAIR_STYLES[hairAt]!;
+  const skin = SKINS[skinAt]!;
+  const coat = pose === 'cold';
+  const top = coat ? COATS[topAt % COATS.length]! : TOPS[topAt]!;
+  const drop = seat === 1 ? SEAT_DROP : 0;
   const shape = new Shape();
   const base = { finish: FINISH.room, slot: 0, gloss: 0.05 } as const;
   // Limbs are written for a figure that faces +x and turned to +z here.
-  const place = ([x, y, z]: Point): Point => [-z, y, x];
+  const place = ([x, y, z]: Point): Point => [-z, y - drop, x];
   const bar = (a: Point, b: Point, r: number, end = r): void => {
     shape.bar(place(a), place(b), r, 10, end);
   };
@@ -78,17 +112,34 @@ export function person(variant: number): ObjectModel {
     shape.use({ ...base, color, ...more });
   };
 
-  use([0.055, 0.065, 0.1]);
-  bar([0.02, 0.08, 0.09], [0, 0.86, 0.1], 0.062, 0.088);
-  bar([-0.02, 0.08, -0.09], [0, 0.86, -0.1], 0.062, 0.088);
-  use([0.05, 0.045, 0.04]);
-  bar([-0.06, 0.045, 0.09], [0.16, 0.045, 0.09], 0.048, 0.04);
-  bar([-0.09, 0.045, -0.09], [0.13, 0.045, -0.09], 0.048, 0.04);
-  use(TOPS[palette]!);
-  ball([0, 0.93, 0], [0.145, 0.16, 0.19], 14);
-  ball([0.01, 1.16, 0], [0.13, 0.27, 0.195], 16);
-  ball([0, 1.33, 0], [0.105, 0.12, 0.2], 14);
-  const arms: Record<(typeof POSES)[number], readonly [Point, Point][]> = {
+  if (seat === 1) {
+    use([0.055, 0.065, 0.1]);
+    for (const side of [0.1, -0.1]) {
+      bar([0, 0.88, side], [0.42, 0.88, side], 0.085, 0.066);
+      bar([0.42, 0.88, side], [0.4, 0.46, side], 0.06, 0.05);
+      use([0.05, 0.045, 0.04]);
+      bar([0.36, 0.44, side], [0.56, 0.44, side], 0.045, 0.038);
+      use([0.055, 0.065, 0.1]);
+    }
+  } else {
+    use([0.055, 0.065, 0.1]);
+    bar([0.02, 0.08, 0.09], [0, 0.86, 0.1], 0.062, 0.088);
+    bar([-0.02, 0.08, -0.09], [0, 0.86, -0.1], 0.062, 0.088);
+    use([0.05, 0.045, 0.04]);
+    bar([-0.06, 0.045, 0.09], [0.16, 0.045, 0.09], 0.048, 0.04);
+    bar([-0.09, 0.045, -0.09], [0.13, 0.045, -0.09], 0.048, 0.04);
+  }
+  const thick = coat ? 1.2 : 1;
+  use(top);
+  ball([0, 0.93, 0], [0.145 * thick, coat ? 0.26 : 0.16, 0.19 * thick], 14);
+  ball([0.01, 1.16, 0], [0.13 * thick, 0.27, 0.195 * thick], 16);
+  ball([0, 1.33, 0], [0.105 * thick, 0.12, 0.2 * thick], 14);
+  // A scarf up to the chin.
+  if (coat) {
+    use(TOPS[topAt]!);
+    ball([0.01, 1.45, 0], [0.1, 0.06, 0.1], 12);
+  }
+  const arms: Record<Pose, readonly [Point, Point][]> = {
     watering: [
       [[0.2, 1.1, 0.2], [0.44, 1.14, 0.1]],
       [[0.16, 1.12, -0.2], [0.36, 1.24, -0.12]],
@@ -101,20 +152,32 @@ export function person(variant: number): ObjectModel {
       [[0.1, 1.07, 0.24], [0.31, 1.17, 0.1]],
       [[0.1, 1.07, -0.24], [0.31, 1.17, -0.1]],
     ],
+    working: [
+      [[0.12, 1.08, 0.23], [0.4, 1.04, 0.13]],
+      [[0.14, 1.09, -0.23], [0.42, 1.1, -0.1]],
+    ],
+    talking: [
+      [[0.08, 1.08, 0.25], [0.34, 1.21, 0.24]],
+      [[-0.02, 1.07, -0.24], [0.16, 0.95, -0.12]],
+    ],
+    cold: [
+      [[0.12, 1.1, 0.26], [0.19, 1.16, -0.09]],
+      [[0.13, 1.06, -0.26], [0.2, 1.08, 0.1]],
+    ],
   };
   arms[pose].forEach(([elbow, hand], i) => {
     const side = i === 0 ? 1 : -1;
-    use(TOPS[palette]!);
-    bar([0, 1.34, 0.18 * side], elbow, 0.055, 0.045);
-    bar(elbow, hand, 0.043, 0.034);
-    use(SKINS[palette]!);
+    use(top);
+    bar([0, 1.34, 0.18 * side], elbow, 0.055 * thick, 0.045 * thick);
+    bar(elbow, hand, 0.043 * thick, 0.034 * thick);
+    use(skin);
     ball(hand, [0.04, 0.04, 0.04], 10);
   });
-  use(SKINS[palette]!);
+  use(skin);
   bar([0.005, 1.4, 0], [0.02, 1.5, 0], 0.048, 0.045);
   ball([0.025, 1.59, 0], [0.092, 0.115, 0.082], 16);
   ball([0.115, 1.575, 0], [0.018, 0.02, 0.014], 8);
-  use(gray ? [0.36, 0.36, 0.37] : HAIRS[palette]!);
+  use(HAIRS[hairColor] ?? [0.36, 0.36, 0.37]);
   ball([-0.012, 1.625, 0], [0.1, 0.1, 0.092], 16);
   if (hair === 'bun') ball([-0.075, 1.72, 0], [0.05, 0.048, 0.05], 12);
   if (hair === 'long') ball([-0.055, 1.5, 0], [0.065, 0.17, 0.09], 14);
@@ -137,9 +200,9 @@ export function person(variant: number): ObjectModel {
   } else if (pose === 'cup') {
     use([0.6, 0.56, 0.48], { gloss: 0.4 });
     bar([0.3, 1.25, 0.08], [0.3, 1.34, 0.08], 0.037, 0.042);
-  } else {
+  } else if (pose === 'book') {
     use([0.36, 0.1, 0.06]);
-    shape.at(0, 1.18, 0.37, 0).box([0, 0, 0], [0.3, 0.02, 0.2], 0.005);
+    shape.at(0, 1.18 - drop, 0.37, 0).box([0, 0, 0], [0.3, 0.02, 0.2], 0.005);
     use([0.7, 0.67, 0.58]);
     shape.box([0, 0.022, 0], [0.27, 0.02, 0.18], 0.005);
     shape.at(0, 0, 0);
@@ -150,6 +213,6 @@ export function person(variant: number): ObjectModel {
     depth: 0.4,
     height: 1.75,
     windows: [],
-    lamp: [0.1, 2.1, -0.95],
+    lamp: [0.1, 2.1 - drop, -0.95],
   };
 }

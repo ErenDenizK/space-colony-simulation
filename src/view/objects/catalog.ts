@@ -1,12 +1,14 @@
 /** Which object stands for what. Swap an entry to replace a stand-in; nothing else changes. */
 
 import type { StructureKind } from '../../core/colony/types.ts';
+import { ROOM_VARIANTS, belongings } from './belongings.ts';
+import { FACADE_VARIANTS, facade } from './facade.ts';
 import type { ObjectModel } from './model.ts';
 import { PERSON_VARIANTS, person } from './people.ts';
 import * as standIns from './stand-ins.ts';
 
 /** Things that belong to a settlement without being simulated structures. */
-export type SceneryKind = 'platform' | 'mast' | 'landing-ship' | 'person' | 'boulder';
+export type SceneryKind = 'platform' | 'mast' | 'landing-ship' | 'person' | 'belongings' | 'facade' | 'boulder';
 export type ObjectKind = StructureKind | SceneryKind;
 
 export interface CatalogEntry {
@@ -34,6 +36,8 @@ export const CATALOG: Record<ObjectKind, CatalogEntry> = {
   platform: { variants: 1, create: standIns.platform },
   mast: { variants: 1, create: standIns.mast },
   'landing-ship': { variants: 1, create: standIns.landingShip },
+  belongings: { variants: ROOM_VARIANTS, create: belongings },
+  facade: { variants: FACADE_VARIANTS, create: facade },
   person: { variants: PERSON_VARIANTS, create: person },
   boulder: { variants: standIns.BOULDER_VARIANTS, create: standIns.boulder },
 };

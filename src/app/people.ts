@@ -1,11 +1,20 @@
 /** Tells who lives behind a window, as far as the visitor has come in time. */
 
+import { HOW_THEY_DIE } from '../core/colony/report.ts';
 import { DAYS_PER_YEAR, type ColonyState, type Person } from '../core/colony/types.ts';
 
 export interface Portrait {
   name: string;
   lines: string[];
 }
+
+const HOW_ONE_DIES = {
+  ...HOW_THEY_DIE,
+  accident: 'in an accident at work',
+  suffocation: 'when the air ran out',
+  decompression: 'behind a wall that lost its air',
+  'the fall of the platform': 'when the platform fell',
+};
 
 function year(day: number): number {
   return Math.floor(day / DAYS_PER_YEAR);
@@ -17,6 +26,31 @@ function names(state: ColonyState, ids: readonly number[]): string {
     .filter((n) => n !== undefined);
   if (found.length < 2) return found.join('');
   return `${found.slice(0, -1).join(', ')} and ${found.at(-1)}`;
+}
+
+/** What became of the person whose room is empty now. */
+export function farewell(state: ColonyState, id: number, day: number): Portrait {
+  const person = state.people[id] as Person;
+  const { end } = person;
+  const lines: string[] = [];
+  if (!end || end.day > day) {
+    const moved = person.homes.findLast((home) => home.day <= day);
+    lines.push(
+      `Lived here until year ${year(moved?.day ?? day)}, and then moved to another house.`,
+    );
+  } else if (end.kind === 'left') {
+    lines.push(`Lived here until year ${year(end.day)}, and went home by ship.`);
+  } else {
+    const age = Math.floor((end.day - person.bornDay) / DAYS_PER_YEAR);
+    lines.push(
+      `Lived here and died ${HOW_ONE_DIES[end.cause!]} in year ${year(end.day)}, aged ${age}.`,
+    );
+  }
+  const survivors = state.people.some(
+    (other) => other.arrivedDay <= day && (!other.end || other.end.day > day),
+  );
+  if (survivors) lines.push('Nobody has moved in since.');
+  return { name: person.name, lines };
 }
 
 /** The life of one person up to a given day, without telling the future. */

@@ -50,13 +50,21 @@ interface WindowSlot {
   width: number;
   height: number;
   lamp: [x, y, z];     // the lamp in the room
-  stand?: { at: [x, y, z]; heading: number }; // where a person stands
 }
 ```
 
-- Slot 0 of a house is the window that a descent may end at. The eye stops 8 m in front of it, so build a real room behind it: floor, walls, ceiling, and a few things, with `room` as the finish and faces turned inward.
+- Slot 0 of a house is the window that a descent may end at. The eye stops 8 m in front of it, so build a real room behind it: floor, walls, and ceiling, with `room` as the finish and faces turned inward. Leave it unfurnished; see below.
 - Leave the glass out. The opening is open, and the room is drawn slightly farther away than it is, so that its walls never shine through the front.
-- `stand` puts the person who lives there into the room while they are awake.
+
+### Rooms
+
+The room of a house belongs to whoever lives there, so its things are an object of their own, `belongings`, in the same space as the house. The picture picks the version (`src/view/household.ts`):
+
+- **Work.** Tools, seedlings, bottles, plans, a pick, or a board. Children have drawings and blocks.
+- **Layout.** A bench below the window, a table for a family, or a corner to rest in.
+- **Fortune.** The shelf and the plant follow the food and the power of the colony.
+
+`stands` lists where its people stand or sit, the most visible place first. The resident takes the first, and family who are awake take the others. `facade` is what people put up in front because of the world outside: suits, shutters, slats, a porch, or a hood and a line.
 
 A person is an object too. Its `lamp` tells where the room's lamp is in its own space.
 

@@ -310,8 +310,13 @@ export class Terrain {
   private plateHeight(x: number, y: number, z: number, spacing: number): number {
     const R = this.look.radius;
     // Tides pull cracks into long arcs. A slow bend keeps them from looking drawn with a ruler.
-    const bendX = this.broad.sample(x / 9000, y / 9000 + 21, z / 9000) * 1500;
-    const bendZ = this.fine.sample(x / 9000 + 8, y / 9000, z / 9000) * 1500;
+    const far = R * 0.09;
+    const bendX =
+      this.broad.sample(x / 9000, y / 9000 + 21, z / 9000) * 1500 +
+      this.broad.sample(x / far + 3, y / far, z / far) * R * 0.035;
+    const bendZ =
+      this.fine.sample(x / 9000 + 8, y / 9000, z / 9000) * 1500 +
+      this.broad.sample(x / far, y / far + 5, z / far) * R * 0.035;
     const fray = this.fine.sample(x / 700, y / 700, z / 700) * 26;
     let height = 0;
     for (const { axis, offset, wide, rise, middle, reach } of this.seams) {
@@ -326,7 +331,7 @@ export class Terrain {
       const ridge = Math.exp(-(((Math.abs(side) - drawn * 0.9) / (drawn * 0.45)) ** 2));
       const groove = Math.exp(-((side / (drawn * 0.4)) ** 2));
       height += (ridge - groove * 0.5) * rise * thin * keep;
-      const stain = Math.exp(-((side / (drawn * 1.05)) ** 2)) * Math.sqrt(thin) * keep;
+      const stain = Math.exp(-((side / (drawn * 1.05)) ** 2)) * thin ** 0.8 * keep;
       this.seam = Math.max(this.seam, stain);
     }
     return height;

@@ -20,8 +20,9 @@ import type { WorldData } from '../view/world.ts';
 import { colonyControls, planetControls } from './controls.ts';
 import { make, spoken } from './dom.ts';
 import { Jobs } from './jobs.ts';
-import { portrait } from './people.ts';
+import { farewell, portrait } from './people.ts';
 import { Story } from './story.ts';
+import { colonyToday } from './today.ts';
 import { Timeline, lastDayOf, paceAt } from './timeline.ts';
 
 const YEARS = 100;
@@ -33,6 +34,8 @@ const DESCENT_SECONDS = 19;
 const ARRIVAL_SINE = 0.45;
 /** Height of the star once people live there: dusk, so that their windows can be seen. */
 const SETTLED_SINE = -0.1;
+/** Where the eye waits while the years pass: near enough to see the settlement grow. */
+const HOVER = 0.46;
 /** Seconds in which the first evening falls. */
 const EVENING_SECONDS = 4;
 
@@ -66,7 +69,9 @@ let playing = false;
 let running = false;
 let worldReady = false;
 /** Where the eye is going: 1 is the window, 0 is orbit, null stays put. */
-let heading: 0 | 1 | null = null;
+let heading: number | null = null;
+/** Speed of the eye along the way, in ways per second. */
+let drift = 0;
 /** The first evening after the landing, while it falls. */
 let evening: { from: number; to: number; start: number } | null = null;
 let dirty = true;
@@ -80,6 +85,20 @@ const planetName = make('h1');
 const planetSummary = make('p');
 const residentName = make('h1');
 const residentLife = make('p');
+const nextWindow = make('button', {
+  class: 'quiet',
+  text: 'Another window',
+  attributes: { type: 'button' },
+  on: {
+    click: () => {
+      view.retarget(true);
+      playing = false;
+      heading = 1;
+      showResident();
+      showActions();
+    },
+  },
+});
 const heads = [
   make('div', { class: 'head' }, planetName, planetSummary),
   make('div', { class: 'head' }, residentName, residentLife),
@@ -188,6 +207,17 @@ const againButton = make('button', {
     },
   },
 });
+const spaceButton = make('button', {
+  class: 'quiet',
+  text: 'Back to space',
+  attributes: { type: 'button' },
+  on: {
+    click: () => {
+      heading = 0;
+      showActions();
+    },
+  },
+});
 const foldButton = make('button', {
   class: 'fold',
   attributes: { type: 'button', 'aria-label': 'Fold the sheet away', 'aria-expanded': 'true' },
@@ -200,10 +230,30 @@ const footer = make(
   {},
   history,
   hourRow,
-  make('div', { class: 'actions' }, mainButton, againButton),
+  make('div', { class: 'actions' }, mainButton),
+  make('div', { class: 'others' }, spaceButton, nextWindow, againButton),
 );
 const body = make('div', { class: 'pages' }, pages.planet, pages.colony, pages.story);
 sheet.append(switcher, make('div', { class: 'heads' }, ...heads), tabRow, body, footer, foldButton);
+
+// What stays in reach while the sheet is folded away.
+const smallWords = make('span');
+const smallButton = make('button', { attributes: { type: 'button' }, on: { click: () => act() } });
+const small = make('div', { class: 'small' }, smallButton, smallWords);
+sheet.after(small);
+
+const today = make('dl', { class: 'facts' });
+const begun = make('div');
+pages.colony.append(today, begun);
+
+function showToday(): void {
+  if (!run || !pages.colony.classList.contains('open')) return;
+  today.replaceChildren(
+    ...colonyToday(run.state, day).map(([label, value]) =>
+      make('div', {}, make('dt', { text: label }), make('dd', { text: value })),
+    ),
+  );
+}
 
 function openPage(next: Page): void {
   sheet.dataset['page'] = next;
@@ -212,10 +262,12 @@ function openPage(next: Page): void {
     node.inert = key !== next;
     tabs.get(key)!.setAttribute('aria-current', String(key === next));
   }
+  showToday();
 }
 
 function fold(): void {
   const folded = sheet.classList.toggle('folded');
+  showActions();
   foldButton.setAttribute('aria-expanded', String(!folded));
   foldButton.setAttribute('aria-label', folded ? 'Open the sheet' : 'Fold the sheet away');
   // Keep drawing while the sheet slides, so that the picture moves along.
@@ -265,7 +317,8 @@ function showFacts(): void {
 }
 
 function buildColonyPage(): void {
-  pages.colony.replaceChildren(
+  begun.replaceChildren(
+    make('h3', { text: 'What the first ship brings' }),
     colonyControls(colony, seed, (next, luck) => {
       colony = { ...next, name: luck === seed ? next.name : defaultColony(planet, luck).name };
       seed = luck;
@@ -284,8 +337,13 @@ function showHour(): void {
   hourWords.textContent = `${Math.floor(minutes / 60) % 24}:${String(minutes % 60).padStart(2, '0')}`;
 }
 
+/** Whether the eye is at the window, or on the way there. */
+function isDown(): boolean {
+  return heading === null ? view.position > 0.7 : heading === 1;
+}
+
 function showActions(): void {
-  const down = view.position > 0.5 ? heading !== 0 : heading === 1;
+  const down = isDown();
   const hopeless = !run && checkPlanet(planet.parameters, facts).some(isImpossible);
   mainButton.disabled = running || !worldReady || hopeless;
   mainButton.textContent = running
@@ -298,8 +356,13 @@ function showActions(): void {
         ? 'Back to space'
         : 'Go down to a window';
   sheet.classList.toggle('settled', run !== null);
-  againButton.classList.toggle('open', run !== null);
   againButton.disabled = running;
+  spaceButton.hidden = down || heading === 0 || view.position < 0.02;
+  nextWindow.hidden = !down || view.litHomes < 2;
+  smallButton.textContent = mainButton.textContent;
+  small.classList.toggle('open', run !== null && sheet.classList.contains('folded'));
+  small.inert = !small.classList.contains('open');
+  today.hidden = run === null;
   history.classList.toggle('open', run !== null);
   playButton.textContent = playing ? 'Pause' : 'Play';
   emptyStory.hidden = run !== null;
@@ -328,7 +391,7 @@ function forget(): void {
   view.clearRun();
   playing = false;
   day = 0;
-  if (heading === 1 || view.position > 0) heading = 0;
+  if (heading !== null || view.position > 0) heading = 0;
   showActions();
 }
 
@@ -386,6 +449,7 @@ async function showPlanet(next: Planet, changes = '', words = INVITATION): Promi
   evening = null;
   day = 0;
   heading = null;
+  drift = 0;
   for (const [id, button] of choices) button.setAttribute('aria-current', String(id === next.id));
   another.setAttribute('aria-current', String(!choices.has(next.id)));
   rememberInAddress();
@@ -472,6 +536,7 @@ async function settle(): Promise<void> {
   story.show(result.state, result.report);
   openPage('story');
   playing = !options.has('still');
+  if (playing && view.position < HOVER) heading = HOVER;
   moveTo((Number(options.get('still')) || 0) * DAYS_PER_YEAR);
   showActions();
 }
@@ -481,11 +546,10 @@ function act(): void {
     void settle();
     return;
   }
-  const down = view.position > 0.5 ? heading !== 0 : heading === 1;
-  if (down) heading = 0;
+  if (isDown()) heading = 0;
   else {
     playing = false;
-    if (view.position < 0.05) view.retarget();
+    view.retarget();
     heading = 1;
   }
   showActions();
@@ -507,6 +571,8 @@ function moveTo(target: number): void {
   timeline.move(day);
   story.move(day);
   showResident();
+  showToday();
+  smallWords.textContent = timeline.words;
   if (day >= last) playing = false;
   showActions();
   dirty = true;
@@ -515,8 +581,10 @@ function moveTo(target: number): void {
 function showResident(): void {
   const id = view.resident;
   if (run === null || id === null) {
-    residentName.textContent = 'An empty room';
-    residentLife.textContent = 'Nobody lives here now.';
+    const before =
+      run && view.lastResident !== null ? farewell(run.state, view.lastResident, day) : null;
+    residentName.textContent = before?.name ?? 'An empty room';
+    residentLife.textContent = before?.lines.join(' ') ?? 'Nobody has lived here yet.';
     return;
   }
   const who = portrait(run.state, id, day);
@@ -573,6 +641,7 @@ canvas.addEventListener(
     if (!run) return;
     playing = false;
     heading = null;
+    drift = 0;
     if (view.position <= 0 && event.deltaY > 0) view.retarget();
     const lines = event.deltaMode === 1 ? 30 : 1;
     view.position = clamp(view.position + event.deltaY * lines * 0.00016, 0, 1);
@@ -594,6 +663,7 @@ canvas.addEventListener('pointermove', (event) => {
   if (pull?.id !== event.pointerId || !run) return;
   playing = false;
   heading = null;
+  drift = 0;
   view.position = clamp(view.position + ((pull.y - event.clientY) / innerHeight) * 0.6, 0, 1);
   pull.y = event.clientY;
   dirty = true;
@@ -661,13 +731,25 @@ function frame(now: number): void {
     moving = true;
   }
   if (heading !== null) {
-    const step = seconds / DESCENT_SECONDS;
-    view.position = clamp(view.position + (heading === 1 ? step : -step), 0, 1);
-    if (view.position === heading) heading = null;
+    const way = heading - view.position;
+    // The way itself is slow at both ends. Anywhere else, the eye slows down before it stops.
+    const wanted =
+      heading === HOVER
+        ? Math.min(1, Math.abs(way) * 9 + 0.03) / DESCENT_SECONDS
+        : 1 / DESCENT_SECONDS;
+    drift += (Math.sign(way) * wanted - drift) * Math.min(1, seconds * 3);
+    const next = clamp(view.position + drift * seconds, 0, 1);
+    const there = drift * way > 0 && Math.abs(next - view.position) >= Math.abs(way);
+    view.position = there ? heading : next;
+    if (there) {
+      heading = null;
+      drift = 0;
+    }
     showResident();
     showActions();
     moving = true;
   }
+  if (view.advance(seconds)) moving = true;
   if (view.slide !== slideEnd) {
     const slid = Math.min(1, (now - slideStart) / SLIDE_MILLISECONDS);
     view.slide = slideFrom + (slideEnd - slideFrom) * smoothstep(0, 1, slid);

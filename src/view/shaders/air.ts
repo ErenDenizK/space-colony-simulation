@@ -165,7 +165,8 @@ float lampReach(vec3 p, vec3 n) {
   float sum = 0.0;
   for (int y = -2; y <= 2; y++)
     for (int x = -2; x <= 2; x++)
-      sum += texture(uLampShadow, vec3(q.xy + vec2(x, y) * spread, q.z));
+      // Turned by a fifth, so that no two taps meet a straight edge at once and leave stripes.
+      sum += texture(uLampShadow, vec3(q.xy + mat2(1.0, 0.2, -0.2, 1.0) * vec2(x, y) * spread, q.z));
   float facing = max(dot(n, away) / sqrt(d2), 0.0);
   float fade = 1.0 - smoothstep(900.0, 3600.0, d2);
   return sum / 25.0 * facing * fade / (d2 + 1.0);
@@ -218,8 +219,8 @@ Light lightAt(vec3 p, vec3 n, float open, vec3 ground) {
   vec3 bounce = (direct * max(sine, 0.0) + sky) * ground * (0.5 - 0.5 * upward);
   light.sky = uStarLight * (sky * dome + bounce * 0.8) * open;
   // One side of the night sky is brighter, as with the Milky Way, so that shapes stay readable.
-  float side = 0.5 + 0.5 * dot(n, normalize(vec3(-0.62, 0.35, -0.7)));
-  light.night = uNight * PI * (0.3 + 0.7 * dome) * mix(open, 1.0, 0.1) * (0.45 + 1.1 * side * side);
+  float side = 0.5 + 0.5 * dot(n, normalize(vec3(-0.72, 0.12, -0.7)));
+  light.night = uNight * PI * (0.3 + 0.7 * dome) * mix(open, 1.0, 0.1) * (0.2 + 2.6 * side * side * side);
   light.sky += light.night;
 
   light.colony = vec3(0.0);

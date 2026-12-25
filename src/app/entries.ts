@@ -1,6 +1,7 @@
 /** Turns the colony's log into lines worth reading: what repeats within a year becomes one. */
 
 import { STRUCTURE_TYPES } from '../core/colony/content.ts';
+import { HOW_THEY_DIE } from '../core/colony/report.ts';
 import {
   DAYS_PER_YEAR,
   type ColonyEvent,
@@ -15,22 +16,6 @@ export interface Entry {
   readonly year: number;
   readonly events: ColonyEvent[];
 }
-
-const HOW_THEY_DIE: Record<DeathCause, string> = {
-  'old age': 'of old age',
-  illness: 'after an illness',
-  cancer: 'of cancer',
-  accident: 'in accidents at work',
-  hunger: 'of hunger',
-  thirst: 'of thirst',
-  suffocation: 'when the air runs out',
-  cold: 'of cold',
-  heat: 'of heat',
-  decompression: 'behind walls that lose their air',
-  radiation: 'of radiation sickness',
-  impact: 'under a falling rock',
-  'the fall of the platform': 'when the platform falls',
-};
 
 export function yearOf(day: number): number {
   return Math.floor(day / DAYS_PER_YEAR);
