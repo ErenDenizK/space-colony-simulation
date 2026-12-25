@@ -2,8 +2,10 @@
 
 import manifest from 'virtual:objects';
 import { decodeCorners } from './corners.ts';
-import type { LevelEntry, ObjectEntry } from './manifest.ts';
-import { meshOf, type Level, type ObjectModel } from './model.ts';
+import type { JointsEntry, LevelEntry, ObjectEntry } from './manifest.ts';
+import { meshOf, type Level, type ModelJoints, type ObjectModel } from './model.ts';
+import { MOTIONS } from './motions.ts';
+import { decodeTracks } from './tracks.ts';
 
 /** Reads a file of meshes. Tests read from the disk instead. */
 export type Reader = (file: string) => Promise<ArrayBuffer>;
@@ -42,7 +44,12 @@ async function unpacked(bytes: ArrayBuffer): Promise<Uint8Array> {
   return new Uint8Array(await new Response(stream).arrayBuffer());
 }
 
-async function fetchMesh({ file, start, length }: LevelEntry): Promise<Level['mesh']> {
+/** Reads one part of a file. */
+async function fetchPart({
+  file,
+  start,
+  length,
+}: Pick<LevelEntry, 'file' | 'start' | 'length'>): Promise<Uint8Array> {
   let bytes = files.get(file);
   if (!bytes) {
     bytes = read(file);
@@ -50,42 +57,64 @@ async function fetchMesh({ file, start, length }: LevelEntry): Promise<Level['me
     // Nothing is lost for good when the network fails for a moment.
     bytes.catch(() => files.delete(file));
   }
-  return meshOf(decodeCorners(await unpacked((await bytes).slice(start, start + length))));
+  return unpacked((await bytes).slice(start, start + length));
+}
+
+/** Returns a function that asks for something once, and again later if that fails. */
+function asking<T>(load: () => Promise<T>, take: (found: T) => void): () => void {
+  let asked = false;
+  return () => {
+    if (asked) return;
+    asked = true;
+    waiting += 1;
+    load()
+      .then(take, (reason: unknown) => {
+        console.warn('An object did not load.', reason);
+        // Another try later. Until then, a coarser mesh stands in.
+        setTimeout(() => (asked = false), 4000);
+      })
+      .finally(() => {
+        waiting -= 1;
+        for (const listener of listeners) listener();
+      });
+  };
 }
 
 function levelOf(entry: LevelEntry): Level {
-  let asked = false;
   const level: Level = {
     error: entry.error,
     mesh: null,
-    request: () => {
-      if (asked) return;
-      asked = true;
-      waiting += 1;
-      fetchMesh(entry)
-        .then(
-          (mesh) => {
-            level.mesh = mesh;
-          },
-          (reason: unknown) => {
-            console.warn('An object did not load.', reason);
-            // Another try later. Until then, a coarser mesh stands in.
-            setTimeout(() => (asked = false), 4000);
-          },
-        )
-        .finally(() => {
-          waiting -= 1;
-          for (const listener of listeners) listener();
-        });
-    },
+    request: asking(
+      async () => meshOf(decodeCorners(await fetchPart(entry))),
+      (mesh) => {
+        level.mesh = mesh;
+      },
+    ),
   };
   return level;
+}
+
+function jointsOf(entry: JointsEntry): ModelJoints {
+  const joints: ModelJoints = {
+    count: entry.count,
+    strays: entry.strays,
+    motions: entry.motions,
+    bones: entry.bones ?? null,
+    address: null,
+    request: asking(
+      async () => decodeTracks(await fetchPart(entry)),
+      (tracks) => {
+        joints.address = MOTIONS.add(tracks);
+      },
+    ),
+  };
+  return joints;
 }
 
 export function designedModel(id: string): ObjectModel {
   const entry: ObjectEntry | undefined = manifest[id];
   if (!entry) throw new Error(`No object is called "${id}".`);
-  const { low, high, lamps, windows, stands, outside, levels } = entry;
+  const { low, high, lamps, windows, stands, outside, levels, joints, door } = entry;
   return {
     // The origin is where a thing stands, so its space reaches equally far to both sides.
     width: 2 * Math.max(-low[0], high[0]),
@@ -97,5 +126,7 @@ export function designedModel(id: string): ObjectModel {
     stands,
     outside,
     hosted: false,
+    joints: joints ? jointsOf(joints) : null,
+    door: door ?? null,
   };
 }

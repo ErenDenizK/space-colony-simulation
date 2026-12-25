@@ -2,8 +2,20 @@
 
 import manifest from 'virtual:objects';
 import { describe, expect, it } from 'vitest';
-import { CATALOG } from '../../src/view/objects/catalog.ts';
+import { CATALOG, objectModel, type ObjectKind } from '../../src/view/objects/catalog.ts';
 import { MAX_LAMPS } from '../../src/view/objects/model.ts';
+
+/** Halls that people go into. */
+const HALLS = [
+  'water-plant',
+  'oxygen-plant',
+  'foundry',
+  'workshop',
+  'electronics-works',
+  'staffed-electronics-works',
+  'clinic',
+  'school',
+] as const satisfies readonly ObjectKind[];
 
 describe('every designed object', () => {
   it.each(Object.keys(manifest))('is complete: %s', (id) => {
@@ -20,6 +32,37 @@ describe('every designed object', () => {
     });
     // Whoever sits on a bench may let the feet hang.
     expect(entry.low[1]).toBeLessThanOrEqual(id.startsWith('sitter') ? 0.3 : 0.01);
+  });
+});
+
+describe('what moves', () => {
+  const moving = Object.entries(manifest).filter(([, { joints }]) => joints);
+
+  it.each(moving)('has motions that can be played: %s', (_, { joints, levels }) => {
+    const { count, motions, file, bones } = joints!;
+    expect(count).toBeGreaterThan(0);
+    expect(count).toBeLessThanOrEqual(64);
+    expect(levels.some((level) => level.file === file)).toBe(true);
+    if (bones) expect(new Set(bones).size).toBe(count);
+    let next = 0;
+    for (const { first, moments, seconds } of Object.values(motions)) {
+      expect(first).toBe(next);
+      expect(seconds).toBeGreaterThan(0);
+      next += moments + 1;
+    }
+  });
+
+  it('has the motions that the town asks for', () => {
+    const motionsOf = (kind: ObjectKind): string[] =>
+      Object.keys(objectModel(kind).joints?.motions ?? {});
+    expect(motionsOf('wind-turbine')).toContain('turn');
+    expect(motionsOf('walker')).toEqual(expect.arrayContaining(['walk', 'stand']));
+    expect(objectModel('walker').joints!.motions.walk!.meters).toBeGreaterThan(0.5);
+    for (const kind of HALLS)
+      for (let variant = 0; variant < CATALOG[kind].variants; variant += 1) {
+        const { door, joints } = objectModel(kind, variant);
+        expect(joints!.motions[door!.motion]!.loops).toBe(false);
+      }
   });
 });
 
