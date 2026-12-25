@@ -57,6 +57,15 @@ export function trueDirection(
   );
 }
 
+/** Direction in which a giant stands over the horizon, as an angle around y. Null if none does. */
+export function giantBearing(parameters: PlanetParameters, facts: PlanetFacts): number | null {
+  // Lower than this, hills hide most of it.
+  if (!facts.giant || facts.giant.heightDegrees < 4) return null;
+  const latitude = (parameters.siteAngleDegrees * Math.PI) / 180;
+  const turn = (parameters.siteTurnDegrees * Math.PI) / 180;
+  return Math.atan2(-Math.sin(turn), Math.sin(latitude) * Math.cos(turn));
+}
+
 /** Hour of the evening at which the star stands at a height, given as a sine. */
 export function eveningClock(
   parameters: PlanetParameters,

@@ -16,7 +16,7 @@ import { MAX_LAMPS } from './objects/model.ts';
 import { figureOf, RESIDENTS } from './objects/people.ts';
 import { rotorOf, turned, type Rotor } from './rotors.ts';
 import { footprint, planSettlement, type Placement, type SettlementPlan } from './settlement.ts';
-import { starDirection } from './sky.ts';
+import { giantBearing, starDirection } from './sky.ts';
 import type { Terrain } from './terrain.ts';
 import type { TargetWindow, Town } from './town.ts';
 import { planTraffic, trafficAt, type Walk } from './traffic.ts';
@@ -116,6 +116,7 @@ export class ShownColony {
       planet.id,
       {
         glow: evening && Math.atan2(evening.x, evening.z),
+        giant: giantBearing(planet.parameters, facts),
         scale: this.growth(state.clock.day),
         stones: stonesOf(state).map(({ person, day }) => ({
           day,

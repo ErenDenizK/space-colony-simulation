@@ -153,6 +153,8 @@ export function chooseLookout(
   /** Direction of the evening light as an angle around y, or null without a star. */
   glow: number | null,
   firmAt: (x: number, z: number) => { y: number; firm: boolean },
+  /** Direction in which a giant stands. It belongs into the view, whatever the evening does. */
+  giant: number | null = null,
 ): Lookout | null {
   const homes = town.filter(({ home }) => home);
   if (homes.length === 0) return null;
@@ -189,7 +191,8 @@ export function chooseLookout(
       if (!open) continue;
       // From in front, one sees every window. From the side, one sees how deep the streets are.
       let cost = Math.abs(Math.abs(aside) - 0.5) * 0.7 + Math.max(0, Math.abs(aside) - 1.2) * 2;
-      if (glow !== null) cost += Math.abs(Math.abs(turnBetween(angle + Math.PI, glow)) - 0.45);
+      if (giant !== null) cost += 2 * Math.abs(Math.abs(turnBetween(angle + Math.PI, giant)) - 0.2);
+      else if (glow !== null) cost += Math.abs(Math.abs(turnBetween(angle + Math.PI, glow)) - 0.45);
       cost += distance * 0.0012 + Math.abs(y - middle.y) * 0.02;
       if (cost < least) {
         least = cost;
