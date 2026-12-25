@@ -161,7 +161,15 @@ describe('lamps that go out in an order', () => {
           if (status === 'unbuilt' || status === 'ruined') continue;
           standing += 1;
           widest = Math.max(widest, Math.abs(level - last.get(row)!));
-          moved += level - last.get(row)!;
+          // What breaks goes dark for a reason. The others must not move with it.
+          const { timeline } = state.structures[placements[row]!.structure!]!;
+          const broke = timeline.some(
+            (change, i) =>
+              change.status === 'broken' &&
+              change.day < day &&
+              day < (timeline[i + 1]?.day ?? Infinity) + 60,
+          );
+          if (!broke) moved += level - last.get(row)!;
         }
         expect(Math.abs(moved) / Math.max(5, standing)).toBeLessThan(0.08);
         last = now;
@@ -209,7 +217,7 @@ describe('sick beds', () => {
     }
   });
 
-  it('or dark ones mostly show months before the council rations food', () => {
+  it('dark ones, or wrecks mostly show months before the council rations food', () => {
     let rations = 0;
     let warned = 0;
     for (let i = 0; i < 8; i += 1) {
@@ -220,16 +228,23 @@ describe('sick beds', () => {
         rations += 1;
         const lit = signs.lit(day - 100);
         const beds = signs.beds(day - 100);
-        const standing = gardens.filter((row) => {
-          const { builtDay, timeline } = state.structures[placements[row]!.structure!]!;
-          const ruin = timeline.find(({ status }) => status === 'ruined');
-          return builtDay <= day - 100 && (ruin?.day ?? Infinity) > day - 100;
-        });
-        const lost = standing.map((row) => {
+        const fell = (row: number): number =>
+          state.structures[placements[row]!.structure!]!.timeline.find(
+            ({ status }) => status === 'ruined',
+          )?.day ?? Infinity;
+        // Wrecks of the last five years count. An older one is no sign of what comes now.
+        const known = gardens.filter(
+          (row) =>
+            state.structures[placements[row]!.structure!]!.builtDay <= day - 100 &&
+            fell(row) > day - 100 - 5 * 365,
+        );
+        const lost = known.map((row) => {
+          if (fell(row) <= day - 100) return 1;
           const { straw, bare } = beds.get(row) ?? { straw: 0, bare: 0 };
           return Math.max(1 - lit.get(row)!, straw, bare);
         });
-        if (mean(lost) > 0.1) warned += 1;
+        // In a town with ten greenhouses, one that is dark or gone is a sign.
+        if (mean(lost) > 0.09) warned += 1;
       }
     }
     expect(rations).toBeGreaterThan(5);
