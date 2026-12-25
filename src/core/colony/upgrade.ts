@@ -6,6 +6,7 @@
  * never what has happened; `past.ts` checks that.
  */
 
+import { clamp } from '../math.ts';
 import { PRESETS } from '../planet/presets.ts';
 import { runColonyUntil } from './engine.ts';
 import type { ColonyState, Experiment } from './types.ts';
@@ -25,7 +26,26 @@ type Ways = Readonly<Record<number, Way>>;
  * planet a value for a colony that has lived without it. If nothing is new, the entry is an
  * empty function. `test/core/shared.test.ts` fails without it.
  */
-export const UPGRADES: Ways = {};
+export const UPGRADES: Ways = {
+  13: keepSigns,
+};
+
+/** Rules 14 write down what the picture needs to show how a colony fares. */
+function keepSigns({ state }: Saved): void {
+  const { farm, history, log } = state;
+  // Of the crop diseases before, only the last one and one that is still there are known.
+  farm.past = [farm.lastBlight, farm.blight]
+    .filter((blight) => blight !== null)
+    .map((blight) => ({ ...blight, startDay: log[blight.event]!.day }));
+  for (const sample of history) {
+    // Nobody wrote down who was served first, so everybody got the same share.
+    const met = clamp(sample.powerGeneration / Math.max(sample.powerDemand, 1e-9), 0, 1);
+    sample.lifeSupport ??= met;
+    sample.farming ??= met;
+    sample.industry ??= met;
+  }
+  state.tally = { steps: 0, lifeSupport: 0, farming: 0, industry: 0 };
+}
 
 /** Changes a stored colony in place, one version of the rules after the other. */
 export function upgradeColony(saved: Saved, from: number, to: number, ways = UPGRADES): void {
