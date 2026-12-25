@@ -69,7 +69,7 @@ function lightTime(minutes: number): string {
 }
 
 /**
- * Everything there is to say on the way out. `homeKilometers` is how far home is on this day, or
+ * Everything there is to say on the way out. `homeAu` is how far away home is on this day, or
  * null where nobody comes from.
  */
 export function remarks(
