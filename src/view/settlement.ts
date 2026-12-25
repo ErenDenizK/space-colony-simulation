@@ -14,6 +14,7 @@ import { RandomStream } from '../core/random.ts';
 import { namesOnRail, overlook, planAtSea, type Fleet, type Overlook } from './afloat.ts';
 import { scatterBlocks } from './blocks.ts';
 import { layStones, type Remembered } from './graves.ts';
+import { keptOnDecks } from './deck-life.ts';
 import { planDeckWays } from './deck-ways.ts';
 import { chooseLookout, heapAt, standOn, type Lookout } from './lookout.ts';
 import type { Pattern } from './look.ts';
@@ -933,6 +934,7 @@ function planOnRafts(
     (structure, at, y) => unitsOf(structure, versionOf(structure, homes), at, () => y),
     level,
   );
+  placements.push(...keptOnDecks(structures, fleet.rafts, front, level));
   const days = names.map(({ day }) => day);
   placements.push(...namesOnRail(days, front, level));
   const paths = planDeckWays(placements, structures, fleet.rafts, front);

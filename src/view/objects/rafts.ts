@@ -9,7 +9,7 @@
 import { RandomStream } from '../../core/random.ts';
 import { GAP, RAFT_HALF } from '../honeycomb.ts';
 import type { Rgb } from '../look.ts';
-import type { ObjectMesh, ObjectModel } from './model.ts';
+import { FINISH, type ObjectMesh, type ObjectModel } from './model.ts';
 import { Shape, type Point } from './shape.ts';
 import { modelOf } from './stand-in.ts';
 
@@ -96,16 +96,6 @@ function toned([r, g, b]: Rgb, light: number, warm = 0): Rgb {
   return [r * light * (1 + warm), g * light, b * light * (1 - warm)];
 }
 
-/** Distance of a place from the nearest of the ways that cross a deck from bridge to bridge. */
-function fromWays([x, z]: Flat): number {
-  let nearest = Infinity;
-  for (let side = 0; side < 3; side += 1) {
-    const [nx, nz] = bySide(side, 1, 0);
-    nearest = Math.min(nearest, Math.abs(x * nx + z * nz));
-  }
-  return nearest;
-}
-
 interface Detail {
   /** Greatest distance from the finest mesh, in meters. */
   error: number;
@@ -132,7 +122,7 @@ function layPlanks(shape: Shape, variant: number, planks: Detail['planks']): voi
   const edge = RAFT_HALF - 0.42;
   const coat: Rgb = [0.235, 0.232, 0.222];
   if (planks === 'one') {
-    shape.use({ color: toned(coat, 1.04), gloss: 0.1 });
+    shape.use({ color: toned(coat, 1.04), gloss: 0.1, finish: FINISH.deck });
     shape.face(raised(hexagon(edge), DECK_HEIGHT));
     return;
   }
@@ -157,15 +147,10 @@ function layPlanks(shape: Shape, variant: number, planks: Detail['planks']): voi
       const warm = random.between(-0.015, 0.03);
       const lies = random.between(-0.004, 0.004);
       if (cut.length < 3 || Math.abs(area(cut)) < 0.12) continue;
-      const middle: Flat = [
-        cut.reduce((sum, [a]) => sum + a, 0) / cut.length,
-        cut.reduce((sum, [, b]) => sum + b, 0) / cut.length,
-      ];
-      // Feet have worn the coat off where everybody walks.
-      const walked = Math.max(0, 1 - fromWays(middle) / 1.9);
       shape.use({
-        color: toned(coat, light * (1 + 0.38 * walked), warm),
-        gloss: 0.08 + 0.2 * walked,
+        color: toned(coat, light, warm),
+        gloss: 0.08,
+        finish: FINISH.deck,
       });
       const top = area(cut) > 0 ? cut : cut.toReversed();
       if (planks === 'flat') {
@@ -232,7 +217,7 @@ function buildEdge(shape: Shape, side: number, variant: number, detail: Detail):
     const long = (2 * half) / parts;
     const along = -half + (i + 0.5) * long;
     const light = random.between(0.84, 1.08);
-    shape.use({ color: toned(PALE, light, random.between(-0.01, 0.03)), gloss: 0.24 });
+    shape.use({ color: toned(PALE, light, random.between(-0.01, 0.03)), gloss: 0.24, finish: FINISH.deck });
     boxAt(
       shape,
       side,
@@ -242,7 +227,7 @@ function buildEdge(shape: Shape, side: number, variant: number, detail: Detail):
     );
     if (!fine) continue;
     // A rib covers each seam.
-    shape.use({ color: toned(PALE, 0.8), gloss: 0.2 });
+    shape.use({ color: toned(PALE, 0.8), gloss: 0.2, finish: FINISH.deck });
     if (i > 0)
       boxAt(
         shape,
@@ -255,7 +240,7 @@ function buildEdge(shape: Shape, side: number, variant: number, detail: Detail):
 
   // The pipe that carries this side, with its collars.
   const out = RAFT_HALF - TUBE.inset;
-  shape.use({ color: DULL, gloss: 0.3 });
+  shape.use({ color: DULL, gloss: 0.3, finish: FINISH.deck });
   shape.bar(
     onSide(side, -half + 0.3, TUBE.middle, out),
     onSide(side, half - 0.3, TUBE.middle, out),
@@ -265,7 +250,7 @@ function buildEdge(shape: Shape, side: number, variant: number, detail: Detail):
   if (detail.planks === 'one') return;
   for (const along of [-9.2, -4.6, 0, 4.6, 9.2]) {
     if (!fine) break;
-    shape.use({ color: toned(DULL, random.between(0.7, 0.86)), gloss: 0.2 });
+    shape.use({ color: toned(DULL, random.between(0.7, 0.86)), gloss: 0.2, finish: FINISH.deck });
     shape.bar(
       onSide(side, along - 0.09, TUBE.middle, out),
       onSide(side, along + 0.09, TUBE.middle, out),
@@ -274,9 +259,9 @@ function buildEdge(shape: Shape, side: number, variant: number, detail: Detail):
     );
   }
   // A second one farther in, and the plates that keep the waves out from under the town.
-  shape.use({ color: toned(DULL, 0.5), gloss: 0.1 });
+  shape.use({ color: toned(DULL, 0.5), gloss: 0.1, finish: FINISH.deck });
   shape.bar(onSide(side, -7, TUBE.middle, 14), onSide(side, 7, TUBE.middle, 14), 0.6, 8);
-  shape.use({ color: DARK, gloss: 0.1 });
+  shape.use({ color: DARK, gloss: 0.1, finish: FINISH.deck });
   boxAt(shape, side, [0, -2.5, out], [2 * half - 1.4, 2.4, 0.08], 0);
   if (detail.truss) {
     const top = UNDERSIDE + 0.03;
@@ -284,7 +269,7 @@ function buildEdge(shape: Shape, side: number, variant: number, detail: Detail):
     const step = (2 * half) / 12;
     for (let i = 0; i <= 12; i += 1) {
       const along = -half + i * step;
-      shape.use({ color: toned(DULL, 1.05), gloss: 0.2 });
+      shape.use({ color: toned(DULL, 1.05), gloss: 0.2, finish: FINISH.deck });
       if (i > 0 && i < 12)
         shape.bar(onSide(side, along, foot, out), onSide(side, along, top, out), 0.065, detail.thin + 2);
       if (i === 12) continue;
@@ -484,7 +469,7 @@ function buildRaft(variant: number, detail: Detail): ObjectMesh {
     if (detail.rail !== 'none') buildRail(shape, side, variant, detail);
     // A post in each corner takes the ends of two pipes.
     const [x, z] = bySide(side, RAFT_CORNER / 2 - 0.42, RAFT_HALF - 0.73);
-    shape.use({ color: toned(DULL, 0.9), gloss: 0.26 });
+    shape.use({ color: toned(DULL, 0.9), gloss: 0.26, finish: FINISH.deck });
     shape.lathe(
       [
         [0.02, -1.5],

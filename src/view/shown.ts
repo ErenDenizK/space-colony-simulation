@@ -19,7 +19,8 @@ import { benchOn, feelLikeSitting, isEvening, pennantAt, sittersOn, type Sitter 
 import { heapAt, heapGrowth, standOn, stonesOn, type Stand } from './lookout.ts';
 import { Flotilla } from './flotilla.ts';
 import { MarkRecord } from './marks.ts';
-import { NeglectRecord, neglectAfter, packNeglect, type Beds } from './neglect.ts';
+import { NeglectRecord, neglectAfter, packAge,
+  packNeglect, type Beds } from './neglect.ts';
 import { objectModel } from './objects/catalog.ts';
 import { meshesArrived } from './objects/library.ts';
 import { MAX_LAMPS } from './objects/model.ts';
@@ -142,6 +143,11 @@ interface Inside {
 
 /** A smaller stone gathers no sand that one could see, in meters. */
 const GATHERS = 0.25;
+/** After so many years, a raft looks as old as it ever will. */
+const OLD_RAFT_YEARS = 40;
+/** After so many broken joints, mended places are all over it. */
+const MENDED_ALL_OVER = 10;
+
 /** The mesh of the ground is exact this far from the town, in meters. Stones farther out lie on its triangles. */
 const EXACT_WITHIN = 240;
 
@@ -341,13 +347,14 @@ export class ShownColony {
   /** At sea, nothing falls into itself: it appears, and it goes down with its raft. */
   private afloat({ structure, from = 0, until = Infinity }: Placement): number {
     const { day } = this;
-    if (structure === null) return day < until ? risenAt(from, day) : 0;
+    if (day >= until) return 0;
+    if (structure === null) return risenAt(from, day);
     const { builtDay, sunkDay, clearedDay, raft } = this.state.structures[structure]!;
     const carrier = this.plan.fleet!.rafts.find(({ id }) => id === (raft ?? structure));
     if (sunkDay !== null && day >= sunkDay + SINKING_DAYS) return 0;
     // Waves and salt take the last of a wreck, and nobody has to clear it away.
     const left = clearedDay === null ? 1 : smoothstep(clearedDay, clearedDay - DAYS_PER_YEAR, day);
-    return risenAt(Math.max(builtDay, carrier?.from ?? 0), day) * left;
+    return risenAt(Math.max(builtDay, carrier?.from ?? 0, from), day) * left;
   }
 
   /** The house that the descent ends at. */
@@ -817,7 +824,16 @@ export class ShownColony {
     // What the sea takes goes down whole.
     const isSunk =
       this.plan.fleet && this.marks.endOf(placement.structure, this.day)?.ending === 'sunk';
-    return packNeglect(isSunk ? { ...aged, wreck: 0 } : aged, beds, hoar);
+    const worn = isSunk ? { ...aged, wreck: 0 } : aged;
+    if (placement.kind !== 'raft') return packNeglect(worn, beds, hoar);
+    const { builtDay, timeline } = this.state.structures[placement.structure!]!;
+    // Every joint that broke has left a patch.
+    const breaks = timeline.filter(({ day, status }) => status === 'broken' && day <= this.day);
+    return packAge(
+      worn,
+      (this.day - builtDay) / DAYS_PER_YEAR / OLD_RAFT_YEARS,
+      breaks.length / MENDED_ALL_OVER,
+    );
   }
 
   /** How much a house has to do with the end of the colony. 0 while people still live here. */

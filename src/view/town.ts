@@ -94,7 +94,9 @@ const CASTS_SHADE = {
     kind !== 'raft-link' &&
     kind !== 'raft-stand' &&
     kind !== 'name-plate' &&
-    kind !== 'ship-hull',
+    kind !== 'ship-hull' &&
+    kind !== 'skiff' &&
+    kind !== 'deck-lamp',
 };
 
 /** Marks a lamp that an object does not have. */

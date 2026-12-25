@@ -11,6 +11,7 @@ import { MOTION } from './motion.ts';
 import { NEAR_AIR, RAY } from './passes.ts';
 import { RIDING } from './riding.ts';
 import { ROCK } from './rock.ts';
+import { DECK } from './deck.ts';
 import { SETTLED_MAP } from './settled.ts';
 import { GROUND } from './terrain.ts';
 
@@ -157,7 +158,8 @@ void main() {
   vec3 at = here;
   int finish = int(paint.a * 255.0 + 0.5);
   bool earth = finish == ${FINISH.earth};
-  if (earth) finish = ${FINISH.solid};
+  bool deck = finish == ${FINISH.deck};
+  if (earth || deck) finish = ${FINISH.solid};
   float room = floor(trait.y * 255.0 + 0.5);
   float bar = trait.w * trait.w * ${BAR_MOST};
   if (finish == 1 && (uCloudWorld > 0.5 || uAfloat.z > 0.5)) {
@@ -224,6 +226,7 @@ void main() {
   float spill = finish == 0 || finish == 1 ? trait.y * trait.y * ${SPILL_MOST}.0 : 0.0;
   vTrait = vec4(trait.x, trait.z * ${SOILED_MOST}, max(normal.w, 0.0),
     spill > 0.0 && uOutside >= 0.0 ? spill * roomLevel(int(uOutside + 0.5), int(state.x + 0.5)) : 0.0);
+  if (deck) vKind.x = ${FINISH.deck}.0;
   if (earth) {
     // Whoever built this wall took the soil that lay here.
     vColor *= mix(vec3(1.0), min(uPlain / vec3(${BROWN_LOAM.join()}), vec3(4.0)), trait.x);
@@ -349,7 +352,7 @@ vec3 lampsOf(int room, vec3 p, vec3 n, float free) {
  * A raft stays in the water that it lies in. So its pipes are dark and wet up to where waves reach,
  * and above that, what they leave dries to a white crust and runs down in streaks.
  */
-void saltedAt(float stands, float exposed, inout vec3 color, inout float gloss) {
+void saltedAt(float stands, float exposed, float grown, inout vec3 color, inout float gloss) {
   float reaches = 0.32 + 0.5 * exposed * uTrain.y;
   if (stands > reaches * 1.6 + 2.0) return;
   float splashed = texture(uNoise, vPosition / 2.3).g - 0.5;
@@ -358,12 +361,25 @@ void saltedAt(float stands, float exposed, inout vec3 color, inout float gloss) 
   float wet = smoothstep(1.2, 0.8, line);
   float crust = smoothstep(0.85, 1.25, line) * smoothstep(1.7 + 0.9 / reaches, 1.1, line) * smoothstep(0.35, 0.7, streaks);
   color = mix(color, vec3(0.6, 0.6, 0.58), 0.62 * crust);
-  color *= 1.0 - 0.55 * wet;
+  // Weed needs years, and it holds on where the water comes and goes.
+  float growth = grown * smoothstep(0.55 + 0.4 * exposed, 0.05, stands - 0.5 * splashed) * smoothstep(0.25, 0.5, streaks + 0.3 * grown);
+  color = mix(color, mix(vec3(0.045, 0.062, 0.018), vec3(0.075, 0.052, 0.024), splashed + 0.5), 0.88 * growth);
+  color *= 1.0 - 0.55 * wet * (1.0 - 0.6 * growth);
   gloss = mix(gloss * (1.0 - 0.8 * crust), max(gloss, 0.62), wet);
 }
 
+${DECK}
+
 vec3 shaded() {
   int finish = int(vKind.x + 0.5);
+  bool deck = finish == ${FINISH.deck};
+  float age = 0.0;
+  if (deck) {
+    // A raft bears no plants, so its age lies in their place. See \`packAge\`.
+    age = (aging.z * ${BED_STEPS}.0 * ${BED_STEPS + 1}.0 + hoar * ${BED_STEPS}.0) / ${(BED_STEPS + 1) ** 2 - 1}.0;
+    finish = 0;
+    hoar = 0.0;
+  }
   int room = int(vKind.y + 0.5);
   vec3 n = unit(vNormal) * (gl_FrontFacing ? 1.0 : -1.0);
   vec3 toEye = seenFrom(vPlace[3].xz, cameraPosition) - vPosition;
@@ -502,10 +518,11 @@ vec3 shaded() {
 
   // Up to where waves reach, stone and wood are dark and shine. Without a sea, the radius is 0.
   if (uAfloat.z > 0.5) {
+    if (deck) weathered(vPosition, n.y, away, age, aging.w, color, gloss);
     // A raft at rest is level, while the sea bends away with the planet.
     vec2 middle = cellAt(vPlace[3].xz).zw;
     float still = sqrt(uSpray.w * uSpray.w - dot(middle, middle)) + uCenter.y;
-    saltedAt(vPosition.y - still, exposureAt(middle), color, gloss);
+    saltedAt(vPosition.y - still, exposureAt(middle), deck ? 0.3 + 0.7 * age : 0.0, color, gloss);
   }
   else if (uSpray.w > 0.0) {
     float stands = length(vPosition - uCenter) - uSpray.w;

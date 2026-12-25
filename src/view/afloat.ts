@@ -25,7 +25,7 @@ const SINKS_LEAN = 0.42;
 const CAST_DAYS = 40;
 
 /** Direction in which the visitor on the first raft looks, against that of the first neighbor. */
-const VIEW_TURN = Math.PI / 6;
+export const VIEW_TURN = Math.PI / 6;
 
 /** A place on a deck: meters to the side and ahead, and the way that a home there looks. */
 interface Place {
@@ -53,11 +53,21 @@ const AVENUE: readonly Place[] = [1, -1].flatMap((side) =>
   }),
 );
 
-/** The places on the raft in a cell. */
-function placesOn(cell: number): readonly Place[] {
+/** Whether a raft lies straight ahead of the visitor. */
+export function isOnAvenue(cell: number): boolean {
   const [q, r] = placeOf(cell);
-  return q === r && q > 0 ? AVENUE : PLACES;
+  return q === r && q > 0;
 }
+
+/** Where things go that find no other place, because the town is short of rafts. */
+const CROWDED: readonly Place[] = [
+  { right: 0, ahead: 0, turn: 0 },
+  { right: 0, ahead: 20, turn: 0 },
+  { right: 0, ahead: -20, turn: Math.PI },
+];
+
+/** The places on the raft in a cell. */
+const placesOn = (cell: number): readonly Place[] => (isOnAvenue(cell) ? AVENUE : PLACES);
 
 /** How far the evening glow stands beside the middle of that view, in radians. */
 const GLOW_ASIDE = 0.04;
@@ -141,7 +151,8 @@ export function planAtSea(
       structure: id,
       ...at,
       y: level(at.x, at.z),
-      heading: front,
+      // All six sides are alike, so each raft can lie another way around, with its planks.
+      heading: front + (((cell * 5 + id) % 6) * Math.PI) / 3,
       scale: 1,
     });
   }
@@ -151,6 +162,8 @@ export function planAtSea(
 
   /** Who has each place on a raft, and until when. */
   const taken = new Map<number, number[]>();
+  /** How many things found no place on a raft. */
+  const crowds = new Map<number, number>();
   // Tall and large things of a day choose first, because fewer places suit them.
   const inOrder = structures
     .filter(({ raft }) => raft !== null)
@@ -184,11 +197,17 @@ export function planAtSea(
     const slot = isTall(structure)
       ? free.sort((a, b) => beside(raft, b) - beside(raft, a))[0]
       : (free.find((i) => size === 1 && !isFree(i ^ 1)) ?? free[0]);
-    if (slot === undefined) continue;
-    until.fill(structure.clearedDay ?? Infinity, slot, slot + size);
-    const own = placesOn(raft.cell).slice(slot, slot + size);
+    let own = placesOn(raft.cell);
+    if (slot === undefined) {
+      const lots = crowds.get(raft.id) ?? 0;
+      crowds.set(raft.id, lots + 1);
+      own = [CROWDED[lots % CROWDED.length]!];
+    } else {
+      until.fill(structure.clearedDay ?? Infinity, slot, slot + size);
+      own = own.slice(slot, slot + size);
+    }
     const middle = (value: (place: Place) => number): number =>
-      own.reduce((sum, place) => sum + value(place), 0) / size;
+      own.reduce((sum, place) => sum + value(place), 0) / own.length;
     const [right, ahead] = [middle((place) => place.right), middle((place) => place.ahead)];
     const at = turned(front, right, ahead);
     const [x, z] = [raft.x + at.x, raft.z + at.z];
