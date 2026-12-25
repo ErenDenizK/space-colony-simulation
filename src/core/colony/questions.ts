@@ -1,6 +1,7 @@
 /** Questions that a visitor can ask about a colony: what if one thing had been different? */
 
 import { clamp } from '../math.ts';
+import { deriveSupply } from '../planet/orbits.ts';
 import { typeOf } from './colony.ts';
 import {
   DAYS_PER_YEAR,
@@ -54,7 +55,7 @@ function endsShips(event: ColonyEvent): boolean {
 
 /** Whether ships still came on a day. */
 function shipsCome({ log }: ColonyState, { planet }: Experiment, day: number): boolean {
-  if (planet.parameters.supplyIntervalYears === 0) return false;
+  if (deriveSupply(planet.parameters) === null) return false;
   return !log.some((event) => event.day <= day && endsShips(event));
 }
 

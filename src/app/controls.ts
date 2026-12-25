@@ -11,6 +11,7 @@ import {
   type PlanetParameters,
   type Provenance,
 } from '../core/planet/parameters.ts';
+import { settle } from '../core/planet/neighbors.ts';
 import { whyIdle } from '../core/planet/idle.ts';
 import { derivePlanet, GAS_NAMES } from '../core/planet/physics.ts';
 import { make, spoken } from './dom.ts';
@@ -31,6 +32,8 @@ interface RowOptions {
   source?: string | undefined;
   /** Says why moving the slider would change nothing, or null. */
   idle?: () => string | null;
+  /** The value that holds now, where something else decides it. */
+  held?: () => number;
   /** Runs while the control moves, and once more when it rests. */
   change: (value: number, resting: boolean) => void;
 }
@@ -39,6 +42,7 @@ const STEPS = 1000;
 
 const GROUPS: readonly { key: (typeof PARAMETER_DEFINITIONS)[number]['group']; label: string }[] = [
   { key: 'star', label: 'Star and orbit' },
+  { key: 'giant', label: 'Giant' },
   { key: 'body', label: 'Planet' },
   { key: 'air', label: 'Air' },
   { key: 'ground', label: 'Ground' },
@@ -131,6 +135,10 @@ function row(options: RowOptions): HTMLElement {
   head.addEventListener('fold', () => toggle(false));
   const explain = (): void => {
     const idle = options.idle?.() ?? null;
+    if (idle && options.held) {
+      number.textContent = spoken(options.held());
+      slider.value = String(Math.round(toStep(options.held())));
+    }
     effect.textContent = idle ? `${options.effect} ${idle}` : options.effect;
     node.classList.toggle('idle', idle !== null);
   };
@@ -191,7 +199,7 @@ export type ParameterChange = (parameters: PlanetParameters, resting: boolean) =
 export function planetControls(planet: Planet, base: Planet, change: ParameterChange): HTMLElement {
   let current = planet.parameters;
   const apply = (changes: Partial<PlanetParameters>, resting: boolean): void => {
-    current = { ...current, ...changes };
+    current = settle({ ...current, ...changes });
     change(current, resting);
     facts = derivePlanet(current);
     for (const child of node.querySelectorAll('.row')) child.dispatchEvent(new Event('explain'));
@@ -212,6 +220,7 @@ export function planetControls(planet: Planet, base: Planet, change: ParameterCh
               : 'yours',
           source: provenance.source,
           idle: () => whyIdle(definition.key, current, facts),
+          ...(definition.key === 'rotationHours' ? { held: () => current.rotationHours } : {}),
           change: (value, resting) =>
             apply(
               { [definition.key]: value } as Partial<Record<NumericParameterKey, number>>,

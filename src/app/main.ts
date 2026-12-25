@@ -18,7 +18,7 @@ import { checkPlanet, type PlanetIssue } from '../core/planet/check.ts';
 import { generatePlanet } from '../core/planet/generate.ts';
 import type { Planet, PlanetParameters } from '../core/planet/parameters.ts';
 import { derivePlanet, type PlanetFacts } from '../core/planet/physics.ts';
-import { PRESETS } from '../core/planet/presets.ts';
+import { FIRST_WORLD, PRESETS, findPreset } from '../core/planet/presets.ts';
 import { eveningClock } from '../view/sky.ts';
 import { QUALITIES, type Quality } from '../view/stage.ts';
 import { ColonyView } from '../view/view.ts';
@@ -69,7 +69,7 @@ view.stage.onRefusal = (reason) => {
 };
 view.calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-let base: Planet = PRESETS[0]!;
+let base: Planet = findPreset(FIRST_WORLD);
 let planet: Planet = base;
 let facts: PlanetFacts = derivePlanet(planet.parameters);
 let seed = 1;
@@ -487,7 +487,7 @@ function showFacts(): void {
     ),
   );
   warnings.replaceChildren(
-    ...checkPlanet(p, facts).map((issue) =>
+    ...checkPlanet(p, facts, planet.companions).map((issue) =>
       make('p', { class: issue.severity, text: issue.message }),
     ),
   );
@@ -1273,10 +1273,10 @@ canvas.addEventListener('webglcontextrestored', () => {
 });
 
 function planetFromAddress(): Planet {
-  const name = options.get('planet') ?? 'mars';
+  const name = options.get('planet') ?? FIRST_WORLD;
   const number = /^(?:r|random-)(\d{1,9})$/.exec(name);
   if (number) return generatePlanet(Number(number[1]));
-  return PRESETS.find((preset) => preset.id === name) ?? PRESETS[0]!;
+  return PRESETS.find((preset) => preset.id === name) ?? findPreset(FIRST_WORLD);
 }
 
 seed = options.has('seed')

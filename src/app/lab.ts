@@ -4,6 +4,7 @@ import { runColony } from '../core/colony/engine.ts';
 import { createExperiment } from '../core/experiment.ts';
 import { generatePlanet } from '../core/planet/generate.ts';
 import type { Planet, PlanetParameters } from '../core/planet/parameters.ts';
+import { settle } from '../core/planet/neighbors.ts';
 import { derivePlanet } from '../core/planet/physics.ts';
 import { PRESETS } from '../core/planet/presets.ts';
 import type { ObjectKind } from '../view/objects/catalog.ts';
@@ -68,7 +69,7 @@ const lab = {
   load(request: LabRequest): Record<string, unknown> {
     const quality = QUALITIES[request.quality ?? 'high'];
     const base = planetByName(request.planet);
-    planet = { ...base, parameters: { ...base.parameters, ...request.changes } };
+    planet = { ...base, parameters: settle({ ...base.parameters, ...request.changes }) };
     const t0 = performance.now();
     const world = buildWorld(planet, quality.terrainSegments);
     const t1 = performance.now();
