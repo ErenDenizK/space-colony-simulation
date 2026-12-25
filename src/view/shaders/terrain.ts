@@ -52,6 +52,29 @@ vec2 climateAt(vec3 planet) {
   return texture(uClimate, vec2((along + ragged) * 0.5 + 0.5, 0.5)).rg;
 }
 
+uniform vec4 uRays[6]; // direction and radius of young craters
+/** Bright splashes that young craters threw over the old ground around them. */
+float splashed(vec3 planet) {
+  float bright = 0.0;
+  for (int i = 0; i < 6; i++) {
+    float size = uRays[i].w;
+    if (size <= 0.0) continue;
+    vec3 d = normalize(planet);
+    vec3 aside = d - uRays[i].xyz * dot(d, uRays[i].xyz);
+    float away = acos(clamp(dot(d, uRays[i].xyz), -1.0, 1.0)) * uRadius / size;
+    if (away > 16.0) continue;
+    vec3 way = aside / max(length(aside), 1e-6);
+    // The same direction gets the same share of the splash all the way out.
+    vec3 east = normalize(cross(uRays[i].xyz, vec3(0.31, 0.62, 0.72)));
+    float turn = atan(dot(way, cross(uRays[i].xyz, east)), dot(way, east)) + float(i) * 1.7;
+    float share = 0.0;
+    for (int k = 1; k < 5; k++) share += sin(turn * float(k * 5 - 2) + float(k * k) * 1.9) / (0.6 + 0.4 * float(k));
+    float broken = 0.4 + 1.2 * texture(uNoise, planet / 3900.0).g;
+    float ray = smoothstep(0.4, 2.2, share) * broken * exp(-away / 4.5) * 1.5;
+    bright += max(ray, 0.9 * exp(-pow(away / 1.9, 2.0)));
+  }
+  return min(bright, 1.0);
+}
 /** Color of the ground. \`walls\` is 1 on bare rock and 0 on open ground. */
 vec3 groundColor(vec3 p, vec3 planet, float altitude, float level, float walls, float soft) {
   // Dust drifts over old ground in wide sheets. Halfway down, this is what the eye reads.
@@ -62,6 +85,7 @@ vec3 groundColor(vec3 p, vec3 planet, float altitude, float level, float walls, 
   drift = mix(drift, 0.6, 0.45 * smoothstep(500.0, 2000.0, length(cameraPosition - p)) + 0.55 * smoothstep(5000.0, 30000.0, length(cameraPosition - p)));
   vec3 color = mix(uPlain, uPatch, clamp(smoothstep(0.35, 0.85, soft) * 0.6 + (1.0 - drift) * 0.4, 0.0, 1.0));
   color *= mix(0.8, 1.1, drift);
+  if (uRays[0].w > 0.0) color *= 1.0 + 0.75 * splashed(planet) * (1.0 - walls);
   float warp = texture(uNoise, planet / 2300.0).g - 0.5;
   float band = (altitude + warp * 26.0) / uStrataHeight;
   vec3 rock = texture(uStrata, vec2(band, 0.5)).rgb;

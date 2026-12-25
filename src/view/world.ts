@@ -22,6 +22,10 @@ export interface WorldData {
   air: AirTables;
   /** How far an eye that lives here weakens or strengthens red, green, and blue. */
   adapted: Rgb;
+  /** The same for an eye in orbit, which sees the star without any air. */
+  adaptedInSpace: Rgb;
+  /** Young craters whose bright splash nothing has covered yet: direction, and radius in meters. */
+  rays: [number, number, number, number][];
   frame: SiteFrame;
   mesh: TerrainMeshData;
   /** Null for a clear sky. */
@@ -50,6 +54,8 @@ export function buildWorld(planet: Planet, segments: number): WorldData {
     look,
     air,
     adapted: adaptedTo(look, air),
+    adaptedInSpace: look.star ? adaptedBy(look.star.color, ADAPTATION) : [1, 1, 1],
+    rays: terrain.rayedCraters(6),
     frame,
     mesh: buildTerrainMesh(terrain, frame, segments),
     clouds: buildCloudMap(look, planet.parameters, frame),
@@ -80,12 +86,14 @@ function adaptedTo(look: Look, tables: AirTables): Rgb {
   const air: Rgb = [0, 1, 2].map((i) => direct[i]! * 0.7 + sky[i]! + 1e-6) as unknown as Rgb;
   // Orange smog fills the whole view, and nobody would call it white.
   const forAir = lerp(0.26, 0.4, smoothstep(0.55, 0.9, look.haze.albedo[2]));
-  const gain = (white: Rgb, share: number): number[] => {
-    const mean = 0.2126 * white[0] + 0.7152 * white[1] + 0.0722 * white[2];
-    return white.map((c) => Math.pow(mean / Math.max(c, 1e-6), share));
-  };
-  const lamp = gain(color, ADAPTATION);
-  return gain(air, forAir).map((g, i) => g * lamp[i]!) as unknown as Rgb;
+  const lamp = adaptedBy(color, ADAPTATION);
+  return adaptedBy(air, forAir).map((g, i) => g * lamp[i]!) as unknown as Rgb;
+}
+
+/** Gains of an eye that has got used to a share of some light's color. */
+function adaptedBy(white: Rgb, share: number): Rgb {
+  const mean = 0.2126 * white[0] + 0.7152 * white[1] + 0.0722 * white[2];
+  return white.map((c) => Math.pow(mean / Math.max(c, 1e-6), share)) as unknown as Rgb;
 }
 
 function layAround(terrain: Terrain, frame: SiteFrame): WorldData['lay'] {

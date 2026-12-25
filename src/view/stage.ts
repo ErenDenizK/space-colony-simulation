@@ -56,6 +56,8 @@ import { lightAtSite, type AirTable, type AirTables } from './air.ts';
 import type { CloudMap } from './clouds.ts';
 import type { ModelMaterials } from './copies.ts';
 import { feelUniforms } from './floor.ts';
+import { showUnseen, unseenUniforms } from './unseen.ts';
+import { UNSEEN_FRAGMENT } from './shaders/unseen.ts';
 import type { ClimateLook, Look, Medium, Rgb } from './look.ts';
 import { onArrival } from './objects/library.ts';
 import { MAX_LAMPS, type ObjectModel } from './objects/model.ts';
@@ -330,6 +332,8 @@ export class Stage {
   private readonly downMaterial: RawShaderMaterial;
   private readonly upMaterial: RawShaderMaterial;
   private readonly lensMaterial: RawShaderMaterial;
+  /** Made when somebody first asks for it. */
+  private unseenMaterial: RawShaderMaterial | null = null;
   private readonly developMaterial: RawShaderMaterial;
   private readonly finishMaterial: RawShaderMaterial;
 
@@ -397,7 +401,7 @@ export class Stage {
       uLow: value(new Vector4()),
       uLowColor: value(new Vector3()),
       uShells: value([new Vector3(), new Vector3()]),
-      uVeil: value(0),
+      uVeil: value(new Vector2()),
       uCloud: value(new Vector4()),
       uCloudColor: value(new Vector3()),
       uCloudWorld: value(0),
@@ -426,6 +430,7 @@ export class Stage {
       uSea: value(0),
       uIceColor: value(new Vector3()),
       uClimate: value<Texture | null>(null),
+      uRays: value([0, 1, 2, 3, 4, 5].map(() => new Vector4())),
       uFeel: value(new Vector4()),
       uSnowFeel: value(new Vector4()),
       uWindFeel: value(new Vector4()),
@@ -653,7 +658,7 @@ export class Stage {
         return new Vector3(shell?.height ?? 0, shell?.thickness ?? 1, shell?.depth ?? 0);
       }),
     );
-    set('uVeil', look.veil);
+    set('uVeil', new Vector2(look.veil, cloud.top + 1.5 * look.gas.scaleHeight));
     set(
       'uCloud',
       new Vector4(
@@ -692,6 +697,13 @@ export class Stage {
     this.renderer.initTexture(this.shared.uLay!.value as Texture);
     (this.shared.uClimate!.value as Texture | null)?.dispose();
     set('uClimate', climateTexture(look.climate));
+    set(
+      'uRays',
+      [0, 1, 2, 3, 4, 5].map((i) => {
+        const [x, y, z, size] = world.rays[i] ?? [0, 0, 0, 0];
+        return new Vector4(x, y, z, size);
+      }),
+    );
     set('uTurn', [
       new Vector3(...frame.east),
       new Vector3(...frame.up),
@@ -1003,7 +1015,7 @@ export class Stage {
     const near = (key * dimmed * Math.PI) / (white * total);
     // From orbit the lit side is in view, so the eye settles for it.
     const orbit = star
-      ? 4.1 /
+      ? lerp(4.0, 6.0, smoothstep(0, 0.05, look.surfaceBar)) /
         Math.pow(star.irradiance * (0.35 + lerp(ground, 0.78, deck)), 0.85) /
         // A deck under a high star is the brightest thing there is.
         (1 + 0.8 * (look.cloudWorld ? 1 : deck) * smoothstep(0.35, 0.85, sine))
@@ -1034,12 +1046,11 @@ export class Stage {
     );
     this.shared.uGlowBoost!.value = lerp(3, 150, height);
     if (star) {
-      const { adapted } = this.world!;
-      const seen: Rgb = [
-        star.color[0] * adapted[0],
-        star.color[1] * adapted[1],
-        star.color[2] * adapted[2],
-      ];
+      // From orbit nobody lives under that air, and the eye knows the star's own light.
+      const { adapted, adaptedInSpace } = this.world!;
+      const seen = star.color.map(
+        (c, i) => c * lerp(adapted[i]!, adaptedInSpace[i]!, 0.7 * height),
+      ) as unknown as Rgb;
       (this.shared.uStarLight!.value as Vector3).copy(vector(seen, star.irradiance));
       const disc = this.composeMaterial.uniforms;
       (disc.uStarDisc!.value as Vector3).copy(vector(star.color, star.irradiance * 90));
@@ -1178,6 +1189,16 @@ export class Stage {
       renderer.clear(false, true, false);
       renderer.render(this.barScene, camera);
     });
+
+    if (this.unseen) {
+      const other = image === this.composed ? this.lensed! : this.composed!;
+      other.scissorTest = false;
+      this.unseenMaterial ??= this.pass(UNSEEN_FRAGMENT, unseenUniforms());
+      showUnseen(this.unseenMaterial.uniforms, this.unseen, this.world.look);
+      this.unseenMaterial.uniforms.uImage!.value = image.texture;
+      this.draw(this.unseenMaterial, other);
+      image = other;
+    }
 
     // Very bright spots are capped, so that a single pixel cannot flood the picture.
     this.downMaterial.uniforms.uLimit!.value = 24 / this.exposureNow;
