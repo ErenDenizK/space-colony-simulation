@@ -1,6 +1,7 @@
 /** Tells people what the giant above them will do to their lives, before it does it. */
 
 import { DAYS_PER_YEAR, STEP_DAYS, type ColonyContext, type ColonySystem } from '../types.ts';
+import { LIFE_BELOW } from '../../planet/neighbors.ts';
 import { HOURS_OUTSIDE } from '../../planet/rays.ts';
 import { eventsOf, record } from '../colony.ts';
 
@@ -19,7 +20,7 @@ function tellOfRays(context: ColonyContext): void {
   const { outsideShare, beltMilliSievertPerDay } = facts.site;
   if (state.clock.step !== 1 || outsideShare >= 0.95) return;
   const minutes = Math.max(5, Math.round((1440 * HOURS_OUTSIDE * outsideShare) / 5) * 5);
-  const closed = outsideShare < 0.3;
+  const closed = outsideShare < LIFE_BELOW;
   record(state, {
     kind: 'giant',
     weight: closed ? 2 : 1,

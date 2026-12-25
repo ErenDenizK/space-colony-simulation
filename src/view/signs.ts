@@ -11,6 +11,7 @@ import { clamp, smoothstep } from '../core/math.ts';
 import { RandomStream } from '../core/random.ts';
 import { STRUCTURE_TYPES } from '../core/colony/content.ts';
 import { FLARES_THAT_KEEP_IN } from '../core/colony/systems/environment.ts';
+import { LIFE_BELOW } from '../core/planet/neighbors.ts';
 import type { ColonyState, PastBlight, Sample, StructureKind } from '../core/colony/types.ts';
 import type { Beds } from './neglect.ts';
 import type { Placement } from './settlement.ts';
@@ -289,9 +290,13 @@ const STORM_KEEPS_IN = [1, 4] as const;
 /** Share of the usual walks in a serious outbreak (invented). */
 const OUTBREAK_WALKS = 0.4;
 
-/** Share of those who would be outside on an ordinary day and go out on this one. */
-export function outdoorsOn(state: ColonyState, day: number): number {
-  let share = 1 - smoothstep(...STORM_KEEPS_IN, stormDepthOn(state, day));
+/**
+ * Share of those who would be outside on an ordinary day and go out on this one. `outsideShare` of
+ * the site says how much of the usual time outside the rays of a giant leave.
+ */
+export function outdoorsOn(state: ColonyState, day: number, outsideShare = 1): number {
+  if (outsideShare < LIFE_BELOW) return 0;
+  let share = outsideShare * (1 - smoothstep(...STORM_KEEPS_IN, stormDepthOn(state, day)));
   let outbreak = false;
   for (const event of state.log) {
     if (event.day > day) break;

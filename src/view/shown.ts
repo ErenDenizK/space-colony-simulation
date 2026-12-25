@@ -370,12 +370,17 @@ export class ShownColony {
     return facts.star && !planet.parameters.tidallyLocked ? this.clock : null;
   }
 
+  /** Share of the usual ways outside that people do not put off today. */
+  private get outdoors(): number {
+    return outdoorsOn(this.state, this.day, this.place.facts.site.outsideShare);
+  }
+
   /** Moves to a moment and lights the lamps. What can be seen follows with `appear`. */
   moveTo(day: number, clock: number): void {
     const { state, plan } = this;
     this.day = day;
     this.clock = clock;
-    const areUpToIt = feelLikeSitting(this.signs.morale(day), outdoorsOn(state, day));
+    const areUpToIt = feelLikeSitting(this.signs.morale(day), this.outdoors);
     this.sitters = areUpToIt ? sittersOn(state, day) : [];
     const lights = windowLights({
       placements: plan.placements,
@@ -488,7 +493,7 @@ export class ShownColony {
     if (closeUp && target)
       for (const stay of this.stays)
         if (stay.house === this.house && stay.from <= day && day < stay.to) stayIn.add(stay.person);
-    const outings = this.errands.on(day, hour, outdoorsOn(state, day), stayIn);
+    const outings = this.errands.on(day, hour, this.outdoors, stayIn);
     this.traffic.plan(
       {
         outings: {
