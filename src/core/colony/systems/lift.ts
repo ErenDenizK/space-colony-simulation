@@ -32,6 +32,7 @@ const LEAST_BALANCE = 0.92;
 /** What the colony can do without the longest comes first. Homes and food go last. */
 const JETTISON_ORDER: readonly StructureKind[] = [
   'school',
+  'common-hall',
   'foundry',
   'electronics-works',
   'battery-bank',

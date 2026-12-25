@@ -196,7 +196,8 @@ The first ship is part of `foundColony`. Its stores aim at 640 days of food, 130
 | Cold and heat, `life-support.ts` | Below 80% of life-support power, people share a few warm rooms and slowly weaken. Below 45%, they start to die. A mild climate softens both | Invented |
 | Birth, `population.ts` | Partnered women from 20 to 43; more with ambition, morale, and room; less with hunger. Weak gravity, strong gravity, and radiation make pregnancies fail: 78% end well on Mars, 88% on the starless planet | Invented. Nobody knows the effect of weak gravity. The radiation is the 24% that reaches people behind their walls |
 | Homes, `homes.ts` | Five beds a house, eight at worst. Partners and their children under 18 move as one household. People move to marry, to take an empty house from 21, out of a crowded one, or out of one that is gone or has been broken for 60 days, and go back when it works. A grown child without a house of its own gets a parent's | Invented |
-| Morale, `society.ts` | Rests near 0.68, lowered by shortages, grief, rationing, darkness, isolation, and by empty streets: 0.2 times the square of the share of people lost since the best of the last 20 years. Raised by family | Invented |
+| Morale, `society.ts` | Rests near 0.68, lowered by shortages, grief, rationing, darkness, isolation, and by empty streets: 0.2 times the square of the share of people lost since the best of the last 20 years. Raised by family, and by a common hall | Invented |
+| Common hall, `content.ts`, `society.ts` | One room that holds 120 people. While the halls can gather the whole town, the mood at rest is 0.05 higher and grief counts for three quarters. A town of 40 asks for one, behind every machine and every bed, and only where the rooms have nitrogen to spare for 1,400 more cubic meters. The log says when the town first fits under one roof, and when it no longer does | Invented. Over 8 seeds on each preset it moved Mars from 4 to 6 colonies that live through a century and the starless planet from 5 to 4, which is noise: what it does is lower the number of towns that vote to go home |
 | Strikes, `society.ts` | From 30 people when morale is at most 0.36; half the work stops for 20 to 60 days. Then the next council gets 900 days | Invented |
 | Leaving, `society.ts` | If a ship is due, a vote can pass when morale is below 0.26; below 0.5 once half of the people are gone; or below 0.52 in a town of fewer than 150 whose spares have been short for 400 days. If the ship brings those spares, people vote again and may stay | Invented |
 | Knowledge, `society.ts` | One number from 0 to 1. Experts and schools raise it toward what they can hold between them: 0.35 + 0.65 × (1 − exp(−experts / 24)). Above that, it fades by up to 4.5% a year of the difference | Theoretical. That small, cut-off groups lose crafts is an [idea from anthropology][tasmania] that others [dispute][vaesen]; the numbers are invented. Knowledge improves harvests, power, work, and repairs |
@@ -282,7 +283,7 @@ We checked each item against the code.
 2. **Change it.** Name the source in a comment, or say that the number is invented. Use the functions in `src/core/math.ts`; a lint rule bans the engine's own. Change stocks with `move`, and give every event a cause.
 3. **Test it.** Run `npm test`. Add the case that showed the problem to `rules.test.ts`.
 4. **Compare many runs** before and after, with the same seeds.
-5. **Update this document.** Raise `RULES_VERSION` in `engine.ts`, now 12, if old experiments no longer replay.
+5. **Update this document.** Raise `RULES_VERSION` in `engine.ts`, now 13, if old experiments no longer replay.
 
 | Test in `test/core` | What it guards |
 |---|---|

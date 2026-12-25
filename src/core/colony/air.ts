@@ -39,6 +39,7 @@ const ROOM_CUBIC_METERS: Partial<Record<StructureKind, number>> = {
   greenhouse: 1_800,
   clinic: 900,
   school: 900,
+  'common-hall': 1_400,
   workshop: 1_200,
   foundry: 1_200,
   'electronics-works': 2_500,

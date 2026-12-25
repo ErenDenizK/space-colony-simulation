@@ -120,7 +120,7 @@ export function measurePowerDemand(context: ColonyContext): PowerDemand {
     nitrogenFromAir(facts) > 0 ? (state.air.wonPerDay * nitrogenKilowattHours(facts)) / 24 : 0;
   const envelopes = structuresOf(state, 'lifting-envelope').length * 2;
   let industry = 0;
-  for (const kind of ['clinic', 'school'] as const) {
+  for (const kind of ['clinic', 'school', 'common-hall'] as const) {
     industry += structuresOf(state, kind).length * STRUCTURE_TYPES[kind].power;
   }
   for (const kind of INDUSTRY_KINDS) {

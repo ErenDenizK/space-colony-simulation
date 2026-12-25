@@ -2,6 +2,7 @@
 
 import { ageYears, living, luck, move, record, setStatus, standing, typeOf } from '../colony.ts';
 import { GREENHOUSE_FEEDS, HOUSE_CAPACITY } from '../content.ts';
+import { HALL_TOWN } from './society.ts';
 import { mainLoss } from '../burden.ts';
 import {
   DAYS_PER_YEAR,
@@ -29,6 +30,7 @@ function keptCounts(context: ColonyContext): Partial<Record<StructureKind, numbe
     greenhouse: Math.ceil((count * 1.35) / GREENHOUSE_FEEDS) + 1,
     clinic: 1 + Math.floor(count / 150),
     school: children ? 1 + Math.floor(count / 210) : 0,
+    'common-hall': count >= HALL_TOWN ? 1 : 0,
     foundry: 1 + Math.floor(count / 85),
     workshop: 1 + Math.floor(count / 70),
   };

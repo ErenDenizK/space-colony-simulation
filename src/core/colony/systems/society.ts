@@ -4,7 +4,15 @@ import { clamp, exp, power } from '../../math.ts';
 import { chanceWithin } from '../../random.ts';
 import { holdElection } from './council.ts';
 import { roomForAll } from './supply.ts';
-import { currentHome, living, luck, record, recentEvents, structuresOf } from '../colony.ts';
+import {
+  currentHome,
+  eventsOf,
+  living,
+  luck,
+  record,
+  recentEvents,
+  structuresOf,
+} from '../colony.ts';
 import {
   DAYS_PER_YEAR,
   STEP_DAYS,
@@ -18,6 +26,27 @@ import {
 
 /** People wait this long before they bring down the next council, in days. */
 const STRIKE_GAP_DAYS = 900;
+
+/**
+ * The common hall: one room that holds the whole town.
+ *
+ * All three numbers are invented. A town that can stand in one room keeps its holidays, its
+ * funerals, and its arguments in the open, so it bears a loss better. A town that has outgrown
+ * its halls, or lost them, gets the smaller part of that.
+ */
+export const HALL_HOLDS = 120;
+/** The smallest town that wants a hall, and keeps one while it shrinks. */
+export const HALL_TOWN = 40;
+/** How much being able to meet lifts the mood at rest. */
+const HALL_MORALE = 0.05;
+/** Share of grief that is left when the town can mourn together. */
+const HALL_GRIEF = 0.75;
+
+/** Share of the town that its working halls can gather at once, from 0 to 1. */
+export function gathering(state: ColonyState, people: number): number {
+  if (people === 0) return 0;
+  return clamp((structuresOf(state, 'common-hall').length * HALL_HOLDS) / people, 0, 1);
+}
 
 const HARDSHIP: Record<ShortageKind, number> = {
   power: 0.25,
@@ -69,7 +98,9 @@ function hardship(context: ColonyContext): number {
 function updateMood(context: ColonyContext, people: readonly Person[]): void {
   const { state, facts } = context;
   const { society } = state;
-  const grief = clamp((society.recentLoss / people.length) * 2.2, 0, 0.55);
+  const met = gathering(state, people.length);
+  const grief =
+    clamp((society.recentLoss / people.length) * 2.2, 0, 0.55) * (1 - (1 - HALL_GRIEF) * met);
   society.recentLoss *= 1 - STEP_DAYS / 420;
   const load = hardship(context);
   const dark = facts.star === null ? 0.05 : 0;
@@ -82,7 +113,15 @@ function updateMood(context: ColonyContext, people: readonly Person[]): void {
   );
   const lost = 1 - people.length / most;
   const emptiness = 0.2 * lost * lost;
-  const shared = 0.68 - load * 0.55 - grief - emptiness - 0.18 * society.rationing - dark - alone;
+  const shared =
+    0.68 +
+    HALL_MORALE * met -
+    load * 0.55 -
+    grief -
+    emptiness -
+    0.18 * society.rationing -
+    dark -
+    alone;
   let total = 0;
   for (const person of people) {
     const bonds =
@@ -264,6 +303,42 @@ function considerLeaving(context: ColonyContext, people: readonly Person[]): voi
   });
 }
 
+/** The first day on which the whole town fits under one roof, and the day it no longer does. */
+function tellOfTheHall(context: ColonyContext, people: readonly Person[]): void {
+  const { state } = context;
+  const halls = structuresOf(state, 'common-hall');
+  const fits = halls.length > 0 && gathering(state, people.length) >= 1;
+  const told = eventsOf(state, 'milestone').findLast(
+    (event) => event.text === HALL_OPEN || event.text === HALL_OUTGROWN,
+  );
+  if (fits === (told?.text === HALL_OPEN)) return;
+  if (fits && people.length < HALL_TOWN) return;
+  if (!fits && !told) return;
+  record(state, {
+    kind: 'milestone',
+    weight: 1,
+    text: fits ? HALL_OPEN : HALL_OUTGROWN,
+    causes: fits
+      ? [
+          { fact: `${people.length} people live here, and the hall holds ${HALL_HOLDS}.` },
+          ...recentEvents(state, ['built'], 400, 1),
+        ]
+      : halls.length === 0
+        ? [
+            { fact: 'No hall is standing.' },
+            ...recentEvents(state, ['failure', 'worn-out', 'abandoned', 'fire'], 400, 1),
+          ]
+        : [
+            {
+              fact: `${people.length} people live here, and the halls hold ${halls.length * HALL_HOLDS}.`,
+            },
+          ],
+  });
+}
+
+const HALL_OPEN = 'The whole town can stand in one room.';
+const HALL_OUTGROWN = 'The town no longer fits in one room. People meet in the lanes again.';
+
 export const societySystem: ColonySystem = {
   id: 'society',
   purpose: 'Follows mood, caution, and knowledge, and what people do when hope runs out.',
@@ -272,6 +347,7 @@ export const societySystem: ColonySystem = {
   step(context) {
     const people = living(context.state);
     if (people.length === 0) return;
+    tellOfTheHall(context, people);
     updateMood(context, people);
     updateCaution(context);
     updateKnowledge(context, people);

@@ -39,6 +39,7 @@ const INSIDE: Partial<Record<StructureKind, number>> = {
   greenhouse: 5,
   clinic: 9,
   school: 22,
+  'common-hall': 6,
   workshop: 10,
   foundry: 10,
   'electronics-works': 18,

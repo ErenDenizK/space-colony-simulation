@@ -155,6 +155,7 @@ const DISTRICTS: Record<StructureKind, District> = {
   house: 'homes',
   clinic: 'homes',
   school: 'homes',
+  'common-hall': 'homes',
   'electronics-works': 'works',
   workshop: 'works',
   foundry: 'works',
@@ -620,6 +621,10 @@ function layTown(
     clinic: round
       ? { ...ahead(front, 44, -30), heading: front - 0.96, cost: 0 }
       : { ...ahead(front, 29, -20), heading: front - 0.9, cost: 0 },
+    // The hall faces the square from the other side, so that the town meets between the two.
+    'common-hall': round
+      ? { ...ahead(front, -46, -34), heading: front + 0.96, cost: 0 }
+      : { ...ahead(front, 24, -54), heading: front + 0.42, cost: 0 },
   };
   for (const slot of Object.values(heart)) taken.push({ x: slot.x, z: slot.z, r: 16 });
 

@@ -231,6 +231,21 @@ export const STRUCTURE_TYPES: Record<StructureKind, StructureType> = {
     failuresPerYear: 0.03,
     priority: 7,
   },
+  'common-hall': {
+    kind: 'common-hall',
+    label: 'Common hall',
+    use: 'one room that holds the whole town',
+    // A floor of 350 square meters under a single span: much material, few machines.
+    material: 34_000,
+    parts: 2_200,
+    electronics: 140,
+    labor: 760,
+    power: 7,
+    crew: {},
+    lifetimeYears: 50,
+    failuresPerYear: 0.03,
+    priority: 7,
+  },
   'lifting-envelope': {
     kind: 'lifting-envelope',
     label: 'Lifting balloon',

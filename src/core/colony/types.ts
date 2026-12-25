@@ -92,6 +92,7 @@ export type StructureKind =
   | 'electronics-works'
   | 'clinic'
   | 'school'
+  | 'common-hall'
   | 'lifting-envelope';
 
 export type StructureStatus = 'working' | 'broken' | 'ruined';

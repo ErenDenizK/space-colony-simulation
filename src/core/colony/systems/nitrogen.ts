@@ -220,6 +220,7 @@ function spareRooms(context: ColonyContext): Structure[] {
   };
   return [
     ...spare('school', 1 + Math.floor(people / 220)),
+    ...spare('common-hall', 1 + Math.floor(people / 400)),
     ...spare('clinic', 1 + Math.floor(people / 160)),
     ...spare('foundry', 1 + Math.floor(people / 90)),
     ...spare('greenhouse', greenhousesFor(state, people * FOOD_USE * MOST_FOOD)),

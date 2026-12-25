@@ -20,6 +20,7 @@ import {
   ageYears,
   electronicsFor,
   eventsOf,
+  recentEvents,
   living,
   materialFor,
   move,
@@ -47,6 +48,7 @@ import {
   type StructureKind,
 } from '../types.ts';
 import { DISTANCE_ROOMS, SEALED_SPOILS, ruleOf, sealedDays } from '../rules.ts';
+import { HALL_HOLDS, HALL_TOWN } from './society.ts';
 import { yearlyUpkeep } from './industry.ts';
 import { dailyNeeds } from './life-support.ts';
 import { envelopesNeeded } from './lift.ts';
@@ -60,6 +62,15 @@ export interface Need {
   urgency: number;
   reason: string;
   causes: EventCause[];
+}
+
+/** What a council points at when it asks for a hall: the mood, or the last hard year. */
+function moodCause(state: ColonyState): EventCause[] {
+  if (state.society.morale > 0.6) return [];
+  return [
+    ...recentEvents(state, ['unrest'], 4 * DAYS_PER_YEAR, 1),
+    ...mainLoss(state, 4 * DAYS_PER_YEAR, 0.1),
+  ];
 }
 
 function countOwned(context: ColonyContext, kind: StructureKind): number {
@@ -270,6 +281,17 @@ export function assessNeeds(context: ColonyContext): Need[] {
     people >= 26 && children ? 1 + Math.floor(people / 220) : 0,
     1.1,
     'Children are growing up here.',
+  );
+  // A town builds its hall once it is a town. It is the cheapest thing here that only the
+  // people need, so it waits behind every machine and every bed. A hall holds 1,400 cubic
+  // meters of air, three houses' worth, so nobody raises one while the nitrogen is thin.
+  const airToSpare = facts.breathable || yearsOfNitrogen(context) > 6;
+  add(
+    'common-hall',
+    people >= HALL_TOWN && airToSpare ? Math.ceil(people / HALL_HOLDS) : 0,
+    1 + 0.4 * ambition,
+    `${people} people have nowhere to meet as a whole.`,
+    moodCause(state),
   );
   // With ships, a chip works can wait until the colony is large. Without them it cannot.
   const alone = state.supply.nextShipDay === null;

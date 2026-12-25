@@ -79,6 +79,8 @@ export const CATALOG: Record<ObjectKind, CatalogEntry> = {
   ),
   clinic: designed('clinic-0', 'clinic-1'),
   school: designed('school-0', 'school-1'),
+  // The hall is the school's tent, wider and with no classroom under it. It needs a design.
+  'common-hall': designed('common-hall-0', 'common-hall-1'),
   // An envelope and the deck that it carries are one design.
   'lifting-envelope': designed('platform'),
   platform: designed('platform'),
