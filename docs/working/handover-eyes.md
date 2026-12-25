@@ -1,10 +1,29 @@
 # Handover: eyes
 
-Branch `claude/eyes`. The session owns `src/view/eyes/`, `tools/sweep.ts`, and the decisions 0050 to 0059.
+Branch `claude/eyes`. The session owns `src/view/camera/`, `src/view/eyes/`, `tools/sweep.ts`, and the decisions 0050 to 0059.
 
 ## Done
 
 - **Heat eye** ([decision 0050](../decisions/0050-warmth-that-leaves.md)). `heat.ts` has the physics, `heat-sight.ts` the tables, `shaders.ts` the colors, `eyes.ts` the opening and shutting, and `prune.ts` takes out of a borrowed shader what the eye never calls.
+
+- **Free camera** ([decision 0053](../decisions/0053-a-hand-on-the-ground.md), [how to use it](../camera.md)). Drag, wheel, and keys have been tried on the live page, without a graphics card.
+
+## What follows a free eye
+
+| Follows | Not yet |
+|---|---|
+| People in rooms and outside, their own bodies, the lamp and the window that the sheet tells about, rotors, the sea, names and orbits far outside, the fixed stars while years pass | Fine ground, stones, shadows, exposure, clouds, and waves: being built on `work/cam-ground`, `work/cam-shadow`, and `work/cam-air` in worktrees of this session |
+
+## For the interface
+
+`src/app/` belongs to the interface session, so only the binding of the camera is in `main.ts`. The rest has been tried and taken back. `git show b90b979 -- src/app/main.ts` has it as code:
+
+- `isDown` should also ask `view.isAtWindow`. Otherwise the sheet tells about a resident while the hand is over a hill. The same goes for `shared.remember` and for the words at `position > 0.77`.
+- The two heads of the sheet change places at once when a hand comes to a window, so they need a moment of their own.
+- A hand moves without a `heading`, so somebody has to notice when `isDown`, `isOutside`, or the resident changes, and show the buttons anew.
+- `playFrom` compares `position` with the hill. A free eye has to fly there in any case, and the years begin once `view.camera.isReturning` is false.
+- Rooms fill and empty at one edge. A hand that wavers there rebuilds the town each time, so there should be two edges.
+- `adapt` only ever lowers the sharpness. A free eye meets heavy places and leaves them again.
 
 ## How to open an eye
 
@@ -19,11 +38,13 @@ For tools: `"sight": "heat"` in a shot of `tools/shoot.ts`, and `"opened": 0.5` 
 
 | File | What |
 |---|---|
-| `src/view/stage.ts` | `eyes`, one call before the last pass, and `each` hands the town to its step |
-| `src/view/view.ts` | `setEye`, one line in `advance`, one in `render` |
+| `src/view/stage.ts` | `EyePose.hand`, `eyes`, one call before the last pass, and `each` hands the town to its step |
+| `src/view/view.ts` | `camera`, `position` as a way of asking how near one is, `lookAround`, `isAtWindow`, `setEye`, one line in `advance`, one in `render` |
+| `src/view/shown.ts`, `walkers.ts`, `company.ts` | `near`, `windowNear`, `whereIs`, `floorAt`, `spin`, a `reach` for bodies, and `turnedBy` |
 | `src/view/town.ts` | `rows` |
 | `src/view/warmth.ts` | Four exports, and `givenOff` and `wasteWatts` |
-| `src/app/lab.ts` | `sight` and `opened` |
+| `src/app/lab.ts` | `sight`, `opened`, and `free` |
+| `src/app/main.ts` | `bindGestures` and `view.camera.onChange` |
 
 ## Half done
 
@@ -33,7 +54,7 @@ For tools: `"sight": "heat"` in a shot of `tools/shoot.ts`, and `"opened": 0.5` 
 
 ## Next
 
-1. The two other eyes. 2. The balance of all worlds, once the rules are at version 18. 3. Draws by lot from number 9 on.
+1. The free camera: a ring of eight directions at five heights on three worlds, and what is ugly in it. 2. The heat eye as a real instrument, on `work/eye-heat`. 3. The two other eyes. 4. The balance of all worlds, once the rules are at version 18. 5. Draws by lot from number 9 on.
 
 ## Surprises
 
