@@ -4,6 +4,7 @@ import { PartBin } from '../../objects/src/kit/shapes';
 import { dress } from '../hall-parts/dress';
 import { entrance } from '../hall-parts/entrance';
 import { roofPad } from '../hall-parts/pad';
+import { withMotions } from '../motion';
 import { addBall } from './balls';
 import { addCells, CELL_LAMPS, WATER } from './cells';
 import { BALLS, DOOR } from './form';
@@ -70,6 +71,7 @@ export const definition: ObjectDefinition = {
     });
     const glow = lit * (1.2 + 2 * nightness);
     const root = dress(parts, context, {
+      leaf: door.leaf,
       dust,
       wear,
       rooms: {
@@ -97,6 +99,6 @@ export const definition: ObjectDefinition = {
         sizeMeters: 0.2,
       },
     ];
-    return { root, lamps };
+    return withMotions({ root, lamps }, { door: door.leaf.motion });
   },
 };

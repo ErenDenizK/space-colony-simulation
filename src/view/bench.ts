@@ -8,6 +8,7 @@
 import { DAYS_PER_YEAR, type ColonyState, type Person } from '../core/colony/types.ts';
 import { clamp } from '../core/math.ts';
 import { placeOnHeap, standingBack, type Ground, type Lookout } from './lookout.ts';
+import type { Movement } from './objects/motions.ts';
 import type { Placement } from './settlement.ts';
 
 /** The bench, right of the eye and ahead of it, in meters. */
@@ -16,8 +17,6 @@ const BENCH = { right: -2.2, ahead: 5 };
 const ROOM = 6;
 /** The pennant, right of the eye and ahead of it, in meters. */
 const PENNANT = { right: 2.7, ahead: 8.5 };
-const FLYING_MOMENTS = 8;
-const HANGING = 8;
 /**
  * Weight of the cloth, in kilograms per square meter. The wind has to press harder than that, or
  * the cloth hangs. Canvas for tents weighs 0.1 to 0.4.
@@ -61,20 +60,36 @@ export function sittersOn({ people }: ColonyState, day: number): number[] {
   return grown.length > 0 ? [LEANING] : [];
 }
 
+/** People who have lost heart do not go and look at their town. A strike comes at 0.36. */
+const SITTING_MORALE = 0.45;
+
+/**
+ * Whether anybody feels like sitting on the heap: not after a flare or in a deep storm. In an
+ * outbreak (0.4 of the usual walks), the open air is still better than a room full of the sick.
+ */
+export const feelLikeSitting = (morale: number, outdoors: number): boolean =>
+  morale >= SITTING_MORALE && outdoors > 0.3;
+
 /** Whether people come to the bench at this hour. Without a day, some always do. */
 export const isEvening = (clock: number | null): boolean =>
   clock === null || (clock > 0.66 && clock < 0.9);
 
-/** Which moment of its wave the pennant shows. */
+/** Which pennant hangs from its pole, and how the wind moves it. */
+export interface Pennant {
+  variant: 0 | 1;
+  motion?: Movement;
+}
+
+/** What the wind does with the pennant after some seconds. */
 export function pennantAt(
   { airDensity, windMetersPerSecond }: { airDensity: number; windMetersPerSecond: number },
   gravity: number,
   seconds: number,
-): number {
+): Pennant {
   const pressure = 0.5 * airDensity * windMetersPerSecond ** 2;
-  if (pressure < CLOTH * gravity) return HANGING;
+  if (pressure < CLOTH * gravity) return { variant: 1 };
   const waves = clamp((windMetersPerSecond * 0.5) / CLOTH_LENGTH, 0.5, 1.8);
-  return Math.floor(seconds * waves * FLYING_MOMENTS) % FLYING_MOMENTS;
+  return { variant: 0, motion: { name: 'fly', share: seconds * waves } };
 }
 
 /** The bench, those who sit on it, and the pennant, on a heap of this size. */
@@ -82,7 +97,7 @@ export function benchOn(
   lookout: Lookout,
   scale: number,
   ground: Ground,
-  { sitters, pennant, wind }: { sitters: readonly number[]; pennant: number; wind: number },
+  { sitters, pennant, wind }: { sitters: readonly number[]; pennant: Pennant; wind: number },
 ): Placement[] {
   const back = standingBack(lookout, scale) - BENCH.ahead;
   if (back + BENCH.ahead < ROOM) return [];
@@ -98,7 +113,7 @@ export function benchOn(
   const thing = { structure: null, scale: 1, dug: true };
   return [
     { ...thing, ...middle, heading, kind: 'bench', variant: 0 },
-    { ...thing, ...mast, heading: wind, kind: 'pennant', variant: pennant },
+    { ...thing, ...mast, heading: wind, kind: 'pennant', ...pennant },
     ...sitters.map((variant): Placement => {
       const [left, forward] = SEATS[variant]!;
       return {

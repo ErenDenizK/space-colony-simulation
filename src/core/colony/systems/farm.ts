@@ -90,6 +90,7 @@ export const farmSystem: ColonySystem = {
     const endDay =
       state.clock.day + random.between(80, 210) + (great ? rare.between(...GREAT_DAYS) : 0);
     farm.blight = { event, share, endDay };
+    farm.past.push({ event, share, startDay: state.clock.day, endDay });
     farm.spores = { disease, event, endDay: endDay + SPORES_LAST_DAYS };
   },
 };

@@ -1,7 +1,9 @@
 /** The ground: quiet open plains, layered rock walls, frost, and water. */
 
 import { AIR, LIGHT } from './air.ts';
+import { COVER } from './cover.ts';
 import { SWELL, WATER } from './sea.ts';
+import { SETTLED } from './settled.ts';
 
 export const TERRAIN_VERTEX = /* glsl */ `
 precision highp float;
@@ -50,6 +52,7 @@ uniform float uStrataHeight;
 uniform sampler2D uWorn;
 uniform vec2 uWornArea; // half width in meters, strength
 uniform float uRipples;
+uniform vec2 uWind; // direction toward which the wind blows, along x and z
 uniform vec3 uGrain; // streaks, pits, nets
 uniform vec4 uSeam; // color of cracks between plates of ice, amount
 
@@ -63,6 +66,16 @@ vec2 climateAt(vec3 planet) {
   float along = normalize(planet).y;
   float ragged = (texture(uNoise, planet / 21000.0).r - 0.5) * 0.16 + (texture(uNoise, planet / 5200.0).g - 0.5) * 0.05;
   return texture(uClimate, vec2((along + ragged) * 0.5 + 0.5, 0.5)).rg;
+}
+
+/** How far whatever is warm has cleared the ground of frost, from 0 to 1. */
+float warmAt(vec3 p) {
+  if (uWornArea.y <= 0.0 || max(abs(p.x), abs(p.z)) >= uWornArea.x) return 0.0;
+  float warm = texture(uWorn, p.xz / uWornArea.x * 0.5 + 0.5).g;
+  if (warm <= 0.0) return 0.0;
+  // Its edge follows small hollows and stones.
+  float uneven = texture(uNoise, vec3(p.x / 31.0, 0.29, p.z / 31.0)).r * 0.6 + texture(uNoise, vec3(p.z / 9.0, 0.61, p.x / 9.0)).g * 0.4;
+  return smoothstep(0.36, 0.64, warm + (uneven - 0.5) * 0.36);
 }
 
 /** Color of the ground. \`walls\` is 1 on bare rock and 0 on open ground. */
@@ -80,10 +93,9 @@ vec3 groundColor(vec3 p, vec3 planet, float altitude, float level, float walls, 
   vec3 rock = texture(uStrata, vec2(band, 0.5)).rgb;
   color = mix(color, rock, walls);
   float hold = smoothstep(0.52, 0.8, level + (warp * 0.2));
-  return mix(color, uFrostColor, climateAt(planet).r * hold * mix(1.0, 0.86, soft));
+  return mix(color, uFrostColor, climateAt(planet).r * hold * mix(1.0, 0.86, soft) * (1.0 - warmAt(p)));
 }
 
-const vec2 WIND = vec2(0.36, 0.933);
 
 /** Slow sway along a line, from 0 to 1. */
 float swayAt(float along) {
@@ -146,7 +158,7 @@ float grain(vec2 at, vec3 planet, float bare, inout vec3 n, inout float open, in
   // Streaks lie along the wind, long and thin, and bend around hills.
   if (uGrain.x > 0.0) {
     vec2 bent = at + (wide.rg - 0.5) * 260.0;
-    vec2 along = vec2(dot(bent, WIND), dot(bent, vec2(-WIND.y, WIND.x)));
+    vec2 along = vec2(dot(bent, uWind), dot(bent, vec2(-uWind.y, uWind.x)));
     float long_ = texture(uNoise, vec3(along.x / 2600.0, along.y / 430.0, 0.37)).r;
     float thin = texture(uNoise, vec3(along.x / 1100.0, along.y / 120.0, 0.71)).g;
     float streak = smoothstep(0.35, 0.95, long_) * 0.6 + smoothstep(0.4, 1.0, thin * (0.6 + 0.5 * long_)) * 0.7;
@@ -187,11 +199,11 @@ void ripple(vec3 p, vec3 planet, float away, float worn, inout vec3 n, inout flo
   vec2 at = p.xz;
   vec4 wide = texture(uNoise, planet / 310.0);
   vec4 bend = texture(uNoise, planet / 95.0);
-  float phase = dot(at, WIND) * 2.0 + (wide.r - 0.5) * 34.0 + (bend.a - 0.5) * 7.0;
+  float phase = dot(at, uWind) * 2.0 + (wide.r - 0.5) * 34.0 + (bend.a - 0.5) * 7.0;
   float patches = smoothstep(0.3, 0.75, wide.g) * uRipples;
   float fine = 1.0 - smoothstep(0.14, 0.6, fwidth(phase));
   float crest = sin(phase);
-  vec3 slope = vec3(WIND.x, 0.0, WIND.y) * cos(phase + 0.35 * crest);
+  vec3 slope = vec3(uWind.x, 0.0, uWind.y) * cos(phase + 0.35 * crest);
   n = normalize(n - slope * 0.13 * patches * fine * close + vec3(bend.r - 0.5, 0.0, bend.g - 0.5) * 0.12 * close);
   open *= 1.0 - 0.07 * close * fine * patches * (0.5 - 0.5 * crest);
 }
@@ -243,7 +255,7 @@ vec3 coveredGround(vec3 p, vec3 planet, float altitude, float level, float walls
   vec3 color = groundColor(p, planet, altitude, level, walls, clamp(mixed + soft * 0.45, 0.0, 1.0)) * tone;
   color = mix(color * (1.0 - 0.1 * dune * (1.0 - uFrost) * (1.0 - uSeam.a)), uSeam.rgb, dune * uSeam.a * 0.62);
   // Trodden snow turns gray, and trodden dust shows the darker soil below.
-  vec3 trodden = mix(uPlain * 0.66, mix(uFrostColor, uPlain, 0.3) * 0.62, uFrost);
+  vec3 trodden = mix(uPlain * 0.66, mix(uFrostColor, uPlain, 0.3) * 0.62, uFrost * (1.0 - warmAt(p)));
   return mix(color, trodden, worn * 0.62);
 }
 `;
@@ -254,6 +266,8 @@ precision highp sampler2DShadow;
 ${AIR}
 ${LIGHT}
 ${GROUND}
+${COVER}
+${SETTLED}
 uniform vec3 uSeaColor;
 uniform vec3 uIceColor;
 #ifdef SEA
@@ -262,7 +276,9 @@ ${WATER}
 in float vLift;
 #endif
 uniform vec2 uBelts; // number, contrast
-uniform float uLava; // share of the basins where molten rock shows
+uniform float uLava; // how lively the volcanoes are, from 0 to 1
+uniform int uVents;
+uniform vec4 uVent[14]; // direction from the middle of the planet, and radius of the cone
 uniform float uEmber; // its light
 uniform vec4 uDeckShade; // middle of the settlement's shade on the deck, radius
 in vec3 vPosition;
@@ -289,35 +305,76 @@ vec3 billows(vec3 planet, float foot) {
   return vec3(dot(uTurn[0], slope), dot(uTurn[1], slope), dot(uTurn[2], slope));
 }
 
+const vec3 FRESH_ROCK = vec3(0.022, 0.02, 0.021);
+
 /**
- * Light of molten rock where the crust of a basin has cracked. It keeps a distance from the
- * settlement, because nobody would have landed on it.
+ * Molten rock of a volcano: a lake where the top has fallen in, and flows down the flanks. Returns
+ * how much of the ground is fresh black rock, and how hot the part is that still glows.
  */
-vec3 molten(vec3 planet, float basin, float away) {
-  float field = uLava * smoothstep(0.62, 0.86, basin) * smoothstep(900.0, 2600.0, length(vPosition));
-  if (field <= 0.0) return vec3(0.0);
+vec2 molten(vec3 planet, float away) {
   float foot = max(length(dFdx(planet)), length(dFdy(planet)));
-  vec4 wide = texture(uNoise, planet / 9100.0);
-  vec4 middle = texture(uNoise, planet / 2300.0 + 0.31);
-  // Most of the crust is cold and black. It breaks open only here and there.
-  float lively = smoothstep(0.56, 0.86, wide.b * 0.72 + middle.a * 0.42);
-  // Cracks run where a smooth field crosses its middle. Dividing by its slope gives their width.
-  float light = 0.0;
-  float size = 5200.0;
-  for (int i = 0; i < 3; i++) {
-    vec3 q = planet / size + wide.rgb * 0.16;
-    float v = texture(uNoise, q).r - 0.5;
-    float slope = max(fwidth(v) / max(foot, 1e-3), 0.1 / size);
-    float apart = abs(v) / slope;
-    float width = size * mix(0.0008, 0.006, lively);
-    // A crack thinner than a pixel is drawn as wide as one, and dimmer.
-    float drawn = max(width, foot * 0.8);
-    light += smoothstep(drawn * 1.5, drawn * 0.3, apart) * min(1.0, width / drawn) * (1.0 - 0.25 * float(i));
-    size *= 0.36;
+  vec3 out_ = normalize(planet);
+  float black = 0.0;
+  float heat = 0.0;
+  for (int i = 0; i < uVents; i++) {
+    vec3 axis = uVent[i].xyz;
+    float radius = uVent[i].w;
+    vec3 to = (out_ - axis) * length(planet);
+    float d = length(to);
+    if (d > radius) continue;
+    float r = d / radius;
+    vec3 east = normalize(cross(axis, vec3(0.31, 0.9, 0.2)));
+    float angle = atan(dot(to, cross(axis, east)), dot(to, east));
+    vec4 middle = texture(uNoise, planet / (radius * 0.21));
+    vec4 small = texture(uNoise, planet / (radius * 0.05));
+
+    // The lake has a crust of plates. They drift apart, and the seams glow.
+    float shore = r + (middle.r - 0.5) * 0.03;
+    float lake = smoothstep(0.104, 0.098, shore);
+    if (lake > 0.0) {
+      vec2 at = vec2(dot(to, east), dot(to, cross(axis, east))) + (small.rg - 0.5) * radius * 0.012;
+      float size = radius * 0.024;
+      float seam = net(at / size) * size;
+      float wideSeam = max(radius * 0.0016, foot * 0.7);
+      float glowing = smoothstep(wideSeam * 1.6, wideSeam * 0.3, seam) * min(1.0, radius * 0.0022 / wideSeam);
+      float rim = smoothstep(0.086, 0.1, shore);
+      black = max(black, lake);
+      heat = max(heat, lake * clamp(0.1 + 0.9 * glowing + 0.8 * rim * middle.g, 0.0, 1.0));
+    }
+
+    // Flows leave the edge, bend with the ground, and grow wide and cold on their way.
+    for (int k = 0; k < 6; k++) {
+      vec3 luck = hash3(vec2(float(i) * 7.0 + 3.0, float(k) * 13.0 + 1.0));
+      if (luck.x > 0.35 + 0.5 * uLava) continue;
+      // One path for each flow, so that it never breaks into crumbs. It swings wider as it slows.
+      vec3 swing = hash3(vec2(float(i) * 5.0 + 11.0, float(k) * 9.0 + 2.0)) * 2.0 * PI;
+      float down = smoothstep(0.08, 0.6, r);
+      float bend = down * (0.17 * sin(r * 9.0 + swing.x) + 0.07 * sin(r * 23.0 + swing.y) + 0.03 * sin(r * 61.0 + swing.z));
+      float turn = angle + bend + (small.a - 0.5) * 0.02 - (float(k) + 0.15 + 0.7 * luck.y) / 6.0 * 2.0 * PI;
+      turn -= 2.0 * PI * floor(turn / (2.0 * PI) + 0.5);
+      if (abs(turn) > 1.2) continue;
+      // Where a path runs across the slope, the way to its middle is shorter than the arc.
+      float across = r * down * (1.5 * cos(r * 9.0 + swing.x) + 1.6 * cos(r * 23.0 + swing.y) + 1.8 * cos(r * 61.0 + swing.z));
+      float side = abs(sin(turn)) * d / sqrt(1.0 + across * across);
+      float along = (r - 0.09) / (mix(0.3, 0.9, luck.z * luck.z) - 0.09);
+      if (along < 0.0 || along > 1.1) continue;
+      float reach = radius * mix(0.01, 0.034, along) * (0.8 + 0.5 * middle.b);
+      float body = smoothstep(reach + foot, reach * 0.8, side) * smoothstep(1.06, 0.98, along + (side * side) / (reach * reach) * 0.05);
+      black = max(black, body);
+      // The middle still runs. Its skin breaks where the slope is steep, and at the front.
+      float channel = max(reach * mix(0.5, 0.2, along), foot * 0.6);
+      float run = smoothstep(channel, channel * 0.25, side) * min(1.0, reach * 0.5 / channel);
+      float torn = smoothstep(0.3, 0.72, small.r * 0.6 + small.g * 0.4 + 0.3 * (1.0 - along));
+      float front = smoothstep(0.86, 1.0, along) * smoothstep(0.55, 0.8, small.b);
+      heat = max(heat, body * (run * torn * mix(1.0, 0.35, along) + 0.5 * front));
+    }
   }
-  float lake = smoothstep(0.8, 0.84, wide.r * 0.45 + middle.g * 0.55) * 1.2;
-  float heat = field * clamp(light * (0.12 + 1.1 * lively) + lake * lively, 0.0, 1.3);
-  // Hot rock is orange, and what has begun to cool is red.
+  // Nobody would have landed beside a flow.
+  return vec2(black, heat) * smoothstep(900.0, 2600.0, length(vPosition));
+}
+
+/** Hot rock is orange, and what has begun to cool is red. */
+vec3 ember(float heat) {
   return uEmber * heat * mix(vec3(1.0, 0.075, 0.008), vec3(1.0, 0.27, 0.04), clamp(heat, 0.0, 1.0));
 }
 
@@ -378,7 +435,7 @@ void main() {
 
   vec3 color;
   float walls = 0.0;
-  float gloss = 0.0;
+  Cover cover = Cover(1.0, 0.0, 0.0, 0.0);
   if (uCloudWorld > 0.5) {
     // Winds draw the clouds out into belts. Their borders wave and curl.
     float along = normalize(planet).y;
@@ -404,14 +461,15 @@ void main() {
     bare *= smoothstep(0.0, 4.0, sea);
 #endif
     color = coveredGround(vPosition, planet, altitude, level, walls, bare, vGround.b, vGround.g, worn, n, open);
+    cover = Cover(mix(1.0, -1.0, walls), walls, 0.0, worn);
+    settle(vPosition, cover);
   }
 
 #ifdef SEA
-  // A dark, damp shore, darkest where the last wave has been.
-  float damp = mix(2.0, 9.0, smoothstep(1500.0, 7000.0, away));
+  wash(sea, shore, away, cover);
   float soaked = shore.soaked * (1.0 - wet) * (1.0 - ice);
   vec3 dry = color;
-  color *= mix(1.0, 0.72, smoothstep(damp, 0.0, sea) * (1.0 - ice)) * mix(1.0, 0.7, soaked);
+  color *= mix(1.0, 0.72, cover.damp * (1.0 - ice)) * mix(1.0, 0.7, soaked);
   if (ice > 0.0) {
     // Sea ice breaks into plates. Dark water shows where they part, wide in some places, closed in others.
     vec4 drifted = texture(uNoise, planet / 3300.0);
@@ -447,9 +505,10 @@ void main() {
     color *= uDeckShade.w > 0.0 ? 1.0 - 0.5 * smoothstep(1.25, 0.55, edge) : 1.0;
   }
 
+  vec2 fresh = uVents > 0 ? molten(planet, away) : vec2(0.0);
+  color = mix(color, FRESH_ROCK, 0.93 * fresh.x);
   Light light = lightAt(vPosition, n, open, uPlain);
-  vec3 result = reflected(color, light);
-  if (uLava > 0.0) result += molten(planet, vGround.b, away) * (1.0 - walls);
+  vec3 result = reflected(color, light) + ember(fresh.y);
 
   if (uCloudWorld > 0.5) {
     // Cloud lets light in and scatters it on, so shaded sides glow and edges facing the star burn.

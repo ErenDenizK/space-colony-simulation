@@ -1,4 +1,14 @@
-import type { Vector3 } from 'three';
+import {
+  Bone,
+  Float32BufferAttribute,
+  Matrix4,
+  type Mesh,
+  type Object3D,
+  Skeleton,
+  SkinnedMesh,
+  Uint16BufferAttribute,
+  Vector3,
+} from 'three';
 import { blend, PALETTE, shade } from '../../objects/src/kit/palette';
 import { clamp01, gridSurface, lerp, type PartBin, smoothstep } from '../../objects/src/kit/shapes';
 import { thinTube, v } from '../power-kit/plain';
@@ -120,4 +130,83 @@ export function addStreamer(parts: PartBin, start: Vector3, lift: number, turn: 
       .map((station) => at(station, -1)),
   ];
   parts.add('canvas', thinTube(end, 0.0055, 5), shade(PALETTE.accent, 0.62));
+}
+
+/** Stations between two bones of the cloth. */
+const BONE_EVERY = 4;
+
+/**
+ * The same streamer on a row of bones, so that it can fly. `parts` gets the cloth as it lies at
+ * `turn`, and `pose` moves it on through its cycle.
+ */
+export class FlyingStreamer {
+  private readonly bones: Bone[];
+  private readonly skeleton: Skeleton;
+  private readonly rest: Station[];
+
+  constructor(
+    private readonly start: Vector3,
+    private readonly lift: number,
+    turn: number,
+  ) {
+    this.rest = stationsOf(start, lift, turn);
+    this.bones = Array.from({ length: STEPS / BONE_EVERY + 1 }, (_, i) => {
+      const bone = new Bone();
+      bone.name = `cloth ${i}`;
+      bone.matrixAutoUpdate = false;
+      return bone;
+    });
+    this.pose(turn);
+    this.skeleton = new Skeleton(
+      this.bones,
+      this.bones.map(({ matrix }) => matrix.clone().invert()),
+    );
+  }
+
+  pose(turn: number): void {
+    const stations = stationsOf(this.start, this.lift, turn);
+    this.bones.forEach((bone, i) => {
+      const { middle, wide, out } = stations[i * BONE_EVERY]!;
+      bone.matrix.makeBasis(out, wide, out.clone().cross(wide)).setPosition(middle);
+      bone.matrixWorldNeedsUpdate = true;
+    });
+  }
+
+  /** Hangs the finished cloth and its bones into the object. */
+  hangIn(root: Object3D, cloth: Mesh): void {
+    const { geometry, material, name } = cloth;
+    const position = geometry.getAttribute('position');
+    const indices = new Uint16Array(position.count * 4);
+    const shares = new Float32Array(position.count * 4);
+    const p = new Vector3();
+    for (let i = 0; i < position.count; i += 1) {
+      p.fromBufferAttribute(position, i);
+      const at = this.stationAt(p) / BONE_EVERY;
+      const bone = Math.min(this.bones.length - 2, Math.floor(at));
+      indices.set([bone, bone + 1], i * 4);
+      shares.set([1 - (at - bone), at - bone], i * 4);
+    }
+    geometry.setAttribute('skinIndex', new Uint16BufferAttribute(indices, 4));
+    geometry.setAttribute('skinWeight', new Float32BufferAttribute(shares, 4));
+    const mesh = new SkinnedMesh(geometry, material);
+    mesh.name = name;
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    mesh.frustumCulled = false;
+    mesh.bind(this.skeleton, new Matrix4());
+    root.add(...this.bones, mesh);
+  }
+
+  /** How far along the cloth a point of it lies, in stations. */
+  private stationAt(p: Vector3): number {
+    const { rest } = this;
+    let nearest = 0;
+    rest.forEach(({ middle }, i) => {
+      if (middle.distanceToSquared(p) < rest[nearest]!.middle.distanceToSquared(p)) nearest = i;
+    });
+    const { middle, wide, out } = rest[nearest]!;
+    const along = p.clone().sub(middle).dot(wide.clone().cross(out).negate());
+    const step = CLOTH.length / STEPS;
+    return Math.min(STEPS, Math.max(0, nearest + along / step));
+  }
 }

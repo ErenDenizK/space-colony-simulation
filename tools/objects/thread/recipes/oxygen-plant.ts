@@ -1,10 +1,10 @@
 /** Three tied balls, and the window behind which water becomes bubbles. */
 
 import { CELL_LAMPS } from '../../../../buildings/oxygen-plant/cells';
-import { FRONT, WINDOW } from '../../../../buildings/oxygen-plant/form';
+import { DOOR, FRONT, WINDOW } from '../../../../buildings/oxygen-plant/form';
 import { definition } from '../../../../buildings/oxygen-plant/index';
 import type { ColonyObject } from '../../../../objects/src/contract';
-import { pointOf, type Description, type Recipe } from '../recipe.ts';
+import { doorway, pointOf, type Description, type Recipe } from '../recipe.ts';
 
 /** A little cooler than a lamp at home, because half of this light comes through water. */
 const CLEAR = [0.6, 0.78, 1.15] as const;
@@ -29,6 +29,7 @@ function describe({ lamps = [] }: ColonyObject): Description {
     rooms: { room: 0, porch: 0 },
     shining: { cells: 0, bubbles: 0, glow: 0 },
     outside: { room: 0, lamps: [0] },
+    door: doorway(DOOR),
   };
 }
 

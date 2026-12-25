@@ -20,6 +20,7 @@ import {
   type Object3D,
 } from 'three';
 import { FINISH, type Finish } from '../../../src/view/objects/model.ts';
+import type { Joints } from './joints.ts';
 
 /** Where each number of a corner stands. */
 export const AT = {
@@ -38,8 +39,15 @@ export const AT = {
   open: 14,
   /** Light of lamps outside that falls on the corner while they burn. */
   spill: 15,
+  /** Number of the joint that moves the corner most, or 0 for what never moves. */
+  joint: 16,
+  /** Number of the next strongest joint, and the share of the first one, from 0 to 1. */
+  second: 17,
+  share: 18,
+  /** 1 on a skin that bends between bones. */
+  skin: 19,
 } as const;
-export const STRIDE = 16;
+export const STRIDE = 20;
 
 /** A mesh whose corners hold `STRIDE` numbers each. */
 export interface RawMesh {
@@ -135,8 +143,15 @@ function surfaceOf(mesh: Mesh, reading: Reading): Surface | null {
   };
 }
 
-/** Joins all visible parts of an object, in the space of its root's parent. */
-export function readObject(root: Object3D, reading: Reading): RawMesh {
+/**
+ * Joins all visible parts of an object, in the space of its root's parent. With `joints`, skins are
+ * read as they lie around their bones at rest, and corners know what moves them.
+ */
+export function readObject(
+  root: Object3D,
+  reading: Reading,
+  joints: Joints | null = null,
+): RawMesh {
   root.updateMatrixWorld(true);
   const corners: number[] = [];
   const indices: number[] = [];
@@ -156,21 +171,25 @@ export function readObject(root: Object3D, reading: Reading): RawMesh {
     const color = geometry.getAttribute('color');
     const turn = new Matrix3().getNormalMatrix(mesh.matrixWorld);
     const first = corners.length / STRIDE;
+    const bent = mesh instanceof SkinnedMesh && joints ? joints.skinOf(mesh) : null;
+    const rigid = joints?.jointOf(mesh) ?? 0;
+    if (bent) turn.getNormalMatrix(bent.place);
     for (let i = 0; i < position.count; i += 1) {
       place.fromBufferAttribute(position, i);
       facing.fromBufferAttribute(normal, i);
-      if (mesh instanceof SkinnedMesh) {
+      if (mesh instanceof SkinnedMesh && !bent) {
         // Bent like the skin around it. A step along the normal shows where the normal goes.
         const tip = mesh.applyBoneTransform(i, facing.clone().multiplyScalar(0.01).add(place));
         facing.copy(tip).sub(mesh.applyBoneTransform(i, place));
       }
-      place.applyMatrix4(mesh.matrixWorld);
+      place.applyMatrix4(bent ? bent.place : mesh.matrixWorld);
       facing.applyMatrix3(turn).normalize();
       if (color) paint.setRGB(color.getX(i), color.getY(i), color.getZ(i));
       else paint.copy(WHITE);
       const { r, g, b } = surface.tint(paint);
       corners.push(place.x, place.y, place.z, facing.x, facing.y, facing.z, r, g, b);
       corners.push(surface.finish, surface.slot, surface.through?.(i) ?? surface.gloss, surface.soiled, 0, 1, 0);
+      corners.push(...(bent ? bent.carriers(i) : [rigid, 0, 1]), bent ? 1 : 0);
     }
     const index = geometry.index;
     const count = index ? index.count : position.count;

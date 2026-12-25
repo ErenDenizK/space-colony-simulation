@@ -1,12 +1,17 @@
 /** Simpler versions of a mesh, each with a known greatest distance from the first one. */
 
 import { MeshoptSimplifier } from 'meshoptimizer/simplifier';
+import type { Matrix4 } from 'three';
+import { posed } from './joints.ts';
 import { AT, STRIDE, type RawMesh } from './raw.ts';
 
 /** How much a change of direction, color, light, or surface counts, next to a change of place. */
 const WEIGHTS = { facing: 0.16, color: 0.3, open: 0.12, spill: 0.1 };
 
 const LOOKS = 8;
+/** How much a change of place in another pose counts, and in how many poses at most. */
+const POSED_WEIGHT = 0.7;
+const MOST_POSES = 4;
 
 /** Joins corners that are the same in everything. The simplifier needs that to see surfaces. */
 export function welded({ corners, indices }: RawMesh): RawMesh {
@@ -82,28 +87,45 @@ export function joined(meshes: readonly RawMesh[]): RawMesh {
   return { corners, indices };
 }
 
-/** Leaves out all that would change the outline by less than `error` meters. */
-export function simplified(mesh: RawMesh, error: number): RawMesh {
+/**
+ * Leaves out all that would change the outline by less than `error` meters. A skin that bends keeps
+ * its outline in `poses` too.
+ */
+export function simplified(
+  mesh: RawMesh,
+  error: number,
+  poses: readonly (readonly Matrix4[])[] = [],
+): RawMesh {
   const count = mesh.corners.length / STRIDE;
   const places = new Float32Array(count * 3);
-  const looks = new Float32Array(count * LOOKS);
+  const bent = poses.slice(0, MOST_POSES).map((matrices) => posed(mesh, matrices).corners);
+  const width = LOOKS + bent.length * 3;
+  const looks = new Float32Array(count * width);
   for (let i = 0; i < count; i += 1) {
     const at = i * STRIDE;
     places.set(mesh.corners.subarray(at, at + 3), i * 3);
-    looks.set(mesh.corners.subarray(at + AT.facing, at + AT.facing + 3), i * LOOKS);
+    looks.set(mesh.corners.subarray(at + AT.facing, at + AT.facing + 3), i * width);
     for (let c = 0; c < 3; c += 1)
-      looks[i * LOOKS + 3 + c] = Math.sqrt(Math.max(0, mesh.corners[at + AT.color + c]!));
-    looks[i * LOOKS + 6] = mesh.corners[at + AT.open]!;
-    looks[i * LOOKS + 7] = Math.sqrt(mesh.corners[at + AT.spill]!);
+      looks[i * width + 3 + c] = Math.sqrt(Math.max(0, mesh.corners[at + AT.color + c]!));
+    looks[i * width + 6] = mesh.corners[at + AT.open]!;
+    looks[i * width + 7] = Math.sqrt(mesh.corners[at + AT.spill]!);
+    bent.forEach((corners, k) =>
+      looks.set(corners.subarray(at, at + 3), i * width + LOOKS + k * 3),
+    );
   }
+  // The simplifier measures places against the size of the mesh, and all else as it is.
+  const poseWeight = bent.length > 0 ? POSED_WEIGHT / Math.max(1e-6, sizeOf(mesh)) : 0;
   const { facing, color, open, spill } = WEIGHTS;
   const [indices] = MeshoptSimplifier.simplifyWithAttributes(
     mesh.indices,
     places,
     3,
     looks,
-    LOOKS,
-    [facing, facing, facing, color, color, color, open, spill],
+    width,
+    [
+      ...[facing, facing, facing, color, color, color, open, spill],
+      ...new Array<number>(bent.length * 3).fill(poseWeight),
+    ],
     null,
     0,
     error,
@@ -111,6 +133,18 @@ export function simplified(mesh: RawMesh, error: number): RawMesh {
     error < 0.01 ? ['ErrorAbsolute', 'Prune'] : ['ErrorAbsolute', 'Prune', 'Permissive'],
   );
   return compacted({ corners: mesh.corners, indices });
+}
+
+/** Longest side of the box around a mesh, in meters. */
+export function sizeOf({ corners }: RawMesh): number {
+  const low = [Infinity, Infinity, Infinity];
+  const high = [-Infinity, -Infinity, -Infinity];
+  for (let i = 0; i < corners.length; i += STRIDE)
+    for (let k = 0; k < 3; k += 1) {
+      low[k] = Math.min(low[k]!, corners[i + k]!);
+      high[k] = Math.max(high[k]!, corners[i + k]!);
+    }
+  return Math.max(...low.map((value, k) => high[k]! - value));
 }
 
 /** Tells which corners of `fine` are still there in `coarse`. */

@@ -42,5 +42,7 @@ export function modelOf(standIn: StandIn): ObjectModel {
     stands,
     outside: null,
     hosted: false,
+    joints: null,
+    door: null,
   };
 }

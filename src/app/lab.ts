@@ -8,6 +8,7 @@ import { settle } from '../core/planet/neighbors.ts';
 import { derivePlanet } from '../core/planet/physics.ts';
 import { PRESETS } from '../core/planet/presets.ts';
 import type { ObjectKind } from '../view/objects/catalog.ts';
+import type { Placement } from '../view/settlement.ts';
 import { allArrived, meshesOnTheWay } from '../view/objects/library.ts';
 import { eveningClock } from '../view/sky.ts';
 import { QUALITIES, type EyePose, type Quality } from '../view/stage.ts';
@@ -39,7 +40,7 @@ export interface LabShot {
   sine?: number;
   /** Optical depth of a storm, whatever the weather of that day was. */
   storm?: number;
-  /** Seconds that the sea has been moving. */
+  /** Seconds that everything has been moving: the sea, people, doors, and rotors. */
   seconds?: number;
   /** A free eye: position and target in meters around the settlement. */
   eye?: {
@@ -50,6 +51,14 @@ export interface LabShot {
     /** Rides on the water: heights then count from its surface below the eye. */
     afloat?: boolean;
   };
+  /**
+   * Things to look at that the town does not have there: x and z in meters, or beside what `near`
+   * names, in its space. Each can hold a motion at any moment.
+   */
+  stand?: (Pick<Placement, 'kind'> &
+    Partial<Pick<Placement, 'variant' | 'heading' | 'scale' | 'motion'>> & {
+      at: [x: number, z: number];
+    })[];
   /** An eye close to the first thing of a kind, or to the target house, in the space of that thing. */
   near?: {
     kind?: ObjectKind;
@@ -116,6 +125,20 @@ const lab = {
     const t0 = performance.now();
     // From orbit, the eye is at its next place at once instead of walking there.
     view.position = 0;
+    const host = shot.near && view.placeOf(shot.near.kind);
+    const { x = 0, z = 0, heading = 0 } = host ?? {};
+    view.showBeside(
+      (shot.stand ?? []).map(({ at: [right, ahead], ...thing }) => ({
+        structure: null,
+        variant: 0,
+        scale: 1,
+        ...thing,
+        x: x + Math.cos(heading) * right + Math.sin(heading) * ahead,
+        z: z - Math.sin(heading) * right + Math.cos(heading) * ahead,
+        heading: heading + (thing.heading ?? 0),
+      })),
+      shot.seconds,
+    );
     view.setMoment((shot.year ?? 20) * 365, clock);
     view.position = shot.s ?? 0;
     if (shot.rest) view.position = view.restOn(size.width / size.height);

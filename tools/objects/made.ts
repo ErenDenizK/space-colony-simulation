@@ -10,4 +10,6 @@ export interface Order {
 export interface Made {
   entry: ObjectEntry;
   files: { name: string; bytes: Uint8Array }[];
+  /** What whoever makes objects should know about this one. */
+  notes?: string[];
 }

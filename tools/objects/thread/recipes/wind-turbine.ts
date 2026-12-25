@@ -1,7 +1,4 @@
-/**
- * The wind turbine, whole and in two pieces. `wind-mast` is everything but the rotor, for a scene
- * that turns `wind-rotor` at the hub, 25.8 m high and 2.35 m in front of the mast.
- */
+/** The wind turbine. Its rotor turns while it works. */
 
 import type { ColonyObject } from '../../../../objects/src/contract';
 import { definition } from '../../../../buildings/wind-turbine/index';
@@ -20,7 +17,7 @@ const make = (id: string, seed: number, values: Record<string, number>): Recipe 
   id,
   definition,
   seed,
-  values: { wear: 0.4, dust: 0.4, lit: 1, rotor: 1, ...values },
+  values: { wear: 0.4, dust: 0.4, lit: 1, ...values },
   footing: 'soil',
   describe,
 });
@@ -28,5 +25,4 @@ const make = (id: string, seed: number, values: Record<string, number>): Recipe 
 export const recipes: Recipe[] = [
   make('wind-turbine-0', 1, { angle: 19 }),
   make('wind-turbine-1', 2, { angle: 74 }),
-  make('wind-mast', 1, { rotor: 0 }),
 ];

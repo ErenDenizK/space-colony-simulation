@@ -3,6 +3,7 @@
 import { clamp, exp } from '../math.ts';
 import { describeBelow } from '../planet/below.ts';
 import { derivePlanet, isDug } from '../planet/physics.ts';
+import { noteArrival } from './arrival.ts';
 import { nitrogenFor, nitrogenNeeded, nitrogenSource } from './air.ts';
 import {
   addStructure,
@@ -119,7 +120,7 @@ function blankState(experiment: Experiment): ColonyState {
       asked: null,
       fire: null,
     },
-    farm: { blight: null, lastBlight: null, spores: null },
+    farm: { blight: null, lastBlight: null, spores: null, past: [] },
     people: [],
     structures: [],
     stocks: emptyStocks(),
@@ -165,6 +166,7 @@ function blankState(experiment: Experiment): ColonyState {
     shortages: {},
     log: [],
     history: [],
+    tally: { steps: 0, lifeSupport: 0, farming: 0, industry: 0 },
     counters: { person: 0, structure: 0, project: 0 },
     outcome: null,
   };
@@ -296,6 +298,7 @@ export function foundColony(experiment: Experiment): ColonyContext {
     structures: state.structures.map((structure) => structure.id),
     people: state.people.map((person) => person.id),
   });
+  noteArrival(context);
   return context;
 }
 

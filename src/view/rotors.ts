@@ -6,11 +6,10 @@
 import type { ColonyState } from '../core/colony/types.ts';
 import { clamp } from '../core/math.ts';
 import { RandomStream } from '../core/random.ts';
+import type { Movement } from './objects/motions.ts';
 import type { Placement } from './settlement.ts';
 import { statusAt } from './windows.ts';
 
-/** Middle of the rotor in the space of its turbine, in meters. */
-const HUB = { up: 25.8, ahead: 2.35 };
 /** Length of a blade in meters. */
 const BLADE = 14;
 /** How much faster than the wind the tips move. Three blades work best at 5 to 7. */
@@ -20,44 +19,41 @@ const SLOWEST = 0.35;
 const FASTEST = 2.6;
 
 export interface Rotor {
-  placement: Placement;
-  /** Radians per second. */
+  /** Row of the turbine. */
+  row: number;
+  /** Turns per second. 0 while it stands still. */
   speed: number;
-  /** Radians at the start. */
+  /** Share of a turn at the start. */
   offset: number;
 }
 
-/** The rotor of a turbine, or null while it stands still. */
+/** The rotor of a turbine, which stands still unless the turbine works. */
 export function rotorOf(
   turbine: Placement,
+  row: number,
   state: ColonyState,
   day: number,
   windMetersPerSecond: number,
 ): Rotor | null {
   const structure = turbine.structure === null ? null : state.structures[turbine.structure];
-  if (!structure || statusAt(structure, day) !== 'working') return null;
+  if (!structure) return null;
   const luck = new RandomStream('rotor', structure.id);
-  const { up, ahead } = HUB;
+  // No two stand in quite the same wind.
+  const radiansPerSecond =
+    clamp((windMetersPerSecond * TIP_SPEED_RATIO) / BLADE, SLOWEST, FASTEST) *
+    luck.between(0.85, 1.12);
   return {
-    placement: {
-      ...turbine,
-      kind: 'wind-rotor',
-      variant: 0,
-      x: turbine.x + Math.sin(turbine.heading) * ahead * turbine.scale,
-      y: turbine.y + up * turbine.scale,
-      z: turbine.z + Math.cos(turbine.heading) * ahead * turbine.scale,
-    },
-    // No two stand in quite the same wind.
-    speed:
-      clamp((windMetersPerSecond * TIP_SPEED_RATIO) / BLADE, SLOWEST, FASTEST) *
-      luck.between(0.85, 1.12),
-    offset: luck.between(0, Math.PI * 2),
+    row,
+    speed: statusAt(structure, day) === 'working' ? radiansPerSecond / (Math.PI * 2) : 0,
+    offset: luck.uniform(),
   };
 }
 
-/** Where the rotors are after some seconds. Seen from the wind, they turn clockwise. */
-export const turned = (rotors: readonly Rotor[], seconds: number): Placement[] =>
-  rotors.map(({ placement, speed, offset }) => ({
-    ...placement,
-    roll: -((offset + speed * seconds) % (Math.PI * 2)),
-  }));
+/** How the rotors stand after some seconds, by the row of their turbine. */
+export const turned = (rotors: readonly Rotor[], seconds: number): Map<number, Movement> =>
+  new Map(
+    rotors.map(({ row, speed, offset }) => [
+      row,
+      { name: 'turn', share: offset + speed * seconds },
+    ]),
+  );

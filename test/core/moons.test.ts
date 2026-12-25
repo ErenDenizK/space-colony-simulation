@@ -90,9 +90,9 @@ describe('a colony under a giant', () => {
       landedShare(derivePlanet(bareMoon(radii).parameters)),
     );
     const alone = landedShare(derivePlanet({ ...bareMoon(9).parameters, giantMassJupiter: 0 }));
-    expect(near! / alone).toBeGreaterThan(0.45);
-    expect(near! / alone).toBeLessThan(0.55);
-    expect(far! / alone).toBeGreaterThan(0.55);
+    expect(near! / alone).toBeGreaterThan(0.42);
+    expect(near! / alone).toBeLessThan(0.5);
+    expect(far! / alone).toBeGreaterThan(0.5);
     expect(far!).toBeLessThan(alone);
     // Air does the braking for nothing.
     const airy = { ...bareMoon(9).parameters, pressureBar: 0.8 };

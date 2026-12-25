@@ -57,6 +57,7 @@ import type { CloudMap } from './clouds.ts';
 import type { ModelMaterials } from './copies.ts';
 import { climateAt, type ClimateLook, type Look, type Medium, type Rgb } from './look.ts';
 import { onArrival } from './objects/library.ts';
+import { MOTIONS } from './objects/motions.ts';
 import { MAX_LAMPS, type ObjectModel } from './objects/model.ts';
 import { Town, NO_ROOM } from './town.ts';
 import {
@@ -192,6 +193,8 @@ const WARM: Rgb = [1, 0.62, 0.27];
 const STORM_DIMMING = 0.42;
 /** Focal length of a lens with this field of view on 35 mm film, in meters. */
 const FOCAL_LENGTH = 0.037;
+/** Steam above molten rock, lit from below. */
+const HOT_STEAM: Rgb = [1, 0.16, 0.025];
 const NIGHT_BLUE: Rgb = [0.2, 0.42, 1];
 /**
  * The picture shows the night far brighter than it is against a lamp, so that people can see
@@ -206,6 +209,18 @@ const NIGHT_SIDE = new Vector3(-0.72, 0.12, -0.7).normalize();
 const GIANT_WHITE: Rgb = [0.36, 0.42, 0.52];
 /** Radius of the world, in pixels of the page, below which a plain body replaces the ground. */
 const POINT = { from: 4, to: 2 };
+
+/** Tells a material what it reads for objects without joints: nothing moves. */
+function still(material: RawShaderMaterial): RawShaderMaterial {
+  Object.assign(material.defaultAttributeValues, {
+    joint: [0, 0, 255, 0],
+    pose: [0, 0, 0, 0],
+    other: [0, 0, 0, 0],
+  });
+  // Graphics cards are slow if the first attribute is one that has only such a value.
+  material.index0AttributeName = 'position';
+  return material;
+}
 
 function lampUniforms({ lamps, outside }: ObjectModel): {
   uOutside: IUniform<number>;
@@ -487,7 +502,12 @@ export class Stage {
       uPlain: value(new Vector3()),
       uPatch: value(new Vector3()),
       uLava: value(0),
+      uVents: value(0),
+      uVent: value(Array.from({ length: 14 }, () => new Vector4())),
       uEmber: value(0),
+      uCrater: value(new Vector4()),
+      uCraterLean: value(new Vector3()),
+      uCraterLight: value(new Vector3()),
       uFrostColor: value(new Vector3()),
       uFrost: value(0),
       uStrata: value<Texture | null>(null),
@@ -511,6 +531,7 @@ export class Stage {
       uIceColor: value(new Vector3()),
       uClimate: value<Texture | null>(null),
       uRipples: value(0),
+      uWind: value(new Vector2()),
       uGrain: value(new Vector3()),
       uSeam: value(new Vector4()),
       uSoil: value(new Vector3()),
@@ -541,6 +562,7 @@ export class Stage {
       uLens: value(new Vector3()),
       uPixelRatio: value(1),
       uExposure: value(1),
+      uMotions: MOTIONS.uniform,
     };
     this.materials = this.createMaterials();
 
@@ -759,6 +781,14 @@ export class Stage {
     set('uPlain', vector(look.ground.plain));
     set('uPatch', vector(look.ground.patch));
     set('uLava', look.ground.lava);
+    set('uVents', world.vents.length);
+    world.vents.forEach(({ direction, radius }, i) =>
+      (this.shared.uVent!.value as Vector4[])[i]!.set(...direction, radius),
+    );
+    (this.shared.uCrater!.value as Vector4).set(
+      ...(world.crater?.at ?? [0, 0, 0]),
+      world.crater?.radius ?? 0,
+    );
     set('uFrostColor', vector(look.ground.frostColor));
     set('uFrost', look.ground.frost);
     set('uStrata', strataTexture(look));
@@ -773,6 +803,11 @@ export class Stage {
         : smoothstep(0.0005, 0.02, look.dunes + look.ground.frost * 0.3) *
             smoothstep(0.0005, 0.003, look.surfaceBar),
     );
+    const { wind, windMetersPerSecond } = world.surface;
+    set('uWind', new Vector2(Math.sin(wind), Math.cos(wind)));
+    // Steam rises at about 6 m/s, and the wind carries it along (the speed is invented).
+    const lean = Math.min(1.2, windMetersPerSecond / 6);
+    set('uCraterLean', new Vector3(Math.sin(wind), 0, Math.cos(wind)).multiplyScalar(lean));
     set('uBelts', new Vector2(look.belts.count, look.belts.contrast));
     set('uGrain', new Vector3(look.grain.streaks, look.grain.pits, look.grain.nets));
     set('uSeam', new Vector4(...look.ground.seamColor, look.landforms.plates));
@@ -827,15 +862,17 @@ export class Stage {
       defines: Record<string, string | number>,
       more: ShaderMaterialParameters = {},
     ): RawShaderMaterial =>
-      new RawShaderMaterial({
-        glslVersion: GLSL3,
-        vertexShader: OBJECT_VERTEX,
-        fragmentShader: OBJECT_FRAGMENT,
-        uniforms,
-        defines: model.hosted ? { ...defines, HOSTED: 1 } : defines,
-        side: DoubleSide,
-        ...more,
-      });
+      still(
+        new RawShaderMaterial({
+          glslVersion: GLSL3,
+          vertexShader: OBJECT_VERTEX,
+          fragmentShader: OBJECT_FRAGMENT,
+          uniforms,
+          defines: model.hosted ? { ...defines, HOSTED: 1 } : defines,
+          side: DoubleSide,
+          ...more,
+        }),
+      );
     const over = {
       transparent: true,
       depthWrite: false,
@@ -877,14 +914,20 @@ export class Stage {
         fragmentShader: DEPTH_FRAGMENT,
         side: DoubleSide,
       }),
-      objectDepth: new RawShaderMaterial({
-        glslVersion,
-        vertexShader: OBJECT_DEPTH_VERTEX,
-        // What lies on the ground follows it in the shadow maps too.
-        uniforms: { uLay: this.shared.uLay!, uLayHalf: this.shared.uLayHalf! },
-        fragmentShader: DEPTH_FRAGMENT,
-        side: DoubleSide,
-      }),
+      objectDepth: still(
+        new RawShaderMaterial({
+          glslVersion,
+          vertexShader: OBJECT_DEPTH_VERTEX,
+          // What lies on the ground follows it in the shadow maps too.
+          uniforms: {
+            uLay: this.shared.uLay!,
+            uLayHalf: this.shared.uLayHalf!,
+            uMotions: this.shared.uMotions!,
+          },
+          fragmentShader: DEPTH_FRAGMENT,
+          side: DoubleSide,
+        }),
+      ),
       sparks: new RawShaderMaterial({
         glslVersion,
         vertexShader: SPARK_VERTEX,
@@ -1121,10 +1164,14 @@ export class Stage {
       calm = under(this.world!.air);
     }
     // Under a far, faint star the eye settles for less, so a day there still looks like a day.
-    const faint = star ? Math.pow(clamp(star.irradiance / 0.2, 0.002, 1), 0.8) : 1;
+    // Under smog as on Titan, a sixth of that light is all that a day ever has.
+    const smogLets = lerp(1, 0.16, look.smog);
+    const faint = star ? Math.pow(clamp((star.irradiance * smogLets) / 0.2, 0.002, 1), 0.8) : 1;
     const dark = NIGHT_LIGHT * faint;
     const giant = this.company?.giant ?? null;
-    const giantLight = giant ? giant.light * smoothstep(-0.02, 0.15, giant.direction.y) : 0;
+    const giantLight = giant
+      ? giant.light * smogLets * smoothstep(-0.02, 0.15, giant.direction.y)
+      : 0;
     const night = dark + giantLight;
     const total = arriving + night;
     // Dark scenes stay darker than bright ones, though far less than they really are.
@@ -1155,10 +1202,15 @@ export class Stage {
     develop.uPivot!.value = lerp(key * 0.62, 0.22, height);
     this.shared.uExposure!.value = exposure;
     // Molten rock is about as bright as sunlit ground. At night it would blind, so it is held back.
-    this.shared.uEmber!.value = Math.min(0.05, 1.5 / exposure);
+    const ember = Math.min(0.05, 3.2 / exposure);
+    this.shared.uEmber!.value = ember;
+    (this.shared.uCraterLight!.value as Vector3).copy(vector(HOT_STEAM, ember));
     // Lamps and the night sky are drawn relative to the adapted eye.
     const open = 260 / exposure;
-    const glow = (star ? 0.001 : 0.0008) * Math.pow(open, 0.75) * lerp(1, 0.75, height);
+    // By day under smog, the light of the night sky would drown the orange.
+    const nightShare = lerp(1, night / total, look.smog);
+    const glow =
+      nightShare * (star ? 0.001 : 0.0008) * Math.pow(open, 0.75) * lerp(1, 0.75, height);
     (this.shared.uNight!.value as Vector3)
       .copy(vector(NIGHT_BLUE, glow))
       .add(vector(GIANT_WHITE, (glow * giantLight) / dark));
@@ -1239,6 +1291,7 @@ export class Stage {
           { town: split.other, from: split.at, to: 1 },
         ].filter(({ from, to }) => to > from)
       : [{ town: this.town, from: 0, to: 1 }];
+    MOTIONS.upload(renderer);
     for (const { town } of parts) {
       town.hold();
       if (near) town.prepare(this.world);
