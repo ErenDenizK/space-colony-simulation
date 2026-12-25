@@ -412,11 +412,22 @@ export class Terrain {
       const dx = x - crater.direction[0] * R;
       const dy = y - crater.direction[1] * R;
       const dz = z - crater.direction[2] * R;
-      const r = Math.sqrt(dx * dx + dy * dy + dz * dz) / crater.radius;
+      let r = Math.sqrt(dx * dx + dy * dy + dz * dz) / crater.radius;
+      if (r > 2.3) continue;
+      // Rock breaks along its own joints, so no rim is a perfect circle.
+      const k = 1 / (crater.radius * 0.9);
+      const frayed = this.fine.value(x * k + index, y * k, z * k);
+      r *= 1 + 0.16 * frayed;
       if (r > 1.9) continue;
-      // A bowl with a flat floor, a raised rim, and a thin apron.
-      const bowl = -crater.depth * (1 - smoothstep(0.42, 1, r));
-      const rim = crater.depth * 0.32 * Math.exp(-((r - 1.03) * (r - 1.03)) / 0.022);
+      // Small ones are plain bowls. In large ones the walls have slumped, and the floor is flat.
+      const slumped = smoothstep(500, 1500, crater.radius);
+      const bowl =
+        -crater.depth *
+        lerp(1 - smoothstep(0, 1.02, r), 1 - smoothstep(0.55, 1, r) * (1 - 0.18 * frayed), slumped);
+      const rim =
+        crater.depth *
+        (0.3 + 0.22 * frayed) *
+        Math.exp(-((r - 1.03) * (r - 1.03)) / lerp(0.022, 0.012, slumped));
       const apron = crater.depth * 0.1 * (1 - smoothstep(1, 1.9, r)) * smoothstep(0.9, 1.05, r);
       height += bowl + rim + apron;
       // The ground springs back in the middle of large impacts.

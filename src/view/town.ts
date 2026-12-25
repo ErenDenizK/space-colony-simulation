@@ -257,9 +257,12 @@ export class Town {
     return smoothstep(0.2, 0.5, cloud.coverage) * smoothstep(0.6, 2.4, cloud.opticalDepth);
   }
 
-  /** Brings the maps of this town up to date. Call `hold` first. */
-  prepare(world: WorldData): void {
-    this.own.uGaze.w = this.broken(world.look);
+  /**
+   * Brings the maps of this town up to date for an eye between the ground, 0, and orbit, 1. From
+   * up there nobody sees a single patch of light. Call `hold` first.
+   */
+  prepare(world: WorldData, height = 0): void {
+    this.own.uGaze.w = this.broken(world.look) * (1 - height);
     if (this.copiesStale) this.arrangeCopies();
     if (this.shadowsStale && world.look.star) this.renderShadows(world);
     else if (this.nearShadowsStale && world.look.star) this.renderShadows(world, 2);

@@ -1087,7 +1087,11 @@ export class Stage {
     // Little of the light of the stars comes through smog or clouds.
     const through = (1 - 0.88 * lid) * (1 - 0.5 * look.cloud.coverage);
     (this.shared.uNight!.value as Vector3).copy(
-      vector(NIGHT_SKY, 0.0002 * Math.pow(dark, 0.75) * lerp(through, 0.15, height)),
+      vector(
+        NIGHT_SKY,
+        // Behind a globe without air, the light of the stars is all that shows its face.
+        0.0002 * Math.pow(dark, 0.75) * lerp(through, lerp(0.15, 1.6, behind), height),
+      ),
     );
     // By day a lamp fades against the light outside. By night the eye settles for the lamp.
     // Under a lid of smog, noon is about as dim as a room, so a lamp shows by day too. Against bare
@@ -1113,7 +1117,7 @@ export class Stage {
       ];
       (this.shared.uStarLight!.value as Vector3).copy(vector(seen, star.irradiance));
       const disc = this.composeMaterial.uniforms;
-      (disc.uStarDisc!.value as Vector3).copy(vector(star.color, star.irradiance * 90));
+      (disc.uStarDisc!.value as Vector3).copy(vector(star.color, star.irradiance * 90 * star.visible ** 1.8));
       disc.uStarRadius!.value = star.angularRadius;
     } else {
       (this.shared.uStarLight!.value as Vector3).set(0, 0, 0);
@@ -1198,7 +1202,7 @@ export class Stage {
       : [{ town: this.town, from: 0, to: 1 }];
     for (const { town } of parts) {
       town.hold();
-      town.prepare(this.world);
+      town.prepare(this.world, eye.height);
     }
     this.adapt(
       eye.height,

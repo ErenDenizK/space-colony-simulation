@@ -313,7 +313,8 @@ vec4 craters(vec3 q, float size, float foot) {
     float radius = mix(0.1, 0.4, luck * luck * luck) * sqrt(max(1.0 - off * off, 0.0));
     if (radius < 0.03) continue;
     vec3 to = at - normalize(middle) * r;
-    float d = length(to) / radius;
+    // No rim is a perfect circle: rock breaks along its own joints.
+    float d = length(to) / radius * (1.0 + 0.3 * (textureLod(uNoise, q / (size * radius * 7.0) + h, 1.0).g - 0.5));
     if (d >= 1.5) continue;
     float slope = d < 1.0 ? 1.1 * d * smoothstep(1.0, 0.86, d) * smoothstep(0.2, 0.75, d)
       : -0.5 * smoothstep(1.5, 1.04, d) * smoothstep(1.0, 1.04, d);
@@ -335,7 +336,8 @@ void main() {
   vec3 eye = toEye / away;
   // From orbit a wall is thinner than a pixel. Its light would break up into dashes.
   // Towers of cloud would look like a crust, so of a deck only the slow swells remain.
-  n = normalize(mix(n, up, mix(0.5, 0.86, uCloudWorld) * smoothstep(9000.0, 34000.0, away)));
+  // Without air and with craters, that relief is all there is to see.
+  n = normalize(mix(n, up, mix(mix(0.5, 0.2, uGrain.y), 0.86, uCloudWorld) * smoothstep(9000.0, 34000.0, away)));
   // Beside the town, a smooth map of the land hides the edges of the triangles.
   float near = uLayHalf > 0.0 ? smoothstep(0.95, 0.7, max(abs(vPosition.x), abs(vPosition.z)) / uLayHalf) : 0.0;
   if (near > 0.0) {
@@ -435,7 +437,7 @@ void main() {
     }
     leads = max(leads, orbit * cracked);
     // Bare ice is dark and clear, and snow lies on it in great pale sheets.
-    float sheet = smoothstep(0.36, 0.62, texture(uNoise, planet / 38000.0 + 0.4).r * 0.7 + drifted.r * 0.3);
+    float sheet = smoothstep(0.32, 0.68, texture(uNoise, planet / 38000.0 + 0.4).r * 0.7 + drifted.r * 0.3);
     // From orbit these drifts would look like woven cloth.
     float snowed = 0.9 + (0.22 * texture(uNoise, planet / 1500.0).g - 0.1 * texture(uNoise, planet / 420.0).r - 0.06) * (1.0 - smoothstep(4000.0, 20000.0, away));
     // Shallow water shows a little of its bed.
@@ -448,7 +450,9 @@ void main() {
     float cracks = smoothstep(0.05 + foot * 0.7, 0.0, net(vPosition.xz / 9.0 + wave(vPosition.xz / 4.0).yz * 0.2) * 9.0) * (1.0 - smoothstep(0.3, 1.5, foot));
     vec3 clear = mix(uSeaColor * 1.3, uIceColor * 0.42, cracks);
     vec3 iced = mix(uIceColor * snowed, mix(clear, uFrostColor * 0.85, tails), bareIce);
-    iced = mix(iced, mix(uSeaColor * 1.5 + uIceColor * 0.16, uIceColor * 0.92, sheet), orbit * 0.85);
+    // The ice along a coast is the oldest and carries the most snow, so no shore looks cut out.
+    sheet = max(sheet, smoothstep(-55.0, -4.0, sea + (drifted.g - 0.5) * 50.0));
+    iced = mix(iced, mix(uSeaColor * 1.4 + uIceColor * 0.2, uIceColor * 0.92, sheet), orbit * 0.85);
     skin.film = mix(skin.film, 0.0, wet);
     skin.damp *= 1.0 - wet;
     skin.snow = mix(skin.snow, mix(1.0, tails, bareIce), wet * ice);

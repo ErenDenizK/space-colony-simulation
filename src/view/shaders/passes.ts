@@ -64,11 +64,17 @@ vec2 sphere(vec3 from, vec3 ray, float radius) {
   return vec2(-b - root, -b + root);
 }
 
+/** 0 near the ground and 1 in orbit, where small lumps of cloud would look like wool. */
+float highAbove() { return smoothstep(4000.0, 22000.0, length(uEye - uCenter) - uRadius); }
+
 float hazePattern(vec3 p, float height) {
   // Haze gathers in slow banks near the ground and evens out higher up.
   float bank = texture(uNoise, (p + uDrift) / vec3(5200.0, 2600.0, 5200.0)).g;
   float low = exp(-height / (uHazeHeight * 1.4));
-  return mix(1.0, 0.35 + 1.3 * bank, low);
+  // Weather makes thin haze thicker over some regions, so from orbit no rim is one even line.
+  float region = smoothstep(0.3, 0.7, textureLod(uNoise, (p - uCenter) / uRadius * 0.83 + 0.37, 0.0).g);
+  float uneven = highAbove() * (1.0 - smoothstep(1.0, 4.0, uHaze.g * uHazeHeight));
+  return mix(1.0, 0.35 + 1.3 * bank, low) * mix(1.0, 0.12 + 1.9 * region * region, uneven);
 }
 
 float farShadow(vec3 p) {
@@ -79,9 +85,6 @@ float farShadow(vec3 p) {
   if (inside <= 0.0 || at.z >= 1.0 || at.z <= 0.0) return 1.0;
   return mix(1.0, texture(uShadow, vec3(at.xy * 0.5 + 0.5, at.z)), inside);
 }
-
-/** 0 near the ground and 1 in orbit, where small lumps of cloud would look like wool. */
-float highAbove() { return smoothstep(4000.0, 22000.0, length(uEye - uCenter) - uRadius); }
 
 /** Height of a deck's upper side, as a share of the layer. */
 float deckTop(vec3 from, float high) {
@@ -104,7 +107,7 @@ float cloudDensity(vec3 from, float height, float grain) {
   float h = (height - uCloud.z) / (uCloud.w - uCloud.z);
   if (h <= 0.0 || h >= 1.0) return 0.0;
   vec3 q = from + uDrift * 1.3;
-  vec4 lumps = textureLod(uNoise, q / 3900.0, log2(max(grain / 61.0, 1.0)));
+  vec4 lumps = textureLod(uNoise, q / 3900.0, max(log2(max(grain / 61.0, 1.0)), 2.6 * highAbove()));
   vec2 field = raggedField(from, lumps.rg);
   float cover = field.x;
   if (cover <= 0.0) return 0.0;
@@ -114,7 +117,7 @@ float cloudDensity(vec3 from, float height, float grain) {
   float tall = clamp(field.y + (large - 0.5) * 0.5 * over * mix(1.0, 0.16, highAbove()), 0.12, 1.0);
   float base = 0.16 * (1.0 - large) * over;
   float shape = cover * smoothstep(base, base + 0.16, h) * smoothstep(tall, tall * mix(0.45, 0.7, over), h);
-  float small = textureLod(uNoise, q / 1050.0, log2(max(grain / 16.0, 1.0))).g;
+  float small = textureLod(uNoise, q / 1050.0, max(log2(max(grain / 16.0, 1.0)), 4.0 * highAbove())).g;
   float detail = large * 0.5 + small * 0.5;
   // Seen from orbit, small lumps would look like wool. The large shapes stay.
   detail = mix(detail, 0.62, 0.72 * smoothstep(5000.0, 24000.0, length(uEye - uCenter) - uRadius));
@@ -274,10 +277,11 @@ void main() {
   if (smog > 0.0) {
     vec3 q = normalize(from + ray * t0);
     q = uTurn[0] * q.x + uTurn[1] * q.y + uTurn[2] * q.z;
-    float bend = (textureLod(uNoise, q * 0.7, 0.0).r - 0.5) * 0.12;
-    float wide = textureLod(uNoise, vec3(q.x * 0.12, (q.y + bend) * 0.9 + 0.3, q.z * 0.12), 0.0).g;
-    float thin = textureLod(uNoise, vec3(q.x * 0.3, (q.y + bend) * 3.4, q.z * 0.3), 0.0).r;
-    belts = 1.0 + smog * (0.45 * smoothstep(0.2, 0.8, wide) + 0.3 * (thin - 0.5));
+    // One hemisphere has winter, and its smog is darker. The border between them is wide.
+    float bend = (textureLod(uNoise, q * 0.4, 0.0).r - 0.5) * 0.16;
+    float half_ = smoothstep(-0.55, 0.6, q.y + bend);
+    float thin = textureLod(uNoise, vec3(0.31, (q.y + bend * 0.5) * 1.7, 0.7), 1.0).r;
+    belts = 1.0 + smog * (0.75 * half_ + 0.5 * (thin - 0.5));
   }
 
   // Steps crowd near an eye inside the air and spread evenly for an eye outside it.
@@ -337,6 +341,22 @@ void main() {
       kept *= stay;
     }
     along[i + 1] = kept;
+  }
+
+  // High over thick smog floats a thin second layer. Its grains are so small that they scatter blue.
+  if (smog > 0.0) {
+    vec3 veil = vec3(0.0);
+    for (int i = 0; i < 4; i++) {
+      float at = uRadius + uAirTop * (0.8 + 0.035 * float(i));
+      vec2 cut = sphere(from, ray, at + uAirTop * 0.035);
+      vec2 hole = sphere(from, ray, at);
+      if (cut.y <= cut.x || cut.x > reach) continue;
+      float way = hole.x < hole.y ? hole.x - cut.x : cut.y - cut.x;
+      vec3 up = normalize(from + ray * (hole.x < hole.y ? cut.x : 0.5 * (cut.x + cut.y)));
+      float lit = smoothstep(-0.32, 0.25, dot(up, uStarDirection));
+      veil += vec3(0.3, 0.52, 1.0) * way / uAirTop * lit * (i == 0 || i == 3 ? 0.5 : 1.0);
+    }
+    light += uStarLight * veil * smog * phaseGas * 0.42;
   }
 
   // The colony lights the air around it. For one lamp the sum along a ray has a closed form.
@@ -505,7 +525,8 @@ void main() {
     float width = max(fwidth(angle), 1e-5);
     float disc = 1.0 - smoothstep(uStarRadius - width, uStarRadius + width, angle);
     float limb = sqrt(max(0.0, 1.0 - pow(min(angle / uStarRadius, 1.0), 2.0)));
-    color += uStarDisc * disc * (0.55 + 0.45 * limb) * skyKept * (1.0 - solid);
+    // The edge of a star is cooler and redder than its middle.
+    color += uStarDisc * disc * (0.12 + 0.88 * pow(vec3(limb), vec3(0.45, 0.75, 1.15))) * skyKept * (1.0 - solid);
   }
   outColor = vec4(color, 1.0);
 }
