@@ -1,4 +1,7 @@
-/** The moments at which the interface is looked at: very different colonies, on every size. */
+/**
+ * The moments at which a face is looked at: very different colonies, on every size. They name no
+ * element of a face, except by `data-open` and `data-tool`, which every playable face sets.
+ */
 
 export const SIZES = {
   desktop: { width: 1280, height: 800, touch: false },
@@ -9,10 +12,14 @@ export const SIZES = {
 /** What a visitor does, one after another. Waits are in milliseconds of the page. */
 export type Step =
   | { wait: number }
+  /** Clicks on an element of the page. */
   | { click: string }
   | { press: string }
   | { hover: [x: number, y: number] }
+  /** Clicks on a place of the picture, as shares of its width and height. */
   | { point: [x: number, y: number] }
+  /** Clicks on the largest thing of a kind that is in the picture, wherever that is. */
+  | { pick: 'house' | 'machine' | 'person' | 'stone' | 'sky' }
   /** Puts the eye on a place of the way: 0 in orbit, 'rest' on the hill, 1 at the window. */
   | { stand: number | 'rest' }
   | { year: number };
@@ -25,104 +32,106 @@ export interface Scene {
   readonly steps: readonly Step[];
   /** The scene whose photograph lies behind this one, where it is not its own. */
   readonly backdrop?: string;
+  /** The way of seeing that its photograph needs. */
+  readonly sight?: 'heat';
   readonly film?: { readonly frames: number; readonly every: number };
 }
+
+type Place = Omit<Scene, 'size'>;
 
 const EVENING = { wait: 5000 };
 const town = (planet: string, seed: number, year: number): string =>
   `planet=${planet}&seed=${seed}&settle&still=${year}`;
+const YOUNG = town('mars', 3, 25.95);
+const ON_THE_HILL = [{ stand: 'rest' }, EVENING] as const;
 
-/** Each place once, before it is multiplied by the sizes. */
-const PLACES: readonly Omit<Scene, 'size'>[] = [
+/** Each place has a photograph of its own. */
+const PLACES: readonly Place[] = [
   { name: 'mars-new', query: 'planet=mars&seed=3', steps: [{ wait: 1000 }] },
   { name: 'titan-new', query: 'planet=titan&seed=3', steps: [{ wait: 1000 }] },
-  {
-    name: 'mars-young',
-    query: town('mars', 3, 25.95),
-    steps: [{ stand: 'rest' }, EVENING],
-  },
-  {
-    name: 'mars-large',
-    query: town('mars', 3, 88),
-    steps: [{ stand: 'rest' }, EVENING],
-  },
-  {
-    name: 'venus-over',
-    query: town('venus', 4, 16),
-    steps: [{ stand: 'rest' }, EVENING],
-  },
-  {
-    name: 'undine-middle',
-    query: town('undine', 4, 60),
-    steps: [{ stand: 'rest' }, EVENING],
-  },
-  {
-    name: 'starless-dying',
-    query: town('starless', 1, 54.7),
-    steps: [{ stand: 'rest' }, EVENING],
-  },
-  {
-    name: 'trappist-day',
-    query: town('trappist-1e', 2, 40),
-    steps: [{ stand: 'rest' }, EVENING],
-  },
-  {
-    name: 'titan-window',
-    query: town('titan', 4, 45),
-    steps: [{ stand: 1 }, EVENING],
-  },
+  { name: 'mars-young', query: YOUNG, steps: ON_THE_HILL },
+  { name: 'mars-large', query: town('mars', 3, 88), steps: ON_THE_HILL },
+  { name: 'venus-over', query: town('venus', 4, 16), steps: ON_THE_HILL },
+  { name: 'starless-dying', query: town('starless', 1, 54.7), steps: ON_THE_HILL },
+  { name: 'trappist-day', query: town('trappist-1e', 2, 40), steps: ON_THE_HILL },
+  { name: 'titan-window', query: town('titan', 4, 45), steps: [{ stand: 1 }, EVENING] },
   { name: 'mars-outside', query: town('mars', 3, 40), steps: [{ stand: -0.92 }, EVENING] },
+  { name: 'mars-heat', query: YOUNG, steps: ON_THE_HILL, sight: 'heat' },
 ];
 
-/** What is opened over one of the places. */
-const OPENED: readonly Omit<Scene, 'size'>[] = [
-  {
-    name: 'world-page',
-    query: 'planet=titan&seed=3',
-    backdrop: 'titan-new',
-    steps: [{ wait: 1000 }, { click: '.words .word:nth-child(1)' }, { wait: 1000 }],
-  },
-  {
-    name: 'colony-page',
-    query: town('mars', 3, 25.95),
+/** What somebody does at one of the places. */
+const DOINGS: readonly Place[] = [
+  ...(['house', 'machine', 'person', 'sky'] as const).map((kind) => ({
+    name: `pick-${kind}`,
+    query: YOUNG,
     backdrop: 'mars-young',
-    steps: [{ stand: 'rest' }, EVENING, { click: '.words .word:nth-child(2)' }, { wait: 1000 }],
+    steps: [...ON_THE_HILL, { pick: kind }, { wait: 1000 }],
+  })),
+  {
+    name: 'pick-large',
+    query: town('mars', 3, 88),
+    backdrop: 'mars-large',
+    steps: [...ON_THE_HILL, { pick: 'house' }, { wait: 1000 }],
   },
   {
-    name: 'story-page',
+    name: 'open-hands',
+    query: YOUNG,
+    backdrop: 'mars-young',
+    steps: [...ON_THE_HILL, { click: '[data-open="hands"]' }, { wait: 1000 }],
+  },
+  {
+    name: 'hold-renew',
+    query: YOUNG,
+    backdrop: 'mars-young',
+    steps: [
+      ...ON_THE_HILL,
+      { click: '[data-open="hands"]' },
+      { wait: 500 },
+      { click: '[data-tool="renew"]' },
+      { wait: 1000 },
+    ],
+  },
+  {
+    name: 'open-eyes',
+    query: YOUNG,
+    backdrop: 'mars-heat',
+    steps: [
+      ...ON_THE_HILL,
+      { click: '[data-open="eyes"]' },
+      { wait: 500 },
+      { click: '[data-tool="heat"]' },
+      { wait: 2000 },
+    ],
+  },
+  {
+    name: 'open-compare',
+    query: YOUNG,
+    backdrop: 'mars-young',
+    steps: [...ON_THE_HILL, { click: '[data-open="compare"]' }, { wait: 1000 }],
+  },
+  {
+    name: 'open-story',
     query: town('starless', 1, 54.7),
     backdrop: 'starless-dying',
-    steps: [{ stand: 'rest' }, EVENING, { click: '.words .word:nth-child(3)' }, { wait: 1000 }],
+    steps: [...ON_THE_HILL, { click: '[data-open="story"]' }, { wait: 1000 }],
   },
   {
-    name: 'story-end',
-    query: town('venus', 4, 16),
-    backdrop: 'venus-over',
-    steps: [{ stand: 'rest' }, EVENING, { click: '.moment .word' }, { wait: 1000 }],
-  },
-  {
-    name: 'questions',
-    query: town('mars', 3, 25.95),
-    backdrop: 'mars-young',
-    steps: [{ stand: 'rest' }, EVENING, { click: '[data-name="what if"]' }, { wait: 1000 }],
+    name: 'open-world',
+    query: 'planet=titan&seed=3',
+    backdrop: 'titan-new',
+    steps: [{ wait: 1000 }, { click: '[data-open="world"]' }, { wait: 1000 }],
   },
   {
     name: 'two-futures',
-    query: `${town('starless', 1, 50)}&if=10950_luck_7`,
+    query: `${town('starless', 1, 54.7)}&if=10950_luck_7`,
     backdrop: 'starless-dying',
-    steps: [{ stand: 'rest' }, EVENING],
-  },
-  {
-    name: 'only-lights',
-    query: town('mars', 3, 88),
-    backdrop: 'mars-large',
-    steps: [{ stand: 'rest' }, EVENING, { click: '.alone' }, { wait: 1000 }],
+    steps: ON_THE_HILL,
   },
 ];
 
 const withSize =
   (size: keyof typeof SIZES) =>
-  (scene: Omit<Scene, 'size'>): Scene => ({
+  (scene: Place): Scene => ({
     ...scene,
     size,
     name: `${size}-${scene.name}`,
@@ -135,9 +144,9 @@ const withSize =
   });
 
 export const SCENES: readonly Scene[] = [
-  ...[...PLACES, ...OPENED].map(withSize('desktop')),
-  ...[...PLACES, ...OPENED].map(withSize('phone')),
-  ...[...PLACES, ...OPENED]
-    .filter(({ name }) => ['mars-new', 'mars-young', 'story-page', 'world-page'].includes(name))
+  ...[...PLACES, ...DOINGS].map(withSize('desktop')),
+  ...[...PLACES, ...DOINGS].map(withSize('phone')),
+  ...[...PLACES, ...DOINGS]
+    .filter(({ name }) => ['mars-new', 'mars-young', 'pick-house', 'open-world'].includes(name))
     .map(withSize('low')),
 ];

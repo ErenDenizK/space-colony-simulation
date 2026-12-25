@@ -1,14 +1,15 @@
 /**
  * Visits the running page and takes pictures of it, on a machine without a graphics card.
  *
- *   node src/app/studio/shoot.ts <folder> [part of a name, or several with commas] [--real]
+ *   node src/app/studio/shoot.ts <folder> [part of a name, or several with commas] --ui <face> [--real]
  *
  * The scenes stand in `scenes.ts`. A frame of the picture takes seconds here, so two things help:
  *
  * - The clock of the page is moved by hand. Only the last step of a wait is drawn.
- * - Without `--real`, the picture is not drawn at all. A photograph of the same place lies behind
- *   the page, taken with `--backdrops`. Everything else is the running page. This is for work on
- *   the interface. Whatever is shown to somebody else is taken with `--real`.
+ * - Without `--real`, everything runs but the drawing itself. A photograph of the same place lies
+ *   behind the page, taken with `--backdrops`. The camera and all things are where they would be,
+ *   so a click finds them. This is for work on the interface. Whatever is shown to somebody else
+ *   is taken with `--real`.
  *
  * `--port 5173` uses a server that runs already. Ends with an error if the page complains.
  */
@@ -17,6 +18,7 @@ import { existsSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { chromium, type Browser, type Page } from 'playwright';
 import { createServer } from 'vite';
+import type {} from '../main.ts';
 import { SCENES, SIZES, type Scene, type Step } from './scenes.ts';
 
 const BACKDROPS = path.resolve('output/backdrops');
@@ -27,8 +29,9 @@ const words = process.argv.slice(2);
 const has = (name: string): boolean => words.includes(name);
 const valueOf = (name: string): string | undefined => words[words.indexOf(name) + 1];
 const port = has('--port') ? Number(valueOf('--port')) : null;
+const ui = has('--ui') ? valueOf('--ui')! : 'bare';
 const [folder, wanted = ''] = words.filter(
-  (word, i) => !word.startsWith('--') && words[i - 1] !== '--port',
+  (word, i) => !word.startsWith('--') && words[i - 1] !== '--port' && words[i - 1] !== '--ui',
 );
 if (!folder) throw new Error('Usage: node src/app/studio/shoot.ts <folder> [names] [--real]');
 const takesBackdrops = has('--backdrops');
@@ -51,14 +54,15 @@ function takeClock(isDrawn: boolean): void {
     waiting = waiting.filter(([one]) => one !== id);
   };
   const scope = window as never as {
-    page?: { view: { render?: unknown } };
+    page?: { view: { render?: unknown; stage: { renderer: { render: unknown } } } };
     tick: (milliseconds: number, step: number) => void;
   };
   scope.tick = (milliseconds, step) => {
     const count = Math.max(1, Math.round(milliseconds / step));
     for (let i = 0; i < count; i += 1) {
       const view = scope.page?.view;
-      if (view && !(isDrawn && i === count - 1)) view.render = () => undefined;
+      if (view && i < count - 1) view.render = () => undefined;
+      if (view && !isDrawn) view.stage.renderer.render = () => undefined;
       now += step;
       const callbacks = waiting;
       waiting = [];
@@ -92,6 +96,39 @@ async function waitUntilReady(page: Page): Promise<void> {
   throw new Error('The page was not ready within two minutes.');
 }
 
+/** Clicks on the largest thing of a kind near the middle of the picture. */
+async function pick(page: Page, kind: (Step & { pick: string })['pick']): Promise<void> {
+  const place = await page.evaluate((wanted) => {
+    if (wanted === 'sky') return { x: innerWidth * 0.58, y: innerHeight * 0.16 };
+    const { visit, face, view } = window.page;
+    const { play } = face as never as { play: Record<string, (...given: unknown[]) => never> };
+    const { structures } = visit.run!.state;
+    let best = { x: 0, y: 0, size: 0 };
+    for (const { asked, x, y, z, size } of view.thingsOf()) {
+      const isWanted =
+        asked.kind === 'structure'
+          ? wanted === (structures[asked.structure]!.kind === 'house' ? 'house' : 'machine')
+          : wanted === (asked.kind === 'stone' ? 'stone' : 'person');
+      if (!isWanted) continue;
+      const foot = view.stage.camera.position.clone().set(x, y, z);
+      const spot = play['project']!(foot, size[1]) as {
+        x: number;
+        y: number;
+        height: number;
+        isSeen: boolean;
+      };
+      const isNear = spot.x > innerWidth * 0.2 && spot.x < innerWidth * 0.8;
+      if (!spot.isSeen || !isNear || spot.height <= best.size || spot.y > innerHeight * 0.8)
+        continue;
+      best = { x: spot.x, y: spot.y + spot.height * 0.55, size: spot.height };
+    }
+    return best.size > 0 ? best : null;
+  }, kind);
+  if (!place) throw new Error(`No ${kind} is in the picture.`);
+  await page.mouse.click(place.x, place.y);
+  await tick(page, 100);
+}
+
 async function take(page: Page, step: Step): Promise<void> {
   if ('wait' in step) await tick(page, step.wait);
   else if ('click' in step) {
@@ -101,9 +138,11 @@ async function take(page: Page, step: Step): Promise<void> {
   } else if ('press' in step) await page.keyboard.press(step.press);
   else if ('hover' in step) await page.mouse.move(...step.hover);
   else if ('point' in step) {
-    await page.mouse.click(...step.point);
+    const { width, height } = page.viewportSize()!;
+    await page.mouse.click(step.point[0] * width, step.point[1] * height);
     await tick(page, 100);
-  } else if ('stand' in step) {
+  } else if ('pick' in step) await pick(page, step.pick);
+  else if ('stand' in step) {
     await page.evaluate((place) => {
       const { view } = (window as never as { page: { view: Record<string, unknown> } }).page;
       const restOn = (view['restOn'] as (aspect: number) => number).call(
@@ -140,7 +179,7 @@ async function shoot(browser: Browser, address: string, scene: Scene): Promise<v
     console.log(`[${scene.name}] ${message.text().slice(0, 800)}`);
   });
   await page.addInitScript(takeClock, isReal);
-  await page.goto(`${address}/?ui=lights&quality=medium&${scene.query}`, { timeout: 120_000 });
+  await page.goto(`${address}/?ui=${ui}&quality=medium&${scene.query}`, { timeout: 120_000 });
   await waitUntilReady(page);
   const backdrop = path.join(BACKDROPS, `${scene.backdrop ?? scene.name}.png`);
   if (!isReal && existsSync(backdrop)) {
@@ -150,9 +189,11 @@ async function shoot(browser: Browser, address: string, scene: Scene): Promise<v
       content: `#view { background: url(${picture}) center / cover; }`,
     });
   }
+  if (scene.sight && takesBackdrops)
+    await page.evaluate(() => window.page.view.setEye('heat', true));
   for (const step of scene.steps) await take(page, step);
   if (takesBackdrops)
-    await page.addStyleTag({ content: 'body > :not(#view) { visibility: hidden !important; }' });
+    await page.addStyleTag({ content: 'body > :not(#view) { display: none !important; }' });
   // Fades that run on the real clock have to be over, as they would be for somebody who looks.
   const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 900));
   await settle();

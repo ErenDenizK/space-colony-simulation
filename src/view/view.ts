@@ -5,7 +5,7 @@ import { clamp, lerp, smoothstep } from '../core/math.ts';
 import type { ColonyState } from '../core/colony/types.ts';
 import type { Planet } from '../core/planet/parameters.ts';
 import { derivePlanet } from '../core/planet/physics.ts';
-import { askAt, type Asked, type Pointer } from './asking.ts';
+import { askAt, type Answering, type Asked, type Pointer } from './asking.ts';
 import { Surroundings, type Landmark } from './company.ts';
 import type { EyeKind } from './eyes/eyes.ts';
 import { clearOf, descentPose, restOn, type DescentPath, type Obstacle } from './descent.ts';
@@ -637,6 +637,11 @@ export class ColonyView {
     if (settled) colony?.settle();
     const asked = colony && askAt(this.stage.camera, pointer, colony.answering());
     return asked ? { asked, future } : null;
+  }
+
+  /** Everything in one of the futures that can be asked about, with its place in the world. */
+  thingsOf(future = 0): readonly Answering[] {
+    return this.colonies[future]?.answering() ?? [];
   }
 
   render(aspect: number, override?: EyePose): void {

@@ -474,6 +474,11 @@ export class Visit {
     return questionsAt(this.run.state, this.experimentWith(this.run.deeds), this.day);
   }
 
+  /** Everything that it takes to live the colony that is shown again. */
+  get experiment(): Experiment {
+    return this.experimentWith(this.run?.deeds ?? []);
+  }
+
   /** Everything that it takes to live this colony again, with what the visitor has done to it. */
   private experimentWith(deeds: readonly Question[]): Experiment {
     const { planet, seed, colony } = this;
@@ -675,6 +680,21 @@ export class Visit {
     if (this.awaited) this.stopYears();
     if (this.run && !this.followed) this.heading = 'rest';
     this.redraw();
+  }
+
+  /** Sends the eye to one of the places of its way. Years that have begun go on. */
+  goTo(place: 'window' | 'town' | 'planet' | 'system'): void {
+    const { view } = this;
+    this.say(null);
+    if (this.awaited || place === 'system' || this.isOutside) this.stopYears();
+    this.passing = place === 'system' ? view.position > 0 : view.position < 0;
+    if (place === 'window') {
+      this.stopYears();
+      view.furnished = true;
+      this.chooseWindow();
+      this.heading = 1;
+    } else this.heading = place === 'town' ? 'rest' : place === 'planet' ? 0 : -1;
+    this.face.showActions();
   }
 
   private goToSpace(): void {
@@ -1379,10 +1399,7 @@ export class Visit {
   }
 
   /** What lies under a pointer: a thing in the picture, or the sky where something can be done. */
-  private meantBy(
-    pointer: Pointer,
-    settled: boolean,
-  ): { asked: Asked | Sky; future: number } | null {
+  meantBy(pointer: Pointer, settled: boolean): { asked: Asked | Sky; future: number } | null {
     const { view } = this;
     const found = view.ask(pointer, settled);
     if (found || !this.face.canStepIn || this.other || this.shared) return found;

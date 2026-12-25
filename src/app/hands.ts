@@ -25,8 +25,21 @@ interface Pull {
   reach: [number, number] | null;
 }
 
+/** What a click does, and where the pointer shows that one would do something. */
+export interface Click {
+  isOver(pointer: Pointer): boolean;
+  pick(pointer: Pointer): void;
+}
+
 /** Lets a visitor reach into the picture. `moved` runs after each pull. */
-export function takeHands(visit: Visit, moved: () => void): void {
+export function takeHands(
+  visit: Visit,
+  moved: () => void,
+  click: Click = {
+    isOver: (pointer) => visit.isAnswering(pointer),
+    pick: (pointer) => visit.answerAt(pointer),
+  },
+): void {
   const { canvas } = visit;
   let reach: [number, number] = [0, 1];
   let lastWheel = -Infinity;
@@ -59,7 +72,7 @@ export function takeHands(visit: Visit, moved: () => void): void {
     const isLook = !pull && event.pointerType === 'mouse' && visit.run !== null;
     if (isLook && event.timeStamp - lastHover > HOVER_PAUSE) {
       lastHover = event.timeStamp;
-      canvas.classList.toggle('answers', visit.isAnswering(pointerOf(event)));
+      canvas.classList.toggle('answers', click.isOver(pointerOf(event)));
     }
     if (pull?.id !== event.pointerId || !visit.worldReady || event.clientY === pull.y) return;
     const [x, y] = pull.from;
@@ -75,6 +88,6 @@ export function takeHands(visit: Visit, moved: () => void): void {
       if (pull?.id !== event.pointerId) return;
       const { pulls } = pull;
       pull = null;
-      if (end === 'pointerup' && !pulls) visit.answerAt(pointerOf(event));
+      if (end === 'pointerup' && !pulls) click.pick(pointerOf(event));
     });
 }
