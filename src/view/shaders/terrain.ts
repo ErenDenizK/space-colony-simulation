@@ -236,7 +236,8 @@ void main() {
   float away = length(toEye);
   vec3 eye = toEye / away;
   // From orbit a wall is thinner than a pixel. Its light would break up into dashes.
-  n = normalize(mix(n, up, 0.5 * smoothstep(9000.0, 34000.0, away)));
+  // Towers of cloud would look like a crust, so of a deck only the slow swells remain.
+  n = normalize(mix(n, up, mix(0.5, 0.86, uCloudWorld) * smoothstep(9000.0, 34000.0, away)));
   float open = vGround.a * standingShade(vPosition);
   float level = dot(n, up);
 
@@ -258,8 +259,9 @@ void main() {
     vec3 slope = billows(planet, foot);
     slope -= up * dot(slope, up);
     // Warm air rises in some regions and leaves others calm and smooth.
-    float lively = smoothstep(0.42, 0.95, texture(uNoise, planet / 17000.0).g * 0.7 + vGround.r * 0.5);
-    n = normalize(n - slope * 0.05 * lively);
+    float lively = 0.22 + 0.78 * smoothstep(0.32, 1.05, texture(uNoise, planet / 17000.0).g * 0.7 + vGround.r * 0.5);
+    // Seen whole, a planet shows its belts and storms. Towers would look like a crust on it.
+    n = normalize(n - slope * mix(0.036, 0.012, smoothstep(8000.0, 30000.0, away)) * lively);
   } else {
     walls = max(smoothstep(0.9, 0.66, level), vGround.r * smoothstep(0.985, 0.86, level));
     float bare = (1.0 - walls) * (uSea > 0.5 ? smoothstep(0.0, 4.0, vSea) : 1.0);
