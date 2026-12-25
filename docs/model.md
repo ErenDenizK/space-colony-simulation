@@ -97,6 +97,7 @@ A calibration factor multiplies a general relation so that a real planet comes o
 | Quakes and impacts | Quakes follow internal heat and mass. An airless site loses a building every 1,250 years | Invented; the impact rate is estimated from small craters on the Moon, without a source here | The impact rate doesn't grow with the settlement |
 | Ground heat | Temperature gradient is heat flow divided by 2.5 W/m/K | Derived; Earth gives 35 K/km against [25 to 30][gradient] | One rock everywhere; no volcanoes |
 | Water | Sea, ice, ground ice, cloud droplets, or scarce, from 0.01 to 16 kWh/kg | Theoretical for ice. 4.5 for acid droplets, 1.6 for others, and 16 for scarce are invented; warming 100 kg of dry rock by 400 K for one liter takes about 9 kWh | Mars needs 0.85 kWh/kg; studies give [about 0.75][rodwell] to [2.8][ice-one] |
+| Waves, `planet/waves.ts` | Height 0.22 U²/g on an open sea, less near a shore or in thin air. Below a least wind there are none | [Measured on Earth][waves], from excerpts; growth near a shore is from memory. The step to other air and liquids is ours. It gives least winds of 2.7 m/s on Earth and 0.3 m/s on Titan, against [reported 2.2 on Lake Superior and 0.5][titan-waves] | Only the picture uses them so far. No currents, tides, or swell bent by the ground |
 
 ### Sites and imagined planets
 
@@ -281,6 +282,7 @@ We checked each item against the code.
 | Test in `test/core` | What it guards |
 |---|---|
 | `planet.test.ts` | Mars, Venus, TRAPPIST-1e, and Earth against published values; the Venusian day; light through dust and cloud; consistent imagined planets |
+| `planet-waves.test.ts` | Waves against Earth's laws, half and full gravity, thin air, and short ways over water |
 | `seasons.test.ts` | Yearly means, tilt, stretched orbits, and polar night |
 | `colony.test.ts` | Same seed, same result; balanced books; no electronics or reactors from nothing; causes; every person accounted for; what each system may write |
 | `rules.test.ts` | Rules that once went wrong, launch windows, elections, retreat, and different people on each planet |
@@ -352,3 +354,5 @@ The table shows, for each planet, how many colonies survive, their size, their c
 [jamestown]: https://en.wikipedia.org/wiki/Starving_Time
 [tasmania]: https://henrich.fas.harvard.edu/resource/pdf-69
 [vaesen]: https://pmc.ncbi.nlm.nih.gov/articles/PMC3404092
+[waves]: https://geo.libretexts.org/Bookshelves/Oceanography/Introduction_to_Physical_Oceanography_(Stewart)
+[titan-waves]: https://news.mit.edu/2026/waves-hit-different-on-other-planets-0416

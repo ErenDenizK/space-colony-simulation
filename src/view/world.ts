@@ -8,6 +8,7 @@ import { createLook, type Look, type Rgb } from './look.ts';
 import { lerp, smoothstep } from '../core/math.ts';
 import { Noise } from './noise.ts';
 import { buildTerrainMesh, type TerrainMeshData } from './terrain-mesh.ts';
+import { seaCauses, type SeaCauses } from './sea.ts';
 import { chooseSite, type Site } from './site.ts';
 import { Terrain, directionFromSite, frameAt, type SiteFrame, type Vector } from './terrain.ts';
 
@@ -26,6 +27,10 @@ export interface WorldData {
   mesh: TerrainMeshData;
   /** Null for a clear sky. */
   clouds: CloudMap | null;
+  /** What moves the sea, or null without one. */
+  sea: SeaCauses | null;
+  /** Distance from the planet's center to the still sea. */
+  seaRadius: number;
   /** Direction that the settlement looks toward. The finest view stays behind it. */
   front: number;
   against: Site['against'];
@@ -53,6 +58,13 @@ export function buildWorld(planet: Planet, segments: number): WorldData {
     frame,
     mesh: buildTerrainMesh(terrain, frame, segments),
     clouds: buildCloudMap(look, planet.parameters, frame),
+    sea: seaCauses(
+      look.sea,
+      facts,
+      front + Math.PI,
+      (openWater(terrain, frame, front) * facts.radiusKilometers * 1000) / look.radius,
+    ),
+    seaRadius: look.radius + terrain.seaLevel,
     front,
     against,
     soil: soilAround(terrain, frame),
@@ -82,6 +94,29 @@ function adaptedTo(look: Look, tables: AirTables): Rgb {
   };
   const lamp = gain(color, ADAPTATION);
   return gain(air, forAir).map((g, i) => g * lamp[i]!) as unknown as Rgb;
+}
+
+/** How far the water in front of a town goes on, on average, in meters of the picture. */
+function openWater(terrain: Terrain, frame: SiteFrame, front: number): number {
+  if (terrain.look.sea.kind === 'none') return 0;
+  const farthest = terrain.look.radius * 0.5;
+  let sum = 0;
+  const rays = [-0.7, -0.35, 0, 0.35, 0.7];
+  for (const turn of rays) {
+    const [x, z] = [Math.sin(front + turn), Math.cos(front + turn)];
+    let start = 0;
+    for (let r = 100; r < farthest; r *= 1.15) {
+      const wet = terrain.sample(directionFromSite(frame, x * r, 0, z * r), r * 0.1).aboveSea < 0;
+      if (wet) start = start || r;
+      else if (start > 0) {
+        sum += (r - start) / rays.length;
+        break;
+      } else if (r > 1500) break;
+      if (r * 1.15 >= farthest) sum += farthest / rays.length;
+    }
+  }
+  // A town that sees no water has no say in how far the next sea reaches.
+  return sum > 0 ? sum : farthest * terrain.look.sea.coverage;
 }
 
 function layAround(terrain: Terrain, frame: SiteFrame): WorldData['lay'] {

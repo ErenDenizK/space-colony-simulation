@@ -46,6 +46,7 @@ import { objectModel, type ObjectKind } from './objects/catalog.ts';
 import { MAX_LAMPS, type ObjectModel, type Opening } from './objects/model.ts';
 import type { WornPath } from './paths.ts';
 import type { Placement } from './settlement.ts';
+import { SEA_LAMPS } from './shaders/sea.ts';
 import type { WorldData } from './world.ts';
 
 /** Half the width of each shadow map, in meters. */
@@ -80,6 +81,20 @@ const CASTS_SHADE = {
 export const NO_ROOM = 99;
 /** Looks straight at a square, for maps that are not seen from anywhere. */
 const FLAT = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
+
+/** Width of a point of light that stands for a window, in pixels. See `SPARK_VERTEX`. */
+const SPARK_WIDTH = 2.6;
+
+/** A lamp, or several close to each other, that lies on the water. */
+interface SeaLamp {
+  center: Vector3;
+  color: Vector3;
+  /** Area of all of its windows, weighted by their brightness, and of one of them. */
+  area: number;
+  single: number;
+  /** Direction that the windows face, as an angle around y, or 99 for all of them. */
+  heading: number;
+}
 
 export interface TargetWindow {
   placement: number;
@@ -142,6 +157,8 @@ export class Town {
   private nearShadowsStale = false;
   private poolsStale = true;
   private lampStale = true;
+  private seaLamps: SeaLamp[] = [];
+  private seaLampsStale = true;
   private readonly own;
 
   constructor(tools: StageTools) {
@@ -182,6 +199,9 @@ export class Town {
       uFirstGuest: 0,
       uGlow: Array.from({ length: GLOWS }, () => new Vector4()),
       uGlowLight: Array.from({ length: GLOWS }, () => new Vector3()),
+      uSeaLamp: new Float32Array(SEA_LAMPS * 4),
+      uSeaLampLight: new Float32Array(SEA_LAMPS * 4),
+      uSeaLamps: 0,
     };
     this.setLights(this.lights, null);
   }
@@ -228,6 +248,7 @@ export class Town {
     this.nearShadowsStale = false;
     if (this.poolsStale) this.buildPools();
     if (this.lampStale) this.renderLamp();
+    if (this.seaLampsStale && world.sea) this.gatherSeaLamps(world.front);
   }
 
   /** Chooses how exactly everything is drawn for this eye. `perRadian` is in device pixels. */
@@ -385,6 +406,7 @@ export class Town {
     this.placeLamps();
     this.buildSparks();
     this.buildGlows();
+    this.seaLampsStale = true;
     this.poolsStale = true;
     this.lampStale = true;
     const center = target ? this.windowPosition(target) : new Vector3();
@@ -581,6 +603,68 @@ export class Town {
       // The blue of the night would turn a pale halo gray, so it is a little warmer than its lamps.
       sum.multiply(new Vector3(1.1, 0.8, 0.45));
       glow[k]!.set(c.x, c.y + 6, c.z, 26 + Math.sqrt(spread) * 0.9);
+    });
+  }
+
+  /**
+   * Picks the lamps that lie on the water. Windows close to each other share a path, the more so
+   * the farther they stand from the water, until no more are left than the shader can hold.
+   */
+  private gatherSeaLamps(front: number): void {
+    this.seaLampsStale = false;
+    const windows = [...this.litWindows()].map((w): SeaLamp => {
+      const area = Math.min(w.area, 6);
+      const color = vector(w.color);
+      return { center: w.center, color, area: area * w.level, single: area, heading: w.heading };
+    });
+    for (const at of windows.length > 0 ? [] : this.beacons()) {
+      const color = new Vector3(...BEACON_LIGHT).multiplyScalar(0.12);
+      windows.push({ center: at, color, area: 0.2, single: 0.2, heading: NO_ROOM });
+    }
+    const ahead = ({ center }: SeaLamp): number =>
+      center.x * Math.sin(front) + center.z * Math.cos(front);
+    const first = Math.max(...windows.map(ahead));
+    windows.sort((a, b) => ahead(b) - ahead(a));
+    let groups = windows;
+    for (let near = 3; groups.length > SEA_LAMPS; near *= 1.35) {
+      groups = [];
+      for (const one of windows) {
+        const reach = near * (1 + (first - ahead(one)) / 60);
+        const group = groups.find(
+          (g) => Math.cos(g.heading - one.heading) > 0.4 && g.center.distanceTo(one.center) < reach,
+        );
+        if (!group) {
+          groups.push({ ...one, center: one.center.clone(), color: one.color.clone() });
+          continue;
+        }
+        const share = one.area / (group.area + one.area);
+        group.center.lerp(one.center, share);
+        group.color.lerp(one.color, share);
+        group.area += one.area;
+        // Beyond this, no way of merging would help: the rest faces all sides.
+        if (near > 2000) group.heading = NO_ROOM;
+      }
+      if (near > 4000) groups.length = Math.min(groups.length, SEA_LAMPS);
+    }
+    this.seaLamps = groups;
+  }
+
+  /**
+   * Lays the lamps on the water for an eye. Far windows are drawn as points larger than they are,
+   * so their paths have to be as bright as those points. `perRadian` is in device pixels. By day,
+   * when it is not `dark`, there are no paths.
+   */
+  mirrorLamps(dark: boolean, eye: Vector3, perRadian: number, pixelRatio: number): void {
+    const { uSeaLamp, uSeaLampLight } = this.own;
+    this.own.uSeaLamps = dark ? this.seaLamps.length : 0;
+    if (!dark) return;
+    this.seaLamps.forEach(({ center, color, area, single, heading }, i) => {
+      const pixels = (single * perRadian * perRadian) / center.distanceToSquared(eye);
+      const spark = SPARK_WIDTH * SPARK_WIDTH * pixelRatio * pixelRatio;
+      const drawn = 0.72 * spark * Math.pow(Math.min(pixels / spark, 1), 0.17);
+      const boost = clamp(drawn / Math.max(pixels, 1e-6), 1, 400);
+      uSeaLamp.set([center.x, center.y, center.z, area * boost], i * 4);
+      uSeaLampLight.set([color.x, color.y, color.z, heading], i * 4);
     });
   }
 

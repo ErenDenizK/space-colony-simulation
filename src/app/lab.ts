@@ -38,12 +38,16 @@ export interface LabShot {
   sine?: number;
   /** Optical depth of a storm, whatever the weather of that day was. */
   storm?: number;
+  /** Seconds that the sea has been moving. */
+  seconds?: number;
   /** A free eye: position and target in meters around the settlement. */
   eye?: {
     from: [number, number, number];
     to: [number, number, number];
     height?: number;
     fov?: number;
+    /** Rides on the water: heights then count from its surface below the eye. */
+    afloat?: boolean;
   };
   /** An eye close to the first thing of a kind, or to the target house, in the space of that thing. */
   near?: {
@@ -115,18 +119,26 @@ const lab = {
     view.position = shot.s ?? 0;
     if (shot.rest) view.position = view.restOn(size.width / size.height);
     view.weather(1);
+    view.seaSeconds = shot.seconds ?? 20;
     if (shot.storm !== undefined) view.stage.setStorm(view.stage.town, shot.storm);
     const aspect = size.width / size.height;
     let pose: EyePose | undefined;
     if (shot.eye) {
       const position = new Vector3(...shot.eye.from);
+      const target = new Vector3(...shot.eye.to);
+      if (shot.eye.afloat) {
+        view.stage.setSeaTime(view.seaSeconds);
+        const level = view.stage.waterLevel(position.x, position.z) ?? 0;
+        position.y += level;
+        target.y += level;
+      }
       pose = {
         position,
-        target: new Vector3(...shot.eye.to),
+        target,
         up: new Vector3(0, 1, 0),
         fieldOfView: shot.eye.fov ?? 36,
         shift: [0, 0],
-        clearance: Math.max(3, position.length() * 0.2),
+        clearance: shot.eye.afloat ? 4 : Math.max(3, position.length() * 0.2),
         focus: position.length(),
         height: shot.eye.height ?? 0,
       };
