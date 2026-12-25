@@ -6,7 +6,7 @@ import type { Report } from '../core/colony/report.ts';
 import { DAYS_PER_YEAR, type ColonyParameters, type ColonyState } from '../core/colony/types.ts';
 import { createExperiment, defaultColony } from '../core/experiment.ts';
 import { clamp, smoothstep } from '../core/math.ts';
-import { checkPlanet } from '../core/planet/check.ts';
+import { checkPlanet, type PlanetIssue } from '../core/planet/check.ts';
 import { generatePlanet } from '../core/planet/generate.ts';
 import type { Planet, PlanetParameters } from '../core/planet/parameters.ts';
 import { derivePlanet, type PlanetFacts } from '../core/planet/physics.ts';
@@ -19,7 +19,7 @@ import { make, spoken } from './dom.ts';
 import { Jobs } from './jobs.ts';
 import { portrait } from './people.ts';
 import { Story } from './story.ts';
-import { Timeline } from './timeline.ts';
+import { Timeline, lastDayOf } from './timeline.ts';
 
 const YEARS = 100;
 /** Seconds that a whole run takes to pass before the visitor's eyes. */
@@ -262,11 +262,14 @@ function showHour(): void {
 
 function showActions(): void {
   const down = view.position > 0.5 ? heading !== 0 : heading === 1;
-  mainButton.disabled = running || !worldReady;
+  const hopeless = !run && checkPlanet(planet.parameters, facts).some(isImpossible);
+  mainButton.disabled = running || !worldReady || hopeless;
   mainButton.textContent = running
     ? `Living through ${YEARS} years`
     : !run
-      ? 'Settle here'
+      ? hopeless
+        ? 'Nobody can settle here'
+        : 'Settle here'
       : down
         ? 'Back to space'
         : 'Go down to a window';
@@ -349,7 +352,12 @@ async function showPlanet(next: Planet): Promise<void> {
   await loadWorld(true);
 }
 
+function isImpossible(issue: PlanetIssue): boolean {
+  return issue.severity === 'impossible';
+}
+
 async function settle(): Promise<void> {
+  if (checkPlanet(planet.parameters, facts).some(isImpossible)) return;
   running = true;
   playing = false;
   showActions();
@@ -388,7 +396,7 @@ function act(): void {
 
 function togglePlay(): void {
   if (!run) return;
-  const last = run.state.outcome?.day ?? run.state.clock.day;
+  const last = lastDayOf(run.state);
   if (!playing && day >= last - 1) moveTo(0);
   playing = !playing;
   showActions();
@@ -396,7 +404,7 @@ function togglePlay(): void {
 
 function moveTo(target: number): void {
   if (!run) return;
-  const last = run.state.outcome?.day ?? run.state.clock.day;
+  const last = lastDayOf(run.state);
   day = clamp(target, 0, last);
   view.setMoment(day, clock);
   timeline.move(day);
@@ -526,7 +534,7 @@ function frame(now: number): void {
   let moving = now < movingUntil;
 
   if (playing && run) {
-    const end = run.state.outcome?.day ?? run.state.clock.day;
+    const end = lastDayOf(run.state);
     // Short lives pass more slowly than long ones, but not so slowly that nothing happens.
     const rate = Math.max((YEARS * DAYS_PER_YEAR) / PLAY_SECONDS / 2.2, end / PLAY_SECONDS);
     day = Math.min(end, day + seconds * rate);

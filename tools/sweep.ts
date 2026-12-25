@@ -3,7 +3,8 @@
  *
  *   node tools/sweep.ts --presets --random 60 --seeds 20 --years 100
  *
- * The table is for people. `output/sweep.json` holds every run for closer work.
+ * The table is for people. `output/sweep.json` holds every run for closer work;
+ * `--name` gives that file another name, and `--threads` limits the load.
  */
 
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -165,7 +166,7 @@ async function main(): Promise<void> {
   const jobs: Job[] = ids.flatMap((planetId) =>
     Array.from({ length: seeds }, (_, index) => ({ planetId, seed: index + 1, years, colony })),
   );
-  const threads = Math.min(availableParallelism(), jobs.length);
+  const threads = Math.min(option('threads', availableParallelism()), jobs.length);
   const parts = await Promise.all(
     Array.from(
       { length: threads },
@@ -181,7 +182,9 @@ async function main(): Promise<void> {
   );
   const runs = parts.flat();
   mkdirSync('output', { recursive: true });
-  writeFileSync('output/sweep.json', JSON.stringify(runs));
+  const at = process.argv.indexOf('--name');
+  const name = at < 0 ? 'sweep' : process.argv[at + 1];
+  writeFileSync(`output/${name}.json`, JSON.stringify(runs));
   printTable(runs, ids);
 }
 

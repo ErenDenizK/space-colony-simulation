@@ -5,6 +5,19 @@ import { make, svg } from './dom.ts';
 
 const WIDTH = 1000;
 const HEIGHT = 100;
+/** Years that the line goes on after the last person is gone, so that time can be seen to pass. */
+const YEARS_AFTER = 25;
+
+/** Day on which nobody was left, or null while people live there. */
+export function endOf(state: ColonyState): number | null {
+  return state.outcome && state.outcome.kind !== 'alive' ? state.outcome.day : null;
+}
+
+/** Last day that a visitor can look at. */
+export function lastDayOf(state: ColonyState): number {
+  const end = endOf(state);
+  return end === null ? state.clock.day : end + YEARS_AFTER * DAYS_PER_YEAR;
+}
 
 export class Timeline {
   readonly node: HTMLElement;
@@ -42,13 +55,15 @@ export class Timeline {
 
   show(state: ColonyState): void {
     this.state = state;
-    this.lastDay = Math.max(1, state.outcome?.day ?? state.clock.day);
+    this.lastDay = Math.max(1, lastDayOf(state));
+    const end = endOf(state);
     const most = Math.max(1, ...state.history.map((sample) => sample.population));
     const x = (day: number): number => (Math.min(day, this.lastDay) / this.lastDay) * WIDTH;
     const y = (population: number): number => HEIGHT - 2 - (population / most) * (HEIGHT - 8);
     const points = state.history
-      .filter((sample) => sample.day <= this.lastDay + 100)
+      .filter((sample) => sample.day <= (end ?? this.lastDay + 100))
       .map((sample) => `${x(sample.day).toFixed(1)} ${y(sample.population).toFixed(1)}`);
+    if (end !== null) points.push(`${x(end).toFixed(1)} ${y(0).toFixed(1)}`, `${WIDTH} ${y(0)}`);
     const start = `0 ${y(state.history[0]?.population ?? 0).toFixed(1)}`;
     const line = `M${[start, ...points].join('L')}`;
     const area = `${line}L${WIDTH} ${HEIGHT}L0 ${HEIGHT}Z`;
@@ -74,8 +89,7 @@ export class Timeline {
     this.slider.value = String(Math.round(share * 1000));
     const year = Math.floor(day / DAYS_PER_YEAR);
     const sample = state.history.findLast((s) => s.day <= day) ?? state.history[0];
-    const over =
-      state.outcome !== null && state.outcome.kind !== 'alive' && day >= state.outcome.day;
+    const over = day >= (endOf(state) ?? Infinity);
     const people = over ? 0 : (sample?.population ?? 0);
     this.year.textContent = `Year ${year}`;
     this.people.textContent =
