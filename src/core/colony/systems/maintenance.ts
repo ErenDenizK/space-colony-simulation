@@ -22,6 +22,7 @@ import {
 import { mainLoss, raysAbove } from '../burden.ts';
 import { GENERATORS, GREENHOUSE_FEEDS, HOUSE_CAPACITY } from '../content.ts';
 import { EMPTY_AT, FUEL_LASTS, afterLastReactor } from '../fuel.ts';
+import { clearWrecks, keepWorn } from '../metal.ts';
 import { breakStructure, ruinStructure } from '../trouble.ts';
 import { FUEL_LEFT } from './power.ts';
 import {
@@ -134,6 +135,7 @@ export const maintenanceSystem: ColonySystem = {
     'shortages',
     'supply',
     'air',
+    'metal',
   ],
   writes: ['structures', 'stocks', 'flows', 'people', 'society', 'log'],
   step(context) {
@@ -159,6 +161,8 @@ export const maintenanceSystem: ColonySystem = {
     const flow = (state.flows.upkeep ??= emptyStocks());
     const { stocks } = state;
     const share = STEP_DAYS / DAYS_PER_YEAR;
+    const before = flow.parts;
+    clearWrecks(context);
     for (const structure of order) {
       // Something earlier in the list may have needed its machines.
       if (isGone(structure)) continue;
@@ -246,6 +250,7 @@ export const maintenanceSystem: ColonySystem = {
         );
       }
     }
+    keepWorn(context, before - flow.parts);
   },
 };
 
@@ -275,6 +280,7 @@ function repair(
     }
     if (state.stocks.parts >= parts && state.stocks.electronics >= electronics) {
       move(state, 'repairs', { parts: -parts, electronics: -electronics });
+      keepWorn(context, parts);
       structure.repair = 0.01;
       improvised = false;
     } else if (
@@ -283,6 +289,7 @@ function repair(
       luck(context, 'improvise', structure.id).chance(0.1 + 0.25 * state.society.technology)
     ) {
       move(state, 'repairs', { parts: -parts * 2.5 });
+      keepWorn(context, parts * 2.5);
       structure.repair = 0.01;
       improvised = true;
     }
@@ -456,6 +463,7 @@ function overhaul(context: ColonyContext, structure: Structure, hands: number): 
     return;
   if (!luck(context, 'overhaul', structure.id).chance(0.12)) return;
   move(state, 'overhauls', { parts: -parts, electronics: -electronics });
+  keepWorn(context, parts);
   structure.condition = 0.94;
   structure.improvised = false;
   record(state, {

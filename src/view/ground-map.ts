@@ -62,6 +62,8 @@ export class GroundMap {
   private readonly scene = new Scene();
   private readonly heaped: Mesh;
   private readonly laid: Mesh;
+  /** What lies around the stones that only the eye's surroundings have. */
+  private readonly strewn: Mesh;
   private readonly thawed: Mesh;
   private readonly pads: Mesh;
   /** Each is drawn to clear drifts away, and to mark where people walk. */
@@ -131,6 +133,7 @@ export class GroundMap {
     this.heaped = layer(0, { HEAPED: 1 }, 'adds');
     const gaps = layer(1, { SWEPT: 1, EVER: 1 }, 'clears');
     this.laid = layer(2, {}, 'adds');
+    this.strewn = layer(2, {}, 'adds');
     this.thawed = layer(2, { THAWED: 1 }, 'adds');
     const both = (defines: Record<string, number>): Mesh[] => [
       layer(3, defines, 'clears'),
@@ -167,13 +170,11 @@ export class GroundMap {
         ...[p.slope[0], p.slope[1], 0, 0],
       ]),
     );
-    const row = (o: Obstacle): number[] => [
-      ...[o.x, o.z, Math.sin(o.heading), Math.cos(o.heading)],
-      ...[o.halfWidth, o.halfDepth, o.height, o.chance],
-      ...[o.grown, o.buried, o.isStone ? 1 : 0, o.banked],
-    ];
-    fill([this.laid], obstacles.map(row));
-    fill([this.heaped], obstacles.filter(({ banked }) => banked > 0).map(row));
+    fill([this.laid], obstacles.map(rowOf));
+    fill(
+      [this.heaped],
+      obstacles.filter(({ banked, isStone }) => banked > 0 && !isStone).map(rowOf),
+    );
     fill(
       this.doors,
       doorsteps.map((d) => [
@@ -183,6 +184,12 @@ export class GroundMap {
       ]),
     );
     this.measure();
+  }
+
+  /** Takes the stones around the eye. */
+  setStones(stones: readonly Obstacle[]): void {
+    fill([this.strewn], stones.map(rowOf));
+    this.nearStale = true;
   }
 
   /** Takes the ways on which people go. */
@@ -266,6 +273,7 @@ export class GroundMap {
   private drawTile({ x, y, z }: Vector4, right: 0 | 1): void {
     const { renderer, target, tile } = this;
     tile.set(x, y, z, right);
+    this.strewn.visible = right === 1;
     target.scissorTest = true;
     target.scissor.set((right * target.width) / 2, 0, target.width / 2, target.height);
     renderer.setRenderTarget(target);
@@ -283,6 +291,12 @@ export function nearMiddle(eye: Vector3, target: Vector3): [x: number, z: number
   const on = (value: number): number => Math.round(value / NEAR_STEP) * NEAR_STEP;
   return [on(eye.x + ahead.x), on(eye.z + ahead.z)];
 }
+
+const rowOf = (o: Obstacle): number[] => [
+  ...[o.x, o.z, Math.sin(o.heading), Math.cos(o.heading)],
+  ...[o.halfWidth, o.halfDepth, o.height, o.chance],
+  ...[o.grown, o.buried, o.isStone ? 1 : 0.4 * o.round, o.banked],
+];
 
 /** Gives layers new rectangles. */
 function fill(layers: readonly Mesh[], rows: readonly (readonly number[])[]): void {

@@ -5,9 +5,10 @@ import { generatePlanet } from '../../src/core/planet/generate.ts';
 import { derivePlanet } from '../../src/core/planet/physics.ts';
 import { PRESETS } from '../../src/core/planet/presets.ts';
 import { footOf, wallEndsOf } from '../../src/view/foot.ts';
+import { objectModel } from '../../src/view/objects/catalog.ts';
 import { FINISH, type ObjectModel } from '../../src/view/objects/model.ts';
 import type { Placement } from '../../src/view/settlement.ts';
-import { driftAfter, padLift, settlingOf, treadOf } from '../../src/view/settling.ts';
+import { driftAfter, padLift, settlingOf, stoneInWind, treadOf } from '../../src/view/settling.ts';
 
 const footings = [...PRESETS, ...Array.from({ length: 200 }, (_, i) => generatePlanet(i + 1))].map(
   ({ id, parameters }) => ({ id, footing: deriveFooting(parameters, derivePlanet(parameters)) }),
@@ -16,6 +17,7 @@ const home: Placement = {
   ...{ kind: 'house', variant: 0, x: 40, y: 0, z: -25, heading: 0.7, scale: 1 },
   structure: 0,
 };
+const always = { risen: 1, neglect: 0, slope: [0, 0] } as const;
 const settled = (footing: Footing, neglect: number): ReturnType<typeof settlingOf> =>
   settlingOf([home], () => ({ risen: 1, years: 30, neglect, slope: [0.1, 0] }), footing);
 
@@ -33,6 +35,16 @@ describe('what settles around things', () => {
       const { banked } = settled(footing, 0).obstacles[0]!;
       if (footing.windReach === 0) expect(banked, id).toBeGreaterThan(0.6);
       if (driftAfter(Infinity, footing) === 1) expect(banked, id).toBe(0);
+    }
+  });
+
+  it('lies around a stone on all sides without air, and in the lee where the wind blows', () => {
+    const stone: Placement = { ...home, kind: 'boulder', structure: null };
+    for (const { id, footing } of footings) {
+      const [lies] = settlingOf([stone], () => ({ ...always, years: Infinity }), footing).obstacles;
+      expect(stoneInWind(stone, objectModel('boulder', 0), footing), id).toEqual(lies);
+      if (footing.windReach > 0) expect(lies!.banked, id).toBe(0);
+      else expect([lies!.banked > 0, lies!.grown], id).toEqual([true, 0]);
     }
   });
 

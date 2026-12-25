@@ -68,6 +68,11 @@ export function wreckIn(packed: number): number {
   return Math.floor((packed % BED_UNIT) / 2) / WRECK_STEPS;
 }
 
+/** Whether some of the plants in a packed state are cut. */
+export function isCut(packed: number): boolean {
+  return Math.floor(packed / BED_UNIT / (BED_STEPS + 1) + 1e-4) % (BED_STEPS + 1) > 0;
+}
+
 /** From `day` on, somebody cares for the structure or nobody does. */
 interface Turn {
   day: number;

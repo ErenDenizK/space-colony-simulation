@@ -65,6 +65,8 @@ export interface Stocks {
   electronics: number;
   /** All of it: in the rooms, in the beds, and in the tanks. */
   nitrogen: number;
+  /** Metal of worn parts and wrecks that waits for its next use. Only where no rock is in reach. */
+  scrap: number;
 }
 export type Resource = keyof Stocks;
 export const RESOURCES: readonly Resource[] = [
@@ -75,6 +77,7 @@ export const RESOURCES: readonly Resource[] = [
   'parts',
   'electronics',
   'nitrogen',
+  'scrap',
 ];
 
 export type StructureKind =
@@ -137,6 +140,12 @@ export interface Structure {
   repair: number;
   /** Someone made it run without the electronics it needs. */
   improvised: boolean;
+  /**
+   * The day on which nothing was left of its wreck, because a town without rock uses every bolt
+   * again, or because it was cut loose. Null while it stands, and for wrecks that lie where they
+   * fell.
+   */
+  clearedDay: number | null;
   /** Every change of status, so that any past day can be drawn. */
   timeline: StatusChange[];
 }
@@ -250,6 +259,7 @@ export type EventKind =
   | 'repaired'
   | 'abandoned'
   | 'worn-out'
+  | 'cleared'
   | 'shortage'
   | 'shortage-ended'
   | 'decision'
@@ -567,6 +577,20 @@ export interface TiesState {
   common: number;
 }
 
+/** The metal of a town that has no rock in reach. What is in store is in `stocks.scrap`. */
+export interface MetalState {
+  /** The log entry of the first day that says so. */
+  told: number;
+  /** Metal in store at the landing, as scrap and in spare parts, in kilograms. */
+  first: number;
+  /** The least that has been in store on any day since. */
+  least: number;
+  /** The log entry that says that metal gets scarce, until there is enough again. */
+  scarce: number | null;
+  /** The log entry that says that the council saves metal, until it builds again. */
+  halted: number | null;
+}
+
 /** One line of the colony's statistics, taken every hundred days. */
 export interface Sample {
   day: number;
@@ -591,6 +615,11 @@ export interface Sample {
   lifeSupport: number;
   farming: number;
   industry: number;
+  /**
+   * The least metal that a town without rock has had so far, as a share of what landed. It never
+   * grows back, not even when a ship lands. Null where there is rock.
+   */
+  metalShare: number | null;
 }
 
 /** Sums of `PowerState` since the last sample. */
@@ -622,6 +651,8 @@ export interface ColonyState {
   flows: Record<string, Stocks>;
   power: PowerState;
   works: WorksState;
+  /** Null where there is rock to dig in. */
+  metal: MetalState | null;
   labor: LaborState;
   projects: Project[];
   society: SocietyState;

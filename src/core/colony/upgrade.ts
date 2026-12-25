@@ -7,7 +7,9 @@
  */
 
 import { clamp } from '../math.ts';
+import { derivePlanet } from '../planet/physics.ts';
 import { RandomStream } from '../random.ts';
+import { hasOre, metalInStore } from './metal.ts';
 import {
   DAYS_PER_YEAR,
   type Blight,
@@ -35,6 +37,7 @@ type Ways = Readonly<Record<number, Way>>;
 export const UPGRADES: Ways = {
   13: keepSigns,
   14: knowFriends,
+  15: countMetal,
 };
 
 /** Rules 14 write down what the picture needs to show how a colony fares. */
@@ -144,6 +147,21 @@ function findFriends({ seed, planet }: Experiment, state: ColonyState): void {
       });
     }
   }
+}
+
+/** Rules 16 keep books on metal where no rock is in reach. */
+function countMetal({ experiment, state }: Saved): void {
+  state.stocks.scrap = 0;
+  for (const flow of Object.values(state.flows)) flow.scrap = 0;
+  // What had become of a wreck by today, nobody wrote down.
+  for (const structure of state.structures) structure.clearedDay = null;
+  const ore = hasOre(derivePlanet(experiment.planet.parameters));
+  for (const sample of state.history) sample.metalShare = ore ? null : 1;
+  state.metal = null;
+  if (ore) return;
+  const first = metalInStore(state);
+  // The landing stands for the day on which people saw that there was no rock.
+  state.metal = { told: 0, first, least: first, scarce: null, halted: null };
 }
 
 /** Changes a stored colony in place, one version of the rules after the other. */

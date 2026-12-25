@@ -8,6 +8,7 @@
 
 import { clamp, lerp } from '../../math.ts';
 import { mainLoss } from '../burden.ts';
+import { haltBuilding, metalCauses, partsToSpare } from '../metal.ts';
 import {
   nitrogenCapacity,
   nitrogenFromAir,
@@ -267,8 +268,12 @@ export function assessNeeds(context: ColonyContext): Need[] {
           1,
           crewed('workshop', 0.12),
         ),
-    // With empty shelves, whatever makes parts comes before most of what uses them.
-    2.6 + 3.4 * clamp(1 - state.stocks.parts / Math.max(1, upkeep.parts), 0, 1),
+    // With empty shelves, whatever makes parts comes before most of what uses them, unless there
+    // is nothing to make them of.
+    2.6 +
+      (metalCauses(context, upkeep.parts).length > 0
+        ? 0
+        : 3.4 * clamp(1 - state.stocks.parts / Math.max(1, upkeep.parts), 0, 1)),
     `Upkeep uses ${Math.round(upkeep.parts)} kg of parts a year.`,
     shortageCause(state, 'parts'),
   );
@@ -499,7 +504,7 @@ export const plannerSystem: ColonySystem = {
     'power',
     'farm',
   ],
-  writes: ['projects', 'stocks', 'flows', 'supply', 'counters', 'log'],
+  writes: ['projects', 'stocks', 'flows', 'supply', 'counters', 'metal', 'log'],
   step(context) {
     const { state } = context;
     if (state.clock.step % 3 !== 0) return;
@@ -507,6 +512,7 @@ export const plannerSystem: ColonySystem = {
       return;
     const slots = Math.min(MOST_PROJECTS, 1 + Math.floor(state.labor.spare / 45));
     const reserve = repairReserve(context);
+    const upkeep = yearlyUpkeep(context);
     noticeTooFew(context, living(state).length);
     const patience = heldBack(state);
     for (const need of assessNeeds(context)) {
@@ -517,6 +523,7 @@ export const plannerSystem: ColonySystem = {
       // Saving up helps with parts. It does not help with air.
       if (filled < 1) continue;
       const urgent = need.urgency > 2;
+      const metal = partsToSpare(context, upkeep.parts, urgent);
       const material = materialFor(context, need.kind);
       const electronics = electronicsFor(state, need.kind);
       // Saving parts instead of building what makes them would be the wrong kind of care.
@@ -533,10 +540,12 @@ export const plannerSystem: ColonySystem = {
           need.kind === 'reactor' ? state.supply.reactorKits : Infinity,
           material > 0 ? state.stocks.material / material : Infinity,
           type.parts > 0 ? (state.stocks.parts - keepParts) / type.parts : Infinity,
+          type.parts > 0 ? metal / type.parts : Infinity,
           electronics > 0 ? (state.stocks.electronics - keepElectronics) / electronics : Infinity,
         ),
       );
       if (count < 1) {
+        if (metal < type.parts) haltBuilding(context, upkeep.parts);
         // Save up for what matters most instead of spending on something smaller.
         if (urgent) return;
         continue;
@@ -547,6 +556,7 @@ export const plannerSystem: ColonySystem = {
         electronics: -electronics * count,
       });
       if (need.kind === 'reactor') state.supply.reactorKits -= count;
+      if (state.metal) state.metal.halted = null;
       const first = need.have === 0;
       const before = state.structures.some((structure) => structure.kind === need.kind);
       const decision = record(state, {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { SEA_WATER } from '../../src/core/planet/waves.ts';
 import { seaScale, surfPeriod, type SeaCauses } from '../../src/view/sea.ts';
-import { SURF } from '../../src/view/shaders/sea.ts';
+import { SURF, WATER } from '../../src/view/shaders/sea.ts';
 import {
   climbAt,
   coastAt,
@@ -14,7 +14,7 @@ import {
   type Lay,
   type Surf,
 } from '../../src/view/shore.ts';
-import { Water } from '../../src/view/water.ts';
+import { FLAKE_WAY_METERS, Water, foamDrift } from '../../src/view/water.ts';
 
 const CAUSES: SeaCauses = {
   wind: 9,
@@ -243,8 +243,33 @@ describe('the waves that arrive', () => {
 
   it('do not move a sea under ice, and leave a sea without wind still', () => {
     const frozen = new Water(CAUSES, STRAIGHT, 40_000, 1, { ratio: 0.01, least: 2 });
+    // Others divide by the depth in which waves break.
+    expect(frozen.uniforms.uTrain[3]).toBeGreaterThan(0);
     frozen.setTime(33);
     for (let x = -200; x < 0; x += 13)
       expect(Math.abs(frozen.ride(x, 4).height)).toBeLessThan(0.03);
+  });
+});
+
+describe('foam on the beach', () => {
+  it('drifts on without a jump when its way begins again', () => {
+    // The scales in which the shader reads the pattern of the flakes, in meters.
+    const scales = [...WATER.matchAll(/vec3\(blown\.x \/ ([\d.]+)/g)].map(([, scale]) =>
+      Number(scale),
+    );
+    expect(scales).toHaveLength(3);
+    for (const scale of scales) {
+      const times = FLAKE_WAY_METERS / scale;
+      expect(Math.abs(times - Math.round(times))).toBeLessThan(1e-6);
+    }
+    let last = foamDrift(4, 0);
+    for (let seconds = 0.5; seconds < 4000; seconds += 0.5) {
+      const now = foamDrift(4, seconds);
+      for (const i of [0, 1] as const) {
+        const step = Math.abs(now[i] - last[i]);
+        expect(Math.min(step, FLAKE_WAY_METERS - step)).toBeLessThan(0.41);
+      }
+      last = now;
+    }
   });
 });

@@ -446,6 +446,9 @@ export function runUp(height: number, length: number, beach: number): number {
   return 1.1 * (0.35 * beach * Math.sqrt(height * length) + swashOf(height, length, beach));
 }
 
+/** Depth in which the lowest waves of all break, in meters. */
+const LEAST_BREAKS_METERS = 1e-3;
+
 /**
  * The surf that waves of some height make. `length` is their length on the open sea, in meters.
  * `usual` is the height times the length on a calm day.
@@ -470,7 +473,8 @@ export function surfOf(
   const held = Math.min(1, HIGHEST_CLIMB_METERS / Math.max(rise + 1.2 * swash, 1e-6));
   const climb = Math.max(swash * held, 1e-3);
   return {
-    train: [0, height, toDepth, Math.pow(height * toDepth, 0.8)],
+    // A sea without waves still needs a depth, because others divide by it.
+    train: [0, height, toDepth, Math.max(Math.pow(height * toDepth, 0.8), LEAST_BREAKS_METERS)],
     run: [
       rise * held,
       climb,
