@@ -120,6 +120,13 @@ function blankState(experiment: Experiment): ColonyState {
     structures: [],
     stocks: emptyStocks(),
     flows: {},
+    works: {
+      staffed: 1,
+      shortDays: 0,
+      empty: null,
+      thinning: null,
+      missed: { hands: 0, power: 0 },
+    },
     power: { generation: 0, demand: 0, lifeSupport: 1, farming: 1, industry: 1 },
     labor: {
       capacity: even(0),

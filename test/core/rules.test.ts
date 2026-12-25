@@ -61,7 +61,15 @@ describe('work', () => {
       text: 'Spare parts are running out.',
       causes: [{ fact: 'A test.' }],
     });
-    state.shortages.parts = { startedDay: 0, event, depth: 1, calmSteps: 0 };
+    state.shortages.parts = {
+      startedDay: 0,
+      event,
+      opened: event,
+      depth: 1,
+      told: 1,
+      first: 1,
+      calmSteps: 0,
+    };
     laborSystem.step(context);
     expect(state.labor.workshops).toBeGreaterThanOrEqual(calm);
     expect(state.labor.workshops).toBe(state.labor.coverage.engineer);

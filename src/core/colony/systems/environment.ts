@@ -210,32 +210,40 @@ function runFlares(context: ColonyContext): void {
       FRAGILE.includes(structure.kind) &&
       luck(context, 'surge', structure.id).chance(clamp(0.02 * surge, 0, 0.35)),
   );
+  const irradiated: Person[] = [];
+  let hurt = 0;
+  for (const person of living(state)) {
+    const received = dose * luck(context, 'flare-dose', person.id).between(0.4, 1.6);
+    person.doseMilliSievert += received;
+    if (received > 700) {
+      person.health = Math.max(0.05, person.health - received / 4000);
+      hurt += 1;
+    }
+    // About half of those who get four sieverts at once die of it.
+    if (luck(context, 'flare-death', person.id).chance(smoothstep(1500, 6500, received)))
+      irradiated.push(person);
+  }
   const event = record(state, {
     kind: 'flare',
     weight: dose > 120 || burnedOut.length > 3 ? 2 : dose > 8 || burnedOut.length > 0 ? 1 : 0,
     text:
-      dose > 120
+      irradiated.length > 0
         ? 'A great flare. Everyone hurries below, but not everyone is fast enough.'
-        : burnedOut.length > 1
-          ? `The star flares, and currents in the cables burn out ${burnedOut.length} machines.`
-          : dose > 8
-            ? 'The star flares. People stay under cover for days.'
-            : 'The star flares. Lights dim, and machines behave strangely.',
+        : hurt > 0
+          ? 'A great flare. Those who were outside come back ill.'
+          : dose > 120
+            ? 'A great flare. Everyone hurries below in time.'
+            : burnedOut.length > 1
+              ? `The star flares, and currents in the cables burn out ${burnedOut.length} machines.`
+              : dose > 8
+                ? 'The star flares. People stay under cover for days.'
+                : 'The star flares. Lights dim, and machines behave strangely.',
     causes: [
       {
         fact: `This star throws off a strong flare ${describeRate(facts.star.strongFlaresPerYear)}.`,
       },
     ],
   });
-  const irradiated: Person[] = [];
-  for (const person of living(state)) {
-    const received = dose * luck(context, 'flare-dose', person.id).between(0.4, 1.6);
-    person.doseMilliSievert += received;
-    if (received > 700) person.health = Math.max(0.05, person.health - received / 4000);
-    // About half of those who get four sieverts at once die of it.
-    if (luck(context, 'flare-death', person.id).chance(smoothstep(1500, 6500, received)))
-      irradiated.push(person);
-  }
   if (irradiated.length > 0) {
     recordDeaths(context, irradiated, 'radiation', [{ event }], 'of radiation sickness');
   }

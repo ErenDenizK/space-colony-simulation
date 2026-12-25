@@ -269,9 +269,15 @@ export type ShortageKind =
 
 export interface Shortage {
   startedDay: number;
+  /** The event that later trouble points to: the last one that made it clearly worse. */
   event: number;
+  /** The event that began it. */
+  opened: number;
   /** Share of the need that is not met, from 0 to 1. */
   depth: number;
+  /** The depth on the day of `event`, and on the first day. */
+  told: number;
+  first: number;
   /** Steps in a row without a shortage. A few of them end it. */
   calmSteps: number;
 }
@@ -333,10 +339,15 @@ export interface AirState {
 
 /** A disease of the crops. */
 export interface Blight {
+  /** The last event that made it worse. */
   event: number;
+  startedDay: number;
   endDay: number;
-  /** Share of the harvest that is lost. */
+  /** Share of the harvest that is lost now. */
   share: number;
+  disease: string;
+  /** How a great failure goes on from sowing to sowing, the next turn first. */
+  turns: { day: number; share: number }[];
 }
 
 /** What a disease leaves behind. While it lasts, the disease can return. */
@@ -351,6 +362,20 @@ export interface FarmState {
   /** The last one that is over. */
   lastBlight: Blight | null;
   spores: Spores | null;
+}
+
+/** What the workshops did not make, so that empty shelves can be explained years later. */
+export interface WorksState {
+  /** Share of the workshops that has had people over the last months. */
+  staffed: number;
+  /** Days in a row in which fewer than half of the workshops had hands. */
+  shortDays: number;
+  /** The event that told of empty workshops, while they are empty. */
+  empty: number | null;
+  /** The warning that the shelves are getting empty, until they are full again. */
+  thinning: number | null;
+  /** Spare parts that were not made, in kilograms, by what was missing. They fade over years. */
+  missed: { hands: number; power: number };
 }
 
 export interface PowerState {
@@ -496,6 +521,7 @@ export interface ColonyState {
   /** Kilograms moved so far, by reason. Stocks always equal the sum of these. */
   flows: Record<string, Stocks>;
   power: PowerState;
+  works: WorksState;
   labor: LaborState;
   projects: Project[];
   society: SocietyState;
@@ -521,7 +547,8 @@ export type StatePart = keyof ColonyState;
 /**
  * One part of colony life.
  *
- * `writes` is a promise that `test/core/colony.test.ts` checks. A new system
+ * `reads` and `writes` are promises that `test/core/colony.test.ts` checks. What a system
+ * writes, it may also read. A new system
  * needs its own file and one line in `SYSTEMS` in `engine.ts`.
  */
 export interface ColonySystem {
