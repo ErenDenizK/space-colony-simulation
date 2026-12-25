@@ -9,9 +9,10 @@ import {
   rod,
   roundedRectangle,
   softBox,
+  turned,
 } from '../../kit/shapes';
 import { facePoint, frameHalfWidth, frameTop, liftedHeight, type Opening } from './printed-wall';
-import type { ShellPlan } from './shell';
+import type { ShellPlan, Volume } from './shell';
 
 const clamp01 = (value: number): number => Math.min(1, Math.max(0, value));
 const smooth = (u: number): number => u * u * (3 - 2 * u);
@@ -141,9 +142,9 @@ export function addBedding(
 /** Underside of the coils that arch over an opening. */
 export const archAt = (plan: ShellPlan, opening: Opening, x: number): number =>
   liftedHeight(
-    plan.wall,
+    plan.volumeOf(opening).wall,
     opening.center + x,
-    opening.spring + (plan.wall.climbs ? plan.climbedAt(opening) : 0) + 0.001,
+    opening.spring + plan.climbedAt(opening) + 0.001,
   );
 
 /**
@@ -179,20 +180,27 @@ export function packedSack(
   return carry(sack, space);
 }
 
+/** What stands behind a small window: leaves, books, vessels, or a whole bed for somebody small. */
+export type NookThing = 'leaves' | 'books' | 'vessels' | 'bed';
+
 /**
- * A small lit place behind a small window, so that it has depth instead of a painted glow. It lies
- * in its own group, because every group knows one lamp. Returns where that lamp hangs.
+ * A small lit place behind a small window, with a lamp and somebody's things in it, so that one
+ * knows from far away that people are at home. It lies in its own group, because every group knows
+ * one lamp. Returns where that lamp hangs.
  */
 export function addNook(
   parts: PartBin,
   group: string,
   space: Space,
   size: { width: number; height: number; depth: number },
-  colors: { wall: Color; cloth: Color; floor: Color },
+  colors: { wall: Color; cloth: Color; floor: Color; thing: Color },
+  thing: NookThing,
 ): Vector3 {
   const { width, height, depth } = size;
-  parts.add(
-    group,
+  const isBed = thing === 'bed';
+  const add = (geometry: BufferGeometry, color: Color): unknown =>
+    parts.add(group, geometry, color);
+  add(
     profileRing(
       { width, height, radius: 0.12, cornerSteps: 4 },
       [
@@ -202,37 +210,171 @@ export function addNook(
       space,
       { capEnd: true, orient: false },
     ),
-    (p) => (p.y < space(0, -height * 0.4, 0).y ? colors.floor : colors.wall),
+    colors.wall,
   );
-  // A cloth drawn half aside, with folds.
-  const rows = [0.48, 0, -0.42].map((v) =>
-    Array.from({ length: 21 }, (_, i) => {
-      const u = i / 20;
+  // A board across it, just below the edge of the pane.
+  const board = isBed ? -height * 0.36 : -height * 0.24;
+  add(
+    carry(softBox([width, 0.05, depth - 0.02], [0, board, -depth / 2], 0.012), space),
+    colors.floor,
+  );
+  const on = board + 0.025;
+  const back = -depth * 0.55;
+  const round = (
+    x: number,
+    outline: readonly (readonly [number, number])[],
+    color: Color,
+  ): void => {
+    add(turned(outline, space(x, on, back).toArray(), 14), color);
+  };
+  if (isBed) {
+    add(
+      carry(
+        softBox([width * 0.96, 0.2, depth * 0.8], [0, on + 0.08, back], 0.08, [0, 0, 0], 3),
+        space,
+      ),
+      PALETTE.linen,
+    );
+    add(
+      carry(
+        softBox(
+          [width * 0.62, 0.1, depth * 0.84],
+          [width * 0.17, on + 0.17, back],
+          0.045,
+          [0, 0, 0],
+          3,
+        ),
+        space,
+      ),
+      colors.cloth,
+    );
+    add(
+      carry(
+        softBox([0.36, 0.16, 0.44], [-width * 0.32, on + 0.24, back], 0.07, [0, 0, 0.35], 3),
+        space,
+      ),
+      colors.thing,
+    );
+  } else if (thing === 'leaves') {
+    const at = width * 0.1;
+    round(
+      at,
+      [
+        [0.05, 0],
+        [0.075, 0.1],
+        [0.082, 0.11],
+        [0.066, 0.12],
+      ],
+      colors.thing,
+    );
+    for (let i = 0; i < 11; i += 1) {
+      const angle = i * 2.4;
+      const [out, high] = [0.08 + 0.05 * ((i * 0.37) % 1), 0.16 + 0.14 * ((i * 0.61) % 1)];
+      const rows = Array.from({ length: 6 }, (_, r) => {
+        const v = r / 5;
+        const wide = 0.022 * Math.sin(Math.PI * Math.min(1, v * 0.9 + 0.1)) + 0.001;
+        const reach = out * v ** 1.4;
+        return [-1, 0, 1].map((lane) =>
+          space(
+            at + Math.cos(angle) * reach - Math.sin(angle) * wide * lane,
+            on + 0.1 + high * Math.sin(v * 1.9),
+            back + Math.sin(angle) * reach * 0.8 + Math.cos(angle) * wide * lane,
+          ),
+        );
+      });
+      add(gridSurface(rows), blend(PALETTE.leafDark, PALETTE.leaf, (i * 0.43) % 1));
+    }
+  } else if (thing === 'books') {
+    const covers = [colors.cloth, colors.thing, PALETTE.linen, PALETTE.accent, PALETTE.wool];
+    for (let i = 0; i < 6; i += 1)
+      add(
+        carry(
+          softBox([0.03, 0.18 + 0.03 * ((i * 2) % 3), 0.13], [i * 0.034, on + 0.1, back], 0.005),
+          space,
+        ),
+        covers[i % 5]!,
+      );
+  } else {
+    round(
+      0.02,
+      [
+        [0.05, 0],
+        [0.095, 0.08],
+        [0.06, 0.2],
+        [0.035, 0.25],
+        [0.045, 0.28],
+      ],
+      colors.thing,
+    );
+    round(
+      0.18,
+      [
+        [0.04, 0],
+        [0.07, 0.05],
+        [0.06, 0.12],
+        [0.05, 0.12],
+      ],
+      colors.cloth,
+    );
+  }
+  // A cloth drawn aside, with folds.
+  const rows = [0.48, 0.1, board / height].map((v) =>
+    Array.from({ length: 15 }, (_, i) => {
+      const u = i / 14;
       return space(
-        width * (0.12 + 0.36 * u),
+        width * (0.27 + 0.2 * u),
         v * height,
-        -0.12 + 0.028 * Math.sin(u * 26) * (1 + (0.5 - v) * 0.5),
+        -0.1 + 0.025 * Math.sin(u * 20) * (1 + (0.5 - v) * 0.5),
       );
     }),
   );
-  parts.add(group, gridSurface(rows), colors.cloth);
-  return space(-width * 0.16, height * 0.24, -depth * 0.45);
+  add(gridSurface(rows), colors.cloth);
+  const lamp = space(-width * (isBed ? 0.34 : 0.17), height * (isBed ? 0.28 : 0.06), back - 0.04);
+  parts.add(
+    'lantern',
+    turned(
+      [
+        [0.02, -0.055],
+        [0.055, -0.025],
+        [0.058, 0.02],
+        [0.03, 0.055],
+      ],
+      lamp.toArray(),
+      14,
+    ),
+    PALETTE.linen,
+  );
+  add(
+    rod(
+      lamp.clone().setY(lamp.y + 0.05),
+      space(0, height * 0.49, 0)
+        .setX(lamp.x)
+        .setZ(lamp.z),
+      0.006,
+      5,
+    ),
+    PALETTE.woodDark,
+  );
+  return lamp.clone().add(space(0, 0, 0.1).sub(space(0, 0, 0)));
 }
 
 /** The underside of a house that stands on feet: a slab a hand above the arches. */
-export function floorSlab(plan: ShellPlan): BufferGeometry {
-  const { ring, wall, form } = plan;
+export function floorSlab(plan: ShellPlan, { ring, wall, body }: Volume): BufferGeometry {
+  const { form } = plan;
   const count = 64;
   const loop = (y: number): Vector3[] =>
     Array.from({ length: count }, (_, i) => {
       const s = (i / count) * ring.lengthMeters;
       // It stays behind the doors, which reach down to their own steps.
       const near = Math.max(
-        ...[plan.doorOpening, plan.backOpening].map((opening) =>
-          smooth(clamp01((opening.halfWidth + 0.7 - Math.abs(s - opening.center)) / 0.5)),
-        ),
+        0,
+        ...[plan.doorOpening, plan.backOpening]
+          .filter((opening) => wall.openings.includes(opening))
+          .map((opening) =>
+            smooth(clamp01((opening.halfWidth + 0.7 - Math.abs(s - opening.center)) / 0.5)),
+          ),
       );
-      const [x, , z] = facePoint(wall, s, y, form.thickness[0] * 0.7 + near * (form.recess + 0.1));
+      const [x, , z] = facePoint(wall, s, y, body.thickness[0] * 0.7 + near * (form.recess + 0.1));
       return new Vector3(x, y, z);
     });
   const [low, high] = [form.lift + 0.02, form.lift + 0.14];

@@ -103,13 +103,41 @@ const BUILDS: Record<WeightClass, Build> = {
   },
 };
 
+/** The second plan: a lower house, with a garden beside it that is nearly as large. */
+const TWIN = {
+  wide: 0.88,
+  tall: [0.8, 0.84, 0.92],
+  garden: [
+    { radius: 1.92, tall: 0.74, ribs: 12 },
+    { radius: 2.06, tall: 0.76, ribs: 14 },
+    { radius: 1.98, tall: 0.88, ribs: 16 },
+  ],
+} as const;
+
 const LINING = 0.24;
 /** At the window the lining comes forward to the pane, as the mouth of a gourd does. */
 const LIP = 0.085;
 const BOWS = [
   { heading: 2.08, reach: 5.15 },
-  { heading: -0.13, reach: 6.5 },
+  { heading: 0.2, reach: 6.45 },
 ] as const;
+
+function twinOf(weight: WeightClass): Build {
+  const build = BUILDS[weight];
+  const tall = TWIN.tall[weight];
+  return {
+    ...build,
+    profile: build.profile.map(([r, y]) => [r * TWIN.wide, y < 0 ? y : y * tall] as const),
+    ribs: build.ribs - (weight === 2 ? 4 : 2),
+    window: { ...build.window, y: build.window.y * 0.97, halfWidth: build.window.halfWidth * 0.94 },
+    hoops: build.hoops.map((y) => (y > 1 ? y * tall : y)),
+    gutter: build.gutter * tall,
+    leaves: build.leaves * tall,
+    nest: TWIN.garden[weight],
+    lock: { ...build.lock, tall: build.lock.tall / tall },
+    loft: 0,
+  };
+}
 
 /** All measures of a home whose builders have never stood on a ground. */
 export class BornForm {
@@ -119,13 +147,17 @@ export class BornForm {
   readonly main: Husk;
   readonly nest: Husk;
   readonly lock: Husk;
+  /** How far the whole is moved along x to stand in the middle of its place. */
+  readonly shift: number;
 
   constructor(
     readonly weight: WeightClass,
     readonly size: number,
     readonly smallWindows: number,
+    /** Two husks of nearly one size below a double arch, instead of one with two buds. */
+    readonly isTwin = false,
   ) {
-    const build = BUILDS[weight];
+    const build = isTwin ? twinOf(weight) : BUILDS[weight];
     this.build = build;
     const { floor, profile, ribs, window, door } = build;
     this.floor = floor;
@@ -133,18 +165,26 @@ export class BornForm {
     const passage = { halfWidth: 0.55, halfHeight: Math.min(0.94, door.halfHeight), power: 3 };
     const wayY = floor + passage.halfHeight + 0.08;
     const widest = Math.max(...profile.map(([r]) => r));
+    // The two plans are laid out to opposite hands.
+    const hand = isTwin ? -1 : 1;
     const smalls: Opening[] = [
-      { turn: -0.95, y: floor + window.y + 0.1, halfWidth: 0.25, halfHeight: 0.34, power: 2 },
-      { turn: 2.5, y: floor + window.y + 0.15, halfWidth: 0.27, halfHeight: 0.36, power: 2 },
+      {
+        turn: -0.95 * hand,
+        y: floor + window.y + 0.1,
+        halfWidth: 0.25,
+        halfHeight: 0.34,
+        power: 2,
+      },
+      { turn: 2.5 * hand, y: floor + window.y + 0.15, halfWidth: 0.27, halfHeight: 0.36, power: 2 },
     ];
-    const toNest = -1.82;
-    const toLock = 1.42;
+    const toNest = isTwin ? 1.75 : -1.82;
+    const toLock = 1.42 * hand;
     const main: HuskForm = {
       center: { x: 0, z: 0 },
       profile: profile.map(([r, y]) => [r, y + floor] as const),
       stretch: [wide, 0.93],
       ribs,
-      puff: weight === 0 ? 0.13 : weight === 1 ? 0.1 : 0.07,
+      puff: weight === 0 ? 0.085 : weight === 1 ? 0.068 : 0.052,
       openings: [
         { ...window, y: floor + window.y, turn: 0 },
         { ...passage, y: wayY, turn: toNest },
@@ -188,8 +228,10 @@ export class BornForm {
     ]);
     this.lock = pod(build.lock, lockTurn, 0.06, [
       { ...passage, y: wayY, turn: lockTurn + Math.PI },
-      { ...door, y: floor + door.halfHeight + 0.06, turn: 0.12 },
+      { ...door, y: floor + door.halfHeight + 0.06, turn: 0.12 * hand },
     ]);
+    // What stands on both sides of the origin decides where the middle of the whole lies.
+    this.shift = isTwin ? -1.05 : 0;
   }
 
   /** How far the inner skin of the large husk lies behind the outer one. */
@@ -235,6 +277,29 @@ export class BornForm {
   /** The bends that carry everything, from the deck over the tip, and their thickness. */
   get bows(): { path: Vector3[]; culms: number; radius: number }[] {
     const top = this.tip.y;
+    if (this.isTwin) {
+      if (this.weight === 2) return [];
+      // Two arches along the whole house lean on each other at the crown, and need no struts.
+      const [a, b] = [this.lock.form.center, this.nest.form.center];
+      const heading = Math.atan2(b.z - a.z, b.x - a.x);
+      const middle = -this.shift;
+      const crown = top + (this.weight === 0 ? 1.25 : 1.05);
+      return [-1, 1].map((side) => ({
+        culms: 3,
+        radius: this.weight === 0 ? 0.042 : 0.056,
+        path: Array.from({ length: 73 }, (_, k) => {
+          const angle = (k / 72) * Math.PI;
+          const along = Math.cos(angle) * -6.5;
+          const up = Math.sin(angle) ** 0.7;
+          const out = side * (0.09 + 2.3 * (1 - up) ** 0.85);
+          return v3(
+            middle + along * Math.cos(heading) - out * Math.sin(heading),
+            crown * up + 0.02,
+            along * Math.sin(heading) + out * Math.cos(heading),
+          );
+        }),
+      }));
+    }
     if (this.weight === 1)
       // Door and window each open into a free bay: one bow comes down between the window and the
       // small husk, the other behind the door.

@@ -1,7 +1,8 @@
+import type { Object3D } from 'three';
 import type { ObjectDefinition } from '../../contract';
-import { HOME_PARAMETERS, type HomeModule } from '../../homes/description';
-import { buildBorn, describeBorn } from './born';
-import { buildLanded, describeLanded } from './landed';
+import { HOME_PARAMETERS, type HomeDescription, type HomeModule } from '../../homes/description';
+import { buildBorn } from './born';
+import { buildLanded } from './landed';
 
 /**
  * A home for people whose world hangs in the air. Every kilogram has to be carried, so it is ribs
@@ -11,15 +12,17 @@ import { buildLanded, describeLanded } from './landed';
 export const definition: ObjectDefinition = {
   id: 'home-hull',
   title: 'Home, ribs and skin',
-  radiusMeters: 7,
+  radiusMeters: 7.5,
   heightMeters: 9.7,
   parameters: {
     ...HOME_PARAMETERS,
     size: { label: 'Room: small, usual, large', min: 0, max: 2, step: 1, initial: 1 },
+    shape: { label: 'Plan: by seed, first, second', min: 0, max: 2, step: 1, initial: 0 },
     windows: { label: 'Small windows', min: 0, max: 2, step: 1, initial: 1 },
   },
   shots: {
-    // The two houses have their windows and doors in different places. These fit the landed one.
+    // Every plan has its window and door elsewhere. These fit the first plan of the landed house,
+    // the next ones the first plan of the born one.
     close: { position: [-0.2, 2.9, 8.2], target: [-1.2, 2.4, 1], fovDegrees: 44 },
     window: { position: [-0.76, 2.58, 5.6], target: [-1.64, 2.43, 1.9], fovDegrees: 44 },
     door: { position: [5.2, 2.9, 8.4], target: [3.6, 2.2, 1.2], fovDegrees: 46 },
@@ -30,9 +33,27 @@ export const definition: ObjectDefinition = {
     nest: { position: [-7.6, 1.2, 4.2], target: [-4.3, 1.8, -0.6], fovDegrees: 42 },
     whole: { position: [6.5, 3.6, 16.5], target: [0, 3.1, 0], fovDegrees: 42 },
   },
-  build: (context, values) =>
-    (values.hands ?? 0) >= 0.5 ? buildBorn(context, values) : buildLanded(context, values),
+  build: (context, values) => {
+    const isSecond = isSecondShape(context.random(), values.shape);
+    const { built, description } =
+      (values.hands ?? 0) >= 0.5
+        ? buildBorn(context, values, isSecond)
+        : buildLanded(context, values, isSecond);
+    descriptions.set(built.root, description);
+    return built;
+  },
 };
 
-export const describeHome: HomeModule['describeHome'] = (_built, values) =>
-  (values.hands ?? 0) >= 0.5 ? describeBorn(values) : describeLanded(values);
+/** What a home is follows from its seed, so its description is kept with what was built. */
+const descriptions = new WeakMap<Object3D, HomeDescription>();
+
+export const describeHome: HomeModule['describeHome'] = ({ root }) => {
+  const description = descriptions.get(root);
+  if (!description) throw new Error('This home was not built here');
+  return description;
+};
+
+/** `shape` chooses between the two plans. At 0 the seed does, and neighbors in the list differ. */
+function isSecondShape(draw: number, shape = 0): boolean {
+  return shape > 0 ? shape >= 1.5 : Math.floor(draw * 15) % 2 === 1;
+}

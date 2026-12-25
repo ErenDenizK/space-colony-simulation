@@ -1,13 +1,15 @@
-import { Color, DoubleSide, Group, type Mesh, Vector3 } from 'three';
+import { Color, DoubleSide, Group, type Material, type Mesh, type Object3D, Vector3 } from 'three';
 import type { ColonyObject, Lamp, ObjectDefinition, ParameterValues } from '../../contract';
 import { HOME_PARAMETERS, type HomeDescription, type HomeModule } from '../../homes/description';
 import { PartBin } from '../../kit/shapes';
 import { addCabin } from './cabin';
+import { doorMotion, type Hinged } from './door';
 import { type Form, type House, planHouse, readWishes } from './form';
 import { addGable } from './gable';
 import { addBank } from './ground';
 import { LitParts } from './lit';
-import { addBornRoom, addLandedRoom, planRoom, type RoomPlan } from './rooms';
+import { mirrorDescription, mirrorObject, mirrorPoint } from './mirror';
+import { addRoom, planRoom, type RoomPlan } from './rooms';
 import { addSweep } from './thatch';
 import { addWalls } from './walls';
 
@@ -17,11 +19,11 @@ const EMPTY_ROOM = new Color(0.085, 0.12, 0.16);
 
 /** Lamps that burn for whoever comes by: over the door, and in the lock behind it. */
 function lampsOutside(form: Form): { hall: Vector3; lock: Vector3 } {
-  const { door, floor, wishes, wallZ } = form;
+  const { door, floor, wishes } = form;
   if (!wishes.isBorn)
     return {
       hall: new Vector3(door.x, floor + 2.02, door.z - 0.13),
-      lock: new Vector3(door.x, floor + 2.0, door.z - 0.95),
+      lock: new Vector3(door.x, floor + 1.96, door.z - 1.2),
     };
   return {
     hall: new Vector3(
@@ -29,70 +31,90 @@ function lampsOutside(form: Form): { hall: Vector3; lock: Vector3 } {
       floor + door.height - 0.06,
       door.z + 0.1,
     ),
-    lock: new Vector3(door.x, floor + door.height - 0.1, wallZ + 0.6),
+    lock: new Vector3(door.x, floor + door.height - 0.12, door.z - 1.2),
   };
 }
+
+/** What was decided for each house that was built, for whoever describes it later. */
+const plans = new WeakMap<Object3D, { form: Form; plan: RoomPlan }>();
 
 function build(
   { surfaces, random, nightness, footing }: Parameters<ObjectDefinition['build']>[0],
   values: ParameterValues,
 ): ColonyObject {
-  const wishes = readWishes(values);
+  const wishes = readWishes(values, random);
   const form = planHouse(wishes);
   const parts = new PartBin();
-  const house: House = { parts, form, footing, random };
+  const hinged: Hinged[] = [];
+  const house: House = { parts, hinged, form, footing, random };
   const plan = planRoom(form);
   const lit = { screens: new LitParts(), ice: new LitParts() };
   if (wishes.isBorn) {
-    addSweep(house);
+    addSweep(house, lit.screens);
     addWalls(house, lit);
-    addBornRoom(house, plan);
   } else {
-    addGable(house);
-    addCabin(house, lit.ice);
-    addLandedRoom(house, plan);
+    addGable(house, lit.screens);
+    addCabin(house, lit);
   }
+  addRoom(house, plan);
   if (footing !== 'deck') addBank(house);
 
   const root = new Group();
   const base = { vertexColors: true, color: 0xffffff, side: DoubleSide } as const;
   const home = wishes.isLit ? 1 : 0;
   const outside = lampsOutside(form);
+  // A lamp's light in the shader stands where the house stands after it changed sides.
+  const placed = (position: Vector3): Vector3 =>
+    wishes.isMirrored ? mirrorPoint(position.clone()) : position;
   const inside = (position: Vector3, intensity: number) =>
     surfaces.createSurface({
       ...base,
       color: home ? 0xffffff : EMPTY_ROOM,
       roughness: 0.8,
       dust: 0,
-      room: { position, color: ROOM_LIGHT, intensity },
+      room: { position: placed(position), color: ROOM_LIGHT, intensity },
     });
   const daylight = 0.12 * (1 - nightness);
-  const glow = surfaces.createGlow(
-    new Color(1, 0.8, 0.56),
-    (1.5 + nightness * 3) * (home ? 1 : 0.3),
-  );
-  const materials = {
-    hard: surfaces.createSurface({
-      ...base,
-      roughness: 0.8,
-      dust: 0.3,
-      dustBandMeters: 0.4,
-      variation: 0.2,
-    }),
+  const hard = surfaces.createSurface({
+    ...base,
+    roughness: 0.8,
+    dust: 0.3,
+    dustBandMeters: 0.4,
+    variation: 0.2,
+  });
+  const glass = surfaces.createGlass({
+    dust: 0.12,
+    ...(!home && { tint: 0x2c3c47, opacity: 0.12 }),
+  });
+  const bright = home ? 1.45 - 0.4 * nightness : daylight + 0.012;
+  const materials: Record<string, Material> = {
+    hard,
     fittings: surfaces.createSurface({ ...base, roughness: 0.4, metalness: 0.5, dust: 0.2 }),
-    room: inside(plan.lamp, home ? 1.45 - 0.4 * nightness : daylight + 0.012),
+    room: inside(plan.lamp, bright),
     lock: inside(outside.lock, home ? 0.9 : daylight + 0.1 * nightness),
-    glow,
+    ...(plan.bunk && { bunk: inside(plan.bunk, bright * 0.7) }),
+    glow: surfaces.createGlow(new Color(1, 0.8, 0.56), (1.5 + nightness * 3) * (home ? 1 : 0.3)),
     lantern: surfaces.createGlow(new Color(1, 0.84, 0.62), home ? 2.2 + nightness * 2 : 0.05),
     ground: surfaces.ground,
-    glass: surfaces.createGlass({ dust: 0.12, ...(!home && { tint: 0x2c3c47, opacity: 0.12 }) }),
+    glass,
   };
+  const isShining = (name: string): boolean => ['glass', 'glow', 'lantern'].includes(name);
   const groups = Object.keys(parts.count());
-  for (const [name, material] of Object.entries(materials)) {
-    if (!groups.includes(name)) continue;
-    const isShining = name === 'glass' || name === 'glow' || name === 'lantern';
-    root.add(parts.mesh(name, material, !isShining));
-  }
+  for (const [name, material] of Object.entries(materials))
+    if (groups.includes(name)) root.add(parts.mesh(name, material, !isShining(name)));
+  const leaves = hinged.map(({ name, parts: leaf, pin, ...hinge }) => {
+    const node = new Group();
+    node.name = `hinge-${name}`;
+    node.position.copy(pin);
+    for (const group of Object.keys(leaf.count())) {
+      const isGlass = group.endsWith('glass');
+      const mesh = leaf.mesh(group, isGlass ? glass : hard, !isGlass);
+      mesh.geometry.translate(-pin.x, -pin.y, -pin.z);
+      node.add(mesh);
+    }
+    root.add(node);
+    return { ...hinge, turn: hinge.turn * (wishes.isMirrored ? -1 : 1), node };
+  });
   const shine = home * (0.4 + 0.6 * nightness);
   if (!lit.screens.isEmpty)
     root.add(
@@ -117,7 +139,14 @@ function build(
             .multiplyScalar(light),
       }),
     );
-  return { root, lamps: lampsFor(form, plan, outside.hall, home) };
+  if (wishes.isMirrored) mirrorObject(root);
+  plans.set(root, { form, plan });
+  const lamps = lampsFor(form, plan, outside.hall, home).map((lamp) => ({
+    ...lamp,
+    position: placed(lamp.position),
+    target: placed(lamp.target),
+  }));
+  return { root, lamps, motions: { door: doorMotion(leaves) } };
 }
 
 function lampsFor(form: Form, plan: RoomPlan, hall: Vector3, home: number): Lamp[] {
@@ -154,47 +183,49 @@ function lampsFor(form: Form, plan: RoomPlan, hall: Vector3, home: number): Lamp
   return lamps;
 }
 
-export const describeHome: HomeModule['describeHome'] = (built, values): HomeDescription => {
-  const form = planHouse(readWishes(values));
-  const plan = planRoom(form);
+export const describeHome: HomeModule['describeHome'] = (built): HomeDescription => {
+  const made = plans.get(built.root);
+  if (!made) throw new Error('This home was not built by home-eaves');
+  const { form, plan } = made;
   const { hall, lock } = lampsOutside(form);
   const names = new Set<string>();
   built.root.traverse((child) => names.add((child as Mesh).name));
   const only = (all: Record<string, number>): Record<string, number> =>
     Object.fromEntries(Object.entries(all).filter(([name]) => names.has(name)));
   const point = ({ x, y, z }: Vector3) => [x, y, z] as const;
-  const { door, hallZ, wallZ } = form;
-  const [other] = form.others;
-  return {
+  const { door, hallZ, wallZ, wishes, second } = form;
+  const about: HomeDescription = {
     lamps: [
       ...plan.lamps.map((lamp) => ({ at: point(lamp), room: 0 })),
       { at: point(lock), room: 1 },
       { at: point(hall), room: 2 },
+      ...(plan.bunk ? [{ at: point(plan.bunk), room: 3 }] : []),
     ],
-    windows: [form.window, ...(other ? form.others : [])].map(({ x, y, width, height }) => ({
-      center: [x, y, wallZ],
+    windows: [form.window, ...form.others].map(({ x, y, width, height }) => ({
+      center: [x, y, wallZ] as const,
       heading: 0,
       width,
       height,
-      room: 0,
+      room: second && x > second.from ? 3 : 0,
     })),
     stands: plan.stands,
-    rooms: only({ room: 0, lock: 1 }),
+    rooms: only({ room: 0, lock: 1, bunk: 3 }),
     shining: only({ lantern: 0, screens: 0, ice: 0, glow: 2 }),
     door: [door.x, 0, Math.min(5.3, hallZ + 1)],
   };
+  return wishes.isMirrored ? mirrorDescription(about) : about;
 };
 
 /**
  * A house for air that pushes as hard as the air in the rooms. Walls may be thin and panes large, so
  * what shapes it is weather: it is mostly a roof. Whoever came by ship puts the roof they remember
- * over a cabin of the ship. Whoever was born here lets one sweep of reed be roof, back, and hall.
+ * over the cabins of the ship. Whoever was born here lets one sweep of reed be roof, back, and hall.
  */
 export const definition: ObjectDefinition = {
   id: 'home-eaves',
   title: 'Home under the eaves',
   radiusMeters: 7,
-  heightMeters: 6,
+  heightMeters: 7,
   shots: {
     // Low enough to look in below a heavy roof, wide enough for a window over a raised floor.
     close: { position: [1.05, 1.78, 5.1], target: [0.2, 2.08, 1.3], fovDegrees: 46 },
@@ -205,8 +236,7 @@ export const definition: ObjectDefinition = {
   },
   parameters: {
     ...HOME_PARAMETERS,
-    length: { label: 'Length: short, usual, long', min: 0, max: 2, step: 1, initial: 1 },
-    panes: { label: 'Windows beside the large one', min: 0, max: 2, step: 1, initial: 1 },
+    shape: { label: 'Plan: by seed, first, second', min: 0, max: 2, step: 1, initial: 0 },
   },
   build,
 };

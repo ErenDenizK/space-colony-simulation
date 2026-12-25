@@ -25,8 +25,10 @@ export const FIRED = blend(blend(PALETTE.clay, PALETTE.woodDark, 0.4), PALETTE.c
 /** Doors and window frames: cane pressed to boards and oiled every spring. */
 export const OILED = blend(PALETTE.woodDark, PALETTE.webbing, 0.32);
 export const PLASTER = blend(PALETTE.lining, PALETTE.linen, 0.35);
-export const ICE = new Color(0xb9d2da);
-export const ICE_DEEP = new Color(0x86acba);
+export const ICE = new Color(0xc3d8dc);
+export const ICE_DEEP = new Color(0xa4c2ca);
+/** Ice that carries, seen without a lamp behind it. */
+export const BLOCK = blend(new Color(0xb2ccd3), PALETTE.linen, 0.22);
 /** Snow, rime, and the sawn edge of a block. */
 export const FROST = blend(ICE, PALETTE.linen, 0.62);
 export const STONE = blend(PALETTE.shellInside, PALETTE.shell, 0.45);

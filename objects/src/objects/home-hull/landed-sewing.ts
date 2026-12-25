@@ -71,14 +71,10 @@ export function addSewing(room: Corner): void {
     Array.from({ length: lanes + 1 }, (_, i) => {
       const u = i / lanes;
       const fall = smoothstep(4, 10, r);
-      const half = lerp(0.17, 0.44, fall);
-      const wave = Math.sin(u * 21 + 1.6 * Math.sin(u * 5)) * lerp(0.004, 0.06, fall);
+      const half = lerp(0.15, 0.25, fall);
+      const wave = Math.sin(u * 21 + 1.6 * Math.sin(u * 5)) * lerp(0.004, 0.04, fall);
       const heap = r > 9 ? Math.max(0, 0.09 * Math.sin(u * 15 + r * 1.4)) : 0;
-      return v3(
-        at.x - 0.17 + (u - 0.5) * 2 * half - 0.2 * fall * u - 0.06 * fall,
-        y + heap,
-        z + wave,
-      );
+      return v3(at.x - 0.17 + (u - 0.5) * 2 * half - 0.06 * fall * u, y + heap, z + wave);
     }),
   );
   room.add(gridSurface(rows, { flip: true }), CHUTE);

@@ -14,6 +14,8 @@ export class MeshWriter {
   tint: Point3 = [1, 1, 1];
   private readonly indices: number[] = [];
   private readonly glows: number[] = [];
+  /** Corners on the rims of strips, by the name of the joint that they belong to. */
+  private readonly rims = new Map<string, number[][]>();
   /** Ice lets lamp light through, soil does not. Then `glow` lies in the texture coordinates. */
   constructor(private readonly glowing = false) {}
 
@@ -52,6 +54,8 @@ export class MeshWriter {
     glows?: readonly number[],
     /** How clear the ice of each row is, and so its share of `glows`. */
     clear?: readonly number[],
+    /** Names of the joints below the first row and above the last. See `closeJoints`. */
+    joints?: readonly [string, string],
   ): void {
     const columns = rows[0]?.length ?? 0;
     const first = this.positions.length / 3;
@@ -65,6 +69,11 @@ export class MeshWriter {
         ),
       );
     });
+    joints?.forEach((name, i) => {
+      const start = first + (i === 0 ? 0 : (rows.length - 1) * columns);
+      const rim = Array.from({ length: columns }, (_, c) => start + c);
+      this.rims.set(name, [...(this.rims.get(name) ?? []), rim]);
+    });
     for (let r = 0; r + 1 < rows.length; r += 1) {
       for (let c = 0; c + 1 < columns; c += 1) {
         const a = first + r * columns + c;
@@ -73,6 +82,37 @@ export class MeshWriter {
         else this.quad(a, a + 1, d + 1, d);
       }
     }
+  }
+
+  /**
+   * Lets strips that meet at a joint share their corners exactly. Else each of them would be made
+   * plainer on its own from afar, and the wall would tear open between them.
+   */
+  closeJoints(withinMeters: number): void {
+    const { positions } = this;
+    const at = (corner: number, axis: number): number => positions[corner * 3 + axis]!;
+    for (const strips of this.rims.values())
+      strips.forEach((rim, i) => {
+        const others = strips.slice(i + 1).flat();
+        for (const corner of rim) {
+          let nearest = -1;
+          let least = withinMeters;
+          for (const other of others) {
+            const away = Math.hypot(
+              at(other, 0) - at(corner, 0),
+              at(other, 1) - at(corner, 1),
+              at(other, 2) - at(corner, 2),
+            );
+            if (away < least) [nearest, least] = [other, away];
+          }
+          if (nearest < 0) continue;
+          for (let axis = 0; axis < 3; axis += 1) {
+            const middle = (at(corner, axis) + at(nearest, axis)) / 2;
+            positions[corner * 3 + axis] = middle;
+            positions[nearest * 3 + axis] = middle;
+          }
+        }
+      });
   }
 
   build(): BufferGeometry {

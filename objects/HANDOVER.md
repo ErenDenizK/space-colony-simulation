@@ -1,0 +1,72 @@
+# Homes and bodies for the page
+
+What the page needs to know to use what was made here. Nothing in `objects/` places anything: the page decides where a home stands and where a person goes.
+
+## Which home a house is
+
+`src/homes/plan.ts` decides from five values of the world, the order of building, and whether those it was built for were born here. It has no imports.
+
+```ts
+const plan = planHome(
+  { gravity, outsideBar, kelvin, milliSievertPerYear, floats, icy, dry },
+  { number, crew, bornHere: builtFor(house, state.people) ?? 0 },
+);
+// 'crate' is the house that came in the hold. For all others:
+if (plan.way !== 'crate') homeId({ ...plan, way: plan.way }, number);
+```
+
+| Rule, in this order                                  | Home     | Seen on              |
+| ---------------------------------------------------- | -------- | -------------------- |
+| The first fifth of the crew                          | `crate`  | every world          |
+| The town floats                                      | `hull`   | Venus                |
+| The air outside pushes with 0.25 bar or more         | `eaves`  | TRAPPIST-1e          |
+| Water is scarce, or born here below strong radiation | `strata` | the moon, later Mars |
+| Everything else                                      | `coil`   | Mars, frozen worlds  |
+
+Those who landed and those who were born here build each of the four in a different way. Weight, ice, and deep cold change the walls. All 126 versions come from `homeVersions()`.
+
+`recipes/home-*.ts` makes them. Each needs one file of one line next to the other recipes:
+
+```ts
+export { recipes } from '../../../../objects/recipes/home-coil';
+```
+
+The description comes with the recipe: lamps, windows, stands for people, and the door. The first hull homes have stairs that lead aside, so they have no door that people can walk through straight ahead.
+
+## People at home
+
+`recipes/resident.ts` sculpts the same twenty figures as `buildings/resident/`, under the same names, on 31 bones:
+
+```ts
+import { residents } from '../../../../objects/recipes/resident';
+import { FINISH } from '../../../../src/view/objects/model.ts';
+export const recipes = residents(FINISH);
+```
+
+A `Household` poses everybody in one room. It keeps nothing between two frames, so any moment can be drawn again.
+
+```ts
+const home = new Household(
+  { seed: house, world, celsius: celsiusAtHome(powerShare), eye: [0, 1.6, 6] },
+  people.map(({ version, self, at, heading, scale }) => ({
+    figure: sitterOf(version).life,
+    ...{ self, at, heading, scale },
+  })),
+);
+home.bones(who, seconds, numbers); // then MOTIONS.pose(place, model.joints, numbers)
+```
+
+- `at` and `heading` are those of the stand, and `scale` that of the placement. `eye`, `world.windHeading`, and `at` are in the space of the house.
+- `self` comes from the record of the person, `tired` from `tiredness(health, foodDays, laborCoverage, shiftDone)`.
+- Those who sit get up now and then and stand about 0.2 m in front of their seat. With `tableMeters` they stay seated.
+- One pose costs 26 to 52 microseconds here, on a busy machine without a graphics card.
+- In hard times people touch each other if they stand 0.55 to 0.7 m apart.
+
+## People outside
+
+`src/body/walk.ts` moves the walker of 27 joints. Nobody chooses a style: weight, air, wind, footing, age, years here, tiredness, and the suit decide.
+
+- `treadOf(self, world)` is two steps in place, for people that the page moves. Move them by `meters` in `seconds`, and their feet stand still.
+- `waitOf(self, world, rests)` is a loop for those who wait, or who catch their breath.
+- `journeyOf(self, world, line)` walks a whole way, with turns, stops, and gusts.
+- `canStand(self, world)` says whether the wind is too strong to be outside.

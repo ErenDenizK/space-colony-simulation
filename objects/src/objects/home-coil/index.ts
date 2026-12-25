@@ -1,10 +1,12 @@
 import {
+  type BufferGeometry,
   Color,
   DataTexture,
   DoubleSide,
   Float32BufferAttribute,
   Group,
   LinearFilter,
+  type Material,
   Mesh,
   RGBAFormat,
   SRGBColorSpace,
@@ -16,47 +18,85 @@ import type {
   BuildContext,
   ColonyObject,
   Lamp,
+  Motion,
   ObjectDefinition,
   ParameterValues,
 } from '../../contract';
 import { HOME_PARAMETERS, type HomeModule, type Point } from '../../homes/description';
-import { createRandom } from '../../kit/random';
 import { PALETTE } from '../../kit/palette';
-import { PartBin, turned } from '../../kit/shapes';
+import { PartBin, smoothstep, turned } from '../../kit/shapes';
 import { addBornParts, HERE } from './born';
-import { type Form, planForm } from './form';
-import { addLandedParts, type Entrance } from './landed';
+import { type Form, planForm, type PlanNumber } from './form';
+import { addLandedParts, type Entrance, type Well } from './landed';
 import { MeshWriter } from './mesh-writer';
 import { floorSlab } from './places';
 import { planRoom, type RoomReport } from './room';
-import { addBornRoom } from './room-born';
-import { addLandedRoom } from './room-landed';
-import { buildShellGeometry, planShell, type ShellPlan, writeFill } from './shell';
-import { writeDrift, writePaving } from './site';
+import { addAlcoveRoom } from './room-alcove';
+import { addPottery } from './room-born';
+import { addEveningRoom } from './room-evening';
+import { addWorkshop } from './room-landed';
+import { addLoomRoom } from './room-loom';
+import { addSeedRoom } from './room-seeds';
+import { buildShellGeometry, planShell, type ShellPlan } from './shell';
+import { seenFrom } from './sight';
+import { writeBerm, writeDrift, writePaving } from './site';
 
 const WARM = new Color(1, 0.72, 0.43);
+const DOOR_SECONDS = 1.8;
 
 interface Built {
   form: Form;
   plan: ShellPlan;
   parts: PartBin;
   room: RoomReport;
-  entrance: Entrance & { well: Vector3 };
+  entrance: Entrance & { wells: Well[] };
 }
 
-/** Everything that follows from the parameters alone. */
-function assemble(values: ParameterValues): Built {
-  const plan = planShell(planForm(values));
+/** What was decided for each home that was built. `describeHome` gets the home, but not its seed. */
+const decided = new WeakMap<ColonyObject, Built>();
+
+/**
+ * The three seeds of `versions.ts` have to give three plans, and the page, the stage, and the film
+ * each start the numbers in another way. This is the first draw that parts them in all three.
+ */
+const PLAN_DRAW = 53;
+
+function choosePlan({ shape = 0 }: ParameterValues, random: () => number): PlanNumber {
+  const chances = Array.from({ length: PLAN_DRAW }, random);
+  if (shape >= 1) return (Math.min(3, Math.round(shape)) - 1) as PlanNumber;
+  return Math.floor(chances.at(-1)! * 3) as PlanNumber;
+}
+
+function assemble(values: ParameterValues, random: () => number): Built {
+  const plan = planShell(planForm(values, choosePlan(values, random)));
   const { form } = plan;
   const parts = new PartBin();
   const entrance = form.isBorn ? addBornParts(parts, plan) : addLandedParts(parts, plan);
   if (form.lift > 0)
-    parts.add('hard', floorSlab(plan), form.isBorn ? HERE.bambooDark : PALETTE.shell);
+    for (const volume of plan.volumes)
+      if (volume.body.from === undefined)
+        parts.add('hard', floorSlab(plan, volume), form.isBorn ? HERE.bambooDark : PALETTE.shell);
   const space = planRoom(plan);
-  const random = createRandom(Math.round((values.size ?? 1) * 100) + (values.windows ?? 1));
-  const room = form.isBorn ? addBornRoom(parts, space) : addLandedRoom(parts, space, random);
-  if (!form.isBorn) addPaperLantern(parts, room.lantern);
+  // Every plan has a room of its own, with another craft in its middle.
+  const furnish = form.isBorn
+    ? ([addPottery, addLoomRoom, addAlcoveRoom] as const)
+    : ([addWorkshop, addSeedRoom, addEveningRoom] as const);
+  const room = furnish[form.plan](parts, space, random);
+  if (room.paperLantern) addPaperLantern(parts, room.paperLantern);
   return { form, plan, parts, room, entrance };
+}
+
+/** Turns a finished shape over, left for right. */
+function mirrored(geometry: BufferGeometry): BufferGeometry {
+  for (const name of ['position', 'normal']) {
+    const attribute = geometry.getAttribute(name);
+    for (let i = 0; i < attribute.count; i += 1) attribute.setX(i, -attribute.getX(i));
+  }
+  const index = Array.from(geometry.index!.array);
+  for (let i = 0; i < index.length; i += 3)
+    [index[i + 1], index[i + 2]] = [index[i + 2]!, index[i + 1]!];
+  geometry.setIndex(index);
+  return geometry;
 }
 
 /** Folded paper on hoops: it came flat, in somebody's own bag. */
@@ -103,10 +143,16 @@ function createIceLight(): DataTexture {
 function build(context: BuildContext, values: ParameterValues): ColonyObject {
   const { surfaces, nightness, footing } = context;
   const lit = values.lit ?? 1;
-  const { form, plan, parts, room, entrance } = assemble(values);
+  const whole = assemble(values, context.random);
+  const { form, plan, parts, room, entrance } = whole;
   const home = new Group();
   home.position.z = form.shift;
-  const add = (mesh: Mesh): void => void home.add(mesh);
+  const turnedOver = (p: Vector3): Vector3 => p.clone().setX(form.isMirrored ? -p.x : p.x);
+  /** Every mesh passes through here, so that a house can be turned over as a whole. */
+  const add = (mesh: Mesh, to = home): void => {
+    if (form.isMirrored) mirrored(mesh.geometry as BufferGeometry);
+    to.add(mesh);
+  };
 
   const paving = new MeshWriter(form.isIce);
   writePaving(paving, plan);
@@ -129,7 +175,7 @@ function build(context: BuildContext, values: ParameterValues): ColonyObject {
       emissiveIntensity: lit * (0.3 + 1.5 * nightness),
     }),
   };
-  const shell = [buildShellGeometry(plan)];
+  const shell = [buildShellGeometry(plan), paving.build()];
   if (form.isIce) {
     // Deep in the gap around each frame the light of the room falls on the ice.
     const { geometry } = parts.mesh('ice', surfaces.ground);
@@ -142,15 +188,11 @@ function build(context: BuildContext, values: ParameterValues): ColonyObject {
   coils.name = 'shell';
   coils.castShadow = coils.receiveShadow = true;
   add(coils);
-  const path = new Mesh(paving.build(), coils.material);
-  path.name = 'shell';
-  path.receiveShadow = true;
-  add(path);
 
   if (footing !== 'deck') {
     const soil = new MeshWriter();
-    writeFill(soil, plan);
     writeDrift(soil, plan);
+    writeBerm(soil, plan);
     const ground = new Mesh(soil.build(), surfaces.ground);
     ground.name = 'ground';
     ground.castShadow = ground.receiveShadow = true;
@@ -165,6 +207,7 @@ function build(context: BuildContext, values: ParameterValues): ColonyObject {
     dustBandMeters: 0.4,
     variation: 0.14,
   });
+  const glass = surfaces.createGlass({ opacity: 0.08, dust: 0.1 });
   add(parts.mesh('hard', hard));
   add(
     parts.mesh(
@@ -172,8 +215,8 @@ function build(context: BuildContext, values: ParameterValues): ColonyObject {
       surfaces.createSurface({ ...base, roughness: 0.4, metalness: 0.55, dust: 0.25 }),
     ),
   );
-  add(parts.mesh('glass', surfaces.createGlass({ opacity: 0.08, dust: 0.1 }), false));
-  const inside = (group: string, position: Vector3, intensity: number): void =>
+  add(parts.mesh('glass', glass, false));
+  const inside = (group: string, at: Vector3, intensity: number): void =>
     add(
       parts.mesh(
         group,
@@ -182,7 +225,7 @@ function build(context: BuildContext, values: ParameterValues): ColonyObject {
           roughness: 0.85,
           dust: 0,
           variation: 0,
-          room: { position, color: WARM, intensity: lit * intensity },
+          room: { position: turnedOver(at), color: WARM, intensity: lit * intensity },
         }),
       ),
     );
@@ -195,16 +238,36 @@ function build(context: BuildContext, values: ParameterValues): ColonyObject {
   glow('glow', 0xffd2a0, 0.8 + nightness * 4);
   glow('lantern', 0xffb978, 1.5);
 
-  const { well } = entrance;
-  const wide = form.isDome ? 0.75 : form.isBorn ? 0.66 : 0.44;
+  const lights = entrance.wells.map(({ at, radius }) =>
+    new SphereGeometry(1, 24, 5, 0, Math.PI * 2, 0, Math.PI / 2)
+      .scale(radius[0], 0.1, radius[1])
+      .translate(at.x, at.y, at.z),
+  );
   const skylight = new Mesh(
-    new SphereGeometry(wide, 24, 5, 0, Math.PI * 2, 0, Math.PI / 2)
-      .scale(1, 0.16, form.isDome ? 0.7 : 1)
-      .translate(well.x, well.y - 0.05, well.z),
+    mergeGeometries(lights),
     surfaces.createGlow(0xffc48a, lit * (0.6 + nightness * 1.1)),
   );
   skylight.name = 'skylight';
   add(skylight);
+
+  const { hinge, angle } = entrance.leaf;
+  const leaf = new Group();
+  leaf.name = 'door';
+  leaf.position.copy(turnedOver(hinge));
+  home.add(leaf);
+  const hang = (group: string, material: Material, shadows: boolean): void => {
+    const mesh = parts.mesh(group, material, shadows);
+    mesh.geometry.translate(-hinge.x, -hinge.y, -hinge.z);
+    add(mesh, leaf);
+  };
+  hang('leaf', hard, true);
+  hang('leaf-glass', glass, false);
+  const wide = form.isMirrored ? -angle : angle;
+  const door: Motion = {
+    seconds: DOOR_SECONDS,
+    loops: false,
+    pose: (t) => void (leaf.rotation.y = wide * smoothstep(0, DOOR_SECONDS, t)),
+  };
 
   const root = new Group();
   root.add(home);
@@ -227,11 +290,11 @@ function build(context: BuildContext, values: ParameterValues): ColonyObject {
       sizeMeters: 0.2,
     },
   ];
-  for (const lamp of lamps) {
-    lamp.position.z += form.shift;
-    lamp.target.z += form.shift;
-  }
-  return { root, lamps };
+  for (const lamp of lamps)
+    for (const p of [lamp.position, lamp.target]) p.copy(turnedOver(p)).setZ(p.z + form.shift);
+  const built: ColonyObject = { root, lamps, motions: { door } };
+  decided.set(built, whole);
+  return built;
 }
 
 /**
@@ -241,8 +304,8 @@ function build(context: BuildContext, values: ParameterValues): ColonyObject {
 export const definition: ObjectDefinition = {
   id: 'home-coil',
   title: 'Wound home',
-  radiusMeters: 6.4,
-  // The tallest of them: a born house on a light world ends 8.5 m up, in a neck as wide as a door.
+  radiusMeters: 7,
+  // Most of them. On a light world the round house of the born ends 8.5 m up.
   heightMeters: 6.6,
   shots: {
     close: { position: [-0.62, 1.78, 5.9], target: [-1.5, 1.6, 1.8], fovDegrees: 42 },
@@ -256,24 +319,33 @@ export const definition: ObjectDefinition = {
   },
   parameters: {
     ...HOME_PARAMETERS,
-    windows: { label: 'Small windows', min: 0, max: 2, step: 1, initial: 1 },
-    size: { label: 'Length', min: 0.94, max: 1.06, step: 0.02, initial: 1 },
+    shape: {
+      label: 'Plan: as the seed says, or one of three',
+      min: 0,
+      max: 3,
+      step: 1,
+      initial: 0,
+    },
   },
   build,
 };
 
-export const describeHome: HomeModule['describeHome'] = (_built, values) => {
-  const { form, plan, room, entrance } = assemble(values);
+export const describeHome: HomeModule['describeHome'] = (built) => {
+  const whole = decided.get(built);
+  if (!whole) throw new Error('This home was not built here');
+  const { form, plan, room, entrance } = whole;
+  const side = form.isMirrored ? -1 : 1;
   const moved = (p: Vector3 | Point): Point => {
     const [x, y, z] = p instanceof Vector3 ? p.toArray() : p;
-    return [x, y, z + form.shift];
+    return [x * side, y, z + form.shift];
   };
   const { window } = form;
-  const ports = plan.ports.map(({ opening, width, height, space }) => {
-    const { nx, nz } = plan.ring.at(opening.center);
+  const small = [...plan.ports, ...(plan.second ? [plan.second] : [])];
+  const ports = small.map(({ opening, width, height, space }) => {
+    const { nx, nz } = plan.main.ring.at(opening.center);
     return {
       center: moved(space(0, 0, 0)),
-      heading: Math.atan2(nx, nz),
+      heading: Math.atan2(nx * side, nz),
       width,
       height,
       room: 0,
@@ -281,6 +353,12 @@ export const describeHome: HomeModule['describeHome'] = (_built, values) => {
   });
   const inRoom = [...room.lamps, ...entrance.nooks].slice(0, 5);
   while (inRoom.length < 5) inRoom.push(room.lamps[0]!.clone().add(new Vector3(0.6, 0, -1)));
+  const first = moved([window.x, window.y, plan.glassZ]);
+  const stands = room.stands.map((stand) => ({
+    ...stand,
+    at: moved(stand.at),
+    heading: stand.heading * side,
+  }));
   return {
     lamps: [
       ...inRoom.map((at) => ({ at: moved(at), room: 0 })),
@@ -288,16 +366,10 @@ export const describeHome: HomeModule['describeHome'] = (_built, values) => {
       { at: moved(entrance.lamp), room: 2 },
     ],
     windows: [
-      {
-        center: moved([window.x, window.y, plan.glassZ]),
-        heading: 0,
-        width: window.width,
-        height: window.height,
-        room: 0,
-      },
+      { center: first, heading: 0, width: window.width, height: window.height, room: 0 },
       ...ports,
     ],
-    stands: room.stands.map((stand) => ({ ...stand, at: moved(stand.at) })),
+    stands: seenFrom(built.root, first, stands),
     rooms: {
       room: 0,
       hall: 1,

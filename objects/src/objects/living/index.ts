@@ -25,6 +25,7 @@ export const definition = {
     age: { label: 'Age in years', min: 4, max: 95, step: 1, initial: 36 },
     years: { label: 'Years here', min: 0, max: 40, step: 0.5, initial: 6 },
     tired: { label: 'Tiredness', min: 0, max: 1, step: 0.05, initial: 0.1 },
+    stool: { label: 'Stool to sit on', min: 0, max: 1, step: 1, initial: 1 },
     warmth: { label: 'Warmth of the room, °C', min: 0, max: 24, step: 1, initial: 21 },
   },
   shots: {
@@ -33,11 +34,19 @@ export const definition = {
     profile: { position: [2.9, 1.2, 0.3], target: [0, 0.8, 0.1], fovDegrees: 32 },
   },
   build: ({ surfaces }, values) => {
-    const { version = 2, gravity = 9.8, age = 36, years = 6, tired = 0.1, warmth = 21 } = values;
+    const {
+      version = 2,
+      gravity = 9.8,
+      age = 36,
+      years = 6,
+      tired = 0.1,
+      warmth = 21,
+      stool = 1,
+    } = values;
     const who = Math.round(version);
     const { life } = sitterOf(who);
     const person = new LivingPerson(surfaces, who);
-    if (life.seated) {
+    if (life.seated && stool > 0.5) {
       const canvas = surfaces.createSurface({ color: 0x9a8c74, side: DoubleSide, roughness: 0.95 });
       person.root.add(...stoolParts().map((part) => new Mesh(part, canvas)));
     }

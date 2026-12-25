@@ -11,7 +11,9 @@ import {
 } from '../../kit/shapes';
 import { crateWeight } from './things-outside';
 import { addRime } from './coat';
-import { byWeight, type Form, type House } from './form';
+import { addDormer, addSkylight, type Glazed, glazedIn } from './back';
+import { byWeight, DEEP, type Form, type House } from './form';
+import type { LitParts } from './lit';
 import { facets, ticks } from './shapes';
 import { at } from './things';
 import { BEAM, BIRCH, SAGE, TILE, vary } from './tints';
@@ -20,18 +22,21 @@ import { BEAM, BIRCH, SAGE, TILE, vary } from './tints';
  * The roof as they had it at home: tiles on battens, battens on rafters, a beam on posts, and a
  * brace at each head. They did not work out whether the place asks for it.
  */
-export function addGable(house: House): void {
+export function addGable(house: House, blinds: LitParts): void {
   const { form } = house;
   addTiles(house);
   addUnderside(house);
   addVerges(house);
   for (const x of form.bays) addRafter(house, x);
+  for (const x of form.posts) addPost(house, x);
   addFrontBeam(house);
   if (form.wishes.weight === 0) addTies(house);
-  if (form.wishes.weight === 2) {
-    addProps(house);
-    addPatch(house);
+  if (form.sag) {
+    addProps(house, form.sag);
+    addPatch(house, form.sag);
   }
+  if (form.second) addSkylight(house);
+  else addDormer(house, blinds);
   if (form.wishes.isFrigid) addRime(house);
 }
 
@@ -82,10 +87,11 @@ function addTiles(house: House): void {
   const { form, random, parts } = house;
   const { roof, wishes } = form;
   const length = roof.lengthAt(0);
-  const crest = roof.crestAt(0);
+  const crest = roof.crest;
   const wide = byWeight(wishes, 0.74, 0.62, 0.52);
   const course = byWeight(wishes, 0.52, 0.45, 0.38);
   const reach = roof.reach - 0.1;
+  const glazed = glazedIn(form);
   for (const [from, to] of [
     [0, crest],
     [1, crest],
@@ -100,18 +106,19 @@ function addTiles(house: House): void {
       for (let i = -1; i < count; i += 1) {
         const x0 = Math.max(-reach, lerp(-reach, reach, (i + shift) / count) + 0.004);
         const x1 = Math.min(reach, lerp(-reach, reach, (i + 1 + shift) / count) - 0.004);
-        if (x1 - x0 < 0.12) continue;
-        if (from === 0 && isPatched(form, (x0 + x1) / 2, (row + 0.5) / rows)) continue;
         // A few were pressed again in later years, from the soil of another pit.
         const isNew = random() > 0.975;
-        addTile(
-          house,
-          x0,
-          x1,
-          nose,
-          tail,
-          vary(isNew ? blend(TILE, PALETTE.clay, 0.45) : tone, 0.09, random),
-        );
+        const color = vary(isNew ? blend(TILE, PALETTE.clay, 0.45) : tone, 0.09, random);
+        const middle = (row + 0.5) / rows;
+        if (from === 0 && isPatched(form, (x0 + x1) / 2, middle)) continue;
+        const open = glazed && middle > glazed.low && middle < glazed.high ? glazed : null;
+        const pieces = open
+          ? [
+              [x0, Math.min(x1, open.from)],
+              [Math.max(x0, open.to), x1],
+            ]
+          : [[x0, x1]];
+        for (const [a, b] of pieces) if (b! - a! >= 0.12) addTile(house, a!, b!, nose, tail, color);
       }
     }
   }
@@ -120,7 +127,7 @@ function addTiles(house: House): void {
   for (let i = 0; i < saddles; i += 1) {
     const [x0, x1] = [0, 1].map((k) => lerp(-reach - 0.05, reach + 0.05, (i + k) / saddles));
     const path = [x0! + 0.004, (x0! + x1!) / 2, x1! + 0.03].map((x) =>
-      roof.at(x, roof.crestAt(0), 0.055),
+      roof.at(x, roof.crest, 0.055),
     );
     parts.add(
       'hard',
@@ -139,7 +146,13 @@ function addTiles(house: House): void {
 function addUnderside({ parts, form, random }: House): void {
   const { roof } = form;
   const reach = roof.reach - 0.12;
-  const xs = ticks(-reach, reach, 0.9);
+  const glazed = glazedIn(form);
+  const crest = roof.crest;
+  const xs = ticks(-reach, reach, 0.9, glazed ? [glazed.from, glazed.to] : []);
+  const isOpen = (x: number, s: number, { from, to, low, high }: Glazed): boolean => {
+    const t = s < crest ? s / crest : (1 - s) / (1 - crest);
+    return x > from && x < to && t > low && t < high;
+  };
   const tone = shade(BEAM, 0.95);
   const rows = 15;
   for (let r = 0; r < rows; r += 1) {
@@ -150,12 +163,18 @@ function addUnderside({ parts, form, random }: House): void {
       facets(
         xs
           .slice(1)
-          .map((x, i) => [
-            roof.at(xs[i]!, b, -0.02),
-            roof.at(x, b, -0.02),
-            roof.at(x, a, -0.02),
-            roof.at(xs[i]!, a, -0.02),
-          ]),
+          .flatMap((x, i): Quad[] =>
+            glazed && isOpen((x + xs[i]!) / 2, (a + b) / 2, glazed)
+              ? []
+              : [
+                  [
+                    roof.at(xs[i]!, b, -0.02),
+                    roof.at(x, b, -0.02),
+                    roof.at(x, a, -0.02),
+                    roof.at(xs[i]!, a, -0.02),
+                  ],
+                ],
+          ),
       ),
       color,
     );
@@ -184,72 +203,85 @@ function addVerges({ parts, form }: House): void {
   }
 }
 
-/** A curved rafter from the front beam over the ridge to a short post behind the house. */
+/** A curved rafter from the front beam over the ridge, and a leg behind the house. */
 function addRafter(house: House, x: number): void {
   const { parts, form } = house;
-  const { roof, frame, wishes, postsZ, floor, right } = form;
+  const { roof, frame, wishes, posts } = form;
   const lift = -0.03 - frame / 2;
-  const path = Array.from({ length: 25 }, (_, i) => roof.at(x, lerp(0.02, 0.975, i / 24), lift));
-  for (const p of path) p.x = x;
+  const path = Array.from({ length: 25 }, (_, i) =>
+    roof.at(x, lerp(0.02, 0.975, i / 24), lift).setX(x),
+  );
   parts.add(
     'hard',
     sweepInPlane(path, at(1, 0, 0), chamferedOutline(frame, frame * 0.62, 0.014)),
     BEAM,
   );
-  const radius = byWeight(wishes, 0.05, 0.066, 0.13);
+  // Behind the house a leg of the same steel goes to the ground.
+  if (!posts.includes(x)) return;
+  const radius = postRadius(form);
+  const back = roof.at(x, 0.9, lift);
+  const z = back.z + 0.1;
+  parts.add('hard', rod(at(x, DEEP, z), back, radius * 1.05, 12), PALETTE.shellDark);
+  footBlock(house, x, z, byWeight(wishes, 0.36, 0.46, 0.62), 0.1);
+}
+
+const postRadius = ({ wishes }: Form): number => byWeight(wishes, 0.045, 0.066, 0.13);
+
+/** A block cast in a pit of the ground. Only its top shows, or more of it where the ground falls. */
+function footBlock({ parts }: House, x: number, z: number, wide: number, top: number): void {
+  parts.add(
+    'hard',
+    softBox([wide, top - DEEP, wide], [x, (top + DEEP) / 2, z], 0.035, [0, 0.06, 0], 2),
+    PALETTE.shellInside,
+  );
+}
+
+/** A steel post of the ship, with a shoe below and a brace to both sides. */
+function addPost(house: House, x: number): void {
+  const { parts, form } = house;
+  const { roof, frame, wishes, postsZ, floor, right, second, posts, bays } = form;
+  const lift = -0.03 - frame / 2;
+  const radius = postRadius(form);
   const head = roof.heightAt(x, postsZ, lift) - frame / 2;
   // The roof is longer than the deck, so the last post goes past it to the ground.
-  const isBeside = x + radius * 2 > right + 0.35;
-  // Steel posts of the ship, with a shoe below and a brace to both sides.
+  const isBeside = x + radius * 2 > (second?.to ?? right) + 0.35;
   parts.add(
     'hard',
-    rod(at(x, isBeside ? 0 : floor - 0.1, postsZ), at(x, head, postsZ), radius, 14),
+    rod(at(x, isBeside ? DEEP : floor - 0.1, postsZ), at(x, head, postsZ), radius, 14),
     PALETTE.shellDark,
   );
+  const shoe = isBeside ? 0.115 : floor;
   parts.add(
     'hard',
-    softBox([radius * 4, 0.03, radius * 4], [x, isBeside ? 0.105 : floor + 0.016, postsZ], 0.01),
+    softBox([radius * 4, 0.03, radius * 4], [x, shoe + 0.014, postsZ], 0.01),
     PALETTE.shellDark,
   );
-  if (isBeside)
-    parts.add(
-      'hard',
-      softBox([0.46, 0.16, 0.46], [x, 0.02, postsZ], 0.035, [0, 0.06, 0], 2),
-      PALETTE.shellInside,
-    );
-  for (const [dx, dy] of [
-    [-1, 0.05],
-    [1, 0.05],
-  ] as const) {
-    const reach = Math.min(0.75, wishes.weight === 2 ? 0.5 : 0.75);
-    if (Math.abs(x + dx * reach) > roof.reach - 0.2) continue;
-    const top = roof.heightAt(x + dx * reach, postsZ, lift) - frame * 0.4;
+  if (isBeside) footBlock(house, x, postsZ, byWeight(wishes, 0.4, 0.5, 0.66), 0.115);
+  // Where the roof flies on past the last post, one long arm reaches after it.
+  const isLast = x === posts.at(-1) && bays.length > posts.length;
+  for (const dx of [-1, 1]) {
+    const long =
+      isLast && dx > 0 ? Math.min(2.6, bays.at(-1)! - x) : wishes.weight === 2 ? 0.5 : 0.75;
+    if (Math.abs(x + dx * long) > roof.reach - 0.2) continue;
+    const top = roof.heightAt(x + dx * long, postsZ, lift) - frame * 0.4;
     parts.add(
       'hard',
       rod(
-        at(x, head - reach * 0.95 - dy, postsZ),
-        at(x + dx * reach, top, postsZ),
-        radius * 0.62,
+        at(x, head - (long > 1 ? 1.35 : long * 0.95 + 0.05), postsZ),
+        at(x + dx * long, top, postsZ),
+        radius * (long > 1 ? 0.8 : 0.62),
         10,
       ),
       PALETTE.shellDark,
     );
   }
-  // Behind the house a leg of the same wood goes to the ground.
-  const back = roof.at(x, 0.9, lift);
-  parts.add('hard', rod(at(x, -0.1, back.z + 0.1), back, radius * 1.05, 12), PALETTE.shellDark);
-  parts.add(
-    'hard',
-    softBox([0.42, 0.14, 0.42], [x, 0.03, back.z + 0.1], 0.03),
-    PALETTE.shellInside,
-  );
 }
 
 /** The beam on the heads of the front posts. */
 function addFrontBeam({ parts, form }: House): void {
-  const { roof, bays, postsZ, frame } = form;
+  const { roof, posts, postsZ, frame } = form;
   const reach = roof.reach - 0.25;
-  const path = ticks(-reach, reach, 0.5, bays).map((x) =>
+  const path = ticks(-reach, reach, 0.5, posts).map((x) =>
     at(x, roof.heightAt(x, postsZ, -0.03 - frame) - 0.05, postsZ),
   );
   parts.add(
@@ -265,9 +297,9 @@ function addFrontBeam({ parts, form }: House): void {
  */
 function addTies(house: House): void {
   const { parts, form } = house;
-  const { roof, bays } = form;
-  for (const x0 of [bays[0]! + 0.55, bays[1]! + 0.12, bays[2]! + 1.5, bays[3]! + 0.35]) {
-    const x = Math.min(x0, roof.reach - 0.45);
+  const { roof, second } = form;
+  // None hangs in front of a window, and none lies on glass.
+  for (const x of second ? [-5.3, -3.35, 0.4, 4.9] : [-5.6, -2.2, 2.2, 5.9]) {
     const over = Array.from({ length: 34 }, (_, i) => roof.at(x, i / 33, 0.105));
     const eave = roof.at(x, -0.006, 0.02);
     const low = eave.y - 0.75;
@@ -282,6 +314,9 @@ function addTies(house: House): void {
     );
     parts.add('hard', strap(path, normals, 0.075), PALETTE.webbing);
     crateWeight(house, at(x, low, eave.z + 0.01));
+    // Behind the house a stake goes deep, and the strap runs through its eye.
+    const { z } = path.at(-1)!;
+    parts.add('hard', rod(at(x, DEEP, z + 0.1), at(x, 0.16, z - 0.04), 0.05, 9), PALETTE.steel);
   }
 }
 
@@ -320,17 +355,17 @@ function strap(path: Vector3[], normals: Vector3[], width: number) {
 }
 
 /** Where the tiles were taken off again, as shares of the front slope and places along it. */
-const PATCH = { from: 2.15, to: 4.75, low: 0.1, high: 0.88 };
-const isPatched = ({ wishes }: Form, x: number, share: number): boolean =>
-  wishes.weight === 2 && x > PATCH.from && x < PATCH.to && share > PATCH.low && share < PATCH.high;
+const PATCH = { low: 0.1, high: 0.88 };
+const isPatched = ({ sag }: Form, x: number, share: number): boolean =>
+  !!sag && x > sag.from && x < sag.to && share > PATCH.low && share < PATCH.high;
 
 /** The beam gave way in the second year. A jack of the ship went below it, and by the door a pile. */
-function addProps(house: House): void {
+function addProps(house: House, sag: NonNullable<Form['sag']>): void {
   const { parts, form, random } = house;
-  const { roof, bays, postsZ, frame, floor } = form;
+  const { roof, postsZ, frame, floor } = form;
   const under = (x: number): number =>
     roof.heightAt(x, postsZ, -0.03 - frame) - 0.05 - frame * 0.45;
-  const x = (bays[2]! + bays[3]!) / 2;
+  const x = (sag.from + sag.to) / 2;
   const top = under(x);
   const z = postsZ + 0.02;
   parts.add(
@@ -354,7 +389,7 @@ function addProps(house: House): void {
   ] as const)
     parts.add('hard', softBox([0.44, 0.08, 0.3], [px, y, z], 0.014), BIRCH);
   // Full crates carry as well as any pillar, as long as nobody needs what is in them.
-  const pile = -2.72;
+  const { pile } = sag;
   const high = under(pile) - 0.1;
   const count = 5;
   const step = (high - floor) / count;
@@ -391,10 +426,10 @@ function addProps(house: House): void {
 }
 
 /** Above the sag the tiles came down again, and a sail of the ship went up under battens. */
-function addPatch({ parts, form, random }: House): void {
+function addPatch({ parts, form, random }: House, { from, to }: NonNullable<Form['sag']>): void {
   const { roof } = form;
-  const crest = roof.crestAt(0);
-  const { from, to, low, high } = PATCH;
+  const crest = roof.crest;
+  const { low, high } = PATCH;
   const xs = ticks(from - 0.12, to + 0.12, 0.16);
   const ss = ticks(low - 0.03, high + 0.03, 0.05);
   const battens = [0.24, 0.5, 0.76].map((t) => lerp(low, high, t));
@@ -424,10 +459,16 @@ function addPatch({ parts, form, random }: House): void {
   // The tiles wait in piles beside the house, for a beam that can bear them.
   // Where ice is sawn, that corner is taken.
   const back = form.wishes.isIce ? -2.1 : 0;
+  const beside = (form.second?.to ?? form.right) + 0.95;
+  parts.add(
+    'hard',
+    softBox([1.0, 0.02 - DEEP, 1.55], [beside, (DEEP + 0.02) / 2, 1.4 + back], 0.03),
+    PALETTE.shellInside,
+  );
   for (const [i, [x, z, count]] of (
     [
-      [form.right + 1.0, 1.75, 9],
-      [form.right + 1.05, 1.12, 6],
+      [beside, 1.75, 9],
+      [beside + 0.05, 1.12, 6],
     ] as const
   ).entries())
     for (let k = 0; k < count; k += 1)

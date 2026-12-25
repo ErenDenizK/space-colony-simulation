@@ -73,6 +73,12 @@ export class Husk {
     }));
   }
 
+  /** The highest point, over the middle. */
+  get tip(): Vector3 {
+    const { x, z } = this.form.center;
+    return v3(x, this.heightAt(1), z);
+  }
+
   get pitch(): number {
     return TURN / this.form.ribs;
   }

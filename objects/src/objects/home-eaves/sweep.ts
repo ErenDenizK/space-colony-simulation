@@ -3,18 +3,34 @@ import { clamp01, lerp } from '../../kit/shapes';
 
 const SAMPLES = 60;
 
+/** How far along a section its highest point lies, between its samples as well. */
+function ridgeOf(points: readonly Vector2[], lengths: readonly number[]): number {
+  const top = points.reduce((best, p, i) => (p.y > points[best]!.y ? i : best), 0);
+  if (top === 0 || top === points.length - 1) return lengths[top]!;
+  const [a, b, c] = [points[top - 1]!.y, points[top]!.y, points[top + 1]!.y];
+  const off = (a - c) / (2 * (a - 2 * b + c) || 1);
+  return off < 0
+    ? lerp(lengths[top]!, lengths[top - 1]!, -off)
+    : lerp(lengths[top]!, lengths[top + 1]!, off);
+}
+
 /**
  * The surface of a roof: a section in z and y that changes along x. `s` runs from 0 at the front
  * eave to 1 at the back, in equal lengths. Everything on, in, and under a roof is placed with it.
  */
 export class Sweep {
   private readonly tables = new Map<number, Vector2[]>();
+  /** Which sample lies on the ridge, the same all along the roof. */
+  private ridge?: number;
 
   constructor(
     private readonly sectionAt: (x: number) => readonly (readonly [z: number, y: number])[],
     /** The roof ends this far to both sides. */
     readonly reach: number,
-  ) {}
+  ) {
+    // A place where nothing bends the roof says how much of it lies in front of the ridge.
+    this.table(-reach / 2);
+  }
 
   private table(x: number): Vector2[] {
     const key = Math.round(x * 2000);
@@ -43,9 +59,14 @@ export class Sweep {
     for (let i = 1; i < dense.length; i += 1)
       lengths.push(lengths[i - 1]! + dense[i]!.distanceTo(dense[i - 1]!));
     const total = lengths.at(-1)!;
+    // The ridge runs straight through, however far the roof reaches behind it at one place.
+    const ridge = ridgeOf(dense, lengths);
+    this.ridge ??= Math.round((ridge / total) * SAMPLES);
     let k = 0;
     const even = Array.from({ length: SAMPLES + 1 }, (_, i) => {
-      const want = (total * i) / SAMPLES;
+      const front = this.ridge!;
+      const want =
+        i <= front ? (ridge * i) / front : lerp(ridge, total, (i - front) / (SAMPLES - front));
       while (k + 2 < lengths.length && lengths[k + 1]! < want) k += 1;
       const share = (want - lengths[k]!) / (lengths[k + 1]! - lengths[k]!);
       return dense[k]!.clone().lerp(dense[k + 1]!, clamp01(share));
@@ -98,14 +119,13 @@ export class Sweep {
   }
 
   /** Share of the ridge or crest. */
-  crestAt(x: number): number {
-    const table = this.table(x);
-    return table.reduce((best, p, i) => (p.y > table[best]!.y ? i : best), 0) / SAMPLES;
+  get crest(): number {
+    return this.ridge! / SAMPLES;
   }
 
   /** Depth at which the back of the roof, `lift` outside, comes down to a height. */
   depthAt(x: number, y: number, lift = 0): number {
-    let s = this.crestAt(x);
+    let s = this.crest;
     while (s < 1 && this.at(x, s, lift).y > y) s += 1 / (SAMPLES * 2);
     return this.at(x, s, lift).z;
   }
