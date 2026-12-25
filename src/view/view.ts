@@ -98,6 +98,8 @@ export class ColonyView {
   /** Whether years passed when the people outside were last drawn, and whether they were seen. */
   private shownPlaying = false;
   private shownWalkers = false;
+  /** Whether a tool has asked for this moment. It may look at the people outside from anywhere. */
+  private isForTool = false;
   /** Whether the eye stands at the lookout. There it rises with the heap below it. */
   resting = false;
   /** Whether that is down among the stones, and not on the heap. */
@@ -200,6 +202,7 @@ export class ColonyView {
    */
   showBeside(things: readonly Omit<Placement, 'y'>[], seconds = this.walked): void {
     this.walked = seconds;
+    this.isForTool = true;
     for (const colony of this.colonies) colony.beside = things;
   }
 
@@ -237,9 +240,9 @@ export class ColonyView {
     this.keepUp();
     this.leaveFloor();
     if (colonies.some(({ target }) => target === null)) this.aim();
-    const { walked, playing, calm } = this;
-    const seen = this.areWalkersSeen;
-    for (const colony of colonies) colony.appear(this.closeUp, { walked, seen, playing, calm });
+    const { walked, playing, calm, isForTool: exact } = this;
+    const watch = { walked, seen: this.areWalkersSeen, exact, playing, calm };
+    for (const colony of colonies) colony.appear(this.closeUp, watch);
     this.updatePath();
   }
 
@@ -428,6 +431,7 @@ export class ColonyView {
   /** Lets seconds pass for the eye and for the people outside. Returns whether anything moved. */
   advance(seconds: number): boolean {
     this.sinceDrawn += seconds;
+    this.isForTool = false;
     const { playing: wait, calm } = this;
     this.keepSky();
     const circling = this.around?.advance(seconds, { wait, follow: this.position < 0, calm });
