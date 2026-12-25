@@ -674,6 +674,7 @@ export class Stage {
       uNearGround: value(new Vector4(0, 0, 1, 0)),
       uCloudMap: value<Texture | null>(null),
       uCloudTurn: value(0),
+      uFairClouds: value(0),
       uLit: value<Texture | null>(null),
       uPlaces: value<Texture | null>(null),
       uFirstGuest: value(0),
@@ -946,7 +947,7 @@ export class Stage {
     for (const shown of this.airs.values()) shown.texture.dispose();
     this.airs.clear();
     const { cloud, low } = look;
-    set('uLow', new Vector4(low.extinction, low.scaleHeight, low.forward, 0));
+    set('uLow', new Vector4(low.extinction, low.scaleHeight, low.forward, low.spray));
     set('uLowColor', vector(low.color));
     set(
       'uShells',
@@ -970,6 +971,7 @@ export class Stage {
     (this.shared.uCloudMap!.value as Texture | null)?.dispose();
     set('uCloudMap', cloudTexture(world.clouds));
     set('uCloudTurn', world.clouds?.turn ?? 0);
+    set('uFairClouds', look.cloud.fair);
     set('uPlain', vector(look.ground.plain));
     set('uPatch', vector(look.ground.patch));
     set('uLava', look.ground.lava);
@@ -1537,9 +1539,10 @@ export class Stage {
       ) as unknown as Rgb;
       (this.shared.uStarLight!.value as Vector3).copy(vector(seen, star.irradiance * share));
     } else (this.shared.uStarLight!.value as Vector3).set(0, 0, 0);
+    // Stars are as bright by day as by night. Only the eye closes, so they sink below the light of the
+    // sky at dawn, and by day none of them is left.
     (this.stars.material as RawShaderMaterial).uniforms.uStars!.value =
-      (7 / exposure) *
-      (star ? clamp(1.1 - Math.log10(1 + (arriving * 40) / Math.sqrt(faint)), 0, 1) : 1.15);
+      (7 / exposure) * Math.min(1.15, (2 * dark) / total);
   }
 
   /** Puts the air over a town into the shaders. */
