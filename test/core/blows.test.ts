@@ -13,7 +13,8 @@ import { ruleOf } from '../../src/core/colony/rules.ts';
 import { farmSystem } from '../../src/core/colony/systems/farm.ts';
 import { laborSystem } from '../../src/core/colony/systems/labor.ts';
 import { assessNeeds } from '../../src/core/colony/systems/planner.ts';
-import { addPerson, assignHomes } from '../../src/core/colony/systems/population.ts';
+import { assignHomes } from '../../src/core/colony/systems/homes.ts';
+import { addPerson } from '../../src/core/colony/systems/population.ts';
 import { memoryOf, rulesSystem } from '../../src/core/colony/systems/rules.ts';
 import { breakStructure } from '../../src/core/colony/trouble.ts';
 import type {

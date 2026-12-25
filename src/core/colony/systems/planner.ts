@@ -9,6 +9,14 @@
 import { clamp, lerp } from '../../math.ts';
 import { mainLoss } from '../burden.ts';
 import {
+  nitrogenCapacity,
+  nitrogenFromAir,
+  nitrogenInIce,
+  nitrogenWanted,
+  roomsToFill,
+  yearsOfNitrogen,
+} from '../air.ts';
+import {
   ageYears,
   electronicsFor,
   eventsOf,
@@ -138,6 +146,12 @@ export function isPoorInPower(context: ColonyContext): boolean {
   );
 }
 
+/** Greenhouses that grow so many kilograms of food a day, with what the colony knows. */
+export function greenhousesFor(state: ColonyState, foodPerDay: number): number {
+  const knowledge = 1 + 0.35 * state.society.technology;
+  return Math.ceil(foodPerDay / (GREENHOUSE_FEEDS * FOOD_USE * 0.82 * knowledge));
+}
+
 export function assessNeeds(context: ColonyContext): Need[] {
   const { state, facts } = context;
   const { ambition } = state.society.council;
@@ -174,7 +188,9 @@ export function assessNeeds(context: ColonyContext): Need[] {
     facts.breathable
       ? 0
       : Math.ceil((daily.oxygen * growth * margin) / (OXYGEN_PLANT_OUTPUT * 0.8)) +
-          (caution > 0.35 ? 1 : 0),
+          // A town cannot hold its breath until a pump is mended.
+          (caution > 0.35 ? 1 : 0) +
+          Math.floor(people / 60),
     6,
     `The colony breathes and leaks ${Math.round(daily.oxygen)} kg of oxygen a day.`,
     shortageCause(state, 'oxygen'),
@@ -188,13 +204,13 @@ export function assessNeeds(context: ColonyContext): Need[] {
     `The colony uses ${Math.round(waterUse)} kg of water a day.`,
     shortageCause(state, 'water'),
   );
-  const knowledge = 1 + 0.35 * state.society.technology;
+  addNitrogenNeeds(context, add);
   // What spoils behind the lock has to grow again.
   const spoiled = (sealedDays(state) * SEALED_SPOILS) / DAYS_PER_YEAR;
   const foodNeed = people * FOOD_USE * growth * (costlyMargin + spoiled);
   add(
     'greenhouse',
-    Math.ceil(foodNeed / (GREENHOUSE_FEEDS * FOOD_USE * 0.82 * knowledge)),
+    greenhousesFor(state, foodNeed),
     4,
     `${Math.round(expected)} people will need ${Math.round(foodNeed)} kg of food a day.`,
     shortageCause(state, 'food'),
@@ -283,6 +299,30 @@ type AddNeed = (
   reason: string,
   causes?: EventCause[],
 ) => void;
+
+/** The plants that make oxygen and water also win nitrogen, but it takes more of them. */
+function addNitrogenNeeds(context: ColonyContext, add: AddNeed): void {
+  const { state, facts } = context;
+  // The first people live on what came with them, and so does everyone whose plants keep up.
+  if (facts.breathable || yearsOfNitrogen(context) > 4) return;
+  const wanted = nitrogenWanted(context);
+  const people = living(state).length;
+  const share = clamp(1 - nitrogenCapacity(context) / wanted, 0, 1);
+  if (share === 0) return;
+  const pumped = nitrogenFromAir(facts);
+  const kind: StructureKind = pumped > 0 ? 'oxygen-plant' : 'water-plant';
+  if (pumped === 0 && nitrogenInIce(facts) === 0) return;
+  const have = countOwned(context, kind);
+  // Nobody fills a plain with pumps for the sake of a few kilograms.
+  const more = Math.min(Math.ceil((share / (1.02 - share)) * have), 1 + Math.floor(people / 60));
+  add(
+    kind,
+    have + more,
+    ((state.shortages.nitrogen ? 3 : 1.9) * (have + more)) / more,
+    `The rooms need ${Math.round(wanted)} kg of nitrogen a day, and the plants win ${Math.round(wanted * (1 - share))} kg.`,
+    shortageCause(state, 'nitrogen'),
+  );
+}
 
 function addPowerNeeds(context: ColonyContext, margin: number, growth: number, add: AddNeed): void {
   const { state, facts } = context;
@@ -453,6 +493,7 @@ export const plannerSystem: ColonySystem = {
     'labor',
     'shortages',
     'rules',
+    'air',
   ],
   writes: ['projects', 'stocks', 'flows', 'supply', 'counters', 'log'],
   step(context) {
@@ -468,6 +509,9 @@ export const plannerSystem: ColonySystem = {
       if (state.projects.length >= slots) return;
       if (need.kind === 'reactor' && state.supply.reactorKits < 1) continue;
       const type = STRUCTURE_TYPES[need.kind];
+      const filled = roomsToFill(context, need.kind);
+      // Saving up helps with parts. It does not help with air.
+      if (filled < 1) continue;
       const urgent = need.urgency > 2;
       const material = materialFor(context, need.kind);
       const electronics = electronicsFor(state, need.kind);
@@ -481,6 +525,7 @@ export const plannerSystem: ColonySystem = {
         Math.min(
           wanted,
           slots - state.projects.length,
+          filled,
           need.kind === 'reactor' ? state.supply.reactorKits : Infinity,
           material > 0 ? state.stocks.material / material : Infinity,
           type.parts > 0 ? (state.stocks.parts - keepParts) / type.parts : Infinity,

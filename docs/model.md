@@ -18,7 +18,7 @@ Every rule carries one of the four labels that the project uses:
 ## How a run works
 
 - An experiment is a planet, a colony, a seed, a duration, and dated interventions. `foundColony` in `src/core/colony/engine.ts` lands the first ship.
-- Time advances in steps of ten Earth days. In each step, the 19 systems listed in `SYSTEMS` run in a fixed order: interventions, environment, supply, labor, power, farm, life support, lift, industry, maintenance, construction, planner, health, population, society, council, rules, retreat, chronicle.
+- Time advances in steps of ten Earth days. In each step, the 21 systems listed in `SYSTEMS` run in a fixed order: interventions, environment, supply, labor, power, farm, life support, lift, industry, maintenance, nitrogen, fire, construction, planner, health, population, society, council, rules, retreat, chronicle.
 - Every event records at least one cause: an earlier event or a plain fact. The final report follows these causes back to a root.
 - Stocks change only through `move`, which books each kilogram under a reason. The books always balance, but they are not a closed mass balance. Harvested food, for example, appears without using up carbon or an equal mass of water, and buildings that are taken apart can return more electronics than simple controls had used.
 - Random numbers are looked up by seed, planet, purpose, step, and entity. A changed decision therefore doesn't reshuffle unrelated luck, and one seed gives each planet its own people. Editing a parameter keeps the planet's name in the key, so the people stay the same. The core uses its own `sin`, `exp`, and `log`, so that every browser can give the same result.
@@ -118,7 +118,12 @@ Systems are in `src/core/colony/systems`. What can be built, and its masses, lab
 | System and file | Numbers that matter most | Label and source |
 |---|---|---|
 | Air, `life-support.ts` | 0.84 kg of oxygen per person and day; 7 kWh and 1.125 kg of water per kilogram made | Theoretical: planning values of [0.82][oxygen] to [0.89 kg][simoc]. The energy is from memory; the physical floor is 5 kWh. The water ratio is derived. Where people can breathe the air outside, nobody makes oxygen: 0.16 to 0.4 bar of oxygen, less than 0.01 bar of carbon dioxide, less than 3.5 bar of nitrogen |
-| | Each room leaks 0.35 kg a day times the relative pressure difference from 0.6 bar. Crops return up to 75% of breathing, in proportion to the harvest | Invented |
+| | Crops return up to 75% of breathing, in proportion to the harvest | Invented |
+| Leaks, `air.ts` | A new building loses 0.01% of its air a day, a worn-out one 3.5 times as much, times the relative pressure difference from 0.6 bar, times 1.2 to 0.4 with growing knowledge. A house holds 400 m³, a greenhouse 1,800 m³. Panels and turbines hold no air | The rate is Theoretical: [the same as a study of closed habitats][leak], which puts the space station at 0.06 to 0.23 kg a day in quiet times. We read only an excerpt. Volumes and the effect of age are invented |
+| Nitrogen, `nitrogen.ts` | Rooms hold 0.21 bar of oxygen and 0.39 bar of nitrogen. Each new room has to be filled, 180 kg for a house and 900 kg for a greenhouse with its beds. Besides leaks, airlocks lose 10 g per person and day, and the beds 2.4 g | The mix is close to [NASA's 0.56 bar with 34% oxygen][atmosphere]. Losses are invented; [one exit from the station costs about 1.6 kg of air][airlock]. Excerpts only |
+| | Oxygen plants also press nitrogen out of the air outside, if one plant gets at least 1 kg a day. Frozen nitrogen gives 0.25 kg for each kilogram of ice that the water plants could win. Old ice below 150 K gives 8 g per kilogram, from 1% of ammonia. Bare rock gives nothing. Wherever the air outside has none, the first ship carries 2.5% of its cargo as a reserve, or 7% if no other ship will come | Derived from the planet's gases, pressure, and frost. Yields are invented, except the ammonia: [about 0.8% in comets][ammonia], excerpt only |
+| | A council first counts every use of an airlock, which cuts leaks to 55% and costs work. Then it asks for nitrogen on ships, stops building houses, and closes rooms. A bold council lets the rooms fall to 55% of their nitrogen first, a careful one closes some as soon as they are no longer full | Invented |
+| Fire, `fire.ts` | The usual mix has 35% oxygen, and at 80% of the nitrogen it has 40%. Up to there, fires stay small. At 50% oxygen, each building has a great fire 0.0016 times a year, and the rate grows with the square of the excess. A fire can reach five more buildings | Invented. NASA [tests materials up to 37%][oxygen-fire], excerpt only. No limit for a whole town is known to us |
 | Water, `life-support.ts` | 0.9 kg per person and day lost for good, 22 kg per greenhouse | Invented, and pessimistic: the space station [recovers 98%][water], which would lose less than 0.1 kg |
 | Food, `life-support.ts` | 0.62 kg of dry food per person and day; a 600 m² greenhouse feeds 12 | Theoretical: [0.62 kg][food] and [about 50 m² per person][area] |
 | | Food target of 110 to 410 days, depending on caution | Invented |
@@ -152,7 +157,7 @@ The first ship is part of `foundColony`. Its stores aim at 640 days of food, 130
 | | Each machine lasts 0.5 to 1.9 times its normal life, by luck; reactors don't vary, and a repair brings them no new fuel | Invented |
 | | Broken or less vital structures yield 40% of their parts, less when worn. After 900 days a broken one is given up | Invented |
 | Building, `construction.ts` | Spare hands finish projects; 160 (battery bank) to 2,600 (electronics works) person-days each | Invented |
-| Planning, `planner.ts` | Every 30 days the council ranks needs by urgency, keeps reserves, and picks the cheapest power source. It plans 2% (careless) to 32% (careful) more air and water than people need, and 8% to 16% more power and food. A careful one also adds power that runs through storms. Generators and workshops become urgent when the works stand still or parts run low, and when nothing gets built for years, the council spends more of its reserve | Invented. It follows no plan beyond the next shortage |
+| Planning, `planner.ts` | Every 30 days the council ranks needs by urgency, keeps reserves, and picks the cheapest power source. It plans 2% (careless) to 32% (careful) more air and water than people need, and 8% to 16% more power and food. One more oxygen plant stands ready for every 60 people. A careful one also adds power that runs through storms. Generators and workshops become urgent when the works stand still or parts run low, and when nothing gets built for years, the council spends more of its reserve | Invented. It follows no plan beyond the next shortage |
 | Retreat, `retreat.ts` | When people fill less than 68% of the beds and engineers are short, surplus buildings close, and 45% of their parts are kept, less when worn | Invented |
 | Water deposit, `chronicle.ts` | 4,000 tonnes plus 90,000 times the ice share, then a new and costlier one: the work grows by 0.3 times the root of the number of fields used up. Poorer ground makes a plant win less for the same power. Where people dig for water, luck multiplies the effort by 0.65 to 1.6 for the whole run | Invented |
 
@@ -217,7 +222,7 @@ We checked each item against the code.
 
 - **The planet doesn't answer.** A colony can't change the air, water, or climate. The weather is storms, a slow dust drift, and a slow temperature drift. There is no rain, snow, changing wind, volcano, or moon.
 - **One settlement, in one place.** It never moves, splits, or meets another. There are no trips, vehicles, trade, or migration between worlds. Ships are deliveries.
-- **Air is only oxygen.** A planet either has air that people can breathe or it does not; nothing lies between. Carbon dioxide buildup, nitrogen losses, and fire are missing.
+- **Air outside is all or nothing.** A planet either has air that people can breathe or it does not; nothing lies between. Carbon dioxide buildup is missing, and so are fires in ordinary air. All rooms share one mix. The weight of nitrogen doesn't pull on a floating site, and nobody bakes nitrogen out of rock.
 - **Disease isn't an epidemic model.** During an outbreak, everyone has the same chance in each step. Nobody infects anyone, and nobody becomes immune.
 - **No genetics.** Parents, children, and siblings don't become couples, but inbreeding has no cost. This hides a known limit on small populations.
 - **Hardly any politics.** Elections change two numbers, caution and ambition, and a council can drop a rule. There are no parties, laws, money, crime, or war in the colony. A war at home is only a reason for fewer ships.
@@ -243,6 +248,7 @@ We checked each item against the code.
 | `colony.test.ts` | Same seed, same result; balanced books; no electronics or reactors from nothing; causes; every person accounted for; what each system may write |
 | `rules.test.ts` | Rules that once went wrong, launch windows, elections, retreat, and different people on each planet |
 | `blows.test.ts` | Rules after blows: who makes them, what they cost and save, and when they are forgotten |
+| `nitrogen.test.ts` | Where nitrogen comes from, the leak against the space station, warnings before the shortage, what a council closes, and fires |
 | `math.test.ts` | Accuracy and exact bits of the math; the random numbers |
 
 The tests don't check whether the invented numbers are plausible. Many runs help with that:
@@ -288,6 +294,11 @@ The table shows, for each planet, how many colonies survive, their size, their c
 [food]: https://spacearchitect.org/pubs/NASA-CR-2004-208941.pdf
 [area]: https://ntrs.nasa.gov/api/citations/20200002230/downloads/20200002230.pdf
 [lamps]: https://arxiv.org/pdf/2610.00167
+[leak]: https://arxiv.org/pdf/2610.00167
+[atmosphere]: https://ntrs.nasa.gov/citations/20080012607
+[airlock]: https://ntrs.nasa.gov/citations/20110012997
+[ammonia]: https://arxiv.org/pdf/1908.04046
+[oxygen-fire]: https://ntrs.nasa.gov/citations/20260003042
 [panel-dust]: https://www.sciencedirect.com/science/article/pii/S0032063321001768
 [reactor]: https://ntrs.nasa.gov/api/citations/20230006731/downloads/NETS%202023%20FSP%20Presentation%20FINAL.pdf
 [battery]: https://ntrs.nasa.gov/api/citations/20130013133/downloads/20130013133.pdf

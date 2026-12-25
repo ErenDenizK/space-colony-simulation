@@ -1,5 +1,6 @@
 /** Damage to structures, and shortages with a beginning, a cause, and an end. */
 
+import { loseAir } from './air.ts';
 import {
   countOf,
   currentHome,
@@ -41,7 +42,12 @@ export function breakStructure(
   setStatus(context.state, structure, 'broken');
   structure.brokenBy = event;
   structure.repair = 0;
-  if (structure.kind === 'house') breachHouse(context, structure, event);
+  // Most breakdowns are a pump or a door. One in four is a hole in the wall.
+  if (luck(context, 'hole', structure.id).chance(0.25)) {
+    // Where every door is watched, the next one is shut in time.
+    loseAir(context, structure, context.state.air.strict === null ? 0.5 : 0.2);
+    if (structure.kind === 'house') breachHouse(context, structure, event);
+  }
   return event;
 }
 
@@ -61,6 +67,8 @@ export function ruinStructure(
     causes,
     structures: [structure.id],
   });
+  // What wears out can be emptied in time. What a rock or a fire hits cannot.
+  loseAir(context, structure, kind === 'impact' ? 1 : 0.1);
   setStatus(context.state, structure, 'ruined');
   structure.condition = 0;
   structure.brokenBy = event;
@@ -75,8 +83,6 @@ export function safetyFromKnowledge(state: ColonyState): number {
 /** Where the air outside is thin, a cracked wall can kill the people behind it. */
 function breachHouse(context: ColonyContext, house: Structure, event: number): void {
   const { state, facts } = context;
-  // Most breakdowns are a pump or a door. One in four is a hole in the wall.
-  if (!luck(context, 'hole', house.id).chance(0.25)) return;
   if (facts.breathable) return;
   const danger = facts.site.pressureBar < 0.25 ? 0.1 : facts.site.pressureBar > 2 ? 0.05 : 0;
   if (danger === 0) return;

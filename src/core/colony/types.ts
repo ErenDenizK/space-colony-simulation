@@ -63,6 +63,8 @@ export interface Stocks {
   material: number;
   parts: number;
   electronics: number;
+  /** All of it: in the rooms, in the beds, and in the tanks. */
+  nitrogen: number;
 }
 export type Resource = keyof Stocks;
 export const RESOURCES: readonly Resource[] = [
@@ -72,6 +74,7 @@ export const RESOURCES: readonly Resource[] = [
   'material',
   'parts',
   'electronics',
+  'nitrogen',
 ];
 
 export type StructureKind =
@@ -144,6 +147,7 @@ export type DeathCause =
   | 'decompression'
   | 'radiation'
   | 'impact'
+  | 'fire'
   | 'the fall of the platform';
 
 export interface HomeChange {
@@ -222,6 +226,7 @@ export type EventKind =
   | 'shortage-ended'
   | 'decision'
   | 'blight'
+  | 'fire'
   | 'outbreak'
   | 'outbreak-ended'
   | 'birth'
@@ -251,7 +256,16 @@ export interface ColonyEvent {
 }
 
 export type ShortageKind =
-  'power' | 'oxygen' | 'water' | 'food' | 'warmth' | 'housing' | 'parts' | 'electronics' | 'lift';
+  | 'power'
+  | 'oxygen'
+  | 'nitrogen'
+  | 'water'
+  | 'food'
+  | 'warmth'
+  | 'housing'
+  | 'parts'
+  | 'electronics'
+  | 'lift';
 
 export interface Shortage {
   startedDay: number;
@@ -297,6 +311,24 @@ export interface SiteState {
   depositsOpened: number;
   /** Rooms are sealed off, so that less air leaks away. */
   sealed: boolean;
+}
+
+/** The mix that people breathe, and what the council does to keep it. */
+export interface AirState {
+  /** Event that told people where their nitrogen comes from, if not from the air outside. */
+  origin: number | null;
+  /** How well the rooms are filled with nitrogen. 1 is the usual mix, 0 is pure oxygen. */
+  filling: number;
+  /** Nitrogen that the plants win from the air or the ice, in kilograms a day. */
+  wonPerDay: number;
+  /** The decision to check every seal and every airlock, while it holds. */
+  strict: number | null;
+  /** The decision to open no new rooms, while there is nothing to fill them. */
+  noNewRooms: number | null;
+  /** The decision to ask for nitrogen by ship. */
+  asked: number | null;
+  /** The last deadly fire, for as long as people fear the next one. */
+  fire: number | null;
 }
 
 /** A disease of the crops. */
@@ -438,6 +470,8 @@ export interface Sample {
   caution: number;
   technology: number;
   structures: number;
+  /** Share of oxygen in the air of the rooms. Everything burns faster above 0.4. */
+  oxygenShare: number;
 }
 
 export type OutcomeKind = 'alive' | 'died-out' | 'abandoned';
@@ -452,6 +486,7 @@ export interface ColonyState {
   clock: { step: number; day: number };
   environment: EnvironmentState;
   site: SiteState;
+  air: AirState;
   farm: FarmState;
   people: Person[];
   structures: Structure[];

@@ -1,6 +1,7 @@
 /** Shares out the work. People do their own trade first and then help elsewhere. */
 
 import { clamp } from '../../math.ts';
+import { nitrogenFor } from '../air.ts';
 import { ageYears, living, structuresOf } from '../colony.ts';
 import { STRUCTURE_KINDS, STRUCTURE_TYPES } from '../content.ts';
 import { DISTANCE_SHARE, SECOND_DOOR_DAYS, WATCHER_SHARE, ruleOf } from '../rules.ts';
@@ -98,6 +99,8 @@ function measureDemand(context: ColonyContext): Record<Occupation, number> {
     }
     const upkeep = (type.labor * UPKEEP_LABOR_SHARE * STEP_DAYS) / DAYS_PER_YEAR;
     demand.engineer += upkeep * working;
+    // Someone has to walk along every seal and wait at every pump.
+    if (state.air.strict !== null && nitrogenFor(kind) > 0) demand.engineer += 0.25 * working;
   }
   if (ruleOf(state, 'second-door')) {
     demand.engineer += structuresOf(state, 'house').length * SECOND_DOOR_DAYS;
@@ -113,7 +116,17 @@ function measureDemand(context: ColonyContext): Record<Occupation, number> {
 export const laborSystem: ColonySystem = {
   id: 'labor',
   purpose: 'Compares the hands that are available with the work that has to be done.',
-  reads: ['clock', 'people', 'structures', 'society', 'power', 'stocks', 'shortages', 'rules'],
+  reads: [
+    'clock',
+    'people',
+    'structures',
+    'society',
+    'power',
+    'stocks',
+    'shortages',
+    'rules',
+    'air',
+  ],
   writes: ['labor'],
   step(context) {
     const capacity = measureCapacity(context);

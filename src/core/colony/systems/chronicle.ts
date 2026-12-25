@@ -2,6 +2,7 @@
 
 import { clamp } from '../../math.ts';
 import { isDug } from '../../planet/physics.ts';
+import { oxygenShare } from '../air.ts';
 import { living, record } from '../colony.ts';
 import { mainLoss } from '../burden.ts';
 import type { ColonyContext, ColonySystem, EventCause } from '../types.ts';
@@ -28,6 +29,7 @@ function takeSample(context: ColonyContext): void {
     caution: state.society.caution,
     technology: state.society.technology,
     structures: state.structures.filter((structure) => structure.status === 'working').length,
+    oxygenShare: oxygenShare(state.air.filling),
   });
 }
 
@@ -151,7 +153,7 @@ function closeStory(context: ColonyContext): void {
 export const chronicleSystem: ColonySystem = {
   id: 'chronicle',
   purpose: 'Writes down what happened, and notices when the story is over.',
-  reads: ['clock', 'people', 'stocks', 'power', 'society'],
+  reads: ['clock', 'people', 'stocks', 'power', 'society', 'air'],
   writes: ['history', 'site', 'structures', 'people', 'society', 'log', 'outcome'],
   step(context) {
     const { state } = context;
