@@ -94,12 +94,42 @@ describe('the trail in the report', () => {
     expect(chain[at + 1]).toBe('There is not enough power.');
   });
 
+  it('speaks of a sinking platform and not of a lack of lift', () => {
+    const { tell, dies, end } = story();
+    const low = tell(12, 'shortage', 'The platform is sinking.', WHY, { shortage: 'lift' });
+    const chain = end(21, [dies(15, 90, [low])]);
+    expect(chain).toContain('By then, the platform had been sinking for 3 years.');
+  });
+
+  it('counts the years of the last one in good English', () => {
+    const { context, dies, end } = story();
+    const { state } = context;
+    const ends = dies(20, 99, WHY);
+    living(state)[0]!.bornDay = state.clock.day - 500;
+    const [last] = living(state);
+    recordDeaths(context, [last!], 'cold', WHY, 'of cold');
+    end(20, [ends]);
+    expect(writeReport(context).witness).toContain('1 year old');
+  });
+
   it('does not call a shortage long that was over most of the time', () => {
     const { tell, dies, end } = story();
     const dark = tell(12, 'shortage', 'There is not enough power.', WHY, { shortage: 'power' });
     tell(12.5, 'shortage-ended', 'There is enough power again.', [dark], { shortage: 'power' });
     const chain = end(21, [dies(20, 90, [dark])]);
     expect(chain.some((text) => text.includes('had been short of'))).toBe(false);
+  });
+
+  it('names the great famine and not its last few dead, with the number of the losses', () => {
+    const { context, tell, dies, end } = story();
+    const empty = tell(20, 'shortage', 'The food stores are empty.', WHY, { shortage: 'food' });
+    dies(20.2, 40, [empty]);
+    dies(20.4, 30, [empty]);
+    const few = dies(23, 10, [empty]);
+    const chain = end(25, [few]);
+    expect(chain).toContain('70 people die of hunger.');
+    expect(chain.some((text) => text.startsWith('10 people'))).toBe(false);
+    expect(writeReport(context).losses[0]).toMatchObject({ cause: 'hunger', count: 70 });
   });
 
   it('leads on to the years without spares when people only grew old and few', () => {

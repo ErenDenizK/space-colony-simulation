@@ -1,5 +1,6 @@
 /** Tells who lives behind a window, as far as the visitor has come in time. */
 
+import { countOf } from '../core/colony/colony.ts';
 import { HOW_THEY_DIE } from '../core/colony/report.ts';
 import { DAYS_PER_YEAR, type ColonyState, type Person } from '../core/colony/types.ts';
 
@@ -59,7 +60,7 @@ export function portrait(state: ColonyState, id: number, day: number): Portrait 
   const age = Math.floor((day - person.bornDay) / DAYS_PER_YEAR);
   const lines: string[] = [];
   const work = person.occupation && age >= 16 ? `, ${person.occupation}` : '';
-  lines.push(age < 1 ? 'Not yet one year old.' : `${age} years old${work}.`);
+  lines.push(age < 1 ? 'Not yet one year old.' : `${countOf(age, 'year')} old${work}.`);
   lines.push(
     person.bornHere
       ? `Born here in year ${year(person.bornDay)}.`
