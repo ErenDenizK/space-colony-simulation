@@ -81,7 +81,7 @@ ${RAY}
 uniform sampler2D uDepth;
 uniform vec3 uForward;
 ${STAR_SHADOW}
-uniform vec4 uLow; // extinction at the ground, height, how far it scatters forward
+uniform vec4 uLow; // extinction at the ground, height, how far it scatters forward, extinction of spray
 uniform vec3 uLowColor;
 uniform vec3 uShells[2]; // height, thickness, optical depth
 uniform vec4 uLampPosition; // xyz, strength
@@ -146,7 +146,8 @@ float deckTop(vec3 from, float high) {
 
 /** Clouds end in tatters. Right above the town, the map keeps its word about the gap there. */
 vec2 raggedField(vec3 from, vec2 noise) {
-  float free = smoothstep(700.0, 3200.0, length(from + uCenter));
+  // Bent by more than its own size, a small cloud close by would fold into ripples.
+  float free = smoothstep(1200.0, 6000.0, length(from + uCenter));
   vec3 aside = vec3(noise.x - 0.5, 0.5 - noise.y, noise.y - noise.x) * mix(2600.0, 500.0, highAbove()) * free;
   return cloudField(normalize(from + aside) * uRadius);
 }
@@ -251,6 +252,10 @@ Cloud marchCloud(vec3 from, vec3 ray, float t0, float t1, float cosine) {
   cloud.kept = 1.0;
   if (t1 <= t0) return cloud;
   float dt = (t1 - t0) / float(CLOUD_STEPS);
+  // Four neighbors cut a cloud at different places, and are blended later. If all cut at the same
+  // heights, its edge would show as teeth of a comb.
+  ivec2 pixel = ivec2(gl_FragCoord.xy) & 1;
+  float cut = (float((pixel.x ^ pixel.y) * 2 + pixel.y) + 0.5) * 0.25;
   float sum = 0.0;
   float weight = 0.0;
   float phase = mix(lobe(0.72, cosine), lobe(-0.2, cosine), 0.35);
@@ -285,7 +290,7 @@ Cloud marchCloud(vec3 from, vec3 ray, float t0, float t1, float cosine) {
   // Light that bounced around for long makes up most of what a thick cloud sends back to space.
   float bounced = mix(0.9, 1.9, high);
   for (int i = 0; i < CLOUD_STEPS; i++) {
-    float t = t0 + (float(i) + 0.5) * dt;
+    float t = t0 + (float(i) + cut) * dt;
     vec3 p = from + ray * t;
     float r = length(p);
     float height = r - uRadius;
@@ -333,13 +338,17 @@ float nearShadow(vec3 p) {
 }
 
 const int LOW_STEPS = 16;
+/** Height of the mist that surf beats out of the sea, in meters. */
+const float SPRAY_HEIGHT = 24.0;
 /**
  * What hangs over the ground near the eye: blown sand or snow, fog, and crystals of ice. Houses
  * cut their shade out of it, so low light arrives in shafts.
  */
 void throughLow(vec3 ray, float t1, float cosine, inout vec3 light, inout vec3 kept) {
   if (uLow.x <= 0.0 || uEye.y > 900.0) return;
-  float far = min(t1, 620.0);
+  // Spray hangs thin and deep, so it takes a long way to see it.
+  float far = min(t1, uLow.w > 0.0 ? 2600.0 : 620.0);
+  float crowd = uLow.w > 0.0 ? 2.4 : 1.8;
   vec3 up = normalize(uEye - uCenter);
   float sine = dot(up, uStarDirection);
   vec3 star = uStarLight * starlightAt(max(length(uEye - uCenter) - uRadius, 0.0), sine) * (0.85 * lobe(uLow.z, cosine) + 0.15 * lobe(-0.2, cosine));
@@ -347,21 +356,23 @@ void throughLow(vec3 ray, float t1, float cosine, inout vec3 light, inout vec3 k
     vec2 field = cloudField(normalize(uEye - uCenter + uStarDirection * uCloud.z / max(sine, 0.12)) * uRadius);
     star *= exp(-field.x * uCloud.y * (uCloud.w - uCloud.z) * 0.55);
   }
-  vec3 around = uStarLight * skyAt(0.0, sine) / PI * 0.6 + uNight;
+  // Over bright land or water, as much light comes from below as from the sky.
+  vec3 above = skyAt(0.0, sine);
+  vec3 around = uStarLight * (above * 0.6 + (above + starlightAt(0.0, sine) * max(sine, 0.0)) * 0.16) / PI + uNight;
   float before = 0.0;
   float gone = 0.0;
   vec3 sum = vec3(0.0);
   for (int i = 0; i < LOW_STEPS; i++) {
-    float after = pow(float(i + 1) / float(LOW_STEPS), 1.8);
+    float after = pow(float(i + 1) / float(LOW_STEPS), crowd);
     float t = mix(before, after, 0.5) * far;
     float dt = (after - before) * far;
     before = after;
     vec3 p = uEye + ray * t;
     float height = max(p.y - layAt(p.xz, 0.0), 0.0);
-    if (height > uLow.y * 6.0) continue;
+    if (height > max(uLow.y, uLow.w > 0.0 ? SPRAY_HEIGHT : 0.0) * 6.0) continue;
     // It drifts in sheets that the wind draws out.
     float sheet = texture(uNoise, vec3(dot(p.xz, uWind) + uDrift.x * 2.0, p.y * 6.0, dot(p.xz, vec2(-uWind.y, uWind.x)) * 3.5) / 190.0).g;
-    float loss = uLow.x * exp(-height / uLow.y) * (0.35 + 1.3 * sheet) * dt;
+    float loss = (uLow.x * exp(-height / uLow.y) * (0.35 + 1.3 * sheet) + uLow.w * exp(-height / SPRAY_HEIGHT)) * dt;
     vec2 at = (p.xz - uPoolArea.xy) / max(uPoolArea.z, 1.0);
     vec3 lamps = vec3(0.0);
     if (max(abs(at.x), abs(at.y)) < 1.0) lamps = uWindowLight * textureLod(uPools, at * 0.5 + 0.5, 0.0).rgb * exp(-height * 0.45) / PI;
@@ -800,6 +811,32 @@ void main() {
   solidKept /= solidSum;
   skyLight /= skySum;
   skyKept /= skySum;
+
+  if (scene.a <= 0.0 && nearest > 50000.0) {
+    // Neighbors cut the clouds at four different places. Only an even blend of all four hides that.
+    vec3 light = vec3(0.0);
+    vec3 kept = vec3(0.0);
+    float sum = 0.0;
+    ivec2 last = ivec2(uAirSize) - 1;
+    vec2 middle = floor(spot + 0.5);
+    vec2 off = spot - middle;
+    for (int y = -1; y <= 1; y++)
+      for (int x = -1; x <= 1; x++) {
+        ivec2 at = clamp(ivec2(middle) + ivec2(x, y), ivec2(0), last);
+        vec4 one = texelFetch(uAirLight, at, 0);
+        if (one.a < 50000.0) continue;
+        // These weights add up to the same for each of the four, wherever the pixel lies.
+        vec2 near = 0.5 * vec2(x == 0 ? 1.0 : 0.5 + float(x) * off.x, y == 0 ? 1.0 : 0.5 + float(y) * off.y);
+        float w = near.x * near.y;
+        light += one.rgb * w;
+        kept += texelFetch(uAirKept, at, 0).rgb * w;
+        sum += w;
+      }
+    if (sum > 0.0) {
+      skyLight.rgb = light / sum;
+      skyKept = kept / sum;
+    }
+  }
 
   float solid = clamp(scene.a, 0.0, 1.0);
   if (scene.a > 1.004 && depth < 1.0 && own < 1500.0) scene.rgb = mirrored(scene.rgb, min(scene.a - 1.0, 1.0), ray, own * 4.0);
