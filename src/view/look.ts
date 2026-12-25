@@ -31,6 +31,27 @@ export interface Medium {
   forward: Rgb;
 }
 
+/**
+ * What hangs right over the ground, no higher than a house: sand or snow in the wind, fog over
+ * wet soil, crystals of ice in cold air. Low light shines through it from far away.
+ */
+export interface LowHaze {
+  /** Extinction per meter at the ground. 0 without air. */
+  extinction: number;
+  scaleHeight: number;
+  color: Rgb;
+  /** How strongly it scatters forward, from 0 to 1. */
+  forward: number;
+}
+
+/** A thin sheet of haze high above the rest, as rockets saw it over Titan and Mars. */
+export interface HazeShell {
+  height: number;
+  thickness: number;
+  /** Optical depth, straight down. */
+  depth: number;
+}
+
 export interface CloudLook {
   /** Share of the sky with cloud. */
   coverage: number;
@@ -123,6 +144,10 @@ export interface Look {
   belts: { count: number; contrast: number };
   gas: Medium;
   haze: Medium;
+  low: LowHaze;
+  shells: readonly HazeShell[];
+  /** Share of the sky under thin ice clouds, far above the others. */
+  veil: number;
   /** What a storm adds to the haze for each unit of its optical depth, per meter. */
   storm: Rgb;
   cloud: CloudLook;
@@ -328,6 +353,7 @@ export function createLook(planet: Planet, facts: PlanetFacts): Look {
     color: cloudColor,
   };
 
+  const footing = deriveFooting(parameters, facts);
   const hasSea =
     !floating && parameters.waterCoverage > 0.12 && kelvin < 390 && (kelvin <= 268 || bar > 0.01);
 
@@ -347,10 +373,20 @@ export function createLook(planet: Planet, facts: PlanetFacts): Look {
     },
     gas: floating ? thinForFloating(gas, facts) : gas,
     haze,
+    low: lowHaze(footing, facts, ground, dustColor),
+    // Sunlight breaks up gas high above the haze, where it gathers in sheets. Thick smog has more.
+    shells: floating || bar < 1e-3 ? [] : hazeShells(gasHeight, hazeHeight, smog, hazeDepth),
+    // Clouds that tower high spread out into ice where they stop.
+    veil: floating
+      ? 0
+      : 0.62 *
+        smoothstep(0.25, 0.7, coverage) *
+        smoothstep(330, 290, kelvin) *
+        smoothstep(0.02, 0.3, bar),
     storm: scale(hazeSlope, overhead / hazeHeight),
     cloud,
     ground: floating ? cloudDeckGround(cloudColor, facts) : ground,
-    footing: deriveFooting(parameters, facts),
+    footing,
     climate,
     sea: {
       kind: hasSea ? 'water' : 'none',
@@ -376,6 +412,28 @@ export function createLook(planet: Planet, facts: PlanetFacts): Look {
     surfaceBar: bar,
     airTop: gasHeight * 7,
   };
+}
+
+function lowHaze(footing: Footing, facts: PlanetFacts, ground: GroundLook, dust: Rgb): LowHaze {
+  const { pressureBar, temperatureKelvin } = facts.site;
+  const { wet, snow, loose, windReach } = footing;
+  const air = smoothstep(0.002, 0.3, pressureBar);
+  const blown = smoothstep(0.6, 2.6, windReach) * loose * (1 - wet);
+  const crystals = snow * smoothstep(272, 240, temperatureKelvin);
+  return {
+    extinction: air * (0.0008 + 0.005 * blown + 0.0034 * wet + 0.0026 * crystals),
+    scaleHeight: 1.7 + 2.6 * wet + 1.6 * crystals,
+    color: mix(mix(dust, scale(ground.plain, 1.7), 0.5 * blown), [0.98, 0.985, 0.99], Math.max(wet, snow) * 0.8),
+    forward: lerp(0.72, 0.8, crystals),
+  };
+}
+
+function hazeShells(gas: number, haze: number, smog: number, depth: number): HazeShell[] {
+  const thick = 0.25 + 0.75 * smog;
+  return [
+    { height: Math.max(gas * 3.1, haze * 1.15), thickness: gas * 0.34, depth: 0.05 * thick * smoothstep(0, 0.4, depth) },
+    { height: Math.max(gas * 4.3, haze * 1.52), thickness: gas * 0.2, depth: 0.024 * thick * smoothstep(0, 0.4, depth) },
+  ];
 }
 
 /** Decides from heat, water, and air which shapes the ground takes. */

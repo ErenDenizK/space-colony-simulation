@@ -1,6 +1,6 @@
 /** Full-screen passes: air, composition, glow, and the final image. */
 
-import { AIR } from './air.ts';
+import { AIR, LAY } from './air.ts';
 
 export const SCREEN_VERTEX = /* glsl */ `
 precision highp float;
@@ -41,12 +41,22 @@ uniform vec3 uForward;
 uniform highp sampler2DShadow uShadow; // four maps in one image, two by two
 uniform mat4 uShadowMatrix[4];
 uniform float uShadowOn;
+uniform vec4 uLow; // extinction at the ground, height, how far it scatters forward
+uniform vec3 uLowColor;
+uniform vec3 uShells[2]; // height, thickness, optical depth
+uniform vec4 uLampPosition; // xyz, strength
+uniform mat4 uLampMatrix;
+uniform highp sampler2DShadow uLampShadow;
+uniform sampler2D uPools;
+uniform vec4 uPoolArea;
+uniform vec3 uWindowLight;
 uniform vec4 uGlow[GLOWS]; // position, softness
 uniform vec3 uGlowLight[GLOWS];
 uniform float uExposure;
 /** Brightness, as the eye sees it, that lit haze only approaches: near the ground and from orbit. */
 const vec2 GLOW_LIMIT = vec2(0.011, 0.05);
 uniform float uGlowBoost;
+${LAY}
 in vec2 vUv;
 layout(location = 0) out vec4 outLight;
 layout(location = 1) out vec4 outKept;
@@ -213,6 +223,122 @@ Cloud marchCloud(vec3 from, vec3 ray, float t0, float t1, float cosine) {
   return cloud;
 }
 
+/** Whether the star is seen from a place near the town, past houses and hills. */
+float nearShadow(vec3 p) {
+  if (uShadowOn < 0.5) return 1.0;
+  for (int i = 1; i < 3; i++) {
+    vec3 at = (uShadowMatrix[i] * vec4(p, 1.0)).xyz;
+    if (max(abs(at.x - 0.5), abs(at.y - 0.5)) > 0.47 || at.z <= 0.0 || at.z >= 1.0) continue;
+    return texture(uShadow, vec3((at.xy + vec2(i & 1, i >> 1)) * 0.5, at.z));
+  }
+  return farShadow(p);
+}
+
+const int LOW_STEPS = 16;
+/**
+ * What hangs over the ground near the eye: blown sand or snow, fog, and crystals of ice. Houses
+ * cut their shade out of it, so low light arrives in shafts.
+ */
+void throughLow(vec3 ray, float t1, float cosine, inout vec3 light, inout vec3 kept) {
+  if (uLow.x <= 0.0 || uEye.y > 900.0) return;
+  float far = min(t1, 620.0);
+  vec3 up = normalize(uEye - uCenter);
+  float sine = dot(up, uStarDirection);
+  vec3 star = uStarLight * starlightAt(max(length(uEye - uCenter) - uRadius, 0.0), sine) * (0.85 * lobe(uLow.z, cosine) + 0.15 * lobe(-0.2, cosine));
+  if (uCloud.x > 0.0) {
+    vec2 field = cloudField(normalize(uEye - uCenter + uStarDirection * uCloud.z / max(sine, 0.12)) * uRadius);
+    star *= exp(-field.x * uCloud.y * (uCloud.w - uCloud.z) * 0.55);
+  }
+  vec3 around = uStarLight * skyAt(0.0, sine) / PI * 0.6 + uNight;
+  float before = 0.0;
+  float gone = 0.0;
+  vec3 sum = vec3(0.0);
+  for (int i = 0; i < LOW_STEPS; i++) {
+    float after = pow(float(i + 1) / float(LOW_STEPS), 1.8);
+    float t = mix(before, after, 0.5) * far;
+    float dt = (after - before) * far;
+    before = after;
+    vec3 p = uEye + ray * t;
+    float height = max(p.y - layAt(p.xz, 0.0), 0.0);
+    if (height > uLow.y * 6.0) continue;
+    // It drifts in sheets that the wind draws out.
+    float sheet = texture(uNoise, vec3(p.x * 0.36 + p.z * 0.933 + uDrift.x * 2.0, p.y * 6.0, (p.z * 0.36 - p.x * 0.933) * 3.5) / 190.0).g;
+    float loss = uLow.x * exp(-height / uLow.y) * (0.35 + 1.3 * sheet) * dt;
+    vec2 at = (p.xz - uPoolArea.xy) / max(uPoolArea.z, 1.0);
+    vec3 lamps = vec3(0.0);
+    if (max(abs(at.x), abs(at.y)) < 1.0) lamps = uWindowLight * textureLod(uPools, at * 0.5 + 0.5, 0.0).rgb * exp(-height * 0.45) / PI;
+    vec3 here = star * nearShadow(p) + around + lamps;
+    sum += here * exp(-gone) * (1.0 - exp(-loss));
+    gone += loss;
+  }
+  light = uLowColor * sum + light * exp(-gone);
+  kept *= exp(-gone);
+}
+
+/** Light of the room behind the target window, on its way through the air outside. */
+vec3 shaftOfWindow(vec3 ray, float t1) {
+  if (uLampPosition.w <= 0.0) return vec3(0.0);
+  vec3 to = uLampPosition.xyz - uEye;
+  float b = dot(to, ray);
+  float h2 = max(dot(to, to) - b * b, 0.02);
+  if (h2 > 700.0) return vec3(0.0);
+  // Samples crowd where the ray comes closest to the lamp, each for the same share of its light.
+  float h = sqrt(h2 + 1.0);
+  float a0 = atan(-b / h);
+  float a1 = atan((t1 - b) / h);
+  const int N = 26;
+  float sum = 0.0;
+  for (int i = 0; i < N; i++) {
+    float t = b + h * tan(mix(a0, a1, (float(i) + 0.5) / float(N)));
+    vec3 p = uEye + ray * t;
+    vec4 at = uLampMatrix * vec4(p, 1.0);
+    if (at.w <= 0.0) continue;
+    vec3 q = at.xyz / at.w;
+    if (min(q.x, q.y) < 0.0 || max(q.x, q.y) > 1.0 || q.z > 1.0) continue;
+    vec3 away = p - uLampPosition.xyz;
+    float lit = texture(uLampShadow, vec3(clamp(q.x, 0.0005, 0.9995) * 0.5, q.y, q.z));
+    float height = max(p.y - layAt(p.xz, 0.0), 0.0);
+    sum += lit * exp(-height / 6.0) * (0.55 + 0.45 * lobe(0.5, dot(normalize(away), -ray)) * 4.0 * PI * 0.4);
+  }
+  float scatter = uLow.x * 2.4 + 6.0 * dot(uGas + uHaze * uHazeAlbedo, vec3(0.333));
+  return uWindowLight * uLampPosition.w * sum * (a1 - a0) / float(N) / h * scatter / (4.0 * PI);
+}
+
+/** Path of a ray through a thin sheet around the planet, over the sheet's thickness. */
+float throughShell(vec3 from, vec3 ray, float low, float high, float t1) {
+  vec2 outer = sphere(from, ray, uRadius + high);
+  if (outer.x >= outer.y || outer.y <= 0.0) return 0.0;
+  vec2 inner = sphere(from, ray, uRadius + low);
+  float a = max(outer.x, 0.0);
+  float path = max(min(outer.y, t1) - a, 0.0);
+  if (inner.x < inner.y && inner.y > 0.0) path -= max(min(inner.y, t1) - max(inner.x, 0.0), 0.0);
+  return max(path, 0.0) / (high - low);
+}
+
+/** Light of the high sheets of haze. */
+vec3 shellLight(vec3 from, vec3 ray, float t1, float cosine) {
+  vec3 sum = vec3(0.0);
+  for (int k = 0; k < 2; k++) {
+    if (uShells[k].z <= 0.0) continue;
+    float low = uShells[k].x;
+    float path = 0.0;
+    // Three sheets inside each other give it soft edges.
+    for (int j = 0; j < 3; j++) {
+      float wide = uShells[k].y * (0.35 + 0.45 * float(j));
+      path += throughShell(from, ray, low - wide, low + wide, t1) / 3.0;
+    }
+    float b = dot(from, ray);
+    float t = clamp(max(-b, 0.0), 0.0, t1);
+    vec3 p = from + ray * t;
+    float r = length(p);
+    float sine = dot(p, uStarDirection) / r;
+    vec3 lit = starlightAt(r - uRadius, sine) * smoothstep(-0.35, 0.1, sine);
+    // Its grains are smaller than those below, so it turns blue light aside first.
+    sum += (1.0 - exp(-path * uShells[k].z * vec3(0.55, 0.8, 1.15))) * lit * (0.7 * lobe(0.45, cosine) + 0.3 * lobe(-0.1, cosine));
+  }
+  return uStarLight * sum;
+}
+
 void main() {
   vec3 ray = rayAt(vUv);
   float depth = texture(uDepth, vUv).r;
@@ -346,6 +472,9 @@ void main() {
   float limit = mix(GLOW_LIMIT.x, GLOW_LIMIT.y, smoothstep(800.0, 7000.0, above));
   limit = mix(limit, 0.018, smoothstep(6e4, 6e5, above));
   light += glow / (1.0 + dot(glow, vec3(0.333)) * uExposure / limit);
+  light += shellLight(from, ray, t1, cosine) * kept;
+  throughLow(ray, t1, cosine, light, kept);
+  light += shaftOfWindow(ray, t1);
 
   outLight = vec4(light, stored);
   outKept = vec4(kept, 1.0);

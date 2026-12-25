@@ -39,6 +39,8 @@ import {
 import { clamp } from '../core/math.ts';
 import { RandomStream } from '../core/random.ts';
 import { Copies, type Copy, type ModelMaterials } from './copies.ts';
+import { buildDrifts } from './drifts.ts';
+import { Floor } from './floor.ts';
 import type { Rgb } from './look.ts';
 import { objectModel, type ObjectKind } from './objects/catalog.ts';
 import { MAX_LAMPS, type ObjectModel, type Opening } from './objects/model.ts';
@@ -85,10 +87,17 @@ export interface StageTools {
   renderer: WebGLRenderer;
   /** The uniforms that every material reads. */
   shared: Record<string, IUniform>;
-  materials: { pools: RawShaderMaterial; sparks: RawShaderMaterial };
+  materials: {
+    pools: RawShaderMaterial;
+    sparks: RawShaderMaterial;
+    terrain: RawShaderMaterial;
+    terrainDepth: RawShaderMaterial;
+  };
   materialsFor: (model: ObjectModel) => ModelMaterials;
   depthTarget: (width: number, height: number) => WebGLRenderTarget;
   shadowSize: number;
+  /** Width of the maps of the ground's skin, in texels. */
+  floorSize: number;
   /** What throws shadows. The ground is a part of it that can be left out. */
   shadows: Scene;
   ground: Group;
@@ -132,6 +141,12 @@ export class Town {
    */
   private readonly shadowTarget: WebGLRenderTarget;
   private readonly lampTarget: WebGLRenderTarget;
+  private readonly floor: Floor;
+  private paths: readonly WornPath[] = [];
+  private walksStale = true;
+  /** Sand and snow against the walls: once for the eye, and once for shadows. */
+  private drifts: Mesh[] = [];
+  private driftsStale = true;
   private readonly shadowCenter = new Vector3();
   private readonly star = new Vector3(0, 1, 0);
   private copiesStale = true;
@@ -157,6 +172,7 @@ export class Town {
     });
     this.shadowTarget = tools.depthTarget(tools.shadowSize * 2, tools.shadowSize * 2);
     this.lampTarget = tools.depthTarget(LAMP_MAP * 2, LAMP_MAP);
+    this.floor = new Floor(tools.shared, tools.floorSize);
     // Shaders read every map, so each one has to exist before the first frame.
     for (const target of [this.shadowTarget, this.lampTarget]) {
       tools.renderer.setRenderTarget(target);
@@ -172,6 +188,8 @@ export class Town {
       uLampMatrix: new Matrix4(),
       uLampShadow: this.lampTarget.depthTexture,
       uLampBackMatrix: new Matrix4(),
+      uFloor: this.floor.target.texture,
+      uFloorTiles: this.floor.tiles,
       uWorn: null as CanvasTexture | null,
       uWornArea: new Vector2(1, 0),
       uLit: null as DataTexture | null,
@@ -209,6 +227,26 @@ export class Town {
     this.shadowsStale = true;
     this.poolsStale = true;
     this.lampStale = true;
+    this.floor.forget();
+    this.driftsStale = true;
+  }
+
+  private heapDrifts(world: WorldData): void {
+    this.driftsStale = false;
+    for (const mesh of this.drifts) {
+      mesh.geometry.dispose();
+      mesh.removeFromParent();
+    }
+    this.drifts = [];
+    const standing = this.placements.filter((_, row) => (this.grown[row] ?? 0) > 0.6);
+    const geometry = buildDrifts(world, standing);
+    if (!geometry) return;
+    const { terrain, terrainDepth } = this.tools.materials;
+    this.drifts = [terrain, terrainDepth].map((material) => new Mesh(geometry, material));
+    this.solids.add(this.drifts[0]!);
+    this.depths.add(this.drifts[1]!);
+    for (const mesh of this.drifts) mesh.matrixAutoUpdate = false;
+    this.shadowsStale = true;
   }
 
   /** Points the star. The shadow maps are redrawn only when it has moved. */
@@ -218,7 +256,15 @@ export class Town {
   }
 
   /** Brings the maps of this town up to date. Call `hold` first. */
-  prepare(world: WorldData): void {
+  prepare(world: WorldData, eye: Vector3, ahead: Vector3): void {
+    if (this.walksStale && !world.look.cloudWorld) {
+      this.walksStale = false;
+      const there = this.paths.filter((path) => (this.grown[path.placement] ?? 0) > 0.2);
+      const standing = this.placements.filter((_, row) => (this.grown[row] ?? 0) > 0.6);
+      this.floor.setWalks(standing, there, world.look.footing);
+    }
+    if (this.driftsStale) this.heapDrifts(world);
+    if (!world.look.cloudWorld) this.floor.prepare(this.tools.renderer, eye, ahead);
     if (this.copiesStale) this.arrangeCopies();
     if (this.shadowsStale && world.look.star) this.renderShadows(world);
     else if (this.nearShadowsStale && world.look.star) this.renderShadows(world, 2);
@@ -252,6 +298,9 @@ export class Town {
       if (p.kind !== 'boulder' && p.kind !== 'spoil-heap') this.town = Math.max(this.town, away);
     });
     this.drawPaths(paths);
+    this.paths = paths;
+    this.walksStale = true;
+    this.driftsStale = true;
     this.copiesStale = true;
     this.shadowsStale = true;
     this.poolsStale = true;

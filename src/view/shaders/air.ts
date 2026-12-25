@@ -262,6 +262,7 @@ float lampReach(vec3 p, vec3 n) {
 
 struct Light {
   vec3 star;
+  vec3 beam; // the star's light before it meets the surface at an angle
   vec3 sky; // with the light of the night
   vec3 night; // the part of it that comes from the night
   vec3 colony;
@@ -297,8 +298,9 @@ Light lightAt(vec3 p, vec3 n, float open, vec3 ground) {
     thin = 1.0 - field.y * field.x;
   }
   float facing = max(dot(n, uStarDirection), 0.0);
-  float shade = facing > 0.0 && sine > -0.3 ? starShadow(p, n) : 1.0;
-  light.star = uStarLight * direct * facing * shade;
+  float shade = sine > -0.3 ? starShadow(p, facing > 0.0 ? n : up) : 0.0;
+  light.beam = uStarLight * direct * shade;
+  light.star = light.beam * facing;
 
   vec3 sky = skyAt(height, sine);
   // Clouds trade direct light for a soft gray light from everywhere.
