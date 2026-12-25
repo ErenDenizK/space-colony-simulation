@@ -36,6 +36,7 @@ import {
   driftAfter,
   padLift,
   rainOf,
+  SETTLES_FROM,
   settlingOf,
   stoneInWind,
   treadOf,
@@ -547,7 +548,7 @@ export class ShownColony {
     const step = Math.floor(day / SETTLING_DAYS);
     const key = [
       step,
-      ...plan.placements.map((p) => (this.growthOf(p) >= 0.3 ? 1 : 0)),
+      ...plan.placements.map((p) => (this.growthOf(p) >= SETTLES_FROM ? 1 : 0)),
       this.deserted,
     ].join('');
     if (key === this.settledKey) return;
