@@ -169,9 +169,12 @@ export function traceCauses(state: ColonyState, start: number): CauseStep[] {
       previous.event !== null &&
       state.log[previous.event]?.kind === event.kind &&
       event.kind === 'death';
-    const { worst, text } = blowOf(state, event, previous?.day ?? Infinity);
+    const blow = blowOf(state, event, previous?.day ?? Infinity);
+    // A blow that has been told already says nothing new, so the trail goes on from the event.
+    const told = visited.has(blow.worst.id);
+    const worst = told ? event : blow.worst;
     visited.add(event.id).add(worst.id);
-    if (!sameKind) steps.push({ day: worst.day, text, event: worst.id });
+    if (!sameKind && !told) steps.push({ day: worst.day, text: blow.text, event: worst.id });
     const root = worst.causes[0];
     const fact = worst.causes.find((cause) => 'fact' in cause);
     const events = causeEvents(state, worst).filter(
@@ -198,7 +201,10 @@ export function traceCauses(state: ColonyState, start: number): CauseStep[] {
     step?.event != null && state.log[step.event]?.kind === 'blight';
   return tellSpiralOnce(
     steps.filter(
-      (step, i) => !(comesBack(steps[i - 1]) && comesBack(step) && comesBack(steps[i + 1])),
+      (step, i) =>
+        // The same line twice says nothing the second time, however it got there.
+        step.text !== steps[i - 1]?.text &&
+        !(comesBack(steps[i - 1]) && comesBack(step) && comesBack(steps[i + 1])),
     ),
   );
 }
@@ -485,7 +491,7 @@ function describeBackup(
   const others = [...sources].filter(([kind]) => kind !== 'solar-field');
   const made = others.reduce((sum, [kind, n]) => sum + n * generatorOutput(context.facts, kind), 0);
   if (!sources.has('solar-field') || need === 0 || made > 0.8 * need) return '';
-  if (others.length === 0) return 'Without the sun, nothing else could make power.';
+  if (others.length === 0) return LONE_SOURCES['solar-field']!;
   const names = others.map(([kind, n]) => {
     const { label } = STRUCTURE_TYPES[kind];
     return countOf(n, label.toLowerCase(), pluralOf(label));
@@ -566,7 +572,8 @@ function leadOn(context: ColonyContext, chain: CauseStep[]): CauseStep[] {
   const worn = wornSince(state, root.day);
   if (worn && !chain.some((step) => step.event === worn.first.id)) {
     const years = spokenDays(root.day - worn.first.day);
-    const text = `The colony had been short of spare parts, on and off, for ${years}.`;
+    const { paused } = shortThrough(state, 'parts', worn.first.day, root.day);
+    const text = `The colony had been short of spare parts${paused ? ', on and off,' : ''} for ${years}.`;
     const [, ...behind] = traceCauses(state, worn.first.id);
     return [
       ...upToRoot,
@@ -575,7 +582,10 @@ function leadOn(context: ColonyContext, chain: CauseStep[]): CauseStep[] {
       ...behind,
     ];
   }
-  const backup = describeBackup(context, sourcesOn(state, root.day), root);
+  const sources = sourcesOn(state, root.day);
+  const [only] = sources.keys();
+  const backup =
+    sources.size === 1 && only ? LONE_SOURCES[only]! : describeBackup(context, sources, root);
   return backup ? [...upToRoot, { day: root.day, text: backup, event: null }] : chain;
 }
 
@@ -969,7 +979,14 @@ function headline(context: ColonyContext): string {
   }
   const verb = outcome.kind === 'abandoned' ? 'was abandoned' : 'died out';
   const when = years < 1 ? 'in its first year' : `in year ${Math.floor(years)}`;
-  return `${name} ${verb} ${when}.`;
+  const peak = Math.max(1, ...state.history.map((sample) => sample.population));
+  const gone = state.people.filter((person) => person.end?.kind === 'left').length;
+  // A town where most people boarded a ship did not simply die.
+  const home =
+    outcome.kind === 'died-out' && gone > peak * 0.3
+      ? ` By then ${gone} of its ${peak} people had gone home.`
+      : '';
+  return `${name} ${verb} ${when}.${home}`;
 }
 
 export function writeReport(context: ColonyContext): Report {
