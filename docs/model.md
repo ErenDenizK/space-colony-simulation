@@ -136,15 +136,16 @@ The first ship is part of `foundColony`. Its stores aim at 640 days of food, 130
 |---|---|---|
 | Labor, `labor.ts` | 6.2 working days in ten; age 16 to 72 at full or reduced strength; 55% output outside one's trade | Invented. Work slows above 10 m/s². Low gravity has no effect here |
 | Industry, `industry.ts` | Per day at full output: foundry 330 kg, workshop 22 kg, electronics works 1.5 kg | Invented. The foundry's 3.3 kWh/kg is near a [NASA sintering figure of 1.8 to 2.6][sintering] |
-| | An isolated colony may build an electronics works from 45 people | Invented, and the most generous assumption of all. Real chips need a vast supply chain |
+| | An isolated colony may build an electronics works from 30 people | Invented, and the most generous assumption of all. Real chips need a vast supply chain |
+| Storms, `environment.ts` | On the ground, the pressure of gusts at 2.5 times the mean wind, relative to 1,000 Pa. A storm as strong as a hurricane makes turbines fail 13 times as often and accidents four times as likely | Derived pressure, invented effects |
 | Wear, `maintenance.ts` | The colony plans for upkeep, repairs, and overhauls to use about 4.8% of a structure's parts a year on a mild world | Theoretical: [about 5% of dry mass][spares]. Here it applies only to parts, not to local material |
 | | Dust, cold, heat, and temperature swings add wear; worn machines fail up to ten times as often | Invented |
 | | Simple controls replace up to 75% of the chips as knowledge grows from 0.32 to 0.75 | Invented. It makes isolation much easier to survive |
 | | Without electronics, a vital machine may be improvised: 2.5 times the parts, a 10% to 35% chance per step, slower work | Invented |
-| | Each machine lasts 0.5 to 1.9 times its normal life, by luck; reactors don't vary | Invented |
+| | Each machine lasts 0.5 to 1.9 times its normal life, by luck; reactors don't vary, and a repair brings them no new fuel | Invented |
 | | Broken or less vital structures yield 40% of their parts, less when worn. After 900 days a broken one is given up | Invented |
 | Building, `construction.ts` | Spare hands finish projects; 160 (balloon) to 2,600 (electronics works) person-days each | Invented |
-| Planning, `planner.ts` | Every 30 days the council ranks needs by urgency, keeps reserves, and picks the cheapest power source. A careful one adds power that runs through storms | Invented. It follows no plan beyond the next shortage |
+| Planning, `planner.ts` | Every 30 days the council ranks needs by urgency, keeps reserves, and picks the cheapest power source. A careful one adds power that runs through storms. Generators and workshops become urgent when the works stand still or parts run low, and when nothing gets built for years, the council spends more of its reserve | Invented. It follows no plan beyond the next shortage |
 | Retreat, `retreat.ts` | When people fill less than 68% of the beds and engineers are short, surplus buildings close, and 45% of their parts are kept, less when worn | Invented |
 | Water deposit, `chronicle.ts` | 4,000 tonnes plus 90,000 times the ice share, then a new and costlier one: the work grows by 0.3 times the root of the number of fields used up. Poorer ground makes a plant win less for the same power. Where people dig for water, luck multiplies the effort by 0.65 to 1.6 for the whole run | Invented |
 
@@ -155,17 +156,18 @@ The first ship is part of `foundColony`. Its stores aim at 640 days of food, 130
 | Death, `health.ts` | Risk grows by 8.6% per year of age and doubles about every eight years; care lowers it | Theoretical form (Gompertz), invented constants |
 | Radiation, `health.ts` | 24% of the site's dose reaches people, 62 mSv a year on Mars; 5% cancer deaths per sievert, spread over 28 years | The share is invented. The risk is from memory. For comparison, the [career limit is 600 mSv][limit], which nobody enforces here. |
 | Flares, `environment.ts` | An ordinary flare gives people behind walls 45 mSv at Earth's distance without air; after the first great one, shelters cut the dose to 35%. The chance of death reaches one half at 4 Sv in one flare. Currents also burn out machines with long cables | Invented, except that the lethal dose is from memory |
-| Accidents, `health.ts` | 0.11% a year, times trade, outside danger, fatigue, and skill | Invented, and about eight times [US mining at 0.014%][mining] before the multipliers |
+| Accidents, `health.ts` | 0.11% a year, times trade, outside danger, storms, fatigue, and skill. As knowledge grows, accidents and leaks kill fewer people, down to 0.4 times as many | Invented, and about eight times [US mining at 0.014%][mining] before the multipliers |
 | Outbreaks, `health.ts` | 0.045 a year at 30 people, more in crowds and after a ship; 20 to 70 days | Invented |
 | Hunger, thirst, bad air, `life-support.ts` | Each person has a fixed frailty for hunger. Thirst and bad air kill by chance, in proportion to what is missing | Invented |
 | Cold and heat, `life-support.ts` | Below 80% of life-support power, people share a few warm rooms and slowly weaken. Below 45%, they start to die. A mild climate softens both | Invented |
 | Birth, `population.ts` | Partnered women from 20 to 43; more with ambition, morale, and room; less with hunger. Weak gravity, strong gravity, and radiation make pregnancies fail: 78% end well on Mars, 88% on the starless planet | Invented. Nobody knows the effect of weak gravity. The radiation is the 24% that reaches people behind their walls |
+| Homes, `population.ts` | Five beds a house, eight at worst. Partners and their children under 18 move as one household, and single people leave a crowded house first | Invented |
 | Morale, `society.ts` | Rests near 0.68, lowered by shortages, grief, rationing, darkness, and isolation; raised by family | Invented |
 | Strikes, `society.ts` | From 30 people when morale is at most 0.36; half the work stops for 20 to 60 days. Then the next council gets 900 days | Invented |
-| Leaving, `society.ts` | If a ship is due, a vote can pass when morale is below 0.26, the population has halved, or spares have been short for 400 days | Invented |
+| Leaving, `society.ts` | If a ship is due, a vote can pass when morale is below 0.26, the population has halved, or spares have been short for 400 days. If the ship brings those spares, people vote again and may stay | Invented |
 | Knowledge, `society.ts` | One number from 0 to 1. Experts and schools raise it toward what they can hold between them: 0.35 + 0.65 × (1 − exp(−experts / 24)). Above that, it fades by up to 4.5% a year of the difference | Theoretical. That small, cut-off groups lose crafts is an [idea from anthropology][tasmania] that others [dispute][vaesen]; the numbers are invented. Knowledge improves harvests, power, work, and repairs |
 | Caution, `society.ts` | Disasters raise it; quiet years pull it back toward the council's wish over about 11 years | Invented |
-| Elections, `council.ts` | First in year 5, then every 7 years, after a leader's death, and after a strike; at least 12 people. The winner changes caution and ambition | Invented |
+| Elections, `council.ts` | First in year 5, then every 7 years, after a leader's death, and after a strike; at least 12 people. While food, air, water, or warmth is short, a deputy leads and the vote waits up to three years. The winner changes caution and ambition | Invented |
 
 `burden.ts` names the heaviest burden behind a shortage of parts or electronics, such as weak generators, strong gravity, or fast growth. It only explains; it changes no state.
 
@@ -194,7 +196,7 @@ We checked each item against the code.
 2. **Change it.** Name the source in a comment, or say that the number is invented. Use the functions in `src/core/math.ts`; a lint rule bans the engine's own. Change stocks with `move`, and give every event a cause.
 3. **Test it.** Run `npm test`. Add the case that showed the problem to `rules.test.ts`.
 4. **Compare many runs** before and after, with the same seeds.
-5. **Update this document.** Raise `RULES_VERSION` in `engine.ts`, now 5, if old experiments no longer replay.
+5. **Update this document.** Raise `RULES_VERSION` in `engine.ts`, now 6, if old experiments no longer replay.
 
 | Test in `test/core` | What it guards |
 |---|---|

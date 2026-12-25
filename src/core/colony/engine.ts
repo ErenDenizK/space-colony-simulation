@@ -45,7 +45,7 @@ import {
 } from './types.ts';
 
 /** The rules of this version. Raise it when old experiments no longer replay. */
-export const RULES_VERSION = 5;
+export const RULES_VERSION = 6;
 
 /** Every system, in the order in which it runs. A new system is one more line. */
 export const SYSTEMS: readonly ColonySystem[] = [
@@ -88,6 +88,7 @@ function blankState(experiment: Experiment): ColonyState {
     environment: {
       storm: null,
       dustFactor: 1,
+      dusty: null,
       temperatureDrift: 0,
       seasonKelvin: 0,
       lightFactor: 1,

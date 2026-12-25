@@ -5,6 +5,7 @@ import { ageYears, fate, living, recentEvents, record } from '../colony.ts';
 import {
   DAYS_PER_YEAR,
   type ColonyContext,
+  type ColonyState,
   type ColonySystem,
   type EventCause,
   type Person,
@@ -30,7 +31,10 @@ function convictions(
   return { caution: random.normal(0, 0.24), ambition: random.normal(0, 0.24) };
 }
 
-function promise(caution: number, ambition: number): string {
+function promise(caution: number, ambition: number, short: boolean): string {
+  // Nobody speaks of hoarding in front of empty stores.
+  if (short && caution < -0.12) return 'and wants to risk what is left on new buildings';
+  if (short && ambition > 0.17) return 'and promises to build the colony out of its trouble';
   if (caution > 0.17 && ambition > 0.17) return 'and promises fuller stores and more homes';
   if (caution > 0.17) return 'and promises full stores before anything new';
   if (ambition > 0.17 && caution < -0.12) return 'and promises to stop hoarding and build';
@@ -74,6 +78,7 @@ export function holdElection(
   const text = `${winner.name} is elected to lead the council ${promise(
     caution - council.caution,
     ambition - council.ambition,
+    emergency(state).length > 0,
   )}.`;
   council.leader = winner.id;
   council.caution = caution;
@@ -87,6 +92,34 @@ export function holdElection(
   });
 }
 
+/** Shortages in which nobody has time for a vote. */
+function emergency(state: ColonyState): EventCause[] {
+  const { food, oxygen, water, warmth } = state.shortages;
+  return [food, oxygen, water, warmth]
+    .filter((shortage) => shortage !== undefined)
+    .map((shortage) => ({ event: shortage.event }));
+}
+
+/** Whoever knows the work best takes over, and changes nothing about the course. */
+function appointDeputy(context: ColonyContext, causes: EventCause[]): void {
+  const { state } = context;
+  const field = candidates(context, living(state));
+  const [first] = field;
+  if (!first) return;
+  const deputy = field.reduce((best, person) => (person.skill > best.skill ? person : best), first);
+  state.society.council.leader = deputy.id;
+  record(state, {
+    kind: 'election',
+    weight: 0,
+    text: `${deputy.name} takes over the council without a vote.`,
+    causes,
+    people: [deputy.id],
+  });
+}
+
+/** How long a vote can wait for better days. */
+const LONGEST_DELAY_YEARS = 3;
+
 export const councilSystem: ColonySystem = {
   id: 'council',
   purpose: 'Holds elections, so that caution and ambition change hands.',
@@ -99,6 +132,11 @@ export const councilSystem: ColonySystem = {
     const leader = council.leader === null ? null : state.people[council.leader];
     if (leader?.end) {
       council.leader = null;
+      const trouble = emergency(state);
+      if (trouble.length > 0) {
+        appointDeputy(context, [{ event: leader.end.event }, ...trouble]);
+        return;
+      }
       holdElection(
         context,
         [{ event: leader.end.event }, { fact: 'The council needs someone to lead it.' }],
@@ -107,6 +145,8 @@ export const councilSystem: ColonySystem = {
       return;
     }
     if (state.clock.day < council.nextVoteDay) return;
+    const late = state.clock.day - council.nextVoteDay;
+    if (emergency(state).length > 0 && late < LONGEST_DELAY_YEARS * DAYS_PER_YEAR) return;
     const troubles = recentEvents(state, ['death', 'shortage', 'unrest'], 900, 1);
     holdElection(
       context,

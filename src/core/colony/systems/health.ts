@@ -13,6 +13,7 @@ import {
   structuresOf,
 } from '../colony.ts';
 import { DOSE_INDOORS, HOUSE_CAPACITY } from '../content.ts';
+import { safetyFromKnowledge } from '../trouble.ts';
 import {
   DAYS_PER_YEAR,
   STEP_DAYS,
@@ -59,6 +60,8 @@ export const healthSystem: ColonySystem = {
       (facts.site.kind === 'floating' ? 0.8 : 0) +
       0.45 * clamp(Math.abs(facts.site.temperatureKelvin - 285) / 100 - 0.2, 0, 2) +
       clamp((facts.gravity - 9.8) / 10, 0, 1.2);
+    const force = state.environment.storm?.force ?? 0;
+    const learned = safetyFromKnowledge(state);
     const fatigue = 1 + 1.5 * (1 - state.labor.coverage.engineer);
     const fed = 1 - (state.shortages.food?.depth ?? 0);
     const outbreak = runOutbreak(context, people, care);
@@ -119,7 +122,14 @@ export const healthSystem: ColonySystem = {
       }
       if (age >= WORKING_AGE && age < 70 && person.occupation) {
         const risky = ['builder', 'miner', 'engineer'].includes(person.occupation) ? 1.5 : 0.4;
-        const rate = 0.0011 * risky * outsideDanger * fatigue * (1.5 - 0.5 * person.skill);
+        const rate =
+          0.0011 *
+          risky *
+          outsideDanger *
+          fatigue *
+          (1.5 - 0.5 * person.skill) *
+          learned *
+          (1 + 3 * force);
         if (mishap < chanceWithin(rate, STEP_DAYS)) accidents.push(person);
       }
     }
@@ -135,6 +145,8 @@ export const healthSystem: ColonySystem = {
                 : 'Heavy work far from help is dangerous.',
         },
       ];
+      const { storm } = state.environment;
+      if (storm && force > 0.2) causes.unshift({ event: storm.event });
       if (fatigue > 1.3) causes.unshift({ fact: 'Too few engineers do too much work.' });
       recordDeaths(context, [person], 'accident', causes, 'in an accident at work');
     }

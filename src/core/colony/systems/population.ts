@@ -31,6 +31,7 @@ import {
   type ColonySystem,
   type Occupation,
   type Person,
+  type Structure,
 } from '../types.ts';
 import { WORKING_AGE } from './labor.ts';
 
@@ -122,16 +123,68 @@ export function assignHomes(context: ColonyContext): void {
       .find((house) => house !== null && (load.get(house) ?? 99) < HOUSE_CROWDED - 1);
     settle(person, family ?? roomiest(HOUSE_CAPACITY) ?? roomiest(HOUSE_CROWDED));
   }
-  // Crowded people move out as soon as a better place is free, one household at a time.
-  if (state.clock.step % 3 === 0) {
-    for (const person of people) {
-      const home = currentHome(person);
-      if (home === null || (load.get(home) ?? 0) <= HOUSE_CAPACITY) continue;
-      if (ageYears(state, person) < 18) continue;
-      const next = roomiest(HOUSE_CAPACITY - 1);
-      if (next === null) break;
-      load.set(home, (load.get(home) ?? 1) - 1);
-      settle(person, next);
+  if (state.clock.step % 3 === 0) moveHouseholds(context, people, houses, load);
+}
+
+/** Someone, their partner, and the children who still need them. */
+function householdOf(context: ColonyContext, person: Person): Person[] {
+  const { state } = context;
+  const partner = person.partner === null ? undefined : state.people[person.partner];
+  const adults = partner && partner.end === null ? [person, partner] : [person];
+  const children = new Set(adults.flatMap((adult) => adult.children));
+  const young = [...children]
+    .map((id) => state.people[id]!)
+    .filter((child) => child.end === null && ageYears(state, child) < GROWN_UP);
+  return [...adults, ...young];
+}
+
+/** Below this age, children live with their parents. */
+const GROWN_UP = 18;
+
+/**
+ * Brings families under one roof and spreads people out where houses are crowded.
+ *
+ * A household moves as one. Single people leave a crowded house first.
+ */
+function moveHouseholds(
+  context: ColonyContext,
+  people: readonly Person[],
+  houses: readonly Structure[],
+  load: Map<number, number>,
+): void {
+  const { state } = context;
+  const seen = new Set<number>();
+  const households: Person[][] = [];
+  for (const person of people) {
+    if (seen.has(person.id) || ageYears(state, person) < GROWN_UP) continue;
+    const household = householdOf(context, person).filter((member) => !seen.has(member.id));
+    for (const member of household) seen.add(member.id);
+    households.push(household);
+  }
+  const alone = households.filter((household) => household.length === 1).reverse();
+  const families = households.filter((household) => household.length > 1);
+  for (const household of [...alone, ...families]) {
+    const homes = household.map(currentHome);
+    const here = (house: number): number => homes.filter((home) => home === house).length;
+    const together = homes.every((home) => home !== null && home === homes[0]);
+    const crowded = homes.some((home) => home !== null && (load.get(home) ?? 0) > HOUSE_CAPACITY);
+    if (together && !crowded) continue;
+    const others = (house: number): number => (load.get(house) ?? 0) - here(house);
+    const fits = (house: number, limit: number): boolean =>
+      others(house) + household.length <= limit || others(house) === 0;
+    const own = [...new Set(homes)].filter((home) => home !== null && load.has(home)) as number[];
+    // Two people who found each other squeeze in for a while. A crowded house gets no fuller.
+    const next =
+      own.find((house) => fits(house, HOUSE_CAPACITY)) ??
+      houses.find((house) => fits(house.id, HOUSE_CAPACITY))?.id ??
+      (together ? undefined : own.find((house) => fits(house, HOUSE_CAPACITY + 1)));
+    if (next === undefined) continue;
+    for (const [index, person] of household.entries()) {
+      const home = homes[index];
+      if (home === next) continue;
+      if (typeof home === 'number') load.set(home, (load.get(home) ?? 1) - 1);
+      load.set(next, (load.get(next) ?? 0) + 1);
+      person.homes.push({ day: state.clock.day, house: next });
     }
   }
 }

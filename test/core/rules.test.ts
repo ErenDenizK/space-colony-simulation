@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { heaviestBurden } from '../../src/core/colony/burden.ts';
 import {
   addStructure,
+  currentHome,
   endLife,
   living,
   record,
@@ -11,15 +12,18 @@ import {
   structuresOf,
 } from '../../src/core/colony/colony.ts';
 import { foundColony, runColony, stepColony } from '../../src/core/colony/engine.ts';
-import { traceCauses } from '../../src/core/colony/report.ts';
+import { traceCauses, writeReport } from '../../src/core/colony/report.ts';
 import { farmSystem } from '../../src/core/colony/systems/farm.ts';
 import { laborSystem } from '../../src/core/colony/systems/labor.ts';
 import { dailyNeeds } from '../../src/core/colony/systems/life-support.ts';
 import { buoyancy } from '../../src/core/colony/systems/lift.ts';
 import { maintenanceSystem } from '../../src/core/colony/systems/maintenance.ts';
+import { assessNeeds } from '../../src/core/colony/systems/planner.ts';
+import { assignHomes } from '../../src/core/colony/systems/population.ts';
 import { retreatSystem } from '../../src/core/colony/systems/retreat.ts';
 import { societySystem } from '../../src/core/colony/systems/society.ts';
 import { createExperiment } from '../../src/core/experiment.ts';
+import { generatePlanet } from '../../src/core/planet/generate.ts';
 import { findPreset } from '../../src/core/planet/presets.ts';
 
 function landed(id: string, seed = 1, changes = {}) {
@@ -77,6 +81,75 @@ describe('repairs without spares', () => {
   });
 });
 
+describe('a repaired reactor', () => {
+  it('has no more fuel than before', () => {
+    const context = landed('starless');
+    const { state } = context;
+    const reactor = addStructure(context, 'reactor');
+    reactor.condition = 0.2;
+    reactor.status = 'broken';
+    reactor.repair = 0.99;
+    maintenanceSystem.step(context);
+    expect(reactor.status).toBe('working');
+    expect(reactor.condition).toBeLessThanOrEqual(0.2);
+    expect(state.log.at(-1)?.text).toMatch(/^Reactor \d+ works again\.$/);
+  });
+});
+
+describe('a council without ships', () => {
+  it('builds an electronics works long before its last chip is gone', () => {
+    // Crews below 45 once watched their electronics run out for decades.
+    for (const seed of [1, 2, 3]) {
+      const { state } = runColony(
+        createExperiment(findPreset('trappist-1e'), seed, { crew: 32 }, 30),
+      );
+      expect(state.structures.some((item) => item.kind === 'electronics-works')).toBe(true);
+    }
+  });
+
+  it('wants a generator most when its works stand still for want of power', () => {
+    // 94 people once saved for a turbine that only idle workshops could have paid for.
+    const context = landed('trappist-1e', 2, { crew: 94 });
+    const urgency = (): number =>
+      assessNeeds(context).find((need) => need.kind === 'wind-turbine')?.urgency ?? 0;
+    context.state.power.industry = 1;
+    const calm = urgency();
+    context.state.power.industry = 0.2;
+    expect(calm).toBeGreaterThan(0);
+    expect(urgency()).toBeGreaterThan(calm * 1.5);
+  });
+});
+
+describe('a family', () => {
+  it('lives under one roof as soon as there is room', () => {
+    const { state } = runColony(createExperiment(findPreset('mars'), 3, {}, 40));
+    const people = living(state);
+    const couples = people.filter((person) => (person.partner ?? -1) > person.id);
+    const apart = couples.filter(
+      (person) => currentHome(person) !== currentHome(state.people[person.partner!]!),
+    );
+    expect(couples.length).toBeGreaterThan(20);
+    expect(apart.length).toBeLessThan(couples.length * 0.1);
+  });
+
+  it('moves as one when its house is crowded', () => {
+    const context = landed('mars', 1, { crew: 20 });
+    const { state } = context;
+    const [first, second] = living(state);
+    first!.partner = second!.id;
+    second!.partner = first!.id;
+    const [house] = structuresOf(state, 'house');
+    for (const person of living(state).slice(0, 7)) {
+      person.homes.push({ day: 0, house: house!.id });
+    }
+    for (let i = 0; i < 6; i += 1) addStructure(context, 'house');
+    assignHomes(context);
+    expect(currentHome(first!)).toBe(currentHome(second!));
+    const load = living(state).filter((person) => currentHome(person) === house!.id).length;
+    expect(load).toBeLessThanOrEqual(5);
+  });
+});
+
 describe('a floating colony', () => {
   it('lands with enough balloons to lose one', () => {
     for (let seed = 1; seed <= 6; seed += 1) {
@@ -122,6 +195,27 @@ describe('the root of a story', () => {
       causes: [{ fact: 'A recession at home.' }, { event: death }],
     });
     expect(traceCauses(state, cut).at(-1)?.text).toBe('A recession at home.');
+  });
+});
+
+describe('the report of an ending', () => {
+  it('never starts with a small thing that befell the last few', () => {
+    // It once blamed a cracked wall for the end of a colony that had starved years before.
+    for (const [number, seed] of [
+      [956, 1],
+      [939, 1],
+      [895, 1],
+    ] as const) {
+      const { state } = context(number, seed);
+      const report = writeReport(context(number, seed));
+      const root = report.chain.findLast((step) => step.event !== null)!;
+      const before = state.history.filter((sample) => sample.day <= root.day);
+      const peak = Math.max(...before.map((sample) => sample.population));
+      expect(before.at(-1)!.population).toBeGreaterThan(peak * 0.5);
+    }
+    function context(number: number, seed: number) {
+      return runColony(createExperiment(generatePlanet(number), seed));
+    }
   });
 });
 

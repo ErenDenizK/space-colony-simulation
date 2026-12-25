@@ -184,6 +184,31 @@ function travelParties(context: ColonyContext, people: readonly Person[]): Perso
   return parties.sort((a, b) => children(b) - children(a) || a[0]!.id - b[0]!.id);
 }
 
+/** A colony that wanted to leave for want of spares looks at what the ship has brought. */
+function thinkAgain(context: ColonyContext, ship: number): void {
+  const { state } = context;
+  const { leaving, morale } = state.society;
+  if (leaving === null || morale < 0.3) return;
+  const grounds = state.log[leaving]!.causes.flatMap((cause) =>
+    'event' in cause ? [state.log[cause.event]?.shortage] : [],
+  );
+  if (!grounds.includes('parts') && !grounds.includes('electronics')) return;
+  const { parts, electronics, ...others } = state.shortages;
+  if (Object.keys(others).length > 0) return;
+  const upkeep = yearlyUpkeep(context);
+  const cured =
+    (!parts || state.stocks.parts > upkeep.parts) &&
+    (!electronics || state.stocks.electronics > upkeep.electronics);
+  if (!cured) return;
+  state.society.leaving = null;
+  record(state, {
+    kind: 'decision',
+    weight: 2,
+    text: 'With new spares in the stores, the colony votes again, and stays.',
+    causes: [{ event: ship }, { event: leaving }],
+  });
+}
+
 function takeLeavers(context: ColonyContext, seats: number, ship: number): number {
   const { state } = context;
   const here = living(state);
@@ -282,6 +307,7 @@ function receiveShip(context: ColonyContext, ordered: boolean): void {
             },
           ],
   });
+  thinkAgain(context, event);
   takeLeavers(context, Math.max(12, capacity / 1000), event);
 }
 

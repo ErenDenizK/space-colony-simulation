@@ -122,6 +122,46 @@ export function traceCauses(state: ColonyState, start: number): CauseStep[] {
   return steps;
 }
 
+/**
+ * Leads the trail on where it stops too late.
+ *
+ * The last people of a dying colony often fall to some small thing. If most of the
+ * others were dead by then, what killed those is the better answer.
+ */
+function traceEnding(state: ColonyState, end: number): CauseStep[] {
+  let chain = traceCauses(state, end);
+  for (let round = 0; round < 3; round += 1) {
+    const at = chain.findLastIndex((step) => step.event !== null);
+    const root = chain[at];
+    if (!root) return chain;
+    const before = state.history.filter((sample) => sample.day <= root.day);
+    const peak = Math.max(0, ...before.map((sample) => sample.population));
+    const left = before.at(-1)?.population ?? 0;
+    if (left > peak * 0.5) return chain;
+    const known = new Set(chain.map((step) => step.event));
+    const worst = listCrises(state)
+      .filter(({ first, count }) => first.day < root.day && !known.has(first.id) && count >= 4)
+      .reduce<ReturnType<typeof listCrises>[number] | null>(
+        (best, crisis) => (best && best.count >= crisis.count ? best : crisis),
+        null,
+      );
+    // A slow decline has no worst day.
+    if (!worst || worst.count < (peak - left) * 0.3) return chain;
+    const [, ...behind] = traceCauses(state, worst.first.id);
+    chain = [
+      ...chain.slice(0, at + 1),
+      { day: root.day, text: `By then, only ${left} of ${peak} people were left.`, event: null },
+      {
+        day: worst.first.day,
+        text: `${worst.count} people die ${HOW_THEY_DIE[worst.cause]}.`,
+        event: worst.first.id,
+      },
+      ...behind,
+    ];
+  }
+  return chain;
+}
+
 function findTrend(state: ColonyState): Trend {
   const last = state.history.at(-1);
   if (!last) return 'steady';
@@ -282,9 +322,16 @@ function describeWeakness(state: ColonyState, chain: readonly CauseStep[]): stri
   return words.join(' ');
 }
 
-/** Finds up to three times in which many people died of the same thing. */
-function findCrises(state: ColonyState): Crisis[] {
-  const found: { first: ColonyEvent; last: number; cause: DeathCause; count: number }[] = [];
+interface Blow {
+  first: ColonyEvent;
+  last: number;
+  cause: DeathCause;
+  count: number;
+}
+
+/** Every time in which people died of the same thing, with less than a year between them. */
+function listCrises(state: ColonyState): Blow[] {
+  const found: Blow[] = [];
   for (const event of state.log) {
     if (event.kind !== 'death') continue;
     const cause = state.people[event.people[0] ?? -1]?.end?.cause;
@@ -297,11 +344,16 @@ function findCrises(state: ColonyState): Crisis[] {
       known.last = event.day;
     } else found.push({ first: event, last: event.day, cause, count: event.people.length });
   }
+  return found;
+}
+
+/** Finds up to three times in which many people died of the same thing. */
+function findCrises(state: ColonyState): Crisis[] {
   const populationAt = (day: number): number =>
     state.history.findLast((sample) => sample.day <= day)?.population ??
     state.history[0]?.population ??
     1;
-  return found
+  return listCrises(state)
     .map((crisis) => ({ ...crisis, share: crisis.count / populationAt(crisis.first.day) }))
     .filter(({ share, count }) => count >= 4 && share > 0.06)
     .sort((a, b) => b.share - a.share)
@@ -359,8 +411,8 @@ export function writeReport(context: ColonyContext): Report {
     structures[structure.kind] = (structures[structure.kind] ?? 0) + 1;
   }
   const end = state.outcome?.event ?? state.log.length - 1;
-  const chain = traceCauses(state, end);
   const ended = state.outcome !== null && state.outcome.kind !== 'alive';
+  const chain = ended ? traceEnding(state, end) : traceCauses(state, end);
   const count = (test: (person: Person) => boolean): number => people.filter(test).length;
   return {
     outcome: state.outcome?.kind ?? 'alive',

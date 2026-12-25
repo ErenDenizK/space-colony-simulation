@@ -7,6 +7,7 @@
  */
 
 import { clamp, lerp } from '../../math.ts';
+import { mainLoss } from '../burden.ts';
 import {
   ageYears,
   electronicsFor,
@@ -26,7 +27,14 @@ import {
   STRUCTURE_TYPES,
   WATER_PLANT_OUTPUT,
 } from '../content.ts';
-import type { ColonyContext, ColonySystem, EventCause, StructureKind } from '../types.ts';
+import {
+  DAYS_PER_YEAR,
+  type ColonyContext,
+  type ColonyState,
+  type ColonySystem,
+  type EventCause,
+  type StructureKind,
+} from '../types.ts';
 import { yearlyUpkeep } from './industry.ts';
 import { dailyNeeds } from './life-support.ts';
 import { envelopesNeeded } from './lift.ts';
@@ -198,7 +206,8 @@ export function assessNeeds(context: ColonyContext): Need[] {
           1,
           crewed('workshop', 0.12),
         ),
-    2.6,
+    // With empty shelves, whatever makes parts comes before most of what uses them.
+    2.6 + 3.4 * clamp(1 - state.stocks.parts / Math.max(1, upkeep.parts), 0, 1),
     `Upkeep uses ${Math.round(upkeep.parts)} kg of parts a year.`,
     shortageCause(state, 'parts'),
   );
@@ -211,7 +220,10 @@ export function assessNeeds(context: ColonyContext): Need[] {
   );
   // With ships, a chip works can wait until the colony is large. Without them it cannot.
   const alone = state.supply.nextShipDay === null;
-  if (staffed && (alone ? people >= 45 : people >= 85 && state.society.technology > 0.42)) {
+  if (
+    staffed &&
+    (alone ? people >= CHIP_MAKERS : people >= 85 && state.society.technology > 0.42)
+  ) {
     add(
       'electronics-works',
       clamp(
@@ -261,10 +273,12 @@ function addPowerNeeds(context: ColonyContext, margin: number, growth: number, a
   if (best && owned < wanted) {
     const more = Math.ceil((wanted - owned) / (plannedOutput(context, best) * 0.84));
     const have = countOwned(context, best);
+    // Works that stand still for want of power make no parts for the generator that they need.
+    const idle = 1 + 1.5 * (1 - state.power.industry);
     add(
       best,
       have + more,
-      (4.8 * (have + more) * clamp(1 - owned / wanted, 0, 1)) / Math.max(more, 1),
+      (4.8 * idle * (have + more) * clamp(1 - owned / wanted, 0, 1)) / Math.max(more, 1),
       `The colony will need ${Math.round(wanted)} kW and can count on ${Math.round(owned)} kW.`,
       shortageCause(state, 'power'),
     );
@@ -340,6 +354,48 @@ function repairReserve(context: ColonyContext): { parts: number; electronics: nu
   };
 }
 
+/** The smallest colony without ships that dares to make its own chips. */
+export const CHIP_MAKERS = 30;
+
+/** Says once why a small colony without ships watches its electronics run out. */
+function noticeTooFew(context: ColonyContext, people: number): void {
+  const { state } = context;
+  if (state.supply.nextShipDay !== null || people >= CHIP_MAKERS) return;
+  if (countOwned(context, 'electronics-works') > 0) return;
+  if (state.stocks.electronics > yearlyUpkeep(context).electronics * 9) return;
+  if (state.log.some((event) => event.text === TOO_FEW)) return;
+  record(state, {
+    kind: 'milestone',
+    weight: 2,
+    text: TOO_FEW,
+    causes: [
+      ...mainLoss(state, 9 * DAYS_PER_YEAR, 0.15),
+      {
+        fact: `It would take about ${CHIP_MAKERS} people to run an electronics works, and ${people} live here.`,
+      },
+    ],
+  });
+}
+
+const TOO_FEW = 'The colony is too small to make chips. What it has must last.';
+
+/** Share of the reserve that nobody touches, whatever happens. */
+const LEAST_HELD = 0.2;
+
+/**
+ * Share of the repair reserve that stays in store.
+ *
+ * While nothing gets built for years and hands lie idle, a colony slowly wears out behind
+ * its reserve. So the council dares to spend more of it, a careful one later than a bold one.
+ */
+function heldBack(state: ColonyState): number {
+  if (state.projects.length > 0) return 1;
+  const last = state.log.findLast((event) => event.kind === 'decision')?.day ?? 0;
+  const years = (state.clock.day - last) / DAYS_PER_YEAR;
+  const wait = 0.5 + 2 * state.society.caution;
+  return clamp(1 - (years - wait) / 1.5, LEAST_HELD, 1);
+}
+
 /** Building sites that one council can still oversee. */
 const MOST_PROJECTS = 60;
 
@@ -360,6 +416,8 @@ export const plannerSystem: ColonySystem = {
       return;
     const slots = Math.min(MOST_PROJECTS, 1 + Math.floor(state.labor.spare / 45));
     const reserve = repairReserve(context);
+    noticeTooFew(context, living(state).length);
+    const patience = heldBack(state);
     for (const need of assessNeeds(context)) {
       if (state.projects.length >= slots) return;
       if (need.kind === 'reactor' && state.supply.reactorKits < 1) continue;
@@ -367,8 +425,10 @@ export const plannerSystem: ColonySystem = {
       const urgent = need.urgency > 2;
       const material = materialFor(context, need.kind);
       const electronics = electronicsFor(state, need.kind);
-      const keepParts = urgent ? reserve.parts * 0.2 : reserve.parts;
-      const keepElectronics = urgent ? reserve.electronics * 0.2 : reserve.electronics;
+      // Saving parts instead of building what makes them would be the wrong kind of care.
+      const held = urgent || need.kind === 'workshop' ? LEAST_HELD : patience;
+      const keepParts = reserve.parts * held;
+      const keepElectronics = reserve.electronics * (urgent ? LEAST_HELD : patience);
       // A large colony builds several of a kind at once, or it would never catch up with its age.
       const wanted = Math.ceil(Math.min(need.want - need.have, slots / 4));
       const count = Math.floor(

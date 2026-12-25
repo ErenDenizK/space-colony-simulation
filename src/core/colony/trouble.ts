@@ -63,6 +63,11 @@ export function ruinStructure(
   return event;
 }
 
+/** Rules written after accidents, better doors, and drills: danger relative to a new colony. */
+export function safetyFromKnowledge(state: ColonyState): number {
+  return 1.2 - 0.8 * state.society.technology;
+}
+
 /** Where the air outside is thin, a cracked wall can kill the people behind it. */
 function breachHouse(context: ColonyContext, house: Structure, event: number): void {
   const { state, facts } = context;
@@ -70,9 +75,9 @@ function breachHouse(context: ColonyContext, house: Structure, event: number): v
   if (!luck(context, 'hole', house.id).chance(0.25)) return;
   const danger = facts.site.pressureBar < 0.25 ? 0.1 : facts.site.pressureBar > 2 ? 0.05 : 0;
   if (danger === 0) return;
+  const risk = danger * safetyFromKnowledge(state);
   const caught = living(state).filter(
-    (person) =>
-      currentHome(person) === house.id && luck(context, 'breach', person.id).chance(danger),
+    (person) => currentHome(person) === house.id && luck(context, 'breach', person.id).chance(risk),
   );
   if (caught.length > 0) {
     recordDeaths(

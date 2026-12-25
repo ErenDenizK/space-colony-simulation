@@ -6,6 +6,11 @@ An entry is a few lines: what happened, why, and what it cost or saved. Name the
 
 ## 2026-12-25: Batch 1, the working foundation
 
+- **Two more people meant certain death.** On TRAPPIST-1e, 90 settlers lived in 24 of 24 runs and 94 in none. The reviewer (Opus 5.6, high) found the cliff by moving one number in small steps, and blamed the workshops. The cause was power: works get it last, so they made too few parts to pay for the turbine that would have fed them, while 280 people stood idle. Print what each year earned and spent. The loop is visible in one table.
+- **The report blamed the last straw.** In 18% of endings, the first cause that the page named came after most people were already dead. A trail of causes answers why the last ones died, not why the colony did. It now goes on from the largest loss before that.
+- **Repairing a reactor refueled it.** One field held both wear and fuel. The oldest reactor ran for 71 years on fuel for 14. If one number means two things, some rule will treat it as the wrong one.
+- **Pictures can be right one by one and wrong together.** A reviewer who saw twenty planets side by side (Opus 5.6, high) said that they were one town, recolored. The lead had judged each alone. The site and the plan of the town now follow the land.
+- **Light leaked where two shadow maps met.** Mixing their results let light through where both said shade. Add up the light and what is left open instead.
 - **One seed gave every planet the same fate.** The random keys held no planet, so ten planets lost their ships to the same election in the same year. It looked like a dominant cause and was a shared key. Two rounds went into balancing before a table by seed showed it.
 - **Writing the model down found more errors than testing it.** A helper (Opus 5.6, medium) described every rule in `docs/model.md` from the code and returned a list of what could not be right: a planet turning the wrong way, two reactors from one kit, electronics out of nothing. No test had asked.
 - **The stranger's review was the most useful hour.** A fresh agent (Opus 5.6, high) used the page as a visitor. It found that the story could not be followed on a phone, that the first look was dark, and that causes sounded wrong. The lead had seen all of it a hundred times and noticed none.

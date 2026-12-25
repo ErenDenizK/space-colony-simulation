@@ -10,7 +10,7 @@ One page: what stands, what comes next, and what could go wrong. The batch that 
 - **Descent**: one number moves the eye from space to a lit window. One terrain mesh and fixed shadow maps leave nothing to switch on the way. Recordings of all four presets, 200 frames each, show no jump and no blank frame.
 - **Town and rooms** (`src/view/household.ts`, `traffic.ts`): the last window shows the home of a certain person, with their work, their family, and the state of the stores. People and rovers use the paths outside.
 - **Page** (`src/app`): choose, imagine, or edit a planet, settle it, watch a hundred years pass, read why, go down, and share all of it as a link.
-- **Many runs** (`tools/sweep.ts`): several hundred planets so far. About two of three colonies live through a hundred years. The first causes of the others spread over more than twenty kinds. No preset has a certain outcome: of 40 colonies each, 30 live on Mars, 10 on Venus, 24 on TRAPPIST-1e, and 20 on the starless planet.
+- **Many runs** (`tools/sweep.ts`): several hundred planets so far. About two of three colonies live through a hundred years. The first causes of the others spread over more than twenty kinds. No preset has a certain outcome: of 40 colonies each, 29 live on Mars, 8 on Venus, 35 on TRAPPIST-1e, and 32 on the starless planet.
 
 ## What comes next
 
@@ -25,4 +25,4 @@ One page: what stands, what comes next, and what could go wrong. The batch that 
 - **No graphics card here.** Every picture comes from a software renderer. Whether the descent is smooth on a real machine is unknown.
 - **Sources.** Most measured values were read in search excerpts, not in the opened papers. They need a check by a person.
 - **Browsers.** Only Chromium could be compared here. CI compares Firefox and WebKit for the first time when the pull request opens.
-- **Generous assumptions.** Reactors are light for their power, electronics can be made by about 45 people, and a floating settlement on a locked planet stays where it is. [The model](model.md) lists them.
+- **Generous assumptions.** Reactors are light for their power, electronics can be made by about 30 people, and a floating settlement on a locked planet stays where it is. [The model](model.md) lists them.

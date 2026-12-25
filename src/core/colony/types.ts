@@ -226,12 +226,16 @@ export interface Storm {
   event: number;
   endDay: number;
   opticalDepth: number;
+  /** How hard its gusts push on what stands outside. 1 is an ordinary hurricane on Earth. */
+  force: number;
 }
 
 export interface EnvironmentState {
   storm: Storm | null;
   /** Slow change of the dust load over decades. 1 is normal. */
   dustFactor: number;
+  /** The event that began this dusty spell, or null while the air is as clear as usual. */
+  dusty: number | null;
   /** Slow drift of the temperature, in kelvin. */
   temperatureDrift: number;
   /** Warmer or colder than the mean of the year, in kelvin. */

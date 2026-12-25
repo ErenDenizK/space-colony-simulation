@@ -15,6 +15,7 @@ import {
   structuresOf,
   typeOf,
 } from '../colony.ts';
+import { mainLoss } from '../burden.ts';
 import { HOUSE_CAPACITY } from '../content.ts';
 import { breakStructure, ruinStructure } from '../trouble.ts';
 import {
@@ -27,6 +28,9 @@ import {
   type Structure,
   type StructureKind,
 } from '../types.ts';
+
+/** How much more often a turbine fails in gusts as strong as a hurricane (invented). */
+const STORM_ON_TURBINES = 12;
 
 /** How much faster things wear out here than on a mild world. */
 export function wearFactor(context: ColonyContext): { factor: number; reason: string } {
@@ -131,13 +135,24 @@ export const maintenanceSystem: ColonySystem = {
         continue;
       }
       const worn = 1 - structure.condition;
-      const rate = type.failuresPerYear * factor * (0.5 + 4.5 * worn * worn) * (1.8 - 0.8 * care);
+      const { storm } = state.environment;
+      const gusts = structure.kind === 'wind-turbine' ? (storm?.force ?? 0) : 0;
+      const rate =
+        type.failuresPerYear *
+        factor *
+        (0.5 + 4.5 * worn * worn) *
+        (1.8 - 0.8 * care) *
+        (1 + STORM_ON_TURBINES * gusts);
       if (luck(context, 'failure', structure.id).chance(chanceWithin(rate, STEP_DAYS))) {
         const causes: EventCause[] = [];
+        if (storm && gusts > 0.2) causes.push({ event: storm.event });
         if (care < 0.6) {
           causes.push(...shortageCause(state, 'parts'), ...shortageCause(state, 'electronics'));
-          if (hands < 0.6)
-            causes.push({ fact: 'Too few engineers are left to look after the machines.' });
+          if (hands < 0.6) {
+            causes.push(...mainLoss(state, 9 * DAYS_PER_YEAR, 0.15), {
+              fact: 'Too few engineers are left to look after the machines.',
+            });
+          }
         }
         if (worn > 0.45) {
           const years = Math.round((state.clock.day - structure.builtDay) / DAYS_PER_YEAR);
@@ -216,7 +231,10 @@ function repair(
       const event = structure.brokenBy;
       setStatus(state, structure, 'working');
       structure.repair = 0;
-      structure.condition = Math.max(structure.condition, improvised ? 0.3 : 0.5);
+      // A new pump brings no new fuel.
+      if (structure.kind !== 'reactor') {
+        structure.condition = Math.max(structure.condition, improvised ? 0.3 : 0.5);
+      }
       const first = improvised && !state.log.some((entry) => entry.text.endsWith(BY_HAND));
       record(state, {
         kind: 'repaired',

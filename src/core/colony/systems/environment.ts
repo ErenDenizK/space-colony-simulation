@@ -2,7 +2,7 @@
 
 import { chanceWithin } from '../../random.ts';
 import { clamp, exp, log, smoothstep } from '../../math.ts';
-import { lightOnPanels } from '../../planet/physics.ts';
+import { lightOnPanels, type PlanetFacts } from '../../planet/physics.ts';
 import { seasonOn } from '../../planet/seasons.ts';
 import {
   countOf,
@@ -45,13 +45,24 @@ function driftClimate(context: ColonyContext): void {
     0.012 * facts.site.temperatureKelvin * Math.sqrt(2 * heatPull) * random.normal();
 
   const dusty = context.experiment.planet.parameters.hazeOpticalDepth > 0.3 && facts.star !== null;
-  if (dusty && before < 1.7 && after >= 1.7) {
-    record(state, {
+  if (dusty && after >= 1.7 && state.environment.dusty === null) {
+    const first = !state.log.some((event) => event.kind === 'climate');
+    state.environment.dusty = record(state, {
       kind: 'climate',
-      weight: 1,
-      text: 'The air has grown dusty. Every clear day brings less light than it used to.',
+      weight: first ? 1 : 0,
+      text: first
+        ? 'The air has grown dusty. Every clear day brings less light than it used to.'
+        : 'Dusty years begin again.',
       causes: [{ fact: 'Dust on this world comes and goes over a decade or so.' }],
     });
+  } else if (after < 1.25 && state.environment.dusty !== null) {
+    record(state, {
+      kind: 'climate',
+      weight: 0,
+      text: 'The dust settles, and the days are bright again.',
+      causes: [{ event: state.environment.dusty }],
+    });
+    state.environment.dusty = null;
   }
 }
 
@@ -87,6 +98,17 @@ function turnSeasons(context: ColonyContext): number {
   return light;
 }
 
+/**
+ * How hard gusts in an ordinary storm push, relative to a hurricane on Earth.
+ *
+ * Pressure of moving air is half its density times its speed squared. Gusts blow
+ * at 2.5 times the mean wind (invented); 1,000 Pa is Earth's air at 40 m/s.
+ */
+function gustForce(facts: PlanetFacts): number {
+  const speed = 2.5 * facts.site.windMetersPerSecond;
+  return clamp((0.5 * facts.site.airDensity * speed * speed) / 1_000, 0, 2);
+}
+
 function runStorms(context: ColonyContext): void {
   const { state, facts } = context;
   const { environment } = state;
@@ -113,10 +135,13 @@ function runStorms(context: ColonyContext): void {
   const floating = facts.site.kind === 'floating';
   const days = floating ? random.logBetween(10, 40) : random.logBetween(10, 160);
   const depth = facts.stormOpticalDepth * strength;
-  const heavy = strength > 1.4 || days > 110;
+  const force = floating ? 0 : strength * gustForce(facts);
+  // Without light to lose and without wind to fear, a storm is only weather.
+  const matters = floating || facts.star !== null || force > 0.1;
+  const heavy = matters && (strength > 1.4 || days > 110);
   const event = record(state, {
     kind: ordered ? 'intervention' : 'storm',
-    weight: heavy ? 2 : days > 30 ? 1 : 0,
+    weight: heavy ? 2 : matters && days > 30 ? 1 : 0,
     text: floating
       ? 'The platform is carried into a belt of violent updrafts.'
       : heavy
@@ -125,7 +150,9 @@ function runStorms(context: ColonyContext): void {
             ? 'A great dust storm rises and hides the sky.'
             : 'A great storm rises and hides the sky.'
           : 'A great storm rises. Nobody can see the next house.'
-        : 'A storm rises.',
+        : force > 0.5
+          ? 'A storm rises, and nobody goes outside without a rope.'
+          : 'A storm rises.',
     causes: [
       {
         fact: ordered
@@ -134,7 +161,7 @@ function runStorms(context: ColonyContext): void {
       },
     ],
   });
-  environment.storm = { event, endDay: state.clock.day + days, opticalDepth: depth };
+  environment.storm = { event, endDay: state.clock.day + days, opticalDepth: depth, force };
 
   if (floating) {
     for (const envelope of state.structures) {

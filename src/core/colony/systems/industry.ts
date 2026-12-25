@@ -137,9 +137,14 @@ export const industrySystem: ColonySystem = {
       causes: () => {
         const causes = [...shipTrouble(state), ...outageCauses(state, ['electronics-works'])];
         if (structuresOf(state, 'electronics-works').length === 0) {
+          const once = state.structures.some((item) => item.kind === 'electronics-works');
           return [
             ...causes,
-            { fact: 'Nobody here can make a chip. Every one of them came from home.' },
+            {
+              fact: once
+                ? 'The last electronics works is gone, and nobody else can make a chip.'
+                : 'Nobody here can make a chip. Every one of them came from home.',
+            },
           ];
         }
         return [...causes, ...heaviestBurden(context, wearFactor(context), output)];
