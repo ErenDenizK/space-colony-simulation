@@ -47,8 +47,13 @@ varying vec2 vUv;
 ${VIEW_GLSL}
 uniform vec2 resolution;
 uniform float focalPixels;
+// Depth is known at the middle of a full-size pixel. Read elsewhere, a slanted wall gets stripes.
+vec2 onPixel(vec2 uv) {
+  vec2 size = vec2(textureSize(depthMap, 0));
+  return (floor(uv * size) + 0.5) / size;
+}
 vec3 normalAt(vec2 uv, vec3 p) {
-  vec2 t = 1.0 / resolution;
+  vec2 t = 2.0 / vec2(textureSize(depthMap, 0));
   vec3 r = viewPosition(uv + vec2(t.x, 0.0)) - p; vec3 l = p - viewPosition(uv - vec2(t.x, 0.0));
   vec3 u = viewPosition(uv + vec2(0.0, t.y)) - p; vec3 d = p - viewPosition(uv - vec2(0.0, t.y));
   vec3 dx = abs(r.z) < abs(l.z) ? r : l;
@@ -58,24 +63,25 @@ vec3 normalAt(vec2 uv, vec3 p) {
 float gather(vec3 p, vec3 n, float radius, float turn) {
   float pixels = clamp(radius * focalPixels / -p.z, 2.0, 110.0);
   float sum = 0.0;
-  for (int i = 0; i < 12; i++) {
-    float f = (float(i) + 0.5) / 12.0;
+  for (int i = 0; i < 16; i++) {
+    float f = (float(i) + 0.5) / 16.0;
     float a = float(i) * 2.399963 + turn;
     vec2 uv = vUv + vec2(cos(a), sin(a)) * f * pixels / resolution;
     // Nothing is known beyond the edge of the picture, so those samples stay bright.
     if (any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0)))) continue;
-    vec3 q = viewPosition(uv) - p;
+    vec3 q = viewPosition(onPixel(uv)) - p;
     float d2 = dot(q, q);
     float facing = max(dot(q, n) - 0.004 * -p.z - 0.04 * sqrt(d2), 0.0) / sqrt(d2 + 0.0001);
     sum += facing * max(0.0, 1.0 - d2 / (radius * radius));
   }
-  return sum / 12.0;
+  return sum / 16.0;
 }
 void main() {
-  float depth = texture2D(depthMap, vUv).r;
-  vec3 p = viewPosition(vUv);
+  vec2 here = onPixel(vUv);
+  float depth = texture2D(depthMap, here).r;
+  vec3 p = viewPosition(here);
   if (depth >= 1.0 || -p.z > 300.0) { gl_FragColor = vec4(1.0); return; }
-  vec3 n = normalAt(vUv, p);
+  vec3 n = normalAt(here, p);
   float turn = 6.2832 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
   float fine = gather(p, n, 0.22, turn);
   float broad = gather(p, n, 1.7, turn + 1.0);
@@ -110,7 +116,7 @@ float sunlit(vec3 p) {
 vec3 lampAt(vec3 p, vec3 position, vec3 direction, vec3 color, float cosine, float lit) {
   vec3 away = p - position;
   float d2 = dot(away, away);
-  float cone = smoothstep(cosine, cosine + 0.12, dot(away / sqrt(d2 + 1e-4), direction));
+  float cone = smoothstep(cosine, mix(cosine, 1.0, 0.6), dot(away / sqrt(d2 + 1e-4), direction));
   return color * cone * lit / (d2 + 0.35);
 }
 #define LAMP_STEP(I) { \
@@ -167,7 +173,7 @@ void main() {
   vec4 sum = vec4(0.0); float weight = 0.0;
   for (int y = -2; y <= 2; y++) for (int x = -2; x <= 2; x++) {
     vec2 uv = vUv + vec2(float(x), float(y)) * texel;
-    float w = exp(-abs(viewPosition(uv).z - center) * 9.0 / max(-center * 0.12, 0.35)) * exp(-float(x * x + y * y) * 0.16);
+    float w = exp(-abs(viewPosition(uv).z - center) * 9.0 / max(-center * 0.12, 0.35)) * exp(-float(x * x + y * y) * 0.06);
     sum += texture2D(source, uv) * w; weight += w;
   }
   gl_FragColor = sum / max(weight, 0.0001);

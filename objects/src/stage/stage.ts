@@ -134,7 +134,7 @@ export class Stage {
   }
 
   private createLampLight(): SpotLight {
-    const light = new SpotLight(0xffffff, 0, LAMP_FAR_METERS, 1, 0.35, 2);
+    const light = new SpotLight(0xffffff, 0, LAMP_FAR_METERS, 1, 0.85, 2);
     light.castShadow = true;
     light.visible = false;
     light.shadow.mapSize.set(1024, 1024);

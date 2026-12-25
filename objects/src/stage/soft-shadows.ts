@@ -49,14 +49,24 @@ export function installSoftShadows(): void {
       if (shadowCoord.x < 0.0 || shadowCoord.x > 1.0 || shadowCoord.y < 0.0 || shadowCoord.y > 1.0 || shadowCoord.z > 1.0) return 1.0;
 
       float receiver = shadowCoord.z;
+      // A slanted surface changes depth across the soft edge. Following its plane keeps it from
+      // shading itself in stripes. At outlines the slope is unusable, so the correction is limited to a few centimeters.
+      vec3 alongX = dFdx(shadowCoord.xyz);
+      vec3 alongY = dFdy(shadowCoord.xyz);
+      float area = alongX.x * alongY.y - alongX.y * alongY.x;
+      vec2 slope = abs(area) < 1e-14 ? vec2(0.0) : vec2(
+        alongY.y * alongX.z - alongX.y * alongY.z,
+        alongX.x * alongY.z - alongY.x * alongX.z) / area;
+      vec2 follow = isLamp ? vec2(-0.002, 0.002) : vec2(-0.00012, 0.0003);
       float texel = 1.0 / shadowMapSize.x;
       float receiverMeters = isLamp ? lampDepthMeters(receiver) : receiver;
       float search = isLamp ? min(shadowRadius * 0.5, 0.05) : min(shadowRadius * 0.06, 0.02);
       float blockers = 0.0;
       float depthSum = 0.0;
       for (int i = 0; i < 12; i++) {
-        float depth = texture2D(shadowMap, shadowCoord.xy + spiral(i, 12.0) * max(search, texel * 1.5)).r;
-        if (depth < receiver) { blockers += 1.0; depthSum += depth; }
+        vec2 offset = spiral(i, 12.0) * max(search, texel * 1.5);
+        float depth = texture2D(shadowMap, shadowCoord.xy + offset).r;
+        if (depth < receiver + clamp(dot(offset, slope), follow.x, follow.y)) { blockers += 1.0; depthSum += depth; }
       }
       if (blockers < 0.5) return 1.0;
       float blocker = depthSum / blockers;
@@ -65,10 +75,11 @@ export function installSoftShadows(): void {
         : shadowRadius * (receiver - blocker);
       penumbra = clamp(penumbra, texel * 0.75, isLamp ? 0.06 : 0.02);
       float shadow = 0.0;
-      for (int i = 0; i < 20; i++) {
-        shadow += shadowTap(shadowMap, shadowMapSize, shadowCoord.xy + spiral(i, 20.0) * penumbra, receiver);
+      for (int i = 0; i < 32; i++) {
+        vec2 offset = spiral(i, 32.0) * penumbra;
+        shadow += shadowTap(shadowMap, shadowMapSize, shadowCoord.xy + offset, receiver + clamp(dot(offset, slope), follow.x, follow.y));
       }
-      return mix(1.0, shadow / 20.0, shadowIntensity);
+      return mix(1.0, shadow / 32.0, shadowIntensity);
     }
 
 	`;
