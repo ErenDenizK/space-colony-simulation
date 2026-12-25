@@ -9,6 +9,7 @@ import { ICE, ICE_LOOK } from './ice.ts';
 import { ROCK } from './rock.ts';
 import { STONES, SURF, SWELL, WATER } from './sea.ts';
 import { SETTLED, SETTLED_MAP, SETTLED_VERTEX } from './settled.ts';
+import { WASH } from './wash.ts';
 
 export const TERRAIN_VERTEX = /* glsl */ `
 precision highp float;
@@ -468,6 +469,7 @@ ${ICE}
 ${SWELL}
 ${STONES}
 ${WATER}
+${WASH}
 ${ICE_LOOK}
 in float vLift;
 #else
@@ -643,7 +645,8 @@ void main() {
   if (wet >= 1.0 && ice <= 0.0 && sea < -4.0 * edge && shore.depth > 1.5) {
     // Open water has nothing in common with the ground, and most of the picture may be water.
     Light above = lightAt(vPosition, up, open, uPlain);
-    outColor = vec4(waterAt(vPosition, up, eye, away, uPlain * 0.6, planet, above, shore), 1.0);
+    float under = uAfloat.z > 0.5 ? washed(vPosition.xz, vLift, foot, shore) : 1.0;
+    outColor = vec4(waterAt(vPosition, up, eye, away, uPlain * 0.6, planet, above, shore) * under, 1.0);
     return;
   }
 #endif
@@ -727,6 +730,8 @@ void main() {
     color = coverColor(cover, land, planet, altitude, foot, color);
     // The same rock as the body that takes the block's place near the eye. Its size counts as 1.
     if (block) color = rockColor(vPosition, vPosition, up, 1.0, 0.5 * vCover.y - 0.12, vCover.z, away, n);
+    color = blackened(color, settled.dark);
+    skin.powder *= 1.0 - settled.dark;
   }
 
 #ifdef SEA

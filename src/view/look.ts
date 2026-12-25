@@ -170,6 +170,8 @@ export interface Look {
   radius: number;
   /** True where the visible surface is the top of a cloud deck. */
   cloudWorld: boolean;
+  /** True where a sea covers all the land, and the town floats on it. */
+  landless: boolean;
   /** Height of the settlement above that surface, for floating settlements. */
   floatHeight: number;
   /** Belts of cloud from pole to pole. A fast spin splits the winds into more of them. */
@@ -184,8 +186,13 @@ export interface Look {
   scaleHeightKilometers: number;
   /** Share of the light that meets smog on its way to the ground, from 0 to 1. */
   smog: number;
-  /** What a storm adds to the haze for each unit of its optical depth, per meter. */
+  /** What the dust of a storm adds to the haze for each unit of its optical depth, per meter. */
   storm: Rgb;
+  /**
+   * Fog that a great storm whips up, as extinction per meter at the ground. 0 where storms carry dust.
+   * Over seas and wet land a storm is made of clouds, and what flies below them is drops.
+   */
+  stormFog: number;
   cloud: CloudLook;
   ground: GroundLook;
   climate: ClimateLook;
@@ -416,6 +423,7 @@ export function createLook(planet: Planet, facts: PlanetFacts): Look {
     key: planet.id,
     radius,
     cloudWorld: floating,
+    landless: facts.landless,
     floatHeight: floating ? 900 : 0,
     belts: {
       count: clamp(2.2 * power(240 / Math.max(parameters.rotationHours, 5), 0.42), 1.2, 9),
@@ -444,6 +452,8 @@ export function createLook(planet: Planet, facts: PlanetFacts): Look {
     scaleHeightKilometers: facts.scaleHeightKilometers,
     smog: 1 - exp(-facts.site.smogAbove),
     storm: scale(hazeSlope, overhead / haze.scaleHeight),
+    // `isDusty` in the colony's environment draws the same line.
+    stormFog: floating || parameters.waterCoverage < 0.3 ? 0 : 0.0013,
     cloud,
     ground: floating ? cloudDeckGround(cloudColor, facts) : ground,
     climate: methane ? { ...climate, ice: climate.ice.map(() => 0) } : climate,

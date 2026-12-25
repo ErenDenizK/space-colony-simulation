@@ -7,9 +7,17 @@ import { FINISH, meshOf, type Finish, type ObjectMesh } from './model.ts';
 
 export type Point = readonly [number, number, number];
 
+/**
+ * The hull and the deck of a raft. What the sea does to them is in `src/view/shaders/deck.ts`.
+ *
+ * It is not one of `FINISH`, because designs cannot use it, and a change there makes the tools bake
+ * all objects anew.
+ */
+export const DECK_FINISH = 12;
+
 export interface Paint {
   color: Rgb;
-  finish?: Finish;
+  finish?: Finish | typeof DECK_FINISH;
   /** 0 is chalk, 1 is polished. */
   gloss?: number;
   /** Window slot that lights this surface, for rooms, lamps, and membranes. */
@@ -177,6 +185,35 @@ export class Shape {
     };
     cap(start, a, axis.clone().negate(), true);
     cap(start.clone().addScaledVector(axis, length), b, axis, false);
+    return this;
+  }
+
+  /** A rope or a bent pipe through these points. Its ends stay open, so they belong inside of something. */
+  cord(points: readonly Point[], radius: number, sides = 5): this {
+    const places = points.map((p) => new Vector3(...p));
+    const rings = places.map((place, i) => {
+      const axis = (places[i + 1] ?? place).clone().sub(places[i - 1] ?? place).normalize();
+      const side = new Vector3(0, 1, 0);
+      if (Math.abs(axis.y) > 0.9) side.set(1, 0, 0);
+      side.cross(axis).normalize();
+      const other = new Vector3().crossVectors(axis, side);
+      return Array.from({ length: sides + 1 }, (_, j) => {
+        const angle = (j / sides) * Math.PI * 2;
+        const n = side
+          .clone()
+          .multiplyScalar(Math.cos(angle))
+          .addScaledVector(other, Math.sin(angle));
+        const id = this.vertex(place.clone().addScaledVector(n, radius).toArray(), n.toArray());
+        if (radius < 0.2) this.traits[id * 4 + 3] = radius;
+        return id;
+      });
+    });
+    for (let i = 0; i < rings.length - 1; i += 1)
+      for (let j = 0; j < sides; j += 1) {
+        const [a, b] = [rings[i]![j]!, rings[i]![j + 1]!];
+        const [c, d] = [rings[i + 1]![j]!, rings[i + 1]![j + 1]!];
+        this.triangle(a, b, d).triangle(a, d, c);
+      }
     return this;
   }
 

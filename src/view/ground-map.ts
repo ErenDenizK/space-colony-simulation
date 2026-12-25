@@ -31,6 +31,7 @@ import {
 } from 'three';
 import type { Bank, Doorstep, Obstacle, Settling } from './settling.ts';
 import { SETTLING_FRAGMENT, SETTLING_VERTEX } from './shaders/settled.ts';
+import { TRACE_CODES } from './traces.ts';
 import type { Ring } from './warmth.ts';
 import type { Stretch } from './ways.ts';
 
@@ -45,7 +46,13 @@ const TOWN_HALF = 640;
 const WARM_REACH = 1.45;
 
 /** An empty place. */
-export const NOTHING: Settling = { pads: [], obstacles: [], doorsteps: [], isRough: false };
+export const NOTHING: Settling = {
+  pads: [],
+  obstacles: [],
+  doorsteps: [],
+  traces: [],
+  isRough: false,
+};
 
 const FLAT = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
 
@@ -157,7 +164,7 @@ export class GroundMap {
 
   /** Takes what stands in the town. `tread` holds what `treadOf` says of its ground. */
   set(settling: Settling, rain: number, tread: Vector4, { height, reach, snow }: Bank): void {
-    const { pads, obstacles, doorsteps } = settling;
+    const { pads, obstacles, doorsteps, traces } = settling;
     this.standing = settling;
     this.rain.value = rain;
     this.uniforms.uTread.copy(tread);
@@ -170,7 +177,17 @@ export class GroundMap {
         ...[p.slope[0], p.slope[1], 0, 0],
       ]),
     );
-    fill([this.laid], obstacles.map(rowOf));
+    fill(
+      [this.laid],
+      [
+        ...obstacles.map(rowOf),
+        ...traces.map((t) => [
+          ...[t.x, t.z, Math.sin(t.heading), Math.cos(t.heading)],
+          ...[t.halfWidth, t.halfDepth, t.depth, t.chance],
+          ...[t.left, 0, TRACE_CODES[t.kind], 0],
+        ]),
+      ],
+    );
     fill(
       [this.heaped],
       obstacles.filter(({ banked, isStone }) => banked > 0 && !isStone).map(rowOf),

@@ -38,8 +38,18 @@ export function foundersOf(state: ColonyState): Person[] {
 
 const first = (person: Person): string => person.name.split(' ')[0]!;
 
-const isHere = ({ arrivedDay, end }: Person, day: number): boolean =>
+/** Whether somebody lives here on a day. Whoever is born here arrives with their birth. */
+export const isHere = ({ arrivedDay, end }: Person, day: number): boolean =>
   arrivedDay <= day && (end === null || end.day > day);
+
+/**
+ * The one whose window the way down leads to on a day: whom the visitor met last, or else the one
+ * whom everybody gets to know. Null while that person is not born, has not landed, or is gone.
+ */
+export function hostOn(state: ColonyState, met: number | null, day: number): number | null {
+  const person = state.people[met ?? -1] ?? known(state);
+  return person && isHere(person, day) ? person.id : null;
+}
 
 const homeOn = ({ homes }: Person, day: number): number | null =>
   homes.findLast((home) => home.day <= day)?.house ?? null;

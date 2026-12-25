@@ -83,22 +83,33 @@ const STILL_WATER = 0.7;
 /** How much faster things wear out in the spray of the outer row (invented). */
 const SPRAY = 1.25;
 
+interface WearAtSea {
+  /** How fast something wears out, from how fast it would wear out on land. */
+  factorOf: (structure: Structure, onLand: number) => number;
+  /** What the log says about a joint that breaks without a storm. */
+  reasonOf: (raft: Structure) => string;
+}
+
 /**
  * How fast things wear out in a town on rafts. The waves work the joints of the outer row, and
  * their spray gets into whatever stands there. Null where nobody lives at sea.
  */
-function wearAtSea(
-  context: ColonyContext,
-): ((structure: Structure, factor: number) => number) | null {
+function wearAtSea(context: ColonyContext): WearAtSea | null {
   if (!isAfloat(context)) return null;
   const rows = raftRows(context.state);
   const wind = windNow(context);
   const work = new Map<number, number>();
   for (const row of rows.values())
     if (!work.has(row)) work.set(row, jointWork(context.facts, wind, row));
-  return ({ id, kind, raft }, factor) => {
-    if (kind === 'raft') return Math.min(12, STILL_WATER + 0.5 * work.get(rows.get(id) ?? 0)!);
-    return raft !== null && rows.get(raft) === 0 ? factor * SPRAY : factor;
+  return {
+    factorOf: ({ id, kind, raft }, onLand) => {
+      if (kind === 'raft') return Math.min(12, STILL_WATER + 0.5 * work.get(rows.get(id) ?? 0)!);
+      return raft !== null && rows.get(raft) === 0 ? onLand * SPRAY : onLand;
+    },
+    reasonOf: ({ id }) =>
+      rows.get(id) === 0
+        ? 'The outer rafts take the waves first.'
+        : 'Water eats at every joint, even where no wave comes.',
   };
 }
 
@@ -219,7 +230,7 @@ export const maintenanceSystem: ColonySystem = {
         (share / (type.lifetimeYears * make)) *
         (structure.kind === 'reactor'
           ? 1
-          : (seaWear?.(structure, factor) ?? factor) * (2.4 - 1.4 * care));
+          : (seaWear?.factorOf(structure, factor) ?? factor) * (2.4 - 1.4 * care));
       structure.condition = clamp(structure.condition - wear, 0, 1);
 
       if (structure.status === 'broken') {
@@ -260,7 +271,8 @@ export const maintenanceSystem: ColonySystem = {
             fact: `${structureName(structure)} is ${years} years old and badly worn.`,
           });
         }
-        causes.push({ fact: reason });
+        const atSea = structure.kind === 'raft' ? seaWear?.reasonOf(structure) : undefined;
+        causes.push({ fact: atSea ?? reason });
         const left = structuresOf(state, structure.kind).length - 1;
         const vital = type.priority <= 3;
         const label = type.label.toLowerCase();

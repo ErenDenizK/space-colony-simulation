@@ -41,6 +41,7 @@ uniform vec3 uCloudColor;
 uniform float uCloudWorld;
 uniform sampler2D uCloudMap;
 uniform float uCloudTurn;
+uniform vec4 uSkySide; // color toward a low star, and how much brighter that side is
 uniform float uFairClouds; // share of the ground near the town that small clouds shade, on a fair day
 uniform vec2 uVeil; // share of the sky under high clouds of ice, and their height
 uniform vec3 uTurn[3]; // the planet's own axes, so that patterns stay with the planet
@@ -86,6 +87,10 @@ vec3 skyAt(float height, float sine) {
 
 float lobe(float g, float cosine) {
   return (1.0 - g * g) / (4.0 * PI * pow(1.0 + g * g - 2.0 * g * cosine, 1.5));
+}
+/** How the light that went astray in the air differs between the side of a low star and the other. */
+vec3 skySide(float cosine) {
+  return pow(uSkySide.rgb, vec3(cosine)) * (1.0 + uSkySide.a * cosine);
 }
 vec3 hazePhase(float cosine) {
   float back = 0.18 * lobe(-0.25, cosine);
@@ -188,9 +193,10 @@ uniform mat4 uLampMatrix;
 uniform mat4 uLampBackMatrix; // the same lamp, looking into its room
 uniform highp sampler2DShadow uLampShadow; // both, side by side: out of the window, and back
 ${LAY}
-/** Height above the ground near the settlement. Nothing lies below a deck in the clouds. */
+uniform vec2 uDecks; // height of the decks of a town at sea and how it falls with the square of the way, or far below every ground
+/** Height above the ground near the settlement, or above the decks. Nothing lies below a deck in the clouds. */
 float aboveGround(vec3 p) {
-  return uLayHalf > 0.0 ? max(p.y - layAt(p.xz, p.y), 0.0) : p.y < -30.0 ? 60.0 : max(p.y, 0.0);
+  return uLayHalf > 0.0 ? max(p.y - max(layAt(p.xz, p.y), uDecks.x - uDecks.y * dot(p.xz, p.xz)), 0.0) : p.y < -30.0 ? 60.0 : max(p.y, 0.0);
 }
 
 /**
@@ -354,6 +360,7 @@ Light lightAt(vec3 p, vec3 n, float open, vec3 ground) {
   // A deck glows most where the star stands behind it, which gives things a bright side.
   float toward = max(0.5 + 0.5 * dot(n, normalize(up * 0.55 + uStarDirection)), 0.0);
   dome = mix(dome, 1.25 * toward * toward, 0.75 * overcast * smoothstep(-0.05, 0.1, sine));
+  sky *= skySide(0.6 * dot(n, uStarDirection));
   vec3 bounce = (direct * max(sine, 0.0) + sky) * ground * (0.5 - 0.5 * upward);
   light.sky = uStarLight * (sky * dome + bounce * 0.8) * open;
   // One side of the night sky is brighter, as with the Milky Way, so that shapes stay readable.
