@@ -86,6 +86,10 @@ Ice iceAt(vec2 at, float sea, float step) {
 
 /** Its color. Needs `ICE` and everything that the ground has. */
 export const ICE_LOOK = /* glsl */ `
+float lumpsAt(vec2 at, float foot) {
+  return noiseAt(vec3(at.x / 2.9, 0.37, at.y / 2.9), foot / 2.9).r * 0.6 + noiseAt(vec3(at.x / 0.9, 0.61, at.y / 0.9), foot / 0.9).a * 0.4;
+}
+
 /**
  * Color of the frozen sea. Changes the normal, and returns in \`water\` the share that is open water
  * at the bottom of a crack.
@@ -126,7 +130,7 @@ vec3 iceLook(vec3 p, vec3 planet, vec2 fall, Ice ice, float sea, float away, vec
   bare *= mix(vec3(0.62, 0.78, 0.86), vec3(0.95), smoothstep(0.3, 0.7, clear));
   bare = mix(bare, uFrostColor * 0.92, seams);
   // The foot is spray that froze where it fell: lumpy, gray, and full of the sand of the beach.
-  float lumps = noiseAt(vec3(p.x / 2.9, 0.37, p.z / 2.9), foot / 2.9).r * 0.6 + noiseAt(vec3(p.x / 0.9, 0.61, p.z / 0.9), foot / 0.9).a * 0.4;
+  float lumps = ice.ledge > 0.0 ? lumpsAt(p.xz, foot) : 0.0;
   bare = mix(bare, mix(uIceColor * 0.8, uPlain, 0.15 + 0.5 * smoothstep(0.45, 0.7, lumps)), 0.8 * ice.ledge);
   vec3 color = mix(bare, uFrostColor, close * snow);
   // Broken sides are clear and blue, and the light goes some way into them.
@@ -137,7 +141,11 @@ vec3 iceLook(vec3 p, vec3 planet, vec2 fall, Ice ice, float sea, float away, vec
   vec2 landward = fall / max(length(fall), 1e-4);
   vec3 bentUp = up - vec3(ice.fall.x, 0.0, ice.fall.y) - vec3(landward.x, 0.0, landward.y) * 1.3 * face;
   n = normalize(mix(n, normalize(bentUp), close));
-  n = bumped(n, p, 0.16 * lumps * ice.ledge * close * (1.0 - snow));
+  if (ice.ledge * close > 0.0) {
+    float e = max(0.12, foot);
+    vec2 rises = vec2(lumpsAt(p.xz + vec2(e, 0.0), foot), lumpsAt(p.xz + vec2(0.0, e), foot)) - lumps;
+    n = normalize(n - vec3(rises.x, 0.0, rises.y) / e * 0.16 * ice.ledge * close * (1.0 - snow));
+  }
   open *= 1.0 - 0.45 * max(ice.side, face * 0.6) * close;
 
   // The crack at the foot opens and closes with the water below, not everywhere at once.

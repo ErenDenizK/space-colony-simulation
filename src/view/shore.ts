@@ -426,6 +426,26 @@ export interface Surf {
   plane: [number, number, number, number];
 }
 
+/** How far waves run up a beach above the water that they have pushed there, in meters. */
+function swashOf(height: number, length: number, beach: number): number {
+  const root = Math.sqrt(height * length);
+  // Steep waves on a flat beach have spent themselves before they arrive.
+  const steep = smoothstep(
+    0.2,
+    0.45,
+    beach / Math.sqrt(Math.max(height, 1e-6) / Math.max(length, 1e-6)),
+  );
+  return 0.5 * root * Math.sqrt(0.563 * beach * beach + 0.004) * steep + 0.034 * root * (1 - steep);
+}
+
+/**
+ * How high above the still sea the waves of a storm reach on a beach of some slope, in meters. Only
+ * one in fifty climbs higher (Stockdon and others 2006, from memory).
+ */
+export function runUp(height: number, length: number, beach: number): number {
+  return 1.1 * (0.35 * beach * Math.sqrt(height * length) + swashOf(height, length, beach));
+}
+
 /**
  * The surf that waves of some height make. `length` is their length on the open sea, in meters.
  * `usual` is the height times the length on a calm day.
@@ -444,16 +464,9 @@ export function surfOf(
   // A wave of height H breaks where 0.8 of the depth h is H (h₀ / h)^¼, by Green's law.
   const toDepth = Math.sqrt(deep / (2 * Math.sqrt(gravity))) / BREAKING_SHARE;
   const root = Math.sqrt(height * length);
-  // Steep waves on a flat beach have spent themselves before they arrive.
-  const steep = smoothstep(
-    0.2,
-    0.45,
-    beach / Math.sqrt(Math.max(height, 1e-6) / Math.max(length, 1e-6)),
-  );
   const more = 0.35 * beach * Math.max(root - Math.sqrt(usual), 0);
   const rise = Math.min(USUAL_RISE_METERS, 0.1 * beach * root) + more;
-  const swash =
-    0.5 * root * Math.sqrt(0.563 * beach * beach + 0.004) * steep + 0.034 * root * (1 - steep);
+  const swash = swashOf(height, length, beach);
   const held = Math.min(1, HIGHEST_CLIMB_METERS / Math.max(rise + 1.2 * swash, 1e-6));
   const climb = Math.max(swash * held, 1e-3);
   return {
