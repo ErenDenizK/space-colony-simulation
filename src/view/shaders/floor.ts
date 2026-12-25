@@ -4,6 +4,8 @@
  * its little shadows, and its puddles from it.
  */
 
+import { SETTLED_MAP } from './settled.ts';
+
 /** Uniforms that tell what the ground feels like. Matches `Footing` in the core. */
 export const FEEL = /* glsl */ `
 uniform vec4 uFeel; // loose, frozen, wet, snow
@@ -27,8 +29,7 @@ void main() {
 export const FLOOR_FRAGMENT = /* glsl */ `
 precision highp float;
 uniform highp sampler3D uNoise;
-uniform sampler2D uWorn;
-uniform vec2 uWornArea;
+${SETTLED_MAP}
 uniform vec3 uTile;
 uniform float uTexel; // meters
 ${FEEL}
@@ -146,14 +147,15 @@ void main() {
   float wet = uFeel.z;
   float snow = uFeel.w;
   float crusted = uSnowFeel.x;
-  float sink = uSnowFeel.y;
   float powder = snow * (1.0 - crusted);
   float reach = uWindFeel.x;
   float bare = 1.0 - snow;
   float still = 1.0 - uWindFeel.w; // no air at all
-  float worn = 0.0;
-  if (uWornArea.y > 0.0 && max(abs(vAt.x), abs(vAt.y)) < uWornArea.x)
-    worn = texture(uWorn, vAt / uWornArea.x * 0.5 + 0.5).r * uWornArea.y;
+  // The shape of the ground comes first. What the wind lays down there is clean and fine, and
+  // where it digs, only what is too heavy stays.
+  Settled shape = settledAt(vAt);
+  float worn = shape.packed;
+  float laid = smoothstep(0.02, 0.16, shape.lift) * (1.0 - worn);
 
   vec4 wide = cut(vAt, 13.0);
   vec4 middle = cut(vAt, 3.1);
@@ -181,23 +183,24 @@ void main() {
   float round_ = smoothstep(0.15, 0.4, wet) * smoothstep(0.1, 0.3, frozen + wet);
   float tail = moved + 0.8 * crusted * snow + 0.35 * powder;
   float many = mix(0.35, 0.62, max(wet, frozen)) * mix(1.0, 0.55, still) * mix(1.0, 0.4, moved);
+  many = mix(many, 0.9, 0.8 * shape.coarse);
   vec2 rock = stones(vAt, 0.27, many * 0.8 * show, round_, tail);
   vec2 more = stones(vAt + 7.3, 0.9, many * show, round_, tail);
   // Rivers grind stones small. Large round ones would all look alike, so only broken rock is large.
   vec2 most = stones(vAt + 21.1, 3.4, many * 0.62 * show * (1.0 - round_), round_, tail);
   // Stones lie in fields, with open ground between.
   float field = smoothstep(0.3, 0.75, wide.g);
-  height += (rock.x * field + more.x * mix(0.3, 1.0, field) + most.x) * (1.0 - worn);
-  float stone = clamp(rock.y * field + more.y * mix(0.3, 1.0, field) + most.y, 0.0, 1.0) * (1.0 - worn);
+  field = max(field, shape.coarse);
+  float clear = (1.0 - worn) * (1.0 - laid);
+  height += (rock.x * field + more.x * mix(0.3, 1.0, field) + most.x) * clear;
+  float stone = clamp(rock.y * field + more.y * mix(0.3, 1.0, field) + most.y, 0.0, 1.0) * clear;
   stone *= smoothstep(-0.01, 0.012, height);
 
-  // Many feet press the ground flat, and in deep snow they dig a lane.
+  // Many feet press the ground flat. The lane that they dig belongs to its shape.
   height = mix(height, height * 0.35, worn);
-  height -= min(sink * 0.72, 0.22) * smoothstep(0.02, 0.4, worn) + 0.012 * worn;
-  height += worn * (1.0 - worn) * min(sink, 0.12) * 0.5;
 
   // Water stands where the ground is low. A trace of snow lies there too, out of the wind.
-  float low = (0.5 - wide.r) * 1.1 + (0.5 - middle.r) * 0.55 - height * 11.0 + worn * 0.25;
+  float low = (0.5 - wide.r) * 1.1 + (0.5 - middle.r) * 0.55 - height * 11.0 + worn * 0.25 - 2.0 * shape.lift;
   float lying = 0.0;
   // Puddles follow the land, so most of them lie together, and wide stretches are only damp.
   float hollow = texture(uNoise, vec3(withWind(vAt) / vec2(71.0, 43.0), 0.45)).r;
@@ -206,7 +209,7 @@ void main() {
     // Wind sweeps open ground bare and leaves snow in long tongues, most of it in the same few hollows.
     vec2 way = withWind(vAt + (middle.rg - 0.5) * 1.6);
     float tongue = texture(uNoise, vec3(way / vec2(27.0, 5.5), 0.13)).r * 0.65 + texture(uNoise, vec3(way / vec2(9.0, 1.7), 0.57)).g * 0.35;
-    float gathered = (0.5 - hollow) * 2.6 + (tongue - 0.5) * 1.7 - height * 7.0 + snow * 0.75;
+    float gathered = (0.5 - hollow) * 2.6 + (tongue - 0.5) * 1.7 - height * 7.0 + snow * 0.75 + 0.7 * laid;
     lying = smoothstep(0.42, 0.8, gathered + (fine.g - 0.5) * 0.35) * smoothstep(0.0, 0.1, snow) * (1.0 - worn);
   }
   outColor = vec4(height, worn, lying, stone);

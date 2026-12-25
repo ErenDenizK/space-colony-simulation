@@ -23,6 +23,7 @@ export function setReader(reader: Reader): void {
 const files = new Map<string, Promise<ArrayBuffer>>();
 const listeners = new Set<() => void>();
 let waiting = 0;
+let answered = 0;
 
 /** Calls back whenever a mesh has arrived. */
 export function onArrival(listener: () => void): void {
@@ -32,6 +33,11 @@ export function onArrival(listener: () => void): void {
 /** Meshes that were asked for and are not there yet. */
 export function meshesOnTheWay(): number {
   return waiting;
+}
+
+/** How often a mesh has arrived so far. */
+export function meshesArrived(): number {
+  return answered;
 }
 
 /** Resolves once no mesh is on its way. */
@@ -75,6 +81,7 @@ function asking<T>(load: () => Promise<T>, take: (found: T) => void): () => void
       })
       .finally(() => {
         waiting -= 1;
+        answered += 1;
         for (const listener of listeners) listener();
       });
   };

@@ -69,6 +69,8 @@ export interface LabShot {
   /** An eye close to the first thing of a kind, or to the target house, in the space of that thing. */
   near?: {
     kind?: ObjectKind;
+    /** Which one of that kind, from 0. Negative numbers count from the last one. */
+    nth?: number;
     from: [number, number, number];
     to: [number, number, number];
     fov?: number;
@@ -174,7 +176,7 @@ const lab = {
     const t0 = performance.now();
     // From orbit, the eye is at its next place at once instead of walking there.
     view.position = 0;
-    const host = shot.near && view.placeOf(shot.near.kind);
+    const host = shot.near && view.placeOf(shot.near.kind, shot.near.nth);
     const { x = 0, z = 0, heading = 0 } = host ?? {};
     view.showBeside(
       (shot.stand ?? []).map(({ at: [right, ahead], ...thing }) => ({
@@ -219,7 +221,7 @@ const lab = {
       };
     }
     if (shot.near) {
-      const place = view.placeOf(shot.near.kind);
+      const place = view.placeOf(shot.near.kind, shot.near.nth);
       if (!place) throw new Error(`Nothing of the kind "${shot.near.kind}" stands here.`);
       const at = ([x, y, z]: [number, number, number]): Vector3 =>
         new Vector3(x, y, z)

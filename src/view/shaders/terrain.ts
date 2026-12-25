@@ -6,7 +6,7 @@ import { ON_FLOOR } from './floor.ts';
 import { COVER } from './cover.ts';
 import { CRATERS } from './craters.ts';
 import { SURF, SWELL, WATER } from './sea.ts';
-import { SETTLED } from './settled.ts';
+import { SETTLED, SETTLED_MAP, SETTLED_VERTEX } from './settled.ts';
 
 export const TERRAIN_VERTEX = /* glsl */ `
 precision highp float;
@@ -18,13 +18,14 @@ in vec4 ground;
 in vec4 cover;
 in float sea;
 in float hole;
+${SETTLED_VERTEX}
 #ifdef SEA
 ${LAY}
 ${SURF}
 ${SWELL}
 out float vLift;
 #endif
-out vec3 vPosition; // on the still sea
+out vec3 vPosition; // on the still sea and the open plain
 out vec3 vNormal;
 // Beside a thin triangle, plain ones would be drawn out far beyond their range.
 centroid out vec4 vGround;
@@ -47,12 +48,15 @@ void main() {
     at.y += vLift;
   }
 #endif
+  // What stands or walks there has changed the ground. The light knows of it from the same map.
+  if (sea > 0.0) at.y += settledHeight(position.xz);
   gl_Position = projectionMatrix * modelViewMatrix * vec4(at, 1.0);
 }
 `;
 
 /** Colors of open ground and rock. Objects banked with soil use the same function. */
 export const GROUND = /* glsl */ `
+${SETTLED_MAP}
 uniform vec3 cameraPosition;
 uniform vec3 uPlain;
 uniform vec3 uPatch;
@@ -61,8 +65,6 @@ uniform float uFrost; // at the settlement
 uniform sampler2D uClimate; // snow and sea ice along the planet's axis
 uniform sampler2D uStrata;
 uniform float uStrataHeight;
-uniform sampler2D uWorn;
-uniform vec2 uWornArea; // half width in meters, strength
 uniform vec3 uGrain; // streaks, unused, nets
 uniform vec4 uSeam; // color of cracks between plates of ice, amount
 uniform vec4 uRays[${RAYS}]; // young craters: where, along the planet's axes, and their radius
@@ -85,8 +87,8 @@ vec2 climateAt(vec3 planet) {
 
 /** How far whatever is warm has cleared the ground of frost, from 0 to 1. */
 float warmAt(vec3 p) {
-  if (uWornArea.y <= 0.0 || max(abs(p.x), abs(p.z)) >= uWornArea.x) return 0.0;
-  float warm = texture(uWorn, p.xz / uWornArea.x * 0.5 + 0.5).g;
+  if (uFrost <= 0.0) return 0.0;
+  float warm = settledAt(p.xz).damp;
   if (warm <= 0.0) return 0.0;
   // Its edge follows small hollows and stones.
   float uneven = texture(uNoise, vec3(p.x / 31.0, 0.29, p.z / 31.0)).r * 0.6 + texture(uNoise, vec3(p.z / 9.0, 0.61, p.x / 9.0)).g * 0.4;
@@ -189,10 +191,6 @@ float grain(vec2 at, vec3 planet, float bare, inout vec3 n, inout float open, in
   return clamp(soft, -1.0, 1.0) * near;
 }
 
-/** How far feet and wheels have pressed the ground flat, from 0 to 1. */
-float wornAt(vec3 p) {
-  if (uWornArea.y <= 0.0 || max(abs(p.x), abs(p.z)) >= uWornArea.x) return 0.0;
-  return texture(uWorn, p.xz / uWornArea.x * 0.5 + 0.5).r * uWornArea.y;
 }
 
 /**
@@ -515,6 +513,14 @@ vec3 ember(float heat) {
   return uEmber * heat * mix(vec3(1.0, 0.075, 0.008), vec3(1.0, 0.27, 0.04), clamp(heat, 0.0, 1.0));
 }
 
+/**
+ * Width of a pixel on the ground, in meters. Level ground is seen at a low angle, so a pixel is far
+ * longer than it is wide. A width taken from the triangles themselves would show every one of them.
+ */
+float widthOf(float away, vec3 eye, vec3 n) {
+  return away / uPixelsPerRadian / sqrt(max(dot(eye, n), 0.03));
+}
+
 void main() {
   vec3 fromCenter = vPosition - uCenter;
   float r = length(fromCenter);
@@ -551,7 +557,10 @@ void main() {
   float open = vGround.a * standingShade(vPosition);
   float level = dot(n, up);
 
-  float worn = wornAt(vPosition);
+  float foot = widthOf(away, eye, up);
+  Settled settled = settledAt(vPosition.xz);
+  // From far away, single ways would break up into dots.
+  float worn = settled.packed *= 1.0 - smoothstep(1.5, 6.0, foot);
   // The triangles are too coarse to draw the water's edge beside a town.
 #ifdef SEA
   vec4 coast = coastAt(vPosition.xz, vSea);
@@ -576,6 +585,8 @@ void main() {
   // Halfway down, hills are too gentle to read. Drawn steeper, as on a map, they give the land its shape.
   float region = smoothstep(700.0, 2400.0, away) * (1.0 - smoothstep(9000.0, 24000.0, away));
   if (uCloudWorld < 0.5 && !block) n = normalize(up + (n - up * dot(n, up)) / max(dot(n, up), 0.2) * (1.0 + 1.5 * region));
+  vec2 rises = settledSlope(vPosition.xz, foot);
+  if (!block) n = normalize(n - vec3(rises.x, 0.0, rises.y));
 
   vec3 color;
   float walls = 0.0;
@@ -608,15 +619,15 @@ void main() {
 #ifdef SEA
     bare *= smoothstep(0.0, 4.0, sea);
 #endif
-    // Level ground is seen at a low angle, so a pixel is far longer than it is wide. The width of a
-    // pixel taken from the triangles themselves would show every one of them.
-    float foot = away / uPixelsPerRadian / sqrt(max(dot(eye, n), 0.03));
+    foot = widthOf(away, eye, n);
     Land land = Land(0.0, 0.1, 1.0, vCover.z, 0.5, 0.5);
     // The wall of a young crater shows rock, and blocks lie around it.
     vec3 thrown = vec3(clamp(craters.rocky, 0.0, 1.0), craters.coarse, craters.fall);
+    vec3 even = n;
     if (block) cover.deep = 9.0;
     else cover = coverAt(vPosition, planet, up, eye, vCover, thrown, walls, altitude, foot, n, open, land);
     color = coveredGround(vPosition, planet, altitude, dot(n, up), 0.0, bare, vGround.b, vGround.g, worn, n, open);
+    if (!block) settle(settled, even, n, cover, land, color);
     vec3 smoothColor = color;
     vec3 smoothNormal = n;
     float smoothOpen = open;
@@ -633,8 +644,6 @@ void main() {
     skin.powder *= 1.0 - own;
     skin.lit = mix(skin.lit, 1.0, own);
     skin.lamp = mix(skin.lamp, 1.0, own);
-    cover.packed = worn;
-    settle(vPosition, cover);
     // Dust lies on top of a block too.
     if (block) land.stone = 1.0 - 0.6 * smoothstep(0.7, 0.95, level);
     color = coverColor(cover, land, planet, altitude, foot, color);
@@ -703,7 +712,9 @@ void main() {
 #endif
   if (!block) n = leaned(n, up, craters.slope * dug);
   filled = -up * vHole;
-  Light light = lightAt(vPosition, n, open * mix(1.0, craters.open, dug), uPlain);
+  Light light = lightAt(vPosition + up * settled.lift, n, open * mix(1.0, craters.open, dug), uPlain);
+  if (settledShare(uSettledNear, vPosition.xz) > 0.0)
+    light.star *= settledShade(vPosition.xz, settled.lift, dot(up, uStarDirection));
   holeLight(craters, dug, uPlain, altitude, dot(up, uStarDirection), color, light);
   vec3 result = uCloudWorld > 0.5 ? reflected(color, light)
     : answered(skin, color, vPosition, n, up, eye, light);
@@ -753,11 +764,19 @@ uniform mat4 modelViewMatrix;
 uniform mat4 projectionMatrix;
 uniform vec3 uCenter;
 uniform float uFilled;
+${SETTLED_MAP}
 in vec3 position;
 in float hole;
 void main() {
   // The widest map is too coarse for the rims of craters, whose shadows the ground works out alone.
   vec3 at = position - normalize(position - uCenter) * hole * uFilled;
+  // This mesh is too coarse for drifts and hollows and would throw false shadows on them, so it
+  // keeps below both. They throw their own, see \`settledShade\`.
+  float share = settledShare(uSettledTown, at.xz);
+  if (share > 0.0) {
+    float lift = share * settledTile(uSettledTown, 0.0, at.xz).r;
+    at.y += min(lift, 0.0) - 0.35 * smoothstep(0.0, 0.05, abs(lift));
+  }
   gl_Position = projectionMatrix * modelViewMatrix * vec4(at, 1.0);
 }
 `;
