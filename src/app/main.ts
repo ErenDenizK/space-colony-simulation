@@ -1510,13 +1510,14 @@ function frame(now: number): void {
     view.position = clamp(view.position + drift * seconds, view.position < 0 ? -1 : 0, 1);
     moving = true;
   }
-  // On its way to the hill, the eye would rise over the town whenever they move to another house.
-  if (host !== null && keepsUp !== (heading !== 'rest')) {
+  // From the lookout nobody sees into the rooms, and years pass more smoothly without them.
+  const seesRooms = view.position > restOn() + 0.05;
+  view.furnished = heading === 1 || seesRooms;
+  // On its last steps to the hill, the eye would rise over the town if the host moved house.
+  if (host !== null && keepsUp !== (seesRooms || heading !== 'rest')) {
     keepsUp = !keepsUp;
     view.follow(keepsUp ? host : null);
   }
-  // From the lookout nobody sees into the rooms, and years pass more smoothly without them.
-  view.furnished = heading === 1 || view.position > restOn() + 0.05;
   view.playing = playing;
   if (view.advance(seconds)) moving = true;
   if (view.slide !== slideEnd) {
