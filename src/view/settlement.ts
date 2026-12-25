@@ -136,6 +136,8 @@ export type GroundProbe = (
   wet?: boolean;
   /** Height above the sea in meters. Infinity without one. */
   aboveSea?: number;
+  /** Whether the highest waves of a storm, or the ice of a frozen sea, would reach a floor there. */
+  flooded?: boolean;
   /** How much loose rock lies there. */
   blocks?: () => Blocks;
 };
@@ -197,6 +199,7 @@ function unitsOf(
   { x, z, heading }: { x: number; z: number; heading: number },
   heightAt: (x: number, z: number) => number,
   depth = Infinity,
+  scale = 1,
 ): Placement[] {
   const model = objectModel(kind, version);
   // Homes stand on ground that has been leveled through their middle, see `Pad`. A slope cancels out
@@ -218,7 +221,7 @@ function unitsOf(
     (unit, _, all) => all.length === 1 || Math.abs(unit.ahead) + model.depth / 2 <= depth / 2 + 1,
   );
   return fitting.map((unit, i) => {
-    const at = ahead(heading, unit.right, unit.ahead);
+    const at = ahead(heading, unit.right * scale, unit.ahead * scale);
     // The doorstep meets the ground. The back digs into a slope or stands on its footing.
     const step = ahead(heading, 0, model.depth * 0.4);
     const y =
@@ -233,7 +236,7 @@ function unitsOf(
       y,
       z: z + at.z,
       heading: heading + (unit.turn ?? 0),
-      scale: 1,
+      scale,
     };
   });
 }
@@ -247,6 +250,20 @@ function ahead(front: number, right: number, forward: number): { x: number; z: n
   const s = Math.sin(front);
   const c = Math.cos(front);
   return { x: right * c + forward * s, z: forward * c - right * s };
+}
+
+/** Whether the floor of something stays dry in a storm. A large one may stand on a slope to the sea. */
+function isDry(
+  probe: GroundProbe,
+  { x, z, heading }: Pick<Slot, 'x' | 'z' | 'heading'>,
+  { width, depth }: { width: number; depth: number },
+): boolean {
+  return [-0.5, 0, 0.5].every((right) =>
+    [-0.5, 0, 0.5].every((forward) => {
+      const at = ahead(heading, right * width, forward * depth);
+      return !probe(x + at.x, z + at.z).flooded;
+    }),
+  );
 }
 
 /** How far the ground around a place lies above or below its middle, in meters. */
@@ -763,7 +780,9 @@ function placesInView(
         if (best && cost >= best.cost) continue;
         if (unevenness(probe, { x, z }, reach) > 1.5) continue;
         // Its windows and its gate look toward the heap.
-        best = { x, z, heading: lookout.heading + own.aside + Math.PI, cost };
+        const slot = { x, z, heading: lookout.heading + own.aside + Math.PI, cost };
+        if (!isDry(probe, slot, { width, depth })) continue;
+        best = slot;
         bestSide = own.aside < 0 ? 0 : 1;
       }
     if (!best) continue;
@@ -872,6 +891,30 @@ function layTown(
   const fixed = [...taken];
 
   const used = new Set<Slot>();
+  const low = new Set<Slot>();
+  /** The best place that is left in its district. Where the sea may come in, only with `anywhere`. */
+  const choose = (structure: Structure, anywhere: boolean): Slot | undefined => {
+    const { district } = STRUCTURE_TYPES[structure.kind];
+    const radius = radiusOf(structure);
+    const list = slots[district];
+    for (let i = next[district]; i < list.length; i += 1) {
+      const slot = list[i]!;
+      if (used.has(slot)) {
+        if (i === next[district]) next[district] += 1;
+        continue;
+      }
+      if (low.has(slot) && !anywhere) continue;
+      if (!free(slot.x, slot.z, radius)) continue;
+      if (probe(slot.x, slot.z).steep) {
+        used.add(slot);
+        continue;
+      }
+      const size = footprint(structure.kind, versionOf(structure, homes));
+      if (anywhere || isDry(probe, slot, size)) return slot;
+      low.add(slot);
+    }
+    return undefined;
+  };
   // Without this, one place that is no longer free would make all later homes move up.
   const found = new Map<number, Slot>();
   const moving = new Set<StructureKind>(Object.keys(chosenPlaces) as StructureKind[]);
@@ -914,24 +957,8 @@ function layTown(
       placements.push(...unitsAt(structure, same));
       continue;
     }
-    const { district } = STRUCTURE_TYPES[structure.kind];
-    const radius = radiusOf(structure);
-    const list = slots[district];
-    let chosen: Slot | null = null;
-    for (let i = next[district]; i < list.length; i += 1) {
-      const slot = list[i]!;
-      if (used.has(slot)) {
-        if (i === next[district]) next[district] += 1;
-        continue;
-      }
-      if (!free(slot.x, slot.z, radius)) continue;
-      if (probe(slot.x, slot.z).steep) {
-        used.add(slot);
-        continue;
-      }
-      chosen = slot;
-      break;
-    }
+    // On a narrow beach, a wet floor is still better than no home.
+    const chosen = choose(structure, false) ?? choose(structure, true);
     if (!chosen) continue;
     used.add(chosen);
     found.set(structure.id, chosen);
@@ -939,6 +966,20 @@ function layTown(
     settle(structure, chosen);
   }
   return { placements, taken, fixed, found };
+}
+
+/** Width of the foot of a tower, in meters. People walk below everything else of it. */
+const TOWER_FOOT = 7;
+
+/** Tunnels of beds are cut a little shorter at sea, so that two greenhouses fit on one deck. */
+const scaleOnDeck = (kind: ObjectKind): number => (kind === 'greenhouse' ? 0.94 : 1);
+
+/** Room that a structure takes on the deck of a raft, in meters. */
+export function roomOnDeck(kind: ObjectKind, version: number): { width: number; depth: number } {
+  if (kind === 'wind-turbine') return { width: TOWER_FOOT, depth: TOWER_FOOT };
+  const { width, depth } = footprint(kind, version);
+  const scale = scaleOnDeck(kind);
+  return { width: width * scale, depth: depth * scale };
 }
 
 /** A town on a sea without a shore. See `afloat.ts`. */
@@ -950,17 +991,33 @@ function planOnRafts(
   /** The dead, whose names hang at the rail. */
   names: HeapPlan['stones'],
 ): SettlementPlan {
-  const { placements, fleet } = planAtSea(
+  const { placements, fleet, stands } = planAtSea(
     structures,
     front,
-    (structure, at, y) => unitsOf(structure, versionOf(structure, homes), at, () => y),
+    (structure, at, y) =>
+      unitsOf(
+        structure,
+        versionOf(structure, homes),
+        at,
+        () => y,
+        Infinity,
+        scaleOnDeck(structure.kind),
+      ),
     level,
+    (structure) => roomOnDeck(structure.kind, versionOf(structure, homes)),
   );
-  placements.push(...keptOnDecks(structures, fleet.rafts, front, level));
+  placements.push(...keptOnDecks(structures, fleet.rafts, front, fleet.corner, level));
   const days = names.map(({ day }) => day);
-  placements.push(...namesOnRail(days, front, level));
-  const paths = planDeckWays(placements, structures, fleet.rafts, front);
-  return { placements, paths, front, lookout: null, fleet, watch: overlook(front) };
+  placements.push(...namesOnRail(days, front, fleet.corner, level));
+  const paths = planDeckWays(placements, structures, fleet.rafts, stands, front);
+  return {
+    placements,
+    paths,
+    front,
+    lookout: null,
+    fleet,
+    watch: overlook(front, fleet.corner, level),
+  };
 }
 
 /** Length and depth of a deck, in meters. Its envelope hangs above it. */

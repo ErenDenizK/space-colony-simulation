@@ -95,7 +95,8 @@ const CASTS_SHADE = {
     kind !== 'boulder' &&
     kind !== 'raft' &&
     kind !== 'raft-link' &&
-    kind !== 'raft-stand' &&
+    kind !== 'watch-spar' &&
+    kind !== 'spar-walk' &&
     kind !== 'name-plate' &&
     kind !== 'ship-hull' &&
     kind !== 'skiff' &&

@@ -4,6 +4,7 @@
  * its little shadows, and its puddles from it.
  */
 
+import { LAY } from './air.ts';
 import { SETTLED_MAP } from './settled.ts';
 
 /** Uniforms that tell what the ground feels like. Matches `Footing` in the core. */
@@ -47,6 +48,7 @@ ${SETTLED_MAP}
 uniform vec3 uTile;
 uniform float uTexel; // meters
 ${FEEL}
+${LAY}
 in vec2 vAt;
 layout(location = 0) out vec4 outColor;
 
@@ -119,6 +121,20 @@ vec2 stones(vec2 at, float cell, float share, float round_, float tail) {
       height -= radius * 0.12 * smoothstep(1.5, 1.05, ring) * step(1.0, ring);
     }
   return vec2(height, stone);
+}
+
+/**
+ * How steeply the land rises along x and z, and how far a place lies below the land around it, both
+ * in meters. Without a map of the land, 0.
+ */
+vec3 landAt(vec2 at) {
+  if (uLayHalf <= 0.0 || max(abs(at.x), abs(at.y)) > uLayHalf - 30.0) return vec3(0.0);
+  float here = layAt(at, 0.0);
+  vec2 e = vec2(4.0, 0.0);
+  vec2 rises = vec2(layAt(at + e.xy, 0.0) - layAt(at - e.xy, 0.0), layAt(at + e.yx, 0.0) - layAt(at - e.yx, 0.0)) / (2.0 * e.x);
+  float around = 0.0;
+  for (int i = 0; i < 6; i++) around += layAt(at + 22.0 * vec2(sin(float(i) * 1.0472), cos(float(i) * 1.0472)), 0.0) / 6.0;
+  return vec3(rises, around - here);
 }
 
 /** Small craters, where no air stops small stones. */
@@ -262,15 +278,28 @@ void main() {
   }
 
   // Water stands where the ground is low. A trace of snow lies there too, out of the wind.
-  float low = (0.5 - wide.r) * 1.1 + (0.5 - middle.r) * 0.55 - height * 11.0 + worn * 0.25 - 2.0 * shape.lift;
   float lying = 0.0;
-  // Puddles follow the land, so most of them lie together, and wide stretches are only damp.
-  float hollow = texture(uNoise, vec3(withWind(vAt) / vec2(71.0, 43.0), 0.45)).r;
-  if (wet > 0.0) lying = smoothstep(0.6, 1.4, low * 0.62 + (0.5 - hollow) * 1.6 + wet * 0.92) * smoothstep(0.02, 0.3, wet);
-  else if (snow < 0.98) {
+  if (wet > 0.0) {
+    // Water runs together. So it stands in few hollows, most of them in the lower parts of the land,
+    // and along the ways. The hollows are read without their finest parts, the same ones for every
+    // map, or the coarsest map would cut their outlines into steps. Closer by, the ripples and lumps
+    // of the ground make them ragged. The slice through the noise is slanted, so it never repeats.
+    vec3 land = landAt(vAt);
+    vec2 way = withWind(vAt);
+    float deep = 0.5 - textureLod(uNoise, vec3(way / vec2(71.0, 43.0), 0.45 + (way.x + 0.6 * way.y) / 290.0), 0.8).r;
+    float dent = 0.5 - textureLod(uNoise, vec3(vAt, dot(vAt, vec2(0.618, 0.414))) / 13.0, 2.5).r;
+    float region = 0.5 - textureLod(uNoise, vec3(vAt / 330.0, 0.8), 0.0).g;
+    float full = 2.1 * deep + 0.45 * dent + 1.6 * region + 1.5 * clamp(land.z, -0.2, 0.2) + 0.92 * wet - 0.72;
+    full += 0.4 * worn - 2.0 * shape.lift - 6.0 * height + (0.5 - middle.r) * 0.25 * shows(0.8);
+    float there = smoothstep(0.02, 0.3, wet);
+    lying = smoothstep(0.1, 1.5, full) * there;
+    // The bank begins outside of the water. On a slope nothing stands, see skinOf.
+    height -= 0.06 * there * (1.0 - smoothstep(0.035, 0.08, length(land.xy))) * smoothstep(0.0, 1.1, full);
+  } else if (snow < 0.98) {
     // Wind sweeps open ground bare and leaves snow in long tongues, most of it in the same few hollows.
     vec2 way = withWind(vAt + (middle.rg - 0.5) * 1.6);
     float tongue = texture(uNoise, vec3(way / vec2(27.0, 5.5), 0.13)).r * 0.65 + texture(uNoise, vec3(way / vec2(9.0, 1.7), 0.57)).g * 0.35;
+    float hollow = texture(uNoise, vec3(withWind(vAt) / vec2(71.0, 43.0), 0.45)).r;
     float gathered = (0.5 - hollow) * 2.6 + (tongue - 0.5) * 1.7 - height * 7.0 + snow * 0.75 + 0.7 * laid;
     lying = smoothstep(0.42, 0.8, gathered + (fine.g - 0.5) * 0.35) * smoothstep(0.0, 0.1, snow) * (1.0 - worn);
   }

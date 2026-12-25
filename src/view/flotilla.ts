@@ -3,7 +3,7 @@
 import { Vector3 } from 'three';
 import { cellAt, placeOf } from '../core/colony/honeycomb.ts';
 import { smoothstep } from '../core/math.ts';
-import { isAfloat, SINKING_DAYS, type Fleet } from './afloat.ts';
+import { anchorAt, isAfloat, SINKING_DAYS, type Fleet } from './afloat.ts';
 import { Moorings, type Berth } from './berth.ts';
 import { DECK_HEIGHT } from './objects/rafts.ts';
 import {
@@ -23,6 +23,9 @@ import type { WorldData } from './world.ts';
 /** Heights between which the eye goes over from the air to a raft, in meters. */
 const BOARDS = { from: 90, to: 14 };
 
+/** The sea anchor stands in deep water, which is still, so it makes only this share of the motion. */
+const ANCHOR_FOLLOWS = 0.16;
+
 export class Flotilla {
   /** For the shaders: see `uRide` and `uAfloat` in `shaders/riding.ts`. */
   readonly planes = new Float32Array(RIDE_CELLS * 4);
@@ -38,6 +41,8 @@ export class Flotilla {
   private readonly moorings: Moorings;
   private readonly wind: number;
   private readonly radius: number;
+  /** The sea anchor. It lies in a cell where no raft comes, and carries the eye of the visitor. */
+  private readonly anchor: Rider;
   private rafts: Rider[] = [];
   private riders: Rider[] = [];
   private day = 0;
@@ -49,6 +54,9 @@ export class Flotilla {
     this.moorings = new Moorings(fleet.rafts, fleet.front);
     this.wind = surface.wind;
     this.radius = frame.distance;
+    const at = anchorAt(fleet.front, fleet.corner);
+    const cell = cellAt(...nearestCell(at.x, at.z, fleet.front));
+    this.anchor = { cell, ...at, rows: 0, until: Infinity, free: [0, 0], follows: ANCHOR_FOLLOWS };
     this.shelter = new Shelter(lay!);
     this.turn = [Math.sin(fleet.front), Math.cos(fleet.front), 1];
     this.decks = [DECK_HEIGHT, 1 / (2 * frame.distance)];
@@ -72,7 +80,8 @@ export class Flotilla {
       }
     }
     this.berth = this.moorings.on(day);
-    this.riders = this.berth ? [this.shipIn(this.berth, afloat), ...this.rafts] : this.rafts;
+    this.riders = [this.anchor, ...this.rafts];
+    if (this.berth) this.riders.unshift(this.shipIn(this.berth, afloat));
   }
 
   /** The ship rides like a raft of its own, in the free cell where it lies. */

@@ -84,6 +84,8 @@ export interface Rider {
   /** Day on which it goes down, or infinity, and the way to its free side. */
   until: number;
   free: readonly [x: number, z: number];
+  /** Share of the motion of a raft that it makes. Without it, all. */
+  follows?: number;
 }
 
 /** Directions, against the wind, from which waves come, and how much each brings. */
@@ -183,10 +185,13 @@ export function ride(
   sea: { state: Pick<SeaState, 'swell'>; seconds: number } | null,
 ): void {
   planes.fill(0);
-  for (const { cell, x, z, rows, until, free } of riders) {
+  for (const { cell, x, z, rows, until, free, follows = 1 } of riders) {
     const plane = sea
       ? planeOf(sea.state, x, z, sea.seconds, rows)
       : { height: 0, slopeX: 0, slopeZ: 0 };
+    plane.height *= follows;
+    plane.slopeX *= follows;
+    plane.slopeZ *= follows;
     const { depth, lean } = sunkAt(until, day);
     const slopeX = plane.slopeX - x / radius - free[0] * Math.tan(lean);
     const slopeZ = plane.slopeZ - z / radius - free[1] * Math.tan(lean);
