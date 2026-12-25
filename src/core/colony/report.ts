@@ -484,6 +484,7 @@ function describeBackup(
   const others = [...sources].filter(([kind]) => kind !== 'solar-field');
   const made = others.reduce((sum, [kind, n]) => sum + n * generatorOutput(context.facts, kind), 0);
   if (!sources.has('solar-field') || need === 0 || made > 0.8 * need) return '';
+  if (others.length === 0) return 'Without the sun, nothing else could make power.';
   const names = others.map(([kind, n]) => {
     const { label } = STRUCTURE_TYPES[kind];
     return countOf(n, label.toLowerCase(), pluralOf(label));

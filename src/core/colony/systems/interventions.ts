@@ -14,7 +14,7 @@ import {
 import { breakStructure } from '../trouble.ts';
 import type { ColonyContext, ColonySystem, Person } from '../types.ts';
 import { addPerson, scarcestTrade } from './population.ts';
-import { receiveShip, travelParties } from './supply.ts';
+import { departureDay, receiveShip, travelParties } from './supply.ts';
 
 /** The cause of everything that a visitor did. */
 export const YOURS = 'You changed this.';
@@ -103,7 +103,15 @@ function renew(context: ColonyContext, id: number): void {
 
 function changeShips(context: ColonyContext, coming: boolean): void {
   const { state } = context;
-  if (!coming) state.supply.nextShipDay = null;
+  const { supply } = state;
+  if (!coming) supply.nextShipDay = null;
+  else if (supply.nextShipDay !== null) {
+    // Ships that were to stay at home after a cut leave after all.
+    supply.last = null;
+    supply.unsent = supply.unsent.filter(
+      (window) => departureDay(context, window) <= state.clock.day,
+    );
+  }
   record(state, {
     kind: 'intervention',
     weight: 3,
@@ -141,7 +149,7 @@ export const interventionSystem: ColonySystem = {
       switch (item.kind) {
         case 'send-ship': {
           const { people, tonnes } = item;
-          if (people === undefined && tonnes === undefined) receiveShip(context, true);
+          if (people === undefined && tonnes === undefined) receiveShip(context);
           else sendShip(context, people ?? 0, tonnes ?? 0);
           break;
         }

@@ -21,6 +21,7 @@ import {
   STEP_DAYS,
   type ColonyContext,
   type ColonySystem,
+  type EventCause,
   type Person,
   type StructureKind,
 } from '../types.ts';
@@ -207,7 +208,10 @@ function runFlares(context: ColonyContext): void {
   const reach = strength * facts.star.flareReach;
   // After the first great flare, everyone knows where the deepest room is.
   const learned = state.log.some((event) => event.kind === 'flare' && event.weight >= 2);
-  const dose = 45 * reach * exp(-column / 30) * (1 - 0.8 * magnetic) * (learned ? DEEP_SHELTER : 1);
+  // A field turns these particles away, and the more so the nearer to its equator. A tenth is too
+  // fast for any field (the direction is known, the shape invented).
+  const passed = 0.1 + 0.9 * exp(-facts.site.cutoffGigavolts);
+  const dose = 45 * reach * exp(-column / 30) * passed * (learned ? DEEP_SHELTER : 1);
   // Air stops the particles, but the shaken magnetic field still drives currents through cables.
   const surge = reach * (0.2 + 0.8 * exp(-column / 200)) * (1 - 0.5 * magnetic);
   if (dose < 8 && surge < 1.5) return;
@@ -267,6 +271,18 @@ const FRAGILE: readonly StructureKind[] = [
   'electronics-works',
 ];
 
+/** The body that shakes the ground, where most of the heat below comes from tides. */
+function kneading({ giant, tidalHeat, heatFromBelow }: PlanetFacts): EventCause[] {
+  if (tidalHeat <= 0.5 * heatFromBelow) return [];
+  return [
+    {
+      fact: giant
+        ? 'The giant pulls at this moon as it circles, and kneads it. That warms the ground, and it shakes the ground.'
+        : 'The star pulls at this planet on its oval way, and kneads it. That warms the ground, and it shakes the ground.',
+    },
+  ];
+}
+
 function runQuakes(context: ColonyContext): void {
   const { state, facts } = context;
   if (facts.site.kind === 'floating') return;
@@ -287,6 +303,7 @@ function runQuakes(context: ColonyContext): void {
       cracked.length > 0 ? `, and ${countOf(cracked.length, 'building')} crack` : ''
     }${cracked.length === 1 ? 's' : ''}.`,
     causes: [
+      ...kneading(facts),
       {
         fact: `The ground is restless: a strong quake comes ${describeRate(facts.quakesPerYear * 0.39)}.`,
       },

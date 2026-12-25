@@ -56,6 +56,8 @@ function measureCapacity(context: ColonyContext): Record<Occupation, number> {
     capacity[person.occupation] +=
       WORK_DAYS_PER_STEP * vigor * person.health * will * effort * (0.55 + 0.55 * person.skill);
   }
+  // Rays from the belts of a giant send people below. Some of the work, machines do alone.
+  for (const occupation of OUTSIDE) capacity[occupation] *= context.facts.site.outsideShare;
   if (ruleOf(state, 'never-alone')) {
     for (const occupation of OUTSIDE) capacity[occupation] *= 1 - WATCHER_SHARE;
   }
