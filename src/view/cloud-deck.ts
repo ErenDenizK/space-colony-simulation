@@ -17,7 +17,7 @@ const WAVELENGTHS = [0.62, 0.54, 0.46] as const;
  * of the droplet against the wavelength (theoretical, van de Hulst 1957).
  */
 const RING = 3.05;
-/** How much brighter than the cloud around it the ring is. Measured ones reach a tenth to a third. */
+/** How much brighter than the cloud around it the ring is. Photographs show a tenth to a third (from memory). */
 const STRENGTH = 0.34;
 
 /** Below this, clouds are crystals, and crystals make no glory. Drops stay liquid down to it. */

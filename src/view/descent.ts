@@ -268,12 +268,17 @@ const WAY_STEPS = 220;
  * miles away, where one sees it from the railing. So is one in front of the eye at the railing, which
  * would take more than half a turn.
  */
-export function beforeStar(star: Vector3, stand: DescentPath['stand'], window: Vector3): Ring | null {
+export function beforeStar(
+  star: Vector3,
+  stand: DescentPath['stand'],
+  window: Vector3,
+): Ring | null {
   if (!stand) return null;
   const up = Math.asin(clamp(star.y, -1, 1));
   const angle = Math.atan2(star.x, star.z);
   const after = Math.atan2(stand.eye.x - window.x, stand.eye.z - window.z);
-  const share = smoothstep(0.22, 0.42, up) * (1 - smoothstep(1.6, 2.4, Math.abs(turn(angle, after))));
+  const share =
+    smoothstep(0.22, 0.42, up) * (1 - smoothstep(1.6, 2.4, Math.abs(turn(angle, after))));
   // Lower than the light, so that the town does not hide its own shadow.
   if (share <= 0) return null;
   const steep = Math.min(up, STEEPEST) - BESIDE_SHADOW;
