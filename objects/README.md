@@ -14,7 +14,7 @@ Choose the object, the setting, and the view at the bottom of the page. Drag to 
 Take pictures without a graphics card, about 4 seconds each:
 
 ```bash
-node tools/shoot.mjs --object house-block --setting day,night,starless --view far,near,close --out .shots --sheet
+node tools/shoot.mjs --object house --setting day,night,starless --view far,near,close --out .shots --sheet
 ```
 
 `npm run build`, `npm run lint`, and `npm test` must pass before a commit.

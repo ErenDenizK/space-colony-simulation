@@ -1,5 +1,5 @@
 import { Vector3 } from 'three';
-import { clamp01, lerp, smoothstep } from './geometry';
+import { clamp01, lerp, smoothstep } from '../../kit/shapes';
 
 /**
  * The master shape. `t` runs along the house from the crate (0) to the tall end frame (1), and `s`

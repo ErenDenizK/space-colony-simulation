@@ -40,10 +40,10 @@ import {
   smoothstep,
   softBox,
   webbing,
-} from './geometry';
+} from '../../kit/shapes';
 import { HOOP_METERS, LASHING_METERS } from './crate';
 import { createLitCloth } from './glow';
-import { blend, PALETTE, shade } from './palette';
+import { blend, PALETTE, shade } from '../../kit/palette';
 import { addGroundAnchor, SPINE_START, spinePoint } from './frame';
 
 /** The canvas ends in a rope that the end frame grips, like the edge of a sail in its track. */

@@ -10,7 +10,7 @@ import {
   type Vector3,
 } from 'three';
 import type { SurfaceKit } from '../../kit/surfaces';
-import { gridSurface } from './geometry';
+import { gridSurface } from '../../kit/shapes';
 
 /**
  * Cloth or paper with a lamp behind it. The brightness varies over the surface, because a lamp

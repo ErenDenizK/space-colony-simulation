@@ -5,7 +5,7 @@ import { createContactShade } from './contact';
 import { addCrate, BAY_LAMP, DOOR_LAMP, LOCK_LAMP } from './crate';
 import { PORTHOLE, WINDOW } from './form';
 import { addCrateClamp, addFrame, HOOD_LAMP } from './frame';
-import { PartBin } from './geometry';
+import { PartBin } from '../../kit/shapes';
 import { addGround } from './ground';
 import { addRoom, createLantern, LANTERN } from './room';
 import { addWindows } from './window';
@@ -17,8 +17,8 @@ const WARM = new Color(1, 0.66, 0.36);
  * along a jointed spine until the end frame pulled it tight.
  */
 export const definition: ObjectDefinition = {
-  id: 'house-b',
-  title: 'Arrived folded',
+  id: 'house',
+  title: 'House',
   radiusMeters: 6.4,
   heightMeters: 5,
   shots: {

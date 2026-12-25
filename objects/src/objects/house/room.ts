@@ -28,8 +28,8 @@ import {
   softBox,
   turned,
   webbing,
-} from './geometry';
-import { blend, PALETTE, shade } from './palette';
+} from '../../kit/shapes';
+import { blend, PALETTE, shade } from '../../kit/palette';
 import { endRim, LOFT_WINDOW } from './frame';
 import { createLitCloth } from './glow';
 import { REVEAL_DEPTH } from './window';

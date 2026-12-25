@@ -24,8 +24,8 @@ import {
   sweepInPlane,
   turned,
   rod,
-} from './geometry';
-import { blend, PALETTE, shade } from './palette';
+} from '../../kit/shapes';
+import { blend, PALETTE, shade } from '../../kit/palette';
 
 const SPINE_CLEARANCE_METERS = 0.27;
 /** The spine begins above the far end of the crate, so that one line runs over the whole house. */

@@ -1,6 +1,6 @@
 import { type BufferGeometry, Vector3 } from 'three';
-import { clamp01, gridSurface, lerp, type PartBin, smoothstep } from './geometry';
-import { PALETTE } from './palette';
+import { clamp01, gridSurface, lerp, type PartBin, smoothstep } from '../../kit/shapes';
+import { PALETTE } from '../../kit/palette';
 
 /** The footprint of the whole house, in meters: canvas and crate stand on one long rectangle. */
 const FOOTPRINT = { left: -5.0, right: 5.72, halfDepth: 2.02, corner: 0.55 };

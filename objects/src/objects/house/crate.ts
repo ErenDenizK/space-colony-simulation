@@ -23,9 +23,9 @@ import {
   softBox,
   turned,
   webbing,
-} from './geometry';
+} from '../../kit/shapes';
 import { sandHeight } from './ground';
-import { blend, PALETTE, shade, wornEdges } from './palette';
+import { blend, PALETTE, shade, wornEdges } from '../../kit/palette';
 
 /**
  * The crate is the only hard volume. It carried the folded house, and it stays as the airlock.

@@ -9,7 +9,7 @@ import {
 } from 'three';
 import type { SurfaceKit } from '../../kit/surfaces';
 import { FLOOR_METERS } from './form';
-import { clamp01, lerp, smoothstep } from './geometry';
+import { clamp01, lerp, smoothstep } from '../../kit/shapes';
 
 /**
  * Soft shade where things touch the floor, the table, and the worktop. The room is lit in the

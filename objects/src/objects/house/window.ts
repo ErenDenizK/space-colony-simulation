@@ -1,7 +1,14 @@
 import { ShapeGeometry, Shape, Vector3 } from 'three';
 import { type Opening, PORTHOLE, WINDOW } from './form';
-import { button, type PartBin, place, profileRing, roundedRectangle, softBox } from './geometry';
-import { PALETTE, wornEdges } from './palette';
+import {
+  button,
+  type PartBin,
+  place,
+  profileRing,
+  roundedRectangle,
+  softBox,
+} from '../../kit/shapes';
+import { PALETTE, wornEdges } from '../../kit/palette';
 
 /** How far the room-side edge of the reveal lies behind the clamp ring. */
 export const REVEAL_DEPTH = 0.56;
