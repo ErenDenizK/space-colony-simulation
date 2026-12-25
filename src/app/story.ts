@@ -117,12 +117,13 @@ export class Story {
   /** The day on which everything has been seen, and the report on top can say what came of it. */
   private over = Infinity;
   private readonly jump: (day: number) => void;
-  private readonly ask: (question: Question) => void;
+  private readonly ask: ((question: Question) => void) | null;
   private readonly follow: (life: Life) => void;
 
+  /** Where nothing can be changed, nobody can `ask` what would have been different. */
   constructor(
     jump: (day: number) => void,
-    ask: (question: Question) => void,
+    ask: ((question: Question) => void) | null,
     follow: (life: Life) => void,
   ) {
     this.jump = jump;
@@ -367,6 +368,7 @@ export class Story {
   }
 
   private moment(beat: Beat, fresh: boolean): HTMLElement {
+    const { ask } = this;
     const event = beat.event === null || beat.future ? undefined : this.state!.log[beat.event];
     const question = event && questionAbout(this.state!, event);
     return make(
@@ -390,12 +392,13 @@ export class Story {
         ),
         beat.after && make('p', { class: 'why', text: beat.after }),
         // Only the newest moment asks, because it is the one that the picture shows.
-        question &&
+        ask &&
+          question &&
           make('button', {
             class: 'quiet if',
             text: `What if ${question.text}`,
             attributes: { type: 'button' },
-            on: { click: () => this.ask(question) },
+            on: { click: () => ask(question) },
           }),
       ),
     );
