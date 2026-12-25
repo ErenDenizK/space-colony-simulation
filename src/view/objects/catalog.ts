@@ -4,11 +4,22 @@ import type { StructureKind } from '../../core/colony/types.ts';
 import { ROOM_VARIANTS, belongings } from './belongings.ts';
 import { FACADE_VARIANTS, facade } from './facade.ts';
 import type { ObjectModel } from './model.ts';
+import { WALKER_VARIANTS, rover, walker } from './outdoors.ts';
 import { PERSON_VARIANTS, person } from './people.ts';
 import * as standIns from './stand-ins.ts';
 
 /** Things that belong to a settlement without being simulated structures. */
-export type SceneryKind = 'platform' | 'mast' | 'landing-ship' | 'person' | 'belongings' | 'facade' | 'boulder';
+export type SceneryKind =
+  | 'platform'
+  | 'mast'
+  | 'landing-pad'
+  | 'landing-ship'
+  | 'person'
+  | 'belongings'
+  | 'facade'
+  | 'walker'
+  | 'rover'
+  | 'boulder';
 export type ObjectKind = StructureKind | SceneryKind;
 
 export interface CatalogEntry {
@@ -35,10 +46,13 @@ export const CATALOG: Record<ObjectKind, CatalogEntry> = {
   'lifting-envelope': { variants: 1, create: standIns.liftingEnvelope },
   platform: { variants: 1, create: standIns.platform },
   mast: { variants: 1, create: standIns.mast },
+  'landing-pad': { variants: 1, create: standIns.landingPad },
   'landing-ship': { variants: 1, create: standIns.landingShip },
   belongings: { variants: ROOM_VARIANTS, create: belongings },
   facade: { variants: FACADE_VARIANTS, create: facade },
   person: { variants: PERSON_VARIANTS, create: person },
+  walker: { variants: WALKER_VARIANTS, create: walker },
+  rover: { variants: 1, create: rover },
   boulder: { variants: standIns.BOULDER_VARIANTS, create: standIns.boulder },
 };
 

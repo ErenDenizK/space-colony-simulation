@@ -287,36 +287,57 @@ export function foundry(): ObjectModel {
 
 export function clinic(): ObjectModel {
   return hall(11, 5, 17, [0.66, 0.65, 0.62], (shape, front) => {
-    shape.use({ color: ACCENT }).box([0, 4.2, front + 0.02], [1.2, 0.3, 0.1], 0.02);
+    // Green, because the red cross belongs to the Red Cross.
+    shape.use({ color: [0.05, 0.27, 0.17] }).box([0, 4.2, front + 0.02], [1.2, 0.3, 0.1], 0.02);
     shape.box([0, 3.75, front + 0.02], [0.3, 1.2, 0.1], 0.02);
   }, [gateSlot(11, 5, 17)]);
 }
 
 export function school(): ObjectModel {
   const shape = new Shape();
+  const radius = 12.5;
+  const height = 8.2;
   shape.use(shell([0.62, 0.55, 0.43]));
   const dome: [number, number][] = [];
-  for (let i = 0; i <= 14; i += 1) {
-    const a = (i / 14) * (Math.PI / 2);
-    dome.push([Math.cos(a) * 7.5, Math.sin(a) * 5]);
+  for (let i = 0; i <= 18; i += 1) {
+    const a = (i / 18) * (Math.PI / 2) * 0.93;
+    dome.push([Math.cos(a) * radius, Math.sin(a) * height]);
   }
-  shape.lathe(dome, 40);
+  shape.lathe(dome, 56);
+  // Ribs run up to a lantern that lights the hall below.
+  shape.use(shell([0.44, 0.4, 0.33]));
+  for (let i = 0; i < 8; i += 1) {
+    const angle = ((i + 0.5) / 8) * Math.PI * 2;
+    let before: Point | null = null;
+    for (const [r, y] of dome) {
+      const next: Point = [Math.sin(angle) * r, y, Math.cos(angle) * r];
+      if (before) shape.bar(before, next, 0.16, 8);
+      before = next;
+    }
+  }
+  shape.use({ color: TRIM, gloss: 0.3 }).lathe([[2.0, 7.9], [2.0, 8.25], [1.7, 8.3]], 28);
+  shape
+    .use({ color: [1, 0.86, 0.66], finish: FINISH.lamp, slot: 0, gloss: 0.8 })
+    .lathe([[1.55, 8.2], [1.55, 9.1]], 28);
+  shape.use({ color: TRIM, gloss: 0.3 }).lathe([[1.95, 9.1], [1.9, 9.25], [0.001, 9.9]], 28);
   const windows: WindowSlot[] = [];
   for (let i = 0; i < 8; i += 1) {
     const angle = (i / 8) * Math.PI * 2;
-    const n: Point = [Math.sin(angle) * 0.9, 0.42, Math.cos(angle) * 0.9];
-    const center: Point = [Math.sin(angle) * 6.95, 1.9, Math.cos(angle) * 6.95];
-    addPorthole(shape, center, n, 0.62, i);
+    const rise = 2.5;
+    const out = radius * Math.sqrt(1 - (rise / height) ** 2);
+    const n: Point = [Math.sin(angle) * 0.94, 0.34, Math.cos(angle) * 0.94];
+    const center: Point = [Math.sin(angle) * out, rise, Math.cos(angle) * out];
+    addPorthole(shape, center, n, 0.95, i);
     windows.push({
       center,
       heading: angle,
-      width: 1.2,
-      height: 1.2,
-      lamp: [Math.sin(angle) * 5.5, 2.2, Math.cos(angle) * 5.5],
+      width: 1.8,
+      height: 1.8,
+      lamp: [Math.sin(angle) * (out - 1.5), 2.8, Math.cos(angle) * (out - 1.5)],
     });
   }
-  shape.use(soil).lathe([[11, -0.05], [9.4, 0.35], [8.2, 0.85], [7.2, 1.05]], 40);
-  return { geometry: shape.build(), width: 21, depth: 21, height: 5, windows };
+  shape.use(soil).lathe([[16.5, -0.05], [14.6, 0.4], [13.2, 0.95], [12.1, 1.2]], 48);
+  return { geometry: shape.build(), width: 32, depth: 32, height: 10, windows };
 }
 
 export function electronicsWorks(): ObjectModel {
@@ -609,10 +630,24 @@ export function mast(): ObjectModel {
   };
 }
 
+/** Where ships land: baked ground with a rim. It stays when no ship comes any more. */
+export function landingPad(): ObjectModel {
+  const shape = new Shape();
+  shape.use({ color: [0.3, 0.29, 0.28], soiled: 0.4 }).lathe([[15, -0.05], [15, 0.16], [14.6, 0.25], [0.001, 0.25]], 56);
+  shape.use({ color: [0.12, 0.115, 0.11], soiled: 0.2 });
+  shape.lathe([[8.5, 0.262], [0.001, 0.262]], 48);
+  shape.use({ color: ACCENT, soiled: 0.4 });
+  for (let i = 0; i < 8; i += 1) {
+    const a = (i / 8) * Math.PI * 2;
+    shape.at(Math.sin(a) * 12.4, 0.25, Math.cos(a) * 12.4, a).box([0, 0, 0], [0.7, 0.025, 2.2], 0.004);
+  }
+  shape.at(0, 0, 0);
+  return { geometry: shape.build(), width: 32, depth: 32, height: 0.3, windows: [] };
+}
+
 /** The ship that comes and goes, on its pad. */
 export function landingShip(): ObjectModel {
   const shape = new Shape();
-  shape.use({ color: [0.3, 0.29, 0.28], soiled: 0.4 }).lathe([[15, -0.05], [15, 0.16], [14.6, 0.25], [0.001, 0.25]], 56);
   shape.use({ color: [0.66, 0.65, 0.62], gloss: 0.4 });
   shape.lathe([[2.2, 3.2], [2.9, 4.2], [3.25, 7], [3.2, 11], [2.8, 15], [2, 18.6], [1, 21], [0.001, 22]], 36);
   shape.use({ color: TRIM }).lathe([[1.7, 2.3], [1.35, 3.2], [2.2, 3.25]], 28);

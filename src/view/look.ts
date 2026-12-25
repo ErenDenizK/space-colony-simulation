@@ -209,7 +209,13 @@ export function createLook(planet: Planet, facts: PlanetFacts): Look {
     26_000,
     60_000,
   );
-  const gasHeight = clamp(560 + 29 * facts.scaleHeightKilometers, 600, 1_500);
+  // Thin air makes a thin rim. How much light it takes on the way down stays the same.
+  const dense = lerp(
+    0.5,
+    1,
+    smoothstep(-2.3, 0, Math.log10(Math.max(facts.site.pressureBar, 1e-6))),
+  );
+  const gasHeight = clamp(560 + 29 * facts.scaleHeightKilometers, 600, 1_500) * dense;
 
   // Gas scatters blue light most. Its optical depth is the planet's own.
   const gas: Medium = {

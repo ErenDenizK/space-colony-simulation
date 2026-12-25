@@ -171,6 +171,7 @@ const CASTS_SHADE = {
     kind !== 'person' &&
     kind !== 'belongings' &&
     kind !== 'facade' &&
+    kind !== 'landing-pad' &&
     kind !== 'boulder',
 };
 
@@ -279,6 +280,7 @@ export class Stage {
   private terrain: Mesh | null = null;
   private terrainDepth: Mesh | null = null;
   private readonly batches = new Map<ObjectModel, ObjectBatch>();
+  private readonly traffic = new Map<ObjectModel, ObjectBatch>();
   private readonly objects = new Group();
   private readonly objectDepths = new Group();
   private readonly barScene = new Scene();
@@ -315,6 +317,8 @@ export class Stage {
   private readonly lampTarget: WebGLRenderTarget;
   private readonly poolTarget: WebGLRenderTarget;
   private shadowsStale = true;
+  /** Something small has moved close to the settlement. */
+  private nearShadowsStale = false;
   private poolsStale = true;
   private lampStale = true;
   private readonly starDirection = new Vector3(0, 1, 0);
@@ -473,6 +477,7 @@ export class Stage {
       uImage: value<Texture | null>(null),
       uGlowImage: value<Texture | null>(null),
       uGlowShare: value(0.1),
+      uContrast: value(1),
     });
     this.finishMaterial = this.pass(FINISH_FRAGMENT, {
       uImage: value<Texture | null>(null),
@@ -698,8 +703,35 @@ export class Stage {
     this.lampStale = true;
   }
 
-  private batchFor(model: ObjectModel, count: number): ObjectBatch {
-    const old = this.batches.get(model);
+  /** Places what moves outside. Cheap enough for every frame, except for the shadows. */
+  setTraffic(placements: readonly Placement[], shadows = true): void {
+    const counts = new Map<ObjectBatch, number>();
+    const upright = new Vector3(0, 1, 0);
+    const turn = new Quaternion();
+    const matrix = new Matrix4();
+    const place = new Vector3();
+    const size = new Vector3();
+    for (const p of placements) {
+      const batch = this.batchFor(objectModel(p.kind, p.variant), placements.length, this.traffic);
+      const i = counts.get(batch) ?? 0;
+      counts.set(batch, i + 1);
+      turn.setFromAxisAngle(upright, p.heading);
+      matrix.compose(place.set(p.x, p.y, p.z), turn, size.setScalar(p.scale));
+      batch.mesh.setMatrixAt(i, matrix);
+      batch.state.setXYZW(i, 0, 0, 0.5, 1);
+    }
+    for (const batch of this.traffic.values()) {
+      const count = counts.get(batch) ?? 0;
+      setCount(batch, count);
+      if (count === 0) continue;
+      batch.mesh.instanceMatrix.needsUpdate = true;
+      batch.state.needsUpdate = true;
+    }
+    if (shadows && this.starDirection.y > 0) this.nearShadowsStale = true;
+  }
+
+  private batchFor(model: ObjectModel, count: number, batches = this.batches): ObjectBatch {
+    const old = batches.get(model);
     if (old && old.capacity >= count) return old;
     if (old) {
       for (const mesh of [old.mesh, old.depth, old.bars]) {
@@ -737,7 +769,7 @@ export class Stage {
     this.objects.add(mesh);
     this.objectDepths.add(depth);
     const batch = { mesh, depth, bars, state, capacity, own };
-    this.batches.set(model, batch);
+    batches.set(model, batch);
     return batch;
   }
 
@@ -1100,12 +1132,12 @@ export class Stage {
     (this.shared.uDrift!.value as Vector3).copy(meters);
   }
 
-  private renderShadows(): void {
+  private renderShadows(maps: number = SHADOW_HALVES.length): void {
     const matrices = this.shared.uShadowMatrix!.value as Matrix4[];
     const texels = this.shared.uShadowTexel!.value as Vector4;
     const bias = new Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
     const relief = (this.world?.look.relief ?? 300) * 2.4;
-    SHADOW_HALVES.forEach((half, i) => {
+    SHADOW_HALVES.slice(0, maps).forEach((half, i) => {
       const camera = new OrthographicCamera(-half, half, half, -half, 0, 1);
       const center = i === 0 ? this.shadowCenter : new Vector3();
       const back = Math.min(half * 3 + relief, half * 3 + 2600);
@@ -1126,7 +1158,7 @@ export class Stage {
       this.renderer.clear(true, true, false);
       this.renderer.render(this.shadowScene, camera);
     });
-    this.shadowsStale = false;
+    if (maps === SHADOW_HALVES.length) this.shadowsStale = false;
   }
 
   /** Draws what the lamp in the target room sees, so that its light falls out in the right shape. */
@@ -1250,9 +1282,10 @@ export class Stage {
     const ground = 0.16 + pale * luminance(look.ground.plain) + 0.1 * look.ground.frost;
     const near = (key * Math.PI) / (ground * total);
     // From orbit the lit side is in view, so the eye settles for it.
-    const orbit = star ? 3.4 / Math.pow(star.irradiance * (0.35 + ground), 0.85) : near;
+    const orbit = star ? 4.1 / Math.pow(star.irradiance * (0.35 + ground), 0.85) : near;
     const exposure = Math.exp(lerp(Math.log(near), Math.log(orbit), height));
     this.exposureNow = exposure;
+    this.developMaterial.uniforms.uContrast!.value = lerp(1, star ? 1.32 : 1.1, height);
     this.shared.uExposure!.value = exposure;
     // Lamps and the night sky are drawn relative to the adapted eye.
     const dark = 260 / exposure;
@@ -1281,6 +1314,8 @@ export class Stage {
     const { renderer, camera, shared } = this;
     renderer.info.reset();
     if (this.shadowsStale && this.world.look.star) this.renderShadows();
+    else if (this.nearShadowsStale && this.world.look.star) this.renderShadows(2);
+    this.nearShadowsStale = false;
     if (this.poolsStale) this.buildPools();
     if (this.lampStale) this.renderLamp();
     this.adapt(eye.height);

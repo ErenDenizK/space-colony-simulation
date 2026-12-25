@@ -9,6 +9,7 @@ import { descentPose, type DescentPath } from './descent.ts';
 import { objectModel } from './objects/catalog.ts';
 import { MAX_WINDOW_SLOTS } from './objects/model.ts';
 import { figureOf } from './objects/people.ts';
+import { planTraffic, trafficAt, type Walk } from './traffic.ts';
 import { facadeVariant } from './objects/facade.ts';
 import { companyOf, facadeFor, isMirrored, lifeAtHome, poseOf, roomFor } from './household.ts';
 import { NeglectRecord, packNeglect } from './neglect.ts';
@@ -32,6 +33,10 @@ const STORY_DAYS = 500;
 
 /** Seconds in which the eye turns from one window to another. */
 const TURN_SECONDS = 6;
+/** Days that a ship stands on its pad, days that it takes to come down or leave, and how high it goes. */
+const SHIP_STAY = 420;
+const SHIP_DAYS = 25;
+const SHIP_TOP = 2600;
 /** How far back up the way the eye rises to clear the roofs between two windows. */
 const TURN_RISE = 0.24;
 
@@ -52,6 +57,11 @@ export class ColonyView {
   private plan: SettlementPlan | null = null;
   private stays: Stay[] = [];
   private neglect: NeglectRecord | null = null;
+  private walks: Walk[] = [];
+  /** Seconds that the people outside have been walking. */
+  private walked = 0;
+  /** Days on which a ship came down. */
+  private landings: number[] = [];
   private path: DescentPath | null = null;
   /** The way to the window before, while the eye turns from it to the new one. */
   private oldPath: DescentPath | null = null;
@@ -65,6 +75,8 @@ export class ColonyView {
   private day = 0;
   private clock = 0.8;
   private shownKey = '';
+  /** Whether the visitor asked for less movement. Then people outside stand still. */
+  calm = false;
   /** 0 in orbit, 1 at the window. */
   position = 0;
   /** Part of the canvas that something else covers, as shares of its width and height. */
@@ -87,6 +99,19 @@ export class ColonyView {
     this.updatePath();
   }
 
+  /**
+   * Height of the ship above its pad, or null while there is none. A ship stays until
+   * its way home opens, and the last one leaves an empty pad.
+   */
+  private shipHeight(): number | null {
+    const landed = this.landings.findLast((day) => day <= this.day + SHIP_DAYS);
+    if (landed === undefined) return null;
+    const since = this.day - landed;
+    if (since > SHIP_STAY + SHIP_DAYS) return null;
+    const away = Math.max(0, -since, since - SHIP_STAY) / SHIP_DAYS;
+    return away * away * SHIP_TOP;
+  }
+
   /** Takes the settlement away, because nobody has settled under these conditions. */
   clearRun(): void {
     this.state = null;
@@ -96,6 +121,8 @@ export class ColonyView {
     this.litHomes = 0;
     this.target = null;
     this.path = null;
+    this.walks = [];
+    this.stage.setTraffic([]);
     this.stage.setSettlement(
       [],
       [],
@@ -127,6 +154,10 @@ export class ColonyView {
     );
     this.stays = assignWindows(state.people, state.clock.day);
     this.neglect = new NeglectRecord(state);
+    this.landings = [
+      0,
+      ...state.log.filter((event) => event.kind === 'ship-arrived').map((event) => event.day),
+    ];
     this.shownKey = '';
     this.target = null;
   }
@@ -144,6 +175,7 @@ export class ColonyView {
     const { state, plan } = this;
     if (!state || !plan) return;
     const growthOf = (placement: Placement): number => {
+      if (placement.kind === 'landing-ship') return this.shipHeight() === null ? 0 : 1;
       if (placement.structure === null) return 1;
       const structure = state.structures[placement.structure]!;
       const risen =
@@ -170,7 +202,13 @@ export class ColonyView {
     this.target ??= this.chooseTarget(lights, (row) => growthOf(plan.placements[row]!) >= 1);
 
     const inside = this.households(lights);
-    const placements = [...plan.placements, ...inside.map((p) => p.placement)];
+    const flying = this.shipHeight();
+    const placements = [
+      ...plan.placements.map((p) =>
+        p.kind === 'landing-ship' && flying ? { ...p, y: p.y + flying } : p,
+      ),
+      ...inside.map((p) => p.placement),
+    ];
     const allLights = new Float32Array(placements.length * MAX_WINDOW_SLOTS);
     allLights.set(lights);
     inside.forEach((p, i) => {
@@ -184,6 +222,7 @@ export class ColonyView {
         if (p.structure === null) return '';
         return `${Math.round(growthOf(p) * 20)}`;
       }),
+      flying,
       ...wear,
       ...inside.map(
         ({ key, placement }) => `${key}/${placement.variant}/${placement.scale.toFixed(2)}`,
@@ -200,6 +239,17 @@ export class ColonyView {
     }
     this.stage.setLights(allLights, this.target);
     this.updatePath();
+    const goal = this.target ? plan.placements[this.target.placement]! : { x: 0, z: 0 };
+    this.walks = planTraffic(
+      state,
+      plan,
+      this.stays,
+      this.day,
+      this.facts?.star && !this.planet?.parameters.tidallyLocked ? this.clock : null,
+      (x, z) => groundAt(this.world!, this.terrain!, x, z),
+      goal,
+    );
+    this.stage.setTraffic(trafficAt(this.walks, this.walked));
   }
 
   /** How neglected a thing looks, packed into one number. Rocks and people never do. */
@@ -426,9 +476,18 @@ export class ColonyView {
     this.refresh();
   }
 
-  /** Lets time pass for the eye. Returns whether it is still turning to another window. */
+  /** Lets seconds pass for the eye and for the people outside. Returns whether anything moved. */
   advance(seconds: number): boolean {
-    if (this.turned >= 1) return false;
+    // People outside are too small to be seen from high above.
+    const walking = this.walks.length > 0 && this.position > 0.4 && !this.calm;
+    if (walking) {
+      // Nobody sees a shadow lag by a step, and redrawing all of them takes time.
+      const step = Math.floor(this.walked * 7);
+      this.walked += seconds;
+      const stepped = Math.floor(this.walked * 7) > step;
+      this.stage.setTraffic(trafficAt(this.walks, this.walked), stepped);
+    }
+    if (this.turned >= 1) return walking;
     this.turned = Math.min(1, this.turned + seconds / TURN_SECONDS);
     if (this.turned >= 1) this.oldPath = null;
     return true;

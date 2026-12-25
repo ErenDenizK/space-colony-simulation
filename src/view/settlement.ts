@@ -89,18 +89,25 @@ function homeSlots(pattern: Pattern, front: number, random: RandomStream): Slot[
   }
 }
 
-/** Straight rows, each standing in the gaps of the one before. */
+/** Straight rows in blocks of four, with lanes between the blocks. */
 function rowSlots(front: number, random: RandomStream): Slot[] {
   const slots: Slot[] = [];
   for (let row = 0; row < 20; row += 1) {
     const forward = 26 + row * 37;
     const lean = random.between(-0.02, 0.02);
     for (let i = -26; i <= 26; i += 1) {
-      const right = (i + (row % 2) * 0.5) * 21 + random.between(-0.8, 0.8);
+      // Every few houses, a lane runs through all rows, and some places stay open.
+      const block = Math.floor((i + 2) / 4);
+      if (random.chance(0.09)) continue;
+      const right = i * 19.5 + block * 15 + random.between(-1.2, 1.2);
       slots.push({
-        ...ahead(front, right, forward + right * lean + random.between(-0.7, 0.7)),
+        ...ahead(
+          front,
+          right,
+          forward + Math.floor(row / 3) * 16 + right * lean + random.between(-1.6, 1.6),
+        ),
         heading: front + random.between(-0.035, 0.035),
-        cost: Math.hypot(right * 0.62, forward) + random.between(0, 14),
+        cost: Math.hypot(right * 0.62, forward) + random.between(0, 26),
       });
     }
   }
@@ -280,7 +287,17 @@ function planOnGround(
   };
 
   put('mast', null, { ...place(front, 0.4, 7), heading: front, cost: 0 }, 0);
-  put('landing-ship', null, { ...place(front, 1.02, 205), heading: front, cost: 0 }, 0);
+  const pad = { ...place(front, 1.02, 205), heading: front, cost: 0 };
+  put('landing-pad', null, pad, 0);
+  put('landing-ship', null, pad, 0);
+  // Nobody builds where a ship might come down.
+  taken.push({ x: pad.x, z: pad.z, r: 62 });
+  // The first school and the first clinic face the square. They are the heart of the place.
+  const heart: Partial<Record<StructureKind, Slot>> = {
+    school: { ...ahead(front, -9, -33), heading: front, cost: 0 },
+    clinic: { ...ahead(front, 29, -20), heading: front - 0.9, cost: 0 },
+  };
+  for (const slot of Object.values(heart)) taken.push({ x: slot.x, z: slot.z, r: 16 });
 
   const used = new Set<Slot>();
   const fallen = new Map<StructureKind, { day: number; row: number }[]>();
@@ -290,6 +307,13 @@ function planOnGround(
     fallen.set(structure.kind, wrecks);
     const fell = structure.timeline.find((change) => change.status === 'ruined')?.day;
     const wreck = wrecks.findIndex(({ day }) => day <= structure.builtDay - CLEARING_DAYS);
+    const own = heart[structure.kind];
+    if (own) {
+      delete heart[structure.kind];
+      if (fell !== undefined) wrecks.push({ day: fell, row: placements.length });
+      put(structure.kind, structure.id, own, structure.id);
+      continue;
+    }
     if (wreck >= 0) {
       const old = placements[wrecks.splice(wreck, 1)[0]!.row]!;
       old.until = structure.builtDay;

@@ -23,7 +23,7 @@ const HALF = 78;
 const SIZE = HALF * 2 + 1;
 
 /** Nothing walks to these, or they are too far out. */
-const SKIPPED = new Set(['lifting-envelope', 'platform', 'mast', 'boulder', 'person']);
+const SKIPPED = new Set(['lifting-envelope', 'platform', 'mast', 'boulder', 'landing-ship']);
 
 export function planPaths(placements: readonly Placement[], key: string): WornPath[] {
   const cost = new Float32Array(SIZE * SIZE);
@@ -35,7 +35,7 @@ export function planPaths(placements: readonly Placement[], key: string): WornPa
     return i < 1 || k < 1 || i >= SIZE - 1 || k >= SIZE - 1 ? -1 : k * SIZE + i;
   };
   for (const p of placements) {
-    if (p.kind === 'mast' || p.kind === 'boulder' || p.kind === 'person') continue;
+    if (p.kind === 'mast' || p.kind === 'boulder' || p.kind === 'landing-ship') continue;
     const model = objectModel(p.kind, p.variant);
     const halfWidth = model.width / 2 + 1.5;
     const halfDepth = model.depth / 2 + 1.5;
@@ -50,7 +50,8 @@ export function planPaths(placements: readonly Placement[], key: string): WornPa
 
   // One search outward from the square finds the way from everywhere.
   const from = new Int32Array(SIZE * SIZE).fill(-1);
-  const total = new Float32Array(SIZE * SIZE).fill(Infinity);
+  // As exact as the sums it is compared with. Rounded sums would drop cells and cut ways short.
+  const total = new Float64Array(SIZE * SIZE).fill(Infinity);
   const start = cellOf(0, 0);
   total[start] = 0;
   const heap: [number, number][] = [[0, start]];
@@ -127,7 +128,7 @@ export function planPaths(placements: readonly Placement[], key: string): WornPa
     paths.push({
       placement: row,
       points: smooth(points),
-      width: field || p.kind === 'landing-ship' ? 2.6 : 1.5,
+      width: field || p.kind === 'landing-pad' ? 2.6 : 1.5,
     });
   });
   return paths;

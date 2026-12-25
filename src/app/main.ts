@@ -31,7 +31,7 @@ const PLAY_SECONDS = 55;
 /** Seconds for the way down, or back up. */
 const DESCENT_SECONDS = 19;
 /** Height of the star, as a sine, when a planet appears: enough light to see what the place is. */
-const ARRIVAL_SINE = 0.45;
+const ARRIVAL_SINE = 0.34;
 /** Height of the star once people live there: dusk, so that their windows can be seen. */
 const SETTLED_SINE = -0.1;
 /** Where the eye waits while the years pass: near enough to see the settlement grow. */
@@ -55,6 +55,7 @@ const sheet = document.querySelector<HTMLElement>('#sheet')!;
 const quality = chooseQuality();
 const jobs = new Jobs();
 const view = new ColonyView(canvas, quality);
+view.calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 let base: Planet = PRESETS[0]!;
 let planet: Planet = base;
