@@ -88,6 +88,8 @@ import {
   TERRAIN_VERTEX,
 } from './shaders/terrain.ts';
 import { LEAST_STEP } from './terrain-mesh.ts';
+import { NEAR_HALF, nearMiddle } from './ground-map.ts';
+import { NearGround } from './near-ground.ts';
 import { buildChop } from './sea.ts';
 import { SEA_LAMPS } from './shaders/sea.ts';
 import { Water } from './water.ts';
@@ -109,6 +111,10 @@ export interface Quality {
   shadowSize: number;
   /** Segments of the terrain mesh around the settlement. */
   terrainSegments: number;
+  /** Texels along each half of the map of what has settled around things. */
+  settledSize: number;
+  /** Distance between two corners of the fine ground around the eye, in meters. */
+  nearStep: number;
 }
 
 export const QUALITIES: Record<Quality['name'], Quality> = {
@@ -122,6 +128,8 @@ export const QUALITIES: Record<Quality['name'], Quality> = {
     cloudSteps: 6,
     shadowSize: 1024,
     terrainSegments: 360,
+    settledSize: 512,
+    nearStep: 0.5,
   },
   medium: {
     name: 'medium',
@@ -133,6 +141,8 @@ export const QUALITIES: Record<Quality['name'], Quality> = {
     cloudSteps: 9,
     shadowSize: 2048,
     terrainSegments: 560,
+    settledSize: 1024,
+    nearStep: 0.32,
   },
   high: {
     name: 'high',
@@ -144,6 +154,8 @@ export const QUALITIES: Record<Quality['name'], Quality> = {
     cloudSteps: 14,
     shadowSize: 2048,
     terrainSegments: 768,
+    settledSize: 1024,
+    nearStep: 0.25,
   },
 };
 
@@ -188,6 +200,8 @@ export interface Split {
   at: number;
 }
 
+/** From this height above the ground on, nobody sees that its mesh is coarse. */
+const NEAR_GROUND_BELOW = 45;
 const WARM: Rgb = [1, 0.62, 0.27];
 /** Share of the lost light, on a scale of powers, by which a storm looks darker than a clear day. */
 const STORM_DIMMING = 0.42;
@@ -385,6 +399,7 @@ export class Stage {
   private readonly materials: ReturnType<Stage['createMaterials']>;
   private readonly terrain = new Group();
   private readonly terrainDepth = new Group();
+  private readonly nearGround: NearGround;
   private readonly barScene = new Scene();
   private readonly solids = new Group();
   private readonly depths = new Group();
@@ -534,6 +549,10 @@ export class Stage {
       uDeckShade: value(new Vector4()),
       uWorn: value<Texture | null>(null),
       uWornArea: value(new Vector2(1, 0)),
+      uSettled: value<Texture | null>(null),
+      uSettledTown: value(new Vector4(0, 0, 1, 0)),
+      uSettledNear: value(new Vector4(0, 0, 1, 0)),
+      uNearGround: value(new Vector4(0, 0, 1, 0)),
       uCloudMap: value<Texture | null>(null),
       uCloudTurn: value(0),
       uLit: value<Texture | null>(null),
@@ -558,13 +577,14 @@ export class Stage {
       uMotions: MOTIONS.uniform,
     };
     this.materials = this.createMaterials();
+    this.nearGround = new NearGround(NEAR_HALF * 0.8, quality.nearStep);
 
     this.stars = this.createStars();
     this.bodies = new Bodies(this.shared.uNoise!);
     this.point = new Bodies(this.shared.uNoise!);
     // After the stars, which they hide, and before everything that is thin enough to see through.
     this.bodies.mesh.renderOrder = 12;
-    this.scene.add(this.stars, this.bodies.mesh, this.terrain, this.solids);
+    this.scene.add(this.stars, this.bodies.mesh, this.terrain, this.nearGround.mesh, this.solids);
     this.shadowScene.add(this.terrainDepth, this.depths);
     this.barScene.add(this.lines, this.point.mesh);
     this.town = this.addTown();
@@ -639,6 +659,7 @@ export class Stage {
       materialsFor: (model) => this.materialsOf(model),
       depthTarget: (width, height) => this.depthTarget(width, height),
       shadowSize: this.quality.shadowSize,
+      settledSize: this.quality.settledSize,
       shadows: this.shadowScene,
       ground: this.terrainDepth,
     });
@@ -834,6 +855,11 @@ export class Stage {
         group.add(patch);
       }
     }
+    this.nearGround.setGround(
+      mesh,
+      this.quality.terrainSegments,
+      world.sea ? this.materials.nearShore : this.materials.nearTerrain,
+    );
     for (const town of this.towns) town.forget();
   }
 
@@ -890,8 +916,24 @@ export class Stage {
         uniforms: this.shared,
         defines: { SEA: 1 },
       }),
+      /** The same, for the finer mesh around the eye. */
+      nearTerrain: new RawShaderMaterial({
+        glslVersion,
+        vertexShader: TERRAIN_VERTEX,
+        fragmentShader: TERRAIN_FRAGMENT,
+        uniforms: this.shared,
+        defines: { FINE: 1 },
+      }),
+      nearShore: new RawShaderMaterial({
+        glslVersion,
+        vertexShader: TERRAIN_VERTEX,
+        fragmentShader: TERRAIN_FRAGMENT,
+        uniforms: this.shared,
+        defines: { SEA: 1, FINE: 1 },
+      }),
       terrainDepth: new RawShaderMaterial({
         glslVersion,
+        uniforms: this.shared,
         vertexShader: TERRAIN_DEPTH_VERTEX,
         fragmentShader: DEPTH_FRAGMENT,
         side: DoubleSide,
@@ -1219,6 +1261,29 @@ export class Stage {
     (this.shared.uHazeForward!.value as Vector3).copy(vector(haze.forward));
   }
 
+  /** Height of the ground below a place near the settlement, or of its middle farther out. */
+  private heightBelow({ x, z }: Vector3): number {
+    const { lay } = this.world!;
+    if (!lay || Math.max(Math.abs(x), Math.abs(z)) >= lay.half) return 0;
+    const on = (value: number): number =>
+      Math.min(Math.floor((value / lay.half) * 0.5 * lay.size + 0.5 * lay.size), lay.size - 1);
+    return lay.values[(on(z) * lay.size + on(x)) * 2]!;
+  }
+
+  /** Lays the finer mesh around the eye, or takes it away where nobody would see it. */
+  private layNearGround({ position, target }: EyePose, isLow: boolean): void {
+    const { nearGround } = this;
+    const area = this.shared.uNearGround!.value as Vector4;
+    const [x, z] = nearMiddle(position, target);
+    if (!isLow || this.world!.look.cloudWorld || !nearGround.reaches(x, z)) {
+      nearGround.hide();
+      area.w = 0;
+      return;
+    }
+    nearGround.show(x, z);
+    area.set(x, z, NEAR_HALF * 0.8, 1);
+  }
+
   /** By day, the shade on the clouds shows from orbit where a floating settlement is. */
   private shadeDeck({ reach }: Town, eye: EyePose): void {
     const { shared } = this;
@@ -1265,10 +1330,12 @@ export class Stage {
         ].filter(({ from, to }) => to > from)
       : [{ town: this.town, from: 0, to: 1 }];
     MOTIONS.upload(renderer);
+    const ground = this.heightBelow(eye.position);
     for (const { town } of parts) {
       town.hold();
-      if (near) town.prepare(this.world);
+      if (near) town.prepare(this.world, eye, ground);
     }
+    this.layNearGround(eye, near && eye.position.y - ground < NEAR_GROUND_BELOW);
     this.adapt(
       eye.height,
       eye.position.y,

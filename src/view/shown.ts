@@ -11,13 +11,14 @@ import { fitPattern } from './look.ts';
 import { standAmong } from './graves.ts';
 import { benchOn, isEvening, pennantAt, sittersOn, feelLikeSitting } from './bench.ts';
 import { heapAt, heapGrowth, standOn, stonesOn, type Stand } from './lookout.ts';
-import { NeglectRecord, packNeglect, type Beds } from './neglect.ts';
+import { NeglectRecord, neglectAfter, packNeglect, type Beds } from './neglect.ts';
 import { objectModel } from './objects/catalog.ts';
 import { MAX_LAMPS } from './objects/model.ts';
 import { figureOf, RESIDENTS } from './objects/people.ts';
 import { rotorOf, turned, type Rotor } from './rotors.ts';
 import { footprint, planSettlement, type Placement, type SettlementPlan } from './settlement.ts';
 import { giantBearing, starDirection } from './sky.ts';
+import { rainOf, settlingOf } from './settling.ts';
 import { SignRecord, outdoorsOn } from './signs.ts';
 import type { Terrain } from './terrain.ts';
 import type { TargetWindow, Town } from './town.ts';
@@ -44,6 +45,9 @@ const LEAST_FROST = 0.02;
 const SHIP_STAY = 420;
 const SHIP_DAYS = 25;
 const SHIP_TOP = 2600;
+
+/** Days after which the ground around things is shaped anew. */
+const SETTLING_DAYS = 90;
 
 /** Height of a roof over the ground of its house, in meters. */
 const ROOF = 4;
@@ -99,6 +103,7 @@ export class ShownColony {
   private readonly growth: (day: number) => number;
   private lights: Float32Array = new Float32Array(0);
   private shownKey = '';
+  private settledKey = '';
   private day = 0;
   private clock = 0.8;
   private lastStand: Stand | null | undefined;
@@ -304,6 +309,7 @@ export class ShownColony {
       );
     }
     this.town.setWarmth(this.warmth?.rings(this.day) ?? []);
+    this.settle();
     // A disease changes the color of leaves and throws no other shadow, so nothing is built anew.
     this.town.setWear(
       placements.map((p, row) =>
@@ -316,6 +322,39 @@ export class ShownColony {
     const goal = this.target ? plan.placements[this.target.placement]! : { x: 0, z: 0 };
     this.walks = planTraffic(state, plan, this.stays, this.day, this.hour, this.ground, goal);
     this.move(walked, true);
+  }
+
+  /** Lets wind, rain, and feet shape the ground around everything that stands. */
+  private settle(): void {
+    const { plan, state, day, place, neglect } = this;
+    if (place.world.look.cloudWorld) return;
+    const { footing } = place.world.surface;
+    // A drift grows over years, so a few steps in each of them are enough.
+    const step = Math.floor(day / SETTLING_DAYS);
+    const key = [
+      step,
+      ...plan.placements.map((p) => (this.growthOf(p) >= 0.3 ? 1 : 0)),
+      this.deserted,
+    ].join('');
+    if (key === this.settledKey) return;
+    this.settledKey = key;
+    const settling = settlingOf(
+      plan.placements,
+      (row) => {
+        const p = plan.placements[row]!;
+        const since =
+          p.structure === null ? (p.from ?? 0) : state.structures[p.structure]!.builtDay;
+        return {
+          risen: this.growthOf(p),
+          // Rocks have lain there since long before.
+          years: p.kind === 'boulder' ? Infinity : (day - since) / DAYS_PER_YEAR,
+          neglect: p.kind === 'boulder' ? 0 : neglect.at(p.structure, day).neglect,
+        };
+      },
+      footing,
+    );
+    const gone = neglectAfter((day - neglect.endedDay) / DAYS_PER_YEAR);
+    this.town.setSettling(settling, rainOf(footing), 1 - gone);
   }
 
   /** Lets people walk on and rotors turn. Returns false if nothing moves. */

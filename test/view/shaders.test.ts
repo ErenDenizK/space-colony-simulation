@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import * as bodies from '../../src/view/shaders/bodies.ts';
 import * as object from '../../src/view/shaders/object.ts';
 import * as passes from '../../src/view/shaders/passes.ts';
+import * as settled from '../../src/view/shaders/settled.ts';
 import * as terrain from '../../src/view/shaders/terrain.ts';
 
 /**
@@ -86,10 +87,13 @@ function variants(source: string): Defines[] {
   if (asks('BAR')) shapes.push({ BAR: 'NEAR' }, { BAR: 'FAR' });
   if (asks('FILM')) shapes.push({ FILM: '1' });
   if (asks('SEA')) shapes.push({ SEA: '1' });
+  if (asks('FINE')) shapes.push({ FINE: '1' }, { FINE: '1', SEA: '1' });
+  if (asks('WAYS')) shapes.push({ WAYS: '1' });
+  if (asks('SWEPT')) shapes.push({ SWEPT: '1' }, { SWEPT: '2' });
   return asks('HOSTED') ? shapes.flatMap((shape) => [shape, { ...shape, HOSTED: '1' }]) : shapes;
 }
 
-const programs = [bodies, object, passes, terrain].flatMap((file) =>
+const programs = [bodies, object, passes, settled, terrain].flatMap((file) =>
   Object.entries(file).filter(
     (entry): entry is [string, string] =>
       typeof entry[1] === 'string' && entry[1].includes('void main'),
@@ -99,7 +103,7 @@ const programs = [bodies, object, passes, terrain].flatMap((file) =>
 describe('programs for the graphics card', () => {
   it('are all looked at', () => {
     expect(programs.length).toBeGreaterThan(12);
-    const known = new Set(['BAR', 'FILM', 'HOSTED', 'SEA', 'NEAR', 'FAR', 'defined']);
+    const known = new Set('BAR FILM HOSTED SEA NEAR FAR FINE WAYS SWEPT SOILED defined'.split(' '));
     for (const [name, source] of programs)
       for (const [, condition] of source.matchAll(/^\s*#\s*(?:if|ifdef|ifndef|elif)\s+(.*)$/gm))
         for (const [word] of condition!.matchAll(/\b[A-Za-z_]\w*/g))

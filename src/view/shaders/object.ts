@@ -8,6 +8,7 @@ import { DYE_STEP, DYES } from '../objects/people.ts';
 import { AIR, LAY, LIGHT } from './air.ts';
 import { MOTION } from './motion.ts';
 import { NEAR_AIR, RAY } from './passes.ts';
+import { SETTLED_MAP } from './settled.ts';
 import { GROUND } from './terrain.ts';
 
 /** Reads the packed number of `src/view/neglect.ts`, and lets wrecks give way. */
@@ -122,6 +123,10 @@ ${MOTION}
 #ifdef HOSTED
 ${DYE}
 #endif
+#if !defined(BAR) && !defined(FILM) && !defined(HOSTED)
+#define SOILED
+${SETTLED_MAP}
+#endif
 void main() {
   vec2 wear = wearOf(state.y);
   vec3 here = position;
@@ -173,6 +178,12 @@ void main() {
     vec2 fall = vec2(layAt(world.xz + e.xy, lies) - layAt(world.xz - e.xy, lies),
       layAt(world.xz + e.yx, lies) - layAt(world.xz - e.yx, lies)) / 5.0;
     vNormal -= vec3(fall.x, 0.0, fall.y) * max(vNormal.y, 0.0);
+#ifdef SOILED
+    // Wind and feet have shaped the ground around it since. A thin skirt disappears below that,
+    // and a bank stands in it.
+    float bank = smoothstep(0.1, 0.6, at.y);
+    world.y += settledLift(world.xz) * (1.0 - bank) - 0.25 * (1.0 - bank);
+#endif
   }
   vPosition = world.xyz;
   vLocal = position;
@@ -345,8 +356,22 @@ vec3 shaded() {
   } else if (finish == 5) {
     // Loose rock comes from the walls around, each piece from its own layer.
     vec3 planet = onPlanet(vPosition);
-    float layer = vState.z * 900.0 + base * 6.0;
-    color = groundColor(vPosition, planet, layer, level, 0.8, 0.5) * mix(0.8, 1.0, smoothstep(0.0, 0.5, base));
+    float size = length(vPlace[0].xyz);
+    vec3 on = vLocal * size;
+    float layer = vState.z * 900.0 + on.y * 6.0;
+    vec3 dust = mix(uPlain, uFrostColor, uFrost);
+    color = mix(groundColor(vPosition, planet, layer, 0.0, 0.8, 0.5), uPatch * 0.62, 0.42);
+    // It broke, so its faces are rough, and grit has pitted them.
+    float close = 1.0 - smoothstep(12.0, 45.0, away / max(size, 0.4));
+    vec4 broken = texture(uNoise, on / 2.3 + vState.z * 7.0);
+    vec4 pitted = texture(uNoise, on.zxy / 0.71 + vState.z * 3.0);
+    n = unit(n + (broken.rgb - 0.5) * 0.34 + (pitted.gbr - 0.5) * 0.42 * close);
+    level = dot(n, up);
+    color *= 0.72 + 0.4 * broken.g + 0.26 * (pitted.r - 0.5) * close;
+    // Dust lies on what faces the sky, and soil has stuck to its foot.
+    color = mix(color, dust, 0.6 * smoothstep(0.5, 0.95, level + (pitted.g - 0.5) * 0.4));
+    float foot = vPosition.y - vPlace[3].y - 0.12 * size + (broken.r - 0.5) * 0.16 * size;
+    color = mix(color, dust * 0.86, 0.75 * smoothstep(0.24 * size, 0.0, foot));
   } else {
     bool cloud = uCloudWorld > 0.5;
     vec3 grime = settling();
@@ -548,7 +573,8 @@ void main() {
   vec3 at = finishOf() == 1 && uCloudWorld > 0.5 ? vec3(0.0) : slumped(here, wreck, state.z);
   vec4 world = instanceMatrix * vec4(at, 1.0);
   float lies = instanceMatrix[3].y;
-  if (finishOf() == 1) world.y += layAt(world.xz, lies) - layAt(instanceMatrix[3].xz, lies);
+  // A thin skirt of soil lies below the ground that wind and feet have shaped since.
+  if (finishOf() == 1) world.y += layAt(world.xz, lies) - layAt(instanceMatrix[3].xz, lies) - 0.7 * (1.0 - smoothstep(0.1, 0.6, at.y));
   gl_Position = projectionMatrix * modelViewMatrix * world;
 }
 `;

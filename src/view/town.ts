@@ -41,13 +41,16 @@ import {
 import { clamp } from '../core/math.ts';
 import { RandomStream } from '../core/random.ts';
 import { Copies, type Copy, type ModelMaterials } from './copies.ts';
+import { GroundMap } from './ground-map.ts';
 import type { Rgb } from './look.ts';
 import { objectModel, type ObjectKind } from './objects/catalog.ts';
 import { MAX_LAMPS, type ObjectModel, type Opening } from './objects/model.ts';
 import type { Movement } from './objects/motions.ts';
 import type { WornPath } from './paths.ts';
 import type { Placement } from './settlement.ts';
+import type { Settling } from './settling.ts';
 import { SEA_LAMPS } from './shaders/sea.ts';
+import type { EyePose } from './stage.ts';
 import type { Ring } from './warmth.ts';
 import type { WorldData } from './world.ts';
 
@@ -115,6 +118,8 @@ export interface StageTools {
   materialsFor: (model: ObjectModel) => ModelMaterials;
   depthTarget: (width: number, height: number) => WebGLRenderTarget;
   shadowSize: number;
+  /** Texels along each half of the map of what has settled on the ground. */
+  settledSize: number;
   /** What throws shadows. The ground is a part of it that can be left out. */
   shadows: Scene;
   ground: Group;
@@ -150,6 +155,8 @@ export class Town {
   private lampPlaces: DataTexture | null = null;
   private paths: readonly WornPath[] = [];
   private rings: readonly Ring[] = [];
+  /** What stands here has shaped the ground. */
+  private readonly settled: GroundMap;
   private wornCanvas: HTMLCanvasElement | null = null;
   private wornTexture: CanvasTexture | null = null;
   private sparks: Points | null = null;
@@ -179,6 +186,7 @@ export class Town {
     this.solids.add(this.copies.solids, this.traffic.solids);
     this.depths.add(this.copies.depths, this.traffic.depths);
     this.lines.add(this.copies.lines, this.traffic.lines);
+    this.settled = new GroundMap(tools.renderer, tools.shared, tools.settledSize);
     this.poolTarget = new WebGLRenderTarget(1024, 1024, {
       type: HalfFloatType,
       depthBuffer: false,
@@ -208,6 +216,7 @@ export class Town {
       uLit: null as DataTexture | null,
       uPlaces: null as DataTexture | null,
       uFirstGuest: 0,
+      ...this.settled.uniforms,
       uGlow: Array.from({ length: GLOWS }, () => new Vector4()),
       uGlowLight: Array.from({ length: GLOWS }, () => new Vector3()),
       uSeaLamp: new Float32Array(SEA_LAMPS * 4),
@@ -235,6 +244,16 @@ export class Town {
       () => 0,
     );
     this.setLights(new Float32Array(0), null);
+    this.setSettling({ obstacles: [], doorsteps: [] }, 0, 0);
+  }
+
+  /**
+   * Shapes the ground around what stands here. `rain` is how much drips from the roofs, and
+   * `tended` how many people there still are to keep the ways free, both from 0 to 1.
+   */
+  setSettling(settling: Settling, rain: number, tended: number): void {
+    this.settled.set(settling, rain, tended);
+    this.shadowsStale = true;
   }
 
   /** The next frame draws everything anew that was drawn once, also what the graphics card lost. */
@@ -243,6 +262,7 @@ export class Town {
     this.shadowsStale = true;
     this.poolsStale = true;
     this.lampStale = true;
+    this.settled.forget();
   }
 
   /** Points the star. The shadow maps are redrawn only when it has moved. */
@@ -251,8 +271,13 @@ export class Town {
     this.shadowsStale = true;
   }
 
-  /** Brings the maps of this town up to date. Call `hold` first. */
-  prepare(world: WorldData): void {
+  /**
+   * Brings the maps of this town up to date for an eye above ground of some height. Call `hold`
+   * first.
+   */
+  prepare(world: WorldData, eye: Pick<EyePose, 'position' | 'target'>, ground: number): void {
+    // The ground throws shadows too, so it takes its shape first.
+    this.settled.prepare(eye.position, eye.target, ground);
     if (this.copiesStale) this.arrangeCopies();
     if (this.shadowsStale && world.look.star) this.renderShadows(world);
     else if (this.nearShadowsStale && world.look.star) this.renderShadows(world, 2);
@@ -450,6 +475,7 @@ export class Town {
     }
     this.wornTexture.needsUpdate = true;
     area.set(half, 1);
+    this.settled.forget();
   }
 
   /** Sets the brightness of every window, and which one the eye travels to. */

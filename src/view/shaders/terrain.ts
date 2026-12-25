@@ -3,7 +3,7 @@
 import { AIR, LIGHT } from './air.ts';
 import { COVER } from './cover.ts';
 import { SWELL, WATER } from './sea.ts';
-import { SETTLED } from './settled.ts';
+import { SETTLED, SETTLED_MAP, SETTLED_VERTEX } from './settled.ts';
 
 export const TERRAIN_VERTEX = /* glsl */ `
 precision highp float;
@@ -13,11 +13,12 @@ in vec3 position;
 in vec3 normal;
 in vec4 ground;
 in float sea;
+${SETTLED_VERTEX}
 #ifdef SEA
 ${SWELL}
 out float vLift;
 #endif
-out vec3 vPosition; // on the still sea
+out vec3 vPosition; // on the still sea and the open plain
 out vec3 vNormal;
 out vec4 vGround;
 out float vSea;
@@ -35,6 +36,8 @@ void main() {
     at.y += vLift;
   }
 #endif
+  // What stands or walks there has changed the ground. The light knows of it from the same map.
+  if (sea > 0.0) at.y += settledHeight(position.xz);
   gl_Position = projectionMatrix * modelViewMatrix * vec4(at, 1.0);
 }
 `;
@@ -363,7 +366,8 @@ void main() {
   float open = vGround.a * standingShade(vPosition);
   float level = dot(n, up);
 
-  float worn = wornAt(vPosition);
+  Settled settled = settledAt(vPosition.xz);
+  float worn = max(wornAt(vPosition), settled.packed);
   // The triangles are too coarse to draw the water's edge beside a town.
 #ifdef SEA
   float sea = seaAt(vPosition.xz, vSea);
@@ -388,6 +392,7 @@ void main() {
   // Halfway down, hills are too gentle to read. Drawn steeper, as on a map, they give the land its shape.
   float region = smoothstep(700.0, 2400.0, away) * (1.0 - smoothstep(9000.0, 24000.0, away));
   if (uCloudWorld < 0.5) n = normalize(up + (n - up * dot(n, up)) / max(dot(n, up), 0.2) * (1.0 + 1.5 * region));
+  n = normalize(n - vec3(settled.slope.x, 0.0, settled.slope.y));
   if (uCloudWorld < 0.5) ripple(vPosition, planet, away, worn, n, open);
 
   vec3 color;
@@ -419,7 +424,7 @@ void main() {
 #endif
     color = coveredGround(vPosition, planet, altitude, level, walls, bare, vGround.b, vGround.g, worn, n, open);
     cover = Cover(mix(1.0, -1.0, walls), walls, 0.0, worn);
-    settle(vPosition, cover);
+    settle(vPosition, settled, away, n, open, cover, color);
   }
 
 #ifdef SEA
@@ -462,7 +467,9 @@ void main() {
     color *= uDeckShade.w > 0.0 ? 1.0 - 0.5 * smoothstep(1.25, 0.55, edge) : 1.0;
   }
 
-  Light light = lightAt(vPosition, n, open, uPlain);
+  Light light = lightAt(vPosition + up * settled.lift, n, open, uPlain);
+  if (settledShare(uSettledNear, vPosition.xz) > 0.0)
+    light.star *= settledShade(vPosition.xz, settled.lift, dot(up, uStarDirection));
   vec3 result = reflected(color, light);
   if (uLava > 0.0) result += molten(planet, vGround.b, away) * (1.0 - walls);
 
@@ -507,9 +514,18 @@ export const TERRAIN_DEPTH_VERTEX = /* glsl */ `
 precision highp float;
 uniform mat4 modelViewMatrix;
 uniform mat4 projectionMatrix;
+${SETTLED_MAP}
 in vec3 position;
 void main() {
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  vec3 at = position;
+  // This mesh is too coarse for drifts and hollows and would throw false shadows on them, so it
+  // keeps below both. They throw their own, see \`settledShade\`.
+  float share = settledShare(uSettledTown, at.xz);
+  if (share > 0.0) {
+    float lift = share * settledTile(uSettledTown, 0.0, at.xz).r;
+    at.y += min(lift, 0.0) - 0.35 * smoothstep(0.0, 0.05, abs(lift));
+  }
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(at, 1.0);
 }
 `;
 export const DEPTH_FRAGMENT = /* glsl */ `
