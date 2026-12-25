@@ -123,6 +123,7 @@ describe('lamps that go out in an order', () => {
 
   it('do not jump, and do not blink', () => {
     let switches = 0;
+    let widest = 0;
     let lampYears = 0;
     for (let i = 0; i < 8; i += 1) {
       const { state, placements, signs } = real(i);
@@ -136,7 +137,7 @@ describe('lamps that go out in an order', () => {
         const now = signs.lit(day);
         let moved = 0;
         for (const [row, level] of now) {
-          expect(Math.abs(level - last.get(row)!)).toBeLessThan(0.5);
+          widest = Math.max(widest, Math.abs(level - last.get(row)!));
           const workshop = works.get(row);
           if (workshop && ['working', 'broken'].includes(statusAt(workshop, day))) {
             lampYears += 10 / 365;
@@ -148,6 +149,7 @@ describe('lamps that go out in an order', () => {
         last = now;
       }
     }
+    expect(widest).toBeLessThan(0.5);
     // Read raw, each lamp would switch about sixteen times in a hundred years.
     expect((100 * switches) / lampYears).toBeLessThan(8);
   });

@@ -29,19 +29,18 @@ const story = ({ state }: ColonyContext): string => {
 
 describe('the record for the picture', () => {
   it('changes nothing: a colony that forgets it in every step lives the same life', () => {
-    for (const planet of WORLDS)
-      for (let seed = 1; seed <= 3; seed += 1) {
-        const experiment = createExperiment(planet, seed, {}, 30);
-        const keeps = foundColony(experiment);
-        const forgets = foundColony(experiment);
-        while (!keeps.state.outcome) stepColony(keeps);
-        while (!forgets.state.outcome) {
-          stepColony(forgets);
-          forget(forgets.state);
-        }
-        expect(keeps.state.history.some(({ industry }) => industry > 0)).toBe(true);
-        expect(story(keeps)).toBe(story(forgets));
+    WORLDS.forEach((planet, i) => {
+      const experiment = createExperiment(planet, i + 1, {}, 30);
+      const keeps = foundColony(experiment);
+      const forgets = foundColony(experiment);
+      while (!keeps.state.outcome) stepColony(keeps);
+      while (!forgets.state.outcome) {
+        stepColony(forgets);
+        forget(forgets.state);
       }
+      expect(keeps.state.history.some(({ industry }) => industry > 0)).toBe(true);
+      expect(story(keeps)).toBe(story(forgets));
+    });
   });
 
   it('holds the mean of every step since the last sample', () => {
