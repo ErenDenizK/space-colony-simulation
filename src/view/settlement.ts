@@ -361,14 +361,19 @@ function strandSlots(front: number, probe: GroundProbe, random: RandomStream): S
   const step = 20;
   const reach = 24;
   const raw: number[] = [];
+  const level = probe(0, 0).aboveSea ?? Infinity;
   for (let i = -reach; i <= reach; i += 1) {
     let forward = -60;
+    let brink = -Infinity;
     while (forward < 330) {
       const { x, z } = ahead(front, i * step, forward);
-      if (probe(x, z).wet) break;
+      const { wet, aboveSea = Infinity } = probe(x, z);
+      if (wet) break;
+      if (aboveSea > 0.85 * level) brink = forward;
       forward += 8;
     }
-    raw.push(forward);
+    // Where storms have cut a bank, homes stand back from its brink.
+    raw.push(Math.min(forward, Math.max(brink + 21, forward - 30)));
   }
   // Homes keep to the long lines of the shore and leave out its small bays.
   const line = raw.map((_, i) => {

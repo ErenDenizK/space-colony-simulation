@@ -17,6 +17,7 @@ import {
   groundKelvinAt,
   type PlanetFacts,
 } from '../core/planet/physics.ts';
+import { stormReach } from './sea.ts';
 import { withSmog } from './smog.ts';
 
 export type Rgb = readonly [number, number, number];
@@ -122,6 +123,29 @@ export interface SeaLook {
   coverage: number;
   color: Rgb;
   iceColor: Rgb;
+  /** How high the worst storm climbs an open beach, in meters above the still water. */
+  stormReach: number;
+}
+
+/** Height above the storms at which people feel safe, in meters: tides, surges, and doubt (invented). */
+const DOUBT_METERS = 2.5;
+/** Nobody has seen the worst storm yet, so people count on more than the worst that they expect. */
+const CAUTION = 1.4;
+/** Height to which wind pushes slabs of ice up a shore, in meters (invented). */
+const ICE_PUSH_METERS = 2.2;
+
+/** How high above the still water a sea reaches at its worst, in meters: waves, or ice. */
+export function highestReach(
+  { sea, climate }: Pick<Look, 'sea' | 'climate'>,
+  along: number,
+): number {
+  return lerp(sea.stormReach, ICE_PUSH_METERS, climateAt(climate.ice, along));
+}
+
+/** Height above the sea at which people build, in meters. The number along lies between the poles. */
+export function safeHeight(look: Pick<Look, 'sea' | 'climate'>, along: number): number {
+  if (look.sea.kind === 'none') return -Infinity;
+  return DOUBT_METERS + CAUTION * highestReach(look, along);
 }
 
 export interface StarLook {
@@ -409,6 +433,7 @@ export function createLook(planet: Planet, facts: PlanetFacts): Look {
       coverage: methane || hasSea ? parameters.waterCoverage : 0,
       color: methane ? METHANE_SEA : seaColor(facts, ground.plain),
       iceColor: mix([0.3, 0.43, 0.53], ground.frostColor, 0.25),
+      stormReach: stormReach({ kind: methane ? 'methane' : hasSea ? 'water' : 'none' }, facts),
     },
     star: starLook(planet, facts),
     relief: floating ? 420 : relief,

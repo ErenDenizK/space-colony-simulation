@@ -95,7 +95,7 @@ uniform vec4 uGlow[GLOWS]; // position, softness
 uniform vec3 uGlowLight[GLOWS];
 uniform float uExposure;
 /** Brightness, as the eye sees it, that lit haze only approaches: near the ground and from orbit. */
-const vec2 GLOW_LIMIT = vec2(0.011, 0.05);
+const vec2 GLOW_LIMIT = vec2(0.006, 0.05);
 uniform float uGlowBoost;
 ${LAY}
 uniform vec4 uCrater; // middle of the lava lake that the town sees, and its radius, or 0
@@ -306,9 +306,10 @@ Cloud marchCloud(vec3 from, vec3 ray, float t0, float t1, float cosine) {
     float h = clamp((height - uCloud.z) / (uCloud.w - uCloud.z), 0.0, 1.0);
     vec3 around = uStarLight * skyAt(height, sine) / PI * (0.45 + 0.75 * h) + uNight * (0.5 + 0.7 * h);
     float kept = exp(-density * dt);
-    // Lamps shine into the clouds above the town, so it can be found under a closed deck.
+    // Lamps shine into the clouds above the town, so it can be found under a closed deck. Whoever
+    // stands below sees little of that, or a brown ceiling would take the place of the blue night.
     vec3 gap = p - townAt;
-    vec3 below = townLight * (TOWN_IN_CLOUD * uGlowBoost) / (dot(gap, gap) + 250000.0);
+    vec3 below = townLight * (TOWN_IN_CLOUD * uGlowBoost * mix(0.12, 1.0, high)) / (dot(gap, gap) + 250000.0);
     vec3 gained = uCloudColor * (lit + around * 0.55 + below) * (1.0 - kept) * cloud.kept;
     cloud.light += gained;
     sum += t * cloud.kept * (1.0 - kept);
@@ -372,6 +373,8 @@ void throughLow(vec3 ray, float t1, float cosine, inout vec3 light, inout vec3 k
   kept *= exp(-gone);
 }
 
+/** Radius of the lamp in the room, as a share of the map of what it sees. */
+const float LAMP_SIZE = 0.035;
 /** Light of the room behind the target window, on its way through the air outside. */
 vec3 shaftOfWindow(vec3 ray, float t1) {
   if (uLampPosition.w <= 0.0) return vec3(0.0);
@@ -393,6 +396,10 @@ vec3 shaftOfWindow(vec3 ray, float t1) {
     vec3 q = at.xyz / at.w;
     if (min(q.x, q.y) < 0.0 || max(q.x, q.y) > 1.0 || q.z > 1.0) continue;
     vec3 away = p - uLampPosition.xyz;
+    // The lamp has a size, and each sample asks another part of it. For a lamp that is a point, a
+    // bar in the window would throw a black sheet into the air, seen as a line from its own plane.
+    float turn = float(i) * 2.3999632;
+    q.xy += vec2(cos(turn), sin(turn)) * LAMP_SIZE * sqrt(fract(float(i) * 0.618 + 0.5)) * smoothstep(1.4, 4.0, length(away));
     float lit = texture(uLampShadow, vec3(clamp(q.x, 0.001, 0.999) * 0.5, q.y, q.z));
     float height = max(p.y - layAt(p.xz, 0.0), 0.0);
     // The room itself has clean air.
@@ -896,6 +903,7 @@ uniform float uGlowShare;
 uniform float uContrast; // more from orbit, where no air lies in between
 uniform float uColorfulness; // 1 leaves colors as they are
 uniform float uPivot; // brightness that the contrast leaves as it is
+uniform vec3 uShade; // color that dark places take on beside colored light
 in vec2 vUv;
 layout(location = 0) out vec4 outColor;
 
@@ -907,7 +915,7 @@ vec3 develop(vec3 c) {
   vec3 kept = c * (mapped / peak);
   vec3 each = mix(c, 1.0 - exp(-c * 1.15), smoothstep(0.35, 0.9, c));
   float over = smoothstep(0.55, 6.0, peak);
-  return mix(kept, vec3(mapped), over * 0.6) * 0.75 + min(each, vec3(1.0)) * 0.25;
+  return mix(kept, vec3(mapped), over * 0.42) * 0.75 + min(each, vec3(1.0)) * 0.25;
 }
 vec3 encode(vec3 c) {
   c = clamp(c, 0.0, 1.0);
@@ -919,6 +927,7 @@ void main() {
   float light = dot(color, vec3(0.25, 0.6, 0.15));
   color = mix(vec3(light), color, uColorfulness);
   color = max(color, 0.0) * pow(max(light, 1e-5) / uPivot, uContrast - 1.0);
+  color *= mix(uShade, vec3(1.0), smoothstep(-1.2, 1.4, log2(max(light, 1e-5) / uPivot)));
   vec3 shown = encode(develop(color));
   outColor = vec4(shown, dot(shown, vec3(0.299, 0.587, 0.114)));
 }
