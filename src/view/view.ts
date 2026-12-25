@@ -7,6 +7,13 @@ import type { Planet } from '../core/planet/parameters.ts';
 import { derivePlanet } from '../core/planet/physics.ts';
 import { askAt, type Asked, type Pointer } from './asking.ts';
 import { Surroundings, type Landmark } from './company.ts';
+import {
+  ViewCamera,
+  type CameraTarget,
+  type Surroundings as CameraWorld,
+  type Wall,
+  type Whereabouts,
+} from './camera/camera.ts';
 import type { EyeKind } from './eyes/eyes.ts';
 import { clearOf, descentPose, restOn, type DescentPath, type Obstacle } from './descent.ts';
 import { objectModel, type ObjectKind } from './objects/catalog.ts';
@@ -34,6 +41,10 @@ const TURN_RISE = 0.24;
 const SEA_MOVES_FROM = 0.34;
 /** Where the eye rests if there is nowhere to stand: near enough to see the town grow. */
 const HOVER = 0.46;
+/** How far from its middle the camera asks the town what it stands on, in meters. */
+const TOWN_REACH = 900;
+/** Whoever asks more coarsely than this gets the land without what people did to it, in meters. */
+const NEAR_SPACING = 4;
 /** Position of the eye from which on people and stones can be told apart. */
 const ASKS_FROM = 0.4;
 
@@ -92,8 +103,14 @@ export class ColonyView {
   private clock = 0.8;
   /** Whether the visitor asked for less movement. Then people outside stand still. */
   calm = false;
-  /** 0 in orbit, 1 at the window, -1 where the whole system is in view. */
-  position = 0;
+  /** The eye that a visitor moves by hand. It takes over from the film with any gesture. */
+  readonly camera = new ViewCamera();
+  /** Where the film is on its way. See `position`. */
+  private way = 0;
+  /** The place on that way from which one sees as much as through the free eye. */
+  private handWay = 0;
+  private handSize = 0;
+  private walls: readonly Wall[] | null = null;
   /** Whether years pass. The planets in the sky then wait, unless the eye is outside. */
   playing = false;
   /** Whether years passed when the people outside were last drawn, and whether they were seen. */
@@ -112,6 +129,23 @@ export class ColonyView {
   constructor(canvas: HTMLCanvasElement, quality: Quality, onChange: () => void = () => {}) {
     this.stage = new Stage(canvas, quality);
     this.stage.onChange = onChange;
+    this.camera.spotIn = (x, y) => {
+      const { left, right, top, bottom } = this.covered;
+      return { x: (x - left) / (1 - left - right), y: (y - top) / (1 - top - bottom) };
+    };
+  }
+
+  /**
+   * 0 in orbit, 1 at the window, -1 where the whole system is in view. While the camera is free, it
+   * says from where on the way one would see as much. Setting it gives the eye back to the film.
+   */
+  get position(): number {
+    const { isFree, isReturning } = this.camera;
+    return isFree && !isReturning ? this.handWay : this.way;
+  }
+  set position(place: number) {
+    if (this.camera.isFree && place !== this.position) this.camera.release();
+    this.way = place;
   }
 
   setWorld(planet: Planet, world: WorldData): void {
@@ -123,6 +157,7 @@ export class ColonyView {
     this.stage.setWorld(world);
     this.stage.setStar(starDirection(planet.parameters, facts, this.clock));
     this.clearRun();
+    this.camera.setWorld(this.cameraWorld());
   }
 
   /** Hands over the air that storms bring to this planet. It may come some time after the world. */
@@ -239,6 +274,7 @@ export class ColonyView {
 
   private refresh(): void {
     const { colonies } = this;
+    this.walls = null;
     this.shownPlaying = this.playing;
     this.shownWalkers = this.areWalkersSeen;
     if (colonies.length === 0) return;
@@ -444,8 +480,14 @@ export class ColonyView {
     this.keepSky();
     const circling = this.around?.advance(seconds, { wait, follow: this.position < 0, calm });
     const opening = this.stage.eyes.advance(seconds);
+    this.camera.calm = calm;
+    const steered = this.camera.advance(seconds);
+    if (this.camera.isFree) this.findPlace();
     const changing =
-      this.weather(1 - Math.exp(-seconds / WEATHER_SECONDS)) || circling === true || opening;
+      this.weather(1 - Math.exp(-seconds / WEATHER_SECONDS)) ||
+      circling === true ||
+      opening ||
+      steered;
     let walking = false;
     if (calm && (wait !== this.shownPlaying || (this.areWalkersSeen && !this.shownWalkers))) {
       // People stand outside again once the years stand still, and leave when they go on. Nobody
@@ -509,29 +551,36 @@ export class ColonyView {
     return this.around!.outward(new Vector3(0, -this.place!.world.frame.distance, 0));
   }
 
-  pose(aspect: number): EyePose | null {
+  /** The eye of the film on the part of the canvas that nothing covers. */
+  private filmPose(free: number): EyePose | null {
     if (!this.path) return null;
-    const { left, right, top, bottom } = this.covered;
-    const width = 1 - left - right;
-    const height = 1 - top - bottom;
-    const free = this.freeAspect(aspect);
     // Whoever stands at the lookout stays there, whichever window comes next.
-    if (this.resting) this.position = restOn(this.path, free) ?? HOVER;
+    if (this.resting && !this.camera.isFree) this.way = restOn(this.path, free) ?? HOVER;
     const rise =
       this.oldPath && !this.resting
-        ? TURN_RISE * this.position * Math.sin(Math.PI * this.turned) ** 2
+        ? TURN_RISE * this.way * Math.sin(Math.PI * this.turned) ** 2
         : 0;
     const pose =
-      this.position < 0
-        ? outwardPose(this.ways(), descentPose(this.path, 0, free), -this.position, free)
-        : descentPose(this.path, this.position - rise, free);
+      this.way < 0
+        ? outwardPose(this.ways(), descentPose(this.path, 0, free), -this.way, free)
+        : descentPose(this.path, this.way - rise, free);
     if (this.oldPath) {
-      const from = (this.resting && restOn(this.oldPath, free)) || this.position;
+      const from = (this.resting && restOn(this.oldPath, free)) || this.way;
       const old = descentPose(this.oldPath, from - rise, free);
       const k = 1 - smoothstep(0, 1, this.turned);
       pose.position.lerp(old.position, k);
       pose.target.lerp(old.target, k);
     }
+    return pose;
+  }
+
+  pose(aspect: number): EyePose | null {
+    const { left, right, top, bottom } = this.covered;
+    const width = 1 - left - right;
+    const height = 1 - top - bottom;
+    const free = this.freeAspect(aspect);
+    const pose = this.camera.isFree ? this.camera.pose(free) : this.filmPose(free);
+    if (!pose) return null;
     // The free part of the canvas keeps its full field of view, and the rest continues it.
     const half = Math.tan((pose.fieldOfView * Math.PI) / 360) / height;
     return {
@@ -544,6 +593,111 @@ export class ColonyView {
         pose.shift[1] * height + (bottom - top) / -2,
       ],
     };
+  }
+
+  /** What the camera has to know about this world and its town. */
+  private cameraWorld(): CameraWorld {
+    const { world, terrain } = this.place!;
+    const { look, frame, seaRadius } = world;
+    const center = new Vector3(0, -frame.distance, 0);
+    const [east, south] = [new Vector3(...frame.east), new Vector3(...frame.south)];
+    const above = new Vector3(...frame.up);
+    const isBare = look.cloudWorld || look.landless;
+    return {
+      center,
+      radius: look.radius,
+      airTop: look.airTop,
+      ground: (up, spacing) => {
+        const x = up.x * frame.distance;
+        const z = up.z * frame.distance;
+        const [colony] = this.colonies;
+        if (colony && spacing <= NEAR_SPACING && up.y > 0 && Math.hypot(x, z) < TOWN_REACH)
+          return Math.hypot(x, colony.floorAt(x, z) + frame.distance, z);
+        if (isBare) return frame.distance;
+        const way = east
+          .clone()
+          .multiplyScalar(up.x)
+          .addScaledVector(above, up.y)
+          .addScaledVector(south, up.z);
+        const height = terrain.sample([way.x, way.y, way.z], spacing).height;
+        return Math.max(look.radius + height, world.sea ? seaRadius : 0);
+      },
+      // The triangles of the ground grow with the distance from the town.
+      finest: (up) => 0.06 * Math.max(0, Math.hypot(up.x, up.y - 1, up.z) * look.radius - 700),
+      walls: () => (this.walls ??= this.wallsNow()),
+      beyond: () => (this.around && this.colonies.length < 2 ? this.ways() : null),
+      whereIs: (target) => this.whereIs(target),
+      film: (aspect) => this.filmPose(aspect),
+    };
+  }
+
+  /** For tools: puts the free eye somewhere at once. See `ViewCamera.place`. */
+  placeFree(x: number, z: number, size: number, heading: number, lean?: number): void {
+    this.camera.place(x, z, size, heading, lean);
+    this.findPlace();
+    this.refresh();
+  }
+
+  private wallsNow(): Wall[] {
+    return this.colonies.flatMap((colony) =>
+      colony
+        .answering()
+        .flatMap(({ asked, size: [width, height, depth], ...at }) =>
+          asked.kind === 'structure' ? [{ ...at, width, height, depth }] : [],
+        ),
+    );
+  }
+
+  /** Where something is that the camera goes to, or null if it is not here now. */
+  private whereIs(target: CameraTarget): Whereabouts | null {
+    const { lead } = this;
+    if (!lead) return target === 'town' ? { position: new Vector3(), size: 400 } : null;
+    if (target === 'town') return { position: lead.middle, size: 260 };
+    if (typeof target !== 'object') return null;
+    if ('person' in target) {
+      const there = lead.whereIs(target.person);
+      if (!there) return null;
+      const { x, y, z, window } = there;
+      if (!window) return { position: new Vector3(x, y + 1.1, z), size: 9 };
+      const { heading } = lead.plan.placements[window.placement]!;
+      return { position: lead.town.windowPosition(window), size: 3, facing: heading };
+    }
+    if (!('structure' in target)) return null;
+    const things = lead.plan.placements.filter(({ structure }) => structure === target.structure);
+    const [first] = things;
+    if (!first) return null;
+    const middle = new Vector3();
+    for (const { x, y, z } of things) middle.add(new Vector3(x, y, z));
+    middle.divideScalar(things.length);
+    const { width, height, depth } = objectModel(first.kind, first.variant);
+    const reach = Math.max(...things.map(({ x, z }) => Math.hypot(x - middle.x, z - middle.z)));
+    middle.y += height * 0.4;
+    return {
+      position: middle,
+      size: Math.max(9, 1.5 * height, 0.9 * Math.max(width, depth) + 1.6 * reach),
+    };
+  }
+
+  /** Finds the place on the way of the film from which one sees as much as through the free eye. */
+  private findPlace(): void {
+    const { size } = this.camera.at;
+    if (!this.path || Math.abs(size / this.handSize - 1) < 1e-4) return;
+    this.handSize = size;
+    const seen = ({ fieldOfView, position }: EyePose, from: Vector3): number =>
+      2 * Math.tan((fieldOfView * Math.PI) / 360) * position.distanceTo(from);
+    const orbit = descentPose(this.path, 0, 1.6);
+    const ways = this.around ? this.ways() : null;
+    const isOut = size > seen(orbit, this.path.window) * 1.02 && ways !== null;
+    let [low, high] = [0, 1];
+    for (let i = 0; i < 14; i += 1) {
+      const middle = (low + high) / 2;
+      const there = isOut
+        ? seen(outwardPose(ways, orbit, middle, 1.6), ways.center)
+        : seen(descentPose(this.path, middle, 1.6), this.path.window);
+      if (there > size === isOut) high = middle;
+      else low = middle;
+    }
+    this.handWay = isOut ? -low : low;
   }
 
   /** The orbits and names around this world, or null in orbit and below. */

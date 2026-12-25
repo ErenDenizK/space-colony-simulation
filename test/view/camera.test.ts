@@ -1,0 +1,262 @@
+import { Vector3 } from 'three';
+import { describe, expect, it } from 'vitest';
+import { ViewCamera, type Surroundings, type Wall } from '../../src/view/camera/camera.ts';
+import { flight } from '../../src/view/camera/flight.ts';
+import { distanceFor, headingOf, type Orbit } from '../../src/view/camera/orbit.ts';
+import type { OutwardPath } from '../../src/view/outward.ts';
+import type { EyePose } from '../../src/view/stage.ts';
+
+const RADIUS = 40_000;
+const CENTER = new Vector3(0, -RADIUS, 0);
+const ASPECT = 1.6;
+
+const PATH: OutwardPath = {
+  center: CENTER,
+  radius: RADIUS,
+  star: new Vector3(1, 0.1, 0.2).normalize().multiplyScalar(9e8),
+  giant: null,
+  giantRadius: 0,
+  rising: false,
+  plane: new Vector3(0.1, 0.4, 1).normalize(),
+  reach: 1.4e9,
+  spun: 0,
+};
+
+const FILM: EyePose = {
+  position: new Vector3(120, 45, 260),
+  target: new Vector3(10, 2, -5),
+  up: new Vector3(0, 1, 0),
+  fieldOfView: 36,
+  shift: [0.05, 0.12],
+  clearance: 40,
+  focus: 280,
+  height: 0,
+};
+
+/** Hills that nobody could miss, and a camera over them. */
+function over({
+  hills = 0,
+  walls = [],
+  whereIs = () => null,
+}: Partial<{ hills: number; walls: Wall[]; whereIs: Surroundings['whereIs'] }> = {}) {
+  const ground: Surroundings['ground'] = (up) =>
+    RADIUS + hills * Math.sin(up.x * 900) * Math.cos(up.z * 700);
+  const camera = new ViewCamera();
+  camera.setWorld({
+    center: CENTER,
+    radius: RADIUS,
+    airTop: 9000,
+    ground,
+    finest: () => 0,
+    walls: () => walls,
+    beyond: () => PATH,
+    whereIs,
+    film: () => FILM,
+  });
+  return { camera, ground };
+}
+
+const lookOf = ({ position, target }: EyePose): Vector3 => target.clone().sub(position).normalize();
+
+/** Where a place on the ground is in the picture, as shares from the top left corner. */
+function seenAt(pose: EyePose, point: Vector3): { x: number; y: number } {
+  const look = lookOf(pose);
+  const right = new Vector3().crossVectors(look, pose.up).normalize();
+  const up = new Vector3().crossVectors(right, look);
+  const to = point.clone().sub(pose.position);
+  const high = 2 * Math.tan((pose.fieldOfView * Math.PI) / 360) * to.dot(look);
+  return {
+    x: 0.5 + to.dot(right) / high / ASPECT - pose.shift[0],
+    y: 0.5 - to.dot(up) / high + pose.shift[1],
+  };
+}
+
+const pass = (camera: ViewCamera, seconds: number, step = 1 / 60): void => {
+  for (let t = 0; t < seconds; t += step) {
+    camera.advance(step);
+    camera.pose(ASPECT);
+  }
+};
+
+describe('a hand on the ground', () => {
+  it('keeps the point under the finger, in a street, over a town, and on the globe', () => {
+    for (const size of [8, 90, 700, 9000, 45_000]) {
+      const { camera } = over();
+      camera.place(200, -300, size, 70);
+      camera.pose(ASPECT);
+      const from = { x: 0.62, y: 0.66 };
+      const place = camera.placeUnder(from)!;
+      camera.grab(from);
+      for (let i = 1; i <= 10; i += 1) {
+        camera.drag({ x: 0.62 - 0.018 * i, y: 0.66 - 0.009 * i });
+        camera.advance(1 / 60);
+      }
+      const goal = { x: 0.44, y: 0.57 };
+      const point = new Vector3(place.x, 0, place.z);
+      point.y = Math.sqrt(RADIUS ** 2 - place.x ** 2 - place.z ** 2) - RADIUS;
+      const seen = seenAt(camera.pose(ASPECT)!, point);
+      expect(Math.abs(seen.x - goal.x), `across at ${size} m`).toBeLessThan(0.004);
+      expect(Math.abs(seen.y - goal.y), `up at ${size} m`).toBeLessThan(0.004);
+    }
+  });
+
+  it('comes nearer to what lies under the pointer', () => {
+    const { camera } = over();
+    camera.place(0, 0, 400, 20);
+    camera.pose(ASPECT);
+    const spot = { x: 0.7, y: 0.4 };
+    const before = camera.placeUnder(spot)!;
+    camera.nearer(3, spot);
+    pass(camera, 2);
+    const after = camera.placeUnder(spot)!;
+    expect(camera.at.size).toBeCloseTo(400 / 3, 0);
+    expect(Math.hypot(after.x - before.x, after.z - before.z)).toBeLessThan(2);
+  });
+
+  it('lets the ground run on and come to rest', () => {
+    const { camera } = over();
+    camera.place(0, 0, 300, 0);
+    camera.pose(ASPECT);
+    camera.grab({ x: 0.5, y: 0.5 });
+    for (let i = 1; i <= 8; i += 1) {
+      camera.drag({ x: 0.5 - 0.02 * i, y: 0.5 });
+      camera.advance(1 / 60);
+    }
+    const left = camera.placeUnder({ x: 0.5, y: 0.5 })!;
+    camera.drop();
+    pass(camera, 0.2);
+    const going = camera.placeUnder({ x: 0.5, y: 0.5 })!;
+    expect(going.x - left.x).toBeGreaterThan(5);
+    pass(camera, 4);
+    const rest = camera.placeUnder({ x: 0.5, y: 0.5 })!;
+    expect(rest.x - left.x).toBeLessThan(300);
+    expect(camera.advance(1 / 60)).toBe(false);
+  });
+});
+
+describe('an eye that moves', () => {
+  it('goes from a window to beyond the last orbit and back without a jump', () => {
+    const { camera } = over({ hills: 30 });
+    camera.place(50, 50, 3, 200);
+    let before = camera.pose(ASPECT)!;
+    const sizes: number[] = [];
+    for (const factor of [0.9, 1 / 0.9])
+      for (let i = 0; i < 260; i += 1) {
+        camera.nearer(factor);
+        camera.advance(1 / 60);
+        const now = camera.pose(ASPECT)!;
+        const away = before.position.distanceTo(before.target);
+        // No step is larger than a share of the distance, and the view never whirls.
+        expect(now.position.distanceTo(before.position)).toBeLessThan(0.75 * away + 1);
+        expect(lookOf(now).angleTo(lookOf(before))).toBeLessThan(0.12);
+        expect(now.up.angleTo(before.up)).toBeLessThan(0.12);
+        expect(Math.abs(now.fieldOfView - before.fieldOfView)).toBeLessThan(1.2);
+        before = now;
+        sizes.push(camera.at.size);
+      }
+    expect(Math.max(...sizes)).toBeGreaterThan(2 * PATH.reach);
+    expect(camera.at.size).toBeLessThan(5);
+    expect(camera.at.scale).toBe('window');
+  });
+
+  it('never gets into a hill or a roof', () => {
+    const walls = [{ x: 0, y: 0, z: 30, heading: 0.3, width: 12, height: 7, depth: 9 }];
+    const { camera, ground } = over({ hills: 25, walls });
+    for (let i = 0; i < 400; i += 1) {
+      camera.place((i * 13) % 160, (i * 29) % 210, 4 + (i % 40), i * 17, (i % 5) * 8 - 20);
+      const { position } = camera.pose(ASPECT)!;
+      const from = position.clone().sub(CENTER);
+      expect(from.length() - ground(from.clone().normalize(), 2)).toBeGreaterThan(1.55);
+      const [dx, dz] = [position.x, position.z - 30];
+      const [sin, cos] = [Math.sin(0.3), Math.cos(0.3)];
+      const isInside =
+        Math.abs(cos * dx - sin * dz) < 6 && Math.abs(sin * dx + cos * dz) < 4.5 && position.y < 7;
+      expect(isInside).toBe(false);
+    }
+  });
+
+  it('takes over from the film and gives back to it without a jump', () => {
+    const { camera } = over();
+    let changes = 0;
+    camera.onChange = () => (changes += 1);
+    camera.turn(0);
+    expect(camera.isFree).toBe(true);
+    const first = camera.pose(ASPECT)!;
+    expect(first.position.distanceTo(FILM.position)).toBeLessThan(0.01);
+    expect(lookOf(first).angleTo(lookOf(FILM))).toBeLessThan(1e-4);
+    expect(first.fieldOfView).toBeCloseTo(FILM.fieldOfView, 4);
+    expect(first.shift[1]).toBeCloseTo(FILM.shift[1], 4);
+    pass(camera, 1.5);
+    camera.slide(3, 2);
+    camera.nearer(0.2);
+    pass(camera, 2);
+    camera.release();
+    let before = camera.pose(ASPECT)!;
+    for (let i = 0; i < 900 && camera.isFree; i += 1) {
+      camera.advance(1 / 60);
+      if (!camera.isFree) break;
+      const now = camera.pose(ASPECT)!;
+      expect(now.position.distanceTo(before.position)).toBeLessThan(
+        0.12 * before.position.distanceTo(before.target) + 1,
+      );
+      before = now;
+    }
+    expect(camera.isFree).toBe(false);
+    expect(before.position.distanceTo(FILM.position)).toBeLessThan(3);
+    expect(changes).toBe(2);
+  });
+
+  it('stays with somebody who walks, while a visitor turns', () => {
+    const walker = new Vector3(20, 1, 10);
+    const { camera } = over({ whereIs: () => ({ position: walker.clone(), size: 9 }) });
+    camera.place(0, 0, 300, 0);
+    expect(camera.follow({ person: 4 })).toBe(true);
+    pass(camera, 6);
+    for (let i = 0; i < 240; i += 1) {
+      walker.x += 1.3 / 60;
+      camera.turn(0.004);
+      camera.advance(1 / 60);
+    }
+    const seen = seenAt(camera.pose(ASPECT)!, walker);
+    expect(Math.hypot(seen.x - 0.5, seen.y - 0.5)).toBeLessThan(0.08);
+    expect(camera.at.followed).toEqual({ person: 4 });
+    camera.slide(0.2, 0);
+    expect(camera.at.followed).toBeNull();
+  });
+});
+
+describe('a flight', () => {
+  const orbit = (x: number, z: number, size: number, heading: number): Orbit => {
+    const { camera } = over();
+    camera.place(x, z, size, heading);
+    return (camera as unknown as { orbit: Orbit }).orbit;
+  };
+
+  it('ends where it should, and rises over a long way', () => {
+    const from = orbit(0, 0, 40, 10);
+    const to = orbit(4000, 900, 30, 250);
+    const { at, seconds } = flight(from, to, RADIUS);
+    expect(at(0).up.distanceTo(from.up)).toBeLessThan(1e-9);
+    expect(at(0).size).toBeCloseTo(40, 6);
+    expect(at(0.9999999).up.distanceTo(to.up)).toBeLessThan(1e-6);
+    expect(at(0.9999999).size).toBeCloseTo(30, 2);
+    expect(headingOf(at(0.9999999))).toBeCloseTo(headingOf(to), 3);
+    expect(at(0.5).size).toBeGreaterThan(800);
+    expect(seconds).toBeGreaterThan(2);
+    expect(seconds).toBeLessThan(10);
+  });
+
+  it('only comes nearer where the place stays the same', () => {
+    const { at } = flight(orbit(5, 5, 900, 40), orbit(5, 5, 10, 40), RADIUS);
+    const sizes = Array.from({ length: 21 }, (_, i) => at(i / 20).size);
+    sizes.slice(1).forEach((size, i) => expect(size).toBeLessThanOrEqual(sizes[i]! + 1e-9));
+    expect(sizes.at(-1)).toBeCloseTo(10, 6);
+  });
+
+  it('sees as much through a narrow lens from farther away', () => {
+    expect(distanceFor(100, 20) / distanceFor(100, 40)).toBeCloseTo(
+      Math.tan(Math.PI / 9) / Math.tan(Math.PI / 18),
+      6,
+    );
+  });
+});

@@ -91,6 +91,11 @@ export interface LabShot {
   };
   /** Shows the field and the rays that no eye can see, in the same scene. */
   unseen?: boolean;
+  /**
+   * The free camera: meters east and south of the town, height of the picture there in meters,
+   * compass direction, and how much steeper than usual it looks, both in degrees.
+   */
+  free?: { x?: number; z?: number; size: number; heading?: number; lean?: number };
   /** Another way of seeing the scene, and how far it has opened, from 0 to 1. */
   sight?: EyeKind;
   opened?: number;
@@ -192,6 +197,7 @@ export const lab = {
     const facts = derivePlanet(planet.parameters);
     const clock = clockOf(shot, planet);
     const t0 = performance.now();
+    if (view.camera.isFree) view.camera.leave();
     // From orbit, the eye is at its next place at once instead of walking there.
     view.position = 0;
     const host = shot.near && view.placeOf(shot.near.kind, shot.near.nth, shot.near.like);
@@ -217,6 +223,10 @@ export const lab = {
       view.position = 1;
       for (let passed = 0; passed < shot.wait; passed += 0.1) view.advance(0.1);
       view.position = place;
+    }
+    if (shot.free) {
+      const { x = 0, z = 0, size: high, heading = 0, lean } = shot.free;
+      view.placeFree(x, z, high, heading, lean);
     }
     view.weather(1);
     view.stage.unseen = shot.unseen ? deriveUnseen(planet.parameters, facts) : null;

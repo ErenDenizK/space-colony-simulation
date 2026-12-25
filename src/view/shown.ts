@@ -16,7 +16,7 @@ import { shipAt } from './berth.ts';
 import { deckAt } from './deck-ways.ts';
 import { ErrandRecord } from './errands.ts';
 import { benchOn, feelLikeSitting, isEvening, pennantAt, sittersOn, type Sitter } from './bench.ts';
-import { heapAt, heapGrowth, standOn, stonesOn, type Stand } from './lookout.ts';
+import { heapAt, heapGrowth, heightWithHeap, standOn, stonesOn, type Stand } from './lookout.ts';
 import { Flotilla } from './flotilla.ts';
 import { MarkRecord } from './marks.ts';
 import { NeglectRecord, neglectAfter, packAge, packNeglect, type Beds } from './neglect.ts';
@@ -703,6 +703,26 @@ export class ShownColony {
   /** What people walk on: the ground, or the decks of a town at sea. */
   private readonly floor = (x: number, z: number): number =>
     this.plan.fleet ? deckAt(x, z, this.plan.front, this.ground) : this.ground(x, z);
+
+  /** Height of whatever one stands on at a place: the ground, a deck, or the heap. */
+  floorAt(x: number, z: number): number {
+    const { lookout } = this.plan;
+    return lookout && this.heap > 0.05
+      ? heightWithHeap(lookout, this.heap, x, z, this.floor)
+      : this.floor(x, z);
+  }
+
+  /** Where somebody is just now: outside, or behind the window of their room. */
+  whereIs(person: number): { x: number; y: number; z: number; window?: TargetWindow } | null {
+    const outside = this.outside.find((one) => one.person === person);
+    if (outside) return outside;
+    const stay = this.stays.find(
+      (one) => one.person === person && one.from <= this.day && this.day < one.to,
+    );
+    const placement = stay ? this.rowOf(stay.house) : null;
+    if (!stay || placement === null) return null;
+    return { ...this.plan.placements[placement]!, window: { placement, slot: stay.slot } };
+  }
 
   /** Size of the heap of soil on the shown day, against its shape. */
   get heap(): number {
