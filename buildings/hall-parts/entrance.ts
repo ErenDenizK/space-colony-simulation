@@ -125,6 +125,19 @@ export function entrance(parts: PartBin, options: EntranceOptions): Entrance {
     detail: 0.3,
     gauge: false,
   });
+  // Whoever looks in through the open door sees a small lock with a lamp, and not a bare shell.
+  if ((options.back ?? 'closed') === 'closed') {
+    const [near, far] = [-set - 0.12, 0.3 - depth];
+    const [half, ceiling] = [width / 2 - WALL - 0.07, top - WALL - 0.08];
+    const [long, high] = [near - far, ceiling - floor];
+    const [z, y] = [(near + far) / 2, (ceiling + floor) / 2];
+    for (const side of [-1, 1])
+      bench.add('lining', softBox([0.02, high, long], [side * half, y, z], 0), PALETTE.shellInside);
+    bench.add('lining', softBox([half * 2, high, 0.02], [0, y, far], 0), PALETTE.shellInside);
+    bench.add('lining', softBox([half * 2, 0.02, long], [0, ceiling, z], 0), PALETTE.shellInside);
+    bench.add('hard', softBox([half * 2, 0.04, long], [0, floor - 0.02, z], 0), PALETTE.fitting);
+    bench.add('glow', softBox([0.7, 0.03, 0.14], [doorAside, ceiling - 0.025, z], 0), PALETTE.linen);
+  }
   for (const side of grips)
     grabRail(
       parts,
