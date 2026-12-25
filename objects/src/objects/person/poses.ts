@@ -1,4 +1,5 @@
 import { Vector3 } from 'three';
+import { treadOf } from '../../body/walk.ts';
 import {
   chestFrame,
   frameFrom,
@@ -115,11 +116,33 @@ export function sunk(pose: Pose, sink: number): Pose {
 }
 
 /** `sink` is how deep the sole stands in the ground, and `walk` the steps of a walking figure. */
+/**
+ * One walk for everybody, for a recipe that does not know the world yet: a grown settler on Mars,
+ * two steps in `PLAIN_SECONDS`. Take `motions` of the design instead where that is possible.
+ */
+const PLAIN_SECONDS = 1.18;
+const plain = treadOf(
+  {
+    key: 3,
+    female: false,
+    ageYears: 34,
+    bornHere: false,
+    yearsHere: 8,
+    health: 1,
+    morale: 0.7,
+    tired: 0.1,
+    suitKilograms: 40,
+  },
+  { gravity: 3.7, airDensity: 0.015, windSpeed: 7, windHeading: 0, storm: 0, footing: 'soil' },
+);
+const plainWalk = (seconds: number): Pose => plain.at((seconds * plain.seconds) / PLAIN_SECONDS);
+export const WALK_METERS_PER_SECOND = plain.meters / PLAIN_SECONDS;
+
 export function createStance(
   name: PoseName,
   sink: number,
   random: () => number,
-  walk: (timeSeconds: number) => Pose,
+  walk: (timeSeconds: number) => Pose = plainWalk,
 ): Stance {
   const phase = random();
   const nod = (random() - 0.5) * 0.1;
