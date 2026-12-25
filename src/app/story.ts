@@ -105,7 +105,7 @@ export class Story {
   show(state: ColonyState, report: Report, earlier?: Report): void {
     this.state = state;
     this.events = newsOf(state);
-    this.repeated = repeatedFacts(this.events);
+    this.repeated = repeatedFacts(state, this.events);
     this.restart();
     this.fill();
     this.report.classList.remove('open');

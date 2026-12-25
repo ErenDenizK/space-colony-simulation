@@ -15,7 +15,7 @@ One page: what stands, what comes next, and what could go wrong. The batch that 
 ## What comes next
 
 1. Another round over whatever fresh reviewers name as the weakest part.
-2. More planets, with an eye on outcomes that are always the same. Of 77 colonies on the presets that once passed 200 people, 2 ended. Plagues now take a share of large towns, but seldom the town.
+2. More planets, with an eye on outcomes that are always the same. Of 192 colonies that once passed 200 people, 4 ended. Plagues now take a share of large towns, but seldom the town.
 3. Final objects from [batch 1b](batches/01b-objects.md), through the interface in [objects](objects.md). They need time in the interface to move, and finer surface textures.
 4. The laboratory: fork a moment, repeat over many seeds, and compare. The core is ready for interventions, but the page offers none.
 5. The shared colony that lives by the real calendar.

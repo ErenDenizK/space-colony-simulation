@@ -276,13 +276,23 @@ export function newsOf(state: ColonyState): ColonyEvent[] {
   return news;
 }
 
-/** Facts that a reader of the story has only just been told, by the event that would repeat them. */
-export function repeatedFacts(events: readonly ColonyEvent[]): Map<number, Set<string>> {
+/**
+ * Facts that a reader of the story has only just been told, by the event that would repeat them.
+ *
+ * What follows a death stays, however often it was told. "Workshop 2 breaks down. 16 people die
+ * of hunger." makes no sense without the hands that are now missing.
+ */
+export function repeatedFacts(
+  state: ColonyState,
+  events: readonly ColonyEvent[],
+): Map<number, Set<string>> {
   const told = new Map<string, number>();
   const repeated = new Map<number, Set<string>>();
   for (const event of events) {
-    for (const cause of event.causes) {
+    for (const [i, cause] of event.causes.entries()) {
       if (!('fact' in cause)) continue;
+      const before = event.causes[i - 1];
+      if (before && 'event' in before && state.log[before.event]?.kind === 'death') continue;
       const last = told.get(cause.fact);
       if (last === undefined || event.day - last > FORGET_YEARS * DAYS_PER_YEAR) {
         told.set(cause.fact, event.day);

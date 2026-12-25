@@ -34,7 +34,7 @@ What our helpers returned in batch 1 (**ours**):
 |---|---|---|
 | Collecting planet data | Sonnet 5.6, medium | Good lists with links. Many values came from search excerpts, so they still need opening |
 | Describing the model from the code | Opus 5.6, medium | The best value of all: a usable document, and about 25 real errors on the way |
-| Using the page as a stranger | Opus 5.6, high | Four times, about 46 findings, nearly all right. The explanation of a finding was sometimes wrong. Send a new stranger each time: each one saw what the others had walked past |
+| Using the page as a stranger | Opus 5.6, high | Five times, about 52 findings, nearly all right. The explanation of a finding was sometimes wrong. Send a new stranger each time: each one saw what the others had walked past |
 | Reviewing pictures | Opus 5.6, high | Few findings, nearly all worth fixing |
 | Breaking the simulation | Opus 5.6, high | 12 findings, all confirmed, each with a script. It moved one number in small steps and found cliffs that hundreds of random runs had hidden |
 | Checking the documents against the code | Opus 5.6, high | 10 findings in 11 minutes, all confirmed: labels that claimed too much, and limits that only one kind of settlement had |

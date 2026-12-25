@@ -114,7 +114,7 @@ describe('the log', () => {
       'Ten years in short: The colony came through 10 storms.',
     ]);
     // The reason is told with the first storm, and not with the next two.
-    expect(repeatedFacts(news).size).toBe(2);
+    expect(repeatedFacts(state, news).size).toBe(2);
   });
 
   it('tells of empty shelves three times, then only in the sum of ten years', () => {
