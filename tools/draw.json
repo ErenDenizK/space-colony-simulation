@@ -1,0 +1,14 @@
+[
+  {
+    "load": { "planet": "mars", "seed": 791, "years": 50, "width": 640, "height": 400 },
+    "shots": [
+      { "name": "mars-orbit", "s": 0, "year": 30 },
+      { "name": "mars-hill", "rest": true, "year": 40, "storm": 5 },
+      { "name": "mars-window", "s": 1, "year": 40, "sine": -0.2 }
+    ]
+  },
+  {
+    "load": { "planet": "venus", "seed": 5, "years": 30, "width": 640, "height": 400 },
+    "shots": [{ "name": "venus-window", "s": 1, "year": 20, "sine": -0.2 }]
+  }
+]
