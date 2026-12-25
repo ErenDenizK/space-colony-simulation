@@ -15,6 +15,7 @@ import { readChanges, writeChanges, type Choices } from '../core/changes.ts';
 import { RULES_VERSION } from '../core/colony/engine.ts';
 import { createExperiment, defaultColony } from '../core/experiment.ts';
 import { clamp, smoothstep } from '../core/math.ts';
+import { describeBelow } from '../core/planet/below.ts';
 import { checkPlanet, type PlanetIssue } from '../core/planet/check.ts';
 import { generatePlanet } from '../core/planet/generate.ts';
 import type { Planet, PlanetParameters } from '../core/planet/parameters.ts';
@@ -259,7 +260,7 @@ const about = make('p', { class: 'about' });
 const factList = make('dl', { class: 'facts' });
 const origins = make('p', {
   class: 'origins',
-  text: 'These six are derived from the values below.',
+  text: 'These are derived from the values below.',
 });
 const warnings = make('div', { class: 'warnings' });
 const planetRows = make('div');
@@ -509,10 +510,15 @@ function neighborEntries(): [string, string][] {
   const { giant, supply } = facts;
   const entries: [string, string][] = [];
   if (giant) {
-    entries.push(['Giant in the sky', `${spoken(giant.widthDegrees / 0.52)} times our Moon`]);
+    entries.push([
+      'Giant in the sky',
+      `${Math.round(giant.widthDegrees / 0.52)} times as wide as our Moon`,
+    ]);
     if (giant.eclipseHours > 0 && giant.heightDegrees > 0)
       entries.push(['Longest eclipse', `${spoken(giant.eclipseHours)} hours`]);
   }
+  if (describeBelow(facts))
+    entries.push(['Molten rock', `${spoken(facts.moltenKilometers)} km down`]);
   if (supply) {
     entries.push(['Ships', `Every ${spokenDays(supply.intervalDays)}`]);
     entries.push(['Flight from home', spokenDays(supply.flightDays)]);

@@ -26,7 +26,7 @@ float swellHeight(vec2 at, float depth, float grid) {
 }
 `;
 
-/** Everything that makes the look of the water. Needs `AIR` and `LIGHT`. */
+/** Everything that makes the look of the water. Needs `AIR`, `LIGHT`, and `COVER`. */
 export const WATER = /* glsl */ `
 #define CHOPS ${CHOP_LAYERS}
 #define LAYERS ${CHOP_LAYERS + FAR_LAYERS} // with the two that stand for the long waves far away
@@ -377,5 +377,11 @@ Shore shoreAt(vec2 at, float sea, float away, float edge) {
   float thin = smoothstep(3.0, 0.7, foot);
   shore.foam = close * (0.75 * rim * mix(0.4, 1.0, thin) + 0.8 * zone * mix(0.05, line, thin));
   return shore;
+}
+
+/** A dark, damp shore, darkest where the last wave has been. */
+void wash(float sea, Shore shore, float away, inout Cover cover) {
+  float reach = mix(2.0, 9.0, smoothstep(1500.0, 7000.0, away));
+  cover.damp = max(cover.damp, smoothstep(reach, 0.0, sea));
 }
 `;
