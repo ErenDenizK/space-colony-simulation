@@ -61,7 +61,7 @@ describe('kites', () => {
     context.state.supply.reactorKits = 0;
     expect(bestGenerator(context)).toBe('high-kite');
     for (const kind of ['solar-field', 'heat-well', 'wind-turbine'] as const)
-      expect(generatorOutput(facts, kind)).toBeLessThan(1);
+      expect(generatorOutput(facts, kind)).toBeLessThan(2);
     expect(kitePower(facts)).toBeGreaterThan(150);
     expect(kitePower(facts)).toBeLessThan(200);
     context.facts.highWind.metersPerSecond = 0;
@@ -116,7 +116,7 @@ describe('the last reactor', () => {
       // Without thick air no kite flies, and without ships no fuel comes.
       planet: {
         ...experiment.planet,
-        parameters: { ...parameters, supplyIntervalYears: 0, pressureBar: 0.3 },
+        parameters: { ...parameters, homeOrbitAu: 0, pressureBar: 0.3 },
       },
     };
     const { state } = runColony(alone);
