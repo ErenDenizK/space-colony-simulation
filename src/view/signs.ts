@@ -9,10 +9,16 @@
 
 import { clamp, smoothstep } from '../core/math.ts';
 import { RandomStream } from '../core/random.ts';
+import { STRUCTURE_TYPES } from '../core/colony/content.ts';
 import { FLARES_THAT_KEEP_IN } from '../core/colony/systems/environment.ts';
-import type { ColonyState, PastBlight, Sample } from '../core/colony/types.ts';
+import type {
+  ColonyState,
+  PastBlight,
+  Sample,
+  Structure,
+  StructureKind,
+} from '../core/colony/types.ts';
 import type { Beds } from './neglect.ts';
-import type { ObjectKind } from './objects/catalog.ts';
 import type { Placement } from './settlement.ts';
 import { stormDepthOn } from './weather.ts';
 
@@ -51,13 +57,9 @@ export interface PowerShares {
 /** What goes dark together: first the works, then the greenhouses. */
 type Row = 'farming' | 'industry';
 
-const ROWS: Partial<Record<ObjectKind, Row>> = {
-  greenhouse: 'farming',
-  workshop: 'industry',
-  foundry: 'industry',
-  'electronics-works': 'industry',
-  clinic: 'industry',
-  school: 'industry',
+const rowOf = (kind: StructureKind): Row | null => {
+  const { powerGroup } = STRUCTURE_TYPES[kind];
+  return powerGroup === 'lifeSupport' ? null : powerGroup;
 };
 
 /** How much of a thing is on when it has this rank in its row, from 0 to 1, and so much is left. */
@@ -108,6 +110,35 @@ interface Member {
   placement: number;
   from: number;
   to: number;
+  /** When it stood there broken, for longer than people need for a quick repair. */
+  broken: readonly { from: number; to: number }[];
+}
+
+/** Whoever repairs something sooner than this keeps the lamps on while they work, in days (invented). */
+const QUICK_REPAIR_DAYS = 60;
+/** Days in which the lamps of a broken building go out, or come back (invented). */
+const BREAK_FADE_DAYS = 45;
+
+/** The times in which a structure was out of order long enough to be seen. */
+function brokenSpans({ timeline }: Pick<Structure, 'timeline'>): Member['broken'] {
+  return timeline.flatMap(({ day, status }, i) => {
+    const to = timeline[i + 1]?.day ?? Infinity;
+    return status === 'broken' && to - day > QUICK_REPAIR_DAYS ? [{ from: day, to }] : [];
+  });
+}
+
+/** How far a member is in order on a day, from 0 to 1. */
+function inOrder({ broken }: Member, day: number): number {
+  let whole = 1;
+  for (const { from, to } of broken)
+    if (day > from)
+      whole = Math.min(
+        whole,
+        1 -
+          smoothstep(0, BREAK_FADE_DAYS, day - from) *
+            (1 - smoothstep(0, BREAK_FADE_DAYS, day - to)),
+      );
+  return whole;
 }
 
 /** How far a member belongs to its row on a day, from 0 to 1. */
@@ -180,12 +211,18 @@ export class SignRecord {
       const { x, z } = placements[placement]!;
       return Math.hypot(x - middle.x, z - middle.z);
     };
-    placements.forEach(({ kind, structure }, placement) => {
-      const row = ROWS[kind];
-      if (!row || structure === null) return;
-      const { builtDay, timeline } = state.structures[structure]!;
+    placements.forEach(({ structure }, placement) => {
+      if (structure === null) return;
+      const { kind, builtDay, timeline } = state.structures[structure]!;
+      const row = rowOf(kind);
+      if (!row) return;
       const ruin = timeline.find(({ status }) => status === 'ruined');
-      this.rows[row].push({ placement, from: builtDay, to: ruin?.day ?? Infinity });
+      this.rows[row].push({
+        placement,
+        from: builtDay,
+        to: ruin?.day ?? Infinity,
+        broken: brokenSpans({ timeline }),
+      });
     });
     for (const row of Object.values(this.rows)) row.sort((a, b) => away(a) - away(b));
     const first = placements.find(({ kind }) => kind === 'greenhouse')?.structure;
@@ -239,7 +276,8 @@ export class SignRecord {
   /**
    * How far each greenhouse, workshop, clinic, and school still has light, by its place in the plan.
    * What lies farthest from the homes goes dark first, so the share that is lit is the share of the
-   * power. A new building moves the others within the row, but slowly.
+   * power. A new building moves the others within the row, but slowly. What is broken is dark until
+   * somebody repairs it.
    *
    * The greenhouse beside the homes is the only one that people see from the heap, and it would be
    * the last to go dark. So its tunnels go dark one by one, as a small copy of the whole row.
@@ -257,9 +295,9 @@ export class SignRecord {
       const shares = members.map((member) => share(member, day));
       const all = shares.reduce((sum, one) => sum + one, 0);
       let before = 0;
-      members.forEach(({ placement }, i) => {
+      members.forEach((member, i) => {
         const rank = all > 0 ? (before + shares[i]! / 2) / all : 0;
-        levels.set(placement, levelOf(rank, power[row]));
+        levels.set(member.placement, levelOf(rank, power[row]) * inOrder(member, day));
         before += shares[i]!;
       });
     }

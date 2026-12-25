@@ -196,6 +196,7 @@ uniform vec4 uChopSlope; // mean square slope of each layer
 uniform vec4 uRipple; // mean square slope of the smallest waves, share mirrored from above, foam streaks, how high the last storm climbed the beach in meters
 uniform vec4 uCaps; // where whitecaps begin, in deviations; their share; how well the liquid foams, 1 for sea water; time, as a share of a long while
 uniform vec2 uSeaWind; // direction in which the wind blows
+uniform vec2 uFoamDrift; // how far it has pushed the foam on the beach, in meters
 uniform vec3 uSwallow; // light that the water swallows per meter
 uniform vec4 uSeaLamp[SEA_LAMPS]; // place, area
 uniform vec4 uSeaLampLight[SEA_LAMPS]; // color, direction that the window faces
@@ -283,7 +284,8 @@ vec3 skyToward(vec3 from, vec3 ray, float spread) {
 
 /** Share of light mirrored by water whose waves lean by \`spread\` (after Bruneton et al. 2010). */
 float mirrorShare(float cosine, float spread) {
-  float grazing = pow(1.0 - cosine, 5.0 * exp(-2.69 * spread)) / (1.0 + 22.7 * pow(spread, 1.5));
+  // Two directions that are nearly the same can have a cosine a little above 1.
+  float grazing = pow(clamp(1.0 - cosine, 0.0, 1.0), 5.0 * exp(-2.69 * spread)) / (1.0 + 22.7 * pow(spread, 1.5));
   return uRipple.y + (1.0 - uRipple.y) * grazing;
 }
 
@@ -293,11 +295,11 @@ float mirrorShare(float cosine, float spread) {
  */
 float glitter(vec3 n, vec3 eye, vec3 toLight, float variance, float ahead) {
   vec3 middle = normalize(eye + toLight);
-  float c = max(dot(middle, n), 1e-3);
+  float c = clamp(dot(middle, n), 1e-3, 1.0);
   float c2 = c * c;
   float lean = (1.0 - c2) / c2;
   float crowd = exp(-min(lean / (2.0 * variance), 60.0)) / (2.0 * PI * variance * c2 * c2);
-  float fresnel = uRipple.y + (1.0 - uRipple.y) * pow(1.0 - max(dot(eye, middle), 0.0), 5.0);
+  float fresnel = uRipple.y + (1.0 - uRipple.y) * pow(clamp(1.0 - dot(eye, middle), 0.0, 1.0), 5.0);
   // Waves hide behind each other where the way is low.
   float low = max(dot(n, toLight), 0.0);
   float hidden = sqrt(variance) * 0.8;
@@ -407,7 +409,7 @@ vec3 lampsOnWater(vec3 p, vec3 n, vec3 eye, float ahead, float variance) {
     if (front <= 0.0) continue;
     // Most of the sea lies beside the path of any one lamp.
     vec3 middle = normalize(eye + toLamp);
-    float c = max(dot(middle, n), 1e-3);
+    float c = clamp(dot(middle, n), 1e-3, 1.0);
     // Seen from the water, the window covers a part of the sky. Close by, its own size blurs it.
     float covers = lamp.w * front / (d2 + lamp.w);
     if (1.0 - c * c > c * c * 20.0 * (variance + covers * 0.08)) continue;
@@ -465,7 +467,7 @@ vec3 waterAt(vec3 p, vec3 up, vec3 eye, float away, vec3 bed, vec3 planet, Light
   // A wave that turns away from the eye is hidden by the one before it.
   float turned = dot(n, eye);
   if (turned < 0.04) n = normalize(n + eye * (0.04 - turned));
-  float ahead = max(dot(n, eye), 0.02);
+  float ahead = clamp(dot(n, eye), 0.02, 1.0);
   float variance = 0.5 * waves.lost + 1e-5;
   float spread = sqrt(variance);
 
@@ -718,7 +720,8 @@ vec4 cobble(vec2 at, float cell, float share, float foot) {
   vec2 home = floor(at / cell);
   vec3 lot = hash3(home + cell * 3.1);
   if (lot.z > share) return vec4(0.0);
-  float radius = mix(0.14, 0.4, lot.x * lot.x);
+  // A stone wider than a hand would look like a coin, because this only bends the light.
+  float radius = mix(0.14, 0.3, lot.x * lot.x);
   vec2 to = at / cell - home - mix(vec2(radius), vec2(1.0 - radius), fract(lot.xy * 7.7));
   vec2 turn = vec2(cos(lot.y * 6.28), sin(lot.y * 6.28));
   vec2 lies = vec2(dot(to, turn), dot(to, vec2(-turn.y, turn.x)) * mix(1.0, 1.6, lot.y)) / radius;
@@ -726,20 +729,7 @@ vec4 cobble(vec2 at, float cell, float share, float foot) {
   float soft = foot / (cell * radius);
   float inside = smoothstep(1.0 + soft, 1.0 - soft, d);
   vec2 slope = -1.3 * (turn * lies.x + vec2(-turn.y, turn.x) * lies.y) * min(d, 1.0) * inside;
-  return vec4(slope, inside - 0.6 * (1.0 - inside) * smoothstep(1.7, 1.0, d), fract(lot.x * 13.7)) * vec4(keep, keep, keep, 1.0);
-}
-
-/** Turns a normal by the slope of a relief that is too fine for any map, taken from the next pixels. */
-vec3 bumped(vec3 n, vec3 p, float height) {
-  vec3 along = dFdx(p);
-  vec3 across = dFdy(p);
-  vec3 a = cross(across, n);
-  vec3 b = cross(n, along);
-  float size = dot(along, a);
-  vec3 fall = sign(size) * (dFdx(height) * a + dFdy(height) * b);
-  // Next to an edge the difference says nothing about the slope, so it is held back.
-  fall *= min(1.0, 1.2 * abs(size) / max(length(fall), 1e-6));
-  return normalize(abs(size) * n - fall);
+  return vec4(slope, inside - 0.4 * (1.0 - inside) * smoothstep(1.5, 1.0, d), fract(lot.x * 13.7)) * vec4(keep, keep, keep, 1.0);
 }
 
 /**
@@ -778,13 +768,13 @@ void wash(vec3 p, vec4 coast, vec2 fall, float foot, float away, inout Shore sho
   line *= 0.3 + 0.7 * smoothstep(0.3, 0.7, ragged);
   float share = clamp(max(line, bar) + 0.05 * step(sea, highest), 0.0, 1.0);
   if (share > 0.02) {
-    vec4 one = cobble(p.xz + 1.7, 0.42, share * 0.75, foot);
-    vec4 two = cobble(p.xz + 7.7, 0.19, share, foot);
+    vec4 one = cobble(p.xz + 1.7, 0.25, share * 0.75, foot);
+    vec4 two = cobble(p.xz + 7.7, 0.14, share, foot);
     if (abs(two.z) > abs(one.z) && one.z < 0.5) one = two;
     n = normalize(n - vec3(one.x, 0.0, one.y));
     open *= 1.0 + min(one.z, 0.0);
     // They lie one by one. From afar, only the share that they cover is left.
-    float covers = max(one.z, 0.55 * share * (1.0 - seen(0.17, foot)));
+    float covers = max(one.z, 0.55 * share * (1.0 - seen(0.11, foot)));
     if (covers > land.stone) {
       land.stone = covers;
       land.shade = mix(0.35, one.w, max(one.z, 0.0));
@@ -794,8 +784,7 @@ void wash(vec3 p, vec4 coast, vec2 fall, float foot, float away, inout Shore sho
   // Foam that a storm beats out of the sea lies on the sand in flakes. Gusts push them on, inland.
   float stormy = smoothstep(0.012, 0.06, uCaps.y) * uCaps.z * smoothstep(0.6, 0.1, foot);
   if (stormy > 0.0 && place < 2.2) {
-    float seconds = uTrain.x * uPlane.z;
-    vec2 blown = p.xz - uSeaWind * (0.8 * seconds + 0.5 * sin(seconds * 0.7 + p.x * 0.13));
+    vec2 blown = p.xz - uFoamDrift - uSeaWind * 0.5 * sin(HALF_TURN * 10.0 * uCaps.w + p.x * 0.13);
     float heaps = noiseAt(vec3(blown.x / 7.0, 0.43, blown.y / 7.0), foot / 7.0).r;
     float flakes = noiseAt(vec3(blown.x / 0.8, 0.91, blown.y / 0.8), foot / 0.8).b * 0.5 + noiseAt(vec3(blown.x / 0.23, 0.17, blown.y / 0.23), foot / 0.23).a * 0.5;
     float covered = 0.62 * stormy * smoothstep(2.2, 0.9, place) * smoothstep(0.35, 0.7, heaps);
@@ -832,7 +821,7 @@ void wash(vec3 p, vec4 coast, vec2 fall, float foot, float away, inout Shore sho
 
 /** Light that a film of water on the beach throws to the eye: the sky, and the star. */
 vec3 filmLight(vec3 p, vec3 up, vec3 eye, Light level) {
-  float ahead = max(dot(up, eye), 0.02);
+  float ahead = clamp(dot(up, eye), 0.02, 1.0);
   vec3 mirrored = reflect(-eye, up);
   vec3 light = skyToward(p - uCenter, mirrored, 0.03) * mirrorShare(ahead, 0.05);
   float sine = dot(up, uStarDirection);

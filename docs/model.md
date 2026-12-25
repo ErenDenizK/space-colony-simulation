@@ -41,7 +41,9 @@ The page asks each question again under twenty other lucks. It speaks of help or
 
 ## The planet
 
-Parameters are in `planet/parameters.ts`, presets and their sources in `planet/presets.ts`, and the relations below in `planet/physics.ts` unless another file is named. All paths in this section are under `src/core`. A preset parameter without a source counts as invented.
+Parameters are in `planet/parameters.ts`, each with its unit, its limits, and what it changes. Presets and their sources are in `planet/presets.ts`, and the relations below in `planet/physics.ts` unless another file is named. All paths in this section are under `src/core`. A preset parameter without a source counts as invented. [Adding a world](architecture.md#a-world) says what a preset needs.
+
+`checkPlanet` in `planet/check.ts` finds what cannot exist, such as air that would escape or relief that would sink, and warns of what is unlikely. It does not notice a wrong number that is possible.
 
 ### Model against measurement
 
@@ -152,6 +154,26 @@ A calibration factor multiplies a general relation so that a real planet comes o
 | Long dunes | Rows from east to west, 1.7 km apart and 45 to 110 m high, on plains where the wind lifts loose grains and the air has more than about 0.1 bar. Not where seas cover half of the planet, nor under snow | Measured on Titan: [about 100 m high][long-dunes], and [2.7 km apart on average][dune-rows], or 1 to 3 km in an older survey (excerpts). We keep the shorter distance, so that the small planet in the picture does not hide them. The limits of wind and air, and the use on other worlds, are invented. So is how much darker the sand is: up to half as bright where smog rains down grains, and a tenth darker elsewhere |
 | Rise of the plain toward a wall | The foot of a wall stands at least 4.5% of its distance above the town | Invented, so that the small planet in the picture doesn't hide it |
 
+### What stands in the wind, in the picture only
+
+`src/view/settling.ts`, `src/view/ways.ts`, and `src/view/shaders/settled.ts`. The simulation doesn't know them. `Footing` in `src/core/planet/footing.ts` says how loose, wet, snowy, or frozen the ground is, and how far gusts exceed the wind that lifts sand.
+
+| What | Rule | How sure |
+| --- | --- | --- |
+| Where sand lies | Before the wall in a crescent, behind it in two tails, and none along the front and the sides, where the wind digs | Measured on [boxes on a beach][drift-size] by Poppema and others 2021, and on [a cube of 1 m in snow][drift-cube] by Oikawa and others 1999 (excerpts) |
+| Size of a drift | Its tails are 2.7 times (width² × height)^(1/3) long, up to 3.9 times without anybody who shovels. The width is the one across the wind | [Form measured][drift-size] on the same boxes: width counts more than height, and length hardly (excerpt). The factors are invented. The excerpts say that a pattern can be ten times as large as the building |
+| Height | The tails reach a quarter to a third of the height of the wall, and 0.68 of it where nobody shovels. The hollow at the windward corners is a tenth of the height deep | Invented |
+| Growth | Two thirds after 3 years where gusts just reach the wind that lifts sand, and faster in stronger wind | Invented. The boxes on the beach had their pattern after days, but in loose sand without people |
+| No wind | Below a quarter of the wind that lifts sand, nothing drifts | Derived for calm and airless worlds, the quarter is invented |
+| Heaped soil | People push soil up to 0.4 of the height of a wall against it, at most as steep as 44° | Invented. Dry sand comes to rest at [about 34°][repose], damp soil is steeper (excerpt) |
+| A stone in the wind | A tail in its lee that is 4.6 times half its width long, and a hollow before it a seventh of its height deep | Form from memory, numbers invented |
+| A stone without air | A low, hollow skirt, the same on all sides, up to 0.3 of its height. Its edges are ground down | Small impacts wear stones down evenly on the Moon, and what they lose lies around them, after [Ruesch and Wöhler 2021][fillets] (abstract). The height is invented |
+| Ways | People choose a line that costs less where others have walked, down to 0.6 of the open ground | Theoretical form by [Helbing and others 1997][trails]. The numbers are invented |
+| Depth of a way | Three times the depth of one step, at most 30 cm. Moving sand fills 60% of it | Invented |
+| Stones around the eye | One in up to half of the cells of 3.3 m, and smaller ones in cells of 1.2 m. Fewer in moving sand, in snow, and without air. Twice as wide means a quarter as many | Invented |
+| Steepest ground with loose rock | 37°, a height of 0.75 of the distance | Estimated from the slope at which loose rock comes to rest, from memory |
+| Water on the ground | It stands where the ground rises less than 3.5%, and up to 10% in ruts and prints. Steeper ground shows wet streaks | Invented |
+
 ### What disasters leave, in the picture only
 
 `src/view/traces.ts`, `src/view/marks.ts`, and `src/view/graves.ts`. The day, the kind, and the building come from the log. No rule reads what they leave.
@@ -161,7 +183,7 @@ A calibration factor multiplies a general relation so that a real planet comes o
 | Crater of an impact | 7 to 13 m wide and a fifth as deep, at the wall of the building that was hit | A stone of some 10 to 40 kg does this on the Moon (from memory). Depth as for young craters above. Size and place are invented |
 | Crack of a quake | 0.4 to 0.8 m wide, 0.7 m deep, and up to 26 m long on each side. One side sinks by 15 cm | Invented. The log only says which buildings a quake broke |
 | Soot without air | Lies up to 12 m in front of every opening, black at the opening | Theoretical: the rooms are vented to end the fire, and nothing slows down what flies out. The distance is estimated |
-| Soot in air | Rises above the openings, leans with the wind, and lies up to 4 m in front of them | Estimated |
+| Soot in air | Lies up to 4 m in front of the openings. Smoke that rises along the wall is not drawn | Estimated |
 | How long a hollow lasts | It fills by half the growth of a drift, 3 cm a year in full rain, and 2 cm in snow | Invented |
 | How long soot lasts | 0.1 mm of dust hides most of it, which takes three months where sand flies. Rain washes half of it off in a year, and snow covers half in half a year | Estimated thickness, invented rates |
 | Without air | Everything stays | On the Moon, about 0.1 mm of dust settles in a century (from memory), so soot would grow paler toward the end of a run |
@@ -283,6 +305,9 @@ The first ship is part of `foundColony`. Its stores aim at 640 days of food, 130
 | | Without electronics, a vital machine may be improvised: 2.5 times the parts, a 10% to 35% chance per step, slower work | Invented |
 | | Each machine lasts 0.5 to 1.9 times its normal life, by luck; reactors don't vary, and a repair brings them no new fuel | Invented |
 | | Broken or less vital structures yield 40% of their parts, less when worn. After 900 days a broken one is given up | Invented |
+| Metal without rock, `metal.ts` | Where the nearest rock is out of reach, in clouds, on a deep shell of ice, or on a sea without land, there is no ore. 80% of a spare part is metal, and 40% once everything is known. Of a worn part, 70% to 95% of the metal comes back | Invented. At home, 18 of 60 metals come back to more than half ([UNEP 2011][recycling], read in an excerpt), and steel to 70% to 90% (from memory) |
+| | The empty hull of the first ship adds 5% of its load in metal. A wreck is taken apart within 400 days and gives back 55% of its metal. Reactors stay | Invented |
+| | A council that has no ore starts nothing new unless the stores could still keep up the town for 3 to 13 years, a careful one for longer. While ships come, it is one and a half years. For what is urgent, it is one year, or a third of one | Invented |
 | Building, `construction.ts` | Spare hands finish projects; 160 (battery bank) to 2,600 (electronics works) person-days each | Invented |
 | Planning, `planner.ts` | Every 30 days the council ranks needs by urgency, keeps reserves, and picks the cheapest power source. It plans 2% (careless) to 32% (careful) more air and water than people need, and 8% to 16% more power and food. One more oxygen plant stands ready for every 60 people. A careful one also adds power that runs through storms. Generators and workshops become urgent when the works stand still or parts run low, and when nothing gets built for years, the council spends more of its reserve | Invented. It follows no plan beyond the next shortage |
 | Retreat, `retreat.ts` | When people fill less than 68% of the beds and engineers are short, surplus buildings close, and 45% of their parts are kept, less when worn | Invented |
@@ -356,6 +381,25 @@ The same blow was set on copies of 124 towns of more than 200 people, 60 to 90 y
 
 These runs copied the state by hand and set the blow, the rule, and a full store. Without its rule, a small town loses a larger share to a lost row or a plague, and a large one to a failed harvest.
 
+### What metal decides
+
+Without ore, a town can only shrink its losses. The same worlds and seeds with the rules before and with metal, over 100 years:
+
+| World | Pairs | Alive before | Alive after | People at the end, middle, before and after |
+| --- | --- | --- | --- | --- |
+| Venus | 12 | 7 | 7 | 831 and 400 |
+| Titan | 12 | 7 | 6 | 604 and 671 |
+| Imagined, in clouds or on ice, with ships | 18 | 10 | 9 | 644 and 307 |
+| The same, without ships | 6 | 4 | 4 | 274 and 38 |
+| 44 runs on 40 worlds with rock | 44 | same | same | No entry of the log and no person differs |
+
+- **Without ships and without rock, a town shrinks but need not die.** Each round of use loses some metal, so four of six towns ended their century with 29 to 98 people and hardly any metal in store. Three of the four were still losing people.
+- **It is the counting that saves many of them.** In 28 pairs of runs, 12 towns lived where the council held no metal back, and 19 where it did. None lived only without it. They had grown on parts that nobody could replace.
+- **Parts need building material too.** The council never takes its last foundry apart for a workshop, because the workshop could then make nothing.
+- On the ground of an ordinary world, the ledger is empty and changes nothing.
+
+**How to ask the ledger.** Only `metal.ts` has numbers for metal. `hasOre(facts)` says whether there is rock in reach; `facts.farRock` says what lies above it and how deep, and is found in one place, `findFarRock` in `planet/water.ts`. A rule that uses up parts takes them with `move` and then calls `keepWorn(context, kilograms)`, so that their metal goes into `stocks.scrap`. A rule that makes parts asks `mostParts` and calls `makeParts`. `partsToSpare` is what the council may give away, and `metalCauses` is why there are no parts, if metal is the reason. For the picture, `Structure.clearedDay` is the day on which a wreck is gone, and `Sample.metalShare` the least metal so far as a share of what landed.
+
 ### How an ending is explained
 
 This changes no run. It decides only which cause the log names first, and what the report makes of it.
@@ -375,7 +419,7 @@ This changes no run. It decides only which cause the log names first, and what t
 
 ### How large towns end
 
-The four presets and 40 imagined planets, seeds 3 and 4, and crews of 24, 80, 200, and 300 with 11
+Mars, Venus, TRAPPIST-1e, the starless planet, and 40 imagined planets, seeds 3 and 4, and crews of 24, 80, 200, and 300 with 11
 tonnes of cargo a head, at least 260: 352 runs of 100 years. A large town is one that passed 200
 people and grew by a quarter. "Before" is the same 352 runs with the version of the last batch. The
 figures of earlier batches were measured with seeds 1 and 2, so they are not the same runs.
@@ -427,11 +471,11 @@ We checked each item against the code.
 
 ## How to change a rule
 
-1. **Find it.** Planet relations are in `src/core/planet/physics.ts`, structure data in `src/core/colony/content.ts`, and behavior in one file per system. A new system needs its own file and one line in `SYSTEMS`.
-2. **Change it.** Name the source in a comment, or say that the number is invented. Use the functions in `src/core/math.ts`; a lint rule bans the engine's own. Change stocks with `move`, and give every event a cause.
-3. **Test it.** Run `npm test`. Add the case that showed the problem to `rules.test.ts`.
+1. **Find it.** Planet relations are in `src/core/planet/physics.ts`, structure data in `src/core/colony/content.ts`, and behavior in one file per system. For something new, see [Adding something](architecture.md#adding-something).
+2. **Change it.** Name the source in a comment, or say that the number is invented. A machine in the cloud may reach no web pages. Then say that a number comes from an excerpt or from memory, and never write a link that you have not seen. Use the functions in `src/core/math.ts`; a lint rule bans the engine's own. Change stocks with `move`, and give every event a cause.
+3. **Test it.** Run `npm test`. Add the case that showed the problem to `rules.test.ts`, or a file of its own for a new subject.
 4. **Compare many runs** before and after, with the same seeds.
-5. **Update this document.** Raise `RULES_VERSION` in `engine.ts`, now 13, if old experiments no longer replay.
+5. **Update this document.** Raise `RULES_VERSION` in `engine.ts`, now 16, if old experiments no longer replay. Then the shared colony needs a way over: add an entry to `UPGRADES` in `upgrade.ts` that gives new parts of the state a value, commit that, and then run `node tools/shared.ts fixture`. It stores a colony of the new rules under the name of the commit that made it. Never make an old one again with newer code.
 
 | Test in `test/core` | What it guards |
 |---|---|
@@ -440,15 +484,20 @@ We checked each item against the code.
 | `smog.test.ts` | Titan against Huygens; where smog forms and where it does not; Pluto, the Moon, Mercury, and Europa; the warmth in the clouds of Venus; the wind that kites reach |
 | `titan.test.ts` | Legs, kites, warmth from reactors, the long night, and the warning before the last reactor goes dark |
 | `seasons.test.ts` | Yearly means, tilt, stretched orbits, and polar night |
-| `colony.test.ts` | Same seed, same result; balanced books; no electronics or reactors from nothing; causes; every person accounted for; what each system may write |
+| `colony.test.ts` | Same seed, same result; balanced books; no electronics or reactors from nothing; causes; every person accounted for; what each system may read and write |
+| `structures.test.ts` | That every kind of structure is wanted somewhere, draws its power, and does something |
+| `events.test.ts` | That a visitor can take away what chance brings, and that great blows have a name |
 | `record.test.ts` | That what is written down for the picture is true and changes no run |
 | `rules.test.ts` | Rules that once went wrong, launch windows, elections, retreat, and different people on each planet |
 | `blows.test.ts` | Rules after blows: who makes them, what they cost and save, and when they are forgotten |
+| `metal.test.ts` | Where rock is out of reach, that metal never grows without ships, that no wreck lies there for long, and that people are told before parts run out |
 | `homes.test.ts` | Who moves, who inherits a house, and who waits for one |
 | `ties.test.ts` | Whom a death falls on, who is left alone, who goes along on a ship, and that ties hold in both directions on every past day |
 | `partners.test.ts` | That a partnership stays on record after a death |
 | `report.test.ts` | The words of the trail: waves, long shortages, deaths before a ship, power behind dust |
 | `neighbors.test.ts` | Tides against Io and Europa, months, windows for ships, eclipses against a sky watched for a year, fields, belts, and what a giant leaves unchanged |
+| `shared.test.ts` | The shared colony: its calendar, a stored state that goes on as if nothing had stopped it, a past that no other rules can change, and a rising version whenever a colony lives in another way |
+| `shared-store.test.ts` | Which code may store it and when, and that files are only added |
 | `moons.test.ts` | Colonies under a giant: rays told before they are blamed, quakes traced to the giant, ships that brake, and 400 drawn worlds |
 | `ships.test.ts` | That a cut never calls back a ship that has left |
 | `rays.test.ts` | One shelter for steady rays and flares, and who is hurt |
@@ -519,6 +568,7 @@ The table shows, for each planet, how many colonies survive, their size, their c
 [ammonia]: https://arxiv.org/pdf/1908.04046
 [oxygen-fire]: https://ntrs.nasa.gov/citations/20260003042
 [panel-dust]: https://www.sciencedirect.com/science/article/pii/S0032063321001768
+[recycling]: https://resourcepanel.org/reports/recycling-rates-metals
 [reactor]: https://ntrs.nasa.gov/api/citations/20230006731/downloads/NETS%202023%20FSP%20Presentation%20FINAL.pdf
 [battery]: https://ntrs.nasa.gov/api/citations/20130013133/downloads/20130013133.pdf
 [synodic]: http://www.heavens-above.com/mars.aspx
@@ -551,6 +601,11 @@ The table shows, for each planet, how many colonies survive, their size, their c
 [regolith]: https://dx.doi.org/10.1007/978-3-319-05546-6_42-1
 [regolith-new]: https://www.brown.edu/news/2026-07-14/moon-regolith
 [crater-light]: https://authors.library.caltech.edu/35838
+[drift-size]: https://doi.org/10.1016/j.coastaleng.2021.103866
+[drift-cube]: https://www.jstage.jst.go.jp/article/jsse1986/15/4/15_4_283/_article/-char/en
+[trails]: https://doi.org/10.1038/40353
+[repose]: https://en.wikipedia.org/wiki/Angle_of_repose
+[fillets]: https://arxiv.org/abs/2109.00052
 [layers]: https://pmc.ncbi.nlm.nih.gov/articles/PMC11918532/
 [villages]: https://www.ncbi.nlm.nih.gov/pmc/articles/PMC7340493/
 [friend]: https://pmc.ncbi.nlm.nih.gov/articles/PMC6448887

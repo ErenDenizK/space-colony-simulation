@@ -33,7 +33,7 @@ function crowdOn(): {
   traffic: Traffic;
   goTo: (day: number, seconds: number, how: { anew?: boolean; fast?: boolean }) => number;
 } {
-  const traffic = new Traffic(plan, places, flat);
+  const traffic = new Traffic(plan, places, flat, () => 1.1);
   return {
     traffic,
     goTo: (day, seconds, { anew = false, fast = false }) => {

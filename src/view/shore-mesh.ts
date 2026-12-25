@@ -113,6 +113,7 @@ export function refineSurf(mesh: TerrainMeshData, lay: Lay): TerrainMeshData {
     return patch;
   });
   return {
+    segments: mesh.segments,
     positions: Float32Array.from(positions),
     normals: Int16Array.from(normals),
     ground: Uint8Array.from(ground),
@@ -121,5 +122,6 @@ export function refineSurf(mesh: TerrainMeshData, lay: Lay): TerrainMeshData {
     sea: Float32Array.from(sea),
     indices,
     patches: ranges,
+    blocks: mesh.blocks,
   };
 }

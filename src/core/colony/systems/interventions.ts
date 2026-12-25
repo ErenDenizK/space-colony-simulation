@@ -11,6 +11,7 @@ import {
   setStatus,
   structureName,
 } from '../colony.ts';
+import { keepWorn } from '../metal.ts';
 import { breakStructure } from '../trouble.ts';
 import type { ColonyContext, ColonySystem, Person } from '../types.ts';
 import { addPerson, scarcestTrade } from './population.ts';
@@ -78,6 +79,8 @@ function burnStores(context: ColonyContext): void {
   const { parts, electronics } = state.stocks;
   const tonnes = Math.round((parts + electronics) / 1000);
   move(state, 'fire', { parts: -parts, electronics: -electronics });
+  // Where there is no ore, people search the ashes.
+  keepWorn(context, parts);
   record(state, {
     kind: 'intervention',
     weight: 3,

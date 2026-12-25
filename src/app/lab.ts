@@ -74,6 +74,8 @@ export interface LabShot {
     kind?: ObjectKind;
     /** Which one of that kind, from 0. Negative numbers count from the last one. */
     nth?: number;
+    /** For houses: a part of the name of its version, such as `born`. */
+    like?: string;
     /** Instead of a thing, somebody who is outside for this. */
     errand?: ErrandKind;
     from: [number, number, number];
@@ -186,7 +188,7 @@ export const lab = {
     const t0 = performance.now();
     // From orbit, the eye is at its next place at once instead of walking there.
     view.position = 0;
-    const host = shot.near && view.placeOf(shot.near.kind, shot.near.nth);
+    const host = shot.near && view.placeOf(shot.near.kind, shot.near.nth, shot.near.like);
     const { x = 0, z = 0, heading = 0 } = host ?? {};
     view.showBeside(
       (shot.stand ?? []).map(({ at: [right, ahead], ...thing }) => ({
@@ -238,8 +240,8 @@ export const lab = {
       };
     }
     if (shot.near) {
-      const { kind, nth, errand, byStar } = shot.near;
-      const place = errand ? view.outsideFor(errand) : view.placeOf(kind, nth);
+      const { kind, nth, like, errand, byStar } = shot.near;
+      const place = errand ? view.outsideFor(errand) : view.placeOf(kind, nth, like);
       if (!place) throw new Error(`Nothing of the kind "${errand ?? kind}" is here.`);
       const star = starDirection(planet.parameters, facts, clock);
       const turn = byStar ? Math.atan2(star.x, star.z) : place.heading;
@@ -292,6 +294,10 @@ export const lab = {
     }
     view.advance(seconds);
     view.render(size.width / size.height, pose);
+  },
+  /** Lets the next picture draw everything anew that is drawn once and kept. */
+  forget(): void {
+    view?.stage.town.forget();
   },
   /** What draws the pictures, for tools that count. */
   get renderer(): WebGLRenderer | null {

@@ -20,7 +20,7 @@ export class NearGround {
   private middle: [x: number, z: number] | null = null;
   private readonly side: number;
   private readonly half: number;
-  private source: { mesh: TerrainMeshData; segments: number; rings: Float64Array } | null = null;
+  private source: { mesh: TerrainMeshData; rings: Float64Array } | null = null;
   private readonly corners;
 
   /** `half` is half the width of the patch and `step` the distance between two corners, in meters. */
@@ -59,20 +59,15 @@ export class NearGround {
     geometry.setIndex(new BufferAttribute(index, 1));
     geometry.boundingSphere = new Sphere(new Vector3(), half * 1.6 + 20);
     this.mesh = new Mesh(geometry);
+    this.mesh.name = 'near ground';
     this.mesh.matrixAutoUpdate = false;
     this.mesh.visible = false;
   }
 
   /** Takes the ground of another planet. */
-  setGround(mesh: TerrainMeshData, segments: number, material: Material): void {
+  setGround(mesh: TerrainMeshData, material: Material): void {
     this.mesh.material = material;
-    const rings: number[] = [];
-    for (let i = 1; i + segments < mesh.positions.length / 3; i += segments) {
-      const far = Math.hypot(mesh.positions[i * 3]!, mesh.positions[i * 3 + 2]!);
-      if (far > FARTHEST * 1.2) break;
-      rings.push(far);
-    }
-    this.source = { mesh, segments, rings: Float64Array.from(rings) };
+    this.source = { mesh, rings: ringsOf(mesh, FARTHEST * 1.2) };
     this.middle = null;
     this.mesh.visible = false;
   }
@@ -93,7 +88,7 @@ export class NearGround {
     this.middle = [x, z];
     const { side, half } = this;
     const { position, normal, ground, cover, sea, hole } = this.corners;
-    const { mesh, segments, rings } = this.source!;
+    const { mesh, rings } = this.source!;
     const from = [
       mesh.positions,
       mesh.normals,
@@ -121,7 +116,7 @@ export class NearGround {
         const px = x - half + i * step;
         const pz = z - half + row * step;
         const at = row * side + i;
-        const [a, b, c, u, v, w] = triangleAt(px, pz, segments, rings);
+        const [a, b, c, u, v, w] = triangleAt(px, pz, mesh.segments, rings);
         for (let k = 0; k < sizes.length; k += 1) {
           const [source, goal, size, scale] = [from[k]!, to[k]!, sizes[k]!, scales[k]!];
           for (let n = 0; n < size; n += 1)
@@ -140,6 +135,33 @@ export class NearGround {
     ball.center.set(x, (lowest + highest) / 2, z);
     ball.radius = half * 1.5 + (highest - lowest) / 2 + 8;
   }
+}
+
+/** Distance of each ring of corners from the middle of the town, up to `farthest` meters. */
+function ringsOf({ positions, segments }: TerrainMeshData, farthest: number): Float64Array {
+  const rings: number[] = [];
+  for (let i = 1; i + segments < positions.length / 3; i += segments) {
+    const far = Math.hypot(positions[i * 3]!, positions[i * 3 + 2]!);
+    if (far > farthest) break;
+    rings.push(far);
+  }
+  return Float64Array.from(rings);
+}
+
+/**
+ * Height of the ground as the mesh of the planet draws it, for places up to `farthest` meters from
+ * the town. Far out, its triangles are larger than small craters and cut off their rims.
+ */
+export function drawnGround(
+  mesh: TerrainMeshData,
+  farthest: number,
+): (x: number, z: number) => number {
+  const rings = ringsOf(mesh, farthest * 1.1);
+  const height = (corner: number): number => mesh.positions[corner * 3 + 1]!;
+  return (x, z) => {
+    const [a, b, c, u, v, w] = triangleAt(x, z, mesh.segments, rings);
+    return height(a) * u + height(b) * v + height(c) * w;
+  };
 }
 
 /** The triangle of the planet's mesh that a place lies in: its corners, and the share of each. */

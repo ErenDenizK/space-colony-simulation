@@ -33,7 +33,12 @@ export const FLOOR_LEFT = 0.95;
  * Packs marks into one whole number. It travels to the shader above the tone of a structure:
  * `tone + TONE_ROOM * packMarks(marks)`.
  */
-export function packMarks({ burned, crack, across, takenApart }: Marks): number {
+export function packMarks({
+  burned = false,
+  crack = null,
+  across = false,
+  takenApart = false,
+}: Partial<Marks>): number {
   const line = crack === null ? 0 : (crack === 'open' ? 1 : 2) + (across ? 2 : 0);
   return (
     (burned ? MARK_PLACES.burned : 0) +

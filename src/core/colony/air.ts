@@ -8,7 +8,7 @@
 import { clamp, log } from '../math.ts';
 import type { PlanetFacts } from '../planet/physics.ts';
 import { living, move, standing } from './colony.ts';
-import { STRUCTURE_KINDS, WATER_PLANT_OUTPUT } from './content.ts';
+import { STRUCTURE_KINDS, STRUCTURE_TYPES, WATER_PLANT_OUTPUT, kindsWhere } from './content.ts';
 import {
   DAYS_PER_YEAR,
   type ColonyContext,
@@ -30,26 +30,12 @@ const NITROGEN_PER_CUBIC_METER =
   (NITROGEN_BAR * 1e5 * NITROGEN_KILOGRAMS_PER_MOLE) / (GAS_CONSTANT * 293);
 export const OXYGEN_PER_CUBIC_METER = (OXYGEN_BAR * 1e5 * 0.032) / (GAS_CONSTANT * 293);
 
-/**
- * Air behind the walls, in cubic meters (invented; a greenhouse is 600 m² under a ceiling of
- * three meters). Panels, batteries, and turbines stand outside and hold none.
- */
-const ROOM_CUBIC_METERS: Partial<Record<StructureKind, number>> = {
-  house: 400,
-  greenhouse: 1_800,
-  clinic: 900,
-  school: 900,
-  workshop: 1_200,
-  foundry: 1_200,
-  'electronics-works': 2_500,
-};
-const ROOM_KINDS = Object.keys(ROOM_CUBIC_METERS) as StructureKind[];
 /** Nitrogen in the plants and the water of one greenhouse, 0.15 kg per square meter (invented). */
 const BED_NITROGEN = 90;
 
 /** Nitrogen that a new structure needs before anyone can use it, in kilograms. */
 export function nitrogenFor(kind: StructureKind): number {
-  const air = (ROOM_CUBIC_METERS[kind] ?? 0) * NITROGEN_PER_CUBIC_METER;
+  const air = STRUCTURE_TYPES[kind].roomCubicMeters * NITROGEN_PER_CUBIC_METER;
   return kind === 'greenhouse' ? air + BED_NITROGEN : air;
 }
 
@@ -107,6 +93,23 @@ function outwardPush(facts: PlanetFacts): number {
   return clamp((ROOM_BAR - facts.site.pressureBar) / ROOM_BAR, 0.1, 1);
 }
 
+/**
+ * Every kind with air behind its walls. These seven were always added up in this order, and
+ * another one would change the last digits of every result. New kinds follow by themselves.
+ */
+const ROOM_KINDS: readonly StructureKind[] = [
+  ...new Set<StructureKind>([
+    'house',
+    'greenhouse',
+    'clinic',
+    'school',
+    'workshop',
+    'foundry',
+    'electronics-works',
+    ...kindsWhere(({ roomCubicMeters }) => roomCubicMeters > 0),
+  ]),
+];
+
 /** Air that leaks out of all rooms in one day, in cubic meters of ordinary room air. */
 export function dailyLeak(context: ColonyContext): number {
   const { state, facts } = context;
@@ -115,7 +118,7 @@ export function dailyLeak(context: ColonyContext): number {
     let worn = 0;
     const rooms = standing(state, kind);
     for (const { condition } of rooms) worn += 1 - condition;
-    leak += ROOM_CUBIC_METERS[kind]! * (rooms.length + LEAK_OF_AGE * worn);
+    leak += STRUCTURE_TYPES[kind].roomCubicMeters * (rooms.length + LEAK_OF_AGE * worn);
   }
   return (
     leak *

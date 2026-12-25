@@ -107,6 +107,8 @@ export class TraceRecord {
   private readonly traces: readonly Trace[];
   /** Blocks that lie around fresh craters. They stand in the picture like any other rock. */
   readonly blocks: readonly Omit<Placement, 'y'>[];
+  /** Every crater of its whole time, as a circle. No stone lies on air there. */
+  readonly holes: readonly { x: number; z: number; r: number }[];
   private readonly wear: Wear;
 
   constructor(
@@ -152,6 +154,9 @@ export class TraceRecord {
     }
     this.traces = traces;
     this.blocks = blocks;
+    this.holes = traces
+      .filter(({ kind }) => kind === 'crater')
+      .map(({ x, z, halfWidth }) => ({ x, z, r: 1.1 * halfWidth }));
   }
 
   /** Everything that can still be seen on a day. */
