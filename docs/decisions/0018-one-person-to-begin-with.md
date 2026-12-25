@@ -36,4 +36,4 @@
 
 - The whole takes about 8 seconds longer than before until the eye is on the hill, and 20 seconds longer until the second moment is told.
 - A year hurries by where nothing is told. If the first moment comes in year 12, the years before it pass in two seconds.
-- The weights in `founding.ts` are ours. Worlds whose bedrock is ice have no sentence for it yet, because the simulation does not know that ice.
+- The weights in `founding.ts` are ours. On ground of ice, the line says only that the houses freeze. The simulation does not make metal scarce there yet.

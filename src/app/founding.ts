@@ -11,6 +11,7 @@ import type { ColonyState } from '../core/colony/types.ts';
 import { clamp } from '../core/math.ts';
 import type { PlanetParameters } from '../core/planet/parameters.ts';
 import type { PlanetFacts } from '../core/planet/physics.ts';
+import { suitFor } from '../core/planet/suit.ts';
 
 interface Founding {
   /** What holds on this world, and what it asks of people. */
@@ -73,9 +74,15 @@ export function foundingFacts(parameters: PlanetParameters, facts: PlanetFacts):
     2 + 5 * (weighs - 1.2),
     `Everything weighs ${weighs.toFixed(1)} times as much as at home. People will tire sooner and get less done.`,
   );
+  const freezing = clamp(3 + (170 - kelvin) / 50, 3, 4.5);
+  add(
+    star !== null && facts.iceBedrock && kelvin < 170,
+    freezing + 0.1,
+    'There is no rock here, only ice as hard as stone. When the power fails, the houses freeze.',
+  );
   add(
     star !== null && kelvin < 170,
-    clamp(3 + (170 - kelvin) / 50, 3, 4.5),
+    freezing,
     `It is ${celsius(kelvin)} outside. When the power fails, the houses freeze.`,
   );
   add(
@@ -88,8 +95,9 @@ export function foundingFacts(parameters: PlanetParameters, facts: PlanetFacts):
     3.4,
     `The air outside presses ${Math.round(pressure)} times as hard as at home. Every wall has to hold it out.`,
   );
+  // Where the day is dark as well, a long night takes nothing away.
   add(
-    star !== null && site.nightHours > 72,
+    star !== null && site.nightHours > 72 && site.panelLight >= 15,
     2 + site.nightHours / 100,
     `A night lasts ${spokenDays(site.nightHours / 24)} here. Its light and its warmth have to be stored before it begins.`,
   );
@@ -115,9 +123,8 @@ export function foundingFacts(parameters: PlanetParameters, facts: PlanetFacts):
       ? 'The star stands at the horizon and never moves. People have to make their own nights.'
       : 'The star never sets here. People have to make their own nights.',
   );
-  // Without a suit, people need neither the pressure nor the deep cold of space around them.
   add(
-    isOnGround && !facts.breathable && pressure >= 0.5 && pressure <= 4 && kelvin > 245,
+    isOnGround && suitFor(pressure, facts.breathable) === 'mask' && kelvin > 245,
     2.6,
     `Nobody needs a suit here, only a mask${kelvin < 285 ? ' and a coat' : ''}. The air outside presses like the air at home.`,
   );

@@ -40,6 +40,7 @@ describe('the world that a landing names', () => {
     expect(lineOf(maren, { giantMassJupiter: 0 })).not.toContain('giant');
     expect(lineOf(maren, { starMassSolar: 0 })).toContain('No star shines here');
     expect(lineOf(findPreset('venus'))).toContain('no ground');
+    expect(lineOf(findPreset('titan'))).toContain('no rock here, only ice');
     expect(lineOf(findPreset('trappist-1e'))).toContain('Nobody will ever send help');
     expect(lineOf(findPreset('trappist-1e'), { homeOrbitAu: 0.05 })).toContain('star');
   });
