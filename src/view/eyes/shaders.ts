@@ -145,12 +145,13 @@ void main() {
 `,
 );
 
-/** Lays an eye over the finished picture. Its colors are those of a screen, as in that picture. */
-export const EYE_FRAGMENT = /* glsl */ `
+/** Lays the warmth over the finished picture. Its colors are those of a screen, as in that picture. */
+export const HEAT_FRAGMENT = /* glsl */ `
 precision highp float;
 ${RAY}
 uniform sampler2D uImage; // the finished picture
-uniform sampler2D uWarm; // see WRITE, with coarser copies for the glow
+uniform sampler2D uBefore; // what was seen before this eye opened
+uniform sampler2D uDrawn; // see WRITE, with coarser copies for the glow
 uniform sampler2D uDepth;
 uniform sampler2D uAirKept;
 uniform vec3 uForward;
@@ -181,7 +182,7 @@ vec3 warmColor(float at) {
 float bspline(float x) { x = abs(x); return x < 1.0 ? (4.0 + x * x * (3.0 * x - 6.0)) / 6.0 : x < 2.0 ? pow(2.0 - x, 3.0) / 6.0 : 0.0; }
 /** A coarser copy without its corners. */
 float softly(float level) {
-  vec2 size = vec2(textureSize(uWarm, int(level)));
+  vec2 size = vec2(textureSize(uDrawn, int(level)));
   vec2 spot = vUv * size - 0.5;
   vec2 base = floor(spot);
   float sum = 0.0;
@@ -189,14 +190,14 @@ float softly(float level) {
     for (int x = -1; x <= 2; x++) {
       vec2 at = base + vec2(x, y);
       float w = bspline(spot.x - at.x) * bspline(spot.y - at.y);
-      sum += w * textureLod(uWarm, (at + 0.5) / size, level).r;
+      sum += w * textureLod(uDrawn, (at + 0.5) / size, level).r;
     }
   return sum;
 }
 
 void main() {
   vec3 seen = texture(uImage, vUv).rgb;
-  vec4 warm = texture(uWarm, vUv);
+  vec4 warm = texture(uDrawn, vUv);
   float light = dot(seen, vec3(0.299, 0.587, 0.114));
   // Lamps give light here and hardly any warmth. By night, their light is what has little blue.
   float night = uShadowOn > 0.5 ? 1.0 - smoothstep(-0.1, 0.12, uStarDirection.y) : 1.0;
@@ -219,7 +220,7 @@ void main() {
   color = mix(color, HOLLOW * (0.6 + 1.2 * low), smoothstep(0.02, 0.4, takes) * 0.85);
   float glow = softly(3.0) * 0.4 + softly(4.0) * 0.35 + softly(5.0) * 0.25;
   color += mix(RUST, AMBER, clamp(glow * 1.6, 0.0, 1.0)) * pow(glow, 1.4) * 0.55 * (1.0 - 0.8 * share) * shows;
-  color = mix(seen, color, cools);
+  color = mix(texture(uBefore, vUv).rgb, color, cools);
   outColor = vec4(color, dot(color, vec3(0.299, 0.587, 0.114)));
 }
 `;

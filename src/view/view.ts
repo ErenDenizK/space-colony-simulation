@@ -660,7 +660,12 @@ export class ColonyView {
     this.sinceDrawn = 0;
     if (!this.calm) this.stage.setDrift(this.drift);
     this.stage.setSeaTime(this.seaSeconds);
-    if (this.place) this.stage.eyes.follow(this.colonies, this.place.facts, this.day, this.clock);
+    if (this.place)
+      this.stage.eyes.follow(this.colonies, {
+        place: this.place,
+        day: this.day,
+        clock: this.clock,
+      });
     if (pose) this.stage.render(pose, other ? { other: this.otherTown!, at: this.split } : null);
   }
 }

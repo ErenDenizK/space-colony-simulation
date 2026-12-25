@@ -69,7 +69,6 @@ export interface Warmth {
   body: number;
 }
 
-const COLD: Warmth = { wall: 0, pane: 0, room: 0, body: 0 };
 
 /** A place that warms the ground around it. */
 export interface Source {
@@ -116,6 +115,9 @@ export function throughPane(roomKelvin: number, outside: Outside): number {
 
 /** Watts of a body that burns what it eats. */
 const BODY_WATTS = (FOOD_USE * JOULES_PER_FOOD) / DAY_SECONDS;
+
+/** Something as cold as the land. Whoever is in there still has the warmth of a body. */
+const COLD: Warmth = { wall: 0, pane: 0, room: 0, body: BODY_WATTS / SUIT_AREA };
 
 /** A stretch of time in which a structure is kept warm. */
 interface Span {
