@@ -95,7 +95,7 @@ export interface Report {
   trend: Trend;
   bornHere: number;
   arrived: number;
-  /** Dead for whom nobody was left to set a stone. */
+  /** Dead for whom nobody was left to set a stone. Nobody sets any where there is no ground. */
   withoutStone: number;
   /** People who went home by ship. */
   left: number;
@@ -1013,7 +1013,7 @@ export function writeReport(context: ColonyContext): Report {
     bornHere: count((person) => person.bornHere),
     arrived: count((person) => !person.bornHere),
     withoutStone:
-      state.outcome?.kind === 'died-out'
+      state.outcome?.kind === 'died-out' && context.facts.site.kind === 'ground'
         ? count((person) => person.end?.kind === 'died') - stonesOf(state).length
         : 0,
     left: count((person) => person.end?.kind === 'left'),
