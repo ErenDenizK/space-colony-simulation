@@ -69,6 +69,8 @@ describe('the traces of disasters', () => {
       const { x, z } = placements[hit]!;
       for (const trace of lying) {
         expect(trace.left).toBeCloseTo(1, 3);
+        // A visitor who points at it learns what happened to this building.
+        expect(trace.structure).toBe(hit);
         expect(Math.hypot(trace.x - x, trace.z - z)).toBeLessThan(25);
       }
     }

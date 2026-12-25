@@ -266,7 +266,7 @@ What happened to a town stays visible in it. `marks.ts` reads the finished run a
 
 ### Traces on the ground
 
-Fires, quakes, and impacts leave something on the ground where they struck. `traces.ts` reads their days and buildings from the log and answers what still lies there on any day: soot in front of each opening, a crack that runs under the building and on up its wall, a crater at the wall of what was hit, with the blocks around it. How long each lasts follows from the footing of the world. Drifts, rain, and snow fill a hollow by its depth and hide a film of soot by the year. Without air nothing does, and all of it stays.
+Fires, quakes, and impacts leave something on the ground where they struck. `traces.ts` reads their days and buildings from the log and answers what still lies there on any day: soot in front of each opening, a crack that runs under the building and on up its wall, a crater at the wall of what was hit, with the blocks around it. How long each lasts follows from the footing of the world. Drifts, rain, and snow fill a hollow by its depth and hide a film of soot by the year. Without air nothing does, and all of it stays ([decision 0032](decisions/0032-what-disasters-leave.md)). Whoever points at soot or a crater gets the answer of the building that was hit.
 
 The traces are drawn into the map of the ground (`ground-map.ts`) by the program that draws drifts, so they cost no texture and no program. The channel for damp ground says below 0 how black it is. A crack on a wall and the one in the ground follow one function, `crackLine`.
 

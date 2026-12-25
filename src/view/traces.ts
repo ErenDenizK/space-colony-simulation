@@ -25,6 +25,8 @@ export type TraceKind = keyof typeof TRACE_CODES;
 /** Something that a disaster has left on the ground. Lengths are in meters. */
 export interface Trace {
   kind: TraceKind;
+  /** The building that was hit. */
+  structure: number;
   /** Days on which it was made. Later quakes open an old crack again. */
   days: readonly number[];
   x: number;
@@ -215,7 +217,8 @@ function sootOf(p: Placement, day: number, isStill: boolean, random: RandomStrea
     heading: p.heading + heading,
   }));
   return [...doors, ...windows].map(({ x, z, half, heading }) => ({
-    ...{ kind: 'soot', days: [day], x, z, heading, halfWidth: half, depth: 0 },
+    ...{ kind: 'soot', structure: p.structure!, days: [day], x, z, heading },
+    ...{ halfWidth: half, depth: 0 },
     halfDepth: (isStill ? BLOWN.still : BLOWN.air) * random.between(0.85, 1.2),
     chance: random.uniform(),
   }));
@@ -227,6 +230,7 @@ function crackBelow(p: Placement, days: readonly number[], key: string): Trace {
   const across = breaksAcross(p.kind, p.variant);
   return {
     kind: 'crack',
+    structure: p.structure!,
     days,
     x: p.x,
     z: p.z,
@@ -268,6 +272,7 @@ function craterBeside(
   }
   return {
     kind: 'crater',
+    structure: p.structure!,
     days: [day],
     x: best.x,
     z: best.z,

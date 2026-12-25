@@ -790,6 +790,20 @@ export class ShownColony {
       const size = box(placement, this.isTakenApart(structure) ? FLOOR_HEIGHT : undefined);
       things.push({ ...placeOf(placement), asked, size });
     }
+    // Soot and craters answer for the building that was hit. A crack runs too crooked for a box.
+    for (const { kind, structure, x, z, heading, halfWidth, halfDepth } of this.traces?.on(day) ??
+      []) {
+      if (kind === 'crack') continue;
+      const ahead = kind === 'soot' ? halfDepth / 2 : 0;
+      things.push({
+        asked: { kind: 'structure', structure },
+        x: x + Math.sin(heading) * ahead,
+        y: this.ground(x, z),
+        z: z + Math.cos(heading) * ahead,
+        heading,
+        size: [2 * halfWidth, 0.2, kind === 'soot' ? halfDepth : 2 * halfDepth],
+      });
+    }
     return things;
   }
 
