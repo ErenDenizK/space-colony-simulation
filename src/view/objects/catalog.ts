@@ -13,6 +13,7 @@ export type SceneryKind =
   | 'gangway'
   | 'mast'
   | 'wind-mast'
+  | 'staffed-electronics-works'
   | 'wind-rotor'
   | 'landing-pad'
   | 'landing-ship'
@@ -63,10 +64,15 @@ export const CATALOG: Record<ObjectKind, CatalogEntry> = {
   'water-plant': plain(standIns.waterPlant),
   'oxygen-plant': plain(standIns.oxygenPlant),
   foundry: plain(standIns.foundry),
-  workshop: plain(standIns.workshop),
-  'electronics-works': plain(standIns.electronicsWorks),
-  clinic: plain(standIns.clinic),
-  school: plain(standIns.school),
+  workshop: designed('workshop-0', 'workshop-1'),
+  'electronics-works': designed('electronics-works-0', 'electronics-works-1'),
+  // The same with people at the benches.
+  'staffed-electronics-works': designed(
+    'staffed-electronics-works-0',
+    'staffed-electronics-works-1',
+  ),
+  clinic: designed('clinic-0', 'clinic-1'),
+  school: designed('school-0', 'school-1'),
   // An envelope and the deck that it carries are one design.
   'lifting-envelope': designed('platform'),
   platform: designed('platform'),

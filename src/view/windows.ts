@@ -112,6 +112,11 @@ export function statusAt(
   return status;
 }
 
+/** Whether most people are at work at this hour. Without days, there is always a shift. */
+export function atWork(clock: number | null): boolean {
+  return clock === null || (clock > 0.3 && clock < 0.76);
+}
+
 /** Brightness of every lamp, `MAX_LAMPS` per placement. */
 export function windowLights(inputs: LightInputs): Float32Array {
   const { placements, structures, stays, history, day, clock } = inputs;
@@ -146,13 +151,15 @@ export function windowLights(inputs: LightInputs): Float32Array {
     );
   }
 
-  const working = clock === null || (clock > 0.3 && clock < 0.76);
+  const working = atWork(clock);
   placements.forEach((placement, row) => {
     if (placement.kind === 'house') return;
     const structure = placement.structure === null ? null : structures[placement.structure];
     if (structure && statusAt(structure, day) !== 'working') return;
     if (!populated) return;
     const luck = new RandomStream('shift', placement.structure ?? row);
+    // A clinic never closes.
+    const open = placement.kind === 'clinic' || luck.chance(working ? 0.85 : 0.4);
     for (let slot = 0; slot < MAX_LAMPS; slot += 1) {
       let level: number;
       if (placement.kind === 'greenhouse') level = power > 0.55 ? 0.16 : 0;
@@ -160,7 +167,7 @@ export function windowLights(inputs: LightInputs): Float32Array {
       else if (MACHINES.has(placement.kind)) level = 0.65 * (0.4 + 0.6 * power);
       else if (placement.kind === 'mast') level = 1.4;
       else if (placement.kind === 'landing-ship') level = 0.5;
-      else level = luck.chance(working ? 0.85 : 0.4) ? 0.65 * (0.4 + 0.6 * power) : 0;
+      else level = open ? 0.65 * (0.4 + 0.6 * power) : 0;
       lights[row * MAX_LAMPS + slot] = level;
     }
   });

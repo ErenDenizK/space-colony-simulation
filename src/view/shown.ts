@@ -17,7 +17,7 @@ import { starDirection } from './sky.ts';
 import type { Terrain } from './terrain.ts';
 import type { TargetWindow, Town } from './town.ts';
 import { planTraffic, trafficAt, type Walk } from './traffic.ts';
-import { assignWindows, windowLights, type Stay } from './windows.ts';
+import { assignWindows, atWork, windowLights, type Stay } from './windows.ts';
 import { groundAt, shoreAt, type WorldData } from './world.ts';
 
 /** Days that a new structure takes to rise in the picture. */
@@ -206,8 +206,10 @@ export class ShownColony {
     const wind = this.place.facts.site.windMetersPerSecond;
     this.rotors = [];
     const placements = [
-      ...plan.placements.map((p) => {
+      ...plan.placements.map((p, row) => {
         if (p.kind === 'landing-ship' && flying) return { ...p, y: p.y + flying };
+        if (p.kind === 'electronics-works' && atWork(this.hour) && lights[row * MAX_LAMPS]! > 0)
+          return { ...p, kind: 'staffed-electronics-works' as const };
         if (p.kind !== 'wind-turbine' || this.growthOf(p) < 1) return p;
         const rotor = rotorOf(p, state, this.day, wind);
         if (!rotor) return p;
@@ -232,6 +234,7 @@ export class ShownColony {
         return `${Math.round(this.growthOf(p) * 20)}`;
       }),
       flying,
+      placements.filter(({ kind }) => kind === 'staffed-electronics-works').length,
       this.rotors.map(({ placement }) => placement.structure).join('/'),
       ...wear,
       ...inside.map(
