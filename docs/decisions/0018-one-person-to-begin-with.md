@@ -19,7 +19,7 @@
 | 0 | in orbit | 0 |
 | 11 to 15 | the name appears, then the window fills the picture | 0 |
 | 18 | leaves the window | 0 |
-| 24 to 27 | on the hill | 0 to 5 |
+| 23 to 28 | on the hill | 0 to 9 |
 | 27 to 30 | on the hill | the first moment after the landing |
 
 ## Reasons for the details
@@ -30,7 +30,7 @@
 - **Once on each planet.** The second colony is a question about luck, and a second walk to a window would only delay the answer. Links to a moment, a life, or a question skip it as well, and so does reduced motion.
 - **The line changes only with a told moment.** A number that counts along would be a dashboard.
 - **When nobody is left, the line says what became of the person.** The first version fell silent there, and one had to look for the end of the only one whom one knew.
-- **Fourteen seconds each way for the whole distance, not 24.** On the way back, the slower pace let twelve years pass before the eye was on the hill.
+- **Fourteen seconds each way for the whole distance, not 19.** On the way back, the slower pace let up to twelve years pass before the eye was on the hill.
 
 ## Limits
 
