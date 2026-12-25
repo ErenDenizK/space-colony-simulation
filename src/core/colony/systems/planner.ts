@@ -8,7 +8,7 @@
 
 import { clamp, lerp } from '../../math.ts';
 import { mainLoss } from '../burden.ts';
-import { haltBuilding, metalCauses, partsToSpare } from '../metal.ts';
+import { haltBuilding, isLastFoundry, metalCauses, partsToSpare } from '../metal.ts';
 import {
   nitrogenCapacity,
   nitrogenFromAir,
@@ -522,7 +522,7 @@ export const plannerSystem: ColonySystem = {
       const filled = roomsToFill(context, need.kind);
       // Saving up helps with parts. It does not help with air.
       if (filled < 1) continue;
-      const urgent = need.urgency > 2;
+      const urgent = need.urgency > 2 || (need.have === 0 && isLastFoundry(context, need.kind));
       const metal = partsToSpare(context, upkeep.parts, urgent);
       const material = materialFor(context, need.kind);
       const electronics = electronicsFor(state, need.kind);
