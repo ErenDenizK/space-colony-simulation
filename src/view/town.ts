@@ -327,6 +327,8 @@ export class Town {
    * first.
    */
   prepare(world: WorldData, eye: Pick<EyePose, 'position' | 'target'>, ground: number): void {
+    // The skin runs over the shape below it.
+    if (this.settled.isStale) this.floor.forget();
     // The ground throws shadows too, so it takes its shape first.
     this.settled.prepare(eye.position, eye.target, ground);
     if (this.walksStale && !world.look.cloudWorld) {
@@ -335,7 +337,6 @@ export class Town {
       const homes = this.placements.filter((_, row) => (this.grown[row] ?? 0) > 0.6);
       this.floor.setWalks(this.ways.filter(isUsed), homes, world.surface.footing);
     }
-    // The skin runs over the shape below it, so it comes second.
     if (!world.look.cloudWorld)
       this.floor.prepare(this.tools.renderer, eye.position, eye.target, ground);
     // Their row in the table of lights comes after the last one of the settlement.
