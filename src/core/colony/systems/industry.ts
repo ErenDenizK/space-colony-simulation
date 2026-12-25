@@ -225,6 +225,7 @@ export const industrySystem: ColonySystem = {
   purpose: 'Makes building material, spare parts, and, late and with effort, electronics.',
   reads: [
     'structures',
+    'afloat',
     'power',
     'labor',
     'society',
@@ -242,8 +243,9 @@ export const industrySystem: ColonySystem = {
     const output = (kind: StructureKind): number => generatorOutput(facts, kind);
     const skill = 0.8 + 0.4 * state.society.technology;
 
-    // Air holds little to build with, so floating works are slow.
-    const richness = facts.site.kind === 'floating' ? 0.4 : 1;
+    // Air holds little to build with, so floating works are slow. So are those that draw
+    // magnesium out of the sea.
+    const richness = { ground: 1, floating: 0.4, sea: 0.33 }[facts.site.kind];
     const material = Math.min(
       outputOf(context, 'foundry', FOUNDRY_OUTPUT) * richness * skill,
       Math.max(0, industryTarget(context, 'foundry') - state.stocks.material),

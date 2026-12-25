@@ -96,7 +96,8 @@ export type StructureKind =
   | 'electronics-works'
   | 'clinic'
   | 'school'
-  | 'lifting-envelope';
+  | 'lifting-envelope'
+  | 'raft';
 
 /** Who shares the same fate when power is short: the last group goes dark first. */
 export type PowerGroup = 'lifeSupport' | 'farming' | 'industry';
@@ -105,9 +106,11 @@ export type StructureStatus = 'working' | 'broken' | 'ruined';
 
 /**
  * How the life of a structure ended. People take one apart for its parts, a reactor is spent when
- * its fuel is burned, a deck is cut loose, and the rest falls to age, fire, or a meteorite.
+ * its fuel is burned, a deck is cut loose, a raft sinks with all that stands on it, and the rest
+ * falls to age, fire, or a meteorite.
  */
-export type Ending = 'taken apart' | 'spent' | 'fallen' | 'burned' | 'struck' | 'cut loose';
+export type Ending =
+  'taken apart' | 'spent' | 'fallen' | 'burned' | 'struck' | 'cut loose' | 'sunk';
 
 export interface StatusChange {
   day: number;
@@ -146,6 +149,12 @@ export interface Structure {
    * fell.
    */
   clearedDay: number | null;
+  /** Id of the raft that it stands on. Null on land, and for rafts. */
+  raft: number | null;
+  /** Only for rafts: the cell of the honeycomb that it floats in, 0 in the middle. */
+  cell: number | null;
+  /** The day on which it went down with its raft, or null. What sinks leaves no wreck. */
+  sunkDay: number | null;
   /** Every change of status, so that any past day can be drawn. */
   timeline: StatusChange[];
 }
@@ -174,6 +183,7 @@ export type DeathCause =
   | 'radiation'
   | 'impact'
   | 'fire'
+  | 'drowning'
   | 'the fall of the platform';
 
 export interface HomeChange {
@@ -304,7 +314,8 @@ export type ShortageKind =
   | 'housing'
   | 'parts'
   | 'electronics'
-  | 'lift';
+  | 'lift'
+  | 'rafts';
 
 export interface Shortage {
   startedDay: number;
@@ -577,6 +588,14 @@ export interface TiesState {
   common: number;
 }
 
+/** A town at sea. */
+export interface AfloatState {
+  /** Height of the waves in open water now, in meters: the mean of the highest third. */
+  waveMeters: number;
+  /** The last storm that the rafts have met, by its event. */
+  stormSeen: number | null;
+}
+
 /** The metal of a town that has no rock in reach. What is in store is in `stocks.scrap`. */
 export interface MetalState {
   /** The log entry of the first day that says so. */
@@ -653,6 +672,8 @@ export interface ColonyState {
   works: WorksState;
   /** Null where there is rock to dig in. */
   metal: MetalState | null;
+  /** What the sea does to the town, or null where nobody lives on rafts. */
+  afloat: AfloatState | null;
   labor: LaborState;
   projects: Project[];
   society: SocietyState;

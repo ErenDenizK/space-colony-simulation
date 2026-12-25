@@ -177,7 +177,12 @@ export function checkPlanet(
     }
   }
   if (facts.site.temperatureKelvin > 420) {
-    const place = facts.site.kind === 'floating' ? 'The air at this height' : 'The ground';
+    const place =
+      facts.site.kind === 'floating'
+        ? 'The air at this height'
+        : facts.landless
+          ? 'The sea'
+          : 'The ground';
     issues.push({
       severity: 'impossible',
       message: `${place} is ${Math.round(facts.site.temperatureKelvin)} K hot. No machine lasts there, so nobody can settle.`,
@@ -194,7 +199,7 @@ export function checkPlanet(
   }
 
   if (facts.landless) {
-    issues.push({ severity: 'note', message: 'There is no land here, only sea.' });
+    issues.push({ severity: 'note', message: 'There is no land here. The town will float.' });
   } else if (facts.water === 'sea' && landlessShare(parameters.waterShare) === 1) {
     issues.push({
       severity: 'note',

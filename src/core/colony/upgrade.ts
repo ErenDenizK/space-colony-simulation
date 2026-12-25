@@ -38,6 +38,7 @@ export const UPGRADES: Ways = {
   13: keepSigns,
   14: knowFriends,
   15: countMetal,
+  16: takeToSea,
 };
 
 /** Rules 14 write down what the picture needs to show how a colony fares. */
@@ -179,5 +180,15 @@ export function upgradeColony(saved: Saved, from: number, to: number, ways = UPG
       );
     }
     way(saved);
+  }
+}
+
+/** Rules 17 know towns on rafts. No colony of older rules has ever lived on one. */
+function takeToSea({ state }: Saved): void {
+  state.afloat = null;
+  for (const structure of state.structures) {
+    structure.raft = null;
+    structure.cell = null;
+    structure.sunkDay = null;
   }
 }
