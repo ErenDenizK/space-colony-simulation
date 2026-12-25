@@ -1,4 +1,4 @@
-# 0008: A home stays in a family
+# 0011: A home stays in a family
 
 - **Status:** accepted
 - **Date:** 2026-12-25

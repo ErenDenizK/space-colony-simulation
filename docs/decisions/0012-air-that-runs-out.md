@@ -1,6 +1,6 @@
-# 0009: The air runs out of nitrogen, slowly
+# 0012: The air runs out of nitrogen, slowly
 
-- **Status:** proposed
+- **Status:** accepted
 - **Date:** 2026-12-25
 
 ## Context

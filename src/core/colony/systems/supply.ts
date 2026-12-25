@@ -226,6 +226,18 @@ function thinkAgain(context: ColonyContext, ship: number): void {
   });
 }
 
+/** Seats on a ship that can also carry freight instead: one for each tonne. */
+function seatsOf(capacity: number): number {
+  return Math.max(12, capacity / 1000);
+}
+
+/** How many people one ship takes home when everyone wants to leave. */
+export function roomForAll(context: ColonyContext): number {
+  const { supplyCargoTonnes } = context.experiment.planet.parameters;
+  const capacity = supplyCargoTonnes * 1000 * landedShare(context.facts.gravity);
+  return Math.floor(seatsOf(capacity) * CROWDING);
+}
+
 function takeLeavers(context: ColonyContext, seats: number, ship: number): number {
   const { state } = context;
   const here = living(state);
@@ -328,7 +340,7 @@ export function receiveShip(context: ColonyContext, ordered: boolean): void {
           ],
   });
   thinkAgain(context, event);
-  takeLeavers(context, Math.max(12, capacity / 1000), event);
+  takeLeavers(context, seatsOf(capacity), event);
 }
 
 export const supplySystem: ColonySystem = {

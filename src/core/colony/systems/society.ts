@@ -3,6 +3,7 @@
 import { clamp, exp, power } from '../../math.ts';
 import { chanceWithin } from '../../random.ts';
 import { holdElection } from './council.ts';
+import { roomForAll } from './supply.ts';
 import { currentHome, living, luck, record, recentEvents, structuresOf } from '../colony.ts';
 import {
   DAYS_PER_YEAR,
@@ -255,7 +256,10 @@ function considerLeaving(context: ColonyContext, people: readonly Person[]): voi
   society.leaving = record(state, {
     kind: 'decision',
     weight: 3,
-    text: 'The colony votes to go home. Everyone will leave on the next ship.',
+    text:
+      people.length <= roomForAll(context)
+        ? 'The colony votes to go home. Everyone will leave on the next ship.'
+        : `The colony votes to go home. It will take several ships to carry ${people.length} people.`,
     causes: grievances(context),
   });
 }
