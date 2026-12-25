@@ -84,6 +84,16 @@ const ACROSS: Setting['window'] = { from: [4.5, 2.3, 12.5], to: [-0.9, 0.9, 3], 
 const FACING: Setting['window'] = { from: [-1.2, 1.3, 13], to: [0.4, 1.6, 2], fov: 44 };
 const FROM_THE_HEAP: Setting['town'] = { from: [70, 16, 75], to: [0, 2, -10], fov: 30 };
 const FROM_THE_SIDE: Setting['town'] = { from: [-80, 9, 60], to: [0, 4, -20], fov: 28 };
+/**
+ * By the star and not by the house, so that light comes from the left wherever the town lies: the
+ * star stands 28 degrees to the left of the middle, just outside of the picture.
+ */
+const LIT_FROM_THE_LEFT: Setting['town'] = {
+  from: [9, 9, -65],
+  to: [-36, 5, 19],
+  fov: 28,
+  byStar: true,
+};
 const AT_THE_GABLE: Setting['town'] = { from: [-32, 1.7, 20], to: [6, 4.4, -8], fov: 38 };
 
 type Eyes = Pick<Setting, 'town' | 'window'>;
@@ -118,7 +128,7 @@ export const WORLDS: readonly World[] = [
     id: 'trappist-1e',
     hours: locked(
       findPreset('trappist-1e'),
-      { town: FROM_THE_SIDE, window: ACROSS },
+      { town: LIT_FROM_THE_LEFT, window: ACROSS },
       { noon: 38, dusk: 81, night: 112 },
     ),
   },

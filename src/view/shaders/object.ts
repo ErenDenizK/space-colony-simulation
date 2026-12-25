@@ -1,6 +1,7 @@
 /** Everything that people built, with one shader for outside and inside. */
 
 import { DUG_EDGE } from '../lookout.ts';
+import { FLOOR_LEFT, MARK_PLACES, TONE_ROOM } from '../marks.ts';
 import { BED_STEPS, BED_UNIT, WRECK_STEPS } from '../neglect.ts';
 import { BAR_MOST, SOILED_MOST, SPILL_MOST } from '../objects/corners.ts';
 import { FINISH } from '../objects/model.ts';
@@ -39,6 +40,19 @@ vec3 slumped(vec3 p, float wreck, float seed) {
   p.z += high * wreck * 0.05 * sin(seed * 31.0);
   return p;
 }
+`;
+
+/** Reads the packed marks of `src/view/marks.ts`. */
+const MARKS = /* glsl */ `
+/** The tone of its paint. What the past has left on a structure lies above it. */
+float toneOf(float packed) { return mod(packed, ${TONE_ROOM.toFixed(1)}); }
+/** One of the marks: its place in the number, and how many choices it has. */
+float markOf(float packed, float place, float choices) {
+  return mod(floor(floor(packed / ${TONE_ROOM.toFixed(1)} + 1e-4) / place + 1e-4), choices);
+}
+bool isTakenApart(float packed) { return markOf(packed, ${MARK_PLACES.takenApart.toFixed(1)}, 2.0) > 0.5; }
+/** People take a building apart from the top down. This high it still stands, in meters. */
+float leftOf(float wreck) { return ${FLOOR_LEFT.toFixed(2)} * exp2(5.0 * (1.0 - wreck)); }
 `;
 
 const LAMPS = /* glsl */ `
@@ -100,7 +114,7 @@ in vec4 normal; // direction, share of the light around that arrives
 in vec4 paint; // square roots of the color, finish
 in vec4 trait; // gloss, room, height up to which soil clings, square root of the radius of a bar
 in mat4 instanceMatrix;
-in vec4 state; // row of the light table, packed neglect, dust, tone (2 on a heap) or the colors of a person
+in vec4 state; // row of the light table, packed neglect, dust, tone (2 on a heap) with the marks of the past above it, or the colors of a person
 out vec3 vPosition;
 out vec3 vNormal;
 out vec3 vLocal;
@@ -119,6 +133,7 @@ uniform vec3 cameraPosition;
 uniform float uPixelsPerRadian;
 uniform vec3 uLens;
 ${WEAR}
+${MARKS}
 ${LAY}
 ${MOTION}
 #ifdef HOSTED
@@ -130,6 +145,11 @@ ${SETTLED_MAP}
 #endif
 void main() {
   vec2 wear = wearOf(state.y);
+#ifdef HOSTED
+  const bool takenApart = false;
+#else
+  bool takenApart = isTakenApart(state.w);
+#endif
   vec3 here = position;
   vec3 n = unit(normal.xyz);
   moved(here, n);
@@ -146,7 +166,7 @@ void main() {
     float heap = 1.0 + wear.x * (0.1 + 0.25 * lee);
     at.y *= heap;
     n.y /= heap;
-  } else if (wear.y > 0.0) {
+  } else if (wear.y > 0.0 && !takenApart) {
     vec3 a = normalize(cross(n, abs(n.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0)));
     vec3 b = cross(n, a);
     at = slumped(here, wear.y, state.z);
@@ -201,8 +221,12 @@ void main() {
   vTrait = vec4(trait.x, trait.z * ${SOILED_MOST}, max(normal.w, 0.0),
     spill > 0.0 && uOutside >= 0.0 ? spill * roomLevel(int(uOutside + 0.5), int(state.x + 0.5)) : 0.0);
   // It stands on dug soil, and has brought some of it along.
-  if (finish == 1 && state.w > 1.5) vTrait.x = 1.0;
+  if (finish == 1 && toneOf(state.w) > 1.5) vTrait.x = 1.0;
   vState = state;
+#ifdef HOSTED
+  // People bear no marks, and their colors are done.
+  vState.w = 1.0;
+#endif
   vec3 coat = coatOf(state.y);
   vWear = vec4(wear, coat.xy);
   vHoar = coat.z;
@@ -246,7 +270,15 @@ in vec4 vBar;
 #endif
 layout(location = 0) out vec4 outColor;
 
+${MARKS}
 float grayOf(vec3 color) { return dot(color, vec3(0.3, 0.55, 0.15)); }
+
+/** Whether people have carried this part of a building away. The walls go sheet by sheet. */
+bool isCarriedOff() {
+  if (vWear.y <= 0.0 || int(vKind.x + 0.5) == 1 || !isTakenApart(vState.w)) return false;
+  float luck = fract(sin(dot(floor(vLocal.xz / 1.4 + vState.z * 7.0), vec2(12.99, 78.23))) * 4375.85);
+  return vLocal.y > leftOf(vWear.y) * (0.95 + 0.25 * luck);
+}
 
 /** What settles on things here: dust, snow, or, in the clouds, the residue of acid haze. */
 vec3 settling() {
@@ -312,7 +344,7 @@ vec3 shaded() {
     float free = vTrait.x;
     // Under one warm lamp, an eye sees colors paler than they are.
     vec3 color = mix(vec3(grayOf(vColor)), vColor, 0.72);
-    if (neglect + vWear.z + vWear.w > 0.0) {
+    if (neglect + wreck + vWear.z + vWear.w > 0.0) {
       // Nothing else in a room is as green as leaves.
       float leaf = smoothstep(1.25, 1.6, color.g / max(max(color.r, color.b), 0.001));
       // A disease turns them to straw, also those that were hardly green.
@@ -320,9 +352,9 @@ vec3 shaded() {
       // People cut the beds, and new plants grow back in tufts.
       if (vWear.w > 0.0 && plant > 0.3 && texture(uNoise, vLocal / vec3(3.1, 0.9, 0.9)).r * 0.6 + 0.2 < vWear.w) discard;
       color = mix(color, mix(vec3(0.2, 0.135, 0.045), vec3(0.62, 0.45, 0.19), smoothstep(0.03, 0.3, color.g)), plant * vWear.z);
-      // Without care, plants dry out within two or three years.
+      // Without care, plants dry out within two or three years, and without a roof at once.
       vec3 dry = mix(vec3(0.17, 0.1, 0.045), vec3(0.27, 0.19, 0.09), smoothstep(0.05, 0.25, color.g));
-      color = mix(color, dry, leaf * smoothstep(0.02, 0.2, neglect));
+      color = mix(color, dry, leaf * smoothstep(0.02, 0.2, neglect + wreck));
       // Dust lies on shelves, and colors go pale under it.
       float lies = neglect * (0.35 + 0.5 * smoothstep(0.5, 0.9, n.y));
       color = mix(color, mix(vec3(grayOf(color)), settling(), 0.35) * 0.9, lies);
@@ -359,7 +391,7 @@ vec3 shaded() {
     if (vTrait.x > 0.5) {
       // The object has its origin in the middle of the ramp, and its size changes. What stands
       // on the heap brings some of its soil along.
-      vec3 edge = vState.w > 1.5 ? vec3(-9.0, 0.0, 12.0) : vec3(0.0, 0.0, ${DUG_EDGE.toFixed(1)});
+      vec3 edge = toneOf(vState.w) > 1.5 ? vec3(-9.0, 0.0, 12.0) : vec3(0.0, 0.0, ${DUG_EDGE.toFixed(1)});
       color = dugSoil(vPosition, planet, (vLocal - edge) * length(vPlace[0].xyz), altitude, level, away, n);
     } else {
       color = coveredGround(vPosition, planet, altitude, level, 0.0, 1.0,
@@ -376,9 +408,10 @@ vec3 shaded() {
     vec3 grime = settling();
     float speck = texture(uNoise, vPosition / 7.0).g;
     float fine = neglect > 0.0 ? texture(uNoise, vPosition / 1.7).r : 0.5;
-    if (finish == 0) color *= cloud || vState.w > 1.5 ? 1.0 : vState.w;
+    float tone = toneOf(vState.w);
+    if (finish == 0) color *= cloud || tone > 1.5 ? 1.0 : tone;
 
-    if (wreck > 0.0 && finish == 0) {
+    if (wreck > 0.0 && finish == 0 && !isTakenApart(vState.w)) {
       // Panels of the outer skin are gone here and there, and bare sheet shows below them.
       vec3 m = abs(transpose(mat3(vPlace)) * n);
       vec2 on = m.y > max(m.x, m.z) ? vLocal.xz : m.x > m.z ? vLocal.zy : vLocal.xy;
@@ -549,6 +582,7 @@ vec4 filmed() {
 #endif
 
 void main() {
+  if (isCarriedOff()) discard;
 #ifdef FILM
   outColor = filmed();
 #elif !defined(BAR)
@@ -576,8 +610,10 @@ in vec4 paint;
 in vec4 state;
 in mat4 instanceMatrix;
 uniform float uCloudWorld;
+in vec4 normal;
 int finishOf() { return int(paint.a * 255.0 + 0.5); }
 ${WEAR}
+${MARKS}
 ${LAY}
 ${MOTION}
 void main() {
@@ -587,6 +623,12 @@ void main() {
   vec3 n = vec3(0.0, 1.0, 0.0);
   moved(here, n);
   vec3 at = finishOf() == 1 && uCloudWorld > 0.5 ? vec3(0.0) : slumped(here, wreck, state.z);
+  if (wreck > 0.0 && isTakenApart(state.w)) {
+    // Walls end where the picture cuts them, and the roof throws no shadow on the floor any more.
+    float left = leftOf(wreck);
+    at = here;
+    if (here.y > left) at.y = abs(normal.y) > 0.4 * length(normal.xyz) ? 0.0 : left;
+  }
   vec4 world = instanceMatrix * vec4(at, 1.0);
   float lies = instanceMatrix[3].y;
   // A thin skirt of soil lies below the ground that wind and feet have shaped since.
@@ -668,7 +710,7 @@ precision highp float;
 uniform vec4 uPoolArea;
 in vec2 corner;
 in vec4 spot; // x, z, heading, reach
-in vec4 light; // color, height of the window; or width, depth, 0, -1 for shade; or color, -2 for a beacon
+in vec4 light; // color, height of the window; or width, depth, share of open sky, -1 for shade; or color, -2 for a beacon
 out vec2 vAt;
 flat out vec4 vLight;
 flat out float vReach;
@@ -701,7 +743,7 @@ void main() {
   if (vLight.a < 0.0) {
     vec2 q = abs(vAt) - vLight.xy * 0.5;
     float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0);
-    outColor = vec4(0.0, 0.0, 0.0, 0.6 * smoothstep(4.0, -1.5, d));
+    outColor = vec4(0.0, 0.0, 0.0, 0.6 * (1.0 - vLight.z) * smoothstep(4.0, -1.5, d));
     return;
   }
   // A lit rectangle at height h lights the ground at distance v in proportion to h v / d^4.
