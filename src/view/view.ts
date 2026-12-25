@@ -23,6 +23,8 @@ const WEATHER_SECONDS = 0.9;
 const WIND_HASTE = 9;
 /** How far back up the way the eye rises to clear the roofs between two windows. */
 const TURN_RISE = 0.24;
+/** Place on the way down from which the sea moves. Higher up, waves are smaller than a pixel. */
+const SEA_MOVES_FROM = 0.34;
 
 export class ColonyView {
   readonly stage: Stage;
@@ -45,6 +47,8 @@ export class ColonyView {
   private closeUp = true;
   /** Depth of the storm over each of the futures, as it is shown. */
   private storms: number[] = [];
+  /** Seconds that the sea has been moving. */
+  seaSeconds = 0;
   /** Way that the wind has carried the air, in meters. */
   private readonly drift = new Vector3();
   private sinceDrawn = 0;
@@ -277,7 +281,10 @@ export class ColonyView {
       for (const colony of this.colonies) if (colony.walk(walked, stepped)) walking = true;
       if (walking) this.walked = walked;
     }
-    if (this.turned >= 1) return walking || changing;
+    // The eye has to be low to see waves move, and ice lies still.
+    const heaving = !this.calm && this.position > SEA_MOVES_FROM && this.stage.heaves;
+    if (heaving) this.seaSeconds += Math.min(seconds, 0.1);
+    if (this.turned >= 1) return walking || changing || heaving;
     this.turned = Math.min(1, this.turned + seconds / TURN_SECONDS);
     if (this.turned >= 1) this.oldPath = null;
     return true;
@@ -352,6 +359,7 @@ export class ColonyView {
     this.drift.x += Math.min(0.1, this.sinceDrawn) * Math.max(1, wind) * WIND_HASTE;
     this.sinceDrawn = 0;
     if (!this.calm) this.stage.setDrift(this.drift);
+    this.stage.setSeaTime(this.seaSeconds);
     if (pose) this.stage.render(pose, other ? { other: this.otherTown!, at: this.split } : null);
   }
 }

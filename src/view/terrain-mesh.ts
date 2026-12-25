@@ -46,7 +46,7 @@ const FIRST_RING = 1.2;
  * Smallest distance between two rings, in meters. The ground under a town has no detail finer than
  * 75 meters, and its light comes from the smooth map of the land, so closer rings show nothing.
  */
-const LEAST_STEP = 2;
+export const LEAST_STEP = 2;
 
 export function buildTerrainMesh(
   terrain: Terrain,

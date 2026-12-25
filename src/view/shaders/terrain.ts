@@ -1,6 +1,7 @@
 /** The ground: quiet open plains, layered rock walls, frost, and water. */
 
 import { AIR, LIGHT } from './air.ts';
+import { SWELL, WATER } from './sea.ts';
 
 export const TERRAIN_VERTEX = /* glsl */ `
 precision highp float;
@@ -10,7 +11,11 @@ in vec3 position;
 in vec3 normal;
 in vec4 ground;
 in float sea;
-out vec3 vPosition;
+#ifdef SEA
+${SWELL}
+out float vLift;
+#endif
+out vec3 vPosition; // on the still sea
 out vec3 vNormal;
 out vec4 vGround;
 out float vSea;
@@ -19,7 +24,16 @@ void main() {
   vNormal = normal;
   vGround = ground;
   vSea = sea;
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  vec3 at = position;
+#ifdef SEA
+  vLift = 0.0;
+  float away = length(position.xz);
+  if (sea < 0.0 && away < 6000.0) {
+    vLift = swellHeight(position.xz, -sea, max(away * uSeaScale.y, uSeaScale.z)) * smoothstep(6000.0, 4000.0, away);
+    at.y += vLift;
+  }
+#endif
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(at, 1.0);
 }
 `;
 
@@ -198,7 +212,11 @@ ${LIGHT}
 ${GROUND}
 uniform vec3 uSeaColor;
 uniform vec3 uIceColor;
-uniform float uSea; // 1 with a sea
+#ifdef SEA
+${SWELL}
+${WATER}
+in float vLift;
+#endif
 uniform vec2 uBelts; // number, contrast
 uniform float uLava; // share of the basins where molten rock shows
 uniform float uEmber; // its light
@@ -267,6 +285,9 @@ void main() {
   vec3 planet = onPlanet(vPosition);
   vec3 n = normalize(vNormal);
   vec3 toEye = cameraPosition - vPosition;
+#ifdef SEA
+  toEye.y -= vLift;
+#endif
   float away = length(toEye);
   vec3 eye = toEye / away;
   // From orbit a wall is thinner than a pixel. Its light would break up into dashes.
@@ -286,12 +307,25 @@ void main() {
 
   float worn = wornAt(vPosition);
   // The triangles are too coarse to draw the water's edge beside a town.
-  float sea = uSea > 0.5 ? seaAt(vPosition.xz, vSea) : vSea;
-  if (uSea > 0.5) {
-    // The same holds for the light on the last steps down to the water.
-    n = normalize(mix(n, up, 0.85 * smoothstep(3.5, 0.0, sea) * smoothstep(2500.0, 900.0, away)));
-    level = dot(n, up);
+#ifdef SEA
+  float sea = seaAt(vPosition.xz, vSea);
+  float edge = max(fwidth(sea), 0.02);
+  // The same holds for the light on the last steps down to the water.
+  n = normalize(mix(n, up, 0.85 * smoothstep(3.5, 0.0, sea) * smoothstep(2500.0, 900.0, away)));
+  level = dot(n, up);
+  // The border of the ice breaks up into floes.
+  float floes = texture(uNoise, planet / 7400.0).b * 0.6 + texture(uNoise, planet / 1900.0).b * 0.4;
+  float ice = smoothstep(0.42, 0.58, climateAt(planet).g * 1.3 - 0.15 + (floes - 0.5) * 0.5);
+  Shore shore = shoreAt(vPosition.xz, sea, away, edge);
+  sea = mix(shore.sea, sea, ice);
+  float wet = smoothstep(edge, -edge, sea);
+  if (wet >= 1.0 && ice <= 0.0 && sea < -4.0 * edge) {
+    // Open water has nothing in common with the ground, and most of the picture may be water.
+    Light above = lightAt(vPosition, up, open, uPlain);
+    outColor = vec4(waterAt(vPosition, up, eye, away, -sea, uPlain * 0.6, planet, above, shore.foam), 1.0);
+    return;
   }
+#endif
   // Halfway down, hills are too gentle to read. Drawn steeper, as on a map, they give the land its shape.
   float region = smoothstep(700.0, 2400.0, away) * (1.0 - smoothstep(9000.0, 24000.0, away));
   if (uCloudWorld < 0.5) n = normalize(up + (n - up * dot(n, up)) / max(dot(n, up), 0.2) * (1.0 + 1.5 * region));
@@ -320,21 +354,20 @@ void main() {
     n = normalize(n - slope * mix(0.036, 0.012, smoothstep(8000.0, 30000.0, away)) * lively);
   } else {
     walls = max(smoothstep(0.9, 0.66, level), vGround.r * smoothstep(0.985, 0.86, level));
-    float bare = (1.0 - walls) * (uSea > 0.5 ? smoothstep(0.0, 4.0, sea) : 1.0);
+    float bare = 1.0 - walls;
+#ifdef SEA
+    bare *= smoothstep(0.0, 4.0, sea);
+#endif
     color = coveredGround(vPosition, planet, altitude, level, walls, bare, vGround.b, vGround.g, worn, n, open);
   }
 
-  float wet = 0.0;
-  float ice = 0.0;
-  if (uSea > 0.5) {
-    // The border of the ice breaks up into floes.
-    float floes = texture(uNoise, planet / 7400.0).b * 0.6 + texture(uNoise, planet / 1900.0).b * 0.4;
-    ice = smoothstep(0.42, 0.58, climateAt(planet).g * 1.3 - 0.15 + (floes - 0.5) * 0.5);
-    float edge = max(fwidth(sea), 0.02);
-    wet = smoothstep(edge, -edge, sea);
-    // A dark, damp shore.
-    float damp = mix(2.0, 9.0, smoothstep(1500.0, 7000.0, away));
-    color *= mix(1.0, 0.62, smoothstep(damp, 0.0, sea) * (1.0 - wet) * (1.0 - ice));
+#ifdef SEA
+  // A dark, damp shore, darkest where the last wave has been.
+  float damp = mix(2.0, 9.0, smoothstep(1500.0, 7000.0, away));
+  float soaked = shore.soaked * (1.0 - wet) * (1.0 - ice);
+  vec3 dry = color;
+  color *= mix(1.0, 0.72, smoothstep(damp, 0.0, sea) * (1.0 - ice)) * mix(1.0, 0.7, soaked);
+  if (ice > 0.0) {
     // Sea ice breaks into plates. Dark water shows where they part, wide in some places, closed in others.
     vec4 drifted = texture(uNoise, planet / 3300.0);
     vec2 bent = vPosition.xz + (drifted.rg - 0.5) * 900.0;
@@ -345,11 +378,9 @@ void main() {
     leads = min(leads, 1.0) * (1.0 - smoothstep(14.0, 60.0, foot)) * (1.0 - smoothstep(8000.0, 15000.0, length(vPosition.xz)));
     // From orbit these drifts would look like woven cloth.
     float snowed = 0.9 + (0.22 * texture(uNoise, planet / 1500.0).g - 0.1 * texture(uNoise, planet / 420.0).r - 0.06) * (1.0 - smoothstep(4000.0, 20000.0, away));
-    // Shallow water shows a little of its bed.
-    vec3 water = mix(uSeaColor, mix(uSeaColor, uPlain, 0.35), smoothstep(-26.0, 0.0, sea));
-    color = mix(color, mix(water, mix(uIceColor * snowed, uSeaColor * 1.6, leads * 0.75), ice), wet);
-    n = normalize(mix(n, up, wet * (1.0 - ice)));
+    color = mix(color, mix(uIceColor * snowed, uSeaColor * 1.6, leads * 0.75), wet);
   }
+#endif
 
   // Thin cloud lies in the gaps between billows and in front of distant ones.
   float veil = 0.0;
@@ -384,19 +415,29 @@ void main() {
     float forward = pow(max(dot(-eye, uStarDirection), 0.0), 6.0);
     result += color / PI * arriving * wrap * 0.5;
     result += arriving * color * thin * forward * 0.35;
-  } else if (wet > 0.0) {
-    // Small waves lean toward the eye, so real water mirrors more of the sky than a pane of glass.
-    float steepness = max(dot(up, eye), 0.0);
-    float calm = texture(uNoise, planet / 210.0).r * 0.6 + texture(uNoise, planet / 1300.0).g * 0.4;
-    float fresnel = 0.02 + 0.98 * pow(1.0 - steepness, mix(5.0, 2.6 + 1.6 * calm, 1.0 - ice));
+  }
+#ifdef SEA
+  if (wet * ice > 0.0) {
+    // Ice mirrors a little, most of all where the sight line is low.
+    float fresnel = 0.02 + 0.98 * pow(1.0 - max(dot(up, eye), 0.0), 5.0);
     vec3 mirrored = reflect(-eye, up);
     float sine = dot(up, uStarDirection);
     float low = pow(1.0 - max(dot(mirrored, up), 0.0), 3.0);
     vec3 sky = uStarLight * skyAt(altitude, sine) / PI * (1.0 + 0.7 * low + 1.5 * pow(max(dot(mirrored, uStarDirection), 0.0), 4.0)) + uNight;
-    float shine = pow(max(dot(normalize(eye + uStarDirection), up), 0.0), mix(220.0, 60.0, ice));
-    vec3 glint = uStarLight * starlightAt(altitude, sine) * shine * mix(9.0, 0.6, ice);
-    result += wet * mix(1.0, 0.35, ice) * fresnel * (sky + glint);
+    float shine = pow(max(dot(normalize(eye + uStarDirection), up), 0.0), 60.0);
+    result += wet * ice * 0.35 * fresnel * (sky + uStarLight * starlightAt(altitude, sine) * shine * 0.6);
   }
+  if (soaked > 0.0) {
+    // A film of water is left on the beach for a moment and shines.
+    float film = 0.02 + 0.7 * pow(1.0 - max(dot(up, eye), 0.0), 5.0);
+    result += soaked * film * light.sky / PI;
+  }
+  if (wet * (1.0 - ice) > 0.0) {
+    Light above = lightAt(vPosition, up, open, uPlain);
+    vec3 water = waterAt(vPosition, up, eye, away, max(-sea, 0.0), dry * 0.6, planet, above, shore.foam);
+    result = mix(result, water, wet * (1.0 - ice));
+  }
+#endif
   outColor = vec4(result, 1.0);
 }
 `;
