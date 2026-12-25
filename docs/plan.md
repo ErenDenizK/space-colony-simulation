@@ -10,12 +10,12 @@ One page: what stands, what comes next, and what could go wrong. The batch that 
 - **Descent**: one number moves the eye from space to a lit window. One terrain mesh and fixed shadow maps leave nothing to switch on the way. Recordings of all four presets, 200 frames each, show no jump and no blank frame.
 - **Town and rooms** (`src/view/household.ts`, `traffic.ts`): the last window shows the home of a certain person, with their work, their family, and the state of the stores. People and rovers use the paths outside.
 - **Page** (`src/app`): choose, imagine, or edit a planet, settle it, watch a hundred years pass, read why, go down, and share all of it as a link.
-- **Many runs** (`tools/sweep.ts`): several hundred planets so far. About two of three colonies live through a hundred years. The first causes of the others spread over more than twenty kinds. No preset has a certain outcome: of 40 colonies each, 29 live on Mars, 8 on Venus, 35 on TRAPPIST-1e, and 32 on the starless planet.
+- **Many runs** (`tools/sweep.ts`): several hundred planets so far. About two of three colonies live through a hundred years. The first causes of the others spread over more than twenty kinds. No preset has a certain outcome: of 40 colonies each, 29 live on Mars, 29 on Venus, 35 on TRAPPIST-1e, and 32 on the starless planet.
 
 ## What comes next
 
 1. Another round over whatever fresh reviewers name as the weakest part.
-2. More planets, with an eye on outcomes that are always the same. Colonies that once pass 200 people almost never end, though on Venus many lose most of their people.
+2. More planets, with an eye on outcomes that are always the same. Colonies that once pass 200 people almost never end.
 3. Final objects from [batch 1b](batches/01b-objects.md), through the interface in [objects](objects.md). They need time in the interface to move, and finer surface textures.
 4. The laboratory: fork a moment, repeat over many seeds, and compare. The core is ready for interventions, but the page offers none.
 5. The shared colony that lives by the real calendar.

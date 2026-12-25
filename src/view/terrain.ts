@@ -61,6 +61,8 @@ function visible(wavelength: number, spacing: number): number {
 
 /** Height of the ground below a town that stands by the water, in meters. */
 const PLAIN_ABOVE_SEA = 7;
+/** How much lower the ground beside the water lies where the waves have leveled it, in meters. */
+const BEACH_DROP = 2;
 
 export class Terrain {
   readonly look: Look;
@@ -473,6 +475,7 @@ export class Terrain {
     let rock = this.rock;
     let dune = Math.max(this.dune, this.seam * this.look.landforms.plates);
     const pad = this.pad;
+    let shore = 0;
     if (pad) {
       const dx = (d[0] - pad.direction[0]) * R;
       const dy = (d[1] - pad.direction[1]) * R;
@@ -488,16 +491,17 @@ export class Terrain {
         height = lerp(pad.height + (height - pad.height) * 0.2, height, Math.max(keep, beach));
         rock *= keep;
         dune *= keep;
+        shore = 1 - keep;
       }
     }
+    const aboveSea = height - this.seaLevel;
+    const sea = this.look.sea.kind;
     const patchNoise = this.broad.sample(
       (d[0] * R) / 1700,
       (d[1] * R) / 1700,
       (d[2] * R) / 1700 + 17,
     );
     const wide = this.fine.sample(d[0] * 3.1, d[1] * 3.1 + 8, d[2] * 3.1);
-    const aboveSea = height - this.seaLevel;
-    const sea = this.look.sea.kind;
     if (sea !== 'none' && aboveSea < 0) {
       // Water is level. Ice is nearly so, with pressure ridges.
       let surface = this.seaLevel;
@@ -506,6 +510,9 @@ export class Terrain {
       height = surface;
       rock = 0;
       dune = 0;
+    } else if (sea !== 'none' && shore > 0) {
+      // A town's beach runs out level, so that coarse triangles still meet the water in one line.
+      height -= (shore * (BEACH_DROP * aboveSea)) / (aboveSea + BEACH_DROP);
     }
     return {
       height,

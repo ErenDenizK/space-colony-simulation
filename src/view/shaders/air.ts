@@ -133,7 +133,8 @@ float seaAt(vec2 at, float otherwise) {
   float smoothed = mix(
     mix(texture(uLay, b).g, texture(uLay, vec2(a.x, b.y)).g, low.x),
     mix(texture(uLay, vec2(b.x, a.y)).g, texture(uLay, a).g, low.x), low.y);
-  return mix(smoothed, otherwise, smoothstep(0.8, 0.97, rim));
+  smoothed = clamp(smoothed, -2.92, 2.92);
+  return mix(smoothed / (1.0 - abs(smoothed) / 3.0), otherwise, smoothstep(0.8, 0.97, rim));
 }
 `;
 

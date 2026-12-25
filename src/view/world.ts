@@ -1,6 +1,5 @@
 /** Everything heavy about a planet's picture, computed once and away from the main thread. */
 
-import { clamp } from '../core/math.ts';
 import type { Planet } from '../core/planet/parameters.ts';
 import { derivePlanet } from '../core/planet/physics.ts';
 import { buildAirTables, type AirTables } from './air.ts';
@@ -10,6 +9,9 @@ import { Noise } from './noise.ts';
 import { buildTerrainMesh, type TerrainMeshData } from './terrain-mesh.ts';
 import { chooseSite, type Site } from './site.ts';
 import { Terrain, directionFromSite, frameAt, type SiteFrame, type Vector } from './terrain.ts';
+
+/** Heights above the sea are stored as h / (1 + |h| / range). See `seaAt` in the shaders. */
+const LAY_SEA_RANGE = 3;
 
 /** Radius of the level ground under a settlement, and where it runs out, in meters. */
 const PAD = { inner: 190, outer: 430 };
@@ -26,7 +28,7 @@ export interface WorldData {
   against: Site['against'];
   /**
    * The land around the settlement, row by row, or null where decks float. Each place has two
-   * numbers: the height of the ground, and the height above the sea.
+   * numbers: the height of the ground, and the height above the sea, squeezed into a small range.
    */
   lay: { values: Float32Array<ArrayBuffer>; size: number; half: number } | null;
   /** Share of the second kind of soil at the settlement, and how it changes per meter along x and z. */
@@ -64,7 +66,8 @@ function layAround(terrain: Terrain, frame: SiteFrame): WorldData['lay'] {
       const ground = terrain.sample(directionFromSite(frame, x, 0, z), 3);
       const at = (row * size + i) * 2;
       values[at] = inFrame(terrain, frame, x, z, ground.height);
-      values[at + 1] = clamp(ground.aboveSea, -100, 100);
+      // Squeezed, so that a steep drop under water does not push the shoreline around.
+      values[at + 1] = ground.aboveSea / (1 + Math.abs(ground.aboveSea) / LAY_SEA_RANGE);
     }
   return { values, size, half };
 }

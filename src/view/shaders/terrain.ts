@@ -238,6 +238,15 @@ void main() {
   // From orbit a wall is thinner than a pixel. Its light would break up into dashes.
   // Towers of cloud would look like a crust, so of a deck only the slow swells remain.
   n = normalize(mix(n, up, mix(0.5, 0.86, uCloudWorld) * smoothstep(9000.0, 34000.0, away)));
+  // Beside the town, a smooth map of the land hides the edges of the triangles.
+  float near = uLayHalf > 0.0 ? smoothstep(0.95, 0.7, max(abs(vPosition.x), abs(vPosition.z)) / uLayHalf) : 0.0;
+  if (near > 0.0) {
+    const vec2 E = vec2(4.0, 0.0);
+    vec2 at = vPosition.xz;
+    vec2 fall = vec2(layAt(at + E.xy, vPosition.y) - layAt(at - E.xy, vPosition.y),
+      layAt(at + E.yx, vPosition.y) - layAt(at - E.yx, vPosition.y)) / (2.0 * E.x);
+    n = normalize(mix(n, normalize(vec3(-fall.x, 1.0, -fall.y)), near));
+  }
   float open = vGround.a * standingShade(vPosition);
   float level = dot(n, up);
 
@@ -320,10 +329,14 @@ void main() {
     result += color / PI * arriving * wrap * 0.5;
     result += arriving * color * thin * forward * 0.35;
   } else if (wet > 0.0) {
-    float fresnel = 0.02 + 0.98 * pow(1.0 - max(dot(up, eye), 0.0), 5.0);
+    // Small waves lean toward the eye, so real water mirrors more of the sky than a pane of glass.
+    float steepness = max(dot(up, eye), 0.0);
+    float calm = texture(uNoise, planet / 210.0).r * 0.6 + texture(uNoise, planet / 1300.0).g * 0.4;
+    float fresnel = 0.02 + 0.98 * pow(1.0 - steepness, mix(5.0, 2.6 + 1.6 * calm, 1.0 - ice));
     vec3 mirrored = reflect(-eye, up);
     float sine = dot(up, uStarDirection);
-    vec3 sky = uStarLight * skyAt(altitude, sine) / PI * (1.0 + 1.5 * pow(max(dot(mirrored, uStarDirection), 0.0), 4.0)) + uNight;
+    float low = pow(1.0 - max(dot(mirrored, up), 0.0), 3.0);
+    vec3 sky = uStarLight * skyAt(altitude, sine) / PI * (1.0 + 0.7 * low + 1.5 * pow(max(dot(mirrored, uStarDirection), 0.0), 4.0)) + uNight;
     float shine = pow(max(dot(normalize(eye + uStarDirection), up), 0.0), mix(220.0, 60.0, ice));
     vec3 glint = uStarLight * starlightAt(altitude, sine) * shine * mix(9.0, 0.6, ice);
     result += wet * mix(1.0, 0.35, ice) * fresnel * (sky + glint);

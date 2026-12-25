@@ -107,7 +107,7 @@ export function buildCloudMap(
     }
   }
   const data = spreadEvenly(raw);
-  return { width: WIDTH, height: HEIGHT, data, turn: chooseTurn(data, look, frame) };
+  return { width: WIDTH, height: HEIGHT, data, turn: chooseTurn(data, look, frame, locked) };
 }
 
 /** Replaces values by their rank over the sphere, so that a threshold is a share of the sky. */
@@ -141,9 +141,10 @@ function spreadEvenly(raw: Float32Array): Uint8Array<ArrayBuffer> {
 
 /**
  * Picks the moment of the weather in which the settlement can be seen from
- * space, if this sky has gaps at all.
+ * space, if this sky has gaps at all. Where the star never moves, its light
+ * should find a gap too.
  */
-function chooseTurn(data: Uint8Array, look: Look, frame: SiteFrame): number {
+function chooseTurn(data: Uint8Array, look: Look, frame: SiteFrame, locked: boolean): number {
   const edge = (1 - look.cloud.coverage) * 255;
   const latitude = Math.asin(clamp(frame.up[1], -1, 1));
   const longitude = Math.atan2(frame.up[2], frame.up[0]);
@@ -152,8 +153,10 @@ function chooseTurn(data: Uint8Array, look: Look, frame: SiteFrame): number {
     const column = Math.floor((lon / (Math.PI * 2) + 0.5) * WIDTH);
     return data[row * WIDTH + (((column % WIDTH) + WIDTH) % WIDTH)]!;
   };
-  let best = 0;
-  let bestScore = -Infinity;
+  // The star of a locked planet stands over its pole. This is where its rays cross the clouds.
+  const climb = (0.5 * (look.cloud.base + look.cloud.top)) / Math.max(frame.up[1], 0.12);
+  const sunward = climb / look.radius;
+  const moments: { turn: number; near: number; around: number }[] = [];
   for (let i = 0; i < 90; i += 1) {
     const turn = (i / 90) * Math.PI * 2;
     let near = 0;
@@ -171,11 +174,19 @@ function chooseTurn(data: Uint8Array, look: Look, frame: SiteFrame): number {
         Math.max(0, read(latitude + s * 0.3, longitude + turn + c * 0.3 * widen) - edge),
       );
     }
-    const score = around * 0.5 - near;
-    if (score > bestScore) {
-      bestScore = score;
-      best = turn;
+    if (locked && frame.up[1] > 0.05) {
+      for (const aside of [-0.03, 0, 0.03]) {
+        for (const r of [0.85, 1, 1.15]) {
+          const veil = read(latitude + sunward * r, longitude + turn + aside) - edge;
+          near += Math.max(0, veil + 12) * 4;
+        }
+      }
     }
+    moments.push({ turn, near, around });
   }
-  return best;
+  // Of all the moments that are clear enough, the one with the most weather around the gap.
+  const clear = Math.min(...moments.map(({ near }) => near)) + 420;
+  return moments
+    .filter(({ near }) => near <= clear)
+    .reduce((best, moment) => (moment.around > best.around ? moment : best)).turn;
 }
