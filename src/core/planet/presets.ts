@@ -159,7 +159,7 @@ const TRAPPIST_PARAMETERS: PlanetParameters = {
   tidallyLocked: true,
   massEarth: 0.692,
   ironShare: 0.25,
-  waterShare: 0.01,
+  waterShare: 0.002,
   // Its own heat. Tides add 0.12 more.
   internalHeat: 0.04,
   magneticField: 0.2,
@@ -209,7 +209,7 @@ const STARLESS_PARAMETERS: PlanetParameters = {
   tidallyLocked: false,
   massEarth: 2.4,
   ironShare: 0.35,
-  waterShare: 0.03,
+  waterShare: 0.002,
   internalHeat: 0.26,
   // Enough to turn half of the rays away under so little air.
   magneticField: 0.25,
@@ -246,7 +246,7 @@ const MAREN_PARAMETERS: PlanetParameters = settle({
   tidallyLocked: false,
   massEarth: 0.22,
   ironShare: 0.28,
-  waterShare: 0.02,
+  waterShare: 0.002,
   internalHeat: 0.03,
   magneticField: 0.15,
   pressureBar: 0.8,
@@ -261,7 +261,8 @@ const MAREN_PARAMETERS: PlanetParameters = settle({
   siteAngleDegrees: 22,
   giantMassJupiter: 3,
   giantDistanceKm: 760_000,
-  // Half of Io's. It gives half of Io's heat, enough to warm the wells and to break them.
+  // Half of Io's, for half of its heat. The rock is molten 2 km down. A rounder way of 0.0014
+  // would leave 6 km of crust, but then the giant hardly decides who lives.
   moonEccentricity: 0.002,
   // Low over the roofs in the east, so that it is full at sunset.
   siteTurnDegrees: -75,

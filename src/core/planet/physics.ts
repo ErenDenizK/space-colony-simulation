@@ -12,7 +12,7 @@ import {
   auroraLatitude,
   deriveGiant,
   beltDose,
-  beltDoseAtWork,
+  beltDoseOutside,
   cutoffGigavolts,
   fieldShield,
   outsideShare,
@@ -25,7 +25,10 @@ import {
   type GiantFacts,
 } from './neighbors.ts';
 import { deriveSupply, type SupplyFacts } from './orbits.ts';
+import { HOURS_OUTSIDE, HOURS_OUTSIDE_OTHERS } from './rays.ts';
 import { deriveSeasons, type Seasons } from './seasons.ts';
+import { isLandless } from './water.ts';
+import { moltenKilometers } from './below.ts';
 
 const STEFAN_BOLTZMANN = 5.670374419e-8;
 const GAS_CONSTANT = 8.314462618;
@@ -100,6 +103,8 @@ export interface SiteFacts {
   beltMilliSievertPerDay: number;
   /** What the belts add to the dose of everyone who works outside, within the yearly limit. */
   beltAtWorkMilliSievertPerYear: number;
+  /** The same for everyone else, who seldom goes out. */
+  beltForOthersMilliSievertPerYear: number;
   /** Share of the usual work outside that the belts leave possible. */
   outsideShare: number;
   windMetersPerSecond: number;
@@ -147,6 +152,8 @@ export interface PlanetFacts {
   breathable: boolean;
 
   water: WaterState;
+  /** Whether an open sea covers everything. */
+  landless: boolean;
   clouds: CloudKind;
   /** Energy to win one kilogram of clean water. */
   waterKilowattHoursPerKilogram: number;
@@ -160,6 +167,8 @@ export interface PlanetFacts {
   auroraLatitude: number | null;
   /** Rise of temperature with depth, in kelvin per kilometer. */
   geothermalGradient: number;
+  /** Depth at which the rock is molten, in kilometers. */
+  moltenKilometers: number;
 
   /** Regional or global dust and haze storms per Earth year. */
   stormsPerYear: number;
@@ -466,6 +475,8 @@ export function derivePlanet(stated: PlanetParameters): PlanetFacts {
     yearDays,
   });
 
+  // Heat flow divided by the conductivity of rock, 2.5 W/m/K.
+  const geothermalGradient = (heatFromBelow / 2.5) * 1000;
   return {
     star,
     starlight,
@@ -491,6 +502,7 @@ export function derivePlanet(stated: PlanetParameters): PlanetFacts {
     rayleighOpticalDepth,
     breathable: isBreathable(air, site.pressureBar, clouds),
     water,
+    landless: isLandless(water, parameters.waterCoverage),
     clouds,
     waterKilowattHoursPerKilogram: deriveWaterEnergy(
       water,
@@ -502,8 +514,8 @@ export function derivePlanet(stated: PlanetParameters): PlanetFacts {
     heatFromBelow,
     tideMeters: tideMeters(parameters, radiusKilometers),
     auroraLatitude: auroraLatitude(parameters, star?.radiusSolar ?? null),
-    // Heat flow divided by the conductivity of rock, 2.5 W/m/K.
-    geothermalGradient: (heatFromBelow / 2.5) * 1000,
+    geothermalGradient,
+    moltenKilometers: moltenKilometers(surfaceKelvin, geothermalGradient),
     stormsPerYear,
     stormOpticalDepth: clamp(1.5 + parameters.windMetersPerSecond * 0.35, 1.5, 9),
     quakesPerYear: 0.35 * power(heatFromBelow / 0.087, 0.8) * power(parameters.massEarth, 0.3),
@@ -570,7 +582,8 @@ function deriveSite(parameters: PlanetParameters, inputs: SiteInputs): SiteFacts
   const columnGrams = (pressureBar * BAR) / inputs.gravity / 10;
   const cutoff = cutoffGigavolts(parameters, inputs.radiusKilometers);
   const belt = inputs.giant ? beltDose(parameters.giantMassJupiter, inputs.giant.distanceRadii) : 0;
-  const atWork = beltDoseAtWork(belt, columnGrams);
+  const atWork = beltDoseOutside(belt, columnGrams, HOURS_OUTSIDE);
+  const forOthers = beltDoseOutside(belt, columnGrams, HOURS_OUTSIDE_OTHERS);
 
   const swing = inputs.star
     ? clamp(
@@ -600,6 +613,7 @@ function deriveSite(parameters: PlanetParameters, inputs: SiteInputs): SiteFacts
     cutoffGigavolts: cutoff,
     beltMilliSievertPerDay: belt * throughBelt(columnGrams),
     beltAtWorkMilliSievertPerYear: Math.min(atWork, YEARLY_LIMIT),
+    beltForOthersMilliSievertPerYear: Math.min(forOthers, YEARLY_LIMIT),
     outsideShare: outsideShare(atWork),
     windMetersPerSecond: kind === 'floating' ? 1.5 : parameters.windMetersPerSecond,
     seasons: deriveSeasons(parameters, {

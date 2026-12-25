@@ -267,6 +267,8 @@ export const REACTOR_KILOWATTS = 150;
 export const BATTERY_KILOWATT_HOURS = 1_000;
 export const WIND_ROTOR_AREA = 900;
 export const WELL_DEPTH_KILOMETERS = 3.5;
+/** Hotter than this, drills and pipes fail, so a well ends above it. From memory of Iceland. */
+export const WELL_HOTTEST_KELVIN = 700;
 
 /** Kilograms per day from one water plant on good ground. */
 export const WATER_PLANT_OUTPUT = 420;
@@ -280,8 +282,6 @@ export const OXYGEN_USE = 0.84;
 export const FOOD_USE = 0.62;
 /** Water lost for good per person and day, after recycling (our estimate). */
 export const WATER_LOSS = 0.9;
-/** Share of the dose on open ground that reaches people. Soil on the walls stops the rest. */
-export const DOSE_INDOORS = 0.24;
 /** Water that leaves with the crop and the leaks, per greenhouse and day. */
 export const GREENHOUSE_WATER = 22;
 /** Splitting water: 1.125 kg of water give 1 kg of oxygen. */
