@@ -437,7 +437,7 @@ export class Telling {
     // The story goes on for as long as people live in one of the futures.
     const end = ends.reduce((a, b) => (a === null || b === null ? null : Math.max(a, b)));
     const years = last / DAYS_PER_YEAR;
-    const travel = TRAVEL_SECONDS * clamp(years / 70, 0.4, 1);
+    let travel = TRAVEL_SECONDS * clamp(years / 70, 0.4, 1);
     // Where many people are about to die, a day takes longer.
     const step = 60;
     const slow: number[] = [0];
@@ -457,7 +457,10 @@ export class Telling {
     for (const [i, beat] of beats.entries()) {
       for (const [spell, seconds] of i === 1 ? FIRST_YEARS : []) {
         const share = Math.min(1, (beat.day - day) / (spell * DAYS_PER_YEAR));
-        if (share > 0) add(seconds * share, day + share * spell * DAYS_PER_YEAR);
+        if (share <= 0) break;
+        add(seconds * share, day + share * spell * DAYS_PER_YEAR);
+        // The later years give back half of it, so that the whole story takes hardly longer.
+        travel -= (seconds * share) / 2;
       }
       if (beat.day > day)
         add(Math.max(0.8, (travel * (passed(beat.day) - passed(day))) / whole), beat.day);
