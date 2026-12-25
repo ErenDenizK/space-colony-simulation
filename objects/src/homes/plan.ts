@@ -16,19 +16,13 @@ export interface HomeWorld {
   /** Pressure of the air outside, in bar. */
   outsideBar: number;
   kelvin: number;
-  /** Kilograms per cubic meter, and meters per second on an ordinary day. */
-  airDensity: number;
-  wind: number;
   /** What somebody outside would take up in a year. */
   milliSievertPerYear: number;
   floats: boolean;
   /** Ice to the horizon rather than soil. */
   icy: boolean;
-  /** Rain or snow falls: there are clouds, open water, and air to carry them. */
-  wet: boolean;
-  /** Dust or sand moves with the wind. */
-  dusty: boolean;
-  stormsPerYear: number;
+  /** Neither open water nor ice in the ground, so that every liter is precious. */
+  dry: boolean;
 }
 
 /** What a house has to know about the colony on the day when it was begun. */
@@ -39,8 +33,6 @@ export interface HomeColony {
   crew: number;
   /** Share of those it was built for who were born here, from 0 to 1. See `builtFor`. */
   bornHere: number;
-  /** Whether the machines that came along still run: the stores hold electronics to mend them. */
-  machines: boolean;
 }
 
 /**
@@ -66,7 +58,7 @@ export interface HomePlan {
   hands: Hands;
   matter: Matter;
   weight: Weight;
-  /** So cold that walls are thick, windows small, and the floor stands clear of the frozen ground. */
+  /** The ground is ice or frozen hard, so the floor stands clear of it and the walls are thick. */
   frigid: boolean;
 }
 
@@ -109,8 +101,15 @@ const HOUSE_CAPACITY = 5;
  * and mixed for breathing, as divers do, so more than `ROOM_BAR` outside pushes on nothing.
  */
 const FLAT_WALL_BAR = 0.35;
-/** Below this, water in the ground is as hard as rock, and a warm floor would sink into it. */
+/** Below this, water holds the ground together like rock, and a warm floor would sink into it. */
 const FRIGID_KELVIN = 225;
+
+/**
+ * Above this, two meters of wall and roof are not enough for a whole life, and the land has to
+ * close over the house. Workers with radiation on Earth may take up 50 in a year (from memory). A
+ * house with openings keeps out perhaps half of what comes at this rate (our own estimate).
+ */
+const BURIED_MILLISIEVERT = 100;
 
 export const pushOnWalls = ({ outsideBar }: Pick<HomeWorld, 'outsideBar'>): number =>
   Math.max(0, ROOM_BAR - outsideBar);
@@ -122,11 +121,12 @@ export function weightClass(gravity: number): Weight {
 
 export function planHome(world: HomeWorld, colony: HomeColony): HomePlan {
   const hands: Hands = colony.bornHere >= 0.5 ? 'born' : 'landed';
+  const icy = world.icy && world.kelvin < 268;
   const about = {
     hands,
-    matter: world.icy && world.kelvin < 268 ? ('ice' as const) : ('soil' as const),
+    matter: icy ? ('ice' as const) : ('soil' as const),
     weight: weightClass(world.gravity),
-    frigid: world.kelvin < FRIGID_KELVIN,
+    frigid: icy || world.kelvin < FRIGID_KELVIN,
   };
   const way = ((): HomeWay => {
     // What the ship brought is used up first.
@@ -134,9 +134,11 @@ export function planHome(world: HomeWorld, colony: HomeColony): HomePlan {
     // Nothing heavy where the air has to carry it, and there is nothing heavy to be had.
     if (world.floats) return 'hull';
     if (pushOnWalls(world) < FLAT_WALL_BAR) return 'eaves';
-    // Only weight overhead stops what falls from a sky without air. A machine lays it as long as one
-    // runs. After that, or once the builders trust their own hands more, people do it themselves.
-    return hands === 'landed' && colony.machines ? 'coil' : 'strata';
+    // Coils need water that binds the soil. Without it, dry soil is rammed between boards.
+    if (world.dry) return 'strata';
+    // Settlers live out the years they have left behind what the machine lays. Whoever is to spend
+    // a whole life here digs in where the sky is too harsh for that.
+    return hands === 'born' && world.milliSievertPerYear > BURIED_MILLISIEVERT ? 'strata' : 'coil';
   })();
   return { ...about, way, hands: way === 'crate' ? 'landed' : hands };
 }
