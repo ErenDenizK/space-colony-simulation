@@ -1,0 +1,313 @@
+import { describe, expect, it } from 'vitest';
+import { RandomStream } from '../../src/core/random.ts';
+import { generatePlanet } from '../../src/core/planet/generate.ts';
+import type { Planet } from '../../src/core/planet/parameters.ts';
+import { settle } from '../../src/core/planet/neighbors.ts';
+import { derivePlanet } from '../../src/core/planet/physics.ts';
+import { findPreset } from '../../src/core/planet/presets.ts';
+import {
+  BULGE,
+  Craters,
+  craterNumbers,
+  floorOf,
+  LAYERS,
+  outline,
+  profile,
+  profileSlope,
+  REACH,
+  rounded,
+  scramble,
+  SHAPE,
+  SIDES,
+  TOWN_FILLS,
+  unbend,
+  worn,
+  type Crater,
+} from '../../src/view/craters.ts';
+import { createLook, type Look } from '../../src/view/look.ts';
+import { CRATERS } from '../../src/view/shaders/craters.ts';
+import { chooseSite, craterFall } from '../../src/view/site.ts';
+import { giantBearing } from '../../src/view/sky.ts';
+import { Terrain, type Vector } from '../../src/view/terrain.ts';
+
+const settled = (planet: Planet): Planet => ({
+  ...planet,
+  parameters: settle({ ...planet.parameters }),
+});
+const lookOf = (planet: Planet): Look => createLook(planet, derivePlanet(planet.parameters));
+/** A small world without air, as dark and heavy as chance has made it. */
+const AIRLESS = settled(generatePlanet(58589));
+
+/** All craters of the coarser grids, up to a number of cells. */
+function* all(craters: Craters, layers: number): Generator<{ crater: Crater; layer: number }> {
+  for (let layer = 0; layer < layers; layer += 1)
+    for (let face = 0; face < 6; face += 1)
+      for (let i = 0; i < SIDES[layer]! ** 2; i += 1) {
+        const crater = craters.at(layer, face, i % SIDES[layer]!, Math.floor(i / SIDES[layer]!));
+        if (crater) yield { crater, layer };
+      }
+}
+
+/** Depth from the rim to the floor, as a share of the width. */
+function depthToWidth(age: number, floor: number = SHAPE.floor): number {
+  const round = rounded(age);
+  let rim = 0;
+  for (let r = 0.8; r < 1.3; r += 0.01) rim = Math.max(rim, profile(r, floor, round));
+  return ((rim - profile(0, floor, round)) * worn(age)) / 2;
+}
+
+describe('the shape of a crater', () => {
+  it('is a fifth as deep as it is wide when it is new, and a shallow bowl when it is old', () => {
+    expect(depthToWidth(0)).toBeGreaterThan(0.17);
+    expect(depthToWidth(0)).toBeLessThan(0.21);
+    let before = Infinity;
+    for (let age = 0; age <= 1; age += 0.1) {
+      const now = depthToWidth(age);
+      expect(now).toBeLessThan(before);
+      before = now;
+    }
+    expect(depthToWidth(1)).toBeGreaterThan(0.015);
+    expect(depthToWidth(1)).toBeLessThan(0.06);
+  });
+
+  it('has walls that loose rock can hold, and rises only a little at its rim', () => {
+    let steepest = 0;
+    for (let r = 0; r < REACH; r += 0.01) {
+      profile(r, SHAPE.floor, rounded(0));
+      steepest = Math.max(steepest, Math.abs(profileSlope()));
+    }
+    expect((Math.atan(steepest) * 180) / Math.PI).toBeGreaterThan(28);
+    expect((Math.atan(steepest) * 180) / Math.PI).toBeLessThan(34);
+    // The rim stands about 4 percent of the width above the plain.
+    expect(profile(1, SHAPE.floor, rounded(0)) / 2).toBeGreaterThan(0.025);
+    expect(profile(1, SHAPE.floor, rounded(0)) / 2).toBeLessThan(0.045);
+    expect(profile(REACH, SHAPE.floor, rounded(0))).toBeCloseTo(0, 6);
+  });
+
+  it('knows its own slope', () => {
+    for (const [round, wide, lump] of [
+      [0.03, 0, 1],
+      [0.2, 1, 1.2],
+      [0.38, 0.5, 0.8],
+    ] as const)
+      for (let r = 0.35; r < REACH - 0.01; r += 0.013) {
+        const step = 1e-4;
+        const rise =
+          (profile(r + step, 0.3, round, wide, lump) - profile(r - step, 0.3, round, wide, lump)) /
+          (2 * step);
+        profile(r, 0.3, round, wide, lump);
+        // Steps come and go along the wall, which the slope leaves out.
+        expect(Math.abs(profileSlope() - rise)).toBeLessThan(wide > 0 ? 0.16 : 0.03);
+      }
+  });
+
+  it('is flatter where it is wide, and the more so under a strong pull', () => {
+    const light = craterNumbers(lookOf(AIRLESS));
+    expect(floorOf(light.flatter * 0.9, light)).toBeCloseTo(SHAPE.floor * (1 - light.filled), 6);
+    expect(floorOf(light.flatter * 4, light)).toBeLessThan(0.45 * SHAPE.floor);
+    const heavy = { ...light, flatter: light.flatter / 3 };
+    expect(floorOf(2000, heavy)).toBeLessThan(floorOf(2000, light));
+  });
+});
+
+describe('where craters are', () => {
+  const look = lookOf(AIRLESS);
+  const craters = new Craters(look);
+
+  it('keeps every crater inside of its cell, so that its ground ends without a step', () => {
+    const random = new RandomStream('craters', 'edges');
+    let seen = 0;
+    for (const { crater, layer } of all(craters, 7)) {
+      const [a, b, c] = crater.direction;
+      const flat = Math.abs(c) < 0.9 ? [b, -a, 0] : [0, c, -b];
+      const size = Math.hypot(...flat);
+      const u = flat.map((value) => value / size) as Vector;
+      const v: Vector = [b * u[2] - c * u[1], c * u[0] - a * u[2], a * u[1] - b * u[0]];
+      const angle = random.between(0, Math.PI * 2);
+      // Out here, less than a thousandth of its radius is left of what it threw out.
+      const out = (crater.radius * 1.72) / look.radius;
+      const [cos, sin] = [Math.cos(angle) * out, Math.sin(angle) * out];
+      const edge = [0, 1, 2].map((i) => crater.direction[i]! + u[i]! * cos + v[i]! * sin) as Vector;
+      // Which cell is this place in, and is it the same as that of the middle?
+      const cell = (d: Vector): string => {
+        const sizes = d.map(Math.abs);
+        const axis = sizes.indexOf(Math.max(...sizes));
+        const place = (value: number): number =>
+          Math.floor((unbend(value / sizes[axis]!) * 0.5 + 0.5) * SIDES[layer]!);
+        return [axis, d[axis]! < 0, place(d[(axis + 1) % 3]!), place(d[(axis + 2) % 3]!)].join();
+      };
+      expect(cell(edge)).toBe(cell(crater.direction));
+      seen += 1;
+    }
+    expect(seen).toBeGreaterThan(800);
+  });
+
+  it('has far more small ones than large ones, and none that the air would have burned up', () => {
+    const count = (from: number): number =>
+      [...all(craters, 10)].filter(({ crater }) => crater.radius > from).length;
+    const [large, small] = [count(look.radius * 0.02), count(look.radius * 0.01)];
+    // Twice as small means about four times as many.
+    expect(small / large).toBeGreaterThan(3);
+    expect(small / large).toBeLessThan(5.5);
+
+    const airy = lookOf(settled(findPreset('mars')));
+    expect(craterNumbers(airy).filled).toBeGreaterThan(craterNumbers(look).filled);
+    const { shares } = craterNumbers({ ...airy, smallestCrater: 200 });
+    expect(shares[2]).toBe(100);
+  });
+
+  it('lets a town lie on level ground, with holes beginning around it', () => {
+    const large = [...all(craters, LAYERS - 8)]
+      .map(({ crater }) => crater)
+      .filter(({ radius }) => radius > 200);
+    // The choice of a site keeps away from craters that nobody can fill.
+    const isFree = (d: Vector): boolean =>
+      large.every(
+        ({ direction, radius }) =>
+          Math.hypot(...direction.map((value, i) => value - d[i]!)) * look.radius >
+          radius * REACH + 80,
+      );
+    const towns = Array.from({ length: 200 }, (_, i): Vector => [
+      Math.cos(i),
+      0,
+      Math.sin(i),
+    ]).filter(isFree);
+    expect(towns.length).toBeGreaterThan(5);
+    for (const town of towns) {
+      const here = new Craters(look);
+      here.settle(town);
+      for (let i = 0; i < 24; i += 1) {
+        const [side, up] = [Math.cos(i), Math.sin(i)].map((value) => (value * 60) / look.radius);
+        const d = [town[0] - town[2] * side!, up!, town[2] + town[0] * side!];
+        const direction = d.map((value) => value / Math.hypot(...d)) as Vector;
+        expect(Math.abs(here.heightAt(direction, 2))).toBeLessThan(1);
+      }
+    }
+    expect(TOWN_FILLS[0]).toBeGreaterThan(60);
+  });
+
+  it('lets a young crater wipe out what is older, and dig into it', () => {
+    // At the middle of the youngest crater of a size, the ground lies as deep as its own floor.
+    const numbers = craters.numbers;
+    const young = [...all(craters, 8)]
+      .map(({ crater }) => crater)
+      .filter((crater) => crater.radius > 300 && crater.radius < numbers.flatter * 0.9)
+      .sort((a, b) => a.age - b.age)
+      .slice(0, 12);
+    const depths = young.map((crater) => -craters.heightAt(crater.direction, 5) / crater.radius);
+    depths.sort((a, b) => a - b);
+    expect(depths[6]!).toBeGreaterThan(0.2);
+  });
+
+  it('puts blocks around young, large craters, and none around old or small ones', () => {
+    const list = [...all(craters, 9)].map(({ crater }) => crater);
+    const onRim = ({ direction, radius }: Crater): number => {
+      const [a, b, c] = direction;
+      const size = Math.hypot(a, b) || 1;
+      const reach = (radius * 1.05) / look.radius;
+      const d = [a - (b / size) * reach, b + (a / size) * reach, c];
+      return craters.blocksAt(d.map((value) => value / Math.hypot(...d)) as Vector).likely;
+    };
+    const mean = (some: Crater[]): number =>
+      some.reduce((sum, crater) => sum + onRim(crater), 0) / some.length;
+    expect(mean(list.filter(({ age }) => age < 0.1))).toBeGreaterThan(0.45);
+    expect(mean(list.filter(({ age }) => age > 0.9))).toBeLessThan(0.15);
+  });
+
+  it('gives rays only to a few, and to none where wind covers them', () => {
+    const rays = craters.withRays();
+    expect(rays.length).toBeLessThanOrEqual(5);
+    for (const { age } of rays) expect(age).toBeLessThan(0.1);
+    expect(new Craters(lookOf(settled(findPreset('mars')))).withRays()).toHaveLength(0);
+  });
+});
+
+/** Turns a function of the shader into one that runs here, as long as it knows only numbers. */
+function translated(name: string, ...given: string[]): (...values: number[]) => number[] {
+  const from = new RegExp(`\\nvec2 ${name}\\(([^)]*)\\) \\{\\n([\\s\\S]*?)\\n\\}`).exec(CRATERS)!;
+  const inputs = from[1]!.split(',').map((part) => part.trim().split(' ')[1]!);
+  const body = from[2]!
+    .replace(/\b(float|vec2) (\w+) =/g, 'let $2 =')
+    .replace(/(\w+) \+= vec2\((.*)\);/g, '$1 = plus($1, [$2]);')
+    .replace(/\bvec2\(/g, 'pair(');
+  const tools = `
+    const { sqrt, exp, sin, cos, min, max } = Math;
+    const clamp = (x, a, b) => min(max(x, a), b);
+    const mix = (a, b, t) => a + (b - a) * t;
+    const smoothstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+    const pair = (a, b) => [a, b];
+    const plus = (a, b) => [a[0] + b[0], a[1] + b[1]];`;
+  // The text is our own shader, so running it is safe.
+  // eslint-disable-next-line @typescript-eslint/no-implied-eval
+  return new Function(...inputs, ...given, `${tools}\n${body}`) as (...v: number[]) => number[];
+}
+
+describe('the ground and its shader', () => {
+  it('draw the same profile', () => {
+    const shader = translated('craterProfile');
+    const random = new RandomStream('craters', 'profile');
+    for (let i = 0; i < 400; i += 1) {
+      const r = random.between(0, 1.69);
+      const floor = random.between(0.05, 0.32);
+      const round = random.between(0.03, 0.38);
+      const wide = random.chance(0.5) ? random.uniform() : 0;
+      const lump = random.between(0.75, 1.25);
+      const [height, slope] = shader(r, floor, round, wide, lump);
+      expect(height).toBeCloseTo(profile(r, floor, round, wide, lump), 5);
+      expect(slope).toBeCloseTo(profileSlope(), 4);
+    }
+  });
+
+  it('draw the same numbers from a cell', () => {
+    const body = /uvec3 scramble\(highp uvec3 v\) \{\n([\s\S]*?)\n\}/.exec(CRATERS)![1]!;
+    const [, times, plus] = /v = v \* (\d+)u \+ (\d+)u;/.exec(body)!;
+    const steps = [...body.matchAll(/v\.(\w) \+= v\.(\w) \* v\.(\w);|v \^= v >> (\d+)u;/g)];
+    expect(steps).toHaveLength(7);
+    const inShader = (x: number, y: number, z: number): number[] => {
+      const v: Record<string, number> = {};
+      for (const [axis, value] of Object.entries({ x, y, z }))
+        v[axis] = (Math.imul(value, Number(times)) + Number(plus)) >>> 0;
+      for (const [, to, a, b, shift] of steps)
+        if (to) v[to] = (v[to]! + Math.imul(v[a!]!, v[b!]!)) >>> 0;
+        else for (const axis of 'xyz') v[axis] = (v[axis]! ^ (v[axis]! >>> Number(shift))) >>> 0;
+      return [v.x!, v.y!, v.z!];
+    };
+    for (let i = 0; i < 50; i += 1)
+      expect(scramble(i * 131, 65535 - i, i * 7)).toEqual(inShader(i * 131, 65535 - i, i * 7));
+  });
+
+  it('count the same cells', () => {
+    const list = /const float SIDES\[\d+\] = float\[\d+\]\(([^)]*)\)/.exec(CRATERS)![1]!;
+    expect(list.split(',').map(Number)).toEqual([...SIDES]);
+    // The most by which the outline stands out is what the reach of a cell counts with.
+    let most = 0;
+    for (let i = 0; i < 360; i += 1)
+      most = Math.max(most, outline(Math.cos(i), Math.sin(i), (i % 17) / 17));
+    expect(1 + most).toBeLessThanOrEqual(BULGE + 1e-9);
+  });
+});
+
+describe('the sites of towns', () => {
+  it('stay where the pictures of the known worlds have them, and off the walls of craters', () => {
+    const known: Record<string, Vector> = {
+      mars: [-0.77215, 0.61408, 0.16339],
+      starless: [-0.42501, 0.32412, 0.84517],
+      'trappist-1e': [-0.95799, 0.14107, 0.2497],
+      maren: [-0.06129, 0.3591, 0.93128],
+    };
+    for (const [id, up] of Object.entries(known)) {
+      const planet = settled(findPreset(id));
+      const { parameters } = planet;
+      const facts = derivePlanet(parameters);
+      const terrain = new Terrain(createLook(planet, facts));
+      const site = chooseSite(
+        terrain,
+        parameters.siteAngleDegrees,
+        parameters.tidallyLocked,
+        giantBearing(parameters, facts),
+      );
+      for (const i of [0, 1, 2] as const) expect(site.up[i]).toBeCloseTo(up[i], 4);
+      expect(craterFall(terrain, site.up)).toBeLessThan(20);
+    }
+  });
+});

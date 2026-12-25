@@ -18,6 +18,8 @@ import {
   MESH_LEAST,
   RAYS,
   REACH,
+  ROCK_ALL,
+  ROCK_FROM,
   SHAPE,
   SIDES,
   TOWN_FILLS,
@@ -148,7 +150,7 @@ Craters cratersAt(vec3 place, vec3 eye, vec3 star, vec3 land, float foot, float 
     vec2 middle = (cell + 0.5) / SIDES[layer] * 2.0 - 1.0;
     vec2 m = bent(middle);
     vec2 stretch = ${number(BEND[0])} + 3.0 * ${number(BEND[1])} * middle * middle;
-    vec2 wide = 2.0 / SIDES[layer] * stretch * sqrt(1.0 + m.yx * m.yx) * uRadius / (1.0 + dot(m, m));
+    vec2 wide = 2.0 / SIDES[layer] * stretch * uRadius / sqrt((1.0 + m * m) * (1.0 + dot(m, m)));
     vec2 room = max(0.5 - ${number(REACH * BULGE)} * radius / wide, 0.0);
     vec2 chance = vec2(float(h.x & 65535u), float(h.x >> 16u)) / 65536.0;
     vec3 center = normalize(vec3(bent(middle + (chance * 2.0 - 1.0) * room * 2.0 / SIDES[layer]), side_));
@@ -237,7 +239,7 @@ Craters cratersAt(vec3 place, vec3 eye, vec3 star, vec3 land, float foot, float 
     float new_ = left * young * young;
     all.fresh = max(all.fresh, covers * left * smoothstep(0.25, 0.0, age));
     // A small one only stirs dust. A larger one reaches rock and breaks it into blocks.
-    float reached = new_ * smoothstep(12.0, 45.0, radius);
+    float reached = new_ * smoothstep(${number(ROCK_FROM)}, ${number(ROCK_ALL)}, radius);
     float wall = smoothstep(0.25, 0.5, here.y / max(tall, 0.05)) * left;
     if (wall > 0.0 || reached > 0.0) {
       float fine = 0.35 + 0.1 * log2(radius / 10.0 + 1.0);

@@ -79,7 +79,7 @@ function lookAround(terrain: Terrain, up: Vector, parts: number, height: number)
  * How far the ground falls from one side of a town to the other because of craters, in meters.
  * People level bumps and fill small holes, but nobody builds on the wall of a large crater.
  */
-function craterFall(terrain: Terrain, up: Vector): number {
+export function craterFall(terrain: Terrain, up: Vector): number {
   const heights = [[0, 0], ...ring(8, 170)].map(([angle, r]) =>
     terrain.craters.heightAt(nearby(terrain, up, angle!, r!), 30),
   );

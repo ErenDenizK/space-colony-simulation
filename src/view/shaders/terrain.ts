@@ -261,6 +261,8 @@ uniform vec3 uIceColor;
 ${SWELL}
 ${WATER}
 in float vLift;
+#else
+uniform float uPixelsPerRadian;
 #endif
 uniform vec2 uBelts; // number, contrast
 uniform float uLava; // share of the basins where molten rock shows
@@ -344,7 +346,9 @@ void main() {
   vec2 pixel = vec2(length(dFdx(planet)), length(dFdy(planet)));
   Craters craters = cratersAt(planet, turned(eye), turned(uStarDirection), turned(n), max(pixel.x, pixel.y), min(pixel.x, pixel.y));
   // Beside the town, a smooth map of the land hides the edges of the triangles.
-  float near = uLayHalf > 0.0 ? smoothstep(0.95, 0.7, max(abs(vPosition.x), abs(vPosition.z)) / uLayHalf) : 0.0;
+  // A fallen block is a body of its own and keeps its sides.
+  bool block = vCover.w > 0.5;
+  float near = uLayHalf > 0.0 && !block ? smoothstep(0.95, 0.7, max(abs(vPosition.x), abs(vPosition.z)) / uLayHalf) : 0.0;
   near *= 1.0 - craters.touched;
   if (near > 0.0) {
     const vec2 E = vec2(4.0, 0.0);
@@ -380,7 +384,7 @@ void main() {
 #endif
   // Halfway down, hills are too gentle to read. Drawn steeper, as on a map, they give the land its shape.
   float region = smoothstep(700.0, 2400.0, away) * (1.0 - smoothstep(9000.0, 24000.0, away));
-  if (uCloudWorld < 0.5) n = normalize(up + (n - up * dot(n, up)) / max(dot(n, up), 0.2) * (1.0 + 1.5 * region));
+  if (uCloudWorld < 0.5 && !block) n = normalize(up + (n - up * dot(n, up)) / max(dot(n, up), 0.2) * (1.0 + 1.5 * region));
   if (uCloudWorld < 0.5) ripple(vPosition, planet, away, worn, n, open);
 
   vec3 color;
@@ -405,24 +409,28 @@ void main() {
     // Seen whole, a planet shows its belts and storms. Towers would look like a crust on it.
     n = normalize(n - slope * mix(0.036, 0.012, smoothstep(8000.0, 30000.0, away)) * lively);
   } else {
-    walls = max(smoothstep(0.9, 0.66, level), vGround.r * smoothstep(0.985, 0.86, level));
+    walls = block ? 0.0 : max(smoothstep(0.9, 0.66, level), vGround.r * smoothstep(0.985, 0.86, level));
     float bare = 1.0 - walls;
 #ifdef SEA
     bare *= smoothstep(0.0, 4.0, sea);
 #endif
-    // Level ground is seen at a low angle, so a pixel is far longer than it is wide.
-    float foot = sqrt(length(dFdx(vPosition)) * length(dFdy(vPosition)));
-    Land land;
+    // Level ground is seen at a low angle, so a pixel is far longer than it is wide. The width of a
+    // pixel taken from the triangles themselves would show every one of them.
+    float foot = away / uPixelsPerRadian / sqrt(max(dot(eye, n), 0.03));
+    Land land = Land(0.0, 0.1, 1.0, vCover.z, 0.5, 0.5);
     // The wall of a young crater shows rock, and blocks lie around it.
     vec4 lies = vCover;
     lies.x = mix(lies.x, 0.42, clamp(craters.rocky, 0.0, 1.0));
     lies.y = max(lies.y, craters.coarse);
     lies.z = mix(lies.z, craters.fall, step(0.01, max(craters.coarse, craters.rocky)));
-    cover = coverAt(vPosition, planet, up, lies, walls, altitude, foot, n, open, land);
+    if (block) cover.deep = 9.0;
+    else cover = coverAt(vPosition, planet, up, eye, lies, walls, altitude, foot, n, open, land);
     color = coveredGround(vPosition, planet, altitude, dot(n, up), 0.0, bare, vGround.b, vGround.g, worn, n, open);
     cover.packed = worn;
     settle(vPosition, cover);
-    color = coverColor(cover, land, planet, altitude, color);
+    // Dust lies on top of a block too.
+    if (block) land.stone = 1.0 - 0.6 * smoothstep(0.7, 0.95, level);
+    color = coverColor(cover, land, planet, altitude, foot, color);
   }
 
 #ifdef SEA
@@ -470,6 +478,10 @@ void main() {
 #ifdef SEA
   dug = 1.0 - wet;
 #endif
+  if (block) {
+    craters.slope = vec3(0.0);
+    craters.runs = 0.0;
+  }
   n = leaned(n, up, craters.slope * dug);
   filled = -up * vHole;
   Light light = lightAt(vPosition, n, open * mix(1.0, craters.open, dug), uPlain);
