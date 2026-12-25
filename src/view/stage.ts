@@ -200,6 +200,22 @@ export interface EyePose {
   height: number;
   /** 0 in orbit and below, 1 where the whole system is in view. */
   outside?: number;
+  /** Only for an eye that a visitor moves. The film stays above its town. */
+  hand?: HandPose;
+}
+
+/** What a free eye tells about itself, because its distance does not say how large things look. */
+export interface HandPose {
+  /** The place that it looks at, on the ground. */
+  focus: Vector3;
+  /** Which way is up there, of length one. */
+  up: Vector3;
+  /** Height of the picture there, in meters. */
+  size: number;
+  /** Height of the eye above the ground at that place, in meters. */
+  above: number;
+  /** How much closer things look than through the usual lens, from 0 to 1: 1 is the usual one. */
+  closer: number;
 }
 
 /** What stands in the sky at one moment, and what it does to the light. */

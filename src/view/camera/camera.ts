@@ -8,6 +8,7 @@
 
 import { Quaternion, Matrix4, Vector3 } from 'three';
 import { clamp, lerp, smoothstep } from '../../core/math.ts';
+import { fieldOfViewFor } from '../descent.ts';
 import type { OutwardPath } from '../outward.ts';
 import type { EyePose } from '../stage.ts';
 import { beyond, outsideShare, swing, widest } from './beyond.ts';
@@ -684,6 +685,12 @@ export class ViewCamera {
     const altitude = Math.max(1, from.length() - world.radius);
     const above = Math.max(HEADROOM, from.length() - this.floor);
     const path = world.beyond();
+    // Through a narrow lens the eye stands higher for the same picture, and should not notice.
+    const closer = Math.min(
+      1,
+      Math.tan((eye.lens * Math.PI) / 360) /
+        Math.tan((fieldOfViewFor(this.aspect) * Math.PI) / 360),
+    );
     return {
       position: eye.position.clone(),
       target: eye.position.clone().addScaledVector(eye.look, eye.distance),
@@ -696,9 +703,16 @@ export class ViewCamera {
       height: smoothstep(
         Math.log(world.airTop * 0.12),
         Math.log(world.radius * 0.7),
-        Math.log(altitude),
+        Math.log(altitude * closer),
       ),
       outside: path ? smoothstep(0.5, 1, outsideShare(path, orbit.size)) : 0,
+      hand: {
+        focus: world.center.clone().addScaledVector(orbit.up, this.floor),
+        up: orbit.up.clone(),
+        size: orbit.size,
+        above,
+        closer,
+      },
     };
   }
 
