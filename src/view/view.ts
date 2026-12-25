@@ -58,6 +58,8 @@ export class ColonyView {
   position = 0;
   /** Whether the eye stands at the lookout. There it rises with the heap below it. */
   resting = false;
+  /** Whether that is down among the stones, and not on the heap. */
+  private among = false;
   /** Part of the canvas that something else covers, as shares of its width and height. */
   readonly covered = { left: 0, right: 0, top: 0, bottom: 0 };
   /** Moves the planet sideways out of the picture. 1 is far enough to hide it. */
@@ -88,6 +90,7 @@ export class ColonyView {
   /** Takes the settlement away, because nobody has settled under these conditions. */
   clearRun(): void {
     this.colonies = [];
+    this.among = false;
     this.storms = [];
     this.stage.setStorm(this.stage.town, 0);
     this.oldPath = null;
@@ -102,7 +105,10 @@ export class ColonyView {
     if (!place) throw new Error('Set a world first.');
     // The colony that is already there keeps its place, its window, and the way down to it.
     const known = this.colonies.find((colony) => colony.state === state);
-    if (!known) this.visited.clear();
+    if (!known) {
+      this.visited.clear();
+      this.among = false;
+    }
     this.colonies = [known ?? new ShownColony(place, this.stage.town, state)];
     if (other) {
       this.otherTown ??= this.stage.addTown();
@@ -241,7 +247,14 @@ export class ColonyView {
     const [first] = this.colonies;
     // Beside another future, both heaps lie at one place, and the eye stands on the higher one.
     const heap = Math.max(...this.colonies.map((colony) => colony.heap));
-    const stand = first?.lookout(heap);
+    // Once nobody is left, there is nobody on the bench either. The eye goes down to the stones.
+    const among = this.colonies.length === 1 && first!.deserted;
+    const stand = first?.lookout(heap, among);
+    if (among !== this.among && this.path && this.position > 0.02) {
+      this.oldPath = this.path;
+      this.turned = 0;
+    }
+    this.among = among;
     this.path = clearOf(obstacles, {
       ...(stand ? { stand } : {}),
       window,

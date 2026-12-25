@@ -109,6 +109,8 @@ const lab = {
       shot.clock ??
       (shot.sine === undefined ? 0.8 : eveningClock(planet.parameters, facts, shot.sine));
     const t0 = performance.now();
+    // From orbit, the eye is at its next place at once instead of walking there.
+    view.position = 0;
     view.setMoment((shot.year ?? 20) * 365, clock);
     view.position = shot.s ?? 0;
     if (shot.rest) view.position = view.restOn(size.width / size.height);

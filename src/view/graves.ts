@@ -5,8 +5,16 @@
  * It begins with one stone and grows around it, past whatever stands in the way.
  */
 
+import { lerp } from '../core/math.ts';
 import { RandomStream } from '../core/random.ts';
-import { seenFrom, type Lookout } from './lookout.ts';
+import {
+  EYE_HEIGHT,
+  heightWithHeap,
+  seenFrom,
+  type Ground,
+  type Lookout,
+  type Stand,
+} from './lookout.ts';
 import { STONE_VARIANTS } from './objects/stand-ins.ts';
 import type { Placement } from './settlement.ts';
 
@@ -30,6 +38,13 @@ const COLUMNS = 56;
 const ROWS = 48;
 /** Days that a stone takes to appear, as for all scenery that comes later. */
 const APPEARING = 40;
+
+/** With fewer stones than this, nobody would see where they stand. */
+const FIELD = 3;
+/** Where the eye stands from a stone: behind it as seen from the town, and to the right, in meters. */
+const FROM_STONE = { behind: 3.1, right: 0.85 };
+/** No other stone may be this close to the eye, in meters. */
+const CLOSE = 2.3;
 
 /** Finds a place for all stones that a town will ever set, and lays them out. */
 export function layStones(
@@ -131,4 +146,74 @@ export function layStones(
     });
   }
   return placements;
+}
+
+/** Something to look for, with the height of its roof. */
+export interface Sight {
+  x: number;
+  y: number;
+  z: number;
+}
+
+/** Stones and houses that are tried, spread evenly over all of them. */
+const TRIED = 36;
+const spread = <T>(all: readonly T[]): T[] =>
+  all.filter((_, i) => i % Math.ceil(all.length / TRIED) === 0);
+
+/**
+ * Somebody who stands behind a stone, with as many others before them as the field has there, and
+ * looks at the town. The ground may hide the town from the first row, so they look for a place from
+ * which they see it.
+ */
+export function standAmong(
+  stones: readonly { x: number; z: number }[],
+  homes: readonly Sight[],
+  lookout: Lookout,
+  /** Size of the heap against its shape. */
+  scale: number,
+  ground: Ground,
+): Stand | null {
+  if (stones.length < FIELD || homes.length === 0) return null;
+  const { middle } = lookout;
+  const wanted = Math.min(stones.length, 14);
+  let best: Stand | null = null;
+  let most = -Infinity;
+  for (const stone of spread(stones)) {
+    const far = Math.hypot(middle.x - stone.x, middle.z - stone.z);
+    const [ax, az] = [(middle.x - stone.x) / far, (middle.z - stone.z) / far];
+    const x = stone.x - ax * FROM_STONE.behind - az * FROM_STONE.right;
+    const z = stone.z - az * FROM_STONE.behind + ax * FROM_STONE.right;
+    const y = heightWithHeap(lookout, scale, x, z, ground) + EYE_HEIGHT;
+    let before = 0;
+    let close = false;
+    for (const other of stones) {
+      const [dx, dz] = [other.x - x, other.z - z];
+      const away = Math.hypot(dx, dz);
+      if (away < CLOSE) close = true;
+      if (away < 40 && dx * ax + dz * az > away * 0.9) before += 1;
+    }
+    if (close) continue;
+    const seen = spread(homes).filter((home) => isInSight([x, y, z], home, ground));
+    const score = seen.length / Math.min(homes.length, 12) + Math.min(before, wanted) / wanted;
+    if (score <= most) continue;
+    most = score;
+    const at = seen.length > 0 ? { x: 0, z: 0 } : middle;
+    for (const home of seen) {
+      at.x += home.x / seen.length;
+      at.z += home.z / seen.length;
+    }
+    best = { eye: [x, y, z], target: [at.x, middle.y + 2, at.z] };
+  }
+  return best;
+}
+
+/** Whether no ground stands between an eye and a roof. */
+function isInSight(eye: readonly [number, number, number], home: Sight, ground: Ground): boolean {
+  const [x, y, z] = eye;
+  for (let i = 1; i < 14; i += 1) {
+    const share = i / 14;
+    const at = { x: lerp(x, home.x, share), z: lerp(z, home.z, share) };
+    if (ground(at.x, at.z) > lerp(y, home.y, share)) return false;
+  }
+  return true;
 }
