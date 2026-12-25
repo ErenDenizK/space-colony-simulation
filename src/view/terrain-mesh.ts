@@ -11,6 +11,7 @@
  * out of view can be left out, and no seam can open between two of them.
  */
 
+import { layScree } from './scree.ts';
 import { directionFromSite, type SiteFrame, type Terrain } from './terrain.ts';
 
 export interface TerrainMeshData {
@@ -21,7 +22,7 @@ export interface TerrainMeshData {
   ground: Uint8Array<ArrayBuffer>;
   /**
    * What lies on the rock, from 0 to 255: how deep (see `DEEPEST`), how coarse, and the number that
-   * stays the same down a slope. The fourth value is free.
+   * stays the same down a slope. The fourth value marks a fallen block, whose third is its shade.
    */
   cover: Uint8Array<ArrayBuffer>;
   /** Height above the sea in meters, cut off at 100. */
@@ -70,7 +71,9 @@ export function buildTerrainMesh(
     r += Math.max(Math.min(r, R * 1.3) * (ratio - 1), LEAST_STEP);
   }
   const rings = radii.length;
-  const count = rings * segments + 2;
+  const scree = terrain.look.cloudWorld ? null : layScree(terrain, frame);
+  const own = rings * segments + 2;
+  const count = own + (scree ? scree.positions.length / 3 : 0);
   const positions = new Float32Array(count * 3);
   const heights = new Float32Array(count);
   const ground = new Uint8Array(count * 4);
@@ -110,7 +113,7 @@ export function buildTerrainMesh(
       place(1 + i * segments + j, out * Math.cos(turn), up, out * Math.sin(turn), spacing);
     }
   }
-  const last = count - 1;
+  const last = own - 1;
   place(last, 0, -1, 0, 400);
 
   // Openness: how much of the sky the surrounding ground leaves free.
@@ -136,7 +139,9 @@ export function buildTerrainMesh(
     }
   }
 
-  const indices = new Uint32Array((rings - 1) * segments * 6 + segments * 6);
+  const indices = new Uint32Array(
+    (rings - 1) * segments * 6 + segments * 6 + (scree?.indices.length ?? 0),
+  );
   let cursor = 0;
   const triangle = (a: number, b: number, c: number): void => {
     indices[cursor] = a;
@@ -183,6 +188,32 @@ export function buildTerrainMesh(
   }
 
   const normals = smoothNormals(positions, indices);
+  if (scree) {
+    positions.set(scree.positions, own * 3);
+    normals.set(
+      scree.normals.map((value) => Math.round(value * 32767)),
+      own * 3,
+    );
+    for (const [i, shade] of scree.shades.entries()) {
+      ground.set([0, 0, 0, 255], (own + i) * 4);
+      cover.set([255, 0, Math.round(shade * 255), 255], (own + i) * 4);
+      sea[own + i] = 100;
+    }
+    indices.set(
+      scree.indices.map((index) => own + index),
+      cursor,
+    );
+    for (const [i, from] of scree.starts.entries()) {
+      const to = scree.starts[i + 1] ?? scree.indices.length;
+      if (to === from) continue;
+      const start = cursor + from;
+      patches.push({
+        start,
+        count: to - from,
+        ...ballAround(positions, indices, start, cursor + to),
+      });
+    }
+  }
   return { positions, normals, ground, cover, sea, indices, patches };
 }
 

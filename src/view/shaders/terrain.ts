@@ -277,6 +277,8 @@ uniform vec3 uIceColor;
 ${SWELL}
 ${WATER}
 in float vLift;
+#else
+uniform float uPixelsPerRadian;
 #endif
 uniform vec2 uBelts; // number, contrast
 uniform float uLava; // share of the basins where molten rock shows
@@ -356,7 +358,9 @@ void main() {
   // Towers of cloud would look like a crust, so of a deck only the slow swells remain.
   n = normalize(mix(n, up, mix(0.5, 0.86, uCloudWorld) * smoothstep(9000.0, 34000.0, away)));
   // Beside the town, a smooth map of the land hides the edges of the triangles.
-  float near = uLayHalf > 0.0 ? smoothstep(0.95, 0.7, max(abs(vPosition.x), abs(vPosition.z)) / uLayHalf) : 0.0;
+  // A fallen block is a body of its own and keeps its sides.
+  bool block = vCover.w > 0.5;
+  float near = uLayHalf > 0.0 && !block ? smoothstep(0.95, 0.7, max(abs(vPosition.x), abs(vPosition.z)) / uLayHalf) : 0.0;
   if (near > 0.0) {
     const vec2 E = vec2(4.0, 0.0);
     vec2 at = vPosition.xz;
@@ -391,7 +395,7 @@ void main() {
 #endif
   // Halfway down, hills are too gentle to read. Drawn steeper, as on a map, they give the land its shape.
   float region = smoothstep(700.0, 2400.0, away) * (1.0 - smoothstep(9000.0, 24000.0, away));
-  if (uCloudWorld < 0.5) n = normalize(up + (n - up * dot(n, up)) / max(dot(n, up), 0.2) * (1.0 + 1.5 * region));
+  if (uCloudWorld < 0.5 && !block) n = normalize(up + (n - up * dot(n, up)) / max(dot(n, up), 0.2) * (1.0 + 1.5 * region));
   if (uCloudWorld < 0.5) ripple(vPosition, planet, away, worn, n, open);
 
   vec3 color;
@@ -416,19 +420,23 @@ void main() {
     // Seen whole, a planet shows its belts and storms. Towers would look like a crust on it.
     n = normalize(n - slope * mix(0.036, 0.012, smoothstep(8000.0, 30000.0, away)) * lively);
   } else {
-    walls = max(smoothstep(0.9, 0.66, level), vGround.r * smoothstep(0.985, 0.86, level));
+    walls = block ? 0.0 : max(smoothstep(0.9, 0.66, level), vGround.r * smoothstep(0.985, 0.86, level));
     float bare = 1.0 - walls;
 #ifdef SEA
     bare *= smoothstep(0.0, 4.0, sea);
 #endif
-    // Level ground is seen at a low angle, so a pixel is far longer than it is wide.
-    float foot = sqrt(length(dFdx(vPosition)) * length(dFdy(vPosition)));
-    Land land;
-    cover = coverAt(vPosition, planet, up, vCover, walls, altitude, foot, n, open, land);
+    // Level ground is seen at a low angle, so a pixel is far longer than it is wide. The width of a
+    // pixel taken from the triangles themselves would show every one of them.
+    float foot = away / uPixelsPerRadian / sqrt(max(dot(eye, n), 0.03));
+    Land land = Land(0.0, 0.1, 1.0, vCover.z, 0.5, 0.5);
+    if (block) cover.deep = 9.0;
+    else cover = coverAt(vPosition, planet, up, eye, vCover, walls, altitude, foot, n, open, land);
     color = coveredGround(vPosition, planet, altitude, dot(n, up), 0.0, bare, vGround.b, vGround.g, worn, n, open);
     cover.packed = worn;
     settle(vPosition, cover);
-    color = coverColor(cover, land, planet, altitude, color);
+    // Dust lies on top of a block too.
+    if (block) land.stone = 1.0 - 0.6 * smoothstep(0.7, 0.95, level);
+    color = coverColor(cover, land, planet, altitude, foot, color);
   }
 
 #ifdef SEA
