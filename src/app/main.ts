@@ -27,6 +27,7 @@ import { Telling, chooseBeats, tellBoth } from './beats.ts';
 import { colonyControls, planetControls } from './controls.ts';
 import { make, spoken } from './dom.ts';
 import { Jobs } from './jobs.ts';
+import { lifeOf, whatRemains, type Life } from './lives.ts';
 import { farewell, portrait, type Portrait } from './people.ts';
 import { Story, inNumbers } from './story.ts';
 import { colonyToday } from './today.ts';
@@ -89,6 +90,15 @@ interface Other {
   telling: Telling;
 }
 let other: Other | null = null;
+
+/** A single life that is told instead of the whole story, with the eye at its window. */
+interface Followed {
+  life: Life;
+  telling: Telling;
+}
+let followed: Followed | null = null;
+/** Days that the window of someone who has died is still watched. */
+const AFTER_LIFE_DAYS = 60;
 /** Whether the page of the story shows the questions that can be asked. */
 let asking = false;
 /** Place of the border between two futures, as a share of the free width of the picture. */
@@ -99,6 +109,8 @@ let borderStart: number | null = null;
 let earlier: Lived | null = null;
 /** A question from the address, until it has been asked. */
 let sharedQuestion = options.get('if');
+/** Someone whose life the address asks for, until it is told. */
+let sharedLife = options.has('life') ? Number(options.get('life')) : null;
 
 let day = 0;
 let clock = 0.8;
@@ -130,6 +142,7 @@ const nextWindow = make('button', {
   attributes: { type: 'button' },
   on: {
     click: () => {
+      if (followed) letGo();
       view.retarget(true);
       playing = false;
       heading = 1;
@@ -137,6 +150,21 @@ const nextWindow = make('button', {
       showActions();
     },
   },
+});
+const followButton = make('button', {
+  class: 'quiet',
+  attributes: { type: 'button' },
+  on: {
+    click: () => {
+      const person = whoIsThere();
+      if (run && person !== null) follow(lifeOf(run.state, run.state.people[person]!));
+    },
+  },
+});
+const letGoButton = make('button', {
+  class: 'quiet',
+  attributes: { type: 'button' },
+  on: { click: () => letGo() },
 });
 const heads = [
   make('div', { class: 'head' }, planetName, planetSummary),
@@ -211,6 +239,7 @@ const story = new Story(
     moveTo(target);
   },
   (question) => void ask(question),
+  (life) => follow(life),
 );
 const questions = make('div');
 const emptyStory = make('p', {
@@ -311,6 +340,8 @@ const footer = make(
     { class: 'others' },
     spaceButton,
     nextWindow,
+    followButton,
+    letGoButton,
     onwardButton,
     ifButton,
     againButton,
@@ -511,6 +542,11 @@ function showActions(): void {
   againButton.disabled = running;
   spaceButton.hidden = down || heading === 0 || view.position < 0.02;
   nextWindow.hidden = !down || view.litHomes < 2;
+  const there = down && !followed && !other ? whoIsThere() : null;
+  followButton.hidden = there === null;
+  if (run && there !== null) followButton.textContent = `Follow ${firstName(there)}`;
+  letGoButton.hidden = followed === null;
+  if (followed) letGoButton.textContent = `Leave ${firstName(followed.life.person)}`;
   smallButton.textContent = mainButton.textContent;
   small.classList.toggle('open', run !== null && sheet.classList.contains('folded'));
   small.inert = !small.classList.contains('open');
@@ -518,13 +554,13 @@ function showActions(): void {
   history.classList.toggle('open', run !== null || earlier !== null);
   undoButton.hidden = run !== null || earlier === null;
   // Beside another future, there is one thing to do next, and that is to ask again.
-  againButton.hidden = run === null || other !== null;
-  ifButton.hidden = run === null || asking;
+  againButton.hidden = run === null || other !== null || followed !== null || down;
+  ifButton.hidden = run === null || asking || followed !== null;
   ifButton.disabled = running;
   ifButton.textContent = other ? 'What if something else' : 'What if…';
   playButton.hidden = run === null;
   // The end is where someone looks for the next planet.
-  onwardButton.hidden = down || !over || other !== null;
+  onwardButton.hidden = down || !over || other !== null || followed !== null;
   playButton.textContent = playing ? 'Pause' : 'Play';
   emptyStory.hidden = run !== null;
   story.node.hidden = run === null || asking;
@@ -543,17 +579,80 @@ function stopRunning(): void {
 
 /** Last day that can be looked at in any of the futures that are shown. */
 function lastDay(): number {
+  if (run && followed) return Math.min(lastDayOf(run.state), followed.life.until + AFTER_LIFE_DAYS);
   return Math.max(run ? lastDayOf(run.state) : 0, other ? lastDayOf(other.state) : 0);
 }
 
 /** Day from which on nothing new is told: everyone is gone, or the last year has passed. */
 function overDay(): number {
+  if (followed) return lastDay() - 1;
   const ends = [run, other].map((future) => (future ? (endOf(future.state) ?? Infinity) : 0));
   return Math.min(Math.max(...ends), lastDay() - 1);
 }
 
-/** Lets go of the other future. The one that was lived stays. */
+/** Who lives behind the window that the way down ends at, or lived there last. */
+function whoIsThere(): number | null {
+  const [there] = view.residents;
+  return there?.resident ?? there?.last ?? null;
+}
+
+function firstName(person: number): string {
+  return run?.state.people[person]?.name.split(' ')[0] ?? '';
+}
+
+/** Tells the life of one person, and keeps the eye at their window through all their homes. */
+function follow(life: Life): void {
+  if (!run) return;
+  dropOther();
+  const { state } = run;
+  followed = { life, telling: new Telling([state], life.moments) };
+  timeline.show({ state, years: YEARS, marks: life.moments });
+  story.showInstead(
+    state,
+    lastDay(),
+    life.moments,
+    make(
+      'div',
+      {},
+      make('h2', { text: life.name }),
+      make('p', { text: whatRemains(state, state.people[life.person]!) }),
+      make(
+        'p',
+        {},
+        make('button', {
+          class: 'quiet',
+          text: 'Back to the whole story',
+          attributes: { type: 'button' },
+          on: { click: () => letGo() },
+        }),
+      ),
+    ),
+  );
+  rememberInAddress();
+  openPage('story');
+  pages.story.scrollTop = 0;
+  moveTo(life.from);
+  view.follow(life.person);
+  view.furnished = true;
+  heading = 1;
+  playing = !options.has('still');
+  toldSeconds = followed.telling.secondsAt(life.from);
+  showResident();
+  showActions();
+}
+
+/** Goes back from one life to the story of the whole town. */
+function letGo(): void {
+  if (!run) return;
+  dropOther();
+  show(run);
+  moveTo(day);
+}
+
+/** Lets go of the other future, or of the one life. The run that was lived stays. */
 function dropOther(): void {
+  if (followed) view.follow(null);
+  followed = null;
   other = null;
   asking = false;
   jobs.stopLucks();
@@ -628,7 +727,7 @@ async function ask(question: Question, start = question.day): Promise<void> {
     show(lived);
     moveTo(seen);
   });
-  story.showBoth(lived.state, overDay(), telling.beats, answer.node);
+  story.showInstead(lived.state, overDay(), telling.beats, answer.node);
   jobs.tryLucks(experiment, question, LUCKS, (trial) => {
     if (other?.question === question) answer.add(trial);
   });
@@ -761,6 +860,8 @@ function rememberInAddress(): void {
   const changes = writeChanges(untouched(), { parameters: planet.parameters, colony });
   if (other) address.searchParams.set('if', writeQuestion(other.question));
   else address.searchParams.delete('if');
+  if (followed) address.searchParams.set('life', String(followed.life.person));
+  else address.searchParams.delete('life');
   if (changes) address.searchParams.set('change', changes);
   else address.searchParams.delete('change');
   window.history.replaceState(null, '', address);
@@ -824,6 +925,9 @@ async function settle(): Promise<void> {
   const question = sharedQuestion && readQuestion(result.state, sharedQuestion);
   sharedQuestion = null;
   if (question) await ask(question, day);
+  const person = result.state.people[sharedLife ?? -1];
+  sharedLife = null;
+  if (person && !question) follow(lifeOf(result.state, person));
 }
 
 /** Puts a colony on the planet, on the line of years, and into the story. */
@@ -878,10 +982,10 @@ function act(): void {
 function togglePlay(): void {
   if (!run) return;
   asking = false;
-  // With two futures, the story starts where they part.
-  if (!playing && day >= lastDay() - 1) moveTo(other?.question.day ?? 0);
+  // With two futures, the story starts where they part, and a life starts with its first day.
+  if (!playing && day >= lastDay() - 1) moveTo(followed?.life.from ?? other?.question.day ?? 0);
   playing = !playing;
-  toldSeconds = (other ?? run).telling.secondsAt(day);
+  toldSeconds = (followed ?? other ?? run).telling.secondsAt(day);
   showActions();
 }
 
@@ -910,7 +1014,7 @@ function atWindow(state: ColonyState, index: number): Portrait {
 
 function showResident(): void {
   if (run) {
-    const who = atWindow(run.state, 0);
+    const who = followed ? portrait(run.state, followed.life.person, day) : atWindow(run.state, 0);
     const twin = other && atWindow(other.state, 1);
     const same = !twin || twin.lines.join() === who.lines.join();
     residentName.textContent = same || twin.name === who.name ? who.name : 'One window, two lives';
@@ -1061,7 +1165,7 @@ function frame(now: number): void {
   if (playing && run) {
     const end = lastDay();
     toldSeconds += seconds;
-    day = (other ?? run).telling.dayAt(toldSeconds);
+    day = (followed ?? other ?? run).telling.dayAt(toldSeconds);
     if (now - lastMoment > 90 || day >= end) {
       lastMoment = now;
       moveTo(day);

@@ -15,7 +15,7 @@ describe('people outside', () => {
 
   it('are fewer than the people who are not at home', () => {
     const away = stays.filter(
-      (stay) => day >= stay.from && day < stay.to && !awakeAtHome(stay.person, 0.5),
+      (stay) => day >= stay.from && day < stay.to && !awakeAtHome(stay, 0.5),
     ).length;
     const walkers = walks.filter((walk) => walk.kind === 'walker').length;
     expect(walkers).toBeGreaterThan(3);

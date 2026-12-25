@@ -432,14 +432,37 @@ input[type='range']::-moz-range-thumb {
   margin-block: 4px 14px;
 }
 
-/* Two futures share one list of moments, and nothing lies below it. */
-.both .depth,
+/* Two futures share one list of moments, and so does a single life. Nothing lies below it. */
+.apart .depth,
 .beats .line:not(:first-child) .if {
   display: none;
 }
 
 .if {
   margin-top: 6px;
+}
+
+.lives {
+  list-style: none;
+  padding: 0;
+  margin-top: 8px;
+  border-top: 1px solid var(--line);
+}
+
+.lives button {
+  display: block;
+  width: 100%;
+  padding-block: 9px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+}
+
+.lives span {
+  display: block;
+}
+
+.lives button:hover .who {
+  color: var(--warm);
 }
 
 .questions .lines {
