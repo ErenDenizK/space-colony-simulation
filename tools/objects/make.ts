@@ -17,6 +17,7 @@ import {
   readdirSync,
   renameSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from 'node:fs';
 import { availableParallelism } from 'node:os';
@@ -29,6 +30,8 @@ import type { Made, Order } from './made.ts';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const CACHE = path.join(ROOT, 'node_modules/.cache/colony-objects');
+/** Milliseconds that results stay which nobody asked for: three days. */
+const KEPT_FOR = 3 * 86_400_000;
 const WORKER = path.join(ROOT, 'tools/objects/thread/worker.ts');
 const RECIPES = path.join(ROOT, 'tools/objects/thread/recipes');
 
@@ -165,9 +168,12 @@ async function findOrMake(): Promise<Objects> {
       });
     }
     const names = new Set(orders.map(({ name }) => name));
-    for (const name of readdirSync(CACHE))
-      if (name !== 'lock' && !names.has(name))
-        rmSync(path.join(CACHE, name), { recursive: true, force: true });
+    // Another branch may still need what this one does not, so only old results are thrown away.
+    for (const name of readdirSync(CACHE)) {
+      const place = path.join(CACHE, name);
+      if (name !== 'lock' && !names.has(name) && Date.now() - statSync(place).mtimeMs > KEPT_FOR)
+        rmSync(place, { recursive: true, force: true });
+    }
     const files = new Map<string, string>();
     const manifest = Object.fromEntries(
       orders.map(({ id, name }) => {
