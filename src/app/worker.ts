@@ -20,14 +20,17 @@ export type Request =
   | { kind: 'fork'; experiment: Experiment; question: Question }
   /** The same question under other lucks. Each is answered with a trial as soon as it is known. */
   | { kind: 'lucks'; experiment: Experiment; question: Question; lucks: readonly number[] }
-  /** The shared colony on a day. `source` is the text of its checkpoint, or its plan. */
-  | { kind: 'shared'; source: string | SharedPlan; day: number };
+  /** The shared colony on a day. */
+  | { kind: 'shared'; source: SharedSource; day: number };
+
+/** Where the shared colony comes from: its last checkpoint, or its plan before there is one. */
+export type SharedSource = { file: string } | { plan: SharedPlan };
 
 export type Response =
   | { kind: 'world'; world: WorldData }
   | { kind: 'storms'; storms: StormAir }
   | { kind: 'run'; state: ColonyState; report: Report }
-  | { kind: 'shared'; experiment: Experiment; state: ColonyState }
+  | { kind: 'shared'; state: ColonyState; report: Report }
   | { kind: 'trial'; trial: Trial }
   | { kind: 'error'; message: string };
 
@@ -46,13 +49,36 @@ function tryLucks({ experiment, question, lucks }: Request & { kind: 'lucks' }):
   }
 }
 
+/** The text of a packed file. Some hosts unpack it on the way, so the first bytes decide. */
+async function unpacked(file: string): Promise<string> {
+  const answer = await fetch(file);
+  if (!answer.ok) throw new Error(`${file} could not be fetched: ${answer.status}.`);
+  const bytes = await answer.arrayBuffer();
+  const [first, second] = new Uint8Array(bytes);
+  if (first !== 0x1f || second !== 0x8b) return new TextDecoder().decode(bytes);
+  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+  return new globalThis.Response(stream).text();
+}
+
 /** The shared colony stays alive between two questions, so that a step costs milliseconds. */
 let shared: { key: string; life: SharedLife } | null = null;
 
-function lifeOfShared(source: string | SharedPlan): SharedLife {
-  const key = typeof source === 'string' ? source : JSON.stringify(source);
-  if (shared?.key !== key) shared = { key, life: new SharedLife(source) };
-  return shared.life;
+async function liveShared({ source, day }: Request & { kind: 'shared' }): Promise<void> {
+  const key = JSON.stringify(source);
+  if (shared?.key !== key)
+    shared = {
+      key,
+      life: new SharedLife('file' in source ? await unpacked(source.file) : source.plan),
+    };
+  const context = shared.life.on(day);
+  scope.postMessage({ kind: 'shared', state: context.state, report: writeReport(context) });
+}
+
+function tellError(error: unknown): void {
+  scope.postMessage({
+    kind: 'error',
+    message: error instanceof Error ? error.message : String(error),
+  });
 }
 
 scope.onmessage = ({ data }) => {
@@ -72,10 +98,8 @@ scope.onmessage = ({ data }) => {
     } else if (data.kind === 'storms')
       scope.postMessage({ kind: 'storms', storms: buildStormAir(data.look) });
     else if (data.kind === 'lucks') tryLucks(data);
-    else if (data.kind === 'shared') {
-      const { experiment, state } = lifeOfShared(data.source).on(data.day);
-      scope.postMessage({ kind: 'shared', experiment, state });
-    } else {
+    else if (data.kind === 'shared') void liveShared(data).catch(tellError);
+    else {
       const { experiment } = data;
       const context =
         data.kind === 'run'
@@ -91,9 +115,6 @@ scope.onmessage = ({ data }) => {
       });
     }
   } catch (error) {
-    scope.postMessage({
-      kind: 'error',
-      message: error instanceof Error ? error.message : String(error),
-    });
+    tellError(error);
   }
 };

@@ -1,0 +1,201 @@
+import { describe, expect, it } from 'vitest';
+import { RULES_VERSION } from '../../src/core/colony/engine.ts';
+import { writeReport } from '../../src/core/colony/report.ts';
+import {
+  lastStepDay,
+  millisOfDay,
+  rehearsalOf,
+  SharedLife,
+  type SharedIndex,
+  type SharedPlan,
+} from '../../src/core/shared.ts';
+import { lastVisit, openShared, SharedColony, sourceOf, type Means } from '../../src/app/shared.ts';
+
+const place = { world: 'maren', crew: 80, cargoTonnes: 900 };
+const rehearsal = rehearsalOf(place);
+const { begins } = rehearsal;
+const real: SharedPlan = { begins: '2026-06-08', ...place };
+const index: SharedIndex = {
+  format: 1,
+  plan: real,
+  rules: RULES_VERSION,
+  commit: 'abc',
+  day: 600,
+  file: '600-abc.json.gz',
+};
+
+/** A page around the colony, with a clock that a test can set and every question written down. */
+function pageAt(day: number, plan = rehearsal, published: () => SharedIndex | null = () => null) {
+  const life = new SharedLife(plan);
+  const kept = new Map<string, string>();
+  const page = { day, asked: [] as number[], kept };
+  const means: Means = {
+    live: (_source, wanted) => {
+      page.asked.push(wanted);
+      const context = life.on(wanted);
+      return Promise.resolve({
+        state: structuredClone(context.state),
+        report: writeReport(context),
+      });
+    },
+    readIndex: () => Promise.resolve(published()),
+    now: () => millisOfDay(plan.begins, page.day),
+    storage: {
+      getItem: (key) => kept.get(key) ?? null,
+      setItem: (key, value) => void kept.set(key, value),
+    },
+    commit: 'abc',
+  };
+  return { page, means };
+}
+
+const textOf = ({ greeting }: SharedColony): string =>
+  [greeting.opening, ...greeting.lines].join(' ');
+
+describe('the source of the shared colony', () => {
+  it('is only ever the checkpoint of the code that this page is built from', () => {
+    expect(sourceOf(real, index, 'abc')).toEqual({ file: 'shared/600-abc.json.gz' });
+    expect(sourceOf(real, { ...index, file: null }, 'abc')).toEqual({ plan: real });
+    expect(sourceOf(real, index, 'def')).toBe('changed');
+    expect(sourceOf(real, { ...index, rules: RULES_VERSION + 1 }, 'abc')).toBe('changed');
+  });
+
+  it('is never made up when the stored one cannot be found', () => {
+    expect(sourceOf(real, null, 'abc')).toBe('missing');
+    expect(sourceOf({ ...real, begins: '2027-03-20' }, index, 'abc')).toBe('missing');
+    expect(sourceOf(rehearsal, null, 'abc')).toEqual({ plan: rehearsal });
+  });
+
+  it('is nowhere on the page until a date is set', () => {
+    const never = (): never => {
+      throw new Error('Nobody may ask.');
+    };
+    expect(openShared(new URLSearchParams(''), never)).toBeNull();
+    expect(openShared(new URLSearchParams('shared'), never)).toBeNull();
+    expect(openShared(new URLSearchParams('shared=rehearsal'), never)).not.toBeNull();
+  });
+});
+
+describe('the memory of a visit', () => {
+  const earlier = { begins, day: 100, person: 4 };
+
+  it('tells the same news again until something new has happened', () => {
+    const kept = JSON.stringify({ begins, day: 312, person: 7, earlier });
+    expect(lastVisit(kept, begins, 319)).toEqual(earlier);
+    expect(lastVisit(kept, begins, 320)).toEqual({ begins, day: 312, person: 7 });
+    const first = JSON.stringify({ begins, day: 312, person: 7, earlier: null });
+    expect(lastVisit(first, begins, 319)).toEqual({ begins, day: 312, person: 7 });
+  });
+
+  it('forgives whatever stands in its place', () => {
+    for (const kept of [null, '', '{', '3', '[]', '{"day":"x"}', '{"begins":1,"day":2}'])
+      expect(lastVisit(kept, begins, 400)).toBeNull();
+    const visit = { begins, day: 312, person: 7 };
+    expect(lastVisit(JSON.stringify(visit), '2027-03-20', 400)).toBeNull();
+    expect(lastVisit(JSON.stringify(visit), begins, 300)).toBeNull();
+  });
+});
+
+describe('one visit', () => {
+  it('never asks for a day that has not come', async () => {
+    const { page, means } = pageAt(303.4);
+    const colony = new SharedColony(rehearsal, means);
+    const first = (await colony.catchUp())!;
+    expect(first.state.clock.day).toBe(300);
+    expect(colony.lastDay).toBe(300);
+    expect(colony.isBehind).toBe(false);
+    page.day = 309.9;
+    expect(colony.isBehind).toBe(false);
+    page.day = 310.1;
+    expect(colony.isBehind).toBe(true);
+    expect((await colony.catchUp())!.state.clock.day).toBe(310);
+    // A clock that is set back takes nothing back that has been seen.
+    page.day = 200;
+    expect(colony.day).toBeCloseTo(310.1);
+    expect(colony.isBehind).toBe(false);
+    expect(page.asked.every((day, i) => day <= [303.5, 310.2][i]!)).toBe(true);
+  });
+
+  it('tells a returning visitor of the person behind the last window', async () => {
+    const { page, means } = pageAt(303.4);
+    const first = new SharedColony(rehearsal, means);
+    const { state } = (await first.catchUp())!;
+    expect(textOf(first)).toContain('People landed here on');
+    const person = state.people.find(({ end, homes }) => !end && homes.length > 0)!;
+    first.remember(person.id);
+
+    page.day = 304;
+    const again = new SharedColony(rehearsal, means);
+    await again.catchUp();
+    expect(textOf(again)).toBe('You were here today. Nothing has changed but the light.');
+    again.remember(null);
+
+    page.day = 304 + 210;
+    const later = new SharedColony(rehearsal, means);
+    await later.catchUp();
+    expect(later.greeting.opening).toBe(
+      'You were here seven days ago. Seven months have passed there.',
+    );
+    expect(later.greeting.lines[0]).toContain(person.name);
+    const told = textOf(later);
+    later.remember(null);
+    // Whoever loads the page again reads the same news.
+    const reloaded = new SharedColony(rehearsal, means);
+    await reloaded.catchUp();
+    expect(textOf(reloaded)).toBe(told);
+  });
+
+  it('waits for the landing without living anything', async () => {
+    const { page, means } = pageAt(-2);
+    const colony = new SharedColony(rehearsal, means);
+    expect(colony.isBehind).toBe(false);
+    expect(textOf(colony)).toContain('A ship is on its way');
+    colony.remember(null);
+    expect(page.kept.size).toBe(0);
+    page.day = 0.01;
+    expect(colony.isBehind).toBe(true);
+    expect((await colony.catchUp())!.state.clock.day).toBe(0);
+  });
+
+  it('stops where newer code has taken over, and keeps what it showed', async () => {
+    let published = { ...index, file: null };
+    const { page, means } = pageAt(303, real, () => published);
+    const colony = new SharedColony(real, means);
+    await colony.catchUp();
+    published = { ...published, commit: 'def' };
+    page.day = 313;
+    expect(await colony.catchUp()).toBeNull();
+    expect(page.asked).toHaveLength(1);
+    expect(colony.isBehind).toBe(false);
+    expect(textOf(colony)).toContain('Load it again');
+  });
+
+  it('works without a memory', async () => {
+    const { means } = pageAt(303);
+    const refuse = (): never => {
+      throw new Error('Refused.');
+    };
+    for (const storage of [null, { getItem: refuse, setItem: refuse }]) {
+      const colony = new SharedColony(rehearsal, { ...means, storage });
+      await colony.catchUp();
+      colony.remember(3);
+      expect(textOf(colony)).toContain('People landed here on');
+    }
+  });
+
+  it('lets the sun move with the real clock', () => {
+    const { page, means } = pageAt(300);
+    const colony = new SharedColony(rehearsal, means);
+    const hours = Array.from({ length: 200 }, (_, i) => {
+      // Four seconds of real time each.
+      page.day = 300 + (i * 4000) / 2_880_000;
+      return colony.clock;
+    });
+    for (const [i, hour] of hours.entries()) {
+      expect(hour).toBeGreaterThanOrEqual(0);
+      expect(hour).toBeLessThan(1);
+      if (i > 0) expect((hour - hours[i - 1]! + 1) % 1).toBeLessThan(0.001);
+    }
+    expect(lastStepDay(colony.day)).toBe(300);
+  });
+});
