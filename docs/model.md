@@ -170,7 +170,11 @@ A calibration factor multiplies a general relation so that a real planet comes o
 | A stone without air | A low, hollow skirt, the same on all sides, up to 0.3 of its height. Its edges are ground down | Small impacts wear stones down evenly on the Moon, and what they lose lies around them, after [Ruesch and Wöhler 2021][fillets] (abstract). The height is invented |
 | Ways | People choose a line that costs less where others have walked, down to 0.6 of the open ground | Theoretical form by [Helbing and others 1997][trails]. The numbers are invented |
 | Depth of a way | Three times the depth of one step, at most 30 cm. Moving sand fills 60% of it | Invented |
-| Stones around the eye | One in up to half of the cells of 3.3 m, and smaller ones in cells of 1.2 m. Fewer in moving sand, in snow, and without air. Twice as wide means a quarter as many | Invented |
+| Stones around the eye | Around a block, in patches where the wind has dug, and small ones around large ones. Between them lies none. A stone sits 0.12 to 0.3 of its size deep | Form from memory of deserts and beaches, numbers invented |
+| Pebbles | None is wider than a hand. They lie around blocks, in scoured ground, and in beds that water has left on slopes, sunk by a third to two thirds | Same |
+| Ripples | In pockets of loose sand, 10 to 15 times as long as high. Between the pockets the ground is flat | On Earth it is [15 to 20 times][ripple-index] (search excerpt, not opened). Ours are a little higher, or nobody would see them. The pockets are invented |
+| Thin snow | It fills hollows up to one level. The troughs of the ripples fill first | Theoretical form, depth of the hollows invented |
+| Foot of the soil heap | 0.15 of its height where the steep part ends, and it runs out over about half of that height | Form of old slopes from memory, numbers invented |
 | Steepest ground with loose rock | 37°, a height of 0.75 of the distance | Estimated from the slope at which loose rock comes to rest, from memory |
 | Water on the ground | It stands where the ground rises less than 3.5%, and up to 10% in ruts and prints. Steeper ground shows wet streaks | Invented |
 | Where puddles lie | In few hollows of 40 to 70 m, most of them in the low parts of the land, and along ways. After rain they cover 2 to 4% of the ground | Invented |
@@ -590,6 +594,7 @@ The table shows, for each planet, how many colonies survive, their size, their c
 [drift-size]: https://doi.org/10.1016/j.coastaleng.2021.103866
 [drift-cube]: https://www.jstage.jst.go.jp/article/jsse1986/15/4/15_4_283/_article/-char/en
 [trails]: https://doi.org/10.1038/40353
+[ripple-index]: https://personal.math.ubc.ca/~njb/Research/ripples.pdf
 [repose]: https://en.wikipedia.org/wiki/Angle_of_repose
 [fillets]: https://arxiv.org/abs/2109.00052
 [layers]: https://pmc.ncbi.nlm.nih.gov/articles/PMC11918532/
