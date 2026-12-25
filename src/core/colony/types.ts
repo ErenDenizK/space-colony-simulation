@@ -158,7 +158,13 @@ export interface Person {
   end: { day: number; kind: 'died' | 'left'; cause: DeathCause | null; event: number } | null;
 }
 
-export type EventCause = { event: number } | { fact: string };
+export type EventCause =
+  | { event: number }
+  | {
+      fact: string;
+      /** Set when it was so from the first day, and so cannot explain why something happens now. */
+      always?: true;
+    };
 
 export type EventKind =
   | 'landing'

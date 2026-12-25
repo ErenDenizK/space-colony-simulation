@@ -34,6 +34,8 @@ export interface CauseStep {
   text: string;
   /** Null for a plain fact, which ends the chain. */
   event: number | null;
+  /** Set for a fact that held from the first day. */
+  always?: true;
 }
 
 export interface Crisis {
@@ -138,7 +140,12 @@ export function traceCauses(state: ColonyState, start: number): CauseStep[] {
         : (events.find((candidate) => !isSmallLoss(state, candidate)) ??
           (fact ? undefined : events[0]));
     if (!next && fact && 'fact' in fact) {
-      steps.push({ day: worst.day, text: fact.fact, event: null });
+      steps.push({
+        day: worst.day,
+        text: fact.fact,
+        event: null,
+        ...(fact.always ? { always: true } : {}),
+      });
     }
     current = next;
   }
@@ -570,8 +577,66 @@ function describeRoot(state: ColonyState, chain: readonly CauseStep[]): string {
   const year = Math.floor(event.day / DAYS_PER_YEAR);
   // An empty store follows from its reason, and says little without it.
   const shortage = fact !== event && state.log[event.event!]?.kind === 'shortage';
+  if (fact.always) {
+    return `The trail leads back to year ${year}. ${event.text} ${fact.text} ${describeChange(state, event.day)}`.trim();
+  }
   const told = shortage ? [fact, event] : fact === event ? [event] : [event, fact];
   return `The trail leads back to year ${year}. ${told.map((step) => step.text).join(' ')}`;
+}
+
+/** Buildings and machines that a blow damaged. A quake names them only in its text. */
+function countHits(event: ColonyEvent): number {
+  return Math.max(event.structures.length, Number(/(\d+) buildings/.exec(event.text)?.[1] ?? 0));
+}
+
+/** A blow from outside, in a few words that fit into a list. */
+function nameBlow(event: ColonyEvent): string | null {
+  const hit = countHits(event);
+  switch (event.kind) {
+    case 'storm':
+      return event.text.includes('dust') ? 'a great dust storm' : 'a great storm';
+    case 'quake':
+      return hit > 1 ? `a quake that cracked ${hit} buildings` : 'a violent quake';
+    case 'flare':
+      return hit > 1 ? `a flare that burned out ${hit} machines` : 'a great flare';
+    case 'impact':
+      return 'a hit by a small meteoroid';
+    case 'outbreak':
+    case 'blight': {
+      const name = /^(?:An?|The) (.+?) (?:spreads|takes|is back)/.exec(event.text)?.[1];
+      return name ? `${/^[aeiou]/.test(name) ? 'an' : 'a'} ${name}` : null;
+    }
+    default:
+      return null;
+  }
+}
+
+/**
+ * Says what was new in the years before a collapse. What has always been so makes life hard,
+ * but it cannot be the whole reason why it became impossible.
+ */
+function describeChange(state: ColonyState, since: number): string {
+  const lived = Math.floor(since / DAYS_PER_YEAR);
+  const end = state.outcome?.day ?? state.clock.day;
+  const patient = lived >= 10 ? `The colony had lived with that for ${lived} years.` : '';
+  const fall = greatestLosses(state, end).find(({ first }) => first.day >= since);
+  const until = fall?.first.day ?? end;
+  const from = Math.max(0, until - 4 * DAYS_PER_YEAR);
+  const blows = state.log
+    .filter((event) => event.weight >= 2 && event.day >= from && event.day <= until)
+    .map((event) => ({ event, name: nameBlow(event) }))
+    .filter(({ name }) => name !== null)
+    .sort((a, b) => countHits(b.event) - countHits(a.event))
+    .filter(({ name }, i, all) => all.findIndex((other) => other.name === name) === i)
+    .slice(0, 3)
+    .sort((a, b) => a.event.day - b.event.day);
+  if (blows.length === 0) return patient;
+  const years = [blows[0]!, blows.at(-1)!].map(({ event }) =>
+    Math.floor(event.day / DAYS_PER_YEAR),
+  );
+  const span =
+    years[0] === years[1] ? `in year ${years[0]}` : `from year ${years[0]} to ${years[1]}`;
+  return `${patient} Then, ${span}, came ${listOf(blows.map(({ name }) => name!))}.`.trim();
 }
 
 /**

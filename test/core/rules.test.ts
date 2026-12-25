@@ -288,13 +288,29 @@ describe('the report of an ending', () => {
 
 describe('the trail of an ending', () => {
   it('does not blame one death among many for an empty store', () => {
-    // A crop disease comes back here eighteen times. In a case like it, the trail once ended at one old patient.
+    // A crop disease comes back here eighteen times. In a case like it, the trail once ended at
+    // one old patient.
     const { chain } = writeReport(runColony(createExperiment(generatePlanet(1312), 3)));
     const texts = chain.map((step) => step.text);
     expect(texts.some((text) => text.includes('strange wilt'))).toBe(true);
     expect(texts).not.toContain('Some illnesses cannot be healed here.');
     // The many returns of the wilt are told once at each end.
     expect(texts.filter((text) => text.includes('strange wilt')).length).toBeLessThanOrEqual(2);
+  });
+});
+
+describe('the reason for an ending', () => {
+  it('says what was new when the root has always been so', () => {
+    // Heavy gravity did not stop this town from growing for 37 years.
+    const { why } = writeReport(runColony(createExperiment(generatePlanet(9204), 1)));
+    expect(why).toContain('Everything weighs 1.5 times as much as on Earth.');
+    expect(why).toMatch(/The colony had lived with that for \d+ years\. Then, from year \d+/);
+    expect(why).toMatch(/a quake that cracked \d+ buildings/);
+  });
+
+  it('is the day when the reactors went out, not an old shortage of power', () => {
+    const { why } = writeReport(runColony(createExperiment(generatePlanet(8054), 1)));
+    expect(why).toContain('The fuel of a reactor lasts about fourteen years');
   });
 });
 

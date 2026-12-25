@@ -157,7 +157,9 @@ const COUNTED: Partial<Record<ColonyEvent['kind'], readonly [string, string]>> =
 
 /** Whether an event is only one more of its kind, in a colony that has seen many of them. */
 function isRoutine(state: ColonyState, event: ColonyEvent, seen: number, people: number): boolean {
-  if (event.weight > 1 || seen < NEWS) return false;
+  // Empty shelves in the workshop kill nobody by themselves, however empty they are.
+  const shelf = event.shortage === 'parts' || event.shortage === 'electronics';
+  if ((event.weight > 1 && !shelf) || seen < NEWS) return false;
   if (event.kind === 'death') return event.people.length <= Math.max(1, people * 0.01);
   if (event.kind === 'decision') return / another | more /.test(event.text);
   if (event.kind === 'failure' || event.kind === 'worn-out') {

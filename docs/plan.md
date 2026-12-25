@@ -9,13 +9,13 @@ One page: what stands, what comes next, and what could go wrong. The batch that 
 - **Picture** (`src/view`): light, air, ground, landforms, and the plan of the settlement follow from the parameters, with no code per planet.
 - **Descent**: one number moves the eye from space to a lit window. One terrain mesh and fixed shadow maps leave nothing to switch on the way. Recordings of all four presets, 200 frames each, show no jump and no blank frame.
 - **Town and rooms** (`src/view/household.ts`, `traffic.ts`): the last window shows the home of a certain person, with their work, their family, and the state of the stores. People and rovers use the paths outside.
-- **Page** (`src/app`): choose, imagine, or edit a planet, settle it, watch a hundred years pass, read why, go down, and share all of it as a link.
-- **Many runs** (`tools/sweep.ts`): several hundred planets so far. About two of three colonies live through a hundred years. The first causes of the others spread over more than twenty kinds. No preset has a certain outcome: of 40 colonies each, 29 live on Mars, 29 on Venus, 35 on TRAPPIST-1e, and 32 on the starless planet.
+- **Page** (`src/app`): choose, imagine, or edit a planet, with the origin of every value and a word where a value changes nothing. Settle it, watch a hundred years pass, read why, go down, and share all of it as a link.
+- **Many runs** (`tools/sweep.ts`): several hundred planets so far. About two of three colonies live through a hundred years. The first causes of the others spread over more than twenty kinds. No preset has a certain outcome: of 40 colonies each, 28 live on Mars, 29 on Venus, 36 on TRAPPIST-1e, and 30 on the starless planet.
 
 ## What comes next
 
 1. Another round over whatever fresh reviewers name as the weakest part.
-2. More planets, with an eye on outcomes that are always the same. Colonies that once pass 200 people almost never end.
+2. More planets, with an eye on outcomes that are always the same. Of 77 colonies on the presets that once passed 200 people, 2 ended. Plagues now take a share of large towns, but seldom the town.
 3. Final objects from [batch 1b](batches/01b-objects.md), through the interface in [objects](objects.md). They need time in the interface to move, and finer surface textures.
 4. The laboratory: fork a moment, repeat over many seeds, and compare. The core is ready for interventions, but the page offers none.
 5. The shared colony that lives by the real calendar.

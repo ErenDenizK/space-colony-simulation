@@ -117,6 +117,20 @@ describe('the log', () => {
     expect(repeatedFacts(news).size).toBe(2);
   });
 
+  it('tells of empty shelves three times, then only in the sum of ten years', () => {
+    const { state } = landed();
+    state.log.length = 0;
+    for (let year = 1; year < 9; year += 1) {
+      state.clock.day = year * 365;
+      const text = 'Spare parts are running out.';
+      record(state, { kind: 'shortage', weight: 2, text, causes: WHY, shortage: 'parts' });
+    }
+    state.clock.day = 10 * 365;
+    const news = newsOf(state);
+    expect(news.filter((event) => event.kind === 'shortage')).toHaveLength(3);
+    expect(news.at(-1)!.text).toBe('Ten years in short: Spare parts ran short 8 times.');
+  });
+
   it('says how long a shortage lasted, and gives no reason for its end', () => {
     const { state } = landed();
     state.clock.day = 400;

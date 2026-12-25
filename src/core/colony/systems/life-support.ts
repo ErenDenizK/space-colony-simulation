@@ -35,6 +35,7 @@ import {
   type DeathCause,
   type EventCause,
 } from '../types.ts';
+import { powerCauses } from './power.ts';
 
 /** Days of use that the colony tries to keep in store. */
 export const WATER_TARGET_DAYS = 120;
@@ -233,7 +234,7 @@ export const lifeSupportSystem: ColonySystem = {
       begins:
         outside < 292 ? 'Frost creeps into the houses.' : 'The houses can no longer be cooled.',
       ends: outside < 292 ? 'The houses are warm again.' : 'The houses are cool again.',
-      causes: () => shortageCause(state, 'power'),
+      causes: () => powerCauses(state),
       otherwise: 'There is too little power for the houses.',
     });
     for (const person of living(state)) {
@@ -263,8 +264,7 @@ interface Missing {
 
 function reportShortages(context: ColonyContext, daily: DailyNeeds, missing: Missing): void {
   const { state } = context;
-  const weakPower = (): EventCause[] =>
-    state.power.lifeSupport < 0.85 ? shortageCause(state, 'power') : [];
+  const weakPower = (): EventCause[] => (state.power.lifeSupport < 0.85 ? powerCauses(state) : []);
   updateShortage(context, {
     kind: 'oxygen',
     depth: missing.missingOxygen,
@@ -313,7 +313,7 @@ function blameForHunger(context: ColonyContext, daily: DailyNeeds): EventCause[]
       causes: state.farm.blight ? [{ event: state.farm.blight.event }] : [],
     },
     { lost: 1 - working / needed, causes: outageCauses(state, ['greenhouse']) },
-    { lost: 1 - state.power.farming, causes: shortageCause(state, 'power') },
+    { lost: 1 - state.power.farming, causes: powerCauses(state) },
     {
       lost: 0.75 * (1 - state.labor.coverage.grower),
       causes: [
@@ -341,7 +341,7 @@ function sealRooms(context: ColonyContext, daily: DailyNeeds): void {
       causes: [
         { fact: `The tanks hold ${spokenDays(days)} of oxygen.` },
         ...outageCauses(state, ['oxygen-plant'], 1),
-        ...shortageCause(state, 'power'),
+        ...powerCauses(state),
         ...shortageCause(state, 'water'),
       ],
     });
@@ -371,7 +371,7 @@ function updateRationing(
         { fact: `The stores last ${spokenDays(foodDays)}, and the harvest does not keep up.` },
         ...(state.farm.blight ? [{ event: state.farm.blight.event }] : []),
         ...outageCauses(state, ['greenhouse'], 1),
-        ...shortageCause(state, 'power'),
+        ...powerCauses(state),
       ],
     });
   }

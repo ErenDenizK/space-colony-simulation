@@ -53,7 +53,7 @@ function powerBurden(
     main === 'battery-bank'
       ? `The night here lasts ${Math.round(context.facts.site.nightHours)} hours. It takes ${count} ${names} to bridge it, and all of them wear out.`
       : `One ${label.toLowerCase()} gives only ${Math.round(outputOf(main))} kW here. The colony needs ${count} of them, and all of them wear out.`;
-  return { weight: share / Math.max(0.05, 1 - share) - 0.3, causes: [{ fact }] };
+  return { weight: share / Math.max(0.05, 1 - share) - 0.3, causes: [{ fact, always: true }] };
 }
 
 /** Buildings that went up faster than people could learn to look after them. */
@@ -94,6 +94,7 @@ export function heaviestBurden(
       causes: [
         {
           fact: `Everything weighs ${weight.toFixed(1)} times as much as on Earth. People tire sooner and get less done.`,
+          always: true,
         },
       ],
     });
@@ -103,7 +104,10 @@ export function heaviestBurden(
     burdens.push({
       weight: wear.factor - 1,
       causes: [
-        { fact: `${wear.reason} Machines last about ${share}% as long as on a mild world.` },
+        {
+          fact: `${wear.reason} Machines last about ${share}% as long as on a mild world.`,
+          always: true,
+        },
       ],
     });
   }

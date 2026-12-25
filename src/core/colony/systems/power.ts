@@ -21,6 +21,7 @@ import { outageCauses, updateShortage } from '../trouble.ts';
 import {
   DAYS_PER_YEAR,
   type ColonyContext,
+  type ColonyState,
   type ColonySystem,
   type EventCause,
   type StructureKind,
@@ -34,6 +35,26 @@ export const GENERATORS: readonly StructureKind[] = [
   'heat-well',
   'wind-turbine',
 ];
+
+/**
+ * Why there is too little power now. A shortage can last for years, and what turns it into
+ * frost or hunger is often a later blow: the day when many generators go out at once.
+ */
+export function powerCauses(state: ColonyState): EventCause[] {
+  const shortage = state.shortages.power;
+  if (!shortage) return [];
+  const running = GENERATORS.reduce((sum, kind) => sum + structuresOf(state, kind).length, 0);
+  const lost = new Map<number, number>();
+  for (const { kind, status, brokenBy } of state.structures) {
+    const event = brokenBy === null ? undefined : state.log[brokenBy];
+    if (!event || status === 'working' || !GENERATORS.includes(kind)) continue;
+    if (event.day <= shortage.startedDay || state.clock.day - event.day > 300) continue;
+    lost.set(event.id, (lost.get(event.id) ?? 0) + 1);
+  }
+  const blow = [...lost].sort((a, b) => b[1] - a[1])[0];
+  const since = { event: shortage.event };
+  return blow && blow[1] >= 0.25 * (running + blow[1]) ? [{ event: blow[0] }, since] : [since];
+}
 
 /** Mean output of one new generator on this world, in kilowatts. */
 export function generatorOutput(facts: PlanetFacts, kind: StructureKind): number {
