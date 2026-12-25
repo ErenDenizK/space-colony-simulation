@@ -6,7 +6,7 @@
  * not have to describe its foot, and the ground changes with the design.
  */
 
-import type { ObjectMesh, ObjectModel } from './objects/model.ts';
+import { FINISH, type ObjectMesh, type ObjectModel } from './objects/model.ts';
 
 /** A box around the walls of a thing, in its own space, in meters. */
 export interface Foot {
@@ -47,6 +47,41 @@ export const guessedFoot = ({ width, depth, height }: ObjectModel): Foot => ({
   along: [-0.33 * depth, 0.33 * depth],
   height: Math.min(0.6 * height, 4),
 });
+
+/** A wall that ends no farther out than this has no low end of its own, in meters. */
+const RUNS_OUT = 0.5;
+/** Place of a point to the right of a thing and ahead of it, in its own space, in meters. */
+type Place = readonly [right: number, ahead: number];
+const knownEnds = new WeakMap<ObjectModel, readonly Place[]>();
+
+/**
+ * Where walls of earth run out below the knees, at the left and at the right. Such an end is too
+ * low to belong to the foot, and without anything around it, it would lie on the ground like a blade.
+ */
+export function wallEndsOf(model: ObjectModel): readonly Place[] {
+  const before = knownEnds.get(model);
+  if (before) return before;
+  const foot = footOf(model);
+  const mesh = model.levels.findLast((level) => level.mesh)?.mesh;
+  if (!foot || !mesh) return [];
+  const { across, along } = foot;
+  const at = mesh.geometry.getAttribute('position').array;
+  const paint = mesh.geometry.getAttribute('paint').array;
+  let left = -1;
+  let right = -1;
+  for (let i = 0; i < at.length / 3; i += 1) {
+    if (paint[i * 4 + 3] !== FINISH.earth || at[i * 3 + 1]! > KNEES) continue;
+    if (left < 0 || at[i * 3]! < at[left * 3]!) left = i;
+    if (right < 0 || at[i * 3]! > at[right * 3]!) right = i;
+  }
+  const ends = (left < 0 ? [] : [left, right])
+    .map((i): Place => [at[i * 3]!, at[i * 3 + 2]!])
+    .filter(
+      ([x, z]) => Math.max(across[0] - x, x - across[1], along[0] - z, z - along[1]) > RUNS_OUT,
+    );
+  knownEnds.set(model, ends);
+  return ends;
+}
 
 function measure(model: ObjectModel, { geometry }: ObjectMesh): Foot | null {
   const nx = Math.ceil(model.width / CELL) + 4;

@@ -10,8 +10,9 @@
 import { clamp, exp, lerp, smoothstep } from '../core/math.ts';
 import type { Footing } from '../core/planet/footing.ts';
 import { doorstepOf } from './doors.ts';
-import { footOf, guessedFoot } from './foot.ts';
+import { footOf, guessedFoot, wallEndsOf } from './foot.ts';
 import { objectModel, type ObjectKind } from './objects/catalog.ts';
+import type { ObjectModel } from './objects/model.ts';
 import type { Placement } from './settlement.ts';
 
 /** Something that stands in the wind. Lengths are in meters. */
@@ -148,6 +149,26 @@ export function treadOf(footing: Footing): { depth: number; rim: number } {
   };
 }
 
+/** The last piece of a wall that runs out into the ground, in meters. */
+const WALL_END = { halfWidth: 0.7, halfDepth: 0.35, height: 1.1 };
+
+/**
+ * What lies at the thin ends of a wall of earth. Whoever rams a wall heaps soil over them, or the
+ * wind would get below it. That soil lies there on every world, so it does not wait for a drift.
+ */
+const heapsAt = (p: Placement, model: ObjectModel, wall: Obstacle): Obstacle[] =>
+  wallEndsOf(model).map(([side, ahead]) => {
+    const right = side - Math.sign(side) * WALL_END.halfWidth;
+    const [sin, cos] = [Math.sin(p.heading), Math.cos(p.heading)];
+    return {
+      ...wall,
+      ...WALL_END,
+      x: p.x + (cos * right + sin * ahead) * p.scale,
+      z: p.z + (cos * ahead - sin * right) * p.scale,
+      banked: 1,
+    };
+  });
+
 export function settlingOf(
   placements: readonly Placement[],
   standing: (row: number) => Standing,
@@ -204,6 +225,7 @@ export function settlingOf(
       isStone,
       banked: SHIELDED.has(p.kind) ? shielded * (0.7 + 0.3 * chance) : 0,
     });
+    obstacles.push(...heapsAt(p, model, obstacles.at(-1)!));
   });
   return { pads, obstacles, doorsteps, isRough };
 }
