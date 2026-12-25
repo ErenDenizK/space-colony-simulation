@@ -26,7 +26,6 @@ const WEEK_LATER = FIRST + 210;
 function visit(state: ColonyState, day: number, before: Partial<Visit> | null): Greeting {
   const arrival: Arrival = {
     state,
-    town: 'Lantern',
     world: 'the giant’s moon',
     begins,
     now: millisOfDay(begins, day),
@@ -123,7 +122,7 @@ describe('the words for a returning visitor', () => {
     const there = visit(state, WEEK_LATER, { person: 1 });
     expect(there.opening).toMatch(/^You were here seven days ago\. \S+ people lived here then\.$/);
     expect(there.lines).toHaveLength(1);
-    expect(there.lines[0]).toMatch(/^Nobody lives in Lantern now\. The last of them died on /);
+    expect(there.lines[0]).toMatch(/^Nobody lives here now\. The last of them died on /);
     // Whoever comes back once more hears it again, but not how many lived there before.
     const again = visit(state, WEEK_LATER + 60, { day: WEEK_LATER });
     expect(again.opening).toBe('You were here two days ago.');
@@ -134,7 +133,7 @@ describe('the words for a returning visitor', () => {
   it('greets a stranger without news, and whoever comes too early with the date', () => {
     const { opening, lines } = visit(states.get(7)!, WEEK_LATER, null);
     expect(opening).toMatch(
-      /^Lantern, on the giant’s moon\. People landed here on June \d, 2026, /,
+      /^People landed on the giant’s moon on June \d, 2026\. For them, that was a year ago\.$/,
     );
     expect(lines).toEqual([
       'One day for us is a month for them. Nobody can change what happens here.',

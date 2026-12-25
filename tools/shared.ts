@@ -5,7 +5,7 @@
  *   node tools/shared.ts advance <folder>           the old code lives on to the last full step
  *   node tools/shared.ts adopt <folder>             the new code takes over from there
  *   node tools/shared.ts check <folder> --margin 30 may this be published now?
- *   node tools/shared.ts rehearse --lucks 40 --years 300
+ *   node tools/shared.ts rehearse --lucks 40 --years 300 --crew 80 --cargo 900
  *   node tools/shared.ts fixture                    a colony of these rules, for later tests
  *
  * `docs/decisions/0018-the-shared-colony.md` says in which order a release runs them. Nothing
@@ -105,6 +105,8 @@ function keep(folder: string): void {
   );
 }
 
+type Place = Omit<ColonyFile, 'begins'>;
+
 /** What became of one rehearsal, at each of some years. */
 interface Rehearsed {
   luck: number;
@@ -117,9 +119,9 @@ interface Rehearsed {
 
 const MARKS = [1, 10, 30, 100, 200, 300];
 
-function rehearse(luck: number, years: number): Rehearsed {
+function rehearse(luck: number, years: number, place: Place): Rehearsed {
   const start = performance.now();
-  const context = foundShared(rehearsalOf(colonyFile(), luck));
+  const context = foundShared(rehearsalOf(place, luck));
   const people = MARKS.filter((year) => year <= years).map((year) => {
     livingUntil(context, year * DAYS_PER_YEAR);
     return context.state.people.filter((person) => person.end === null).length;
@@ -148,11 +150,17 @@ async function rehearseMany(): Promise<void> {
   const years = numberOption('years', 300);
   const threads = Math.min(numberOption('threads', 2), count);
   const lucks = Array.from({ length: count }, (_, index) => first + index);
+  const { world, ...planned } = colonyFile();
+  const place: Place = {
+    world,
+    crew: numberOption('crew', planned.crew),
+    cargoTonnes: numberOption('cargo', planned.cargoTonnes),
+  };
   const runs: Rehearsed[] = [];
   await Promise.all(
     Array.from({ length: threads }, async (_, thread) => {
       const mine = lucks.filter((_luck, index) => index % threads === thread);
-      const worker = new Worker(new URL(import.meta.url), { workerData: { mine, years } });
+      const worker = new Worker(new URL(import.meta.url), { workerData: { mine, years, place } });
       await new Promise<void>((resolve, reject) => {
         worker.on('message', (run: Rehearsed) => {
           runs.push(run);
@@ -166,7 +174,7 @@ async function rehearseMany(): Promise<void> {
       });
     }),
   );
-  console.log(`\nRules ${RULES_VERSION}, ${JSON.stringify(rehearsalOf(colonyFile()))}`);
+  console.log(`\nRules ${RULES_VERSION}, ${JSON.stringify(rehearsalOf(place))}`);
   for (const [index, year] of MARKS.filter((mark) => mark <= years).entries()) {
     const alive = runs.map((run) => run.people[index]!).filter((people) => people > 0);
     console.log(
@@ -205,8 +213,8 @@ function writeFixture(): void {
 }
 
 if (!isMainThread) {
-  const { mine, years } = workerData as { mine: number[]; years: number };
-  for (const luck of mine) parentPort!.postMessage(rehearse(luck, years));
+  const { mine, years, place } = workerData as { mine: number[]; years: number; place: Place };
+  for (const luck of mine) parentPort!.postMessage(rehearse(luck, years, place));
 } else if (command === 'rehearse') await rehearseMany();
 else if (command === 'fixture') writeFixture();
 else if (['begin', 'advance', 'adopt', 'check'].includes(command) && rest[0]) keep(rest[0]);

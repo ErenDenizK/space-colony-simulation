@@ -120,7 +120,7 @@ describe('one visit', () => {
     const { page, means } = pageAt(303.4);
     const first = new SharedColony(rehearsal, means);
     const { state } = (await first.catchUp())!;
-    expect(textOf(first)).toContain('People landed here on');
+    expect(textOf(first)).toContain('People landed on Maren on');
     const person = state.people.find(({ end, homes }) => !end && homes.length > 0)!;
     first.remember(person.id);
 
@@ -143,6 +143,25 @@ describe('one visit', () => {
     const reloaded = new SharedColony(rehearsal, means);
     await reloaded.catchUp();
     expect(textOf(reloaded)).toBe(told);
+  });
+
+  it('greets whoever comes back to a page that was left open', async () => {
+    const { page, means } = pageAt(303.4);
+    const colony = new SharedColony(rehearsal, means);
+    await colony.catchUp();
+    colony.remember(null);
+    // Somebody who stays sees the steps go by, and is not told that they had left.
+    page.day = 309;
+    colony.remember(null);
+    page.day = 310.1;
+    await colony.catchUp();
+    colony.remember(null);
+    expect(textOf(colony)).toContain('People landed on Maren on');
+    page.day = 310.1 + 90;
+    await colony.catchUp();
+    expect(colony.greeting.opening).toBe(
+      'You were here three days ago. Three months have passed there.',
+    );
   });
 
   it('waits for the landing without living anything', async () => {
@@ -179,7 +198,7 @@ describe('one visit', () => {
       const colony = new SharedColony(rehearsal, { ...means, storage });
       await colony.catchUp();
       colony.remember(3);
-      expect(textOf(colony)).toContain('People landed here on');
+      expect(textOf(colony)).toContain('People landed on Maren on');
     }
   });
 

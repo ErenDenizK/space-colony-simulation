@@ -8,7 +8,7 @@
 import file from '../../shared/colony.json';
 import type { Report } from '../core/colony/report.ts';
 import { RULES_VERSION } from '../core/colony/engine.ts';
-import type { ColonyState, Experiment } from '../core/colony/types.ts';
+import { STEP_DAYS, type ColonyState, type Experiment } from '../core/colony/types.ts';
 import { derivePlanet } from '../core/planet/physics.ts';
 import {
   landingMillis,
@@ -114,10 +114,12 @@ export class SharedColony {
   isBusy = false;
   private readonly plan: SharedPlan;
   private readonly means: Means;
-  private readonly before: Visit | null;
+  private before: Visit | null;
   private readonly dayHours: number;
   /** The latest moment that this visit has seen. Whoever sets the clock back stays there. */
   private latest = 0;
+  /** The day on which somebody last looked, or null at first. A page that nobody sees draws nothing. */
+  private seen: number | null = null;
   private state: ColonyState | null = null;
   /** Why this page cannot go on, or null while it can. */
   private halt: 'changed' | 'missing' | null = null;
@@ -177,6 +179,10 @@ export class SharedColony {
   /** Lets the colony live up to now. Null if this page cannot, and then the greeting says why. */
   async catchUp(): Promise<{ state: ColonyState; report: Report } | null> {
     this.isBusy = true;
+    const { begins } = this.plan;
+    // Whoever comes back to a page that they had left open is a returning visitor as well.
+    if (this.seen !== null && this.day - this.seen > STEP_DAYS)
+      this.before = { begins, day: this.seen, person: this.person };
     try {
       const { plan, means } = this;
       const index = plan.rehearsal === undefined ? await means.readIndex() : null;
@@ -212,7 +218,6 @@ export class SharedColony {
       : state
         ? greet({
             state,
-            town: experiment.colony.name,
             world,
             begins,
             now: millisOfDay(begins, this.day),
@@ -226,6 +231,7 @@ export class SharedColony {
   remember(person: number | null): void {
     if (person !== null) this.person = person;
     if (!this.state) return;
+    this.seen = this.day;
     const visit: Remembered = {
       begins: this.plan.begins,
       day: this.day,

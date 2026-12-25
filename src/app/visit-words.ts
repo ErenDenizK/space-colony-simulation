@@ -425,8 +425,7 @@ function comingAndGoing(absence: Absence): string | null {
 /** What the page needs to know to greet somebody. */
 export interface Arrival {
   state: ColonyState;
-  /** Name of the town, and of its world for the middle of a sentence. */
-  town: string;
+  /** Name of the world for the middle of a sentence. The town's own name stands above the words. */
   world: string;
   begins: string;
   now: number;
@@ -434,11 +433,11 @@ export interface Arrival {
 }
 
 /** The end of a colony, for everybody who comes after it. */
-function farewellTo({ state, town, begins }: Arrival, end: number): string {
+function farewellTo({ state, begins }: Arrival, end: number): string {
   const years = Math.max(1, Math.round(end / DAYS_PER_YEAR));
   const how =
     state.outcome?.kind === 'abandoned' ? 'The last people left' : 'The last of them died';
-  return `Nobody lives in ${town} now. ${how} on ${dateOf(millisOfDay(begins, end))}, after ${counted(years, 'year')} of theirs.`;
+  return `Nobody lives here now. ${how} on ${dateOf(millisOfDay(begins, end))}, after ${counted(years, 'year')} of theirs.`;
 }
 
 /** What there is to say while the ship is still on its way. */
@@ -470,7 +469,7 @@ export function greet(arrival: Arrival): Greeting {
     arrival.before?.begins === begins && arrival.before.day <= day ? arrival.before : null;
 
   if (!before) {
-    const landed = `${arrival.town}, on ${world}. People landed here on ${dateOf(landing)}, ${stretch(Math.max(1, day))} of theirs ago.`;
+    const landed = `People landed on ${world} on ${dateOf(landing)}. For them, that was ${stretch(Math.max(1, day))} ago.`;
     if (over) return { opening: landed, lines: [farewellTo(arrival, end)] };
     return {
       opening: landed,
