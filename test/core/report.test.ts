@@ -133,6 +133,22 @@ describe('the trail in the report', () => {
     expect(end(21, [gone])).toContain('Before the ship came, 70 of the 100 people died.');
   });
 
+  it('says that it was the last ship when others had come', () => {
+    const { context, tell, dies, end } = story();
+    const { state } = context;
+    const vote = tell(20, 'decision', 'The colony votes to go home.');
+    const first = tell(21, 'departure', '20 people go home.', [vote]);
+    const leave = (count: number, gone: EventCause): void => {
+      for (const person of living(state).slice(0, count))
+        endLife(context, person, 'left', null, 'event' in gone ? gone.event : 0);
+    };
+    leave(20, first);
+    dies(22, 50, WHY);
+    const gone = tell(23, 'departure', 'The last people board the ship and leave.', [vote]);
+    leave(30, gone);
+    expect(end(23, [gone])).toContain('Before the last ship came, 50 of the 100 people died.');
+  });
+
   it('says how little of the power was left behind dust', () => {
     const { context, tell, dies, end } = story();
     for (const structure of context.state.structures)

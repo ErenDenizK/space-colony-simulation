@@ -565,6 +565,7 @@ function shortThrough(
  * between a vote to go home and the ship.
  */
 function fillGaps(state: ColonyState, chain: readonly CauseStep[]): CauseStep[] {
+  const told = new Set<ShortageKind>();
   return chain.flatMap((step, i) => {
     const event = state.log[chain[i + 1]?.event ?? -1];
     const later = state.log[step.event ?? -1];
@@ -576,12 +577,18 @@ function fillGaps(state: ColonyState, chain: readonly CauseStep[]): CauseStep[] 
       );
       const dead = there.filter(({ end }) => end?.kind === 'died' && end.day <= later.day).length;
       if (dead < there.length * 0.25) return [step];
-      const text = `Before the ship came, ${dead} of the ${there.length} people died.`;
+      const others = eventsOf(state, 'departure').some(
+        ({ day }) => day > event.day && day < later.day,
+      );
+      const text = `Before the ${others ? 'last ' : ''}ship came, ${dead} of the ${there.length} people died.`;
       return [step, { day: step.day, text, event: null }];
     }
     if (event.kind !== 'shortage' || !event.shortage || days < LONG_SHORTAGE) return [step];
+    // In a long fall the same shortage comes back. Its length is told once.
+    if (told.has(event.shortage)) return [step];
     const { most, paused } = shortThrough(state, event.shortage, event.day, step.day);
     if (!most) return [step];
+    told.add(event.shortage);
     const often = paused ? ', on and off,' : '';
     const text = `By then, the colony had been short of ${SHORTAGE_WORDS[event.shortage]}${often} for ${spokenDays(days)}.`;
     return [step, { day: step.day, text, event: null }];
