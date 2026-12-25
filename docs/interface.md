@@ -1,53 +1,48 @@
 # Interface
 
-The language of the second face of the page, which opens with `?ui=lights`. [Decision 0040](decisions/0040-one-light-per-person.md) explains the strip, and [decision 0041](decisions/0041-two-faces.md) how two faces share one visit.
+The rules of the new face of the page. It replaces the first attempt, `?ui=lights`, which was a page over a picture and stays only for comparison. [Decision 0041](decisions/0041-two-faces.md) explains how several faces share one visit.
 
-The owner's bar, in his words: "simülasyonun kendisi kadar üzerine özenilmiş hissettiren bir şey" (something that feels as cared for as the simulation itself). Cut out any corner, and it is still clear where it belongs.
+## What the owner wants
 
-## One idea
+His words, translated. The Turkish stands behind those that must not get lost.
 
-**The interface is light in the dark.** The picture fills the window. Whatever is said or done stands on it as light: a person is a point of light, a value is how many lights are on, and the next thing to do is the one lit window.
+- "This interface should bring out this beauty, not smother it. So it should be small, and as minimal and plain as possible." ("arayüz bu görselliği öne çıkarmalı, bunu bastırmamalı")
+- A simulation game: "An interface like a game's, that one can control." "In one place I have my tools, in one place I have my controls." "Depending on where you click, something opens." "Freer, more dynamic, but still modern."
+- "More like frosted glass than glass." ("camdan daha çok hani buzlu cam gibi") "It should be able to show, to a degree, what is behind it." But: "I don't want to put glass everywhere."
+- "All clicks should come with wonderful transitions." ("tüm tıklayışlar harika animasyon geçişleriyle olmalı")
+- The bar: "something that feels as cared for as the simulation itself". Nothing that looks like a usual piece of CSS.
+- The interface does not change with the planet, because there are endless planets.
 
-## Light
+The measure: somebody who knows nothing sees one still picture and thinks that they can play this, not watch it.
 
-| What | Looks | Means |
-|---|---|---|
-| A warm light | `#ffe3bd` in a glow of `#ffb464` | Somebody lives here now, or: this is where you are |
-| An ember | `#59647e`, no glow | Somebody was here, or: this is not on |
-| Text | `#ece9e3` | What to read first |
-| Quiet text | `#a9b0c0` | What explains it, and what else could be done |
-| Night | `#060910` | Where nothing is |
+## Rules
 
-- Warm light is spent on people and on the present, never on decoration. Beside the strip, a screen has one warm word: the main action.
-- These colors do not change with the planet. There are endless planets.
-- There are no boxes, no borders, no glass, and no icons from elsewhere. Text stands on the night, which rises softly from the lower edge and from the corner with the name.
-- A sign is made of the same round points: six of them are the arrow and the two bars, and they move from one to the other.
+1. **The world owns the screen.** Visitors reach into it. What a thing is, and what can be done to it, opens beside the thing and stays with it while the eye moves.
+2. **Every piece has to earn its place.** Ask of each: must it be there all the time? If not, it comes when it is called and goes when it is done. Untouched, the interface nearly disappears. No piece ever covers the whole width or the whole height.
+3. **Little to read, much to do.** A name, one sentence, a few actions. More only on request. The story comes as news in a corner and never covers the land.
+4. **One material.** Small pieces of frosted glass (`frost/glass.css`), the same on every planet. Glass is for what can be touched. Words that only tell something may stand without it.
+5. **One color.** `--lit` belongs to what is chosen and to the tool in the hand. Everything else is white, in three strengths.
+6. **Everything is born where it was called.** A pane grows out of the key or the thing that opened it, and goes back into it (`frost/pane.ts`).
+7. **Motion can be interrupted.** All of it runs on springs (`frost/spring.ts`), so a second click bends the first one. Opening takes about 0.4 seconds, closing 0.3, and an answer to a finger 0.2. No animation has to end before somebody may go on.
+8. **Nothing moves by itself** except what stands for time while time passes.
+9. **A held tool shows** in the key that is lit, in the pointer, and on everything that it can be used on. Escape, or a click on the same key, puts it back.
+10. **Everything works while the years stand still.** Looking at a thing stops them, and letting go lets them pass on.
+11. **It costs next to nothing.** The aim is 60 pictures a second on an ordinary laptop. Glass stays small in area, and nothing is computed while nothing changes. `?glass=off` draws the same pieces without looking through them, to measure the difference.
 
-## Shape and place
+## Keys
 
-- **One left edge.** The name, the moment, the strip, and the main action begin on it. The sky and the time end on one right edge.
-- **Four corners, four questions.** Upper left: where and who. Upper right: what light is it seen in, that is, the hour and the ways of seeing. Lower left: what happened, and what can be done. Lower right: how fast time passes.
-- **One spine.** The strip is the widest thing on the screen. Before anybody lives here, the worlds stand on it as lights. Then the century does.
-- **A page opens where its word stands**, below the name. The picture moves aside and nothing else does. The strip stays.
-- Sizes of type: 13, 15, 18, 25, 44. Large type is thin, small type is regular. Nothing is written in capitals.
-- Distances: 4, 8, 16, 24, 40. Things that belong together stand 8 apart or less, and things that do not, 24 or more.
+Space pauses. 1, 2, and 3 set the speed. H goes home. Escape lets go. Each key of the page shows its letter when the pointer rests on it.
 
-## What moves
+## What every playable face shares
 
-Something moves on the page only because something moves in the colony, or because a hand moves it.
-
-| Moves | Because |
+| File | What it does |
 |---|---|
-| A light comes on, half a second | Somebody was born, or landed |
-| A light goes out, a second and a half | Somebody died, or went home. An end takes longer than a beginning |
-| The light below the strip travels | The day changes |
-| A moment comes up from the strip, and the last one leaves upward | Something happened there |
-| The name of the world leaves upward, the name of a person comes from below | The eye goes down to a window |
-| The light on the ring travels | The hour changes |
-| The six lights change places | Time runs, or stands still |
+| `play/play-face.ts` | Turns the calls of a visit into `update` (something to read or do has changed) and `place` (once for every picture). Holds ready parts: the story, the values of the world, the crew |
+| `play/play.ts` | The chosen thing, the tool in the hand, the way of seeing, and where all of them are on the screen |
+| `play/things.ts` | What there is to say about a thing |
+| `play/tools.ts` | Ways of seeing, and ways of stepping in |
+| `play/eye.ts` | Where the eye is and can go: window, town, planet, system |
+| `frost/` | The material, the springs, the panes, the signs |
+| `studio/` | Takes pictures and films of the running page |
 
-Never: lights that flicker or pulse to look alive, text that is typed letter by letter, numbers that roll, parallax, or anything that begins by itself while the years stand still. The one exception is the main light while a century is being lived, because then something really happens.
-
-## What it may cost
-
-The picture needs the graphics card and the processor. So the page draws only what has changed: a light that goes out costs the few pixels around it. Nothing is blurred or blended by the browser over the picture, and nothing runs while the years stand still. The budget is 1 ms of a frame while years pass, for a town of 3,500 people.
+Elements that open something carry `data-open` (`eyes`, `hands`, `compare`, `story`, `world`), and tools carry `data-tool`, so that the studio can use every face.
