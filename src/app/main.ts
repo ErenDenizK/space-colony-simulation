@@ -647,8 +647,10 @@ function showActions(): void {
   today.hidden = run === null;
   history.classList.toggle('open', run !== null || earlier !== null);
   undoButton.hidden = run !== null || earlier === null;
-  // Beside another future, there is one thing to do next, and that is to ask again.
-  againButton.hidden = run === null || other !== null || followed !== null || down;
+  // Beside another future, there is one thing to do next, and that is to ask again. Whoever has
+  // just asked about somebody can follow them, and four actions do not fit on a phone.
+  againButton.hidden =
+    run === null || other !== null || followed !== null || there !== null || down;
   ifButton.hidden = run === null || asking || followed !== null;
   ifButton.disabled = running;
   ifButton.textContent = other ? 'What if something else' : 'What if…';

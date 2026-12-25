@@ -6,7 +6,7 @@
  */
 
 import { countOf, listOf, structureName } from '../core/colony/colony.ts';
-import { isAlone } from '../core/colony/ties.ts';
+import { tiesOf } from '../core/colony/ties.ts';
 import {
   DAYS_PER_YEAR,
   type ColonyState,
@@ -99,6 +99,14 @@ class Words {
     return word ? `${person.female ? 'her' : 'his'} ${word} ${firstName(other)}` : other.name;
   }
 
+  /** "his son Daniel", "her children Daniel and Tomas", or each one's own word. */
+  private pupils(person: Person, others: readonly Person[]): string {
+    const areOwn = others.every(({ id }) => person.children.includes(id));
+    if (others.length < 2 || !areOwn)
+      return listOf(others.map((other) => this.relative(person, other)));
+    return `${person.female ? 'her' : 'his'} children ${listOf(others.map(firstName))}`;
+  }
+
   private place(structure: number): string {
     return structureName(this.state.structures[structure]!);
   }
@@ -120,7 +128,7 @@ class Words {
     switch (kind) {
       case 'new stone':
       case 'old stone':
-        return `${name} ${goes} the stone of ${this.relative(person, target!)}${company}. ${firstName(target!)} died ${ago(day - target!.end!.day)}.`;
+        return `${name} ${homeward ? 'comes' : 'goes'}${company} ${homeward ? 'from' : 'to'} the stone of ${this.relative(person, target!)}. ${firstName(target!)} died ${ago(day - target!.end!.day)}.`;
       case 'from the ship':
         return `${name} came by ship ${ago(day - person.arrivedDay)}${company}.${lives}`;
       case 'to the ship':
@@ -137,8 +145,8 @@ class Words {
       case 'school': {
         if (ageOn(person, day) < GROWN)
           return `${name} ${homeward ? 'comes home from' : 'goes to'} school${company}.`;
-        const pupils = others.map((other) => this.relative(person, other));
-        return `${name} ${homeward ? 'brings' : 'takes'} ${listOf(pupils)} ${homeward ? 'home from' : 'to'} school.`;
+        const pupils = this.pupils(person, others);
+        return `${name} ${homeward ? 'brings' : 'takes'} ${pupils} ${homeward ? 'home from' : 'to'} school.`;
       }
       case 'visit': {
         const where = this.place((to as { structure: number }).structure);
@@ -161,7 +169,7 @@ class Words {
       }
       case 'home':
         return `${name} goes home to ${this.place(home)}${company}.${
-          ageOn(person, day) >= GROWN && isAlone(this.state, person, day)
+          ageOn(person, day) >= GROWN && tiesOf(this.state, id, day).length === 0
             ? ` ${person.female ? 'She' : 'He'} has no family here, and no friend.`
             : ''
         }`;

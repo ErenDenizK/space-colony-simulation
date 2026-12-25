@@ -996,8 +996,8 @@ footer {
 
   /* Once people live here, their story needs the room. The planet keeps its own page. */
   .settled:not([data-page='planet']) .switcher,
-  .settled .head:first-child p,
-  .changed .head:first-child p,
+  .settled .head:first-child p:not(.answer),
+  .changed .head:first-child p:not(.answer),
   #sheet:not(.near) .head:last-child p,
   .settled:not([data-page='planet']) .hour {
     display: none;
