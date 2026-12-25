@@ -1,0 +1,116 @@
+import { describe, expect, it } from 'vitest';
+import { runColony } from '../../src/core/colony/engine.ts';
+import { stonesOf } from '../../src/core/colony/stones.ts';
+import type { ColonyState } from '../../src/core/colony/types.ts';
+import { createExperiment } from '../../src/core/experiment.ts';
+import { PRESETS } from '../../src/core/planet/presets.ts';
+import { ErrandRecord, GROWN, RARE, type Errand } from '../../src/view/errands.ts';
+import { statusAt } from '../../src/view/windows.ts';
+
+const YEAR = 365;
+/** Morning, noon, afternoon, evening, late evening, and a place without days. */
+const HOURS = [0.33, 0.5, 0.6, 0.78, 0.86, null];
+
+const mars = runColony(createExperiment(PRESETS[0]!, 2, {}, 45)).state;
+const record = new ErrandRecord(mars, stonesOf(mars));
+const days = Array.from({ length: 44 }, (_, i) => Math.round((i + 0.7) * YEAR));
+
+/** All errands of many days, with the day. */
+const all: { day: number; clock: number | null; errand: Errand }[] = days.flatMap((day) =>
+  HOURS.flatMap((clock) => record.on(day, clock).errands.map((errand) => ({ day, clock, errand }))),
+);
+
+const person = (id: number): ColonyState['people'][number] => mars.people[id]!;
+const age = (id: number, day: number): number => (day - person(id).bornDay) / YEAR;
+const homeOf = (id: number, day: number): number | null =>
+  person(id).homes.findLast((home) => home.day <= day)?.house ?? null;
+const isHere = (id: number, day: number): boolean => {
+  const { arrivedDay, bornDay, end } = person(id);
+  return arrivedDay <= day && bornDay <= day && (!end || end.day > day);
+};
+
+describe('errands', () => {
+  it('belong to people who live here, share a house, and have only one', () => {
+    for (const day of days)
+      for (const clock of HOURS) {
+        const { errands, idle } = record.on(day, clock);
+        const busy = errands.flatMap(({ people }) => people);
+        const free = [...idle.values()].flat().map((one) => one.person);
+        expect(new Set([...busy, ...free]).size).toBe(busy.length + free.length);
+        for (const { people, home } of errands)
+          for (const id of people) {
+            expect(isHere(id, day)).toBe(true);
+            expect(homeOf(id, day)).toBe(home);
+            expect(age(id, day)).toBeGreaterThanOrEqual(6);
+          }
+      }
+  });
+
+  it('have a reason that the record holds', () => {
+    const seen = new Set<string>();
+    for (const { day, errand } of all) {
+      const { kind, people, to, about } = errand;
+      const [first] = people as [number];
+      const who = person(first);
+      seen.add(kind);
+      const goal = 'structure' in to ? mars.structures[to.structure]! : null;
+      if (kind === 'new stone' || kind === 'old stone') {
+        const dead = person(about!);
+        expect(dead.end!.kind).toBe('died');
+        expect(dead.end!.day).toBeLessThan(day);
+        const isKin = (id: number): boolean =>
+          dead.partners.some((bond) => bond.id === id) ||
+          dead.parents?.includes(id) === true ||
+          dead.children.includes(id) ||
+          (dead.parents ?? []).some((parent) => person(id).parents?.includes(parent));
+        expect(people.every(isKin)).toBe(true);
+      } else if (kind === 'from the ship') expect(day - who.arrivedDay).toBeLessThan(20);
+      else if (kind === 'to the ship') expect(who.end!.day - day).toBeLessThan(20);
+      else if (kind === 'repair') {
+        expect(who.occupation).toBe('engineer');
+        expect(statusAt(goal!, day)).toBe('broken');
+        expect(goal!.timeline.findLast((one) => one.day <= day)!.workFrom).toBeLessThanOrEqual(day);
+      } else if (kind === 'newborn') {
+        expect(who.occupation).toBe('medic');
+        expect(day - person(about!).bornDay).toBeLessThan(20);
+        expect(homeOf(about!, day)).toBe(goal!.id);
+      } else if (kind === 'school') {
+        expect(goal!.kind).toBe('school');
+        const pupils = people.filter((id) => age(id, day) < GROWN);
+        expect(pupils.length).toBeGreaterThan(0);
+        if (age(first, day) >= GROWN) expect(pupils.some((id) => age(id, day) < 9)).toBe(true);
+      } else if (kind === 'visit') {
+        expect([...(who.parents ?? []), ...who.children]).toContain(about);
+        expect(homeOf(about!, day)).toBe(goal!.id);
+      } else if (kind === 'square')
+        expect(
+          who.partners.some(
+            ({ id, from, until }) =>
+              id === people[1] && from <= day && (until === null || until > day),
+          ),
+        ).toBe(true);
+      else {
+        expect(kind).toBe('work');
+        expect(statusAt(goal!, day)).toBe('working');
+      }
+    }
+    expect([...seen]).toEqual(expect.arrayContaining(['new stone', 'repair', 'school', 'work']));
+  });
+
+  it('are the same whichever day was asked before', () => {
+    const [early, late] = [days[12]!, days[30]!];
+    const first = record.on(early, 0.78);
+    record.on(late, 0.33);
+    expect(record.on(early, 0.78)).toEqual(first);
+  });
+
+  it('that can wait do so in bad weather, and nobody goes who is needed at home', () => {
+    const day = days[30]!;
+    const usual = record.on(day, 0.33).errands;
+    expect(usual.some(({ kind }) => !RARE.has(kind))).toBe(true);
+    expect(record.on(day, 0.33, 0).errands.every(({ kind }) => RARE.has(kind))).toBe(true);
+    const home = new Set(usual[0]!.people);
+    const others = record.on(day, 0.33, 1, home).errands.flatMap(({ people }) => people);
+    expect(others.some((id) => home.has(id))).toBe(false);
+  });
+});
