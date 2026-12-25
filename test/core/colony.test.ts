@@ -26,6 +26,7 @@ const EXPERIMENTS: Experiment[] = [
   createExperiment(findPreset('venus'), 2, {}, 40),
   createExperiment(findPreset('trappist-1e'), 3, {}, 40),
   createExperiment(findPreset('starless'), 4, {}, 40),
+  createExperiment(findPreset('undine'), 3, {}, 40),
   createExperiment(generatePlanet(2), 5, {}, 40),
   createExperiment(generatePlanet(11), 6, {}, 40),
 ];
@@ -153,7 +154,7 @@ describe('a colony run', () => {
 describe('the contract of the systems', () => {
   it('lets each system change only what it declares', () => {
     const parts = Object.keys(RUNS[0]?.state ?? {}) as StatePart[];
-    for (const experiment of EXPERIMENTS.slice(0, 4)) {
+    for (const experiment of EXPERIMENTS.slice(0, 5)) {
       const context = foundColony(experiment);
       for (let step = 0; step < 500 && !context.state.outcome; step += 1) stepColony(context);
       const { state } = context;
@@ -178,7 +179,7 @@ describe('the contract of the systems', () => {
 
   it('reads only the parts of the state that it declares', () => {
     const read = new Map<string, Set<StatePart>>();
-    for (const experiment of EXPERIMENTS.slice(0, 4)) {
+    for (const experiment of EXPERIMENTS.slice(0, 5)) {
       const context = foundColony(experiment);
       for (let step = 0; step < 400 && !context.state.outcome; step += 1) stepColony(context);
       const { state } = context;
