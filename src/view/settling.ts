@@ -116,6 +116,10 @@ const DRIFT_YEARS = 3;
 const PASSING = new Set<ObjectKind>([
   'lifting-envelope',
   'platform',
+  'pulpit',
+  'mooring',
+  'plumb-line',
+  'hanging',
   'gangway',
   'landing-ship',
   'person',

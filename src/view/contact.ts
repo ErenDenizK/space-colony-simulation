@@ -16,7 +16,6 @@ import {
   type BufferGeometry,
 } from 'three';
 import { clamp, lerp } from '../core/math.ts';
-import { enclosed } from './foot.ts';
 import type { ObjectModel } from './objects/model.ts';
 import type { Indoors } from './sills.ts';
 
@@ -185,8 +184,30 @@ function measure(geometry: BufferGeometry, floor: number): Contact | null {
   });
   const [away, wide] = distances(touches, nx, nz, cell);
   const [awayLow, wideLow] = distances(hangs, nx, nz, cell);
-  const [awayInside] = distances(enclosed(walls, nx, nz), nx, nz, cell);
+  const [awayInside] = distances(insideOf(walls, nx, nz), nx, nz, cell);
   return { middle, half, away, wide, awayLow, wideLow, awayInside };
+}
+
+/** Marks the walls and all that nobody reaches from the edge without going through one. */
+function insideOf(walls: Uint8Array, nx: number, nz: number): Uint8Array {
+  const outside = new Uint8Array(walls.length);
+  const reached: number[] = [];
+  const enter = (i: number, k: number): void => {
+    const cell = k * nx + i;
+    if (i < 0 || k < 0 || i >= nx || k >= nz || walls[cell] || outside[cell]) return;
+    outside[cell] = 1;
+    reached.push(cell);
+  };
+  for (let i = 0; i < nx; i += 1) for (const k of [0, nz - 1]) enter(i, k);
+  for (let k = 0; k < nz; k += 1) for (const i of [0, nx - 1]) enter(i, k);
+  for (const cell of reached) {
+    const [i, k] = [cell % nx, Math.floor(cell / nx)];
+    for (const step of [-1, 1]) {
+      enter(i + step, k);
+      enter(i, k + step);
+    }
+  }
+  return outside.map((is) => 1 - is);
 }
 
 /** For each texel, how far the nearest marked cell is, and half the width of what it belongs to. */

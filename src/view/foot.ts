@@ -209,7 +209,7 @@ function fullSpan(counts: Float64Array): [number, number] {
 }
 
 /** Marks the walls and what has walls on at least three sides, since a door may stand open. */
-export function enclosed(wall: Uint8Array, nx: number, nz: number): Uint8Array {
+function enclosed(wall: Uint8Array, nx: number, nz: number): Uint8Array {
   const sides = new Uint8Array(wall.length);
   const sweep = (start: number, step: number, count: number): void => {
     let behind = 0;

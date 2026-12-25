@@ -52,6 +52,22 @@ describe('where a thing touches the ground', () => {
     expect(contact.half[1]).toBeGreaterThan(2 + CONTACT_REACH - 0.1);
   });
 
+  it('tells the room behind a wall from the yard between two wings', () => {
+    // A closed room of 6 m by 4 m, and in front of it two walls that reach 4 m out.
+    const home = contactOf(
+      modelOf(
+        ...([
+          [6, 1, 0.3, 0, 0, -4],
+          [6, 1, 0.3, 0, 0, 0],
+          [0.3, 1, 8, -3, 0, 0],
+          [0.3, 1, 8, 3, 0, 0],
+        ] as const),
+      ),
+    )!;
+    expect(at(home, home.awayInside, 0, -2)).toBeLessThan(-1.5);
+    expect(at(home, home.awayInside, 0, 2)).toBeGreaterThan(1.5);
+  });
+
   it('is nowhere for what hangs in the air, and open for what has not arrived', () => {
     expect(contactOf(modelOf([1, 1, 1, 0, 2, 0]))).toBeNull();
     expect(contactOf({ levels: [{ error: 0, mesh: null }] } as never)).toBeUndefined();
