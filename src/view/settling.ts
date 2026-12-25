@@ -22,6 +22,8 @@ export interface Obstacle {
   heading: number;
   halfWidth: number;
   halfDepth: number;
+  /** Radius of its corners, as a share of half its shorter side. */
+  round: number;
   height: number;
   /** Differs from thing to thing, so that no two drifts are alike. */
   chance: number;
@@ -30,7 +32,10 @@ export interface Obstacle {
   /** How far it lies under what nobody has cleared away, from 0 to 1. */
   buried: number;
   isStone: boolean;
-  /** How much soil people have pushed against it, from 0 to 1. */
+  /**
+   * How much soil lies against it on all sides, from 0 to 1. People push it against a wall, and
+   * small impacts throw it against a stone.
+   */
   banked: number;
 }
 
@@ -152,8 +157,11 @@ export function treadOf(footing: Footing): { depth: number; rim: number } {
 /** Where the foot of a thing is, and how large. */
 function standingOn(
   p: Placement,
-  { across, along, height }: Foot,
-): Pick<Obstacle, 'x' | 'z' | 'heading' | 'halfWidth' | 'halfDepth' | 'height' | 'chance'> {
+  { across, along, round, height }: Foot,
+): Pick<
+  Obstacle,
+  'x' | 'z' | 'heading' | 'halfWidth' | 'halfDepth' | 'round' | 'height' | 'chance'
+> {
   const [sin, cos] = [Math.sin(p.heading), Math.cos(p.heading)];
   const right = ((across[0] + across[1]) / 2) * p.scale;
   const ahead = ((along[0] + along[1]) / 2) * p.scale;
@@ -163,19 +171,28 @@ function standingOn(
     heading: p.heading,
     halfWidth: ((across[1] - across[0]) / 2) * p.scale,
     halfDepth: ((along[1] - along[0]) / 2) * p.scale,
+    round,
     height: height * p.scale,
     // Its place decides, so a thing keeps its drift when others come and go.
     chance: Math.abs(Math.sin(p.x * 12.9898 + p.z * 78.233) * 43758.5453) % 1,
   };
 }
 
-/** What wind does around a stone that has lain there since long before anybody came. */
+/**
+ * How high a skirt lies around a stone, from 0 to 1. Without air, small impacts grind the stone and
+ * throw the ground about, the same on every side (Ruesch and Wöhler 2021,
+ * https://arxiv.org/abs/2109.00052).
+ */
+const skirtOf = ({ windReach, loose }: Footing): number =>
+  windReach === 0 ? smoothstep(0.05, 0.4, loose) : 0;
+
+/** What lies around a stone that has been there since long before anybody came. */
 export const stoneInWind = (p: Placement, model: ObjectModel, footing: Footing): Obstacle => ({
   ...standingOn(p, guessedFoot(model)),
   grown: driftAfter(Infinity, footing),
   buried: 0,
   isStone: true,
-  banked: 0,
+  banked: skirtOf(footing),
 });
 
 /** What all that stands in a town does to its ground on one day. */
@@ -220,7 +237,11 @@ export function settlingOf(
       grown,
       buried: isStone ? 0 : grown * neglect,
       isStone,
-      banked: SHIELDED.has(p.kind) ? shielded * (0.7 + 0.3 * stands.chance) : 0,
+      banked: isStone
+        ? skirtOf(footing)
+        : SHIELDED.has(p.kind)
+          ? shielded * (0.7 + 0.3 * stands.chance)
+          : 0,
     });
   });
   return { pads, obstacles, doorsteps, isRough };

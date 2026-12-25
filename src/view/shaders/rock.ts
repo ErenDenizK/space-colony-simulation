@@ -1,10 +1,10 @@
 /**
  * Loose rock, the same as in the wall that it fell from. It broke along its layers and cracks, so
  * it has faces and edges at every size. The wind keeps the side bare that it blows on, and dust
- * stays on top and in the lee.
+ * stays on top and in the lee. Without air, small impacts round every edge instead.
  */
 
-/** Needs `uRubble`, `uStrata`, `uNoise`, `uWind`, `uTread`, and the colors of the ground. */
+/** Needs `uRubble`, `uStrata`, `uNoise`, `uWind`, `uWindFeel`, `uTread`, and the colors of the ground. */
 export const ROCK = /* glsl */ `
 vec3 hash33(vec3 p) {
   p = fract(p * vec3(0.1031, 0.1030, 0.0973));
@@ -43,20 +43,21 @@ vec3 rockColor(vec3 p, vec3 on, vec3 up, float size, float foot, float chance, f
 
   float pixel = max(length(dFdx(on)), length(dFdy(on)));
   float broad = 1.0 - smoothstep(0.05, 0.2, pixel);
+  float sharp = mix(0.3, 1.0, uWindFeel.w);
   float close = 1.0 - smoothstep(0.012, 0.05, pixel);
   if (broad > 0.0) {
     // Large faces, flatter than wide because the rock splits along its layers.
     vec3 split = on + axis * along * 0.7;
     vec4 large = brokenAt(split / 0.36 + chance * 17.0);
-    n = normalize(n + large.xyz * 0.42 * broad);
+    n = normalize(n + large.xyz * 0.42 * sharp * broad);
     color *= 1.0 + 0.16 * large.x * broad;
     // Edges are worn pale.
-    color *= 1.0 + 0.22 * smoothstep(0.1, 0.0, large.w) * broad;
+    color *= 1.0 + 0.22 * sharp * smoothstep(0.1, 0.0, large.w) * broad;
     vec4 bands = texture(uNoise, vec3(along / 0.9 + chance, 0.21, chance));
     color *= mix(1.0, 0.8 + 0.4 * bands.g, broad);
     if (close > 0.0) {
       vec4 small = brokenAt(split / 0.105 + 5.0);
-      n = normalize(n + small.xyz * 0.24 * close);
+      n = normalize(n + small.xyz * 0.24 * sharp * close);
       color *= 1.0 + 0.14 * small.y * close;
       vec4 grit = texture(uNoise, on.yzx / 0.31);
       color *= 1.0 + 0.5 * (grit.r - 0.5) * close;

@@ -179,7 +179,7 @@ uniform vec2 uWind;
 in vec2 corner;
 in vec4 spot; // x, z, and the direction ahead
 in vec4 size; // half its width, half its depth, its height, and a number that differs for each
-in vec4 life; // how far its drift has grown, how far it lies buried, 1 for a stone, soil that people heap up
+in vec4 life; // how far its drift has grown, how far it lies buried, 1 for a stone or 0.4 of how round its corners are, soil that lies against it on all sides
 out vec2 vAt;
 ${DRIFT_SIZE}
 flat out vec4 vSpot;
@@ -243,6 +243,8 @@ float ragged(vec2 at, float size) { return texture(uNoise, vec3(at.x / size, vSi
 /** The same without its finest parts, for lines that feet have made. */
 float wavy(vec2 at, float size) { return textureLod(uNoise, vec3(at.x / size, vSize.w, at.y / size), 2.0).g - 0.5; }
 float hump(float x) { float y = max(0.0, 1.0 - x * x); return y * y; }
+/** How far a place is from a box around the origin, in meters. */
+float boxed(vec2 at, vec2 half_) { return length(max(abs(at) - half_, 0.0)); }
 /** A drift: a foot that runs out softly, and a crest that the wind keeps sharp. */
 float drift(float x) { float y = max(0.0, 1.0 - abs(x)); return y * y * (2.0 - y); }
 
@@ -306,7 +308,9 @@ void main() {
   vec2 side = vec2(-wind.y, wind.x);
   float s = dot(at, wind);
   float c = dot(at, side);
-  float wide = dot(half_, abs(side));
+  float radius = stone ? 0.0 : min(vLife.z / 0.4, 1.0) * min(half_.x, half_.y);
+  vec2 core = half_ - radius;
+  float wide = dot(core, abs(side)) + radius;
 
   // Where the line of the wind through this place leaves the thing.
   float ci = clamp(c, -0.999 * wide, 0.999 * wide);
@@ -314,9 +318,13 @@ void main() {
   vec2 slant = max(abs(wind), 1e-3);
   vec2 sense = vec2(wind.x < 0.0 ? -1.0 : 1.0, wind.y < 0.0 ? -1.0 : 1.0);
   vec2 leaves = (half_ - sense * on) / slant;
-  float behind = s - min(leaves.x, leaves.y);
-  vec2 near = at - clamp(at, -half_, half_);
-  float d = length(near);
+  float leaving = min(leaves.x, leaves.y);
+  // Round corners give way earlier.
+  if (radius > 0.0)
+    for (int i = 0; i < 5; i++) leaving -= max(boxed(on + wind * leaving, core) - radius, 0.0);
+  float behind = s - leaving;
+  vec2 near = at - clamp(at, -core, core);
+  float d = max(length(near) - radius, 0.0);
   if (stone) {
     d = max(length(at) - wide, 0.0);
     near = at;
@@ -340,6 +348,11 @@ void main() {
     lift += grown * h * (0.05 * drift((d - 1.1 * wide) / (0.8 * wide)) * smoothstep(0.0, 0.9, faces) - 0.15 * hollow);
     coarse += grown * hollow * smoothstep(-0.1, 0.3, ragged(vAt, 7.0)) * 0.6;
     lift += 0.12 * h * exp(-d / (0.3 * wide)) * (1.0 - grown * smoothstep(-0.2, 0.5, faces));
+    // Without wind, a low skirt lies all around, hollow like any slope that small impacts wear
+    // down, and what they have broken off the stone lies in it.
+    float skirt = max(0.0, 1.0 - d / (1.15 * min(wide, 1.4 * h) * (1.0 + 0.5 * ragged(vAt, 11.0))));
+    lift += vLife.w * 0.3 * min(h, 1.2 * wide) * skirt * skirt;
+    coarse += vLife.w * 0.7 * hump(2.2 * skirt - 1.0) * smoothstep(-0.05, 0.25, ragged(vAt, 5.0));
 #ifdef HEAPED
   } else {
     // What people have pushed there lies as steep as soil can, load beside load, with its hollow in front.
@@ -362,7 +375,7 @@ void main() {
     // The windward corners.
     for (int i = -1; i <= 1; i += 2) {
       vec2 out_ = side * float(i);
-      vec2 corner = half_ * vec2(out_.x < 0.0 ? -1.0 : 1.0, out_.y < 0.0 ? -1.0 : 1.0);
+      vec2 corner = core * vec2(out_.x < 0.0 ? -1.0 : 1.0, out_.y < 0.0 ? -1.0 : 1.0) + out_ * radius;
       vec2 rel = at - corner;
       vec2 e = vec2(dot(rel, wind) / h - 0.35, dot(rel, out_) / h - 0.15) / vec2(0.85, 0.36);
       float dug = exp(-dot(e, e));
