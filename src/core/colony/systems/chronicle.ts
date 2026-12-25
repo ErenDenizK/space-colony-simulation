@@ -44,6 +44,7 @@ function takeSample(context: ColonyContext): void {
     lifeSupport: mean(state.tally.lifeSupport, state.power.lifeSupport),
     farming: mean(state.tally.farming, state.power.farming),
     industry: mean(state.tally.industry, state.power.industry),
+    metalShare: state.metal && state.metal.least / Math.max(1, state.metal.first),
   });
   state.tally = { steps: 0, lifeSupport: 0, farming: 0, industry: 0 };
 }

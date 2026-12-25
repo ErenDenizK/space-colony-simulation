@@ -50,8 +50,8 @@ function carriedMass(context: ColonyContext): number {
     if (structure.status !== 'ruined') mass += massOf(context, structure.kind);
   }
   for (const project of state.projects) mass += massOf(context, project.kind);
-  const { water, food, material, parts, oxygen, electronics } = state.stocks;
-  return mass + water + food + material + parts + oxygen + electronics;
+  const { water, food, material, parts, oxygen, electronics, scrap } = state.stocks;
+  return mass + water + food + material + parts + oxygen + electronics + scrap;
 }
 
 export function envelopesNeeded(context: ColonyContext, margin: number): number {

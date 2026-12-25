@@ -8,6 +8,7 @@
 
 import { clamp, lerp } from '../../math.ts';
 import { mainLoss } from '../burden.ts';
+import { metalCauses, partsToSpare } from '../metal.ts';
 import {
   nitrogenCapacity,
   nitrogenFromAir,
@@ -267,8 +268,12 @@ export function assessNeeds(context: ColonyContext): Need[] {
           1,
           crewed('workshop', 0.12),
         ),
-    // With empty shelves, whatever makes parts comes before most of what uses them.
-    2.6 + 3.4 * clamp(1 - state.stocks.parts / Math.max(1, upkeep.parts), 0, 1),
+    // With empty shelves, whatever makes parts comes before most of what uses them, unless there
+    // is nothing to make them of.
+    2.6 +
+      (metalCauses(context, upkeep.parts).length > 0
+        ? 0
+        : 3.4 * clamp(1 - state.stocks.parts / Math.max(1, upkeep.parts), 0, 1)),
     `Upkeep uses ${Math.round(upkeep.parts)} kg of parts a year.`,
     shortageCause(state, 'parts'),
   );
@@ -498,6 +503,7 @@ export const plannerSystem: ColonySystem = {
     'environment',
     'power',
     'farm',
+    'metal',
   ],
   writes: ['projects', 'stocks', 'flows', 'supply', 'counters', 'log'],
   step(context) {
@@ -507,6 +513,7 @@ export const plannerSystem: ColonySystem = {
       return;
     const slots = Math.min(MOST_PROJECTS, 1 + Math.floor(state.labor.spare / 45));
     const reserve = repairReserve(context);
+    const upkeep = yearlyUpkeep(context);
     noticeTooFew(context, living(state).length);
     const patience = heldBack(state);
     for (const need of assessNeeds(context)) {
@@ -533,6 +540,7 @@ export const plannerSystem: ColonySystem = {
           need.kind === 'reactor' ? state.supply.reactorKits : Infinity,
           material > 0 ? state.stocks.material / material : Infinity,
           type.parts > 0 ? (state.stocks.parts - keepParts) / type.parts : Infinity,
+          type.parts > 0 ? partsToSpare(context, upkeep.parts, urgent) / type.parts : Infinity,
           electronics > 0 ? (state.stocks.electronics - keepElectronics) / electronics : Infinity,
         ),
       );
