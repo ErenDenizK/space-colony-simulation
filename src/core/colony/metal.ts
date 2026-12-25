@@ -215,7 +215,7 @@ function sunkCauses(state: ColonyState): EventCause[] {
 }
 
 /** What is left of the ship when the log speaks of it, as shares of the metal that landed. */
-const THIRD_GONE = 0.6;
+const THIRD_GONE = 2 / 3;
 const USED_UP = 0.08;
 
 const NO_SHIP_LEFT = 'The ship is used up. Broken machines are now the only source of new ones.';
