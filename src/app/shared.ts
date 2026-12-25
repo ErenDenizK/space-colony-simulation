@@ -248,8 +248,18 @@ export function written({ opening, lines }: Greeting): HTMLElement {
     {},
     ...[opening, ...lines]
       .filter((text) => text !== '')
-      .map((text) => make('span', { class: 'life', text })),
+      .map((text) => make('span', { class: 'news', text })),
   );
+}
+
+/** What the colony file says, before anybody has chosen a date. */
+type Planned = Omit<SharedPlan, 'begins'> & { begins: string | null };
+
+/** The words that lead to the shared colony, or null while nobody has landed there. */
+export function wayIn(planned = file as Planned, now = Date.now()): string | null {
+  const { begins, ...place } = planned;
+  if (begins === null || now < landingMillis(begins)) return null;
+  return `${sharedExperiment({ begins, ...place }).colony.name}, as it is today`;
 }
 
 function storageOf(): Storage | null {
@@ -276,7 +286,7 @@ async function readIndex(): Promise<SharedIndex | null> {
 export function openShared(options: URLSearchParams, live: Means['live']): SharedColony | null {
   const wish = options.get('shared');
   if (wish === null) return null;
-  const { begins, ...place } = file as Omit<SharedPlan, 'begins'> & { begins: string | null };
+  const { begins, ...place } = file as Planned;
   const means: Means = {
     live,
     readIndex,

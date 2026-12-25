@@ -9,7 +9,14 @@ import {
   type SharedIndex,
   type SharedPlan,
 } from '../../src/core/shared.ts';
-import { lastVisit, openShared, SharedColony, sourceOf, type Means } from '../../src/app/shared.ts';
+import {
+  lastVisit,
+  openShared,
+  SharedColony,
+  sourceOf,
+  wayIn,
+  type Means,
+} from '../../src/app/shared.ts';
 
 const place = { world: 'maren', crew: 80, cargoTonnes: 900 };
 const rehearsal = rehearsalOf(place);
@@ -234,5 +241,13 @@ describe('one visit', () => {
       if (i > 0) expect((hour - hours[i - 1]! + 1) % 1).toBeLessThan(0.001);
     }
     expect(lastStepDay(colony.day)).toBe(300);
+  });
+
+  it('is offered beside the other worlds only once people have landed', () => {
+    const place = { world: 'maren', crew: 80, cargoTonnes: 900 };
+    const landing = Date.parse('2027-01-01T18:00:00Z');
+    expect(wayIn({ begins: null, ...place }, landing)).toBeNull();
+    expect(wayIn({ begins: '2027-01-01', ...place }, landing - 1)).toBeNull();
+    expect(wayIn({ begins: '2027-01-01', ...place }, landing)).toMatch(/^\S.*, as it is today$/);
   });
 });
