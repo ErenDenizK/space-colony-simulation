@@ -133,6 +133,20 @@ function gatheredAt(turn: Turn, day: number): number {
   return turn.cared ? turn.gathered * Math.exp(-passed / CLEANING_DAYS) : turn.gathered + passed;
 }
 
+/**
+ * How much of a wreck is still there, from 1 down to 0. Where there is no ore, people carry it
+ * away over its last year, and on `clearedDay` nothing is left. What was cut loose is cleared on
+ * the day of its end, and falls in its own way.
+ */
+export function leftOfWreck(
+  { clearedDay, timeline }: Pick<Structure, 'clearedDay' | 'timeline'>,
+  day: number,
+): number {
+  if (clearedDay === null) return 1;
+  const from = Math.max(clearedDay - DAYS_PER_YEAR, timeline.at(-1)!.day);
+  return from < clearedDay ? smoothstep(clearedDay, from, day) : 1;
+}
+
 /** Answers for one run how neglected each structure looks on any day. */
 export class NeglectRecord {
   /** Day on which the last person was gone, or infinity while people live here. */
