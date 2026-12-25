@@ -222,9 +222,10 @@ vec3 lampsOf(int room, vec3 p, vec3 n, float free) {
     // Pale walls all around throw much of the light back, so surfaces that face away are not black.
     float facing = clamp(dot(n, to) / sqrt(d2 + 1e-4) * 0.62 + 0.38, 0.0, 1.0);
     float direct = pow(facing, 1.5) / (0.4 + 0.36 * d2) * mix(0.3, 1.0, reach) * mix(0.3, 1.0, free);
-    sum += tint * lit * (direct * 2.3 + 0.42 * free * free);
+    sum += tint * lit * (direct * 1.7 + 0.2 * free * free);
   }
-  return sum;
+  // A room with five lamps on is brighter than with one, but an eye gets used to it.
+  return sum * 0.9 / (1.0 + 0.55 * grayOf(sum));
 }
 
 vec3 shaded() {
@@ -239,7 +240,8 @@ vec3 shaded() {
 
   if (finish == 2) {
     float free = vTrait.x;
-    vec3 color = vColor;
+    // Under one warm lamp, an eye sees colors paler than they are.
+    vec3 color = mix(vec3(grayOf(vColor)), vColor, 0.84);
     if (neglect > 0.0) {
       // Plants dry out within two or three years. Nothing else in a room is this green.
       float leaf = smoothstep(1.25, 1.6, color.g / max(max(color.r, color.b), 0.001));
