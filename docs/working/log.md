@@ -6,6 +6,10 @@ An entry is a few lines: what happened, why, and what it cost or saved. Name the
 
 ## 2026-12-25: Batch 2, depth
 
+- **A number from a source can still be used in the wrong place.** Frozen nitrogen was counted on worlds whose own ground is 240 K, because the frost was computed for the coldest point of the planet. A rule that takes a planet-wide value needs the site's value next to it.
+- **A famine was fast because nobody's body gave way.** Health fell in a straight line with what was missing, so a town of 280 died within four months. Making the loss go with the square of the deficit, and letting a body live on two thirds of a ration, turned the same runs into towns that shrink and live on. The Minnesota experiment was the measure.
+- **The cause of a shortage was decided on its first day.** Twelve reactors that burned out in one month in year 13.7 never reached the log, because a shortage already had its reason. Shortages now speak again when they deepen, and point at the later blow.
+- **The contract test only watched writes.** A dozen systems read parts of the state that they did not declare. A proxy that records reads, over 480 steps of four worlds, now checks the other half.
 - **Early trials said that friends save colonies, and more seeds took it back.** In the first 175 pairs of runs, seven colonies lived only with friends and one only without. With other seeds it was two against two. Pairs with the same luck still drift apart by chance after decades, so a handful of flips is no effect ([decision 0024](../decisions/0024-friends-and-grief.md)).
 - **Priorities changed nothing for hours.** Twelve helpers shared four cores, and `nice` seemed to be ignored. Linux first shares the processor between groups of processes, one for each session of a shell, and looks at `nice` only inside a group. Writing the priority to `/proc/<pid>/autogroup` made drawing about three times faster.
 - **The lava was perfect and nobody could see it.** On a planet with a radius of 38 km, the horizon is 1.5 km away, and the nearest volcano stood at 16 km. The same small planet cuts off the foot of every hill. Work out what can be seen before drawing it.

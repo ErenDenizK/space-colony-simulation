@@ -420,7 +420,18 @@ export function receiveShip(context: ColonyContext, left = context.state.clock.d
 export const supplySystem: ColonySystem = {
   id: 'supply',
   purpose: 'Brings cargo and people from outside, for as long as someone there cares.',
-  reads: ['clock', 'structures', 'power', 'labor', 'environment', 'site', 'air', 'ties'],
+  reads: [
+    'clock',
+    'structures',
+    'power',
+    'labor',
+    'environment',
+    'site',
+    'air',
+    'shortages',
+    'projects',
+    'ties',
+  ],
   writes: ['supply', 'people', 'counters', 'stocks', 'flows', 'society', 'log'],
   step(context) {
     const { state } = context;

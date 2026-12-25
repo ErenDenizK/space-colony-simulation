@@ -9,7 +9,7 @@
 
 import { clamp, smoothstep } from '../core/math.ts';
 import { RandomStream } from '../core/random.ts';
-import { FLARE_OUTSIDE, GREAT_FLARE } from '../core/colony/systems/environment.ts';
+import { FLARES_THAT_KEEP_IN } from '../core/colony/systems/environment.ts';
 import type { ColonyState, PastBlight, Sample } from '../core/colony/types.ts';
 import type { Beds } from './neglect.ts';
 import type { ObjectKind } from './objects/catalog.ts';
@@ -180,7 +180,7 @@ export class SignRecord {
       const standing = this.rows.farming
         .filter(({ from, to }) => from <= blight.startDay && blight.startDay < to)
         .map(({ placement }) => placement);
-      const first = new RandomStream('blight', blight.event).integer(0, standing.length - 1);
+      const first = new RandomStream('blight', blight.source).integer(0, standing.length - 1);
       const source = placements[standing[first] ?? -1];
       const far = (placement: number): number => {
         const { x, z } = placements[placement]!;
@@ -263,7 +263,7 @@ export function outdoorsOn(state: ColonyState, day: number): number {
   for (const event of state.log) {
     if (event.day > day) break;
     // Below thick air, a flare harms only machines.
-    if (day < event.day + FLARE_DAYS && [GREAT_FLARE, FLARE_OUTSIDE].includes(event.text)) return 0;
+    if (day < event.day + FLARE_DAYS && FLARES_THAT_KEEP_IN.includes(event.text)) return 0;
     if (event.kind === 'outbreak') outbreak = event.weight >= 2;
     if (event.kind === 'outbreak-ended') outbreak = false;
   }

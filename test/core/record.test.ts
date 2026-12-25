@@ -67,9 +67,13 @@ describe('the record for the picture', () => {
     let blights = 0;
     for (let i = 0; i < 8; i += 1) {
       const { state } = lived(i);
-      const told = state.log.filter(({ kind, weight }) => kind === 'blight' && weight > 0);
+      // A great one has several stretches, and a stretch that is better has no weight.
+      const told = state.log.filter(
+        ({ kind, text }) => kind === 'blight' && !text.startsWith('The new beds'),
+      );
       expect(state.farm.past.map(({ event }) => event)).toEqual(told.map(({ id }) => id));
-      for (const { event, startDay, endDay, share } of state.farm.past) {
+      for (const { source, event, startDay, endDay, share } of state.farm.past) {
+        expect(source).toBeLessThanOrEqual(event);
         expect(startDay).toBe(state.log[event]!.day);
         expect(endDay).toBeGreaterThan(startDay);
         expect(share).toBeGreaterThan(0);
