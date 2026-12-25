@@ -55,18 +55,11 @@ A structure can be many things of one kind. `UNITS` in `src/view/settlement.ts` 
 - `dyed` names the parts of a design that take the colors of each copy, by the name of their mesh.
 - `footing` is `soil`, `ice`, or `deck`.
 
-## Stand-ins
+## Loose rock
 
-What has no design yet is a plain shape of the right size, made in `src/view/objects/stand-ins.ts`:
+A boulder and the stones for the dead have no designer. `src/view/objects/stand-ins.ts` breaks them out of a block with random cuts: rounded lumps for the boulder, and eight upright slabs of one meter for the stones, which take their color from the rock layers of the planet.
 
-| Object | Width × depth × height in meters |
-|---|---|
-| water-plant | 15.6 × 10.9 × 6.5 |
-| oxygen-plant | 13.2 × 8.9 × 5.0 |
-| foundry | 38.3 × 26.0 × 13.6 |
-| gangway | 2.6 × 18.8 × 4.1 |
-| landing-pad | 30.0 × 30.0 × 0.3 |
-| boulder | 1.0 × 0.9 × 0.6 |
+A new kind of structure can start the same way, as a plain shape of the right size, until a design replaces it.
 
 ## People
 
