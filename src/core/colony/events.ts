@@ -10,6 +10,8 @@ import type { ColonyEvent, EventKind } from './types.ts';
 export interface EventType {
   /** The first one is news of its own, so the telling sooner stops the clock for it. */
   first: boolean;
+  /** The world itself deals this blow, so the telling says what in this world does it. */
+  fromTheWorld: boolean;
   /**
    * When the story no longer tells of one more: after a few with the same `text`, or after a few
    * of this `kind`, whatever they are called. Null if each of them is news.
@@ -33,6 +35,7 @@ export interface EventType {
 
 const PLAIN: EventType = {
   first: false,
+  fromTheWorld: false,
   fades: null,
   counted: null,
   without: null,
@@ -60,6 +63,7 @@ export const EVENT_TYPES: Readonly<Record<EventKind, EventType>> = {
   storm: {
     ...PLAIN,
     first: true,
+    fromTheWorld: true,
     fades: 'text',
     counted: ['storm', 'storms'],
     without: ['the storm had passed them by?', 'Without the storm'],
@@ -69,6 +73,7 @@ export const EVENT_TYPES: Readonly<Record<EventKind, EventType>> = {
   flare: {
     ...PLAIN,
     first: true,
+    fromTheWorld: true,
     fades: 'text',
     counted: ['flare', 'flares'],
     without: ['the star had stayed calm?', 'Without the flare'],
@@ -77,6 +82,7 @@ export const EVENT_TYPES: Readonly<Record<EventKind, EventType>> = {
   quake: {
     ...PLAIN,
     first: true,
+    fromTheWorld: true,
     fades: 'text',
     counted: ['quake', 'quakes'],
     without: ['the ground had not shaken?', 'Without the quake'],
@@ -85,6 +91,7 @@ export const EVENT_TYPES: Readonly<Record<EventKind, EventType>> = {
   impact: {
     ...PLAIN,
     first: true,
+    fromTheWorld: true,
     without: ['the stone from the sky had missed them?', 'Without the impact'],
     blow: () => 'a hit by a small meteoroid',
   },

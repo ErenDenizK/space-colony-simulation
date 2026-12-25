@@ -45,8 +45,6 @@ const MOST = 8;
 const LONGEST_SILENCE = 0.3;
 /** Years after which nobody would still say that one thing came of another. */
 const REACH_YEARS = 3;
-/** Blows that the world deals. The first of each kind that is told says what in this world does it. */
-const FROM_THE_WORLD: ReadonlySet<EventKind> = new Set(['storm', 'quake', 'flare', 'impact']);
 /** Words of a reason, at most, so that it can be read in passing. */
 const LONGEST_REASON = 16;
 
@@ -201,9 +199,11 @@ function explain(record: Reading, event: ColonyEvent, toll: Toll, told: Set<stri
     told.add(reason);
     parts.push(reason);
   };
-  const isFirst = FROM_THE_WORLD.has(event.kind) && !told.has(event.kind);
+  // The first of each kind that is told says what in this world does it.
+  const { fromTheWorld } = EVENT_TYPES[event.kind];
+  const isFirst = fromTheWorld && !told.has(event.kind);
   if (isFirst) tell(reasonOf(event, told));
-  if (FROM_THE_WORLD.has(event.kind)) told.add(event.kind);
+  if (fromTheWorld) told.add(event.kind);
   const alone = event.people.length === 1 && (event.kind === 'death' || event.kind === 'birth');
   if (event.kind === 'death' && !alone) {
     // The text of the beat already counts them.
