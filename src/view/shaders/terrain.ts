@@ -51,8 +51,10 @@ void main() {
   }
 #endif
   // What stands or walks there has changed the ground. The light knows of it from the same map.
+  bool isBlock = cover.w > 0.5;
+  if (sea > 0.0) at.y += isBlock ? settledLift(position.xz) : settledHeight(position.xz);
   // Blocks lie on the finer mesh too, so they never sink with the coarse one.
-  if (sea > 0.0) at.y += cover.w > 0.5 ? settledLift(position.xz) : settledHeight(position.xz);
+  if (!isBlock) at.y -= sunken(position.xz);
   gl_Position = projectionMatrix * modelViewMatrix * vec4(at, 1.0);
 }
 `;

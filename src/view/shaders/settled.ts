@@ -67,10 +67,25 @@ float settledLift(vec2 at) {
 }
 `;
 
-/** Lifts the mesh. The ground around the eye has a finer mesh of its own, so the coarse one sinks below it. */
+/** Lifts the mesh. */
 export const SETTLED_VERTEX = /* glsl */ `
 ${SETTLED_MAP}
 uniform vec4 uNearGround; // middle along x and z of the finer mesh, half its width, and its step in meters, 0 without one
+uniform float uGroundStep; // step of the planet's mesh per meter from the town
+/**
+ * How far a corner sinks, in meters. The ground around the eye has a finer mesh of its own, and the
+ * coarse one goes out of its way, under water as well. No triangle with a sunken corner may reach
+ * past the border, or it would open a trench there, and they grow with the distance from the town.
+ */
+float sunken(vec2 at) {
+#ifdef FINE
+  return 0.0;
+#else
+  vec2 off = abs(at - uNearGround.xy);
+  float margin = max(2.6, 1.2 * length(at) * uGroundStep);
+  return uNearGround.w > 0.0 && max(off.x, off.y) < uNearGround.z - margin ? 3.0 : 0.0;
+#endif
+}
 /** Drifts without ways, and without anything that is smaller than a step of the planet's mesh. */
 float broadLift(vec2 at) {
   float share = settledShare(uSettledTown, at);
@@ -81,10 +96,10 @@ float broadLift(vec2 at) {
   return 0.25 * share * sum;
 }
 float settledHeight(vec2 at) {
-  vec2 off = abs(at - uNearGround.xy);
-  float edge = max(off.x, off.y);
   float lift = broadLift(at);
 #ifdef FINE
+  vec2 off = abs(at - uNearGround.xy);
+  float edge = max(off.x, off.y);
   // Whatever is narrower than two steps of this mesh would show its triangles as a saw, and a crest
   // that bends too sharply would show them as scallops. With these weights and distances, a tenth
   // of the first is left and a third of the second. The light still knows the exact form.
@@ -95,8 +110,6 @@ float settledHeight(vec2 at) {
   // A way is as narrow as the steps of the coarse mesh, which would cut it into teeth. So it is
   // relief only here, and farther away the light alone shows it.
   lift = mix(close, lift, smoothstep(0.7, 0.93, edge / uNearGround.z));
-#else
-  if (uNearGround.w > 0.0 && edge < uNearGround.z - 2.6) lift -= 3.0;
 #endif
   return lift;
 }

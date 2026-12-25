@@ -672,6 +672,7 @@ export class Stage {
       uSettledNear: value(new Vector4(0, 0, 1, 0)),
       uTread: value(new Vector4()),
       uNearGround: value(new Vector4(0, 0, 1, 0)),
+      uGroundStep: value((Math.PI * 2) / quality.terrainSegments),
       uCloudMap: value<Texture | null>(null),
       uCloudTurn: value(0),
       uLit: value<Texture | null>(null),
