@@ -13,7 +13,9 @@ uniform mat4 projectionMatrix;
 in vec3 position;
 in vec3 normal;
 in vec4 ground;
+in vec4 cover;
 in float sea;
+in float hole;
 #ifdef SEA
 ${SWELL}
 out float vLift;
@@ -21,12 +23,16 @@ out float vLift;
 out vec3 vPosition; // on the still sea
 out vec3 vNormal;
 out vec4 vGround;
+out vec4 vCover;
 out float vSea;
+out float vHole;
 void main() {
   vPosition = position;
   vNormal = normal;
   vGround = ground;
+  vCover = cover;
   vSea = sea;
+  vHole = hole;
   vec3 at = position;
 #ifdef SEA
   vLift = 0.0;
@@ -263,7 +269,9 @@ uniform vec4 uDeckShade; // middle of the settlement's shade on the deck, radius
 in vec3 vPosition;
 in vec3 vNormal;
 in vec4 vGround;
+in vec4 vCover;
 in float vSea;
+in float vHole; // meters that craters add to the ground, below 0 in them
 layout(location = 0) out vec4 outColor;
 
 /** Slope of small billows on a cloud deck. It fades where they get too small to see. */
@@ -333,7 +341,8 @@ void main() {
   // Towers of cloud would look like a crust, so of a deck only the slow swells remain.
   n = normalize(mix(n, up, mix(0.5, 0.86, uCloudWorld) * smoothstep(9000.0, 34000.0, away)));
   // Level ground is seen at a low angle, so a pixel on it is far longer than it is wide.
-  Craters craters = cratersAt(planet, turned(eye), turned(uStarDirection), turned(n), max(length(dFdx(planet)), length(dFdy(planet))));
+  vec2 pixel = vec2(length(dFdx(planet)), length(dFdy(planet)));
+  Craters craters = cratersAt(planet, turned(eye), turned(uStarDirection), turned(n), max(pixel.x, pixel.y), min(pixel.x, pixel.y));
   // Beside the town, a smooth map of the land hides the edges of the triangles.
   float near = uLayHalf > 0.0 ? smoothstep(0.95, 0.7, max(abs(vPosition.x), abs(vPosition.z)) / uLayHalf) : 0.0;
   near *= 1.0 - craters.touched;
@@ -401,9 +410,19 @@ void main() {
 #ifdef SEA
     bare *= smoothstep(0.0, 4.0, sea);
 #endif
-    color = coveredGround(vPosition, planet, altitude, level, walls, bare, vGround.b, vGround.g, worn, n, open);
-    cover = Cover(mix(1.0, -1.0, walls), walls, 0.0, worn);
+    // Level ground is seen at a low angle, so a pixel is far longer than it is wide.
+    float foot = sqrt(length(dFdx(vPosition)) * length(dFdy(vPosition)));
+    Land land;
+    // The wall of a young crater shows rock, and blocks lie around it.
+    vec4 lies = vCover;
+    lies.x = mix(lies.x, 0.42, clamp(craters.rocky, 0.0, 1.0));
+    lies.y = max(lies.y, craters.coarse);
+    lies.z = mix(lies.z, craters.fall, step(0.01, max(craters.coarse, craters.rocky)));
+    cover = coverAt(vPosition, planet, up, lies, walls, altitude, foot, n, open, land);
+    color = coveredGround(vPosition, planet, altitude, dot(n, up), 0.0, bare, vGround.b, vGround.g, worn, n, open);
+    cover.packed = worn;
     settle(vPosition, cover);
+    color = coverColor(cover, land, planet, altitude, color);
   }
 
 #ifdef SEA
@@ -447,10 +466,12 @@ void main() {
   }
 
   float dug = 1.0;
+  if (uRays[0].w > 0.0) color = mix(color, min(color * 1.3 + 0.1, 0.72), 0.8 * raysAt(planet));
 #ifdef SEA
   dug = 1.0 - wet;
 #endif
   n = leaned(n, up, craters.slope * dug);
+  filled = -up * vHole;
   Light light = lightAt(vPosition, n, open * mix(1.0, craters.open, dug), uPlain);
   holeLight(craters, dug, uPlain, altitude, dot(up, uStarDirection), color, light);
   vec3 result = reflected(color, light);
@@ -497,9 +518,14 @@ export const TERRAIN_DEPTH_VERTEX = /* glsl */ `
 precision highp float;
 uniform mat4 modelViewMatrix;
 uniform mat4 projectionMatrix;
+uniform vec3 uCenter;
+uniform float uFilled;
 in vec3 position;
+in float hole;
 void main() {
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  // The widest map is too coarse for the rims of craters, whose shadows the ground works out alone.
+  vec3 at = position - normalize(position - uCenter) * hole * uFilled;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(at, 1.0);
 }
 `;
 export const DEPTH_FRAGMENT = /* glsl */ `

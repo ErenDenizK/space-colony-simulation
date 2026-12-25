@@ -27,6 +27,22 @@ export interface GroundSample {
   aboveSea: number;
   /** Soft patches of a second ground color. */
   patch: number;
+  /** Meters of loose ground over the rock, before wind and stones make it uneven. */
+  deep: number;
+  /** What the slopes above have dropped here: 0 is dust or sand, 0.5 gravel, 1 blocks. */
+  coarse: number;
+  /** A number from 0 to 1 that stays the same down a slope, so that rills can follow it. */
+  fall: number;
+}
+
+/** Loose blocks of rock at a place: how they came there, how likely one is, and how large. */
+export interface Blocks {
+  /** 0 is a place without any, 1 is a heap of nothing else. */
+  likely: number;
+  /** Width of a usual block. Single ones may be three times as wide. */
+  meters: number;
+  /** Fallen from a wall above, or loosened from the rock right below. */
+  from: 'wall' | 'rock';
 }
 
 interface Seam {
@@ -46,6 +62,26 @@ interface Volcano {
   rise: number;
 }
 
+/** What water, wind, and slides have made of the land between a town and the walls around it. */
+interface Grade {
+  /** Meters by which the swell of the ground changes: rings outward, one row per direction. */
+  change: Float32Array;
+}
+
+/** Directions and rings of a grade, and where the last ring lies, in meters. */
+const GRADE_TURNS = 72;
+const GRADE_RINGS = 90;
+const GRADE_TO = 4500;
+/** Where the slope toward a wall begins, how far away a wall may stand, and how high its foot. */
+const GRADE_FROM = 300;
+const GRADE_WALL = 2800;
+const GRADE_FOOT = 0.045;
+/** Where the level ground of a town has gone over into the land where no wall stands, in meters. */
+const GRADE_EASE = 1200;
+/** The most that the slope may take from the land, and add to it, in meters. */
+const GRADE_CUT = 25;
+const GRADE_FILL = 60;
+
 interface Step {
   threshold: number;
   rise: number;
@@ -55,6 +91,16 @@ interface Step {
 function visible(wavelength: number, spacing: number): number {
   return smoothstep(2.2, 5, wavelength / Math.max(spacing, 0.01));
 }
+
+/** How far a wall spreads what it sheds over the plain, in meters, where walls are of usual width. */
+const APRON_REACH = 1500;
+/** Height of that apron at the foot of the wall, as a share of all that the wall rises. */
+const APRON_RISE = 0.24;
+/** Slope of the field of the mesas below which distances from it would run away, per meter. */
+const APRON_SLOPE = 1.7e-4;
+/** Height of the heap of broken rock right under a wall, as a share of the wall, and its slope. */
+const TALUS_RISE = 0.26;
+const TALUS_SLOPE = 0.6;
 
 /** Height of the ground below a town that stands by the water, in meters. */
 const PLAIN_ABOVE_SEA = 7;
@@ -83,6 +129,9 @@ export class Terrain {
     /** Whether the town stands by the water. */
     shore: boolean;
   } | null = null;
+
+  private grade: Grade | null = null;
+  private frame: SiteFrame | null = null;
 
   constructor(look: Look) {
     this.look = look;
@@ -151,21 +200,29 @@ export class Terrain {
       const y = 1 - (2 * (i + 0.5)) / count;
       const angle = i * 2.399963229728653;
       const flat = Math.sqrt(1 - y * y);
-      heights.push(this.landHeight([Math.cos(angle) * flat, y, Math.sin(angle) * flat], 400));
+      heights.push(this.landHeight([Math.cos(angle) * flat, y, Math.sin(angle) * flat], 400, true));
     }
     heights.sort((a, b) => a - b);
     return heights[Math.floor(this.look.sea.coverage * (count - 1))]!;
   }
 
   private rock = 0;
+  /** Height without walls, craters, and dunes: the swell of the ground and the aprons on it. */
+  private plain = 0;
+  private deep = 0;
+  private coarse = 0;
+  private fall = 0.5;
   /** Height of the broad basins and highlands, from about -1 to 1. */
   private basin = 0;
   private dune = 0;
   /** Dark seam between plates of ice, from 0 to 1. */
   private seam = 0;
 
-  /** Height of the solid ground, before the sea fills the low parts. */
-  private landHeight(d: Vector, spacing: number): number {
+  /**
+   * Height of the solid ground, before the sea fills the low parts. A `rough` shape
+   * has the walls and leaves out what they have shed.
+   */
+  private landHeight(d: Vector, spacing: number, rough = false): number {
     const look = this.look;
     const R = look.radius;
     const x = d[0] * R;
@@ -173,12 +230,9 @@ export class Terrain {
     const z = d[2] * R;
     const { broad, fine } = this;
 
-    // Broad basins and highlands.
-    const k0 = 1 / (R * 0.62);
-    let base = broad.value(x * k0 + 7.1, y * k0, z * k0) * 1.1;
-    base += broad.value(x * k0 * 2.1, y * k0 * 2.1 + 3.7, z * k0 * 2.1) * 0.5;
-    this.basin = base;
-    let height = base * look.relief * 0.75;
+    const swell = this.swell(x, y, z);
+    let height = swell;
+    const base = this.basin;
 
     if (look.cloudWorld) return this.cloudTop(x, y, z, height, spacing);
 
@@ -202,17 +256,48 @@ export class Terrain {
 
     this.rock = 0;
     this.seam = 0;
-    const first = (v - this.steps[0]!.threshold) / slope;
-    if (mesas > 0.01 && first > -900) {
+    this.deep = 1.5;
+    this.coarse = 0;
+    this.fall = 0.5;
+    let foot = 0;
+    const beyond = v - this.steps[0]!.threshold;
+    const reach = APRON_REACH * span;
+    // Far from a wall, the slope of the field may vanish, and with it every notion of distance.
+    const outside = Math.min(0, beyond / Math.max(slope, APRON_SLOPE / span));
+    if (mesas > 0.01 && outside > -reach) {
       // Gullies cut into the walls.
       const flute = visible(190, spacing);
       const flutes = fine.value(x / 190, y / 190, z / 190);
       const bays = broad.value(x / 520 + 2.3, y / 520, z / 520);
       const cut = (Math.abs(flutes) - 0.25) * 62 * flute + bays * 75;
-      for (const step of this.steps) {
+      const lowest = this.steps[0]!.rise * mesas;
+      let all = 0;
+      for (const step of this.steps) all += step.rise * mesas;
+      const near = clamp(1 + (outside + Math.min(0, cut)) / reach, 0, 1);
+      const high = Math.min(APRON_RISE * all, 0.62 * lowest);
+      if (!rough) {
+        // Everything on the apron came down from one place on the wall: straight up the slope.
+        const up = -outside / slope;
+        const [qx, qy, qz] = [x + gx * up, y + gy * up, z + gz * up];
+        const mouth = broad.value(qx / 640 + 6.1, qy / 640, qz / 640);
+        const spread = 0.16 + 0.5 * (1 - near);
+        const fan = Math.max(0, 1 - (mouth / spread) ** 2);
+        const far = 1 - near * near * near;
+        foot = high * near * near * (1 - 0.2 * far + 0.45 * fan * far);
+        const rills = fine.value(qx / 170, qy / 170 + 3.4, qz / 170) * visible(170, spacing);
+        this.fall = clamp(0.5 + mouth * 0.6 + rills * 0.22, 0, 1);
+        // Large pieces stay under the wall, and only gravel and sand reach the far end.
+        this.coarse = near * near * (0.6 + 0.3 * fan);
+        this.deep = 1.5 + 5 * near * (1 - near) * 4;
+      }
+      for (const [i, step] of this.steps.entries()) {
         const distance = (v - step.threshold) / slope + cut;
         const rise = step.rise * mesas;
-        height += rise * this.wall(distance, rise, spacing);
+        height +=
+          rise *
+          (rough
+            ? this.roughWall(distance, rise, spacing)
+            : this.wall(distance, rise, spacing, i === 0 ? high / rise : 0));
       }
       this.rock *= smoothstep(0, 0.3, mesas);
     }
@@ -220,12 +305,15 @@ export class Terrain {
     if (plates > 0.01) height += this.plateHeight(x, y, z, spacing) * plates;
     height += this.volcanoHeight(x, y, z);
 
-    // Rolling ground.
-    height += fine.value(x / 1400 + 1.7, y / 1400, z / 1400) * 34;
     const s1 = visible(330, spacing);
     if (s1 > 0) height += broad.value(x / 330, y / 330 + 9.2, z / 330) * 5.5 * s1;
     const s2 = visible(75, spacing);
     if (s2 > 0) height += fine.value(x / 75, y / 75, z / 75 + 4.4) * 0.9 * s2;
+
+    // Waves carry off what reaches them, so an apron never moves a coast.
+    if (foot > 0) foot *= smoothstep(2, 40, height - this.seaLevel);
+    height += foot;
+    this.plain = swell + foot;
 
     // Dunes gather in open ground, in fields with bare gaps between them.
     this.dune = 0;
@@ -247,6 +335,20 @@ export class Terrain {
       }
     }
     return height;
+  }
+
+  /** Broad basins and highlands, and the rolling ground between them. */
+  private swell(x: number, y: number, z: number): number {
+    const { relief, radius } = this.look;
+    const k = 1 / (radius * 0.62);
+    this.basin =
+      this.broad.value(x * k + 7.1, y * k, z * k) * 1.1 +
+      this.broad.value(x * k * 2.1, y * k * 2.1 + 3.7, z * k * 2.1) * 0.5;
+    return this.basin * relief * 0.75 + this.rolling(x, y, z);
+  }
+
+  private rolling(x: number, y: number, z: number): number {
+    return this.look.cloudWorld ? 0 : this.fine.value(x / 1400 + 1.7, y / 1400, z / 1400) * 34;
   }
 
   /** Mountains: sharp crests that gather in chains, with open country between them. */
@@ -327,21 +429,53 @@ export class Terrain {
     return height;
   }
 
-  /** Profile of a rock wall from 0 at its foot to 1 on top: talus, cliff, and a worn edge. */
-  private wall(distance: number, rise: number, spacing: number): number {
+  /**
+   * The same wall as somebody would sketch it. Towns choose their places by this shape, so that
+   * a change in how walls crumble does not move a town.
+   */
+  private roughWall(distance: number, rise: number, spacing: number): number {
     const talus = rise * 1.35;
     if (distance < -talus) return 0;
     const width = Math.max(9, spacing * 1.6);
     if (distance > width + 60) return 1;
+    if (distance < 0) {
+      const u = (distance + talus) / talus;
+      this.rock = Math.max(this.rock, 0.55 * smoothstep(0.35, 1, u));
+      return 0.36 * u * u;
+    }
+    this.rock = Math.max(this.rock, 1 - smoothstep(width, width + 22, distance));
+    return (
+      0.36 + 0.56 * smoothstep(0, width, distance) + 0.08 * smoothstep(width, width + 60, distance)
+    );
+  }
+
+  /**
+   * Profile of a rock wall from 0 at its foot to 1 on top: talus, cliff, and a worn edge. An apron
+   * may already bury the lowest share of it.
+   */
+  private wall(distance: number, rise: number, spacing: number, buried: number): number {
+    const talus = (rise * TALUS_RISE) / TALUS_SLOPE;
+    if (distance < -talus) return 0;
+    const width = Math.max(rise * 0.34, spacing * 1.6);
+    const open = 1 - buried;
+    if (distance > width + 60) return open;
+    const low = Math.min(TALUS_RISE, open * 0.6);
     let level: number;
     if (distance < 0) {
       const u = (distance + talus) / talus;
-      level = 0.36 * u * u;
-      this.rock = Math.max(this.rock, 0.55 * smoothstep(0.35, 1, u));
+      level = low * u ** 1.35;
+      this.rock = Math.max(this.rock, 0.35 * smoothstep(0.6, 1, u));
+      this.coarse = Math.max(this.coarse, lerp(0.5, 0.95, u));
+      this.deep = lerp(this.deep, lerp(3, 0.6, u), smoothstep(0, 0.3, u));
     } else {
-      level = 0.36 + 0.56 * smoothstep(0, width, distance);
-      level += 0.08 * smoothstep(width, width + 60, distance);
-      this.rock = Math.max(this.rock, 1 - smoothstep(width, width + 22, distance));
+      // Steepest above the talus, and rounder toward the top, where weather has had more time.
+      const u = Math.min(distance / width, 1);
+      level = low + (open - low - 0.05) * u * (1.6 - 0.6 * u);
+      level += 0.05 * smoothstep(width * 0.8, width + 60, distance);
+      const rock = 1 - smoothstep(width, width + 22, distance);
+      this.rock = Math.max(this.rock, rock);
+      this.deep = lerp(1, -1.5, rock);
+      this.coarse = lerp(this.coarse, 0.5, rock);
     }
     return level;
   }
@@ -369,14 +503,116 @@ export class Terrain {
     return height;
   }
 
+  /**
+   * Finds how the land between the settlement and each wall in view has to run so that the foot of the
+   * wall can be seen. The planet of the picture is small, and its ground bends away so fast
+   * that the edge of any plain is about a kilometer off. A real wall stands on what it has shed, in
+   * one long slope that gets steeper toward it. Here, the swell of the ground is replaced by such a slope. If the
+   * wall stands too low for that, it rises with its foot. Its shape, craters, and fans stay.
+   */
+  private gradeAround(direction: Vector): Grade {
+    const R = this.look.radius;
+    const frame = frameAt(direction, R);
+    this.landHeight(direction, 60);
+    const level = this.plain;
+    const step = GRADE_TO / (GRADE_RINGS - 1);
+    const raw = new Float32Array(GRADE_TURNS * GRADE_RINGS);
+    for (let i = 0; i < GRADE_TURNS; i += 1) {
+      const angle = (i / GRADE_TURNS) * Math.PI * 2;
+      const at = (r: number): Vector =>
+        directionFromSite(frame, Math.sin(angle) * r, 0, Math.cos(angle) * r);
+      const plainAt = (r: number): number => {
+        this.landHeight(at(r), 60);
+        return this.plain;
+      };
+      /** How far the planet has bent away at a distance. */
+      const bend = (r: number): number => (r * r) / (2 * R);
+      let wall = 0;
+      let last = this.sample(at(GRADE_FROM), 60).height;
+      for (let r = GRADE_FROM + 60; r < GRADE_WALL; r += 60) {
+        const { height, aboveSea } = this.sample(at(r), 60);
+        if (aboveSea < 4) break;
+        if (height - last > 60 * 0.3) {
+          wall = r;
+          break;
+        }
+        last = height;
+      }
+      // Right beside the town, nothing hides the foot of a wall.
+      const needed = smoothstep(450, 800, wall);
+      if (needed === 0) {
+        // Without a wall to climb to, the level ground of the town goes over into the land.
+        for (let ring = 0; ring < GRADE_RINGS && ring * step < GRADE_EASE; ring += 1) {
+          const r = ring * step;
+          const change = (level + bend(r) - plainAt(r)) * smoothstep(GRADE_EASE, GRADE_FROM, r);
+          raw[i * GRADE_RINGS + ring] = clamp(change, -GRADE_CUT, GRADE_FILL);
+        }
+        continue;
+      }
+      const from = Math.min(GRADE_FROM, wall * 0.5);
+      const natural = plainAt(wall);
+      const foot = Math.max(natural - bend(wall) - level, wall * GRADE_FOOT);
+      const lift = foot + bend(wall) + level - natural;
+      for (let ring = 0; ring < GRADE_RINGS; ring += 1) {
+        const r = ring * step;
+        const along = clamp((r - from) / (wall - from), 0, 1);
+        const change =
+          r < wall
+            ? (level + bend(r) + foot * Math.pow(along, 1.7) - plainAt(r)) * Math.min(1, r / from)
+            : lift * smoothstep(GRADE_TO, wall + 200, r);
+        raw[i * GRADE_RINGS + ring] = needed * clamp(change, -GRADE_CUT, GRADE_FILL);
+      }
+    }
+    // Neighboring directions meet different walls, so their lines are blended.
+    const change = new Float32Array(raw.length);
+    const reach = 4;
+    for (let i = 0; i < GRADE_TURNS; i += 1)
+      for (let ring = 0; ring < GRADE_RINGS; ring += 1) {
+        let sum = 0;
+        let weights = 0;
+        for (let k = -reach; k <= reach; k += 1) {
+          const weight = 1 + Math.cos((k / (reach + 1)) * Math.PI);
+          sum += weight * raw[((i + k + GRADE_TURNS) % GRADE_TURNS) * GRADE_RINGS + ring]!;
+          weights += weight;
+        }
+        change[i * GRADE_RINGS + ring] = sum / weights;
+      }
+    return { change };
+  }
+
+  /** Meters by which the ground at a place differs from its natural swell. */
+  private gradeAt(d: Vector): number {
+    const { grade, frame } = this;
+    if (!grade || !frame) return 0;
+    const R = this.look.radius;
+    const dot = (a: Vector): number => (a[0] * d[0] + a[1] * d[1] + a[2] * d[2]) * R;
+    if (dot(frame.up) < 0) return 0;
+    const [x, z] = [dot(frame.east), dot(frame.south)];
+    const r = Math.sqrt(x * x + z * z);
+    if (r >= GRADE_TO) return 0;
+    const turn = (Math.atan2(x, z) / (Math.PI * 2) + 1) * GRADE_TURNS;
+    const ring = (r / GRADE_TO) * (GRADE_RINGS - 1);
+    const [i, j] = [Math.floor(turn), Math.floor(ring)];
+    const at = (a: number, b: number): number =>
+      grade.change[(a % GRADE_TURNS) * GRADE_RINGS + Math.min(b, GRADE_RINGS - 1)]!;
+    return lerp(
+      lerp(at(i, j), at(i, j + 1), ring - j),
+      lerp(at(i + 1, j), at(i + 1, j + 1), ring - j),
+      turn - i,
+    );
+  }
+
   /** Levels the ground for a settlement around one direction. */
   prepare(direction: Vector, inner: number, outer: number): void {
     this.pad = null;
+    this.grade = null;
     if (this.look.cloudWorld) return;
-    const { height, crater } = this.sample(direction, 1);
+    this.frame = frameAt(direction, this.look.radius);
+    const { height } = this.sample(direction, 1);
     const plain = this.plainHeight(direction);
     const shore = plain < Infinity;
-    this.pad = { direction, height: Math.min(height - crater, plain), inner, outer, shore };
+    this.grade = this.gradeAround(direction);
+    this.pad = { direction, height: Math.min(height, plain), inner, outer, shore };
     this.craters.settle(direction);
   }
 
@@ -393,7 +629,8 @@ export class Terrain {
       const angle = (i / 8) * Math.PI * 2;
       const reach = i % 2 === 0 ? 8 : 15;
       const [x, z] = [Math.sin(angle), Math.cos(angle)];
-      const there = this.landHeight(directionFromSite(frame, x * reach, 0, z * reach), spacing);
+      const place = directionFromSite(frame, x * reach, 0, z * reach);
+      const there = this.landHeight(place, spacing) + this.gradeAt(place);
       sum += there;
       across += (there * x) / reach / 4;
       along += (there * z) / reach / 4;
@@ -417,11 +654,15 @@ export class Terrain {
     return Infinity;
   }
 
-  /** The ground in one direction. `spacing` is the distance between samples, in meters. */
-  sample(d: Vector, spacing: number): GroundSample {
+  /**
+   * The ground in one direction. `spacing` is the distance between samples, in meters. A
+   * `rough` answer has the walls and leaves out what they have shed.
+   */
+  sample(d: Vector, spacing: number, rough = false): GroundSample {
     const R = this.look.radius;
-    let height = this.landHeight(d, spacing);
-    let rock = this.rock;
+    let height = this.landHeight(d, spacing, rough) + this.gradeAt(d);
+    let { rock, deep, coarse } = this;
+    const { fall } = this;
     const basin = this.basin;
     let dune = Math.max(this.dune, this.seam * this.look.landforms.plates);
     const pad = this.pad;
@@ -454,6 +695,9 @@ export class Terrain {
         height = lerp(pad.height + rest, height, Math.max(keep, beach));
         rock *= keep;
         dune *= keep;
+        deep = lerp(2, deep, keep);
+        // People have picked up the stones where they walk and build.
+        coarse *= lerp(0.35, 1, keep);
         shore = 1 - keep;
       }
     }
@@ -478,6 +722,8 @@ export class Terrain {
       crater = 0;
       rock = 0;
       dune = 0;
+      coarse = 0;
+      deep = 9;
     } else if (sea !== 'none' && shore > 0) {
       // A town's beach runs out level, so that coarse triangles still meet the water in one line.
       height -= (shore * (BEACH_DROP * aboveSea)) / (aboveSea + BEACH_DROP);
@@ -488,6 +734,9 @@ export class Terrain {
       rock,
       dune,
       aboveSea: sea === 'none' ? 1e4 : aboveSea,
+      deep,
+      coarse,
+      fall,
       // The basins have a floor of their own, with an edge that can be seen from space.
       patch: clamp(
         0.9 * smoothstep(0.1, -0.02, basin + patchNoise * 0.13 + wide * 0.12) +
@@ -497,6 +746,18 @@ export class Terrain {
         1,
       ),
     };
+  }
+
+  /**
+   * How likely a loose block is at a place, and how large. They lie closest under a wall, and the
+   * largest roll farthest beyond its foot. Out on the plain, a few remain of rock that has broken up.
+   */
+  blocksAt(d: Vector): Blocks {
+    const { coarse, deep, rock, aboveSea } = this.sample(d, 4);
+    if (aboveSea < 0) return { likely: 0, meters: 0, from: 'rock' };
+    if (coarse > 0.08)
+      return { likely: coarse * (1 - 0.7 * rock), meters: lerp(0.4, 2.6, coarse), from: 'wall' };
+    return { likely: 0.08 * smoothstep(3, -0.5, deep), meters: 0.6, from: 'rock' };
   }
 
   private iceRidges(d: Vector, spacing: number): number {
