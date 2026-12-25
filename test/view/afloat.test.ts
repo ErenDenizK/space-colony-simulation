@@ -284,6 +284,26 @@ describe('a town at sea', () => {
   });
 });
 
+describe('a town that has lost a raft', () => {
+  it('leads nobody over the gap, even if the raft lay next to the first one', () => {
+    const { state } = runColony(createExperiment(undine, 4, {}, 90));
+    const lost = state.structures.find(({ kind, cell, sunkDay }) => {
+      return kind === 'raft' && cell === 4 && sunkDay !== null;
+    })!;
+    const plan = planSettlement(state.structures, flat, 'sea', FRONT, 'undine');
+    const day = lost.sunkDay! + 1;
+    let ways = 0;
+    for (const { placement, points } of plan.paths) {
+      const one = state.structures[plan.placements[placement]!.structure!]!;
+      if (one.builtDay > day || (one.clearedDay ?? one.sunkDay ?? Infinity) <= day) continue;
+      ways += 1;
+      for (let i = 0; i + 1 < points.length; i += 2)
+        expect(cellAt(...nearestCell(points[i]!, points[i + 1]!, FRONT))).not.toBe(4);
+    }
+    expect(ways).toBeGreaterThan(20);
+  });
+});
+
 describe('the names at the rail', () => {
   it('each have a place of their own, and the first ones hang before the visitor', () => {
     const days = Array.from({ length: 300 }, (_, i) => i * 60);

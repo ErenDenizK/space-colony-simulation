@@ -640,7 +640,9 @@ export class ShownColony {
           const { structure, until } = plan.placements[row]!;
           const isThere =
             structure === null || statusAt(state.structures[structure]!, day) === 'working';
-          return isThere && (until === undefined || until > day);
+          // Whoever is cut off by a gap stays where they are.
+          const isCutOff = plan.crossed?.get(row)?.some((cell) => !this.flotilla!.hasRaft(cell));
+          return isThere && !isCutOff && (until === undefined || until > day);
         },
       },
       (person) => (day - state.people[person]!.bornDay) / DAYS_PER_YEAR,

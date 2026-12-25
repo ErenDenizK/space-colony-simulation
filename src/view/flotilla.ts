@@ -64,6 +64,12 @@ export class Flotilla {
     this.decks = [DECK_HEIGHT, 1 / (2 * frame.distance)];
   }
 
+  /** Whether a raft lies in a cell on the day that is shown. */
+  hasRaft(cell: number): boolean {
+    const at = indexOf(placeOf(cell));
+    return ((this.cells[at >> 5]! >> (at & 31)) & 1) === 1;
+  }
+
   /** Moves to a day. */
   moveTo(day: number): void {
     this.day = day;

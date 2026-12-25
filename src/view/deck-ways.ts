@@ -59,19 +59,36 @@ class RaftWays {
   }
 }
 
-/** For each cell, the side through which people leave it for the first raft, by the shortest way. */
-export function wayHome(all: Iterable<number>): Map<number, number> {
-  const outBy = new Map<number, number>([[0, 0]]);
-  const cells = new Set(all);
-  for (let edge = [0]; edge.length > 0;) {
-    const next: number[] = [];
-    for (const cell of edge)
-      neighbors(cell).forEach((other, side) => {
-        if (!cells.has(other) || outBy.has(other)) return;
-        outBy.set(other, (side + 3) % 6);
-        next.push(other);
-      });
-    edge = next;
+/** Days without a raft that count as much as one more raft on the way. */
+const DAYS_FOR_A_DETOUR = 30;
+
+/**
+ * For each cell, the side through which people leave it for the first raft, by the shortest way.
+ * `missing` is the number of days on which no raft lies in a cell. People go around it for that.
+ */
+export function wayHome(
+  all: Iterable<number>,
+  missing: (cell: number) => number = () => 0,
+): Map<number, number> {
+  const outBy = new Map<number, number>();
+  const cost = new Map<number, number>([[0, 0]]);
+  const open = new Set(all).add(0);
+  while (open.size > 0) {
+    let [cell, least] = [-1, Infinity];
+    for (const one of open) {
+      const its = cost.get(one) ?? Infinity;
+      if (its < least) [cell, least] = [one, its];
+    }
+    if (cell === -1) break;
+    open.delete(cell);
+    if (cell === 0) outBy.set(0, 0);
+    neighbors(cell).forEach((other, side) => {
+      if (!open.has(other)) return;
+      const total = least + 1 + (cell === 0 ? 0 : missing(cell) / DAYS_FOR_A_DETOUR);
+      if (total >= (cost.get(other) ?? Infinity)) return;
+      cost.set(other, total);
+      outBy.set(other, (side + 3) % 6);
+    });
   }
   return outBy;
 }
@@ -100,6 +117,8 @@ const AT_RAIL: readonly (readonly [side: number, along: number])[] = [
 const RAIL_OUT = RAFT_HALF - 1.15;
 /** They look a little more to where the wind comes from than straight out. */
 const RAIL_TURN = 0.35;
+/** Nobody counts the days after this one. */
+const FAR_DAYS = 200 * 365;
 
 /** Ways from every door of a town at sea, as `planPaths` draws them on land, and from the rail. */
 export function planDeckWays(
@@ -109,10 +128,26 @@ export function planDeckWays(
   stands: Stands,
   front: number,
   corner: Steps,
-): { paths: WornPath[]; rail: AtRail[] } {
+): { paths: WornPath[]; rail: AtRail[]; crossed: Map<number, readonly number[]> } {
   const [s, c] = [Math.sin(front), Math.cos(front)];
   const raftOf = new Map(rafts.map((raft) => [raft.id, raft]));
-  const outBy = wayHome(rafts.map(({ cell }) => cell));
+  const cells = new Set(rafts.map(({ cell }) => cell));
+  const homes = new Map<string, Map<number, number>>();
+  /** The way home for somebody who lives there from one day to another. It hardly ever meets a gap. */
+  const homeward = (from: number, until: number): Map<number, number> => {
+    const end = Math.min(until, FAR_DAYS);
+    const missing = (cell: number): number => {
+      let days = end - from;
+      for (const raft of rafts)
+        if (raft.cell === cell)
+          days -= Math.max(0, Math.min(end, raft.until) - Math.max(from, raft.from));
+      return Math.max(days, 0);
+    };
+    const key = [...cells].map((cell) => Math.ceil(missing(cell))).join();
+    const known = homes.get(key) ?? wayHome(cells, missing);
+    homes.set(key, known);
+    return known;
+  };
 
   // One deck for each cell, with everything that ever stands there.
   const ways = new Map<number, RaftWays>();
@@ -129,7 +164,12 @@ export function planDeckWays(
   };
 
   /** The way from a place on a raft to the middle of the first one. */
-  const wayFrom = (raft: RaftLife, fromX: number, fromZ: number): Float32Array => {
+  const wayFrom = (
+    raft: RaftLife,
+    outBy: ReadonlyMap<number, number>,
+    fromX: number,
+    fromZ: number,
+  ): Float32Array => {
     const points: number[] = [fromX, fromZ];
     const add = (cell: number, line: readonly Flat[]): void => {
       const { x, z } = placeOfCell(placeOf(cell), front);
@@ -156,6 +196,7 @@ export function planDeckWays(
   };
 
   const paths: WornPath[] = [];
+  const crossed = new Map<number, readonly number[]>();
   /** Rows of the rafts at the watch. */
   const outermost: number[] = [];
   placements.forEach((p, row) => {
@@ -169,7 +210,14 @@ export function planDeckWays(
     if (!raft) return;
     const door = doorstepOf(p);
     const [doorX, doorZ] = door ? [door.x, door.z] : [p.x + 6 * s, p.z + 6 * c];
-    paths.push({ placement: row, points: wayFrom(raft, doorX, doorZ), width: 1.2 });
+    const { builtDay, clearedDay, sunkDay } = structures[p.structure]!;
+    const outBy = homeward(builtDay, Math.min(clearedDay ?? Infinity, sunkDay ?? Infinity));
+    const points = wayFrom(raft, outBy, doorX, doorZ);
+    paths.push({ placement: row, points, width: 1.2 });
+    const over: number[] = [];
+    for (let { cell } = raft; cell !== 0; cell = neighbors(cell)[outBy.get(cell)!]!)
+      over.push(cell);
+    crossed.set(row, over);
   });
   keepWays(
     paths,
@@ -185,6 +233,7 @@ export function planDeckWays(
   );
   const [first] = outermost;
   const raft = first === undefined ? undefined : raftOf.get(placements[first]!.structure!);
+  const outBy = homeward(0, Infinity);
   const rail = AT_RAIL.flatMap(([side, along]): AtRail[] => {
     if (!raft) return [];
     const angle = front + (side * Math.PI) / 3;
@@ -192,9 +241,9 @@ export function planDeckWays(
     const x = raft.x + RAIL_OUT * sin + along * cos;
     const z = raft.z + RAIL_OUT * cos - along * sin;
     const heading = angle + (side === 1 ? RAIL_TURN : -RAIL_TURN);
-    return [{ x, z, heading, path: wayFrom(raft, x, z), rafts: outermost }];
+    return [{ x, z, heading, path: wayFrom(raft, outBy, x, z), rafts: outermost }];
   });
-  return { paths, rail };
+  return { paths, rail, crossed };
 }
 
 /** Height of a deck or a bridge below a place at rest. `level` is the still water. */

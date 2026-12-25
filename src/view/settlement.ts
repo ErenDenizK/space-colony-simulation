@@ -70,6 +70,8 @@ export interface SettlementPlan {
   watch?: Overlook;
   /** Where its people stand in the evening, and where they think of their dead. */
   rail?: readonly AtRail[];
+  /** By row, the cells of all rafts over which the way from there to the first one leads. */
+  crossed?: ReadonlyMap<number, readonly number[]>;
   /** The same place on a town in the air, with everything that hangs around it. */
   aloft?: Watch;
 }
@@ -1016,7 +1018,7 @@ function planOnRafts(
   placements.push(...keptOnDecks(structures, fleet.rafts, front, fleet.corner, level));
   const days = names.map(({ day }) => day);
   placements.push(...namesOnRail(days, front, fleet.corner, level));
-  const { paths, rail } = planDeckWays(
+  const { paths, rail, crossed } = planDeckWays(
     placements,
     structures,
     fleet.rafts,
@@ -1028,6 +1030,7 @@ function planOnRafts(
     placements,
     paths,
     rail,
+    crossed,
     front,
     lookout: null,
     fleet,
