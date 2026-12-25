@@ -1,7 +1,10 @@
 /** Ships from outside: what they bring, whom they take home, and when they stop coming. */
 
 import { clamp, exp } from '../../math.ts';
+import { shareAfterClimb } from '../../planet/neighbors.ts';
+import type { PlanetFacts } from '../../planet/physics.ts';
 import { chanceWithin } from '../../random.ts';
+import { nitrogenTarget, yearsOfNitrogen } from '../air.ts';
 import {
   ageYears,
   countOf,
@@ -41,26 +44,86 @@ const LANDING_LOSS = 0.045;
  * Share of a ship's cargo that reaches the ground, relative to Mars.
  *
  * Strong gravity turns cargo into fuel for the landing. Invented, but the
- * direction follows from the rocket equation.
+ * direction follows from the rocket equation. Moons cost more, because their giant pulls as well.
  */
-export function landedShare(gravity: number): number {
-  return clamp(exp(-(gravity - 3.7) / 20), 0.3, 1.15);
+export function landedShare({ gravity, giant, surfacePressureBar }: PlanetFacts): number {
+  return clamp(exp(-(gravity - 3.7) / 20), 0.3, 1.15) * shareAfterClimb(giant, surfacePressureBar);
 }
 
 /** Ships fly when the orbits allow it, so a missed window costs a whole turn. */
-function scheduleNext(context: ColonyContext, skipped = 0): void {
-  const { state, experiment } = context;
+function scheduleNext(context: ColonyContext): void {
+  const { state, experiment, facts } = context;
   const { supply } = state;
-  const interval = experiment.planet.parameters.supplyIntervalYears * DAYS_PER_YEAR;
-  supply.window += 1 + skipped;
+  const interval = facts.supply?.intervalDays ?? Infinity;
+  do supply.window += 1;
+  while (supply.unsent.includes(supply.window));
+  supply.unsent = supply.unsent.filter((window) => window > supply.window);
+  if (supply.last !== null && supply.window > supply.last) {
+    supply.nextShipDay = null;
+    return;
+  }
   const early = fate(experiment, 'ship-delay', supply.window).between(-0.03, 0.05);
   supply.nextShipDay = Math.max(state.clock.day + 20, (supply.window + early) * interval);
+}
+
+/** The day on which the ship for a window leaves home. It is on its way for a part of a year, or years. */
+export function departureDay({ facts }: ColonyContext, window: number): number {
+  return facts.supply ? window * facts.supply.intervalDays - facts.supply.flightDays : Infinity;
+}
+
+/** How a cut or the end of the program is told, with the ships that nobody can call back. */
+function describeCut(forGood: boolean, missed: number, underWay: number): string {
+  if (forGood) {
+    if (underWay === 0) return 'The program ends. No more ships will come.';
+    return underWay === 1
+      ? 'The program ends. One ship is still on its way. It is the last.'
+      : `The program ends. ${underWay} ships are still on their way. They are the last.`;
+  }
+  const cut = 'The money for ships is cut.';
+  if (underWay === 0) {
+    return missed === 1
+      ? `${cut} The next ship will not come.`
+      : `${cut} The next ${missed} ships will not come.`;
+  }
+  const still =
+    underWay === 1
+      ? 'The ship that is on its way will still land.'
+      : `The ${underWay} ships that are on their way will still land.`;
+  const then = missed === 1 ? 'The one after that' : `The next ${missed} after that`;
+  return `${cut} ${still} ${then} will not come.`;
+}
+
+/**
+ * Stops ships at home, and returns how many are on their way. Money cannot call back a ship that
+ * has left, so this begins with the first window whose ship has not. With `missed` infinite, no
+ * other ship ever leaves.
+ */
+function cutShips(context: ColonyContext, missed: number): number {
+  const { state } = context;
+  const { supply } = state;
+  let window = supply.window;
+  let underWay = 0;
+  for (; departureDay(context, window) <= state.clock.day; window += 1)
+    if (!supply.unsent.includes(window)) underWay += 1;
+  if (missed === Infinity) supply.last = window - 1;
+  else
+    for (let left = missed; left > 0; window += 1) {
+      if (supply.unsent.includes(window)) continue;
+      supply.unsent.push(window);
+      left -= 1;
+    }
+  if (underWay === 0) {
+    supply.window -= 1;
+    scheduleNext(context);
+  }
+  return underWay;
 }
 
 function updateSupport(context: ColonyContext): void {
   const { state, experiment } = context;
   const { supply } = state;
-  if (supply.nextShipDay === null || state.society.leaving !== null) return;
+  if (supply.nextShipDay === null || supply.last !== null) return;
+  if (state.society.leaving !== null) return;
   const years = STEP_DAYS / DAYS_PER_YEAR;
   const mood = clamp(0.4 + 0.6 * state.society.morale, 0, 1);
   supply.support +=
@@ -77,7 +140,7 @@ function updateSupport(context: ColonyContext): void {
   const random = luck(context, 'support-cut');
   if (isSpared(context) || !random.chance(chanceWithin(rate, STEP_DAYS))) return;
   const forGood = random.chance(0.22);
-  const interval = experiment.planet.parameters.supplyIntervalYears;
+  const interval = context.facts.supply?.intervalYears ?? Infinity;
   const missed = Math.max(
     1,
     Math.round((random.between(1.2, 5) * clamp(interval, 0.7, 2)) / interval),
@@ -87,21 +150,13 @@ function updateSupport(context: ColonyContext): void {
     // Troubles in the colony count only once they have cost it goodwill at home.
     ...(supply.support < 0.5 ? recentEvents(state, ['death', 'shortage', 'unrest'], 700, 1) : []),
   ];
-  record(state, {
+  const underWay = cutShips(context, forGood ? Infinity : missed);
+  supply.trouble = record(state, {
     kind: 'support-changed',
     weight: forGood ? 3 : 2,
-    text: forGood
-      ? 'The program ends. No more ships will come.'
-      : missed === 1
-        ? 'The money for ships is cut. The next ship will not come.'
-        : `The money for ships is cut. The next ${missed} ships will not come.`,
+    text: describeCut(forGood, missed, underWay),
     causes,
   });
-  if (forGood) supply.nextShipDay = null;
-  else {
-    supply.window -= 1;
-    scheduleNext(context, missed);
-  }
   supply.support = 0.45;
 }
 
@@ -111,7 +166,7 @@ function unload(context: ColonyContext, capacity: number): string {
   let left = capacity;
   const people = living(state).length;
   const upkeep = yearlyUpkeep(context);
-  const years = Math.max(1, context.experiment.planet.parameters.supplyIntervalYears);
+  const years = Math.max(1, context.facts.supply?.intervalYears ?? 1);
   const load = (wanted: number): number => {
     const amount = clamp(wanted, 0, left);
     left -= amount;
@@ -125,6 +180,14 @@ function unload(context: ColonyContext, capacity: number): string {
         state.stocks.electronics,
     ),
   );
+  // Full rooms come before spare machines, but a ship cannot be all tanks.
+  const thin = state.shortages.nitrogen !== undefined;
+  const nitrogen =
+    state.air.asked === null || (!thin && yearsOfNitrogen(context) === Infinity)
+      ? 0
+      : load(
+          Math.min(capacity * (thin ? 0.45 : 0.3), nitrogenTarget(context) - state.stocks.nitrogen),
+        );
   const food =
     state.society.rationing > 0 || state.stocks.food < people * FOOD_USE * 120
       ? load(people * FOOD_USE * 300 * 1.5)
@@ -149,10 +212,11 @@ function unload(context: ColonyContext, capacity: number): string {
   // Ships come only as full as the colony needs. Nobody pays to land a heap of bolts.
   const parts = load(12_000 + upkeep.parts * years * 1.6 - state.stocks.parts);
   const material = load(Math.max(0, 50_000 - state.stocks.material));
-  move(state, 'ship cargo', { electronics, food, parts, material });
+  move(state, 'ship cargo', { electronics, food, parts, material, nitrogen });
   const items: string[] = [];
   if (parts > 500) items.push('spare parts');
   if (electronics > 100) items.push('electronics');
+  if (nitrogen > 500) items.push('nitrogen');
   if (food > 0) items.push('food');
   if (kits > 0) items.push(kits === 1 ? 'a reactor' : `${kits} reactors`);
   if (items.length === 0) items.push('small things from home');
@@ -216,6 +280,18 @@ function thinkAgain(context: ColonyContext, ship: number): void {
   });
 }
 
+/** Seats on a ship that can also carry freight instead: one for each tonne. */
+function seatsOf(capacity: number): number {
+  return Math.max(12, capacity / 1000);
+}
+
+/** How many people one ship takes home when everyone wants to leave. */
+export function roomForAll(context: ColonyContext): number {
+  const { supplyCargoTonnes } = context.experiment.planet.parameters;
+  const capacity = supplyCargoTonnes * 1000 * landedShare(context.facts);
+  return Math.floor(seatsOf(capacity) * CROWDING);
+}
+
 function takeLeavers(context: ColonyContext, seats: number, ship: number): number {
   const { state } = context;
   const here = living(state);
@@ -238,7 +314,11 @@ function takeLeavers(context: ColonyContext, seats: number, ship: number): numbe
       rest === 0
         ? 'The last people board the ship and leave.'
         : `${countOf(leavers.length, 'person', 'people')} ${leavers.length === 1 ? 'goes' : 'go'} home.` +
-          (everyone ? ` ${countOf(rest, 'person', 'people')} must wait for the next ship.` : ''),
+          (!everyone
+            ? ''
+            : state.supply.nextShipDay === null
+              ? ` ${countOf(rest, 'person', 'people')} must stay, because no other ship will come.`
+              : ` ${countOf(rest, 'person', 'people')} must wait for the next ship.`),
     causes: [
       ...(state.society.leaving === null ? [] : [{ event: state.society.leaving }]),
       { event: ship },
@@ -279,22 +359,26 @@ function welcome(context: ColonyContext, capacity: number): number {
   return seats;
 }
 
-/** Lands an ordinary ship, or loses it on the way down. */
-export function receiveShip(context: ColonyContext, ordered: boolean): void {
+/** Lands an ordinary ship, or loses it on the way down. A visitor's own ship left just now. */
+export function receiveShip(context: ColonyContext, left = context.state.clock.day): void {
   const { state, experiment } = context;
   const capacity =
-    experiment.planet.parameters.supplyCargoTonnes * 1000 * landedShare(context.facts.gravity);
+    experiment.planet.parameters.supplyCargoTonnes * 1000 * landedShare(context.facts);
   const random = luck(context, 'landing');
-  const waited = state.log.findLast(
-    (event) => event.kind === 'support-changed' || event.kind === 'ship-arrived',
-  );
+  const ordered = left === state.clock.day;
+  const { trouble } = state.supply;
+  // A ship that was already on its way when the money was cut ends no trouble.
+  const cut = trouble !== null && state.log[trouble]!.kind === 'support-changed';
+  const old = cut && state.log[trouble]!.day >= left;
+  const waited = cut && !old;
   if (!ordered && !isSpared(context) && random.chance(LANDING_LOSS)) {
-    record(state, {
+    const lost = record(state, {
       kind: 'ship-lost',
       weight: 2,
       text: 'The supply ship is lost on the way down, with everything on board.',
       causes: [{ fact: 'About one landing in twenty fails.' }],
     });
+    if (!old) state.supply.trouble = lost;
     return;
   }
   const seats = welcome(context, capacity);
@@ -309,29 +393,31 @@ export function receiveShip(context: ColonyContext, ordered: boolean): void {
         : `A ship lands with ${cargo}.`,
     causes: ordered
       ? [{ fact: 'You sent this ship.' }]
-      : waited?.kind === 'support-changed'
-        ? [{ event: waited.id }, { fact: 'The delayed ship has come at last.' }]
+      : waited
+        ? [{ event: trouble }, { fact: 'The delayed ship has come at last.' }]
         : [
             {
-              fact: `Ships come every ${spokenDays(experiment.planet.parameters.supplyIntervalYears * DAYS_PER_YEAR)}.`,
+              fact: `Ships come every ${spokenDays(context.facts.supply?.intervalDays ?? 0)}.`,
             },
           ],
   });
+  if (!old) state.supply.trouble = null;
   thinkAgain(context, event);
-  takeLeavers(context, Math.max(12, capacity / 1000), event);
+  takeLeavers(context, seatsOf(capacity), event);
 }
 
 export const supplySystem: ColonySystem = {
   id: 'supply',
   purpose: 'Brings cargo and people from outside, for as long as someone there cares.',
-  reads: ['clock', 'structures', 'power', 'labor', 'environment', 'site'],
+  reads: ['clock', 'structures', 'power', 'labor', 'environment', 'site', 'air'],
   writes: ['supply', 'people', 'counters', 'stocks', 'flows', 'society', 'log'],
   step(context) {
     const { state } = context;
     if (living(state).length === 0) return;
     updateSupport(context);
     if (state.supply.nextShipDay === null || state.clock.day < state.supply.nextShipDay) return;
+    const left = departureDay(context, state.supply.window);
     scheduleNext(context);
-    receiveShip(context, false);
+    receiveShip(context, left);
   },
 };

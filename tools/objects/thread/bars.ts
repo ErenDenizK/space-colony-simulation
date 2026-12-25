@@ -6,7 +6,8 @@
  * bars. For that it has to know which corners belong to one, and how thick it is.
  */
 
-import { Vector3 } from 'three';
+import { Vector3, type Matrix4 } from 'three';
+import { posed } from './joints.ts';
 import { AT, STRIDE, type RawMesh } from './raw.ts';
 
 export interface Bar {
@@ -15,6 +16,8 @@ export interface Bar {
   radius: number;
   /** The numbers of one corner, for color and finish. */
   sample: Float32Array;
+  /** On a skin: the numbers of one corner at each point, which know the bones there. */
+  carriers?: ReadonlyMap<Vector3, Float32Array>;
 }
 
 const THICKEST_METERS = 0.07;
@@ -91,20 +94,25 @@ function readBar(mesh: RawMesh, triangles: readonly number[]): Bar | null {
   const sorted = points
     .map((p) => ({ p, t: p.clone().sub(start).dot(along) }))
     .sort((a, b) => a.t - b.t);
-  const line: { p: Vector3; t: number; n: number }[] = [];
+  const cornerAt = new Map([...middle].map(([corner, p]) => [p, corner] as const));
+  const line: { p: Vector3; t: number; n: number; corner: number }[] = [];
   for (const { p, t } of sorted) {
     const last = line[line.length - 1];
     if (last && t - last.t < Math.max(radius, length / 90)) {
       last.n += 1;
       last.p.lerp(p, 1 / last.n);
       last.t += (t - last.t) / last.n;
-    } else line.push({ p: p.clone(), t, n: 1 });
+    } else line.push({ p: p.clone(), t, n: 1, corner: cornerAt.get(p)! });
   }
   if (line.length < 2) return null;
   const run = line.slice(1).reduce((sum, { p }, i) => sum + p.distanceTo(line[i]!.p), 0);
   if (Math.abs(run - length) > length * 0.12 + 2 * radius) return null;
   const sample = corners.slice(used[0]! * STRIDE, (used[0]! + 1) * STRIDE);
-  return { points: line.map(({ p }) => p), radius, sample };
+  const bar = { points: line.map(({ p }) => p), radius, sample };
+  if (sample[AT.skin] === 0) return bar;
+  const numbersOf = (corner: number): Float32Array =>
+    corners.slice(corner * STRIDE, (corner + 1) * STRIDE);
+  return { ...bar, carriers: new Map(line.map(({ p, corner }) => [p, numbersOf(corner)])) };
 }
 
 /** Takes the bars out of a mesh. */
@@ -157,12 +165,39 @@ function straightened(points: readonly Vector3[], error: number): Vector3[] {
   ];
 }
 
-/** Draws bars as tubes with `sides` flat sides, straightened by at most `error` meters. */
-export function drawBars(bars: readonly Bar[], sides: number, error: number): RawMesh {
+/** Where the points of a bar are when its skin is bent. */
+function bentPoints({ points, carriers }: Bar, matrices: readonly Matrix4[]): Vector3[] {
+  const corners = new Float32Array(points.length * STRIDE);
+  points.forEach((p, i) => {
+    corners.set(carriers!.get(p)!, i * STRIDE);
+    p.toArray(corners, i * STRIDE);
+  });
+  const there = posed({ corners, indices: new Uint32Array(0) }, matrices).corners;
+  return points.map((_, i) => new Vector3().fromArray(there, i * STRIDE));
+}
+
+/**
+ * Draws bars as tubes with `sides` flat sides, straightened by at most `error` meters. Bars on a
+ * skin also stay that true in `poses`.
+ */
+export function drawBars(
+  bars: readonly Bar[],
+  sides: number,
+  error: number,
+  poses: readonly (readonly Matrix4[])[] = [],
+): RawMesh {
   const corners: number[] = [];
   const indices: number[] = [];
-  for (const { points, radius, sample } of bars) {
-    const line = straightened(points, error);
+  for (const bar of bars) {
+    const { points, radius, carriers } = bar;
+    const kept = new Set(straightened(points, error));
+    if (carriers)
+      for (const matrices of poses) {
+        const there = bentPoints(bar, matrices);
+        const needed = new Set(straightened(there, error));
+        there.forEach((p, i) => needed.has(p) && kept.add(points[i]!));
+      }
+    const line = points.filter((p) => kept.has(p));
     let side = new Vector3(0.31, 0.2, 0.93);
     const rings = line.map((p, i) => {
       const along = (line[i + 1] ?? p).clone().sub(line[i - 1] ?? p).normalize();
@@ -175,7 +210,7 @@ export function drawBars(bars: readonly Bar[], sides: number, error: number): Ra
       return Array.from({ length: sides }, (_, k) => {
         const angle = (k / sides) * Math.PI * 2;
         const n = side.clone().multiplyScalar(Math.cos(angle)).addScaledVector(other, Math.sin(angle));
-        const corner = sample.slice();
+        const corner = (carriers?.get(p) ?? bar.sample).slice();
         p.clone().addScaledVector(n, radius).toArray(corner, AT.place);
         n.toArray(corner, AT.facing);
         corner[AT.bar] = radius;

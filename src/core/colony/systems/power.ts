@@ -2,6 +2,7 @@
 
 import { clamp } from '../../math.ts';
 import type { PlanetFacts } from '../../planet/physics.ts';
+import { nitrogenFromAir, nitrogenKilowattHours } from '../air.ts';
 import { living, outsideKelvin, structuresOf } from '../colony.ts';
 import {
   BATTERY_KILOWATT_HOURS,
@@ -16,7 +17,7 @@ import {
   WELL_DEPTH_KILOMETERS,
   WIND_ROTOR_AREA,
 } from '../content.ts';
-import { mainLoss } from '../burden.ts';
+import { mainLoss, raysAbove } from '../burden.ts';
 import { outageCauses, updateShortage } from '../trouble.ts';
 import {
   DAYS_PER_YEAR,
@@ -83,12 +84,16 @@ export function generatorOutput(facts: PlanetFacts, kind: StructureKind): number
   }
 }
 
-/** Heating or cooling for one house, in kilowatts. */
-export function houseClimatePower(context: ColonyContext): number {
-  const site = context.facts.site;
-  const difference = Math.abs(292 - outsideKelvin(context));
-  const windChill = 0.6 + 0.4 * clamp(site.airDensity, 0, 2);
+/** Heating or cooling for one house in kilowatts, at a temperature outside. */
+export function climateKilowatts(outside: number, airDensity: number): number {
+  const difference = Math.abs(292 - outside);
+  const windChill = 0.6 + 0.4 * clamp(airDensity, 0, 2);
   return 0.045 * difference * windChill;
+}
+
+/** Heating or cooling for one house now, in kilowatts. */
+export function houseClimatePower(context: ColonyContext): number {
+  return climateKilowatts(outsideKelvin(context), context.facts.site.airDensity);
 }
 
 /** Share of a greenhouse's light that the star supplies for free. */
@@ -115,6 +120,8 @@ export function measurePowerDemand(context: ColonyContext): PowerDemand {
   const waterPower =
     (waterPlants * WATER_PLANT_OUTPUT * 0.6 * facts.waterKilowattHoursPerKilogram) / 24;
   const oxygenPower = (oxygenPlants * 34 * 0.6 * OXYGEN_KILOWATT_HOURS) / 24;
+  const nitrogenPower =
+    nitrogenFromAir(facts) > 0 ? (state.air.wonPerDay * nitrogenKilowattHours(facts)) / 24 : 0;
   const envelopes = structuresOf(state, 'lifting-envelope').length * 2;
   let industry = 0;
   for (const kind of ['clinic', 'school'] as const) {
@@ -131,6 +138,7 @@ export function measurePowerDemand(context: ColonyContext): PowerDemand {
       houses * houseClimatePower(context) +
       waterPower +
       oxygenPower +
+      nitrogenPower +
       envelopes,
     farming:
       structuresOf(state, 'greenhouse').length * (6 + lamps * (1 - naturalCropLight(context))),
@@ -212,7 +220,7 @@ function explainPowerShortage(context: ColonyContext): EventCause[] {
   }
   if (state.environment.winter !== null) causes.push({ event: state.environment.winter });
   if (state.labor.coverage.engineer < 0.75) {
-    causes.push(...mainLoss(state, 6 * DAYS_PER_YEAR, 0.15), {
+    causes.push(...mainLoss(state, 6 * DAYS_PER_YEAR, 0.15), ...raysAbove(context), {
       fact: 'There are too few engineers to keep the generators at full output.',
     });
   }
@@ -222,7 +230,7 @@ function explainPowerShortage(context: ColonyContext): EventCause[] {
 export const powerSystem: ColonySystem = {
   id: 'power',
   purpose: 'Compares power made with power needed, and sheds load in a fixed order.',
-  reads: ['environment', 'people', 'structures', 'labor', 'society', 'site'],
+  reads: ['environment', 'people', 'structures', 'labor', 'society', 'site', 'air'],
   writes: ['power', 'shortages', 'log'],
   step(context) {
     const demand = measurePowerDemand(context);

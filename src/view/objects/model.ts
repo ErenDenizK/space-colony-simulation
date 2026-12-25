@@ -10,9 +10,9 @@
 
 import { BufferAttribute, BufferGeometry } from 'three';
 import type { Corners } from './corners.ts';
-import type { ObjectLamp, Opening, Stand } from './manifest.ts';
+import type { Doorway, MotionEntry, ObjectLamp, Opening, Stand } from './manifest.ts';
 
-export type { ObjectLamp, Opening, Stand };
+export type { Doorway, ObjectLamp, Opening, Stand };
 
 /** How a surface responds to light. Stored per corner, so one model needs one draw call. */
 export const FINISH = {
@@ -30,8 +30,20 @@ export const FINISH = {
   rock: 5,
   /** Glass or clear film that the eye sees through. */
   film: 6,
+  /**
+   * Parts of a person indoors, lit like a room. Their paint is a share of a color that each copy
+   * brings along. See `src/view/objects/people.ts`.
+   */
+  skin: 7,
+  hair: 8,
+  top: 9,
+  trousers: 10,
 } as const;
 export type Finish = (typeof FINISH)[keyof typeof FINISH];
+
+/** Whether the lamps of a room light a finish. */
+export const isIndoors = (finish: number): boolean =>
+  finish === FINISH.room || finish >= FINISH.skin;
 
 /** Most lamps that one object can light separately. */
 export const MAX_LAMPS = 8;
@@ -49,12 +61,27 @@ export interface Level {
 export interface ObjectMesh {
   /**
    * Meters, y up, origin on the ground in the middle, front toward +z.
-   * Attributes: `position`, `normal`, `paint`, and `trait`, as in `corners.ts`.
+   * Attributes: `position`, `normal`, `paint`, and `trait`, as in `corners.ts`. What moves also
+   * has `joint`.
    */
   geometry: BufferGeometry;
   /** Whether it has thin bars and clear films, which are drawn after the rest. */
   bars: boolean;
   films: boolean;
+}
+
+/** What moves in an object. */
+export interface ModelJoints {
+  count: number;
+  /** How far any corner leaves the space of the object at rest, in meters. */
+  strays: number;
+  motions: Readonly<Record<string, MotionEntry>>;
+  /** The bone of each joint, if the object is one body that can be posed live. */
+  bones: readonly number[] | null;
+  /** Where the motions begin in the texture of `motions.ts`. Null until they are there. */
+  address: number | null;
+  /** Asks for them. Does nothing if they are there or on their way. */
+  request: () => void;
 }
 
 export interface ObjectModel {
@@ -73,15 +100,20 @@ export interface ObjectModel {
   outside: number | null;
   /** A thing inside a house. The lamps of that house light it. */
   hosted: boolean;
+  /** Null for what never moves. */
+  joints: ModelJoints | null;
+  /** Where people walk in and out, if it can open there. */
+  door: Doorway | null;
 }
 
 /** Puts corners where the graphics card finds them. */
-export function meshOf({ position, normal, paint, trait, index, parts }: Corners): ObjectMesh {
+export function meshOf({ position, normal, paint, trait, joint, index, parts }: Corners): ObjectMesh {
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new BufferAttribute(position, 3));
   geometry.setAttribute('normal', new BufferAttribute(normal, 4, true));
   geometry.setAttribute('paint', new BufferAttribute(paint, 4, true));
   geometry.setAttribute('trait', new BufferAttribute(trait, 4, true));
+  if (joint) geometry.setAttribute('joint', new BufferAttribute(joint, 4));
   geometry.setIndex(new BufferAttribute(index, 1));
   let start = 0;
   parts.forEach((count, group) => {

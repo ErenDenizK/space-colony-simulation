@@ -3,11 +3,12 @@
  *
  *   node tools/shoot.ts <folder> '<json>'
  *
- * The JSON holds `load` (what to show) and `shots` (a name and an eye for each
- * picture). See `src/app/lab.ts` for the fields.
+ * The JSON, or the file that it names, holds `load` (what to show) and `shots`
+ * (a name and an eye for each picture). See `src/app/lab.ts` for the fields.
+ * Ends with an error when the graphics card or the page complains.
  */
 
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { chromium } from 'playwright';
 import { createServer } from 'vite';
 import { makeObjects } from './objects/make.ts';
@@ -20,7 +21,8 @@ interface Job {
 
 const [folder, json] = process.argv.slice(2);
 if (!folder || !json) throw new Error('Usage: node tools/shoot.ts <folder> <json>');
-const jobs = JSON.parse(json) as Job | Job[];
+const text = json.endsWith('.json') ? readFileSync(json, 'utf8') : json;
+const jobs = JSON.parse(text) as Job | Job[];
 mkdirSync(folder, { recursive: true });
 
 const server = await createServer({
@@ -54,7 +56,10 @@ for (const job of Array.isArray(jobs) ? jobs : [jobs]) {
     if (message.type() === 'error' || message.type() === 'warning')
       console.log(`[${message.type()}]`, text.slice(0, 3000));
   });
-  page.on('pageerror', (error) => console.log('[page error]', error.message));
+  page.on('pageerror', (error) => {
+    process.exitCode = 1;
+    console.log('[page error]', error.message);
+  });
   await page.goto(`http://127.0.0.1:${address.port}/lab.html`);
   await page.waitForFunction(() => 'lab' in window);
   const loaded = await page.evaluate(
@@ -75,7 +80,6 @@ for (const job of Array.isArray(jobs) ? jobs : [jobs]) {
       const url = document.querySelector('canvas')!.toDataURL('image/png');
       return { info, url };
     }, shot);
-    const { writeFileSync } = await import('node:fs');
     writeFileSync(`${folder}/${name}.png`, Buffer.from(result.url.split(',')[1]!, 'base64'));
     console.log(name, JSON.stringify(result.info));
   }

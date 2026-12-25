@@ -8,11 +8,13 @@
  */
 
 import type { Structure, StructureKind } from '../core/colony/types.ts';
-import { clamp, smoothstep } from '../core/math.ts';
+import { clamp, lerp, smoothstep } from '../core/math.ts';
 import { RandomStream } from '../core/random.ts';
+import { layStones, type Remembered } from './graves.ts';
 import { chooseLookout, heapAt, type Lookout } from './lookout.ts';
 import type { Pattern } from './look.ts';
 import { objectModel, type ObjectKind } from './objects/catalog.ts';
+import type { Movement } from './objects/motions.ts';
 import { planPaths, type WornPath } from './paths.ts';
 
 export interface Placement {
@@ -27,12 +29,21 @@ export interface Placement {
   /** Turn around its own forward axis, in radians. */
   roll?: number;
   scale: number;
+  /** How it moves now. Without one, it stands as it was designed. See `docs/objects.md`. */
+  motion?: Movement;
   /** Day on which a new structure takes the place of this fallen one. */
   until?: number;
   /** Day on which scenery appears. Without one, it has always been there. */
   from?: number;
   /** Row of the house whose lamps light it, for people indoors. */
   host?: number;
+  /** For what moves outside: whether its lamps are off, and how neglected it looks, packed. */
+  dark?: boolean;
+  neglect?: number;
+  /** It stands on the heap of soil, so what is heaped around it has that color too. */
+  dug?: boolean;
+  /** Colors of a person indoors, as `figureOf` packs them. */
+  dyes?: number;
 }
 
 export interface SettlementPlan {
@@ -49,8 +60,12 @@ export interface SettlementPlan {
 export interface HeapPlan {
   /** Direction of the evening light as an angle around y, or null without a star. */
   glow: number | null;
+  /** Direction in which a giant stands over the horizon. It counts for more than the evening. */
+  giant?: number | null;
   /** Its size at the end, against the shape in `lookout.ts`. */
   scale: number;
+  /** One for each of the dead who got one, in the order in which they are set. */
+  stones: readonly Remembered[];
 }
 
 /** Day by which rovers have worn a track to the heap. */
@@ -90,7 +105,7 @@ const rows = (across: number, along: number, right: number, forward: number): Un
   }));
 
 /** Structures that are many things of one kind, side by side. */
-const UNITS: Partial<Record<ObjectKind, readonly Unit[]>> = {
+export const UNITS: Partial<Record<ObjectKind, readonly Unit[]>> = {
   // About 600 square meters of beds.
   greenhouse: rows(2, 3, 17.6, 6.4),
   // About 2,000 square meters of film. People paced the rows off, so no two of them line up.
@@ -168,6 +183,18 @@ function ahead(front: number, right: number, forward: number): { x: number; z: n
   const s = Math.sin(front);
   const c = Math.cos(front);
   return { x: right * c + forward * s, z: forward * c - right * s };
+}
+
+/** How far the ground around a place lies above or below its middle, in meters. */
+function unevenness(probe: GroundProbe, { x, z }: { x: number; z: number }, reach: number): number {
+  const { y, steep } = probe(x, z);
+  if (steep) return Infinity;
+  return Math.max(
+    ...Array.from({ length: 8 }, (_, i) => {
+      const angle = (i / 8) * Math.PI * 2;
+      return Math.abs(probe(x + Math.sin(angle) * reach, z + Math.cos(angle) * reach).y - y);
+    }),
+  );
 }
 
 function homeSlots(
@@ -415,6 +442,7 @@ function fieldSlots(
 function groundSlots(
   pattern: Pattern,
   front: number,
+  windward: number,
   probe: GroundProbe,
   key: string,
 ): Record<District, Slot[]> {
@@ -425,14 +453,21 @@ function groundSlots(
   const round = pattern === 'ring';
   return {
     homes: sorted(homeSlots(pattern, front, probe, random)),
-    works: sorted(fieldSlots(front, behind, 0.62, round ? 128 : 74, 37, 40, 5, true, random)),
+    // Their gates open toward the homes. That is where people come from, and it is where they look
+    // to see whether the works still have light.
+    works: sorted(fieldSlots(front, behind, 0.62, round ? 128 : 74, 37, 40, 5, true, random)).map(
+      (slot) => ({ ...slot, heading: slot.heading + Math.PI }),
+    ),
     gardens: sorted(
       fieldSlots(front, behind + 1.22, 0.5, round ? 150 : 112, 41, 27, 1.5, true, random),
     ),
     panels: sorted(fieldSlots(front, behind - 1.2, 0.42, 190, 66, 78, 2, false, random)),
     reactors: sorted(fieldSlots(front, behind + 0.42, 0.25, 420, 70, 70, 10, true, random)),
     wells: sorted(fieldSlots(front, behind - 0.15, 0.95, 250, 84, 84, 20, true, random)),
-    wind: sorted(fieldSlots(front, behind + 0.1, 1.2, 380, 95, 105, 24, false, random)),
+    // Rotors face the wind.
+    wind: sorted(fieldSlots(front, behind + 0.1, 1.2, 380, 95, 105, 24, false, random)).map(
+      (slot) => ({ ...slot, heading: windward }),
+    ),
   };
 }
 
@@ -444,25 +479,111 @@ export function planSettlement(
   front: number,
   key: string,
   /** What people dig out. */
-  heap: HeapPlan = { glow: null, scale: 1 },
+  heap: HeapPlan = { glow: null, scale: 1, stones: [] },
+  /** Where the wind comes from, as an angle around y. */
+  windward = front + 0.5 + Math.PI,
 ): SettlementPlan {
   return pattern === null
     ? planFloating(structures, front, key)
-    : planOnGround(structures, probe, pattern, front, key, heap);
+    : planOnGround(structures, probe, pattern, front, windward, key, heap);
 }
 
 /** Days that people need to clear a wreck away before they build in its place. */
 const CLEARING_DAYS = 100;
+
+interface Circle {
+  x: number;
+  z: number;
+  r: number;
+}
 
 function planOnGround(
   structures: readonly Structure[],
   probe: GroundProbe,
   pattern: Pattern,
   front: number,
+  windward: number,
   key: string,
   heap: HeapPlan,
 ): SettlementPlan {
-  const slots = groundSlots(pattern, front, probe, key);
+  const slots = groundSlots(pattern, front, windward, probe, key);
+  const heightAt = (x: number, z: number): number => probe(x, z).y;
+  let town = layTown(structures, probe, pattern, front, slots, []);
+  const lookout = chooseLookout(
+    town.placements.map(({ kind, variant, x, y, z }) => {
+      const { width, depth } = objectModel(kind, variant);
+      return { x, y, z, radius: Math.hypot(width, depth) / 2, home: kind === 'house' };
+    }),
+    front,
+    heap.glow,
+    (x, z) => {
+      const { y, steep, wet } = probe(x, z);
+      return { y, firm: !steep && !wet };
+    },
+    heap.giant,
+  );
+  if (lookout) {
+    const at = heapAt(lookout, heap.scale, heightAt);
+    const { sin, cos } = { sin: Math.sin(at.heading), cos: Math.cos(at.heading) };
+    const under = [-50, -20, 10, 40].map((along) => ({
+      x: at.x + sin * along * heap.scale,
+      z: at.z + cos * along * heap.scale,
+      r: 34 * heap.scale,
+    }));
+    const { fixed } = town;
+    const stones = layStones(
+      heap.stones,
+      lookout,
+      heap.scale,
+      (x, z, radius) => {
+        const { steep, wet } = probe(x, z);
+        return !steep && !wet && isFree(fixed, x, z, radius);
+      },
+      heightAt,
+      key,
+    );
+    // Nobody builds on the field, or in front of it. So the homes find their places once more.
+    if (stones.length > 0)
+      town = layTown(structures, probe, pattern, front, slots, [
+        ...under,
+        ...stones.flatMap(({ x, z }) =>
+          [1, 0.8].map((share) => ({
+            x: lerp(lookout.x, x, share),
+            z: lerp(lookout.z, z, share),
+            r: 4,
+          })),
+        ),
+      ]);
+    else town.taken.push(...under);
+    town.placements.push(
+      { ...at, kind: 'spoil-heap', variant: 0, structure: null, from: HEAP_FROM },
+      ...stones,
+    );
+  }
+  const { placements, taken } = town;
+  const paths = planPaths(placements, key);
+  scatterBoulders(placements, probe, (x, z, r) => isFree(taken, x, z, r), key);
+  return { placements, paths, front, lookout };
+}
+
+function isFree(taken: readonly Circle[], x: number, z: number, r: number): boolean {
+  return taken.every((other) => (other.x - x) ** 2 + (other.z - z) ** 2 > (other.r + r) ** 2);
+}
+
+/** Finds a place for every structure of a town, in the order in which they were built. */
+function layTown(
+  structures: readonly Structure[],
+  probe: GroundProbe,
+  pattern: Pattern,
+  front: number,
+  slots: Readonly<Record<District, readonly Slot[]>>,
+  reserved: readonly Circle[],
+): {
+  placements: Placement[];
+  /** Ground that is not free, and the part of it that was so before the first house. */
+  taken: Circle[];
+  fixed: Circle[];
+} {
   const next: Record<District, number> = {
     homes: 0,
     works: 0,
@@ -473,9 +594,8 @@ function planOnGround(
     wind: 0,
   };
   const placements: Placement[] = [];
-  const taken: { x: number; z: number; r: number }[] = [];
-  const free = (x: number, z: number, r: number): boolean =>
-    taken.every((other) => (other.x - x) ** 2 + (other.z - z) ** 2 > (other.r + r) ** 2);
+  const taken: Circle[] = [...reserved];
+  const free = (x: number, z: number, r: number): boolean => isFree(taken, x, z, r);
   const heightAt = (x: number, z: number): number => probe(x, z).y;
   const settle = (structure: Structure, slot: Slot): void => {
     const { width, depth } = footprint(structure.kind, structure.id);
@@ -500,11 +620,12 @@ function planOnGround(
   const round = pattern === 'ring';
   const mast = round ? ahead(front, 27, -72) : place(front, 0.4, 7);
   put('mast', { ...mast, heading: front, cost: 0 });
-  // Ships come down beside the homes, on the first side with solid ground.
-  const landing =
-    [1.02, 1.5, -1.35, 2.1, -1.9, 2.7]
-      .map((angle) => place(front, angle, round ? 235 : 205))
-      .find(({ x, z }) => !probe(x, z).steep) ?? place(front, 1.02, 205);
+  // Ships come down beside the homes. A pad is stiff, so it takes the first side with level ground,
+  // or else the most level one.
+  const landing = [1.02, 1.5, -1.35, 2.1, -1.9, 2.7]
+    .map((angle) => place(front, angle, round ? 235 : 205))
+    .map((at) => ({ ...at, uneven: unevenness(probe, at, 13) }))
+    .reduce((best, at) => (best.uneven > 0.1 && at.uneven < best.uneven ? at : best));
   const pad = { ...landing, heading: front, cost: 0 };
   put('landing-pad', pad);
   put('landing-ship', pad);
@@ -518,6 +639,8 @@ function planOnGround(
       : { ...ahead(front, 29, -20), heading: front - 0.9, cost: 0 },
   };
   for (const slot of Object.values(heart)) taken.push({ x: slot.x, z: slot.z, r: 16 });
+
+  const fixed = [...taken];
 
   const used = new Set<Slot>();
   const fallen = new Map<StructureKind, { day: number; structure: number; slot: Slot }[]>();
@@ -565,32 +688,7 @@ function planOnGround(
     if (fell !== undefined) wrecks.push({ day: fell, structure: structure.id, slot: chosen });
     settle(structure, chosen);
   }
-  const lookout = chooseLookout(
-    placements.map(({ kind, variant, x, y, z }) => {
-      const { width, depth } = objectModel(kind, variant);
-      return { x, y, z, radius: Math.hypot(width, depth) / 2, home: kind === 'house' };
-    }),
-    front,
-    heap.glow,
-    (x, z) => {
-      const { y, steep, wet } = probe(x, z);
-      return { y, firm: !steep && !wet };
-    },
-  );
-  if (lookout) {
-    const at = heapAt(lookout, heap.scale);
-    placements.push({ ...at, kind: 'spoil-heap', variant: 0, structure: null, from: HEAP_FROM });
-    const { sin, cos } = { sin: Math.sin(at.heading), cos: Math.cos(at.heading) };
-    for (const along of [-50, -20, 10, 40])
-      taken.push({
-        x: at.x + sin * along * heap.scale,
-        z: at.z + cos * along * heap.scale,
-        r: 34 * heap.scale,
-      });
-  }
-  const paths = planPaths(placements, key);
-  scatterBoulders(placements, probe, free, key);
-  return { placements, paths, front, lookout };
+  return { placements, taken, fixed };
 }
 
 /** Leaves loose rock where nobody has cleared it away: more of it farther out. */
@@ -635,7 +733,7 @@ const DECK = { length: 34, depth: 15 };
 /** Decks of a raft lie one behind the other, this far from middle to middle. */
 const DECK_STEP = 27;
 /** Where the gate of a deck is, to the right of its middle, in meters. */
-const GATE = 7.4;
+const GATE = 14.7;
 const RAFT_DECKS = 3;
 /** Rafts keep their distance, so that no envelope ever touches another. */
 const RAFT_STEP = 67;

@@ -4,6 +4,8 @@ import type { ColonyState, Person, Structure } from '../../src/core/colony/types
 import { createExperiment } from '../../src/core/experiment.ts';
 import { PRESETS } from '../../src/core/planet/presets.ts';
 import {
+  BED_STEPS,
+  BED_UNIT,
   NEGLECT_STEPS,
   NeglectRecord,
   WRECK_STEPS,
@@ -105,6 +107,27 @@ describe('a neglect record', () => {
 });
 
 describe('the packed number', () => {
+  it('keeps beds and frost apart from the wear', () => {
+    for (const straw of [0, 1 / 7, 1])
+      for (const bare of [0, 3 / 7, 1])
+        for (const [neglect, wreck, hoar] of [
+          [0, 0, 0],
+          [0.525, 0.35, 4 / 7],
+          [1, 1, 1],
+        ] as const) {
+          const packed = Math.fround(packNeglect({ neglect, wreck }, { straw, bare }, hoar));
+          const steps = Math.floor(packed / BED_UNIT + 1e-4);
+          const digit = (place: number): number =>
+            (Math.floor(steps / (BED_STEPS + 1) ** place) % (BED_STEPS + 1)) / BED_STEPS;
+          expect(digit(0)).toBeCloseTo(straw, 5);
+          expect(digit(1)).toBeCloseTo(bare, 5);
+          expect(digit(2)).toBeCloseTo(hoar, 5);
+          const worn = packed % BED_UNIT;
+          expect(Math.floor(worn / 2 + 1e-4) / WRECK_STEPS).toBeCloseTo(wreck, 3);
+          expect(worn - 2 * Math.floor(worn / 2 + 1e-4)).toBeCloseTo(neglect, 3);
+        }
+  });
+
   it('keeps both values, also when stored as a 32-bit float', () => {
     for (const neglect of [0, 0.025, 0.5, 1])
       for (const wreck of [0, 0.05, 1]) {

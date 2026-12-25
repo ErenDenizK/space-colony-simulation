@@ -1,5 +1,23 @@
 /** Shared shader code: reading the air tables, and the light at any point. */
 
+import { AIR_TABLES } from '../air.ts';
+
+/** Size of a table, and the first row that belongs to it. */
+const place = (name: keyof typeof AIR_TABLES.places): string => {
+  const { width, height, row } = AIR_TABLES.places[name];
+  return `vec3(${width}.0, ${height}.0, ${row}.0)`;
+};
+
+/** Four maps of what the star sees, each wider than the one before, in one picture. */
+export const STAR_SHADOW = /* glsl */ `
+uniform highp sampler2DShadow uShadow;
+uniform mat4 uShadowMatrix[4];
+uniform float uShadowOn;
+float starTap(int map, vec2 at, float depth) {
+  return texture(uShadow, vec3((at + vec2(map & 1, map >> 1)) * 0.5, depth));
+}
+`;
+
 /** Uniforms and lookups for air. Matches the tables in `src/view/air.ts`. */
 export const AIR = /* glsl */ `
 uniform vec3 uCenter;
@@ -14,9 +32,8 @@ uniform vec3 uHazeForward;
 uniform vec3 uStarDirection;
 uniform vec3 uStarLight;
 uniform vec3 uNight;
-uniform sampler2D uTransmittance;
-uniform sampler2D uScatter;
-uniform sampler2D uSky;
+uniform vec3 uNightSide; // the side of the night sky that is brighter than the rest
+uniform sampler2D uAirTables; // see AIR_TABLES
 uniform highp sampler3D uNoise;
 uniform vec3 uDrift;
 uniform vec4 uCloud; // coverage, optical depth per meter, base, top
@@ -29,6 +46,12 @@ uniform vec3 uTurn[3]; // the planet's own axes, so that patterns stay with the 
 
 const float PI = 3.14159265;
 const float LOWEST_SINE = -0.5;
+
+/** Reads one of the tables. Its texels never mix with those of its neighbors. */
+vec3 airTable(vec2 uv, vec3 table) {
+  uv = clamp(uv, 0.0, 1.0) * (table.xy - 1.0) + 0.5;
+  return texture(uAirTables, (uv + vec2(0.0, table.z)) / vec2(${AIR_TABLES.width}.0, ${AIR_TABLES.height}.0)).rgb;
+}
 
 /** Share of starlight that reaches a height, for a star at a given sine above the horizon. */
 vec3 starlightAt(float height, float sine) {
@@ -43,14 +66,12 @@ vec3 starlightAt(float height, float sine) {
   float nearest = top - r;
   float farthest = rho + horizon;
   vec2 uv = vec2((d - nearest) / max(farthest - nearest, 1e-3), rho / horizon);
-  uv = (uv * vec2(159.0, 47.0) + 0.5) / vec2(160.0, 48.0);
-  return texture(uTransmittance, uv).rgb * clear;
+  return airTable(uv, ${place('transmittance')}) * clear;
 }
 
 vec3 scatteredAt(float height, float sine) {
   vec2 uv = vec2((sine - LOWEST_SINE) / (1.0 - LOWEST_SINE), sqrt(clamp(height / uAirTop, 0.0, 1.0)));
-  uv = (clamp(uv, 0.0, 1.0) * vec2(31.0, 19.0) + 0.5) / vec2(32.0, 20.0);
-  return texture(uScatter, uv).rgb;
+  return airTable(uv, ${place('scatter')});
 }
 
 /** Light of the whole sky on level ground, per unit of starlight. */
@@ -59,8 +80,7 @@ vec3 skyAt(float height, float sine) {
     (sine - LOWEST_SINE) / (1.0 - LOWEST_SINE),
     sqrt(clamp(height / (uAirTop * 0.6), 0.0, 1.0))
   );
-  uv = (clamp(uv, 0.0, 1.0) * vec2(47.0, 7.0) + 0.5) / vec2(48.0, 8.0);
-  return texture(uSky, uv).rgb;
+  return airTable(uv, ${place('sky')});
 }
 
 float lobe(float g, float cosine) {
@@ -172,48 +192,42 @@ float seaAt(vec2 at, float otherwise) {
 
 /** Everything that lights a surface: star, sky, night, and the colony itself. */
 export const LIGHT = /* glsl */ `
-uniform highp sampler2DShadow uShadow; // four maps in one image, two by two
-uniform mat4 uShadowMatrix[4];
+${STAR_SHADOW}
 uniform vec4 uShadowTexel; // size of one shadow texel in meters, per map
-uniform float uShadowOn;
-uniform float uShadowStep;
+uniform float uShadowStep; // the same as a share of a map
 uniform sampler2D uPools;
 uniform vec4 uPoolArea; // center x, center z, half width, unused
 uniform vec3 uWindowLight; // light that a lit window gives off
 uniform vec4 uLampPosition; // xyz, strength
 uniform mat4 uLampMatrix;
-uniform highp sampler2DShadow uLampShadow; // through the window on the left, the room on the right
 uniform mat4 uLampBackMatrix; // the same lamp, looking into its room
+uniform highp sampler2DShadow uLampShadow; // both, side by side: out of the window, and back
 ${LAY}
 /** Height above the ground near the settlement. Nothing lies below a deck in the clouds. */
 float aboveGround(vec3 p) {
   return uLayHalf > 0.0 ? max(p.y - layAt(p.xz, p.y), 0.0) : p.y < -30.0 ? 60.0 : max(p.y, 0.0);
 }
 
-/** Place in the image of one of the four maps of the star. */
-vec3 onShadow(int map, vec3 at) {
-  return vec3((at.xy + vec2(map & 1, map >> 1)) * 0.5, at.z);
-}
-
 float tap(int map, vec3 at, float texel) {
-  at = onShadow(map, at);
-  texel *= 0.5;
   float sum = 0.0;
   for (int y = -1; y <= 1; y++)
     for (int x = -1; x <= 1; x++)
-      sum += texture(uShadow, vec3(at.xy + vec2(x, y) * texel, at.z));
+      sum += starTap(map, at.xy + vec2(x, y) * texel, at.z);
   return sum / 9.0;
 }
 
 /** The same over a wider area, for the map that the eye comes closest to. */
 float tapWide(int map, vec3 at, float texel) {
-  at = onShadow(map, at);
-  texel *= 0.5;
   float sum = 0.0;
   for (int y = -2; y <= 2; y++)
     for (int x = -2; x <= 2; x++)
-      sum += texture(uShadow, vec3(at.xy + vec2(x, y) * texel * 1.15, at.z));
+      sum += starTap(map, at.xy + vec2(x, y) * texel * 1.15, at.z);
   return sum / 25.0;
+}
+
+/** Whether the lamp reaches a place that it sees at \`at\`. Side 0 looks out, and side 1 back. */
+float lampTap(float side, vec2 at, float depth) {
+  return texture(uLampShadow, vec3((clamp(at.x, 0.001, 0.999) + side) * 0.5, at.y, depth));
 }
 
 /** Share of direct starlight at a point. Maps are fixed to the settlement, never to the camera. */
@@ -231,19 +245,12 @@ float starShadow(vec3 p, vec3 n) {
     vec2 border = abs(at.xy - 0.5) * 2.0;
     float inside = 1.0 - smoothstep(0.82, 0.97, max(border.x, border.y));
     if (inside <= 0.0 || at.z <= 0.0 || at.z >= 1.0) continue;
-    float texel = uShadowStep;
-    float s = i == 0 ? tapWide(i, at, texel) : tap(i, at, texel);
-    lit += s * inside * open;
+    lit += (i == 0 ? tapWide(i, at, uShadowStep) : tap(i, at, uShadowStep)) * inside * open;
     open *= 1.0 - inside;
     if (open < 0.01) break;
   }
   // Beyond all maps, nothing is known to stand in the way.
   return lit + open;
-}
-
-/** Reads one of the two maps of the target room's lamp. */
-float lampTap(float map, vec3 at) {
-  return texture(uLampShadow, vec3((clamp(at.x, 0.0005, 0.9995) + map) * 0.5, at.yz));
 }
 
 /** Share of the target room's lamp that reaches a place inside the room. */
@@ -261,8 +268,8 @@ float lampInside(vec3 p, vec3 n) {
   float sum = 0.0;
   for (int y = -2; y <= 2; y++)
     for (int x = -2; x <= 2; x++) {
-      vec3 tapAt = vec3(q.xy + mat2(1.0, 0.2, -0.2, 1.0) * vec2(x, y) * spread, q.z - 0.003);
-      sum += lampTap(front ? 0.0 : 1.0, tapAt);
+      vec2 tapAt = q.xy + mat2(1.0, 0.2, -0.2, 1.0) * vec2(x, y) * spread;
+      sum += lampTap(front ? 0.0 : 1.0, tapAt, q.z - 0.003);
     }
   return sum / 25.0;
 }
@@ -283,7 +290,7 @@ float lampReach(vec3 p, vec3 n) {
   for (int y = -2; y <= 2; y++)
     for (int x = -2; x <= 2; x++)
       // Turned by a fifth, so that no two taps meet a straight edge at once and leave stripes.
-      sum += lampTap(0.0, vec3(q.xy + mat2(1.0, 0.2, -0.2, 1.0) * vec2(x, y) * spread, q.z));
+      sum += lampTap(0.0, q.xy + mat2(1.0, 0.2, -0.2, 1.0) * vec2(x, y) * spread, q.z);
   float facing = max(dot(n, away) / sqrt(d2), 0.0);
   float fade = 1.0 - smoothstep(900.0, 3600.0, d2);
   return sum / 25.0 * facing * fade / (d2 + 1.0);
@@ -345,7 +352,7 @@ Light lightAt(vec3 p, vec3 n, float open, vec3 ground) {
   vec3 bounce = (direct * max(sine, 0.0) + sky) * ground * (0.5 - 0.5 * upward);
   light.sky = uStarLight * (sky * dome + bounce * 0.8) * open;
   // One side of the night sky is brighter, as with the Milky Way, so that shapes stay readable.
-  float side = 0.5 + 0.5 * dot(n, normalize(vec3(-0.72, 0.12, -0.7)));
+  float side = 0.5 + 0.5 * dot(n, uNightSide);
   light.night = uNight * PI * (0.3 + 0.7 * dome) * mix(open, 1.0, 0.1) * (0.2 + 2.6 * side * side * side);
   light.sky += light.night;
 

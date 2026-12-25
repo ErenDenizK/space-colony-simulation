@@ -15,8 +15,6 @@ import { objectModel } from './objects/catalog.ts';
 import type { Placement } from './settlement.ts';
 import type { WorldData } from './world.ts';
 
-/** Where the wind goes, as in `FEEL` in the shaders. */
-const WIND = [0.36, 0.933] as const;
 /** Distance between two corners, and how far a drift can reach from a wall, in meters. */
 const CELL = 0.42;
 const REACH = 4.6;
@@ -28,9 +26,12 @@ const BARE = new Set([
   'platform',
   'gangway',
   'person',
+  'bench',
+  'sitter',
+  'pennant',
+  'stone',
   'walker',
   'rover',
-  'wind-rotor',
   'landing-pad',
   'landing-ship',
   'spoil-heap',
@@ -192,7 +193,8 @@ export function buildDrifts(
   placements: readonly Placement[],
 ): BufferGeometry | null {
   if (!world.lay) return null;
-  const { height: bank, tail } = bankOf(world.look.footing);
+  const { height: bank, tail } = bankOf(world.surface.footing);
+  const [windX, windZ] = [Math.sin(world.surface.wind), Math.cos(world.surface.wind)];
   const windy = smoothstep(0.5, 1.2, tail);
   const positions: number[] = [];
   const normals: number[] = [];
@@ -210,7 +212,7 @@ export function buildDrifts(
     const much = random.between(0.8, 1.2) * bank;
     const s = Math.sin(p.heading);
     const c = Math.cos(p.heading);
-    const [wx, wz] = [c * WIND[0] - s * WIND[1], s * WIND[0] + c * WIND[1]];
+    const [wx, wz] = [c * windX - s * windZ, s * windX + c * windZ];
     const heights = new Float32Array(nx * nz);
     for (let i = 0; i < heights.length; i += 1) {
       const d = away[i]! * 1;

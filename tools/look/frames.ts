@@ -64,7 +64,6 @@ const TITAN: Planet = {
     groundIceShare: 0.8,
     reliefKilometers: 2,
     siteAngleDegrees: 20,
-    supplyIntervalYears: 3,
     calibration: { ...NO_CALIBRATION, planetRadius: 0.863 },
   },
 };
@@ -97,7 +96,8 @@ const MOON: Planet = {
     groundIceShare: 0.1,
     reliefKilometers: 16,
     siteAngleDegrees: 62,
-    supplyIntervalYears: 1,
+    // The core knows no moon of the home world. A home on this orbit sends a ship every two years.
+    homeOrbitAu: 0.63,
     calibration: { ...NO_CALIBRATION, planetRadius: 0.84 },
   },
 };

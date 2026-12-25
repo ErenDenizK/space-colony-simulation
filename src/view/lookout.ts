@@ -35,7 +35,7 @@ const DUG_DEPTH = 1.1;
  */
 const WASTE_CUBIC_METERS = 2.5;
 /** Height of the eyes of somebody who stands there, in meters. */
-const EYE_HEIGHT = 1.65;
+export const EYE_HEIGHT = 1.65;
 /** Angle by which the edge of the heap lies below the middle of the town, in radians. */
 const EDGE_BELOW = 0.12;
 /** The ground is this far below the top where the edge begins, in meters. */
@@ -123,9 +123,10 @@ export interface Lookout {
 }
 
 /** Where the heap stands as an object, once it has this size. */
-export function heapAt({ x, y, z, heading }: Lookout, scale: number) {
+export function heapAt({ x, z, heading }: Lookout, scale: number, ground: Ground) {
   const back = MIDDLE * scale;
-  return { x: x + Math.sin(heading) * back, y, z: z + Math.cos(heading) * back, heading, scale };
+  const at = { x: x + Math.sin(heading) * back, z: z + Math.cos(heading) * back };
+  return { ...at, y: ground(at.x, at.z), heading, scale };
 }
 
 /** Something that the heap must not bury, with half its size. */
@@ -152,6 +153,8 @@ export function chooseLookout(
   /** Direction of the evening light as an angle around y, or null without a star. */
   glow: number | null,
   firmAt: (x: number, z: number) => { y: number; firm: boolean },
+  /** Direction in which a giant stands. It belongs into the view, whatever the evening does. */
+  giant: number | null = null,
 ): Lookout | null {
   const homes = town.filter(({ home }) => home);
   if (homes.length === 0) return null;
@@ -188,7 +191,8 @@ export function chooseLookout(
       if (!open) continue;
       // From in front, one sees every window. From the side, one sees how deep the streets are.
       let cost = Math.abs(Math.abs(aside) - 0.5) * 0.7 + Math.max(0, Math.abs(aside) - 1.2) * 2;
-      if (glow !== null) cost += Math.abs(Math.abs(turnBetween(angle + Math.PI, glow)) - 0.45);
+      if (giant !== null) cost += 2 * Math.abs(Math.abs(turnBetween(angle + Math.PI, giant)) - 0.2);
+      else if (glow !== null) cost += Math.abs(Math.abs(turnBetween(angle + Math.PI, glow)) - 0.45);
       cost += distance * 0.0012 + Math.abs(y - middle.y) * 0.02;
       if (cost < least) {
         least = cost;
@@ -252,19 +256,33 @@ export type Ground = (x: number, z: number) => number;
 
 /** A place on the heap, `right` of the middle and `back` from its edge, in meters. */
 export function placeOnHeap(
-  { x, z, heading }: Lookout,
+  lookout: Lookout,
   scale: number,
   right: number,
   back: number,
   ground: Ground,
 ): { x: number; y: number; z: number } {
+  const { x, z, heading } = lookout;
   const ahead = edgeOf(scale) - back;
   const at = {
     x: x + Math.sin(heading) * ahead - Math.cos(heading) * right,
     z: z + Math.cos(heading) * ahead + Math.sin(heading) * right,
   };
-  const heap = Math.max(0, shapeAt(-right / scale, ahead / scale) * scale);
-  return { ...at, y: ground(at.x, at.z) + heap };
+  return { ...at, y: heightWithHeap(lookout, scale, at.x, at.z, ground) };
+}
+
+/** Height of the ground at a place, with what the heap lays on it there, in meters. */
+export function heightWithHeap(
+  { x, z, heading }: Lookout,
+  scale: number,
+  atX: number,
+  atZ: number,
+  ground: Ground,
+): number {
+  const [dx, dz] = [atX - x, atZ - z];
+  const [sin, cos] = [Math.sin(heading), Math.cos(heading)];
+  const heap = shapeAt((dx * cos - dz * sin) / scale, (dx * sin + dz * cos) / scale);
+  return ground(atX, atZ) + Math.max(0, heap * scale);
 }
 
 /** Stones that came up with the soil and rolled out of it, as rows of right, back, and size. */
@@ -291,13 +309,8 @@ export function stonesOn(lookout: Lookout, scale: number, ground: Ground) {
   });
 }
 
-/** Eyes of somebody who stands on a heap of this size, and what they look at. */
-export function standOn(
-  lookout: Lookout,
-  scale: number,
-  ground: Ground,
-): { eye: [number, number, number]; target: [number, number, number] } {
-  const { x, y, z, middle } = lookout;
+/** How far behind the edge somebody stands on a heap of this size, in meters. */
+export function standingBack({ x, y, z, middle }: Lookout, scale: number): number {
   // As far back that a strip of the heap is in the picture, on every planet the same.
   const look = Math.atan2(
     y + shapeAt(0, 0) * scale + EYE_HEIGHT - middle.y,
@@ -305,7 +318,26 @@ export function standOn(
   );
   const wanted = (EYE_HEIGHT + EDGE_DROP) / Math.tan(clamp(look, 0, 0.3) + EDGE_BELOW);
   // On a small heap that would be behind the top, with the town out of sight.
-  const back = Math.min(wanted, TOP_LENGTH * scale);
+  return Math.min(wanted, TOP_LENGTH * scale);
+}
+
+/** How far from the edge the ground comes into sight for somebody who stands there, in meters. */
+export function seenFrom(lookout: Lookout, scale: number): number {
+  const back = Math.max(1, standingBack(lookout, scale));
+  const eye = shapeAt(0, 0) * scale + EYE_HEIGHT;
+  return (eye * back) / (EYE_HEIGHT + EDGE_DROP) - back;
+}
+
+/** Eyes of somebody, and what they look at. */
+export interface Stand {
+  eye: [number, number, number];
+  target: [number, number, number];
+}
+
+/** Somebody who stands on a heap of this size and looks at the town. */
+export function standOn(lookout: Lookout, scale: number, ground: Ground): Stand {
+  const { middle } = lookout;
+  const back = standingBack(lookout, scale);
   const at = placeOnHeap(lookout, Math.max(scale, 0.03), 0, back, ground);
   return {
     eye: [at.x, at.y + EYE_HEIGHT, at.z],

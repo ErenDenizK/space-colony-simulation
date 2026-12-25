@@ -28,7 +28,8 @@ export const recipes: Recipe[] = [
     definition,
     seed: 1,
     values: { cargo: 0.7, wear: 0.5, dust: 0.5, lit: 1 },
-    footing: 'soil',
+    // Its pad keeps the soil away, so no blast heaps any up around it.
+    footing: 'deck',
     describe,
   },
 ];

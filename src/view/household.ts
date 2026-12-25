@@ -7,7 +7,8 @@
  */
 
 import { DAYS_PER_YEAR, type ColonyState, type Person, type Sample } from '../core/colony/types.ts';
-import type { Pose } from './objects/people.ts';
+import type { Stand } from './objects/manifest.ts';
+import { DYES, type Pose, type Resident } from './objects/people.ts';
 
 type Fortune = 'well' | 'short' | 'empty';
 
@@ -16,6 +17,8 @@ const LEAN_FOOD_DAYS = 45;
 const NO_FOOD_DAYS = 6;
 /** Share of the needed power below which people put on their coats. */
 const COLD_POWER = 0.72;
+/** Work that needs a place of its own. */
+const TASKS: Partial<Record<Pose, Stand['task']>> = { watering: 'plant', working: 'table' };
 /** Most people drawn in one room. */
 const COMPANY = 3;
 
@@ -55,18 +58,64 @@ export function companyOf(
     .slice(0, COMPANY - 1);
 }
 
+/** The skin of a person, as a place in the list from pale to deep. Children take after both parents. */
+export function skinOf(people: readonly Person[], id: number): number {
+  const { parents } = people[id]!;
+  if (!parents) return (id * 3 + (id >> 4)) % DYES[0].length;
+  // An odd sum may go either way.
+  return (skinOf(people, parents[0]) + skinOf(people, parents[1]) + (id % 2)) >> 1;
+}
+
 /** What someone does at home. The same person does the same thing until life changes. */
 export function poseOf(
   person: Person,
-  place: { first: boolean; company: boolean; bench: boolean },
+  place: { first: boolean; company: boolean; tasks: readonly Stand['task'][] },
   life: Weather,
   ageYears: number,
 ): Pose {
   if (life.cold || life.fortune === 'empty') return 'cold';
-  if (place.first && place.bench && ageYears > 9 && person.id % 3 !== 1)
-    return person.occupation === null || person.occupation === 'grower' || person.id % 2 === 0
-      ? 'watering'
-      : 'working';
+  if (place.first && ageYears > 9 && person.id % 3 !== 1) {
+    const isGreen =
+      person.occupation === null || person.occupation === 'grower' || person.id % 2 === 0;
+    const work: Pose[] = isGreen ? ['watering', 'working'] : ['working', 'watering'];
+    const doable = work.find((pose) => place.tasks.includes(TASKS[pose]));
+    if (doable) return doable;
+  }
   const calm: Pose[] = place.company ? ['talking', 'cup', 'talking', 'book'] : ['book', 'cup'];
   return calm[(person.id * 5 + (place.first ? 0 : 2)) % calm.length]!;
+}
+
+/** People closer together than this hide each other, in meters. Children stay close. */
+const ELBOW_ROOM = 1.4;
+const CHILD_ROOM = 0.6;
+
+/**
+ * The place in a room where someone does what they do, as its number, or -1 if none is left. That a
+ * face is seen matters most, then a seat, the thing that the work needs, and a free view of all.
+ */
+export function placeFor(
+  wish: Resident,
+  stands: readonly Stand[],
+  taken: readonly number[],
+): number {
+  const task = TASKS[wish.pose];
+  const isChild = wish.build.endsWith('child');
+  let best = -1;
+  let least = Infinity;
+  stands.forEach((stand, i) => {
+    if (taken.includes(i)) return;
+    const crowding = taken.map((other) => {
+      const { at, low } = stands[other]!;
+      const away = Math.hypot(at[0] - stand.at[0], at[2] - stand.at[2]);
+      return (isChild || low ? CHILD_ROOM : ELBOW_ROOM) - away;
+    });
+    const miss =
+      (stand.low ? (isChild ? -3 : 40) : 0) +
+      (stand.seated === wish.seated ? 0 : 20) +
+      (stand.task === task ? 0 : 8) +
+      Math.max(0, ...crowding) * 5 +
+      i * 0.1;
+    if (miss < least) [best, least] = [i, miss];
+  });
+  return best;
 }

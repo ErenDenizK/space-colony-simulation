@@ -8,5 +8,8 @@ export default defineConfig({
   worker: { format: 'es' },
   build: { target: 'es2022', chunkSizeWarningLimit: 900 },
   // Whole colonies run inside some tests, which takes a while on a small machine.
-  test: { include: ['test/**/*.test.ts'], testTimeout: 60_000 },
+  test: {
+    include: ['test/**/*.test.ts', 'tools/**/*.test.ts'],
+    testTimeout: 60_000,
+  },
 } as Parameters<typeof defineConfig>[0]);

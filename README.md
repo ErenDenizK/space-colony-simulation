@@ -4,7 +4,7 @@ Choose a planet or imagine one, change any of its numbers, and settle it. Then w
 
 ![A settlement on a planet without a star, at the end of the descent](docs/images/starless-window.jpg)
 
-> **Status:** the foundation works and is under review. Buildings are plain stand-ins, and nothing is published yet.
+> **Status:** it runs, and it is under review. Nothing is published yet.
 
 ## Run it
 
@@ -18,7 +18,7 @@ npm ci
 npm run dev
 ```
 
-Open the address that it prints. `?planet=starless&seed=7` opens a certain planet with a certain luck, and `&settle` lands the colony at once; `r42` is the imagined planet number 42. Whatever you change is kept in the address, so a link brings back the whole experiment. `&quality=low`, `medium`, or `high` sets how much the picture costs.
+Open the address that it prints. `?planet=starless&seed=7` opens a certain planet with a certain luck, and `&settle` lands the colony at once; `r42` is the imagined planet number 42. `&if=3650_people_30` asks what would have happened with 30 more people on day 3650, and `&life=12` follows the person with that number. Whatever you change is kept in the address, so a link brings back the whole experiment. `&quality=low`, `medium`, or `high` sets how much the picture costs.
 
 ## What it does
 

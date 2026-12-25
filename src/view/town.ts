@@ -22,6 +22,7 @@ import {
   Matrix4,
   Mesh,
   OrthographicCamera,
+  type Camera,
   PerspectiveCamera,
   Points,
   Quaternion,
@@ -35,6 +36,7 @@ import {
   type IUniform,
   type RawShaderMaterial,
   type WebGLRenderer,
+  Euler,
 } from 'three';
 import { clamp } from '../core/math.ts';
 import { RandomStream } from '../core/random.ts';
@@ -44,14 +46,19 @@ import { Floor } from './floor.ts';
 import type { Rgb } from './look.ts';
 import { objectModel, type ObjectKind } from './objects/catalog.ts';
 import { MAX_LAMPS, type ObjectModel, type Opening } from './objects/model.ts';
+import type { Movement } from './objects/motions.ts';
 import type { WornPath } from './paths.ts';
 import type { Placement } from './settlement.ts';
+import { SEA_LAMPS } from './shaders/sea.ts';
+import type { Ring } from './warmth.ts';
 import type { WorldData } from './world.ts';
 
 /** Half the width of each shadow map, in meters. */
 const SHADOW_HALVES = [15, 120, 700, 6500];
 /** How far the lamp of the target room is followed, in meters. */
 const LAMP_REACH = 80;
+/** Texels along each side of what that lamp sees. */
+const LAMP_MAP = 1024;
 /** Color and strength of a beacon that still burns over a dead town. */
 const BEACON_LIGHT: readonly [number, number, number] = [9, 1.5, 0.9];
 /** How much of that light reaches the ground below the mast. */
@@ -65,17 +72,36 @@ const CASTS_SHADE = {
     kind !== 'platform' &&
     kind !== 'mast' &&
     kind !== 'person' &&
+    kind !== 'bench' &&
+    kind !== 'sitter' &&
+    kind !== 'pennant' &&
     kind !== 'landing-pad' &&
     kind !== 'spoil-heap' &&
+    kind !== 'stone' &&
     kind !== 'boulder',
 };
 
-/** Width of a map for the lamp behind the target window, in texels. */
-const LAMP_MAP = 1024;
+/** The map of warm ground falls from 1 to 0 between these shares of a ring, and is a half at 1. */
+const RING_FADES = [0.55, 1.45] as const;
+
 /** Marks a lamp that an object does not have. */
 export const NO_ROOM = 99;
 /** Looks straight at a square, for maps that are not seen from anywhere. */
 const FLAT = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
+
+/** Width of a point of light that stands for a window, in pixels. See `SPARK_VERTEX`. */
+const SPARK_WIDTH = 2.6;
+
+/** A lamp, or several close to each other, that lies on the water. */
+interface SeaLamp {
+  center: Vector3;
+  color: Vector3;
+  /** Area of all of its windows, weighted by their brightness, and of one of them. */
+  area: number;
+  single: number;
+  /** Direction that the windows face, as an angle around y, or 99 for all of them. */
+  heading: number;
+}
 
 export interface TargetWindow {
   placement: number;
@@ -91,6 +117,8 @@ export interface StageTools {
     pools: RawShaderMaterial;
     sparks: RawShaderMaterial;
     terrain: RawShaderMaterial;
+    /** The same for a world with a sea. */
+    shore: RawShaderMaterial;
     terrainDepth: RawShaderMaterial;
   };
   materialsFor: (model: ObjectModel) => ModelMaterials;
@@ -119,30 +147,31 @@ export class Town {
   private placements: readonly Placement[] = [];
   private grown: number[] = [];
   private worn: number[] = [];
+  /** How buildings move, by their row. */
+  private acts: ReadonlyMap<number, Movement> = new Map();
+  /** The number of each row among the copies. */
+  private copyOf = new Map<number, number>();
   /** Distance of the farthest building from the middle, in meters. */
   private town = 0;
-  /** Height of the lowest ground under the settlement, in meters. */
-  private bottom = 0;
   /** Half the width of the settlement, in meters. */
   reach = 0;
   private lights = new Float32Array(0);
   private target: TargetWindow | null = null;
   private litTexture: DataTexture | null = null;
   private lampPlaces: DataTexture | null = null;
+  private paths: readonly WornPath[] = [];
+  private rings: readonly Ring[] = [];
   private wornCanvas: HTMLCanvasElement | null = null;
   private wornTexture: CanvasTexture | null = null;
   private sparks: Points | null = null;
   private readonly poolScene = new Scene();
   private poolMesh: Mesh | null = null;
   private readonly poolTarget: WebGLRenderTarget;
-  /**
-   * The maps for the star, two by two, and the two for the lamp, side by side. Real graphics cards
-   * often read no more than 16 images in one step, so maps share one wherever they can.
-   */
+  /** The four maps of the star's shadows, two by two. */
   private readonly shadowTarget: WebGLRenderTarget;
+  /** What the lamp of the target room sees: out of the window, and back into the room. */
   private readonly lampTarget: WebGLRenderTarget;
   private readonly floor: Floor;
-  private paths: readonly WornPath[] = [];
   private walksStale = true;
   /** Sand and snow against the walls: once for the eye, and once for shadows. */
   private drifts: Mesh[] = [];
@@ -155,6 +184,8 @@ export class Town {
   private nearShadowsStale = false;
   private poolsStale = true;
   private lampStale = true;
+  private seaLamps: SeaLamp[] = [];
+  private seaLampsStale = true;
   private readonly own;
 
   constructor(tools: StageTools) {
@@ -170,6 +201,7 @@ export class Town {
       minFilter: LinearFilter,
       magFilter: LinearFilter,
     });
+    // Shaders can read only sixteen textures, so maps that belong together share one.
     this.shadowTarget = tools.depthTarget(tools.shadowSize * 2, tools.shadowSize * 2);
     this.lampTarget = tools.depthTarget(LAMP_MAP * 2, LAMP_MAP);
     this.floor = new Floor(tools.shared, tools.floorSize);
@@ -197,6 +229,9 @@ export class Town {
       uFirstGuest: 0,
       uGlow: Array.from({ length: GLOWS }, () => new Vector4()),
       uGlowLight: Array.from({ length: GLOWS }, () => new Vector3()),
+      uSeaLamp: new Float32Array(SEA_LAMPS * 4),
+      uSeaLampLight: new Float32Array(SEA_LAMPS * 4),
+      uSeaLamps: 0,
     };
     this.setLights(this.lights, null);
   }
@@ -241,8 +276,10 @@ export class Town {
     const standing = this.placements.filter((_, row) => (this.grown[row] ?? 0) > 0.6);
     const geometry = buildDrifts(world, standing);
     if (!geometry) return;
-    const { terrain, terrainDepth } = this.tools.materials;
-    this.drifts = [terrain, terrainDepth].map((material) => new Mesh(geometry, material));
+    const { terrain, shore, terrainDepth } = this.tools.materials;
+    this.drifts = [world.sea ? shore : terrain, terrainDepth].map(
+      (material) => new Mesh(geometry, material),
+    );
     this.solids.add(this.drifts[0]!);
     this.depths.add(this.drifts[1]!);
     for (const mesh of this.drifts) mesh.matrixAutoUpdate = false;
@@ -261,7 +298,7 @@ export class Town {
       this.walksStale = false;
       const there = this.paths.filter((path) => (this.grown[path.placement] ?? 0) > 0.2);
       const standing = this.placements.filter((_, row) => (this.grown[row] ?? 0) > 0.6);
-      this.floor.setWalks(standing, there, world.look.footing);
+      this.floor.setWalks(standing, there, world.surface.footing);
     }
     if (this.driftsStale) this.heapDrifts(world);
     if (!world.look.cloudWorld) this.floor.prepare(this.tools.renderer, eye, ahead);
@@ -271,6 +308,7 @@ export class Town {
     this.nearShadowsStale = false;
     if (this.poolsStale) this.buildPools();
     if (this.lampStale) this.renderLamp();
+    if (this.seaLampsStale && world.sea) this.gatherSeaLamps(world.front);
   }
 
   /** Chooses how exactly everything is drawn for this eye. `perRadian` is in device pixels. */
@@ -295,10 +333,11 @@ export class Town {
       if (this.grown[row]! <= 0) return;
       const away = Math.hypot(p.x, p.z);
       this.reach = Math.max(this.reach, away);
-      if (p.kind !== 'boulder' && p.kind !== 'spoil-heap') this.town = Math.max(this.town, away);
+      if (p.kind !== 'boulder' && p.kind !== 'spoil-heap' && p.kind !== 'stone')
+        this.town = Math.max(this.town, away);
     });
-    this.drawPaths(paths);
     this.paths = paths;
+    this.drawGround();
     this.walksStale = true;
     this.driftsStale = true;
     this.copiesStale = true;
@@ -307,68 +346,101 @@ export class Town {
     this.lampStale = true;
   }
 
+  /** Changes how things look, but not their shape: their colors, and the plants in the beds. */
+  setWear(wear: readonly number[]): void {
+    if (wear.every((value, row) => value === this.worn[row])) return;
+    this.worn = [...wear];
+    this.copiesStale = true;
+  }
+
   /** Hands every copy to the graphics card. */
   private arrangeCopies(): void {
     this.copiesStale = false;
-    this.bottom = 0;
-    const upright = new Vector3(0, 1, 0);
+    this.copyOf.clear();
     const turn = new Quaternion();
-    const copies = this.placements.flatMap((p, row): Copy[] => {
+    const copies: Copy[] = [];
+    this.placements.forEach((p, row) => {
       // The heap grows every day, so it comes with what moves.
-      if (this.grown[row]! <= 0 || p.kind === 'spoil-heap') return [];
-      // Loose rocks lie far out, up on slopes and down in hollows.
-      if (p.kind !== 'boulder') this.bottom = Math.min(this.bottom, p.y);
+      if (this.grown[row]! <= 0 || p.kind === 'spoil-heap') return;
       const grown = clamp(this.grown[row]!, 0.02, 1);
       const random = new RandomStream('tone', p.structure ?? row);
-      return [
-        {
-          model: objectModel(p.kind, p.variant),
-          matrix: new Matrix4().compose(
-            new Vector3(p.x, p.y, p.z),
-            turn.setFromAxisAngle(upright, p.heading),
-            new Vector3(p.scale, p.scale * grown, p.scale),
-          ),
-          state: [row, this.worn[row]!, random.uniform(), random.between(0.9, 1.06)],
-          scale: p.scale,
-        },
-      ];
+      this.copyOf.set(row, copies.length);
+      copies.push({
+        model: objectModel(p.kind, p.variant),
+        matrix: new Matrix4().compose(
+          new Vector3(p.x, p.y, p.z),
+          turn.setFromEuler(new Euler(0, p.heading, p.roll ?? 0, 'YXZ')),
+          new Vector3(p.scale, p.scale * grown, p.scale),
+        ),
+        state: [row, this.worn[row]!, random.uniform(), p.dyes ?? random.between(0.9, 1.06)],
+        scale: p.scale,
+        motion: this.acts.get(row) ?? p.motion,
+      });
     });
-    this.copies.set(copies, this.shadowCenter);
+    this.copies.set(copies);
+  }
+
+  /**
+   * Lets what stands in the settlement move: doors, rotors, people in their rooms. Rows are those
+   * of `setSettlement`. What is left out stands still again. Cheap enough for every frame.
+   */
+  act(acts: ReadonlyMap<number, Movement>, shadows = true): void {
+    const before = this.acts;
+    this.acts = acts;
+    if (this.copiesStale) return;
+    for (const row of new Set([...before.keys(), ...acts.keys()])) {
+      const number = this.copyOf.get(row);
+      if (number !== undefined)
+        this.copies.move(number, acts.get(row) ?? this.placements[row]!.motion);
+    }
+    if (shadows && before.size + acts.size > 0 && this.star.y > 0) this.nearShadowsStale = true;
   }
 
   /** See `Copies.chooseCasters`. */
-  private chooseCasters(limit: number, stretch: number, least: number, texel: number): void {
-    this.copies.chooseCasters(limit, stretch, least, texel, this.bottom);
-    this.traffic.chooseCasters(limit, stretch, least, texel, this.bottom);
+  private chooseCasters(camera: Camera, least: number, texel: number): void {
+    this.copies.chooseCasters(camera, least, texel);
+    this.traffic.chooseCasters(camera, least, texel);
   }
 
   /** Places what moves outside. Cheap enough for every frame, except for the shadows. */
   setTraffic(placements: readonly Placement[], shadows = true): void {
     const upright = new Vector3(0, 1, 0);
-    const ahead = new Vector3(0, 0, 1);
     const turn = new Quaternion();
-    const roll = new Quaternion();
     const copies = placements.map((p): Copy => ({
       model: objectModel(p.kind, p.variant),
       matrix: new Matrix4().compose(
         new Vector3(p.x, p.y, p.z),
-        turn
-          .setFromAxisAngle(upright, p.heading)
-          .multiply(roll.setFromAxisAngle(ahead, p.roll ?? 0)),
+        turn.setFromAxisAngle(upright, p.heading),
         new Vector3().setScalar(p.scale),
       ),
-      state: [0, 0, 0.5, 1],
+      state: [this.placements.length + (p.dark ? 1 : 0), p.neglect ?? 0, 0.5, p.dug ? 2 : 1],
       scale: p.scale,
+      motion: p.motion,
     }));
-    this.traffic.set(copies, this.shadowCenter);
+    this.traffic.set(copies);
     if (shadows && this.star.y > 0) this.nearShadowsStale = true;
   }
 
-  /** Draws the paths into a small map that lies on the ground around the settlement. */
-  private drawPaths(paths: readonly WornPath[]): void {
-    const shown = paths.filter((path) => (this.grown[path.placement] ?? 0) > 0.2);
+  /** Clears the frost around whatever is warm. */
+  setWarmth(rings: readonly Ring[]): void {
+    const same = ({ x, z, radius }: Ring, i: number): boolean => {
+      const old = this.rings[i];
+      return old?.x === x && old.z === z && old.radius === radius;
+    };
+    if (rings.length === this.rings.length && rings.every(same)) return;
+    this.rings = rings;
+    this.drawGround();
+  }
+
+  /**
+   * Draws a small map that lies on the ground around the settlement: paths in red, and in green how
+   * warm the ground is.
+   */
+  private drawGround(): void {
+    const { rings } = this;
+    const shown = this.paths.filter((path) => (this.grown[path.placement] ?? 0) > 0.2);
     const area = this.own.uWornArea;
-    if (shown.length === 0) {
+    if (shown.length + rings.length === 0) {
       area.set(1, 0);
       return;
     }
@@ -377,6 +449,10 @@ export class Town {
     for (const { points } of shown)
       for (const value of points) half = Math.max(half, Math.abs(value) + 20);
     half = Math.min(half, 420);
+    // Reactors and wells stand farther out than any path leads.
+    for (const { x, z, radius } of rings)
+      half = Math.max(half, Math.max(Math.abs(x), Math.abs(z)) + radius * RING_FADES[1]);
+    half = Math.min(half, 640);
     const canvas = (this.wornCanvas ??= Object.assign(document.createElement('canvas'), {
       width: size,
       height: size,
@@ -397,7 +473,7 @@ export class Town {
         [width * 1.7, 0.16],
         [width * 0.8, 0.22],
       ] as const) {
-        context.strokeStyle = `rgba(255,255,255,${level})`;
+        context.strokeStyle = `rgba(255,0,0,${level})`;
         context.lineWidth = wide;
         context.beginPath();
         context.moveTo(points[0]!, points[1]!);
@@ -405,6 +481,15 @@ export class Town {
           context.quadraticCurveTo(points[i]!, points[i + 1]!, points[i + 2]!, points[i + 3]!);
         context.stroke();
       }
+    }
+    // Where two rings meet, both warm the ground, so they join into one clearing.
+    for (const { x, z, radius } of rings) {
+      const far = radius * RING_FADES[1];
+      const glow = context.createRadialGradient(x, z, radius * RING_FADES[0], x, z, far);
+      glow.addColorStop(0, 'rgb(0,255,0)');
+      glow.addColorStop(1, 'rgb(0,0,0)');
+      context.fillStyle = glow;
+      context.fillRect(x - far, z - far, 2 * far, 2 * far);
     }
     if (!this.wornTexture) {
       this.wornTexture = new CanvasTexture(canvas);
@@ -422,22 +507,24 @@ export class Town {
   setLights(lights: Float32Array, target: TargetWindow | null): void {
     this.lights = Float32Array.from(lights);
     this.target = target;
-    const rows = Math.max(this.placements.length, 1);
+    // What moves outside has no rows of its own. Behind all others, one row is lit and one dark.
+    const rows = this.placements.length + 2;
     this.litTexture?.dispose();
     const data = new Uint16Array(rows * MAX_LAMPS);
     for (let i = 0; i < lights.length; i += 1) data[i] = DataUtils.toHalfFloat(lights[i]!);
+    data.fill(DataUtils.toHalfFloat(1), (rows - 2) * MAX_LAMPS, (rows - 1) * MAX_LAMPS);
     this.litTexture = new DataTexture(data, MAX_LAMPS, rows, RedFormat, HalfFloatType);
     this.litTexture.needsUpdate = true;
     this.own.uLit = this.litTexture;
     this.placeLamps();
     this.buildSparks();
     this.buildGlows();
+    this.seaLampsStale = true;
     this.poolsStale = true;
     this.lampStale = true;
     const center = target ? this.windowPosition(target) : new Vector3();
     if (center.distanceTo(this.shadowCenter) > 0.01) {
       this.shadowCenter.copy(center);
-      this.copiesStale = true;
       this.shadowsStale = true;
     }
   }
@@ -632,6 +719,68 @@ export class Town {
     });
   }
 
+  /**
+   * Picks the lamps that lie on the water. Windows close to each other share a path, the more so
+   * the farther they stand from the water, until no more are left than the shader can hold.
+   */
+  private gatherSeaLamps(front: number): void {
+    this.seaLampsStale = false;
+    const windows = [...this.litWindows()].map((w): SeaLamp => {
+      const area = Math.min(w.area, 6);
+      const color = vector(w.color);
+      return { center: w.center, color, area: area * w.level, single: area, heading: w.heading };
+    });
+    for (const at of windows.length > 0 ? [] : this.beacons()) {
+      const color = new Vector3(...BEACON_LIGHT).multiplyScalar(0.12);
+      windows.push({ center: at, color, area: 0.2, single: 0.2, heading: NO_ROOM });
+    }
+    const ahead = ({ center }: SeaLamp): number =>
+      center.x * Math.sin(front) + center.z * Math.cos(front);
+    const first = Math.max(...windows.map(ahead));
+    windows.sort((a, b) => ahead(b) - ahead(a));
+    let groups = windows;
+    for (let near = 3; groups.length > SEA_LAMPS; near *= 1.35) {
+      groups = [];
+      for (const one of windows) {
+        const reach = near * (1 + (first - ahead(one)) / 60);
+        const group = groups.find(
+          (g) => Math.cos(g.heading - one.heading) > 0.4 && g.center.distanceTo(one.center) < reach,
+        );
+        if (!group) {
+          groups.push({ ...one, center: one.center.clone(), color: one.color.clone() });
+          continue;
+        }
+        const share = one.area / (group.area + one.area);
+        group.center.lerp(one.center, share);
+        group.color.lerp(one.color, share);
+        group.area += one.area;
+        // Beyond this, no way of merging would help: the rest faces all sides.
+        if (near > 2000) group.heading = NO_ROOM;
+      }
+      if (near > 4000) groups.length = Math.min(groups.length, SEA_LAMPS);
+    }
+    this.seaLamps = groups;
+  }
+
+  /**
+   * Lays the lamps on the water for an eye. Far windows are drawn as points larger than they are,
+   * so their paths have to be as bright as those points. `perRadian` is in device pixels. By day,
+   * when it is not `dark`, there are no paths.
+   */
+  mirrorLamps(dark: boolean, eye: Vector3, perRadian: number, pixelRatio: number): void {
+    const { uSeaLamp, uSeaLampLight } = this.own;
+    this.own.uSeaLamps = dark ? this.seaLamps.length : 0;
+    if (!dark) return;
+    this.seaLamps.forEach(({ center, color, area, single, heading }, i) => {
+      const pixels = (single * perRadian * perRadian) / center.distanceToSquared(eye);
+      const spark = SPARK_WIDTH * SPARK_WIDTH * pixelRatio * pixelRatio;
+      const drawn = 0.72 * spark * Math.pow(Math.min(pixels / spark, 1), 0.17);
+      const boost = clamp(drawn / Math.max(pixels, 1e-6), 1, 400);
+      uSeaLamp.set([center.x, center.y, center.z, area * boost], i * 4);
+      uSeaLampLight.set([color.x, color.y, color.z, heading], i * 4);
+    });
+  }
+
   private buildPools(): void {
     const spots: number[] = [];
     const lights: number[] = [];
@@ -693,12 +842,20 @@ export class Town {
     this.poolsStale = false;
   }
 
-  /** Sends what is drawn next into one square of an image. */
-  private drawInto(target: WebGLRenderTarget, x: number, y: number, size: number): void {
-    target.viewport.set(x, y, size, size);
-    target.scissor.set(x, y, size, size);
+  /** Draws what casts shadows into one square of a texture, and leaves the others as they are. */
+  private drawDepths(
+    target: WebGLRenderTarget,
+    column: number,
+    row: number,
+    size: number,
+    camera: Camera,
+  ): void {
+    for (const area of [target.viewport, target.scissor])
+      area.set(column * size, row * size, size, size);
     target.scissorTest = true;
     this.tools.renderer.setRenderTarget(target);
+    this.tools.renderer.clear(true, true, false);
+    this.tools.renderer.render(this.tools.shadows, camera);
   }
 
   private renderShadows(world: WorldData, maps: number = SHADOW_HALVES.length): void {
@@ -706,8 +863,6 @@ export class Town {
     const texels = this.own.uShadowTexel;
     const bias = new Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
     const relief = world.look.relief * 2.4;
-    const { y } = this.star;
-    const stretch = Math.sqrt(1 - y * y) / Math.max(y, 0.01);
     SHADOW_HALVES.slice(0, maps).forEach((half, i) => {
       const camera = new OrthographicCamera(-half, half, half, -half, 0, 1);
       const center = i === 0 ? this.shadowCenter : new Vector3();
@@ -721,15 +876,11 @@ export class Town {
       camera.updateMatrixWorld();
       matrices[i]!.copy(bias).multiply(camera.projectionMatrix).multiply(camera.matrixWorldInverse);
       texels.setComponent(i, (2 * half) / this.tools.shadowSize);
-      const middle = i === 0 ? 0 : Math.hypot(this.shadowCenter.x, this.shadowCenter.z);
       // The widest map is for hills, unless the town grows out of the one before it.
       const coarse = i === 3 && this.town < SHADOW_HALVES[2]! * 0.75 ? 6 : 2.5;
       const texel = texels.getComponent(i);
-      this.chooseCasters(half * Math.SQRT2 + middle, stretch, texel * coarse, texel);
-      const size = this.tools.shadowSize;
-      this.drawInto(this.shadowTarget, (i & 1) * size, (i >> 1) * size, size);
-      this.tools.renderer.clear(true, true, false);
-      this.tools.renderer.render(this.tools.shadows, camera);
+      this.chooseCasters(camera, texel * coarse, texel);
+      this.drawDepths(this.shadowTarget, i & 1, i >> 1, this.tools.shadowSize, camera);
     });
     if (maps === SHADOW_HALVES.length) this.shadowsStale = false;
   }
@@ -748,9 +899,8 @@ export class Town {
     const heading = p.heading + window.heading;
     lampPosition.set(lamp.x, lamp.y, lamp.z, level * 34);
     this.tools.ground.visible = false;
-    this.chooseCasters(LAMP_REACH, 0, 0, 0.02);
     const bias = new Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
-    const look = (way: 1 | -1, matrix: Matrix4, map: 0 | 1, angle: number, far: number): void => {
+    const look = (way: 1 | -1, matrix: Matrix4, angle: number, far: number): void => {
       const camera = new PerspectiveCamera(angle, 1, 0.3, far);
       camera.position.copy(lamp);
       camera.lookAt(
@@ -758,12 +908,11 @@ export class Town {
       );
       camera.updateMatrixWorld();
       matrix.copy(bias).multiply(camera.projectionMatrix).multiply(camera.matrixWorldInverse);
-      this.drawInto(this.lampTarget, map * LAMP_MAP, 0, LAMP_MAP);
-      this.tools.renderer.clear(true, true, false);
-      this.tools.renderer.render(this.tools.shadows, camera);
+      this.chooseCasters(camera, 0, 0.02);
+      this.drawDepths(this.lampTarget, way === 1 ? 0 : 1, 0, LAMP_MAP, camera);
     };
-    look(1, this.own.uLampMatrix, 0, 128, LAMP_REACH);
-    look(-1, this.own.uLampBackMatrix, 1, 146, 8);
+    look(1, this.own.uLampMatrix, 128, LAMP_REACH);
+    look(-1, this.own.uLampBackMatrix, 146, 8);
     this.tools.ground.visible = true;
   }
 }

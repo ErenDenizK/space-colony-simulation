@@ -21,12 +21,14 @@ import { dailyNeeds } from '../../src/core/colony/systems/life-support.ts';
 import { buoyancy, liftSystem } from '../../src/core/colony/systems/lift.ts';
 import { maintenanceSystem } from '../../src/core/colony/systems/maintenance.ts';
 import { assessNeeds } from '../../src/core/colony/systems/planner.ts';
-import { addPerson, assignHomes } from '../../src/core/colony/systems/population.ts';
+import { assignHomes } from '../../src/core/colony/systems/homes.ts';
+import { addPerson } from '../../src/core/colony/systems/population.ts';
 import { retreatSystem } from '../../src/core/colony/systems/retreat.ts';
 import { societySystem } from '../../src/core/colony/systems/society.ts';
 import { DAYS_PER_YEAR, STEP_DAYS } from '../../src/core/colony/types.ts';
 import { createExperiment } from '../../src/core/experiment.ts';
 import type { PlanetParameters } from '../../src/core/planet/parameters.ts';
+import { derivePlanet } from '../../src/core/planet/physics.ts';
 import { findPreset } from '../../src/core/planet/presets.ts';
 import { findLived, lived } from './lived.ts';
 
@@ -355,7 +357,7 @@ describe('greenhouses', () => {
 describe('ships', () => {
   it('keep to the windows that the orbits give', () => {
     const mars = findPreset('mars');
-    const interval = mars.parameters.supplyIntervalYears * 365;
+    const interval = derivePlanet(mars.parameters).supply!.intervalDays;
     const { state } = runColony(createExperiment(mars, 3, {}, 40));
     const arrivals = state.log.filter((event) =>
       ['ship-arrived', 'ship-lost'].includes(event.kind),

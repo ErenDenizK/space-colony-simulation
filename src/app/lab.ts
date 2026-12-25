@@ -4,10 +4,12 @@ import { runColony } from '../core/colony/engine.ts';
 import { createExperiment } from '../core/experiment.ts';
 import { generatePlanet } from '../core/planet/generate.ts';
 import type { Planet, PlanetParameters } from '../core/planet/parameters.ts';
+import { settle } from '../core/planet/neighbors.ts';
 import { derivePlanet } from '../core/planet/physics.ts';
 import { deriveUnseen } from '../core/planet/unseen.ts';
 import { PRESETS } from '../core/planet/presets.ts';
 import type { ObjectKind } from '../view/objects/catalog.ts';
+import type { Placement } from '../view/settlement.ts';
 import { allArrived, meshesOnTheWay } from '../view/objects/library.ts';
 import { eveningClock, starDirection } from '../view/sky.ts';
 import { QUALITIES, type EyePose, type Quality } from '../view/stage.ts';
@@ -43,13 +45,25 @@ export interface LabShot {
   sine?: number;
   /** Optical depth of a storm, whatever the weather of that day was. */
   storm?: number;
+  /** Seconds that everything has been moving: the sea, people, doors, and rotors. */
+  seconds?: number;
   /** A free eye: position and target in meters around the settlement. */
   eye?: {
     from: [number, number, number];
     to: [number, number, number];
     height?: number;
     fov?: number;
+    /** Rides on the water: heights then count from its surface below the eye. */
+    afloat?: boolean;
   };
+  /**
+   * Things to look at that the town does not have there: x and z in meters, or beside what `near`
+   * names, in its space. Each can hold a motion at any moment.
+   */
+  stand?: (Pick<Placement, 'kind'> &
+    Partial<Pick<Placement, 'variant' | 'heading' | 'scale' | 'motion'>> & {
+      at: [x: number, z: number];
+    })[];
   /** An eye close to the first thing of a kind, or to the target house, in the space of that thing. */
   near?: {
     kind?: ObjectKind;
@@ -112,41 +126,11 @@ function poseInSpace(space: NonNullable<LabShot['space']>, star: Vector3): EyePo
   };
 }
 
-/**
- * Textures that the hungriest drawing step reads. Real graphics cards often stop at 16, and the
- * software renderer of the tools does not.
- */
-function texturesPerProgram(): number {
-  const gl = view!.stage.renderer.getContext() as WebGL2RenderingContext;
-  const kinds = new Set<number>([
-    gl.SAMPLER_2D,
-    gl.SAMPLER_3D,
-    gl.SAMPLER_CUBE,
-    gl.SAMPLER_2D_SHADOW,
-    gl.SAMPLER_2D_ARRAY,
-    gl.SAMPLER_2D_ARRAY_SHADOW,
-    gl.SAMPLER_CUBE_SHADOW,
-    gl.INT_SAMPLER_2D,
-    gl.UNSIGNED_INT_SAMPLER_2D,
-  ]);
-  let most = 0;
-  for (const { program } of view!.stage.renderer.info.programs ?? []) {
-    const own = program as WebGLProgram;
-    let count = 0;
-    for (let i = 0; i < gl.getProgramParameter(own, gl.ACTIVE_UNIFORMS); i += 1) {
-      const uniform = gl.getActiveUniform(own, i);
-      if (uniform && kinds.has(uniform.type)) count += uniform.size;
-    }
-    most = Math.max(most, count);
-  }
-  return most;
-}
-
 const lab = {
   load(request: LabRequest): Record<string, unknown> {
     const quality = QUALITIES[request.quality ?? 'high'];
     const base = request.custom ?? planetByName(request.planet);
-    planet = { ...base, parameters: { ...base.parameters, ...request.changes } };
+    planet = { ...base, parameters: settle({ ...base.parameters, ...request.changes }) };
     const t0 = performance.now();
     const world = buildWorld(planet, quality.terrainSegments);
     const t1 = performance.now();
@@ -156,6 +140,8 @@ const lab = {
     );
     const t2 = performance.now();
     view ??= new ColonyView(canvas, quality);
+    view.stage.onRefusal = (reason) =>
+      console.error('The graphics card refuses a program.', reason);
     size = { width: request.width, height: request.height };
     canvas.style.width = `${size.width}px`;
     canvas.style.height = `${size.height}px`;
@@ -184,23 +170,47 @@ const lab = {
     const facts = derivePlanet(planet.parameters);
     const clock = clockOf(shot, planet);
     const t0 = performance.now();
+    // From orbit, the eye is at its next place at once instead of walking there.
+    view.position = 0;
+    const host = shot.near && view.placeOf(shot.near.kind);
+    const { x = 0, z = 0, heading = 0 } = host ?? {};
+    view.showBeside(
+      (shot.stand ?? []).map(({ at: [right, ahead], ...thing }) => ({
+        structure: null,
+        variant: 0,
+        scale: 1,
+        ...thing,
+        x: x + Math.cos(heading) * right + Math.sin(heading) * ahead,
+        z: z - Math.sin(heading) * right + Math.cos(heading) * ahead,
+        heading: heading + (thing.heading ?? 0),
+      })),
+      shot.seconds,
+    );
     view.setMoment((shot.year ?? 20) * 365, clock);
     view.position = shot.s ?? 0;
     if (shot.rest) view.position = view.restOn(size.width / size.height);
     view.weather(1);
     view.stage.unseen = shot.unseen ? deriveUnseen(planet.parameters, facts) : null;
+    view.seaSeconds = shot.seconds ?? 20;
     if (shot.storm !== undefined) view.stage.setStorm(view.stage.town, shot.storm);
     const aspect = size.width / size.height;
     let pose: EyePose | undefined;
     if (shot.eye) {
       const position = new Vector3(...shot.eye.from);
+      const target = new Vector3(...shot.eye.to);
+      if (shot.eye.afloat) {
+        view.stage.setSeaTime(view.seaSeconds);
+        const level = view.stage.waterLevel(position.x, position.z) ?? 0;
+        position.y += level;
+        target.y += level;
+      }
       pose = {
         position,
-        target: new Vector3(...shot.eye.to),
+        target,
         up: new Vector3(0, 1, 0),
         fieldOfView: shot.eye.fov ?? 36,
         shift: [0, 0],
-        clearance: Math.max(3, position.length() * 0.2),
+        clearance: shot.eye.afloat ? 4 : Math.max(3, position.length() * 0.2),
         focus: position.length(),
         height: shot.eye.height ?? 0,
       };
@@ -230,13 +240,15 @@ const lab = {
     const gl = view.stage.renderer.getContext();
     gl.finish();
     const own = view.pose(aspect);
+    const textures = view.stage.mostTextures();
+    if (textures > 16) console.error(`A program reads ${textures} textures. Many cards allow 16.`);
     return {
       ms: Math.round(performance.now() - t0),
       eye: own ? own.position.toArray().map(Math.round) : null,
       error: gl.getError(),
       triangles: view.stage.renderer.info.render.triangles,
       calls: view.stage.renderer.info.render.calls,
-      textures: texturesPerProgram(),
+      textures,
     };
   },
 };

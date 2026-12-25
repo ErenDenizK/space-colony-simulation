@@ -7,7 +7,9 @@ import type {
   ParameterValues,
 } from '../../../objects/src/contract';
 import type { Vector3 } from 'three';
-import type { ObjectLamp, Opening, Point, Stand } from '../../../src/view/objects/manifest.ts';
+import type { Motion } from '../../../buildings/motion';
+import type { Doorway, ObjectLamp, Opening, Point, Stand } from '../../../src/view/objects/manifest.ts';
+import type { Finish } from '../../../src/view/objects/model.ts';
 
 export interface Description {
   /** At most eight. In a home, the first five belong to one person each. */
@@ -16,12 +18,16 @@ export interface Description {
   stands?: Stand[];
   /** Room of each group of parts that lamps light, by the name of its mesh. */
   rooms?: Record<string, number>;
+  /** What each group without a color of its own is, by the name of its mesh. */
+  dyed?: Record<string, Finish>;
   /** Room whose lamps make each shining group shine, by the name of its mesh. */
   shining?: Record<string, number>;
   /** Groups that the picture draws in its own way or not at all. */
   skip?: string[];
   /** Lamps of the design that shine on the outside, and the room that they belong to. */
   outside?: { room: number; lamps: number[] };
+  /** Where people walk in and out, if the design can open there. */
+  door?: Doorway;
 }
 
 export interface Recipe {
@@ -30,12 +36,26 @@ export interface Recipe {
   seed: number;
   values: ParameterValues;
   footing: Footing;
+  /** For what the eye meets from a few steps away: a finer first mesh, and shade in small folds. */
+  fine?: boolean;
   /** Quarter turns to the left. Designs that drive along x have to drive along z here. */
   turns?: number;
   /** Seconds that the design has been moving for. */
   moment?: number;
+  /** Motions of a design that has none of its own in `motions`. */
+  motions?: (built: ColonyObject, recipe: Recipe) => Record<string, Motion>;
   /** Tells what is where, in the space of the design. */
   describe: (built: ColonyObject, recipe: Recipe) => Description;
 }
 
 export const pointOf = ({ x, y, z }: Vector3): Point => [x, y, z];
+
+/** The door of an entrance from `buildings/hall-parts/entrance.ts`, which faces +z. */
+export const doorway = ({ x, front, floor = 0.36 }: { x: number; front: number; floor?: number }): Doorway => ({
+  motion: 'door',
+  at: [x, floor, front - 0.56],
+  heading: 0,
+  floorMeters: 1.4,
+  outMeters: 2.5,
+  inMeters: 1.35,
+});

@@ -1,10 +1,10 @@
 /** The house that anybody finds in the dark. */
 
-import { BAY, BAYS, BEACON } from '../../../../buildings/clinic/form';
+import { BAY, BAYS, BEACON, DOOR } from '../../../../buildings/clinic/form';
 import { definition } from '../../../../buildings/clinic/index';
 import { LAMPS } from '../../../../buildings/clinic/ward';
 import type { ColonyObject } from '../../../../objects/src/contract';
-import { pointOf, type Description, type Recipe } from '../recipe.ts';
+import { doorway, pointOf, type Description, type Recipe } from '../recipe.ts';
 
 function describe({ lamps = [] }: ColonyObject): Description {
   const door = lamps[lamps.length - 1]!;
@@ -28,6 +28,7 @@ function describe({ lamps = [] }: ColonyObject): Description {
     rooms: { room: 0, halo: 0, porch: 0 },
     shining: { skylight: 0, shine: 0, screen: 0, beacon: 0, glow: 0 },
     outside: { room: 0, lamps: [0, lamps.length - 1] },
+    door: doorway(DOOR),
   };
 }
 

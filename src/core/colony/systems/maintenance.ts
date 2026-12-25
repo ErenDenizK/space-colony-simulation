@@ -19,7 +19,7 @@ import {
   structuresOf,
   typeOf,
 } from '../colony.ts';
-import { mainLoss } from '../burden.ts';
+import { mainLoss, raysAbove } from '../burden.ts';
 import { HOUSE_CAPACITY } from '../content.ts';
 import { breakStructure, ruinStructure } from '../trouble.ts';
 import {
@@ -85,7 +85,7 @@ function isNeeded(context: ColonyContext, structure: Structure, occupied: Set<nu
 export const maintenanceSystem: ColonySystem = {
   id: 'maintenance',
   purpose: 'Wears structures down, breaks them, and repairs them as far as hands and parts allow.',
-  reads: ['clock', 'people', 'labor', 'environment', 'society'],
+  reads: ['clock', 'people', 'labor', 'environment', 'society', 'rules'],
   writes: ['structures', 'stocks', 'flows', 'people', 'society', 'log'],
   step(context) {
     const { state } = context;
@@ -95,6 +95,8 @@ export const maintenanceSystem: ColonySystem = {
     for (const person of living(state)) {
       const home = currentHome(person);
       if (home !== null) occupied.add(home);
+      // A house that someone waits to go back to is still worth repairing.
+      if (person.claim !== null) occupied.add(person.claim);
     }
     const hands = state.labor.coverage.engineer;
     // When parts run out, what keeps people alive gets them first.
@@ -164,7 +166,7 @@ export const maintenanceSystem: ColonySystem = {
         if (care < 0.6) {
           causes.push(...shortageCause(state, 'parts'), ...shortageCause(state, 'electronics'));
           if (hands < 0.6) {
-            causes.push(...mainLoss(state, 9 * DAYS_PER_YEAR, 0.15), {
+            causes.push(...mainLoss(state, 9 * DAYS_PER_YEAR, 0.15), ...raysAbove(context), {
               fact: 'Too few engineers are left to look after the machines.',
             });
           }
@@ -235,6 +237,8 @@ function repair(
       improvised = true;
     }
     structure.improvised = improvised;
+    const broken = structure.timeline.at(-1);
+    if (structure.repair > 0 && broken) broken.workFrom = state.clock.day;
   }
   if (structure.repair > 0) {
     // A small job takes a step or two when there are hands, a big one a season.

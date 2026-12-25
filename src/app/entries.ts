@@ -27,12 +27,14 @@ export const IN_NUMBERS: Record<DeathCause, string> = {
   decompression: 'behind broken walls',
   radiation: 'of radiation sickness',
   impact: 'under a falling rock',
+  fire: 'in fires',
   'the fall of the platform': 'when the platform fell',
 };
 
 const SHORT_WORDS: Record<ShortageKind, string> = {
   power: 'power',
   oxygen: 'air',
+  nitrogen: 'nitrogen',
   water: 'water',
   food: 'food',
   warmth: 'warmth',

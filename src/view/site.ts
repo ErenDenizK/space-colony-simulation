@@ -90,8 +90,17 @@ interface Rated {
   against: Site['against'];
 }
 
-/** `fixedStar` is the height of a star that never moves, in radians. */
-function rate(terrain: Terrain, up: Vector, parts: number, fixedStar: number | null): Rated {
+/**
+ * `fixedStar` is the height of a star that never moves, in radians. `giant` is the direction in
+ * which a giant stands over the horizon, as an angle around y.
+ */
+function rate(
+  terrain: Terrain,
+  up: Vector,
+  parts: number,
+  fixedStar: number | null,
+  giant: number | null,
+): Rated {
   const center = terrain.sample(up, 60);
   if (center.aboveSea < 3) return { score: -Infinity, front: 0, against: 'nothing' };
   const { shore, open, rise, rough } = lookAround(terrain, up, parts, center.height);
@@ -116,9 +125,11 @@ function rate(terrain: Terrain, up: Vector, parts: number, fixedStar: number | n
     water /= count;
     behind /= count;
     let score = 34 * water + 24 * behind - (70 * ahead) / count - (30 * near) / count;
-    // A star that never moves stands in the north. Homes turn their windows to the shade, and
-    // the star's glow stays in the picture, to one side.
-    if (fixedStar !== null) score += 9 * Math.cos(angle - 0.6);
+    // Whoever looks at the town from in front sees a giant above its roofs.
+    if (giant !== null) score += 14 * Math.cos(turnBetween(angle + Math.PI, giant));
+    // Without one, there is the star. If it never moves, it stands in the north. Homes turn their
+    // windows to the shade, and the star's glow stays in the picture, to one side.
+    else if (fixedStar !== null) score += 9 * Math.cos(angle - 0.6);
     // Elsewhere it sets in the west. Its glow then stands behind the town, a little to one side,
     // and the windows are in front of it.
     else score += 9 * Math.cos(Math.abs(turnBetween(angle, Math.PI / 2)) - 0.7);
@@ -145,7 +156,12 @@ function nearby(terrain: Terrain, up: Vector, angle: number, r: number): Vector 
 }
 
 /** Looks at places all around the planet, and then more closely around the best ones. */
-export function chooseSite(terrain: Terrain, angleDegrees: number, tidallyLocked: boolean): Site {
+export function chooseSite(
+  terrain: Terrain,
+  angleDegrees: number,
+  tidallyLocked: boolean,
+  giant: number | null = null,
+): Site {
   const latitude = ((tidallyLocked ? 90 - angleDegrees : angleDegrees) * Math.PI) / 180;
   /** Height of a star that never moves, in radians. */
   const fixedStar = tidallyLocked ? latitude : null;
@@ -160,7 +176,7 @@ export function chooseSite(terrain: Terrain, angleDegrees: number, tidallyLocked
   for (let i = 0; i < 280; i += 1) {
     const longitude = (i * 2.399963229728653) % (Math.PI * 2);
     const up = at(longitude, latitude + (((i % 7) - 3) / 3) * 0.05);
-    seen.push({ up, rated: rate(terrain, up, 12, fixedStar) });
+    seen.push({ up, rated: rate(terrain, up, 12, fixedStar, giant) });
   }
   seen.sort((a, b) => b.rated.score - a.rated.score);
   let best: Site & { score: number } = {
@@ -172,7 +188,7 @@ export function chooseSite(terrain: Terrain, angleDegrees: number, tidallyLocked
   for (const { up } of seen.slice(0, 7))
     for (const [angle, r] of [[0, 0], ...ring(8, 130), ...ring(8, 270)] as const) {
       const place = nearby(terrain, up, angle, r);
-      const rated = rate(terrain, place, 24, fixedStar);
+      const rated = rate(terrain, place, 24, fixedStar, giant);
       if (rated.score > best.score) best = { up: place, ...rated };
     }
   return { up: best.up, front: best.front, against: best.against };

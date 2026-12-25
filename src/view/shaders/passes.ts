@@ -1,6 +1,6 @@
 /** Full-screen passes: air, composition, glow, and the final image. */
 
-import { AIR, LAY } from './air.ts';
+import { AIR, LAY, STAR_SHADOW } from './air.ts';
 
 export const SCREEN_VERTEX = /* glsl */ `
 precision highp float;
@@ -27,6 +27,48 @@ float axisDistance(float depth) {
 }
 `;
 
+/** Lies behind everything, also behind the stars and the bodies between them. */
+export const GALAXY_VERTEX = /* glsl */ `
+precision highp float;
+in vec3 position;
+out vec2 vUv;
+void main() {
+  vUv = position.xy * 0.5 + 0.5;
+  gl_Position = vec4(position.xy, 1.0, 1.0);
+}
+`;
+
+/**
+ * The disc of our galaxy, on the same great circle as the crowd of its stars. Lanes of dust lie in
+ * front of it. Whatever has no light of its own shows as a dark shape against it.
+ */
+export const GALAXY_FRAGMENT = /* glsl */ `
+precision highp float;
+${RAY}
+uniform mat4 uSkyTurn; // how the sky of fixed stars has turned
+uniform vec3 uNight;
+uniform highp sampler3D uNoise;
+in vec2 vUv;
+layout(location = 0) out vec4 outColor;
+vec3 galaxy(vec3 ray) {
+  const vec3 POLE = vec3(-0.657, 0.5026, 0.5619);
+  const vec3 CORE = vec3(-0.628, 0.05, -0.777);
+  float off = dot(ray, POLE);
+  vec4 wide = textureLod(uNoise, ray * 1.3, 0.0) * 0.55 + textureLod(uNoise, ray * 3.1 + 0.4, 0.0) * 0.45;
+  vec4 fine = textureLod(uNoise, ray * 7.3 + 0.3, 0.0) * 0.6 + textureLod(uNoise, ray * 17.0, 0.0) * 0.4;
+  float bent = off + (wide.r - 0.5) * 0.05;
+  float toCore = 0.5 + 0.5 * dot(ray, CORE);
+  float disc = exp(-bent * bent / mix(0.012, 0.05, toCore * toCore));
+  float dust = smoothstep(0.05, 0.0, abs(bent + (fine.g - 0.5) * 0.07 - 0.01)) * smoothstep(0.25, 0.75, wide.g * 0.5 + fine.r * 0.5);
+  float clumps = 0.7 + 0.9 * (fine.r * 0.6 + wide.b * 0.4 - 0.4);
+  vec3 tint = mix(vec3(0.75, 0.85, 1.1), vec3(1.25, 1.0, 0.8), toCore * toCore * disc);
+  return dot(uNight, vec3(0.333)) * tint * disc * clumps * (1.0 - 0.8 * dust) * (0.35 + 1.5 * toCore * toCore);
+}
+void main() {
+  outColor = vec4(galaxy(transpose(mat3(uSkyTurn)) * rayAt(vUv)) * 0.55, 0.0);
+}
+`;
+
 /** Marches through the air once per pixel. Writes light gained and light kept. */
 export const AIR_FRAGMENT = /* glsl */ `
 precision highp float;
@@ -38,18 +80,17 @@ ${RAY}
 #define GLOWS 6
 uniform sampler2D uDepth;
 uniform vec3 uForward;
-uniform highp sampler2DShadow uShadow; // four maps in one image, two by two
-uniform mat4 uShadowMatrix[4];
-uniform float uShadowOn;
+${STAR_SHADOW}
 uniform vec4 uLow; // extinction at the ground, height, how far it scatters forward
 uniform vec3 uLowColor;
 uniform vec3 uShells[2]; // height, thickness, optical depth
 uniform vec4 uLampPosition; // xyz, strength
 uniform mat4 uLampMatrix;
-uniform highp sampler2DShadow uLampShadow;
+uniform highp sampler2DShadow uLampShadow; // see LIGHT
 uniform sampler2D uPools;
 uniform vec4 uPoolArea;
 uniform vec3 uWindowLight;
+uniform vec2 uWind;
 uniform vec4 uGlow[GLOWS]; // position, softness
 uniform vec3 uGlowLight[GLOWS];
 uniform float uExposure;
@@ -85,7 +126,7 @@ float farShadow(vec3 p) {
   vec2 border = abs(at.xy - 0.5) * 2.0;
   float inside = 1.0 - smoothstep(0.8, 0.98, max(border.x, border.y));
   if (inside <= 0.0 || at.z >= 1.0 || at.z <= 0.0) return 1.0;
-  return mix(1.0, texture(uShadow, vec3(at.xy * 0.5 + 0.5, at.z)), inside);
+  return mix(1.0, starTap(3, at.xy, at.z), inside);
 }
 
 /** 0 near the ground and 1 in orbit, where small lumps of cloud would look like wool. */
@@ -235,7 +276,7 @@ float nearShadow(vec3 p) {
   for (int i = 1; i < 3; i++) {
     vec3 at = (uShadowMatrix[i] * vec4(p, 1.0)).xyz;
     if (max(abs(at.x - 0.5), abs(at.y - 0.5)) > 0.47 || at.z <= 0.0 || at.z >= 1.0) continue;
-    return texture(uShadow, vec3((at.xy + vec2(i & 1, i >> 1)) * 0.5, at.z));
+    return starTap(i, at.xy, at.z);
   }
   return farShadow(p);
 }
@@ -268,7 +309,7 @@ void throughLow(vec3 ray, float t1, float cosine, inout vec3 light, inout vec3 k
     float height = max(p.y - layAt(p.xz, 0.0), 0.0);
     if (height > uLow.y * 6.0) continue;
     // It drifts in sheets that the wind draws out.
-    float sheet = texture(uNoise, vec3(p.x * 0.36 + p.z * 0.933 + uDrift.x * 2.0, p.y * 6.0, (p.z * 0.36 - p.x * 0.933) * 3.5) / 190.0).g;
+    float sheet = texture(uNoise, vec3(dot(p.xz, uWind) + uDrift.x * 2.0, p.y * 6.0, dot(p.xz, vec2(-uWind.y, uWind.x)) * 3.5) / 190.0).g;
     float loss = uLow.x * exp(-height / uLow.y) * (0.35 + 1.3 * sheet) * dt;
     vec2 at = (p.xz - uPoolArea.xy) / max(uPoolArea.z, 1.0);
     vec3 lamps = vec3(0.0);
@@ -302,7 +343,7 @@ vec3 shaftOfWindow(vec3 ray, float t1) {
     vec3 q = at.xyz / at.w;
     if (min(q.x, q.y) < 0.0 || max(q.x, q.y) > 1.0 || q.z > 1.0) continue;
     vec3 away = p - uLampPosition.xyz;
-    float lit = texture(uLampShadow, vec3(clamp(q.x, 0.0005, 0.9995) * 0.5, q.y, q.z));
+    float lit = texture(uLampShadow, vec3(clamp(q.x, 0.001, 0.999) * 0.5, q.y, q.z));
     float height = max(p.y - layAt(p.xz, 0.0), 0.0);
     // The room itself has clean air.
     lit *= smoothstep(1.4, 3.2, length(away));
@@ -549,44 +590,22 @@ void shorten(inout vec3 light, inout vec3 kept, float far, float near) {
 }
 `;
 
-/** Joins the scene and the air, and draws the star. */
+/** Joins the scene and the air. */
 export const COMPOSE_FRAGMENT = /* glsl */ `
 precision highp float;
 ${RAY}
 uniform sampler2D uScene;
 uniform sampler2D uDepth;
 uniform vec3 uForward;
-uniform vec3 uStarDirection;
-uniform vec3 uStarDisc;
 uniform mat4 uToClip; // from a place relative to the eye
 uniform vec3 uCenter;
 uniform float uExposure;
-uniform float uStarRadius;
-uniform vec3 uNight;
 uniform highp sampler3D uNoise;
+uniform float uAway; // 1 where the eye is so far out that no air is drawn
 in vec2 vUv;
 layout(location = 0) out vec4 outColor;
 
 ${NEAR_AIR}
-/**
- * The disc of our galaxy, on the same great circle as the crowd of its stars. Lanes of dust lie in
- * front of it. Whatever has no light of its own shows as a dark shape against it.
- */
-vec3 galaxy(vec3 ray) {
-  const vec3 POLE = vec3(-0.657, 0.5026, 0.5619);
-  const vec3 CORE = vec3(-0.628, 0.05, -0.777);
-  float off = dot(ray, POLE);
-  vec4 wide = textureLod(uNoise, ray * 1.3, 0.0) * 0.55 + textureLod(uNoise, ray * 3.1 + 0.4, 0.0) * 0.45;
-  vec4 fine = textureLod(uNoise, ray * 7.3 + 0.3, 0.0) * 0.6 + textureLod(uNoise, ray * 17.0, 0.0) * 0.4;
-  float bent = off + (wide.r - 0.5) * 0.05;
-  float toCore = 0.5 + 0.5 * dot(ray, CORE);
-  float disc = exp(-bent * bent / mix(0.012, 0.05, toCore * toCore));
-  float dust = smoothstep(0.05, 0.0, abs(bent + (fine.g - 0.5) * 0.07 - 0.01)) * smoothstep(0.25, 0.75, wide.g * 0.5 + fine.r * 0.5);
-  float clumps = 0.7 + 0.9 * (fine.r * 0.6 + wide.b * 0.4 - 0.4);
-  vec3 tint = mix(vec3(0.75, 0.85, 1.1), vec3(1.25, 1.0, 0.8), toCore * toCore * disc);
-  return dot(uNight, vec3(0.333)) * tint * disc * clumps * (1.0 - 0.8 * dust) * (0.35 + 1.5 * toCore * toCore);
-}
-
 /** Where a place stands in the picture, and how far along the view axis. */
 vec3 seenAt(vec3 p) {
   vec4 clip = uToClip * vec4(p - uEye, 1.0);
@@ -642,6 +661,7 @@ vec3 mirrored(vec3 light, float share, vec3 ray, float away) {
 
 void main() {
   vec4 scene = texture(uScene, vUv);
+  if (uAway > 0.5) { outColor = vec4(scene.rgb, 1.0); return; }
   vec3 ray = rayAt(vUv);
   float depth = texture(uDepth, vUv).r;
   if (depth >= 1.0 && scene.a > 0.0) {
@@ -720,15 +740,6 @@ void main() {
   if (scene.a > 1.004 && depth < 1.0 && own < 1500.0) scene.rgb = mirrored(scene.rgb, min(scene.a - 1.0, 1.0), ray, own * 4.0);
   vec3 color = scene.rgb * mix(skyKept, solidKept, solid);
   color += solidLight * solid + skyLight.rgb * (1.0 - solid);
-
-  if (solid < 1.0) color += galaxy(ray) * 0.55 * skyKept * (1.0 - solid);
-  if (uStarRadius > 0.0 && solid < 1.0) {
-    float angle = acos(clamp(dot(ray, uStarDirection), -1.0, 1.0));
-    float width = max(fwidth(angle), 1e-5);
-    float disc = 1.0 - smoothstep(uStarRadius - width, uStarRadius + width, angle);
-    float limb = sqrt(max(0.0, 1.0 - pow(min(angle / uStarRadius, 1.0), 2.0)));
-    color += uStarDisc * disc * (0.55 + 0.45 * limb) * skyKept * (1.0 - solid);
-  }
   outColor = vec4(color, 1.0);
 }
 `;

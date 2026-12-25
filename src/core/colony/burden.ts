@@ -1,6 +1,6 @@
 /** Finds what makes life here harder than elsewhere, so that a slow decline has a reason. */
 
-import { living } from './colony.ts';
+import { countOf, eventsOf, living } from './colony.ts';
 import { STRUCTURE_TYPES } from './content.ts';
 import {
   DAYS_PER_YEAR,
@@ -86,6 +86,12 @@ export function heaviestBurden(
   outputOf: (kind: StructureKind) => number,
 ): EventCause[] {
   const { facts, state } = context;
+  const people = living(state).length;
+  const machines = state.structures.filter((s) => s.status !== 'ruined').length;
+  const crowd = { fact: `${people} people have to keep ${machines} buildings and machines alive.` };
+  // Where every fourth person is gone, nobody asks how much a machine weighs.
+  const blow = mainLoss(state, 8 * DAYS_PER_YEAR, 0.25);
+  if (blow.length > 0) return [...blow, crowd];
   const burdens: Burden[] = [];
   const weight = facts.gravity / 9.81;
   if (weight > 1.2) {
@@ -111,29 +117,43 @@ export function heaviestBurden(
       ],
     });
   }
+  const rays = raysAbove(context);
+  if (rays.length > 0) {
+    const done = Math.round(20 * facts.site.outsideShare) * 5;
+    burdens.push({
+      // Three quarters of the hands missing weigh as much as machines that last half as long.
+      weight: 1.3 * (1 - facts.site.outsideShare),
+      causes: [...rays, { fact: `Only ${done}% of the usual work outside gets done.` }],
+    });
+  }
   const power = powerBurden(context, outputOf);
   if (power) burdens.push(power);
   const growth = growthBurden(state);
   if (growth) burdens.push(growth);
-  const people = living(state).length;
-  const machines = state.structures.filter((s) => s.status !== 'ruined').length;
   burdens.push({
     weight: 0.12 + (machines / Math.max(1, people) - 0.7) * 0.8,
-    causes: [
-      ...mainLoss(state, 12 * DAYS_PER_YEAR, 0.15),
-      { fact: `${people} people have to keep ${machines} buildings and machines alive.` },
-    ],
+    causes: [...mainLoss(state, 12 * DAYS_PER_YEAR, 0.15), crowd],
   });
   const heaviest = burdens.reduce((best, item) => (item.weight > best.weight ? item : best));
   return heaviest.weight > 0.1 ? heaviest.causes : [];
 }
 
-/** The last bad news from home, if no ship has come since. */
+/** Whoever has lived this long without ships has learned to. Something else is wrong then. */
+const WEANED = 12 * DAYS_PER_YEAR;
+
+/** The last bad news from home, if no ship has left home since and it is still news. */
 export function shipTrouble(state: ColonyState): EventCause[] {
-  const event = state.log.findLast((entry) =>
-    ['ship-arrived', 'ship-lost', 'support-changed'].includes(entry.kind),
-  );
-  return event && event.kind !== 'ship-arrived' ? [{ event: event.id }] : [];
+  const { trouble } = state.supply;
+  return trouble !== null && state.clock.day - state.log[trouble]!.day < WEANED
+    ? [{ event: trouble }]
+    : [];
+}
+
+/** The rays that keep people inside, where they take hands from the work that is short of them. */
+export function raysAbove({ state, facts }: ColonyContext): EventCause[] {
+  if (facts.site.outsideShare >= 0.95) return [];
+  const told = eventsOf(state, 'giant').find((event) => event.weight > 0);
+  return told ? [{ event: told.id }] : [];
 }
 
 /** The event that stands for most deaths of the last years, if they cost a real share of people. */
@@ -164,7 +184,7 @@ export function mainLoss(state: ColonyState, withinDays: number, smallestShare =
   const years = Math.round(withinDays / DAYS_PER_YEAR);
   return [
     {
-      fact: `In ${years} years, ${worst.count} people died of old age, and only ${born} children were born.`,
+      fact: `In ${years} years, ${worst.count} people died of old age, and only ${countOf(born, 'child', 'children')} ${born === 1 ? 'was' : 'were'} born.`,
     },
   ];
 }

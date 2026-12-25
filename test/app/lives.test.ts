@@ -1,0 +1,39 @@
+import { describe, expect, it } from 'vitest';
+import { findLives, lifeOf, whatRemains } from '../../src/app/lives.ts';
+import { runColony } from '../../src/core/colony/engine.ts';
+import { createExperiment } from '../../src/core/experiment.ts';
+import { PRESETS } from '../../src/core/planet/presets.ts';
+
+const runs = PRESETS.map((planet) => runColony(createExperiment(planet, 3)).state);
+
+describe('lives worth following', () => {
+  it('are found in every colony, each of them another person with something rare', () => {
+    for (const state of runs) {
+      const lives = findLives(state);
+      expect(lives.length).toBeGreaterThan(0);
+      expect(new Set(lives.map(({ person }) => person)).size).toBe(lives.length);
+      for (const { hook } of lives) expect(hook).not.toBe('');
+    }
+  });
+
+  it('tell only what happened while the person was there, in order', () => {
+    for (const state of runs)
+      for (const { person, from, until, moments } of findLives(state)) {
+        const days = moments.map(({ day }) => day);
+        expect(days).toEqual([...days].sort((a, b) => a - b));
+        expect(days[0]).toBeGreaterThanOrEqual(from);
+        expect(days.at(-1)).toBeLessThanOrEqual(until);
+        expect(until).toBe(state.people[person]!.end?.day ?? state.outcome?.day);
+      }
+  });
+
+  it('can be told of anyone, from the first day to the last', () => {
+    const [state] = runs;
+    for (const person of state!.people.slice(0, 80)) {
+      const { moments } = lifeOf(state!, person);
+      expect(moments.length).toBeGreaterThan(person.end ? 1 : 0);
+      expect(moments[0]!.text).toMatch(/steps off|is born|first child/);
+      expect(whatRemains(state!, person)).toMatch(/\.$/);
+    }
+  });
+});

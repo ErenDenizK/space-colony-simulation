@@ -8,29 +8,47 @@ It decides what is built next. Work goes from the top down, and the order is loo
 
 Eren set it on 2026-12-25, after he had read the list: *to believe for a moment that people live on another world, and then to understand why they held on or why they perished. What surprises should come out of physics, not out of invention.* Each item is measured against it before it counts as done.
 
-He also asked two questions that the list did not answer. Both are now part of it, as [S](#s-a-town-at-sea) and [P](#p-as-if-somebody-had-stood-there).
+He also asked questions that the list did not answer. Designers look for answers with sources, small models, and trial runs, and skeptics test what they write. In short:
 
-- How would people hold on at sea, on a world without land?
-- Does what we look at feel like a screenshot, or as if somebody had stood there and taken it?
+| Question | Our answer | Where |
+|---|---|---|
+| How would people hold on at sea, on a world without land? | On hulls that wear out, because the sea gives no iron | [S](#s-a-town-at-sea) |
+| Does what we look at feel like a screenshot, or as if somebody had stood there? | It did feel like a screenshot. Now the eye rests on foot, on the heap of soil outside the town | [P](#p-as-if-somebody-had-stood-there) |
+| What visible thing changes when radiation, power, heat, or morale change? | Lamps go out in an order that people chose, beds stand empty, frost covers what was warm, and nobody is outside | [C](#c-signs-of-how-it-goes) |
+| Can the same system be beautiful and kill? | Yes, and the air decides which of the two people get | [W](#w-weather-with-two-faces) |
+| What is under our feet? | One kind of rock today. It should decide where a town stands, what it digs, and what runs out | [G](#g-the-ground-under-a-town) |
+| What do neighbors, moons, and magnetic fields change, and can the movement go outward? | With a giant in the sky, its distance decides everything else. The way down to a window goes on outward, to the whole system | [8](#8-the-moon-of-a-giant) |
+| What is missing before a known world is recognized? | A rule for what starlight does to methane. Titan's orange comes out of it, and Pluto's blue haze as well | [K](#k-known-worlds-from-their-causes) |
+| Who stays for whom, who does not speak to whom, and who is left alone when somebody dies? Can a colony hold on or fall apart because of it? | Open. It goes in only if it passes the test that the quarters of a town failed | [T](#t-ties-between-people) |
+| Where does the person outside come from, and to whom do they go? Can the page begin with one person and move away as the colony grows? | Today they walk at random. Each of them should have an errand that the record knows | [T](#t-ties-between-people) |
+| Which events are only a line in the log? | Most of them. A quake, an impact, a flare, and a fire should each leave something in the town that can be read years later | [M](#m-marks-that-events-leave) |
+| Is it worth looking at on any world, in any year, at any hour? | Not known. A draw by lot will say it, with every picture kept, the poor ones too | [A](#a-any-moment) |
+| A colony in orbit, a world where nothing presses, or a whole system: which gives a truly different life? | Being weighed | [O](#o-more-ways-to-live) |
 
 ## The ranking
 
-Ranked again on 2026-12-25 at 11:00 UTC. The first six are built or nearly so. P comes next, because it changes every picture that is made after it. S follows, because it brings a new kind of world, a new way to fail, and an answer to the weakest thing in our pictures, the flat sea. The others keep their order.
+Ranked again on 2026-12-25 at 14:00 UTC, with these questions beside the list. The worlds themselves come first now. Light, color, and the look of the air wait, because another session tries them out in three directions.
 
-| | What a visitor would notice | Cost | Risk | Needs | State |
-|---|---|---|---|---|---|
-| 1 | [Planets that differ](#1-planets-that-differ-by-causes): no more warm brown towns under a warm brown sky | Large | Old links | | Built, first round |
-| 2 | [A century told in about a minute](#2-a-century-told-in-about-a-minute) instead of twenty words a second | Medium | Pace is taste | | Built |
-| 3 | [The laboratory](#3-the-laboratory): "What if…" from any year, both futures in one picture, and twenty other lucks | Large | Computing time | 2 | Built |
-| 4 | [Large towns that fail](#4-large-towns-that-fail-for-reasons) slowly, for reasons that can be followed | Large | Balance | | Being merged |
-| 5 | [Weather that can be seen](#5-weather-that-can-be-seen): storms darken the town, clouds move, flags hang | Medium | Memory | | Storms and drifting air built, flags open |
-| 6 | [Lives worth following](#6-lives-worth-following): three people whose stories are worth an evening | Medium | Low | | Built, waits for 4 |
-| P | [As if somebody had stood there](#p-as-if-somebody-had-stood-there): a place to stand, a lens, a moment | Medium | Taste | | Next |
-| S | [A town at sea](#s-a-town-at-sea) on a world without land | Large | New site | P | Water begun |
-| 7 | [Settlements with a past](#7-settlements-with-a-past): age, quarters, names, a place for the dead | Medium | Low | Objects | Objects in work |
-| 8 | [The moon of a giant](#8-the-moon-of-a-giant): a striped planet that fills the sky | Large | Physics | 1 | |
-| 9 | [A link that opens the colony](#9-a-link-that-opens-the-colony), and a page that fits a phone | Small | Low | | A link can hold a question or a life |
-| 10 | [Sound](#10-sound), off until somebody asks | Medium | Only Eren can judge it | 5 | |
+| | What a visitor would notice | Needs | State |
+|---|---|---|---|
+| 1, 2, 3, 6, P | Planets that differ, a century told in a minute, the laboratory, lives, a place to stand | | Built |
+| 4 | [Large towns that fail](#4-large-towns-that-fail-for-reasons) slowly, for reasons that can be followed | | Built, being repaired after three skeptics |
+| 8 | [The moon of a giant](#8-the-moon-of-a-giant): a striped planet over the roofs that warms the ground and shakes it. **It becomes the first world that a visitor meets**, and Mars stays for testing | | In work |
+| 8b | [The way outward](#8-the-moon-of-a-giant): from the lit window to a point of light beside its star, with home as another point | 8 | In work |
+| K | [Known worlds from their causes](#k-known-worlds-from-their-causes): Titan is orange, and lives by kites | | In work |
+| C | [Signs](#c-signs-of-how-it-goes) by which one sees how a colony fares, before the log says it | | In work |
+| S | [A town at sea](#s-a-town-at-sea) on a world without land | | Water nearly done, town designed |
+| G | [The ground under a town](#g-the-ground-under-a-town): rock, ore, and ice that decide its place and its fate | | Being designed |
+| W | [Weather with two faces](#w-weather-with-two-faces): feathers of ice that stop the turbines, a sky that shines where the air holds the storm | C | Designed |
+| T | [Ties between people](#t-ties-between-people): grief that falls on some and not on all, errands outside, one person to begin with | | Ties in trial, errands being designed |
+| V | Objects that move: doors, gates, bodies that walk by their own joints. Bodies and houses for each world come from the session that designs objects | | In work |
+| M | [Marks that events leave](#m-marks-that-events-leave) in the town | C, V | Being designed |
+| X | [The drill](#x-the-drill): somebody who knows nothing adds a world, a structure, an event, and a system from the documents alone | first merges | Next |
+| A | [Any moment](#a-any-moment) drawn by lot | first merges | Next |
+| O | [More ways to live](#o-more-ways-to-live): a station, a system, and the shared colony that lives by the real calendar | 8b | Being weighed |
+| 7 | [Settlements with a past](#7-settlements-with-a-past): age, names, a place for the dead | | A field of stones is built. At the end, the eye stands among them |
+| 9 | [A link that opens the colony](#9-a-link-that-opens-the-colony), and a page that fits every window | | Questions and lives work, low windows as well |
+| 10 | [Sound](#10-sound), off until somebody asks. Only Eren can judge it | W | |
 
 ## 1. Planets that differ by causes
 
@@ -64,18 +82,13 @@ Later, from the same runner: "What is it here that kills?" and "How large must t
 
 ## 4. Large towns that fail for reasons
 
-Of 72 colonies with more than 200 people, 3 ended. Size protects from everything. Four causes, all from research or history, and all of them slow:
+Of 72 colonies with more than 200 people, 3 ended. Size protects from everything. Three causes, all from research or history, and all of them slow:
 
 - **Rules that outlive their reason.** A blow that kills makes a rule: double doors, a sealed store, never outside alone. It costs work every year and saves lives when the blow returns. When most of those who were there are dead, a council drops it. In a trial, rules lasted 33 to 72 years, and later deaths cite the year in which the rule went.
-- **Quarters that split.** Thirty houses are a quarter. Whoever goes short while others do not loses trust, and at the end a quarter shuts its gate, or walks out and builds elsewhere.
 - **Air runs out of nitrogen.** Rooms leak, and oxygen can be made but nitrogen cannot. Where the air outside has some, it costs nothing. Where it is frozen, it costs work. On an airless world, a town that grows has to close rooms, wait for ships, or live in air that burns.
-- **Homes stay in a family.** People moved every three to six years for no reason that anyone could see. A house that is inherited is the ground for quarters, names, and grudges.
+- **Homes stay in a family.** People moved every three to six years for no reason that anyone could see. A house that is inherited gets a name and a past.
 
 The leak rule itself is about twenty times too strong and has to be corrected with them.
-
-## 5. Weather that can be seen
-
-The core has storms with a start, an end, and a depth. The picture shows none of them. The same town in thin and in thick dust was the strongest pair of pictures that anyone made. The air has to be computed for two or three amounts of dust and blended. Clouds also have a wind that nobody ever switched on.
 
 ## 6. Lives worth following
 
@@ -101,6 +114,71 @@ On a world covered by one ocean there is no ground to build on, no ore to dig, a
 - **What moves them** is the current. The sea is kilometers deep and no anchor holds. Where the star never moves, a town that loses its engines drifts out of the light.
 - **What does not matter** is as strange: an earthquake passes below without a cup falling over, and there is always water to stop radiation.
 
+## C. Signs of how it goes
+
+The stores, the power, and the mood were numbers in the log. Each sign comes from a decision that people take, so that it says something about them as well:
+
+- **Lamps go out in an order.** Short of power, a town first gives up the lamps outside, then the workshops, then every second house. Whoever sees the pattern knows that it was planned.
+- **Beds stand empty** in rows, sick, bare, or dark, before the hunger comes.
+- **Frost covers what was warm.** On a frozen world, a house keeps a ring of bare ground around it. When the heating fails, white closes in.
+- **Nobody is outside** during a flare or an outbreak, and nobody sits on the bench when hearts are low.
+
+## W. Weather with two faces
+
+Four numbers make something beautiful when they are small and something deadly when they are large.
+
+| | Beautiful | Deadly | What decides |
+|---|---|---|---|
+| Drops colder than ice in the fog | White feathers on ropes and masts, against the wind | The turbines stand still | Whether the wind is just below freezing |
+| Fast particles from the star | The whole night sky glows | A dose for everybody outside | The mass of air overhead. Without air, the sky stays black and all of it lands on people |
+| Sunshine stored as vapor | Soft rain | A flood after years without a drop | How much the air can hold |
+| Charge | Sparks as long as a finger in the dust of Mars, [measured](https://www.jpl.nasa.gov/news/nasa-rover-detects-electric-sparks-in-mars-dust-devils-storms/) in 2025 | A bolt with ten billion times the energy | How dense the air is |
+
+In trial runs, none of the four changed how many colonies survive once people have a fair remedy. They change what is seen, what breaks, and who dies of what. The numbers will not be raised until people die: that would be an effect without a cause. Rime with its remedy comes first, then one law for the light and the dose. Lightning, which we had left out, comes back as something to see, and sparks harm nobody.
+
+## G. The ground under a town
+
+Today the ground is one kind of rock with one strength everywhere. A designer works out which few kinds there should be, what lies in them, how deep people can go, and how a visitor sees it: in the color of the heap, in the place of the town, and in what runs out first.
+
+## T. Ties between people
+
+Everybody mourns everybody alike today, and only partners, parents, and children are tied to each other. A town did not split along its supply line in 168 trial runs. Perhaps it does along people:
+
+- **Ties are few and come from the record:** the same ship, the same work for years, a child taught, a sickbed. Some of them turn bad for a reason that has a date.
+- **Grief falls on those who were tied,** and hardest on whoever has nobody left.
+- **What it may change:** who boards the ship home, and who stays because of whom. One who leaves may take the last nurse along.
+
+The measure is the one of [the quarters](decisions/0013-no-quarters-that-split.md): the same runs with the same luck, with and without. If the trail of an ending never leads to people, it stays out, and the ties serve only what people do outside.
+
+There, each of them gets an errand that is true on that day: home from work, to the sick, to a stone. And the page may begin with one person from the landing, and move away from them as the town grows.
+
+## M. Marks that events leave
+
+A town should show what happened to it. A wall with a patch, a crater and the house that was moved, a row of machines that died in one night, a ruin that nobody cleared: each has a cause and a date in the record, and each ages. Whoever stops the clock in a strange year should be able to read the past from what stands there.
+
+## A. Any moment
+
+The pictures that we show each other are chosen. A visitor chooses nothing. So a lot decides: the world, the year, the hour, and the height, from a seed that is written down, and every picture is looked at. What is poor by chance is poor for a reason: nothing near the eye, a town behind a rise, an hour without shadows, a century in which nothing was built. Reality is no aim here, only a support. Light and the look of the air belong to another session, and what stands where belongs to us.
+
+## O. More ways to live
+
+Three candidates, and the same three questions for each: do people live differently for a reason that can be seen, does it end in a way that no other world has, and what does it cost? A station has no ground, no stores of its own, and weight only as long as it turns. A mild world asks whether anything happens where nothing presses. A system has two towns that need each other's ships.
+
+The [brief](brief.md) also promises **one shared colony that lives by the real calendar**, a month each day, computed from a date and a seed. Whoever comes back after a week finds that a week has passed there. It was missing from this list. It needs a past that never changes, so it follows once the rules rest, and Eren chooses the day on which it begins.
+
+## X. The drill
+
+The [brief](brief.md) asks for a proof: an agent that did not write any of this adds one world, one structure, one event, and one system, with the documents as its only help. Whatever gets in its way is fixed first. It has not been done yet, and the core has grown to 21 systems.
+
+## K. Known worlds from their causes
+
+Titan's numbers gave a blue ball, because the model knew nothing of what starlight does to methane. A real world goes in only if it teaches the model a rule that every other world uses as well:
+
+- **Titan:** smog from methane, lakes of methane, and wind far above the ground. People need a coat and a mask but no pressure suit. The cold kills, and kites 29 km up hold it off.
+- **The Moon:** a ridge at the pole where the sun almost never sets, and home in the sky.
+- **Pluto:** air that freezes and fills the lowlands. Everything that warms people comes with them, and in all trials the last reactor went dark in year 14.
+- **Europa:** rays that shut people in.
+
 ## 7. Settlements with a past
 
 - Houses of different age, size, and wear, and not in rows of one kind.
@@ -110,7 +188,9 @@ On a world covered by one ocean there is no ground to build on, no ore to dig, a
 
 ## 8. The moon of a giant
 
-A planet with stripes, 12° wide, hangs over the town and never sets. Its distance decides everything else: the length of the day, eclipses at noon, light by night, heat from tides, and radiation. It is the one new setting that no other setting can imitate.
+A striped planet, 11° wide, hangs low over the town and never moves. It is full at dusk and hides the sun every morning for almost two hours. Its distance decides everything else: the length of the day, the eclipses, the heat from the tides, and the rays. The same pull that warms the ground also shakes it, so the thing in the sky is what people live on and what they die of. It is the one setting that no other setting can imitate, and nobody has to read a word to know that this is another world.
+
+**The way outward.** The movement that ends at a lit window goes on in the other direction: past the orbit, until the world is a point beside its star, with home as another point and one ship between them. Then "help is far" is no longer a sentence. Distances are true, and the page says that sizes are not.
 
 ## 9. A link that opens the colony
 
@@ -138,6 +218,10 @@ Wind after the density and speed of sound of each air, pumps that hum as long as
 | Charts of stores side by side, survival in percent | A dashboard. One sentence with two numbers does it, and "13 of 20" is honest about its size |
 | Music, a tutorial, scores, badges | They tell visitors what to feel or do |
 | Real days and nights while years pass | Seventy flashes a second |
-| Lit ice cracks, lava everywhere, two suns, lightning | Wrong for almost every world that we can draw, or an effect without a cause |
+| Lit ice cracks, lava everywhere, two suns | Wrong for almost every world that we can draw, or an effect without a cause |
+| Quarters that split and leave | Built and taken out again ([decision 0013](decisions/0013-no-quarters-that-split.md)): they stood beside every ending and explained none |
+| "The northern lights warn people" | Instruments warn earlier, and half of the worlds never have a night with lights |
+| Sparks that break machines on Mars | Decades of missions have seen no damage |
+| Mercury, Callisto, Io, Triton, Proxima b, K2-18 b as presets | They look like a world we have, or nothing is known that a picture could show |
 
 The reviewers could read only excerpts of the papers they name, so every number that enters the model needs its source checked first.

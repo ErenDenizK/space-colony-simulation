@@ -22,12 +22,10 @@ export interface StandIn {
   height: number;
   windows: readonly StandInWindow[];
   stands?: readonly Stand[];
-  /** Whether it stands in a house, whose lamps light it. */
-  hosted?: boolean;
 }
 
 export function modelOf(standIn: StandIn): ObjectModel {
-  const { mesh, width, depth, height, windows, stands = [], hosted = false } = standIn;
+  const { mesh, width, depth, height, windows, stands = [] } = standIn;
   return {
     width,
     depth,
@@ -43,6 +41,8 @@ export function modelOf(standIn: StandIn): ObjectModel {
     })),
     stands,
     outside: null,
-    hosted,
+    hosted: false,
+    joints: null,
+    door: null,
   };
 }

@@ -5,11 +5,13 @@ import { clamp, lerp, smoothstep } from '../core/math.ts';
 import type { ColonyState } from '../core/colony/types.ts';
 import type { Planet } from '../core/planet/parameters.ts';
 import { derivePlanet } from '../core/planet/physics.ts';
+import { Surroundings, type Landmark } from './company.ts';
 import { clearOf, descentPose, restOn, type DescentPath, type Obstacle } from './descent.ts';
 import { objectModel, type ObjectKind } from './objects/catalog.ts';
+import { outwardPose, outwardSeconds, type OutwardPath } from './outward.ts';
 import type { Placement } from './settlement.ts';
 import { ShownColony, type Place } from './shown.ts';
-import { starDirection } from './sky.ts';
+import { starDirection, trueDirection } from './sky.ts';
 import { Stage, type EyePose, type Quality } from './stage.ts';
 import type { Town } from './town.ts';
 import { stormDepthOn, type StormAir } from './weather.ts';
@@ -23,12 +25,38 @@ const WEATHER_SECONDS = 0.9;
 const WIND_HASTE = 9;
 /** How far back up the way the eye rises to clear the roofs between two windows. */
 const TURN_RISE = 0.24;
+/** Place on the way down from which the sea moves. Higher up, waves are smaller than a pixel. */
+const SEA_MOVES_FROM = 0.34;
 /** Where the eye rests if there is nowhere to stand: near enough to see the town grow. */
 const HOVER = 0.46;
 
+/** A point on the canvas, as shares of its width and height from the top left corner. */
+export interface OnCanvas {
+  x: number;
+  y: number;
+}
+
+/** What is written and drawn over the picture outside, already placed on the canvas. */
+export interface SystemChart {
+  /** How far out the eye is, from 0 in orbit to 1 at the end. */
+  way: number;
+  /** Lines that belong together. A line breaks where it passes behind the eye. */
+  orbits: OnCanvas[][];
+  moonOrbit: OnCanvas[][];
+  flown: OnCanvas[][];
+  marks: (Omit<Landmark, 'position'> & OnCanvas)[];
+}
+
 export class ColonyView {
   readonly stage: Stage;
+  /**
+   * Days by which the sky is ahead of the town. Where the star never moves, only the neighbors
+   * tell one day from the next, so they have a slider of their own.
+   */
+  skyDays = 0;
   private place: Place | null = null;
+  /** The star, the giant, home, and the neighbors of this world. */
+  private around: Surroundings | null = null;
   /** The colony, and beside it another future of the same one, if two are compared. */
   private colonies: ShownColony[] = [];
   private otherTown: Town | null = null;
@@ -47,6 +75,8 @@ export class ColonyView {
   private closeUp = true;
   /** Depth of the storm over each of the futures, as it is shown. */
   private storms: number[] = [];
+  /** Seconds that the sea has been moving. */
+  seaSeconds = 0;
   /** Way that the wind has carried the air, in meters. */
   private readonly drift = new Vector3();
   private sinceDrawn = 0;
@@ -54,10 +84,14 @@ export class ColonyView {
   private clock = 0.8;
   /** Whether the visitor asked for less movement. Then people outside stand still. */
   calm = false;
-  /** 0 in orbit, 1 at the window. */
+  /** 0 in orbit, 1 at the window, -1 where the whole system is in view. */
   position = 0;
+  /** Whether years pass. The planets in the sky then wait, unless the eye is outside. */
+  playing = false;
   /** Whether the eye stands at the lookout. There it rises with the heap below it. */
   resting = false;
+  /** Whether that is down among the stones, and not on the heap. */
+  private among = false;
   /** Part of the canvas that something else covers, as shares of its width and height. */
   readonly covered = { left: 0, right: 0, top: 0, bottom: 0 };
   /** Moves the planet sideways out of the picture. 1 is far enough to hide it. */
@@ -72,6 +106,9 @@ export class ColonyView {
   setWorld(planet: Planet, world: WorldData): void {
     const facts = derivePlanet(planet.parameters);
     this.place = { planet, facts, world, terrain: terrainOf(world) };
+    this.around = new Surroundings(planet, facts, world.look);
+    this.skyDays = 0;
+    this.around.setMoment(this.day, this.clock);
     this.stage.setWorld(world);
     this.stage.setStar(starDirection(planet.parameters, facts, this.clock));
     this.clearRun();
@@ -88,6 +125,8 @@ export class ColonyView {
   /** Takes the settlement away, because nobody has settled under these conditions. */
   clearRun(): void {
     this.colonies = [];
+    this.among = false;
+    this.around?.setColony(null);
     this.storms = [];
     this.stage.setStorm(this.stage.town, 0);
     this.oldPath = null;
@@ -102,12 +141,16 @@ export class ColonyView {
     if (!place) throw new Error('Set a world first.');
     // The colony that is already there keeps its place, its window, and the way down to it.
     const known = this.colonies.find((colony) => colony.state === state);
-    if (!known) this.visited.clear();
+    if (!known) {
+      this.visited.clear();
+      this.among = false;
+    }
     this.colonies = [known ?? new ShownColony(place, this.stage.town, state)];
     if (other) {
       this.otherTown ??= this.stage.addTown();
       this.colonies.push(new ShownColony(place, this.otherTown, other));
     } else this.otherTown?.clear();
+    this.around?.setColony(state);
     this.storms.length = Math.min(this.storms.length, known ? 1 : 0);
   }
 
@@ -118,6 +161,32 @@ export class ColonyView {
     if (!this.place) return;
     this.stage.setStar(starDirection(this.place.planet.parameters, this.place.facts, clock));
     this.refresh();
+  }
+
+  /**
+   * For tools: puts things beside the town to look at them, and tells everything that moves how
+   * many seconds have gone by. Follows with the next `setMoment`.
+   */
+  showBeside(things: readonly Omit<Placement, 'y'>[], seconds = this.walked): void {
+    this.walked = seconds;
+    for (const colony of this.colonies) colony.beside = things;
+  }
+
+  /** Moves only the planets to a day. It costs so little that every picture can have its own. */
+  setSky(day: number): void {
+    this.day = day;
+  }
+
+  /** Days in which every neighbor in this sky comes by, or 0 where the star moves. */
+  get skyLength(): number {
+    const { place, around } = this;
+    if (!place?.planet.parameters.tidallyLocked || !around) return 0;
+    return around.passingDays;
+  }
+
+  /** Distance to home at this moment, or null where nobody comes from. */
+  get homeAu(): number | null {
+    return this.around?.homeAu ?? null;
   }
 
   /** The future in which more windows are lit. The eye goes to one of its homes. */
@@ -228,6 +297,7 @@ export class ColonyView {
         if (Math.hypot(p.x - window.x, p.z - window.z) > 900) continue;
         if (
           p.kind === 'boulder' ||
+          p.kind === 'stone' ||
           p.kind === 'spoil-heap' ||
           p.kind === 'mast' ||
           p.kind === 'wind-turbine'
@@ -245,7 +315,14 @@ export class ColonyView {
     const [first] = this.colonies;
     // Beside another future, both heaps lie at one place, and the eye stands on the higher one.
     const heap = Math.max(...this.colonies.map((colony) => colony.heap));
-    const stand = first?.lookout(heap);
+    // Once nobody is left, there is nobody on the bench either. The eye goes down to the stones.
+    const among = this.colonies.length === 1 && first!.deserted;
+    const stand = first?.lookout(heap, among);
+    if (among !== this.among && this.path && this.position > 0.02) {
+      this.oldPath = this.path;
+      this.turned = 0;
+    }
+    this.among = among;
     this.path = clearOf(obstacles, {
       ...(stand ? { stand } : {}),
       window,
@@ -286,7 +363,11 @@ export class ColonyView {
   /** Lets seconds pass for the eye and for the people outside. Returns whether anything moved. */
   advance(seconds: number): boolean {
     this.sinceDrawn += seconds;
-    const changing = this.weather(1 - Math.exp(-seconds / WEATHER_SECONDS));
+    const { playing: wait, calm } = this;
+    const ahead = this.position < 0 ? 0 : this.skyDays;
+    this.around?.setMoment(this.day + ahead, this.clock);
+    const circling = this.around?.advance(seconds, { wait, follow: this.position < 0, calm });
+    const changing = this.weather(1 - Math.exp(-seconds / WEATHER_SECONDS)) || circling === true;
     // People outside are too small to be seen from high above.
     let walking = false;
     if (this.position > 0.4 && !this.calm) {
@@ -297,7 +378,10 @@ export class ColonyView {
       for (const colony of this.colonies) if (colony.walk(walked, stepped)) walking = true;
       if (walking) this.walked = walked;
     }
-    if (this.turned >= 1) return walking || changing;
+    // The eye has to be low to see waves move, and ice lies still.
+    const heaving = !this.calm && this.position > SEA_MOVES_FROM && this.stage.heaves;
+    if (heaving) this.seaSeconds += Math.min(seconds, 0.1);
+    if (this.turned >= 1) return walking || changing || heaving;
     this.turned = Math.min(1, this.turned + seconds / TURN_SECONDS);
     if (this.turned >= 1) this.oldPath = null;
     return true;
@@ -333,6 +417,16 @@ export class ColonyView {
     return (this.path && restOn(this.path, this.freeAspect(aspect))) ?? HOVER;
   }
 
+  /** Seconds that the way from orbit to the end outside should take. */
+  outwardSeconds(aspect: number): number {
+    const free = this.freeAspect(aspect);
+    return this.path ? outwardSeconds(this.ways(), descentPose(this.path, 0, free), free) : 1;
+  }
+
+  private ways(): OutwardPath {
+    return this.around!.outward(new Vector3(0, -this.place!.world.frame.distance, 0));
+  }
+
   pose(aspect: number): EyePose | null {
     if (!this.path) return null;
     const { left, right, top, bottom } = this.covered;
@@ -345,7 +439,10 @@ export class ColonyView {
       this.oldPath && !this.resting
         ? TURN_RISE * this.position * Math.sin(Math.PI * this.turned) ** 2
         : 0;
-    const pose = descentPose(this.path, this.position - rise, free);
+    const pose =
+      this.position < 0
+        ? outwardPose(this.ways(), descentPose(this.path, 0, free), -this.position, free)
+        : descentPose(this.path, this.position - rise, free);
     if (this.oldPath) {
       const from = (this.resting && restOn(this.oldPath, free)) || this.position;
       const old = descentPose(this.oldPath, from - rise, free);
@@ -367,6 +464,49 @@ export class ColonyView {
     };
   }
 
+  /** The orbits and names around this world, or null in orbit and below. */
+  chart(aspect: number): SystemChart | null {
+    const eye = this.position < 0 ? this.pose(aspect) : null;
+    if (!eye || !this.around || !this.place) return null;
+    const center = new Vector3(0, -this.place.world.frame.distance, 0);
+    const ahead = eye.target.clone().sub(eye.position).normalize();
+    const right = ahead.clone().cross(eye.up).normalize();
+    const up = right.clone().cross(ahead);
+    const high = Math.tan((eye.fieldOfView * Math.PI) / 360);
+    const from = center.clone().sub(eye.position);
+    const project = (point: Vector3): OnCanvas | null => {
+      const to = point.clone().add(from);
+      const deep = to.dot(ahead);
+      // Beside the eye, a point would land far away from the picture or on the wrong side of it.
+      if (deep < to.length() * 0.05) return null;
+      return {
+        x: 0.5 + to.dot(right) / deep / high / aspect / 2 - eye.shift[0],
+        y: 0.5 - to.dot(up) / deep / high / 2 + eye.shift[1],
+      };
+    };
+    const lines = (all: readonly Vector3[][]): OnCanvas[][] =>
+      all.flatMap((line) => {
+        const parts: OnCanvas[][] = [[]];
+        for (const point of line) {
+          const at = project(point);
+          if (at) parts.at(-1)!.push(at);
+          else if (parts.at(-1)!.length > 0) parts.push([]);
+        }
+        return parts.filter((part) => part.length > 1);
+      });
+    const { orbits, moonOrbit, flown, marks } = this.around.chart();
+    return {
+      way: -this.position,
+      orbits: lines(orbits),
+      moonOrbit: lines([moonOrbit]),
+      flown: lines(flown),
+      marks: marks.flatMap(({ position, ...mark }) => {
+        const at = project(position);
+        return at ? [{ ...mark, ...at }] : [];
+      }),
+    };
+  }
+
   /** How far the town stands beside the middle, as a share of the free width. 0 at a window. */
   private asideOf(pose: EyePose, free: number): number {
     const [colony] = this.colonies;
@@ -379,7 +519,23 @@ export class ColonyView {
     return clamp(aside, -0.35, 0.35) * (1 - smoothstep(0.6, 0.85, this.position));
   }
 
+  /** Puts the star and everything else into the sky, as this height of the eye sees it. */
+  private lightSky(): void {
+    const { place, around, clock } = this;
+    if (!place || !around) return;
+    const { parameters } = place.planet;
+    // Seen from outside, a star that has set may not hang lower than its light comes from.
+    const lowered = starDirection(parameters, place.facts, clock);
+    const share = smoothstep(0, 0.35, -this.position);
+    const seen =
+      share > 0 ? lowered.lerp(trueDirection(parameters, place.facts, clock), share) : lowered;
+    seen.normalize();
+    if (place.facts.star) this.stage.setStar(seen, seen.y >= 0);
+    this.stage.setCompany(around.company(seen));
+  }
+
   render(aspect: number, override?: EyePose): void {
+    this.lightSky();
     const pose = override ?? this.pose(aspect);
     const [, other] = this.colonies;
     // The wind blows only while pictures follow each other, so nothing jumps after a pause.
@@ -387,6 +543,7 @@ export class ColonyView {
     this.drift.x += Math.min(0.1, this.sinceDrawn) * Math.max(1, wind) * WIND_HASTE;
     this.sinceDrawn = 0;
     if (!this.calm) this.stage.setDrift(this.drift);
+    this.stage.setSeaTime(this.seaSeconds);
     if (pose) this.stage.render(pose, other ? { other: this.otherTown!, at: this.split } : null);
   }
 }

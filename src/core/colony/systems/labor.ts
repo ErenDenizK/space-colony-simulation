@@ -1,8 +1,10 @@
 /** Shares out the work. People do their own trade first and then help elsewhere. */
 
 import { clamp } from '../../math.ts';
+import { nitrogenFor } from '../air.ts';
 import { ageYears, living, structuresOf } from '../colony.ts';
 import { STRUCTURE_KINDS, STRUCTURE_TYPES } from '../content.ts';
+import { DISTANCE_SHARE, SECOND_DOOR_DAYS, WATCHER_SHARE, ruleOf } from '../rules.ts';
 import {
   DAYS_PER_YEAR,
   OCCUPATIONS,
@@ -22,6 +24,9 @@ const HELPER_SHARE = 0.55;
 const UPKEEP_LABOR_SHARE = 0.06;
 const ORDER: readonly Occupation[] = ['engineer', 'grower', 'miner', 'medic', 'teacher'];
 
+/** Trades whose work is mostly outside, or beside heavy machines. */
+export const OUTSIDE: readonly Occupation[] = ['builder', 'miner', 'engineer'];
+
 export const WORKING_AGE = 16;
 export const RETIREMENT_AGE = 72;
 
@@ -40,6 +45,7 @@ function measureCapacity(context: ColonyContext): Record<Occupation, number> {
   const effort =
     (state.society.strike ? 0.5 : 1) *
     (0.9 + 0.7 * state.society.technology) *
+    (ruleOf(state, 'distance') ? 1 - DISTANCE_SHARE : 1) *
     // Every step and every load is heavier where gravity is strong.
     clamp(1 - (context.facts.gravity - 10) / 35, 0.55, 1);
   for (const person of living(state)) {
@@ -49,6 +55,11 @@ function measureCapacity(context: ColonyContext): Record<Occupation, number> {
     const will = 0.65 + 0.45 * person.morale;
     capacity[person.occupation] +=
       WORK_DAYS_PER_STEP * vigor * person.health * will * effort * (0.55 + 0.55 * person.skill);
+  }
+  // Rays from the belts of a giant send people below. Some of the work, machines do alone.
+  for (const occupation of OUTSIDE) capacity[occupation] *= context.facts.site.outsideShare;
+  if (ruleOf(state, 'never-alone')) {
+    for (const occupation of OUTSIDE) capacity[occupation] *= 1 - WATCHER_SHARE;
   }
   return capacity;
 }
@@ -90,6 +101,11 @@ function measureDemand(context: ColonyContext): Record<Occupation, number> {
     }
     const upkeep = (type.labor * UPKEEP_LABOR_SHARE * STEP_DAYS) / DAYS_PER_YEAR;
     demand.engineer += upkeep * working;
+    // Someone has to walk along every seal and wait at every pump.
+    if (state.air.strict !== null && nitrogenFor(kind) > 0) demand.engineer += 0.25 * working;
+  }
+  if (ruleOf(state, 'second-door')) {
+    demand.engineer += structuresOf(state, 'house').length * SECOND_DOOR_DAYS;
   }
   for (const structure of state.structures) {
     // A machine that waits for parts keeps nobody busy.
@@ -102,7 +118,17 @@ function measureDemand(context: ColonyContext): Record<Occupation, number> {
 export const laborSystem: ColonySystem = {
   id: 'labor',
   purpose: 'Compares the hands that are available with the work that has to be done.',
-  reads: ['clock', 'people', 'structures', 'society', 'power', 'stocks', 'shortages'],
+  reads: [
+    'clock',
+    'people',
+    'structures',
+    'society',
+    'power',
+    'stocks',
+    'shortages',
+    'rules',
+    'air',
+  ],
   writes: ['labor'],
   step(context) {
     const capacity = measureCapacity(context);

@@ -66,6 +66,16 @@ From Anthropic's own multi-hour experiments ([1](https://www.anthropic.com/engin
 - Whoever builds a thing judges it too kindly. Let someone who did not build it review the running result.
 - Heavy process was later removed as models improved. Add a step only when something goes wrong without it.
 
+### Many at once
+
+Eren allowed many helpers in parallel on 2026-12-25. What that taught us (**ours**):
+
+- **One worktree, one branch, one builder.** Nobody writes into the folder of another, and one session merges, one branch at a time, with all tests after each. Give every worktree its own cache. Two that shared one deleted each other's results.
+- **Freeze what a slow tool reads.** A picture taken from a folder in which somebody types shows half of an idea. `tools/shoot.ts` does not reload, but it does read the files once at the start.
+- **Design, doubt, then build.** One designer for each question writes a specification with sources and small trials. Then two skeptics get the specification, not the discussion: one checks the physics, one plays the visitor. Only then does somebody build it.
+- **The processor is the limit, not the helpers.** Four cores carry about six builders. With twelve, tests failed only because they took too long. Let one lock guard everything that draws, pass `--maxWorkers=2` to the tests, and ask with 6 seeds before asking with 24.
+- **Tell each one what the others change right now,** and which files to touch only in single lines.
+
 ## Reviewing
 
 The reviewer opens the running thing, tries to break it, and looks for parts that only pretend to work. It returns the few problems that matter, each with evidence. A finding is a claim to check: in one third-party test, a newer model found more real problems and also raised many more doubtful ones (**measured**).
@@ -102,6 +112,7 @@ A lesson about how to work may be changed freely. The owner's decisions and the 
 - **Run every setting at both ends, on every kind of world.** The same luck, twice, with one value changed. If the outcomes agree, the setting is decoration. If a colony lives where none could, a limit is missing. Random runs hardly ever reach the ends. This holds for pictures as well: draw the extremes with `tools/extremes.ts`. (2026-12-25)
 - **Reproduce a finding, then look for its cause yourself.** Reviewers see well and explain less well. (2026-12-25)
 - **Hand the running page to a stranger early.** After a few hours, the builder no longer sees what cannot be understood. (2026-12-25)
+- **Our machine is kinder than a visitor's.** Software drawing allows twice the textures of a real card and hides slowness. Hold the code to what the specification promises, with a test, and let the picture tool fail loudly. (2026-12-25)
 - **A style cannot rescue weak objects.** Three visual styles over the same rough models all looked cheap up close. Improve the object first. (2026-12-25)
 - **Build the general system, not beautiful exceptions.** A scene tuned by hand for one planet is lost work when the next planet arrives. (2026-12-25)
 - **Look at the whole picture early.** Four small stills of each style settled the direction faster than any written description. (2026-12-25)

@@ -21,6 +21,7 @@ import {
   STEP_DAYS,
   type ColonyContext,
   type ColonySystem,
+  type EventCause,
   type Person,
   type StructureKind,
 } from '../types.ts';
@@ -207,7 +208,10 @@ function runFlares(context: ColonyContext): void {
   const reach = strength * facts.star.flareReach;
   // After the first great flare, everyone knows where the deepest room is.
   const learned = state.log.some((event) => event.kind === 'flare' && event.weight >= 2);
-  const dose = 45 * reach * exp(-column / 30) * (1 - 0.8 * magnetic) * (learned ? DEEP_SHELTER : 1);
+  // A field turns these particles away, and the more so the nearer to its equator. A tenth is too
+  // fast for any field (the direction is known, the shape invented).
+  const passed = 0.1 + 0.9 * exp(-facts.site.cutoffGigavolts);
+  const dose = 45 * reach * exp(-column / 30) * passed * (learned ? DEEP_SHELTER : 1);
   // Air stops the particles, but the shaken magnetic field still drives currents through cables.
   const surge = reach * (0.2 + 0.8 * exp(-column / 200)) * (1 - 0.5 * magnetic);
   if (dose < 8 && surge < 1.5) return;
@@ -222,11 +226,11 @@ function runFlares(context: ColonyContext): void {
     weight: dose > 120 || burnedOut.length > 3 ? 2 : dose > 8 || burnedOut.length > 0 ? 1 : 0,
     text:
       dose > 120
-        ? 'A great flare. Everyone hurries below, but not everyone is fast enough.'
+        ? GREAT_FLARE
         : burnedOut.length > 1
           ? `The star flares, and currents in the cables burn out ${burnedOut.length} machines.`
           : dose > 8
-            ? 'The star flares. People stay under cover for days.'
+            ? FLARE_OUTSIDE
             : 'The star flares. Lights dim, and machines behave strangely.',
     causes: [
       {
@@ -257,6 +261,11 @@ function runFlares(context: ColonyContext): void {
   }
 }
 
+/** What the log says when the rays of a flare reach the ground, so that nobody goes outside. */
+export const GREAT_FLARE =
+  'A great flare. Everyone hurries below, but not everyone is fast enough.';
+export const FLARE_OUTSIDE = 'The star flares. People stay under cover for days.';
+
 /** Machines with long cables, in which a shaken magnetic field drives currents. */
 const FRAGILE: readonly StructureKind[] = [
   'solar-field',
@@ -266,6 +275,18 @@ const FRAGILE: readonly StructureKind[] = [
   'oxygen-plant',
   'electronics-works',
 ];
+
+/** The body that shakes the ground, where most of the heat below comes from tides. */
+function kneading({ giant, tidalHeat, heatFromBelow }: PlanetFacts): EventCause[] {
+  if (tidalHeat <= 0.5 * heatFromBelow) return [];
+  return [
+    {
+      fact: giant
+        ? 'The giant pulls at this moon as it circles, and kneads it. That warms the ground, and it shakes the ground.'
+        : 'The star pulls at this planet on its oval way, and kneads it. That warms the ground, and it shakes the ground.',
+    },
+  ];
+}
 
 function runQuakes(context: ColonyContext): void {
   const { state, facts } = context;
@@ -287,6 +308,7 @@ function runQuakes(context: ColonyContext): void {
       cracked.length > 0 ? `, and ${countOf(cracked.length, 'building')} crack` : ''
     }${cracked.length === 1 ? 's' : ''}.`,
     causes: [
+      ...kneading(facts),
       {
         fact: `The ground is restless: a strong quake comes ${describeRate(facts.quakesPerYear * 0.39)}.`,
       },
@@ -330,8 +352,8 @@ export function isDusty(context: ColonyContext): boolean {
 export const environmentSystem: ColonySystem = {
   id: 'environment',
   purpose: 'Decides what the planet and its star do to the colony.',
-  reads: ['clock', 'people', 'structures'],
-  writes: ['environment', 'structures', 'people', 'society', 'log'],
+  reads: ['clock', 'people', 'structures', 'rules', 'air'],
+  writes: ['environment', 'structures', 'stocks', 'flows', 'people', 'society', 'log'],
   step(context) {
     driftClimate(context);
     const season = turnSeasons(context);
