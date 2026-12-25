@@ -54,7 +54,7 @@ import { TraceRecord } from './traces.ts';
 import { Traffic, type Outsider } from './traffic.ts';
 import { Walkers, type Rehearsal } from './walkers.ts';
 import { WarmthRecord } from './warmth.ts';
-import { drawnGround } from './near-ground.ts';
+import { drawnGround } from './drawn-ground.ts';
 import { NearStones } from './near-stones.ts';
 import { FARTHEST_BLOCK } from './scree.ts';
 import { Places } from './places.ts';
