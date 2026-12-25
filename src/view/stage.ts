@@ -1116,7 +1116,7 @@ export class Stage {
       ),
     );
     (this.shared.uWindowLight!.value as Vector3).copy(
-      vector(chord.lamp, 0.0135 * Math.pow(dark, 0.82) * lerp(1, 1.5, height)),
+      vector(chord.lamp, 0.0118 * Math.pow(dark, 0.82) * lerp(1, 1.5, height)),
     );
     this.shared.uGlowBoost!.value = lerp(3, 150, height);
     (this.shared.uSkyOpen!.value as Vector3).set(...chord.open);

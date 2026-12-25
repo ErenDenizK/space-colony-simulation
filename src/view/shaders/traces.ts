@@ -86,7 +86,9 @@ void main() {
   } else if (vKind == 2) {
     // Wind presses down in front of a wall, digs there, and drops what it carries behind it.
     float d = box(vAt, 0.5 * vShape.yx);
-    if (d < -0.6) discard;
+    // Below the house nothing is known, and the way down to it must not be a step.
+    float inside = smoothstep(-1.4, 0.0, d);
+    if (inside <= 0.0) discard;
     vec2 to = vAt / (0.5 * vShape.yx + 0.5);
     float facing = -dot(normalize(to), vWind);
     float along = dot(vAt, vWind);
@@ -100,7 +102,7 @@ void main() {
     float tail = 0.42 * carried * smoothstep(0.0, 1.0, behind) * exp(-behind / 5.0)
       * exp(-pow(across / (width * (1.0 - 0.05 * behind)), 2.0)) * smoothstep(-0.5, 0.3, d);
     float keep = smoothstep(11.0, 7.0, d);
-    high = (foot + scour + tail) * keep;
+    high = (foot + scour + tail) * keep * inside;
   } else if (vKind == 3) {
     float d = length(vAt / (0.5 * vShape.yx + 0.7));
     turned = 0.75 * smoothstep(1.0, 0.25, d);

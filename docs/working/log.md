@@ -57,6 +57,8 @@ An entry is a few lines: what happened, why, and what it cost or saved. Name the
 - **A broken shader fails quietly.** The ground was simply missing, and the tool for pictures reported success. It now ends with an error.
 - **`>/dev/null` hid a crash.** A sweep with a misspelled option died at once, and an old result file was read as the new one. The sweep now refuses options it does not know.
 - **Saving a file while a recording runs kills the recording.** Vite reloads the page. Finish the pictures, then edit.
+- **Two colors that need each other mix to gray.** Level snow under a low star took gold light and blue shade in equal parts and looked like concrete. Light had to fall on crests only.
+- **A pressed map must end at zero.** A stamp that stopped a few centimeters high drew a dark line around houses, which looked like an error in the shadows.
 - **Balance is a chain.** Caution once made colonies worse, idle workshops wasted people, and everyone starved in the same week. Each time a single rule stood behind dozens of endings. The table of first causes that `tools/sweep.ts` prints found them faster than reading single stories.
 
 ## 2026-12-25: Planning
