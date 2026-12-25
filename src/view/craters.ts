@@ -106,13 +106,7 @@ let slopeThere = 0;
  * `wide` is 1 for craters so large that they caved in: the ground springs back to a peak in their
  * middle, and their wall slides down in steps. `lump` makes both uneven.
  */
-export function profile(
-  r: number,
-  floor: number,
-  round: number,
-  wide = 0,
-  lump = 1,
-): number {
+export function profile(r: number, floor: number, round: number, wide = 0, lump = 1): number {
   const { wall, rim } = SHAPE;
   const root = Math.sqrt(r * r + 0.04);
   const cone = wall * (root - 1.0198) + rim;
