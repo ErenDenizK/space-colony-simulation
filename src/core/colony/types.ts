@@ -248,6 +248,7 @@ export interface Shortage {
 
 export interface Storm {
   event: number;
+  startDay: number;
   endDay: number;
   opticalDepth: number;
   /** How hard its gusts push on what stands outside. 1 is an ordinary hurricane on Earth. */
@@ -256,6 +257,8 @@ export interface Storm {
 
 export interface EnvironmentState {
   storm: Storm | null;
+  /** Every storm so far, the first one first, so that the weather of any day can be shown. */
+  storms: Storm[];
   /** Slow change of the dust load over decades. 1 is normal. */
   dustFactor: number;
   /** The event that began this dusty spell, or null while the air is as clear as usual. */

@@ -6,10 +6,14 @@ import { askedOf, type Question } from '../core/colony/questions.ts';
 import { writeReport, type Report } from '../core/colony/report.ts';
 import type { ColonyState, Experiment } from '../core/colony/types.ts';
 import type { Planet } from '../core/planet/parameters.ts';
+import type { Look } from '../view/look.ts';
+import { buildStormAir, type StormAir } from '../view/weather.ts';
 import { buildWorld, type WorldData } from '../view/world.ts';
 
 export type Request =
   | { kind: 'world'; planet: Planet; segments: number }
+  /** The air of a planet in storms. */
+  | { kind: 'storms'; look: Look }
   | { kind: 'run'; experiment: Experiment }
   /** The same colony with one thing changed. */
   | { kind: 'fork'; experiment: Experiment; question: Question }
@@ -18,6 +22,7 @@ export type Request =
 
 export type Response =
   | { kind: 'world'; world: WorldData }
+  | { kind: 'storms'; storms: StormAir }
   | { kind: 'run'; state: ColonyState; report: Report }
   | { kind: 'trial'; trial: Trial }
   | { kind: 'error'; message: string };
@@ -51,7 +56,9 @@ scope.onmessage = ({ data }) => {
         ...(world.clouds ? [world.clouds.data.buffer] : []),
         ...(world.lay ? [world.lay.values.buffer] : []),
       ]);
-    } else if (data.kind === 'lucks') tryLucks(data);
+    } else if (data.kind === 'storms')
+      scope.postMessage({ kind: 'storms', storms: buildStormAir(data.look) });
+    else if (data.kind === 'lucks') tryLucks(data);
     else {
       const { experiment } = data;
       const context =

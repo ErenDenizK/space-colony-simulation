@@ -164,7 +164,14 @@ function runStorms(context: ColonyContext): void {
       },
     ],
   });
-  environment.storm = { event, endDay: state.clock.day + days, opticalDepth: depth, force };
+  environment.storm = {
+    event,
+    startDay: state.clock.day,
+    endDay: state.clock.day + days,
+    opticalDepth: depth,
+    force,
+  };
+  environment.storms.push({ ...environment.storm });
 
   if (floating) {
     for (const envelope of state.structures) {

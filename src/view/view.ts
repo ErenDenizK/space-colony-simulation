@@ -1,7 +1,7 @@
 /** Shows a colony on its planet at one moment: the only door between the app and the picture. */
 
 import { Vector3 } from 'three';
-import { smoothstep } from '../core/math.ts';
+import { lerp, smoothstep } from '../core/math.ts';
 import type { ColonyState } from '../core/colony/types.ts';
 import type { Planet } from '../core/planet/parameters.ts';
 import { derivePlanet } from '../core/planet/physics.ts';
@@ -12,10 +12,15 @@ import { ShownColony, type Place } from './shown.ts';
 import { starDirection } from './sky.ts';
 import { Stage, type EyePose, type Quality } from './stage.ts';
 import type { Town } from './town.ts';
+import { stormDepthOn, type StormAir } from './weather.ts';
 import { groundAt, terrainOf, type WorldData } from './world.ts';
 
 /** Seconds in which the eye turns from one window to another. */
 const TURN_SECONDS = 6;
+/** Seconds in which the air takes on a storm, or lets go of it. Years pass faster than that. */
+const WEATHER_SECONDS = 0.9;
+/** How many times faster than in truth the wind carries dust and clouds, so that it is seen. */
+const WIND_HASTE = 9;
 /** How far back up the way the eye rises to clear the roofs between two windows. */
 const TURN_RISE = 0.24;
 
@@ -38,6 +43,11 @@ export class ColonyView {
   /** Houses that the eye has already been to. */
   private readonly visited = new Set<number>();
   private closeUp = true;
+  /** Depth of the storm over each of the futures, as it is shown. */
+  private storms: number[] = [];
+  /** Way that the wind has carried the air, in meters. */
+  private readonly drift = new Vector3();
+  private sinceDrawn = 0;
   private day = 0;
   private clock = 0.8;
   /** Whether the visitor asked for less movement. Then people outside stand still. */
@@ -63,9 +73,19 @@ export class ColonyView {
     this.clearRun();
   }
 
+  /** Hands over the air that storms bring to this planet. It may come some time after the world. */
+  setStormAir(planet: Planet, storms: StormAir): boolean {
+    if (this.place?.planet !== planet) return false;
+    this.stage.setStormAir(storms);
+    this.storms = [];
+    return true;
+  }
+
   /** Takes the settlement away, because nobody has settled under these conditions. */
   clearRun(): void {
     this.colonies = [];
+    this.storms = [];
+    this.stage.setStorm(this.stage.town, 0);
     this.oldPath = null;
     this.visited.clear();
     for (const town of [this.stage.town, this.otherTown]) town?.clear();
@@ -84,6 +104,7 @@ export class ColonyView {
       this.otherTown ??= this.stage.addTown();
       this.colonies.push(new ShownColony(place, this.otherTown, other));
     } else this.otherTown?.clear();
+    this.storms.length = Math.min(this.storms.length, known ? 1 : 0);
   }
 
   /** Moves to a day of the run and an hour of the day, from 0 at midnight to 1. */
@@ -223,6 +244,8 @@ export class ColonyView {
 
   /** Lets seconds pass for the eye and for the people outside. Returns whether anything moved. */
   advance(seconds: number): boolean {
+    this.sinceDrawn += seconds;
+    const changing = this.weather(1 - Math.exp(-seconds / WEATHER_SECONDS));
     // People outside are too small to be seen from high above.
     let walking = false;
     if (this.position > 0.4 && !this.calm) {
@@ -233,10 +256,29 @@ export class ColonyView {
       for (const colony of this.colonies) if (colony.walk(walked, stepped)) walking = true;
       if (walking) this.walked = walked;
     }
-    if (this.turned >= 1) return walking;
+    if (this.turned >= 1) return walking || changing;
     this.turned = Math.min(1, this.turned + seconds / TURN_SECONDS);
     if (this.turned >= 1) this.oldPath = null;
     return true;
+  }
+
+  /**
+   * Brings the air a share of the way toward the weather of the shown day. With 1, it is there at
+   * once. Returns whether anything changed.
+   */
+  weather(share: number): boolean {
+    let changed = false;
+    this.colonies.forEach(({ state, town }, i) => {
+      const wanted = stormDepthOn(state, this.day);
+      const before = this.storms[i] ?? 0;
+      let depth = lerp(before, wanted, share);
+      if (Math.abs(wanted - depth) < 0.01) depth = wanted;
+      if (depth === before && this.storms[i] !== undefined) return;
+      this.storms[i] = depth;
+      this.stage.setStorm(town, depth);
+      changed = true;
+    });
+    return changed;
   }
 
   pose(aspect: number): EyePose | null {
@@ -270,6 +312,11 @@ export class ColonyView {
   render(aspect: number, override?: EyePose): void {
     const pose = override ?? this.pose(aspect);
     const [, other] = this.colonies;
+    // The wind blows only while pictures follow each other, so nothing jumps after a pause.
+    const wind = this.place?.facts.site.windMetersPerSecond ?? 0;
+    this.drift.x += Math.min(0.1, this.sinceDrawn) * Math.max(1, wind) * WIND_HASTE;
+    this.sinceDrawn = 0;
+    if (!this.calm) this.stage.setDrift(this.drift);
     if (pose) this.stage.render(pose, other ? { other: this.otherTown!, at: this.split } : null);
   }
 }

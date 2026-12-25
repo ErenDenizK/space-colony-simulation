@@ -90,6 +90,7 @@ function blankState(experiment: Experiment): ColonyState {
     clock: { step: 0, day: 0 },
     environment: {
       storm: null,
+      storms: [],
       dustFactor: 1,
       dusty: null,
       temperatureDrift: 0,
