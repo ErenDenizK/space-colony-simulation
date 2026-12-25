@@ -137,6 +137,21 @@ A calibration factor multiplies a general relation so that a real planet comes o
 | Blocks | Around craters wider than 24 m, and fewer with age. The larger ones are 0.1 m × width^(2/3) wide, at most 4 m | Theoretical form, from memory (Moore 1971). How many is invented |
 | Rays | The five largest that are younger than 9% of the life of a crater, only without air. Up to 16 radii long | Invented |
 
+### Land, in the picture only
+
+`src/view/terrain.ts`, `src/view/scree.ts`, and `src/view/shaders/cover.ts`. The simulation doesn't know any of it. [Decision 0019](decisions/0019-cover-over-relief.md) says how it fits together.
+
+| What | Rule | How sure |
+| --- | --- | --- |
+| Heap below a wall | Up to 26% of the height of the wall, with a slope of 31° | Measured slope: heaps of broken rock approach [35°][scree] and are often less steep (excerpt). The height is invented |
+| Apron in front of it | Ends after 1,500 m, and rises to 24% of the height of the wall. A wall of 300 m gives a mean slope of 2.7° | Fans of rivers have [1.5 to 25°][fan], steepest at the top (excerpt). Reach and height are invented |
+| Where blocks stay | Up to a slope of 38° | Estimated: a little more than the 35° above, because the ground is only sampled every few meters |
+| Sizes of blocks | At most 11 m wide. For half the width, there are about four times as many | Invented |
+| Dust on a world without air | At least 6 m deep on level ground | Measured: [4 to 5 m in the maria of the Moon and 10 to 14 m in the highlands][regolith], quoted there from McKay and others 1991. A newer map has [4 and 6 m][regolith-new] (excerpts) |
+| Loose ground elsewhere | About 1.9 m on level ground, less on swells, and more in hollows | Invented |
+| Long dunes | Rows from east to west, 1.7 km apart and 45 to 110 m high, on plains where the wind lifts loose grains and the air has more than about 0.1 bar. Not where seas cover half of the planet, nor under snow | Measured on Titan: [about 100 m high][long-dunes], and [2.7 km apart on average][dune-rows], or 1 to 3 km in an older survey (excerpts). We keep the shorter distance, so that the small planet in the picture does not hide them. The limits of wind and air, and the use on other worlds, are invented. So is how much darker the sand is: up to half as bright where smog rains down grains, and a tenth darker elsewhere |
+| Rise of the plain toward a wall | The foot of a wall stands at least 4.5% of its distance above the town | Invented, so that the small planet in the picture doesn't hide it |
+
 ### Sites and imagined planets
 
 Outside, people need a pressure suit, a mask, or nothing (`planet/suit.ts`). A mask is enough between 0.5 and 4 bar, on Titan as in the clouds of Venus. The limits are theoretical and from memory: below, blood takes up too little oxygen, and above, breathing gets hard.
@@ -516,6 +531,12 @@ The table shows, for each planet, how many colonies survive, their size, their c
 [crater-wear]: https://ui.adsabs.harvard.edu/abs/2014JGRE..119.2255F
 [crater-count]: https://arxiv.org/pdf/1902.07746
 [crater-least]: https://repository.arizona.edu/handle/10150/655706
+[long-dunes]: https://pirlwww.lpl.arizona.edu/~jani/radebaugh-titandunes-aeolian13.pdf
+[dune-rows]: https://pirlwww.lpl.arizona.edu/~jani/savage-dunepatternanalysis-icarus14.pdf
+[scree]: https://en.wikipedia.org/wiki/Scree
+[fan]: https://en.wikipedia.org/wiki/Alluvial_fan
+[regolith]: https://dx.doi.org/10.1007/978-3-319-05546-6_42-1
+[regolith-new]: https://www.brown.edu/news/2026-07-14/moon-regolith
 [crater-light]: https://authors.library.caltech.edu/35838
 [layers]: https://pmc.ncbi.nlm.nih.gov/articles/PMC11918532/
 [villages]: https://www.ncbi.nlm.nih.gov/pmc/articles/PMC7340493/

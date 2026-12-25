@@ -14,6 +14,7 @@ import {
   type Terrain,
   type Vector,
 } from './terrain.ts';
+import { smoothstep } from '../core/math.ts';
 import { safeHeight } from './look.ts';
 
 export interface Site {
@@ -211,6 +212,75 @@ function nearby(terrain: Terrain, up: Vector, angle: number, r: number): Vector 
   return directionFromSite(frame, Math.sin(angle) * r, 0, Math.cos(angle) * r);
 }
 
+/** Radii, in degrees around the planet, and directions in which the map of a coast is read. */
+const MAP_RINGS = [3.5, 7, 11, 15.5, 20.5];
+const MAP_TURNS = 20;
+/** Weight of that map against everything that a settler sees on the ground. */
+const MAP_WEIGHT = 26;
+
+/**
+ * How much shape a coast has on the map, from 0 to 1. People who choose from orbit look for bays,
+ * capes, and islands: land and water in balance, with a long line between them. There are harbors on
+ * such a coast, shelter from the waves, and land to live on.
+ */
+export function coastShape(terrain: Terrain, up: Vector): number {
+  const { radius, sea } = terrain.look;
+  if (sea.kind === 'none') return 0;
+  const frame = frameAt(up, radius);
+  const rings = MAP_RINGS.map((degrees) => {
+    const r = Math.tan((degrees * Math.PI) / 180) * radius;
+    return Array.from({ length: MAP_TURNS }, (_, i) => {
+      const angle = (i / MAP_TURNS) * Math.PI * 2;
+      const d = directionFromSite(frame, Math.sin(angle) * r, 0, Math.cos(angle) * r);
+      return terrain.sample(d, radius * 0.03).aboveSea > 0;
+    });
+  });
+  let land = 0;
+  let all = 0;
+  let edges = 0;
+  rings.forEach((ring, k) =>
+    ring.forEach((dry, i) => {
+      const wide = MAP_RINGS[k]!;
+      all += wide;
+      if (dry) land += wide;
+      if (dry !== ring[(i + 1) % MAP_TURNS]) edges += 1;
+      if (k > 0 && dry !== rings[k - 1]![i]) edges += 1;
+    }),
+  );
+  const share = land / all;
+  const length = edges / (MAP_TURNS * (2 * MAP_RINGS.length - 1));
+  return 4 * share * (1 - share) * smoothstep(0.06, 0.26, length);
+}
+
+/** From how many places a shore is looked for, how far, in meters, and in how many directions. */
+const WALK = { from: 140, step: 260, steps: 12, turns: 8 };
+/** Distance from the water at which a town looks out over it, in meters. */
+const OUTLOOK = 175;
+
+/** Walks from a place toward the water, or out of it, and stops where a town would stand. */
+function shoresNear(terrain: Terrain, up: Vector): Vector[] {
+  const found: Vector[] = [];
+  const isDry = (d: Vector): boolean => terrain.sample(d, 40).aboveSea > 0;
+  const dry = isDry(up);
+  for (let i = 0; i < WALK.turns; i += 1) {
+    const angle = ((i + 0.5) / WALK.turns) * Math.PI * 2;
+    let near = 0;
+    let far = 0;
+    for (let k = 1; k <= WALK.steps && far === 0; k += 1) {
+      if (isDry(nearby(terrain, up, angle, k * WALK.step)) !== dry) far = k * WALK.step;
+      else near = k * WALK.step;
+    }
+    if (far === 0) continue;
+    while (far - near > 20) {
+      const middle = (near + far) / 2;
+      if (isDry(nearby(terrain, up, angle, middle)) === dry) near = middle;
+      else far = middle;
+    }
+    found.push(nearby(terrain, up, angle, near + (dry ? -OUTLOOK : OUTLOOK)));
+  }
+  return found;
+}
+
 /** Looks at places all around the planet, and then more closely around the best ones. */
 export function chooseSite(
   terrain: Terrain,
@@ -228,12 +298,25 @@ export function chooseSite(
   ];
   if (terrain.look.cloudWorld)
     return { up: at(0, latitude - 0.05), front: 0.6, against: 'nothing' };
-  const seen: { up: Vector; rated: Rated }[] = [];
+  const seen: { up: Vector; rated: Rated; map: number }[] = [];
+  const look = (up: Vector, map: number): void => {
+    const rated = rate(terrain, up, 12, fixedStar, giant);
+    rated.score += map;
+    seen.push({ up, rated, map });
+  };
   for (let i = 0; i < 280; i += 1) {
     const longitude = (i * 2.399963229728653) % (Math.PI * 2);
     const up = at(longitude, latitude + (((i % 7) - 3) / 3) * 0.05);
-    seen.push({ up, rated: rate(terrain, up, 12, fixedStar, giant) });
+    look(up, MAP_WEIGHT * coastShape(terrain, up));
   }
+  // Few places lie beside the water by chance. Where the map is best, somebody walks to the shore.
+  const promising = seen
+    .filter(({ map }) => map > 0)
+    .sort((a, b) => b.map - a.map)
+    .slice(0, WALK.from);
+  for (const { up, map } of promising)
+    for (const shore of shoresNear(terrain, up))
+      if (Math.abs(Math.asin(shore[1]) - latitude) < 0.06) look(shore, map);
   seen.sort((a, b) => b.rated.score - a.rated.score);
   let best: Site & { score: number } = {
     up: seen[0]!.up,
@@ -241,10 +324,11 @@ export function chooseSite(
     against: 'nothing',
     score: -Infinity,
   };
-  for (const { up } of seen.slice(0, 7))
+  for (const { up, map } of seen.slice(0, 7))
     for (const [angle, r] of [[0, 0], ...ring(8, 130), ...ring(8, 270)] as const) {
       const place = nearby(terrain, up, angle, r);
       const rated = rate(terrain, place, 24, fixedStar, giant);
+      rated.score += map;
       if (rated.score > best.score) best = { up: place, ...rated };
     }
   return { up: best.up, front: best.front, against: best.against };

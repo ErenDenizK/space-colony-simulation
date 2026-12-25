@@ -5,11 +5,13 @@
  * and to the neighbors, and nobody goes by the square for that. Each of these ways is the easiest
  * one from door to door, and ground that others have already trodden is easier. So ways join and
  * part on their own, as on a lawn between houses (Helbing, Keltsch, and Molnár 1997,
- * https://doi.org/10.1038/40353).
+ * https://doi.org/10.1038/40353). Whoever is seen outside walks on this net.
  */
 
+import { clamp } from '../core/math.ts';
+import { WORKPLACES } from './errands.ts';
 import type { WornPath } from './paths.ts';
-import { objectModel, type ObjectKind } from './objects/catalog.ts';
+import { objectModel } from './objects/catalog.ts';
 import type { Placement } from './settlement.ts';
 import { doorOf } from './settling.ts';
 
@@ -41,16 +43,11 @@ const SIZE = HALF * 2 + 1;
 const TRODDEN = 0.55;
 const BLOCKED = 60;
 
-/** Where people go from home, how many of a house do, and how far they walk for it, in meters. */
-const ERRANDS: readonly { to: readonly ObjectKind[]; used: number; farthest: number }[] = [
-  {
-    to: ['water-plant', 'oxygen-plant', 'foundry', 'workshop', 'staffed-electronics-works'],
-    used: 0.8,
-    farthest: 260,
-  },
-  { to: ['greenhouse'], used: 0.5, farthest: 160 },
-  { to: ['school', 'clinic'], used: 0.4, farthest: 260 },
-];
+/**
+ * How much the ways of one trade are used against the way to the square, and how far people make a
+ * way of their own for it, in meters. Those who live farther out go by the ways of others.
+ */
+const WORK = { used: 0.45, farthest: 240 };
 /** Neighbors that a house visits, and how far away they may be. */
 const NEIGHBORS = 2;
 const NEIGHBOR_METERS = 48;
@@ -65,8 +62,16 @@ const placeOf = (cell: number): [number, number] => {
   return [(i - HALF) * CELL, ((cell - i) / SIZE - HALF) * CELL];
 };
 
-/** All ways of a town. Rows are those of `placements`. */
-export function planWays(placements: readonly Placement[], paths: readonly WornPath[]): Way[] {
+const planned = new WeakMap<readonly WornPath[], Way[]>();
+
+/** All ways of a town. Rows are those of `placements`. Each town is worked out once. */
+export function waysOf(placements: readonly Placement[], paths: readonly WornPath[]): Way[] {
+  let ways = planned.get(paths);
+  if (!ways) planned.set(paths, (ways = planWays(placements, paths)));
+  return ways;
+}
+
+function planWays(placements: readonly Placement[], paths: readonly WornPath[]): Way[] {
   const cost = new Float32Array(SIZE * SIZE).fill(1);
   const cover = (p: Placement, halfWidth: number, halfDepth: number): void => {
     const [s, c] = [Math.sin(p.heading), Math.cos(p.heading)];
@@ -100,7 +105,7 @@ export function planWays(placements: readonly Placement[], paths: readonly WornP
     ]);
     const door = doorOf(placements[placement]!);
     if (door && placements[placement]!.kind === 'house') line[0] = [door.x, door.z];
-    ways.push({ ends: [placement], points: line, used: 1, half: width > 2 ? 1 : 0.3 });
+    ways.push({ ends: [placement], points: line, used: 1, half: width > 2 ? TRACK : 0.3 });
     tread(line);
   }
 
@@ -117,17 +122,22 @@ export function planWays(placements: readonly Placement[], paths: readonly WornP
       line.push(placeOf(cell));
     line.push([doors[other]!.x, doors[other]!.z]);
     const points = smooth(line);
-    ways.push({ ends: [home, other], points, used, half: 0.24 });
+    ways.push({ ends: [home, other], points, used, half: 0.3 });
     tread(points);
   };
 
-  for (const { to, used, farthest } of ERRANDS) {
-    const goals = placements.flatMap((p, row) => (to.includes(p.kind) && doors[row] ? [row] : []));
-    if (goals.length === 0) continue;
-    const { from, total, source } = search(cost, goals.map(start), farthest / CELL);
+  // Several trades may work at the same place.
+  const works = new Map(Object.values(WORKPLACES).map((kinds) => [kinds.join(), kinds]));
+  for (const kinds of works.values()) {
+    const found = kinds.map((kind) =>
+      placements.flatMap((p, row) => (p.kind.endsWith(kind) && doors[row] ? [row] : [])),
+    );
+    const goals = found.find((rows) => rows.length > 0);
+    if (!goals) continue;
+    const { from, total, source } = search(cost, goals.map(start), WORK.farthest / CELL);
     for (const home of homes) {
       const cell = start(home);
-      if (cell >= 0 && total[cell]! < Infinity) link(home, goals[source[cell]!]!, used, from);
+      if (cell >= 0 && total[cell]! < Infinity) link(home, goals[source[cell]!]!, WORK.used, from);
     }
   }
 
@@ -154,26 +164,28 @@ export function planWays(placements: readonly Placement[], paths: readonly WornP
 
 /** Two ways this close to each other, in meters, are one: whoever comes later takes the older one. */
 const JOINS = 2.4;
+/** Half the width of a track that rovers use, in meters. */
+const TRACK = 1;
 /** Distance between two corners of a joined way, in meters. */
 const PIECE = 3;
 
 /**
  * Lets ways that run side by side share their corners. Feet widen a way before they wear a second
- * one next to it. The ways to the square come first and stay where they are, because the people
- * whom the page shows walk on them.
+ * one next to it. The ways to the square come first. Doors stay where they are, and so do the wide
+ * tracks, because rovers keep to them.
  */
 function join(ways: readonly Way[]): Way[] {
-  interface Corner {
+  interface Knot {
     x: number;
     z: number;
     fixed: boolean;
-    next: Map<Corner, number>;
+    next: Map<Knot, number>;
   }
-  const cells = new Map<string, Corner[]>();
-  const cornerAt = (x: number, z: number, fixed: boolean): Corner => {
+  const cells = new Map<string, Knot[]>();
+  const cornerAt = (x: number, z: number, within: number, fixed: boolean): Knot => {
     const [i, k] = [Math.floor(x / JOINS), Math.floor(z / JOINS)];
-    let nearest: Corner | null = null;
-    let least = fixed ? 0.6 : JOINS;
+    let nearest: Knot | null = null;
+    let least = within;
     for (let di = -1; di <= 1; di += 1)
       for (let dk = -1; dk <= 1; dk += 1)
         for (const corner of cells.get(`${i + di},${k + dk}`) ?? []) {
@@ -181,17 +193,19 @@ function join(ways: readonly Way[]): Way[] {
           if (away < least) [nearest, least] = [corner, away];
         }
     if (nearest) return nearest;
-    const corner = { x, z, fixed, next: new Map<Corner, number>() };
+    const corner = { x, z, fixed, next: new Map<Knot, number>() };
     const key = `${i},${k}`;
     cells.set(key, [...(cells.get(key) ?? []), corner]);
     return corner;
   };
-  const lines = ways.map(({ ends, points, used }) => {
-    const toSquare = ends.length === 1;
-    const line: Corner[] = [];
+  const lines = ways.map(({ points, used, half }) => {
+    const isTrack = half >= TRACK;
+    const line: Knot[] = [];
     resample(points, PIECE).forEach(([x, z], i, all) => {
       const isEnd = i === 0 || i === all.length - 1;
-      const corner = cornerAt(x, z, toSquare || isEnd);
+      // On a track, half a piece is enough to meet the corners of another one on the same line.
+      const within = isEnd ? 0.6 : isTrack ? PIECE / 2 : JOINS;
+      const corner = cornerAt(x, z, within, isEnd || isTrack);
       const before = line.at(-1);
       if (corner === before) return;
       if (before) {
@@ -322,4 +336,151 @@ export function stretchesOf(ways: readonly Way[], grown: (row: number) => number
     half: Math.min(half + 0.09 * Math.sqrt(load), Math.max(half, 1.25)),
     pressed: 1 - 0.42 * Math.exp(-load / 1.4),
   }));
+}
+
+/** Meters from a corner of the net within which somebody stands on it. */
+const ON_NET = 2.3;
+/** A way that everybody uses is this much easier than one that hardly anybody uses. */
+const EASIEST = 0.6;
+
+interface Corner {
+  x: number;
+  z: number;
+  next: Map<number, Edge>;
+}
+
+/** The ground between two corners, and the ways that run over it. */
+interface Edge {
+  meters: number;
+  used: number;
+  ways: Way[];
+}
+
+/** Finds the way over worn ground from one place to another. */
+export class Net {
+  private readonly corners: Corner[] = [];
+  private readonly cells = new Map<string, number[]>();
+
+  constructor(ways: readonly Way[]) {
+    const known = new Map<string, number>();
+    const idOf = ([x, z]: Way['points'][0]): number => {
+      const key = `${x},${z}`;
+      let id = known.get(key);
+      if (id === undefined) {
+        id = this.corners.push({ x, z, next: new Map() }) - 1;
+        known.set(key, id);
+        const cell = `${Math.floor(x / ON_NET)},${Math.floor(z / ON_NET)}`;
+        this.cells.set(cell, [...(this.cells.get(cell) ?? []), id]);
+      }
+      return id;
+    };
+    for (const way of ways)
+      for (let i = 0; i + 1 < way.points.length; i += 1) {
+        const [a, b] = [idOf(way.points[i]!), idOf(way.points[i + 1]!)];
+        const [from, to] = [this.corners[a]!, this.corners[b]!];
+        let edge = from.next.get(b);
+        if (!edge) {
+          edge = { meters: Math.hypot(to.x - from.x, to.z - from.z), used: 0, ways: [] };
+          from.next.set(b, edge);
+          to.next.set(a, edge);
+        }
+        edge.used += way.used;
+        edge.ways.push(way);
+      }
+  }
+
+  /**
+   * Returns x and z of every corner from one place to another, or null where the net leads to only
+   * one of them. Both are paths to the square, and each is followed until it meets the net. A way
+   * exists while `isThere` holds for both of its ends.
+   */
+  between(
+    from: ArrayLike<number>,
+    to: ArrayLike<number>,
+    isThere: (row: number) => boolean,
+  ): number[] | null {
+    const start = this.entry(from, isThere);
+    const goal = this.entry(to, isThere);
+    if (!start || !goal) return null;
+    const found = this.search(start.corner, goal.corner, isThere);
+    if (!found) return null;
+    const line = found.map((id): [number, number] => [this.corners[id]!.x, this.corners[id]!.z]);
+    // Whoever stands between two corners does not turn back to the one behind them.
+    trim(line, start.path.at(-1)!);
+    line.reverse();
+    trim(line, goal.path.at(-1)!);
+    line.reverse();
+    return [...start.path, ...line, ...goal.path.toReversed()].flat();
+  }
+
+  /** The part of a path before the net, and the corner at which it enters it. */
+  private entry(
+    path: ArrayLike<number>,
+    isThere: (row: number) => boolean,
+  ): { path: [number, number][]; corner: number } | null {
+    const before: [number, number][] = [];
+    for (let i = 0; i + 1 < path.length; i += 2) {
+      const [x, z] = [path[i]!, path[i + 1]!];
+      before.push([x, z]);
+      const [cx, cz] = [Math.floor(x / ON_NET), Math.floor(z / ON_NET)];
+      let corner = -1;
+      let least = ON_NET;
+      for (let dx = -1; dx <= 1; dx += 1)
+        for (let dz = -1; dz <= 1; dz += 1)
+          for (const id of this.cells.get(`${cx + dx},${cz + dz}`) ?? []) {
+            const { x: ax, z: az, next } = this.corners[id]!;
+            const away = Math.hypot(ax - x, az - z);
+            if (away >= least || ![...next.values()].some((edge) => isWorn(edge, isThere)))
+              continue;
+            corner = id;
+            least = away;
+          }
+      if (corner >= 0) return { path: before, corner };
+    }
+    return null;
+  }
+
+  private search(start: number, goal: number, isThere: (row: number) => boolean): number[] | null {
+    const { x: goalX, z: goalZ } = this.corners[goal]!;
+    const total = new Map([[start, 0]]);
+    const from = new Map<number, number>();
+    /** The least that is left from a corner, so that the search looks toward the goal first. */
+    const left = ({ x, z }: Corner): number => EASIEST * Math.hypot(goalX - x, goalZ - z);
+    const base = left(this.corners[start]!);
+    // Buckets a quarter of a meter wide keep the order.
+    const buckets: number[][] = [[start]];
+    for (let at = 0; at < buckets.length; at += 1)
+      for (const id of buckets[at] ?? []) {
+        if (id === goal) {
+          const line = [goal];
+          for (let one = goal; one !== start; line.push(one)) one = from.get(one)!;
+          return line.reverse();
+        }
+        const { next } = this.corners[id]!;
+        for (const [other, edge] of next) {
+          const { meters, used } = edge;
+          const sum = total.get(id)! + meters * (EASIEST + (1 - EASIEST) * Math.exp(-used / 3));
+          if (sum >= (total.get(other) ?? Infinity) || !isWorn(edge, isThere)) continue;
+          total.set(other, sum);
+          from.set(other, id);
+          const bucket = Math.max(at, Math.floor((sum + left(this.corners[other]!) - base) * 4));
+          (buckets[bucket] ??= []).push(other);
+        }
+      }
+    return null;
+  }
+}
+
+const isWorn = ({ ways }: Edge, isThere: (row: number) => boolean): boolean =>
+  ways.some(({ ends }) => ends.every(isThere));
+
+/** Takes the corners off the beginning of a line that lie behind somebody who joins it. */
+function trim(line: [number, number][], [x, z]: readonly [number, number]): void {
+  while (line.length > 1) {
+    const [[ax, az], [bx, bz]] = line as [[number, number], [number, number]];
+    const [dx, dz] = [bx - ax, bz - az];
+    const passed = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz), 0, 1);
+    if (passed < 0.05) return;
+    line.shift();
+  }
 }

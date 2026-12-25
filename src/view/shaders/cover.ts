@@ -28,7 +28,7 @@ struct Land {
   float stone;  // 1 on a fallen block, less where dust lies on it
   float shade;  // how light or dark that block is
   float hard;   // how well the layer of rock at this height holds, from 0 to 1
-  float bed;    // fine layers inside of it
+  float bed;    // how light the rock is, by its fine layers and by stains, from 0 to 1
 };
 
 /** How much of a pattern of one size a pixel of another size still resolves, from 0 to 1. */
@@ -86,14 +86,18 @@ Cover coverAt(vec3 p, vec3 planet, vec3 up, vec4 lies, vec3 thrown, float walls,
     // Along the wall, one layer holds here and has broken off there, over hundreds of meters.
     float held = texture(uNoise, below / 2600.0 + vec3(height / 90.0)).a;
     land.bed = texture(uNoise, vec3(height / 47.0, below.xz / 1900.0)).r;
-    land.hard = layer.a + (held - 0.5) * 0.9 + (land.bed - 0.5) * 0.5 * seen(5.0, foot);
+    land.hard = layer.a + (held - 0.5) * 1.3 + (land.bed - 0.5) * 0.5 * seen(5.0, foot);
     float step_ = smoothstep(0.3, 0.6, land.hard);
     vec3 flat_ = up * dot(n, up);
     n = normalize(mix(n, normalize(flat_ + (n - flat_) * mix(0.55, 2.4, step_)), walls));
     // Water cuts a gully to a sharp line, so light turns there from one side to the other at once.
     float rib = abs(ribs.r - 0.5) * 2.0;
     float gully = smoothstep(0.3, 0.05, rib);
-    cover.deep += walls * (mix(1.6, -1.8, step_) + 1.8 * gully - 1.2 * smoothstep(0.4, 0.9, rib));
+    cover.deep += walls * (mix(1.6, -1.8, step_) + 3.0 * gully - 1.2 * smoothstep(0.4, 0.9, rib));
+    // Dust and water run straight down and leave stains, and under the edge of a ledge lies shade. With
+    // the star behind the eye, no shadow shows the shape of a wall, and these still do.
+    float stain = smoothstep(0.5, 0.85, ribs.a) * step_ + 0.8 * max(above - layer.a, 0.0);
+    land.bed *= 1.0 - 0.9 * min(stain, 1.0) * walls * seen(14.0, foot);
     cover.coarse = mix(cover.coarse, clamp(0.4 + (above - layer.a) * 0.6 + 0.3 * gully, 0.0, 0.95), walls);
     float relief = (joints.r - 0.5) * 3.4 * fine + crumb * 2.0;
     stand = mix(stand, relief, walls);
@@ -140,8 +144,10 @@ vec3 coverColor(Cover cover, Land land, vec3 planet, float altitude, float foot,
   if (bare > 0.0) {
     float bend = (texture(uNoise, planet / 2300.0).g - 0.5) * 26.0;
     vec3 rock = texture(uStrata, vec2((altitude + bend) / uStrataHeight, 0.5)).rgb;
-    // From far away, single layers would flicker along the walls like stitches.
-    rock = mix(rock, uRubble, mix(1.0, 0.2, seen(16.0, foot))) * mix(0.74, 1.1, land.bed);
+    // Soft layers lie under what has fallen from all others, so only hard ones show their own color. From
+    // far away, single layers would flicker along the walls like stitches.
+    float own = seen(16.0, foot) * mix(0.35, 0.85, smoothstep(0.2, 0.55, land.hard));
+    rock = mix(uRubble, rock, own) * mix(0.74, 1.1, land.bed);
     // Dust lies as a film on level rock. Only walls are swept clean.
     color = mix(color, mix(mix(rock, loose, 0.5), rock, land.walls), bare);
   }

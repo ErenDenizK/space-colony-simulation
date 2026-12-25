@@ -7,6 +7,7 @@
  * planet asks for. Workshops stand behind them, and fields spread at the edge.
  */
 
+import { STRUCTURE_TYPES, type District } from '../core/colony/content.ts';
 import type { Structure, StructureKind } from '../core/colony/types.ts';
 import { clamp, lerp, smoothstep } from '../core/math.ts';
 import { RandomStream } from '../core/random.ts';
@@ -200,27 +201,6 @@ function unitsOf(
     };
   });
 }
-
-type District = 'homes' | 'works' | 'gardens' | 'panels' | 'reactors' | 'wells' | 'wind';
-
-const DISTRICTS: Record<StructureKind, District> = {
-  house: 'homes',
-  clinic: 'homes',
-  school: 'homes',
-  'electronics-works': 'works',
-  workshop: 'works',
-  foundry: 'works',
-  'water-plant': 'works',
-  'oxygen-plant': 'works',
-  'battery-bank': 'works',
-  greenhouse: 'gardens',
-  'solar-field': 'panels',
-  reactor: 'reactors',
-  'heat-well': 'wells',
-  'wind-turbine': 'wind',
-  'high-kite': 'wind',
-  'lifting-envelope': 'works',
-};
 
 function place(front: number, angle: number, r: number): { x: number; z: number } {
   return { x: Math.sin(front + angle) * r, z: Math.cos(front + angle) * r };
@@ -890,7 +870,7 @@ function layTown(
       placements.push(...unitsOf(structure, same, heightAt));
       continue;
     }
-    const district = DISTRICTS[structure.kind];
+    const { district } = STRUCTURE_TYPES[structure.kind];
     const radius = radiusOf(structure);
     const list = slots[district];
     let chosen: Slot | null = null;

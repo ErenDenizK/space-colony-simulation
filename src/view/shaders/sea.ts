@@ -729,19 +729,6 @@ vec4 cobble(vec2 at, float cell, float share, float foot) {
   return vec4(slope, inside - 0.6 * (1.0 - inside) * smoothstep(1.7, 1.0, d), fract(lot.x * 13.7)) * vec4(keep, keep, keep, 1.0);
 }
 
-/** Turns a normal by the slope of a relief that is too fine for any map, taken from the next pixels. */
-vec3 bumped(vec3 n, vec3 p, float height) {
-  vec3 along = dFdx(p);
-  vec3 across = dFdy(p);
-  vec3 a = cross(across, n);
-  vec3 b = cross(n, along);
-  float size = dot(along, a);
-  vec3 fall = sign(size) * (dFdx(height) * a + dFdy(height) * b);
-  // Next to an edge the difference says nothing about the slope, so it is held back.
-  fall *= min(1.0, 1.2 * abs(size) / max(length(fall), 1e-6));
-  return normalize(abs(size) * n - fall);
-}
-
 /**
  * What the sea does to the ground: it soaks what the last waves have reached, and sorts what lies
  * there. Where waves break, only pebbles stay. The sheet that climbs the beach carries sand, and

@@ -6,7 +6,8 @@
 import { readFile } from 'node:fs/promises';
 import { setReader } from '../../src/view/objects/library.ts';
 import { pretendPage } from './card.ts';
-import { totalOf, watch, type Share } from './count.ts';
+import { watch } from './count.ts';
+import { totalOf, type Share } from './shares.ts';
 
 export interface Job {
   load: Record<string, unknown>;
@@ -15,8 +16,8 @@ export interface Job {
 
 export interface Measured {
   name: string;
-  /** The first picture of a view, in which every map is drawn anew. */
-  first: Share[];
+  /** A picture in which every map is drawn anew, as the first one of a town is. */
+  anew: Share[];
   /** The picture with the most triangles while the view goes on for a second. */
   living: Share[];
   /** Mean of that second. */
@@ -69,8 +70,9 @@ export async function measureViews(
     for (const { name, ...shot } of shots) {
       await lab.prepare(shot);
       const counted = watch(lab.renderer!);
+      lab.forget();
       lab.shoot(shot);
-      const first = counted.take();
+      const anew = counted.take();
       const pictures: Share[][] = [];
       for (let i = 0; i < SECOND; i += 1) {
         lab.goOn(1 / 60);
@@ -95,7 +97,7 @@ export async function measureViews(
       const sum = totalOf(pictures.flat());
       found.push({
         name,
-        first,
+        anew,
         living: largest(pictures),
         mean: { triangles: sum.triangles / SECOND, calls: sum.calls / SECOND },
         passing: years.length > 0 ? largest(years) : [],
