@@ -96,6 +96,16 @@ describe('names over the picture', () => {
     expect(placeNames(marks, room, 2)).toHaveLength(2);
   });
 
+  it('keep off the star, and are left out behind it', () => {
+    const marks = [
+      { ...mark('star', 'star', 200, 100), radius: 40 },
+      mark('c', 'colony', 140, 100),
+      mark('n', 'neighbor', 210, 110),
+    ];
+    const placed = placeNames(marks, room, 4);
+    expect(placed.map(({ id, side }) => [id, side])).toEqual([['c', 'left']]);
+  });
+
   it('keep their side while there is room', () => {
     const [first] = placeNames([mark('c', 'colony', 355, 100)], room, 4);
     expect(first!.side).toBe('left');

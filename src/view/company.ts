@@ -452,7 +452,17 @@ export class Surroundings {
     ];
     const orbits: Vector3[][] = [];
     const flown = this.flights(bearings);
-    if (star) orbits.push(circle((angle) => onOrbit(system, bearings, star.distance, angle)));
+    if (star) {
+      orbits.push(circle((angle) => onOrbit(system, bearings, star.distance, angle)));
+      // Nobody has to read which one is the star. Names only keep away from it.
+      marks.push({
+        id: 'star',
+        kind: 'star',
+        name: '',
+        position: scaled(bearings.toStar.clone().multiplyScalar(star.distance)),
+        radius: star.radius * look.radius,
+      });
+    }
     if (home) {
       orbits.push(circle((angle) => onOrbit(system, bearings, home.orbit, angle)));
       marks.push({

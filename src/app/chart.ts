@@ -81,10 +81,20 @@ export function placeNames(
   const placed: Placed[] = [];
   const taken: Box[] = [];
   const points: OnCanvas[] = [];
+  // The star is there first. No name crosses it, and what stands before or behind it gets none.
+  const star = marks.find(({ kind }) => kind === 'star');
+  if (star) {
+    const own = Math.max(14, star.radius * 1.3);
+    const { x, y } = star;
+    taken.push({ left: x - own, right: x + own, top: y - own, bottom: y + own });
+  }
+  const hidden = ({ x, y }: OnCanvas): boolean =>
+    star !== undefined && Math.hypot(star.x - x, star.y - y) < star.radius;
   for (const mark of [...marks].sort((a, b) => RANK[a.kind] - RANK[b.kind])) {
     if (placed.length >= most) break;
     const { x, y, radius } = mark;
     if (x < room.left || x > room.right || y < room.top || y > room.bottom) continue;
+    if (mark === star || (mark.kind !== 'colony' && hidden(mark))) continue;
     if (points.some((point) => Math.hypot(point.x - x, point.y - y) < APART)) continue;
     const wide = mark.name.length * LETTER;
     const last = before.get(mark.id)?.side;
