@@ -78,6 +78,10 @@ Cover coverAt(vec3 p, vec3 planet, vec3 up, vec3 eye, vec4 lies, float walls, fl
   float fine = seen(6.0, foot);
   float stand = (broad.r - 0.5) * 3.6 * wide + (small.r - 0.5) * 2.6 * fine;
   land.unsure = 0.08 + 1.6 * (1.0 - wide) + 0.9 * (1.0 - fine);
+  // Close by, single stones and cracks make every edge ragged.
+  float crumbs = seen(1.2, foot);
+  float crumb = crumbs > 0.0 ? (texture(uNoise, planet.yzx / 13.0).r - 0.5) * crumbs : 0.0;
+  stand += crumb * 0.9;
 
   if (walls > 0.0) {
     // Layers differ in how well they hold. Hard ones stand as steps. Soft ones wear back into
@@ -97,10 +101,12 @@ Cover coverAt(vec3 p, vec3 planet, vec3 up, vec3 eye, vec4 lies, float walls, fl
     float step_ = smoothstep(0.3, 0.6, land.hard);
     vec3 flat_ = up * dot(n, up);
     n = normalize(mix(n, normalize(flat_ + (n - flat_) * mix(0.55, 2.4, step_)), walls));
-    float gully = smoothstep(0.32, 0.08, ribs.r);
-    cover.deep += walls * (mix(1.6, -1.8, step_) + 1.8 * gully - 1.2 * smoothstep(0.5, 0.8, ribs.r));
+    // Water cuts a gully to a sharp line, so light turns there from one side to the other at once.
+    float rib = abs(ribs.r - 0.5) * 2.0;
+    float gully = smoothstep(0.3, 0.05, rib);
+    cover.deep += walls * (mix(1.6, -1.8, step_) + 1.8 * gully - 1.2 * smoothstep(0.4, 0.9, rib));
     cover.coarse = mix(cover.coarse, clamp(0.4 + (above - layer.a) * 0.6 + 0.3 * gully, 0.0, 0.95), walls);
-    float relief = (joints.r - 0.5) * 2.2 * fine;
+    float relief = (joints.r - 0.5) * 3.4 * fine + crumb * 2.0;
     stand = mix(stand, relief, walls);
     land.unsure = mix(land.unsure, 0.15 + 1.5 * (1.0 - fine), walls);
     // Read twice more, along the wall and up it. A slope taken from the triangles would show them,
@@ -108,12 +114,13 @@ Cover coverAt(vec3 p, vec3 planet, vec3 up, vec3 eye, vec4 lies, float walls, fl
     float reach = max(3.0, foot);
     vec3 aside = normalize(cross(up, n) + 1e-4);
     vec3 upward = cross(n, aside);
-    vec2 fall = vec2(texture(uNoise, normalize(onPlanet(p + aside * reach)) * uRadius / 420.0).r,
-      texture(uNoise, normalize(onPlanet(p + upward * reach)) * uRadius / 420.0).r) - ribs.r;
-    n = normalize(n - (aside * fall.x + upward * fall.y) * (13.0 * wide * walls / reach));
+    vec2 fall = abs(vec2(texture(uNoise, normalize(onPlanet(p + aside * reach)) * uRadius / 420.0).r,
+      texture(uNoise, normalize(onPlanet(p + upward * reach)) * uRadius / 420.0).r) - 0.5) * 2.0 - rib;
+    n = normalize(n - (aside * fall.x + upward * fall.y) * (8.0 * wide * walls / reach));
     // Joints break the rock into faces that look left and right, up and down.
-    n = normalize(n + (aside * (joints.g - 0.5) + upward * (joints.a - 0.5)) * (0.9 * fine * walls * step_));
-    open *= 1.0 - walls * 0.35 * smoothstep(0.5, 0.1, ribs.r);
+    vec2 face = smoothstep(0.44, 0.56, joints.ga) - 0.5;
+    n = normalize(n + (aside * face.x + upward * face.y) * (0.5 * fine * walls * step_));
+    open *= 1.0 - walls * 0.35 * smoothstep(0.5, 0.0, rib);
   }
 
   // What came down the slope lies in tongues and between rills that all run down from the wall.
@@ -124,7 +131,7 @@ Cover coverAt(vec3 p, vec3 planet, vec3 up, vec3 eye, vec4 lies, float walls, fl
     float load = rill * 0.6 + broad.a * 0.25 + small.r * 0.15 * fine;
     // From far away, the tongues would look like hair, and only their mean remains.
     float apart = (1.0 - walls) * wide;
-    cover.coarse *= mix(0.8, mix(0.2, 1.4, smoothstep(0.42, 0.6, load + (cover.coarse - 0.4) * 0.35)), apart);
+    cover.coarse *= mix(0.8, mix(0.25, 1.35, smoothstep(0.42, 0.6, load + (cover.coarse - 0.4) * 0.12)), apart);
     cover.coarse = clamp(cover.coarse, 0.0, 1.0);
   }
   cover.deep -= stand;

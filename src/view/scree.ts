@@ -93,7 +93,7 @@ function addBlock(
   random: RandomStream,
 ): void {
   const turn = random.between(0, Math.PI * 2);
-  const high = wide * random.between(0.4, 0.85);
+  const high = wide * random.between(0.35, 0.75);
   const long = random.between(1, 1.6);
   const [leanX, leanZ] = [random.between(-0.5, 0.5), random.between(-0.5, 0.5)];
   const ring = (reach: readonly [number, number], up: (a: number, b: number) => number) =>
@@ -105,7 +105,7 @@ function addBlock(
       return [x + cos * a + sin * b, y + up(a, b), z - sin * a + cos * b] as const;
     });
   const low = ring([0.95, 1.25], () => -high * 0.4);
-  const top = ring([0.45, 0.95], (a, b) => high * 0.6 + a * leanX + b * leanZ);
+  const top = ring([0.6, 1.05], (a, b) => high * 0.6 + a * leanX + b * leanZ);
   const shade = random.uniform();
   type Corner = readonly [number, number, number];
   const face = (...corners: Corner[]): void => {
