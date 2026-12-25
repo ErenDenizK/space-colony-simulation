@@ -84,6 +84,7 @@ export type StructureKind =
   | 'reactor'
   | 'heat-well'
   | 'wind-turbine'
+  | 'high-kite'
   | 'battery-bank'
   | 'water-plant'
   | 'oxygen-plant'
@@ -99,6 +100,11 @@ export type StructureStatus = 'working' | 'broken' | 'ruined';
 export interface StatusChange {
   day: number;
   status: StructureStatus;
+  /**
+   * Set on a break: the day from which people really work on it. Until then it waits for parts.
+   * Only for the picture; no rule reads it.
+   */
+  workFrom?: number;
 }
 
 export interface Structure {
@@ -343,6 +349,11 @@ export interface Blight {
   share: number;
 }
 
+/** A disease of the crops as the record keeps it, for the picture. */
+export interface PastBlight extends Blight {
+  startDay: number;
+}
+
 /** What a disease leaves behind. While it lasts, the disease can return. */
 export interface Spores {
   disease: string;
@@ -355,6 +366,8 @@ export interface FarmState {
   /** The last one that is over. */
   lastBlight: Blight | null;
   spores: Spores | null;
+  /** Every one so far, the first one first, so that the beds of any day can be drawn. */
+  past: PastBlight[];
 }
 
 export interface PowerState {
@@ -484,6 +497,21 @@ export interface Sample {
   structures: number;
   /** Share of oxygen in the air of the rooms. Everything burns faster above 0.4. */
   oxygenShare: number;
+  /**
+   * Share of each group's demand for power that was met, as the mean of all steps since the last
+   * sample. A single step would miss a dark spell of ninety days between two samples.
+   */
+  lifeSupport: number;
+  farming: number;
+  industry: number;
+}
+
+/** Sums of `PowerState` since the last sample. */
+export interface PowerTally {
+  steps: number;
+  lifeSupport: number;
+  farming: number;
+  industry: number;
 }
 
 export type OutcomeKind = 'alive' | 'died-out' | 'abandoned';
@@ -515,6 +543,8 @@ export interface ColonyState {
   shortages: Partial<Record<ShortageKind, Shortage>>;
   log: ColonyEvent[];
   history: Sample[];
+  /** What the next sample is the mean of. */
+  tally: PowerTally;
   counters: { person: number; structure: number; project: number };
   outcome: Outcome | null;
 }

@@ -5,14 +5,25 @@ import { isDug } from '../../planet/physics.ts';
 import { oxygenShare } from '../air.ts';
 import { living, record } from '../colony.ts';
 import { mainLoss } from '../burden.ts';
-import type { ColonyContext, ColonySystem, EventCause } from '../types.ts';
+import type { ColonyContext, ColonyState, ColonySystem, EventCause } from '../types.ts';
 import { dailyNeeds } from './life-support.ts';
 
 const SAMPLE_STEPS = 10;
 const POPULATION_MARKS: readonly number[] = [50, 100, 200, 500, 1000, 2000];
 
+/** Adds up how well each group is served with power, for the mean in the next sample. */
+function countPower({ tally, power }: ColonyState): void {
+  tally.steps += 1;
+  tally.lifeSupport += power.lifeSupport;
+  tally.farming += power.farming;
+  tally.industry += power.industry;
+}
+
 function takeSample(context: ColonyContext): void {
   const { state } = context;
+  // The last sample can fall on the day of an ordinary one, with no step in between.
+  const mean = (sum: number, now: number): number =>
+    state.tally.steps > 0 ? sum / state.tally.steps : now;
   const daily = dailyNeeds(context);
   const days = (stock: number, use: number): number => (use > 0 ? Math.min(stock / use, 9999) : 0);
   state.history.push({
@@ -30,7 +41,11 @@ function takeSample(context: ColonyContext): void {
     technology: state.society.technology,
     structures: state.structures.filter((structure) => structure.status === 'working').length,
     oxygenShare: oxygenShare(state.air.filling),
+    lifeSupport: mean(state.tally.lifeSupport, state.power.lifeSupport),
+    farming: mean(state.tally.farming, state.power.farming),
+    industry: mean(state.tally.industry, state.power.industry),
   });
+  state.tally = { steps: 0, lifeSupport: 0, farming: 0, industry: 0 };
 }
 
 /** How people speak of the water in their ground: as ice, or as damp earth. */
@@ -154,10 +169,11 @@ export const chronicleSystem: ColonySystem = {
   id: 'chronicle',
   purpose: 'Writes down what happened, and notices when the story is over.',
   reads: ['clock', 'people', 'stocks', 'power', 'society', 'air'],
-  writes: ['history', 'site', 'structures', 'people', 'society', 'log', 'outcome'],
+  writes: ['history', 'tally', 'site', 'structures', 'people', 'society', 'log', 'outcome'],
   step(context) {
     const { state } = context;
     watchDeposit(context);
+    countPower(state);
     if (state.clock.step % SAMPLE_STEPS === 0) {
       takeSample(context);
       markMilestones(context);

@@ -2,11 +2,11 @@
 
 import type { ColonyObject } from '../../../../objects/src/contract';
 import { LAMPS } from '../../../../buildings/school/classroom';
-import { SHOW, SHOW_MIDDLE } from '../../../../buildings/school/form';
+import { DOOR, SHOW, SHOW_MIDDLE } from '../../../../buildings/school/form';
 import { GLOBE } from '../../../../buildings/school/lantern';
 import { EDGE_LAMP } from '../../../../buildings/school/show';
 import { definition } from '../../../../buildings/school/index';
-import { pointOf, type Description, type Recipe } from '../recipe.ts';
+import { doorway, pointOf, type Description, type Recipe } from '../recipe.ts';
 
 /** Lamps outside the classroom are weaker, because part of their light counts in there as well. */
 const FAR = [0.6, 0.6, 0.6] as const;
@@ -38,6 +38,7 @@ function describe({ lamps = [] }: ColonyObject): Description {
     rooms: { room: 0, pictures: 0, lookout: 0, porch: 0 },
     shining: { glow: 0, shine: 0, skylight: 0, globe: 0 },
     outside: { room: 0, lamps: [1] },
+    door: doorway(DOOR),
   };
 }
 const LOADS = [

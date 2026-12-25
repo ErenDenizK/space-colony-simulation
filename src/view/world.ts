@@ -11,6 +11,7 @@ import { buildTerrainMesh, type TerrainMeshData } from './terrain-mesh.ts';
 import { seaCauses, type SeaCauses } from './sea.ts';
 import { chooseSite, type Site } from './site.ts';
 import { giantBearing } from './sky.ts';
+import { surfaceOf, type Surface } from './surface.ts';
 import {
   LAVA_LAKE,
   Terrain,
@@ -40,6 +41,8 @@ export interface WorldData {
   crater: { at: Vector; radius: number } | null;
   /** Null for a clear sky. */
   clouds: CloudMap | null;
+  /** What the ground is made of, and what keeps changing it. */
+  surface: Surface;
   /** What moves the sea, or null without one. */
   sea: SeaCauses | null;
   /** Distance from the planet's center to the still sea. */
@@ -66,6 +69,7 @@ export function buildWorld(planet: Planet, segments: number): WorldData {
   const frame = prepareSite(terrain, up);
   terrain.bringVolcano(frame, volcanoBearing(front, against, giant));
   const air = buildAirTables(look);
+  const surface = surfaceOf(planet, facts, { front, against });
   return {
     look,
     air,
@@ -75,10 +79,11 @@ export function buildWorld(planet: Planet, segments: number): WorldData {
     vents: terrain.vents,
     crater: craterOf(terrain, frame),
     clouds: buildCloudMap(look, planet.parameters, frame),
+    surface,
     sea: seaCauses(
       look.sea,
       facts,
-      front + Math.PI,
+      surface.wind,
       (openWater(terrain, frame, front) * facts.radiusKilometers * 1000) / look.radius,
     ),
     seaRadius: look.radius + terrain.seaLevel,
@@ -128,7 +133,8 @@ function adaptedTo(look: Look, tables: AirTables): Rgb {
   const { direct, sky } = lightAtSite(look, tables, look.floatHeight, WHITE_SINE);
   const air: Rgb = [0, 1, 2].map((i) => direct[i]! * 0.7 + sky[i]! + 1e-6) as unknown as Rgb;
   // Orange smog fills the whole view, and nobody would call it white.
-  const forAir = lerp(0.2, ADAPTATION, smoothstep(0.55, 0.9, look.haze.albedo[2]));
+  const forDust = lerp(0.2, ADAPTATION, smoothstep(0.55, 0.9, look.haze.albedo[2]));
+  const forAir = forDust * (1 - look.smog);
   const gain = (white: Rgb, share: number): number[] => {
     const mean = 0.2126 * white[0] + 0.7152 * white[1] + 0.0722 * white[2];
     return white.map((c) => Math.pow(mean / Math.max(c, 1e-6), share));

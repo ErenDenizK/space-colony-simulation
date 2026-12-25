@@ -410,8 +410,12 @@ export class Terrain {
       const dy = y - direction[1] * R;
       const dz = z - direction[2] * R;
       const d2 = dx * dx + dy * dy + dz * dz;
-      if (d2 > radius * radius) continue;
-      const r = Math.sqrt(d2) / radius;
+      if (d2 > radius * radius * 1.7) continue;
+      const round = Math.sqrt(d2) / radius;
+      // No foot is a circle: old flows reach out, and bays lie between them.
+      const lobes = this.broad.value((x / radius) * 1.9, (y / radius) * 1.9, (z / radius) * 1.9);
+      const r = round * (1 + 0.42 * lobes * smoothstep(0.14, 0.7, round));
+      if (r >= 1) continue;
       const flank = Math.pow(1 - r, 1.7);
       const gullies =
         1 + 0.1 * this.fine.value(x / 900, y / 900, z / 900) * smoothstep(0.1, 0.4, r);

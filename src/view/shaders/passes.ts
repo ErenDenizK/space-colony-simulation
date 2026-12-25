@@ -173,7 +173,7 @@ Cloud plumeOf(vec3 ray, float t1) {
     if (near < 0.002 || along < 0.0) continue;
     vec3 q = uEye + ray * along + uDrift * 2.0;
     float rough = texture(uNoise, q / (lake * 5.2)).g * 0.65 + texture(uNoise, q / (lake * 1.7)).a * 0.35;
-    float part = 2.1 * near * (1.0 - share) * smoothstep(0.3, 0.68, rough + 0.3 * near - 0.12 * share);
+    float part = 2.4 * near * (1.0 - share) * smoothstep(0.16, 0.86, rough + 0.34 * near - 0.12 * share);
     vec3 p = uEye + ray * along - uCenter;
     float height = length(p) - uRadius;
     float sine = dot(p, uStarDirection) / length(p);

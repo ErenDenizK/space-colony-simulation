@@ -91,9 +91,10 @@ describe('nitrogen', () => {
     expect(state.history.every((sample) => sample.oxygenShare < 0.36)).toBe(true);
   });
 
-  it('is announced in the first weeks where there is none, and troubles nobody for ten years', () => {
+  it('is announced in the first weeks where there is none, and troubles nobody for ten years while ships come', () => {
+    const interventions = [{ day: 10, kind: 'keep-ships' as const }];
     for (const seed of [1, 2, 3]) {
-      const { state } = runColony(createExperiment(BARE, seed, {}, 10));
+      const { state } = runColony({ ...createExperiment(BARE, seed, {}, 10), interventions });
       const first = state.log.find((event) => event.text.includes('nitrogen'))!;
       expect(first.day).toBeLessThan(60);
       expect(state.log.some((event) => event.shortage === 'nitrogen')).toBe(false);
