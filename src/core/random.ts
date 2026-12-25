@@ -51,15 +51,30 @@ export function hashKey(...parts: KeyPart[]): number {
   return h >>> 0;
 }
 
+/** The state of a key that is still open, so that many keys can share their beginning. */
+export function openKey(...parts: KeyPart[]): number {
+  let h = 0x2f0b4c47;
+  for (const part of parts) h = absorbPart(h, part);
+  return h;
+}
+
 /** A short stream of random numbers for one key. */
 export class RandomStream {
-  private readonly high: number;
-  private readonly low: number;
+  private high: number;
+  private low: number;
   private counter = 0;
 
   constructor(...key: KeyPart[]) {
-    this.high = hashKey(...key);
+    this.high = hashKey(...key) | 0;
     this.low = mix(this.high ^ 0x5bd1e995);
+  }
+
+  /** The same stream as `new RandomStream(...beginning, last)`, for a beginning from `openKey`. */
+  static after(beginning: number, last: number): RandomStream {
+    const stream = new RandomStream();
+    stream.high = absorbPart(beginning, last);
+    stream.low = mix(stream.high ^ 0x5bd1e995);
+    return stream;
   }
 
   /** Returns a number from 0 (included) to 1 (excluded). */
@@ -123,6 +138,17 @@ export class RandomStream {
     }
     return weights.length - 1;
   }
+}
+
+/**
+ * Whether an event with a yearly rate happens within some days, decided by a number from
+ * `uniform`. The same answer as `uniform < chanceWithin(rate, days)`, but the exponential is
+ * needed only when the number is close: 1 - exp(-x) is never larger than x.
+ */
+export function happensWithin(uniform: number, ratePerYear: number, days: number): boolean {
+  const expected = (ratePerYear * days) / 365.25;
+  if (uniform > expected * 1.000001 + 1e-12) return false;
+  return uniform < chanceWithin(ratePerYear, days);
 }
 
 /** Returns the chance that an event with a yearly rate happens within some days. */

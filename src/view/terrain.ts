@@ -226,8 +226,8 @@ export class Terrain {
 
     // Broad basins and highlands.
     const k0 = 1 / (R * 0.62);
-    let base = broad.sample(x * k0 + 7.1, y * k0, z * k0) * 1.1;
-    base += broad.sample(x * k0 * 2.1, y * k0 * 2.1 + 3.7, z * k0 * 2.1) * 0.5;
+    let base = broad.value(x * k0 + 7.1, y * k0, z * k0) * 1.1;
+    base += broad.value(x * k0 * 2.1, y * k0 * 2.1 + 3.7, z * k0 * 2.1) * 0.5;
     this.basin = base;
     let height = base * look.relief * 0.75;
 
@@ -247,7 +247,7 @@ export class Terrain {
     gx += fine.dx * k2 * 0.36;
     gy += fine.dy * k2 * 0.36;
     gz += fine.dz * k2 * 0.36;
-    v += broad.sample(x * k3 + 5.9, y * k3, z * k3) * 0.1 * visible(820, spacing);
+    v += broad.value(x * k3 + 5.9, y * k3, z * k3) * 0.1 * visible(820, spacing);
     v += base * 0.22;
     const slope = Math.max(Math.sqrt(gx * gx + gy * gy + gz * gz), 0.00006);
 
@@ -257,8 +257,8 @@ export class Terrain {
     if (mesas > 0.01 && first > -900) {
       // Gullies cut into the walls.
       const flute = visible(190, spacing);
-      const flutes = fine.sample(x / 190, y / 190, z / 190);
-      const bays = broad.sample(x / 520 + 2.3, y / 520, z / 520);
+      const flutes = fine.value(x / 190, y / 190, z / 190);
+      const bays = broad.value(x / 520 + 2.3, y / 520, z / 520);
       const cut = (Math.abs(flutes) - 0.25) * 62 * flute + bays * 75;
       for (const step of this.steps) {
         const distance = (v - step.threshold) / slope + cut;
@@ -272,25 +272,25 @@ export class Terrain {
     height += this.volcanoHeight(x, y, z);
 
     // Rolling ground.
-    height += fine.sample(x / 1400 + 1.7, y / 1400, z / 1400) * 34;
+    height += fine.value(x / 1400 + 1.7, y / 1400, z / 1400) * 34;
     const s1 = visible(330, spacing);
-    if (s1 > 0) height += broad.sample(x / 330, y / 330 + 9.2, z / 330) * 5.5 * s1;
+    if (s1 > 0) height += broad.value(x / 330, y / 330 + 9.2, z / 330) * 5.5 * s1;
     const s2 = visible(75, spacing);
-    if (s2 > 0) height += fine.sample(x / 75, y / 75, z / 75 + 4.4) * 0.9 * s2;
+    if (s2 > 0) height += fine.value(x / 75, y / 75, z / 75 + 4.4) * 0.9 * s2;
 
     height += this.craterHeight(x, y, z);
 
     // Dunes gather in open ground, in fields with bare gaps between them.
     this.dune = 0;
     if (look.dunes > 0.01) {
-      const field = smoothstep(0.02, 0.3, broad.sample(x / 2600, y / 2600 + 31, z / 2600));
+      const field = smoothstep(0.02, 0.3, broad.value(x / 2600, y / 2600 + 31, z / 2600));
       const strength = look.dunes * field * (1 - this.rock) * visible(105, spacing);
       if (strength > 0.01) {
         // Crests swing, rise and sink along their length, and break off where they are lowest.
         const bend =
-          fine.sample(x / 780, y / 780, z / 780) * 2.2 +
-          broad.sample(x / 210, y / 210 + 5, z / 210) * 0.7;
-        const tall = smoothstep(-0.3, 0.42, fine.sample(x / 300 + 8, y / 300, z / 300));
+          fine.value(x / 780, y / 780, z / 780) * 2.2 +
+          broad.value(x / 210, y / 210 + 5, z / 210) * 0.7;
+        const tall = smoothstep(-0.3, 0.42, fine.value(x / 300 + 8, y / 300, z / 300));
         const phase = (x * 0.8 + z * 0.35 + y * 0.45) / 105 + bend;
         const wave = phase - Math.floor(phase);
         // A long windward slope and a short steep lee.
@@ -306,7 +306,7 @@ export class Terrain {
   private rangeHeight(x: number, y: number, z: number, spacing: number): number {
     const { relief, landforms } = this.look;
     const size = 6800 * landforms.span;
-    const chain = this.broad.sample(x / (size * 2.4) + 4.2, y / (size * 2.4), z / (size * 2.4));
+    const chain = this.broad.value(x / (size * 2.4) + 4.2, y / (size * 2.4), z / (size * 2.4));
     const mask = smoothstep(-0.06, 0.34, chain);
     if (mask <= 0) return 0;
     let height = 0;
@@ -317,7 +317,7 @@ export class Terrain {
       const keep = visible(wave, spacing);
       if (keep <= 0) break;
       const noise = octave % 2 === 0 ? this.fine : this.broad;
-      const n = noise.sample(x / wave + octave * 3.3, y / wave, z / wave - octave * 1.7);
+      const n = noise.value(x / wave + octave * 3.3, y / wave, z / wave - octave * 1.7);
       const crest = Math.max(0, 1 - Math.abs(n) * 2.1);
       const sharp = crest * crest;
       height += sharp * share * carried * keep;
@@ -335,12 +335,12 @@ export class Terrain {
     // Tides pull cracks into long arcs. A slow bend keeps them from looking drawn with a ruler.
     const far = R * 0.09;
     const bendX =
-      this.broad.sample(x / 9000, y / 9000 + 21, z / 9000) * 1500 +
-      this.broad.sample(x / far + 3, y / far, z / far) * R * 0.035;
+      this.broad.value(x / 9000, y / 9000 + 21, z / 9000) * 1500 +
+      this.broad.value(x / far + 3, y / far, z / far) * R * 0.035;
     const bendZ =
-      this.fine.sample(x / 9000 + 8, y / 9000, z / 9000) * 1500 +
-      this.broad.sample(x / far, y / far + 5, z / far) * R * 0.035;
-    const fray = this.fine.sample(x / 700, y / 700, z / 700) * 26;
+      this.fine.value(x / 9000 + 8, y / 9000, z / 9000) * 1500 +
+      this.broad.value(x / far, y / far + 5, z / far) * R * 0.035;
+    const fray = this.fine.value(x / 700, y / 700, z / 700) * 26;
     let height = 0;
     for (const { axis, offset, wide, rise, middle, reach } of this.seams) {
       const side = (x + bendX) * axis[0] + y * axis[1] + (z + bendZ) * axis[2] - offset * R + fray;
@@ -373,7 +373,7 @@ export class Terrain {
       const r = Math.sqrt(d2) / radius;
       const flank = Math.pow(1 - r, 1.7);
       const gullies =
-        1 + 0.1 * this.fine.sample(x / 900, y / 900, z / 900) * smoothstep(0.1, 0.4, r);
+        1 + 0.1 * this.fine.value(x / 900, y / 900, z / 900) * smoothstep(0.1, 0.4, r);
       const top = Math.pow(1 - 0.15, 1.7);
       height += rise * (Math.min(flank * gullies, top) - 0.2 * smoothstep(0.15, 0.11, r));
     }
@@ -430,12 +430,12 @@ export class Terrain {
   private cloudTop(x: number, y: number, z: number, swell: number, spacing: number): number {
     const { broad, fine } = this;
     // Winds draw the deck out along the equator, more so at large scales.
-    const large = fine.sample(x / 5200, y / 2300, z / 5200);
+    const large = fine.value(x / 5200, y / 2300, z / 5200);
     let height = swell * 0.35 + large * 170;
     const billow = (noise: Noise, size: number, tall: number): number => {
       const keep = visible(size, spacing);
       if (keep <= 0) return 0;
-      const n = noise.sample(x / size, y / (size * 0.8), z / size + size * 0.013);
+      const n = noise.value(x / size, y / (size * 0.8), z / size + size * 0.013);
       // Round tops with creases between them, as warm air rises in bubbles.
       return (Math.sqrt(n * n * 2.4 + 0.035) - 0.5) * 1.3 * tall * keep;
     };
@@ -538,12 +538,12 @@ export class Terrain {
     }
     const aboveSea = height - this.seaLevel;
     const sea = this.look.sea.kind;
-    const patchNoise = this.broad.sample(
+    const patchNoise = this.broad.value(
       (d[0] * R) / 1700,
       (d[1] * R) / 1700,
       (d[2] * R) / 1700 + 17,
     );
-    const wide = this.fine.sample(d[0] * 3.1, d[1] * 3.1 + 8, d[2] * 3.1);
+    const wide = this.fine.value(d[0] * 3.1, d[1] * 3.1 + 8, d[2] * 3.1);
     if (sea !== 'none' && aboveSea < 0) {
       // Water is level. Ice is nearly so, with pressure ridges.
       let surface = this.seaLevel;
@@ -576,8 +576,8 @@ export class Terrain {
     const R = this.look.radius;
     const keep = visible(900, spacing);
     if (keep <= 0) return 0;
-    const n = this.broad.sample((d[0] * R) / 900, (d[1] * R) / 900, (d[2] * R) / 900 + 3);
-    const m = this.fine.sample((d[0] * R) / 260, (d[1] * R) / 260, (d[2] * R) / 260);
+    const n = this.broad.value((d[0] * R) / 900, (d[1] * R) / 900, (d[2] * R) / 900 + 3);
+    const m = this.fine.value((d[0] * R) / 260, (d[1] * R) / 260, (d[2] * R) / 260);
     const ridge = smoothstep(0.09, 0, Math.abs(n + m * 0.12));
     return ridge * 7 * keep;
   }

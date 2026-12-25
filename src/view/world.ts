@@ -171,7 +171,7 @@ export function buildNoiseBlock(size: number): Uint8Array<ArrayBuffer> {
         const v = y / size;
         const w = z / size;
         const n = (noise: Noise, f: number, shift: number): number =>
-          noise.sample(u * f + shift, v * f, w * f, f);
+          noise.value(u * f + shift, v * f, w * f, f);
         values[0]![at] = n(a, 4, 0) + 0.5 * n(b, 8, 0) + 0.28 * n(a, 16, 0) + 0.12 * n(b, 32, 0);
         values[1]![at] = n(b, 5, 0) + 0.55 * n(a, 10, 0) + 0.3 * n(b, 20, 0);
         values[2]![at] =

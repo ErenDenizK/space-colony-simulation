@@ -13,6 +13,7 @@ import {
   record,
   spokenDays,
   structuresOf,
+  whileStepping,
 } from './colony.ts';
 import { FOOD_USE, OXYGEN_USE, STRUCTURE_TYPES } from './content.ts';
 import { chronicleSystem } from './systems/chronicle.ts';
@@ -279,10 +280,13 @@ export function stepColony(context: ColonyContext): void {
   if (state.outcome) return;
   state.clock.step += 1;
   state.clock.day += STEP_DAYS;
-  for (const system of SYSTEMS) {
-    system.step(context);
-    if (state.outcome) return;
-  }
+  whileStepping(state, () => {
+    for (const system of SYSTEMS) {
+      system.step(context);
+      if (state.outcome) return;
+    }
+  });
+  if (state.outcome) return;
   if (state.clock.day >= experiment.years * DAYS_PER_YEAR) finishAlive(context);
 }
 

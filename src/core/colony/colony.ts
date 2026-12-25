@@ -1,7 +1,7 @@
 /** Small helpers that every system shares: stocks, events, people, structures. */
 
 import { clamp, exp, smoothstep } from '../math.ts';
-import { RandomStream, type KeyPart } from '../random.ts';
+import { RandomStream, openKey, type KeyPart } from '../random.ts';
 import { FLOATING_MATERIAL_SHARE, STRUCTURE_TYPES, type StructureType } from './content.ts';
 import {
   DAYS_PER_YEAR,
@@ -42,6 +42,13 @@ export function fate(
 /** Random numbers for one purpose, one entity, and the current step. */
 export function luck(context: ColonyContext, purpose: string, ...rest: KeyPart[]): RandomStream {
   return fate(context.experiment, purpose, context.state.clock.step, ...rest);
+}
+
+/** Random numbers for many entities in the current step: the same as `luck` for each of them. */
+export function luckOfEach(context: ColonyContext, purpose: string): (id: number) => RandomStream {
+  const { seed, planet } = context.experiment;
+  const beginning = openKey(seed, planet.id, purpose, context.state.clock.step);
+  return (id) => RandomStream.after(beginning, id);
 }
 
 /**
@@ -102,14 +109,50 @@ export function record(state: ColonyState, draft: EventDraft): number {
   return id;
 }
 
-const aliveNow = new WeakMap<ColonyState, { people: number; list: readonly Person[] }>();
+const byKind = new WeakMap<
+  readonly ColonyEvent[],
+  { read: number; kinds: Map<EventKind, ColonyEvent[]> }
+>();
+
+/**
+ * Events of one kind, oldest first. The log only ever grows at its end, so each entry is
+ * sorted in once. A search through the whole log would take longer with every year.
+ */
+export function eventsOf(state: ColonyState, kind: EventKind): readonly ColonyEvent[] {
+  let known = byKind.get(state.log);
+  if (!known || known.read > state.log.length) {
+    known = { read: 0, kinds: new Map() };
+    byKind.set(state.log, known);
+  }
+  for (; known.read < state.log.length; known.read += 1) {
+    const event = state.log[known.read]!;
+    const list = known.kinds.get(event.kind);
+    if (list) list.push(event);
+    else known.kinds.set(event.kind, [event]);
+  }
+  return known.kinds.get(kind) ?? [];
+}
+
+interface Alive {
+  /** How many entries of `state.people` the list covers. */
+  people: number;
+  list: readonly Person[];
+  /** Whether someone on the list has died or left. */
+  stale: boolean;
+}
+const aliveNow = new WeakMap<ColonyState, Alive>();
 
 /** Everyone who lives in the colony now. The list is kept until someone comes or goes. */
 export function living(state: ColonyState): readonly Person[] {
   const known = aliveNow.get(state);
-  if (known?.people === state.people.length) return known.list;
-  const list = state.people.filter((person) => person.end === null);
-  aliveNow.set(state, { people: state.people.length, list });
+  if (known && !known.stale && known.people === state.people.length) return known.list;
+  // Nobody comes back, so only the last list and those who are new can still be here.
+  const list = (known?.list ?? []).filter((person) => person.end === null);
+  for (let i = known?.people ?? 0; i < state.people.length; i += 1) {
+    const person = state.people[i]!;
+    if (person.end === null) list.push(person);
+  }
+  aliveNow.set(state, { people: state.people.length, list, stale: false });
   return list;
 }
 
@@ -125,18 +168,68 @@ export function structureName(structure: Structure): string {
   return `${typeOf(structure).label} ${structure.number}`;
 }
 
+/**
+ * Structures sorted by kind, while a step runs. Whoever changes a status goes through
+ * `setStatus`, which drops it. Outside a step, nothing is remembered.
+ */
+interface StructureIndex {
+  working: Map<StructureKind, readonly Structure[]>;
+  standing: Map<StructureKind, readonly Structure[]>;
+  upkeep: { technology: number; factor: number; parts: number; electronics: number } | null;
+}
+let stepping: ColonyState | null = null;
+let index: StructureIndex | null = null;
+
+/** Runs one step of a colony, in which structures change only through `setStatus`. */
+export function whileStepping(state: ColonyState, step: () => void): void {
+  stepping = state;
+  index = null;
+  try {
+    step();
+  } finally {
+    stepping = null;
+    index = null;
+  }
+}
+
+/** What is known about the structures of this step, or null outside a step. */
+export function structureIndex(state: ColonyState): StructureIndex | null {
+  if (state !== stepping) return null;
+  if (index) return index;
+  const working = new Map<StructureKind, Structure[]>();
+  const upright = new Map<StructureKind, Structure[]>();
+  const add = (map: Map<StructureKind, Structure[]>, structure: Structure): void => {
+    const list = map.get(structure.kind);
+    if (list) list.push(structure);
+    else map.set(structure.kind, [structure]);
+  };
+  for (const structure of state.structures) {
+    if (structure.status === 'ruined') continue;
+    add(upright, structure);
+    if (structure.status === 'working') add(working, structure);
+  }
+  index = { working, standing: upright, upkeep: null };
+  return index;
+}
+
+const NONE: readonly Structure[] = [];
+
 export function structuresOf(
   state: ColonyState,
   kind: StructureKind,
   status: StructureStatus = 'working',
-): Structure[] {
+): readonly Structure[] {
+  const known = status === 'working' ? structureIndex(state) : null;
+  if (known) return known.working.get(kind) ?? NONE;
   return state.structures.filter(
     (structure) => structure.kind === kind && structure.status === status,
   );
 }
 
 /** Structures that work or can still be repaired. */
-export function standing(state: ColonyState, kind: StructureKind): Structure[] {
+export function standing(state: ColonyState, kind: StructureKind): readonly Structure[] {
+  const known = structureIndex(state);
+  if (known) return known.standing.get(kind) ?? NONE;
   return state.structures.filter(
     (structure) => structure.kind === kind && structure.status !== 'ruined',
   );
@@ -169,6 +262,7 @@ export function electronicsFor(state: ColonyState, kind: StructureKind): number 
 
 export function setStatus(state: ColonyState, structure: Structure, status: StructureStatus): void {
   structure.status = status;
+  index = null;
   structure.timeline.push({ day: state.clock.day, status });
 }
 
@@ -194,6 +288,7 @@ export function addStructure(context: ColonyContext, kind: StructureKind): Struc
   };
   state.counters.structure += 1;
   state.structures.push(structure);
+  index = null;
   return structure;
 }
 
@@ -231,7 +326,8 @@ export function endLife(
   event: number,
 ): void {
   person.end = { day: context.state.clock.day, kind, cause, event };
-  aliveNow.delete(context.state);
+  const known = aliveNow.get(context.state);
+  if (known) known.stale = true;
   if (kind === 'died') context.state.society.recentLoss += 1;
   if (person.partner !== null) {
     const partner = context.state.people[person.partner];

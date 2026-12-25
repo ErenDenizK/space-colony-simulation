@@ -52,7 +52,7 @@ export const retreatSystem: ColonySystem = {
 
     const surplus: Structure[] = [];
     for (const [kind, kept] of Object.entries(keptCounts(context))) {
-      const all = standing(state, kind as StructureKind).sort(
+      const all = [...standing(state, kind as StructureKind)].sort(
         (a, b) =>
           Number(b.status === 'working') - Number(a.status === 'working') ||
           b.condition - a.condition ||

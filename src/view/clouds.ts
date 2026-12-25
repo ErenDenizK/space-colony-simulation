@@ -90,16 +90,16 @@ export function buildCloudMap(
         z = nz;
         core += 0.3 * pull * smoothstep(0, 0.12, away / size);
       }
-      const bx = bend.sample(x * 2.1, y * 2.1 * stretch, z * 2.1);
-      const bz = bend.sample(x * 2.1 + 31, y * 2.1 * stretch, z * 2.1 + 17);
+      const bx = bend.value(x * 2.1, y * 2.1 * stretch, z * 2.1);
+      const bz = bend.value(x * 2.1 + 31, y * 2.1 * stretch, z * 2.1 + 17);
       const px = x + bx * 0.28;
       const py = y * stretch + bz * 0.1;
       const pz = z + bz * 0.28;
-      let value = noise.sample(px * 2.3, py * 2.3, pz * 2.3);
-      value += 0.55 * noise.sample(px * 5.1 + 9, py * 5.1, pz * 5.1);
-      value += 0.34 * noise.sample(px * 11.3, py * 11.3 + 5, pz * 11.3);
-      value += 0.2 * noise.sample(px * 24, py * 24, pz * 24 + 3);
-      value += 0.11 * noise.sample(px * 51 + 2, py * 51, pz * 51);
+      let value = noise.value(px * 2.3, py * 2.3, pz * 2.3);
+      value += 0.55 * noise.value(px * 5.1 + 9, py * 5.1, pz * 5.1);
+      value += 0.34 * noise.value(px * 11.3, py * 11.3 + 5, pz * 11.3);
+      value += 0.2 * noise.value(px * 24, py * 24, pz * 24 + 3);
+      value += 0.11 * noise.value(px * 51 + 2, py * 51, pz * 51);
       value += core;
       if (locked) value += 0.75 * smoothstep(-0.1, 0.95, pole);
       else value += 0.16 * Math.cos(latitude * 6) * smoothstep(0.1, 1, spin);

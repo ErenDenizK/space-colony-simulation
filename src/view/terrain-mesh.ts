@@ -42,6 +42,12 @@ const PATCH_SECTORS = 10;
 /** Distance of the first ring from the focus, in meters. */
 const FIRST_RING = 1.2;
 
+/**
+ * Smallest distance between two rings, in meters. The ground under a town has no detail finer than
+ * 75 meters, and its light comes from the smooth map of the land, so closer rings show nothing.
+ */
+const LEAST_STEP = 2;
+
 export function buildTerrainMesh(
   terrain: Terrain,
   frame: SiteFrame,
@@ -53,7 +59,7 @@ export function buildTerrainMesh(
   for (let r = FIRST_RING; r < R * Math.PI * 0.985;) {
     radii.push(r);
     // Beyond a quarter of the way around, rings shrink again, so keep the step.
-    r += Math.min(r, R * 1.3) * (ratio - 1);
+    r += Math.max(Math.min(r, R * 1.3) * (ratio - 1), LEAST_STEP);
   }
   const rings = radii.length;
   const count = rings * segments + 2;
@@ -96,7 +102,7 @@ export function buildTerrainMesh(
 
   // Openness: how much of the sky the surrounding ground leaves free.
   for (let i = 0; i < rings; i += 1) {
-    const spacing = radii[i]! * (ratio - 1);
+    const spacing = Math.max(radii[i]! * (ratio - 1), LEAST_STEP);
     for (let j = 0; j < segments; j += 1) {
       const index = 1 + i * segments + j;
       const own = heights[index]!;

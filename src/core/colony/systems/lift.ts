@@ -110,7 +110,7 @@ function rankCargo(context: ColonyContext): Structure[] {
   const ranked: { structure: Structure; rank: number }[] = [];
   JETTISON_ORDER.forEach((kind, order) => {
     const broken = state.structures.filter((one) => one.kind === kind && one.status === 'broken');
-    const working = structuresOf(state, kind).sort((a, b) => a.condition - b.condition);
+    const working = [...structuresOf(state, kind)].sort((a, b) => a.condition - b.condition);
     const spare = working.length - needed(kind, working.length);
     const dear = kind === 'house' || kind === 'greenhouse';
     for (const structure of broken) ranked.push({ structure, rank: order });

@@ -1,7 +1,7 @@
 /** Turns ground or air into building material, material into parts, and parts into electronics. */
 
 import { clamp } from '../../math.ts';
-import { electronicsFor, living, move, structuresOf } from '../colony.ts';
+import { electronicsFor, living, move, structureIndex, structuresOf } from '../colony.ts';
 import {
   ELECTRONICS_OUTPUT,
   FOUNDRY_OUTPUT,
@@ -19,13 +19,28 @@ export function yearlyUpkeep(context: ColonyContext): { parts: number; electroni
   let parts = 0;
   let electronics = 0;
   const { factor } = wearFactor(context);
+  const { technology } = context.state.society;
+  // Many rules ask for this in every step, and it changes only with the structures.
+  const known = structureIndex(context.state);
+  const last = known?.upkeep;
+  if (last?.technology === technology && last.factor === factor) return last;
+  const each = new Map<StructureKind, { parts: number; electronics: number }>();
   for (const structure of context.state.structures) {
     if (structure.status === 'ruined') continue;
-    const type = STRUCTURE_TYPES[structure.kind];
-    parts += type.parts * (0.022 + 0.026 * factor);
-    electronics += electronicsFor(context.state, structure.kind) * (0.025 + 0.034 * factor);
+    let one = each.get(structure.kind);
+    if (!one) {
+      one = {
+        parts: STRUCTURE_TYPES[structure.kind].parts * (0.022 + 0.026 * factor),
+        electronics: electronicsFor(context.state, structure.kind) * (0.025 + 0.034 * factor),
+      };
+      each.set(structure.kind, one);
+    }
+    parts += one.parts;
+    electronics += one.electronics;
   }
-  return { parts, electronics };
+  const upkeep = { technology, factor, parts, electronics };
+  if (known) known.upkeep = upkeep;
+  return upkeep;
 }
 
 function outputOf(context: ColonyContext, kind: IndustryKind, perDay: number): number {

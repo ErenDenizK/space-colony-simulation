@@ -2,6 +2,7 @@
 
 import {
   currentHome,
+  eventsOf,
   living,
   luck,
   record,
@@ -134,11 +135,8 @@ export function updateShortage(context: ColonyContext, report: ShortageReport): 
     if (!active) return;
     const causes = report.causes();
     // Trouble that comes and goes is news only the first time.
-    const again = state.log.some(
-      (event) =>
-        event.kind === 'shortage-ended' &&
-        event.text === report.ends &&
-        state.clock.day - event.day < 700,
+    const again = eventsOf(state, 'shortage-ended').some(
+      (event) => event.text === report.ends && state.clock.day - event.day < 700,
     );
     const event = record(state, {
       kind: 'shortage',

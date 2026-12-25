@@ -2,13 +2,13 @@
 
 import { clamp, smoothstep } from '../../math.ts';
 import type { PlanetFacts } from '../../planet/physics.ts';
-import { chanceWithin } from '../../random.ts';
+import { happensWithin } from '../../random.ts';
 import {
   ageYears,
   currentHome,
   fate,
   living,
-  luck,
+  luckOfEach,
   recentEvents,
   record,
   standing,
@@ -92,25 +92,30 @@ export function scarcestTrade(context: ColonyContext): Occupation {
   return scarcest;
 }
 
+/** Marks a structure that nobody can live in now. */
+const NO_HOUSE = -1_000_000;
+
 export function assignHomes(context: ColonyContext): void {
   const { state } = context;
   const people = living(state);
   const houses = structuresOf(state, 'house');
-  const load = new Map<number, number>(houses.map((house) => [house.id, 0]));
+  // People in each working house, by its number. A list is much faster to read than a map.
+  const load = new Int32Array(state.structures.length).fill(NO_HOUSE);
+  for (const house of houses) load[house.id] = 0;
   const homeless: Person[] = [];
   for (const person of people) {
     const home = currentHome(person);
-    if (home !== null && load.has(home)) load.set(home, (load.get(home) ?? 0) + 1);
+    if (home !== null && load[home] !== NO_HOUSE) load[home]! += 1;
     else homeless.push(person);
   }
   const settle = (person: Person, house: number | null): void => {
     if (currentHome(person) === house && person.homes.length > 0) return;
     person.homes.push({ day: state.clock.day, house });
-    if (house !== null) load.set(house, (load.get(house) ?? 0) + 1);
+    if (house !== null) load[house]! += 1;
   };
   const roomiest = (limit: number): number | null => {
     // Fill houses in order, so that a small colony lives close together.
-    for (const house of houses) if ((load.get(house.id) ?? 0) < limit) return house.id;
+    for (const house of houses) if (load[house.id]! < limit) return house.id;
     return null;
   };
   for (const person of homeless) {
@@ -120,7 +125,10 @@ export function assignHomes(context: ColonyContext): void {
     const family = [partner, age < 20 ? parent : null]
       .filter((relative) => relative && relative.end === null)
       .map((relative) => (relative ? currentHome(relative) : null))
-      .find((house) => house !== null && (load.get(house) ?? 99) < HOUSE_CROWDED - 1);
+      .find((house) => {
+        if (house === null || load[house] === NO_HOUSE) return false;
+        return load[house]! < HOUSE_CROWDED - 1;
+      });
     settle(person, family ?? roomiest(HOUSE_CAPACITY) ?? roomiest(HOUSE_CROWDED));
   }
   if (state.clock.step % 3 === 0) moveHouseholds(context, people, houses, load);
@@ -130,6 +138,7 @@ export function assignHomes(context: ColonyContext): void {
 function householdOf(context: ColonyContext, person: Person): Person[] {
   const { state } = context;
   const partner = person.partner === null ? undefined : state.people[person.partner];
+  if ((!partner || partner.end !== null) && person.children.length === 0) return [person];
   const adults = partner && partner.end === null ? [person, partner] : [person];
   const children = new Set(adults.flatMap((adult) => adult.children));
   const young = [...children]
@@ -150,29 +159,31 @@ function moveHouseholds(
   context: ColonyContext,
   people: readonly Person[],
   houses: readonly Structure[],
-  load: Map<number, number>,
+  load: Int32Array,
 ): void {
   const { state } = context;
-  const seen = new Set<number>();
-  const households: Person[][] = [];
+  const seen = new Uint8Array(state.people.length);
+  const alone: Person[][] = [];
+  const families: Person[][] = [];
   for (const person of people) {
-    if (seen.has(person.id) || ageYears(state, person) < GROWN_UP) continue;
-    const household = householdOf(context, person).filter((member) => !seen.has(member.id));
-    for (const member of household) seen.add(member.id);
-    households.push(household);
+    if (seen[person.id] || ageYears(state, person) < GROWN_UP) continue;
+    const household = householdOf(context, person).filter((member) => !seen[member.id]);
+    for (const member of household) seen[member.id] = 1;
+    (household.length === 1 ? alone : families).push(household);
   }
-  const alone = households.filter((household) => household.length === 1).reverse();
-  const families = households.filter((household) => household.length > 1);
+  alone.reverse();
   for (const household of [...alone, ...families]) {
     const homes = household.map(currentHome);
     const here = (house: number): number => homes.filter((home) => home === house).length;
     const together = homes.every((home) => home !== null && home === homes[0]);
-    const crowded = homes.some((home) => home !== null && (load.get(home) ?? 0) > HOUSE_CAPACITY);
+    const crowded = homes.some((home) => home !== null && load[home]! > HOUSE_CAPACITY);
     if (together && !crowded) continue;
-    const others = (house: number): number => (load.get(house) ?? 0) - here(house);
+    const others = (house: number): number => load[house]! - here(house);
     const fits = (house: number, limit: number): boolean =>
       others(house) + household.length <= limit || others(house) === 0;
-    const own = [...new Set(homes)].filter((home) => home !== null && load.has(home)) as number[];
+    const own = [...new Set(homes)].filter(
+      (home) => home !== null && load[home] !== NO_HOUSE,
+    ) as number[];
     // Two people who found each other squeeze in for a while. A crowded house gets no fuller.
     const next =
       own.find((house) => fits(house, HOUSE_CAPACITY)) ??
@@ -182,8 +193,8 @@ function moveHouseholds(
     for (const [index, person] of household.entries()) {
       const home = homes[index];
       if (home === next) continue;
-      if (typeof home === 'number') load.set(home, (load.get(home) ?? 1) - 1);
-      load.set(next, (load.get(next) ?? 0) + 1);
+      if (typeof home === 'number') load[home]! -= 1;
+      load[next]! += 1;
       person.homes.push({ day: state.clock.day, house: next });
     }
   }
@@ -202,9 +213,10 @@ function matchCouples(context: ColonyContext, people: readonly Person[]): void {
     const age = ageYears(state, person);
     return person.partner === null && age >= 19 && age < 60;
   });
+  const chances = luckOfEach(context, 'courtship');
   for (const person of singles) {
     if (person.partner !== null) continue;
-    const random = luck(context, 'courtship', person.id);
+    const random = chances(person.id);
     if (!random.chance(0.02)) continue;
     const sameSex = random.chance(0.05);
     const matches = singles.filter(
@@ -273,6 +285,7 @@ function runBirths(context: ColonyContext, people: readonly Person[]): void {
   const hunger = state.society.rationing > 0 || state.shortages.food ? 0.35 : 1;
   const trouble = state.shortages.oxygen || state.shortages.warmth ? 0.4 : 1;
   const burden = pregnancyShare(facts);
+  const chances = luckOfEach(context, 'birth');
   for (const mother of people) {
     if (!mother.female || mother.partner === null || mother.health < 0.5) continue;
     const age = ageYears(state, mother);
@@ -288,7 +301,7 @@ function runBirths(context: ColonyContext, people: readonly Person[]): void {
       (0.12 + 0.26 * ambition) * (1.25 - 0.18 * mother.children.length) * (0.4 + mother.morale);
     const fertile = age < 34 ? 1 : 1 - (age - 34) / 12;
     const rate = Math.max(0, wish) * fertile * room * hunger * trouble * burden;
-    if (!luck(context, 'birth', mother.id).chance(chanceWithin(rate, STEP_DAYS))) continue;
+    if (!happensWithin(chances(mother.id).uniform(), rate, STEP_DAYS)) continue;
     const child = addPerson(context, {
       ageYears: 0,
       bornHere: true,

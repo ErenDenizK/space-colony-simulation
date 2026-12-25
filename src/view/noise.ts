@@ -44,6 +44,65 @@ export class Noise {
     for (let i = 0; i < 512; i += 1) this.table[i] = order[i & 255]!;
   }
 
+  /** The same number as `sample`, without the slope, for about half the work. */
+  value(x: number, y: number, z: number, period = 256): number {
+    const t = this.table;
+    const g = GRADIENTS;
+    const fx = Math.floor(x);
+    const fy = Math.floor(y);
+    const fz = Math.floor(z);
+    const rx = x - fx;
+    const ry = y - fy;
+    const rz = z - fz;
+    const wrap = (value: number): number => (((value % period) + period) % period) & 255;
+    const x0 = period === 256 ? fx & 255 : wrap(fx);
+    const y0 = period === 256 ? fy & 255 : wrap(fy);
+    const z0 = period === 256 ? fz & 255 : wrap(fz);
+    const x1 = period === 256 ? (x0 + 1) & 255 : wrap(fx + 1);
+    const y1 = period === 256 ? (y0 + 1) & 255 : wrap(fy + 1);
+    const z1 = period === 256 ? (z0 + 1) & 255 : wrap(fz + 1);
+
+    const a = t[x0]!;
+    const b = t[x1]!;
+    const aa = t[a + y0]!;
+    const ab = t[a + y1]!;
+    const ba = t[b + y0]!;
+    const bb = t[b + y1]!;
+    const g000 = (t[aa + z0]! & 15) * 3;
+    const g100 = (t[ba + z0]! & 15) * 3;
+    const g010 = (t[ab + z0]! & 15) * 3;
+    const g110 = (t[bb + z0]! & 15) * 3;
+    const g001 = (t[aa + z1]! & 15) * 3;
+    const g101 = (t[ba + z1]! & 15) * 3;
+    const g011 = (t[ab + z1]! & 15) * 3;
+    const g111 = (t[bb + z1]! & 15) * 3;
+
+    const sx = rx - 1;
+    const sy = ry - 1;
+    const sz = rz - 1;
+    const v000 = g[g000]! * rx + g[g000 + 1]! * ry + g[g000 + 2]! * rz;
+    const v100 = g[g100]! * sx + g[g100 + 1]! * ry + g[g100 + 2]! * rz;
+    const v010 = g[g010]! * rx + g[g010 + 1]! * sy + g[g010 + 2]! * rz;
+    const v110 = g[g110]! * sx + g[g110 + 1]! * sy + g[g110 + 2]! * rz;
+    const v001 = g[g001]! * rx + g[g001 + 1]! * ry + g[g001 + 2]! * sz;
+    const v101 = g[g101]! * sx + g[g101 + 1]! * ry + g[g101 + 2]! * sz;
+    const v011 = g[g011]! * rx + g[g011 + 1]! * sy + g[g011 + 2]! * sz;
+    const v111 = g[g111]! * sx + g[g111 + 1]! * sy + g[g111 + 2]! * sz;
+
+    const u = rx * rx * rx * (rx * (rx * 6 - 15) + 10);
+    const v = ry * ry * ry * (ry * (ry * 6 - 15) + 10);
+    const w = rz * rz * rz * (rz * (rz * 6 - 15) + 10);
+
+    const k1 = v100 - v000;
+    const k2 = v010 - v000;
+    const k3 = v001 - v000;
+    const k4 = v000 - v100 - v010 + v110;
+    const k5 = v000 - v010 - v001 + v011;
+    const k6 = v000 - v100 - v001 + v101;
+    const k7 = -v000 + v100 + v010 - v110 + v001 - v101 - v011 + v111;
+    return v000 + u * k1 + v * k2 + w * k3 + u * v * k4 + v * w * k5 + u * w * k6 + u * v * w * k7;
+  }
+
   /** Returns the noise at a point. With a `period`, the pattern repeats after that many cells. */
   sample(x: number, y: number, z: number, period = 256): number {
     const t = this.table;

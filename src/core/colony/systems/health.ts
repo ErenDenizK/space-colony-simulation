@@ -1,11 +1,13 @@
 /** Aging, illness, accidents, and radiation, for every person separately. */
 
 import { clamp, exp, smoothstep } from '../../math.ts';
-import { chanceWithin } from '../../random.ts';
+import { chanceWithin, happensWithin } from '../../random.ts';
 import {
   ageYears,
+  eventsOf,
   living,
   luck,
+  luckOfEach,
   record,
   recordDeaths,
   shortageCause,
@@ -77,11 +79,12 @@ export const healthSystem: ColonySystem = {
     const fed = 1 - (state.shortages.food?.depth ?? 0);
     const outbreak = runOutbreak(context, people, care);
 
+    const chances = luckOfEach(context, 'life');
     const accidents: Person[] = [];
     const taken: Person[] = [];
     for (const person of people) {
       const age = ageYears(state, person);
-      const random = luck(context, 'life', person.id);
+      const random = chances(person.id);
       const fate = random.uniform();
       const mishap = random.uniform();
       const infection = random.uniform();
@@ -115,7 +118,7 @@ export const healthSystem: ColonySystem = {
       // Five percent for each sievert, spread over the fifty years after the age of 28.
       const cancer = age > 28 ? ((person.doseMilliSievert / 1000) * 0.05) / 50 : 0;
       const yearly = natural + infant + weakness + cancer;
-      if (fate < chanceWithin(yearly, STEP_DAYS)) {
+      if (happensWithin(fate, yearly, STEP_DAYS)) {
         const cause = cancer > natural + weakness ? 'cancer' : age > 66 ? 'old age' : 'illness';
         const why = explainDeath(context, person, cause, care, weakness);
         const detail =
@@ -137,7 +140,7 @@ export const healthSystem: ColonySystem = {
           (1.5 - 0.5 * person.skill) *
           learned *
           (1 + 3 * force);
-        if (mishap < chanceWithin(rate, STEP_DAYS)) accidents.push(person);
+        if (happensWithin(mishap, rate, STEP_DAYS)) accidents.push(person);
       }
     }
     if (outbreak && taken.length > 0) {
@@ -183,7 +186,7 @@ function explainDeath(
   if (care < 0.5) causes.push({ fact: 'Too few medics and clinics are left for the sick.' });
   if (cause === 'old age') {
     // Where no children came, every old death brings the end closer.
-    const silence = state.log.find((event) => event.text === NO_CHILDREN);
+    const silence = eventsOf(state, 'milestone').find((event) => event.text === NO_CHILDREN);
     if (silence) causes.unshift({ event: silence.id });
   }
   causes.push({
@@ -208,7 +211,7 @@ function runOutbreak(context: ColonyContext, people: readonly Person[], care: nu
 
   const beds = standing(state, 'house').length * HOUSE_CAPACITY;
   const crowding = clamp(people.length / Math.max(1, beds), 0.5, 2);
-  const lastShip = state.log.findLast((event) => event.kind === 'ship-arrived');
+  const lastShip = eventsOf(state, 'ship-arrived').at(-1);
   const fresh = lastShip && state.clock.day - lastShip.day < 60 ? 3 : 1;
   const rate = 0.045 * Math.sqrt(people.length / 30) * crowding * crowding * fresh;
   const random = luck(context, 'outbreak');
@@ -216,7 +219,7 @@ function runOutbreak(context: ColonyContext, people: readonly Person[], care: nu
 
   let name = random.pick(ILLNESSES);
   const severity = random.uniform();
-  const lastPlague = state.log.findLast((event) => event.kind === 'outbreak' && event.weight === 3);
+  const lastPlague = eventsOf(state, 'outbreak').findLast((event) => event.weight === 3);
   const plague =
     random.chance(PLAGUE_CHANCE * smoothstep(150, 1200, people.length)) &&
     (!lastPlague || state.clock.day - lastPlague.day > PLAGUE_MEMORY_YEARS * DAYS_PER_YEAR);

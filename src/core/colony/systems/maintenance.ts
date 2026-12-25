@@ -1,16 +1,20 @@
 /** Wear, breakdowns, repairs, and overhauls. */
 
 import { clamp } from '../../math.ts';
-import { chanceWithin } from '../../random.ts';
+import { happensWithin } from '../../random.ts';
 import {
   currentHome,
   electronicsFor,
+  emptyStocks,
+  eventsOf,
   living,
   luck,
+  luckOfEach,
   move,
   record,
   setStatus,
   shortageCause,
+  standing,
   structureName,
   structuresOf,
   typeOf,
@@ -74,9 +78,7 @@ export function wearFactor(context: ColonyContext): { factor: number; reason: st
 function isNeeded(context: ColonyContext, structure: Structure, occupied: Set<number>): boolean {
   if (structure.kind !== 'house') return true;
   if (occupied.has(structure.id)) return true;
-  const houses = context.state.structures.filter(
-    (other) => other.kind === 'house' && other.status !== 'ruined',
-  ).length;
+  const houses = standing(context.state, 'house').length;
   return houses * HOUSE_CAPACITY < living(context.state).length * 1.5 + 10;
 }
 
@@ -97,16 +99,19 @@ export const maintenanceSystem: ColonySystem = {
     const hands = state.labor.coverage.engineer;
     // When parts run out, what keeps people alive gets them first.
     const scarce = state.shortages.parts !== undefined;
-    const order = [...state.structures]
+    const chance = luckOfEach(context, 'failure');
+    const order = state.structures
       .filter((structure) => structure.status !== 'ruined')
       .sort((a, b) => typeOf(a).priority - typeOf(b).priority || a.id - b.id);
 
+    const flow = (state.flows.upkeep ??= emptyStocks());
+    const { stocks } = state;
+    const share = STEP_DAYS / DAYS_PER_YEAR;
     for (const structure of order) {
       // Something earlier in the list may have needed its machines.
       if (isGone(structure)) continue;
       const type = typeOf(structure);
       const needed = isNeeded(context, structure, occupied);
-      const share = STEP_DAYS / DAYS_PER_YEAR;
       let care = 0;
       if (needed) {
         const parts = type.parts * 0.022 * share;
@@ -117,10 +122,13 @@ export const maintenanceSystem: ColonySystem = {
           0.4 + 0.6 * Math.min(1, state.stocks.electronics / Math.max(electronics, 1e-9)),
           scarce && type.priority > 3 ? 0.3 : 1,
         );
-        move(state, 'upkeep', {
-          parts: -Math.min(state.stocks.parts, parts * supplied),
-          electronics: -Math.min(state.stocks.electronics, electronics * supplied),
-        });
+        // The same as `move`, written out because it happens for every machine in every step.
+        const usedParts = Math.min(stocks.parts, parts * supplied);
+        const usedElectronics = Math.min(stocks.electronics, electronics * supplied);
+        stocks.parts = Math.max(0, stocks.parts - usedParts);
+        stocks.electronics = Math.max(0, stocks.electronics - usedElectronics);
+        flow.parts -= usedParts;
+        flow.electronics -= usedElectronics;
         care = supplied * hands;
       }
       // Fuel burns at its own pace, whatever the weather does.
@@ -150,7 +158,7 @@ export const maintenanceSystem: ColonySystem = {
         (0.5 + 4.5 * worn * worn) *
         (1.8 - 0.8 * care) *
         (1 + STORM_ON_TURBINES * gusts);
-      if (luck(context, 'failure', structure.id).chance(chanceWithin(rate, STEP_DAYS))) {
+      if (happensWithin(chance(structure.id).uniform(), rate, STEP_DAYS)) {
         const causes: EventCause[] = [];
         if (storm && gusts > 0.2) causes.push({ event: storm.event });
         if (care < 0.6) {
@@ -191,9 +199,7 @@ export const maintenanceSystem: ColonySystem = {
 
 /** The last time that parts ran out. A machine that is worn now was not rebuilt then. */
 function scarceYears(state: ColonyState): EventCause[] {
-  const event = state.log.findLast(
-    (entry) => entry.kind === 'shortage' && entry.text === PARTS_RUN_OUT,
-  );
+  const event = eventsOf(state, 'shortage').findLast((entry) => entry.text === PARTS_RUN_OUT);
   return event && state.clock.day - event.day < 9 * DAYS_PER_YEAR ? [{ event: event.id }] : [];
 }
 

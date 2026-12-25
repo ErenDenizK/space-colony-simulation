@@ -21,11 +21,14 @@ const HALF_PI_LOW = 6.077100506506192e-11;
 
 const scratch = new DataView(new ArrayBuffer(8));
 
+/** Every power of two in the range of normal numbers. Doubling is exact, so this holds no error. */
+const POWERS_OF_TWO = new Float64Array(2046);
+POWERS_OF_TWO[0] = 2.2250738585072014e-308;
+for (let i = 1; i < POWERS_OF_TWO.length; i += 1) POWERS_OF_TWO[i] = POWERS_OF_TWO[i - 1]! * 2;
+
 /** Returns 2 to the power of an integer in the range of normal numbers. */
 function powerOfTwo(exponent: number): number {
-  scratch.setUint32(0, (exponent + 1023) << 20);
-  scratch.setUint32(4, 0);
-  return scratch.getFloat64(0);
+  return POWERS_OF_TWO[exponent + 1022]!;
 }
 
 /** Returns e to the power of `x`. */

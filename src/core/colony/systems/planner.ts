@@ -11,6 +11,7 @@ import { mainLoss } from '../burden.ts';
 import {
   ageYears,
   electronicsFor,
+  eventsOf,
   living,
   materialFor,
   move,
@@ -342,7 +343,7 @@ export function missingBackup(context: ColonyContext): number {
     else steady += output;
   }
   if (solar < steady) return 0;
-  const seen = state.log.some((event) => event.kind === 'storm' && event.weight >= 2);
+  const seen = eventsOf(state, 'storm').some((event) => event.weight >= 2);
   const share = clamp(0.75 * state.society.caution + (seen ? 0.2 : -0.1), 0, 0.8);
   return Math.max(0, measurePowerDemand(context).lifeSupport * share - steady);
 }
@@ -421,7 +422,7 @@ const LEAST_HELD = 0.2;
  */
 function heldBack(state: ColonyState): number {
   if (state.projects.length > 0) return 1;
-  const last = state.log.findLast((event) => event.kind === 'decision')?.day ?? 0;
+  const last = eventsOf(state, 'decision').at(-1)?.day ?? 0;
   const years = (state.clock.day - last) / DAYS_PER_YEAR;
   const wait = 0.5 + 2 * state.society.caution;
   return clamp(1 - (years - wait) / 1.5, LEAST_HELD, 1);
