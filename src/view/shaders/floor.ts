@@ -184,16 +184,16 @@ void main() {
   float tail = moved + 0.8 * crusted * snow + 0.35 * powder;
   float many = mix(0.35, 0.62, max(wet, frozen)) * mix(1.0, 0.55, still) * mix(1.0, 0.4, moved);
   many = mix(many, 0.9, 0.8 * shape.coarse);
-  vec2 rock = stones(vAt, 0.27, many * 0.8 * show, round_, tail);
-  vec2 more = stones(vAt + 7.3, 0.9, many * show, round_, tail);
-  // Rivers grind stones small. Large round ones would all look alike, so only broken rock is large.
-  vec2 most = stones(vAt + 21.1, 3.4, many * 0.62 * show * (1.0 - round_), round_, tail);
+  // Only what is no wider than a hand. A larger stone would look like a lid here, because this map
+  // only bends the light. Such stones are bodies, see near-stones.ts.
+  vec2 rock = stones(vAt, 0.24, many * 0.8 * show, round_, tail);
+  vec2 more = stones(vAt + 7.3, 0.37, many * 0.4 * show, round_, tail);
   // Stones lie in fields, with open ground between.
   float field = smoothstep(0.3, 0.75, wide.g);
   field = max(field, shape.coarse);
   float clear = (1.0 - worn) * (1.0 - laid);
-  height += (rock.x * field + more.x * mix(0.3, 1.0, field) + most.x) * clear;
-  float stone = clamp(rock.y * field + more.y * mix(0.3, 1.0, field) + most.y, 0.0, 1.0) * clear;
+  height += (rock.x * field + more.x * mix(0.3, 1.0, field)) * clear;
+  float stone = clamp(rock.y * field + more.y * mix(0.3, 1.0, field), 0.0, 1.0) * clear;
   stone *= smoothstep(-0.01, 0.012, height);
 
   // Many feet press the ground flat. The lane that they dig belongs to its shape.

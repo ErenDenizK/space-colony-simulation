@@ -726,7 +726,7 @@ vec4 cobble(vec2 at, float cell, float share, float foot) {
   float soft = foot / (cell * radius);
   float inside = smoothstep(1.0 + soft, 1.0 - soft, d);
   vec2 slope = -1.3 * (turn * lies.x + vec2(-turn.y, turn.x) * lies.y) * min(d, 1.0) * inside;
-  return vec4(slope, inside - 0.6 * (1.0 - inside) * smoothstep(1.7, 1.0, d), fract(lot.x * 13.7)) * vec4(keep, keep, keep, 1.0);
+  return vec4(slope, inside - 0.4 * (1.0 - inside) * smoothstep(1.5, 1.0, d), fract(lot.x * 13.7)) * vec4(keep, keep, keep, 1.0);
 }
 
 /** Turns a normal by the slope of a relief that is too fine for any map, taken from the next pixels. */
@@ -778,13 +778,13 @@ void wash(vec3 p, vec4 coast, vec2 fall, float foot, float away, inout Shore sho
   line *= 0.3 + 0.7 * smoothstep(0.3, 0.7, ragged);
   float share = clamp(max(line, bar) + 0.05 * step(sea, highest), 0.0, 1.0);
   if (share > 0.02) {
-    vec4 one = cobble(p.xz + 1.7, 0.42, share * 0.75, foot);
-    vec4 two = cobble(p.xz + 7.7, 0.19, share, foot);
+    vec4 one = cobble(p.xz + 1.7, 0.25, share * 0.75, foot);
+    vec4 two = cobble(p.xz + 7.7, 0.14, share, foot);
     if (abs(two.z) > abs(one.z) && one.z < 0.5) one = two;
     n = normalize(n - vec3(one.x, 0.0, one.y));
     open *= 1.0 + min(one.z, 0.0);
     // They lie one by one. From afar, only the share that they cover is left.
-    float covers = max(one.z, 0.55 * share * (1.0 - seen(0.17, foot)));
+    float covers = max(one.z, 0.55 * share * (1.0 - seen(0.11, foot)));
     if (covers > land.stone) {
       land.stone = covers;
       land.shade = mix(0.35, one.w, max(one.z, 0.0));
