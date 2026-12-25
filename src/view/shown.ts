@@ -129,7 +129,7 @@ export class ShownColony {
         const { wet, aboveSea } = shoreAt(world, terrain, x, z);
         return {
           y,
-          steep: lean > 5 || aboveSea < 1.2,
+          steep: lean > 5 || aboveSea < 0.75,
           wet,
           aboveSea,
           blocks: () => terrain.blocksAt(directionFromSite(world.frame, x, 0, z)),

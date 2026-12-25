@@ -130,34 +130,11 @@ vec2 cloudField(vec3 onSphere) {
 
 /** The lay of the land around the settlement, for things that have to follow it. */
 export const LAY = /* glsl */ `
-uniform sampler2D uLay; // height of the ground, and height above the sea
+uniform highp sampler2D uLay; // height of the ground; for coastAt: height above the sea, when waves arrive, how much of them
 uniform float uLayHalf; // half the width that it covers, or 0
 float layAt(vec2 at, float otherwise) {
   if (uLayHalf <= 0.0 || max(abs(at.x), abs(at.y)) >= uLayHalf) return otherwise;
   return texture(uLay, at / uLayHalf * 0.5 + 0.5).r;
-}
-/** Height above the sea, smooth enough that the water's edge is one even line. */
-float seaAt(vec2 at, float otherwise) {
-  float rim = max(abs(at.x), abs(at.y)) / max(uLayHalf, 1.0);
-  if (uLayHalf <= 0.0 || rim >= 0.97) return otherwise;
-  // A cubic B-spline, read as four taps between texels.
-  vec2 size = vec2(textureSize(uLay, 0));
-  vec2 q = (at / uLayHalf * 0.5 + 0.5) * size - 0.5;
-  vec2 f = fract(q);
-  q -= f;
-  vec2 f2 = f * f;
-  vec2 f3 = f2 * f;
-  vec2 w0 = (1.0 - f) * (1.0 - f) * (1.0 - f) / 6.0;
-  vec2 w1 = (4.0 - 6.0 * f2 + 3.0 * f3) / 6.0;
-  vec2 w3 = f3 / 6.0;
-  vec2 low = w0 + w1;
-  vec2 a = (q - 0.5 + w1 / low) / size;
-  vec2 b = (q + 1.5 + w3 / (1.0 - low)) / size;
-  float smoothed = mix(
-    mix(texture(uLay, b).g, texture(uLay, vec2(a.x, b.y)).g, low.x),
-    mix(texture(uLay, vec2(b.x, a.y)).g, texture(uLay, a).g, low.x), low.y);
-  smoothed = clamp(smoothed, -2.92, 2.92);
-  return mix(smoothed / (1.0 - abs(smoothed) / 3.0), otherwise, smoothstep(0.8, 0.97, rim));
 }
 `;
 
@@ -201,6 +178,9 @@ float lampTap(float side, vec2 at, float depth) {
   return texture(uLampShadow, vec3((clamp(at.x, 0.001, 0.999) + side) * 0.5, at.y, depth));
 }
 
+/** From a place in a crater up to where the ground was before. The widest map knows no craters. */
+vec3 filled = vec3(0.0);
+
 /** Share of direct starlight at a point. Maps are fixed to the settlement, never to the camera. */
 float starShadow(vec3 p, vec3 n) {
   if (uShadowOn < 0.5) return 1.0;
@@ -212,6 +192,7 @@ float starShadow(vec3 p, vec3 n) {
     float size = uShadowTexel[i];
     // Lifted so far that no tap of the filter can reach the ground's own depth.
     vec3 q = p + n * size * (0.6 + (i == 0 ? 3.1 : 1.9) * slant);
+    if (i == 3) q += filled;
     vec3 at = (uShadowMatrix[i] * vec4(q, 1.0)).xyz;
     vec2 border = abs(at.xy - 0.5) * 2.0;
     float inside = 1.0 - smoothstep(0.82, 0.97, max(border.x, border.y));

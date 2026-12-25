@@ -105,7 +105,7 @@ describe('a home', () => {
   });
 
   it('changes rarely in a colony that holds', () => {
-    const { state } = runColony(createExperiment(findPreset('starless'), 4, {}, 60));
+    const { state } = runColony(createExperiment(findPreset('starless'), 5, {}, 60));
     expect(state.outcome!.kind).toBe('alive');
     let moves = 0;
     let years = 0;

@@ -8,6 +8,7 @@
 
 import { RandomStream } from '../core/random.ts';
 import { clamp, lerp, smoothstep } from '../core/math.ts';
+import { Craters } from './craters.ts';
 import { climateAt, type Look } from './look.ts';
 import { Noise } from './noise.ts';
 
@@ -16,6 +17,8 @@ export type Vector = readonly [number, number, number];
 /** What the ground is like at one point, next to its height. */
 export interface GroundSample {
   height: number;
+  /** The part of the height that craters add. Light on them is worked out by itself. */
+  crater: number;
   /** 0 is open ground, 1 is bare rock wall. */
   rock: number;
   /** 0 to 1, how much of a dune crest this is, or of a seam in the ice. */
@@ -42,12 +45,6 @@ export interface Blocks {
   from: 'wall' | 'rock';
 }
 
-interface Crater {
-  direction: Vector;
-  radius: number;
-  depth: number;
-}
-
 interface Seam {
   /** The seam follows the circle where a plane with this normal cuts the planet. */
   axis: Vector;
@@ -59,7 +56,7 @@ interface Seam {
   reach: number;
 }
 
-interface Volcano {
+export interface Volcano {
   direction: Vector;
   radius: number;
   rise: number;
@@ -95,6 +92,12 @@ function visible(wavelength: number, spacing: number): number {
   return smoothstep(2.2, 5, wavelength / Math.max(spacing, 0.01));
 }
 
+/** As many as `uVent` in the shader of the ground holds. */
+const MOST_VOLCANOES = 14;
+/** Radius of the lava lake in the top of a volcano, as a share of its foot. The shader agrees. */
+export const LAVA_LAKE = 0.1;
+/** Height of a volcano with its top fallen in, as a share of the cone that it would be. */
+const VOLCANO_TOP = Math.pow(1 - 0.15, 1.7);
 /** How far a wall spreads what it sheds over the plain, in meters, where walls are of usual width. */
 const APRON_REACH = 1500;
 /** Height of that apron at the foot of the wall, as a share of all that the wall rises. */
@@ -108,11 +111,27 @@ const TALUS_SLOPE = 0.6;
 /** Height of the ground below a town that stands by the water, in meters. */
 const PLAIN_ABOVE_SEA = 7;
 /** How much lower the ground beside the water lies where the waves have leveled it, in meters. */
-const BEACH_DROP = 2;
+const BEACH_DROP = 1.2;
+/** Height at which half of that is reached, in meters. */
+const BEACH_BEND = 2;
+/** Share of its depth that shallow water has over the shelf that the waves have built (invented). */
+const SHELF_SHARE = 0.42;
+/** Depth below which waves no longer move the bed, in meters (invented). */
+const SHELF_DEPTH = 30;
 /** How fast the beach of a town rises, in meters per meter. */
 const BEACH_SLOPE = 0.17;
 /** Height of the cliffs beside a town that people can still dig away, in meters. */
 const CLIFF_LIMIT = 150;
+
+/**
+ * Waves wear the land down and lay it out again as a shelf that sinks slowly, so they arrive over
+ * shallow water. Without it, they would stand right in front of the beach.
+ */
+function shelved(aboveSea: number): number {
+  return aboveSea >= 0
+    ? aboveSea
+    : aboveSea * lerp(SHELF_SHARE, 1, smoothstep(0, -SHELF_DEPTH, aboveSea));
+}
 
 export class Terrain {
   readonly look: Look;
@@ -120,9 +139,7 @@ export class Terrain {
   private readonly broad: Noise;
   private readonly fine: Noise;
   private readonly steps: Step[];
-  private readonly craters: Crater[];
-  private readonly craterCells = new Map<number, number[]>();
-  private readonly craterCell: number;
+  readonly craters: Craters;
   private readonly volcanoes: Volcano[];
   private readonly seams: Seam[];
   /** Flat ground prepared for the settlement. */
@@ -152,9 +169,7 @@ export class Terrain {
     ];
     this.volcanoes = this.scatterVolcanoes();
     this.seams = this.look.landforms.plates > 0.01 ? this.layOutSeams() : [];
-    this.craters = this.scatterCraters();
-    this.craterCell = Math.max(1, ...this.craters.map((crater) => crater.radius * 2.6));
-    this.indexCraters();
+    this.craters = new Craters(look);
     this.seaLevel = this.findSeaLevel();
   }
 
@@ -182,7 +197,7 @@ export class Terrain {
   private scatterVolcanoes(): Volcano[] {
     const random = new RandomStream(this.look.key, 'volcanoes');
     const { volcanoes, span } = this.look.landforms;
-    const most = 14;
+    const most = MOST_VOLCANOES;
     return Array.from({ length: most }, (_, i) => {
       const z = random.between(-1, 1);
       const angle = random.between(0, Math.PI * 2);
@@ -196,50 +211,6 @@ export class Terrain {
           this.look.relief * lerp(0.7, 1.7, size) * smoothstep(i / most, (i + 2) / most, volcanoes),
       };
     }).filter((volcano) => volcano.rise > 1);
-  }
-
-  private scatterCraters(): Crater[] {
-    const random = new RandomStream(this.look.key, 'craters');
-    const { pits } = this.look.grain;
-    const count = Math.round(this.look.craters * lerp(420, 950, pits));
-    const craters: Crater[] = [];
-    for (let i = 0; i < count; i += 1) {
-      const z = random.between(-1, 1);
-      const angle = random.between(0, Math.PI * 2);
-      const flat = Math.sqrt(1 - z * z);
-      // Small craters are far more common than large ones.
-      const radius = Math.min(this.look.radius * 0.13, 170 * Math.pow(1 - random.uniform(), -0.62));
-      craters.push({
-        direction: [Math.cos(angle) * flat, Math.sin(angle) * flat, z],
-        radius,
-        // Where wind and water never filled them, they are deep.
-        depth:
-          Math.min(radius * 0.2, lerp(90, 150, pits) + radius * lerp(0.05, 0.09, pits)) *
-          random.between(0.45, 1),
-      });
-    }
-    return craters;
-  }
-
-  private cellKey(x: number, y: number, z: number): number {
-    return (x + 512) * 1048576 + (y + 512) * 1024 + (z + 512);
-  }
-
-  private indexCraters(): void {
-    this.craters.forEach((crater, index) => {
-      const reach = crater.radius * 1.9;
-      const center = crater.direction.map((c) => c * this.look.radius) as [number, number, number];
-      const low = center.map((c) => Math.floor((c - reach) / this.craterCell));
-      const high = center.map((c) => Math.floor((c + reach) / this.craterCell));
-      for (let x = low[0]!; x <= high[0]!; x += 1)
-        for (let y = low[1]!; y <= high[1]!; y += 1)
-          for (let z = low[2]!; z <= high[2]!; z += 1) {
-            const key = this.cellKey(x, y, z);
-            const list = this.craterCells.get(key);
-            if (list) list.push(index);
-            else this.craterCells.set(key, [index]);
-          }
-    });
   }
 
   /** The sea covers the stated share of the planet, so its level follows from the terrain. */
@@ -268,6 +239,41 @@ export class Terrain {
   private dune = 0;
   /** Dark seam between plates of ice, from 0 to 1. */
   private seam = 0;
+
+  /** Volcanoes from which lava runs today. */
+  get vents(): readonly Volcano[] {
+    const { lava } = this.look.ground;
+    return this.volcanoes.slice(0, Math.ceil(lava * MOST_VOLCANOES));
+  }
+
+  /**
+   * Moves the liveliest volcano to where the town sees it from afar. Which places a planet has is
+   * luck anyway, and whoever may choose settles where the ground gives heat, off the flows.
+   * `bearing` is an angle around y.
+   */
+  bringVolcano(frame: SiteFrame, bearing: number): void {
+    const volcano = this.vents[0];
+    if (!volcano) return;
+    const radius = Math.min(volcano.radius, 2700);
+    const away = radius * 1.32;
+    const direction = directionFromSite(
+      frame,
+      Math.sin(bearing) * away,
+      0,
+      Math.cos(bearing) * away,
+    );
+    // The planet of the picture is small, so a mountain that is far sinks behind its curve. It
+    // also may stand in the sea.
+    const sunk = (away * away) / (2 * this.look.radius);
+    const foot = this.sample(direction, 200).height - this.sample(frame.up, 200).height;
+    const rise = (sunk - foot + radius * 0.2) / VOLCANO_TOP;
+    this.moveVolcano({ direction, radius, rise: Math.max(volcano.rise, rise) });
+  }
+
+  /** Puts another volcano in the place of the first. */
+  moveVolcano(volcano: Volcano): void {
+    this.volcanoes[0] = volcano;
+  }
 
   /**
    * Height of the solid ground, before the sea fills the low parts. A `rough` shape
@@ -361,7 +367,6 @@ export class Terrain {
     const s2 = visible(75, spacing);
     if (s2 > 0) height += fine.value(x / 75, y / 75, z / 75 + 4.4) * 0.9 * s2;
 
-    height += this.craterHeight(x, y, z);
     // Waves carry off what reaches them, so an apron never moves a coast.
     if (foot > 0) foot *= smoothstep(2, 40, height - this.seaLevel);
     height += foot;
@@ -470,13 +475,16 @@ export class Terrain {
       const dy = y - direction[1] * R;
       const dz = z - direction[2] * R;
       const d2 = dx * dx + dy * dy + dz * dz;
-      if (d2 > radius * radius) continue;
-      const r = Math.sqrt(d2) / radius;
+      if (d2 > radius * radius * 1.7) continue;
+      const round = Math.sqrt(d2) / radius;
+      // No foot is a circle: old flows reach out, and bays lie between them.
+      const lobes = this.broad.value((x / radius) * 1.9, (y / radius) * 1.9, (z / radius) * 1.9);
+      const r = round * (1 + 0.42 * lobes * smoothstep(0.14, 0.7, round));
+      if (r >= 1) continue;
       const flank = Math.pow(1 - r, 1.7);
       const gullies =
         1 + 0.1 * this.fine.value(x / 900, y / 900, z / 900) * smoothstep(0.1, 0.4, r);
-      const top = Math.pow(1 - 0.15, 1.7);
-      height += rise * (Math.min(flank * gullies, top) - 0.2 * smoothstep(0.15, 0.11, r));
+      height += rise * (Math.min(flank * gullies, VOLCANO_TOP) - 0.2 * smoothstep(0.15, 0.11, r));
     }
     return height;
   }
@@ -530,33 +538,6 @@ export class Terrain {
       this.coarse = lerp(this.coarse, 0.5, rock);
     }
     return level;
-  }
-
-  private craterHeight(x: number, y: number, z: number): number {
-    if (this.craters.length === 0) return 0;
-    const cell = this.craterCell;
-    const key = this.cellKey(Math.floor(x / cell), Math.floor(y / cell), Math.floor(z / cell));
-    const list = this.craterCells.get(key);
-    if (!list) return 0;
-    const R = this.look.radius;
-    let height = 0;
-    for (const index of list) {
-      const crater = this.craters[index]!;
-      const dx = x - crater.direction[0] * R;
-      const dy = y - crater.direction[1] * R;
-      const dz = z - crater.direction[2] * R;
-      const r = Math.sqrt(dx * dx + dy * dy + dz * dz) / crater.radius;
-      if (r > 1.9) continue;
-      // A bowl with a flat floor, a raised rim, and a thin apron.
-      const bowl = -crater.depth * (1 - smoothstep(0.42, 1, r));
-      const rim = crater.depth * 0.32 * Math.exp(-((r - 1.03) * (r - 1.03)) / 0.022);
-      const apron = crater.depth * 0.1 * (1 - smoothstep(1, 1.9, r)) * smoothstep(0.9, 1.05, r);
-      height += bowl + rim + apron;
-      // The ground springs back in the middle of large impacts.
-      if (crater.radius > 1100 && r < 0.3)
-        height += crater.depth * 0.5 * (1 - smoothstep(0.03, 0.26, r));
-    }
-    return height;
   }
 
   /** Billows of a cloud deck, from slow swells down to towers. The shader adds the small ones. */
@@ -692,6 +673,7 @@ export class Terrain {
     const shore = plain < Infinity;
     this.grade = this.gradeAround(direction);
     this.pad = { direction, height: Math.min(height, plain), inner, outer, shore };
+    this.craters.settle(direction);
   }
 
   /**
@@ -779,8 +761,13 @@ export class Terrain {
         shore = 1 - keep;
       }
     }
-    const aboveSea = height - this.seaLevel;
+    // A crater is a hole in whatever ground there is, so nothing levels it.
+    // Whoever looks for a place to settle asks about craters separately, in `site.ts`.
+    let crater = pad ? this.craters.heightAt(d, spacing) : 0;
+    height += crater;
     const sea = this.look.sea.kind;
+    let aboveSea = height - this.seaLevel;
+    if (sea !== 'none') aboveSea = shelved(aboveSea);
     const patchNoise = this.broad.value(
       (d[0] * R) / 1700,
       (d[1] * R) / 1700,
@@ -793,16 +780,20 @@ export class Terrain {
       const frozen = climateAt(this.look.climate.ice, d[1]);
       if (frozen > 0) surface += this.iceRidges(d, spacing) * smoothstep(0, -25, aboveSea) * frozen;
       height = surface;
+      crater = 0;
       rock = 0;
       dune = 0;
       coarse = 0;
       deep = 9;
     } else if (sea !== 'none' && shore > 0) {
-      // A town's beach runs out level, so that coarse triangles still meet the water in one line.
-      height -= (shore * (BEACH_DROP * aboveSea)) / (aboveSea + BEACH_DROP);
+      // A town's beach gets gentler toward the water, as sand does that every wave carries up and back.
+      const drop = (shore * (BEACH_DROP * aboveSea)) / (aboveSea + BEACH_BEND);
+      height -= drop;
+      aboveSea -= drop;
     }
     return {
       height,
+      crater,
       rock,
       dune,
       aboveSea: sea === 'none' ? 1e4 : aboveSea,

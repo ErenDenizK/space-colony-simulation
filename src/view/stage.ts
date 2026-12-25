@@ -88,6 +88,7 @@ import {
   TERRAIN_VERTEX,
 } from './shaders/terrain.ts';
 import { LEAST_STEP } from './terrain-mesh.ts';
+import { Craters, RAYS } from './craters.ts';
 import { NEAR_HALF, nearMiddle } from './ground-map.ts';
 import { NearGround } from './near-ground.ts';
 import { buildChop } from './sea.ts';
@@ -207,6 +208,8 @@ const WARM: Rgb = [1, 0.62, 0.27];
 const STORM_DIMMING = 0.42;
 /** Focal length of a lens with this field of view on 35 mm film, in meters. */
 const FOCAL_LENGTH = 0.037;
+/** Steam above molten rock, lit from below. */
+const HOT_STEAM: Rgb = [1, 0.16, 0.025];
 const NIGHT_BLUE: Rgb = [0.2, 0.42, 1];
 /**
  * The picture shows the night far brighter than it is against a lamp, so that people can see
@@ -312,9 +315,9 @@ function climateTexture(climate: ClimateLook): DataTexture {
 }
 
 function layTexture(lay: WorldData['lay']): DataTexture {
-  const { values, size } = lay ?? { values: new Float32Array(2), size: 1 };
+  const { values, size } = lay ?? { values: new Float32Array(4), size: 1 };
   const half = Uint16Array.from(values, (value) => DataUtils.toHalfFloat(value));
-  const texture = new DataTexture(half, size, size, RGFormat, HalfFloatType);
+  const texture = new DataTexture(half, size, size, RGBAFormat, HalfFloatType);
   texture.minFilter = LinearFilter;
   texture.magFilter = LinearFilter;
   texture.unpackAlignment = 1;
@@ -530,7 +533,12 @@ export class Stage {
       uPlain: value(new Vector3()),
       uPatch: value(new Vector3()),
       uLava: value(0),
+      uVents: value(0),
+      uVent: value(Array.from({ length: 14 }, () => new Vector4())),
       uEmber: value(0),
+      uCrater: value(new Vector4()),
+      uCraterLean: value(new Vector3()),
+      uCraterLight: value(new Vector3()),
       uFrostColor: value(new Vector3()),
       uFrost: value(0),
       uStrata: value<Texture | null>(null),
@@ -545,7 +553,9 @@ export class Stage {
       uChopSlope: value(new Float32Array(4)),
       uRipple: value(new Float32Array(4)),
       uCaps: value(new Float32Array(4)),
-      uSurf: value(new Float32Array(4)),
+      uTrain: value(new Float32Array(4)),
+      uRun: value(new Float32Array(4)),
+      uPlane: value(new Float32Array(4)),
       uSeaWind: value(new Float32Array(2)),
       uSwallow: value(new Float32Array(3)),
       uSeaLamp: value(new Float32Array(SEA_LAMPS * 4)),
@@ -557,6 +567,10 @@ export class Stage {
       uRipples: value(0),
       uWind: value(new Vector2()),
       uGrain: value(new Vector3()),
+      uCraters: value(new Vector4()),
+      uFilled: value(0),
+      uCraterSeed: value(new Vector3()),
+      uRays: value(Array.from({ length: RAYS }, () => new Vector4())),
       uSeam: value(new Vector4()),
       uSoil: value(new Vector3()),
       uLay: value<Texture | null>(null),
@@ -812,6 +826,14 @@ export class Stage {
     set('uPlain', vector(look.ground.plain));
     set('uPatch', vector(look.ground.patch));
     set('uLava', look.ground.lava);
+    set('uVents', world.vents.length);
+    world.vents.forEach(({ direction, radius }, i) =>
+      (this.shared.uVent!.value as Vector4[])[i]!.set(...direction, radius),
+    );
+    (this.shared.uCrater!.value as Vector4).set(
+      ...(world.crater?.at ?? [0, 0, 0]),
+      world.crater?.radius ?? 0,
+    );
     set('uFrostColor', vector(look.ground.frostColor));
     set('uFrost', look.ground.frost);
     set('uStrata', strataTexture(look));
@@ -827,10 +849,24 @@ export class Stage {
         : smoothstep(0.0005, 0.02, look.dunes + look.ground.frost * 0.3) *
             smoothstep(0.0005, 0.003, look.surfaceBar),
     );
-    const { wind } = world.surface;
+    const { wind, windMetersPerSecond } = world.surface;
     set('uWind', new Vector2(Math.sin(wind), Math.cos(wind)));
+    // Steam rises at about 6 m/s, and the wind carries it along (the speed is invented).
+    const lean = Math.min(1.2, windMetersPerSecond / 6);
+    set('uCraterLean', new Vector3(Math.sin(wind), 0, Math.cos(wind)).multiplyScalar(lean));
     set('uBelts', new Vector2(look.belts.count, look.belts.contrast));
     set('uGrain', new Vector3(look.grain.streaks, look.grain.pits, look.grain.nets));
+    const craters = new Craters(look);
+    const { shares, filled, seed, flatter } = craters.numbers;
+    set('uCraters', new Vector4(...shares, filled));
+    set('uCraterSeed', new Vector3(...seed, flatter));
+    const young = craters.withRays();
+    set(
+      'uRays',
+      Array.from({ length: RAYS }, (_, i) =>
+        young[i] ? new Vector4(...young[i].direction, young[i].radius) : new Vector4(),
+      ),
+    );
     set('uSeam', new Vector4(...look.ground.seamColor, look.landforms.plates));
     set('uSoil', new Vector3(...world.soil));
     set('uLay', layTexture(world.lay));
@@ -855,6 +891,7 @@ export class Stage {
       ground: new BufferAttribute(mesh.ground, 4, true),
       cover: new BufferAttribute(mesh.cover, 4, true),
       sea: new BufferAttribute(mesh.sea, 1),
+      hole: new BufferAttribute(mesh.holes, 1),
     };
     const index = new BufferAttribute(mesh.indices, 1);
     for (const { start, count, center, radius } of mesh.patches) {
@@ -952,8 +989,8 @@ export class Stage {
       }),
       terrainDepth: new RawShaderMaterial({
         glslVersion,
-        uniforms: this.shared,
         vertexShader: TERRAIN_DEPTH_VERTEX,
+        uniforms: this.shared,
         fragmentShader: DEPTH_FRAGMENT,
         side: DoubleSide,
       }),
@@ -1033,7 +1070,7 @@ export class Stage {
       haze: look.haze,
       texture: tablesTexture(air),
       water: sea
-        ? new Water(sea, climateAt(look.climate.ice, frame.up[1]), {
+        ? new Water(sea, this.world!.lay!, climateAt(look.climate.ice, frame.up[1]), {
             ratio: (Math.PI * 2) / this.quality.terrainSegments,
             least: LEAST_STEP,
           })
@@ -1207,10 +1244,14 @@ export class Stage {
       calm = under(this.world!.air);
     }
     // Under a far, faint star the eye settles for less, so a day there still looks like a day.
-    const faint = star ? Math.pow(clamp(star.irradiance / 0.2, 0.002, 1), 0.8) : 1;
+    // Under smog as on Titan, a sixth of that light is all that a day ever has.
+    const smogLets = lerp(1, 0.16, look.smog);
+    const faint = star ? Math.pow(clamp((star.irradiance * smogLets) / 0.2, 0.002, 1), 0.8) : 1;
     const dark = NIGHT_LIGHT * faint;
     const giant = this.company?.giant ?? null;
-    const giantLight = giant ? giant.light * smoothstep(-0.02, 0.15, giant.direction.y) : 0;
+    const giantLight = giant
+      ? giant.light * smogLets * smoothstep(-0.02, 0.15, giant.direction.y)
+      : 0;
     const night = dark + giantLight;
     const total = arriving + night;
     // Dark scenes stay darker than bright ones, though far less than they really are.
@@ -1241,10 +1282,15 @@ export class Stage {
     develop.uPivot!.value = lerp(key * 0.62, 0.22, height);
     this.shared.uExposure!.value = exposure;
     // Molten rock is about as bright as sunlit ground. At night it would blind, so it is held back.
-    this.shared.uEmber!.value = Math.min(0.05, 1.5 / exposure);
+    const ember = Math.min(0.05, 3.2 / exposure);
+    this.shared.uEmber!.value = ember;
+    (this.shared.uCraterLight!.value as Vector3).copy(vector(HOT_STEAM, ember));
     // Lamps and the night sky are drawn relative to the adapted eye.
     const open = 260 / exposure;
-    const glow = (star ? 0.001 : 0.0008) * Math.pow(open, 0.75) * lerp(1, 0.75, height);
+    // By day under smog, the light of the night sky would drown the orange.
+    const nightShare = lerp(1, night / total, look.smog);
+    const glow =
+      nightShare * (star ? 0.001 : 0.0008) * Math.pow(open, 0.75) * lerp(1, 0.75, height);
     (this.shared.uNight!.value as Vector3)
       .copy(vector(NIGHT_BLUE, glow))
       .add(vector(GIANT_WHITE, (glow * giantLight) / dark));

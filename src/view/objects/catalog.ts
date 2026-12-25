@@ -59,6 +59,8 @@ export const CATALOG: Record<ObjectKind, CatalogEntry> = {
   reactor: designed('reactor'),
   'heat-well': designed('heat-well'),
   'wind-turbine': designed('wind-turbine-0', 'wind-turbine-1'),
+  // A plain housing stands in for the drum house until someone draws it with its rope.
+  'high-kite': designed('battery-bank-0', 'battery-bank-1'),
   'battery-bank': designed('battery-bank-0', 'battery-bank-1'),
   'water-plant': designed('water-plant-0', 'water-plant-1'),
   'oxygen-plant': designed('oxygen-plant-0', 'oxygen-plant-1'),

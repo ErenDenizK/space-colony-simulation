@@ -101,7 +101,10 @@ const FARM_NITROGEN = 0.0024;
 
 /** How hard the air pushes out. Where the air outside is as dense, a little still gets swapped. */
 function outwardPush(facts: PlanetFacts): number {
-  return clamp(Math.abs(ROOM_BAR - facts.site.pressureBar) / ROOM_BAR, 0.1, 1);
+  const { pressureBar } = facts.site;
+  // Denser air lets cold in through a crack, but it lets nothing out.
+  if (pressureBar >= ROOM_BAR && pressureBar <= 4) return 0.1;
+  return clamp(Math.abs(ROOM_BAR - pressureBar) / ROOM_BAR, 0.1, 1);
 }
 
 /** Air that leaks out of all rooms in one day, in cubic meters of ordinary room air. */

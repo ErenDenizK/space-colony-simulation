@@ -26,6 +26,8 @@ export interface TerrainMeshData {
   cover: Uint8Array<ArrayBuffer>;
   /** Height above the sea in meters, cut off at 100. */
   sea: Float32Array<ArrayBuffer>;
+  /** The part of the height that craters add, in meters. */
+  holes: Float32Array<ArrayBuffer>;
   indices: Uint32Array<ArrayBuffer>;
   patches: TerrainPatch[];
 }
@@ -73,9 +75,12 @@ export function buildTerrainMesh(
   const count = rings * segments + 2;
   const positions = new Float32Array(count * 3);
   const heights = new Float32Array(count);
+  // The same corners without craters. The shader knows the slopes of those better than triangles do.
+  const smooth = new Float32Array(count * 3);
   const ground = new Uint8Array(count * 4);
   const cover = new Uint8Array(count * 4);
   const sea = new Float32Array(count);
+  const holes = new Float32Array(count);
 
   const place = (index: number, x: number, y: number, z: number, spacing: number): void => {
     // The site's frame has its origin at the settlement, so the center is far below.
@@ -86,7 +91,11 @@ export function buildTerrainMesh(
     positions[index * 3] = (x / length) * distance;
     positions[index * 3 + 1] = (y / length) * distance - frame.distance;
     positions[index * 3 + 2] = (z / length) * distance;
-    heights[index] = s.height;
+    smooth[index * 3] = (x / length) * (distance - s.crater);
+    smooth[index * 3 + 1] = (y / length) * (distance - s.crater);
+    smooth[index * 3 + 2] = (z / length) * (distance - s.crater);
+    heights[index] = s.height - s.crater;
+    holes[index] = s.crater;
     ground[index * 4] = Math.round(s.rock * 255);
     ground[index * 4 + 1] = Math.round(s.dune * 255);
     ground[index * 4 + 2] = Math.round(s.patch * 255);
@@ -182,8 +191,8 @@ export function buildTerrainMesh(
     }
   }
 
-  const normals = smoothNormals(positions, indices);
-  return { positions, normals, ground, cover, sea, indices, patches };
+  const normals = smoothNormals(smooth, indices);
+  return { positions, normals, ground, cover, sea, holes, indices, patches };
 }
 
 function ballAround(

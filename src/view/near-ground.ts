@@ -36,6 +36,7 @@ export class NearGround {
       ground: new BufferAttribute(new Uint16Array(count * 4), 4, true),
       cover: new BufferAttribute(new Uint16Array(count * 4), 4, true),
       sea: new BufferAttribute(new Float32Array(count), 1),
+      hole: new BufferAttribute(new Float32Array(count), 1),
     };
     const geometry = new BufferGeometry();
     for (const [name, attribute] of Object.entries(this.corners))
@@ -91,13 +92,27 @@ export class NearGround {
     if (this.middle?.[0] === x && this.middle[1] === z) return;
     this.middle = [x, z];
     const { side, half } = this;
-    const { position, normal, ground, cover, sea } = this.corners;
+    const { position, normal, ground, cover, sea, hole } = this.corners;
     const { mesh, segments, rings } = this.source!;
-    const from = [mesh.positions, mesh.normals, mesh.ground, mesh.cover, mesh.sea] as const;
-    const to = [position.array, normal.array, ground.array, cover.array, sea.array] as const;
-    const sizes = [3, 3, 4, 4, 1] as const;
+    const from = [
+      mesh.positions,
+      mesh.normals,
+      mesh.ground,
+      mesh.cover,
+      mesh.sea,
+      mesh.holes,
+    ] as const;
+    const to = [
+      position.array,
+      normal.array,
+      ground.array,
+      cover.array,
+      sea.array,
+      hole.array,
+    ] as const;
+    const sizes = [3, 3, 4, 4, 1, 1] as const;
     // From 8 bits to 16.
-    const scales = [1, 1, 257, 257, 1] as const;
+    const scales = [1, 1, 257, 257, 1, 1] as const;
     const step = (2 * half) / (side - 1);
     let lowest = Infinity;
     let highest = -Infinity;
