@@ -1,0 +1,95 @@
+/** Windows and lamps in every mesh of every object, as the page gets them. */
+
+import { readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
+import { describe, expect, it } from 'vitest';
+import {
+  BAR_MOST,
+  decodeCorners,
+  SOILED_MOST,
+  SPILL_MOST,
+  type Corners,
+} from '../../../src/view/objects/corners.ts';
+import type { LevelEntry } from '../../../src/view/objects/manifest.ts';
+import { FINISH, isOutdoors } from '../../../src/view/objects/model.ts';
+import { makeObjects } from '../make.ts';
+import { glowOf, keepsGlow } from './glow.ts';
+import { kindAt, lightsIn } from './levels.ts';
+import { STRIDE, type RawMesh } from './raw.ts';
+
+const { manifest, files } = await makeObjects();
+
+/** A mesh as it was before it was packed, but for what rounding has taken. */
+function unpacked({ position, normal, paint, trait, index }: Corners): RawMesh {
+  const count = position.length / 3;
+  const corners = new Float32Array(count * STRIDE);
+  for (let i = 0; i < count; i += 1) {
+    const at = i * 4;
+    const finish = paint[at + 3]!;
+    const slot = trait[at + 1]!;
+    corners.set(position.subarray(i * 3, i * 3 + 3), i * STRIDE);
+    corners.set(
+      [
+        ...[0, 1, 2].map((k) => normal[at + k]! / 127),
+        ...[0, 1, 2].map((k) => (paint[at + k]! / 255) ** 2),
+        finish,
+        isOutdoors(finish) ? 0 : slot,
+        trait[at]! / 255,
+        (trait[at + 2]! / 255) * SOILED_MOST,
+        (trait[at + 3]! / 255) ** 2 * BAR_MOST,
+        normal[at + 3]! / 127,
+        isOutdoors(finish) ? (slot / 255) ** 2 * SPILL_MOST : 0,
+      ],
+      i * STRIDE + 3,
+    );
+  }
+  return { corners, indices: Uint32Array.from(index) };
+}
+
+function meshOf({ file, start, length }: LevelEntry): RawMesh {
+  const bytes = readFileSync(files.get(file)!).subarray(start, start + length);
+  return unpacked(decodeCorners(new Uint8Array(gunzipSync(bytes))));
+}
+
+/** A thin wall that glows on both sides may become one face, and lose some of its edges. */
+const LEAST_LEFT = 0.35;
+/** A dim window may look brighter by this much, where a wall that glows comes to stand before it. */
+const MOST_MORE = 0.1;
+
+describe.each(Object.entries(manifest))('by night, %s', (_, { levels, lamps, windows }) => {
+  const meshes = levels.map(meshOf);
+  const [first] = meshes as [RawMesh];
+
+  it('has no triangle that is two things at once', () => {
+    // Cards read what a whole triangle shares from its first corner or from its last one.
+    for (const mesh of meshes) {
+      let mixed = 0;
+      for (let i = 0; i < mesh.indices.length; i += 3) {
+        const kinds = [0, 1, 2].map((k) => kindAt(mesh.corners, mesh.indices[i + k]!));
+        if (new Set(kinds).size > 1) mixed += 1;
+      }
+      expect(mixed).toBe(0);
+    }
+  });
+
+  it('keeps what glows until it is smaller than a pixel', () => {
+    const near = [...lightsIn(first)].filter(([kind]) => kind % 16 !== FINISH.film);
+    meshes.forEach((mesh, i) => {
+      const far = lightsIn(mesh);
+      for (const [kind, area] of near)
+        if (area > levels[i]!.error ** 2)
+          expect((far.get(kind) ?? 0) / area, `kind ${kind}, mesh ${i}`).toBeGreaterThan(LEAST_LEFT);
+    });
+  });
+
+  it('shows the same light in each window from near and far', () => {
+    for (const window of windows) {
+      const near = glowOf(first, lamps, window);
+      for (const mesh of meshes) {
+        const far = glowOf(mesh, lamps, window);
+        const isKept = keepsGlow(near, far) || (far > near && far < near + MOST_MORE);
+        expect(isKept, `${far} instead of ${near}`).toBe(true);
+      }
+    }
+  });
+});

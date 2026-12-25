@@ -32,11 +32,9 @@ import {
   type IUniform,
   type WebGLRenderer,
 } from 'three';
-import { clamp, smoothstep } from '../core/math.ts';
+import { clamp } from '../core/math.ts';
 import type { Footing } from '../core/planet/footing.ts';
-import { RandomStream } from '../core/random.ts';
-import { doorstepOf } from './doors.ts';
-import { objectModel } from './objects/catalog.ts';
+import { changedWalks, comesTo, printsOf, walksOf, type InUse, type Walk } from './prints.ts';
 import type { Placement } from './settlement.ts';
 import {
   CONTACT_FRAGMENT,
@@ -54,12 +52,6 @@ const HALVES = [12, 62, 325] as const;
 const PRINTED = 2;
 /** Above this height nobody sees the skin of the ground. */
 const SEEN_FROM = 420;
-/** Length of a step, half the distance between both feet, and half the length of a boot, in meters. */
-const STEP = 0.66;
-const ASIDE = 0.11;
-const BOOT = 0.16;
-/** Distance from the middle of a rover to its wheels. */
-const WHEEL_ASIDE = 0.95;
 const FLAT = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
 
 /** Writes the footing of a world into the uniforms of `FEEL` in the shaders. */
@@ -76,184 +68,6 @@ export function feelUniforms(footing: Footing, bar: number): [Vector4, Vector4, 
       bar > 1e-4 ? 1 : 0,
     ),
   ];
-}
-
-/** Where people walked: a line with a number of walkers, and whether a rover drove there too. */
-interface Walk {
-  points: readonly (readonly [number, number])[];
-  walkers: number;
-  spread: number;
-  rover: boolean;
-}
-
-function walksOf(
-  placements: readonly Placement[],
-  ways: readonly Way[],
-  lasts: number,
-  deep: number,
-): Walk[] {
-  // Nobody breaks a new way through deep snow while there is an old one.
-  const many = 4 * lasts * (1 - 0.6 * deep);
-  const walks = ways.map(({ ends, points, used, half }): Walk => ({
-    points,
-    walkers: 1 + Math.round(many * Math.min(used, 1)),
-    spread: Math.max(half, 0.6) * (0.9 - 0.5 * deep),
-    // A rover brought most houses to their place.
-    rover: half > 0.5 || (ends.length === 1 && ends[0]! % 3 === 0),
-  }));
-  const random = new RandomStream('errands');
-  placements.forEach((p) => {
-    if (p.kind !== 'house') return;
-    const { width, depth } = objectModel(p.kind, p.variant);
-    const s = Math.sin(p.heading);
-    const c = Math.cos(p.heading);
-    const at = (x: number, z: number): [number, number] => [
-      p.x + c * x + s * z,
-      p.z - s * x + c * z,
-    ];
-    const w = width / 2;
-    const d = depth / 2;
-    const step = doorstepOf(p)!;
-    const [stepX, stepZ] = [step.x - p.x, step.z - p.z];
-    const [door, front] = [c * stepX - s * stepZ, s * stepX + c * stepZ];
-    // The way around the house begins at the side where the door is.
-    const side = door < 0 ? -1 : 1;
-    // Some doors lie deeper than the rest of the front.
-    const before = Math.max(front, d + 0.3);
-    // Whoever lives here walks around the house and looks after its ropes and its skin.
-    walks.push({
-      points: [
-        at(door, front),
-        at(0, before + random.between(0, 0.8)),
-        at(-side * 3.1, before + random.between(-0.3, 0.8)),
-        at(-side * (w + 1.8), d * 0.7),
-        at(-side * (w + 2.1), -d * 0.6),
-        at(-side * w * 0.4, -d - 1.9),
-        at(side * (w + 1.9), -d * 0.8),
-        at(side * (w + 1.7), d * 0.8),
-        at(door, front + 0.4),
-      ],
-      walkers: 1 + Math.round(lasts * 1.4 * (1 - deep)),
-      spread: 0.35,
-      rover: false,
-    });
-    for (let i = 0; i < 1 + Math.round((1 + lasts * 4) * (1 - deep)); i += 1) {
-      const angle = random.between(-1.25, 1.25);
-      const far = random.between(5, 17);
-      const bend = random.between(-2.5, 2.5);
-      walks.push({
-        points: [
-          at(door, front),
-          at(door * 0.6 + Math.sin(angle) * far * 0.5 + bend, front + Math.cos(angle) * far * 0.5),
-          at(door + Math.sin(angle) * far, front + Math.cos(angle) * far),
-        ],
-        walkers: 1 + (random.chance(0.4) ? 1 : 0),
-        spread: 0.5,
-        rover: false,
-      });
-    }
-  });
-  return walks;
-}
-
-/** Rounds the corners of a line. */
-function rounded(points: Walk['points']): [number, number][] {
-  let line = points.map((p): [number, number] => [p[0], p[1]]);
-  for (let round = 0; round < 2; round += 1) {
-    const next: [number, number][] = [line[0]!];
-    for (let i = 0; i + 1 < line.length; i += 1) {
-      const [ax, az] = line[i]!;
-      const [bx, bz] = line[i + 1]!;
-      next.push(
-        [ax * 0.75 + bx * 0.25, az * 0.75 + bz * 0.25],
-        [ax * 0.25 + bx * 0.75, az * 0.25 + bz * 0.75],
-      );
-    }
-    next.push(line[line.length - 1]!);
-    line = next;
-  }
-  return line;
-}
-
-interface Prints {
-  spots: number[];
-  presses: number[];
-}
-
-/** Every print, the oldest first, because a later one wipes out what lies under it. */
-function printsOf(walks: readonly Walk[], footing: Footing, lasts: number): Prints {
-  const spots: number[] = [];
-  const presses: number[] = [];
-  const random = new RandomStream('prints');
-  // Drawn a little deeper than they are. On a small screen, a centimeter would not be seen.
-  const sink =
-    Math.max(footing.sinkMillimeters / 1000, 0.002) +
-    0.012 * smoothstep(0.001, 0.008, footing.sinkMillimeters / 1000);
-  const wheelSink = Math.min(sink * 0.8 + 0.004, 0.16);
-  // Wind fills prints where it can lift grains, and the few that are left are fresh.
-  const oldest = 1 - clamp(lasts * 1.6, 0.25, 0.95);
-  const along = (
-    line: readonly [number, number][],
-    step: number,
-    each: (x: number, z: number, heading: number, at: number) => void,
-  ): void => {
-    let left = 0;
-    let gone = 0;
-    for (let i = 0; i + 1 < line.length; i += 1) {
-      const [ax, az] = line[i]!;
-      const [bx, bz] = line[i + 1]!;
-      const length = Math.hypot(bx - ax, bz - az);
-      if (length < 1e-4) continue;
-      const heading = Math.atan2(bx - ax, bz - az);
-      let t = left;
-      for (; t < length; t += step)
-        each(ax + ((bx - ax) * t) / length, az + ((bz - az) * t) / length, heading, gone + t);
-      left = t - length;
-      gone += length;
-    }
-  };
-  for (const { points, rover } of walks) {
-    if (!rover) continue;
-    const aside = random.normal(0, 0.5);
-    const age = random.between(0.1, 0.4 + oldest * 0.5);
-    along(rounded(points), 0.42, (x, z, heading, at) => {
-      for (const side of [-WHEEL_ASIDE, WHEEL_ASIDE]) {
-        const o = side + aside;
-        spots.push(x + Math.cos(heading) * o, z - Math.sin(heading) * o, heading, 0.27);
-        presses.push(0, wheelSink, age, at % 100);
-      }
-    });
-  }
-  for (const { points, walkers, spread } of walks) {
-    const line = rounded(points);
-    for (let walker = 0; walker < walkers; walker += 1) {
-      const aside = random.normal(0, spread);
-      const back = random.chance(0.5) ? Math.PI : 0;
-      const age = random.between(0, 0.25 + oldest);
-      const step = STEP * random.between(0.9, 1.08) * (sink > 0.12 ? 0.8 : 1);
-      const sway = random.between(0, 6);
-      let foot = 1;
-      along(line, step, (x, z, heading, at) => {
-        foot = -foot;
-        const o =
-          aside + foot * (ASIDE + (sink > 0.12 ? 0.03 : 0)) + Math.sin(at * 0.35 + sway) * 0.22;
-        const turn = heading + back + foot * 0.12 + random.normal(0, 0.06);
-        spots.push(
-          x + Math.cos(heading) * o,
-          z - Math.sin(heading) * o,
-          turn,
-          BOOT * (sink > 0.12 ? 1.2 : 1),
-        );
-        presses.push(
-          foot,
-          sink * random.between(0.75, 1.05),
-          clamp(age + random.normal(0, 0.08), 0, 1),
-          random.uniform() * 10,
-        );
-      });
-    }
-  }
-  return { spots, presses };
 }
 
 /** One square for each thing that is drawn into a map. */
@@ -283,8 +97,10 @@ export class Floor {
     uTile: { value: new Vector3() },
     uTexel: { value: 1 },
   };
-  private prints: { spots: Float32Array; presses: Float32Array } | null = null;
+  private walked: { walks: readonly Walk[]; footing: Footing } | null = null;
   private stale = true;
+  /** The prints in each tile, as long as they stay the same. */
+  private readonly prints = new Map<number, { tile: Vector3; mesh: Mesh | null }>();
 
   constructor(shared: Record<string, IUniform>, size: number) {
     this.size = size;
@@ -355,16 +171,23 @@ export class Floor {
     this.stale = true;
   }
 
-  /** Takes the ways on which people go and the things that stand there. */
-  setWalks(ways: readonly Way[], placements: readonly Placement[], footing: Footing): void {
-    const lasts = clamp((Math.log10(footing.printDays) + 1) / 5, 0, 1);
-    const { spots, presses } = printsOf(
-      walksOf(placements, ways, lasts, smoothstep(60, 220, footing.sinkMillimeters)),
-      footing,
-      lasts,
-    );
-    this.prints = { spots: Float32Array.from(spots), presses: Float32Array.from(presses) };
-    this.stale = true;
+  /** Takes the ways on which people go and the homes that stand there. */
+  setWalks(
+    ways: readonly InUse<Way>[],
+    homes: readonly InUse<Placement>[],
+    footing: Footing,
+  ): void {
+    const walks = walksOf(homes, ways, footing);
+    const before = this.walked;
+    this.walked = { walks, footing };
+    const changed = before?.footing === footing ? changedWalks(before.walks, walks) : null;
+    // While years pass, most days bring nobody new near the eye.
+    for (const [layer, { tile, mesh }] of this.prints) {
+      if (changed && !changed.some((walk) => comesTo(walk, tile))) continue;
+      this.stale = true;
+      mesh?.geometry.dispose();
+      this.prints.delete(layer);
+    }
   }
 
   /** Takes the stones near the eye that are bodies. The next map darkens the ground at their feet. */
@@ -411,7 +234,7 @@ export class Floor {
     (this.own.uTile!.value as Vector3).copy(tile);
     this.own.uTexel!.value = texel;
     this.printScene.clear();
-    const mesh = layer < PRINTED ? this.printsNear(tile) : null;
+    const mesh = layer < PRINTED ? this.printsNear(layer, tile) : null;
     if (mesh) this.printScene.add(mesh);
     const steps = [this.scene];
     if (layer < PRINTED && this.contacts.visible) steps.push(this.contactScene);
@@ -423,21 +246,19 @@ export class Floor {
       texture.generateMipmaps = i === steps.length - 1;
       renderer.render(step, FLAT);
     });
-    mesh?.geometry.dispose();
   }
 
-  private printsNear({ x, y, z: half }: Vector3): Mesh | null {
-    if (!this.prints) return null;
-    const { spots, presses } = this.prints;
-    const near: number[] = [];
-    const how: number[] = [];
-    for (let i = 0; i < spots.length; i += 4) {
-      if (Math.abs(spots[i]! - x) > half + 1 || Math.abs(spots[i + 1]! - y) > half + 1) continue;
-      for (let k = 0; k < 4; k += 1) {
-        near.push(spots[i + k]!);
-        how.push(presses[i + k]!);
-      }
-    }
+  private printsNear(layer: number, tile: Vector3): Mesh | null {
+    const known = this.prints.get(layer);
+    if (known?.tile.equals(tile)) return known.mesh;
+    known?.mesh?.geometry.dispose();
+    const mesh = this.walked && this.meshOf(tile, this.walked);
+    this.prints.set(layer, { tile: tile.clone(), mesh });
+    return mesh;
+  }
+
+  private meshOf(tile: Vector3, { walks, footing }: NonNullable<Floor['walked']>): Mesh | null {
+    const { spots: near, presses: how } = printsOf(walks, footing, tile);
     if (near.length === 0) return null;
     const geometry = squares();
     geometry.setAttribute('spot', new InstancedBufferAttribute(new Float32Array(near), 4));

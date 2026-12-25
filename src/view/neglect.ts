@@ -48,6 +48,11 @@ export function neglectAfter(years: number): number {
   return aged / (1 + aged);
 }
 
+/** Years without care that lead to some neglect. The inverse of `neglectAfter`. */
+export function yearsOf(neglect: number): number {
+  return neglect <= 0 ? 0 : HALF_YEARS * Math.pow(neglect / Math.max(1 - neglect, 1e-9), 1 / BEND);
+}
+
 /**
  * Packs everything into the one number that each instance carries, also how white its walls are
  * with frost. The shader reads it back: `steps = floor(x / BED_UNIT)` holds straw, bare, and frost
@@ -61,6 +66,17 @@ export function packNeglect({ neglect, wreck }: Neglect, beds?: Beds | null, hoa
   const steps = (value = 0): number => Math.round(clamp(value, 0, 1) * BED_STEPS);
   const base = BED_STEPS + 1;
   return BED_UNIT * (steps(beds?.straw) + base * (steps(beds?.bare) + base * steps(hoar))) + worn;
+}
+
+/**
+ * The same for a raft. It has no plants and no frost, so the places of those hold how old it is and
+ * how much of it was mended, both from 0 to 1.
+ */
+export function packAge(worn: Neglect, age: number, mended: number): number {
+  const base = BED_STEPS + 1;
+  const steps = Math.round(clamp(age, 0, 1) * (base * base - 1));
+  const straw = Math.floor(steps / base) / BED_STEPS;
+  return packNeglect(worn, { straw, bare: mended }, (steps % base) / BED_STEPS);
 }
 
 /** The wreckage in a packed number, from 0 to 1. */

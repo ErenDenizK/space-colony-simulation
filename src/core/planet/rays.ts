@@ -12,8 +12,11 @@ export const HOURS_OUTSIDE_OTHERS = 0.03;
 
 /** Soil on every house, in meters. A constant until houses are covered one by one (invented). */
 export const HOUSE_COVER = 2;
-/** The cover of homes at a site. Nobody hangs soil on a town that floats. */
-export function coverAt(kind: 'ground' | 'floating'): number {
+/**
+ * The cover of homes at a site. Nobody hangs soil under a balloon. At sea, tanks of sea water on
+ * the roofs do the same.
+ */
+export function coverAt(kind: 'ground' | 'floating' | 'sea'): number {
   return kind === 'floating' ? 0 : HOUSE_COVER;
 }
 

@@ -40,6 +40,7 @@ const HARDSHIP: Record<ShortageKind, number> = {
   parts: 0.18,
   electronics: 0.18,
   lift: 0.9,
+  rafts: 0.4,
 };
 
 const KNOWLEDGE_STEPS: readonly { level: number; text: string; lost: string }[] = [

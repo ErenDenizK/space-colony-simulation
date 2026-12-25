@@ -6,6 +6,7 @@ import { FLOATING_MATERIAL_SHARE, STRUCTURE_TYPES, type StructureType } from './
 import {
   DAYS_PER_YEAR,
   RESOURCES,
+  type Occupation,
   STEP_DAYS,
   type ColonyContext,
   type ColonyEvent,
@@ -290,7 +291,9 @@ export function outsideKelvin(context: ColonyContext): number {
 }
 
 export function materialFor(context: ColonyContext, kind: StructureKind): number {
-  const share = context.facts.site.kind === 'floating' ? FLOATING_MATERIAL_SHARE : 1;
+  // Whatever has to float is built light, all but the rafts that carry it.
+  const light = context.facts.site.kind !== 'ground' && kind !== 'raft';
+  const share = light ? FLOATING_MATERIAL_SHARE : 1;
   return STRUCTURE_TYPES[kind].material * share;
 }
 
@@ -345,12 +348,26 @@ export function addStructure(context: ColonyContext, kind: StructureKind): Struc
     repair: 0,
     improvised: false,
     clearedDay: null,
+    raft: null,
+    cell: null,
+    sunkDay: null,
     timeline: [{ day: state.clock.day, status: 'working' }],
   };
   state.counters.structure += 1;
   state.structures.push(structure);
   index = null;
   return structure;
+}
+
+/** Gives somebody a trade from today on. */
+export function takeUpTrade(state: ColonyState, person: Person, occupation: Occupation): void {
+  person.occupation = occupation;
+  person.trades.push({ day: state.clock.day, occupation });
+}
+
+/** The trade that somebody had on a day, or null if they had none yet. */
+export function tradeOn({ trades }: Person, day: number): Occupation | null {
+  return trades.findLast((trade) => trade.day <= day)?.occupation ?? null;
 }
 
 export function currentHome(person: Person): number | null {

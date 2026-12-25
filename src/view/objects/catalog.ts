@@ -2,12 +2,18 @@
 
 import type { StructureKind } from '../../core/colony/types.ts';
 import { spoilHeap } from '../lookout.ts';
+import { deckLamp, RACK_VARIANTS, skiff, SKIFF_VARIANTS, weedRack } from './deck-things.ts';
 import { HOUSES } from './homes.ts';
 import { designedModel } from './library.ts';
 import type { ObjectModel } from './model.ts';
 import { RACK_STEPS } from './racks.ts';
+import { namePlate, PLATE_VARIANTS } from './name-plates.ts';
+import { sparWalk, watchSpar } from './watch-spar.ts';
+import { HULL_SLICES, raft, RAFT_VARIANTS, raftLink, shipHull } from './rafts.ts';
 import { RESIDENTS } from './people.ts';
+import { pulpit } from './pulpit.ts';
 import { boulder, BOULDER_VARIANTS } from './rocks.ts';
+import * as ropes from './ropes.ts';
 import { modelOf, type StandIn } from './stand-in.ts';
 import * as standIns from './stand-ins.ts';
 
@@ -15,6 +21,10 @@ import * as standIns from './stand-ins.ts';
 export type SceneryKind =
   | 'platform'
   | 'gangway'
+  | 'pulpit'
+  | 'mooring'
+  | 'plumb-line'
+  | 'hanging'
   | 'mast'
   | 'staffed-electronics-works'
   | 'landing-pad'
@@ -28,7 +38,15 @@ export type SceneryKind =
   | 'bench'
   | 'sitter'
   | 'pennant'
-  | 'stores-rack';
+  | 'stores-rack'
+  | 'raft-link'
+  | 'watch-spar'
+  | 'spar-walk'
+  | 'skiff'
+  | 'weed-rack'
+  | 'deck-lamp'
+  | 'ship-hull'
+  | 'name-plate';
 export type ObjectKind = StructureKind | SceneryKind;
 
 export interface CatalogEntry {
@@ -82,6 +100,10 @@ export const CATALOG: Record<ObjectKind, CatalogEntry> = {
   'lifting-envelope': designed('platform'),
   platform: designed('platform'),
   gangway: designed('gangway'),
+  pulpit: plain(pulpit),
+  mooring: plain(ropes.mooring, ropes.MOORING_VARIANTS),
+  'plumb-line': plain(ropes.plumbLine),
+  hanging: plain(ropes.hanging, ropes.HANGING.length),
   mast: designed('antenna'),
   'landing-pad': designed('landing-pad'),
   'landing-ship': designed('ship'),
@@ -95,6 +117,16 @@ export const CATALOG: Record<ObjectKind, CatalogEntry> = {
   'spoil-heap': plain(spoilHeap),
   // One for each of the dead.
   stone: plain(standIns.stone, standIns.STONE_VARIANTS),
+  // What a town at sea stands on.
+  raft: { variants: RAFT_VARIANTS, create: raft },
+  'raft-link': { variants: 3, create: raftLink },
+  'watch-spar': { variants: 1, create: watchSpar },
+  'spar-walk': { variants: 1, create: sparWalk },
+  skiff: { variants: SKIFF_VARIANTS, create: skiff },
+  'weed-rack': { variants: RACK_VARIANTS, create: weedRack },
+  'deck-lamp': { variants: 1, create: deckLamp },
+  'ship-hull': { variants: HULL_SLICES + 1, create: shipHull },
+  'name-plate': { variants: PLATE_VARIANTS, create: namePlate },
   // On soil, on ice, and on a deck.
   bench: designed('lookout-bench', 'lookout-bench-ice', 'lookout-bench-deck'),
   // Leaning back, resting on the knees, turned to somebody, and a child.

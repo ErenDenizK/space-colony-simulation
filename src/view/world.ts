@@ -1,8 +1,10 @@
 /** Everything heavy about a planet's picture, computed once and away from the main thread. */
 
 import type { Planet } from '../core/planet/parameters.ts';
-import { derivePlanet } from '../core/planet/physics.ts';
+import { derivePlanet, type PlanetFacts } from '../core/planet/physics.ts';
+import { frontAtSea } from './afloat.ts';
 import { buildAirTables, lightAtSite, type AirTables } from './air.ts';
+import { frontAloft } from './aloft.ts';
 import { buildCloudMap, type CloudMap } from './clouds.ts';
 import { createLook, type Look, type Rgb } from './look.ts';
 import { lerp, smoothstep } from '../core/math.ts';
@@ -12,7 +14,7 @@ import { seaCauses, seaScale, surfPeriod, type SeaCauses } from './sea.ts';
 import { layOf, type Lay } from './shore.ts';
 import { refineSurf } from './shore-mesh.ts';
 import { chooseSite, type Site } from './site.ts';
-import { giantBearing } from './sky.ts';
+import { giantBearing, starDirection } from './sky.ts';
 import { surfaceOf, type Surface } from './surface.ts';
 import {
   LAVA_LAKE,
@@ -29,6 +31,11 @@ const PAD = { inner: 190, outer: 430 };
 
 /** Meshes with at least so many segments get smaller triangles in the surf. */
 export const FINE_SEGMENTS = 500;
+
+/** Segments of a mesh that nobody sees. */
+const LEAST_SEGMENTS = 24;
+/** Hour of the evening toward which a town without ground turns, as a share of the day. */
+const EVENING_HOUR = 0.76;
 
 export interface WorldData {
   look: Look;
@@ -66,7 +73,13 @@ export function buildWorld(planet: Planet, segments: number): WorldData {
   const terrain = new Terrain(look);
   const { siteAngleDegrees, tidallyLocked } = planet.parameters;
   const giant = giantBearing(planet.parameters, facts);
-  const { up, front, against } = chooseSite(terrain, siteAngleDegrees, tidallyLocked, giant);
+  const site = chooseSite(terrain, siteAngleDegrees, tidallyLocked, giant);
+  const { up, against } = site;
+  const front = look.landless
+    ? frontAtSea(eveningAt(planet, facts))
+    : look.cloudWorld
+      ? frontAloft(eveningAt(planet, facts))
+      : site.front;
   const frame = prepareSite(terrain, up);
   terrain.bringVolcano(frame, volcanoBearing(front, against, giant));
   const air = buildAirTables(look);
@@ -77,8 +90,13 @@ export function buildWorld(planet: Planet, segments: number): WorldData {
     surface.wind,
     (openWater(terrain, frame, front) * facts.radiusKilometers * 1000) / look.radius,
   );
-  const lay = look.cloudWorld ? null : layAround(terrain, frame, sea);
-  const mesh = buildTerrainMesh(terrain, frame, segments);
+  const lay = look.landless
+    ? openLay(frame.distance, sea)
+    : look.cloudWorld
+      ? null
+      : layAround(terrain, frame, sea);
+  // The picture draws clouds without a mesh. See `shaders/cloud-deck.ts`.
+  const mesh = buildTerrainMesh(terrain, frame, look.cloudWorld ? LEAST_SEGMENTS : segments);
   return {
     look,
     air,
@@ -175,6 +193,41 @@ function openWater(terrain: Terrain, frame: SiteFrame, front: number): number {
   }
   // A town that sees no water has no say in how far the next sea reaches.
   return sum > 0 ? sum : farthest * terrain.look.sea.coverage;
+}
+
+/** Where the star stands in the evening, as an angle around y. Null if it is not there then. */
+function eveningAt({ parameters }: Planet, facts: PlanetFacts): number | null {
+  if (!facts.star) return null;
+  const { x, y, z } = starDirection(parameters, facts, EVENING_HOUR);
+  return y > -0.5 && Math.hypot(x, z) > 0.1 ? Math.atan2(x, z) : null;
+}
+
+/** Nothing but deep water. `shelter.ts` lays the town over it. */
+function openLay(distance: number, sea: SeaCauses | null): Lay {
+  const size = 96;
+  const half = 600;
+  const heights = new Float32Array(size * size);
+  for (let at = 0; at < heights.length; at += 1) {
+    const x = (((at % size) + 0.5) / size - 0.5) * 2 * half;
+    const z = ((Math.floor(at / size) + 0.5) / size - 0.5) * 2 * half;
+    heights[at] = Math.sqrt(distance * distance - x * x - z * z) - distance;
+  }
+  const plane =
+    sea &&
+    layOf(new Float32Array(4), new Float32Array(4).fill(-100), 2, half, {
+      heading: sea.heading,
+      gravity: sea.gravity,
+      period: surfPeriod(seaScale(sea)),
+    }).plane;
+  const lay = layOf(
+    heights,
+    heights.map(() => -100),
+    size,
+    half,
+    null,
+  );
+  for (let at = 0; at < heights.length; at += 1) lay.values[at * 4 + 3] = 1;
+  return { ...lay, plane: plane ?? lay.plane };
 }
 
 function layAround(terrain: Terrain, frame: SiteFrame, sea: SeaCauses | null): Lay {

@@ -1,0 +1,423 @@
+/**
+ * How a town lies on a sea without a shore.
+ *
+ * Its rafts lie side by side like the cells of a honeycomb. Which raft lies where, what stands on
+ * it, and when it went down is said by the state. The picture only finds a place on the deck. So the
+ * shape of the town is its state: each row of rafts holds the waves back from the next one, and each
+ * raft that is lost brings the open water one row closer to the homes in the middle.
+ *
+ * The visitor stands outside the rim, on the sea anchor that holds the town into the wind. On one
+ * side, the swell comes in from the open sea. On the other side, the rim leads away into the
+ * distance, and the town lies behind it. No raft ever closes that view.
+ */
+
+import { cellAt, neighbors, placeOf, slotsOf } from '../core/colony/honeycomb.ts';
+import type { Structure } from '../core/colony/types.ts';
+import { smoothstep } from '../core/math.ts';
+import { findSpot, type Spot } from './deck-layout.ts';
+import { PITCH, placeOfCell, RAFT_HALF, type Steps } from './honeycomb.ts';
+import { PLATE_VARIANTS } from './objects/name-plates.ts';
+import { DECK_HEIGHT, RAFT_VARIANTS } from './objects/rafts.ts';
+import {
+  alongStand,
+  GANGWAY_OUT,
+  SPAR,
+  STAND_DEPTH,
+  STAND_FLOOR,
+  STAND_POST,
+  STAND_SIDE,
+} from './objects/watch-spar.ts';
+import type { Placement } from './settlement.ts';
+
+/** Days that a raft takes to go down. */
+export const SINKING_DAYS = 60;
+/** How deep it goes in that time, in meters, and how far it leans, in radians. */
+const SINKS_METERS = 15;
+const SINKS_LEAN = 0.42;
+/** Days that a new raft takes to appear at its place. */
+const CAST_DAYS = 40;
+
+/** The side of the outermost raft at which the sea anchor lies. */
+const ANCHOR_SIDE = 2;
+/**
+ * Direction in which the visitor looks, against that of the first neighbor. The outer rafts lie in
+ * that direction one behind the other, and the view leaves them a little to the open side.
+ */
+const VIEW_TURN = SPAR.front + (ANCHOR_SIDE * Math.PI) / 3;
+
+/** A place on a deck: meters to the side and ahead, and the way that a home there looks. */
+interface Place {
+  right: number;
+  ahead: number;
+  turn: number;
+}
+
+/** Two rows of homes that look over the nearer edge. Places 0 and 1 belong together, and 2 and 3. */
+const PLACES: readonly Place[] = [
+  { right: 10.8, ahead: 9.8, turn: 0 },
+  { right: -10.8, ahead: 9.8, turn: 0 },
+  { right: 10.8, ahead: -9.8, turn: Math.PI },
+  { right: -10.8, ahead: -9.8, turn: Math.PI },
+];
+
+/** Where things go that find no other place, because the town is short of rafts. */
+const CROWDED: readonly Place[] = [
+  { right: 0, ahead: 0, turn: 0 },
+  { right: 0, ahead: 20, turn: 0 },
+  { right: 0, ahead: -20, turn: Math.PI },
+];
+
+/** How far the evening glow stands beside the middle of that view, over the open sea, in radians. */
+const GLOW_ASIDE = 0.2;
+/** From where the wind comes, against that view: over the open sea, almost straight at the rim. */
+const WIND_TURN = 1.4;
+
+/**
+ * Direction of the first neighbor of the first raft, as an angle around y. A town at sea can turn as
+ * it likes, so it turns the view of its watch toward the evening.
+ */
+export const frontAtSea = (glow: number | null): number =>
+  glow === null ? 0.6 : glow - GLOW_ASIDE - VIEW_TURN;
+
+/** Direction toward which the wind blows over a town with this front, as an angle around y. */
+export const windAtSea = (front: number): number => front + VIEW_TURN + WIND_TURN + Math.PI;
+
+/** One raft over the years. */
+export interface RaftLife {
+  id: number;
+  cell: number;
+  /** Middle of the raft, in meters. */
+  x: number;
+  z: number;
+  from: number;
+  /** Day on which it goes down, or infinity. */
+  until: number;
+}
+
+/** The ground that each structure covers on its raft, by the number of the raft, and until when. */
+export type Stands = ReadonlyMap<number, readonly { spot: Spot; until: number }[]>;
+
+/** Everything that the picture keeps in mind about a floating town besides what stands there. */
+export interface Fleet {
+  front: number;
+  /** The cell of the outermost raft to windward, at which the sea anchor lies. */
+  corner: Steps;
+  rafts: readonly RaftLife[];
+}
+
+/** Somewhere to stand, what one looks at from there, and the middle of the deck. As in `aloft.ts`. */
+export interface Overlook {
+  deck: { x: number; y: number; z: number; heading: number };
+  eye: [number, number, number];
+  target: [number, number, number];
+}
+
+/** A tower would cut the view of the visitor in two, so it stands at the side. */
+const isTall = ({ kind }: Structure): boolean => kind === 'wind-turbine';
+
+/** Meters to the side and ahead, turned with the town. */
+function turned(front: number, right: number, ahead: number): { x: number; z: number } {
+  const [s, c] = [Math.sin(front), Math.cos(front)];
+  return { x: right * c + ahead * s, z: ahead * c - right * s };
+}
+
+/** Whether a raft lies there on a day. */
+export const isAfloat = ({ from, until }: RaftLife, day: number): boolean =>
+  from <= day && day < until;
+
+/**
+ * Lays out a floating town. `unitsOf` stands one structure at a place, and `level` is the height of
+ * the still water, which bends away with the planet.
+ */
+export function planAtSea(
+  structures: readonly Structure[],
+  front: number,
+  unitsOf: (
+    structure: Structure,
+    at: { x: number; z: number; heading: number },
+    y: number,
+  ) => Placement[],
+  level: (x: number, z: number) => number,
+  /** Width and depth of a structure on its deck, in meters. */
+  roomOf: (structure: Structure) => { width: number; depth: number },
+): { placements: Placement[]; fleet: Fleet; stands: Stands } {
+  const placements: Placement[] = [];
+  const rafts = new Map<number, RaftLife>();
+  for (const { id, kind, cell, builtDay, sunkDay } of structures) {
+    if (kind !== 'raft' || cell === null) continue;
+    const at = placeOfCell(placeOf(cell), front);
+    // Where another one went down, the new raft waits in the picture until that one is out of sight.
+    const before = [...rafts.values()].findLast((raft) => raft.cell === cell);
+    const from = Math.max(builtDay, before ? before.until + SINKING_DAYS + CAST_DAYS : 0);
+    rafts.set(id, { id, cell, ...at, from, until: sunkDay ?? Infinity });
+    placements.push({
+      kind: 'raft',
+      variant: (cell * 7 + id) % RAFT_VARIANTS,
+      structure: id,
+      ...at,
+      y: level(at.x, at.z),
+      // All six sides are alike, so each raft can lie another way around, with its planks.
+      heading: front + (((cell * 5 + id) % 6) * Math.PI) / 3,
+      scale: 1,
+    });
+  }
+  placements.push(...linksOf([...rafts.values()], front, level));
+  const corner = cornerOf([...rafts.values()].map(({ cell }) => cell));
+  placements.push(...anchorOf([...rafts.values()], front, corner, level));
+
+  /** Who has each place on a raft, and until when. */
+  const taken = new Map<number, number[]>();
+  /** How many things found no place on their raft. */
+  let crowded = 0;
+  /** What stands on each raft, and until when. */
+  const stands = new Map<number, { spot: Spot; until: number }[]>();
+  // Tall and large things of a day choose first, because fewer places suit them.
+  const areaOf = (one: Structure): number => {
+    const { width, depth } = roomOf(one);
+    return width * depth;
+  };
+  const inOrder = structures
+    .filter(({ raft }) => raft !== null)
+    .sort(
+      (a, b) =>
+        a.builtDay - b.builtDay ||
+        Number(isTall(b)) - Number(isTall(a)) ||
+        slotsOf(b.kind) - slotsOf(a.kind) ||
+        areaOf(b) - areaOf(a) ||
+        a.id - b.id,
+    );
+  const { eye, target } = overlook(front, corner, level);
+  const view = Math.atan2(target[0] - eye[0], target[2] - eye[2]);
+  /** How far a place on a raft lies beside the middle of the view of the visitor, in radians. */
+  const beside = (raft: RaftLife, i: number): number => {
+    const { right, ahead } = PLACES[i]!;
+    const at = turned(front, right, ahead);
+    const way = Math.atan2(raft.x + at.x - eye[0], raft.z + at.z - eye[2]) - view;
+    return Math.abs(Math.atan2(Math.sin(way), Math.cos(way)));
+  };
+  for (const structure of inOrder) {
+    const raft = rafts.get(structure.raft!);
+    if (!raft) continue;
+    const until = taken.get(raft.id) ?? PLACES.map(() => -Infinity);
+    taken.set(raft.id, until);
+    const size = slotsOf(structure.kind);
+    const isFree = (i: number): boolean => until[i]! <= structure.builtDay;
+    const free = PLACES.map((_, i) => i).filter(
+      (i) => i % size === 0 && until.slice(i, i + size).every((_, k) => isFree(i + k)),
+    );
+    // Small things share a side, so that a large one finds the other side free.
+    const slot = isTall(structure)
+      ? free.sort((a, b) => beside(raft, b) - beside(raft, a))[0]
+      : (free.find((i) => size === 1 && !isFree(i ^ 1)) ?? free[0]);
+    if (slot === undefined) crowded += 1;
+    else until.fill(structure.clearedDay ?? Infinity, slot, slot + size);
+    const own =
+      slot === undefined ? [CROWDED[crowded % CROWDED.length]!] : PLACES.slice(slot, slot + size);
+    const middle = (value: (place: Place) => number): number =>
+      own.reduce((sum, place) => sum + value(place), 0) / own.length;
+    const wish = {
+      right: middle((p) => p.right),
+      ahead: middle((p) => p.ahead),
+      turn: own[0]!.turn,
+    };
+    const there = stands.get(raft.id) ?? [];
+    stands.set(raft.id, there);
+    const spot = findSpot(
+      roomOf(structure),
+      wish,
+      there.filter((one) => one.until > structure.builtDay).map((one) => one.spot),
+    );
+    there.push({ spot, until: structure.clearedDay ?? Infinity });
+    const at = turned(front, spot.right, spot.ahead);
+    placements.push(
+      ...unitsOf(
+        structure,
+        { x: raft.x + at.x, z: raft.z + at.z, heading: front + spot.turn },
+        level(raft.x, raft.z) + DECK_HEIGHT,
+      ),
+    );
+  }
+  return { placements, fleet: { front, corner, rafts: [...rafts.values()] }, stands };
+}
+
+/** A bridge with its joints for every two rafts that ever lay side by side. */
+function linksOf(
+  rafts: readonly RaftLife[],
+  front: number,
+  level: (x: number, z: number) => number,
+): Placement[] {
+  const links: Placement[] = [];
+  const byCell = new Map<number, RaftLife[]>();
+  for (const raft of rafts) byCell.set(raft.cell, [...(byCell.get(raft.cell) ?? []), raft]);
+  for (const raft of rafts)
+    for (let side = 0; side < 3; side += 1) {
+      for (const other of byCell.get(neighbors(raft.cell)[side]!) ?? []) {
+        const from = Math.max(raft.from, other.from);
+        const until = Math.min(raft.until, other.until);
+        if (from >= until) continue;
+        const [x, z] = [(raft.x + other.x) / 2, (raft.z + other.z) / 2];
+        links.push({
+          kind: 'raft-link',
+          variant: (raft.cell * 3 + side) % 3,
+          structure: null,
+          x,
+          y: level(x, z),
+          z,
+          heading: front + (side * Math.PI) / 3,
+          scale: 1,
+          from,
+          until,
+        });
+      }
+    }
+  return links;
+}
+
+/** Share of a raft, a bridge, or a home that has appeared on a day. Nothing shrinks at sea: it sinks. */
+export function risenAt(from: number, day: number): number {
+  return from <= 0 ? 1 : smoothstep(from - CAST_DAYS, from, day);
+}
+
+/** How far a raft has gone down on a day: meters, and how far it leans, in radians. */
+export function sunkAt(until: number, day: number): { depth: number; lean: number } {
+  const share = (day - until) / SINKING_DAYS;
+  if (share <= 0) return { depth: 0, lean: 0 };
+  // It fills on one side, leans, hangs there for a while, and then goes down all at once.
+  return {
+    depth: SINKS_METERS * Math.min(1.4, 0.12 * smoothstep(0, 0.4, share) + 0.9 * share ** 4),
+    lean: SINKS_LEAN * smoothstep(0, 0.62, share),
+  };
+}
+
+/**
+ * The outermost raft on the side from which the wind comes. The town fills its cells from the
+ * middle, so this one lies there before the row of which it is the corner is full. The choice holds
+ * for the whole time of a town. While no raft lies there, the sea anchor lies by itself.
+ */
+export function cornerOf(cells: Iterable<number>): Steps {
+  const all = new Set(cells);
+  let ring = 1;
+  while (all.has(cellAt(-ring - 1, ring + 1))) ring += 1;
+  return [-ring, ring];
+}
+
+/** The tube of the sea anchor: its place in meters. */
+export function anchorAt(front: number, corner: Steps): { x: number; z: number } {
+  const raft = placeOfCell(corner, front);
+  const at = turned(front + (ANCHOR_SIDE * Math.PI) / 3, SPAR.aside, RAFT_HALF + SPAR.out);
+  return { x: raft.x + at.x, z: raft.z + at.z };
+}
+
+/** The eye behind the foremost post of the watch, and a step beside it, so that nothing cuts the view. */
+const STAND = { back: 2.9, aside: -1, eye: 1.65 };
+/** The eye looks this far below the horizontal, as a share of the way. */
+const LOOKS_DOWN = 0.05;
+
+export function overlook(
+  front: number,
+  corner: Steps,
+  level: (x: number, z: number) => number,
+): Overlook {
+  const heading = front + VIEW_TURN;
+  const { x, z } = anchorAt(front, corner);
+  const to = turned(heading, STAND.aside, STAND_POST - STAND.back);
+  const floor = level(x, z) + STAND_FLOOR;
+  const eye: [number, number, number] = [x + to.x, floor + STAND.eye, z + to.z];
+  const far = 2.2 * PITCH;
+  return {
+    deck: { x, y: floor, z, heading },
+    eye,
+    target: [
+      eye[0] + Math.sin(heading) * far,
+      eye[1] - LOOKS_DOWN * far,
+      eye[2] + Math.cos(heading) * far,
+    ],
+  };
+}
+
+/** The sea anchor with the watch on it, and its gangway to each raft that ever lay beside it. */
+function anchorOf(
+  rafts: readonly RaftLife[],
+  front: number,
+  corner: Steps,
+  level: (x: number, z: number) => number,
+): Placement[] {
+  const at = anchorAt(front, corner);
+  const watch: Placement = {
+    kind: 'watch-spar',
+    variant: 0,
+    structure: null,
+    ...at,
+    y: level(at.x, at.z),
+    heading: front + VIEW_TURN,
+    scale: 1,
+  };
+  const heading = front + (ANCHOR_SIDE * Math.PI) / 3;
+  const ways = rafts
+    .filter(({ cell }) => cell === cellAt(...corner))
+    .map(({ x, z, from, until }): Placement => {
+      const gate = turned(heading, 0, GANGWAY_OUT);
+      const [atX, atZ] = [x + gate.x, z + gate.z];
+      return {
+        ...{ kind: 'spar-walk', variant: 0, structure: null, x: atX, y: level(atX, atZ), z: atZ },
+        ...{ heading, scale: 1, from, until },
+      };
+    });
+  return [watch, ...ways];
+}
+
+/** Names on the rail: how far apart they hang, from a post on, and how high the rows are, in meters. */
+const NAMES = {
+  first: 0.2,
+  step: 0.285,
+  rows: [1.055, 0.965, 0.875, 0.785, 0.695, 0.605, 0.515, 0.425, 0.335],
+};
+/** Rows of names that fill the whole rail before the next ones begin. */
+const ROWS_AT_ONCE = 3;
+
+/**
+ * Where the names of the dead hang: at the rail of the watch, one for each day in `days`. The first
+ * ones hang before the visitor. From there, the rows go back along both sides.
+ */
+export function namesOnRail(
+  days: readonly number[],
+  front: number,
+  corner: Steps,
+  level: (x: number, z: number) => number,
+): Placement[] {
+  const { x, z } = anchorAt(front, corner);
+  const y = level(x, z) + STAND_FLOOR;
+  const heading = front + VIEW_TURN;
+  // Both parts of the rail on one side begin and end with a post.
+  const inRow = (length: number): number =>
+    Math.floor((length - 2 * NAMES.first) / NAMES.step + 1e-6) + 1;
+  const [before, beside] = [inRow(STAND_SIDE), inRow(STAND_DEPTH - STAND_SIDE / 2)];
+  const columns = before + beside;
+  return days.flatMap((from, i): Placement[] => {
+    // The rail to the right of the post is the one that the visitor sees, so it comes first.
+    const side = i % 2 === 1 ? 1 : -1;
+    const place = Math.floor(i / 2);
+    const column = Math.floor(place / ROWS_AT_ONCE);
+    const row = Math.floor(column / columns) * ROWS_AT_ONCE + (place % ROWS_AT_ONCE);
+    const high = NAMES.rows[row];
+    if (high === undefined) return [];
+    const isBefore = column % columns < before;
+    const nth = isBefore ? column % columns : (column % columns) - before;
+    const along = (isBefore ? 0 : STAND_SIDE) + NAMES.first + nth * NAMES.step;
+    const [right, ahead] = alongStand(side, along, 0.03);
+    const at = turned(heading, right, STAND_POST + ahead);
+    return [
+      {
+        kind: 'name-plate',
+        variant: (i * 5 + 1) % PLATE_VARIANTS,
+        structure: null,
+        x: x + at.x,
+        y: y + high,
+        z: z + at.z,
+        heading: heading + Math.PI + (side * Math.PI) / (isBefore ? 6 : 2),
+        scale: 1,
+        from,
+      },
+    ];
+  });
+}

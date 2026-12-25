@@ -17,6 +17,7 @@ import {
   groundKelvinAt,
   type PlanetFacts,
 } from '../core/planet/physics.ts';
+import { dropletMicrometers } from './cloud-deck.ts';
 import { stormReach } from './sea.ts';
 import { withSmog } from './smog.ts';
 
@@ -170,8 +171,12 @@ export interface Look {
   radius: number;
   /** True where the visible surface is the top of a cloud deck. */
   cloudWorld: boolean;
+  /** True where a sea covers all the land, and the town floats on it. */
+  landless: boolean;
   /** Height of the settlement above that surface, for floating settlements. */
   floatHeight: number;
+  /** Radius of the droplets on top of that deck, in micrometers, or 0. */
+  droplets: number;
   /** Belts of cloud from pole to pole. A fast spin splits the winds into more of them. */
   belts: { count: number; contrast: number };
   gas: Medium;
@@ -184,8 +189,13 @@ export interface Look {
   scaleHeightKilometers: number;
   /** Share of the light that meets smog on its way to the ground, from 0 to 1. */
   smog: number;
-  /** What a storm adds to the haze for each unit of its optical depth, per meter. */
+  /** What the dust of a storm adds to the haze for each unit of its optical depth, per meter. */
   storm: Rgb;
+  /**
+   * Fog that a great storm whips up, as extinction per meter at the ground. 0 where storms carry dust.
+   * Over seas and wet land a storm is made of clouds, and what flies below them is drops.
+   */
+  stormFog: number;
   cloud: CloudLook;
   ground: GroundLook;
   climate: ClimateLook;
@@ -416,7 +426,9 @@ export function createLook(planet: Planet, facts: PlanetFacts): Look {
     key: planet.id,
     radius,
     cloudWorld: floating,
+    landless: facts.landless,
     floatHeight: floating ? 900 : 0,
+    droplets: floating ? dropletMicrometers(facts) : 0,
     belts: {
       count: clamp(2.2 * power(240 / Math.max(parameters.rotationHours, 5), 0.42), 1.2, 9),
       contrast: 0.45 + 0.55 * smoothstep(1000, 30, parameters.rotationHours),
@@ -444,6 +456,8 @@ export function createLook(planet: Planet, facts: PlanetFacts): Look {
     scaleHeightKilometers: facts.scaleHeightKilometers,
     smog: 1 - exp(-facts.site.smogAbove),
     storm: scale(hazeSlope, overhead / haze.scaleHeight),
+    // `isDusty` in the colony's environment draws the same line.
+    stormFog: floating || parameters.waterCoverage < 0.3 ? 0 : 0.0013,
     cloud,
     ground: floating ? cloudDeckGround(cloudColor, facts) : ground,
     climate: methane ? { ...climate, ice: climate.ice.map(() => 0) } : climate,

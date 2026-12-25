@@ -14,11 +14,15 @@ import {
  * The shapes of each way to build, so that a street does not repeat one home. The versions in
  * `objects/` differ by their seed alone, and that changes nothing that an eye could find: the corners of
  * two coils lie in the same places to the millimeter. These numbers move walls and windows.
+ *
+ * Every coil gets a closed foot. On frozen ground it can also stand on short feet with arches between
+ * them, so that its warmth does not thaw the soil. To the eye, such a house hovers, and dry loose soil
+ * below the floor keeps the warmth in as well.
  */
 const SHAPES: Readonly<Record<BuiltWay, readonly Readonly<Record<string, number>>[]>> = {
   coil: [
-    { size: 0.96, windows: 1 },
-    { size: 1.06, windows: 2 },
+    { size: 0.96, windows: 1, frigid: 0 },
+    { size: 1.06, windows: 2, frigid: 0 },
   ],
   strata: [
     { length: 0.75, windows: 3 },

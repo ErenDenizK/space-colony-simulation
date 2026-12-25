@@ -9,13 +9,17 @@ Whoever stops a colony at a strange year should be able to read its past from wh
 
 ## Decision
 
-The core writes down how a building ended, and no rule reads it. The picture shows three ways.
+The core writes down how a building ended, and no rule reads it. The picture shows five ways.
 
 | How it ended | What a visitor sees |
 |---|---|
 | Taken apart for its parts, or closed by the council | A floor and walls of one meter, clean cut |
 | A reactor whose fuel is burned | The reactor as it was, dark and dusty |
-| Worn out, given up, burned, or hit | The leaning wreck that was there before |
+| Burned | Bare ribs, dark rooms, and soot that fans out from every opening |
+| Hit by a meteorite | The leaning wreck, and a fresh crater with thrown blocks beside it |
+| Worn out or given up | The leaning wreck that was there before |
+
+What fires, quakes, and impacts leave on the ground is in [decision 0032](0032-what-disasters-leave.md).
 
 People outside walk for a reason that the record holds, instead of on random rounds. Whoever has several follows the first: a new stone, a stone on the day of the year, the ship, a repair, a newborn, school, somebody close in another house, a partner, work.
 

@@ -93,6 +93,19 @@ describe('the net of ways', () => {
     }
   });
 
+  it('leads to every mast that stands near the town', () => {
+    const masts = plan.placements.flatMap((p, row) => (p.kind === 'mast' ? [{ p, row }] : []));
+    expect(masts.length).toBeGreaterThan(0);
+    for (const { p, row } of masts) {
+      const way = ways.find(({ ends }) => ends.length === 1 && ends[0] === row);
+      if (!way) continue;
+      expect(Math.hypot(way.points[0]![0] - p.x, way.points[0]![1] - p.z)).toBeLessThan(1);
+      // Hardly anybody goes there, so it stays a narrow line.
+      expect(way.used).toBeLessThan(0.2);
+    }
+    expect(ways.some(({ ends }) => masts.some(({ row }) => ends[0] === row))).toBe(true);
+  });
+
   it('has no two ways side by side', () => {
     const corners = [...new Set(ways.flatMap(({ points }) => points.map(String)))].map((text) =>
       text.split(',').map(Number),

@@ -9,6 +9,7 @@ import { ICE, ICE_LOOK } from './ice.ts';
 import { ROCK } from './rock.ts';
 import { STONES, SURF, SWELL, WATER } from './sea.ts';
 import { SETTLED, SETTLED_MAP, SETTLED_VERTEX } from './settled.ts';
+import { WASH } from './wash.ts';
 
 export const TERRAIN_VERTEX = /* glsl */ `
 precision highp float;
@@ -284,7 +285,7 @@ Skin skinOf(vec3 p, vec3 up, vec3 land, float cover, float worn, inout vec3 colo
   // Hollows see less of the sky than the ground around them.
   float unpressed = open;
   float around = floorAt(at, vec2(0.3, 0.0), vec2(0.0, 0.3)).x;
-  open *= mix(1.0, clamp(1.0 + (here.x - around) * 9.0, 0.45, 1.08), covered);
+  open *= mix(1.0, clamp(1.0 + (here.x - around) * mix(9.0, 4.5, cover), 0.45, 1.08), covered);
   n = normalize(n - vec3(slope.x, 0.0, slope.y) * covered);
 
   float pressed = mix(worn, here.y, covered);
@@ -308,8 +309,11 @@ Skin skinOf(vec3 p, vec3 up, vec3 land, float cover, float worn, inout vec3 colo
   vec3 rock = texture(uStrata, vec2(texture(uNoise, vec3(at, 0.3) / 5.3).r, 0.5)).rgb * 0.85;
   color = mix(color, rock * mix(1.0, 0.62, wet), stone);
   // Below dry ground lies darker ground. Thin crust breaks through to the soil, deep snow only packs.
-  vec3 below = mix(uPlain * mix(0.62, 0.55, uSnowFeel.z * (1.0 - wet) * (1.0 - uWindFeel.w)), mix(uPlain * 0.5, uFrostColor * vec3(0.72, 0.79, 0.88), deep), cover);
-  color = mix(color, below, pressed * mix(0.85, 0.7, cover) * (1.0 - stone));
+  // Packed snow is grayer than the powder around it, because its grains have grown together.
+  vec3 below = mix(uPlain * mix(0.62, 0.55, uSnowFeel.z * (1.0 - wet) * (1.0 - uWindFeel.w)), mix(uPlain * 0.5, color * vec3(0.66, 0.72, 0.79), deep), cover);
+  color = mix(color, below, pressed * mix(0.85, 0.95, cover) * (1.0 - stone));
+  // Where most people go, all that was loose and light is gone, and what is left lies packed.
+  color *= 1.0 - 0.24 * smoothstep(0.35, 0.95, worn) * (1.0 - stone);
   skin.snow *= 1.0 - pressed * (1.0 - deep) * 0.7;
   // Damp soil is dark, and darkest where water stands.
   vec4 patchy = texture(uNoise, vec3(at, 1.7) / 47.0);
@@ -462,6 +466,7 @@ ${ICE}
 ${SWELL}
 ${STONES}
 ${WATER}
+${WASH}
 ${ICE_LOOK}
 in float vLift;
 #else
@@ -637,7 +642,8 @@ void main() {
   if (wet >= 1.0 && ice <= 0.0 && sea < -4.0 * edge && shore.depth > 1.5) {
     // Open water has nothing in common with the ground, and most of the picture may be water.
     Light above = lightAt(vPosition, up, open, uPlain);
-    outColor = vec4(waterAt(vPosition, up, eye, away, uPlain * 0.6, planet, above, shore), 1.0);
+    float under = uAfloat.z > 0.5 ? washed(vPosition.xz, vLift, foot, shore) : 1.0;
+    outColor = vec4(waterAt(vPosition, up, eye, away, uPlain * 0.6, planet, above, shore) * under, 1.0);
     return;
   }
 #endif
@@ -723,6 +729,8 @@ void main() {
     color = coverColor(cover, land, planet, altitude, foot, color);
     // The same rock as the body that takes the block's place near the eye. Its size counts as 1.
     if (block) color = rockColor(vPosition, vPosition, up, 1.0, 0.5 * vCover.y - 0.12, vCover.z, away, n);
+    color = blackened(color, settled.dark);
+    skin.powder *= 1.0 - settled.dark;
   }
 
 #ifdef SEA

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { RULES_VERSION } from '../../src/core/colony/engine.ts';
 import { writeReport } from '../../src/core/colony/report.ts';
 import {
@@ -110,16 +110,16 @@ describe('one visit', () => {
     const first = (await colony.catchUp())!;
     expect(first.state.clock.day).toBe(300);
     expect(colony.lastDay).toBe(300);
-    expect(colony.isBehind).toBe(false);
+    expect(colony.hasNews).toBe(false);
     page.day = 309.9;
-    expect(colony.isBehind).toBe(false);
+    expect(colony.hasNews).toBe(false);
     page.day = 310.1;
-    expect(colony.isBehind).toBe(true);
+    expect(colony.hasNews).toBe(true);
     expect((await colony.catchUp())!.state.clock.day).toBe(310);
     // A clock that is set back takes nothing back that has been seen.
     page.day = 200;
     expect(colony.day).toBeCloseTo(310.1);
-    expect(colony.isBehind).toBe(false);
+    expect(colony.hasNews).toBe(false);
     expect(page.asked.every((day, i) => day <= [303.5, 310.2][i]!)).toBe(true);
   });
 
@@ -174,12 +174,12 @@ describe('one visit', () => {
   it('waits for the landing without living anything', async () => {
     const { page, means } = pageAt(-2);
     const colony = new SharedColony(rehearsal, means);
-    expect(colony.isBehind).toBe(false);
+    expect(colony.hasNews).toBe(false);
     expect(textOf(colony)).toContain('A ship is on its way');
     colony.remember(null);
     expect(page.kept.size).toBe(0);
     page.day = 0.01;
-    expect(colony.isBehind).toBe(true);
+    expect(colony.hasNews).toBe(true);
     expect((await colony.catchUp())!.state.clock.day).toBe(0);
   });
 
@@ -192,8 +192,90 @@ describe('one visit', () => {
     page.day = 313;
     expect(await colony.catchUp()).toBeNull();
     expect(page.asked).toHaveLength(1);
-    expect(colony.isBehind).toBe(false);
+    expect(colony.hasNews).toBe(false);
     expect(textOf(colony)).toContain('Load it again');
+  });
+
+  it('does not say that nothing has changed when it cannot know', async () => {
+    let published = { ...index, file: null };
+    const { page, means } = pageAt(303, real, () => published);
+    const colony = new SharedColony(real, means);
+    await colony.catchUp();
+    colony.remember(null);
+    published = { ...published, commit: 'def' };
+    page.day = 303 + 60;
+    await colony.catchUp();
+    expect(colony.greeting.opening).toBe('You were here two days ago.');
+    expect(colony.greeting.lines).toHaveLength(1);
+    // The page that takes over tells the same visitor what has happened.
+    colony.remember(null);
+    const next = new SharedColony(real, { ...means, commit: 'def' });
+    await next.catchUp();
+    expect(next.greeting.opening).toBe('You were here two days ago. Two months have passed there.');
+  });
+
+  it('keeps the news of a night until they have been told', async () => {
+    const { page, means } = pageAt(303);
+    const colony = new SharedColony(rehearsal, means);
+    await colony.catchUp();
+    colony.remember(null);
+    // Two days later, the page still shows the old colony, whatever the visitor does with it.
+    page.day = 303 + 60;
+    colony.remember(null);
+    const loaded = new SharedColony(rehearsal, means);
+    await loaded.catchUp();
+    await colony.catchUp();
+    for (const { greeting } of [loaded, colony])
+      expect(greeting.opening).toBe('You were here two days ago. Two months have passed there.');
+  });
+
+  it('lets news wait while the visitor looks at something else', async () => {
+    const { page, means } = pageAt(303);
+    const colony = new SharedColony(rehearsal, means);
+    await colony.catchUp();
+    colony.remember(null);
+    const { greeting } = colony;
+    page.day = 303 + 60;
+    // They press "From the landing on" while the answer is on its way.
+    expect(await colony.catchUp(() => false)).toBeNull();
+    expect(colony.lastDay).toBe(300);
+    expect(colony.greeting).toBe(greeting);
+    expect(colony.hasNews).toBe(true);
+    expect((await colony.catchUp())!.state.clock.day).toBe(360);
+    expect(page.asked).toHaveLength(2);
+    expect(colony.lastDay).toBe(360);
+    expect(colony.hasNews).toBe(false);
+  });
+
+  it('asks again when the network has been away, and then says nothing of it', async () => {
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => {});
+    let isAway = false;
+    const { page, means } = pageAt(303, real, () => {
+      if (isAway) throw new TypeError('Failed to fetch');
+      return { ...index, file: null };
+    });
+    const second = 1000 / 2_880_000;
+    const colony = new SharedColony(real, means);
+    await colony.catchUp();
+    colony.remember(null);
+    isAway = true;
+    page.day = 303 + 30;
+    const pauses: number[] = [];
+    for (let i = 0; i < 6; i += 1) {
+      expect(await colony.catchUp()).toBeNull();
+      // One failure right after waking up is not worth a word.
+      expect(textOf(colony).includes('It goes on trying.')).toBe(i > 0);
+      let waited = 0;
+      for (; !colony.hasNews; waited += 1) page.day += second;
+      pauses.push(waited);
+    }
+    expect(pauses.map((pause) => Math.round(pause / 4) * 4)).toEqual([4, 8, 16, 32, 60, 60]);
+    expect(quiet).toHaveBeenCalledTimes(1);
+    isAway = false;
+    expect(await colony.catchUp()).not.toBeNull();
+    expect(colony.greeting.opening).toContain('A month has passed there.');
+    expect(textOf(colony)).not.toContain('trying');
+    quiet.mockRestore();
   });
 
   it('shows the empty town for as long as somebody comes', async () => {
@@ -211,7 +293,7 @@ describe('one visit', () => {
     expect(later.greeting.lines).toHaveLength(1);
     expect(textOf(later)).toMatch(/people lived here then\. Nobody lives here now\./);
     page.day = 6400;
-    expect(later.isBehind).toBe(false);
+    expect(later.hasNews).toBe(false);
   });
 
   it('works without a memory', async () => {

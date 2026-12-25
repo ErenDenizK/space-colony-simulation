@@ -2,6 +2,13 @@
 
 import { describe, expect, it } from 'vitest';
 import type { Structure } from '../../src/core/colony/types.ts';
+import {
+  HANGING,
+  MOORING_LENGTH,
+  PLUMB_LAG,
+  PLUMB_LENGTH,
+  mooringRise,
+} from '../../src/view/objects/ropes.ts';
 import { generatePlanet } from '../../src/core/planet/generate.ts';
 import { derivePlanet } from '../../src/core/planet/physics.ts';
 import { findPreset } from '../../src/core/planet/presets.ts';
@@ -25,6 +32,9 @@ function houses(count: number): Structure[] {
     repair: 0,
     improvised: false,
     clearedDay: null,
+    raft: null,
+    cell: null,
+    sunkDay: null,
     timeline: [],
   }));
 }
@@ -141,6 +151,58 @@ describe('a floating town', () => {
       );
       if (own.length > 0) expect(deck.from).toBe(Math.min(...own.map((p) => p.structure! * 30)));
     }
+  });
+
+  it('ties every raft to another one, and hangs lines into the clouds', () => {
+    const plants = houses(2).map((item) => ({
+      ...item,
+      id: 120 + item.id,
+      kind: 'water-plant' as const,
+      builtDay: 50,
+    }));
+    const town = [...houses(120), ...plants];
+    const { placements } = planSettlement(town, flat, null, 0.7, 'lines');
+    const decks = placements.filter((p) => p.kind === 'platform');
+    /** Decks from which a point hangs, by its height above them. */
+    const hangsAt = (x: number, y: number, z: number, from: number) =>
+      decks.filter((deck) => {
+        const up = y - deck.y;
+        return (
+          Math.hypot(deck.x - x, deck.z - z) < 18.5 && up > -2 && up < 9 && (deck.from ?? 0) <= from
+        );
+      });
+    const ropes = placements.filter((p) => p.kind === 'mooring');
+    const plumbs = placements.filter((p) => p.kind === 'plumb-line');
+    expect(ropes.length).toBeGreaterThan(20);
+    // Water comes up where there is a plant for it.
+    expect(plumbs.length).toBeGreaterThan(0);
+    expect(plumbs.length).toBeLessThan(3);
+    const others = placements.filter((p) => p.kind === 'hanging');
+    expect(others.length).toBeGreaterThan(5);
+    for (const { variant, x, y, z, from = 0 } of others)
+      expect(hangsAt(x, y + HANGING[variant]!.length, z, from)).not.toEqual([]);
+    for (const { variant, x, y, z, heading, scale, from = 0 } of ropes) {
+      const length = MOORING_LENGTH * scale;
+      const rise = mooringRise(variant) * length;
+      const starts = hangsAt(x, y, z, from);
+      const ends = hangsAt(
+        x + Math.sin(heading) * length,
+        y + rise,
+        z + Math.cos(heading) * length,
+        from,
+      );
+      expect(starts).not.toEqual([]);
+      expect(ends).not.toEqual([]);
+    }
+    for (const { x, y, z, heading, from = 0 } of plumbs)
+      expect(
+        hangsAt(
+          x - Math.sin(heading) * PLUMB_LAG,
+          y + PLUMB_LENGTH,
+          z - Math.cos(heading) * PLUMB_LAG,
+          from,
+        ),
+      ).not.toEqual([]);
   });
 });
 

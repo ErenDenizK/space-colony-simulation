@@ -14,40 +14,40 @@ He also asked questions that the list did not answer. Designers look for answers
 |---|---|---|
 | How would people hold on at sea, on a world without land? | On hulls that wear out, because the sea gives no iron | [S](#s-a-town-at-sea) |
 | Does what we look at feel like a screenshot, or as if somebody had stood there? | It did feel like a screenshot. Now the eye rests on foot, on the heap of soil outside the town | [P](#p-as-if-somebody-had-stood-there) |
-| What visible thing changes when radiation, power, heat, or morale change? | Lamps go out in an order that people chose, beds stand empty, frost covers what was warm, and nobody is outside | [C](#c-signs-of-how-it-goes) |
+| What visible thing changes when radiation, power, heat, or morale change? | Lamps go out in an order that people chose, beds stand empty, frost covers what was warm, and nobody is outside. What is broken goes dark | [C](#c-signs-of-how-it-goes) |
 | Can the same system be beautiful and kill? | Yes, and the air decides which of the two people get | [W](#w-weather-with-two-faces) |
-| What is under our feet? | One kind of rock today. It should decide where a town stands, what it digs, and what runs out | [G](#g-the-ground-under-a-town) |
+| What is under our feet? | Ore, rock, ice, or only water. It decides where a town stands, what it digs, and what runs out | [G](#g-the-ground-under-a-town) |
 | What do neighbors, moons, and magnetic fields change, and can the movement go outward? | With a giant in the sky, its distance decides everything else. The way down to a window goes on outward, to the whole system | [8](#8-the-moon-of-a-giant) |
 | What is missing before a known world is recognized? | A rule for what starlight does to methane. Titan's orange comes out of it, and Pluto's blue haze as well | [K](#k-known-worlds-from-their-causes) |
-| Who stays for whom, who does not speak to whom, and who is left alone when somebody dies? Can a colony hold on or fall apart because of it? | Open. It goes in only if it passes the test that the quarters of a town failed | [T](#t-ties-between-people) |
-| Where does the person outside come from, and to whom do they go? Can the page begin with one person and move away as the colony grows? | Today they walk at random. Each of them should have an errand that the record knows | [T](#t-ties-between-people) |
-| Which events are only a line in the log? | Most of them. A quake, an impact, a flare, and a fire should each leave something in the town that can be read years later | [M](#m-marks-that-events-leave) |
-| Is it worth looking at on any world, in any year, at any hour? | Not known. A draw by lot will say it, with every picture kept, the poor ones too | [A](#a-any-moment) |
-| Where and why does one surface turn into another: sand into rock, plain into hill, sea into land, ground into a wall? | Nowhere yet. Colors were blended, and things stood on the ground as if put down there | [N](#n-where-one-thing-turns-into-another) |
+| Who stays for whom, who does not speak to whom, and who is left alone when somebody dies? Can a colony hold on or fall apart because of it? | Grief falls on friends first, and some do not speak to each other. In [264 pairs of runs](decisions/0024-friends-and-grief.md), it did not decide whether a colony ends | [T](#t-ties-between-people) |
+| Where does the person outside come from, and to whom do they go? Can the page begin with one person and move away as the colony grows? | Each of them has an errand that the record knows. The page begins with one person | [T](#t-ties-between-people) |
+| Which events are only a line in the log? | Fewer. A quake, an impact, a flare, and a fire each leave something in the town that can be read years later | [M](#m-marks-that-events-leave) |
+| Is it worth looking at on any world, in any year, at any hour? | More often than not. Worlds with air and weather hold up. Ice without air is the weakest | [A](#a-any-moment) |
+| Where and why does one surface turn into another: sand into rock, plain into hill, sea into land, ground into a wall? | At the shore, at the foot of a house, at the foot of a hill, and around a stone, each by a cause: wind, water, slope, and feet | [N](#n-where-one-thing-turns-into-another) |
 | A colony in orbit, a world where nothing presses, or a whole system: which gives a truly different life? | Being weighed | [O](#o-more-ways-to-live) |
 
 ## The ranking
 
-Ranked again on 2026-12-25 at 15:30 UTC, with these questions beside the list. The ground comes first now, because Eren saw it on a real graphics card and did not believe it. Then come the worlds themselves. Light, color, and the look of the air wait, because another session tries them out in three directions.
+Ranked on 2026-12-25 with these questions beside the list. Most of it is built now. What comes next stands in the [plan](plan.md#what-comes-next).
 
 | | What a visitor would notice | Needs | State |
 |---|---|---|---|
 | 1, 2, 3, 6, P | Planets that differ, a century told in a minute, the laboratory, lives, a place to stand | | Built |
-| N | [Where one thing turns into another](#n-where-one-thing-turns-into-another): waves that arrive, sand behind a house, a hill that begins at the town, craters that are holes | | In work |
-| 4 | [Large towns that fail](#4-large-towns-that-fail-for-reasons) slowly, for reasons that can be followed | | Built, being repaired after three skeptics |
-| 8 | [The moon of a giant](#8-the-moon-of-a-giant): a striped planet over the roofs that warms the ground and shakes it. **It becomes the first world that a visitor meets**, and Mars stays for testing | | In work |
-| 8b | [The way outward](#8-the-moon-of-a-giant): from the lit window to a point of light beside its star, with home as another point | 8 | In work |
+| N | [Where one thing turns into another](#n-where-one-thing-turns-into-another): waves that arrive, sand behind a house, a hill that begins at the town, craters that are holes | | Built, being judged in gray pictures |
+| 4 | [Large towns that fail](#4-large-towns-that-fail-for-reasons) slowly, for reasons that can be followed | | Built |
+| 8 | [The moon of a giant](#8-the-moon-of-a-giant): a striped planet over the roofs that warms the ground and shakes it. **It is the first world that a visitor meets**, and Mars stays for testing | | Built |
+| 8b | [The way outward](#8-the-moon-of-a-giant): from the lit window to a point of light beside its star, with home as another point | 8 | Built |
 | K | [Known worlds from their causes](#k-known-worlds-from-their-causes): Titan is orange, and lives by kites | | Titan is built, without its lakes |
-| C | [Signs](#c-signs-of-how-it-goes) by which one sees how a colony fares, before the log says it | | In work |
-| S | [A town at sea](#s-a-town-at-sea) on a world without land | | Water nearly done, town designed |
-| G | [The ground under a town](#g-the-ground-under-a-town): rock, ore, and ice that decide its place and its fate | | Being designed |
-| W | [Weather with two faces](#w-weather-with-two-faces): feathers of ice that stop the turbines, a sky that shines where the air holds the storm | C | Designed |
-| T | [Ties between people](#t-ties-between-people): grief that falls on some and not on all, errands outside, one person to begin with | | Ties in trial, errands being designed |
-| V | Objects that move: doors, gates, bodies that walk by their own joints. Bodies and houses for each world come from the session that designs objects | | In work |
-| M | [Marks that events leave](#m-marks-that-events-leave) in the town | C, V | Being designed |
-| X | [The drill](#x-the-drill): somebody who knows nothing adds a world, a structure, an event, and a system from the documents alone | first merges | Next |
-| A | [Any moment](#a-any-moment) drawn by lot | first merges | Next |
-| O | [More ways to live](#o-more-ways-to-live): a station, a system, and the shared colony that lives by the real calendar | 8b | Being weighed |
+| C | [Signs](#c-signs-of-how-it-goes) by which one sees how a colony fares, before the log says it | | Built |
+| S | [A town at sea](#s-a-town-at-sea) on a world without land | | Built: [Undine](decisions/0033-a-town-at-sea.md) |
+| G | [The ground under a town](#g-the-ground-under-a-town): rock, ore, and ice that decide its place and its fate | | Built: [metal needs rock](decisions/0030-metal-needs-rock.md) |
+| W | [Weather with two faces](#w-weather-with-two-faces): feathers of ice that stop the turbines, a sky that shines where the air holds the storm | C | Partly built: fog, storms, glow. Ice on masts is open |
+| T | [Ties between people](#t-ties-between-people): grief that falls on some and not on all, errands outside, one person to begin with | | Built: ties, errands, and one person to begin with |
+| V | Objects that move: doors, gates, bodies that walk by their own joints. Bodies and houses for each world come from the session that designs objects | | Built. Doors still stay shut |
+| M | [Marks that events leave](#m-marks-that-events-leave) in the town | C, V | Built: [what disasters leave](decisions/0032-what-disasters-leave.md) |
+| X | [The drill](#x-the-drill): somebody who knows nothing adds a world, a structure, an event, and a system from the documents alone | first merges | One agent got through by reading the code. A second try is open |
+| A | [Any moment](#a-any-moment) drawn by lot | first merges | Eight lots drawn, and it goes on |
+| O | [More ways to live](#o-more-ways-to-live): a station, a system, and the shared colony that lives by the real calendar | 8b | The shared colony is built. Two towns under one star are designed |
 | 7 | [Settlements with a past](#7-settlements-with-a-past): age, names, a place for the dead | | A field of stones is built. At the end, the eye stands among them |
 | 9 | [A link that opens the colony](#9-a-link-that-opens-the-colony), and a page that fits every window | | Questions and lives work, low windows as well |
 | 10 | [Sound](#10-sound), off until somebody asks. Only Eren can judge it | W | |

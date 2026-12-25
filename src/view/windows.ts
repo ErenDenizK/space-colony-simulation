@@ -21,7 +21,9 @@ const NEVER_CLOSED: ReadonlySet<ObjectKind> = new Set<ObjectKind>([
   ...kindsWhere(({ openAtNight }) => openAtNight),
   'landing-pad',
   'gangway',
+  'plumb-line',
   'stores-rack',
+  'deck-lamp',
 ]);
 
 /**

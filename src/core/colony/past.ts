@@ -44,6 +44,12 @@ export function pastUntil(state: ColonyState, day: number): Record<string, unkno
       parents: person.parents,
       children: upTo(person.children, day, (child) => people[child]?.arrivedDay ?? 0),
       homes: upTo(person.homes, day, (home) => home.day),
+      trades: kept(
+        person.trades,
+        day,
+        (trade) => trade.day,
+        (trade) => trade,
+      ),
       partners: upTo(person.partners, day, (bond) => bond.from).map((bond) =>
         bond.until !== null && bond.until > day ? { ...bond, until: null, end: null } : bond,
       ),
@@ -56,12 +62,15 @@ export function pastUntil(state: ColonyState, day: number): Record<string, unkno
       end: person.end && person.end.day <= day ? person.end : null,
     })),
     structures: upTo(state.structures, day, (structure) => structure.builtDay).map(
-      ({ id, kind, number, builtDay, clearedDay, timeline }) => ({
+      ({ id, kind, number, builtDay, clearedDay, raft, cell, sunkDay, timeline }) => ({
         id,
         kind,
         number,
         builtDay,
         clearedDay: over(clearedDay),
+        raft,
+        cell,
+        sunkDay: over(sunkDay),
         timeline: upTo(timeline, day, (change) => change.day),
       }),
     ),

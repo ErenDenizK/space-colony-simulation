@@ -11,7 +11,8 @@
 import { clamp } from '../core/math.ts';
 import { WORKPLACES } from './errands.ts';
 import type { WornPath } from './paths.ts';
-import { objectModel } from './objects/catalog.ts';
+import { objectModel, type ObjectKind } from './objects/catalog.ts';
+import { Plot } from './plot.ts';
 import type { Placement } from './settlement.ts';
 import { doorOf } from './settling.ts';
 
@@ -24,6 +25,10 @@ export interface Way {
   used: number;
   /** Half the width that one of them needs, in meters. Rovers need more than feet. */
   half: number;
+  /** How many rovers a day drive there to load and unload. */
+  loads: number;
+  /** Direction in which they come out of the gate at its first end, as an angle around y. */
+  gate: number | null;
 }
 
 /** A straight piece of a way, as the map draws it. */
@@ -32,8 +37,8 @@ export interface Stretch {
   to: readonly [number, number];
   /** Half the width of the pressed ground, in meters. */
   half: number;
-  /** How firmly it is pressed, from 0 to 1. */
-  pressed: number;
+  /** How many people walk there, against everybody of one house on the way to the square. */
+  load: number;
 }
 
 const CELL = 3;
@@ -42,6 +47,33 @@ const SIZE = HALF * 2 + 1;
 /** Trodden ground is this much easier to walk on than open ground. */
 const TRODDEN = 0.55;
 const BLOCKED = 60;
+
+/** How many people walk to a thing itself, against everybody of one house on the way to the square. */
+const CALLS: Partial<Record<ObjectKind, number>> = {
+  house: 1,
+  greenhouse: 0.5,
+  stone: 0.2,
+  mast: 0.08,
+  'wind-turbine': 0.08,
+  'high-kite': 0.1,
+  'solar-field': 0.12,
+  'battery-bank': 0.15,
+  'heat-well': 0.2,
+};
+const OFTEN = 0.4;
+/** Rovers a day that bring goods to the gate of a hall and take others away. */
+const LOADS: Partial<Record<ObjectKind, number>> = {
+  workshop: 3,
+  foundry: 3,
+  'electronics-works': 1.5,
+  'staffed-electronics-works': 1.5,
+  'water-plant': 1,
+  'oxygen-plant': 1,
+  // What rovers brought there once, and what is mended now and then.
+  house: 0.03,
+};
+/** How far whoever mends a mast goes from the nearest way at most, in meters. */
+const MAST_METERS = 90;
 
 /**
  * How much the ways of one trade are used against the way to the square, and how far people make a
@@ -69,6 +101,11 @@ export function waysOf(placements: readonly Placement[], paths: readonly WornPat
   let ways = planned.get(paths);
   if (!ways) planned.set(paths, (ways = planWays(placements, paths)));
   return ways;
+}
+
+/** Gives a town ways that were planned elsewhere, because it has no open ground to cross. */
+export function keepWays(paths: readonly WornPath[], ways: Way[]): void {
+  planned.set(paths, ways);
 }
 
 function planWays(placements: readonly Placement[], paths: readonly WornPath[]): Way[] {
@@ -105,24 +142,62 @@ function planWays(placements: readonly Placement[], paths: readonly WornPath[]):
     ]);
     const door = doorOf(placements[placement]!);
     if (door && placements[placement]!.kind === 'house') line[0] = [door.x, door.z];
-    ways.push({ ends: [placement], points: line, used: 1, half: width > 2 ? TRACK : 0.3 });
+    const { kind } = placements[placement]!;
+    const isTrack = width > 2;
+    ways.push({
+      ends: [placement],
+      points: line,
+      used: CALLS[kind] ?? OFTEN,
+      half: isTrack ? TRACK : 0.3,
+      loads: isTrack ? 2 : (LOADS[kind] ?? 0),
+      gate: LOADS[kind] ? (door?.heading ?? null) : null,
+    });
     tread(line);
   }
+  // Nobody lives at a mast, but somebody climbs it now and then, and always goes there the same way.
+  const corners = ways.flatMap(({ points }) => points);
+  placements.forEach((p, row) => {
+    if (p.kind !== 'mast' || corners.length === 0) return;
+    const away = ([x, z]: readonly [number, number]): number => Math.hypot(x - p.x, z - p.z);
+    const nearest = corners.reduce((best, corner) => (away(corner) < away(best) ? corner : best));
+    if (away(nearest) > MAST_METERS || away(nearest) < 2) return;
+    ways.push({
+      ends: [row],
+      points: [[p.x, p.z], nearest],
+      used: CALLS.mast!,
+      half: 0.3,
+      loads: 0,
+      gate: null,
+    });
+  });
 
+  const field: Field = {
+    from: new Int32Array(cost.length),
+    source: new Int32Array(cost.length),
+    total: new Float64Array(cost.length),
+  };
   const homes = placements.flatMap((p, row) => (p.kind === 'house' ? [row] : []));
   const doors = placements.map((p) => doorOf(p));
-  /** Ground right before a door is free, whatever stands beside it. */
-  const start = (row: number): number => {
-    const door = doors[row]!;
-    return cellOf(door.x + 1.5 * Math.sin(door.heading), door.z + 1.5 * Math.cos(door.heading));
+  /** Where whoever goes straight on from a door has passed the walls beside it. */
+  const offs = placements.map((p, row) => {
+    const door = doors[row];
+    return door ? new Plot(p).leftFrom([door.x, door.z], door.heading) : null;
+  });
+  const start = (row: number): number => cellOf(...offs[row]!);
+  /** The straight piece from a door, or nothing where the door is beside the walls already. */
+  const straightFrom = (row: number | undefined): [number, number][] => {
+    const [door, off] = [doors[row ?? -1], offs[row ?? -1]];
+    return door && off && Math.hypot(off[0] - door.x, off[1] - door.z) > 0.01
+      ? [[door.x, door.z]]
+      : [];
   };
   const link = (home: number, other: number, used: number, from: Int32Array): void => {
-    const line: [number, number][] = [[doors[home]!.x, doors[home]!.z]];
+    const line: [number, number][] = [offs[home]!];
     for (let cell = start(home); cell >= 0 && line.length < 400; cell = from[cell]!)
       line.push(placeOf(cell));
-    line.push([doors[other]!.x, doors[other]!.z]);
+    line.push(offs[other]!);
     const points = smooth(line);
-    ways.push({ ends: [home, other], points, used, half: 0.3 });
+    ways.push({ ends: [home, other], points, used, half: 0.3, loads: 0, gate: null });
     tread(points);
   };
 
@@ -134,7 +209,8 @@ function planWays(placements: readonly Placement[], paths: readonly WornPath[]):
     );
     const goals = found.find((rows) => rows.length > 0);
     if (!goals) continue;
-    const { from, total, source } = search(cost, goals.map(start), WORK.farthest / CELL);
+    const { from, total, source } = field;
+    search(cost, goals.map(start), homes.map(start), WORK.farthest / CELL, field);
     for (const home of homes) {
       const cell = start(home);
       if (cell >= 0 && total[cell]! < Infinity) link(home, goals[source[cell]!]!, WORK.used, from);
@@ -154,12 +230,32 @@ function planWays(placements: readonly Placement[], paths: readonly WornPath[]):
     // Seen from the neighbor's door, so that the way can be followed from this one.
     for (const { row } of near) {
       known.add([home, row].sort((a, b) => a - b).join());
-      const { from, total } = search(cost, [start(row)], (2.2 * NEIGHBOR_METERS) / CELL);
+      const { from, total } = field;
       const cell = start(home);
+      search(cost, [start(row)], [cell], (2.2 * NEIGHBOR_METERS) / CELL, field);
       if (cell >= 0 && total[cell]! < Infinity) link(home, row, 0.3, from);
     }
   }
-  return join(ways);
+  // Ways only join each other where they have passed the walls, so nobody turns before that.
+  const straight = ways.map(({ ends, points }) => {
+    const [first] = straightFrom(ends[0]);
+    if (ends.length > 1) return { before: first ? [first] : [], after: straightFrom(ends[1]) };
+    const [[x, z]] = points as [[number, number]];
+    const isDoor = first && Math.hypot(first[0] - x, first[1] - z) < 0.01;
+    return { before: isDoor ? [first] : [], after: [] };
+  });
+  const joined = join(
+    ways.map((way, i) =>
+      way.ends.length === 1
+        ? { ...way, points: way.points.slice(straight[i]!.before.length) }
+        : way,
+    ),
+    homes.map((row) => new Plot(placements[row]!)),
+  );
+  return joined.map((way, i) => ({
+    ...way,
+    points: [...straight[i]!.before, ...way.points, ...straight[i]!.after],
+  }));
 }
 
 /** Two ways this close to each other, in meters, are one: whoever comes later takes the older one. */
@@ -172,30 +268,31 @@ const PIECE = 3;
 /**
  * Lets ways that run side by side share their corners. Feet widen a way before they wear a second
  * one next to it. The ways to the square come first. Doors stay where they are, and so do the wide
- * tracks, because rovers keep to them.
+ * tracks, because rovers keep to them. No way crosses one of the `plots`.
  */
-function join(ways: readonly Way[]): Way[] {
+function join(ways: readonly Way[], plots: readonly Plot[]): Way[] {
   interface Knot {
     x: number;
     z: number;
     fixed: boolean;
     next: Map<Knot, number>;
   }
-  const cells = new Map<string, Knot[]>();
+  const cells = new Map<number, Knot[]>();
   const cornerAt = (x: number, z: number, within: number, fixed: boolean): Knot => {
     const [i, k] = [Math.floor(x / JOINS), Math.floor(z / JOINS)];
     let nearest: Knot | null = null;
     let least = within;
     for (let di = -1; di <= 1; di += 1)
       for (let dk = -1; dk <= 1; dk += 1)
-        for (const corner of cells.get(`${i + di},${k + dk}`) ?? []) {
+        for (const corner of cells.get(pairOf(i + di, k + dk)) ?? []) {
           const away = Math.hypot(corner.x - x, corner.z - z);
           if (away < least) [nearest, least] = [corner, away];
         }
     if (nearest) return nearest;
     const corner = { x, z, fixed, next: new Map<Knot, number>() };
-    const key = `${i},${k}`;
-    cells.set(key, [...(cells.get(key) ?? []), corner]);
+    const near = cells.get(pairOf(i, k));
+    if (near) near.push(corner);
+    else cells.set(pairOf(i, k), [corner]);
     return corner;
   };
   const lines = ways.map(({ points, used, half }) => {
@@ -230,7 +327,21 @@ function join(ways: readonly Way[]): Way[] {
     });
     loose.forEach((corner, i) => ([corner.x, corner.z] = moved[i]!));
   }
-  return ways.map((way, i) => ({ ...way, points: lines[i]!.map(({ x, z }) => [x, z] as const) }));
+  for (const corner of loose)
+    for (const plot of plots) [corner.x, corner.z] = plot.beside([corner.x, corner.z]);
+  return ways.map((way, i) => {
+    const points = lines[i]!.map(({ x, z }) => [x, z] as const);
+    return { ...way, points: plots.reduce(roundTheEdge, points) };
+  });
+}
+
+/** Leads a way around the corner of a plot that it would cut. In both directions, it is the same. */
+function roundTheEdge(points: Way['points'], plot: Plot): Way['points'] {
+  return points.flatMap((from, i) => {
+    const to = points[i + 1];
+    const corner = to && plot.cornerBetween(from, to);
+    return corner ? [from, corner] : [from];
+  });
 }
 
 /** The same line with corners at nearly equal distances. */
@@ -252,15 +363,28 @@ function resample(line: Way['points'], step: number): [number, number][] {
   return out;
 }
 
-/** Finds the easiest way from everywhere to the nearest of some cells. */
+/** What a search has found for each cell: the next one on the way, the goal, and what it costs. */
+interface Field {
+  from: Int32Array;
+  source: Int32Array;
+  total: Float64Array;
+}
+
+/**
+ * Finds the easiest way to the nearest of some cells. It begins at these goals, and ends once all
+ * `starts` are reached, or at the largest cost. What it found before is lost.
+ */
 function search(
   cost: Float32Array,
   goals: readonly number[],
+  starts: readonly number[],
   farthest: number,
-): { from: Int32Array; total: Float64Array; source: Int32Array } {
-  const from = new Int32Array(cost.length).fill(-1);
-  const source = new Int32Array(cost.length).fill(-1);
-  const total = new Float64Array(cost.length).fill(Infinity);
+  { from, source, total }: Field,
+): void {
+  from.fill(-1);
+  source.fill(-1);
+  total.fill(Infinity);
+  const wanted = starts.filter((cell) => cell >= 0);
   // Every step costs between half a cell and 85, so buckets a tenth of a cell wide keep the order.
   const buckets: number[][] = [];
   const push = (cell: number): void => {
@@ -274,6 +398,9 @@ function search(
   });
   for (let at = 0; at < buckets.length; at += 1) {
     if (at > farthest * 10) break;
+    // Nothing in an earlier bucket can still become easier.
+    while (wanted.length > 0 && Math.floor(total[wanted.at(-1)!]! * 10) < at) wanted.pop();
+    if (wanted.length === 0) break;
     const cells = buckets[at];
     if (!cells) continue;
     for (const cell of cells) {
@@ -295,7 +422,6 @@ function search(
         }
     }
   }
-  return { from, total, source };
 }
 
 /** Takes the zigzag of the grid out of a line, whose ends stay where they are. */
@@ -310,31 +436,74 @@ function smooth(line: readonly (readonly [number, number])[]): [number, number][
   return out.filter((_, i) => i % 2 === 0 || i === out.length - 1);
 }
 
-/** Cuts the ways that exist so far into pieces. Where many go, the ground is pressed wider. */
+/** A small number for a cell of some lattice. Cells far outside of any town may share one. */
+const pairOf = (i: number, k: number): number => ((i + 0x2000) << 14) + k + 0x2000;
+
+/** Counts pairs of numbers: the same pair always gets the same number, and a new one the next. */
+function numberer(): (a: number, b: number) => number {
+  const known = new Map<number, Map<number, number>>();
+  let count = 0;
+  return (a, b) => {
+    let row = known.get(a);
+    if (!row) known.set(a, (row = new Map()));
+    let number = row.get(b);
+    if (number === undefined) row.set(b, (number = count++));
+    return number;
+  };
+}
+
+const numbered = new WeakMap<readonly Way[], readonly (readonly number[])[]>();
+
+/**
+ * A number for each piece of each way. Ways that have been joined share their corners exactly, in
+ * either direction, and so they share these numbers. They stay the same while the town grows.
+ */
+function piecesOf(ways: readonly Way[]): readonly (readonly number[])[] {
+  const known = numbered.get(ways);
+  if (known) return known;
+  const cornerOf = numberer();
+  const pieceOf = numberer();
+  const pieces = ways.map(({ points }) => {
+    const corners = points.map(([x, z]) => cornerOf(x, z));
+    return corners
+      .slice(1)
+      .map((to, i) => pieceOf(Math.min(corners[i]!, to), Math.max(corners[i]!, to)));
+  });
+  numbered.set(ways, pieces);
+  return pieces;
+}
+
+/** Whether both ends of a way have risen far enough for anybody to go there. */
+export function isTrodden({ ends }: Way, grown: (row: number) => number): boolean {
+  return ends.every((row) => grown(row) >= 0.2);
+}
+
+/**
+ * Cuts the ways that exist so far into pieces. Where many go, the ground is pressed wider. The list
+ * of ways must not change after the first call.
+ */
 export function stretchesOf(ways: readonly Way[], grown: (row: number) => number): Stretch[] {
   const pieces = new Map<
-    string,
+    number,
     { from: Way['points'][0]; to: Way['points'][0]; load: number; half: number }
   >();
-  for (const { ends, points, used, half } of ways) {
-    const share = Math.min(...ends.map(grown));
-    if (share < 0.2) continue;
-    for (let i = 0; i + 1 < points.length; i += 1) {
-      const [from, to] = [points[i]!, points[i + 1]!];
-      // Ways that have been joined share their corners exactly, in either direction.
-      const key = [from.join(), to.join()].sort().join();
-      const known = pieces.get(key);
+  const numbers = piecesOf(ways);
+  ways.forEach((way, row) => {
+    if (!isTrodden(way, grown)) return;
+    const { points, used, half } = way;
+    numbers[row]!.forEach((number, i) => {
+      const known = pieces.get(number);
       if (known) {
         known.load += used;
         known.half = Math.max(known.half, half);
-      } else pieces.set(key, { from, to, load: used, half });
-    }
-  }
+      } else pieces.set(number, { from: points[i]!, to: points[i + 1]!, load: used, half });
+    });
+  });
   return [...pieces.values()].map(({ from, to, load, half }) => ({
     from,
     to,
     half: Math.min(half + 0.09 * Math.sqrt(load), Math.max(half, 1.25)),
-    pressed: 1 - 0.42 * Math.exp(-load / 1.4),
+    load,
   }));
 }
 
@@ -353,25 +522,26 @@ interface Corner {
 interface Edge {
   meters: number;
   used: number;
+  /** What it costs to go there, in meters of open ground. */
+  cost: number;
   ways: Way[];
 }
 
 /** Finds the way over worn ground from one place to another. */
 export class Net {
   private readonly corners: Corner[] = [];
-  private readonly cells = new Map<string, number[]>();
+  private readonly cells = new Map<number, number[]>();
 
   constructor(ways: readonly Way[]) {
-    const known = new Map<string, number>();
+    const cornerOf = numberer();
     const idOf = ([x, z]: Way['points'][0]): number => {
-      const key = `${x},${z}`;
-      let id = known.get(key);
-      if (id === undefined) {
-        id = this.corners.push({ x, z, next: new Map() }) - 1;
-        known.set(key, id);
-        const cell = `${Math.floor(x / ON_NET)},${Math.floor(z / ON_NET)}`;
-        this.cells.set(cell, [...(this.cells.get(cell) ?? []), id]);
-      }
+      const id = cornerOf(x, z);
+      if (id < this.corners.length) return id;
+      this.corners.push({ x, z, next: new Map() });
+      const cell = pairOf(Math.floor(x / ON_NET), Math.floor(z / ON_NET));
+      const near = this.cells.get(cell);
+      if (near) near.push(id);
+      else this.cells.set(cell, [id]);
       return id;
     };
     for (const way of ways)
@@ -380,11 +550,12 @@ export class Net {
         const [from, to] = [this.corners[a]!, this.corners[b]!];
         let edge = from.next.get(b);
         if (!edge) {
-          edge = { meters: Math.hypot(to.x - from.x, to.z - from.z), used: 0, ways: [] };
+          edge = { meters: Math.hypot(to.x - from.x, to.z - from.z), used: 0, cost: 0, ways: [] };
           from.next.set(b, edge);
           to.next.set(a, edge);
         }
         edge.used += way.used;
+        edge.cost = edge.meters * (EASIEST + (1 - EASIEST) * Math.exp(-edge.used / 3));
         edge.ways.push(way);
       }
   }
@@ -427,7 +598,7 @@ export class Net {
       let least = ON_NET;
       for (let dx = -1; dx <= 1; dx += 1)
         for (let dz = -1; dz <= 1; dz += 1)
-          for (const id of this.cells.get(`${cx + dx},${cz + dz}`) ?? []) {
+          for (const id of this.cells.get(pairOf(cx + dx, cz + dz)) ?? []) {
             const { x: ax, z: az, next } = this.corners[id]!;
             const away = Math.hypot(ax - x, az - z);
             if (away >= least || ![...next.values()].some((edge) => isWorn(edge, isThere)))
@@ -442,8 +613,9 @@ export class Net {
 
   private search(start: number, goal: number, isThere: (row: number) => boolean): number[] | null {
     const { x: goalX, z: goalZ } = this.corners[goal]!;
-    const total = new Map([[start, 0]]);
-    const from = new Map<number, number>();
+    const total = new Float64Array(this.corners.length).fill(Infinity);
+    const from = new Int32Array(this.corners.length);
+    total[start] = 0;
     /** The least that is left from a corner, so that the search looks toward the goal first. */
     const left = ({ x, z }: Corner): number => EASIEST * Math.hypot(goalX - x, goalZ - z);
     const base = left(this.corners[start]!);
@@ -453,16 +625,15 @@ export class Net {
       for (const id of buckets[at] ?? []) {
         if (id === goal) {
           const line = [goal];
-          for (let one = goal; one !== start; line.push(one)) one = from.get(one)!;
+          for (let one = goal; one !== start; line.push(one)) one = from[one]!;
           return line.reverse();
         }
         const { next } = this.corners[id]!;
         for (const [other, edge] of next) {
-          const { meters, used } = edge;
-          const sum = total.get(id)! + meters * (EASIEST + (1 - EASIEST) * Math.exp(-used / 3));
-          if (sum >= (total.get(other) ?? Infinity) || !isWorn(edge, isThere)) continue;
-          total.set(other, sum);
-          from.set(other, id);
+          const sum = total[id]! + edge.cost;
+          if (sum >= total[other]! || !isWorn(edge, isThere)) continue;
+          total[other] = sum;
+          from[other] = id;
           const bucket = Math.max(at, Math.floor((sum + left(this.corners[other]!) - base) * 4));
           (buckets[bucket] ??= []).push(other);
         }
