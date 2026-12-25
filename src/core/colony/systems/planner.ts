@@ -14,6 +14,7 @@ import {
   living,
   materialFor,
   move,
+  pluralOf,
   record,
   shortageCause,
   standing,
@@ -178,8 +179,10 @@ export function assessNeeds(context: ColonyContext): Need[] {
   if (facts.site.kind === 'floating') {
     add(
       'lifting-envelope',
-      // One balloon more than they need, because one will tear some day.
-      envelopesNeeded(context, 1.05 + 0.15 * caution) + (caution > 0.2 ? 1 : 0),
+      // One balloon more than they need, because one will tear some day. After the first bad
+      // storm, everyone knows that it can be many at once.
+      envelopesNeeded(context, 1.05 + 0.15 * caution + (hasSunk(state) ? 0.08 : 0)) +
+        (caution > 0.2 ? 1 : 0),
       7,
       'Everything the colony builds has to be carried by the air.',
       shortageCause(state, 'lift'),
@@ -396,13 +399,12 @@ function heldBack(state: ColonyState): number {
   return clamp(1 - (years - wait) / 1.5, LEAST_HELD, 1);
 }
 
+function hasSunk(state: ColonyState): boolean {
+  return state.log.some((event) => event.kind === 'shortage' && event.shortage === 'lift');
+}
+
 /** Building sites that one council can still oversee. */
 const MOST_PROJECTS = 60;
-
-function pluralOf(label: string): string {
-  const word = label.toLowerCase();
-  return word.endsWith('s') ? word : `${word}s`;
-}
 
 export const plannerSystem: ColonySystem = {
   id: 'planner',

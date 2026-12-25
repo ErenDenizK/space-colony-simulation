@@ -24,5 +24,5 @@ One page: what stands, what comes next, and what could go wrong. The batch that 
 
 - **No graphics card here.** Every picture comes from a software renderer. Whether the descent is smooth on a real machine is unknown.
 - **Sources.** Most measured values were read in search excerpts, not in the opened papers. They need a check by a person.
-- **Browsers.** Only Chromium could be compared here. CI compares Firefox and WebKit for the first time when the pull request opens.
+- **Browsers.** CI compares the results in Chromium, Firefox, and WebKit, and they agree. The page itself was only looked at in Chromium.
 - **Generous assumptions.** Reactors are light for their power, electronics can be made by about 30 people, and a floating settlement on a locked planet stays where it is. [The model](model.md) lists them.

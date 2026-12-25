@@ -123,7 +123,7 @@ Systems are in `src/core/colony/systems`. What can be built, and its masses, lab
 | | Battery bank: 1,000 kWh from 3.1 tonnes of parts | About 320 Wh/kg, twice the [150 to 200 Wh/kg][battery] of flown packs |
 | | Heat well: 3.5 km deep, half the Carnot limit, at most 260 kW. A worn well falls to 30%, until it is drilled deeper | Derived form, invented size and cooling |
 | | Wind turbine: 900 m² rotor, 33% efficient, 1.9 for gusts | Derived form, invented size |
-| Lift, `lift.ts` | Each 58,000 m³ balloon lifts by the difference between the air and helium. Below 80% support, everyone dies | Derived lift, invented size and limit. Helium is free |
+| Lift, `lift.ts` | Each 58,000 m³ balloon lifts by the difference between the air and helium. With a little too much weight, a platform only sinks into denser air. Below 92% support, the crew throws out building material and cuts loose what is least missed. Below 80%, everyone dies | Derived lift, invented size and limits. Helium is free |
 | Ships, `supply.ts` | 100 tonnes for Mars every 2.135 years | Derived interval from the [780-day cycle][synodic]; the cargo is a [vendor claim][starship]. Ships keep to whole windows, 3% early to 5% late |
 | | 4.5% of landings fail; strong gravity cuts the landed share by exp(−(g − 3.7)/20) | Invented. The direction is physical, but air is ignored |
 | | Support at home drifts with morale. A cut skips whole windows, and 22% of cuts end the ships for good | Invented |

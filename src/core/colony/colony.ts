@@ -284,3 +284,16 @@ export function spokenDays(days: number): string {
 export function countOf(amount: number, singular: string, plural = `${singular}s`): string {
   return `${amount} ${amount === 1 ? singular : plural}`;
 }
+
+/** Several of one kind of structure, for the middle of a sentence. */
+export function pluralOf(label: string): string {
+  const word = label.toLowerCase();
+  if (word.endsWith('s')) return word;
+  return word.endsWith('y') ? `${word.slice(0, -1)}ies` : `${word}s`;
+}
+
+/** Joins names the way people say them: "a, b, and c". */
+export function listOf(names: readonly string[]): string {
+  if (names.length < 3) return names.join(' and ');
+  return `${names.slice(0, -1).join(', ')}, and ${names.at(-1)}`;
+}

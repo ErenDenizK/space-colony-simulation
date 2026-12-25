@@ -16,7 +16,7 @@ import { traceCauses, writeReport } from '../../src/core/colony/report.ts';
 import { farmSystem } from '../../src/core/colony/systems/farm.ts';
 import { laborSystem } from '../../src/core/colony/systems/labor.ts';
 import { dailyNeeds } from '../../src/core/colony/systems/life-support.ts';
-import { buoyancy } from '../../src/core/colony/systems/lift.ts';
+import { buoyancy, liftSystem } from '../../src/core/colony/systems/lift.ts';
 import { maintenanceSystem } from '../../src/core/colony/systems/maintenance.ts';
 import { assessNeeds } from '../../src/core/colony/systems/planner.ts';
 import { assignHomes } from '../../src/core/colony/systems/population.ts';
@@ -159,6 +159,36 @@ describe('a floating colony', () => {
       for (let step = 0; step < 12; step += 1) stepColony(context);
       expect(context.state.log.some((event) => event.text.includes('cut loose'))).toBe(false);
     }
+  });
+
+  it('sinks into denser air first, then gives up what is least missed', () => {
+    const context = landed('venus', 14);
+    const { state } = context;
+    for (let i = 0; i < 4; i += 1) {
+      for (const kind of ['workshop', 'foundry', 'school'] as const) addStructure(context, kind);
+    }
+    state.stocks.material = 0;
+    const balloons = (): number => structuresOf(state, 'lifting-envelope').length;
+    const loseTo = (balance: number): void => {
+      while (buoyancy(context) > balance && balloons() > 1) {
+        structuresOf(state, 'lifting-envelope')[0]!.status = 'broken';
+      }
+      while (buoyancy(context) < balance) state.stocks.water -= 500;
+      liftSystem.step(context);
+    };
+    const count = (): number => state.structures.filter((one) => one.status === 'working').length;
+    loseTo(0.95);
+    const before = count();
+    loseTo(0.94);
+    expect(count()).toBeGreaterThanOrEqual(before - 1);
+    expect(state.log.filter((event) => event.kind === 'abandoned')).toHaveLength(0);
+    const workshops = structuresOf(state, 'workshop').length;
+    state.stocks.water += 60_000;
+    liftSystem.step(context);
+    expect(state.log.filter((event) => event.kind === 'abandoned')).toHaveLength(1);
+    expect(buoyancy(context)).toBeGreaterThan(0.919);
+    expect(structuresOf(state, 'workshop').length).toBeGreaterThan(workshops / 2);
+    expect(structuresOf(state, 'house').length * 5).toBeGreaterThanOrEqual(living(state).length);
   });
 });
 

@@ -3,31 +3,39 @@
 import { clamp } from '../../math.ts';
 import { liftPerCubicMeter } from '../../planet/check.ts';
 import {
+  countOf,
+  listOf,
   living,
   materialFor,
   move,
+  pluralOf,
   record,
   recordDeaths,
   setStatus,
   shortageCause,
   structureName,
   structuresOf,
-  typeOf,
 } from '../colony.ts';
-import { STRUCTURE_TYPES } from '../content.ts';
+import { GREENHOUSE_FEEDS, HOUSE_CAPACITY, STRUCTURE_TYPES } from '../content.ts';
 import { outageCauses, updateShortage } from '../trouble.ts';
-import type { ColonyContext, ColonySystem, StructureKind } from '../types.ts';
+import type { ColonyContext, ColonySystem, Structure, StructureKind } from '../types.ts';
 
 /** Volume of one balloon: a sphere about 48 meters across. */
 const ENVELOPE_CUBIC_METERS = 58_000;
 
-/** What is thrown overboard first. Homes and air go last. */
+/**
+ * Share of its weight that the balloons have to carry. A platform that weighs a little more only
+ * sinks until the denser air carries the rest: a few hundred meters on Venus.
+ */
+const LEAST_BALANCE = 0.92;
+
+/** What the colony can do without the longest comes first. Homes and food go last. */
 const JETTISON_ORDER: readonly StructureKind[] = [
-  'electronics-works',
-  'foundry',
   'school',
-  'workshop',
+  'foundry',
+  'electronics-works',
   'battery-bank',
+  'workshop',
   'clinic',
   'house',
   'greenhouse',
@@ -37,18 +45,18 @@ function liftPerEnvelope(context: ColonyContext): number {
   return ENVELOPE_CUBIC_METERS * liftPerCubicMeter(context.facts);
 }
 
+function massOf(context: ColonyContext, kind: StructureKind): number {
+  const type = STRUCTURE_TYPES[kind];
+  return materialFor(context, kind) + type.parts + type.electronics;
+}
+
 function carriedMass(context: ColonyContext): number {
   const { state } = context;
   let mass = living(state).length * 150;
   for (const structure of state.structures) {
-    if (structure.status === 'ruined') continue;
-    const type = typeOf(structure);
-    mass += materialFor(context, structure.kind) + type.parts + type.electronics;
+    if (structure.status !== 'ruined') mass += massOf(context, structure.kind);
   }
-  for (const project of state.projects) {
-    const type = STRUCTURE_TYPES[project.kind];
-    mass += materialFor(context, project.kind) + type.parts + type.electronics;
-  }
+  for (const project of state.projects) mass += massOf(context, project.kind);
   const { water, food, material, parts, oxygen, electronics } = state.stocks;
   return mass + water + food + material + parts + oxygen + electronics;
 }
@@ -69,19 +77,87 @@ export function buoyancy(context: ColonyContext): number {
 /** Building material is the first thing to go overboard, before anything that works. */
 function dumpStores(context: ColonyContext, balance: number): number {
   const { state } = context;
-  const surplus = carriedMass(context) * (1 - balance);
+  const surplus = carriedMass(context) * (1 - balance / LEAST_BALANCE);
   const material = Math.min(state.stocks.material, surplus * 1.02);
   if (material < 100) return balance;
   move(state, 'thrown overboard', { material: -material });
+  const tonnes = Math.max(1, Math.round(material / 1000));
   record(state, {
     kind: 'decision',
     weight: 1,
-    text: `The crew throws ${Math.round(material / 1000)} tonnes of building material overboard.`,
+    text: `The crew throws ${countOf(tonnes, 'tonne')} of building material overboard.`,
     causes: [
       ...shortageCause(state, 'lift'),
       { fact: 'Every kilogram has to be carried by the air.' },
     ],
   });
+  return buoyancy(context);
+}
+
+/**
+ * Everything that can be cut loose, the least missed first: what is broken, then what
+ * there is more of than the people need, then the rest. Nobody cuts loose the last home.
+ */
+function rankCargo(context: ColonyContext): Structure[] {
+  const { state } = context;
+  const people = living(state).length;
+  const needed = (kind: StructureKind, count: number): number => {
+    if (kind === 'house') return Math.ceil(people / HOUSE_CAPACITY);
+    if (kind === 'greenhouse') return Math.ceil(people / GREENHOUSE_FEEDS);
+    // The colony repairs its balloons with what the workshops make.
+    return Math.ceil(count * (kind === 'workshop' ? 0.75 : 0.5));
+  };
+  const ranked: { structure: Structure; rank: number }[] = [];
+  JETTISON_ORDER.forEach((kind, order) => {
+    const broken = state.structures.filter((one) => one.kind === kind && one.status === 'broken');
+    const working = structuresOf(state, kind).sort((a, b) => a.condition - b.condition);
+    const spare = working.length - needed(kind, working.length);
+    const dear = kind === 'house' || kind === 'greenhouse';
+    for (const structure of broken) ranked.push({ structure, rank: order });
+    working.forEach((structure, i) => {
+      if (i < spare) ranked.push({ structure, rank: 10 + order });
+      else if (!dear) ranked.push({ structure, rank: 20 + order });
+    });
+  });
+  return ranked.sort((a, b) => a.rank - b.rank).map(({ structure }) => structure);
+}
+
+/** Cuts loose as much as it takes, in one decision. */
+function cutLoose(context: ColonyContext, balance: number): number {
+  const { state } = context;
+  const mass = carriedMass(context);
+  let surplus = mass * (1 - balance / LEAST_BALANCE);
+  const lost: Structure[] = [];
+  for (const structure of rankCargo(context)) {
+    if (surplus <= 0) break;
+    lost.push(structure);
+    surplus -= massOf(context, structure.kind);
+  }
+  if (lost.length === 0) return balance;
+  const counts = new Map<string, number>();
+  for (const { kind } of lost) {
+    const { label } = STRUCTURE_TYPES[kind];
+    counts.set(label, (counts.get(label) ?? 0) + 1);
+  }
+  const names = [...counts].map(([label, count]) =>
+    countOf(count, label.toLowerCase(), pluralOf(label)),
+  );
+  const [only] = lost;
+  const event = record(state, {
+    kind: 'abandoned',
+    weight: 2,
+    text:
+      lost.length === 1 && only
+        ? `${structureName(only)} is cut loose to save the platform.`
+        : `The crew cuts loose ${listOf(names)} to save the platform.`,
+    causes: shortageCause(state, 'lift'),
+    structures: lost.map(({ id }) => id),
+  });
+  for (const structure of lost) {
+    setStatus(state, structure, 'ruined');
+    structure.brokenBy = event;
+    structure.condition = 0;
+  }
   return buoyancy(context);
 }
 
@@ -98,31 +174,16 @@ export const liftSystem: ColonySystem = {
       kind: 'lift',
       depth: clamp(1 - balance, 0, 1),
       threshold: 0.001,
-      begins: 'The platform is sinking.',
+      begins:
+        facts.surfaceKelvin > 330
+          ? 'The platform is sinking toward the heat.'
+          : 'The platform is sinking.',
       ends: 'The platform holds its height again.',
       causes: () => outageCauses(state, ['lifting-envelope']),
       otherwise: 'The colony has grown heavier than its balloons can carry.',
     });
-    if (balance < 0.99) balance = dumpStores(context, balance);
-    for (const kind of JETTISON_ORDER) {
-      if (balance >= 0.99) return;
-      for (const structure of state.structures) {
-        if (structure.kind !== kind || structure.status === 'ruined' || balance >= 1) continue;
-        // Keep enough homes and food for the people on board.
-        if ((kind === 'house' || kind === 'greenhouse') && balance > 0.9) continue;
-        const event = record(state, {
-          kind: 'abandoned',
-          weight: 2,
-          text: `${structureName(structure)} is cut loose to save the platform.`,
-          causes: shortageCause(state, 'lift'),
-          structures: [structure.id],
-        });
-        setStatus(state, structure, 'ruined');
-        structure.brokenBy = event;
-        structure.condition = 0;
-        balance = buoyancy(context);
-      }
-    }
+    if (balance < LEAST_BALANCE) balance = dumpStores(context, balance);
+    if (balance < LEAST_BALANCE) balance = cutLoose(context, balance);
     if (balance < 0.8) {
       recordDeaths(
         context,
