@@ -6,7 +6,7 @@
  * speaks of people first, says at most four things, and says nothing about what is still to come.
  */
 
-import { listOf } from '../core/colony/colony.ts';
+import { listOf, tradeOn } from '../core/colony/colony.ts';
 import {
   DAYS_PER_YEAR,
   type ColonyEvent,
@@ -14,6 +14,7 @@ import {
   type Person,
 } from '../core/colony/types.ts';
 import { landingMillis, lastStepDay, millisOfDay, sharedDay } from '../core/shared.ts';
+import { isHere } from './known.ts';
 import { HOW_ONE_DIES } from './people.ts';
 import { endOf, populationOn } from './timeline.ts';
 
@@ -63,8 +64,6 @@ const homeOn = (person: Person, day: number): number | null =>
 const she = (person: Person): string => (person.female ? 'she' : 'he');
 const her = (person: Person): string => (person.female ? 'her' : 'his');
 const childWord = (child: Person): string => (child.female ? 'daughter' : 'son');
-const isThere = (person: Person, day: number): boolean =>
-  person.arrivedDay <= day && (person.end === null || person.end.day > day);
 
 /** A stretch of the colony's time, as somebody would say it: "a month", "seven months". */
 function stretch(days: number): string {
@@ -91,7 +90,8 @@ function midnightsBetween(before: number, now: number): number {
   return dayOf(now) - dayOf(before);
 }
 
-function whenItWas(before: number, now: number): string {
+/** Says how long ago somebody was here, by the days of their own calendar. */
+export function whenItWas(before: number, now: number): string {
   const days = midnightsBetween(before, now);
   if (days <= 0) return 'You were here today.';
   if (days === 1) return 'You were here yesterday.';
@@ -126,7 +126,7 @@ function heirsOf(absence: Absence, person: Person): Person[] {
   const nearness = (other: Person): number =>
     other.id === partner ? 0 : person.children.includes(other.id) ? 1 : 2;
   return state.people
-    .filter((other) => other !== person && isThere(other, to) && homeOn(other, to) === house)
+    .filter((other) => other !== person && isHere(other, to) && homeOn(other, to) === house)
     .sort((a, b) => nearness(a) - nearness(b) || a.bornDay - b.bornDay);
 }
 
@@ -156,7 +156,7 @@ function changeFor(absence: Absence, person: Person): string | null {
   }
 
   const born = peopleOf(state, person.children).filter(
-    (child) => during(absence, child.bornDay) && isThere(child, to),
+    (child) => during(absence, child.bornDay) && isHere(child, to),
   );
   if (born.length > 0) {
     for (const child of born) told.add(child.id);
@@ -196,7 +196,7 @@ function changeFor(absence: Absence, person: Person): string | null {
   const grandchild = peopleOf(
     state,
     peopleOf(state, person.children).flatMap((child) => child.children),
-  ).find((one) => during(absence, one.bornDay) && isThere(one, to));
+  ).find((one) => during(absence, one.bornDay) && isHere(one, to));
   if (grandchild) {
     told.add(grandchild.id);
     return `${known} has a grand${childWord(grandchild)} now, ${first(grandchild)}.`;
@@ -207,8 +207,9 @@ function changeFor(absence: Absence, person: Person): string | null {
     return `${known} has moved to another house.`;
 
   const age = ageOn(person, to);
-  if (age >= GROWN_UP && ageOn(person, from) < GROWN_UP && person.occupation)
-    return `${known} is grown up now, and works as ${person.occupation === 'engineer' ? 'an' : 'a'} ${person.occupation}.`;
+  const trade = tradeOn(person, to);
+  if (age >= GROWN_UP && ageOn(person, from) < GROWN_UP && trade)
+    return `${known} is grown up now, and works as ${trade === 'engineer' ? 'an' : 'a'} ${trade}.`;
   return null;
 }
 
@@ -218,7 +219,7 @@ function stillThere(absence: Absence, person: Person): string {
   const still = `${person.name} is still there.`;
   const grew = (one: Person): boolean => ageOn(one, from) < ageOn(one, to);
   const child = peopleOf(state, person.children).findLast(
-    (one) => isThere(one, to) && ageOn(one, to) < GROWN_UP && grew(one),
+    (one) => isHere(one, to) && ageOn(one, to) < GROWN_UP && grew(one),
   );
   if (child)
     return `${still} ${capital(her(person))} ${childWord(child)} ${first(child)} is ${inWords(ageOn(child, to))} now.`;
@@ -374,8 +375,8 @@ function newsOf(absence: Absence): string[] {
 function foundersLeft({ state, from, to }: Absence): string | null {
   if (to - from < HALF_A_LIFE * DAYS_PER_YEAR) return null;
   const founders = state.people.filter(({ bornHere, arrivedDay }) => !bornHere && arrivedDay <= 0);
-  const left = founders.filter((person) => isThere(person, to)).length;
-  if (founders.every((person) => !isThere(person, from))) return null;
+  const left = founders.filter((person) => isHere(person, to)).length;
+  if (founders.every((person) => !isHere(person, from))) return null;
   return left === 0
     ? 'Nobody who came with the first ship is there any more.'
     : `Of the ${founders.length} people who landed, ${inWords(left)} ${left === 1 ? 'is' : 'are'} still there.`;
@@ -513,7 +514,7 @@ export function whoToVisit(state: ColonyState, before: Visit | null, day: number
   const person = before?.person == null ? undefined : state.people[before.person];
   if (!before || !person) return null;
   const to = lastStepDay(day);
-  if (isThere(person, to)) return person.id;
+  if (isHere(person, to)) return person.id;
   const absence = {
     state,
     from: before.day,

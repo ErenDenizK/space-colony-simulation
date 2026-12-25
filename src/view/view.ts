@@ -13,7 +13,7 @@ import { HOUSES } from './objects/homes.ts';
 import type { ErrandKind } from './errands.ts';
 import { outwardPose, outwardSeconds, type OutwardPath } from './outward.ts';
 import type { Placement } from './settlement.ts';
-import { ShownColony, type Place } from './shown.ts';
+import { ShownColony, type Place, type Staged } from './shown.ts';
 import { starDirection, trueDirection } from './sky.ts';
 import { Stage, type EyePose, type Quality } from './stage.ts';
 import type { Town } from './town.ts';
@@ -198,9 +198,9 @@ export class ColonyView {
    * For tools: puts things beside the town to look at them, and tells everything that moves how
    * many seconds have gone by. Follows with the next `setMoment`.
    */
-  showBeside(things: readonly Omit<Placement, 'y'>[], seconds = this.walked): void {
+  showBeside(things: readonly Staged[], seconds = this.walked): void {
     this.walked = seconds;
-    for (const colony of this.colonies) colony.beside = things;
+    for (const colony of this.colonies) Object.assign(colony, { beside: things, isExact: true });
   }
 
   /** Moves only the planets to a day. It costs so little that every picture can have its own. */

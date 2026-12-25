@@ -2,6 +2,7 @@
 
 import { Vector3, Vector4 } from 'three';
 import { smoothstep } from '../core/math.ts';
+import { tradeOn } from '../core/colony/colony.ts';
 import { stonesOf, type Stone } from '../core/colony/stones.ts';
 import { DAYS_PER_YEAR, type ColonyState, type Person } from '../core/colony/types.ts';
 import type { Planet } from '../core/planet/parameters.ts';
@@ -52,9 +53,9 @@ import { directionFromSite, type Terrain } from './terrain.ts';
 import type { TargetWindow, Town } from './town.ts';
 import { TraceRecord } from './traces.ts';
 import { Traffic, type Outsider } from './traffic.ts';
-import { Walkers } from './walkers.ts';
+import { Walkers, type Rehearsal } from './walkers.ts';
 import { WarmthRecord } from './warmth.ts';
-import { drawnGround } from './near-ground.ts';
+import { drawnGround } from './drawn-ground.ts';
 import { NearStones } from './near-stones.ts';
 import { FARTHEST_BLOCK } from './scree.ts';
 import { Places } from './places.ts';
@@ -118,6 +119,9 @@ const placeOf = ({
   z,
   heading,
 });
+
+/** A thing that a tool puts on the ground. With `walks`, it is somebody with a body of their own. */
+export type Staged = Omit<Placement, 'y'> & { walks?: Rehearsal };
 
 /** How a visitor sees the people outside just now. */
 export interface Watch {
@@ -188,7 +192,9 @@ export class ShownColony {
   /** Whether the day has changed since then while nobody saw it. */
   private isOutdated = false;
   /** Things that a tool looks at. They stand on the ground. */
-  beside: readonly Omit<Placement, 'y'>[] = [];
+  beside: readonly Staged[] = [];
+  /** Whether a tool draws single pictures. Then nobody waits for a body of their own. */
+  isExact = false;
   private rotors: Rotor[] = [];
   /** Who comes to the bench on the heap in these evenings. */
   private sitters: Sitter[] = [];
@@ -288,7 +294,7 @@ export class ShownColony {
     this.lastDay = growing && !state.outcome ? Infinity : state.clock.day;
     this.stays = assignWindows(state.people, this.lastDay);
     this.neglect = new NeglectRecord(state);
-    this.marks = new MarkRecord(state);
+    this.marks = new MarkRecord(state, (structure) => versionOf(structure, homes));
     this.signs = new SignRecord(state, this.plan.placements);
     this.errands = new ErrandRecord(state, stones);
     this.walkers = new Walkers(state, facts, world.surface.wind);
@@ -746,14 +752,20 @@ export class ShownColony {
       shadows,
     );
     this.outside = this.traffic.at(walked);
-    const moves = this.eye && this.walkers.pose(this.outside, this.eye, walked, this.floor, anew);
+    const moves =
+      this.eye &&
+      this.walkers.pose(this.outside, this.eye, walked, this.floor, anew && this.isExact);
     const moving = this.outside.map((one, row): Placement => {
       const motion = moves?.get(row);
       return motion ? { ...one, motion } : one;
     });
     const ship = this.ship();
     if (ship) moving.push(ship);
-    for (const thing of this.beside) moving.push({ ...thing, y: this.ground(thing.x, thing.z) });
+    this.walkers.rehearseAnew();
+    for (const { walks, ...thing } of this.beside) {
+      const body = walks && this.walkers.rehearse(thing, walks, walked, this.floor);
+      moving.push({ ...thing, ...body, y: this.floor(thing.x, thing.z) });
+    }
     this.seated = [];
     const { heap } = this;
     if (lookout && heap > 0.05) {
@@ -836,6 +848,20 @@ export class ShownColony {
           : { kind: 'structure', structure };
       const size = box(placement, this.isTakenApart(structure) ? FLOOR_HEIGHT : undefined);
       things.push({ ...placeOf(placement), asked, size });
+    }
+    // Soot and craters answer for the building that was hit. A crack runs too crooked for a box.
+    for (const { kind, structure, x, z, heading, halfWidth, halfDepth } of this.traces?.on(day) ??
+      []) {
+      if (kind === 'crack') continue;
+      const ahead = kind === 'soot' ? halfDepth / 2 : 0;
+      things.push({
+        asked: { kind: 'structure', structure },
+        x: x + Math.sin(heading) * ahead,
+        y: this.ground(x, z),
+        z: z + Math.cos(heading) * ahead,
+        heading,
+        size: [2 * halfWidth, 0.2, kind === 'soot' ? halfDepth : 2 * halfDepth],
+      });
     }
     return things;
   }
@@ -920,6 +946,7 @@ export class ShownColony {
           },
           life,
           ageYears,
+          tradeOn(person, this.day),
         );
         const skin = skinOf(state.people, id);
         const looks = { key: id, skin, female: person.female, ageYears };

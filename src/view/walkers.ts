@@ -7,7 +7,7 @@
  */
 
 import { Matrix4, type Vector3 } from 'three';
-import { habitsOf } from '../../objects/src/body/gait.ts';
+import { habitsOf, statureOf } from '../../objects/src/body/gait.ts';
 import { windOn } from '../../objects/src/body/gusts.ts';
 import { tiredness, type BodySelf, type BodyWorld } from '../../objects/src/body/traits.ts';
 import { treadOf } from '../../objects/src/body/walk.ts';
@@ -37,6 +37,8 @@ const SINK = 0.014;
 const STRIDE_YEARS = 3;
 /** Most strides that are kept. */
 const MOST_STRIDES = 400;
+/** Seconds for which somebody walks before a tool looks at them. */
+const REHEARSED = 6;
 /** Hours of work, as shares of a day. See `atWork`. */
 const SHIFT = [0.3, 0.76] as const;
 
@@ -48,6 +50,15 @@ interface Body {
   since: number;
 }
 
+/** Somebody whom a tool wants to see walk by. They arrive at their place at a chosen moment. */
+export interface Rehearsal {
+  self: Partial<BodySelf>;
+  /** Seconds that they have walked for longer, to see another part of the step. */
+  later?: number;
+  /** Strength of a storm that only they walk through, as `Storm.force`. */
+  storm?: number;
+}
+
 /** The people of one colony, seen from close by. */
 export class Walkers {
   private readonly state: ColonyState;
@@ -55,7 +66,14 @@ export class Walkers {
   private readonly strides = new Map<string, Stride>();
   private readonly bodies = new Map<number, Body>();
   private places: number[] | null = null;
+  /** Places for people whom a tool looks at: free ones, and those in use. */
+  private readonly rehearsing: number[] = [];
+  private readonly rehearsed: number[] = [];
+  /** From the object into the space of each bone, by joint. */
+  private binds: Matrix4[] | null = null;
   private readonly matrices = new Float32Array(BONES.length * BONE_VALUES);
+  /** How many people may still learn to walk in this picture. */
+  private lessons = 0;
   private day = 0;
   private hour: number | null = null;
   /** Milliseconds that the last call took, for tools. */
@@ -115,13 +133,14 @@ export class Walkers {
     return speed * scale;
   }
 
-  /** The stride of somebody, if it is known or `mayLearn` is set. */
-  private strideOf(person: number, mayLearn: boolean): Stride | null {
+  /** The stride of somebody, if it is known or somebody may still learn in this picture. */
+  private strideOf(person: number): Stride | null {
     const self = this.selfOf(person);
     const age = Math.floor(self.ageYears / STRIDE_YEARS);
     const key = `${person} ${age} ${Math.round(self.tired * 5)}`;
     let stride = this.strides.get(key);
-    if (!stride && mayLearn) {
+    if (!stride && this.lessons > 0) {
+      this.lessons -= 1;
       if (this.strides.size > MOST_STRIDES) this.strides.clear();
       // The wind changes with the way that somebody goes, so it comes later.
       stride = strideOf(treadOf(self, { ...this.world, windSpeed: 0, storm: 0 }));
@@ -132,7 +151,8 @@ export class Walkers {
 
   /**
    * Poses whoever is near the eye. Returns what each of them does, by their place in `outside`.
-   * With `atOnce`, nobody has to wait for a body, as for a single picture.
+   * One person learns to walk in each picture, because that takes several milliseconds. Whoever
+   * waits plays the common walk. With `atOnce`, nobody waits, as for a single picture of a tool.
    */
   pose(
     outside: readonly Outsider[],
@@ -161,11 +181,11 @@ export class Walkers {
     const reach = Math.min(REACH, near[MOST]?.away ?? REACH);
     const chosen = near.slice(0, MOST);
     this.letGo(new Set(chosen.map(({ one }) => one.figure)));
-    let learned = 0;
+    this.lessons = atOnce ? Infinity : 1;
     for (const { one, row, away } of chosen) {
-      const stride = this.strideOf(one.person, atOnce || learned === 0);
+      // Until somebody has learned how they walk three years later, they walk as before.
+      const stride = this.strideOf(one.person) ?? this.bodies.get(one.figure)?.stride;
       if (!stride) continue;
-      if (!this.bodies.get(one.figure)) learned += 1;
       const body = this.bodyOf(one, stride, atOnce ? -Infinity : seconds);
       if (!body) continue;
       const self = this.selfOf(one.person);
@@ -205,6 +225,50 @@ export class Walkers {
     return moves;
   }
 
+  /**
+   * For tools: poses somebody who has walked straight on for a few seconds and is at a place now.
+   * Returns null as long as the figure has no meshes.
+   */
+  rehearse(
+    { x, z, heading }: { x: number; z: number; heading: number },
+    { self: wanted, later = 0, storm = this.world.storm }: Rehearsal,
+    seconds: number,
+    height: HeightProbe,
+  ): { motion: Movement; scale: number } | null {
+    const { joints } = objectModel('walker');
+    if (!joints?.binds || joints.address === null) return null;
+    const [place] = this.rehearsing.length > 0 ? [this.rehearsing.pop()!] : MOTIONS.claim(1);
+    if (place === undefined) return null;
+    this.rehearsed.push(place);
+    const self: BodySelf = {
+      ...{ key: 7, female: true, ageYears: 34, bornHere: false, yearsHere: 5 },
+      ...{ health: 1, morale: 0.7, tired: 0.2, suitKilograms: SUIT_KILOGRAMS, ...wanted },
+    };
+    const world = { ...this.world, storm };
+    const stride = strideOf(treadOf(self, { ...world, windSpeed: 0, storm: 0 }));
+    const { kilograms, scale, speed } = habitsOf(self, world);
+    const wind = windOn(world, scale, kilograms, self.key);
+    const walker = new Walker(stride);
+    const [sin, cos] = [Math.sin(heading), Math.cos(heading)];
+    let pose = null;
+    // Whoever has walked for longer is in a later part of the step.
+    for (let before = Math.round((REHEARSED + later) * 60); before >= 0; before -= 1) {
+      const back = (before / 60) * speed * scale;
+      const [ax, az] = [x - sin * back, z - cos * back];
+      pose = walker.at({
+        ...{ seconds: seconds - before / 60, x: ax, y: height(ax, az), z: az },
+        ...{ heading, scale, height, wind, pace: 1 },
+      });
+    }
+    this.write(place, joints, pose!);
+    return { motion: { live: place }, scale: statureOf(self) };
+  }
+
+  /** Before the next rehearsal: all places can be taken again. */
+  rehearseAnew(): void {
+    this.rehearsing.push(...this.rehearsed.splice(0));
+  }
+
   private bodyOf({ figure, motion }: Outsider, stride: Stride, seconds: number): Body | null {
     const known = this.bodies.get(figure);
     if (known) {
@@ -232,10 +296,13 @@ export class Walkers {
   private write(place: number, joints: ModelJoints, pose: Parameters<typeof solvePose>[0]): void {
     const { matrices } = this;
     const frames = solvePose(pose);
+    this.binds ??= joints.bones!.map((_, j) => {
+      const rows = joints.binds!.slice(j * BONE_VALUES, (j + 1) * BONE_VALUES);
+      return new Matrix4().set(...(rows as unknown as Rows), 0, 0, 0, 1);
+    });
+    const { binds } = this;
     joints.bones!.forEach((bone, j) => {
-      const at = joints.binds!.slice(j * BONE_VALUES, (j + 1) * BONE_VALUES);
-      BIND.set(...(at as unknown as Rows), 0, 0, 0, 1);
-      const { elements } = BIND.premultiply(frames[BONES[bone]!]);
+      const { elements } = PLACED.multiplyMatrices(frames[BONES[bone]!], binds[j]!);
       for (let row = 0; row < 3; row += 1)
         for (let column = 0; column < 4; column += 1)
           matrices[bone * BONE_VALUES + row * 4 + column] = elements[column * 4 + row]!;
@@ -248,6 +315,7 @@ export class Walkers {
   dispose(): void {
     if (this.places)
       MOTIONS.release([...this.places, ...[...this.bodies.values()].map((b) => b.place)]);
+    MOTIONS.release([...this.rehearsing.splice(0), ...this.rehearsed.splice(0)]);
     this.places = null;
     this.bodies.clear();
   }
@@ -258,4 +326,4 @@ type Rows = [
   ...[number, number, number, number],
   ...[number, number, number, number],
 ];
-const BIND = new Matrix4();
+const PLACED = new Matrix4();

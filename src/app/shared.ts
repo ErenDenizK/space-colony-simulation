@@ -26,6 +26,7 @@ import {
   catchingUp,
   greet,
   greetBeforeLanding,
+  whenItWas,
   whoToVisit,
   type Greeting,
   type Visit,
@@ -38,19 +39,27 @@ const VISIT_KEY = 'shared-visit';
 const FOLDER = 'shared/';
 /** They landed at noon. From then on, the real clock says what hour it is there. */
 const LANDING_CLOCK = 0.5;
+/** Pause after a question that nobody has answered, in milliseconds. It doubles each time. */
+const FIRST_PAUSE = 4000;
+const LONGEST_PAUSE = 60_000;
+/** The words of a page that has nothing to show yet. */
+const NOTHING: Greeting = { opening: '', lines: [] };
 
 /** The last visit, and the one before it for as long as there is nothing newer to tell. */
 export interface Remembered extends Visit {
   earlier: Visit | null;
 }
 
+/** The colony as it has been lived so far. */
+export interface LivedSoFar {
+  state: ColonyState;
+  report: Report;
+}
+
 /** What the shared colony needs from the page around it. */
 export interface Means {
   /** The colony on a day, or null if somebody asked again in the meantime. */
-  live: (
-    source: SharedSource,
-    day: number,
-  ) => Promise<{ state: ColonyState; report: Report } | null>;
+  live: (source: SharedSource, day: number) => Promise<LivedSoFar | null>;
   /** What is published beside the page now, or null if there is nothing. */
   readIndex: () => Promise<SharedIndex | null>;
   now: () => number;
@@ -108,23 +117,34 @@ export class SharedColony {
   readonly experiment: Experiment;
   /** Whose window the way down leads to. */
   person: number | null = null;
-  /** What the page says on top. Each new state brings a new one. */
+  /** What the page says on top. It is another object whenever the words have changed. */
   greeting: Greeting;
-  /** The last day that can be looked at: today, as of the last question, even if nobody is left. */
+  /** The last day that can be looked at: today, as of the shown state, even if nobody is left. */
   lastDay = 0;
   /** Whether a question to the worker is open. */
-  isBusy = false;
+  private isBusy = false;
   private readonly plan: SharedPlan;
   private readonly means: Means;
   private before: Visit | null;
   private readonly dayHours: number;
   /** The latest moment that this visit has seen. Whoever sets the clock back stays there. */
   private latest = 0;
-  /** The day on which somebody last looked, or null at first. A page that nobody sees draws nothing. */
+  /**
+   * The last moment at which somebody saw the colony as it was then, or null at first. A page that
+   * nobody sees draws nothing.
+   */
   private seen: number | null = null;
+  /** What the page shows. */
   private state: ColonyState | null = null;
+  /** What has been lived since, and waits until the visitor looks at the colony of today. */
+  private news: LivedSoFar | null = null;
+  /** What is told of the people. A word about the page itself may stand below it. */
+  private told: Greeting;
   /** Why this page cannot go on, or null while it can. */
   private halt: 'changed' | 'missing' | null = null;
+  /** Questions in a row that nobody has answered, and when to ask again. */
+  private failures = 0;
+  private askAgainAt = 0;
 
   constructor(plan: SharedPlan, means: Means) {
     this.plan = plan;
@@ -138,9 +158,14 @@ export class SharedColony {
       // Without a memory, every visit is the first one.
     }
     this.before = lastVisit(kept, plan.begins, this.day);
-    this.greeting = this.hasLanded
+    this.told = this.hasLanded
       ? catchingUp(this.day - (this.before?.day ?? 0))
-      : this.greetNow();
+      : greetBeforeLanding(this.world, plan.begins);
+    this.greeting = this.told;
+  }
+
+  private get world(): string {
+    return this.experiment.planet.name.replace(/^The /, 'the ');
   }
 
   private get now(): number {
@@ -163,69 +188,112 @@ export class SharedColony {
     return (LANDING_CLOCK + (24 * this.day) / this.dayHours) % 1;
   }
 
-  /** Whether something has happened there that this page does not show yet. */
-  get isBehind(): boolean {
-    if (this.halt || this.isBusy || !this.hasLanded) return false;
-    return !this.state || (!this.state.outcome && lastStepDay(this.day) > this.state.clock.day);
+  /** Whether a step is over there that a state does not know of. */
+  private isOld(state: ColonyState | null): boolean {
+    return !state || (!state.outcome && lastStepDay(this.day) > state.clock.day);
   }
 
-  /** Lets the colony live up to now. Null if this page cannot, and then the greeting says why. */
-  async catchUp(): Promise<{ state: ColonyState; report: Report } | null> {
-    this.isBusy = true;
-    const { begins } = this.plan;
+  /** Whether this page can ask for more than it knows. */
+  private get isBehind(): boolean {
+    return this.hasLanded && !this.halt && this.isOld(this.news?.state ?? this.state);
+  }
+
+  /** Whether `catchUp` could bring something new just now. */
+  get hasNews(): boolean {
+    if (this.isBusy) return false;
+    return this.news !== null || (this.isBehind && this.now >= this.askAgainAt);
+  }
+
+  /**
+   * Lets the colony live up to now, and returns what the page has to show from now on, or null if
+   * that has not changed. If the visitor has begun something else while the answer was on its way,
+   * it is no longer `wanted`, and waits for the next call.
+   */
+  async catchUp(isWanted: () => boolean = () => true): Promise<LivedSoFar | null> {
+    if (this.isBehind) await this.ask();
+    const { news, before } = this;
+    if (!news || !isWanted()) return null;
+    this.news = null;
+    const { state } = news;
     // Whoever comes back to a page that they had left open is a returning visitor as well.
-    if (this.seen !== null && this.day - this.seen > STEP_DAYS)
-      this.before = { begins, day: this.seen, person: this.person };
+    const last = this.hasLeft
+      ? { begins: this.plan.begins, day: this.seen!, person: this.person }
+      : before;
+    this.before = last;
+    if (!this.state) this.person = whoToVisit(state, last, this.day);
+    this.state = state;
+    const { day } = state.clock;
+    this.lastDay = endOf(state) === null ? day : Math.max(day, lastStepDay(this.day));
+    const { begins } = this.plan;
+    const now = millisOfDay(begins, this.day);
+    this.told = greet({ state, world: this.world, begins, now, before: last });
+    this.speak();
+    return news;
+  }
+
+  /** Whether nobody has looked for so long that a step may have passed. */
+  private get hasLeft(): boolean {
+    return this.seen !== null && this.day - this.seen > STEP_DAYS;
+  }
+
+  /** Asks for the colony of today. Without an answer, the page asks again after a while. */
+  private async ask(): Promise<void> {
+    this.isBusy = true;
     try {
       const { plan, means } = this;
       const index = plan.rehearsal === undefined ? await means.readIndex() : null;
       const source = sourceOf(plan, index, means.commit);
-      if (source === 'changed' || source === 'missing') {
-        this.halt = source;
-        this.greeting = this.greetNow();
-        return null;
-      }
-      const lived = await means.live(source, this.day);
-      if (!lived) return null;
-      if (!this.state) this.person = whoToVisit(lived.state, this.before, this.day);
-      this.state = lived.state;
-      const { day } = lived.state.clock;
-      this.lastDay = endOf(lived.state) === null ? day : Math.max(day, lastStepDay(this.day));
-      this.greeting = this.greetNow();
-      return lived;
+      if (source === 'changed' || source === 'missing') this.stop(source);
+      else this.news = (await means.live(source, this.day)) ?? this.news;
+      this.failures = 0;
+    } catch (error) {
+      if (this.failures === 0) console.error(error);
+      const pause = FIRST_PAUSE * 2 ** this.failures;
+      this.failures += 1;
+      this.askAgainAt = this.now + Math.min(LONGEST_PAUSE, pause);
     } finally {
       this.isBusy = false;
     }
+    this.speak();
   }
 
-  private greetNow(): Greeting {
-    const { plan, state, halt, experiment } = this;
-    const world = experiment.planet.name.replace(/^The /, 'the ');
-    const { begins } = plan;
+  /** This page cannot know what has happened since, so it only says when the visitor was here. */
+  private stop(halt: 'changed' | 'missing'): void {
+    this.halt = halt;
+    const { begins } = this.plan;
+    const last = this.hasLeft ? this.seen : (this.before?.day ?? null);
+    if (last !== null)
+      this.told = {
+        opening: whenItWas(millisOfDay(begins, last), millisOfDay(begins, this.day)),
+        lines: [],
+      };
+    else if (!this.state) this.told = NOTHING;
+  }
+
+  private speak(): void {
+    const { halt, failures, state, told } = this;
+    // A computer that wakes up may need a moment to find its network.
+    const isLost = failures > (state ? 1 : 0);
     const note =
       halt === 'changed'
         ? 'This page has changed since you opened it. Load it again to see what happens next.'
         : halt === 'missing'
           ? 'The page cannot find them now. Try again in a while.'
-          : null;
-    const greeting = !this.hasLanded
-      ? greetBeforeLanding(world, begins)
-      : state
-        ? greet({
-            state,
-            world,
-            begins,
-            now: millisOfDay(begins, this.day),
-            before: this.before,
-          })
-        : { opening: '', lines: [] };
-    return note ? { ...greeting, lines: [...greeting.lines, note] } : greeting;
+          : isLost
+            ? 'The page cannot reach them now. It goes on trying.'
+            : null;
+    const words = !state && isLost ? NOTHING : told;
+    this.greeting = note ? { ...words, lines: [...words.lines, note] } : told;
   }
 
-  /** Keeps this moment for the next visit, with the window that the eye is at, if it is at one. */
+  /**
+   * Keeps this moment for the next visit, with the window that the eye is at, if it is at one. Only
+   * a page that shows the colony of this moment may call it. What such a page does not know yet
+   * stays news.
+   */
   remember(person: number | null): void {
     if (person !== null) this.person = person;
-    if (!this.state) return;
+    if (this.isOld(this.state)) return;
     this.seen = this.day;
     const visit: Remembered = {
       begins: this.plan.begins,

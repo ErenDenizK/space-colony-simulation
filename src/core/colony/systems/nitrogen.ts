@@ -202,14 +202,10 @@ function reviewGrowth(context: ColonyContext): void {
   }
 }
 
-/** Halls of which a town may have too many, the least missed first. New kinds follow by themselves. */
-const CLOSED_FIRST: readonly StructureKind[] = [
-  ...new Set<StructureKind>([
-    'school',
-    'clinic',
-    ...kindsWhere(({ wanted, roomCubicMeters }) => wanted !== 'planner.ts' && roomCubicMeters > 0),
-  ]),
-];
+/** Halls of which a town may have too many, the least missed first. */
+const CLOSED_FIRST = kindsWhere(
+  ({ wanted, roomCubicMeters }) => wanted !== 'planner.ts' && roomCubicMeters > 0,
+).sort((a, b) => (STRUCTURE_TYPES[a].overboard ?? 0) - (STRUCTURE_TYPES[b].overboard ?? 0));
 
 /**
  * What the colony could live without, the least missed first. It never closes what the planner

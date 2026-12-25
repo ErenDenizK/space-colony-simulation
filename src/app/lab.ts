@@ -11,6 +11,7 @@ import { PRESETS } from '../core/planet/presets.ts';
 import type { ErrandKind } from '../view/errands.ts';
 import type { ObjectKind } from '../view/objects/catalog.ts';
 import type { Placement } from '../view/settlement.ts';
+import type { Staged } from '../view/shown.ts';
 import { allArrived, meshesOnTheWay } from '../view/objects/library.ts';
 import { eveningClock, starDirection } from '../view/sky.ts';
 import { QUALITIES, type EyePose, type Quality } from '../view/stage.ts';
@@ -63,10 +64,11 @@ export interface LabShot {
   };
   /**
    * Things to look at that the town does not have there: x and z in meters, or beside what `near`
-   * names, in its space. Each can hold a motion at any moment.
+   * names, in its space. Each can hold a motion at any moment, and with `walks`, a `walker` walks as
+   * that person would on this world, and arrives there at the moment of the picture.
    */
   stand?: (Pick<Placement, 'kind'> &
-    Partial<Pick<Placement, 'variant' | 'heading' | 'scale' | 'motion'>> & {
+    Partial<Pick<Staged, 'variant' | 'heading' | 'scale' | 'motion' | 'walks'>> & {
       at: [x: number, z: number];
     })[];
   /** An eye close to the first thing of a kind, or to the target house, in the space of that thing. */

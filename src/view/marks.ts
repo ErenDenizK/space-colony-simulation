@@ -114,11 +114,15 @@ export class MarkRecord {
   private readonly cracks: ReadonlyMap<number, readonly Crack[]>;
   private readonly across = new Set<number>();
 
-  constructor(state: Pick<ColonyState, 'structures' | 'log'>) {
+  /** `versionOf` tells which design of its kind a structure has. */
+  constructor(
+    state: Pick<ColonyState, 'structures' | 'log'>,
+    versionOf: (structure: Structure) => number = ({ id }) => id,
+  ) {
     const { structures } = state;
     this.cracks = cracksOf(state);
     for (const id of this.cracks.keys())
-      if (breaksAcross(structures[id]!.kind, id)) this.across.add(id);
+      if (breaksAcross(structures[id]!.kind, versionOf(structures[id]!))) this.across.add(id);
     for (const { id, timeline } of structures) {
       const ruin = timeline.find((change) => change.status === 'ruined');
       if (ruin) this.ends.set(id, { day: ruin.day, ending: ruin.ending ?? 'fallen' });
