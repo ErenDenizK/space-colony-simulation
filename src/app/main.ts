@@ -313,6 +313,8 @@ const eclipseButton = make('button', {
         start: performance.now(),
         seconds: view.calm ? 0.01 : ECLIPSE_SECONDS,
       };
+      // The heap is the place from which people see it.
+      if (run && !followed) heading = 'rest';
       dirty = true;
     },
   },
