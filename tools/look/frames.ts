@@ -206,11 +206,15 @@ function towardUnseen({ setting, shot }: Frame): LabShot {
     return { ...shot, near: { ...shot.near, to: raised, fov: fov * 1.25 } };
   }
   const edge = unseen.standoffRadii ?? 0;
-  // The nearer the wind is held, the more of the place where it is held fits into the picture.
+  // The eye goes back until the place where the wind is held fits into the picture, or, if that
+  // is too far out, until the lines close around the planet. Without a field, it only
+  // goes back a little, to where the sky around the planet shows.
   const aim =
-    edge > 1
-      ? { toMiddle: 0.42, toStar: 35 * Math.min(1, 5 / edge), fov: 50 }
-      : { toMiddle: 0.12, fov: 48 };
+    edge > 8
+      ? { radii: 2, toMiddle: 0.75, fov: 50 }
+      : edge > 1
+        ? { radii: 1.35 * edge, toMiddle: 1, toStar: 7, fov: 50 }
+        : { radii: 1.5, toMiddle: 0.3, fov: 48 };
   return { ...shot, space: { ...shot.space!, ...aim, shift: [0, 0] } };
 }
 

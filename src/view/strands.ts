@@ -8,6 +8,7 @@
 
 import { BufferAttribute, BufferGeometry, Vector3 } from 'three';
 import { clamp, smoothstep } from '../core/math.ts';
+import { cosmicDose } from '../core/planet/physics.ts';
 import type { Unseen } from '../core/planet/unseen.ts';
 import { RandomStream } from '../core/random.ts';
 
@@ -19,6 +20,13 @@ const COMING: Color = [0.42, 0.2, 1];
 const STRIKING: Color = [1, 0.72, 1];
 /** What holds it off. */
 const HOLDING: Color = [0.06, 0.8, 0.62];
+
+/** A house that people live in, as something that stands in the way of rays. */
+export interface Home {
+  middle: Vector3;
+  /** Where a ray from a place in a direction hits it first, or null if it passes. */
+  struck(from: Vector3, way: Vector3): Vector3 | null;
+}
 
 /** What the lines have to know about a planet as it is pictured. */
 export interface Globe {
@@ -44,21 +52,23 @@ class Ribbons {
   private readonly forms: number[] = [];
   private readonly lights: number[] = [];
   private readonly corners: number[] = [];
+  private lines = 0;
 
-  /** A line is at least `meters` and at least `angle` radians wide, however far away it is. */
+  /** A line is `angle` radians wide, however far away it is. */
   line(
     points: readonly Vector3[],
-    meters: number,
     angle: number,
     light: (share: number, index: number) => Color,
   ): void {
     const last = points.length - 1;
     if (last < 1) return;
+    // Tells one line from the next, so that no two are woven alike.
+    const own = (this.lines += 1) % 97;
     points.forEach((point, i) => {
       const way = points[Math.min(i + 1, last)]!.clone().sub(points[Math.max(i - 1, 0)]!);
       way.normalize();
       const color = light(i / last, i);
-      for (const side of [-1, 1]) this.corner(point, way, [side, i / last, meters, angle], color);
+      for (const side of [-1, 1]) this.corner(point, way, [side, i / last, own, angle], color);
       if (i > 0) this.square(this.places.length / 3 - 4);
     });
   }
@@ -142,110 +152,264 @@ function heightOf(share: number, globe: Globe): number {
   return low;
 }
 
+/** What a ray ends in, or nothing if the picture catches it on its way. */
+type End = 'ground' | 'roof' | 'air' | null;
+
 interface Ray {
-  /** Straight up from where it ends. */
+  /** Straight up from where it ends, and back along the way it came. */
   up: Vector3;
-  end: Vector3;
-  /** Whether it got all the way down. */
-  landed: boolean;
+  from: Vector3;
+  head: Vector3;
+  end: End;
   /** Length of the part that is drawn, and size of what happens at its end. */
   length: number;
   burst: number;
 }
 
-/**
- * One ray that comes from the sky. In air it hits a molecule and breaks into a shower of lesser
- * ones, which soon die out. Without air it ends in the ground, which lights up.
- */
-function drawRay(ribbons: Ribbons, random: RandomStream, ray: Ray, meters: number): void {
-  const { up, end, landed, length, burst } = ray;
-  // Rays come from everywhere, but steep ones cross the least air and are the ones that get far.
-  const from = within(random, up, 0.55);
-  const strength = random.between(0.35, 1) ** 1.6;
-  const start = end.clone().addScaledVector(from, length);
-  const points = [0, 0.35, 0.7, 0.9, 1].map((share) => start.clone().lerp(end, share));
-  ribbons.line(points, meters, 0.0011, (share) =>
-    mix(COMING, STRIKING, share ** 5, strength * (0.02 + 0.98 * share ** 2.4)),
-  );
-  if (landed) {
-    const above = end.clone().addScaledVector(up, burst * 0.03);
-    ribbons.spot(above, up, burst, mix(COMING, STRIKING, 0.12, strength * 0.34));
-    ribbons.spot(above, up, burst * 0.2, mix(COMING, STRIKING, 0.8, strength * 0.7));
-    return;
-  }
-  ribbons.puff(end, burst * 0.2, mix(COMING, HOLDING, 0.4, strength * 0.12));
-  const down = from.clone().negate();
-  for (let k = 0; k < 7; k += 1) {
-    const way = within(random, down, 0.2);
-    const far = end.clone().addScaledVector(way, burst * random.between(0.35, 1));
-    ribbons.line([end, end.clone().lerp(far, 0.5), far], meters * 0.4, 0.0007, (share) =>
-      mix(STRIKING, HOLDING, Math.min(1, share * 1.6), strength * 0.4 * (1 - share) ** 1.5),
+/** Sparks that fly off where a ray hits something solid. */
+function drawSparks(
+  ribbons: Ribbons,
+  random: RandomStream,
+  { up, head, burst }: Ray,
+  color: Color,
+  strength: number,
+): void {
+  for (let k = 0; k < 6; k += 1) {
+    const way = within(random, up, 0.92).multiplyScalar(burst * random.between(0.25, 0.8));
+    ribbons.line(
+      [head, head.clone().addScaledVector(way, 0.5), head.clone().add(way)],
+      0.001,
+      (share) => mix(STRIKING, color, Math.min(1, share * 1.5), strength * (1 - share) ** 1.3),
     );
   }
 }
 
+/** What is left of a ray in air: lesser ones, which break in turn until nothing is left. */
+function drawShower(
+  ribbons: Ribbons,
+  random: RandomStream,
+  at: Vector3,
+  way: Vector3,
+  size: number,
+  strength: number,
+  age: number,
+): void {
+  const count = age === 0 ? random.integer(3, 6) : 2;
+  for (let k = 0; k < count; k += 1) {
+    const on = within(random, way, age === 0 ? 0.2 : 0.3);
+    const far = at.clone().addScaledVector(on, size * random.between(0.35, 1));
+    const split = age < 2 && random.uniform() < 0.75;
+    ribbons.line([at, at.clone().lerp(far, 0.5), far], 0.0009, (share) =>
+      mix(
+        STRIKING,
+        HOLDING,
+        Math.min(1, (age + share) * 0.8),
+        strength * (1 - share * (split ? 0.5 : 1)),
+      ),
+    );
+    if (split) drawShower(ribbons, random, far, on, size * 0.62, strength * 0.45, age + 1);
+  }
+}
+
+/**
+ * One ray. Its head is bright and its trail thins out, so that one sees which way it flies. In air
+ * it breaks into a shower of lesser ones. Without air it ends in the ground, which lights up, or
+ * on a roof, which holds it off.
+ */
+function drawRay(ribbons: Ribbons, random: RandomStream, ray: Ray, close: boolean): void {
+  const { up, from, head, end, length, burst } = ray;
+  const strength = random.between(0.3, 1) ** 1.8;
+  const start = head.clone().addScaledVector(from, length);
+  const points = [0, 0.3, 0.6, 0.8, 0.93, 1].map((share) => start.clone().lerp(head, share));
+  ribbons.line(points, 0.0014, (share) =>
+    mix(COMING, STRIKING, share ** 6, strength * 1.5 * share ** 2.2),
+  );
+  if (end === null) return;
+  if (end === 'air') {
+    ribbons.puff(head, burst * 0.22, mix(COMING, HOLDING, 0.55, strength * 0.16));
+    const way = from.clone().negate();
+    if (close) drawShower(ribbons, random, head, way, burst, strength * 0.7, 0);
+    return;
+  }
+  const above = head.clone().addScaledVector(up, burst * 0.03);
+  if (end === 'roof') {
+    ribbons.puff(above, burst * 0.75, mix(HOLDING, STRIKING, 0.15, 0.25 + strength * 0.5));
+    ribbons.puff(above, burst * 0.2, mix(HOLDING, STRIKING, 0.7, 0.5 + strength));
+    drawSparks(ribbons, random, ray, HOLDING, 0.5 + strength);
+    return;
+  }
+  ribbons.spot(above, up, burst, mix(COMING, STRIKING, 0.1, strength * 0.4));
+  ribbons.spot(above, up, burst * 0.3, mix(COMING, STRIKING, 0.7, strength * 0.8));
+  if (close) drawSparks(ribbons, random, { ...ray, burst: burst * 0.35 }, COMING, strength);
+}
+
+/** Lowest place in the sky, as the sine of its height, where the end of a ray is shown. */
+const LOWEST_BURST = 0.2;
+
 /** The rays as somebody sees them who stands in the settlement. */
-export function raysOverTown(unseen: Unseen, globe: Globe): BufferGeometry {
+export function raysOverTown(unseen: Unseen, globe: Globe, homes: readonly Home[]): BufferGeometry {
   const ribbons = new Ribbons();
   const random = new RandomStream('rays over the town');
   const middle = new Vector3(0, -globe.distance, 0);
-  const count = Math.round(360 * Math.min(1.5, unseen.doseInSpace / 336));
-  for (let i = 0; i < count; i += 1) {
-    const share = random.uniform();
-    const landed = share < globe.shareAt(0);
-    const height = landed ? 0 : heightOf(share, globe);
-    // Closer together near the town than far away, so that a picture of it is evenly full.
-    const away = landed
-      ? 10 + 2_400 * random.uniform() ** 1.6
-      : random.logBetween(0.4, 2.5) * Math.max(height, 500);
-    const turn = random.between(0, 2 * Math.PI);
-    const up = new Vector3(Math.cos(turn) * away, globe.distance, Math.sin(turn) * away);
-    up.normalize();
-    const end = middle.clone().addScaledVector(up, globe.radius + globe.groundIn(up) + height);
-    const size = landed ? away + 110 : Math.hypot(away, height);
+  const open = globe.shareAt(0);
+  const fall = (head: Vector3, up: Vector3): void => {
+    const from = within(random, up, 0.55);
+    // A house in its way ends it early.
+    let roof: Vector3 | null = null;
+    for (const home of homes) {
+      const hit = home.struck(head.clone().addScaledVector(from, 60), from.clone().negate());
+      if (hit && (!roof || hit.dot(from) > roof.dot(from))) roof = hit;
+    }
+    const size = Math.hypot(head.x, head.z) + 110;
     drawRay(
       ribbons,
       random,
       {
         up,
-        end,
-        landed,
-        length: size * random.between(0.6, 1.5),
-        burst: size * (landed ? random.logBetween(0.01, 0.04) : random.between(0.08, 0.16)),
+        from,
+        head: roof ?? head,
+        end: roof ? 'roof' : 'ground',
+        length: size * random.logBetween(0.4, 1.6),
+        burst: roof ? random.between(1.6, 2.6) : size * random.logBetween(0.012, 0.05),
       },
-      landed ? 0.02 : 1,
+      true,
+    );
+  };
+  const count = Math.round((open > 0.5 ? 200 : 560) * Math.min(1.5, unseen.doseInSpace / 336));
+  for (let i = 0; i < count; i += 1) {
+    const share = random.uniform();
+    const turn = random.between(0, 2 * Math.PI);
+    const landed = share < open;
+    const height = landed ? 0 : heightOf(share, globe);
+    // Closer together near the town than far away, so that a picture of it is evenly full.
+    const away = landed
+      ? 10 + 2_400 * random.uniform() ** 1.6
+      : random.logBetween(0.4, 2.5) * Math.max(height, 500);
+    const up = new Vector3(Math.cos(turn) * away, globe.distance, Math.sin(turn) * away);
+    up.normalize();
+    const head = middle.clone().addScaledVector(up, globe.radius + globe.groundIn(up) + height);
+    if (landed) {
+      fall(head, up);
+      continue;
+    }
+    const size = head.length();
+    // One that ends low over the horizon would look as if it came down behind the hills.
+    if (head.y < size * LOWEST_BURST) continue;
+    drawRay(
+      ribbons,
+      random,
+      {
+        up,
+        from: within(random, up, 0.6),
+        head,
+        end: 'air',
+        length: size * random.logBetween(0.4, 1.5),
+        // Straight overhead, a shower would rain past the eye and fill the picture.
+        burst: size * random.logBetween(0.04, 0.12) * (1 - 0.8 * (head.y / size) ** 2),
+      },
+      true,
     );
   }
+  // Rays fall on houses as on any other ground. Those are the ones that matter to people.
+  for (const { middle: inside } of homes)
+    if (random.uniform() < open) fall(inside.clone(), new Vector3(0, 1, 0));
   return ribbons.build();
+}
+
+/** Some direction, all of them equally likely. */
+function anywhere(random: RandomStream): Vector3 {
+  const y = random.between(-1, 1);
+  const turn = random.between(0, 2 * Math.PI);
+  const flat = Math.sqrt(1 - y * y);
+  return new Vector3(Math.cos(turn) * flat, y, Math.sin(turn) * flat);
 }
 
 /** The rays as somebody sees them who looks at the whole planet. */
 export function raysOverGlobe(unseen: Unseen, globe: Globe): BufferGeometry {
   const ribbons = new Ribbons();
   const random = new RandomStream('rays over the globe');
+  const { radius } = globe;
   const middle = new Vector3(0, -globe.distance, 0);
-  const count = Math.round(2_600 * Math.min(1.5, unseen.doseInSpace / 336));
+  const count = Math.round(1_500 * Math.min(1.5, unseen.doseInSpace / 336));
   for (let i = 0; i < count; i += 1) {
-    const y = random.between(-1, 1);
-    const turn = random.between(0, 2 * Math.PI);
-    const flat = Math.sqrt(1 - y * y);
-    const up = new Vector3(Math.cos(turn) * flat, y, Math.sin(turn) * flat);
+    const up = anywhere(random);
     const share = random.uniform();
     const landed = share < globe.shareAt(0);
     const height = landed ? 0 : heightOf(share, globe);
+    // They come from the whole sky, not only from straight above.
+    const from = within(random, up, 0.96);
+    const head = middle.clone().addScaledVector(up, radius + globe.groundIn(up) + height);
+    const flying = random.uniform() < 0.4;
+    if (flying) head.addScaledVector(from, radius * random.logBetween(0.15, 2));
     drawRay(
       ribbons,
       random,
       {
         up,
-        end: middle.clone().addScaledVector(up, globe.radius + globe.groundIn(up) + height),
-        landed,
-        length: globe.radius * random.logBetween(0.18, 0.9),
-        burst:
-          globe.radius * (landed ? random.logBetween(0.005, 0.03) : random.between(0.025, 0.06)),
+        from,
+        head,
+        end: flying ? null : landed ? 'ground' : 'air',
+        length: radius * random.logBetween(0.12, 0.8),
+        burst: radius * (landed ? random.logBetween(0.012, 0.05) : random.between(0.03, 0.07)),
       },
-      globe.radius * 0.0002,
+      false,
     );
+  }
+  // Most miss the planet and fly on. They tell that the rays are there with or without it.
+  for (let i = 0; i < count * 0.7; i += 1) {
+    const at = anywhere(random).multiplyScalar(random.between(1.1, 2.8));
+    const from = anywhere(random);
+    if (at.clone().addScaledVector(from, -at.dot(from)).length() < 1.08) continue;
+    const head = middle.clone().addScaledVector(at, radius);
+    const length = radius * random.logBetween(0.1, 0.5);
+    drawRay(ribbons, random, { up: from, from, head, end: null, length, burst: 0 }, false);
+  }
+  return ribbons.build();
+}
+
+/** The rays that the field turns away before they reach the planet, most of them over the equator. */
+export function raysTurned(unseen: Unseen, globe: Globe): BufferGeometry {
+  const ribbons = new Ribbons();
+  const random = new RandomStream('rays that turn away');
+  const { radius } = globe;
+  const middle = new Vector3(0, -globe.distance, 0);
+  const turned = 1 - unseen.doseInSpace / cosmicDose(0, 0, unseen.standoffRadii !== null);
+  const axis = new Vector3(...unseen.axis);
+  for (let i = 0; i < 560 * turned; i += 1) {
+    const up = anywhere(random);
+    if (random.uniform() > (1 - up.dot(axis) ** 2) ** 2) continue;
+    const aside = within(random, up, 0.9).cross(up).normalize();
+    const bend = up.clone().multiplyScalar(random.between(1.5, 2.6));
+    const [before, after] = [random.between(0.7, 1.5), random.between(0.35, 0.8)];
+    const start = bend
+      .clone()
+      .addScaledVector(up, before)
+      .addScaledVector(aside, -before * 0.7);
+    const last = bend
+      .clone()
+      .addScaledVector(up, after * 0.8)
+      .addScaledVector(aside, after);
+    const points = Array.from({ length: 17 }, (_, k) => {
+      const t = k / 16;
+      return start
+        .clone()
+        .multiplyScalar((1 - t) ** 2)
+        .addScaledVector(bend, 2 * t * (1 - t))
+        .addScaledVector(last, t * t)
+        .multiplyScalar(radius)
+        .add(middle);
+    });
+    const strength = 2.2 * random.between(0.35, 1) ** 1.8;
+    ribbons.line(points, 0.0015, (t) => {
+      const near = Math.exp(-(((t - 0.52) / 0.13) ** 2));
+      return mix(
+        COMING,
+        [0.35, 1, 0.85],
+        near ** 2,
+        strength * (4.4 * t * (1 - t) * (1 - 0.6 * t) + 0.5 * near),
+      );
+    });
+    ribbons.puff(points[8]!, radius * 0.05, mix(HOLDING, STRIKING, 0.1, strength * 0.22));
   }
   return ribbons.build();
 }
@@ -303,8 +467,6 @@ function ringReach(outward: Vector3, star: Vector3, edge: number): number {
   return Math.exp(Math.log(edge) * (1 - 0.33 * night));
 }
 
-const EQUATOR = Math.PI / 2;
-
 /** Hands a place in radii around the planet over to the frame of the settlement. */
 function placer({ radius, distance }: Globe): (p: Vector3) => Vector3 {
   return (p) =>
@@ -354,9 +516,9 @@ export function fieldLines(
     for (const reach of reaches(ring)) {
       const points = follow(footAt(reach, 1), axis, star, edge, Math.min(1, (reach - 1) * 2.2));
       const line = points.map(place);
-      ribbons.line(line, 0, 0.0012, () => mix(HOLDING, HOLDING, 0, light * 0.8));
+      ribbons.line(line, 0.0012, () => mix(HOLDING, HOLDING, 0, light * 0.8));
       // Around each hangs a veil of finer ones.
-      ribbons.line(line, 0, from === 'space' ? 0.035 : 0.06, () =>
+      ribbons.line(line, from === 'space' ? 0.035 : 0.06, () =>
         mix(HOLDING, HOLDING, 0, light * (from === 'space' ? 0.13 : 0.2)),
       );
     }
@@ -365,19 +527,17 @@ export function fieldLines(
       const points = follow(footAt(ring, side), axis, star, edge);
       const line = points.map(place);
       const near = points.map((point) => Math.exp(-(point.length() - 1) * 1.6));
-      ribbons.line(line, 0, 0.0015, (_, i) =>
-        mix(HOLDING, [0.6, 1, 0.85], near[i]!, light + strength * 0.7 * near[i]!),
+      ribbons.line(line, 0.0015, (_, i) =>
+        mix(HOLDING, [0.6, 1, 0.85], near[i]! * 0.5, light * 0.6 + strength * 0.2 * near[i]!),
       );
-      ribbons.line(line, 0, 0.022, (_, i) =>
-        mix(HOLDING, HOLDING, 0, light * 0.22 + 0.05 * near[i]!),
-      );
+      ribbons.line(line, 0.022, (_, i) => mix(HOLDING, HOLDING, 0, light * 0.22 + 0.05 * near[i]!));
     }
   };
 
   if (from === 'space') {
     const shells = (ring: number): number[] => {
       const out: number[] = [];
-      for (let reach = 1.32; reach < ring * 0.85; reach *= 1.32) out.push(reach);
+      for (let reach = 1.32; reach < ring * 0.97; reach *= 1.32) out.push(reach);
       return out;
     };
     for (const middle of [0, Math.PI])
@@ -385,21 +545,73 @@ export function fieldLines(
         meridian(middle + aside, shells, strength * 0.95 * Math.exp(-((aside / 0.24) ** 2)));
     for (let turn = 0.8; turn < Math.PI - 0.7; turn += 0.2)
       for (const side of [1, -1]) meridian(turn * side, () => [], 0.02);
-  } else {
-    // Near a pole the lines stand upright and are lost to sight. There is no arch to see.
-    const overhead = smoothstep(
-      2,
-      1.4,
-      1 / Math.cos((unseen.siteLatitudeDegrees * Math.PI) / 180) ** 2,
-    );
-    for (let k = -7; k <= 7; k += 1)
-      meridian(
-        (k / 7) * EQUATOR * 0.75,
-        () => [1.03, 1.065, 1.12, 1.2].filter((reach) => reach < edge * 0.85),
-        strength * 0.42 * overhead,
-      );
-  }
+  } else arches(ribbons, unseen, place, strength);
   return ribbons.build();
+}
+
+/** Near a pole the lines stand upright and are lost to sight. There is no arch to see. */
+function archesOverhead({ siteLatitudeDegrees }: Unseen): number {
+  const cosine = Math.cos((siteLatitudeDegrees * Math.PI) / 180);
+  return smoothstep(2, 1.4, 1 / Math.max(cosine * cosine, 1e-3));
+}
+
+/** How far around the planet the arches stand that are shown over the settlement. */
+const ARCH_TURN = 1.04;
+
+/** Straight up under those arches, on one side of the settlement or the other. */
+function underArches(axis: Vector3, side: number, more = 0): Vector3 {
+  const up = new Vector3(0, 1, 0).addScaledVector(axis, -axis.y).normalize();
+  return up.applyAxisAngle(axis, side * (ARCH_TURN + more));
+}
+
+/**
+ * The closed lines as somebody sees them who stands below: arch behind arch, the outermost one
+ * highest, just inside the place where the wind is held. Each is a bundle of fine threads.
+ */
+function arches(
+  ribbons: Ribbons,
+  unseen: Unseen,
+  place: (p: Vector3) => Vector3,
+  strength: number,
+): void {
+  const overhead = archesOverhead(unseen);
+  if (overhead <= 0) return;
+  const axis = new Vector3(...unseen.axis);
+  const random = new RandomStream('arches over the town');
+  const arch = (reach: number, side: number, more: number): Vector3[] => {
+    const outward = underArches(axis, side, more);
+    const foot = Math.acos(Math.sqrt(1 / reach));
+    return Array.from({ length: 81 }, (_, k) => {
+      const latitude = foot * (k / 40 - 1);
+      const away = reach * Math.cos(latitude) ** 2;
+      return place(
+        outward
+          .clone()
+          .multiplyScalar(away * Math.cos(latitude))
+          .addScaledVector(axis, away * Math.sin(latitude)),
+      );
+    });
+  };
+  const outermost = unseen.standoffRadii! * 0.94;
+  for (const side of [1, -1])
+    for (let reach = outermost, k = 0; reach > 1.9; reach *= 0.83, k += 1) {
+      const light = strength * overhead * 0.8 ** k;
+      ribbons.line(arch(reach, side, 0), 0.03, () => mix(HOLDING, HOLDING, 0, light * 0.16));
+      for (let i = 0; i < 16; i += 1) {
+        const [first, second] = [random.between(0, 6.3), random.between(0, 6.3)];
+        const own = light * random.between(0.15, 1) ** 2;
+        const line = arch(
+          reach * (1 - Math.abs(random.normal(0, 0.035))),
+          side,
+          random.normal(0, 0.012),
+        );
+        ribbons.line(line, 0.0016, (share) => {
+          // Light runs along the threads in places, as in an aurora.
+          const lit = 0.5 + 0.5 * Math.sin(share * 17 + first) * Math.sin(share * 7 + second);
+          return mix(HOLDING, [0.6, 1, 0.85], lit * 0.35, own * (0.15 + 1.1 * lit));
+        });
+      }
+    }
 }
 
 /** The wind of the star. Where a field holds it off, it has to go around. */
@@ -411,55 +623,61 @@ export function starWind(
 ): BufferGeometry {
   const ribbons = new Ribbons();
   const edge = unseen.standoffRadii ?? 0;
-  const push = windLight(unseen.windPressure);
+  // Held far outside, or beside a pole, the wind passes where nobody in the picture would see it.
+  const seen = from === 'town' ? archesOverhead(unseen) : smoothstep(10, 7, edge);
+  const push = windLight(unseen.windPressure) * seen;
   if (edge <= 1 || push <= 0) return ribbons.build();
   const place = placer(globe);
   const random = new RandomStream('the wind of the star');
   const axis = new Vector3(...unseen.axis);
-  const north = axis.addScaledVector(star, -axis.dot(star)).normalize();
-  const across = star.clone().cross(north);
-  const nose = edge * 1.06;
-  for (let i = 0; i < 1500; i += 1) {
+  const nose = edge * 1.08;
+  const near = from === 'town';
+  for (let i = 0; i < (near ? 900 : 1100); i += 1) {
+    // Over the settlement the wind is drawn where it meets the arches, as if head on.
+    const toward = near ? underArches(axis, random.pick([1, -1]), random.normal(0, 0.05)) : star;
+    const north = axis.clone().addScaledVector(toward, -axis.dot(toward)).normalize();
+    const across = toward.clone().cross(north);
     // From space, only the lanes over the poles are drawn. One sees from the side how they part, and
     // others would cross the planet in the picture although they pass far behind it.
-    const turn = random.pick([0, Math.PI]) + random.normal(0, from === 'space' ? 0.2 : 1.6);
+    const turn = random.pick([0, Math.PI]) + random.normal(0, near ? 0.1 : 0.16);
     const aside = north
       .clone()
       .multiplyScalar(Math.cos(turn))
       .addScaledVector(across, Math.sin(turn));
-    const lane = edge * (0.03 + 1.2 * random.uniform() ** 1.7);
-    const head = edge * random.between(-2.6, 2.4);
-    const length = edge * random.between(0.4, 1.3);
-    const steps = 40;
+    const lane = edge * (0.01 + 1.9 * random.uniform() ** 1.3);
+    const head = edge * random.between(-3, 2.6);
+    const length = edge * random.between(0.8, 2.2);
+    const steps = 48;
     const along = Array.from({ length: steps + 1 }, (_, k) => head + length * (1 - k / steps));
     const points = along.map((s) => {
-      // The edge of the field is close to a paraboloid, drawn in over the poles, where the lines
-      // open. The wind keeps its lanes around it.
-      const held = 0.18 * edge * edge * Math.log1p(Math.exp((nose - s) / (0.15 * edge)));
-      return star
+      // The edge of the field is close to a paraboloid. The wind keeps its lanes around it.
+      const held = 0.17 * edge * edge * Math.log1p(Math.exp((nose - s) / (0.13 * edge)));
+      return toward
         .clone()
         .multiplyScalar(s)
         .addScaledVector(aside, Math.sqrt(lane * lane + held));
     });
-    const own = random.between(0.3, 1) ** 1.5 * push;
+    const own = random.between(0.25, 1) ** 1.8 * push;
     const line = points.map(place);
     const light = (share: number, index: number): Color => {
       // It is dammed up where it is met head on, and glows there.
       const at = along[index]! / edge;
-      const met = Math.exp(-(((at - 1.1) / 0.8) ** 2)) * Math.exp((-0.7 * lane) / edge);
-      // Behind the planet it runs on, thinner and thinner.
-      const shape = share ** 1.5 * (1 - share ** 10);
+      const met = Math.exp(-(((at - 0.95) / 0.45) ** 2)) * Math.exp((-1.6 * lane) / edge);
+      // Its trail is thin and its head bright. Behind the planet it runs on, fainter and fainter.
+      const shape = share ** 1.3 * (1 - share ** 16);
       return mix(
         COMING,
         STRIKING,
-        clamp(met * 1.1, 0, 1),
-        own * (0.7 * Math.exp(Math.min(at, 0) / 1.5) + 2.6 * met) * shape,
+        clamp(met * 0.9 + share ** 8 * 0.25, 0, 1),
+        own * (0.8 * Math.exp(Math.min(at - 0.4, 0) / 1.1) + 1.7 * met) * shape,
       );
     };
-    ribbons.line(line, 0, 0.0014, light);
-    // Some draw a veil along, so that the stream has a body.
-    if (from === 'space' && i % 4 === 0)
-      ribbons.line(line, 0, 0.03, (share, index) => mix(light(share, index), [0, 0, 0], 0.88, 1));
+    ribbons.line(line, 0.0016, light);
+    // Some draw a soft body of light along.
+    if (i % 5 === 0)
+      ribbons.line(line, near ? 0.02 : 0.022, (share, index) =>
+        mix(light(share, index), [0, 0, 0], 0.93, 1),
+      );
   }
   return ribbons.build();
 }

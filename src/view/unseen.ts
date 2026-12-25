@@ -25,11 +25,13 @@ import {
   fieldLines,
   raysOverGlobe,
   raysOverTown,
+  raysTurned,
   starWind,
   windLight,
   type Globe,
 } from './strands.ts';
 import { directionFromSite } from './terrain.ts';
+import type { Town } from './town.ts';
 import { terrainOf, type WorldData } from './world.ts';
 
 const DOSES = 16;
@@ -59,7 +61,7 @@ function shareAt(unseen: Unseen, look: Look, height: number): number {
  */
 function raysMatter({ standoffRadii, windPressure }: Unseen): number {
   if ((standoffRadii ?? 0) <= 1) return 1;
-  return 0.65 * smoothstep(0.35, 0.9, 1 - windLight(windPressure));
+  return smoothstep(0.35, 0.8, 1 - windLight(windPressure));
 }
 
 export function showUnseen(uniforms: Record<string, IUniform>, unseen: Unseen, look: Look): void {
@@ -79,7 +81,8 @@ export function showUnseen(uniforms: Record<string, IUniform>, unseen: Unseen, l
   );
 }
 
-type Sort = 'raysTown' | 'raysGlobe' | 'fieldTown' | 'fieldGlobe' | 'windTown' | 'windGlobe';
+type Sort =
+  'raysTown' | 'raysGlobe' | 'raysTurned' | 'fieldTown' | 'fieldGlobe' | 'windTown' | 'windGlobe';
 
 /** What has to be made anew when the star has moved. */
 const TURNING: readonly Sort[] = ['fieldTown', 'fieldGlobe', 'windTown', 'windGlobe'];
@@ -104,6 +107,7 @@ export class Strands {
           uNearest: { value: 0 },
           uSink: { value: 0 },
           uFront: { value: 0 },
+          uThick: { value: 0 },
         },
         depthTest: false,
         depthWrite: false,
@@ -121,6 +125,7 @@ export class Strands {
     this.meshes = {
       raysTown: make(),
       raysGlobe: make(),
+      raysTurned: make(),
       fieldTown: make(),
       fieldGlobe: make(),
       windTown: make(),
@@ -134,6 +139,7 @@ export class Strands {
     camera: Camera,
     unseen: Unseen,
     world: WorldData,
+    town: Town,
     star: Vector3,
     above: number,
   ): void {
@@ -144,16 +150,21 @@ export class Strands {
     }
     const { globe } = this.of!;
     const rays = raysMatter(unseen);
-    this.show('raysTown', rays * (1 - above), 0, () => raysOverTown(unseen, globe));
-    this.show('raysGlobe', rays * above, globe.radius * 0.25, () => raysOverGlobe(unseen, globe));
-    this.meshes.raysGlobe.material.uniforms.uFront!.value = above;
+    this.show('raysTown', rays * (1 - above), 0, () => raysOverTown(unseen, globe, town.homes()));
+    this.show('raysGlobe', rays * above, globe.radius * 0.6, () => raysOverGlobe(unseen, globe));
+    const globeRays = this.meshes.raysGlobe.material.uniforms;
+    globeRays.uFront!.value = above;
+    globeRays.uThick!.value = (1 - globe.shareAt(0)) * above;
+    this.show('raysTurned', rays * above, globe.radius * 0.6, () => raysTurned(unseen, globe));
+    this.meshes.raysTurned.material.uniforms.uThick!.value = 1;
     // From space, a line right in front of the eye would only be a smear.
     const make = (from: 'space' | 'town') => ({
       field: () => fieldLines(unseen, globe, star, from),
       wind: () => starWind(unseen, globe, star, from),
     });
     this.show('fieldTown', 1 - above, 0, make('town').field);
-    this.show('fieldGlobe', above, globe.radius * 0.6, make('space').field);
+    // Where the rays are the event, the field stands back behind them.
+    this.show('fieldGlobe', above * (1 - 0.35 * rays), globe.radius * 0.6, make('space').field);
     this.show('windTown', 1 - above, 0, make('town').wind);
     this.show('windGlobe', above, globe.radius, make('space').wind);
     // Low over the horizon, the wind far outside would look as if it came down there.

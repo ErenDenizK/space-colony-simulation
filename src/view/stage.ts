@@ -1239,6 +1239,7 @@ export class Stage {
         camera,
         this.unseen,
         this.world,
+        this.town,
         this.starDirection,
         smoothstep(0.2, 0.6, away - 1),
       );

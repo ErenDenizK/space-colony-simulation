@@ -102,6 +102,9 @@ float curtainsAlong(vec3 from, vec3 ray, float end) {
   if (inner.x >= inner.y) inner = vec2(0.5 * (outer.x + outer.y));
   float far = smoothstep(0.2, 0.6, length(from) - 1.0);
   float width = mix(0.03, 0.016, far);
+  // From very far away the curtains melt into one ring of light.
+  float melted = smoothstep(2.0, 4.0, length(from) - 1.0);
+  width = mix(width, 0.09, melted);
   // Rays look coarser from below, where they are near.
   float fine = mix(1.3, 5.0, far);
   float sum = 0.0;
@@ -125,7 +128,7 @@ float curtainsAlong(vec3 from, vec3 ray, float end) {
         // Neighboring samples have to agree on where the ray crosses, or threads would show them.
         float share = abs(slope) > 1e-4 ? clamp(-last[k] / slope, -2.0, 3.0) : 0.5;
         float high = (length(from + ray * (t - dt * (1.0 - clamp(share, 0.0, 1.0)))) - 1.0 - uCurtain.x) / uCurtain.y;
-        float rays = 0.3 + 1.5 * threads(last.w + bend * share, fine, 0.7 + float(k));
+        float rays = mix(0.3 + 1.5 * threads(last.w + bend * share, fine, 0.7 + float(k)), 0.35, melted);
         sum += min(path, 1.0) * dt * rays * smoothstep(-0.12, 0.08, high) * exp(-max(high, 0.0) * 1.15) * pow(0.62, float(k));
       }
       last = next;
@@ -145,12 +148,14 @@ void main() {
   float light = dot(image, vec3(0.25, 0.6, 0.15));
 
   // The place stays what it is, in its own colors, a little darker, as if the eye were shaded.
-  vec3 color = mix(vec3(light), image, 0.9) * mix(vec3(0.85), vec3(0.5, 0.52, 0.58), above);
+  vec3 color = mix(vec3(light), image, 0.9) * mix(vec3(1.2), vec3(0.66), above);
   vec3 seen = vec3(0.0);
 
   if (uField.x > 0.0 && uField.y > 1.0) {
     float curtains = curtainsAlong(from, ray, end) * uField.z;
-    seen += mix(HOLDING, vec3(0.75, 1.0, 0.9), 0.3) * (1.0 - exp(-curtains * mix(26.0, 60.0, above)));
+    seen += mix(HOLDING, vec3(0.75, 1.0, 0.9), 0.3) * (1.0 - exp(-curtains * mix(26.0, 34.0, above) * mix(1.0, 0.16, smoothstep(2.0, 4.0, length(from) - 1.0))));
+    // Whatever stands below the glowing sky takes a little of its color.
+    if (depth < 1.0) color += min(light, 0.08) * HOLDING * 0.75 * (1.0 - above);
   }
 
   // Air stops rays little by little and glows where it does: violet where most are left, teal
@@ -173,8 +178,8 @@ void main() {
       last = t;
     }
     // The rim of the planet tells it best. In front of the globe it would only hide the place.
-    float rim = smoothstep(0.7, 1.02, length(from - ray * dot(from, ray)));
-    stopped *= mix(1.0, mix(0.22, 1.0, rim), above);
+    float rim = smoothstep(0.9, 1.04, length(from - ray * dot(from, ray)));
+    stopped *= mix(1.0, mix(0.05, 0.42, rim), above);
     seen += (1.0 - exp(-stopped * mix(0.012, 0.12, above))) * uField.w;
   }
 
@@ -186,8 +191,9 @@ void main() {
     float ground = above > 0.5 ? 1.0 : 1.0 - smoothstep(0.25, 0.7, p.y - layAt(p.xz, p.y));
     float low = pow(1.0 - abs(dot(ray, normalize(p - uCenter))), 2.0);
     float grain = 0.5 + texture(uNoise, p / mix(47.0, uRadius * 0.31, above)).g;
-    float glow = mix(0.008 + 0.02 * low, 0.02 + 0.08 * low, above) * grain;
-    seen += COMING * bare * ground * glow * (1.0 - smoothstep(0.1, 0.5, light) * (1.0 - above));
+    float glow = mix(0.004 + 0.008 * low, 0.008 + 0.04 * low, above) * grain;
+    float lamp = 1.0 - smoothstep(0.1, 0.5, light) * (1.0 - above);
+    seen += mix(HOLDING * 0.012, COMING * glow, ground) * bare * lamp;
   }
 
   color = color * (1.0 - 0.6 * clamp(max(seen.g, seen.b), 0.0, 1.0)) + seen;
@@ -195,7 +201,7 @@ void main() {
 }
 `;
 
-/** Turns a ribbon to the eye. \`form\` is the place across it, and its width in meters and radians. */
+/** Turns a ribbon to the eye. \`form\` is the place across it, its own number, and its width in radians. */
 export const STRAND_VERTEX = /* glsl */ `
 precision highp float;
 in vec3 position;
@@ -209,6 +215,7 @@ uniform float uPixelsPerRadian;
 uniform float uNearest;
 uniform float uSink; // 1 lets lines fade toward the horizon
 uniform float uFront; // 1 leaves out what is beyond the planet
+uniform float uThick; // 1 if air stops all of them
 uniform vec3 uCenter;
 uniform float uRadius;
 out vec3 vLight;
@@ -216,15 +223,16 @@ out vec2 vForm;
 out vec2 vKind;
 out vec2 vThread;
 out vec3 vPlace;
+out float vSize;
 void main() {
   vec3 toward = position - uEye;
   float away = length(toward);
   // A line never gets thinner than the picture can show. It gets fainter instead.
-  float wanted = max(form.z, form.w * away);
-  float width = max(wanted, 1.3 * away / uPixelsPerRadian);
+  float wanted = form.w * away;
+  float width = max(wanted, 2.3 * away / uPixelsPerRadian);
   vec3 aside = cross(way, toward / away);
   float turned = length(aside);
-  bool ribbon = form.z + form.w > 0.0;
+  bool ribbon = form.w > 0.0;
   vec3 place = position + (ribbon ? aside / max(turned, 1e-4) * form.x * width : vec3(0.0));
   vLight = light * (ribbon ? wanted / width : 1.0)
     * smoothstep(uNearest * 0.6, uNearest * 1.6 + 1e-3, away);
@@ -232,13 +240,18 @@ void main() {
     vec3 u = normalize(cross(toward, vec3(0.3, 0.9, 0.1)));
     place = position - form.z * (form.x * u + form.y * cross(u, toward / away));
   }
-  vLight *= mix(1.0, smoothstep(0.24, 0.42, toward.y / away), uSink);
+  vLight *= mix(1.0, smoothstep(0.1, 0.22, toward.y / away), uSink);
   float beyond = dot(place - uCenter, normalize(uCenter - uEye)) / uRadius;
   vLight *= 1.0 - uFront * smoothstep(-0.35, 0.15, beyond);
+  // In front of the globe, nobody could tell that air stops them high above the ground.
+  vec3 ray = normalize(place - uEye);
+  float beside = length(uCenter - uEye - ray * dot(uCenter - uEye, ray)) / uRadius;
+  vLight *= mix(1.0, mix(0.14, 1.0, smoothstep(0.75, 1.0, beside)), uThick);
   vForm = form.xy;
   // Wide ribbons are veils, woven of threads that run along them.
   vKind = vec2(ribbon ? 1.0 : 0.0, smoothstep(0.005, 0.02, form.w));
-  vThread = vec2(form.x * 0.35 + fract(dot(light, vec3(91.7, 37.3, 53.9))), form.y * 0.8);
+  vSize = max(-form.z, 0.0);
+  vThread = vec2(form.x * 0.35 + fract(form.z * 0.618), form.y * 0.8);
   vPlace = place;
   gl_Position = projectionMatrix * viewMatrix * vec4(place, 1.0);
   // Nothing is lost behind the far end of what the camera draws.
@@ -260,12 +273,13 @@ in vec2 vForm;
 in vec2 vKind;
 in vec2 vThread;
 in vec3 vPlace;
+in float vSize;
 layout(location = 0) out vec4 outColor;
 void main() {
   float depth = texelFetch(uDepth, ivec2(gl_FragCoord.xy), 0).r;
   float at = dot(vPlace - uEye, uForward);
   // Spots lie on the ground, which the picture draws a little coarser than it is.
-  float open = depth >= 1.0 ? 1.0 : step(at, axisDistance(depth) * 1.01 + 0.05);
+  float open = depth >= 1.0 ? 1.0 : clamp((axisDistance(depth) * 1.01 + 0.05 - at) / max(vSize, 1e-3) + 1.0, 0.0, 1.0);
   float off = vForm.x * vForm.x + (vKind.x > 0.5 ? 0.0 : vForm.y * vForm.y);
   float soft = max(exp(-4.5 * off) - 0.011, 0.0);
   if (vKind.y > 0.0) {

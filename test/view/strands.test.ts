@@ -7,8 +7,10 @@ import {
   fieldLines,
   raysOverGlobe,
   raysOverTown,
+  raysTurned,
   starWind,
   type Globe,
+  type Home,
 } from '../../src/view/strands.ts';
 
 const STAR = new Vector3(0, 0, 1);
@@ -32,7 +34,6 @@ function endedInAir(geometry: ReturnType<typeof raysOverGlobe>): number {
 
 describe('strands of light', () => {
   const unseen = unseenOf('mars');
-  const all = Math.round((2_600 * unseen.doseInSpace) / 336);
 
   it('lets as many rays land as the dose on the ground says', () => {
     expect(
@@ -43,13 +44,73 @@ describe('strands of light', () => {
         ),
       ),
     ).toBe(0);
+    const all = endedInAir(
+      raysOverGlobe(
+        unseen,
+        globeWith((height) => Math.min(1, height / 8_000)),
+      ),
+    );
     const third = globeWith((height) => Math.min(1, 1 / 3 + height / 8_000));
     expect(endedInAir(raysOverGlobe(unseen, third)) / all).toBeCloseTo(2 / 3, 1);
   });
 
+  it('ends rays on roofs where no air stops them, and nowhere near a town under thick air', () => {
+    const asked: number[] = [];
+    const home: Home = {
+      middle: new Vector3(20, 1, 0),
+      struck: (from, way) => {
+        const at = from.clone().addScaledVector(way, (3 - from.y) / way.y);
+        if (Math.hypot(at.x - 20, at.z) > 5) return null;
+        asked.push(at.y);
+        return at;
+      },
+    };
+    const bare = raysOverTown(
+      unseen,
+      globeWith(() => 1),
+      [home],
+    );
+    expect(asked.length).toBeGreaterThan(0);
+    // Only a roof is marked by balls of light. Open ground has flat spots.
+    expect(endedInAir(bare)).toBe(2 * asked.length);
+    asked.length = 0;
+    raysOverTown(
+      unseen,
+      globeWith((height) => Math.min(1, height / 8_000)),
+      [home],
+    );
+    expect(asked).toEqual([]);
+  });
+
+  it('turns rays away only where there is a field, and more of them where it is stronger', () => {
+    const globe = globeWith(() => 1);
+    const turned = (id: string): number =>
+      raysTurned(unseenOf(id), globe).getAttribute('position').count;
+    expect(turned('mars')).toBe(0);
+    expect(turned('trappist-1e')).toBeGreaterThan(0);
+  });
+
+  it('keeps the wind outside the arches over a town', () => {
+    const guarded = unseenOf('trappist-1e');
+    const globe = globeWith(() => 1);
+    const reach = (geometry: ReturnType<typeof starWind>): [number, number] => {
+      const places = geometry.getAttribute('position');
+      let [low, high] = [Infinity, 0];
+      for (let i = 0; i < places.count; i += 1) {
+        const away = Math.hypot(places.getX(i), places.getY(i) + 40_000, places.getZ(i)) / 40_000;
+        [low, high] = [Math.min(low, away), Math.max(high, away)];
+      }
+      return [low, high];
+    };
+    const [, arches] = reach(fieldLines(guarded, globe, STAR, 'town'));
+    const [wind] = reach(starWind(guarded, globe, STAR, 'town'));
+    expect(arches).toBeLessThan(guarded.standoffRadii!);
+    expect(wind).toBeGreaterThan(arches * 0.95);
+  });
+
   it('stops every ray above the town where no dose is left there', () => {
     const thick = globeWith((height) => Math.min(1, Math.max(0, (height - 2_000) / 4_000)));
-    const places = raysOverTown(unseen, thick).getAttribute('position');
+    const places = raysOverTown(unseen, thick, []).getAttribute('position');
     let lowest = Infinity;
     for (let i = 0; i < places.count; i += 1)
       lowest = Math.min(

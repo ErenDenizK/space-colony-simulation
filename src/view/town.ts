@@ -12,6 +12,7 @@ import {
   CanvasTexture,
   DataTexture,
   DataUtils,
+  DoubleSide,
   FloatType,
   Group,
   HalfFloatType,
@@ -21,10 +22,12 @@ import {
   LinearMipmapLinearFilter,
   Matrix4,
   Mesh,
+  MeshBasicMaterial,
   OrthographicCamera,
   PerspectiveCamera,
   Points,
   Quaternion,
+  Raycaster,
   RGBAFormat,
   RedFormat,
   Scene,
@@ -46,6 +49,7 @@ import { objectModel, type ObjectKind } from './objects/catalog.ts';
 import { MAX_LAMPS, type ObjectModel, type Opening } from './objects/model.ts';
 import type { WornPath } from './paths.ts';
 import type { Placement } from './settlement.ts';
+import type { Home } from './strands.ts';
 import type { WorldData } from './world.ts';
 
 /** Half the width of each shadow map, in meters. */
@@ -253,6 +257,29 @@ export class Town {
   setStar(direction: Vector3): void {
     this.star.copy(direction);
     this.shadowsStale = true;
+  }
+
+  /** The houses that people live in, for whatever flies through the town. */
+  homes(): Home[] {
+    return this.placements.flatMap((p, row): Home[] => {
+      const model = objectModel(p.kind, p.variant);
+      // The coarsest mesh is enough to say where a roof is.
+      const mesh = model.levels.findLast((level) => level.mesh)?.mesh;
+      if (!mesh || model.hosted || model.windows.length === 0) return [];
+      if (this.grown[row]! < 0.9) return [];
+      const solid = new Mesh(mesh.geometry, new MeshBasicMaterial({ side: DoubleSide }));
+      solid.position.set(p.x, p.y, p.z);
+      solid.rotation.y = p.heading;
+      solid.scale.setScalar(p.scale);
+      solid.updateMatrixWorld();
+      return [
+        {
+          middle: new Vector3(p.x, p.y + model.height * 0.3 * p.scale, p.z),
+          struck: (from, way) =>
+            new Raycaster(from, way).intersectObject(solid, false)[0]?.point ?? null,
+        },
+      ];
+    });
   }
 
   /** Brings the maps of this town up to date. Call `hold` first. */
