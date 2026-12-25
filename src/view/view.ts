@@ -7,7 +7,14 @@ import type { Planet } from '../core/planet/parameters.ts';
 import { derivePlanet } from '../core/planet/physics.ts';
 import { askAt, type Asked, type Pointer } from './asking.ts';
 import { Surroundings, type Landmark } from './company.ts';
-import { clearOf, descentPose, restOn, type DescentPath, type Obstacle } from './descent.ts';
+import {
+  beforeStar,
+  clearOf,
+  descentPose,
+  restOn,
+  type DescentPath,
+  type Obstacle,
+} from './descent.ts';
 import { objectModel, type ObjectKind } from './objects/catalog.ts';
 import { HOUSES } from './objects/homes.ts';
 import type { ErrandKind } from './errands.ts';
@@ -176,8 +183,10 @@ export class ColonyView {
     if (!place) throw new Error('Set a world first.');
     const [before] = this.colonies;
     const next = new ShownColony(place, this.stage.town, state, true);
-    if (before) next.succeed(before);
-    else {
+    if (before) {
+      next.succeed(before);
+      before.dispose();
+    } else {
       this.visited.clear();
       this.storms.length = 0;
     }
@@ -382,9 +391,13 @@ export class ColonyView {
     const [first] = this.colonies;
     // Beside another future, both heaps lie at one place, and the eye stands on the higher one.
     const heap = Math.max(...this.colonies.map((colony) => colony.heap));
-    // Once nobody is left, there is nobody on the bench either. The eye goes down to the stones.
-    const among = this.colonies.length === 1 && first!.deserted;
+    // Once nobody is left, there is nobody on the bench either. The eye goes down to the stones, and
+    // a floating town has none.
+    const among = this.colonies.length === 1 && first!.deserted && !first!.plan.watch;
     const stand = first?.lookout(heap, among);
+    const bend = lead?.target ? lead.bendTo(lead.target.placement) : null;
+    const ring =
+      world.look.cloudWorld && facts.star && stand ? beforeStar(star, stand, window) : null;
     if (among !== this.among && this.path && this.position > 0.02) {
       this.oldPath = this.path;
       this.turned = 0;
@@ -400,6 +413,8 @@ export class ColonyView {
       radius: world.look.radius,
       airTop: world.look.airTop,
       floating: world.look.cloudWorld,
+      ...(bend ? { bend } : {}),
+      ...(ring ? { ring } : {}),
       ...(this.around?.rise ? { rise: this.around.rise } : {}),
       ground: (x, z) => groundAt(world, terrain, x, z),
     });

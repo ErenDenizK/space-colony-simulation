@@ -8,6 +8,7 @@
 import { DAYS_PER_YEAR, type ColonyState, type Person } from '../core/colony/types.ts';
 import { clamp } from '../core/math.ts';
 import type { Bench } from './afloat.ts';
+import { inFrame, ON_WATCH, type Watch } from './aloft.ts';
 import { placeOnHeap, standingBack, type Ground, type Lookout } from './lookout.ts';
 import type { Movement } from './objects/motions.ts';
 import type { Placement } from './settlement.ts';
@@ -167,6 +168,20 @@ export function benchOn(
   return [
     ...bench(middle, lookout.heading, 0, sitters, thing),
     { ...thing, ...mast, heading: wind, kind: 'pennant', ...pennant },
+  ];
+}
+
+/** The same on the watch of a floating town. */
+export function benchAloft({ deck }: Watch, { sitters, pennant, wind }: Company): Placement[] {
+  const at = ({ right, ahead }: { right: number; ahead: number }): Spot => {
+    const { x, z } = inFrame(deck.heading, right, ahead);
+    return { x: deck.x + x, y: deck.y, z: deck.z + z };
+  };
+  const thing = { structure: null, scale: 1 };
+  return [
+    // It stands on feet that suit a deck, and looks back at the town.
+    ...bench(at(ON_WATCH.bench), deck.heading + Math.PI, 2, sitters, thing),
+    { ...thing, ...at(ON_WATCH.pennant), heading: wind, kind: 'pennant', ...pennant },
   ];
 }
 

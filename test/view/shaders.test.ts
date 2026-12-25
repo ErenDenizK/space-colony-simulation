@@ -76,6 +76,7 @@ function variants(source: string): Defines[] {
   const shapes: Defines[] = [{}];
   if (asks('BAR')) shapes.push({ BAR: 'NEAR' }, { BAR: 'FAR' });
   if (asks('FILM')) shapes.push({ FILM: '1' });
+  if (asks('CLOUD_DECK')) shapes.push({ CLOUD_DECK: '1' });
   if (asks('TORN')) shapes.push({ TORN: '1' });
   if (asks('SEA')) shapes.push({ SEA: '1' });
   if (asks('FINE')) shapes.push({ FINE: '1' }, { FINE: '1', SEA: '1' });
@@ -97,7 +98,7 @@ describe('programs for the graphics card', () => {
   it('are all looked at', () => {
     expect(programs.length).toBeGreaterThan(12);
     const known = new Set(
-      'BAR FILM TORN HOSTED SEA NEAR FAR FINE WAYS SWEPT THAWED PAD HEAPED EVER CLEARS SOILED defined'.split(
+      'BAR FILM TORN HOSTED CLOUD_DECK SEA NEAR FAR FINE WAYS SWEPT THAWED PAD HEAPED EVER CLEARS SOILED defined'.split(
         ' ',
       ),
     );
