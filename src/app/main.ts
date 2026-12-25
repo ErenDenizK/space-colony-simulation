@@ -697,6 +697,7 @@ function follow(life: Life): void {
   moveTo(life.from);
   view.follow(life.person);
   view.furnished = true;
+  passing = view.position < 0;
   heading = 1;
   playing = !options.has('still');
   toldSeconds = followed.telling.secondsAt(life.from);
@@ -801,7 +802,8 @@ async function ask(question: Question, start = question.day): Promise<void> {
   openPage('story');
   pages.story.scrollTop = 0;
   playing = !options.has('still');
-  if (playing && view.position < restOn()) heading = 'rest';
+  if (view.position < 0 || (playing && view.position < restOn())) heading = 'rest';
+  passing = view.position < 0;
   moveTo(start);
   toldSeconds = telling.secondsAt(start);
   showActions();
@@ -822,7 +824,8 @@ function forget(): void {
   view.clearRun();
   playing = false;
   day = 0;
-  if (heading !== null || view.position > 0) heading = 0;
+  // Whoever changes a planet from far outside wants to see the orbits change.
+  if ((heading !== null && heading !== -1) || view.position > 0) heading = 0;
   showActions();
 }
 

@@ -62,9 +62,7 @@ function halfView(aspect: number): { high: number; wide: number } {
 function farthest(path: OutwardPath, aspect: number): number {
   if (!path.star) return path.radius * LONELY;
   const { high, wide } = halfView(aspect);
-  return (
-    path.reach * (1.12 * Math.max(1 / wide, Math.sin(LOOK_DOWN) / high) + Math.cos(LOOK_DOWN))
-  );
+  return path.reach * (1.12 * Math.max(1 / wide, Math.sin(LOOK_DOWN) / high) + Math.cos(LOOK_DOWN));
 }
 
 /** Seconds that the whole way takes at the pace of the way down. */
