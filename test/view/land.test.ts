@@ -2,7 +2,8 @@ import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { generatePlanet } from '../../src/core/planet/generate.ts';
 import { PRESETS } from '../../src/core/planet/presets.ts';
-import { layScree } from '../../src/view/scree.ts';
+import { drawnGround } from '../../src/view/drawn-ground.ts';
+import { FARTHEST_BLOCK, layScree } from '../../src/view/scree.ts';
 import { buildTerrainMesh } from '../../src/view/terrain-mesh.ts';
 import { directionFromSite } from '../../src/view/terrain.ts';
 import { buildWorld, groundAt, terrainOf } from '../../src/view/world.ts';
@@ -90,12 +91,26 @@ describe.each(WORLDS)('the land around the town on %s', (name) => {
         expect(Math.hypot(atX - x, atZ - z)).toBeLessThan(0.8 * size);
         [low, high] = [Math.min(low, y), Math.max(high, y)];
       }
-      const ground = groundAt(world, terrain, x, z);
-      if (low > ground + 3 || high < ground - 3) lost += 1;
+      // Heights are those above the ground below its middle, and it lies along the slope.
+      if (low > 0 || high < 0) lost += 1;
       expect(new Vector3().fromArray(normals, block * corners * 3).length()).toBeCloseTo(1, 3);
     });
-    // They stand on the triangles of the mesh, which cut off the sharpest edges of a wall far away.
-    expect(lost).toBeLessThan(0.15 * blocks.length);
+    expect(lost).toBe(0);
+    // In the finished mesh they lie on its triangles, however far these are from the exact ground.
+    // Otherwise they would hang in the sky above a distant ridge.
+    const { mesh } = world;
+    const drawn = drawnGround(mesh, FARTHEST_BLOCK);
+    const own = mesh.positions.length / 3 - mesh.blocks.length * corners;
+    expect(mesh.blocks.length).toBe(blocks.length);
+    mesh.blocks.forEach(({ x, z, size }, block) => {
+      const heights = Array.from(
+        { length: corners },
+        (_, i) => mesh.positions[(own + block * corners + i) * 3 + 1]! - drawn(x, z),
+      );
+      expect(Math.min(...heights)).toBeLessThan(0);
+      expect(Math.min(...heights)).toBeGreaterThan(-0.8 * size);
+      expect(Math.max(...heights)).toBeGreaterThan(0);
+    });
     // Every triangle faces the way that its corners do, or the block would be drawn from inside.
     let inside = 0;
     for (let i = 0; i < indices.length; i += 3) {

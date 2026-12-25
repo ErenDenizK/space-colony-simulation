@@ -12,7 +12,8 @@
  */
 
 import { clamp, lerp } from '../core/math.ts';
-import { layScree, type FallenBlock } from './scree.ts';
+import { drawnGround } from './drawn-ground.ts';
+import { BLOCK_CORNERS, FARTHEST_BLOCK, layScree, type FallenBlock } from './scree.ts';
 import { directionFromSite, type SiteFrame, type Terrain, type Vector } from './terrain.ts';
 
 export interface TerrainMeshData {
@@ -268,7 +269,15 @@ export function buildTerrainMesh(
 
   const normals = smoothNormals(smooth, indices);
   if (scree) {
+    // Far from the town, the triangles cut off the rims of craters and the edges of walls. A block
+    // that stood on the exact ground would hang in the sky there.
+    const drawn = drawnGround({ positions, segments }, FARTHEST_BLOCK);
     positions.set(scree.positions, own * 3);
+    for (const [i, { x, z }] of scree.blocks.entries()) {
+      const ground = drawn(x, z);
+      for (let k = 0; k < BLOCK_CORNERS; k += 1)
+        positions[(own + i * BLOCK_CORNERS + k) * 3 + 1]! += ground;
+    }
     normals.set(
       scree.normals.map((value) => Math.round(value * 32767)),
       own * 3,
