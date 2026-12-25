@@ -54,7 +54,7 @@ import { RandomStream } from '../core/random.ts';
 import { AIR_TABLES, lightAtSite, type AirTables } from './air.ts';
 import type { CloudMap } from './clouds.ts';
 import type { ModelMaterials } from './copies.ts';
-import type { ClimateLook, Look, Medium, Rgb } from './look.ts';
+import { climateAt, type ClimateLook, type Look, type Medium, type Rgb } from './look.ts';
 import { onArrival } from './objects/library.ts';
 import { MAX_LAMPS, type ObjectModel } from './objects/model.ts';
 import { Town, NO_ROOM } from './town.ts';
@@ -85,6 +85,10 @@ import {
   TERRAIN_FRAGMENT,
   TERRAIN_VERTEX,
 } from './shaders/terrain.ts';
+import { LEAST_STEP } from './terrain-mesh.ts';
+import { buildChop } from './sea.ts';
+import { SEA_LAMPS } from './shaders/sea.ts';
+import { Water } from './water.ts';
 import { airIn, hazeIn, type StormAir } from './weather.ts';
 import { buildNoiseBlock, type WorldData } from './world.ts';
 
@@ -170,6 +174,12 @@ const STORM_DIMMING = 0.42;
 /** Focal length of a lens with this field of view on 35 mm film, in meters. */
 const FOCAL_LENGTH = 0.037;
 const NIGHT_BLUE: Rgb = [0.2, 0.42, 1];
+/**
+ * The picture shows the night far brighter than it is against a lamp, so that people can see
+ * something. The lamps get a part of that back on the water, or their paths would drown in it.
+ */
+const NIGHT_LAMP_GAIN = 28;
+
 function lampUniforms({ lamps, outside }: ObjectModel): {
   uOutside: IUniform<number>;
   uLamps: IUniform<Vector4[]>;
@@ -220,6 +230,8 @@ interface ShownAir {
   tables: AirTables;
   haze: Medium;
   texture: DataTexture;
+  /** The sea below it, or null without one. */
+  water: Water | null;
 }
 
 function vector(color: Rgb, factor = 1): Vector3 {
@@ -265,6 +277,26 @@ function cloudTexture(clouds: CloudMap | null): DataTexture {
   texture.minFilter = LinearMipmapLinearFilter;
   texture.magFilter = LinearFilter;
   texture.unpackAlignment = 1;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+/** The texture of short waves, half a megabyte. All seas share it. */
+function chopTexture(): DataTexture {
+  const levels = buildChop().map(({ size, data }) => ({
+    data: Uint16Array.from(data, (value) => DataUtils.toHalfFloat(value)),
+    width: size,
+    height: size,
+  }));
+  const [{ data, width, height }] = levels as [(typeof levels)[number]];
+  const texture = new DataTexture(data, width, height, RGBAFormat, HalfFloatType);
+  texture.mipmaps = levels as unknown as DataTexture['mipmaps'];
+  texture.generateMipmaps = false;
+  texture.wrapS = RepeatWrapping;
+  texture.wrapT = RepeatWrapping;
+  texture.minFilter = LinearMipmapLinearFilter;
+  texture.magFilter = LinearFilter;
+  texture.anisotropy = 4;
   texture.needsUpdate = true;
   return texture;
 }
@@ -324,6 +356,7 @@ export class Stage {
   private readonly stars: Points;
   private world: WorldData | null = null;
   private storms: StormAir = [];
+  private seaSeconds = 0;
   private readonly airs = new Map<Town, ShownAir>();
 
   private readonly screen: Mesh;
@@ -429,7 +462,20 @@ export class Stage {
       uStrataHeight: value(1),
       uTurn: value([new Vector3(1, 0, 0), new Vector3(0, 1, 0), new Vector3(0, 0, 1)]),
       uSeaColor: value(new Vector3()),
-      uSea: value(0),
+      uChop: value<Texture | null>(null),
+      uWave: value(new Float32Array(1)),
+      uSeaScale: value(new Float32Array(4)),
+      uChopPlace: value(new Float32Array(1)),
+      uChopSlope: value(new Float32Array(4)),
+      uRipple: value(new Float32Array(4)),
+      uCaps: value(new Float32Array(4)),
+      uSurf: value(new Float32Array(4)),
+      uSeaWind: value(new Float32Array(2)),
+      uSwallow: value(new Float32Array(3)),
+      uSeaLamp: value(new Float32Array(SEA_LAMPS * 4)),
+      uSeaLampLight: value(new Float32Array(SEA_LAMPS * 4)),
+      uSeaLamps: value(0),
+      uSeaLampGain: value(1),
       uIceColor: value(new Vector3()),
       uClimate: value<Texture | null>(null),
       uRipples: value(0),
@@ -684,7 +730,7 @@ export class Stage {
     set('uStrataHeight', 240);
     set('uSeaColor', vector(look.sea.color));
     set('uIceColor', vector(look.sea.iceColor));
-    set('uSea', look.sea.kind === 'none' ? 0 : 1);
+    if (world.sea) this.shared.uChop!.value ??= chopTexture();
     set(
       'uRipples',
       look.cloudWorld
@@ -728,7 +774,7 @@ export class Stage {
       // three.js leaves a patch out of any view, a shadow's too, that misses this ball.
       geometry.boundingSphere = new Sphere(new Vector3(...center), radius);
       for (const [group, material] of [
-        [this.terrain, this.materials.terrain],
+        [this.terrain, world.sea ? this.materials.shore : this.materials.terrain],
         [this.terrainDepth, this.materials.terrainDepth],
       ] as const) {
         const patch = new Mesh(geometry, material);
@@ -781,6 +827,14 @@ export class Stage {
         vertexShader: TERRAIN_VERTEX,
         fragmentShader: TERRAIN_FRAGMENT,
         uniforms: this.shared,
+      }),
+      /** Ground with a sea. Worlds without one do not pay for it. */
+      shore: new RawShaderMaterial({
+        glslVersion,
+        vertexShader: TERRAIN_VERTEX,
+        fragmentShader: TERRAIN_FRAGMENT,
+        uniforms: this.shared,
+        defines: { SEA: 1 },
       }),
       terrainDepth: new RawShaderMaterial({
         glslVersion,
@@ -846,13 +900,20 @@ export class Stage {
   private airOver(town: Town): ShownAir {
     const known = this.airs.get(town);
     if (known) return known;
-    const { look, air } = this.world!;
+    const { look, air, sea, frame } = this.world!;
     const shown: ShownAir = {
       depth: 0,
       tables: air,
       haze: look.haze,
       texture: tablesTexture(air),
+      water: sea
+        ? new Water(sea, climateAt(look.climate.ice, frame.up[1]), {
+            ratio: (Math.PI * 2) / this.quality.terrainSegments,
+            least: LEAST_STEP,
+          })
+        : null,
     };
+    shown.water?.setTime(this.seaSeconds);
     this.airs.set(town, shown);
     return shown;
   }
@@ -867,7 +928,32 @@ export class Stage {
     shown.depth = wanted;
     shown.tables = airIn(air, this.storms, wanted);
     shown.haze = hazeIn(look, wanted);
+    shown.water?.setStorm(wanted);
     fillTables(shown.texture, shown.tables);
+  }
+
+  /** Moves the sea to a moment, in seconds. */
+  setSeaTime(seconds: number): void {
+    if (seconds === this.seaSeconds) return;
+    this.seaSeconds = seconds;
+    for (const { water } of this.airs.values()) water?.setTime(seconds);
+  }
+
+  /** Whether there is water near the settlement that moves. */
+  get heaves(): boolean {
+    const { world } = this;
+    return !!world?.sea && climateAt(world.look.climate.ice, world.frame.up[1]) < 0.9;
+  }
+
+  /**
+   * Height of the open water near the settlement right now, in the settlement's own frame, or null
+   * where there is no sea. The water as it is drawn, with its long waves and the curve of the planet.
+   */
+  waterLevel(x: number, z: number, town: Town = this.town): number | null {
+    const { world } = this;
+    if (!world?.sea) return null;
+    const still = Math.sqrt(world.seaRadius ** 2 - x * x - z * z) - world.frame.distance;
+    return still + this.airOver(town).water!.ride(x, z).height;
   }
 
   /** Moves the haze and the clouds. */
@@ -1056,7 +1142,9 @@ export class Stage {
 
   /** Puts the air over a town into the shaders. */
   private breathe(town: Town): void {
-    const { texture, haze } = this.airOver(town);
+    const { texture, haze, water } = this.airOver(town);
+    if (water)
+      for (const [name, value] of Object.entries(water.uniforms)) this.shared[name]!.value = value;
     this.shared.uAirTables!.value = texture;
     this.shared.uHazeHeight!.value = haze.scaleHeight;
     (this.shared.uHaze!.value as Vector3).copy(vector(haze.extinction));
@@ -1129,6 +1217,12 @@ export class Stage {
     const { width, height } = this.sceneTarget;
     const perRadian = height / 2 / Math.tan((camera.fov * Math.PI) / 360);
     shared.uPixelsPerRadian!.value = perRadian;
+    // By day, no eye would find these paths.
+    const dark = this.world.look.star ? 1 - smoothstep(-0.06, 0.14, this.starDirection.y) : 1;
+    shared.uSeaLampGain!.value = NIGHT_LAMP_GAIN * dark;
+    if (this.world.sea)
+      for (const { town } of parts)
+        town.mirrorLamps(dark > 0, camera.position, perRadian, shared.uPixelRatio!.value as number);
     const rotationView = new Matrix4().copy(rotation).invert();
     ((this.stars.material as RawShaderMaterial).uniforms.uRotation!.value as Matrix4)
       .copy(camera.projectionMatrix)
