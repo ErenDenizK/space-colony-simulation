@@ -95,6 +95,8 @@ export const maintenanceSystem: ColonySystem = {
     for (const person of living(state)) {
       const home = currentHome(person);
       if (home !== null) occupied.add(home);
+      // A house that someone waits to go back to is still worth repairing.
+      if (person.claim !== null) occupied.add(person.claim);
     }
     const hands = state.labor.coverage.engineer;
     // When parts run out, what keeps people alive gets them first.

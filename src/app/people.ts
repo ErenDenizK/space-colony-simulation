@@ -76,10 +76,14 @@ export function portrait(state: ColonyState, id: number, day: number): Portrait 
     });
     if (lost.length > 0) lines.push(`Lost ${names(state, lost)} here.`);
   }
-  const partner = person.partner === null ? null : state.people[person.partner];
-  if (partner?.end?.kind === 'died' && partner.end.day <= day) {
+  for (const bond of person.partners) {
+    if (bond.end !== 'died' || bond.until === null || bond.until > day) continue;
+    const partner = state.people[bond.id]!;
+    // The one who died first is not the one who is widowed.
+    if (partner.end?.day !== bond.until) continue;
+    const then = Math.floor((bond.until - person.bornDay) / DAYS_PER_YEAR);
     lines.push(
-      `${partner.name.split(' ')[0]}, the partner, died of ${partner.end.cause} in year ${year(partner.end.day)}.`,
+      `Widowed at ${then}. ${partner.name.split(' ')[0]} died ${HOW_ONE_DIES[partner.end.cause!]} in year ${year(bond.until)}.`,
     );
   }
   return { name: person.name, lines };
