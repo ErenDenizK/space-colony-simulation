@@ -241,24 +241,36 @@ export function comesTo({ points, spread, rover, walkers }: Walk, tile: Tile): b
   return lines.every((line) => Math.min(...line) < reach && Math.max(...line) > -reach);
 }
 
-/** Goes along a line with even steps. `each` also gets the direction and the meters so far. */
+/**
+ * Goes along a line with even steps. `each` also gets the direction, the meters so far, and the
+ * number of the step. Stretches of which no place `isNear` are counted and not walked, because most
+ * ways lead far beyond a tile.
+ */
 function along(
   line: readonly [number, number][],
   step: number,
-  each: (x: number, z: number, heading: number, at: number) => void,
+  isNear: (x: number, z: number, more: number) => boolean,
+  each: (x: number, z: number, heading: number, at: number, count: number) => void,
 ): void {
   let ahead = 0;
   let gone = 0;
+  let count = 0;
   for (let i = 0; i + 1 < line.length; i += 1) {
     const [ax, az] = line[i]!;
     const [bx, bz] = line[i + 1]!;
     const length = Math.hypot(bx - ax, bz - az);
     if (length < 1e-4) continue;
-    const heading = Math.atan2(bx - ax, bz - az);
-    let t = ahead;
-    for (; t < length; t += step)
-      each(ax + ((bx - ax) * t) / length, az + ((bz - az) * t) / length, heading, gone + t);
-    ahead = t - length;
+    const steps = Math.max(Math.ceil((length - ahead) / step), 0);
+    if (steps > 0 && isNear((ax + bx) / 2, (az + bz) / 2, length / 2)) {
+      const heading = Math.atan2(bx - ax, bz - az);
+      for (let k = 0; k < steps; k += 1) {
+        const t = ahead + k * step;
+        const share = t / length;
+        each(ax + (bx - ax) * share, az + (bz - az) * share, heading, gone + t, count + k);
+      }
+    }
+    count += steps;
+    ahead += steps * step - length;
     gone += length;
   }
 }
@@ -299,7 +311,9 @@ export function printsOf(walks: readonly Walk[], footing: Footing, tile: Tile): 
     const random = new RandomStream('tracks', key);
     const aside = strayOf(random, ROVER_SPREAD);
     const age = lerp(random.between(0.1, 0.2 + 0.7 * oldest), 1, faded);
-    along(rounded(points), 0.42, (x, z, heading, at) => {
+    const near = (x: number, z: number, half: number): boolean =>
+      isWithin(x, z, half + WHEEL_ASIDE + Math.abs(aside) + 1);
+    along(rounded(points), 0.42, near, (x, z, heading, at) => {
       for (const side of [-WHEEL_ASIDE, WHEEL_ASIDE]) {
         const o = side + aside;
         const [toX, toZ] = [x + Math.cos(heading) * o, z - Math.sin(heading) * o];
@@ -309,17 +323,17 @@ export function printsOf(walks: readonly Walk[], footing: Footing, tile: Tile): 
   }
 
   const walkers = near
-    .flatMap((walk) =>
-      Array.from({ length: walk.walkers }, (_, walker) => {
+    .flatMap((walk) => {
+      const line = rounded(walk.points);
+      return Array.from({ length: walk.walkers }, (_, walker) => {
         const own = openKey('prints', walk.key, walker);
         const random = RandomStream.after(own, 0);
-        return { walk, own, random, age: random.between(0, oldest) };
-      }),
-    )
+        return { walk, line, own, random, age: random.between(0, oldest) };
+      });
+    })
     .sort((a, b) => b.age - a.age);
-  for (const { walk, own, random, age } of walkers) {
+  for (const { walk, line, own, random, age } of walkers) {
     const { points, spread, faded } = walk;
-    const line = rounded(points);
     // Some carry a load, and sink in deeper with shorter steps.
     const isLoaded = random.chance(0.22);
     const depth = sink * random.between(0.75, 1) * (isLoaded ? 1.3 : 1);
@@ -359,13 +373,12 @@ export function printsOf(walks: readonly Walk[], footing: Footing, tile: Tile): 
     const back = random.chance(0.5) ? Math.PI : 0;
     const step = STEP * random.between(0.86, 1.08) * (isLoaded ? 0.88 : 1) * (1 - 0.18 * deep);
     const sway = random.between(0, 6);
-    let foot = 1;
-    let steps = 0;
-    along(line, step, (x, z, heading, at) => {
-      foot = -foot;
-      steps += 1;
-      if (!isWithin(x, z, Math.abs(aside) + SWAY)) return;
-      const luck = RandomStream.after(own, steps);
+    const near = (x: number, z: number, half: number): boolean =>
+      isWithin(x, z, half + Math.abs(aside) + SWAY);
+    along(line, step, near, (x, z, heading, at, count) => {
+      if (!near(x, z, 0)) return;
+      const foot = count % 2 === 0 ? -1 : 1;
+      const luck = RandomStream.after(own, count + 1);
       const o =
         aside * (strays ? 0.5 + 0.5 * Math.sin(at * 0.13 + 2 * sway) : 1) +
         foot * apart +
