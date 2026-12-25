@@ -817,7 +817,9 @@ export class Town {
       const coarse = i === 3 && this.town < SHADOW_HALVES[2]! * 0.75 ? 6 : 2.5;
       const texel = texels.getComponent(i);
       this.chooseCasters(camera, texel * coarse, texel);
-      this.tools.shared.uFilled!.value = i === 3 ? 1 : 0;
+      // Craters shade themselves. Here they would do it again, with the corners of their triangles.
+      // The widest map does not even know them, but houses in it still have to stand on the ground.
+      this.tools.shared.uFilled!.value = i === 3 && coarse === 6 ? 1 : 0.5;
       this.drawDepths(this.shadowTarget, i & 1, i >> 1, this.tools.shadowSize, camera);
     });
     this.tools.shared.uFilled!.value = 0;

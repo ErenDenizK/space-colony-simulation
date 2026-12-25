@@ -193,8 +193,6 @@ float grain(vec2 at, vec3 planet, float bare, inout vec3 n, inout float open, in
   return clamp(soft, -1.0, 1.0) * near;
 }
 
-}
-
 /**
  * Ground that people dug out and tipped in a heap: darker than what the wind has covered, full of
  * clods, with a streak below the place where each load went over. The vector at is a place on the heap in
@@ -542,9 +540,7 @@ void main() {
   // From orbit a wall is thinner than a pixel. Its light would break up into dashes.
   // Towers of cloud would look like a crust, so of a deck only the slow swells remain.
   n = normalize(mix(n, up, mix(0.5, 0.86, uCloudWorld) * smoothstep(9000.0, 34000.0, away)));
-  // Level ground is seen at a low angle, so a pixel on it is far longer than it is wide.
-  vec2 pixel = vec2(length(dFdx(planet)), length(dFdy(planet)));
-  Craters craters = cratersAt(planet, turned(eye), turned(uStarDirection), turned(n), max(pixel.x, pixel.y), min(pixel.x, pixel.y));
+  Craters craters = cratersAt(planet, turned(eye), turned(uStarDirection), turned(n), away / uPixelsPerRadian);
   // Beside the town, a smooth map of the land hides the edges of the triangles.
   // A fallen block is a body of its own and keeps its sides.
   bool block = vCover.w > 0.5;
@@ -713,7 +709,11 @@ void main() {
 #ifdef SEA
   dug = 1.0 - wet;
 #endif
-  if (!block) n = leaned(n, up, craters.slope * dug);
+  if (block) {
+    craters.slope = vec3(0.0);
+    craters.runs = 0.0;
+  }
+  n = leaned(n, up, craters.slope * dug);
   filled = -up * vHole;
   Light light = lightAt(vPosition + up * settled.lift, n, open * mix(1.0, craters.open, dug), uPlain);
   if (settledShare(uSettledNear, vPosition.xz) > 0.0)
@@ -766,13 +766,15 @@ precision highp float;
 uniform mat4 modelViewMatrix;
 uniform mat4 projectionMatrix;
 uniform vec3 uCenter;
-uniform float uFilled;
+uniform float uFilled; // 0 leaves craters as they are, 0.5 takes away their rims, 1 fills them
 ${SETTLED_MAP}
 in vec3 position;
+in vec4 cover;
 in float hole;
 void main() {
   // The widest map is too coarse for the rims of craters, whose shadows the ground works out alone.
-  vec3 at = position - normalize(position - uCenter) * hole * uFilled;
+  float lower = uFilled > 0.75 ? hole : uFilled > 0.25 && cover.w < 0.5 ? max(hole, 0.0) : 0.0;
+  vec3 at = position - normalize(position - uCenter) * lower;
   // This mesh is too coarse for drifts and hollows and would throw false shadows on them, so it
   // keeps below both. They throw their own, see \`settledShade\`.
   float share = settledShare(uSettledTown, at.xz);

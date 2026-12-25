@@ -725,13 +725,13 @@ export class Terrain {
     this.grade = null;
     if (this.look.cloudWorld) return;
     this.frame = frameAt(direction, this.look.radius);
-    const { height } = this.sample(direction, 1);
+    const { height, crater } = this.sample(direction, 1);
     const shore = this.isByWater(direction);
     // People who know the storms of their sea stand above them, and close to the water.
-    const safe = this.seaLevel + safeHeight(this.look, direction[1]);
+    const safe = shore ? this.seaLevel + safeHeight(this.look, direction[1]) : Infinity;
     this.grade = this.gradeAround(direction);
     const coast = shore ? this.coastAround(this.frame, outer) : null;
-    this.pad = { direction, height: shore ? Math.min(height, safe) : height, inner, outer, coast };
+    this.pad = { direction, height: Math.min(height - crater, safe), inner, outer, coast };
     this.craters.settle(direction);
   }
 
@@ -948,6 +948,8 @@ export class Terrain {
   blocksAt(d: Vector): Blocks {
     const { coarse, deep, rock, aboveSea, fall } = this.sample(d, 4);
     if (aboveSea < 0) return { likely: 0, meters: 0, from: 'rock' };
+    const thrown = this.craters.blocksAt(d);
+    if (thrown.likely > Math.max(coarse, 0.02)) return { ...thrown, from: 'rock' };
     if (coarse > 0.08) {
       // One slide leaves its blocks together, along the way that it took.
       const R = this.look.radius;

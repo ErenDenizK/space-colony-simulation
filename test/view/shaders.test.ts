@@ -81,6 +81,19 @@ function declared(
   });
 }
 
+/** Brackets that stay open, or the first one that closes nothing. Merges leave them behind. */
+function unclosed(source: string): string {
+  const pairs: Record<string, string> = { ')': '(', ']': '[', '}': '{' };
+  let open = '';
+  for (const [one] of source.matchAll(/[()[\]{}]/g)) {
+    const opened = pairs[one];
+    if (opened === undefined) open += one;
+    else if (open.endsWith(opened)) open = open.slice(0, -1);
+    else return one;
+  }
+  return open;
+}
+
 const sum = (list: { size: number }[]): number => list.reduce((total, { size }) => total + size, 0);
 
 /** Every way in which a program is built: each switch that it asks for, on and off. */
@@ -122,6 +135,11 @@ describe('programs for the graphics card', () => {
       const isTexture = ({ type }: { type: string }): boolean => type.includes('sampler');
       const isVertex = name.includes('VERTEX');
       const what = `${name} ${JSON.stringify(defines)}`;
+      expect(unclosed(text), `brackets of ${what}`).toBe('');
+      const names = [...text.matchAll(/^\s*uniform\b.*?(\w+)(?:\[\w+\])?;/gm)].map(
+        ([, one]) => one,
+      );
+      expect(names, `uniforms of ${what}`).toEqual([...new Set(names)]);
       expect(sum(uniforms.filter(isTexture)), `textures of ${what}`).toBeLessThanOrEqual(
         LEAST.textures,
       );

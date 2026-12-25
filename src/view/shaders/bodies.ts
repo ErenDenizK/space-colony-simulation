@@ -72,7 +72,9 @@ vec3 bands(vec3 n) {
   float wide = texture(uNoise, vec3(0.13, at * 0.43 + 0.29, 0.37)).r;
   float narrow = texture(uNoise, vec3(0.61, at * 1.15 + 0.17, 0.83)).a;
   float thread = texture(uNoise, vec3(flat_.x * 0.35, at * 6.5, flat_.y * 0.35) + 0.23).g - 0.5;
-  float bright = 0.62 * wide + 0.38 * narrow + 0.20 * thread + 0.16 * eddy;
+  // Winds that blow east and west by turns cut the clouds into belts, wider ones near the middle.
+  float belts = 0.5 + 0.5 * sin(6.2832 * (at * (3.1 + 1.3 * abs(at)) + 1.1 * (wide - 0.5)));
+  float bright = 0.34 * wide + 0.30 * narrow + 0.34 * belts + 0.20 * thread + 0.16 * eddy;
   // A bright belt of rising air runs along the middle, and the poles are dull.
   bright += 0.16 * exp(-at * at * 70.0);
   bright = smoothstep(0.24, 0.74, bright);
@@ -107,9 +109,10 @@ void main() {
     color = vTint.rgb;
     if (vSun.w > 0.5) {
       color = bands(n);
-      // High haze covers the bands where the eye looks at them from the side.
+      // High haze covers the bands where the eye looks at them from the side, and swallows light.
       float side = 1.0 - deep;
-      color = mix(color, vTint.rgb * vec3(0.93, 0.96, 1.0), 0.55 * side * side);
+      color = mix(color, vTint.rgb * vec3(0.88, 0.94, 1.0), 0.45 * side * side);
+      color *= mix(0.5, 1.0, sqrt(deep));
     }
     color *= lit;
 

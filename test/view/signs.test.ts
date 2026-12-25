@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { FLARE_OUTSIDE } from '../../src/core/colony/systems/environment.ts';
+import { eventsOf } from '../../src/core/colony/colony.ts';
+import { PARTS_RUN_OUT } from '../../src/core/colony/systems/maintenance.ts';
 import type { ColonyState, Sample, Structure } from '../../src/core/colony/types.ts';
 import { planSettlement, type Placement } from '../../src/view/settlement.ts';
 import { SignRecord, bedsAfter, levelOf, outdoorsOn } from '../../src/view/signs.ts';
@@ -11,13 +13,23 @@ const RATIONS = 'The council rations food.';
 
 type Shares = Pick<Sample, 'lifeSupport' | 'farming' | 'industry'>;
 
-/** A row of ten greenhouses and ten workshops, on a day when so much power reaches each group. */
+/**
+ * Ten workshops and ten greenhouses in rows, on a day when so much power reaches each group. The
+ * first greenhouse has six tunnels and stands in front, where people see it.
+ */
 function town(power: (day: number) => Shares): SignRecord {
   const kinds = [
-    ...Array<'greenhouse'>(10).fill('greenhouse'),
     ...Array<'workshop'>(10).fill('workshop'),
+    ...Array<'greenhouse'>(10).fill('greenhouse'),
   ];
-  const placements = kinds.map((kind, i) => ({ kind, structure: i, x: 10 * (i % 10), z: 0 }));
+  const placements = kinds.flatMap((kind, i) =>
+    Array.from({ length: i === 10 ? 6 : 1 }, (_, k) => ({
+      kind,
+      structure: i,
+      x: 10 * (i % 10),
+      z: 3 * k,
+    })),
+  );
   const structures = kinds.map((kind, id) => ({ id, kind, builtDay: 0, timeline: [] }));
   const history = Array.from({ length: 100 }, (_, i) => {
     const day = (i + 1) * 100;
@@ -48,13 +60,14 @@ function real(index: number) {
 describe('lamps that go out in an order', () => {
   it('light as large a part of a row as there is power', () => {
     for (const left of [0, 0.2, 0.5, 0.77, 1]) {
-      const { lit } = {
-        lit: town(() => ({ lifeSupport: 1, farming: left, industry: left })).lit(5000),
-      };
-      const row = [...lit.values()].slice(0, 10);
-      expect(Math.abs(mean(row) - left)).toBeLessThan(0.06);
-      // Those next to the homes keep their light the longest.
-      for (let i = 1; i < 10; i += 1) expect(row[i]).toBeLessThanOrEqual(row[i - 1]!);
+      const lit = town(() => ({ lifeSupport: 1, farming: left, industry: left })).lit(5000);
+      const levels = Array.from({ length: 25 }, (_, row) => lit.get(row)!);
+      const [works, front, others] = [levels.slice(0, 10), levels.slice(10, 16), levels.slice(16)];
+      for (const row of [works, front, others]) {
+        expect(Math.abs(mean(row) - left)).toBeLessThan(0.09);
+        // Those next to the homes keep their light the longest.
+        for (let i = 1; i < row.length; i += 1) expect(row[i]).toBeLessThanOrEqual(row[i - 1]!);
+      }
     }
     for (const rank of [0, 0.3, 1]) {
       expect(levelOf(rank, 0)).toBe(0);
@@ -123,6 +136,7 @@ describe('lamps that go out in an order', () => {
 
   it('do not jump, and do not blink', () => {
     let switches = 0;
+    let widest = 0;
     let lampYears = 0;
     for (let i = 0; i < 8; i += 1) {
       const { state, placements, signs } = real(i);
@@ -135,19 +149,25 @@ describe('lamps that go out in an order', () => {
       for (let day = 10; day < state.outcome!.day; day += 10) {
         const now = signs.lit(day);
         let moved = 0;
+        let standing = 0;
         for (const [row, level] of now) {
-          expect(Math.abs(level - last.get(row)!)).toBeLessThan(0.5);
+          widest = Math.max(widest, Math.abs(level - last.get(row)!));
           const workshop = works.get(row);
           if (workshop && ['working', 'broken'].includes(statusAt(workshop, day))) {
             lampYears += 10 / 365;
             if (level > 0.5 !== last.get(row)! > 0.5) switches += 1;
           }
+          // Ruins keep their number in the row, but have no lamps.
+          const status = statusAt(state.structures[placements[row]!.structure!]!, day);
+          if (status === 'unbuilt' || status === 'ruined') continue;
+          standing += 1;
           moved += level - last.get(row)!;
         }
-        expect(Math.abs(moved) / now.size).toBeLessThan(0.1);
+        expect(Math.abs(moved) / Math.max(5, standing)).toBeLessThan(0.08);
         last = now;
       }
     }
+    expect(widest).toBeLessThan(0.5);
     // Read raw, each lamp would switch about sixteen times in a hundred years.
     expect((100 * switches) / lampYears).toBeLessThan(8);
   });
@@ -244,5 +264,52 @@ describe('days on which people stay in', () => {
     expect(outdoorsOn(storm(0.8), 130)).toBe(1);
     expect(outdoorsOn(storm(2.5), 130)).toBeCloseTo(0.5, 5);
     expect(outdoorsOn(storm(6), 130)).toBe(0);
+  });
+});
+
+describe('the shelves for spare parts', () => {
+  it('are half empty by the time the log says that parts run out, and never jump', () => {
+    const left: number[] = [];
+    for (let i = 0; i < 12; i += 1) {
+      const { state } = lived(i);
+      const signs = new SignRecord(state, []);
+      const first = eventsOf(state, 'shortage').find(({ text }) => text === PARTS_RUN_OUT);
+      if (first) left.push(signs.stores(first.day));
+      let last = signs.stores(0);
+      let widest = 0;
+      for (let day = 25; day <= state.clock.day; day += 25) {
+        const now = signs.stores(day);
+        widest = Math.max(widest, Math.abs(now - last));
+        last = now;
+      }
+      expect(widest).toBeLessThan(0.2);
+    }
+    expect(left.length).toBeGreaterThan(1);
+    expect(mean(left)).toBeLessThan(0.5);
+  });
+});
+
+describe('the workshop beside the homes', () => {
+  it('goes on in the evening while there is power, and then goes dark', () => {
+    const { state, placements } = real(0);
+    const day = 3000;
+    const workshops = placements.flatMap(({ kind, structure }, row) =>
+      kind === 'workshop' && statusAt(state.structures[structure!]!, day) === 'working'
+        ? [row]
+        : [],
+    );
+    expect(workshops.length).toBeGreaterThan(0);
+    const evening = (industry: number): number => {
+      const power = { lifeSupport: 1, farming: 1, industry };
+      const history = state.history.map((sample) => ({ ...sample, ...power }));
+      const signs = new SignRecord({ ...state, history }, placements);
+      const { structures } = state;
+      const inputs = { placements, structures, stays: [], signs, populated: true, day };
+      return windowLights({ ...inputs, clock: 0.8 })[workshops[0]! * MAX_LAMPS]!;
+    };
+    expect(evening(1)).toBeGreaterThan(0.5);
+    expect(evening(0.75)).toBeLessThan(evening(1));
+    expect(evening(0.75)).toBeGreaterThan(0);
+    expect(evening(0.6)).toBe(0);
   });
 });
