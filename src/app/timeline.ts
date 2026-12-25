@@ -46,6 +46,10 @@ export function paceAt(state: ColonyState, day: number): number {
   return 1 / (1 + 5 * Math.min(1, Math.max(0, lost / there - 0.04) * 4));
 }
 
+function mostIn(state: ColonyState): number {
+  return Math.max(1, populationOn(state, 0), ...state.history.map((sample) => sample.population));
+}
+
 export class Timeline {
   readonly node: HTMLElement;
   private readonly slider: HTMLInputElement;
@@ -96,22 +100,16 @@ export class Timeline {
     );
   }
 
-  show(state: ColonyState, years: number): void {
+  /** Shows a colony, over the line of the one that lived before a change, if there was one. */
+  show(state: ColonyState, years: number, earlier?: ColonyState): void {
     this.state = state;
+    this.slider.disabled = false;
     this.seen = 0;
     this.lastDay = Math.max(1, years * DAYS_PER_YEAR, lastDayOf(state));
-    const end = endOf(state);
-    const landed = populationOn(state, 0);
-    const most = Math.max(1, landed, ...state.history.map((sample) => sample.population));
+    const most = Math.max(mostIn(state), earlier ? mostIn(earlier) : 0);
     const x = (day: number): number => (Math.min(day, this.lastDay) / this.lastDay) * WIDTH;
-    const y = (population: number): number => HEIGHT - 2 - (population / most) * (HEIGHT - 8);
-    const points = state.history
-      .filter((sample) => sample.day <= (end ?? this.lastDay + 100))
-      .map((sample) => `${x(sample.day).toFixed(1)} ${y(sample.population).toFixed(1)}`);
-    if (end !== null) points.push(`${x(end).toFixed(1)} ${y(0).toFixed(1)}`, `${WIDTH} ${y(0)}`);
-    const start = `0 ${y(landed).toFixed(1)}`;
-    const line = `M${[start, ...points].join('L')}`;
-    const area = `${line}L${WIDTH} ${HEIGHT}L0 ${HEIGHT}Z`;
+    const last = x(endOf(state) ?? this.lastDay).toFixed(1);
+    const area = `${this.lineOf(state, most)}L${last} ${HEIGHT}L0 ${HEIGHT}Z`;
     this.turns = state.log.filter((event) => event.weight >= 3 && event.day > 0);
     const clip = (id: string, box: SVGElement): SVGElement => {
       const path = svg('clipPath', { id });
@@ -132,9 +130,36 @@ export class Timeline {
       clip('past', this.pastBox),
       seen,
       lived,
+      ...(earlier ? [svg('path', { d: this.lineOf(earlier, most), class: 'earlier-line' })] : []),
       svg('rect', { x: 0, y: HEIGHT - 2, width: WIDTH, height: 2, class: 'ground' }),
     );
     this.move(0);
+  }
+
+  /** Keeps only the line of a colony whose conditions have just been changed. */
+  showEarlier(state: ColonyState): void {
+    this.state = null;
+    this.slider.disabled = true;
+    this.picture.replaceChildren(
+      svg('path', { d: this.lineOf(state, mostIn(state)), class: 'earlier-line' }),
+      svg('rect', { x: 0, y: HEIGHT - 2, width: WIDTH, height: 2, class: 'ground' }),
+    );
+    this.year.textContent = 'Before the change';
+    this.people.textContent = '';
+  }
+
+  private lineOf(state: ColonyState, most: number): string {
+    const end = endOf(state);
+    const at = (day: number, population: number): string =>
+      [
+        ((Math.min(day, this.lastDay) / this.lastDay) * WIDTH).toFixed(1),
+        (HEIGHT - 2 - (population / most) * (HEIGHT - 8)).toFixed(1),
+      ].join(' ');
+    const points = state.history
+      .filter((sample) => sample.day <= (end ?? this.lastDay + 100))
+      .map((sample) => at(sample.day, sample.population));
+    if (end !== null) points.push(at(end, 0));
+    return `M${[at(0, populationOn(state, 0)), ...points].join('L')}`;
   }
 
   /** The shown day and its people, in words. */

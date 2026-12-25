@@ -2,13 +2,16 @@
 
 import type { CauseStep, Report } from '../core/colony/report.ts';
 import type { ColonyEvent, ColonyState, DeathCause } from '../core/colony/types.ts';
-import { countOf } from '../core/colony/colony.ts';
+import { countOf, listOf } from '../core/colony/colony.ts';
 import { make } from './dom.ts';
 import {
   addEvent,
   describeEntry,
+  IN_NUMBERS,
   monthOf,
+  newsOf,
   reasonsOf,
+  repeatedFacts,
   weightOf,
   yearOf,
   type Entry,
@@ -21,55 +24,47 @@ const LONG_CHAIN = 9;
 /** A year with this many lines is told month by month. */
 const CROWDED = 4;
 
-function list(items: readonly string[]): string {
-  if (items.length < 2) return items.join('');
-  return `${items.slice(0, -1).join(', ')}${items.length > 2 ? ',' : ''} and ${items.at(-1)}`;
-}
-
-/** The same causes in the past tense, short enough for a list of numbers. */
-const IN_NUMBERS: Record<DeathCause, string> = {
-  'old age': 'of old age',
-  illness: 'of illness',
-  cancer: 'of cancer',
-  accident: 'at work',
-  hunger: 'of hunger',
-  thirst: 'of thirst',
-  suffocation: 'for want of air',
-  cold: 'of cold',
-  heat: 'of heat',
-  decompression: 'behind broken walls',
-  radiation: 'of radiation sickness',
-  impact: 'under a falling rock',
-  'the fall of the platform': 'when the platform fell',
-};
-
 function byCause(counts: readonly (readonly [DeathCause, number])[]): string {
   const listed = counts.slice(0, 3).map(([cause, count]) => `${count} ${IN_NUMBERS[cause]}`);
   const rest = counts.slice(3).reduce((sum, [, count]) => sum + count, 0);
   if (rest > 0) listed.push(`${rest} of other causes`);
-  return list(listed);
+  return listOf(listed);
 }
 
-/** Joins the numbers of a run into sentences. */
+/** The greatest losses in one sentence, or an empty text if there were none. */
+function byLoss(losses: Report['losses']): string {
+  const parts = losses.map(({ cause, count, day }, i) => {
+    if (cause === 'left') return `${count} went home from year ${yearOf(day)} on`;
+    const again = losses[i - 1]?.cause === cause;
+    return `${count} ${again ? 'more' : `died ${IN_NUMBERS[cause]}`} in year ${yearOf(day)}`;
+  });
+  return parts.length > 0 ? ` ${listOf(parts)}.` : '';
+}
+
+/** Joins the numbers of a run into sentences: the arc of the whole life first. */
 export function summarize(report: Report): string[] {
-  const sentences: string[] = [];
+  const alive = report.outcome === 'alive';
+  const there = alive ? 'here' : 'there';
+  const sentences = [
+    `At its height, in year ${Math.round(report.peakYear)}, ${report.peakPopulation} people lived ${there}.${byLoss(report.losses)}`,
+  ];
+  if (report.why) sentences.push(report.why);
   const last = report.lastLosses.map(({ cause, count }) => [cause, count] as const);
   const lost = last.reduce((sum, [, count]) => sum + count, 0);
-  const alive = report.outcome === 'alive';
   if (lost > 0) {
     const when = alive ? 'In the past three years' : 'In its last three years';
-    sentences.push(`${when}, ${countOf(lost, 'person', 'people')} died: ${byCause(last)}.`);
+    const how = last.length === 1 ? ` ${IN_NUMBERS[last[0]![0]]}` : `: ${byCause(last)}`;
+    sentences.push(`${when}, ${countOf(lost, 'person', 'people')} died${how}.`);
   }
-  sentences.push(
-    `At most ${report.peakPopulation} people lived ${alive ? 'here' : 'there'}, in year ${Math.round(report.peakYear)}. ${report.arrived} came by ship and ${report.bornHere} were born ${alive ? 'here' : 'there'}${
-      report.left > 0 ? `, and ${report.left} went home` : ''
-    }.`,
-  );
   const deaths = (Object.entries(report.deaths) as [DeathCause, number][]).sort(
     (a, b) => b[1] - a[1],
   );
   const total = deaths.reduce((sum, [, count]) => sum + count, 0);
-  if (total > lost) sentences.push(`In all its years, ${total} died: ${byCause(deaths)}.`);
+  sentences.push(
+    `In all, ${report.arrived} came by ship and ${report.bornHere} were born ${there}${
+      report.left > 0 ? `, and ${report.left} went home` : ''
+    }.${total > lost ? ` ${total} died: ${byCause(deaths)}.` : ''}`,
+  );
   return sentences;
 }
 
@@ -90,6 +85,7 @@ export class Story {
   });
   private state: ColonyState | null = null;
   private events: ColonyEvent[] = [];
+  private repeated = new Map<number, Set<string>>();
   private entries: Entry[] = [];
   private readonly nodes = new Map<Entry, HTMLElement>();
   private shown = 0;
@@ -101,9 +97,11 @@ export class Story {
     this.node.append(this.report, this.lines, this.earlier);
   }
 
-  show(state: ColonyState, report: Report): void {
+  /** Tells a colony's story. `earlier` is how the one before a change ended. */
+  show(state: ColonyState, report: Report, earlier?: Report): void {
     this.state = state;
-    this.events = state.log.filter((event) => event.weight >= 1);
+    this.events = newsOf(state);
+    this.repeated = repeatedFacts(this.events);
     this.restart();
     this.fill();
     this.report.classList.remove('open');
@@ -112,7 +110,7 @@ export class Story {
       'div',
       {},
       make('h2', { text: report.headline }),
-      report.root && make('p', { text: `${report.root} ${report.weakness}`.trim() }),
+      earlier && make('p', { class: 'why', text: `Before the change: ${earlier.headline}` }),
       ...summarize(report).map((text) => make('p', { text })),
       chain.length > 1 && make('h3', { text: 'Why it ended, back to the beginning' }),
       chain.length > 1 && make('ol', { class: 'chain' }, ...this.steps(chain)),
@@ -134,6 +132,7 @@ export class Story {
         ),
       report.dangers.length > 0 && make('h3', { text: 'What could end it' }),
       ...report.dangers.map((text) => make('p', { text })),
+      make('p', {}, this.linkToHere()),
     );
     this.report.replaceChildren(inner);
   }
@@ -177,13 +176,33 @@ export class Story {
     );
   }
 
+  /** The address holds the planet, the luck, and every change, so it is all that a friend needs. */
+  private linkToHere(): HTMLElement {
+    const button = make('button', {
+      class: 'link',
+      text: 'Copy a link to this colony',
+      attributes: { type: 'button' },
+      on: {
+        click: () => {
+          navigator.clipboard.writeText(location.href).then(
+            () => (button.textContent = 'The link is copied'),
+            () => (button.textContent = 'Copy the address of this page to share it'),
+          );
+        },
+      },
+    });
+    return button;
+  }
+
   /** Writes the content of a line anew, because another event of the same kind has joined it. */
   private write(entry: Entry, node: HTMLElement): void {
     const state = this.state!;
-    const reasons = reasonsOf(entry).map((cause) => {
-      if ('fact' in cause) return make('span', { text: cause.fact });
+    const repeated = this.repeated.get(entry.events[0]!.id);
+    const reasons = reasonsOf(entry).flatMap((cause) => {
+      if ('fact' in cause)
+        return repeated?.has(cause.fact) ? [] : [make('span', { text: cause.fact })];
       const source = state.log[cause.event];
-      if (!source) return null;
+      if (!source) return [];
       return make('button', {
         class: 'link',
         text: source.text,

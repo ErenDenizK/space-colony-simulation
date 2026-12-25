@@ -250,7 +250,9 @@ function welcome(context: ColonyContext, capacity: number): number {
   const { state } = context;
   if (state.society.leaving !== null) return 0;
   const beds = standing(state, 'house').length * HOUSE_CAPACITY - living(state).length;
-  const wish = 3 + 14 * state.society.council.ambition + living(state).length * 0.04;
+  const { ambition, caution } = state.society.council;
+  // A careful council asks for fewer people than it could house.
+  const wish = (3 + 14 * ambition + living(state).length * 0.04) * (1.15 - 0.35 * caution);
   const seats = Math.floor(
     Math.min(
       Math.max(0, beds),

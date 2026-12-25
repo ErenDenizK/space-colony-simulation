@@ -1,7 +1,15 @@
 /** The log as the visitor reads it. */
 
 import { describe, expect, it } from 'vitest';
-import { addEvent, describeEntry, monthOf, type Entry } from '../../src/app/entries.ts';
+import {
+  addEvent,
+  describeEntry,
+  monthOf,
+  newsOf,
+  reasonsOf,
+  repeatedFacts,
+  type Entry,
+} from '../../src/app/entries.ts';
 import { paceAt, populationOn } from '../../src/app/timeline.ts';
 import {
   addStructure,
@@ -88,6 +96,48 @@ describe('the log', () => {
     }
     expect(entries).toHaveLength(1);
     expect(describeEntry(state, entries[0]!)).toBe('It is dark.');
+  });
+
+  it('tells the first storms one by one, and later ones in one line for ten years', () => {
+    const { state } = landed();
+    state.log.length = 0;
+    for (let year = 1; year < 20; year += 1) {
+      state.clock.day = year * 365;
+      record(state, { kind: 'storm', weight: 1, text: 'A storm rises.', causes: WHY });
+    }
+    state.clock.day = 20 * 365;
+    const news = newsOf(state);
+    expect(news.filter((event) => event.kind === 'storm')).toHaveLength(3);
+    const sums = news.filter((event) => event.id < 0).map((event) => event.text);
+    expect(sums).toEqual([
+      'Ten years in short: The colony came through 6 storms.',
+      'Ten years in short: The colony came through 10 storms.',
+    ]);
+    // The reason is told with the first storm, and not with the next two.
+    expect(repeatedFacts(news).size).toBe(2);
+  });
+
+  it('says how long a shortage lasted, and gives no reason for its end', () => {
+    const { state } = landed();
+    state.clock.day = 400;
+    const start = record(state, {
+      kind: 'shortage',
+      weight: 1,
+      text: 'There is not enough power.',
+      causes: WHY,
+      shortage: 'power',
+    });
+    state.clock.day = 550;
+    const over = record(state, {
+      kind: 'shortage-ended',
+      weight: 1,
+      text: 'The power is back.',
+      causes: [{ event: start }],
+      shortage: 'power',
+    });
+    const entry = addEvent([], state, state.log[over]!);
+    expect(describeEntry(state, entry)).toBe('The power is back after 5 months.');
+    expect(reasonsOf(entry)).toEqual([]);
   });
 
   it('divides a year into twelve months', () => {

@@ -492,6 +492,10 @@ footer {
   background: none;
 }
 
+.timeline-picture input:disabled {
+  visibility: hidden;
+}
+
 .timeline-picture input::-webkit-slider-thumb {
   width: 2px;
   height: 52px;
@@ -510,6 +514,14 @@ footer {
 
 .lived {
   fill: #5b4a3a;
+}
+
+.earlier-line {
+  fill: none;
+  stroke: var(--quiet);
+  stroke-width: 1.5;
+  stroke-dasharray: 5 4;
+  vector-effect: non-scaling-stroke;
 }
 
 .turn {
@@ -583,12 +595,17 @@ footer {
   margin-top: 12px;
 }
 
-.settled .others {
+.settled .others,
+.changed .others {
   display: flex;
 }
 
 .others .quiet:last-child {
   margin-left: auto;
+}
+
+.onward {
+  display: none;
 }
 
 /* The little that stays when the sheet is folded away. */
@@ -704,6 +721,10 @@ footer {
   }
 
   /* Once people live here, their story needs the room. The planet keeps its own page. */
+  .settled:not([data-page='planet']) .onward {
+    display: block;
+  }
+
   .settled:not([data-page='planet']) .switcher,
   .settled .head:first-child p,
   #sheet:not(.near) .head:last-child p,

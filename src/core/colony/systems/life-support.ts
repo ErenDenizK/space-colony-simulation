@@ -41,7 +41,7 @@ export const WATER_TARGET_DAYS = 120;
 export const OXYGEN_TARGET_DAYS = 90;
 /** A careful council fills larger barns. */
 export function foodTargetDays(caution: number): number {
-  return 150 + 200 * caution;
+  return 110 + 300 * caution;
 }
 
 export interface DailyNeeds {

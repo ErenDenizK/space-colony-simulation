@@ -121,7 +121,10 @@ export function assessNeeds(context: ColonyContext): Need[] {
   const people = residents.length;
   const children = residents.some((person) => ageYears(state, person) < 16);
   const { caution } = state.society;
-  const margin = 1.12;
+  // What a careful council keeps in spare, a careless one has already put to use.
+  const margin = 1.02 + 0.3 * caution;
+  // Generators and lamps wear out even where they are not needed, so nobody keeps many of them.
+  const costlyMargin = 1.08 + 0.08 * caution;
   const shipSoon =
     state.supply.nextShipDay !== null && state.supply.nextShipDay - state.clock.day < 500;
   const expected = people * (1.03 + 0.1 * ambition) + (shipSoon ? 2 + 8 * ambition : 0);
@@ -159,7 +162,7 @@ export function assessNeeds(context: ColonyContext): Need[] {
     shortageCause(state, 'water'),
   );
   const knowledge = 1 + 0.35 * state.society.technology;
-  const foodNeed = people * FOOD_USE * growth * margin;
+  const foodNeed = people * FOOD_USE * growth * costlyMargin;
   add(
     'greenhouse',
     Math.ceil(foodNeed / (GREENHOUSE_FEEDS * FOOD_USE * 0.82 * knowledge)),
@@ -168,11 +171,11 @@ export function assessNeeds(context: ColonyContext): Need[] {
     shortageCause(state, 'food'),
   );
 
-  addPowerNeeds(context, margin, growth, add);
+  addPowerNeeds(context, costlyMargin, growth, add);
 
   add(
     'house',
-    Math.ceil((expected * (1.03 + 0.2 * ambition)) / HOUSE_CAPACITY),
+    Math.ceil((expected * (1.05 + 0.2 * ambition - 0.05 * caution)) / HOUSE_CAPACITY),
     2.4,
     `There is room for ${standing(state, 'house').length * HOUSE_CAPACITY} people, and ${Math.round(expected)} are expected.`,
   );

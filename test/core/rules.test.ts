@@ -8,6 +8,7 @@ import {
   endLife,
   living,
   record,
+  recordDeaths,
   standing,
   structuresOf,
 } from '../../src/core/colony/colony.ts';
@@ -22,6 +23,7 @@ import { assessNeeds } from '../../src/core/colony/systems/planner.ts';
 import { assignHomes } from '../../src/core/colony/systems/population.ts';
 import { retreatSystem } from '../../src/core/colony/systems/retreat.ts';
 import { societySystem } from '../../src/core/colony/systems/society.ts';
+import { DAYS_PER_YEAR } from '../../src/core/colony/types.ts';
 import { createExperiment } from '../../src/core/experiment.ts';
 import { generatePlanet } from '../../src/core/planet/generate.ts';
 import { findPreset } from '../../src/core/planet/presets.ts';
@@ -246,6 +248,51 @@ describe('the report of an ending', () => {
     function context(number: number, seed: number) {
       return runColony(createExperiment(generatePlanet(number), seed));
     }
+  });
+
+  it('calls a storm the last push where many came before it', () => {
+    const context = landed('mars');
+    const { state } = context;
+    const storm = (): number =>
+      record(state, {
+        kind: 'storm',
+        weight: 1,
+        text: 'A storm rises.',
+        causes: [{ fact: 'Storms are common here.' }],
+      });
+    for (let year = 1; year <= 5; year += 1) {
+      state.clock.day = year * DAYS_PER_YEAR;
+      storm();
+    }
+    state.clock.day = 6 * DAYS_PER_YEAR;
+    const parts = { kind: 'shortage', weight: 1, text: 'No parts.', shortage: 'parts' } as const;
+    record(state, { ...parts, causes: [{ fact: 'A test.' }] });
+    state.clock.day = 10 * DAYS_PER_YEAR;
+    const death = recordDeaths(context, living(state), 'cold', [{ event: storm() }], 'of cold');
+    const event = record(state, {
+      kind: 'end',
+      weight: 3,
+      text: 'Nobody is left.',
+      causes: [{ event: death }],
+    });
+    state.outcome = { kind: 'died-out', day: state.clock.day, event };
+    expect(writeReport(context).why).toBe(
+      'The colony had been short of spare parts since year 6. ' +
+        'The last push came in year 10. A storm rises. ' +
+        'The colony had come through 5 storms before it.',
+    );
+  });
+});
+
+describe('caution', () => {
+  it('keeps more air plants in spare', () => {
+    const wanted = (caution: number): number => {
+      const context = landed('mars');
+      context.state.society.caution = caution;
+      for (const plant of structuresOf(context.state, 'oxygen-plant')) plant.status = 'ruined';
+      return assessNeeds(context).find((need) => need.kind === 'oxygen-plant')?.want ?? 0;
+    };
+    expect(wanted(1)).toBeGreaterThan(wanted(0));
   });
 });
 

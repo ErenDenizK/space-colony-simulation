@@ -62,7 +62,17 @@ let planet: Planet = base;
 let facts: PlanetFacts = derivePlanet(planet.parameters);
 let seed = 1;
 let colony: ColonyParameters = defaultColony(planet, seed);
-let run: { state: ColonyState; report: Report } | null = null;
+/** A colony that has lived, with everything that it takes to bring it back. */
+interface Lived {
+  planet: Planet;
+  colony: ColonyParameters;
+  seed: number;
+  state: ColonyState;
+  report: Report;
+}
+let run: Lived | null = null;
+/** The colony that lived before something was changed, to compare the next one with. */
+let earlier: Lived | null = null;
 
 let day = 0;
 let clock = 0.8;
@@ -202,11 +212,25 @@ const againButton = make('button', {
   on: {
     click: () => {
       seed = 1 + (seed % 1000);
+      earlier = null;
       colony = { ...colony, name: defaultColony(planet, seed).name };
       buildColonyPage();
       void settle();
     },
   },
+});
+const undoButton = make('button', {
+  class: 'quiet',
+  text: 'Undo the change',
+  attributes: { type: 'button' },
+  on: { click: () => void undo() },
+});
+/** On a phone, the names of the planets make room for the story, so the way onward is here. */
+const onwardButton = make('button', {
+  class: 'quiet onward',
+  text: 'Imagine a new planet',
+  attributes: { type: 'button' },
+  on: { click: () => another.click() },
 });
 const spaceButton = make('button', {
   class: 'quiet',
@@ -232,7 +256,7 @@ const footer = make(
   history,
   hourRow,
   make('div', { class: 'actions' }, mainButton),
-  make('div', { class: 'others' }, spaceButton, nextWindow, againButton),
+  make('div', { class: 'others' }, spaceButton, nextWindow, onwardButton, againButton, undoButton),
 );
 const body = make('div', { class: 'pages' }, pages.planet, pages.colony, pages.story);
 sheet.append(switcher, make('div', { class: 'heads' }, ...heads), tabRow, body, footer, foldButton);
@@ -352,11 +376,14 @@ function showActions(): void {
     : !run
       ? hopeless
         ? 'Nobody can settle here'
-        : 'Settle here'
+        : earlier
+          ? 'Settle again with this change'
+          : 'Settle here'
       : down
         ? 'Back to space'
         : 'Go down to a window';
   sheet.classList.toggle('settled', run !== null);
+  sheet.classList.toggle('changed', run === null && earlier !== null);
   againButton.disabled = running;
   spaceButton.hidden = down || heading === 0 || view.position < 0.02;
   nextWindow.hidden = !down || view.litHomes < 2;
@@ -364,7 +391,12 @@ function showActions(): void {
   small.classList.toggle('open', run !== null && sheet.classList.contains('folded'));
   small.inert = !small.classList.contains('open');
   today.hidden = run === null;
-  history.classList.toggle('open', run !== null);
+  history.classList.toggle('open', run !== null || earlier !== null);
+  undoButton.hidden = run !== null || earlier === null;
+  againButton.hidden = run === null;
+  playButton.hidden = run === null;
+  // The end is where someone looks for the next planet.
+  onwardButton.hidden = run === null || down || day < lastDayOf(run.state) - 1;
   playButton.textContent = playing ? 'Pause' : 'Play';
   emptyStory.hidden = run !== null;
   story.node.hidden = run === null;
@@ -387,7 +419,9 @@ function forget(): void {
     showActions();
   }
   if (!run) return;
+  earlier = run;
   run = null;
+  timeline.showEarlier(earlier.state);
   keepLastFrame();
   view.clearRun();
   playing = false;
@@ -446,6 +480,7 @@ async function showPlanet(next: Planet, changes = '', words = INVITATION): Promi
   facts = derivePlanet(planet.parameters);
   stopRunning();
   run = null;
+  earlier = null;
   playing = false;
   evening = null;
   day = 0;
@@ -529,17 +564,42 @@ async function settle(): Promise<void> {
     showActions();
     return;
   }
-  run = result;
-  view.setRun(result.state);
-  timeline.show(result.state, YEARS);
-  rememberInAddress();
+  show({ planet, colony, seed, ...result });
   if (!options.has('hour')) startEvening();
-  story.show(result.state, result.report);
   openPage('story');
   playing = !options.has('still');
   if (playing && view.position < HOVER) heading = HOVER;
   moveTo((Number(options.get('still')) || 0) * DAYS_PER_YEAR);
   showActions();
+}
+
+/** Puts a colony on the planet, on the line of years, and into the story. */
+function show(lived: Lived): void {
+  run = lived;
+  view.setRun(lived.state);
+  timeline.show(lived.state, YEARS, earlier?.state);
+  story.show(lived.state, lived.report, earlier?.report);
+  rememberInAddress();
+}
+
+/** Brings back the planet and the colony from before the last change. */
+async function undo(): Promise<void> {
+  if (!earlier) return;
+  const old = earlier;
+  earlier = null;
+  stopRunning();
+  run = null;
+  playing = false;
+  ({ planet, colony, seed } = old);
+  facts = derivePlanet(planet.parameters);
+  showFacts();
+  planetRows.replaceChildren(planetControls(planet, base, changeParameters));
+  buildColonyPage();
+  await loadWorld(false);
+  if (planet !== old.planet || !worldReady) return;
+  show(old);
+  openPage('story');
+  moveTo(lastDayOf(old.state));
 }
 
 function act(): void {
