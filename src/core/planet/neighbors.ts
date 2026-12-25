@@ -328,19 +328,21 @@ export function throughBelt(columnGrams: number): number {
 
 /** Cover of a suit in a shielded cab, beyond the air (invented). */
 const CAB_GRAMS = 10;
-/** Share of all hours that the outside trades spend outside. */
-export const HOURS_OUTSIDE = 0.06;
 /** Millisieverts that a worker may get in a year, by the usual rule on Earth (from memory). */
 export const YEARLY_LIMIT = 50;
 /** Work outside that machines do, steered from below, when nobody can go out (invented). */
 const DONE_BY_MACHINES = 0.25;
 
 /**
- * What a year of ordinary work outside adds to a worker's dose, in millisieverts, for the rays
- * of the belt above the air and the air above the ground.
+ * What a year of ordinary days outside adds to someone's dose, in millisieverts, for the rays of
+ * the belt above the air, the air above the ground, and the share of all hours spent outside.
  */
-export function beltDoseAtWork(aboveMilliSievertPerDay: number, columnGrams: number): number {
-  return 365 * HOURS_OUTSIDE * aboveMilliSievertPerDay * throughBelt(columnGrams + CAB_GRAMS);
+export function beltDoseOutside(
+  aboveMilliSievertPerDay: number,
+  columnGrams: number,
+  hoursOutside: number,
+): number {
+  return 365 * hoursOutside * aboveMilliSievertPerDay * throughBelt(columnGrams + CAB_GRAMS);
 }
 
 /** Share of the usual work outside that is left when nobody may get more than the yearly limit. */

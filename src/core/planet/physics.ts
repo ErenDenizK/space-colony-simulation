@@ -12,7 +12,7 @@ import {
   auroraLatitude,
   deriveGiant,
   beltDose,
-  beltDoseAtWork,
+  beltDoseOutside,
   cutoffGigavolts,
   fieldShield,
   outsideShare,
@@ -25,6 +25,7 @@ import {
   type GiantFacts,
 } from './neighbors.ts';
 import { deriveSupply, type SupplyFacts } from './orbits.ts';
+import { HOURS_OUTSIDE, HOURS_OUTSIDE_OTHERS } from './rays.ts';
 import { deriveSeasons, type Seasons } from './seasons.ts';
 import { isLandless } from './water.ts';
 
@@ -101,6 +102,8 @@ export interface SiteFacts {
   beltMilliSievertPerDay: number;
   /** What the belts add to the dose of everyone who works outside, within the yearly limit. */
   beltAtWorkMilliSievertPerYear: number;
+  /** The same for everyone else, who seldom goes out. */
+  beltForOthersMilliSievertPerYear: number;
   /** Share of the usual work outside that the belts leave possible. */
   outsideShare: number;
   windMetersPerSecond: number;
@@ -574,7 +577,8 @@ function deriveSite(parameters: PlanetParameters, inputs: SiteInputs): SiteFacts
   const columnGrams = (pressureBar * BAR) / inputs.gravity / 10;
   const cutoff = cutoffGigavolts(parameters, inputs.radiusKilometers);
   const belt = inputs.giant ? beltDose(parameters.giantMassJupiter, inputs.giant.distanceRadii) : 0;
-  const atWork = beltDoseAtWork(belt, columnGrams);
+  const atWork = beltDoseOutside(belt, columnGrams, HOURS_OUTSIDE);
+  const forOthers = beltDoseOutside(belt, columnGrams, HOURS_OUTSIDE_OTHERS);
 
   const swing = inputs.star
     ? clamp(
@@ -604,6 +608,7 @@ function deriveSite(parameters: PlanetParameters, inputs: SiteInputs): SiteFacts
     cutoffGigavolts: cutoff,
     beltMilliSievertPerDay: belt * throughBelt(columnGrams),
     beltAtWorkMilliSievertPerYear: Math.min(atWork, YEARLY_LIMIT),
+    beltForOthersMilliSievertPerYear: Math.min(forOthers, YEARLY_LIMIT),
     outsideShare: outsideShare(atWork),
     windMetersPerSecond: kind === 'floating' ? 1.5 : parameters.windMetersPerSecond,
     seasons: deriveSeasons(parameters, {
