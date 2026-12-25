@@ -80,6 +80,8 @@ Shadow maps are fixed to the settlement and not to the camera, so shadows do not
 
 ### Windows and people
 
+`household.ts` furnishes the rooms around the window that the descent ends at. The work of the resident decides the things, the family sits beside them, and the food and power of the colony decide what is on the shelf. `traffic.ts` sends those who are neither at home nor asleep along the paths. Both choose by person, so the same person always does the same.
+
 `windows.ts` gives every person a window. It is lit while they are awake at home, so a dying colony goes dark light by light. From far away a window becomes a point of light of fixed size that dims with distance, so that it neither flickers nor disappears.
 
 ### The descent

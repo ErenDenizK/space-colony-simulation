@@ -34,8 +34,9 @@ What our helpers returned in batch 1 (**ours**):
 |---|---|---|
 | Collecting planet data | Sonnet 5.6, medium | Good lists with links. Many values came from search excerpts, so they still need opening |
 | Describing the model from the code | Opus 5.6, medium | The best value of all: a usable document, and about 25 real errors on the way |
-| Using the page as a stranger | Opus 5.6, high | 14 findings, 13 of them right. The explanation of a finding was sometimes wrong |
-| Reviewing pictures or code | Opus 5.6, high | Few findings, nearly all worth fixing |
+| Using the page as a stranger | Opus 5.6, high | Twice, 26 findings, 25 of them right. The explanation of a finding was sometimes wrong. Send a new stranger each time: the second one saw what the first had walked past |
+| Reviewing pictures | Opus 5.6, high | Few findings, nearly all worth fixing |
+| Reviewing code | Opus 5.6, high | 15 findings, 14 of them right, each with a script that proves it. Ask for the scripts: they test the fixes as well |
 
 ## Writing a task
 

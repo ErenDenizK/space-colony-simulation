@@ -478,6 +478,7 @@ export class Stage {
       uGlowImage: value<Texture | null>(null),
       uGlowShare: value(0.1),
       uContrast: value(1),
+      uPivot: value(0.2),
     });
     this.finishMaterial = this.pass(FINISH_FRAGMENT, {
       uImage: value<Texture | null>(null),
@@ -1276,7 +1277,7 @@ export class Stage {
     const night = 0.0022;
     const total = arriving + night;
     // Dark scenes stay darker than bright ones, though far less than they really are.
-    const key = lerp(0.05, 0.3, clamp((Math.log10(total) + 2.66) / 2.4, 0, 1));
+    const key = lerp(0.064, 0.3, clamp((Math.log10(total) + 2.66) / 2.4, 0, 1));
     // Clouds should look white, so the eye does not adapt to them as it does to pale ground.
     const pale = look.cloudWorld ? 0.32 : 0.5;
     const ground = 0.16 + pale * luminance(look.ground.plain) + 0.1 * look.ground.frost;
@@ -1285,7 +1286,10 @@ export class Stage {
     const orbit = star ? 4.1 / Math.pow(star.irradiance * (0.35 + ground), 0.85) : near;
     const exposure = Math.exp(lerp(Math.log(near), Math.log(orbit), height));
     this.exposureNow = exposure;
-    this.developMaterial.uniforms.uContrast!.value = lerp(1, star ? 1.32 : 1.1, height);
+    const develop = this.developMaterial.uniforms;
+    develop.uContrast!.value = lerp(1.12, star ? 1.32 : 1.12, height);
+    // What the eye has adapted to stays; what is brighter or darker moves away from it.
+    develop.uPivot!.value = lerp(key * 0.62, 0.22, height);
     this.shared.uExposure!.value = exposure;
     // Lamps and the night sky are drawn relative to the adapted eye.
     const dark = 260 / exposure;

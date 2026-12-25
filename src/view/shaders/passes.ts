@@ -435,7 +435,8 @@ uniform sampler2D uImage;
 uniform sampler2D uGlowImage;
 uniform float uExposure;
 uniform float uGlowShare;
-uniform float uContrast; // 1 on the ground, more from orbit, where no air lies in between
+uniform float uContrast; // more from orbit, where no air lies in between
+uniform float uPivot; // brightness that the contrast leaves as it is
 in vec2 vUv;
 layout(location = 0) out vec4 outColor;
 
@@ -457,7 +458,7 @@ void main() {
   color *= uExposure;
   float light = dot(color, vec3(0.25, 0.6, 0.15));
   color = mix(vec3(light), color, 1.0 + (uContrast - 1.0) * 0.8);
-  color = max(color, 0.0) * pow(max(light, 1e-5) / 0.22, uContrast - 1.0);
+  color = max(color, 0.0) * pow(max(light, 1e-5) / uPivot, uContrast - 1.0);
   vec3 shown = encode(develop(color));
   outColor = vec4(shown, dot(shown, vec3(0.299, 0.587, 0.114)));
 }

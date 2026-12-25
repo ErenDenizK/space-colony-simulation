@@ -8,6 +8,7 @@ One page: what stands, what comes next, and what could go wrong. The batch that 
 - **Planets** (`src/core/planet`): 22 numbers, one switch, and the air mix describe any planet. Four presets carry their sources. A generator draws consistent new ones.
 - **Picture** (`src/view`): light, air, ground, landforms, and the plan of the settlement follow from the parameters, with no code per planet.
 - **Descent**: one number moves the eye from space to a lit window. One terrain mesh and fixed shadow maps leave nothing to switch on the way. Recordings of all four presets, 200 frames each, show no jump and no blank frame.
+- **Town and rooms** (`src/view/household.ts`, `traffic.ts`): the last window shows the home of a certain person, with their work, their family, and the state of the stores. People and rovers use the paths outside.
 - **Page** (`src/app`): choose, imagine, or edit a planet, settle it, watch a hundred years pass, read why, go down, and share all of it as a link.
 - **Many runs** (`tools/sweep.ts`): several hundred planets so far. About two of three colonies live through a hundred years. The first causes of the others spread over more than twenty kinds.
 
