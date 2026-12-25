@@ -36,6 +36,7 @@ import {
   type IUniform,
   type RawShaderMaterial,
   type WebGLRenderer,
+  Euler,
 } from 'three';
 import { clamp } from '../core/math.ts';
 import { RandomStream } from '../core/random.ts';
@@ -71,6 +72,7 @@ const CASTS_SHADE = {
     kind !== 'pennant' &&
     kind !== 'landing-pad' &&
     kind !== 'spoil-heap' &&
+    kind !== 'stone' &&
     kind !== 'boulder',
 };
 
@@ -252,7 +254,8 @@ export class Town {
       if (this.grown[row]! <= 0) return;
       const away = Math.hypot(p.x, p.z);
       this.reach = Math.max(this.reach, away);
-      if (p.kind !== 'boulder' && p.kind !== 'spoil-heap') this.town = Math.max(this.town, away);
+      if (p.kind !== 'boulder' && p.kind !== 'spoil-heap' && p.kind !== 'stone')
+        this.town = Math.max(this.town, away);
     });
     this.drawPaths(paths);
     this.copiesStale = true;
@@ -265,7 +268,6 @@ export class Town {
   private arrangeCopies(): void {
     this.copiesStale = false;
     this.bottom = 0;
-    const upright = new Vector3(0, 1, 0);
     const turn = new Quaternion();
     const copies = this.placements.flatMap((p, row): Copy[] => {
       // The heap grows every day, so it comes with what moves.
@@ -279,7 +281,7 @@ export class Town {
           model: objectModel(p.kind, p.variant),
           matrix: new Matrix4().compose(
             new Vector3(p.x, p.y, p.z),
-            turn.setFromAxisAngle(upright, p.heading),
+            turn.setFromEuler(new Euler(0, p.heading, p.roll ?? 0, 'YXZ')),
             new Vector3(p.scale, p.scale * grown, p.scale),
           ),
           state: [row, this.worn[row]!, random.uniform(), p.dyes ?? random.between(0.9, 1.06)],

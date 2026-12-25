@@ -304,6 +304,13 @@ export function standingBack({ x, y, z, middle }: Lookout, scale: number): numbe
   return Math.min(wanted, TOP_LENGTH * scale);
 }
 
+/** How far from the edge the ground comes into sight for somebody who stands there, in meters. */
+export function seenFrom(lookout: Lookout, scale: number): number {
+  const back = Math.max(1, standingBack(lookout, scale));
+  const eye = shapeAt(0, 0) * scale + EYE_HEIGHT;
+  return (eye * back) / (EYE_HEIGHT + EDGE_DROP) - back;
+}
+
 /** Eyes of somebody who stands on a heap of this size, and what they look at. */
 export function standOn(
   lookout: Lookout,

@@ -8,8 +8,9 @@
  */
 
 import type { Structure, StructureKind } from '../core/colony/types.ts';
-import { clamp, smoothstep } from '../core/math.ts';
+import { clamp, lerp, smoothstep } from '../core/math.ts';
 import { RandomStream } from '../core/random.ts';
+import { layStones, type Remembered } from './graves.ts';
 import { chooseLookout, heapAt, type Lookout } from './lookout.ts';
 import type { Pattern } from './look.ts';
 import { objectModel, type ObjectKind } from './objects/catalog.ts';
@@ -58,6 +59,8 @@ export interface HeapPlan {
   glow: number | null;
   /** Its size at the end, against the shape in `lookout.ts`. */
   scale: number;
+  /** One for each of the dead who got one, in the order in which they are set. */
+  stones: readonly Remembered[];
 }
 
 /** Day by which rovers have worn a track to the heap. */
@@ -451,7 +454,7 @@ export function planSettlement(
   front: number,
   key: string,
   /** What people dig out. */
-  heap: HeapPlan = { glow: null, scale: 1 },
+  heap: HeapPlan = { glow: null, scale: 1, stones: [] },
 ): SettlementPlan {
   return pattern === null
     ? planFloating(structures, front, key)
@@ -460,6 +463,12 @@ export function planSettlement(
 
 /** Days that people need to clear a wreck away before they build in its place. */
 const CLEARING_DAYS = 100;
+
+interface Circle {
+  x: number;
+  z: number;
+  r: number;
+}
 
 function planOnGround(
   structures: readonly Structure[],
@@ -470,6 +479,82 @@ function planOnGround(
   heap: HeapPlan,
 ): SettlementPlan {
   const slots = groundSlots(pattern, front, probe, key);
+  const heightAt = (x: number, z: number): number => probe(x, z).y;
+  let town = layTown(structures, probe, pattern, front, slots, []);
+  const lookout = chooseLookout(
+    town.placements.map(({ kind, variant, x, y, z }) => {
+      const { width, depth } = objectModel(kind, variant);
+      return { x, y, z, radius: Math.hypot(width, depth) / 2, home: kind === 'house' };
+    }),
+    front,
+    heap.glow,
+    (x, z) => {
+      const { y, steep, wet } = probe(x, z);
+      return { y, firm: !steep && !wet };
+    },
+  );
+  if (lookout) {
+    const at = heapAt(lookout, heap.scale, heightAt);
+    const { sin, cos } = { sin: Math.sin(at.heading), cos: Math.cos(at.heading) };
+    const under = [-50, -20, 10, 40].map((along) => ({
+      x: at.x + sin * along * heap.scale,
+      z: at.z + cos * along * heap.scale,
+      r: 34 * heap.scale,
+    }));
+    const { fixed } = town;
+    const stones = layStones(
+      heap.stones,
+      lookout,
+      heap.scale,
+      (x, z, radius) => {
+        const { steep, wet } = probe(x, z);
+        return !steep && !wet && isFree(fixed, x, z, radius);
+      },
+      heightAt,
+      key,
+    );
+    // Nobody builds on the field, or in front of it. So the homes find their places once more.
+    if (stones.length > 0)
+      town = layTown(structures, probe, pattern, front, slots, [
+        ...under,
+        ...stones.flatMap(({ x, z }) =>
+          [1, 0.8].map((share) => ({
+            x: lerp(lookout.x, x, share),
+            z: lerp(lookout.z, z, share),
+            r: 4,
+          })),
+        ),
+      ]);
+    else town.taken.push(...under);
+    town.placements.push(
+      { ...at, kind: 'spoil-heap', variant: 0, structure: null, from: HEAP_FROM },
+      ...stones,
+    );
+  }
+  const { placements, taken } = town;
+  const paths = planPaths(placements, key);
+  scatterBoulders(placements, probe, (x, z, r) => isFree(taken, x, z, r), key);
+  return { placements, paths, front, lookout };
+}
+
+function isFree(taken: readonly Circle[], x: number, z: number, r: number): boolean {
+  return taken.every((other) => (other.x - x) ** 2 + (other.z - z) ** 2 > (other.r + r) ** 2);
+}
+
+/** Finds a place for every structure of a town, in the order in which they were built. */
+function layTown(
+  structures: readonly Structure[],
+  probe: GroundProbe,
+  pattern: Pattern,
+  front: number,
+  slots: Readonly<Record<District, readonly Slot[]>>,
+  reserved: readonly Circle[],
+): {
+  placements: Placement[];
+  /** Ground that is not free, and the part of it that was so before the first house. */
+  taken: Circle[];
+  fixed: Circle[];
+} {
   const next: Record<District, number> = {
     homes: 0,
     works: 0,
@@ -480,9 +565,8 @@ function planOnGround(
     wind: 0,
   };
   const placements: Placement[] = [];
-  const taken: { x: number; z: number; r: number }[] = [];
-  const free = (x: number, z: number, r: number): boolean =>
-    taken.every((other) => (other.x - x) ** 2 + (other.z - z) ** 2 > (other.r + r) ** 2);
+  const taken: Circle[] = [...reserved];
+  const free = (x: number, z: number, r: number): boolean => isFree(taken, x, z, r);
   const heightAt = (x: number, z: number): number => probe(x, z).y;
   const settle = (structure: Structure, slot: Slot): void => {
     const { width, depth } = footprint(structure.kind, structure.id);
@@ -525,6 +609,8 @@ function planOnGround(
       : { ...ahead(front, 29, -20), heading: front - 0.9, cost: 0 },
   };
   for (const slot of Object.values(heart)) taken.push({ x: slot.x, z: slot.z, r: 16 });
+
+  const fixed = [...taken];
 
   const used = new Set<Slot>();
   const fallen = new Map<StructureKind, { day: number; structure: number; slot: Slot }[]>();
@@ -572,32 +658,7 @@ function planOnGround(
     if (fell !== undefined) wrecks.push({ day: fell, structure: structure.id, slot: chosen });
     settle(structure, chosen);
   }
-  const lookout = chooseLookout(
-    placements.map(({ kind, variant, x, y, z }) => {
-      const { width, depth } = objectModel(kind, variant);
-      return { x, y, z, radius: Math.hypot(width, depth) / 2, home: kind === 'house' };
-    }),
-    front,
-    heap.glow,
-    (x, z) => {
-      const { y, steep, wet } = probe(x, z);
-      return { y, firm: !steep && !wet };
-    },
-  );
-  if (lookout) {
-    const at = heapAt(lookout, heap.scale, (x, z) => probe(x, z).y);
-    placements.push({ ...at, kind: 'spoil-heap', variant: 0, structure: null, from: HEAP_FROM });
-    const { sin, cos } = { sin: Math.sin(at.heading), cos: Math.cos(at.heading) };
-    for (const along of [-50, -20, 10, 40])
-      taken.push({
-        x: at.x + sin * along * heap.scale,
-        z: at.z + cos * along * heap.scale,
-        r: 34 * heap.scale,
-      });
-  }
-  const paths = planPaths(placements, key);
-  scatterBoulders(placements, probe, free, key);
-  return { placements, paths, front, lookout };
+  return { placements, taken, fixed };
 }
 
 /** Leaves loose rock where nobody has cleared it away: more of it farther out. */
