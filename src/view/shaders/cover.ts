@@ -12,6 +12,7 @@
 
 export const COVER = /* glsl */ `
 uniform vec3 uRubble; // mean color of all layers of rock, for what has fallen from them
+uniform float uDamp; // how wet the lowest ground is, from 0 to 1
 
 struct Cover {
   float deep;   // meters of loose ground over the rock. Below 0, rock stands out
@@ -89,8 +90,8 @@ Cover coverAt(vec3 p, vec3 planet, vec3 up, vec3 eye, vec4 lies, vec3 thrown, fl
   vec4 small = texture(uNoise, planet.zxy / 71.0);
   float wide = 1.0 - smoothstep(2.0, 9.0, foot);
   float fine = seen(6.0, foot);
-  float stand = (broad.r - 0.5) * 3.6 * wide + (small.r - 0.5) * 2.6 * fine;
-  land.unsure = 0.08 + 1.6 * (1.0 - wide) + 0.9 * (1.0 - fine);
+  float stand = (broad.r - 0.5) * 2.0 * wide + (small.r - 0.5) * 2.2 * fine;
+  land.unsure = 0.08 + 0.9 * (1.0 - wide) + 0.8 * (1.0 - fine);
   // Close by, single stones and cracks make every edge ragged.
   float crumbs = seen(1.2, foot);
   float crumb = crumbs > 0.0 ? (texture(uNoise, planet.yzx / 13.0).r - 0.5) * crumbs : 0.0;
@@ -106,7 +107,8 @@ Cover coverAt(vec3 p, vec3 planet, vec3 up, vec3 eye, vec4 lies, vec3 thrown, fl
     // Straight up and down, the wall has the same ribs and gullies in all layers.
     vec3 below = normalize(planet) * uRadius;
     vec4 ribs = texture(uNoise, below / 420.0);
-    vec4 joints = texture(uNoise, below / 73.0 + vec3(0.0, height / 420.0, 0.0));
+    // Layers break off in slabs, wide along the wall and thin across it.
+    vec4 joints = texture(uNoise, below / 150.0 + vec3(0.3, 0.9, 0.3) * height / 44.0);
     // Along the wall, one layer holds here and has broken off there, over hundreds of meters.
     float held = texture(uNoise, below / 2600.0 + vec3(height / 90.0)).a;
     land.bed = texture(uNoise, vec3(height / 47.0, below.xz / 1900.0)).r;
@@ -143,6 +145,8 @@ Cover coverAt(vec3 p, vec3 planet, vec3 up, vec3 eye, vec4 lies, vec3 thrown, fl
   float apart = (1.0 - walls) * wide;
   cover.coarse = max(tongues(cover.coarse, lies.z, along, front, apart), tongues(thrown.y, thrown.z, along, front, apart));
   cover.deep -= stand;
+  // Water sinks into hollows and stays below a slope, where fine soil holds it.
+  cover.damp = uDamp * (1.0 - walls) * smoothstep(0.5, 4.5, cover.deep) * smoothstep(0.62, 0.3, broad.g * 0.7 + small.g * 0.3);
   // Where the cover is thin, wind and frost bring up the stones below it.
   cover.coarse = max(cover.coarse, 0.5 * smoothstep(0.9, 0.0, cover.deep) * (1.0 - walls));
   if (cover.coarse > 0.02) {
@@ -164,7 +168,8 @@ Cover coverAt(vec3 p, vec3 planet, vec3 up, vec3 eye, vec4 lies, vec3 thrown, fl
 /** Turns what lies there into a color. Loose is the ground where it lies deep. */
 vec3 coverColor(Cover cover, Land land, vec3 planet, float altitude, float foot, vec3 loose) {
   float bare = smoothstep(land.unsure, -land.unsure, cover.deep);
-  float gravel = smoothstep(0.15, 0.7, cover.coarse);
+  // Snow fills the gaps between small stones first.
+  float gravel = smoothstep(0.15, 0.7, cover.coarse) * (1.0 - 0.6 * uFrost);
   // Between stones there is shade, so rubble is darker than the rock that it came from.
   vec3 color = mix(loose, uRubble * 0.66, 0.78 * gravel);
   color = mix(color, uRubble * mix(0.6, 1.02, land.shade), land.stone);
