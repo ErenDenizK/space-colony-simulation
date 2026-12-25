@@ -6,6 +6,7 @@ import { stonesOf } from '../core/colony/stones.ts';
 import { DAYS_PER_YEAR, type ColonyState, type Person } from '../core/colony/types.ts';
 import type { Planet } from '../core/planet/parameters.ts';
 import type { PlanetFacts } from '../core/planet/physics.ts';
+import { homesOf } from './homes.ts';
 import { companyOf, lifeAtHome, placeFor, poseOf, skinOf } from './household.ts';
 import { fitPattern } from './look.ts';
 import { standAmong } from './graves.ts';
@@ -22,6 +23,7 @@ import {
   rackStep,
   type Placement,
   type SettlementPlan,
+  versionOf,
 } from './settlement.ts';
 import { giantBearing, starDirection } from './sky.ts';
 import { SignRecord, outdoorsOn } from './signs.ts';
@@ -114,8 +116,9 @@ export class ShownColony {
     this.town = town;
     this.state = state;
     const { planet, facts, world, terrain } = place;
-    this.growth = heapGrowth(state, ({ kind, id }) => {
-      const { width, depth } = footprint(kind, id);
+    const homes = homesOf(state, facts);
+    this.growth = heapGrowth(state, (structure) => {
+      const { width, depth } = footprint(structure.kind, versionOf(structure, homes));
       return width * depth;
     });
     const evening = facts.star ? starDirection(planet.parameters, facts, EVENING) : null;
@@ -143,6 +146,7 @@ export class ShownColony {
         })),
       },
       world.surface.wind + Math.PI,
+      homes,
     );
     this.windward = world.surface.wind + Math.PI;
     this.stays = assignWindows(state.people, state.clock.day);

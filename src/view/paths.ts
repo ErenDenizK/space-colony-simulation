@@ -114,15 +114,14 @@ export function planPaths(placements: readonly Placement[], key: string): WornPa
     if (p.kind === 'stone' && before?.kind === 'stone') return;
     const model = objectModel(p.kind, p.variant);
     const field = p.kind === 'solar-field';
-    // Fields and wells are visited at their side, and houses at their door.
+    // Fields and wells are visited at their side.
     // Rovers climb the heap from behind.
     const heap = p.kind === 'spoil-heap';
     const front = heap ? -(model.depth / 2) * p.scale : model.depth / 2 + 1.2;
-    const aside = p.kind === 'house' ? (p.variant % 2 === 0 ? 1.95 : -1.95) : 0;
     const s = Math.sin(p.heading);
     const c = Math.cos(p.heading);
-    // Where a door opens, the path ends in front of it.
-    const [x, z] = doorstepOf(p) ?? [p.x + c * aside + s * front, p.z - s * aside + c * front];
+    // Where a door is known, the path ends in front of it.
+    const [x, z] = doorstepOf(p) ?? [p.x + s * front, p.z + c * front];
     const on = heap ? -3 : 3;
     let cell = cellOf(x + s * on, z + c * on);
     if (cell < 0) return;

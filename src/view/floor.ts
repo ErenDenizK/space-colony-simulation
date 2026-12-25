@@ -92,9 +92,9 @@ function walksOf(
     walks.push({ points: line, walkers: many, spread: width * (0.45 - 0.25 * deep), rover });
   }
   const random = new RandomStream('errands');
-  placements.forEach((p, row) => {
+  placements.forEach((p) => {
     if (p.kind !== 'house') return;
-    const { width, depth } = objectModel(p.kind, p.variant);
+    const { width, depth, doorstep } = objectModel(p.kind, p.variant);
     const s = Math.sin(p.heading);
     const c = Math.cos(p.heading);
     const at = (x: number, z: number): [number, number] => [
@@ -103,19 +103,22 @@ function walksOf(
     ];
     const w = width / 2;
     const d = depth / 2;
-    const door = row % 2 === 0 ? 1.95 : -1.95;
-    const front = d + 1.6;
+    const [door, front] = doorstep ?? [0, d + 1.6];
+    // The way around the house begins at the side where the door is.
+    const side = door < 0 ? -1 : 1;
+    // Some doors lie deeper than the rest of the front.
+    const before = Math.max(front, d + 0.3);
     // Whoever lives here walks around the house and looks after its ropes and its skin.
     walks.push({
       points: [
         at(door, front),
-        at(0, front + random.between(0, 0.8)),
-        at(-door * 1.6, front + random.between(-0.3, 0.8)),
-        at(-Math.sign(door) * (w + 1.8), d * 0.7),
-        at(-Math.sign(door) * (w + 2.1), -d * 0.6),
-        at(-Math.sign(door) * w * 0.4, -d - 1.9),
-        at(Math.sign(door) * (w + 1.9), -d * 0.8),
-        at(Math.sign(door) * (w + 1.7), d * 0.8),
+        at(0, before + random.between(0, 0.8)),
+        at(-side * 3.1, before + random.between(-0.3, 0.8)),
+        at(-side * (w + 1.8), d * 0.7),
+        at(-side * (w + 2.1), -d * 0.6),
+        at(-side * w * 0.4, -d - 1.9),
+        at(side * (w + 1.9), -d * 0.8),
+        at(side * (w + 1.7), d * 0.8),
         at(door, front + 0.4),
       ],
       walkers: 1 + Math.round(lasts * 1.4 * (1 - deep)),

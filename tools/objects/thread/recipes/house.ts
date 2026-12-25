@@ -22,6 +22,9 @@ const SHAPES = [
   { bays: 5, windows: 2, seed: 73 },
 ];
 
+/** In front of the step below the porch, in meters ahead of the middle. */
+const STEP_END = 4.2;
+
 /** Where the eye ends, seen from the middle of the window, in meters. `descent.ts` leads it there. */
 const EYE = new Vector3(0.88, 0.15, 3.6);
 /** Points of a face around its middle, and how many of them must be in sight. */
@@ -119,6 +122,7 @@ function describe(built: ColonyObject, { values, footing }: Recipe): Description
     }),
     rooms: { room: 0, bay: 1, lock: 2, porch: 3 },
     shining: { skylight: 0, lantern: 0, glow: 0 },
+    doorstep: moved(DOOR_LAMP.x, 0, STEP_END),
   };
 }
 

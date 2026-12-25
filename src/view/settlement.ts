@@ -14,6 +14,7 @@ import { layStones, type Remembered } from './graves.ts';
 import { chooseLookout, heapAt, standOn, type Lookout } from './lookout.ts';
 import type { Pattern } from './look.ts';
 import { objectModel, type ObjectKind } from './objects/catalog.ts';
+import { CRATES } from './objects/homes.ts';
 import type { Movement } from './objects/motions.ts';
 import { RACK_STEPS } from './objects/racks.ts';
 import { planPaths, type WornPath } from './paths.ts';
@@ -127,14 +128,22 @@ export function footprint(kind: ObjectKind, variant: number): { width: number; d
   };
 }
 
+/** The version of each house, by the number of its structure. See `homes.ts`. */
+export type Homes = ReadonlyMap<number, number>;
+
+/** The version of a structure in the catalog. Without a list, all houses came by ship. */
+export const versionOf = ({ id, kind }: Pick<Structure, 'id' | 'kind'>, homes: Homes): number =>
+  kind === 'house' ? (homes.get(id) ?? id % CRATES) : id;
+
 /** Everything that shows a structure at a place. On a deck, less of it may fit. */
 function unitsOf(
   { id, kind }: Structure,
+  version: number,
   { x, z, heading }: { x: number; z: number; heading: number },
   heightAt: (x: number, z: number) => number,
   depth = Infinity,
 ): Placement[] {
-  const model = objectModel(kind, id);
+  const model = objectModel(kind, version);
   const fitting = (UNITS[kind] ?? [{ right: 0, ahead: 0 }]).filter(
     (unit, _, all) => all.length === 1 || Math.abs(unit.ahead) + model.depth / 2 <= depth / 2 + 1,
   );
@@ -144,7 +153,7 @@ function unitsOf(
     const step = ahead(heading, 0, model.depth * 0.4);
     return {
       kind,
-      variant: id + i,
+      variant: version + i,
       structure: id,
       x: x + at.x,
       y: heightAt(x + at.x + step.x, z + at.z + step.z),
@@ -484,10 +493,11 @@ export function planSettlement(
   heap: HeapPlan = { glow: null, scale: 1, stones: [] },
   /** Where the wind comes from, as an angle around y. */
   windward = front + 0.5 + Math.PI,
+  homes: Homes = new Map(),
 ): SettlementPlan {
   return pattern === null
-    ? planFloating(structures, front, key)
-    : planOnGround(structures, probe, pattern, front, windward, key, heap);
+    ? planFloating(structures, front, key, homes)
+    : planOnGround(structures, probe, pattern, front, windward, key, heap, homes);
 }
 
 /** A place straight ahead of somebody on the heap, in meters from its edge. */
@@ -513,10 +523,11 @@ function planOnGround(
   windward: number,
   key: string,
   heap: HeapPlan,
+  homes: Homes,
 ): SettlementPlan {
   const slots = groundSlots(pattern, front, windward, probe, key);
   const heightAt = (x: number, z: number): number => probe(x, z).y;
-  let town = layTown(structures, probe, pattern, front, slots, []);
+  let town = layTown(structures, homes, probe, pattern, front, slots, []);
   const { found } = town;
   const lookout = chooseLookout(
     town.placements.map(({ kind, variant, x, y, z }) => {
@@ -541,7 +552,7 @@ function planOnGround(
     }));
     // The heap needs its room, and so does whoever looks over its edge.
     const inView = placesInView(town, under, lookout, heap.scale, probe);
-    town = layTown(structures, probe, pattern, front, slots, under, inView, found);
+    town = layTown(structures, homes, probe, pattern, front, slots, under, inView, found);
     const { fixed } = town;
     const stones = layStones(
       heap.stones,
@@ -565,7 +576,7 @@ function planOnGround(
       })),
     );
     const reserved = [...under, ...below, ...lanes];
-    town = layTown(structures, probe, pattern, front, slots, reserved, inView, found);
+    town = layTown(structures, homes, probe, pattern, front, slots, reserved, inView, found);
     town.placements.push(
       { ...at, kind: 'spoil-heap', variant: 0, structure: null, from: HEAP_FROM },
       ...stones,
@@ -681,6 +692,7 @@ function placesInView(
 /** Finds a place for every structure of a town, in the order in which they were built. */
 function layTown(
   structures: readonly Structure[],
+  homes: Homes,
   probe: GroundProbe,
   pattern: Pattern,
   front: number,
@@ -711,13 +723,15 @@ function layTown(
   const taken: Circle[] = [...reserved];
   const free = (x: number, z: number, r: number): boolean => isFree(taken, x, z, r);
   const heightAt = (x: number, z: number): number => probe(x, z).y;
-  const radiusOf = ({ kind, id }: Structure): number => {
-    const { width, depth } = footprint(kind, id);
+  const radiusOf = (structure: Structure): number => {
+    const { width, depth } = footprint(structure.kind, versionOf(structure, homes));
     return Math.hypot(width, depth) * 0.36;
   };
+  const unitsAt = (structure: Structure, slot: Slot): Placement[] =>
+    unitsOf(structure, versionOf(structure, homes), slot, heightAt);
   const settle = (structure: Structure, slot: Slot): void => {
     taken.push({ x: slot.x, z: slot.z, r: radiusOf(structure) });
-    placements.push(...unitsOf(structure, slot, heightAt));
+    placements.push(...unitsAt(structure, slot));
   };
   const put = (kind: ObjectKind, slot: Slot): void => {
     const model = objectModel(kind);
@@ -806,13 +820,13 @@ function layTown(
       const { slot, structure: old } = wrecks.splice(wreck, 1)[0]!;
       for (const p of placements) if (p.structure === old) p.until = structure.builtDay;
       if (fell !== undefined) wrecks.push({ day: fell, structure: structure.id, slot });
-      placements.push(...unitsOf(structure, slot, heightAt));
+      placements.push(...unitsAt(structure, slot));
       continue;
     }
     const same = found.get(structure.id);
     if (same) {
       if (fell !== undefined) wrecks.push({ day: fell, structure: structure.id, slot: same });
-      placements.push(...unitsOf(structure, same, heightAt));
+      placements.push(...unitsAt(structure, same));
       continue;
     }
     const district = DISTRICTS[structure.kind];
@@ -929,6 +943,7 @@ function planFloating(
   structures: readonly Structure[],
   front: number,
   key: string,
+  homes: Homes,
 ): SettlementPlan {
   const placements: Placement[] = [];
   const random = new RandomStream(key, 'decks');
@@ -945,7 +960,8 @@ function planFloating(
   for (const structure of structures) {
     // Every deck hangs below an envelope of its own, and thin panels cover the tops of these.
     if (structure.kind === 'lifting-envelope' || structure.kind === 'solar-field') continue;
-    const whole = footprint(structure.kind, structure.id).width > DECK.length / 2 - 0.5;
+    const version = versionOf(structure, homes);
+    const whole = footprint(structure.kind, version).width > DECK.length / 2 - 0.5;
     // Homes take the front of a raft, where the view is open. The rest goes behind them.
     const wanted = (deck: Deck, d: number): boolean =>
       whole
@@ -965,6 +981,7 @@ function planFloating(
     placements.push(
       ...unitsOf(
         structure,
+        version,
         { x: deck.x + at.x, z: deck.z + at.z, heading: deck.heading },
         () => deck.y,
         DECK.depth,

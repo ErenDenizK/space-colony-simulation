@@ -2,6 +2,7 @@
 
 import type { StructureKind } from '../../core/colony/types.ts';
 import { spoilHeap } from '../lookout.ts';
+import { HOUSES } from './homes.ts';
 import { designedModel } from './library.ts';
 import type { ObjectModel } from './model.ts';
 import { RACK_STEPS } from './racks.ts';
@@ -53,7 +54,8 @@ const designed = (...ids: string[]): CatalogEntry => ({
 const [LONG, SHORT, REEFED] = ['solar-field-0', 'solar-field-1', 'solar-field-2'] as const;
 
 export const CATALOG: Record<ObjectKind, CatalogEntry> = {
-  house: designed('house-0', 'house-1', 'house-2', 'house-3', 'house-4', 'house-5'),
+  // First the crates from the ship, then what people built here. `homes.ts` chooses.
+  house: designed(...HOUSES),
   greenhouse: designed('greenhouse-0', 'greenhouse-1'),
   // One row in seven is half rolled up.
   'solar-field': designed(LONG, SHORT, LONG, REEFED, LONG, SHORT, LONG),

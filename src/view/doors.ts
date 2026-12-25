@@ -58,7 +58,12 @@ export function passageOf(
 /** Where people wait in front of a door, and where the path to it ends: x and z. */
 export function doorstepOf(building: Placement): readonly [x: number, z: number] | null {
   const point = passageOf(building, 0, () => 0)?.points[0];
-  return point ? [point[0], point[2]] : null;
+  if (point) return [point[0], point[2]];
+  const { doorstep } = objectModel(building.kind, building.variant);
+  if (!doorstep) return null;
+  const [sin, cos] = [Math.sin(building.heading), Math.cos(building.heading)];
+  const [x, z] = [doorstep[0] * building.scale, doorstep[1] * building.scale];
+  return [building.x + cos * x + sin * z, building.z + cos * z - sin * x];
 }
 
 /**

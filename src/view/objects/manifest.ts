@@ -113,6 +113,8 @@ export interface ObjectEntry {
   /** Only for objects that move. */
   joints?: JointsEntry;
   door?: Doorway;
+  /** Where the way from a door that never opens meets the ground. */
+  doorstep?: Point;
 }
 
 export type Manifest = Readonly<Record<string, ObjectEntry>>;

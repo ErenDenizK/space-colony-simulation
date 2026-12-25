@@ -6,7 +6,7 @@ import type {
   ObjectDefinition,
   ParameterValues,
 } from '../../../objects/src/contract';
-import type { Vector3 } from 'three';
+import type { Color, Vector3 } from 'three';
 import type { Motion } from '../../../buildings/motion';
 import type { Doorway, ObjectLamp, Opening, Point, Stand } from '../../../src/view/objects/manifest.ts';
 import type { Finish } from '../../../src/view/objects/model.ts';
@@ -22,12 +22,16 @@ export interface Description {
   dyed?: Record<string, Finish>;
   /** Room whose lamps make each shining group shine, by the name of its mesh. */
   shining?: Record<string, number>;
+  /** Share of the planet's soil in the color of walls made of it, by the name of their mesh. */
+  earth?: Record<string, number>;
   /** Groups that the picture draws in its own way or not at all. */
   skip?: string[];
   /** Lamps of the design that shine on the outside, and the room that they belong to. */
   outside?: { room: number; lamps: number[] };
   /** Where people walk in and out, if the design can open there. */
   door?: Doorway;
+  /** Where the way from a door that never opens meets the ground. */
+  doorstep?: Point;
 }
 
 export interface Recipe {
@@ -40,6 +44,8 @@ export interface Recipe {
   fine?: boolean;
   /** Quarter turns to the left. Designs that drive along x have to drive along z here. */
   turns?: number;
+  /** Soil that the design takes as that of the planet. Without one, it knows none. */
+  soil?: Color;
   /** Seconds that the design has been moving for. */
   moment?: number;
   /** Motions of a design that has none of its own in `motions`. */

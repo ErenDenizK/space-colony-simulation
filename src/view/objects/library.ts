@@ -114,7 +114,7 @@ function jointsOf(entry: JointsEntry): ModelJoints {
 export function designedModel(id: string): ObjectModel {
   const entry: ObjectEntry | undefined = manifest[id];
   if (!entry) throw new Error(`No object is called "${id}".`);
-  const { low, high, lamps, windows, stands, outside, levels, joints, door } = entry;
+  const { low, high, lamps, windows, stands, outside, levels, joints, door, doorstep } = entry;
   return {
     // The origin is where a thing stands, so its space reaches equally far to both sides.
     width: 2 * Math.max(-low[0], high[0]),
@@ -128,5 +128,6 @@ export function designedModel(id: string): ObjectModel {
     hosted: false,
     joints: joints ? jointsOf(joints) : null,
     door: door ?? null,
+    doorstep: doorstep ? [doorstep[0], doorstep[2]] : null,
   };
 }

@@ -74,6 +74,7 @@ export async function make({ id, name }: Order, log?: (text: string) => void): P
     levels: entries,
   };
   if (about.door) entry.door = about.door;
+  if (about.doorstep) entry.doorstep = about.doorstep;
   if (!moving || !tracks) return { entry, files };
   let strays = 0;
   for (const matrices of moving.seen) {

@@ -3,7 +3,7 @@
 import { DUG_EDGE } from '../lookout.ts';
 import { BED_STEPS, BED_UNIT, WRECK_STEPS } from '../neglect.ts';
 import { BAR_MOST, SOILED_MOST, SPILL_MOST } from '../objects/corners.ts';
-import { FINISH } from '../objects/model.ts';
+import { BROWN_LOAM, FINISH } from '../objects/model.ts';
 import { DYE_STEP, DYES } from '../objects/people.ts';
 import { AIR, LAY, LIGHT } from './air.ts';
 import { MOTION } from './motion.ts';
@@ -116,6 +116,7 @@ out vec4 vBar; // drawn radius, size of a pixel, share that is really covered, r
 uniform vec3 cameraPosition;
 uniform float uPixelsPerRadian;
 uniform vec3 uLens;
+uniform vec3 uPlain;
 ${WEAR}
 ${LAY}
 ${MOTION}
@@ -129,6 +130,8 @@ void main() {
   moved(here, n);
   vec3 at = here;
   int finish = int(paint.a * 255.0 + 0.5);
+  bool earth = finish == ${FINISH.earth};
+  if (earth) finish = ${FINISH.solid};
   float room = floor(trait.y * 255.0 + 0.5);
   float bar = trait.w * trait.w * ${BAR_MOST};
   if (finish == 1 && uCloudWorld > 0.5) {
@@ -188,6 +191,11 @@ void main() {
   float spill = finish == 0 || finish == 1 ? trait.y * trait.y * ${SPILL_MOST}.0 : 0.0;
   vTrait = vec4(trait.x, trait.z * ${SOILED_MOST}, max(normal.w, 0.0),
     spill > 0.0 && uOutside >= 0.0 ? spill * roomLevel(int(uOutside + 0.5), int(state.x + 0.5)) : 0.0);
+  if (earth) {
+    // Whoever built this wall took the soil that lay here.
+    vColor *= mix(vec3(1.0), min(uPlain / vec3(${BROWN_LOAM.join()}), vec3(4.0)), trait.x);
+    vTrait.x = 0.03;
+  }
   // It stands on dug soil, and has brought some of it along.
   if (finish == 1 && state.w > 1.5) vTrait.x = 1.0;
   vState = state;
