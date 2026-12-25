@@ -84,12 +84,16 @@ export function generatorOutput(facts: PlanetFacts, kind: StructureKind): number
   }
 }
 
-/** Heating or cooling for one house, in kilowatts. */
-export function houseClimatePower(context: ColonyContext): number {
-  const site = context.facts.site;
-  const difference = Math.abs(292 - outsideKelvin(context));
-  const windChill = 0.6 + 0.4 * clamp(site.airDensity, 0, 2);
+/** Heating or cooling for one house in kilowatts, at a temperature outside. */
+export function climateKilowatts(outside: number, airDensity: number): number {
+  const difference = Math.abs(292 - outside);
+  const windChill = 0.6 + 0.4 * clamp(airDensity, 0, 2);
   return 0.045 * difference * windChill;
+}
+
+/** Heating or cooling for one house now, in kilowatts. */
+export function houseClimatePower(context: ColonyContext): number {
+  return climateKilowatts(outsideKelvin(context), context.facts.site.airDensity);
 }
 
 /** Share of a greenhouse's light that the star supplies for free. */

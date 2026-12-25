@@ -118,7 +118,7 @@ function blankState(experiment: Experiment): ColonyState {
       asked: null,
       fire: null,
     },
-    farm: { blight: null, lastBlight: null, spores: null },
+    farm: { blight: null, lastBlight: null, spores: null, past: [] },
     people: [],
     structures: [],
     stocks: emptyStocks(),
@@ -164,6 +164,7 @@ function blankState(experiment: Experiment): ColonyState {
     shortages: {},
     log: [],
     history: [],
+    tally: { steps: 0, lifeSupport: 0, farming: 0, industry: 0 },
     counters: { person: 0, structure: 0, project: 0 },
     outcome: null,
   };

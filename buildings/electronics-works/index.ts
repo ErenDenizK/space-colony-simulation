@@ -3,6 +3,7 @@ import type { Lamp, ObjectDefinition } from '../../objects/src/contract';
 import { PartBin } from '../../objects/src/kit/shapes';
 import { dress } from '../hall-parts/dress';
 import { entrance } from '../hall-parts/entrance';
+import { withMotions } from '../motion';
 import { addAir } from './air';
 import { addCleanRoom, ROOM_LAMP } from './clean-room';
 import { DOOR, SLIT } from './form';
@@ -63,6 +64,7 @@ export const definition: ObjectDefinition = {
       roughness: 0.6,
     };
     const root = dress(parts, context, {
+      leaf: door.leaf,
       dust,
       wear,
       rooms: {
@@ -96,6 +98,6 @@ export const definition: ObjectDefinition = {
         sizeMeters: 0.2,
       },
     ];
-    return { root, lamps };
+    return withMotions({ root, lamps }, { door: door.leaf.motion });
   },
 };

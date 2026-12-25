@@ -226,11 +226,11 @@ function runFlares(context: ColonyContext): void {
     weight: dose > 120 || burnedOut.length > 3 ? 2 : dose > 8 || burnedOut.length > 0 ? 1 : 0,
     text:
       dose > 120
-        ? 'A great flare. Everyone hurries below, but not everyone is fast enough.'
+        ? GREAT_FLARE
         : burnedOut.length > 1
           ? `The star flares, and currents in the cables burn out ${burnedOut.length} machines.`
           : dose > 8
-            ? 'The star flares. People stay under cover for days.'
+            ? FLARE_OUTSIDE
             : 'The star flares. Lights dim, and machines behave strangely.',
     causes: [
       {
@@ -260,6 +260,11 @@ function runFlares(context: ColonyContext): void {
     );
   }
 }
+
+/** What the log says when the rays of a flare reach the ground, so that nobody goes outside. */
+export const GREAT_FLARE =
+  'A great flare. Everyone hurries below, but not everyone is fast enough.';
+export const FLARE_OUTSIDE = 'The star flares. People stay under cover for days.';
 
 /** Machines with long cables, in which a shaken magnetic field drives currents. */
 const FRAGILE: readonly StructureKind[] = [

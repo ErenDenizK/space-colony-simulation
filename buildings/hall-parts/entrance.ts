@@ -5,7 +5,6 @@ import {
   doorHole,
   grabRail,
   lampStrip,
-  pressureDoor,
   slattedDeck,
   type Space,
   steps,
@@ -15,6 +14,7 @@ import { Bench, toSpace } from '../../objects/src/kit/hard-space';
 import { PALETTE } from '../../objects/src/kit/palette';
 import { type Paint, type PartBin, place, softBox } from '../../objects/src/kit/shapes';
 import { boxLoop, contactShade } from '../../objects/src/kit/soft-parts';
+import { hangingDoor, type Leaf } from './door';
 import { plainFoot, plainStrut } from './plain';
 
 export interface EntranceOptions {
@@ -78,6 +78,8 @@ export interface Entrance {
   lamp: Vector3;
   /** A place on the ground in front of the door that the lamp shines at. */
   target: Vector3;
+  /** The leaf of the door, which the house has to hang. */
+  leaf: Leaf;
 }
 
 /** The crate that every home has too: one steps on its lowered lid and stands below its raised one. */
@@ -116,7 +118,7 @@ export function entrance(parts: PartBin, options: EntranceOptions): Entrance {
     softBox([width - WALL * 2 - 0.08, 0.05, set], [0, floor - 0.025, -set / 2], 0.008),
     PALETTE.fitting,
   );
-  pressureDoor(parts, {
+  const leaf = hangingDoor(parts, {
     ...bench.inside({ position: [doorAside, doorMiddle, -set] }),
     ...door,
     portAt: floor + 1.5 - doorMiddle,
@@ -234,6 +236,7 @@ export function entrance(parts: PartBin, options: EntranceOptions): Entrance {
   lampStrip(parts, bench.inside({ position: lampPlace, facing: below, up: along }));
   return {
     space,
+    leaf,
     lamp: space(lampPlace.x, lampPlace.y - 0.08, lampPlace.z),
     target: space(0, 0.3, -set * 0.2),
   };

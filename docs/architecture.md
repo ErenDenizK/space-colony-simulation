@@ -37,6 +37,7 @@ Two consequences matter most:
 
 - **Stocks move only through `move()`.** It keeps a ledger, and a test checks that every stock equals the sum of what moved.
 - **A link holds a whole experiment.** `src/core/changes.ts` writes what differs from the preset or the imagined planet as one short text. The address also carries the seed and the version of the rules, so the page can say when an old link may tell another story.
+- **What only the picture needs is written down, too.** The core keeps the mean of a hundred days of power, past crop diseases, and the start of each repair, because the picture shows any day of a finished run. No system may read them, and `test/core/record.test.ts` runs colonies that forget them in every step to prove it.
 - **Events are recorded with causes.** `record()` takes the text, a weight from 0 to 3, and the events or facts that led to it. The report walks these links backward from the end.
 - **Random numbers are looked up, not drawn in sequence.** `RandomStream` takes a key such as seed, planet, system, person, and date. A new system therefore does not change old results.
 - **Math is our own.** `src/core/math.ts` builds sine, exponential, and logarithm from basic arithmetic, because browsers disagree in the last digits, and a colony amplifies them.
@@ -104,7 +105,40 @@ A `Town` holds everything about one settlement that the graphics card needs: obj
 
 `household.ts` furnishes the rooms around the window that the descent ends at. The work of the resident decides the things, the family sits beside them, and the food and power of the colony decide what is on the shelf. `traffic.ts` sends those who are neither at home nor asleep along the paths. Both choose by person, so the same person always does the same.
 
-`windows.ts` gives every person a window. It is lit while they are awake at home, so a dying colony goes dark light by light. From far away a window becomes a point of light of fixed size that dims with distance, so that it neither flickers nor disappears.
+A visitor can follow one person. The way down then ends at their window: when they move, the eye turns to the new house, and after their death it stays at the last one. `lives.ts` finds the lives that are worth following and writes them down from the record.
+
+`windows.ts` gives every person a window. It is lit while they are awake at home, so a dying colony goes dark light by light. When power is short, the simulation cuts off industry first, then farms, and homes last, and the lamps show it. From far away a window becomes a point of light of fixed size that dims with distance, so that it neither flickers nor disappears.
+
+### Signs
+
+A visitor should see how a colony fares before the log says it. `signs.ts` reads the finished run and answers for any day what its town shows, as `neglect.ts` does for wear.
+
+- **Nothing blinks.** A hundred years can pass in a minute. So the share of power is the mean over 200 days before and after the shown day, which a finished run allows, and a lamp is half gone on the true day.
+- **One after another.** Everything of a kind has a rank in its row. Works and greenhouses go dark from the far end toward the homes, and the share that is lit is the share of the power that is left.
+- **Beds turn yellow, then bare.** A disease of the crops starts in one tunnel and reaches the others within 40 days. Sick beds are cut within 60 days and grow back within 120. Two small numbers per tunnel travel beside its wear in `state.y` (`packNeglect`): from 0 to 1 neglect, in steps of 2 wreckage, from 64 upward the beds, from 4096 upward the frost on the walls. So no object is built anew. The light behind the film takes the color of what grows there.
+- **Frost settles on what is cold.** Where air lies frozen on the ground, the wall of a heated house is still some degrees too warm for frost. `warmth.ts` turns the walls white within months after the last resident left, a machine stopped, or a tunnel went dark. How fast follows from the heat that a cold wall radiates.
+- **Warm things keep the ground bare.** Rings around reactors, heat wells, and, where there is hardly any air, homes. Only the radiated share of the heat counts, because wind carries off the rest. A ring grows with the cube root of time, as fast as the light can turn the frozen air into gas. `town.ts` draws the rings into the green channel of the map that has the paths in red, and only when a ring has moved by a twenty-fourth.
+- **The bench is empty.** When morale is below 0.45, nobody sits and looks at the town. The two on the bench are the largest people in the picture, and of all signs this one tells best how a colony will end. `outdoorsOn` says which share of the usual walks remains on a day: none for five days after a flare whose rays reach the ground, fewer in deep storms, 40% in a serious outbreak. Only the bench asks it so far.
+
+### Storms
+
+A storm is a depth of dust or cloud over the town on a day. `weather.ts` works out the light of the planet's air ahead of time for a few depths and mixes the nearest two, so a storm can rise and settle within days without a new computation. Each town has its own weather, because two futures may differ in it.
+
+### Where the eye rests
+
+Between orbit and the window there is one place to stand: the heap of soil that the town has dug out. `lookout.ts` finds a side of the town with a free view, and the heap grows with everything that is built and mined. `bench.ts` puts a bench and a pennant there, and `graves.ts` lays the field of stones where somebody on the heap sees it. When nobody lives in the town any more, `standAmong` moves the eye down between those stones. The town then shows no lamps, and the names are the last thing in the picture.
+
+### Wear, wind, and focus
+
+- `neglect.ts` counts how long nobody has looked after a building. Its number reaches the shader of objects, which turns it into dust, rust, missing panels, and at last a wreck.
+- `rotors.ts` turns the blades of a turbine as fast as the wind and its state allow.
+- `doors.ts` lets people go into the halls: the door opens for whoever stands in front of it, and closes behind them.
+- `objects/motions.ts` keeps the motions of all objects in one texture, and `shaders/motion.ts` plays them. The first rows of that texture are written anew in every frame, for bodies that are posed one by one. See "Objects that move" in [objects.md](objects.md).
+- The picture has the focus of a real lens. It is wide open by night and narrow by day, so near things blur against the town only when the light is low. `Stage` reads the distance from the pose of the eye and leaves the pass out where nothing would blur.
+
+### Limits of a graphics card
+
+WebGL 2 promises 16 textures for each program, and a real card may allow no more. Software drawing allows 32, so pictures from a machine without a card hide a mistake. `test/view/shaders.test.ts` counts the textures of every version of every program.
 
 ### The descent
 

@@ -1,10 +1,10 @@
 /** Tanks in quilted coats, with one long window that shows how much water there is. */
 
-import { SIGHT } from '../../../../buildings/water-plant/form';
+import { DOOR, SIGHT } from '../../../../buildings/water-plant/form';
 import { definition, SIGHT_LAMP } from '../../../../buildings/water-plant/index';
 import { MELT_LAMP } from '../../../../buildings/water-plant/melter';
 import type { ColonyObject } from '../../../../objects/src/contract';
-import { pointOf, type Description, type Recipe } from '../recipe.ts';
+import { doorway, pointOf, type Description, type Recipe } from '../recipe.ts';
 
 /** Light that has passed through water. The scene multiplies it with the color of a warm lamp. */
 const THROUGH_WATER = [0.12, 0.5, 1.1] as const;
@@ -30,6 +30,7 @@ function describe({ lamps = [] }: ColonyObject): Description {
     rooms: { sight: 0, melt: 1, porch: 2 },
     shining: { water: 0, air: 0, warm: 1, glow: 2 },
     outside: { room: 2, lamps: [0, 1] },
+    door: doorway(DOOR),
   };
 }
 
