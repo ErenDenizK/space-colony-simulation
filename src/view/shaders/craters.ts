@@ -48,8 +48,7 @@ struct Craters {
   float glow;    // light from the lit side, as a share of what level ground gets
   float fresh;   // bright, broken rock that a young one has thrown out
   float rocky;   // rock that stands out of the wall below a young rim
-  float coarse;  // blocks: thrown out around it, and fallen to the foot of the wall
-  float fall;    // stays the same down a wall, from 0 to 1
+  float coarse;  // stones that lie around it
   float runs;    // light and dark tongues of what has slid down, around 0
 };
 
@@ -109,7 +108,7 @@ vec2 craterProfile(float r, float deep, float round_, float wide, float lump) {
  * craters. A pixel is near meters wide there.
  */
 Craters cratersAt(vec3 place, vec3 eye, vec3 star, vec3 land, float near) {
-  Craters all = Craters(vec3(0.0), 0.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
+  Craters all = Craters(vec3(0.0), 0.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0);
   if (uCraters.x <= 0.0) return all;
   vec3 up = normalize(place);
   vec3 town = uTurn[1];
@@ -219,13 +218,15 @@ Craters cratersAt(vec3 place, vec3 eye, vec3 star, vec3 land, float near) {
     vec3 q = v / real;
     float ahead = dot(q, toStar);
     float beside = r * r - ahead * ahead;
-    float crest = craterProfile(1.0, deep, round_, 0.0, 1.0).x * tall;
     float clears = -1.0;
+    float past = 1.0;
     if (r < 1.0) clears = -ahead + sqrt(max(1.0 - beside, 0.0));
     else if (ahead < 0.0) {
+      // From outside, it meets the rim, or passes beside it over ground that is lower.
       clears = -ahead - sqrt(max(1.0 - beside, 0.0));
-      crest *= beside < 1.0 ? 1.0 : 1.0 / (beside * sqrt(beside));
+      past = sqrt(max(beside, 1.0));
     }
+    float crest = craterProfile(past, deep, round_, 0.0, 1.0).x * tall;
     // Whatever stands higher here gets out of the shadows of the larger ones, and a hole deeper into
     // them. But where the hole has taken away the very rim that casts the shadow, it brings no more.
     float exit_ = max(clears, 0.0) * radius;
@@ -269,11 +270,11 @@ Craters cratersAt(vec3 place, vec3 eye, vec3 star, vec3 land, float near) {
       float coarser = log2(max(64.0 * fine * near / max(away, 0.1 * radius), 1.0));
       float streams = textureLod(uNoise, vec3(out_.xy * fine, turn + 0.12 * r), coarser).r - 0.5;
       all.runs = mix(all.runs, streams, wall * (1.0 - 0.6 * age));
-      all.fall = mix(all.fall, 0.5 + 0.5 * out_.x, max(wall, reached));
-      // Seen from farther away, rock and blocks are only dust in the eye.
-      all.rocky = max(all.rocky, smoothstep(9.0, 3.0, foot) * reached * smoothstep(0.7, 0.86, r) * smoothstep(1.03, 0.97, r) * (0.8 + 1.2 * streams));
-      float thrown = r > 1.0 ? smoothstep(1.6, 1.0, r) : 0.8 * smoothstep(0.75, 0.35, r);
-      all.coarse = max(all.coarse, reached * thrown * 0.7 * smoothstep(1.0, 0.25, near) * smoothstep(6.0, 2.0, foot));
+      // Only a deep one cuts through the dust into solid rock. In others it would be patches without
+      // a reason. Seen from farther away, rock and stones are only dust in the eye.
+      all.rocky = max(all.rocky, smoothstep(9.0, 3.0, foot) * new_ * smoothstep(120.0, 300.0, radius) * smoothstep(0.7, 0.86, r) * smoothstep(1.03, 0.97, r) * (0.8 + 1.2 * streams));
+      float thrown = smoothstep(0.92, 1.04, r) * smoothstep(1.6, 1.0, r);
+      all.coarse = max(all.coarse, reached * thrown * 0.45 * smoothstep(1.0, 0.25, near) * smoothstep(6.0, 2.0, foot));
     }
     if (around < ${MOST_AROUND}) {
       covers[around] = covered;
@@ -302,7 +303,8 @@ float raysAt(vec3 place) {
     float r = length(v) / radius;
     if (r > 16.0) continue;
     vec3 up = uRays[i].xyz;
-    vec3 out_ = normalize(v - up * dot(v, up));
+    vec3 level = v - up * dot(v, up);
+    vec3 out_ = level / max(length(level), 1e-3);
     float ray = textureLod(uNoise, out_ * 0.9 + float(i) * 0.37, 0.0).r;
     float fine = textureLod(uNoise, out_ * 2.7 + float(i) * 0.19, 0.0).g;
     float torn = texture(uNoise, place / (radius * 6.0)).a;

@@ -11,8 +11,9 @@
  * out of view can be left out, and no seam can open between two of them.
  */
 
+import { lerp } from '../core/math.ts';
 import { layScree } from './scree.ts';
-import { directionFromSite, type SiteFrame, type Terrain } from './terrain.ts';
+import { directionFromSite, type SiteFrame, type Terrain, type Vector } from './terrain.ts';
 
 export interface TerrainMeshData {
   /** Positions relative to the settlement, in meters. */
@@ -50,6 +51,9 @@ export const DEEPEST = 8;
 const PATCH_BANDS = 10;
 const PATCH_SECTORS = 10;
 
+/** Distance between corners from which a cliff at the sea would show teeth, in meters. */
+const COARSE = 7;
+
 /** Distance of the first ring from the focus, in meters. */
 const FIRST_RING = 1.2;
 
@@ -85,10 +89,18 @@ export function buildTerrainMesh(
   const sea = new Float32Array(count);
   const holes = new Float32Array(count);
 
-  const place = (index: number, x: number, y: number, z: number, spacing: number): void => {
+  const place = (
+    index: number,
+    x: number,
+    y: number,
+    z: number,
+    spacing: number,
+    atWaterline = false,
+  ): void => {
     // The site's frame has its origin at the settlement, so the center is far below.
     const direction = directionFromSite(frame, x, y - frame.distance, z);
     const s = terrain.sample(direction, spacing);
+    if (atWaterline) Object.assign(s, { height: terrain.seaLevel, aboveSea: 0, crater: 0 });
     const distance = R + s.height;
     const length = Math.sqrt(x * x + y * y + z * z);
     positions[index * 3] = (x / length) * distance;
@@ -110,20 +122,73 @@ export function buildTerrainMesh(
     sea[index] = Math.min(s.aboveSea, 100);
   };
 
-  place(0, 0, 1, 0, 1);
-  for (let i = 0; i < rings; i += 1) {
+  /** Direction of a corner from the planet's center, in the frame of the site. */
+  const corner = (i: number, j: number): Vector => {
     const angle = radii[i]! / R;
-    const out = Math.sin(angle);
-    const up = Math.cos(angle);
-    const spacing = Math.max(radii[i]! * (ratio - 1), 0.5);
-    for (let j = 0; j < segments; j += 1) {
-      // Every other ring turns by half a step, which keeps triangles even.
-      const turn = ((j + (i % 2) * 0.5) / segments) * Math.PI * 2;
-      place(1 + i * segments + j, out * Math.cos(turn), up, out * Math.sin(turn), spacing);
-    }
-  }
+    // Every other ring turns by half a step, which keeps triangles even.
+    const turn = ((j + (i % 2) * 0.5) / segments) * Math.PI * 2;
+    return [Math.sin(angle) * Math.cos(turn), Math.cos(angle), Math.sin(angle) * Math.sin(turn)];
+  };
+  const spacingOf = (i: number): number => Math.max(radii[i]! * (ratio - 1), 0.5);
+  place(0, 0, 1, 0, 1);
+  for (let i = 0; i < rings; i += 1)
+    for (let j = 0; j < segments; j += 1)
+      place(1 + i * segments + j, ...corner(i, j), spacingOf(i));
   const last = own - 1;
   place(last, 0, -1, 0, 400);
+
+  // A coarse triangle that reaches from the water up to the edge of a cliff looks like a tooth. So the
+  // corner that is nearer to the waterline moves onto it, and the cliff stands in the sea in one line.
+  if (terrain.look.sea.kind !== 'none') {
+    const before = sea.slice();
+    for (let i = 1; i < rings - 1; i += 1) {
+      const spacing = spacingOf(i);
+      if (spacing < COARSE) continue;
+      const side = i % 2 === 0 ? -1 : 1;
+      for (let j = 0; j < segments; j += 1) {
+        const wet = before[1 + i * segments + j]! < 0;
+        const here = corner(i, j);
+        /** Share of the way to a neighbor at which the ground crosses the waterline. */
+        let nearest = 0.5;
+        let onLine: Vector | null = null;
+        for (const [ring, turn] of [
+          [i, j - 1],
+          [i, j + 1],
+          [i - 1, j],
+          [i - 1, j + side],
+          [i + 1, j],
+          [i + 1, j + side],
+        ] as const) {
+          const other = (turn + segments) % segments;
+          if (before[1 + ring * segments + other]! < 0 === wet) continue;
+          const there = corner(ring, other);
+          const at = (share: number): Vector => [
+            lerp(here[0], there[0], share),
+            lerp(here[1], there[1], share),
+            lerp(here[2], there[2], share),
+          ];
+          const wetAt = (share: number): boolean => {
+            const [x, y, z] = at(share);
+            return (
+              terrain.sample(directionFromSite(frame, x, y - frame.distance, z), spacing).aboveSea <
+              0
+            );
+          };
+          if (wetAt(nearest) === wet) continue;
+          let from = 0;
+          for (let step = 0; step < 4; step += 1) {
+            const middle = (from + nearest) / 2;
+            if (wetAt(middle) === wet) from = middle;
+            else nearest = middle;
+          }
+          onLine = at(nearest);
+        }
+        if (!onLine) continue;
+        const index = 1 + i * segments + j;
+        place(index, ...onLine, spacing, true);
+      }
+    }
+  }
 
   // Openness: how much of the sky the surrounding ground leaves free.
   for (let i = 0; i < rings; i += 1) {

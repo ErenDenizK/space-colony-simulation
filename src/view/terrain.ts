@@ -9,7 +9,7 @@
 import { RandomStream } from '../core/random.ts';
 import { clamp, lerp, smoothstep } from '../core/math.ts';
 import { Craters } from './craters.ts';
-import { climateAt, type Look } from './look.ts';
+import { climateAt, highestReach, safeHeight, type Look } from './look.ts';
 import { Noise } from './noise.ts';
 
 export type Vector = readonly [number, number, number];
@@ -92,6 +92,24 @@ interface Step {
   rise: number;
 }
 
+/** Where the water around a town is. */
+interface Coastline {
+  /** Distance from the water's edge on land, and below 0 in the water, in meters, row by row. */
+  inland: Float32Array;
+  /** Half the width of that map, in meters. */
+  half: number;
+  frame: SiteFrame;
+  /** How high storms climb an open beach, in meters. */
+  reach: number;
+}
+
+/** The smaller of two numbers. Where they differ by less than `round`, one goes over into the other. */
+function lower(a: number, b: number, round: number): number {
+  if (round <= 0) return Math.min(a, b);
+  const share = clamp(0.5 + (b - a) / (2 * round), 0, 1);
+  return lerp(b, a, share) - round * share * (1 - share);
+}
+
 /** Fades out detail that is too small for the mesh at hand. */
 function visible(wavelength: number, spacing: number): number {
   return smoothstep(2.2, 5, wavelength / Math.max(spacing, 0.01));
@@ -113,8 +131,6 @@ const APRON_SLOPE = 1.7e-4;
 const TALUS_RISE = 0.26;
 const TALUS_SLOPE = 0.6;
 
-/** Height of the ground below a town that stands by the water, in meters. */
-const PLAIN_ABOVE_SEA = 7;
 /** How much lower the ground beside the water lies where the waves have leveled it, in meters. */
 const BEACH_DROP = 1.2;
 /** Height at which half of that is reached, in meters. */
@@ -124,7 +140,15 @@ const SHELF_SHARE = 0.42;
 /** Depth below which waves no longer move the bed, in meters (invented). */
 const SHELF_DEPTH = 30;
 /** How fast the beach of a town rises, in meters per meter. */
-const BEACH_SLOPE = 0.17;
+const BEACH_SLOPE = 0.12;
+/** Slope of the bank behind the beach. Loose soil that is cut from below holds no steeper one. */
+const BANK_SLOPE = 0.62;
+/** The highest storm that the picture shows climbs so far, in meters. See `shore.ts`. */
+const BANK_FOOT = 1.9;
+/** Cells on each side of the map of distances to the water. */
+const COAST_CELLS = 72;
+/** People fill up at most so much, in meters. */
+const FILL_METERS = 1.5;
 /** Height of the cliffs beside a town that people can still dig away, in meters. */
 const CLIFF_LIMIT = 150;
 
@@ -153,8 +177,8 @@ export class Terrain {
     height: number;
     inner: number;
     outer: number;
-    /** Whether the town stands by the water. */
-    shore: boolean;
+    /** Where the water is, for a town that stands beside it. */
+    coast: Coastline | null;
   } | null = null;
 
   private grade: Grade | null = null;
@@ -318,7 +342,7 @@ export class Terrain {
 
     this.rock = 0;
     this.seam = 0;
-    this.deep = 1.5;
+    this.deep = 1.9;
     this.coarse = 0;
     this.fall = 0.5;
     let foot = 0;
@@ -372,12 +396,21 @@ export class Terrain {
       }
       this.rock *= smoothstep(0, 0.3, mesas);
     }
-    if (ranges > 0.01) height += this.rangeHeight(x, y, z, spacing) * ranges;
+    if (ranges > 0.01) {
+      const crest = this.rangeHeight(x, y, z, spacing);
+      height += crest * look.relief * 1.25 * ranges;
+      if (!rough) this.coverRange(crest * ranges);
+    }
     if (plates > 0.01) height += this.plateHeight(x, y, z, spacing) * plates;
     height += this.volcanoHeight(x, y, z);
 
     const s1 = visible(330, spacing);
-    if (s1 > 0) height += broad.value(x / 330, y / 330 + 9.2, z / 330) * 5.5 * s1;
+    if (s1 > 0) {
+      const roll = broad.value(x / 330, y / 330 + 9.2, z / 330) * s1;
+      height += roll * 5.5;
+      // Wind and rain strip what stands high, and hollows collect it.
+      this.deep -= roll * 3.2;
+    }
     const s2 = visible(75, spacing);
     if (s2 > 0) height += fine.value(x / 75, y / 75, z / 75 + 4.4) * 0.9 * s2;
 
@@ -422,9 +455,12 @@ export class Terrain {
     return this.look.cloudWorld ? 0 : this.fine.value(x / 1400 + 1.7, y / 1400, z / 1400) * 34;
   }
 
-  /** Mountains: sharp crests that gather in chains, with open country between them. */
+  /**
+   * Mountains: sharp crests that gather in chains, with open country between them. As a share of the
+   * planet's relief, where a usual crest is 1.
+   */
   private rangeHeight(x: number, y: number, z: number, spacing: number): number {
-    const { relief, landforms } = this.look;
+    const { landforms } = this.look;
     const size = 6800 * landforms.span;
     const chain = this.broad.value(x / (size * 2.4) + 4.2, y / (size * 2.4), z / (size * 2.4));
     const mask = smoothstep(-0.06, 0.34, chain);
@@ -446,7 +482,21 @@ export class Terrain {
       share *= 0.46;
       wave *= 0.47;
     }
-    return height * mask * relief * 1.25;
+    return height * mask;
+  }
+
+  /** Crests stand bare. Frost breaks them, what falls lies on the flanks, and soil fills the valleys. */
+  private coverRange(crest: number): void {
+    if (crest <= 0) return;
+    const stands = smoothstep(0.62, 1.05, crest);
+    const flank = smoothstep(0.12, 0.5, crest) * (1 - 0.6 * stands);
+    this.rock = Math.max(this.rock, 0.85 * stands);
+    this.deep = lerp(
+      this.deep,
+      lerp(5, -0.8, smoothstep(0.2, 1, crest)),
+      smoothstep(0, 0.2, crest),
+    );
+    this.coarse = Math.max(this.coarse, 0.62 * flank);
   }
 
   /** Dark seams with a ridge on both sides, where a shell of ice pulls apart. */
@@ -702,49 +752,117 @@ export class Terrain {
     if (this.look.cloudWorld) return;
     this.frame = frameAt(direction, this.look.radius);
     const { height, crater } = this.sample(direction, 1);
-    const plain = this.plainHeight(direction);
-    const shore = plain < Infinity;
+    const shore = this.isByWater(direction);
+    // People who know the storms of their sea stand above them, and close to the water.
+    const safe = shore ? this.seaLevel + safeHeight(this.look, direction[1]) : Infinity;
     this.grade = this.gradeAround(direction);
-    this.pad = { direction, height: Math.min(height - crater, plain), inner, outer, shore };
+    const coast = shore ? this.coastAround(this.frame, outer) : null;
+    this.pad = { direction, height: Math.min(height - crater, safe), inner, outer, coast };
     this.craters.settle(direction);
   }
 
-  /**
-   * Mean height over a few steps around a place, and how steep it is there. A cliff in the sea
-   * would leave a ragged edge.
-   */
-  private softened(d: Vector, height: number, spacing: number): { mean: number; slope: number } {
+  /** Mean height over a few steps around a place. A cliff in the sea would leave a ragged edge. */
+  private softened(d: Vector, height: number, spacing: number): number {
     const frame = frameAt(d, this.look.radius);
     let sum = height * 2;
-    let across = 0;
-    let along = 0;
     for (let i = 0; i < 8; i += 1) {
       const angle = (i / 8) * Math.PI * 2;
       const reach = i % 2 === 0 ? 8 : 15;
-      const [x, z] = [Math.sin(angle), Math.cos(angle)];
-      const place = directionFromSite(frame, x * reach, 0, z * reach);
-      const there = this.gradedHeight(place, spacing);
-      sum += there;
-      across += (there * x) / reach / 4;
-      along += (there * z) / reach / 4;
+      const place = directionFromSite(frame, Math.sin(angle) * reach, 0, Math.cos(angle) * reach);
+      sum += this.gradedHeight(place, spacing);
     }
-    return { mean: sum / 10, slope: Math.sqrt(across * across + along * along) };
+    return sum / 10;
   }
 
-  /** Towns by the water stand on a low plain, so that the ground meets the water gently. */
-  private plainHeight(direction: Vector): number {
-    if (this.look.sea.kind === 'none') return Infinity;
+  private isByWater(direction: Vector): boolean {
+    if (this.look.sea.kind === 'none') return false;
     const frame = frameAt(direction, this.look.radius);
     for (let i = 0; i < 16; i += 1) {
       const angle = (i / 16) * Math.PI * 2;
       for (const reach of [140, 260, 380]) {
         const [x, z] = [Math.sin(angle) * reach, Math.cos(angle) * reach];
-        if (this.sample(directionFromSite(frame, x, 0, z), 20).aboveSea < 0) {
-          return this.seaLevel + PLAIN_ABOVE_SEA;
-        }
+        if (this.sample(directionFromSite(frame, x, 0, z), 20).aboveSea < 0) return true;
       }
     }
-    return Infinity;
+    return false;
+  }
+
+  /** Measures how far each place around a town is from the water. */
+  private coastAround(frame: SiteFrame, half: number): Coastline {
+    const step = (2 * half) / (COAST_CELLS - 1);
+    const place = (i: number): number => i * step - half;
+    const raw = new Float32Array(COAST_CELLS * COAST_CELLS);
+    for (let row = 0; row < COAST_CELLS; row += 1)
+      for (let i = 0; i < COAST_CELLS; i += 1)
+        raw[row * COAST_CELLS + i] =
+          this.gradedHeight(directionFromSite(frame, place(i), 0, place(row)), step) -
+          this.seaLevel;
+    // About the same mean as in `softened`.
+    const heights = raw.map((height, at) => {
+      const [i, row] = [at % COAST_CELLS, Math.floor(at / COAST_CELLS)];
+      const beside = (di: number, dRow: number): number =>
+        raw[
+          clamp(row + dRow, 0, COAST_CELLS - 1) * COAST_CELLS + clamp(i + di, 0, COAST_CELLS - 1)
+        ]!;
+      return (2 * height + beside(1, 0) + beside(-1, 0) + beside(0, 1) + beside(0, -1)) / 6;
+    });
+    /** Where the water's edge crosses the lines between two places. */
+    const edge: [x: number, z: number][] = [];
+    const cross = (i: number, row: number, di: number, dRow: number): void => {
+      if (i + di >= COAST_CELLS || row + dRow >= COAST_CELLS) return;
+      const here = heights[row * COAST_CELLS + i]!;
+      const there = heights[(row + dRow) * COAST_CELLS + i + di]!;
+      if (here > 0 === there > 0) return;
+      const share = here / (here - there);
+      edge.push([place(i + di * share), place(row + dRow * share)]);
+    };
+    for (let row = 0; row < COAST_CELLS; row += 1)
+      for (let i = 0; i < COAST_CELLS; i += 1) {
+        cross(i, row, 1, 0);
+        cross(i, row, 0, 1);
+      }
+    const inland = heights.map((height, at) => {
+      const [x, z] = [place(at % COAST_CELLS), place(Math.floor(at / COAST_CELLS))];
+      let nearest = 4 * half * half;
+      for (const [ex, ez] of edge)
+        nearest = Math.min(nearest, (ex - x) * (ex - x) + (ez - z) * (ez - z));
+      return height > 0 ? Math.sqrt(nearest) : -Math.sqrt(nearest);
+    });
+    return { inland, half, frame, reach: highestReach(this.look, frame.up[1]) };
+  }
+
+  /**
+   * Height above the sea up to which waves have left the ground: a beach, and behind it the bank that
+   * storms cut where the highest of them end. Without storms, nothing cuts one. `keep` is 0 in the
+   * town and 1 where the land stays as it is.
+   */
+  private leftByWaves(d: Vector, { inland, half, frame, reach }: Coastline, keep: number): number {
+    const R = this.look.radius;
+    const on = (a: Vector): number =>
+      (((a[0] * d[0] + a[1] * d[1] + a[2] * d[2]) * R) / half / 2 + 0.5) * (COAST_CELLS - 1);
+    const [u, v] = [on(frame.east), on(frame.south)];
+    const i = clamp(Math.floor(u), 0, COAST_CELLS - 2);
+    const row = clamp(Math.floor(v), 0, COAST_CELLS - 2);
+    const at = (di: number, dRow: number): number => inland[(row + dRow) * COAST_CELLS + i + di]!;
+    const away = lerp(
+      lerp(at(0, 0), at(1, 0), clamp(u - i, 0, 1)),
+      lerp(at(0, 1), at(1, 1), clamp(u - i, 0, 1)),
+      clamp(v - row, 0, 1),
+    );
+    const steeper = smoothstep(0, 0.35, keep);
+    const slope = lerp(BEACH_SLOPE, 4, steeper);
+    // Low enough that the highest wave just reaches it, once the beach has got its hollow shape.
+    const foot = 0.3 + Math.min(BANK_FOOT - 0.3, reach);
+    const middle = (foot + BEACH_DROP - BEACH_BEND) / 2;
+    const height = middle + Math.sqrt(middle * middle + foot * BEACH_BEND);
+    const start = (height - 0.4) / slope;
+    // Water that runs off cuts small gullies into the bank, and slides leave it uneven.
+    const uneven =
+      6 * this.fine.value((d[0] * R) / 52, (d[1] * R) / 52, (d[2] * R) / 52) +
+      2.4 * this.fine.value((d[0] * R) / 15, (d[1] * R) / 15, (d[2] * R) / 15 + 9);
+    const behind = away - start + uneven * smoothstep(0.5 * start, 1.4 * start, away);
+    if (behind <= 0) return 0.4 + Math.max(Math.min(away, start), 0) * slope;
+    return height + behind * lerp(slope, lerp(BANK_SLOPE, 4, steeper), smoothstep(0.3, 1.2, reach));
   }
 
   /**
@@ -768,24 +886,25 @@ export class Terrain {
       if (distance < pad.outer) {
         const keep = smoothstep(pad.inner, pad.outer, distance);
         const natural = height - this.seaLevel;
-        if (this.look.sea.kind !== 'none' && Math.abs(natural) < (pad.shore ? CLIFF_LIMIT : 45)) {
-          const { mean, slope } = this.softened(d, height, spacing);
-          height = mean;
-          if (pad.shore && mean > this.seaLevel) {
-            // People dig a cliff by the water down to a beach. The slope tells how far the water is.
-            const inland = (mean - this.seaLevel) / Math.max(slope, 1e-3);
-            const beach =
-              this.seaLevel + 0.4 + inland * lerp(BEACH_SLOPE, 4, smoothstep(0, 0.35, keep));
-            const dug = smoothstep(CLIFF_LIMIT, CLIFF_LIMIT * 0.6, natural);
-            height = lerp(mean, Math.min(mean, beach), dug);
-          }
-        }
-        // Streets need gentle ground, though not a table. Nobody moves the water's edge.
-        const beach = smoothstep(this.seaLevel + 11, this.seaLevel, height);
+        if (this.look.sea.kind !== 'none' && Math.abs(natural) < (pad.coast ? CLIFF_LIMIT : 45))
+          height = this.softened(d, height, spacing);
+        const land = height - this.seaLevel;
+        // Streets need gentle ground, though not a table.
         const above = (height - pad.height) * 0.2;
-        // A town by the water stays low, however high the cliff once was.
-        const rest = pad.shore && above > 0 ? (6 * above) / (6 + above) : above;
-        height = lerp(pad.height + rest, height, Math.max(keep, beach));
+        if (!pad.coast) {
+          // Nobody moves the water's edge.
+          const beach = smoothstep(this.seaLevel + 11, this.seaLevel, height);
+          height = lerp(pad.height + above, height, Math.max(keep, beach));
+        } else if (land > 0) {
+          // A town by the water stays low, however high the cliff once was, and fills up little.
+          const rest = above > 0 ? (6 * above) / (6 + above) : above;
+          const filled = height + Math.min(FILL_METERS, 0.5 * land);
+          const level = lerp(Math.min(pad.height + rest, filled), height, keep);
+          const left = this.seaLevel + this.leftByWaves(d, pad.coast, keep);
+          // People dig a cliff by the water down to a beach, but not the highest ones.
+          const dug = smoothstep(CLIFF_LIMIT, CLIFF_LIMIT * 0.6, natural);
+          height = lerp(level, lower(level, left, 0.9 * smoothstep(1, 4, land)), dug);
+        }
         rock *= keep;
         dune *= keep;
         deep = lerp(2, deep, keep);

@@ -114,7 +114,27 @@ A calibration factor multiplies a general relation so that a real planet comes o
 | Ground heat | Temperature gradient is heat flow divided by 2.5 W/m/K | Derived; Earth gives 35 K/km against [25 to 30][gradient] | One rock everywhere; no volcanoes. Heat from tides comes on top of a planet's own |
 | Wind far above, `planet/high-wind.ts` | At 0.25 bar, over ground with thicker air and under a star: 20 m/s, or 80 where a planet hardly turns, times (starlight / 2,602)^0.4. Air up there is never colder than 0.84 times the balance with starlight | **Invented** between Venus, with about 80 m/s, and Titan | On Titan it gives 10 m/s at 31 km. The one probe that fell there met about 10 (ESA, sci.esa.int 55223, excerpt), and another reading of it is 17. It has only been measured on one day, and [it decides who lives](#titan-and-its-kites) |
 | Water | Sea, ice, ground ice, cloud droplets, or scarce, from 0.01 to 16 kWh/kg | Theoretical for ice. 4.5 for acid droplets, 1.6 for others, and 16 for scarce are invented; warming 100 kg of dry rock by 400 K for one liter takes about 9 kWh. Where a planet has much water and stays below 230 K, the ground itself is ice | Mars needs 0.85 kWh/kg; studies give [about 0.75][rodwell] to [2.8][ice-one] |
-| Waves, `planet/waves.ts` | Height 0.22 U²/g on an open sea, less near a shore or in thin air. Below a least wind there are none | [Measured on Earth][waves], from excerpts; growth near a shore is from memory. The step to other air and liquids is ours. It gives least winds of 2.7 m/s on Earth and 0.3 m/s on Titan, against [reported 2.2 on Lake Superior and 0.5][titan-waves] | Only the picture uses them so far. No currents, tides, or swell bent by the ground |
+| Waves, `planet/waves.ts` | Height 0.22 U²/g on an open sea, less near a shore or in thin air. Below a least wind there are none | [Measured on Earth][waves], from excerpts; growth near a shore is from memory. The step to other air and liquids is ours. It gives least winds of 2.7 m/s on Earth and 0.3 m/s on Titan, against [reported 2.2 on Lake Superior and 0.5][titan-waves] | Only the picture uses them so far. No currents or tides |
+| Surf, `src/view/shore.ts` | Speed by depth after Fenton and McKee 1990; height grows by Green's law, up to 0.8 of the depth (McCowan 1894 has 0.78 for a single wave); rise and run-up at the beach after Stockdon and others 2006 | Published forms, all from memory. Invented: sets of waves, how much gets behind a headland, the most that water may climb (1.7 m), and the shelf that makes the sea floor shallower near the land | Only the picture. Gravity sets the height of the waves at sea and their speed. When they break depends on their shape and not on it |
+| Frozen shores, `src/view/water.ts` | Heaps of ice from 0.25 to 2.3 m, higher with stronger wind and weaker gravity | **Invented** | Only the picture. Cracks open and close every 24 s, far faster than any tide |
+
+### Craters, in the picture only
+
+`src/view/craters.ts` and `src/view/shaders/craters.ts`. The simulation doesn't know them. The picture's planet is much smaller than the real one, the Moon's by a factor of 67. Craters near a town have their true size in meters, and the largest have about their true share of the globe.
+
+| What | Rule | How sure |
+| --- | --- | --- |
+| Depth | A new crater is 0.19 of its width deep, from rim to floor | Measured: [about 0.2 on the Moon][crater-depth] for craters below 15 km. Fresh ones below 400 m are shallower, [0.11 to 0.17][crater-small] (excerpts). We keep the larger value for all |
+| Rim and wall | The rim stands up to 4% of the width above the plain. Walls rise by 31° | Measured rim, [3.6% of the width][crater-rim], quoted there from Pike 1977. The wall is the slope at which loose rock comes to rest, from memory |
+| What is thrown out | Thins with the cube of the distance, and ends at 1.7 radii | [Measured][crater-ejecta] by McGetchin and others 1973, quoted there. That it ends so early is invented |
+| Large craters | From a width of 1.8 km on, the depth grows only with width^0.3. A peak stands in the middle, and parts of the wall slide. The limit goes with 1/gravity | Measured: [15 km on the Moon][crater-depth], and a power of [0.30][crater-wide]. The 1.8 km are invented, as a middle between true meters and true share of the globe |
+| Wear | The oldest keep a fifth of their depth, and their rim is ten times as round | Theoretical: slopes creep like heat spreads, as [on the lunar plains][crater-wear]. The numbers are invented |
+| How many | Half as wide means four times as many. 90% of the places on the Moon are taken, 49% on Mars for large ones | Slope measured for old ground. Before the young wipe out the old, this is about 17% of the closest packing, by our own estimate. Studies find [1 to 10%][crater-count] on the Moon |
+| Smallest | 0.1 m wide for each g/cm² of air above the ground: 2 m on Mars | Estimated. Studies give [0.5 to 6 m][crater-least] for stones on Mars (excerpt) |
+| Sand and wind | Where air stops small ones, sand fills up to 55% of the depth | Invented |
+| Light in a hole | Every place in a bowl gets light from its walls in the share 1 / (1 + width² / 4 depth²), and loses the same share of the sky | Derived for a part of a sphere, as in [Ingersoll and others 1992][crater-light] |
+| Blocks | Around craters wider than 24 m, and fewer with age. The larger ones are 0.1 m × width^(2/3) wide, at most 4 m | Theoretical form, from memory (Moore 1971). How many is invented |
+| Rays | The five largest that are younger than 9% of the life of a crater, only without air. Up to 16 radii long | Invented |
 
 ### Sites and imagined planets
 
@@ -475,6 +495,15 @@ The table shows, for each planet, how many colonies survive, their size, their c
 [vaesen]: https://pmc.ncbi.nlm.nih.gov/articles/PMC3404092
 [waves]: https://geo.libretexts.org/Bookshelves/Oceanography/Introduction_to_Physical_Oceanography_(Stewart)
 [titan-waves]: https://news.mit.edu/2026/waves-hit-different-on-other-planets-0416
+[crater-depth]: https://ntrs.nasa.gov/citations/19780057837
+[crater-rim]: https://arxiv.org/pdf/2203.07476
+[crater-wide]: https://arxiv.org/pdf/1906.08826
+[crater-small]: https://experts.arizona.edu/en/publications/relative-depths-of-simple-craters-and-the-nature-of-the-lunar-reg-2/
+[crater-ejecta]: https://arxiv.org/pdf/1902.07746
+[crater-wear]: https://ui.adsabs.harvard.edu/abs/2014JGRE..119.2255F
+[crater-count]: https://arxiv.org/pdf/1902.07746
+[crater-least]: https://repository.arizona.edu/handle/10150/655706
+[crater-light]: https://authors.library.caltech.edu/35838
 [layers]: https://pmc.ncbi.nlm.nih.gov/articles/PMC11918532/
 [villages]: https://www.ncbi.nlm.nih.gov/pmc/articles/PMC7340493/
 [friend]: https://pmc.ncbi.nlm.nih.gov/articles/PMC6448887

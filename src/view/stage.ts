@@ -103,6 +103,7 @@ import { NearGround } from './near-ground.ts';
 import { buildChop } from './sea.ts';
 import { SEA_LAMPS } from './shaders/sea.ts';
 import { SPRAY_FRAGMENT, SPRAY_VERTEX } from './shaders/spray.ts';
+import { SHORE_STONES, pickStones } from './shore-stones.ts';
 import { sprayPlaces } from './spray.ts';
 import { Water } from './water.ts';
 import { airIn, hazeIn, type StormAir } from './weather.ts';
@@ -459,6 +460,9 @@ function strataTexture(look: Look): DataTexture {
   return texture;
 }
 
+/** What `uSpray` holds on a planet without a sea. */
+const NO_SEA = new Float32Array(4);
+
 /** One triangle that covers the whole picture. */
 function wholeScreen(): BufferGeometry {
   const triangle = new BufferGeometry();
@@ -617,6 +621,7 @@ export class Stage {
       uFrost: value(0),
       uStrata: value<Texture | null>(null),
       uRubble: value(new Vector3()),
+      uDamp: value(0),
       uStrataHeight: value(1),
       uTurn: value([new Vector3(1, 0, 0), new Vector3(0, 1, 0), new Vector3(0, 0, 1)]),
       uSeaColor: value(new Vector3()),
@@ -633,6 +638,9 @@ export class Stage {
       uBeyond: value(new Float32Array(4)),
       uSpray: value(new Float32Array(4)),
       uSurfStep: value(new Float32Array(2)),
+      uIce: value(new Float32Array(4)),
+      uStone: value(new Float32Array(SHORE_STONES * 4)),
+      uStones: value(0),
       uSeaWind: value(new Float32Array(2)),
       uSwallow: value(new Float32Array(3)),
       uSeaLamp: value(new Float32Array(SEA_LAMPS * 4)),
@@ -975,6 +983,7 @@ export class Stage {
     set('uFrost', Math.max(look.ground.frost, smoothstep(0.35, 0.95, world.surface.footing.snow)));
     set('uStrata', strataTexture(look));
     set('uRubble', vector(rubbleColor(look)));
+    set('uDamp', world.surface.footing.wet);
     set('uStrataHeight', 240);
     set('uSeaColor', vector(look.sea.color));
     set('uIceColor', vector(look.sea.iceColor));
@@ -1520,11 +1529,24 @@ export class Stage {
     const { texture, haze, water } = this.airOver(town);
     if (water)
       for (const [name, value] of Object.entries(water.uniforms)) this.shared[name]!.value = value;
+    // Things stand in the same light everywhere, and only this tells them that nothing wets their feet.
+    else this.shared.uSpray!.value = NO_SEA;
     this.shared.uAirTables!.value = texture;
     this.shared.uHazeHeight!.value = haze.scaleHeight;
     (this.shared.uHaze!.value as Vector3).copy(vector(haze.extinction));
     (this.shared.uHazeAlbedo!.value as Vector3).copy(vector(haze.albedo));
     (this.shared.uHazeForward!.value as Vector3).copy(vector(haze.forward));
+  }
+
+  /** Tells the shaders around which stones the surf foams. */
+  private findShoreStones(town: Town, eye: Vector3): void {
+    const { lay, sea } = this.world!;
+    const { uStone, uStones } = this.shared;
+    // From farther away, that foam is narrower than a pixel.
+    const near = sea && lay && eye.length() < 1500;
+    uStones!.value = near
+      ? pickStones(town.shoreStones(lay), eye, uStone!.value as Float32Array)
+      : 0;
   }
 
   /** Height of the ground below a place near the settlement, or of its middle farther out. */
@@ -1533,7 +1555,7 @@ export class Stage {
     if (!lay || Math.max(Math.abs(x), Math.abs(z)) >= lay.half) return 0;
     const on = (value: number): number =>
       Math.min(Math.floor((value / lay.half) * 0.5 * lay.size + 0.5 * lay.size), lay.size - 1);
-    return lay.values[(on(z) * lay.size + on(x)) * 2]!;
+    return lay.values[(on(z) * lay.size + on(x)) * 4]!;
   }
 
   /** Lays the finer mesh around the eye, or takes it away where nobody would see it. */
@@ -1681,6 +1703,7 @@ export class Stage {
         target.scissor.set(left, 0, Math.round(to * target.width) - left, target.height);
         town.hold();
         this.breathe(town);
+        this.findShoreStones(town, camera.position);
         this.shadeDeck(town, eye);
         step();
       }

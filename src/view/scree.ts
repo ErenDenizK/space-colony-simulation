@@ -37,6 +37,8 @@ const DENSITY = 60;
 const RARER = 2.1;
 /** A block has to look at least this wide, in radians. Smaller ones are a color of the ground. */
 const LEAST_ANGLE = 0.0015;
+/** Rise per meter on which a block still comes to rest. Heaps of broken rock stand at up to 38 degrees. */
+const STEEPEST = 0.78;
 
 /** Sides of a block. Broken rock has few. */
 const SIDES = 5;
@@ -85,7 +87,12 @@ export function layScree(terrain: Terrain, frame: SiteFrame): Scree {
       const angle = (side + random.uniform()) * turn;
       const r = radius(ring + random.uniform());
       const wide = Math.min(11, least * Math.pow(1 - random.uniform(), -1 / RARER));
-      const { height, crater } = terrain.sample(at(angle, r), r * 0.012);
+      // A block that falls on a wall rolls on until it reaches the heap below.
+      const spacing = r * 0.012;
+      const { height, crater } = terrain.sample(at(angle, r), spacing);
+      const out = terrain.sample(at(angle, r + spacing), spacing).height - height;
+      const aside = terrain.sample(at(angle + 0.012, r), spacing).height - height;
+      if (Math.hypot(out, aside) > STEEPEST * spacing) continue;
       const [x, z] = [Math.sin(angle) * r, Math.cos(angle) * r];
       const y = Math.sqrt(Math.max(0, (R + height) ** 2 - r * r)) - frame.distance;
       addBlock(scree, [x, y, z], wide, random);
