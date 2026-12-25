@@ -175,8 +175,10 @@ export class ColonyView {
     if (!place) throw new Error('Set a world first.');
     const [before] = this.colonies;
     const next = new ShownColony(place, this.stage.town, state, true);
-    if (before) next.succeed(before);
-    else {
+    if (before) {
+      next.succeed(before);
+      before.dispose();
+    } else {
       this.visited.clear();
       this.storms.length = 0;
     }
