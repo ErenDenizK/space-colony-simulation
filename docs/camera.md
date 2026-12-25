@@ -30,6 +30,7 @@ A target is `'town'`, `'planet'`, `'system'`, `{ person }`, `{ structure }`, or 
 | Wheel, pinch on a pad | Comes nearer to what lies under the pointer |
 | Double click | Goes to the building, goes along with the person, or comes nearer to that place |
 | W A S D or arrows, Q E, R F, + - | Slide, turn, tilt, come nearer |
+| Home or H | Back to the town |
 
 `options` has `isReady`, `onTap` for whoever points without moving, `onHover`, `onMove`, and `onDouble`, which returns whether it has found something to go to. If not, the eye comes nearer to that place.
 

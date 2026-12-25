@@ -9,6 +9,7 @@
  * | Wheel, or a pinch on a pad | Comes nearer to what lies under the pointer |
  * | Double click or double tap | Goes there |
  * | W A S D or arrows, Q and E, R and F, plus and minus | Slide, turn, tilt, come nearer |
+ * | Home, or H | Back to the town, from wherever the eye is |
  */
 
 import type { Spot, Steering, ViewCamera } from './camera.ts';
@@ -203,9 +204,16 @@ export function bindGestures(
   addEventListener(
     'keydown',
     (event) => {
-      if (!KEYS[event.code] || event.ctrlKey || event.metaKey || event.altKey) return;
+      const isHome = event.code === 'Home' || event.code === 'KeyH';
+      if (!isHome && !KEYS[event.code]) return;
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
       if (isElsewhere(event) || !isReady()) return;
       event.preventDefault();
+      if (isHome) {
+        if (!event.repeat) camera.goTo('town');
+        onMove();
+        return;
+      }
       if (held.has(event.code)) return;
       held.add(event.code);
       steer();
