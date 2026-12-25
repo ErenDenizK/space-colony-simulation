@@ -299,6 +299,8 @@ export interface SiteState {
 
 /** The mix that people breathe, and what the council does to keep it. */
 export interface AirState {
+  /** Event that told people where their nitrogen comes from, if not from the air outside. */
+  origin: number | null;
   /** How well the rooms are filled with nitrogen. 1 is the usual mix, 0 is pure oxygen. */
   filling: number;
   /** Nitrogen that the plants win from the air or the ice, in kilograms a day. */

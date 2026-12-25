@@ -187,7 +187,9 @@ export function assessNeeds(context: ColonyContext): Need[] {
     facts.breathable
       ? 0
       : Math.ceil((daily.oxygen * growth * margin) / (OXYGEN_PLANT_OUTPUT * 0.8)) +
-          (caution > 0.35 ? 1 : 0),
+          // A town cannot hold its breath until a pump is mended.
+          (caution > 0.35 ? 1 : 0) +
+          Math.floor(people / 60),
     6,
     `The colony breathes and leaks ${Math.round(daily.oxygen)} kg of oxygen a day.`,
     shortageCause(state, 'oxygen'),

@@ -104,6 +104,7 @@ function blankState(experiment: Experiment): ColonyState {
     },
     site: { waterTaken: 0, waterEffort: waterLuck, waterLuck, depositsOpened: 0, sealed: false },
     air: {
+      origin: null,
       filling: 1,
       wonPerDay: 0,
       strict: null,

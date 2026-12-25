@@ -79,7 +79,7 @@ function reasons(context: ColonyContext): EventCause[] {
   const { air } = context.state;
   return [
     ...shipTrouble(context.state),
-    ...(air.strict === null ? [] : [{ event: air.strict }]),
+    ...[air.strict ?? air.origin].flatMap((event) => (event === null ? [] : [{ event }])),
     tally(context),
   ];
 }
@@ -91,7 +91,7 @@ function announce(context: ColonyContext): void {
   const source = nitrogenSource(facts);
   if (source === 'air') return;
   const rock = 'The rock here holds none, and there is hardly any air outside.';
-  record(state, {
+  state.air.origin = record(state, {
     kind: 'milestone',
     weight: 1,
     text:
@@ -142,6 +142,7 @@ function reviewRules(context: ColonyContext): void {
       text: 'The council has every seal checked and every use of an airlock counted, to save nitrogen.',
       causes: [
         ...shipTrouble(state),
+        ...(air.origin === null ? [] : [{ event: air.origin }]),
         tally(context),
         { fact: `At this rate the tanks are empty in ${spokenDays(years * DAYS_PER_YEAR)}.` },
       ],
@@ -184,7 +185,13 @@ function reviewGrowth(context: ColonyContext): void {
       text: 'The council builds no more houses. There is no nitrogen left to fill them.',
       causes: reasons(context),
     });
-  } else if (air.noNewRooms !== null && rooms >= 4) {
+  } else if (
+    air.noNewRooms !== null &&
+    rooms >= 4 &&
+    // Whoever closes houses in one year does not build new ones in the next.
+    air.filling === 1 &&
+    state.clock.day - state.log[air.noNewRooms]!.day > 3 * DAYS_PER_YEAR
+  ) {
     record(state, {
       kind: 'decision',
       weight: 1,
