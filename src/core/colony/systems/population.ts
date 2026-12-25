@@ -70,6 +70,7 @@ export function addPerson(context: ColonyContext, draft: NewPerson): Person {
     temperament: clamp(random.normal(0, 0.08), -0.2, 0.2),
     doseMilliSievert: 0,
     homes: [],
+    partners: [],
     end: null,
   };
   state.people.push(person);
@@ -231,6 +232,8 @@ function matchCouples(context: ColonyContext, people: readonly Person[]): void {
     const match = random.pick(matches);
     person.partner = match.id;
     match.partner = person.id;
+    person.partners.push({ id: match.id, from: state.clock.day, until: null, end: null });
+    match.partners.push({ id: person.id, from: state.clock.day, until: null, end: null });
   }
 }
 

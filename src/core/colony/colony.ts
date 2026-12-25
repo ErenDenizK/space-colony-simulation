@@ -361,7 +361,14 @@ export function endLife(
   if (kind === 'died') context.state.society.recentLoss += 1;
   if (person.partner !== null) {
     const partner = context.state.people[person.partner];
-    if (partner) partner.partner = null;
+    if (!partner) return;
+    partner.partner = null;
+    for (const one of [person, partner]) {
+      const bond = one.partners.at(-1);
+      if (!bond || bond.until !== null) continue;
+      bond.until = context.state.clock.day;
+      bond.end = kind;
+    }
   }
 }
 

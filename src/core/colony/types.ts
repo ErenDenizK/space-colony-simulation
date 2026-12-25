@@ -152,6 +152,16 @@ export interface HomeChange {
   house: number | null;
 }
 
+export interface Partnership {
+  /** The other person. */
+  id: number;
+  from: number;
+  /** Day on which the first of the two died or went home, or null while both are here. */
+  until: number | null;
+  /** What happened on that day. */
+  end: 'died' | 'left' | null;
+}
+
 export interface Person {
   id: number;
   name: string;
@@ -161,7 +171,10 @@ export interface Person {
   arrivedDay: number;
   bornHere: boolean;
   parents: readonly [number, number] | null;
+  /** The partner now. Whoever dies or leaves keeps the last one. */
   partner: number | null;
+  /** Every partnership, the oldest first, so that the past of a person can be told. */
+  partners: Partnership[];
   children: number[];
   occupation: Occupation | null;
   /** 0 is untrained, 1 is a specialist. */
