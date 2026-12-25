@@ -34,6 +34,9 @@ import {
 import { isDusty } from './environment.ts';
 import { INDUSTRY_KINDS, industryLoad } from './industry.ts';
 
+/** The beginning of the line that warns how much reactor fuel is left. */
+export const FUEL_LEFT = 'The reactors have about';
+
 export const GENERATORS: readonly StructureKind[] = [
   'solar-field',
   'reactor',
@@ -50,16 +53,31 @@ export function powerCauses(state: ColonyState): EventCause[] {
   const shortage = state.shortages.power;
   if (!shortage) return [];
   const running = GENERATORS.reduce((sum, kind) => sum + structuresOf(state, kind).length, 0);
-  const lost = new Map<number, number>();
+  // Twelve reactors that run out of fuel in the same month are one blow, not twelve small ones.
+  const gone: { id: number; day: number; kind: StructureKind }[] = [];
   for (const { kind, status, brokenBy } of state.structures) {
     const event = brokenBy === null ? undefined : state.log[brokenBy];
     if (!event || status === 'working' || !GENERATORS.includes(kind)) continue;
     if (event.day <= shortage.startedDay || state.clock.day - event.day > 300) continue;
-    lost.set(event.id, (lost.get(event.id) ?? 0) + 1);
+    gone.push({ id: event.id, day: event.day, kind });
   }
-  const blow = [...lost].sort((a, b) => b[1] - a[1])[0];
+  gone.sort((a, b) => a.day - b.day || a.id - b.id);
+  let blow: { id: number; count: number } | null = null;
+  for (let i = 0; i < gone.length; i += 1) {
+    let count = 1;
+    while (i + count < gone.length && gone[i + count]!.day - gone[i + count - 1]!.day <= 45) {
+      count += 1;
+    }
+    if (!blow || count > blow.count) blow = { id: gone[i]!.id, count };
+    i += count - 1;
+  }
   const since = { event: shortage.event };
-  return blow && blow[1] >= 0.25 * (running + blow[1]) ? [{ event: blow[0] }, since] : [since];
+  const fuel = state.log.findLast((event) => event.text.startsWith(FUEL_LEFT));
+  const warned =
+    fuel && state.clock.day - fuel.day < 15 * DAYS_PER_YEAR ? [{ event: fuel.id }] : [];
+  return blow && blow.count >= 0.25 * (running + blow.count)
+    ? [{ event: blow.id }, ...warned, since]
+    : [...warned, since];
 }
 
 /** Mean output of one new generator on this world, in kilowatts. */
@@ -244,7 +262,19 @@ function explainPowerShortage(context: ColonyContext): EventCause[] {
 export const powerSystem: ColonySystem = {
   id: 'power',
   purpose: 'Compares power made with power needed, and sheds load in a fixed order.',
-  reads: ['environment', 'people', 'structures', 'labor', 'society', 'site', 'air'],
+  reads: [
+    'environment',
+    'people',
+    'structures',
+    'labor',
+    'society',
+    'site',
+    'air',
+    'stocks',
+    'clock',
+    'supply',
+    'projects',
+  ],
   writes: ['power', 'shortages', 'log'],
   step(context) {
     const demand = measurePowerDemand(context);
@@ -277,6 +307,7 @@ export const powerSystem: ColonySystem = {
       threshold: 0.12,
       begins: 'There is not enough power. The colony switches off what it can do without.',
       ends: 'The power is back.',
+      worse: 'There is far less power than before. Only life support still gets all it needs.',
       causes: () => explainPowerShortage(context),
       otherwise: describeWeakPower(context, total, generation),
     });

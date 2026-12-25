@@ -232,24 +232,8 @@ function runFlares(context: ColonyContext): void {
       FRAGILE.includes(structure.kind) &&
       luck(context, 'surge', structure.id).chance(clamp(0.02 * surge, 0, 0.35)),
   );
-  const event = record(state, {
-    kind: 'flare',
-    weight: outside > 500 || burnedOut.length > 3 ? 2 : outside > 8 || burnedOut.length > 0 ? 1 : 0,
-    text:
-      outside > 120
-        ? GREAT_FLARE
-        : burnedOut.length > 1
-          ? `The star flares, and currents in the cables burn out ${burnedOut.length} machines.`
-          : outside > 8
-            ? FLARE_OUTSIDE
-            : 'The star flares. Lights dim, and machines behave strangely.',
-    causes: [
-      {
-        fact: `This star throws off a strong flare ${describeRate(facts.star.strongFlaresPerYear)}.`,
-      },
-    ],
-  });
   const irradiated: Person[] = [];
+  let hurt = 0;
   for (const person of living(state)) {
     const hours = worksOutside(state, person)
       ? HOURS_OUTSIDE * facts.site.outsideShare
@@ -257,11 +241,35 @@ function runFlares(context: ColonyContext): void {
     const random = luck(context, 'flare-dose', person.id);
     const received = (random.chance(hours) ? outside : indoors) * random.between(0.4, 1.6);
     person.doseMilliSievert += received;
-    if (received > 700) person.health = Math.max(0.05, person.health - received / 4000);
+    if (received > 700) {
+      person.health = Math.max(0.05, person.health - received / 4000);
+      hurt += 1;
+    }
     // About half of those who get four sieverts at once die of it.
     if (luck(context, 'flare-death', person.id).chance(smoothstep(1500, 6500, received)))
       irradiated.push(person);
   }
+  const event = record(state, {
+    kind: 'flare',
+    weight: outside > 500 || burnedOut.length > 3 ? 2 : outside > 8 || burnedOut.length > 0 ? 1 : 0,
+    text:
+      irradiated.length > 0
+        ? GREAT_FLARE
+        : hurt > 0
+          ? FLARE_ILL
+          : outside > 120
+            ? FLARE_IN_TIME
+            : burnedOut.length > 1
+              ? `The star flares, and currents in the cables burn out ${burnedOut.length} machines.`
+              : outside > 8
+                ? FLARE_OUTSIDE
+                : 'The star flares. Lights dim, and machines behave strangely.',
+    causes: [
+      {
+        fact: `This star throws off a strong flare ${describeRate(facts.star.strongFlaresPerYear)}.`,
+      },
+    ],
+  });
   if (irradiated.length > 0) {
     recordDeaths(context, irradiated, 'radiation', [{ event }], 'of radiation sickness');
   }
@@ -279,7 +287,16 @@ function runFlares(context: ColonyContext): void {
 /** What the log says when the rays of a flare reach the ground, so that nobody goes outside. */
 export const GREAT_FLARE =
   'A great flare. Everyone hurries below, but not everyone is fast enough.';
+const FLARE_ILL = 'A great flare. Those who were outside come back ill.';
+const FLARE_IN_TIME = 'A great flare. Everyone hurries below in time.';
 export const FLARE_OUTSIDE = 'The star flares. People stay under cover for days.';
+/** Every line about a flare that keeps people indoors. */
+export const FLARES_THAT_KEEP_IN: readonly string[] = [
+  GREAT_FLARE,
+  FLARE_ILL,
+  FLARE_IN_TIME,
+  FLARE_OUTSIDE,
+];
 
 /** Machines with long cables, in which a shaken magnetic field drives currents. */
 const FRAGILE: readonly StructureKind[] = [

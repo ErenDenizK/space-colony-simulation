@@ -9,8 +9,17 @@ import {
   WORKSHOP_OUTPUT,
 } from '../content.ts';
 import { outageCauses, updateShortage } from '../trouble.ts';
-import { heaviestBurden, shipTrouble } from '../burden.ts';
-import { STEP_DAYS, type ColonyContext, type ColonySystem, type StructureKind } from '../types.ts';
+import { ageYears, living as livingPeople, record } from '../colony.ts';
+import { heaviestBurden, mainLoss, shipTrouble } from '../burden.ts';
+import {
+  DAYS_PER_YEAR,
+  STEP_DAYS,
+  type ColonyContext,
+  type ColonyState,
+  type ColonySystem,
+  type EventCause,
+  type StructureKind,
+} from '../types.ts';
 import { PARTS_RUN_OUT, wearFactor } from './maintenance.ts';
 import { generatorOutput } from './power.ts';
 
@@ -43,14 +52,19 @@ export function yearlyUpkeep(context: ColonyContext): { parts: number; electroni
   return upkeep;
 }
 
-function outputOf(context: ColonyContext, kind: IndustryKind, perDay: number): number {
+/** What works of a kind could make in one step with power and full crews, in kilograms. */
+function fullOutput(context: ColonyContext, kind: IndustryKind, perDay: number): number {
   let output = 0;
   for (const works of structuresOf(context.state, kind)) {
     output += perDay * (0.55 + 0.45 * works.condition);
   }
+  return output * STEP_DAYS;
+}
+
+function outputOf(context: ColonyContext, kind: IndustryKind, perDay: number): number {
   const { power, labor } = context.state;
   const hands = kind === 'workshop' ? labor.workshops : labor.industry;
-  return output * power.industry * hands * STEP_DAYS;
+  return fullOutput(context, kind, perDay) * power.industry * hands;
 }
 
 export type IndustryKind = 'foundry' | 'workshop' | 'electronics-works';
@@ -81,11 +95,140 @@ export function industryLoad(context: ColonyContext, kind: IndustryKind): number
   return clamp((1.12 - stock[kind] / industryTarget(context, kind)) * 4, 0.08, 1);
 }
 
+/** Below this share of staffed workshops, the shelves empty whatever else happens (invented). */
+const HALF_EMPTY = 0.5;
+/** Days of empty workshops after which the log says so (invented). */
+const EMPTY_DAYS = 500;
+/** Years of upkeep in store below which a careful council worries (invented). */
+const THIN_YEARS = 2;
+/** Years over which what the workshops did not make stops counting (invented). */
+const FADE_YEARS = 12;
+
+/** Who is left to run the workshops, and who is too young or too old for it. */
+function describeHands(state: ColonyState): EventCause {
+  const people = livingPeople(state);
+  let old = 0;
+  let young = 0;
+  for (const person of people) {
+    const age = ageYears(state, person);
+    if (age > 62) old += 1;
+    else if (age < 16) young += 1;
+  }
+  return {
+    fact: `Of ${people.length} people, ${old} are past sixty-two and ${young} are children.`,
+  };
+}
+
+/**
+ * Watches the workshops: how many of them have hands, and what never got made. A town whose
+ * landing crew grows old together loses its spares years before it misses them.
+ */
+function watchWorks(context: ColonyContext, full: number): void {
+  const { state } = context;
+  const { works } = state;
+  const hands = state.labor.workshops;
+  works.staffed += (hands - works.staffed) * 0.25;
+  works.shortDays = works.staffed < HALF_EMPTY ? works.shortDays + STEP_DAYS : 0;
+  const fade = 1 - STEP_DAYS / (FADE_YEARS * DAYS_PER_YEAR);
+  works.missed.hands = works.missed.hands * fade + Math.max(0, full * (1 - hands));
+  works.missed.power =
+    works.missed.power * fade + Math.max(0, full * hands * (1 - state.power.industry));
+  if (works.empty === null && works.shortDays >= EMPTY_DAYS) {
+    works.empty = record(state, {
+      kind: 'milestone',
+      weight: 2,
+      text: `Half of the workshops stand empty. There are not enough hands for them.`,
+      causes: [
+        describeHands(state),
+        ...mainLoss(state, 9 * DAYS_PER_YEAR, 0.1),
+        {
+          fact: `For ${Math.round(works.shortDays / DAYS_PER_YEAR)} years, fewer than half of them have had anyone in them.`,
+        },
+      ],
+    });
+  } else if (works.empty !== null && works.staffed > 0.75) {
+    works.empty = null;
+  }
+}
+
+/** The shelves get thinner years before the first machine waits for a part. */
+function watchStore(context: ColonyContext, upkeep: number): void {
+  const { state } = context;
+  const { works } = state;
+  const years = state.stocks.parts / Math.max(1, upkeep);
+  if (works.thinning !== null) {
+    if (years > THIN_YEARS * 1.6) works.thinning = null;
+    return;
+  }
+  if (years > THIN_YEARS || state.shortages.parts) return;
+  const before = state.history.findLast(
+    (sample) => sample.day < state.clock.day - 2 * DAYS_PER_YEAR,
+  );
+  if (!before || state.stocks.parts > before.partsKilograms * 0.8) return;
+  works.thinning = record(state, {
+    kind: 'milestone',
+    weight: 1,
+    text: `The spare parts in store would last about ${years < 1.2 ? 'a year' : 'two years'}, and the shelves are getting emptier.`,
+    causes: [
+      ...partsCauses(context),
+      {
+        fact: `Keeping this place alive uses ${Math.round(upkeep / 1000)} tonnes of spare parts a year.`,
+      },
+    ],
+  });
+}
+
+/** Spare parts that the ships would have brought, had they kept coming, in kilograms. */
+function missedCargo(state: ColonyState): number {
+  const cut = state.log.findLast((event) =>
+    ['support-changed', 'ship-lost', 'ship-missed'].includes(event.kind),
+  );
+  if (!cut) return 0;
+  const brought = state.flows['ship cargo']?.parts ?? 0;
+  const perDay = brought / Math.max(1, cut.day);
+  return perDay * (state.clock.day - cut.day);
+}
+
+/** Why there are no spares, by what each reason cost in kilograms. */
+function partsCauses(context: ColonyContext): EventCause[] {
+  const { state, facts } = context;
+  const { works } = state;
+  const output = (kind: StructureKind): number => generatorOutput(facts, kind);
+  const empty = works.empty === null ? [] : [{ event: works.empty }];
+  const outages = outageCauses(state, ['workshop', 'foundry']);
+  const weighed: { lost: number; causes: EventCause[] }[] = [
+    { lost: missedCargo(state), causes: shipTrouble(state) },
+    { lost: works.missed.hands, causes: [...empty, ...(empty.length > 0 ? [] : outages)] },
+    {
+      lost: works.missed.power,
+      causes: state.shortages.power ? [{ event: state.shortages.power.event }] : [],
+    },
+  ];
+  const ordered = weighed
+    .filter(({ lost, causes }) => lost > 0 && causes.length > 0)
+    .sort((a, b) => b.lost - a.lost)
+    .flatMap(({ causes }) => causes);
+  const burden = heaviestBurden(context, wearFactor(context), output);
+  return structuresOf(state, 'workshop').length === 0
+    ? [...outages, ...ordered, ...burden]
+    : [...ordered, ...burden, ...outages];
+}
+
 export const industrySystem: ColonySystem = {
   id: 'industry',
   purpose: 'Makes building material, spare parts, and, late and with effort, electronics.',
-  reads: ['structures', 'power', 'labor', 'society', 'people', 'clock'],
-  writes: ['stocks', 'flows', 'shortages', 'log'],
+  reads: [
+    'structures',
+    'power',
+    'labor',
+    'society',
+    'people',
+    'clock',
+    'history',
+    'supply',
+    'environment',
+  ],
+  writes: ['stocks', 'flows', 'shortages', 'works', 'log'],
   step(context) {
     const { state, facts } = context;
     if (living(state).length === 0) return;
@@ -101,6 +244,7 @@ export const industrySystem: ColonySystem = {
     );
     if (material > 0) move(state, 'material won', { material });
 
+    const fullParts = fullOutput(context, 'workshop', WORKSHOP_OUTPUT) * skill;
     const parts = Math.min(
       outputOf(context, 'workshop', WORKSHOP_OUTPUT) * skill,
       Math.max(0, industryTarget(context, 'workshop') - state.stocks.parts),
@@ -117,26 +261,16 @@ export const industrySystem: ColonySystem = {
       move(state, 'electronics made', { electronics, parts: -3 * electronics });
     }
 
+    watchWorks(context, fullParts);
+    watchStore(context, upkeep.parts);
     updateShortage(context, {
       kind: 'parts',
       depth: clamp(1 - state.stocks.parts / Math.max(1, upkeep.parts * 0.25), 0, 1),
       threshold: 0.3,
       begins: PARTS_RUN_OUT,
       ends: 'There are enough spare parts again.',
-      causes: () => {
-        const cut = shipTrouble(state);
-        const { power } = state.shortages;
-        const dark = state.power.industry < 0.6 && power ? [{ event: power.event }] : [];
-        const heavy = heaviestBurden(context, wearFactor(context), output);
-        // Workshops that stood still for a few weeks have not emptied a store that lasts a season.
-        const long = power !== undefined && state.clock.day - power.startedDay > 90;
-        const burden = [...cut, ...(long ? [...dark, ...heavy] : [...heavy, ...dark])];
-        const outages = outageCauses(state, ['workshop', 'foundry']);
-        // One broken workshop tips a colony over only where life is hard anyway.
-        return structuresOf(state, 'workshop').length === 0
-          ? [...outages, ...burden]
-          : [...burden, ...outages];
-      },
+      worse: 'There are no spare parts left at all.',
+      causes: () => partsCauses(context),
       otherwise:
         structuresOf(state, 'workshop').length === 0
           ? 'There is no workshop to make more.'

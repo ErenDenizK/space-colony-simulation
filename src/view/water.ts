@@ -1,6 +1,18 @@
 /** The sea under the weather of one town, as numbers that the shaders read. */
 
-import { coastAt, freeShare, surfLift, surfOf, trainAt, type Lay, type Surf } from './shore.ts';
+import { smoothstep } from '../core/math.ts';
+import {
+  BEYOND_DEPTH,
+  BEYOND_REACH,
+  coastAt,
+  freeShare,
+  highestClimb,
+  surfLift,
+  surfOf,
+  trainAt,
+  type Lay,
+  type Surf,
+} from './shore.ts';
 import {
   CHOP_LAYERS,
   FAR_LAYERS,
@@ -13,6 +25,7 @@ import {
   seaState,
   surfPeriod,
   swellAt,
+  windIn,
   type Ride,
   type SeaCauses,
   type SeaScale,
@@ -33,6 +46,9 @@ export class Water {
     uTrain: new Float32Array(4),
     uRun: new Float32Array(4),
     uPlane: new Float32Array(4),
+    uBeyond: new Float32Array(4),
+    uSpray: new Float32Array(4),
+    uSurfStep: new Float32Array(2),
     uSeaWind: new Float32Array(2),
     uSwallow: new Float32Array(3),
   };
@@ -40,9 +56,13 @@ export class Water {
   private readonly scale: SeaScale;
   private readonly open: number;
   private readonly lay: Lay;
+  /** Distance from the planet's center to the still sea. */
+  private readonly seaRadius: number;
   private readonly period: number;
   /** Height times length of the waves on a calm day. */
   private readonly usual: number;
+  /** How high the last storm has climbed the beach, in meters. */
+  private readonly stormLine: number;
   private state: SeaState;
   private surf: Surf;
   private seconds = 0;
@@ -51,20 +71,26 @@ export class Water {
   constructor(
     causes: SeaCauses,
     lay: Lay,
+    seaRadius: number,
     ice: number,
     meshStep: { ratio: number; least: number },
+    surfStep: { ratio: number; least: number } = meshStep,
   ) {
     this.causes = causes;
     this.lay = lay;
+    this.seaRadius = seaRadius;
     this.scale = seaScale(causes);
     this.open = 1 - ice;
     this.period = surfPeriod(this.scale);
     this.state = this.stateIn(0);
     this.usual = this.state.heightMeters * this.state.lengthMeters;
-    this.surf = this.surfNow();
+    this.surf = this.surfIn(this.state);
+    this.stormLine = highestClimb(this.surfIn(this.stateIn(causes.stormDepth)));
     this.uniforms.uSeaScale.set([1, meshStep.ratio, meshStep.least, 0]);
     this.uniforms.uSeaWind.set([Math.sin(causes.heading), Math.cos(causes.heading)]);
     this.uniforms.uSwallow.set(causes.swallow);
+    this.uniforms.uSurfStep.set([surfStep.ratio, surfStep.least]);
+    this.uniforms.uBeyond.set([...lay.beyond, BEYOND_DEPTH, BEYOND_REACH * this.open]);
     this.setStorm(0);
   }
 
@@ -74,30 +100,32 @@ export class Water {
     return { ...state, swell, heightMeters: state.heightMeters * this.open };
   }
 
-  private surfNow(): Surf {
-    const { gravity } = this.causes;
-    const { heightMeters, lengthMeters } = this.state;
-    const waves = { gravity, period: this.period };
+  private surfIn({ heightMeters, lengthMeters }: SeaState): Surf {
+    const waves = { gravity: this.causes.gravity, period: this.period };
     return surfOf(waves, heightMeters, lengthMeters, this.usual, this.lay);
   }
 
   /** Lets the wind of a storm raise the sea. Lengths of waves stay, so nothing jumps. */
   setStorm(depth: number): void {
     this.state = this.stateIn(depth);
-    this.surf = this.surfNow();
+    this.surf = this.surfIn(this.state);
     const { heightMeters, chop, ripples, whitecaps, streaks } = this.state;
-    const { uSeaScale, uChopSlope, uRipple, uCaps, uRun, uPlane } = this.uniforms;
+    const { uSeaScale, uChopSlope, uRipple, uCaps, uRun, uPlane, uSpray } = this.uniforms;
     uSeaScale[0] = openDepth(heightMeters);
     uSeaScale[3] = this.state.swell.reduce(
       (sum, { x, z, amplitude }) => sum + (amplitude * amplitude * (x * x + z * z)) / 2,
       0,
     );
     uChopSlope.set(chop);
-    uRipple.set([ripples, this.causes.mirror, streaks * whitecaps * 4, 0]);
+    uRipple.set([ripples, this.causes.mirror, streaks * whitecaps * 4, this.stormLine]);
     uCaps[0] = deviationOf(whitecaps);
     uCaps[1] = whitecaps;
     uRun.set(this.surf.run);
     uPlane.set(this.surf.plane);
+    // Drops leave the crests where the wind is strong enough to tear foam from them.
+    const { gravity } = this.causes;
+    const thrown = 0.12 + 0.7 * smoothstep(0.004, 0.04, whitecaps);
+    uSpray.set([thrown, windIn(this.causes, depth), gravity, this.seaRadius]);
     this.setTime(this.seconds);
   }
 

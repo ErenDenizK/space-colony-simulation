@@ -153,17 +153,34 @@ function sufferLack(
   if (lost.length > 0) recordDeaths(context, lost, cause, causes, detail);
 }
 
+/**
+ * Share of the food that a body can go without for a long time. In the Minnesota experiment, men
+ * lived for 24 weeks on 1,570 kcal a day instead of 3,468, and their basal rate fell by about 40%
+ * (FAO, excerpt only). They grew thin and weak, and none of them died of it.
+ */
+const BODY_GIVES_UP = 0.4;
+/**
+ * Share of health that total hunger takes in ten days. Without any food at all, that is about two
+ * months; on two thirds of a ration it takes years, because the loss goes with the square of what
+ * is missing (invented, fitted to how long people live on part of their food).
+ */
+const STARVING = [0.07, 0.25] as const;
+
 function feed(context: ColonyContext, missing: number): void {
   const { state } = context;
   const starving: number[] = [];
+  // A body that gets two thirds of its food lives on, smaller and weaker. Below that it starves.
+  const hunger = Math.max(0, missing - BODY_GIVES_UP) / (1 - BODY_GIVES_UP);
   for (const person of living(state)) {
     if (missing > 0.05) {
+      const age = ageYears(state, person);
       // Some bodies last far longer than others, so a famine takes people one by one.
       const frailty = fate(context.experiment, 'frailty', person.id);
-      const loss = missing * frailty.between(0.07, 0.25);
+      const young = age < 6 || age > 62 ? 1.4 : 1;
+      const loss = hunger * hunger * young * frailty.between(...STARVING);
       person.health = Math.max(0, person.health - loss);
     }
-    if (person.health <= 0.08 && missing > 0.05) starving.push(person.id);
+    if (person.health <= 0.08 && hunger > 0.02) starving.push(person.id);
   }
   const lost = living(state).filter((person) => starving.includes(person.id));
   if (lost.length > 0) {
@@ -186,6 +203,7 @@ export const lifeSupportSystem: ColonySystem = {
     'site',
     'rules',
     'air',
+    'farm',
   ],
   writes: ['stocks', 'flows', 'site', 'people', 'society', 'shortages', 'log'],
   step(context) {
@@ -308,6 +326,7 @@ function reportShortages(context: ColonyContext, daily: DailyNeeds, missing: Mis
     threshold: 0.03,
     begins: 'The food stores are empty.',
     ends: 'There is enough to eat again.',
+    worse: 'What the beds still grow no longer feeds everyone.',
     causes: () => blameForHunger(context, daily),
     otherwise: `The greenhouses grow less than ${living(state).length} people eat.`,
   });

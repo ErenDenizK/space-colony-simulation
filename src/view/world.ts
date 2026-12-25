@@ -10,6 +10,7 @@ import { Noise } from './noise.ts';
 import { buildTerrainMesh, type TerrainMeshData } from './terrain-mesh.ts';
 import { seaCauses, seaScale, surfPeriod, type SeaCauses } from './sea.ts';
 import { layOf, type Lay } from './shore.ts';
+import { refineSurf } from './shore-mesh.ts';
 import { chooseSite, type Site } from './site.ts';
 import { giantBearing } from './sky.ts';
 import { surfaceOf, type Surface } from './surface.ts';
@@ -26,11 +27,16 @@ import {
 /** Radius of the level ground under a settlement, and where it runs out, in meters. */
 const PAD = { inner: 190, outer: 430 };
 
+/** Meshes with at least so many segments get smaller triangles in the surf. */
+export const FINE_SEGMENTS = 500;
+
 export interface WorldData {
   look: Look;
   air: AirTables;
   /** How far an eye that lives here weakens or strengthens red, green, and blue. */
   adapted: Rgb;
+  /** The same for an eye in orbit, which sees the star without any air. */
+  adaptedInSpace: Rgb;
   frame: SiteFrame;
   mesh: TerrainMeshData;
   /** Volcanoes from which lava runs. */
@@ -71,12 +77,15 @@ export function buildWorld(planet: Planet, segments: number): WorldData {
     surface.wind,
     (openWater(terrain, frame, front) * facts.radiusKilometers * 1000) / look.radius,
   );
+  const lay = look.cloudWorld ? null : layAround(terrain, frame, sea);
+  const mesh = buildTerrainMesh(terrain, frame, segments);
   return {
     look,
     air,
     adapted: adaptedTo(look, air),
+    adaptedInSpace: look.star ? adaptedBy(look.star.color, ADAPTATION) : [1, 1, 1],
     frame,
-    mesh: buildTerrainMesh(terrain, frame, segments),
+    mesh: sea && lay && segments >= FINE_SEGMENTS ? refineSurf(mesh, lay) : mesh,
     vents: terrain.vents,
     crater: craterOf(terrain, frame),
     clouds: buildCloudMap(look, planet.parameters, frame),
@@ -86,7 +95,7 @@ export function buildWorld(planet: Planet, segments: number): WorldData {
     front,
     against,
     soil: soilAround(terrain, frame),
-    lay: look.cloudWorld ? null : layAround(terrain, frame, sea),
+    lay,
   };
 }
 
@@ -114,8 +123,12 @@ function craterOf(terrain: Terrain, frame: SiteFrame): WorldData['crater'] {
   };
 }
 
-/** Share of a lamp's color that an eye stops seeing after some minutes. */
-const ADAPTATION = 0.68;
+/**
+ * Share of a lamp's color that an eye stops seeing after some minutes. A real eye forgets about
+ * two thirds of it. The picture forgets far less: what the star sends is the first thing that its
+ * light has to tell.
+ */
+const ADAPTATION = 0.24;
 /** Sine of the height at which a star gives the light that people there call white. */
 const WHITE_SINE = 0.5;
 
@@ -128,15 +141,16 @@ function adaptedTo(look: Look, tables: AirTables): Rgb {
   const { color } = look.star;
   const { direct, sky } = lightAtSite(look, tables, look.floatHeight, WHITE_SINE);
   const air: Rgb = [0, 1, 2].map((i) => direct[i]! * 0.7 + sky[i]! + 1e-6) as unknown as Rgb;
-  // Orange smog fills the whole view, and nobody would call it white.
-  const forDust = lerp(0.2, ADAPTATION, smoothstep(0.55, 0.9, look.haze.albedo[2]));
-  const forAir = forDust * (1 - look.smog);
-  const gain = (white: Rgb, share: number): number[] => {
-    const mean = 0.2126 * white[0] + 0.7152 * white[1] + 0.0722 * white[2];
-    return white.map((c) => Math.pow(mean / Math.max(c, 1e-6), share));
-  };
-  const lamp = gain(color, ADAPTATION);
-  return gain(air, forAir).map((g, i) => g * lamp[i]!) as unknown as Rgb;
+  // The stronger the tint, the more of it an eye forgets, but orange smog never turns white.
+  const forAir = lerp(0.43, 0.37, smoothstep(0.55, 0.9, look.haze.albedo[2]));
+  const lamp = adaptedBy(color, ADAPTATION);
+  return adaptedBy(air, forAir).map((g, i) => g * lamp[i]!) as unknown as Rgb;
+}
+
+/** Gains of an eye that has got used to a share of some light's color. */
+function adaptedBy(white: Rgb, share: number): Rgb {
+  const mean = 0.2126 * white[0] + 0.7152 * white[1] + 0.0722 * white[2];
+  return white.map((c) => Math.pow(mean / Math.max(c, 1e-6), share)) as unknown as Rgb;
 }
 
 /** How far the water in front of a town goes on, on average, in meters of the picture. */

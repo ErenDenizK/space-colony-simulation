@@ -8,6 +8,7 @@ import {
   nitrogenFor,
   nitrogenFromAir,
   nitrogenInIce,
+  nitrogenKilowattHours,
   nitrogenNeeded,
   nitrogenSource,
   oxygenShare,
@@ -61,6 +62,25 @@ describe('nitrogen', () => {
     expect(nitrogenInIce(frozen)).toBeGreaterThan(nitrogenInIce(facts(cold)));
     const mars = facts(findPreset('mars'));
     expect(nitrogenFromAir(mars)).toBeLessThan(nitrogenFromAir(facts(findPreset('venus'))));
+  });
+
+  it('lies on the ground only where the ground is cold enough for it', () => {
+    // A locked world whose frost lies in the endless night, far from a site at 240 K.
+    const warm = facts(generatePlanet(118));
+    expect(warm.frozenBar.n2).toBeGreaterThan(0.001);
+    expect(warm.site.temperatureKelvin).toBeGreaterThan(200);
+    expect(nitrogenSource(warm)).not.toBe('frost');
+    expect(nitrogenInIce(warm)).toBe(0);
+  });
+
+  it('is dug where digging costs less than pressing it out of thick, poor air', () => {
+    const thick = facts(generatePlanet(23));
+    expect(thick.site.pressureBar).toBeGreaterThan(1);
+    expect(thick.frozenBar.n2).toBeGreaterThan(0.1);
+    // More than a thousand kilowatt-hours for one kilogram: nobody builds that.
+    expect(nitrogenKilowattHours(thick)).toBeGreaterThan(1000);
+    expect(nitrogenSource(thick)).toBe('frost');
+    expect(nitrogenFromAir(thick)).toBe(0);
   });
 
   it('leaks about as fast as the space station loses its air', () => {
@@ -175,7 +195,15 @@ describe('a fire', () => {
       causes: [{ fact: 'A test.' }],
       shortage: 'nitrogen',
     });
-    state.shortages.nitrogen = { startedDay: state.clock.day, event, depth: 0.7, calmSteps: 0 };
+    state.shortages.nitrogen = {
+      startedDay: state.clock.day,
+      event,
+      opened: event,
+      depth: 0.7,
+      told: 0.7,
+      first: 0.7,
+      calmSteps: 0,
+    };
     burn(0.3);
     const fires = state.log.filter((entry) => entry.kind === 'fire');
     expect(fires.length).toBeGreaterThan(2);

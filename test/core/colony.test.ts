@@ -8,8 +8,10 @@ import {
   SYSTEMS,
 } from '../../src/core/colony/engine.ts';
 import { traceCauses, writeReport } from '../../src/core/colony/report.ts';
+import { whileStepping } from '../../src/core/colony/colony.ts';
 import {
   RESOURCES,
+  STEP_DAYS,
   type ColonyContext,
   type Experiment,
   type Intervention,
@@ -171,6 +173,42 @@ describe('the contract of the systems', () => {
           before = after;
         }
       }
+    }
+  });
+
+  it('reads only the parts of the state that it declares', () => {
+    const read = new Map<string, Set<StatePart>>();
+    for (const experiment of EXPERIMENTS.slice(0, 4)) {
+      const context = foundColony(experiment);
+      for (let step = 0; step < 400 && !context.state.outcome; step += 1) stepColony(context);
+      const { state } = context;
+      let current: Set<StatePart> | null = null;
+      const watched = new Proxy(state, {
+        get(target, key) {
+          if (current && typeof key === 'string' && key in target) current.add(key as StatePart);
+          return target[key as StatePart];
+        },
+      });
+      const watching: ColonyContext = { ...context, state: watched };
+      for (let step = 0; step < 120 && !state.outcome; step += 1) {
+        state.clock.step += 1;
+        state.clock.day += STEP_DAYS;
+        whileStepping(watched, () => {
+          for (const system of SYSTEMS) {
+            if (state.outcome) return;
+            current = read.get(system.id) ?? new Set();
+            read.set(system.id, current);
+            system.step(watching);
+            current = null;
+          }
+        });
+      }
+    }
+    for (const system of SYSTEMS) {
+      const taken = [...(read.get(system.id) ?? [])].filter(
+        (part) => !system.reads.includes(part) && !system.writes.includes(part),
+      );
+      expect(taken, `${system.id} reads ${taken.join(', ')} without declaring it`).toEqual([]);
     }
   });
 });

@@ -19,6 +19,8 @@ import {
   GLSL3,
   Group,
   HalfFloatType,
+  InstancedBufferAttribute,
+  InstancedBufferGeometry,
   LessEqualCompare,
   LinearFilter,
   LinearMipmapLinearFilter,
@@ -26,6 +28,7 @@ import {
   Mesh,
   NearestFilter,
   OneFactor,
+  OneMinusDstAlphaFactor,
   OneMinusSrcAlphaFactor,
   OrthographicCamera,
   PerspectiveCamera,
@@ -50,11 +53,15 @@ import {
   type Texture,
 } from 'three';
 import { clamp, lerp, smoothstep } from '../core/math.ts';
+import type { Unseen } from '../core/planet/unseen.ts';
 import { RandomStream } from '../core/random.ts';
 import { AIR_TABLES, lightAtSite, type AirTables } from './air.ts';
 import { Bodies, type BodySight, type ShownBody } from './bodies.ts';
 import type { CloudMap } from './clouds.ts';
 import type { ModelMaterials } from './copies.ts';
+import { feelUniforms } from './floor.ts';
+import { showUnseen, unseenUniforms } from './unseen.ts';
+import { UNSEEN_FRAGMENT } from './shaders/unseen.ts';
 import { climateAt, type ClimateLook, type Look, type Medium, type Rgb } from './look.ts';
 import { onArrival } from './objects/library.ts';
 import { MOTIONS } from './objects/motions.ts';
@@ -77,6 +84,8 @@ import {
   DEVELOP_FRAGMENT,
   DOWN_FRAGMENT,
   FINISH_FRAGMENT,
+  GALAXY_FRAGMENT,
+  GALAXY_VERTEX,
   LENS_FRAGMENT,
   SCREEN_VERTEX,
   UP_FRAGMENT,
@@ -89,11 +98,16 @@ import {
 } from './shaders/terrain.ts';
 import { LEAST_STEP } from './terrain-mesh.ts';
 import { Craters, RAYS } from './craters.ts';
+import { NEAR_HALF, nearMiddle } from './ground-map.ts';
+import { NearGround } from './near-ground.ts';
 import { buildChop } from './sea.ts';
 import { SEA_LAMPS } from './shaders/sea.ts';
+import { SPRAY_FRAGMENT, SPRAY_VERTEX } from './shaders/spray.ts';
+import { sprayPlaces } from './spray.ts';
 import { Water } from './water.ts';
 import { airIn, hazeIn, type StormAir } from './weather.ts';
-import { buildNoiseBlock, type WorldData } from './world.ts';
+import { SURF_STEP } from './shore-mesh.ts';
+import { FINE_SEGMENTS, buildNoiseBlock, type WorldData } from './world.ts';
 
 /** How much work a frame may take. */
 export interface Quality {
@@ -108,8 +122,14 @@ export interface Quality {
   airSteps: number;
   cloudSteps: number;
   shadowSize: number;
+  /** Width of the maps that hold the skin of the ground. */
+  floorSize: number;
   /** Segments of the terrain mesh around the settlement. */
   terrainSegments: number;
+  /** Texels along each half of the map of what has settled around things. */
+  settledSize: number;
+  /** Distance between two corners of the fine ground around the eye, in meters. */
+  nearStep: number;
 }
 
 export const QUALITIES: Record<Quality['name'], Quality> = {
@@ -122,7 +142,10 @@ export const QUALITIES: Record<Quality['name'], Quality> = {
     airSteps: 14,
     cloudSteps: 6,
     shadowSize: 1024,
+    floorSize: 768,
     terrainSegments: 360,
+    settledSize: 512,
+    nearStep: 0.5,
   },
   medium: {
     name: 'medium',
@@ -133,7 +156,10 @@ export const QUALITIES: Record<Quality['name'], Quality> = {
     airSteps: 22,
     cloudSteps: 9,
     shadowSize: 2048,
+    floorSize: 1536,
     terrainSegments: 560,
+    settledSize: 1024,
+    nearStep: 0.32,
   },
   high: {
     name: 'high',
@@ -144,7 +170,10 @@ export const QUALITIES: Record<Quality['name'], Quality> = {
     airSteps: 32,
     cloudSteps: 14,
     shadowSize: 2048,
+    floorSize: 2048,
     terrainSegments: 768,
+    settledSize: 1024,
+    nearStep: 0.25,
   },
 };
 
@@ -189,14 +218,19 @@ export interface Split {
   at: number;
 }
 
+/** From this height above the ground on, nobody sees that its mesh is coarse. */
+const NEAR_GROUND_BELOW = 45;
 const WARM: Rgb = [1, 0.62, 0.27];
 /** Share of the lost light, on a scale of powers, by which a storm looks darker than a clear day. */
 const STORM_DIMMING = 0.42;
 /** Focal length of a lens with this field of view on 35 mm film, in meters. */
 const FOCAL_LENGTH = 0.037;
+/** Light of the stars. Blue, but only as much as shade needs: more would lie over all as a veil. */
+const NIGHT_BLUE: Rgb = [0.3, 0.5, 1];
+/** Strength of a lamp over a door or in a store, next to one in a room that has a window. */
+const PASSAGE_LAMP = 0.1;
 /** Steam above molten rock, lit from below. */
 const HOT_STEAM: Rgb = [1, 0.16, 0.025];
-const NIGHT_BLUE: Rgb = [0.2, 0.42, 1];
 /**
  * The picture shows the night far brighter than it is against a lamp, so that people can see
  * something. The lamps get a part of that back on the water, or their paths would drown in it.
@@ -223,7 +257,12 @@ function still(material: RawShaderMaterial): RawShaderMaterial {
   return material;
 }
 
-function lampUniforms({ lamps, outside }: ObjectModel): {
+/** A lamp over a door only shows the way in. The window is what the eye should find first. */
+function lampStrength(room: number, windows: ObjectModel['windows']): number {
+  return windows.length === 0 || windows.some((one) => one.room === room) ? 1 : PASSAGE_LAMP;
+}
+
+function lampUniforms({ lamps, windows, outside }: ObjectModel): {
   uOutside: IUniform<number>;
   uLamps: IUniform<Vector4[]>;
   uLampShape: IUniform<Vector4[]>;
@@ -237,7 +276,11 @@ function lampUniforms({ lamps, outside }: ObjectModel): {
       ),
     },
     uLampShape: {
-      value: list.map((lamp) => new Vector4(...(lamp?.tint ?? [1, 1, 1]), lamp?.reach ?? 0)),
+      value: list.map((lamp) => {
+        const [r, g, b] = lamp?.tint ?? [1, 1, 1];
+        const strength = lamp ? lampStrength(lamp.room, windows) : 0;
+        return new Vector4(r * strength, g * strength, b * strength, lamp?.reach ?? 0);
+      }),
     },
   };
 }
@@ -398,6 +441,16 @@ function strataTexture(look: Look): DataTexture {
   return texture;
 }
 
+/** One triangle that covers the whole picture. */
+function wholeScreen(): BufferGeometry {
+  const triangle = new BufferGeometry();
+  triangle.setAttribute(
+    'position',
+    new BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3),
+  );
+  return triangle;
+}
+
 export class Stage {
   readonly renderer: WebGLRenderer;
   readonly camera = new PerspectiveCamera(36, 1, 0.1, 1000);
@@ -408,6 +461,7 @@ export class Stage {
   private readonly materials: ReturnType<Stage['createMaterials']>;
   private readonly terrain = new Group();
   private readonly terrainDepth = new Group();
+  private readonly nearGround: NearGround;
   private readonly barScene = new Scene();
   private readonly solids = new Group();
   private readonly depths = new Group();
@@ -417,9 +471,13 @@ export class Stage {
   /** The settlement, and the only one unless two futures are compared. */
   readonly town: Town;
   private readonly stars: Points;
+  /** The disc of the galaxy, behind the stars. */
+  private readonly galaxy: Mesh;
   private readonly bodies: Bodies;
   /** The settled world from far away. */
   private readonly point: Bodies;
+  /** Spray above the surf. */
+  private readonly spray: Mesh<InstancedBufferGeometry, RawShaderMaterial>;
   private company: Company | null = null;
   private world: WorldData | null = null;
   private storms: StormAir = [];
@@ -434,6 +492,8 @@ export class Stage {
   private readonly downMaterial: RawShaderMaterial;
   private readonly upMaterial: RawShaderMaterial;
   private readonly lensMaterial: RawShaderMaterial;
+  /** Made when somebody first asks for it. */
+  private unseenMaterial: RawShaderMaterial | null = null;
   private readonly developMaterial: RawShaderMaterial;
   private readonly finishMaterial: RawShaderMaterial;
 
@@ -448,6 +508,8 @@ export class Stage {
   private exposureNow = 1;
   /** 0 by night, 1 in full daylight. */
   private daylight = 0;
+  /** What no eye can see around this planet, to be drawn into the scene. Null for the usual eye. */
+  unseen: Unseen | null = null;
   /** Called when the picture would look different although nothing was asked of it. */
   onChange: () => void = () => {};
   /** Called when the graphics card refuses a program, so that something is missing in the picture. */
@@ -505,6 +567,10 @@ export class Stage {
       uAirTables: value<Texture | null>(null),
       uNoise: value(noise),
       uDrift: value(new Vector3()),
+      uLow: value(new Vector4()),
+      uLowColor: value(new Vector3()),
+      uShells: value([new Vector3(), new Vector3()]),
+      uVeil: value(new Vector2()),
       uCloud: value(new Vector4()),
       uCloudColor: value(new Vector3()),
       uCloudWorld: value(0),
@@ -547,6 +613,9 @@ export class Stage {
       uTrain: value(new Float32Array(4)),
       uRun: value(new Float32Array(4)),
       uPlane: value(new Float32Array(4)),
+      uBeyond: value(new Float32Array(4)),
+      uSpray: value(new Float32Array(4)),
+      uSurfStep: value(new Float32Array(2)),
       uSeaWind: value(new Float32Array(2)),
       uSwallow: value(new Float32Array(3)),
       uSeaLamp: value(new Float32Array(SEA_LAMPS * 4)),
@@ -555,8 +624,12 @@ export class Stage {
       uSeaLampGain: value(1),
       uIceColor: value(new Vector3()),
       uClimate: value<Texture | null>(null),
-      uRipples: value(0),
+      uFeel: value(new Vector4()),
+      uSnowFeel: value(new Vector4()),
+      uWindFeel: value(new Vector4()),
       uWind: value(new Vector2()),
+      uFloor: value<Texture | null>(null),
+      uFloorTiles: value([new Vector3(), new Vector3(), new Vector3()]),
       uGrain: value(new Vector3()),
       uCraters: value(new Vector4()),
       uFilled: value(0),
@@ -568,8 +641,11 @@ export class Stage {
       uLayHalf: value(0),
       uBelts: value(new Vector2()),
       uDeckShade: value(new Vector4()),
-      uWorn: value<Texture | null>(null),
-      uWornArea: value(new Vector2(1, 0)),
+      uSettled: value<Texture | null>(null),
+      uSettledTown: value(new Vector4(0, 0, 1, 0)),
+      uSettledNear: value(new Vector4(0, 0, 1, 0)),
+      uTread: value(new Vector4()),
+      uNearGround: value(new Vector4(0, 0, 1, 0)),
       uCloudMap: value<Texture | null>(null),
       uCloudTurn: value(0),
       uLit: value<Texture | null>(null),
@@ -581,6 +657,7 @@ export class Stage {
       uGlowBoost: value(1),
       uEye: value(new Vector3()),
       uRay: value(new Matrix4()),
+      uToClip: value(new Matrix4()),
       uClip: value(new Vector2(0.1, 1000)),
       uForward: value(new Vector3()),
       uDepth: value<Texture | null>(null),
@@ -589,18 +666,32 @@ export class Stage {
       uAirSize: value(new Vector2()),
       uPixelsPerRadian: value(1000),
       uLens: value(new Vector3()),
+      uSkyTurn: value(new Matrix4()),
       uPixelRatio: value(1),
       uExposure: value(1),
       uMotions: MOTIONS.uniform,
     };
     this.materials = this.createMaterials();
+    this.nearGround = new NearGround(NEAR_HALF * 0.8, quality.nearStep);
 
     this.stars = this.createStars();
     this.bodies = new Bodies(this.shared.uNoise!);
     this.point = new Bodies(this.shared.uNoise!);
     // After the stars, which they hide, and before everything that is thin enough to see through.
     this.bodies.mesh.renderOrder = 12;
-    this.scene.add(this.stars, this.bodies.mesh, this.terrain, this.solids);
+    this.spray = new Mesh(new InstancedBufferGeometry(), this.materials.spray);
+    this.spray.frustumCulled = false;
+    this.spray.renderOrder = 15;
+    this.galaxy = this.createGalaxy();
+    this.scene.add(
+      this.galaxy,
+      this.stars,
+      this.bodies.mesh,
+      this.terrain,
+      this.nearGround.mesh,
+      this.solids,
+      this.spray,
+    );
     this.shadowScene.add(this.terrainDepth, this.depths);
     this.barScene.add(this.lines, this.point.mesh);
     this.town = this.addTown();
@@ -610,12 +701,7 @@ export class Stage {
     });
     this.scene.matrixWorldAutoUpdate = false;
 
-    const triangle = new BufferGeometry();
-    triangle.setAttribute(
-      'position',
-      new BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3),
-    );
-    this.screen = new Mesh(triangle);
+    this.screen = new Mesh(wholeScreen());
     this.screen.frustumCulled = false;
     this.screenScene.add(this.screen);
     this.airMaterial = this.createAirMaterial();
@@ -640,6 +726,7 @@ export class Stage {
       uGlowImage: value<Texture | null>(null),
       uGlowShare: value(0.1),
       uContrast: value(1),
+      uColorfulness: value(1),
       uPivot: value(0.2),
     });
     this.finishMaterial = this.pass(FINISH_FRAGMENT, {
@@ -690,6 +777,8 @@ export class Stage {
       materialsFor: (model) => this.materialsOf(model),
       depthTarget: (width, height) => this.depthTarget(width, height),
       shadowSize: this.quality.shadowSize,
+      floorSize: this.quality.floorSize,
+      settledSize: this.quality.settledSize,
       shadows: this.shadowScene,
       ground: this.terrainDepth,
     });
@@ -791,6 +880,27 @@ export class Stage {
     return stars;
   }
 
+  /** It fills the sky before anything else does, and leaves free what solid things cover. */
+  private createGalaxy(): Mesh {
+    const material = new RawShaderMaterial({
+      glslVersion: GLSL3,
+      vertexShader: GALAXY_VERTEX,
+      fragmentShader: GALAXY_FRAGMENT,
+      uniforms: this.shared,
+      blending: CustomBlending,
+      blendSrc: OneMinusDstAlphaFactor,
+      blendDst: OneFactor,
+      blendSrcAlpha: ZeroFactor,
+      blendDstAlpha: OneFactor,
+      transparent: true,
+      depthWrite: false,
+    });
+    const galaxy = new Mesh(wholeScreen(), material);
+    galaxy.frustumCulled = false;
+    galaxy.renderOrder = 9;
+    return galaxy;
+  }
+
   /** Shows another planet. */
   setWorld(world: WorldData): void {
     this.world = world;
@@ -807,7 +917,17 @@ export class Stage {
     this.storms = [];
     for (const shown of this.airs.values()) shown.texture.dispose();
     this.airs.clear();
-    const { cloud } = look;
+    const { cloud, low } = look;
+    set('uLow', new Vector4(low.extinction, low.scaleHeight, low.forward, 0));
+    set('uLowColor', vector(low.color));
+    set(
+      'uShells',
+      [0, 1].map((i) => {
+        const shell = look.shells[i];
+        return new Vector3(shell?.height ?? 0, shell?.thickness ?? 1, shell?.depth ?? 0);
+      }),
+    );
+    set('uVeil', new Vector2(look.veil, cloud.top + 1.5 * look.gas.scaleHeight));
     set(
       'uCloud',
       new Vector4(
@@ -834,7 +954,7 @@ export class Stage {
       world.crater?.radius ?? 0,
     );
     set('uFrostColor', vector(look.ground.frostColor));
-    set('uFrost', look.ground.frost);
+    set('uFrost', Math.max(look.ground.frost, smoothstep(0.35, 0.95, world.surface.footing.snow)));
     set('uStrata', strataTexture(look));
     set('uRubble', vector(rubbleColor(look)));
     set('uDamp', world.surface.footing.wet);
@@ -842,14 +962,11 @@ export class Stage {
     set('uSeaColor', vector(look.sea.color));
     set('uIceColor', vector(look.sea.iceColor));
     if (world.sea) this.shared.uChop!.value ??= chopTexture();
-    set(
-      'uRipples',
-      look.cloudWorld
-        ? 0
-        : smoothstep(0.0005, 0.02, look.dunes + look.ground.frost * 0.3) *
-            smoothstep(0.0005, 0.003, look.surfaceBar),
-    );
-    const { wind, windMetersPerSecond } = world.surface;
+    const { footing, wind, windMetersPerSecond } = world.surface;
+    const [feel, snowFeel, windFeel] = feelUniforms(footing, look.surfaceBar);
+    set('uFeel', feel);
+    set('uSnowFeel', snowFeel);
+    set('uWindFeel', windFeel);
     set('uWind', new Vector2(Math.sin(wind), Math.cos(wind)));
     // Steam rises at about 6 m/s, and the wind carries it along (the speed is invented).
     const lean = Math.min(1.2, windMetersPerSecond / 6);
@@ -911,7 +1028,30 @@ export class Stage {
         group.add(patch);
       }
     }
+    this.buildSpray(world);
+    this.nearGround.setGround(
+      mesh,
+      this.quality.terrainSegments,
+      world.sea ? this.materials.nearShore : this.materials.nearTerrain,
+    );
     for (const town of this.towns) town.forget();
+  }
+
+  /** Lays out where spray can fly up. */
+  private buildSpray({ lay, sea }: WorldData): void {
+    this.spray.geometry.dispose();
+    const geometry = new InstancedBufferGeometry();
+    const places = sea && lay ? sprayPlaces(lay) : null;
+    if (places) {
+      const corners = new Float32Array([-1, -1, 1, -1, 1, 1, -1, 1]);
+      geometry.setAttribute('corner', new BufferAttribute(corners, 2));
+      geometry.setIndex([0, 1, 2, 0, 2, 3]);
+      geometry.setAttribute('place', new InstancedBufferAttribute(places.place, 4));
+      geometry.setAttribute('chance', new InstancedBufferAttribute(places.chance, 4));
+      geometry.instanceCount = places.count;
+    }
+    this.spray.geometry = geometry;
+    this.spray.visible = places !== null && places.count > 0;
   }
 
   /** The lamps of an object are its own, so each object needs its own materials. */
@@ -967,10 +1107,25 @@ export class Stage {
         uniforms: this.shared,
         defines: { SEA: 1 },
       }),
+      /** The same, for the finer mesh around the eye. */
+      nearTerrain: new RawShaderMaterial({
+        glslVersion,
+        vertexShader: TERRAIN_VERTEX,
+        fragmentShader: TERRAIN_FRAGMENT,
+        uniforms: this.shared,
+        defines: { FINE: 1 },
+      }),
+      nearShore: new RawShaderMaterial({
+        glslVersion,
+        vertexShader: TERRAIN_VERTEX,
+        fragmentShader: TERRAIN_FRAGMENT,
+        uniforms: this.shared,
+        defines: { SEA: 1, FINE: 1 },
+      }),
       terrainDepth: new RawShaderMaterial({
         glslVersion,
         vertexShader: TERRAIN_DEPTH_VERTEX,
-        uniforms: { uCenter: this.shared.uCenter!, uFilled: this.shared.uFilled! },
+        uniforms: this.shared,
         fragmentShader: DEPTH_FRAGMENT,
         side: DoubleSide,
       }),
@@ -1016,6 +1171,17 @@ export class Stage {
         blendDstAlpha: OneFactor,
         side: DoubleSide,
       }),
+      spray: new RawShaderMaterial({
+        glslVersion,
+        vertexShader: SPRAY_VERTEX,
+        fragmentShader: SPRAY_FRAGMENT,
+        uniforms: this.shared,
+        transparent: true,
+        depthWrite: false,
+        blending: CustomBlending,
+        blendSrc: OneFactor,
+        blendDst: OneMinusSrcAlphaFactor,
+      }),
       hidden: new RawShaderMaterial({ visible: false }),
     };
   }
@@ -1050,10 +1216,17 @@ export class Stage {
       haze: look.haze,
       texture: tablesTexture(air),
       water: sea
-        ? new Water(sea, this.world!.lay!, climateAt(look.climate.ice, frame.up[1]), {
-            ratio: (Math.PI * 2) / this.quality.terrainSegments,
-            least: LEAST_STEP,
-          })
+        ? new Water(
+            sea,
+            this.world!.lay!,
+            this.world!.seaRadius,
+            climateAt(look.climate.ice, frame.up[1]),
+            {
+              ratio: (Math.PI * 2) / this.quality.terrainSegments,
+              least: LEAST_STEP,
+            },
+            this.quality.terrainSegments >= FINE_SEGMENTS ? SURF_STEP : undefined,
+          )
         : null,
     };
     shown.water?.setTime(this.seaSeconds);
@@ -1236,7 +1409,9 @@ export class Stage {
     const total = arriving + night;
     // Dark scenes stay darker than bright ones, though far less than they really are.
     this.daylight = clamp(Math.log10(total / night) / 2.4, 0, 1);
-    const key = lerp(0.064, 0.3, this.daylight);
+    // A low star stands in the picture itself, and an eye turned toward it closes a little.
+    const lowStar = lerp(0.72, 1, smoothstep(0.05, 0.38, sine));
+    const key = lerp(0.05, (0.27 + 0.03 * look.cloud.coverage) * lowStar, this.daylight);
     // Clouds should look white, so the eye does not adapt to them as it does to pale ground.
     const pale = look.cloudWorld ? 0.32 : 0.5;
     const ground = 0.16 + pale * luminance(look.ground.plain) + 0.1 * look.ground.frost;
@@ -1249,7 +1424,7 @@ export class Stage {
     const near = (key * dimmed * Math.PI) / (white * total);
     // From orbit the lit side is in view, so the eye settles for it.
     const orbit = star
-      ? 4.1 /
+      ? lerp(4.0, 6.0, smoothstep(0, 0.05, look.surfaceBar)) /
         Math.pow(star.irradiance * (0.35 + lerp(ground, 0.78, deck)), 0.85) /
         // A deck under a high star is the brightest thing there is.
         (1 + 0.8 * (look.cloudWorld ? 1 : deck) * smoothstep(0.35, 0.85, sine))
@@ -1257,7 +1432,19 @@ export class Stage {
     const exposure = Math.exp(lerp(Math.log(near), Math.log(orbit), height));
     this.exposureNow = exposure;
     const develop = this.developMaterial.uniforms;
-    develop.uContrast!.value = lerp(1.12, star ? 1.32 : 1.12, height);
+    // In thick smog everything has nearly one tone, and an eye there learns to tell the rest apart.
+    const smog = smoothstep(1, 4, look.haze.extinction[1] * look.haze.scaleHeight);
+    develop.uContrast!.value = lerp(
+      1.27 +
+        0.3 * smog +
+        0.16 * look.cloud.coverage * this.daylight +
+        0.8 * (1 - lowStar) * this.daylight,
+      star ? 1.34 : 1.2,
+      height,
+    );
+    // Contrast draws color out as well.
+    const contrast = develop.uContrast!.value as number;
+    develop.uColorfulness!.value = 1 + (contrast - 1) * 0.8;
     // What the eye has adapted to stays; what is brighter or darker moves away from it.
     develop.uPivot!.value = lerp(key * 0.62, 0.22, height);
     this.shared.uExposure!.value = exposure;
@@ -1267,26 +1454,30 @@ export class Stage {
     (this.shared.uCraterLight!.value as Vector3).copy(vector(HOT_STEAM, ember));
     // Lamps and the night sky are drawn relative to the adapted eye.
     const open = 260 / exposure;
+    // The light of the stars and of a giant has to come down through the same air as that of the day.
+    const overhead = lightAtSite(look, this.world!.air, look.floatHeight, 0.6);
     // By day under smog, the light of the night sky would drown the orange.
     const nightShare = lerp(1, night / total, look.smog);
-    const glow =
-      nightShare * (star ? 0.001 : 0.0008) * Math.pow(open, 0.75) * lerp(1, 0.75, height);
-    (this.shared.uNight!.value as Vector3)
-      .copy(vector(NIGHT_BLUE, glow))
-      .add(vector(GIANT_WHITE, (glow * giantLight) / dark));
+    const glow = nightShare * 0.00034 * Math.pow(open, 0.75) * lerp(1, 0.6, height);
+    const nightly = NIGHT_BLUE.map(
+      (blue, i) =>
+        (blue + (GIANT_WHITE[i]! * giantLight) / dark) *
+        Math.min(1, overhead.direct[i]! * 0.6 + overhead.sky[i]!) *
+        (1 - 0.45 * look.cloud.coverage),
+    ) as [number, number, number];
+    (this.shared.uNight!.value as Vector3).copy(vector(nightly, glow));
     const side = (this.shared.uNightSide!.value as Vector3).copy(NIGHT_SIDE);
     if (giant) side.lerp(giant.direction, giantLight / night).normalize();
     (this.shared.uWindowLight!.value as Vector3).copy(
-      vector(WARM, 0.0105 * Math.pow(open, 0.82) * lerp(1, 1.5, height)),
+      vector(WARM, 0.0073 * Math.pow(open, 0.9) * lerp(1, 1.5, height)),
     );
     this.shared.uGlowBoost!.value = lerp(3, 150, height);
     if (star) {
-      const { adapted } = this.world!;
-      const seen: Rgb = [
-        star.color[0] * adapted[0],
-        star.color[1] * adapted[1],
-        star.color[2] * adapted[2],
-      ];
+      // From orbit nobody lives under that air, and the eye knows the star's own light.
+      const { adapted, adaptedInSpace } = this.world!;
+      const seen = star.color.map(
+        (c, i) => c * lerp(adapted[i]!, adaptedInSpace[i]!, height),
+      ) as unknown as Rgb;
       (this.shared.uStarLight!.value as Vector3).copy(vector(seen, star.irradiance * share));
     } else (this.shared.uStarLight!.value as Vector3).set(0, 0, 0);
     (this.stars.material as RawShaderMaterial).uniforms.uStars!.value =
@@ -1304,6 +1495,29 @@ export class Stage {
     (this.shared.uHaze!.value as Vector3).copy(vector(haze.extinction));
     (this.shared.uHazeAlbedo!.value as Vector3).copy(vector(haze.albedo));
     (this.shared.uHazeForward!.value as Vector3).copy(vector(haze.forward));
+  }
+
+  /** Height of the ground below a place near the settlement, or of its middle farther out. */
+  private heightBelow({ x, z }: Vector3): number {
+    const { lay } = this.world!;
+    if (!lay || Math.max(Math.abs(x), Math.abs(z)) >= lay.half) return 0;
+    const on = (value: number): number =>
+      Math.min(Math.floor((value / lay.half) * 0.5 * lay.size + 0.5 * lay.size), lay.size - 1);
+    return lay.values[(on(z) * lay.size + on(x)) * 2]!;
+  }
+
+  /** Lays the finer mesh around the eye, or takes it away where nobody would see it. */
+  private layNearGround({ position, target }: EyePose, isLow: boolean): void {
+    const { nearGround } = this;
+    const area = this.shared.uNearGround!.value as Vector4;
+    const [x, z] = nearMiddle(position, target);
+    if (!isLow || this.world!.look.cloudWorld || !nearGround.reaches(x, z)) {
+      nearGround.hide();
+      area.w = 0;
+      return;
+    }
+    nearGround.show(x, z);
+    area.set(x, z, NEAR_HALF * 0.8, 1);
   }
 
   /** By day, the shade on the clouds shows from orbit where a floating settlement is. */
@@ -1352,10 +1566,12 @@ export class Stage {
         ].filter(({ from, to }) => to > from)
       : [{ town: this.town, from: 0, to: 1 }];
     MOTIONS.upload(renderer);
+    const ground = this.heightBelow(eye.position);
     for (const { town } of parts) {
       town.hold();
-      if (near) town.prepare(this.world);
+      if (near) town.prepare(this.world, eye, ground);
     }
+    this.layNearGround(eye, near && eye.position.y - ground < NEAR_GROUND_BELOW);
     this.adapt(
       eye.height,
       eye.position.y,
@@ -1381,6 +1597,7 @@ export class Stage {
     (shared.uEye!.value as Vector3).copy(camera.position);
     const rotation = new Matrix4().extractRotation(camera.matrixWorld);
     (shared.uRay!.value as Matrix4).copy(rotation).multiply(camera.projectionMatrixInverse);
+    (shared.uToClip!.value as Matrix4).copy(rotation).invert().premultiply(camera.projectionMatrix);
     (shared.uClip!.value as Vector2).set(camera.near, camera.far);
     camera.getWorldDirection(shared.uForward!.value as Vector3);
     shared.uPixelsPerRadian!.value = perRadian;
@@ -1395,7 +1612,9 @@ export class Stage {
     stars.uStars!.value = lerp(stars.uStars!.value as number, 4.5 / this.exposureNow, outside);
     (stars.uRotation!.value as Matrix4).copy(sky);
     const { company } = this;
+    (shared.uSkyTurn!.value as Matrix4).identity();
     if (company) {
+      (shared.uSkyTurn!.value as Matrix4).copy(company.turn);
       (stars.uRotation!.value as Matrix4).multiply(company.turn);
       const sight: BodySight = {
         eye: eye.position.clone().sub(center),
@@ -1412,6 +1631,11 @@ export class Stage {
     }
     this.point.mesh.visible = company !== null && size < POINT.from;
     this.terrain.visible = near;
+    // From far away, spray is part of the white line along the shore.
+    this.spray.visible =
+      this.spray.geometry.instanceCount > 0 &&
+      this.spray.geometry.instanceCount < Infinity &&
+      camera.position.length() < 2500;
     this.solids.visible = near;
     this.lines.visible = near;
 
@@ -1461,6 +1685,16 @@ export class Stage {
       renderer.clear(false, true, false);
       renderer.render(this.barScene, camera);
     });
+
+    if (this.unseen) {
+      const other = image === this.composed ? this.lensed! : this.composed!;
+      other.scissorTest = false;
+      this.unseenMaterial ??= this.pass(UNSEEN_FRAGMENT, unseenUniforms());
+      showUnseen(this.unseenMaterial.uniforms, this.unseen, this.world.look);
+      this.unseenMaterial.uniforms.uImage!.value = image.texture;
+      this.draw(this.unseenMaterial, other);
+      image = other;
+    }
 
     // Very bright spots are capped, so that a single pixel cannot flood the picture.
     this.downMaterial.uniforms.uLimit!.value = 24 / this.exposureNow;
