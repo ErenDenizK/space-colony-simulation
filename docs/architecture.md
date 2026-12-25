@@ -72,7 +72,7 @@ Details below the size of a triangle come from the shader: ripples, small crater
 
 A cloud deck gets its shape from the same field at every distance: tall storms seen from orbit, hills and valleys from close by. Above a closed deck, the eye adapts to the bright cloud instead of the dim ground.
 
-Shadow maps are fixed to the settlement and not to the camera, so shadows do not crawl during a descent. They are redrawn only when the star or the settlement changes.
+Shadow maps are fixed to the settlement and not to the camera, so shadows do not crawl during a descent. What stands still is drawn into them once and kept (`kept-depths.ts`), until the star or the settlement changes. When a walker, a rotor, or a door moves, a copy of what was kept comes back, and only what moves is drawn over it.
 
 `Stage.adapt` sets the exposure from the light at the settlement and the height of the eye, never from the image. Nothing in the picture can therefore make it flicker.
 
