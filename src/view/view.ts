@@ -251,9 +251,9 @@ export class ColonyView {
   }
 
   /** Where the first thing of a kind stands. Without a kind, the house that the descent ends at. */
-  placeOf(kind?: ObjectKind): Placement | undefined {
+  placeOf(kind?: ObjectKind, nth = 0): Placement | undefined {
     const { lead } = this;
-    if (kind) return lead?.plan.placements.find((p) => p.kind === kind);
+    if (kind) return lead?.plan.placements.filter((p) => p.kind === kind).at(nth);
     return lead?.target ? lead.plan.placements[lead.target.placement] : undefined;
   }
 

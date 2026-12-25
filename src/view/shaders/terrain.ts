@@ -12,6 +12,7 @@ uniform mat4 projectionMatrix;
 in vec3 position;
 in vec3 normal;
 in vec4 ground;
+in vec4 cover;
 in float sea;
 ${SETTLED_VERTEX}
 #ifdef SEA
@@ -21,11 +22,13 @@ out float vLift;
 out vec3 vPosition; // on the still sea and the open plain
 out vec3 vNormal;
 out vec4 vGround;
+out vec4 vCover;
 out float vSea;
 void main() {
   vPosition = position;
   vNormal = normal;
   vGround = ground;
+  vCover = cover;
   vSea = sea;
   vec3 at = position;
 #ifdef SEA
@@ -285,6 +288,7 @@ uniform vec4 uDeckShade; // middle of the settlement's shade on the deck, radius
 in vec3 vPosition;
 in vec3 vNormal;
 in vec4 vGround;
+in vec4 vCover;
 in float vSea;
 layout(location = 0) out vec4 outColor;
 
@@ -366,8 +370,10 @@ void main() {
   float open = vGround.a * standingShade(vPosition);
   float level = dot(n, up);
 
-  Settled settled = settledAt(vPosition.xz);
-  float worn = max(wornAt(vPosition), settled.packed);
+  // Level ground is seen at a low angle, so a pixel is far longer than it is wide.
+  float foot = sqrt(length(dFdx(vPosition)) * length(dFdy(vPosition)));
+  Settled settled = settledAt(vPosition.xz, foot);
+  float worn = mix(wornAt(vPosition), settled.packed, seen(3.0, foot) * settledShare(uSettledTown, vPosition.xz));
   // The triangles are too coarse to draw the water's edge beside a town.
 #ifdef SEA
   float sea = seaAt(vPosition.xz, vSea);
@@ -422,9 +428,13 @@ void main() {
 #ifdef SEA
     bare *= smoothstep(0.0, 4.0, sea);
 #endif
-    color = coveredGround(vPosition, planet, altitude, level, walls, bare, vGround.b, vGround.g, worn, n, open);
-    cover = Cover(mix(1.0, -1.0, walls), walls, 0.0, worn);
-    settle(vPosition, settled, away, n, open, cover, color);
+    Land land;
+    vec3 even = n;
+    cover = coverAt(vPosition, planet, up, vCover, walls, altitude, foot, n, open, land);
+    color = coveredGround(vPosition, planet, altitude, dot(n, up), 0.0, bare, vGround.b, vGround.g, worn, n, open);
+    cover.packed = worn;
+    settle(vPosition, settled, foot, even, n, open, cover, land, color);
+    color = coverColor(cover, land, planet, altitude, color);
   }
 
 #ifdef SEA

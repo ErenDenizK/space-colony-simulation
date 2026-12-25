@@ -8,16 +8,29 @@
  * the slopes of the map, so what the eye sees from the hill is what it stands on later.
  */
 
-/** Reads the map. The left half is the town, the right half lies around the eye. */
+/**
+ * Reads the map. The left half is the town, the right half lies around the eye.
+ *
+ * What feet have done is stored as one number, from 1 in the middle of a way to 0 where nobody
+ * goes. Where ways meet, the larger number counts, so they join like real ones. The number holds
+ * the whole cross section: a pressed floor, and beside it a low rim of what was pushed aside.
+ */
 export const SETTLED_MAP = /* glsl */ `
-uniform sampler2D uSettled; // height, pressed, coarse, damp
+uniform sampler2D uSettled; // height, trodden, coarse, damp
 uniform vec4 uSettledTown; // middle along x and z, half its width, and 0 where nothing has settled
 uniform vec4 uSettledNear; // the same around the eye
+uniform vec4 uTread; // depth of a way in meters, height of its rim, whether anybody still walks, and whether wind moves sand
 vec4 settledTile(vec4 tile, float right, vec2 at) {
   vec2 size = vec2(textureSize(uSettled, 0));
   vec2 half_ = vec2(0.5 * size.x, size.y);
   vec2 q = clamp(((at - tile.xy) / tile.z * 0.5 + 0.5) * half_, vec2(0.5), half_ - 0.5);
-  return textureLod(uSettled, (q + vec2(right * half_.x, 0.0)) / size, 0.0);
+  vec4 here = textureLod(uSettled, (q + vec2(right * half_.x, 0.0)) / size, 0.0);
+  float free = uTread.z * smoothstep(0.3, 0.8, here.g);
+  float rim = uTread.z * smoothstep(0.02, 0.24, here.g) * (1.0 - smoothstep(0.24, 0.5, here.g));
+  // Drifts do not cross a way that is in use. Whoever clears it throws the sand to its sides.
+  here.r = here.r * (1.0 - 0.92 * free) + rim * (0.7 * uTread.y + 0.22 * max(here.r, 0.0)) - free * uTread.x;
+  here.g = uTread.z * smoothstep(0.24, 0.7, here.g);
+  return here;
 }
 float settledShare(vec4 tile, vec2 at) {
   if (tile.w <= 0.0) return 0.0;
@@ -60,7 +73,7 @@ struct Settled {
   float open; // share of the starlight that nearby drifts let through
 };
 
-Settled settledAt(vec2 at) {
+Settled settledAt(vec2 at, float foot) {
   Settled s = Settled(0.0, 0.0, 0.0, 0.0, vec2(0.0), 1.0);
   float fine = settledShare(uSettledNear, at);
   float wide = settledShare(uSettledTown, at) * (1.0 - fine);
@@ -68,7 +81,11 @@ Settled settledAt(vec2 at) {
   if (wide > 0.0) {
     float e = 4.0 * uSettledTown.z / float(textureSize(uSettled, 0).x);
     here += wide * settledTile(uSettledTown, 0.0, at);
-    s.slope += wide * vec2(
+    // From far away, the map is finer than the picture and would shimmer.
+    float keep = seen(8.0 * e, foot);
+    here.rba *= mix(1.0, keep, wide);
+    if (keep > 0.0)
+    s.slope += wide * keep * vec2(
       settledTile(uSettledTown, 0.0, at + vec2(e, 0.0)).r - settledTile(uSettledTown, 0.0, at - vec2(e, 0.0)).r,
       settledTile(uSettledTown, 0.0, at + vec2(0.0, e)).r - settledTile(uSettledTown, 0.0, at - vec2(0.0, e)).r) / (2.0 * e);
   }
@@ -103,42 +120,76 @@ float settledShade(vec2 at, float lift, float sine) {
   return 1.0 - 0.92 * smoothstep(0.0, 1.0, over);
 }
 
-/** Pebbles that lie bare where the wind has taken the sand between them. */
-vec3 pebbles(vec2 at, float cell, float share) {
+/**
+ * Pebbles, at most one per cell, for ground from which the wind has taken the sand. Each lies pressed
+ * in, holds a little sand behind it, and throws a shadow. Returns the slope along x and z, how much
+ * of the pixel is stone, and how much of the starlight is left beside it.
+ */
+vec4 pebbles(vec2 at, float cell, float share, float foot, out float shade) {
+  shade = 0.5;
+  vec4 none = vec4(0.0, 0.0, 0.0, 1.0);
+  float keep = seen(cell * 0.4, foot);
+  if (keep <= 0.0 || share <= 0.0) return none;
   vec2 home = floor(at / cell);
   vec3 h = hash3(home + 7.0 * cell);
-  if (h.z > share) return vec3(0.0);
-  float radius = cell * mix(0.16, 0.42, h.x);
-  vec2 to = at - (home + 0.5 + (h.xy - 0.5) * 0.4) * cell;
-  to = mat2(0.9, 0.44, -0.44, 0.9) * to * vec2(1.0, mix(1.0, 1.6, h.y));
-  float q = length(to) / radius;
-  if (q >= 1.0) return vec3(0.0);
-  return vec3(to / radius * q * 1.4, 0.4 + 0.6 * h.y);
+  if (h.z > share) return none;
+  shade = fract(h.x * 13.7);
+  float radius = cell * mix(0.08, 0.2, h.x * h.x);
+  vec2 to = at - (home + 0.5 - 0.18 * uWind + (h.xy - 0.5) * 0.3) * cell;
+  vec2 side = vec2(-uWind.y, uWind.x);
+  // Behind it, a tail of sand, three times as long as the stone is wide.
+  float behind = dot(to, uWind) / (radius * 6.0);
+  float beside = dot(to, side) / (radius * mix(1.0, 0.25, clamp(behind, 0.0, 1.0)));
+  vec4 pebble = none;
+  if (behind > 0.0 && behind < 1.0 && abs(beside) < 1.0)
+    pebble.xy = side * sign(beside) * 0.5 * (1.0 - behind) * (1.0 - abs(beside)) * uTread.w;
+  float low = max(uStarDirection.y, 0.12) / max(length(uStarDirection.xz), 0.05);
+  vec2 from = normalize(uStarDirection.xz + 1e-4);
+  float along = -dot(to, from) / (radius * (1.0 + min(0.6 / low, 1.6)));
+  float across = dot(to, vec2(-from.y, from.x)) / radius;
+  if (along > 0.0) pebble.w = 1.0 - 0.42 * smoothstep(1.0, 0.7, along * along + across * across);
+  float turn = h.y * 6.28;
+  to = vec2(cos(turn) * to.x + sin(turn) * to.y, (cos(turn) * to.y - sin(turn) * to.x) * mix(1.0, 1.5, h.x));
+  float d = mix(length(to), max(abs(to.x) + 0.35 * abs(to.y), abs(to.y)), 0.65) / radius;
+  float in_ = smoothstep(1.0 + foot / radius, 1.0 - foot / radius, d);
+  if (in_ > 0.0) {
+    to = vec2(cos(turn) * to.x - sin(turn) * to.y, sin(turn) * to.x + cos(turn) * to.y);
+    // Its top is flat, and its sides go down into the ground.
+    pebble.xy = mix(pebble.xy, to / radius * smoothstep(0.2, 1.0, d) * 1.3, in_);
+    pebble.w = mix(pebble.w, 1.0, in_);
+  }
+  pebble.z = in_;
+  return vec4(pebble.xyz * keep, mix(1.0, pebble.w, keep));
 }
 
 /** Changes the ground where something has stood in the wind, or somebody has walked. */
-void settle(vec3 p, Settled s, float away, inout vec3 n, inout float open, inout Cover cover, inout vec3 color) {
+void settle(vec3 p, Settled s, float foot, vec3 even, inout vec3 n, inout float open, inout Cover cover, inout Land land, inout vec3 color) {
+  // What the wind lays down is clean and even, and covers whatever lay there.
+  float laid = smoothstep(0.02, 0.16, s.lift) * (1.0 - s.packed) * uTread.w;
+  color = mix(color, mix(uPlain, uFrostColor, uFrost) * 1.05, 0.5 * laid);
+  n = normalize(mix(n, even, max(laid, 0.8 * s.packed)));
+  land.stone *= 1.0 - max(laid, 0.9 * s.packed);
+  cover.coarse *= 1.0 - max(laid, 0.7 * s.packed);
   cover.deep += s.lift;
-  cover.coarse = max(cover.coarse, 0.5 * s.coarse);
   cover.damp = max(cover.damp, s.damp);
   cover.packed = max(cover.packed, s.packed);
-  // What the wind lays down is clean and even. Where it digs, the old, darker ground lies bare.
-  float laid = smoothstep(0.02, 0.22, s.lift) * (1.0 - s.packed);
-  color = mix(color, mix(uPlain, uFrostColor, uFrost) * 1.05, 0.5 * laid);
-  color *= 1.0 - 0.3 * smoothstep(0.0, 0.7, s.coarse) - 0.1 * smoothstep(0.02, 0.2, -s.lift);
-  color *= 1.0 - 0.34 * s.damp;
-  // Feet leave the ground dark, and never even.
-  float steps = texture(uNoise, vec3(p.x, 0.0, p.z) / 2.6).r * 0.55 + texture(uNoise, vec3(p.z, 0.4, p.x) / 0.93).b * 0.45;
-  color *= 1.0 - s.packed * (0.1 + 0.34 * smoothstep(0.35, 0.75, steps) * (1.0 - smoothstep(20.0, 60.0, away)));
-  float close = s.coarse * (1.0 - smoothstep(9.0, 20.0, away));
-  if (close > 0.02) {
-    vec3 one = pebbles(p.xz, 0.21, 0.75 * close);
-    vec3 two = pebbles(p.xz + 3.7, 0.09, 0.9 * close * (1.0 - smoothstep(8.0, 16.0, away)));
-    vec3 all = one.z > 0.0 ? one : two;
-    if (all.z > 0.0) {
-      n = normalize(n + vec3(all.x, 0.0, all.y) * 0.7);
-      color *= mix(0.72, 1.12, all.z);
-    }
+#ifndef SEA
+  color *= 1.0 - 0.3 * s.damp;
+#endif
+  // Where it digs, it leaves the pebbles, and between them the older, darker ground.
+  float left = s.coarse * (1.0 - laid) * (1.0 - s.packed);
+  if (left > 0.01) {
+    cover.coarse = max(cover.coarse, 0.36 * left);
+    float dark;
+    float pale;
+    vec4 large = pebbles(p.xz, 0.34, 0.4 * left, foot, dark);
+    vec4 small = pebbles(p.xz + 3.7, 0.16, 0.6 * left, foot, pale);
+    bool first = large.z > 0.0 || length(large.xy) > 0.0;
+    vec4 one = first ? large : small;
+    n = normalize(n + vec3(one.x, 0.0, one.y));
+    color *= large.w * small.w;
+    if (one.z > land.stone) land.shade = first ? dark : pale;
+    land.stone = max(land.stone, one.z);
   }
 }
 `;
@@ -161,15 +212,19 @@ void main() {
   vSize = size;
   vLife = life;
 #if defined(WAYS)
-  vec2 at = uTile.xy + corner * uTile.z;
+  // From one end of a stretch of the way to the other, with room for its rim.
+  vec2 along = normalize(spot.zw - spot.xy + 1e-4);
+  float room = 2.6 * max(size.x, uTile.z / float(TILE)) + 0.8;
+  vec2 at = mix(spot.xy, spot.zw, 0.5 + 0.5 * corner.x) + (along * corner.x + vec2(-along.y, along.x) * corner.y) * room;
 #elif defined(SWEPT)
   // Around a door, as wide as people keep it free.
-  vec2 at = spot.xy + corner * size.x * 1.5;
+  vec2 at = spot.xy + corner * size.x * 1.6;
 #else
   float reach = length(size.xy);
-  vec2 along = vec2(-reach - 2.4 * size.z - 1.0, reach + 9.0 * size.z + 1.0);
-  if (life.z > 0.5) along.y = reach + 5.5 * reach;
-  float aside = reach + 1.6 * size.z + 1.0;
+  // Wider than any drift, or the edge of the rectangle would cut it off.
+  vec2 along = vec2(-reach - 3.0 * size.z - 1.0, reach + 10.5 * size.z + 1.0);
+  if (life.z > 0.5) along.y = 9.0 * reach;
+  float aside = reach + 3.0 * size.z + 1.0;
   vec2 across = vec2(-uWind.y, uWind.x);
   vec2 at = spot.xy + uWind * mix(along.x, along.y, corner.x * 0.5 + 0.5) + across * corner.y * aside;
 #endif
@@ -198,24 +253,30 @@ flat in vec4 vSpot;
 flat in vec4 vSize;
 flat in vec4 vLife;
 layout(location = 0) out vec4 outColor;
+uniform vec4 uTile;
 
 float ragged(vec2 at, float size) { return texture(uNoise, vec3(at.x / size, vSize.w, at.y / size)).g - 0.5; }
+/** The same without its finest parts, for lines that feet have made. */
+float wavy(vec2 at, float size) { return textureLod(uNoise, vec3(at.x / size, vSize.w, at.y / size), 2.0).g - 0.5; }
 float hump(float x) { float y = max(0.0, 1.0 - x * x); return y * y; }
 /** A drift: a foot that runs out softly, and a crest that the wind keeps sharp. */
 float drift(float x) { float y = max(0.0, 1.0 - abs(x)); return y * y * (2.0 - y); }
 
 void main() {
   vec2 q = vAt - vSpot.xy;
-#ifdef SWEPT
+#if defined(WAYS)
+  // The larger number counts here, so the other three have to be smaller than any that is there.
+  vec2 to = vSpot.zw - vSpot.xy;
+  float t = clamp(dot(q, to) / max(dot(to, to), 1e-6), 0.0, 1.0);
+  float texel = uTile.z / float(TILE);
+  // Nobody walks a straight line, and nobody steps on the same spot twice.
+  float d = length(q - to * t) + (0.35 + 0.4 * vSize.x) * (1.5 * wavy(vAt, 53.0) + 0.7 * wavy(vAt, 19.0));
+  float half_ = max(vSize.x, texel);
+  outColor = vec4(-1e3, vSize.y * mix(1.0, vSize.x / half_, 0.6) * (1.0 - smoothstep(0.1, 2.5, d / half_)), -1.0, -1.0);
+#elif defined(SWEPT)
   float reach = length(q * mat2(vSpot.w, -vSpot.z, vSpot.z, vSpot.w) * vec2(1.0, 0.8)) / vSize.x;
-  reach += 0.5 * ragged(vAt, 24.0);
-#if SWEPT == 1
-  // Whoever lives here shovels the drift away from the door.
-  outColor = vec4(1.0 - vLife.x * smoothstep(1.0, 0.55, reach), 1.0, 1.0, 1.0);
-#else
-  float trod = smoothstep(0.85, 0.25, reach) * vLife.x;
-  outColor = vec4(-0.05 * trod, 0.85 * trod, 0.0, 0.0);
-#endif
+  reach += 0.6 * wavy(vAt, 31.0);
+  outColor = vec4(-1e3, vLife.x * (1.0 - smoothstep(0.3, 1.25, reach)), -1.0, -1.0);
 #else
   // Into the space of the thing: to its right, and ahead of it.
   vec2 at = vec2(dot(q, vec2(vSpot.w, -vSpot.z)), dot(q, vSpot.zw));
@@ -254,19 +315,22 @@ void main() {
   float damp = 0.0;
   if (stone) {
     // A pointed tail in the lee, a hollow before it, and soil that has closed around its foot.
-    float long_ = wide * 6.0 * (1.0 + 0.7 * wander);
+    float long_ = wide * 4.6 * (1.0 + 0.9 * wander);
     float t = clamp(behind / long_, 0.0, 1.0);
-    float ridge = drift((c + 0.9 * bent * wide * t) / (wide * mix(1.15, 0.2, t)));
-    lift += grown * 0.5 * h * ridge * (1.0 - t) * smoothstep(-0.9 * wide, 0.2 * wide, s);
+    float ridge = drift((c + 1.3 * bent * wide * t) / (wide * mix(1.15, 0.2, t)));
+    lift += grown * 0.46 * h * ridge * (1.0 - t) * smoothstep(-0.9 * wide, 0.2 * wide, s);
     float hollow = hump((d - 0.25 * wide) / (0.6 * wide)) * smoothstep(-0.1, 0.8, faces);
-    lift += grown * h * (0.1 * drift((d - 1.1 * wide) / (0.8 * wide)) * smoothstep(0.0, 0.9, faces) - 0.22 * hollow);
+    lift += grown * h * (0.05 * drift((d - 1.1 * wide) / (0.8 * wide)) * smoothstep(0.0, 0.9, faces) - 0.15 * hollow);
     coarse += grown * hollow * 0.8;
     lift += 0.12 * h * exp(-d / (0.3 * wide)) * (1.0 - grown * smoothstep(-0.2, 0.5, faces));
   } else {
     // The crescent before the wall. When nobody shovels any more, it moves up to the wall.
     float crest = mix(0.62, 0.2, buried) * h * (1.0 + 0.6 * wander);
-    float r = d - crest;
-    float before = smoothstep(-0.35, 0.55, faces);
+    // At the corners the wind slips by, so the crescent swings wide of them and thins out.
+    vec2 broad = half_ + 0.35 * h;
+    float round_ = (length(at / broad) - 1.0) * min(broad.x, broad.y) + 0.35 * h;
+    float r = mix(d, max(round_, 0.0), 0.6 * (1.0 - buried)) - crest;
+    float before = smoothstep(-0.2, 0.85, faces) * (1.0 + 1.1 * wander);
     float ridge = drift(r < 0.0 ? r / mix(0.45 * h, crest * 2.4, buried) : r / (1.5 * h));
     lift += grown * h * mix(0.13, 0.36, buried) * ridge * before * (1.0 + 0.8 * bent);
     lift -= grown * h * 0.07 * (1.0 - buried) * hump(d / (0.34 * h)) * smoothstep(0.0, 0.5, faces);
@@ -285,16 +349,21 @@ void main() {
     float t = clamp(behind / long_, 0.0, 1.0);
     float off = c + 0.7 * bent * t * wide;
     float apart = wide * 0.82 * (1.0 - smoothstep(0.0, 0.85, t));
-    float broad = wide * mix(0.5, 0.42, t);
-    float left = drift((off + apart) / broad);
-    float right = drift((off - apart) / broad);
+    float thick = wide * mix(0.5, 0.42, t);
+    float left = drift((off + apart) / thick);
+    float right = drift((off - apart) / thick);
     float wings = left + right - left * right;
     float full = 1.0 - smoothstep(0.3, 1.2, abs(off) / (wide * mix(1.0, 0.25, t)));
     float shape = max(wings, full * mix(0.3, 1.0, buried));
     float along = smoothstep(-0.9 * h, 0.8 * h, behind) * (1.0 - t) * (1.0 - t * t);
     lift += grown * h * mix(0.27, 0.68, buried) * shape * along;
     // Whatever the world is like, soil lies against the foot of a wall.
-    lift += exp(-d / 0.35) * (0.8 + ragged(vAt, 14.0)) * mix(0.1, 0.3, vLife.w);
+    lift += exp(-d / 0.35) * (0.8 + ragged(vAt, 14.0)) * 0.1;
+    // What a blade has pushed there lies as steep as soil can, load beside load, with its hollow in front.
+    float load = 0.3 * abs(sin((at.x + at.y) * 1.25 + 3.0 * wander)) + 0.5 * ragged(vAt, 9.0);
+    float pushed = vLife.w * h;
+    lift += pushed * 0.4 * smoothstep(0.0, 1.0, 1.0 - (d - 0.25 * load) / (0.62 * h * (0.75 + 0.25 * vLife.w)));
+    lift -= pushed * 0.03 * hump((d - 0.95 * h) / (0.4 * h));
     // Rain runs off the roof and washes a line around the house.
     float drip = uRain * hump((d - 0.42) / 0.2);
     lift -= 0.035 * drip;
@@ -303,21 +372,5 @@ void main() {
   }
   outColor = vec4(lift, 0.0, coarse, damp);
 #endif
-}
-`;
-
-/** People keep the ways free as long as there are people. */
-export const SETTLING_WAYS_FRAGMENT = /* glsl */ `
-precision highp float;
-uniform sampler2D uWorn;
-uniform vec2 uWornArea;
-uniform vec4 uTile;
-uniform float uTended;
-in vec2 vAt;
-layout(location = 0) out vec4 outColor;
-void main() {
-  vec2 at = vAt / uWornArea.x;
-  float trod = max(abs(at.x), abs(at.y)) < 1.0 && uWornArea.y > 0.0 ? texture(uWorn, at * 0.5 + 0.5).r : 0.0;
-  outColor = vec4(1.0 - 0.9 * uTended * smoothstep(0.06, 0.3, trod), 1.0, 1.0, 1.0);
 }
 `;

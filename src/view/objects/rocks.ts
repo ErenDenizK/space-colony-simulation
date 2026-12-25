@@ -10,10 +10,13 @@ export const BOULDER_VARIANTS = 6;
 
 /** Rows and columns of the mesh, and how far it may lie off the finest one, in meters. */
 const LEVELS = [
-  { rows: 20, columns: 34, error: 0 },
-  { rows: 11, columns: 18, error: 0.012 },
-  { rows: 6, columns: 9, error: 0.05 },
+  { rows: 30, columns: 50, error: 0 },
+  { rows: 15, columns: 24, error: 0.012 },
+  { rows: 7, columns: 11, error: 0.05 },
 ] as const;
+
+/** How sharp its edges are. */
+const EDGE = 85;
 
 /** A loose block of rock, about a meter across. Its lowest part is meant to be in the ground. */
 export function boulder(variant: number): ObjectModel {
@@ -34,16 +37,16 @@ export function boulder(variant: number): ObjectModel {
   const at = (a: number, b: number): Point => {
     const d = [Math.sin(a) * Math.cos(b), Math.cos(a), Math.sin(a) * Math.sin(b)] as const;
     // A soft minimum rounds the edges.
-    let sum = Math.exp(-0.56 * 34);
+    let sum = Math.exp(-0.56 * EDGE);
     for (const { n, d: off } of cuts) {
       const facing = d[0] * n[0] + d[1] * n[1] + d[2] * n[2];
-      if (facing > 0.08) sum += Math.exp((-off / facing) * 34);
+      if (facing > 0.08) sum += Math.exp((-off / facing) * EDGE);
     }
-    let r = -Math.log(sum) / 34;
+    let r = -Math.log(sum) / EDGE;
     // Softer layers have weathered back.
     r += 0.008 * Math.sin((d[1] * r + lean * d[0] * r) * layers * Math.PI * 2);
-    r += 0.03 * noise.value(d[0] * 2.1 + 5, d[1] * 2.1, d[2] * 2.1);
-    r += 0.012 * noise.value(d[0] * 6.3, d[1] * 6.3 + 9, d[2] * 6.3);
+    r += 0.018 * noise.value(d[0] * 2.1 + 5, d[1] * 2.1, d[2] * 2.1);
+    r += 0.007 * noise.value(d[0] * 6.3, d[1] * 6.3 + 9, d[2] * 6.3);
     return [d[0] * r, d[1] * r * squash + 0.14, d[2] * r];
   };
   const build = (rows: number, columns: number): ObjectMesh => {
@@ -54,7 +57,7 @@ export function boulder(variant: number): ObjectModel {
       Array.from({ length: columns + 1 }, (_, column) => {
         const a = 0.02 + (row / rows) * deepest;
         const b = ((column % columns) / columns) * Math.PI * 2;
-        const e = 0.03;
+        const e = 0.02;
         const [p, u, v, w, x] = [at(a, b), at(a + e, b), at(a - e, b), at(a, b + e), at(a, b - e)];
         const down = [u[0] - v[0], u[1] - v[1], u[2] - v[2]] as const;
         const side = [w[0] - x[0], w[1] - x[1], w[2] - x[2]] as const;

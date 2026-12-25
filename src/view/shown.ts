@@ -1,6 +1,6 @@
 /** One colony in the picture: what has risen, who is at home, and how it has aged. */
 
-import { Vector3 } from 'three';
+import { Vector3, Vector4 } from 'three';
 import { smoothstep } from '../core/math.ts';
 import { stonesOf } from '../core/colony/stones.ts';
 import { DAYS_PER_YEAR, type ColonyState, type Person } from '../core/colony/types.ts';
@@ -18,9 +18,9 @@ import { figureOf, RESIDENTS } from './objects/people.ts';
 import { rotorOf, turned, type Rotor } from './rotors.ts';
 import { footprint, planSettlement, type Placement, type SettlementPlan } from './settlement.ts';
 import { giantBearing, starDirection } from './sky.ts';
-import { rainOf, settlingOf } from './settling.ts';
+import { driftAfter, rainOf, settlingOf, treadOf } from './settling.ts';
 import { SignRecord, outdoorsOn } from './signs.ts';
-import type { Terrain } from './terrain.ts';
+import { directionFromSite, type Terrain } from './terrain.ts';
 import type { TargetWindow, Town } from './town.ts';
 import { planTraffic, trafficAt, type Walk, doorsAt } from './traffic.ts';
 import { WarmthRecord } from './warmth.ts';
@@ -127,7 +127,13 @@ export class ShownColony {
           Math.abs(groundAt(world, terrain, x, z + 14) - y),
         );
         const { wet, aboveSea } = shoreAt(world, terrain, x, z);
-        return { y, steep: lean > 5 || aboveSea < 1.2, wet };
+        return {
+          y,
+          steep: lean > 5 || aboveSea < 1.2,
+          wet,
+          aboveSea,
+          blocks: () => terrain.blocksAt(directionFromSite(world.frame, x, 0, z)),
+        };
       },
       world.look.cloudWorld ? null : fitPattern(world.look.pattern, world.against),
       world.front,
@@ -354,7 +360,9 @@ export class ShownColony {
       footing,
     );
     const gone = neglectAfter((day - neglect.endedDay) / DAYS_PER_YEAR);
-    this.town.setSettling(settling, rainOf(footing), 1 - gone);
+    const { depth, rim } = treadOf(footing);
+    const sand = driftAfter(Infinity, footing);
+    this.town.setSettling(settling, rainOf(footing), new Vector4(depth, rim, 1 - gone, sand));
   }
 
   /** Lets people walk on and rotors turn. Returns false if nothing moves. */

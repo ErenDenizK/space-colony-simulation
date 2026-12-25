@@ -32,7 +32,9 @@ export class NearGround {
     this.corners = {
       position: new BufferAttribute(new Float32Array(count * 3), 3),
       normal: new BufferAttribute(new Int16Array(count * 3), 3, true),
-      ground: new BufferAttribute(new Uint8Array(count * 4), 4, true),
+      // Rounded to whole steps of the planet's mesh, slow changes would show as lines.
+      ground: new BufferAttribute(new Uint16Array(count * 4), 4, true),
+      cover: new BufferAttribute(new Uint16Array(count * 4), 4, true),
       sea: new BufferAttribute(new Float32Array(count), 1),
     };
     const geometry = new BufferGeometry();
@@ -89,11 +91,13 @@ export class NearGround {
     if (this.middle?.[0] === x && this.middle[1] === z) return;
     this.middle = [x, z];
     const { side, half } = this;
-    const { position, normal, ground, sea } = this.corners;
+    const { position, normal, ground, cover, sea } = this.corners;
     const { mesh, segments, rings } = this.source!;
-    const from = [mesh.positions, mesh.normals, mesh.ground, mesh.sea] as const;
-    const to = [position.array, normal.array, ground.array, sea.array] as const;
-    const sizes = [3, 3, 4, 1] as const;
+    const from = [mesh.positions, mesh.normals, mesh.ground, mesh.cover, mesh.sea] as const;
+    const to = [position.array, normal.array, ground.array, cover.array, sea.array] as const;
+    const sizes = [3, 3, 4, 4, 1] as const;
+    // From 8 bits to 16.
+    const scales = [1, 1, 257, 257, 1] as const;
     const step = (2 * half) / (side - 1);
     let lowest = Infinity;
     let highest = -Infinity;
@@ -103,11 +107,12 @@ export class NearGround {
         const pz = z - half + row * step;
         const at = row * side + i;
         const [a, b, c, u, v, w] = triangleAt(px, pz, segments, rings);
-        for (let k = 0; k < 4; k += 1) {
-          const [source, goal, size] = [from[k]!, to[k]!, sizes[k]!];
+        for (let k = 0; k < sizes.length; k += 1) {
+          const [source, goal, size, scale] = [from[k]!, to[k]!, sizes[k]!, scales[k]!];
           for (let n = 0; n < size; n += 1)
             goal[at * size + n] =
-              source[a * size + n]! * u + source[b * size + n]! * v + source[c * size + n]! * w;
+              (source[a * size + n]! * u + source[b * size + n]! * v + source[c * size + n]! * w) *
+              scale;
         }
         position.array[at * 3] = px;
         position.array[at * 3 + 2] = pz;

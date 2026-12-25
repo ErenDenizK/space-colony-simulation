@@ -7,7 +7,7 @@
  * the rules. The formula of the shape is in `shaders/settled.ts`.
  */
 
-import { clamp, exp, smoothstep } from '../core/math.ts';
+import { clamp, exp, lerp, smoothstep } from '../core/math.ts';
 import type { Footing } from '../core/planet/footing.ts';
 import { doorstepOf } from './doors.ts';
 import { objectModel, type ObjectKind } from './objects/catalog.ts';
@@ -101,6 +101,9 @@ function bodyOf(kind: ObjectKind, variant: number): Body | null {
   return BODIES[kind] ?? null;
 }
 
+/** What people heap soil against where no air protects them. */
+const SHIELDED = new Set<ObjectKind>(['house', 'reactor', 'clinic', 'school', 'battery-bank']);
+
 /** Middle of the door of a home and how far its steps reach, in meters from its own middle. */
 const HOME_DOOR = { right: 4.4, ahead: 4.9 };
 
@@ -120,6 +123,36 @@ export function driftAfter(years: number, { windReach, loose }: Footing): number
   return moves * (1 - exp((-years * windReach) / DRIFT_YEARS));
 }
 
+/** Where people step out of a thing or walk up to it, and how far around they tread the ground. */
+export function doorOf(p: Placement): Omit<Doorstep, 'used'> | null {
+  const { heading } = p;
+  const step = doorstepOf(p);
+  if (step) return { x: step[0], z: step[1], heading, radius: 5 };
+  const visited = VISITED[p.kind];
+  if (p.kind !== 'house' && !visited) return null;
+  const { right, ahead } =
+    p.kind === 'house' ? HOME_DOOR : { right: 0, ahead: BODIES[p.kind]!.along[1] + 1 };
+  const [sin, cos] = [Math.sin(heading), Math.cos(heading)];
+  return {
+    x: p.x + (cos * right + sin * ahead) * p.scale,
+    z: p.z + (cos * ahead - sin * right) * p.scale,
+    heading,
+    radius: visited ?? 3.2,
+  };
+}
+
+/**
+ * What many feet do to this ground: how deep they press a way into it, and how high its rim stands,
+ * both in meters. One step goes in as deep as `sinkMillimeters`, and a way about three times that.
+ */
+export function treadOf({ sinkMillimeters, loose, holdsEdges }: Footing): {
+  depth: number;
+  rim: number;
+} {
+  const depth = clamp(0.004 + (3 * sinkMillimeters * loose) / 1_000, 0.004, 0.3);
+  return { depth, rim: depth * lerp(0.35, 0.7, holdsEdges) };
+}
+
 export function settlingOf(
   placements: readonly Placement[],
   standing: (row: number) => Standing,
@@ -127,6 +160,8 @@ export function settlingOf(
 ): Settling {
   const obstacles: Obstacle[] = [];
   const doorsteps: Doorstep[] = [];
+  // Under a bare sky, soil against the walls keeps out rays and small impacts. No wind shapes it.
+  const shielded = footing.windReach === 0 ? 1 : 0;
   placements.forEach((p, row) => {
     const { risen, years, neglect } = standing(row);
     if (risen < 0.3) return;
@@ -141,30 +176,25 @@ export function settlingOf(
       z: p.z + (cos * ahead - sin * right) * p.scale,
     });
     const grown = driftAfter(years, footing) * risen;
+    // Its place decides, so a thing keeps its drift when others come and go.
+    const chance = Math.abs(Math.sin(p.x * 12.9898 + p.z * 78.233) * 43758.5453) % 1;
     obstacles.push({
       ...at((across[0] + across[1]) / 2, (along[0] + along[1]) / 2),
       heading: p.heading,
       halfWidth: ((across[1] - across[0]) / 2) * p.scale,
       halfDepth: ((along[1] - along[0]) / 2) * p.scale,
       height: body.height * p.scale,
-      // Its place decides, so a thing keeps its drift when others come and go.
-      chance: Math.abs(Math.sin(p.x * 12.9898 + p.z * 78.233) * 43758.5453) % 1,
+      chance,
       grown,
       buried: isStone ? 0 : grown * neglect,
       isStone,
-      banked: 0,
+      banked: SHIELDED.has(p.kind) ? shielded * (0.7 + 0.3 * chance) : 0,
     });
 
     const used = 1 - smoothstep(0.02, 0.5, neglect);
     if (used <= 0 || isStone) return;
-    const { heading } = p;
-    const step = doorstepOf(p);
-    const visited = VISITED[p.kind];
-    if (p.kind === 'house') {
-      const door = at(HOME_DOOR.right, HOME_DOOR.ahead);
-      doorsteps.push({ ...door, heading, radius: 3.2, used });
-    } else if (step) doorsteps.push({ x: step[0], z: step[1], heading, radius: 5, used });
-    else if (visited) doorsteps.push({ ...at(0, along[1] + 1), heading, radius: visited, used });
+    const door = doorOf(p);
+    if (door) doorsteps.push({ ...door, used });
   });
   return { obstacles, doorsteps };
 }

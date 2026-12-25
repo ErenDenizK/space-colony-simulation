@@ -47,6 +47,7 @@ import { objectModel, type ObjectKind } from './objects/catalog.ts';
 import { MAX_LAMPS, type ObjectModel, type Opening } from './objects/model.ts';
 import type { Movement } from './objects/motions.ts';
 import type { WornPath } from './paths.ts';
+import { planWays, stretchesOf, type Way } from './ways.ts';
 import type { Placement } from './settlement.ts';
 import type { Settling } from './settling.ts';
 import { SEA_LAMPS } from './shaders/sea.ts';
@@ -154,6 +155,7 @@ export class Town {
   private litTexture: DataTexture | null = null;
   private lampPlaces: DataTexture | null = null;
   private paths: readonly WornPath[] = [];
+  private ways: readonly Way[] = [];
   private rings: readonly Ring[] = [];
   /** What stands here has shaped the ground. */
   private readonly settled: GroundMap;
@@ -244,15 +246,15 @@ export class Town {
       () => 0,
     );
     this.setLights(new Float32Array(0), null);
-    this.setSettling({ obstacles: [], doorsteps: [] }, 0, 0);
+    this.setSettling({ obstacles: [], doorsteps: [] }, 0, new Vector4());
   }
 
   /**
-   * Shapes the ground around what stands here. `rain` is how much drips from the roofs, and
-   * `tended` how many people there still are to keep the ways free, both from 0 to 1.
+   * Shapes the ground around what stands here. `rain` is how much drips from the roofs, from 0 to
+   * 1, and `tread` holds what feet do to this ground, as `uTread` in the shaders.
    */
-  setSettling(settling: Settling, rain: number, tended: number): void {
-    this.settled.set(settling, rain, tended);
+  setSettling(settling: Settling, rain: number, tread: Vector4): void {
+    this.settled.set(settling, rain, tread);
     this.shadowsStale = true;
   }
 
@@ -312,6 +314,7 @@ export class Town {
       if (p.kind !== 'boulder' && p.kind !== 'spoil-heap' && p.kind !== 'stone')
         this.town = Math.max(this.town, away);
     });
+    if (paths !== this.paths) this.ways = paths.length > 0 ? planWays(placements, paths) : [];
     this.paths = paths;
     this.drawGround();
     this.copiesStale = true;
@@ -412,16 +415,17 @@ export class Town {
    */
   private drawGround(): void {
     const { rings } = this;
-    const shown = this.paths.filter((path) => (this.grown[path.placement] ?? 0) > 0.2);
+    const stretches = stretchesOf(this.ways, (row) => this.grown[row] ?? 0);
+    this.settled.setWays(stretches);
     const area = this.own.uWornArea;
-    if (shown.length + rings.length === 0) {
+    if (stretches.length + rings.length === 0) {
       area.set(1, 0);
       return;
     }
     const size = 1024;
     let half = 120;
-    for (const { points } of shown)
-      for (const value of points) half = Math.max(half, Math.abs(value) + 20);
+    for (const { from } of stretches)
+      for (const value of from) half = Math.max(half, Math.abs(value) + 20);
     half = Math.min(half, 420);
     // Reactors and wells stand farther out than any path leads.
     for (const { x, z, radius } of rings)
@@ -440,22 +444,21 @@ export class Town {
     context.globalCompositeOperation = 'lighter';
     context.lineCap = 'round';
     context.lineJoin = 'round';
-    for (const { points, width } of shown) {
-      // Wide and faint, then narrow and clear. Shared stretches add up.
+    // Seen from far away, a way is only a tone. Near the eye, `GroundMap` draws the same ways.
+    context.globalCompositeOperation = 'lighten';
+    for (const { from, to, half: beside, pressed } of stretches)
       for (const [wide, level] of [
-        [width * 3.4, 0.07],
-        [width * 1.7, 0.16],
-        [width * 0.8, 0.22],
+        [beside * 3, 0.45],
+        [beside * 1.8, 1],
       ] as const) {
-        context.strokeStyle = `rgba(255,0,0,${level})`;
+        context.strokeStyle = `rgb(${Math.round(255 * pressed * level)},0,0)`;
         context.lineWidth = wide;
         context.beginPath();
-        context.moveTo(points[0]!, points[1]!);
-        for (let i = 2; i + 3 < points.length; i += 4)
-          context.quadraticCurveTo(points[i]!, points[i + 1]!, points[i + 2]!, points[i + 3]!);
+        context.moveTo(...from);
+        context.lineTo(...to);
         context.stroke();
       }
-    }
+    context.globalCompositeOperation = 'lighter';
     // Where two rings meet, both warm the ground, so they join into one clearing.
     for (const { x, z, radius } of rings) {
       const far = radius * RING_FADES[1];

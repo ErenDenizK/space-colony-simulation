@@ -8,6 +8,7 @@ import { DYE_STEP, DYES } from '../objects/people.ts';
 import { AIR, LAY, LIGHT } from './air.ts';
 import { MOTION } from './motion.ts';
 import { NEAR_AIR, RAY } from './passes.ts';
+import { ROCK } from './rock.ts';
 import { SETTLED_MAP } from './settled.ts';
 import { GROUND } from './terrain.ts';
 
@@ -215,6 +216,7 @@ precision highp sampler2DShadow;
 ${AIR}
 ${LIGHT}
 ${GROUND}
+${ROCK}
 ${BARS}
 #if defined(BAR) && BAR == FAR
 ${RAY}
@@ -354,24 +356,8 @@ vec3 shaded() {
         mixed, 0.0, worn, n, soilOpen);
     }
   } else if (finish == 5) {
-    // Loose rock comes from the walls around, each piece from its own layer.
-    vec3 planet = onPlanet(vPosition);
     float size = length(vPlace[0].xyz);
-    vec3 on = vLocal * size;
-    float layer = vState.z * 900.0 + on.y * 6.0;
-    vec3 dust = mix(uPlain, uFrostColor, uFrost);
-    color = mix(groundColor(vPosition, planet, layer, 0.0, 0.8, 0.5), uPatch * 0.62, 0.42);
-    // It broke, so its faces are rough, and grit has pitted them.
-    float close = 1.0 - smoothstep(12.0, 45.0, away / max(size, 0.4));
-    vec4 broken = texture(uNoise, on / 2.3 + vState.z * 7.0);
-    vec4 pitted = texture(uNoise, on.zxy / 0.71 + vState.z * 3.0);
-    n = unit(n + (broken.rgb - 0.5) * 0.34 + (pitted.gbr - 0.5) * 0.42 * close);
-    level = dot(n, up);
-    color *= 0.72 + 0.4 * broken.g + 0.26 * (pitted.r - 0.5) * close;
-    // Dust lies on what faces the sky, and soil has stuck to its foot.
-    color = mix(color, dust, 0.6 * smoothstep(0.5, 0.95, level + (pitted.g - 0.5) * 0.4));
-    float foot = vPosition.y - vPlace[3].y - 0.12 * size + (broken.r - 0.5) * 0.16 * size;
-    color = mix(color, dust * 0.86, 0.75 * smoothstep(0.24 * size, 0.0, foot));
+    color = rockColor(vPosition, vLocal * size, up, size, vPosition.y - vPlace[3].y - 0.12 * size, vState.z, away, n);
   } else {
     bool cloud = uCloudWorld > 0.5;
     vec3 grime = settling();

@@ -14,22 +14,22 @@ import {
   InstancedBufferAttribute,
   InstancedBufferGeometry,
   LinearFilter,
+  MaxEquation,
   Mesh,
   OneFactor,
   OrthographicCamera,
   RawShaderMaterial,
   RGBAFormat,
   Scene,
-  SrcColorFactor,
   Vector3,
   Vector4,
   WebGLRenderTarget,
-  ZeroFactor,
   type IUniform,
   type WebGLRenderer,
 } from 'three';
 import type { Settling } from './settling.ts';
-import { SETTLING_FRAGMENT, SETTLING_VERTEX, SETTLING_WAYS_FRAGMENT } from './shaders/settled.ts';
+import { SETTLING_FRAGMENT, SETTLING_VERTEX } from './shaders/settled.ts';
+import type { Stretch } from './ways.ts';
 
 /** Half the width of the fine map around the eye, and how far the eye goes before it follows. */
 export const NEAR_HALF = 40;
@@ -47,16 +47,16 @@ export class GroundMap {
     uSettled: WebGLRenderTarget['texture'];
     uSettledTown: Vector4;
     uSettledNear: Vector4;
+    uTread: Vector4;
   };
   private readonly renderer: WebGLRenderer;
   private readonly target: WebGLRenderTarget;
   private readonly scene = new Scene();
   private readonly laid: Mesh;
-  private readonly swept: Mesh;
-  private readonly trodden: Mesh;
+  private readonly doors: Mesh;
+  private readonly ways: Mesh;
   private readonly tile = new Vector4();
   private readonly rain: IUniform<number> = { value: 0 };
-  private readonly tended: IUniform<number> = { value: 1 };
   private townStale = true;
   private nearStale = true;
   private isEmpty = true;
@@ -74,54 +74,46 @@ export class GroundMap {
       uSettled: this.target.texture,
       uSettledTown: new Vector4(0, 0, 1, 0),
       uSettledNear: new Vector4(0, 0, 1, 0),
+      uTread: new Vector4(),
     };
     const uniforms = {
       uNoise: shared.uNoise!,
       uWind: shared.uWind!,
-      uWorn: shared.uWorn!,
-      uWornArea: shared.uWornArea!,
       uTile: { value: this.tile },
       uRain: this.rain,
-      uTended: this.tended,
     };
-    const material = (
-      fragmentShader: string,
-      defines: Record<string, number>,
-      multiplies = false,
-    ): RawShaderMaterial =>
-      new RawShaderMaterial({
+    const layer = (order: number, defines: Record<string, number>, joins: boolean): Mesh => {
+      const shape = new RawShaderMaterial({
         glslVersion: GLSL3,
         vertexShader: SETTLING_VERTEX,
-        fragmentShader,
+        fragmentShader: SETTLING_FRAGMENT,
         uniforms,
-        defines,
+        defines: { ...defines, TILE: size },
         depthTest: false,
         depthWrite: false,
         transparent: true,
         blending: CustomBlending,
-        blendEquation: AddEquation,
-        blendSrc: multiplies ? ZeroFactor : OneFactor,
-        blendDst: multiplies ? SrcColorFactor : OneFactor,
-        blendSrcAlpha: multiplies ? ZeroFactor : OneFactor,
-        blendDstAlpha: OneFactor,
+        // Drifts add up. Where two ways meet, the ground is not pressed twice.
+        blendEquation: joins ? MaxEquation : AddEquation,
+        blendSrc: OneFactor,
+        blendDst: OneFactor,
       });
-    const layer = (shape: RawShaderMaterial, order: number): Mesh => {
       const mesh = new Mesh(rectangles([]), shape);
       mesh.frustumCulled = false;
       mesh.renderOrder = order;
       this.scene.add(mesh);
       return mesh;
     };
-    this.laid = layer(material(SETTLING_FRAGMENT, {}), 0);
-    layer(material(SETTLING_WAYS_FRAGMENT, { WAYS: 1 }, true), 1).geometry = rectangles([[]]);
-    this.swept = layer(material(SETTLING_FRAGMENT, { SWEPT: 1 }, true), 2);
-    this.trodden = layer(material(SETTLING_FRAGMENT, { SWEPT: 2 }), 3);
+    this.laid = layer(0, {}, false);
+    this.doors = layer(1, { SWEPT: 1 }, true);
+    this.ways = layer(2, { WAYS: 1 }, true);
   }
 
-  set({ obstacles, doorsteps }: Settling, rain: number, tended: number): void {
+  /** Takes what stands in the town. `tread` holds what `treadOf` says of its ground. */
+  set({ obstacles, doorsteps }: Settling, rain: number, tread: Vector4): void {
     this.isEmpty = obstacles.length + doorsteps.length === 0;
     this.rain.value = rain;
-    this.tended.value = tended;
+    this.uniforms.uTread.copy(tread);
     this.laid.geometry.dispose();
     this.laid.geometry = rectangles(
       obstacles.map((o) => [
@@ -130,8 +122,8 @@ export class GroundMap {
         ...[o.grown, o.buried, o.isStone ? 1 : 0, o.banked],
       ]),
     );
-    this.swept.geometry.dispose();
-    this.swept.geometry = this.trodden.geometry = rectangles(
+    this.doors.geometry.dispose();
+    this.doors.geometry = rectangles(
       doorsteps.map((d) => [
         ...[d.x, d.z, Math.sin(d.heading), Math.cos(d.heading)],
         ...[d.radius, d.radius, 1, Math.abs(d.x * 0.37 + d.z * 0.61) % 1],
@@ -142,6 +134,19 @@ export class GroundMap {
     for (const { x, z, isStone } of obstacles)
       if (!isStone) half = Math.max(half, Math.abs(x) + 30, Math.abs(z) + 30);
     this.uniforms.uSettledTown.set(0, 0, Math.min(half, TOWN_HALF), this.isEmpty ? 0 : 1);
+    this.forget();
+  }
+
+  /** Takes the ways on which people go. */
+  setWays(stretches: readonly Stretch[]): void {
+    this.ways.geometry.dispose();
+    this.ways.geometry = rectangles(
+      stretches.map(({ from, to, half, pressed }) => [
+        ...[from[0], from[1], to[0], to[1]],
+        ...[half, pressed, 0, 0.37],
+        ...[0, 0, 0, 0],
+      ]),
+    );
     this.forget();
   }
 

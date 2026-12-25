@@ -19,6 +19,11 @@ export interface TerrainMeshData {
   normals: Int16Array<ArrayBuffer>;
   /** Rock, dune crest, soft patch, and openness to the sky, from 0 to 255. */
   ground: Uint8Array<ArrayBuffer>;
+  /**
+   * What lies on the rock, from 0 to 255: how deep (see `DEEPEST`), how coarse, and the number that
+   * stays the same down a slope. The fourth value is free.
+   */
+  cover: Uint8Array<ArrayBuffer>;
   /** Height above the sea in meters, cut off at 100. */
   sea: Float32Array<ArrayBuffer>;
   indices: Uint32Array<ArrayBuffer>;
@@ -34,6 +39,9 @@ export interface TerrainPatch {
   center: [number, number, number];
   radius: number;
 }
+
+/** Loose ground is stored from as far below 0 as above it, in meters. Below 0, rock stands out. */
+export const DEEPEST = 8;
 
 /** Patches from the middle outward, and around it. */
 const PATCH_BANDS = 10;
@@ -66,6 +74,7 @@ export function buildTerrainMesh(
   const positions = new Float32Array(count * 3);
   const heights = new Float32Array(count);
   const ground = new Uint8Array(count * 4);
+  const cover = new Uint8Array(count * 4);
   const sea = new Float32Array(count);
 
   const place = (index: number, x: number, y: number, z: number, spacing: number): void => {
@@ -82,6 +91,10 @@ export function buildTerrainMesh(
     ground[index * 4 + 1] = Math.round(s.dune * 255);
     ground[index * 4 + 2] = Math.round(s.patch * 255);
     ground[index * 4 + 3] = 255;
+    const deep = Math.max(-1, Math.min(1, s.deep / DEEPEST));
+    cover[index * 4] = Math.round((deep * 0.5 + 0.5) * 255);
+    cover[index * 4 + 1] = Math.round(s.coarse * 255);
+    cover[index * 4 + 2] = Math.round(s.fall * 255);
     sea[index] = Math.min(s.aboveSea, 100);
   };
 
@@ -169,7 +182,8 @@ export function buildTerrainMesh(
     }
   }
 
-  return { positions, normals: smoothNormals(positions, indices), ground, sea, indices, patches };
+  const normals = smoothNormals(positions, indices);
+  return { positions, normals, ground, cover, sea, indices, patches };
 }
 
 function ballAround(
