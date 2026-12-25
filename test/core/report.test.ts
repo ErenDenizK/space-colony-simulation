@@ -14,7 +14,6 @@ import { writeReport } from '../../src/core/colony/report.ts';
 import { roomForAll } from '../../src/core/colony/systems/supply.ts';
 import type { ColonyContext, EventCause, ShortageKind } from '../../src/core/colony/types.ts';
 import { createExperiment } from '../../src/core/experiment.ts';
-import { generatePlanet } from '../../src/core/planet/generate.ts';
 import { findPreset } from '../../src/core/planet/presets.ts';
 
 const WHY: EventCause[] = [{ fact: 'It is a test.' }];
@@ -206,11 +205,12 @@ describe('the trail in the report', () => {
 
 describe('a vote to go home', () => {
   it('promises one ship only where one is enough', () => {
+    // A crowded colony on Venus that gives up in its fortieth year.
     const run = runColony(
-      createExperiment(generatePlanet(14), 1, { crew: 300, cargoTonnes: 3_300 }, 25),
+      createExperiment(findPreset('venus'), 5, { crew: 200, cargoTonnes: 2_200 }, 55),
     );
     const { log } = run.state;
-    const vote = log.find((event) => event.text.startsWith('The colony votes to go home.'))!;
+    const vote = log.find((event) => event.text.startsWith('The colony votes to go home'))!;
     const [, said] = /carry (\d+) people/.exec(vote.text)!;
     expect(Number(said)).toBeGreaterThan(roomForAll(run));
     const ships = log.filter((event) => event.kind === 'departure' && event.id > vote.id);
