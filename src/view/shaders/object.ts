@@ -133,7 +133,6 @@ ${NEAR_AIR}
 uniform sampler2D uDepth;
 uniform vec3 uForward;
 #endif
-uniform vec3 cameraPosition;
 uniform sampler2D uLit;
 uniform vec3 uLamps[8];
 in vec3 vPosition;

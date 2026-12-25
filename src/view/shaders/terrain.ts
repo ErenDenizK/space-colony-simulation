@@ -25,6 +25,7 @@ void main() {
 
 /** Colors of open ground and rock. Objects banked with soil use the same function. */
 export const GROUND = /* glsl */ `
+uniform vec3 cameraPosition;
 uniform vec3 uPlain;
 uniform vec3 uPatch;
 uniform vec3 uFrostColor;
@@ -47,7 +48,14 @@ vec2 climateAt(vec3 planet) {
 
 /** Color of the ground. \`walls\` is 1 on bare rock and 0 on open ground. */
 vec3 groundColor(vec3 p, vec3 planet, float altitude, float level, float walls, float soft) {
-  vec3 color = mix(uPlain, uPatch, smoothstep(0.35, 0.85, soft) * 0.75);
+  // Dust drifts over old ground in wide sheets. Halfway down, this is what the eye reads.
+  vec4 wide = texture(uNoise, planet / 8800.0);
+  vec4 near = texture(uNoise, planet / vec3(2900.0, 2100.0, 2900.0));
+  float drift = smoothstep(0.26, 0.74, wide.g * 0.55 + near.r * 0.45);
+  // From orbit, all these sheets together would look like camouflage.
+  drift = mix(drift, 0.6, smoothstep(5000.0, 30000.0, length(cameraPosition - p)));
+  vec3 color = mix(uPlain, uPatch, clamp(smoothstep(0.35, 0.85, soft) * 0.6 + (1.0 - drift) * 0.4, 0.0, 1.0));
+  color *= mix(0.8, 1.1, drift);
   float warp = texture(uNoise, planet / 2300.0).g - 0.5;
   float band = (altitude + warp * 26.0) / uStrataHeight;
   vec3 rock = texture(uStrata, vec2(band, 0.5)).rgb;
@@ -63,7 +71,6 @@ precision highp sampler2DShadow;
 ${AIR}
 ${LIGHT}
 ${GROUND}
-uniform vec3 cameraPosition;
 uniform vec3 uSeaColor;
 uniform vec3 uIceColor;
 uniform float uSea; // 1 with a sea
