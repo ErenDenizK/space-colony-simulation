@@ -93,6 +93,8 @@ export interface Quality {
   name: 'low' | 'medium' | 'high';
   /** Largest number of device pixels per CSS pixel. */
   pixelRatio: number;
+  /** Most pixels in one picture, in millions, so that a huge screen does not become slow. */
+  megapixels: number;
   samples: number;
   /** Size of the air image relative to the screen. */
   airScale: number;
@@ -107,6 +109,7 @@ export const QUALITIES: Record<Quality['name'], Quality> = {
   low: {
     name: 'low',
     pixelRatio: 1.25,
+    megapixels: 1.6,
     samples: 0,
     airScale: 0.34,
     airSteps: 14,
@@ -117,6 +120,7 @@ export const QUALITIES: Record<Quality['name'], Quality> = {
   medium: {
     name: 'medium',
     pixelRatio: 1.5,
+    megapixels: 3.6,
     samples: 4,
     airScale: 0.5,
     airSteps: 22,
@@ -127,6 +131,7 @@ export const QUALITIES: Record<Quality['name'], Quality> = {
   high: {
     name: 'high',
     pixelRatio: 2,
+    megapixels: 6,
     samples: 4,
     airScale: 0.5,
     airSteps: 32,
@@ -871,7 +876,8 @@ export class Stage {
   }
 
   resize(width: number, height: number, pixelRatio: number): void {
-    const ratio = Math.min(pixelRatio, this.quality.pixelRatio);
+    const most = Math.sqrt((this.quality.megapixels * 1e6) / Math.max(1, width * height));
+    const ratio = Math.min(pixelRatio, this.quality.pixelRatio, most);
     this.renderer.setPixelRatio(ratio);
     this.renderer.setSize(width, height, false);
     this.camera.aspect = width / height;

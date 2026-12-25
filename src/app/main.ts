@@ -1048,14 +1048,22 @@ function resize(): void {
   dirty = true;
 }
 
-/** Draws fewer pixels when frames take too long. Only judged while everything moves. */
+/**
+ * Draws fewer pixels when frames take too long. Only judged while everything moves.
+ *
+ * One long frame says nothing: a program was made ready, or the page lay behind another. The
+ * frame in the middle counts, and a very slow machine does not have to wait for 24 of them.
+ */
 function adapt(elapsed: number): void {
+  // Whoever asks for a quality in the address gets it.
+  if (options.has('quality') || elapsed > 1000) return;
   frameTimes.push(elapsed);
-  if (frameTimes.length < 24) return;
-  const middle = frameTimes.sort((a, b) => a - b)[12]!;
+  const spent = frameTimes.reduce((sum, time) => sum + time, 0);
+  if (frameTimes.length < (spent > 1500 ? 9 : 24)) return;
+  const middle = frameTimes.sort((a, b) => a - b)[frameTimes.length >> 1]!;
   frameTimes.length = 0;
   if (middle > 30 && scale > 0.5) {
-    scale = Math.max(0.5, scale * 0.82);
+    scale = Math.max(0.5, scale * clamp(Math.sqrt(24 / middle), 0.6, 0.85));
     resize();
   }
 }
@@ -1064,7 +1072,8 @@ let last = performance.now();
 let lastMoment = 0;
 
 function frame(now: number): void {
-  const seconds = Math.min(0.1, (now - last) / 1000);
+  const elapsed = now - last;
+  const seconds = Math.min(0.1, elapsed / 1000);
   last = now;
   let moving = now < movingUntil;
 
@@ -1147,7 +1156,7 @@ function frame(now: number): void {
     view.covered.bottom = wide ? 0 : clamp((innerHeight - bounds.top) / innerHeight, 0, 0.7);
     placeBorder();
     view.render(innerWidth / innerHeight);
-    if (moving && seconds < 0.1) adapt(seconds * 1000);
+    if (moving) adapt(elapsed);
     dirty = false;
   }
   requestAnimationFrame(frame);
