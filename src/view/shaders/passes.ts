@@ -177,7 +177,7 @@ Cloud marchCloud(vec3 from, vec3 ray, float t0, float t1, float cosine) {
     }
     // The low parts of a deck lie deeper in the air and in the shade of the rest.
     slopes *= mix(1.0, 0.66 + 0.42 * smoothstep(0.2, 0.95, deckTop(q, high)), over);
-    slopes *= 1.0 + over * high * clamp(cloudRelief(q) * 1.9, -0.45, 0.3);
+    slopes *= 1.0 + over * high * clamp(cloudRelief(q) * 2.6, -0.6, 0.32);
   }
   for (int i = 0; i < CLOUD_STEPS; i++) {
     float t = t0 + (float(i) + 0.5) * dt;
@@ -269,6 +269,17 @@ void main() {
     }
   }
 
+  float belts = 1.0;
+  float smog = highAbove() * smoothstep(1.0, 4.0, uHaze.g * uHazeHeight);
+  if (smog > 0.0) {
+    vec3 q = normalize(from + ray * t0);
+    q = uTurn[0] * q.x + uTurn[1] * q.y + uTurn[2] * q.z;
+    float bend = (textureLod(uNoise, q * 0.7, 0.0).r - 0.5) * 0.12;
+    float wide = textureLod(uNoise, vec3(q.x * 0.12, (q.y + bend) * 0.9 + 0.3, q.z * 0.12), 0.0).g;
+    float thin = textureLod(uNoise, vec3(q.x * 0.3, (q.y + bend) * 3.4, q.z * 0.3), 0.0).r;
+    belts = 1.0 + smog * (0.45 * smoothstep(0.2, 0.8, wide) + 0.3 * (thin - 0.5));
+  }
+
   // Steps crowd near an eye inside the air and spread evenly for an eye outside it.
   float height0 = length(from) - uRadius;
   float crowd = mix(2.1, 1.0, smoothstep(0.15, 1.0, height0 / uAirTop));
@@ -290,7 +301,8 @@ void main() {
     vec3 gas = uGas * exp(-height / uGasHeight);
     vec3 haze = uHaze * exp(-height / uHazeHeight) * hazePattern(site, height);
     vec3 lost = max(gas + haze, vec3(1e-9));
-    vec3 dust = haze * uHazeAlbedo;
+    // Winds draw smog out along the lines of latitude, so its color changes in wide belts.
+    vec3 dust = haze * pow(uHazeAlbedo, vec3(belts));
     // Shafts of light stand in the air under a gap in the clouds.
     vec3 fall = site - uStarDirection * height / max(sine, 0.08);
     float shaft = height < uCloud.z ? mix(GAP_SHAFT, 1.0, cloudGap(fall.xz, height)) : 1.0;

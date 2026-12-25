@@ -179,7 +179,7 @@ export const WORLDS: readonly World[] = [
 
 /** By day the whole globe, at dusk the line between day and night, at night a thin crescent. */
 export const SPACE: Record<Hour, NonNullable<LabShot['space']>> = {
-  noon: { radii: 2.5, height: 38, fromStar: 48, toMiddle: 0.86, fov: 34, shift: [0, 0] },
+  noon: { radii: 2.5, height: 38, fromStar: 48, toMiddle: 0.86, fov: 27, shift: [0.17, 0.04] },
   dusk: { radii: 1.25, height: 50, fromStar: 104, toMiddle: 0.42, fov: 40, shift: [0.03, 0.02] },
   night: { radii: 1.9, height: 34, fromStar: 146, toMiddle: 0.72, fov: 38, shift: [0, 0] },
 };

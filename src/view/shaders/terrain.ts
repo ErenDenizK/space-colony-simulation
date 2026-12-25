@@ -292,6 +292,37 @@ vec3 molten(vec3 planet, float basin, float away) {
   return uEmber * heat * mix(vec3(1.0, 0.075, 0.008), vec3(1.0, 0.27, 0.04), clamp(heat, 0.0, 1.0));
 }
 
+/**
+ * Craters on the globe, for an eye too far away for those of \`grain\`. At most one lies in each
+ * cell of space. Returns the slope along the planet's axes, and how deep inside one a place is.
+ */
+vec4 craters(vec3 q, float size, float foot) {
+  float keep = 1.0 - smoothstep(0.03, 0.1, foot / size);
+  if (keep <= 0.0) return vec4(0.0);
+  vec4 sum = vec4(0.0);
+  vec3 at = q / size;
+  vec3 home = floor(at - 0.5);
+  float r = length(at);
+  for (int i = 0; i < 8; i++) {
+    vec3 cell = home + vec3(i & 1, (i >> 1) & 1, i >> 2);
+    vec3 h = hash3(cell.xy + cell.z * vec2(37.0, 113.0) + size);
+    vec3 middle = cell + 0.25 + 0.5 * h;
+    float off = (length(middle) - r) / 0.4;
+    float luck = fract(h.x * 13.7 + h.y * 5.1);
+    // Small ones are far more common than large ones.
+    float radius = mix(0.1, 0.4, luck * luck * luck) * sqrt(max(1.0 - off * off, 0.0));
+    if (radius < 0.03) continue;
+    vec3 to = at - normalize(middle) * r;
+    float d = length(to) / radius;
+    if (d >= 1.5) continue;
+    float slope = d < 1.0 ? 1.1 * d * smoothstep(1.0, 0.86, d) * smoothstep(0.2, 0.75, d)
+      : -0.5 * smoothstep(1.5, 1.04, d) * smoothstep(1.0, 1.04, d);
+    float fresh = mix(0.25, 1.0, h.z * h.z);
+    sum += keep * fresh * vec4(to / max(length(to), 1e-4) * slope, 1.0 - smoothstep(0.6, 1.0, d));
+  }
+  return sum;
+}
+
 void main() {
   vec3 fromCenter = vPosition - uCenter;
   float r = length(fromCenter);
@@ -359,6 +390,17 @@ void main() {
     color = coveredGround(stand, planet, altitude, level, walls, bare, vGround.b, vGround.g, worn, marks, away, n, open);
   }
 
+  float whole = smoothstep(6000.0, 20000.0, away);
+  if (uGrain.y > 0.0 && whole > 0.0) {
+    vec3 q = normalize(planet) * uRadius;
+    float foot = max(length(dFdx(planet)), length(dFdy(planet)));
+    vec4 all = craters(q, 7900.0, foot) + craters(q, 3700.0, foot) + craters(q, 1700.0, foot) + craters(q, 800.0, foot);
+    all *= whole * uGrain.y;
+    n = normalize(n - 0.75 * vec3(dot(uTurn[0], all.xyz), dot(uTurn[1], all.xyz), dot(uTurn[2], all.xyz)));
+    // Old lava has filled the lowest plains, and it is darker than the hills.
+    color *= mix(1.0, 0.68 + 0.4 * smoothstep(0.3, 0.68, texture(uNoise, planet / 61000.0 + 0.2).g * 0.8 + texture(uNoise, planet / 9000.0).r * 0.2), whole);
+  }
+
   float wet = 0.0;
   float ice = 0.0;
   float glazed = 0.0;
@@ -378,7 +420,20 @@ void main() {
     float wide = mix(4.0, 60.0, smoothstep(0.45, 0.85, drifted.a));
     float leads = smoothstep(wide + foot, wide * 0.5, net(bent / 1500.0) * 1500.0) * smoothstep(0.3, 0.6, drifted.a)
       + 0.5 * smoothstep(9.0 + foot, 3.0, net(bent / 380.0 + 7.0) * 380.0) * smoothstep(0.42, 0.7, drifted.b);
-    leads = min(leads, 1.0) * (1.0 - smoothstep(14.0, 60.0, foot)) * (1.0 - smoothstep(8000.0, 15000.0, length(vPosition.xz)));
+    leads = min(leads, 1.0) * (1.0 - smoothstep(14.0, 60.0, foot)) * (1.0 - smoothstep(6000.0, 14000.0, away)) * (1.0 - smoothstep(8000.0, 15000.0, length(vPosition.xz)));
+    // From orbit, only the longest cracks show: dark lines that bend and cross over half the globe.
+    float orbit = smoothstep(9000.0, 24000.0, away);
+    float cracked = 0.0;
+    for (int i = 0; i < 3; i++) {
+      float size = 52000.0 / (1.0 + 1.3 * float(i));
+      vec4 field = texture(uNoise, planet / size + 0.23 * float(i));
+      float v = (i == 1 ? field.g : field.r) + 0.05 * (drifted.g - 0.5) - 0.5;
+      float width = max(fwidth(v), 1e-4);
+      cracked = max(cracked, (1.0 - 0.28 * float(i)) * smoothstep(1.1, 0.2, abs(v) / width) * smoothstep(0.35, 0.65, field.b));
+    }
+    leads = max(leads, orbit * cracked);
+    // Bare ice is dark and clear, and snow lies on it in great pale sheets.
+    float sheet = smoothstep(0.36, 0.62, texture(uNoise, planet / 38000.0 + 0.4).r * 0.7 + drifted.r * 0.3);
     // From orbit these drifts would look like woven cloth.
     float snowed = 0.9 + (0.22 * texture(uNoise, planet / 1500.0).g - 0.1 * texture(uNoise, planet / 420.0).r - 0.06) * (1.0 - smoothstep(4000.0, 20000.0, away));
     // Shallow water shows a little of its bed.
@@ -391,6 +446,7 @@ void main() {
     float cracks = smoothstep(0.05 + foot * 0.7, 0.0, net(vPosition.xz / 9.0 + wave(vPosition.xz / 4.0).yz * 0.2) * 9.0) * (1.0 - smoothstep(0.3, 1.5, foot));
     vec3 clear = mix(uSeaColor * 1.3, uIceColor * 0.42, cracks);
     vec3 iced = mix(uIceColor * snowed, mix(clear, uFrostColor * 0.85, tails), bareIce);
+    iced = mix(iced, mix(uSeaColor * 1.5 + uIceColor * 0.16, uIceColor * 0.92, sheet), orbit * 0.85);
     skin.film = mix(skin.film, 0.0, wet);
     skin.damp *= 1.0 - wet;
     skin.snow = mix(skin.snow, mix(1.0, tails, bareIce), wet * ice);

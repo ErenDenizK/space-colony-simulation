@@ -973,10 +973,15 @@ export class Stage {
 
   /**
    * Chooses how bright the picture is, as an eye would. It depends on the light
-   * at the settlement and on the height of the eye, never on what is in view,
+   * at the settlement and on the place of the eye, never on what is in view,
    * so nothing can make it flicker.
    */
-  private adapt(height: number, altitude: number, airs: readonly AirTables[]): void {
+  private adapt(
+    height: number,
+    altitude: number,
+    facing: number,
+    airs: readonly AirTables[],
+  ): void {
     const { look } = this.world!;
     const star = look.star;
     const sine = this.starDirection.y;
@@ -986,16 +991,16 @@ export class Stage {
       // Broken clouds let the star through where the eye goes.
       const covered = 1 - look.cloud.coverage * 0.55 * (1 - this.town.broken(look));
       // Walls and slopes face a low star, so the eye never adapts to level ground alone.
-      const facing = Math.max(sine, 0.14 * smoothstep(-0.03, 0.03, sine)) * covered;
+      const leaning = Math.max(sine, 0.14 * smoothstep(-0.03, 0.03, sine)) * covered;
       // With two futures in one picture, the eye settles between their skies.
       const under = (air: AirTables): number => {
         const { direct, sky } = lightAtSite(look, air, look.floatHeight, sine);
         return (
           star.irradiance *
           luminance([
-            (direct[0] * facing + sky[0]) * star.color[0],
-            (direct[1] * facing + sky[1]) * star.color[1],
-            (direct[2] * facing + sky[2]) * star.color[2],
+            (direct[0] * leaning + sky[0]) * star.color[0],
+            (direct[1] * leaning + sky[1]) * star.color[1],
+            (direct[2] * leaning + sky[2]) * star.color[2],
           ])
         );
       };
@@ -1032,12 +1037,21 @@ export class Stage {
       ? 4.1 /
         Math.pow(star.irradiance * (0.35 + lerp(ground, 0.78, deck)), 0.85) /
         // A deck under a high star is the brightest thing there is.
-        (1 + 0.8 * (look.cloudWorld ? 1 : deck) * smoothstep(0.35, 0.85, sine))
+        (1 + 0.8 * (look.cloudWorld ? 1 : deck) * smoothstep(0.35, 0.85, sine)) /
+        // Smog takes most of the light in, so a globe under it stays darker than one of ground.
+        lerp(1, 0.75, lid)
       : near;
-    const exposure = Math.exp(lerp(Math.log(near), Math.log(orbit), height));
+    // Behind the planet only a crescent is lit. Without air to carry its light, the eye opens up.
+    const airless = look.surfaceBar < 1e-3;
+    const behind = star && airless ? smoothstep(0.4, 0.8, -facing) : 0;
+    const exposure = Math.exp(
+      lerp(Math.log(near), Math.log(orbit * lerp(airless ? 0.62 : 1, 9, behind)), height),
+    );
     this.exposureNow = exposure;
     const develop = this.developMaterial.uniforms;
-    develop.uContrast!.value = lerp(1.35, 1.45, height);
+    develop.uContrast!.value = lerp(1.35, 1.5, height);
+    // Air between the eye and the ground pales colors, and in orbit there is none.
+    develop.uVivid!.value = lerp(0.4, lerp(0.95, 0.12, lid), height);
     // What the eye has adapted to stays; what is brighter or darker moves away from it.
     develop.uPivot!.value = lerp(key * 0.8, 0.24, height);
     this.shared.uExposure!.value = exposure;
@@ -1058,9 +1072,9 @@ export class Stage {
     if (star) {
       const { adapted } = this.world!;
       const seen: Rgb = [
-        star.color[0] * adapted[0],
-        star.color[1] * adapted[1],
-        star.color[2] * adapted[2],
+        star.color[0] * lerp(adapted.below[0], adapted.above[0], height),
+        star.color[1] * lerp(adapted.below[1], adapted.above[1], height),
+        star.color[2] * lerp(adapted.below[2], adapted.above[2], height),
       ];
       (this.shared.uStarLight!.value as Vector3).copy(vector(seen, star.irradiance));
       const disc = this.composeMaterial.uniforms;
@@ -1129,6 +1143,11 @@ export class Stage {
     this.adapt(
       eye.height,
       eye.position.y,
+      eye.position
+        .clone()
+        .sub(shared.uCenter!.value as Vector3)
+        .normalize()
+        .dot(this.starDirection),
       parts.map(({ town }) => this.airOver(town).tables),
     );
 

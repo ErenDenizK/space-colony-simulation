@@ -21,7 +21,7 @@ export interface WorldData {
   look: Look;
   air: AirTables;
   /** How far an eye that lives here weakens or strengthens red, green, and blue. */
-  adapted: Rgb;
+  adapted: { below: Rgb; above: Rgb };
   frame: SiteFrame;
   mesh: TerrainMeshData;
   /** Null for a clear sky. */
@@ -69,8 +69,8 @@ const WHITE_SINE = 0.5;
  * Whoever lives under a red star sees white walls as white, as people do under an old light bulb.
  * The reference is the light at noon, so evenings still turn warm and nights blue.
  */
-function adaptedTo(look: Look, tables: AirTables): Rgb {
-  if (!look.star) return [1, 1, 1];
+function adaptedTo(look: Look, tables: AirTables): WorldData['adapted'] {
+  if (!look.star) return { below: [1, 1, 1], above: [1, 1, 1] };
   const { color } = look.star;
   const { direct, sky } = lightAtSite(look, tables, look.floatHeight, WHITE_SINE);
   const air: Rgb = [0, 1, 2].map((i) => direct[i]! * 0.7 + sky[i]! + 1e-6) as unknown as Rgb;
@@ -80,8 +80,9 @@ function adaptedTo(look: Look, tables: AirTables): Rgb {
     const mean = 0.2126 * white[0] + 0.7152 * white[1] + 0.0722 * white[2];
     return white.map((c) => Math.pow(mean / Math.max(c, 1e-6), share));
   };
-  const lamp = gain(color, ADAPTATION);
-  return gain(air, forAir).map((g, i) => g * lamp[i]!) as unknown as Rgb;
+  const above = gain(color, ADAPTATION) as unknown as Rgb;
+  const below = gain(air, forAir).map((g, i) => g * above[i]!) as unknown as Rgb;
+  return { below, above };
 }
 
 function layAround(terrain: Terrain, frame: SiteFrame): WorldData['lay'] {
