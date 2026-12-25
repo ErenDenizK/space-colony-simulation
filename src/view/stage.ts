@@ -60,6 +60,7 @@ import { AIR_TABLES, lightAtSite, type AirTables } from './air.ts';
 import { Bodies, type BodySight, type ShownBody } from './bodies.ts';
 import type { CloudMap } from './clouds.ts';
 import type { ModelMaterials } from './copies.ts';
+import { takeFirstCorner } from './first-corner.ts';
 import { feelUniforms } from './floor.ts';
 import { showUnseen, unseenUniforms } from './unseen.ts';
 import { UNSEEN_FRAGMENT } from './shaders/unseen.ts';
@@ -548,6 +549,7 @@ export class Stage {
       alpha: false,
       powerPreference: 'high-performance',
     });
+    takeFirstCorner(this.renderer.getContext());
     this.renderer.autoClear = false;
     this.renderer.setClearColor(0x000000, 0);
     this.renderer.info.autoReset = false;
@@ -561,6 +563,7 @@ export class Stage {
     };
     // The graphics card may drop everything. three.js uploads it again, but not what was drawn once.
     canvas.addEventListener('webglcontextrestored', () => {
+      takeFirstCorner(this.renderer.getContext());
       for (const town of this.towns) town.forget();
     });
 
