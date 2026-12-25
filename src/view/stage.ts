@@ -55,6 +55,9 @@ import { RandomStream } from '../core/random.ts';
 import { lightAtSite, type AirTable, type AirTables } from './air.ts';
 import type { CloudMap } from './clouds.ts';
 import type { ModelMaterials } from './copies.ts';
+import { feelUniforms } from './floor.ts';
+import { showUnseen, unseenUniforms } from './unseen.ts';
+import { UNSEEN_FRAGMENT } from './shaders/unseen.ts';
 import type { ClimateLook, Look, Medium, Rgb } from './look.ts';
 import { onArrival } from './objects/library.ts';
 import { MAX_LAMPS, type ObjectModel } from './objects/model.ts';
@@ -100,6 +103,8 @@ export interface Quality {
   airSteps: number;
   cloudSteps: number;
   shadowSize: number;
+  /** Width of the maps that hold the skin of the ground. */
+  floorSize: number;
   /** Segments of the terrain mesh around the settlement. */
   terrainSegments: number;
 }
@@ -113,6 +118,7 @@ export const QUALITIES: Record<Quality['name'], Quality> = {
     airSteps: 14,
     cloudSteps: 6,
     shadowSize: 1024,
+    floorSize: 768,
     terrainSegments: 360,
   },
   medium: {
@@ -123,6 +129,7 @@ export const QUALITIES: Record<Quality['name'], Quality> = {
     airSteps: 22,
     cloudSteps: 9,
     shadowSize: 2048,
+    floorSize: 1536,
     terrainSegments: 560,
   },
   high: {
@@ -133,6 +140,7 @@ export const QUALITIES: Record<Quality['name'], Quality> = {
     airSteps: 32,
     cloudSteps: 14,
     shadowSize: 2048,
+    floorSize: 2048,
     terrainSegments: 768,
   },
 };
@@ -165,8 +173,16 @@ const WARM: Rgb = [1, 0.62, 0.27];
 const STORM_DIMMING = 0.42;
 /** Focal length of a lens with this field of view on 35 mm film, in meters. */
 const FOCAL_LENGTH = 0.037;
-const NIGHT_BLUE: Rgb = [0.2, 0.42, 1];
-function lampUniforms({ lamps, outside }: ObjectModel): {
+/** Light of the stars. Blue, but only as much as shade needs: more would lie over all as a veil. */
+const NIGHT_BLUE: Rgb = [0.3, 0.5, 1];
+/** Strength of a lamp over a door or in a store, next to one in a room that has a window. */
+const PASSAGE_LAMP = 0.1;
+/** A lamp over a door only shows the way in. The window is what the eye should find first. */
+function lampStrength(room: number, windows: ObjectModel['windows']): number {
+  return windows.length === 0 || windows.some((one) => one.room === room) ? 1 : PASSAGE_LAMP;
+}
+
+function lampUniforms({ lamps, windows, outside }: ObjectModel): {
   uOutside: IUniform<number>;
   uLamps: IUniform<Vector4[]>;
   uLampShape: IUniform<Vector4[]>;
@@ -180,7 +196,11 @@ function lampUniforms({ lamps, outside }: ObjectModel): {
       ),
     },
     uLampShape: {
-      value: list.map((lamp) => new Vector4(...(lamp?.tint ?? [1, 1, 1]), lamp?.reach ?? 0)),
+      value: list.map((lamp) => {
+        const [r, g, b] = lamp?.tint ?? [1, 1, 1];
+        const strength = lamp ? lampStrength(lamp.room, windows) : 0;
+        return new Vector4(r * strength, g * strength, b * strength, lamp?.reach ?? 0);
+      }),
     },
   };
 }
@@ -323,6 +343,8 @@ export class Stage {
   private readonly downMaterial: RawShaderMaterial;
   private readonly upMaterial: RawShaderMaterial;
   private readonly lensMaterial: RawShaderMaterial;
+  /** Made when somebody first asks for it. */
+  private unseenMaterial: RawShaderMaterial | null = null;
   private readonly developMaterial: RawShaderMaterial;
   private readonly finishMaterial: RawShaderMaterial;
 
@@ -387,6 +409,10 @@ export class Stage {
       uSky: value<Texture | null>(null),
       uNoise: value(noise),
       uDrift: value(new Vector3()),
+      uLow: value(new Vector4()),
+      uLowColor: value(new Vector3()),
+      uShells: value([new Vector3(), new Vector3()]),
+      uVeil: value(new Vector2()),
       uCloud: value(new Vector4()),
       uCloudColor: value(new Vector3()),
       uCloudWorld: value(0),
@@ -415,7 +441,12 @@ export class Stage {
       uSea: value(0),
       uIceColor: value(new Vector3()),
       uClimate: value<Texture | null>(null),
-      uRipples: value(0),
+      uRays: value([0, 1, 2, 3, 4, 5].map(() => new Vector4())),
+      uFeel: value(new Vector4()),
+      uSnowFeel: value(new Vector4()),
+      uWindFeel: value(new Vector4()),
+      uFloor: value<Texture | null>(null),
+      uFloorTiles: value([new Vector3(), new Vector3(), new Vector3()]),
       uGrain: value(new Vector3()),
       uSeam: value(new Vector4()),
       uSoil: value(new Vector3()),
@@ -436,6 +467,7 @@ export class Stage {
       uGlowBoost: value(1),
       uEye: value(new Vector3()),
       uRay: value(new Matrix4()),
+      uToClip: value(new Matrix4()),
       uClip: value(new Vector2(0.1, 1000)),
       uForward: value(new Vector3()),
       uDepth: value<Texture | null>(null),
@@ -491,6 +523,7 @@ export class Stage {
       uGlowImage: value<Texture | null>(null),
       uGlowShare: value(0.1),
       uContrast: value(1),
+      uColorfulness: value(1),
       uPivot: value(0.2),
     });
     this.finishMaterial = this.pass(FINISH_FRAGMENT, {
@@ -509,6 +542,7 @@ export class Stage {
       materialsFor: (model) => this.materialsOf(model),
       depthTarget: (width, height) => this.depthTarget(width, height),
       shadowSize: this.quality.shadowSize,
+      floorSize: this.quality.floorSize,
       shadows: this.shadowScene,
       ground: this.terrainDepth,
     });
@@ -627,7 +661,17 @@ export class Stage {
     for (const shown of this.airs.values())
       for (const table of [shown.transmittance, shown.scatter, shown.sky]) table.dispose();
     this.airs.clear();
-    const { cloud } = look;
+    const { cloud, low } = look;
+    set('uLow', new Vector4(low.extinction, low.scaleHeight, low.forward, 0));
+    set('uLowColor', vector(low.color));
+    set(
+      'uShells',
+      [0, 1].map((i) => {
+        const shell = look.shells[i];
+        return new Vector3(shell?.height ?? 0, shell?.thickness ?? 1, shell?.depth ?? 0);
+      }),
+    );
+    set('uVeil', new Vector2(look.veil, cloud.top + 1.5 * look.gas.scaleHeight));
     set(
       'uCloud',
       new Vector4(
@@ -646,19 +690,16 @@ export class Stage {
     set('uPatch', vector(look.ground.patch));
     set('uLava', look.ground.lava);
     set('uFrostColor', vector(look.ground.frostColor));
-    set('uFrost', look.ground.frost);
+    set('uFrost', Math.max(look.ground.frost, smoothstep(0.35, 0.95, look.footing.snow)));
     set('uStrata', strataTexture(look));
     set('uStrataHeight', 240);
     set('uSeaColor', vector(look.sea.color));
     set('uIceColor', vector(look.sea.iceColor));
     set('uSea', look.sea.kind === 'none' ? 0 : 1);
-    set(
-      'uRipples',
-      look.cloudWorld
-        ? 0
-        : smoothstep(0.0005, 0.02, look.dunes + look.ground.frost * 0.3) *
-            smoothstep(0.0005, 0.003, look.surfaceBar),
-    );
+    const [feel, snowFeel, windFeel] = feelUniforms(look.footing, look.surfaceBar);
+    set('uFeel', feel);
+    set('uSnowFeel', snowFeel);
+    set('uWindFeel', windFeel);
     set('uBelts', new Vector2(look.belts.count, look.belts.contrast));
     set('uGrain', new Vector3(look.grain.streaks, look.grain.pits, look.grain.nets));
     set('uSeam', new Vector4(...look.ground.seamColor, look.landforms.plates));
@@ -669,6 +710,13 @@ export class Stage {
     this.renderer.initTexture(this.shared.uLay!.value as Texture);
     (this.shared.uClimate!.value as Texture | null)?.dispose();
     set('uClimate', climateTexture(look.climate));
+    set(
+      'uRays',
+      [0, 1, 2, 3, 4, 5].map((i) => {
+        const [x, y, z, size] = world.rays[i] ?? [0, 0, 0, 0];
+        return new Vector4(x, y, z, size);
+      }),
+    );
     set('uTurn', [
       new Vector3(...frame.east),
       new Vector3(...frame.up),
@@ -967,7 +1015,9 @@ export class Stage {
     const total = arriving + night;
     // Dark scenes stay darker than bright ones, though far less than they really are.
     this.daylight = clamp(Math.log10(total / night) / 2.4, 0, 1);
-    const key = lerp(0.064, 0.3, this.daylight);
+    // A low star stands in the picture itself, and an eye turned toward it closes a little.
+    const lowStar = lerp(0.72, 1, smoothstep(0.05, 0.38, sine));
+    const key = lerp(0.05, (0.27 + 0.03 * look.cloud.coverage) * lowStar, this.daylight);
     // Clouds should look white, so the eye does not adapt to them as it does to pale ground.
     const pale = look.cloudWorld ? 0.32 : 0.5;
     const ground = 0.16 + pale * luminance(look.ground.plain) + 0.1 * look.ground.frost;
@@ -980,7 +1030,7 @@ export class Stage {
     const near = (key * dimmed * Math.PI) / (white * total);
     // From orbit the lit side is in view, so the eye settles for it.
     const orbit = star
-      ? 4.1 /
+      ? lerp(4.0, 6.0, smoothstep(0, 0.05, look.surfaceBar)) /
         Math.pow(star.irradiance * (0.35 + lerp(ground, 0.78, deck)), 0.85) /
         // A deck under a high star is the brightest thing there is.
         (1 + 0.8 * (look.cloudWorld ? 1 : deck) * smoothstep(0.35, 0.85, sine))
@@ -988,7 +1038,19 @@ export class Stage {
     const exposure = Math.exp(lerp(Math.log(near), Math.log(orbit), height));
     this.exposureNow = exposure;
     const develop = this.developMaterial.uniforms;
-    develop.uContrast!.value = lerp(1.12, star ? 1.32 : 1.12, height);
+    // In thick smog everything has nearly one tone, and an eye there learns to tell the rest apart.
+    const smog = smoothstep(1, 4, look.haze.extinction[1] * look.haze.scaleHeight);
+    develop.uContrast!.value = lerp(
+      1.27 +
+        0.3 * smog +
+        0.16 * look.cloud.coverage * this.daylight +
+        0.8 * (1 - lowStar) * this.daylight,
+      star ? 1.34 : 1.2,
+      height,
+    );
+    // Contrast draws color out as well. Smog has more than enough of it, and seen for hours it pales.
+    const contrast = develop.uContrast!.value as number;
+    develop.uColorfulness!.value = 1 + (contrast - 1) * 0.8 - 0.48 * smog * (1 - height);
     // What the eye has adapted to stays; what is brighter or darker moves away from it.
     develop.uPivot!.value = lerp(key * 0.62, 0.22, height);
     this.shared.uExposure!.value = exposure;
@@ -996,20 +1058,27 @@ export class Stage {
     this.shared.uEmber!.value = Math.min(0.05, 1.5 / exposure);
     // Lamps and the night sky are drawn relative to the adapted eye.
     const dark = 260 / exposure;
+    // The light of the stars has to come down through the same air as that of the day.
+    const overhead = lightAtSite(look, this.world!.air, look.floatHeight, 0.6);
+    const [r, g, b] = NIGHT_BLUE.map(
+      (c, i) =>
+        c *
+        Math.min(1, overhead.direct[i]! * 0.6 + overhead.sky[i]!) *
+        (1 - 0.45 * look.cloud.coverage),
+    ) as [number, number, number];
     (this.shared.uNight!.value as Vector3).copy(
-      vector(NIGHT_BLUE, (star ? 0.001 : 0.0008) * Math.pow(dark, 0.75) * lerp(1, 0.75, height)),
+      vector([r, g, b], 0.00034 * Math.pow(dark, 0.75) * lerp(1, 0.6, height)),
     );
     (this.shared.uWindowLight!.value as Vector3).copy(
-      vector(WARM, 0.0105 * Math.pow(dark, 0.82) * lerp(1, 1.5, height)),
+      vector(WARM, 0.0073 * Math.pow(dark, 0.9) * lerp(1, 1.5, height)),
     );
     this.shared.uGlowBoost!.value = lerp(3, 150, height);
     if (star) {
-      const { adapted } = this.world!;
-      const seen: Rgb = [
-        star.color[0] * adapted[0],
-        star.color[1] * adapted[1],
-        star.color[2] * adapted[2],
-      ];
+      // From orbit nobody lives under that air, and the eye knows the star's own light.
+      const { adapted, adaptedInSpace } = this.world!;
+      const seen = star.color.map(
+        (c, i) => c * lerp(adapted[i]!, adaptedInSpace[i]!, 0.7 * height),
+      ) as unknown as Rgb;
       (this.shared.uStarLight!.value as Vector3).copy(vector(seen, star.irradiance));
       const disc = this.composeMaterial.uniforms;
       (disc.uStarDisc!.value as Vector3).copy(vector(star.color, star.irradiance * 90));
@@ -1072,7 +1141,7 @@ export class Stage {
       : [{ town: this.town, from: 0, to: 1 }];
     for (const { town } of parts) {
       town.hold();
-      town.prepare(this.world);
+      town.prepare(this.world, eye.position, eye.target.clone().sub(eye.position));
     }
     this.adapt(
       eye.height,
@@ -1095,6 +1164,7 @@ export class Stage {
     (shared.uEye!.value as Vector3).copy(camera.position);
     const rotation = new Matrix4().extractRotation(camera.matrixWorld);
     (shared.uRay!.value as Matrix4).copy(rotation).multiply(camera.projectionMatrixInverse);
+    (shared.uToClip!.value as Matrix4).copy(rotation).invert().premultiply(camera.projectionMatrix);
     (shared.uClip!.value as Vector2).set(camera.near, camera.far);
     camera.getWorldDirection(shared.uForward!.value as Vector3);
     const { width, height } = this.sceneTarget;
@@ -1148,6 +1218,16 @@ export class Stage {
       renderer.clear(false, true, false);
       renderer.render(this.barScene, camera);
     });
+
+    if (this.unseen) {
+      const other = image === this.composed ? this.lensed! : this.composed!;
+      other.scissorTest = false;
+      this.unseenMaterial ??= this.pass(UNSEEN_FRAGMENT, unseenUniforms());
+      showUnseen(this.unseenMaterial.uniforms, this.unseen, this.world.look);
+      this.unseenMaterial.uniforms.uImage!.value = image.texture;
+      this.draw(this.unseenMaterial, other);
+      image = other;
+    }
 
     // Very bright spots are capped, so that a single pixel cannot flood the picture.
     this.downMaterial.uniforms.uLimit!.value = 24 / this.exposureNow;

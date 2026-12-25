@@ -24,6 +24,7 @@ uniform vec3 uCloudColor;
 uniform float uCloudWorld;
 uniform sampler2D uCloudMap;
 uniform float uCloudTurn;
+uniform vec2 uVeil; // share of the sky under high clouds of ice, and their height
 uniform vec3 uTurn[3]; // the planet's own axes, so that patterns stay with the planet
 
 const float PI = 3.14159265;
@@ -95,6 +96,16 @@ vec2 cloudField(vec3 onSphere) {
   if (uCloud.x <= 0.0) return vec2(0.0);
   float n = textureLod(uCloudMap, cloudPlace(onSphere), 0.0).r;
   float edge = 1.0 - uCloud.x;
+  // The map ends at a few hundred meters. Below that, borders curl in ever smaller steps, except
+  // around the town, where the map has promised a gap.
+  vec3 q = normalize(onSphere) * uRadius;
+  float free = smoothstep(900.0, 5200.0, length(q + uCenter));
+  if (free > 0.0) {
+    vec4 swirl = textureLod(uNoise, q / 13700.0, 0.0);
+    q += (swirl.rgb - 0.5) * 2600.0;
+    float curl = (textureLod(uNoise, q / 6100.0, 0.0).r - 0.5) * 0.62 + (textureLod(uNoise, q / 2170.0, 0.0).r - 0.5) * 0.38;
+    n += free * curl * 0.27 * (1.0 - 0.8 * smoothstep(edge + 0.1, edge + 0.45, n));
+  }
   // The map is spread evenly between 0 and 1, so the cover matches the parameter.
   // Thin veils surround thick cores.
   float cover = smoothstep(edge - 0.06, edge + 0.4, n);
@@ -105,6 +116,24 @@ vec2 cloudField(vec3 onSphere) {
   float over = smoothstep(0.4, 0.8, uCloud.x);
   float top = mix(0.3 + 0.7 * cover, 0.22 + 0.78 * smoothstep(edge * 0.8, 1.0, n), over);
   return vec2(cover, mix(top, 0.8 + 0.2 * top, closed));
+}
+
+/** Optical depth, straight up, of the sheet of ice crystals high above all other clouds. */
+float veilAt(vec3 onSphere) {
+  if (uVeil.x <= 0.0) return 0.0;
+  vec3 d = normalize(onSphere);
+  vec2 uv = cloudPlace(d);
+  // It belongs to the same weather, though the wind up there has carried it on.
+  float weather = textureLod(uCloudMap, vec2(uv.x + 0.035, uv.y + 0.02), 2.0).r;
+  float ahead = textureLod(uCloudMap, vec2(uv.x + 0.06, uv.y - 0.03), 3.0).r;
+  d = uTurn[0] * d.x + uTurn[1] * d.y + uTurn[2] * d.z;
+  vec3 q = d * uRadius + vec3(ahead, weather * 0.35, -ahead) * 6000.0;
+  // Falling crystals draw out into long fibers.
+  float sheets = textureLod(uNoise, q / vec3(31000.0, 15000.0, 31000.0), 0.0).r;
+  float fibers = textureLod(uNoise, q / vec3(16000.0, 2900.0, 16000.0), 0.0).g * 0.6
+    + textureLod(uNoise, q / vec3(5100.0, 1130.0, 5100.0), 0.0).r * 0.4;
+  float there = smoothstep(1.02 - uVeil.x, 1.5 - uVeil.x, weather * 0.5 + sheets * 0.55);
+  return there * (0.35 + 0.95 * fibers) * 0.55;
 }
 `;
 
@@ -262,6 +291,7 @@ float lampReach(vec3 p, vec3 n) {
 
 struct Light {
   vec3 star;
+  vec3 beam; // the star's light before it meets the surface at an angle
   vec3 sky; // with the light of the night
   vec3 night; // the part of it that comes from the night
   vec3 colony;
@@ -293,17 +323,20 @@ Light lightAt(vec3 p, vec3 n, float open, vec3 ground) {
     vec2 field = cloudField(cross_);
     float depth = uCloud.y * (uCloud.w - uCloud.z);
     direct *= exp(-field.x * depth * 0.55);
+    float rise = (uVeil.y - height) / max(sine, 0.12);
+    direct *= exp(-veilAt(out_ + uStarDirection * rise) * 0.8);
     overcast = uCloud.x * (1.0 - exp(-depth * 0.35));
     thin = 1.0 - field.y * field.x;
   }
   float facing = max(dot(n, uStarDirection), 0.0);
-  float shade = facing > 0.0 && sine > -0.3 ? starShadow(p, n) : 1.0;
-  light.star = uStarLight * direct * facing * shade;
+  float shade = sine > -0.3 ? starShadow(p, facing > 0.0 ? n : up) : 0.0;
+  light.beam = uStarLight * direct * shade;
+  light.star = light.beam * facing;
 
   vec3 sky = skyAt(height, sine);
   // Clouds trade direct light for a soft gray light from everywhere.
   vec3 above = starlightAt(uCloud.w, sine) * max(sine, 0.0) + sky;
-  sky = mix(sky, above * 0.45 * (0.72 + 0.7 * thin), overcast);
+  sky = mix(sky, above * 0.45 * (0.5 + 1.15 * thin), overcast);
   float upward = dot(n, up);
   float dome = 0.5 + 0.5 * upward;
   // A deck glows most where the star stands behind it, which gives things a bright side.
@@ -321,7 +354,7 @@ Light lightAt(vec3 p, vec3 n, float open, vec3 ground) {
   if (max(abs(at.x), abs(at.y)) < 1.0 && uPoolArea.z > 0.0) {
     vec4 pool = texture(uPools, at * 0.5 + 0.5);
     float low = exp(-aboveGround(p) * 0.45);
-    light.colony = uWindowLight * pool.rgb * low * (0.45 + 0.55 * upward);
+    light.colony = uWindowLight * pool.rgb * low * max(0.45 + 0.55 * upward, 0.0);
   }
   light.colony += uWindowLight * lampReach(p, n) * uLampPosition.w;
   return light;

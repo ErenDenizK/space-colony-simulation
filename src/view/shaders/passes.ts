@@ -1,6 +1,6 @@
 /** Full-screen passes: air, composition, glow, and the final image. */
 
-import { AIR } from './air.ts';
+import { AIR, LAY } from './air.ts';
 
 export const SCREEN_VERTEX = /* glsl */ `
 precision highp float;
@@ -41,12 +41,22 @@ uniform vec3 uForward;
 uniform highp sampler2DShadow uShadow; // four maps in one image, two by two
 uniform mat4 uShadowMatrix[4];
 uniform float uShadowOn;
+uniform vec4 uLow; // extinction at the ground, height, how far it scatters forward
+uniform vec3 uLowColor;
+uniform vec3 uShells[2]; // height, thickness, optical depth
+uniform vec4 uLampPosition; // xyz, strength
+uniform mat4 uLampMatrix;
+uniform highp sampler2DShadow uLampShadow;
+uniform sampler2D uPools;
+uniform vec4 uPoolArea;
+uniform vec3 uWindowLight;
 uniform vec4 uGlow[GLOWS]; // position, softness
 uniform vec3 uGlowLight[GLOWS];
 uniform float uExposure;
 /** Brightness, as the eye sees it, that lit haze only approaches: near the ground and from orbit. */
 const vec2 GLOW_LIMIT = vec2(0.011, 0.05);
 uniform float uGlowBoost;
+${LAY}
 in vec2 vUv;
 layout(location = 0) out vec4 outLight;
 layout(location = 1) out vec4 outKept;
@@ -93,7 +103,7 @@ float deckTop(vec3 from, float high) {
 /** Clouds end in tatters. Right above the town, the map keeps its word about the gap there. */
 vec2 raggedField(vec3 from, vec2 noise) {
   float free = smoothstep(700.0, 3200.0, length(from + uCenter));
-  vec3 aside = vec3(noise.x - 0.5, 0.5 - noise.y, noise.y - noise.x) * 2600.0 * free;
+  vec3 aside = vec3(noise.x - 0.5, 0.5 - noise.y, noise.y - noise.x) * mix(2600.0, 500.0, highAbove()) * free;
   return cloudField(normalize(from + aside) * uRadius);
 }
 
@@ -177,6 +187,12 @@ Cloud marchCloud(vec3 from, vec3 ray, float t0, float t1, float cosine) {
     slopes *= mix(1.0, 0.66 + 0.42 * smoothstep(0.2, 0.95, deckTop(q, high)), over);
     slopes *= 1.0 + over * high * clamp(cloudRelief(q) * 1.9, -0.45, 0.3);
   }
+  // The sheet of ice above throws its own soft shade on the deck.
+  vec3 middle = from + ray * mix(t0, t1, 0.3);
+  float below = max(dot(normalize(middle), uStarDirection), 0.12);
+  slopes *= exp(-veilAt(middle + uStarDirection * (uVeil.y - uCloud.w) / below) * 0.85);
+  // Light that bounced around for long makes up most of what a thick cloud sends back to space.
+  float bounced = mix(0.9, 1.9, high);
   for (int i = 0; i < CLOUD_STEPS; i++) {
     float t = t0 + (float(i) + 0.5) * dt;
     vec3 p = from + ray * t;
@@ -195,7 +211,7 @@ Cloud marchCloud(vec3 from, vec3 ray, float t0, float t1, float cosine) {
     }
     vec3 direct = uStarLight * starlightAt(height, sine);
     // Two terms stand for light that crossed the cloud once and light that bounced around in it.
-    vec3 lit = direct * slopes * (phase * exp(-shade) + soft * 0.9 * exp(-shade * 0.22));
+    vec3 lit = direct * slopes * (phase * exp(-shade) + soft * bounced * exp(-shade * 0.22));
     float h = clamp((height - uCloud.z) / (uCloud.w - uCloud.z), 0.0, 1.0);
     vec3 around = uStarLight * skyAt(height, sine) / PI * (0.45 + 0.75 * h) + uNight * (0.5 + 0.7 * h);
     float kept = exp(-density * dt);
@@ -211,6 +227,150 @@ Cloud marchCloud(vec3 from, vec3 ray, float t0, float t1, float cosine) {
   }
   if (weight > 0.0) cloud.at = sum / weight;
   return cloud;
+}
+
+/** Whether the star is seen from a place near the town, past houses and hills. */
+float nearShadow(vec3 p) {
+  if (uShadowOn < 0.5) return 1.0;
+  for (int i = 1; i < 3; i++) {
+    vec3 at = (uShadowMatrix[i] * vec4(p, 1.0)).xyz;
+    if (max(abs(at.x - 0.5), abs(at.y - 0.5)) > 0.47 || at.z <= 0.0 || at.z >= 1.0) continue;
+    return texture(uShadow, vec3((at.xy + vec2(i & 1, i >> 1)) * 0.5, at.z));
+  }
+  return farShadow(p);
+}
+
+const int LOW_STEPS = 16;
+/**
+ * What hangs over the ground near the eye: blown sand or snow, fog, and crystals of ice. Houses
+ * cut their shade out of it, so low light arrives in shafts.
+ */
+void throughLow(vec3 ray, float t1, float cosine, inout vec3 light, inout vec3 kept) {
+  if (uLow.x <= 0.0 || uEye.y > 900.0) return;
+  float far = min(t1, 620.0);
+  vec3 up = normalize(uEye - uCenter);
+  float sine = dot(up, uStarDirection);
+  vec3 star = uStarLight * starlightAt(max(length(uEye - uCenter) - uRadius, 0.0), sine) * (0.85 * lobe(uLow.z, cosine) + 0.15 * lobe(-0.2, cosine));
+  if (uCloud.x > 0.0) {
+    vec2 field = cloudField(normalize(uEye - uCenter + uStarDirection * uCloud.z / max(sine, 0.12)) * uRadius);
+    star *= exp(-field.x * uCloud.y * (uCloud.w - uCloud.z) * 0.55);
+  }
+  vec3 around = uStarLight * skyAt(0.0, sine) / PI * 0.6 + uNight;
+  float before = 0.0;
+  float gone = 0.0;
+  vec3 sum = vec3(0.0);
+  for (int i = 0; i < LOW_STEPS; i++) {
+    float after = pow(float(i + 1) / float(LOW_STEPS), 1.8);
+    float t = mix(before, after, 0.5) * far;
+    float dt = (after - before) * far;
+    before = after;
+    vec3 p = uEye + ray * t;
+    float height = max(p.y - layAt(p.xz, 0.0), 0.0);
+    if (height > uLow.y * 6.0) continue;
+    // It drifts in sheets that the wind draws out.
+    float sheet = texture(uNoise, vec3(p.x * 0.36 + p.z * 0.933 + uDrift.x * 2.0, p.y * 6.0, (p.z * 0.36 - p.x * 0.933) * 3.5) / 190.0).g;
+    float loss = uLow.x * exp(-height / uLow.y) * (0.35 + 1.3 * sheet) * dt;
+    vec2 at = (p.xz - uPoolArea.xy) / max(uPoolArea.z, 1.0);
+    vec3 lamps = vec3(0.0);
+    if (max(abs(at.x), abs(at.y)) < 1.0) lamps = uWindowLight * textureLod(uPools, at * 0.5 + 0.5, 0.0).rgb * exp(-height * 0.45) / PI;
+    vec3 here = star * nearShadow(p) + around + lamps;
+    sum += here * exp(-gone) * (1.0 - exp(-loss));
+    gone += loss;
+  }
+  light = uLowColor * sum + light * exp(-gone);
+  kept *= exp(-gone);
+}
+
+/** Light of the room behind the target window, on its way through the air outside. */
+vec3 shaftOfWindow(vec3 ray, float t1) {
+  if (uLampPosition.w <= 0.0) return vec3(0.0);
+  vec3 to = uLampPosition.xyz - uEye;
+  float b = dot(to, ray);
+  float h2 = max(dot(to, to) - b * b, 0.02);
+  if (h2 > 700.0) return vec3(0.0);
+  // Samples crowd where the ray comes closest to the lamp, each for the same share of its light.
+  float h = sqrt(h2 + 1.0);
+  float a0 = atan(-b / h);
+  float a1 = atan((t1 - b) / h);
+  const int N = 26;
+  float sum = 0.0;
+  for (int i = 0; i < N; i++) {
+    float t = b + h * tan(mix(a0, a1, (float(i) + 0.5) / float(N)));
+    vec3 p = uEye + ray * t;
+    vec4 at = uLampMatrix * vec4(p, 1.0);
+    if (at.w <= 0.0) continue;
+    vec3 q = at.xyz / at.w;
+    if (min(q.x, q.y) < 0.0 || max(q.x, q.y) > 1.0 || q.z > 1.0) continue;
+    vec3 away = p - uLampPosition.xyz;
+    float lit = texture(uLampShadow, vec3(clamp(q.x, 0.0005, 0.9995) * 0.5, q.y, q.z));
+    float height = max(p.y - layAt(p.xz, 0.0), 0.0);
+    // The room itself has clean air.
+    lit *= smoothstep(1.4, 3.2, length(away));
+    sum += lit * exp(-height / 6.0) * (0.55 + 0.45 * lobe(0.5, dot(normalize(away), -ray)) * 4.0 * PI * 0.4);
+  }
+  float scatter = uLow.x * 2.4 + 6.0 * dot(uGas + uHaze * uHazeAlbedo, vec3(0.333));
+  return uWindowLight * uLampPosition.w * sum * (a1 - a0) / float(N) / h * scatter / (4.0 * PI);
+}
+
+/** Path of a ray through a thin sheet around the planet, over the sheet's thickness. */
+float throughShell(vec3 from, vec3 ray, float low, float high, float t1) {
+  vec2 outer = sphere(from, ray, uRadius + high);
+  if (outer.x >= outer.y || outer.y <= 0.0) return 0.0;
+  vec2 inner = sphere(from, ray, uRadius + low);
+  float a = max(outer.x, 0.0);
+  float path = max(min(outer.y, t1) - a, 0.0);
+  if (inner.x < inner.y && inner.y > 0.0) path -= max(min(inner.y, t1) - max(inner.x, 0.0), 0.0);
+  return max(path, 0.0) / (high - low);
+}
+
+/** Light of the high sheets of haze. */
+vec3 shellLight(vec3 from, vec3 ray, float t1, float cosine) {
+  vec3 sum = vec3(0.0);
+  for (int k = 0; k < 2; k++) {
+    if (uShells[k].z <= 0.0) continue;
+    float low = uShells[k].x;
+    float path = 0.0;
+    // Three sheets inside each other give it soft edges.
+    for (int j = 0; j < 3; j++) {
+      float wide = uShells[k].y * (0.35 + 0.45 * float(j));
+      path += throughShell(from, ray, low - wide, low + wide, t1) / 3.0;
+    }
+    float b = dot(from, ray);
+    float t = clamp(max(-b, 0.0), 0.0, t1);
+    vec2 face = sphere(from, ray, uRadius + low);
+    if (face.x < face.y && face.x > 0.0) t = face.x;
+    vec3 p = from + ray * t;
+    float r = length(p);
+    // Winds up there wrap it around the planet in bands.
+    vec3 d = uTurn[0] * p.x + uTurn[1] * p.y + uTurn[2] * p.z;
+    float bands = textureLod(uNoise, d / vec3(90000.0, 21000.0, 90000.0) + float(k) * 0.37, 0.0).r * 0.7
+      + textureLod(uNoise, d / vec3(52000.0, 8000.0, 52000.0), 0.0).g * 0.3;
+    path *= 0.25 + 1.5 * smoothstep(0.2, 0.8, bands);
+    float sine = dot(p, uStarDirection) / r;
+    vec3 lit = starlightAt(r - uRadius, sine) * smoothstep(-0.35, 0.1, sine);
+    // Its grains are smaller than those below, so it turns blue light aside first.
+    sum += (1.0 - exp(-path * uShells[k].z * vec3(0.55, 0.8, 1.15))) * lit * (0.6 * lobe(0.45, cosine) + 0.4 * lobe(-0.25, cosine));
+  }
+  return uStarLight * sum;
+}
+
+/** The sheet of ice crystals above all other clouds: the light it sends on, and what it lets by. */
+vec4 veilLight(vec3 from, vec3 ray, float t1, float cosine) {
+  vec2 at = sphere(from, ray, uRadius + uVeil.y);
+  float t = at.x > 0.0 ? at.x : at.y;
+  if (uVeil.x <= 0.0 || at.x >= at.y || t <= 0.0 || t >= t1) return vec4(0.0, 0.0, 0.0, 1.0);
+  vec3 p = from + ray * t;
+  vec3 up = normalize(p);
+  float depth = veilAt(p);
+  // Far away and seen flat, it would only be a white line along the horizon.
+  float flat_ = abs(dot(ray, up));
+  depth *= smoothstep(0.03, mix(0.2, 0.34, highAbove()), flat_);
+  float kept = exp(-depth / max(flat_, 0.22));
+  float sine = dot(up, uStarDirection);
+  // Ice throws most light straight on, so the sheet burns where the star stands behind it.
+  float phase = 0.8 * lobe(0.78, cosine) + 0.075;
+  vec3 light = uStarLight * (starlightAt(uVeil.y, sine) * phase + skyAt(uVeil.y, sine) / PI * 0.6) + uNight * 0.6;
+  return vec4(light * (1.0 - kept), kept);
 }
 
 void main() {
@@ -265,6 +425,20 @@ void main() {
     }
   }
 
+  // Where smog lies thicker, light has met more of its grains and taken on more of their color.
+  vec3 filtered = vec3(1.0);
+  float smog = smoothstep(1.0, 3.0, uHaze.g * uHazeHeight);
+  if (smog > 0.0) {
+    vec2 face = sphere(from, ray, uRadius + uHazeHeight);
+    vec3 at = from + ray * (face.x < face.y ? max(face.x, 0.0) : max(-dot(from, ray), 0.0));
+    vec3 d = uTurn[0] * at.x + uTurn[1] * at.y + uTurn[2] * at.z;
+    vec3 swirl = textureLod(uNoise, d / 61000.0, 0.0).rgb - 0.5;
+    d += swirl * 4500.0;
+    float thick = textureLod(uNoise, d / vec3(83000.0, 26000.0, 83000.0), 0.0).r * 0.6
+      + textureLod(uNoise, d / vec3(47000.0, 7300.0, 47000.0), 0.0).g * 0.4;
+    filtered = pow(uHazeAlbedo, vec3(smog * 0.9 * smoothstep(0.1, 0.9, thick)));
+  }
+
   // Steps crowd near an eye inside the air and spread evenly for an eye outside it.
   float height0 = length(from) - uRadius;
   float crowd = mix(2.1, 1.0, smoothstep(0.15, 1.0, height0 / uAirTop));
@@ -288,7 +462,7 @@ void main() {
     vec3 lost = max(gas + haze, vec3(1e-9));
     vec3 dust = haze * uHazeAlbedo;
     vec3 direct = starlightAt(height, sine) * farShadow(site);
-    vec3 many = scatteredAt(height, sine);
+    vec3 many = scatteredAt(height, sine) * filtered;
     // What haze throws straight on is neither scattered nor lost.
     vec3 straight = dust * 0.75 * uHazeForward;
     vec3 source = uStarLight * (direct * (gas * phaseGas + dust * phaseHaze)
@@ -346,6 +520,13 @@ void main() {
   float limit = mix(GLOW_LIMIT.x, GLOW_LIMIT.y, smoothstep(800.0, 7000.0, above));
   limit = mix(limit, 0.018, smoothstep(6e4, 6e5, above));
   light += glow / (1.0 + dot(glow, vec3(0.333)) * uExposure / limit);
+  vec4 veil = veilLight(from, ray, t1, cosine);
+  if (height0 > uVeil.y) light = veil.rgb + light * veil.a;
+  else light += kept * veil.rgb;
+  kept *= veil.a;
+  light += shellLight(from, ray, t1, cosine) * kept;
+  throughLow(ray, t1, cosine, light, kept);
+  light += shaftOfWindow(ray, t1);
 
   outLight = vec4(light, stored);
   outKept = vec4(kept, 1.0);
@@ -377,11 +558,88 @@ uniform sampler2D uDepth;
 uniform vec3 uForward;
 uniform vec3 uStarDirection;
 uniform vec3 uStarDisc;
+uniform mat4 uToClip; // from a place relative to the eye
+uniform vec3 uCenter;
+uniform float uExposure;
 uniform float uStarRadius;
+uniform vec3 uNight;
+uniform highp sampler3D uNoise;
 in vec2 vUv;
 layout(location = 0) out vec4 outColor;
 
 ${NEAR_AIR}
+/**
+ * The disc of our galaxy, on the same great circle as the crowd of its stars. Lanes of dust lie in
+ * front of it. Whatever has no light of its own shows as a dark shape against it.
+ */
+vec3 galaxy(vec3 ray) {
+  const vec3 POLE = vec3(-0.657, 0.5026, 0.5619);
+  const vec3 CORE = vec3(-0.628, 0.05, -0.777);
+  float off = dot(ray, POLE);
+  vec4 wide = textureLod(uNoise, ray * 1.3, 0.0) * 0.55 + textureLod(uNoise, ray * 3.1 + 0.4, 0.0) * 0.45;
+  vec4 fine = textureLod(uNoise, ray * 7.3 + 0.3, 0.0) * 0.6 + textureLod(uNoise, ray * 17.0, 0.0) * 0.4;
+  float bent = off + (wide.r - 0.5) * 0.05;
+  float toCore = 0.5 + 0.5 * dot(ray, CORE);
+  float disc = exp(-bent * bent / mix(0.012, 0.05, toCore * toCore));
+  float dust = smoothstep(0.05, 0.0, abs(bent + (fine.g - 0.5) * 0.07 - 0.01)) * smoothstep(0.25, 0.75, wide.g * 0.5 + fine.r * 0.5);
+  float clumps = 0.7 + 0.9 * (fine.r * 0.6 + wide.b * 0.4 - 0.4);
+  vec3 tint = mix(vec3(0.75, 0.85, 1.1), vec3(1.25, 1.0, 0.8), toCore * toCore * disc);
+  return dot(uNight, vec3(0.333)) * tint * disc * clumps * (1.0 - 0.8 * dust) * (0.35 + 1.5 * toCore * toCore);
+}
+
+/** Where a place stands in the picture, and how far along the view axis. */
+vec3 seenAt(vec3 p) {
+  vec4 clip = uToClip * vec4(p - uEye, 1.0);
+  return vec3(clip.xy / clip.w * 0.5 + 0.5, clip.w);
+}
+
+/**
+ * Standing water shows what stands behind it: houses, lit windows, and the clouds. It is looked up
+ * in the picture itself. What the picture does not hold keeps the plain sky that the ground drew.
+ */
+vec3 mirrored(vec3 light, float share, vec3 ray, float away) {
+  vec3 p = uEye + ray * away;
+  vec3 up = normalize(p - uCenter);
+  // Wind keeps shallow water from lying quite still.
+  vec2 ripple = textureLod(uNoise, vec3(p.xz * vec2(1.1, 1.7), 0.5), 0.0).rg - 0.5;
+  ripple *= 0.02 * (1.0 - smoothstep(20.0, 160.0, away));
+  vec3 n = normalize(up + vec3(ripple.x, 0.0, ripple.y));
+  vec3 way = reflect(ray, n);
+  float cosine = max(dot(-ray, n), 0.0);
+  float fresnel = 0.02 + 0.98 * pow(1.0 - cosine, 5.0);
+  float grow = 1.16;
+  float t = 0.12;
+  float last = 0.0;
+  for (int i = 0; i < 46; i++) {
+    vec3 at = seenAt(p + way * t);
+    if (at.z <= uClip.x || any(greaterThan(abs(at.xy - 0.5), vec2(0.5)))) break;
+    float there = axisDistance(texture(uDepth, at.xy).r);
+    if (at.z > there + 0.02 && at.z < there + max(3.0, (t - last) * 2.0)) {
+      float a = last;
+      float b = t;
+      for (int k = 0; k < 6; k++) {
+        float middle = 0.5 * (a + b);
+        vec3 half_ = seenAt(p + way * middle);
+        if (half_.z > axisDistance(texture(uDepth, half_.xy).r)) b = middle;
+        else a = middle;
+      }
+      vec4 found = texture(uScene, seenAt(p + way * b).xy);
+      return light * (1.0 - share) + min(found.rgb, vec3(60.0 / uExposure)) * fresnel * min(found.a, 1.0) * smoothstep(0.0, 0.3, share);
+    }
+    last = t;
+    t = t * grow + 0.05;
+  }
+  // Nothing stands in the way. Clouds are seen where the picture holds that part of the sky.
+  vec3 at = seenAt(uEye + way * 1000.0);
+  vec2 inside = smoothstep(vec2(0.0), vec2(0.12), 0.5 - abs(at.xy - 0.5));
+  float held = at.z > 0.0 ? inside.x * inside.y : 0.0;
+  if (held > 0.0) {
+    vec4 sky = texelFetch(uAirLight, ivec2(at.xy * uAirSize), 0);
+    if (sky.a > 50000.0) return mix(light, light * (1.0 - share) + sky.rgb * fresnel * smoothstep(0.0, 0.3, share), held);
+  }
+  return light;
+}
+
 void main() {
   vec4 scene = texture(uScene, vUv);
   vec3 ray = rayAt(vUv);
@@ -459,9 +717,11 @@ void main() {
   skyKept /= skySum;
 
   float solid = clamp(scene.a, 0.0, 1.0);
+  if (scene.a > 1.004 && depth < 1.0 && own < 1500.0) scene.rgb = mirrored(scene.rgb, min(scene.a - 1.0, 1.0), ray, own * 4.0);
   vec3 color = scene.rgb * mix(skyKept, solidKept, solid);
   color += solidLight * solid + skyLight.rgb * (1.0 - solid);
 
+  if (solid < 1.0) color += galaxy(ray) * 0.55 * skyKept * (1.0 - solid);
   if (uStarRadius > 0.0 && solid < 1.0) {
     float angle = acos(clamp(dot(ray, uStarDirection), -1.0, 1.0));
     float width = max(fwidth(angle), 1e-5);
@@ -565,6 +825,7 @@ uniform sampler2D uGlowImage;
 uniform float uExposure;
 uniform float uGlowShare;
 uniform float uContrast; // more from orbit, where no air lies in between
+uniform float uColorfulness; // 1 leaves colors as they are
 uniform float uPivot; // brightness that the contrast leaves as it is
 in vec2 vUv;
 layout(location = 0) out vec4 outColor;
@@ -572,11 +833,12 @@ layout(location = 0) out vec4 outColor;
 /** A soft shoulder that keeps hue, with highlights that lose color only near white. */
 vec3 develop(vec3 c) {
   float peak = max(max(c.r, c.g), max(c.b, 1e-6));
-  float mapped = peak < 0.55 ? peak : 0.55 + 0.45 * (1.0 - exp(-(peak - 0.55) / 0.45));
+  // Rises ever more slowly, so that even the sky around a star keeps its shades.
+  float mapped = peak < 0.5 ? peak : 0.5 + 0.5 * (peak - 0.5) / (peak + 0.05);
   vec3 kept = c * (mapped / peak);
   vec3 each = mix(c, 1.0 - exp(-c * 1.15), smoothstep(0.35, 0.9, c));
   float over = smoothstep(0.55, 6.0, peak);
-  return mix(kept, vec3(mapped), over * 0.72) * 0.75 + min(each, vec3(1.0)) * 0.25;
+  return mix(kept, vec3(mapped), over * 0.6) * 0.75 + min(each, vec3(1.0)) * 0.25;
 }
 vec3 encode(vec3 c) {
   c = clamp(c, 0.0, 1.0);
@@ -586,7 +848,7 @@ void main() {
   vec3 color = mix(texture(uImage, vUv).rgb, texture(uGlowImage, vUv).rgb, uGlowShare);
   color *= uExposure;
   float light = dot(color, vec3(0.25, 0.6, 0.15));
-  color = mix(vec3(light), color, 1.0 + (uContrast - 1.0) * 0.8);
+  color = mix(vec3(light), color, uColorfulness);
   color = max(color, 0.0) * pow(max(light, 1e-5) / uPivot, uContrast - 1.0);
   vec3 shown = encode(develop(color));
   outColor = vec4(shown, dot(shown, vec3(0.299, 0.587, 0.114)));
