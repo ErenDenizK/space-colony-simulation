@@ -4,6 +4,10 @@ Surprises worth remembering, newest first. The [guide](guide.md#learning-as-we-g
 
 An entry is a few lines: what happened, why, and what it cost or saved. Name the model and effort when they mattered.
 
+## 2026-12-25: A colony that lives by the calendar
+
+- **One question was answered in four places.** Whether a visitor looks at today was put together from the day, the years, and the followed life, each time a little differently. A reader with scripts found four faults behind it: a picture that jumped eleven years, a button that did something else than it said, news that nobody was told, and a step that pulled people away. One function answers now. If a second place needs the same condition, give it a name first.
+
 ## 2026-12-25: Homes and bodies
 
 - **Two versions were one house.** The designs offered two seeds of each home, and a comparison of all corners found hardly a millimeter between them. Baking both would have doubled the bytes for nothing. Compare the results before paying for variety.

@@ -34,7 +34,7 @@ import { make, spoken } from './dom.ts';
 import { nextShip, remarks, type Remark } from './far.ts';
 import { foundingLine } from './founding.ts';
 import { Jobs } from './jobs.ts';
-import { known, knownLine } from './known.ts';
+import { hostOn, known, knownLine } from './known.ts';
 import { lifeOf, whatRemains, type Life } from './lives.ts';
 import { Opening } from './opening.ts';
 import { farewell, portrait, type Portrait } from './people.ts';
@@ -42,6 +42,7 @@ import { openShared, wayIn, written } from './shared.ts';
 import { Story, inNumbers } from './story.ts';
 import { colonyToday } from './today.ts';
 import { Timeline, endOf, lastDayOf } from './timeline.ts';
+import { isNow, nextStep, wordsFor, type Watching } from './watching.ts';
 import { Answer, LUCKS, questionList } from './whatif.ts';
 
 const YEARS = 100;
@@ -751,14 +752,13 @@ function showActions(): void {
   about.hidden = run === null;
   // The end is where someone looks for the next planet.
   onwardButton.hidden = down || !over || other !== null || followed !== null;
-  playButton.textContent = playing ? 'Pause' : 'Play';
+  playButton.textContent = wordsFor(watching());
   emptyStory.hidden = run !== null;
   story.node.hidden = run === null || asking;
   questions.hidden = !asking;
   if (!shared) return;
   mainButton.hidden = run === null;
   for (const button of [ifButton, againButton, undoButton, onwardButton]) button.hidden = true;
-  if (!playing) playButton.textContent = isToday() ? 'From the landing on' : 'Back to today';
 }
 
 // ---------------------------------------------------------------------------
@@ -789,11 +789,8 @@ function beginYears(look = FIRST_LOOK_SECONDS): void {
 
 /** The one whom the visitor got to know, while they live here and only one future is shown. */
 function hostToday(): number | null {
-  const person =
-    run && !other && !followed
-      ? (run.state.people[shared?.person ?? -1] ?? known(run.state))
-      : null;
-  return person && (person.end === null || person.end.day > day) ? person.id : null;
+  if (!run || other || followed) return null;
+  return hostOn(run.state, shared?.person ?? null, day);
 }
 
 /** Points the way down at the window of somebody known, or at the best one if they are gone. */
@@ -840,9 +837,14 @@ function lastDay(): number {
   return Math.max(run ? lastDayOf(run.state) : 0, other ? lastDayOf(other.state) : 0);
 }
 
-/** Whether the shared colony is shown as it is at this moment, and not on an earlier day. */
+function watching(): Watching {
+  const apart = followed !== null || other !== null;
+  return { shared: shared !== null, playing, apart, day, lastDay: lastDay() };
+}
+
+/** Whether the shared colony is shown as it is at this moment, or is still on its way. */
 function isToday(): boolean {
-  return shared !== null && !playing && day >= lastDay();
+  return isNow(watching());
 }
 
 /** Day from which on nothing new is told: everyone is gone, or the last year has passed. */
@@ -1249,6 +1251,7 @@ function show(lived: Lived): void {
       years: 0,
       marks: lived.telling.beats,
       today: shared.lastDay,
+      seen: shared.lastDay,
     });
     story.showSoFar(lived.state, lived.telling.beats);
     return;
@@ -1309,15 +1312,16 @@ function togglePlay(): void {
   if (!run) return;
   say(null);
   asking = false;
-  if (shared && !playing && !followed && !isToday()) {
+  const step = nextStep(watching());
+  if (step === 'back to now') {
     moveTo(lastDay());
     return;
   }
   // With two futures, the story starts where they part, and a life starts with its first day.
-  if (!playing && day >= lastDay() - 1) moveTo(followed?.life.from ?? other?.question.day ?? 0);
+  if (step === 'begin') moveTo(followed?.life.from ?? other?.question.day ?? 0);
   // Whoever asks for the years does not have to wait for the eye.
   awaited = false;
-  playing = !playing;
+  playing = step !== 'pause';
   // The years would pass in the shadow of the giant.
   const covered = eclipseClock(planet.parameters, facts);
   if (!shared && playing && covered !== null && Math.abs(clock - covered) < 0.03) startEvening();
@@ -1381,23 +1385,16 @@ let lastAttended = -Infinity;
 async function liveOn(): Promise<void> {
   if (!shared) return;
   const isFirst = run === null;
-  const wasToday = isFirst || isToday();
   running = isFirst;
-  let lived: Awaited<ReturnType<typeof shared.catchUp>> = null;
-  try {
-    lived = await shared.catchUp();
-  } catch (error) {
-    fail('The page cannot find these people now. Try again in a while.', error);
-  }
+  const lived = await shared.catchUp(isToday);
   running = false;
   if (lived) {
-    const goal = wasToday ? Infinity : day;
     const { state } = lived;
     const founding = foundingLine(state, planet.parameters, facts);
     const telling = new Telling([state], chooseBeats(state, founding));
     const isKnown = isFirst || host !== null;
     show({ planet, colony, seed, ...lived, telling });
-    moveTo(goal);
+    moveTo(lastDay());
     if (isKnown) chooseWindow();
     if (isFirst) {
       openPage('story');
@@ -1408,15 +1405,18 @@ async function liveOn(): Promise<void> {
   showActions();
 }
 
-/** Lets the real clock move the sun, and the colony when its next step is over. */
+/**
+ * Lets the real clock move the sun, and the colony when its next step is over. Whoever looks at the
+ * past or at one life is not disturbed, and finds the news on the way back to today.
+ */
 function attend(now: number): void {
   if (!shared || !worldReady || now - lastAttended < MOMENT_MILLISECONDS) return;
   lastAttended = now;
   clock = shared.clock;
-  // Whoever looks at the past or at one life is not disturbed.
-  if (shared.isBehind && !playing && !followed) void liveOn();
-  if (run) shared.remember(view.position > 0.95 && isToday() ? whoIsThere() : null);
-  view.setMoment(isToday() ? shared.day : day, clock);
+  const isLive = isToday();
+  if (isLive && shared.hasNews) void liveOn();
+  if (isLive) shared.remember(view.position > 0.95 ? whoIsThere() : null);
+  view.setMoment(isLive ? shared.day : day, clock);
   dirty = true;
 }
 

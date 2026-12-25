@@ -28,6 +28,8 @@ export interface TimelineContent {
   readonly other?: OtherFuture | undefined;
   /** Where the line ends if that is today. An empty stretch beyond it would be a promise. */
   readonly today?: number | undefined;
+  /** The latest day that the visitor knows of already. Without it, the line begins empty. */
+  readonly seen?: number | undefined;
 }
 
 /** Distance to a mark, as a share of the line, within which the pointer means the mark. */
@@ -132,11 +134,11 @@ export class Timeline {
   }
 
   /** Shows a colony, and with it another one to compare it with, if there is one. */
-  show({ state, years, marks, earlier, other, today }: TimelineContent): void {
+  show({ state, years, marks, earlier, other, today, seen: known = 0 }: TimelineContent): void {
     this.state = state;
     this.other = other ?? null;
     this.slider.disabled = false;
-    this.seen = 0;
+    this.seen = known;
     this.lastDay = Math.max(
       1,
       today ??
