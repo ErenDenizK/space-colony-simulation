@@ -13,7 +13,7 @@ import { pointOf, type Description, type Recipe } from '../recipe.ts';
  */
 const WHITE = [0.32, 0.54, 1.3] as const;
 
-function describe({ lamps = [] }: ColonyObject): Description {
+const describe = (staffed: boolean) => ({ lamps = [] }: ColonyObject): Description => {
   const door = lamps[lamps.length - 1]!;
   return {
     lamps: [
@@ -31,11 +31,11 @@ function describe({ lamps = [] }: ColonyObject): Description {
         room: 0,
       },
     ],
-    rooms: { room: 0, people: 0, porch: 0 },
+    rooms: { room: 0, porch: 0, ...(staffed ? { people: 0 } : {}) },
     shining: { shine: 0, cyan: 0, ember: 0, glow: 0 },
     outside: { room: 0, lamps: lamps.map((_, i) => i) },
   };
-}
+};
 
 const LOADS = [
   { people: 4, seed: 2 },
@@ -49,7 +49,7 @@ const version = (staffed: boolean) => (load: (typeof LOADS)[number], i: number):
   seed: load.seed,
   values: { people: staffed ? load.people : 0, wear: 0.1, dust: 0.25, lit: 1 },
   footing: 'soil',
-  describe,
+  describe: describe(staffed),
 });
 
 export const recipes: Recipe[] = [...LOADS.map(version(false)), ...LOADS.map(version(true))];
