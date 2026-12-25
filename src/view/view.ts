@@ -42,6 +42,18 @@ export interface OnCanvas {
   y: number;
 }
 
+/** Something in the town that a tool looks for. */
+export interface Wanted {
+  /** Without a kind, it is the house that the descent ends at. */
+  kind?: ObjectKind;
+  /** Which one of that kind, from 0. Negative numbers count from the last one. */
+  nth?: number;
+  /** Counts only houses whose version has this in its name. */
+  like?: string;
+  /** The number of its structure in the record, instead of `nth`. */
+  id?: number;
+}
+
 /** What is written and drawn over the picture outside, already placed on the canvas. */
 export interface SystemChart {
   /** How far out the eye is, from 0 in orbit to 1 at the end. */
@@ -308,16 +320,14 @@ export class ColonyView {
     return this.lead?.litHomes ?? 0;
   }
 
-  /**
-   * Where the first thing of a kind stands. Without a kind, the house that the descent ends at.
-   * With `like`, only houses count whose version has that in its name.
-   */
-  placeOf(kind?: ObjectKind, nth = 0, like = ''): Placement | undefined {
+  /** Where something stands, for tools. */
+  placeOf({ kind, nth = 0, like = '', id }: Wanted): Placement | undefined {
     const { lead } = this;
     if (kind)
       return lead?.plan.placements
         .filter((p) => p.kind === kind && (HOUSES[p.variant] ?? '').includes(like))
-        .at(nth);
+        .filter(({ structure }) => id === undefined || structure === id)
+        .at(id === undefined ? nth : 0);
     return lead?.target ? lead.plan.placements[lead.target.placement] : undefined;
   }
 
