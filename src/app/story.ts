@@ -45,10 +45,13 @@ function byLoss(losses: Report['losses']): string {
 export function summarize(report: Report): string[] {
   const alive = report.outcome === 'alive';
   const there = alive ? 'here' : 'there';
-  const sentences = [
-    ...(report.witness ? [report.witness] : []),
-    `At its height, in year ${Math.round(report.peakYear)}, ${report.peakPopulation} people lived ${there}.${byLoss(report.losses)}`,
-  ];
+  const sentences = report.witness ? [report.witness] : [];
+  // The headline tells the height of a living colony where it matters.
+  if (!alive || report.losses.length > 0) {
+    sentences.push(
+      `At its height, in year ${Math.round(report.peakYear)}, ${report.peakPopulation} people lived ${there}.${byLoss(report.losses)}`,
+    );
+  }
   if (report.why) sentences.push(report.why);
   const last = report.lastLosses.map(({ cause, count }) => [cause, count] as const);
   const lost = last.reduce((sum, [, count]) => sum + count, 0);

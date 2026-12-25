@@ -97,6 +97,13 @@ function causeEvents(state: ColonyState, event: ColonyEvent): ColonyEvent[] {
   return events;
 }
 
+/** One death among many people is a sorrow, but not the reason why a store runs empty. */
+function isSmallLoss(state: ColonyState, event: ColonyEvent): boolean {
+  if (event.kind !== 'death') return false;
+  const before = state.history.findLast((sample) => sample.day < event.day);
+  return event.people.length < (before?.population ?? 0) * 0.04;
+}
+
 /**
  * Walks from an event back to its root.
  *
@@ -120,20 +127,27 @@ export function traceCauses(state: ColonyState, start: number): CauseStep[] {
     visited.add(event.id).add(worst.id);
     if (!sameKind) steps.push({ day: worst.day, text, event: worst.id });
     const root = worst.causes[0];
+    const fact = worst.causes.find((cause) => 'fact' in cause);
+    const events = causeEvents(state, worst).filter(
+      // A ship makes it possible to leave. It is never the reason.
+      (candidate) => !visited.has(candidate.id) && candidate.kind !== 'ship-arrived',
+    );
     const next =
       root && 'fact' in root
         ? undefined
-        : causeEvents(state, worst).find(
-            // A ship makes it possible to leave. It is never the reason.
-            (candidate) => !visited.has(candidate.id) && candidate.kind !== 'ship-arrived',
-          );
-    if (!next) {
-      const fact = worst.causes.find((cause) => 'fact' in cause);
-      if (fact && 'fact' in fact) steps.push({ day: worst.day, text: fact.fact, event: null });
+        : (events.find((candidate) => !isSmallLoss(state, candidate)) ??
+          (fact ? undefined : events[0]));
+    if (!next && fact && 'fact' in fact) {
+      steps.push({ day: worst.day, text: fact.fact, event: null });
     }
     current = next;
   }
-  return steps;
+  // A disease that keeps coming back is told once at each end.
+  const comesBack = (step?: CauseStep): boolean =>
+    step?.event != null && state.log[step.event]?.kind === 'blight';
+  return steps.filter(
+    (step, i) => !(comesBack(steps[i - 1]) && comesBack(step) && comesBack(steps[i + 1])),
+  );
 }
 
 /**
@@ -584,13 +598,32 @@ function findWitness(state: ColonyState): string {
   const who = `${child.name}, the first child of this world,`;
   const until = child.end?.day ?? state.clock.day;
   const age = Math.floor((until - child.bornDay) / DAYS_PER_YEAR);
+  const heirs = countLivingHeirs(state, child);
   if (child.end?.kind === 'died') {
     const year = Math.floor(until / DAYS_PER_YEAR);
-    return `${who} died in year ${year}, ${age < 1 ? 'before the first birthday' : `at the age of ${age}`}.`;
+    const end = age < 1 ? 'before the first birthday' : `at the age of ${age}`;
+    return `${who} died in year ${year}, ${end}.${
+      heirs > 1 && outcome === 'alive'
+        ? ` ${heirs} of those who live here now descend from ${child.name.split(' ')[0]}.`
+        : ''
+    }`;
   }
   if (child.end) return `${who} was ${age < 1 ? 'a baby' : age} on the day of leaving.`;
-  const children = child.children.length;
-  return `${who} is ${age} now${children > 0 ? ` and has ${countOf(children, 'child', 'children')}` : ''}.`;
+  return `${who} is ${age} now${heirs > 0 ? ` and has ${countOf(heirs, 'living descendant', 'living descendants')}` : ''}.`;
+}
+
+/** Counts the living children, grandchildren, and so on, of one person. */
+function countLivingHeirs(state: ColonyState, person: Person): number {
+  const byId = new Map(state.people.map((other) => [other.id, other]));
+  const seen = new Set<number>();
+  const open = [...person.children];
+  while (open.length > 0) {
+    const id = open.pop()!;
+    if (seen.has(id)) continue;
+    seen.add(id);
+    open.push(...(byId.get(id)?.children ?? []));
+  }
+  return [...seen].filter((id) => byId.get(id)?.end === null).length;
 }
 
 function headline(context: ColonyContext): string {

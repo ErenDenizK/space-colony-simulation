@@ -285,6 +285,18 @@ describe('the report of an ending', () => {
   });
 });
 
+describe('the trail of an ending', () => {
+  it('does not blame one death among many for an empty store', () => {
+    // A leaf rust came back for seventeen years, but the trail once ended at one old patient.
+    const { chain } = writeReport(runColony(createExperiment(generatePlanet(1310), 3)));
+    const texts = chain.map((step) => step.text);
+    expect(texts.some((text) => text.includes('leaf rust'))).toBe(true);
+    expect(texts).not.toContain('Some illnesses cannot be healed here.');
+    // The many returns of the rust are told once at each end.
+    expect(texts.filter((text) => text.includes('leaf rust')).length).toBeLessThanOrEqual(2);
+  });
+});
+
 describe('a colony that people leave', () => {
   it('does not blame the ship that took them, and names someone who lived there', () => {
     const context = runColony(createExperiment(generatePlanet(2020), 1));

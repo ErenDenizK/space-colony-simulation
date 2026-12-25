@@ -165,7 +165,7 @@ const LAMP_REACH = 80;
 /** Color and strength of a beacon that still burns over a dead town. */
 const BEACON_LIGHT: readonly [number, number, number] = [9, 1.5, 0.9];
 /** How much of that light reaches the ground below the mast. */
-const BEACON_POOL = 0.006;
+const BEACON_POOL = 0.0035;
 const GLOWS = 6;
 const WARM: Rgb = [1, 0.62, 0.27];
 const NIGHT_BLUE: Rgb = [0.2, 0.42, 1];
@@ -1135,7 +1135,7 @@ export class Stage {
       const beacon = this.beacons()[0];
       if (!beacon) return;
       glow[0]!.set(beacon.x, beacon.y, beacon.z, 14);
-      glowLight[0]!.set(...BEACON_LIGHT).multiplyScalar(1.6);
+      glowLight[0]!.set(...BEACON_LIGHT).multiplyScalar(0.35);
       return;
     }
     // A few rounds of k-means, started from windows that lie far apart.
