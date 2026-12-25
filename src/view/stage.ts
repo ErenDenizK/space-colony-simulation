@@ -108,6 +108,7 @@ import { sprayPlaces } from './spray.ts';
 import { Water } from './water.ts';
 import { airIn, hazeIn, type StormAir } from './weather.ts';
 import { SURF_STEP } from './shore-mesh.ts';
+import { ventNumbers } from './vents.ts';
 import { FINE_SEGMENTS, buildNoiseBlock, type WorldData } from './world.ts';
 
 /** How much work a frame may take. */
@@ -263,11 +264,13 @@ function lampStrength(room: number, windows: ObjectModel['windows']): number {
   return windows.length === 0 || windows.some((one) => one.room === room) ? 1 : PASSAGE_LAMP;
 }
 
-function lampUniforms({ lamps, windows, outside }: ObjectModel): {
+function lampUniforms(model: ObjectModel): {
   uOutside: IUniform<number>;
   uLamps: IUniform<Vector4[]>;
   uLampShape: IUniform<Vector4[]>;
+  uVents: IUniform<Vector4[]>;
 } {
+  const { lamps, windows, outside } = model;
   const list = Array.from({ length: MAX_LAMPS }, (_, i) => lamps[i]);
   return {
     uOutside: { value: outside ?? -1 },
@@ -283,6 +286,7 @@ function lampUniforms({ lamps, windows, outside }: ObjectModel): {
         return new Vector4(r * strength, g * strength, b * strength, lamp?.reach ?? 0);
       }),
     },
+    uVents: { value: ventNumbers(model).map((vent) => new Vector4(...vent)) },
   };
 }
 

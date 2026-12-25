@@ -8,7 +8,7 @@ import type { Planet } from '../core/planet/parameters.ts';
 import type { PlanetFacts } from '../core/planet/physics.ts';
 import { companyOf, lifeAtHome, placeFor, poseOf, skinOf } from './household.ts';
 import { fitPattern } from './look.ts';
-import { standAmong } from './graves.ts';
+import { Leaning, standAmong } from './graves.ts';
 import type { Answering, Asked } from './asking.ts';
 import { ErrandRecord } from './errands.ts';
 import { benchOn, feelLikeSitting, isEvening, pennantAt, sittersOn, type Sitter } from './bench.ts';
@@ -32,6 +32,7 @@ import { bankOf, driftAfter, padLift, rainOf, settlingOf, treadOf, type Pad } fr
 import { SignRecord, outdoorsOn } from './signs.ts';
 import { directionFromSite, type Terrain } from './terrain.ts';
 import type { TargetWindow, Town } from './town.ts';
+import { TraceRecord } from './traces.ts';
 import { Traffic, type Outsider } from './traffic.ts';
 import { WarmthRecord } from './warmth.ts';
 import { Places } from './places.ts';
@@ -129,6 +130,9 @@ export class ShownColony {
   private followed: number | null = null;
   private readonly neglect: NeglectRecord;
   private readonly marks: MarkRecord;
+  /** Null where there is no ground. */
+  private readonly traces: TraceRecord | null;
+  private readonly leaning: Leaning;
   private readonly signs: SignRecord;
   /** Null where no air lies frozen on the ground. */
   private readonly warmth: WarmthRecord | null;
@@ -213,6 +217,18 @@ export class ShownColony {
       world.surface.wind + Math.PI,
     );
     this.windward = world.surface.wind + Math.PI;
+    const { footing } = world.surface;
+    this.traces = world.look.cloudWorld
+      ? null
+      : new TraceRecord(state, this.plan.placements, footing, planet.id);
+    for (const block of this.traces?.blocks ?? [])
+      this.plan.placements.push({ ...block, y: groundAt(world, terrain, block.x, block.z) });
+    this.leaning = new Leaning(
+      this.plan.placements.filter(({ kind }) => kind === 'stone'),
+      state.log.filter(({ kind, weight }) => kind === 'quake' && weight > 0),
+      facts.gravity,
+      planet.id,
+    );
     this.stays = assignWindows(state.people, state.clock.day);
     this.neglect = new NeglectRecord(state);
     this.marks = new MarkRecord(state);
@@ -350,10 +366,15 @@ export class ShownColony {
     const wind = this.place.facts.site.windMetersPerSecond;
     this.rotors = [];
     const stores = this.signs.stores(this.day);
+    let stones = 0;
     const placements = [
       ...plan.placements.map((p, row) => {
         if (p.kind === 'landing-ship' && flying) return { ...p, y: p.y + flying };
         if (p.kind === 'stores-rack') return { ...p, variant: rackStep(p.variant, stores) };
+        if (p.kind === 'stone') {
+          const lean = this.leaning.at((stones += 1) - 1, this.day);
+          return lean === 0 ? p : { ...p, roll: (p.roll ?? 0) + lean };
+        }
         if (p.kind === 'electronics-works' && atWork(this.hour) && lights[row * MAX_LAMPS]! > 0)
           return { ...p, kind: 'staffed-electronics-works' as const };
         const rotor = p.kind === 'wind-turbine' ? rotorOf(p, row, state, this.day, wind) : null;
@@ -384,6 +405,7 @@ export class ShownColony {
         return `${Math.round(this.growthOf(p) * 20)}`;
       }),
       flying,
+      this.leaning.shaken(this.day).toFixed(1),
       placements.filter(({ kind }) => kind === 'staffed-electronics-works').length,
       ...wear,
       ...marks,
@@ -471,6 +493,7 @@ export class ShownColony {
       step,
       ...plan.placements.map((p) => (this.growthOf(p) >= 0.3 ? 1 : 0)),
       this.deserted,
+      this.traces?.keyOn(day),
     ].join('');
     if (key === this.settledKey) return;
     this.settledKey = key;
@@ -483,12 +506,14 @@ export class ShownColony {
         return {
           risen: this.growthOf(p),
           // Rocks have lain there since long before.
-          years: p.kind === 'boulder' ? Infinity : (day - since) / DAYS_PER_YEAR,
+          years:
+            p.kind === 'boulder' && p.from === undefined ? Infinity : (day - since) / DAYS_PER_YEAR,
           neglect: p.kind === 'boulder' ? 0 : neglect.at(p.structure, day).neglect,
           slope: p.structure === null ? [0, 0] : this.slopeAt(p),
         };
       },
       footing,
+      this.traces?.on(day),
     );
     const gone = neglectAfter((day - neglect.endedDay) / DAYS_PER_YEAR);
     const { depth, rim } = treadOf(footing);

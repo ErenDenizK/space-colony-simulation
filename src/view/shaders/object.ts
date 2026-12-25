@@ -1,16 +1,17 @@
 /** Everything that people built, with one shader for outside and inside. */
 
 import { DUG_EDGE } from '../lookout.ts';
-import { FLOOR_LEFT, MARK_PLACES, TONE_ROOM } from '../marks.ts';
+import { FLOOR_LEFT, MARK_CHOICES, MARK_PLACES, TONE_ROOM } from '../marks.ts';
 import { BED_STEPS, BED_UNIT, WRECK_STEPS } from '../neglect.ts';
 import { BAR_MOST, SOILED_MOST, SPILL_MOST } from '../objects/corners.ts';
 import { FINISH } from '../objects/model.ts';
 import { DYE_STEP, DYES } from '../objects/people.ts';
+import { MAX_VENTS } from '../vents.ts';
 import { AIR, LAY, LIGHT } from './air.ts';
 import { MOTION } from './motion.ts';
 import { NEAR_AIR, RAY } from './passes.ts';
 import { ROCK } from './rock.ts';
-import { SETTLED_MAP } from './settled.ts';
+import { BLACKENED, CRACK_LINE, SETTLED_MAP } from './settled.ts';
 import { GROUND } from './terrain.ts';
 
 /** Reads the packed number of `src/view/neglect.ts`, and lets wrecks give way. */
@@ -42,6 +43,10 @@ vec3 slumped(vec3 p, float wreck, float seed) {
 }
 `;
 
+/** Place and choices of a mark, as the shader needs them. */
+const mark = (name: keyof typeof MARK_PLACES): string =>
+  `${MARK_PLACES[name].toFixed(1)}, ${MARK_CHOICES[name].toFixed(1)}`;
+
 /** Reads the packed marks of `src/view/marks.ts`. */
 const MARKS = /* glsl */ `
 /** The tone of its paint. What the past has left on a structure lies above it. */
@@ -50,7 +55,10 @@ float toneOf(float packed) { return mod(packed, ${TONE_ROOM.toFixed(1)}); }
 float markOf(float packed, float place, float choices) {
   return mod(floor(floor(packed / ${TONE_ROOM.toFixed(1)} + 1e-4) / place + 1e-4), choices);
 }
-bool isTakenApart(float packed) { return markOf(packed, ${MARK_PLACES.takenApart.toFixed(1)}, 2.0) > 0.5; }
+bool isTakenApart(float packed) { return markOf(packed, ${mark('takenApart')}) > 0.5; }
+bool isBurned(float packed) { return markOf(packed, ${mark('burned')}) > 0.5; }
+/** 0 without a crack, 1 or 3 with an open one, and 2 or 4 with a closed one. From 3 on, it runs across. */
+float crackOf(float packed) { return markOf(packed, ${mark('crack')}); }
 /** People take a building apart from the top down. This high it still stands, in meters. */
 float leftOf(float wreck) { return ${FLOOR_LEFT.toFixed(2)} * exp2(5.0 * (1.0 - wreck)); }
 `;
@@ -280,6 +288,54 @@ bool isCarriedOff() {
   return vLocal.y > leftOf(vWear.y) * (0.95 + 0.25 * luck);
 }
 
+/** Whether a sheet of the skin of a wreck is gone. The place is that of the pixel, on its wall. */
+float goneAt(vec2 cell, float most) {
+  float luck = fract(sin(dot(cell, vec2(12.99, 78.23)) + vState.z * 91.0) * 4375.85);
+  return step(luck, most);
+}
+
+${BLACKENED}
+#if !defined(BAR) && !defined(FILM) && !defined(HOSTED)
+uniform vec4 uVents[${MAX_VENTS}]; // x, top, z, and half the width of each opening, 0 without one
+/**
+ * What a fire has left on the walls. Black smoke flew out of every opening to all sides. The cloth
+ * between the ribs is burned away, and behind it, it is dark.
+ */
+vec3 sooted(vec3 color, float nook) {
+  vec4 rough = texture(uNoise, vLocal / vec3(2.7, 4.6, 2.7));
+  vec4 lumps = texture(uNoise, vLocal / 6.1 + vState.z);
+  float black = 0.0;
+  for (int i = 0; i < ${MAX_VENTS}; i++) {
+    vec4 vent = uVents[i];
+    if (vent.w <= 0.0) continue;
+    float above = max(vLocal.y - vent.y, 0.0);
+    float aside = max(length(vLocal.xz - vent.xz) - vent.w, 0.0);
+    black = max(black, smoothstep(1.0, 0.12, length(vec2(aside, above)) / (1.6 + 3.0 * rough.g)));
+  }
+  color = blackened(color, black);
+  // Ribs and frames stand. Close to them, the cloth has shrunk and holds on.
+  float cloth = smoothstep(0.24, 0.32, grayOf(vColor));
+  float eaten = 1.5 * (lumps.r - 0.5) + 0.5 * (rough.r - 0.5) + 0.8 * (0.24 - nook) + 0.3 * black;
+  color = mix(color, color * vec3(0.16, 0.11, 0.08), cloth * smoothstep(-0.12, 0.03, eaten));
+  return mix(color, vec3(0.006), cloth * smoothstep(0.03, 0.06, eaten));
+}
+${CRACK_LINE}
+/** The crack of a quake in a wall or a roof, or the dark seam with which people have closed it. */
+vec3 cracked(vec3 color, float crack, float pixel) {
+  vec2 on = crack > 2.5 ? vec2(-vLocal.z, vLocal.x) : vLocal.xz;
+  // It wanders on its way up the wall, and begins where the ground has torn.
+  float climbs = 2.4 * (textureLod(uNoise, vec3(vLocal.y / 9.0, 0.4, vState.z), 0.0).r
+    - textureLod(uNoise, vec3(0.0, 0.4, vState.z), 0.0).r);
+  float off = abs(on.x - crackLine(on.y, vState.z) - climbs);
+  bool closed = mod(crack, 2.0) < 0.5;
+  float uneven = textureLod(uNoise, vLocal / 1.9, 0.0).g;
+  float half_ = closed ? 0.11 + 0.1 * uneven : 0.015 + 0.1 * uneven;
+  float edge = max(pixel, 0.02);
+  float line = (1.0 - smoothstep(half_ - edge, half_ + edge, off)) * min(1.0, half_ / edge + 0.25);
+  return mix(color, closed ? vec3(0.085, 0.08, 0.075) : vec3(0.008), line);
+}
+#endif
+
 /** What settles on things here: dust, snow, or, in the clouds, the residue of acid haze. */
 vec3 settling() {
   return uCloudWorld > 0.5 ? vec3(0.27, 0.225, 0.155) : mix(uPlain, uFrostColor, uFrost);
@@ -359,6 +415,7 @@ vec3 shaded() {
       float lies = neglect * (0.35 + 0.5 * smoothstep(0.5, 0.9, n.y));
       color = mix(color, mix(vec3(grayOf(color)), settling(), 0.35) * 0.9, lies);
     }
+    if (isBurned(vState.w)) color = blackened(color, 0.93);
     // What comes in through the window falls on what faces it. The star reaches in as well, but
     // only the finest shadow map can tell where, so far from a window it does not count.
     Light light = lightAt(vPosition, n, vTrait.z, uPlain);
@@ -399,6 +456,9 @@ vec3 shaded() {
 #ifndef BAR
       skin = skinOf(vPosition, up, snowAt(color), worn, color, n, soilOpen);
 #endif
+#if !defined(BAR) && !defined(FILM) && !defined(HOSTED)
+      color = blackened(color, settledAt(vPosition.xz).dark);
+#endif
     }
   } else if (finish == 5) {
     float size = length(vPlace[0].xyz);
@@ -417,17 +477,20 @@ vec3 shaded() {
       vec2 on = m.y > max(m.x, m.z) ? vLocal.xz : m.x > m.z ? vLocal.zy : vLocal.xy;
       vec2 sheet = on / vec2(1.7, 1.05) + (fine - 0.5) * 0.22;
       vec2 cell = floor(sheet);
-      float luck = fract(sin(dot(cell, vec2(12.99, 78.23)) + vState.z * 91.0) * 4375.85);
       // Wind starts at a weak spot and takes the neighbors, so gaps come in groups.
       float weak = smoothstep(0.38, 0.68, texture(uNoise, vLocal / 19.0 + vState.z * 3.0).r);
       // Doors and frames are darker than the skin and stay in place.
       // So does the cloth of the gas envelopes, far above the decks.
       float skin = smoothstep(0.24, 0.32, grayOf(color)) * step(vLocal.y, 30.0);
-      float gone = step(luck, 0.05 + 0.5 * weak) * smoothstep(0.35, 0.9, wreck) * skin;
+      float gone = goneAt(cell, 0.05 + 0.5 * weak) * smoothstep(0.35, 0.9, wreck) * skin;
       float under = smoothstep(1.0, 0.8, sheet.y - cell.y);
       color = mix(color, color * vec3(0.6, 0.52, 0.44) * (0.7 + 0.5 * fine) * mix(0.6, 1.0, under), gone);
       gloss *= 1.0 - wreck;
     }
+#if !defined(BAR) && !defined(FILM) && !defined(HOSTED)
+    float crack = crackOf(vState.w);
+    if (finish == 0 && crack > 0.5 && !isTakenApart(vState.w)) color = cracked(color, crack, away / 900.0);
+#endif
     color = mix(color, fadedPaint(color, grime), neglect * 0.72);
     if (finish == 3) color = mix(color, grime * 0.55, neglect * 0.85);
 
@@ -463,6 +526,12 @@ vec3 shaded() {
         gloss *= 1.0 - white;
       }
     }
+#if !defined(BAR) && !defined(FILM) && !defined(HOSTED)
+    if (isBurned(vState.w)) {
+      color = finish == 0 ? sooted(color, 1.0 - vTrait.z) : blackened(color, 0.92);
+      gloss *= 0.1;
+    }
+#endif
   }
 
   // Up to where waves reach, stone and wood are dark and shine. Without a sea, the radius is 0.
@@ -545,11 +614,12 @@ vec4 filmed() {
   bool glass = vTrait.x > 0.9;
   float neglect = vWear.x;
   float wreck = vWear.y;
-  if (wreck > 0.0) {
-    // The skin of a ruined greenhouse hangs in rags, and panes are gone.
+  bool burned = isBurned(vState.w);
+  if (wreck > 0.0 || burned) {
+    // The skin of a ruined greenhouse hangs in rags, and panes are gone. Fire leaves little of it.
     float weak = texture(uNoise, vLocal / vec3(9.0, 23.0, 23.0) + vState.z).r * 0.7
       + texture(uNoise, vLocal / vec3(1.6, 4.0, 4.0)).g * 0.3;
-    if (weak > mix(0.95, 0.5, wreck)) discard;
+    if (weak > (burned ? 0.39 : mix(0.95, 0.5, wreck))) discard;
   }
   vec3 up = normalize(vPosition - uCenter);
   float height = length(vPosition - uCenter) - uRadius;
@@ -575,6 +645,13 @@ vec4 filmed() {
     // The light has met the leaves before: it is green, or the color of straw, or that of bare beds.
     vec3 met = mix(mix(vec3(0.76, 0.92, 0.4), vec3(1.0, 0.7, 0.32), vWear.z), vec3(0.66, 0.56, 0.44), vWear.w);
     lying += uWindowLight * met * vKind.z * 0.55;
+  }
+  if (burned) {
+    // Shreds that are left have melted and are black.
+    lying *= 0.05;
+    dust = 0.93;
+    fresnel *= 0.1;
+    star *= 0.1;
   }
   float share = clamp(fresnel + dust, 0.0, 1.0);
   return vec4(seen * fresnel + star + lying * dust, share);

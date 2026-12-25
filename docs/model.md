@@ -152,6 +152,21 @@ A calibration factor multiplies a general relation so that a real planet comes o
 | Long dunes | Rows from east to west, 1.7 km apart and 45 to 110 m high, on plains where the wind lifts loose grains and the air has more than about 0.1 bar. Not where seas cover half of the planet, nor under snow | Measured on Titan: [about 100 m high][long-dunes], and [2.7 km apart on average][dune-rows], or 1 to 3 km in an older survey (excerpts). We keep the shorter distance, so that the small planet in the picture does not hide them. The limits of wind and air, and the use on other worlds, are invented. So is how much darker the sand is: up to half as bright where smog rains down grains, and a tenth darker elsewhere |
 | Rise of the plain toward a wall | The foot of a wall stands at least 4.5% of its distance above the town | Invented, so that the small planet in the picture doesn't hide it |
 
+### What disasters leave, in the picture only
+
+`src/view/traces.ts`, `src/view/marks.ts`, and `src/view/graves.ts`. The day, the kind, and the building come from the log. No rule reads what they leave.
+
+| What | Rule | How sure |
+| --- | --- | --- |
+| Crater of an impact | 7 to 13 m wide and a fifth as deep, at the wall of the building that was hit | A stone of some 10 to 40 kg does this on the Moon (from memory). Depth as for young craters above. Size and place are invented |
+| Crack of a quake | 0.4 to 0.8 m wide, 0.7 m deep, and up to 26 m long on each side. One side sinks by 15 cm | Invented. The log only says which buildings a quake broke |
+| Soot without air | Lies up to 12 m in front of every opening, black at the opening | Theoretical: the rooms are vented to end the fire, and nothing slows down what flies out. The distance is estimated |
+| Soot in air | Rises above the openings, leans with the wind, and lies up to 4 m in front of them | Estimated |
+| How long a hollow lasts | It fills by half the growth of a drift, 3 cm a year in full rain, and 2 cm in snow | Invented |
+| How long soot lasts | 0.1 mm of dust hides most of it, which takes three months where sand flies. Rain washes half of it off in a year, and snow covers half in half a year | Estimated thickness, invented rates |
+| Without air | Everything stays | On the Moon, about 0.1 mm of dust settles in a century (from memory), so soot would grow paler toward the end of a run |
+| Stones after a quake | An ordinary quake tilts a stone by about 2° under the gravity of Mars, and by more where things weigh less. No stone leans further than 11° | Invented |
+
 ### Sites and imagined planets
 
 Outside, people need a pressure suit, a mask, or nothing (`planet/suit.ts`). A mask is enough between 0.5 and 4 bar, on Titan as in the clouds of Venus. The limits are theoretical and from memory: below, blood takes up too little oxygen, and above, breathing gets hard.

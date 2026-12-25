@@ -13,6 +13,7 @@ import { doorstepOf } from './doors.ts';
 import { footOf, guessedFoot } from './foot.ts';
 import { objectModel, type ObjectKind } from './objects/catalog.ts';
 import type { Placement } from './settlement.ts';
+import type { Lying } from './traces.ts';
 
 /** Something that stands in the wind. Lengths are in meters. */
 export interface Obstacle {
@@ -62,6 +63,8 @@ export interface Settling {
   pads: Pad[];
   obstacles: Obstacle[];
   doorsteps: Doorstep[];
+  /** What disasters have left. */
+  traces: readonly Lying[];
   /** Whether the foot of something is only a guess, because its mesh has not arrived. */
   isRough: boolean;
 }
@@ -152,6 +155,7 @@ export function settlingOf(
   placements: readonly Placement[],
   standing: (row: number) => Standing,
   footing: Footing,
+  traces: readonly Lying[] = [],
 ): Settling {
   const pads: Pad[] = [];
   const obstacles: Obstacle[] = [];
@@ -205,7 +209,7 @@ export function settlingOf(
       banked: SHIELDED.has(p.kind) ? shielded * (0.7 + 0.3 * chance) : 0,
     });
   });
-  return { pads, obstacles, doorsteps, isRough };
+  return { pads, obstacles, doorsteps, traces, isRough };
 }
 
 /** How wide the bank around a pad is, in meters, where the ground lies so far above or below it. */

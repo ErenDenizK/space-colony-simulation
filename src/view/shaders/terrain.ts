@@ -668,6 +668,8 @@ void main() {
     if (ice < 1.0) wash(vPosition, coast, landward, foot, away, shore, n, open, cover, land);
 #endif
     color = coverColor(cover, land, planet, altitude, foot, color);
+    color = blackened(color, settled.dark);
+    skin.powder *= 1.0 - settled.dark;
   }
 
 #ifdef SEA
