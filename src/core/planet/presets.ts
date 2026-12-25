@@ -421,7 +421,7 @@ export const PRESETS: readonly Planet[] = [
 ];
 
 /** The world that someone meets who did not choose one. Tests and tools use `PRESETS[0]`. */
-export const FIRST_WORLD = 'mars';
+export const FIRST_WORLD = 'maren';
 
 export function findPreset(id: string): Planet {
   const planet = PRESETS.find((candidate) => candidate.id === id);
