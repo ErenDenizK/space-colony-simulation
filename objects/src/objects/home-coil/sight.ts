@@ -26,7 +26,10 @@ function gather(root: Object3D): number[] {
   const p = new Vector3();
   root.updateMatrixWorld(true);
   root.traverse((child) => {
-    if (!(child instanceof Mesh) || !['shell', 'room', 'hard', 'lantern'].includes(child.name))
+    if (
+      !(child instanceof Mesh) ||
+      !['shell', 'wall', 'room', 'hard', 'lantern'].includes(child.name)
+    )
       return;
     const { position } = child.geometry.attributes;
     const index = child.geometry.index!;

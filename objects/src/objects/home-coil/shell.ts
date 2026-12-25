@@ -810,15 +810,38 @@ function planBench(
   };
 }
 
-function writeShell(writer: MeshWriter, plan: ShellPlan): void {
-  plan.volumes.forEach(({ wall }, i) => writePrintedWall(writer, wall, 1, `volume ${i}`));
-  if (plan.arm) writePrintedWall(writer, plan.arm.wall, -1, 'arm');
-  if (plan.bench) writePrintedWall(writer, plan.bench, 1, 'bench');
+/** What the grooves take from the brightness of a wall, seen from where nobody can tell them apart. */
+const FAR_TONE = 0.88;
+/** How much farther apart the tones of two days are, now that no joint parts them. */
+const FAR_CONTRAST = 1.7;
+
+/**
+ * The same wall without its coils: from afar they are thinner than a pixel, and only flicker. What
+ * stays is one band for the work of each day.
+ */
+function plainWall(wall: PrintedWall): PrintedWall {
+  const courses = wall.levels.length - 1;
+  const isJoint = (level: number): boolean =>
+    (wall.grooves[level] ?? 0) >= GROOVE_BETWEEN_SESSIONS_METERS;
+  const day = (course: number): number => {
+    let [first, last] = [course, course];
+    while (first > 0 && !isJoint(first)) first -= 1;
+    while (last + 1 < courses && !isJoint(last + 1)) last += 1;
+    let sum = 0;
+    for (let i = first; i <= last; i += 1) sum += wall.tone(i);
+    return mix(1, sum / (last - first + 1), FAR_CONTRAST) * FAR_TONE;
+  };
+  return { ...wall, grooves: wall.grooves.map(() => 0), tone: day, beadsAcross: 1 };
 }
 
-export function buildShellGeometry(plan: ShellPlan): BufferGeometry {
+/** All that the line builds. `isFar` leaves out what only a close eye can see. */
+export function buildShellGeometry(plan: ShellPlan, isFar = false): BufferGeometry {
   const writer = new MeshWriter(plan.form.isIce);
-  writeShell(writer, plan);
+  const write = (wall: PrintedWall, side: 1 | -1, name: string): void =>
+    writePrintedWall(writer, isFar ? plainWall(wall) : wall, side, name);
+  plan.volumes.forEach(({ wall }, i) => write(wall, 1, `volume ${i}`));
+  if (plan.arm) write(plan.arm.wall, -1, 'arm');
+  if (plan.bench) write(plan.bench, 1, 'bench');
   return writer.build();
 }
 

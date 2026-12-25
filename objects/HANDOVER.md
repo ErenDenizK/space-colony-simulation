@@ -33,6 +33,8 @@ export { recipes } from '../../../../objects/recipes/home-coil';
 
 The description comes with the recipe: lamps, windows, stands for people, and the door. The first hull homes have stairs that lead aside, so they have no door that people can walk through straight ahead.
 
+A description may have a `far` part. The wound homes carry a second wall without coils, because coils thinner than a pixel flicker. The page draws it for coarse levels once its tool reads `far`. Until then `skip` leaves the second wall out, and nothing breaks.
+
 ## People at home
 
 `recipes/resident.ts` sculpts the same twenty figures as `buildings/resident/`, under the same names, on 31 bones:

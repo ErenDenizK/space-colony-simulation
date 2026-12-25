@@ -26,6 +26,11 @@ export interface HomeDescription {
   shining: Record<string, number>;
   /** Meshes that the picture leaves out. */
   skip?: string[];
+  /**
+   * What stands in for what from afar: levels that are off by `from` meters or more show the meshes
+   * in `only`, which are in `skip`, and not those in `without`.
+   */
+  far?: { from: number; only: string[]; without: string[] };
   /** Where the path from the door meets the ground. */
   door: Point;
 }

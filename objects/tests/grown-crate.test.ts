@@ -9,7 +9,8 @@ import {
   Vector3,
 } from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { readObject } from '../../tools/objects/thread/raw';
+import { FINISH } from '../../src/view/objects/model';
+import { AT, readObject, STRIDE } from '../../tools/objects/thread/raw';
 import { createRandom } from '../src/kit/random';
 import { SurfaceKit } from '../src/kit/surfaces';
 import { definition, describeGrown } from '../src/objects/grown-crate';
@@ -119,13 +120,13 @@ describe('grown crate', () => {
         new Vector3(DOORWAY.left + 0.15 + shift, 0.4, 2.05),
         new Vector3(DOORWAY.right - 0.15 + shift, 2.2, 6.5),
       );
-      for (let i = 0; i < corners.length; i += 16) {
+      for (let i = 0; i < corners.length; i += STRIDE) {
         place.fromArray(corners, i);
         expect(doorway.containsPoint(place), `${place.toArray().join()} in the doorway`).toBe(
           false,
         );
         // Heaped soil may run out farther than the house.
-        if (corners[i + 9] === 1) continue;
+        if (corners[i + AT.finish] === FINISH.soil) continue;
         low.min(place);
         high.max(place);
       }
@@ -190,7 +191,7 @@ describe('grown crate', () => {
         }),
       );
       expect(one).toEqual(two);
-      for (let i = 0; i < one!.length; i += 16)
+      for (let i = 0; i < one!.length; i += STRIDE)
         expect(Math.abs(one![i]!)).toBeLessThanOrEqual(MOST_WIDTH / 2);
     }
   });

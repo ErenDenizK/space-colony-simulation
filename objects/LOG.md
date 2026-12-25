@@ -2,6 +2,15 @@
 
 Surprises worth remembering, newest first. The [guide](../docs/working/guide.md#learning-as-we-go) explains when to write here.
 
+## 2026-12-25: Homes and bodies in the real page
+
+- **Fine relief turns into grit from afar.** Coils of 10 cm looked perfect at 20 m and like television snow at 150 m. The mesh was sound: grooves thinner than a pixel gave stray bright points, whatever the simplifier did. Painting the bands and leaving the relief out for coarse levels made it calm, and 40 to 65 percent lighter. Look at everything from 150 m in the page before it is called done.
+- **Strips that only touch come apart when each is made plainer.** Neighbors have to share their corners exactly.
+- **Two copies of three.js broke tests without a clear message.** The tests here also run tools of the page, which bring their own copy. `resolve.dedupe` in `vite.config.ts` keeps one.
+- **A test kept passing while it read nonsense.** The page widened its corners from 16 to 20 numbers, and tests here still stepped by 16. Import such numbers, never write them down.
+- **Joints in the right place are not enough.** A hand turned over at 50 m/s while every joint was where it should be. Test a point some way out from each bone.
+- **A storm of 30 m/s on Mars moves nobody,** because the air is so thin. That looked like a fault and is right.
+
 ## 2026-12-25: The rest of the set
 
 - **Shared parts made a family without a style police.** Doors, windows, straps, and bags were taken out of the winning house before anybody designed the next object. Seven designers who never spoke to each other then built objects that a fresh reviewer placed in one colony (belonging 6 to 9.5 of 10). The weakest was the person, the one object that could use almost none of those parts.

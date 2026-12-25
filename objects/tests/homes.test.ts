@@ -1,6 +1,7 @@
 import { Color, MeshStandardMaterial, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
-import { readObject } from '../../tools/objects/thread/raw';
+import { FINISH } from '../../src/view/objects/model';
+import { AT, readObject, STRIDE } from '../../tools/objects/thread/raw';
 import type { Footing } from '../src/contract';
 import type { HomeModule } from '../src/homes/description';
 import { createRandom } from '../src/kit/random';
@@ -53,9 +54,9 @@ describe.skipIf(cases.length === 0)('homes', () => {
     const low = new Vector3(Infinity, Infinity, Infinity);
     const high = low.clone().negate();
     const place = new Vector3();
-    for (let i = 0; i < corners.length; i += 16) {
+    for (let i = 0; i < corners.length; i += STRIDE) {
       // Heaped soil may run out farther than the house.
-      if (corners[i + 9] === 1) continue;
+      if (corners[i + AT.finish] === FINISH.soil) continue;
       place.fromArray(corners, i);
       low.min(place);
       high.max(place);

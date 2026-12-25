@@ -86,6 +86,9 @@ function assemble(values: ParameterValues, random: () => number): Built {
   return { form, plan, parts, room, entrance };
 }
 
+/** The wall as it is, and the one without coils for an eye far away. */
+const FAR_WALL = { without: 'wall', only: 'wall-far' } as const;
+
 /** Turns a finished shape over, left for right. */
 function mirrored(geometry: BufferGeometry): BufferGeometry {
   for (const name of ['position', 'normal']) {
@@ -175,7 +178,7 @@ function build(context: BuildContext, values: ParameterValues): ColonyObject {
       emissiveIntensity: lit * (0.3 + 1.5 * nightness),
     }),
   };
-  const shell = [buildShellGeometry(plan), paving.build()];
+  const shell = [paving.build()];
   if (form.isIce) {
     // Deep in the gap around each frame the light of the room falls on the ice.
     const { geometry } = parts.mesh('ice', surfaces.ground);
@@ -184,16 +187,24 @@ function build(context: BuildContext, values: ParameterValues): ColonyObject {
     geometry.setAttribute('uv', new Float32BufferAttribute(light, 2));
     shell.push(geometry);
   }
-  const coils = new Mesh(mergeGeometries(shell), surfaces.createSurface(surface));
-  coils.name = 'shell';
-  coils.castShadow = coils.receiveShadow = true;
-  add(coils);
+  const soil = surfaces.createSurface(surface);
+  const wound = (name: string, geometry: BufferGeometry): Mesh => {
+    const mesh = new Mesh(geometry, soil);
+    mesh.name = name;
+    mesh.castShadow = mesh.receiveShadow = true;
+    add(mesh);
+    return mesh;
+  };
+  wound('shell', mergeGeometries(shell));
+  wound(FAR_WALL.without, buildShellGeometry(plan));
+  // The stage never shows it. The page may draw it in place of the other one.
+  wound(FAR_WALL.only, buildShellGeometry(plan, true)).visible = false;
 
   if (footing !== 'deck') {
-    const soil = new MeshWriter();
-    writeDrift(soil, plan);
-    writeBerm(soil, plan);
-    const ground = new Mesh(soil.build(), surfaces.ground);
+    const heaped = new MeshWriter();
+    writeDrift(heaped, plan);
+    writeBerm(heaped, plan);
+    const ground = new Mesh(heaped.build(), surfaces.ground);
     ground.name = 'ground';
     ground.castShadow = ground.receiveShadow = true;
     add(ground);
@@ -376,7 +387,14 @@ export const describeHome: HomeModule['describeHome'] = (built) => {
       ...Object.fromEntries(entrance.nooks.map((_, i) => [`nook${i}`, 0])),
       ...(!form.isBorn && { porch: 2 }),
     },
-    shining: { glow: 2, lantern: 0, skylight: 0, ...(form.isIce && { shell: 0 }) },
+    shining: {
+      glow: 2,
+      lantern: 0,
+      skylight: 0,
+      ...(form.isIce && { shell: 0, wall: 0, 'wall-far': 0 }),
+    },
+    skip: [FAR_WALL.only],
+    far: { from: 0.05, only: [FAR_WALL.only], without: [FAR_WALL.without] },
     door: moved(entrance.step),
   };
 };
