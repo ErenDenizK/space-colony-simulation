@@ -4,6 +4,21 @@ Surprises worth remembering, newest first. The [guide](guide.md#learning-as-we-g
 
 An entry is a few lines: what happened, why, and what it cost or saved. Name the model and effort when they mattered.
 
+## 2026-12-25: Mending what three readers found
+
+- **A number from a source can still be used in the wrong place.** Frozen nitrogen was counted on
+  worlds whose own ground is 240 K, because the frost was computed for the coldest point of the
+  planet. A rule that takes a planet-wide value needs the site's value next to it.
+- **A famine was fast because nobody's body gave way.** Health fell in a straight line with what was
+  missing, so a town of 280 died within four months. Making the loss go with the square of the
+  deficit, and letting a body live on two thirds of a ration, turned the same runs into towns that
+  shrink and live on. The Minnesota experiment was the measure.
+- **The cause of a shortage was decided on its first day.** Twelve reactors that burned out in one
+  month in year 13.7 never reached the log, because a shortage already had its reason. Shortages now
+  speak again when they deepen, and point at the later blow.
+- **The contract test only watched writes.** A dozen systems read parts of the state that they did
+  not declare. A proxy that records reads, over 480 steps of four worlds, now checks the other half.
+
 ## 2026-12-25: Batch 1, the working foundation
 
 - **A rule can be good to read and still explain nothing.** Quarters of a town went short, complained, shut their gates, and left. A third of the large towns had such lines in the log. A count of the trails showed one ending in 63 that led through a quarter. The same 168 runs without quarters ended just as often, so the rule went out. Count where a rule stands on the way to an end before polishing its words.
