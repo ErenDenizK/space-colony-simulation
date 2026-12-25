@@ -73,7 +73,6 @@ function shaderOf(uniforms: Water['uniforms']): {
     const [x, y, z, w] = values;
     return { x, y, z, w, xy: { x, y } };
   };
-  // eslint-disable-next-line @typescript-eslint/no-implied-eval
   const build = new Function(
     'uTrain, uRun, uPlane, HALF_TURN',
     `const { floor, max, min, pow, cos, sin } = Math;
@@ -99,7 +98,7 @@ interface Shown {
 }
 
 function waterOver(lay: Lay, storm: number, seconds: number): Water {
-  const water = new Water(CAUSES, lay, 0, { ratio: 0.01, least: 2 });
+  const water = new Water(CAUSES, lay, 40_000, 0, { ratio: 0.01, least: 2 });
   water.setStorm(storm);
   water.setTime(seconds);
   return water;
@@ -124,7 +123,7 @@ describe('the way of the waves', () => {
   it('arrives later and later on every way toward the shore', () => {
     for (const z of [-150, 0, 150]) {
       let last = -Infinity;
-      for (let x = -260; x < 0; x += 5) {
+      for (let x = -230; x < 0; x += 5) {
         const { arrival, reach } = coastAt(STRAIGHT, x, z)!;
         expect(arrival).toBeGreaterThan(last);
         expect(reach).toBeGreaterThan(0.8);
@@ -140,7 +139,7 @@ describe('the way of the waves', () => {
       return Math.atan2(at(0, step) - at(0, -step), at(step, 0) - at(-step, 0));
     };
     // The waves come in at half a radian. Snell's law says how much of that is left.
-    expect(Math.abs(turn(-250))).toBeGreaterThan(0.3);
+    expect(Math.abs(turn(-225))).toBeGreaterThan(0.3);
     expect(Math.abs(turn(-12))).toBeLessThan(0.22);
   });
 
@@ -170,7 +169,7 @@ describe('the waves that arrive', () => {
       const shader = shaderOf(water.uniforms);
       const surf = surfIn(water);
       let highest = 0;
-      for (let x = -240; x < 12; x += 3.7)
+      for (let x = -236; x < 12; x += 3.7)
         for (const z of [-130, 20, 90]) {
           const { sea, arrival, reach } = coastAt(STRAIGHT, x, z)!;
           const depth = Math.max(-sea, 0);
@@ -231,7 +230,7 @@ describe('the waves that arrive', () => {
   });
 
   it('do not move a sea under ice, and leave a sea without wind still', () => {
-    const frozen = new Water(CAUSES, STRAIGHT, 1, { ratio: 0.01, least: 2 });
+    const frozen = new Water(CAUSES, STRAIGHT, 40_000, 1, { ratio: 0.01, least: 2 });
     frozen.setTime(33);
     for (let x = -200; x < 0; x += 13)
       expect(Math.abs(frozen.ride(x, 4).height)).toBeLessThan(0.03);

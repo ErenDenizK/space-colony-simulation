@@ -10,6 +10,7 @@ import { Noise } from './noise.ts';
 import { buildTerrainMesh, type TerrainMeshData } from './terrain-mesh.ts';
 import { seaCauses, seaScale, surfPeriod, type SeaCauses } from './sea.ts';
 import { layOf, type Lay } from './shore.ts';
+import { refineSurf } from './shore-mesh.ts';
 import { chooseSite, type Site } from './site.ts';
 import { giantBearing } from './sky.ts';
 import { surfaceOf, type Surface } from './surface.ts';
@@ -17,6 +18,9 @@ import { Terrain, directionFromSite, frameAt, type SiteFrame, type Vector } from
 
 /** Radius of the level ground under a settlement, and where it runs out, in meters. */
 const PAD = { inner: 190, outer: 430 };
+
+/** Meshes with at least so many segments get smaller triangles in the surf. */
+export const FINE_SEGMENTS = 500;
 
 export interface WorldData {
   look: Look;
@@ -62,12 +66,14 @@ export function buildWorld(planet: Planet, segments: number): WorldData {
     surface.wind,
     (openWater(terrain, frame, front) * facts.radiusKilometers * 1000) / look.radius,
   );
+  const lay = look.cloudWorld ? null : layAround(terrain, frame, sea);
+  const mesh = buildTerrainMesh(terrain, frame, segments);
   return {
     look,
     air,
     adapted: adaptedTo(look, air),
     frame,
-    mesh: buildTerrainMesh(terrain, frame, segments),
+    mesh: sea && lay && segments >= FINE_SEGMENTS ? refineSurf(mesh, lay) : mesh,
     clouds: buildCloudMap(look, planet.parameters, frame),
     surface,
     sea,
@@ -75,7 +81,7 @@ export function buildWorld(planet: Planet, segments: number): WorldData {
     front,
     against,
     soil: soilAround(terrain, frame),
-    lay: look.cloudWorld ? null : layAround(terrain, frame, sea),
+    lay,
   };
 }
 
