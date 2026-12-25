@@ -57,7 +57,7 @@ A structure can be many things of one kind. `UNITS` in `src/view/settlement.ts` 
 
 ## Objects that move
 
-Any design can move: a door opens, a rotor turns, a body walks. The design says how, the tool writes it down, and the graphics card plays it for every copy at its own time ([decision 0016](decisions/0016-motions-in-a-texture.md)).
+Any design can move: a door opens, a rotor turns, a body walks. The design says how, the tool writes it down, and the graphics card plays it for every copy at its own time ([decision 0017](decisions/0017-motions-in-a-texture.md)).
 
 ### Export a motion
 
