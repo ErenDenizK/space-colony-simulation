@@ -294,7 +294,7 @@ const story = new Story(
     stopYears();
     moveTo(target);
   },
-  (question) => void ask(question),
+  shared ? null : (question) => void ask(question),
   (life) => follow(life),
 );
 const questions = make('div');
@@ -983,7 +983,8 @@ function showQuestions(): void {
 /** Lives the colony again with one thing changed, and shows both futures from `start` on. */
 async function ask(question: Question, start = question.day): Promise<void> {
   const lived = run;
-  if (!lived || running) return;
+  // Nothing can change what happens to the shared colony.
+  if (!lived || running || shared) return;
   // The picture must not show a future that nobody can ask about any more.
   if (other) showAlone(lived, day);
   dropOther();
