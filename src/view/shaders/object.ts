@@ -462,7 +462,8 @@ void saltedAt(float stands, float exposed, float grown, inout vec3 color, inout 
   float reaches = 0.32 + 0.5 * exposed * uTrain.y;
   if (stands > reaches * 1.6 + 2.0) return;
   float splashed = texture(uNoise, vPosition / 2.3).g - 0.5;
-  float streaks = texture(uNoise, vPosition / vec3(0.7, 4.6, 0.7)).r;
+  // A cut at a slant through the noise, which would otherwise repeat every 0.7 meters.
+  float streaks = texture(uNoise, vec3(vPosition.x / 0.7, vPosition.y / 4.6 + 0.283 * vPosition.x - 0.191 * vPosition.z, vPosition.z / 0.7)).r;
   float line = stands / reaches + 0.6 * splashed;
   float wet = smoothstep(1.2, 0.8, line);
   float crust = smoothstep(0.85, 1.25, line) * smoothstep(1.7 + 0.9 / reaches, 1.1, line) * smoothstep(0.35, 0.7, streaks);
@@ -651,7 +652,8 @@ vec3 shaded() {
     // A raft at rest is level, while the sea bends away with the planet.
     vec2 middle = cellAt(vPlace[3].xz).zw;
     float still = sqrt(uSpray.w * uSpray.w - dot(middle, middle)) + uCenter.y;
-    saltedAt(vPosition.y - still, exposureAt(middle), deck ? 0.3 + 0.7 * age : 0.0, color, gloss);
+    // The top of a deck has its own salt, in \`weathered\`.
+    if (!deck || n.y < 0.75) saltedAt(vPosition.y - still, exposureAt(middle), deck ? 0.3 + 0.7 * age : 0.0, color, gloss);
     if (deck && away < 700.0) surged(vPosition, n.y, vPosition.y - still, color, gloss);
   }
   else if (uSpray.w > 0.0) {
