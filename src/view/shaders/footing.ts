@@ -156,7 +156,9 @@ Feel feelGround(vec3 p, vec3 eye, float away, float worn, float bare, inout vec3
     open *= 1.0 - 0.45 * pressed * smoothstep(0.004, 0.05, uBoot.y);
 
     // Below the top lies another color: moist sand, dust that no ray has bleached, soil under crust.
-    vec3 under = mix(uPlain * (0.66 - 0.1 * uStuff.z), mix(uFrostColor * vec3(0.84, 0.9, 0.97), uPlain * 0.62, uStuff.w), gSnow);
+    vec3 under = mix(
+      color * mix(vec3(0.6, 0.57, 0.55), vec3(0.45), uStuff.z),
+      mix(uFrostColor * vec3(0.84, 0.9, 0.97), uPlain * 0.62, uStuff.w), gSnow);
     color = mix(color, under, 0.75 * clamp(turned, 0.0, 1.0));
     feel.wet = min(feel.wet * (1.0 + 0.8 * pressed), 1.0);
     feel.glaze *= 1.0 - 0.8 * turned;

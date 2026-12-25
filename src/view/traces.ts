@@ -117,8 +117,9 @@ export function planTraces(
   // A walker in weak gravity takes long, floating steps, as on the Moon.
   const stride = 0.68 * clamp(Math.pow(9.8 / gravity, 0.3), 0.85, 1.8);
   const walks = walksLeft(footing);
-  const depth = footing.sinkMillimeters / 1_000;
-  const strolls = Math.round(1.7 * clamp(Math.log10(1 + footing.printDays) - 3, 0, 6));
+  // Dust that clings stands up around a sole, so its prints look deeper than a boot sinks.
+  const depth = (footing.sinkMillimeters / 1_000) * (1 + 0.8 * footing.clings);
+  const strolls = Math.round(0.4 * clamp(Math.log10(1 + footing.printDays) - 3, 0, 6) ** 2);
   // Nobody wades through deep snow twice. Everybody takes the trench that the first one trod.
   const deep = depth > 0.1;
   const ways: Way[] = [];
@@ -148,8 +149,8 @@ export function planTraces(
     if (['lifting-envelope', 'platform', 'mast', 'spoil-heap', 'person'].includes(p.kind)) return;
     if (p.host !== undefined || p.kind === 'landing-pad') return;
     const banked = p.kind === 'house' ? 0.62 : 0.94;
-    const [width, deep] = [model.width * banked * p.scale, model.depth * 0.94 * p.scale];
-    add(p.x, p.z, p.heading, TRACE.house, deep, width, 1, 0.5);
+    const [width, length] = [model.width * banked * p.scale, model.depth * 0.94 * p.scale];
+    add(p.x, p.z, p.heading, TRACE.house, length, width, 1, 0.5);
     if (p.kind !== 'house') return;
     const random = new RandomStream('yard', p.structure ?? row);
     const s = Math.sin(p.heading);
@@ -181,9 +182,9 @@ export function planTraces(
       const to = from + r(-9, 9);
       ways.push({
         points: bend([
-          spot(from - 5, front + r(9, 15)),
-          spot(lerp(from, to, 0.4), front + r(4, 9)),
-          spot(to, front + r(2, 7)),
+          spot(from - 5, front + r(6, 14)),
+          spot(lerp(from, to, 0.4), front + r(2.5, 9)),
+          spot(to, front + r(1.5, 7)),
           spot(to + r(5, 12), front + r(3, 12)),
         ]),
         walks: 1,
