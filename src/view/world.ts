@@ -28,6 +28,8 @@ export interface WorldData {
   clouds: CloudMap | null;
   /** Direction that homes look toward: away from the finest view, which stays behind them. */
   front: number;
+  /** Share of the second kind of soil at the settlement, and how it changes per meter along x and z. */
+  soil: [number, number, number];
 }
 
 export function buildWorld(planet: Planet, segments: number): WorldData {
@@ -44,7 +46,19 @@ export function buildWorld(planet: Planet, segments: number): WorldData {
     mesh: buildTerrainMesh(terrain, frame, segments),
     clouds: buildCloudMap(look, planet.parameters, frame),
     front: chooseFront(terrain, frame, tidallyLocked),
+    soil: soilAround(terrain, frame),
   };
+}
+
+function soilAround(terrain: Terrain, frame: SiteFrame): [number, number, number] {
+  const reach = 220;
+  const at = (x: number, z: number): number =>
+    terrain.sample(directionFromSite(frame, x, 0, z), 20).patch;
+  return [
+    at(0, 0),
+    (at(reach, 0) - at(-reach, 0)) / (2 * reach),
+    (at(0, reach) - at(0, -reach)) / (2 * reach),
+  ];
 }
 
 function prepareSite(terrain: Terrain, up: Vector): SiteFrame {

@@ -104,6 +104,8 @@ uniform vec3 uWindowLight; // light that a lit window gives off
 uniform vec4 uLampPosition; // xyz, strength
 uniform mat4 uLampMatrix;
 uniform highp sampler2DShadow uLampShadow;
+uniform mat4 uLampBackMatrix; // the same lamp, looking into its room
+uniform highp sampler2DShadow uLampBackShadow;
 
 float tap(highp sampler2DShadow map, vec3 at, float texel) {
   float sum = 0.0;
@@ -148,6 +150,27 @@ float starShadow(vec3 p, vec3 n) {
     if (open < 0.01) break;
   }
   return lit;
+}
+
+/** Share of the target room's lamp that reaches a place inside the room. */
+float lampInside(vec3 p, vec3 n) {
+  vec3 away = uLampPosition.xyz - p;
+  vec3 at = p + n * 0.045;
+  vec4 ahead = uLampMatrix * vec4(at, 1.0);
+  vec4 behind = uLampBackMatrix * vec4(at, 1.0);
+  bool front = ahead.w > behind.w;
+  vec4 on = front ? ahead : behind;
+  if (on.w <= 0.0) return 1.0;
+  vec3 q = on.xyz / on.w;
+  if (min(q.x, q.y) < 0.0 || max(q.x, q.y) > 1.0) return 1.0;
+  float spread = 0.0022 + 0.0022 * length(away);
+  float sum = 0.0;
+  for (int y = -2; y <= 2; y++)
+    for (int x = -2; x <= 2; x++) {
+      vec3 tapAt = vec3(q.xy + mat2(1.0, 0.2, -0.2, 1.0) * vec2(x, y) * spread, q.z - 0.003);
+      sum += front ? texture(uLampShadow, tapAt) : texture(uLampBackShadow, tapAt);
+    }
+  return sum / 25.0;
 }
 
 /** Light of the target room's lamp that falls out through its window. */

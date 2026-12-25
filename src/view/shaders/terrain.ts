@@ -33,6 +33,11 @@ uniform float uFrost; // at the settlement
 uniform sampler2D uClimate; // snow and sea ice along the planet's axis
 uniform sampler2D uStrata;
 uniform float uStrataHeight;
+uniform sampler2D uWorn;
+uniform vec2 uWornArea; // half width in meters, strength
+uniform float uRipples;
+uniform vec3 uGrain; // streaks, pits, nets
+uniform vec4 uSeam; // color of cracks between plates of ice, amount
 
 vec3 onPlanet(vec3 p) {
   vec3 q = p - uCenter;
@@ -63,29 +68,6 @@ vec3 groundColor(vec3 p, vec3 planet, float altitude, float level, float walls, 
   float hold = smoothstep(0.52, 0.8, level + (warp * 0.2));
   return mix(color, uFrostColor, climateAt(planet).r * hold * mix(1.0, 0.86, soft));
 }
-`;
-
-export const TERRAIN_FRAGMENT = /* glsl */ `
-precision highp float;
-precision highp sampler2DShadow;
-${AIR}
-${LIGHT}
-${GROUND}
-uniform vec3 uSeaColor;
-uniform vec3 uIceColor;
-uniform float uSea; // 1 with a sea
-uniform sampler2D uWorn;
-uniform vec2 uWornArea; // half width in meters, strength
-uniform float uRipples;
-uniform vec3 uGrain; // streaks, pits, nets
-uniform vec2 uBelts; // number, contrast
-uniform vec4 uDeckShade; // middle of the settlement's shade on the deck, radius
-uniform vec4 uSeam; // color of cracks between plates of ice, amount
-in vec3 vPosition;
-in vec3 vNormal;
-in vec4 vGround;
-in float vSea;
-layout(location = 0) out vec4 outColor;
 
 const vec2 WIND = vec2(0.36, 0.933);
 
@@ -172,6 +154,59 @@ float grain(vec2 at, vec3 planet, float bare, inout vec3 n, inout float open, in
   return clamp(soft, -1.0, 1.0) * near;
 }
 
+/** How far feet and wheels have pressed the ground flat, from 0 to 1. */
+float wornAt(vec3 p) {
+  if (uWornArea.y <= 0.0 || max(abs(p.x), abs(p.z)) >= uWornArea.x) return 0.0;
+  return texture(uWorn, p.xz / uWornArea.x * 0.5 + 0.5).r * uWornArea.y;
+}
+
+/** Fine relief near the eye, so that the ground has a scale. It fades before it can shimmer. */
+void ripple(vec3 p, vec3 planet, float away, float worn, inout vec3 n, inout float open) {
+  float close = (1.0 - smoothstep(20.0, 150.0, away)) * (1.0 - 0.75 * worn);
+  if (close <= 0.0) return;
+  // Wind lays loose ground into long ripples that bend, fork, and die out in patches.
+  vec2 at = p.xz;
+  vec4 wide = texture(uNoise, planet / 310.0);
+  vec4 bend = texture(uNoise, planet / 95.0);
+  float phase = dot(at, WIND) * 2.0 + (wide.r - 0.5) * 34.0 + (bend.a - 0.5) * 7.0;
+  float patches = smoothstep(0.3, 0.75, wide.g) * uRipples;
+  float fine = 1.0 - smoothstep(0.14, 0.6, fwidth(phase));
+  float crest = sin(phase);
+  vec3 slope = vec3(WIND.x, 0.0, WIND.y) * cos(phase + 0.35 * crest);
+  n = normalize(n - slope * 0.13 * patches * fine * close + vec3(bend.r - 0.5, 0.0, bend.g - 0.5) * 0.12 * close);
+  open *= 1.0 - 0.07 * close * fine * patches * (0.5 - 0.5 * crest);
+}
+
+/** The ground with all that lies on it: grain, cracks in ice, and paths. */
+vec3 coveredGround(vec3 p, vec3 planet, float altitude, float level, float walls, float bare,
+  float mixed, float dune, float worn, inout vec3 n, inout float open) {
+  float tone = 1.0;
+  float soft = grain(p.xz, planet, bare * (1.0 - 0.8 * worn), n, open, tone);
+  vec3 color = groundColor(p, planet, altitude, level, walls, clamp(mixed + soft * 0.45, 0.0, 1.0)) * tone;
+  color = mix(color * (1.0 - 0.1 * dune * (1.0 - uFrost) * (1.0 - uSeam.a)), uSeam.rgb, dune * uSeam.a * 0.62);
+  // Trodden snow turns gray, and trodden dust shows the darker soil below.
+  vec3 trodden = mix(uPlain * 0.66, mix(uFrostColor, uPlain, 0.3) * 0.62, uFrost);
+  return mix(color, trodden, worn * 0.62);
+}
+`;
+
+export const TERRAIN_FRAGMENT = /* glsl */ `
+precision highp float;
+precision highp sampler2DShadow;
+${AIR}
+${LIGHT}
+${GROUND}
+uniform vec3 uSeaColor;
+uniform vec3 uIceColor;
+uniform float uSea; // 1 with a sea
+uniform vec2 uBelts; // number, contrast
+uniform vec4 uDeckShade; // middle of the settlement's shade on the deck, radius
+in vec3 vPosition;
+in vec3 vNormal;
+in vec4 vGround;
+in float vSea;
+layout(location = 0) out vec4 outColor;
+
 /** Slope of small billows on a cloud deck. It fades where they get too small to see. */
 vec3 billows(vec3 planet, float foot) {
   vec3 slope = vec3(0.0);
@@ -205,27 +240,8 @@ void main() {
   float open = vGround.a * standingShade(vPosition);
   float level = dot(n, up);
 
-  // Feet and wheels press the ground flat and uncover what lies under dust or snow.
-  float worn = 0.0;
-  if (uWornArea.y > 0.0 && max(abs(vPosition.x), abs(vPosition.z)) < uWornArea.x) {
-    worn = texture(uWorn, vPosition.xz / uWornArea.x * 0.5 + 0.5).r * uWornArea.y;
-  }
-
-  // Fine relief near the eye, so that the ground has a scale. It fades before it can shimmer.
-  float close = (1.0 - smoothstep(20.0, 150.0, away)) * (1.0 - 0.75 * worn);
-  if (close > 0.0 && uCloudWorld < 0.5) {
-    // Wind lays loose ground into long ripples that bend, fork, and die out in patches.
-    vec2 at = vPosition.xz;
-    vec4 wide = texture(uNoise, planet / 310.0);
-    vec4 bend = texture(uNoise, planet / 95.0);
-    float phase = dot(at, WIND) * 2.0 + (wide.r - 0.5) * 34.0 + (bend.a - 0.5) * 7.0;
-    float patches = smoothstep(0.3, 0.75, wide.g) * uRipples;
-    float fine = 1.0 - smoothstep(0.14, 0.6, fwidth(phase));
-    float crest = sin(phase);
-    vec3 slope = vec3(WIND.x, 0.0, WIND.y) * cos(phase + 0.35 * crest);
-    n = normalize(n - slope * 0.13 * patches * fine * close + vec3(bend.r - 0.5, 0.0, bend.g - 0.5) * 0.12 * close);
-    open *= 1.0 - 0.07 * close * fine * patches * (0.5 - 0.5 * crest);
-  }
+  float worn = wornAt(vPosition);
+  if (uCloudWorld < 0.5) ripple(vPosition, planet, away, worn, n, open);
 
   vec3 color;
   float walls = 0.0;
@@ -246,14 +262,8 @@ void main() {
     n = normalize(n - slope * 0.05 * lively);
   } else {
     walls = max(smoothstep(0.9, 0.66, level), vGround.r * smoothstep(0.985, 0.86, level));
-    float tone = 1.0;
-    float bare = (1.0 - walls) * (1.0 - 0.8 * worn) * (uSea > 0.5 ? smoothstep(0.0, 6.0, vSea) : 1.0);
-    float soft = grain(vPosition.xz, planet, bare, n, open, tone);
-    color = groundColor(vPosition, planet, altitude, level, walls, clamp(vGround.b + soft * 0.45, 0.0, 1.0)) * tone;
-    color = mix(color * (1.0 - 0.1 * vGround.g * (1.0 - uFrost) * (1.0 - uSeam.a)), uSeam.rgb, vGround.g * uSeam.a * 0.62);
-    // Trodden snow turns gray, and trodden dust shows the darker soil below.
-    vec3 trodden = mix(uPlain * 0.66, mix(uFrostColor, uPlain, 0.3) * 0.62, uFrost);
-    color = mix(color, trodden, worn * 0.62);
+    float bare = (1.0 - walls) * (uSea > 0.5 ? smoothstep(0.0, 6.0, vSea) : 1.0);
+    color = coveredGround(vPosition, planet, altitude, level, walls, bare, vGround.b, vGround.g, worn, n, open);
   }
 
   float wet = 0.0;

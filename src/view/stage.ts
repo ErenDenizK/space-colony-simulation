@@ -315,6 +315,7 @@ export class Stage {
   private ups: WebGLRenderTarget[] = [];
   private readonly shadowTargets: WebGLRenderTarget[] = [];
   private readonly lampTarget: WebGLRenderTarget;
+  private readonly lampBackTarget: WebGLRenderTarget;
   private readonly poolTarget: WebGLRenderTarget;
   private shadowsStale = true;
   /** Something small has moved close to the settlement. */
@@ -364,6 +365,7 @@ export class Stage {
     });
     for (let i = 0; i < 4; i += 1) this.shadowTargets.push(this.depthTarget(quality.shadowSize));
     this.lampTarget = this.depthTarget(1024);
+    this.lampBackTarget = this.depthTarget(1024);
     this.shared = {
       uCenter: value(new Vector3(0, -1, 0)),
       uRadius: value(1),
@@ -399,6 +401,8 @@ export class Stage {
       uLampPosition: value(new Vector4()),
       uLampMatrix: value(new Matrix4()),
       uLampShadow: value(this.lampTarget.depthTexture),
+      uLampBackMatrix: value(new Matrix4()),
+      uLampBackShadow: value(this.lampBackTarget.depthTexture),
       uPlain: value(new Vector3()),
       uPatch: value(new Vector3()),
       uFrostColor: value(new Vector3()),
@@ -413,6 +417,7 @@ export class Stage {
       uRipples: value(0),
       uGrain: value(new Vector3()),
       uSeam: value(new Vector4()),
+      uSoil: value(new Vector3()),
       uBelts: value(new Vector2()),
       uDeckShade: value(new Vector4()),
       uWorn: value<Texture | null>(null),
@@ -438,7 +443,7 @@ export class Stage {
     this.materials = this.createMaterials();
 
     // Shaders read every map, so each one has to exist before the first frame.
-    for (const target of [...this.shadowTargets, this.lampTarget]) {
+    for (const target of [...this.shadowTargets, this.lampTarget, this.lampBackTarget]) {
       this.renderer.setRenderTarget(target);
       this.renderer.clear(true, true, false);
     }
@@ -624,6 +629,7 @@ export class Stage {
     set('uBelts', new Vector2(look.belts.count, look.belts.contrast));
     set('uGrain', new Vector3(look.grain.streaks, look.grain.pits, look.grain.nets));
     set('uSeam', new Vector4(...look.ground.seamColor, look.landforms.plates));
+    set('uSoil', new Vector3(...world.soil));
     (this.shared.uClimate!.value as Texture | null)?.dispose();
     set('uClimate', climateTexture(look.climate));
     set('uTurn', [
@@ -1173,21 +1179,30 @@ export class Stage {
     const level = this.lights[this.target.placement * MAX_WINDOW_SLOTS + this.target.slot] ?? 0;
     const lamp = this.toWorld(p, slot.lamp);
     const heading = p.heading + slot.heading;
-    const camera = new PerspectiveCamera(128, 1, 0.3, 80);
-    camera.position.copy(lamp);
-    camera.lookAt(lamp.clone().add(new Vector3(Math.sin(heading), -0.42, Math.cos(heading))));
-    camera.updateMatrixWorld();
-    const bias = new Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
-    (this.shared.uLampMatrix!.value as Matrix4)
-      .copy(bias)
-      .multiply(camera.projectionMatrix)
-      .multiply(camera.matrixWorldInverse);
     lampPosition.set(lamp.x, lamp.y, lamp.z, level * 34);
     const ground = this.terrainDepth;
     if (ground) ground.visible = false;
-    this.renderer.setRenderTarget(this.lampTarget);
-    this.renderer.clear(true, true, false);
-    this.renderer.render(this.shadowScene, camera);
+    const bias = new Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
+    const look = (
+      way: 1 | -1,
+      matrix: Matrix4,
+      target: WebGLRenderTarget,
+      angle: number,
+      far: number,
+    ): void => {
+      const camera = new PerspectiveCamera(angle, 1, 0.3, far);
+      camera.position.copy(lamp);
+      camera.lookAt(
+        lamp.clone().add(new Vector3(Math.sin(heading) * way, -0.42, Math.cos(heading) * way)),
+      );
+      camera.updateMatrixWorld();
+      matrix.copy(bias).multiply(camera.projectionMatrix).multiply(camera.matrixWorldInverse);
+      this.renderer.setRenderTarget(target);
+      this.renderer.clear(true, true, false);
+      this.renderer.render(this.shadowScene, camera);
+    };
+    look(1, this.shared.uLampMatrix!.value as Matrix4, this.lampTarget, 128, 80);
+    look(-1, this.shared.uLampBackMatrix!.value as Matrix4, this.lampBackTarget, 146, 8);
     if (ground) ground.visible = true;
   }
 

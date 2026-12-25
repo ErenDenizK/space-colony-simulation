@@ -24,13 +24,16 @@ const soil: Paint = { color: SHELL, finish: FINISH.soil, gloss: 0 };
 function addBanks(shape: Shape, width: number, height: number, length: number): void {
   shape.use(soil);
   const profile: [number, number][] = [];
-  const steps = 9;
+  let steps = 9;
   for (let i = 0; i <= steps; i += 1) {
     const u = i / steps;
     // From the wall outward, first steep, then running out flat.
     const out = u * height * 1.9;
     profile.push([width / 2 - 0.55 + out, height * 0.62 * Math.pow(1 - u, 1.7) - 0.05]);
   }
+  // The edge goes on below the ground, so that it stays closed over a hollow.
+  steps += 1;
+  profile.push([width / 2 - 0.55 + height * 1.9 + 1.6, -0.9]);
   for (const side of [1, -1]) {
     const rows: number[][] = [];
     const parts = 12;
@@ -48,7 +51,7 @@ function addBanks(shape: Shape, width: number, height: number, length: number): 
           const ny = next[0] - before[0];
           const l = Math.hypot(nx, ny);
           return shape.vertex(
-            [side * px, Math.max(-0.05, y * end), z],
+            [side * px, y < -0.1 ? y : Math.max(-0.05, y * end), z],
             [(side * nx) / l, ny / l, (t < 0.12 ? -0.5 : t > 0.88 ? 0.5 : 0) * end],
           );
         }),

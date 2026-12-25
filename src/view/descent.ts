@@ -24,8 +24,9 @@ export interface DescentPath {
   ground: (x: number, z: number) => number;
 }
 
-/** Distance between the eye and the glass at the end, in meters. */
-const CLOSEST = 8.2;
+/** Distance between the eye and the glass at the end, in meters, and the width that it shows. */
+const CLOSEST = 3.7;
+const LEAST_WIDTH = 2.9;
 const ORBIT_RADII = 1.0;
 
 /** Shortest way around from one angle to another. */
@@ -51,14 +52,17 @@ function ease(s: number): number {
 export function descentPose(path: DescentPath, s: number, aspect: number): EyePose {
   const start = path.radius * ORBIT_RADII;
   const e = ease(s);
-  const distance = start * Math.pow(CLOSEST / start, e);
+  const fieldOfView = aspect < 1 ? lerp(36, 52, clamp((1 - aspect) / 0.5, 0, 1)) : 36;
+  // A narrow screen stays farther away, so that the whole window fits.
+  const wideEnough = LEAST_WIDTH / (2 * Math.tan((fieldOfView * Math.PI) / 360) * aspect);
+  const distance = start * Math.pow(Math.max(CLOSEST, wideEnough) / start, e);
 
   // High above the settlement at first, and level with the window at the end.
   const steep = path.floating
     ? lerp(0.86, 0.02, smoothstep(0.05, 0.72, e))
     : lerp(0.88, 0.035, Math.pow(smoothstep(0, 1.06, e), 0.9));
   const swing = turn(path.heading, path.orbitHeading) * (1 - smoothstep(0.1, 0.86, e));
-  const aside = 0.13 * smoothstep(0.55, 1, e);
+  const aside = 0.24 * smoothstep(0.55, 1, e);
   const angle = path.heading + swing + aside;
   const level = Math.cos(steep);
   const position = new Vector3(
@@ -87,12 +91,12 @@ export function descentPose(path: DescentPath, s: number, aspect: number): EyePo
   );
   // Look slightly past the settlement on the way in, so that the horizon stays in view.
   const target = path.window.clone();
-  target.y -= 0.35 * smoothstep(0.8, 1, e);
+  target.y -= 0.08 * smoothstep(0.8, 1, e);
   return {
     position,
     target,
     up: new Vector3(0, 1, 0),
-    fieldOfView: aspect < 1 ? lerp(36, 52, clamp((1 - aspect) / 0.5, 0, 1)) : 36,
+    fieldOfView,
     shift: [0.11 * settle * wide, 0.12 * settle],
     clearance: distance,
     height,

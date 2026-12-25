@@ -70,11 +70,14 @@ void main() {
   vec3 at = position;
   vec3 n = normal;
   int finish = int(paint.a + 0.5);
-  if (finish == 1) {
+  if (finish == 1 && uCloudWorld > 0.5) {
+    // There is no soil on a deck.
+    at = vec3(0.0);
+  } else if (finish == 1) {
     // Wind heaps soil higher against walls that nobody clears.
     float side = clamp(position.x * 0.5, -1.0, 1.0);
     float lee = 0.5 + 0.5 * sin(position.z * 0.45 + side * 1.3 + state.z * 40.0);
-    float heap = 1.0 + (1.0 - uCloudWorld) * wear.x * (0.1 + 0.25 * lee);
+    float heap = 1.0 + wear.x * (0.1 + 0.25 * lee);
     at.y *= heap;
     // The top edge follows the curve of the shell inward, so that it stays buried.
     at.x -= side * 1.35 * max(at.y - position.y, 0.0);
@@ -135,6 +138,7 @@ uniform vec3 uForward;
 #endif
 uniform sampler2D uLit;
 uniform vec3 uLamps[8];
+uniform vec3 uSoil; // share of the second soil at the settlement, and its slope per meter
 in vec3 vPosition;
 in vec3 vNormal;
 in vec3 vLocal;
@@ -163,6 +167,16 @@ vec3 fadedPaint(vec3 color, vec3 tone) {
   return mix(vec3(gray), tone * (gray * 0.8 + 0.06) / max(grayOf(tone), 0.02), 0.55);
 }
 
+/** Light that walls throw back dies out in corners. Takes a place relative to the lamp of a home. */
+float inCorner(vec3 p, vec3 n) {
+  float side = -sign(uLamps[0].x);
+  vec3 low = vec3(p.x + 1.75 + 0.25 * side, p.y + 2.08, p.z + 1.15);
+  vec3 high = vec3(1.75 - 0.25 * side - p.x, 0.35 - p.y, 1.95 - p.z);
+  vec3 a = 1.0 - 0.55 * exp(-max(low, 0.0) / 0.42) * (1.0 - clamp(n, 0.0, 1.0));
+  vec3 b = 1.0 - 0.45 * exp(-max(high, 0.0) / 0.42) * (1.0 - clamp(-n, 0.0, 1.0));
+  return a.x * a.y * a.z * b.x * b.y * b.z;
+}
+
 vec3 shaded() {
   int finish = int(vKind.x + 0.5);
   int slot = int(vKind.y + 0.5);
@@ -179,8 +193,11 @@ vec3 shaded() {
     vec3 lamp = (vPlace * vec4(uLamps[slot], 1.0)).xyz;
     vec3 to = lamp - vPosition;
     float d2 = dot(to, to);
-    float direct = max(dot(n, to) / sqrt(d2), 0.0) * 3.0 / (d2 + 0.9);
-    vec3 around = vec3(1.0, 0.86, 0.68) * 0.42;
+    float reach = distance(lamp, uLampPosition.xyz) < 0.05 && uLampPosition.w > 0.0 ? lampInside(vPosition, n) : 1.0;
+    // The lampshade opens downward, so the ceiling and the tops of the walls stay dimmer.
+    float shade = mix(0.45, 1.0, smoothstep(-0.5, 0.35, to.y / sqrt(d2)));
+    float direct = max(dot(n, to) / sqrt(d2), 0.0) * 3.9 * shade / (d2 + 0.6) * reach;
+    vec3 around = vec3(1.0, 0.82, 0.6) * 0.3 * inCorner(vLocal - uLamps[slot], transpose(mat3(vPlace)) * n);
     // A little of the outside light finds its way in through the glass.
     vec3 outside = (uNight * PI + uStarLight * skyAt(0.0, uStarDirection.y)) * 0.16;
     vec3 color = vColor;
@@ -194,6 +211,13 @@ vec3 shaded() {
       color = mix(color, mix(vec3(grayOf(color)), settling(), 0.35) * 0.9, lies);
     }
     vec3 result = color * (uWindowLight * lit * (direct + around) + outside);
+    // The pane shows a little of the land and the sky behind the eye.
+    vec3 glass = normalize(mat3(vPlace)[2]);
+    vec3 mirrored = reflect(-eye, glass);
+    vec3 above = uStarLight * skyAt(0.0, uStarDirection.y) / PI + uNight;
+    vec3 below = uPlain * (above + uStarLight * starlightAt(0.0, uStarDirection.y) * max(uStarDirection.y, 0.0) / PI);
+    float mirror = 0.05 + 0.95 * pow(1.0 - max(dot(glass, eye), 0.0), 5.0);
+    result = mix(result, mix(below, above, smoothstep(-0.03, 0.05, mirrored.y)), mirror);
     if (neglect > 0.0) {
       // The pane stands a little more than two meters in front of the lamp. Dirt on it catches
       // the light outside and hides the room.
@@ -216,11 +240,16 @@ vec3 shaded() {
   float gloss = vTrait.x;
   vec3 color = vColor;
   float base = vLocal.y;
+  float soilOpen = 1.0;
 
   if (finish == 1) {
+    // Soil from here, so it has to look the same as the ground that it runs out on.
     vec3 planet = onPlanet(vPosition);
-    color = uCloudWorld > 0.5 ? vec3(0.3, 0.25, 0.2)
-      : groundColor(vPosition, planet, length(vPosition - uCenter) - uRadius, level, 0.0, 0.5);
+    float worn = wornAt(vPosition);
+    float mixed = clamp(uSoil.x + dot(uSoil.yz, vPosition.xz), 0.0, 1.0);
+    ripple(vPosition, planet, away, worn, n, soilOpen);
+    color = coveredGround(vPosition, planet, length(vPosition - uCenter) - uRadius, level, 0.0, 1.0,
+      mixed, 0.0, worn, n, soilOpen);
   } else if (finish == 5) {
     // Loose rock comes from the walls around, each piece from its own layer.
     vec3 planet = onPlanet(vPosition);
@@ -285,7 +314,7 @@ vec3 shaded() {
     }
   }
 
-  float open = standingShade(vPosition);
+  float open = standingShade(vPosition) * soilOpen;
   // Close to the ground, half of the view is taken by the thing itself.
   if (base > 0.0 && finish != 1) open = mix(open * 0.62, 1.0, smoothstep(0.0, 1.6, base));
   Light light = lightAt(vPosition, n, open, uPlain);
@@ -378,11 +407,12 @@ in vec3 position;
 in vec4 paint;
 in vec4 state;
 in mat4 instanceMatrix;
+uniform float uCloudWorld;
 ${WEAR}
 void main() {
   // Heaped soil keeps its first height here. Its shadow hardly differs.
   float wreck = int(paint.a + 0.5) == 1 ? 0.0 : wearOf(state.y).y;
-  vec3 at = slumped(position, wreck, state.z);
+  vec3 at = int(paint.a + 0.5) == 1 && uCloudWorld > 0.5 ? vec3(0.0) : slumped(position, wreck, state.z);
   gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(at, 1.0);
 }
 `;
