@@ -149,6 +149,7 @@ A calibration factor multiplies a general relation so that a real planet comes o
 | Sizes of blocks | At most 11 m wide. For half the width, there are about four times as many | Invented |
 | Dust on a world without air | At least 6 m deep on level ground | Measured: [4 to 5 m in the maria of the Moon and 10 to 14 m in the highlands][regolith], quoted there from McKay and others 1991. A newer map has [4 and 6 m][regolith-new] (excerpts) |
 | Loose ground elsewhere | About 1.9 m on level ground, less on swells, and more in hollows | Invented |
+| Long dunes | Rows from east to west, 1.7 km apart and 45 to 110 m high, on plains where the wind lifts loose grains and the air has more than about 0.1 bar. Not where seas cover half of the planet, nor under snow | Measured on Titan: [about 100 m high][long-dunes], and [2.7 km apart on average][dune-rows], or 1 to 3 km in an older survey (excerpts). We keep the shorter distance, so that the small planet in the picture does not hide them. The limits of wind and air, and the use on other worlds, are invented |
 | Rise of the plain toward a wall | The foot of a wall stands at least 4.5% of its distance above the town | Invented, so that the small planet in the picture doesn't hide it |
 
 ### Sites and imagined planets
@@ -528,6 +529,8 @@ The table shows, for each planet, how many colonies survive, their size, their c
 [crater-wear]: https://ui.adsabs.harvard.edu/abs/2014JGRE..119.2255F
 [crater-count]: https://arxiv.org/pdf/1902.07746
 [crater-least]: https://repository.arizona.edu/handle/10150/655706
+[long-dunes]: https://pirlwww.lpl.arizona.edu/~jani/radebaugh-titandunes-aeolian13.pdf
+[dune-rows]: https://pirlwww.lpl.arizona.edu/~jani/savage-dunepatternanalysis-icarus14.pdf
 [scree]: https://en.wikipedia.org/wiki/Scree
 [fan]: https://en.wikipedia.org/wiki/Alluvial_fan
 [regolith]: https://dx.doi.org/10.1007/978-3-319-05546-6_42-1

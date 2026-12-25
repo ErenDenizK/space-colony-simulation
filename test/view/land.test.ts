@@ -6,8 +6,8 @@ import { buildTerrainMesh } from '../../src/view/terrain-mesh.ts';
 import { directionFromSite } from '../../src/view/terrain.ts';
 import { buildWorld, groundAt, terrainOf } from '../../src/view/world.ts';
 
-/** Two known planets and four by lot, with walls, mountains, craters, and a sea among them. */
-const WORLDS = ['mars', 'maren', 'r1', 'r5', 'r9', 'r42'];
+/** Three known planets and four by lot: walls, mountains, craters, dunes, and a sea are among them. */
+const WORLDS = ['mars', 'maren', 'titan', 'r1', 'r5', 'r9', 'r42'];
 
 const built = new Map(
   WORLDS.map((name) => {
@@ -97,6 +97,19 @@ describe.each(WORLDS)('the land around the town on %s', (name) => {
     // They stand on the triangles of the mesh, which cut off the sharpest edges of a wall far away.
     expect(lost).toBeLessThan(0.15 * blocks);
   });
+});
+
+it('puts a town on Titan on level ground between two rows of dunes', () => {
+  const { world, terrain } = built.get('titan')!;
+  const height = (angle: number, r: number): number =>
+    groundAt(world, terrain, Math.sin(angle) * r, Math.cos(angle) * r);
+  const turns = Array.from({ length: 24 }, (_, i) => (i / 24) * Math.PI * 2);
+  for (const angle of turns) expect(Math.abs(height(angle, 250))).toBeLessThan(15);
+  const behind = turns.filter((angle) => Math.cos(angle - world.front) < -0.7);
+  const highest = Math.max(
+    ...behind.flatMap((angle) => [600, 800, 1000, 1200].map((r) => height(angle, r))),
+  );
+  expect(highest).toBeGreaterThan(40);
 });
 
 it('draws a cliff in the sea as one line', () => {

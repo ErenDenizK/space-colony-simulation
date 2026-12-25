@@ -13,6 +13,7 @@ Sand, stone, soil, and the hill met in soft bands of color, or in a line where t
 - **The cause is where the depth comes from.** Walls shed what lies on them. It collects below as a steep heap of blocks, then as an apron that gets flatter and finer over up to 1,500 m. Where the ground swells, wind and rain have carried soil off, and it fills the hollows. Crests of mountains are bare. Water stays in low, deep soil. Snow fills the gaps between small stones first.
 - **Hard and soft layers.** Each layer of a wall has a hardness. A hard one stands out as a step, and a soft one wears back into a slope that carries rubble. Gullies cut through all of them.
 - **The plain rises toward a wall.** Within 2,800 m of the town, the ground climbs to the foot of a wall in a hollow curve, so that no foot disappears behind the horizon.
+- **Sand as high as hills.** Where wind moves loose grains in dense air, wide plains carry dunes in long rows, about 100 m high. The town stands between two of them, so its horizon is not empty. Titan is the model.
 - **Blocks are bodies.** `src/view/scree.ts` puts up to 5,000 blocks on the slopes. They belong to the mesh of the ground and have its light, shadow, and color. A block rests only where the slope can hold it.
 - **From afar, less.** What is thinner than a pixel gives way to the mean of its surroundings. From orbit, land has few broad tones, and only walls stand out.
 - **Cliffs meet the sea in one line.** Where triangles are large, their corners next to the water move onto its edge.
