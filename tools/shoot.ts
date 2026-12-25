@@ -10,6 +10,7 @@
 import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright';
 import { createServer } from 'vite';
+import { makeObjects } from './objects/make.ts';
 
 interface Job {
   load: Record<string, unknown> & { width?: number; height?: number };
@@ -22,13 +23,19 @@ if (!folder || !json) throw new Error('Usage: node tools/shoot.ts <folder> <json
 const jobs = JSON.parse(json) as Job | Job[];
 mkdirSync(folder, { recursive: true });
 
-const server = await createServer({ server: { port: 0, host: '127.0.0.1' }, logLevel: 'error' });
+const server = await createServer({
+  // An edit made meanwhile must not reload the page.
+  server: { port: 0, host: '127.0.0.1', hmr: false, watch: null },
+  logLevel: 'error',
+});
 await server.listen();
 const address = server.httpServer!.address();
 if (address === null || typeof address === 'string') throw new Error('No port.');
 const browser = await chromium.launch({
   args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
 });
+// Making the objects can take longer than a page waits.
+await makeObjects();
 for (const job of Array.isArray(jobs) ? jobs : [jobs]) {
   const width = job.load.width ?? 960;
   const height = job.load.height ?? 600;
@@ -56,6 +63,11 @@ for (const job of Array.isArray(jobs) ? jobs : [jobs]) {
   );
   console.log(JSON.stringify(loaded));
   for (const { name, ...shot } of job.shots) {
+    await page.evaluate(
+      (request) =>
+        (window as never as { lab: { prepare(r: unknown): unknown } }).lab.prepare(request),
+      shot,
+    );
     // Shoot and read inside one task, so that the browser cannot clear the canvas in between.
     const result = await page.evaluate((request) => {
       const lab = (window as never as { lab: { shoot(r: unknown): Record<string, unknown> } }).lab;

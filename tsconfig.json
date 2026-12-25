@@ -19,5 +19,6 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["src", "tools", "test", "*.ts"]
+  "include": ["src", "tools", "test", "*.ts"],
+  "exclude": ["tools/objects/thread"]
 }

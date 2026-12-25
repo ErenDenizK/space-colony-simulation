@@ -1,8 +1,9 @@
 /** A small set of solids for stand-ins. Edges are beveled, because bare edges look like paper. */
 
-import { BufferAttribute, BufferGeometry, Matrix4, ShapeUtils, Vector2, Vector3 } from 'three';
+import { Matrix4, ShapeUtils, Vector2, Vector3 } from 'three';
 import type { Rgb } from '../look.ts';
-import { FINISH, type Finish } from './model.ts';
+import { normalBytes, paintBytes, traitBytes } from './corners.ts';
+import { FINISH, meshOf, type Finish, type ObjectMesh } from './model.ts';
 
 export type Point = readonly [number, number, number];
 
@@ -357,12 +358,7 @@ export class Shape {
     return this;
   }
 
-  build(): BufferGeometry {
-    const geometry = new BufferGeometry();
-    geometry.setAttribute('position', new BufferAttribute(new Float32Array(this.positions), 3));
-    geometry.setAttribute('normal', new BufferAttribute(new Float32Array(this.normals), 3));
-    geometry.setAttribute('paint', new BufferAttribute(new Float32Array(this.paints), 4));
-    geometry.setAttribute('trait', new BufferAttribute(new Float32Array(this.traits), 4));
+  build(): ObjectMesh {
     // Bars come last, because the picture draws them in their own way when they are thin.
     const solid: number[] = [];
     const thin: number[] = [];
@@ -370,11 +366,30 @@ export class Shape {
       const corners = this.indices.slice(i, i + 3);
       (corners.some((corner) => this.traits[corner * 4 + 3]! > 0) ? thin : solid).push(...corners);
     }
-    geometry.setIndex([...solid, ...thin]);
-    geometry.addGroup(0, solid.length, 0);
-    if (thin.length > 0) geometry.addGroup(solid.length, thin.length, 1);
-    geometry.computeBoundingSphere();
-    return geometry;
+    const count = this.positions.length / 3;
+    const normal = new Int8Array(count * 4);
+    const paint = new Uint8Array(count * 4);
+    const trait = new Uint8Array(count * 4);
+    for (let i = 0; i < count; i += 1) {
+      const [x, y, z] = this.normals.slice(i * 3, i * 3 + 3) as [number, number, number];
+      const [r, g, b, finish] = this.paints.slice(i * 4, i * 4 + 4) as [number, number, number, number];
+      const [gloss, slot, soiled, bar] = this.traits.slice(i * 4, i * 4 + 4) as [number, number, number, number];
+      const inside = finish === FINISH.room;
+      // Close to the ground, half of the view is taken by the thing itself.
+      const high = Math.min(1, Math.max(0, this.positions[i * 3 + 1]! / 1.6));
+      const open = inside ? 0.12 : 0.62 + 0.38 * high * high * (3 - 2 * high);
+      normal.set(normalBytes(x, y, z, open), i * 4);
+      paint.set(paintBytes(r, g, b, finish), i * 4);
+      trait.set(traitBytes(inside ? 0.8 : gloss, slot, soiled, bar), i * 4);
+    }
+    return meshOf({
+      position: Float32Array.from(this.positions),
+      normal,
+      paint,
+      trait,
+      index: count > 65535 ? Uint32Array.from([...solid, ...thin]) : Uint16Array.from([...solid, ...thin]),
+      parts: [solid.length, thin.length, 0],
+    });
   }
 }
 

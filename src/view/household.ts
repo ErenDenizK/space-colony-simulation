@@ -7,13 +7,9 @@
  */
 
 import { DAYS_PER_YEAR, type ColonyState, type Person, type Sample } from '../core/colony/types.ts';
-import { FORTUNES, LAYOUTS, roomVariant } from './objects/belongings.ts';
-import type { PlanetFacts } from '../core/planet/physics.ts';
-import type { Facade } from './objects/facade.ts';
-import { HOUSE_VARIANTS } from './objects/stand-ins.ts';
 import type { Pose } from './objects/people.ts';
 
-type Fortune = (typeof FORTUNES)[number];
+type Fortune = 'well' | 'short' | 'empty';
 
 /** Days of food below which the shelves at home are half empty, and empty. */
 const LEAN_FOOD_DAYS = 45;
@@ -34,38 +30,6 @@ export function lifeAtHome(sample: Sample | undefined, inhabited: boolean): Weat
   const cold = sample.powerGeneration < sample.powerDemand * COLD_POWER;
   if (!inhabited || sample.foodDays < NO_FOOD_DAYS) return { fortune: 'empty', cold };
   return { fortune: sample.foodDays < LEAN_FOOD_DAYS || cold ? 'short' : 'well', cold };
-}
-
-/** What the world outside makes people put up in front of their homes. */
-export function facadeFor(facts: PlanetFacts, floating: boolean): Facade {
-  const { temperatureKelvin, pressureBar } = facts.site;
-  if (floating) return 'deck';
-  if (temperatureKelvin < 195) return 'shutters';
-  if (temperatureKelvin > 308) return 'slats';
-  return pressureBar > 0.25 ? 'porch' : 'suits';
-}
-
-/** Whether a house is built the other way around. */
-export function isMirrored(houseVariant: number): boolean {
-  return (houseVariant % HOUSE_VARIANTS) % 2 === 1;
-}
-
-/** The room of a person. It keeps its layout and its things for as long as they live there. */
-export function roomFor(
-  person: Person,
-  company: number,
-  houseVariant: number,
-  life: Weather,
-): number {
-  // Families need a table.
-  const layout =
-    company > 1 && person.id % 4 !== 0 ? 'table' : LAYOUTS[(person.id * 7) % LAYOUTS.length]!;
-  return roomVariant({
-    trade: person.occupation,
-    layout,
-    fortune: life.fortune,
-    mirrored: isMirrored(houseVariant),
-  });
 }
 
 /** Who shares the room: the partner first, then children, then others of the house. */

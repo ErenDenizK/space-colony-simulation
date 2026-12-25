@@ -5,14 +5,12 @@
 
 import { DAYS_PER_YEAR, type ColonyState } from '../core/colony/types.ts';
 import { RandomStream } from '../core/random.ts';
-import { WALKER_VARIANTS, STEPS } from './objects/outdoors.ts';
+import { STEPS } from './objects/catalog.ts';
 import type { Placement, SettlementPlan } from './settlement.ts';
 import { awakeAtHome, statusAt, type Stay } from './windows.ts';
 
 interface Walk {
   kind: 'walker' | 'rover';
-  /** Which figure it is, before the moment of its step is added. */
-  look: number;
   /** x, y, and z of every corner of the way. */
   points: Float32Array;
   /** Meters from the start of the way to each corner. */
@@ -27,7 +25,7 @@ const MOST_ROVERS = 4;
 const PEOPLE_PER_ROVER = 35;
 const OUTDOOR_TRADES = new Set(['builder', 'miner', 'engineer']);
 /** Meters that a figure covers with one full step of both legs. */
-const STRIDE = 1.5;
+const STRIDE = 1.24;
 
 export type HeightProbe = (x: number, z: number) => number;
 
@@ -89,7 +87,6 @@ export function planTraffic(
     for (let i = goal.length - 2; i >= 0; i -= 2) back.push(goal[i]!, goal[i + 1]!);
     walks.push({
       kind: 'walker',
-      look: random.integer(0, WALKER_VARIANTS / STEPS - 1) * STEPS,
       ...measure([...home, ...back], height),
       speed: random.between(0.8, 1.15),
       offset: random.between(0, 2000),
@@ -103,7 +100,6 @@ export function planTraffic(
     const random = new RandomStream('rover', i);
     walks.push({
       kind: 'rover',
-      look: 0,
       ...measure([...tracks[(i * 7) % tracks.length]!], height),
       speed: random.between(2.6, 3.6),
       offset: random.between(0, 900),
@@ -134,8 +130,7 @@ export function trafficAt(walks: readonly Walk[], seconds: number): Placement[] 
     const aside = walk.kind === 'rover' ? 1.6 : 0.45;
     return {
       kind: walk.kind,
-      variant:
-        walk.kind === 'rover' ? 0 : walk.look + (Math.floor((gone / STRIDE) * STEPS) % STEPS),
+      variant: walk.kind === 'rover' ? 0 : Math.floor((gone / STRIDE) * STEPS) % STEPS,
       structure: null,
       x: points[a]! + dx * t - Math.cos(heading) * aside,
       y: points[a + 1]! + (points[b + 1]! - points[a + 1]!) * t,

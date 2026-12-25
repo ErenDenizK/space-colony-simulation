@@ -1,33 +1,39 @@
 # Objects
 
-How a designed object gets into the picture. Everything in the settlement today is a plain stand-in of the right size, made in `src/view/objects/stand-ins.ts`. Batch 1b designs the real ones; replacing a stand-in changes one entry and nothing else.
+How a designed object gets into the picture.
 
-## Replace a stand-in
+`objects/` holds the designs: programs that build shapes with their own kit and design language. `buildings/` holds more of them in the same language. A tool turns each design into plain meshes before the page is built ([decision 0006](decisions/0006-objects-made-before-the-page.md)), and `src/view/objects/catalog.ts` says which one stands for which structure.
 
-1. Write a function that returns an `ObjectModel` (`src/view/objects/model.ts`).
-2. Put it into its entry of `CATALOG` in `src/view/objects/catalog.ts`.
+## Add a design
+
+1. Write a recipe in `tools/objects/thread/recipes/`. It names the design, its seed and parameters, and what the picture has to know about it: lamps, windows, lit openings, rooms, and places where people stand. Take positions from the design itself instead of measuring them, so that they stay right when the design changes.
+2. Put it into its entry of `CATALOG`:
 
 ```ts
-house: { variants: 4, create: (variant) => myHouse(variant) },
+house: designed('house-0', 'house-1', 'house-2', 'house-3'),
 ```
 
-`variants` is the number of versions. The settlement hands them out evenly, so that repetition does not show. A model is built once and drawn as many copies in one call.
+3. Run `node tools/objects/make.ts`. It makes only what has changed. `npm run dev`, `npm run build`, and the tests do the same by themselves.
 
-## What a model must hold
+The settlement hands out the versions evenly, so that repetition does not show. All copies of a version are drawn in one call.
 
-- **Meters, y up, origin on the ground in the middle, front toward +z.** The same rules as in batch 1b.
-- **One geometry** with these attributes per vertex:
+## What the tool does with a design
 
-| Attribute | Size | Meaning |
-|---|---|---|
-| `position` | 3 | Meters |
-| `normal` | 3 | Unit length |
-| `paint` | 4 | Linear color (not sRGB), then the finish |
-| `trait` | 4 | Gloss from 0 to 1, window slot, height below which soil clings, radius if this is the side of a thin bar (0 otherwise) |
+1. It builds the design on soil, ice, or a deck, and reads color, gloss, and finish from its materials.
+2. For each corner it finds how much of the sky the design itself leaves open, how much light the lamps over its doors throw there, and which room it belongs to.
+3. It joins everything to one mesh and makes six versions, with errors of 4 mm, 14 mm, 5 cm, 17 cm, 50 cm, and 1.5 m. The picture takes the plainest one whose error stays below three quarters of a pixel.
+4. It packs them. The coarse versions of an object share a file, and the two finest ones have a file each.
 
-- **`width`, `depth`, `height`.** The settlement keeps that much ground free, and the descent looks past it and flies over it.
-- **Something below y = 0.** The ground slopes. Walls and footings go about a meter down, or a gap shows on the low side. Soil follows the ground by itself.
-- **`windows`.** Up to 8 slots that light up separately.
+`tools/objects/thread/` runs in threads of its own and has its own TypeScript settings, because the designs do not follow the rules of `src/`.
+
+## What a design must hold
+
+- **Meters, y up, origin on the ground in the middle, front toward +z.**
+- **Its true size.** The settlement keeps that much ground free, and the descent looks past it and flies over it.
+- **At most eight lamps.** In a house, the first five belong to one resident each, and the rest are the entrance.
+- **No dust, frost, or night in its colors.** They depend on the planet and are added while drawing.
+
+A structure can be many things of one kind. `UNITS` in `src/view/settlement.ts` says how many and where: a greenhouse of the model has 600 square meters of beds, which is six tunnels.
 
 ### Finishes
 
@@ -35,46 +41,18 @@ house: { variants: 4, create: (variant) => myHouse(variant) },
 |---|---|---|
 | `solid` | Walls, metal, paint | Dust or frost settles on it, lower and on level faces first |
 | `soil` | Ground banked against a wall | Takes the color and grain of the planet's own ground, bends with it, and lies flat on a platform |
-| `room` | Inside faces of a room behind a window | Lit by the lamp of its slot; dark when nobody is awake |
+| `room` | Inside faces of a room behind a window | Lit by the lamps of that room; dark when nobody is awake |
 | `lamp` | Portholes, door lamps, beacons | Glows when its slot is lit |
-| `membrane` | Greenhouse covers | Light from inside shines through the skin |
+| `membrane` | Cloth with a lamp behind it | Light from inside shines through the skin |
+| `film` | Clear covers and panes | Mirrors the sky, and dust and streaks show on it. Drawn last, over everything else |
 | `rock` | Loose rock | Takes the colors of the planet's layers |
 
-Never paint dust, frost, soil, or night into the color. They depend on the planet and are added while drawing.
+## Stand-ins
 
-### Windows
-
-```ts
-interface WindowSlot {
-  center: [x, y, z];   // middle of the glass
-  heading: number;     // 0 looks along +z
-  width: number;
-  height: number;
-  lamp: [x, y, z];     // the lamp in the room
-}
-```
-
-- Slot 0 of a house is the window that a descent may end at. The eye stops 3.7 m in front of it, or farther on a narrow screen, so build a real room behind it: floor, walls, and ceiling, with `room` as the finish and faces turned inward. Leave it unfurnished; see below.
-- Leave the glass out. The opening is open, and the room is drawn slightly farther away than it is, so that its walls never shine through the front.
-
-### Rooms
-
-The room of a house belongs to whoever lives there, so its things are an object of their own, `belongings`, in the same space as the house. The picture picks the version (`src/view/household.ts`):
-
-- **Work.** Tools, seedlings, bottles, plans, a pick, or a board. Children have drawings and blocks.
-- **Layout.** A bench below the window, a table for a family, or a corner to rest in.
-- **Fortune.** The shelf and the plant follow the food and the power of the colony.
-
-`stands` lists where its people stand or sit, the most visible place first. The resident takes the first, and family who are awake take the others. `facade` is what people put up in front because of the world outside: suits, shutters, slats, a porch, or a hood and a line.
-
-A person is an object too. Its `lamp` tells where the room's lamp is in its own space.
-
-## Sizes of the stand-ins
+What has no design yet is a plain shape of the right size, made in `src/view/objects/stand-ins.ts`:
 
 | Object | Width × depth × height in meters |
 |---|---|
-| house | 26.4 × 13.2 × 5.0 |
-| greenhouse | 18.4 × 38.0 × 4.3 |
 | solar-field | 59.6 × 67.1 × 2.9 |
 | reactor | 42.0 × 42.0 × 6.5 |
 | heat-well | 16.9 × 8.1 × 15.6 |
@@ -87,27 +65,19 @@ A person is an object too. Its `lamp` tells where the room's lamp is in its own 
 | electronics-works | 18.0 × 13.1 × 5.5 |
 | clinic | 26.4 × 17.0 × 5.2 |
 | school | 33.0 × 33.0 × 9.9 |
-| lifting-envelope | 52.0 × 52.0 × 88.1 |
-| platform | 68.0 × 68.0 × 1.2 |
 | gangway | 2.6 × 18.8 × 4.1 |
-| mast | 15.6 × 13.6 × 26.5 |
 | landing-pad | 30.0 × 30.0 × 0.3 |
-| landing-ship | 10.9 × 10.9 × 22.0 |
-| belongings | 3.3 × 3.2 × 2.4 |
-| facade | 5.2 × 0.7 × 2.0 |
 | person | 0.5 × 1.0 × 1.8 |
-| walker | 0.8 × 0.6 × 1.9 |
-| rover | 2.6 × 4.1 × 3.1 |
 | boulder | 1.0 × 0.9 × 0.6 |
 
 ## Who uses the paths
 
-`traffic.ts` moves two kinds of objects. A `walker` has eight steps of one walk and three colors for the marks on the suit, so its variant number is `step + 8 × color`. A `rover` keeps one shape and drives on the wide tracks. Both face +z, stand on y = 0, and repeat after 1.5 meters of walking. The `landing-pad` always lies there. The `landing-ship` stands on it only for a while after a landing.
+`traffic.ts` moves two kinds of objects. A `walker` is eight moments of one step, played in turn while it covers 1.24 meters. A `rover` drives on the wide tracks. Both face +z and stand on y = 0. The `landing-pad` always lies there. The `landing-ship` stands on it only for a while after a landing.
 
 ## What an object cannot do yet
 
-- **Move its parts.** People and rovers travel as a whole, and a walk is eight models in turn. Turning turbines or an opening door need an `update(time)` that depends only on the time, as in the contract of batch 1b.
-- **Bring its own material.** Batch 1b's kit gives surfaces a grain and an edge wear that the attributes above cannot carry. Adopting it means one more texture per finish in `src/view/shaders/object.ts`, not a new way of placing things.
+- **Move its parts.** The designs have an `update(time)`, but the picture shows one moment of it.
+- **Bring its own grain.** The kit gives surfaces a fine texture that the corners cannot hold.
 - **Throw light with shadows.** Only the lamp behind the target window does. All other windows light the ground as soft pools.
 
 ## Look at an object
@@ -116,4 +86,4 @@ A person is an object too. Its `lamp` tells where the room's lamp is in its own 
 node tools/shoot.ts output/look '{"load":{"planet":"mars","seed":1},"shots":[{"name":"window","s":1,"sine":-0.2,"year":20}]}'
 ```
 
-`s` is the place along the descent, `sine` the height of the star, and `year` the year of the colony.
+`s` is the place along the descent, `sine` the height of the star, and `year` the year of the colony. Instead of `s`, `"near":{"kind":"greenhouse","from":[4,2,12],"to":[0,1,0],"fov":45}` puts the eye beside the first greenhouse, in the space of that object.

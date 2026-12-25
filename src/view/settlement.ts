@@ -26,6 +26,10 @@ export interface Placement {
   scale: number;
   /** Day on which a new structure takes the place of this fallen one. */
   until?: number;
+  /** Day on which scenery appears. Without one, it has always been there. */
+  from?: number;
+  /** Row of the house whose lamps light it, for people indoors. */
+  host?: number;
 }
 
 export interface SettlementPlan {
@@ -53,6 +57,62 @@ interface Slot {
   z: number;
   heading: number;
   cost: number;
+}
+
+interface Unit {
+  /** Meters to the right of the middle, and ahead of it. */
+  right: number;
+  ahead: number;
+}
+
+const rows = (across: number, along: number, right: number, forward: number): Unit[] =>
+  Array.from({ length: across * along }, (_, i) => ({
+    right: ((i % across) - (across - 1) / 2) * right,
+    ahead: ((along - 1) / 2 - Math.floor(i / across)) * forward,
+  }));
+
+/** Structures that are many things of one kind, side by side. */
+const UNITS: Partial<Record<ObjectKind, readonly Unit[]>> = {
+  // About 600 square meters of beds.
+  greenhouse: rows(2, 3, 17.6, 6.4),
+};
+
+/** Space that a structure takes, in meters. */
+function footprint(kind: ObjectKind, variant: number): { width: number; depth: number } {
+  const { width, depth } = objectModel(kind, variant);
+  const units = UNITS[kind] ?? [{ right: 0, ahead: 0 }];
+  return {
+    width: width + 2 * Math.max(...units.map(({ right }) => right)),
+    depth: depth + 2 * Math.max(...units.map((unit) => unit.ahead)),
+  };
+}
+
+/** Everything that shows a structure at a place. On a deck, less of it may fit. */
+function unitsOf(
+  { id, kind }: Structure,
+  { x, z, heading }: { x: number; z: number; heading: number },
+  heightAt: (x: number, z: number) => number,
+  depth = Infinity,
+): Placement[] {
+  const model = objectModel(kind, id);
+  const fitting = (UNITS[kind] ?? [{ right: 0, ahead: 0 }]).filter(
+    (unit, _, all) => all.length === 1 || Math.abs(unit.ahead) + model.depth / 2 <= depth / 2 + 1,
+  );
+  return fitting.map((unit, i) => {
+    const at = ahead(heading, unit.right, unit.ahead);
+    // The doorstep meets the ground. The back digs into a slope or stands on its footing.
+    const step = ahead(heading, 0, model.depth * 0.4);
+    return {
+      kind,
+      variant: id + i,
+      structure: id,
+      x: x + at.x,
+      y: heightAt(x + at.x + step.x, z + at.z + step.z),
+      z: z + at.z,
+      heading,
+      scale: 1,
+    };
+  });
 }
 
 type District = 'homes' | 'works' | 'gardens' | 'panels' | 'reactors' | 'wells' | 'wind';
@@ -343,7 +403,7 @@ function groundSlots(
     homes: sorted(homeSlots(pattern, front, probe, random)),
     works: sorted(fieldSlots(front, behind, 0.62, round ? 128 : 74, 37, 40, 5, true, random)),
     gardens: sorted(
-      fieldSlots(front, behind + 1.22, 0.5, round ? 150 : 112, 29, 50, 1.5, true, random),
+      fieldSlots(front, behind + 1.22, 0.5, round ? 150 : 112, 41, 27, 1.5, true, random),
     ),
     panels: sorted(fieldSlots(front, behind - 1.2, 0.42, 190, 66, 78, 2, false, random)),
     reactors: sorted(fieldSlots(front, behind + 0.42, 0.25, 420, 70, 70, 10, true, random)),
@@ -389,19 +449,21 @@ function planOnGround(
   const taken: { x: number; z: number; r: number }[] = [];
   const free = (x: number, z: number, r: number): boolean =>
     taken.every((other) => (other.x - x) ** 2 + (other.z - z) ** 2 > (other.r + r) ** 2);
-  const put = (kind: ObjectKind, structure: number | null, slot: Slot, variant: number): void => {
-    const model = objectModel(kind, variant);
+  const heightAt = (x: number, z: number): number => probe(x, z).y;
+  const settle = (structure: Structure, slot: Slot): void => {
+    const { width, depth } = footprint(structure.kind, structure.id);
+    taken.push({ x: slot.x, z: slot.z, r: Math.hypot(width, depth) * 0.36 });
+    placements.push(...unitsOf(structure, slot, heightAt));
+  };
+  const put = (kind: ObjectKind, slot: Slot): void => {
+    const model = objectModel(kind);
     taken.push({ x: slot.x, z: slot.z, r: Math.hypot(model.width, model.depth) * 0.36 });
     placements.push({
       kind,
-      variant,
-      structure,
+      variant: 0,
+      structure: null,
       x: slot.x,
-      // The doorstep meets the ground. The back digs into a slope or stands on its footing.
-      y: probe(
-        slot.x + Math.sin(slot.heading) * model.depth * 0.4,
-        slot.z + Math.cos(slot.heading) * model.depth * 0.4,
-      ).y,
+      y: heightAt(slot.x, slot.z),
       z: slot.z,
       heading: slot.heading,
       scale: 1,
@@ -410,15 +472,15 @@ function planOnGround(
 
   const round = pattern === 'ring';
   const mast = round ? ahead(front, 27, -72) : place(front, 0.4, 7);
-  put('mast', null, { ...mast, heading: front, cost: 0 }, 0);
+  put('mast', { ...mast, heading: front, cost: 0 });
   // Ships come down beside the homes, on the first side with solid ground.
   const landing =
     [1.02, 1.5, -1.35, 2.1, -1.9, 2.7]
       .map((angle) => place(front, angle, round ? 235 : 205))
       .find(({ x, z }) => !probe(x, z).steep) ?? place(front, 1.02, 205);
   const pad = { ...landing, heading: front, cost: 0 };
-  put('landing-pad', null, pad, 0);
-  put('landing-ship', null, pad, 0);
+  put('landing-pad', pad);
+  put('landing-ship', pad);
   // Nobody builds where a ship might come down.
   taken.push({ x: pad.x, z: pad.z, r: 62 });
   // The first school and the first clinic face the square. They are the heart of the place.
@@ -431,7 +493,7 @@ function planOnGround(
   for (const slot of Object.values(heart)) taken.push({ x: slot.x, z: slot.z, r: 16 });
 
   const used = new Set<Slot>();
-  const fallen = new Map<StructureKind, { day: number; row: number }[]>();
+  const fallen = new Map<StructureKind, { day: number; structure: number; slot: Slot }[]>();
   for (const structure of structures) {
     if (structure.kind === 'lifting-envelope') continue;
     const wrecks = fallen.get(structure.kind) ?? [];
@@ -441,30 +503,20 @@ function planOnGround(
     const own = heart[structure.kind];
     if (own) {
       delete heart[structure.kind];
-      if (fell !== undefined) wrecks.push({ day: fell, row: placements.length });
-      put(structure.kind, structure.id, own, structure.id);
+      if (fell !== undefined) wrecks.push({ day: fell, structure: structure.id, slot: own });
+      settle(structure, own);
       continue;
     }
     if (wreck >= 0) {
-      const old = placements[wrecks.splice(wreck, 1)[0]!.row]!;
-      old.until = structure.builtDay;
-      if (fell !== undefined) wrecks.push({ day: fell, row: placements.length });
-      const { x, y, z, heading } = old;
-      placements.push({
-        kind: structure.kind,
-        variant: structure.id,
-        structure: structure.id,
-        x,
-        y,
-        z,
-        heading,
-        scale: 1,
-      });
+      const { slot, structure: old } = wrecks.splice(wreck, 1)[0]!;
+      for (const p of placements) if (p.structure === old) p.until = structure.builtDay;
+      if (fell !== undefined) wrecks.push({ day: fell, structure: structure.id, slot });
+      placements.push(...unitsOf(structure, slot, heightAt));
       continue;
     }
     const district = DISTRICTS[structure.kind];
-    const model = objectModel(structure.kind, structure.id);
-    const radius = Math.hypot(model.width, model.depth) * 0.36;
+    const { width, depth } = footprint(structure.kind, structure.id);
+    const radius = Math.hypot(width, depth) * 0.36;
     const list = slots[district];
     let chosen: Slot | null = null;
     for (let i = next[district]; i < list.length; i += 1) {
@@ -483,8 +535,8 @@ function planOnGround(
     }
     if (!chosen) continue;
     used.add(chosen);
-    if (fell !== undefined) wrecks.push({ day: fell, row: placements.length });
-    put(structure.kind, structure.id, chosen, structure.id);
+    if (fell !== undefined) wrecks.push({ day: fell, structure: structure.id, slot: chosen });
+    settle(structure, chosen);
   }
   const paths = planPaths(placements, key);
   scatterBoulders(placements, probe, free, key);
@@ -528,55 +580,52 @@ function scatterBoulders(
   }
 }
 
-const DECK_RADIUS = 31;
-/** Decks of one group lie this far apart, with a gangway in between. */
-const DECK_SPACING = 85;
-/** Groups keep their distance, so that no envelope ever touches another. */
-const GROUP_SPACING = 226;
+/** Length and depth of a deck, in meters. Its envelope hangs above it. */
+const DECK = { length: 34, depth: 15 };
+/** Decks of a raft lie one behind the other, this far from middle to middle. */
+const DECK_STEP = 27;
+/** Where the gate of a deck is, to the right of its middle, in meters. */
+const GATE = 7.4;
+const RAFT_DECKS = 3;
+/** Rafts keep their distance, so that no envelope ever touches another. */
+const RAFT_STEP = 67;
 
 interface Deck {
   x: number;
   y: number;
   z: number;
-  /** Direction away from the rest of its group. */
-  outward: number;
-  taken: { x: number; z: number; r: number }[];
+  heading: number;
+  /** Day on which something first stands on it. Until then, it is not there. */
+  from: number;
+  /** Middles of its free places, in meters to the right of its own middle. */
+  places: number[];
 }
 
-/**
- * Places for decks: three moored together make a group, and each group rides at
- * its own height. The first deck looks ahead with nothing before it.
- */
-function deckSpots(front: number, random: RandomStream): Omit<Deck, 'taken'>[] {
-  const groups: { x: number; z: number; y: number; turn: number; r: number }[] = [];
-  for (let row = 0; row < 5; row += 1)
-    for (let i = -3; i <= 3; i += 1) {
-      const first = row === 0 && i === 0;
-      const stray = first ? 0 : 1;
-      const right = (i + (row % 2) * 0.5) * GROUP_SPACING + stray * random.between(-12, 12);
-      const behind = row * GROUP_SPACING * 0.866 + stray * random.between(-4, 30) + 34 * i * i;
-      groups.push({
-        ...ahead(front, right, -behind),
-        y: stray * (random.between(-34, 26) + 13 * row),
-        turn: stray * random.between(-0.7, 0.7),
-        r: Math.hypot(right * 0.9, behind) + stray * random.between(0, 30),
+/** Rafts of three moored decks, in loose bows. The first one looks ahead with nothing before it. */
+function raftSpots(front: number, random: RandomStream): Omit<Deck, 'from' | 'places'>[] {
+  const rafts: { x: number; y: number; z: number; heading: number; cost: number }[] = [];
+  for (let row = 0; row < 14; row += 1)
+    for (let i = -9; i <= 9; i += 1) {
+      const loose = row === 0 && i === 0 ? 0 : 1;
+      const right = (i + (row % 2) * 0.5) * RAFT_STEP + loose * random.between(-4, 4);
+      const behind = row * (DECK_STEP * RAFT_DECKS + 34) + 0.0016 * right * right;
+      rafts.push({
+        ...ahead(front, right, -behind - loose * random.between(0, 14)),
+        y: loose * (random.between(-15, 15) + 11 * row),
+        heading: front + loose * random.between(-0.06, 0.06) - right * 0.0011,
+        cost: Math.hypot(right, behind * 0.8) + loose * random.between(0, 24),
       });
     }
-  groups.sort((a, b) => a.r - b.r);
-  return groups.flatMap((group) =>
-    [0, 1, 2].map((k) => {
-      const outward = front + group.turn + (k * Math.PI * 2) / 3;
-      const at = place(outward, 0, DECK_SPACING / Math.sqrt(3));
-      const lead = place(front, 0, DECK_SPACING / Math.sqrt(3));
-      return { x: group.x + at.x - lead.x, y: group.y, z: group.z + at.z - lead.z, outward };
+  rafts.sort((a, b) => a.cost - b.cost);
+  return rafts.flatMap(({ x, y, z, heading }) =>
+    Array.from({ length: RAFT_DECKS }, (_, k) => {
+      const at = ahead(heading, 0, -k * DECK_STEP);
+      return { x: x + at.x, y, z: z + at.z, heading };
     }),
   );
 }
 
-/**
- * Decks that hang below their own envelopes. New ones join at the sides and
- * behind, so the first homes keep their open view.
- */
+/** Decks that hang below their own envelopes. New ones join behind and beside the others. */
 function planFloating(
   structures: readonly Structure[],
   front: number,
@@ -584,113 +633,59 @@ function planFloating(
 ): SettlementPlan {
   const placements: Placement[] = [];
   const random = new RandomStream(key, 'decks');
+  const spots = raftSpots(front, random);
   const decks: Deck[] = [];
-  const spots = deckSpots(front, random);
-  const addDeck = (): void => {
+  const addDeck = (): Deck | null => {
     const spot = spots[decks.length];
-    if (!spot) return;
-    const deck = { ...spot, taken: [] };
-    // A gangway to every deck of the group that is already there.
-    for (const other of decks.slice(decks.length - (decks.length % 3))) {
-      placements.push({
-        kind: 'gangway',
-        variant: 0,
-        structure: null,
-        x: (deck.x + other.x) / 2,
-        y: deck.y,
-        z: (deck.z + other.z) / 2,
-        heading: Math.atan2(deck.x - other.x, deck.z - other.z),
-        scale: 1,
-      });
-    }
+    if (!spot) return null;
+    const deck = { ...spot, from: Infinity, places: [-8.4, 8.4] };
     decks.push(deck);
-    placements.push({
-      kind: 'platform',
-      variant: 0,
-      structure: null,
-      x: deck.x,
-      y: deck.y,
-      z: deck.z,
-      heading: deck.outward,
-      scale: 1,
-    });
+    return deck;
   };
-  addDeck();
 
-  // Places on a deck, best first: homes at the rim look outward, the rest fills the middle.
-  // They leave the two gangways free, which start at five twelfths of a turn from outward.
-  const rim: { angle: number; r: number; turn: number }[] = [];
-  for (let i = 0; i < 9; i += 1) {
-    const angle = ((i % 2 === 0 ? 1 : -1) * Math.ceil(i / 2) * Math.PI * 2) / 9;
-    rim.push({ angle, r: 24, turn: angle });
-  }
-  const inner: { angle: number; r: number; turn: number }[] = [];
-  for (let i = -5; i <= 5; i += 1)
-    for (let k = -5; k <= 5; k += 1) {
-      const r = Math.hypot(i, k) * 5;
-      if (r < 24) inner.push({ angle: Math.atan2(i, k), r, turn: Math.PI / 2 });
-    }
-  inner.sort((a, b) => a.r - b.r);
-
-  const envelopes = structures.filter((s) => s.kind === 'lifting-envelope');
   for (const structure of structures) {
-    // Thin panels cover the tops of the envelopes, so they need no deck.
+    // Every deck hangs below an envelope of its own, and thin panels cover the tops of these.
     if (structure.kind === 'lifting-envelope' || structure.kind === 'solar-field') continue;
-    const model = objectModel(structure.kind, structure.id);
-    const radius = Math.hypot(model.width, model.depth) * 0.33;
-    const list = structure.kind === 'house' ? rim : inner;
-    let done = false;
-    for (let d = 0; !done && d < spots.length; d += 1) {
-      if (d === decks.length) addDeck();
-      const deck = decks[d];
-      if (!deck) break;
-      for (const { angle, r, turn } of list) {
-        if (r + Math.min(model.width, model.depth) * 0.4 > DECK_RADIUS + 1) continue;
-        const slot = place(deck.outward, angle, r);
-        const clear = deck.taken.every(
-          (other) => (other.x - slot.x) ** 2 + (other.z - slot.z) ** 2 > (other.r + radius) ** 2,
-        );
-        if (!clear) continue;
-        deck.taken.push({ x: slot.x, z: slot.z, r: radius });
-        placements.push({
-          kind: structure.kind,
-          variant: structure.id,
-          structure: structure.id,
-          x: deck.x + slot.x,
-          y: deck.y,
-          z: deck.z + slot.z,
-          heading: deck.outward + turn,
-          scale: 1,
-        });
-        done = true;
-        break;
-      }
+    const whole = footprint(structure.kind, structure.id).width > DECK.length / 2 - 0.5;
+    // Homes take the front of a raft, where the view is open. The rest goes behind them.
+    const wanted = (deck: Deck, d: number): boolean =>
+      whole
+        ? deck.places.length === 2
+        : deck.places.length > 0 && (structure.kind === 'house') === (d % RAFT_DECKS === 0);
+    let deck = decks.find(wanted) ?? null;
+    while (!deck) {
+      const next = addDeck();
+      if (!next) break;
+      if (wanted(next, decks.length - 1)) deck = next;
     }
+    if (!deck) continue;
+    const right = whole ? 0 : deck.places[0]!;
+    deck.places = whole ? [] : deck.places.slice(1);
+    deck.from = Math.min(deck.from, structure.builtDay);
+    const at = ahead(deck.heading, right, 0);
+    placements.push(
+      ...unitsOf(
+        structure,
+        { x: deck.x + at.x, z: deck.z + at.z, heading: deck.heading },
+        () => deck.y,
+        DECK.depth,
+      ),
+    );
   }
-  // One large envelope over every deck, then two smaller ones beside it. No two are the same size.
-  const sizes = decks.map(() => random.between(0.84, 1.08));
-  let index = 0;
-  for (const [side, scale] of [
-    [0, 1],
-    [-1.6, 0.46],
-    [1.6, 0.56],
-  ] as const) {
-    for (const [d, deck] of decks.entries()) {
-      const structure = envelopes[index];
-      index += 1;
-      if (!structure && side !== 0) continue;
-      const at = side === 0 ? { x: 0, z: 0 } : place(deck.outward, side, 34);
-      placements.push({
-        kind: 'lifting-envelope',
-        variant: 0,
-        structure: structure ? structure.id : null,
-        x: deck.x + at.x,
-        y: deck.y,
-        z: deck.z + at.z,
-        heading: deck.outward,
-        scale: scale * sizes[d]!,
-      });
-    }
+  for (const [d, { x, y, z, heading, from }] of decks.entries()) {
+    if (from === Infinity) continue;
+    const scenery = { structure: null, variant: 0, scale: 1, y, heading };
+    placements.push({ ...scenery, kind: 'platform', x, z, from });
+    const before = d % RAFT_DECKS > 0 ? decks[d - 1]!.from : Infinity;
+    if (before === Infinity) continue;
+    const at = ahead(heading, GATE, DECK_STEP / 2);
+    placements.push({
+      ...scenery,
+      kind: 'gangway',
+      x: x + at.x,
+      z: z + at.z,
+      from: Math.max(from, before),
+    });
   }
   return { placements, paths: [], front };
 }

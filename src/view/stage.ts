@@ -17,13 +17,11 @@ import {
   DepthTexture,
   DoubleSide,
   FloatType,
-  FrontSide,
   GLSL3,
   Group,
   HalfFloatType,
   InstancedBufferAttribute,
   InstancedBufferGeometry,
-  InstancedMesh,
   LessEqualCompare,
   LinearFilter,
   LinearMipmapLinearFilter,
@@ -52,15 +50,18 @@ import {
   WebGLRenderTarget,
   ZeroFactor,
   type IUniform,
+  type ShaderMaterialParameters,
   type Texture,
 } from 'three';
 import { clamp, lerp, smoothstep } from '../core/math.ts';
 import { RandomStream } from '../core/random.ts';
 import { lightAtSite, type AirTable } from './air.ts';
 import type { CloudMap } from './clouds.ts';
+import { Copies, type Copy, type ModelMaterials } from './copies.ts';
 import type { ClimateLook, Look, Rgb } from './look.ts';
 import { objectModel, type ObjectKind } from './objects/catalog.ts';
-import { MAX_WINDOW_SLOTS, type ObjectModel } from './objects/model.ts';
+import { onArrival } from './objects/library.ts';
+import { MAX_LAMPS, type ObjectModel, type Opening } from './objects/model.ts';
 import type { WornPath } from './paths.ts';
 import type { Placement } from './settlement.ts';
 import {
@@ -176,11 +177,31 @@ const CASTS_SHADE = {
     kind !== 'platform' &&
     kind !== 'mast' &&
     kind !== 'person' &&
-    kind !== 'belongings' &&
-    kind !== 'facade' &&
     kind !== 'landing-pad' &&
     kind !== 'boulder',
 };
+
+/** Marks a lamp that an object does not have. */
+const NO_ROOM = 99;
+
+function lampUniforms({ lamps, outside }: ObjectModel): {
+  uOutside: IUniform<number>;
+  uLamps: IUniform<Vector4[]>;
+  uLampShape: IUniform<Vector4[]>;
+} {
+  const list = Array.from({ length: MAX_LAMPS }, (_, i) => lamps[i]);
+  return {
+    uOutside: { value: outside ?? -1 },
+    uLamps: {
+      value: list.map((lamp) =>
+        lamp ? new Vector4(...lamp.at, lamp.room) : new Vector4(0, 0, 0, NO_ROOM),
+      ),
+    },
+    uLampShape: {
+      value: list.map((lamp) => new Vector4(...(lamp?.tint ?? [1, 1, 1]), lamp?.reach ?? 0)),
+    },
+  };
+}
 
 function tableTexture(table: AirTable): DataTexture {
   const half = new Uint16Array(table.data.length);
@@ -273,39 +294,6 @@ function strataTexture(look: Look): DataTexture {
   return texture;
 }
 
-/** All copies of one model. It is filled again in place whenever the settlement changes. */
-interface ObjectBatch {
-  mesh: InstancedMesh;
-  depth: InstancedMesh;
-  /** Its thin bars, which are drawn over the finished air. */
-  bars: InstancedMesh | null;
-  state: InstancedBufferAttribute;
-  capacity: number;
-  /** Distance of each copy's outer edge from the target window, in meters, nearest first. */
-  away: number[];
-  /** The largest side of any copy, and the highest point, in meters. */
-  size: number;
-  top: number;
-  /** Materials that belong to this batch alone. */
-  own: RawShaderMaterial[];
-}
-
-/** How many of the ascending numbers are at most `limit`. */
-function countUpTo(sorted: readonly number[], limit: number): number {
-  let low = 0;
-  let high = sorted.length;
-  while (low < high) {
-    const middle = (low + high) >> 1;
-    if (sorted[middle]! <= limit) low = middle + 1;
-    else high = middle;
-  }
-  return low;
-}
-
-function setCount(batch: ObjectBatch, count: number): void {
-  for (const mesh of [batch.mesh, batch.depth, batch.bars]) if (mesh) mesh.count = count;
-}
-
 export class Stage {
   readonly renderer: WebGLRenderer;
   readonly camera = new PerspectiveCamera(36, 1, 0.1, 1000);
@@ -316,10 +304,9 @@ export class Stage {
   private readonly materials: ReturnType<Stage['createMaterials']>;
   private readonly terrain = new Group();
   private readonly terrainDepth = new Group();
-  private readonly batches = new Map<ObjectModel, ObjectBatch>();
-  private readonly traffic = new Map<ObjectModel, ObjectBatch>();
-  private readonly objects = new Group();
-  private readonly objectDepths = new Group();
+  private readonly copies = new Copies((model) => this.objectMaterials(model));
+  /** People and vehicles outside. They change places in every frame. */
+  private readonly traffic = new Copies((model) => this.objectMaterials(model));
   private readonly barScene = new Scene();
   private sparks: Points | null = null;
   private readonly stars: Points;
@@ -335,6 +322,7 @@ export class Stage {
   private lights = new Float32Array(0);
   private target: TargetWindow | null = null;
   private litTexture: DataTexture | null = null;
+  private lampPlaces: DataTexture | null = null;
   private wornCanvas: HTMLCanvasElement | null = null;
   private wornTexture: CanvasTexture | null = null;
 
@@ -368,6 +356,8 @@ export class Stage {
   private readonly starDirection = new Vector3(0, 1, 0);
   private readonly shadowCenter = new Vector3();
   private exposureNow = 1;
+  /** Called when the picture would look different although nothing was asked of it. */
+  onChange: () => void = () => {};
   /** Half the width of the settlement, in meters. */
   private reach = 0;
 
@@ -470,6 +460,9 @@ export class Stage {
       uCloudMap: value<Texture | null>(null),
       uCloudTurn: value(0),
       uLit: value<Texture | null>(null),
+      uPlaces: value<Texture | null>(null),
+      uFirstGuest: value(0),
+      uOutside: value(-1),
       uGlow: value(Array.from({ length: GLOWS }, () => new Vector4())),
       uGlowLight: value(Array.from({ length: GLOWS }, () => new Vector3())),
       uGlowBoost: value(1),
@@ -494,8 +487,15 @@ export class Stage {
     }
 
     this.stars = this.createStars();
-    this.scene.add(this.stars, this.terrain, this.objects);
-    this.shadowScene.add(this.terrainDepth, this.objectDepths);
+    this.scene.add(this.stars, this.terrain, this.copies.solids, this.traffic.solids);
+    this.shadowScene.add(this.terrainDepth, this.copies.depths, this.traffic.depths);
+    this.barScene.add(this.copies.lines, this.traffic.lines);
+    onArrival(() => {
+      this.copiesStale = true;
+      this.shadowsStale = true;
+      this.lampStale = true;
+      this.onChange();
+    });
     this.scene.matrixWorldAutoUpdate = false;
 
     const triangle = new BufferGeometry();
@@ -743,140 +743,56 @@ export class Stage {
     this.lampStale = true;
   }
 
-  /** Hands every copy to the graphics card, those closest to the target window first. */
+  /** Hands every copy to the graphics card. */
   private arrangeCopies(): void {
     this.copiesStale = false;
-    const { placements, shadowCenter } = this;
-    const groups = new Map<ObjectModel, { row: number; away: number }[]>();
     this.bottom = 0;
-    placements.forEach((p, row) => {
-      if (this.grown[row]! <= 0) return;
-      const model = objectModel(p.kind, p.variant);
-      const away =
-        Math.hypot(p.x - shadowCenter.x, p.z - shadowCenter.z) -
-        Math.hypot(model.width, model.depth) * 0.5 * p.scale;
-      // Loose rocks lie far out, up on slopes and down in hollows.
-      if (p.kind !== 'boulder') this.bottom = Math.min(this.bottom, p.y);
-      const copies = groups.get(model);
-      if (copies) copies.push({ row, away });
-      else groups.set(model, [{ row, away }]);
-    });
-    for (const [model, batch] of this.batches) {
-      if (groups.has(model)) continue;
-      batch.away = [];
-      setCount(batch, 0);
-    }
     const upright = new Vector3(0, 1, 0);
     const turn = new Quaternion();
-    const matrix = new Matrix4();
-    for (const [model, copies] of groups) {
-      const batch = this.batchFor(model, copies.length);
-      copies.sort((a, b) => a.away - b.away || a.row - b.row);
-      batch.away = copies.map((copy) => copy.away);
-      batch.size = 0;
-      batch.top = -Infinity;
-      copies.forEach(({ row }, i) => {
-        const p = placements[row]!;
-        const grown = clamp(this.grown[row]!, 0.02, 1);
-        matrix.compose(
-          new Vector3(p.x, p.y, p.z),
-          turn.setFromAxisAngle(upright, p.heading),
-          new Vector3(p.scale, p.scale * grown, p.scale),
-        );
-        batch.mesh.setMatrixAt(i, matrix);
-        const random = new RandomStream('tone', p.structure ?? row);
-        const tone = random.uniform();
-        batch.state.setXYZW(i, row, this.worn[row]!, tone, random.between(0.9, 1.06));
-        const side = Math.max(model.width, model.depth, model.height);
-        batch.size = Math.max(batch.size, side * p.scale);
-        batch.top = Math.max(batch.top, p.y + model.height * p.scale);
-      });
-      setCount(batch, copies.length);
-      batch.mesh.instanceMatrix.needsUpdate = true;
-      batch.state.needsUpdate = true;
-    }
+    const copies = this.placements.flatMap((p, row): Copy[] => {
+      if (this.grown[row]! <= 0) return [];
+      // Loose rocks lie far out, up on slopes and down in hollows.
+      if (p.kind !== 'boulder') this.bottom = Math.min(this.bottom, p.y);
+      const grown = clamp(this.grown[row]!, 0.02, 1);
+      const random = new RandomStream('tone', p.structure ?? row);
+      return [
+        {
+          model: objectModel(p.kind, p.variant),
+          matrix: new Matrix4().compose(
+            new Vector3(p.x, p.y, p.z),
+            turn.setFromAxisAngle(upright, p.heading),
+            new Vector3(p.scale, p.scale * grown, p.scale),
+          ),
+          state: [row, this.worn[row]!, random.uniform(), random.between(0.9, 1.06)],
+          scale: p.scale,
+        },
+      ];
+    });
+    this.copies.set(copies, this.shadowCenter);
   }
 
-  /**
-   * Leaves out of a shadow map what cannot matter in it: copies whose shadow ends before it comes
-   * within `limit` of the target window, and things smaller than `least`. Both are in meters, and
-   * `stretch` is the length of a shadow for each meter of height.
-   */
-  private chooseCasters(limit: number, stretch: number, least: number): void {
-    for (const batch of this.batches.values()) {
-      const shadow = (batch.top - this.bottom + 3) * stretch;
-      batch.depth.count = batch.size < least ? 0 : countUpTo(batch.away, limit + shadow);
-    }
+  /** See `Copies.chooseCasters`. */
+  private chooseCasters(limit: number, stretch: number, least: number, texel: number): void {
+    this.copies.chooseCasters(limit, stretch, least, texel, this.bottom);
+    this.traffic.chooseCasters(limit, stretch, least, texel, this.bottom);
   }
 
   /** Places what moves outside. Cheap enough for every frame, except for the shadows. */
   setTraffic(placements: readonly Placement[], shadows = true): void {
-    const counts = new Map<ObjectBatch, number>();
     const upright = new Vector3(0, 1, 0);
     const turn = new Quaternion();
-    const matrix = new Matrix4();
-    const place = new Vector3();
-    const size = new Vector3();
-    for (const p of placements) {
-      const batch = this.batchFor(objectModel(p.kind, p.variant), placements.length, this.traffic);
-      const i = counts.get(batch) ?? 0;
-      counts.set(batch, i + 1);
-      turn.setFromAxisAngle(upright, p.heading);
-      matrix.compose(place.set(p.x, p.y, p.z), turn, size.setScalar(p.scale));
-      batch.mesh.setMatrixAt(i, matrix);
-      batch.state.setXYZW(i, 0, 0, 0.5, 1);
-    }
-    for (const batch of this.traffic.values()) {
-      const count = counts.get(batch) ?? 0;
-      setCount(batch, count);
-      if (count === 0) continue;
-      batch.mesh.instanceMatrix.needsUpdate = true;
-      batch.state.needsUpdate = true;
-    }
+    const copies = placements.map((p): Copy => ({
+      model: objectModel(p.kind, p.variant),
+      matrix: new Matrix4().compose(
+        new Vector3(p.x, p.y, p.z),
+        turn.setFromAxisAngle(upright, p.heading),
+        new Vector3().setScalar(p.scale),
+      ),
+      state: [0, 0, 0.5, 1],
+      scale: p.scale,
+    }));
+    this.traffic.set(copies, this.shadowCenter);
     if (shadows && this.starDirection.y > 0) this.nearShadowsStale = true;
-  }
-
-  private batchFor(model: ObjectModel, count: number, batches = this.batches): ObjectBatch {
-    const old = batches.get(model);
-    if (old && old.capacity >= count) return old;
-    if (old) {
-      for (const mesh of [old.mesh, old.depth, old.bars]) {
-        mesh?.removeFromParent();
-        mesh?.dispose();
-      }
-      for (const material of old.own) material.dispose();
-    }
-    const capacity = Math.max(8, 2 ** Math.ceil(Math.log2(count)));
-    // Copies share the corner data of the model. Only what differs per copy is their own.
-    const geometry = new BufferGeometry();
-    for (const [name, attribute] of Object.entries(model.geometry.attributes))
-      geometry.setAttribute(name, attribute);
-    geometry.setIndex(model.geometry.index);
-    const state = new InstancedBufferAttribute(new Float32Array(capacity * 4), 4);
-    geometry.setAttribute('state', state);
-    for (const { start, count: corners, materialIndex } of model.geometry.groups)
-      geometry.addGroup(start, corners, materialIndex);
-    const own = [this.objectMaterial(model), this.objectMaterial(model, 'NEAR')];
-    const mesh = new InstancedMesh(geometry, own.slice(), capacity);
-    const depth = new InstancedMesh(geometry, this.materials.objectDepth, capacity);
-    let bars: InstancedMesh | null = null;
-    if (geometry.groups.length > 1) {
-      const far = this.objectMaterial(model, 'FAR');
-      own.push(far);
-      bars = new InstancedMesh(geometry, [this.materials.hidden, far], capacity);
-      bars.instanceMatrix = mesh.instanceMatrix;
-      this.barScene.add(bars);
-    }
-    depth.instanceMatrix = mesh.instanceMatrix;
-    for (const m of bars ? [mesh, depth, bars] : [mesh, depth]) {
-      m.frustumCulled = false;
-      m.matrixAutoUpdate = false;
-    }
-    this.objects.add(mesh);
-    this.objectDepths.add(depth);
-    const batch = { mesh, depth, bars, state, capacity, away: [], size: 0, top: 0, own };
-    batches.set(model, batch);
-    return batch;
   }
 
   /** Draws the paths into a small map that lies on the ground around the settlement. */
@@ -933,27 +849,37 @@ export class Stage {
     area.set(half, 1);
   }
 
-  private objectMaterial(model: ObjectModel, bar?: 'NEAR' | 'FAR'): RawShaderMaterial {
-    const lamps = Array.from({ length: MAX_WINDOW_SLOTS }, (_, i) => {
-      const lamp = model.lamp ?? model.windows[i]?.lamp;
-      return lamp ? new Vector3(...lamp) : new Vector3();
-    });
-    return new RawShaderMaterial({
-      glslVersion: GLSL3,
-      vertexShader: OBJECT_VERTEX,
-      fragmentShader: OBJECT_FRAGMENT,
-      uniforms: { ...this.shared, uLamps: { value: lamps } },
-      side: FrontSide,
-      ...(bar ? { defines: { BAR: bar } } : {}),
-      ...(bar === 'FAR'
-        ? {
-            transparent: true,
-            blending: CustomBlending,
-            blendSrc: OneFactor,
-            blendDst: OneMinusSrcAlphaFactor,
-          }
-        : {}),
-    });
+  /** The lamps of an object are its own, so each object needs its own materials. */
+  private objectMaterials(model: ObjectModel): ModelMaterials {
+    const uniforms = model.hosted ? this.shared : { ...this.shared, ...lampUniforms(model) };
+    const material = (
+      defines: Record<string, string | number>,
+      more: ShaderMaterialParameters = {},
+    ): RawShaderMaterial =>
+      new RawShaderMaterial({
+        glslVersion: GLSL3,
+        vertexShader: OBJECT_VERTEX,
+        fragmentShader: OBJECT_FRAGMENT,
+        uniforms,
+        defines: model.hosted ? { ...defines, HOSTED: 1 } : defines,
+        side: DoubleSide,
+        ...more,
+      });
+    const over = {
+      transparent: true,
+      depthWrite: false,
+      blending: CustomBlending,
+      blendSrc: OneFactor,
+      blendDst: OneMinusSrcAlphaFactor,
+    } as const;
+    return {
+      solid: material({}),
+      bars: material({ BAR: 'NEAR' }),
+      lines: material({ BAR: 'FAR' }, { ...over, depthWrite: true }),
+      films: material({ FILM: 1 }, over),
+      depth: this.materials.objectDepth,
+      hidden: this.materials.hidden,
+    };
   }
 
   /** Made once. three.js never forgets a material that is dropped without being disposed. */
@@ -1016,11 +942,12 @@ export class Stage {
     this.target = target;
     const rows = Math.max(this.placements.length, 1);
     this.litTexture?.dispose();
-    const data = new Uint16Array(rows * MAX_WINDOW_SLOTS);
+    const data = new Uint16Array(rows * MAX_LAMPS);
     for (let i = 0; i < lights.length; i += 1) data[i] = DataUtils.toHalfFloat(lights[i]!);
-    this.litTexture = new DataTexture(data, MAX_WINDOW_SLOTS, rows, RedFormat, HalfFloatType);
+    this.litTexture = new DataTexture(data, MAX_LAMPS, rows, RedFormat, HalfFloatType);
     this.litTexture.needsUpdate = true;
     this.shared.uLit!.value = this.litTexture;
+    this.placeLamps();
     this.buildSparks();
     this.buildGlows();
     this.poolsStale = true;
@@ -1033,11 +960,52 @@ export class Stage {
     }
   }
 
+  /** Tells people indoors where the lamps of their house are. */
+  private placeLamps(): void {
+    const first = this.placements.findIndex(({ host }) => host !== undefined);
+    const hosted = first < 0 ? [] : this.placements.slice(first);
+    const data = new Float32Array(Math.max(hosted.length, 1) * MAX_LAMPS * 4).fill(NO_ROOM);
+    hosted.forEach(({ host }, row) => {
+      const house = this.placements[host!]!;
+      objectModel(house.kind, house.variant).lamps.forEach(({ at, room }, i) => {
+        const { x, y, z } = this.toWorld(house, at);
+        data.set([x, y, z, room], (row * MAX_LAMPS + i) * 4);
+      });
+    });
+    this.lampPlaces?.dispose();
+    this.lampPlaces = new DataTexture(
+      data,
+      MAX_LAMPS,
+      data.length / MAX_LAMPS / 4,
+      RGBAFormat,
+      FloatType,
+    );
+    this.lampPlaces.needsUpdate = true;
+    this.shared.uPlaces!.value = this.lampPlaces;
+    this.shared.uFirstGuest!.value = Math.max(first, 0);
+  }
+
   /** Middle of a window in the world. */
   windowPosition(target: TargetWindow): Vector3 {
     const p = this.placements[target.placement]!;
-    const slot = objectModel(p.kind, p.variant).windows[target.slot]!;
-    return this.toWorld(p, slot.center);
+    return this.toWorld(p, this.windowOf(target).center);
+  }
+
+  /** The window that the light of a lamp falls out of. */
+  private windowOf({ placement, slot }: TargetWindow): Opening {
+    const p = this.placements[placement]!;
+    const { lamps, windows } = objectModel(p.kind, p.variant);
+    return windows.find(({ room }) => room === lamps[slot]!.room)!;
+  }
+
+  /** How bright a room is, with all lamps that burn in it. 1 is one ordinary lamp. */
+  private roomLevel(row: number, model: ObjectModel, room: number): number {
+    let level = 0;
+    model.lamps.forEach((lamp, i) => {
+      if (lamp.room === room) level += this.lights[row * MAX_LAMPS + i] ?? 0;
+    });
+    // Eyes take two lamps in a window for a little more light than one.
+    return level > 1 ? 1 + 0.35 * Math.log(level) : level;
   }
 
   private toWorld(p: Placement, local: readonly [number, number, number]): Vector3 {
@@ -1052,7 +1020,7 @@ export class Stage {
 
   private *litWindows(): Generator<{
     row: number;
-    slot: number;
+    window: Opening;
     level: number;
     center: Vector3;
     heading: number;
@@ -1064,23 +1032,18 @@ export class Stage {
       const p = this.placements[row]!;
       const model = objectModel(p.kind, p.variant);
       for (let slot = 0; slot < model.windows.length; slot += 1) {
-        const level = this.lights[row * MAX_WINDOW_SLOTS + slot] ?? 0;
-        if (level <= 0) continue;
         const w = model.windows[slot]!;
+        const level = this.roomLevel(row, model, w.room);
+        if (level <= 0) continue;
         yield {
           row,
-          slot,
+          window: w,
           level,
           center: this.toWorld(p, w.center),
           heading: p.heading + w.heading,
           area: w.width * w.height * p.scale * p.scale,
           height: w.center[1] * p.scale,
-          color:
-            p.kind === 'greenhouse'
-              ? [0.95, 1, 0.8]
-              : p.kind === 'mast'
-                ? [1, 0.4, 0.3]
-                : [1, 1, 1],
+          color: p.kind === 'greenhouse' ? [0.95, 1, 0.8] : [1, 1, 1],
         };
       }
     }
@@ -1089,8 +1052,8 @@ export class Stage {
   /** Beacons of masts that nobody feeds any more. */
   private beacons(): Vector3[] {
     return this.placements.flatMap((p, row) =>
-      p.kind === 'mast' && (this.lights[row * MAX_WINDOW_SLOTS] ?? 0) <= 0
-        ? [this.toWorld(p, objectModel(p.kind, p.variant).windows[0]!.center)]
+      p.kind === 'mast' && (this.lights[row * MAX_LAMPS] ?? 0) <= 0
+        ? [this.toWorld(p, [0, objectModel(p.kind, p.variant).height, 0])]
         : [],
     );
   }
@@ -1194,7 +1157,8 @@ export class Stage {
     for (const w of this.litWindows()) {
       if (w.height > 12 || w.height < 0) continue;
       // The real lamp behind the target window lights the ground there.
-      if (this.target && w.row === this.target.placement && w.slot === this.target.slot) continue;
+      if (this.target && w.row === this.target.placement && w.window === this.windowOf(this.target))
+        continue;
       // A whole greenhouse glows, not only its windows.
       const wide = this.placements[w.row]!.kind === 'greenhouse' ? 4 : 1;
       const far = 13 + w.height * 4.5 + wide * 2;
@@ -1288,12 +1252,12 @@ export class Stage {
       const middle = i === 0 ? 0 : Math.hypot(this.shadowCenter.x, this.shadowCenter.z);
       // The widest map is for hills, unless the town grows out of the one before it.
       const coarse = i === 3 && this.town < SHADOW_HALVES[2]! * 0.75 ? 6 : 2.5;
-      this.chooseCasters(half * Math.SQRT2 + middle, stretch, texels.getComponent(i) * coarse);
+      const texel = texels.getComponent(i);
+      this.chooseCasters(half * Math.SQRT2 + middle, stretch, texel * coarse, texel);
       this.renderer.setRenderTarget(this.shadowTargets[i]!);
       this.renderer.clear(true, true, false);
       this.renderer.render(this.shadowScene, camera);
     });
-    this.chooseCasters(Infinity, 0, 0);
     if (maps === SHADOW_HALVES.length) this.shadowsStale = false;
   }
 
@@ -1304,13 +1268,14 @@ export class Stage {
     lampPosition.set(0, 0, 0, 0);
     if (!this.target) return;
     const p = this.placements[this.target.placement]!;
-    const slot = objectModel(p.kind, p.variant).windows[this.target.slot]!;
-    const level = this.lights[this.target.placement * MAX_WINDOW_SLOTS + this.target.slot] ?? 0;
-    const lamp = this.toWorld(p, slot.lamp);
-    const heading = p.heading + slot.heading;
+    const model = objectModel(p.kind, p.variant);
+    const window = this.windowOf(this.target);
+    const level = this.roomLevel(this.target.placement, model, window.room);
+    const lamp = this.toWorld(p, model.lamps[this.target.slot]!.at);
+    const heading = p.heading + window.heading;
     lampPosition.set(lamp.x, lamp.y, lamp.z, level * 34);
     this.terrainDepth.visible = false;
-    this.chooseCasters(LAMP_REACH, 0, 0);
+    this.chooseCasters(LAMP_REACH, 0, 0, 0.02);
     const bias = new Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
     const look = (
       way: 1 | -1,
@@ -1333,7 +1298,6 @@ export class Stage {
     look(1, this.shared.uLampMatrix!.value as Matrix4, this.lampTarget, 128, LAMP_REACH);
     look(-1, this.shared.uLampBackMatrix!.value as Matrix4, this.lampBackTarget, 146, 8);
     this.terrainDepth.visible = true;
-    this.chooseCasters(Infinity, 0, 0);
   }
 
   resize(width: number, height: number, pixelRatio: number): void {
@@ -1497,7 +1461,10 @@ export class Stage {
     (shared.uClip!.value as Vector2).set(camera.near, camera.far);
     camera.getWorldDirection(shared.uForward!.value as Vector3);
     const { width, height } = this.sceneTarget;
-    shared.uPixelsPerRadian!.value = height / 2 / Math.tan((camera.fov * Math.PI) / 360);
+    const perRadian = height / 2 / Math.tan((camera.fov * Math.PI) / 360);
+    shared.uPixelsPerRadian!.value = perRadian;
+    this.copies.choose(camera, perRadian);
+    this.traffic.choose(camera, perRadian);
     // By day, the shade on the clouds shows from orbit where a floating settlement is.
     const { look } = this.world;
     const sine = this.starDirection.y;

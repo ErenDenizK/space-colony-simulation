@@ -6,12 +6,11 @@ import { DAYS_PER_YEAR, type ColonyState } from '../core/colony/types.ts';
 import type { Planet } from '../core/planet/parameters.ts';
 import { derivePlanet, type PlanetFacts } from '../core/planet/physics.ts';
 import { clearOf, descentPose, type DescentPath, type Obstacle } from './descent.ts';
-import { objectModel } from './objects/catalog.ts';
-import { MAX_WINDOW_SLOTS } from './objects/model.ts';
+import { objectModel, type ObjectKind } from './objects/catalog.ts';
+import { MAX_LAMPS } from './objects/model.ts';
 import { figureOf } from './objects/people.ts';
 import { planTraffic, trafficAt, type Walk } from './traffic.ts';
-import { facadeVariant } from './objects/facade.ts';
-import { companyOf, facadeFor, isMirrored, lifeAtHome, poseOf, roomFor } from './household.ts';
+import { companyOf, lifeAtHome, poseOf } from './household.ts';
 import { NeglectRecord, packNeglect } from './neglect.ts';
 import { planSettlement, type Placement, type SettlementPlan } from './settlement.ts';
 import { starDirection } from './sky.ts';
@@ -23,7 +22,7 @@ import { groundAt, shoreAt, terrainOf, type WorldData } from './world.ts';
 
 /** Days that a new structure takes to rise in the picture. */
 const RISE_DAYS = 40;
-/** How far from the target window rooms are furnished, in meters. */
+/** How far from the target window people are drawn in their rooms, in meters. */
 const SIGHT = 100;
 /** Within this distance, families are drawn together, in meters. */
 const COMPANY_SIGHT = 45;
@@ -44,7 +43,8 @@ const TURN_RISE = 0.24;
 /** Something that stands in a lit or dark room. */
 interface Inside {
   key: string;
-  light: number;
+  /** Row of the house. */
+  house: number;
   placement: Placement;
 }
 
@@ -85,8 +85,10 @@ export class ColonyView {
   /** Moves the planet sideways out of the picture. 1 is far enough to hide it. */
   slide = 0;
 
-  constructor(canvas: HTMLCanvasElement, quality: Quality) {
+  /** `onChange` is called when something new can be drawn although nothing was asked for. */
+  constructor(canvas: HTMLCanvasElement, quality: Quality, onChange: () => void = () => {}) {
     this.stage = new Stage(canvas, quality);
+    this.stage.onChange = onChange;
   }
 
   setWorld(planet: Planet, world: WorldData): void {
@@ -178,7 +180,10 @@ export class ColonyView {
     if (!state || !plan) return;
     const growthOf = (placement: Placement): number => {
       if (placement.kind === 'landing-ship') return this.shipHeight() === null ? 0 : 1;
-      if (placement.structure === null) return 1;
+      if (placement.structure === null)
+        return placement.from === undefined || placement.from <= 0
+          ? 1
+          : smoothstep(-2 * RISE_DAYS, -RISE_DAYS, this.day - placement.from);
       const structure = state.structures[placement.structure]!;
       const risen =
         structure.builtDay <= 0 ? 1 : smoothstep(-RISE_DAYS, 0, this.day - structure.builtDay);
@@ -195,10 +200,10 @@ export class ColonyView {
       clock: this.facts?.star && !this.planet?.parameters.tidallyLocked ? this.clock : null,
     });
     plan.placements.forEach((p, row) => {
-      if (growthOf(p) < 1) lights.fill(0, row * MAX_WINDOW_SLOTS, (row + 1) * MAX_WINDOW_SLOTS);
+      if (growthOf(p) < 1) lights.fill(0, row * MAX_LAMPS, (row + 1) * MAX_LAMPS);
     });
     this.litHomes = plan.placements.reduce(
-      (sum, p, row) => sum + (p.kind === 'house' && lights[row * MAX_WINDOW_SLOTS]! > 0 ? 1 : 0),
+      (sum, p, row) => sum + (p.kind === 'house' && lights[row * MAX_LAMPS]! > 0 ? 1 : 0),
       0,
     );
     this.target ??= this.chooseTarget(lights, (row) => growthOf(plan.placements[row]!) >= 1);
@@ -211,17 +216,19 @@ export class ColonyView {
       ),
       ...inside.map((p) => p.placement),
     ];
-    const allLights = new Float32Array(placements.length * MAX_WINDOW_SLOTS);
+    const allLights = new Float32Array(placements.length * MAX_LAMPS);
     allLights.set(lights);
     inside.forEach((p, i) => {
-      allLights[(plan.placements.length + i) * MAX_WINDOW_SLOTS] = p.light;
+      // Things in a room stand in the light of its house.
+      const house = lights.subarray(p.house * MAX_LAMPS, (p.house + 1) * MAX_LAMPS);
+      allLights.set(house, (plan.placements.length + i) * MAX_LAMPS);
     });
 
     // Neglect moves in small steps, so that the settlement is not rebuilt for every day.
     const wear = placements.map((p) => this.wearOf(p));
     const key = [
       ...plan.placements.map((p) => {
-        if (p.structure === null) return '';
+        if (p.structure === null && p.from === undefined) return '';
         return `${Math.round(growthOf(p) * 20)}`;
       }),
       flying,
@@ -270,12 +277,7 @@ export class ColonyView {
     return story - 4 * neglect.at(placement.structure, day).wreck;
   }
 
-  private facade(houseVariant: number): number {
-    const style = facadeFor(this.facts!, this.world!.look.cloudWorld);
-    return facadeVariant(style, isMirrored(houseVariant));
-  }
-
-  /** Furnishes the homes around the target window, and stands those who are awake in their rooms. */
+  /** Stands those who are awake in the rooms around the target window. */
   private households(lights: Float32Array): Inside[] {
     const { state, plan, target } = this;
     if (!state || !plan || !target || !this.closeUp) return [];
@@ -295,43 +297,26 @@ export class ColonyView {
     const sample = state.history.findLast((line) => line.day <= this.day);
     const found: Inside[] = [];
     for (const { row, away, stays, last } of homes.values()) {
-      const lit = (stay: Stay): boolean => lights[row * MAX_WINDOW_SLOTS + stay.slot]! > 0;
+      const lit = (stay: Stay): boolean => lights[row * MAX_LAMPS + stay.slot]! > 0;
       const resident = stays.find((stay) => stay.slot === 0);
       const owner = state.people[(resident ?? last)?.person ?? -1];
       if (!owner) continue;
       const home = plan.placements[row]!;
-      const light = lights[row * MAX_WINDOW_SLOTS]!;
       const life = lifeAtHome(sample, resident !== undefined);
       const awake = stays.filter(lit).map((stay) => stay.person);
-      const family = stays.filter(({ person }) =>
-        [owner.partner, ...owner.children, ...(owner.parents ?? [])].includes(person),
-      ).length;
-      const room = roomFor(owner, family, home.variant, life);
-      const { x, y, z, heading, structure } = home;
-      const place = { x, y, z, heading, structure };
-      found.push({
-        key: `room ${row}`,
-        light,
-        placement: { ...place, kind: 'belongings', variant: room, scale: 1 },
-      });
-      found.push({
-        key: `front ${row}`,
-        light,
-        placement: { ...place, kind: 'facade', variant: this.facade(home.variant), scale: 1 },
-      });
-      if (!resident || light <= 0) continue;
+      if (!resident || !lit(resident)) continue;
       const company = away < COMPANY_SIGHT ? companyOf(state, owner, awake, this.day) : [];
-      const model = objectModel('belongings', room);
+      const { stands } = objectModel(home.kind, home.variant);
       const sin = Math.sin(home.heading);
       const cos = Math.cos(home.heading);
       for (const [i, id] of [owner.id, ...company].entries()) {
-        const stand = model.stands?.[i];
+        const stand = stands[i];
         const person = state.people[id]!;
         const ageYears = (this.day - person.bornDay) / DAYS_PER_YEAR;
         if (!stand || ageYears < 2) continue;
         const pose = poseOf(
           person,
-          { first: i === 0, company: company.length > 0, bench: !model.stands![0]!.seated },
+          { first: i === 0, company: company.length > 0, bench: !stands[0]!.seated },
           life,
           ageYears,
         );
@@ -339,16 +324,17 @@ export class ColonyView {
         const [dx, dy, dz] = stand.at;
         found.push({
           key: `person ${id}`,
-          light,
+          house: row,
           placement: {
             kind: 'person',
             variant: figure.variant,
             structure: null,
-            x: x + cos * dx + sin * dz,
-            y: y + dy,
-            z: z - sin * dx + cos * dz,
-            heading: heading + stand.heading,
+            x: home.x + cos * dx + sin * dz,
+            y: home.y + dy,
+            z: home.z - sin * dx + cos * dz,
+            heading: home.heading + stand.heading,
             scale: figure.scale,
+            host: row,
           },
         });
       }
@@ -372,7 +358,7 @@ export class ColonyView {
     let bestScore = -Infinity;
     plan.placements.forEach((p, row) => {
       if (p.kind !== 'house' || !stands(row)) return;
-      const lit = (lights[row * MAX_WINDOW_SLOTS] ?? 0) > 0;
+      const lit = (lights[row * MAX_LAMPS] ?? 0) > 0;
       const sin = Math.sin(p.heading);
       const cos = Math.cos(p.heading);
       let blocked = 0;
@@ -414,6 +400,12 @@ export class ColonyView {
       }
     });
     return best;
+  }
+
+  /** Where the first thing of a kind stands. Without a kind, the house that the descent ends at. */
+  placeOf(kind?: ObjectKind): Placement | undefined {
+    if (kind) return this.plan?.placements.find((p) => p.kind === kind);
+    return this.target ? this.plan?.placements[this.target.placement] : undefined;
   }
 
   /** Person who lives behind the window that the descent ends at. */
@@ -485,7 +477,7 @@ export class ColonyView {
     this.turned = before ? 0 : 1;
   }
 
-  /** Whether rooms are furnished. Set it before the eye goes down, because it takes a moment. */
+  /** Whether people stand in the rooms. Set it before the eye goes down, because it takes a moment. */
   set furnished(wanted: boolean) {
     if (wanted === this.closeUp) return;
     this.closeUp = wanted;

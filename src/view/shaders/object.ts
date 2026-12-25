@@ -1,6 +1,7 @@
 /** Everything that people built, with one shader for outside and inside. */
 
 import { WRECK_STEPS } from '../neglect.ts';
+import { BAR_MOST, SOILED_MOST, SPILL_MOST } from '../objects/corners.ts';
 import { AIR, LAY, LIGHT } from './air.ts';
 import { NEAR_AIR, RAY } from './passes.ts';
 import { GROUND } from './terrain.ts';
@@ -27,6 +28,29 @@ vec3 slumped(vec3 p, float wreck, float seed) {
 }
 `;
 
+const LAMPS = /* glsl */ `
+/** Slivers of a plain mesh can have corners that face opposite ways. */
+vec3 unit(vec3 v) { return dot(v, v) > 1e-8 ? normalize(v) : vec3(0.0, 1.0, 0.0); }
+uniform sampler2D uLit;
+uniform float uOutside; // room of the lamps outside, or -1
+#ifdef HOSTED
+uniform sampler2D uPlaces; // place in the world and room of each lamp around a guest
+uniform float uFirstGuest;
+vec4 lampAt(int i, int row) { return texelFetch(uPlaces, ivec2(i, row - int(uFirstGuest)), 0); }
+#else
+uniform vec4 uLamps[8]; // place, room
+uniform vec4 uLampShape[8]; // color, half the length of a row
+vec4 lampAt(int i, int row) { return uLamps[i]; }
+#endif
+/** How bright a room is, with all lamps that burn in it. */
+float roomLevel(int room, int row) {
+  float sum = 0.0;
+  for (int i = 0; i < 8; i++)
+    if (int(lampAt(i, row).w + 0.5) == room) sum += texelFetch(uLit, ivec2(i, row), 0).r;
+  return sum > 1.0 ? 1.0 + 0.35 * log(sum) : sum;
+}
+`;
+
 /**
  * Bars such as ropes and rails are drawn twice, and each pixel shows one of the two: thick ones
  * as part of the scene, and thin ones as soft lines over the finished scene and its air.
@@ -43,10 +67,11 @@ uniform float uCloudWorld;
 uniform mat4 modelViewMatrix;
 uniform mat4 modelMatrix;
 uniform mat4 projectionMatrix;
+${LAMPS}
 in vec3 position;
-in vec3 normal;
-in vec4 paint;
-in vec4 trait;
+in vec4 normal; // direction, share of the light around that arrives
+in vec4 paint; // square roots of the color, finish
+in vec4 trait; // gloss, room, height up to which soil clings, square root of the radius of a bar
 in mat4 instanceMatrix;
 in vec4 state; // row of the light table, packed neglect, dust, tone
 out vec3 vPosition;
@@ -54,8 +79,8 @@ out vec3 vNormal;
 out vec3 vLocal;
 flat out mat4 vPlace;
 out vec3 vColor;
-flat out vec2 vKind; // finish, window slot
-out vec2 vTrait; // gloss, height up to which soil clings
+flat out vec3 vKind; // finish, room, how bright the room is
+out vec4 vTrait; // gloss, height up to which soil clings, share of the light around, lamp light from outside
 flat out vec4 vState;
 flat out vec2 vWear; // neglect, wreckage
 #ifdef BAR
@@ -69,19 +94,18 @@ ${LAY}
 void main() {
   vec2 wear = wearOf(state.y);
   vec3 at = position;
-  vec3 n = normal;
-  int finish = int(paint.a + 0.5);
+  vec3 n = unit(normal.xyz);
+  int finish = int(paint.a * 255.0 + 0.5);
+  float room = floor(trait.y * 255.0 + 0.5);
+  float bar = trait.w * trait.w * ${BAR_MOST};
   if (finish == 1 && uCloudWorld > 0.5) {
     // There is no soil on a deck.
     at = vec3(0.0);
   } else if (finish == 1) {
     // Wind heaps soil higher against walls that nobody clears.
-    float side = clamp(position.x * 0.5, -1.0, 1.0);
-    float lee = 0.5 + 0.5 * sin(position.z * 0.45 + side * 1.3 + state.z * 40.0);
+    float lee = 0.5 + 0.5 * sin(position.x * 0.45 + position.z * 0.6 + state.z * 40.0);
     float heap = 1.0 + wear.x * (0.1 + 0.25 * lee);
     at.y *= heap;
-    // The top edge follows the curve of the shell inward, so that it stays buried.
-    at.x -= side * 1.35 * max(at.y - position.y, 0.0);
     n.y /= heap;
   } else if (wear.y > 0.0) {
     vec3 a = normalize(cross(n, abs(n.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0)));
@@ -92,15 +116,15 @@ void main() {
     n = normalize(cross(alongA, alongB));
   }
 #ifdef BAR
-  vec3 middle = at - n * trait.w;
+  vec3 middle = at - n * bar;
   vAxis = (instanceMatrix * vec4(middle, 1.0)).xyz;
   float pixel = distance(vAxis, cameraPosition) / uPixelsPerRadian;
-  vBar = vec4(trait.w, pixel, 1.0, trait.w / pixel);
+  vBar = vec4(bar, pixel, 1.0, bar / pixel);
 #if BAR == FAR
   // A bar thinner than a pixel would break into dashes, so it stays as wide and turns faint.
-  float wide = max(trait.w, 0.5 * pixel);
+  float wide = max(bar, 0.5 * pixel);
   vBar.x = wide + 0.5 * pixel;
-  vBar.z = trait.w / wide;
+  vBar.z = bar / wide;
   at = middle + n * vBar.x;
 #endif
 #endif
@@ -118,18 +142,14 @@ void main() {
   vPosition = world.xyz;
   vLocal = position;
   vPlace = instanceMatrix;
-  vColor = paint.rgb;
-  vKind = vec2(paint.a, trait.y);
-  vTrait = vec2(trait.x, trait.z);
+  vColor = paint.rgb * paint.rgb;
+  vKind = vec3(float(finish), room, finish == 3 || finish == 4 || finish == 6 ? roomLevel(int(room + 0.5), int(state.x + 0.5)) : 0.0);
+  float spill = finish == 0 || finish == 1 ? trait.y * trait.y * ${SPILL_MOST}.0 : 0.0;
+  vTrait = vec4(trait.x, trait.z * ${SOILED_MOST}, max(normal.w, 0.0),
+    spill > 0.0 && uOutside >= 0.0 ? spill * roomLevel(int(uOutside + 0.5), int(state.x + 0.5)) : 0.0);
   vState = state;
   vWear = wear;
   gl_Position = projectionMatrix * modelViewMatrix * world;
-  if (finish == 2) {
-    // Walls of a room that are seen almost from their edge get an inexact depth and could
-    // shine through the front of the house. Everything inside counts as a little farther away.
-    float away = gl_Position.w + 0.6;
-    gl_Position.z = (projectionMatrix[3][2] - projectionMatrix[2][2] * away) * gl_Position.w / away;
-  }
 }
 `;
 
@@ -146,16 +166,15 @@ ${NEAR_AIR}
 uniform sampler2D uDepth;
 uniform vec3 uForward;
 #endif
-uniform sampler2D uLit;
-uniform vec3 uLamps[8];
+${LAMPS}
 uniform vec3 uSoil; // share of the second soil at the settlement, and its slope per meter
 in vec3 vPosition;
 in vec3 vNormal;
 in vec3 vLocal;
 flat in mat4 vPlace;
 in vec3 vColor;
-flat in vec2 vKind;
-in vec2 vTrait;
+flat in vec3 vKind;
+in vec4 vTrait;
 flat in vec4 vState;
 flat in vec2 vWear;
 #ifdef BAR
@@ -177,51 +196,49 @@ vec3 fadedPaint(vec3 color, vec3 tone) {
   return mix(vec3(gray), tone * (gray * 0.8 + 0.06) / max(grayOf(tone), 0.02), 0.55);
 }
 
-/** Light that walls throw back dies out in corners. Takes a place relative to the lamp of a home. */
-float inCorner(vec3 p, vec3 n) {
-  float side = -sign(uLamps[0].x);
-  vec3 low = vec3(p.x + 1.75 + 0.25 * side, p.y + 2.08, p.z + 1.15);
-  vec3 high = vec3(1.75 - 0.25 * side - p.x, 0.35 - p.y, 1.95 - p.z);
-  vec3 a = 1.0 - 0.55 * exp(-max(low, 0.0) / 0.42) * (1.0 - clamp(n, 0.0, 1.0));
-  vec3 b = 1.0 - 0.45 * exp(-max(high, 0.0) / 0.42) * (1.0 - clamp(-n, 0.0, 1.0));
-  return a.x * a.y * a.z * b.x * b.y * b.z;
-}
-
-/** Share of the sky's light that falls through the front window of a home onto a place inside. */
-float skyThrough(vec3 p, vec3 n, int slot) {
-  if (slot != 0) return 0.0;
-  float side = -sign(uLamps[0].x);
-  vec3 window = uLamps[0] + vec3(-0.25 * side, -0.58, 2.25);
-  vec3 from = normalize(vec3(0.5 * side, 0.62, 1.0));
-  vec2 at = p.xy + from.xy * (window.z - p.z) / from.z;
-  vec2 past = abs(at - window.xy) - vec2(1.25, 0.71);
-  float soft = 0.05 + 0.05 * (window.z - p.z);
-  return smoothstep(soft, -soft, max(past.x, past.y)) * max(dot(n, from), 0.0);
+/** Light from all lamps that burn in a room, for a surface that stands so free. */
+vec3 lampsOf(int room, vec3 p, vec3 n, float free) {
+  vec3 sum = vec3(0.0);
+  for (int i = 0; i < 8; i++) {
+    int row = int(vState.x + 0.5);
+    vec4 at = lampAt(i, row);
+    if (int(at.w + 0.5) != room) continue;
+    float lit = texelFetch(uLit, ivec2(i, row), 0).r;
+    if (lit <= 0.0) continue;
+#ifdef HOSTED
+    vec3 lamp = at.xyz;
+    vec3 tint = vec3(1.0);
+    vec3 to = lamp - p;
+#else
+    vec3 lamp = (vPlace * vec4(at.xyz, 1.0)).xyz;
+    vec3 tint = uLampShape[i].rgb;
+    vec3 to = lamp - p;
+    // A row of lamps shines from its nearest place.
+    vec3 along = normalize(vPlace[0].xyz);
+    to -= along * clamp(dot(to, along), -uLampShape[i].w, uLampShape[i].w);
+#endif
+    float d2 = dot(to, to);
+    float reach = distance(lamp, uLampPosition.xyz) < 0.05 && uLampPosition.w > 0.0 ? lampInside(p, n) : 1.0;
+    // Pale walls all around throw much of the light back, so surfaces that face away are not black.
+    float facing = clamp(dot(n, to) / sqrt(d2 + 1e-4) * 0.62 + 0.38, 0.0, 1.0);
+    float direct = pow(facing, 1.5) / (0.4 + 0.36 * d2) * mix(0.3, 1.0, reach) * mix(0.3, 1.0, free);
+    sum += tint * lit * (direct * 2.3 + 0.42 * free * free);
+  }
+  return sum;
 }
 
 vec3 shaded() {
   int finish = int(vKind.x + 0.5);
-  int slot = int(vKind.y + 0.5);
-  vec3 n = normalize(vNormal);
+  int room = int(vKind.y + 0.5);
+  vec3 n = unit(vNormal) * (gl_FrontFacing ? 1.0 : -1.0);
   vec3 toEye = cameraPosition - vPosition;
   float away = length(toEye);
   vec3 eye = toEye / away;
-  float lit = texelFetch(uLit, ivec2(slot, int(vState.x + 0.5)), 0).r;
   float neglect = vWear.x;
   float wreck = vWear.y;
 
   if (finish == 2) {
-    // Rooms are open boxes, so only sides that face the eye are drawn.
-    vec3 lamp = (vPlace * vec4(uLamps[slot], 1.0)).xyz;
-    vec3 to = lamp - vPosition;
-    float d2 = dot(to, to);
-    float reach = distance(lamp, uLampPosition.xyz) < 0.05 && uLampPosition.w > 0.0 ? lampInside(vPosition, n) : 1.0;
-    // The lampshade opens downward, so the ceiling and the tops of the walls stay dimmer.
-    float shade = mix(0.45, 1.0, smoothstep(-0.5, 0.35, to.y / sqrt(d2)));
-    float direct = max(dot(n, to) / sqrt(d2), 0.0) * 3.9 * shade / (d2 + 0.6) * reach;
-    vec3 around = vec3(1.0, 0.82, 0.6) * 0.3 * inCorner(vLocal - uLamps[slot], transpose(mat3(vPlace)) * n);
-    // A little of the outside light finds its way in through the glass.
-    vec3 outside = (uNight * PI + uStarLight * skyAt(0.0, uStarDirection.y)) * 0.16;
+    float free = vTrait.x;
     vec3 color = vColor;
     if (neglect > 0.0) {
       // Plants dry out within two or three years. Nothing else in a room is this green.
@@ -232,37 +249,18 @@ vec3 shaded() {
       float lies = neglect * (0.35 + 0.5 * smoothstep(0.5, 0.9, n.y));
       color = mix(color, mix(vec3(grayOf(color)), settling(), 0.35) * 0.9, lies);
     }
-    // Without lamps, the sky draws the window on the floor and the furniture.
-    vec3 sky = uNight * PI + uStarLight * skyAt(0.0, uStarDirection.y);
-    float fallen = (1.0 - min(lit, 1.0)) * skyThrough(vLocal, transpose(mat3(vPlace)) * n, slot);
-    vec3 result = color * (uWindowLight * lit * (direct + around) + outside + sky * fallen);
-    // The pane shows a little of the land and the sky behind the eye.
-    vec3 glass = normalize(mat3(vPlace)[2]);
-    vec3 mirrored = reflect(-eye, glass);
-    vec3 above = uStarLight * skyAt(0.0, uStarDirection.y) / PI + uNight;
-    vec3 below = uPlain * (above + uStarLight * starlightAt(0.0, uStarDirection.y) * max(uStarDirection.y, 0.0) / PI);
-    float mirror = 0.05 + 0.95 * pow(1.0 - max(dot(glass, eye), 0.0), 5.0);
-    result = mix(result, mix(below, above, smoothstep(-0.03, 0.05, mirrored.y)), mirror);
-    if (neglect > 0.0) {
-      // The pane stands a little more than two meters in front of the lamp. Dirt on it catches
-      // the light outside and hides the room.
-      mat3 turn = mat3(vPlace);
-      vec3 from = transpose(turn) * (cameraPosition - vPlace[3].xyz);
-      float along = (uLamps[slot].z + 2.25 - vLocal.z) / (from.z - vLocal.z);
-      vec3 pane = mix(vLocal, from, clamp(along, 0.0, 1.0));
-      vec3 place = (vPlace * vec4(pane, 1.0)).xyz;
-      float cloudy = texture(uNoise, place / 2.3).g * 0.6 + texture(uNoise, place * vec3(1.7, 0.35, 1.7)).r * 0.4;
-      float below = 1.0 - smoothstep(-1.4, 0.1, pane.y - uLamps[slot].y);
-      float dirt = neglect * clamp(0.2 + 0.6 * (cloudy - 0.5) + 0.4 * below, 0.04, 0.72);
-      Light light = lightAt(place, normalize(turn[2]), standingShade(place), uPlain);
-      result = mix(result, reflected(settling() * 0.85, light), dirt);
-    }
-    return result;
+    // What comes in through the window falls on what faces it. The star reaches in as well, but
+    // only the finest shadow map can tell where, so far from a window it does not count.
+    Light light = lightAt(vPosition, n, vTrait.z, uPlain);
+    light.star *= smoothstep(0.02, 0.12, vTrait.z);
+    // Walls and floor pass some of it on.
+    light.sky += (uNight * PI + uStarLight * skyAt(0.0, uStarDirection.y)) * 0.05 * free;
+    return reflected(color, light) + color * uWindowLight * lampsOf(room, vPosition, n, free);
   }
 
   vec3 up = normalize(vPosition - uCenter);
   float level = dot(n, up);
-  float gloss = vTrait.x;
+  float gloss = finish == 4 ? 0.1 : vTrait.x;
   vec3 color = vColor;
   float base = vLocal.y;
   float soilOpen = 1.0;
@@ -304,12 +302,6 @@ vec3 shaded() {
       color = mix(color, color * vec3(0.6, 0.52, 0.44) * (0.7 + 0.5 * fine) * mix(0.6, 1.0, under), gone);
       gloss *= 1.0 - wreck;
     }
-    if (finish == 4 && wreck > 0.0) {
-      // The skin of a ruined greenhouse hangs in rags.
-      float weak = texture(uNoise, vLocal / vec3(23.0, 23.0, 9.0) + vState.z).r * 0.7
-        + texture(uNoise, vLocal / vec3(4.0, 4.0, 1.6)).g * 0.3;
-      if (weak > mix(0.95, 0.575, wreck)) discard;
-    }
     color = mix(color, fadedPaint(color, grime), neglect * 0.72);
     if (finish == 3) color = mix(color, grime * 0.55, neglect * 0.85);
 
@@ -339,16 +331,15 @@ vec3 shaded() {
     }
   }
 
-  float open = standingShade(vPosition) * soilOpen;
-  // Close to the ground, half of the view is taken by the thing itself.
-  if (base > 0.0 && finish != 1) open = mix(open * 0.62, 1.0, smoothstep(0.0, 1.6, base));
+  // Which part of the view its own object takes is known for each corner. Heaped soil lies in the open.
+  float open = finish == 1 ? standingShade(vPosition) * soilOpen : vTrait.z;
   Light light = lightAt(vPosition, n, open, uPlain);
   vec3 result = reflected(color, light);
 
   // Smooth paint and glass mirror the sky and the star.
   if (gloss > 0.0) {
     vec3 mirrored = reflect(-eye, n);
-    float fresnel = 0.03 + 0.97 * pow(1.0 - max(dot(n, eye), 0.0), 5.0);
+    float fresnel = 0.03 + 0.97 * pow(clamp(1.0 - dot(n, eye), 0.0, 1.0), 5.0);
     float height = length(vPosition - uCenter) - uRadius;
     float sine = dot(up, uStarDirection);
     vec3 sky = uStarLight * skyAt(height, sine) / PI + uNight;
@@ -360,22 +351,9 @@ vec3 shaded() {
     result += gloss * (fresnel * sky * open + star);
   }
 
-  if (finish == 3) {
-    result += uWindowLight * vColor * lit * 1.25;
-  } else if (finish == 4) {
-    // Lamps and leaves behind a milky skin.
-    float h = smoothstep(0.4, 2.8, base);
-    vec3 inside = mix(vec3(0.12, 0.5, 0.1), vec3(0.9, 1.0, 0.62), h);
-    float across = 0.55 + 0.45 * max(dot(n, eye), 0.0);
-    result += uWindowLight * inside * lit * across;
-    // Starlight falls through from behind.
-    result += color * light.star * 0.05;
-    if (wreck > 0.0) {
-      // Daylight comes in through the gaps.
-      float sine = max(dot(up, uStarDirection), 0.0);
-      result += color * uStarLight * starlightAt(length(vPosition - uCenter) - uRadius, sine) * sine * 0.07 * wreck;
-    }
-  }
+  result += color * uWindowLight * vTrait.w * 0.45;
+  if (finish == 3) result += uWindowLight * vColor * vKind.z * 1.6;
+  if (finish == 4) result += uWindowLight * vec3(1.0, 0.78, 0.5) * vKind.z * vTrait.x * 2.2;
   return result;
 }
 
@@ -408,8 +386,50 @@ vec3 throughAir(vec3 color, float away) {
 }
 #endif
 
+#ifdef FILM
+/** Clear film and glass: what they mirror, what dust on them scatters, and nothing else. */
+vec4 filmed() {
+  vec3 n = unit(vNormal);
+  vec3 eye = normalize(cameraPosition - vPosition);
+  if (dot(n, eye) < 0.0) n = -n;
+  bool glass = vTrait.x > 0.9;
+  float neglect = vWear.x;
+  float wreck = vWear.y;
+  if (wreck > 0.0) {
+    // The skin of a ruined greenhouse hangs in rags, and panes are gone.
+    float weak = texture(uNoise, vLocal / vec3(9.0, 23.0, 23.0) + vState.z).r * 0.7
+      + texture(uNoise, vLocal / vec3(1.6, 4.0, 4.0)).g * 0.3;
+    if (weak > mix(0.95, 0.5, wreck)) discard;
+  }
+  vec3 up = normalize(vPosition - uCenter);
+  float height = length(vPosition - uCenter) - uRadius;
+  float sine = dot(up, uStarDirection);
+  vec3 mirrored = reflect(-eye, n);
+  float fresnel = 0.04 + 0.96 * pow(clamp(1.0 - dot(n, eye), 0.0, 1.0), 5.0);
+  Light light = lightAt(vPosition, n, 1.0, uPlain);
+  vec3 above = uStarLight * skyAt(height, sine) / PI + uNight;
+  vec3 below = uPlain * (above + uStarLight * starlightAt(0.0, sine) * max(sine, 0.0) / PI);
+  vec3 seen = mix(below, above, smoothstep(-0.05, 0.08, dot(mirrored, up)));
+  float power = glass ? 900.0 : 160.0;
+  float shine = pow(max(dot(normalize(eye + uStarDirection), n), 0.0), power) * (power + 8.0) / 25.0;
+  float facing = max(dot(n, uStarDirection), 0.0);
+  vec3 star = facing > 0.0 ? light.star / max(facing, 0.05) * 0.04 * shine : vec3(0.0);
+  // Dust lies on what faces up, and rain or wind has drawn it down in streaks.
+  float fine = texture(uNoise, vPosition / 1.3).g * 0.6 + texture(uNoise, vPosition * vec3(1.7, 0.35, 1.7)).r * 0.4;
+  float dust = glass ? 0.015 : 0.035 + 0.1 * smoothstep(0.35, 0.8, fine) + 0.12 * max(dot(n, up), 0.0);
+  dust = mix(dust, clamp(0.25 + 0.75 * fine, 0.0, 0.8), neglect);
+  vec3 lying = reflected(mix(settling(), vec3(0.6), glass ? 0.0 : 0.4), light);
+  // Lamps behind a film make it shine a little by night.
+  if (!glass) lying += uWindowLight * vec3(1.0, 0.82, 0.55) * vKind.z * 0.55;
+  float share = clamp(fresnel + dust, 0.0, 1.0);
+  return vec4(seen * fresnel + star + lying * dust, share);
+}
+#endif
+
 void main() {
-#ifndef BAR
+#ifdef FILM
+  outColor = filmed();
+#elif !defined(BAR)
   outColor = vec4(shaded(), 1.0);
 #elif BAR == NEAR
   if (vBar.w < 1.0) discard;
@@ -433,14 +453,15 @@ in vec4 paint;
 in vec4 state;
 in mat4 instanceMatrix;
 uniform float uCloudWorld;
+int finishOf() { return int(paint.a * 255.0 + 0.5); }
 ${WEAR}
 ${LAY}
 void main() {
   // Heaped soil keeps its first height here. Its shadow hardly differs.
-  float wreck = int(paint.a + 0.5) == 1 ? 0.0 : wearOf(state.y).y;
-  vec3 at = int(paint.a + 0.5) == 1 && uCloudWorld > 0.5 ? vec3(0.0) : slumped(position, wreck, state.z);
+  float wreck = finishOf() == 1 ? 0.0 : wearOf(state.y).y;
+  vec3 at = finishOf() == 1 && uCloudWorld > 0.5 ? vec3(0.0) : slumped(position, wreck, state.z);
   vec4 world = instanceMatrix * vec4(at, 1.0);
-  if (int(paint.a + 0.5) == 1) world.y += layAt(world.xz, instanceMatrix[3].y) - instanceMatrix[3].y;
+  if (finishOf() == 1) world.y += layAt(world.xz, instanceMatrix[3].y) - instanceMatrix[3].y;
   gl_Position = projectionMatrix * modelViewMatrix * world;
 }
 `;

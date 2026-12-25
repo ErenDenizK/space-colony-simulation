@@ -6,6 +6,8 @@ import { generatePlanet } from '../core/planet/generate.ts';
 import type { Planet, PlanetParameters } from '../core/planet/parameters.ts';
 import { derivePlanet } from '../core/planet/physics.ts';
 import { PRESETS } from '../core/planet/presets.ts';
+import type { ObjectKind } from '../view/objects/catalog.ts';
+import { allArrived, meshesOnTheWay } from '../view/objects/library.ts';
 import { eveningClock } from '../view/sky.ts';
 import { QUALITIES, type EyePose, type Quality } from '../view/stage.ts';
 import { ColonyView } from '../view/view.ts';
@@ -36,6 +38,13 @@ export interface LabShot {
     from: [number, number, number];
     to: [number, number, number];
     height?: number;
+    fov?: number;
+  };
+  /** An eye close to the first thing of a kind, or to the target house, in the space of that thing. */
+  near?: {
+    kind?: ObjectKind;
+    from: [number, number, number];
+    to: [number, number, number];
     fov?: number;
   };
 }
@@ -78,6 +87,13 @@ const lab = {
       structures: context.state.structures.length,
     };
   },
+  /** Loads all meshes that a picture needs. Call it before `shoot`. */
+  async prepare(shot: LabShot): Promise<void> {
+    do {
+      await allArrived();
+      this.shoot(shot);
+    } while (meshesOnTheWay() > 0);
+  },
   shoot(shot: LabShot): Record<string, unknown> {
     if (!view || !planet) throw new Error('Load a planet first.');
     const facts = derivePlanet(planet.parameters);
@@ -99,6 +115,25 @@ const lab = {
         shift: [0, 0],
         clearance: Math.max(3, position.length() * 0.2),
         height: shot.eye.height ?? 0,
+      };
+    }
+    if (shot.near) {
+      const place = view.placeOf(shot.near.kind);
+      if (!place) throw new Error(`Nothing of the kind "${shot.near.kind}" stands here.`);
+      const at = ([x, y, z]: [number, number, number]): Vector3 =>
+        new Vector3(x, y, z)
+          .applyAxisAngle(new Vector3(0, 1, 0), place.heading)
+          .add(new Vector3(place.x, place.y, place.z));
+      const position = at(shot.near.from);
+      const target = at(shot.near.to);
+      pose = {
+        position,
+        target,
+        up: new Vector3(0, 1, 0),
+        fieldOfView: shot.near.fov ?? 36,
+        shift: [0, 0],
+        clearance: Math.max(1, position.distanceTo(target) * 0.3),
+        height: 0,
       };
     }
     view.render(aspect, pose);

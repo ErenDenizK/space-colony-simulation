@@ -1,14 +1,17 @@
 /**
- * Which windows are lit at a given hour of a given day.
+ * Which lamps burn at a given hour of a given day.
  *
- * One lit window in a home is one person who is awake there. Nothing is
+ * One lamp in the rooms of a home is one person who is awake there. Nothing is
  * scattered for effect: when people die or leave, their windows go dark.
  */
 
 import type { Person, Sample, Structure } from '../core/colony/types.ts';
 import { RandomStream } from '../core/random.ts';
-import { MAX_WINDOW_SLOTS } from './objects/model.ts';
+import { MAX_LAMPS } from './objects/model.ts';
 import type { Placement } from './settlement.ts';
+
+/** Lamps in a home that belong to one person each. The others hang at its entrance. */
+export const HOME_LAMPS = 5;
 
 /** One person's stay in one room. */
 export interface Stay {
@@ -19,7 +22,7 @@ export interface Stay {
   to: number;
 }
 
-/** Gives every resident a window of their own. The large front window goes first. */
+/** Gives every resident a lamp of their own. The one behind the large front window goes first. */
 export function assignWindows(people: readonly Person[], lastDay: number): Stay[] {
   const moves: { person: number; house: number; from: number; to: number }[] = [];
   for (const person of people) {
@@ -38,7 +41,7 @@ export function assignWindows(people: readonly Person[], lastDay: number): Stay[
     const list = rooms.get(move.house) ?? [];
     const busy = new Set(list.filter((stay) => stay.to > move.from).map((stay) => stay.slot));
     let slot = 0;
-    while (busy.has(slot) && slot < MAX_WINDOW_SLOTS - 1) slot += 1;
+    while (busy.has(slot) && slot < HOME_LAMPS - 1) slot += 1;
     const stay = { ...move, slot };
     list.push(stay);
     rooms.set(move.house, list);
@@ -90,10 +93,10 @@ export function statusAt(
   return status;
 }
 
-/** Brightness of every window slot, `MAX_WINDOW_SLOTS` per placement. */
+/** Brightness of every lamp, `MAX_LAMPS` per placement. */
 export function windowLights(inputs: LightInputs): Float32Array {
   const { placements, structures, stays, history, day, clock } = inputs;
-  const lights = new Float32Array(placements.length * MAX_WINDOW_SLOTS);
+  const lights = new Float32Array(placements.length * MAX_LAMPS);
   const byStructure = new Map<number, number>();
   placements.forEach((placement, row) => {
     if (placement.structure !== null) byStructure.set(placement.structure, row);
@@ -112,9 +115,16 @@ export function windowLights(inputs: LightInputs): Float32Array {
   for (const stay of stays) {
     if (day < stay.from || day >= stay.to) continue;
     const row = byStructure.get(stay.house);
-    if (row === undefined || !awakeAtHome(stay.person, clock)) continue;
+    if (row === undefined) continue;
+    // Whoever has a home leaves its entrance lit, so that the others find it.
+    for (let lamp = HOME_LAMPS; lamp < MAX_LAMPS; lamp += 1)
+      lights[row * MAX_LAMPS + lamp] = 0.35 + 0.35 * power;
+    if (!awakeAtHome(stay.person, clock)) continue;
     const tone = new RandomStream('lamp', stay.person).between(0.72, 1.12);
-    lights[row * MAX_WINDOW_SLOTS + stay.slot] = tone * (0.45 + 0.55 * power);
+    lights[row * MAX_LAMPS + stay.slot] = Math.max(
+      lights[row * MAX_LAMPS + stay.slot]!,
+      tone * (0.45 + 0.55 * power),
+    );
   }
 
   const working = clock === null || (clock > 0.3 && clock < 0.76);
@@ -124,13 +134,13 @@ export function windowLights(inputs: LightInputs): Float32Array {
     if (structure && statusAt(structure, day) !== 'working') return;
     if (!populated) return;
     const luck = new RandomStream('shift', placement.structure ?? row);
-    for (let slot = 0; slot < MAX_WINDOW_SLOTS; slot += 1) {
+    for (let slot = 0; slot < MAX_LAMPS; slot += 1) {
       let level: number;
       if (placement.kind === 'greenhouse') level = power > 0.55 ? 0.16 : 0;
       else if (placement.kind === 'mast') level = 1.4;
       else if (placement.kind === 'landing-ship') level = 0.5;
       else level = luck.chance(working ? 0.85 : 0.4) ? 0.65 * (0.4 + 0.6 * power) : 0;
-      lights[row * MAX_WINDOW_SLOTS + slot] = level;
+      lights[row * MAX_LAMPS + slot] = level;
     }
   });
   return lights;

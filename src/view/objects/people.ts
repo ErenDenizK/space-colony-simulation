@@ -6,7 +6,8 @@
  */
 
 import type { Rgb } from '../look.ts';
-import { FINISH, type ObjectModel } from './model.ts';
+import { FINISH } from './model.ts';
+import type { StandIn } from './stand-in.ts';
 import { Shape, type Paint, type Point } from './shape.ts';
 
 const HAIR_STYLES = ['bun', 'short', 'long'] as const;
@@ -85,7 +86,7 @@ export function figureOf(
 /** How far someone of full height sinks when they sit down, in meters. */
 const SEAT_DROP = 0.4;
 
-export function person(variant: number): ObjectModel {
+export function person(variant: number): StandIn {
   let rest = variant;
   const [poseAt, hairAt, topAt, skinAt, hairColor, seat] = SIZES.map((size) => {
     const choice = rest % size;
@@ -208,11 +209,11 @@ export function person(variant: number): ObjectModel {
     shape.at(0, 0, 0);
   }
   return {
-    geometry: shape.build(),
+    mesh: shape.build(),
     width: 0.5,
     depth: 0.4,
     height: 1.75,
     windows: [],
-    lamp: [0.1, 2.1 - drop, -0.95],
+    hosted: true,
   };
 }

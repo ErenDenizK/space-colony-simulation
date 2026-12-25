@@ -1,71 +1,92 @@
 /**
  * The one interface between the picture and the things that stand in it.
  *
- * An object is a function that returns an `ObjectModel`. The picture places
- * copies of it, lights its windows, and shades it like everything else. To
- * replace a stand-in, change its entry in `src/view/objects/catalog.ts`.
- * `docs/objects.md` describes the interface for designers.
+ * An object is an `ObjectModel`: its size, its lamps and windows, and its mesh
+ * at several levels of detail. The picture places copies of it, lights its
+ * rooms, and shades it like everything else. `src/view/objects/catalog.ts`
+ * says which object stands for what, and `docs/objects.md` describes the
+ * interface for designers.
  */
 
-import type { BufferGeometry } from 'three';
+import { BufferAttribute, BufferGeometry } from 'three';
+import type { Corners } from './corners.ts';
+import type { ObjectLamp, Opening, Stand } from './manifest.ts';
 
-/** How a surface responds to light. Stored per vertex, so one model needs one draw call. */
+export type { ObjectLamp, Opening, Stand };
+
+/** How a surface responds to light. Stored per corner, so one model needs one draw call. */
 export const FINISH = {
   /** Painted or bare solid surface. */
   solid: 0,
   /** Soil banked against a wall. It takes the color of the planet's ground. */
   soil: 1,
-  /** Inside a room. It is lit by the lamp of its window slot. */
+  /** Lit by the lamps of a room, besides the light from outside. Its gloss tells how free it stands. */
   room: 2,
-  /** Glows when its window slot is lit, such as a small porthole or a door lamp. */
+  /** Glows when its room is lit, such as a small porthole or a door lamp. */
   lamp: 3,
-  /** Thin skin that light shines through, such as a greenhouse cover. */
+  /** Cloth or paper that a lamp shines through. Its gloss tells how much of that light comes out. */
   membrane: 4,
   /** Bare rock. It takes the colors of the planet's layered walls. */
   rock: 5,
+  /** Glass or clear film that the eye sees through. */
+  film: 6,
 } as const;
 export type Finish = (typeof FINISH)[keyof typeof FINISH];
 
-/** A window that can be lit on its own. One lit window means one person awake. */
-export interface WindowSlot {
-  /** Middle of the glass, in the object's own space, in meters. */
-  center: readonly [number, number, number];
-  /** Direction the window faces, as an angle around y. 0 looks along +z. */
-  heading: number;
-  width: number;
-  height: number;
-  /** Position of the lamp behind the window. */
-  lamp: readonly [number, number, number];
+/** Most lamps that one object can light separately. */
+export const MAX_LAMPS = 8;
+
+/** One mesh of an object. */
+export interface Level {
+  /** Greatest distance from the designed surface, in meters. */
+  error: number;
+  /** The mesh, once it is there. */
+  mesh: ObjectMesh | null;
+  /** Asks for the mesh. Does nothing if it is there or on its way. */
+  request: () => void;
 }
 
-/** A place for someone in a room, in the space of the house. */
-export interface Stand {
-  /** On the floor below them, also when they sit. */
-  at: readonly [number, number, number];
-  /** Direction they face, as an angle around y. */
-  heading: number;
-  seated: boolean;
+export interface ObjectMesh {
+  /**
+   * Meters, y up, origin on the ground in the middle, front toward +z.
+   * Attributes: `position`, `normal`, `paint`, and `trait`, as in `corners.ts`.
+   */
+  geometry: BufferGeometry;
+  /** Whether it has thin bars and clear films, which are drawn after the rest. */
+  bars: boolean;
+  films: boolean;
 }
 
 export interface ObjectModel {
-  /**
-   * Meters, y up, origin on the ground in the middle, front toward +z.
-   * Attributes: `position`, `normal`, `paint` (linear color and finish), and
-   * `trait` (gloss, window slot, height above the ground where soil stops
-   * sticking, and the radius of a thin bar, or 0). From afar, thin bars keep the
-   * width of a pixel and turn faint, so that they do not break into dashes.
-   */
-  geometry: BufferGeometry;
-  /** Space on the ground, in meters. */
+  /** Space on the ground without heaped soil, in meters. */
   width: number;
   depth: number;
   height: number;
-  windows: readonly WindowSlot[];
-  /** For the things in a room: where its people stand or sit, the most visible place first. */
-  stands?: readonly Stand[];
-  /** For things that stand inside a lit room, such as a person: the lamp in their own space. */
-  lamp?: readonly [number, number, number];
+  /** The most exact one first. */
+  levels: readonly Level[];
+  /** At most `MAX_LAMPS`. In a home, one lamp that burns means one person awake. */
+  lamps: readonly ObjectLamp[];
+  windows: readonly Opening[];
+  /** Where people stand or sit in its rooms, the most visible place first. */
+  stands: readonly Stand[];
+  /** Room whose lamps hang over doors and decks and light the object from outside. */
+  outside: number | null;
+  /** A thing inside a house. The lamps of that house light it. */
+  hosted: boolean;
 }
 
-/** Most windows that one model can light separately. */
-export const MAX_WINDOW_SLOTS = 8;
+/** Puts corners where the graphics card finds them. */
+export function meshOf({ position, normal, paint, trait, index, parts }: Corners): ObjectMesh {
+  const geometry = new BufferGeometry();
+  geometry.setAttribute('position', new BufferAttribute(position, 3));
+  geometry.setAttribute('normal', new BufferAttribute(normal, 4, true));
+  geometry.setAttribute('paint', new BufferAttribute(paint, 4, true));
+  geometry.setAttribute('trait', new BufferAttribute(trait, 4, true));
+  geometry.setIndex(new BufferAttribute(index, 1));
+  let start = 0;
+  parts.forEach((count, group) => {
+    if (count > 0) geometry.addGroup(start, count, group);
+    start += count;
+  });
+  return { geometry, bars: parts[1] > 0, films: parts[2] > 0 };
+}
