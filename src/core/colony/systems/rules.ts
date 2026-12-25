@@ -44,8 +44,8 @@ const FIRST_MEMORY_YEARS = 5;
 const GROWN_UP = 16;
 /** What a parent's story is worth, next to having been there (invented). */
 const HEARSAY = 0.35;
-/** Below this, there are too few left to speak up for a rule (invented). */
-const FORGOTTEN = 0.4;
+/** Below this, most of those who vote do not know why the rule is there. */
+const FORGOTTEN = 0.5;
 /** Chance per review that a bold council drops a rule that nobody remembers (invented). */
 const DROP_CHANCE = 0.12;
 
