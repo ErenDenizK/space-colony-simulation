@@ -8,7 +8,7 @@ It decides what is built next. Work goes from the top down, and the order is loo
 
 Eren set it on 2026-12-25, after he had read the list: *to believe for a moment that people live on another world, and then to understand why they held on or why they perished. What surprises should come out of physics, not out of invention.* Each item is measured against it before it counts as done.
 
-He also asked seven questions that the list did not answer. For the last five, six designers looked for answers with sources, small models, and trial runs, and two skeptics test what they wrote. In short:
+He also asked questions that the list did not answer. Designers look for answers with sources, small models, and trial runs, and skeptics test what they write. In short:
 
 | Question | Our answer | Where |
 |---|---|---|
@@ -19,6 +19,11 @@ He also asked seven questions that the list did not answer. For the last five, s
 | What is under our feet? | One kind of rock today. It should decide where a town stands, what it digs, and what runs out | [G](#g-the-ground-under-a-town) |
 | What do neighbors, moons, and magnetic fields change, and can the movement go outward? | With a giant in the sky, its distance decides everything else. The way down to a window goes on outward, to the whole system | [8](#8-the-moon-of-a-giant) |
 | What is missing before a known world is recognized? | A rule for what starlight does to methane. Titan's orange comes out of it, and Pluto's blue haze as well | [K](#k-known-worlds-from-their-causes) |
+| Who stays for whom, who does not speak to whom, and who is left alone when somebody dies? Can a colony hold on or fall apart because of it? | Open. It goes in only if it passes the test that the quarters of a town failed | [T](#t-ties-between-people) |
+| Where does the person outside come from, and to whom do they go? Can the page begin with one person and move away as the colony grows? | Today they walk at random. Each of them should have an errand that the record knows | [T](#t-ties-between-people) |
+| Which events are only a line in the log? | Most of them. A quake, an impact, a flare, and a fire should each leave something in the town that can be read years later | [M](#m-marks-that-events-leave) |
+| Is it worth looking at on any world, in any year, at any hour? | Not known. A draw by lot will say it, with every picture kept, the poor ones too | [A](#a-any-moment) |
+| A colony in orbit, a world where nothing presses, or a whole system: which gives a truly different life? | Being weighed | [O](#o-more-ways-to-live) |
 
 ## The ranking
 
@@ -35,7 +40,13 @@ Ranked again on 2026-12-25 at 14:00 UTC, with these questions beside the list. T
 | S | [A town at sea](#s-a-town-at-sea) on a world without land | | Water nearly done, town designed |
 | G | [The ground under a town](#g-the-ground-under-a-town): rock, ore, and ice that decide its place and its fate | | Being designed |
 | W | [Weather with two faces](#w-weather-with-two-faces): feathers of ice that stop the turbines, a sky that shines where the air holds the storm | C | Designed |
-| 7 | [Settlements with a past](#7-settlements-with-a-past): age, names, a place for the dead | | A field of stones is built. At the end, the eye stands before it |
+| T | [Ties between people](#t-ties-between-people): grief that falls on some and not on all, errands outside, one person to begin with | | Ties in trial, errands being designed |
+| V | Objects that move: doors, gates, bodies that walk by their own joints. Bodies and houses for each world come from the session that designs objects | | In work |
+| M | [Marks that events leave](#m-marks-that-events-leave) in the town | C, V | Being designed |
+| X | [The drill](#x-the-drill): somebody who knows nothing adds a world, a structure, an event, and a system from the documents alone | first merges | Next |
+| A | [Any moment](#a-any-moment) drawn by lot | first merges | Next |
+| O | [More ways to live](#o-more-ways-to-live): a station, a system, and the shared colony that lives by the real calendar | 8b | Being weighed |
+| 7 | [Settlements with a past](#7-settlements-with-a-past): age, names, a place for the dead | | A field of stones is built. At the end, the eye stands among them |
 | 9 | [A link that opens the colony](#9-a-link-that-opens-the-colony), and a page that fits every window | | Questions and lives work, low windows as well |
 | 10 | [Sound](#10-sound), off until somebody asks. Only Eren can judge it | W | |
 
@@ -128,6 +139,36 @@ In trial runs, none of the four changed how many colonies survive once people ha
 ## G. The ground under a town
 
 Today the ground is one kind of rock with one strength everywhere. A designer works out which few kinds there should be, what lies in them, how deep people can go, and how a visitor sees it: in the color of the heap, in the place of the town, and in what runs out first.
+
+## T. Ties between people
+
+Everybody mourns everybody alike today, and only partners, parents, and children are tied to each other. A town did not split along its supply line in 168 trial runs. Perhaps it does along people:
+
+- **Ties are few and come from the record:** the same ship, the same work for years, a child taught, a sickbed. Some of them turn bad for a reason that has a date.
+- **Grief falls on those who were tied,** and hardest on whoever has nobody left.
+- **What it may change:** who boards the ship home, and who stays because of whom. One who leaves may take the last nurse along.
+
+The measure is the one of [the quarters](decisions/0013-no-quarters-that-split.md): the same runs with the same luck, with and without. If the trail of an ending never leads to people, it stays out, and the ties serve only what people do outside.
+
+There, each of them gets an errand that is true on that day: home from work, to the sick, to a stone. And the page may begin with one person from the landing, and move away from them as the town grows.
+
+## M. Marks that events leave
+
+A town should show what happened to it. A wall with a patch, a crater and the house that was moved, a row of machines that died in one night, a ruin that nobody cleared: each has a cause and a date in the record, and each ages. Whoever stops the clock in a strange year should be able to read the past from what stands there.
+
+## A. Any moment
+
+The pictures that we show each other are chosen. A visitor chooses nothing. So a lot decides: the world, the year, the hour, and the height, from a seed that is written down, and every picture is looked at. What is poor by chance is poor for a reason: nothing near the eye, a town behind a rise, an hour without shadows, a century in which nothing was built. Reality is no aim here, only a support. Light and the look of the air belong to another session, and what stands where belongs to us.
+
+## O. More ways to live
+
+Three candidates, and the same three questions for each: do people live differently for a reason that can be seen, does it end in a way that no other world has, and what does it cost? A station has no ground, no stores of its own, and weight only as long as it turns. A mild world asks whether anything happens where nothing presses. A system has two towns that need each other's ships.
+
+The [brief](brief.md) also promises **one shared colony that lives by the real calendar**, a month each day, computed from a date and a seed. Whoever comes back after a week finds that a week has passed there. It was missing from this list. It needs a past that never changes, so it follows once the rules rest, and Eren chooses the day on which it begins.
+
+## X. The drill
+
+The [brief](brief.md) asks for a proof: an agent that did not write any of this adds one world, one structure, one event, and one system, with the documents as its only help. Whatever gets in its way is fixed first. It has not been done yet, and the core has grown to 21 systems.
 
 ## K. Known worlds from their causes
 
