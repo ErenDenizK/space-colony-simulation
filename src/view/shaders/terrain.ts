@@ -340,7 +340,7 @@ Skin skinOf(vec3 p, vec3 up, vec3 land, float cover, float worn, inout vec3 colo
     float level = max(dot(land, up), 0.05);
     vec2 rises = -land.xz / level;
     float steep = length(rises);
-    float holds = mix(0.02, 0.1, here.y * covered);
+    float holds = mix(0.035, 0.1, here.y * covered);
     float stands = 1.0 - smoothstep(holds, 2.2 * holds, steep);
     soaked = lying * stands;
     if (stands < 1.0) soaked += (1.0 - stands) * 0.5 * covered * runnels(at, rises) * smoothstep(0.0, 0.4, wet);

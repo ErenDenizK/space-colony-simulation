@@ -718,7 +718,8 @@ vec4 cobble(vec2 at, float cell, float share, float foot) {
   vec2 home = floor(at / cell);
   vec3 lot = hash3(home + cell * 3.1);
   if (lot.z > share) return vec4(0.0);
-  float radius = mix(0.14, 0.4, lot.x * lot.x);
+  // A stone wider than a hand would look like a coin, because this only bends the light.
+  float radius = mix(0.14, 0.3, lot.x * lot.x);
   vec2 to = at / cell - home - mix(vec2(radius), vec2(1.0 - radius), fract(lot.xy * 7.7));
   vec2 turn = vec2(cos(lot.y * 6.28), sin(lot.y * 6.28));
   vec2 lies = vec2(dot(to, turn), dot(to, vec2(-turn.y, turn.x)) * mix(1.0, 1.6, lot.y)) / radius;
