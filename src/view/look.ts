@@ -44,6 +44,8 @@ export interface LowHaze {
   color: Rgb;
   /** How strongly it scatters forward, from 0 to 1. */
   forward: number;
+  /** Extinction per meter of the mist that hangs over a coast with surf. */
+  spray: number;
 }
 
 /** A thin sheet of haze high above the rest, as rockets saw it over Titan and Mars. */
@@ -57,6 +59,11 @@ export interface HazeShell {
 export interface CloudLook {
   /** Share of the sky with cloud. */
   coverage: number;
+  /**
+   * How many small clouds of a fair day drift over the town, from 0 to 1. The map of the clouds
+   * promises the town a clear sky, and without these, no shade would ever cross its land.
+   */
+  fair: number;
   /** Optical depth through a cloud, straight down. */
   opticalDepth: number;
   base: number;
@@ -199,6 +206,10 @@ export interface Look {
   gravity: number;
   /** 0 has no dunes, 1 has them wherever the ground is open. */
   dunes: number;
+  /** 0 to 1: how far sand has gathered into dunes as large as hills, in long rows over wide plains. */
+  longDunes: number;
+  /** 0 to 1: how much darker their sand is than the plain between them. */
+  duneShade: number;
   /** Height at which the air no longer shows. */
   airTop: number;
 }
@@ -370,6 +381,10 @@ export function createLook(planet: Planet, facts: PlanetFacts): Look {
   const cloudBase = gasHeight * 1.05;
   const cloud: CloudLook = {
     coverage,
+    // Under a star that never moves, the town was given a clear view of it for good.
+    fair: parameters.tidallyLocked
+      ? 0
+      : smoothstep(0.08, 0.45, coverage) * (1 - smoothstep(0.75, 0.95, coverage)),
     // From a depth of about 16 on, a cloud looks the same, and only its edges get harder.
     opticalDepth: coverage > 0 ? Math.min(16, parameters.cloudOpticalDepth) / coverage : 0,
     base: cloudBase,
@@ -388,6 +403,10 @@ export function createLook(planet: Planet, facts: PlanetFacts): Look {
   // Where it rains methane, it gathers in the basins that water ice would fill elsewhere.
   const methane = !floating && parameters.waterCoverage > 0.12 && methaneRuns(facts);
 
+  const sand = floating ? 0 : dry * longDunesOf(footing, facts.site.pressureBar);
+  // Half a dune is only a bump, so there are rows or there are none.
+  const longDunes = sand < 0.15 ? 0 : sand;
+
   const relief =
     (190 + 330 * Math.sqrt(parameters.reliefKilometers / 30)) *
     // Strong gravity keeps rock low.
@@ -404,7 +423,7 @@ export function createLook(planet: Planet, facts: PlanetFacts): Look {
     },
     gas: floating ? thinForFloating(gas, facts) : gas,
     haze,
-    low: lowHaze(footing, facts, ground, dustColor),
+    low: { ...lowHaze(footing, facts, ground, dustColor), spray: hasSea ? sprayOver(facts) : 0 },
     // Sunlight breaks up gas high above the haze, where it gathers in sheets. Thick smog has more.
     shells:
       floating || bar < 1e-3
@@ -451,20 +470,50 @@ export function createLook(planet: Planet, facts: PlanetFacts): Look {
     dunes: floating
       ? 0
       : dry * smoothstep(0.001, 0.01, bar) * smoothstep(1, 7, parameters.windMetersPerSecond),
+    longDunes,
+    // Grains that smog has rained down are dark. On Titan, brighter ice lies between the rows. How
+    // much darker is invented.
+    duneShade: longDunes * lerp(0.1, 0.5, smoothstep(0.003, 0.02, facts.air.ch4)),
     pattern: choosePattern(planet, facts),
     surfaceBar: bar,
     airTop: Math.max(gasHeight * 7, haze.scaleHeight * 4),
   };
 }
 
-function lowHaze(footing: Footing, facts: PlanetFacts, ground: GroundLook, dust: Rgb): LowHaze {
-  const { pressureBar, temperatureKelvin } = facts.site;
+/**
+ * Dunes a hundred meters high take air that lifts loose grains and is dense enough to carry many of
+ * them. Low weight helps, so on Titan a wind below 1 m/s does it. In the thin air of Mars, a dune of
+ * that size would need far longer than the ground around the town stays as it is. All limits are invented.
+ */
+function longDunesOf({ windReach, loose, snow }: Footing, bar: number): number {
+  const lifted = smoothstep(0.25, 0.45, windReach) * smoothstep(0.2, 0.5, loose);
+  return lifted * smoothstep(0.02, 0.4, bar) * (1 - snow);
+}
+
+/**
+ * Mist that surf beats out of an open sea, as extinction per meter at the ground. It fills the
+ * lowest tens of meters, so the feet of far hills grow pale and their tops stay clear.
+ */
+function sprayOver({ site }: PlanetFacts): number {
+  const open = smoothstep(262, 278, site.temperatureKelvin);
+  return 0.0005 * open * smoothstep(0.05, 0.6, site.pressureBar);
+}
+
+function lowHaze(
+  footing: Footing,
+  facts: PlanetFacts,
+  ground: GroundLook,
+  dust: Rgb,
+): Omit<LowHaze, 'spray'> {
+  const { pressureBar, temperatureKelvin, smogAbove } = facts.site;
   const { wet, snow, loose, windReach } = footing;
   const air = smoothstep(0.002, 0.3, pressureBar);
   const blown = smoothstep(0.6, 2.6, windReach) * loose * (1 - wet);
   const crystals = snow * smoothstep(272, 240, temperatureKelvin);
+  // Smog is thickest where it sinks, so the far end of a town already fades into its light.
+  const sunk = 1 - exp(-smogAbove);
   return {
-    extinction: air * (0.0008 + 0.005 * blown + 0.0034 * wet + 0.0026 * crystals),
+    extinction: air * (0.0008 + 0.005 * blown + 0.0034 * wet + 0.0026 * crystals + 0.0052 * sunk),
     scaleHeight: 1.7 + 2.6 * wet + 1.6 * crystals,
     color: mix(
       mix(dust, scale(ground.plain, 1.7), 0.5 * blown),

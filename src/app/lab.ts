@@ -295,6 +295,10 @@ export const lab = {
     view.advance(seconds);
     view.render(size.width / size.height, pose);
   },
+  /** Lets the next picture draw everything anew that is drawn once and kept. */
+  forget(): void {
+    view?.stage.town.forget();
+  },
   /** What draws the pictures, for tools that count. */
   get renderer(): WebGLRenderer | null {
     return view?.stage.renderer ?? null;

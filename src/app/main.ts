@@ -38,6 +38,7 @@ import { known, knownLine } from './known.ts';
 import { lifeOf, whatRemains, type Life } from './lives.ts';
 import { Opening } from './opening.ts';
 import { farewell, portrait, type Portrait } from './people.ts';
+import { openShared, wayIn, written } from './shared.ts';
 import { Story, inNumbers } from './story.ts';
 import { colonyToday } from './today.ts';
 import { Timeline, endOf, lastDayOf } from './timeline.ts';
@@ -81,6 +82,8 @@ const canvas = document.querySelector<HTMLCanvasElement>('#view')!;
 const sheet = document.querySelector<HTMLElement>('#sheet')!;
 const quality = chooseQuality();
 const jobs = new Jobs();
+/** The colony that lives by the real calendar, if the address asks for it. */
+const shared = openShared(options, (source, today) => jobs.shared(source, today));
 const view = new ColonyView(canvas, quality, () => {
   // An object has arrived in more detail.
   dirty = true;
@@ -231,7 +234,6 @@ for (const preset of PRESETS) {
     on: { click: () => void showPlanet(preset) },
   });
   choices.set(preset.id, button);
-  switcher.append(button);
 }
 const another = make('button', {
   class: 'imagine',
@@ -239,7 +241,15 @@ const another = make('button', {
   attributes: { type: 'button' },
   on: { click: () => void showPlanet(generatePlanet(1 + Math.floor(Math.random() * 99_999))) },
 });
-switcher.append(another);
+const elsewhere = (text: string, href: string): HTMLElement =>
+  make('a', { text, attributes: { href } });
+/** Whoever is alive just now stands above the worlds that somebody can settle. */
+const alive = wayIn();
+switcher.append(
+  ...(shared
+    ? [elsewhere('Settle a planet yourself', `?planet=${FIRST_WORLD}`)]
+    : [...(alive ? [elsewhere(alive, '?shared')] : []), ...choices.values(), another]),
+);
 
 const pages: Record<Page, HTMLElement> = {
   planet: make('section', { class: 'page' }),
@@ -610,13 +620,17 @@ function showHour(): void {
   // Far outside, no hour of the day can be seen.
   const days = view.skyLength;
   const cycle =
-    facts.star !== null && (days > 0 || !planet.parameters.tidallyLocked) && !isOutside();
+    !shared &&
+    facts.star !== null &&
+    (days > 0 || !planet.parameters.tidallyLocked) &&
+    !isOutside();
   hourRow.classList.toggle('open', cycle);
   hourSlider.disabled = !cycle;
   hourSlider.setAttribute('aria-label', days > 0 ? 'Days in the sky' : 'Time of day');
   hourSlider.value = String(Math.round((days > 0 ? view.skyDays / days : clock) * 240));
   const covered = eclipseClock(planet.parameters, facts);
-  const offered = cycle && !playing && covered !== null;
+  // While the years wait for the eye, it would push them aside when it leaves.
+  const offered = cycle && !playing && !awaited && covered !== null;
   eclipseButton.classList.toggle('open', offered);
   eclipseButton.inert = !offered;
   if (covered !== null)
@@ -737,6 +751,10 @@ function showActions(): void {
   emptyStory.hidden = run !== null;
   story.node.hidden = run === null || asking;
   questions.hidden = !asking;
+  if (!shared) return;
+  mainButton.hidden = run === null;
+  for (const button of [ifButton, againButton, undoButton, onwardButton]) button.hidden = true;
+  if (!playing) playButton.textContent = isToday() ? 'From the landing on' : 'Back to today';
 }
 
 // ---------------------------------------------------------------------------
@@ -767,7 +785,10 @@ function beginYears(look = FIRST_LOOK_SECONDS): void {
 
 /** The one whom the visitor got to know, while they live here and only one future is shown. */
 function hostToday(): number | null {
-  const person = run && !other && !followed ? known(run.state) : null;
+  const person =
+    run && !other && !followed
+      ? (run.state.people[shared?.person ?? -1] ?? known(run.state))
+      : null;
   return person && (person.end === null || person.end.day > day) ? person.id : null;
 }
 
@@ -806,12 +827,19 @@ function stopRunning(): void {
 /** Last day that can be looked at in any of the futures that are shown. */
 function lastDay(): number {
   if (run && followed) return Math.min(lastDayOf(run.state), followed.life.until + AFTER_LIFE_DAYS);
+  if (run && shared) return shared.lastDay;
   return Math.max(run ? lastDayOf(run.state) : 0, other ? lastDayOf(other.state) : 0);
+}
+
+/** Whether the shared colony is shown as it is at this moment, and not on an earlier day. */
+function isToday(): boolean {
+  return shared !== null && !playing && day >= lastDay();
 }
 
 /** Day from which on nothing new is told: everyone is gone, or the last year has passed. */
 function overDay(): number {
   if (followed) return lastDay() - 1;
+  if (run && shared) return endOf(run.state) ?? Infinity;
   const ends = [run, other].map((future) => (future ? (endOf(future.state) ?? Infinity) : 0));
   return Math.min(Math.max(...ends), lastDay() - 1);
 }
@@ -852,7 +880,7 @@ function follow(life: Life): void {
   host = null;
   const { state } = run;
   followed = { life, telling: new Telling([state], life.moments) };
-  timeline.show({ state, years: YEARS, marks: life.moments });
+  timeline.show({ state, years: YEARS, marks: life.moments, today: shared?.lastDay });
   story.showInstead(
     state,
     lastDay(),
@@ -1043,7 +1071,7 @@ async function loadWorld(chosen: boolean): Promise<void> {
   if (!world || wanted !== planet) return;
   if (!arriving) keepLastFrame();
   view.setWorld(wanted, world);
-  if (arriving) clock = arrivalClock(wanted.parameters, facts, ARRIVAL_SINE);
+  if (arriving) clock = shared?.clock ?? arrivalClock(wanted.parameters, facts, ARRIVAL_SINE);
   view.setMoment(0, clock);
   worldReady = true;
   // Nobody has to wait for bad weather.
@@ -1099,6 +1127,8 @@ function untouched(): Choices {
 
 /** Keeps the address in step, so that a planet worth keeping can be opened and shared again. */
 function rememberInAddress(): void {
+  // The shared colony has one address, whatever somebody looks at there.
+  if (shared) return;
   const address = new URL(location.href);
   address.searchParams.set('planet', base.id.replace('random-', 'r'));
   // The luck belongs to the address only once someone has lived with it.
@@ -1190,6 +1220,17 @@ async function settle(): Promise<void> {
 function show(lived: Lived): void {
   leaveHost();
   run = lived;
+  if (shared) {
+    view.grow(lived.state);
+    timeline.show({
+      state: lived.state,
+      years: 0,
+      marks: lived.telling.beats,
+      today: shared.lastDay,
+    });
+    story.showSoFar(lived.state, lived.telling.beats);
+    return;
+  }
   view.setRun(lived.state);
   timeline.show({
     state: lived.state,
@@ -1242,6 +1283,10 @@ function togglePlay(): void {
   if (!run) return;
   say(null);
   asking = false;
+  if (shared && !playing && !followed && !isToday()) {
+    moveTo(lastDay());
+    return;
+  }
   // With two futures, the story starts where they part, and a life starts with its first day.
   if (!playing && day >= lastDay() - 1) moveTo(followed?.life.from ?? other?.question.day ?? 0);
   // Whoever asks for the years does not have to wait for the eye.
@@ -1249,7 +1294,7 @@ function togglePlay(): void {
   playing = !playing;
   // The years would pass in the shadow of the giant.
   const covered = eclipseClock(planet.parameters, facts);
-  if (playing && covered !== null && Math.abs(clock - covered) < 0.03) startEvening();
+  if (!shared && playing && covered !== null && Math.abs(clock - covered) < 0.03) startEvening();
   toldSeconds = (followed ?? other ?? run).telling.secondsAt(day);
   showActions();
 }
@@ -1279,6 +1324,11 @@ function moveTo(target: number): void {
  * with a new moment, so that nothing has to be read twice.
  */
 function showSummary(): void {
+  if (shared) {
+    if (greeted !== shared.greeting) planetSummary.replaceChildren(written(shared.greeting));
+    greeted = shared.greeting;
+    return;
+  }
   let line = base.summary;
   const person = run && known(run.state);
   if (run && person) {
@@ -1293,6 +1343,55 @@ function showSummary(): void {
     }
   }
   if (planetSummary.textContent !== line) planetSummary.textContent = line;
+}
+
+/** Milliseconds between two moments of the shared colony. Its sun moves by a fifth of a degree. */
+const MOMENT_MILLISECONDS = 4000;
+/** What the page has said on top last. */
+let greeted: object | null = null;
+let lastAttended = -Infinity;
+
+/** Shows the shared colony as it is now: at first, and after each step that it has taken since. */
+async function liveOn(): Promise<void> {
+  if (!shared) return;
+  const isFirst = run === null;
+  const wasToday = isFirst || isToday();
+  running = isFirst;
+  let lived: Awaited<ReturnType<typeof shared.catchUp>> = null;
+  try {
+    lived = await shared.catchUp();
+  } catch (error) {
+    fail('The page cannot find these people now. Try again in a while.', error);
+  }
+  running = false;
+  if (lived) {
+    const goal = wasToday ? Infinity : day;
+    const { state } = lived;
+    const founding = foundingLine(state, planet.parameters, facts);
+    const telling = new Telling([state], chooseBeats(state, founding));
+    const isKnown = isFirst || host !== null;
+    show({ planet, colony, seed, ...lived, telling });
+    moveTo(goal);
+    if (isKnown) chooseWindow();
+    if (isFirst) {
+      openPage('story');
+      heading = 'rest';
+    }
+  }
+  showSummary();
+  showActions();
+}
+
+/** Lets the real clock move the sun, and the colony when its next step is over. */
+function attend(now: number): void {
+  if (!shared || !worldReady || now - lastAttended < MOMENT_MILLISECONDS) return;
+  lastAttended = now;
+  clock = shared.clock;
+  // Whoever looks at the past or at one life is not disturbed.
+  if (shared.isBehind && !playing && !followed) void liveOn();
+  if (run) shared.remember(view.position > 0.95 && isToday() ? whoIsThere() : null);
+  view.setMoment(isToday() ? shared.day : day, clock);
+  dirty = true;
 }
 
 /** Two sentences about one thing, each with the future that it belongs to. */
@@ -1559,6 +1658,7 @@ function frame(now: number): void {
   const seconds = Math.min(0.1, elapsed / 1000);
   last = now;
   let moving = now < movingUntil;
+  attend(now);
 
   if (playing && run && view.position < 0) {
     // Out here, a year takes long enough to follow the planets around and to see a ship arrive.
@@ -1705,13 +1805,20 @@ seed = options.has('seed')
   ? clamp(Math.round(Number(options.get('seed'))) || 1, 1, 1000)
   : 1 + Math.floor(Math.random() * 1000);
 const oldLink = options.has('rules') && Number(options.get('rules')) !== RULES_VERSION;
-void showPlanet(
-  planetFromAddress(),
-  options.get('change') ?? '',
-  oldLink ? OLD_LINK : INVITATION,
-).then(() => {
-  if (options.has('settle')) void settle();
-});
+if (shared) {
+  const { experiment } = shared;
+  void showPlanet(experiment.planet, '', '');
+  ({ colony, seed } = experiment);
+  planetName.textContent = colony.name;
+  planetRows.hidden = begun.hidden = origins.hidden = true;
+} else
+  void showPlanet(
+    planetFromAddress(),
+    options.get('change') ?? '',
+    oldLink ? OLD_LINK : INVITATION,
+  ).then(() => {
+    if (options.has('settle')) void settle();
+  });
 requestAnimationFrame(frame);
 
 /** For tools that drive the page. */

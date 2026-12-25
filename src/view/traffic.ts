@@ -14,7 +14,7 @@ import { GROWN, RARE, type Errand, type Outings } from './errands.ts';
 import { objectModel } from './objects/catalog.ts';
 import type { Movement } from './objects/motions.ts';
 import type { Placement, SettlementPlan } from './settlement.ts';
-import { restOf, wayBetween, type HeightProbe, type Place, type Places } from './places.ts';
+import { restOf, type HeightProbe, type Place, type Places } from './places.ts';
 
 /** Most people whom the picture shows outside. */
 export const MOST_WALKERS = 44;
@@ -259,6 +259,8 @@ export class Traffic {
   private walks: Walk[] = [];
   private rovers: Rover[] = [];
   private made = 0;
+  /** Which buildings stood and were used on the day of the last plan. */
+  private stands: Plan['stands'] = () => true;
   private readonly places: Places;
   private readonly height: HeightProbe;
   private readonly tracks: Float32Array[];
@@ -314,7 +316,7 @@ export class Traffic {
     seconds: number,
     here?: { rest: number[]; moving: boolean },
   ): void {
-    const corners = wayBetween(here?.rest ?? from.path, to.path);
+    const corners = this.places.between(here?.rest ?? from.path, to.path, this.stands);
     walk.from = from;
     walk.to = to;
     walk.line = this.lineBetween(corners, here ? null : from, to);
@@ -385,6 +387,7 @@ export class Traffic {
   /** Fits the figures to a day. `ageOf` gives the age of a person in years. */
   plan(plan: Plan, ageOf: (person: number) => number): void {
     const { outings, seconds, near, anew, fast, stands } = plan;
+    this.stands = stands;
     if (anew) this.walks = [];
     else this.at(seconds);
     const isUsed = (structure: number): boolean => {

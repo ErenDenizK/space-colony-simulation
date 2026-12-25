@@ -22,6 +22,13 @@ const LARGEST = 6;
 const SMALLEST = 0.09;
 /** Beyond this distance from the middle of the town, nobody comes close enough to see crumbs. */
 const CRUMBS_WITHIN = 380;
+/** Height over distance beyond which loose rock rolls on. */
+const STEEPEST = 0.75;
+/** On a slope below this, a block lies as it fell. */
+const LEVEL = 0.05;
+
+/** How far the ground rises per meter along x and z. */
+type Rise = readonly [x: number, z: number];
 
 /** Adds loose rock to a town. `free` says whether nothing else needs a place. */
 export function scatterBlocks(
@@ -31,18 +38,34 @@ export function scatterBlocks(
   key: string,
 ): void {
   const random = new RandomStream(key, 'boulders');
-  const put = (x: number, z: number, size: number): boolean => {
+  const riseAt = (x: number, z: number, size: number): Rise => {
+    const e = Math.max(0.5 * size, 0.4);
+    return [
+      (probe(x + e, z).y - probe(x - e, z).y) / (2 * e),
+      (probe(x, z + e).y - probe(x, z - e).y) / (2 * e),
+    ];
+  };
+  const put = (x: number, z: number, size: number, [riseX, riseZ]: Rise): boolean => {
     const { y, aboveSea = Infinity } = probe(x, z);
-    if (aboveSea < SHORE_BAND[0]) return false;
+    const slope = Math.hypot(riseX, riseZ);
+    if (aboveSea < SHORE_BAND[0] || slope > STEEPEST) return false;
+    const deep = size * random.between(0.05, 0.15);
+    const heading = random.between(0, Math.PI * 2);
+    // It lies along the slope. If it stood level, the hill would cover all but its crown.
+    const side = heading < Math.PI ? 1 : -1;
+    const lies =
+      slope < LEVEL
+        ? { heading }
+        : { heading: Math.atan2(-riseZ * side, riseX * side), roll: side * Math.atan(slope) };
     placements.push({
       kind: 'boulder',
       variant: random.integer(0, BOULDER_VARIANTS - 1),
       structure: null,
       x,
       // Large blocks lie deeper in the ground. In the sea, a stone stands on the floor.
-      y: y + Math.max(Math.min(aboveSea, 0), -0.35 * size) - size * random.between(0.08, 0.2),
+      y: y + Math.max(Math.min(aboveSea, 0), -0.35 * size) - deep,
       z,
-      heading: random.between(0, Math.PI * 2),
+      ...lies,
       scale: size,
     });
     return true;
@@ -53,12 +76,14 @@ export function scatterBlocks(
     for (let k = 0; k < pieces; k += 1) {
       // On the side where it broke.
       const broke = random.between(0, Math.PI * 2);
-      if (free(x, z, size + 7) && put(x, z, size) && Math.hypot(x, z) < CRUMBS_WITHIN)
+      const rise = riseAt(x, z, size);
+      if (free(x, z, size + 7) && put(x, z, size, rise) && Math.hypot(x, z) < CRUMBS_WITHIN)
         for (let i = random.integer(2, 5); i > 0; i -= 1) {
           const angle = broke + random.between(-1.1, 1.1);
           const crumb = size * random.logBetween(0.07, 0.26);
           const away = size * random.between(0.5, 1.15);
-          if (crumb >= SMALLEST) put(x + Math.sin(angle) * away, z + Math.cos(angle) * away, crumb);
+          if (crumb >= SMALLEST)
+            put(x + Math.sin(angle) * away, z + Math.cos(angle) * away, crumb, rise);
         }
       const turn = random.between(0, Math.PI * 2);
       const away = size * random.between(0.9, 2.2);

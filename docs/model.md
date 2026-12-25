@@ -41,7 +41,9 @@ The page asks each question again under twenty other lucks. It speaks of help or
 
 ## The planet
 
-Parameters are in `planet/parameters.ts`, presets and their sources in `planet/presets.ts`, and the relations below in `planet/physics.ts` unless another file is named. All paths in this section are under `src/core`. A preset parameter without a source counts as invented.
+Parameters are in `planet/parameters.ts`, each with its unit, its limits, and what it changes. Presets and their sources are in `planet/presets.ts`, and the relations below in `planet/physics.ts` unless another file is named. All paths in this section are under `src/core`. A preset parameter without a source counts as invented. [Adding a world](architecture.md#a-world) says what a preset needs.
+
+`checkPlanet` in `planet/check.ts` finds what cannot exist, such as air that would escape or relief that would sink, and warns of what is unlikely. It does not notice a wrong number that is possible.
 
 ### Model against measurement
 
@@ -136,6 +138,21 @@ A calibration factor multiplies a general relation so that a real planet comes o
 | Light in a hole | Every place in a bowl gets light from its walls in the share 1 / (1 + width² / 4 depth²), and loses the same share of the sky | Derived for a part of a sphere, as in [Ingersoll and others 1992][crater-light] |
 | Blocks | Around craters wider than 24 m, and fewer with age. The larger ones are 0.1 m × width^(2/3) wide, at most 4 m | Theoretical form, from memory (Moore 1971). How many is invented |
 | Rays | The five largest that are younger than 9% of the life of a crater, only without air. Up to 16 radii long | Invented |
+
+### Land, in the picture only
+
+`src/view/terrain.ts`, `src/view/scree.ts`, and `src/view/shaders/cover.ts`. The simulation doesn't know any of it. [Decision 0019](decisions/0019-cover-over-relief.md) says how it fits together.
+
+| What | Rule | How sure |
+| --- | --- | --- |
+| Heap below a wall | Up to 26% of the height of the wall, with a slope of 31° | Measured slope: heaps of broken rock approach [35°][scree] and are often less steep (excerpt). The height is invented |
+| Apron in front of it | Ends after 1,500 m, and rises to 24% of the height of the wall. A wall of 300 m gives a mean slope of 2.7° | Fans of rivers have [1.5 to 25°][fan], steepest at the top (excerpt). Reach and height are invented |
+| Where blocks stay | Up to a slope of 38° | Estimated: a little more than the 35° above, because the ground is only sampled every few meters |
+| Sizes of blocks | At most 11 m wide. For half the width, there are about four times as many | Invented |
+| Dust on a world without air | At least 6 m deep on level ground | Measured: [4 to 5 m in the maria of the Moon and 10 to 14 m in the highlands][regolith], quoted there from McKay and others 1991. A newer map has [4 and 6 m][regolith-new] (excerpts) |
+| Loose ground elsewhere | About 1.9 m on level ground, less on swells, and more in hollows | Invented |
+| Long dunes | Rows from east to west, 1.7 km apart and 45 to 110 m high, on plains where the wind lifts loose grains and the air has more than about 0.1 bar. Not where seas cover half of the planet, nor under snow | Measured on Titan: [about 100 m high][long-dunes], and [2.7 km apart on average][dune-rows], or 1 to 3 km in an older survey (excerpts). We keep the shorter distance, so that the small planet in the picture does not hide them. The limits of wind and air, and the use on other worlds, are invented. So is how much darker the sand is: up to half as bright where smog rains down grains, and a tenth darker elsewhere |
+| Rise of the plain toward a wall | The foot of a wall stands at least 4.5% of its distance above the town | Invented, so that the small planet in the picture doesn't hide it |
 
 ### Sites and imagined planets
 
@@ -345,7 +362,7 @@ This changes no run. It decides only which cause the log names first, and what t
 
 ### How large towns end
 
-The four presets and 40 imagined planets, seeds 3 and 4, and crews of 24, 80, 200, and 300 with 11
+Mars, Venus, TRAPPIST-1e, the starless planet, and 40 imagined planets, seeds 3 and 4, and crews of 24, 80, 200, and 300 with 11
 tonnes of cargo a head, at least 260: 352 runs of 100 years. A large town is one that passed 200
 people and grew by a quarter. "Before" is the same 352 runs with the version of the last batch. The
 figures of earlier batches were measured with seeds 1 and 2, so they are not the same runs.
@@ -397,11 +414,11 @@ We checked each item against the code.
 
 ## How to change a rule
 
-1. **Find it.** Planet relations are in `src/core/planet/physics.ts`, structure data in `src/core/colony/content.ts`, and behavior in one file per system. A new system needs its own file and one line in `SYSTEMS`.
-2. **Change it.** Name the source in a comment, or say that the number is invented. Use the functions in `src/core/math.ts`; a lint rule bans the engine's own. Change stocks with `move`, and give every event a cause.
-3. **Test it.** Run `npm test`. Add the case that showed the problem to `rules.test.ts`.
+1. **Find it.** Planet relations are in `src/core/planet/physics.ts`, structure data in `src/core/colony/content.ts`, and behavior in one file per system. For something new, see [Adding something](architecture.md#adding-something).
+2. **Change it.** Name the source in a comment, or say that the number is invented. A machine in the cloud may reach no web pages. Then say that a number comes from an excerpt or from memory, and never write a link that you have not seen. Use the functions in `src/core/math.ts`; a lint rule bans the engine's own. Change stocks with `move`, and give every event a cause.
+3. **Test it.** Run `npm test`. Add the case that showed the problem to `rules.test.ts`, or a file of its own for a new subject.
 4. **Compare many runs** before and after, with the same seeds.
-5. **Update this document.** Raise `RULES_VERSION` in `engine.ts`, now 13, if old experiments no longer replay.
+5. **Update this document.** Raise `RULES_VERSION` in `engine.ts`, now 15, if old experiments no longer replay. Then the shared colony needs a way over: add an entry to `UPGRADES` in `upgrade.ts` that gives new parts of the state a value, commit that, and then run `node tools/shared.ts fixture`. It stores a colony of the new rules under the name of the commit that made it. Never make an old one again with newer code.
 
 | Test in `test/core` | What it guards |
 |---|---|
@@ -410,7 +427,9 @@ We checked each item against the code.
 | `smog.test.ts` | Titan against Huygens; where smog forms and where it does not; Pluto, the Moon, Mercury, and Europa; the warmth in the clouds of Venus; the wind that kites reach |
 | `titan.test.ts` | Legs, kites, warmth from reactors, the long night, and the warning before the last reactor goes dark |
 | `seasons.test.ts` | Yearly means, tilt, stretched orbits, and polar night |
-| `colony.test.ts` | Same seed, same result; balanced books; no electronics or reactors from nothing; causes; every person accounted for; what each system may write |
+| `colony.test.ts` | Same seed, same result; balanced books; no electronics or reactors from nothing; causes; every person accounted for; what each system may read and write |
+| `structures.test.ts` | That every kind of structure is wanted somewhere, draws its power, and does something |
+| `events.test.ts` | That a visitor can take away what chance brings, and that great blows have a name |
 | `record.test.ts` | That what is written down for the picture is true and changes no run |
 | `rules.test.ts` | Rules that once went wrong, launch windows, elections, retreat, and different people on each planet |
 | `blows.test.ts` | Rules after blows: who makes them, what they cost and save, and when they are forgotten |
@@ -419,6 +438,8 @@ We checked each item against the code.
 | `partners.test.ts` | That a partnership stays on record after a death |
 | `report.test.ts` | The words of the trail: waves, long shortages, deaths before a ship, power behind dust |
 | `neighbors.test.ts` | Tides against Io and Europa, months, windows for ships, eclipses against a sky watched for a year, fields, belts, and what a giant leaves unchanged |
+| `shared.test.ts` | The shared colony: its calendar, a stored state that goes on as if nothing had stopped it, a past that no other rules can change, and a rising version whenever a colony lives in another way |
+| `shared-store.test.ts` | Which code may store it and when, and that files are only added |
 | `moons.test.ts` | Colonies under a giant: rays told before they are blamed, quakes traced to the giant, ships that brake, and 400 drawn worlds |
 | `ships.test.ts` | That a cut never calls back a ship that has left |
 | `rays.test.ts` | One shelter for steady rays and flares, and who is hurt |
@@ -514,6 +535,12 @@ The table shows, for each planet, how many colonies survive, their size, their c
 [crater-wear]: https://ui.adsabs.harvard.edu/abs/2014JGRE..119.2255F
 [crater-count]: https://arxiv.org/pdf/1902.07746
 [crater-least]: https://repository.arizona.edu/handle/10150/655706
+[long-dunes]: https://pirlwww.lpl.arizona.edu/~jani/radebaugh-titandunes-aeolian13.pdf
+[dune-rows]: https://pirlwww.lpl.arizona.edu/~jani/savage-dunepatternanalysis-icarus14.pdf
+[scree]: https://en.wikipedia.org/wiki/Scree
+[fan]: https://en.wikipedia.org/wiki/Alluvial_fan
+[regolith]: https://dx.doi.org/10.1007/978-3-319-05546-6_42-1
+[regolith-new]: https://www.brown.edu/news/2026-07-14/moon-regolith
 [crater-light]: https://authors.library.caltech.edu/35838
 [layers]: https://pmc.ncbi.nlm.nih.gov/articles/PMC11918532/
 [villages]: https://www.ncbi.nlm.nih.gov/pmc/articles/PMC7340493/

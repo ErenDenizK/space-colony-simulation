@@ -3,12 +3,12 @@
 import { clamp } from '../math.ts';
 import { deriveSupply } from '../planet/orbits.ts';
 import { typeOf } from './colony.ts';
+import { EVENT_TYPES } from './events.ts';
 import {
   DAYS_PER_YEAR,
   STEP_DAYS,
   type ColonyEvent,
   type ColonyState,
-  type EventKind,
   type Experiment,
   type Intervention,
 } from './types.ts';
@@ -37,17 +37,6 @@ const SHIP_SHARE = 0.25;
 const IN_TIME_DAYS = 90;
 /** Days after a blow for which "What if?" still means the blow. */
 const FRESH_DAYS = 240;
-
-/** What chance brings, and how the same day goes without it. */
-const CHANCES: Partial<Record<EventKind, readonly [text: string, label: string]>> = {
-  outbreak: ['the illness had not come?', 'Without the illness'],
-  blight: ['the blight had spared the greenhouses?', 'Without the blight'],
-  storm: ['the storm had passed them by?', 'Without the storm'],
-  quake: ['the ground had not shaken?', 'Without the quake'],
-  flare: ['the star had stayed calm?', 'Without the flare'],
-  impact: ['the stone from the sky had missed them?', 'Without the impact'],
-  'ship-lost': ['the ship had landed safely?', 'With a safe landing'],
-};
 
 function endsShips(event: ColonyEvent): boolean {
   return event.kind === 'support-changed' && event.weight === 3;
@@ -117,9 +106,10 @@ function ask(state: ColonyState, day: number, intervention: Intervention): Quest
     }
     case 'spare': {
       const event = state.log.find(
-        (one) => one.day === intervention.day && one.weight > 0 && CHANCES[one.kind],
+        ({ day, kind, weight }) =>
+          day === intervention.day && weight > 0 && EVENT_TYPES[kind].without,
       );
-      return event ? say(...CHANCES[event.kind]!, intervention.day) : null;
+      return event ? say(...EVENT_TYPES[event.kind].without!, intervention.day) : null;
     }
     default:
       return null;
@@ -139,7 +129,7 @@ export function questionAbout(state: ColonyState, event: ColonyEvent): Question 
     if (structure === undefined) return null;
     return ask(state, before, { day: before + STEP_DAYS, kind: 'renew', structure });
   }
-  if (!CHANCES[event.kind] || event.weight === 0) return null;
+  if (!EVENT_TYPES[event.kind].without || event.weight === 0) return null;
   return ask(state, day, { day: event.day, kind: 'spare' });
 }
 

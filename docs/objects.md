@@ -4,6 +4,18 @@ How a designed object gets into the picture.
 
 `objects/` holds the designs: programs that build shapes with their own kit and design language. `buildings/` holds more of them in the same language. A tool turns each design into plain meshes before the page is built ([decision 0006](decisions/0006-objects-made-before-the-page.md)), and `src/view/objects/catalog.ts` says which one stands for which structure.
 
+[`objects/README.md`](../objects/README.md) says how to work on the designs, and [`objects/LANGUAGE.md`](../objects/LANGUAGE.md) how they should look. Read both before you design something new.
+
+## A new kind of structure
+
+`CATALOG` needs an entry for every kind, or the code does not compile. There are three ways, from the quickest to the best:
+
+1. **Borrow the object of another kind.** The town then has two things that look alike, so this is only for the first days.
+2. **Make a plain shape of the right size** in `src/view/objects/stand-ins.ts` and name it with `plain(...)`.
+3. **Make a design**, as described below. The halls in `buildings/` have between 1,000 and 2,000 lines each, and `buildings/hall-parts/` holds the parts that they share.
+
+Where it stands in town follows from `district` in its entry in `src/core/colony/content.ts`.
+
 ## Add a design
 
 1. Write a recipe in `tools/objects/thread/recipes/`. It names the design, its seed and parameters, and what the picture has to know about it: lamps, windows, lit openings, rooms, and places where people stand. Take positions from the design itself instead of measuring them, so that they stay right when the design changes.

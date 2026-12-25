@@ -50,7 +50,7 @@ import { CRATES } from './objects/homes.ts';
 import { MAX_LAMPS, type ObjectModel, type Opening } from './objects/model.ts';
 import type { Movement } from './objects/motions.ts';
 import type { WornPath } from './paths.ts';
-import { planWays, stretchesOf, type Way } from './ways.ts';
+import { stretchesOf, waysOf, type Way } from './ways.ts';
 import type { Placement } from './settlement.ts';
 import type { Bank, Settling } from './settling.ts';
 import { SEA_LAMPS } from './shaders/sea.ts';
@@ -357,7 +357,7 @@ export class Town {
       if (p.kind !== 'boulder' && p.kind !== 'spoil-heap' && p.kind !== 'stone')
         this.town = Math.max(this.town, away);
     });
-    if (paths !== this.paths) this.ways = paths.length > 0 ? planWays(placements, paths) : [];
+    if (paths !== this.paths) this.ways = paths.length > 0 ? waysOf(placements, paths) : [];
     this.paths = paths;
     this.settled.setWays(stretchesOf(this.ways, growth));
     this.walksStale = true;

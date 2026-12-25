@@ -3,31 +3,32 @@
 import { describe, expect, it } from 'vitest';
 import { generatePlanet } from '../../src/core/planet/generate.ts';
 import { derivePlanet } from '../../src/core/planet/physics.ts';
-import { PRESETS } from '../../src/core/planet/presets.ts';
+import type { Planet } from '../../src/core/planet/parameters.ts';
+import { PRESETS, findPreset } from '../../src/core/planet/presets.ts';
 import { climateAt, createLook } from '../../src/view/look.ts';
-import { chooseSite } from '../../src/view/site.ts';
-import { Terrain } from '../../src/view/terrain.ts';
+import { chooseSite, coastShape, type Site } from '../../src/view/site.ts';
+import { giantBearing } from '../../src/view/sky.ts';
+import { Terrain, directionFromSite, frameAt } from '../../src/view/terrain.ts';
 
-/**
- * The sea covers everything near the only place where its star stands as high as the planet asks
- * for, so this town floats. Nobody has decided yet what should happen there.
- */
-const AFLOAT = 34;
+/** A world with a sea, and the town on it, founded as the page founds it. */
+function founded(planet: Planet): { terrain: Terrain; site: Site } {
+  const { parameters } = planet;
+  const facts = derivePlanet(parameters);
+  const terrain = new Terrain(createLook(planet, facts));
+  const giant = giantBearing(parameters, facts);
+  const site = chooseSite(terrain, parameters.siteAngleDegrees, parameters.tidallyLocked, giant);
+  return { terrain, site };
+}
 
 describe('the site of a town', () => {
   it('is dry, unless the sea is frozen, and above the largest waves', () => {
-    const lots = Array.from({ length: 40 }, (_, i) => i + 1).filter((lot) => lot !== AFLOAT);
+    const lots = Array.from({ length: 40 }, (_, i) => i + 1);
     let shores = 0;
     for (const planet of [...PRESETS, ...lots.map(generatePlanet)]) {
-      const { parameters } = planet;
-      const look = createLook(planet, derivePlanet(parameters));
+      const look = createLook(planet, derivePlanet(planet.parameters));
       if (look.sea.kind === 'none' || look.cloudWorld) continue;
-      const terrain = new Terrain(look);
-      const { up, against } = chooseSite(
-        terrain,
-        parameters.siteAngleDegrees,
-        parameters.tidallyLocked,
-      );
+      const { terrain, site } = founded(planet);
+      const { up, against } = site;
       if (climateAt(look.climate.ice, up[1]) > 0.5) continue;
       shores += 1;
       expect(terrain.sample(up, 2).aboveSea, planet.name).toBeGreaterThan(2);
@@ -40,5 +41,30 @@ describe('the site of a town', () => {
       if (against === 'shore') expect(town, planet.name).toBeLessThan(15);
     }
     expect(shores).toBeGreaterThan(3);
+  });
+
+  it('lies on a coast that has shape on the map', () => {
+    for (const id of ['trappist-1e', 'maren']) {
+      const { terrain, site } = founded(findPreset(id));
+      expect(coastShape(terrain, site.up), id).toBeGreaterThan(0.5);
+    }
+    // A world without water has no coast.
+    const { terrain, site } = founded(findPreset('mars'));
+    expect(coastShape(terrain, site.up)).toBe(0);
+  });
+
+  it('has a bed of sand before it, over which waves can arrive', () => {
+    const { terrain, site } = founded(findPreset('trappist-1e'));
+    const { up, front } = site;
+    terrain.prepare(up, 190, 430);
+    const frame = frameAt(up, terrain.look.radius);
+    const ahead = Array.from({ length: 30 }, (_, i) => {
+      const r = 10 * i;
+      const d = directionFromSite(frame, Math.sin(front) * r, 0, Math.cos(front) * r);
+      return terrain.sample(d, 2).aboveSea;
+    });
+    const wet = ahead.filter((height) => height < 0);
+    expect(wet.length).toBeGreaterThan(8);
+    expect(Math.min(...wet)).toBeGreaterThan(-5);
   });
 });

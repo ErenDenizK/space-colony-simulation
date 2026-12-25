@@ -25,6 +25,7 @@ import {
   footprint,
   planSettlement,
   rackStep,
+  ROOM,
   type Placement,
   type SettlementPlan,
   versionOf,
@@ -130,6 +131,8 @@ export class ShownColony {
   private readonly place: Place;
   readonly town: Town;
   private stays: Stay[];
+  /** The last day on which it is known who lives where. */
+  private readonly lastDay: number;
   /** Someone whose window the eye stays at for as long as they live, wherever they move. */
   private followed: number | null = null;
   private readonly neglect: NeglectRecord;
@@ -174,16 +177,18 @@ export class ShownColony {
   private clock = 0.8;
   private lastStand: Stand | null | undefined;
 
-  constructor(place: Place, town: Town, state: ColonyState) {
+  /** With `growing`, later states of this colony will follow, and nothing may move until then. */
+  constructor(place: Place, town: Town, state: ColonyState, growing = false) {
     this.place = place;
     this.town = town;
     this.state = state;
     const { planet, facts, world, terrain } = place;
     const homes = homesOf(state, facts);
-    this.growth = heapGrowth(state, (structure) => {
+    const growth = heapGrowth(state, (structure) => {
       const { width, depth } = footprint(structure.kind, versionOf(structure, homes));
       return width * depth;
     });
+    this.growth = growing ? (day) => Math.min(growth(day), ROOM.scale) : growth;
     const evening = facts.star ? starDirection(planet.parameters, facts, EVENING) : null;
     const stones = stonesOf(state);
     this.stones = stones;
@@ -219,12 +224,15 @@ export class ShownColony {
           day,
           size: sizeOfStone(state.people[person]!),
         })),
+        growing,
       },
       world.surface.wind + Math.PI,
       homes,
     );
     this.windward = world.surface.wind + Math.PI;
-    this.stays = assignWindows(state.people, state.clock.day);
+    // Its days go on until the next state is there, and people stay at home until then.
+    this.lastDay = growing && !state.outcome ? Infinity : state.clock.day;
+    this.stays = assignWindows(state.people, this.lastDay);
     this.neglect = new NeglectRecord(state);
     this.marks = new MarkRecord(state);
     this.signs = new SignRecord(state, this.plan.placements);
@@ -307,10 +315,18 @@ export class ShownColony {
     return middle.divideScalar(Math.max(1, homes.length));
   }
 
+  /** Takes over the window and whoever is followed from an earlier state of the same colony. */
+  succeed(before: ShownColony): void {
+    if (before.followed !== null) this.follow(before.followed);
+    const { target, house } = before;
+    const row = this.plan.placements.findIndex((p) => p.kind === 'house' && p.structure === house);
+    if (target && row >= 0) this.target = { placement: row, slot: target.slot };
+  }
+
   /** Gives someone the front window of every home that they ever live in. */
   follow(person: number | null): void {
     this.followed = person;
-    this.stays = assignWindows(this.state.people, this.state.clock.day, person);
+    this.stays = assignWindows(this.state.people, this.lastDay, person);
   }
 
   /** The house of whoever is followed, or the last one that they lived in. */

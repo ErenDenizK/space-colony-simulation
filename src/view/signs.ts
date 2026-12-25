@@ -9,10 +9,10 @@
 
 import { clamp, smoothstep } from '../core/math.ts';
 import { RandomStream } from '../core/random.ts';
+import { STRUCTURE_TYPES } from '../core/colony/content.ts';
 import { FLARES_THAT_KEEP_IN } from '../core/colony/systems/environment.ts';
-import type { ColonyState, PastBlight, Sample } from '../core/colony/types.ts';
+import type { ColonyState, PastBlight, Sample, StructureKind } from '../core/colony/types.ts';
 import type { Beds } from './neglect.ts';
-import type { ObjectKind } from './objects/catalog.ts';
 import type { Placement } from './settlement.ts';
 import { stormDepthOn } from './weather.ts';
 
@@ -51,13 +51,9 @@ export interface PowerShares {
 /** What goes dark together: first the works, then the greenhouses. */
 type Row = 'farming' | 'industry';
 
-const ROWS: Partial<Record<ObjectKind, Row>> = {
-  greenhouse: 'farming',
-  workshop: 'industry',
-  foundry: 'industry',
-  'electronics-works': 'industry',
-  clinic: 'industry',
-  school: 'industry',
+const rowOf = (kind: StructureKind): Row | null => {
+  const { powerGroup } = STRUCTURE_TYPES[kind];
+  return powerGroup === 'lifeSupport' ? null : powerGroup;
 };
 
 /** How much of a thing is on when it has this rank in its row, from 0 to 1, and so much is left. */
@@ -180,10 +176,11 @@ export class SignRecord {
       const { x, z } = placements[placement]!;
       return Math.hypot(x - middle.x, z - middle.z);
     };
-    placements.forEach(({ kind, structure }, placement) => {
-      const row = ROWS[kind];
-      if (!row || structure === null) return;
-      const { builtDay, timeline } = state.structures[structure]!;
+    placements.forEach(({ structure }, placement) => {
+      if (structure === null) return;
+      const { kind, builtDay, timeline } = state.structures[structure]!;
+      const row = rowOf(kind);
+      if (!row) return;
       const ruin = timeline.find(({ status }) => status === 'ruined');
       this.rows[row].push({ placement, from: builtDay, to: ruin?.day ?? Infinity });
     });

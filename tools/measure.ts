@@ -1,8 +1,13 @@
 /**
  * Measures on a real graphics card how long one picture takes, with a window that opens by itself.
  *
- *   npm run measure                 this version
- *   npm run measure -- <commit>     this version, and an older one next to it
+ *   npm run measure                  whole pictures, and what each part of them takes
+ *   npm run measure -- <commit>      this version, and an older one next to it
+ *   npm run measure -- --passes      how long each step takes when the card finishes it alone
+ *   npm run measure -- --reads       how often each step reads textures, the same on every machine
+ *
+ * `--only house` leaves the views with this in their names, and `--high` takes the best quality
+ * instead of the one that the page starts with on a laptop.
  *
  * The views are in `tools/measure.json`, in the form that `tools/shoot.ts` reads. Every view is
  * drawn at the size of a laptop while the sea, the people, and the rotors move. The first run
@@ -13,35 +18,40 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, symlinkSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { chromium, type Browser } from 'playwright';
+import type { Camera, Object3D, WebGLRenderer, WebGLRenderTarget } from 'three';
 import { createServer } from 'vite';
+import { groupedBy } from './cost/shares.ts';
+import { timePictures, type Measured, type Timed } from './measure/pictures.ts';
+import { readsOf, teachToCount } from './measure/reads.ts';
 
 interface Job {
   load: Record<string, unknown>;
   shots: (Record<string, unknown> & { name: string })[];
 }
 
-interface Measured {
-  /** Middle of all pictures, in milliseconds: the work of the processor and of the card. */
-  picture: number;
-  /** The slowest of twenty pictures, in milliseconds. */
-  slow: number;
-  /** The work of the card alone, in milliseconds, or null where the browser does not tell. */
-  card: number | null;
-  error?: string;
-}
-
-const PICTURES = 60;
+/** Pictures of each kind. */
+const PICTURES = 15;
 const SIZE = { width: 1440, height: 900, sharpness: 2 };
 
 const here = resolve(import.meta.dirname, '..');
-const jobs = JSON.parse(readFileSync(`${here}/tools/measure.json`, 'utf8')) as Job[];
-const older = process.argv[2];
+const words = process.argv.slice(2);
+const only = words.includes('--only') ? words.splice(words.indexOf('--only'), 2)[1]! : '';
+const older = words.find((word) => !word.startsWith('--'));
+const jobs = (JSON.parse(readFileSync(`${here}/tools/measure.json`, 'utf8')) as Job[])
+  .map(({ load, shots }) => ({
+    load: { ...load, quality: words.includes('--high') ? 'high' : 'medium' },
+    shots: shots.filter(({ name }) => name.includes(only)),
+  }))
+  .filter(({ shots }) => shots.length > 0);
+const wantsPasses = words.includes('--passes');
+const wantsReads = words.includes('--reads');
 
 const browser = await openBrowser();
 try {
   const now = await measure(here);
   const then = older === undefined ? null : await measureOlder(older);
-  report(now, then);
+  if (then) compare(now, then);
+  console.log('\nA picture has 16.7 ms on a screen with 60 pictures a second.');
 } finally {
   await browser.close();
 }
@@ -93,6 +103,9 @@ async function measure(folder: string): Promise<Map<string, Measured>> {
       viewport: { width: SIZE.width, height: SIZE.height },
       deviceScaleFactor: SIZE.sharpness,
     });
+    // The first page after a change builds everything anew.
+    page.setDefaultTimeout(300_000);
+    if (wantsReads) await page.addInitScript(teachToCount);
     await page.goto(`http://127.0.0.1:${address.port}/lab.html`);
     await page.waitForFunction(() => 'lab' in window);
     await page.evaluate((load) => (window as never as Lab).lab.load(load), {
@@ -101,14 +114,28 @@ async function measure(folder: string): Promise<Map<string, Measured>> {
       height: SIZE.height,
     });
     for (const { name, ...shot } of job.shots) {
+      if (wantsReads) {
+        console.log(`${name}: reads for each pixel of the picture`);
+        for (const { pass, flat, solid, shadow, most } of await page.evaluate(readsOf, shot)) {
+          const cells = [flat, solid, shadow].map((mean) => mean.toFixed(1).padStart(7));
+          console.log(`  ${pass.padEnd(12)}${cells.join('')}   up to ${most.toFixed(0)}`);
+        }
+        continue;
+      }
+      if (wantsPasses) {
+        console.log(`${name}: milliseconds of each step, finished alone`);
+        for (const [pass, ms] of await page.evaluate(timePasses, { shot, pictures: PICTURES }))
+          console.log(`  ${pass.padEnd(12)}${ms.toFixed(2).padStart(7)}`);
+        continue;
+      }
       try {
         found.set(name, await page.evaluate(timePictures, { shot, pictures: PICTURES }));
       } catch (error) {
-        found.set(name, { picture: 0, slow: 0, card: null, error: String(error).slice(0, 80) });
+        found.set(name, { timed: [], shares: [], error: String(error).slice(0, 200) });
       }
-      console.log(`${folder === here ? 'now' : older}: ${name} done`);
+      report(`${name}${folder === here ? '' : ` in ${older}`}`, found.get(name)!);
     }
-    if (found.size === job.shots.length && folder === here)
+    if (job === jobs[0] && folder === here)
       console.log(`Graphics card: ${await page.evaluate(cardName)}`);
     await page.close();
   }
@@ -119,6 +146,7 @@ async function measure(folder: string): Promise<Map<string, Measured>> {
 
 interface Lab {
   lab: {
+    renderer: WebGLRenderer;
     load(r: unknown): unknown;
     prepare(r: unknown): Promise<unknown>;
     shoot(r: unknown): unknown;
@@ -132,79 +160,108 @@ function cardName(): string {
   return String(gl.getParameter(more ? more.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
 }
 
-/** Runs in the page. Draws one view many times while everything in it moves. */
-async function timePictures({
+/**
+ * Runs in the page. Waits for the card after every step of a picture. That costs time of its own,
+ * so the steps add up to more than a picture, but they can be compared with each other.
+ */
+async function timePasses({
   shot,
   pictures,
 }: {
   shot: Record<string, unknown>;
   pictures: number;
-}): Promise<Measured> {
+}): Promise<[string, number][]> {
   const { lab } = window as never as Lab;
   await lab.prepare(shot);
-  const gl = document.querySelector('canvas')!.getContext('webgl2')!;
-  const timer = gl.getExtension('EXT_disjoint_timer_query_webgl2') as {
-    TIME_ELAPSED_EXT: number;
-    GPU_DISJOINT_EXT: number;
-  } | null;
-  const pixel = new Uint8Array(4);
+  const { renderer } = lab;
+  const gl = renderer.getContext() as WebGL2RenderingContext;
+  const steps = new Map<string, number[]>();
+  let one = new Map<string, number>();
+  let before = 0;
+  /** Reads a point of whatever was drawn last, which the browser cannot do before it is there. */
+  const wait = (name: string, target: WebGLRenderTarget | null): void => {
+    // An image with several samples cannot be read itself, but three.js has mixed them by now.
+    if (target && target.samples > 0)
+      renderer.readRenderTargetPixels(target, 0, 0, 1, 1, new Uint16Array(4));
+    else readPoint();
+    const now = performance.now();
+    one.set(name, (one.get(name) ?? 0) + now - before);
+    before = now;
+  };
+  const readPoint = (): void => {
+    const format = gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) as number;
+    const type = gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) as number;
+    const isHalf = type === gl.HALF_FLOAT;
+    const isByte = type === gl.UNSIGNED_BYTE;
+    const room = isByte ? new Uint8Array(4) : isHalf ? new Uint16Array(4) : new Float32Array(4);
+    gl.readPixels(0, 0, 1, 1, format, type, room);
+  };
+  const { render } = renderer;
+  renderer.render = (scene: Object3D, camera: Camera): void => {
+    render.call(renderer, scene, camera);
+    const target = renderer.getRenderTarget();
+    wait(target ? target.texture.name || 'other' : 'screen', target);
+  };
   const start = Number(shot.seconds ?? 20);
-  const draw = (i: number): void => {
-    lab.shoot({ ...shot, seconds: start + i / 60 });
-    // Only reading a picture back makes sure that it is finished.
-    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
-  };
-  for (let i = 0; i < 10; i += 1) draw(i);
-  const times: number[] = [];
-  const queries: WebGLQuery[] = [];
   for (let i = 0; i < pictures; i += 1) {
-    const query = timer && gl.createQuery();
-    if (timer && query) gl.beginQuery(timer.TIME_ELAPSED_EXT, query);
-    const before = performance.now();
-    draw(10 + i);
-    times.push(performance.now() - before);
-    if (timer && query) {
-      gl.endQuery(timer.TIME_ELAPSED_EXT);
-      queries.push(query);
-    }
-    if (i % 10 === 9) await new Promise((done) => setTimeout(done, 0));
+    one = new Map();
+    before = performance.now();
+    lab.shoot({ ...shot, seconds: start + i / 60 });
+    for (const [name, ms] of one) steps.set(name, [...(steps.get(name) ?? []), ms]);
+    await new Promise((done) => setTimeout(done, 0));
   }
-  await new Promise((done) => setTimeout(done, 300));
-  const middle = (all: number[]): number => all.sort((a, b) => a - b)[all.length >> 1] ?? 0;
-  const onCard = queries
-    .filter((q) => gl.getQueryParameter(q, gl.QUERY_RESULT_AVAILABLE) as boolean)
-    .map((q) => (gl.getQueryParameter(q, gl.QUERY_RESULT) as number) / 1e6);
-  const trusted = timer && onCard.length > 10 && !gl.getParameter(timer.GPU_DISJOINT_EXT);
-  const picture = middle(times);
-  return {
-    picture,
-    slow: times[Math.floor(times.length * 0.95)] ?? picture,
-    card: trusted ? middle(onCard) : null,
-  };
+  renderer.render = render;
+  return [...steps]
+    .map(([name, all]): [string, number] => [name, all.sort((a, b) => a - b)[all.length >> 1] ?? 0])
+    .sort((a, b) => b[1] - a[1]);
 }
 
-function report(now: Map<string, Measured>, then: Map<string, Measured> | null): void {
-  const write = (cells: string[]): void => {
-    console.log(cells.map((cell, i) => (i === 0 ? cell.padEnd(24) : cell.padStart(14))).join(''));
+function inMilliseconds(value: number): string {
+  return value.toFixed(1).padStart(8);
+}
+
+/** Prints one view: the whole picture, and how much faster it is without each part. */
+function report(name: string, { timed, shares, error }: Measured): void {
+  console.log(`\n${name}, in milliseconds`);
+  if (error) console.log(`  ${error}`);
+  const [whole] = timed;
+  if (!whole) return;
+  const row = (cells: string[]): void => {
+    console.log(`  ${cells.map((cell, i) => (i === 0 ? cell.padEnd(28) : cell)).join('')}`);
   };
-  const ms = (value: number | null | undefined): string =>
-    value === null || value === undefined ? '-' : `${value.toFixed(1)} ms`;
-  console.log(
-    `\n${SIZE.width} x ${SIZE.height} at ${SIZE.sharpness}x, ${PICTURES} pictures each\n`,
-  );
-  write([
-    'View',
-    'picture',
-    'slowest 5%',
-    'card',
-    ...(then ? [`${older}`, 'card', 'slower by'] : []),
-  ]);
-  for (const [name, one] of now) {
-    const old = then?.get(name);
-    const change = old?.picture ? `${Math.round((one.picture / old.picture - 1) * 100)}%` : '-';
-    const past = then ? [ms(old?.error ? null : old?.picture), ms(old?.card), change] : [];
-    write([name, ms(one.picture), ms(one.slow), ms(one.card), ...past]);
-    if (one.error) console.log(`  ${one.error}`);
+  row(['', ' picture', '   gains', ' slowest', ' process', ' triangles', '   calls']);
+  for (const { part, picture, slow, processor, triangles, calls } of timed)
+    row([
+      part,
+      inMilliseconds(picture),
+      part === whole.part ? ''.padStart(8) : inMilliseconds(whole.picture - picture),
+      inMilliseconds(slow),
+      inMilliseconds(processor),
+      `${(triangles / 1e6).toFixed(2)} M`.padStart(10),
+      String(calls).padStart(8),
+    ]);
+  for (const [pass, { triangles, calls }] of groupedBy(shares, (share) => share.pass)) {
+    if (triangles < 100_000) continue;
+    const things = shares
+      .filter((share) => share.pass === pass)
+      .sort((a, b) => b.triangles - a.triangles)
+      .slice(0, 5)
+      // Triangles of a single copy show whether two machines draw the same meshes.
+      .map((one) => `${one.thing} ${one.copies} x ${Math.round(one.triangles / one.copies)}`);
+    console.log(`  ${pass}: ${(triangles / 1e6).toFixed(2)} M in ${calls} calls`);
+    console.log(`    ${things.join(', ')}`);
   }
-  console.log('\nA picture has 16.7 ms on a screen with 60 pictures a second.');
+}
+
+/** Puts two versions side by side. */
+function compare(now: Map<string, Measured>, then: Map<string, Measured>): void {
+  console.log(`\nThe whole picture${''.padEnd(13)}now${''.padStart(6)}${older}  slower by`);
+  for (const [name, { timed }] of now) {
+    const [a, b] = [timed[0], then.get(name)?.timed[0]] as (Timed | undefined)[];
+    if (!a || !b) continue;
+    const change = `${Math.round((a.picture / b.picture - 1) * 100)}%`;
+    console.log(
+      `  ${name.padEnd(24)}${inMilliseconds(a.picture)}${inMilliseconds(b.picture)}${change.padStart(11)}`,
+    );
+  }
 }
