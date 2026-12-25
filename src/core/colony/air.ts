@@ -93,22 +93,7 @@ function outwardPush(facts: PlanetFacts): number {
   return clamp((ROOM_BAR - facts.site.pressureBar) / ROOM_BAR, 0.1, 1);
 }
 
-/**
- * Every kind with air behind its walls. These seven were always added up in this order, and
- * another one would change the last digits of every result. New kinds follow by themselves.
- */
-const ROOM_KINDS: readonly StructureKind[] = [
-  ...new Set<StructureKind>([
-    'house',
-    'greenhouse',
-    'clinic',
-    'school',
-    'workshop',
-    'foundry',
-    'electronics-works',
-    ...kindsWhere(({ roomCubicMeters }) => roomCubicMeters > 0),
-  ]),
-];
+const ROOM_KINDS = kindsWhere(({ roomCubicMeters }) => roomCubicMeters > 0);
 
 /** Air that leaks out of all rooms in one day, in cubic meters of ordinary room air. */
 export function dailyLeak(context: ColonyContext): number {

@@ -16,7 +16,7 @@ An agent that did not know the project added a world, a structure, an event, and
 - **The object stays in `CATALOG`** in the picture and not in the entry. The core must not know the names of drawings, and one kind may look different from world to world. The compiler asks for it as well.
 - **A system that remembers puts it into the state.** The compiler already asks for the first value, so this needed only a sentence in the documents.
 
-This changed no colony: 106 runs on 76 worlds gave the same state, report, and news to the last bit.
+The first step changed no colony: 106 runs on 76 worlds gave the same state, report, and news to the last bit. A second step, in a commit of its own, changes results a little. A shrinking town now keeps as many clinics, schools, and foundries as the council would want for so few people, and one that runs out of nitrogen closes halls in the same order in which a sinking one cuts them loose. Before, the first had numbers of its own, in which a new structure would have been missing, and the second an order of its own. In 96 pairs of runs, two colonies had other numbers and none another kind of end.
 
 ## What the brief asks, and what we have
 
