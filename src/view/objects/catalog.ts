@@ -11,6 +11,7 @@ import * as standIns from './stand-ins.ts';
 /** Things that belong to a settlement without being simulated structures. */
 export type SceneryKind =
   | 'platform'
+  | 'gangway'
   | 'mast'
   | 'landing-pad'
   | 'landing-ship'
@@ -45,6 +46,7 @@ export const CATALOG: Record<ObjectKind, CatalogEntry> = {
   school: { variants: 1, create: standIns.school },
   'lifting-envelope': { variants: 1, create: standIns.liftingEnvelope },
   platform: { variants: 1, create: standIns.platform },
+  gangway: { variants: 1, create: standIns.gangway },
   mast: { variants: 1, create: standIns.mast },
   'landing-pad': { variants: 1, create: standIns.landingPad },
   'landing-ship': { variants: 1, create: standIns.landingShip },

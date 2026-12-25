@@ -528,12 +528,54 @@ function scatterBoulders(
   }
 }
 
-const DECK_SPACING = 92;
 const DECK_RADIUS = 31;
+/** Decks of one group lie this far apart, with a gangway in between. */
+const DECK_SPACING = 85;
+/** Groups keep their distance, so that no envelope ever touches another. */
+const GROUP_SPACING = 226;
+
+interface Deck {
+  x: number;
+  y: number;
+  z: number;
+  /** Direction away from the rest of its group. */
+  outward: number;
+  taken: { x: number; z: number; r: number }[];
+}
 
 /**
- * Decks in a honeycomb, each carried by its own envelopes. New ones join at the
- * sides and behind, so the first homes keep their open view.
+ * Places for decks: three moored together make a group, and each group rides at
+ * its own height. The first deck looks ahead with nothing before it.
+ */
+function deckSpots(front: number, random: RandomStream): Omit<Deck, 'taken'>[] {
+  const groups: { x: number; z: number; y: number; turn: number; r: number }[] = [];
+  for (let row = 0; row < 5; row += 1)
+    for (let i = -3; i <= 3; i += 1) {
+      const first = row === 0 && i === 0;
+      const stray = first ? 0 : 1;
+      const right = (i + (row % 2) * 0.5) * GROUP_SPACING + stray * random.between(-12, 12);
+      const behind = row * GROUP_SPACING * 0.866 + stray * random.between(-4, 30) + 34 * i * i;
+      groups.push({
+        ...ahead(front, right, -behind),
+        y: stray * (random.between(-34, 26) + 13 * row),
+        turn: stray * random.between(-0.7, 0.7),
+        r: Math.hypot(right * 0.9, behind) + stray * random.between(0, 30),
+      });
+    }
+  groups.sort((a, b) => a.r - b.r);
+  return groups.flatMap((group) =>
+    [0, 1, 2].map((k) => {
+      const outward = front + group.turn + (k * Math.PI * 2) / 3;
+      const at = place(outward, 0, DECK_SPACING / Math.sqrt(3));
+      const lead = place(front, 0, DECK_SPACING / Math.sqrt(3));
+      return { x: group.x + at.x - lead.x, y: group.y, z: group.z + at.z - lead.z, outward };
+    }),
+  );
+}
+
+/**
+ * Decks that hang below their own envelopes. New ones join at the sides and
+ * behind, so the first homes keep their open view.
  */
 function planFloating(
   structures: readonly Structure[],
@@ -542,50 +584,53 @@ function planFloating(
 ): SettlementPlan {
   const placements: Placement[] = [];
   const random = new RandomStream(key, 'decks');
-  const decks: { x: number; z: number; taken: { x: number; z: number; r: number }[] }[] = [];
-  const spots: { x: number; z: number; r: number }[] = [];
-  for (let row = 0; row < 9; row += 1)
-    for (let i = -6; i <= 6; i += 1) {
-      const right = (i + (row % 2) * 0.5) * DECK_SPACING;
-      const behind = row * DECK_SPACING * 0.866;
-      spots.push({
-        ...ahead(front, right, -behind),
-        r: Math.hypot(right * 0.85, behind) + random.between(0, 4),
-      });
-    }
-  spots.sort((a, b) => a.r - b.r);
-
+  const decks: Deck[] = [];
+  const spots = deckSpots(front, random);
   const addDeck = (): void => {
     const spot = spots[decks.length];
     if (!spot) return;
-    decks.push({ x: spot.x, z: spot.z, taken: [] });
+    const deck = { ...spot, taken: [] };
+    // A gangway to every deck of the group that is already there.
+    for (const other of decks.slice(decks.length - (decks.length % 3))) {
+      placements.push({
+        kind: 'gangway',
+        variant: 0,
+        structure: null,
+        x: (deck.x + other.x) / 2,
+        y: deck.y,
+        z: (deck.z + other.z) / 2,
+        heading: Math.atan2(deck.x - other.x, deck.z - other.z),
+        scale: 1,
+      });
+    }
+    decks.push(deck);
     placements.push({
       kind: 'platform',
       variant: 0,
       structure: null,
-      x: spot.x,
-      y: 0,
-      z: spot.z,
-      heading: front,
+      x: deck.x,
+      y: deck.y,
+      z: deck.z,
+      heading: deck.outward,
       scale: 1,
     });
   };
   addDeck();
 
   // Places on a deck, best first: homes at the rim look outward, the rest fills the middle.
-  const rim: Slot[] = [];
+  // They leave the two gangways free, which start at five twelfths of a turn from outward.
+  const rim: { angle: number; r: number; turn: number }[] = [];
   for (let i = 0; i < 9; i += 1) {
     const angle = ((i % 2 === 0 ? 1 : -1) * Math.ceil(i / 2) * Math.PI * 2) / 9;
-    rim.push({ ...place(front, angle, 24), heading: front + angle, cost: i });
+    rim.push({ angle, r: 24, turn: angle });
   }
-  const inner: Slot[] = [];
+  const inner: { angle: number; r: number; turn: number }[] = [];
   for (let i = -5; i <= 5; i += 1)
     for (let k = -5; k <= 5; k += 1) {
-      const at = { x: i * 5, z: k * 5 };
-      const r = Math.hypot(at.x, at.z);
-      if (r < 24) inner.push({ ...at, heading: front + Math.PI / 2, cost: r });
+      const r = Math.hypot(i, k) * 5;
+      if (r < 24) inner.push({ angle: Math.atan2(i, k), r, turn: Math.PI / 2 });
     }
-  inner.sort((a, b) => a.cost - b.cost);
+  inner.sort((a, b) => a.r - b.r);
 
   const envelopes = structures.filter((s) => s.kind === 'lifting-envelope');
   for (const structure of structures) {
@@ -599,9 +644,9 @@ function planFloating(
       if (d === decks.length) addDeck();
       const deck = decks[d];
       if (!deck) break;
-      for (const slot of list) {
-        const reach = Math.hypot(slot.x, slot.z) + Math.min(model.width, model.depth) * 0.4;
-        if (reach > DECK_RADIUS + 1) continue;
+      for (const { angle, r, turn } of list) {
+        if (r + Math.min(model.width, model.depth) * 0.4 > DECK_RADIUS + 1) continue;
+        const slot = place(deck.outward, angle, r);
         const clear = deck.taken.every(
           (other) => (other.x - slot.x) ** 2 + (other.z - slot.z) ** 2 > (other.r + radius) ** 2,
         );
@@ -612,9 +657,9 @@ function planFloating(
           variant: structure.id,
           structure: structure.id,
           x: deck.x + slot.x,
-          y: 0,
+          y: deck.y,
           z: deck.z + slot.z,
-          heading: slot.heading,
+          heading: deck.outward + turn,
           scale: 1,
         });
         done = true;
@@ -622,27 +667,28 @@ function planFloating(
       }
     }
   }
-  // One large envelope over every deck, then two smaller ones beside it.
-  const side = { x: Math.cos(front), z: -Math.sin(front) };
+  // One large envelope over every deck, then two smaller ones beside it. No two are the same size.
+  const sizes = decks.map(() => random.between(0.84, 1.08));
   let index = 0;
-  for (const [offset, scale] of [
+  for (const [side, scale] of [
     [0, 1],
-    [-33, 0.52],
-    [35, 0.64],
+    [-1.6, 0.46],
+    [1.6, 0.56],
   ] as const) {
-    for (const deck of decks) {
+    for (const [d, deck] of decks.entries()) {
       const structure = envelopes[index];
       index += 1;
-      if (!structure && offset !== 0) continue;
+      if (!structure && side !== 0) continue;
+      const at = side === 0 ? { x: 0, z: 0 } : place(deck.outward, side, 34);
       placements.push({
         kind: 'lifting-envelope',
         variant: 0,
         structure: structure ? structure.id : null,
-        x: deck.x + side.x * offset,
-        y: 0,
-        z: deck.z + side.z * offset,
-        heading: front,
-        scale,
+        x: deck.x + at.x,
+        y: deck.y,
+        z: deck.z + at.z,
+        heading: deck.outward,
+        scale: scale * sizes[d]!,
       });
     }
   }

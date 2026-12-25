@@ -628,6 +628,27 @@ export function platform(): ObjectModel {
   return { geometry: shape.build(), width: 2 * r, depth: 2 * r, height: 1.2, windows };
 }
 
+/** A covered walkway between two decks, along z. */
+export function gangway(): ObjectModel {
+  const shape = new Shape();
+  const half = 9.4;
+  shape.use({ color: [0.36, 0.3, 0.24], gloss: 0.1 }).box([0, -0.12, 0], [2.6, 0.2, half * 2], 0.03);
+  shape.use({ color: METAL, gloss: 0.3 });
+  for (const side of [-1.2, 1.2]) {
+    for (const h of [0.6, 1.15]) shape.bar([side, h, -half], [side, h, half], 0.045, 5);
+    // The span hangs from two ropes that sag less than it is long.
+    let before: Point | null = null;
+    for (let i = 0; i <= 12; i += 1) {
+      const t = i / 6 - 1;
+      const p: Point = [side, 1.5 + 2.6 * t * t, t * half];
+      if (before) shape.bar(before, p, 0.06, 5);
+      if (i % 2 === 0) shape.bar([side, -0.1, t * half], p, 0.035, 5);
+      before = p;
+    }
+  }
+  return { geometry: shape.build(), width: 2.8, depth: half * 2, height: 4.1, windows: [] };
+}
+
 /** A slim mast with a lamp, so that the settlement has one clear landmark. */
 export function mast(): ObjectModel {
   const shape = new Shape();

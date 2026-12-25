@@ -25,7 +25,8 @@ house: { variants: 4, create: (variant) => myHouse(variant) },
 | `paint` | 4 | Linear color (not sRGB), then the finish |
 | `trait` | 4 | Gloss from 0 to 1, window slot, height below which soil clings, radius if this is the side of a thin bar (0 otherwise) |
 
-- **`width`, `depth`, `height`.** The settlement keeps that much ground free, and the descent looks past it.
+- **`width`, `depth`, `height`.** The settlement keeps that much ground free, and the descent looks past it and flies over it.
+- **Something below y = 0.** The ground slopes. Walls and footings go about a meter down, or a gap shows on the low side. Soil follows the ground by itself.
 - **`windows`.** Up to 8 slots that light up separately.
 
 ### Finishes
@@ -33,7 +34,7 @@ house: { variants: 4, create: (variant) => myHouse(variant) },
 | Finish | Use it for | What the picture does with it |
 |---|---|---|
 | `solid` | Walls, metal, paint | Dust or frost settles on it, lower and on level faces first |
-| `soil` | Ground banked against a wall | Takes the color of the planet's own ground |
+| `soil` | Ground banked against a wall | Takes the color and grain of the planet's own ground, bends with it, and lies flat on a platform |
 | `room` | Inside faces of a room behind a window | Lit by the lamp of its slot; dark when nobody is awake |
 | `lamp` | Portholes, door lamps, beacons | Glows when its slot is lit |
 | `membrane` | Greenhouse covers | Light from inside shines through the skin |
@@ -53,7 +54,7 @@ interface WindowSlot {
 }
 ```
 
-- Slot 0 of a house is the window that a descent may end at. The eye stops 8 m in front of it, so build a real room behind it: floor, walls, and ceiling, with `room` as the finish and faces turned inward. Leave it unfurnished; see below.
+- Slot 0 of a house is the window that a descent may end at. The eye stops 3.7 m in front of it, or farther on a narrow screen, so build a real room behind it: floor, walls, and ceiling, with `room` as the finish and faces turned inward. Leave it unfurnished; see below.
 - Leave the glass out. The opening is open, and the room is drawn slightly farther away than it is, so that its walls never shine through the front.
 
 ### Rooms
@@ -72,7 +73,7 @@ A person is an object too. Its `lamp` tells where the room's lamp is in its own 
 
 | Object | Width × depth × height in meters |
 |---|---|
-| house | 23.2 × 12.4 × 5.0 |
+| house | 26.4 × 13.2 × 5.0 |
 | greenhouse | 18.4 × 38.0 × 4.3 |
 | solar-field | 59.6 × 67.1 × 2.9 |
 | reactor | 42.0 × 42.0 × 6.5 |
@@ -81,16 +82,19 @@ A person is an object too. Its `lamp` tells where the room's lamp is in its own 
 | battery-bank | 19.4 × 9.2 × 2.8 |
 | water-plant | 15.6 × 10.9 × 6.5 |
 | oxygen-plant | 13.2 × 8.9 × 5.0 |
-| foundry | 35.1 × 26.0 × 13.6 |
-| workshop | 29.9 × 25.2 × 8.5 |
+| foundry | 38.3 × 26.0 × 13.6 |
+| workshop | 33.1 × 25.2 × 8.5 |
 | electronics-works | 18.0 × 13.1 × 5.5 |
-| clinic | 23.2 × 17.0 × 5.2 |
+| clinic | 26.4 × 17.0 × 5.2 |
 | school | 33.0 × 33.0 × 9.9 |
 | lifting-envelope | 52.0 × 52.0 × 88.1 |
 | platform | 68.0 × 68.0 × 1.2 |
+| gangway | 2.6 × 18.8 × 4.1 |
 | mast | 15.6 × 13.6 × 26.5 |
 | landing-pad | 30.0 × 30.0 × 0.3 |
 | landing-ship | 10.9 × 10.9 × 22.0 |
+| belongings | 3.3 × 3.2 × 2.4 |
+| facade | 5.2 × 0.7 × 2.0 |
 | person | 0.5 × 1.0 × 1.8 |
 | walker | 0.8 × 0.6 × 1.9 |
 | rover | 2.6 × 4.1 × 3.1 |

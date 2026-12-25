@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Vector3 } from 'three';
-import { descentPose, type DescentPath } from '../../src/view/descent.ts';
+import { clearOf, descentPose, type DescentPath, type Obstacle } from '../../src/view/descent.ts';
 
 const STEPS = 3000;
 
@@ -17,6 +17,17 @@ function path(own: Partial<DescentPath>): DescentPath {
   };
 }
 
+/** Rows of houses in front of the window, as in a town of a few hundred. */
+const ROOFS: readonly Obstacle[] = Array.from({ length: 24 }, (_, i) => {
+  const [across, along] = [(i % 4) * 26 - 39, 34 + Math.floor(i / 4) * 30];
+  return {
+    x: 4 + Math.sin(0.4) * along + Math.cos(0.4) * across,
+    z: 30 + Math.cos(0.4) * along - Math.sin(0.4) * across,
+    radius: 11,
+    top: 5.5 + (i % 3),
+  };
+});
+
 const PATHS: Record<string, DescentPath> = {
   'flat ground': path({}),
   'hills in the way': path({
@@ -25,6 +36,7 @@ const PATHS: Record<string, DescentPath> = {
   'a floating settlement': path({ floating: true, ground: () => -900 }),
   'half a turn on the way down': path({ orbitHeading: 0.4 + Math.PI * 0.97 }),
   'a small planet': path({ radius: 26_000, airTop: 4_200 }),
+  'a town in the way': clearOf(ROOFS, path({})),
 };
 
 describe('the way from space to a window', () => {
@@ -68,5 +80,16 @@ describe('the way from space to a window', () => {
       descentPose(track, b, 1.6).position.distanceTo(track.window);
     expect(step(0, 0.001)).toBeLessThan(0.0002);
     expect(step(1, 0.999)).toBeLessThan(0.0002);
+  });
+
+  it('passes over every roof', () => {
+    const track = PATHS['a town in the way']!;
+    for (let i = 0; i <= STEPS; i += 1) {
+      const { position } = descentPose(track, i / STEPS, 1.6);
+      for (const roof of ROOFS) {
+        const inside = Math.hypot(position.x - roof.x, position.z - roof.z) < roof.radius;
+        if (inside) expect(position.y).toBeGreaterThan(roof.top);
+      }
+    }
   });
 });

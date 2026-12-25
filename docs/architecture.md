@@ -61,7 +61,9 @@ Details below the size of a triangle come from the shader: ripples, small crater
 
 ### Light and air
 
-`air.ts` computes how light travels through the planet's air once per planet, into small tables. The shaders read them for the sky, the light on the ground, and the haze between. The star, the glow of the night, and the colony's lamps all pass through the same function `lightAt`, outdoors and on objects.
+`air.ts` computes how light travels through the planet's air once per planet, into small tables. The shaders read them for the sky, the light on the ground, and the haze between. The star, the glow of the night, and the colony's lamps all pass through the same function `lightAt`, outdoors and on objects. The lamp in the room at the end has two shadow maps of its own, one toward the window and one toward the back wall.
+
+A cloud deck gets its shape from the same field at every distance: tall storms seen from orbit, hills and valleys from close by. Above a closed deck, the eye adapts to the bright cloud instead of the dim ground.
 
 Shadow maps are fixed to the settlement and not to the camera, so shadows do not crawl during a descent. They are redrawn only when the star or the settlement changes.
 
@@ -76,7 +78,9 @@ Shadow maps are fixed to the settlement and not to the camera, so shadows do not
 
 ### The settlement
 
-`settlement.ts` gives every building a place that it keeps for the whole run. Homes stand in lanes, rows, yards, or a street, depending on the wind, the cold, and the air. On a cloud planet they stand on decks, and new decks join at the sides and behind, so that the way down to the first homes stays free.
+The simulation fixes the latitude and leaves the longitude open. `site.ts` looks for the strongest feature at that latitude, a coast or a wall of rock, and decides which way the town faces. The ground right below the buildings is eased to a gentle slope, and a small map of its heights lets banked soil follow it.
+
+`settlement.ts` gives every building a place that it keeps for the whole run. Homes stand in lanes, a ring, a strand along the water, rows, yards, or a street. The wind, the cold, the air, and what the town lies against decide which. On a cloud planet they stand on decks, and new decks join at the sides and behind, so that the way down to the first homes stays free.
 
 ### Windows and people
 
@@ -86,7 +90,7 @@ Shadow maps are fixed to the settlement and not to the camera, so shadows do not
 
 ### The descent
 
-`descentPose` maps one number, from 0 in orbit to 1 at the glass, to a place, a direction, and a field of view. The distance shrinks by a constant factor per step. A test checks that no step jumps.
+`descentPose` maps one number, from 0 in orbit to 1 at the glass, to a place, a direction, and a field of view. The distance shrinks by a constant factor per step. `clearOf` raises the path just enough to pass over the roofs in front of the window, and the picture shifts so that the town lies in its lower third. A test checks that no step jumps.
 
 ## Work away from the page
 
