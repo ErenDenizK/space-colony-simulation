@@ -47,7 +47,8 @@ function lookAround(terrain: Terrain, up: Vector, parts: number, height: number)
       terrain.sample(
         directionFromSite(frame, Math.sin(angle) * r, 0, Math.cos(angle) * r),
         spacing,
-        true,
+        // The rough shape widens the walls, and by the sea it would show land where there is water.
+        !wet || r > 400,
       );
     let shore = Infinity;
     let open = 0;
