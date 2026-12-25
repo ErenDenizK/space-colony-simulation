@@ -616,7 +616,8 @@ function showHour(): void {
   hourSlider.setAttribute('aria-label', days > 0 ? 'Days in the sky' : 'Time of day');
   hourSlider.value = String(Math.round((days > 0 ? view.skyDays / days : clock) * 240));
   const covered = eclipseClock(planet.parameters, facts);
-  const offered = cycle && !playing && covered !== null;
+  // While the years wait for the eye, it would push them aside when it leaves.
+  const offered = cycle && !playing && !awaited && covered !== null;
   eclipseButton.classList.toggle('open', offered);
   eclipseButton.inert = !offered;
   if (covered !== null)
