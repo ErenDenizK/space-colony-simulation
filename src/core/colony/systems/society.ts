@@ -21,6 +21,7 @@ const STRIKE_GAP_DAYS = 900;
 const HARDSHIP: Record<ShortageKind, number> = {
   power: 0.25,
   oxygen: 0.9,
+  nitrogen: 0.25,
   water: 0.6,
   food: 0.7,
   warmth: 0.8,

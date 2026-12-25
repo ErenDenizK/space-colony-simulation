@@ -1,6 +1,7 @@
 /** Explains a finished run: how it ended, what led there, and what the numbers say. */
 
-import { ageYears, countOf, listOf, living, spokenDays, structuresOf } from './colony.ts';
+import { oxygenShare, yearsOfNitrogen } from './air.ts';
+import { ageYears, countOf, eventsOf, listOf, living, spokenDays, structuresOf } from './colony.ts';
 import {
   DAYS_PER_YEAR,
   type ColonyContext,
@@ -26,6 +27,7 @@ export const HOW_THEY_DIE: Record<DeathCause, string> = {
   decompression: 'behind walls that lose their air',
   radiation: 'of radiation sickness',
   impact: 'under a falling rock',
+  fire: 'in fires',
   'the fall of the platform': 'when the platform falls',
 };
 
@@ -199,6 +201,22 @@ function findTrend(state: ColonyState): Trend {
   return change > 0.08 ? 'growing' : change < -0.08 ? 'shrinking' : 'steady';
 }
 
+/** What the air in the rooms has in store for a colony that cannot win nitrogen. */
+function airDangers(context: ColonyContext): string[] {
+  if (context.facts.breathable) return [];
+  const { state } = context;
+  const share = Math.round(100 * oxygenShare(state.air.filling));
+  if (share >= 40)
+    return [`The air in the rooms holds ${share}% oxygen. One spark can take a street.`];
+  const years = yearsOfNitrogen(context);
+  if (years > 30) return [];
+  return state.supply.nextShipDay === null
+    ? [
+        `The spare nitrogen for the air lasts ${spokenDays(years * DAYS_PER_YEAR)}, and nobody can make more.`,
+      ]
+    : ['The nitrogen in the air leaks away, and every kilogram of it has to come by ship.'];
+}
+
 /** Lists what a careful council would worry about, worst first. */
 function findDangers(context: ColonyContext): string[] {
   const { state } = context;
@@ -223,6 +241,7 @@ function findDangers(context: ColonyContext): string[] {
       `No ship will bring new fuel, and ${reactors === 1 ? 'the last reactor burns' : `${reactors} reactors burn`} what is left.`,
     );
   }
+  dangers.push(...airDangers(context));
   for (const [kind, name] of [
     ['oxygen-plant', 'oxygen plant'],
     ['water-plant', 'water plant'],
@@ -292,6 +311,7 @@ function blowOf(state: ColonyState, event: ColonyEvent): { worst: ColonyEvent; t
 const SHORTAGE_WORDS: Record<ShortageKind, string> = {
   power: 'power',
   oxygen: 'air',
+  nitrogen: 'nitrogen',
   water: 'water',
   food: 'food',
   warmth: 'warmth',
@@ -411,6 +431,21 @@ function explainEnding(state: ColonyState, chain: readonly CauseStep[]): string 
     .join(' ');
 }
 
+/** What the lack of nitrogen did, where it lay on the way to the end. */
+function describeAir(state: ColonyState, chain: readonly CauseStep[]): string {
+  const first = eventsOf(state, 'shortage').find((event) => event.shortage === 'nitrogen');
+  if (!first) return '';
+  const burned = state.people.filter((person) => person.end?.cause === 'fire').length;
+  const { strict, noNewRooms } = state.air;
+  const known = [first.id, strict, noNewRooms];
+  if (burned < 4 && !chain.some((step) => step.event !== null && known.includes(step.event)))
+    return '';
+  const since = `From year ${Math.floor(first.day / DAYS_PER_YEAR)} on, there was too little nitrogen for all the rooms`;
+  return burned > 0
+    ? `${since}, and ${countOf(burned, 'person', 'people')} died in fires.`
+    : `${since}.`;
+}
+
 interface Blow {
   /** The event that took the most people. */
   first: ColonyEvent;
@@ -522,6 +557,7 @@ const DEADLINESS: Partial<Record<ShortageKind, number>> = {
   warmth: 3,
   food: 1,
   power: 0.4,
+  nitrogen: 0.05,
 };
 
 /** The most dangerous time without something vital, for a colony that never lost many people at once. */
@@ -599,6 +635,8 @@ function nameBlow(event: ColonyEvent): string | null {
       return hit > 1 ? `a quake that cracked ${hit} buildings` : 'a violent quake';
     case 'flare':
       return hit > 1 ? `a flare that burned out ${hit} machines` : 'a great flare';
+    case 'fire':
+      return 'a great fire';
     case 'impact':
       return 'a hit by a small meteoroid';
     case 'outbreak':
@@ -738,7 +776,9 @@ export function writeReport(context: ColonyContext): Report {
     years: (state.outcome?.day ?? state.clock.day) / DAYS_PER_YEAR,
     headline: headline(context),
     root: ended ? describeRoot(state, chain) : '',
-    why: ended ? explainEnding(state, chain) : '',
+    why: ended
+      ? [explainEnding(state, chain), describeAir(state, chain)].filter(Boolean).join(' ')
+      : '',
     witness: findWitness(state),
     losses: findLosses(state),
     chain,

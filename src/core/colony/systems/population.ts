@@ -376,7 +376,7 @@ function retrain(context: ColonyContext, people: readonly Person[]): void {
 export const populationSystem: ColonySystem = {
   id: 'population',
   purpose: 'Gives people homes, partners, children, and a trade.',
-  reads: ['clock', 'structures', 'labor', 'society', 'shortages'],
+  reads: ['clock', 'structures', 'labor', 'society', 'shortages', 'air'],
   writes: ['people', 'counters', 'shortages', 'log'],
   step(context) {
     const { state } = context;
@@ -396,7 +396,9 @@ export const populationSystem: ColonySystem = {
       begins: 'There are not enough homes. Families share rooms.',
       ends: 'Everyone has a home again.',
       causes: () =>
-        recentEvents(state, ['abandoned', 'worn-out', 'impact', 'ship-arrived'], 700, 2),
+        state.air.noNewRooms === null
+          ? recentEvents(state, ['abandoned', 'worn-out', 'impact', 'ship-arrived'], 700, 2)
+          : [{ event: state.air.noNewRooms }],
       otherwise: 'More people live here than the houses were built for.',
     });
   },

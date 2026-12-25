@@ -1,6 +1,7 @@
 /** Air, water, food, and warmth: what is made, what is used, and who goes without. */
 
 import { clamp } from '../../math.ts';
+import { dailyLeak, OXYGEN_PER_CUBIC_METER } from '../air.ts';
 import {
   ageYears,
   fate,
@@ -60,13 +61,7 @@ export function dailyNeeds(context: ColonyContext): DailyNeeds {
     eaters += ageYears(state, person) < 10 ? 0.6 : 1;
   }
   const greenhouses = structuresOf(state, 'greenhouse').length;
-  const rooms = state.structures.filter((structure) => structure.status === 'working').length;
-  // Air leaks faster the larger the difference across the walls is.
-  const leak =
-    0.35 *
-    rooms *
-    clamp(Math.abs(0.6 - facts.site.pressureBar) / 0.6, 0.1, 2) *
-    (state.site.sealed ? 0.35 : 1);
+  const leak = dailyLeak(context) * OXYGEN_PER_CUBIC_METER * (state.site.sealed ? 0.35 : 1);
   // Crops give back the oxygen that eating them uses, but only while they grow.
   const fromCrops = Math.min(eaters, dailyHarvest(context) / FOOD_USE) * OXYGEN_USE * 0.75;
   const ration = 1 - 0.3 * state.society.rationing;
@@ -176,7 +171,7 @@ function feed(context: ColonyContext, missing: number): void {
 export const lifeSupportSystem: ColonySystem = {
   id: 'life-support',
   purpose: 'Keeps air, water, food, and warmth in balance, person by person.',
-  reads: ['clock', 'environment', 'structures', 'labor', 'power', 'society', 'site'],
+  reads: ['clock', 'environment', 'structures', 'labor', 'power', 'society', 'site', 'air'],
   writes: ['stocks', 'flows', 'site', 'people', 'society', 'shortages', 'log'],
   step(context) {
     const { state } = context;
@@ -312,7 +307,13 @@ function blameForHunger(context: ColonyContext, daily: DailyNeeds): EventCause[]
       lost: state.farm.blight?.share ?? 0,
       causes: state.farm.blight ? [{ event: state.farm.blight.event }] : [],
     },
-    { lost: 1 - working / needed, causes: outageCauses(state, ['greenhouse']) },
+    {
+      lost: 1 - working / needed,
+      causes: [
+        ...(state.air.noNewRooms === null ? [] : [{ event: state.air.noNewRooms }]),
+        ...outageCauses(state, ['greenhouse']),
+      ],
+    },
     { lost: 1 - state.power.farming, causes: powerCauses(state) },
     {
       lost: 0.75 * (1 - state.labor.coverage.grower),
