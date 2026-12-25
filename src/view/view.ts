@@ -27,6 +27,8 @@ export class ColonyView {
   private otherTown: Town | null = null;
   /** Where the other future begins, as a share of the width of the canvas. */
   split = 0.5;
+  /** How far the eye has turned to put what it looks at into the middle, from 0 to 1. */
+  centered = 0;
   /** Seconds that the people outside have been walking. */
   private walked = 0;
   private path: DescentPath | null = null;
@@ -259,7 +261,7 @@ export class ColonyView {
       ...pose,
       fieldOfView: (Math.atan(half) * 360) / Math.PI,
       shift: [
-        pose.shift[0] * width - (left - right) / 2 + this.slide * 1.5,
+        pose.shift[0] * width * (1 - this.centered) - (left - right) / 2 + this.slide * 1.5,
         pose.shift[1] * height + (bottom - top) / -2,
       ],
     };

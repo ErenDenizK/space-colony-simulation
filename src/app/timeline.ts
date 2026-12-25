@@ -1,12 +1,33 @@
 /** The colony's years as one line: how many people live there, and when things turned. */
 
-import { DAYS_PER_YEAR, type ColonyEvent, type ColonyState } from '../core/colony/types.ts';
+import { DAYS_PER_YEAR, type ColonyState } from '../core/colony/types.ts';
 import { make, svg } from './dom.ts';
 
 const WIDTH = 1000;
 const HEIGHT = 100;
 /** Years that the line goes on after the last person is gone, so that time can be seen to pass. */
 const YEARS_AFTER = 25;
+/** A moment worth a mark on the line. */
+interface Mark {
+  readonly day: number;
+  readonly text: string;
+}
+
+/** Another future of the same colony, from the day on which both part. */
+export interface OtherFuture {
+  readonly state: ColonyState;
+  readonly day: number;
+}
+
+export interface TimelineContent {
+  readonly state: ColonyState;
+  readonly years: number;
+  readonly marks: readonly Mark[];
+  /** The colony that lived before a change to the planet or the crew. */
+  readonly earlier?: ColonyState | undefined;
+  readonly other?: OtherFuture | undefined;
+}
+
 /** Distance to a mark, as a share of the line, within which the pointer means the mark. */
 const NEAR = 0.012;
 
@@ -15,6 +36,12 @@ export function populationOn(state: ColonyState, day: number): number {
   return state.people.filter(
     ({ arrivedDay, end }) => arrivedDay <= day && (end === null || end.day > day),
   ).length;
+}
+
+/** How many people live there on a day, in words. */
+export function peopleInWords(state: ColonyState, day: number): string {
+  const people = populationOn(state, day);
+  return people === 0 ? 'Nobody left' : `${people.toLocaleString('en-US')} people`;
 }
 
 /** Day on which nobody was left, or null while people live there. */
@@ -55,6 +82,7 @@ export class Timeline {
   private readonly slider: HTMLInputElement;
   private readonly year = make('span', { class: 'timeline-year' });
   private readonly people = make('span', { class: 'timeline-people' });
+  private readonly otherPeople = make('span', { class: 'timeline-people other' });
   private readonly picture = svg('svg', {
     viewBox: `0 0 ${WIDTH} ${HEIGHT}`,
     preserveAspectRatio: 'none',
@@ -63,7 +91,8 @@ export class Timeline {
   private readonly seenBox = svg('rect', { x: 0, y: -5, width: 0, height: HEIGHT + 10 });
   private readonly pastBox = svg('rect', { x: 0, y: -5, width: 0, height: HEIGHT + 10 });
   private state: ColonyState | null = null;
-  private turns: ColonyEvent[] = [];
+  private other: OtherFuture | null = null;
+  private turns: readonly Mark[] = [];
   /** The years on the line. It is the same for every run, so it does not tell how long this one is. */
   private lastDay = 1;
   /** The latest day that the visitor has seen. What comes after stays unknown. */
@@ -90,7 +119,7 @@ export class Timeline {
     this.node = make(
       'div',
       { class: 'timeline' },
-      make('div', { class: 'timeline-words' }, this.year, this.people),
+      make('div', { class: 'timeline-words' }, this.year, this.people, this.otherPeople),
       make(
         'div',
         { class: 'timeline-picture' },
@@ -100,17 +129,27 @@ export class Timeline {
     );
   }
 
-  /** Shows a colony, over the line of the one that lived before a change, if there was one. */
-  show(state: ColonyState, years: number, earlier?: ColonyState): void {
+  /** Shows a colony, and with it another one to compare it with, if there is one. */
+  show({ state, years, marks, earlier, other }: TimelineContent): void {
     this.state = state;
+    this.other = other ?? null;
     this.slider.disabled = false;
     this.seen = 0;
-    this.lastDay = Math.max(1, years * DAYS_PER_YEAR, lastDayOf(state));
-    const most = Math.max(mostIn(state), earlier ? mostIn(earlier) : 0);
+    this.lastDay = Math.max(
+      1,
+      years * DAYS_PER_YEAR,
+      lastDayOf(state),
+      other ? lastDayOf(other.state) : 0,
+    );
+    const most = Math.max(
+      mostIn(state),
+      earlier ? mostIn(earlier) : 0,
+      other ? mostIn(other.state) : 0,
+    );
     const x = (day: number): number => (Math.min(day, this.lastDay) / this.lastDay) * WIDTH;
     const last = x(endOf(state) ?? this.lastDay).toFixed(1);
     const area = `${this.lineOf(state, most)}L${last} ${HEIGHT}L0 ${HEIGHT}Z`;
-    this.turns = state.log.filter((event) => event.weight >= 3 && event.day > 0);
+    this.turns = marks.filter(({ day }) => day > 0);
     const clip = (id: string, box: SVGElement): SVGElement => {
       const path = svg('clipPath', { id });
       path.append(box);
@@ -125,11 +164,19 @@ export class Timeline {
     );
     const lived = svg('g', { 'clip-path': 'url(#past)' });
     lived.append(svg('path', { d: area, class: 'lived' }));
+    if (other) {
+      seen.append(
+        svg('path', { d: this.lineOf(other.state, most, other.day), class: 'other-line' }),
+      );
+      lived.append(
+        svg('rect', { x: x(other.day) - 1, y: 0, width: 2, height: HEIGHT, class: 'fork' }),
+      );
+    }
     this.picture.replaceChildren(
       clip('seen', this.seenBox),
       clip('past', this.pastBox),
-      seen,
       lived,
+      seen,
       ...(earlier ? [svg('path', { d: this.lineOf(earlier, most), class: 'earlier-line' })] : []),
       svg('rect', { x: 0, y: HEIGHT - 2, width: WIDTH, height: 2, class: 'ground' }),
     );
@@ -139,6 +186,8 @@ export class Timeline {
   /** Keeps only the line of a colony whose conditions have just been changed. */
   showEarlier(state: ColonyState): void {
     this.state = null;
+    this.other = null;
+    this.otherPeople.textContent = '';
     this.slider.disabled = true;
     this.picture.replaceChildren(
       svg('path', { d: this.lineOf(state, mostIn(state)), class: 'earlier-line' }),
@@ -148,7 +197,7 @@ export class Timeline {
     this.people.textContent = '';
   }
 
-  private lineOf(state: ColonyState, most: number): string {
+  private lineOf(state: ColonyState, most: number, from = 0): string {
     const end = endOf(state);
     const at = (day: number, population: number): string =>
       [
@@ -156,15 +205,16 @@ export class Timeline {
         (HEIGHT - 2 - (population / most) * (HEIGHT - 8)).toFixed(1),
       ].join(' ');
     const points = state.history
-      .filter((sample) => sample.day <= (end ?? this.lastDay + 100))
+      .filter((sample) => sample.day > from && sample.day <= (end ?? this.lastDay + 100))
       .map((sample) => at(sample.day, sample.population));
     if (end !== null) points.push(at(end, 0));
-    return `M${[at(0, populationOn(state, 0)), ...points].join('L')}`;
+    return `M${[at(from, populationOn(state, from)), ...points].join('L')}`;
   }
 
   /** The shown day and its people, in words. */
   get words(): string {
-    return `${this.year.textContent}, ${this.people.textContent}`;
+    const other = this.otherPeople.textContent;
+    return `${this.year.textContent}, ${this.people.textContent}${other ? `, or ${other}` : ''}`;
   }
 
   move(day: number): void {
@@ -181,8 +231,8 @@ export class Timeline {
   }
 
   /** The turn that a place on the line points at, if the visitor has already lived it. */
-  private markNear(share: number): ColonyEvent | undefined {
-    let best: ColonyEvent | undefined;
+  private markNear(share: number): Mark | undefined {
+    let best: Mark | undefined;
     let distance = NEAR * this.lastDay;
     for (const event of this.turns) {
       const away = Math.abs(event.day - share * this.lastDay);
@@ -193,17 +243,18 @@ export class Timeline {
     return best;
   }
 
-  private nameMark(event: ColonyEvent): void {
+  private nameMark(event: Mark): void {
     this.year.textContent = `Year ${Math.floor(event.day / DAYS_PER_YEAR)}`;
     this.people.textContent = event.text;
+    this.otherPeople.textContent = '';
   }
 
   private nameDay(): void {
     const { state, day } = this;
     if (!state) return;
-    const people = populationOn(state, day);
     this.year.textContent = `Year ${Math.floor(day / DAYS_PER_YEAR)}`;
-    this.people.textContent =
-      people === 0 ? 'Nobody left' : `${people.toLocaleString('en-US')} people`;
+    this.people.textContent = peopleInWords(state, day);
+    const { other } = this;
+    this.otherPeople.textContent = other && day > other.day ? peopleInWords(other.state, day) : '';
   }
 }

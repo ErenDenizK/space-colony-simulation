@@ -1,23 +1,41 @@
 /** Runs colonies and builds planets away from the main thread, so that the picture keeps moving. */
 
-import { runColony } from '../core/colony/engine.ts';
+import { fateOf, type Trial } from '../core/colony/compare.ts';
+import { continueColony, runColony, runColonyUntil } from '../core/colony/engine.ts';
+import { askedOf, type Question } from '../core/colony/questions.ts';
 import { writeReport, type Report } from '../core/colony/report.ts';
 import type { ColonyState, Experiment } from '../core/colony/types.ts';
 import type { Planet } from '../core/planet/parameters.ts';
 import { buildWorld, type WorldData } from '../view/world.ts';
 
 export type Request =
-  { kind: 'world'; planet: Planet; segments: number } | { kind: 'run'; experiment: Experiment };
+  | { kind: 'world'; planet: Planet; segments: number }
+  | { kind: 'run'; experiment: Experiment }
+  /** The same colony with one thing changed. */
+  | { kind: 'fork'; experiment: Experiment; question: Question }
+  /** The same question under other lucks. Each is answered with a trial as soon as it is known. */
+  | { kind: 'lucks'; experiment: Experiment; question: Question; lucks: readonly number[] };
 
 export type Response =
   | { kind: 'world'; world: WorldData }
   | { kind: 'run'; state: ColonyState; report: Report }
+  | { kind: 'trial'; trial: Trial }
   | { kind: 'error'; message: string };
 
 const scope = self as unknown as {
   onmessage: ((event: MessageEvent<Request>) => void) | null;
   postMessage(message: Response, transfer?: Transferable[]): void;
 };
+
+function tryLucks({ experiment, question, lucks }: Request & { kind: 'lucks' }): void {
+  const shared = runColonyUntil(experiment, question.day);
+  for (const luck of lucks) {
+    const [was, now] = [false, true].map((changed) =>
+      fateOf(continueColony(shared, askedOf(experiment, question, changed, luck)).state),
+    );
+    scope.postMessage({ kind: 'trial', trial: { luck, was: was!, now: now! } });
+  }
+}
 
 scope.onmessage = ({ data }) => {
   try {
@@ -33,8 +51,16 @@ scope.onmessage = ({ data }) => {
         ...(world.clouds ? [world.clouds.data.buffer] : []),
         ...(world.lay ? [world.lay.values.buffer] : []),
       ]);
-    } else {
-      const context = runColony(data.experiment);
+    } else if (data.kind === 'lucks') tryLucks(data);
+    else {
+      const { experiment } = data;
+      const context =
+        data.kind === 'run'
+          ? runColony(experiment)
+          : continueColony(
+              runColonyUntil(experiment, data.question.day),
+              askedOf(experiment, data.question, true, null),
+            );
       scope.postMessage({
         kind: 'run',
         state: context.state,

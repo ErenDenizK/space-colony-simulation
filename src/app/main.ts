@@ -2,6 +2,12 @@
 
 import '@fontsource-variable/atkinson-hyperlegible-next';
 import './style.css';
+import {
+  questionsAt,
+  readQuestion,
+  writeQuestion,
+  type Question,
+} from '../core/colony/questions.ts';
 import type { Report } from '../core/colony/report.ts';
 import { DAYS_PER_YEAR, type ColonyParameters, type ColonyState } from '../core/colony/types.ts';
 import { readChanges, writeChanges, type Choices } from '../core/changes.ts';
@@ -17,17 +23,17 @@ import { eveningClock } from '../view/sky.ts';
 import { QUALITIES, type Quality } from '../view/stage.ts';
 import { ColonyView } from '../view/view.ts';
 import type { WorldData } from '../view/world.ts';
+import { Telling, chooseBeats, tellBoth } from './beats.ts';
 import { colonyControls, planetControls } from './controls.ts';
 import { make, spoken } from './dom.ts';
 import { Jobs } from './jobs.ts';
-import { farewell, portrait } from './people.ts';
-import { Story } from './story.ts';
+import { farewell, portrait, type Portrait } from './people.ts';
+import { Story, inNumbers } from './story.ts';
 import { colonyToday } from './today.ts';
-import { Timeline, lastDayOf, paceAt } from './timeline.ts';
+import { Timeline, endOf, lastDayOf } from './timeline.ts';
+import { Answer, LUCKS, questionList } from './whatif.ts';
 
 const YEARS = 100;
-/** Seconds that a whole run takes to pass before the visitor's eyes. */
-const PLAY_SECONDS = 55;
 /** Seconds for the way down, or back up. */
 const DESCENT_SECONDS = 19;
 /** Height of the star, as a sine, when a planet appears: enough light to see what the place is. */
@@ -72,14 +78,33 @@ interface Lived {
   seed: number;
   state: ColonyState;
   report: Report;
+  telling: Telling;
 }
 let run: Lived | null = null;
+/** Another future of the same colony, in which one thing is different from some day on. */
+interface Other {
+  question: Question;
+  state: ColonyState;
+  report: Report;
+  telling: Telling;
+}
+let other: Other | null = null;
+/** Whether the page of the story shows the questions that can be asked. */
+let asking = false;
+/** Place of the border between two futures, as a share of the free width of the picture. */
+let border = 0.5;
+/** When the border began to move in from the side, or null once someone can move it. */
+let borderStart: number | null = null;
 /** The colony that lived before something was changed, to compare the next one with. */
 let earlier: Lived | null = null;
+/** A question from the address, until it has been asked. */
+let sharedQuestion = options.get('if');
 
 let day = 0;
 let clock = 0.8;
 let playing = false;
+/** Seconds of the telling that have passed, where time follows the story. */
+let toldSeconds = 0;
 let running = false;
 let worldReady = false;
 /** Where the eye is going: 1 is the window, 0 is orbit, null stays put. */
@@ -117,6 +142,15 @@ const heads = [
   make('div', { class: 'head' }, planetName, planetSummary),
   make('div', { class: 'head' }, residentName, residentLife),
 ] as const;
+
+/** Heights of the two heads. The room above the tabs grows from one to the other on the way down. */
+const headHeights = [0, 0];
+const headRoom = make('div', { class: 'heads' }, ...heads);
+const headWatch = new ResizeObserver(() => {
+  heads.forEach((head, i) => (headHeights[i] = head.offsetHeight));
+  dirty = true;
+});
+for (const head of heads) headWatch.observe(head);
 
 const switcher = make('nav', { class: 'switcher', attributes: { 'aria-label': 'Planets' } });
 const choices = new Map<string, HTMLButtonElement>();
@@ -171,15 +205,19 @@ const OLD_LINK =
 const purpose = make('p', { class: 'purpose' });
 pages.planet.append(factList, origins, warnings, purpose, planetRows);
 
-const story = new Story((target) => {
-  playing = false;
-  moveTo(target);
-});
+const story = new Story(
+  (target) => {
+    playing = false;
+    moveTo(target);
+  },
+  (question) => void ask(question),
+);
+const questions = make('div');
 const emptyStory = make('p', {
   class: 'hint',
   text: 'Nobody has settled here yet. The story begins when the first people land.',
 });
-pages.story.append(emptyStory, story.node);
+pages.story.append(emptyStory, questions, story.node);
 
 const timeline = new Timeline((target) => {
   playing = false;
@@ -226,6 +264,11 @@ const againButton = make('button', {
     },
   },
 });
+const ifButton = make('button', {
+  class: 'quiet',
+  attributes: { type: 'button' },
+  on: { click: () => openQuestions() },
+});
 const undoButton = make('button', {
   class: 'quiet',
   text: 'Undo the change',
@@ -263,10 +306,19 @@ const footer = make(
   history,
   hourRow,
   make('div', { class: 'actions' }, mainButton),
-  make('div', { class: 'others' }, spaceButton, nextWindow, onwardButton, againButton, undoButton),
+  make(
+    'div',
+    { class: 'others' },
+    spaceButton,
+    nextWindow,
+    onwardButton,
+    ifButton,
+    againButton,
+    undoButton,
+  ),
 );
 const body = make('div', { class: 'pages' }, pages.planet, pages.colony, pages.story);
-sheet.append(switcher, make('div', { class: 'heads' }, ...heads), tabRow, body, footer, foldButton);
+sheet.append(switcher, headRoom, tabRow, body, footer, foldButton);
 
 // What stays in reach while the sheet is folded away.
 const smallWords = make('span');
@@ -274,15 +326,73 @@ const smallButton = make('button', { attributes: { type: 'button' }, on: { click
 const small = make('div', { class: 'small' }, smallButton, smallWords);
 sheet.after(small);
 
+/** The line between two futures. It can be moved, so that either can be seen whole. */
+const borderWas = make('span', { text: 'As it was' });
+const borderNow = make('span');
+const borderLine = make(
+  'div',
+  {
+    class: 'border',
+    attributes: {
+      role: 'slider',
+      tabindex: '0',
+      'aria-label': 'Border between the two futures',
+      'aria-valuemin': '0',
+      'aria-valuemax': '100',
+    },
+    on: {
+      pointerdown: (event) => borderLine.setPointerCapture(event.pointerId),
+      pointermove: (event) => {
+        if (!borderLine.hasPointerCapture(event.pointerId)) return;
+        const { left } = view.covered;
+        moveBorder((event.clientX / innerWidth - left) / (1 - left));
+      },
+      keydown: (event) => {
+        const step = event.key === 'ArrowLeft' ? -1 : event.key === 'ArrowRight' ? 1 : 0;
+        if (step !== 0) moveBorder(border + step * 0.05);
+      },
+    },
+  },
+  borderWas,
+  borderNow,
+);
+borderLine.hidden = true;
+canvas.after(borderLine);
+
+function moveBorder(share: number): void {
+  borderStart = null;
+  border = clamp(share, 0, 1);
+  dirty = true;
+}
+
 const today = make('dl', { class: 'facts' });
 const begun = make('div');
 pages.colony.append(today, begun);
 
 function showToday(): void {
   if (!run || !pages.colony.classList.contains('open')) return;
+  const read = ({ state, report }: { state: ColonyState; report: Report }): [string, string][] => [
+    ...colonyToday(state, day),
+    ...(day >= lastDay() - 1 ? inNumbers(report) : []),
+  ];
+  // Where two futures differ, the second value belongs to the one with the change.
+  const now = new Map(other && day > other.question.day ? read(other) : []);
+  const rows = new Map(read(run));
+  for (const label of now.keys()) if (!rows.has(label)) rows.set(label, '–');
   today.replaceChildren(
-    ...colonyToday(run.state, day).map(([label, value]) =>
-      make('div', {}, make('dt', { text: label }), make('dd', { text: value })),
+    ...[...rows].map(([label, value]) =>
+      make(
+        'div',
+        {},
+        make('dt', { text: label }),
+        make(
+          'dd',
+          { text: value },
+          now.has(label) &&
+            now.get(label) !== value &&
+            make('span', { class: 'other', text: now.get(label)! }),
+        ),
+      ),
     ),
   );
 }
@@ -381,7 +491,9 @@ function showActions(): void {
   const hopeless = !run && checkPlanet(planet.parameters, facts).some(isImpossible);
   mainButton.disabled = running || !worldReady || hopeless;
   mainButton.textContent = running
-    ? `Living through ${YEARS} years`
+    ? run
+      ? 'Living it once more'
+      : `Living through ${YEARS} years`
     : !run
       ? hopeless
         ? 'Nobody can settle here'
@@ -392,8 +504,7 @@ function showActions(): void {
         ? 'Back to space'
         : 'Go down to a window';
   // The ruins can be watched for years after the end, but the story is over then.
-  const over =
-    run !== null && day >= Math.min(run.state.outcome?.day ?? Infinity, lastDayOf(run.state) - 1);
+  const over = run !== null && day >= overDay();
   sheet.classList.toggle('settled', run !== null);
   sheet.classList.toggle('over', over && !down);
   sheet.classList.toggle('changed', run === null && earlier !== null);
@@ -406,13 +517,18 @@ function showActions(): void {
   today.hidden = run === null;
   history.classList.toggle('open', run !== null || earlier !== null);
   undoButton.hidden = run !== null || earlier === null;
-  againButton.hidden = run === null;
+  // Beside another future, there is one thing to do next, and that is to ask again.
+  againButton.hidden = run === null || other !== null;
+  ifButton.hidden = run === null || asking;
+  ifButton.disabled = running;
+  ifButton.textContent = other ? 'What if something else' : 'What if…';
   playButton.hidden = run === null;
   // The end is where someone looks for the next planet.
-  onwardButton.hidden = down || !over;
+  onwardButton.hidden = down || !over || other !== null;
   playButton.textContent = playing ? 'Pause' : 'Play';
   emptyStory.hidden = run !== null;
-  story.node.hidden = run === null;
+  story.node.hidden = run === null || asking;
+  questions.hidden = !asking;
 }
 
 // ---------------------------------------------------------------------------
@@ -425,6 +541,110 @@ function stopRunning(): void {
   jobs.stopRun();
 }
 
+/** Last day that can be looked at in any of the futures that are shown. */
+function lastDay(): number {
+  return Math.max(run ? lastDayOf(run.state) : 0, other ? lastDayOf(other.state) : 0);
+}
+
+/** Day from which on nothing new is told: everyone is gone, or the last year has passed. */
+function overDay(): number {
+  const ends = [run, other].map((future) => (future ? (endOf(future.state) ?? Infinity) : 0));
+  return Math.min(Math.max(...ends), lastDay() - 1);
+}
+
+/** Lets go of the other future. The one that was lived stays. */
+function dropOther(): void {
+  other = null;
+  asking = false;
+  jobs.stopLucks();
+  borderLine.hidden = true;
+}
+
+/** Shows what could have been different on the day that is shown. */
+function openQuestions(): void {
+  if (!run) return;
+  playing = false;
+  asking = true;
+  openPage('story');
+  // Once all is over, the time to ask about is some years before the end.
+  const end = endOf(run.state);
+  if (day >= (end ?? lastDayOf(run.state)) - 1)
+    moveTo(end === null ? day * 0.5 : Math.max(end * 0.6, end - 15 * DAYS_PER_YEAR));
+  else showQuestions();
+  showActions();
+  pages.story.scrollTop = 0;
+}
+
+function showQuestions(): void {
+  if (!run || !asking) return;
+  questions.replaceChildren(
+    questionList(
+      questionsAt(run.state, createExperiment(planet, seed, colony, YEARS), day),
+      (question) => void ask(question),
+      () => {
+        asking = false;
+        showActions();
+      },
+    ),
+  );
+}
+
+/** Lives the colony again with one thing changed, and shows both futures from `start` on. */
+async function ask(question: Question, start = question.day): Promise<void> {
+  const lived = run;
+  if (!lived || running) return;
+  dropOther();
+  running = true;
+  playing = false;
+  showActions();
+  const experiment = createExperiment(planet, seed, colony, YEARS);
+  runTicket += 1;
+  const ticket = runTicket;
+  let result: Awaited<ReturnType<Jobs['fork']>> = null;
+  try {
+    result = await jobs.fork(experiment, question);
+  } catch (error) {
+    if (ticket === runTicket) fail('This run broke off. Ask something else.', error);
+  }
+  if (ticket !== runTicket) return;
+  running = false;
+  if (!result) {
+    showActions();
+    return;
+  }
+  const states = [lived.state, result.state];
+  const telling = new Telling(states, tellBoth(lived.state, result.state, question));
+  other = { question, ...result, telling };
+  view.setRun(lived.state, result.state);
+  timeline.show({
+    state: lived.state,
+    years: YEARS,
+    marks: telling.beats,
+    other: { state: result.state, day: question.day },
+  });
+  const answer = new Answer(lived, result, question, YEARS, () => {
+    const seen = Math.min(day, lastDayOf(lived.state));
+    dropOther();
+    show(lived);
+    moveTo(seen);
+  });
+  story.showBoth(lived.state, overDay(), telling.beats, answer.node);
+  jobs.tryLucks(experiment, question, LUCKS, (trial) => {
+    if (other?.question === question) answer.add(trial);
+  });
+  borderNow.textContent = question.label;
+  borderLine.hidden = false;
+  borderStart = performance.now();
+  rememberInAddress();
+  openPage('story');
+  pages.story.scrollTop = 0;
+  playing = !options.has('still');
+  if (playing && view.position < HOVER) heading = HOVER;
+  moveTo(start);
+  toldSeconds = telling.secondsAt(start);
+  showActions();
+}
+
 /** Forgets the run, because its conditions no longer hold. */
 function forget(): void {
   if (running) {
@@ -432,6 +652,7 @@ function forget(): void {
     showActions();
   }
   if (!run) return;
+  dropOther();
   earlier = run;
   run = null;
   timeline.showEarlier(earlier.state);
@@ -492,6 +713,7 @@ async function showPlanet(next: Planet, changes = '', words = INVITATION): Promi
   colony = chosen.colony;
   facts = derivePlanet(planet.parameters);
   stopRunning();
+  dropOther();
   run = null;
   earlier = null;
   playing = false;
@@ -533,6 +755,8 @@ function rememberInAddress(): void {
     address.searchParams.delete('rules');
   }
   const changes = writeChanges(untouched(), { parameters: planet.parameters, colony });
+  if (other) address.searchParams.set('if', writeQuestion(other.question));
+  else address.searchParams.delete('if');
   if (changes) address.searchParams.set('change', changes);
   else address.searchParams.delete('change');
   window.history.replaceState(null, '', address);
@@ -559,6 +783,7 @@ function fail(words: string, error: unknown): void {
 
 async function settle(): Promise<void> {
   if (checkPlanet(planet.parameters, facts).some(isImpossible)) return;
+  dropOther();
   running = true;
   playing = false;
   showActions();
@@ -577,21 +802,37 @@ async function settle(): Promise<void> {
     showActions();
     return;
   }
-  show({ planet, colony, seed, ...result });
+  show({
+    planet,
+    colony,
+    seed,
+    ...result,
+    telling: new Telling([result.state], chooseBeats(result.state)),
+  });
   if (!options.has('hour')) startEvening();
   openPage('story');
   playing = !options.has('still');
   if (playing && view.position < HOVER) heading = HOVER;
   moveTo((Number(options.get('still')) || 0) * DAYS_PER_YEAR);
+  toldSeconds = 0;
   showActions();
+  // Whoever follows a link to two futures sees both, from the landing on.
+  const question = sharedQuestion && readQuestion(result.state, sharedQuestion);
+  sharedQuestion = null;
+  if (question) await ask(question, day);
 }
 
 /** Puts a colony on the planet, on the line of years, and into the story. */
 function show(lived: Lived): void {
   run = lived;
   view.setRun(lived.state);
-  timeline.show(lived.state, YEARS, earlier?.state);
-  story.show(lived.state, lived.report, earlier?.report);
+  timeline.show({
+    state: lived.state,
+    years: YEARS,
+    marks: lived.telling.beats,
+    earlier: earlier?.state,
+  });
+  story.show(lived.state, lived.report, lived.telling.beats, earlier?.report);
   rememberInAddress();
 }
 
@@ -632,37 +873,56 @@ function act(): void {
 
 function togglePlay(): void {
   if (!run) return;
-  const last = lastDayOf(run.state);
-  if (!playing && day >= last - 1) moveTo(0);
+  asking = false;
+  // With two futures, the story starts where they part.
+  if (!playing && day >= lastDay() - 1) moveTo(other?.question.day ?? 0);
   playing = !playing;
+  toldSeconds = (other ?? run).telling.secondsAt(day);
   showActions();
 }
 
 function moveTo(target: number): void {
   if (!run) return;
-  const last = lastDayOf(run.state);
+  const last = lastDay();
   day = clamp(target, 0, last);
   view.setMoment(day, clock);
   timeline.move(day);
   story.move(day);
   showResident();
   showToday();
+  showQuestions();
   if (day >= last) playing = false;
   showActions();
   dirty = true;
 }
 
+/** Who is behind the window that the way down ends at, in one of the futures. */
+function atWindow(state: ColonyState, index: number): Portrait {
+  const { resident = null, last = null } = view.residents[index] ?? {};
+  if (resident !== null) return portrait(state, resident, day);
+  if (last !== null) return farewell(state, last, day);
+  return { name: 'An empty room', lines: ['Nobody has lived here yet.'] };
+}
+
 function showResident(): void {
-  const id = view.resident;
-  if (run === null || id === null) {
-    const before =
-      run && view.lastResident !== null ? farewell(run.state, view.lastResident, day) : null;
-    residentName.textContent = before?.name ?? 'An empty room';
-    residentLife.textContent = before?.lines.join(' ') ?? 'Nobody has lived here yet.';
-  } else {
-    const who = portrait(run.state, id, day);
-    residentName.textContent = who.name;
-    residentLife.textContent = who.lines.join(' ');
+  if (run) {
+    const who = atWindow(run.state, 0);
+    const twin = other && atWindow(other.state, 1);
+    const same = !twin || twin.lines.join() === who.lines.join();
+    residentName.textContent = same || twin.name === who.name ? who.name : 'One window, two lives';
+    residentLife.replaceChildren(
+      ...(same
+        ? [who.lines.join(' ')]
+        : [[who, 'As it was'] as const, [twin, other!.question.label] as const].map(
+            ([{ name, lines }, label]) =>
+              make(
+                'span',
+                { class: 'life' },
+                make('span', { class: 'future', text: `${label}: ` }),
+                `${name === residentName.textContent ? '' : `${name}. `}${lines.join(' ')}`,
+              ),
+          )),
+    );
   }
   smallWords.textContent = view.position > 0.77 ? residentName.textContent : timeline.words;
 }
@@ -678,6 +938,18 @@ let slideEnd = 0;
 let slideStart = 0;
 let slideDone: (() => void) | null = null;
 const SLIDE_MILLISECONDS = 900;
+/** Time in which the border between two futures comes in from the side. */
+const BORDER_MILLISECONDS = 1600;
+
+/** Puts the border between two futures where the picture has it. */
+function placeBorder(): void {
+  if (!other) return;
+  const { left, bottom } = view.covered;
+  view.split = left + border * (1 - left);
+  borderLine.style.left = `${view.split * 100}%`;
+  borderLine.style.bottom = `${bottom * 100}%`;
+  borderLine.setAttribute('aria-valuenow', String(Math.round(border * 100)));
+}
 
 function slideTo(from: number, to: number): void {
   slideFrom = from;
@@ -776,9 +1048,6 @@ function adapt(elapsed: number): void {
 
 let last = performance.now();
 let lastMoment = 0;
-/** Speed of time now, and the speed it is changing to. See `paceAt`. */
-let pace = 1;
-let pacePlanned = 1;
 
 function frame(now: number): void {
   const seconds = Math.min(0.1, (now - last) / 1000);
@@ -786,14 +1055,11 @@ function frame(now: number): void {
   let moving = now < movingUntil;
 
   if (playing && run) {
-    const end = lastDayOf(run.state);
-    // Short lives pass more slowly than long ones, but not so slowly that nothing happens.
-    const rate = Math.max((YEARS * DAYS_PER_YEAR) / PLAY_SECONDS / 2.2, end / PLAY_SECONDS);
-    pace += (pacePlanned - pace) * Math.min(1, seconds * 4);
-    day = Math.min(end, day + seconds * rate * pace);
+    const end = lastDay();
+    toldSeconds += seconds;
+    day = (other ?? run).telling.dayAt(toldSeconds);
     if (now - lastMoment > 90 || day >= end) {
       lastMoment = now;
-      pacePlanned = paceAt(run.state, day);
       moveTo(day);
     }
   }
@@ -839,17 +1105,30 @@ function frame(now: number): void {
   }
 
   const turned = smoothstep(0.66, 0.88, view.position);
-  heads[0].style.transform = `translateY(${-turned * 100}%)`;
-  heads[1].style.transform = `translateY(${(1 - turned) * 100}%)`;
+  const [above, below] = headHeights as [number, number];
+  headRoom.style.height = `${above + (below - above) * turned}px`;
+  heads[0].style.transform = `translateY(${-turned * above}px)`;
+  heads[1].style.transform = `translateY(${(1 - turned) * above}px)`;
   heads[0].style.visibility = turned >= 1 ? 'hidden' : 'visible';
   heads[1].style.visibility = turned <= 0 ? 'hidden' : 'visible';
   sheet.classList.toggle('near', turned > 0);
 
+  if (borderStart !== null) {
+    const passed = Math.min(1, (now - borderStart) / BORDER_MILLISECONDS);
+    border = 1 - 0.5 * smoothstep(0, 1, passed);
+    view.centered = Math.max(view.centered, smoothstep(0, 1, passed));
+    if (passed >= 1) borderStart = null;
+    moving = true;
+  } else if (!other && view.centered > 0) {
+    view.centered = Math.max(0, view.centered - seconds);
+    moving = true;
+  }
   if (moving || dirty) {
     const bounds = sheet.getBoundingClientRect();
     const wide = innerWidth > 760;
     view.covered.left = wide ? clamp(bounds.right / innerWidth, 0, 0.6) : 0;
     view.covered.bottom = wide ? 0 : clamp((innerHeight - bounds.top) / innerHeight, 0, 0.7);
+    placeBorder();
     view.render(innerWidth / innerHeight);
     if (moving && seconds < 0.1) adapt(seconds * 1000);
     dirty = false;

@@ -17,5 +17,5 @@ A hundred years take between a tenth of a second and about eight seconds to comp
 ## Consequences
 
 - Going back in time is instant and exact.
-- An intervention in the middle of a run means computing it again from the start, which is fast enough.
+- An intervention in the middle of a run means computing it again. It goes on from a copy of the state on that day; see [0008](0008-what-if.md).
 - The core has to keep a dated record of everything that the picture shows.

@@ -1,8 +1,15 @@
-/** What happened and why, newest first, with the final report on top once the end is reached. */
+/**
+ * What happened and why, newest first, with the final report on top once the end is reached.
+ *
+ * The story is told in a few moments, at the pace of someone who reads. Everything else that
+ * happened waits one step behind them.
+ */
 
+import { questionAbout, type Question } from '../core/colony/questions.ts';
 import type { CauseStep, Report } from '../core/colony/report.ts';
 import type { ColonyEvent, ColonyState, DeathCause } from '../core/colony/types.ts';
-import { countOf, listOf } from '../core/colony/colony.ts';
+import { listOf } from '../core/colony/colony.ts';
+import type { Beat } from './beats.ts';
 import { make } from './dom.ts';
 import {
   addEvent,
@@ -31,51 +38,55 @@ function byCause(counts: readonly (readonly [DeathCause, number])[]): string {
   return listOf(listed);
 }
 
-/** The greatest losses in one sentence, or an empty text if there were none. */
+/** The greatest losses in one sentence. */
 function byLoss(losses: Report['losses']): string {
   const parts = losses.map(({ cause, count, day }, i) => {
     if (cause === 'left') return `${count} went home from year ${yearOf(day)} on`;
     const again = losses[i - 1]?.cause === cause;
     return `${count} ${again ? 'more' : `died ${IN_NUMBERS[cause]}`} in year ${yearOf(day)}`;
   });
-  return parts.length > 0 ? ` ${listOf(parts)}.` : '';
+  const text = listOf(parts);
+  return `${text[0]!.toUpperCase()}${text.slice(1)}.`;
 }
 
-/** Joins the numbers of a run into sentences: the arc of the whole life first. */
+/** The arc of a whole life in a few sentences. Its numbers stand on the page of the colony. */
 export function summarize(report: Report): string[] {
   const alive = report.outcome === 'alive';
-  const there = alive ? 'here' : 'there';
   const sentences = report.witness ? [report.witness] : [];
-  // The headline tells the height of a living colony where it matters.
-  if (!alive || report.losses.length > 0) {
+  if (!alive)
     sentences.push(
-      `At its height, in year ${Math.round(report.peakYear)}, ${report.peakPopulation} people lived ${there}.${byLoss(report.losses)}`,
+      `At its height, in year ${Math.round(report.peakYear)}, ${report.peakPopulation} people lived there.`,
     );
-  }
+  else if (report.losses.length > 0) sentences.push(byLoss(report.losses));
   if (report.why) sentences.push(report.why);
-  const last = report.lastLosses.map(({ cause, count }) => [cause, count] as const);
-  const lost = last.reduce((sum, [, count]) => sum + count, 0);
-  if (lost > 0) {
-    const when = alive ? 'In the past three years' : 'In its last three years';
-    const how = last.length === 1 ? ` ${IN_NUMBERS[last[0]![0]]}` : `: ${byCause(last)}`;
-    sentences.push(`${when}, ${countOf(lost, 'person', 'people')} died${how}.`);
-  }
+  return sentences;
+}
+
+/** The numbers of a finished run, each with its label. */
+export function inNumbers(report: Report): [string, string][] {
   const deaths = (Object.entries(report.deaths) as [DeathCause, number][]).sort(
     (a, b) => b[1] - a[1],
   );
   const total = deaths.reduce((sum, [, count]) => sum + count, 0);
-  sentences.push(
-    `In all, ${report.arrived} came by ship and ${report.bornHere} ${report.bornHere === 1 ? 'was' : 'were'} born ${there}${
-      report.left > 0 ? `, and ${report.left} went home` : ''
-    }.${total > lost ? ` ${total} died: ${byCause(deaths)}.` : ''}`,
-  );
-  return sentences;
+  const rows: [string, string][] = [
+    ['Came by ship', String(report.arrived)],
+    ['Born here', String(report.bornHere)],
+  ];
+  if (report.left > 0) rows.push(['Went home', String(report.left)]);
+  if (total > 0) rows.push(['Died', `${total}: ${byCause(deaths)}`]);
+  return rows;
 }
 
 export class Story {
   readonly node = make('div', { class: 'story' });
-  private readonly report = make('section', { class: 'report' });
-  private readonly lines = make('ol', { class: 'lines' });
+  private readonly report = make('section', { class: 'report', attributes: { inert: '' } });
+  private readonly beatList = make('ol', { class: 'lines beats' });
+  private readonly lines = make('ol', { class: 'lines all' });
+  private readonly depth = make('button', {
+    class: 'quiet depth',
+    attributes: { type: 'button' },
+    on: { click: () => this.goDeeper(!this.deep) },
+  });
   private readonly earlier = make('button', {
     class: 'quiet earlier',
     text: 'Show earlier years',
@@ -88,27 +99,48 @@ export class Story {
     },
   });
   private state: ColonyState | null = null;
+  private beats: readonly Beat[] = [];
+  private told = 0;
+  /** Whether every line is shown, and not only the moments that carry the story. */
+  private deep = false;
+  private day = 0;
   private events: ColonyEvent[] = [];
   private repeated = new Map<number, Set<string>>();
   private entries: Entry[] = [];
   private readonly nodes = new Map<Entry, HTMLElement>();
   private shown = 0;
   private room = PAGE;
+  /** The day on which everything has been seen, and the report on top can say what came of it. */
+  private over = Infinity;
   private readonly jump: (day: number) => void;
+  private readonly ask: (question: Question) => void;
 
-  constructor(jump: (day: number) => void) {
+  constructor(jump: (day: number) => void, ask: (question: Question) => void) {
     this.jump = jump;
-    this.node.append(this.report, this.lines, this.earlier);
+    this.ask = ask;
+    this.node.append(this.report, this.beatList, this.depth, this.lines, this.earlier);
+    this.goDeeper(false);
+  }
+
+  private goDeeper(deep: boolean): void {
+    this.deep = deep;
+    this.node.classList.toggle('deep', deep);
+    this.depth.textContent = deep ? 'Only the turning points' : 'Everything that happened';
+    if (this.state) this.moveLog(this.day);
   }
 
   /** Tells a colony's story. `earlier` is how the one before a change ended. */
-  show(state: ColonyState, report: Report, earlier?: Report): void {
-    this.state = state;
+  show(state: ColonyState, report: Report, beats: readonly Beat[], earlier?: Report): void {
+    this.node.classList.remove('both');
+    this.over = (state.outcome?.day ?? state.clock.day) - 1;
+    // The report on top tells the end.
+    this.begin(
+      state,
+      beats.filter((beat) => beat.day < this.over),
+    );
     this.events = newsOf(state);
     this.repeated = repeatedFacts(state, this.events);
-    this.restart();
     this.fill();
-    this.report.classList.remove('open');
     const chain = report.outcome === 'alive' ? [] : report.chain;
     const inner = make(
       'div',
@@ -118,27 +150,36 @@ export class Story {
       ...summarize(report).map((text) => make('p', { text })),
       chain.length > 1 && make('h3', { text: 'Why it ended, back to the beginning' }),
       chain.length > 1 && make('ol', { class: 'chain' }, ...this.steps(chain)),
-      report.outcome === 'alive' &&
-        report.crises.length > 0 &&
-        make('h3', { text: report.crises.length > 1 ? 'Its worst times' : 'Its worst time' }),
-      report.outcome === 'alive' &&
-        make(
-          'ol',
-          { class: 'chain' },
-          ...report.crises.map((crisis) =>
-            make(
-              'li',
-              {},
-              this.link(crisis.day, crisis.text),
-              crisis.root && make('p', { text: `It began with this: ${crisis.root}` }),
-            ),
-          ),
-        ),
       report.dangers.length > 0 && make('h3', { text: 'What could end it' }),
       ...report.dangers.map((text) => make('p', { text })),
       make('p', {}, this.linkToHere()),
     );
     this.report.replaceChildren(inner);
+  }
+
+  /** Tells two futures side by side. The answer stands on top once both have been seen. */
+  showBoth(state: ColonyState, over: number, beats: readonly Beat[], answer: HTMLElement): void {
+    this.node.classList.add('both');
+    this.over = over - 1;
+    this.goDeeper(false);
+    this.begin(state, beats);
+    this.report.replaceChildren(answer);
+  }
+
+  private begin(state: ColonyState, beats: readonly Beat[]): void {
+    this.state = state;
+    this.beats = beats;
+    this.told = 0;
+    this.beatList.replaceChildren();
+    this.events = [];
+    this.restart();
+    this.fill();
+    this.open(false);
+  }
+
+  private open(open: boolean): void {
+    this.report.classList.toggle('open', open);
+    this.report.inert = !open;
   }
 
   /** The way back to the root. A long one keeps its middle folded until someone asks. */
@@ -275,6 +316,55 @@ export class Story {
   move(day: number): void {
     const { state } = this;
     if (!state) return;
+    this.day = day;
+    const told = this.beats.filter((beat) => beat.day <= day).length;
+    if (told < this.told) this.beatList.replaceChildren();
+    for (const beat of this.beats.slice(told < this.told ? 0 : this.told, told))
+      this.beatList.prepend(this.moment(beat, told - this.told === 1));
+    this.told = told;
+    if (this.deep) this.moveLog(day);
+    this.open(day >= this.over);
+  }
+
+  private moment(beat: Beat, fresh: boolean): HTMLElement {
+    const event = beat.event === null || beat.future ? undefined : this.state!.log[beat.event];
+    const question = event && questionAbout(this.state!, event);
+    return make(
+      'li',
+      { class: `line weight-${beat.weight}${fresh ? ' new' : ''}` },
+      make(
+        'div',
+        {},
+        make('p', {
+          class: 'when',
+          text: `Year ${yearOf(beat.day)}${beat.future ? `, ${beat.future}` : ''}`,
+        }),
+        make(
+          'p',
+          { class: 'what' },
+          make('button', {
+            text: beat.text,
+            attributes: { type: 'button' },
+            on: { click: () => this.jump(beat.day) },
+          }),
+        ),
+        beat.after && make('p', { class: 'why', text: beat.after }),
+        // Only the newest moment asks, because it is the one that the picture shows.
+        question &&
+          make('button', {
+            class: 'quiet if',
+            text: `What if ${question.text}`,
+            attributes: { type: 'button' },
+            on: { click: () => this.ask(question) },
+          }),
+      ),
+    );
+  }
+
+  /** Brings the full list of lines up to a day. */
+  private moveLog(day: number): void {
+    const { state } = this;
+    if (!state) return;
     let index = this.events.findIndex((event) => event.day > day);
     if (index < 0) index = this.events.length;
     const far = index < this.shown || index > this.shown + PAGE;
@@ -297,6 +387,5 @@ export class Story {
         this.nameYears();
       }
     }
-    this.report.classList.toggle('open', day >= (state.outcome?.day ?? state.clock.day) - 1);
   }
 }

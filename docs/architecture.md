@@ -33,7 +33,7 @@ Two consequences matter most:
 
 ## The simulation
 
-`runColony` founds a colony and steps it ten days at a time. In every step, 17 systems run in a fixed order, from the weather to the chronicle. Each one is a module in `src/core/colony/systems` that declares which parts of the state it reads and writes; a test compares that declaration with what the module really does.
+`runColony` founds a colony and steps it ten days at a time. In every step, 18 systems run in a fixed order, from the interventions and the weather to the chronicle. Each one is a module in `src/core/colony/systems` that declares which parts of the state it reads and writes; a test compares that declaration with what the module really does.
 
 - **Stocks move only through `move()`.** It keeps a ledger, and a test checks that every stock equals the sum of what moved.
 - **A link holds a whole experiment.** `src/core/changes.ts` writes what differs from the preset or the imagined planet as one short text. The address also carries the seed and the version of the rules, so the page can say when an old link may tell another story.
@@ -42,6 +42,12 @@ Two consequences matter most:
 - **Math is our own.** `src/core/math.ts` builds sine, exponential, and logarithm from basic arithmetic, because browsers disagree in the last digits, and a colony amplifies them.
 
 To add a system, write its module and register it in `engine.ts`. To add a building, add an entry to `content.ts`, a district in `src/view/settlement.ts`, and an object in `src/view/objects/catalog.ts`.
+
+### Forks
+
+An experiment holds dated interventions, and one of them, `other-luck`, lets chance fall out differently from a day on. `runColonyUntil` stops on a day, and `continueColony` goes on from a copy of that state with other interventions. The copy can be used as often as needed, so twenty lucks share one past.
+
+`questions.ts` turns interventions into sentences that a visitor can ask, and into a short text for the address. `compare.ts` reads the records of both futures: where they part, which store differed most, and what twenty lucks have in common.
 
 ## The picture
 
@@ -82,6 +88,10 @@ The simulation fixes the latitude and leaves the longitude open. `site.ts` looks
 
 `settlement.ts` gives every building a place that it keeps for the whole run. Homes stand in lanes, a ring, a strand along the water, rows, yards, or a street. The wind, the cold, the air, and what the town lies against decide which. On a cloud planet they stand on decks, and new decks join at the sides and behind, so that the way down to the first homes stays free.
 
+### Two futures in one picture
+
+A `Town` holds everything about one settlement that the graphics card needs: objects, lights, paths, shadows. The `Stage` owns the ground, the air, and the star, which two futures share. With a `Split`, it draws the scene and the air twice, each on its side of the border, and then the glow and the tone curve once over both. `ShownColony` does the same for the record: it knows who is at home, what is lit, and what has been built on a day. The way down ends at a window that stands in both futures.
+
 ### Windows and people
 
 `household.ts` furnishes the rooms around the window that the descent ends at. The work of the resident decides the things, the family sits beside them, and the food and power of the colony decide what is on the shelf. `traffic.ts` sends those who are neither at home nor asleep along the paths. Both choose by person, so the same person always does the same.
@@ -94,7 +104,11 @@ The simulation fixes the latitude and leaves the longitude open. `site.ts` looks
 
 ## Work away from the page
 
-A worker (`src/app/worker.ts`) runs colonies and builds worlds, so that the picture keeps moving. Planets are rebuilt when an edit comes to rest.
+A worker (`src/app/worker.ts`) runs colonies and builds worlds, so that the picture keeps moving. Planets are rebuilt when an edit comes to rest. Questions under other lucks run on several workers at once and leave one core free.
+
+## The telling
+
+A run writes thousands of lines, far more than anyone can read in a minute. `beats.ts` chooses about nine moments that carry the story: those that cost or changed the most, spread over the years, with few of the same kind. `Telling` maps seconds to days: time slows down at each moment for as long as it takes to read, and hurries on in between. With two futures, it says for each moment which of them it belongs to.
 
 ## Dependencies
 

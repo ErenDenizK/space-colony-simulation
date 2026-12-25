@@ -146,6 +146,7 @@ h3 {
 
 .head {
   grid-area: 1 / 1;
+  align-self: start;
 }
 
 .head p {
@@ -401,6 +402,149 @@ input[type='range']::-moz-range-thumb {
   padding-bottom: 16px;
 }
 
+/* The moment that is being told now is the one to read. The ones before it step back. */
+.beats .line:first-child .what {
+  font-size: 1.22em;
+  line-height: 1.32;
+}
+
+.beats .line .what button {
+  text-align: left;
+}
+
+.beats .line .what button:hover {
+  text-decoration: underline;
+  text-decoration-color: var(--warm);
+  text-underline-offset: 3px;
+}
+
+.beats .line:not(:first-child) .what {
+  color: var(--text);
+}
+
+.story.deep .beats,
+.story:not(.deep) .all,
+.story:not(.deep) .earlier {
+  display: none;
+}
+
+.depth {
+  margin-block: 4px 14px;
+}
+
+/* Two futures share one list of moments, and nothing lies below it. */
+.both .depth,
+.beats .line:not(:first-child) .if {
+  display: none;
+}
+
+.if {
+  margin-top: 6px;
+}
+
+.questions .lines {
+  margin-block: 10px 14px;
+  border-top: 1px solid var(--line);
+}
+
+.questions .quiet {
+  margin-top: 14px;
+}
+
+/* Many lucks: each dot is a colony, at the year of its end. */
+.lucks {
+  margin-top: 14px;
+}
+
+.lucks-row {
+  display: grid;
+  grid-template-columns: 1fr auto 1.4em;
+  align-items: end;
+  gap: 10px;
+  margin-top: 10px;
+  line-height: 1.2;
+}
+
+.lucks-row svg {
+  display: block;
+}
+
+.lucks-count {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.ends {
+  fill: #77736c;
+}
+
+.holds {
+  fill: var(--warm);
+}
+
+/* The value of the future with the change stands beside the one that was. */
+.other,
+.timeline-people.other {
+  color: var(--warm);
+}
+
+dd .other {
+  display: block;
+}
+
+.life {
+  display: block;
+}
+
+.life + .life {
+  margin-top: 6px;
+}
+
+.future {
+  color: var(--text);
+}
+
+/* The border between two futures */
+
+.border {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  width: 44px;
+  margin-left: -22px;
+  cursor: ew-resize;
+  touch-action: none;
+  outline-offset: -8px;
+}
+
+.border::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 50%;
+  width: 1px;
+  background: #ebe5da80;
+}
+
+.border:hover::before {
+  background: var(--text);
+}
+
+.border span {
+  position: absolute;
+  top: var(--edge);
+  white-space: nowrap;
+  text-shadow: 0 0 14px #000a;
+  pointer-events: none;
+}
+
+.border span:first-child {
+  right: calc(50% + 18px);
+}
+
+.border span:last-child {
+  left: calc(50% + 18px);
+}
+
 .line .when:empty {
   display: none;
 }
@@ -535,6 +679,17 @@ footer {
   stroke-width: 1.5;
   stroke-dasharray: 5 4;
   vector-effect: non-scaling-stroke;
+}
+
+.other-line {
+  fill: none;
+  stroke: var(--warm);
+  stroke-width: 1.8;
+  vector-effect: non-scaling-stroke;
+}
+
+.fork {
+  fill: var(--text);
 }
 
 .turn {

@@ -18,10 +18,24 @@ Every rule carries one of the four labels that the project uses:
 ## How a run works
 
 - An experiment is a planet, a colony, a seed, a duration, and dated interventions. `foundColony` in `src/core/colony/engine.ts` lands the first ship.
-- Time advances in steps of ten Earth days. In each step, the 17 systems listed in `SYSTEMS` run in a fixed order: environment, supply, labor, power, farm, life support, lift, industry, maintenance, construction, planner, health, population, society, council, retreat, chronicle.
+- Time advances in steps of ten Earth days. In each step, the 18 systems listed in `SYSTEMS` run in a fixed order: interventions, environment, supply, labor, power, farm, life support, lift, industry, maintenance, construction, planner, health, population, society, council, retreat, chronicle.
 - Every event records at least one cause: an earlier event or a plain fact. The final report follows these causes back to a root.
 - Stocks change only through `move`, which books each kilogram under a reason. The books always balance, but they are not a closed mass balance. Harvested food, for example, appears without using up carbon or an equal mass of water, and buildings that are taken apart can return more electronics than simple controls had used.
 - Random numbers are looked up by seed, planet, purpose, step, and entity. A changed decision therefore doesn't reshuffle unrelated luck, and one seed gives each planet its own people. Editing a parameter keeps the planet's name in the key, so the people stay the same. The core uses its own `sin`, `exp`, and `log`, so that every browser can give the same result.
+
+### Interventions
+
+A visitor can change one thing on one day (`systems/interventions.ts`). All of it is invented, because nobody has ever done it:
+
+- **A ship** brings adults of 24 to 40 years in the trades that the colony lacks most, or 40 tonnes of spares, of which 8% are electronics.
+- **No more ships**, or a promise that they never stop.
+- **Half of the people go home.** Families stay together, and chance decides which of them go.
+- **A fire** burns all spare parts and electronics in store.
+- **A machine is replaced** 90 days before it would have failed.
+- **A day is spared:** no storm, flare, quake, impact, illness, blight, lost ship, or cut of the budget begins on it.
+- **Other luck:** from this day on, chance falls out differently.
+
+The page asks each question again under twenty other lucks. It speaks of help or harm where the pairs that differ would split so unevenly in fewer than 5 of 100 fair draws (a sign test). With twenty pairs, a small effect stays hidden, and the page then says that luck decides more.
 
 ## The planet
 

@@ -1,7 +1,10 @@
 /** Sends work to the workers and hands back promises. */
 
+import type { Trial } from '../core/colony/compare.ts';
+import type { Question } from '../core/colony/questions.ts';
 import type { Report } from '../core/colony/report.ts';
 import type { ColonyState, Experiment } from '../core/colony/types.ts';
+import { clamp } from '../core/math.ts';
 import type { Planet } from '../core/planet/parameters.ts';
 import type { WorldData } from '../view/world.ts';
 import type { Request, Response } from './worker.ts';
@@ -11,13 +14,17 @@ interface Task {
   reject: (error: Error) => void;
 }
 
+function startWorker(): Worker {
+  return new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
+}
+
 /** A worker of which only the latest question matters. A new one stops the work on the last. */
 class LatestOnly {
   private worker = this.start();
   private task: Task | null = null;
 
   private start(): Worker {
-    const worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
+    const worker = startWorker();
     worker.onmessage = ({ data }: MessageEvent<Response>) => {
       const { task } = this;
       this.task = null;
@@ -54,6 +61,8 @@ class LatestOnly {
 export class Jobs {
   private readonly builder = new LatestOnly();
   private readonly runner = new LatestOnly();
+  /** Workers that ask the same question under other lucks. */
+  private triers: Worker[] = [];
 
   /** Builds a planet. Null if another one was asked for in the meantime. */
   async world(planet: Planet, segments: number): Promise<WorldData | null> {
@@ -67,7 +76,49 @@ export class Jobs {
     return answer?.kind === 'run' ? { state: answer.state, report: answer.report } : null;
   }
 
+  /** Runs a colony again with one thing changed. Null if the run was stopped. */
+  async fork(
+    experiment: Experiment,
+    question: Question,
+  ): Promise<{ state: ColonyState; report: Report } | null> {
+    const answer = await this.runner.ask({ kind: 'fork', experiment, question });
+    return answer?.kind === 'run' ? { state: answer.state, report: answer.report } : null;
+  }
+
+  /**
+   * Asks a question again under other lucks, and tells each result as soon as it is known.
+   * One core stays free for the picture.
+   */
+  tryLucks(
+    experiment: Experiment,
+    question: Question,
+    count: number,
+    tell: (trial: Trial) => void,
+  ): void {
+    this.stopLucks();
+    const hands = clamp((navigator.hardwareConcurrency || 4) - 1, 1, 4);
+    this.triers = Array.from({ length: hands }, (_, hand) => {
+      const worker = startWorker();
+      const lucks = Array.from({ length: count }, (_none, i) => i + 1).filter(
+        (luck) => luck % hands === hand,
+      );
+      worker.onmessage = ({ data }: MessageEvent<Response>) => {
+        if (data.kind === 'trial') tell(data.trial);
+        if (data.kind === 'error') console.error(data.message);
+      };
+      const request: Request = { kind: 'lucks', experiment, question, lucks };
+      worker.postMessage(request);
+      return worker;
+    });
+  }
+
+  stopLucks(): void {
+    for (const worker of this.triers) worker.terminate();
+    this.triers = [];
+  }
+
   stopRun(): void {
     this.runner.stop();
+    this.stopLucks();
   }
 }
