@@ -318,7 +318,7 @@ export class Terrain {
 
     this.rock = 0;
     this.seam = 0;
-    this.deep = 1.5;
+    this.deep = 1.9;
     this.coarse = 0;
     this.fall = 0.5;
     let foot = 0;
@@ -372,12 +372,21 @@ export class Terrain {
       }
       this.rock *= smoothstep(0, 0.3, mesas);
     }
-    if (ranges > 0.01) height += this.rangeHeight(x, y, z, spacing) * ranges;
+    if (ranges > 0.01) {
+      const crest = this.rangeHeight(x, y, z, spacing);
+      height += crest * look.relief * 1.25 * ranges;
+      if (!rough) this.coverRange(crest * ranges);
+    }
     if (plates > 0.01) height += this.plateHeight(x, y, z, spacing) * plates;
     height += this.volcanoHeight(x, y, z);
 
     const s1 = visible(330, spacing);
-    if (s1 > 0) height += broad.value(x / 330, y / 330 + 9.2, z / 330) * 5.5 * s1;
+    if (s1 > 0) {
+      const roll = broad.value(x / 330, y / 330 + 9.2, z / 330) * s1;
+      height += roll * 5.5;
+      // Wind and rain strip what stands high, and hollows collect it.
+      this.deep -= roll * 3.2;
+    }
     const s2 = visible(75, spacing);
     if (s2 > 0) height += fine.value(x / 75, y / 75, z / 75 + 4.4) * 0.9 * s2;
 
@@ -422,9 +431,12 @@ export class Terrain {
     return this.look.cloudWorld ? 0 : this.fine.value(x / 1400 + 1.7, y / 1400, z / 1400) * 34;
   }
 
-  /** Mountains: sharp crests that gather in chains, with open country between them. */
+  /**
+   * Mountains: sharp crests that gather in chains, with open country between them. As a share of the
+   * planet's relief, where a usual crest is 1.
+   */
   private rangeHeight(x: number, y: number, z: number, spacing: number): number {
-    const { relief, landforms } = this.look;
+    const { landforms } = this.look;
     const size = 6800 * landforms.span;
     const chain = this.broad.value(x / (size * 2.4) + 4.2, y / (size * 2.4), z / (size * 2.4));
     const mask = smoothstep(-0.06, 0.34, chain);
@@ -446,7 +458,21 @@ export class Terrain {
       share *= 0.46;
       wave *= 0.47;
     }
-    return height * mask * relief * 1.25;
+    return height * mask;
+  }
+
+  /** Crests stand bare. Frost breaks them, what falls lies on the flanks, and soil fills the valleys. */
+  private coverRange(crest: number): void {
+    if (crest <= 0) return;
+    const stands = smoothstep(0.62, 1.05, crest);
+    const flank = smoothstep(0.12, 0.5, crest) * (1 - 0.6 * stands);
+    this.rock = Math.max(this.rock, 0.85 * stands);
+    this.deep = lerp(
+      this.deep,
+      lerp(5, -0.8, smoothstep(0.2, 1, crest)),
+      smoothstep(0, 0.2, crest),
+    );
+    this.coarse = Math.max(this.coarse, 0.62 * flank);
   }
 
   /** Dark seams with a ridge on both sides, where a shell of ice pulls apart. */
