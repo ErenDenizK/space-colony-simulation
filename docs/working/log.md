@@ -4,12 +4,20 @@ Surprises worth remembering, newest first. The [guide](guide.md#learning-as-we-g
 
 An entry is a few lines: what happened, why, and what it cost or saved. Name the model and effort when they mattered.
 
+## 2026-12-25: Towns above the clouds
+
+- **The preview showed deep clouds and the picture pale ones.** A small program had drawn the new deck first, with good shadows. In the real picture, mist that creeps over the ground was also drawn below a town that has no ground, and it filled 900 m of air. When a part looks right alone and wrong in place, look for what lies between it and the eye.
+- **The day that stood for calm weather was a storm.** All pictures for comparison came from year 60.0, and a storm blew then. Look up the weather of a date before tuning anything by it.
+- **A reason thinned out a hundred lines.** A net hung from every raft with works, because the rule was written per raft. The question "what is it for?" gave the right number at once: one for each water plant, and other things elsewhere.
+- **The ring of light was in the picture before anybody could see it.** It is centered on the shadow of the eye, and no view looked there. An effect that depends on where one stands needs a place to stand as well.
+
 ## 2026-12-25: A colony that lives by the calendar
 
 - **One question was answered in four places.** Whether a visitor looks at today was put together from the day, the years, and the followed life, each time a little differently. A reader with scripts found four faults behind it: a picture that jumped eleven years, a button that did something else than it said, news that nobody was told, and a step that pulled people away. One function answers now. If a second place needs the same condition, give it a name first.
 
 ## 2026-12-25: Homes and bodies
 
+- **Homes full of people went dark at night.** Seen from a few hundred meters, the simplifier had closed small windows, moved walls in front of rooms, and thrown away lamps as small parts. A coarser limit for the detail brought that fault close to the eye. An earlier check of the same meshes had found nothing, because it read only the first of four meshes in a file and never said how many it had read. Print what a check has covered, not only what it has found.
 - **Two versions were one house.** The designs offered two seeds of each home, and a comparison of all corners found hardly a millimeter between them. Baking both would have doubled the bytes for nothing. Compare the results before paying for variety.
 - **A new file landed on an old one.** A module for walking people was written to a name that already drew the planets in the sky. Only the status of the work tree showed it, and Git gave the old file back. Look whether a name is free before writing.
 - **The picture had the wrong label.** A sheet promised a home of the grandchildren and showed one of the first crew, because things are numbered by their place in the town and not by age. The tool can now ask for a version by its name.

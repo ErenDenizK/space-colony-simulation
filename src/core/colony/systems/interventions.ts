@@ -107,6 +107,7 @@ function renew(context: ColonyContext, id: number): void {
 function changeShips(context: ColonyContext, coming: boolean): void {
   const { state } = context;
   const { supply } = state;
+  const wereDue = supply.nextShipDay !== null;
   if (!coming) supply.nextShipDay = null;
   else if (supply.nextShipDay !== null) {
     // Ships that were to stay at home after a cut leave after all.
@@ -115,7 +116,7 @@ function changeShips(context: ColonyContext, coming: boolean): void {
       (window) => departureDay(context, window) <= state.clock.day,
     );
   }
-  record(state, {
+  const event = record(state, {
     kind: 'intervention',
     weight: 3,
     text: coming
@@ -123,6 +124,8 @@ function changeShips(context: ColonyContext, coming: boolean): void {
       : 'The program ends. No more ships will come.',
     causes: [{ fact: YOURS }],
   });
+  // What the town lacks from now on leads back to this. Ships that had ended before do not.
+  if (!coming && wereDue) supply.trouble = event;
 }
 
 function breakMachine(context: ColonyContext): void {

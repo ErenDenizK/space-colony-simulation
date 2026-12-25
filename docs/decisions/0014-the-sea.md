@@ -28,6 +28,7 @@ Until now, the long waves faded out where the water got shallow, and lines of no
 - **Without waves, other causes show.** A calm sea leaves a wet rim and pale lines from higher levels. A frozen one gets an ice foot, a crack that opens and closes, and heaps of slabs where the ice runs aground. Methane hardly foams, and its shore is dark.
 - **Triangles are small only in the surf.** The front of a breaker is a meter or two wide. The mesh around the town cuts its triangles in half there, and nowhere else.
 - **Spray is a cloud of soft, flat pieces, and its places are fixed.** The vertex shader works out alone when a wave breaks at each of them, or at one of the twelve stones that look largest. The program sends nothing per frame but the wind and those stones.
+- **A storm does not reach a floor.** Each corner of a building lies at least 0.5 m above the highest climb of the worst storm by the law, or of the ice where the sea is frozen. Before that, people looked only at the middle of a place, and greenhouses hung down the beach into the water. Where no such place is left, a wet one is still taken, so no building is missing.
 
 ## Consequences
 

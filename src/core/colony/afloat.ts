@@ -101,6 +101,23 @@ function freeSlots(state: ColonyState): Map<number, number> {
 /** Things that stand on the outer rafts: they need the wind or the sun, and nobody lives there. */
 const OUTSIDE: readonly StructureKind[] = ['solar-field', 'wind-turbine', 'high-kite'];
 
+/**
+ * Halls that a town has few of and cannot do without for long. Each stands on a raft of its own
+ * while there are rafts enough, so that no single raft takes several down with it.
+ */
+const HALLS: readonly StructureKind[] = ['workshop', 'foundry', 'clinic', 'school'];
+
+/** Halls that take up room on every raft, by its id. */
+function hallsOnRafts(state: ColonyState): Map<number, number> {
+  const halls = new Map<number, number>();
+  for (const structure of state.structures) {
+    if (structure.raft === null || !HALLS.includes(structure.kind) || !takesRoom(structure))
+      continue;
+    halls.set(structure.raft, (halls.get(structure.raft) ?? 0) + 1);
+  }
+  return halls;
+}
+
 /** Homes go to the middle first, then the beds, then the works, and what needs wind last. */
 function orderOf(kind: StructureKind): number {
   if (kind === 'house') return 0;
@@ -121,20 +138,25 @@ export function moor(state: ColonyState): void {
   for (const raft of rafts) raft.cell ??= nextCell(rafts);
   if (homeless.length === 0 || rafts.length === 0) return;
   const free = freeSlots(state);
+  const halls = hallsOnRafts(state);
   const rows = raftRows(state);
   homeless.sort((a, b) => orderOf(a.kind) - orderOf(b.kind) || a.id - b.id);
   for (const structure of homeless) {
     const outward = orderOf(structure.kind) === 3 ? 1 : -1;
     const slots = slotsOf(structure.kind);
     const lacking = ({ id }: Structure): number => Math.max(0, slots - free.get(id)!);
+    const isHall = HALLS.includes(structure.kind);
+    const crowded = ({ id }: Structure): number => (isHall ? (halls.get(id) ?? 0) : 0);
     const [best] = [...rafts].sort(
       (a, b) =>
         lacking(a) - lacking(b) ||
+        crowded(a) - crowded(b) ||
         outward * (rows.get(a.id)! - rows.get(b.id)!) ||
         outward * (b.cell! - a.cell!),
     );
     structure.raft = best!.id;
     free.set(best!.id, free.get(best!.id)! - slots);
+    if (isHall) halls.set(best!.id, (halls.get(best!.id) ?? 0) + 1);
   }
 }
 

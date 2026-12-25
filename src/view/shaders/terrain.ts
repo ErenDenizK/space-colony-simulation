@@ -307,7 +307,7 @@ Skin skinOf(vec3 p, vec3 up, vec3 land, float cover, float worn, inout vec3 colo
   covered *= flat_;
   // Hollows see less of the sky than the ground around them.
   float around = floorAt(at, vec2(0.3, 0.0), vec2(0.0, 0.3)).x;
-  open *= mix(1.0, clamp(1.0 + (here.x - around) * 9.0, 0.45, 1.08), covered);
+  open *= mix(1.0, clamp(1.0 + (here.x - around) * mix(9.0, 4.5, cover), 0.45, 1.08), covered);
   n = normalize(n - vec3(slope.x, 0.0, slope.y) * covered);
 
   float pressed = mix(worn, here.y, covered);
@@ -327,8 +327,11 @@ Skin skinOf(vec3 p, vec3 up, vec3 land, float cover, float worn, inout vec3 colo
   vec3 rock = texture(uStrata, vec2(texture(uNoise, vec3(at, 0.3) / 5.3).r, 0.5)).rgb * 0.85;
   color = mix(color, rock * mix(1.0, 0.62, wet), stone);
   // Below dry ground lies darker ground. Thin crust breaks through to the soil, deep snow only packs.
-  vec3 below = mix(uPlain * mix(0.62, 0.55, uSnowFeel.z * (1.0 - wet) * (1.0 - uWindFeel.w)), mix(uPlain * 0.5, uFrostColor * vec3(0.72, 0.79, 0.88), deep), cover);
-  color = mix(color, below, pressed * mix(0.85, 0.7, cover) * (1.0 - stone));
+  // Packed snow is grayer than the powder around it, because its grains have grown together.
+  vec3 below = mix(uPlain * mix(0.62, 0.55, uSnowFeel.z * (1.0 - wet) * (1.0 - uWindFeel.w)), mix(uPlain * 0.5, color * vec3(0.66, 0.72, 0.79), deep), cover);
+  color = mix(color, below, pressed * mix(0.85, 0.95, cover) * (1.0 - stone));
+  // Where most people go, all that was loose and light is gone, and what is left lies packed.
+  color *= 1.0 - 0.24 * smoothstep(0.35, 0.95, worn) * (1.0 - stone);
   skin.snow *= 1.0 - pressed * (1.0 - deep) * 0.7;
   // Damp soil is dark, and darkest where water stands.
   vec4 patchy = texture(uNoise, vec3(at, 1.7) / 47.0);
@@ -745,11 +748,14 @@ void main() {
   color *= mix(1.0, mix(0.4, 0.58, uCaps.z), cover.damp * (1.0 - ice)) * mix(1.0, 0.7, soaked);
   color = mix(color, max(color * 1.3, mix(vec3(0.46, 0.38, 0.27), vec3(0.62, 0.61, 0.58), uCaps.z)), shore.salt * (1.0 - ice) * (1.0 - wet));
   float cracks = 0.0;
+  float dust = 0.0;
   if (ice * wet > 0.0) {
     vec3 bent = n;
-    vec3 top = iceLook(vPosition, planet, landward, frozen, coast.x, away, up, bent, open, cracks);
+    vec3 top = iceLook(vPosition, planet, landward, frozen, coast.x, away, up, bent, open, cracks, dust);
     n = normalize(mix(n, bent, ice * wet));
-    color = mix(color, mix(top, uSeaColor * 1.6, cracks), wet);
+    // What stays behind from the ice is finer than the dust of the land, and grayer.
+    vec3 left = mix(color, vec3(dot(color, vec3(0.3, 0.5, 0.2))), 0.4) * 0.9;
+    color = mix(color, mix(mix(top, uSeaColor * 1.6, cracks), left, dust), wet);
   }
 #endif
 
@@ -778,7 +784,8 @@ void main() {
   float dug = 1.0;
   if (uRays[0].w > 0.0) color = mix(color, min(color * 1.3 + 0.1, 0.72), 0.8 * raysAt(planet));
 #ifdef SEA
-  dug = 1.0 - wet;
+  // Small stones hit old ice as they hit the land.
+  dug = 1.0 - wet * (1.0 - ice * uSheet.y);
 #endif
   if (block) {
     craters.slope = vec3(0.0);
@@ -813,7 +820,7 @@ void main() {
     float low = pow(clamp(1.0 - dot(mirrored, up), 0.0, 1.0), 3.0);
     vec3 sky = uStarLight * skyAt(altitude, sine) / PI * (1.0 + 0.7 * low + 1.5 * pow(max(dot(mirrored, uStarDirection), 0.0), 4.0)) + uNight;
     float shine = pow(max(dot(normalize(eye + uStarDirection), up), 0.0), 60.0);
-    vec3 sent = wet * ice * 0.22 * fresnel * (sky + uStarLight * starlightAt(altitude, sine) * shine * 0.6);
+    vec3 sent = wet * ice * (1.0 - dust) * 0.22 * fresnel * (sky + uStarLight * starlightAt(altitude, sine) * shine * 0.6);
     result += sent;
     imaged = max(imaged * (1.0 - wet), wet * ice * clamp(dot(sent, vec3(0.333)) / max(dot(result, vec3(0.333)), 1e-9), 0.0, 1.0));
   }

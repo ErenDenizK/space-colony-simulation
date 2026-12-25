@@ -48,6 +48,11 @@ export function neglectAfter(years: number): number {
   return aged / (1 + aged);
 }
 
+/** Years without care that lead to some neglect. The inverse of `neglectAfter`. */
+export function yearsOf(neglect: number): number {
+  return neglect <= 0 ? 0 : HALF_YEARS * Math.pow(neglect / Math.max(1 - neglect, 1e-9), 1 / BEND);
+}
+
 /**
  * Packs everything into the one number that each instance carries, also how white its walls are
  * with frost. The shader reads it back: `steps = floor(x / BED_UNIT)` holds straw, bare, and frost
@@ -126,6 +131,20 @@ function livedIn(state: ColonyState): Map<number, Span[]> {
 function gatheredAt(turn: Turn, day: number): number {
   const passed = day - turn.day;
   return turn.cared ? turn.gathered * Math.exp(-passed / CLEANING_DAYS) : turn.gathered + passed;
+}
+
+/**
+ * How much of a wreck is still there, from 1 down to 0. Where there is no ore, people carry it
+ * away over its last year, and on `clearedDay` nothing is left. What was cut loose is cleared on
+ * the day of its end, and falls in its own way.
+ */
+export function leftOfWreck(
+  { clearedDay, timeline }: Pick<Structure, 'clearedDay' | 'timeline'>,
+  day: number,
+): number {
+  if (clearedDay === null) return 1;
+  const from = Math.max(clearedDay - DAYS_PER_YEAR, timeline.at(-1)!.day);
+  return from < clearedDay ? smoothstep(clearedDay, from, day) : 1;
 }
 
 /** Answers for one run how neglected each structure looks on any day. */

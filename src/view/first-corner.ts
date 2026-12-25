@@ -4,7 +4,8 @@
  * Values that a shader marks as `flat` come from one corner of each triangle. WebGL takes the last
  * one, but cards from Apple can only take the first. To make up for it, the browser writes a new
  * list of corners for every draw call of every picture. With millions of triangles that is a lot of
- * work for nothing, because here all corners of a triangle hold the same.
+ * work for nothing, because here all corners of a triangle hold the same. The tools that make plainer
+ * meshes have to keep it that way, and `tools/objects/thread/glow.test.ts` looks after them.
  */
 
 interface ProvokingVertex {
