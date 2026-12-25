@@ -894,7 +894,9 @@ export class ColonyView {
     const future = this.colonies.length > 1 && pointer.x / pointer.width > this.split ? 1 : 0;
     const colony = this.colonies[future];
     if (settled) colony?.settle();
-    const asked = colony && askAt(this.stage.camera, pointer, colony.answering());
+    const asked =
+      colony &&
+      askAt(this.stage.camera, pointer, colony.answering(), (x, z) => colony.floorAt(x, z));
     return asked ? { asked, future } : null;
   }
 
