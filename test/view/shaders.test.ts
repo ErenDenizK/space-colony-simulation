@@ -139,6 +139,14 @@ describe('programs for the graphics card', () => {
     for (const [call] of source.matchAll(/pow\(1\.0 - (?!phase\b).*/g)) expect(call).toBe('');
   });
 
+  it.each(programs)('%s never takes a root of what a cosine leaves below 0', (_, source) => {
+    for (const { 1: name, index } of source.matchAll(/sqrt\(1\.0 - (\w+) \* \1\)/g)) {
+      const before = source.slice(0, index);
+      const made = before.slice(before.lastIndexOf(`float ${name} = `)).split('\n')[0]!;
+      if (made.includes('dot(')) expect(made).toMatch(/= clamp\(/);
+    }
+  });
+
   it('draws every body in the sky with one texture', () => {
     const uniforms = declared(preprocessed(bodies.BODY_FRAGMENT, {}), 'uniform');
     expect(uniforms.map(({ type }) => type)).toEqual(['sampler3D']);

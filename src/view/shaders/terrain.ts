@@ -429,8 +429,6 @@ centroid in vec4 vCover;
 in float vSea;
 centroid in float vHole; // meters that craters add to the ground, below 0 in them
 layout(location = 0) out vec4 outColor;
-// Nothing brighter fits into the picture, and one broken pixel would spread over half of it.
-#define BRIGHTEST 6e4
 
 /** Slope of small billows on a cloud deck. It fades where they get too small to see. */
 vec3 billows(vec3 planet, float foot) {
@@ -588,7 +586,7 @@ void main() {
   if (wet >= 1.0 && ice <= 0.0 && sea < -4.0 * edge && shore.depth > 1.5) {
     // Open water has nothing in common with the ground, and most of the picture may be water.
     Light above = lightAt(vPosition, up, open, uPlain);
-    outColor = vec4(clamp(waterAt(vPosition, up, eye, away, uPlain * 0.6, planet, above, shore), 0.0, BRIGHTEST), 1.0);
+    outColor = vec4(waterAt(vPosition, up, eye, away, uPlain * 0.6, planet, above, shore), 1.0);
     return;
   }
 #endif
@@ -763,7 +761,7 @@ void main() {
   }
 #endif
   // Above 1, the last number says how much of this light is a mirror image. See COMPOSE_FRAGMENT.
-  outColor = vec4(clamp(result, 0.0, BRIGHTEST), 1.0 + imaged);
+  outColor = vec4(result, 1.0 + imaged);
 }
 `;
 

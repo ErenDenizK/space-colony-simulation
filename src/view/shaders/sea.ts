@@ -285,7 +285,7 @@ vec3 skyToward(vec3 from, vec3 ray, float spread) {
 /** Share of light mirrored by water whose waves lean by \`spread\` (after Bruneton et al. 2010). */
 float mirrorShare(float cosine, float spread) {
   // Two directions that are nearly the same can have a cosine a little above 1.
-  float grazing = pow(max(1.0 - cosine, 0.0), 5.0 * exp(-2.69 * spread)) / (1.0 + 22.7 * pow(spread, 1.5));
+  float grazing = pow(clamp(1.0 - cosine, 0.0, 1.0), 5.0 * exp(-2.69 * spread)) / (1.0 + 22.7 * pow(spread, 1.5));
   return uRipple.y + (1.0 - uRipple.y) * grazing;
 }
 
@@ -295,7 +295,7 @@ float mirrorShare(float cosine, float spread) {
  */
 float glitter(vec3 n, vec3 eye, vec3 toLight, float variance, float ahead) {
   vec3 middle = normalize(eye + toLight);
-  float c = max(dot(middle, n), 1e-3);
+  float c = clamp(dot(middle, n), 1e-3, 1.0);
   float c2 = c * c;
   float lean = (1.0 - c2) / c2;
   float crowd = exp(-min(lean / (2.0 * variance), 60.0)) / (2.0 * PI * variance * c2 * c2);
@@ -409,7 +409,7 @@ vec3 lampsOnWater(vec3 p, vec3 n, vec3 eye, float ahead, float variance) {
     if (front <= 0.0) continue;
     // Most of the sea lies beside the path of any one lamp.
     vec3 middle = normalize(eye + toLamp);
-    float c = max(dot(middle, n), 1e-3);
+    float c = clamp(dot(middle, n), 1e-3, 1.0);
     // Seen from the water, the window covers a part of the sky. Close by, its own size blurs it.
     float covers = lamp.w * front / (d2 + lamp.w);
     if (1.0 - c * c > c * c * 20.0 * (variance + covers * 0.08)) continue;
@@ -467,7 +467,7 @@ vec3 waterAt(vec3 p, vec3 up, vec3 eye, float away, vec3 bed, vec3 planet, Light
   // A wave that turns away from the eye is hidden by the one before it.
   float turned = dot(n, eye);
   if (turned < 0.04) n = normalize(n + eye * (0.04 - turned));
-  float ahead = max(dot(n, eye), 0.02);
+  float ahead = clamp(dot(n, eye), 0.02, 1.0);
   float variance = 0.5 * waves.lost + 1e-5;
   float spread = sqrt(variance);
 
@@ -820,7 +820,7 @@ void wash(vec3 p, vec4 coast, vec2 fall, float foot, float away, inout Shore sho
 
 /** Light that a film of water on the beach throws to the eye: the sky, and the star. */
 vec3 filmLight(vec3 p, vec3 up, vec3 eye, Light level) {
-  float ahead = max(dot(up, eye), 0.02);
+  float ahead = clamp(dot(up, eye), 0.02, 1.0);
   vec3 mirrored = reflect(-eye, up);
   vec3 light = skyToward(p - uCenter, mirrored, 0.03) * mirrorShare(ahead, 0.05);
   float sine = dot(up, uStarDirection);
