@@ -128,6 +128,48 @@ function onScreen(eye: EyePose, point: Vector3, aspect: number): [number, number
   ];
 }
 
+describe('the giant on the way out', () => {
+  for (const aspect of [1.6, 390 / 340, 0.8, 390 / 844])
+    it(`stays in the picture that began with it, ${aspect.toFixed(2)}`, () => {
+      for (const turnDegrees of [-75, 75]) {
+        const path = ways({
+          ...CASES['a moon with its giant at -75 degrees']!,
+          inputs: { ...GIANTS_MOON, giant: { ...GIANTS_MOON.giant!, turnDegrees } },
+        });
+        expect(path.rising).toBe(true);
+        const start = descentPose(downFrom(path), 0, aspect);
+        const giant = path.center.clone().add(path.giant!);
+        let most = 0;
+
+        for (let u = 0; u <= 0.6; u += 0.01) {
+          const eye = outwardPose(path, start, u, aspect);
+          const [x, y, deep] = onScreen(eye, giant, aspect);
+          const half = path.giantRadius / deep / Math.tan((eye.fieldOfView * Math.PI) / 360);
+
+          most = Math.max(most, Math.abs(x) + half / aspect, Math.abs(y) + half);
+        }
+
+        expect(most).toBeLessThan(1);
+      }
+    });
+});
+
+describe('the star on the way out', () => {
+  for (const name of ['Mars', 'a world that never turns'])
+    for (const aspect of [1.6, 390 / 340])
+      it(`stays in the picture once the eye is behind the world: ${name}, ${aspect.toFixed(2)}`, () => {
+        const path = ways(CASES[name]!);
+        const start = descentPose(downFrom(path), 0, aspect);
+        const star = path.center.clone().add(path.star!);
+        let most = 0;
+        for (let u = 0.36; u <= 1; u += 0.01) {
+          const [x, y] = onScreen(outwardPose(path, start, u, aspect), star, aspect);
+          most = Math.max(most, Math.abs(x), Math.abs(y));
+        }
+        expect(most).toBeLessThan(0.97);
+      });
+});
+
 describe('the way out into the system', () => {
   for (const [name, one] of Object.entries(CASES))
     for (const aspect of ASPECTS)
@@ -157,7 +199,7 @@ describe('the way out into the system', () => {
           const [x, y, deep] = onScreen(pose, path.center, aspect);
           if (deep <= 0) worst.behind += 1;
           // In orbit, the world may reach over the edge. Once it is small, it has to stay.
-          if (away > 4 * RADIUS) worst.aside = Math.max(worst.aside, Math.abs(x), Math.abs(y));
+          if (away > 6 * RADIUS) worst.aside = Math.max(worst.aside, Math.abs(x), Math.abs(y));
           if (path.giant)
             worst.giant = Math.min(
               worst.giant,
@@ -166,7 +208,7 @@ describe('the way out into the system', () => {
           before = pose;
         }
         // Past a giant, the eye goes half around the world, which stays in the middle meanwhile.
-        const spinning = one.spun ? 0.0035 : path.giant ? 0.004 : 0.0014;
+        const spinning = one.spun ? 0.0045 : path.star ? 0.004 : 0.0014;
         expect(worst.step).toBeLessThan(0.012);
         expect(worst.pace).toBeLessThan(0.0002);
         expect(worst.turn).toBeLessThan(spinning);

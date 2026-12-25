@@ -1333,7 +1333,8 @@ function showChart(): void {
   // A planet that slides out of the picture takes its own words along.
   if (seen && view.slide === 0) said = remarks(facts, run?.state ?? null, day, view.homeAu);
   const edge = innerWidth > 760 ? 28 : 20;
-  const folded = small.classList.contains('open') ? 48 : 0;
+  // What stands above the lower edge: the few words of a folded sheet, or the tab that folds it.
+  const folded = small.classList.contains('open') ? 48 : bottom > 0 ? 16 : 0;
   chart.node.style.opacity = String(Math.max(0, 1 - Math.abs(view.slide) * 3));
   chart.show(seen, said, innerWidth, innerHeight, {
     left: left * innerWidth + edge,

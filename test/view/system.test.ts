@@ -255,7 +255,8 @@ describe('the way out from every world', () => {
             const away = to.length();
             worst.step = Math.max(worst.step, eye.position.distanceTo(before.position) / away);
             before = eye;
-            if (away < 4 * radius) continue;
+            // While the world is large, its edge in the picture is enough.
+            if (away < 6 * radius) continue;
             const ahead = eye.target.clone().sub(eye.position).normalize();
             const right = ahead.clone().cross(eye.up).normalize();
             const high = Math.tan((eye.fieldOfView * Math.PI) / 360) * to.dot(ahead);

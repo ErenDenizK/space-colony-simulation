@@ -32,6 +32,8 @@ const GAP = 12;
 const BESIDE = 10;
 const LINE = 22;
 const LETTER = 7.4;
+/** While a body is larger than this share of the picture's height, nothing needs a name. */
+const LARGE = 0.13;
 /** Least distance between two points of which both get a name. */
 const APART = 26;
 const SIDES = ['right', 'left', 'below', 'above'] as const;
@@ -184,10 +186,13 @@ export class Chart {
     this.words.style.maxWidth = `${room.right - room.left}px`;
   }
 
-  private name({ marks, way }: SystemChart, width: number, height: number, room: Room): void {
+  private name({ marks: all, way }: SystemChart, width: number, height: number, room: Room): void {
+    const marks = all.some(({ radius }) => radius > LARGE) ? [] : all;
+    // Without a giant, the neighbors are in the picture as soon as the star is.
+    const row = marks.some(({ kind }) => kind === 'giant') ? 0.76 : 0.3;
     const there = joined(
       marks
-        .filter(({ kind }) => way > (kind === 'colony' ? 0.3 : kind === 'giant' ? 0.36 : 0.76))
+        .filter(({ kind }) => way > (kind === 'colony' ? 0.3 : kind === 'giant' ? 0.36 : row))
         .map((mark) => ({
           ...mark,
           x: mark.x * width,
