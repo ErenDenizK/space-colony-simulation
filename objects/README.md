@@ -19,6 +19,12 @@ Take pictures without a graphics card, about 4 seconds each:
 node tools/shoot.mjs --object house --setting day,night,starless --view far,near,close --out .shots --sheet
 ```
 
+A free camera sees everything, so look at an object from everywhere before you call it done. One sheet shows eight directions, the same from above, and four each from 40 m and 150 m at the size they have in the page:
+
+```sh
+node tools/shoot.mjs --object house --setting day --view near --query round=1 --size 2880x720 --out .shots/round
+```
+
 Settings: `day`, `night`, `starless` (no light but the object's own), `ice`, and `clouds` (above a sea of clouds, on a deck). The seed and the parameters (with `p.` in front) go into `--query`, for example `--query "seed=5&p.bays=4&p.windows=2"`.
 
 Many objects together, as listed in `src/settlements.ts`:

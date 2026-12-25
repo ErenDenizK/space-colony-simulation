@@ -3,13 +3,14 @@ import { Vector3 } from 'three';
 import type { CameraShot } from './contract';
 import { loadDefinition, OBJECT_IDS } from './registry';
 import { findSettlement, SETTLEMENT_IDS } from './settlements';
-import { allShots, applyShot } from './stage/cameras';
+import { allShots, applyShot, roundShots } from './stage/cameras';
 import { findSetting, SETTING_IDS } from './stage/settings';
 import { type ObjectCost, Stage } from './stage/stage';
 
 /**
  * URL: ?object=<id>&setting=day|night|starless|ice|clouds&view=far|near|close&still=1&time=4&p.length=9
  * or ?settlement=soil&view=wide for many objects together.
+ * or ?object=<id>&round=1 for one sheet with views from everywhere, see `roundShots`.
  * `still` draws one frame, hides the controls, and reports through `window.stageReport`.
  */
 declare global {
@@ -98,6 +99,27 @@ function settlementScene(id: string): Scene {
   };
 }
 
+const ROUND = { columns: 8, width: 360, height: 240 };
+
+/** Draws all views of the walk around an object onto one sheet, from one built scene. */
+function drawRound(stage: Stage, canvas: HTMLCanvasElement, shots: CameraShot[]): void {
+  const { columns, width, height } = ROUND;
+  const sheet = document.createElement('canvas');
+  sheet.width = columns * width;
+  sheet.height = Math.ceil(shots.length / columns) * height;
+  const paper = sheet.getContext('2d');
+  stage.setSize(width, height, 1);
+  shots.forEach((shot, index) => {
+    applyShot(stage.camera, shot);
+    stage.render(4);
+    // The browser clears the canvas after this task, so the copy has to follow at once.
+    const row = Math.floor(index / columns);
+    paper?.drawImage(canvas, (index % columns) * width, row * height, width, height);
+  });
+  sheet.style.cssText = 'position:fixed;inset:0;z-index:9';
+  document.body.append(sheet);
+}
+
 async function start(): Promise<void> {
   const canvas = document.querySelector<HTMLCanvasElement>('#view');
   if (!canvas) throw new Error('The page has no canvas');
@@ -128,6 +150,14 @@ async function start(): Promise<void> {
   // In a settlement the nearest lamps to the camera may be behind somebody's back.
   if (settlementId) stage.lampFocus = target;
 
+  if (query.get('round') === '1') {
+    const definition = await loadDefinition(objectId);
+    const began = performance.now();
+    document.querySelector('#controls')?.setAttribute('hidden', '');
+    drawRound(stage, canvas, Object.values(roundShots(definition, ROUND.height)));
+    window.stageReport = { cost: stage.measure(), frameMilliseconds: performance.now() - began };
+    return;
+  }
   if (still) {
     document.querySelector('#controls')?.setAttribute('hidden', '');
     const began = performance.now();
