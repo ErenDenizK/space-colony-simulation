@@ -5,7 +5,7 @@ import { derivePlanet } from '../../src/core/planet/physics.ts';
 import { PRESETS } from '../../src/core/planet/presets.ts';
 import { buildAirTables, lightAtSite } from '../../src/view/air.ts';
 import { createLook } from '../../src/view/look.ts';
-import { airIn, buildStormAir, hazeIn, stormDepthOn } from '../../src/view/weather.ts';
+import { airIn, buildStormAir, cloudsIn, hazeIn, stormDepthOn } from '../../src/view/weather.ts';
 
 const mars = PRESETS.find(({ id }) => id === 'mars')!;
 const look = createLook(mars, derivePlanet(mars.parameters));
@@ -41,6 +41,30 @@ describe('the air in a storm', () => {
   it('is the calm air on a calm day', () => {
     expect(airIn(calm, storms, 0)).toBe(calm);
     expect(airIn(calm, [], 5)).toBe(calm);
+  });
+});
+
+describe('a storm where the simulation knows no dust', () => {
+  const maren = PRESETS.find(({ id }) => id === 'maren')!;
+  const wet = createLook(maren, derivePlanet(maren.parameters));
+
+  it('is made of clouds and of fog so low that hills rise out of it', () => {
+    const fog = hazeIn(wet, 4);
+    expect(fog.extinction[1]).toBeGreaterThan(4 * wet.haze.extinction[1]);
+    expect(fog.scaleHeight).toBeLessThan(0.6 * wet.haze.scaleHeight);
+    expect(cloudsIn(wet, 4).coverage).toBeGreaterThan(wet.cloud.coverage + 0.1);
+    expect(cloudsIn(wet, 4).coverage).toBeLessThan(1);
+  });
+
+  it('leaves calm days and dusty worlds as they are', () => {
+    expect(hazeIn(wet, 0)).toEqual(wet.haze);
+    expect(cloudsIn(wet, 0)).toEqual({
+      coverage: wet.cloud.coverage,
+      opticalDepth: wet.cloud.opticalDepth,
+      fair: wet.cloud.fair,
+    });
+    expect(cloudsIn(look, 8).coverage).toBeCloseTo(look.cloud.coverage, 10);
+    expect(hazeIn(look, 8).scaleHeight).toBeGreaterThan(look.haze.scaleHeight);
   });
 });
 

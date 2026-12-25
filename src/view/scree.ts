@@ -29,6 +29,10 @@ export interface FallenBlock extends Rest {
 }
 
 export interface Scree {
+  /**
+   * `BLOCK_CORNERS` for each block. The height is above the ground below its middle, because only
+   * the finished mesh knows where it draws that ground.
+   */
   positions: number[];
   /** One normal for each corner, from -1 to 1. */
   normals: number[];
@@ -62,6 +66,8 @@ const LEAST_ANGLE = 0.0015;
 /** Rings of corners from the top of a block down into the ground, and corners in each of them. */
 const DOWN = [0.62, 1.15, 1.7, 2.5];
 const SIDES = 6;
+/** Corners of one block. */
+export const BLOCK_CORNERS = 1 + DOWN.length * SIDES;
 
 export function layScree(terrain: Terrain, frame: SiteFrame): Scree {
   const scree: Scree = {
@@ -74,7 +80,6 @@ export function layScree(terrain: Terrain, frame: SiteFrame): Scree {
     starts: [],
     blocks: [],
   };
-  const R = terrain.look.radius;
   const at = (angle: number, r: number) =>
     directionFromSite(frame, Math.sin(angle) * r, 0, Math.cos(angle) * r);
   const radius = (ring: number): number => FROM * Math.pow(FARTHEST_BLOCK / FROM, ring / RINGS);
@@ -121,7 +126,6 @@ export function layScree(terrain: Terrain, frame: SiteFrame): Scree {
       );
       if (!rest) continue;
       const [x, z] = [sin * r, cos * r];
-      const y = Math.sqrt(Math.max(0, (R + height) ** 2 - r * r)) - frame.distance;
       const block = {
         ...rest,
         x,
@@ -132,7 +136,7 @@ export function layScree(terrain: Terrain, frame: SiteFrame): Scree {
         chance: random.integer(0, 255) / 255,
       };
       scree.blocks.push(block);
-      addBlock(scree, block, y);
+      addBlock(scree, block);
       while (scree.holes.length < scree.shades.length) scree.holes.push(crater);
     }
   }
@@ -168,8 +172,8 @@ function plainOf(variant: number): { places: Point[]; normals: Point[] } {
   return made;
 }
 
-/** Adds a block with few corners. The height y is that of the ground below its middle. */
-function addBlock(scree: Scree, block: FallenBlock, y: number): void {
+/** Adds a block with few corners. */
+function addBlock(scree: Scree, block: FallenBlock): void {
   const { size, deep, heading, roll, chance } = block;
   const [sinH, cosH, sinR, cosR] = [
     Math.sin(heading),
@@ -186,7 +190,7 @@ function addBlock(scree: Scree, block: FallenBlock, y: number): void {
   const { places, normals } = plainOf(block.variant);
   places.forEach((place, i) => {
     const at = turned(place);
-    scree.positions.push(block.x + at[0] * size, y + (at[1] - deep) * size, block.z + at[2] * size);
+    scree.positions.push(block.x + at[0] * size, (at[1] - deep) * size, block.z + at[2] * size);
     scree.normals.push(...turned(normals[i]!));
     scree.shades.push(chance);
     scree.above.push(at[1] - deep);

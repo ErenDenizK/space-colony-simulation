@@ -18,6 +18,7 @@ import { yearsOf } from './neglect.ts';
 import { objectModel, type ObjectKind } from './objects/catalog.ts';
 import type { ObjectModel } from './objects/model.ts';
 import type { Placement } from './settlement.ts';
+import type { Lying } from './traces.ts';
 
 /** Something that stands in the wind. Lengths are in meters. */
 export interface Obstacle {
@@ -81,6 +82,8 @@ export interface Settling {
   obstacles: Obstacle[];
   doorsteps: Doorstep[];
   touching: Touching[];
+  /** What disasters have left. */
+  traces: readonly Lying[];
   /** Whether the foot of something is only a guess, because its mesh has not arrived. */
   isRough: boolean;
   /** Models whose mesh is still too coarse to say exactly where they touch the ground. */
@@ -101,6 +104,8 @@ export interface Standing {
 
 /** Below this, no gust ever keeps sand moving. Matches the ripples of `deriveFooting`. */
 const LEAST_REACH = 0.25;
+/** How far a thing has risen, from 0 to 1, when the ground around it begins to settle. */
+export const SETTLES_FROM = 0.3;
 /** Years in which a drift grows to two thirds where gusts just reach the wind that lifts sand. */
 const DRIFT_YEARS = 3;
 
@@ -189,8 +194,11 @@ export interface Treading {
   walks: number;
 }
 
-/** Share of a way that so many walks have pressed. The same as in the shader. */
-export const trampled = (walks: number): number => 1 - exp(-0.075 * walks);
+/**
+ * Share of a way that so many walks have pressed. The same as in the shader. It keeps growing for
+ * hundreds of walks, so the middle of a busy way still differs from its sides.
+ */
+export const trampled = (walks: number): number => walks / (walks + 13);
 
 /**
  * What many feet do to this ground. One step goes in as deep as `sinkMillimeters`, and a way more
@@ -305,6 +313,7 @@ export function settlingOf(
   placements: readonly Placement[],
   standing: (row: number) => Standing,
   footing: Footing,
+  traces: readonly Lying[] = [],
 ): Settling {
   const pads: Pad[] = [];
   const obstacles: Obstacle[] = [];
@@ -319,7 +328,7 @@ export function settlingOf(
   const shielded = (1 - driftAfter(Infinity, footing)) * (footing.windReach === 0 ? 1 : 0.45);
   placements.forEach((p, row) => {
     const { risen, years, neglect, slope } = standing(row);
-    if (risen < 0.3) return;
+    if (risen < SETTLES_FROM) return;
     const isStone = p.kind === 'boulder';
     const model = objectModel(p.kind, p.variant);
     const measured = isStone || p.kind === 'stone' ? guessedFoot(model) : footOf(model);
@@ -350,9 +359,8 @@ export function settlingOf(
         halfWidth: 0.46 * model.width * p.scale,
         halfDepth: 0.5 * model.depth * p.scale,
         slope,
-        // Its weight presses it in, and what the wind brings covers its lowest edge. A slab that
-        // people drive over stays clear.
-        sunk: Math.min(0.6 * sink + 0.05 * grown, 0.06 * foot.height * p.scale),
+        // Its weight presses it in. A slab that people drive over stays clear.
+        sunk: Math.min(0.6 * sink, 0.06 * foot.height * p.scale),
       });
     const stands = standingOn(p, foot);
     obstacles.push({
@@ -368,18 +376,51 @@ export function settlingOf(
     });
     obstacles.push(...heapsAt(p, model, obstacles.at(-1)!));
   });
-  return { fresh, pads, obstacles, doorsteps, touching, isRough, vague: [...vague] };
+  return { fresh, pads, obstacles, doorsteps, touching, traces, isRough, vague: [...vague] };
 }
 
 /** How wide the bank around a pad is, in meters, where the ground lies so far above or below it. */
 const bankWidth = (level: number): number => 1.2 + 2 * Math.abs(level);
 
-/** How far people have dug or filled the ground at a place, in meters. The same as in the shader. */
+/** Farther than this beside a pad, its bank has ended, in meters. */
+export const PAD_BANK = 12;
+/** How far a pad and its bank reach from its middle, in meters. */
+const padReach = (pad: Pad): number => pad.halfWidth + pad.halfDepth + PAD_BANK;
+
+/** Width of the cells in which pads are found quickly, in meters. */
+const CELL = 32;
+const cellOf = (i: number, k: number): number => i * 65_536 + k;
+const cells = new WeakMap<readonly Pad[], ReadonlyMap<number, readonly Pad[]>>();
+
+/** The pads around each cell. Everybody outside asks for the ground at every step. */
+function cellsOf(pads: readonly Pad[]): ReadonlyMap<number, readonly Pad[]> {
+  const known = cells.get(pads);
+  if (known) return known;
+  const found = new Map<number, Pad[]>();
+  for (const pad of pads) {
+    const reach = padReach(pad);
+    const last = (at: number): number => Math.floor((at + reach) / CELL);
+    for (let i = Math.floor((pad.x - reach) / CELL); i <= last(pad.x); i += 1)
+      for (let k = Math.floor((pad.z - reach) / CELL); k <= last(pad.z); k += 1) {
+        const list = found.get(cellOf(i, k));
+        if (list) list.push(pad);
+        else found.set(cellOf(i, k), [pad]);
+      }
+  }
+  cells.set(pads, found);
+  return found;
+}
+
+/**
+ * How far people have dug or filled the ground at a place, in meters. The same as in the shader.
+ * The list must not change after the first question about it.
+ */
 export function padLift(pads: readonly Pad[], x: number, z: number): number {
   let lift = 0;
-  for (const pad of pads) {
+  const near = cellsOf(pads).get(cellOf(Math.floor(x / CELL), Math.floor(z / CELL)));
+  for (const pad of near ?? []) {
     const [dx, dz] = [x - pad.x, z - pad.z];
-    const reach = pad.halfWidth + pad.halfDepth + 12;
+    const reach = padReach(pad);
     if (Math.abs(dx) > reach || Math.abs(dz) > reach) continue;
     const [sin, cos] = [Math.sin(pad.heading), Math.cos(pad.heading)];
     const away = Math.hypot(

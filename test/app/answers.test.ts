@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { answerTo, wordOn } from '../../src/app/answers.ts';
 import { runColony } from '../../src/core/colony/engine.ts';
 import { stonesOf } from '../../src/core/colony/stones.ts';
-import { DAYS_PER_YEAR } from '../../src/core/colony/types.ts';
+import { DAYS_PER_YEAR, type ColonyEvent, type ColonyState } from '../../src/core/colony/types.ts';
 import { createExperiment } from '../../src/core/experiment.ts';
 import { PRESETS } from '../../src/core/planet/presets.ts';
 import { ErrandRecord } from '../../src/view/errands.ts';
@@ -74,6 +74,37 @@ describe('answers', () => {
         const { ending } = timeline.findLast((change) => change.day <= day) ?? {};
         if (ending) expect(text).toContain(`year ${Math.floor(timeline.at(-1)!.day / 365)}`);
       }
+  });
+
+  it('tell where the crack in a wall comes from, and not before the quake', () => {
+    const house = state.structures.find(
+      ({ kind, builtDay }) => kind === 'house' && builtDay < 400,
+    )!;
+    const event = {
+      weight: 1 as const,
+      text: '',
+      people: [],
+      structures: [house.id],
+      causes: [],
+    };
+    const quake = state.log.length;
+    const shaken = (...quakeDays: number[]): ColonyState => ({
+      ...state,
+      log: quakeDays.reduce<ColonyEvent[]>(
+        (log, day) => [
+          ...log,
+          { ...event, id: log.length, day, kind: 'quake' },
+          { ...event, id: log.length + 1, day, kind: 'failure', causes: [{ event: log.length }] },
+        ],
+        [...state.log],
+      ),
+    });
+    const asked = { kind: 'structure', structure: house.id } as const;
+    const textOf = (one: ColonyState, day: number): string => answerTo(one, asked, day)!.text;
+    expect(shaken(400).log[quake]!.kind).toBe('quake');
+    expect(textOf(shaken(400), 390)).toBe(textOf(state, 390));
+    expect(textOf(shaken(400), 500)).toBe(`${textOf(state, 500)} A quake cracked it in year 1.`);
+    expect(textOf(shaken(400, 800), 900)).toContain('cracked it 2 times, the last time in year 2.');
   });
 
   it('are silent about a figure that nobody is left to be', () => {

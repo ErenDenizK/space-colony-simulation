@@ -23,7 +23,9 @@ import {
   recordDeaths,
   structureName,
   typeOf,
+  eventsOf,
 } from '../colony.ts';
+import { stormWind, waveMeters } from '../afloat.ts';
 import { longNight, watchLongNight } from '../polar-night.ts';
 import { breakStructure, ruinStructure } from '../trouble.ts';
 import {
@@ -149,27 +151,33 @@ function runStorms(context: ColonyContext): void {
   // Most storms are small. A rare one hides the sky for a season.
   const strength = clamp(exp(random.normal(-0.15, 0.5)), 0.4, 2.8);
   const floating = facts.site.kind === 'floating';
-  const days = floating ? random.logBetween(10, 40) : random.logBetween(10, 160);
+  const atSea = facts.site.kind === 'sea';
+  // Dust stays in the air for a season. Wind over a sea blows itself out.
+  const longest = floating ? 40 : atSea ? 30 : 160;
+  const days = random.logBetween(10, longest);
   const depth = facts.stormOpticalDepth * strength;
   const force = floating ? 0 : strength * gustForce(facts);
   // Without light to lose and without wind to fear, a storm is only weather.
   const lit = facts.star !== null && facts.site.panelLight > 2;
   const matters = floating || lit || force > 0.1;
   const heavy = matters && (strength > 1.4 || days > 110);
+  const waves = atSea ? describeWaves(context, strength) : null;
   const event = record(state, {
     kind: ordered ? 'intervention' : 'storm',
-    weight: heavy ? 2 : matters && days > 30 ? 1 : 0,
+    weight: waves ? waves.weight : heavy ? 2 : matters && days > 30 ? 1 : 0,
     text: floating
       ? 'The platform is carried into a belt of violent updrafts.'
-      : heavy
-        ? lit
-          ? isDusty(context)
-            ? 'A great dust storm rises and hides the sky.'
-            : 'A great storm rises and hides the sky.'
-          : 'A great storm rises. Nobody can see the next house.'
-        : force > 0.5
-          ? 'A storm rises, and nobody goes outside without a rope.'
-          : 'A storm rises.',
+      : waves
+        ? waves.text
+        : heavy
+          ? lit
+            ? isDusty(context)
+              ? 'A great dust storm rises and hides the sky.'
+              : 'A great storm rises and hides the sky.'
+            : 'A great storm rises. Nobody can see the next house.'
+          : force > 0.5
+            ? 'A storm rises, and nobody goes outside without a rope.'
+            : 'A storm rises.',
     causes: [
       {
         fact: ordered
@@ -200,6 +208,27 @@ function runStorms(context: ColonyContext): void {
       }
     }
   }
+}
+
+/** From here on, waves are worth a line of their own, in meters (invented). */
+const HIGH_WAVES = 4;
+const FLOOR_METERS = 2.8;
+const FLOORS = ['two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
+
+/** What a storm does to the sea. The first high waves are news, and later ones are weather. */
+function describeWaves(
+  { facts, state }: ColonyContext,
+  strength: number,
+): { text: string; weight: 0 | 1 } {
+  const wind = stormWind(facts.site.windMetersPerSecond, strength);
+  const meters = waveMeters(facts, wind);
+  if (meters < HIGH_WAVES) return { text: 'A storm rises, and the town heaves.', weight: 0 };
+  const floors = FLOORS[Math.round(meters / FLOOR_METERS) - 2];
+  const text = floors
+    ? `A storm raises waves as high as a house of ${floors} floors.`
+    : 'A storm raises waves higher than any house.';
+  const first = !eventsOf(state, 'storm').some(({ weight }) => weight > 0);
+  return { text: `${text} The outer rafts take them.`, weight: first ? 1 : 0 };
 }
 
 export function describeRate(perYear: number): string {
@@ -312,7 +341,8 @@ function kneading({ giant, tidalHeat, heatFromBelow }: PlanetFacts): EventCause[
 
 function runQuakes(context: ColonyContext): void {
   const { state, facts } = context;
-  if (facts.site.kind === 'floating') return;
+  // In the air and on a deep sea, nobody feels the ground shake.
+  if (facts.site.kind !== 'ground') return;
   const random = luck(context, 'quake');
   if (isSpared(context) || !random.chance(chanceWithin(facts.quakesPerYear, STEP_DAYS))) return;
   const strength = exp(random.normal(-0.6, 0.9));

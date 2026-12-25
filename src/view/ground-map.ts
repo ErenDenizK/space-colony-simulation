@@ -32,6 +32,7 @@ import {
 import { ContactImages } from './contact.ts';
 import type { Bank, Doorstep, Obstacle, Settling, Treading } from './settling.ts';
 import { SETTLING_FRAGMENT, SETTLING_VERTEX } from './shaders/settled.ts';
+import { TRACE_CODES } from './traces.ts';
 import type { Ring } from './warmth.ts';
 import type { Stretch } from './ways.ts';
 
@@ -52,6 +53,7 @@ export const NOTHING: Settling = {
   obstacles: [],
   doorsteps: [],
   touching: [],
+  traces: [],
   isRough: false,
   vague: [],
 };
@@ -204,7 +206,7 @@ export class GroundMap {
     { height, reach, snow }: Bank,
     { sink, walks, bowl }: Treading,
   ): void {
-    const { pads, obstacles, doorsteps, touching } = settling;
+    const { pads, obstacles, doorsteps, touching, traces } = settling;
     this.press.value.set(sink, walks, bowl);
     this.standing = settling;
     this.rain.value = rain;
@@ -218,7 +220,17 @@ export class GroundMap {
         ...[p.slope[0], p.slope[1], p.sunk, 0],
       ]),
     );
-    fill([this.laid], obstacles.map(rowOf));
+    fill(
+      [this.laid],
+      [
+        ...obstacles.map(rowOf),
+        ...traces.map((t) => [
+          ...[t.x, t.z, Math.sin(t.heading), Math.cos(t.heading)],
+          ...[t.halfWidth, t.halfDepth, t.depth, t.chance],
+          ...[t.left, 0, TRACE_CODES[t.kind], 0],
+        ]),
+      ],
+    );
     fill(
       [this.heaped],
       obstacles.filter(({ banked, isStone }) => banked > 0 && !isStone).map(rowOf),

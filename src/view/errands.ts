@@ -17,6 +17,7 @@ import {
   type StructureKind,
 } from '../core/colony/types.ts';
 import { RandomStream } from '../core/random.ts';
+import { BOARDING_DAYS } from './pad.ts';
 import { awakeAtHome, habitOf, statusAt } from './windows.ts';
 
 /** Reasons to go out. Whoever has several follows the first one. */
@@ -87,7 +88,7 @@ const BROUGHT = 9;
 const NEW_STONE_DAYS = 40;
 /** Days after the day of a death, in each later year. */
 const REMEMBERED_DAYS = 10;
-/** Days around a landing or a departure. */
+/** Days after a landing in which newcomers walk from the ship. */
 const SHIP_DAYS = 20;
 const NEWBORN_DAYS = 20;
 /** How much the dead have to have meant to those who come in later years. */
@@ -339,7 +340,7 @@ export class ErrandRecord {
       if (!here.isFree(person)) continue;
       const { arrivedDay, bornHere, end } = person;
       const came = !bornHere && arrivedDay > 0 && day - arrivedDay < SHIP_DAYS;
-      const goes = end?.kind === 'left' && end.day - day < SHIP_DAYS;
+      const goes = end?.kind === 'left' && end.day - day <= BOARDING_DAYS;
       if (!came && !goes) continue;
       const home = here.homeOf(person)!;
       const key = `${came} ${home}`;

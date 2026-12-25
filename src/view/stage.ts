@@ -108,8 +108,10 @@ import { SPRAY_FRAGMENT, SPRAY_VERTEX } from './shaders/spray.ts';
 import { SHORE_STONES, pickStones } from './shore-stones.ts';
 import { sprayPlaces } from './spray.ts';
 import { Water } from './water.ts';
-import { airIn, hazeIn, type StormAir } from './weather.ts';
+import { airIn, cloudsIn, hazeIn, wetStorm, type StormAir } from './weather.ts';
+import { RIDE_CELLS } from './riding.ts';
 import { SURF_STEP } from './shore-mesh.ts';
+import { ventNumbers } from './vents.ts';
 import { FINE_SEGMENTS, buildNoiseBlock, type WorldData } from './world.ts';
 
 /** How much work a frame may take. */
@@ -265,11 +267,13 @@ function lampStrength(room: number, windows: ObjectModel['windows']): number {
   return windows.length === 0 || windows.some((one) => one.room === room) ? 1 : PASSAGE_LAMP;
 }
 
-function lampUniforms({ lamps, windows, outside }: ObjectModel): {
+function lampUniforms(model: ObjectModel): {
   uOutside: IUniform<number>;
   uLamps: IUniform<Vector4[]>;
   uLampShape: IUniform<Vector4[]>;
+  uVents: IUniform<Vector4[]>;
 } {
+  const { lamps, windows, outside } = model;
   const list = Array.from({ length: MAX_LAMPS }, (_, i) => lamps[i]);
   return {
     uOutside: { value: outside ?? -1 },
@@ -285,6 +289,7 @@ function lampUniforms({ lamps, windows, outside }: ObjectModel): {
         return new Vector4(r * strength, g * strength, b * strength, lamp?.reach ?? 0);
       }),
     },
+    uVents: { value: ventNumbers(model).map((vent) => new Vector4(...vent)) },
   };
 }
 
@@ -318,6 +323,7 @@ interface ShownAir {
   depth: number;
   tables: AirTables;
   haze: Medium;
+  clouds: ReturnType<typeof cloudsIn>;
   texture: DataTexture;
   /** The sea below it, or null without one. */
   water: Water | null;
@@ -464,6 +470,9 @@ function strataTexture(look: Look): DataTexture {
 
 /** What `uSpray` holds on a planet without a sea. */
 const NO_SEA = new Float32Array(4);
+/** What the shaders read of a town that stands on land. */
+const ASHORE = [0, 1, 0];
+const NO_DECKS = [-1e5, 0];
 
 /** One triangle that covers the whole picture. */
 function wholeScreen(): BufferGeometry {
@@ -486,6 +495,8 @@ export class Stage {
   private readonly terrain = new Group();
   private readonly terrainDepth = new Group();
   private readonly nearGround: NearGround;
+  /** The map of the land around the settlement. */
+  private layTexture: Texture | null = null;
   private readonly barScene = new Scene();
   private readonly solids = new Group();
   private readonly depths = new Group();
@@ -596,6 +607,8 @@ export class Stage {
       uNoise: value(noise),
       uDrift: value(new Vector3()),
       uLow: value(new Vector4()),
+      uFogBanks: value(0),
+      uSkySide: value(new Vector4(1, 1, 1, 0)),
       uLowColor: value(new Vector3()),
       uShells: value([new Vector3(), new Vector3()]),
       uVeil: value(new Vector2()),
@@ -671,6 +684,10 @@ export class Stage {
       uDuneShade: value(0),
       uSoil: value(new Vector3()),
       uLay: value<Texture | null>(null),
+      uRide: value(new Float32Array(RIDE_CELLS * 4)),
+      uRafts: value(new Uint32Array(4)),
+      uAfloat: value(ASHORE),
+      uDecks: value(NO_DECKS),
       uLayHalf: value(0),
       uBelts: value(new Vector2()),
       uDeckShade: value(new Vector4()),
@@ -744,11 +761,13 @@ export class Stage {
     this.composeMaterial = this.pass(COMPOSE_FRAGMENT, {
       uScene: value<Texture | null>(null),
       uAway: value(0),
+      uMist: value(new Vector2()),
     });
     this.downMaterial = this.pass(DOWN_FRAGMENT, {
       uImage: value<Texture | null>(null),
       uTexel: value(new Vector2()),
       uLimit: value(1e6),
+      uLamps: value(new Vector2()),
     });
     this.upMaterial = this.pass(UP_FRAGMENT, {
       uImage: value<Texture | null>(null),
@@ -764,6 +783,7 @@ export class Stage {
       uContrast: value(1),
       uColorfulness: value(1),
       uPivot: value(0.2),
+      uHalo: value(new Vector3()),
       uShade: value(new Vector3(1, 1, 1)),
     });
     this.finishMaterial = this.pass(FINISH_FRAGMENT, {
@@ -953,12 +973,12 @@ export class Stage {
     set('uAirTop', look.airTop);
     set('uGasHeight', look.gas.scaleHeight);
     set('uGas', vector(look.gas.extinction));
-    for (const name of ['uStrata', 'uLay']) (this.shared[name]!.value as Texture | null)?.dispose();
+    (this.shared.uStrata!.value as Texture | null)?.dispose();
+    this.layTexture?.dispose();
     this.storms = [];
     for (const shown of this.airs.values()) shown.texture.dispose();
     this.airs.clear();
     const { cloud, low } = look;
-    set('uLow', new Vector4(low.extinction, low.scaleHeight, low.forward, low.spray));
     set('uLowColor', vector(low.color));
     set(
       'uShells',
@@ -968,21 +988,11 @@ export class Stage {
       }),
     );
     set('uVeil', new Vector2(look.veil, cloud.top + 1.5 * look.gas.scaleHeight));
-    set(
-      'uCloud',
-      new Vector4(
-        cloud.coverage,
-        cloud.opticalDepth / Math.max((cloud.top - cloud.base) * 0.62, 1),
-        cloud.base,
-        cloud.top,
-      ),
-    );
     set('uCloudColor', vector(cloud.color));
     set('uCloudWorld', look.cloudWorld ? 1 : 0);
     (this.shared.uCloudMap!.value as Texture | null)?.dispose();
     set('uCloudMap', cloudTexture(world.clouds));
     set('uCloudTurn', world.clouds?.turn ?? 0);
-    set('uFairClouds', look.cloud.fair);
     set('uPlain', vector(look.ground.plain));
     set('uPatch', vector(look.ground.patch));
     set('uLava', look.ground.lava);
@@ -1028,7 +1038,8 @@ export class Stage {
     set('uSeam', new Vector4(...look.ground.seamColor, look.landforms.plates));
     set('uDuneShade', look.duneShade);
     set('uSoil', new Vector3(...world.soil));
-    set('uLay', layTexture(world.lay));
+    this.layTexture = layTexture(world.lay);
+    set('uLay', this.layTexture);
     set('uLayHalf', world.lay?.half ?? 0);
     // Loaded now. In the middle of the first shadow pass, three.js would draw with the wrong map.
     this.renderer.initTexture(this.shared.uLay!.value as Texture);
@@ -1180,7 +1191,12 @@ export class Stage {
           uniforms: {
             uLay: this.shared.uLay!,
             uLayHalf: this.shared.uLayHalf!,
+            uAfloat: this.shared.uAfloat!,
             uMotions: this.shared.uMotions!,
+            uSettled: this.shared.uSettled!,
+            uSettledTown: this.shared.uSettledTown!,
+            uSettledNear: this.shared.uSettledNear!,
+            uTread: this.shared.uTread!,
           },
           fragmentShader: DEPTH_FRAGMENT,
           side: DoubleSide,
@@ -1257,6 +1273,7 @@ export class Stage {
       depth: 0,
       tables: air,
       haze: look.haze,
+      clouds: look.cloud,
       texture: tablesTexture(air),
       water: sea
         ? new Water(
@@ -1287,6 +1304,7 @@ export class Stage {
     shown.depth = wanted;
     shown.tables = airIn(air, this.storms, wanted);
     shown.haze = hazeIn(look, wanted);
+    shown.clouds = cloudsIn(look, wanted);
     shown.water?.setStorm(wanted);
     fillTables(shown.texture, shown.tables);
   }
@@ -1424,12 +1442,7 @@ export class Stage {
    *
    * @param toward 1 where the eye looks at the place below the star, and -1 where it has it behind.
    */
-  private adapt(
-    height: number,
-    altitude: number,
-    toward: number,
-    airs: readonly AirTables[],
-  ): void {
+  private adapt(height: number, altitude: number, toward: number, airs: readonly ShownAir[]): void {
     const { look } = this.world!;
     const { star } = look;
     const share = this.company?.starShare ?? 1;
@@ -1437,12 +1450,12 @@ export class Stage {
     let arriving = 0;
     let calm = 0;
     if (star) {
-      const covered = 1 - look.cloud.coverage * 0.55;
       // Walls and slopes face a low star, so the eye never adapts to level ground alone.
-      const facing = Math.max(sine, 0.14 * smoothstep(-0.03, 0.03, sine)) * covered;
+      const steep = Math.max(sine, 0.14 * smoothstep(-0.03, 0.03, sine));
       // With two futures in one picture, the eye settles between their skies.
-      const under = (air: AirTables): number => {
+      const under = (air: AirTables, coverage: number): number => {
         const { direct, sky } = lightAtSite(look, air, look.floatHeight, sine);
+        const facing = steep * (1 - coverage * 0.55);
         return (
           star.irradiance *
           share *
@@ -1453,8 +1466,9 @@ export class Stage {
           ])
         );
       };
-      for (const air of airs) arriving += under(air) / airs.length;
-      calm = under(this.world!.air);
+      for (const { tables, clouds } of airs)
+        arriving += under(tables, clouds.coverage) / airs.length;
+      calm = under(this.world!.air, look.cloud.coverage);
     }
     // Under a far, faint star the eye settles for less, so a day there still looks like a day.
     // Under smog as on Titan, a sixth of that light is all that a day ever has.
@@ -1528,6 +1542,24 @@ export class Stage {
     const adaptedTo = lerp(0.05, wide * lerp(1, lowStar, 0.4), this.daylight);
     develop.uPivot!.value = lerp(adaptedTo * 0.62, 0.22, height) * (1 - 1.1 * veil);
     this.shared.uExposure!.value = exposure;
+    this.sideTheSky(airs, sine, height);
+    // Drops between a lamp and the eye turn a part of its light aside, by a little and often. The
+    // thicker the air, the wider and the softer the light around everything bright.
+    const hazy =
+      airs.reduce((sum, { haze: { extinction } }) => sum + extinction[1], 0) / airs.length +
+      0.3 * look.low.spray;
+    const mist = hazy * Math.exp(-Math.max(altitude, 0) / haze.scaleHeight) * (1 - height);
+    const thickness = airs.reduce((sum, one) => sum + one.haze.scaleHeight, 0) / airs.length;
+    (this.composeMaterial.uniforms.uMist!.value as Vector2).set(mist, 1 / thickness);
+    // By day fog is brighter than any lamp in it, and by night each lamp stands in a ball of light.
+    const byDay = smoothstep(0, 0.6, this.daylight);
+    (develop.uHalo!.value as Vector3).copy(
+      vector(
+        WARM.map((c, i) => lerp(c, star?.color[i] ?? c, byDay)) as unknown as Rgb,
+        lerp(60, 3, byDay),
+      ),
+    );
+    this.upMaterial.uniforms.uSpread!.value = lerp(0.74, 0.6, Math.exp(-900 * mist));
     (develop.uShade!.value as Vector3).copy(
       star ? vector(shadeBeside(star.color, this.daylight)) : new Vector3(1, 1, 1),
     );
@@ -1569,9 +1601,67 @@ export class Stage {
       (7 / exposure) * Math.min(1.15, (2 * dark) / total);
   }
 
+  /**
+   * Light that went astray in the air still remembers its star. Toward a low one the sky glows in the
+   * color that the long way has left, and away from it lies the color that got lost on that way.
+   */
+  private sideTheSky(airs: readonly ShownAir[], sine: number, height: number): void {
+    const { look } = this.world!;
+    const low = smoothstep(0.5, 0.05, sine) * smoothstep(-0.32, -0.04, sine);
+    const share = low * (1 - look.smog) * (1 - smoothstep(0, 0.5, height));
+    const tone = [0, 1, 2].map((c) => {
+      let sum = 0;
+      for (const { tables } of airs)
+        sum += lightAtSite(look, tables, look.floatHeight, Math.max(sine, 0.06)).direct[c]!;
+      return sum / airs.length;
+    }) as [number, number, number];
+    const whole = Math.max(luminance(tone), 1e-6);
+    const side = tone.map((value) => Math.pow(clamp(value / whole, 0.2, 3), 0.55 * share));
+    (this.shared.uSkySide!.value as Vector4).set(side[0]!, side[1]!, side[2]!, 0.5 * share);
+  }
+
+  /** Lets a town at sea ride on the waves of the moment, or stand still if it has none. */
+  private float(town: Town): void {
+    const { shared } = this;
+    const { flotilla } = town;
+    shared.uAfloat!.value = flotilla?.turn ?? ASHORE;
+    shared.uDecks!.value = flotilla?.decks ?? NO_DECKS;
+    shared.uLay!.value = flotilla?.shelter.texture ?? this.layTexture;
+    if (!flotilla) return;
+    flotilla.ride(this.airOver(town).water?.moment ?? null);
+    shared.uRide!.value = flotilla.planes;
+    shared.uRafts!.value = flotilla.cells;
+    this.renderer.initTexture(flotilla.shelter.texture);
+  }
+
+  /** An eye on a raft rises and falls with it. It never leans, because nobody likes that for long. */
+  private aboard(eye: EyePose): EyePose {
+    const { flotilla } = this.town;
+    if (!flotilla || !this.world) return eye;
+    flotilla.ride(this.airOver(this.town).water?.moment ?? null);
+    const position = flotilla.aboard(eye.position);
+    return { ...eye, position, target: eye.target.clone().add(position).sub(eye.position) };
+  }
+
   /** Puts the air over a town into the shaders. */
   private breathe(town: Town): void {
-    const { texture, haze, water } = this.airOver(town);
+    const { texture, haze, water, clouds, depth } = this.airOver(town);
+    const { cloud, low } = this.world!.look;
+    const wet = wetStorm(this.world!.look, depth);
+    (this.shared.uCloud!.value as Vector4).set(
+      clouds.coverage,
+      clouds.opticalDepth / Math.max((cloud.top - cloud.base) * 0.62, 1),
+      cloud.base,
+      cloud.top,
+    );
+    this.shared.uFairClouds!.value = clouds.fair;
+    (this.shared.uLow!.value as Vector4).set(
+      low.extinction * (1 + 0.8 * wet),
+      low.scaleHeight,
+      low.forward,
+      low.spray * (1 + 1.6 * wet),
+    );
+    this.shared.uFogBanks!.value = wet;
     if (water)
       for (const [name, value] of Object.entries(water.uniforms)) this.shared[name]!.value = value;
     // Things stand in the same light everywhere, and only this tells them that nothing wets their feet.
@@ -1642,8 +1732,9 @@ export class Stage {
    * Draws a frame. With a split, the settlement stands on the left of the border and the other
    * one on the right, on the same ground and under the same sky.
    */
-  render(eye: EyePose, split: Split | null = null): void {
+  render(pose: EyePose, split: Split | null = null): void {
     if (!this.world || !this.sceneTarget) return;
+    const eye = this.aboard(pose);
     const { renderer, camera, shared } = this;
     const { look, frame } = this.world;
     const outside = eye.outside ?? 0;
@@ -1666,6 +1757,7 @@ export class Stage {
     const ground = this.heightBelow(eye.position);
     for (const { town } of parts) {
       town.hold();
+      this.float(town);
       if (near) town.prepare(this.world, eye, ground);
     }
     this.layNearGround(eye, near && eye.position.y - ground < NEAR_GROUND_BELOW);
@@ -1675,7 +1767,7 @@ export class Stage {
       eye.height,
       eye.position.y,
       (ahead.x * x + ahead.z * z) / Math.max(Math.hypot(x, z), 1e-3),
-      parts.map(({ town }) => this.airOver(town).tables),
+      parts.map(({ town }) => this.airOver(town)),
     );
 
     camera.position.copy(eye.position);
@@ -1748,6 +1840,7 @@ export class Stage {
         target.scissor.set(left, 0, Math.round(to * target.width) - left, target.height);
         town.hold();
         this.breathe(town);
+        this.float(town);
         this.findShoreStones(town, camera.position);
         this.shadeDeck(town, eye);
         step();
@@ -1807,6 +1900,11 @@ export class Stage {
     let source = image;
     for (const down of this.downs) {
       const u = this.downMaterial.uniforms;
+      // Later passes find the lamps where the first one has put them.
+      const lamps = u.uLamps!.value as Vector2;
+      if (source === image) lamps.set(lerp(0.22, 1.1, this.daylight), 1.5);
+      else lamps.set(0, 0);
+      lamps.divideScalar(this.exposureNow);
       u.uImage!.value = source.texture;
       (u.uTexel!.value as Vector2).set(1 / source.width, 1 / source.height);
       this.draw(this.downMaterial, down);

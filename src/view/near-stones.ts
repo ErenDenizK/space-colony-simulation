@@ -87,8 +87,15 @@ export class NearStones {
     this.many = stoniness(ground.footing);
   }
 
-  /** Keeps stones out of the way of what stands in the town and of those who walk there. */
-  avoid(placements: readonly Placement[], ways: readonly Stretch[]): void {
+  /**
+   * Keeps stones out of the way of what stands in the town and of those who walk there, and out of
+   * holes that were dug after the ground was made.
+   */
+  avoid(
+    placements: readonly Placement[],
+    ways: readonly Stretch[],
+    holes: readonly Circle[] = [],
+  ): void {
     this.taken = new Map();
     this.lying = new Map();
     this.last = '';
@@ -102,6 +109,7 @@ export class NearStones {
           else this.taken.set(at, [circle]);
         }
     };
+    holes.forEach(add);
     for (const { kind, variant, x, z, scale } of placements) {
       const { width, depth } = objectModel(kind, variant);
       const isRock = kind === 'boulder';

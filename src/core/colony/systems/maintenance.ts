@@ -22,6 +22,7 @@ import {
 import { mainLoss, raysAbove } from '../burden.ts';
 import { GENERATORS, GREENHOUSE_FEEDS, HOUSE_CAPACITY } from '../content.ts';
 import { EMPTY_AT, FUEL_LASTS, afterLastReactor } from '../fuel.ts';
+import { isAfloat, jointWork, raftRows, windNow } from '../afloat.ts';
 import { clearWrecks, isLastFoundry, keepWorn } from '../metal.ts';
 import { breakStructure, ruinStructure } from '../trouble.ts';
 import { FUEL_LEFT } from './power.ts';
@@ -75,6 +76,41 @@ export function wearFactor(context: ColonyContext): { factor: number; reason: st
             ? 'The heat ages everything.'
             : 'Hot days and freezing nights work every joint loose.';
   return { factor: 1 + dust + cold + heat + swing, reason };
+}
+
+/** Rot and rust at the joints of a raft that no wave ever moves (invented). */
+const STILL_WATER = 0.7;
+/** How much faster things wear out in the spray of the outer row (invented). */
+const SPRAY = 1.25;
+
+interface WearAtSea {
+  /** How fast something wears out, from how fast it would wear out on land. */
+  factorOf: (structure: Structure, onLand: number) => number;
+  /** What the log says about a joint that breaks without a storm. */
+  reasonOf: (raft: Structure) => string;
+}
+
+/**
+ * How fast things wear out in a town on rafts. The waves work the joints of the outer row, and
+ * their spray gets into whatever stands there. Null where nobody lives at sea.
+ */
+function wearAtSea(context: ColonyContext): WearAtSea | null {
+  if (!isAfloat(context)) return null;
+  const rows = raftRows(context.state);
+  const wind = windNow(context);
+  const work = new Map<number, number>();
+  for (const row of rows.values())
+    if (!work.has(row)) work.set(row, jointWork(context.facts, wind, row));
+  return {
+    factorOf: ({ id, kind, raft }, onLand) => {
+      if (kind === 'raft') return Math.min(12, STILL_WATER + 0.5 * work.get(rows.get(id) ?? 0)!);
+      return raft !== null && rows.get(raft) === 0 ? onLand * SPRAY : onLand;
+    },
+    reasonOf: ({ id }) =>
+      rows.get(id) === 0
+        ? 'The outer rafts take the waves first.'
+        : 'Water eats at every joint, even where no wave comes.',
+  };
 }
 
 /** Structures that still serve someone. Empty houses are left to themselves. */
@@ -143,6 +179,7 @@ export const maintenanceSystem: ColonySystem = {
     if (living(state).length === 0) return;
     warnAboutFuel(context);
     const { factor, reason } = wearFactor(context);
+    const seaWear = wearAtSea(context);
     const occupied = new Set<number>();
     for (const person of living(state)) {
       const home = currentHome(person);
@@ -191,14 +228,17 @@ export const maintenanceSystem: ColonySystem = {
       const make = structure.kind === 'reactor' ? 1 : structure.durability;
       const wear =
         (share / (type.lifetimeYears * make)) *
-        (structure.kind === 'reactor' ? 1 : factor * (2.4 - 1.4 * care));
+        (structure.kind === 'reactor'
+          ? 1
+          : (seaWear?.factorOf(structure, factor) ?? factor) * (2.4 - 1.4 * care));
       structure.condition = clamp(structure.condition - wear, 0, 1);
 
       if (structure.status === 'broken') {
         repair(context, structure, hands, needed, occupied);
         continue;
       }
-      if (structure.condition < 0.4 && needed && structure.kind !== 'reactor') {
+      const worth = structure.kind === 'raft' ? 0.5 : 0.4;
+      if (structure.condition < worth && needed && structure.kind !== 'reactor') {
         overhaul(context, structure, hands);
       }
       if (structure.condition <= EMPTY_AT) {
@@ -231,7 +271,8 @@ export const maintenanceSystem: ColonySystem = {
             fact: `${structureName(structure)} is ${years} years old and badly worn.`,
           });
         }
-        causes.push({ fact: reason });
+        const atSea = structure.kind === 'raft' ? seaWear?.reasonOf(structure) : undefined;
+        causes.push({ fact: atSea ?? reason });
         const left = structuresOf(state, structure.kind).length - 1;
         const vital = type.priority <= 3;
         const label = type.label.toLowerCase();
@@ -239,14 +280,21 @@ export const maintenanceSystem: ColonySystem = {
           context,
           structure,
           causes,
-          `${structureName(structure)} breaks down.${
-            !vital || left > 1
-              ? ''
-              : left === 1
-                ? ` Only one ${label} still runs.`
-                : ` No ${label} runs now.`
-          }`,
-          vital && left <= 1 && (left === 0 || !warnedAbout(state, structure.kind)) ? 1 : 0,
+          structure.kind === 'raft'
+            ? `A joint of ${structureName(structure)} breaks.`
+            : `${structureName(structure)} breaks down.${
+                !vital || left > 1
+                  ? ''
+                  : left === 1
+                    ? ` Only one ${label} still runs.`
+                    : ` No ${label} runs now.`
+              }`,
+          vital &&
+            structure.kind !== 'raft' &&
+            left <= 1 &&
+            (left === 0 || !warnedAbout(state, structure.kind))
+            ? 1
+            : 0,
         );
       }
     }

@@ -30,6 +30,7 @@ export const IN_NUMBERS: Record<DeathCause, string> = {
   radiation: 'of radiation sickness',
   impact: 'under a falling rock',
   fire: 'in fires',
+  drowning: 'at sea',
   'the fall of the platform': 'when the platform fell',
 };
 
@@ -44,6 +45,7 @@ const SHORT_WORDS: Record<ShortageKind, string> = {
   parts: 'spare parts',
   electronics: 'electronics',
   lift: 'lift',
+  rafts: 'room afloat',
 };
 
 export interface Entry {

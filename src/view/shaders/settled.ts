@@ -1,5 +1,5 @@
 /**
- * What houses, stones, and people have done to the ground around them.
+ * What houses, stones, people, and disasters have done to the ground.
  *
  * One map holds it: how far the ground lies above or below the open plain, how firmly it is
  * pressed, how coarse and how damp it is. The graphics card draws the map from one formula for
@@ -7,6 +7,32 @@
  * surroundings of the eye. The mesh of the ground is lifted by the map, and its light follows from
  * the slopes of the map, so what the eye sees from the hill is what it stands on later.
  */
+
+import { SHAPE } from '../craters.ts';
+import { TRACE_CODES } from '../traces.ts';
+import { CRATER_PROFILE } from './craters.ts';
+
+/** How far a small crater has thrown what lay in it, in its radii. */
+const THROWN = 5;
+/**
+ * What is black goes into the map so much stronger than what is damp that no warm ring hides it.
+ */
+const BLACK = 3;
+
+/**
+ * The line of a crack, in meters to the right of a place so far along it. The crack in the ground
+ * and the one in the walls above it follow the same line. Needs `uNoise`.
+ */
+export const CRACK_LINE = /* glsl */ `
+float crackBend(float along, float chance) {
+  return 9.0 * (textureLod(uNoise, vec3(along / 90.0, chance, 0.3), 1.0).r - 0.5)
+    + 2.6 * (textureLod(uNoise, vec3(along / 19.0, chance, 0.7), 1.0).g - 0.5)
+    + 0.9 * (textureLod(uNoise, vec3(along / 5.0, chance, 0.1), 0.0).r - 0.5);
+}
+float crackLine(float along, float chance) {
+  return crackBend(along, chance) - crackBend(0.0, chance) + (chance - 0.5) * (2.4 + 0.5 * along);
+}
+`;
 
 /**
  * Reads the map. The left half is the town, the right half lies around the eye.
@@ -16,7 +42,7 @@
  * the whole cross section: a pressed floor, and beside it a low rim of what was pushed aside.
  */
 export const SETTLED_MAP = /* glsl */ `
-uniform sampler2D uSettled; // height, trodden, coarse, damp
+uniform sampler2D uSettled; // height, trodden, coarse, and damp, or dark below 0
 uniform vec4 uSettledTown; // middle along x and z, half its width, and 0 where nothing has settled
 uniform vec4 uSettledNear; // the same around the eye
 uniform vec4 uTread; // depth of a way in meters, height of its rim, whether anybody still walks, and whether wind moves sand
@@ -50,6 +76,7 @@ struct Settled {
   float packed; // pressed by feet and wheels, from 0 to 1
   float coarse; // how much of the fine ground the wind has carried off
   float damp; // wet from what drips there, or, under frozen air, kept free of frost by warmth
+  float dark; // black with soot, or so deep in a crack that no light comes back
 };
 
 /** What has settled at a place. */
@@ -59,7 +86,8 @@ Settled settledAt(vec2 at) {
   vec4 here = vec4(0.0);
   if (wide > 0.0) here += wide * settledTile(uSettledTown, 0.0, at);
   if (fine > 0.0) here += fine * settledTile(uSettledNear, 1.0, at);
-  return Settled(here.r, clamp(here.g, 0.0, 1.0), clamp(here.b, 0.0, 1.0), clamp(here.a, 0.0, 1.0));
+  return Settled(here.r, clamp(here.g, 0.0, 1.0), clamp(here.b, 0.0, 1.0), clamp(here.a, 0.0, 1.0),
+    clamp(-0.5 * here.a, 0.0, 1.0));
 }
 
 /** The same for the height alone. */
@@ -122,6 +150,11 @@ float settledHeight(vec2 at) {
 }
 `;
 
+/** A surface under soot. A little of it shines through. */
+export const BLACKENED = /* glsl */ `
+vec3 blackened(vec3 color, float dark) { return mix(color, color * 0.05 + 0.005, dark); }
+`;
+
 /** What the ground makes of it. Needs `SETTLED_MAP`, `Cover`, and the light. */
 export const SETTLED = /* glsl */ `
 vec2 fallOf(vec4 tile, float right, vec2 at, float e) {
@@ -161,6 +194,7 @@ float settledShade(vec2 at, float lift, float sine) {
   return 1.0 - 0.92 * smoothstep(0.0, 1.0, over);
 }
 
+${BLACKENED}
 /**
  * Changes the ground where something has stood in the wind, or somebody has walked. The vector even
  * is its normal without the stones of the land.
@@ -203,6 +237,7 @@ in vec4 life; // how far its drift has grown, how far it lies buried, 1 for a st
 // For what touches the ground, size holds half the size of its image, the number of that image, and
 // the scale of the thing. Life holds the middle of the image in the space of the thing, how far its
 // drift has grown, and how often somebody comes there.
+// Or for a trace: how much of it is left, nothing, and its number in TRACE_CODES. Its height is its depth.
 out vec2 vAt;
 ${DRIFT_SIZE}
 flat out vec4 vSpot;
@@ -236,6 +271,13 @@ void main() {
   if (life.z > 0.5) along.y = 9.0 * reach;
   float aside = reach + 3.0 * size.z + 1.0;
   vec2 at = spot.xy + uWind * mix(along.x, along.y, corner.x * 0.5 + 0.5) + aim * corner.y * aside;
+  if (life.z > 1.5) {
+    // A trace has nothing to do with the wind. This is its room to the right and ahead.
+    vec2 room = life.z < ${TRACE_CODES.crater}.5 ? size.xy * ${THROWN.toFixed(1)}
+      : life.z < ${TRACE_CODES.soot}.5 ? vec2(size.x + 1.4 * size.y, 1.4 * size.y) : size.xy + vec2(14.0, 0.0);
+    vec2 q = corner * room;
+    at = spot.xy + vec2(spot.w, -spot.z) * q.x + spot.zw * q.y;
+  }
 #endif
   vAt = at;
   vec2 place = (at - uTile.xy) / uTile.z;
@@ -281,7 +323,7 @@ float boxed(vec2 at, vec2 half_) { return length(max(abs(at) - half_, 0.0)); }
 float drift(float x) { float y = max(0.0, 1.0 - abs(x)); return y * y * (2.0 - y); }
 
 /** Share of the ground that feet have pressed, after so many walks over a way. */
-float trampled(float walks) { return 1.0 - exp(-0.075 * walks); }
+float trampled(float walks) { return walks / (walks + 13.0); }
 
 #ifdef CONTACT
 /** What is known about a place in the space of the thing, in meters at its own scale. */
@@ -293,7 +335,7 @@ vec4 contactAt(vec2 at) {
 /** Marks where people walk. The number is 1 in the middle of a way. */
 void trodden(float much) {
   // The larger number counts here, so the other three have to be smaller than any that is there.
-  outColor = vec4(-1e3, much, -1.0, -1.0);
+  outColor = vec4(-1e3, much, -1.0, -1e3);
 }
 
 /**
@@ -303,6 +345,61 @@ void trodden(float much) {
 void clearAway(float much, float beyond) {
   outColor = vec4(1.0 - 0.92 * much * (1.0 - smoothstep(0.0, 1.9, beyond)), 1.0, 1.0, 1.0);
 }
+
+#if !defined(PAD) && !defined(WAYS) && !defined(THAWED) && !defined(SWEPT) && !defined(HEAPED)
+${CRATER_PROFILE}
+${CRACK_LINE}
+/** What a disaster has left, at a place to its right and ahead of it. See traces.ts. */
+vec4 traced(vec2 at) {
+  float left = vLife.x;
+  if (vLife.z < ${TRACE_CODES.crater}.5) {
+    // A bowl with a rim, like every other crater, and around it what was thrown out, in tongues.
+    float away = length(at);
+    vec2 to = at / max(away, 1e-3);
+    float uneven = textureLod(uNoise, vec3(to * 0.21, vSize.w), 1.0).r - 0.5;
+    float r = away / (vSize.x * (1.0 + 0.3 * uneven));
+    float tongue = smoothstep(-0.02, 0.16, textureLod(uNoise, vec3(to * 0.8 + 3.0, vSize.w), 0.0).g - 0.5);
+    float thrown = smoothstep(${THROWN.toFixed(1)}, 1.0, r) * smoothstep(0.75, 1.1, r);
+    thrown *= thrown * mix(tongue, 1.0, smoothstep(2.0, 1.1, r));
+    float lumps = smoothstep(-0.08, 0.3, 0.6 * ragged(vAt, 5.0) + 0.5 * ragged(vAt, 1.7));
+    float heaped = smoothstep(-0.1, 0.3, wavy(vAt, 11.0));
+    float lift = vSize.x * craterProfile(r, ${SHAPE.floor.toFixed(2)}, 0.05, 0.0, 1.0).x + 0.09 * thrown * heaped;
+    // Soil from below is darker than snow.
+    return vec4(lift, 0.0, 0.9 * thrown * lumps, -1.4 * uBank.z * thrown * lumps) * left;
+  }
+  if (vLife.z < ${TRACE_CODES.soot}.5) {
+    // Air that rushed out has carried it from an opening in the wall behind this place: black there,
+    // and in rays that end after some meters. A row of windows is a wide opening.
+    vec2 from = vec2(sign(at.x) * max(abs(at.x) - vSize.x, 0.0), at.y);
+    float away = length(from);
+    vec2 to = from / max(away, 1e-3);
+    float ray = textureLod(uNoise, vec3(0.55 * to.x + at.x / 5.0, vSize.w, 0.2), 0.0).g - 0.5;
+    float fan = mix(1.0, smoothstep(-0.05, 0.6, to.y), smoothstep(0.0, 1.2, away));
+    // Where a pane gave way first, most of the air went out, and its ray goes far beyond the rest.
+    float strong = 0.0;
+    for (float i = 1.0; i < 4.0; i++) {
+      vec3 luck = fract(sin(vec3(12.99, 78.23, 37.72) * i + 61.0 * vSize.w) * 4375.85);
+      float d = abs(at.x - vSize.x * (2.0 * luck.x - 1.0) - 0.5 * (luck.y - 0.5) * at.y);
+      strong = max(strong, (0.5 + 0.5 * luck.z) * smoothstep(1.0, 0.35, d / (0.4 + 0.1 * at.y)));
+    }
+    float ends = vSize.y * mix(clamp(0.45 + 1.3 * ray, 0.22, 0.85), 1.3, strong);
+    float grains = 0.3 * ragged(vAt, 5.0) + 0.5 * ragged(vAt, 1.3) * smoothstep(0.0, 0.5, away / ends);
+    float black = fan * smoothstep(1.0, 0.2, away / ends + grains);
+    return vec4(0.0, 0.0, 0.0, -${BLACK.toFixed(1)} * left * black);
+  }
+  float t = at.y / vSize.y;
+  float ends = sqrt(max(1.0 - t * t, 0.0));
+  float off = at.x - crackLine(at.y, vSize.w);
+  float half_ = vSize.x * ends * (0.75 + 1.1 * ragged(vec2(at.y, 0.0), 11.0));
+  // On the coarse map it is drawn wider and shallower, or it would break up into dots.
+  float drawn = max(half_, 1.4 * uTile.z / float(TILE));
+  float inside = max(1.0 - abs(off) / drawn, 0.0) * mix(1.0, clamp(half_ / drawn, 0.0, 1.0), 0.75) * step(0.001, ends);
+  // One side has sunk a little.
+  float beside = max(1.0 - max(off, 0.0) / 8.0, 0.0);
+  float sunk = 0.22 * vSize.z * ends * smoothstep(-0.2, 0.2, off) * beside * beside;
+  return vec4(-vSize.z * inside - sunk, 0.0, 0.5 * inside, -${BLACK.toFixed(1)} * smoothstep(0.1, 0.8, inside)) * left;
+}
+#endif
 
 void main() {
   vec2 q = vAt - vSpot.xy;
@@ -350,8 +447,8 @@ void main() {
   vec2 from = (at - vec2(0.0, 0.32)) / vec2(vSize.x, mix(0.62, 1.05, smoothstep(-0.2, 0.7, at.y)));
   float r = length(from);
 #if defined(CLEARS)
-  // Feet keep what the wind lays against the house from lying on the lowest step.
-  outColor = vec4(1.0 - 0.95 * uTread.z * vLife.x * (1.0 - smoothstep(0.7, 1.2, r)), 1.0, 1.0, 1.0);
+  // Whoever goes in and out keeps the steps free, and what lies beside them runs out softly.
+  outColor = vec4(1.0 - 0.96 * uTread.z * vLife.x * (1.0 - smoothstep(0.9, 2.3, r)), 1.0, 1.0, 1.0);
 #elif defined(WORN)
   trodden(vLife.y * (1.0 - smoothstep(0.7, 1.25, r)));
 #else
@@ -426,6 +523,12 @@ void main() {
 #else
   // Into the space of the thing: to its right, and ahead of it.
   vec2 at = vec2(dot(q, vec2(vSpot.w, -vSpot.z)), dot(q, vSpot.zw));
+#ifndef HEAPED
+  if (vLife.z > 1.5) {
+    outColor = traced(at);
+    return;
+  }
+#endif
   vec2 wind = vec2(dot(uWind, vec2(vSpot.w, -vSpot.z)), dot(uWind, vSpot.zw));
   vec2 half_ = vSize.xy;
   float h = vSize.z;

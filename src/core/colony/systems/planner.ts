@@ -8,6 +8,7 @@
 
 import { clamp, lerp } from '../../math.ts';
 import { mainLoss } from '../burden.ts';
+import { berthsFor, isAfloat, raftsWanted } from '../afloat.ts';
 import { haltBuilding, isLastFoundry, metalCauses, partsToSpare } from '../metal.ts';
 import {
   nitrogenCapacity,
@@ -295,7 +296,33 @@ export function assessNeeds(context: ColonyContext): Need[] {
       shortageCause(state, 'electronics'),
     );
   }
-  return needs.sort((a, b) => b.urgency - a.urgency);
+  needs.sort((a, b) => b.urgency - a.urgency);
+  return isAfloat(context) ? addRafts(context, needs) : needs;
+}
+
+/** At sea, whatever is built needs a raft to stand on first. */
+function addRafts(context: ColonyContext, needs: readonly Need[]): Need[] {
+  const { state } = context;
+  const have = countOwned(context, 'raft');
+  const coming = state.projects.some(({ kind }) => kind === 'raft');
+  const waiting = coming ? -1 : needs.findIndex(({ kind }) => berthsFor(context, kind) < 1);
+  const want = Math.max(raftsWanted(state), waiting < 0 ? 0 : have + 1);
+  if (want <= have) return [...needs];
+  const missing = needs[waiting];
+  const urgency = Math.max((7 * (want - have)) / want, missing?.urgency ?? 0);
+  const raft: Need = {
+    kind: 'raft',
+    have,
+    want,
+    urgency,
+    reason: missing
+      ? `There is no room afloat for another ${STRUCTURE_TYPES[missing.kind].label.toLowerCase()}.`
+      : 'Everything here has to stand on a raft.',
+    causes: shortageCause(state, 'rafts'),
+  };
+  // Before the first thing that is no more urgent.
+  const at = needs.findIndex((need) => need.urgency <= urgency);
+  return at < 0 ? [...needs, raft] : [...needs.slice(0, at), raft, ...needs.slice(at)];
 }
 
 type AddNeed = (
@@ -522,6 +549,8 @@ export const plannerSystem: ColonySystem = {
       const filled = roomsToFill(context, need.kind);
       // Saving up helps with parts. It does not help with air.
       if (filled < 1) continue;
+      const berths = berthsFor(context, need.kind);
+      if (berths < 1) continue;
       const urgent = need.urgency > 2 || (need.have === 0 && isLastFoundry(context, need.kind));
       const metal = partsToSpare(context, upkeep.parts, urgent);
       const material = materialFor(context, need.kind);
@@ -537,6 +566,7 @@ export const plannerSystem: ColonySystem = {
           wanted,
           slots - state.projects.length,
           filled,
+          berths,
           need.kind === 'reactor' ? state.supply.reactorKits : Infinity,
           material > 0 ? state.stocks.material / material : Infinity,
           type.parts > 0 ? (state.stocks.parts - keepParts) / type.parts : Infinity,

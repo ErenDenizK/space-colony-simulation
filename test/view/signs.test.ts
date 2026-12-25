@@ -2,9 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { FLARE_OUTSIDE } from '../../src/core/colony/systems/environment.ts';
 import { eventsOf } from '../../src/core/colony/colony.ts';
 import { PARTS_RUN_OUT } from '../../src/core/colony/systems/maintenance.ts';
+import { runColonyUntil } from '../../src/core/colony/engine.ts';
 import type { ColonyState, Sample, Structure } from '../../src/core/colony/types.ts';
+import { createExperiment } from '../../src/core/experiment.ts';
+import { generatePlanet } from '../../src/core/planet/generate.ts';
+import { derivePlanet } from '../../src/core/planet/physics.ts';
 import { planSettlement, type Placement } from '../../src/view/settlement.ts';
 import { SignRecord, bedsAfter, levelOf, outdoorsOn } from '../../src/view/signs.ts';
+import { ErrandRecord, RARE } from '../../src/view/errands.ts';
 import { assignWindows, statusAt, windowLights } from '../../src/view/windows.ts';
 import { MAX_LAMPS } from '../../src/view/objects/model.ts';
 import { lived } from '../core/lived.ts';
@@ -279,6 +284,26 @@ describe('days on which people stay in', () => {
     expect(outdoorsOn(storm(0.8), 130)).toBe(1);
     expect(outdoorsOn(storm(2.5), 130)).toBeCloseTo(0.5, 5);
     expect(outdoorsOn(storm(6), 130)).toBe(0);
+  });
+
+  it('are all days under a giant whose rays keep people below', () => {
+    const planet = Array.from({ length: 40 }, (_, i) => generatePlanet(i + 1)).find(
+      ({ parameters }) => derivePlanet(parameters).site.outsideShare < 0.3,
+    )!;
+    const { state, facts } = runColonyUntil(createExperiment(planet, 1), 400);
+    expect(state.log.map(({ text }) => text).join()).toContain('People stay below');
+    const { outsideShare } = facts.site;
+    const errands = new ErrandRecord(state, []);
+    for (const day of [100, 200, 390]) {
+      expect(outdoorsOn(state, day, outsideShare)).toBe(0);
+      for (const clock of [0.33, 0.5, 0.78]) {
+        const out = errands.on(day, clock, outdoorsOn(state, day, outsideShare)).errands;
+        expect(out.filter(({ kind }) => !RARE.has(kind))).toEqual([]);
+      }
+    }
+    // Where nobody may work outside for long, fewer people walk, and a plague makes them fewer still.
+    expect(outdoorsOn(quiet, 100, 0.6)).toBeCloseTo(0.6, 5);
+    expect(outdoorsOn(logged([100, 'outbreak', 2]), 150, 0.5)).toBeCloseTo(0.2, 5);
   });
 });
 
