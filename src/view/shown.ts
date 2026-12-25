@@ -106,6 +106,8 @@ export interface Watch {
   seen: boolean;
   /** Whether the years are passing. */
   playing: boolean;
+  /** Whether the visitor asked for less movement. Then nobody walks. */
+  calm: boolean;
 }
 
 /** Something that stands in a lit or dark room. */
@@ -143,7 +145,7 @@ export class ShownColony {
   /** Everybody outside as last drawn, and what they are out for. */
   outside: readonly Outsider[] = [];
   /** What the figures outside were last fitted to. */
-  private watched = { closeUp: false, playing: false };
+  private watched = { closeUp: false, playing: false, calm: false };
   private walkedTo = 0;
   private planned: { key: string; day: number; seconds: number } | null = null;
   /** Things that a tool looks at. They stand on the ground. */
@@ -433,13 +435,14 @@ export class ShownColony {
   }
 
   /** Fits the people outside to the day. While years pass, that happens a few times a second. */
-  private sendOut(closeUp: boolean, { walked, seen, playing }: Watch): void {
+  private sendOut(closeUp: boolean, { walked, seen, playing, calm }: Watch): void {
     const { state, plan, planned, target, day, hour } = this;
-    this.watched = { closeUp, playing };
+    this.watched = { closeUp, playing, calm };
     const key = `${playing} ${day} ${hour?.toFixed(3)} ${closeUp && target?.placement} ${this.followed}`;
     const anew =
       !planned ||
       !seen ||
+      calm ||
       walked < planned.seconds ||
       (!playing && Math.abs(day - planned.day) > JUMP_DAYS);
     if (planned?.key === key || (!anew && walked - planned.seconds < PLAN_SECONDS)) return;
@@ -451,13 +454,16 @@ export class ShownColony {
       for (const stay of this.stays)
         if (stay.house === this.house && stay.from <= day && day < stay.to) stayIn.add(stay.person);
     const outings = this.errands.on(day, hour, outdoorsOn(state, day), stayIn);
+    // Where nobody walks, people could only appear and vanish while the years pass.
+    const isEmpty = calm && playing;
     this.traffic.plan(
       {
         outings: {
           ...outings,
           // Nobody climbs into a ship that is still in the air.
           errands: outings.errands.filter(
-            ({ to }) => !('place' in to && to.place === 'pad') || this.shipHeight() === 0,
+            ({ to }) =>
+              !isEmpty && (!('place' in to && to.place === 'pad') || this.shipHeight() === 0),
           ),
         },
         seconds: walked,
@@ -627,11 +633,12 @@ export class ShownColony {
   /** Gives everybody outside an errand of the day that is shown, however short ago the last came. */
   settle(): void {
     if (!this.planned) return;
-    const { closeUp } = this.watched;
-    const walked = this.planned.seconds;
+    const { closeUp, calm } = this.watched;
+    const last = this.planned.seconds;
+    const walked = Math.max(last, this.walkedTo);
     this.planned.seconds = -Infinity;
-    this.sendOut(closeUp, { walked: Math.max(walked, this.walkedTo), seen: true, playing: false });
-    if (this.planned.seconds === -Infinity) this.planned.seconds = walked;
+    this.sendOut(closeUp, { walked, seen: true, playing: false, calm });
+    if (this.planned.seconds === -Infinity) this.planned.seconds = last;
     this.move(this.walkedTo, false);
   }
 
