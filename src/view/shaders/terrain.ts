@@ -78,7 +78,9 @@ vec3 groundColor(vec3 p, vec3 planet, float altitude, float level, float walls, 
   float close = 1.0 - smoothstep(150.0, 1500.0, length(cameraPosition - p));
   if (close > 0.0 && snow > 0.0) {
     float rank = texture(uNoise, vec3(planet.x, planet.y, planet.z) / 23.0).r * 0.7 + texture(uNoise, planet / 5.1).g * 0.3;
-    snow = mix(snow, smoothstep(rank - 0.1, rank + 0.1, snow * 1.15 - 0.05), close);
+    // Far patches get softer borders, or they would look like camouflage.
+    float border = mix(0.1, 0.24, smoothstep(20.0, 130.0, length(cameraPosition - p)));
+    snow = mix(snow, smoothstep(rank - border, rank + border, snow * 1.15 - 0.05), close);
   }
   gSnow = snow;
   return mix(color, uFrostColor, snow);
@@ -460,6 +462,7 @@ void main() {
   }
 
   Light light = lightAt(vPosition, n, open, uPlain);
+  if (uCloudWorld < 0.5 && uGrain.y <= 0.0) light.star *= mix(alongCrests(vPosition, n, up), 1.0, max(walls, smoothstep(1500.0, 6000.0, away)));
   vec3 result = reflected(color, light);
   if (uCloudWorld < 0.5) result += feelLight(vPosition, n, up, eye, open, color, feel, light);
   if (uLava > 0.0) result += molten(planet, vGround.b, away) * (1.0 - walls);
@@ -494,8 +497,7 @@ void main() {
     }
     vec3 mirrored = reflect(-eye, m);
     float sine = dot(up, uStarDirection);
-    float low = pow(1.0 - max(dot(mirrored, up), 0.0), 3.0);
-    vec3 sky = uStarLight * uAirShade * skyAt(altitude, sine) / PI * (1.0 + 0.7 * low + 1.5 * pow(max(dot(mirrored, uStarDirection), 0.0), 4.0)) + uNight;
+    vec3 sky = mirroredSky(altitude, sine, mirrored, up);
     float shine = pow(max(dot(normalize(eye + uStarDirection), m), 0.0), mix(220.0, 60.0, ice));
     vec3 glint = uStarLight * starlightAt(altitude, sine) * shine * mix(9.0, 0.6, ice);
     result += wet * mix(1.0, 0.35, ice) * fresnel * (sky * 0.62 + glint);

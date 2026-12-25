@@ -338,6 +338,17 @@ Light lightAt(vec3 p, vec3 n, float open, vec3 ground) {
   return light;
 }
 
+/** What a mirror on the ground shows of the sky. Under clouds, that is their lit underside. */
+vec3 mirroredSky(float height, float sine, vec3 ray, vec3 up) {
+  float low = pow(1.0 - max(dot(ray, up), 0.0), 3.0);
+  float toStar = max(dot(ray, uStarDirection), 0.0);
+  vec3 sky = skyAt(height, sine);
+  vec3 clear = uAirShade * sky * (1.0 + 0.75 * low + 1.45 * pow(toStar, 3.5));
+  float overcast = uCloud.x > 0.0 && height < uCloud.z ? uCloud.x * (1.0 - exp(-uCloud.y * (uCloud.w - uCloud.z) * 0.35)) : 0.0;
+  vec3 deck = (starlightAt(uCloud.w, sine) * max(sine, 0.0) + sky) * (0.42 + 0.3 * toStar * toStar);
+  return uStarLight * mix(clear, deck, overcast) / PI + uNight;
+}
+
 /** Softens contact: what stands on the ground takes sky light away from it. */
 float standingShade(vec3 p) {
   vec2 at = (p.xz - uPoolArea.xy) / uPoolArea.z;

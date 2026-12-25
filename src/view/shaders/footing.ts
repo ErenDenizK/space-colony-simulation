@@ -173,7 +173,7 @@ Feel feelGround(vec3 p, vec3 eye, float away, float worn, float bare, inout vec3
       float share = uBoot.w * (1.0 - 0.9 * worn) * (1.0 - turned);
       for (int i = 0; i < 3; i++) {
         float cell = i == 0 ? 1.7 : i == 1 ? 0.62 : 0.23;
-        vec4 stone = stones(at + float(i) * 7.3, cell, share, foot, tone) * near * (1.0 - smoothstep(22.0, 75.0, away));
+        vec4 stone = stones(at + float(i) * 7.3, cell, share, foot, tone) * near * (1.0 - smoothstep(14.0, 48.0, away));
         n = normalize(n - vec3(stone.x, 0.0, stone.y));
         color = mix(color * (1.0 - 0.45 * stone.w * (1.0 - stone.z)), uPlain * mix(0.62, 1.35, tone), stone.z * (1.0 - 0.8 * gSnow));
         open *= 1.0 - 0.4 * stone.w * (1.0 - stone.z);
@@ -202,8 +202,24 @@ Feel feelGround(vec3 p, vec3 eye, float away, float worn, float bare, inout vec3
     }
   }
   // A film of liquid between the grains lets light in and hardly out again.
-  color = mix(color, pow(max(color, 1e-4), vec3(1.5)) * 0.62, min(feel.wet * 1.1, 1.0) * (1.0 - gStanding));
+  color = mix(color, pow(max(color, 1e-4), vec3(1.55)) * vec3(0.66, 0.55, 0.5), min(feel.wet * 1.1, 1.0) * (1.0 - gStanding));
   return feel;
+}
+
+/**
+ * Share of a low star's light that a place on the ground gets. No open ground is level: every small
+ * drift stands in the shade of the one before it, so light runs along the crests and the hollows
+ * keep the color of the shade. Without this, both would mix to gray.
+ */
+float alongCrests(vec3 p, vec3 n, vec3 up) {
+  float sine = dot(up, uStarDirection);
+  float low = smoothstep(0.16, 0.07, sine) * smoothstep(-0.02, 0.03, sine);
+  if (low <= 0.0) return 1.0;
+  vec2 w = vec2(dot(p.xz, WIND), dot(p.xz, vec2(-WIND.y, WIND.x)));
+  float drifts = texture(uNoise, vec3(w.x / 210.0, 0.53, w.y / 47.0)).r * 0.6 + texture(uNoise, vec3(w.x / 61.0, 0.27, w.y / 17.0)).g * 0.4;
+  float climbs = dot(n, uStarDirection) / max(sine, 0.03) - 1.0;
+  float crest = smoothstep(0.42, 0.78, drifts + 0.16 * clamp(climbs, -1.5, 1.5));
+  return mix(1.0, 2.1 * crest, 0.92 * low);
 }
 
 /** What a material does with light beyond scattering it evenly. */
@@ -232,9 +248,7 @@ vec3 feelLight(vec3 p, vec3 n, vec3 up, vec3 eye, float open, vec3 color, Feel f
     vec3 m = normalize(mix(n, up, 0.3));
     float fresnel = 0.02 + 0.98 * pow(1.0 - max(dot(m, eye), 0.0), 5.0);
     vec3 mirrored = reflect(-eye, m);
-    float low = pow(1.0 - max(dot(mirrored, up), 0.0), 3.0);
-    vec3 sky = uStarLight * uAirShade * skyAt(height, sine) / PI
-      * (1.0 + 0.8 * low + 1.4 * pow(max(dot(mirrored, uStarDirection), 0.0), 3.0)) + uNight;
+    vec3 sky = mirroredSky(height, sine, mirrored, up);
     more += mirror * min(fresnel * mix(1.2, 1.6, gStanding), mix(0.62, 0.95, gStanding)) * sky * open;
     float power = mix(26.0, 110.0, feel.wet);
     float shine = pow(max(dot(normalize(eye + uStarDirection), m), 0.0), power) * (power + 8.0) / 25.0;
