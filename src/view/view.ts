@@ -1,7 +1,7 @@
 /** Shows a colony on its planet at one moment: the only door between the app and the picture. */
 
 import { Vector3 } from 'three';
-import { lerp, smoothstep } from '../core/math.ts';
+import { clamp, lerp, smoothstep } from '../core/math.ts';
 import type { ColonyState } from '../core/colony/types.ts';
 import type { Planet } from '../core/planet/parameters.ts';
 import { derivePlanet } from '../core/planet/physics.ts';
@@ -32,7 +32,7 @@ export class ColonyView {
   private otherTown: Town | null = null;
   /** Where the other future begins, as a share of the width of the canvas. */
   split = 0.5;
-  /** How far the eye has turned to put what it looks at into the middle, from 0 to 1. */
+  /** How far the picture has moved to put the town into its middle, from 0 to 1. */
   centered = 0;
   /** Seconds that the people outside have been walking. */
   private walked = 0;
@@ -128,9 +128,30 @@ export class ColonyView {
     const { colonies } = this;
     if (colonies.length === 0) return;
     for (const colony of colonies) colony.moveTo(this.day, this.clock);
+    this.keepUp();
     if (colonies.some(({ target }) => target === null)) this.aim();
     for (const colony of colonies) colony.appear(this.closeUp, this.walked);
     this.updatePath();
+  }
+
+  /** When whoever is followed moves to another house, the eye turns there. */
+  private keepUp(): void {
+    const [colony, other] = this.colonies;
+    const house = colony?.followedHouse ?? null;
+    if (!colony || other || house === null || house === colony.house) return;
+    const row = colony.rowOf(house);
+    if (row === null) return;
+    const before = colony.target && this.position > 0.02 ? this.path : null;
+    colony.target = { placement: row, slot: 0 };
+    if (!before) return;
+    this.oldPath = before;
+    this.turned = 0;
+  }
+
+  /** Stays at the window of one person through all homes and years, or lets go of them. */
+  follow(person: number | null): void {
+    this.colonies[0]?.follow(person);
+    this.refresh();
   }
 
   /** Points the way down at one window, which has to stand in every future that is shown. */
@@ -303,10 +324,24 @@ export class ColonyView {
       ...pose,
       fieldOfView: (Math.atan(half) * 360) / Math.PI,
       shift: [
-        pose.shift[0] * width * (1 - this.centered) - (left - right) / 2 + this.slide * 1.5,
+        lerp(pose.shift[0], this.asideOf(pose, free), this.centered) * width -
+          (left - right) / 2 +
+          this.slide * 1.5,
         pose.shift[1] * height + (bottom - top) / -2,
       ],
     };
+  }
+
+  /** How far the town stands beside the middle, as a share of the free width. 0 at a window. */
+  private asideOf(pose: EyePose, free: number): number {
+    const [colony] = this.colonies;
+    if (!colony || this.centered === 0) return 0;
+    const ahead = pose.target.clone().sub(pose.position).normalize();
+    const right = ahead.clone().cross(pose.up).normalize();
+    const to = colony.middle.sub(pose.position);
+    const half = Math.tan((pose.fieldOfView * Math.PI) / 360) * free;
+    const aside = to.dot(right) / Math.max(to.dot(ahead), 1) / half / 2;
+    return clamp(aside, -0.35, 0.35) * (1 - smoothstep(0.6, 0.85, this.position));
   }
 
   render(aspect: number, override?: EyePose): void {

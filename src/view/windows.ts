@@ -22,8 +22,15 @@ export interface Stay {
   to: number;
 }
 
-/** Gives every resident a lamp of their own. The one behind the large front window goes first. */
-export function assignWindows(people: readonly Person[], lastDay: number): Stay[] {
+/**
+ * Gives every resident a lamp of their own. The one behind the large front window goes first, and
+ * whoever is `followed` always gets it.
+ */
+export function assignWindows(
+  people: readonly Person[],
+  lastDay: number,
+  followed: number | null = null,
+): Stay[] {
   const moves: { person: number; house: number; from: number; to: number }[] = [];
   for (const person of people) {
     const end = person.end ? person.end.day : lastDay + 1;
@@ -34,12 +41,15 @@ export function assignWindows(people: readonly Person[], lastDay: number): Stay[
       if (to > home.day) moves.push({ person: person.id, house: home.house, from: home.day, to });
     });
   }
-  moves.sort((a, b) => a.from - b.from || a.person - b.person);
+  const late = (person: number): number => (person === followed ? 0 : 1);
+  moves.sort((a, b) => late(a.person) - late(b.person) || a.from - b.from || a.person - b.person);
   const rooms = new Map<number, Stay[]>();
   const stays: Stay[] = [];
   for (const move of moves) {
     const list = rooms.get(move.house) ?? [];
-    const busy = new Set(list.filter((stay) => stay.to > move.from).map((stay) => stay.slot));
+    const busy = new Set(
+      list.filter((stay) => stay.to > move.from && stay.from < move.to).map((stay) => stay.slot),
+    );
     let slot = 0;
     while (busy.has(slot) && slot < HOME_LAMPS - 1) slot += 1;
     const stay = { ...move, slot };

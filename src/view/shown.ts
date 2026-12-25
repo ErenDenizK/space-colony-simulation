@@ -59,7 +59,9 @@ export class ShownColony {
   litHomes = 0;
   private readonly place: Place;
   readonly town: Town;
-  private readonly stays: Stay[];
+  private stays: Stay[];
+  /** Someone whose window the eye stays at for as long as they live, wherever they move. */
+  private followed: number | null = null;
   private readonly neglect: NeglectRecord;
   /** Days on which a ship came down. */
   private readonly landings: number[];
@@ -135,6 +137,29 @@ export class ShownColony {
       (p) => p.structure === house && p.kind === 'house' && this.growthOf(p) >= 1,
     );
     return row < 0 ? null : row;
+  }
+
+  /** Middle of all homes that this colony ever builds. */
+  get middle(): Vector3 {
+    const homes = this.plan.placements.filter((p) => p.kind === 'house');
+    const middle = new Vector3();
+    for (const { x, y, z } of homes) middle.add(new Vector3(x, y, z));
+    return middle.divideScalar(Math.max(1, homes.length));
+  }
+
+  /** Gives someone the front window of every home that they ever live in. */
+  follow(person: number | null): void {
+    this.followed = person;
+    this.stays = assignWindows(this.state.people, this.state.clock.day, person);
+  }
+
+  /** The house of whoever is followed, or the last one that they lived in. */
+  get followedHouse(): number | null {
+    let house: number | null = null;
+    for (const stay of this.stays)
+      if (stay.person === this.followed && (house === null || stay.from <= this.day))
+        house = stay.house;
+    return house;
   }
 
   /** Middle of the target window in the world, once `appear` has built the town. */
