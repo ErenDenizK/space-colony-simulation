@@ -31,3 +31,15 @@ The same town, ground, camera, and hour, and nearly the same mean brightness (13
 
 He should see the pair before anybody tells him which is which. B is a trial made by hand. The gap in
 the clouds was put there and does not follow from the weather, so B is not in the code.
+
+## What he chose
+
+A, by far, and he called B ugly and cheap. The question was put wrongly: A had both, and B had neither.
+
+- The surroundings are darker in A, so the lights inside the houses stand out more.
+- The haze sets things apart, adds depth, and carries the light from the left onto the houses.
+- He loves that glow on the left side.
+- He also noted that haze hides a poor mountain in the background.
+
+Windows were brighter in B (144 and 146 against 132 and 130 of 255), but in A they stood 2.2 and 2.0
+times above their walls, and in B 1.9 and 1.2.

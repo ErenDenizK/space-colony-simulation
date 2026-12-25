@@ -4,6 +4,15 @@ Surprises worth remembering, newest first. The [guide](guide.md#learning-as-we-g
 
 An entry is a few lines: what happened, why, and what it cost or saved. Name the model and effort when they mattered.
 
+## 2026-12-25: Three looks, and the one that was chosen
+
+- **The owner chose what the maker would not have named.** Haze and dark surroundings do one job together. A trial that set them against each other took both away, and he disliked it for a reason that had nothing to do with the question. Before drawing a pair, check that each side really has what it stands for.
+- **A blind viewer never saw what the makers saw.** The picture of rays and fields was clear to everyone who had built it. The owner thought that he was looking at the planet from behind. Show such a picture to a fresh agent without a word, and count only what it says.
+- **Three frames that were not equal were compared as if they were.** One look was the darkest in all six, and its camera stood elsewhere. Measure the mean brightness and compare the cameras before anyone judges.
+- **Titan was gray for the eye's sake.** From orbit, the eye was still used to the orange under the smog, which it cannot see from there, and took it away. The smog had been right all along.
+- **Chosen frames flattered the look.** Of twelve moments drawn by lot, four were good, and the poor ones nearly all lay in full daylight. The six test frames held one such hour. Draw by lot early, not at the end.
+- **More light in the lamp did not make it stand out.** Windows were brighter in the picture that he rejected. The ratio to the wall behind it told the two apart, the brightness did not.
+
 ## 2026-12-25: Batch 2, depth
 
 - **Early trials said that friends save colonies, and more seeds took it back.** In the first 175 pairs of runs, seven colonies lived only with friends and one only without. With other seeds it was two against two. Pairs with the same luck still drift apart by chance after decades, so a handful of flips is no effect ([decision 0024](../decisions/0024-friends-and-grief.md)).
