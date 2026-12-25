@@ -4,6 +4,7 @@ import { clamp } from '../../math.ts';
 import { nitrogenFor } from '../air.ts';
 import { ageYears, living, structuresOf } from '../colony.ts';
 import { STRUCTURE_KINDS, STRUCTURE_TYPES } from '../content.ts';
+import { KEPT_BEHIND_GATE, quarterOf } from '../quarters.ts';
 import { DISTANCE_SHARE, SECOND_DOOR_DAYS, WATCHER_SHARE, ruleOf } from '../rules.ts';
 import {
   DAYS_PER_YEAR,
@@ -38,6 +39,9 @@ function emptyShares(): Record<Occupation, number> {
   return { engineer: 0, grower: 0, medic: 0, builder: 0, miner: 0, teacher: 0 };
 }
 
+/** Share of the engineers who leave their machines for the beds in a famine (invented). */
+const SENT_TO_BEDS = 0.6;
+
 function measureCapacity(context: ColonyContext): Record<Occupation, number> {
   const { state } = context;
   const capacity = emptyShares();
@@ -48,10 +52,13 @@ function measureCapacity(context: ColonyContext): Record<Occupation, number> {
     (ruleOf(state, 'distance') ? 1 - DISTANCE_SHARE : 1) *
     // Every step and every load is heavier where gravity is strong.
     clamp(1 - (context.facts.gravity - 10) / 35, 0.55, 1);
+  const shut = state.town.quarters.filter((quarter) => quarter.shut !== null).map(({ id }) => id);
   for (const person of living(state)) {
     const age = ageYears(state, person);
     if (person.occupation === null || age < WORKING_AGE) continue;
-    const vigor = age > RETIREMENT_AGE ? 0.25 : age > 62 ? 0.75 : 1;
+    const apart = shut.length > 0 && shut.includes(quarterOf(state, person) ?? -1);
+    const vigor =
+      (age > RETIREMENT_AGE ? 0.25 : age > 62 ? 0.75 : 1) * (apart ? 1 - KEPT_BEHIND_GATE : 1);
     const will = 0.65 + 0.45 * person.morale;
     capacity[person.occupation] +=
       WORK_DAYS_PER_STEP * vigor * person.health * will * effort * (0.55 + 0.55 * person.skill);
@@ -125,6 +132,7 @@ export const laborSystem: ColonySystem = {
     'stocks',
     'shortages',
     'rules',
+    'town',
     'air',
   ],
   writes: ['labor'],
@@ -134,6 +142,13 @@ export const laborSystem: ColonySystem = {
     // Without spare parts everything else stops too, so the workshops join the first rank.
     const urgent = context.state.shortages.parts !== undefined;
     if (urgent) demand.engineer += measureIndustryDemand(context, ['workshop']);
+    // When the stores are empty, whoever can still stand goes into the greenhouses.
+    if (context.state.shortages.food) {
+      const wanted = Math.max(0, demand.grower - capacity.grower) / HELPER_SHARE;
+      const sent = Math.min(capacity.engineer * SENT_TO_BEDS, wanted);
+      capacity.engineer -= sent;
+      capacity.grower += sent * HELPER_SHARE;
+    }
     const coverage = emptyShares();
     const missing = emptyShares();
 

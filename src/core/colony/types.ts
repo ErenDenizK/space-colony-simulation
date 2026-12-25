@@ -237,6 +237,7 @@ export type EventKind =
   | 'milestone'
   | 'election'
   | 'rule'
+  | 'quarter'
   | 'intervention'
   | 'end';
 
@@ -348,6 +349,8 @@ export interface Spores {
 
 export interface FarmState {
   blight: Blight | null;
+  /** The last one that is over. */
+  lastBlight: Blight | null;
   spores: Spores | null;
 }
 
@@ -389,6 +392,8 @@ export interface Outbreak {
   spread: number;
   /** Chance that an untreated case kills. */
   lethality: number;
+  /** The quarter that is locked in with it, or null. */
+  locked: number | null;
 }
 
 /** Who leads, and what they want. A new council can turn a colony around, or into a wall. */
@@ -455,6 +460,33 @@ export interface Rule {
   memory: number;
 }
 
+/** What some quarters go without while others do not. */
+export type Grievance = 'warmth' | 'repairs' | 'food' | 'sickness';
+
+/** About thirty houses that stand together. */
+export interface Quarter {
+  /** 0 for the first thirty houses, 1 for the next, and so on. */
+  id: number;
+  people: number;
+  /** How far its people believe that the town shares fairly, from 0 to 1. */
+  trust: number;
+  /** Years that it went without more than the best served quarter. It fades with time. */
+  behind: Record<Grievance, number>;
+  /** The log entry that says how it always comes last, while that is so. */
+  warned: number | null;
+  /** The day its gate was shut, as a log entry, while it stays shut. */
+  shut: number | null;
+  /** The decision of its people to go, while they wait for a ship. */
+  leaving: number | null;
+}
+
+export interface TownState {
+  /** Quarters with enough people, the oldest first. Empty while everyone still knows everyone. */
+  quarters: Quarter[];
+  /** The decision to deal out by lot whatever is scarce, while it holds. */
+  lots: number | null;
+}
+
 /** One line of the colony's statistics, taken every hundred days. */
 export interface Sample {
   day: number;
@@ -499,6 +531,8 @@ export interface ColonyState {
   society: SocietyState;
   /** Rules that blows have left behind, the oldest first. Dropped ones stay in the list. */
   rules: Rule[];
+  /** The quarters of a large town, and how it shares what is scarce between them. */
+  town: TownState;
   supply: SupplyState;
   shortages: Partial<Record<ShortageKind, Shortage>>;
   log: ColonyEvent[];

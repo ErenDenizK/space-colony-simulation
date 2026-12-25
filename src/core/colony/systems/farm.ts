@@ -33,7 +33,7 @@ const GREAT_CHANCE = 0.35;
 /** Greenhouses from which a great crop failure is possible, and from which it is as likely as it gets. */
 const GREAT_BEDS = [12, 70] as const;
 /** Days longer that it lasts, until clean seeds are grown from what is left. */
-const GREAT_DAYS = [60, 210] as const;
+const GREAT_DAYS = [90, 330] as const;
 /** New seeds keep the next one away for this long. */
 const GREAT_GAP_YEARS = 20;
 
@@ -52,6 +52,7 @@ export const farmSystem: ColonySystem = {
         text: 'The new beds are healthy.',
         causes: [{ event: farm.blight.event }],
       });
+      farm.lastBlight = farm.blight;
       farm.blight = null;
     }
     if (farm.spores && state.clock.day >= farm.spores.endDay) farm.spores = null;
@@ -72,7 +73,7 @@ export const farmSystem: ColonySystem = {
       !returns &&
       (!last || state.clock.day - last.day > GREAT_GAP_YEARS * DAYS_PER_YEAR) &&
       rare.chance(GREAT_CHANCE * smoothstep(...GREAT_BEDS, beds));
-    const share = great ? 0.86 + 0.15 * ordinary : ordinary;
+    const share = great ? 0.62 + 0.32 * ordinary : ordinary;
     const loss = great ? 'nearly all' : share > 0.65 ? 'most' : share > 0.4 ? 'half' : 'a third';
     const disease = returns ? spores.disease : random.pick(DISEASES);
     const event = record(state, {

@@ -36,6 +36,7 @@ import { addPerson, populationSystem } from './systems/population.ts';
 import { nitrogenSystem } from './systems/nitrogen.ts';
 import { powerSystem } from './systems/power.ts';
 import { societySystem } from './systems/society.ts';
+import { quartersSystem } from './systems/quarters.ts';
 import { retreatSystem } from './systems/retreat.ts';
 import { rulesSystem } from './systems/rules.ts';
 import { landedShare, supplySystem } from './systems/supply.ts';
@@ -74,6 +75,7 @@ export const SYSTEMS: readonly ColonySystem[] = [
   populationSystem,
   societySystem,
   councilSystem,
+  quartersSystem,
   rulesSystem,
   retreatSystem,
   chronicleSystem,
@@ -115,7 +117,7 @@ function blankState(experiment: Experiment): ColonyState {
       asked: null,
       fire: null,
     },
-    farm: { blight: null, spores: null },
+    farm: { blight: null, lastBlight: null, spores: null },
     people: [],
     structures: [],
     stocks: emptyStocks(),
@@ -148,6 +150,7 @@ function blankState(experiment: Experiment): ColonyState {
       recentLoss: 0,
     },
     rules: [],
+    town: { quarters: [], lots: null },
     supply: {
       nextShipDay: interval > 0 ? interval * DAYS_PER_YEAR : null,
       window: 1,

@@ -16,6 +16,7 @@ import {
   structuresOf,
 } from '../colony.ts';
 import { DOSE_INDOORS, HOUSE_CAPACITY } from '../content.ts';
+import { LOCKED, nameOfQuarter, quarterOf, remember, seatOf } from '../quarters.ts';
 import { DISTANCE_SPREAD, WATCHED_ACCIDENTS, blameLapse, praiseRule, ruleOf } from '../rules.ts';
 import { safetyFromKnowledge } from '../trouble.ts';
 import {
@@ -24,6 +25,7 @@ import {
   type ColonyContext,
   type ColonySystem,
   type EventCause,
+  type Outbreak,
   type Person,
 } from '../types.ts';
 import { OUTSIDE, WORKING_AGE } from './labor.ts';
@@ -61,7 +63,7 @@ export const healthSystem: ColonySystem = {
   id: 'health',
   purpose: 'Decides who falls ill, who recovers, and who dies, and of what.',
   reads: ['clock', 'structures', 'labor', 'shortages', 'rules'],
-  writes: ['people', 'society', 'log'],
+  writes: ['people', 'society', 'town', 'log'],
   step(context) {
     const { state, facts, experiment } = context;
     const people = living(state);
@@ -81,6 +83,8 @@ export const healthSystem: ColonySystem = {
     const watched = ruleOf(state, 'never-alone') ? WATCHED_ACCIDENTS : 1;
     const fed = 1 - (state.shortages.food?.depth ?? 0);
     const outbreak = runOutbreak(context, people, care);
+
+    const exposure = exposureTo(outbreak);
 
     const chances = luckOfEach(context, 'life');
     const accidents: Person[] = [];
@@ -105,7 +109,8 @@ export const healthSystem: ColonySystem = {
       );
       person.health += (best - person.health) * (0.06 + 0.08 * care) * fed;
 
-      if (outbreak && infection < outbreak.spread) {
+      const spread = outbreak ? outbreak.spread * exposure(quarterOf(state, person)) : 0;
+      if (outbreak && infection < spread) {
         person.health = Math.max(0, person.health - 0.25);
         const frail = 0.5 + (age > 60 || age < 4 ? 1.5 : 0) + (1 - clamp(person.health, 0, 1));
         if (survival < outbreak.lethality * frail * (1.25 - care)) {
@@ -151,6 +156,13 @@ export const healthSystem: ColonySystem = {
       const blow = [{ event: outbreak.event }];
       const causes = [...blameLapse(state, 'distance', blow), ...blow];
       recordDeaths(context, taken, 'illness', causes, `of ${outbreak.name}`);
+    }
+    if (outbreak && outbreak.locked !== null) {
+      const { locked } = outbreak;
+      const inside = state.town.quarters.find(({ id }) => id === locked)?.people ?? Infinity;
+      const dead = taken.filter((person) => quarterOf(state, person) === locked).length;
+      const bitter = 1 + DEAD_WEIGH * (dead / inside);
+      remember(state, 'sickness', (quarter) => (quarter === locked ? bitter : 0), 0);
     }
     for (const person of accidents) {
       if (person.end) continue;
@@ -200,6 +212,39 @@ function explainDeath(
     fact: cause === 'old age' ? 'A long life.' : 'Some illnesses cannot be healed here.',
   });
   return causes;
+}
+
+/** How much a shut gate slows a fever outside, and speeds it up inside (invented). */
+const OUTSIDE_THE_GATE = 0.5;
+const INSIDE_THE_GATE = 1.3;
+
+function exposureTo(outbreak: Outbreak | null): (quarter: number | null) => number {
+  if (!outbreak || outbreak.locked === null) return () => 1;
+  return (quarter) => (quarter === outbreak.locked ? INSIDE_THE_GATE : OUTSIDE_THE_GATE);
+}
+
+/** A step in which everyone behind the gate dies weighs as much as this many quiet ones (invented). */
+const DEAD_WEIGH = 25;
+
+/** A careful council locks in the quarter where a fever begins, if it is not its own. */
+function lockQuarter(context: ColonyContext, name: string, event: number): number | null {
+  const { state } = context;
+  const { quarters, lots } = state.town;
+  if (quarters.length < 2) return null;
+  const random = luck(context, 'lock');
+  const all = quarters.reduce((sum, { people }) => sum + people, 0);
+  let seat = random.uniform() * all;
+  const first = quarters.find(({ people }) => (seat -= people) < 0) ?? quarters[0]!;
+  const spared = lots === null && first.id === seatOf(state);
+  if (spared || !random.chance(0.35 + 0.6 * state.society.council.caution)) return null;
+  const fever = name.replace(/^an? /, 'the ');
+  record(state, {
+    kind: 'quarter',
+    weight: 2,
+    text: `${LOCKED} of ${nameOfQuarter(first.id)} from outside, with ${first.people} people behind it. There ${fever} began, and there it is to stay.`,
+    causes: [{ event }],
+  });
+  return first.id;
 }
 
 function runOutbreak(context: ColonyContext, people: readonly Person[], care: number) {
@@ -256,7 +301,8 @@ function runOutbreak(context: ColonyContext, people: readonly Person[], care: nu
         endDay: state.clock.day + random.between(60, 130),
         // A careful council shuts the doors early.
         spread: random.between(0.3, 0.45) * (1.2 - 0.4 * society.caution),
-        lethality: random.between(0.05, 0.16),
+        lethality: random.between(0.07, 0.24),
+        locked: lockQuarter(context, name, event),
       }
     : {
         event,
@@ -264,6 +310,7 @@ function runOutbreak(context: ColonyContext, people: readonly Person[], care: nu
         endDay: state.clock.day + random.between(20, 70),
         spread: clamp(0.1 + 0.25 * severity * crowding, 0, 0.6),
         lethality: 0.004 + 0.075 * severity * severity * severity * (1.3 - care),
+        locked: null,
       };
   const serious = plague || severity > 0.7;
   if (ruleOf(state, 'distance')) {

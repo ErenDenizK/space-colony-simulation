@@ -1,8 +1,21 @@
 /** Explains a finished run: how it ended, what led there, and what the numbers say. */
 
 import { oxygenShare, yearsOfNitrogen } from './air.ts';
-import { ageYears, countOf, eventsOf, listOf, living, spokenDays, structuresOf } from './colony.ts';
+import {
+  ageYears,
+  countOf,
+  eventsOf,
+  listOf,
+  living,
+  pluralOf,
+  spokenDays,
+  structuresOf,
+} from './colony.ts';
+import { STRUCTURE_TYPES } from './content.ts';
 import { RULE_KINDS, describeLapse, lapsedRule } from './rules.ts';
+import { isSplit } from './quarters.ts';
+import { generatorOutput } from './systems/power.ts';
+import { HOW_THEY_DIE } from './words.ts';
 import {
   DAYS_PER_YEAR,
   type ColonyContext,
@@ -13,24 +26,6 @@ import {
   type ShortageKind,
   type StructureKind,
 } from './types.ts';
-
-/** How a sentence about several deaths ends. */
-export const HOW_THEY_DIE: Record<DeathCause, string> = {
-  'old age': 'of old age',
-  illness: 'of illness',
-  cancer: 'of cancer',
-  accident: 'in accidents at work',
-  hunger: 'of hunger',
-  thirst: 'of thirst',
-  suffocation: 'when the air runs out',
-  cold: 'of cold',
-  heat: 'of heat',
-  decompression: 'behind walls that lose their air',
-  radiation: 'of radiation sickness',
-  impact: 'under a falling rock',
-  fire: 'in fires',
-  'the fall of the platform': 'when the platform falls',
-};
 
 export interface CauseStep {
   day: number;
@@ -50,10 +45,10 @@ export interface Crisis {
   root: string;
 }
 
-/** A time in which many people died of the same thing, or went home. */
+/** A time in which many people died of the same thing, went home, or left with their quarter. */
 export interface Loss {
   day: number;
-  cause: DeathCause | 'left';
+  cause: DeathCause | 'left' | 'split';
   count: number;
 }
 
@@ -83,7 +78,10 @@ export interface Report {
   trend: Trend;
   bornHere: number;
   arrived: number;
+  /** People who went home by ship. */
   left: number;
+  /** People who left with their quarter to live on their own. */
+  split: number;
   deaths: Partial<Record<DeathCause, number>>;
   structures: Partial<Record<StructureKind, number>>;
   /** The worst times, the earliest first, with where each of them began. */
@@ -100,6 +98,31 @@ function causeEvents(state: ColonyState, event: ColonyEvent): ColonyEvent[] {
     if (found) events.push(found);
   }
   return events;
+}
+
+const WAVE_VERBS: Partial<Record<ColonyEvent['kind'], string>> = {
+  failure: 'break down',
+  'worn-out': 'are worn out',
+  abandoned: 'are given up',
+};
+
+/**
+ * One broken machine starves no town. Where many of a kind went within a year, tells of all of
+ * them, and otherwise repeats the event.
+ */
+function waveOf(state: ColonyState, event: ColonyEvent): string {
+  const verb = WAVE_VERBS[event.kind];
+  const kind = state.structures[event.structures[0] ?? -1]?.kind;
+  if (!verb || !kind) return event.text;
+  const same = new Set(event.structures);
+  for (let id = event.id - 1; id >= 0; id -= 1) {
+    const other = state.log[id]!;
+    if (event.day - other.day > DAYS_PER_YEAR) break;
+    if (other.kind !== event.kind) continue;
+    for (const one of other.structures) if (state.structures[one]?.kind === kind) same.add(one);
+  }
+  if (same.size < 4) return event.text;
+  return `Within a year, ${same.size} ${pluralOf(STRUCTURE_TYPES[kind].label)} ${verb}.`;
 }
 
 /** One death among many people is a sorrow, but not the reason why a store runs empty. */
@@ -160,6 +183,26 @@ export function traceCauses(state: ColonyState, start: number): CauseStep[] {
   );
 }
 
+/** Shortages of spares with fewer days than this between them are one long shortage. */
+const SHORTAGE_GAP = 4 * DAYS_PER_YEAR;
+
+/** Where the shortage of spares began that a colony never got over before a certain day. */
+function wornSince(state: ColonyState, until: number): { first: ColonyEvent; text: string } | null {
+  let first: ColonyEvent | null = null;
+  let ended = -Infinity;
+  for (const event of state.log) {
+    if (event.day >= until) break;
+    if (event.shortage !== 'parts') continue;
+    if (event.kind === 'shortage-ended') ended = event.day;
+    else {
+      if (event.day - ended > SHORTAGE_GAP) first = event;
+      ended = Infinity;
+    }
+  }
+  if (!first || until - ended > SHORTAGE_GAP) return null;
+  return { first, text: first.text };
+}
+
 /**
  * Leads the trail on where it stops too late.
  *
@@ -175,18 +218,20 @@ function traceEnding(state: ColonyState, end: number): CauseStep[] {
     const before = state.history.filter((sample) => sample.day <= root.day);
     const peak = Math.max(0, ...before.map((sample) => sample.population));
     const left = before.at(-1)?.population ?? 0;
-    if (left > peak * 0.5) return chain;
+    if (peak === 0 || left > peak * 0.5) return chain;
     const known = new Set(chain.map((step) => step.event));
     const earlier = greatestLosses(state, root.day).find(
       ({ first, count }) =>
         first.day < root.day && !known.has(first.id) && count >= Math.max(4, (peak - left) * 0.3),
     );
-    if (!earlier) return chain;
-    const [, ...behind] = traceCauses(state, earlier.first.id);
+    // Where nobody died in a blow, people grew old and few, and the machines felt it first.
+    const step = earlier ?? wornSince(state, root.day);
+    if (!step || known.has(step.first.id)) return chain;
+    const [, ...behind] = traceCauses(state, step.first.id);
     chain = [
       ...chain.slice(0, at + 1),
       { day: root.day, text: `By then, only ${left} of ${peak} people were left.`, event: null },
-      { day: earlier.first.day, text: earlier.text, event: earlier.first.id },
+      { day: step.first.day, text: step.text, event: step.first.id },
       ...behind,
     ];
   }
@@ -297,7 +342,7 @@ function blowOf(state: ColonyState, event: ColonyEvent): { worst: ColonyEvent; t
   const causeOf = (id: number | undefined): DeathCause | null =>
     state.people[id ?? -1]?.end?.cause ?? null;
   const cause = event.kind === 'death' ? causeOf(event.people[0]) : null;
-  if (!cause || cause === 'old age') return { worst: event, text: event.text };
+  if (!cause || cause === 'old age') return { worst: event, text: waveOf(state, event) };
   let first = event;
   let worst = event;
   let count = event.people.length;
@@ -364,12 +409,30 @@ function describeReserves(state: ColonyState, steps: readonly ColonyEvent[], day
   return '';
 }
 
+/** What was left of the power when dust hid the sun, or nothing when that was enough. */
+function describeBackup(
+  context: ColonyContext,
+  sources: ReadonlyMap<StructureKind, number>,
+  day: number,
+): string {
+  const need = context.state.history.findLast((sample) => sample.day < day)?.powerDemand ?? 0;
+  const others = [...sources].filter(([kind]) => kind !== 'solar-field');
+  const made = others.reduce((sum, [kind, n]) => sum + n * generatorOutput(context.facts, kind), 0);
+  if (!sources.has('solar-field') || need === 0 || made > 0.8 * need) return '';
+  const names = others.map(([kind, n]) => {
+    const { label } = STRUCTURE_TYPES[kind];
+    return countOf(n, label.toLowerCase(), pluralOf(label));
+  });
+  return `Without the sun, its ${listOf(names)} could make only ${Math.round((100 * made) / need)}% of the power that it needed.`;
+}
+
 /** Says what had already gone wrong, or had never been right, when the end began. */
 function describeWeakness(
-  state: ColonyState,
+  context: ColonyContext,
   chain: readonly CauseStep[],
   root: ColonyEvent,
 ): string {
+  const { state } = context;
   const words: string[] = [];
   const steps = chain.flatMap((step) => (step.event === null ? [] : [state.log[step.event]!]));
   const open = new Map<ShortageKind, number>();
@@ -391,20 +454,16 @@ function describeWeakness(
     words.push(`The colony was already short of ${names([...open.keys()])}.`);
   words.push(describeReserves(state, steps, root.day));
   if (steps.some((event) => event.shortage === 'power')) {
-    const sources = new Set(
-      state.structures
-        .filter(
-          (structure) =>
-            LONE_SOURCES[structure.kind] !== undefined &&
-            structure.builtDay <= root.day &&
-            !structure.timeline.some(
-              (change) => change.status === 'ruined' && change.day <= root.day,
-            ),
-        )
-        .map((structure) => structure.kind),
-    );
-    const [only] = sources;
+    const sources = new Map<StructureKind, number>();
+    for (const { kind, builtDay, timeline } of state.structures) {
+      if (LONE_SOURCES[kind] === undefined || builtDay > root.day) continue;
+      if (timeline.some(({ status, day }) => status === 'ruined' && day <= root.day)) continue;
+      sources.set(kind, (sources.get(kind) ?? 0) + 1);
+    }
+    const [only] = sources.keys();
     if (sources.size === 1 && only) words.push(LONE_SOURCES[only]!);
+    else if (root.kind === 'storm' && root.text.includes('dust'))
+      words.push(describeBackup(context, sources, root.day));
   }
   return words.filter(Boolean).join(' ');
 }
@@ -413,11 +472,12 @@ function describeWeakness(
  * Tells why a colony ended. A trouble that it had often come through before is only the last
  * push, so the weakness comes first. Anything else is where the trail begins.
  */
-function explainEnding(state: ColonyState, chain: readonly CauseStep[]): string {
+function explainEnding(context: ColonyContext, chain: readonly CauseStep[]): string {
+  const { state } = context;
   const step = chain.findLast(({ event }) => event !== null);
   const root = state.log[step?.event ?? -1];
   if (!root) return '';
-  const weakness = describeWeakness(state, chain, root);
+  const weakness = describeWeakness(context, chain, root);
   // The heaviest kind is unlike anything that came before.
   const name = root.weight === 3 ? undefined : COMMON_TROUBLES[root.kind];
   const earlier = name
@@ -493,7 +553,8 @@ function listDepartures(state: ColonyState, until = Infinity): Departure[] {
     if (event.day > until) break;
     if (event.kind !== 'departure') continue;
     const known = found.at(-1);
-    if (known && event.day - known.last < 3 * DAYS_PER_YEAR) {
+    const near = known && event.day - known.last < 3 * DAYS_PER_YEAR;
+    if (near && !isSplit(event) && !isSplit(known.first)) {
       known.count += event.people.length;
       known.last = event.day;
     } else found.push({ first: event, last: event.day, count: event.people.length });
@@ -517,6 +578,7 @@ function greatestLosses(
       text: `${count} people die ${HOW_THEY_DIE[cause]}.`,
     })),
     ...listDepartures(state, until).map(({ first, last, count }) => {
+      if (isSplit(first)) return { first, count, text: first.text };
       const year = Math.floor(last / DAYS_PER_YEAR);
       const span = year > Math.floor(first.day / DAYS_PER_YEAR) ? `Up to year ${year}, ` : '';
       return { first, count, text: `${span}${countOf(count, 'person goes', 'people go')} home.` };
@@ -537,14 +599,14 @@ function greatestLosses(
   return [...single, ...slow];
 }
 
-/** Finds the times that took the most people, by death or by ship. */
+/** Finds the times that took the most people, by death, by ship, or on foot. */
 function findLosses(state: ColonyState): Loss[] {
   const peak = Math.max(1, ...state.history.map((sample) => sample.population));
   return [
     ...listCrises(state).map(({ first, cause, count }): Loss => ({ day: first.day, cause, count })),
     ...listDepartures(state).map(({ first, count }): Loss => ({
       day: first.day,
-      cause: 'left',
+      cause: isSplit(first) ? 'split' : 'left',
       count,
     })),
   ]
@@ -782,7 +844,7 @@ export function writeReport(context: ColonyContext): Report {
     headline: headline(context),
     root: ended ? describeRoot(state, chain) : '',
     why: ended
-      ? [explainEnding(state, chain), describeAir(state, chain)].filter(Boolean).join(' ')
+      ? [explainEnding(context, chain), describeAir(state, chain)].filter(Boolean).join(' ')
       : '',
     witness: findWitness(state),
     losses: findLosses(state),
@@ -795,7 +857,8 @@ export function writeReport(context: ColonyContext): Report {
     trend: findTrend(state),
     bornHere: count((person) => person.bornHere),
     arrived: count((person) => !person.bornHere),
-    left: count((person) => person.end?.kind === 'left'),
+    left: count((person) => person.end?.kind === 'left' && !isSplit(state.log[person.end.event]!)),
+    split: count((person) => person.end?.kind === 'left' && isSplit(state.log[person.end.event]!)),
     deaths,
     structures,
     crises: crises.length > 0 ? crises : closestCall(state),

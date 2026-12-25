@@ -21,6 +21,7 @@ import {
 } from '../colony.ts';
 import { mainLoss } from '../burden.ts';
 import { HOUSE_CAPACITY } from '../content.ts';
+import { dealOut, quarterOfHouse, remember } from '../quarters.ts';
 import { breakStructure, ruinStructure } from '../trouble.ts';
 import {
   DAYS_PER_YEAR,
@@ -35,6 +36,11 @@ import {
 
 /** How much more often a turbine fails in gusts as strong as a hurricane (invented). */
 const STORM_ON_TURBINES = 12;
+
+/** Care that is left for homes and halls while spare parts are short. */
+const SCARCE_CARE = 0.3;
+/** Chance per step that a broken house at the very end of the queue gets its turn (invented). */
+const TURN_COMES = 0.08;
 
 /** How much faster things wear out here than on a mild world. */
 export function wearFactor(context: ColonyContext): { factor: number; reason: string } {
@@ -86,7 +92,7 @@ export const maintenanceSystem: ColonySystem = {
   id: 'maintenance',
   purpose: 'Wears structures down, breaks them, and repairs them as far as hands and parts allow.',
   reads: ['clock', 'people', 'labor', 'environment', 'society', 'rules'],
-  writes: ['structures', 'stocks', 'flows', 'people', 'society', 'log'],
+  writes: ['structures', 'stocks', 'flows', 'people', 'society', 'town', 'log'],
   step(context) {
     const { state } = context;
     if (living(state).length === 0) return;
@@ -106,6 +112,11 @@ export const maintenanceSystem: ColonySystem = {
       .filter((structure) => structure.status !== 'ruined')
       .sort((a, b) => typeOf(a).priority - typeOf(b).priority || a.id - b.id);
 
+    // What spares there are for houses go to one quarter after another.
+    const mean = scarce ? 1 - SCARCE_CARE : 0;
+    const without = dealOut(state, mean);
+    if (scarce) remember(state, 'repairs', without, mean);
+
     const flow = (state.flows.upkeep ??= emptyStocks());
     const { stocks } = state;
     const share = STEP_DAYS / DAYS_PER_YEAR;
@@ -122,7 +133,11 @@ export const maintenanceSystem: ColonySystem = {
           1,
           state.stocks.parts / Math.max(parts, 1e-9),
           0.4 + 0.6 * Math.min(1, state.stocks.electronics / Math.max(electronics, 1e-9)),
-          scarce && type.priority > 3 ? 0.3 : 1,
+          !scarce || type.priority <= 3
+            ? 1
+            : structure.kind === 'house'
+              ? 1 - without(quarterOfHouse(structure))
+              : SCARCE_CARE,
         );
         // The same as `move`, written out because it happens for every machine in every step.
         const usedParts = Math.min(stocks.parts, parts * supplied);
@@ -141,7 +156,12 @@ export const maintenanceSystem: ColonySystem = {
       structure.condition = clamp(structure.condition - wear, 0, 1);
 
       if (structure.status === 'broken') {
-        repair(context, structure, hands, needed, occupied);
+        // The last in turn wait until somebody finds the time and a pump for them.
+        const late =
+          structure.kind === 'house' ? (without(quarterOfHouse(structure)) - mean) / (1 - mean) : 0;
+        const served =
+          late <= 0 || luck(context, 'waiting', structure.id).chance(1 - (1 - TURN_COMES) * late);
+        repair(context, structure, hands, needed && served, occupied);
         continue;
       }
       if (structure.condition < 0.4 && needed && structure.kind !== 'reactor') {

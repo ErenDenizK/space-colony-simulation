@@ -26,6 +26,7 @@ import {
   type EventCause,
   type Person,
 } from '../types.ts';
+import { quarterOf } from '../quarters.ts';
 import { yearlyUpkeep } from './industry.ts';
 import { WORKING_AGE } from './labor.ts';
 import { bestGenerator, missingBackup } from './planner.ts';
@@ -231,12 +232,20 @@ function takeLeavers(context: ColonyContext, seats: number, ship: number): numbe
   const here = living(state);
   const everyone = state.society.leaving !== null;
   // On the last voyage people sit on the floor before anyone is told to stay.
-  const room = everyone ? seats * CROWDING : Math.min(seats, 12);
+  // A quarter that wants to go asks nobody.
+  const packed = state.town.quarters.filter((quarter) => quarter.leaving !== null);
+  const wantsHome = (person: Person): boolean =>
+    packed.some(({ id }) => id === quarterOf(state, person));
+  const room =
+    everyone || packed.length > 0 ? seats * (everyone ? CROWDING : 1) : Math.min(seats, 12);
   const leavers: Person[] = [];
   for (const party of travelParties(context, here)) {
     // Whoever has lost faith takes the family along.
     const wants =
-      everyone || party.some((person) => person.morale < 0.33 && person.occupation !== null);
+      everyone ||
+      party.some(
+        (person) => (person.morale < 0.33 && person.occupation !== null) || wantsHome(person),
+      );
     if (wants && leavers.length + party.length <= room) leavers.push(...party);
   }
   if (leavers.length === 0) return 0;
@@ -251,6 +260,7 @@ function takeLeavers(context: ColonyContext, seats: number, ship: number): numbe
           (everyone ? ` ${countOf(rest, 'person', 'people')} must wait for the next ship.` : ''),
     causes: [
       ...(state.society.leaving === null ? [] : [{ event: state.society.leaving }]),
+      ...(everyone ? [] : packed.map(({ leaving }) => ({ event: leaving! }))),
       { event: ship },
       ...(everyone ? [] : [{ fact: 'They had lost faith in the place.' }]),
       ...(everyone && rest > 0
@@ -266,6 +276,7 @@ function takeLeavers(context: ColonyContext, seats: number, ship: number): numbe
 function welcome(context: ColonyContext, capacity: number): number {
   const { state } = context;
   if (state.society.leaving !== null) return 0;
+  if (state.town.quarters.some((quarter) => quarter.leaving !== null)) return 0;
   const beds = standing(state, 'house').length * HOUSE_CAPACITY - living(state).length;
   const { ambition, caution } = state.society.council;
   // A careful council asks for fewer people than it could house.
@@ -334,7 +345,7 @@ export function receiveShip(context: ColonyContext, ordered: boolean): void {
 export const supplySystem: ColonySystem = {
   id: 'supply',
   purpose: 'Brings cargo and people from outside, for as long as someone there cares.',
-  reads: ['clock', 'structures', 'power', 'labor', 'environment', 'site', 'air'],
+  reads: ['clock', 'structures', 'power', 'labor', 'environment', 'site', 'air', 'town'],
   writes: ['supply', 'people', 'counters', 'stocks', 'flows', 'society', 'log'],
   step(context) {
     const { state } = context;
