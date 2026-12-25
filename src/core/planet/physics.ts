@@ -11,7 +11,14 @@ import { normalizeAir, type AirMix, type PlanetParameters } from './parameters.t
 import {
   auroraLatitude,
   deriveGiant,
-  hasGiant,
+  beltDose,
+  beltDoseAtWork,
+  cutoffGigavolts,
+  fieldShield,
+  outsideShare,
+  stonesPulledIn,
+  throughBelt,
+  YEARLY_LIMIT,
   settle,
   tidalHeat,
   tideMeters,
@@ -85,7 +92,16 @@ export interface SiteFacts {
   nightHours: number;
   /** Length of one cycle of light and darkness. Zero when there is none. */
   dayHours: number;
+  /** From cosmic rays, on open ground. */
   radiationMilliSievertPerYear: number;
+  /** Energy below which magnetic fields turn cosmic rays away. */
+  cutoffGigavolts: number;
+  /** Rays from the belts of the giant, on open ground. */
+  beltMilliSievertPerDay: number;
+  /** What the belts add to the dose of everyone who works outside, within the yearly limit. */
+  beltAtWorkMilliSievertPerYear: number;
+  /** Share of the usual work outside that the belts leave possible. */
+  outsideShare: number;
   windMetersPerSecond: number;
   seasons: Seasons;
 }
@@ -297,11 +313,11 @@ function deriveWaterEnergy(
  * Two exponentials through half of the deep-space dose (1.84 mSv a day in
  * cruise), Curiosity's 0.64 mSv a day under about 19 g/cm², and Earth's sea level.
  */
-function cosmicDose(columnGrams: number, magneticField: number, hasStar: boolean): number {
+export function cosmicDose(columnGrams: number, cutoff: number, hasStar: boolean): number {
   const shield = 0.35 * exp(-columnGrams / 25) + 0.65 * exp(-columnGrams / 165);
   // The wind of a star keeps out part of the rays between the stars (our estimate).
   const open = hasStar ? 336 : 336 * 2.3;
-  return open * shield * (1 - 0.45 * clamp(magneticField, 0, 1));
+  return open * shield * fieldShield(columnGrams, cutoff);
 }
 
 /**
@@ -349,8 +365,7 @@ export function derivePlanet(stated: PlanetParameters): PlanetFacts {
     (5.514 * parameters.massEarth) / (radiusEarth * radiusEarth * radiusEarth);
 
   const kneading = tidalHeat(parameters, radiusKilometers);
-  // Until the presets are set anew, only a giant adds its tides.
-  const heatFromBelow = parameters.internalHeat + (hasGiant(parameters) ? kneading : 0);
+  const heatFromBelow = parameters.internalHeat + kneading;
 
   const mix = normalizeAir(parameters.air);
   const pressure = parameters.pressureBar;
@@ -486,7 +501,7 @@ export function derivePlanet(stated: PlanetParameters): PlanetFacts {
     tidalHeat: kneading,
     heatFromBelow,
     tideMeters: tideMeters(parameters, radiusKilometers),
-    auroraLatitude: auroraLatitude(parameters),
+    auroraLatitude: auroraLatitude(parameters, star?.radiusSolar ?? null),
     // Heat flow divided by the conductivity of rock, 2.5 W/m/K.
     geothermalGradient: (heatFromBelow / 2.5) * 1000,
     stormsPerYear,
@@ -494,7 +509,7 @@ export function derivePlanet(stated: PlanetParameters): PlanetFacts {
     quakesPerYear: 0.35 * power(heatFromBelow / 0.087, 0.8) * power(parameters.massEarth, 0.3),
     // Air burns up small meteoroids. Even without it, a direct hit is very rare: this is an
     // estimate from the rate of small craters on the Moon, rounded up.
-    impactsPerYear: 0.0008 * exp(-columnGrams / 60),
+    impactsPerYear: 0.0008 * exp(-columnGrams / 60) * stonesPulledIn(giant),
     site,
   };
 }
@@ -552,6 +567,11 @@ function deriveSite(parameters: PlanetParameters, inputs: SiteInputs): SiteFacts
       (1 - (inputs.giant?.eclipseLoss ?? 0))
     : 0;
 
+  const columnGrams = (pressureBar * BAR) / inputs.gravity / 10;
+  const cutoff = cutoffGigavolts(parameters, inputs.radiusKilometers);
+  const belt = inputs.giant ? beltDose(parameters.giantMassJupiter, inputs.giant.distanceRadii) : 0;
+  const atWork = beltDoseAtWork(belt, columnGrams);
+
   const swing = inputs.star
     ? clamp(
         (inputs.starlight / 1361) *
@@ -576,11 +596,11 @@ function deriveSite(parameters: PlanetParameters, inputs: SiteInputs): SiteFacts
     panelLight,
     nightHours,
     dayHours,
-    radiationMilliSievertPerYear: cosmicDose(
-      (pressureBar * BAR) / inputs.gravity / 10,
-      parameters.magneticField,
-      inputs.star !== null,
-    ),
+    radiationMilliSievertPerYear: cosmicDose(columnGrams, cutoff, inputs.star !== null),
+    cutoffGigavolts: cutoff,
+    beltMilliSievertPerDay: belt * throughBelt(columnGrams),
+    beltAtWorkMilliSievertPerYear: Math.min(atWork, YEARLY_LIMIT),
+    outsideShare: outsideShare(atWork),
     windMetersPerSecond: kind === 'floating' ? 1.5 : parameters.windMetersPerSecond,
     seasons: deriveSeasons(parameters, {
       yearDays: inputs.yearDays,

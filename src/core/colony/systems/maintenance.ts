@@ -19,7 +19,7 @@ import {
   structuresOf,
   typeOf,
 } from '../colony.ts';
-import { mainLoss } from '../burden.ts';
+import { mainLoss, raysAbove } from '../burden.ts';
 import { HOUSE_CAPACITY } from '../content.ts';
 import { breakStructure, ruinStructure } from '../trouble.ts';
 import {
@@ -166,7 +166,7 @@ export const maintenanceSystem: ColonySystem = {
         if (care < 0.6) {
           causes.push(...shortageCause(state, 'parts'), ...shortageCause(state, 'electronics'));
           if (hands < 0.6) {
-            causes.push(...mainLoss(state, 9 * DAYS_PER_YEAR, 0.15), {
+            causes.push(...mainLoss(state, 9 * DAYS_PER_YEAR, 0.15), ...raysAbove(context), {
               fact: 'Too few engineers are left to look after the machines.',
             });
           }

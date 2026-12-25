@@ -11,7 +11,7 @@ import {
   type PlanetParameters,
   type Provenance,
 } from '../core/planet/parameters.ts';
-import { settle } from '../core/planet/neighbors.ts';
+import { hasGiant, settle } from '../core/planet/neighbors.ts';
 import { whyIdle } from '../core/planet/idle.ts';
 import { derivePlanet, GAS_NAMES } from '../core/planet/physics.ts';
 import { make, spoken } from './dom.ts';
@@ -172,6 +172,8 @@ function choice(options: {
   value: boolean;
   origin: Origin;
   source?: string | undefined;
+  /** Why the choice changes nothing at the moment, or null. */
+  idle: () => string | null;
   change: (value: boolean) => void;
 }): HTMLElement {
   const box = make('input', { attributes: { type: 'checkbox' } });
@@ -182,12 +184,23 @@ function choice(options: {
     showOrigin(origin, 'yours');
     options.change(box.checked);
   });
-  return make(
+  const effect = make('span');
+  const node = make(
     'div',
     { class: 'row row-switch' },
     make('label', { class: 'row-choice' }, make('span', { text: options.label }), box),
-    make('p', {}, make('span', { text: options.effect }), ' ', origin),
+    make('p', {}, effect, ' ', origin),
   );
+  const explain = (): void => {
+    const idle = options.idle();
+    if (idle) box.checked = false;
+    box.disabled = idle !== null;
+    effect.textContent = idle ? `${options.effect} ${idle}` : options.effect;
+    node.classList.toggle('idle', idle !== null);
+  };
+  node.addEventListener('explain', explain);
+  explain();
+  return node;
 }
 
 export type ParameterChange = (parameters: PlanetParameters, resting: boolean) => void;
@@ -240,6 +253,8 @@ export function planetControls(planet: Planet, base: Planet, change: ParameterCh
               ? (planet.provenance.tidallyLocked?.basis ?? 'invented')
               : 'yours',
           source: planet.provenance.tidallyLocked?.source,
+          idle: () =>
+            hasGiant(current) ? 'A moon always turns the same side to its giant instead.' : null,
           change: (value) => apply({ tidallyLocked: value }, true),
         }),
       );

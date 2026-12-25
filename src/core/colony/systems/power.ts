@@ -17,7 +17,7 @@ import {
   WELL_DEPTH_KILOMETERS,
   WIND_ROTOR_AREA,
 } from '../content.ts';
-import { mainLoss } from '../burden.ts';
+import { mainLoss, raysAbove } from '../burden.ts';
 import { outageCauses, updateShortage } from '../trouble.ts';
 import {
   DAYS_PER_YEAR,
@@ -216,7 +216,7 @@ function explainPowerShortage(context: ColonyContext): EventCause[] {
   }
   if (state.environment.winter !== null) causes.push({ event: state.environment.winter });
   if (state.labor.coverage.engineer < 0.75) {
-    causes.push(...mainLoss(state, 6 * DAYS_PER_YEAR, 0.15), {
+    causes.push(...mainLoss(state, 6 * DAYS_PER_YEAR, 0.15), ...raysAbove(context), {
       fact: 'There are too few engineers to keep the generators at full output.',
     });
   }

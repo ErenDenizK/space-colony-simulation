@@ -26,6 +26,7 @@ import { healthSystem } from './systems/health.ts';
 import { assignHomes } from './systems/homes.ts';
 import { industrySystem, yearlyUpkeep } from './systems/industry.ts';
 import { fireSystem } from './systems/fire.ts';
+import { giantSystem } from './systems/giant.ts';
 import { interventionSystem } from './systems/interventions.ts';
 import { laborSystem } from './systems/labor.ts';
 import { lifeSupportSystem } from './systems/life-support.ts';
@@ -58,6 +59,7 @@ export const RULES_VERSION = 13;
 export const SYSTEMS: readonly ColonySystem[] = [
   interventionSystem,
   environmentSystem,
+  giantSystem,
   supplySystem,
   laborSystem,
   powerSystem,
@@ -152,6 +154,9 @@ function blankState(experiment: Experiment): ColonyState {
     supply: {
       nextShipDay: facts.supply?.intervalDays ?? null,
       window: 1,
+      unsent: [],
+      last: null,
+      trouble: null,
       shipsArrived: 0,
       support: 0.75,
       reactorKits: 0,
@@ -201,7 +206,7 @@ export function foundColony(experiment: Experiment): ColonyContext {
     });
   }
 
-  let cargo = colony.cargoTonnes * 1000 * landedShare(facts.gravity);
+  let cargo = colony.cargoTonnes * 1000 * landedShare(facts);
   // Stores first: food, water, and air for the first years, then spares. Too many people
   // on too small a ship land with less of everything.
   const stores = {

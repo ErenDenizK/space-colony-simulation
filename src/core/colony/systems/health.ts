@@ -69,6 +69,7 @@ export const healthSystem: ColonySystem = {
     const care = medicalCare(context);
     const years = STEP_DAYS / DAYS_PER_YEAR;
     const dose = facts.site.radiationMilliSievertPerYear * DOSE_INDOORS * years;
+    const doseAtWork = facts.site.beltAtWorkMilliSievertPerYear * years;
     const outsideDanger =
       1 +
       (facts.site.pressureBar < 0.3 ? 0.8 : 0) +
@@ -94,6 +95,9 @@ export const healthSystem: ColonySystem = {
       const survival = random.uniform();
 
       person.doseMilliSievert += dose;
+      if (person.occupation && age >= WORKING_AGE && OUTSIDE.includes(person.occupation)) {
+        person.doseMilliSievert += doseAtWork;
+      }
       const best = clamp(
         1 -
           Math.max(0, age - 45) * 0.008 -

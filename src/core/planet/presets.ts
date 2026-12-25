@@ -160,7 +160,8 @@ const TRAPPIST_PARAMETERS: PlanetParameters = {
   massEarth: 0.692,
   ironShare: 0.25,
   waterShare: 0.01,
-  internalHeat: 0.12,
+  // Its own heat. Tides add 0.12 more.
+  internalHeat: 0.04,
   magneticField: 0.2,
   pressureBar: 0.9,
   air: { co2: 0.06, n2: 0.94, o2: 0, h2: 0, ch4: 0 },
@@ -210,7 +211,8 @@ const STARLESS_PARAMETERS: PlanetParameters = {
   ironShare: 0.35,
   waterShare: 0.03,
   internalHeat: 0.26,
-  magneticField: 1,
+  // Enough to turn half of the rays away under so little air.
+  magneticField: 0.25,
   pressureBar: 0.6,
   air: { co2: 0.05, n2: 0.87, o2: 0, h2: 0.08, ch4: 0 },
   hazeOpticalDepth: 0.18,

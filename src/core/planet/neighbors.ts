@@ -5,7 +5,7 @@
  * Every relation is a pure function, so that a test can hold it against a measured moon.
  */
 
-import { DEGREES, PI, acos, clamp, cos, exp, power, sin, smoothstep } from '../math.ts';
+import { DEGREES, PI, acos, clamp, cos, exp, lerp, power, sin, smoothstep } from '../math.ts';
 import { moonPeriodHours } from './orbits.ts';
 import type { Companion, PlanetParameters } from './parameters.ts';
 
@@ -45,6 +45,8 @@ export interface GiantFacts {
   periodHours: number;
   /** Hours from noon to noon. */
   dayHours: number;
+  /** Speed of the moon on its way around the giant, in kilometers per second. */
+  speedKms: number;
   /** Length of the longest eclipse of the star, or zero where the shadow never falls. */
   eclipseHours: number;
   /** Share of the year in which each day brings an eclipse. */
@@ -137,6 +139,7 @@ export function deriveGiant(parameters: PlanetParameters, inputs: GiantInputs): 
     heightDegrees: arcsine(height) / DEGREES,
     periodHours,
     dayHours,
+    speedKms: (2 * PI * parameters.giantDistanceKm) / (periodHours * 3600),
     eclipseHours: (dayHours * eclipse.halfTurn) / PI,
     eclipseSeason: eclipse.season,
     eclipseLoss: eclipse.loss,
@@ -345,6 +348,34 @@ export function outsideShare(yearlyMilliSievert: number): number {
   return clamp(YEARLY_LIMIT / Math.max(yearlyMilliSievert, 1e-9), DONE_BY_MACHINES, 1);
 }
 
+/**
+ * How much more often stones hit a moon because its giant pulls them in: 3.6 times at Europa and
+ * 1.9 at Callisto (derived; the 12 km/s of the stones are invented).
+ */
+export function stonesPulledIn(giant: GiantFacts | null): number {
+  if (!giant) return 1;
+  const fall = giant.speedKms / 12;
+  return 1 + 2 * fall * fall;
+}
+
+/** Speed at which a ship comes from another planet, in kilometers per second (invented). */
+const ARRIVAL_KMS = 5;
+/** Speed at which the hot gas leaves the best engines, twice that of today's (invented). */
+const EXHAUST_KMS = 8.8;
+
+/**
+ * Share of a ship's cargo that is left after it has climbed down to a moon of a giant. The pull
+ * of the giant speeds it up, and it has to brake with its engines, unless the moon has air to
+ * brake in: 0.49 at Europa and 0.60 at Callisto without any.
+ */
+export function shareAfterClimb(giant: GiantFacts | null, pressureBar: number): number {
+  if (!giant) return 1;
+  const { speedKms } = giant;
+  const brake = Math.sqrt(ARRIVAL_KMS * ARRIVAL_KMS + 2 * speedKms * speedKms) - speedKms;
+  const byEngine = clamp(exp(-brake / EXHAUST_KMS), 0.3, 1);
+  return lerp(byEngine, 1, smoothstep(0.0005, 0.01, pressureBar));
+}
+
 /** Magnetic moment of Jupiter, in Earths. */
 const JUPITER_MOMENT = 20_000;
 
@@ -380,17 +411,24 @@ export function fieldShield(columnGrams: number, cutoff: number): number {
 
 /**
  * Latitude of the ring in which northern lights stand: where the lines of a world's own field no
- * longer close. Earth has 72 degrees. The wind of a nearer star pushes the ring outward, and so
- * does the field of a giant: 42 degrees at Ganymede. Null without a field of its own, or where
+ * longer close. Earth has 72 degrees. The wind of a star pushes the ring outward, and so does the
+ * field of a giant: 42 degrees at Ganymede. A star is taken to lose mass in proportion to its
+ * surface, so a small one blows less (an estimate). Null without a field of its own, or where
  * nothing blows against it.
  */
-export function auroraLatitude(parameters: PlanetParameters): number | null {
+export function auroraLatitude(
+  parameters: PlanetParameters,
+  starRadiusSolar: number | null,
+): number | null {
   const own = parameters.magneticField;
-  const star = parameters.starMassSolar >= SMALLEST_STAR;
   const giant = hasGiant(parameters);
-  if (own < 0.005 || (!star && !giant)) return null;
-  // The farthest closed line, in radii of the world. Every star is given the wind of the Sun.
-  let farthest = star ? 10 * power(own * parameters.orbitAu, 1 / 3) : Infinity;
+  if (own < 0.005 || (starRadiusSolar === null && !giant)) return null;
+  // The farthest closed line, in radii of the world. The wind thins with the square of the
+  // distance, and a field holds it off up to the sixth root of its own square over that push.
+  let farthest =
+    starRadiusSolar === null
+      ? Infinity
+      : 10 * power((own * parameters.orbitAu) / starRadiusSolar, 1 / 3);
   if (giant) {
     // Where the field of the giant is as strong as the world's own (derived).
     const near = EARTH_RADIUS_KM / parameters.giantDistanceKm;

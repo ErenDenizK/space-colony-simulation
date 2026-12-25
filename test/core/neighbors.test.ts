@@ -182,10 +182,10 @@ describe('fields and belts', () => {
   });
 
   it('put the lights over 72 degrees on Earth and 42 on Ganymede', () => {
-    expect(auroraLatitude({ ...mars, orbitAu: 1, magneticField: 1 })).toBeCloseTo(71.6, 1);
+    expect(auroraLatitude({ ...mars, orbitAu: 1, magneticField: 1 }, 1)).toBeCloseTo(71.6, 1);
     const ganymede = { ...moonOf(1, 1_070_400, 0.025), orbitAu: 5.2, magneticField: 0.024 };
-    expect(auroraLatitude(ganymede)).toBeCloseTo(42, 0);
-    expect(auroraLatitude(mars)).toBeNull();
+    expect(auroraLatitude(ganymede, 1)).toBeCloseTo(42, 0);
+    expect(auroraLatitude(mars, 1)).toBeNull();
   });
 });
 
