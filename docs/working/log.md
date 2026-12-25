@@ -4,6 +4,17 @@ Surprises worth remembering, newest first. The [guide](guide.md#learning-as-we-g
 
 An entry is a few lines: what happened, why, and what it cost or saved. Name the model and effort when they mattered.
 
+## 2026-12-25: Batch 1, the working foundation
+
+- **One seed gave every planet the same fate.** The random keys held no planet, so ten planets lost their ships to the same election in the same year. It looked like a dominant cause and was a shared key. Two rounds went into balancing before a table by seed showed it.
+- **Writing the model down found more errors than testing it.** A helper (Opus 5.6, medium) described every rule in `docs/model.md` from the code and returned a list of what could not be right: a planet turning the wrong way, two reactors from one kit, electronics out of nothing. No test had asked.
+- **The stranger's review was the most useful hour.** A fresh agent (Opus 5.6, high) used the page as a visitor. It found that the story could not be followed on a phone, that the first look was dark, and that causes sounded wrong. The lead had seen all of it a hundred times and noticed none.
+- **A reviewer's finding was right and its explanation wrong.** The moiré on open ground was not ripples but the shadow map shading itself. Reproduce first, then believe the cause.
+- **Three times, a fault looked like geometry and was the air.** Ropes broke into dashes because the coarse air image around them had missed the sky. Drawing thin things over the finished picture, each with its own air, ended it. Patching the edge filter twice before cost about an hour.
+- **`>/dev/null` hid a crash.** A sweep with a misspelled option died at once, and an old result file was read as the new one. The sweep now refuses options it does not know.
+- **Saving a file while a recording runs kills the recording.** Vite reloads the page. Finish the pictures, then edit.
+- **Balance is a chain.** Caution once made colonies worse, idle workshops wasted people, and everyone starved in the same week. Each time a single rule stood behind dozens of endings. The table of first causes that `tools/sweep.ts` prints found them faster than reading single stories.
+
 ## 2026-12-25: Planning
 
 - **Browsers disagree on basic math.** Chrome's and Safari's engines returned slightly different values for sine, exponential, and logarithm. In a toy colony, stocks differed in 94 of 100 seeds after 100 colony years. Found by measuring, before any core existed.

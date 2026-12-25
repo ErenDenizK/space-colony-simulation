@@ -28,6 +28,15 @@ What follows from this:
 
 No reliable user reports of whole-night runs with Opus 5.6 were found. Our own log will be the better source.
 
+What our helpers returned in batch 1 (**ours**):
+
+| Work | Model and effort | Result |
+|---|---|---|
+| Collecting planet data | Sonnet 5.6, medium | Good lists with links. Many values came from search excerpts, so they still need opening |
+| Describing the model from the code | Opus 5.6, medium | The best value of all: a usable document, and about 25 real errors on the way |
+| Using the page as a stranger | Opus 5.6, high | 14 findings, 13 of them right. The explanation of a finding was sometimes wrong |
+| Reviewing pictures or code | Opus 5.6, high | Few findings, nearly all worth fixing |
+
 ## Writing a task
 
 For a batch, or for one helper:
@@ -84,6 +93,10 @@ A lesson about how to work may be changed freely. The owner's decisions and the 
 
 ### What this project has taught us
 
+- **Let someone describe it from the code.** A document that states every rule makes nonsense visible that tests never asked about. Do it before balancing, not after. (2026-12-25)
+- **Suspect the setup before the rules.** When many cases fail alike, first check what they share: a random key, a seed, an old result file. (2026-12-25)
+- **Reproduce a finding, then look for its cause yourself.** Reviewers see well and explain less well. (2026-12-25)
+- **Hand the running page to a stranger early.** After a few hours, the builder no longer sees what cannot be understood. (2026-12-25)
 - **A style cannot rescue weak objects.** Three visual styles over the same rough models all looked cheap up close. Improve the object first. (2026-12-25)
 - **Build the general system, not beautiful exceptions.** A scene tuned by hand for one planet is lost work when the next planet arrives. (2026-12-25)
 - **Look at the whole picture early.** Four small stills of each style settled the direction faster than any written description. (2026-12-25)

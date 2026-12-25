@@ -1,8 +1,8 @@
 # Brief: Space Colony Simulation
 
-A simulation of colonies that grow by themselves on very different worlds, and a laboratory for experimenting with them. Half art, half engineering: the look must be truly striking, and the engineering must make it believable.
+A parametric simulation of colonies that grow by themselves on very different worlds. Whoever starts a run enters parameters and observes where the colony goes, how long it survives, or why it collapses. Half art, half engineering: the look must be truly striking, and the engineering must make it believable.
 
-"Goal" and "Two ways to use it" state what Eren wants. The rest is a proposal: if you find something better, change it and record why in `docs/decisions/`.
+"Goal" and "Two ways to use it" state what Eren wants. The rest is a proposal: if you find something better, change it and record why in `docs/decisions/`. The batches in `docs/batches/` say what is built now, and win where they disagree. [Batch 1](batches/01-foundation.md) turned this brief from a few handmade worlds into one parametric system.
 
 ## Goal
 
@@ -21,7 +21,7 @@ A simulation of colonies that grow by themselves on very different worlds, and a
 - **Repeat** an experiment over hundreds of seeds and see the spread of outcomes, not one lucky run.
 - **Share** it: a link contains the complete experiment and reproduces it exactly.
 
-Both use the same simulation core.
+Both use the same simulation core. Experiments come first; the shared colony follows later.
 
 ## Worlds
 
@@ -39,7 +39,7 @@ A world is data, not code. Adding one must not require changes to the core.
 
 Derived values are computed, never entered: gravity from mass and radius, sunlight from the star and distance, radiation from shielding, landing cost from gravity and air. The generator rejects or explains physically impossible combinations.
 
-**Each world must change how people live and what you see.** A new color on the same base does not count. Candidate worlds that force different answers:
+**Each world must change how people live and what you see.** A new color on the same base does not count. This has to follow from the parameters: no world gets its own code, scene, or art direction. Real planets are presets, imagined ones are drawn at random, and every value can be edited. Worlds that force different answers:
 
 | World | What it forces |
 |---|---|
@@ -47,11 +47,12 @@ Derived values are computed, never entered: gravity from mass and radius, sunlig
 | The Moon's south pole | Two-week nights, ridges of near-constant light, ice in permanent shadow |
 | Titan | Dense air and extreme cold: heat is the problem, not pressure; methane rain and rivers |
 | Venus, about 50 km up | A floating settlement: near-Earth pressure, acid clouds, no ground |
+| A starless planet | Heat from below and no light but the colony's own windows. Eren's favorite |
 | Europa or Ceres | Life inside ice or a small body, very low gravity or hard radiation |
 | A tidally locked planet | A settlement in the ring of permanent twilight, between fire and ice |
 | An orbital station | Spin gravity, no local material, everything recycled |
 
-Start with **three worlds that differ as much as possible**: Mars, Venus or Titan, and one generated world. Three deep worlds are worth more than twelve shallow ones. A named world gets its own art direction. A generated world is assembled from the same parts and will look good but less singular; do not promise otherwise.
+The first presets are Mars for calibration, Venus at cloud height, TRAPPIST-1e, and a starless planet, next to any number of imagined ones.
 
 ## The colony
 
@@ -111,30 +112,30 @@ New worlds, structures, vehicles, illnesses, politics, impacts, and views will k
 - Reference frames for fixed worlds, moments, and cameras are captured for every visual change, so quality cannot slip unnoticed.
 - Frame-time and memory budgets are written down, and there are quality levels for weaker machines.
 
-**Proof: the extension drill.** At the end of stages 1 and 3, a fresh agent that did not write the foundation adds one world, one structure, one event, and one new system, using only the documentation. Worlds, structures, and events must need no change to core code. A system must need only its own module and its registration. In stage 3 the additions must also look finished. Whatever gets in the way is fixed before work goes on.
+**Proof: the extension drill.** At the end of stages 2 and 3, a fresh agent that did not write the foundation adds one world, one structure, one event, and one new system, using only the documentation. Worlds, structures, and events must need no change to core code. A system must need only its own module and its registration. In stage 3 the additions must also look finished. Whatever gets in the way is fixed before work goes on.
 
 Do not build the later features early. Build the places where they attach, and only as far as the drill requires.
 
 ## Stages
 
-This is a large project. Stop after each stage and wait for Eren.
+This is a large project. Each stage ends with a review by Eren.
 
-1. **Exploration.** Three agents, without seeing each other's work, each build one real-time scene for one art direction. A fourth builds the first simulation core and world format, and runs the three starting worlds without graphics. It ends with the simulation half of the extension drill. A fifth proves the seamless descent with plain materials on `spike/descent`. See [art directions](art-directions.md). The lead reviews everything and brings Eren the images, how the worlds differed, and a few questions at most.
-2. **One world, one slice.** One area of the Mars colony in the chosen direction at final quality: day, night, the seamless descent from space to a window, one ship landing, and the real core running.
-3. **A second world.** The one least like Mars, at the same quality. This proves the approach is general. It ends with the full extension drill. If it needs special cases in the core, fix the design before going on.
-4. **The laboratory.** Change parameters, generate a world, fork, repeat over many seeds, compare, and share.
+1. **Exploration.** Done: three sketches led to the [visual direction](visual-direction/README.md).
+2. **Foundation.** One system for every planet: engine, generator, picture from parameters, descent, and many runs, in [batch 1](batches/01-foundation.md). Good objects come at the same time from [batch 1b](batches/01b-objects.md).
+3. **Real objects.** The designed parts replace the stand-ins. It ends with the full extension drill.
+4. **The laboratory.** Fork, repeat over many seeds, compare, and share.
 5. **Growth loop.** One subject per round: worlds, structures, events, weather, orbits, sound, speed. Build, run, look at the image, have a fresh agent review it, fix, and open a pull request.
 
 Stop the loop when two rounds in a row bring no visible gain. Using up the allowance is not a goal.
 
 ## Definition of done
 
-1. Tests show that the same experiment gives the same result, resources never appear from nothing, and colony years 1, 10, 30, and 300 compute on every world. (The shared colony reaches year 300 after ten real years.)
+1. Tests show that the same experiment gives the same result, resources never appear from nothing, and colony years 1, 10, 30, and 300 compute on every preset. (The shared colony reaches year 300 after ten real years.)
    Results are identical in Chromium, WebKit, and Firefox.
-2. Over at least 200 seeds per world, colonies take clearly different paths, and the worlds have clearly different typical problems, structures, and failures.
+2. Over hundreds of planets with many colonies each, colonies take clearly different paths, and the worlds have clearly different typical problems, structures, and failures.
 3. Changing one important parameter changes the outcome in a direction that can be explained.
 4. Someone who sees three worlds without labels can tell them apart by how the settlement is built.
-5. The full descent and return runs without a visible jump, pop, or stall, in a recording made on every starting world.
+5. The full descent and return runs without a visible jump, pop, or stall, in a recording made on every preset and on several imagined planets.
 6. Load time, frame time, and the time for ten simulated years are measured. Without a graphics card in the cloud, the frame-time verdict is left to Eren's computer and the documentation says so.
 7. The extension drill passes for the simulation and the view.
 8. The documents in `CONTRIBUTING.md` are complete and current.

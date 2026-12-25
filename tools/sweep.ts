@@ -174,7 +174,15 @@ function printTable(runs: readonly RunSummary[], planetIds: readonly string[]): 
   );
 }
 
+const COLONY_OPTIONS = ['crew', 'cargoTonnes', 'caution', 'ambition', 'training'] as const;
+const OPTIONS = ['presets', 'random', 'first', 'seeds', 'years', 'threads', 'name'];
+
 async function main(): Promise<void> {
+  const known = [...OPTIONS, ...COLONY_OPTIONS].map((name) => `--${name}`);
+  const strange = process.argv.filter((part) => part.startsWith('--') && !known.includes(part));
+  if (strange.length > 0) {
+    throw new Error(`Unknown option ${strange.join(', ')}. Known: ${known.join(', ')}.`);
+  }
   const seeds = option('seeds', 20);
   const years = option('years', 100);
   const randomPlanets = option('random', 0);
@@ -184,9 +192,10 @@ async function main(): Promise<void> {
     : [];
   for (let i = 0; i < randomPlanets; i += 1) ids.push(`random-${firstPlanet + i}`);
   const colony: Partial<ColonyParameters> = {};
-  for (const key of ['crew', 'cargoTonnes', 'caution', 'ambition', 'training'] as const) {
+  for (const key of COLONY_OPTIONS) {
     if (process.argv.includes(`--${key}`)) colony[key] = option(key, 0);
   }
+  if (ids.length === 0) throw new Error('No planets. Use --presets, --random, or both.');
   const jobs: Job[] = ids.flatMap((planetId) =>
     Array.from({ length: seeds }, (_, index) => ({ planetId, seed: index + 1, years, colony })),
   );

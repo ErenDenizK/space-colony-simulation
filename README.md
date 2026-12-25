@@ -1,13 +1,46 @@
 # Space Colony Simulation
 
-Colonies that grow by themselves on very different worlds, in the browser. Watch one shared colony live through the real calendar, or run your own experiments: change the planet, its air, its orbit, or the crew, and see what happens.
+Choose a planet or imagine one, change any of its numbers, and settle it. Then watch where the colony goes, how long it lasts, and why. One move leads from space down to a single lit window.
 
-> **Status:** planning. There is nothing to run yet. The [brief](docs/brief.md) describes what gets built and in what order.
+![A settlement on a planet without a star, at the end of the descent](docs/images/starless-window.jpg)
+
+> **Status:** the foundation works and is under review. Buildings are plain stand-ins, and nothing is published yet.
+
+## Run it
+
+Node 22.18 or newer:
+
+```bash
+npm ci
+```
+
+```bash
+npm run dev
+```
+
+Open the address that it prints. `?planet=starless&seed=7` opens a certain planet and settles it with a certain luck; `r42` is the imagined planet number 42. `&quality=low`, `medium`, or `high` sets how much the picture costs.
+
+## What it does
+
+- **Any planet.** 24 numbers and an air mix describe Mars, Venus at cloud height, TRAPPIST-1e, a planet without a star, or an imagined one. All of them take the same path through the code.
+- **A colony that can be explained.** People have names, trades, and lives. Every event names its causes, and the report follows them back from the end.
+- **The same result every time.** One planet, one set of settings, and one seed give one history.
+- **A picture that follows from physics.** Haze, light, landforms, and the way homes stand come from the planet's numbers.
+
+## What is not known yet
+
+- **Whether it runs smoothly.** It was built without a graphics card. Every picture comes from a software renderer, and nobody has measured the frame time on a real one.
+- **Whether every source holds.** The [model](docs/model.md) marks each value as measured, derived, theoretical, or invented. Several measured values were read in search excerpts and need a check in the original.
+- **Whether the balance is right.** The numbers behind people, repairs, and politics are invented and tuned with many runs, not with real colonies.
 
 ## Documents
 
-- [Brief](docs/brief.md): goal, stages, and definition of done
-- [Art directions](docs/art-directions.md): the three looks explored first
+- [Brief](docs/brief.md): the goal and the definition of done
+- [Architecture](docs/architecture.md): how the parts fit together
+- [Model](docs/model.md): what the simulation assumes and leaves out
+- [Objects](docs/objects.md): how a designed object replaces a stand-in
+- [Visual direction](docs/visual-direction/README.md): the look
+- [Decisions](docs/decisions/), [plan](docs/plan.md), and [assets](docs/assets.md)
 - [Contributing](CONTRIBUTING.md): language, branches, commits, pull requests, and code standards
 
 No license has been chosen yet.
