@@ -6,7 +6,7 @@
  * this world, so one planet ends up with solar fields and another with wells.
  */
 
-import { clamp } from '../../math.ts';
+import { clamp, lerp } from '../../math.ts';
 import { living, materialFor, move, record, shortageCause, standing } from '../colony.ts';
 import {
   BATTERY_KILOWATT_HOURS,
@@ -40,10 +40,24 @@ function countOwned(context: ColonyContext, kind: StructureKind): number {
   );
 }
 
+/**
+ * Output that the council counts on. A careful one plans for the darkest day of
+ * the year, a careless one for the mean.
+ */
+function plannedOutput(context: ColonyContext, kind: StructureKind): number {
+  const { facts, state } = context;
+  const output = generatorOutput(facts, kind);
+  if (kind !== 'solar-field') return output;
+  const { winterLight } = facts.site.seasons;
+  // Even the careless see a winter coming in which nothing would run at all.
+  const care = Math.max(0.35 + 0.6 * state.society.caution, 0.95 - winterLight);
+  return output * lerp(1, winterLight, care);
+}
+
 /** Labor, parts, and years of service for one kilowatt. Lower is better. */
 function costPerKilowatt(context: ColonyContext, kind: StructureKind): number {
   const { facts, state } = context;
-  const output = generatorOutput(facts, kind);
+  const output = plannedOutput(context, kind);
   if (output < 3) return Infinity;
   const price = (item: StructureKind): number => {
     const type = STRUCTURE_TYPES[item];
@@ -86,7 +100,8 @@ export function assessNeeds(context: ColonyContext): Need[] {
   const { colony } = context.experiment;
   const needs: Need[] = [];
   const people = living(state).length;
-  const margin = 1.08 + 0.55 * state.society.caution;
+  const { caution } = state.society;
+  const margin = 1.12;
   const shipSoon =
     state.supply.nextShipDay !== null && state.supply.nextShipDay - state.clock.day < 500;
   const expected =
@@ -110,7 +125,7 @@ export function assessNeeds(context: ColonyContext): Need[] {
   add(
     'oxygen-plant',
     Math.ceil((daily.oxygen * growth * margin) / (OXYGEN_PLANT_OUTPUT * 0.8)) +
-      (state.society.caution > 0.35 ? 1 : 0),
+      (caution > 0.35 ? 1 : 0),
     6,
     `The colony breathes and leaks ${Math.round(daily.oxygen)} kg of oxygen a day.`,
     shortageCause(state, 'oxygen'),
@@ -119,7 +134,7 @@ export function assessNeeds(context: ColonyContext): Need[] {
   add(
     'water-plant',
     Math.ceil((waterUse * growth * margin * state.site.waterEffort) / (WATER_PLANT_OUTPUT * 0.75)) +
-      (state.society.caution > 0.5 ? 1 : 0),
+      (caution > 0.5 ? 1 : 0),
     5.5,
     `The colony uses ${Math.round(waterUse)} kg of water a day.`,
     shortageCause(state, 'water'),
@@ -145,7 +160,8 @@ export function assessNeeds(context: ColonyContext): Need[] {
   if (facts.site.kind === 'floating') {
     add(
       'lifting-envelope',
-      envelopesNeeded(context, 1.12 + 0.2 * state.society.caution),
+      // One balloon more than they need, because one will tear some day.
+      envelopesNeeded(context, 1.05 + 0.15 * caution) + (caution > 0.2 ? 1 : 0),
       7,
       'Everything the colony builds has to be carried by the air.',
       shortageCause(state, 'lift'),
@@ -155,6 +171,8 @@ export function assessNeeds(context: ColonyContext): Need[] {
   const upkeep = yearlyUpkeep(context);
   // More works are useless without hands to run them.
   const staffed = state.labor.industry > 0.7;
+  const crewed = (kind: StructureKind, share: number): number =>
+    1 + Math.floor((people * share * 6) / (STRUCTURE_TYPES[kind].crew.engineer ?? 1));
   add(
     'foundry',
     staffed ? 1 + Math.floor(people / 90) : 1,
@@ -163,7 +181,13 @@ export function assessNeeds(context: ColonyContext): Need[] {
   );
   add(
     'workshop',
-    !staffed ? 1 : Math.max(1, Math.ceil((upkeep.parts * 1.35 + people * 25) / 7_500)),
+    !staffed
+      ? 1
+      : clamp(
+          Math.ceil((upkeep.parts * (1.35 + 0.9 * caution) + people * 25) / 7_500),
+          1,
+          crewed('workshop', 0.12),
+        ),
     2.6,
     `Upkeep uses ${Math.round(upkeep.parts)} kg of parts a year.`,
     shortageCause(state, 'parts'),
@@ -175,11 +199,17 @@ export function assessNeeds(context: ColonyContext): Need[] {
     1.1,
     'Children are growing up here.',
   );
-  if (people >= 85 && state.society.technology > 0.42 && staffed) {
+  // With ships, a chip works can wait until the colony is large. Without them it cannot.
+  const alone = state.supply.nextShipDay === null;
+  if (staffed && (alone ? people >= 45 : people >= 85 && state.society.technology > 0.42)) {
     add(
       'electronics-works',
-      Math.max(1, Math.ceil((upkeep.electronics * 1.3) / 540)),
-      2.2,
+      clamp(
+        Math.ceil((upkeep.electronics * (1.2 + 0.7 * caution)) / 430),
+        1,
+        crewed('electronics-works', 0.08),
+      ),
+      alone ? 3.2 : 2.2,
       'Every lamp and pump depends on electronics that nobody here can make.',
       shortageCause(state, 'electronics'),
     );
@@ -213,13 +243,13 @@ function addPowerNeeds(context: ColonyContext, margin: number, growth: number, a
       count = standing(state, 'reactor').filter((reactor) => reactor.condition > 0.14).length;
       count += state.projects.filter((project) => project.kind === 'reactor').length;
     }
-    const output = count * generatorOutput(facts, kind) * 0.84;
+    const output = count * plannedOutput(context, kind) * 0.84;
     owned += output;
     if (kind === 'solar-field') solar += output;
   }
   const best = bestGenerator(context);
   if (best && owned < wanted) {
-    const more = Math.ceil((wanted - owned) / (generatorOutput(facts, best) * 0.84));
+    const more = Math.ceil((wanted - owned) / (plannedOutput(context, best) * 0.84));
     const have = countOwned(context, best);
     add(
       best,

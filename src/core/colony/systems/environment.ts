@@ -3,7 +3,16 @@
 import { chanceWithin } from '../../random.ts';
 import { clamp, exp, log } from '../../math.ts';
 import { lightThrough } from '../../planet/physics.ts';
-import { currentHome, living, luck, record, recordDeaths, structureName } from '../colony.ts';
+import { seasonOn } from '../../planet/seasons.ts';
+import {
+  countOf,
+  currentHome,
+  living,
+  luck,
+  record,
+  recordDeaths,
+  structureName,
+} from '../colony.ts';
 import { breakStructure, ruinStructure } from '../trouble.ts';
 import { DAYS_PER_YEAR, STEP_DAYS, type ColonyContext, type ColonySystem } from '../types.ts';
 
@@ -35,6 +44,38 @@ function driftClimate(context: ColonyContext): void {
       causes: [{ fact: 'Dust on this world comes and goes over a decade or so.' }],
     });
   }
+}
+
+/** Follows the year. Returns the starlight relative to its yearly mean. */
+function turnSeasons(context: ColonyContext): number {
+  const { state, facts } = context;
+  const { seasons } = facts.site;
+  const { light, kelvin } = seasonOn(seasons, facts.yearDays, state.clock.day);
+  state.environment.seasonKelvin = kelvin;
+  if (seasons.winterLight > 0.8 || (facts.yearDays ?? 0) < 200) return light;
+  // Winter begins and ends two thirds of the way down to its darkest day.
+  const edge = 1 - 0.6 * (1 - seasons.winterLight);
+  if (light < edge && state.environment.winter === null) {
+    const first = !state.log.some((event) => event.kind === 'season');
+    state.environment.winter = record(state, {
+      kind: 'season',
+      weight: first ? 1 : 0,
+      text: first
+        ? `The first winter. At its darkest, the panels get ${Math.round(100 * seasons.winterLight)}% of their usual light.`
+        : 'Winter comes again.',
+      causes: [
+        {
+          fact:
+            seasons.reason === 'orbit'
+              ? 'The orbit is stretched, and the planet is swinging away from its star.'
+              : 'The axis leans, and this side now turns away from the star.',
+        },
+      ],
+    });
+  } else if (light > edge + 0.05 && state.environment.winter !== null) {
+    state.environment.winter = null;
+  }
+  return light;
 }
 
 function runStorms(context: ColonyContext): void {
@@ -69,7 +110,9 @@ function runStorms(context: ColonyContext): void {
     text: floating
       ? 'The platform is carried into a belt of violent updrafts.'
       : heavy
-        ? 'A great storm rises and hides the sky.'
+        ? facts.star
+          ? 'A great storm rises and hides the sky.'
+          : 'A great storm rises. Nobody can see the next house.'
         : 'A storm rises.',
     causes: [
       {
@@ -161,28 +204,27 @@ function runQuakes(context: ColonyContext): void {
   if (!random.chance(chanceWithin(facts.quakesPerYear, STEP_DAYS))) return;
   const strength = exp(random.normal(-0.6, 0.9));
   if (strength < 0.7) return;
+  const cracked = state.structures.filter((structure) => {
+    if (structure.status !== 'working') return false;
+    const weakness = (0.5 + (1 - structure.condition)) * (structure.kind === 'heat-well' ? 2 : 1);
+    const chance = clamp(0.03 * strength * weakness, 0, 0.5);
+    return luck(context, 'quake-damage', structure.id).chance(chance);
+  });
   const event = record(state, {
     kind: 'quake',
-    weight: strength > 2 ? 2 : 1,
-    text: strength > 2 ? 'A violent quake shakes the settlement.' : 'The ground shakes.',
+    weight: strength > 2 && cracked.length > 2 ? 2 : cracked.length > 0 ? 1 : 0,
+    text: `${strength > 2 ? 'A violent quake shakes the settlement' : 'The ground shakes'}${
+      cracked.length > 0 ? `, and ${countOf(cracked.length, 'building')} crack` : ''
+    }${cracked.length === 1 ? 's' : ''}.`,
     causes: [
       {
         fact: `The ground is restless: a strong quake comes ${describeRate(facts.quakesPerYear * 0.45)}.`,
       },
     ],
   });
-  for (const structure of state.structures) {
-    if (structure.status !== 'working') continue;
-    const weakness = (0.5 + (1 - structure.condition)) * (structure.kind === 'heat-well' ? 2 : 1);
-    if (
-      luck(context, 'quake-damage', structure.id).chance(clamp(0.03 * strength * weakness, 0, 0.5))
-    )
-      breakStructure(
-        context,
-        structure,
-        [{ event }],
-        `The quake cracks ${structureName(structure)}.`,
-      );
+  for (const structure of cracked) {
+    const text = `The quake cracks ${structureName(structure)}.`;
+    breakStructure(context, structure, [{ event }], text, 0);
   }
 }
 
@@ -216,6 +258,7 @@ export const environmentSystem: ColonySystem = {
   writes: ['environment', 'structures', 'people', 'society', 'log'],
   step(context) {
     driftClimate(context);
+    const season = turnSeasons(context);
     runStorms(context);
     runFlares(context);
     runQuakes(context);
@@ -225,6 +268,7 @@ export const environmentSystem: ColonySystem = {
     const calm = context.facts.site.opticalDepthAbove;
     const haze = context.experiment.planet.parameters.hazeOpticalDepth;
     const now = calm + haze * (environment.dustFactor - 1) + (environment.storm?.opticalDepth ?? 0);
-    environment.lightFactor = clamp(lightThrough(Math.max(0, now)) / lightThrough(calm), 0, 1.3);
+    environment.lightFactor =
+      season * clamp(lightThrough(Math.max(0, now)) / lightThrough(calm), 0, 1.3);
   },
 };

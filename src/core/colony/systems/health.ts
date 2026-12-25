@@ -57,9 +57,10 @@ export const healthSystem: ColonySystem = {
       1 +
       (facts.site.pressureBar < 0.3 ? 0.8 : 0) +
       (facts.site.kind === 'floating' ? 0.8 : 0) +
-      (facts.site.temperatureKelvin < 150 ? 0.5 : 0) +
+      0.45 * clamp(Math.abs(facts.site.temperatureKelvin - 285) / 100 - 0.2, 0, 2) +
       clamp((facts.gravity - 9.8) / 10, 0, 1.2);
     const fatigue = 1 + 1.5 * (1 - state.labor.coverage.engineer);
+    const fed = 1 - (state.shortages.food?.depth ?? 0);
     const outbreak = runOutbreak(context, people, care);
 
     const accidents: Person[] = [];
@@ -73,14 +74,18 @@ export const healthSystem: ColonySystem = {
 
       person.doseMilliSievert += dose;
       const best = clamp(
-        1 - Math.max(0, age - 45) * 0.008 - person.doseMilliSievert / 25_000,
+        1 -
+          Math.max(0, age - 45) * 0.008 -
+          person.doseMilliSievert / 25_000 -
+          // Bones and hearts weaken where nothing weighs much.
+          0.12 * clamp(1 - facts.gravity / 3.5, 0, 1),
         0.3,
         1,
       );
-      person.health += (best - person.health) * (0.06 + 0.08 * care);
+      person.health += (best - person.health) * (0.06 + 0.08 * care) * fed;
 
       if (outbreak && infection < outbreak.spread) {
-        person.health -= 0.25;
+        person.health = Math.max(0, person.health - 0.25);
         const frail = 0.5 + (age > 60 || age < 4 ? 1.5 : 0) + (1 - clamp(person.health, 0, 1));
         if (survival < outbreak.lethality * frail * (1.25 - care)) {
           recordDeaths(

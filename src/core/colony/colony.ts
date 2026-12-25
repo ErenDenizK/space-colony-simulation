@@ -117,6 +117,15 @@ export function standing(state: ColonyState, kind: StructureKind): Structure[] {
   );
 }
 
+/** Warmth outside the walls today, in kelvin. */
+export function outsideKelvin(context: ColonyContext): number {
+  const { environment } = context.state;
+  return Math.max(
+    20,
+    context.facts.site.temperatureKelvin + environment.temperatureDrift + environment.seasonKelvin,
+  );
+}
+
 export function materialFor(context: ColonyContext, kind: StructureKind): number {
   const share = context.facts.site.kind === 'floating' ? FLOATING_MATERIAL_SHARE : 1;
   return STRUCTURE_TYPES[kind].material * share;
@@ -138,6 +147,7 @@ export function addStructure(context: ColonyContext, kind: StructureKind): Struc
     condition: 1,
     brokenBy: null,
     repair: 0,
+    improvised: false,
     timeline: [{ day: state.clock.day, status: 'working' }],
   };
   state.counters.structure += 1;
@@ -204,7 +214,15 @@ export function recordDeaths(
   const share = people.length / Math.max(1, living(state).length);
   const event = record(state, {
     kind: 'death',
-    weight: share > 0.1 && people.length > 1 ? 3 : people.length > 1 ? 2 : 1,
+    // In a small place, everyone knew them. In a town, only their street stops for a day.
+    weight:
+      share > 0.1 && people.length > 1
+        ? 3
+        : people.length > 1
+          ? 2
+          : share > 0.01 || !['old age', 'illness', 'cancer'].includes(cause)
+            ? 1
+            : 0,
     text,
     causes,
     people: people.map((person) => person.id),

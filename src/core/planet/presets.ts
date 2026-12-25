@@ -61,6 +61,8 @@ const MARS_PARAMETERS: PlanetParameters = {
     planetRadius: 0.954,
     albedo: 1.42,
     greenhouse: 1,
+    // Northern midwinter comes about a month after the closest approach.
+    winterTurn: 0.045,
   },
 };
 
@@ -118,6 +120,7 @@ const VENUS_PARAMETERS: PlanetParameters = {
     planetRadius: 0.998,
     albedo: 1.025,
     greenhouse: 1.03,
+    winterTurn: 0.25,
   },
 };
 
@@ -170,6 +173,7 @@ const TRAPPIST_PARAMETERS: PlanetParameters = {
     planetRadius: 0.993,
     albedo: 1,
     greenhouse: 1,
+    winterTurn: 0.25,
   },
 };
 

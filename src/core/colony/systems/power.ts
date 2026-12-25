@@ -2,7 +2,7 @@
 
 import { clamp } from '../../math.ts';
 import type { PlanetFacts } from '../../planet/physics.ts';
-import { living, structuresOf } from '../colony.ts';
+import { living, outsideKelvin, structuresOf } from '../colony.ts';
 import {
   BATTERY_KILOWATT_HOURS,
   CROP_LIGHT,
@@ -57,8 +57,7 @@ export function generatorOutput(facts: PlanetFacts, kind: StructureKind): number
 /** Heating or cooling for one house, in kilowatts. */
 export function houseClimatePower(context: ColonyContext): number {
   const site = context.facts.site;
-  const outside = site.temperatureKelvin + context.state.environment.temperatureDrift;
-  const difference = Math.abs(292 - outside);
+  const difference = Math.abs(292 - outsideKelvin(context));
   const windChill = 0.6 + 0.4 * clamp(site.airDensity, 0, 2);
   return 0.045 * difference * windChill;
 }
@@ -152,6 +151,19 @@ export function usablePower(context: ColonyContext, supply: PowerSupply, demand:
   return supply.steady + supply.solar * (1 - nightShare + nightShare * bridged);
 }
 
+/** Says what is special about power on this world, when that is the reason. */
+function describeWeakPower(context: ColonyContext, demand: number, generation: number): string {
+  const { state, facts } = context;
+  const counts = GENERATORS.map((kind) => ({ kind, count: structuresOf(state, kind).length }));
+  const main = counts.reduce((best, item) => (item.count > best.count ? item : best));
+  const output = generatorOutput(facts, main.kind);
+  if (main.count > 0 && output < 45) {
+    const label = STRUCTURE_TYPES[main.kind].label.toLowerCase();
+    return `Each ${label} gives only ${Math.round(output)} kW here, and the colony needs ${Math.round(demand)} kW.`;
+  }
+  return `The colony needs ${Math.round(demand)} kW and can make only ${Math.round(generation)} kW.`;
+}
+
 function explainPowerShortage(context: ColonyContext): EventCause[] {
   const { state, facts } = context;
   const causes = outageCauses(state, [...GENERATORS, 'battery-bank']);
@@ -160,6 +172,7 @@ function explainPowerShortage(context: ColonyContext): EventCause[] {
       causes.unshift({ event: state.environment.storm.event });
     }
   }
+  if (state.environment.winter !== null) causes.push({ event: state.environment.winter });
   if (state.labor.coverage.engineer < 0.75) {
     causes.push({ fact: 'There are too few engineers to keep the generators at full output.' });
   }
@@ -197,7 +210,7 @@ export const powerSystem: ColonySystem = {
       begins: 'There is not enough power. The colony switches off what it can do without.',
       ends: 'The power is back.',
       causes: () => explainPowerShortage(context),
-      otherwise: `The colony needs ${Math.round(total)} kW and can make only ${Math.round(generation)} kW.`,
+      otherwise: describeWeakPower(context, total, generation),
     });
   },
 };

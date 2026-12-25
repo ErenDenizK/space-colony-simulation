@@ -1,6 +1,6 @@
 /** Ships from outside: what they bring, whom they take home, and when they stop coming. */
 
-import { clamp } from '../../math.ts';
+import { clamp, exp } from '../../math.ts';
 import { chanceWithin } from '../../random.ts';
 import {
   countOf,
@@ -31,6 +31,16 @@ const PASSENGER_KILOGRAMS = 1_200;
 /** About one landing in twenty fails. Mars has seen worse; near-future ships should do better. */
 const LANDING_LOSS = 0.045;
 
+/**
+ * Share of a ship's cargo that reaches the ground, relative to Mars.
+ *
+ * Strong gravity turns cargo into fuel for the landing. Invented, but the
+ * direction follows from the rocket equation.
+ */
+export function landedShare(gravity: number): number {
+  return clamp(exp(-(gravity - 3.7) / 20), 0.3, 1.15);
+}
+
 function scheduleNext(context: ColonyContext): void {
   const { state, experiment } = context;
   const interval = experiment.planet.parameters.supplyIntervalYears * DAYS_PER_YEAR;
@@ -39,7 +49,7 @@ function scheduleNext(context: ColonyContext): void {
 }
 
 function updateSupport(context: ColonyContext): void {
-  const { state } = context;
+  const { state, experiment } = context;
   const { supply } = state;
   if (supply.nextShipDay === null || state.society.leaving !== null) return;
   const years = STEP_DAYS / DAYS_PER_YEAR;
@@ -52,7 +62,8 @@ function updateSupport(context: ColonyContext): void {
   const random = luck(context, 'support-cut');
   if (!random.chance(chanceWithin(rate, STEP_DAYS))) return;
   const forGood = random.chance(0.22);
-  const years2 = random.between(3, 11);
+  const interval = experiment.planet.parameters.supplyIntervalYears;
+  const years2 = random.between(1.4, 4.5) * clamp(interval, 0.7, 3);
   const causes: EventCause[] = [
     { fact: random.pick(['A recession at home.', 'A war at home.', 'An election at home.']) },
     ...recentEvents(state, ['death', 'shortage', 'unrest'], 700, 1),
@@ -82,7 +93,12 @@ function unload(context: ColonyContext, capacity: number): string {
     return amount;
   };
   const electronics = load(
-    Math.max(0, upkeep.electronics * years * 1.8 + 1_200 - state.stocks.electronics),
+    Math.max(
+      0,
+      upkeep.electronics * years * (1.1 + 1.2 * state.society.caution) +
+        1_200 -
+        state.stocks.electronics,
+    ),
   );
   const food =
     state.society.rationing > 0 || state.stocks.food < people * FOOD_USE * 120
@@ -168,9 +184,12 @@ function welcome(context: ColonyContext, capacity: number): number {
 
 function receiveShip(context: ColonyContext, ordered: boolean): void {
   const { state, experiment } = context;
-  const capacity = experiment.planet.parameters.supplyCargoTonnes * 1000;
+  const capacity =
+    experiment.planet.parameters.supplyCargoTonnes * 1000 * landedShare(context.facts.gravity);
   const random = luck(context, 'landing');
-  const waited = state.log.findLast((event) => event.kind === 'support-changed');
+  const waited = state.log.findLast(
+    (event) => event.kind === 'support-changed' || event.kind === 'ship-arrived',
+  );
   if (random.chance(LANDING_LOSS)) {
     record(state, {
       kind: 'ship-lost',
@@ -192,9 +211,13 @@ function receiveShip(context: ColonyContext, ordered: boolean): void {
         : `A ship lands with ${cargo}.`,
     causes: ordered
       ? [{ fact: 'You sent this ship.' }]
-      : waited && state.clock.day - waited.day < 4500
+      : waited?.kind === 'support-changed'
         ? [{ event: waited.id }, { fact: 'The delayed ship has come at last.' }]
-        : [{ fact: 'It left when the planets stood right.' }],
+        : [
+            {
+              fact: `Ships come every ${spokenDays(experiment.planet.parameters.supplyIntervalYears * DAYS_PER_YEAR)}.`,
+            },
+          ],
   });
   takeLeavers(context, Math.max(12, capacity / 1000), event);
 }

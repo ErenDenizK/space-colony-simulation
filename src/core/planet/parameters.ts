@@ -35,6 +35,11 @@ export interface Calibration {
   planetRadius: number;
   albedo: number;
   greenhouse: number;
+  /**
+   * Not a ratio: the share of the year between the closest approach to the star
+   * and midwinter at the settlement. A quarter for imagined planets.
+   */
+  winterTurn: number;
 }
 
 export interface PlanetParameters {
@@ -335,6 +340,7 @@ export const NO_CALIBRATION: Calibration = {
   planetRadius: 1,
   albedo: 1,
   greenhouse: 1,
+  winterTurn: 0.25,
 };
 
 /** Returns the same mix with fractions that add up to one. */

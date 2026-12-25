@@ -187,7 +187,7 @@ export const STRUCTURE_TYPES: Record<StructureKind, StructureType> = {
     crew: { engineer: 14 },
     lifetimeYears: 30,
     failuresPerYear: 0.1,
-    priority: 5,
+    priority: 2,
   },
   'electronics-works': {
     kind: 'electronics-works',
@@ -201,7 +201,7 @@ export const STRUCTURE_TYPES: Record<StructureKind, StructureType> = {
     crew: { engineer: 30 },
     lifetimeYears: 30,
     failuresPerYear: 0.12,
-    priority: 5,
+    priority: 2,
   },
   clinic: {
     kind: 'clinic',

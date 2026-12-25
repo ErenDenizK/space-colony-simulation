@@ -185,11 +185,13 @@ function runBirths(context: ColonyContext, people: readonly Person[]): void {
     if (age < 20 || age > 43) continue;
     const father = state.people[mother.partner];
     if (!father || father.female || father.end) continue;
+    // Nobody is pregnant during a landing.
+    if (state.clock.day - Math.max(mother.arrivedDay, father.arrivedDay) < 280) continue;
     const youngest = mother.children.at(-1);
     const last = youngest === undefined ? undefined : state.people[youngest];
     if (last && state.clock.day - last.bornDay < 600) continue;
     const wish =
-      (0.1 + 0.16 * ambition) * (1.25 - 0.18 * mother.children.length) * (0.4 + mother.morale);
+      (0.12 + 0.26 * ambition) * (1.25 - 0.18 * mother.children.length) * (0.4 + mother.morale);
     const fertile = age < 34 ? 1 : 1 - (age - 34) / 12;
     const rate = Math.max(0, wish) * fertile * room * hunger * trouble * burden;
     if (!luck(context, 'birth', mother.id).chance(chanceWithin(rate, STEP_DAYS))) continue;

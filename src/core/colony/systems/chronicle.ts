@@ -67,7 +67,10 @@ function watchDeposit(context: ColonyContext): void {
 function markMilestones(context: ColonyContext): void {
   const { state } = context;
   const people = living(state).length;
-  const before = Math.max(0, ...state.history.slice(0, -1).map((sample) => sample.population));
+  const before = Math.max(
+    context.experiment.colony.crew,
+    ...state.history.slice(0, -1).map((sample) => sample.population),
+  );
   for (const mark of POPULATION_MARKS) {
     if (before < mark && people >= mark) {
       const born = living(state).filter((person) => person.bornHere).length;

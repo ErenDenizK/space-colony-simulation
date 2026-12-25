@@ -20,9 +20,11 @@ import {
   DAYS_PER_YEAR,
   STEP_DAYS,
   type ColonyContext,
+  type ColonyState,
   type ColonySystem,
   type EventCause,
   type Structure,
+  type StructureKind,
 } from '../types.ts';
 
 /** How much faster things wear out here than on a mild world. */
@@ -37,8 +39,8 @@ export function wearFactor(context: ColonyContext): { factor: number; reason: st
     facts.water === 'sea' || site.pressureBar < 0.0005
       ? 0
       : 0.35 * clamp(parameters.hazeOpticalDepth * state.environment.dustFactor, 0, 2);
-  const cold = site.temperatureKelvin < 120 ? 0.3 : site.temperatureKelvin < 180 ? 0.12 : 0;
-  const heat = site.temperatureKelvin > 330 ? 0.4 : 0;
+  const cold = 0.2 * Math.max(0, (260 - site.temperatureKelvin) / 100);
+  const heat = 0.7 * Math.max(0, (305 - site.temperatureKelvin) / -100);
   const swing = 0.15 * clamp(site.temperatureSwingKelvin / 100, 0, 1);
   const largest = Math.max(dust, cold, heat, swing);
   const reason =
@@ -79,11 +81,15 @@ export const maintenanceSystem: ColonySystem = {
       if (home !== null) occupied.add(home);
     }
     const hands = state.labor.coverage.engineer;
+    // When parts run out, what keeps people alive gets them first.
+    const scarce = state.shortages.parts !== undefined;
     const order = [...state.structures]
       .filter((structure) => structure.status !== 'ruined')
       .sort((a, b) => typeOf(a).priority - typeOf(b).priority || a.id - b.id);
 
     for (const structure of order) {
+      // Something earlier in the list may have needed its machines.
+      if (isGone(structure)) continue;
       const type = typeOf(structure);
       const needed = isNeeded(context, structure, occupied);
       const share = STEP_DAYS / DAYS_PER_YEAR;
@@ -95,6 +101,7 @@ export const maintenanceSystem: ColonySystem = {
           1,
           state.stocks.parts / Math.max(parts, 1e-9),
           0.4 + 0.6 * Math.min(1, state.stocks.electronics / Math.max(electronics, 1e-9)),
+          scarce && type.priority > 3 ? 0.3 : 1,
         );
         move(state, 'upkeep', {
           parts: -Math.min(state.stocks.parts, parts * supplied),
@@ -102,11 +109,14 @@ export const maintenanceSystem: ColonySystem = {
         });
         care = supplied * hands;
       }
-      const wear = (share / type.lifetimeYears) * factor * (2.4 - 1.4 * care);
+      // Fuel burns at its own pace, whatever the weather does.
+      const wear =
+        (share / type.lifetimeYears) *
+        (structure.kind === 'reactor' ? 1 : factor * (2.4 - 1.4 * care));
       structure.condition = clamp(structure.condition - wear, 0, 1);
 
       if (structure.status === 'broken') {
-        repair(context, structure, hands, needed);
+        repair(context, structure, hands, needed, occupied);
         continue;
       }
       if (structure.condition < 0.4 && needed && structure.kind !== 'reactor') {
@@ -129,14 +139,21 @@ export const maintenanceSystem: ColonySystem = {
           causes.push({ fact: `It is ${years} years old and badly worn.` });
         }
         causes.push({ fact: reason });
-        const spares = structuresOf(state, structure.kind).length - 1;
+        const left = structuresOf(state, structure.kind).length - 1;
         const vital = type.priority <= 3;
+        const label = type.label.toLowerCase();
         breakStructure(
           context,
           structure,
           causes,
-          `${structureName(structure)} breaks down.`,
-          vital && spares === 0 ? 1 : 0,
+          `${structureName(structure)} breaks down.${
+            !vital || left > 1
+              ? ''
+              : left === 1
+                ? ` Only one ${label} still runs.`
+                : ` No ${label} runs now.`
+          }`,
+          vital && left <= 1 && (left === 0 || !warnedAbout(state, structure.kind)) ? 1 : 0,
         );
       }
     }
@@ -148,32 +165,54 @@ function repair(
   structure: Structure,
   hands: number,
   needed: boolean,
+  occupied: ReadonlySet<number>,
 ): void {
   const { state } = context;
   const type = typeOf(structure);
   const downDays = state.clock.day - (structure.timeline.at(-1)?.day ?? state.clock.day);
   const parts = type.parts * 0.07;
   const electronics = type.electronics * 0.12;
+  // Machines that run without their electronics never run well.
+  let improvised = structure.improvised;
   if (needed && structure.repair === 0) {
+    if (state.stocks.parts < parts || state.stocks.electronics < electronics) {
+      salvage(context, structure, parts, electronics, occupied);
+    }
     if (state.stocks.parts >= parts && state.stocks.electronics >= electronics) {
       move(state, 'repairs', { parts: -parts, electronics: -electronics });
       structure.repair = 0.01;
+      improvised = false;
+    } else if (
+      type.priority <= 3 &&
+      state.stocks.parts >= parts * 2.5 &&
+      luck(context, 'improvise', structure.id).chance(0.1 + 0.25 * state.society.technology)
+    ) {
+      move(state, 'repairs', { parts: -parts * 2.5 });
+      structure.repair = 0.01;
+      improvised = true;
     }
+    structure.improvised = improvised;
   }
   if (structure.repair > 0) {
     // A small job takes a step or two when there are hands, a big one a season.
-    const speed = 170 / type.labor;
-    structure.repair += clamp(speed, 0.12, 0.9) * (0.1 + 0.9 * hands);
+    const speed = clamp(170 / type.labor, 0.12, 0.9) * (improvised ? 0.4 : 1);
+    structure.repair += speed * (0.1 + 0.9 * hands);
     if (structure.repair >= 1) {
       const event = structure.brokenBy;
       setStatus(state, structure, 'working');
       structure.repair = 0;
-      structure.condition = Math.max(structure.condition, 0.5);
+      structure.condition = Math.max(structure.condition, improvised ? 0.3 : 0.5);
+      const first = improvised && !state.log.some((entry) => entry.text.endsWith(BY_HAND));
       record(state, {
         kind: 'repaired',
-        weight: 0,
-        text: `${structureName(structure)} works again.`,
-        causes: event === null ? [{ fact: 'Repair finished.' }] : [{ event }],
+        weight: first ? 1 : 0,
+        text: improvised
+          ? `${structureName(structure)} ${BY_HAND}`
+          : `${structureName(structure)} works again.`,
+        causes: [
+          ...(event === null ? [{ fact: 'Repair finished.' }] : [{ event }]),
+          ...(improvised ? shortageCause(state, 'electronics') : []),
+        ],
         structures: [structure.id],
       });
       structure.brokenBy = null;
@@ -196,21 +235,117 @@ function repair(
   }
 }
 
+const BY_HAND = 'runs again without its electronics. Someone has to watch it day and night.';
+
+function isGone(structure: Structure): boolean {
+  return structure.status === 'ruined';
+}
+
+/** True when the log has already said that this kind of machine is down to its last one. */
+function warnedAbout(state: ColonyState, kind: StructureKind): boolean {
+  for (let i = state.log.length - 1; i >= 0; i -= 1) {
+    const event = state.log[i];
+    if (!event || state.clock.day - event.day > 1500) return false;
+    const [id] = event.structures;
+    if (event.kind !== 'failure' || event.weight === 0 || id === undefined) continue;
+    if (state.structures[id]?.kind === kind) return true;
+  }
+  return false;
+}
+
+/** Share of a structure's machines that still fit somewhere else. */
+const SALVAGED_SHARE = 0.4;
+/** What the colony never takes apart for spares while it still works. */
+const KEPT: readonly StructureKind[] = ['workshop', 'electronics-works', 'lifting-envelope'];
+
+/**
+ * Takes something apart so that something vital can run again.
+ *
+ * It gives up what is already broken first, then empty houses, then what the
+ * colony can live without the longest.
+ */
+function salvage(
+  context: ColonyContext,
+  target: Structure,
+  parts: number,
+  electronics: number,
+  occupied: ReadonlySet<number>,
+): void {
+  const { state } = context;
+  const type = typeOf(target);
+  if (type.priority > 3) return;
+  const working = structuresOf(state, target.kind).length;
+  const all = state.structures.filter(
+    (structure) => structure.kind === target.kind && structure.status !== 'ruined',
+  ).length;
+  if (working > all * 0.6) return;
+  const yields = (structure: Structure): boolean => {
+    const share = SALVAGED_SHARE * (0.4 + 0.6 * structure.condition);
+    return (
+      state.stocks.parts + typeOf(structure).parts * share >= parts &&
+      state.stocks.electronics + typeOf(structure).electronics * share >= electronics
+    );
+  };
+  const rank = (structure: Structure): number => {
+    const kind = typeOf(structure);
+    if (structure.id === target.id || structure.status === 'ruined') return -1;
+    // Never one vital machine for another that matters less.
+    const spare = structure.kind === target.kind || kind.priority > type.priority;
+    if (structure.status === 'broken' && structure.repair === 0) {
+      return spare ? 100 + kind.priority : -1;
+    }
+    if (KEPT.includes(structure.kind) || kind.priority <= 3) return -1;
+    if (structure.kind === 'house') return occupied.has(structure.id) ? -1 : 50;
+    return kind.priority;
+  };
+  let victim: Structure | null = null;
+  for (const structure of state.structures) {
+    if (rank(structure) < 0 || !yields(structure)) continue;
+    if (victim === null || rank(structure) > rank(victim)) victim = structure;
+  }
+  if (victim === null) return;
+  const share = SALVAGED_SHARE * (0.4 + 0.6 * victim.condition);
+  move(state, 'salvaged', {
+    parts: typeOf(victim).parts * share,
+    electronics: typeOf(victim).electronics * share,
+  });
+  ruinStructure(
+    context,
+    victim,
+    [
+      ...(target.brokenBy === null ? [] : [{ event: target.brokenBy }]),
+      ...shortageCause(state, 'electronics'),
+      ...shortageCause(state, 'parts'),
+      { fact: 'There were no spares left.' },
+    ],
+    `${structureName(victim)} is taken apart so that ${structureName(target)} can run again.`,
+    'abandoned',
+    state.log.some(
+      (event) => event.text.includes('taken apart') && state.clock.day - event.day < 1500,
+    )
+      ? 0
+      : 1,
+  );
+}
+
 /** Takes a worn structure apart and rebuilds it, which costs about a third of a new one. */
 function overhaul(context: ColonyContext, structure: Structure, hands: number): void {
   const { state } = context;
   const type = typeOf(structure);
   const parts = type.parts * 0.3;
   const electronics = type.electronics * 0.35;
+  // A careful council keeps parts back for the machines that keep everyone alive.
+  const reserve = type.priority > 2 ? 9_000 * state.society.caution : 0;
   if (
     hands < 0.7 ||
-    state.stocks.parts < parts * 1.6 ||
+    state.stocks.parts < parts * 1.6 + reserve ||
     state.stocks.electronics < electronics * 1.3
   )
     return;
   if (!luck(context, 'overhaul', structure.id).chance(0.12)) return;
   move(state, 'overhauls', { parts: -parts, electronics: -electronics });
   structure.condition = 0.94;
+  structure.improvised = false;
   record(state, {
     kind: 'repaired',
     weight: 0,

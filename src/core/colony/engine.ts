@@ -1,22 +1,32 @@
 /** Founds a colony, runs its systems in a fixed order, and stops when its story ends. */
 
 import { derivePlanet } from '../planet/physics.ts';
-import { addStructure, emptyStocks, living, materialFor, move, record } from './colony.ts';
+import {
+  addStructure,
+  emptyStocks,
+  living,
+  materialFor,
+  move,
+  record,
+  spokenDays,
+  structuresOf,
+} from './colony.ts';
 import { FOOD_USE, OXYGEN_USE, STRUCTURE_TYPES } from './content.ts';
 import { chronicleSystem } from './systems/chronicle.ts';
 import { constructionSystem } from './systems/construction.ts';
 import { environmentSystem } from './systems/environment.ts';
+import { farmSystem } from './systems/farm.ts';
 import { healthSystem } from './systems/health.ts';
-import { industrySystem } from './systems/industry.ts';
+import { industrySystem, yearlyUpkeep } from './systems/industry.ts';
 import { laborSystem } from './systems/labor.ts';
 import { lifeSupportSystem } from './systems/life-support.ts';
-import { liftSystem } from './systems/lift.ts';
+import { buoyancy, liftSystem } from './systems/lift.ts';
 import { maintenanceSystem } from './systems/maintenance.ts';
 import { assessNeeds, bestGenerator, plannerSystem } from './systems/planner.ts';
 import { addPerson, assignHomes, populationSystem } from './systems/population.ts';
 import { powerSystem } from './systems/power.ts';
 import { societySystem } from './systems/society.ts';
-import { supplySystem } from './systems/supply.ts';
+import { landedShare, supplySystem } from './systems/supply.ts';
 import {
   DAYS_PER_YEAR,
   OCCUPATIONS,
@@ -26,6 +36,7 @@ import {
   type ColonySystem,
   type Experiment,
   type Occupation,
+  type StructureKind,
 } from './types.ts';
 
 /** The rules of this version. Raise it when old experiments no longer replay. */
@@ -37,6 +48,7 @@ export const SYSTEMS: readonly ColonySystem[] = [
   supplySystem,
   laborSystem,
   powerSystem,
+  farmSystem,
   lifeSupportSystem,
   liftSystem,
   industrySystem,
@@ -62,14 +74,29 @@ function blankState(experiment: Experiment): ColonyState {
   const interval = planet.parameters.supplyIntervalYears;
   return {
     clock: { step: 0, day: 0 },
-    environment: { storm: null, dustFactor: 1, temperatureDrift: 0, lightFactor: 1 },
-    site: { waterTaken: 0, waterEffort: 1, depositsOpened: 0 },
+    environment: {
+      storm: null,
+      dustFactor: 1,
+      temperatureDrift: 0,
+      seasonKelvin: 0,
+      lightFactor: 1,
+      winter: null,
+    },
+    site: { waterTaken: 0, waterEffort: 1, depositsOpened: 0, sealed: false },
+    farm: { blight: null },
     people: [],
     structures: [],
     stocks: emptyStocks(),
     flows: {},
     power: { generation: 0, demand: 0, lifeSupport: 1, farming: 1, industry: 1 },
-    labor: { capacity: even(0), demand: even(0), coverage: even(1), industry: 1, spare: 0 },
+    labor: {
+      capacity: even(0),
+      demand: even(0),
+      coverage: even(1),
+      industry: 1,
+      workshops: 1,
+      spare: 0,
+    },
     projects: [],
     society: {
       morale: 0.65,
@@ -124,36 +151,43 @@ export function foundColony(experiment: Experiment): ColonyContext {
     });
   }
 
-  let cargo = colony.cargoTonnes * 1000;
-  const stock = (change: Parameters<typeof move>[2], share = 1): void => {
-    const mass = Object.values(change).reduce((sum, value) => sum + value, 0) * share;
-    move(state, 'first cargo', change);
-    cargo -= mass;
-  };
-  // Stores first: food, water, and air for the first years, then spares.
-  stock({ food: colony.crew * FOOD_USE * 640 });
-  stock({ water: colony.crew * 130, oxygen: colony.crew * OXYGEN_USE * 70 });
-  stock({
+  let cargo = colony.cargoTonnes * 1000 * landedShare(facts.gravity);
+  // Stores first: food, water, and air for the first years, then spares. Too many people
+  // on too small a ship land with less of everything.
+  const stores = {
+    food: colony.crew * FOOD_USE * 640,
+    water: colony.crew * 130,
+    oxygen: colony.crew * OXYGEN_USE * 70,
     parts: 3_000 + colony.crew * 110,
     electronics: 420 + colony.crew * 26,
-  });
+  };
+  const heavy = Object.values(stores).reduce((sum, value) => sum + value, 0);
+  const packed = Math.min(1, (cargo * 0.6) / heavy);
+  for (const key of ['food', 'water', 'oxygen', 'parts', 'electronics'] as const) {
+    move(state, 'first cargo', { [key]: stores[key] * packed });
+    cargo -= stores[key] * packed;
+  }
 
   // A world without a good source of power gets reactors from the first cargo.
-  if (bestGenerator(context) === null || facts.site.panelLight < 60) {
+  const darkestLight = facts.site.panelLight * facts.site.seasons.winterLight;
+  if (bestGenerator(context) === null || darkestLight < 60) {
     const kits = Math.max(1, Math.min(6, Math.round((colony.crew * 11) / 150)));
     state.supply.reactorKits = kits;
     cargo -= kits * 8_000;
   }
+  // Robots dug most of the material on site, so only machines count as cargo.
+  const massOf = (kind: StructureKind): number => {
+    const type = STRUCTURE_TYPES[kind];
+    return type.parts + type.electronics + materialFor(context, kind) * 0.08;
+  };
   for (let guard = 0; guard < 400; guard += 1) {
-    const need = assessNeeds(context).find((candidate) => {
-      const type = STRUCTURE_TYPES[candidate.kind];
-      // Robots dug most of the material on site, so only machines count as cargo.
-      return type.parts + type.electronics + materialFor(context, candidate.kind) * 0.08 <= cargo;
-    });
+    // Two years of spare parts matter more than one more building.
+    const spares = Math.max(0, yearlyUpkeep(context).parts * 2 - state.stocks.parts);
+    const room = cargo - spares / 0.55;
+    const need = assessNeeds(context).find((candidate) => massOf(candidate.kind) <= room);
     if (!need) break;
-    const type = STRUCTURE_TYPES[need.kind];
     if (need.kind === 'reactor') state.supply.reactorKits -= 1;
-    cargo -= type.parts + type.electronics + materialFor(context, need.kind) * 0.08;
+    cargo -= massOf(need.kind);
     addStructure(context, need.kind);
   }
   if (cargo > 0) {
@@ -163,18 +197,45 @@ export function foundColony(experiment: Experiment): ColonyContext {
       material: cargo * 0.4,
     });
   }
-  move(state, 'material won', { material: 40_000 });
+  // On the ground, robots have dug ahead. In the air, everything came by ship.
+  if (facts.site.kind === 'ground') move(state, 'material won', { material: 40_000 });
+  else hangBalloons(context);
 
   assignHomes(context);
   record(state, {
     kind: 'landing',
     weight: 3,
     text: `${colony.crew} people land and open the doors of ${colony.name}.`,
-    causes: [{ fact: 'Robots had prepared the place for two years.' }],
+    causes: [
+      { fact: 'Robots had prepared the place for two years.' },
+      ...(packed < 0.95
+        ? [
+            {
+              fact: `The ship was small for so many people. Its stores last ${spokenDays(640 * packed)}.`,
+            },
+          ]
+        : []),
+    ],
     structures: state.structures.map((structure) => structure.id),
     people: state.people.map((person) => person.id),
   });
   return context;
+}
+
+/** Hangs enough balloons for everything on board, down to the last crate. */
+function hangBalloons(context: ColonyContext): void {
+  const { state } = context;
+  const type = STRUCTURE_TYPES['lifting-envelope'];
+  const balloons = (): number => structuresOf(state, 'lifting-envelope').length;
+  while (
+    // Even with one balloon torn, the platform must hold.
+    (buoyancy(context) * (balloons() - 1)) / Math.max(1, balloons()) < 1.02 &&
+    state.stocks.parts > type.parts &&
+    state.stocks.electronics > type.electronics
+  ) {
+    move(state, 'building', { parts: -type.parts, electronics: -type.electronics });
+    addStructure(context, 'lifting-envelope');
+  }
 }
 
 /** Advances the colony by one step. Does nothing once its story is over. */

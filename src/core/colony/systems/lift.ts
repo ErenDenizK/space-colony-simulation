@@ -5,6 +5,7 @@ import { liftPerCubicMeter } from '../../planet/check.ts';
 import {
   living,
   materialFor,
+  move,
   record,
   recordDeaths,
   setStatus,
@@ -63,11 +64,30 @@ export function buoyancy(context: ColonyContext): number {
   return lift / Math.max(1, carriedMass(context));
 }
 
+/** Building material is the first thing to go overboard, before anything that works. */
+function dumpStores(context: ColonyContext, balance: number): number {
+  const { state } = context;
+  const surplus = carriedMass(context) * (1 - balance);
+  const material = Math.min(state.stocks.material, surplus * 1.02);
+  if (material < 100) return balance;
+  move(state, 'thrown overboard', { material: -material });
+  record(state, {
+    kind: 'decision',
+    weight: 1,
+    text: `The crew throws ${Math.round(material / 1000)} tonnes of building material overboard.`,
+    causes: [
+      ...shortageCause(state, 'lift'),
+      { fact: 'Every kilogram has to be carried by the air.' },
+    ],
+  });
+  return buoyancy(context);
+}
+
 export const liftSystem: ColonySystem = {
   id: 'lift',
   purpose: 'Compares the lift of the balloons with the weight they carry.',
   reads: ['people', 'structures', 'projects', 'stocks', 'shortages'],
-  writes: ['structures', 'people', 'society', 'shortages', 'log'],
+  writes: ['stocks', 'flows', 'structures', 'people', 'society', 'shortages', 'log'],
   step(context) {
     const { state, facts } = context;
     if (facts.site.kind !== 'floating' || living(state).length === 0) return;
@@ -81,6 +101,7 @@ export const liftSystem: ColonySystem = {
       causes: () => outageCauses(state, ['lifting-envelope']),
       otherwise: 'The colony has grown heavier than its balloons can carry.',
     });
+    if (balance < 0.99) balance = dumpStores(context, balance);
     for (const kind of JETTISON_ORDER) {
       if (balance >= 0.99) return;
       for (const structure of state.structures) {

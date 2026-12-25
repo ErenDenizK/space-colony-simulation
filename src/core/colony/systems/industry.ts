@@ -10,16 +10,18 @@ import {
 } from '../content.ts';
 import { outageCauses, updateShortage } from '../trouble.ts';
 import { STEP_DAYS, type ColonyContext, type ColonySystem } from '../types.ts';
+import { wearFactor } from './maintenance.ts';
 
-/** Kilograms that upkeep of everything standing uses in one year. */
+/** Kilograms that upkeep, repairs, and overhauls of everything standing use in one year. */
 export function yearlyUpkeep(context: ColonyContext): { parts: number; electronics: number } {
   let parts = 0;
   let electronics = 0;
+  const { factor } = wearFactor(context);
   for (const structure of context.state.structures) {
     if (structure.status === 'ruined') continue;
     const type = STRUCTURE_TYPES[structure.kind];
-    parts += type.parts * 0.042;
-    electronics += type.electronics * 0.05;
+    parts += type.parts * (0.022 + 0.026 * factor);
+    electronics += type.electronics * (0.025 + 0.034 * factor);
   }
   return { parts, electronics };
 }
@@ -30,7 +32,8 @@ function outputOf(context: ColonyContext, kind: IndustryKind, perDay: number): n
     output += perDay * (0.55 + 0.45 * works.condition);
   }
   const { power, labor } = context.state;
-  return output * power.industry * labor.industry * STEP_DAYS;
+  const hands = kind === 'workshop' ? labor.workshops : labor.industry;
+  return output * power.industry * hands * STEP_DAYS;
 }
 
 export type IndustryKind = 'foundry' | 'workshop' | 'electronics-works';
@@ -109,7 +112,12 @@ export const industrySystem: ColonySystem = {
           ? [{ event: state.shortages.power.event }]
           : []),
       ],
-      otherwise: 'The colony wears out more than its workshops can make.',
+      otherwise:
+        structuresOf(state, 'workshop').length === 0
+          ? 'There is no workshop to make more.'
+          : state.labor.workshops < 0.35
+            ? 'Nobody is free to run the workshops.'
+            : 'The colony wears out more than its workshops can make.',
     });
     updateShortage(context, {
       kind: 'electronics',

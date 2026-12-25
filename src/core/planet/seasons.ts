@@ -1,0 +1,116 @@
+/** The year at the settlement: how light and warmth rise and fall with the orbit. */
+
+import { DEGREES, PI, TAU, acos, clamp, cos, exp, log, sin } from '../math.ts';
+import type { PlanetParameters } from './parameters.ts';
+
+/** Moments of the year that are worked out ahead of time. */
+const SAMPLES = 24;
+/** Shorter years pass within a step or two, so nobody builds for their winter. */
+const SHORTEST_YEAR_DAYS = 60;
+
+export interface Seasons {
+  /** Starlight relative to the mean of the year, evenly spaced in time. */
+  light: readonly number[];
+  /** Warmer or colder than the mean of the year, in kelvin. */
+  kelvin: readonly number[];
+  /** The darkest moment, relative to the mean. 1 means that there is no winter. */
+  winterLight: number;
+  /** How far the year swings from its mean, in kelvin. */
+  swingKelvin: number;
+  /** What makes the winter. */
+  reason: 'none' | 'tilt' | 'orbit';
+}
+
+const NO_SEASONS: Seasons = {
+  light: [1],
+  kelvin: [0],
+  winterLight: 1,
+  swingKelvin: 0,
+  reason: 'none',
+};
+
+export interface SeasonInputs {
+  yearDays: number | null;
+  meanKelvin: number;
+  pressureBar: number;
+}
+
+/** Works out the year from the shape of the orbit and the lean of the axis. */
+export function deriveSeasons(parameters: PlanetParameters, inputs: SeasonInputs): Seasons {
+  const { yearDays, meanKelvin, pressureBar } = inputs;
+  if (yearDays === null || yearDays < SHORTEST_YEAR_DAYS) return NO_SEASONS;
+  const eccentricity = clamp(parameters.eccentricity, 0, 0.9);
+  const tilt = parameters.tidallyLocked ? 0 : Math.min(parameters.axialTiltDegrees, 90) * DEGREES;
+  const latitude = Math.min(parameters.siteAngleDegrees, 89) * DEGREES;
+
+  const nearness: number[] = [];
+  const dayShares: number[] = [];
+  const panel: number[] = [];
+  const warmth: number[] = [];
+  for (let i = 0; i < SAMPLES; i += 1) {
+    const mean = (TAU * i) / SAMPLES;
+    // Kepler's equation, by Newton's method.
+    let anomaly = mean + eccentricity * sin(mean);
+    for (let round = 0; round < 12; round += 1) {
+      anomaly -= (anomaly - eccentricity * sin(anomaly) - mean) / (1 - eccentricity * cos(anomaly));
+    }
+    const distance = 1 - eccentricity * cos(anomaly);
+    const near = 1 / (distance * distance);
+    // The settlement leans away from the star most at midwinter.
+    const declination = -tilt * cos(mean - TAU * parameters.calibration.winterTurn);
+    const day = daylight(latitude, declination);
+    nearness.push(near);
+    dayShares.push(day.share);
+    panel.push(near * day.share);
+    warmth.push(log(Math.max(near * day.energy, 0.02)));
+  }
+  const average = (values: readonly number[]): number =>
+    values.reduce((sum, value) => sum + value, 0) / values.length;
+  const meanPanel = Math.max(average(panel), 1e-6);
+  const meanWarmth = average(warmth);
+  // Air and seas remember the warmth of the last months; bare ground does not (theoretical).
+  const response =
+    (0.28 + 0.42 * exp(-pressureBar / 0.1)) *
+    (1 - 0.5 * parameters.waterCoverage) *
+    clamp(Math.sqrt(yearDays / 365), 0.3, 1.2);
+  // Settlers land when the days begin to grow, so the year starts just after its darkest day.
+  const darkest = panel.indexOf(Math.min(...panel));
+  const fromSpring = (values: readonly number[]): number[] =>
+    values.map((_, i) => values[(darkest + 2 + i) % SAMPLES] ?? 0);
+  const light = fromSpring(panel).map((value) => value / meanPanel);
+  const kelvin = fromSpring(warmth).map((value) =>
+    clamp((value - meanWarmth) * 0.25 * meanKelvin * response, -0.3 * meanKelvin, 0.3 * meanKelvin),
+  );
+  const winterLight = Math.min(...light);
+  const swingKelvin = Math.max(...kelvin.map((value) => Math.abs(value)));
+  if (winterLight > 0.9 && swingKelvin < 5) return { ...NO_SEASONS, light, kelvin };
+  const dip = (values: readonly number[]): number => Math.min(...values) / average(values);
+  const reason = dip(nearness) < dip(dayShares) ? 'orbit' : 'tilt';
+  return { light, kelvin, winterLight, swingKelvin, reason };
+}
+
+/** Share of the day that is light, and energy relative to a day with the star overhead. */
+function daylight(latitude: number, declination: number): { share: number; energy: number } {
+  const high = sin(latitude) * sin(declination);
+  const wide = cos(latitude) * cos(declination);
+  const half = acos(clamp(-high / Math.max(wide, 1e-6), -1, 1));
+  return { share: half / PI, energy: Math.max(0, (half * high + sin(half) * wide) / PI) };
+}
+
+/** Light and warmth on one day, between the prepared moments of the year. */
+export function seasonOn(
+  seasons: Seasons,
+  yearDays: number | null,
+  day: number,
+): { light: number; kelvin: number } {
+  const count = seasons.light.length;
+  if (yearDays === null || count < 2) return { light: 1, kelvin: 0 };
+  const turn = day / yearDays;
+  const place = (turn - Math.floor(turn)) * count;
+  const index = Math.floor(place) % count;
+  const next = (index + 1) % count;
+  const share = place - Math.floor(place);
+  const between = (values: readonly number[]): number =>
+    (values[index] ?? 0) * (1 - share) + (values[next] ?? 0) * share;
+  return { light: between(seasons.light), kelvin: between(seasons.kelvin) };
+}

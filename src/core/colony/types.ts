@@ -93,6 +93,8 @@ export interface Structure {
   brokenBy: number | null;
   /** Share of the repair that is done. */
   repair: number;
+  /** Someone made it run without the electronics it needs. */
+  improvised: boolean;
   /** Every change of status, so that any past day can be drawn. */
   timeline: StatusChange[];
 }
@@ -166,6 +168,7 @@ export type EventKind =
   | 'quake'
   | 'impact'
   | 'climate'
+  | 'season'
   | 'deposit'
   | 'built'
   | 'failure'
@@ -175,6 +178,7 @@ export type EventKind =
   | 'shortage'
   | 'shortage-ended'
   | 'decision'
+  | 'blight'
   | 'outbreak'
   | 'outbreak-ended'
   | 'birth'
@@ -224,8 +228,12 @@ export interface EnvironmentState {
   dustFactor: number;
   /** Slow drift of the temperature, in kelvin. */
   temperatureDrift: number;
-  /** Share of calm-weather starlight that reaches the panels now. */
+  /** Warmer or colder than the mean of the year, in kelvin. */
+  seasonKelvin: number;
+  /** Starlight that reaches the panels now, relative to a calm day of mean season. */
   lightFactor: number;
+  /** The event that began this winter, or null in the bright part of the year. */
+  winter: number | null;
 }
 
 export interface SiteState {
@@ -235,6 +243,20 @@ export interface SiteState {
   waterEffort: number;
   /** How many times the colony had to open a new deposit. */
   depositsOpened: number;
+  /** Rooms are sealed off, so that less air leaks away. */
+  sealed: boolean;
+}
+
+/** A disease of the crops. */
+export interface Blight {
+  event: number;
+  endDay: number;
+  /** Share of the harvest that is lost. */
+  share: number;
+}
+
+export interface FarmState {
+  blight: Blight | null;
 }
 
 export interface PowerState {
@@ -254,6 +276,8 @@ export interface LaborState {
   coverage: Record<Occupation, number>;
   /** Share of the industry's work that is staffed. Industry gets hands after life support. */
   industry: number;
+  /** The same for the workshops, which move to the front when spare parts run out. */
+  workshops: number;
   /** Person-days per step that are left for building. */
   spare: number;
 }
@@ -328,6 +352,7 @@ export interface ColonyState {
   clock: { step: number; day: number };
   environment: EnvironmentState;
   site: SiteState;
+  farm: FarmState;
   people: Person[];
   structures: Structure[];
   stocks: Stocks;

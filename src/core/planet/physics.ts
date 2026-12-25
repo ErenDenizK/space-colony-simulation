@@ -8,6 +8,7 @@
 
 import { DEGREES, PI, atan2, clamp, cos, exp, power, smoothstep } from '../math.ts';
 import { normalizeAir, type AirMix, type PlanetParameters } from './parameters.ts';
+import { deriveSeasons, type Seasons } from './seasons.ts';
 
 const STEFAN_BOLTZMANN = 5.670374419e-8;
 const GAS_CONSTANT = 8.314462618;
@@ -59,6 +60,7 @@ export interface SiteFacts {
   dayHours: number;
   radiationMilliSievertPerYear: number;
   windMetersPerSecond: number;
+  seasons: Seasons;
 }
 
 export interface PlanetFacts {
@@ -449,6 +451,11 @@ function deriveSite(parameters: PlanetParameters, inputs: SiteInputs): SiteFacts
       parameters.magneticField,
     ),
     windMetersPerSecond: kind === 'floating' ? 1.5 : parameters.windMetersPerSecond,
+    seasons: deriveSeasons(parameters, {
+      yearDays: inputs.yearDays,
+      meanKelvin: temperatureKelvin,
+      pressureBar,
+    }),
   };
 }
 

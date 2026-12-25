@@ -54,8 +54,8 @@ function causeEvents(state: ColonyState, event: ColonyEvent): ColonyEvent[] {
 /**
  * Walks from an event back to its root.
  *
- * Systems list their causes with the most important first, so the walk follows
- * the first event it finds, and stops at a fact.
+ * Systems list their causes with the most important first, so the walk stops
+ * where a fact comes first, and otherwise follows the first event it finds.
  */
 export function traceCauses(state: ColonyState, start: number, limit = 9): CauseStep[] {
   const steps: CauseStep[] = [];
@@ -72,7 +72,11 @@ export function traceCauses(state: ColonyState, start: number, limit = 9): Cause
       state.log[previous.event]?.kind === event.kind &&
       event.kind === 'death';
     if (!sameKind) steps.push({ day: event.day, text: event.text, event: event.id });
-    const next = causeEvents(state, event).find((candidate) => !visited.has(candidate.id));
+    const root = event.causes[0];
+    const next =
+      root && 'fact' in root
+        ? undefined
+        : causeEvents(state, event).find((candidate) => !visited.has(candidate.id));
     if (!next) {
       const fact = event.causes.find((cause) => 'fact' in cause);
       if (fact && 'fact' in fact) steps.push({ day: event.day, text: fact.fact, event: null });

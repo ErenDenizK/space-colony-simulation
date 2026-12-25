@@ -7,7 +7,7 @@
  * away and repeated.
  */
 
-import { clamp, exp, power } from '../math.ts';
+import { DEGREES, clamp, cos, exp, power } from '../math.ts';
 import { RandomStream } from '../random.ts';
 import {
   airLossPressure,
@@ -24,7 +24,7 @@ import {
   type PlanetParameters,
   type Provenance,
 } from './parameters.ts';
-import { derivePlanet, type PlanetFacts } from './physics.ts';
+import { derivePlanet, groundKelvinAt, type PlanetFacts } from './physics.ts';
 
 const MAXIMUM_ATTEMPTS = 200;
 const EARTH_HEAT = 0.087;
@@ -292,7 +292,9 @@ export function siteScore(facts: PlanetFacts): number {
   const load = -Math.abs(site.pressureBar - 0.7) / (site.pressureBar > 0.7 ? 3 : 2);
   const light = clamp(site.panelLight / 200, 0, 1.2);
   const water = -clamp(facts.waterKilowattHoursPerKilogram / 6, 0, 1.5);
-  return warmth + load + light + water;
+  // A long dark winter needs a second source of power.
+  const winter = facts.star ? 0.9 * (Math.min(1, site.seasons.winterLight) - 1) : 0;
+  return warmth + load + light + water + winter;
 }
 
 /** Names the three or four things about a planet that a settler would notice first. */
@@ -306,7 +308,16 @@ export function describePlanet(parameters: PlanetParameters, facts: PlanetFacts)
   else if (facts.star.temperatureKelvin > 6300) parts.push('A white star');
   else parts.push('A yellow star');
 
-  if (facts.site.kind === 'floating') parts.push('ground too hot to stand on');
+  if (facts.site.kind === 'floating') {
+    const ground = groundKelvinAt(parameters, facts, cos(parameters.siteAngleDegrees * DEGREES));
+    parts.push(
+      ground > 340
+        ? 'ground too hot to stand on'
+        : facts.surfacePressureBar > 20
+          ? 'air that crushes everything on the ground'
+          : 'a settlement carried by the air',
+    );
+  }
   const pressure = facts.site.pressureBar;
   if (pressure < 0.0005) parts.push('almost no air');
   else if (pressure < 0.05) parts.push('thin air');

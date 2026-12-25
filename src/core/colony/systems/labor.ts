@@ -37,7 +37,11 @@ function measureCapacity(context: ColonyContext): Record<Occupation, number> {
   const { state } = context;
   const capacity = emptyShares();
   // Knowledge turns into machines that do part of the work.
-  const effort = (state.society.strike ? 0.5 : 1) * (0.9 + 0.7 * state.society.technology);
+  const effort =
+    (state.society.strike ? 0.5 : 1) *
+    (0.9 + 0.7 * state.society.technology) *
+    // Every step and every load is heavier where gravity is strong.
+    clamp(1 - (context.facts.gravity - 10) / 35, 0.55, 1);
   for (const person of living(state)) {
     const age = ageYears(state, person);
     if (person.occupation === null || age < WORKING_AGE) continue;
@@ -50,9 +54,9 @@ function measureCapacity(context: ColonyContext): Record<Occupation, number> {
 }
 
 /** Work in foundries, workshops, and electronics works. It stops first when hands are short. */
-function measureIndustryDemand(context: ColonyContext): number {
+function measureIndustryDemand(context: ColonyContext, kinds: readonly IndustryKind[]): number {
   let demand = 0;
-  for (const kind of INDUSTRY_KINDS) {
+  for (const kind of kinds) {
     const crew = STRUCTURE_TYPES[kind].crew;
     const perWorks = (crew.engineer ?? 0) + (crew.miner ?? 0);
     demand += structuresOf(context.state, kind).length * perWorks * industryLoad(context, kind);
@@ -88,7 +92,8 @@ function measureDemand(context: ColonyContext): Record<Occupation, number> {
     demand.engineer += upkeep * working;
   }
   for (const structure of state.structures) {
-    if (structure.status !== 'broken') continue;
+    // A machine that waits for parts keeps nobody busy.
+    if (structure.status !== 'broken' || structure.repair === 0) continue;
     demand.engineer += STRUCTURE_TYPES[structure.kind].labor * 0.05;
   }
   return demand;
@@ -97,11 +102,14 @@ function measureDemand(context: ColonyContext): Record<Occupation, number> {
 export const laborSystem: ColonySystem = {
   id: 'labor',
   purpose: 'Compares the hands that are available with the work that has to be done.',
-  reads: ['clock', 'people', 'structures', 'society', 'power', 'stocks'],
+  reads: ['clock', 'people', 'structures', 'society', 'power', 'stocks', 'shortages'],
   writes: ['labor'],
   step(context) {
     const capacity = measureCapacity(context);
     const demand = measureDemand(context);
+    // Without spare parts everything else stops too, so the workshops join the first rank.
+    const urgent = context.state.shortages.parts !== undefined;
+    if (urgent) demand.engineer += measureIndustryDemand(context, ['workshop']);
     const coverage = emptyShares();
     const missing = emptyShares();
 
@@ -126,7 +134,10 @@ export const laborSystem: ColonySystem = {
 
     // Industry comes after life support, and building after industry, but never quite last:
     // a fifth of the builders always stay on their sites.
-    const industryDemand = measureIndustryDemand(context);
+    const industryDemand = measureIndustryDemand(
+      context,
+      INDUSTRY_KINDS.filter((kind) => !(urgent && kind === 'workshop')),
+    );
     const lent = Math.min(helpers, industryDemand);
     helpers -= lent;
     const borrowed = Math.min(builders * 0.8, (industryDemand - lent) / HELPER_SHARE);
@@ -136,6 +147,7 @@ export const laborSystem: ColonySystem = {
     demand.engineer += industryDemand * 0.8;
     demand.miner += industryDemand * 0.2;
     const spare = builders + helpers * HELPER_SHARE;
-    context.state.labor = { capacity, demand, coverage, industry, spare };
+    const workshops = urgent ? coverage.engineer : industry;
+    context.state.labor = { capacity, demand, coverage, industry, workshops, spare };
   },
 };

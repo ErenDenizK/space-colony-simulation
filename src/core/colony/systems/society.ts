@@ -20,8 +20,8 @@ const HARDSHIP: Record<ShortageKind, number> = {
   food: 0.7,
   warmth: 0.8,
   housing: 0.35,
-  parts: 0.1,
-  electronics: 0.1,
+  parts: 0.18,
+  electronics: 0.18,
   lift: 0.9,
 };
 
@@ -131,7 +131,10 @@ function runUnrest(context: ColonyContext, people: readonly Person[]): void {
     society.strike = null;
     for (const person of people) person.morale = clamp(person.morale + 0.12, 0, 1);
   }
-  if (society.strike || people.length < 15 || society.morale > 0.36) return;
+  if (society.strike || people.length < 30 || society.morale > 0.36) return;
+  // Nobody strikes while the air runs out.
+  const { oxygen, water, warmth, lift } = state.shortages;
+  if (oxygen || water || warmth || lift) return;
   const random = luck(context, 'unrest');
   if (!random.chance(chanceWithin(1.6 * (0.42 - society.morale) * 5, STEP_DAYS))) return;
   const event = record(state, {
@@ -164,10 +167,16 @@ function considerLeaving(context: ColonyContext, people: readonly Person[]): voi
     return;
   }
   const peak = Math.max(...state.history.map((sample) => sample.population), people.length);
-  const collapsed = people.length < peak * 0.35 && society.morale < 0.45;
-  const hopeless = society.morale < 0.24;
-  if (!collapsed && !hopeless) return;
-  if (!luck(context, 'leaving').chance(0.08)) return;
+  const collapsed = people.length < peak * 0.5 && society.morale < 0.5;
+  const hopeless = society.morale < 0.26;
+  // Machines that nobody can mend any more are a reason to go while a ship still comes.
+  const worn = [state.shortages.parts, state.shortages.electronics].some(
+    (shortage) => shortage && state.clock.day - shortage.startedDay > 400,
+  );
+  const tired = worn && society.morale < 0.52 && people.length < 150;
+  if (!collapsed && !hopeless && !tired) return;
+  const chance = tired && !collapsed && !hopeless ? 0.025 : 0.08;
+  if (!luck(context, 'leaving').chance(chance)) return;
   society.leaving = record(state, {
     kind: 'decision',
     weight: 3,

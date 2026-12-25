@@ -127,9 +127,16 @@ export function updateShortage(context: ColonyContext, report: ShortageReport): 
   if (!current) {
     if (!active) return;
     const causes = report.causes();
+    // Trouble that comes and goes is news only the first time.
+    const again = state.log.some(
+      (event) =>
+        event.kind === 'shortage-ended' &&
+        event.text === report.ends &&
+        state.clock.day - event.day < 700,
+    );
     const event = record(state, {
       kind: 'shortage',
-      weight: report.depth > 0.35 ? 2 : 1,
+      weight: report.depth > 0.35 ? 2 : again ? 0 : 1,
       text: report.begins,
       causes: causes.length > 0 ? causes : [{ fact: report.otherwise }],
     });
@@ -148,7 +155,7 @@ export function updateShortage(context: ColonyContext, report: ShortageReport): 
   if (current.calmSteps < CALM_STEPS_TO_END) return;
   record(state, {
     kind: 'shortage-ended',
-    weight: 1,
+    weight: (state.log[current.event]?.weight ?? 0) > 0 ? 1 : 0,
     text: report.ends,
     causes: shortageCause(state, report.kind),
   });
