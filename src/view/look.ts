@@ -123,8 +123,6 @@ export interface Look {
   belts: { count: number; contrast: number };
   gas: Medium;
   haze: Medium;
-  /** Share of the light that meets smog on its way to the ground, from 0 to 1. */
-  smog: number;
   /** What a storm adds to the haze for each unit of its optical depth, per meter. */
   storm: Rgb;
   cloud: CloudLook;
@@ -344,7 +342,6 @@ export function createLook(planet: Planet, facts: PlanetFacts): Look {
     },
     gas: floating ? thinForFloating(gas, facts) : gas,
     haze,
-    smog: 1 - exp(-facts.site.smogAbove),
     storm: scale(hazeSlope, overhead / haze.scaleHeight),
     cloud,
     ground: floating ? cloudDeckGround(cloudColor, facts) : ground,

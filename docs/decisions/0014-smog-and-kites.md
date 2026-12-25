@@ -18,7 +18,11 @@ Whoever typed in Titan's values got a blue ball. Smog was a number on a slider, 
 
 The air tables count light that a grain sends straight on as lost. For thick smog this left the ground of Titan almost dark. The smog therefore enters the picture as a thinner haze that scatters evenly to all sides, which physics treats as the same (the similarity relation). With a sun at half height, a Monte Carlo of the same smog sends back 0.44 / 0.33 / 0.16 in red, green, and blue, and the tables 0.46 / 0.37 / 0.18.
 
-The eye in the picture gets used to colored light, and it called orange white. Under smog it no longer does.
+The numbers of the smog are all that this decision adds to the picture. Three habits of the picture still take the orange away, and they belong to the work on light, which goes on elsewhere:
+
+- The eye gets used to colored light, and calls orange white.
+- It takes a noon under smog for a night, because only a sixth of the light comes through.
+- The blue light of the night sky hardly fades by day under a faint star. On Titan it is stronger than all the blue that the smog lets through.
 
 ## What was left out
 
