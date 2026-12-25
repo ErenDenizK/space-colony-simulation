@@ -8,6 +8,7 @@ import { settle } from '../core/planet/neighbors.ts';
 import { derivePlanet } from '../core/planet/physics.ts';
 import { deriveUnseen } from '../core/planet/unseen.ts';
 import { PRESETS } from '../core/planet/presets.ts';
+import type { ErrandKind } from '../view/errands.ts';
 import type { ObjectKind } from '../view/objects/catalog.ts';
 import type { Placement } from '../view/settlement.ts';
 import { allArrived, meshesOnTheWay } from '../view/objects/library.ts';
@@ -47,6 +48,8 @@ export interface LabShot {
   storm?: number;
   /** Seconds that everything has been moving: the sea, people, doors, and rotors. */
   seconds?: number;
+  /** Seconds that people walk on before the picture, from where the day has put them. */
+  wait?: number;
   /** A free eye: position and target in meters around the settlement. */
   eye?: {
     from: [number, number, number];
@@ -71,6 +74,8 @@ export interface LabShot {
     kind?: ObjectKind;
     /** Which one of that kind, from 0. Negative numbers count from the last one. */
     nth?: number;
+    /** Instead of a thing, somebody who is outside for this. */
+    errand?: ErrandKind;
     from: [number, number, number];
     to: [number, number, number];
     fov?: number;
@@ -195,6 +200,12 @@ const lab = {
     view.setMoment((shot.year ?? 20) * 365, clock);
     view.position = shot.s ?? 0;
     if (shot.rest) view.position = view.restOn(size.width / size.height);
+    if (shot.wait) {
+      const place = view.position;
+      view.position = 1;
+      for (let passed = 0; passed < shot.wait; passed += 0.1) view.advance(0.1);
+      view.position = place;
+    }
     view.weather(1);
     view.stage.unseen = shot.unseen ? deriveUnseen(planet.parameters, facts) : null;
     view.seaSeconds = shot.seconds ?? 20;
@@ -223,10 +234,11 @@ const lab = {
       };
     }
     if (shot.near) {
-      const place = view.placeOf(shot.near.kind, shot.near.nth);
-      if (!place) throw new Error(`Nothing of the kind "${shot.near.kind}" stands here.`);
+      const { kind, nth, errand, byStar } = shot.near;
+      const place = errand ? view.outsideFor(errand) : view.placeOf(kind, nth);
+      if (!place) throw new Error(`Nothing of the kind "${errand ?? kind}" is here.`);
       const star = starDirection(planet.parameters, facts, clock);
-      const turn = shot.near.byStar ? Math.atan2(star.x, star.z) : place.heading;
+      const turn = byStar ? Math.atan2(star.x, star.z) : place.heading;
       const at = ([x, y, z]: [number, number, number]): Vector3 =>
         new Vector3(x, y, z)
           .applyAxisAngle(new Vector3(0, 1, 0), turn)

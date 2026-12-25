@@ -42,22 +42,40 @@ const SEATS: Record<number, readonly [left: number, forward: number]> = {
 const isHere = (person: Person | undefined, day: number): person is Person =>
   person !== undefined && person.arrivedDay <= day && (!person.end || person.end.day > day);
 
+/** Somebody on the bench. */
+export interface Sitter {
+  readonly person: number;
+  /** Version of the sitting figure. */
+  readonly look: number;
+}
+
 /**
  * Who sits on the bench on the evenings around a day. A parent with a child comes first, then a
  * couple, then somebody alone. The same people come back for years, until something changes.
  */
-export function sittersOn({ people }: ColonyState, day: number): number[] {
+export function sittersOn({ people }: ColonyState, day: number): Sitter[] {
   const age = (person: Person): number => (day - person.bornDay) / DAYS_PER_YEAR;
   const here = people.filter((person) => isHere(person, day));
-  const withParent = here.some(
-    (child) =>
-      age(child) >= 5 && age(child) < 10 && child.parents?.some((id) => isHere(people[id], day)),
-  );
-  if (withParent) return [RESTING, CHILD];
+  for (const child of here) {
+    if (age(child) < 5 || age(child) >= 10) continue;
+    const parent = child.parents?.find((id) => isHere(people[id], day));
+    if (parent !== undefined)
+      return [
+        { person: parent, look: RESTING },
+        { person: child.id, look: CHILD },
+      ];
+  }
   const grown = here.filter((person) => age(person) >= 18);
-  if (grown.some(({ partner }) => partner !== null && isHere(people[partner], day)))
-    return [RESTING, TURNED];
-  return grown.length > 0 ? [LEANING] : [];
+  for (const { id, partners } of grown) {
+    const bond = partners.find(({ from, until }) => from <= day && (until === null || until > day));
+    if (bond && isHere(people[bond.id], day))
+      return [
+        { person: id, look: RESTING },
+        { person: bond.id, look: TURNED },
+      ];
+  }
+  const [first] = grown;
+  return first ? [{ person: first.id, look: LEANING }] : [];
 }
 
 /** People who have lost heart do not go and look at their town. A strike comes at 0.36. */
