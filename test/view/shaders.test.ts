@@ -85,6 +85,7 @@ function variants(source: string): Defines[] {
   const shapes: Defines[] = [{}];
   if (asks('BAR')) shapes.push({ BAR: 'NEAR' }, { BAR: 'FAR' });
   if (asks('FILM')) shapes.push({ FILM: '1' });
+  if (asks('SEA')) shapes.push({ SEA: '1' });
   return asks('HOSTED') ? shapes.flatMap((shape) => [shape, { ...shape, HOSTED: '1' }]) : shapes;
 }
 
@@ -98,7 +99,7 @@ const programs = [bodies, object, passes, terrain].flatMap((file) =>
 describe('programs for the graphics card', () => {
   it('are all looked at', () => {
     expect(programs.length).toBeGreaterThan(12);
-    const known = new Set(['BAR', 'FILM', 'HOSTED', 'NEAR', 'FAR', 'defined']);
+    const known = new Set(['BAR', 'FILM', 'HOSTED', 'SEA', 'NEAR', 'FAR', 'defined']);
     for (const [name, source] of programs)
       for (const [, condition] of source.matchAll(/^\s*#\s*(?:if|ifdef|ifndef|elif)\s+(.*)$/gm))
         for (const [word] of condition!.matchAll(/\b[A-Za-z_]\w*/g))

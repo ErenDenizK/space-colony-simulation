@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { layStones } from '../../src/view/graves.ts';
+import { layStones, standAmong } from '../../src/view/graves.ts';
 import { seenFrom, type Lookout } from '../../src/view/lookout.ts';
 
 const lookout: Lookout = { x: 10, y: 0, z: -40, heading: 0.6, middle: { x: 130, y: 0, z: 130 } };
@@ -58,5 +58,29 @@ describe('the field of stones', () => {
         'test',
       ),
     ).toEqual([]);
+  });
+
+  it('has a place to stand from which one sees stones and the town behind them', () => {
+    const town = homes.map(({ x, z }) => ({ x, y: 4, z }));
+    const flat = (): number => 0;
+    const placed = layStones(stones, lookout, 1, outside, flat, 'test');
+    // A bank of soil hides the town from whoever stands before the first row.
+    const bank = (x: number, z: number): number => {
+      const ahead =
+        (x - lookout.x) * Math.sin(lookout.heading) + (z - lookout.z) * Math.cos(lookout.heading);
+      return 6 * Math.exp(-(((ahead - 50) / 8) ** 2));
+    };
+    for (const ground of [flat, bank]) {
+      const { eye, target } = standAmong(placed, town, lookout, 1, ground)!;
+      const away = placed.map((stone) => Math.hypot(stone.x - eye[0], stone.z - eye[2]));
+      expect(Math.min(...away)).toBeGreaterThan(2);
+      expect(Math.min(...away)).toBeLessThan(4);
+      const toTown = [target[0] - eye[0], target[2] - eye[2]] as const;
+      const before = placed.filter(
+        ({ x, z }) => (x - eye[0]) * toTown[0] + (z - eye[2]) * toTown[1] > 0,
+      );
+      expect(before.length).toBeGreaterThan(10);
+    }
+    expect(standAmong(placed.slice(0, 2), town, lookout, 1, flat)).toBeNull();
   });
 });

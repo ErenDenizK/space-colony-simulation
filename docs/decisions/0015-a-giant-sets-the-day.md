@@ -1,4 +1,4 @@
-# 0014: A giant sets the day, and home sets the ships
+# 0015: A giant sets the day, and home sets the ships
 
 - **Status:** accepted
 - **Date:** 2026-12-25

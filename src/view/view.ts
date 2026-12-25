@@ -25,6 +25,8 @@ const WEATHER_SECONDS = 0.9;
 const WIND_HASTE = 9;
 /** How far back up the way the eye rises to clear the roofs between two windows. */
 const TURN_RISE = 0.24;
+/** Place on the way down from which the sea moves. Higher up, waves are smaller than a pixel. */
+const SEA_MOVES_FROM = 0.34;
 /** Where the eye rests if there is nowhere to stand: near enough to see the town grow. */
 const HOVER = 0.46;
 
@@ -73,6 +75,8 @@ export class ColonyView {
   private closeUp = true;
   /** Depth of the storm over each of the futures, as it is shown. */
   private storms: number[] = [];
+  /** Seconds that the sea has been moving. */
+  seaSeconds = 0;
   /** Way that the wind has carried the air, in meters. */
   private readonly drift = new Vector3();
   private sinceDrawn = 0;
@@ -86,6 +90,8 @@ export class ColonyView {
   playing = false;
   /** Whether the eye stands at the lookout. There it rises with the heap below it. */
   resting = false;
+  /** Whether that is down among the stones, and not on the heap. */
+  private among = false;
   /** Part of the canvas that something else covers, as shares of its width and height. */
   readonly covered = { left: 0, right: 0, top: 0, bottom: 0 };
   /** Moves the planet sideways out of the picture. 1 is far enough to hide it. */
@@ -119,6 +125,7 @@ export class ColonyView {
   /** Takes the settlement away, because nobody has settled under these conditions. */
   clearRun(): void {
     this.colonies = [];
+    this.among = false;
     this.around?.setColony(null);
     this.storms = [];
     this.stage.setStorm(this.stage.town, 0);
@@ -134,7 +141,10 @@ export class ColonyView {
     if (!place) throw new Error('Set a world first.');
     // The colony that is already there keeps its place, its window, and the way down to it.
     const known = this.colonies.find((colony) => colony.state === state);
-    if (!known) this.visited.clear();
+    if (!known) {
+      this.visited.clear();
+      this.among = false;
+    }
     this.colonies = [known ?? new ShownColony(place, this.stage.town, state)];
     if (other) {
       this.otherTown ??= this.stage.addTown();
@@ -291,7 +301,14 @@ export class ColonyView {
     const [first] = this.colonies;
     // Beside another future, both heaps lie at one place, and the eye stands on the higher one.
     const heap = Math.max(...this.colonies.map((colony) => colony.heap));
-    const stand = first?.lookout(heap);
+    // Once nobody is left, there is nobody on the bench either. The eye goes down to the stones.
+    const among = this.colonies.length === 1 && first!.deserted;
+    const stand = first?.lookout(heap, among);
+    if (among !== this.among && this.path && this.position > 0.02) {
+      this.oldPath = this.path;
+      this.turned = 0;
+    }
+    this.among = among;
     this.path = clearOf(obstacles, {
       ...(stand ? { stand } : {}),
       window,
@@ -347,7 +364,10 @@ export class ColonyView {
       for (const colony of this.colonies) if (colony.walk(walked, stepped)) walking = true;
       if (walking) this.walked = walked;
     }
-    if (this.turned >= 1) return walking || changing;
+    // The eye has to be low to see waves move, and ice lies still.
+    const heaving = !this.calm && this.position > SEA_MOVES_FROM && this.stage.heaves;
+    if (heaving) this.seaSeconds += Math.min(seconds, 0.1);
+    if (this.turned >= 1) return walking || changing || heaving;
     this.turned = Math.min(1, this.turned + seconds / TURN_SECONDS);
     if (this.turned >= 1) this.oldPath = null;
     return true;
@@ -509,6 +529,7 @@ export class ColonyView {
     this.drift.x += Math.min(0.1, this.sinceDrawn) * Math.max(1, wind) * WIND_HASTE;
     this.sinceDrawn = 0;
     if (!this.calm) this.stage.setDrift(this.drift);
+    this.stage.setSeaTime(this.seaSeconds);
     if (pose) this.stage.render(pose, other ? { other: this.otherTown!, at: this.split } : null);
   }
 }

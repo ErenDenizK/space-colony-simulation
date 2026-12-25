@@ -75,6 +75,8 @@ view.stage.onRefusal = (reason) => {
   purpose.textContent = 'Your graphics card cannot draw a part of this picture.';
 };
 view.calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+/** Whether the sheet lies below the picture, as in style.css. */
+const upright = matchMedia('(max-width: 760px) and (max-aspect-ratio: 1)');
 
 let base: Planet = findPreset(FIRST_WORLD);
 let planet: Planet = base;
@@ -1398,7 +1400,7 @@ function frame(now: number): void {
   }
   if (moving || dirty) {
     const bounds = sheet.getBoundingClientRect();
-    const wide = innerWidth > 760;
+    const wide = !upright.matches;
     view.covered.left = wide ? clamp(bounds.right / innerWidth, 0, 0.6) : 0;
     view.covered.bottom = wide ? 0 : clamp((innerHeight - bounds.top) / innerHeight, 0, 0.7);
     placeBorder();
