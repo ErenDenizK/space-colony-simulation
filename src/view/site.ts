@@ -115,7 +115,7 @@ function rate(
   fixedStar: number | null,
   giant: number | null,
 ): Rated {
-  const center = terrain.sample(up, 60, true);
+  const center = terrain.sample(up, 60);
   if (center.aboveSea < 3) return { score: -Infinity, front: 0, against: 'nothing' };
   const { shore, open, rise, rough } = lookAround(terrain, up, parts, center.height);
   let best: Rated = { score: -Infinity, front: 0, against: 'nothing' };
