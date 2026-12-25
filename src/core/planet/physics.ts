@@ -28,6 +28,7 @@ import { deriveSupply, type SupplyFacts } from './orbits.ts';
 import { HOURS_OUTSIDE, HOURS_OUTSIDE_OTHERS } from './rays.ts';
 import { deriveSeasons, type Seasons } from './seasons.ts';
 import { isLandless } from './water.ts';
+import { moltenKilometers } from './below.ts';
 
 const STEFAN_BOLTZMANN = 5.670374419e-8;
 const GAS_CONSTANT = 8.314462618;
@@ -166,6 +167,8 @@ export interface PlanetFacts {
   auroraLatitude: number | null;
   /** Rise of temperature with depth, in kelvin per kilometer. */
   geothermalGradient: number;
+  /** Depth at which the rock is molten, in kilometers. */
+  moltenKilometers: number;
 
   /** Regional or global dust and haze storms per Earth year. */
   stormsPerYear: number;
@@ -472,6 +475,8 @@ export function derivePlanet(stated: PlanetParameters): PlanetFacts {
     yearDays,
   });
 
+  // Heat flow divided by the conductivity of rock, 2.5 W/m/K.
+  const geothermalGradient = (heatFromBelow / 2.5) * 1000;
   return {
     star,
     starlight,
@@ -509,8 +514,8 @@ export function derivePlanet(stated: PlanetParameters): PlanetFacts {
     heatFromBelow,
     tideMeters: tideMeters(parameters, radiusKilometers),
     auroraLatitude: auroraLatitude(parameters, star?.radiusSolar ?? null),
-    // Heat flow divided by the conductivity of rock, 2.5 W/m/K.
-    geothermalGradient: (heatFromBelow / 2.5) * 1000,
+    geothermalGradient,
+    moltenKilometers: moltenKilometers(surfaceKelvin, geothermalGradient),
     stormsPerYear,
     stormOpticalDepth: clamp(1.5 + parameters.windMetersPerSecond * 0.35, 1.5, 9),
     quakesPerYear: 0.35 * power(heatFromBelow / 0.087, 0.8) * power(parameters.massEarth, 0.3),

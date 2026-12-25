@@ -261,9 +261,9 @@ const MAREN_PARAMETERS: PlanetParameters = settle({
   siteAngleDegrees: 22,
   giantMassJupiter: 3,
   giantDistanceKm: 760_000,
-  // A third of Io's, for a sixth of its heat. At 0.002, rock would melt 2 km down, and lava
-  // would have to cover the ground now and then.
-  moonEccentricity: 0.0014,
+  // Half of Io's, for half of its heat. The rock is molten 2 km down. A rounder way of 0.0014
+  // would leave 6 km of crust, but then the giant hardly decides who lives.
+  moonEccentricity: 0.002,
   // Low over the roofs in the east, so that it is full at sunset.
   siteTurnDegrees: -75,
   ringShare: 0,

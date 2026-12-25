@@ -15,6 +15,7 @@ import {
   WATER_PLANT_OUTPUT,
   OXYGEN_KILOWATT_HOURS,
   WELL_DEPTH_KILOMETERS,
+  WELL_HOTTEST_KELVIN,
   WIND_ROTOR_AREA,
 } from '../content.ts';
 import { mainLoss, raysAbove } from '../burden.ts';
@@ -73,7 +74,11 @@ export function generatorOutput(facts: PlanetFacts, kind: StructureKind): number
     }
     case 'heat-well': {
       if (site.kind === 'floating') return 0;
-      const warmer = facts.geothermalGradient * WELL_DEPTH_KILOMETERS;
+      const warmer = clamp(
+        facts.geothermalGradient * WELL_DEPTH_KILOMETERS,
+        0,
+        Math.max(0, WELL_HOTTEST_KELVIN - site.temperatureKelvin),
+      );
       const hot = site.temperatureKelvin + warmer;
       // Half of the Carnot limit, with heat drawn in proportion to the difference.
       const efficiency = 0.5 * (1 - site.temperatureKelvin / hot);

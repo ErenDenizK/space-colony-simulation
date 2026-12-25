@@ -143,7 +143,9 @@ A world can be the moon of a giant, and it can have other planets of its star as
 
 How near the giant stands decides fates. On an airless moon of Jupiter, with 80 people and ships, 8 of 24 colonies lived for 100 years at 9 radii and 20 of 24 at 20 radii, with nothing else changed.
 
-**The preset Maren is imagined.** Its giant has 3 Jupiter masses and stands 11° wide in the sky, 21 times as wide as our Moon. It gives 0.40 W/m² of the 0.43 W/m² that come from below, a 60-hour day, an eclipse of up to 1.8 hours, and a tide of about 13 meters. Rock melts about 6 km down. A way only a little more oval, 0.002 instead of 0.0014, would bring that to 2 km, and lava would have to carry the heat, which the model doesn't have. Its air stops the belts completely. For its giant, the moon is twice as heavy as theory expects of all moons together, so it is possible but not likely.
+**The preset Maren is imagined.** Its giant has 3 Jupiter masses and stands 11° wide in the sky, 21 times as wide as our Moon. It gives 1.20 W/m² of the 1.23 W/m² that come from below, a 60-hour day, an eclipse of up to 1.8 hours, and a tide of about 19 meters. Its air stops the belts completely. For its giant, the moon is twice as heavy as theory expects of all moons together, so it is possible but not likely.
+
+**Its rock is molten two kilometers down,** if all the heat seeps up through solid rock (`planet/below.ts`: 1,300 K, 2.5 W/m/K). So one short well there gives about 250 kW, eight times as much as on Earth, and the landing names this as a reason. What follows from such a thin crust is not simulated. If lava carried all the heat instead, it would cover the moon with 7 to 8 mm a year. In flows about ten meters thick, that buries a given place with a chance of about 7% in a century. The more heat lava carries, the thicker and colder the crust between the vents gets, as on Io, so 2 km is the thinnest that it can be. The picture shows flows far from the town, and the rules never let one arrive.
 
 The heat of TRAPPIST-1e is now split: 0.04 W/m² of its own, which is invented, and 0.12 from tides. The starless planet has a quarter of Earth's field, because a full one, now that latitude counts, would have cut its dose to a third and made it a safe place.
 
@@ -171,7 +173,7 @@ Systems are in `src/core/colony/systems`. What can be built, and its masses, lab
 | | Solar field: 2,000 m² at 24%. On Mars, 72 kW | Invented. On dry ground with air, output falls to 55% when no engineer is left to wipe off dust. Measured losses are [0.2% a sol][panel-dust]; here dust doesn't build up over time |
 | | Reactor: 150 kW for 14 years, about 80 kg of imports per kW, and 64 kg packed for the first ship | Optimistic: a study has [40 kW, 6.6 tonnes, and 8 years][reactor], or 165 kg per kW |
 | | Battery bank: 1,000 kWh from 3.1 tonnes of parts | About 320 Wh/kg, twice the [150 to 200 Wh/kg][battery] of flown packs |
-| | Heat well: 3.5 km deep, half the Carnot limit, at most 260 kW. A worn well falls to 30%, until it is drilled deeper | Derived form, invented size and cooling |
+| | Heat well: 3.5 km deep, or less where the rock reaches 700 K before that, half the Carnot limit, at most 260 kW. A worn well falls to 30%, until it is drilled deeper | Derived form, invented size and cooling |
 | | Wind turbine: 900 m² rotor, 33% efficient, 1.9 for gusts | Derived form, invented size |
 | Lift, `lift.ts` | Each 58,000 m³ balloon lifts by the difference between the air and helium. With a little too much weight, a platform only sinks into denser air. Below 92% support, the crew throws out building material and cuts loose what is least missed. Below 80%, everyone dies | Derived lift, invented size and limits. Helium is free |
 | Ships, `supply.ts` and `planet/orbits.ts` | They fly when home and the world stand right for half an ellipse, which is every 2.13 years for Mars and 1.60 for Venus. Nobody builds and loads one in less than 1.2 years, so to Saturn they take every second window. Where home and the world have nearly the same year, windows are decades apart; after 12 years a ship takes a slower way (invented). 100 tonnes for Mars. Ships keep to whole windows, 3% early to 5% late | Derived; it agrees with the [780-day cycle][synodic]. The 1.2 years are invented; the cargo is a [vendor claim][starship] |
@@ -320,6 +322,7 @@ We checked each item against the code.
 | `ships.test.ts` | That a cut never calls back a ship that has left |
 | `rays.test.ts` | One shelter for steady rays and flares, and who is hurt |
 | `water.test.ts` | When a sea drowns all land |
+| `below.test.ts` | How deep the rock is molten, and what a well gains from it |
 | `changes.test.ts` | Changes to a planet in a link |
 | `nitrogen.test.ts` | Where nitrogen comes from, the leak against the space station, warnings before the shortage, what a council closes, and fires |
 | `math.test.ts` | Accuracy and exact bits of the math; the random numbers |

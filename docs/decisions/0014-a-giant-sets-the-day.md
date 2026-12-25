@@ -14,6 +14,9 @@ The interval of ships, the heat of kneaded ground, and the length of a day were 
 - **Heat from tides is never typed.** What a parameter gives is the world's own heat.
 - **Below 0.05 Jupiters there is no giant.** Old worlds keep their numbers to the last bit.
 - **Air decides whether rays matter.** Maren has air, so its giant kills by quakes. The same moon without air would be ruled by the belts.
+- **Maren circles at an eccentricity of 0.002, although its rock is then molten two kilometers down.** At 0.0014 the crust would be 6 km thick, but only 4 of 44 losses in 120 runs went back to the giant's quakes. The same giant should warm the town and end it. The thin crust is told as a reason of the landing instead of being hidden.
+- **All rays meet one wall.** Steady rays and flares used two walls that could not both be true. Now a house has two meters of soil for both, and a flare hurts whoever is outside.
+- **Land drowns at one threshold,** about 0.2% of water in the mass of a planet.
 - **A drawn moon uses its own random stream,** so that other drawn worlds stay as they were, apart from their ships.
 
 ## Consequences

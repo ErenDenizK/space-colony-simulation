@@ -10,6 +10,7 @@
  * another kind of world, is thrown away and repeated.
  */
 
+import { describeBelow } from './below.ts';
 import { DEGREES, clamp, cos, lerp, power, smoothstep } from '../math.ts';
 import { RandomStream } from '../random.ts';
 import {
@@ -724,7 +725,8 @@ export function describePlanet(parameters: PlanetParameters, facts: PlanetFacts)
   parts.push(...trials.slice(0, Math.max(1, 4 - parts.length)));
   if (parts.length === 1) parts.push('and nothing that stands in the way');
   if (!facts.supply) parts.push('no help from outside');
-  return `${parts.slice(0, 5).join(', ')}.`;
+  const below = describeBelow(facts);
+  return `${parts.slice(0, 5).join(', ')}.${below ? ` ${below}` : ''}`;
 }
 
 function inventedProvenance(

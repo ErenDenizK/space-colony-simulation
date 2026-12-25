@@ -6,6 +6,8 @@ An entry is a few lines: what happened, why, and what it cost or saved. Name the
 
 ## 2026-12-25: Batch 2, depth
 
+- **A better law made a hard world easy.** A magnetic field that shields by latitude cut the dose on the starless planet to a third, and survivors rose from 50 to 88% of 24 colonies. The law was right; the field had been a number that nobody needed to defend before. Rerun every world when a constant becomes a law.
+- **Four specifications, four walls.** Helpers who wrote about weather, giants, homes, and seas each gave a house another thickness, and each text was sound alone. A skeptic who recomputed all of them side by side found it in one reading. Compare plans by cause, not one after the other.
 - **Two thirds of all triangles were drawn for shadows that nobody saw.** Beside a window in a town of 400 buildings, one frame cost 26 million triangles, because low light throws long shadows and every house within their reach was drawn into the finest map. Now a map draws only what stands in its own column of light: 9 million, and the pictures are the same to the pixel. We found it by counting per pass, not by guessing from the total.
 - **Worktrees that shared one cache destroyed each other's work.** `tools/objects/make.ts` deletes results that it does not name, so the tool of an older branch threw out what the main branch had just made, about an hour of computing. Each worktree now has its own `node_modules` folder with links, and its own `.cache` inside.
 - **A machine that restarts takes the helpers with it, but not their files.** Worktrees and transcripts survived, and every helper went on from its last message. One workflow was reported as resuming by itself and never did; the times of its files showed it after 25 minutes.

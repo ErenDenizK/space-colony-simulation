@@ -267,6 +267,8 @@ export const REACTOR_KILOWATTS = 150;
 export const BATTERY_KILOWATT_HOURS = 1_000;
 export const WIND_ROTOR_AREA = 900;
 export const WELL_DEPTH_KILOMETERS = 3.5;
+/** Hotter than this, drills and pipes fail, so a well ends above it. From memory of Iceland. */
+export const WELL_HOTTEST_KELVIN = 700;
 
 /** Kilograms per day from one water plant on good ground. */
 export const WATER_PLANT_OUTPUT = 420;

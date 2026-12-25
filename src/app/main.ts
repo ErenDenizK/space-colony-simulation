@@ -15,6 +15,7 @@ import { readChanges, writeChanges, type Choices } from '../core/changes.ts';
 import { RULES_VERSION } from '../core/colony/engine.ts';
 import { createExperiment, defaultColony } from '../core/experiment.ts';
 import { clamp, smoothstep } from '../core/math.ts';
+import { describeBelow } from '../core/planet/below.ts';
 import { checkPlanet, type PlanetIssue } from '../core/planet/check.ts';
 import { generatePlanet } from '../core/planet/generate.ts';
 import type { Planet, PlanetParameters } from '../core/planet/parameters.ts';
@@ -472,6 +473,8 @@ function neighborEntries(): [string, string][] {
     if (giant.eclipseHours > 0 && giant.heightDegrees > 0)
       entries.push(['Longest eclipse', `${spoken(giant.eclipseHours)} hours`]);
   }
+  if (describeBelow(facts))
+    entries.push(['Molten rock', `${spoken(facts.moltenKilometers)} km down`]);
   if (supply) {
     entries.push(['Ships', `Every ${spokenDays(supply.intervalDays)}`]);
     entries.push(['Flight from home', spokenDays(supply.flightDays)]);
