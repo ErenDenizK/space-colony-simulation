@@ -92,7 +92,7 @@ vec2 craterProfile(float r, float deep, float round_, float wide, float lump) {
   if (wide > 0.0) {
     float q = r * lump / 0.2;
     float peak = 0.45 * deep * wide * exp(-q * q);
-    float steps = 0.014 * wide * smoothstep(0.86, 1.14, lump) * smoothstep(0.58, 0.72, r) * smoothstep(1.0, 0.92, r);
+    float steps = 0.01 * wide * smoothstep(0.9, 1.18, lump) * smoothstep(0.58, 0.72, r) * smoothstep(1.0, 0.92, r);
     float turn = 30.0 * r * lump;
     at += vec2(peak + steps * sin(turn), -2.0 * q * lump / 0.2 * peak + steps * 30.0 * lump * cos(turn));
   }
@@ -276,11 +276,11 @@ float raysAt(vec3 place) {
     if (r > 16.0) continue;
     vec3 up = uRays[i].xyz;
     vec3 out_ = normalize(v - up * dot(v, up));
-    float ray = textureLod(uNoise, out_ * 0.62 + float(i) * 0.37, 0.0).r;
-    float fine = textureLod(uNoise, out_ * 1.7 + float(i) * 0.19, 0.0).g;
+    float ray = textureLod(uNoise, out_ * 0.9 + float(i) * 0.37, 0.0).r;
+    float fine = textureLod(uNoise, out_ * 2.7 + float(i) * 0.19, 0.0).g;
     float torn = texture(uNoise, place / (radius * 6.0)).a;
     float far = mix(3.0, 16.0, ray * ray);
-    float streak = smoothstep(0.5, 0.85, ray * 0.7 + fine * 0.3 + (torn - 0.5) * 0.35) * smoothstep(far, 0.4 * far, r);
+    float streak = smoothstep(0.5, 0.75, ray * 0.55 + fine * 0.45 + (torn - 0.5) * 0.25) * smoothstep(far, 0.2 * far, r);
     bright = max(bright, max(streak, 0.8 * smoothstep(3.2, 1.0, r + torn)));
   }
   return bright;

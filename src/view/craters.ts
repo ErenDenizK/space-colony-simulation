@@ -130,7 +130,7 @@ export function profile(r: number, floor: number, round: number, wide = 0, lump 
   const q = (r * lump) / 0.2;
   const peak = 0.45 * floor * wide * Math.exp(-q * q);
   // Only parts of a wall slide, so no step runs all the way around.
-  const slid = 0.014 * wide * smoothstep(0.86, 1.14, lump);
+  const slid = 0.01 * wide * smoothstep(0.9, 1.18, lump);
   const steps = slid * smoothstep(0.58, 0.72, r) * smoothstep(1, 0.92, r);
   const turn = 30 * r * lump;
   slopeThere += ((-2 * q * lump) / 0.2) * peak + steps * 30 * lump * Math.cos(turn);
@@ -157,10 +157,11 @@ export function craterNumbers(look: Look): CraterNumbers {
   const random = new RandomStream(look.key, 'craters', 5);
   const { pits } = look.grain;
   return {
-    // Wind and dust have buried many of the old ones where there is some air.
+    // Without air, the ground holds as many as it can: a new one wipes out an old one. Where there
+    // is some air, wind and dust have buried many of the old ones.
     shares: [
-      look.craters * lerp(0.36, 0.6, pits),
-      look.craters * pits * 0.6,
+      look.craters * (lerp(0.36, 0.6, pits) + 0.3 * smoothstep(0.6, 1, pits)),
+      look.craters * (0.6 * pits + 0.3 * smoothstep(0.6, 1, pits)),
       look.smallestCrater / 2,
     ],
     flatter: FLATTER_ON_THE_MOON * (MOON_GRAVITY / look.gravity),
@@ -176,6 +177,8 @@ export function floorOf(radius: number, { flatter, filled }: CraterNumbers): num
 
 export class Craters {
   readonly numbers: CraterNumbers;
+  /** How much craters shape the land, from 0 where air stops small ones to 1 on a world like the Moon. */
+  readonly share: number;
   private readonly planet: number;
   private readonly most: number[];
   private town: Vector | null = null;
@@ -189,6 +192,7 @@ export class Craters {
   constructor(look: Look) {
     this.numbers = craterNumbers(look);
     this.planet = look.radius;
+    this.share = look.craters * smoothstep(0.6, 1, look.grain.pits);
     this.most = SIDES.map((side) => (LARGEST * look.radius) / side);
   }
 
