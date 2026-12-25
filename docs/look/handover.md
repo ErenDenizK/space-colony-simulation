@@ -49,8 +49,8 @@ The strictest program declares 16 images, which is the limit. A new one has to r
 - **Icy worlds from orbit** (07 in the draw): an even gray ball with cut-out islands.
 - **Black dots at the edge of the ice** in the first TRAPPIST-1e frame. The cause was never found.
   Boulders and the mirror are ruled out. The new coast does not show them, which proves nothing.
-- **The eye for the unseen** is not part of the look yet. A new version lies in the history of this
-  branch, merged without taking its files. The owner has not seen it.
+- **The eye for the unseen** is not part of the look yet, because the owner has not seen its new
+  version. It lies at `eef2385`, merged into this branch without its files. See below.
 - **Nothing ran on a real graphics card.** Every picture comes from a software renderer. Speed,
   shimmer in motion, and phones are untested.
 
@@ -60,3 +60,25 @@ Parts of that stage were taken away one at a time. Three carry it: the **paint**
 frame, one accent), a **low light from the side** about four times as strong as the light that fills
 the shade, and a **quiet sky and distance** in middle tones. Bloom, bounced light, soft edges of
 shadows, and dark seams at the foot hardly mattered there. One helper judged this alone.
+
+## The eye for the unseen, at `eef2385`
+
+![Four worlds, each from space and from the town, seen and unseen](unseen.jpg)
+
+Violet comes from outside and does harm. Teal is what holds it off, whether air or a magnetic field.
+How many rays get through, and how far off the field holds the wind of the star, come from the values
+of the world. The number, length, and width of the lines are chosen for the eye.
+
+A fresh agent looked at the pictures without any explanation. It is a model that plays a visitor, not
+a real one.
+
+- **It understood** that violet arrives and green stops it, and that this ends differently: on the
+  ground of the Moon, high in the air of Titan and Neral, and turned aside at TRAPPIST-1e. It could
+  say where people are safe.
+- **It did not understand** what the violet is, where it comes from, or that no eye would see it.
+- **It named one drawing fault**, a dark cut through TRAPPIST-1e. That is fixed since. Nobody new has
+  looked again.
+
+Before it can go into the page: only `src/view/town.ts` conflicts with the main line. The lines are
+built anew whenever the star moves, about 0.1 s here, so it would stutter. It uses 16 textures, which
+leaves none to spare.
