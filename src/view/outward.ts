@@ -54,13 +54,15 @@ const GIANT_SECONDS = 8;
 const PAST = { edge: 0.2, beside: 0.36, before: 0.52, on: 0.88 };
 /**
  * Points of the way without a giant: the eye behind the world, with the star beside it, then the
- * time at which it begins to rise over the plane of the orbits, and the end of that.
+ * points at which the passing years begin to show, at which it begins to rise over the plane of the
+ * orbits, and at which it is about as far away as the star. If it rose much earlier, the star would
+ * leave the picture. The rest of the way is slower, while the orbits open.
  */
-const BACK = { behind: 0.36, rise: 0.62, over: 1 };
+const BACK = { behind: 0.36, spin: 0.46, rise: 0.62, orbit: 0.72, over: 1 };
 /** Seconds that the star and its row of planets add. */
 const STAR_SECONDS = 5;
 /** Angle between the world and the eye at the end, around the star, in radians. */
-const BESIDE_STAR = (68 * Math.PI) / 180;
+const BESIDE_STAR = (60 * Math.PI) / 180;
 /** Radius of the world there, and its angle from the star, against half of the shorter side. */
 const CRESCENT = { radius: 0.3, apart: 1.35 };
 /** Distances in radii between which the middle of a world comes into the picture. */
@@ -257,6 +259,7 @@ function pastStar(
         [
           [0, Math.log(from)],
           [BACK.behind, Math.log(near)],
+          [BACK.orbit, Math.log(clamp(1.3 * star!.length(), 1.1 * near, 0.6 * end))],
           [1, Math.log(end)],
         ],
         u,
@@ -325,7 +328,7 @@ export function outwardPose(path: OutwardPath, start: EyePose, u: number, aspect
 
   const settle = smoothstep(0, shown ? 0.24 : 0.3, u);
   // While years pass out here, the stars stand still and the planets go around.
-  const spin = path.spun * smoothstep(shown ? PAST.before : BACK.rise, 1, u);
+  const spin = path.spun * smoothstep(shown ? PAST.before : BACK.spin, 1, u);
   if (spin !== 0) for (const one of [direction, up]) one.applyAxisAngle(plane, -spin);
   const target = start.target.clone().lerp(center, settle).sub(center).add(pivot);
   const position = pivot.clone().addScaledVector(direction, distance);

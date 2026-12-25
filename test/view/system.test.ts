@@ -4,7 +4,7 @@ import { derivePlanet } from '../../src/core/planet/physics.ts';
 import { generatePlanet } from '../../src/core/planet/generate.ts';
 import { findPreset } from '../../src/core/planet/presets.ts';
 import { descentPose } from '../../src/view/descent.ts';
-import { outwardPose } from '../../src/view/outward.ts';
+import { outwardPose, outwardSeconds } from '../../src/view/outward.ts';
 import { createLook } from '../../src/view/look.ts';
 import { drawnRadius } from '../../src/view/bodies.ts';
 import { Surroundings } from '../../src/view/company.ts';
@@ -229,7 +229,7 @@ describe('the way out from every world', () => {
       const look = createLook(planet, facts);
       const one = new Surroundings(planet, facts, look);
       const { radius } = look;
-      const worst = { aside: 0, step: 0, behind: 0 };
+      const worst = { aside: 0, pace: 0, behind: 0 };
       for (const aspect of [1.6, 0.46])
         for (const clock of [0.3, 0.78]) {
           one.setMoment(0, clock);
@@ -249,11 +249,13 @@ describe('the way out from every world', () => {
             aspect,
           );
           let before = start;
+          const seconds = outwardSeconds(way, start, aspect);
           for (let i = 1; i <= 400; i += 1) {
             const eye = outwardPose(way, start, i / 400, aspect);
             const to = way.center.clone().sub(eye.position);
             const away = to.length();
-            worst.step = Math.max(worst.step, eye.position.distanceTo(before.position) / away);
+            const moved = eye.position.distanceTo(before.position) / away;
+            worst.pace = Math.max(worst.pace, (moved * 400) / seconds);
             before = eye;
             // While the world is large, its edge in the picture is enough.
             if (away < 6 * radius) continue;
@@ -270,7 +272,8 @@ describe('the way out from every world', () => {
         }
       expect(worst.behind).toBe(0);
       expect(worst.aside).toBeLessThan(0.97);
-      expect(worst.step).toBeLessThan(0.09);
+      // Distances per second. A wide system may take longer, but it may not rush by.
+      expect(worst.pace).toBeLessThan(1.6);
     },
   );
 });
