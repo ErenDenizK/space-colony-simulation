@@ -1482,7 +1482,19 @@ export class Stage {
         // A deck under a high star is the brightest thing there is.
         (1 + 0.8 * (look.cloudWorld ? 1 : deck) * smoothstep(0.35, 0.85, sine))
       : near;
-    const exposure = Math.exp(lerp(Math.log(near), Math.log(orbit), height));
+    // From above, a layer of lit haze lies over the land. The eye closes until it sees through, and
+    // tells apart what little is left of light and shade. From orbit the layer is only a thin rim.
+    const { gas, haze } = look;
+    const layer = haze.extinction[1] * haze.scaleHeight + gas.extinction[1] * gas.scaleHeight;
+    const veil =
+      this.daylight *
+      Math.min(
+        0.36,
+        (1 - Math.exp(-2.2 * layer)) * -Math.expm1(-Math.max(altitude, 0) / haze.scaleHeight),
+      ) *
+      (1 - smoothstep(0.55, 0.95, height));
+    const exposure =
+      Math.exp(lerp(Math.log(near), Math.log(orbit), height)) * Math.exp(-2.6 * veil);
     this.exposureNow = exposure;
     const develop = this.developMaterial.uniforms;
     // In thick smog everything has nearly one tone, and an eye there learns to tell the rest apart.
@@ -1494,14 +1506,15 @@ export class Stage {
       star ? 1.34 : 1.2,
       height,
     );
+    develop.uContrast!.value += 2.7 * veil;
     // Contrast draws color out as well, except where a low star or smog has already given it enough.
     const contrast = develop.uContrast!.value as number;
     develop.uColorfulness!.value =
-      1 + (contrast - 1) * 0.8 - (dusk * 0.4 + 0.2 * look.smog) * (1 - height);
+      1 + (contrast - 1 - 2.4 * veil) * 0.8 - (dusk * 0.4 + 0.2 * look.smog) * (1 - height);
     // What the eye has adapted to stays; what is brighter or darker moves away from it. Before a low
     // star it closes further than it adapts, so that all of the land sinks below the lights in it.
     const adaptedTo = lerp(0.05, wide * lerp(1, lowStar, 0.4), this.daylight);
-    develop.uPivot!.value = lerp(adaptedTo * 0.62, 0.22, height);
+    develop.uPivot!.value = lerp(adaptedTo * 0.62, 0.22, height) * (1 - 1.1 * veil);
     this.shared.uExposure!.value = exposure;
     (develop.uShade!.value as Vector3).copy(
       star ? vector(shadeBeside(star.color, this.daylight)) : new Vector3(1, 1, 1),

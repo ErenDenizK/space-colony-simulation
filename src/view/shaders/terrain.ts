@@ -304,8 +304,16 @@ Skin skinOf(vec3 p, vec3 up, float cover, float worn, inout vec3 color, inout ve
   vec4 patchy = texture(uNoise, vec3(at, 1.7) / 47.0);
   color *= mix(1.0, 0.3 + 0.3 * smoothstep(0.3, 0.8, patchy.g), wet * (1.0 - cover) * (1.0 - 0.7 * smoothstep(900.0, 6000.0, length(at))));
   // Wind sorts dry ground. Fine and pale grains gather in one place, coarse and dark ones in another.
-  float sorted = ((patchy.r - 0.5) * 1.3 + (patchy.a - 0.5) * 0.7) * (1.0 - cover);
-  color *= 1.0 + sorted * vec3(0.5, 0.56, 0.72);
+  // Each pattern repeats, so it fades before the eye could see it do so: from above, it would be a grid.
+  float sorted = 0.0;
+  if (cover < 1.0 && skin.foot < 6.0) {
+    float wider = texture(uNoise, vec3(dot(at, vec2(0.8, 0.6)), dot(at, vec2(-0.6, 0.8)), 170.0) / 610.0).a;
+    sorted = (wider - 0.5) * 1.5 * (1.0 - smoothstep(0.3, 3.5, skin.foot))
+      + (patchy.r - 0.5) * 1.1 * (1.0 - smoothstep(0.05, 0.35, skin.foot));
+  }
+  // Gray ground stays gray. Only colored ground has grains of more than one color.
+  float hue = 1.0 - min(color.r, min(color.g, color.b)) / max(max(color.r, max(color.g, color.b)), 1e-4);
+  color *= 1.0 + sorted * (1.0 - cover) * mix(vec3(0.56), vec3(0.5, 0.56, 0.72), smoothstep(0.1, 0.5, hue));
   float soaked = uFeel.z > 0.0 ? lying : 0.0;
   // Around each puddle the ground is darker.
   color *= 1.0 - 0.38 * smoothstep(0.0, 1.0, soaked);
@@ -370,7 +378,7 @@ vec3 answered(Skin skin, vec3 color, vec3 p, vec3 n, vec3 up, vec3 eye, Light li
     float seen = (1.0 - smoothstep(0.012, 0.06, skin.foot)) * spot * skin.snow;
     // Good crystals are rare, and those that mirror the star lie where one looks toward it.
     seen *= step(0.72, fract(dot(h, vec3(7.1, 13.7, 3.3))));
-    float ahead = smoothstep(-0.1, 0.6, -dot(eye, uStarDirection));
+    float ahead = smoothstep(0.15, 0.85, -dot(eye, uStarDirection));
     result += seen * (light.beam * skin.lit * glint * 2.6 * ahead + light.colony * spark * 2.2);
   }
   if (skin.crust > 0.0) {
