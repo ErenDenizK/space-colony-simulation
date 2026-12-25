@@ -22,6 +22,8 @@ export function refineSurf(mesh: TerrainMeshData, lay: Lay): TerrainMeshData {
   const positions = Array.from(mesh.positions);
   const normals = Array.from(mesh.normals);
   const ground = Array.from(mesh.ground);
+  const cover = Array.from(mesh.cover);
+  const holes = Array.from(mesh.holes);
   const sea = Array.from(mesh.sea);
   const reach = lay.half * 0.8;
 
@@ -57,6 +59,8 @@ export function refineSurf(mesh: TerrainMeshData, lay: Lay): TerrainMeshData {
     mean(positions, 3);
     mean(normals, 3);
     mean(ground, 4);
+    mean(cover, 4);
+    mean(holes, 1);
     mean(sea, 1);
     const coast = coastAt(lay, positions[at * 3]!, positions[at * 3 + 2]!);
     if (coast) sea[at] = Math.min(coast.sea, 100);
@@ -112,6 +116,8 @@ export function refineSurf(mesh: TerrainMeshData, lay: Lay): TerrainMeshData {
     positions: Float32Array.from(positions),
     normals: Int16Array.from(normals),
     ground: Uint8Array.from(ground),
+    cover: Uint8Array.from(cover),
+    holes: Float32Array.from(holes),
     sea: Float32Array.from(sea),
     indices,
     patches: ranges,

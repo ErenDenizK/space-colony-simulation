@@ -18,6 +18,7 @@ export interface Surface {
    * drifts, turns rotors, and drives the waves.
    */
   wind: number;
+  windMetersPerSecond: number;
 }
 
 export function surfaceOf(
@@ -29,5 +30,6 @@ export function surfaceOf(
     footing: deriveFooting(planet.parameters, facts),
     // By the water, the wind of the day comes from the sea. Elsewhere, homes turn their backs to it.
     wind: against === 'shore' ? front + Math.PI + 0.35 : front + 0.5,
+    windMetersPerSecond: facts.site.windMetersPerSecond,
   };
 }

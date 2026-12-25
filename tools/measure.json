@@ -1,0 +1,24 @@
+[
+  {
+    "load": { "planet": "maren", "seed": 1, "years": 40, "quality": "high" },
+    "shots": [
+      { "name": "sea-from-the-hill", "year": 30, "clock": 0.6, "rest": true },
+      { "name": "sea-in-a-storm", "year": 30, "clock": 0.6, "rest": true, "storm": 5 },
+      { "name": "sea-from-orbit", "year": 30, "clock": 0.5, "s": 0 }
+    ]
+  },
+  {
+    "load": { "planet": "mars", "seed": 924, "years": 60, "quality": "high" },
+    "shots": [
+      { "name": "mars-from-the-hill", "year": 40, "clock": 0.6, "rest": true },
+      { "name": "mars-halfway", "year": 40, "clock": 0.6, "s": 0.5 },
+      {
+        "name": "mars-beside-a-house",
+        "year": 40,
+        "clock": 0.68,
+        "near": { "from": [9, 1.7, 10], "to": [0, 1.5, 0] }
+      },
+      { "name": "mars-from-orbit", "year": 40, "clock": 0.5, "s": 0 }
+    ]
+  }
+]

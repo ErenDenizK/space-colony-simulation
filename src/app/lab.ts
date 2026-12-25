@@ -50,6 +50,8 @@ export interface LabShot {
     fov?: number;
     /** Rides on the water: heights then count from its surface below the eye. */
     afloat?: boolean;
+    /** Distance to the nearest thing that must stay visible, in meters. */
+    clearance?: number;
   };
   /**
    * Things to look at that the town does not have there: x and z in meters, or beside what `near`
@@ -162,7 +164,8 @@ const lab = {
         up: new Vector3(0, 1, 0),
         fieldOfView: shot.eye.fov ?? 36,
         shift: [0, 0],
-        clearance: shot.eye.afloat ? 4 : Math.max(3, position.length() * 0.2),
+        clearance:
+          shot.eye.clearance ?? (shot.eye.afloat ? 4 : Math.max(3, position.length() * 0.2)),
         focus: position.length(),
         height: shot.eye.height ?? 0,
       };

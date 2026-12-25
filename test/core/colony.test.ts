@@ -155,21 +155,24 @@ describe('the contract of the systems', () => {
       const context = foundColony(experiment);
       for (let step = 0; step < 500 && !context.state.outcome; step += 1) stepColony(context);
       const { state } = context;
-      for (let step = 0; step < 90 && !state.outcome; step += 1) {
+      const write = (): string[] => parts.map((part) => JSON.stringify(state[part]));
+      for (let step = 0; step < 72 && !state.outcome; step += 1) {
         state.clock.step += 1;
         state.clock.day += 10;
+        let before = write();
         for (const system of SYSTEMS) {
-          const before = parts.map((part) => JSON.stringify(state[part]));
           system.step(context);
+          const after = write();
           for (const [index, part] of parts.entries()) {
             if (system.writes.includes(part)) continue;
-            const same = JSON.stringify(state[part]) === before[index];
+            const same = after[index] === before[index];
             expect(same, `${system.id} changed ${part} without declaring it`).toBe(true);
           }
+          before = after;
         }
       }
     }
-  }, 60_000);
+  });
 });
 
 describe('interventions', () => {

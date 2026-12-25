@@ -47,6 +47,7 @@ function lookAround(terrain: Terrain, up: Vector, parts: number, height: number)
       terrain.sample(
         directionFromSite(frame, Math.sin(angle) * r, 0, Math.cos(angle) * r),
         spacing,
+        true,
       );
     let shore = Infinity;
     let open = 0;
@@ -73,6 +74,19 @@ function lookAround(terrain: Terrain, up: Vector, parts: number, height: number)
   }
   return around;
 }
+
+/**
+ * How far the ground falls from one side of a town to the other because of craters, in meters.
+ * People level bumps and fill small holes, but nobody builds on the wall of a large crater.
+ */
+function craterFall(terrain: Terrain, up: Vector): number {
+  const heights = [[0, 0], ...ring(8, 170)].map(([angle, r]) =>
+    terrain.craters.heightAt(nearby(terrain, up, angle!, r!), 30),
+  );
+  return Math.max(...heights) - Math.min(...heights);
+}
+/** What a town puts up with, in meters. */
+const LEVEL_ENOUGH = 14;
 
 /** Walls frame a view best when they stay low enough to leave room for the sky. */
 function framing(rise: number): number {
@@ -101,7 +115,7 @@ function rate(
   fixedStar: number | null,
   giant: number | null,
 ): Rated {
-  const center = terrain.sample(up, 60);
+  const center = terrain.sample(up, 60, true);
   if (center.aboveSea < 3) return { score: -Infinity, front: 0, against: 'nothing' };
   const { shore, open, rise, rough } = lookAround(terrain, up, parts, center.height);
   let best: Rated = { score: -Infinity, front: 0, against: 'nothing' };
@@ -146,6 +160,7 @@ function rate(
     const high = Math.max(...[-1, 0, 1].map((k) => rise[north + k]!));
     best.score -= 260 * Math.max(0, high - Math.sin(fixedStar) * 0.6);
   }
+  best.score -= 1.5 * Math.max(0, craterFall(terrain, up) - LEVEL_ENOUGH);
   best.score -= rough * 0.42 + center.rock * 40 + Math.max(0, center.aboveSea - 45) * 0.1;
   return best;
 }

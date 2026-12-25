@@ -2,6 +2,7 @@
 
 import { clamp, exp, smoothstep } from '../../math.ts';
 import { chanceWithin, happensWithin } from '../../random.ts';
+import { HOURS_OUTSIDE, HOURS_OUTSIDE_OTHERS, coverAt, doseShare } from '../../planet/rays.ts';
 import {
   ageYears,
   eventsOf,
@@ -15,7 +16,7 @@ import {
   standing,
   structuresOf,
 } from '../colony.ts';
-import { DOSE_INDOORS, HOUSE_CAPACITY } from '../content.ts';
+import { HOUSE_CAPACITY } from '../content.ts';
 import { DISTANCE_SPREAD, WATCHED_ACCIDENTS, blameLapse, praiseRule, ruleOf } from '../rules.ts';
 import { safetyFromKnowledge } from '../trouble.ts';
 import {
@@ -26,7 +27,7 @@ import {
   type EventCause,
   type Person,
 } from '../types.ts';
-import { OUTSIDE, WORKING_AGE } from './labor.ts';
+import { OUTSIDE, WORKING_AGE, worksOutside } from './labor.ts';
 import { NO_CHILDREN } from './population.ts';
 
 const ILLNESSES: readonly string[] = [
@@ -68,8 +69,14 @@ export const healthSystem: ColonySystem = {
     if (people.length === 0) return;
     const care = medicalCare(context);
     const years = STEP_DAYS / DAYS_PER_YEAR;
-    const dose = facts.site.radiationMilliSievertPerYear * DOSE_INDOORS * years;
-    const doseAtWork = facts.site.beltAtWorkMilliSievertPerYear * years;
+    const { site } = facts;
+    const cover = coverAt(site.kind);
+    const [doseAtWork, doseAtHome] = [
+      site.radiationMilliSievertPerYear * doseShare(HOURS_OUTSIDE * site.outsideShare, cover) +
+        site.beltAtWorkMilliSievertPerYear,
+      site.radiationMilliSievertPerYear * doseShare(HOURS_OUTSIDE_OTHERS, cover) +
+        site.beltForOthersMilliSievertPerYear,
+    ];
     const outsideDanger =
       1 +
       (facts.site.pressureBar < 0.3 ? 0.8 : 0) +
@@ -94,10 +101,7 @@ export const healthSystem: ColonySystem = {
       const infection = random.uniform();
       const survival = random.uniform();
 
-      person.doseMilliSievert += dose;
-      if (person.occupation && age >= WORKING_AGE && OUTSIDE.includes(person.occupation)) {
-        person.doseMilliSievert += doseAtWork;
-      }
+      person.doseMilliSievert += (worksOutside(state, person) ? doseAtWork : doseAtHome) * years;
       const best = clamp(
         1 -
           Math.max(0, age - 45) * 0.008 -
