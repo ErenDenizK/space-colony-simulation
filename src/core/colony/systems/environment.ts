@@ -2,7 +2,7 @@
 
 import { chanceWithin } from '../../random.ts';
 import { clamp, exp, log, smoothstep } from '../../math.ts';
-import { lightThrough } from '../../planet/physics.ts';
+import { lightOnPanels } from '../../planet/physics.ts';
 import { seasonOn } from '../../planet/seasons.ts';
 import {
   countOf,
@@ -309,6 +309,7 @@ export const environmentSystem: ColonySystem = {
 
     const { environment } = context.state;
     const { hazeAbove, cloudAbove, starSine } = context.facts.site;
+    const { tidallyLocked } = context.experiment.planet.parameters;
     const storm = environment.storm?.opticalDepth ?? 0;
     // Dry ground gives dust, which swallows light. Over seas and in clouds, a storm is only cloud.
     const dusty = isDusty(context);
@@ -317,7 +318,8 @@ export const environmentSystem: ColonySystem = {
     environment.lightFactor =
       season *
       clamp(
-        lightThrough(haze, cloud, starSine) / lightThrough(hazeAbove, cloudAbove, starSine),
+        lightOnPanels(tidallyLocked, haze, cloud, starSine) /
+          lightOnPanels(tidallyLocked, hazeAbove, cloudAbove, starSine),
         0,
         1.3,
       );

@@ -1,16 +1,6 @@
 /** Gives up what a shrinking colony can no longer keep, so that the rest can go on. */
 
-import {
-  ageYears,
-  electronicsFor,
-  living,
-  luck,
-  move,
-  record,
-  setStatus,
-  standing,
-  typeOf,
-} from '../colony.ts';
+import { ageYears, living, luck, move, record, setStatus, standing, typeOf } from '../colony.ts';
 import { GREENHOUSE_FEEDS, HOUSE_CAPACITY } from '../content.ts';
 import { mainLoss } from '../burden.ts';
 import {
@@ -25,7 +15,10 @@ import {
 /** Share of a building's machines that find a use elsewhere. */
 const SAVED_SHARE = 0.45;
 
-/** How many buildings of a kind so few people still need. Other kinds always stay. */
+/**
+ * How many buildings of a kind so few people still need. Other kinds always stay.
+ * It never keeps fewer than the planner would build again.
+ */
 function keptCounts(context: ColonyContext): Partial<Record<StructureKind, number>> {
   const { state } = context;
   const people = living(state);
@@ -34,9 +27,9 @@ function keptCounts(context: ColonyContext): Partial<Record<StructureKind, numbe
   return {
     house: Math.ceil((count * 1.15) / HOUSE_CAPACITY) + 1,
     greenhouse: Math.ceil((count * 1.35) / GREENHOUSE_FEEDS) + 1,
-    clinic: 1 + Math.floor(count / 200),
-    school: children ? 1 + Math.floor(count / 260) : 0,
-    foundry: 1 + Math.floor(count / 120),
+    clinic: 1 + Math.floor(count / 150),
+    school: children ? 1 + Math.floor(count / 210) : 0,
+    foundry: 1 + Math.floor(count / 85),
     workshop: 1 + Math.floor(count / 70),
   };
 }
@@ -73,7 +66,7 @@ export const retreatSystem: ColonySystem = {
     for (const structure of surplus) {
       const share = SAVED_SHARE * (0.4 + 0.6 * structure.condition);
       parts += typeOf(structure).parts * share;
-      electronics += electronicsFor(state, structure.kind) * share;
+      electronics += structure.electronics * share;
     }
     move(state, 'salvaged', { parts, electronics });
     const causes: EventCause[] = [

@@ -12,7 +12,7 @@ import {
   standing,
   structuresOf,
 } from '../colony.ts';
-import { HOUSE_CAPACITY } from '../content.ts';
+import { DOSE_INDOORS, HOUSE_CAPACITY } from '../content.ts';
 import {
   DAYS_PER_YEAR,
   STEP_DAYS,
@@ -52,8 +52,7 @@ export const healthSystem: ColonySystem = {
     if (people.length === 0) return;
     const care = medicalCare(context);
     const years = STEP_DAYS / DAYS_PER_YEAR;
-    // Bermed walls stop about four fifths of the dose; people also work outside.
-    const dose = facts.site.radiationMilliSievertPerYear * 0.24 * years;
+    const dose = facts.site.radiationMilliSievertPerYear * DOSE_INDOORS * years;
     const outsideDanger =
       1 +
       (facts.site.pressureBar < 0.3 ? 0.8 : 0) +

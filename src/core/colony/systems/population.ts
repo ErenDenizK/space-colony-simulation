@@ -15,6 +15,7 @@ import {
   structuresOf,
 } from '../colony.ts';
 import {
+  DOSE_INDOORS,
   FIRST_NAMES_FEMALE,
   FIRST_NAMES_MALE,
   HOUSE_CAPACITY,
@@ -178,7 +179,7 @@ export function pregnancyShare(facts: PlanetFacts): number {
   const weight = facts.gravity / 9.81;
   const light = 0.12 + 0.88 * smoothstep(0.08, 0.5, weight);
   const heavy = 1 - clamp((weight - 1.25) / 3, 0, 0.5);
-  const rays = 1 - clamp(facts.site.radiationMilliSievertPerYear / 1100, 0, 0.7);
+  const rays = 1 - clamp((facts.site.radiationMilliSievertPerYear * DOSE_INDOORS) / 1100, 0, 0.7);
   return light * heavy * rays;
 }
 

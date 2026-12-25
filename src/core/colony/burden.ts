@@ -69,7 +69,7 @@ function growthBurden(state: ColonyState): Burden | null {
     causes: [
       ...(bold ? [{ event: election.id }] : []),
       {
-        fact: `Nine years ago ${before.structures} buildings stood here, and now it is ${now.structures}. The workshops did not grow with them.`,
+        fact: `Nine years ago ${before.structures} buildings stood here, and now it is ${now.structures}. Each of them needs care.`,
       },
     ],
   };

@@ -82,8 +82,8 @@ const MARS_SOURCES: Sources = {
   air: measured(
     'https://eos.org/research-spotlights/curiosity-rover-reveals-oxygen-mystery-in-martian-atmosphere',
   ),
-  // The paper is about storms. Half an optical depth for clear seasons is our own estimate.
-  hazeOpticalDepth: derived('https://arxiv.org/abs/2008.01968'),
+  // Half an optical depth for clear seasons is our own estimate.
+  hazeOpticalDepth: { basis: 'theoretical' },
   groundIceShare: derived('https://iopscience.iop.org/article/10.3847/PSJ/ad9b24'),
   reliefKilometers: measured('https://geology.com/articles/highest-point-on-mars.shtml'),
   supplyIntervalYears: derived('http://www.heavens-above.com/mars.aspx'),

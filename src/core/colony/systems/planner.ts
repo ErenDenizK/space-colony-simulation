@@ -8,6 +8,7 @@
 
 import { clamp, lerp } from '../../math.ts';
 import {
+  ageYears,
   electronicsFor,
   living,
   materialFor,
@@ -107,7 +108,9 @@ export function assessNeeds(context: ColonyContext): Need[] {
   const { state, facts } = context;
   const { ambition } = state.society.council;
   const needs: Need[] = [];
-  const people = living(state).length;
+  const residents = living(state);
+  const people = residents.length;
+  const children = residents.some((person) => ageYears(state, person) < 16);
   const { caution } = state.society;
   const margin = 1.12;
   const shipSoon =
@@ -202,7 +205,7 @@ export function assessNeeds(context: ColonyContext): Need[] {
   add('clinic', people >= 12 ? 1 + Math.floor(people / 160) : 0, 1.6, 'The sick need a place.');
   add(
     'school',
-    people >= 26 ? 1 + Math.floor(people / 220) : 0,
+    people >= 26 && children ? 1 + Math.floor(people / 220) : 0,
     1.1,
     'Children are growing up here.',
   );
@@ -313,9 +316,11 @@ function addBackup(context: ColonyContext, add: AddNeed): void {
     }
   }
   if (best === null) return;
-  const more = Math.ceil(missing / (plannedOutput(context, best) * 0.84));
+  const output = plannedOutput(context, best) * 0.84;
   // Nobody covers a plain with turbines that hardly turn.
-  if (more > 4) return;
+  if (missing / output > 4 && output < 15) return;
+  // A large gap closes over several years.
+  const more = Math.min(4, Math.ceil(missing / output));
   const have = countOwned(context, best);
   add(
     best,
@@ -349,6 +354,7 @@ export const plannerSystem: ColonySystem = {
     const reserve = repairReserve(context);
     for (const need of assessNeeds(context)) {
       if (state.projects.length >= slots) return;
+      if (need.kind === 'reactor' && state.supply.reactorKits < 1) continue;
       const type = STRUCTURE_TYPES[need.kind];
       const urgent = need.urgency > 2;
       const material = materialFor(context, need.kind);

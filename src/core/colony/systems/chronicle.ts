@@ -1,6 +1,7 @@
 /** Keeps statistics, marks milestones, notices thinning deposits, and writes the last entry. */
 
 import { clamp } from '../../math.ts';
+import { isDug } from '../../planet/physics.ts';
 import { living, luck, record } from '../colony.ts';
 import { mainLoss } from '../burden.ts';
 import { breakStructure } from '../trouble.ts';
@@ -52,7 +53,7 @@ function judgeGround(context: ColonyContext): void {
 /** The nearest ice or brine is used first. Later water costs more work. */
 function watchDeposit(context: ColonyContext): void {
   const { state, facts } = context;
-  if (facts.water === 'sea' || facts.water === 'cloud-droplets') return;
+  if (!isDug(facts.water)) return;
   judgeGround(context);
   const share = context.experiment.planet.parameters.groundIceShare;
   const size = 4e6 + 9e7 * share;

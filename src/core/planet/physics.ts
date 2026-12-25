@@ -33,6 +33,11 @@ export type CloudKind = 'acid' | 'mild';
 
 export type WaterState = 'sea' | 'ice' | 'ground-ice' | 'cloud-droplets' | 'scarce';
 
+/** Whether people dig for their water, so that it can run thin or turn out better than hoped. */
+export function isDug(water: WaterState): boolean {
+  return water === 'ground-ice' || water === 'scarce' || water === 'ice';
+}
+
 /** What a colony stands on or in. It decides which structures make sense. */
 export type SiteKind = 'ground' | 'floating';
 
@@ -221,7 +226,9 @@ function deriveWaterState(
   surfaceKelvin: number,
   pressureBar: number,
 ): WaterState {
-  if (parameters.siteAltitudeKilometers > 0) return 'cloud-droplets';
+  if (parameters.siteAltitudeKilometers > 0) {
+    return parameters.cloudOpticalDepth > 0.5 ? 'cloud-droplets' : 'scarce';
+  }
   if (parameters.waterCoverage > 0.12) {
     if (surfaceKelvin > 268 && surfaceKelvin < 390 && pressureBar > 0.01) return 'sea';
     if (surfaceKelvin <= 268) return 'ice';
@@ -457,7 +464,7 @@ function deriveSite(parameters: PlanetParameters, inputs: SiteInputs): SiteFacts
   const airDensity =
     (pressureBar * BAR * (inputs.molarMass / 1000)) / (GAS_CONSTANT * temperatureKelvin);
 
-  // A floating settlement rides in the upper cloud, with a fifth of it overhead.
+  // A floating settlement rides in the upper cloud, with an eighth of it overhead.
   const hazeAbove = parameters.hazeOpticalDepth * share;
   const cloudAbove =
     parameters.cloudOpticalDepth * (kind === 'floating' ? 0.12 : cloudShareHere(parameters)) +
@@ -469,7 +476,9 @@ function deriveSite(parameters: PlanetParameters, inputs: SiteInputs): SiteFacts
     inputs.radiusKilometers + altitude,
   );
   const panelLight = inputs.star
-    ? inputs.starlight * meanSine * lightOnPanels(parameters, hazeAbove, cloudAbove, starSine)
+    ? inputs.starlight *
+      meanSine *
+      lightOnPanels(parameters.tidallyLocked, hazeAbove, cloudAbove, starSine)
     : 0;
 
   const swing = inputs.star
@@ -561,14 +570,14 @@ export function lightThrough(haze: number, cloud: number, starSine: number): num
 }
 
 /** Share of the starlight above the air that reaches a panel, for its best mounting. */
-function lightOnPanels(
-  parameters: PlanetParameters,
+export function lightOnPanels(
+  tidallyLocked: boolean,
   haze: number,
   cloud: number,
   starSine: number,
 ): number {
   const through = lightThrough(haze, cloud, starSine);
-  if (!parameters.tidallyLocked) return through;
+  if (!tidallyLocked) return through;
   // Upright panels face a star that never moves. They get its beam and half of the bright sky.
   const beam = exp(-Math.min((0.5 * haze + 0.28 * cloud) / Math.max(starSine, 0.02), 60));
   return beam + 0.5 * starSine * Math.max(0, through - beam);

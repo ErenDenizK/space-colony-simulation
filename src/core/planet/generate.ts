@@ -312,9 +312,9 @@ export function describePlanet(parameters: PlanetParameters, facts: PlanetFacts)
     const ground = groundKelvinAt(parameters, facts, cos(parameters.siteAngleDegrees * DEGREES));
     parts.push(
       ground > 340
-        ? 'ground too hot to stand on'
+        ? 'a settlement that floats above ground too hot to stand on'
         : facts.surfacePressureBar > 20
-          ? 'air that crushes everything on the ground'
+          ? 'a settlement that floats above air that would crush it'
           : 'a settlement carried by the air',
     );
   }

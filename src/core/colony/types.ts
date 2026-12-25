@@ -91,6 +91,8 @@ export interface Structure {
   condition: number;
   /** How well it was made, or how lucky it is. An ordinary one has 1. */
   durability: number;
+  /** Kilograms of electronics that went into it, and that taking it apart can give back in part. */
+  electronics: number;
   /** The event that broke it, so that later trouble can point to it. */
   brokenBy: number | null;
   /** Share of the repair that is done. */
@@ -399,7 +401,7 @@ export type StatePart = keyof ColonyState;
 /**
  * One part of colony life.
  *
- * `writes` is a promise that `test/core/contract.test.ts` checks. A new system
+ * `writes` is a promise that `test/core/colony.test.ts` checks. A new system
  * needs its own file and one line in `SYSTEMS` in `engine.ts`.
  */
 export interface ColonySystem {

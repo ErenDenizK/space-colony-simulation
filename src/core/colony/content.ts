@@ -86,7 +86,7 @@ export const STRUCTURE_TYPES: Record<StructureKind, StructureType> = {
     labor: 240,
     power: 0,
     crew: { engineer: 3 },
-    // Fuel for about fourteen years; a fission surface unit is designed for 8 to 15.
+    // Fuel for about fourteen years; NASA asks for 8 to 10 from a first surface unit.
     lifetimeYears: 14,
     failuresPerYear: 0.05,
     priority: 1,
@@ -265,7 +265,8 @@ export const CROP_LIGHT = 230;
 export const SOLAR_AREA = 2_000;
 export const SOLAR_EFFICIENCY = 0.24;
 export const REACTOR_KILOWATTS = 150;
-export const BATTERY_KILOWATT_HOURS = 2_000;
+/** About 330 watt hours per kilogram brought from Earth: cells better than today's best packs. */
+export const BATTERY_KILOWATT_HOURS = 1_000;
 export const WIND_ROTOR_AREA = 900;
 export const WELL_DEPTH_KILOMETERS = 3.5;
 
@@ -279,8 +280,10 @@ export const ELECTRONICS_OUTPUT = 1.5;
 /** Per person and day, in kilograms. NASA's planning values, rounded. */
 export const OXYGEN_USE = 0.84;
 export const FOOD_USE = 0.62;
-/** Water lost for good per person and day, after recycling. */
+/** Water lost for good per person and day, after recycling (our estimate). */
 export const WATER_LOSS = 0.9;
+/** Share of the dose on open ground that reaches people. Soil on the walls stops the rest. */
+export const DOSE_INDOORS = 0.24;
 /** Water that leaves with the crop and the leaks, per greenhouse and day. */
 export const GREENHOUSE_WATER = 22;
 /** Splitting water: 1.125 kg of water give 1 kg of oxygen. */

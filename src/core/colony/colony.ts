@@ -184,6 +184,7 @@ export function addStructure(context: ColonyContext, kind: StructureKind): Struc
       0.5,
       1.9,
     ),
+    electronics: electronicsFor(state, kind),
     brokenBy: null,
     repair: 0,
     improvised: false,

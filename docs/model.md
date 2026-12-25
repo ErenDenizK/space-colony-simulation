@@ -1,0 +1,259 @@
+# The model: assumptions, numbers, and gaps
+
+This document describes the rules in `src/core`: what each one assumes, how sure we are of it, and which file holds it. The model keeps a planet and a colony consistent with themselves. It doesn't predict real climates or real colonies.
+
+## How sure we are
+
+Every rule carries one of the four labels that the project uses:
+
+| Label | Meaning here |
+|---|---|
+| Measured | Someone observed the value |
+| Derived | It follows from measured values or known physics by calculation |
+| Theoretical | It comes from a published model, a design study, or a fit |
+| Invented | We chose it. It may be a reasonable estimate, but no source supports it |
+
+**Nearly all sourced numbers were read in search excerpts, not in the opened papers.** The only files that were opened belong to two open-source simulators, SIMOC and the Mars Simulation Project. A link shows where a value was reported, not that someone checked it there. "From memory" marks values that no excerpt confirmed. Check a number against its paper before you rely on it.
+
+## How a run works
+
+- An experiment is a planet, a colony, a seed, a duration, and dated interventions. `foundColony` in `src/core/colony/engine.ts` lands the first ship.
+- Time advances in steps of ten Earth days. In each step, the 17 systems listed in `SYSTEMS` run in a fixed order: environment, supply, labor, power, farm, life support, lift, industry, maintenance, construction, planner, health, population, society, council, retreat, chronicle.
+- Every event records at least one cause: an earlier event or a plain fact. The final report follows these causes back to a root.
+- Stocks change only through `move`, which books each kilogram under a reason. The books always balance, but they are not a closed mass balance. Harvested food, for example, appears without using up carbon or an equal mass of water, and buildings that are taken apart can return more electronics than simple controls had used.
+- Random numbers are looked up by seed, planet, purpose, step, and entity. A changed decision therefore doesn't reshuffle unrelated luck, and one seed gives each planet its own people. Editing a parameter keeps the planet's name in the key, so the people stay the same. The core uses its own `sin`, `exp`, and `log`, so that every browser can give the same result.
+
+## The planet
+
+Parameters are in `planet/parameters.ts`, presets and their sources in `planet/presets.ts`, and the relations below in `planet/physics.ts` unless another file is named. All paths in this section are under `src/core`. A preset parameter without a source counts as invented.
+
+### Model against measurement
+
+These values were computed with the presets on 2026-12-25.
+
+| Quantity | Mars, model | Mars, published | Venus, model | Venus, published |
+|---|---|---|---|---|
+| Radius (km) | 3,391 | 3,389.5 | 6,046 | 6,051.8 |
+| Gravity (m/s²) | 3.72 | 3.73 | 8.88 | 8.87 (from memory) |
+| Starlight (W/m²) | 588.6 | 586.2 | 2,602 | 2,601.3 |
+| Year (days) | 687.2 | 686.98 | 224.7 | 224.70 |
+| Solar day | 24.66 h | 24.66 h | 116.75 days | 116.75 days |
+| Bond albedo | 0.256 | 0.250 | 0.757 | 0.76 to 0.77 |
+| Mean surface temperature (K) | 212 | about 210 | 732 | 733; 737 (from memory) |
+| Scale height (km) | 10.96 | 11.0 to 11.1 | 15.8 | 15.9 |
+| Surface dose (mSv/year) | 259 | 234 to 245 | not compared | none found |
+
+Most published values are from the NASA fact sheets for [Mars][mars] and [Venus][venus]. Others are the [Mars temperature][mars-temperature], the [Venus temperature][venus-temperature], the [Venus day and orbit][venus-wiki], and the dose measured by [Curiosity][dose] and reported by [SwRI][swri].
+
+In the Venusian clouds, the model gives 348 K and 1.08 bar at 50 km, and 316 K and 0.62 bar at the settlement, 54 km up. The reference profile, from memory, has 350 K and 1.07 bar at 50 km, and 302 K and 0.53 bar at 55 km. The model gives 308 K and 0.53 bar there. At 52 km the model gives 332 K, while [Venera 4][venera] reported about 306 K.
+
+### Calibration
+
+A calibration factor multiplies a general relation so that a real planet comes out right. Agreement in a calibrated row is therefore no proof of the relation. Without calibration, Mars would have a radius of 3,554 km, an albedo of 0.18, and a temperature of 217 K. Venus would have 6,058 km, 0.74, and 740 K.
+
+| Factor | Mars | Venus | TRAPPIST-1e | Imagined and starless |
+|---|---|---|---|---|
+| Star luminosity | 1 | 1 | 0.694 | 1 |
+| Star radius | 1 | 1 | 1.043 | 1 |
+| Planet radius | 0.954 | 0.998 | 0.993 | 1 |
+| Albedo | 1.42 | 1.025 | 1 | 1 |
+| Greenhouse | 1 | 1.03 | 1 | 1 |
+
+`winterTurn` is stored with these factors but isn't a ratio. It is the share of the year between the closest approach to the star and midwinter at the settlement. It is 0.045 on Mars, our estimate for the northern hemisphere, and an invented 0.25 elsewhere.
+
+### Rules
+
+| Subject | Relation | Label and source | Known misses |
+|---|---|---|---|
+| Star | Luminosity follows four power laws in mass, with exponents from 2.03 to 5.54. Radius is M^0.9 below the Sun's mass and M^1.05 above | Theoretical. Mass ranges and the lowest exponent follow [Eker et al. 2018][eker]; the others are adjusted so that the pieces meet. The radius exponents are ours; a [textbook][star-radius] has 0.8 | Extended below 0.18 solar masses, where TRAPPIST-1 needs corrections. Stars don't brighten with age |
+| Orbit | Kepler's third law and the inverse square law, averaged over the orbit | Derived | No moons or resonances |
+| Size and gravity | Radius is (1.07 − 0.21 × iron share) M^(1/3.7); gravity is M/R² | Theoretical, [Zeng et al. 2016][zeng], for 1 to 8 Earth masses. The increase for water is invented | Used far below its range, down to 0.01 Earth masses |
+| Albedo | Ground 0.17, brighter with ice or frost, darker with seas; clouds approach 0.76 | Invented, tuned to Earth and Venus | Mars needs a factor of 1.42 |
+| Temperature | T⁴ = T₀⁴ (1 + 0.75 τ), including heat from below; τ depends on each gas | Theoretical form. The hydrogen and other gas terms are fits through very few points; hydrogen follows [Stevenson][stevenson] | A mean temperature, not a climate. It picks the warm answer when a frozen one is also stable |
+| Local warmth | The mean temperature shifts with the star's height, by up to 25% (rotating) or 55% (locked) in thin air and 10% in thick air | Invented | Makes the ground at the Venus site 15 K warmer than the mean, which real Venus is unlikely to show |
+| Frozen air | Each gas is capped at its vapor pressure over ice | Carbon dioxide: theoretical fit from [James et al., quoted here][james]. Others: our estimates | Frost is spread evenly; there are no polar caps |
+| Pressure and temperature with height | Dry adiabat, eased by moisture | Derived; the heat capacities are approximate | Too warm at 52 km on Venus if the Venera 4 value holds |
+| Light through haze and cloud | Clouds only scatter, by Eddington's two-stream solution. Dust also absorbs. Low light takes a longer way. Upright panels on a locked planet get the beam and half of the bright sky | Theoretical form. The dust term is fitted, from memory, to what Opportunity's panels got in 2018 | 3% of the light at the Mars site arrives at τ = 10.8. The angle is one value for the whole year |
+| Color of the sky | Rayleigh depth scaled from [Earth][rayleigh] by the amount and kind of gas | Theoretical; ratios from [measured cross sections][cross-sections], except oxygen and methane, which are ours | Argon isn't a gas here; Mars counts it as nitrogen |
+| Day and night | From rotation and orbit. A tilt above 90° means backward spin. Winds of 250 km/h carry a floating settlement around its planet if that is faster than the day | Derived. The wind is that of [Venus at 54 km, 69 m/s][vega], and gives 6.3 days there | The same wind blows on every planet. On a locked planet, a floating settlement stands still |
+| Seasons, `planet/seasons.ts` | Kepler's equation and day length at the site; 24 samples a year | Derived light; invented response of temperature | None for years under 60 days. Mars swings by 24 K, but its light falls only 10% below the mean |
+| Storms | Ground: more often with air, dryness, and wind. Depth is 1.5 + 0.35 × wind, times a strength of 0.4 to 2.8, usually near 0.86. Dry ground gives dust; elsewhere a storm is thicker cloud | Invented | Mars gets 0.27 a year, usually τ near 3.4 and at most 11.1. A global storm comes [every 3 to 4 Martian years][mars-storm]; peaks of 8.5 and [10.8][mars-storm-peak] were reported |
+| Cosmic rays | Two exponentials in the air's column mass; a magnetic field removes up to 45%. Without a star, the dose is 2.3 times higher | Theoretical fit through [cruise][cruise], [Mars][dose], and Earth (from memory). The factor of 2.3 is our estimate | No secondary peak under thin shields |
+| Flares | More from small and young stars. The strength is star mass × distance^−1.2, at most 12 times that of the Sun at Earth. Air and a magnetic field weaken it | Invented; the TRAPPIST-1 rate, 2.5 a year, is near the [reported 4][trappist] for the strongest | TRAPPIST-1e gets 6.2 times the Sun's effect at Earth, an estimate that nothing checks |
+| Quakes and impacts | Quakes follow internal heat and mass. An airless site loses a building every 1,250 years | Invented; the impact rate is estimated from small craters on the Moon, without a source here | The impact rate doesn't grow with the settlement |
+| Ground heat | Temperature gradient is heat flow divided by 2.5 W/m/K | Derived; Earth gives 35 K/km against [25 to 30][gradient] | One rock everywhere; no volcanoes |
+| Water | Sea, ice, ground ice, cloud droplets, or scarce, from 0.01 to 9 kWh/kg | Theoretical for ice. 4.5 for acid droplets, 1.6 for others, and 9 for scarce are invented | Mars needs 0.85 kWh/kg; studies give [about 0.75][rodwell] to [2.8][ice-one] |
+
+### Sites and imagined planets
+
+A site is on the ground or afloat. Clouds count as acid where carbon dioxide dominates and the ground is above 450 K; otherwise they are mild. Acid clouds make machines wear 1.5 times as fast, and mild ones 1.2 times. A floating site gets its water from droplets, and has hardly any where the planet has no clouds. It also feels a calm 1.5 m/s wind and never changes its height unless it falls.
+
+On a locked planet, clouds gather below the star: the site at TRAPPIST-1e has about half of the mean cloud. The code credits a simplified Yang et al. 2013, which isn't in our research files. Panels there get 75 W/m², against 150 W/m² on Mars and 621 W/m² at the Venus site.
+
+Two presets are more imagined than measured:
+
+- **TRAPPIST-1e:** mass, orbit, and star are [measured or derived][agol]. The air is invented. Webb [can't yet tell][jwst] whether there is any.
+- **The starless planet:** it has 46 K at the surface and 0.05 bar of mostly hydrogen, above frozen nitrogen. [Stevenson's][stevenson] warm starless worlds need 100 to 10,000 bar. Its internal heat fits the [Steppenwolf][steppenwolf] scaling for its mass and younger age.
+
+`planet/generate.ts` draws the star first, then light, mass, gases, water, and a site. `planet/check.ts` rejects draws that break a rule:
+
+- Gas escape and the [cosmic shoreline][shoreline] decide which air survives. The shoreline constant is loose: 20, where an anchor at Mars gives 10.6.
+- Tidal locking uses the [Gladman formula][locking] with typical values from memory.
+- Relief is capped at 24 km times Earth's gravity over local gravity, and at 30 km. The inverse scaling is [theoretical][mountains]; the 24 km are ours.
+
+The distributions of star types, masses, and air are invented for variety. They are not a census. Half of the imagined planets receive ships every 1.2 to 6 years, which is a story choice and not a claim about interstellar travel.
+
+## The colony
+
+Systems are in `src/core/colony/systems`. What can be built, and its masses, labor, lifetimes, and failure rates, are data in `src/core/colony/content.ts`. Those structure values are invented engineering estimates unless this section names a source.
+
+### Needs and supplies
+
+| System and file | Numbers that matter most | Label and source |
+|---|---|---|
+| Air, `life-support.ts` | 0.84 kg of oxygen per person and day; 7 kWh and 1.125 kg of water per kilogram made | Theoretical: planning values of [0.82][oxygen] to [0.89 kg][simoc]. The energy is from memory; the physical floor is 5 kWh. The water ratio is derived |
+| | Each room leaks 0.35 kg a day times the relative pressure difference from 0.6 bar. Crops return up to 75% of breathing, in proportion to the harvest | Invented |
+| Water, `life-support.ts` | 0.9 kg per person and day lost for good, 22 kg per greenhouse | Invented, and pessimistic: the space station [recovers 98%][water], which would lose less than 0.1 kg |
+| Food, `life-support.ts` | 0.62 kg of dry food per person and day; a 600 m² greenhouse feeds 12 | Theoretical: [0.62 kg][food] and [about 50 m² per person][area] |
+| | Food target of 150 to 350 days, depending on caution | Invented |
+| Crop disease, `farm.ts` | 0.045 outbreaks a year at four greenhouses, taking 25% to 80% of the harvest for 80 to 210 days | Invented. No closed farm ran long enough to know |
+| Power, `power.ts` | 1.7 kW per person; 80 kW of lamps per greenhouse; life support first, then farms, then industry | Living power is invented. The lamps match [0.2 kW/m² for 16 hours][lamps], an illustrative assumption |
+| | Solar field: 2,000 m² at 24%. On Mars, 72 kW | Invented. On dry ground with air, output falls to 55% when no engineer is left to wipe off dust. Measured losses are [0.2% a sol][panel-dust]; here dust doesn't build up over time |
+| | Reactor: 150 kW for 14 years, about 80 kg of imports per kW | Optimistic: a study has [40 kW, 6.6 tonnes, and 8 years][reactor], or 165 kg per kW |
+| | Battery bank: 1,000 kWh from 3.1 tonnes of parts | About 320 Wh/kg, twice the [150 to 200 Wh/kg][battery] of flown packs |
+| | Heat well: 3.5 km deep, half the Carnot limit, at most 260 kW. A worn well falls to 30%, until it is drilled deeper | Derived form, invented size and cooling |
+| | Wind turbine: 900 m² rotor, 33% efficient, 1.9 for gusts | Derived form, invented size |
+| Lift, `lift.ts` | Each 58,000 m³ balloon lifts by the difference between the air and helium. Below 80% support, everyone dies | Derived lift, invented size and limit. Helium is free |
+| Ships, `supply.ts` | 100 tonnes for Mars every 2.135 years | Derived interval from the [780-day cycle][synodic]; the cargo is a [vendor claim][starship]. Ships keep to whole windows, 3% early to 5% late |
+| | 4.5% of landings fail; strong gravity cuts the landed share by exp(−(g − 3.7)/20) | Invented. The direction is physical, but air is ignored |
+| | Support at home drifts with morale. A cut skips whole windows, and 22% of cuts end the ships for good | Invented |
+
+The first ship is part of `foundColony`. Its stores aim at 640 days of food, 130 kg of water and 70 days of oxygen per person, 3 tonnes of parts plus 110 kg per person, and 420 kg of electronics plus 26 kg per person. All are invented. The crew is 23 to 41 years old, with skills that vary around its training. An overloaded ship carries less of each. Robots are said to have worked for two years, so the first buildings cost their machines plus only 8% of their local material, even on a floating site.
+
+### Work and machines
+
+| System and file | Numbers that matter most | Label and source |
+|---|---|---|
+| Labor, `labor.ts` | 6.2 working days in ten; age 16 to 72 at full or reduced strength; 55% output outside one's trade | Invented. Work slows above 10 m/s². Low gravity has no effect here |
+| Industry, `industry.ts` | Per day at full output: foundry 330 kg, workshop 22 kg, electronics works 1.5 kg | Invented. The foundry's 3.3 kWh/kg is near a [NASA sintering figure of 1.8 to 2.6][sintering] |
+| | An isolated colony may build an electronics works from 45 people | Invented, and the most generous assumption of all. Real chips need a vast supply chain |
+| Wear, `maintenance.ts` | The colony plans for upkeep, repairs, and overhauls to use about 4.8% of a structure's parts a year on a mild world | Theoretical: [about 5% of dry mass][spares]. Here it applies only to parts, not to local material |
+| | Dust, cold, heat, and temperature swings add wear; worn machines fail up to ten times as often | Invented |
+| | Simple controls replace up to 75% of the chips as knowledge grows from 0.32 to 0.75 | Invented. It makes isolation much easier to survive |
+| | Without electronics, a vital machine may be improvised: 2.5 times the parts, a 10% to 35% chance per step, slower work | Invented |
+| | Each machine lasts 0.5 to 1.9 times its normal life, by luck; reactors don't vary | Invented |
+| | Broken or less vital structures yield 40% of their parts, less when worn. After 900 days a broken one is given up | Invented |
+| Building, `construction.ts` | Spare hands finish projects; 160 (balloon) to 2,600 (electronics works) person-days each | Invented |
+| Planning, `planner.ts` | Every 30 days the council ranks needs by urgency, keeps reserves, and picks the cheapest power source. A careful one adds power that runs through storms | Invented. It follows no plan beyond the next shortage |
+| Retreat, `retreat.ts` | When people fill less than 68% of the beds and engineers are short, surplus buildings close, and 45% of their parts are kept, less when worn | Invented |
+| Water deposit, `chronicle.ts` | 4,000 tonnes plus 90,000 times the ice share, then a new and costlier one. Where people dig for water, luck multiplies the effort by 0.65 to 1.6 for the whole run | Invented |
+
+### People
+
+| System and file | Numbers that matter most | Label and source |
+|---|---|---|
+| Death, `health.ts` | Risk grows by 8.6% per year of age and doubles about every eight years; care lowers it | Theoretical form (Gompertz), invented constants |
+| Radiation, `health.ts` | 24% of the site's dose reaches people, 62 mSv a year on Mars; 5% cancer deaths per sievert, spread over 28 years | The share is invented. The risk is from memory. For comparison, the [career limit is 600 mSv][limit], which nobody enforces here. |
+| Flares, `environment.ts` | An ordinary flare gives people behind walls 45 mSv at Earth's distance without air; after the first great one, shelters cut the dose to 35%. The chance of death reaches one half at 4 Sv in one flare. Currents also burn out machines with long cables | Invented, except that the lethal dose is from memory |
+| Accidents, `health.ts` | 0.11% a year, times trade, outside danger, fatigue, and skill | Invented, and about eight times [US mining at 0.014%][mining] before the multipliers |
+| Outbreaks, `health.ts` | 0.045 a year at 30 people, more in crowds and after a ship; 20 to 70 days | Invented |
+| Hunger, thirst, bad air, `life-support.ts` | Each person has a fixed frailty for hunger. Thirst and bad air kill by chance, in proportion to what is missing | Invented |
+| Cold and heat, `life-support.ts` | Below 80% of life-support power, people share a few warm rooms and slowly weaken. Below 45%, they start to die. A mild climate softens both | Invented |
+| Birth, `population.ts` | Partnered women from 20 to 43; more with ambition, morale, and room; less with hunger. Weak gravity, strong gravity, and radiation make pregnancies fail: 78% end well on Mars, 88% on the starless planet | Invented. Nobody knows the effect of weak gravity. The radiation is the 24% that reaches people behind their walls |
+| Morale, `society.ts` | Rests near 0.68, lowered by shortages, grief, rationing, darkness, and isolation; raised by family | Invented |
+| Strikes, `society.ts` | From 30 people when morale is at most 0.36; half the work stops for 20 to 60 days | Invented |
+| Leaving, `society.ts` | If a ship is due, a vote can pass when morale is below 0.26, the population has halved, or spares have been short for 400 days | Invented |
+| Knowledge, `society.ts` | One number from 0 to 1. Experts and schools raise it; fewer than nine expert equivalents let it fade | Invented. It improves harvests, power, work, and repairs |
+| Caution, `society.ts` | Disasters raise it; quiet years pull it back toward the council's wish over about 11 years | Invented |
+| Elections, `council.ts` | First in year 5, then every 7 years, after a leader's death, and after a strike; at least 12 people. The winner changes caution and ambition | Invented |
+
+`burden.ts` names the heaviest burden behind a shortage of parts or electronics, such as weak generators, strong gravity, or fast growth. It only explains; it changes no state.
+
+Historical settlements such as [Jamestown][jamestown] failed through a similar mix of late ships, hunger, and disease. No number here was fitted to them.
+
+## What the model leaves out
+
+We checked each item against the code.
+
+- **The planet doesn't answer.** A colony can't change the air, water, or climate. The weather is storms, a slow dust drift, and a slow temperature drift. There is no rain, snow, changing wind, volcano, or moon.
+- **One settlement, in one place.** It never moves, splits, or meets another. There are no trips, vehicles, trade, or migration between worlds. Ships are deliveries.
+- **Air is only oxygen.** Carbon dioxide buildup, nitrogen losses, and fire are missing.
+- **Disease isn't an epidemic model.** During an outbreak, everyone has the same chance in each step. Nobody infects anyone, and nobody becomes immune.
+- **No genetics.** Parents, children, and siblings don't become couples, but inbreeding has no cost. This hides a known limit on small populations.
+- **Hardly any politics.** Elections change two numbers, caution and ambition. There are no parties, laws, money, crime, or war in the colony. A war at home is only a reason for fewer ships.
+- **No mental illness, disability, or maternal death.** Morale stands in for the mind.
+- **Radiation sickness comes only from flares,** and only as sudden death or lost health. It has no course or treatment.
+- **No robots that work.** They appear only in the story of the landing and its first drill holes.
+- **Technology is one number.** Nobody discovers a new kind of machine.
+- **Panels ignore the star's color.** Crops do get less usable light from a red star.
+- **People are always individuals.** Large populations aren't grouped, which costs time in big colonies.
+
+## How to change a rule
+
+1. **Find it.** Planet relations are in `src/core/planet/physics.ts`, structure data in `src/core/colony/content.ts`, and behavior in one file per system. A new system needs its own file and one line in `SYSTEMS`.
+2. **Change it.** Name the source in a comment, or say that the number is invented. Use the functions in `src/core/math.ts`; a lint rule bans the engine's own. Change stocks with `move`, and give every event a cause.
+3. **Test it.** Run `npm test`. Add the case that showed the problem to `rules.test.ts`.
+4. **Compare many runs** before and after, with the same seeds.
+5. **Update this document.** Raise `RULES_VERSION` in `engine.ts`, now 2, if old experiments no longer replay.
+
+| Test in `test/core` | What it guards |
+|---|---|
+| `planet.test.ts` | Mars, Venus, TRAPPIST-1e, and Earth against published values; the Venusian day; light through dust and cloud; consistent imagined planets |
+| `seasons.test.ts` | Yearly means, tilt, stretched orbits, and polar night |
+| `colony.test.ts` | Same seed, same result; balanced books; no electronics or reactors from nothing; causes; every person accounted for; what each system may write |
+| `rules.test.ts` | Rules that once went wrong, launch windows, elections, retreat, and different people on each planet |
+| `math.test.ts` | Accuracy and exact bits of the math; the random numbers |
+
+The tests don't check whether the invented numbers are plausible. Many runs help with that:
+
+```bash
+node tools/sweep.ts --presets --random 60 --seeds 20 --years 100 --name before
+```
+
+The table shows, for each planet, how many colonies survive, their size, their causes of death, what they build, and the roots of their endings. The saved file also has `fallDays`, the length of the final decline. All runs are saved in `output/before.json`. Use `--threads` to limit the load, and `--crew`, `--cargoTonnes`, `--caution`, `--ambition`, or `--training` to change the start. Look for one cause that ends most colonies, for planets that all fail alike, and for long quiet stretches. Trace the cause to a rule and change the rule, not the outcome.
+
+[mars]: https://nssdc.gsfc.nasa.gov/planetary/factsheet/marsfact.html
+[venus]: https://nssdc.gsfc.nasa.gov/planetary/factsheet/venusfact.html
+[venus-wiki]: https://en.wikipedia.org/wiki/Venus
+[mars-temperature]: https://www.ebsco.com/research-starters/earth-and-atmospheric-sciences/marss-atmosphere/
+[venus-temperature]: https://lco.global/spacebook/solar-system/venus/
+[venera]: https://en.wikipedia.org/wiki/Venera_4
+[vega]: https://www.osti.gov/etdeweb/biblio/5086756
+[dose]: https://www.michaeleisen.org/blog/wp-content/uploads/2013/12/Science-2013-Hassler-science.1244797.pdf
+[swri]: https://www.swri.org/newsroom/press-releases/swri-scientists-publish-first-radiation-measurements-the-surface-of-mars
+[cruise]: https://www.scientificamerican.com/article/radiation-on-mars-managea/
+[mars-storm]: https://arxiv.org/pdf/2008.01968
+[eker]: https://arxiv.org/pdf/1807.02568
+[mars-storm-peak]: https://arxiv.org/pdf/1907.08187
+[star-radius]: https://jila.colorado.edu/~ajsh/courses/astr1120_03/text/chapter5/l5S1.htm
+[zeng]: https://ui.adsabs.harvard.edu/abs/2016ApJ...819..127Z/abstract
+[stevenson]: https://www.nature.com/articles/21811
+[steppenwolf]: https://arxiv.org/pdf/1102.1108
+[james]: https://agupubs.onlinelibrary.wiley.com/doi/full/10.1002/2016JE005034
+[rayleigh]: https://openlab.citytech.cuny.edu/remote_sensing/files/2011/07/Rayleigh-Optical-Depth-Comp-from-various-sources.pdf
+[cross-sections]: https://cefrc.princeton.edu/document/38
+[trappist]: https://en.wikipedia.org/wiki/TRAPPIST-1
+[agol]: https://arxiv.org/pdf/2010.01074
+[jwst]: https://arxiv.org/pdf/2509.05414
+[gradient]: https://glossary.slb.com/terms/g/geothermal_gradient
+[rodwell]: https://strathprints.strath.ac.uk/94675/13/Inglezakis-ASR-2025-Martian-aqua-occurrence-of-water-and-appraisal-of-acquisition-technologies.pdf
+[ice-one]: https://www.lpi.usra.edu/meetings/LEA/whitepapers/Nozette_polar_strategy_FINAL.pdf
+[shoreline]: https://arxiv.org/pdf/1702.03386
+[locking]: https://www.wikiwand.com/en/Tidal_locking
+[mountains]: https://arxiv.org/pdf/1511.04297
+[oxygen]: https://www.frontiersin.org/journals/space-technologies/articles/10.3389/frspt.2024.1461389/full
+[simoc]: https://github.com/overthesun/simoc/blob/master/data_files/agent_desc.json
+[water]: https://www.nasa.gov/missions/station/iss-research/nasa-achieves-water-recovery-milestone-on-international-space-station
+[food]: https://spacearchitect.org/pubs/NASA-CR-2004-208941.pdf
+[area]: https://ntrs.nasa.gov/api/citations/20200002230/downloads/20200002230.pdf
+[lamps]: https://arxiv.org/pdf/2610.00167
+[panel-dust]: https://www.sciencedirect.com/science/article/pii/S0032063321001768
+[reactor]: https://ntrs.nasa.gov/api/citations/20230006731/downloads/NETS%202023%20FSP%20Presentation%20FINAL.pdf
+[battery]: https://ntrs.nasa.gov/api/citations/20130013133/downloads/20130013133.pdf
+[synodic]: http://www.heavens-above.com/mars.aspx
+[starship]: https://www.nature.com/articles/s41598-024-54012-0
+[sintering]: https://ntrs.nasa.gov/api/citations/20230014145/downloads/MST%20Invited091923.pdf
+[spares]: https://dspace.mit.edu/bitstream/handle/1721.1/122499/1121186424-MIT.pdf
+[limit]: https://www.nationalacademies.org/news/2021/06/nasa-should-update-astronaut-radiation-exposure-limits-improve-communication-of-cancer-risks
+[mining]: https://www.bls.gov/opub/ted/2023/mining-fatalities-rose-21-8-percent-from-2020-to-2021.htm
+[jamestown]: https://en.wikipedia.org/wiki/Starving_Time

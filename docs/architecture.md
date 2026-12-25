@@ -1,0 +1,99 @@
+# Architecture
+
+How the parts fit together, and which rules keep them apart. The [model](model.md) says what the simulation assumes, and [objects](objects.md) describes the interface for things that stand in the picture.
+
+## The three layers
+
+| Folder | What it does | What it must not do |
+|---|---|---|
+| `src/core` | Planets, colonies, and the explanation of what happened. Plain data in, plain data out. | Import from `src/view` or `src/app`, touch the page, or use a clock or `Math.random` |
+| `src/view` | Turns a planet and a finished run into a picture at one moment. | Change the core's state, or hold a rule about a single planet |
+| `src/app` | The page: choosing, editing, running, reading, and going down. | Draw the planet itself |
+
+A lint rule guards the first row: it bans rendering imports and the built-in functions that differ between browsers.
+
+`tools/` holds scripts that run the same code without a visitor: many colonies at once, pictures, and recordings.
+
+## From a planet to a picture
+
+```text
+PlanetParameters ──► derivePlanet() ──► PlanetFacts ──┬─► runColony() ──► ColonyState ──► writeReport()
+  24 numbers,          physics.ts        gravity, air, │     engine.ts      log, people,      report.ts
+  each with its                          warmth, light │                    buildings
+  source                                               └─► createLook() ──► Look ──► buildWorld() ──► Stage
+                                                             look.ts        colors,    terrain, air    draws one
+                                                                            haze,      tables, cloud   moment
+                                                                            landforms  map
+```
+
+Two consequences matter most:
+
+- **A planet is data.** Presets, random planets, and edited planets take the same path. No code asks which planet it is.
+- **The picture follows from the parameters.** `createLook` is the only place where physics becomes color, haze, and landforms. Everything after it reads the `Look`.
+
+## The simulation
+
+`runColony` founds a colony and steps it ten days at a time. In every step, 17 systems run in a fixed order, from the weather to the chronicle. Each one is a module in `src/core/colony/systems` that declares which parts of the state it reads and writes; a test compares that declaration with what the module really does.
+
+- **Stocks move only through `move()`.** It keeps a ledger, and a test checks that every stock equals the sum of what moved.
+- **Events are recorded with causes.** `record()` takes the text, a weight from 0 to 3, and the events or facts that led to it. The report walks these links backward from the end.
+- **Random numbers are looked up, not drawn in sequence.** `RandomStream` takes a key such as seed, planet, system, person, and date. A new system therefore does not change old results.
+- **Math is our own.** `src/core/math.ts` builds sine, exponential, and logarithm from basic arithmetic, because browsers disagree in the last digits, and a colony amplifies them.
+
+To add a system, write its module and register it in `engine.ts`. To add a building, add an entry to `content.ts`, a district in `src/view/settlement.ts`, and an object in `src/view/objects/catalog.ts`.
+
+## The picture
+
+### One frame of reference
+
+The settlement stands at the origin, x east, y up, z south, in meters. The planet's center lies far below. Because the finest detail and the end of every descent are at the origin, 32-bit numbers are precise where it matters.
+
+The picture's planet has a radius of 26 to 60 km, so that its curve shows early and the way down stays short. The simulation keeps the real values.
+
+### One terrain mesh
+
+`terrain-mesh.ts` builds rings around the settlement that grow by a constant factor, out to the far side of the planet. Every triangle covers about the same angle seen from the settlement. The eye always travels toward that point, so nothing has to be swapped on the way down, and there is no level of detail that could pop or crack.
+
+The price: a view from far to the side would look coarse. A settlement that moves needs a new mesh, which takes a few seconds in the worker.
+
+Details below the size of a triangle come from the shader: ripples, small craters, cracks in frozen ground, streaks of dust, and small billows on a cloud deck. Each fades out before it gets smaller than a pixel.
+
+### Light and air
+
+`air.ts` computes how light travels through the planet's air once per planet, into small tables. The shaders read them for the sky, the light on the ground, and the haze between. The star, the glow of the night, and the colony's lamps all pass through the same function `lightAt`, outdoors and on objects.
+
+Shadow maps are fixed to the settlement and not to the camera, so shadows do not crawl during a descent. They are redrawn only when the star or the settlement changes.
+
+`Stage.adapt` sets the exposure from the light at the settlement and the height of the eye, never from the image. Nothing in the picture can therefore make it flicker.
+
+### One frame
+
+1. Ground and objects, with depth.
+2. Air and clouds at half the size, marched along each ray.
+3. Both joined, with the star's disc.
+4. Glow, exposure, tone curve, edge smoothing, and a trace of noise against banding.
+
+### The settlement
+
+`settlement.ts` gives every building a place that it keeps for the whole run. Homes stand in lanes, rows, yards, or a street, depending on the wind, the cold, and the air. On a cloud planet they stand on decks, and new decks join at the sides and behind, so that the way down to the first homes stays free.
+
+### Windows and people
+
+`windows.ts` gives every person a window. It is lit while they are awake at home, so a dying colony goes dark light by light. From far away a window becomes a point of light of fixed size that dims with distance, so that it neither flickers nor disappears.
+
+### The descent
+
+`descentPose` maps one number, from 0 in orbit to 1 at the glass, to a place, a direction, and a field of view. The distance shrinks by a constant factor per step. A test checks that no step jumps.
+
+## Work away from the page
+
+A worker (`src/app/worker.ts`) runs colonies and builds worlds, so that the picture keeps moving. Planets are rebuilt when an edit comes to rest.
+
+## Dependencies
+
+| Package | Why |
+|---|---|
+| three | Matrices, geometry buffers, and WebGL state. All shaders are our own. |
+| Atkinson Hyperlegible Next | The page's typeface; see [assets](assets.md) |
+| vite, vitest, typescript, eslint, prettier | Building and checking |
+| playwright | Takes pictures and recordings in a real browser |

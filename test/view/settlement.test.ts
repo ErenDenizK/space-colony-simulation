@@ -19,6 +19,7 @@ function houses(count: number): Structure[] {
     status: 'working' as const,
     condition: 1,
     durability: 1,
+    electronics: 0,
     brokenBy: null,
     repair: 0,
     improvised: false,

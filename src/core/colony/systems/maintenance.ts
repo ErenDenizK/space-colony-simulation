@@ -301,7 +301,7 @@ function salvage(
     const share = SALVAGED_SHARE * (0.4 + 0.6 * structure.condition);
     return (
       state.stocks.parts + typeOf(structure).parts * share >= parts &&
-      state.stocks.electronics + typeOf(structure).electronics * share >= electronics
+      state.stocks.electronics + structure.electronics * share >= electronics
     );
   };
   const rank = (structure: Structure): number => {
@@ -326,7 +326,7 @@ function salvage(
   const share = SALVAGED_SHARE * (0.4 + 0.6 * victim.condition);
   move(state, 'salvaged', {
     parts: typeOf(victim).parts * share,
-    electronics: typeOf(victim).electronics * share,
+    electronics: victim.electronics * share,
   });
   ruinStructure(
     context,

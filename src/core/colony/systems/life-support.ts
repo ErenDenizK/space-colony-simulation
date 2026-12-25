@@ -25,8 +25,10 @@ import {
   WATER_PER_OXYGEN,
   WATER_PLANT_OUTPUT,
 } from '../content.ts';
+import { mainLoss } from '../burden.ts';
 import { outageCauses, updateShortage } from '../trouble.ts';
 import {
+  DAYS_PER_YEAR,
   STEP_DAYS,
   type ColonyContext,
   type ColonySystem,
@@ -314,7 +316,10 @@ function blameForHunger(context: ColonyContext, daily: DailyNeeds): EventCause[]
     { lost: 1 - state.power.farming, causes: shortageCause(state, 'power') },
     {
       lost: 0.75 * (1 - state.labor.coverage.grower),
-      causes: [{ fact: 'Too few hands are left to tend the crops.' }],
+      causes: [
+        ...mainLoss(state, 6 * DAYS_PER_YEAR, 0.15),
+        { fact: 'Too few hands are left to tend the crops.' },
+      ],
     },
   ];
   return losses

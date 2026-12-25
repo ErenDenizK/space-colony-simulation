@@ -51,6 +51,19 @@ describe('a colony run', () => {
     }
   });
 
+  it('never takes more electronics out of its buildings than went into them', () => {
+    for (const { state } of RUNS) {
+      const salvaged = state.flows['salvaged']?.electronics ?? 0;
+      const ruins = state.structures.filter((structure) => structure.status === 'ruined');
+      const held = ruins.reduce((sum, structure) => sum + structure.electronics, 0);
+      expect(salvaged).toBeLessThanOrEqual(held * 0.45 + 1e-9);
+    }
+  });
+
+  it('fuels no reactor without a kit', () => {
+    for (const { state } of RUNS) expect(state.supply.reactorKits).toBeGreaterThanOrEqual(0);
+  });
+
   it('splits water into oxygen at the true ratio', () => {
     for (const { state } of RUNS) {
       const made = state.flows['oxygen made'];

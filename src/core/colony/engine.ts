@@ -1,7 +1,7 @@
 /** Founds a colony, runs its systems in a fixed order, and stops when its story ends. */
 
 import { clamp, exp } from '../math.ts';
-import { derivePlanet } from '../planet/physics.ts';
+import { derivePlanet, isDug } from '../planet/physics.ts';
 import {
   addStructure,
   electronicsFor,
@@ -45,7 +45,7 @@ import {
 } from './types.ts';
 
 /** The rules of this version. Raise it when old experiments no longer replay. */
-export const RULES_VERSION = 2;
+export const RULES_VERSION = 3;
 
 /** Every system, in the order in which it runs. A new system is one more line. */
 export const SYSTEMS: readonly ColonySystem[] = [
@@ -79,7 +79,10 @@ function blankState(experiment: Experiment): ColonyState {
     teacher: value,
   });
   const interval = planet.parameters.supplyIntervalYears;
-  const waterLuck = clamp(exp(fate(experiment, 'ground').normal(0, 0.22)), 0.65, 1.6);
+  // Only what lies hidden in the ground can surprise anyone.
+  const waterLuck = isDug(derivePlanet(planet.parameters).water)
+    ? clamp(exp(fate(experiment, 'ground').normal(0, 0.22)), 0.65, 1.6)
+    : 1;
   return {
     clock: { step: 0, day: 0 },
     environment: {
