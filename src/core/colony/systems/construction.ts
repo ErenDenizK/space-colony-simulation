@@ -7,7 +7,7 @@ import type { ColonySystem } from '../types.ts';
 export const constructionSystem: ColonySystem = {
   id: 'construction',
   purpose: 'Spends the hands that are left on the projects that the council started.',
-  reads: ['labor', 'projects'],
+  reads: ['labor', 'projects', 'clock', 'society'],
   writes: ['projects', 'structures', 'counters', 'log'],
   step(context) {
     const { state } = context;

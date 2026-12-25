@@ -494,6 +494,9 @@ export const plannerSystem: ColonySystem = {
     'shortages',
     'rules',
     'air',
+    'environment',
+    'power',
+    'farm',
   ],
   writes: ['projects', 'stocks', 'flows', 'supply', 'counters', 'log'],
   step(context) {

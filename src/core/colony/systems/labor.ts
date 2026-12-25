@@ -126,6 +126,7 @@ export const laborSystem: ColonySystem = {
     'shortages',
     'rules',
     'air',
+    'environment',
   ],
   writes: ['labor'],
   step(context) {
