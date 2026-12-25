@@ -88,6 +88,16 @@ float cloudCover(vec3 onSphere) {
 }
 `;
 
+/** The lay of the land around the settlement, for things that have to follow it. */
+export const LAY = /* glsl */ `
+uniform sampler2D uLay; // height of the ground
+uniform float uLayHalf; // half the width that it covers, or 0
+float layAt(vec2 at, float otherwise) {
+  if (uLayHalf <= 0.0 || max(abs(at.x), abs(at.y)) >= uLayHalf) return otherwise;
+  return texture(uLay, at / uLayHalf * 0.5 + 0.5).r;
+}
+`;
+
 /** Everything that lights a surface: star, sky, night, and the colony itself. */
 export const LIGHT = /* glsl */ `
 uniform highp sampler2DShadow uShadow0;
@@ -106,6 +116,11 @@ uniform mat4 uLampMatrix;
 uniform highp sampler2DShadow uLampShadow;
 uniform mat4 uLampBackMatrix; // the same lamp, looking into its room
 uniform highp sampler2DShadow uLampBackShadow;
+${LAY}
+/** Height above the ground near the settlement. Nothing lies below a deck in the clouds. */
+float aboveGround(vec3 p) {
+  return uLayHalf > 0.0 ? max(p.y - layAt(p.xz, p.y), 0.0) : p.y < -30.0 ? 60.0 : max(p.y, 0.0);
+}
 
 float tap(highp sampler2DShadow map, vec3 at, float texel) {
   float sum = 0.0;
@@ -250,7 +265,7 @@ Light lightAt(vec3 p, vec3 n, float open, vec3 ground) {
   vec2 at = (p.xz - uPoolArea.xy) / uPoolArea.z;
   if (max(abs(at.x), abs(at.y)) < 1.0 && uPoolArea.z > 0.0) {
     vec4 pool = texture(uPools, at * 0.5 + 0.5);
-    float low = exp(-max(p.y, 0.0) * 0.45) * smoothstep(-90.0, -30.0, p.y);
+    float low = exp(-aboveGround(p) * 0.45);
     light.colony = uWindowLight * pool.rgb * low * (0.45 + 0.55 * upward);
   }
   light.colony += uWindowLight * lampReach(p, n) * uLampPosition.w;
@@ -262,6 +277,6 @@ float standingShade(vec3 p) {
   vec2 at = (p.xz - uPoolArea.xy) / uPoolArea.z;
   if (max(abs(at.x), abs(at.y)) >= 1.0 || uPoolArea.z <= 0.0) return 1.0;
   float shade = texture(uPools, at * 0.5 + 0.5).a;
-  return 1.0 - clamp(shade, 0.0, 0.85) * exp(-max(p.y, 0.0) * 0.5) * smoothstep(-90.0, -30.0, p.y);
+  return 1.0 - clamp(shade, 0.0, 0.85) * exp(-aboveGround(p) * 0.5);
 }
 `;

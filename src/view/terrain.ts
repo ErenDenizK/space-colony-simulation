@@ -447,8 +447,9 @@ export class Terrain {
       const distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
       if (distance < pad.outer) {
         const keep = smoothstep(pad.inner, pad.outer, distance);
-        // Streets need gentle ground, though not a table.
-        height = lerp(pad.height + (height - pad.height) * 0.2, height, keep);
+        // Streets need gentle ground, though not a table. Nobody moves the water's edge.
+        const beach = smoothstep(this.seaLevel + 9, this.seaLevel, height);
+        height = lerp(pad.height + (height - pad.height) * 0.2, height, Math.max(keep, beach));
         rock *= keep;
         dune *= keep;
       }
@@ -522,75 +523,4 @@ export function directionFromSite(frame: SiteFrame, x: number, y: number, z: num
     frame.east[1] * x + frame.up[1] * h + frame.south[1] * z,
     frame.east[2] * x + frame.up[2] * h + frame.south[2] * z,
   ]);
-}
-
-/**
- * Finds the place for the settlement: flat ground with rock walls in sight.
- *
- * The latitude comes from the planet's parameters. Only the longitude, which
- * the simulation leaves open, is chosen for the view.
- */
-export function findSite(terrain: Terrain, angleDegrees: number, tidallyLocked: boolean): Vector {
-  const latitude = ((tidallyLocked ? 90 - angleDegrees : angleDegrees) * Math.PI) / 180;
-  const R = terrain.look.radius;
-  let best: Vector = [1, 0, 0];
-  let bestScore = -Infinity;
-  for (let i = 0; i < 260; i += 1) {
-    const longitude = (i * 2.399963229728653) % (Math.PI * 2);
-    const lat = latitude + (((i % 7) - 3) / 3) * 0.05;
-    const flat = Math.cos(lat);
-    const up: Vector = [flat * Math.cos(longitude), Math.sin(lat), flat * Math.sin(longitude)];
-    const frame = frameAt(up, R);
-    const center = terrain.sample(up, 60);
-    if (terrain.look.cloudWorld) return up;
-    let score = -Math.max(0, 14 - center.aboveSea) * 4 - center.rock * 40;
-    // Low, open ground reads better than a ledge.
-    let rough = 0;
-    for (let a = 0; a < 8; a += 1) {
-      for (const r of [170, 380, 620]) {
-        const angle = (a / 8) * Math.PI * 2 + r;
-        const s = terrain.sample(
-          directionFromSite(frame, Math.cos(angle) * r, 0, Math.sin(angle) * r),
-          60,
-        );
-        rough += Math.abs(s.height - center.height) * (r < 400 ? 1 : 0.5) + s.rock * 25;
-        if (s.aboveSea < 6) rough += r < 400 ? 60 : 8;
-      }
-    }
-    score -= rough * 0.09;
-    let walls = 0;
-    for (let a = 0; a < 16; a += 1) {
-      let highest = 0;
-      for (const r of [950, 1400, 1950, 2600]) {
-        const angle = (a / 16) * Math.PI * 2;
-        const s = terrain.sample(
-          directionFromSite(frame, Math.cos(angle) * r, 0, Math.sin(angle) * r),
-          120,
-        );
-        // The planet curves away, so distant walls have to be taller.
-        const seen = (s.height - center.height - (r * r) / (2 * R)) / r;
-        highest = Math.max(highest, seen);
-      }
-      // Walls frame the view best when they stay low enough to leave room for sky.
-      walls += (highest < 0.13 ? highest : 0.13 - (highest - 0.13) * 2.2) * 8;
-    }
-    // A coast in reach gives a place an edge that can be seen from space.
-    if (terrain.look.sea.kind !== 'none') {
-      let water = 0;
-      for (let a = 0; a < 12; a += 1)
-        for (const r of [2200, 4200, 7000]) {
-          const angle = (a / 12) * Math.PI * 2;
-          const d = directionFromSite(frame, Math.cos(angle) * r, 0, Math.sin(angle) * r);
-          if (terrain.sample(d, 250).aboveSea < 0) water += 1 / 36;
-        }
-      score += 26 * Math.min(water, 0.45) - 60 * Math.max(0, water - 0.6);
-    }
-    // Walls on some sides and an open view on the others.
-    score += Math.min(walls, 8) * 5 - Math.max(0, walls - 10) * 5;
-    if (score > bestScore) {
-      bestScore = score;
-      best = up;
-    }
-  }
-  return best;
 }

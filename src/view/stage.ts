@@ -208,6 +208,17 @@ function climateTexture(climate: ClimateLook): DataTexture {
   return texture;
 }
 
+function layTexture(lay: WorldData['lay']): DataTexture {
+  const { heights, size } = lay ?? { heights: new Float32Array(1), size: 1 };
+  const half = Uint16Array.from(heights, (height) => DataUtils.toHalfFloat(height));
+  const texture = new DataTexture(half, size, size, RedFormat, HalfFloatType);
+  texture.minFilter = LinearFilter;
+  texture.magFilter = LinearFilter;
+  texture.unpackAlignment = 1;
+  texture.needsUpdate = true;
+  return texture;
+}
+
 function cloudTexture(clouds: CloudMap | null): DataTexture {
   const { data, width, height } = clouds ?? { data: new Uint8Array(1), width: 1, height: 1 };
   const texture = new DataTexture(data, width, height, RedFormat, UnsignedByteType);
@@ -418,6 +429,8 @@ export class Stage {
       uGrain: value(new Vector3()),
       uSeam: value(new Vector4()),
       uSoil: value(new Vector3()),
+      uLay: value<Texture | null>(null),
+      uLayHalf: value(0),
       uBelts: value(new Vector2()),
       uDeckShade: value(new Vector4()),
       uWorn: value<Texture | null>(null),
@@ -590,7 +603,7 @@ export class Stage {
     set('uHaze', vector(look.haze.extinction));
     set('uHazeAlbedo', vector(look.haze.albedo));
     set('uHazeForward', vector(look.haze.forward));
-    for (const name of ['uTransmittance', 'uScatter', 'uSky', 'uStrata'])
+    for (const name of ['uTransmittance', 'uScatter', 'uSky', 'uStrata', 'uLay'])
       (this.shared[name]!.value as Texture | null)?.dispose();
     set('uTransmittance', tableTexture(air.transmittance));
     set('uScatter', tableTexture(air.scatter));
@@ -630,6 +643,8 @@ export class Stage {
     set('uGrain', new Vector3(look.grain.streaks, look.grain.pits, look.grain.nets));
     set('uSeam', new Vector4(...look.ground.seamColor, look.landforms.plates));
     set('uSoil', new Vector3(...world.soil));
+    set('uLay', layTexture(world.lay));
+    set('uLayHalf', world.lay?.half ?? 0);
     (this.shared.uClimate!.value as Texture | null)?.dispose();
     set('uClimate', climateTexture(look.climate));
     set('uTurn', [

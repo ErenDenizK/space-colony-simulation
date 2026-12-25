@@ -5,7 +5,7 @@ import { smoothstep } from '../core/math.ts';
 import { DAYS_PER_YEAR, type ColonyState } from '../core/colony/types.ts';
 import type { Planet } from '../core/planet/parameters.ts';
 import { derivePlanet, type PlanetFacts } from '../core/planet/physics.ts';
-import { descentPose, type DescentPath } from './descent.ts';
+import { clearOf, descentPose, type DescentPath, type Obstacle } from './descent.ts';
 import { objectModel } from './objects/catalog.ts';
 import { MAX_WINDOW_SLOTS } from './objects/model.ts';
 import { figureOf } from './objects/people.ts';
@@ -18,7 +18,8 @@ import { starDirection } from './sky.ts';
 import { Stage, type EyePose, type Quality, type TargetWindow } from './stage.ts';
 import type { Terrain } from './terrain.ts';
 import { assignWindows, windowLights, type Stay } from './windows.ts';
-import { groundAt, terrainOf, type WorldData } from './world.ts';
+import { fitPattern } from './look.ts';
+import { groundAt, shoreAt, terrainOf, type WorldData } from './world.ts';
 
 /** Days that a new structure takes to rise in the picture. */
 const RISE_DAYS = 40;
@@ -146,9 +147,10 @@ export class ColonyView {
           Math.abs(groundAt(world, terrain, x + 14, z) - y),
           Math.abs(groundAt(world, terrain, x, z + 14) - y),
         );
-        return { y, steep: lean > 5 };
+        const { wet, aboveSea } = shoreAt(world, terrain, x, z);
+        return { y, steep: lean > 5 || aboveSea < 1.2, wet };
       },
-      world.look.cloudWorld ? null : world.look.pattern,
+      world.look.cloudWorld ? null : fitPattern(world.look.pattern, world.against),
       world.front,
       this.planet.id,
     );
@@ -441,7 +443,21 @@ export class ColonyView {
       const right = wrap(toStar + 1.75 - heading);
       orbitHeading = heading + (Math.abs(left) < Math.abs(right) ? left : right);
     }
-    this.path = {
+    const obstacles: Obstacle[] = [];
+    if (!world.look.cloudWorld)
+      this.plan?.placements.forEach((p) => {
+        if (p === placement || Math.hypot(p.x - window.x, p.z - window.z) > 900) return;
+        if (p.kind === 'boulder' || p.kind === 'mast' || p.kind === 'wind-turbine') return;
+        const model = objectModel(p.kind, p.variant);
+        // The ship comes and goes, so the eye always leaves it room.
+        obstacles.push({
+          x: p.x,
+          z: p.z,
+          radius: Math.max(model.width, model.depth) * 0.5,
+          top: p.y + model.height,
+        });
+      });
+    this.path = clearOf(obstacles, {
       window,
       heading,
       orbitHeading,
@@ -449,7 +465,7 @@ export class ColonyView {
       airTop: world.look.airTop,
       floating: world.look.cloudWorld,
       ground: (x, z) => groundAt(world, terrain, x, z),
-    };
+    });
   }
 
   /**

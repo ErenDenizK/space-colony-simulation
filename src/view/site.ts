@@ -1,0 +1,175 @@
+/**
+ * Where the settlement stands, and which way it looks.
+ *
+ * The latitude comes from the planet's parameters. The simulation leaves the
+ * longitude open, so the picture chooses it: a place where the strongest
+ * feature of the planet, a coast or a wall of rock, can be seen from the town.
+ * The town, the way homes face, and the approach of the eye all follow from it.
+ */
+
+import {
+  directionFromSite,
+  frameAt,
+  type SiteFrame,
+  type Terrain,
+  type Vector,
+} from './terrain.ts';
+
+export interface Site {
+  up: Vector;
+  /** Direction that the settlement looks toward, as an angle around y. */
+  front: number;
+  /** What the settlement lies against. */
+  against: 'shore' | 'wall' | 'nothing';
+}
+
+/** Radii, in meters, at which the water's edge is looked for, and at which walls are measured. */
+const NEAR = [80, 130, 180, 240, 310, 400, 620, 950];
+const FAR = [520, 800, 1200, 1750, 2500, 3300];
+
+interface Around {
+  /** Distance to the water in each direction, or infinity. */
+  shore: number[];
+  /** How far the water goes on beyond its edge, from 0 to 1. */
+  open: number[];
+  /** Highest rise of the land in each direction, as a slope seen from the settlement. */
+  rise: number[];
+  rough: number;
+}
+
+function lookAround(terrain: Terrain, up: Vector, parts: number, height: number): Around {
+  const frame = frameAt(up, terrain.look.radius);
+  const around: Around = { shore: [], open: [], rise: [], rough: 0 };
+  const wet = terrain.look.sea.kind !== 'none';
+  for (let i = 0; i < parts; i += 1) {
+    const angle = (i / parts) * Math.PI * 2;
+    const at = (r: number, spacing: number) =>
+      terrain.sample(
+        directionFromSite(frame, Math.sin(angle) * r, 0, Math.cos(angle) * r),
+        spacing,
+      );
+    let shore = Infinity;
+    let open = 0;
+    let beyond = 0;
+    for (const r of NEAR) {
+      if (!wet && r > 400) break;
+      const s = at(r, 40);
+      if (s.aboveSea < 0) {
+        if (r < shore) shore = r;
+        open += 1;
+      }
+      if (shore < Infinity) beyond += 1;
+      else if (r <= 400) around.rough += (Math.abs(s.height - height) + s.rock * 30) / parts;
+    }
+    around.shore.push(shore);
+    around.open.push(beyond > 0 ? open / beyond : 0);
+    let highest = 0;
+    for (const r of FAR) {
+      // The planet curves away, so distant walls have to be taller.
+      const seen = (at(r, 120).height - height - (r * r) / (2 * terrain.look.radius)) / r;
+      highest = Math.max(highest, seen);
+    }
+    around.rise.push(highest);
+  }
+  return around;
+}
+
+/** Walls frame a view best when they stay low enough to leave room for the sky. */
+function framing(rise: number): number {
+  return rise < 0.17 ? rise / 0.17 : Math.max(0, 1 - (rise - 0.17) * 9);
+}
+
+interface Rated {
+  score: number;
+  front: number;
+  against: Site['against'];
+}
+
+/** `fixedStar` is the height of a star that never moves, in radians. */
+function rate(terrain: Terrain, up: Vector, parts: number, fixedStar: number | null): Rated {
+  const center = terrain.sample(up, 60);
+  if (center.aboveSea < 3) return { score: -Infinity, front: 0, against: 'nothing' };
+  const { shore, open, rise, rough } = lookAround(terrain, up, parts, center.height);
+  let best: Rated = { score: -Infinity, front: 0, against: 'nothing' };
+  const wide = Math.round(parts / 8);
+  for (let i = 0; i < parts; i += 1) {
+    const angle = (i / parts) * Math.PI * 2;
+    let water = 0;
+    let behind = 0;
+    let ahead = 0;
+    let near = 0;
+    for (let k = -wide; k <= wide; k += 1) {
+      const front = (i + k + parts) % parts;
+      const back = (front + Math.round(parts / 2)) % parts;
+      const far = shore[front]!;
+      water += (far >= 130 && far <= 240 ? 1 : far >= 80 && far <= 310 ? 0.45 : 0) * open[front]!;
+      if (shore[back]! < 420) near += 1;
+      behind += framing(rise[back]!);
+      ahead += rise[front]!;
+    }
+    const count = 2 * wide + 1;
+    water /= count;
+    behind /= count;
+    let score = 34 * water + 24 * behind - (70 * ahead) / count - (30 * near) / count;
+    // A star that never moves stands in the north. Homes turn their windows to the shade, and
+    // the star's glow stays in the picture, to one side.
+    if (fixedStar !== null) score += 9 * Math.cos(angle - 0.6);
+    if (score > best.score)
+      best = {
+        score,
+        front: angle,
+        against: water > 0.5 ? 'shore' : behind > 0.35 ? 'wall' : 'nothing',
+      };
+  }
+  if (fixedStar !== null) {
+    // Land in front of a star that never moves would leave the settlement in the dark for good.
+    const north = Math.round(parts / 2);
+    const high = Math.max(...[-1, 0, 1].map((k) => rise[north + k]!));
+    best.score -= 260 * Math.max(0, high - Math.sin(fixedStar) * 0.6);
+  }
+  best.score -= rough * 0.42 + center.rock * 40 + Math.max(0, center.aboveSea - 45) * 0.1;
+  return best;
+}
+
+function nearby(terrain: Terrain, up: Vector, angle: number, r: number): Vector {
+  const frame: SiteFrame = frameAt(up, terrain.look.radius);
+  return directionFromSite(frame, Math.sin(angle) * r, 0, Math.cos(angle) * r);
+}
+
+/** Looks at places all around the planet, and then more closely around the best ones. */
+export function chooseSite(terrain: Terrain, angleDegrees: number, tidallyLocked: boolean): Site {
+  const latitude = ((tidallyLocked ? 90 - angleDegrees : angleDegrees) * Math.PI) / 180;
+  /** Height of a star that never moves, in radians. */
+  const fixedStar = tidallyLocked ? latitude : null;
+  const at = (longitude: number, lat: number): Vector => [
+    Math.cos(lat) * Math.cos(longitude),
+    Math.sin(lat),
+    Math.cos(lat) * Math.sin(longitude),
+  ];
+  if (terrain.look.cloudWorld)
+    return { up: at(0, latitude - 0.05), front: 0.6, against: 'nothing' };
+  const seen: { up: Vector; rated: Rated }[] = [];
+  for (let i = 0; i < 280; i += 1) {
+    const longitude = (i * 2.399963229728653) % (Math.PI * 2);
+    const up = at(longitude, latitude + (((i % 7) - 3) / 3) * 0.05);
+    seen.push({ up, rated: rate(terrain, up, 12, fixedStar) });
+  }
+  seen.sort((a, b) => b.rated.score - a.rated.score);
+  let best: Site & { score: number } = {
+    up: seen[0]!.up,
+    front: 0,
+    against: 'nothing',
+    score: -Infinity,
+  };
+  for (const { up } of seen.slice(0, 7))
+    for (const [angle, r] of [[0, 0], ...ring(8, 130), ...ring(8, 270)] as const) {
+      const place = nearby(terrain, up, angle, r);
+      const rated = rate(terrain, place, 24, fixedStar);
+      if (rated.score > best.score) best = { up: place, ...rated };
+    }
+  return { up: best.up, front: best.front, against: best.against };
+}
+
+function ring(count: number, r: number): [number, number][] {
+  return Array.from({ length: count }, (_, i) => [((i + 0.5) / count) * Math.PI * 2, r]);
+}

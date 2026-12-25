@@ -8,6 +8,7 @@
  */
 
 import type { Structure, StructureKind } from '../core/colony/types.ts';
+import { clamp, smoothstep } from '../core/math.ts';
 import { RandomStream } from '../core/random.ts';
 import type { Pattern } from './look.ts';
 import { objectModel, type ObjectKind } from './objects/catalog.ts';
@@ -36,7 +37,16 @@ export interface SettlementPlan {
 }
 
 /** Height of the ground at a place, and whether anything can stand there. */
-export type GroundProbe = (x: number, z: number) => { y: number; steep: boolean };
+export type GroundProbe = (
+  x: number,
+  z: number,
+) => {
+  y: number;
+  /** Too steep or too wet to build on. */
+  steep: boolean;
+  /** Under water or ice. */
+  wet?: boolean;
+};
 
 interface Slot {
   x: number;
@@ -76,10 +86,19 @@ function ahead(front: number, right: number, forward: number): { x: number; z: n
   return { x: right * c + forward * s, z: forward * c - right * s };
 }
 
-function homeSlots(pattern: Pattern, front: number, random: RandomStream): Slot[] {
+function homeSlots(
+  pattern: Pattern,
+  front: number,
+  probe: GroundProbe,
+  random: RandomStream,
+): Slot[] {
   switch (pattern) {
     case 'lanes':
       return laneSlots(front, random);
+    case 'ring':
+      return ringSlots(front, random);
+    case 'strand':
+      return strandSlots(front, probe, random);
     case 'rows':
       return rowSlots(front, random);
     case 'yards':
@@ -159,23 +178,113 @@ function streetSlots(front: number, random: RandomStream): Slot[] {
   return slots;
 }
 
-/** Lanes of homes around a small square, filled from the middle outward. */
+/**
+ * Curved lanes with doors on both sides, filled from the middle outward. Homes on the two
+ * sides of a lane look at each other, and gardens lie between their backs.
+ */
 function laneSlots(front: number, random: RandomStream): Slot[] {
   const slots: Slot[] = [];
-  for (let lane = 0; lane < 16; lane += 1) {
-    const r = 34 + lane * 33;
-    const step = 20.5 / r;
-    const half = Math.floor(1.95 / step);
+  for (let row = 0; row < 16; row += 1) {
+    // The first row looks out over the lane, the next one looks back at it.
+    const inward = row % 2 === 1;
+    const r = 36 + Math.floor(row / 2) * 47 + (inward ? 29 : 0);
+    const step = 19.5 / r;
+    const half = Math.floor(1.75 / step);
     for (let i = -half; i <= half; i += 1) {
-      const angle = (i + (lane % 2) * 0.5) * step + random.between(-0.09, 0.09) * step;
-      const skip = random.uniform();
-      const at = place(front, angle, r + random.between(-2, 2));
+      const angle = (i + (inward ? 0.5 : 0)) * step + random.between(-0.09, 0.09) * step;
+      const gap = random.chance(0.1 + 0.012 * row);
       slots.push({
-        ...at,
-        heading: front + angle + random.between(-0.1, 0.1),
+        ...place(front, angle, r + random.between(-1.5, 1.5)),
+        heading: front + angle + (inward ? Math.PI : 0) + random.between(-0.07, 0.07),
         // Some places stay empty for a long time, which keeps the lanes loose.
-        cost: r * (1 + 0.16 * angle * angle) + (skip < 0.14 ? 160 : 0) + random.between(0, 26),
+        cost: r * (1 + 0.2 * angle * angle) + (gap ? 170 : 0) + random.between(0, 22),
       });
+    }
+  }
+  return slots;
+}
+
+/** Homes in rings around an open square. Four ways lead out between them. */
+function ringSlots(front: number, random: RandomStream): Slot[] {
+  const slots: Slot[] = [];
+  for (let row = 0; row < 14; row += 1) {
+    // The first ring looks at the square, the next stands back to back with it.
+    const inward = row % 2 === 0;
+    const r = 52 + Math.floor(row / 2) * 45 + (inward ? 0 : 16);
+    const count = Math.floor((Math.PI * 2 * r) / 19.5);
+    const loose = 0.04 + 0.03 * row;
+    for (let i = 0; i < count; i += 1) {
+      const turn = ((i + (row % 2) * 0.5) / count) * Math.PI * 2;
+      const around = Math.atan2(Math.sin(turn), Math.cos(turn));
+      // Ways out run between the quarters.
+      const way = Math.abs(((around / (Math.PI / 2) + 4.5) % 1) - 0.5) * (Math.PI / 2) * r;
+      const gap = random.chance(loose);
+      if (way < 11 && row > 0) continue;
+      if (row === 0 && Math.abs(around) < 0.42) continue;
+      slots.push({
+        ...place(front, around, r + random.between(-1, 1)),
+        heading: front + around + (inward ? Math.PI : 0) + random.between(-0.04, 0.04),
+        // The circle begins beside the school and closes toward the front.
+        cost:
+          Math.floor(row / 2) * 46 +
+          (inward ? 0 : 16) +
+          (Math.PI - Math.abs(around)) * 26 +
+          (gap ? 150 : 0) +
+          random.between(0, 14),
+      });
+    }
+  }
+  return slots;
+}
+
+/** Rows that follow the water's edge, as seen from the settlement's square. */
+function strandSlots(front: number, probe: GroundProbe, random: RandomStream): Slot[] {
+  const step = 20;
+  const reach = 24;
+  const raw: number[] = [];
+  for (let i = -reach; i <= reach; i += 1) {
+    let forward = -60;
+    while (forward < 330) {
+      const { x, z } = ahead(front, i * step, forward);
+      if (probe(x, z).wet) break;
+      forward += 8;
+    }
+    raw.push(forward);
+  }
+  // Homes keep to the long lines of the shore and leave out its small bays.
+  const line = raw.map((_, i) => {
+    let sum = 0;
+    let weight = 0;
+    for (let k = -4; k <= 4; k += 1) {
+      const value = raw[clamp(i + k, 0, raw.length - 1)]!;
+      sum += value * (5 - Math.abs(k));
+      weight += 5 - Math.abs(k);
+    }
+    return Math.min(sum / weight, raw[i]! + 6, 250);
+  });
+  const shoreAt = (right: number): number => {
+    const at = clamp(right / step + reach, 0, line.length - 1.001);
+    const i = Math.floor(at);
+    return line[i]! + (line[i + 1]! - line[i]!) * (at - i);
+  };
+  const slots: Slot[] = [];
+  for (let row = 0; row < 12; row += 1) {
+    // Pairs of rows share a street. Those nearest to the water look out over it.
+    const inland = 32 + Math.floor(row / 2) * 62 + (row % 2) * 31;
+    const back = row % 2 === 1 && row > 1;
+    let right = -reach * step + (row % 2) * 9.5;
+    while (right < reach * step) {
+      const slope = clamp((shoreAt(right + 24) - shoreAt(right - 24)) / 48, -0.7, 0.7);
+      const forward = shoreAt(right) - inland + random.between(-2.5, 2.5);
+      const gap = random.chance(0.08 + 0.02 * row);
+      if (!gap)
+        slots.push({
+          ...ahead(front, right, forward),
+          heading: front - Math.atan(slope) + (back ? Math.PI : 0) + random.between(-0.05, 0.05),
+          cost: Math.abs(right) * (0.72 - 0.02 * row) + row * 34 + random.between(0, 24),
+        });
+      // Closer together near the middle, and scattered toward both ends.
+      right += (18.4 + 9 * smoothstep(90, 330, Math.abs(right))) * Math.hypot(1, slope * 0.5);
     }
   }
   return slots;
@@ -219,14 +328,23 @@ function fieldSlots(
   return slots;
 }
 
-function groundSlots(pattern: Pattern, front: number, key: string): Record<District, Slot[]> {
+function groundSlots(
+  pattern: Pattern,
+  front: number,
+  probe: GroundProbe,
+  key: string,
+): Record<District, Slot[]> {
   const random = new RandomStream(key, 'slots');
   const sorted = (slots: Slot[]): Slot[] => slots.sort((a, b) => a.cost - b.cost);
   const behind = Math.PI;
+  // Homes around a square need room on all sides.
+  const round = pattern === 'ring';
   return {
-    homes: sorted(homeSlots(pattern, front, random)),
-    works: sorted(fieldSlots(front, behind, 0.62, 74, 37, 40, 5, true, random)),
-    gardens: sorted(fieldSlots(front, behind + 1.22, 0.5, 112, 29, 50, 1.5, true, random)),
+    homes: sorted(homeSlots(pattern, front, probe, random)),
+    works: sorted(fieldSlots(front, behind, 0.62, round ? 128 : 74, 37, 40, 5, true, random)),
+    gardens: sorted(
+      fieldSlots(front, behind + 1.22, 0.5, round ? 150 : 112, 29, 50, 1.5, true, random),
+    ),
     panels: sorted(fieldSlots(front, behind - 1.2, 0.42, 190, 66, 78, 2, false, random)),
     reactors: sorted(fieldSlots(front, behind + 0.42, 0.25, 420, 70, 70, 10, true, random)),
     wells: sorted(fieldSlots(front, behind - 0.15, 0.95, 250, 84, 84, 20, true, random)),
@@ -257,7 +375,7 @@ function planOnGround(
   front: number,
   key: string,
 ): SettlementPlan {
-  const slots = groundSlots(pattern, front, key);
+  const slots = groundSlots(pattern, front, probe, key);
   const next: Record<District, number> = {
     homes: 0,
     works: 0,
@@ -279,23 +397,36 @@ function planOnGround(
       variant,
       structure,
       x: slot.x,
-      y: probe(slot.x, slot.z).y,
+      // The doorstep meets the ground. The back digs into a slope or stands on its footing.
+      y: probe(
+        slot.x + Math.sin(slot.heading) * model.depth * 0.4,
+        slot.z + Math.cos(slot.heading) * model.depth * 0.4,
+      ).y,
       z: slot.z,
       heading: slot.heading,
       scale: 1,
     });
   };
 
-  put('mast', null, { ...place(front, 0.4, 7), heading: front, cost: 0 }, 0);
-  const pad = { ...place(front, 1.02, 205), heading: front, cost: 0 };
+  const round = pattern === 'ring';
+  const mast = round ? ahead(front, 27, -72) : place(front, 0.4, 7);
+  put('mast', null, { ...mast, heading: front, cost: 0 }, 0);
+  // Ships come down beside the homes, on the first side with solid ground.
+  const landing =
+    [1.02, 1.5, -1.35, 2.1, -1.9, 2.7]
+      .map((angle) => place(front, angle, round ? 235 : 205))
+      .find(({ x, z }) => !probe(x, z).steep) ?? place(front, 1.02, 205);
+  const pad = { ...landing, heading: front, cost: 0 };
   put('landing-pad', null, pad, 0);
   put('landing-ship', null, pad, 0);
   // Nobody builds where a ship might come down.
   taken.push({ x: pad.x, z: pad.z, r: 62 });
   // The first school and the first clinic face the square. They are the heart of the place.
   const heart: Partial<Record<StructureKind, Slot>> = {
-    school: { ...ahead(front, -9, -33), heading: front, cost: 0 },
-    clinic: { ...ahead(front, 29, -20), heading: front - 0.9, cost: 0 },
+    school: { ...(round ? ahead(front, 0, -52) : ahead(front, -9, -33)), heading: front, cost: 0 },
+    clinic: round
+      ? { ...ahead(front, 44, -30), heading: front - 0.96, cost: 0 }
+      : { ...ahead(front, 29, -20), heading: front - 0.9, cost: 0 },
   };
   for (const slot of Object.values(heart)) taken.push({ x: slot.x, z: slot.z, r: 16 });
 

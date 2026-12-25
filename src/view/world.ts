@@ -7,17 +7,11 @@ import { buildCloudMap, type CloudMap } from './clouds.ts';
 import { createLook, type Look } from './look.ts';
 import { Noise } from './noise.ts';
 import { buildTerrainMesh, type TerrainMeshData } from './terrain-mesh.ts';
-import {
-  Terrain,
-  directionFromSite,
-  findSite,
-  frameAt,
-  type SiteFrame,
-  type Vector,
-} from './terrain.ts';
+import { chooseSite, type Site } from './site.ts';
+import { Terrain, directionFromSite, frameAt, type SiteFrame, type Vector } from './terrain.ts';
 
 /** Radius of the level ground under a settlement, and where it runs out, in meters. */
-const PAD = { inner: 330, outer: 820 };
+const PAD = { inner: 190, outer: 430 };
 
 export interface WorldData {
   look: Look;
@@ -26,8 +20,11 @@ export interface WorldData {
   mesh: TerrainMeshData;
   /** Null for a clear sky. */
   clouds: CloudMap | null;
-  /** Direction that homes look toward: away from the finest view, which stays behind them. */
+  /** Direction that the settlement looks toward. The finest view stays behind it. */
   front: number;
+  against: Site['against'];
+  /** Heights of the ground around the settlement, row by row, or null where decks float. */
+  lay: { heights: Float32Array<ArrayBuffer>; size: number; half: number } | null;
   /** Share of the second kind of soil at the settlement, and how it changes per meter along x and z. */
   soil: [number, number, number];
 }
@@ -37,7 +34,7 @@ export function buildWorld(planet: Planet, segments: number): WorldData {
   const look = createLook(planet, facts);
   const terrain = new Terrain(look);
   const { siteAngleDegrees, tidallyLocked } = planet.parameters;
-  const up = findSite(terrain, siteAngleDegrees, tidallyLocked);
+  const { up, front, against } = chooseSite(terrain, siteAngleDegrees, tidallyLocked);
   const frame = prepareSite(terrain, up);
   return {
     look,
@@ -45,9 +42,24 @@ export function buildWorld(planet: Planet, segments: number): WorldData {
     frame,
     mesh: buildTerrainMesh(terrain, frame, segments),
     clouds: buildCloudMap(look, planet.parameters, frame),
-    front: chooseFront(terrain, frame, tidallyLocked),
+    front,
+    against,
     soil: soilAround(terrain, frame),
+    lay: look.cloudWorld ? null : layAround(terrain, frame),
   };
+}
+
+function layAround(terrain: Terrain, frame: SiteFrame): WorldData['lay'] {
+  const size = 280;
+  const half = 420;
+  const heights = new Float32Array(size * size);
+  for (let row = 0; row < size; row += 1)
+    for (let i = 0; i < size; i += 1) {
+      const x = ((i + 0.5) / size - 0.5) * 2 * half;
+      const z = ((row + 0.5) / size - 0.5) * 2 * half;
+      heights[row * size + i] = heightAt(terrain, frame, x, z, 3);
+    }
+  return { heights, size, half };
 }
 
 function soilAround(terrain: Terrain, frame: SiteFrame): [number, number, number] {
@@ -76,46 +88,31 @@ export function terrainOf(world: WorldData): Terrain {
 
 /** Height of the ground at a place near the settlement, in the settlement's own frame. */
 export function groundAt(world: WorldData, terrain: Terrain, x: number, z: number): number {
-  const s = terrain.sample(directionFromSite(world.frame, x, 0, z), 2);
-  const R = world.look.radius + s.height;
-  // The ground falls away with distance, because the planet is round.
-  return Math.sqrt(Math.max(0, R * R - x * x - z * z)) - world.frame.distance;
+  return heightAt(terrain, world.frame, x, z, 2);
 }
 
-function chooseFront(terrain: Terrain, frame: SiteFrame, tidallyLocked: boolean): number {
-  if (terrain.look.cloudWorld) return 0.6;
-  const parts = 24;
-  const center = frame.distance - terrain.look.radius;
-  const walls: number[] = [];
-  for (let i = 0; i < parts; i += 1) {
-    const angle = (i / parts) * Math.PI * 2;
-    let highest = 0;
-    for (const r of [900, 1300, 1800, 2500, 3300]) {
-      const d = directionFromSite(frame, Math.sin(angle) * r, 0, Math.cos(angle) * r);
-      const rise = terrain.sample(d, 120).height - center - (r * r) / (2 * terrain.look.radius);
-      highest = Math.max(highest, rise / r);
-    }
-    walls.push(highest < 0.13 ? highest : Math.max(0, 0.13 - (highest - 0.13) * 2));
-  }
-  let best = 0;
-  let bestScore = -Infinity;
-  for (let i = 0; i < parts; i += 1) {
-    const angle = (i / parts) * Math.PI * 2;
-    let score = 0;
-    for (let k = -3; k <= 3; k += 1) {
-      const behind = walls[(i + parts / 2 + k + parts) % parts]!;
-      const ahead = walls[(i + k + parts) % parts]!;
-      score += (behind - ahead * 0.6) * (4 - Math.abs(k));
-    }
-    // A star that never moves stands in the north. Homes turn their windows to the shade, and
-    // the star's glow stays in the picture, to one side.
-    if (tidallyLocked) score += 4 * Math.cos(angle - 0.6);
-    if (score > bestScore) {
-      bestScore = score;
-      best = angle;
-    }
-  }
-  return best;
+function heightAt(
+  terrain: Terrain,
+  frame: SiteFrame,
+  x: number,
+  z: number,
+  spacing: number,
+): number {
+  const s = terrain.sample(directionFromSite(frame, x, 0, z), spacing);
+  const R = terrain.look.radius + s.height;
+  // The ground falls away with distance, because the planet is round.
+  return Math.sqrt(Math.max(0, R * R - x * x - z * z)) - frame.distance;
+}
+
+/** Whether a place near the settlement lies under water or ice, and how high it is above both. */
+export function shoreAt(
+  world: WorldData,
+  terrain: Terrain,
+  x: number,
+  z: number,
+): { wet: boolean; aboveSea: number } {
+  const { aboveSea } = terrain.sample(directionFromSite(world.frame, x, 0, z), 2);
+  return { wet: aboveSea < 0, aboveSea };
 }
 
 /** Four kinds of smooth noise in one repeating block, from 0 to 1 with an even spread. */

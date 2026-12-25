@@ -178,15 +178,23 @@ const CREAM: Rgb = [0.8, 0.7, 0.55];
 /**
  * How people set out their homes.
  *
- * - `lanes`: loose, curved lanes, where nothing forces them together.
+ * - `lanes`: curved lanes with doors on both sides, at the foot of a wall of rock.
+ * - `ring`: the same lanes closed around a square, on open plains without shelter.
+ * - `strand`: rows that follow the water's edge.
  * - `rows`: straight rows that turn their backs to a strong wind.
  * - `yards`: small horseshoes around a shared yard, where warmth is precious.
  * - `street`: wall to wall under one long bank of soil, where no air stops the rays.
  */
-export type Pattern = 'lanes' | 'rows' | 'yards' | 'street';
+export type Pattern = 'lanes' | 'ring' | 'strand' | 'rows' | 'yards' | 'street';
 
 /** Wind pressure, in pascals, from which people build in the lee of each other. */
 const PUSHING_WIND = 4;
+
+/** Lets the land around the settlement change the pattern that the climate asks for. */
+export function fitPattern(pattern: Pattern, against: 'shore' | 'wall' | 'nothing'): Pattern {
+  if (against === 'shore') return pattern === 'yards' || pattern === 'street' ? pattern : 'strand';
+  return against === 'nothing' && pattern === 'lanes' ? 'ring' : pattern;
+}
 
 function choosePattern(planet: Planet, facts: PlanetFacts): Pattern {
   const { pressureBar, temperatureKelvin, airDensity } = facts.site;

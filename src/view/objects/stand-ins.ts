@@ -69,6 +69,12 @@ function addBanks(shape: Shape, width: number, height: number, length: number): 
   }
 }
 
+/** Walls go on below the floor, so that nothing hovers over a slope. */
+function addFooting(shape: Shape, width: number, length: number): void {
+  shape.use(shell([0.4, 0.39, 0.37]));
+  shape.box([0, -2.4, 0], [width - 0.25, 2.42, length - 0.9], 0.02);
+}
+
 function archOutline(width: number, height: number, steps = 26): [number, number][] {
   const points: [number, number][] = [];
   for (let i = 0; i <= steps; i += 1) {
@@ -128,6 +134,13 @@ export function house(variant: number): ObjectModel {
   }
   shape.at(0, 0, 0);
   addBanks(shape, width, height, length - 3.3);
+  addFooting(shape, width, length);
+  // Behind the house: a tank, a hatch, and the pipe between them.
+  shape.use({ color: METAL, soiled: 0.5 });
+  shape.lathe([[0.001, 0], [0.62, 0], [0.62, 1.7], [0.45, 1.95], [0.001, 2.02]], 18, [1.5, 0, -length / 2 - 0.15]);
+  shape.bar([1.5, 1.6, -length / 2 - 0.15], [-0.9, 2.35, -length / 2 + 0.55], 0.07, 8);
+  shape.use({ color: [0.3, 0.3, 0.29], gloss: 0.2, soiled: 0.5 });
+  shape.box([-1.2, 0.05, -length / 2 + 0.62], [1.25, 2.0, 0.24], 0.06);
 
   const mirror = variant % 2 === 0 ? 1 : -1;
   const window = { x: -0.85 * mirror, y: 1.92, w: 2.5, h: 1.42 };
@@ -259,6 +272,7 @@ function hall(
     shape.box([0, height * 0.12 * i, front - 0.28], [width * 0.42, 0.06, 0.06], 0.01);
   extras(shape, front);
   addBanks(shape, width, height * 0.7, length - 3);
+  addFooting(shape, width, length);
   return { geometry: shape.build(), width: width + 8, depth: length + 3, height, windows };
 }
 

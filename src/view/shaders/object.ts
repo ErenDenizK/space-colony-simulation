@@ -1,7 +1,7 @@
 /** Everything that people built, with one shader for outside and inside. */
 
 import { WRECK_STEPS } from '../neglect.ts';
-import { AIR, LIGHT } from './air.ts';
+import { AIR, LAY, LIGHT } from './air.ts';
 import { NEAR_AIR, RAY } from './passes.ts';
 import { GROUND } from './terrain.ts';
 
@@ -65,6 +65,7 @@ out vec4 vBar; // drawn radius, size of a pixel, share that is really covered, r
 uniform vec3 cameraPosition;
 uniform float uPixelsPerRadian;
 ${WEAR}
+${LAY}
 void main() {
   vec2 wear = wearOf(state.y);
   vec3 at = position;
@@ -104,8 +105,17 @@ void main() {
 #endif
 #endif
   vec4 world = instanceMatrix * vec4(at, 1.0);
-  vPosition = world.xyz;
   vNormal = mat3(instanceMatrix) * n;
+  if (finish == 1 && uLayHalf > 0.0) {
+    // Soil lies on the ground as it is, uphill and downhill.
+    float lies = instanceMatrix[3].y;
+    world.y += layAt(world.xz, lies) - lies;
+    vec2 e = vec2(2.5, 0.0);
+    vec2 fall = vec2(layAt(world.xz + e.xy, lies) - layAt(world.xz - e.xy, lies),
+      layAt(world.xz + e.yx, lies) - layAt(world.xz - e.yx, lies)) / 5.0;
+    vNormal -= vec3(fall.x, 0.0, fall.y) * max(vNormal.y, 0.0);
+  }
+  vPosition = world.xyz;
   vLocal = position;
   vPlace = instanceMatrix;
   vColor = paint.rgb;
@@ -409,11 +419,14 @@ in vec4 state;
 in mat4 instanceMatrix;
 uniform float uCloudWorld;
 ${WEAR}
+${LAY}
 void main() {
   // Heaped soil keeps its first height here. Its shadow hardly differs.
   float wreck = int(paint.a + 0.5) == 1 ? 0.0 : wearOf(state.y).y;
   vec3 at = int(paint.a + 0.5) == 1 && uCloudWorld > 0.5 ? vec3(0.0) : slumped(position, wreck, state.z);
-  gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(at, 1.0);
+  vec4 world = instanceMatrix * vec4(at, 1.0);
+  if (int(paint.a + 0.5) == 1) world.y += layAt(world.xz, instanceMatrix[3].y) - instanceMatrix[3].y;
+  gl_Position = projectionMatrix * modelViewMatrix * world;
 }
 `;
 
