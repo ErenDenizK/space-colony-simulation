@@ -5,6 +5,7 @@ import { describeBelow } from '../planet/below.ts';
 import { derivePlanet, isDug } from '../planet/physics.ts';
 import { noteArrival } from './arrival.ts';
 import { nitrogenFor, nitrogenNeeded, nitrogenSource } from './air.ts';
+import { landHull, noteFarRock } from './metal.ts';
 import {
   addStructure,
   electronicsFor,
@@ -56,7 +57,7 @@ import {
 } from './types.ts';
 
 /** The rules of this version. Raise it when old experiments no longer replay. */
-export const RULES_VERSION = 15;
+export const RULES_VERSION = 16;
 
 /** Every system, in the order in which it runs. A new system is one more line. */
 export const SYSTEMS: readonly ColonySystem[] = [
@@ -134,6 +135,7 @@ function blankState(experiment: Experiment): ColonyState {
       thinning: null,
       missed: { hands: 0, power: 0 },
     },
+    metal: null,
     power: { generation: 0, demand: 0, lifeSupport: 1, farming: 1, industry: 1 },
     labor: {
       capacity: even(0),
@@ -220,6 +222,7 @@ export function foundColony(experiment: Experiment): ColonyContext {
   }
 
   let cargo = colony.cargoTonnes * 1000 * landedShare(facts);
+  landHull(context, cargo);
   // Stores first: food, water, and air for the first years, then spares. Too many people
   // on too small a ship land with less of everything.
   const stores = {
@@ -309,6 +312,7 @@ export function foundColony(experiment: Experiment): ColonyContext {
     people: state.people.map((person) => person.id),
   });
   noteArrival(context);
+  noteFarRock(context);
   return context;
 }
 
