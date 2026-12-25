@@ -95,8 +95,9 @@ export class ColonyView {
   position = 0;
   /** Whether years pass. The planets in the sky then wait, unless the eye is outside. */
   playing = false;
-  /** Whether years passed when the people outside were last drawn. */
+  /** Whether years passed when the people outside were last drawn, and whether they were seen. */
   private shownPlaying = false;
+  private shownWalkers = false;
   /** Whether the eye stands at the lookout. There it rises with the heap below it. */
   resting = false;
   /** Whether that is down among the stones, and not on the heap. */
@@ -230,6 +231,7 @@ export class ColonyView {
   private refresh(): void {
     const { colonies } = this;
     this.shownPlaying = this.playing;
+    this.shownWalkers = this.areWalkersSeen;
     if (colonies.length === 0) return;
     for (const colony of colonies) colony.moveTo(this.day, this.clock);
     this.keepUp();
@@ -434,8 +436,9 @@ export class ColonyView {
     const circling = this.around?.advance(seconds, { wait, follow: this.position < 0, calm });
     const changing = this.weather(1 - Math.exp(-seconds / WEATHER_SECONDS)) || circling === true;
     let walking = false;
-    if (calm && wait !== this.shownPlaying) {
-      // People stand outside again once the years stand still, and leave when they go on.
+    if (calm && (wait !== this.shownPlaying || (this.areWalkersSeen && !this.shownWalkers))) {
+      // People stand outside again once the years stand still, and leave when they go on. Nobody
+      // has kept them up to date while the eye was too high to see them.
       this.refresh();
       walking = true;
     } else if (this.areWalkersSeen && !calm) {

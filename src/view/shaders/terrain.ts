@@ -730,6 +730,8 @@ void main() {
     color = coverColor(cover, land, planet, altitude, foot, color);
     // The same rock as the body that takes the block's place near the eye. Its size counts as 1.
     if (block) color = rockColor(vPosition, vPosition, up, 1.0, 0.5 * vCover.y - 0.12, vCover.z, away, n);
+    color = blackened(color, settled.dark);
+    skin.powder *= 1.0 - settled.dark;
   }
 
 #ifdef SEA

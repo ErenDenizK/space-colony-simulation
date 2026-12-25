@@ -174,6 +174,21 @@ A calibration factor multiplies a general relation so that a real planet comes o
 | Steepest ground with loose rock | 37°, a height of 0.75 of the distance | Estimated from the slope at which loose rock comes to rest, from memory |
 | Water on the ground | It stands where the ground rises less than 3.5%, and up to 10% in ruts and prints. Steeper ground shows wet streaks | Invented |
 
+### What disasters leave, in the picture only
+
+`src/view/traces.ts`, `src/view/marks.ts`, and `src/view/graves.ts`. The day, the kind, and the building come from the log. No rule reads what they leave.
+
+| What | Rule | How sure |
+| --- | --- | --- |
+| Crater of an impact | 7 to 13 m wide and a fifth as deep, at the wall of the building that was hit | A stone of some 10 to 40 kg does this on the Moon (from memory). Depth as for young craters above. Size and place are invented |
+| Crack of a quake | 0.4 to 0.8 m wide, 0.7 m deep, and up to 26 m long on each side. One side sinks by 15 cm | Invented. The log only says which buildings a quake broke |
+| Soot without air | Lies up to 12 m in front of every opening, black at the opening | Theoretical: the rooms are vented to end the fire, and nothing slows down what flies out. The distance is estimated |
+| Soot in air | Lies up to 4 m in front of the openings. Smoke that rises along the wall is not drawn | Estimated |
+| How long a hollow lasts | It fills by half the growth of a drift, 3 cm a year in full rain, and 2 cm in snow | Invented |
+| How long soot lasts | 0.1 mm of dust hides most of it, which takes three months where sand flies. Rain washes half of it off in a year, and snow covers half in half a year | Estimated thickness, invented rates |
+| Without air | Everything stays | On the Moon, about 0.1 mm of dust settles in a century (from memory), so soot would grow paler toward the end of a run |
+| Stones after a quake | An ordinary quake tilts a stone by about 2° under the gravity of Mars, and by more where things weigh less. No stone leans further than 11° | Invented |
+
 ### Sites and imagined planets
 
 Outside, people need a pressure suit, a mask, or nothing (`planet/suit.ts`). A mask is enough between 0.5 and 4 bar, on Titan as in the clouds of Venus. The limits are theoretical and from memory: below, blood takes up too little oxygen, and above, breathing gets hard.

@@ -96,7 +96,8 @@ export class Flotilla {
   /** How far the raft under an eye is lifted, in meters. High above the town, nothing lifts it. */
   aboard({ x, y, z }: Vector3): Vector3 {
     const steps = nearestCell(x, z, this.fleet.front);
-    const share = this.planes[indexOf(steps) * 4 + 3] === 0 ? 0 : smoothstep(BOARDS.from, BOARDS.to, y);
+    const share =
+      this.planes[indexOf(steps) * 4 + 3] === 0 ? 0 : smoothstep(BOARDS.from, BOARDS.to, y);
     if (share === 0) return new Vector3(x, y, z);
     const moved = riddenAt(this.planes, this.fleet.front, x, y, z);
     return new Vector3(x, y, z).lerp(new Vector3(...moved), share);

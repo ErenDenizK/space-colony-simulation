@@ -21,6 +21,8 @@ An entry is a few lines: what happened, why, and what it cost or saved. Name the
 
 ## 2026-12-25: Batch 2, depth
 
+- **Soot vanished exactly where it should have been blackest.** The map of the ground holds damp above zero and soot below, and a warm building adds damp in a ring. The two cancelled out in front of every door, and only the far rays were left, which looked like a design. When two things share one number, look at the place where both are at work.
+- **A search that finds nothing has to show that it can find something.** A script looked for fires on worlds with air and reported none in 440 runs. It had asked for a field that did not exist, so it had skipped every world. Print how many cases were looked at, not only the hits.
 - **A failing test was right about the picture.** After a new rule for metal, a test said that hunger no longer shows months ahead. The first idea was to loosen the number. The reason was that a broken greenhouse still had its lamps on: the rule had made breakdowns the main cause of hunger, and no sign spoke of them. When a rule changes what kills, look at what the picture says about it.
 - **The lids of a manhole were never boulders.** On a beach, stones of a meter seemed to be sunk to their crowns, so the first repair went into how deep a boulder sits. They were still there afterwards. They were drawn on the ground, by a map that only bends the light, and nothing stood there at all. Switch off one layer at a time before repairing the one that has the name of what you see.
 - **Slopes had swallowed the stones.** Boulders stood level on slopes of 20 degrees, so the ground covered their upper half. A test now asks every side of every block whether it shows, and the old code failed it on every slope that we tried.

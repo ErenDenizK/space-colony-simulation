@@ -7,9 +7,17 @@ import { FINISH, meshOf, type Finish, type ObjectMesh } from './model.ts';
 
 export type Point = readonly [number, number, number];
 
+/**
+ * The hull and the deck of a raft. What the sea does to them is in `src/view/shaders/deck.ts`.
+ *
+ * It is not one of `FINISH`, because designs cannot use it, and a change there makes the tools bake
+ * all objects anew.
+ */
+export const DECK_FINISH = 12;
+
 export interface Paint {
   color: Rgb;
-  finish?: Finish;
+  finish?: Finish | typeof DECK_FINISH;
   /** 0 is chalk, 1 is polished. */
   gloss?: number;
   /** Window slot that lights this surface, for rooms, lamps, and membranes. */

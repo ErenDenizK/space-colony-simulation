@@ -326,7 +326,12 @@ export function namesOnRail(
   level: (x: number, z: number) => number,
 ): Placement[] {
   const deck = level(0, 0) + DECK_HEIGHT;
-  const plate = (i: number, at: { x: number; z: number }, y: number, heading: number): Placement => ({
+  const plate = (
+    i: number,
+    at: { x: number; z: number },
+    y: number,
+    heading: number,
+  ): Placement => ({
     kind: 'name-plate',
     variant: (i * 5 + 1) % PLATE_VARIANTS,
     structure: null,
@@ -361,6 +366,8 @@ export function namesOnRail(
     if (corner > 5) return [];
     const side = (isLeft ? corner + 1 : 6 - corner) % 6;
     const [right, ahead] = besideRail(side, isLeft ? along - end : end - along, 0.035);
-    return [plate(i, turned(front, right, ahead), deck + y, front + (side * Math.PI) / 3 + Math.PI)];
+    return [
+      plate(i, turned(front, right, ahead), deck + y, front + (side * Math.PI) / 3 + Math.PI),
+    ];
   });
 }

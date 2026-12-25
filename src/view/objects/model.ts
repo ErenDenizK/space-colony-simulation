@@ -43,8 +43,6 @@ export const FINISH = {
    * the design draws it on brown loam, and the picture puts the color of the planet there.
    */
   earth: 11,
-  /** The hull and the deck of a raft. What the sea does to it is in `src/view/shaders/deck.ts`. */
-  deck: 12,
 } as const;
 export type Finish = (typeof FINISH)[keyof typeof FINISH];
 
@@ -57,10 +55,7 @@ export const isIndoors = (finish: number): boolean =>
 
 /** Whether lamps at doors and over decks light a finish. */
 export const isOutdoors = (finish: number): boolean =>
-  finish === FINISH.solid ||
-  finish === FINISH.soil ||
-  finish === FINISH.earth ||
-  finish === FINISH.deck;
+  finish === FINISH.solid || finish === FINISH.soil || finish === FINISH.earth;
 
 /** Most lamps that one object can light separately. */
 export const MAX_LAMPS = 8;

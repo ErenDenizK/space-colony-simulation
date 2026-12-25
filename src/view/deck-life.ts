@@ -95,7 +95,16 @@ export function keptOnDecks(
       );
     // One lies in the lane that the visitor looks along. No wave gets there.
     if (raft.cell === LANE.cell)
-      beside('skiff', 1, LANE.side, { ...SKIFF_AT, along: -SKIFF_AT.along }, 0, Math.PI / 2, from, raft.until);
+      beside(
+        'skiff',
+        1,
+        LANE.side,
+        { ...SKIFF_AT, along: -SKIFF_AT.along },
+        0,
+        Math.PI / 2,
+        from,
+        raft.until,
+      );
 
     const eaten = structures
       .filter(({ kind, raft: on }) => on === raft.id && (kind === 'greenhouse' || kind === 'house'))
