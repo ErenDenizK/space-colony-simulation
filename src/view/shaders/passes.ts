@@ -340,7 +340,10 @@ void main() {
   }
   // The eye gets used to a bright town. Without this, a large one would drown in its own haze.
   // Down in the haze, a halo as bright as from orbit would turn the whole blue night brown.
-  float limit = mix(GLOW_LIMIT.x, GLOW_LIMIT.y, smoothstep(800.0, 7000.0, length(uEye - uCenter) - uRadius));
+  // From orbit the town is a point of light, and its halo stays small.
+  float above = length(uEye - uCenter) - uRadius;
+  float limit = mix(GLOW_LIMIT.x, GLOW_LIMIT.y, smoothstep(800.0, 7000.0, above));
+  limit = mix(limit, 0.018, smoothstep(6e4, 6e5, above));
   light += glow / (1.0 + dot(glow, vec3(0.333)) * uExposure / limit);
 
   outLight = vec4(light, stored);

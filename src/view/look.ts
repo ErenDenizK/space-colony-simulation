@@ -306,7 +306,8 @@ export function createLook(planet: Planet, facts: PlanetFacts): Look {
   const cloudBase = gasHeight * 1.05;
   const cloud: CloudLook = {
     coverage,
-    opticalDepth: coverage > 0 ? parameters.cloudOpticalDepth / coverage : 0,
+    // From a depth of about 16 on, a cloud looks the same, and only its edges get harder.
+    opticalDepth: coverage > 0 ? Math.min(16, parameters.cloudOpticalDepth) / coverage : 0,
     base: cloudBase,
     top:
       cloudBase +

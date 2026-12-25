@@ -98,10 +98,13 @@ vec2 cloudField(vec3 onSphere) {
   // The map is spread evenly between 0 and 1, so the cover matches the parameter.
   // Thin veils surround thick cores.
   float cover = smoothstep(edge - 0.06, edge + 0.4, n);
+  // The thickest clouds close the last gaps. Left open, they would end like torn paper.
+  float closed = smoothstep(0.98, 0.998, uCloud.x);
+  cover = mix(cover, 1.0, closed);
   // A closed deck covers everything, so only its hills and valleys tell where the weather is.
   float over = smoothstep(0.4, 0.8, uCloud.x);
   float top = mix(0.3 + 0.7 * cover, 0.22 + 0.78 * smoothstep(edge * 0.8, 1.0, n), over);
-  return vec2(cover, top);
+  return vec2(cover, mix(top, 0.8 + 0.2 * top, closed));
 }
 `;
 

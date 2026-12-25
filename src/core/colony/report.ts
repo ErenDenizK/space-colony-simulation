@@ -623,7 +623,9 @@ function describeChange(state: ColonyState, since: number): string {
   const until = fall?.first.day ?? end;
   const from = Math.max(0, until - 4 * DAYS_PER_YEAR);
   const blows = state.log
-    .filter((event) => event.weight >= 2 && event.day >= from && event.day <= until)
+    // Hungry people fall ill, so only an illness that nobody had ever seen is a blow of its own.
+    .filter((event) => event.weight >= (event.kind === 'outbreak' ? 3 : 2))
+    .filter((event) => event.day >= from && event.day <= until)
     .map((event) => ({ event, name: nameBlow(event) }))
     .filter(({ name }) => name !== null)
     .sort((a, b) => countHits(b.event) - countHits(a.event))
