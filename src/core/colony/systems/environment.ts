@@ -341,12 +341,13 @@ export const environmentSystem: ColonySystem = {
     runImpacts(context);
 
     const { environment } = context.state;
-    const { hazeAbove, cloudAbove, starSine } = context.facts.site;
+    const { hazeAbove, smogAbove, cloudAbove, starSine } = context.facts.site;
     const { tidallyLocked } = context.experiment.planet.parameters;
     const storm = environment.storm?.opticalDepth ?? 0;
     // Dry ground gives dust, which swallows light. Over seas and in clouds, a storm is only cloud.
     const dusty = isDusty(context);
-    const haze = hazeAbove * environment.dustFactor + (dusty ? storm : 0);
+    const haze =
+      (hazeAbove - smogAbove) * environment.dustFactor + smogAbove + (dusty ? storm : 0);
     const cloud = cloudAbove + (dusty ? 0 : storm * 3);
     environment.lightFactor =
       season *

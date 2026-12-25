@@ -455,12 +455,10 @@ function drawSurface(random: RandomStream, parameters: PlanetParameters, wish: W
   parameters.hazeOpticalDepth =
     pressure < 1e-4
       ? 0
-      : parameters.air.ch4 > 0.005 && parameters.air.h2 < 0.5
-        ? // Sunlight turns methane into smog, whatever lies below it.
-          random.between(1, 3)
-        : dry
-          ? random.logBetween(0.2, 1.7) * (0.05 + 0.95 * dustLifted(parameters, facts))
-          : random.logBetween(0.04, 0.4);
+      : // Smog from methane is not drawn. It follows from the light and the gases.
+        dry
+        ? random.logBetween(0.2, 1.7) * (0.05 + 0.95 * dustLifted(parameters, facts))
+        : random.logBetween(0.04, 0.4);
 
   const steep = highestRelief(facts.gravity);
   const worn = facts.water === 'sea' ? 0.7 : 1;

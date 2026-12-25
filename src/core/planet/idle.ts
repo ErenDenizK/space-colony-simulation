@@ -1,5 +1,6 @@
 /** Says when a parameter makes no difference on a planet as it now is, and why. */
 
+import { SHEET_FROM } from './body.ts';
 import type { NumericParameterKey, PlanetParameters } from './parameters.ts';
 import type { PlanetFacts } from './physics.ts';
 
@@ -23,7 +24,8 @@ export function whyIdle(
       }
       if (facts.water === 'sea')
         return 'The settlement drinks from the sea, so it changes nothing.';
-      if (facts.water === 'ice')
+      // Where the bedrock is ice, this value decides how much of it lies open.
+      if (facts.water === 'ice' && parameters.waterCoverage > SHEET_FROM)
         return 'The settlement stands on an ice sheet, so it changes nothing.';
       return null;
     case 'supplyCargoTonnes':

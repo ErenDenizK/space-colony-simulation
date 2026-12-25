@@ -7,8 +7,13 @@
  */
 
 import { DEGREES, PI, clamp, cos, exp, lerp, power, sin, smoothstep } from '../math.ts';
+import { SHEET_FROM, isIceBedrock, metalWithinReach, smallBodyFactor } from './body.ts';
+import { heavyAir } from './evenness.ts';
+import { deriveHighWind, type HighWind } from './high-wind.ts';
 import { normalizeAir, type AirMix, type PlanetParameters } from './parameters.ts';
 import { deriveSeasons, type Seasons } from './seasons.ts';
+import { NO_SMOG, SMOG_ALBEDO, deriveSmog, shadeOf, smogAbove, type Smog } from './smog.ts';
+import { suitFor, type Suit } from './suit.ts';
 
 const STEFAN_BOLTZMANN = 5.670374419e-8;
 const GAS_CONSTANT = 8.314462618;
@@ -63,8 +68,10 @@ export interface SiteFacts {
   /** Difference between the warmest and coldest hour. */
   temperatureSwingKelvin: number;
   airDensity: number;
-  /** Dust and haze between the settlement and space in calm weather (optical depth). */
+  /** Dust, haze, and smog between the settlement and space in calm weather (optical depth). */
   hazeAbove: number;
+  /** The part of it that is smog from methane. Its amount does not change from year to year. */
+  smogAbove: number;
   /** Clouds and gas above, which scatter light but hardly swallow any (optical depth). */
   cloudAbove: number;
   /** Sine of the star's height that counts for the panels. */
@@ -78,6 +85,7 @@ export interface SiteFacts {
   radiationMilliSievertPerYear: number;
   windMetersPerSecond: number;
   seasons: Seasons;
+  suit: Suit;
 }
 
 export interface PlanetFacts {
@@ -128,6 +136,15 @@ export interface PlanetFacts {
   stormOpticalDepth: number;
   quakesPerYear: number;
   impactsPerYear: number;
+
+  /** Smog that starlight makes out of methane. */
+  smog: Smog;
+  /** The wind that kites reach. */
+  highWind: HighWind;
+  /** The ground is ice down to a great depth. */
+  iceBedrock: boolean;
+  /** How much metal workshops can find, where 1 is usual. */
+  metal: number;
 
   site: SiteFacts;
 }
@@ -223,7 +240,11 @@ function infraredDepth(
     pressures.co2 > 0 ? 3.6 * power(pressures.co2, 0.8) * power(totalBar / pressures.co2, 0.35) : 0;
   const vapor = wet * 0.8 * exp((Math.min(temperature, 340) - 288) / 38);
   const hydrogen = 0.012 * power(pressures.h2, 1.9);
-  const methane = pressures.ch4 > 0 ? 1.6 * power(pressures.ch4, 0.35) * Math.min(1, totalBar) : 0;
+  // In the cold, gas molecules stay close to each other for longer, and pairs of them stop far
+  // more warmth (fitted to Titan, where gas warms the ground by about 21 K).
+  const pairs = 1 + 2.6 * smoothstep(220, 110, temperature);
+  const methane =
+    pressures.ch4 > 0 ? 1.6 * power(pressures.ch4, 0.35) * Math.min(1, totalBar) * pairs : 0;
   return co2 + vapor + hydrogen + methane;
 }
 
@@ -235,10 +256,11 @@ function deriveWaterState(
   if (parameters.siteAltitudeKilometers > 0) {
     return parameters.cloudOpticalDepth > 0.5 ? 'cloud-droplets' : 'scarce';
   }
-  if (parameters.waterCoverage > 0.12) {
+  if (parameters.waterCoverage > SHEET_FROM) {
     if (surfaceKelvin > 268 && surfaceKelvin < 390 && pressureBar > 0.01) return 'sea';
     if (surfaceKelvin <= 268) return 'ice';
   }
+  if (isIceBedrock(parameters, surfaceKelvin)) return 'ice';
   if (parameters.groundIceShare > 0.02 && surfaceKelvin < 300) return 'ground-ice';
   return 'scarce';
 }
@@ -317,6 +339,7 @@ export function derivePlanet(parameters: PlanetParameters): PlanetFacts {
   const radiusEarth =
     (1.07 - 0.21 * parameters.ironShare) *
     power(parameters.massEarth, 1 / 3.7) *
+    smallBodyFactor(parameters.massEarth) *
     (1 + 0.55 * parameters.waterShare) *
     calibration.planetRadius;
   const radiusKilometers = radiusEarth * EARTH_RADIUS_KM;
@@ -338,12 +361,13 @@ export function derivePlanet(parameters: PlanetParameters): PlanetFacts {
   const pressures: AirMix = { co2: 0, n2: 0, o2: 0, h2: 0, ch4: 0 };
   const frozenBar: AirMix = { co2: 0, n2: 0, o2: 0, h2: 0, ch4: 0 };
   let frostBar = 0;
+  let smog = NO_SMOG;
   for (let i = 0; i < 90; i += 1) {
     // Air passes over the side that never sees its star, and freezes there before anywhere else.
     // The thinner it is, the less warmth it brings along, so a thin one can vanish altogether.
     const coldest =
       star && parameters.tidallyLocked
-        ? surfaceKelvin * localWarmth(parameters, surfacePressureBar, -1)
+        ? surfaceKelvin * localWarmth(parameters, surfacePressureBar, gravity, -1)
         : surfaceKelvin;
     surfacePressureBar = 0;
     frostBar = 0;
@@ -359,7 +383,17 @@ export function derivePlanet(parameters: PlanetParameters): PlanetFacts {
     const frosty = smoothstep(0.0001, 0.01, frostBar);
     const ground =
       0.17 + 0.4 * Math.max(icy, frosty) - 0.09 * (icy > 0 ? 0 : parameters.waterCoverage);
-    albedo = clamp((ground + (0.76 - ground) * cloudShare) * calibration.albedo, 0.02, 0.9);
+    smog = deriveSmog({
+      pressures,
+      bar: surfacePressureBar,
+      light: starlight / SOLAR_CONSTANT,
+      gravity,
+      waterCoverage: parameters.waterCoverage,
+      surfaceKelvin,
+    });
+    const { veil, swallowedHigh } = shadeOf(smog);
+    const below = ground + (0.76 - ground) * cloudShare;
+    albedo = clamp((below + (SMOG_ALBEDO - below) * veil) * calibration.albedo, 0.02, 0.9);
     const absorbed = (starlight * (1 - albedo)) / 4;
     equilibriumKelvin = power(absorbed / STEFAN_BOLTZMANN, 0.25);
     const wet =
@@ -368,8 +402,12 @@ export function derivePlanet(parameters: PlanetParameters): PlanetFacts {
         : 0;
     const depth =
       infraredDepth(pressures, surfacePressureBar, surfaceKelvin, wet) * calibration.greenhouse;
+    // Warmth that smog holds high above the ground reaches it only by the half that glows downward.
+    const arrives = absorbed * (1 - swallowedHigh);
+    const glow = 0.5 * absorbed * swallowedHigh;
     const target = power(
-      ((absorbed + parameters.internalHeat) / STEFAN_BOLTZMANN) * (1 + 0.75 * depth),
+      ((arrives + parameters.internalHeat) / STEFAN_BOLTZMANN) * (1 + 0.75 * depth) +
+        glow / STEFAN_BOLTZMANN,
       0.25,
     );
     surfaceKelvin += (target - surfaceKelvin) * 0.35;
@@ -415,6 +453,9 @@ export function derivePlanet(parameters: PlanetParameters): PlanetFacts {
     gravity,
     radiusKilometers,
     rayleighGreen: rayleighOpticalDepth[1],
+    smog,
+    clouds,
+    air,
     yearDays,
   });
 
@@ -439,7 +480,7 @@ export function derivePlanet(parameters: PlanetParameters): PlanetFacts {
     scaleHeightKilometers,
     columnGrams,
     rayleighOpticalDepth,
-    breathable: isBreathable(air, site.pressureBar, clouds),
+    breathable: site.suit === 'none',
     water,
     clouds,
     waterKilowattHoursPerKilogram: deriveWaterEnergy(
@@ -457,6 +498,20 @@ export function derivePlanet(parameters: PlanetParameters): PlanetFacts {
     // Air burns up small meteoroids. Even without it, a direct hit is very rare: this is an
     // estimate from the rate of small craters on the Moon, rounded up.
     impactsPerYear: 0.0008 * exp(-columnGrams / 60),
+    smog,
+    highWind: deriveHighWind({
+      starlight,
+      rotationHours: parameters.rotationHours,
+      surfaceBar: surfacePressureBar,
+      surfaceKelvin,
+      equilibriumKelvin,
+      lapseRate,
+      gravity,
+      molarMass,
+      floating: site.kind === 'floating',
+    }),
+    iceBedrock: site.kind === 'ground' && isIceBedrock(parameters, surfaceKelvin),
+    metal: metalWithinReach(parameters),
     site,
   };
 }
@@ -471,6 +526,9 @@ interface SiteInputs {
   gravity: number;
   radiusKilometers: number;
   rayleighGreen: number;
+  smog: Smog;
+  clouds: CloudKind;
+  air: AirMix;
   yearDays: number | null;
 }
 
@@ -483,6 +541,7 @@ function deriveSite(parameters: PlanetParameters, inputs: SiteInputs): SiteFacts
       ? localWarmth(
           parameters,
           inputs.surfacePressureBar,
+          inputs.gravity,
           cos(parameters.siteAngleDegrees * DEGREES),
         )
       : 1);
@@ -496,7 +555,8 @@ function deriveSite(parameters: PlanetParameters, inputs: SiteInputs): SiteFacts
     (pressureBar * BAR * (inputs.molarMass / 1000)) / (GAS_CONSTANT * temperatureKelvin);
 
   // A floating settlement rides in the upper cloud, with an eighth of it overhead.
-  const hazeAbove = parameters.hazeOpticalDepth * share;
+  const smog = smogAbove(inputs.smog, share);
+  const hazeAbove = parameters.hazeOpticalDepth * share + smog;
   const cloudAbove =
     parameters.cloudOpticalDepth * (kind === 'floating' ? 0.12 : cloudShareHere(parameters)) +
     inputs.rayleighGreen * share;
@@ -518,7 +578,10 @@ function deriveSite(parameters: PlanetParameters, inputs: SiteInputs): SiteFacts
           150 *
           exp(-pressureBar / 0.15) *
           clamp(dayHours / 24, 0.2, 2.5) +
-          6 * exp(-pressureBar / 4),
+          6 *
+            exp(-pressureBar / 4) *
+            Math.min(1, inputs.starlight / 300) *
+            heavyAir(pressureBar, inputs.gravity),
         0,
         150,
       )
@@ -531,6 +594,7 @@ function deriveSite(parameters: PlanetParameters, inputs: SiteInputs): SiteFacts
     temperatureSwingKelvin: parameters.tidallyLocked ? 0 : swing,
     airDensity,
     hazeAbove,
+    smogAbove: smog,
     cloudAbove,
     starSine,
     panelLight,
@@ -546,7 +610,9 @@ function deriveSite(parameters: PlanetParameters, inputs: SiteInputs): SiteFacts
       yearDays: inputs.yearDays,
       meanKelvin: temperatureKelvin,
       pressureBar,
+      evenness: heavyAir(pressureBar, inputs.gravity),
     }),
+    suit: suitFor(pressureBar, isBreathable(inputs.air, pressureBar, inputs.clouds)),
   };
 }
 
@@ -556,10 +622,16 @@ function deriveSite(parameters: PlanetParameters, inputs: SiteInputs): SiteFacts
  * `height` is the sine of the star's greatest height there, and negative on a
  * side that never sees it. Thick air evens out the difference.
  */
-function localWarmth(parameters: PlanetParameters, pressureBar: number, height: number): number {
+function localWarmth(
+  parameters: PlanetParameters,
+  pressureBar: number,
+  gravity: number,
+  height: number,
+): number {
   const uneven = exp(-pressureBar / 0.3);
-  if (!parameters.tidallyLocked) return 1 + (0.1 + 0.15 * uneven) * (height - 0.785);
-  const carried = 1 + (0.1 + 0.45 * uneven) * (height - 0.25);
+  const left = 0.1 * heavyAir(pressureBar, gravity);
+  if (!parameters.tidallyLocked) return 1 + (left + 0.15 * uneven) * (height - 0.785);
+  const carried = 1 + (left + 0.45 * uneven) * (height - 0.25);
   // Without air, each place keeps the balance of its own starlight, and heat from below is all
   // that is left on the dark side.
   const alone = Math.max(1.41 * power(Math.max(height, 0) + 1e-9, 0.25), 0.2);
@@ -576,7 +648,8 @@ export function groundKelvinAt(
   height: number,
 ): number {
   if (!facts.star) return facts.surfaceKelvin;
-  return facts.surfaceKelvin * localWarmth(parameters, facts.surfacePressureBar, height);
+  const { surfacePressureBar, gravity } = facts;
+  return facts.surfaceKelvin * localWarmth(parameters, surfacePressureBar, gravity, height);
 }
 
 /** On a locked planet, clouds gather where the star stands high (Yang et al. 2013, simplified). */

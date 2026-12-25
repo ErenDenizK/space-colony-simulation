@@ -2,8 +2,9 @@
  * Planets to begin with. Measured values keep their source.
  *
  * Mars calibrates the model. Venus asks for a settlement without ground.
- * TRAPPIST-1e never turns away from its star. The starless planet has no star
- * at all, and its warmth comes from below.
+ * TRAPPIST-1e never turns away from its star. Titan has air to lean on and a
+ * cold that kills. The starless planet has no star at all, and its warmth comes
+ * from below.
  */
 
 import {
@@ -16,6 +17,8 @@ import {
 
 const MARS_SHEET = 'https://nssdc.gsfc.nasa.gov/planetary/factsheet/marsfact.html';
 const VENUS_SHEET = 'https://nssdc.gsfc.nasa.gov/planetary/factsheet/venusfact.html';
+const SATURN_SHEET = 'https://nssdc.gsfc.nasa.gov/planetary/factsheet/saturnfact.html';
+const SATURNIAN_SHEET = 'https://nssdc.gsfc.nasa.gov/planetary/factsheet/saturniansatfact.html';
 const AGOL_2021 = 'https://arxiv.org/abs/2010.01074';
 
 function measured(source: string): Provenance {
@@ -58,7 +61,7 @@ const MARS_PARAMETERS: PlanetParameters = {
   calibration: {
     starLuminosity: 1,
     starRadius: 1,
-    planetRadius: 0.954,
+    planetRadius: 1,
     albedo: 1.42,
     greenhouse: 1,
     // Northern midwinter comes about a month after the closest approach.
@@ -120,7 +123,7 @@ const VENUS_PARAMETERS: PlanetParameters = {
     starRadius: 1,
     planetRadius: 0.998,
     albedo: 1.025,
-    greenhouse: 1.03,
+    greenhouse: 1.06,
     winterTurn: 0.25,
   },
 };
@@ -191,6 +194,64 @@ const TRAPPIST_SOURCES: Sources = {
   ironShare: derived(AGOL_2021),
 };
 
+const TITAN_PARAMETERS: PlanetParameters = {
+  starMassSolar: 1,
+  systemAgeGigayears: 4.6,
+  // The way of Saturn around the Sun. Titan's own way around Saturn is its day.
+  orbitAu: 9.58,
+  eccentricity: 0.0565,
+  axialTiltDegrees: 26.7,
+  rotationHours: 382.69,
+  tidallyLocked: false,
+  massEarth: 0.0225,
+  ironShare: 0,
+  waterShare: 0.45,
+  internalHeat: 0.005,
+  magneticField: 0,
+  pressureBar: 1.467,
+  air: { co2: 0, n2: 0.9425, o2: 0, h2: 0.001, ch4: 0.0565 },
+  // Its orange smog is not typed in here. Starlight makes it out of the methane.
+  hazeOpticalDepth: 0,
+  cloudOpticalDepth: 0.3,
+  windMetersPerSecond: 0.6,
+  waterCoverage: 0,
+  groundIceShare: 0.9,
+  reliefKilometers: 1.5,
+  siteAltitudeKilometers: 0,
+  siteAngleDegrees: 72,
+  // Every second window: Earth passes Saturn once in 1.035 years.
+  supplyIntervalYears: 2.07,
+  supplyCargoTonnes: 100,
+  calibration: {
+    ...NO_CALIBRATION,
+    planetRadius: 0.977,
+    // Midwinter in the north comes about nine months before the closest approach.
+    winterTurn: 0.976,
+  },
+};
+
+const TITAN_SOURCES: Sources = {
+  starMassSolar: measured(SATURN_SHEET),
+  systemAgeGigayears: measured('https://en.wikipedia.org/wiki/Age_of_Earth'),
+  orbitAu: measured(SATURN_SHEET),
+  eccentricity: measured(SATURN_SHEET),
+  axialTiltDegrees: measured(SATURN_SHEET),
+  rotationHours: measured(SATURNIAN_SHEET),
+  tidallyLocked: measured(SATURNIAN_SHEET),
+  massEarth: measured(SATURNIAN_SHEET),
+  ironShare: theoretical('https://en.wikipedia.org/wiki/Titan_(moon)'),
+  waterShare: theoretical('https://en.wikipedia.org/wiki/Titan_(moon)'),
+  internalHeat: { basis: 'theoretical' },
+  pressureBar: measured('https://doi.org/10.1038/nature04314'),
+  air: measured('https://doi.org/10.1029/2010JE003659'),
+  windMetersPerSecond: measured('https://doi.org/10.1038/nature04060'),
+  hazeOpticalDepth: { basis: 'derived' },
+  cloudOpticalDepth: { basis: 'theoretical' },
+  waterCoverage: measured('https://en.wikipedia.org/wiki/Titan_(moon)'),
+  groundIceShare: { basis: 'theoretical' },
+  reliefKilometers: { basis: 'theoretical' },
+};
+
 const STARLESS_PARAMETERS: PlanetParameters = {
   starMassSolar: 0,
   systemAgeGigayears: 2.1,
@@ -247,6 +308,14 @@ export const PRESETS: readonly Planet[] = [
     mission: { crew: 28, cargoTonnes: 300 },
     parameters: TRAPPIST_PARAMETERS,
     provenance: TRAPPIST_SOURCES,
+  },
+  {
+    id: 'titan',
+    name: 'Titan',
+    summary:
+      'Orange haze, lakes of methane, and air so thick that nobody needs a pressure suit. The cold is what kills.',
+    parameters: TITAN_PARAMETERS,
+    provenance: TITAN_SOURCES,
   },
   {
     id: 'starless',

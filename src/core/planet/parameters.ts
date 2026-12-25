@@ -67,7 +67,7 @@ export interface PlanetParameters {
   /** Surface pressure of all the gas, before any of it freezes out. */
   pressureBar: number;
   air: AirMix;
-  /** How much dust or haze hangs in the air in calm weather (optical depth). */
+  /** How much dust or mist hangs in the air in calm weather (optical depth). Smog is not in it. */
   hazeOpticalDepth: number;
   /** Mean thickness of the clouds (optical depth). */
   cloudOpticalDepth: number;
@@ -190,7 +190,7 @@ export const PARAMETER_DEFINITIONS: readonly ParameterDefinition[] = [
     key: 'massEarth',
     label: 'Planet mass',
     unit: 'Earth masses',
-    minimum: 0.01,
+    minimum: 0.002,
     maximum: 8,
     logarithmic: true,
     effect: 'Gravity, and whether the planet can hold on to its air.',
@@ -249,7 +249,7 @@ export const PARAMETER_DEFINITIONS: readonly ParameterDefinition[] = [
     unit: 'optical depth',
     minimum: 0,
     maximum: 4,
-    effect: 'Dims sunlight, wears machines, and colors the sky.',
+    effect: 'Dust and mist. Smog from methane comes by itself.',
     group: 'air',
   },
   {

@@ -33,11 +33,13 @@ export interface SeasonInputs {
   yearDays: number | null;
   meanKelvin: number;
   pressureBar: number;
+  /** How little heavy air follows the year, from `heavyAir`. 1 up to air as heavy as Earth's. */
+  evenness: number;
 }
 
 /** Works out the year from the shape of the orbit and the lean of the axis. */
 export function deriveSeasons(parameters: PlanetParameters, inputs: SeasonInputs): Seasons {
-  const { yearDays, meanKelvin, pressureBar } = inputs;
+  const { yearDays, meanKelvin, pressureBar, evenness } = inputs;
   if (yearDays === null || yearDays < SHORTEST_YEAR_DAYS) return NO_SEASONS;
   const eccentricity = clamp(parameters.eccentricity, 0, 0.9);
   const lean = parameters.axialTiltDegrees;
@@ -72,7 +74,7 @@ export function deriveSeasons(parameters: PlanetParameters, inputs: SeasonInputs
   const meanWarmth = average(warmth);
   // Air and seas remember the warmth of the last months; bare ground does not (theoretical).
   const response =
-    (0.28 + 0.42 * exp(-pressureBar / 0.1)) *
+    (0.28 * evenness + 0.42 * exp(-pressureBar / 0.1)) *
     (1 - 0.5 * parameters.waterCoverage) *
     clamp(Math.sqrt(yearDays / 365), 0.3, 1.2);
   // Settlers land when the days begin to grow, so the year starts just after its darkest day.
