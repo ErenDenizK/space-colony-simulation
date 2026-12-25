@@ -1,11 +1,12 @@
 /**
  * The pulpit of the watch: a round step outside of the railing, on which one person can stand and see
  * past everything. Its own railing is low and thin, because whoever reads the clouds looks over it for
- * hours. What people leave there tells of them: a coil of line, a mug, and a tuft of wool on the stay,
- * by which sailors read the wind.
+ * hours. What people leave there tells of them: a coil of line, a mug, a small lantern for the night, and
+ * a tuft of wool on the stay, by which sailors read the wind.
  */
 
 import type { ObjectMesh } from './model.ts';
+import { FINISH } from './model.ts';
 import { Shape, type Point } from './shape.ts';
 import type { StandIn } from './stand-in.ts';
 
@@ -33,8 +34,20 @@ function tube(shape: Shape, points: readonly Point[], radius: number, segments =
 
 const steps = (count: number): number[] => Array.from({ length: count + 1 }, (_, i) => i / count);
 
+/** Strength of the lantern as in the designs of objects, and lengths of its hook and itself, in meters. */
+const LANTERN = { strength: 2.6, hook: 0.07, height: 0.14 } as const;
+
 export function pulpit(): StandIn {
-  const shape = new Shape();
+  const top = around(POSTS[2]!, RAIL);
+  const onStay = (share: number): Point => [
+    top[0] + (PLATE[0] - top[0]) * share,
+    top[1] + (PLATE[1] - top[1]) * share,
+    top[2] + (PLATE[2] - top[2]) * share,
+  ];
+  const hook = onStay(0.041);
+  const foot: Point = [hook[0], hook[1] - LANTERN.hook - LANTERN.height, hook[2]];
+  const flame: Point = [foot[0], foot[1] + 0.055, foot[2]];
+  const shape = new Shape().litBy(flame, LANTERN.strength);
   // The step: a ring, a floor of slats, and two struts back to the deck.
   shape.use({ color: [0.2, 0.21, 0.2], gloss: 0.3 });
   const ring = steps(40).map((share) => around(share * Math.PI * 2, -0.05, 1.68));
@@ -121,16 +134,10 @@ export function pulpit(): StandIn {
 
   // Stays up to the envelope, and a tuft of wool on the left one.
   shape.at(0, 0, 0).use({ color: [0.27, 0.27, 0.26], gloss: 0.4 });
-  const top = around(corner, RAIL);
   shape.bar(top, PLATE, 0.0045, 6);
   shape.bar(around(POSTS[4]!, RAIL), [-6.2, 8.9, -1.1], 0.0045, 6);
   shape.use({ color: [0.5, 0.13, 0.07], gloss: 0 });
-  const on = (share: number): Point => [
-    top[0] + (PLATE[0] - top[0]) * share,
-    top[1] + (PLATE[1] - top[1]) * share,
-    top[2] + (PLATE[2] - top[2]) * share,
-  ];
-  const wool = on(0.055);
+  const wool = onStay(0.055);
   tube(
     shape,
     steps(6).map(
@@ -144,6 +151,44 @@ export function pulpit(): StandIn {
     5,
   );
 
+  // The lantern: a foot, a glass, and a lid that hangs by a hook.
+  const metal = { color: [0.2, 0.19, 0.16], gloss: 0.45 } as const;
+  shape.use(metal).lathe(
+    [
+      [0, 0],
+      [0.036, 0],
+      [0.038, 0.006],
+      [0.032, 0.02],
+      [0, 0.02],
+    ],
+    16,
+    foot,
+  );
+  shape.use({ color: [1, 0.72, 0.38], gloss: 0.5, finish: FINISH.lamp, slot: 0 }).lathe(
+    [
+      [0.022, 0.02],
+      [0.031, 0.036],
+      [0.031, 0.07],
+      [0.022, 0.09],
+    ],
+    16,
+    foot,
+  );
+  shape.use(metal).lathe(
+    [
+      [0.03, 0.088],
+      [0.04, 0.092],
+      [0.034, 0.104],
+      [0.012, 0.122],
+      [0.009, 0.138],
+      [0, LANTERN.height],
+    ],
+    16,
+    foot,
+  );
+  shape.bar([foot[0], foot[1] + LANTERN.height - 0.004, foot[2]], hook, 0.0022, 6);
+
   const mesh: ObjectMesh = shape.build();
-  return { mesh, width: 3.4, depth: 3.8, height: RAIL, windows: [] };
+  const glass = { center: flame, lamp: flame, heading: 0, width: 0.07, height: 0.07 };
+  return { mesh, width: 3.4, depth: 3.8, height: RAIL, windows: [glass], outside: 0 };
 }
