@@ -8,25 +8,14 @@ import {
   lerp,
   type PartBin,
   place,
-  rope,
+  rod,
   smoothstep,
-  softBox,
   sweepInPlane,
   turned,
 } from '../../kit/shapes';
-import {
-  boxLoop,
-  clampRing,
-  groundAnchor,
-  lacing,
-  ribbon,
-  soilLip,
-  type Spot,
-  stay,
-  stitches,
-  strap,
-} from '../../kit/soft-parts';
-import { END_WALL_ALONG, FilmBin } from './film';
+import { boxLoop, groundAnchor, soilLip, type Spot, stay } from '../../kit/soft-parts';
+import { beam, chest } from './beam';
+import { END_WALL_ALONG, FilmBin, filmRows } from './film';
 import {
   BAY_METERS,
   CLAMP_METERS,
@@ -34,17 +23,27 @@ import {
   type Hull,
   NECK_METERS,
   RIDGE_Z,
+  SHOULDER,
   type Side,
   SILL_METERS,
   SPINE_METERS,
-  WELD,
 } from './form';
 import { bankOf } from './ground';
+import type { LitCloth } from './lit-cloth';
+import { addShoulder, isRolledUp } from './shoulder';
 import { tape } from './tape';
-import { TrimmingBin } from './trim';
 
 const X = new Vector3(1, 0, 0);
+/** Section of the hoop. It is narrower outside, so that its sides catch the light of the sky. */
+const HOOP: [number, number][] = [
+  [0.085, 0.05],
+  [-0.085, 0.07],
+  [-0.085, -0.07],
+  [0.085, -0.05],
+];
 const STRAP_LIFT_METERS = 0.012;
+/** Dark enough to be a line across pale quilt, and still webbing. */
+const STRAP = blend(PALETTE.webbing, PALETTE.shellDark, 0.45);
 
 /** One straight beam from the roof of the crate to beyond the far hoop. Everything hangs from it. */
 function addSpine(parts: PartBin, hull: Hull): void {
@@ -59,12 +58,8 @@ function addSpine(parts: PartBin, hull: Hull): void {
   for (const [i, a] of hull.straps.entries()) {
     const x = hull.crateBack - a;
     // It traveled in lengths of two bays. A sleeve with two pins joins them.
-    if (i % 2 === 1 && i < hull.bays) {
-      parts.add(
-        'hard',
-        softBox([0.32, 0.19, 0.15], [x, SPINE_METERS, RIDGE_Z], 0.02),
-        PALETTE.fitting,
-      );
+    if (i % 3 === 2 && i < hull.bays) {
+      parts.add('hard', beam([0.32, 0.19, 0.15], [x, SPINE_METERS, RIDGE_Z]), PALETTE.fitting);
       for (const dx of [-0.11, 0.11])
         for (const side of [1, -1])
           parts.add(
@@ -74,7 +69,7 @@ function addSpine(parts: PartBin, hull: Hull): void {
               new Vector3(0, 0, side),
               0.02,
               0.014,
-              10,
+              6,
             ),
             PALETTE.steel,
           );
@@ -83,40 +78,32 @@ function addSpine(parts: PartBin, hull: Hull): void {
   // Its near end rests on one shoe on the roof of the crate, over the hoop that carries it down.
   parts.add(
     'hard',
-    softBox([0.24, 0.36, 0.17], [hull.crateBack + 0.36, SPINE_METERS - 0.21, RIDGE_Z], 0.03),
+    chest([0.24, 0.36, 0.17], [hull.crateBack + 0.36, SPINE_METERS - 0.21, RIDGE_Z], 0.03),
     PALETTE.fitting,
   );
   for (const x of [from, to])
-    parts.add(
-      'hard',
-      softBox([0.09, 0.19, 0.15], [x, SPINE_METERS, RIDGE_Z], 0.025),
-      PALETTE.fitting,
-    );
+    parts.add('hard', beam([0.09, 0.19, 0.15], [x, SPINE_METERS, RIDGE_Z]), PALETTE.fitting);
 }
 
 /** The far hoop: it keeps the section open, and the spine rests on its crown. */
 function addHoop(parts: PartBin, hull: Hull, footing: Footing): void {
   const a = hull.length + 0.03;
   const half = (side: Side): Vector3[] =>
-    Array.from({ length: 34 }, (_, i) => {
-      const { point, normal } = hull.base(a, i / 33, side);
+    Array.from({ length: 18 }, (_, i) => {
+      const { point, normal } = hull.base(a, i / 17, side);
       return point.addScaledVector(normal, 0.02);
     });
   const back = half(-1).reverse().slice(1);
-  parts.add(
-    'hard',
-    sweepInPlane([...half(1), ...back], X, chamferedOutline(0.17, 0.14, 0.026)),
-    PALETTE.shellDark,
-  );
+  parts.add('hard', sweepInPlane([...half(1), ...back], X, HOOP), PALETTE.shellDark);
   const x = hull.crateBack - a;
   parts.add(
     'hard',
-    softBox([0.17, 0.3, 0.26], [x, SPINE_METERS - 0.14, RIDGE_Z], 0.035, [0, 0, 0], 2),
+    chest([0.17, 0.3, 0.26], [x, SPINE_METERS - 0.14, RIDGE_Z], 0.035),
     PALETTE.fitting,
   );
   const foot = hull.base(a, 0, 1).point;
-  parts.add('hard', softBox([0.42, 0.05, 0.42], [x, 0.012, foot.z + 0.02], 0.012), PALETTE.fitting);
-  parts.add('hard', softBox([0.24, 0.17, 0.27], [x, 0.1, foot.z + 0.02], 0.04), PALETTE.fitting);
+  parts.add('hard', beam([0.42, 0.05, 0.42], [x, 0.012, foot.z + 0.02]), PALETTE.fitting);
+  parts.add('hard', chest([0.24, 0.17, 0.27], [x, 0.1, foot.z + 0.02], 0.04), PALETTE.fitting);
   // Behind, the wind has raised the ground, and the foot stands on a plate of its own up there.
   const bank = footing === 'deck' ? undefined : bankOf(hull);
   const z = hull.base(a, 0.3 / hull.arcMeters(-1), -1).point.z - 0.02;
@@ -124,12 +111,8 @@ function addHoop(parts: PartBin, hull: Hull, footing: Footing): void {
   const ground = bank
     ? Math.min(...[-0.24, 0.24].flatMap((dx) => [-0.25, 0.1].map((dz) => bank(x + dx, z + dz))))
     : 0;
-  parts.add(
-    'hard',
-    softBox([0.44, 0.05, 0.4], [x, ground + 0.008, z - 0.03], 0.012),
-    PALETTE.fitting,
-  );
-  parts.add('hard', softBox([0.25, 0.2, 0.24], [x, ground + 0.1, z], 0.04), PALETTE.fitting);
+  parts.add('hard', beam([0.44, 0.05, 0.4], [x, ground + 0.008, z - 0.03]), PALETTE.fitting);
+  parts.add('hard', chest([0.25, 0.2, 0.24], [x, ground + 0.1, z], 0.04), PALETTE.fitting);
   for (const dx of [-0.16, 0.16])
     parts.add(
       'fittings',
@@ -141,7 +124,7 @@ function addHoop(parts: PartBin, hull: Hull, footing: Footing): void {
     reachMeters: 0.2,
     overlapMeters: 0.035,
     innerMeters: 0.034,
-    detail: 0.5,
+    detail: 0.3,
     ...(bank && { groundAt: bank }),
   });
 }
@@ -151,8 +134,8 @@ const BOSS = new Vector3(0, 1.62, 0.06);
 
 function addEndWall(parts: PartBin, film: FilmBin, hull: Hull): void {
   const a = hull.length - 0.02;
-  const gores = 12;
-  const perGore = 8;
+  const gores = 10;
+  const perGore = 4;
   const count = gores * perGore;
   const center = BOSS.clone().setX(hull.crateBack - a);
   const outline = [
@@ -173,8 +156,8 @@ function addEndWall(parts: PartBin, film: FilmBin, hull: Hull): void {
     const radius = Math.min(best.clone().sub(center).setX(0).length(), floor);
     return center.clone().addScaledVector(ray, radius);
   };
-  const rims = Array.from({ length: count }, (_, i) => rimAt((i / count) * Math.PI * 2 + 0.26));
-  const rings = 10;
+  const rims = Array.from({ length: count }, (_, i) => rimAt((i / count) * Math.PI * 2 + 0.42));
+  const rings = 6;
   const at = (rho: number, column: number): Vector3 => {
     const rim = rims[column % count]!;
     const away = rim.clone().sub(center);
@@ -200,42 +183,23 @@ function addEndWall(parts: PartBin, film: FilmBin, hull: Hull): void {
     rows.map((row) => row.map((p, c) => [p.z + END_WALL_ALONG, p.y, toRib(row, c), 1])),
     { closed: true, flip: true },
   );
-  // From the room, the end is lit like the other far walls.
-  const lining = rows
-    .filter((_, r) => r % 2 === 0)
-    .map((row) =>
-      row.filter((_, c) => c % 2 === 0).map((p) => p.clone().add(new Vector3(0.03, 0, 0))),
-    );
-  film.add(
-    'inner',
-    lining,
-    lining.map((row) =>
-      row.map((p, c) => {
-        const half = perGore / 2;
-        const rib = row[(half * Math.round(c / half)) % row.length]!;
-        return [p.z + END_WALL_ALONG, p.y, p.distanceTo(rib), 0.6] as const;
-      }),
-    ),
-    { closed: true, flip: true },
-  );
   for (let gore = 0; gore < gores; gore += 1) {
-    const path: Spot[] = Array.from({ length: 8 }, (_, i) => ({
-      point: at(i / 7, gore * perGore).add(new Vector3(-0.012, 0, 0)),
+    const path: Spot[] = Array.from({ length: 9 }, (_, i) => ({
+      point: at(i / 8, gore * perGore).add(new Vector3(-0.012, 0, 0)),
       normal: new Vector3(-1, 0, 0),
     }));
-    parts.add('webbing', ribbon(path, 0.05, 0.009), PALETTE.webbing);
+    parts.add('webbing', tape(path, 0.06, 0.01), STRAP);
   }
   const disc = turned(
     [
       [0.23, 0],
       [0.23, 0.05],
-      [0.21, 0.07],
-      [0.12, 0.085],
-      [0.1, 0.12],
-      [0.05, 0.13],
+      [0.2, 0.075],
+      [0.11, 0.08],
+      [0.09, 0.13],
     ],
     [0, 0, 0],
-    40,
+    24,
   );
   parts.add(
     'webbing',
@@ -252,194 +216,242 @@ function addStay(parts: PartBin, hull: Hull, footing: Footing): void {
     at,
     pull: from.clone().sub(at).normalize(),
     across: new Vector3(0, 0, 1),
-    detail: 0.4,
+    detail: 0.3,
   });
-  stay(parts, from, ring, { radiusMeters: 0.018, screwMeters: 1.15 });
+  stay(parts, from, ring, { radiusMeters: 0.018, screwMeters: 1.15, detail: 0.5 });
+}
+
+/** One pipe along the bags holds the ends of all front straps, so that few anchors are enough. */
+const PIPE = { y: 0.115, z: 2.84, radius: 0.03 } as const;
+
+function addPipe(parts: PartBin, hull: Hull, footing: Footing): void {
+  const [right, left] = [hull.start + 0.22, hull.end + BAY_METERS - 0.22];
+  const at = (x: number): Vector3 => new Vector3(x, PIPE.y, PIPE.z);
+  parts.add('hard', rod(at(right), at(left), PIPE.radius, 10), PALETTE.fitting);
+  const count = Math.max(2, Math.round((right - left) / 4) + 1);
+  for (let i = 0; i < count; i += 1) {
+    const x = lerp(right - 0.4, left + 0.4, i / (count - 1));
+    groundAnchor(parts, footing, {
+      at: new Vector3(x, 0, PIPE.z + 0.05),
+      pull: new Vector3(0, 0.6, -0.4),
+      detail: 0.26,
+    });
+    // An ochre latch: here one opens the pipe to change a skin.
+    parts.add('hard', beam([0.075, 0.09, 0.09], [x, PIPE.y, PIPE.z]), PALETTE.accent);
+  }
 }
 
 function addStraps(parts: PartBin, hull: Hull, footing: Footing): void {
   const railFace = hull.base(NECK_METERS, SILL_METERS / hull.arcMeters(-1), -1).point.z - 0.085;
-  for (const a of hull.straps.slice(0, -1)) {
+  addPipe(parts, hull, footing);
+  for (const [bay, a] of hull.straps.slice(0, -1).entries()) {
     const x = hull.crateBack - a;
-    for (const side of [1, -1] as const) {
-      const lowest = side === 1 ? 0.135 : (SILL_METERS + 0.03) / hull.arcMeters(-1);
-      const steps = side === 1 ? 12 : 7;
-      const shares = Array.from({ length: steps + 1 }, (_, i) => lerp(0.985, lowest, i / steps));
-      const path: Spot[] = [
-        {
-          point: new Vector3(x, SPINE_METERS + 0.02, RIDGE_Z + side * 0.075),
-          normal: new Vector3(0, 0.2, side).normalize(),
-        },
-        ...shares.map((s) => hull.skin(a, s, side, STRAP_LIFT_METERS)),
-      ];
-      if (side === 1) {
-        const at = new Vector3(x, 0, 2.86);
-        // The thread of an ice screw is a coil, and its inner half is sunk in the steel.
-        const outside = new TrimmingBin(
-          parts,
-          (point, group) =>
-            group === 'fittings' &&
-            point.y < 0.07 &&
-            (point.y < -0.002 || Math.hypot(point.x - at.x, point.z - at.z) < 0.0208),
-        );
-        const ring = groundAnchor(outside, footing, {
-          at,
-          pull: new Vector3(0, 0.75, -0.66),
-          detail: 0.26,
-        });
-        strap(parts, path, {
-          ring,
-          buckle: 'cam',
-          buckleMeters: 0.36,
-          // Pulled tight over the bag, it runs straight.
-          bendMeters: 0.13,
-          stitched: false,
-          group: 'webbing',
-        });
-        const near = path.filter(({ point }) => point.y < 1.75);
-        for (const sideways of [-0.024, 0.024])
-          stitches(parts, near, { sideways, above: 0.01, spacingMeters: 0.08 });
-      } else {
-        // Behind, the rail holds the straps: each runs down over the hem and under one plate.
-        for (const [y, out] of [
+    // Both halves start on top of the spine and run down beside it.
+    const from = (side: Side): Spot[] =>
+      (
+        [
+          [0, 0.09, 1, 0],
+          [0.075, 0.09, 0.7, 0.7],
+          [0.08, -0.06, 0.2, 1],
+        ] as const
+      ).map(([out, up, y, z]) => ({
+        point: new Vector3(x, SPINE_METERS + up, RIDGE_Z + side * out),
+        normal: new Vector3(0, y, side * z).normalize(),
+      }));
+
+    const over = new Vector3(0, 0.75, 0.66);
+    const front: Spot[] = [
+      ...from(1),
+      // It turns where the film turns, so that neither cuts into the other.
+      ...filmRows(hull, 1)
+        .filter((s) => s > 0.14)
+        .reverse()
+        .map((s) => hull.skin(a, s, 1, STRAP_LIFT_METERS)),
+      // Pulled tight over the bag, it runs straight down to the pipe.
+      { point: new Vector3(x, 0.385, 2.36), normal: over },
+      // It is sewn around the pipe.
+      ...[Math.PI / 2, 0, -Math.PI / 2].map((turn) => {
+        const normal = new Vector3(0, Math.sin(turn), Math.cos(turn));
+        const pipe = new Vector3(x, PIPE.y, PIPE.z);
+        return { point: pipe.addScaledVector(normal, PIPE.radius), normal };
+      }),
+    ];
+    parts.add('webbing', tape(front, 0.08, 0.012), STRAP);
+    // A cam pulls it tight at the height of a hand.
+    const hand = hull.skin(a, 0.235, 1, STRAP_LIFT_METERS + 0.02);
+    const tilt = Math.atan2(hand.normal.z, hand.normal.y);
+    parts.add(
+      'hard',
+      place(beam([0.092, 0.024, 0.03], [0, 0, 0.018]), hand.point, [tilt, 0, 0]),
+      PALETTE.fitting,
+    );
+    parts.add(
+      'hard',
+      place(beam([0.05, 0.02, 0.075], [0, 0.022, -0.014]), hand.point, [tilt - 0.12, 0, 0]),
+      PALETTE.accent,
+    );
+
+    // Behind, the rail holds the straps: each runs down over the hem and under one plate.
+    const hasQuilt = !(isRolledUp(bay - 1) && isRolledUp(bay));
+    const back: Spot[] = [
+      ...from(-1),
+      ...[1, 0.75, 0.5, 0.25, 0].map((up) => lerp(SHOULDER.low, SHOULDER.high, up)),
+      ...filmRows(hull, -1).slice(0, 4).reverse(),
+    ].map((spot) =>
+      typeof spot === 'number' ? hull.behind(a, spot, STRAP_LIFT_METERS, hasQuilt) : spot,
+    );
+    back.push(
+      ...(
+        [
           [SILL_METERS - 0.035, 0],
           [SILL_METERS - 0.13, 0.002],
-        ] as const)
-          path.push({ point: new Vector3(x, y, railFace - out), normal: new Vector3(0, 0, -1) });
-        parts.add('webbing', tape(path, 0.07, 0.01), PALETTE.webbing);
-        const plate = new Vector3(x, SILL_METERS - 0.09, railFace - 0.014);
-        parts.add('hard', softBox([0.2, 0.06, 0.018], plate.toArray(), 0.006), PALETTE.fitting);
-        for (const dx of [-0.068, 0.068])
-          parts.add(
-            'fittings',
-            button(
-              plate.clone().add(new Vector3(dx, 0, -0.008)),
-              new Vector3(0, 0, -1),
-              0.016,
-              0.012,
-              8,
-            ),
-            PALETTE.steel,
-          );
-      }
-    }
+        ] as const
+      ).map(([y, out]) => ({
+        point: new Vector3(x, y, railFace - out),
+        normal: new Vector3(0, 0, -1),
+      })),
+    );
+    parts.add('webbing', tape(back, 0.08, 0.012), STRAP);
     parts.add(
-      'webbing',
-      softBox([0.076, 0.19, 0.165], [x, SPINE_METERS + 0.012, RIDGE_Z], 0.03),
-      shade(PALETTE.webbing, 0.94),
+      'hard',
+      beam([0.096, 0.05, 0.018], [x, SILL_METERS - 0.09, railFace - 0.014]),
+      PALETTE.fitting,
     );
   }
 }
 
-/** The free edge of each cushion is hemmed over a cord and laced to pins on the spine. */
+/** The free edge of each cushion is hemmed with tape and hangs from the spine by two tabs. */
 function addRidge(parts: PartBin, hull: Hull): void {
-  for (const side of [1, -1] as const) {
-    const hem = Array.from({ length: hull.bays * 10 + 1 }, (_, i) => {
-      const a = NECK_METERS + (i / 10) * BAY_METERS;
-      return hull.skin(a, hull.scallop(a), side).point;
+  for (let bay = 0; bay < hull.bays; bay += 1) {
+    const start = NECK_METERS + bay * BAY_METERS;
+    const hem = [0, 0.25, 0.5, 0.75, 1].map((u) => {
+      const a = start + u * BAY_METERS;
+      return hull.skin(a, hull.scallop(a), 1, 0.006);
     });
-    parts.add('canvas', rope(hem, 0.018, 6), PALETTE.rope);
-    for (let bay = 0; bay < hull.bays; bay += 1) {
-      const start = NECK_METERS + bay * BAY_METERS;
-      // Two legs up in each bay: enough to hold it, and calm from afar.
-      const holes = 2;
-      const from = Array.from({ length: holes + 1 }, (_, i) => {
-        const a = start + BAY_METERS * lerp(0.14, 0.86, i / holes);
-        return hull.skin(a, hull.scallop(a) - 0.014, side, 0.004);
-      });
-      const to = Array.from({ length: holes }, (_, i) => {
-        const a = start + BAY_METERS * lerp(0.14, 0.86, (i + 0.5) / holes);
-        return {
-          point: new Vector3(hull.crateBack - a, SPINE_METERS - 0.035, RIDGE_Z + side * 0.055),
-          normal: new Vector3(0, 0, side),
-        };
-      });
-      lacing(parts, from, to, {
-        toHoles: 'none',
-        fromHoles: 'none',
-        cordRadius: 0.0095,
-        group: 'shadowless',
-      });
+    parts.add('canvas', tape(hem, 0.045, 0.004), PALETTE.rope);
+    for (const share of [0.3, 0.7]) {
+      const a = start + BAY_METERS * share;
+      const low = hull.skin(a, hull.scallop(a) - 0.02, 1, 0.012);
+      const x = low.point.x;
+      const high = {
+        point: new Vector3(x, SPINE_METERS - 0.03, RIDGE_Z + 0.062),
+        normal: new Vector3(0, 0.5, 0.85),
+      };
+      parts.add('shadowless', tape([low, high], 0.055, 0.008), PALETTE.rope);
     }
   }
 }
 
 /** Between crate and film the skin is the cream canvas of the house: it hides pipes and seals. */
 function addNeck(parts: PartBin, hull: Hull): void {
-  // Rows crowd toward the seam, where the cloth bends most.
-  const rowsUp = (weld: number, half: number): number[] => {
-    const ease = (u: number): number => u - (Math.sin(u * Math.PI * 2) / (Math.PI * 2)) * 0.55;
+  /**
+   * Rows from the foot to the ridge. The seam is covered by a dark tape. It is part of the cloth
+   * itself, because a strip of its own would sink into the folds.
+   */
+  const rowsUp = (low: number, high: number): { share: number; tape: number }[] => {
+    const ease = (u: number): number => u - (Math.sin(u * Math.PI * 2) / (Math.PI * 2)) * 0.5;
     return [
-      ...Array.from({ length: half }, (_, i) => ease(i / half) * weld),
-      ...Array.from({ length: half + 3 }, (_, i) => lerp(weld, 1, ease(i / (half + 2)))),
+      ...Array.from({ length: low }, (_, i) => ({ share: ease(i / low) - 1, tape: 0 })),
+      ...[-1, -0.9, 0.9, 1].map((tape) => ({ share: 0, tape })),
+      ...Array.from({ length: high }, (_, i) => ({ share: ease((i + 1) / high), tape: 0 })),
     ];
   };
   const profile = [
-    ...rowsUp(WELD.front, 16).map((s) => [s, 1] as const),
-    ...rowsUp(WELD.back, 11)
+    ...rowsUp(6, 7).map((row) => [row, 1] as const),
+    ...rowsUp(4, 5)
       .reverse()
       .slice(1)
-      .map((s) => [s, -1] as const),
+      .map((row) => [row, -1] as const),
   ];
   const columns = [
     CLAMP_METERS,
-    ...Array.from({ length: 19 }, (_, i) => {
-      const u = i / 18;
+    ...Array.from({ length: 9 }, (_, i) => {
+      const u = i / 8;
       const eased = u - (Math.sin(u * Math.PI * 2) / (Math.PI * 2)) * 0.6;
       return lerp(HEM_END_METERS - 0.012, NECK_METERS, eased);
     }),
   ];
+  const halfTape = 0.034;
+  const shareAt = (a: number, { share, tape: edge }: (typeof profile)[number][0], side: Side) => {
+    const weld = hull.sleeveWeld(a, side);
+    const half = halfTape / hull.arcMeters(side);
+    if (edge !== 0) return weld + edge * half;
+    return share < 0 ? (1 + share) * (weld - half) : lerp(weld + half, 1, share);
+  };
+  const isTape = (edge: number): boolean => Math.abs(edge) === 0.9;
   parts.add(
     'canvas',
-    gridSurface(columns.map((a) => profile.map(([s, side]) => hull.sleeve(a, s, side).point))),
+    gridSurface(
+      columns.map((a) =>
+        profile.map(
+          ([row, side]) =>
+            hull.sleeve(a, shareAt(a, row, side), side, isTape(row.tape) ? 0.012 : 0).point,
+        ),
+      ),
+    ),
     (position, _n, index) => {
       const a = columns[Math.floor(index / profile.length)]!;
-      const [s, side] = profile[index % profile.length]!;
-      const weld = Math.abs(s - hull.sleeveWeld(a, side)) * hull.arcMeters(side);
+      const [row, side] = profile[index % profile.length]!;
+      if (isTape(row.tape) && a > HEM_END_METERS - 0.02) return STRAP;
+      const weld =
+        Math.abs(shareAt(a, row, side) - hull.sleeveWeld(a, side)) * hull.arcMeters(side);
       const crease = Math.max(
-        Math.exp(-Math.max(0, Math.min(a - HEM_END_METERS, NECK_METERS - a)) / 0.05),
-        Math.exp(-weld / 0.035),
+        Math.exp(-Math.max(0, Math.min(a - HEM_END_METERS, NECK_METERS - a)) / 0.06),
+        Math.exp(-Math.max(0, weld - halfTape) / 0.06),
       );
       return blend(
-        shade(PALETTE.canvas, 1 - 0.2 * crease),
+        shade(PALETTE.canvas, 0.94 - 0.34 * crease),
         PALETTE.canvasSoil,
-        0.5 * (1 - smoothstep(0.3, 1.2, position.y)),
+        0.6 * (1 - smoothstep(0.25, 1.3, position.y)),
       );
     },
   );
-  // A flat tape is sewn over the seam, from the clamp to the first strap.
-  for (const side of [1, -1] as const) {
-    const tape = Array.from({ length: 9 }, (_, i) => {
-      const a = lerp(HEM_END_METERS - 0.02, NECK_METERS, i / 8);
-      return hull.sleeve(a, hull.sleeveWeld(a, side), side, 0.012);
-    });
-    parts.add('canvas', ribbon(tape, 0.05, 0.006), PALETTE.webbing);
-    if (side === 1)
-      for (const sideways of [-0.017, 0.017])
-        stitches(parts, tape, { sideways, above: 0.007, spacingMeters: 0.05 });
-  }
   // The one clamp that joins the soft body to the crate, from the ground over the ridge.
   const rim = [
-    ...Array.from({ length: 26 }, (_, i) => hull.base(CLAMP_METERS, i / 25, 1)),
-    ...Array.from({ length: 24 }, (_, i) => hull.base(CLAMP_METERS, 1 - (i + 1) / 24, -1)),
+    ...Array.from({ length: 15 }, (_, i) => hull.base(CLAMP_METERS, i / 14, 1)),
+    ...Array.from({ length: 13 }, (_, i) => hull.base(CLAMP_METERS, 1 - (i + 1) / 13, -1)),
   ].map(({ point, normal }) => point.addScaledVector(normal, 0.02));
   rim[0]!.y = rim[rim.length - 1]!.y = -0.06;
-  clampRing(parts, rim, {
-    toHard: X,
-    inside: new Vector3(hull.crateBack, 1.4, 0.2),
-    hemMeters: HEM_END_METERS - CLAMP_METERS - 0.005,
-    barWidthMeters: 0.075,
-    barHeightMeters: 0.055,
-    boltSpacingMeters: 0.34,
-    boltsAboveMeters: 0.5,
+  const bar = [
+    [0, -0.03],
+    [0, 0.05],
+    [0.075, 0.05],
+    [0.075, -0.03],
+  ] as const;
+  const spots = rim.map((point, i) => {
+    const along = rim[Math.min(rim.length - 1, i + 1)]!.clone().sub(rim[Math.max(0, i - 1)]!);
+    return { point, normal: along.cross(X).normalize().negate() };
   });
+  const lifted = bar.map(([side, up]) =>
+    spots.map(({ point, normal }) =>
+      point.clone().addScaledVector(X, side).addScaledVector(normal, up),
+    ),
+  );
+  for (let i = 0; i < 3; i += 1)
+    parts.add('hard', gridSurface([lifted[i]!, lifted[i + 1]!]), PALETTE.fitting);
+  // The cloth ends in a hem over a cord, which the bar grips.
+  const hem = [
+    [-(HEM_END_METERS - CLAMP_METERS), 0.006],
+    [-0.035, 0.03],
+    [0, 0.01],
+  ].map(([side, up]) =>
+    spots.map(({ point, normal }) =>
+      point.clone().addScaledVector(X, side!).addScaledVector(normal, up!),
+    ),
+  );
+  parts.add('canvas', gridSurface(hem), shade(PALETTE.canvas, 0.9));
 }
 
 /** A straight beam of the base between two places, on the ground plan. */
 function sill(parts: PartBin, from: Vector3, to: Vector3, width: number, height: number): void {
   parts.add(
     'hard',
-    sweepInPlane([from, to], new Vector3(0, 1, 0), chamferedOutline(width, height, 0.018)),
+    sweepInPlane([from, to], new Vector3(0, 1, 0), [
+      [width / 2, height / 2],
+      [-width / 2, height / 2],
+      [-width / 2, -height / 2],
+      [width / 2, -height / 2],
+    ]),
     PALETTE.shellDark,
   );
 }
@@ -466,11 +478,7 @@ function addRails(parts: PartBin, hull: Hull, footing: Footing): void {
   // A post closes the raised rail where the sleeve begins.
   parts.add(
     'hard',
-    softBox(
-      [0.12, SILL_METERS + 0.07, 0.15],
-      [hull.start + 0.03, SILL_METERS / 2, z - 0.02],
-      0.022,
-    ),
+    chest([0.12, SILL_METERS + 0.07, 0.15], [hull.start + 0.03, SILL_METERS / 2, z - 0.02], 0.022),
     PALETTE.fitting,
   );
   // The hem is wrapped around a cord that sits in the corner between film and rail.
@@ -478,13 +486,11 @@ function addRails(parts: PartBin, hull: Hull, footing: Footing): void {
   const to = hull.end + 0.08;
   parts.add(
     'canvas',
-    rope(
-      Array.from(
-        { length: 9 },
-        (_, i) => new Vector3(lerp(from, to, i / 8), SILL_METERS + 0.004, z - 0.04),
-      ),
+    rod(
+      new Vector3(from, SILL_METERS + 0.004, z - 0.04),
+      new Vector3(to, SILL_METERS + 0.004, z - 0.04),
       0.024,
-      10,
+      8,
     ),
     PALETTE.canvas,
   );
@@ -493,18 +499,18 @@ function addRails(parts: PartBin, hull: Hull, footing: Footing): void {
     // One bar in each bay, clear of the straps, hooks over the cord.
     parts.add(
       'hard',
-      softBox([BAY_METERS - 0.3, 0.055, 0.02], [x, SILL_METERS - 0.034, z - 0.09], 0.007),
+      beam([BAY_METERS - 0.3, 0.055, 0.02], [x, SILL_METERS - 0.034, z - 0.09]),
       PALETTE.fitting,
     );
-    for (const dx of [-0.3, 0, 0.3])
+    for (const dx of [-0.3, 0.3])
       parts.add(
         'fittings',
         button(
           new Vector3(x + dx, SILL_METERS - 0.034, z - 0.1),
           new Vector3(0, 0, -1),
-          0.013,
+          0.015,
           0.01,
-          8,
+          5,
         ),
         PALETTE.steel,
       );
@@ -522,7 +528,7 @@ function addRails(parts: PartBin, hull: Hull, footing: Footing): void {
       reachMeters: 0.24,
       overlapMeters: 0.006,
       shade: 1.4,
-      detail: 0.5,
+      detail: 0.25,
       seed: 4,
       groundAt: bankOf(hull),
     });
@@ -530,18 +536,25 @@ function addRails(parts: PartBin, hull: Hull, footing: Footing): void {
   const [ahead, behind] = [hull.base(hull.length, 0, 1).point.z, z];
   parts.add(
     'hard',
-    softBox([0.09, 0.17, ahead - behind], [hull.end + 0.01, 0.07, (ahead + behind) / 2], 0.02),
+    beam([0.09, 0.17, ahead - behind], [hull.end + 0.01, 0.07, (ahead + behind) / 2]),
     PALETTE.shellDark,
   );
 }
 
-export function addFrame(parts: PartBin, film: FilmBin, hull: Hull, footing: Footing): void {
+export function addFrame(
+  parts: PartBin,
+  film: FilmBin,
+  cloth: LitCloth,
+  hull: Hull,
+  footing: Footing,
+): void {
   addSpine(parts, hull);
   addHoop(parts, hull, footing);
   addEndWall(parts, film, hull);
   addStay(parts, hull, footing);
   addStraps(parts, hull, footing);
   addRidge(parts, hull);
+  addShoulder(parts, cloth, hull);
   addNeck(parts, hull);
   addRails(parts, hull, footing);
 }

@@ -11,6 +11,7 @@ import { Hull } from './form';
 import { addFrame } from './frame';
 import { addGround } from './ground';
 import { LAMP_LINE } from './lamp-line';
+import { LitCloth } from './lit-cloth';
 import { withoutLamps, withoutSpecks, withShadeBelow } from './shading';
 
 /** White with a little warmth: light in which one can judge a leaf, not the purple of a laboratory. */
@@ -50,9 +51,10 @@ export const definition: ObjectDefinition = {
     const dust = values.dust ?? 0.35;
     const parts = new PartBin();
     const film = new FilmBin();
-    addFrame(parts, film, hull, footing);
+    const cloth = new LitCloth();
+    addFrame(parts, film, cloth, hull, footing);
     addFlanks(film, hull);
-    new Blanket(hull, values.blanket ?? 0.5, values.wear ?? 0.35).add(parts);
+    new Blanket(hull, values.blanket ?? 0.5, values.wear ?? 0.35).add(parts, cloth);
     addCrate(parts, hull, footing);
     addBeds(parts, hull, { random, growth: values.growth ?? 0.9 });
     addGround(parts, hull, footing, random);
@@ -163,6 +165,8 @@ export const definition: ObjectDefinition = {
         surfaces.createGlow(new Color(1, 0.88, 0.68), lit * (1.4 + nightness * 3)),
         false,
       ),
+      // It carries the name of the lamps, because it shines when they do.
+      cloth.mesh('glow', surfaces, { dust: dust * 0.6, strength: lit * 2.8 * nightness }),
       parts.mesh('glass', surfaces.createGlass(), false),
       contact,
       film.mesh('inner', createFilmMaterial(surfaces, 'inner', look)),

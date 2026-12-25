@@ -25,6 +25,8 @@ export const SILL_METERS = 0.36;
 
 /** The film hangs free from here up; only the inner layer runs on to the ridge. */
 export const HEM = 0.945;
+/** On the side of the wind a quilt covers the film between these shares of its arc. */
+export const SHOULDER = { low: 0.725, high: 0.972 } as const;
 /** A weld that divides each cushion into an upper and a lower one. */
 export const WELD = { front: 0.44, back: 0.52 } as const;
 
@@ -145,7 +147,10 @@ export class Hull {
     return { point, normal: new Vector3(0, -slope.z * side, slope.y * side) };
   }
 
-  /** How far the outer cushion stands out from the smooth shape, in meters. */
+  /**
+   * How far the outer cushion stands out from the smooth shape, in meters. The short folds beside
+   * the straps are drawn by the film itself, because as shape they would cost more than all else.
+   */
   swell(a: number, s: number, side: Side): number {
     const bay = Math.min(this.bays - 1, Math.max(0, Math.floor((a - NECK_METERS) / BAY_METERS)));
     const along = a - NECK_METERS - bay * BAY_METERS;
@@ -158,19 +163,8 @@ export class Hull {
     // One cushion is tight and the next one soft, and a soft one sags toward its foot.
     const own = character(seed);
     const sag = 1 + 0.35 * own * (0.5 - s) * 2;
-    let height = 0.105 * leave(across, BAY_METERS / 2) * ends * (1 + 0.3 * own) * sag;
+    let height = 0.085 * leave(across, BAY_METERS / 2) * ends * (1 + 0.3 * own) * sag;
     height *= lerp(0.72, 1, smoothstep(0, 0.3, weld));
-    // Film gathers in short, tight folds that stand square to what holds it.
-    const beside = smoothstep(0.03, 0.09, across);
-    const phase = s * arc * 21 + 1.8 * Math.sin(s * arc * 3.1 + seed);
-    height += 0.0065 * Math.exp(-across / 0.13) * beside * Math.sin(phase);
-    const besideWeld = smoothstep(0.02, 0.07, weld);
-    height +=
-      0.005 *
-      Math.exp(-weld / 0.1) *
-      besideWeld *
-      beside *
-      Math.sin(a * 27 + 1.7 * Math.sin(a * 4.1 + seed));
     return height;
   }
 
@@ -221,9 +215,31 @@ export class Hull {
     return { point: point.addScaledVector(normal, this.swell(a, s, side) + lift), normal };
   }
 
+  /**
+   * What a strap lies on behind: the film, and above it the quilt, where there is one. It climbs
+   * onto the hem of the quilt over a hand's breadth.
+   */
+  behind(a: number, s: number, lift: number, hasQuilt: boolean): Spot {
+    const { point, normal } = this.base(a, s, -1);
+    const quilt = hasQuilt ? 0.05 * smoothstep(SHOULDER.low - 0.07, SHOULDER.low + 0.01, s) : 0;
+    return { point: point.addScaledVector(normal, this.swell(a, s, -1) + quilt + lift), normal };
+  }
+
+  /** Height of the smooth shape over a line along the room. */
+  roofAt(z: number): number {
+    const side = z > RIDGE_Z ? 1 : -1;
+    let [low, high] = [0.5, 1];
+    for (let step = 0; step < 10; step += 1) {
+      const middle = (low + high) / 2;
+      if ((this.base(NECK_METERS, middle, side).point.z - z) * side > 0) low = middle;
+      else high = middle;
+    }
+    return this.base(NECK_METERS, low, side).point.y;
+  }
+
   /** Depth of the free upper edge between two hangers, as a share of `s`. */
   scallop(a: number): number {
     const share = ((((a - NECK_METERS) / BAY_METERS) % 1) + 1) % 1;
-    return HEM - 0.062 * (4 * share * (1 - share)) ** 0.8;
+    return HEM - 0.036 * 4 * share * (1 - share);
   }
 }
