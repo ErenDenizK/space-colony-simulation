@@ -172,8 +172,10 @@ async function shoot(browser: Browser, address: string, scene: Scene): Promise<v
 const server =
   port === null
     ? await createServer({
-        // An edit made meanwhile must not reload the page.
-        server: { port: 0, host: '127.0.0.1', hmr: false, watch: null },
+        // An edit made meanwhile must not reload the page. A worktree links its packages from
+        // elsewhere, and several of them must not share what the server prepares.
+        server: { port: 0, host: '127.0.0.1', hmr: false, watch: null, fs: { strict: false } },
+        cacheDir: path.resolve('output/studio-server'),
         logLevel: 'error',
       })
     : null;
