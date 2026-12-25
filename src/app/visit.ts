@@ -154,6 +154,8 @@ export class Visit {
   asking = false;
   /** What the picture answers when somebody points at it. */
   answer: Reply | null = null;
+  /** Where they pointed, in pixels, or null if it was not at the picture. */
+  answerPlace: { x: number; y: number } | null = null;
   /** Place of the border between two futures, as a share of the free width of the picture. */
   border = 0.5;
   /** When the border began to move in from the side, or null once someone can move it. */
@@ -752,9 +754,10 @@ export class Visit {
    * Answers whoever pointed at something, or ends the answer. Every move through time or space has
    * to clear it, because it holds for one moment.
    */
-  say(next: Reply | null): void {
+  say(next: Reply | null, place: Visit['answerPlace'] = null): void {
     if (!next && !this.answer) return;
     this.answer = next;
+    this.answerPlace = place;
     this.face.showAnswer();
     this.face.showResident();
     this.face.showActions();
@@ -779,6 +782,14 @@ export class Visit {
     this.toldSeconds = this.followed.telling.secondsAt(life.from);
     this.face.showResident();
     this.face.showActions();
+  }
+
+  /** Says who somebody is on the shown day, if one colony or its past is shown. */
+  introduce(person: number, future: number, place: Visit['answerPlace']): void {
+    const state = future === 1 ? this.other?.state : this.run?.state;
+    if (!state?.people[person]) return;
+    const { name, lines } = portrait(state, person, this.day);
+    this.say({ text: [`${name}.`, ...lines].join(' '), person }, place);
   }
 
   /** Follows somebody by their number in the record. */
@@ -1242,7 +1253,7 @@ export class Visit {
     view.playing = false;
     const found = view.ask(pointer);
     const state = found?.future === 1 ? this.other!.state : run.state;
-    this.say(found && answerTo(state, found.asked, this.day));
+    this.say(found && answerTo(state, found.asked, this.day), pointer);
     this.face.showActions();
     this.redraw();
   }

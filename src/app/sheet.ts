@@ -9,13 +9,12 @@ import { clamp } from '../core/math.ts';
 import { checkPlanet } from '../core/planet/check.ts';
 import { FIRST_WORLD, PRESETS } from '../core/planet/presets.ts';
 import { eclipseClock } from '../view/sky.ts';
-import { Chart } from './chart.ts';
 import { colonyControls, planetControls } from './controls.ts';
 import { make } from './dom.ts';
 import type { Covered, Face, Page } from './face.ts';
 import { factRows, hourOf } from './facts.ts';
-import { remarks, type Remark } from './far.ts';
 import { takeHands } from './hands.ts';
+import { Over } from './over.ts';
 import { whatRemains, type Life } from './lives.ts';
 import { wayIn, written } from './shared.ts';
 import { Story, inNumbers } from './story.ts';
@@ -144,13 +143,7 @@ export class Sheet implements Face {
   });
   private readonly small = make('div', { class: 'small' }, this.smallButton, this.smallWords);
 
-  /** What is written over the picture once the eye is on its way out. */
-  private readonly chart = new Chart();
-  private said: Remark[] = [];
-
-  /** The line between two futures. It can be moved, so that either can be seen whole. */
-  private readonly borderNow = make('span');
-  private readonly borderLine: HTMLElement;
+  private readonly over: Over;
   /** What the page has said on top last in the shared colony. */
   private greeted: object | null = null;
 
@@ -162,7 +155,7 @@ export class Sheet implements Face {
       shared ? null : (question) => void visit.ask(question),
       (life) => visit.follow(life),
     );
-    this.borderLine = this.makeBorder();
+    this.over = new Over(visit);
     this.build();
     takeHands(visit, () => {
       this.showResident();
@@ -251,40 +244,7 @@ export class Sheet implements Face {
     );
     this.body.append(pages.planet, pages.colony, pages.story);
     sheet.append(switcher, this.headRoom, tabRow, this.body, footer, this.foldButton);
-    document.body.append(this.borderLine, this.chart.node, sheet, this.small);
-  }
-
-  private makeBorder(): HTMLElement {
-    const { visit } = this;
-    const line = make(
-      'div',
-      {
-        class: 'border',
-        attributes: {
-          role: 'slider',
-          tabindex: '0',
-          'aria-label': 'Border between the two futures',
-          'aria-valuemin': '0',
-          'aria-valuemax': '100',
-        },
-        on: {
-          pointerdown: (event) => line.setPointerCapture(event.pointerId),
-          pointermove: (event) => {
-            if (!line.hasPointerCapture(event.pointerId)) return;
-            const { left } = visit.view.covered;
-            visit.moveBorder((event.clientX / innerWidth - left) / (1 - left));
-          },
-          keydown: (event) => {
-            const step = event.key === 'ArrowLeft' ? -1 : event.key === 'ArrowRight' ? 1 : 0;
-            if (step !== 0) visit.moveBorder(visit.border + step * 0.05);
-          },
-        },
-      },
-      make('span', { text: 'As it was' }),
-      this.borderNow,
-    );
-    line.hidden = true;
-    return line;
+    document.body.append(this.over.border, this.over.chart.node, sheet, this.small);
   }
 
   showPlanet(words: string): void {
@@ -438,7 +398,7 @@ export class Sheet implements Face {
     this.emptyStory.hidden = run !== null;
     this.story.node.hidden = run === null || asking;
     this.questions.hidden = !asking;
-    this.borderLine.hidden = visit.other === null;
+    this.over.showActions();
   }
 
   showSummary(): void {
@@ -501,7 +461,6 @@ export class Sheet implements Face {
   tellBoth(answer: HTMLElement): void {
     const { run, other, overDay } = this.visit;
     this.story.showInstead(run!.state, overDay, other!.telling.beats, answer);
-    this.borderNow.textContent = other!.question.label;
   }
 
   tellLife(life: Life): void {
@@ -559,28 +518,17 @@ export class Sheet implements Face {
     this.sheet.classList.toggle('near', turned > 0);
   }
 
-  /** Puts the border, orbits, names, and sentences where the picture has just put the rest. */
   drawOver(): void {
-    const { visit, borderLine, chart } = this;
-    const { view, facts, run, day } = visit;
-    const { left, bottom } = view.covered;
-    if (visit.other) {
-      borderLine.style.left = `${view.split * 100}%`;
-      borderLine.style.bottom = `${bottom * 100}%`;
-      borderLine.setAttribute('aria-valuenow', String(Math.round(visit.border * 100)));
-    }
-    const seen = view.chart(innerWidth / innerHeight);
-    // A planet that slides out of the picture takes its own words along.
-    if (seen && view.slide === 0) this.said = remarks(facts, run?.state ?? null, day, view.homeAu);
+    const { left, bottom } = this.visit.view.covered;
     const edge = innerWidth > 760 ? 28 : 20;
     // What stands above the lower edge: the few words of a folded sheet, or the tab that folds it.
     const folded = this.small.classList.contains('open') ? 48 : bottom > 0 ? 16 : 0;
-    chart.node.style.opacity = String(Math.max(0, 1 - Math.abs(view.slide) * 3));
-    chart.show(seen, this.said, innerWidth, innerHeight, {
+    const room = {
       left: left * innerWidth + edge,
       right: innerWidth - edge,
       top: edge,
       bottom: (1 - bottom) * innerHeight - edge - folded,
-    });
+    };
+    this.over.draw(room, `${bottom * 100}%`);
   }
 }
