@@ -18,7 +18,7 @@ Every rule carries one of the four labels that the project uses:
 ## How a run works
 
 - An experiment is a planet, a colony, a seed, a duration, and dated interventions. `foundColony` in `src/core/colony/engine.ts` lands the first ship.
-- Time advances in steps of ten Earth days. In each step, the 17 systems listed in `SYSTEMS` run in a fixed order: environment, supply, labor, power, farm, life support, lift, industry, maintenance, construction, planner, health, population, society, council, retreat, chronicle.
+- Time advances in steps of ten Earth days. In each step, the 19 systems listed in `SYSTEMS` run in a fixed order: interventions, environment, supply, labor, power, farm, life support, lift, industry, maintenance, construction, planner, health, population, society, council, rules, retreat, chronicle.
 - Every event records at least one cause: an earlier event or a plain fact. The final report follows these causes back to a root.
 - Stocks change only through `move`, which books each kilogram under a reason. The books always balance, but they are not a closed mass balance. Harvested food, for example, appears without using up carbon or an equal mass of water, and buildings that are taken apart can return more electronics than simple controls had used.
 - Random numbers are looked up by seed, planet, purpose, step, and entity. A changed decision therefore doesn't reshuffle unrelated luck, and one seed gives each planet its own people. Editing a parameter keeps the planet's name in the key, so the people stay the same. The core uses its own `sin`, `exp`, and `log`, so that every browser can give the same result.
@@ -123,6 +123,7 @@ Systems are in `src/core/colony/systems`. What can be built, and its masses, lab
 | Food, `life-support.ts` | 0.62 kg of dry food per person and day; a 600 m² greenhouse feeds 12 | Theoretical: [0.62 kg][food] and [about 50 m² per person][area] |
 | | Food target of 110 to 410 days, depending on caution | Invented |
 | Crop disease, `farm.ts` | 0.045 outbreaks a year at four greenhouses, taking 25% to 80% of the harvest for 80 to 210 days. For three years afterward, the same disease can return, 0.42 times a year where nobody knows better | Invented. No closed farm ran long enough to know |
+| | In a large farm, up to 35% of new outbreaks take nearly everything, 90% to 98% of the harvest, and last 140 to 420 days. The chance grows between 12 and 70 greenhouses, and none follows for 20 years | Theoretical that one plant in every bed falls to one disease; the numbers are invented |
 | Power, `power.ts` | 1.7 kW per person; 80 kW of lamps per greenhouse; life support first, then farms, then industry | Living power is invented. The lamps match [0.2 kW/m² for 16 hours][lamps], an illustrative assumption |
 | | Solar field: 2,000 m² at 24%. On Mars, 72 kW | Invented. On dry ground with air, output falls to 55% when no engineer is left to wipe off dust. Measured losses are [0.2% a sol][panel-dust]; here dust doesn't build up over time |
 | | Reactor: 150 kW for 14 years, about 80 kg of imports per kW, and 64 kg packed for the first ship | Optimistic: a study has [40 kW, 6.6 tonnes, and 8 years][reactor], or 165 kg per kW |
@@ -165,6 +166,7 @@ The first ship is part of `foundColony`. Its stores aim at 640 days of food, 130
 | Accidents, `health.ts` | 0.11% a year, times trade, outside danger, storms, fatigue, and skill. As knowledge grows, accidents and leaks kill fewer people, down to 0.4 times as many | Invented, and about eight times [US mining at 0.014%][mining] before the multipliers |
 | Outbreaks, `health.ts` | 0.045 a year at 30 people, more in crowds and after a ship; 20 to 70 days | Invented |
 | Plagues, `health.ts` | From 150 people on, and fully at 1,200, one outbreak in seven is a new illness that nobody has any defense against. It lasts 60 to 130 days and often kills a tenth to a third. A careful council slows it by up to a third. None follows for 25 years | Theoretical that crowd diseases need many people to keep going; the numbers are invented |
+| Lost rows, `trouble.ts` | Where the air outside is thin or very dense, one house breakdown in four is a hole. In 6% of those, the door to the next house does not close, and the whole row loses its air. A row holds as many houses as the square root of their number, and up to half of its people die, fewer as knowledge grows | Derived length, as in a square town with as many rows as houses in a row; the rest is invented |
 | Hunger, thirst, bad air, `life-support.ts` | Each person has a fixed frailty for hunger. Thirst and bad air kill by chance, in proportion to what is missing | Invented |
 | Cold and heat, `life-support.ts` | Below 80% of life-support power, people share a few warm rooms and slowly weaken. Below 45%, they start to die. A mild climate softens both | Invented |
 | Birth, `population.ts` | Partnered women from 20 to 43; more with ambition, morale, and room; less with hunger. Weak gravity, strong gravity, and radiation make pregnancies fail: 78% end well on Mars, 88% on the starless planet | Invented. Nobody knows the effect of weak gravity. The radiation is the 24% that reaches people behind their walls |
@@ -174,7 +176,36 @@ The first ship is part of `foundColony`. Its stores aim at 640 days of food, 130
 | Leaving, `society.ts` | If a ship is due, a vote can pass when morale is below 0.26; below 0.5 once half of the people are gone; or below 0.52 in a town of fewer than 150 whose spares have been short for 400 days. If the ship brings those spares, people vote again and may stay | Invented |
 | Knowledge, `society.ts` | One number from 0 to 1. Experts and schools raise it toward what they can hold between them: 0.35 + 0.65 × (1 − exp(−experts / 24)). Above that, it fades by up to 4.5% a year of the difference | Theoretical. That small, cut-off groups lose crafts is an [idea from anthropology][tasmania] that others [dispute][vaesen]; the numbers are invented. Knowledge improves harvests, power, work, and repairs |
 | Caution, `society.ts` | Disasters raise it; quiet years pull it back toward three quarters of the council's wish over about 11 years | Invented |
+| Rules, `rules.ts` | See [below](#rules-that-blows-leave-behind) | Invented |
 | Elections, `council.ts` | First in year 5, then every 7 years, after a leader's death, and after a strike; at least 12 people. While food, air, water, or warmth is short, a deputy leads and the vote waits up to three years. The winner changes caution and ambition | Invented |
+
+### Rules that blows leave behind
+
+A blow that kills enough people within 500 days makes a rule. Every rule costs something each year and makes the same blow smaller. All numbers are invented.
+
+| Rule | Made after | What it costs | What it saves |
+|---|---|---|---|
+| Second door | 3 deaths and 1% of the people, behind walls that lose their air | 3.65 days of work and 45 kg of parts a year for each house | No row is lost |
+| Sealed store | 3 deaths and 1%, of hunger | 15% of the store spoils each year, about 27 days of food | 180 more days of food |
+| Never alone | 3 deaths and 0.8%, in accidents | 7% of the work of builders, miners, and engineers | Half of the accidents |
+| Distance | 3 deaths and 1.2%, in outbreaks | 1.5% of all work, and 4% more homes | Illness spreads half as fast |
+
+A rule lasts while people remember why. Each grown-up who was there, and at least five years old, counts fully. A child of such a person counts 0.35. When the sum falls below half of the grown-ups, the council may drop the rule: up to 12% in each quarter of a year when it is bold, and less when it is careful. A new blow of the same kind refreshes the memory, so a rule that works too well is forgotten sooner. When the blow returns, the log names the year and the council that dropped the rule, and a hard blow brings it back.
+
+`state.rules` keeps every rule, also the dropped ones, with `kind`, `since`, `until`, `event`, and `author`.
+
+In 140 runs of 100 years, blows made 155 rules, and 38 of them were dropped after 5 to 74 years, half of them within 43. Second doors came back 18 times. No sealed store was dropped, because the great crop failures came late.
+
+The same blow was set on copies of 124 towns of more than 200 people, 60 to 90 years old, and on 191 young ones of about 110 people. Rows were tested only where the air outside kills, in 49 and 109 towns. A dropped rule protects as little as one that never was.
+
+| Blow | Large and old, rule dropped | Large and old, rule kept | Young, rule kept |
+|---|---|---|---|
+| A row loses its air | 12.4 dead, 2.9% | 0.2 | 0.3 |
+| A plague | 69 dead, 16% | 25, 5.6% | 6, 5.4% |
+| A great crop failure | 135 dead, 33% | 0.2 | 1.5, 1.7% |
+| Accidents in ten years | 3.3 dead | 1.7 | 1.0 |
+
+These runs copied the state by hand and set the blow, the rule, and a full store. Without its rule, a small town loses a larger share to a lost row or a plague, and a large one to a failed harvest.
 
 `burden.ts` names the heaviest burden behind a shortage of parts or electronics, such as weak generators, strong gravity, or fast growth. It only explains; it changes no state.
 
@@ -189,7 +220,7 @@ We checked each item against the code.
 - **Air is only oxygen.** A planet either has air that people can breathe or it does not; nothing lies between. Carbon dioxide buildup, nitrogen losses, and fire are missing.
 - **Disease isn't an epidemic model.** During an outbreak, everyone has the same chance in each step. Nobody infects anyone, and nobody becomes immune.
 - **No genetics.** Parents, children, and siblings don't become couples, but inbreeding has no cost. This hides a known limit on small populations.
-- **Hardly any politics.** Elections change two numbers, caution and ambition. There are no parties, laws, money, crime, or war in the colony. A war at home is only a reason for fewer ships.
+- **Hardly any politics.** Elections change two numbers, caution and ambition, and a council can drop a rule. There are no parties, laws, money, crime, or war in the colony. A war at home is only a reason for fewer ships.
 - **No mental illness, disability, or maternal death.** Morale stands in for the mind.
 - **Radiation sickness comes only from flares,** and only as sudden death or lost health. It has no course or treatment.
 - **No robots that work.** They appear only in the story of the landing and its first drill holes.
@@ -211,6 +242,7 @@ We checked each item against the code.
 | `seasons.test.ts` | Yearly means, tilt, stretched orbits, and polar night |
 | `colony.test.ts` | Same seed, same result; balanced books; no electronics or reactors from nothing; causes; every person accounted for; what each system may write |
 | `rules.test.ts` | Rules that once went wrong, launch windows, elections, retreat, and different people on each planet |
+| `blows.test.ts` | Rules after blows: who makes them, what they cost and save, and when they are forgotten |
 | `math.test.ts` | Accuracy and exact bits of the math; the random numbers |
 
 The tests don't check whether the invented numbers are plausible. Many runs help with that:
