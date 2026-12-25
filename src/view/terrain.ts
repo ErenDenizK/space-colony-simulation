@@ -8,6 +8,7 @@
 
 import { RandomStream } from '../core/random.ts';
 import { clamp, lerp, smoothstep } from '../core/math.ts';
+import { Craters } from './craters.ts';
 import { climateAt, type Look } from './look.ts';
 import { Noise } from './noise.ts';
 
@@ -16,6 +17,8 @@ export type Vector = readonly [number, number, number];
 /** What the ground is like at one point, next to its height. */
 export interface GroundSample {
   height: number;
+  /** The part of the height that craters add. Light on them is worked out by itself. */
+  crater: number;
   /** 0 is open ground, 1 is bare rock wall. */
   rock: number;
   /** 0 to 1, how much of a dune crest this is, or of a seam in the ice. */
@@ -24,12 +27,6 @@ export interface GroundSample {
   aboveSea: number;
   /** Soft patches of a second ground color. */
   patch: number;
-}
-
-interface Crater {
-  direction: Vector;
-  radius: number;
-  depth: number;
 }
 
 interface Seam {
@@ -74,9 +71,7 @@ export class Terrain {
   private readonly broad: Noise;
   private readonly fine: Noise;
   private readonly steps: Step[];
-  private readonly craters: Crater[];
-  private readonly craterCells = new Map<number, number[]>();
-  private readonly craterCell: number;
+  readonly craters: Craters;
   private readonly volcanoes: Volcano[];
   private readonly seams: Seam[];
   /** Flat ground prepared for the settlement. */
@@ -103,9 +98,7 @@ export class Terrain {
     ];
     this.volcanoes = this.scatterVolcanoes();
     this.seams = this.look.landforms.plates > 0.01 ? this.layOutSeams() : [];
-    this.craters = this.scatterCraters();
-    this.craterCell = Math.max(1, ...this.craters.map((crater) => crater.radius * 2.6));
-    this.indexCraters();
+    this.craters = new Craters(look);
     this.seaLevel = this.findSeaLevel();
   }
 
@@ -147,50 +140,6 @@ export class Terrain {
           this.look.relief * lerp(0.7, 1.7, size) * smoothstep(i / most, (i + 2) / most, volcanoes),
       };
     }).filter((volcano) => volcano.rise > 1);
-  }
-
-  private scatterCraters(): Crater[] {
-    const random = new RandomStream(this.look.key, 'craters');
-    const { pits } = this.look.grain;
-    const count = Math.round(this.look.craters * lerp(420, 950, pits));
-    const craters: Crater[] = [];
-    for (let i = 0; i < count; i += 1) {
-      const z = random.between(-1, 1);
-      const angle = random.between(0, Math.PI * 2);
-      const flat = Math.sqrt(1 - z * z);
-      // Small craters are far more common than large ones.
-      const radius = Math.min(this.look.radius * 0.13, 170 * Math.pow(1 - random.uniform(), -0.62));
-      craters.push({
-        direction: [Math.cos(angle) * flat, Math.sin(angle) * flat, z],
-        radius,
-        // Where wind and water never filled them, they are deep.
-        depth:
-          Math.min(radius * 0.2, lerp(90, 150, pits) + radius * lerp(0.05, 0.09, pits)) *
-          random.between(0.45, 1),
-      });
-    }
-    return craters;
-  }
-
-  private cellKey(x: number, y: number, z: number): number {
-    return (x + 512) * 1048576 + (y + 512) * 1024 + (z + 512);
-  }
-
-  private indexCraters(): void {
-    this.craters.forEach((crater, index) => {
-      const reach = crater.radius * 1.9;
-      const center = crater.direction.map((c) => c * this.look.radius) as [number, number, number];
-      const low = center.map((c) => Math.floor((c - reach) / this.craterCell));
-      const high = center.map((c) => Math.floor((c + reach) / this.craterCell));
-      for (let x = low[0]!; x <= high[0]!; x += 1)
-        for (let y = low[1]!; y <= high[1]!; y += 1)
-          for (let z = low[2]!; z <= high[2]!; z += 1) {
-            const key = this.cellKey(x, y, z);
-            const list = this.craterCells.get(key);
-            if (list) list.push(index);
-            else this.craterCells.set(key, [index]);
-          }
-    });
   }
 
   /** The sea covers the stated share of the planet, so its level follows from the terrain. */
@@ -277,8 +226,6 @@ export class Terrain {
     if (s1 > 0) height += broad.value(x / 330, y / 330 + 9.2, z / 330) * 5.5 * s1;
     const s2 = visible(75, spacing);
     if (s2 > 0) height += fine.value(x / 75, y / 75, z / 75 + 4.4) * 0.9 * s2;
-
-    height += this.craterHeight(x, y, z);
 
     // Dunes gather in open ground, in fields with bare gaps between them.
     this.dune = 0;
@@ -399,33 +346,6 @@ export class Terrain {
     return level;
   }
 
-  private craterHeight(x: number, y: number, z: number): number {
-    if (this.craters.length === 0) return 0;
-    const cell = this.craterCell;
-    const key = this.cellKey(Math.floor(x / cell), Math.floor(y / cell), Math.floor(z / cell));
-    const list = this.craterCells.get(key);
-    if (!list) return 0;
-    const R = this.look.radius;
-    let height = 0;
-    for (const index of list) {
-      const crater = this.craters[index]!;
-      const dx = x - crater.direction[0] * R;
-      const dy = y - crater.direction[1] * R;
-      const dz = z - crater.direction[2] * R;
-      const r = Math.sqrt(dx * dx + dy * dy + dz * dz) / crater.radius;
-      if (r > 1.9) continue;
-      // A bowl with a flat floor, a raised rim, and a thin apron.
-      const bowl = -crater.depth * (1 - smoothstep(0.42, 1, r));
-      const rim = crater.depth * 0.32 * Math.exp(-((r - 1.03) * (r - 1.03)) / 0.022);
-      const apron = crater.depth * 0.1 * (1 - smoothstep(1, 1.9, r)) * smoothstep(0.9, 1.05, r);
-      height += bowl + rim + apron;
-      // The ground springs back in the middle of large impacts.
-      if (crater.radius > 1100 && r < 0.3)
-        height += crater.depth * 0.5 * (1 - smoothstep(0.03, 0.26, r));
-    }
-    return height;
-  }
-
   /** Billows of a cloud deck, from slow swells down to towers. The shader adds the small ones. */
   private cloudTop(x: number, y: number, z: number, swell: number, spacing: number): number {
     const { broad, fine } = this;
@@ -453,10 +373,11 @@ export class Terrain {
   prepare(direction: Vector, inner: number, outer: number): void {
     this.pad = null;
     if (this.look.cloudWorld) return;
-    const { height } = this.sample(direction, 1);
+    const { height, crater } = this.sample(direction, 1);
     const plain = this.plainHeight(direction);
     const shore = plain < Infinity;
-    this.pad = { direction, height: Math.min(height, plain), inner, outer, shore };
+    this.pad = { direction, height: Math.min(height - crater, plain), inner, outer, shore };
+    this.craters.settle(direction);
   }
 
   /**
@@ -536,6 +457,10 @@ export class Terrain {
         shore = 1 - keep;
       }
     }
+    // A crater is a hole in whatever ground there is, so nothing levels it.
+    // Whoever looks for a place to settle asks about craters separately, in `site.ts`.
+    let crater = pad ? this.craters.heightAt(d, spacing) : 0;
+    height += crater;
     const aboveSea = height - this.seaLevel;
     const sea = this.look.sea.kind;
     const patchNoise = this.broad.value(
@@ -550,6 +475,7 @@ export class Terrain {
       const frozen = climateAt(this.look.climate.ice, d[1]);
       if (frozen > 0) surface += this.iceRidges(d, spacing) * smoothstep(0, -25, aboveSea) * frozen;
       height = surface;
+      crater = 0;
       rock = 0;
       dune = 0;
     } else if (sea !== 'none' && shore > 0) {
@@ -558,6 +484,7 @@ export class Terrain {
     }
     return {
       height,
+      crater,
       rock,
       dune,
       aboveSea: sea === 'none' ? 1e4 : aboveSea,

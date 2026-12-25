@@ -65,6 +65,8 @@ export function buildTerrainMesh(
   const count = rings * segments + 2;
   const positions = new Float32Array(count * 3);
   const heights = new Float32Array(count);
+  // The same corners without craters. The shader knows the slopes of those better than triangles do.
+  const smooth = new Float32Array(count * 3);
   const ground = new Uint8Array(count * 4);
   const sea = new Float32Array(count);
 
@@ -77,7 +79,10 @@ export function buildTerrainMesh(
     positions[index * 3] = (x / length) * distance;
     positions[index * 3 + 1] = (y / length) * distance - frame.distance;
     positions[index * 3 + 2] = (z / length) * distance;
-    heights[index] = s.height;
+    smooth[index * 3] = (x / length) * (distance - s.crater);
+    smooth[index * 3 + 1] = (y / length) * (distance - s.crater);
+    smooth[index * 3 + 2] = (z / length) * (distance - s.crater);
+    heights[index] = s.height - s.crater;
     ground[index * 4] = Math.round(s.rock * 255);
     ground[index * 4 + 1] = Math.round(s.dune * 255);
     ground[index * 4 + 2] = Math.round(s.patch * 255);
@@ -169,7 +174,7 @@ export function buildTerrainMesh(
     }
   }
 
-  return { positions, normals: smoothNormals(positions, indices), ground, sea, indices, patches };
+  return { positions, normals: smoothNormals(smooth, indices), ground, sea, indices, patches };
 }
 
 function ballAround(

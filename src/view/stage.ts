@@ -88,6 +88,7 @@ import {
   TERRAIN_VERTEX,
 } from './shaders/terrain.ts';
 import { LEAST_STEP } from './terrain-mesh.ts';
+import { craterNumbers } from './craters.ts';
 import { buildChop } from './sea.ts';
 import { SEA_LAMPS } from './shaders/sea.ts';
 import { Water } from './water.ts';
@@ -526,6 +527,8 @@ export class Stage {
       uRipples: value(0),
       uWind: value(new Vector2()),
       uGrain: value(new Vector3()),
+      uCraters: value(new Vector4()),
+      uCraterSeed: value(new Vector3()),
       uSeam: value(new Vector4()),
       uSoil: value(new Vector3()),
       uLay: value<Texture | null>(null),
@@ -792,6 +795,9 @@ export class Stage {
     set('uWind', new Vector2(Math.sin(wind), Math.cos(wind)));
     set('uBelts', new Vector2(look.belts.count, look.belts.contrast));
     set('uGrain', new Vector3(look.grain.streaks, look.grain.pits, look.grain.nets));
+    const { shares, filled, seed, flatter } = craterNumbers(look);
+    set('uCraters', new Vector4(...shares, filled));
+    set('uCraterSeed', new Vector3(...seed, flatter));
     set('uSeam', new Vector4(...look.ground.seamColor, look.landforms.plates));
     set('uSoil', new Vector3(...world.soil));
     set('uLay', layTexture(world.lay));
