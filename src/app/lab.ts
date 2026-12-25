@@ -78,6 +78,8 @@ const lab = {
     );
     const t2 = performance.now();
     view ??= new ColonyView(canvas, quality);
+    view.stage.onRefusal = (reason) =>
+      console.error('The graphics card refuses a program.', reason);
     size = { width: request.width, height: request.height };
     canvas.style.width = `${size.width}px`;
     canvas.style.height = `${size.height}px`;
@@ -151,12 +153,15 @@ const lab = {
     const gl = view.stage.renderer.getContext();
     gl.finish();
     const own = view.pose(aspect);
+    const textures = view.stage.mostTextures();
+    if (textures > 16) console.error(`A program reads ${textures} textures. Many cards allow 16.`);
     return {
       ms: Math.round(performance.now() - t0),
       eye: own ? own.position.toArray().map(Math.round) : null,
       error: gl.getError(),
       triangles: view.stage.renderer.info.render.triangles,
       calls: view.stage.renderer.info.render.calls,
+      textures,
     };
   },
 };

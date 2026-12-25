@@ -33,6 +33,11 @@ export interface Placement {
   from?: number;
   /** Row of the house whose lamps light it, for people indoors. */
   host?: number;
+  /** For what moves outside: whether its lamps are off, and how neglected it looks, packed. */
+  dark?: boolean;
+  neglect?: number;
+  /** It stands on the heap of soil, so what is heaped around it has that color too. */
+  dug?: boolean;
   /** Colors of a person indoors, as `figureOf` packs them. */
   dyes?: number;
 }
@@ -580,7 +585,7 @@ function planOnGround(
     },
   );
   if (lookout) {
-    const at = heapAt(lookout, heap.scale);
+    const at = heapAt(lookout, heap.scale, (x, z) => probe(x, z).y);
     placements.push({ ...at, kind: 'spoil-heap', variant: 0, structure: null, from: HEAP_FROM });
     const { sin, cos } = { sin: Math.sin(at.heading), cos: Math.cos(at.heading) };
     for (const along of [-50, -20, 10, 40])

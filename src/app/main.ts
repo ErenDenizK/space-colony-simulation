@@ -62,6 +62,10 @@ const view = new ColonyView(canvas, quality, () => {
   // An object has arrived in more detail.
   dirty = true;
 });
+view.stage.onRefusal = (reason) => {
+  console.error('The graphics card refuses a program.', reason);
+  purpose.textContent = 'Your graphics card cannot draw a part of this picture.';
+};
 view.calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 let base: Planet = PRESETS[0]!;

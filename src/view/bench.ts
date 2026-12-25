@@ -1,0 +1,116 @@
+/**
+ * The bench on the heap of soil: who sits there in the evening, and what the wind does.
+ *
+ * It is the one place in the picture where people do nothing but look at their town. Once nobody
+ * is left, the bench stays, and the pennant goes on telling what the wind does.
+ */
+
+import { DAYS_PER_YEAR, type ColonyState, type Person } from '../core/colony/types.ts';
+import { clamp } from '../core/math.ts';
+import { placeOnHeap, standingBack, type Ground, type Lookout } from './lookout.ts';
+import type { Placement } from './settlement.ts';
+
+/** The bench, right of the eye and ahead of it, in meters. */
+const BENCH = { right: -2.2, ahead: 5 };
+/** On a smaller heap there is no room between the eye and the edge, in meters. */
+const ROOM = 6;
+/** The pennant, right of the eye and ahead of it, in meters. */
+const PENNANT = { right: 2.7, ahead: 8.5 };
+const FLYING_MOMENTS = 8;
+const HANGING = 8;
+/**
+ * Weight of the cloth, in kilograms per square meter. The wind has to press harder than that, or
+ * the cloth hangs. Canvas for tents weighs 0.1 to 0.4.
+ */
+const CLOTH = 0.12;
+/** A wave runs along the cloth at about half the speed of the wind. The cloth is so long, in meters. */
+const CLOTH_LENGTH = 1.5;
+
+/** Versions of a sitting figure. */
+const LEANING = 0;
+const RESTING = 1;
+const TURNED = 2;
+const CHILD = 3;
+
+/** Where each of them sits: to the left of the middle of the bench, and forward, in meters. */
+const SEATS: Record<number, readonly [left: number, forward: number]> = {
+  [LEANING]: [0.78, 0.1],
+  [RESTING]: [-0.7, 0],
+  [TURNED]: [-0.1, 0],
+  [CHILD]: [-0.1, 0],
+};
+
+const isHere = (person: Person | undefined, day: number): person is Person =>
+  person !== undefined && person.arrivedDay <= day && (!person.end || person.end.day > day);
+
+/**
+ * Who sits on the bench on the evenings around a day. A parent with a child comes first, then a
+ * couple, then somebody alone. The same people come back for years, until something changes.
+ */
+export function sittersOn({ people }: ColonyState, day: number): number[] {
+  const age = (person: Person): number => (day - person.bornDay) / DAYS_PER_YEAR;
+  const here = people.filter((person) => isHere(person, day));
+  const withParent = here.some(
+    (child) =>
+      age(child) >= 5 && age(child) < 10 && child.parents?.some((id) => isHere(people[id], day)),
+  );
+  if (withParent) return [RESTING, CHILD];
+  const grown = here.filter((person) => age(person) >= 18);
+  if (grown.some(({ partner }) => partner !== null && isHere(people[partner], day)))
+    return [RESTING, TURNED];
+  return grown.length > 0 ? [LEANING] : [];
+}
+
+/** Whether people come to the bench at this hour. Without a day, some always do. */
+export const isEvening = (clock: number | null): boolean =>
+  clock === null || (clock > 0.66 && clock < 0.9);
+
+/** Which moment of its wave the pennant shows. */
+export function pennantAt(
+  { airDensity, windMetersPerSecond }: { airDensity: number; windMetersPerSecond: number },
+  gravity: number,
+  seconds: number,
+): number {
+  const pressure = 0.5 * airDensity * windMetersPerSecond ** 2;
+  if (pressure < CLOTH * gravity) return HANGING;
+  const waves = clamp((windMetersPerSecond * 0.5) / CLOTH_LENGTH, 0.5, 1.8);
+  return Math.floor(seconds * waves * FLYING_MOMENTS) % FLYING_MOMENTS;
+}
+
+/** The bench, those who sit on it, and the pennant, on a heap of this size. */
+export function benchOn(
+  lookout: Lookout,
+  scale: number,
+  ground: Ground,
+  { sitters, pennant, wind }: { sitters: readonly number[]; pennant: number; wind: number },
+): Placement[] {
+  const back = standingBack(lookout, scale) - BENCH.ahead;
+  if (back + BENCH.ahead < ROOM) return [];
+  const { heading } = lookout;
+  const middle = placeOnHeap(lookout, scale, BENCH.right, back, ground);
+  const mast = placeOnHeap(
+    lookout,
+    scale,
+    PENNANT.right,
+    back + BENCH.ahead - PENNANT.ahead,
+    ground,
+  );
+  const thing = { structure: null, scale: 1, dug: true };
+  return [
+    { ...thing, ...middle, heading, kind: 'bench', variant: 0 },
+    { ...thing, ...mast, heading: wind, kind: 'pennant', variant: pennant },
+    ...sitters.map((variant): Placement => {
+      const [left, forward] = SEATS[variant]!;
+      return {
+        ...thing,
+        // They sit on the bench, and not on the ground below them.
+        x: middle.x + Math.cos(heading) * left + Math.sin(heading) * forward,
+        y: middle.y,
+        z: middle.z - Math.sin(heading) * left + Math.cos(heading) * forward,
+        heading,
+        kind: 'sitter',
+        variant,
+      };
+    }),
+  ];
+}

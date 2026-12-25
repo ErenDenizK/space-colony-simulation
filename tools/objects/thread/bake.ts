@@ -16,6 +16,9 @@ const LEVEL_ERRORS = [0.004, 0.014, 0.05, 0.17, 0.5, 1.5];
 const FINE_ERROR = 0.0012;
 const BAR_SIDES = [8, 6, 4, 3, 3, 3];
 
+/** Smaller things than this get their shade worked out more finely. */
+const ROOM_METERS = 6;
+
 const UP = new Vector3(0, 1, 0);
 
 function turnedLamp(lamp: Lamp, turns: number): Lamp {
@@ -97,7 +100,7 @@ export async function bake(recipe: Recipe, log = (text: string): void => void te
   const asked = shade(finest, tree, survivors(finest, simplified(finest, 0.012)), {
     grounded: footing !== 'deck',
     clear: rough * 1.8 + 0.004,
-    fine,
+    share: fine ? 0 : Math.min(1, sizeOf(whole) / ROOM_METERS),
   });
   if (fine) soften(finest, 4);
   const { lamps = [] } = about.outside ?? {};

@@ -46,8 +46,11 @@ export interface Surroundings {
   grounded: boolean;
   /** Distance from a face at which a ray starts, in meters. */
   clear: number;
-  /** Whether every corner asks for itself, for things that the eye meets from close by. */
-  fine: boolean;
+  /**
+   * How far apart corners may be that share one answer: 1 for buildings, less for things that are
+   * smaller than a room, where every finger counts, and 0 if every corner asks for itself.
+   */
+  share: number;
 }
 
 /**
@@ -58,7 +61,7 @@ export function shade(
   mesh: RawMesh,
   tree: RayTree,
   large: (corner: number) => boolean,
-  { grounded, clear, fine }: Surroundings,
+  { grounded, clear, share }: Surroundings,
 ): number {
   const answers = new Map<string, number>();
   const way = new Vector3();
@@ -82,11 +85,10 @@ export function shade(
         inside,
         meters,
       ].join();
-    const key = keyFor(SHARED_METERS, 1.6);
-    const wide = keyFor(SHARED_BY_SMALL_METERS, 1);
-    const same = fine
-      ? undefined
-      : (answers.get(key) ?? (large(corner) ? undefined : answers.get(wide)));
+    const key = keyFor(SHARED_METERS * share, 1.6);
+    const wide = keyFor(SHARED_BY_SMALL_METERS * share, 1);
+    const same =
+      share > 0 ? (answers.get(key) ?? (large(corner) ? undefined : answers.get(wide))) : undefined;
     if (same !== undefined) {
       mesh.corners[i + AT.open] = mesh.corners[same + AT.open]!;
       if (inside) mesh.corners[i + AT.gloss] = mesh.corners[same + AT.gloss]!;

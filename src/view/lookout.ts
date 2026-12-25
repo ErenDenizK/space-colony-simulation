@@ -123,9 +123,10 @@ export interface Lookout {
 }
 
 /** Where the heap stands as an object, once it has this size. */
-export function heapAt({ x, y, z, heading }: Lookout, scale: number) {
+export function heapAt({ x, z, heading }: Lookout, scale: number, ground: Ground) {
   const back = MIDDLE * scale;
-  return { x: x + Math.sin(heading) * back, y, z: z + Math.cos(heading) * back, heading, scale };
+  const at = { x: x + Math.sin(heading) * back, z: z + Math.cos(heading) * back };
+  return { ...at, y: ground(at.x, at.z), heading, scale };
 }
 
 /** Something that the heap must not bury, with half its size. */
@@ -291,13 +292,8 @@ export function stonesOn(lookout: Lookout, scale: number, ground: Ground) {
   });
 }
 
-/** Eyes of somebody who stands on a heap of this size, and what they look at. */
-export function standOn(
-  lookout: Lookout,
-  scale: number,
-  ground: Ground,
-): { eye: [number, number, number]; target: [number, number, number] } {
-  const { x, y, z, middle } = lookout;
+/** How far behind the edge somebody stands on a heap of this size, in meters. */
+export function standingBack({ x, y, z, middle }: Lookout, scale: number): number {
   // As far back that a strip of the heap is in the picture, on every planet the same.
   const look = Math.atan2(
     y + shapeAt(0, 0) * scale + EYE_HEIGHT - middle.y,
@@ -305,7 +301,17 @@ export function standOn(
   );
   const wanted = (EYE_HEIGHT + EDGE_DROP) / Math.tan(clamp(look, 0, 0.3) + EDGE_BELOW);
   // On a small heap that would be behind the top, with the town out of sight.
-  const back = Math.min(wanted, TOP_LENGTH * scale);
+  return Math.min(wanted, TOP_LENGTH * scale);
+}
+
+/** Eyes of somebody who stands on a heap of this size, and what they look at. */
+export function standOn(
+  lookout: Lookout,
+  scale: number,
+  ground: Ground,
+): { eye: [number, number, number]; target: [number, number, number] } {
+  const { middle } = lookout;
+  const back = standingBack(lookout, scale);
   const at = placeOnHeap(lookout, Math.max(scale, 0.03), 0, back, ground);
   return {
     eye: [at.x, at.y + EYE_HEIGHT, at.z],

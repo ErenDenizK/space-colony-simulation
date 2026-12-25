@@ -90,7 +90,7 @@ in vec4 normal; // direction, share of the light around that arrives
 in vec4 paint; // square roots of the color, finish
 in vec4 trait; // gloss, room, height up to which soil clings, square root of the radius of a bar
 in mat4 instanceMatrix;
-in vec4 state; // row of the light table, packed neglect, dust, tone or the colors of a person
+in vec4 state; // row of the light table, packed neglect, dust, tone (2 on a heap) or the colors of a person
 out vec3 vPosition;
 out vec3 vNormal;
 out vec3 vLocal;
@@ -156,7 +156,7 @@ void main() {
   if (finish == 1 && uLayHalf > 0.0) {
     // Soil lies on the ground as it is, uphill and downhill.
     float lies = instanceMatrix[3].y;
-    world.y += layAt(world.xz, lies) - lies;
+    world.y += layAt(world.xz, lies) - layAt(instanceMatrix[3].xz, lies);
     vec2 e = vec2(2.5, 0.0);
     vec2 fall = vec2(layAt(world.xz + e.xy, lies) - layAt(world.xz - e.xy, lies),
       layAt(world.xz + e.yx, lies) - layAt(world.xz - e.yx, lies)) / 5.0;
@@ -176,6 +176,8 @@ void main() {
   float spill = finish == 0 || finish == 1 ? trait.y * trait.y * ${SPILL_MOST}.0 : 0.0;
   vTrait = vec4(trait.x, trait.z * ${SOILED_MOST}, max(normal.w, 0.0),
     spill > 0.0 && uOutside >= 0.0 ? spill * roomLevel(int(uOutside + 0.5), int(state.x + 0.5)) : 0.0);
+  // It stands on dug soil, and has brought some of it along.
+  if (finish == 1 && state.w > 1.5) vTrait.x = 1.0;
   vState = state;
   vWear = wear;
   gl_Position = projectionMatrix * modelViewMatrix * world;
@@ -303,9 +305,10 @@ vec3 shaded() {
     float mixed = clamp(uSoil.x + dot(uSoil.yz, vPosition.xz), 0.0, 1.0);
     float altitude = length(vPosition - uCenter) - uRadius;
     if (vTrait.x > 0.5) {
-      // The object has its origin in the middle of the ramp, and its size changes.
-      float size = length(vPlace[0].xyz);
-      color = dugSoil(vPosition, planet, (vLocal - vec3(0.0, 0.0, ${DUG_EDGE.toFixed(1)})) * size, altitude, level, away, n, soilOpen);
+      // The object has its origin in the middle of the ramp, and its size changes. What stands
+      // on the heap brings some of its soil along.
+      vec3 edge = vState.w > 1.5 ? vec3(-9.0, 0.0, 12.0) : vec3(0.0, 0.0, ${DUG_EDGE.toFixed(1)});
+      color = dugSoil(vPosition, planet, (vLocal - edge) * length(vPlace[0].xyz), altitude, level, away, n);
     } else {
       ripple(vPosition, planet, away, worn, n, soilOpen);
       color = coveredGround(vPosition, planet, altitude, level, 0.0, 1.0,
@@ -321,7 +324,7 @@ vec3 shaded() {
     vec3 grime = settling();
     float speck = texture(uNoise, vPosition / 7.0).g;
     float fine = neglect > 0.0 ? texture(uNoise, vPosition / 1.7).r : 0.5;
-    if (finish == 0) color *= cloud ? 1.0 : vState.w;
+    if (finish == 0) color *= cloud || vState.w > 1.5 ? 1.0 : vState.w;
 
     if (wreck > 0.0 && finish == 0) {
       // Panels of the outer skin are gone here and there, and bare sheet shows below them.
@@ -501,7 +504,8 @@ void main() {
   float wreck = finishOf() == 1 ? 0.0 : wearOf(state.y).y;
   vec3 at = finishOf() == 1 && uCloudWorld > 0.5 ? vec3(0.0) : slumped(position, wreck, state.z);
   vec4 world = instanceMatrix * vec4(at, 1.0);
-  if (finishOf() == 1) world.y += layAt(world.xz, instanceMatrix[3].y) - instanceMatrix[3].y;
+  float lies = instanceMatrix[3].y;
+  if (finishOf() == 1) world.y += layAt(world.xz, lies) - layAt(instanceMatrix[3].xz, lies);
   gl_Position = projectionMatrix * modelViewMatrix * world;
 }
 `;

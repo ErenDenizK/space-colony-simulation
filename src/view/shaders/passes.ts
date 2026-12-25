@@ -1,6 +1,6 @@
 /** Full-screen passes: air, composition, glow, and the final image. */
 
-import { AIR } from './air.ts';
+import { AIR, STAR_SHADOW } from './air.ts';
 
 export const SCREEN_VERTEX = /* glsl */ `
 precision highp float;
@@ -38,10 +38,7 @@ ${RAY}
 #define GLOWS 6
 uniform sampler2D uDepth;
 uniform vec3 uForward;
-uniform highp sampler2DShadow uShadow3;
-uniform highp sampler2DShadow uShadow2;
-uniform mat4 uShadowMatrix[4];
-uniform float uShadowOn;
+${STAR_SHADOW}
 uniform vec4 uGlow[GLOWS]; // position, softness
 uniform vec3 uGlowLight[GLOWS];
 uniform float uExposure;
@@ -76,7 +73,7 @@ float farShadow(vec3 p) {
   vec2 border = abs(at.xy - 0.5) * 2.0;
   float inside = 1.0 - smoothstep(0.8, 0.98, max(border.x, border.y));
   if (inside <= 0.0 || at.z >= 1.0 || at.z <= 0.0) return 1.0;
-  return mix(1.0, texture(uShadow3, at), inside);
+  return mix(1.0, starTap(3, at.xy, at.z), inside);
 }
 
 /** 0 near the ground and 1 in orbit, where small lumps of cloud would look like wool. */

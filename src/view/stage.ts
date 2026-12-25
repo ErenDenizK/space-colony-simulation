@@ -51,7 +51,7 @@ import {
 } from 'three';
 import { clamp, lerp, smoothstep } from '../core/math.ts';
 import { RandomStream } from '../core/random.ts';
-import { lightAtSite, type AirTable, type AirTables } from './air.ts';
+import { AIR_TABLES, lightAtSite, type AirTables } from './air.ts';
 import type { CloudMap } from './clouds.ts';
 import type { ModelMaterials } from './copies.ts';
 import type { ClimateLook, Look, Medium, Rgb } from './look.ts';
@@ -184,18 +184,27 @@ function lampUniforms({ lamps, outside }: ObjectModel): {
   };
 }
 
-function tableTexture(table: AirTable): DataTexture {
-  const half = new Uint16Array(table.data.length);
-  const texture = new DataTexture(half, table.width, table.height, RGBAFormat, HalfFloatType);
+function tablesTexture(tables: AirTables): DataTexture {
+  const { width, height } = AIR_TABLES;
+  const half = new Uint16Array(width * height * 4);
+  const texture = new DataTexture(half, width, height, RGBAFormat, HalfFloatType);
   texture.minFilter = LinearFilter;
   texture.magFilter = LinearFilter;
-  fillTable(texture, table);
+  fillTables(texture, tables);
   return texture;
 }
 
-function fillTable(texture: DataTexture, table: AirTable): void {
+function fillTables(texture: DataTexture, tables: AirTables): void {
   const half = texture.image.data as Uint16Array;
-  for (let i = 0; i < table.data.length; i += 1) half[i] = DataUtils.toHalfFloat(table.data[i]!);
+  for (const name of ['transmittance', 'scatter', 'sky'] as const) {
+    const { width, height, row } = AIR_TABLES.places[name];
+    const { data } = tables[name];
+    for (let y = 0; y < height; y += 1)
+      for (let x = 0; x < width * 4; x += 1)
+        half[(row + y) * AIR_TABLES.width * 4 + x] = DataUtils.toHalfFloat(
+          data[y * width * 4 + x]!,
+        );
+  }
   texture.needsUpdate = true;
 }
 
@@ -205,9 +214,7 @@ interface ShownAir {
   depth: number;
   tables: AirTables;
   haze: Medium;
-  transmittance: DataTexture;
-  scatter: DataTexture;
-  sky: DataTexture;
+  texture: DataTexture;
 }
 
 function vector(color: Rgb, factor = 1): Vector3 {
@@ -338,6 +345,8 @@ export class Stage {
   private daylight = 0;
   /** Called when the picture would look different although nothing was asked of it. */
   onChange: () => void = () => {};
+  /** Called when the graphics card refuses a program, so that something is missing in the picture. */
+  onRefusal: (reason: string) => void = () => {};
 
   constructor(canvas: HTMLCanvasElement, quality: Quality) {
     this.quality = quality;
@@ -350,6 +359,14 @@ export class Stage {
     this.renderer.autoClear = false;
     this.renderer.setClearColor(0x000000, 0);
     this.renderer.info.autoReset = false;
+    // three.js only leaves out what cannot be drawn, and rooms without people look as if meant so.
+    this.renderer.debug.onShaderError = (gl, program, ...shaders) => {
+      const logs = [
+        gl.getProgramInfoLog(program),
+        ...shaders.map((one) => gl.getShaderInfoLog(one)),
+      ];
+      this.onRefusal(logs.filter(Boolean).join('\n') || 'The graphics card gives no reason.');
+    };
     // The graphics card may drop everything. three.js uploads it again, but not what was drawn once.
     canvas.addEventListener('webglcontextrestored', () => {
       for (const town of this.towns) town.forget();
@@ -379,18 +396,13 @@ export class Stage {
       uStarDirection: value(this.starDirection),
       uStarLight: value(new Vector3()),
       uNight: value(new Vector3()),
-      uTransmittance: value<Texture | null>(null),
-      uScatter: value<Texture | null>(null),
-      uSky: value<Texture | null>(null),
+      uAirTables: value<Texture | null>(null),
       uNoise: value(noise),
       uDrift: value(new Vector3()),
       uCloud: value(new Vector4()),
       uCloudColor: value(new Vector3()),
       uCloudWorld: value(0),
-      uShadow0: value<Texture | null>(null),
-      uShadow1: value<Texture | null>(null),
-      uShadow2: value<Texture | null>(null),
-      uShadow3: value<Texture | null>(null),
+      uShadow: value<Texture | null>(null),
       uShadowMatrix: value<Matrix4[]>([]),
       uShadowTexel: value(new Vector4()),
       uShadowOn: value(0),
@@ -402,7 +414,6 @@ export class Stage {
       uLampMatrix: value(new Matrix4()),
       uLampShadow: value<Texture | null>(null),
       uLampBackMatrix: value(new Matrix4()),
-      uLampBackShadow: value<Texture | null>(null),
       uPlain: value(new Vector3()),
       uPatch: value(new Vector3()),
       uLava: value(0),
@@ -501,6 +512,23 @@ export class Stage {
     });
   }
 
+  /** The most textures that one program really reads. Sixteen is all that every browser allows. */
+  mostTextures(): number {
+    const gl = this.renderer.getContext();
+    const kinds: number[] = [gl.INT, gl.FLOAT, gl.FLOAT_VEC2, gl.FLOAT_VEC3, gl.FLOAT_VEC4];
+    kinds.push(gl.FLOAT_MAT2, gl.FLOAT_MAT3, gl.FLOAT_MAT4);
+    const counts = (this.renderer.info.programs ?? []).map(({ program }) => {
+      const uniforms = gl.getProgramParameter(
+        program as WebGLProgram,
+        gl.ACTIVE_UNIFORMS,
+      ) as number;
+      return Array.from({ length: uniforms }, (_, i) =>
+        gl.getActiveUniform(program as WebGLProgram, i),
+      ).reduce((sum, one) => sum + (one && !kinds.includes(one.type) ? one.size : 0), 0);
+    });
+    return Math.max(0, ...counts);
+  }
+
   /** Adds an empty settlement on the same ground. It is seen only where a `Split` shows it. */
   addTown(): Town {
     const town = new Town({
@@ -508,7 +536,7 @@ export class Stage {
       shared: this.shared,
       materials: this.materials,
       materialsFor: (model) => this.materialsOf(model),
-      depthTarget: (size) => this.depthTarget(size),
+      depthTarget: (width, height) => this.depthTarget(width, height),
       shadowSize: this.quality.shadowSize,
       shadows: this.shadowScene,
       ground: this.terrainDepth,
@@ -529,12 +557,12 @@ export class Stage {
     return made;
   }
 
-  private depthTarget(size: number): WebGLRenderTarget {
-    const depthTexture = new DepthTexture(size, size, UnsignedIntType);
+  private depthTarget(width: number, height: number): WebGLRenderTarget {
+    const depthTexture = new DepthTexture(width, height, UnsignedIntType);
     depthTexture.compareFunction = LessEqualCompare;
     depthTexture.minFilter = LinearFilter;
     depthTexture.magFilter = LinearFilter;
-    return new WebGLRenderTarget(size, size, {
+    return new WebGLRenderTarget(width, height, {
       depthTexture,
       format: RedFormat,
       type: UnsignedByteType,
@@ -625,8 +653,7 @@ export class Stage {
     set('uGas', vector(look.gas.extinction));
     for (const name of ['uStrata', 'uLay']) (this.shared[name]!.value as Texture | null)?.dispose();
     this.storms = [];
-    for (const shown of this.airs.values())
-      for (const table of [shown.transmittance, shown.scatter, shown.sky]) table.dispose();
+    for (const shown of this.airs.values()) shown.texture.dispose();
     this.airs.clear();
     const { cloud } = look;
     set(
@@ -819,9 +846,7 @@ export class Stage {
       depth: 0,
       tables: air,
       haze: look.haze,
-      transmittance: tableTexture(air.transmittance),
-      scatter: tableTexture(air.scatter),
-      sky: tableTexture(air.sky),
+      texture: tablesTexture(air),
     };
     this.airs.set(town, shown);
     return shown;
@@ -837,8 +862,7 @@ export class Stage {
     shown.depth = wanted;
     shown.tables = airIn(air, this.storms, wanted);
     shown.haze = hazeIn(look, wanted);
-    for (const name of ['transmittance', 'scatter', 'sky'] as const)
-      fillTable(shown[name], shown.tables[name]);
+    fillTables(shown.texture, shown.tables);
   }
 
   /** Moves the haze and the clouds. */
@@ -1026,10 +1050,8 @@ export class Stage {
 
   /** Puts the air over a town into the shaders. */
   private breathe(town: Town): void {
-    const { transmittance, scatter, sky, haze } = this.airOver(town);
-    this.shared.uTransmittance!.value = transmittance;
-    this.shared.uScatter!.value = scatter;
-    this.shared.uSky!.value = sky;
+    const { texture, haze } = this.airOver(town);
+    this.shared.uAirTables!.value = texture;
     this.shared.uHazeHeight!.value = haze.scaleHeight;
     (this.shared.uHaze!.value as Vector3).copy(vector(haze.extinction));
     (this.shared.uHazeAlbedo!.value as Vector3).copy(vector(haze.albedo));

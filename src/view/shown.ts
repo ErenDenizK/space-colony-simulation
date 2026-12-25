@@ -7,6 +7,7 @@ import type { Planet } from '../core/planet/parameters.ts';
 import type { PlanetFacts } from '../core/planet/physics.ts';
 import { companyOf, lifeAtHome, placeFor, poseOf, skinOf } from './household.ts';
 import { fitPattern } from './look.ts';
+import { benchOn, isEvening, pennantAt, sittersOn } from './bench.ts';
 import { heapAt, heapGrowth, standOn, stonesOn } from './lookout.ts';
 import { NeglectRecord, packNeglect } from './neglect.ts';
 import { objectModel } from './objects/catalog.ts';
@@ -71,6 +72,10 @@ export class ShownColony {
   private readonly landings: number[];
   private walks: Walk[] = [];
   private rotors: Rotor[] = [];
+  /** Who comes to the bench on the heap in these evenings. */
+  private sitters: number[] = [];
+  /** Where the wind comes from, as an angle around y. */
+  private readonly windward: number;
   /** Size of the heap of soil on any day. */
   private readonly growth: (day: number) => number;
   private lights: Float32Array = new Float32Array(0);
@@ -107,6 +112,9 @@ export class ShownColony {
         scale: this.growth(state.clock.day),
       },
     );
+    this.windward =
+      this.plan.placements.find(({ kind }) => kind === 'wind-turbine')?.heading ??
+      this.plan.front + 1.1;
     this.stays = assignWindows(state.people, state.clock.day);
     this.neglect = new NeglectRecord(state);
     this.landings = [
@@ -194,6 +202,7 @@ export class ShownColony {
     const { state, plan } = this;
     this.day = day;
     this.clock = clock;
+    this.sitters = sittersOn(state, day);
     const lights = windowLights({
       placements: plan.placements,
       structures: state.structures,
@@ -272,7 +281,7 @@ export class ShownColony {
 
   /** Lets people walk on and rotors turn. Returns false if nothing moves. */
   walk(walked: number, shadows: boolean): boolean {
-    if (this.walks.length + this.rotors.length === 0) return false;
+    if (this.walks.length + this.rotors.length === 0 && !this.plan.lookout) return false;
     this.move(walked, shadows);
     return true;
   }
@@ -299,9 +308,20 @@ export class ShownColony {
     const { heap } = this;
     if (lookout && heap > 0.05) {
       const scenery = { structure: null, variant: 0 };
-      moving.push({ ...scenery, ...heapAt(lookout, heap), kind: 'spoil-heap' });
+      moving.push({ ...scenery, ...heapAt(lookout, heap, this.ground), kind: 'spoil-heap' });
       for (const stone of stonesOn(lookout, heap, this.ground))
         moving.push({ ...scenery, ...stone, kind: 'boulder' });
+      const { facts } = this.place;
+      const isDark = this.hour !== null && this.hour > 0.27 && this.hour < 0.7;
+      const isLit = this.sitters.length > 0 && !isDark;
+      const neglect = packNeglect(this.neglect.at(null, this.day));
+      moving.push(
+        ...benchOn(lookout, heap, this.ground, {
+          sitters: isEvening(this.hour) ? this.sitters : [],
+          pennant: pennantAt(facts.site, facts.gravity, walked),
+          wind: this.windward,
+        }).map((thing) => ({ ...thing, dark: thing.kind === 'bench' && !isLit, neglect })),
+      );
     }
     this.town.setTraffic(moving, shadows);
   }

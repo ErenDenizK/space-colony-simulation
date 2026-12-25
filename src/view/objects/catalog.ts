@@ -22,7 +22,10 @@ export type SceneryKind =
   | 'walker'
   | 'rover'
   | 'boulder'
-  | 'spoil-heap';
+  | 'spoil-heap'
+  | 'bench'
+  | 'sitter'
+  | 'pennant';
 export type ObjectKind = StructureKind | SceneryKind;
 
 export interface CatalogEntry {
@@ -90,6 +93,12 @@ export const CATALOG: Record<ObjectKind, CatalogEntry> = {
   rover: designed('rover'),
   boulder: plain(standIns.boulder, standIns.BOULDER_VARIANTS),
   'spoil-heap': plain(spoilHeap),
+  // On soil, on ice, and on a deck.
+  bench: designed('lookout-bench', 'lookout-bench-ice', 'lookout-bench-deck'),
+  // Leaning back, resting on the knees, turned to somebody, and a child.
+  sitter: designed('sitter-0', 'sitter-1', 'sitter-2', 'sitter-3'),
+  // Eight moments of one wave, and the last one hangs without wind.
+  pennant: designed(...Array.from({ length: 8 }, (_, i) => `pennant-${i}`), 'pennant-calm'),
 };
 
 const models = new Map<string, ObjectModel>();

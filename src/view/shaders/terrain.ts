@@ -187,7 +187,7 @@ void ripple(vec3 p, vec3 planet, float away, float worn, inout vec3 n, inout flo
  * clods, with a streak below the place where each load went over. The vector at is a place on the heap in
  * meters, with the ramp along z.
  */
-vec3 dugSoil(vec3 p, vec3 planet, vec3 at, float altitude, float level, float away, inout vec3 n, inout float open) {
+vec3 dugSoil(vec3 p, vec3 planet, vec3 at, float altitude, float level, float away, inout vec3 n) {
   float steep = 1.0 - smoothstep(0.82, 0.97, level);
   // Loads differ, because they come from different depths. Each one runs down as a streak.
   float load = texture(uNoise, vec3(at.x / 71.0, at.y / 260.0, at.z / 71.0)).r;
@@ -209,10 +209,11 @@ vec3 dugSoil(vec3 p, vec3 planet, vec3 at, float altitude, float level, float aw
     vec4 dust = texture(uNoise, p.yzx / 0.41);
     float near = 1.0 - smoothstep(6.0, 26.0, away);
     vec3 bumps = (clods.rgb - 0.5) * 0.05 * close + (fine.gbr - 0.5) * 0.12 * close + (dust.brg - 0.5) * 0.22 * near;
+    // Light that only grazes the ground would cut it into dark and bright flecks, as on a uniform.
+    bumps *= clamp(uStarDirection.y * 3.5, 0.2, 1.0);
     n = normalize(n + vec3(bumps.x, 0.0, bumps.z));
     float lump = clods.g * 0.3 + fine.r * 0.4 + dust.g * 0.3 - 0.5;
-    color *= 1.0 + lump * 0.26 * close;
-    open *= 1.0 - 0.2 * close * smoothstep(0.02, -0.16, lump);
+    color *= 1.0 + lump * 0.3 * close;
   }
   // Wheels keep the way up flat, in two tracks.
   float track = smoothstep(0.42, 0.2, abs(abs(at.x + (swayAt(at.z) - 0.5) * 1.6) - 0.95)) * (1.0 - steep) * smoothstep(-1.0, -9.0, at.z);
