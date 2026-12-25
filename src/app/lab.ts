@@ -196,6 +196,8 @@ const lab = {
     const own = view.pose(aspect);
     const textures = view.stage.mostTextures();
     if (textures > 16) console.error(`A program reads ${textures} textures. Many cards allow 16.`);
+    const broken = view.stage.brokenPixels();
+    if (broken > 0) console.error(`${broken} pixels are darker than black or not a number.`);
     return {
       ms: Math.round(performance.now() - t0),
       eye: own ? own.position.toArray().map(Math.round) : null,

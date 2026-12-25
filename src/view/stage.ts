@@ -285,6 +285,11 @@ function luminance(color: Rgb): number {
   return color[0] * 0.2126 + color[1] * 0.7152 + color[2] * 0.0722;
 }
 
+/** Whether a number of 16 bits is infinite, not a number, or below about -0.001. */
+function isBrokenHalf(bits: number): boolean {
+  return (bits & 0x7c00) === 0x7c00 || bits > 0x9400;
+}
+
 function climateTexture(climate: ClimateLook): DataTexture {
   const width = climate.snow.length;
   const data = new Uint8Array(width * 2);
@@ -641,6 +646,21 @@ export class Stage {
       uTexel: value(new Vector2()),
       uSmooth: value(1),
     });
+  }
+
+  /**
+   * How many pixels of the last scene have no light that can be: less than none, or not a number.
+   * The glow around bright spots spreads a single one of them over half of the picture.
+   */
+  brokenPixels(): number {
+    if (!this.sceneTarget) return 0;
+    const { width, height } = this.sceneTarget;
+    const halves = new Uint16Array(width * height * 4);
+    this.renderer.readRenderTargetPixels(this.sceneTarget, 0, 0, width, height, halves);
+    let broken = 0;
+    for (let i = 0; i < halves.length; i += 4)
+      if ([0, 1, 2].some((channel) => isBrokenHalf(halves[i + channel]!))) broken += 1;
+    return broken;
   }
 
   /** The most textures that one program really reads. Sixteen is all that every browser allows. */
