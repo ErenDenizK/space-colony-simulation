@@ -82,7 +82,8 @@ const MARS_SOURCES: Sources = {
   air: measured(
     'https://eos.org/research-spotlights/curiosity-rover-reveals-oxygen-mystery-in-martian-atmosphere',
   ),
-  hazeOpticalDepth: measured('https://arxiv.org/abs/2008.01968'),
+  // The paper is about storms. Half an optical depth for clear seasons is our own estimate.
+  hazeOpticalDepth: derived('https://arxiv.org/abs/2008.01968'),
   groundIceShare: derived('https://iopscience.iop.org/article/10.3847/PSJ/ad9b24'),
   reliefKilometers: measured('https://geology.com/articles/highest-point-on-mars.shtml'),
   supplyIntervalYears: derived('http://www.heavens-above.com/mars.aspx'),
@@ -94,7 +95,7 @@ const VENUS_PARAMETERS: PlanetParameters = {
   systemAgeGigayears: 4.6,
   orbitAu: 0.7233,
   eccentricity: 0.0068,
-  axialTiltDegrees: 2.64,
+  axialTiltDegrees: 177.36,
   rotationHours: 5832.5,
   tidallyLocked: false,
   massEarth: 0.815,
@@ -168,8 +169,8 @@ const TRAPPIST_PARAMETERS: PlanetParameters = {
   supplyIntervalYears: 0,
   supplyCargoTonnes: 60,
   calibration: {
-    starLuminosity: 0.61,
-    starRadius: 0.82,
+    starLuminosity: 0.694,
+    starRadius: 1.043,
     planetRadius: 0.993,
     albedo: 1,
     greenhouse: 1,

@@ -18,6 +18,7 @@ import {
 } from '../content.ts';
 import { outageCauses, updateShortage } from '../trouble.ts';
 import type { ColonyContext, ColonySystem, EventCause, StructureKind } from '../types.ts';
+import { isDusty } from './environment.ts';
 import { INDUSTRY_KINDS, industryLoad } from './industry.ts';
 
 export const GENERATORS: readonly StructureKind[] = [
@@ -122,15 +123,22 @@ export interface PowerSupply {
 
 export function measurePowerSupply(context: ColonyContext): PowerSupply {
   const { state, facts } = context;
-  const care = 0.75 + 0.25 * state.labor.coverage.engineer;
+  const hands = state.labor.coverage.engineer;
+  const care = 0.75 + 0.25 * hands;
+  // Dust settles on panels that nobody wipes.
+  const wiped = isDusty(context) && facts.site.pressureBar > 0.001 ? 0.55 + 0.45 * hands : care;
   let solar = 0;
   let steady = 0;
   for (const kind of GENERATORS) {
     const output = generatorOutput(facts, kind) * (1 + 0.15 * state.society.technology);
     for (const generator of structuresOf(state, kind)) {
-      const share = output * (0.65 + 0.35 * generator.condition) * care;
-      if (kind === 'solar-field') solar += share * state.environment.lightFactor;
-      else steady += share;
+      const { condition } = generator;
+      if (kind === 'solar-field') {
+        solar += output * (0.65 + 0.35 * condition) * wiped * state.environment.lightFactor;
+      } else if (kind === 'heat-well') {
+        // The rock around a well cools as it gives up its heat, until someone drills deeper.
+        steady += output * (0.3 + 0.7 * condition) * care;
+      } else steady += output * (0.65 + 0.35 * condition) * care;
     }
   }
   let storage = 0;

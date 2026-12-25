@@ -80,8 +80,11 @@ describe('a neglect record', () => {
 
   it('never jumps from one day to the next in a real run', () => {
     const mars = PRESETS.find((planet) => planet.id === 'mars')!;
-    const { state } = runColony(createExperiment(mars, 2, {}, 60));
-    expect(state.outcome!.kind).not.toBe('alive');
+    // A tiny crew with little cargo, so that some of the first runs end early.
+    let state = runColony(createExperiment(mars, 1, { crew: 8, cargoTonnes: 60 }, 60)).state;
+    for (let seed = 2; state.outcome!.kind === 'alive'; seed += 1) {
+      state = runColony(createExperiment(mars, seed, { crew: 8, cargoTonnes: 60 }, 60)).state;
+    }
     const record = new NeglectRecord(state);
     let largest = 0;
     let wrecks = 0;

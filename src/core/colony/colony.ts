@@ -1,5 +1,6 @@
 /** Small helpers that every system shares: stocks, events, people, structures. */
 
+import { clamp, exp, smoothstep } from '../math.ts';
 import { RandomStream, type KeyPart } from '../random.ts';
 import { FLOATING_MATERIAL_SHARE, STRUCTURE_TYPES, type StructureType } from './content.ts';
 import {
@@ -11,6 +12,7 @@ import {
   type DeathCause,
   type EventCause,
   type EventKind,
+  type Experiment,
   type Person,
   type ShortageKind,
   type Stocks,
@@ -23,9 +25,23 @@ export function emptyStocks(): Stocks {
   return { water: 0, oxygen: 0, food: 0, material: 0, parts: 0, electronics: 0 };
 }
 
+/**
+ * Random numbers for something that holds for the whole run, such as a character.
+ *
+ * The planet belongs to the key. Otherwise one seed would give every planet the
+ * same people and the same war at home in the same year.
+ */
+export function fate(
+  experiment: Pick<Experiment, 'seed' | 'planet'>,
+  purpose: string,
+  ...rest: KeyPart[]
+): RandomStream {
+  return new RandomStream(experiment.seed, experiment.planet.id, purpose, ...rest);
+}
+
 /** Random numbers for one purpose, one entity, and the current step. */
 export function luck(context: ColonyContext, purpose: string, ...rest: KeyPart[]): RandomStream {
-  return new RandomStream(context.experiment.seed, purpose, context.state.clock.step, ...rest);
+  return fate(context.experiment, purpose, context.state.clock.step, ...rest);
 }
 
 /**
@@ -84,8 +100,15 @@ export function record(state: ColonyState, draft: EventDraft): number {
   return id;
 }
 
-export function living(state: ColonyState): Person[] {
-  return state.people.filter((person) => person.end === null);
+const aliveNow = new WeakMap<ColonyState, { people: number; list: readonly Person[] }>();
+
+/** Everyone who lives in the colony now. The list is kept until someone comes or goes. */
+export function living(state: ColonyState): readonly Person[] {
+  const known = aliveNow.get(state);
+  if (known?.people === state.people.length) return known.list;
+  const list = state.people.filter((person) => person.end === null);
+  aliveNow.set(state, { people: state.people.length, list });
+  return list;
 }
 
 export function ageYears(state: ColonyState, person: Person): number {
@@ -131,6 +154,17 @@ export function materialFor(context: ColonyContext, kind: StructureKind): number
   return STRUCTURE_TYPES[kind].material * share;
 }
 
+/**
+ * Electronics for a structure, in kilograms.
+ *
+ * A colony that knows its machines builds them with simple controls of its own:
+ * relays, floats, and people who watch. Only the rest needs real chips.
+ */
+export function electronicsFor(state: ColonyState, kind: StructureKind): number {
+  const simple = 0.75 * smoothstep(0.32, 0.75, state.society.technology);
+  return STRUCTURE_TYPES[kind].electronics * (1 - simple);
+}
+
 export function setStatus(state: ColonyState, structure: Structure, status: StructureStatus): void {
   structure.status = status;
   structure.timeline.push({ day: state.clock.day, status });
@@ -145,6 +179,11 @@ export function addStructure(context: ColonyContext, kind: StructureKind): Struc
     builtDay: state.clock.day,
     status: 'working',
     condition: 1,
+    durability: clamp(
+      exp(fate(context.experiment, 'make', state.counters.structure).normal(0, 0.28)),
+      0.5,
+      1.9,
+    ),
     brokenBy: null,
     repair: 0,
     improvised: false,
@@ -189,6 +228,7 @@ export function endLife(
   event: number,
 ): void {
   person.end = { day: context.state.clock.day, kind, cause, event };
+  aliveNow.delete(context.state);
   if (kind === 'died') context.state.society.recentLoss += 1;
   if (person.partner !== null) {
     const partner = context.state.people[person.partner];

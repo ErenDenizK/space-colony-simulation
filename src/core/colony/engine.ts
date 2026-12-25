@@ -1,9 +1,12 @@
 /** Founds a colony, runs its systems in a fixed order, and stops when its story ends. */
 
+import { clamp, exp } from '../math.ts';
 import { derivePlanet } from '../planet/physics.ts';
 import {
   addStructure,
+  electronicsFor,
   emptyStocks,
+  fate,
   living,
   materialFor,
   move,
@@ -14,6 +17,7 @@ import {
 import { FOOD_USE, OXYGEN_USE, STRUCTURE_TYPES } from './content.ts';
 import { chronicleSystem } from './systems/chronicle.ts';
 import { constructionSystem } from './systems/construction.ts';
+import { councilSystem } from './systems/council.ts';
 import { environmentSystem } from './systems/environment.ts';
 import { farmSystem } from './systems/farm.ts';
 import { healthSystem } from './systems/health.ts';
@@ -26,6 +30,7 @@ import { assessNeeds, bestGenerator, plannerSystem } from './systems/planner.ts'
 import { addPerson, assignHomes, populationSystem } from './systems/population.ts';
 import { powerSystem } from './systems/power.ts';
 import { societySystem } from './systems/society.ts';
+import { retreatSystem } from './systems/retreat.ts';
 import { landedShare, supplySystem } from './systems/supply.ts';
 import {
   DAYS_PER_YEAR,
@@ -40,7 +45,7 @@ import {
 } from './types.ts';
 
 /** The rules of this version. Raise it when old experiments no longer replay. */
-export const RULES_VERSION = 1;
+export const RULES_VERSION = 2;
 
 /** Every system, in the order in which it runs. A new system is one more line. */
 export const SYSTEMS: readonly ColonySystem[] = [
@@ -58,6 +63,8 @@ export const SYSTEMS: readonly ColonySystem[] = [
   healthSystem,
   populationSystem,
   societySystem,
+  councilSystem,
+  retreatSystem,
   chronicleSystem,
 ];
 
@@ -72,6 +79,7 @@ function blankState(experiment: Experiment): ColonyState {
     teacher: value,
   });
   const interval = planet.parameters.supplyIntervalYears;
+  const waterLuck = clamp(exp(fate(experiment, 'ground').normal(0, 0.22)), 0.65, 1.6);
   return {
     clock: { step: 0, day: 0 },
     environment: {
@@ -82,7 +90,7 @@ function blankState(experiment: Experiment): ColonyState {
       lightFactor: 1,
       winter: null,
     },
-    site: { waterTaken: 0, waterEffort: 1, depositsOpened: 0, sealed: false },
+    site: { waterTaken: 0, waterEffort: waterLuck, waterLuck, depositsOpened: 0, sealed: false },
     farm: { blight: null },
     people: [],
     structures: [],
@@ -100,6 +108,12 @@ function blankState(experiment: Experiment): ColonyState {
     projects: [],
     society: {
       morale: 0.65,
+      council: {
+        leader: null,
+        caution: colony.caution,
+        ambition: colony.ambition,
+        nextVoteDay: 5 * DAYS_PER_YEAR,
+      },
       caution: colony.caution,
       technology: 0.12 + 0.2 * colony.training,
       rationing: 0,
@@ -110,6 +124,7 @@ function blankState(experiment: Experiment): ColonyState {
     },
     supply: {
       nextShipDay: interval > 0 ? interval * DAYS_PER_YEAR : null,
+      window: 1,
       shipsArrived: 0,
       support: 0.75,
       reactorKits: 0,
@@ -143,11 +158,12 @@ export function foundColony(experiment: Experiment): ColonyContext {
   const { colony } = experiment;
 
   for (let i = 0; i < colony.crew; i += 1) {
+    const random = fate(experiment, 'crew', i);
     addPerson(context, {
-      ageYears: 22 + ((i * 7919) % 17),
+      ageYears: random.between(23, 41),
       bornHere: false,
       occupation: FIRST_TRADES[i % FIRST_TRADES.length] ?? OCCUPATIONS[0] ?? 'engineer',
-      skill: 0.45 + 0.5 * colony.training,
+      skill: clamp(0.45 + 0.5 * colony.training + random.normal(0, 0.12), 0.2, 1),
     });
   }
 
@@ -178,7 +194,7 @@ export function foundColony(experiment: Experiment): ColonyContext {
   // Robots dug most of the material on site, so only machines count as cargo.
   const massOf = (kind: StructureKind): number => {
     const type = STRUCTURE_TYPES[kind];
-    return type.parts + type.electronics + materialFor(context, kind) * 0.08;
+    return type.parts + electronicsFor(state, kind) + materialFor(context, kind) * 0.08;
   };
   for (let guard = 0; guard < 400; guard += 1) {
     // Two years of spare parts matter more than one more building.
@@ -197,7 +213,8 @@ export function foundColony(experiment: Experiment): ColonyContext {
       material: cargo * 0.4,
     });
   }
-  // On the ground, robots have dug ahead. In the air, everything came by ship.
+  // On the ground, robots have dug ahead. In the air, they have drawn carbon out of the clouds
+  // for the walls, but nothing is left over.
   if (facts.site.kind === 'ground') move(state, 'material won', { material: 40_000 });
   else hangBalloons(context);
 
@@ -231,9 +248,12 @@ function hangBalloons(context: ColonyContext): void {
     // Even with one balloon torn, the platform must hold.
     (buoyancy(context) * (balloons() - 1)) / Math.max(1, balloons()) < 1.02 &&
     state.stocks.parts > type.parts &&
-    state.stocks.electronics > type.electronics
+    state.stocks.electronics > electronicsFor(state, 'lifting-envelope')
   ) {
-    move(state, 'building', { parts: -type.parts, electronics: -type.electronics });
+    move(state, 'building', {
+      parts: -type.parts,
+      electronics: -electronicsFor(state, 'lifting-envelope'),
+    });
     addStructure(context, 'lifting-envelope');
   }
 }

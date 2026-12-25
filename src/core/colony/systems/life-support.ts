@@ -1,9 +1,9 @@
 /** Air, water, food, and warmth: what is made, what is used, and who goes without. */
 
 import { clamp } from '../../math.ts';
-import { RandomStream } from '../../random.ts';
 import {
   ageYears,
+  fate,
   living,
   luck,
   move,
@@ -64,8 +64,8 @@ export function dailyNeeds(context: ColonyContext): DailyNeeds {
     rooms *
     clamp(Math.abs(0.6 - facts.site.pressureBar) / 0.6, 0.1, 2) *
     (state.site.sealed ? 0.35 : 1);
-  // Crops give back the oxygen that eating them uses.
-  const fromCrops = Math.min(eaters, greenhouses * GREENHOUSE_FEEDS) * OXYGEN_USE * 0.75;
+  // Crops give back the oxygen that eating them uses, but only while they grow.
+  const fromCrops = Math.min(eaters, dailyHarvest(context) / FOOD_USE) * OXYGEN_USE * 0.75;
   const ration = 1 - 0.3 * state.society.rationing;
   const breath = Math.max(0.05 * eaters, eaters * OXYGEN_USE - fromCrops);
   return {
@@ -158,7 +158,7 @@ function feed(context: ColonyContext, missing: number): void {
   for (const person of living(state)) {
     if (missing > 0.05) {
       // Some bodies last far longer than others, so a famine takes people one by one.
-      const frailty = new RandomStream(context.experiment.seed, 'frailty', person.id);
+      const frailty = fate(context.experiment, 'frailty', person.id);
       const loss = missing * frailty.between(0.07, 0.25);
       person.health = Math.max(0, person.health - loss);
     }
@@ -221,10 +221,12 @@ export const lifeSupportSystem: ColonySystem = {
 
     const outside = outsideKelvin(context);
     const severity = clamp(Math.abs(292 - outside) / 90, 0, 1);
-    const cold = clamp(1 - state.power.lifeSupport - 0.18, 0, 1) * severity;
+    // At first everyone moves into a few warm rooms. That works until even those go cold.
+    const chill = clamp(0.8 - state.power.lifeSupport, 0, 0.35) * severity;
+    const cold = clamp(1 - state.power.lifeSupport / 0.45, 0, 1) * severity;
     updateShortage(context, {
       kind: 'warmth',
-      depth: cold,
+      depth: Math.max(cold, chill * 0.5),
       threshold: 0.05,
       begins:
         outside < 292 ? 'Frost creeps into the houses.' : 'The houses can no longer be cooled.',
@@ -233,7 +235,9 @@ export const lifeSupportSystem: ColonySystem = {
       otherwise: 'There is too little power for the houses.',
     });
     for (const person of living(state)) {
-      if (cold > 0.05) person.health = Math.max(0, person.health - cold * 0.12);
+      if (chill > 0.02) {
+        person.health = Math.max(0, person.health - cold * 0.12 - chill * 0.03);
+      }
     }
     sufferLack(
       context,
@@ -291,16 +295,32 @@ function reportShortages(context: ColonyContext, daily: DailyNeeds, missing: Mis
     threshold: 0.03,
     begins: 'The food stores are empty.',
     ends: 'There is enough to eat again.',
-    causes: () => [
-      ...(state.farm.blight ? [{ event: state.farm.blight.event }] : []),
-      ...outageCauses(state, ['greenhouse']),
-      ...(state.power.farming < 0.8 ? shortageCause(state, 'power') : []),
-      ...(state.labor.coverage.grower < 0.7
-        ? [{ fact: 'Too few hands are left to tend the crops.' }]
-        : []),
-    ],
-    otherwise: 'The greenhouses grow less than the colony eats.',
+    causes: () => blameForHunger(context, daily),
+    otherwise: `The greenhouses grow less than ${living(state).length} people eat.`,
   });
+}
+
+/** What took the harvest, the greatest loss first. */
+function blameForHunger(context: ColonyContext, daily: DailyNeeds): EventCause[] {
+  const { state } = context;
+  const working = structuresOf(state, 'greenhouse').length;
+  const needed = Math.max(1, (daily.food / FOOD_USE / GREENHOUSE_FEEDS) * 1.1);
+  const losses: { lost: number; causes: EventCause[] }[] = [
+    {
+      lost: state.farm.blight?.share ?? 0,
+      causes: state.farm.blight ? [{ event: state.farm.blight.event }] : [],
+    },
+    { lost: 1 - working / needed, causes: outageCauses(state, ['greenhouse']) },
+    { lost: 1 - state.power.farming, causes: shortageCause(state, 'power') },
+    {
+      lost: 0.75 * (1 - state.labor.coverage.grower),
+      causes: [{ fact: 'Too few hands are left to tend the crops.' }],
+    },
+  ];
+  return losses
+    .filter(({ lost, causes }) => lost > 0.15 && causes.length > 0)
+    .sort((a, b) => b.lost - a.lost)
+    .flatMap(({ causes }) => causes);
 }
 
 /** Closes off rooms when the tanks run low, and opens them once there is air to spare. */

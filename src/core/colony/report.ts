@@ -25,8 +25,12 @@ export interface Report {
   years: number;
   /** One sentence that says how it ended. */
   headline: string;
+  /** Where the end began, or an empty text while the colony lives. */
+  root: string;
   /** From the end back to its root. */
   chain: CauseStep[];
+  /** What the last three years cost, the worst first. Empty while the colony lives. */
+  lastLosses: { cause: DeathCause; count: number }[];
   turningPoints: ColonyEvent[];
   peakPopulation: number;
   peakYear: number;
@@ -133,7 +137,25 @@ function findDangers(context: ColonyContext): string[] {
   return dangers;
 }
 
-function headline(context: ColonyContext, chain: readonly CauseStep[]): string {
+function lastLosses(state: ColonyState, years: number): Report['lastLosses'] {
+  const counts = new Map<DeathCause, number>();
+  for (const { end } of state.people) {
+    if (!end?.cause || end.day < state.clock.day - years * DAYS_PER_YEAR) continue;
+    counts.set(end.cause, (counts.get(end.cause) ?? 0) + 1);
+  }
+  return [...counts].map(([cause, count]) => ({ cause, count })).sort((a, b) => b.count - a.count);
+}
+
+/** Tells where the chain of causes begins: the first event, and the fact behind it. */
+function describeRoot(chain: readonly CauseStep[]): string {
+  const fact = chain.at(-1);
+  const event = chain.findLast((step) => step.event !== null);
+  if (!fact || !event) return '';
+  const year = Math.floor(event.day / DAYS_PER_YEAR);
+  return `The trail leads back to year ${year}. ${event.text}${fact === event ? '' : ` ${fact.text}`}`;
+}
+
+function headline(context: ColonyContext): string {
   const { state, experiment } = context;
   const name = experiment.colony.name;
   const outcome = state.outcome;
@@ -141,10 +163,9 @@ function headline(context: ColonyContext, chain: readonly CauseStep[]): string {
   if (!outcome || outcome.kind === 'alive') {
     return `${name} is alive after ${Math.round(years)} years, with ${living(state).length} people.`;
   }
-  const root = chain.at(-1);
   const verb = outcome.kind === 'abandoned' ? 'was abandoned' : 'died out';
   const when = years < 1 ? 'in its first year' : `in year ${Math.floor(years)}`;
-  return `${name} ${verb} ${when}.${root ? ` It began with this: ${root.text}` : ''}`;
+  return `${name} ${verb} ${when}.`;
 }
 
 export function writeReport(context: ColonyContext): Report {
@@ -170,8 +191,10 @@ export function writeReport(context: ColonyContext): Report {
   return {
     outcome: state.outcome?.kind ?? 'alive',
     years: (state.outcome?.day ?? state.clock.day) / DAYS_PER_YEAR,
-    headline: headline(context, chain),
+    headline: headline(context),
+    root: state.outcome && state.outcome.kind !== 'alive' ? describeRoot(chain) : '',
     chain,
+    lastLosses: state.outcome ? lastLosses(state, 3) : [],
     turningPoints: state.log.filter((event) => event.weight >= 2),
     peakPopulation: peak.population,
     peakYear: peak.day / DAYS_PER_YEAR,

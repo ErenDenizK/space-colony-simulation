@@ -7,7 +7,15 @@
  */
 
 import { clamp, lerp } from '../../math.ts';
-import { living, materialFor, move, record, shortageCause, standing } from '../colony.ts';
+import {
+  electronicsFor,
+  living,
+  materialFor,
+  move,
+  record,
+  shortageCause,
+  standing,
+} from '../colony.ts';
 import {
   BATTERY_KILOWATT_HOURS,
   FOOD_USE,
@@ -65,7 +73,7 @@ function costPerKilowatt(context: ColonyContext, kind: StructureKind): number {
     const effort =
       type.labor / 400 +
       type.parts / 4_000 +
-      (scarce * type.electronics) / 180 +
+      (scarce * electronicsFor(state, item)) / 180 +
       materialFor(context, item) / 20_000;
     return effort * (24 / type.lifetimeYears);
   };
@@ -97,15 +105,14 @@ export function bestGenerator(context: ColonyContext): StructureKind | null {
 
 export function assessNeeds(context: ColonyContext): Need[] {
   const { state, facts } = context;
-  const { colony } = context.experiment;
+  const { ambition } = state.society.council;
   const needs: Need[] = [];
   const people = living(state).length;
   const { caution } = state.society;
   const margin = 1.12;
   const shipSoon =
     state.supply.nextShipDay !== null && state.supply.nextShipDay - state.clock.day < 500;
-  const expected =
-    people * (1.03 + 0.1 * colony.ambition) + (shipSoon ? 2 + 8 * colony.ambition : 0);
+  const expected = people * (1.03 + 0.1 * ambition) + (shipSoon ? 2 + 8 * ambition : 0);
   const growth = expected / Math.max(1, people);
 
   const add = (
@@ -153,7 +160,7 @@ export function assessNeeds(context: ColonyContext): Need[] {
 
   add(
     'house',
-    Math.ceil((expected * (1.03 + 0.2 * colony.ambition)) / HOUSE_CAPACITY),
+    Math.ceil((expected * (1.03 + 0.2 * ambition)) / HOUSE_CAPACITY),
     2.4,
     `There is room for ${standing(state, 'house').length * HOUSE_CAPACITY} people, and ${Math.round(expected)} are expected.`,
   );
@@ -259,6 +266,7 @@ function addPowerNeeds(context: ColonyContext, margin: number, growth: number, a
       shortageCause(state, 'power'),
     );
   }
+  addBackup(context, add);
   if (solar > 0 && facts.site.nightHours > 0) {
     const steady = owned - solar;
     const night = Math.max(0, wanted / margin - steady) * facts.site.nightHours;
@@ -269,6 +277,52 @@ function addPowerNeeds(context: ColonyContext, margin: number, growth: number, a
       `The night lasts ${Math.round(facts.site.nightHours)} hours, and the panels sleep through it.`,
     );
   }
+}
+
+/**
+ * Power for the darkest weeks. A council that has seen a storm, or is careful by
+ * nature, wants something that runs without light, at least for air and warmth.
+ */
+export function missingBackup(context: ColonyContext): number {
+  const { state, facts } = context;
+  if (facts.stormsPerYear < 0.02) return 0;
+  let steady = 0;
+  let solar = 0;
+  for (const kind of GENERATORS) {
+    const output = countOwned(context, kind) * generatorOutput(facts, kind) * 0.84;
+    if (kind === 'solar-field') solar = output;
+    else steady += output;
+  }
+  if (solar < steady) return 0;
+  const seen = state.log.some((event) => event.kind === 'storm' && event.weight >= 2);
+  const share = clamp(0.75 * state.society.caution + (seen ? 0.2 : -0.1), 0, 0.8);
+  return Math.max(0, measurePowerDemand(context).lifeSupport * share - steady);
+}
+
+function addBackup(context: ColonyContext, add: AddNeed): void {
+  const missing = missingBackup(context);
+  if (missing <= 0) return;
+  let best: StructureKind | null = null;
+  let lowest = Infinity;
+  for (const kind of GENERATORS) {
+    if (kind === 'solar-field') continue;
+    const cost = costPerKilowatt(context, kind);
+    if (cost < lowest) {
+      lowest = cost;
+      best = kind;
+    }
+  }
+  if (best === null) return;
+  const more = Math.ceil(missing / (plannedOutput(context, best) * 0.84));
+  // Nobody covers a plain with turbines that hardly turn.
+  if (more > 4) return;
+  const have = countOwned(context, best);
+  add(
+    best,
+    have + more,
+    (2.9 * (have + more)) / more,
+    'In a storm, the panels go dark, and air and warmth need another source.',
+  );
 }
 
 /** Kilograms that stay in store for repairs instead of going into new buildings. */
@@ -298,12 +352,13 @@ export const plannerSystem: ColonySystem = {
       const type = STRUCTURE_TYPES[need.kind];
       const urgent = need.urgency > 2;
       const material = materialFor(context, need.kind);
+      const electronics = electronicsFor(state, need.kind);
       const keepParts = urgent ? reserve.parts * 0.2 : reserve.parts;
       const keepElectronics = urgent ? reserve.electronics * 0.2 : reserve.electronics;
       if (
         state.stocks.material < material ||
         state.stocks.parts < type.parts + keepParts ||
-        state.stocks.electronics < type.electronics + keepElectronics
+        state.stocks.electronics < electronics + keepElectronics
       ) {
         // Save up for what matters most instead of spending on something smaller.
         if (urgent) return;
@@ -312,7 +367,7 @@ export const plannerSystem: ColonySystem = {
       move(state, 'building', {
         material: -material,
         parts: -type.parts,
-        electronics: -type.electronics,
+        electronics: -electronics,
       });
       if (need.kind === 'reactor') state.supply.reactorKits -= 1;
       const first = need.have === 0;

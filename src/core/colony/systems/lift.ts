@@ -42,13 +42,15 @@ function carriedMass(context: ColonyContext): number {
   let mass = living(state).length * 150;
   for (const structure of state.structures) {
     if (structure.status === 'ruined') continue;
-    mass += materialFor(context, structure.kind) + typeOf(structure).parts;
+    const type = typeOf(structure);
+    mass += materialFor(context, structure.kind) + type.parts + type.electronics;
   }
   for (const project of state.projects) {
-    mass += materialFor(context, project.kind) + STRUCTURE_TYPES[project.kind].parts;
+    const type = STRUCTURE_TYPES[project.kind];
+    mass += materialFor(context, project.kind) + type.parts + type.electronics;
   }
-  const { water, food, material, parts, oxygen } = state.stocks;
-  return mass + water + food + material + parts + oxygen;
+  const { water, food, material, parts, oxygen, electronics } = state.stocks;
+  return mass + water + food + material + parts + oxygen + electronics;
 }
 
 export function envelopesNeeded(context: ColonyContext, margin: number): number {

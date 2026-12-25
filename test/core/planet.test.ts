@@ -6,7 +6,7 @@ import {
   PARAMETER_DEFINITIONS,
   type PlanetParameters,
 } from '../../src/core/planet/parameters.ts';
-import { derivePlanet, frostPressureBar } from '../../src/core/planet/physics.ts';
+import { derivePlanet, frostPressureBar, lightThrough } from '../../src/core/planet/physics.ts';
 import { PRESETS, findPreset } from '../../src/core/planet/presets.ts';
 
 const EARTH: PlanetParameters = {
@@ -55,6 +55,24 @@ describe('planet physics against published values', () => {
     expectWithin(facts.site.temperatureKelvin, 312, 0.03);
     expectWithin(facts.site.pressureBar, 0.62, 0.1);
     expect(facts.site.kind).toBe('floating');
+  });
+
+  it('gives Venus the long day of a planet that spins backward', () => {
+    const { parameters } = findPreset('venus');
+    const facts = derivePlanet({ ...parameters, siteAltitudeKilometers: 0 });
+    expectWithin(facts.site.dayHours, 116.75 * 24, 0.01);
+    // The winds carry a floating settlement around the planet in about six days.
+    expectWithin(derivePlanet(parameters).site.dayHours, 150, 0.1);
+  });
+
+  it('dims panels under dust as Opportunity saw it, and far less under cloud', () => {
+    expect(lightThrough(0, 0, 0.6)).toBeCloseTo(1, 5);
+    // 645 watt-hours a day before the storm of 2018, and 22 at an optical depth of 10.8.
+    expect(lightThrough(10.8, 0, 0.6)).toBeGreaterThan(0.02);
+    expect(lightThrough(10.8, 0, 0.6)).toBeLessThan(0.06);
+    expect(lightThrough(0, 10.8, 0.6)).toBeGreaterThan(0.35);
+    // Low light has a longer way through the same cloud.
+    expect(lightThrough(0, 3, 0.15)).toBeLessThan(lightThrough(0, 3, 0.8));
   });
 
   it('reproduces TRAPPIST-1 and its fourth planet', () => {

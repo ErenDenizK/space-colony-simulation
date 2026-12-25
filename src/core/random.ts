@@ -29,8 +29,18 @@ function absorbPart(hash: number, part: KeyPart): number {
     const high = Math.floor(part / 4294967296) | 0;
     return absorb(absorb(hash, low), high);
   }
-  let h = absorb(hash, part.length);
-  for (let i = 0; i < part.length; i += 1) h = absorb(h, part.charCodeAt(i));
+  return absorb(hash, hashText(part));
+}
+
+/** Purposes and names repeat millions of times in a run, so each is read only once. */
+const textHashes = new Map<string, number>();
+
+function hashText(text: string): number {
+  const known = textHashes.get(text);
+  if (known !== undefined) return known;
+  let h = absorb(0x1b873593, text.length);
+  for (let i = 0; i < text.length; i += 1) h = absorb(h, text.charCodeAt(i));
+  textHashes.set(text, h);
   return h;
 }
 

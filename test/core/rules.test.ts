@@ -1,12 +1,22 @@
 /** Rules that once went wrong, each held in place by the case that showed it. */
 
 import { describe, expect, it } from 'vitest';
-import { living, record, structuresOf } from '../../src/core/colony/colony.ts';
+import { heaviestBurden } from '../../src/core/colony/burden.ts';
+import {
+  addStructure,
+  endLife,
+  living,
+  record,
+  standing,
+  structuresOf,
+} from '../../src/core/colony/colony.ts';
 import { foundColony, runColony, stepColony } from '../../src/core/colony/engine.ts';
 import { traceCauses } from '../../src/core/colony/report.ts';
 import { laborSystem } from '../../src/core/colony/systems/labor.ts';
+import { dailyNeeds } from '../../src/core/colony/systems/life-support.ts';
 import { buoyancy } from '../../src/core/colony/systems/lift.ts';
 import { maintenanceSystem } from '../../src/core/colony/systems/maintenance.ts';
+import { retreatSystem } from '../../src/core/colony/systems/retreat.ts';
 import { createExperiment } from '../../src/core/experiment.ts';
 import { findPreset } from '../../src/core/planet/presets.ts';
 
@@ -110,5 +120,96 @@ describe('the root of a story', () => {
       causes: [{ fact: 'A recession at home.' }, { event: death }],
     });
     expect(traceCauses(state, cut).at(-1)?.text).toBe('A recession at home.');
+  });
+});
+
+describe('greenhouses', () => {
+  it('give back oxygen only while their lamps burn', () => {
+    const context = landed('starless');
+    context.state.power.farming = 1;
+    const lit = dailyNeeds(context).breath;
+    context.state.power.farming = 0;
+    expect(dailyNeeds(context).breath).toBeGreaterThan(lit * 1.5);
+  });
+});
+
+describe('ships', () => {
+  it('keep to the windows that the orbits give', () => {
+    const mars = findPreset('mars');
+    const interval = mars.parameters.supplyIntervalYears * 365;
+    const { state } = runColony(createExperiment(mars, 3, {}, 40));
+    const arrivals = state.log.filter((event) =>
+      ['ship-arrived', 'ship-lost'].includes(event.kind),
+    );
+    expect(arrivals.length).toBeGreaterThan(4);
+    for (const { day } of arrivals) {
+      const turns = day / interval;
+      expect(Math.abs(turns - Math.round(turns))).toBeLessThan(0.08);
+    }
+  });
+});
+
+describe('a council', () => {
+  it('changes hands, and its members die like everyone else', () => {
+    const { state } = runColony(createExperiment(findPreset('trappist-1e'), 2, {}, 45));
+    const elections = state.log.filter((event) => event.kind === 'election');
+    expect(elections.length).toBeGreaterThanOrEqual(5);
+    expect(new Set(elections.map((event) => event.people[0])).size).toBeGreaterThan(2);
+    for (const election of elections) {
+      const leader = state.people[election.people[0] ?? -1];
+      expect(leader && (leader.end === null || leader.end.day >= election.day)).toBe(true);
+    }
+  });
+});
+
+describe('a colony that has shrunk', () => {
+  it('gives up the buildings that nobody can look after and keeps their parts', () => {
+    const context = landed('starless', 2);
+    const { state } = context;
+    for (const person of living(state).slice(14)) {
+      endLife(context, person, 'left', null, 0);
+    }
+    laborSystem.step(context);
+    state.labor.coverage.engineer = 0.4;
+    const parts = state.stocks.parts;
+    const before = standing(state, 'house').length;
+    for (let step = 6; step < 1200 && standing(state, 'house').length === before; step += 6) {
+      state.clock.step = step;
+      retreatSystem.step(context);
+    }
+    expect(standing(state, 'house').length).toBeLessThan(before);
+    expect(standing(state, 'house').length * 5).toBeGreaterThanOrEqual(14);
+    expect(state.stocks.parts).toBeGreaterThan(parts);
+    expect(standing(state, 'oxygen-plant').length).toBeGreaterThan(0);
+  });
+});
+
+describe('reasons for a slow decline', () => {
+  it('lie in the planet when the planet makes them', () => {
+    const context = landed('mars');
+    const weak = () => 30;
+    for (let i = 0; i < 40; i += 1) addStructure(context, 'solar-field');
+    const causes = heaviestBurden(context, { factor: 1, reason: 'Nothing.' }, weak);
+    expect(JSON.stringify(causes)).toContain('gives only 30 kW here');
+  });
+});
+
+describe('one seed', () => {
+  it('gives every planet its own people and its own bad news', () => {
+    const names = (id: string) => landed(id).state.people.map((person) => person.name);
+    const mars = names('mars');
+    const same = names('trappist-1e').filter((name) => mars.includes(name));
+    expect(same.length).toBeLessThan(6);
+  });
+
+  it('keeps the same people when only a parameter changes', () => {
+    const mars = findPreset('mars');
+    const heavier = {
+      ...mars,
+      parameters: { ...mars.parameters, massEarth: mars.parameters.massEarth * 1.5 },
+    };
+    const names = (planet: typeof mars) =>
+      foundColony(createExperiment(planet, 4)).state.people.map((person) => person.name);
+    expect(names(heavier)).toEqual(names(mars));
   });
 });

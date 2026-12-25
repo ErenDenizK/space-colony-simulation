@@ -133,7 +133,7 @@ describe('the contract of the systems', () => {
 
 describe('interventions', () => {
   it('take effect on their day and are named as the cause', () => {
-    const base = createExperiment(findPreset('mars'), 1, {}, 12);
+    const base = createExperiment(findPreset('trappist-1e'), 1, {}, 12);
     const context = runColony({
       ...base,
       interventions: [

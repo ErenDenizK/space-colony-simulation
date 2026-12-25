@@ -5,11 +5,12 @@ import { chanceWithin } from '../../random.ts';
 import {
   countOf,
   endLife,
+  fate,
   living,
   luck,
   move,
-  record,
   recentEvents,
+  record,
   spokenDays,
   standing,
 } from '../colony.ts';
@@ -23,7 +24,7 @@ import {
 } from '../types.ts';
 import { isDue } from './environment.ts';
 import { yearlyUpkeep } from './industry.ts';
-import { bestGenerator } from './planner.ts';
+import { bestGenerator, missingBackup } from './planner.ts';
 import { addPerson, scarcestTrade } from './population.ts';
 
 const REACTOR_KIT_KILOGRAMS = 10_500;
@@ -41,11 +42,14 @@ export function landedShare(gravity: number): number {
   return clamp(exp(-(gravity - 3.7) / 20), 0.3, 1.15);
 }
 
-function scheduleNext(context: ColonyContext): void {
+/** Ships fly when the orbits allow it, so a missed window costs a whole turn. */
+function scheduleNext(context: ColonyContext, skipped = 0): void {
   const { state, experiment } = context;
+  const { supply } = state;
   const interval = experiment.planet.parameters.supplyIntervalYears * DAYS_PER_YEAR;
-  const delay = luck(context, 'ship-delay').between(-0.02, 0.06) * interval;
-  state.supply.nextShipDay = state.clock.day + interval + delay;
+  supply.window += 1 + skipped;
+  const early = fate(experiment, 'ship-delay', supply.window).between(-0.03, 0.05);
+  supply.nextShipDay = Math.max(state.clock.day + 20, (supply.window + early) * interval);
 }
 
 function updateSupport(context: ColonyContext): void {
@@ -63,7 +67,10 @@ function updateSupport(context: ColonyContext): void {
   if (!random.chance(chanceWithin(rate, STEP_DAYS))) return;
   const forGood = random.chance(0.22);
   const interval = experiment.planet.parameters.supplyIntervalYears;
-  const years2 = random.between(1.4, 4.5) * clamp(interval, 0.7, 3);
+  const missed = Math.max(
+    1,
+    Math.round((random.between(1.2, 5) * clamp(interval, 0.7, 2)) / interval),
+  );
   const causes: EventCause[] = [
     { fact: random.pick(['A recession at home.', 'A war at home.', 'An election at home.']) },
     ...recentEvents(state, ['death', 'shortage', 'unrest'], 700, 1),
@@ -73,10 +80,16 @@ function updateSupport(context: ColonyContext): void {
     weight: forGood ? 3 : 2,
     text: forGood
       ? 'The program ends. No more ships will come.'
-      : `The money for ships is cut. The next one will be ${spokenDays(years2 * DAYS_PER_YEAR)} late.`,
+      : missed === 1
+        ? 'The money for ships is cut. The next ship will not come.'
+        : `The money for ships is cut. The next ${missed} ships will not come.`,
     causes,
   });
-  supply.nextShipDay = forGood ? null : supply.nextShipDay + years2 * DAYS_PER_YEAR;
+  if (forGood) supply.nextShipDay = null;
+  else {
+    supply.window -= 1;
+    scheduleNext(context, missed);
+  }
   supply.support = 0.45;
 }
 
@@ -108,10 +121,13 @@ function unload(context: ColonyContext, capacity: number): string {
   const local = bestGenerator(context);
   const shortOfPower = state.power.generation < state.power.demand * 1.15;
   const reactors = standing(state, 'reactor').length;
-  if (local === null || local === 'reactor' || shortOfPower || reactors > 0) {
+  // Something that runs through a storm is worth its weight, if nothing local does.
+  const backup =
+    state.supply.reactorKits === 0 && missingBackup(context) > 0 && local === 'solar-field' ? 1 : 0;
+  if (local === null || local === 'reactor' || shortOfPower || reactors > 0 || backup > 0) {
     const wantedKits = clamp(
       Math.ceil((state.power.demand * 1.3 - state.power.generation) / 140),
-      local === null ? 1 : 0,
+      local === null ? 1 : backup,
       3,
     );
     kits = Math.min(wantedKits, Math.floor(left / REACTOR_KIT_KILOGRAMS));
@@ -159,10 +175,10 @@ function takeLeavers(context: ColonyContext, seats: number, ship: number): numbe
 }
 
 function welcome(context: ColonyContext, capacity: number): number {
-  const { state, experiment } = context;
+  const { state } = context;
   if (state.society.leaving !== null) return 0;
   const beds = standing(state, 'house').length * HOUSE_CAPACITY - living(state).length;
-  const wish = 3 + 14 * experiment.colony.ambition + living(state).length * 0.04;
+  const wish = 3 + 14 * state.society.council.ambition + living(state).length * 0.04;
   const seats = Math.floor(
     Math.min(
       Math.max(0, beds),

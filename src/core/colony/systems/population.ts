@@ -1,14 +1,16 @@
 /** Homes, couples, births, growing up, and choosing a trade. */
 
-import { clamp } from '../../math.ts';
-import { RandomStream, chanceWithin } from '../../random.ts';
+import { clamp, smoothstep } from '../../math.ts';
+import type { PlanetFacts } from '../../planet/physics.ts';
+import { chanceWithin } from '../../random.ts';
 import {
   ageYears,
   currentHome,
+  fate,
   living,
   luck,
-  record,
   recentEvents,
+  record,
   standing,
   structuresOf,
 } from '../colony.ts';
@@ -44,7 +46,7 @@ export function addPerson(context: ColonyContext, draft: NewPerson): Person {
   const id = state.counters.person;
   state.counters.person += 1;
   // Traits depend only on the seed and the number, not on the day of arrival.
-  const random = new RandomStream(context.experiment.seed, 'person', id);
+  const random = fate(context.experiment, 'person', id);
   const female = random.chance(0.5);
   const familyName =
     draft.parents?.[random.integer(0, 1)]?.name.split(' ').at(-1) ?? random.pick(LAST_NAMES);
@@ -166,19 +168,57 @@ function matchCouples(context: ColonyContext, people: readonly Person[]): void {
   }
 }
 
+/**
+ * Share of pregnancies that end well here, relative to Earth (invented).
+ *
+ * Nobody knows how much weight an unborn child needs. Animals in orbit suggest
+ * that it matters, so the model lets births fail where gravity is weak.
+ */
+export function pregnancyShare(facts: PlanetFacts): number {
+  const weight = facts.gravity / 9.81;
+  const light = 0.12 + 0.88 * smoothstep(0.08, 0.5, weight);
+  const heavy = 1 - clamp((weight - 1.25) / 3, 0, 0.5);
+  const rays = 1 - clamp(facts.site.radiationMilliSievertPerYear / 1100, 0, 0.7);
+  return light * heavy * rays;
+}
+
+/** Says so once when years pass without a single child. */
+function noticeSilence(context: ColonyContext, people: readonly Person[]): void {
+  const { state, facts } = context;
+  if (state.clock.day < 11 * DAYS_PER_YEAR || people.some((person) => person.bornHere)) return;
+  if (state.log.some((event) => event.kind === 'milestone' && event.text === NO_CHILDREN)) return;
+  if (state.people.some((person) => person.bornHere)) return;
+  const weight = facts.gravity / 9.81;
+  const share = pregnancyShare(facts);
+  record(state, {
+    kind: 'milestone',
+    weight: 2,
+    text: NO_CHILDREN,
+    causes: [
+      {
+        fact:
+          share > 0.6
+            ? 'Too few couples have found each other here.'
+            : weight < 0.35
+              ? 'Where bodies weigh so little, pregnancies fail.'
+              : weight > 1.4
+                ? 'In this gravity, most pregnancies fail.'
+                : 'With this much radiation, most pregnancies fail.',
+      },
+    ],
+  });
+}
+
+export const NO_CHILDREN = 'Ten years have passed, and no child has been born here.';
+
 function runBirths(context: ColonyContext, people: readonly Person[]): void {
   const { state, facts } = context;
-  const { ambition } = context.experiment.colony;
+  const { ambition } = context.state.society.council;
   const beds = standing(state, 'house').length * HOUSE_CAPACITY;
   const room = clamp(2.2 - (1.4 * people.length) / Math.max(1, beds), 0.15, 1);
   const hunger = state.society.rationing > 0 || state.shortages.food ? 0.35 : 1;
   const trouble = state.shortages.oxygen || state.shortages.warmth ? 0.4 : 1;
-  // Radiation and strong gravity make pregnancies fail more often.
-  const burden = clamp(
-    1 - facts.site.radiationMilliSievertPerYear / 1500 - Math.max(0, facts.gravity - 12) / 30,
-    0.4,
-    1,
-  );
+  const burden = pregnancyShare(facts);
   for (const mother of people) {
     if (!mother.female || mother.partner === null || mother.health < 0.5) continue;
     const age = ageYears(state, mother);
@@ -278,6 +318,7 @@ export const populationSystem: ColonySystem = {
     const people = living(state);
     matchCouples(context, people);
     runBirths(context, people);
+    noticeSilence(context, people);
     growUp(context, people);
 
     const beds = structuresOf(state, 'house').length * HOUSE_CAPACITY;

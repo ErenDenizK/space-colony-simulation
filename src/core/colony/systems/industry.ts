@@ -1,7 +1,7 @@
 /** Turns ground or air into building material, material into parts, and parts into electronics. */
 
 import { clamp } from '../../math.ts';
-import { living, move, recentEvents, structuresOf } from '../colony.ts';
+import { electronicsFor, living, move, structuresOf } from '../colony.ts';
 import {
   ELECTRONICS_OUTPUT,
   FOUNDRY_OUTPUT,
@@ -9,8 +9,10 @@ import {
   WORKSHOP_OUTPUT,
 } from '../content.ts';
 import { outageCauses, updateShortage } from '../trouble.ts';
-import { STEP_DAYS, type ColonyContext, type ColonySystem } from '../types.ts';
-import { wearFactor } from './maintenance.ts';
+import { heaviestBurden, shipTrouble } from '../burden.ts';
+import { STEP_DAYS, type ColonyContext, type ColonySystem, type StructureKind } from '../types.ts';
+import { PARTS_RUN_OUT, wearFactor } from './maintenance.ts';
+import { generatorOutput } from './power.ts';
 
 /** Kilograms that upkeep, repairs, and overhauls of everything standing use in one year. */
 export function yearlyUpkeep(context: ColonyContext): { parts: number; electronics: number } {
@@ -21,7 +23,7 @@ export function yearlyUpkeep(context: ColonyContext): { parts: number; electroni
     if (structure.status === 'ruined') continue;
     const type = STRUCTURE_TYPES[structure.kind];
     parts += type.parts * (0.022 + 0.026 * factor);
-    electronics += type.electronics * (0.025 + 0.034 * factor);
+    electronics += electronicsFor(context.state, structure.kind) * (0.025 + 0.034 * factor);
   }
   return { parts, electronics };
 }
@@ -73,6 +75,7 @@ export const industrySystem: ColonySystem = {
     const { state, facts } = context;
     if (living(state).length === 0) return;
     const upkeep = yearlyUpkeep(context);
+    const output = (kind: StructureKind): number => generatorOutput(facts, kind);
     const skill = 0.8 + 0.4 * state.society.technology;
 
     // Air holds little to build with, so floating works are slow.
@@ -103,15 +106,21 @@ export const industrySystem: ColonySystem = {
       kind: 'parts',
       depth: clamp(1 - state.stocks.parts / Math.max(1, upkeep.parts * 0.25), 0, 1),
       threshold: 0.3,
-      begins: 'Spare parts are running out.',
+      begins: PARTS_RUN_OUT,
       ends: 'There are enough spare parts again.',
-      causes: () => [
-        ...outageCauses(state, ['workshop', 'foundry']),
-        ...recentEvents(state, ['ship-lost', 'ship-missed', 'support-changed'], 1500, 1),
-        ...(state.power.industry < 0.6 && state.shortages.power
-          ? [{ event: state.shortages.power.event }]
-          : []),
-      ],
+      causes: () => {
+        const cut = shipTrouble(state);
+        const dark =
+          state.power.industry < 0.6 && state.shortages.power
+            ? [{ event: state.shortages.power.event }]
+            : [];
+        const burden = [...cut, ...dark, ...heaviestBurden(context, wearFactor(context), output)];
+        const outages = outageCauses(state, ['workshop', 'foundry']);
+        // One broken workshop tips a colony over only where life is hard anyway.
+        return structuresOf(state, 'workshop').length === 0
+          ? [...outages, ...burden]
+          : [...burden, ...outages];
+      },
       otherwise:
         structuresOf(state, 'workshop').length === 0
           ? 'There is no workshop to make more.'
@@ -126,17 +135,14 @@ export const industrySystem: ColonySystem = {
       begins: 'The last spare electronics are being shared out.',
       ends: 'There are spare electronics again.',
       causes: () => {
-        const causes = [
-          ...outageCauses(state, ['electronics-works']),
-          ...recentEvents(state, ['ship-lost', 'ship-missed', 'support-changed'], 2500, 1),
-        ];
+        const causes = [...shipTrouble(state), ...outageCauses(state, ['electronics-works'])];
         if (structuresOf(state, 'electronics-works').length === 0) {
           return [
             ...causes,
             { fact: 'Nobody here can make a chip. Every one of them came from home.' },
           ];
         }
-        return causes;
+        return [...causes, ...heaviestBurden(context, wearFactor(context), output)];
       },
       otherwise: 'The electronics works cannot keep up with what breaks.',
     });

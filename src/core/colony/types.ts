@@ -89,6 +89,8 @@ export interface Structure {
   status: StructureStatus;
   /** 1 is new, 0 is worn out. */
   condition: number;
+  /** How well it was made, or how lucky it is. An ordinary one has 1. */
+  durability: number;
   /** The event that broke it, so that later trouble can point to it. */
   brokenBy: number | null;
   /** Share of the repair that is done. */
@@ -187,6 +189,7 @@ export type EventKind =
   | 'unrest'
   | 'knowledge'
   | 'milestone'
+  | 'election'
   | 'intervention'
   | 'end';
 
@@ -241,6 +244,8 @@ export interface SiteState {
   waterTaken: number;
   /** Multiplies the effort of winning water. Grows as the deposit thins out. */
   waterEffort: number;
+  /** How the ground turned out, relative to what probes had promised. 1 is as promised. */
+  waterLuck: number;
   /** How many times the colony had to open a new deposit. */
   depositsOpened: number;
   /** Rooms are sealed off, so that less air leaks away. */
@@ -300,8 +305,18 @@ export interface Outbreak {
   lethality: number;
 }
 
+/** Who leads, and what they want. A new council can turn a colony around, or into a wall. */
+export interface Council {
+  /** Null for the crew's own rule in the first years. */
+  leader: number | null;
+  caution: number;
+  ambition: number;
+  nextVoteDay: number;
+}
+
 export interface SocietyState {
   morale: number;
+  council: Council;
   /** Current caution. Disasters raise it, and quiet years wear it down. */
   caution: number;
   technology: number;
@@ -316,6 +331,8 @@ export interface SocietyState {
 export interface SupplyState {
   /** Day of the next ship, or null when none will come. */
   nextShipDay: number | null;
+  /** Number of the flight window that the next ship uses. Windows follow the orbits. */
+  window: number;
   shipsArrived: number;
   /** Willingness at home to keep sending ships, from 0 to 1. */
   support: number;

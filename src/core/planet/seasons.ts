@@ -40,7 +40,9 @@ export function deriveSeasons(parameters: PlanetParameters, inputs: SeasonInputs
   const { yearDays, meanKelvin, pressureBar } = inputs;
   if (yearDays === null || yearDays < SHORTEST_YEAR_DAYS) return NO_SEASONS;
   const eccentricity = clamp(parameters.eccentricity, 0, 0.9);
-  const tilt = parameters.tidallyLocked ? 0 : Math.min(parameters.axialTiltDegrees, 90) * DEGREES;
+  const lean = parameters.axialTiltDegrees;
+  // More than 90 degrees means that the planet spins backward. Its seasons are those of the rest.
+  const tilt = parameters.tidallyLocked ? 0 : (lean > 90 ? 180 - lean : lean) * DEGREES;
   const latitude = Math.min(parameters.siteAngleDegrees, 89) * DEGREES;
 
   const nearness: number[] = [];

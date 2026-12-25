@@ -12,7 +12,7 @@ import { availableParallelism } from 'node:os';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { runColony } from '../src/core/colony/engine.ts';
 import { writeReport } from '../src/core/colony/report.ts';
-import type { ColonyParameters } from '../src/core/colony/types.ts';
+import type { ColonyContext, ColonyParameters } from '../src/core/colony/types.ts';
 import { createExperiment } from '../src/core/experiment.ts';
 import { generatePlanet } from '../src/core/planet/generate.ts';
 import type { Planet } from '../src/core/planet/parameters.ts';
@@ -43,6 +43,8 @@ export interface RunSummary {
   structures: Record<string, number>;
   /** Longest time without anything notable, in years. */
   quietYears: number;
+  /** Days in which the last tenth-to-nine-tenths of the people were lost. Null while someone lives. */
+  fallDays: number | null;
   events: number;
   milliseconds: number;
   population: number[];
@@ -51,6 +53,27 @@ export interface RunSummary {
 function planetOf(id: string): Planet {
   const preset = PRESETS.find((planet) => planet.id === id);
   return preset ?? generatePlanet(Number(id.replace('random-', '')));
+}
+
+/** How long the final fall took: from nine tenths of the people of ten years before to one tenth. */
+function fallDays(context: ColonyContext): number {
+  const end = context.state.clock.day;
+  const aliveOn = (day: number): number =>
+    context.state.people.filter(
+      (person) => person.arrivedDay <= day && (person.end === null || person.end.day > day),
+    ).length;
+  const before = aliveOn(Math.max(0, end - 3650));
+  let start = end;
+  let stop = end;
+  for (let day = end; day > 0; day -= 10) {
+    const count = aliveOn(day);
+    if (count <= before * 0.1) stop = day;
+    if (count >= before * 0.9) {
+      start = day;
+      break;
+    }
+  }
+  return stop - start;
 }
 
 function runJob(job: Job): RunSummary {
@@ -83,6 +106,7 @@ function runJob(job: Job): RunSummary {
     deaths: report.deaths as Record<string, number>,
     structures: report.structures as Record<string, number>,
     quietYears: quiet / 365,
+    fallDays: report.outcome === 'alive' ? null : fallDays(context),
     events: context.state.log.filter((event) => event.weight >= 1).length,
     milliseconds,
     population: context.state.history

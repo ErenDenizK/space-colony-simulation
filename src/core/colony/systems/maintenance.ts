@@ -4,6 +4,7 @@ import { clamp } from '../../math.ts';
 import { chanceWithin } from '../../random.ts';
 import {
   currentHome,
+  electronicsFor,
   living,
   luck,
   move,
@@ -33,7 +34,9 @@ export function wearFactor(context: ColonyContext): { factor: number; reason: st
   const site = facts.site;
   const parameters = experiment.planet.parameters;
   if (site.kind === 'floating') {
-    return { factor: 1.5, reason: 'Acid in the cloud eats at every seal.' };
+    return facts.clouds === 'acid'
+      ? { factor: 1.5, reason: 'Acid in the cloud eats at every seal.' }
+      : { factor: 1.2, reason: 'Nothing on a platform ever hangs still.' };
   }
   const dust =
     facts.water === 'sea' || site.pressureBar < 0.0005
@@ -45,7 +48,7 @@ export function wearFactor(context: ColonyContext): { factor: number; reason: st
   const largest = Math.max(dust, cold, heat, swing);
   const reason =
     largest < 0.08
-      ? 'It had simply been in use for years.'
+      ? 'Every machine fails some day, even on a mild world.'
       : largest === dust
         ? 'Fine dust gets into every bearing.'
         : largest === cold
@@ -96,7 +99,7 @@ export const maintenanceSystem: ColonySystem = {
       let care = 0;
       if (needed) {
         const parts = type.parts * 0.022 * share;
-        const electronics = type.electronics * 0.025 * share;
+        const electronics = electronicsFor(state, structure.kind) * 0.025 * share;
         const supplied = Math.min(
           1,
           state.stocks.parts / Math.max(parts, 1e-9),
@@ -110,8 +113,9 @@ export const maintenanceSystem: ColonySystem = {
         care = supplied * hands;
       }
       // Fuel burns at its own pace, whatever the weather does.
+      const make = structure.kind === 'reactor' ? 1 : structure.durability;
       const wear =
-        (share / type.lifetimeYears) *
+        (share / (type.lifetimeYears * make)) *
         (structure.kind === 'reactor' ? 1 : factor * (2.4 - 1.4 * care));
       structure.condition = clamp(structure.condition - wear, 0, 1);
 
@@ -132,11 +136,14 @@ export const maintenanceSystem: ColonySystem = {
         const causes: EventCause[] = [];
         if (care < 0.6) {
           causes.push(...shortageCause(state, 'parts'), ...shortageCause(state, 'electronics'));
-          if (hands < 0.6) causes.push({ fact: 'Too few engineers are left to look after it.' });
+          if (hands < 0.6)
+            causes.push({ fact: 'Too few engineers are left to look after the machines.' });
         }
         if (worn > 0.45) {
           const years = Math.round((state.clock.day - structure.builtDay) / DAYS_PER_YEAR);
-          causes.push({ fact: `It is ${years} years old and badly worn.` });
+          causes.push(...scarceYears(state), {
+            fact: `${structureName(structure)} is ${years} years old and badly worn.`,
+          });
         }
         causes.push({ fact: reason });
         const left = structuresOf(state, structure.kind).length - 1;
@@ -160,6 +167,14 @@ export const maintenanceSystem: ColonySystem = {
   },
 };
 
+/** The last time that parts ran out. A machine that is worn now was not rebuilt then. */
+function scarceYears(state: ColonyState): EventCause[] {
+  const event = state.log.findLast(
+    (entry) => entry.kind === 'shortage' && entry.text === PARTS_RUN_OUT,
+  );
+  return event && state.clock.day - event.day < 9 * DAYS_PER_YEAR ? [{ event: event.id }] : [];
+}
+
 function repair(
   context: ColonyContext,
   structure: Structure,
@@ -171,7 +186,7 @@ function repair(
   const type = typeOf(structure);
   const downDays = state.clock.day - (structure.timeline.at(-1)?.day ?? state.clock.day);
   const parts = type.parts * 0.07;
-  const electronics = type.electronics * 0.12;
+  const electronics = electronicsFor(state, structure.kind) * 0.12;
   // Machines that run without their electronics never run well.
   let improvised = structure.improvised;
   if (needed && structure.repair === 0) {
@@ -234,6 +249,9 @@ function repair(
     );
   }
 }
+
+/** What the log says when spare parts run out. */
+export const PARTS_RUN_OUT = 'Spare parts are running out.';
 
 const BY_HAND = 'runs again without its electronics. Someone has to watch it day and night.';
 
@@ -304,6 +322,7 @@ function salvage(
     if (victim === null || rank(structure) > rank(victim)) victim = structure;
   }
   if (victim === null) return;
+  const stood = victim.status === 'working';
   const share = SALVAGED_SHARE * (0.4 + 0.6 * victim.condition);
   move(state, 'salvaged', {
     parts: typeOf(victim).parts * share,
@@ -318,10 +337,12 @@ function salvage(
       ...shortageCause(state, 'parts'),
       { fact: 'There were no spares left.' },
     ],
-    `${structureName(victim)} is taken apart so that ${structureName(target)} can run again.`,
+    stood
+      ? `${structureName(victim)} is taken apart so that ${structureName(target)} can run again.`
+      : `Nobody can repair ${structureName(victim)}, so it is taken apart for ${structureName(target)}.`,
     'abandoned',
     state.log.some(
-      (event) => event.text.includes('taken apart') && state.clock.day - event.day < 1500,
+      (event) => event.text.includes(' taken apart ') && state.clock.day - event.day < 1500,
     )
       ? 0
       : 1,
@@ -333,7 +354,7 @@ function overhaul(context: ColonyContext, structure: Structure, hands: number): 
   const { state } = context;
   const type = typeOf(structure);
   const parts = type.parts * 0.3;
-  const electronics = type.electronics * 0.35;
+  const electronics = electronicsFor(state, structure.kind) * 0.35;
   // A careful council keeps parts back for the machines that keep everyone alive.
   const reserve = type.priority > 2 ? 9_000 * state.society.caution : 0;
   if (
@@ -349,8 +370,18 @@ function overhaul(context: ColonyContext, structure: Structure, hands: number): 
   record(state, {
     kind: 'repaired',
     weight: 0,
-    text: `${structureName(structure)} is overhauled.`,
-    causes: [{ fact: 'It was worn, and there were parts and hands to rebuild it.' }],
+    text:
+      structure.kind === 'heat-well'
+        ? `${structureName(structure)} is drilled deeper, into rock that is still hot.`
+        : `${structureName(structure)} is overhauled.`,
+    causes: [
+      {
+        fact:
+          structure.kind === 'heat-well'
+            ? 'A well cools the rock around it a little every year.'
+            : 'It was worn, and there were parts and hands to rebuild it.',
+      },
+    ],
     structures: [structure.id],
   });
 }
@@ -362,7 +393,7 @@ function retire(context: ColonyContext, structure: Structure, needed: boolean): 
     ruinStructure(
       context,
       structure,
-      [{ fact: 'Its fuel lasts about fourteen years, and no fuel can be made here.' }],
+      [{ fact: 'The fuel of a reactor lasts about fourteen years, and none can be made here.' }],
       `${name} has burned the last of its fuel.`,
     );
     return;
@@ -373,7 +404,7 @@ function retire(context: ColonyContext, structure: Structure, needed: boolean): 
   ruinStructure(
     context,
     structure,
-    causes.length > 0 ? causes : [{ fact: 'It wore out before anyone could rebuild it.' }],
+    causes.length > 0 ? causes : [{ fact: `${name} wore out before anyone could rebuild it.` }],
     needed ? `${name} is worn out.` : `${name} falls into ruin, empty.`,
     'worn-out',
     needed ? 1 : 0,

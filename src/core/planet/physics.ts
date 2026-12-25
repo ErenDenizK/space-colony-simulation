@@ -6,7 +6,7 @@
  * consistent with itself; they do not predict real climates.
  */
 
-import { DEGREES, PI, atan2, clamp, cos, exp, power, smoothstep } from '../math.ts';
+import { DEGREES, PI, atan2, clamp, cos, exp, power, sin, smoothstep } from '../math.ts';
 import { normalizeAir, type AirMix, type PlanetParameters } from './parameters.ts';
 import { deriveSeasons, type Seasons } from './seasons.ts';
 
@@ -23,10 +23,13 @@ const BAR = 100_000;
 const MOLAR_MASS: AirMix = { co2: 44.01, n2: 28.01, o2: 32.0, h2: 2.016, ch4: 16.04 };
 
 /** Rayleigh scattering per molecule relative to Earth's air. */
-const RAYLEIGH_RELATIVE: AirMix = { co2: 2.4, n2: 1.0, o2: 0.86, h2: 0.23, ch4: 2.1 };
+const RAYLEIGH_RELATIVE: AirMix = { co2: 2.25, n2: 1.0, o2: 0.86, h2: 0.23, ch4: 2.1 };
 
 export type GasName = keyof AirMix;
 export const GAS_NAMES: readonly GasName[] = ['co2', 'n2', 'o2', 'h2', 'ch4'];
+
+/** What the clouds are made of, as far as it matters to a settlement inside them. */
+export type CloudKind = 'acid' | 'mild';
 
 export type WaterState = 'sea' | 'ice' | 'ground-ice' | 'cloud-droplets' | 'scarce';
 
@@ -39,6 +42,8 @@ export interface StarFacts {
   temperatureKelvin: number;
   /** Flares strong enough to disturb a colony, per Earth year. */
   strongFlaresPerYear: number;
+  /** How hard such a flare hits this planet, relative to one from the Sun at Earth. */
+  flareReach: number;
   /** Share of starlight that plants can use, relative to sunlight. */
   plantLightQuality: number;
 }
@@ -50,8 +55,12 @@ export interface SiteFacts {
   /** Difference between the warmest and coldest hour. */
   temperatureSwingKelvin: number;
   airDensity: number;
-  /** Optical depth between the settlement and space, in calm weather. */
-  opticalDepthAbove: number;
+  /** Dust and haze between the settlement and space in calm weather (optical depth). */
+  hazeAbove: number;
+  /** Clouds and gas above, which scatter light but hardly swallow any (optical depth). */
+  cloudAbove: number;
+  /** Sine of the star's height that counts for the panels. */
+  starSine: number;
   /** Mean starlight on a well-placed panel, day and night averaged. */
   panelLight: number;
   /** The longest darkness that stores have to bridge. */
@@ -97,6 +106,7 @@ export interface PlanetFacts {
   rayleighOpticalDepth: readonly [number, number, number];
 
   water: WaterState;
+  clouds: CloudKind;
   /** Energy to win one kilogram of clean water. */
   waterKilowattHoursPerKilogram: number;
   /** Rise of temperature with depth, in kelvin per kilometer. */
@@ -111,24 +121,40 @@ export interface PlanetFacts {
   site: SiteFacts;
 }
 
-/** Main-sequence relations, after Eker et al. 2018 and Boyajian et al. 2012, simplified. */
+/**
+ * Light of a star on the main sequence, relative to the Sun.
+ *
+ * Follows the ranges of mass in Eker et al. 2018, with the exponents changed a
+ * little so that the pieces meet and the Sun comes out as 1.
+ */
+function mainSequenceLight(massSolar: number): number {
+  if (massSolar < 0.45) return 0.0207 * power(massSolar / 0.45, 2.028);
+  if (massSolar < 0.72) return 0.0207 * power(massSolar / 0.45, 4.38);
+  if (massSolar < 1) return 0.162 * power(massSolar / 0.72, 5.54);
+  return power(massSolar, 4.4);
+}
+
+/** Everything about the star that follows from its mass and age. */
 function deriveStar(parameters: PlanetParameters): StarFacts | null {
   const mass = parameters.starMassSolar;
   if (mass < 0.075) return null;
-  const relation = mass < 0.43 ? 0.23 * power(mass, 2.3) : power(mass, 4);
-  const luminositySolar = relation * parameters.calibration.starLuminosity;
-  const radiusSolar = power(mass, 0.8) * parameters.calibration.starRadius;
+  const luminositySolar = mainSequenceLight(mass) * parameters.calibration.starLuminosity;
+  // A textbook power law for the radius.
+  const radiusSolar = power(mass, mass < 1 ? 0.9 : 1.05) * parameters.calibration.starRadius;
   const temperatureKelvin =
     SOLAR_TEMPERATURE * power(luminositySolar / (radiusSolar * radiusSolar), 0.25);
   // Small stars stay active for billions of years; stars like the Sun calm down early.
   const activity = power(clamp(0.6 / mass, 0.3, 8), 1.6);
   const youth = 1 + 3 * exp(-parameters.systemAgeGigayears / 1.2);
   const strongFlaresPerYear = 0.12 * activity * youth;
+  // Small stars throw less, but their planets sit close to them (our estimate).
+  const flareReach = clamp(mass * power(parameters.orbitAu, -1.2), 0.01, 12);
   return {
     luminositySolar,
     radiusSolar,
     temperatureKelvin,
     strongFlaresPerYear,
+    flareReach,
     plantLightQuality: plantLightShare(temperatureKelvin) / plantLightShare(SOLAR_TEMPERATURE),
   };
 }
@@ -205,7 +231,12 @@ function deriveWaterState(
 }
 
 /** Energy to win a kilogram of water: dig, warm, melt, and clean (engineering estimate). */
-function deriveWaterEnergy(water: WaterState, temperature: number, iceShare: number): number {
+function deriveWaterEnergy(
+  water: WaterState,
+  clouds: CloudKind,
+  temperature: number,
+  iceShare: number,
+): number {
   const warming = (Math.max(0, 273 - temperature) * 2.0 + 334) / 3600;
   switch (water) {
     case 'sea':
@@ -215,8 +246,9 @@ function deriveWaterEnergy(water: WaterState, temperature: number, iceShare: num
     case 'ground-ice':
       return 0.25 + (warming * 1.5) / clamp(iceShare, 0.05, 1) + 0.08 / clamp(iceShare, 0.05, 1);
     case 'cloud-droplets':
-      // Splitting sulfuric acid droplets into water and sulfur trioxide.
-      return 4.5;
+      // Sulfuric acid has to be split into water and sulfur trioxide. Other clouds only have to
+      // be caught and cleaned.
+      return clouds === 'acid' ? 4.5 : 1.6;
     case 'scarce':
       return 9;
   }
@@ -228,9 +260,11 @@ function deriveWaterEnergy(water: WaterState, temperature: number, iceShare: num
  * Two exponentials through half of the deep-space dose (1.84 mSv a day in
  * cruise), Curiosity's 0.64 mSv a day under about 19 g/cm², and Earth's sea level.
  */
-function cosmicDose(columnGrams: number, magneticField: number): number {
+function cosmicDose(columnGrams: number, magneticField: number, hasStar: boolean): number {
   const shield = 0.35 * exp(-columnGrams / 25) + 0.65 * exp(-columnGrams / 165);
-  return 336 * shield * (1 - 0.45 * clamp(magneticField, 0, 1));
+  // The wind of a star keeps out part of the rays between the stars (our estimate).
+  const open = hasStar ? 336 : 336 * 2.3;
+  return open * shield * (1 - 0.45 * clamp(magneticField, 0, 1));
 }
 
 export function derivePlanet(parameters: PlanetParameters): PlanetFacts {
@@ -324,6 +358,8 @@ export function derivePlanet(parameters: PlanetParameters): PlanetFacts {
   ) as [number, number, number];
 
   const water = deriveWaterState(parameters, surfaceKelvin, surfacePressureBar);
+  // Over ground this hot, sulfur stays in the air and turns into acid, as on Venus.
+  const clouds: CloudKind = air.co2 > 0.5 && surfaceKelvin > 450 ? 'acid' : 'mild';
 
   const thickness = clamp(surfacePressureBar / 0.02, 0, 1);
   const dryness = 1 - smoothstep(0.05, 0.5, parameters.waterCoverage);
@@ -340,6 +376,7 @@ export function derivePlanet(parameters: PlanetParameters): PlanetFacts {
     molarMass,
     lapseRate,
     gravity,
+    radiusKilometers,
     rayleighGreen: rayleighOpticalDepth[1],
     yearDays,
   });
@@ -366,8 +403,10 @@ export function derivePlanet(parameters: PlanetParameters): PlanetFacts {
     columnGrams,
     rayleighOpticalDepth,
     water,
+    clouds,
     waterKilowattHoursPerKilogram: deriveWaterEnergy(
       water,
+      clouds,
       surfaceKelvin,
       parameters.groundIceShare,
     ),
@@ -377,8 +416,9 @@ export function derivePlanet(parameters: PlanetParameters): PlanetFacts {
     stormOpticalDepth: clamp(1.5 + parameters.windMetersPerSecond * 0.35, 1.5, 9),
     quakesPerYear:
       0.35 * power(parameters.internalHeat / 0.087, 0.8) * power(parameters.massEarth, 0.3),
-    // Air burns up small meteoroids; without it, more of them arrive.
-    impactsPerYear: 0.012 * exp(-columnGrams / 60),
+    // Air burns up small meteoroids. Even without it, a direct hit is very rare: this is an
+    // estimate from the rate of small craters on the Moon, rounded up.
+    impactsPerYear: 0.0008 * exp(-columnGrams / 60),
     site,
   };
 }
@@ -391,6 +431,7 @@ interface SiteInputs {
   molarMass: number;
   lapseRate: number;
   gravity: number;
+  radiusKilometers: number;
   rayleighGreen: number;
   yearDays: number | null;
 }
@@ -417,19 +458,26 @@ function deriveSite(parameters: PlanetParameters, inputs: SiteInputs): SiteFacts
     (pressureBar * BAR * (inputs.molarMass / 1000)) / (GAS_CONSTANT * temperatureKelvin);
 
   // A floating settlement rides in the upper cloud, with a fifth of it overhead.
-  const opticalDepthAbove =
-    parameters.hazeOpticalDepth * share +
-    parameters.cloudOpticalDepth * (kind === 'floating' ? 0.12 : 1) +
+  const hazeAbove = parameters.hazeOpticalDepth * share;
+  const cloudAbove =
+    parameters.cloudOpticalDepth * (kind === 'floating' ? 0.12 : cloudShareHere(parameters)) +
     inputs.rayleighGreen * share;
 
-  const { dayHours, nightHours, meanSine } = deriveDaylight(parameters, inputs.yearDays);
+  const { dayHours, nightHours, starSine, meanSine } = deriveDaylight(
+    parameters,
+    inputs.yearDays,
+    inputs.radiusKilometers + altitude,
+  );
   const panelLight = inputs.star
-    ? inputs.starlight * meanSine * lightThrough(opticalDepthAbove)
+    ? inputs.starlight * meanSine * lightOnPanels(parameters, hazeAbove, cloudAbove, starSine)
     : 0;
 
   const swing = inputs.star
     ? clamp(
-        (inputs.starlight / 1361) * 60 * exp(-pressureBar / 0.15) * clamp(dayHours / 24, 0.2, 2.5) +
+        (inputs.starlight / 1361) *
+          150 *
+          exp(-pressureBar / 0.15) *
+          clamp(dayHours / 24, 0.2, 2.5) +
           6 * exp(-pressureBar / 4),
         0,
         150,
@@ -442,13 +490,16 @@ function deriveSite(parameters: PlanetParameters, inputs: SiteInputs): SiteFacts
     temperatureKelvin,
     temperatureSwingKelvin: parameters.tidallyLocked ? 0 : swing,
     airDensity,
-    opticalDepthAbove,
+    hazeAbove,
+    cloudAbove,
+    starSine,
     panelLight,
     nightHours,
     dayHours,
     radiationMilliSievertPerYear: cosmicDose(
       (pressureBar * BAR) / inputs.gravity / 10,
       parameters.magneticField,
+      inputs.star !== null,
     ),
     windMetersPerSecond: kind === 'floating' ? 1.5 : parameters.windMetersPerSecond,
     seasons: deriveSeasons(parameters, {
@@ -485,47 +536,92 @@ export function groundKelvinAt(
   return facts.surfaceKelvin * localWarmth(parameters, facts.surfacePressureBar, height);
 }
 
+/** On a locked planet, clouds gather where the star stands high (Yang et al. 2013, simplified). */
+function cloudShareHere(parameters: PlanetParameters): number {
+  if (!parameters.tidallyLocked || parameters.starMassSolar <= 0) return 1;
+  return 0.35 + 1.1 * Math.max(0, cos(parameters.siteAngleDegrees * DEGREES));
+}
+
 /**
- * Share of starlight that reaches a panel under haze or cloud.
+ * Share of the starlight on level ground that comes through haze and cloud.
  *
- * Most light is scattered forward and still arrives from the whole sky, so it
- * falls much more slowly than the direct beam does.
+ * Clouds only scatter light, so half of it still arrives under a thick deck
+ * (Eddington's solution, with an asymmetry of 0.85). Dust also swallows light.
+ * The dust term is set by what Opportunity's panels still got in the storm of
+ * 2018, about 3 or 4 percent at an optical depth of 10.8.
  */
-export function lightThrough(opticalDepth: number): number {
-  return clamp(1 / (1 + 0.16 * opticalDepth) - 0.04 * Math.min(1, opticalDepth), 0.01, 1);
+export function lightThrough(haze: number, cloud: number, starSine: number): number {
+  const sine = clamp(starSine, 0.02, 1);
+  const depth = 0.15 * cloud + 0.22 * haze;
+  const scattered =
+    (2 / 3 + sine + (2 / 3 - sine) * exp(-Math.min(depth / sine, 60))) / (4 / 3 + depth);
+  // Low light takes a longer way, but much of it is scattered downward early.
+  const swallowed = exp(-0.2 * haze * clamp(0.6 / sine, 0.8, 2.2));
+  return clamp(scattered * swallowed, 0.004, 1);
+}
+
+/** Share of the starlight above the air that reaches a panel, for its best mounting. */
+function lightOnPanels(
+  parameters: PlanetParameters,
+  haze: number,
+  cloud: number,
+  starSine: number,
+): number {
+  const through = lightThrough(haze, cloud, starSine);
+  if (!parameters.tidallyLocked) return through;
+  // Upright panels face a star that never moves. They get its beam and half of the bright sky.
+  const beam = exp(-Math.min((0.5 * haze + 0.28 * cloud) / Math.max(starSine, 0.02), 60));
+  return beam + 0.5 * starSine * Math.max(0, through - beam);
 }
 
 interface Daylight {
   dayHours: number;
   nightHours: number;
+  /** Sine of the star's height that counts for the way of its light through the air. */
+  starSine: number;
   /** Mean sine of the star's height on a tilted panel, night included. */
   meanSine: number;
 }
 
-function deriveDaylight(parameters: PlanetParameters, yearDays: number | null): Daylight {
-  if (yearDays === null) return { dayHours: 0, nightHours: 0, meanSine: 0 };
+/** Speed of the winds high above a planet that hardly turns, as on Venus, in kilometers per hour. */
+const HIGH_WIND = 250;
+
+function deriveDaylight(
+  parameters: PlanetParameters,
+  yearDays: number | null,
+  circleKilometers: number,
+): Daylight {
+  if (yearDays === null) return { dayHours: 0, nightHours: 0, starSine: 0, meanSine: 0 };
   if (parameters.tidallyLocked) {
     const height = 90 - parameters.siteAngleDegrees;
-    if (height <= 0) return { dayHours: 0, nightHours: 0, meanSine: 0 };
-    // Panels stand upright and face the star all the time. Low light crosses more air.
-    return { dayHours: 0, nightHours: 0, meanSine: 0.92 * smoothstep(-2, 14, height) };
+    if (height <= 0) return { dayHours: 0, nightHours: 0, starSine: 0, meanSine: 0 };
+    // Hills hide a part of a star that stands on the horizon.
+    const seen = 0.92 * smoothstep(-2, 8, height);
+    return { dayHours: 0, nightHours: 0, starSine: sin(height * DEGREES), meanSine: seen };
   }
   const yearHours = yearDays * 24;
-  const rate = Math.abs(1 / parameters.rotationHours - 1 / yearHours);
+  // A planet that spins backward turns toward its star's motion, so its days are shorter.
+  const sense = parameters.axialTiltDegrees > 90 ? -1 : 1;
+  const rate = Math.abs(1 / parameters.rotationHours - sense / yearHours);
   let dayHours = rate > 0 ? 1 / rate : yearHours;
-  if (parameters.siteAltitudeKilometers > 0 && dayHours > 200) {
-    // Fast high winds carry a floating settlement around the planet.
-    dayHours = Math.min(dayHours, 154);
+  if (parameters.siteAltitudeKilometers > 0) {
+    // Where a planet turns slowly, fast high winds carry a floating settlement around it.
+    const latitude = parameters.siteAngleDegrees * DEGREES;
+    dayHours = Math.min(dayHours, (2 * PI * circleKilometers * cos(latitude)) / HIGH_WIND);
   }
   const latitude = parameters.siteAngleDegrees * DEGREES;
   // Half of every cycle is dark at an equinox; tilt makes winter nights longer.
-  const winter = clamp(
-    (Math.min(parameters.axialTiltDegrees, 90) * parameters.siteAngleDegrees) / (45 * 90),
-    0,
-    0.9,
-  );
+  const lean = leanDegrees(parameters);
+  const winter = clamp((lean * parameters.siteAngleDegrees) / (45 * 90), 0, 0.9);
   const meanSine = Math.max(0.05, (cos(latitude * 0.6) / PI) * 1.08);
-  return { dayHours, nightHours: dayHours * (0.5 + 0.35 * winter), meanSine };
+  const starSine = 0.25 + 0.4 * cos(latitude);
+  return { dayHours, nightHours: dayHours * (0.5 + 0.35 * winter), starSine, meanSine };
+}
+
+/** How far the axis leans, whichever way the planet turns. */
+export function leanDegrees(parameters: PlanetParameters): number {
+  const tilt = parameters.axialTiltDegrees;
+  return tilt > 90 ? 180 - tilt : tilt;
 }
 
 /** Height of the star above the horizon in degrees, where `hour` counts from noon. */

@@ -170,8 +170,8 @@ export const PARAMETER_DEFINITIONS: readonly ParameterDefinition[] = [
     label: 'Axial tilt',
     unit: 'degrees',
     minimum: 0,
-    maximum: 90,
-    effect: 'Seasons.',
+    maximum: 180,
+    effect: 'Seasons. Beyond 90 degrees, the planet spins backward.',
     group: 'star',
   },
   {

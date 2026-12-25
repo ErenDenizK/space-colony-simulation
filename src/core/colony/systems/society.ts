@@ -2,6 +2,7 @@
 
 import { clamp, power } from '../../math.ts';
 import { chanceWithin } from '../../random.ts';
+import { holdElection } from './council.ts';
 import { currentHome, living, luck, record, recentEvents, structuresOf } from '../colony.ts';
 import {
   DAYS_PER_YEAR,
@@ -62,9 +63,9 @@ function updateMood(context: ColonyContext, people: readonly Person[]): void {
 
 /** Disasters teach caution, and quiet years unlearn it. */
 function updateCaution(context: ColonyContext): void {
-  const { state, experiment } = context;
+  const { state } = context;
   const { society } = state;
-  const base = experiment.colony.caution * 0.75;
+  const base = society.council.caution * 0.75;
   const years = STEP_DAYS / DAYS_PER_YEAR;
   society.caution += (base - society.caution) * (years / 11);
   for (let i = state.log.length - 1; i >= 0; i -= 1) {
@@ -122,13 +123,14 @@ function runUnrest(context: ColonyContext, people: readonly Person[]): void {
   const { state } = context;
   const { society } = state;
   if (society.strike && state.clock.day >= society.strike.endDay) {
-    record(state, {
+    const over = record(state, {
       kind: 'unrest',
       weight: 1,
-      text: 'People go back to work. A new council is elected.',
+      text: 'The council steps down, and people go back to work.',
       causes: [{ event: society.strike.event }],
     });
     society.strike = null;
+    holdElection(context, [{ event: over }], true);
     for (const person of people) person.morale = clamp(person.morale + 0.12, 0, 1);
   }
   if (society.strike || people.length < 30 || society.morale > 0.36) return;

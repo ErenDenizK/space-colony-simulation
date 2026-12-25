@@ -2,6 +2,7 @@
 
 import { clamp } from '../../math.ts';
 import { living, luck, record } from '../colony.ts';
+import { mainLoss } from '../burden.ts';
 import { breakStructure } from '../trouble.ts';
 import type { ColonyContext, ColonySystem, EventCause } from '../types.ts';
 import { isDue } from './environment.ts';
@@ -31,17 +32,37 @@ function takeSample(context: ColonyContext): void {
   });
 }
 
+/** After the first months, the miners know whether the probes told the truth. */
+function judgeGround(context: ColonyContext): void {
+  const { state } = context;
+  if (state.clock.step !== 14) return;
+  const { waterLuck } = state.site;
+  if (waterLuck < 1.25 && waterLuck > 0.8) return;
+  record(state, {
+    kind: 'deposit',
+    weight: 1,
+    text:
+      waterLuck > 1
+        ? 'The ice here is dirtier and deeper than the probes had shown.'
+        : 'The ice here is purer than anyone had hoped.',
+    causes: [{ fact: 'A few drill holes from robots are not the whole ground.' }],
+  });
+}
+
 /** The nearest ice or brine is used first. Later water costs more work. */
 function watchDeposit(context: ColonyContext): void {
   const { state, facts } = context;
   if (facts.water === 'sea' || facts.water === 'cloud-droplets') return;
+  judgeGround(context);
   const share = context.experiment.planet.parameters.groundIceShare;
   const size = 4e6 + 9e7 * share;
   const used = state.site.waterTaken / size - state.site.depositsOpened;
   const thinning = clamp(used, 0, 1);
   const before = state.site.waterEffort;
-  state.site.waterEffort = 1 + 0.18 * state.site.depositsOpened + 1.3 * thinning * thinning;
-  if (before <= 1.5 && state.site.waterEffort > 1.5 && used < 1) {
+  state.site.waterEffort =
+    state.site.waterLuck * (1 + 0.18 * state.site.depositsOpened + 1.3 * thinning * thinning);
+  const late = 1.5 * state.site.waterLuck;
+  if (before <= late && state.site.waterEffort > late && used < 1) {
     record(state, {
       kind: 'deposit',
       weight: 1,
@@ -110,6 +131,8 @@ function closeStory(context: ColonyContext): void {
   const abandoned = last?.end?.kind === 'left';
   const causes: EventCause[] = [];
   if (abandoned && left) causes.push({ event: left.id });
+  // What took most of them says more than what took the last one.
+  else causes.push(...mainLoss(state, 4 * 365));
   for (let i = state.log.length - 1; i >= 0 && causes.length < 3; i -= 1) {
     const event = state.log[i];
     if (event?.kind === 'death' && state.clock.day - event.day < 800) {

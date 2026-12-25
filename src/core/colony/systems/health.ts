@@ -22,6 +22,7 @@ import {
   type Person,
 } from '../types.ts';
 import { WORKING_AGE } from './labor.ts';
+import { NO_CHILDREN } from './population.ts';
 
 const ILLNESSES: readonly string[] = [
   'a lung fever',
@@ -158,7 +159,12 @@ function explainDeath(
   }
   const causes: EventCause[] = [];
   if (weakness > 0) causes.push(...shortageCause(state, 'food'), ...shortageCause(state, 'warmth'));
-  if (care < 0.5) causes.push({ fact: 'There was hardly any medical care.' });
+  if (care < 0.5) causes.push({ fact: 'Too few medics and clinics are left for the sick.' });
+  if (cause === 'old age') {
+    // Where no children came, every old death brings the end closer.
+    const silence = state.log.find((event) => event.text === NO_CHILDREN);
+    if (silence) causes.unshift({ event: silence.id });
+  }
   causes.push({
     fact: cause === 'old age' ? 'A long life.' : 'Some illnesses cannot be healed here.',
   });
