@@ -11,6 +11,7 @@ import {
   type ColonyEvent,
   type ColonyState,
   type DeathCause,
+  type Ending,
   type EventCause,
   type EventKind,
   type Experiment,
@@ -294,6 +295,21 @@ export function setStatus(state: ColonyState, structure: Structure, status: Stru
   structure.status = status;
   index = null;
   structure.timeline.push({ day: state.clock.day, status });
+}
+
+/** Ends the life of a structure. What is left of it stays where it stood. */
+export function endStructure(
+  state: ColonyState,
+  structure: Structure,
+  ending: Ending,
+  /** The log entry that tells of it. */
+  event: number,
+): void {
+  setStatus(state, structure, 'ruined');
+  structure.timeline.at(-1)!.ending = ending;
+  structure.condition = 0;
+  structure.repair = 0;
+  structure.brokenBy = event;
 }
 
 export function addStructure(context: ColonyContext, kind: StructureKind): Structure {

@@ -45,6 +45,11 @@ const MOST = 8;
 const LONGEST_SILENCE = 0.3;
 /** Years after which nobody would still say that one thing came of another. */
 const REACH_YEARS = 3;
+/** Blows that the world deals. The first of each kind that is told says what in this world does it. */
+const FROM_THE_WORLD: ReadonlySet<EventKind> = new Set(['storm', 'quake', 'flare', 'impact']);
+/** Words of a reason, at most, so that it can be read in passing. */
+const LONGEST_REASON = 16;
+
 /** Everything in a run that the choice needs more than once. */
 interface Reading {
   state: ColonyState;
@@ -175,10 +180,30 @@ function worth(record: Reading, event: ColonyEvent, toll: Toll, first: boolean):
   return value;
 }
 
+/** The first reason of an event that has not been told yet, if it is short enough to be read. */
+function reasonOf(event: ColonyEvent, told: ReadonlySet<string>): string | null {
+  for (const cause of event.causes) {
+    if (!('fact' in cause) || told.has(cause.fact)) continue;
+    // What follows after the first sentence only adds to it.
+    const [short] = /^.*?[.?!](?= |$)/.exec(cause.fact) ?? [cause.fact];
+    const text = wordsIn(cause.fact) > LONGEST_REASON ? short : cause.fact;
+    if (wordsIn(text) <= LONGEST_REASON && !told.has(text)) return text;
+  }
+  return null;
+}
+
 /** A sentence for what came of an event, or for why it happened. */
 function explain(record: Reading, event: ColonyEvent, toll: Toll, told: Set<string>): string {
   const { state } = record;
   const parts: string[] = [];
+  const tell = (reason: string | null): void => {
+    if (reason === null) return;
+    told.add(reason);
+    parts.push(reason);
+  };
+  const isFirst = FROM_THE_WORLD.has(event.kind) && !told.has(event.kind);
+  if (isFirst) tell(reasonOf(event, told));
+  if (FROM_THE_WORLD.has(event.kind)) told.add(event.kind);
   const alone = event.people.length === 1 && (event.kind === 'death' || event.kind === 'birth');
   if (event.kind === 'death' && !alone) {
     // The text of the beat already counts them.
@@ -198,17 +223,9 @@ function explain(record: Reading, event: ColonyEvent, toll: Toll, told: Set<stri
   } else if (toll.broken > 2 && !/\d/.test(event.text)) {
     parts.push(`${toll.broken} machines and buildings fail.`);
   }
-  if (event.kind === 'election' || event.kind === 'landing') return parts.join(' ');
-  if (event.kind === 'milestone' || parts.length === 0) {
-    for (const cause of event.causes) {
-      const text = 'fact' in cause ? cause.fact : null;
-      if (!text || told.has(text) || text.split(' ').length > 16) continue;
-      if (event.kind === 'end') break;
-      told.add(text);
-      parts.push(text);
-      break;
-    }
-  }
+  if (event.kind === 'election') return parts.join(' ');
+  if (event.kind !== 'end' && (event.kind === 'milestone' || parts.length === 0))
+    tell(reasonOf(event, told));
   if (event.kind === 'death' && !alone) {
     // Back to where it began, unless that has been told already.
     const began = traceCauses(state, event.id).findLast(
@@ -234,8 +251,11 @@ function sentence(event: ColonyEvent, toll: Toll): string {
   return `In ${time}, ${countOf(toll.dead, 'person dies', 'people die')} ${HOW_THEY_DIE[toll.cause]}.`;
 }
 
-/** Chooses the moments that tell a run, the earliest first. */
-export function chooseBeats(state: ColonyState): Beat[] {
+/**
+ * Chooses the moments that tell a run, the earliest first. `founding` says what kind of world they
+ * land on. It is the reason that the landing itself cannot name.
+ */
+export function chooseBeats(state: ColonyState, founding = ''): Beat[] {
   const record = read(state);
   const { end, log } = { end: record.end, log: state.log };
   const seen = new Set<EventKind>();
@@ -322,7 +342,10 @@ export function chooseBeats(state: ColonyState): Beat[] {
         return k > i ? other.toll.dead >= nearly : 0.9 * other.toll.dead > toll.dead;
       });
       const text = sentence(event, toll);
-      const after = explain(record, event, counted ? { ...toll, dead: 0 } : toll, told);
+      const after =
+        event.kind === 'landing'
+          ? founding
+          : explain(record, event, counted ? { ...toll, dead: 0 } : toll, told);
       told.add(event.text);
       const span = event.kind === 'end' ? 0 : clamp(toll.lastDay - event.day, 30, 240);
       return { day: event.day, event: event.id, text, after, weight: event.weight, span };
@@ -353,8 +376,13 @@ function changeOf(now: ColonyState, { intervention, label }: Question): Beat {
 }
 
 /** Tells two futures of one colony side by side: what they share, and what only one of them has. */
-export function tellBoth(was: ColonyState, now: ColonyState, question: Question): Beat[] {
-  const before = chooseBeats(was).filter(({ day }) => day <= question.day);
+export function tellBoth(
+  was: ColonyState,
+  now: ColonyState,
+  question: Question,
+  founding = '',
+): Beat[] {
+  const before = chooseBeats(was, founding).filter(({ day }) => day <= question.day);
   const own = (state: ColonyState, other: ColonyState, future: string): Beat[] =>
     chooseBeats(state)
       .filter(({ day }) => day > question.day)
@@ -442,6 +470,12 @@ export class Telling {
 
   secondsAt(day: number): number {
     return along(this.points, 'day', 'at', day);
+  }
+
+  /** The time at which a moment that is told on this day has been read. */
+  afterReading(day: number): number {
+    const start = this.points.findLastIndex((point) => point.day <= day);
+    return this.points[Math.min(start + 1, this.points.length - 1)]!.at;
   }
 }
 

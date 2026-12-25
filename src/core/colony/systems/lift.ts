@@ -4,6 +4,7 @@ import { clamp } from '../../math.ts';
 import { liftPerCubicMeter } from '../../planet/check.ts';
 import {
   countOf,
+  endStructure,
   listOf,
   living,
   materialFor,
@@ -11,7 +12,6 @@ import {
   pluralOf,
   record,
   recordDeaths,
-  setStatus,
   shortageCause,
   structureName,
   structuresOf,
@@ -146,11 +146,7 @@ function cutLoose(context: ColonyContext, balance: number): number {
     causes: shortageCause(state, 'lift'),
     structures: lost.map(({ id }) => id),
   });
-  for (const structure of lost) {
-    setStatus(state, structure, 'ruined');
-    structure.brokenBy = event;
-    structure.condition = 0;
-  }
+  for (const structure of lost) endStructure(state, structure, 'cut loose', event);
   return buoyancy(context);
 }
 

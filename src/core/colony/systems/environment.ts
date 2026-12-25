@@ -352,6 +352,7 @@ function runImpacts(context: ColonyContext): void {
   const event = ruinStructure(
     context,
     target,
+    'struck',
     [{ fact: 'The air is too thin to burn up small meteoroids.' }],
     `A meteorite destroys ${structureName(target)}.`,
     'impact',

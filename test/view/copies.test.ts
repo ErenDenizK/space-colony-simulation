@@ -9,7 +9,8 @@ import {
   RawShaderMaterial,
 } from 'three';
 import { describe, expect, it } from 'vitest';
-import { Copies, type Copy, type ModelMaterials } from '../../src/view/copies.ts';
+import { Copies, type Casters, type Copy, type ModelMaterials } from '../../src/view/copies.ts';
+import { beamOf } from '../../src/view/kept-depths.ts';
 import { REST } from '../../src/view/objects/manifest.ts';
 import type { ModelJoints, ObjectModel } from '../../src/view/objects/model.ts';
 
@@ -92,10 +93,36 @@ describe('copies of a moving object', () => {
     copies.set([copyOf(model, 0, 0.3)]);
     copies.choose(camera, 1000);
     copies.move(0, { name: 'turn', share: 0.8 });
-    copies.chooseCasters(camera, 0, 0.01);
+    copies.chooseCasters(beamOf(camera), 0, 0.01);
     const shadow = copies.depths.children[0] as InstancedMesh;
     expect(shadow.count).toBe(1);
     expect((shadow.geometry.getAttribute('pose') as BufferAttribute).getX(0)).toBe(5001 + 2 * 8);
+  });
+
+  it('count as moving from their first change until they have rested for a while', () => {
+    const model = modelWith({});
+    const copies = new Copies(() => materials);
+    copies.set([copyOf(model, 0, 0.3), copyOf(model, 2, 0.3)]);
+    const casters = (which: Casters): number => {
+      copies.chooseCasters(beamOf(camera), 0, 0.01, which);
+      return copies.depths.children.reduce((sum, mesh) => sum + (mesh as InstancedMesh).count, 0);
+    };
+    copies.sortOut(true);
+    expect([casters('all'), casters('still'), casters('moving')]).toEqual([2, 2, 0]);
+
+    // The map has to be drawn anew where the copy stood, once.
+    copies.move(1, { name: 'turn', share: 0.5 });
+    expect(copies.sortOut(false).left.map(({ center }) => center.x)).toEqual([2]);
+    expect([casters('still'), casters('moving')]).toEqual([1, 1]);
+    copies.move(1, { name: 'turn', share: 0.6 });
+    expect(copies.sortOut(false)).toEqual({ left: [], hasRested: false });
+
+    let steps = 1;
+    while (!copies.sortOut(false).hasRested && steps < 50) steps += 1;
+    expect(steps).toBeLessThan(50);
+    expect([casters('still'), casters('moving'), casters('rested')]).toEqual([2, 0, 1]);
+    expect(copies.sortOut(false)).toEqual({ left: [], hasRested: false });
+    expect(casters('rested')).toBe(0);
   });
 
   it('wait for their motions if their bones rest in no natural pose', () => {

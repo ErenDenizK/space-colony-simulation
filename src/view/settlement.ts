@@ -11,6 +11,7 @@ import { STRUCTURE_TYPES, type District } from '../core/colony/content.ts';
 import type { Structure, StructureKind } from '../core/colony/types.ts';
 import { clamp, lerp, smoothstep } from '../core/math.ts';
 import { RandomStream } from '../core/random.ts';
+import { scatterBlocks } from './blocks.ts';
 import { layStones, type Remembered } from './graves.ts';
 import { chooseLookout, heapAt, standOn, type Lookout } from './lookout.ts';
 import type { Pattern } from './look.ts';
@@ -18,6 +19,7 @@ import { objectModel, type ObjectKind } from './objects/catalog.ts';
 import type { Movement } from './objects/motions.ts';
 import { RACK_STEPS } from './objects/racks.ts';
 import { planPaths, type WornPath } from './paths.ts';
+import type { Blocks } from './terrain.ts';
 
 export interface Placement {
   kind: ObjectKind;
@@ -83,6 +85,10 @@ export type GroundProbe = (
   steep: boolean;
   /** Under water or ice. */
   wet?: boolean;
+  /** Height above the sea in meters. Infinity without one. */
+  aboveSea?: number;
+  /** How much loose rock lies there. */
+  blocks?: () => Blocks;
 };
 
 interface Slot {
@@ -335,14 +341,19 @@ function strandSlots(front: number, probe: GroundProbe, random: RandomStream): S
   const step = 20;
   const reach = 24;
   const raw: number[] = [];
+  const level = probe(0, 0).aboveSea ?? Infinity;
   for (let i = -reach; i <= reach; i += 1) {
     let forward = -60;
+    let brink = -Infinity;
     while (forward < 330) {
       const { x, z } = ahead(front, i * step, forward);
-      if (probe(x, z).wet) break;
+      const { wet, aboveSea = Infinity } = probe(x, z);
+      if (wet) break;
+      if (aboveSea > 0.85 * level) brink = forward;
       forward += 8;
     }
-    raw.push(forward);
+    // Where storms have cut a bank, homes stand back from its brink.
+    raw.push(Math.min(forward, Math.max(brink + 21, forward - 30)));
   }
   // Homes keep to the long lines of the shore and leave out its small bays.
   const line = raw.map((_, i) => {
@@ -553,7 +564,7 @@ function planOnGround(
   }
   const { placements, taken } = town;
   const paths = planPaths(placements, key);
-  scatterBoulders(placements, probe, (x, z, r) => isFree(taken, x, z, r), key);
+  scatterBlocks(placements, probe, (x, z, r) => isFree(taken, x, z, r), key);
   return { placements, paths, front, lookout };
 }
 
@@ -820,43 +831,6 @@ function layTown(
     settle(structure, chosen);
   }
   return { placements, taken, fixed, found };
-}
-
-/** Leaves loose rock where nobody has cleared it away: more of it farther out. */
-function scatterBoulders(
-  placements: Placement[],
-  probe: GroundProbe,
-  free: (x: number, z: number, r: number) => boolean,
-  key: string,
-): void {
-  const random = new RandomStream(key, 'boulders');
-  for (let i = 0; i < 420; i += 1) {
-    // Rocks lie in loose groups: one large piece with smaller ones around it.
-    const r = 40 + 640 * Math.pow(random.uniform(), 0.8);
-    const angle = random.between(0, Math.PI * 2);
-    const pieces = random.integer(1, 4);
-    let size = Math.min(6, random.logBetween(0.5, 2.6) * (0.7 + r / 450));
-    let x = Math.sin(angle) * r;
-    let z = Math.cos(angle) * r;
-    for (let k = 0; k < pieces; k += 1) {
-      if (free(x, z, size + 7) && !probe(x, z).wet) {
-        placements.push({
-          kind: 'boulder',
-          variant: random.integer(0, 4),
-          structure: null,
-          x,
-          y: probe(x, z).y - size * 0.12,
-          z,
-          heading: random.between(0, Math.PI * 2),
-          scale: size,
-        });
-      }
-      const turn = random.between(0, Math.PI * 2);
-      x += Math.sin(turn) * size * 1.6;
-      z += Math.cos(turn) * size * 1.6;
-      size *= random.between(0.35, 0.7);
-    }
-  }
 }
 
 /** Length and depth of a deck, in meters. Its envelope hangs above it. */

@@ -16,6 +16,7 @@ import {
 } from '../core/colony/types.ts';
 import { clamp } from '../core/math.ts';
 import type { Beat } from './beats.ts';
+import { known } from './known.ts';
 import { HOW_ONE_DIES } from './people.ts';
 
 /** One thing that happened to somebody. */
@@ -450,7 +451,12 @@ export function findLives(state: ColonyState, count = 3): Life[] {
     if (!best) break;
     chosen.push(best);
   }
-  return chosen.map(({ person, facts }) => tell(record, person, facts));
+  const lives = chosen.map(({ person, facts }) => tell(record, person, facts));
+  // The visitor has already met one of them at the window, so that life can always be followed.
+  const met = known(state);
+  if (met && !lives.some(({ person }) => person === met.id))
+    lives.splice(count - 1, 1, { ...lifeOf(state, met), hook: 'the youngest of the first ship' });
+  return lives;
 }
 
 /** The life of anyone, however ordinary. */

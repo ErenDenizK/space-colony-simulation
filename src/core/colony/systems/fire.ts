@@ -6,12 +6,12 @@ import { clamp } from '../../math.ts';
 import {
   countOf,
   currentHome,
+  endStructure,
   isSpared,
   living,
   luck,
   record,
   recordDeaths,
-  setStatus,
   shortageCause,
   structureName,
   structuresOf,
@@ -114,9 +114,7 @@ export const fireSystem: ColonySystem = {
     for (const structure of burning) {
       // The doors are shut and the air is let out. Nothing else stops such a fire.
       loseAir(context, structure, 1);
-      setStatus(state, structure, 'ruined');
-      structure.condition = 0;
-      structure.brokenBy = event;
+      endStructure(state, structure, 'burned', event);
     }
   },
 };

@@ -18,11 +18,25 @@ The sea was a flat color with a mirrored sky, and it looked matte from every hei
 - **Seas of methane.** Where methane is liquid and the air holds enough of it, the basins fill with it. Until now such a planet had bare ground there. A sea of acid is not possible: a sea needs less than 390 K, and our acid clouds need more than 450 K.
 - **The shader for the sea is a build of its own.** Planets without a sea do not carry it.
 
+### At the shore
+
+Until now, the long waves faded out where the water got shallow, and lines of noise stood for the surf. The sea was flat where it should stand up. Now one train of waves takes over there.
+
+- **Waves arrive.** On the map around the town, `src/view/shore.ts` works out when a wave from the open sea reaches each place, at the speed that the depth allows. Crests are lines of equal time. So they bend toward the coast, and only a little of them gets behind a headland. The map gives them to the shaders in two free channels of a texture that was there already.
+- **Every wave is one.** Waves have numbers, and each number has a height, so some of them come in sets of large ones. A wave gets slower, shorter, and higher where it gets shallow, and breaks at 0.8 of the depth. Then it rolls on as a white wall, climbs the beach, and drains. Weak gravity makes all of that slow and tall.
+- **The sea changes the ground through one function.** `wash` soaks it, sorts it, and never paints a third kind of sand. Pebbles lie where waves break and where the last storm turned, dark grains where single waves did, and a step where the storm has cut the beach. The film that a wave leaves is a mirror until it has drained.
+- **Without waves, other causes show.** A calm sea leaves a wet rim and pale lines from higher levels. A frozen one gets an ice foot, a crack that opens and closes, and heaps of slabs where the ice runs aground. Methane hardly foams, and its shore is dark.
+- **Triangles are small only in the surf.** The front of a breaker is a meter or two wide. The mesh around the town cuts its triangles in half there, and nowhere else.
+- **Spray is a cloud of soft, flat pieces, and its places are fixed.** The vertex shader works out alone when a wave breaks at each of them, or at one of the twelve stones that look largest. The program sends nothing per frame but the wind and those stones.
+
 ## Consequences
 
 - The heights of the waves are the planet's own, although the picture's planet is small. A swell looks as large beside a house as it would there.
-- What floats fits the drawn water within about 120 m of the eye. Farther away, its height is right, but the light on the waves around it no longer belongs to them.
+- What floats fits the drawn water within about 120 m of the eye, and in the surf within 480 m of the middle of the town. Farther away, its height is right, but the light on the waves around it no longer belongs to them.
 - On a software renderer, a planet without a sea costs the same as before, to the pixel and within the noise of the clock. A picture with a sea took up to a third more time, and one of nothing but sea up to three quarters more. Nobody has measured it on a graphics card yet.
-- Waves do not bend toward the shore, and do not wrap around headlands.
+- Two formulas have to stay the same in TypeScript and in the shader. A test runs the text of the shader as JavaScript and compares them.
+- Waves come from one direction and do not cross, and none is thrown back by a cliff. There are no tides and no currents along the shore.
+- The water of a storm climbs at most 1.7 m above the still sea. By the law it would climb higher in some worlds and stand in the houses.
+- Outside of the map, 600 m from the middle, waves arrive as they do over the same depth inside of it. From the hill and from space, that is hard to tell apart.
 - Water near the settlement moves, so the page keeps drawing there. It stands still for visitors who ask for less motion, and from high above.
 - Waves do not touch the simulation yet. `RULES_VERSION` stays.

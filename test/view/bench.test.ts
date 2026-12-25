@@ -37,6 +37,10 @@ describe('the bench', () => {
       ).length;
       const sitters = sittersOn(state, day);
       expect(sitters.length).toBeLessThanOrEqual(here);
+      for (const { person } of sitters) {
+        const { arrivedDay, end } = state.people[person]!;
+        expect(arrivedDay <= day && (!end || end.day > day)).toBe(true);
+      }
       if (here === 0) expect(sitters).toEqual([]);
     }
   });
