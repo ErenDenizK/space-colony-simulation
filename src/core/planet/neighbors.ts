@@ -81,9 +81,12 @@ export function settle(parameters: PlanetParameters): PlanetParameters {
   };
 }
 
-/** Radius of a giant. Our fit through Jupiter, Saturn (3% too small), and Neptune (13%). */
+/**
+ * Radius of a giant. Our fit through Jupiter, Saturn and Neptune (3% off), and Uranus (9% too
+ * small). Uranus is larger than Neptune and still lighter, so no curve can meet both.
+ */
 export function giantRadiusKilometers(massJupiter: number): number {
-  return JUPITER_RADIUS_KM * 1.08 * power(1 + power(0.16 / massJupiter, 1.2), -0.75);
+  return JUPITER_RADIUS_KM * 1.045 * power(1 + power(0.33 / massJupiter, 1.75), -0.33);
 }
 
 function giantDistanceRadii(parameters: PlanetParameters): number {
@@ -367,13 +370,18 @@ const EXHAUST_KMS = 8.8;
 
 /**
  * Share of a ship's cargo that is left after it has climbed down to a moon of a giant. The pull
- * of the giant speeds it up, and it has to brake with its engines, unless the moon has air to
- * brake in: 0.49 at Europa and 0.60 at Callisto without any.
+ * of the giant speeds it up, and so does the moon itself. It has to brake with its engines, unless
+ * the moon has air to brake in: 0.47 at Europa and 0.56 at Callisto without any.
  */
-export function shareAfterClimb(giant: GiantFacts | null, pressureBar: number): number {
+export function shareAfterClimb(
+  giant: GiantFacts | null,
+  escapeKms: number,
+  pressureBar: number,
+): number {
   if (!giant) return 1;
   const { speedKms } = giant;
-  const brake = Math.sqrt(ARRIVAL_KMS * ARRIVAL_KMS + 2 * speedKms * speedKms) - speedKms;
+  const into = Math.sqrt(ARRIVAL_KMS * ARRIVAL_KMS + 2 * speedKms * speedKms) - speedKms;
+  const brake = Math.sqrt(into * into + escapeKms * escapeKms);
   const byEngine = clamp(exp(-brake / EXHAUST_KMS), 0.3, 1);
   return lerp(byEngine, 1, smoothstep(0.0005, 0.01, pressureBar));
 }
