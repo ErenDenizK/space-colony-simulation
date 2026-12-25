@@ -67,12 +67,17 @@ vec3 rockColor(vec3 p, vec3 on, vec3 up, float size, float foot, float chance, f
     color *= 1.0 - 0.62 * open * broad;
   }
 
-  // Dust lies where nothing takes it away: on level faces, in the lee, and around the foot.
+  // A film of the finest dust sticks to every face, so rock is never far from the color of its
+  // ground. Wind and rain take some of it away.
+  float calm = 1.0 - uTread.w;
+  color = mix(color, uPlain * 0.92, mix(0.16, 0.62, calm));
+  // Dust lies where nothing takes it away: on level faces, in the lee, and around the foot. Without
+  // wind it also stays on slopes, and it has no sharp edge.
   vec3 dust = mix(uPlain, uFrostColor, uFrost);
-  float uneven = texture(uNoise, on / 1.9 + chance).g - 0.5;
+  float uneven = (texture(uNoise, p / 1.9 + chance).g - 0.5) * mix(1.0, 0.5, calm);
   float level = dot(mix(whole, n, 0.6), up);
   float lee = uTread.w * dot(whole.xz, uWind);
-  float lies = smoothstep(0.62, 0.95, level + 0.22 * lee + 0.5 * uneven);
+  float lies = smoothstep(mix(0.62, 0.1, calm), 0.95, level + 0.22 * lee + 0.5 * uneven);
   lies = max(lies, 0.75 * uTread.w * smoothstep(0.35, 0.95, lee + 0.5 * uneven + 0.2 * level));
   float low = foot + uneven * 0.2 * size;
   lies = max(lies, 0.85 * smoothstep(0.2 * size + 0.05, 0.0, low));
