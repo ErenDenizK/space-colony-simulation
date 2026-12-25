@@ -216,6 +216,7 @@ export type EventKind =
   | 'knowledge'
   | 'milestone'
   | 'election'
+  | 'rule'
   | 'intervention'
   | 'end';
 
@@ -380,6 +381,33 @@ export interface SupplyState {
   reactorKits: number;
 }
 
+export type RuleKind = 'second-door' | 'sealed-store' | 'never-alone' | 'distance';
+
+/** What a blow taught the colony. It holds for as long as enough people remember why. */
+export interface Rule {
+  kind: RuleKind;
+  /** The day it was made. */
+  since: number;
+  /** The day it was dropped, or null while it stands. */
+  until: number | null;
+  /** The last day on which such a blow killed enough people to be remembered. */
+  lastBlow: number;
+  /** The log entry of the day it was made. */
+  event: number;
+  /** The deaths behind it: the worst day of the blow. */
+  reason: number;
+  /** People who died in that blow. */
+  dead: number;
+  /** Who asked for it, or null for the whole crew. */
+  author: number | null;
+  /** The log entry of the day it was dropped. */
+  dropped: number | null;
+  /** Who led the council that dropped it. */
+  droppedBy: number | null;
+  /** How well it is remembered, from 0 to 1: grown-ups who were there, and in part their children. */
+  memory: number;
+}
+
 /** One line of the colony's statistics, taken every hundred days. */
 export interface Sample {
   day: number;
@@ -419,6 +447,8 @@ export interface ColonyState {
   labor: LaborState;
   projects: Project[];
   society: SocietyState;
+  /** Rules that blows have left behind, the oldest first. Dropped ones stay in the list. */
+  rules: Rule[];
   supply: SupplyState;
   shortages: Partial<Record<ShortageKind, Shortage>>;
   log: ColonyEvent[];

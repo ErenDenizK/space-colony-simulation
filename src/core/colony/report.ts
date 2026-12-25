@@ -1,6 +1,7 @@
 /** Explains a finished run: how it ended, what led there, and what the numbers say. */
 
 import { ageYears, countOf, listOf, living, spokenDays, structuresOf } from './colony.ts';
+import { RULE_KINDS, describeLapse, lapsedRule } from './rules.ts';
 import {
   DAYS_PER_YEAR,
   type ColonyContext,
@@ -242,6 +243,10 @@ function findDangers(context: ColonyContext): string[] {
   const old = people.filter((person) => ageYears(state, person) > 60).length;
   if (old > people.length * 0.35) dangers.push('A third of the people are older than sixty.');
   if (people.length < 40) dangers.push('So few people live here that one accident can end it.');
+  for (const kind of RULE_KINDS) {
+    const rule = lapsedRule(state, kind);
+    if (rule) dangers.push(describeLapse(state, rule));
+  }
   if (state.society.caution < 0.2) {
     dangers.push('Nobody remembers the last disaster, and the reserves show it.');
   }

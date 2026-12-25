@@ -38,6 +38,7 @@ import {
   type EventCause,
   type StructureKind,
 } from '../types.ts';
+import { DISTANCE_ROOMS, SEALED_SPOILS, ruleOf, sealedDays } from '../rules.ts';
 import { yearlyUpkeep } from './industry.ts';
 import { dailyNeeds } from './life-support.ts';
 import { envelopesNeeded } from './lift.ts';
@@ -188,7 +189,9 @@ export function assessNeeds(context: ColonyContext): Need[] {
     shortageCause(state, 'water'),
   );
   const knowledge = 1 + 0.35 * state.society.technology;
-  const foodNeed = people * FOOD_USE * growth * costlyMargin;
+  // What spoils behind the lock has to grow again.
+  const spoiled = (sealedDays(state) * SEALED_SPOILS) / DAYS_PER_YEAR;
+  const foodNeed = people * FOOD_USE * growth * (costlyMargin + spoiled);
   add(
     'greenhouse',
     Math.ceil(foodNeed / (GREENHOUSE_FEEDS * FOOD_USE * 0.82 * knowledge)),
@@ -199,9 +202,11 @@ export function assessNeeds(context: ColonyContext): Need[] {
 
   addPowerNeeds(context, costlyMargin, growth, add);
 
+  const sickrooms = ruleOf(state, 'distance') ? DISTANCE_ROOMS : 1;
+
   add(
     'house',
-    Math.ceil((expected * (1.05 + 0.2 * ambition - 0.05 * caution)) / HOUSE_CAPACITY),
+    Math.ceil((expected * sickrooms * (1.05 + 0.2 * ambition - 0.05 * caution)) / HOUSE_CAPACITY),
     2.4,
     `There is room for ${standing(state, 'house').length * HOUSE_CAPACITY} people, and ${Math.round(expected)} are expected.`,
   );
@@ -438,7 +443,17 @@ const MOST_PROJECTS = 60;
 export const plannerSystem: ColonySystem = {
   id: 'planner',
   purpose: 'Decides what to build next, and says why.',
-  reads: ['clock', 'people', 'structures', 'society', 'supply', 'site', 'labor', 'shortages'],
+  reads: [
+    'clock',
+    'people',
+    'structures',
+    'society',
+    'supply',
+    'site',
+    'labor',
+    'shortages',
+    'rules',
+  ],
   writes: ['projects', 'stocks', 'flows', 'supply', 'counters', 'log'],
   step(context) {
     const { state } = context;

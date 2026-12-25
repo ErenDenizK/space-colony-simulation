@@ -1,6 +1,7 @@
 /** Damage to structures, and shortages with a beginning, a cause, and an end. */
 
 import {
+  countOf,
   currentHome,
   eventsOf,
   living,
@@ -9,8 +10,10 @@ import {
   recordDeaths,
   setStatus,
   shortageCause,
+  standing,
   structureName,
 } from './colony.ts';
+import { blameLapse, praiseRule, ruleOf } from './rules.ts';
 import type {
   ColonyContext,
   ColonyState,
@@ -77,7 +80,17 @@ function breachHouse(context: ColonyContext, house: Structure, event: number): v
   if (facts.breathable) return;
   const danger = facts.site.pressureBar < 0.25 ? 0.1 : facts.site.pressureBar > 2 ? 0.05 : 0;
   if (danger === 0) return;
-  const risk = danger * safetyFromKnowledge(state);
+  const learned = safetyFromKnowledge(state);
+  // Whoever gets through the door in time is safe behind it, if it closes.
+  if (luck(context, 'door', house.id).chance(DOOR_FAILS)) {
+    if (!ruleOf(state, 'second-door')) {
+      loseRow(context, house, event, learned);
+      return;
+    }
+    const text = `The first door of ${structureName(house)} jams, and the second one holds.`;
+    praiseRule(state, 'second-door', text, { event });
+  }
+  const risk = danger * learned;
   const caught = living(state).filter(
     (person) => currentHome(person) === house.id && luck(context, 'breach', person.id).chance(risk),
   );
@@ -90,6 +103,44 @@ function breachHouse(context: ColonyContext, house: Structure, event: number): v
       `when ${structureName(house)} loses its air`,
     );
   }
+}
+
+/** Share of broken walls where the door to the next house jams or stands open (invented). */
+const DOOR_FAILS = 0.06;
+/** Share of a row that dies when there is no next room to run to, in a new colony (invented). */
+const ROW_DANGER = 0.5;
+
+/**
+ * The houses of a street share their air. A town of a hundred houses is about ten streets of ten,
+ * so the row that one hole can empty grows with the square root of the town.
+ */
+function loseRow(context: ColonyContext, house: Structure, event: number, learned: number): void {
+  const { state } = context;
+  const houses = standing(state, 'house');
+  const length = Math.max(2, Math.round(Math.sqrt(houses.length)));
+  const start = Math.floor(houses.indexOf(house) / length) * length;
+  const row = new Set(houses.slice(start, start + length).map(({ id }) => id));
+  const sleepers = living(state).filter((person) => row.has(currentHome(person) ?? -1));
+  if (sleepers.length === 0) return;
+  const lapse = blameLapse(state, 'second-door', [{ event }]);
+  const emptied = record(state, {
+    kind: 'failure',
+    weight: 2,
+    text: `The door of ${structureName(house)} does not close. The whole row loses its air, ${countOf(row.size, 'house')} with ${countOf(sleepers.length, 'person', 'people')} inside.`,
+    causes: [...lapse, { event }, { fact: 'There is only one door between a house and its row.' }],
+    structures: [house.id],
+  });
+  const caught = sleepers.filter((person) =>
+    luck(context, 'breach', person.id).chance(ROW_DANGER * learned),
+  );
+  if (caught.length === 0) return;
+  recordDeaths(
+    context,
+    caught,
+    'decompression',
+    [{ event: emptied }],
+    'when the row loses its air',
+  );
 }
 
 /** Points to the breakdowns that took structures of these kinds out of service. */

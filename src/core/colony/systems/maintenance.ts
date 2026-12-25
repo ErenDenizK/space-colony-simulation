@@ -85,7 +85,7 @@ function isNeeded(context: ColonyContext, structure: Structure, occupied: Set<nu
 export const maintenanceSystem: ColonySystem = {
   id: 'maintenance',
   purpose: 'Wears structures down, breaks them, and repairs them as far as hands and parts allow.',
-  reads: ['clock', 'people', 'labor', 'environment', 'society'],
+  reads: ['clock', 'people', 'labor', 'environment', 'society', 'rules'],
   writes: ['structures', 'stocks', 'flows', 'people', 'society', 'log'],
   step(context) {
     const { state } = context;

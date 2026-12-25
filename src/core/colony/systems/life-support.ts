@@ -3,6 +3,7 @@
 import { clamp } from '../../math.ts';
 import {
   ageYears,
+  eventsOf,
   fate,
   living,
   luck,
@@ -26,6 +27,7 @@ import {
   WATER_PLANT_OUTPUT,
 } from '../content.ts';
 import { mainLoss } from '../burden.ts';
+import { blameLapse, praiseRule, sealedDays, SEALED_SPOILS } from '../rules.ts';
 import { outageCauses, updateShortage } from '../trouble.ts';
 import {
   DAYS_PER_YEAR,
@@ -169,14 +171,16 @@ function feed(context: ColonyContext, missing: number): void {
   }
   const lost = living(state).filter((person) => starving.includes(person.id));
   if (lost.length > 0) {
-    recordDeaths(context, lost, 'hunger', shortageCause(state, 'food'), 'of hunger');
+    const hunger = shortageCause(state, 'food');
+    const causes = [...blameLapse(state, 'sealed-store', hunger), ...hunger];
+    recordDeaths(context, lost, 'hunger', causes, 'of hunger');
   }
 }
 
 export const lifeSupportSystem: ColonySystem = {
   id: 'life-support',
   purpose: 'Keeps air, water, food, and warmth in balance, person by person.',
-  reads: ['clock', 'environment', 'structures', 'labor', 'power', 'society', 'site'],
+  reads: ['clock', 'environment', 'structures', 'labor', 'power', 'society', 'site', 'rules'],
   writes: ['stocks', 'flows', 'site', 'people', 'society', 'shortages', 'log'],
   step(context) {
     const { state } = context;
@@ -189,7 +193,7 @@ export const lifeSupportSystem: ColonySystem = {
     // The colony lets beds rest when its stores are full.
     const wanted = Math.max(
       0,
-      daily.food * foodTargetDays(state.society.caution) - state.stocks.food,
+      daily.food * (foodTargetDays(state.society.caution) + sealedDays(state)) - state.stocks.food,
     );
     const picked = Math.min(harvest, wanted + daily.food * STEP_DAYS);
     if (picked > 0) move(state, 'food grown', { food: picked });
@@ -251,6 +255,7 @@ export const lifeSupportSystem: ColonySystem = {
       outside < 292 ? 'of cold' : 'of heat',
     );
 
+    guardStore(context, daily.food, harvest / STEP_DAYS);
     updateRationing(context, foodDays, harvest / STEP_DAYS, daily.food);
   },
 };
@@ -327,6 +332,28 @@ function blameForHunger(context: ColonyContext, daily: DailyNeeds): EventCause[]
     .sort((a, b) => b.lost - a.lost)
     .flatMap(({ causes }) => causes);
 }
+
+/** What spoils behind the lock, and the day on which the lock is opened. */
+function guardStore(context: ColonyContext, need: number, harvest: number): void {
+  const { state } = context;
+  const sealed = sealedDays(state) * need;
+  if (sealed === 0) return;
+  const kept = Math.min(state.stocks.food, sealed);
+  move(state, 'food spoiled', { food: (-kept * SEALED_SPOILS * STEP_DAYS) / DAYS_PER_YEAR });
+  const last = eventsOf(state, 'rule').findLast((event) => event.text.startsWith(STORE_OPENED));
+  if (last && state.clock.day - last.day < 3 * DAYS_PER_YEAR) return;
+  // It is opened only when the harvest fails, and not while a new store is still being filled.
+  if (harvest > need * 0.8 || kept === sealed || kept < sealed * 0.4) return;
+  const [cause] = [
+    ...(state.farm.blight ? [{ event: state.farm.blight.event }] : []),
+    ...outageCauses(state, ['greenhouse'], 1),
+    ...powerCauses(state),
+  ];
+  const days = spokenDays(state.stocks.food / Math.max(need - harvest, 1e-6));
+  praiseRule(state, 'sealed-store', `${STORE_OPENED} It lasts ${days}.`, cause);
+}
+
+const STORE_OPENED = 'The sealed store is opened.';
 
 /** Closes off rooms when the tanks run low, and opens them once there is air to spare. */
 function sealRooms(context: ColonyContext, daily: DailyNeeds): void {
