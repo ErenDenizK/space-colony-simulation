@@ -43,6 +43,16 @@ const MOON_GRAVITY = 1.62;
 /** Triangles of the ground grow with the distance from the town by this share, and start so small. */
 export const MESH_GROWTH = (Math.PI * 2) / 560;
 export const MESH_LEAST = 2;
+/** The mesh begins to have a crater, and has all of it, at so many of its triangles per radius. */
+export const MESH_FROM = 1.8;
+export const MESH_ALL = 3.2;
+
+/** Radius from which a crater breaks rock below the dust, and from which it always does, in meters. */
+export const ROCK_FROM = 12;
+export const ROCK_ALL = 45;
+
+/** Of the craters that overlap at one place, so many can wipe out smaller ones. */
+export const MOST_AROUND = 8;
 
 /** How many young craters may have rays. */
 export const RAYS = 5;
@@ -126,7 +136,7 @@ export function profile(r: number, floor: number, round: number, wide = 0, lump 
   const q = (r * lump) / 0.2;
   const peak = 0.45 * floor * wide * Math.exp(-q * q);
   // Only parts of a wall slide, so no step runs all the way around.
-  const slid = 0.014 * wide * smoothstep(0.86, 1.14, lump);
+  const slid = 0.01 * wide * smoothstep(0.9, 1.18, lump);
   const steps = slid * smoothstep(0.58, 0.72, r) * smoothstep(1, 0.92, r);
   const turn = 30 * r * lump;
   slopeThere += ((-2 * q * lump) / 0.2) * peak + steps * 30 * lump * Math.cos(turn);
@@ -153,10 +163,11 @@ export function craterNumbers(look: Look): CraterNumbers {
   const random = new RandomStream(look.key, 'craters', 5);
   const { pits } = look.grain;
   return {
-    // Wind and dust have buried many of the old ones where there is some air.
+    // Without air, the ground holds as many as it can: a new one wipes out an old one. Where there
+    // is some air, wind and dust have buried many of the old ones.
     shares: [
-      look.craters * lerp(0.36, 0.6, pits),
-      look.craters * pits * 0.6,
+      look.craters * (lerp(0.36, 0.6, pits) + 0.3 * smoothstep(0.6, 1, pits)),
+      look.craters * (0.6 * pits + 0.3 * smoothstep(0.6, 1, pits)),
       look.smallestCrater / 2,
     ],
     flatter: FLATTER_ON_THE_MOON * (MOON_GRAVITY / look.gravity),
@@ -172,13 +183,25 @@ export function floorOf(radius: number, { flatter, filled }: CraterNumbers): num
 
 export class Craters {
   readonly numbers: CraterNumbers;
+  /** How much craters shape the land, from 0 where air stops small ones to 1 on a world like the Moon. */
+  readonly share: number;
   private readonly planet: number;
   private readonly most: number[];
   private town: Vector | null = null;
+  // Set by `look` and `around`, which run half a million times for one world.
+  private face = 0;
+  private u = 0;
+  private v = 0;
+  private r = 0;
+  private bulge = 0;
+  // The larger craters that reach a place: how much they cover, and the time since they fell.
+  private readonly covers = new Float64Array(MOST_AROUND);
+  private readonly since = new Float64Array(MOST_AROUND);
 
   constructor(look: Look) {
     this.numbers = craterNumbers(look);
     this.planet = look.radius;
+    this.share = look.craters * smoothstep(0.6, 1, look.grain.pits);
     this.most = SIDES.map((side) => (LARGEST * look.radius) / side);
   }
 
@@ -213,16 +236,17 @@ export class Craters {
     const y = v * (p + q * v * v);
     const far = 1 + x * x + y * y;
     // How far it can be from the middle of its cell without reaching over the border.
-    const room = (stretch: number, other: number): number => {
-      const width = ((2 / side) * stretch * Math.sqrt(1 + other * other) * this.planet) / far;
+    const room = (stretch: number, own: number): number => {
+      // Near the corners of the cube, cells lean. What counts is the way straight across.
+      const width = ((2 / side) * stretch * this.planet) / Math.sqrt((1 + own * own) * far);
       return Math.max(0, 0.5 - (REACH * BULGE * radius) / width);
     };
     const place = (from: number, chance: number, free: number): number => {
       const w = from + (((chance / 65536) * 2 - 1) * free * 2) / side;
       return w * (p + q * w * w);
     };
-    const cx = place(u, a & 65535, room(p + 3 * q * u * u, y));
-    const cy = place(v, a >>> 16, room(p + 3 * q * v * v, x));
+    const cx = place(u, a & 65535, room(p + 3 * q * u * u, x));
+    const cy = place(v, a >>> 16, room(p + 3 * q * v * v, y));
     const sign = face < 3 ? 1 : -1;
     const length = Math.sqrt(1 + cx * cx + cy * cy);
     const own: Vector = [cx / length, cy / length, sign / length];
@@ -250,7 +274,16 @@ export class Craters {
     const dz = direction[2] - town[2];
     const away = Math.sqrt(dx * dx + dy * dy + dz * dz) * this.planet - 1.3 * radius;
     const filled = 1.05 * (1 - smoothstep(TOWN_FILLS[0], TOWN_FILLS[1], away));
-    return Math.max(smoothstep(filled - 0.05, filled, chance), smoothstep(200, 300, radius));
+    const kept = Math.max(smoothstep(filled - 0.05, filled, chance), smoothstep(200, 300, radius));
+    // Where people walk and build, only craters are left that the mesh has in full.
+    const step = Math.max((away + 1.3 * radius) * MESH_GROWTH, MESH_LEAST);
+    return (
+      kept *
+      Math.max(
+        smoothstep(WALKED[0], WALKED[1], away),
+        smoothstep(MESH_ALL * 0.8, MESH_ALL, radius / step),
+      )
+    );
   }
 
   /**
@@ -283,41 +316,23 @@ export class Craters {
       const away = Math.sqrt((d[0] - town[0]) ** 2 + (d[1] - town[1]) ** 2 + (d[2] - town[2]) ** 2);
       step = Math.max(Math.min(away, 1.3) * planet * MESH_GROWTH, MESH_LEAST);
     }
-    if (this.most[0]! < 2.5 * step) return 0;
+    if (this.most[0]! < MESH_FROM * step) return 0;
 
-    const [ax, ay, az] = [Math.abs(d[0]), Math.abs(d[1]), Math.abs(d[2])];
-    const axis = ax >= ay && ax >= az ? 0 : ay >= az ? 1 : 2;
-    // Seen along the axis of its side, the place has two coordinates across and one ahead.
-    const px = axis === 0 ? d[1] : axis === 1 ? d[2] : d[0];
-    const py = axis === 0 ? d[2] : axis === 1 ? d[0] : d[1];
-    const ahead = axis === 0 ? d[0] : axis === 1 ? d[1] : d[2];
-    const face = axis + (ahead < 0 ? 3 : 0);
-    const u = unbend(px / Math.abs(ahead)) * 0.5 + 0.5;
-    const v = unbend(py / Math.abs(ahead)) * 0.5 + 0.5;
-
+    this.look(d);
     let height = 0;
-    /** How strongly the youngest large crater around wipes out what is older. */
-    let wiped = 0;
+    let around = 0;
     for (let layer = 0; layer < LAYERS; layer += 1) {
-      if (this.most[layer]! < 2.5 * step) break;
-      const side = SIDES[layer]!;
-      const column = Math.min(Math.floor(u * side), side - 1);
-      const row = Math.min(Math.floor(v * side), side - 1);
-      const crater = this.at(layer, face, column, row);
+      if (this.most[layer]! < MESH_FROM * step) break;
+      const crater = this.around(layer, d);
       if (!crater) continue;
-      const { direction, radius, age, kept, turn } = crater;
-      const x = (d[0] - direction[0]) * planet;
-      const y = (d[1] - direction[1]) * planet;
-      const z = (d[2] - direction[2]) * planet;
-      const away = Math.sqrt(x * x + y * y + z * z);
-      if (away > REACH * BULGE * radius) continue;
-      const cx = axis === 0 ? y : axis === 1 ? z : x;
-      const cy = axis === 0 ? z : axis === 1 ? x : y;
-      const bulge = outline(cx, cy, turn);
-      const r = away / (radius * (1 + bulge));
-      const inMesh = smoothstep(2.5, 5, radius / step);
+      const { radius, age, kept } = crater;
+      const { r, bulge } = this;
+      const inMesh = smoothstep(MESH_FROM, MESH_ALL, radius / step);
       // An old crater under a young one is gone. A young one in an old one is a hole in a hole.
-      const left = kept * (1 - smoothstep(1, 1.5, age * radius * wiped));
+      const fell = age * radius;
+      let left = kept;
+      for (let i = 0; i < around; i += 1)
+        left *= 1 - this.covers[i]! * smoothstep(1, 1.5, fell / this.since[i]!);
       if (left > 0 && inMesh > 0 && r < REACH)
         height +=
           radius *
@@ -331,14 +346,96 @@ export class Craters {
             smoothstep(1.1, 2.4, radius / numbers.flatter) * (1 - age),
             1 + 4 * bulge,
           );
-      wiped = Math.max(wiped, (kept * smoothstep(REACH, 1, r)) / Math.max(age * radius, 1e-3));
+      if (around < MOST_AROUND) {
+        this.covers[around] = kept * smoothstep(REACH, 1, r);
+        this.since[around] = Math.max(fell, 1e-3);
+        around += 1;
+      }
     }
     return height;
+  }
+
+  /**
+   * How many blocks of rock lie at a place because of craters, from 0 to 1, and how wide the larger
+   * ones are, in meters. An impact breaks rock only where it goes through the dust. The blocks lie
+   * thickest on the rim, fewer farther out, and some have rolled to the foot of the wall. With time
+   * small impacts grind them to dust, so only young craters have any.
+   */
+  blocksAt(d: Vector): { likely: number; meters: number } {
+    const most = { likely: 0, meters: 0 };
+    if (this.numbers.shares[0] <= 0) return most;
+    this.look(d);
+    for (let layer = 0; this.most[layer]! > ROCK_FROM; layer += 1) {
+      const crater = this.around(layer, d);
+      if (!crater) continue;
+      const { radius, age, kept } = crater;
+      const { r } = this;
+      const lies = r > 1 ? smoothstep(REACH, 1, r) ** 2 : 0.6 * smoothstep(0.8, 0.4, r);
+      const likely = 0.5 * kept * (1 - age) ** 3 * smoothstep(ROCK_FROM, ROCK_ALL, radius) * lies;
+      if (likely > most.likely) {
+        most.likely = likely;
+        most.meters = Math.min(4, 0.1 * Math.pow(2 * radius, 2 / 3));
+      }
+    }
+    return most;
+  }
+
+  /** Whether a place lies in a hole that is more than half a meter deep, or on its rim. */
+  isHollow(d: Vector): boolean {
+    if (this.numbers.shares[0] <= 0) return false;
+    this.look(d);
+    for (let layer = 0; this.most[layer]! > MESH_FROM * MESH_LEAST; layer += 1) {
+      const crater = this.around(layer, d);
+      if (!crater || this.r > 1.15) continue;
+      const { radius, age, kept } = crater;
+      // Large ones are land of their own, and only their slope counts.
+      const deep = radius * floorOf(radius, this.numbers) * worn(age) * kept;
+      if (radius < 150 && deep > 0.5) return true;
+    }
+    return false;
+  }
+
+  /** The side of the cube over a place, and where on it the place is, for `around`. */
+  private look(d: Vector): void {
+    const [ax, ay, az] = [Math.abs(d[0]), Math.abs(d[1]), Math.abs(d[2])];
+    const axis = ax >= ay && ax >= az ? 0 : ay >= az ? 1 : 2;
+    // Seen along the axis of its side, the place has two coordinates across and one ahead.
+    const px = axis === 0 ? d[1] : axis === 1 ? d[2] : d[0];
+    const py = axis === 0 ? d[2] : axis === 1 ? d[0] : d[1];
+    const ahead = axis === 0 ? d[0] : axis === 1 ? d[1] : d[2];
+    this.face = axis + (ahead < 0 ? 3 : 0);
+    this.u = unbend(px / Math.abs(ahead)) * 0.5 + 0.5;
+    this.v = unbend(py / Math.abs(ahead)) * 0.5 + 0.5;
+  }
+
+  /** The crater of one grid that reaches the place given to `look`. Leaves its distance in `r`. */
+  private around(layer: number, d: Vector): Crater | null {
+    const side = SIDES[layer]!;
+    const column = Math.min(Math.floor(this.u * side), side - 1);
+    const row = Math.min(Math.floor(this.v * side), side - 1);
+    const crater = this.at(layer, this.face, column, row);
+    if (!crater) return null;
+    const { direction, radius, turn } = crater;
+    const x = (d[0] - direction[0]) * this.planet;
+    const y = (d[1] - direction[1]) * this.planet;
+    const z = (d[2] - direction[2]) * this.planet;
+    const away = Math.sqrt(x * x + y * y + z * z);
+    if (away > REACH * BULGE * radius) return null;
+    const axis = this.face % 3;
+    this.bulge = outline(
+      axis === 0 ? y : axis === 1 ? z : x,
+      axis === 0 ? z : axis === 1 ? x : y,
+      turn,
+    );
+    this.r = away / (radius * (1 + this.bulge));
+    return crater;
   }
 }
 
 /** Between these distances from the middle of a town, small craters begin to appear, in meters. */
 export const TOWN_FILLS = [90, 330] as const;
+/** So far from the middle of a town, people level even the smallest holes, in meters. */
+export const WALKED = [340, 460] as const;
 
 /** How far the outline of a crater stands out from a circle at one place around it, as a share. */
 export function outline(x: number, y: number, turn: number): number {

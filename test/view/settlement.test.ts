@@ -7,7 +7,7 @@ import { derivePlanet } from '../../src/core/planet/physics.ts';
 import { findPreset } from '../../src/core/planet/presets.ts';
 import { createLook, type Pattern } from '../../src/view/look.ts';
 import { objectModel } from '../../src/view/objects/catalog.ts';
-import { planSettlement } from '../../src/view/settlement.ts';
+import { planSettlement, rackStep, type HeapPlan } from '../../src/view/settlement.ts';
 
 const PATTERNS: readonly Pattern[] = ['lanes', 'ring', 'strand', 'rows', 'yards', 'street'];
 
@@ -42,12 +42,21 @@ describe('every pattern', () => {
     }
   });
 
-  it.each(PATTERNS)('never moves a house when more are built: %s', (pattern) => {
+  // Two runs of the same place are compared side by side, so their homes must stand alike. The heap
+  // lies elsewhere in a larger town, and only what is in the way of the view looks for a new place.
+  it.each(PATTERNS)('moves few houses when more are built: %s', (pattern) => {
     const homes = (count: number) =>
       planSettlement(houses(count), flat, pattern, 0.7, 'test').placements.filter(
         (p) => p.kind === 'house',
       );
-    expect(homes(90).slice(0, 30)).toEqual(homes(30));
+    const last = homes(90);
+    for (const [count, most] of [
+      [30, 12],
+      [88, 16],
+    ] as const) {
+      const moved = homes(count).filter(({ x, z }, i) => x !== last[i]!.x || z !== last[i]!.z);
+      expect(moved.length).toBeLessThanOrEqual(most);
+    }
   });
 });
 
@@ -130,6 +139,61 @@ describe('a floating town', () => {
         (p) => p.kind === 'house' && Math.hypot(p.x - deck.x, p.z - deck.z) < 12,
       );
       if (own.length > 0) expect(deck.from).toBe(Math.min(...own.map((p) => p.structure! * 30)));
+    }
+  });
+});
+
+describe('what the eye on the heap sees', () => {
+  const heap: HeapPlan = { glow: null, scale: 1, stones: [] };
+  const town = [
+    ...houses(60),
+    ...houses(4).map((item) => ({ ...item, id: 60 + item.id, kind: 'greenhouse' as const })),
+    ...houses(2).map((item) => ({ ...item, id: 64 + item.id, kind: 'workshop' as const })),
+  ];
+
+  it.each(PATTERNS)(
+    'has the shelves, a greenhouse, and a workshop beside the homes: %s',
+    (pattern) => {
+      const { placements, lookout } = planSettlement(town, flat, pattern, 0.7, 'test', heap);
+      const seen = (kind: string) =>
+        placements
+          .filter((p) => p.kind === kind)
+          .map((p) => {
+            const [x, z] = [p.x - lookout!.x, p.z - lookout!.z];
+            const aside = Math.atan2(x, z) - lookout!.heading;
+            return {
+              far: Math.hypot(x, z),
+              aside: Math.abs(Math.atan2(Math.sin(aside), Math.cos(aside))),
+            };
+          });
+      const inView = (kind: string) =>
+        seen(kind).filter(({ far, aside }) => far < 290 && aside < 0.44).length;
+      expect(inView('stores-rack')).toBe(5);
+      expect(inView('greenhouse')).toBeGreaterThanOrEqual(6);
+      expect(inView('workshop')).toBeGreaterThanOrEqual(1);
+      // Everything still finds its place, and nothing stands inside a home.
+      expect(new Set(placements.map((p) => p.structure).filter((id) => id !== null)).size).toBe(66);
+      const homes = placements.filter((p) => p.kind === 'house');
+      for (const p of placements)
+        if (['stores-rack', 'greenhouse', 'workshop'].includes(p.kind))
+          for (const home of homes)
+            expect(Math.hypot(home.x - p.x, home.z - p.z)).toBeGreaterThan(9);
+    },
+  );
+});
+
+describe('the shelves for spare parts', () => {
+  const steps = (left: number) => [0, 1, 2, 3, 4].map((rack) => rackStep(rack, left));
+
+  it('empty one after the other, from the far end', () => {
+    expect(steps(1)).toEqual([6, 6, 6, 6, 6]);
+    expect(steps(0.5)).toEqual([6, 6, 3, 0, 0]);
+    expect(steps(0)).toEqual([0, 0, 0, 0, 0]);
+    for (let left = 0; left < 1; left += 0.01) {
+      const [now, next] = [steps(left), steps(left + 0.01)];
+      const change = next.reduce((sum, step, i) => sum + step - now[i]!, 0);
+      expect(change).toBeGreaterThanOrEqual(0);
+      expect(change).toBeLessThanOrEqual(1);
     }
   });
 });

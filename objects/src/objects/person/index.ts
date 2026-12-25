@@ -1,5 +1,7 @@
 import { Color, DoubleSide, Group, Mesh, type MeshStandardMaterial, Vector3 } from 'three';
-import type { Lamp, ObjectDefinition } from '../../contract';
+import type { ColonyObject, Lamp, ObjectDefinition, ParameterValues } from '../../contract';
+import type { BodySelf, BodyWorld } from '../../body/traits.ts';
+import { treadOf } from '../../body/walk.ts';
 import { lerp } from '../../kit/shapes';
 import { createBody } from './body';
 import { addBoots } from './boots';
@@ -8,19 +10,51 @@ import { createContact, createLip } from './footing';
 import { addHands } from './hands';
 import { addHelmet, FACE_LAMP, visorGleam } from './helmet';
 import { addPack, addSeat } from './pack';
-import { createStance, POSES, SEAT_METERS } from './poses';
-import { solvePose } from './rig';
+import { createStance, POSES, SEAT_METERS, sunk } from './poses';
+import { type Pose, solvePose } from './rig';
 import { SkinBin } from './skin-bin';
 import { ACCENTS, addSuit } from './suit';
 import { addDriver, addTether } from './tool';
 
 const COLLAR_LIGHT = new Color(1, 0.86, 0.7);
 
+/** A person who can be put into any pose, such as the moments of a `Journey`. */
+export interface Figure extends ColonyObject {
+  show: (pose: Pose) => void;
+}
+
+/** What the walk follows from: the world, and who walks. */
+function bodyFrom(values: ParameterValues): [BodySelf, BodyWorld] {
+  const { gravity = 3.7, air = 0.015, wind = 7, windFrom = 90, storm = 0 } = values;
+  const { key = 3, age = 34, years = 8, born = 0, tired = 0.1, suit = 40 } = values;
+  return [
+    {
+      key: Math.round(key),
+      female: Math.round(key) % 2 === 0,
+      ageYears: age,
+      bornHere: born > 0.5,
+      yearsHere: years,
+      health: 1,
+      morale: 0.7,
+      tired,
+      suitKilograms: suit,
+    },
+    {
+      gravity,
+      airDensity: air,
+      windSpeed: wind,
+      windHeading: ((windFrom + 180) * Math.PI) / 180,
+      storm,
+      footing: 'soil',
+    },
+  ];
+}
+
 /**
  * A person dressed the way the house is built: soft cloth between straps, hard rings where parts
  * join, and one colored sash that carries the crate from the shoulder to the opposite hip.
  */
-export const definition: ObjectDefinition = {
+export const definition = {
   id: 'person',
   title: 'Person',
   radiusMeters: 0.75,
@@ -32,6 +66,17 @@ export const definition: ObjectDefinition = {
     dust: { label: 'Dust', min: 0, max: 1, step: 0.1, initial: 0.5 },
     seat: { label: 'Bring a crate to sit on', min: 0, max: 1, step: 1, initial: 1 },
     lit: { label: 'Collar light', min: 0, max: 1, step: 0.1, initial: 1 },
+    gravity: { label: 'Walk: gravity, m/s²', min: 1, max: 20, step: 0.1, initial: 3.7 },
+    air: { label: 'Walk: air, kg/m³', min: 0, max: 5, step: 0.005, initial: 0.015 },
+    wind: { label: 'Walk: wind, m/s', min: 0, max: 30, step: 0.5, initial: 7 },
+    windFrom: { label: 'Walk: wind from, degrees', min: 0, max: 360, step: 15, initial: 90 },
+    storm: { label: 'Walk: force of a storm', min: 0, max: 1, step: 0.05, initial: 0 },
+    age: { label: 'Walk: age in years', min: 4, max: 95, step: 1, initial: 34 },
+    years: { label: 'Walk: years here', min: 0, max: 40, step: 0.1, initial: 8 },
+    born: { label: 'Walk: born here', min: 0, max: 1, step: 1, initial: 0 },
+    tired: { label: 'Walk: tiredness', min: 0, max: 1, step: 0.05, initial: 0.1 },
+    suit: { label: 'Walk: suit and pack, kg', min: 0, max: 90, step: 1, initial: 40 },
+    key: { label: 'Walk: who', min: 0, max: 99, step: 1, initial: 3 },
   },
   shots: {
     whole: { position: [1.35, 1.35, 2.75], target: [0.02, 0.87, 0], fovDegrees: 40 },
@@ -44,13 +89,13 @@ export const definition: ObjectDefinition = {
     rest: { position: [-0.75, 0.95, 0.7], target: [-0.28, 0.79, 0.04], fovDegrees: 28 },
     pack: { position: [0.7, 1.55, -1.35], target: [0, 1.22, -0.1], fovDegrees: 34 },
   },
-  build: ({ surfaces, random, nightness, footing }, values) => {
+  build: ({ surfaces, random, nightness, footing }, values): Figure => {
     const { pose = 0, accent = 0, wear = 0.5, dust = 0.5, seat = 1, lit = 1 } = values;
     const name = POSES[Math.round(pose)] ?? 'stand';
     const person = createPerson(random);
     const girth = lerp(0.95, 1.06, random());
     const sink = footing === 'soil' ? 0.014 : footing === 'ice' ? 0.004 : 0;
-    const stance = createStance(name, sink, random);
+    const stance = createStance(name, sink, random, treadOf(...bodyFrom(values)).at);
     const rest = solvePose(stance.sculptAt);
     const bin = new SkinBin(rest, wear);
     const body = createBody(rest, { girth, shoulders: lerp(0.98, 1.05, person.jaw) });
@@ -152,8 +197,8 @@ export const definition: ObjectDefinition = {
       sizeMeters: 0.3,
     };
     const roomLamp = (face as MeshStandardMaterial).userData.surface.roomLamp as { value: Vector3 };
-    const update = (time: number): void => {
-      const frames = solvePose(stance.at(time));
+    const put = (pose: Pose): void => {
+      const frames = solvePose(pose);
       bin.pose(frames);
       contact.follow(frames);
       gleam.matrix.copy(frames.head);
@@ -164,7 +209,13 @@ export const definition: ObjectDefinition = {
       lamp.position.set(0, 0.2, 0.13).applyMatrix4(frames.head);
       lamp.target.set(0, -1.1, 0.95).applyMatrix4(frames.head);
     };
+    const update = (time: number): void => put(stance.at(time));
     update(0);
-    return { root, lamps: lit > 0 ? [lamp] : [], update };
+    return {
+      root,
+      lamps: lit > 0 ? [lamp] : [],
+      update,
+      show: (pose) => put(sunk(pose, sink)),
+    };
   },
-};
+} satisfies ObjectDefinition;

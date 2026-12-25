@@ -15,6 +15,8 @@ export interface Scree {
   normals: number[];
   /** For each corner, how light or dark its block is, from 0 to 1. */
   shades: number[];
+  /** For each corner, how much craters add to the height of the ground there, in meters. */
+  holes: number[];
   /** Corners of all triangles, and where the blocks of each part of the circle begin. */
   indices: number[];
   starts: number[];
@@ -42,7 +44,14 @@ const STEEPEST = 0.78;
 const SIDES = 5;
 
 export function layScree(terrain: Terrain, frame: SiteFrame): Scree {
-  const scree: Scree = { positions: [], normals: [], shades: [], indices: [], starts: [] };
+  const scree: Scree = {
+    positions: [],
+    normals: [],
+    shades: [],
+    holes: [],
+    indices: [],
+    starts: [],
+  };
   const R = terrain.look.radius;
   const at = (angle: number, r: number) =>
     directionFromSite(frame, Math.sin(angle) * r, 0, Math.cos(angle) * r);
@@ -80,13 +89,14 @@ export function layScree(terrain: Terrain, frame: SiteFrame): Scree {
       const wide = Math.min(11, least * Math.pow(1 - random.uniform(), -1 / RARER));
       // A block that falls on a wall rolls on until it reaches the heap below.
       const spacing = r * 0.012;
-      const { height } = terrain.sample(at(angle, r), spacing);
+      const { height, crater } = terrain.sample(at(angle, r), spacing);
       const out = terrain.sample(at(angle, r + spacing), spacing).height - height;
       const aside = terrain.sample(at(angle + 0.012, r), spacing).height - height;
       if (Math.hypot(out, aside) > STEEPEST * spacing) continue;
       const [x, z] = [Math.sin(angle) * r, Math.cos(angle) * r];
       const y = Math.sqrt(Math.max(0, (R + height) ** 2 - r * r)) - frame.distance;
       addBlock(scree, [x, y, z], wide, random);
+      while (scree.holes.length < scree.shades.length) scree.holes.push(crater);
     }
   }
   return scree;

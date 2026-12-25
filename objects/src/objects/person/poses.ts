@@ -1,4 +1,5 @@
 import { Vector3 } from 'three';
+import { treadOf } from '../../body/walk.ts';
 import {
   chestFrame,
   frameFrom,
@@ -78,11 +79,6 @@ export const DRIVER_REST: Triple = [0.079, -0.186, -0.038];
 /** The height of the edge that the sitting figure expects. */
 export const SEAT_METERS = 0.45;
 
-/** How fast the walking figure has to be moved so that its feet do not slip. */
-export const WALK_METERS_PER_SECOND = 1.05;
-const STEP_SECONDS = 1.18;
-const STANCE_SHARE = 0.62;
-
 const flat = (ankle: Triple, pole: Triple, yaw: number): LegPose => ({
   ankle,
   pole,
@@ -97,70 +93,64 @@ const hanging = (x: number, z: number): ArmPose => ({
   back: [x, 0, 0.12],
 });
 
-/** `sink` is how deep the sole stands in the ground. */
-export function createStance(name: PoseName, sink: number, random: () => number): Stance {
+/** An arm half on its way forward, so that the sleeve gives as little as possible in a swing. */
+const bent = (sign: number): ArmPose => ({
+  wrist: [sign * 0.3, 0.885, 0.13],
+  pole: [sign * 0.35, 0, -1],
+  fingers: [-sign * 0.1, -1, 0.42],
+  back: [sign, 0, 0.25],
+});
+
+/** The same pose with the soles pressed into the ground. */
+export function sunk(pose: Pose, sink: number): Pose {
+  if (sink === 0) return pose;
+  const lower = ([x, y, z]: Triple): Triple => [x, y - sink, z];
+  const arm = (one: ArmPose): ArmPose => ({ ...one, wrist: lower(one.wrist) });
+  const leg = (one: LegPose): LegPose => ({ ...one, ankle: lower(one.ankle) });
+  return {
+    ...pose,
+    pelvis: lower(pose.pelvis),
+    arms: { L: arm(pose.arms.L), R: arm(pose.arms.R) },
+    legs: { L: leg(pose.legs.L), R: leg(pose.legs.R) },
+  };
+}
+
+/** `sink` is how deep the sole stands in the ground, and `walk` the steps of a walking figure. */
+/**
+ * One walk for everybody, for a recipe that does not know the world yet: a grown settler on Mars,
+ * two steps in `PLAIN_SECONDS`. Take `motions` of the design instead where that is possible.
+ */
+const PLAIN_SECONDS = 1.18;
+const plain = treadOf(
+  {
+    key: 3,
+    female: false,
+    ageYears: 34,
+    bornHere: false,
+    yearsHere: 8,
+    health: 1,
+    morale: 0.7,
+    tired: 0.1,
+    suitKilograms: 40,
+  },
+  { gravity: 3.7, airDensity: 0.015, windSpeed: 7, windHeading: 0, storm: 0, footing: 'soil' },
+);
+const plainWalk = (seconds: number): Pose => plain.at((seconds * plain.seconds) / PLAIN_SECONDS);
+export const WALK_METERS_PER_SECOND = plain.meters / PLAIN_SECONDS;
+
+export function createStance(
+  name: PoseName,
+  sink: number,
+  random: () => number,
+  walk: (timeSeconds: number) => Pose = plainWalk,
+): Stance {
   const phase = random();
   const nod = (random() - 0.5) * 0.1;
   const glance = (random() - 0.5) * 0.24;
   const ground = SIZE.ankle - sink;
 
   if (name === 'walk') {
-    const reach = WALK_METERS_PER_SECOND * STEP_SECONDS * STANCE_SHARE;
-    const legAt = (share: number, sign: number): LegPose => {
-      const s = share - Math.floor(share);
-      const x = sign * 0.082;
-      const pole: Triple = [sign * 0.1, 0, 1];
-      if (s < STANCE_SHARE) {
-        const t = s / STANCE_SHARE;
-        const z = reach * (0.5 - t);
-        // Heel first, flat in the middle, and off over the toe.
-        const heel = Math.max(0, 1 - t / 0.16);
-        const toe = Math.max(0, (t - 0.66) / 0.34) ** 1.5;
-        return {
-          ankle: [x, ground + heel * 0.018 + toe * 0.085, z + toe * 0.045],
-          pole,
-          yaw: sign * 0.1,
-          pitch: heel * 0.3 - toe * 0.62,
-        };
-      }
-      const t = (s - STANCE_SHARE) / (1 - STANCE_SHARE);
-      const ease = t * t * (3 - 2 * t);
-      const lift = Math.sin(Math.PI * t);
-      return {
-        ankle: [
-          x - sign * 0.012 * lift,
-          ground + (1 - t) ** 2 * 0.085 + t * t * 0.018 + lift * 0.075,
-          -reach / 2 + 0.045 * (1 - ease) + reach * ease,
-        ],
-        pole,
-        yaw: sign * 0.1,
-        pitch: -0.62 * (1 - t) ** 1.6 + 0.3 * t ** 2,
-      };
-    };
-    const armAt = (swing: number, sign: number): ArmPose => {
-      const forward = Math.max(0, swing);
-      return {
-        wrist: [sign * (0.288 - 0.04 * forward), 0.86 + 0.05 * forward, 0.07 + swing * 0.21],
-        pole: [sign * 0.35, 0, -1],
-        fingers: [-sign * 0.1, -1, 0.3 + swing * 0.45],
-        back: [sign, 0, 0.25],
-      };
-    };
-    const at = (time: number): Pose => {
-      const share = time / STEP_SECONDS + phase;
-      const turn = Math.cos(share * Math.PI * 2);
-      const bob = Math.cos(share * Math.PI * 4);
-      const over = Math.sin((share + 0.02) * Math.PI * 2);
-      return {
-        pelvis: [over * 0.022, 0.884 - sink - bob * 0.014, 0],
-        pelvisTurn: [0.03, turn * -0.1, over * -0.035],
-        chestTurn: [0.085, turn * 0.09, over * 0.02],
-        headTurn: [0.03 + nod * 0.5, turn * 0.02, 0],
-        breath: breathAt(time, phase) * 1.4,
-        legs: { L: legAt(share, 1), R: legAt(share + 0.5, -1) },
-        arms: { L: armAt(-turn, 1), R: armAt(turn, -1) },
-      };
-    };
+    const at = (time: number): Pose => sunk(walk(time), sink);
     const rest = at(0);
     return {
       at,
@@ -177,7 +167,7 @@ export function createStance(name: PoseName, sink: number, random: () => number)
           L: flat([0.195, ground, -0.02], [0.1, 0, 1], 0.1),
           R: flat([-0.195, ground, -0.02], [-0.1, 0, 1], -0.1),
         },
-        arms: { L: armAt(0.15, 1), R: armAt(0.15, -1) },
+        arms: { L: bent(1), R: bent(-1) },
       },
       grips: { L: 'rest', R: 'rest' },
     };
