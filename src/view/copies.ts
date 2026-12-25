@@ -92,6 +92,7 @@ interface Batch {
   posesChanged: boolean;
   /** Middle and radius of every copy. */
   spheres: Float32Array;
+  scales: Float32Array;
   /** The largest side of any copy, in meters. */
   size: number;
   /**
@@ -156,6 +157,7 @@ export class Copies {
           [place.x, place.y + (model.height * scale) / 2, place.z, (half + strays) * scale + 1],
           i * 4,
         );
+        batch.scales[i] = scale;
         batch.size = Math.max(batch.size, side * scale);
         if (!model.joints) return;
         batch.motions[i] = motion;
@@ -238,6 +240,7 @@ export class Copies {
       posesStale: true,
       posesChanged: false,
       spheres: new Float32Array(capacity * 4),
+      scales: new Float32Array(capacity),
       size: 0,
       rests: model.joints ? new Uint8Array(capacity).fill(STILL) : null,
       seenPoses: new Float32Array(model.joints ? capacity * POSE : 0),
@@ -351,7 +354,7 @@ export class Copies {
     const sphere = new Sphere();
     this.triangles = 0;
     for (const batch of this.batches.values()) {
-      const { spheres, last, model } = batch;
+      const { spheres, scales, last, model } = batch;
       this.settle(batch);
       let changed = batch.stale;
       for (let i = 0; i < batch.count; i += 1) {
@@ -360,7 +363,7 @@ export class Copies {
         const middle = Math.hypot(sphere.center.x - x, sphere.center.y - y, sphere.center.z - z);
         const away = Math.max(middle - sphere.radius, 2);
         const level = this.frustum.intersectsSphere(sphere)
-          ? this.available(batch, (ERROR_PIXELS * away) / perRadian, true)
+          ? this.available(batch, (ERROR_PIXELS * away) / (perRadian * scales[i]!), true)
           : -1;
         if (last[i] !== level) {
           last[i] = level;

@@ -591,6 +591,7 @@ export class ColonyView {
     this.lightSky();
     for (const colony of this.colonies) colony.refine();
     const pose = override ?? this.pose(aspect);
+    if (pose) for (const colony of this.colonies) colony.strew(pose.position);
     const [, other] = this.colonies;
     // The wind blows only while pictures follow each other, so nothing jumps after a pause.
     if (this.place) {

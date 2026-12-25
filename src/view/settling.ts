@@ -10,8 +10,9 @@
 import { clamp, exp, lerp, smoothstep } from '../core/math.ts';
 import type { Footing } from '../core/planet/footing.ts';
 import { doorstepOf } from './doors.ts';
-import { footOf, guessedFoot } from './foot.ts';
+import { footOf, guessedFoot, type Foot } from './foot.ts';
 import { objectModel, type ObjectKind } from './objects/catalog.ts';
+import type { ObjectModel } from './objects/model.ts';
 import type { Placement } from './settlement.ts';
 
 /** Something that stands in the wind. Lengths are in meters. */
@@ -148,6 +149,36 @@ export function treadOf(footing: Footing): { depth: number; rim: number } {
   };
 }
 
+/** Where the foot of a thing is, and how large. */
+function standingOn(
+  p: Placement,
+  { across, along, height }: Foot,
+): Pick<Obstacle, 'x' | 'z' | 'heading' | 'halfWidth' | 'halfDepth' | 'height' | 'chance'> {
+  const [sin, cos] = [Math.sin(p.heading), Math.cos(p.heading)];
+  const right = ((across[0] + across[1]) / 2) * p.scale;
+  const ahead = ((along[0] + along[1]) / 2) * p.scale;
+  return {
+    x: p.x + cos * right + sin * ahead,
+    z: p.z + cos * ahead - sin * right,
+    heading: p.heading,
+    halfWidth: ((across[1] - across[0]) / 2) * p.scale,
+    halfDepth: ((along[1] - along[0]) / 2) * p.scale,
+    height: height * p.scale,
+    // Its place decides, so a thing keeps its drift when others come and go.
+    chance: Math.abs(Math.sin(p.x * 12.9898 + p.z * 78.233) * 43758.5453) % 1,
+  };
+}
+
+/** What wind does around a stone that has lain there since long before anybody came. */
+export const stoneInWind = (p: Placement, model: ObjectModel, footing: Footing): Obstacle => ({
+  ...standingOn(p, guessedFoot(model)),
+  grown: driftAfter(Infinity, footing),
+  buried: 0,
+  isStone: true,
+  banked: 0,
+});
+
+/** What all that stands in a town does to its ground on one day. */
 export function settlingOf(
   placements: readonly Placement[],
   standing: (row: number) => Standing,
@@ -182,27 +213,14 @@ export function settlingOf(
         halfDepth: 0.5 * model.depth * p.scale,
         slope,
       });
-    const { across, along, height } = foot;
-    const [sin, cos] = [Math.sin(p.heading), Math.cos(p.heading)];
-    /** From meters to its right and ahead of it to a place in the town. */
-    const at = (right: number, ahead: number): { x: number; z: number } => ({
-      x: p.x + (cos * right + sin * ahead) * p.scale,
-      z: p.z + (cos * ahead - sin * right) * p.scale,
-    });
     const grown = driftAfter(years, footing) * risen;
-    // Its place decides, so a thing keeps its drift when others come and go.
-    const chance = Math.abs(Math.sin(p.x * 12.9898 + p.z * 78.233) * 43758.5453) % 1;
+    const stands = standingOn(p, foot);
     obstacles.push({
-      ...at((across[0] + across[1]) / 2, (along[0] + along[1]) / 2),
-      heading: p.heading,
-      halfWidth: ((across[1] - across[0]) / 2) * p.scale,
-      halfDepth: ((along[1] - along[0]) / 2) * p.scale,
-      height: height * p.scale,
-      chance,
+      ...stands,
       grown,
       buried: isStone ? 0 : grown * neglect,
       isStone,
-      banked: SHIELDED.has(p.kind) ? shielded * (0.7 + 0.3 * chance) : 0,
+      banked: SHIELDED.has(p.kind) ? shielded * (0.7 + 0.3 * stands.chance) : 0,
     });
   });
   return { pads, obstacles, doorsteps, isRough };

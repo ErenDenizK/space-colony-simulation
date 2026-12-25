@@ -4,9 +4,8 @@
  * stays on top and in the lee.
  */
 
+/** Needs `uRubble`, `uStrata`, `uNoise`, `uWind`, `uTread`, and the colors of the ground. */
 export const ROCK = /* glsl */ `
-uniform vec3 uRubble; // mean color of all layers of rock
-
 vec3 hash33(vec3 p) {
   p = fract(p * vec3(0.1031, 0.1030, 0.0973));
   p += dot(p, p.yxz + 33.33);

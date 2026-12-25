@@ -28,13 +28,26 @@ import {
   type SettlementPlan,
 } from './settlement.ts';
 import { giantBearing, starDirection } from './sky.ts';
-import { bankOf, driftAfter, padLift, rainOf, settlingOf, treadOf, type Pad } from './settling.ts';
+import {
+  bankOf,
+  driftAfter,
+  padLift,
+  rainOf,
+  settlingOf,
+  stoneInWind,
+  treadOf,
+  type Pad,
+} from './settling.ts';
 import { SignRecord, outdoorsOn } from './signs.ts';
 import { directionFromSite, type Terrain } from './terrain.ts';
 import type { TargetWindow, Town } from './town.ts';
 import { Traffic, type Outsider } from './traffic.ts';
 import { WarmthRecord } from './warmth.ts';
+import { drawnGround } from './near-ground.ts';
+import { NearStones } from './near-stones.ts';
+import { FARTHEST_BLOCK } from './scree.ts';
 import { Places } from './places.ts';
+import { stretchesOf, waysOf } from './ways.ts';
 import { assignWindows, atWork, statusAt, windowLights, type Stay } from './windows.ts';
 import { groundAt, shoreAt, type WorldData } from './world.ts';
 
@@ -115,6 +128,11 @@ interface Inside {
   placement: Placement;
 }
 
+/** A smaller stone gathers no sand that one could see, in meters. */
+const GATHERS = 0.25;
+/** The mesh of the ground is exact this far from the town, in meters. Stones farther out lie on its triangles. */
+const EXACT_WITHIN = 240;
+
 export class ShownColony {
   readonly state: ColonyState;
   readonly plan: SettlementPlan;
@@ -158,6 +176,8 @@ export class ShownColony {
   private shownKey = '';
   private readonly slopes = new Map<Placement, readonly [number, number]>();
   private pads: readonly Pad[] = [];
+  /** Null where no ground is. */
+  private readonly nearStones: NearStones | null = null;
   private settledKey = '';
   /** How many meshes had arrived when the foot of something was only a guess, or null. */
   private guessedAt: number | null = null;
@@ -219,6 +239,24 @@ export class ShownColony {
     this.signs = new SignRecord(state, this.plan.placements);
     this.errands = new ErrandRecord(state, stones);
     this.traffic = new Traffic(this.plan, new Places(this.plan, stones, this.ground), this.ground);
+    if (!world.look.cloudWorld) {
+      const drawn = drawnGround(world.mesh, FARTHEST_BLOCK);
+      for (const block of this.plan.placements)
+        if (block.kind === 'boulder' && Math.hypot(block.x, block.z) > EXACT_WITHIN)
+          block.y += drawn(block.x, block.z) - groundAt(world, terrain, block.x, block.z);
+      this.nearStones = new NearStones({
+        heightAt: (x, z) => drawn(x, z) + padLift(this.pads, x, z),
+        aboveSea: (x, z) => shoreAt(world, terrain, x, z).aboveSea,
+        footing: world.surface.footing,
+        blocks: world.mesh.blocks,
+        key: planet.id,
+      });
+      const { placements, paths } = this.plan;
+      this.nearStones.avoid(
+        placements,
+        stretchesOf(waysOf(placements, paths), () => 1),
+      );
+    }
     this.warmth =
       world.look.cloudWorld || world.look.ground.frost < LEAST_FROST || facts.frostBar <= 0
         ? null
@@ -520,6 +558,20 @@ export class ShownColony {
     if (this.guessedAt === null || this.guessedAt === meshesArrived()) return;
     this.settledKey = '';
     this.settleGround();
+  }
+
+  /** Lays stones around the eye. Does nothing until the eye has gone on by a step. */
+  strew({ x, y, z }: Vector3): void {
+    if (!this.nearStones) return;
+    const near = this.nearStones.around(x, z, y - this.ground(x, z));
+    if (!near) return;
+    const { footing } = this.place.world.surface;
+    this.town.setStones(
+      near,
+      near.stones
+        .filter(({ scale }) => scale > GATHERS)
+        .map((stone) => stoneInWind(stone, objectModel(stone.kind, stone.variant), footing)),
+    );
   }
 
   /** Lets people walk on and rotors turn. Returns false if nothing moves. */

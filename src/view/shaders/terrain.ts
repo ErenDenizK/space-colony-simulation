@@ -6,6 +6,7 @@ import { ON_FLOOR } from './floor.ts';
 import { COVER } from './cover.ts';
 import { CRATERS } from './craters.ts';
 import { ICE, ICE_LOOK } from './ice.ts';
+import { ROCK } from './rock.ts';
 import { STONES, SURF, SWELL, WATER } from './sea.ts';
 import { SETTLED, SETTLED_MAP, SETTLED_VERTEX } from './settled.ts';
 
@@ -34,6 +35,7 @@ centroid out vec4 vGround;
 centroid out vec4 vCover;
 out float vSea;
 centroid out float vHole;
+uniform vec3 uBodies; // around which place blocks are bodies of their own, and within how many meters
 void main() {
   vPosition = position;
   vNormal = normal;
@@ -53,6 +55,8 @@ void main() {
   // What stands or walks there has changed the ground. The light knows of it from the same map.
   // Blocks lie on the finer mesh too, so they never sink with the coarse one.
   if (sea > 0.0) at.y += cover.w > 0.5 ? settledLift(position.xz) : settledHeight(position.xz);
+  // Near the eye, a finer body takes the place of each block. See near-stones.ts.
+  if (cover.w > 0.5 && distance(position.xz, uBodies.xy) < uBodies.z) at.y -= 40.0;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(at, 1.0);
 }
 `;
@@ -433,6 +437,7 @@ ${AIR}
 ${LIGHT}
 ${GROUND}
 ${COVER}
+${ROCK}
 ${SETTLED}
 ${CRATERS}
 uniform vec3 uSeaColor;
@@ -664,7 +669,7 @@ void main() {
     bare *= smoothstep(0.0, 4.0, sea);
 #endif
     foot = widthOf(away, eye, n);
-    Land land = Land(0.0, 0.1, 1.0, vCover.z, 0.5, 0.5);
+    Land land = Land(0.0, 0.1, block ? 1.0 : 0.0, 0.5, 0.5, 0.5);
     // The wall of a young crater shows rock, and stones lie around it.
     vec3 thrown = vec3(clamp(craters.rocky, 0.0, 1.0), craters.coarse, vCover.z);
     vec4 lies = vCover;
@@ -696,12 +701,12 @@ void main() {
     skin.powder *= 1.0 - own;
     skin.lit = mix(skin.lit, 1.0, own);
     skin.lamp = mix(skin.lamp, 1.0, own);
-    // Dust lies on top of a block too.
-    if (block) land.stone = 1.0 - 0.6 * smoothstep(0.7, 0.95, level);
 #ifdef SEA
     if (ice < 1.0) wash(vPosition, coast, landward, foot, away, shore, n, open, cover, land);
 #endif
     color = coverColor(cover, land, planet, altitude, foot, color);
+    // The same rock as the body that takes the block's place near the eye. Its size counts as 1.
+    if (block) color = rockColor(vPosition, vPosition, up, 1.0, 0.5 * vCover.y - 0.12, vCover.z, away, n);
   }
 
 #ifdef SEA

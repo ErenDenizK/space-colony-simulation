@@ -671,6 +671,7 @@ export class Stage {
       uSettledTown: value(new Vector4(0, 0, 1, 0)),
       uSettledNear: value(new Vector4(0, 0, 1, 0)),
       uTread: value(new Vector4()),
+      uBodies: value(new Vector3()),
       uNearGround: value(new Vector4(0, 0, 1, 0)),
       uCloudMap: value<Texture | null>(null),
       uCloudTurn: value(0),
@@ -1061,7 +1062,6 @@ export class Stage {
     this.buildSpray(world);
     this.nearGround.setGround(
       mesh,
-      this.quality.terrainSegments,
       world.sea ? this.materials.nearShore : this.materials.nearTerrain,
     );
     for (const town of this.towns) town.forget();
