@@ -161,7 +161,7 @@ describe('lamps that go out in an order', () => {
 });
 
 describe('sick beds', () => {
-  const blight = { event: 7, share: 0.5, startDay: 1000, endDay: 1150 };
+  const blight = { source: 7, event: 7, share: 0.5, startDay: 1000, endDay: 1150 };
   const ranks = Array.from({ length: 20 }, (_, i) => (i + 0.5) / 20);
 
   it('turn to straw as far as the harvest is lost, are cut, and grow back', () => {

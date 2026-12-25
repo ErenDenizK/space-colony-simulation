@@ -40,15 +40,22 @@ const ILLNESSES: readonly string[] = [
 ];
 
 /**
- * Chance that an illness in a large town is a new kind that nobody has any defense against.
- * Germs need many people to keep going and to change (theoretical: the critical community size
- * of crowd diseases). The numbers are invented.
+ * Chance that an illness in a large town is a kind that nobody here has any defense against.
+ * A town of a few hundred is far too small to keep a crowd disease going by itself: on Tristan
+ * da Cunha, colds came with the ships (Shibli and others, 1971, excerpt only), and influenza
+ * found almost everyone there after nine years without it. So a new germ comes with people, and
+ * what grows in a closed town without them is an old one that the last medicines no longer hold.
+ * The numbers are invented.
  */
 const PLAGUE_CHANCE = 0.14;
+/** Days after a ship in which a germ from outside is still new here. */
+const FROM_OUTSIDE_DAYS = 3 * DAYS_PER_YEAR;
 /** Survivors and their children keep some defense for this long. */
 const PLAGUE_MEMORY_YEARS = 25;
 
 const PLAGUES: readonly string[] = ['a lung fever', 'a blood fever', 'a sleeping sickness'];
+/** Illnesses that were always here, and that stop answering to the medicines that are left. */
+const RESISTANT: readonly string[] = ['a wound fever', 'a gut infection', 'a lung infection'];
 
 /** 0 means no care at all, 1 means a staffed clinic for everyone. */
 export function medicalCare(context: ColonyContext): number {
@@ -62,7 +69,7 @@ export function medicalCare(context: ColonyContext): number {
 export const healthSystem: ColonySystem = {
   id: 'health',
   purpose: 'Decides who falls ill, who recovers, and who dies, and of what.',
-  reads: ['clock', 'structures', 'labor', 'shortages', 'rules', 'ties'],
+  reads: ['clock', 'structures', 'labor', 'shortages', 'rules', 'ties', 'environment'],
   writes: ['people', 'society', 'log'],
   step(context) {
     const { state, facts, experiment } = context;
@@ -244,16 +251,21 @@ function runOutbreak(context: ColonyContext, people: readonly Person[], care: nu
   let name = random.pick(ILLNESSES);
   const severity = random.uniform();
   const lastPlague = eventsOf(state, 'outbreak').findLast((event) => event.weight === 3);
+  // A germ that nobody has met before comes off a ship, with the people or in their baggage.
+  const brought = lastShip !== undefined && state.clock.day - lastShip.day < FROM_OUTSIDE_DAYS;
   const plague =
     random.chance(PLAGUE_CHANCE * smoothstep(150, 1200, people.length)) &&
     (!lastPlague || state.clock.day - lastPlague.day > PLAGUE_MEMORY_YEARS * DAYS_PER_YEAR);
-  if (plague) name = random.pick(PLAGUES);
+  if (plague) name = random.pick(brought ? PLAGUES : RESISTANT);
   const causes: EventCause[] = [];
-  if (fresh > 1 && lastShip) causes.push({ event: lastShip.id });
+  if (plague && brought && lastShip) causes.push({ event: lastShip.id });
+  else if (fresh > 1 && lastShip) causes.push({ event: lastShip.id });
   if (crowding > 1.1) causes.push({ fact: 'People live too close together.' });
   causes.push({
     fact: plague
-      ? `Among ${people.length} people in closed rooms, a harmless germ had years to change.`
+      ? brought
+        ? 'It came with the ship. Nobody here has ever met it.'
+        : 'The medicines that are left no longer work on it.'
       : 'In closed air, one cough reaches everyone.',
   });
   const title = `${name.charAt(0).toUpperCase()}${name.slice(1)}`;
@@ -261,7 +273,9 @@ function runOutbreak(context: ColonyContext, people: readonly Person[], care: nu
     kind: 'outbreak',
     weight: plague ? 3 : severity > 0.7 ? 2 : 1,
     text: plague
-      ? `${title} spreads, of a kind that nobody has ever seen. The doors between the houses are shut.`
+      ? brought
+        ? `${title} spreads, of a kind that nobody here has ever seen. The doors between the houses are shut.`
+        : `${title} spreads, and no medicine here still touches it. The doors between the houses are shut.`
       : `${title} spreads through the houses.`,
     causes,
   });
