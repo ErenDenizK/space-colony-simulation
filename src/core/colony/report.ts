@@ -193,9 +193,26 @@ export function traceCauses(state: ColonyState, start: number): CauseStep[] {
   // A disease that keeps coming back is told once at each end.
   const comesBack = (step?: CauseStep): boolean =>
     step?.event != null && state.log[step.event]?.kind === 'blight';
-  return steps.filter(
-    (step, i) => !(comesBack(steps[i - 1]) && comesBack(step) && comesBack(steps[i + 1])),
+  return tellSpiralOnce(
+    steps.filter(
+      (step, i) => !(comesBack(steps[i - 1]) && comesBack(step) && comesBack(steps[i + 1])),
+    ),
   );
+}
+
+/**
+ * Two troubles that feed each other, such as worn workshops and missing parts, go around many
+ * times. The trail tells the last round and the first one.
+ */
+function tellSpiralOnce(steps: CauseStep[]): CauseStep[] {
+  for (const { text } of steps) {
+    const rounds = steps.flatMap((step, i) => (step.text === text ? [i] : []));
+    if (rounds.length < 3) continue;
+    // What was said about the length of a round in between belongs to that round.
+    const from = steps[rounds[1]! - 1]!.event === null ? rounds[1]! - 1 : rounds[1]!;
+    return tellSpiralOnce([...steps.slice(0, from), ...steps.slice(rounds.at(-1))]);
+  }
+  return steps;
 }
 
 /** A shortage that lasted this long before it did harm is told with its length. */
