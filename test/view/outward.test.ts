@@ -89,6 +89,7 @@ function ways({ inputs, latitude, clock, locked = false, spun = 0 }: Case): Outw
     radius: RADIUS,
     star: star && toStar.clone().multiplyScalar(star.distance * RADIUS),
     giant: giant && giant.direction.clone().multiplyScalar(giant.distance * RADIUS),
+    giantRadius: (giant?.radius ?? 0) * RADIUS,
     plane: planeOf(system, toStar, locked),
     reach: Math.max(star?.distance ?? 0, home?.orbit ?? 0) * RADIUS,
     spun,

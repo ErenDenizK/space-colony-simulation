@@ -44,6 +44,7 @@ export interface SystemChart {
   orbits: OnCanvas[][];
   moonOrbit: OnCanvas[][];
   flown: OnCanvas[][];
+  /** Here, a radius is a share of the height. */
   marks: (Omit<Landmark, 'position'> & OnCanvas)[];
 }
 
@@ -317,6 +318,7 @@ export class ColonyView {
       radius: world.look.radius,
       airTop: world.look.airTop,
       floating: world.look.cloudWorld,
+      ...(this.around?.rise ? { rise: this.around.rise } : {}),
       ground: (x, z) => groundAt(world, terrain, x, z),
     });
   }
@@ -486,9 +488,10 @@ export class ColonyView {
       orbits: lines(orbits),
       moonOrbit: lines([moonOrbit]),
       flown: lines(flown),
-      marks: marks.flatMap(({ position, ...mark }) => {
+      marks: marks.flatMap(({ position, radius, ...mark }) => {
         const at = project(position);
-        return at ? [{ ...mark, ...at }] : [];
+        const deep = position.clone().add(from).dot(ahead);
+        return at ? [{ ...mark, ...at, radius: radius / deep / high / 2 }] : [];
       }),
     };
   }
@@ -507,8 +510,10 @@ export class ColonyView {
 
   /** Puts the star and everything else into the sky, as this height of the eye sees it. */
   private lightSky(): void {
-    const { place, around, clock } = this;
+    const { place, around } = this;
     if (!place || !around) return;
+    around.way = Math.max(0, -this.position);
+    const clock = around.hour;
     const { parameters } = place.planet;
     // Seen from outside, a star that has set may not hang lower than its light comes from.
     const lowered = starDirection(parameters, place.facts, clock);
@@ -516,7 +521,7 @@ export class ColonyView {
     const seen =
       share > 0 ? lowered.lerp(trueDirection(parameters, place.facts, clock), share) : lowered;
     seen.normalize();
-    if (place.facts.star) this.stage.setStar(seen, seen.y >= 0);
+    if (place.facts.star) this.stage.setStar(seen, seen.y >= 0 && this.position > -0.1);
     this.stage.setCompany(around.company(seen));
   }
 

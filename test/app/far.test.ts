@@ -73,6 +73,7 @@ describe('names over the picture', () => {
     name: 'A name',
     x,
     y,
+    radius: 0,
   });
   it('stay inside, apart from each other, and leave out the least important', () => {
     const marks = [

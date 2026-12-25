@@ -241,7 +241,7 @@ for (const [key, label] of [
 const factList = make('dl', { class: 'facts' });
 const origins = make('p', {
   class: 'origins',
-  text: 'These six are derived from the values below.',
+  text: 'All of this is derived from the values below.',
 });
 const warnings = make('div', { class: 'warnings' });
 const planetRows = make('div');
