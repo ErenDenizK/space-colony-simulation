@@ -153,6 +153,10 @@ void main() {
 
   if (uField.x > 0.0 && uField.y > 1.0) {
     float curtains = curtainsAlong(from, ray, end) * uField.z;
+    // From very far away the ring is thin. Drawn at full strength across the globe, its inner edge
+    // looks like a cut through the planet.
+    float beside = smoothstep(0.8, 1.02, length(from - ray * dot(from, ray)));
+    curtains *= mix(1.0, mix(0.12, 1.0, beside), smoothstep(2.0, 4.0, length(from) - 1.0));
     seen += mix(HOLDING, vec3(0.75, 1.0, 0.9), 0.3) * (1.0 - exp(-curtains * mix(26.0, 34.0, above) * mix(1.0, 0.16, smoothstep(2.0, 4.0, length(from) - 1.0))));
     // Whatever stands below the glowing sky takes a little of its color.
     if (depth < 1.0) color += min(light, 0.08) * HOLDING * 0.75 * (1.0 - above);
