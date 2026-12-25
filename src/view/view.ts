@@ -9,6 +9,7 @@ import { askAt, type Asked, type Pointer } from './asking.ts';
 import { Surroundings, type Landmark } from './company.ts';
 import { clearOf, descentPose, restOn, type DescentPath, type Obstacle } from './descent.ts';
 import { objectModel, type ObjectKind } from './objects/catalog.ts';
+import { HOUSES } from './objects/homes.ts';
 import type { ErrandKind } from './errands.ts';
 import { outwardPose, outwardSeconds, type OutwardPath } from './outward.ts';
 import type { Placement } from './settlement.ts';
@@ -281,10 +282,16 @@ export class ColonyView {
     return this.lead?.litHomes ?? 0;
   }
 
-  /** Where the first thing of a kind stands. Without a kind, the house that the descent ends at. */
-  placeOf(kind?: ObjectKind, nth = 0): Placement | undefined {
+  /**
+   * Where the first thing of a kind stands. Without a kind, the house that the descent ends at.
+   * With `like`, only houses count whose version has that in its name.
+   */
+  placeOf(kind?: ObjectKind, nth = 0, like = ''): Placement | undefined {
     const { lead } = this;
-    if (kind) return lead?.plan.placements.filter((p) => p.kind === kind).at(nth);
+    if (kind)
+      return lead?.plan.placements
+        .filter((p) => p.kind === kind && (HOUSES[p.variant] ?? '').includes(like))
+        .at(nth);
     return lead?.target ? lead.plan.placements[lead.target.placement] : undefined;
   }
 

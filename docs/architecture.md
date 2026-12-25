@@ -103,6 +103,8 @@ The simulation fixes the latitude and leaves the longitude open. `site.ts` looks
 
 `settlement.ts` gives every building a place that it keeps for the whole run. Homes stand in lanes, a ring, a strand along the water, rows, yards, or a street. The wind, the cold, the air, and what the town lies against decide which. On a cloud planet they stand on decks, and new decks join at the sides and behind, so that the way down to the first homes stays free.
 
+`homes.ts` says how each house was built. It asks `objects/src/homes/plan.ts` with the facts of the world and with the first people of the house, so the answer never changes.
+
 ### Two futures in one picture
 
 A `Town` holds everything about one settlement that the graphics card needs: objects, lights, paths, shadows. The `Stage` owns the ground, the air, and the star, which two futures share. With a `Split`, it draws the scene and the air twice, each on its side of the border, and then the glow and the tone curve once over both. `ShownColony` does the same for the record: it knows who is at home, what is lit, and what has been built on a day. The way down ends at a window that stands in both futures.
