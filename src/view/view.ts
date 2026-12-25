@@ -89,7 +89,7 @@ export class ColonyView {
         );
         return { y, steep: lean > 5 };
       },
-      world.look.cloudWorld,
+      world.look.cloudWorld ? null : world.look.pattern,
       world.front,
       this.planet.id,
     );
@@ -233,6 +233,9 @@ export class ColonyView {
     stands: (row: number) => boolean,
   ): TargetWindow | null {
     const plan = this.plan!;
+    const star = this.facts!.star
+      ? starDirection(this.planet!.parameters, this.facts!, this.clock)
+      : new Vector3(0, -1, 0);
     let best: TargetWindow | null = null;
     let bestScore = -Infinity;
     plan.placements.forEach((p, row) => {
@@ -245,8 +248,8 @@ export class ColonyView {
         if (
           other === p ||
           !stands(index) ||
-          other.kind === 'platform' ||
-          other.kind === 'lifting-envelope'
+          other.kind === 'lifting-envelope' ||
+          other.kind === 'mast'
         )
           continue;
         const dx = other.x - p.x;
@@ -255,13 +258,23 @@ export class ColonyView {
         const aside = Math.abs(dx * cos - dz * sin);
         const model = objectModel(other.kind, other.variant);
         const reach = Math.max(model.width, model.depth) * 0.5 * other.scale;
-        if (other.kind === 'boulder') {
+        if (other.kind === 'platform') {
+          // Between decks, the eye needs a wide way in below their envelopes.
+          if (ahead > 40 && ahead < 420 && aside < 42 + ahead * 0.22) blocked += 0.8;
+        } else if (other.kind === 'boulder') {
           if (ahead > 4 && ahead < 45 && aside < reach + 2.5) blocked += other.scale * 0.5;
         } else if (ahead > 4 && ahead < 130 && aside < reach + 5 + ahead * 0.1) blocked += 1;
       }
       const facing = Math.cos(p.heading - plan.front);
+      // A lit window shows best in a wall that the star does not reach.
+      const shade = star.y > -0.02 ? -(sin * star.x + cos * star.z) : 0;
       const score =
-        (lit ? 6 : 0) + this.storyOf(p) - blocked * 3 + facing * 2 - Math.hypot(p.x, p.z) * 0.002;
+        (lit ? 6 : 0) +
+        this.storyOf(p) -
+        blocked * 3 +
+        facing * 2 +
+        shade * 1.5 -
+        Math.hypot(p.x, p.z) * 0.002;
       if (score > bestScore) {
         bestScore = score;
         best = { placement: row, slot: 0 };

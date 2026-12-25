@@ -127,10 +127,12 @@ float starShadow(vec3 p, vec3 n) {
   if (uShadowOn < 0.5) return 1.0;
   float lit = 1.0;
   float open = 1.0;
-  float slant = 1.0 - max(dot(n, uStarDirection), 0.0);
+  float facing = max(dot(n, uStarDirection), 0.0);
+  float slant = sqrt(1.0 - facing * facing);
   for (int i = 0; i < 4; i++) {
     float size = uShadowTexel[i];
-    vec3 q = p + n * size * (0.9 + 2.2 * slant);
+    // Lifted so far that no tap of the filter can reach the ground's own depth.
+    vec3 q = p + n * size * (0.6 + (i == 0 ? 3.1 : 1.9) * slant);
     vec3 at = (uShadowMatrix[i] * vec4(q, 1.0)).xyz;
     vec2 border = abs(at.xy - 0.5) * 2.0;
     float inside = 1.0 - smoothstep(0.82, 0.97, max(border.x, border.y));

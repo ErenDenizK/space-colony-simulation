@@ -260,7 +260,9 @@ void main() {
     // A dark, damp shore.
     color *= mix(1.0, 0.62, smoothstep(9.0, 0.0, vSea) * (1.0 - wet) * (1.0 - ice));
     float veins = texture(uNoise, planet / 5200.0).b;
-    float vein = smoothstep(0.035, 0.0, abs(veins - 0.5)) * 0.5;
+    // From orbit the cracks are thinner than a pixel and would break up into dashes.
+    float width = max(length(dFdx(planet)), length(dFdy(planet)));
+    float vein = smoothstep(0.035, 0.0, abs(veins - 0.5)) * 0.5 * (1.0 - smoothstep(14.0, 45.0, width));
     // Shallow water shows a little of its bed.
     vec3 water = mix(uSeaColor, mix(uSeaColor, uPlain, 0.35), smoothstep(-26.0, 0.0, vSea));
     color = mix(color, mix(water, uIceColor * (1.0 - vein * 0.4), ice), wet);

@@ -2,12 +2,14 @@
  * Where every structure stands.
  *
  * A structure keeps its place for the whole run, because each one is placed
- * after those that came before it and never moves. Homes line curved lanes and
- * look outward, workshops stand behind them, and fields spread at the edge.
+ * after those that came before it and never moves. Homes stand in front, in a
+ * pattern that the planet asks for. Workshops stand behind them, and fields
+ * spread at the edge.
  */
 
 import type { Structure, StructureKind } from '../core/colony/types.ts';
 import { RandomStream } from '../core/random.ts';
+import type { Pattern } from './look.ts';
 import { objectModel, type ObjectKind } from './objects/catalog.ts';
 import { planPaths, type WornPath } from './paths.ts';
 
@@ -67,8 +69,91 @@ function place(front: number, angle: number, r: number): { x: number; z: number 
   return { x: Math.sin(front + angle) * r, z: Math.cos(front + angle) * r };
 }
 
+/** A place given as meters to the right of the center and meters ahead of it. */
+function ahead(front: number, right: number, forward: number): { x: number; z: number } {
+  const s = Math.sin(front);
+  const c = Math.cos(front);
+  return { x: right * c + forward * s, z: forward * c - right * s };
+}
+
+function homeSlots(pattern: Pattern, front: number, random: RandomStream): Slot[] {
+  switch (pattern) {
+    case 'lanes':
+      return laneSlots(front, random);
+    case 'rows':
+      return rowSlots(front, random);
+    case 'yards':
+      return yardSlots(front, random);
+    case 'street':
+      return streetSlots(front, random);
+  }
+}
+
+/** Straight rows, each standing in the gaps of the one before. */
+function rowSlots(front: number, random: RandomStream): Slot[] {
+  const slots: Slot[] = [];
+  for (let row = 0; row < 20; row += 1) {
+    const forward = 26 + row * 37;
+    const lean = random.between(-0.02, 0.02);
+    for (let i = -26; i <= 26; i += 1) {
+      const right = (i + (row % 2) * 0.5) * 21 + random.between(-0.8, 0.8);
+      slots.push({
+        ...ahead(front, right, forward + right * lean + random.between(-0.7, 0.7)),
+        heading: front + random.between(-0.035, 0.035),
+        cost: Math.hypot(right * 0.62, forward) + random.between(0, 14),
+      });
+    }
+  }
+  return slots;
+}
+
+/** Horseshoes of five homes that face a shared yard. One yard is filled after the other. */
+function yardSlots(front: number, random: RandomStream): Slot[] {
+  const yards: { right: number; forward: number; far: number }[] = [];
+  for (let row = 0; row < 13; row += 1)
+    for (let i = -7; i <= 7; i += 1) {
+      const right = (i + (row % 2) * 0.5) * 78 + random.between(-6, 6);
+      const forward = 50 + row * 70 + random.between(-6, 6);
+      yards.push({ right, forward, far: Math.hypot(right, forward) + random.between(0, 30) });
+    }
+  yards.sort((a, b) => a.far - b.far);
+  return yards.flatMap(({ right, forward }, index) => {
+    const open = front + random.between(-0.22, 0.22);
+    const center = ahead(front, right, forward);
+    return [0, 0.92, -0.92, 1.84, -1.84].map((around, order) => {
+      const from = ahead(open, Math.sin(around) * 21, -Math.cos(around) * 21);
+      return {
+        x: center.x + from.x,
+        z: center.z + from.z,
+        heading: open - around + random.between(-0.05, 0.05),
+        cost: index * 10 + order,
+      };
+    });
+  });
+}
+
+/** Long, gently bent streets of homes that share their walls and their bank of soil. */
+function streetSlots(front: number, random: RandomStream): Slot[] {
+  const slots: Slot[] = [];
+  const bend = 170;
+  for (let street = 0; street < 14; street += 1) {
+    const r = bend + street * 58;
+    const step = 16.4 / r;
+    for (let i = -30; i <= 30; i += 1) {
+      const angle = (i + (street % 2) * 0.5) * step;
+      if (Math.abs(angle) > 1.25) continue;
+      slots.push({
+        ...ahead(front, Math.sin(angle) * r, Math.cos(angle) * r - bend + 32),
+        heading: front + angle + random.between(-0.012, 0.012),
+        cost: street * 130 + Math.abs(i) * 16.4,
+      });
+    }
+  }
+  return slots;
+}
+
 /** Lanes of homes around a small square, filled from the middle outward. */
-function homeSlots(front: number, random: RandomStream): Slot[] {
+function laneSlots(front: number, random: RandomStream): Slot[] {
   const slots: Slot[] = [];
   for (let lane = 0; lane < 16; lane += 1) {
     const r = 34 + lane * 33;
@@ -126,12 +211,12 @@ function fieldSlots(
   return slots;
 }
 
-function groundSlots(front: number, key: string): Record<District, Slot[]> {
+function groundSlots(pattern: Pattern, front: number, key: string): Record<District, Slot[]> {
   const random = new RandomStream(key, 'slots');
   const sorted = (slots: Slot[]): Slot[] => slots.sort((a, b) => a.cost - b.cost);
   const behind = Math.PI;
   return {
-    homes: sorted(homeSlots(front, random)),
+    homes: sorted(homeSlots(pattern, front, random)),
     works: sorted(fieldSlots(front, behind, 0.62, 74, 37, 40, 5, true, random)),
     gardens: sorted(fieldSlots(front, behind + 1.22, 0.5, 112, 29, 50, 1.5, true, random)),
     panels: sorted(fieldSlots(front, behind - 1.2, 0.42, 190, 66, 78, 2, false, random)),
@@ -144,22 +229,24 @@ function groundSlots(front: number, key: string): Record<District, Slot[]> {
 export function planSettlement(
   structures: readonly Structure[],
   probe: GroundProbe,
-  floating: boolean,
+  /** Null where decks float in the air. */
+  pattern: Pattern | null,
   front: number,
   key: string,
 ): SettlementPlan {
-  return floating
+  return pattern === null
     ? planFloating(structures, front, key)
-    : planOnGround(structures, probe, front, key);
+    : planOnGround(structures, probe, pattern, front, key);
 }
 
 function planOnGround(
   structures: readonly Structure[],
   probe: GroundProbe,
+  pattern: Pattern,
   front: number,
   key: string,
 ): SettlementPlan {
-  const slots = groundSlots(front, key);
+  const slots = groundSlots(pattern, front, key);
   const next: Record<District, number> = {
     homes: 0,
     works: 0,
@@ -263,7 +350,10 @@ function scatterBoulders(
 const DECK_SPACING = 92;
 const DECK_RADIUS = 31;
 
-/** Decks in a honeycomb, each carried by its own envelopes. */
+/**
+ * Decks in a honeycomb, each carried by its own envelopes. New ones join at the
+ * sides and behind, so the first homes keep their open view.
+ */
 function planFloating(
   structures: readonly Structure[],
   front: number,
@@ -273,11 +363,14 @@ function planFloating(
   const random = new RandomStream(key, 'decks');
   const decks: { x: number; z: number; taken: { x: number; z: number; r: number }[] }[] = [];
   const spots: { x: number; z: number; r: number }[] = [];
-  for (let i = -5; i <= 5; i += 1)
-    for (let k = -5; k <= 5; k += 1) {
-      const x = (i + k * 0.5) * DECK_SPACING;
-      const z = k * DECK_SPACING * 0.866;
-      spots.push({ x, z, r: Math.hypot(x, z) + random.between(0, 4) });
+  for (let row = 0; row < 9; row += 1)
+    for (let i = -6; i <= 6; i += 1) {
+      const right = (i + (row % 2) * 0.5) * DECK_SPACING;
+      const behind = row * DECK_SPACING * 0.866;
+      spots.push({
+        ...ahead(front, right, -behind),
+        r: Math.hypot(right * 0.85, behind) + random.between(0, 4),
+      });
     }
   spots.sort((a, b) => a.r - b.r);
 

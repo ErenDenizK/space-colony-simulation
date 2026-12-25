@@ -593,7 +593,8 @@ export class Stage {
       'uRipples',
       look.cloudWorld
         ? 0
-        : 0.15 + 0.85 * smoothstep(0.0005, 0.02, look.dunes + look.ground.frost * 0.3),
+        : smoothstep(0.0005, 0.02, look.dunes + look.ground.frost * 0.3) *
+            smoothstep(0.0005, 0.003, look.surfaceBar),
     );
     set('uBelts', new Vector2(look.belts.count, look.belts.contrast));
     set('uGrain', new Vector3(look.grain.streaks, look.grain.pits, look.grain.nets));

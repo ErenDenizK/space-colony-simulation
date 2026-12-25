@@ -95,8 +95,9 @@ function chooseFront(terrain: Terrain, frame: SiteFrame, tidallyLocked: boolean)
       const ahead = walls[(i + k + parts) % parts]!;
       score += (behind - ahead * 0.6) * (4 - Math.abs(k));
     }
-    // A star that never moves stands in the north. Keep its glow in the picture, to one side.
-    if (tidallyLocked) score += 0.9 * Math.max(0, Math.cos(angle - 0.75));
+    // A star that never moves stands in the north. Homes turn their windows to the shade, and
+    // the star's glow stays in the picture, to one side.
+    if (tidallyLocked) score += 4 * Math.cos(angle - 0.6);
     if (score > bestScore) {
       bestScore = score;
       best = angle;

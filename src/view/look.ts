@@ -128,6 +128,9 @@ export interface Look {
   relief: number;
   landforms: Landforms;
   grain: GrainLook;
+  pattern: Pattern;
+  /** Air pressure at the ground. Without air, no wind draws ripples. */
+  surfaceBar: number;
   /** 0 has no craters, 1 is covered with them. */
   craters: number;
   /** 0 has no dunes, 1 has them wherever the ground is open. */
@@ -171,6 +174,27 @@ const SULFUR: Rgb = [0.66, 0.53, 0.2];
 const ICE_ROCK: Rgb = [0.4, 0.43, 0.47];
 const SNOW: Rgb = [0.78, 0.82, 0.87];
 const CREAM: Rgb = [0.8, 0.7, 0.55];
+
+/**
+ * How people set out their homes.
+ *
+ * - `lanes`: loose, curved lanes, where nothing forces them together.
+ * - `rows`: straight rows that turn their backs to a strong wind.
+ * - `yards`: small horseshoes around a shared yard, where warmth is precious.
+ * - `street`: wall to wall under one long bank of soil, where no air stops the rays.
+ */
+export type Pattern = 'lanes' | 'rows' | 'yards' | 'street';
+
+/** Wind pressure, in pascals, from which people build in the lee of each other. */
+const PUSHING_WIND = 4;
+
+function choosePattern(planet: Planet, facts: PlanetFacts): Pattern {
+  const { pressureBar, temperatureKelvin, airDensity } = facts.site;
+  if (pressureBar < 0.001) return 'street';
+  if (temperatureKelvin < 195) return 'yards';
+  const wind = planet.parameters.windMetersPerSecond;
+  return 0.5 * airDensity * wind * wind > PUSHING_WIND ? 'rows' : 'lanes';
+}
 
 export function createLook(planet: Planet, facts: PlanetFacts): Look {
   const parameters = planet.parameters;
@@ -312,6 +336,8 @@ export function createLook(planet: Planet, facts: PlanetFacts): Look {
     dunes: floating
       ? 0
       : dry * smoothstep(0.001, 0.01, bar) * smoothstep(1, 7, parameters.windMetersPerSecond),
+    pattern: choosePattern(planet, facts),
+    surfaceBar: bar,
     airTop: gasHeight * 7,
   };
 }
