@@ -187,6 +187,18 @@ float inCorner(vec3 p, vec3 n) {
   return a.x * a.y * a.z * b.x * b.y * b.z;
 }
 
+/** Share of the sky's light that falls through the front window of a home onto a place inside. */
+float skyThrough(vec3 p, vec3 n, int slot) {
+  if (slot != 0) return 0.0;
+  float side = -sign(uLamps[0].x);
+  vec3 window = uLamps[0] + vec3(-0.25 * side, -0.58, 2.25);
+  vec3 from = normalize(vec3(0.5 * side, 0.62, 1.0));
+  vec2 at = p.xy + from.xy * (window.z - p.z) / from.z;
+  vec2 past = abs(at - window.xy) - vec2(1.25, 0.71);
+  float soft = 0.05 + 0.05 * (window.z - p.z);
+  return smoothstep(soft, -soft, max(past.x, past.y)) * max(dot(n, from), 0.0);
+}
+
 vec3 shaded() {
   int finish = int(vKind.x + 0.5);
   int slot = int(vKind.y + 0.5);
@@ -220,7 +232,10 @@ vec3 shaded() {
       float lies = neglect * (0.35 + 0.5 * smoothstep(0.5, 0.9, n.y));
       color = mix(color, mix(vec3(grayOf(color)), settling(), 0.35) * 0.9, lies);
     }
-    vec3 result = color * (uWindowLight * lit * (direct + around) + outside);
+    // Without lamps, the sky draws the window on the floor and the furniture.
+    vec3 sky = uNight * PI + uStarLight * skyAt(0.0, uStarDirection.y);
+    float fallen = (1.0 - min(lit, 1.0)) * skyThrough(vLocal, transpose(mat3(vPlace)) * n, slot);
+    vec3 result = color * (uWindowLight * lit * (direct + around) + outside + sky * fallen);
     // The pane shows a little of the land and the sky behind the eye.
     vec3 glass = normalize(mat3(vPlace)[2]);
     vec3 mirrored = reflect(-eye, glass);
@@ -238,7 +253,7 @@ vec3 shaded() {
       vec3 place = (vPlace * vec4(pane, 1.0)).xyz;
       float cloudy = texture(uNoise, place / 2.3).g * 0.6 + texture(uNoise, place * vec3(1.7, 0.35, 1.7)).r * 0.4;
       float below = 1.0 - smoothstep(-1.4, 0.1, pane.y - uLamps[slot].y);
-      float dirt = neglect * clamp(0.34 + 0.6 * (cloudy - 0.5) + 0.45 * below, 0.05, 0.86);
+      float dirt = neglect * clamp(0.2 + 0.6 * (cloudy - 0.5) + 0.4 * below, 0.04, 0.72);
       Light light = lightAt(place, normalize(turn[2]), standingShade(place), uPlain);
       result = mix(result, reflected(settling() * 0.85, light), dirt);
     }
@@ -503,7 +518,7 @@ precision highp float;
 uniform vec4 uPoolArea;
 in vec2 corner;
 in vec4 spot; // x, z, heading, reach
-in vec4 light; // color, height of the window above ground; or width, depth, 0, -1 for shade
+in vec4 light; // color, height of the window; or width, depth, 0, -1 for shade; or color, -2 for a beacon
 out vec2 vAt;
 flat out vec4 vLight;
 flat out float vReach;
@@ -526,6 +541,13 @@ flat in vec4 vLight;
 flat in float vReach;
 layout(location = 0) out vec4 outColor;
 void main() {
+  if (vLight.a < -1.5) {
+    // A beacon shines to all sides. Its light is softened, so that no hard spot lies under it.
+    float all = dot(vAt, vAt);
+    float rim = 1.0 - smoothstep(0.6, 1.0, sqrt(all) / vReach);
+    outColor = vec4(vLight.rgb * rim / pow(1.0 + all / 500.0, 1.5), 0.0);
+    return;
+  }
   if (vLight.a < 0.0) {
     vec2 q = abs(vAt) - vLight.xy * 0.5;
     float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0);

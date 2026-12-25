@@ -273,7 +273,10 @@ void main() {
       + (texture(uNoise, vec3(planet.x, planet.y * 3.0, planet.z) / 9000.0).g - 0.5) * 0.08;
     float belt = 0.5 + 0.5 * sin((along + wave / uBelts.x * 2.4) * uBelts.x * PI * 2.0 + 0.8);
     float streak = clamp(vGround.g * 0.55 + texture(uNoise, vec3(planet.x, planet.y * 5.0, planet.z) / 26000.0).a * 0.45, 0.0, 1.0);
-    color = mix(uPatch, uPlain, mix(1.0, smoothstep(0.15, 0.8, belt * 0.65 + streak * 0.5), uBelts.y));
+    // Under a high star the belts have to carry the picture alone, so their borders turn soft.
+    float soft = smoothstep(5000.0, 22000.0, away) * smoothstep(0.3, 0.75, dot(up, uStarDirection));
+    vec2 border = mix(vec2(0.15, 0.8), vec2(-0.1, 1.15), soft);
+    color = mix(uPatch, uPlain, mix(1.0, smoothstep(border.x, border.y, belt * 0.65 + streak * 0.5), uBelts.y));
     float foot = max(length(dFdx(planet)), length(dFdy(planet)));
     vec3 slope = billows(planet, foot);
     slope -= up * dot(slope, up);
@@ -321,6 +324,15 @@ void main() {
     n = normalize(mix(n, up, veil * 0.85));
     vec3 aside = vPosition - uDeckShade.xyz;
     float edge = length(aside) / max(uDeckShade.w, 1.0);
+    // Under a high star nothing casts a shadow, and only depth tells a hollow from a billow:
+    // light that comes back out of it has met more cloud and taken on more of its color.
+    float deep = 1.0 - smoothstep(0.08, 0.75, vGround.r + 0.5 * (texture(uNoise, planet / 5200.0).b - 0.5));
+    float overhead = smoothstep(0.3, 0.75, dot(up, uStarDirection));
+    // Seen whole, hollows would look like lichen. The belts stand out instead.
+    float whole = smoothstep(5000.0, 22000.0, away);
+    deep *= 1.0 - whole;
+    color = max(mix(uPlain, color, 1.0 + 1.3 * overhead * whole), 0.0);
+    color = pow(color, vec3(1.0 + 1.7 * deep * overhead)) * (1.0 - 0.3 * deep * overhead);
     color *= uDeckShade.w > 0.0 ? 1.0 - 0.5 * smoothstep(1.25, 0.55, edge) : 1.0;
   }
 

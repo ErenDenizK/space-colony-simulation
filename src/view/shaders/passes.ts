@@ -45,8 +45,8 @@ uniform float uShadowOn;
 uniform vec4 uGlow[GLOWS]; // position, softness
 uniform vec3 uGlowLight[GLOWS];
 uniform float uExposure;
-/** Brightness, as the eye sees it, that lit haze only approaches. */
-const float GLOW_LIMIT = 0.05;
+/** Brightness, as the eye sees it, that lit haze only approaches: near the ground and from orbit. */
+const vec2 GLOW_LIMIT = vec2(0.011, 0.05);
 uniform float uGlowBoost;
 in vec2 vUv;
 layout(location = 0) out vec4 outLight;
@@ -334,10 +334,14 @@ void main() {
     float place = pow(clamp((b - t0) / max(t1 - t0, 1.0), 0.0, 1.0), 1.0 / crowd) * float(STEPS);
     int k = int(place);
     vec3 way = mix(along[min(k, STEPS)], along[min(k + 1, STEPS)], fract(place));
-    glow += uGlowLight[g] * scatter * sum / (4.0 * PI) * way * uGlowBoost;
+    // Dust and gas swallow what is thrown far, so the night beyond the town stays blue.
+    float far = h / (150.0 + 0.13 * length(to));
+    glow += uGlowLight[g] * scatter * sum / (4.0 * PI) * way * uGlowBoost / (1.0 + far * far);
   }
   // The eye gets used to a bright town. Without this, a large one would drown in its own haze.
-  light += glow / (1.0 + dot(glow, vec3(0.333)) * uExposure / GLOW_LIMIT);
+  // Down in the haze, a halo as bright as from orbit would turn the whole blue night brown.
+  float limit = mix(GLOW_LIMIT.x, GLOW_LIMIT.y, highAbove());
+  light += glow / (1.0 + dot(glow, vec3(0.333)) * uExposure / limit);
 
   outLight = vec4(light, stored);
   outKept = vec4(kept, 1.0);

@@ -162,6 +162,10 @@ export interface TargetWindow {
 const SHADOW_HALVES = [15, 120, 700, 6500];
 /** How far the lamp of the target room is followed, in meters. */
 const LAMP_REACH = 80;
+/** Color and strength of a beacon that still burns over a dead town. */
+const BEACON_LIGHT: readonly [number, number, number] = [9, 1.5, 0.9];
+/** How much of that light reaches the ground below the mast. */
+const BEACON_POOL = 0.006;
 const GLOWS = 6;
 const WARM: Rgb = [1, 0.62, 0.27];
 const NIGHT_BLUE: Rgb = [0.2, 0.42, 1];
@@ -1082,6 +1086,15 @@ export class Stage {
     }
   }
 
+  /** Beacons of masts that nobody feeds any more. */
+  private beacons(): Vector3[] {
+    return this.placements.flatMap((p, row) =>
+      p.kind === 'mast' && (this.lights[row * MAX_WINDOW_SLOTS] ?? 0) <= 0
+        ? [this.toWorld(p, objectModel(p.kind, p.variant).windows[0]!.center)]
+        : [],
+    );
+  }
+
   private buildSparks(): void {
     this.sparks?.geometry.dispose();
     this.sparks?.removeFromParent();
@@ -1089,13 +1102,11 @@ export class Stage {
     const facings: number[] = [];
     const tints: number[] = [];
     // The beacon on the mast has its own small source, so it outlives the people.
-    this.placements.forEach((p, row) => {
-      if (p.kind !== 'mast' || (this.lights[row * MAX_WINDOW_SLOTS] ?? 0) > 0) return;
-      const at = this.toWorld(p, objectModel(p.kind, p.variant).windows[0]!.center);
+    for (const at of this.beacons()) {
       positions.push(at.x, at.y + 0.1, at.z);
       facings.push(0, 0, 0, 6);
-      tints.push(0.5, 0.13, 0.09);
-    });
+      tints.push(0.8, 0.17, 0.11);
+    }
     for (const w of this.litWindows()) {
       const n = new Vector3(Math.sin(w.heading), 0, Math.cos(w.heading));
       const at = w.center.clone().addScaledVector(n, 0.4);
@@ -1120,7 +1131,13 @@ export class Stage {
     const glow = this.shared.uGlow!.value as Vector4[];
     const glowLight = this.shared.uGlowLight!.value as Vector3[];
     glowLight.forEach((light) => light.set(0, 0, 0));
-    if (windows.length === 0) return;
+    if (windows.length === 0) {
+      const beacon = this.beacons()[0];
+      if (!beacon) return;
+      glow[0]!.set(beacon.x, beacon.y, beacon.z, 14);
+      glowLight[0]!.set(...BEACON_LIGHT).multiplyScalar(1.6);
+      return;
+    }
     // A few rounds of k-means, started from windows that lie far apart.
     const centers: Vector3[] = [windows[0]!.center.clone()];
     while (centers.length < Math.min(GLOWS, windows.length)) {
@@ -1190,6 +1207,13 @@ export class Stage {
         w.height + 0.4,
       );
       reach = Math.max(reach, Math.abs(w.center.x) + far, Math.abs(w.center.z) + far);
+    }
+    // The last light of a dead town catches the roofs around the mast.
+    for (const at of lights.length > 0 ? [] : this.beacons()) {
+      const far = 95;
+      spots.push(at.x, at.z, 0, far);
+      lights.push(...BEACON_LIGHT.map((c) => c * BEACON_POOL), -2);
+      reach = Math.max(reach, Math.abs(at.x) + far, Math.abs(at.z) + far);
     }
     for (const [row, p] of this.placements.entries()) {
       if ((this.grown[row] ?? 0) <= 0.3) continue;
@@ -1409,7 +1433,10 @@ export class Stage {
     const near = (key * Math.PI) / (white * total);
     // From orbit the lit side is in view, so the eye settles for it.
     const orbit = star
-      ? 4.1 / Math.pow(star.irradiance * (0.35 + lerp(ground, 0.78, deck)), 0.85)
+      ? 4.1 /
+        Math.pow(star.irradiance * (0.35 + lerp(ground, 0.78, deck)), 0.85) /
+        // A deck under a high star is the brightest thing there is.
+        (1 + 0.8 * (look.cloudWorld ? 1 : deck) * smoothstep(0.35, 0.85, sine))
       : near;
     const exposure = Math.exp(lerp(Math.log(near), Math.log(orbit), height));
     this.exposureNow = exposure;
