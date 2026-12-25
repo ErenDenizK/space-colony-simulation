@@ -136,7 +136,11 @@ export function entrance(parts: PartBin, options: EntranceOptions): Entrance {
     bench.add('lining', softBox([half * 2, high, 0.02], [0, y, far], 0), PALETTE.shellInside);
     bench.add('lining', softBox([half * 2, 0.02, long], [0, ceiling, z], 0), PALETTE.shellInside);
     bench.add('hard', softBox([half * 2, 0.04, long], [0, floor - 0.02, z], 0), PALETTE.fitting);
-    bench.add('glow', softBox([0.7, 0.03, 0.14], [doorAside, ceiling - 0.025, z], 0), PALETTE.linen);
+    bench.add(
+      'glow',
+      softBox([0.7, 0.03, 0.14], [doorAside, ceiling - 0.025, z], 0),
+      PALETTE.linen,
+    );
   }
   for (const side of grips)
     grabRail(

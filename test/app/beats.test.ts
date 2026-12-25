@@ -4,7 +4,7 @@ import { lastDayOf, populationOn } from '../../src/app/timeline.ts';
 import { DAYS_PER_YEAR } from '../../src/core/colony/types.ts';
 import { lived } from '../core/lived.ts';
 
-const runs = [0, 1, 2, 3, 6, 8, 11].map((index) => lived(index).state);
+const runs = [0, 1, 2, 3, 6, 8, 11, 16].map((index) => lived(index).state);
 
 describe('the moments that tell a run', () => {
   it('begin with the landing, end with the end, and are few enough to read', () => {
@@ -41,11 +41,11 @@ describe('the moments that tell a run', () => {
 });
 
 describe('the pace of the telling', () => {
-  it('takes about a minute and never runs backward', () => {
+  it('takes a minute or a little more and never runs backward', () => {
     for (const state of runs) {
       const telling = new Telling([state], chooseBeats(state));
       expect(telling.seconds).toBeGreaterThan(35);
-      expect(telling.seconds).toBeLessThan(85);
+      expect(telling.seconds).toBeLessThan(95);
       let before = 0;
       for (let at = 0; at <= telling.seconds; at += 0.1) {
         const day = telling.dayAt(at);

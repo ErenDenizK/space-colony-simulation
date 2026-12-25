@@ -5,7 +5,7 @@ import { checkPlanet } from '../../src/core/planet/check.ts';
 import {
   auroraLatitude,
   beltDose,
-  beltDoseAtWork,
+  beltDoseOutside,
   cutoffGigavolts,
   deriveGiant,
   fieldShield,
@@ -19,6 +19,7 @@ import {
 import { deriveSupply, hillShare, moonPeriodHours } from '../../src/core/planet/orbits.ts';
 import type { PlanetParameters } from '../../src/core/planet/parameters.ts';
 import { derivePlanet } from '../../src/core/planet/physics.ts';
+import { HOURS_OUTSIDE } from '../../src/core/planet/rays.ts';
 import { PRESETS, findPreset } from '../../src/core/planet/presets.ts';
 
 const mars = findPreset('mars').parameters;
@@ -172,12 +173,13 @@ describe('fields and belts', () => {
     expect(fieldShield(1033, 14.9)).toBeGreaterThan(0.4);
   });
 
-  it('close the outside of Io and Europa, half of Ganymede, and none of Callisto', () => {
-    const share = (radii: number) => outsideShare(beltDoseAtWork(beltDose(1, radii), 0));
+  it('close the outside of Io, Europa, and Ganymede, and none of Callisto', () => {
+    const share = (radii: number) =>
+      outsideShare(beltDoseOutside(beltDose(1, radii), 0, HOURS_OUTSIDE));
     expect(share(5.9)).toBe(0.25);
     expect(share(9.4)).toBe(0.25);
-    expect(share(15)).toBeGreaterThan(0.3);
-    expect(share(15)).toBeLessThan(0.6);
+    expect(share(15)).toBe(0.25);
+    expect(share(20)).toBeGreaterThan(0.9);
     expect(share(26.3)).toBe(1);
   });
 
