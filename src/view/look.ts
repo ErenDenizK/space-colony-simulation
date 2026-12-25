@@ -159,7 +159,7 @@ function blendWeighted(parts: readonly (readonly [Rgb, number])[]): Rgb {
   return sum > 0 ? [out[0] / sum, out[1] / sum, out[2] / sum] : [0.4, 0.4, 0.4];
 }
 
-const RUST: Rgb = [0.52, 0.255, 0.125];
+const RUST: Rgb = [0.53, 0.235, 0.11];
 const SAND: Rgb = [0.6, 0.44, 0.27];
 const BASALT: Rgb = [0.235, 0.215, 0.205];
 /** Bright rock with little iron, as in the highlands of the Moon. */
@@ -167,10 +167,10 @@ const PALE_ROCK: Rgb = [0.47, 0.445, 0.415];
 /** Rock rich in iron that never rusted. */
 const DARK_ROCK: Rgb = [0.15, 0.138, 0.135];
 /** Olivine and its dust, on dry worlds with some air. */
-const OLIVE: Rgb = [0.33, 0.315, 0.2];
+const OLIVE: Rgb = [0.305, 0.292, 0.165];
 const LOAM: Rgb = [0.34, 0.285, 0.215];
 const TAR: Rgb = [0.36, 0.215, 0.1];
-const SULFUR: Rgb = [0.66, 0.53, 0.2];
+const SULFUR: Rgb = [0.7, 0.55, 0.16];
 const ICE_ROCK: Rgb = [0.4, 0.43, 0.47];
 const SNOW: Rgb = [0.78, 0.82, 0.87];
 const CREAM: Rgb = [0.8, 0.7, 0.55];
@@ -471,7 +471,7 @@ function groundLook(
   const tar = smoothstep(0.005, 0.05, facts.air.ch4) * 1.6;
   const sulfur = smoothstep(0.8, 3, internalHeat) * 1.2;
   const ice = smoothstep(190, 70, kelvin) * 1.6;
-  const plain = blendWeighted([
+  const materials: [Rgb, number][] = [
     [RUST, rust * 2],
     [SAND, sand * 0.8],
     [bedrock, basalt * 0.45],
@@ -480,7 +480,15 @@ function groundLook(
     [TAR, tar],
     [SULFUR, sulfur],
     [ICE_ROCK, ice],
-  ]);
+  ];
+  // One material rules the plains and another shows in the bare regions. An even mix of
+  // everything would give every world the same beige.
+  const ruling = materials.map(([color, share]): [Rgb, number] => [color, share ** 2]);
+  const plain = blendWeighted(ruling);
+  const strongest = Math.max(...materials.map(([, share]) => share));
+  const second = blendWeighted(
+    ruling.filter(([, share]) => share < strongest * strongest).concat([[bedrock, 0.05]]),
+  );
   const rock = mix(scale(plain, 0.82), BASALT, 0.18);
   const pale = mix(scale(plain, 1.35), CREAM, 0.3);
   const red: Rgb = [rock[0] * 1.02, rock[1] * 0.78, rock[2] * 0.68];
@@ -493,7 +501,7 @@ function groundLook(
   return {
     plain,
     // Dark sand and old lava gather in some regions, as on Mars.
-    patch: mix(mix(scale(plain, 0.8), red, 0.35), scale(bedrock, 0.95), 0.42 * (1 - frost)),
+    patch: mix(mix(scale(plain, 0.8), red, 0.3), scale(second, 0.9), 0.6 * (1 - frost)),
     strata: [
       scale(rock, 0.74),
       pale,
