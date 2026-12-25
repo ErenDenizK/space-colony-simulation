@@ -42,6 +42,7 @@ function modelIn(store: MotionStore, tracks = tracksOf()): ModelJoints {
     strays: 0,
     motions: MOTIONS_OF_TEST,
     bones: [2, 0, 1],
+    binds: null,
     address: store.add(tracks),
     request: () => {},
   };

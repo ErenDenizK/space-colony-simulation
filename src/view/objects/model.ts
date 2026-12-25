@@ -90,6 +90,8 @@ export interface ModelJoints {
   motions: Readonly<Record<string, MotionEntry>>;
   /** The bone of each joint, if the object is one body that can be posed live. */
   bones: readonly number[] | null;
+  /** With `bones`: see `JointsEntry.binds`. */
+  binds: readonly number[] | null;
   /** Where the motions begin in the texture of `motions.ts`. Null until they are there. */
   address: number | null;
   /** Asks for them. Does nothing if they are there or on their way. */
