@@ -40,6 +40,9 @@ const HARDSHIP: Record<ShortageKind, number> = {
   lift: 0.9,
 };
 
+/** Trust in the town below which people of a quarter lose heart. */
+const GRUDGE_BELOW = 0.6;
+
 const KNOWLEDGE_STEPS: readonly { level: number; text: string; lost: string }[] = [
   {
     level: 0.45,
@@ -92,14 +95,16 @@ function updateMood(context: ColonyContext, people: readonly Person[]): void {
   const emptiness = 0.2 * lost * lost;
   const shared = 0.68 - load * 0.55 - grief - emptiness - 0.18 * society.rationing - dark - alone;
   const grudges = new Map(
-    state.town.quarters.map(({ id, trust }) => [id, 0.3 * clamp(0.6 - trust, 0, 1)]),
+    state.town.quarters
+      .filter(({ trust }) => trust < GRUDGE_BELOW)
+      .map(({ id, trust }) => [id, 0.3 * (GRUDGE_BELOW - trust)]),
   );
   let total = 0;
   for (const person of people) {
     const bonds =
       (person.partner === null ? -0.02 : 0.05) + Math.min(person.children.length, 3) * 0.015;
     const home = currentHome(person) === null ? -0.12 : 0;
-    const grudge = grudges.get(quarterOf(state, person) ?? -1) ?? 0;
+    const grudge = grudges.size === 0 ? 0 : (grudges.get(quarterOf(state, person) ?? -1) ?? 0);
     const target = clamp(shared + bonds + home + person.temperament - grudge, 0, 1);
     person.morale += (target - person.morale) * 0.09;
     total += person.morale;

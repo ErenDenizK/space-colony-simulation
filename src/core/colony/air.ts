@@ -43,6 +43,7 @@ const ROOM_CUBIC_METERS: Partial<Record<StructureKind, number>> = {
   foundry: 1_200,
   'electronics-works': 2_500,
 };
+const ROOM_KINDS = Object.keys(ROOM_CUBIC_METERS) as StructureKind[];
 /** Nitrogen in the plants and the water of one greenhouse, 0.15 kg per square meter (invented). */
 const BED_NITROGEN = 90;
 
@@ -107,10 +108,11 @@ function outwardPush(facts: PlanetFacts): number {
 export function dailyLeak(context: ColonyContext): number {
   const { state, facts } = context;
   let leak = 0;
-  for (const { kind, status, condition } of state.structures) {
-    const volume = ROOM_CUBIC_METERS[kind];
-    if (volume === undefined || status === 'ruined') continue;
-    leak += volume * (1 + LEAK_OF_AGE * (1 - condition));
+  for (const kind of ROOM_KINDS) {
+    let worn = 0;
+    const rooms = standing(state, kind);
+    for (const { condition } of rooms) worn += 1 - condition;
+    leak += ROOM_CUBIC_METERS[kind]! * (rooms.length + LEAK_OF_AGE * worn);
   }
   return (
     leak *
@@ -201,9 +203,11 @@ export function nitrogenCapacity(context: ColonyContext): number {
 }
 
 /** Nitrogen that a council wants to own: full rooms, a reserve, and what is lost until a ship. */
-export function nitrogenTarget(context: ColonyContext): number {
+export function nitrogenTarget(
+  context: ColonyContext,
+  { leaks, beds } = dailyNitrogenLoss(context),
+): number {
   const { state } = context;
-  const { leaks, beds } = dailyNitrogenLoss(context);
   const waiting =
     nitrogenSource(context.facts) !== 'none'
       ? 0.5
@@ -216,9 +220,9 @@ export function nitrogenTarget(context: ColonyContext): number {
 
 /** Nitrogen that the plants should win in a day: what is lost, and what is missing, over two years. */
 export function nitrogenWanted(context: ColonyContext): number {
-  const { leaks, beds } = dailyNitrogenLoss(context);
-  const missing = Math.max(0, nitrogenTarget(context) - context.state.stocks.nitrogen);
-  return leaks + beds + missing / (2 * DAYS_PER_YEAR);
+  const loss = dailyNitrogenLoss(context);
+  const missing = Math.max(0, nitrogenTarget(context, loss) - context.state.stocks.nitrogen);
+  return loss.leaks + loss.beds + missing / (2 * DAYS_PER_YEAR);
 }
 
 /** Years until the rooms can no longer be filled. Infinite where the plants keep up. */

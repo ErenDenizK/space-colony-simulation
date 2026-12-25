@@ -39,9 +39,6 @@ function emptyShares(): Record<Occupation, number> {
   return { engineer: 0, grower: 0, medic: 0, builder: 0, miner: 0, teacher: 0 };
 }
 
-/** Share of the engineers who leave their machines for the beds in a famine (invented). */
-const SENT_TO_BEDS = 0.6;
-
 function measureCapacity(context: ColonyContext): Record<Occupation, number> {
   const { state } = context;
   const capacity = emptyShares();
@@ -142,13 +139,6 @@ export const laborSystem: ColonySystem = {
     // Without spare parts everything else stops too, so the workshops join the first rank.
     const urgent = context.state.shortages.parts !== undefined;
     if (urgent) demand.engineer += measureIndustryDemand(context, ['workshop']);
-    // When the stores are empty, whoever can still stand goes into the greenhouses.
-    if (context.state.shortages.food) {
-      const wanted = Math.max(0, demand.grower - capacity.grower) / HELPER_SHARE;
-      const sent = Math.min(capacity.engineer * SENT_TO_BEDS, wanted);
-      capacity.engineer -= sent;
-      capacity.grower += sent * HELPER_SHARE;
-    }
     const coverage = emptyShares();
     const missing = emptyShares();
 
