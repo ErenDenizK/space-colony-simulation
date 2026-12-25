@@ -17,13 +17,13 @@ import {
 import { shipTrouble } from '../burden.ts';
 import {
   countOf,
+  endStructure,
   eventsOf,
   listOf,
   living,
   move,
   pluralOf,
   record,
-  setStatus,
   spokenDays,
   standing,
   typeOf,
@@ -302,10 +302,7 @@ function closeRooms(context: ColonyContext): void {
   for (const structure of closed) {
     // The pumps cannot reach the last tenth.
     loseAir(context, structure, 0.1);
-    setStatus(state, structure, 'ruined');
-    structure.condition = 0;
-    structure.repair = 0;
-    structure.brokenBy = event;
+    endStructure(state, structure, 'taken apart', event);
   }
 }
 

@@ -29,7 +29,7 @@ export const BED_UNIT = 64;
 export interface Neglect {
   /** Grows with the years since anyone cared for it. */
   neglect: number;
-  /** 0 is whole, 1 is a wreck. Only ruined structures have it. */
+  /** 0 is whole, 1 is a wreck, or a bare floor where people took it apart. */
   wreck: number;
 }
 
@@ -61,6 +61,11 @@ export function packNeglect({ neglect, wreck }: Neglect, beds?: Beds | null, hoa
   const steps = (value = 0): number => Math.round(clamp(value, 0, 1) * BED_STEPS);
   const base = BED_STEPS + 1;
   return BED_UNIT * (steps(beds?.straw) + base * (steps(beds?.bare) + base * steps(hoar))) + worn;
+}
+
+/** The wreckage in a packed number, from 0 to 1. */
+export function wreckIn(packed: number): number {
+  return Math.floor((packed % BED_UNIT) / 2) / WRECK_STEPS;
 }
 
 /** From `day` on, somebody cares for the structure or nobody does. */
@@ -121,7 +126,8 @@ export class NeglectRecord {
     for (const structure of state.structures) {
       this.turns.set(structure.id, this.turnsOf(structure));
       const ruin = structure.timeline.find((change) => change.status === 'ruined');
-      if (ruin) this.ruined.set(structure.id, ruin.day);
+      // A reactor without fuel stands as it stood. It only gathers dust.
+      if (ruin && ruin.ending !== 'spent') this.ruined.set(structure.id, ruin.day);
     }
   }
 

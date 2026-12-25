@@ -3,7 +3,7 @@ import { setStatus } from '../../src/core/colony/colony.ts';
 import { STRUCTURE_TYPES } from '../../src/core/colony/content.ts';
 import { foundColony, stepColony } from '../../src/core/colony/engine.ts';
 import { maintenanceSystem } from '../../src/core/colony/systems/maintenance.ts';
-import type { ColonyContext, ColonyState, Sample } from '../../src/core/colony/types.ts';
+import type { ColonyContext, ColonyState, Ending, Sample } from '../../src/core/colony/types.ts';
 import { createExperiment } from '../../src/core/experiment.ts';
 import { generatePlanet } from '../../src/core/planet/generate.ts';
 import { PRESETS } from '../../src/core/planet/presets.ts';
@@ -18,7 +18,10 @@ function forget(state: ColonyState): void {
   for (const sample of state.history) Object.assign(sample, { lifeSupport: 0, farming: 0 });
   for (const sample of state.history) sample.industry = 0;
   for (const { timeline } of state.structures)
-    for (const change of timeline) delete change.workFrom;
+    for (const change of timeline) {
+      delete change.workFrom;
+      delete change.ending;
+    }
 }
 
 /** Everything that happened, day by day. */
@@ -95,6 +98,29 @@ describe('the record for the picture', () => {
           if (workFrom > day + 50) waited += 1;
         });
     expect(waited).toBeGreaterThan(0);
+  });
+
+  it('says how each ruin ended, and the log agrees', () => {
+    const TOLD: Record<Ending, RegExp> = {
+      'taken apart': /is taken apart (for|so that)|keeps (its|their) parts|The council closes/,
+      spent: /burned the last of its fuel/,
+      fallen: /is worn out|is given up/,
+      burned: /[Ff]ire/,
+      struck: /meteorite/,
+      'cut loose': /cuts loose/,
+    };
+    const seen = new Set<Ending>();
+    for (let i = 0; i < 8; i += 1) {
+      const { state } = lived(i);
+      for (const { timeline, brokenBy } of state.structures)
+        for (const { status, ending } of timeline) {
+          expect(ending !== undefined).toBe(status === 'ruined');
+          if (!ending) continue;
+          expect(state.log[brokenBy!]!.text).toMatch(TOLD[ending]);
+          seen.add(ending);
+        }
+    }
+    expect([...seen]).toEqual(expect.arrayContaining(['taken apart', 'spent', 'fallen']));
   });
 
   it('lets a machine wait for as long as there is nothing to mend it with', () => {

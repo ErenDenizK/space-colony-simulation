@@ -109,11 +109,32 @@ A `Town` holds everything about one settlement that the graphics card needs: obj
 
 ### Windows and people
 
-`household.ts` furnishes the rooms around the window that the descent ends at. The work of the resident decides the things, the family sits beside them, and the food and power of the colony decide what is on the shelf. `traffic.ts` sends those who are neither at home nor asleep along the paths. Both choose by person, so the same person always does the same.
+`household.ts` furnishes the rooms around the window that the descent ends at. The work of the resident decides the things, the family sits beside them, and the food and power of the colony decide what is on the shelf. It chooses by person, so the same person always does the same.
 
 A visitor can follow one person. The way down then ends at their window: when they move, the eye turns to the new house, and after their death it stays at the last one. `lives.ts` finds the lives that are worth following and writes them down from the record.
 
 `windows.ts` gives every person a window. It is lit while they are awake at home, so a dying colony goes dark light by light. When power is short, the simulation cuts off industry first, then farms, and homes last, and the lamps show it. From far away a window becomes a point of light of fixed size that dims with distance, so that it neither flickers nor disappears.
+
+### Errands
+
+Nobody walks outside without a reason, and the record holds it. `errands.ts` finds the reasons of any day in the finished run, so a day has the same errands whether a visitor plays, plays back, or jumps. Each person follows the first reason that they have: a new stone, a stone on the day of the year, the ship, something broken, a newborn, school, somebody close in another house, a partner to walk with, and work.
+
+- **What is true and what is read into it.** That somebody lost a brother 26 days ago is in the record. That they are on the way at this very hour is how the picture reads it, as for the lamps in the rooms. No event may follow from it.
+- **Who mourns and who is visited** comes from `ties.ts`. Family and friends who still spoke with the dead go to the new stone. On the day of every later year it is one person, the closest who is left. Nobody visits a person whom they don't speak to.
+- **Nobody is in two places.** Whoever is on an errand is not in a room and not on the bench, and whoever is followed stays at the window.
+- **Places.** `places.ts` knows every place that people go to: doors, the stair of the ship, the square, and the front of every stone, with a way through the gaps of the field. A way between two places follows both of their paths and crosses over where they meet.
+- **Figures outlast errands.** At the speed of the telling, a month passes in the blink of an eye, and a walk through the town takes a hundred years. So `traffic.ts` keeps figures, and four times a second it finds out whom each of them can be now: somebody with the same errand, somebody on the same way, or a resident of the house that they walk to. A figure comes out of a door and goes in at a door. Only when hardly anybody is alive does one vanish on its way.
+- **When the years stand still,** everybody gets an errand of that day, and new groups set out within 25 seconds.
+- **At most 44 people** are drawn outside. Rare errands come first, then those near the place that the eye goes to.
+- **Company.** Children below nine go to school with a parent or an older child of the house, couples walk side by side, and in front of a door they fall in behind each other.
+
+`outdoorsOn` holds back all errands that can wait. A stone, a ship, a repair, and a newborn cannot.
+
+### Asking
+
+A click or a tap that does not pull the eye asks what lies under it. `view.ask` first gives everybody outside an errand of the shown day. Then `asking.ts` finds the walker, the bench, the stone, or the building there: people win over things, and a wall hides what is behind it. `answers.ts` turns that into one to three sentences. Each is read from the log, the timelines, and the ties, on the shown day and never later. A figure that stands for nobody just now gives no answer.
+
+The page puts the answer in the place of the line under the name, stops the years, and offers to follow whoever was meant. The next move through time or space clears it.
 
 ### Signs
 
@@ -127,7 +148,13 @@ A visitor should see how a colony fares before the log says it. `signs.ts` reads
 - **Beds turn yellow, then bare.** A disease of the crops starts in one tunnel and reaches the others within 40 days. Sick beds are cut within 60 days and grow back within 120. Two small numbers per tunnel travel beside its wear in `state.y` (`packNeglect`): from 0 to 1 neglect, in steps of 2 wreckage, from 64 upward the beds, from 4096 upward the frost on the walls. So no object is built anew. The light behind the film takes the color of what grows there.
 - **Frost settles on what is cold.** Where air lies frozen on the ground, the wall of a heated house is still some degrees too warm for frost. `warmth.ts` turns the walls white within months after the last resident left, a machine stopped, or a tunnel went dark. How fast follows from the heat that a cold wall radiates.
 - **Warm things keep the ground bare.** Rings around reactors, heat wells, and, where there is hardly any air, homes. Only the radiated share of the heat counts, because wind carries off the rest. A ring grows with the cube root of time, as fast as the light can turn the frozen air into gas. `town.ts` draws the rings into the green channel of the map that has the paths in red, and only when a ring has moved by a twenty-fourth.
-- **The bench is empty.** When morale is below 0.45, nobody sits and looks at the town. The two on the bench are the largest people in the picture, and of all signs this one tells best how a colony will end. `outdoorsOn` says which share of the usual walks remains on a day: none for five days after a flare whose rays reach the ground, fewer in deep storms, 40% in a serious outbreak. Only the bench asks it so far.
+- **The bench is empty.** When morale is below 0.45, nobody sits and looks at the town. The two on the bench are the largest people in the picture, and of all signs this one tells best how a colony will end. `outdoorsOn` says which share of the usual walks remains on a day: none for five days after a flare whose rays reach the ground, fewer in deep storms, 40% in a serious outbreak. The bench and the errands ask it.
+
+### Marks
+
+What happened to a town stays visible in it. `marks.ts` reads the finished run and answers for any day what each building bears. All marks of one building are one whole number, and it travels above the tone of its paint in `state.w`: `tone + 4 · marks`. The shader takes it apart again with `toneOf` and `markOf`. So a mark costs no attribute, no texture, and no draw call.
+
+- **Three ways to end.** The record says how each building ended (`StatusChange.ending`). What fell to age or was given up leans and rusts, as before. What people took apart sinks from the top down within 240 days to its floor and walls of about a meter, cut in the shader of objects (`isCarriedOff`). A reactor without fuel stands as it stood and gathers dust. What a platform cuts loose is gone.
 
 ### Storms
 
@@ -141,7 +168,7 @@ Between orbit and the window there is one place to stand: the heap of soil that 
 
 - `neglect.ts` counts how long nobody has looked after a building. Its number reaches the shader of objects, which turns it into dust, rust, missing panels, and at last a wreck.
 - `rotors.ts` turns the blades of a turbine as fast as the wind and its state allow.
-- `doors.ts` lets people go into the halls: the door opens for whoever stands in front of it, and closes behind them.
+- `doors.ts` lets people go in and out: the door of a hall opens for whoever stands in front of it, and closes behind them. Houses and greenhouses have no door that opens yet, so people go through the closed one.
 - `objects/motions.ts` keeps the motions of all objects in one texture, and `shaders/motion.ts` plays them. The first rows of that texture are written anew in every frame, for bodies that are posed one by one. See "Objects that move" in [objects.md](objects.md).
 - The picture has the focus of a real lens. It is wide open by night and narrow by day, so near things blur against the town only when the light is low. `Stage` reads the distance from the pose of the eye and leaves the pass out where nothing would blur.
 
@@ -184,6 +211,10 @@ A worker (`src/app/worker.ts`) runs colonies and builds worlds, so that the pict
 ## The telling
 
 A run writes thousands of lines, far more than anyone can read in a minute. `beats.ts` chooses about nine moments that carry the story: those that cost or changed the most, spread over the years, with few of the same kind. `Telling` maps seconds to days: time slows down at each moment for as long as it takes to read, and hurries on in between. With two futures, it says for each moment which of them it belongs to.
+
+The first moment is the landing. It has no cause in the log, so `founding.ts` gives it one: the fact about this world that decides most. Every fact there has a condition and a weight, and no text belongs to a certain planet. The first storm, quake, flare, or impact that is told says what in this world does it.
+
+The years wait until the eye is in its place (`awaited` in `main.ts`). For the first colony on a planet, `opening.ts` leads the eye past the window of one person. `known.ts` chooses the person and writes the sentence about them under the name of the planet. While the years pass, it is written for the day of the last told moment, so it never changes by itself.
 
 ## Dependencies
 
