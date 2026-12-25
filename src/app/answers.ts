@@ -1,0 +1,234 @@
+/**
+ * What the picture answers when a visitor points at somebody, at a stone, or at a building.
+ *
+ * Every sentence states what the record holds. Only that somebody is on the way at this very hour
+ * is how the picture reads it, as it does for the lamps in the rooms.
+ */
+
+import { countOf, listOf, structureName } from '../core/colony/colony.ts';
+import {
+  DAYS_PER_YEAR,
+  type ColonyState,
+  type Occupation,
+  type Person,
+  type Structure,
+} from '../core/colony/types.ts';
+import type { Asked } from '../view/asking.ts';
+import { GROWN, type Errand } from '../view/errands.ts';
+import { statusAt } from '../view/windows.ts';
+import { HOW_ONE_DIES } from './people.ts';
+
+export interface Reply {
+  readonly text: string;
+  /** Whose life can be followed from here on. */
+  readonly person: number | null;
+}
+
+/** What each trade does, for whoever is on the way to it. */
+const TRADES: Record<Occupation, string> = {
+  grower: 'grows the food',
+  medic: 'looks after the sick',
+  teacher: 'teaches the children',
+  miner: 'digs in the ground',
+  engineer: 'keeps the machines running',
+  builder: 'builds the houses',
+};
+const SMALL = ['Nobody', 'One person', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight'];
+/** From this many days on, a time is told in years. */
+const LONG_AGO = 1.5 * DAYS_PER_YEAR;
+
+const yearOf = (day: number): number => Math.floor(day / DAYS_PER_YEAR);
+const firstName = ({ name }: Person): string => name.split(' ')[0]!;
+const ageOn = ({ bornDay }: Person, day: number): number =>
+  Math.floor((day - bornDay) / DAYS_PER_YEAR);
+const homeOn = ({ homes }: Person, day: number): number | null =>
+  homes.findLast((home) => home.day <= day)?.house ?? null;
+const isHere = ({ arrivedDay, bornDay, end }: Person, day: number): boolean =>
+  arrivedDay <= day && bornDay <= day && (!end || end.day > day);
+
+/** A stretch of time in the unit that says it best. */
+function span(days: number): string {
+  if (days < 100) return countOf(Math.max(1, Math.round(days)), 'day');
+  if (days < LONG_AGO) return countOf(Math.round(days / 30.4), 'month');
+  return countOf(Math.floor(days / DAYS_PER_YEAR), 'year');
+}
+const ago = (days: number): string => (days < 1 ? 'today' : `${span(days)} ago`);
+
+/** What somebody is to a person, in one word, or null if they are not family. */
+export function wordFor(person: Person, other: Person, day: number): string | null {
+  const [woman, man] = [other.female, !other.female];
+  if (person.children.includes(other.id)) return woman ? 'daughter' : 'son';
+  if (person.parents?.includes(other.id)) return woman ? 'mother' : 'father';
+  if (person.parents?.some((id) => other.parents?.includes(id))) return man ? 'brother' : 'sister';
+  const isPartner = person.partners.some(
+    ({ id, from, until, end }) =>
+      id === other.id && from <= day && (until === null || until > day || end === 'died'),
+  );
+  return isPartner ? 'partner' : null;
+}
+
+/** Writes the sentences of one day of one record. */
+class Words {
+  private readonly state: ColonyState;
+  private readonly day: number;
+
+  constructor(state: ColonyState, day: number) {
+    this.state = state;
+    this.day = day;
+  }
+
+  private person(id: number): Person {
+    return this.state.people[id]!;
+  }
+
+  /** "his mother Mei", or the whole name of somebody who is no family. */
+  private relative(person: Person, other: Person): string {
+    const word = wordFor(person, other, this.day);
+    return word ? `${person.female ? 'her' : 'his'} ${word} ${firstName(other)}` : other.name;
+  }
+
+  /** Whether somebody has nobody of their closest family here. */
+  private isAlone(person: Person): boolean {
+    return !this.state.people.some(
+      (other) =>
+        other !== person && isHere(other, this.day) && wordFor(person, other, this.day) !== null,
+    );
+  }
+
+  private place(structure: number): string {
+    return structureName(this.state.structures[structure]!);
+  }
+
+  /** Why one of the people on an errand is outside. */
+  walker(id: number, { kind, people, to, about, home }: Errand, homeward: boolean): string {
+    const { day } = this;
+    const person = this.person(id);
+    const name = `${person.name}, ${ageOn(person, day)},`;
+    const others = people.filter((other) => other !== id).map((other) => this.person(other));
+    const company =
+      others.length > 0
+        ? ` with ${listOf(others.map((other) => this.relative(person, other)))}`
+        : '';
+    const goes = homeward ? 'comes from' : 'goes to';
+    const target = about === undefined ? null : this.person(about);
+    const house = homeOn(person, day);
+    const lives = house === null ? '' : ` ${firstName(person)} lives in ${this.place(house)}.`;
+    switch (kind) {
+      case 'new stone':
+      case 'old stone':
+        return `${name} ${goes} the stone of ${this.relative(person, target!)}${company}. ${firstName(target!)} died ${ago(day - target!.end!.day)}.`;
+      case 'from the ship':
+        return `${name} came by ship ${ago(day - person.arrivedDay)}${company}.${lives}`;
+      case 'to the ship':
+        return `${name} goes home by ship in ${span(person.end!.day - day)}${company}, after ${span(day - Math.max(0, person.bornHere ? person.bornDay : person.arrivedDay))} here.`;
+      case 'repair': {
+        const broken = this.state.structures[(to as { structure: number }).structure]!;
+        const since = broken.timeline.findLast((change) => change.day <= day)!.day;
+        return `${person.name}, ${person.occupation}, ${goes} ${structureName(broken)}${company}. It broke ${ago(day - since)}.`;
+      }
+      case 'newborn': {
+        const where = this.place((to as { structure: number }).structure);
+        return `${person.name}, medic, ${goes} ${where}. ${firstName(target!)}, who lives there, was born ${ago(day - target!.bornDay)}.`;
+      }
+      case 'school': {
+        if (ageOn(person, day) < GROWN)
+          return `${name} ${homeward ? 'comes home from' : 'goes to'} school${company}.`;
+        const pupils = others.map((other) => this.relative(person, other));
+        return `${name} ${homeward ? 'brings' : 'takes'} ${listOf(pupils)} ${homeward ? 'home from' : 'to'} school.`;
+      }
+      case 'visit': {
+        const where = this.place((to as { structure: number }).structure);
+        if (wordFor(person, target!, day) !== null) {
+          const whom = `${this.relative(person, target!)} in ${where}${company}`;
+          return `${name} ${homeward ? 'was with' : 'visits'} ${whom}.`;
+        }
+        const [host] = others;
+        return `${name} ${goes} ${where}${company}. ${firstName(host!)}’s ${wordFor(host!, target!, day) ?? 'family'} ${firstName(target!)} lives there.`;
+      }
+      case 'square': {
+        const [mate] = others;
+        const { from } = person.partners.findLast((bond) => bond.id === mate?.id)!;
+        return `${name} ${goes} the square${company}. They have been a couple for ${span(day - from)}.`;
+      }
+      case 'work': {
+        const where = this.place((to as { structure: number }).structure);
+        const trade = person.occupation ? TRADES[person.occupation] : 'works';
+        return `${name} ${trade}, and ${goes} ${where}${company}.`;
+      }
+      case 'home':
+        return `${name} goes home to ${this.place(home)}${company}.${
+          ageOn(person, day) >= GROWN && this.isAlone(person)
+            ? ` Nobody of ${person.female ? 'her' : 'his'} family lives here.`
+            : ''
+        }`;
+    }
+  }
+
+  /** Those on the bench above the town. */
+  sitters(ids: readonly number[]): string {
+    const [one, other] = ids.map((id) => this.person(id)) as [Person, Person?];
+    const name = `${one.name}, ${ageOn(one, this.day)},`;
+    return other
+      ? `${name} and ${this.relative(one, other)} look at their town.`
+      : `${name} looks at the town.`;
+  }
+
+  stone(id: number): string {
+    const person = this.person(id);
+    const { day, cause } = person.end!;
+    return `${person.name} died ${HOW_ONE_DIES[cause!]} in year ${yearOf(day)}, aged ${ageOn(person, day)}.`;
+  }
+
+  structure(structure: Structure): string {
+    const { day, state } = this;
+    const name = structureName(structure);
+    const change = structure.timeline.findLast((one) => one.day <= day);
+    if (change?.ending) {
+      const year = yearOf(change.day);
+      switch (change.ending) {
+        case 'taken apart':
+          return `People took ${name} apart in year ${year} and kept its parts.`;
+        case 'spent':
+          return `${name} burned the last of its fuel in year ${year}.`;
+        case 'struck':
+          return `A meteorite destroyed ${name} in year ${year}.`;
+        case 'burned': {
+          const others = (state.log[structure.brokenBy ?? -1]?.structures.length ?? 1) - 1;
+          return `Fire ran through ${name}${others > 0 ? ` and ${countOf(others, 'building')} next to it` : ''} in year ${year}. It burned out in minutes.`;
+        }
+        case 'fallen':
+        case 'cut loose':
+          return `${name} fell into ruin in year ${year}, ${span(change.day - structure.builtDay)} after it was built.`;
+      }
+    }
+    const built =
+      structure.builtDay < 1
+        ? 'It came with the first ship.'
+        : `Built in year ${yearOf(structure.builtDay)}.`;
+    if (statusAt(structure, day) === 'broken')
+      return `${name}. It broke ${ago(day - change!.day)}.`;
+    if (structure.kind !== 'house') return `${name}. ${built}`;
+    const residents = state.people.filter(
+      (person) => isHere(person, day) && homeOn(person, day) === structure.id,
+    ).length;
+    const count = SMALL[residents] ?? `${residents} people`;
+    return `${name}. ${built} ${count}${residents > 1 && residents < SMALL.length ? ' people' : ''} ${residents > 1 ? 'live' : 'lives'} here.`;
+  }
+}
+
+/** One or two sentences about what a visitor points at, or null if the record holds none. */
+export function answerTo(state: ColonyState, asked: Asked, day: number): Reply | null {
+  const words = new Words(state, day);
+  switch (asked.kind) {
+    case 'walker': {
+      const { person, errand, homeward } = asked;
+      return errand && { text: words.walker(person, errand, homeward), person };
+    }
+    case 'sitters':
+      return { text: words.sitters(asked.people), person: asked.people[0]! };
+    case 'stone':
+      return { text: words.stone(asked.person), person: asked.person };
+    case 'structure':
+      return { text: words.structure(state.structures[asked.structure]!), person: null };
+  }
+}

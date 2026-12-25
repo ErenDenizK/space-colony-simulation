@@ -154,6 +154,19 @@ h3 {
   color: var(--quiet);
 }
 
+/* What the picture answers when somebody points at it. */
+.head .answer {
+  color: var(--text);
+}
+
+.head .answer:empty {
+  margin: 0;
+}
+
+#view.answers {
+  cursor: pointer;
+}
+
 /* Pages */
 
 .pages {
