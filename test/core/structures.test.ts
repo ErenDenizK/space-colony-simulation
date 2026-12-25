@@ -70,8 +70,8 @@ describe('every kind of structure', () => {
     const folder = 'src/core/colony';
     const rules = readdirSync(folder, { recursive: true, encoding: 'utf8' })
       .filter((file) => file.endsWith('.ts'))
-      // These say what a thing is and where the first ones stand, not what it does.
-      .filter((file) => !['content.ts', 'types.ts', 'engine.ts'].includes(file))
+      // These say what a thing is and when it is built, not what it does.
+      .filter((file) => !/^(content|types|engine|systems.planner)\.ts$/.test(file))
       .map((file) => readFileSync(`${folder}/${file}`, 'utf8'));
     for (const kind of STRUCTURE_KINDS)
       expect(
