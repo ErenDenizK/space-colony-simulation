@@ -1,6 +1,6 @@
 # Working guide
 
-For whoever writes a task for this project, and for the session that carries it out. It holds what is known about the models, how to brief and review, and what this project has taught us. It is meant to change: see [Learning as we go](#learning-as-we-go).
+For whoever writes a task for this project, and for the session that carries it out. The [board](board.md) shows who works on what right now and which older rules no longer hold. It holds what is known about the models, how to brief and review, and what this project has taught us. It is meant to change: see [Learning as we go](#learning-as-we-go).
 
 Statements are marked **official** (Anthropic), **measured** (independent test), **opinion**, or **ours** (seen in our own work).
 
@@ -75,6 +75,7 @@ Eren allowed many helpers in parallel on 2026-12-25. What that taught us (**ours
 - **Design, doubt, then build.** One designer for each question writes a specification with sources and small trials. Then two skeptics get the specification, not the discussion: one checks the physics, one plays the visitor. Only then does somebody build it.
 - **The processor is the limit, not the helpers.** Four cores carry about six builders. With twelve, tests failed only because they took too long. Let one lock guard everything that draws, pass `--maxWorkers=2` to the tests, and ask with 6 seeds before asking with 24.
 - **Tell each one what the others change right now,** and which files to touch only in single lines.
+- **Tests stand in one line.** Seven runs at once took forty minutes each, and some never began. The same runs one after another, with three workers and a high priority, took two. The full suite belongs to GitHub.
 
 ## Reviewing
 
