@@ -14,6 +14,7 @@ import type { Placement } from '../view/settlement.ts';
 import type { Staged } from '../view/shown.ts';
 import { allArrived, meshesOnTheWay } from '../view/objects/library.ts';
 import { eveningClock, starDirection } from '../view/sky.ts';
+import { OPENING_SECONDS, type EyeKind } from '../view/eyes/eyes.ts';
 import { QUALITIES, type EyePose, type Quality } from '../view/stage.ts';
 import { ColonyView } from '../view/view.ts';
 import { buildStormAir } from '../view/weather.ts';
@@ -90,6 +91,9 @@ export interface LabShot {
   };
   /** Shows the field and the rays that no eye can see, in the same scene. */
   unseen?: boolean;
+  /** Another way of seeing the scene, and how far it has opened, from 0 to 1. */
+  sight?: EyeKind;
+  opened?: number;
   /** An eye in space, placed by the star, so that every planet shows the same phase of light. */
   space?: {
     /** Distance from the settlement, in radii of the planet. */
@@ -216,6 +220,9 @@ export const lab = {
     }
     view.weather(1);
     view.stage.unseen = shot.unseen ? deriveUnseen(planet.parameters, facts) : null;
+    view.setEye(null, true);
+    view.setEye(shot.sight ?? null, shot.opened === undefined);
+    view.stage.eyes.advance((shot.opened ?? 0) * OPENING_SECONDS);
     view.seaSeconds = shot.seconds ?? 20;
     if (shot.storm !== undefined) view.stage.setStorm(view.stage.town, shot.storm);
     const aspect = size.width / size.height;

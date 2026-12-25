@@ -7,6 +7,7 @@ import type { Planet } from '../core/planet/parameters.ts';
 import { derivePlanet } from '../core/planet/physics.ts';
 import { askAt, type Asked, type Pointer } from './asking.ts';
 import { Surroundings, type Landmark } from './company.ts';
+import type { EyeKind } from './eyes/eyes.ts';
 import { clearOf, descentPose, restOn, type DescentPath, type Obstacle } from './descent.ts';
 import { objectModel, type ObjectKind } from './objects/catalog.ts';
 import { HOUSES } from './objects/homes.ts';
@@ -183,6 +184,14 @@ export class ColonyView {
     }
     this.colonies = [next];
     this.around?.setColony(state);
+  }
+
+  /**
+   * Opens another way of seeing the same scene, or goes back to the ordinary one with null. The
+   * picture changes over while `advance` lets seconds pass, or at once with `now`.
+   */
+  setEye(kind: EyeKind | null, now = false): void {
+    this.stage.eyes.set(kind, now);
   }
 
   /** Moves to a day of the run and an hour of the day, from 0 at midnight to 1. */
@@ -434,7 +443,9 @@ export class ColonyView {
     const { playing: wait, calm } = this;
     this.keepSky();
     const circling = this.around?.advance(seconds, { wait, follow: this.position < 0, calm });
-    const changing = this.weather(1 - Math.exp(-seconds / WEATHER_SECONDS)) || circling === true;
+    const opening = this.stage.eyes.advance(seconds);
+    const changing =
+      this.weather(1 - Math.exp(-seconds / WEATHER_SECONDS)) || circling === true || opening;
     let walking = false;
     if (calm && (wait !== this.shownPlaying || (this.areWalkersSeen && !this.shownWalkers))) {
       // People stand outside again once the years stand still, and leave when they go on. Nobody
@@ -649,6 +660,12 @@ export class ColonyView {
     this.sinceDrawn = 0;
     if (!this.calm) this.stage.setDrift(this.drift);
     this.stage.setSeaTime(this.seaSeconds);
+    if (this.place)
+      this.stage.eyes.follow(this.colonies, {
+        place: this.place,
+        day: this.day,
+        clock: this.clock,
+      });
     if (pose) this.stage.render(pose, other ? { other: this.otherTown!, at: this.split } : null);
   }
 }
