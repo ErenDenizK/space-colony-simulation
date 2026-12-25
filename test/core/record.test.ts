@@ -1,12 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { setStatus } from '../../src/core/colony/colony.ts';
+import { living, setStatus, tradeOn } from '../../src/core/colony/colony.ts';
 import { STRUCTURE_TYPES } from '../../src/core/colony/content.ts';
 import { foundColony, stepColony } from '../../src/core/colony/engine.ts';
 import { maintenanceSystem } from '../../src/core/colony/systems/maintenance.ts';
-import type { ColonyContext, ColonyState, Ending, Sample } from '../../src/core/colony/types.ts';
+import type {
+  ColonyContext,
+  ColonyState,
+  Ending,
+  Person,
+  Sample,
+} from '../../src/core/colony/types.ts';
 import { createExperiment } from '../../src/core/experiment.ts';
 import { generatePlanet } from '../../src/core/planet/generate.ts';
-import { PRESETS } from '../../src/core/planet/presets.ts';
+import { findPreset, PRESETS } from '../../src/core/planet/presets.ts';
 import { lived } from './lived.ts';
 
 const WORLDS = [...PRESETS, generatePlanet(2)];
@@ -44,6 +50,22 @@ describe('the record for the picture', () => {
       expect(keeps.state.history.some(({ industry }) => industry > 0)).toBe(true);
       expect(story(keeps)).toBe(story(forgets));
     });
+  });
+
+  it('knows the trade that everybody had on any day', () => {
+    const context = foundColony(createExperiment(findPreset('maren'), 1, {}, 60));
+    const { state } = context;
+    const seen: { day: number; person: Person; trade: Person['occupation'] }[] = [];
+    while (!state.outcome) {
+      stepColony(context);
+      if (state.clock.step % 9 !== 0) continue;
+      for (const person of living(state))
+        seen.push({ day: state.clock.day, person, trade: person.occupation });
+    }
+    for (const { day, person, trade } of seen) expect(tradeOn(person, day)).toBe(trade);
+    // Some learned another trade later, so the last one would have been wrong for that day.
+    const others = seen.filter(({ person, trade }) => trade && trade !== person.occupation);
+    expect(others.length).toBeGreaterThan(0);
   });
 
   it('holds the mean of every step since the last sample', () => {

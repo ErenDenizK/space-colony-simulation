@@ -183,8 +183,10 @@ export class ColonyView {
     if (!place) throw new Error('Set a world first.');
     const [before] = this.colonies;
     const next = new ShownColony(place, this.stage.town, state, true);
-    if (before) next.succeed(before);
-    else {
+    if (before) {
+      next.succeed(before);
+      before.dispose();
+    } else {
       this.visited.clear();
       this.storms.length = 0;
     }
@@ -372,7 +374,9 @@ export class ColonyView {
           p.kind === 'wind-turbine' ||
           p.kind === 'raft' ||
           p.kind === 'raft-link' ||
-          p.kind === 'raft-stand'
+          p.kind === 'watch-spar' ||
+          p.kind === 'spar-walk' ||
+          p.kind === 'name-plate'
         )
           continue;
         const model = objectModel(p.kind, p.variant);

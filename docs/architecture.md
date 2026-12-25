@@ -106,7 +106,7 @@ Three fields need a line elsewhere, but only if you choose so:
 - `draws: 'by load'` means that `measurePowerDemand` in `systems/power.ts` reckons its power.
 - `aloneAsSource` makes it a generator, and `generatorOutput` in `systems/power.ts` says how much it gives.
 
-Building, repair, wear, quakes, fire, nitrogen, lift, its lamps, and its place in town follow from the entry. Two lists in the picture are for finer things: `UNITS` in `src/view/settlement.ts` if it is many things side by side, and `WORKPLACES` in `src/view/errands.ts` if people should be seen on their way to it.
+Building, repair, wear, quakes, fire, nitrogen, lift, retreat, its lamps, and its place in town follow from the entry. Two lists in the picture are for finer things: `UNITS` in `src/view/settlement.ts` if it is many things side by side, and `WORKPLACES` in `src/view/errands.ts` if people should be seen on their way to it.
 
 **It is complete** when `test/core/structures.test.ts` passes. It fails for a structure that nobody ever builds, that draws no power, or that does nothing.
 

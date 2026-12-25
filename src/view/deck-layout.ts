@@ -1,0 +1,212 @@
+/**
+ * Room on a deck. The works of a town are almost as long as a side of a raft, so each one looks for
+ * a place where it hangs over no edge and stands in no neighbor, and people walk around it.
+ *
+ * All of this is flat and in meters to the right of the middle of a raft and ahead of it.
+ */
+
+import { RAFT_HALF } from './honeycomb.ts';
+
+export type Flat = readonly [right: number, ahead: number];
+
+/** The ground that a thing covers. Its sides run along the two axes of the deck. */
+export interface Spot {
+  right: number;
+  ahead: number;
+  /** Direction in which its front looks, against that of the deck. */
+  turn: number;
+  wide: number;
+  long: number;
+}
+
+/** Room that a building leaves for the rail and for whoever walks along it, in meters. */
+const FROM_EDGE = 0.7;
+/** Room between two buildings, in meters. */
+const APART = 0.9;
+/** Half the width of the free ways that cross in the middle of a deck, in meters. */
+const WAY_HALF = 0.9;
+/** How far from the middle a building looks for a place, and in which steps, in meters. */
+const LOOKS = { far: 15, step: 0.6 };
+
+const SIDES = Array.from({ length: 6 }, (_, side): Flat => {
+  const angle = (side * Math.PI) / 3;
+  return [Math.sin(angle), Math.cos(angle)];
+});
+
+/** How far a place lies out from the middle, toward the nearest side of the raft. */
+export const outOf = (right: number, ahead: number): number =>
+  Math.max(...SIDES.map(([s, c]) => right * s + ahead * c));
+
+/** How far a spot reaches over the edge that buildings keep, in meters. */
+export function overEdge({ right, ahead, wide, long }: Spot): number {
+  let out = -Infinity;
+  for (const [s, c] of SIDES)
+    out = Math.max(
+      out,
+      right * s + ahead * c + (Math.abs(s) * wide) / 2 + (Math.abs(c) * long) / 2,
+    );
+  return Math.max(0, out - (RAFT_HALF - FROM_EDGE));
+}
+
+/** How deep two spots stand in each other, in meters, with `room` between them. */
+export function overlap(a: Spot, b: Spot, room = 0): number {
+  const across = (a.wide + b.wide) / 2 + room - Math.abs(a.right - b.right);
+  const along = (a.long + b.long) / 2 + room - Math.abs(a.ahead - b.ahead);
+  return Math.max(0, Math.min(across, along));
+}
+
+/** How much of the free cross in the middle a spot covers, in meters. */
+function onCross({ right, ahead, wide, long }: Spot): number {
+  const [across, along] = [wide / 2 + WAY_HALF, long / 2 + WAY_HALF];
+  /** One of the two ways: how far it lies beside the spot, and where along it the spot lies. */
+  const covered = (off: number, middle: number, half: number, reach: number): number =>
+    Math.abs(off) >= half
+      ? 0
+      : Math.max(0, Math.min(RAFT_HALF, middle + reach) - Math.max(-RAFT_HALF, middle - reach));
+  return covered(right, ahead, across, along) + covered(ahead, right, along, across);
+}
+
+/**
+ * The best place for a building of a size near the one it wishes for. `others` stand there already
+ * and stay where they are. Its front looks to the nearer edge.
+ */
+export function findSpot(
+  size: { width: number; depth: number },
+  wish: Pick<Spot, 'right' | 'ahead' | 'turn'>,
+  others: readonly Spot[],
+): Spot {
+  const cost = (spot: Spot): number => {
+    let sum = 60 * overEdge(spot) ** 2;
+    for (const other of others) sum += 45 * overlap(spot, other, APART) ** 2;
+    return sum;
+  };
+  const first = { ...wish, wide: size.width, long: size.depth };
+  if (cost(first) === 0) return first;
+  let best = first;
+  let least = Infinity;
+  const { far, step } = LOOKS;
+  for (const isTurned of [false, true]) {
+    const [wide, long] = isTurned ? [size.depth, size.width] : [size.width, size.depth];
+    for (let right = -far; right <= far; right += step)
+      for (let ahead = -far; ahead <= far; ahead += step) {
+        const away =
+          0.12 * ((right - wish.right) ** 2 + (ahead - wish.ahead) ** 2) + (isTurned ? 3 : 0);
+        if (away >= least) continue;
+        const turn = isTurned ? (right < 0 ? -1 : 1) * (Math.PI / 2) : ahead < 0 ? Math.PI : 0;
+        const spot: Spot = { right, ahead, turn, wide, long };
+        const total = away + cost(spot) + 0.5 * onCross(spot);
+        if (total < least) [best, least] = [spot, total];
+      }
+  }
+  return best;
+}
+
+/** Cells of the grid on which people look for their way, and the size of each, in meters. */
+const GRID = 57;
+const CELL = 1;
+const HALF_GRID = (GRID - 1) / 2;
+/** Room that people leave between themselves and a wall, in meters. */
+const ELBOW = 0.65;
+/** From the edge of the deck to the way along the rail, in meters. */
+const BESIDE_RAIL = 1.1;
+/** A door may open close to another wall. One meter there counts as much as this many in the open. */
+const TIGHT = 12;
+/** How far a way may lie beside its straight parts, in meters. */
+const STRAIGHT = 0.9;
+
+/** Finds ways over one deck, around what stands there. */
+export class DeckMap {
+  /** 0 where people walk freely, 1 close to a wall or inside it, and 2 beside the deck. */
+  private readonly blocked = new Uint8Array(GRID * GRID);
+  /** Where all ways of this deck meet. */
+  readonly hub: Flat;
+
+  constructor(spots: readonly Spot[]) {
+    for (let at = 0; at < this.blocked.length; at += 1) {
+      const [right, ahead] = this.placeOf(at);
+      const isOff = outOf(right, ahead) > RAFT_HALF - BESIDE_RAIL;
+      const isTight = spots.some((spot) => this.isIn(spot, right, ahead));
+      this.blocked[at] = isOff ? 2 : isTight ? 1 : 0;
+    }
+    this.hub = this.placeOf(this.nearest(0, 0));
+  }
+
+  private isIn({ right, ahead, wide, long }: Spot, x: number, z: number): boolean {
+    return Math.abs(x - right) < wide / 2 + ELBOW && Math.abs(z - ahead) < long / 2 + ELBOW;
+  }
+
+  private placeOf(at: number): Flat {
+    return [((at % GRID) - HALF_GRID) * CELL, (Math.floor(at / GRID) - HALF_GRID) * CELL];
+  }
+
+  /** The nearest place where people walk freely, or, with `tight`, where they can walk at all. */
+  private nearest(right: number, ahead: number, tight = false): number {
+    let [best, least] = [0, Infinity];
+    for (let at = 0; at < this.blocked.length; at += 1) {
+      if (this.blocked[at]! > (tight ? 1 : 0)) continue;
+      const [x, z] = this.placeOf(at);
+      const away = (x - right) ** 2 + (z - ahead) ** 2;
+      if (away < least) [best, least] = [at, away];
+    }
+    return best;
+  }
+
+  /** Whether somebody can walk straight from one place to another. */
+  private isOpen([ax, az]: Flat, [bx, bz]: Flat): boolean {
+    const steps = Math.ceil(Math.hypot(bx - ax, bz - az) / (CELL / 2));
+    for (let i = 0; i <= steps; i += 1) {
+      const x = Math.round((ax + ((bx - ax) * i) / steps) / CELL) + HALF_GRID;
+      const z = Math.round((az + ((bz - az) * i) / steps) / CELL) + HALF_GRID;
+      if (this.blocked[z * GRID + x]) return false;
+    }
+    return true;
+  }
+
+  /** The way from a place to where all ways meet, without its first point. */
+  toHub(right: number, ahead: number): Flat[] {
+    const start = this.nearest(right, ahead, true);
+    const goal = this.nearest(...this.hub);
+    const cost = new Float32Array(GRID * GRID).fill(Infinity);
+    const from = new Int32Array(GRID * GRID).fill(-1);
+    // From the middle outward, so that all ways fan out alike. Buckets of half a meter are enough.
+    const buckets: number[][] = [[goal]];
+    cost[goal] = 0;
+    for (let bucket = 0; bucket < buckets.length; bucket += 1)
+      for (const at of buckets[bucket] ?? []) {
+        if (cost[at]! < bucket / 2 - 1e-6) continue;
+        for (let k = 0; k < 9; k += 1) {
+          const [dx, dz] = [(k % 3) - 1, Math.floor(k / 3) - 1];
+          const next = at + dz * GRID + dx;
+          if (k === 4 || this.blocked[next] === 2) continue;
+          const total =
+            cost[at]! + Math.hypot(dx, dz) * CELL * (this.blocked[next] === 1 ? TIGHT : 1);
+          if (total >= cost[next]! - 1e-6) continue;
+          cost[next] = total;
+          from[next] = at;
+          (buckets[Math.floor(total * 2)] ??= []).push(next);
+        }
+      }
+    if (cost[start] === Infinity) return [this.hub];
+    const line: Flat[] = [];
+    for (let at = start; at !== -1; at = from[at]!) line.push(this.placeOf(at));
+    return this.straightened(line);
+  }
+
+  /** Leaves out every point that a straight line passes closely, as long as nothing is in its way. */
+  private straightened(line: readonly Flat[]): Flat[] {
+    if (line.length < 3) return [...line];
+    const [a, b] = [line[0]!, line.at(-1)!];
+    const long = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    let [far, most] = [0, 0];
+    line.forEach(([x, z], i) => {
+      const off = Math.abs((x - a[0]) * (b[1] - a[1]) - (z - a[1]) * (b[0] - a[0])) / long;
+      if (off > most) [far, most] = [i, off];
+    });
+    if (most <= STRAIGHT && this.isOpen(a, b)) return [a, b];
+    if (far === 0) far = Math.floor(line.length / 2);
+    return [
+      ...this.straightened(line.slice(0, far + 1)),
+      ...this.straightened(line.slice(far)).slice(1),
+    ];
+  }
+}

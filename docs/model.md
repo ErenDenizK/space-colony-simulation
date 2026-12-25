@@ -22,7 +22,7 @@ Every rule carries one of the four labels that the project uses:
 - Every event records at least one cause: an earlier event or a plain fact. The final report follows these causes back to a root.
 - Stocks change only through `move`, which books each kilogram under a reason. The books always balance, but they are not a closed mass balance. Harvested food, for example, appears without using up carbon or an equal mass of water, and buildings that are taken apart can return more electronics than simple controls had used.
 - Random numbers are looked up by seed, planet, purpose, step, and entity. A changed decision therefore doesn't reshuffle unrelated luck, and one seed gives each planet its own people. Editing a parameter keeps the planet's name in the key, so the people stay the same. The core uses its own `sin`, `exp`, and `log`, so that every browser can give the same result.
-- Some things are written down only for the picture: the mean share of power that reached the homes, the farms, and the industry between two samples, every crop disease with its first and last day, the day on which work on a broken machine began, and how each building ended. No rule reads them.
+- Some things are written down only for the picture: the mean share of power that reached the homes, the farms, and the industry between two samples, every crop disease with its first and last day, the day on which work on a broken machine began, how each building ended, and since when somebody has had their trade. No rule reads them.
 - Who walks outside is read from the record, too: whose stone is new, who came by ship, what is broken, who goes to school, who is close to whom. The hours, and how many of those with a usual reason are on their way at one moment, are invented: 42% of builders, miners, and engineers, 12% of all others, and a third of those who are out in the evening and have somebody close in another house. No rule reads any of it.
 
 ### Interventions
@@ -173,6 +173,7 @@ A calibration factor multiplies a general relation so that a real planet comes o
 | Stones around the eye | One in up to half of the cells of 3.3 m, and smaller ones in cells of 1.2 m. Fewer in moving sand, in snow, and without air. Twice as wide means a quarter as many | Invented |
 | Steepest ground with loose rock | 37°, a height of 0.75 of the distance | Estimated from the slope at which loose rock comes to rest, from memory |
 | Water on the ground | It stands where the ground rises less than 3.5%, and up to 10% in ruts and prints. Steeper ground shows wet streaks | Invented |
+| Where puddles lie | In few hollows of 40 to 70 m, most of them in the low parts of the land, and along ways. After rain they cover 2 to 4% of the ground | Invented |
 
 ### What disasters leave, in the picture only
 
@@ -315,7 +316,7 @@ The first ship is part of `foundColony`. Its stores aim at 640 days of food, 130
 | | A foundry at sea draws magnesium out of the water. That takes 3.6 times the power and gives a third as much | 35 kWh/kg from a modeled plant, read in an excerpt |
 | Building, `construction.ts` | Spare hands finish projects; 160 (battery bank) to 2,600 (electronics works) person-days each | Invented |
 | Planning, `planner.ts` | Every 30 days the council ranks needs by urgency, keeps reserves, and picks the cheapest power source. It plans 2% (careless) to 32% (careful) more air and water than people need, and 8% to 16% more power and food. One more oxygen plant stands ready for every 60 people. A careful one also adds power that runs through storms. Generators and workshops become urgent when the works stand still or parts run low, and when nothing gets built for years, the council spends more of its reserve | Invented. It follows no plan beyond the next shortage |
-| Retreat, `retreat.ts` | When people fill less than 68% of the beds and engineers are short, surplus buildings close, and 45% of their parts are kept, less when worn | Invented |
+| Retreat, `retreat.ts` | When people fill less than 68% of the beds and engineers are short, surplus buildings close, and 45% of their parts are kept, less when worn. As many clinics, schools, and foundries stay as the council would want for so few people | Invented |
 | Water deposit, `chronicle.ts` | 4,000 tonnes plus 90,000 times the ice share, then a new and costlier one: the work grows by 0.3 times the root of the number of fields used up. Poorer ground makes a plant win less for the same power. Where people dig for water, luck multiplies the effort by 0.65 to 1.6 for the whole run | Invented |
 
 ### People
@@ -503,7 +504,7 @@ We checked each item against the code.
 2. **Change it.** Name the source in a comment, or say that the number is invented. A machine in the cloud may reach no web pages. Then say that a number comes from an excerpt or from memory, and never write a link that you have not seen. Use the functions in `src/core/math.ts`; a lint rule bans the engine's own. Change stocks with `move`, and give every event a cause.
 3. **Test it.** Run `npm test`. Add the case that showed the problem to `rules.test.ts`, or a file of its own for a new subject.
 4. **Compare many runs** before and after, with the same seeds.
-5. **Update this document.** Raise `RULES_VERSION` in `engine.ts`, now 17, if old experiments no longer replay. Then the shared colony needs a way over: add an entry to `UPGRADES` in `upgrade.ts` that gives new parts of the state a value, commit that, and then run `node tools/shared.ts fixture`. It stores a colony of the new rules under the name of the commit that made it. Never make an old one again with newer code.
+5. **Update this document.** Raise `RULES_VERSION` in `engine.ts`, now 18, if old experiments no longer replay. Then the shared colony needs a way over: add an entry to `UPGRADES` in `upgrade.ts` that gives new parts of the state a value, commit that, and then run `node tools/shared.ts fixture`. It stores a colony of the new rules under the name of the commit that made it. Never make an old one again with newer code.
 
 | Test in `test/core` | What it guards |
 |---|---|

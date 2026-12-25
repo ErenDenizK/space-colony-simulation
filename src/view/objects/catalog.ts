@@ -8,7 +8,7 @@ import { designedModel } from './library.ts';
 import type { ObjectModel } from './model.ts';
 import { RACK_STEPS } from './racks.ts';
 import { namePlate, PLATE_VARIANTS } from './name-plates.ts';
-import { raftStand } from './raft-stand.ts';
+import { sparWalk, watchSpar } from './watch-spar.ts';
 import { HULL_SLICES, raft, RAFT_VARIANTS, raftLink, shipHull } from './rafts.ts';
 import { RESIDENTS } from './people.ts';
 import { pulpit } from './pulpit.ts';
@@ -40,7 +40,8 @@ export type SceneryKind =
   | 'pennant'
   | 'stores-rack'
   | 'raft-link'
-  | 'raft-stand'
+  | 'watch-spar'
+  | 'spar-walk'
   | 'skiff'
   | 'weed-rack'
   | 'deck-lamp'
@@ -119,7 +120,8 @@ export const CATALOG: Record<ObjectKind, CatalogEntry> = {
   // What a town at sea stands on.
   raft: { variants: RAFT_VARIANTS, create: raft },
   'raft-link': { variants: 3, create: raftLink },
-  'raft-stand': { variants: 1, create: raftStand },
+  'watch-spar': { variants: 1, create: watchSpar },
+  'spar-walk': { variants: 1, create: sparWalk },
   skiff: { variants: SKIFF_VARIANTS, create: skiff },
   'weed-rack': { variants: RACK_VARIANTS, create: weedRack },
   'deck-lamp': { variants: 1, create: deckLamp },

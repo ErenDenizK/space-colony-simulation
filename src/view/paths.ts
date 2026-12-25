@@ -126,9 +126,13 @@ export function planPaths(placements: readonly Placement[], key: string): WornPa
       z: p.z + c * front,
       heading: heap ? p.heading + Math.PI : p.heading,
     };
-    let cell = cellOf(x + 3 * Math.sin(heading), z + 3 * Math.cos(heading));
+    const [toX, toZ] = [Math.sin(heading), Math.cos(heading)];
+    const clear = metersToEdge(p, x, z, heading);
+    let cell = cellOf(x + (clear + 1.5) * toX, z + (clear + 1.5) * toZ);
     if (cell < 0) return;
-    const points: [number, number][] = [[x, z]];
+    // Walls beside a door are narrower than a cell, so a way leads straight on until it has passed them.
+    const straight = clear > 0 ? [x, z] : [];
+    const points: [number, number][] = [[x + clear * toX, z + clear * toZ]];
     for (let guard = 0; cell >= 0 && guard < 600; guard += 1) {
       const i = cell % SIZE;
       const k = (cell - i) / SIZE;
@@ -137,11 +141,80 @@ export function planPaths(placements: readonly Placement[], key: string): WornPa
     }
     paths.push({
       placement: row,
-      points: smooth(points),
+      points: Float32Array.from([...straight, ...around(p, smooth(points))]),
       width: field || heap || p.kind === 'landing-pad' ? 2.6 : 1.5,
     });
   });
   return paths;
+}
+
+/** Room that people leave beside what they walk around, in meters. */
+const BESIDE = 0.6;
+/** Distance of the corners of a way that leads around a thing, in meters. */
+const FINE = 0.5;
+
+/** A place in the space of a thing, and half its size with the room beside it. */
+function within(
+  p: Placement,
+  x: number,
+  z: number,
+): { at: [number, number]; half: [number, number] } {
+  const { width, depth } = objectModel(p.kind, p.variant);
+  const [s, c] = [Math.sin(p.heading), Math.cos(p.heading)];
+  const [dx, dz] = [x - p.x, z - p.z];
+  return {
+    at: [c * dx - s * dz, s * dx + c * dz],
+    half: [(width / 2) * p.scale + BESIDE, (depth / 2) * p.scale + BESIDE],
+  };
+}
+
+const isWithin = ({ at, half }: ReturnType<typeof within>): boolean =>
+  Math.abs(at[0]) < half[0] && Math.abs(at[1]) < half[1];
+
+/** The same way, but along the edge of the ground of a thing wherever it would cross that. */
+function around(p: Placement, points: Float32Array): number[] {
+  const [s, c] = [Math.sin(p.heading), Math.cos(p.heading)];
+  const out: number[] = [];
+  const add = (right: number, ahead: number): void => {
+    out.push(p.x + c * right + s * ahead, p.z - s * right + c * ahead);
+  };
+  let along = -1;
+  for (let i = 0; i < points.length; i += 2) {
+    const [x, z] = [points[i]!, points[i + 1]!];
+    const [nextX, nextZ] = [points[i + 2] ?? x, points[i + 3] ?? z];
+    const steps = Math.max(1, Math.ceil(Math.hypot(nextX - x, nextZ - z) / FINE));
+    for (let step = 0; step < steps; step += 1) {
+      const share = step / steps;
+      const [px, pz] = [x + share * (nextX - x), z + share * (nextZ - z)];
+      const place = within(p, px, pz);
+      if (!isWithin(place)) {
+        if (step === 0) out.push(px, pz);
+        along = -1;
+        continue;
+      }
+      const { at, half } = place;
+      const side = half[0] - Math.abs(at[0]) < half[1] - Math.abs(at[1]) ? 0 : 1;
+      const corner = half.map((size, k) => (at[k]! < 0 ? -size : size)) as [number, number];
+      if (along >= 0 && along !== side) add(...corner);
+      along = side;
+      at[side] = corner[side]!;
+      add(...at);
+    }
+  }
+  return out;
+}
+
+/** How far one walks from a place in a direction until one has left the ground of a thing. */
+function metersToEdge(p: Placement, x: number, z: number, heading: number): number {
+  const place = within(p, x, z);
+  if (!isWithin(place)) return 0;
+  const { at, half } = place;
+  const turn = heading - p.heading;
+  return Math.min(
+    ...[Math.sin(turn), Math.cos(turn)].map((step, i) =>
+      Math.abs(step) < 1e-6 ? Infinity : (half[i]! * Math.sign(step) - at[i]!) / step,
+    ),
+  );
 }
 
 /** Rounds the corners of a path. */
