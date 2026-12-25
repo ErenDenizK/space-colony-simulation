@@ -108,7 +108,9 @@ export function planPaths(placements: readonly Placement[], key: string): WornPa
   placements.forEach((p, row) => {
     if (SKIPPED.has(p.kind)) return;
     // One way leads to a group of things that belong together.
-    if (p.structure !== null && placements[row - 1]?.structure === p.structure) return;
+    const before = placements[row - 1];
+    if (p.structure !== null && before?.structure === p.structure) return;
+    if (p.kind === 'stone' && before?.kind === 'stone') return;
     const model = objectModel(p.kind, p.variant);
     const field = p.kind === 'solar-field';
     // Fields and wells are visited at their side, and houses at their door.

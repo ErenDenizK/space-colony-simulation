@@ -223,6 +223,7 @@ export class ColonyView {
         if (Math.hypot(p.x - window.x, p.z - window.z) > 900) continue;
         if (
           p.kind === 'boulder' ||
+          p.kind === 'stone' ||
           p.kind === 'spoil-heap' ||
           p.kind === 'mast' ||
           p.kind === 'wind-turbine'

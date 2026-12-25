@@ -2,7 +2,8 @@
 
 import { Vector3 } from 'three';
 import { smoothstep } from '../core/math.ts';
-import { DAYS_PER_YEAR, type ColonyState } from '../core/colony/types.ts';
+import { stonesOf } from '../core/colony/stones.ts';
+import { DAYS_PER_YEAR, type ColonyState, type Person } from '../core/colony/types.ts';
 import type { Planet } from '../core/planet/parameters.ts';
 import type { PlanetFacts } from '../core/planet/physics.ts';
 import { companyOf, lifeAtHome, placeFor, poseOf, skinOf } from './household.ts';
@@ -38,6 +39,12 @@ const STORY_DAYS = 500;
 const SHIP_STAY = 420;
 const SHIP_DAYS = 25;
 const SHIP_TOP = 2600;
+
+/** Children get smaller stones. */
+function sizeOfStone({ bornDay, end }: Person): number {
+  const ageYears = ((end?.day ?? bornDay) - bornDay) / DAYS_PER_YEAR;
+  return 0.55 + 0.45 * smoothstep(2, 16, ageYears);
+}
 
 /** The planet that a colony stands on, as the picture knows it. */
 export interface Place {
@@ -110,6 +117,10 @@ export class ShownColony {
       {
         glow: evening && Math.atan2(evening.x, evening.z),
         scale: this.growth(state.clock.day),
+        stones: stonesOf(state).map(({ person, day }) => ({
+          day,
+          size: sizeOfStone(state.people[person]!),
+        })),
       },
     );
     this.windward =
@@ -446,7 +457,8 @@ export class ShownColony {
           other === p ||
           !stands(index) ||
           other.kind === 'lifting-envelope' ||
-          other.kind === 'mast'
+          other.kind === 'mast' ||
+          other.kind === 'stone'
         )
           continue;
         const dx = other.x - p.x;

@@ -1,0 +1,134 @@
+/**
+ * Where the dead of a town have their stones.
+ *
+ * The field lies at the edge of the town, where somebody on the heap of soil sees it as well.
+ * It begins with one stone and grows around it, past whatever stands in the way.
+ */
+
+import { RandomStream } from '../core/random.ts';
+import { seenFrom, type Lookout } from './lookout.ts';
+import { STONE_VARIANTS } from './objects/stand-ins.ts';
+import type { Placement } from './settlement.ts';
+
+/** What the plan needs to know about a stone. */
+export interface Remembered {
+  /** Day on which it is set. */
+  day: number;
+  /** Size against a stone for a grown-up. */
+  size: number;
+}
+
+/** From one stone to the next in a row, and from row to row, in meters. */
+const ASIDE = 2.1;
+const BEHIND = 3.1;
+/** The field is about this many times as wide as it is deep. */
+const WIDE = 2.6;
+/** Free ground around a stone, in meters. Nobody wants them at the door. */
+const FREE = 6;
+/** Columns to each side, and rows, among which the field is laid. */
+const COLUMNS = 56;
+const ROWS = 48;
+/** Days that a stone takes to appear, as for all scenery that comes later. */
+const APPEARING = 40;
+
+/** Finds a place for all stones that a town will ever set, and lays them out. */
+export function layStones(
+  stones: readonly Remembered[],
+  lookout: Lookout,
+  /** Final size of the heap against its shape. */
+  scale: number,
+  /** Whether nothing else stands or lies within a distance of a place, and the ground is firm. */
+  open: (x: number, z: number, radius: number) => boolean,
+  heightAt: (x: number, z: number) => number,
+  key: string,
+): Placement[] {
+  if (stones.length === 0) return [];
+  const { x, z, heading } = lookout;
+  const [sin, cos] = [Math.sin(heading), Math.cos(heading)];
+  /** A place as seen by somebody on the heap who looks at the town. */
+  const seen = (right: number, ahead: number): [number, number] => [
+    x + sin * ahead - cos * right,
+    z + cos * ahead + sin * right,
+  ];
+  const from = seenFrom(lookout, scale) + 2;
+  const width = 2 * COLUMNS + 1;
+  const rightOf = (cell: number): number => ((cell % width) - COLUMNS) * ASIDE;
+  const aheadOf = (cell: number): number => from + Math.floor(cell / width) * BEHIND;
+  const free = Array.from({ length: width * ROWS }, (_, cell) =>
+    open(...seen(rightOf(cell), aheadOf(cell)), FREE),
+  );
+  const isFree = (column: number, row: number): boolean =>
+    column >= 0 && column < width && row >= 0 && row < ROWS && free[row * width + column]!;
+
+  // Half the size that the whole field will have.
+  const deep = Math.sqrt((stones.length * ASIDE * BEHIND) / WIDE) / 2;
+  const half = { columns: (deep * WIDE) / ASIDE, rows: deep / BEHIND };
+  let first = -1;
+  let least = Infinity;
+  free.forEach((usable, cell) => {
+    if (!usable) return;
+    const [right, ahead] = [rightOf(cell), aheadOf(cell)];
+    const aside = right / ahead;
+    // Close to the heap, and not behind the bench that stands there on the left.
+    let cost = ahead + 40 * Math.abs(aside - 0.16) + 400 * Math.max(0, Math.abs(aside) - 0.4);
+    if (cost >= least) return;
+    // One field rather than stones in the gaps between houses.
+    const [column, row] = [cell % width, Math.floor(cell / width)];
+    for (let i = -1; i <= 1; i += 0.25)
+      for (let k = -1; k <= 1; k += 0.5)
+        if (!isFree(column + Math.round(i * half.columns), row + Math.round(k * half.rows)))
+          cost += 5;
+    for (let share = 0.45; share < 1; share += 0.07)
+      if (!open(...seen(right * share, ahead * share), 0)) cost += 12;
+    if (cost >= least) return;
+    least = cost;
+    first = cell;
+  });
+  if (first < 0) return [];
+
+  const random = new RandomStream(key, 'stones');
+  const waiting = new Map([[first, 0]]);
+  const taken = new Set<number>();
+  const placements: Placement[] = [];
+  for (const { day, size } of stones) {
+    let cell = -1;
+    let nearest = Infinity;
+    for (const [one, away] of waiting)
+      if (away < nearest) {
+        nearest = away;
+        cell = one;
+      }
+    if (cell < 0) break;
+    waiting.delete(cell);
+    taken.add(cell);
+    const [column, row] = [cell % width, Math.floor(cell / width)];
+    for (const [i, k] of [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ] as const) {
+      const next = (row + k) * width + column + i;
+      if (!isFree(column + i, row + k) || taken.has(next) || waiting.has(next)) continue;
+      const across = (rightOf(next) - rightOf(first)) / WIDE;
+      waiting.set(next, Math.hypot(across, aheadOf(next) - aheadOf(first)));
+    }
+    const [sx, sz] = seen(
+      rightOf(cell) + random.between(-0.18, 0.18),
+      aheadOf(cell) + random.between(-0.16, 0.16),
+    );
+    placements.push({
+      kind: 'stone',
+      variant: random.integer(0, STONE_VARIANTS - 1),
+      structure: null,
+      x: sx,
+      y: heightAt(sx, sz),
+      z: sz,
+      heading: heading + random.between(-0.07, 0.07),
+      roll: random.between(-0.05, 0.05),
+      scale: size * random.between(0.94, 1.06),
+      from: day + APPEARING,
+    });
+  }
+  return placements;
+}

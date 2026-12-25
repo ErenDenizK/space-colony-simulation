@@ -23,6 +23,7 @@ export type SceneryKind =
   | 'rover'
   | 'boulder'
   | 'spoil-heap'
+  | 'stone'
   | 'bench'
   | 'sitter'
   | 'pennant';
@@ -93,6 +94,8 @@ export const CATALOG: Record<ObjectKind, CatalogEntry> = {
   rover: designed('rover'),
   boulder: plain(standIns.boulder, standIns.BOULDER_VARIANTS),
   'spoil-heap': plain(spoilHeap),
+  // One for each of the dead.
+  stone: plain(standIns.stone, standIns.STONE_VARIANTS),
   // On soil, on ice, and on a deck.
   bench: designed('lookout-bench', 'lookout-bench-ice', 'lookout-bench-deck'),
   // Leaning back, resting on the knees, turned to somebody, and a child.
