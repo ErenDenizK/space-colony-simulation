@@ -916,10 +916,15 @@ function follow(life: Life): void {
 
 /** Goes back from one life to the story of the whole town. */
 function letGo(): void {
-  if (!run) return;
+  if (run) showAlone(run, day);
+}
+
+/** Shows one colony by itself again. Years that are passing go on from the same day. */
+function showAlone(lived: Lived, at: number): void {
   dropOther();
-  show(run);
-  moveTo(day);
+  show(lived);
+  moveTo(at);
+  toldSeconds = lived.telling.secondsAt(day);
 }
 
 /** Lets go of the other future, or of the one life. The run that was lived stays. */
@@ -965,6 +970,8 @@ function showQuestions(): void {
 async function ask(question: Question, start = question.day): Promise<void> {
   const lived = run;
   if (!lived || running) return;
+  // The picture must not show a future that nobody can ask about any more.
+  if (other) showAlone(lived, day);
   dropOther();
   leaveHost();
   running = true;
@@ -997,10 +1004,7 @@ async function ask(question: Question, start = question.day): Promise<void> {
     other: { state: result.state, day: question.day },
   });
   const answer = new Answer(lived, result, question, YEARS, () => {
-    const seen = Math.min(day, lastDayOf(lived.state));
-    dropOther();
-    show(lived);
-    moveTo(seen);
+    showAlone(lived, day);
   });
   story.showInstead(lived.state, overDay(), telling.beats, answer.node);
   jobs.tryLucks(experiment, question, LUCKS, (trial) => {
@@ -1593,8 +1597,9 @@ canvas.addEventListener('pointermove', (event) => {
 for (const end of ['pointerup', 'pointercancel'] as const) {
   canvas.addEventListener(end, (event) => {
     if (pull?.id !== event.pointerId) return;
-    if (end === 'pointerup' && !pull.pulls) answerAt(event);
+    const { pulls } = pull;
     pull = null;
+    if (end === 'pointerup' && !pulls) answerAt(event);
   });
 }
 
@@ -1671,7 +1676,7 @@ function frame(now: number): void {
     moving = true;
     if (now - lastMoment > 90 || day >= lastDay()) {
       lastMoment = now;
-      toldSeconds = run.telling.secondsAt(day);
+      toldSeconds = (followed ?? other ?? run).telling.secondsAt(day);
       moveTo(day);
     }
   } else if (playing && run) {
