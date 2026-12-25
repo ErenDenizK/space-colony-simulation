@@ -68,7 +68,8 @@ describe('planet physics against published values', () => {
     // One turn in 655.72 hours against a year of 365.25 days: the synodic month.
     expectWithin(facts.site.dayHours, 708.7, 0.001);
     expectWithin(facts.equilibriumKelvin, 270.4, 0.01);
-    // Diviner finds about 200 K in the yearly mean on the sunlit polar ridges.
+    // Nothing here is checked against a measured polar mean: I found no source for one. The
+    // bounds only hold the model to the range that the fact sheet's own figures imply.
     expect(facts.site.temperatureKelvin).toBeGreaterThan(190);
     expect(facts.site.temperatureKelvin).toBeLessThan(240);
     // Chang'E 4 measured 1,369 uSv a day, which is 500 mSv a year. The model is a third low.

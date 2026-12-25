@@ -42,6 +42,7 @@ const MARS_PARAMETERS: PlanetParameters = {
   ironShare: 0.24,
   waterShare: 0,
   internalHeat: 0.019,
+  // No global field. I could not reach a source for it, so it counts as invented below.
   magneticField: 0,
   pressureBar: 0.0061,
   air: { co2: 0.951, n2: 0.047, o2: 0.002, h2: 0, ch4: 0 },
@@ -236,6 +237,8 @@ const MOON_SHEET = 'https://nssdc.gsfc.nasa.gov/planetary/factsheet/moonfact.htm
 const MOON_PARAMETERS: PlanetParameters = {
   starMassSolar: 1,
   systemAgeGigayears: 4.6,
+  // The Moon circles the Sun with the Earth. These are Earth's heliocentric values, not the
+  // Moon's orbit around the Earth, which the fact sheet gives as 0.3844 million km and e = 0.0549.
   orbitAu: 1,
   eccentricity: 0.0167,
   // To the ecliptic, which is what counts for the light at the pole, not the 6.68 to its orbit.
@@ -269,12 +272,15 @@ const MOON_PARAMETERS: PlanetParameters = {
   calibration: {
     starLuminosity: 1,
     starRadius: 1,
-    // Zeng's relation is meant for whole planets, and the Moon is a fiftieth of one.
+    // Zeng's relation is meant for whole planets, and the Moon has an eightieth of Earth's mass.
     planetRadius: 0.839,
-    // A ground albedo of 0.17 would be far too bright for the darkest rock in the inner system.
+    // A ground albedo of 0.17 would be far too bright: the Moon sends back a ninth of the light
+    // that falls on it, and the model's own ground is nearly twice as bright.
     albedo: 0.647,
     greenhouse: 1,
-    // Midwinter at the south pole comes about a month after the closest approach to the Sun.
+    // Invented. A tilt of 1.5 degrees gives the pole almost no year of its own: what moves the
+    // light here is the 18.6-year swing of the Moon's orbital nodes, which the model has no
+    // place for. Any value does about as little; 0.03 leaves midwinter near perihelion.
     winterTurn: 0.03,
   },
 };
@@ -282,22 +288,30 @@ const MOON_PARAMETERS: PlanetParameters = {
 const MOON_SOURCES: Sources = {
   starMassSolar: measured(MOON_SHEET),
   systemAgeGigayears: measured('https://en.wikipedia.org/wiki/Age_of_Earth'),
-  orbitAu: measured(MOON_SHEET),
-  eccentricity: measured(MOON_SHEET),
+  // Earth's orbit stands in for the Moon's: see the note above.
+  orbitAu: derived(MOON_SHEET),
+  eccentricity: derived(MOON_SHEET),
   axialTiltDegrees: measured('https://en.wikipedia.org/wiki/Moon'),
   rotationHours: measured(MOON_SHEET),
   tidallyLocked: measured(MOON_SHEET),
   massEarth: measured(MOON_SHEET),
-  ironShare: derived('https://doi.org/10.1002/2013JE004559'),
+  // The core holds at most 1.5% of the mass, from the Apollo seismic data read again.
+  ironShare: derived('https://ntrs.nasa.gov/citations/20130013614'),
   // 21 and 16 mW/m2 at the Apollo 15 and 17 holes, corrected to 18 and 12 for their regions.
-  internalHeat: measured('https://doi.org/10.1029/2018JE005579'),
-  magneticField: measured(MOON_SHEET),
+  // Nearer the south pole the same work gives 5 to 6, so 12 is on the warm side for this site.
+  internalHeat: derived(
+    'https://www.depts.ttu.edu/artsandsciences/images/faculty_staff/geosciences/seiich_nagihara/moon/Nagihara2018reserchJE005579.pdf',
+  ),
   pressureBar: measured(MOON_SHEET),
-  air: measured(MOON_SHEET),
+  // The night side holds argon, helium, and sodium; this model has only five gases, so all of
+  // it counts as nitrogen, as Mars's argon does.
+  air: derived(MOON_SHEET),
   // 5.6 +- 2.9 percent by mass at the LCROSS impact site in Cabeus. Later work gives 4 to 8.
-  groundIceShare: measured('https://doi.org/10.1126/science.1186986'),
+  groundIceShare: measured(
+    'https://www.chem.uci.edu/~unicorn/old/H2A/handouts/PDFs/LCROSSPaper.pdf',
+  ),
   // Kaguya's altimeter: 19.81 km from the Dirichlet-Jackson rim to the floor of Antoniadi.
-  reliefKilometers: measured('https://doi.org/10.1126/science.1164146'),
+  reliefKilometers: measured('https://arxiv.org/pdf/0908.0369'),
   // Two cargo landers of 12 to 15 tonnes are planned, from Artemis VII on.
   supplyCargoTonnes: theoretical(
     'https://www.nasa.gov/wp-content/uploads/2024/06/acr24-lunar-surface-cargo.pdf',

@@ -79,7 +79,8 @@ export const CATALOG: Record<ObjectKind, CatalogEntry> = {
   ),
   clinic: designed('clinic-0', 'clinic-1'),
   school: designed('school-0', 'school-1'),
-  // The hall is the school's tent, wider and with no classroom under it. It needs a design.
+  // The hall borrows the school's design, classroom and all, so it stands in the town as a
+  // second school. It needs a design of its own; see docs/decisions/0015-the-drill.md.
   'common-hall': designed('common-hall-0', 'common-hall-1'),
   // An envelope and the deck that it carries are one design.
   'lifting-envelope': designed('platform'),
