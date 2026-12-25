@@ -748,6 +748,8 @@ export class Stage {
       objectDepth: new RawShaderMaterial({
         glslVersion,
         vertexShader: OBJECT_DEPTH_VERTEX,
+        // What lies on the ground follows it in the shadow maps too.
+        uniforms: { uLay: this.shared.uLay!, uLayHalf: this.shared.uLayHalf! },
         fragmentShader: DEPTH_FRAGMENT,
         side: DoubleSide,
       }),
