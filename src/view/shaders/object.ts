@@ -294,7 +294,7 @@ vec3 shaded() {
   if (finish == 2) {
     float free = vTrait.x;
     // Under one warm lamp, an eye sees colors paler than they are.
-    vec3 color = mix(vec3(grayOf(vColor)), vColor, 0.84);
+    vec3 color = mix(vec3(grayOf(vColor)), vColor, 0.72);
     if (neglect + vWear.z + vWear.w > 0.0) {
       // Nothing else in a room is as green as leaves.
       float leaf = smoothstep(1.25, 1.6, color.g / max(max(color.r, color.b), 0.001));
@@ -316,7 +316,8 @@ vec3 shaded() {
     light.star *= smoothstep(0.02, 0.12, vTrait.z);
     // Walls and floor pass some of it on.
     light.sky += (uNight * PI + uStarLight * skyAt(0.0, uStarDirection.y)) * 0.05 * free;
-    return reflected(color, light) + color * uWindowLight * lampsOf(room, vPosition, n, free);
+    vec3 lamps = lampsOf(room, vPosition, n, free);
+    return reflected(color, light) + color * uWindowLight * lamps;
   }
 
   vec3 up = normalize(vPosition - uCenter);
@@ -325,6 +326,12 @@ vec3 shaded() {
   vec3 color = vColor;
   float base = vLocal.y;
   float soilOpen = 1.0;
+#ifndef BAR
+  Skin skin;
+  skin.film = skin.snow = skin.powder = skin.crust = 0.0;
+  skin.lit = skin.lamp = skin.day = 1.0;
+  skin.foot = 1.0;
+#endif
 
   if (finish == 1) {
     // Soil from here, so it has to look the same as the ground that it runs out on.
@@ -338,9 +345,11 @@ vec3 shaded() {
       vec3 edge = vState.w > 1.5 ? vec3(-9.0, 0.0, 12.0) : vec3(0.0, 0.0, ${DUG_EDGE.toFixed(1)});
       color = dugSoil(vPosition, planet, (vLocal - edge) * length(vPlace[0].xyz), altitude, level, away, n);
     } else {
-      ripple(vPosition, planet, away, worn, n, soilOpen);
       color = coveredGround(vPosition, planet, altitude, level, 0.0, 1.0,
         mixed, 0.0, worn, n, soilOpen);
+#ifndef BAR
+      skin = skinOf(vPosition, up, snowAt(color), worn, color, n, soilOpen);
+#endif
     }
   } else if (finish == 5) {
     // Loose rock comes from the walls around, each piece from its own layer.
@@ -411,6 +420,10 @@ vec3 shaded() {
   // Which part of the view its own object takes is known for each corner. Heaped soil lies in the open.
   float open = finish == 1 ? standingShade(vPosition) * soilOpen : vTrait.z;
   Light light = lightAt(vPosition, n, open, uPlain);
+#ifndef BAR
+  if (finish == 1)
+    return answered(skin, color, vPosition, n, up, eye, light);
+#endif
   vec3 result = reflected(color, light);
 
   // Smooth paint and glass mirror the sky and the star.
@@ -428,9 +441,9 @@ vec3 shaded() {
     result += gloss * (fresnel * sky * open + star);
   }
 
-  result += color * uWindowLight * vTrait.w * 0.45;
+  result += color * uWindowLight * vTrait.w * 0.04;
   if (finish == 3) result += uWindowLight * vColor * vKind.z * 1.6;
-  if (finish == 4) result += uWindowLight * vec3(1.0, 0.78, 0.5) * vKind.z * vTrait.x * 2.2;
+  if (finish == 4) result += uWindowLight * vec3(1.0, 0.78, 0.5) * vKind.z * vTrait.x * 1.15;
   return result;
 }
 
@@ -512,7 +525,8 @@ void main() {
 #ifdef FILM
   outColor = filmed();
 #elif !defined(BAR)
-  outColor = vec4(shaded(), 1.0);
+  // Slivers of a mesh can give a pixel no direction at all. The lens would spread it as a black spot.
+  outColor = vec4(clamp(shaded(), 0.0, 6e4), 1.0);
 #elif BAR == NEAR
   if (vBar.w < 1.0) discard;
   outColor = vec4(shaded(), 1.0);

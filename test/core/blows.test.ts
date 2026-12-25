@@ -9,7 +9,7 @@ import {
   structuresOf,
 } from '../../src/core/colony/colony.ts';
 import { foundColony, stepColony } from '../../src/core/colony/engine.ts';
-import { ruleOf } from '../../src/core/colony/rules.ts';
+import { ruleOf, sealedDays } from '../../src/core/colony/rules.ts';
 import { farmSystem } from '../../src/core/colony/systems/farm.ts';
 import { laborSystem } from '../../src/core/colony/systems/labor.ts';
 import { assessNeeds } from '../../src/core/colony/systems/planner.ts';
@@ -226,7 +226,14 @@ describe('the same blow', () => {
       const food = daily * (sealed ? 200 + 180 : 200);
       state.stocks.food = food;
       const event = record(state, { kind: 'blight', weight: 3, text: 'A blight.', causes: WHY });
-      state.farm.blight = { event, share: 1, endDay: state.clock.day + 330 };
+      state.farm.blight = {
+        event,
+        share: 1,
+        startedDay: state.clock.day,
+        endDay: state.clock.day + 330,
+        disease: 'blight',
+        turns: [],
+      };
       for (let step = 0; step < 40; step += 1) stepColony(fork);
       return fork;
     };
@@ -263,7 +270,9 @@ describe('the price of a rule', () => {
     expect(state.labor.capacity.grower).toBeCloseTo(before.capacity.grower, 6);
 
     standingRule(context, 'sealed-store');
-    expect(want('greenhouse')).toBeGreaterThan(beds);
+    // The store itself is the price: a year of food behind a lock, and a little of it spoils.
+    expect(sealedDays(state)).toBeGreaterThan(0);
+    expect(want('greenhouse')).toBeGreaterThanOrEqual(beds);
     standingRule(context, 'distance');
     laborSystem.step(context);
     expect(state.labor.capacity.grower).toBeLessThan(before.capacity.grower);

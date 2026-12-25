@@ -810,6 +810,7 @@ export class Terrain {
       (d[2] * R) / 1700 + 17,
     );
     const wide = this.fine.value(d[0] * 3.1, d[1] * 3.1 + 8, d[2] * 3.1);
+    const ragged = this.fine.value((d[0] * R) / 640, (d[1] * R) / 640, (d[2] * R) / 640);
     if (sea !== 'none' && aboveSea < 0) {
       // Water is level. Ice is nearly so, with pressure ridges.
       let surface = this.seaLevel;
@@ -838,7 +839,7 @@ export class Terrain {
       fall,
       // The basins have a floor of their own, with an edge that can be seen from space.
       patch: clamp(
-        0.9 * smoothstep(0.1, -0.02, basin + patchNoise * 0.13 + wide * 0.12) +
+        0.9 * smoothstep(0.16, -0.08, basin + patchNoise * 0.13 + wide * 0.12 + ragged * 0.05) +
           0.12 +
           patchNoise * 0.18,
         0,

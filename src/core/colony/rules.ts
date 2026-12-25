@@ -24,8 +24,11 @@ export const SECOND_DOOR_DAYS = 0.1;
 export const SECOND_DOOR_PARTS = 45;
 /** Days of food behind the lock. The worst crop diseases last about seven months. */
 export const SEALED_DAYS = 180;
-/** Share of the sealed food that spoils in a year and has to be grown again. */
-export const SEALED_SPOILS = 0.15;
+/**
+ * Share of the sealed food that spoils in a year and has to be grown again (invented). Dry grain
+ * in tight, cool stores keeps for decades, so this is little.
+ */
+export const SEALED_SPOILS = 0.03;
 /** Share of the work outside that is lost because someone stands by and watches. */
 export const WATCHER_SHARE = 0.07;
 /** How many accidents are left when help is always near. */
