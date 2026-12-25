@@ -275,7 +275,7 @@ function deriveWaterEnergy(
  * Two exponentials through half of the deep-space dose (1.84 mSv a day in
  * cruise), Curiosity's 0.64 mSv a day under about 19 g/cm², and Earth's sea level.
  */
-function cosmicDose(columnGrams: number, magneticField: number, hasStar: boolean): number {
+export function cosmicDose(columnGrams: number, magneticField: number, hasStar: boolean): number {
   const shield = 0.35 * exp(-columnGrams / 25) + 0.65 * exp(-columnGrams / 165);
   // The wind of a star keeps out part of the rays between the stars (our estimate).
   const open = hasStar ? 336 : 336 * 2.3;
