@@ -1,8 +1,9 @@
 import { Vector3 } from 'three';
 import { blend, PALETTE, shade } from '../../kit/palette';
 import { button, gridSurface, lerp, type PartBin, rod, rope, softBox } from '../../kit/shapes';
-import { ribbon, type Spot, stitches } from '../../kit/soft-parts';
+import { type Spot, stitches } from '../../kit/soft-parts';
 import { BAY_METERS, type Hull, NECK_METERS } from './form';
+import { tape } from './tape';
 
 /** The blanket hangs from a batten just below the lacing, and ends on top of the bags. */
 const TOP = 0.86;
@@ -236,7 +237,7 @@ export class Blanket {
           normal: away,
         });
       }
-      parts.add('canvas', ribbon(path, 0.05, 0.009), blend(PALETTE.webbing, PALETTE.rope, 0.25));
+      parts.add('canvas', tape(path, 0.05, 0.009), blend(PALETTE.webbing, PALETTE.rope, 0.25));
     }
   }
 

@@ -52,7 +52,7 @@ function addTrough(
       softBox([0.05, 0.06, depth], [x + (side * (width - 0.05)) / 2, bed.height, middle], 0.008),
       PALETTE.shell,
     );
-  const [columns, rows] = [7, 9];
+  const [columns, rows] = [4, 9];
   const earth = Array.from({ length: rows + 1 }, (_, r) =>
     Array.from({ length: columns + 1 }, (_, c) => {
       const [u, v] = [c / columns, r / rows];

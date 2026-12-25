@@ -88,7 +88,7 @@ function addShell(parts: PartBin, hull: Hull, footing: Footing): void {
     at: { position: [middle.x - 0.14, 1.62, CRATE_Z + WIDTH / 2 - 0.07], facing: [0, 0, 1] },
     radius: 0.3,
     tail: 0.62,
-    detail: 0.7,
+    detail: 0.5,
   });
   // It was dragged here on two runners, and then leveled.
   const length = CRATE_DEPTH_METERS - 0.3;
@@ -111,7 +111,7 @@ function addShell(parts: PartBin, hull: Hull, footing: Footing): void {
   contactShade(
     parts,
     boxLoop(new Vector3(middle.x, 0, CRATE_Z), CRATE_DEPTH_METERS - 0.1, WIDTH - 0.3, 0.2),
-    { reachMeters: 0.42, strength: 0.75, detail: 0.5 },
+    { reachMeters: 0.42, strength: 0.75, detail: 0.25 },
   );
   for (const side of [-1, 1])
     jackFoot(parts, {
@@ -122,7 +122,8 @@ function addShell(parts: PartBin, hull: Hull, footing: Footing): void {
       height: 0.43,
       bracketTo: 0.093,
       footing,
-      detail: 0.5,
+      // One foot stands behind the crate.
+      detail: side === 1 ? 0.5 : 0.25,
     });
 }
 
@@ -138,7 +139,7 @@ function addPorch(parts: PartBin, hull: Hull, footing: Footing): void {
   pressureDoor(parts, {
     ...bench.inside({ position: [0, DOOR_MIDDLE, wall] }),
     portAt: FLOOR_METERS + 1.5 - DOOR_MIDDLE,
-    detail: 0.6,
+    detail: 0.5,
   });
   for (const side of [-1, 1])
     grabRail(parts, {
@@ -164,13 +165,14 @@ function addPorch(parts: PartBin, hull: Hull, footing: Footing): void {
   });
   const foot = space(0, 0, RAMP_METERS + 0.02);
   const under = boxLoop(space(0, 0, RAMP_METERS / 2 + 0.05), RAMP_METERS - 0.05, 1.86, 0.18);
-  contactShade(parts, under, { reachMeters: 0.2, strength: 0.72, detail: 0.5 });
+  contactShade(parts, under, { reachMeters: 0.2, strength: 0.72, detail: 0.25 });
   // Boots and wheels have packed the soil against its edge.
   soilLip(parts, footing, boxLoop(foot.setX(foot.x - 0.05), 0.12, 1.78, 0.05), {
     heightMeters: 0.05,
     reachMeters: 0.42,
     overlapMeters: 0.03,
     innerMeters: 0.045,
+    detail: 0.5,
     seed: 3,
   });
 

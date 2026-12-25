@@ -10,7 +10,7 @@ import { addInterior, CAB_LAMP } from './interior';
 import { addHeadlights, headBeams, roverLamps } from './lights';
 import { addLoad, addRoofPad } from './load';
 import { addSpare } from './spare';
-import { addSpine, createSeamGlow } from './spine';
+import { addSpine, createCoverMap, createSeamGlow, mapCover } from './spine';
 import { addWheel, groundBelowAxle } from './wheel';
 
 const WARM = new Color(1, 0.66, 0.36);
@@ -87,16 +87,26 @@ export const definition: ObjectDefinition = {
       dustBandMeters: 0.45,
       variation: 0.25,
     });
+    const canvas = {
+      ...base,
+      roughness: 0.86,
+      dust: dust * 0.8,
+      dustBandMeters: 0.6,
+      variation: 0.18,
+    };
     vehicle.add(
-      parts.mesh(
-        'canvas',
-        surfaces.createSurface({
-          ...base,
-          roughness: 0.86,
-          dust: dust * 0.8,
-          dustBandMeters: 0.6,
-          variation: 0.18,
-        }),
+      parts.mesh('canvas', surfaces.createSurface(canvas)),
+      mapCover(
+        parts.mesh(
+          'cover',
+          surfaces.createSurface({
+            ...canvas,
+            emissive: new Color(1, 1, 1),
+            emissiveMap: createCoverMap(),
+            emissiveIntensity: 1.25 * lit * nightness,
+          }),
+        ),
+        shape,
       ),
       parts.mesh('hard', hard),
       parts.mesh('grip', hard),
@@ -138,7 +148,7 @@ export const definition: ObjectDefinition = {
       parts.mesh('glass', surfaces.createGlass({ dust: 0.05 + dust * 0.25 }), false),
       createSeamGlow(surfaces, cover, 2.6 * lit * nightness),
     );
-    if (lit * nightness > 0.02) vehicle.add(...headBeams(surfaces, 0.85 * lit * nightness));
+    if (lit * nightness > 0.02) vehicle.add(...headBeams(surfaces, 0.38 * lit * nightness));
     if (footing !== 'deck') {
       // Low walls of soil under a low sun: their shadows on themselves would only show the grid.
       const ground = parts.mesh('ground', surfaces.ground);

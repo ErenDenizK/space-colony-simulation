@@ -40,6 +40,8 @@ import {
   WELD,
 } from './form';
 import { bankOf } from './ground';
+import { tape } from './tape';
+import { TrimmingBin } from './trim';
 
 const X = new Vector3(1, 0, 0);
 const STRAP_LIFT_METERS = 0.012;
@@ -271,10 +273,19 @@ function addStraps(parts: PartBin, hull: Hull, footing: Footing): void {
         ...shares.map((s) => hull.skin(a, s, side, STRAP_LIFT_METERS)),
       ];
       if (side === 1) {
-        const ring = groundAnchor(parts, footing, {
-          at: new Vector3(x, 0, 2.86),
+        const at = new Vector3(x, 0, 2.86);
+        // The thread of an ice screw is a coil, and its inner half is sunk in the steel.
+        const outside = new TrimmingBin(
+          parts,
+          (point, group) =>
+            group === 'fittings' &&
+            point.y < 0.07 &&
+            (point.y < -0.002 || Math.hypot(point.x - at.x, point.z - at.z) < 0.0208),
+        );
+        const ring = groundAnchor(outside, footing, {
+          at,
           pull: new Vector3(0, 0.75, -0.66),
-          detail: 0.34,
+          detail: 0.26,
         });
         strap(parts, path, {
           ring,
@@ -295,7 +306,7 @@ function addStraps(parts: PartBin, hull: Hull, footing: Footing): void {
           [SILL_METERS - 0.13, 0.002],
         ] as const)
           path.push({ point: new Vector3(x, y, railFace - out), normal: new Vector3(0, 0, -1) });
-        parts.add('webbing', ribbon(path, 0.07, 0.01), PALETTE.webbing);
+        parts.add('webbing', tape(path, 0.07, 0.01), PALETTE.webbing);
         const plate = new Vector3(x, SILL_METERS - 0.09, railFace - 0.014);
         parts.add('hard', softBox([0.2, 0.06, 0.018], plate.toArray(), 0.006), PALETTE.fitting);
         for (const dx of [-0.068, 0.068])
@@ -356,16 +367,16 @@ function addRidge(parts: PartBin, hull: Hull): void {
 /** Between crate and film the skin is the cream canvas of the house: it hides pipes and seals. */
 function addNeck(parts: PartBin, hull: Hull): void {
   // Rows crowd toward the seam, where the cloth bends most.
-  const rowsUp = (weld: number): number[] => {
+  const rowsUp = (weld: number, half: number): number[] => {
     const ease = (u: number): number => u - (Math.sin(u * Math.PI * 2) / (Math.PI * 2)) * 0.55;
     return [
-      ...Array.from({ length: 16 }, (_, i) => ease(i / 16) * weld),
-      ...Array.from({ length: 19 }, (_, i) => lerp(weld, 1, ease(i / 18))),
+      ...Array.from({ length: half }, (_, i) => ease(i / half) * weld),
+      ...Array.from({ length: half + 3 }, (_, i) => lerp(weld, 1, ease(i / (half + 2)))),
     ];
   };
   const profile = [
-    ...rowsUp(WELD.front).map((s) => [s, 1] as const),
-    ...rowsUp(WELD.back)
+    ...rowsUp(WELD.front, 16).map((s) => [s, 1] as const),
+    ...rowsUp(WELD.back, 11)
       .reverse()
       .slice(1)
       .map((s) => [s, -1] as const),

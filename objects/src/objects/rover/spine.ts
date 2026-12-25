@@ -1,4 +1,13 @@
-import { Color, type Mesh, Vector3 } from 'three';
+import {
+  BufferAttribute,
+  Color,
+  DataTexture,
+  LinearFilter,
+  type Mesh,
+  RGBAFormat,
+  SRGBColorSpace,
+  Vector3,
+} from 'three';
 import { PALETTE, shade } from '../../kit/palette';
 import { button, type PartBin, rod, rope, softBox, turned } from '../../kit/shapes';
 import type { Spot } from '../../kit/soft-parts';
@@ -187,11 +196,53 @@ function addLacing(
   parts.add('canvas', rope(path, CORD, 6), PALETTE.rope);
 }
 
+/** How far below the ridge the light behind the cover is still seen, in meters. */
+const GLOW_REACH = 1.6;
+
+/** Lays the map of the light on the cover: along the rover, and down from the ridge. */
+export function mapCover(mesh: Mesh, shape: LoadShape): Mesh {
+  const position = mesh.geometry.getAttribute('position');
+  const uv = new Float32Array(position.count * 2);
+  for (let i = 0; i < position.count; i += 1) {
+    const x = Math.min(LOAD_FRONT, Math.max(LOAD_BACK, position.getX(i)));
+    uv[i * 2] = (LOAD_FRONT - x) / (LOAD_FRONT - LOAD_BACK);
+    uv[i * 2 + 1] = Math.max(0, shape.ridgeAt(x) + 0.06 - position.getY(i)) / GLOW_REACH;
+  }
+  mesh.geometry.setAttribute('uv', new BufferAttribute(uv, 2));
+  return mesh;
+}
+
+/** The lamp of the load bay behind the cover, as in the house: bays shine, and straps stay dark. */
+export function createCoverMap(): DataTexture {
+  const [width, height] = [128, 64];
+  const [deep, bright] = [new Color(0.5, 0.12, 0.02), new Color(1, 0.46, 0.12)];
+  const lines = [0, ...STRAPS, 1];
+  const texels = new Uint8Array(width * height * 4);
+  for (let y = 0; y < height; y += 1)
+    for (let x = 0; x < width; x += 1) {
+      const u = (x + 0.5) / width;
+      const down = ((y + 0.5) / height) * GLOW_REACH;
+      const bay = lines.findIndex((_, i) => u <= lines[i + 1]!);
+      const share = (u - lines[bay]!) / (lines[bay + 1]! - lines[bay]!);
+      const swollen = Math.sin(Math.PI * share) ** 0.8;
+      // The lamp hangs under the ridge near the cab; the load blocks its light lower down.
+      const lamp = (0.4 + 0.6 * Math.exp(-((u / 0.7) ** 2))) * Math.exp(-((down / 0.7) ** 2));
+      const light = lamp * (0.12 + 0.88 * swollen);
+      const color = deep.clone().lerp(bright, light).multiplyScalar(light).convertLinearToSRGB();
+      texels.set([color.r * 255, color.g * 255, color.b * 255, 255], (y * width + x) * 4);
+    }
+  const map = new DataTexture(texels, width, height, RGBAFormat);
+  map.colorSpace = SRGBColorSpace;
+  map.minFilter = map.magFilter = LinearFilter;
+  map.needsUpdate = true;
+  return map;
+}
+
 /** Light of the load bay in the cloth along the seam. It draws the falling line of the spar at night. */
 export function createSeamGlow(surfaces: SurfaceKit, cover: Cover, strength: number): Mesh {
   const [from, to] = [0.1, 0.95];
   const wide = 0.085;
-  const [columns, rows] = [48, 12];
+  const [columns, rows] = [40, 8];
   // Bright between two straps and dark where a strap presses the cloth on the load.
   const bays = [from, ...STRAPS, to];
   return createLitCloth(
@@ -257,7 +308,7 @@ function addLantern(parts: PartBin): void {
           [0.074, h + 0.004],
         ],
         center,
-        36,
+        22,
       ),
       PALETTE.fitting,
     );
@@ -280,11 +331,11 @@ function addLantern(parts: PartBin): void {
   // Two bent wires guard it.
   for (const turn of [0.4, 0.4 + Math.PI / 2]) {
     const [c, s] = [Math.cos(turn), Math.sin(turn)];
-    const wire = Array.from({ length: 21 }, (_, i) => {
-      const angle = (i / 20) * Math.PI;
+    const wire = Array.from({ length: 17 }, (_, i) => {
+      const angle = (i / 16) * Math.PI;
       const r = Math.cos(angle) * 0.148;
       return v(x + c * r, y + 0.0 - Math.sin(angle) ** 0.7 * 0.088, z + s * r);
     });
-    parts.add('fittings', rope(wire, 0.005, 6), PALETTE.steel);
+    parts.add('fittings', rope(wire, 0.005, 4), PALETTE.steel);
   }
 }

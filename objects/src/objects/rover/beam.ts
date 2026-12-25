@@ -27,7 +27,7 @@ export function createBeams(
   color: Color,
   strength: number,
 ): Mesh[] {
-  const loops = [0, 0.02, 0.06, 0.14, 0.3, 0.6, 1].map((share) =>
+  const loops = [0, 1].map((share) =>
     Array.from({ length: 40 }, (_, i) => {
       const [x, angle] = [share * LENGTH, (i / 40) * Math.PI * 2];
       const r = LENS + x * SPREAD;

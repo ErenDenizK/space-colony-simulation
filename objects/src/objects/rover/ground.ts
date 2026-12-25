@@ -110,8 +110,8 @@ function addNest(
   };
   const rowsAt = (from: number, to: number, steps: number): number[] =>
     Array.from({ length: steps + 1 }, (_, i) => from + ((to - from) * i) / steps);
-  const ls = rowsAt(-half - 0.22, crest + 0.34, isInRut ? 20 : 28);
-  const beside = [0.2, 0.15, 0.1, 0.055, 0.02, 0, -0.022, -0.05];
+  const ls = rowsAt(-half - 0.22, crest + 0.34, isInRut ? 18 : 24);
+  const beside = [0.2, 0.13, 0.07, 0.025, 0, -0.035];
   const ws = [
     ...beside.map((d) => -HALF - d),
     -0.07,
@@ -238,10 +238,9 @@ function addTrack(
   const pitch = TREAD.pitchMeters;
   const [low, flat] = [0.002, footing === 'soil' ? 0.0135 : 0.007];
   const alongPlate = [
-    [0, 1],
-    [0.2, 1],
+    [0.1, 1],
     [0.36, 0],
-    [0.58, 0],
+    [0.6, 0],
   ] as const;
   const plates = Math.floor((start - (REAR_AXLE - PRINT_METERS)) / pitch);
   for (const hand of [-1, 1]) {

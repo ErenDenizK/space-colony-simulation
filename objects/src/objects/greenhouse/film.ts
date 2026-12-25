@@ -83,8 +83,8 @@ function addFlank(film: FilmBin, hull: Hull, side: Side): void {
   // Behind, the film ends in the rail. Below it there is only soil.
   const foot = side === 1 ? 0 : (SILL_METERS - 0.04) / arc;
   // The inner layer bulges into the room: together, the two are a cushion.
-  const innerColumns = columnsAlong(hull, 8);
-  const innerRows = rowsUp(weld, 14).map((s) => lerp(foot, 1, s));
+  const innerColumns = columnsAlong(hull, 6);
+  const innerRows = rowsUp(weld, 10).map((s) => lerp(foot, 1, s));
   film.add(
     'inner',
     innerRows.map((s) =>
@@ -96,8 +96,8 @@ function addFlank(film: FilmBin, hull: Hull, side: Side): void {
     innerRows.map((s) => innerColumns.map((a) => place(a, s, false))),
     { flip: side === 1 },
   );
-  const columns = columnsAlong(hull, side === 1 ? 12 : 10);
-  const rows = rowsUp(weld, side === 1 ? 24 : 18);
+  const columns = columnsAlong(hull, side === 1 ? 12 : 8);
+  const rows = rowsUp(weld, side === 1 ? 24 : 14);
   const shareAt = (a: number, s: number): number => lerp(foot, hull.scallop(a), s);
   film.add(
     'outer',
@@ -167,7 +167,7 @@ export function createFilmMaterial(
       );
     shader.fragmentShader = shader.fragmentShader
       // Film is thin: at a glancing view it stays clearer than a pane of glass.
-      .replace('0.92, glassFresnel', '0.34, glassFresnel')
+      .replace('0.92, glassFresnel', 'mix(0.34, 0.17, filmNight), glassFresnel')
       .replace('#include <common>', `${FILM_HEAD}\n#include <common>`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${FILM_FOLDS}`)
       .replace(
@@ -231,12 +231,16 @@ const FILM_SEAMS = /* glsl */ `
   /* Drops gather, run down, and leave a clear, narrow track. */
   float lane = fractalNoise(vec3(vFilm.x * 34.0, vFilm.y * 0.9, 7.0));
   float track = smoothstep(0.6, 0.66, lane) * smoothstep(0.2, 0.9, vFilm.y);
-  float mist = low * (1.0 - 0.75 * track) * saturate(vFilm.w) * filmMist;
   /* Beside each strap both layers are welded into a flat hem, where the tint doubles. Its edge is
      the one place where the thickness of the film shows. */
   float seam = isFlank > 0.5 ? min(toStrap - 0.036, toWeld + 0.014) : toWeld + 0.008;
   float soft = max(fwidth(seam), 0.0012);
   float weld = 1.0 - smoothstep(0.038 - soft, 0.038 + soft, seam);
+  /* By night the lamps would turn all of the breath into one milky wall before the beds. It is wiped
+     from the middle of each cushion then, and stays where the film is doubled and cold. */
+  float beside = exp(-max(seam - 0.038, 0.0) / 0.07);
+  float mist = low * (1.0 - 0.75 * track) * saturate(vFilm.w) * filmMist
+    * mix(1.0, 0.22 + 0.78 * beside, filmNight);
   float lip = 1.0 - smoothstep(0.0025, 0.0025 + soft * 1.5, abs(seam - 0.0385));
   lip += 0.45 * (1.0 - smoothstep(0.0015, 0.0015 + soft, abs(seam - 0.022)));
   lip *= saturate(0.004 / soft);
@@ -249,8 +253,8 @@ const FILM_SEAMS = /* glsl */ `
 const FAR_WALL = /* glsl */ `
   float wash = pow(1.0 - smoothstep(0.9, 2.75, lampAway), 1.5) * mix(0.4, 1.0, isFlank);
   float cloth = 0.8 + 0.4 * fractalNoise(vec3(vFilm.xy * vec2(1.7, 0.6), filmSeed));
-  vec3 scattered = filmGlow * cloth * (0.6 + 2.1 * wash + 0.2 * weld);
-  float veil = max(0.05 + 0.5 * wash + 0.2 * mist, 0.24 * weld);
+  vec3 scattered = filmGlow * cloth * mix(0.6, 1.0, isFlank) * (0.6 + 2.1 * wash + 0.2 * weld);
+  float veil = max(0.03 + 0.27 * wash + 0.12 * mist, 0.24 * weld);
   /* Behind the film lie the straps. They keep the night off it, and stand dark in its glow. */
   float rib = 1.0 - (isFlank > 0.5 ? smoothstep(0.033, 0.038, toStrap) : smoothstep(0.024, 0.03, toWeld));
   scattered *= 1.0 - 0.86 * rib;
@@ -260,8 +264,8 @@ const FAR_WALL = /* glsl */ `
 
 const NEAR_SKIN = /* glsl */ `
   float wash = pow(1.0 - smoothstep(0.5, 2.1, lampAway), 1.5);
-  outgoingLight += filmGlow * (0.4 * mist + 0.35 * weld + 0.3 * lip + 1.3 * wash + 0.03);
-  diffuseColor.a = mix(diffuseColor.a, 0.16, filmNight * wash);
+  outgoingLight += filmGlow * (0.4 * mist + 0.35 * weld + 0.3 * lip + 1.3 * wash + 0.03 * (1.0 - filmNight));
+  diffuseColor.a = mix(diffuseColor.a, 0.08, filmNight * wash);
   diffuseColor.a = saturate(diffuseColor.a + 0.16 * lip * (1.0 - 0.6 * filmNight));`;
 
 const FILM_SHINE = /* glsl */ `

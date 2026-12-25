@@ -146,9 +146,9 @@ export const definition: ObjectDefinition = {
     const lamp: Lamp = {
       position: new Vector3(),
       target: new Vector3(),
-      halfAngle: 0.8,
+      halfAngle: 1.15,
       color: COLLAR_LIGHT,
-      intensity: 0.24 * lit,
+      intensity: 0.16 * lit,
       sizeMeters: 0.12,
     };
     const roomLamp = (face as MeshStandardMaterial).userData.surface.roomLamp as { value: Vector3 };
@@ -162,7 +162,7 @@ export const definition: ObjectDefinition = {
       roomLamp.value.copy(FACE_LAMP).applyMatrix4(frames.head);
       // High behind the pane: lower down it would only graze the chest and burn out the hands.
       lamp.position.set(0, 0.2, 0.13).applyMatrix4(frames.head);
-      lamp.target.set(0, -0.85, 1.6).applyMatrix4(frames.head);
+      lamp.target.set(0, -1.1, 0.95).applyMatrix4(frames.head);
     };
     update(0);
     return { root, lamps: lit > 0 ? [lamp] : [], update };

@@ -23,7 +23,7 @@ export function addHeadlights(parts: PartBin): void {
         { at: v(CAB_FRONT - 0.12, y, HEAD.z), radius: 0 },
       ]),
       0.04,
-      14,
+      10,
     ),
     PALETTE.fitting,
   );
@@ -31,13 +31,13 @@ export function addHeadlights(parts: PartBin): void {
     // The tube is plugged into the end of the frame.
     parts.add(
       'hard',
-      rod(v(CAB_FRONT - 0.09, y, side * HEAD.z), v(CAB_FRONT - 0.04, y, side * HEAD.z), 0.056, 24),
+      rod(v(CAB_FRONT - 0.09, y, side * HEAD.z), v(CAB_FRONT - 0.04, y, side * HEAD.z), 0.056, 14),
       PALETTE.shellDark,
     );
     const z = side * HEAD.z;
     const r = HEAD.radius;
-    const turnedToFront = (outline: readonly (readonly [number, number])[]) =>
-      place(smoothTurned(outline, 26), [HEAD.x, HEAD.y, z], [0, Math.PI / 2, 0]);
+    const turnedToFront = (outline: readonly (readonly [number, number])[], sides = 24) =>
+      place(smoothTurned(outline, sides), [HEAD.x, HEAD.y, z], [0, Math.PI / 2, 0]);
     parts.add(
       'hard',
       turnedToFront([
@@ -54,12 +54,10 @@ export function addHeadlights(parts: PartBin): void {
       'hard',
       turnedToFront([
         [r, -0.032],
-        [r + 0.012, -0.03],
         [r + 0.014, -0.024],
         [r + 0.014, 0.02],
         [r + 0.008, 0.028],
-        [r - 0.01, 0.028],
-        [r - 0.018, 0.02],
+        [r - 0.012, 0.028],
         [r - 0.02, -0.02],
       ]),
       shade(PALETTE.shellDark, 1.15),
@@ -77,12 +75,15 @@ export function addHeadlights(parts: PartBin): void {
     );
     parts.add(
       'headlight',
-      turnedToFront([
-        [0.044, -0.064],
-        [0.046, -0.03],
-        [0.034, -0.008],
-        [0.001, 0.001],
-      ]),
+      turnedToFront(
+        [
+          [0.044, -0.064],
+          [0.046, -0.03],
+          [0.034, -0.008],
+          [0.001, 0.001],
+        ],
+        14,
+      ),
       PALETTE.linen,
     );
     parts.add(
@@ -111,13 +112,16 @@ export function addHeadlights(parts: PartBin): void {
 const WARM = new Color(1, 0.66, 0.36);
 const BEAM = new Color(1, 0.86, 0.66);
 
-/** The visible beams in the dust, one from each lens. They look a little up from the lit ground. */
+/** Both the light on the ground and the light in the dust follow this line. */
+const aim = (side: number): Vector3 => v(1, -0.26, side * 0.03);
+
+/** The visible beams in the dust, one from each lens. */
 export const headBeams = (surfaces: SurfaceKit, strength: number): ReturnType<typeof createBeams> =>
   createBeams(
     surfaces,
     [-1, 1].map((side) => ({
       from: v(HEAD.x + 0.005, HEAD.y, side * HEAD.z),
-      toward: v(1, -0.2, side * 0.03),
+      toward: aim(side),
     })),
     BEAM,
     strength,
@@ -126,13 +130,14 @@ export const headBeams = (surfaces: SurfaceKit, strength: number): ReturnType<ty
 /** `sink` is how far the rover stands in the ground, on which the targets lie. */
 export function roverLamps(lit: number, sink: number): Lamp[] {
   if (lit <= 0.02) return [];
-  // Dipped, so that the whole cone meets the ground within the 9 m for which the stage lights air.
+  // Dipped, so that the cone meets the ground within the 9 m for which the stage lights air. The cone
+  // is wider than the beam one sees: its edge fades out before it ends.
   const beams = [-1, 1].map((side) => ({
     position: v(HEAD.x + 0.05, HEAD.y, side * HEAD.z),
-    target: v(HEAD.x + 3.6, 0, side * (HEAD.z + 0.12)),
-    halfAngle: 0.42,
+    target: v(HEAD.x + 0.05, HEAD.y, side * HEAD.z).addScaledVector(aim(side), HEAD.y / 0.26),
+    halfAngle: 0.32,
     color: BEAM,
-    intensity: 1.7 * lit,
+    intensity: 1.15 * lit,
     sizeMeters: 0.12,
   }));
   const lamps: Lamp[] = [
@@ -143,15 +148,17 @@ export function roverLamps(lit: number, sink: number): Lamp[] {
       halfAngle: 1.05,
       color: new Color(1, 0.76, 0.48),
       intensity: 2.6 * lit,
-      sizeMeters: 0.2,
+      // As wide as its bowl, and a little more for the dust around it: soft shadows of the wheels.
+      sizeMeters: 0.34,
     },
     {
       position: v(WINDOW_CENTER.x - 0.7, WINDOW_CENTER.y + 0.45, -0.1),
       target: v(WINDOW_CENTER.x + 1.6, 0.3, 0),
       halfAngle: 0.75,
       color: WARM,
-      intensity: 1.1 * lit,
-      sizeMeters: 0.12,
+      intensity: 0.4 * lit,
+      // A lit room, not a point: the sill throws no sharp shadow into the pool of the headlights.
+      sizeMeters: 0.7,
     },
   ];
   for (const { position } of lamps) position.y -= sink;

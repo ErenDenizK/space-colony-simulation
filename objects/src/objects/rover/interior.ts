@@ -125,7 +125,7 @@ function addShell(parts: PartBin): void {
   // A dark mat for boots.
   parts.add(
     'room',
-    softBox([width - 0.36, 0.024, NEAR - FAR - 0.1], [cx, FLOOR + 0.012, middle], 0.01),
+    softBox([width - 0.36, 0.024, NEAR - FAR - 0.1], [cx, FLOOR + 0.012, middle], 0),
     PALETTE.woodDark,
   );
   // A lamp strip runs across the ceiling behind the seats.
@@ -136,7 +136,7 @@ function addShell(parts: PartBin): void {
   );
   parts.add(
     'cabGlow',
-    softBox([0.075, 0.024, 0.98], [0.82, CEILING - 0.048, -0.12], 0.011, [0, 0, 0], 1),
+    softBox([0.075, 0.024, 0.98], [0.82, CEILING - 0.048, -0.12], 0, [0, 0, 0], 1),
     PALETTE.linen,
   );
 }
@@ -212,11 +212,11 @@ function addInnerDoor(parts: PartBin): void {
   );
   // The lever on the same height as outside, and the rod that it turns.
   const rodX = DOOR.width / 2 - 0.075;
-  parts.add('room', rod(space(rodX, -0.5, 0.05), space(rodX, 0.5, 0.05), 0.011, 12), PALETTE.steel);
+  parts.add('room', rod(space(rodX, -0.5, 0.05), space(rodX, 0.5, 0.05), 0.011, 8), PALETTE.steel);
   for (const h of [-0.42, -LEVER_BELOW, 0.42])
     parts.add(
       'room',
-      softBox([0.05, 0.07, 0.05], [x + rodX, y + h, NEAR - 0.045], 0.012),
+      softBox([0.05, 0.07, 0.05], [x + rodX, y + h, NEAR - 0.045], 0),
       PALETTE.shellDark,
     );
   parts.add(
@@ -229,7 +229,7 @@ function addInnerDoor(parts: PartBin): void {
         [rodX - 0.24, 0.09],
       ].map(([a, b]) => space(a!, -LEVER_BELOW, b!)),
       0.0145,
-      12,
+      8,
     ),
     PALETTE.steel,
   );
@@ -273,8 +273,8 @@ function addSeat(parts: PartBin, z: number): void {
     const [bx, by] = back(along, out);
     return v(x + bx, y + by, z + aside);
   });
-  parts.add('room', rod(v(x, FLOOR, z), v(x, y - 0.05, z), 0.055, 20), PALETTE.shellDark);
-  parts.add('room', rod(v(x, FLOOR, z), v(x, FLOOR + 0.035, z), 0.15, 32), PALETTE.shellDark);
+  parts.add('room', rod(v(x, FLOOR, z), v(x, y - 0.05, z), 0.055, 14), PALETTE.shellDark);
+  parts.add('room', rod(v(x, FLOOR, z), v(x, FLOOR + 0.035, z), 0.15, 24), PALETTE.shellDark);
 }
 
 /**
@@ -285,10 +285,10 @@ function addBelt(parts: PartBin, on: (along: number, out: number, aside: number)
   const across = 0.036;
   const tape = (points: readonly (readonly [number, number, number])[]): void => {
     const curve = new CatmullRomCurve3(points.map((p) => on(...p)));
-    const line = curve.getSpacedPoints(20);
+    const line = curve.getSpacedPoints(13);
     // Its width lies across the seat, and its face looks away from the cushion.
     const spots: Spot[] = line.map((point, i) => {
-      const along = line[Math.min(20, i + 1)]!.clone().sub(line[Math.max(0, i - 1)]!);
+      const along = line[Math.min(13, i + 1)]!.clone().sub(line[Math.max(0, i - 1)]!);
       const wide = v(0, 0, 1).addScaledVector(along, -along.z / along.lengthSq());
       return { point, normal: wide.cross(along).normalize() };
     });
@@ -320,7 +320,7 @@ function addBelt(parts: PartBin, on: (along: number, out: number, aside: number)
   const at = on(0.095, 0.165, -0.15);
   parts.add(
     'room',
-    softBox([0.07, 0.03, 0.055], [at.x, at.y, at.z], 0.01, [0, 0, 0.25], 2),
+    softBox([0.07, 0.03, 0.055], [at.x, at.y, at.z], 0, [0, 0, 0.25], 1),
     PALETTE.shellDark,
   );
   parts.add(
@@ -342,7 +342,7 @@ function addConsole(parts: PartBin, habit: number): void {
   );
   parts.add(
     'room',
-    softBox([0.24, 0.32, z1 - z0 - 0.06], [RIGHT - 0.15, top - 0.2, middle], 0.05, [0, 0, 0], 2),
+    softBox([0.24, 0.32, z1 - z0 - 0.06], [RIGHT - 0.15, top - 0.2, middle], 0.05, [0, 0, 0], 1),
     PALETTE.shell,
   );
   // A compass ball in a ring, which can be read from both seats and needs no power.
@@ -366,11 +366,11 @@ function addConsole(parts: PartBin, habit: number): void {
     'room',
     place(
       smoothTurned(
-        Array.from({ length: 8 }, (_, i) => {
-          const angle = (i / 7) * (Math.PI / 2);
+        Array.from({ length: 6 }, (_, i) => {
+          const angle = (i / 5) * (Math.PI / 2);
           return [Math.max(0.001, 0.045 * Math.cos(angle)), 0.036 + 0.045 * Math.sin(angle)];
         }),
-        28,
+        18,
       ),
       compass,
       [-Math.PI / 2, 0, 0],
@@ -379,18 +379,18 @@ function addConsole(parts: PartBin, habit: number): void {
   );
   // Steering yoke on its column.
   const hub = v(RIGHT - 0.42, top + 0.15, -0.52);
-  parts.add('room', rod(v(RIGHT - 0.16, top - 0.03, -0.52), hub, 0.026, 16), PALETTE.shellDark);
+  parts.add('room', rod(v(RIGHT - 0.16, top - 0.03, -0.52), hub, 0.026, 10), PALETTE.shellDark);
   addInstruments(parts, v(RIGHT - 0.2, top + 0.135, -0.52));
   const tilt = (u: number, w: number): Vector3 => hub.clone().add(v(-u * 0.42, u * 0.9, w));
   const ring = Array.from({ length: 30 }, (_, i) => {
     const angle = (i / 30) * Math.PI * 2;
     return tilt(Math.sin(angle) * 0.165, Math.cos(angle) * 0.165);
   });
-  parts.add('room', rope(ring, 0.017, 8, true), PALETTE.rubber);
+  parts.add('room', rope(ring, 0.017, 6, true), PALETTE.rubber);
   for (const angle of [Math.PI, Math.PI * 1.5, 0])
     parts.add(
       'room',
-      rod(hub, tilt(Math.sin(angle) * 0.165, Math.cos(angle) * 0.165), 0.011, 10),
+      rod(hub, tilt(Math.sin(angle) * 0.165, Math.cos(angle) * 0.165), 0.011, 6),
       PALETTE.steel,
     );
   parts.add(
@@ -413,7 +413,7 @@ function addConsole(parts: PartBin, habit: number): void {
   ] as const) {
     const foot = v(RIGHT - 0.27, top - 0.04, z);
     const knob = v(RIGHT - 0.3 + lean, top + 0.17, z);
-    parts.add('room', rod(foot, knob, 0.009, 10), PALETTE.steel);
+    parts.add('room', rod(foot, knob, 0.009, 6), PALETTE.steel);
     parts.add(
       'room',
       turned(
@@ -628,7 +628,7 @@ function addBench(parts: PartBin): void {
 function addPockets(parts: PartBin): void {
   const [x0, y, z] = [1.62, 1.86, FAR];
   parts.add('room', softBox([0.78, 0.5, 0.02], [x0, y + 0.04, z + 0.012], 0.009), PALETTE.ballast);
-  parts.add('room', softBox([0.82, 0.035, 0.03], [x0, y + 0.29, z + 0.018], 0.012), PALETTE.wood);
+  parts.add('room', softBox([0.82, 0.035, 0.03], [x0, y + 0.29, z + 0.018], 0), PALETTE.wood);
   for (const i of [-1, 0, 1]) {
     const x = x0 + i * 0.25;
     parts.add(
@@ -649,7 +649,7 @@ function addPockets(parts: PartBin): void {
   ] as const)
     parts.add(
       'room',
-      rod(v(x, y - 0.1, z + 0.05), v(x + lean, y - 0.06 + height, z + 0.05), 0.024, 16),
+      rod(v(x, y - 0.1, z + 0.05), v(x + lean, y - 0.06 + height, z + 0.05), 0.024, 10),
       color,
     );
 }

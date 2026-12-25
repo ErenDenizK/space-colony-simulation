@@ -67,7 +67,6 @@ export function addCab(parts: PartBin): void {
     depth: 0.17,
     innerReach: 0.11,
     gasket: false,
-    boltPitch: 0.32,
     // Dark like the frame: seen at a flat angle, a pale reveal would leave a broken bright line.
     liningPaint: PALETTE.shellDark,
     groups: { lining: 'room' },

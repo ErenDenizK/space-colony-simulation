@@ -136,6 +136,22 @@ export class Foliage {
     }
   }
 
+  /** The stalk of a single leaf, thinner than a pencil line: a strip that stands on its edge. */
+  stalk(path: readonly Vector3[], radius: number, color: Color): void {
+    const first = this.colors.length;
+    path.forEach((point, i) => {
+      for (const up of [1, -1]) {
+        point
+          .clone()
+          .addScaledVector(UP, up * radius)
+          .toArray(this.positions, this.positions.length);
+        this.colors.push(color);
+      }
+      const a = first + i * 2;
+      if (i > 0) this.indices.push(a - 2, a - 1, a, a, a - 1, a + 1);
+    });
+  }
+
   /** A stem through points, with three sides. */
   stem(path: readonly Vector3[], radius: number, color: Color, tip = 0.5): void {
     const first = this.colors.length;
@@ -257,8 +273,9 @@ const lettuce =
         fold: 0.17,
         ruffle: lerp(0.03, 0.1, age),
         waves: 2.2,
-        segments: steps(10, detail),
-        columns: detail < 0.6 ? 3 : 5,
+        segments: steps(8, detail),
+        // The young leaves close over each other, so only their tips show.
+        columns: detail < 0.6 || age < 0.35 ? 3 : 5,
         color: shade(
           blend(heart, vary(color, random, 0.07), lerp(0.45, 1, age ** 0.45)),
           lerp(1.1, 0.8, age),
@@ -302,7 +319,7 @@ const chard: Grow = ({ foliage, random, growth, detail }, at) => {
       fold: 0.16,
       ruffle: 0.09,
       waves: 2,
-      segments: steps(8, detail),
+      segments: steps(7, detail),
       columns: detail < 0.8 ? 3 : 5,
       color: shade(vary(GREEN.chard, random), lerp(1.15, 0.85, age)),
       heart: blend(stem, GREEN.chard, 0.25),
@@ -312,7 +329,7 @@ const chard: Grow = ({ foliage, random, growth, detail }, at) => {
 };
 
 /** A fan of straps from one white stem. */
-const leek: Grow = ({ foliage, random, growth }, at) => {
+const leek: Grow = ({ foliage, random, growth, detail }, at) => {
   const size = lerp(0.3, 1.3, growth) * lerp(0.9, 1.1, random());
   const fan = random() * Math.PI;
   foliage.stem([at, at.clone().setY(at.y + 0.13 * size)], 0.018 * size, PALE, 1);
@@ -328,7 +345,7 @@ const leek: Grow = ({ foliage, random, growth }, at) => {
       opens: 0.25,
       closes: 0.75,
       fold: 0.45,
-      segments: 6,
+      segments: steps(6, detail),
       color: vary(GREEN.leek, random),
       heart: PALE,
     });
@@ -355,7 +372,7 @@ const kale: Grow = ({ foliage, random, growth, detail }, at) => {
       fold: 0.06,
       ruffle: 0.2,
       waves: 2.4,
-      segments: steps(8, detail),
+      segments: steps(7, detail),
       columns: detail < 0.8 ? 3 : 5,
       color: shade(vary(GREEN.kale, random), lerp(1.15, 0.82, age)),
       heart: blend(GREEN.kale, PALE, 0.55),
@@ -399,7 +416,7 @@ const tomato =
           .addScaledVector(out, length * u)
           .setY(node.y + length * (0.45 * u - 0.6 * u * u)),
       );
-      foliage.stem(stalk, 0.005, GREEN.tomato);
+      foliage.stalk(stalk, 0.0042, GREEN.tomato);
       // Below, the leaves stand in the shade of their neighbors.
       const color = shade(vary(GREEN.tomato, random, 0.14), lerp(0.66, 1.12, share));
       for (const [u, aside, size] of [
@@ -409,7 +426,8 @@ const tomato =
         [0.95, -0.8, 0.9],
         [1, 0, 1.15],
       ] as const) {
-        if (detail < 0.8 && u === 0.95) continue;
+        // Low on the plant, the front bed hides them.
+        if (u === 0.95 && (detail < 0.8 || share < 0.3)) continue;
         foliage.leaf({
           root: stalk[u > 0.6 ? 2 : 1]!,
           heading: heading + aside,
@@ -440,7 +458,7 @@ const tomato =
             0.033 * lerp(0.7, 1.05, ripe),
             color2,
             0.94,
-            detail < 0.8 ? 5 : 8,
+            detail < 0.8 ? 5 : 7,
             detail < 0.8 ? 3 : 4,
           );
       }
@@ -462,7 +480,7 @@ const bean =
         const heading = turn + i * 2.4 + hand;
         const out = new Vector3(Math.cos(heading), 0.35, Math.sin(heading));
         const root = node.clone().addScaledVector(out, 0.1 * size);
-        foliage.stem([node, root], 0.003, GREEN.bean, 1);
+        foliage.stalk([node, root], 0.003, GREEN.bean);
         foliage.leaf({
           root,
           heading,
@@ -474,7 +492,7 @@ const bean =
           closes: 0.72,
           heartLobes: 0.2,
           fold: -0.1,
-          segments: detail < 0.8 ? 3 : 5,
+          segments: detail < 0.8 ? 3 : 4,
           columns: detail < 0.8 ? 3 : 5,
           color: shade(vary(GREEN.bean, random, 0.12), lerp(0.68, 1.14, i / path.length)),
           heart: blend(GREEN.bean, PALE, 0.3),
@@ -518,7 +536,7 @@ const maize =
         fold: 0.28,
         ruffle: 0.12,
         waves: 2,
-        segments: 6,
+        segments: 5,
         color: shade(vary(GREEN.maize, random), lerp(0.7, 1.12, share)),
         heart: PALE,
       });
@@ -548,15 +566,15 @@ const maize =
       .clone()
       .lerp(top, 0.52)
       .add(new Vector3(0.035, 0.05, 0.04));
-    foliage.fruit(ear, 0.03, blend(GREEN.maize, PALE, 0.4), 3.4, 8, 6);
+    foliage.fruit(ear, 0.03, blend(GREEN.maize, PALE, 0.4), 3.4, 6, 5);
   };
 
 /** A low, bushy row at the edge of the walkway, where one picks a handful in passing. */
 export const basil: Grow = ({ foliage, random, growth }, at) => {
   const size = lerp(0.4, 1, growth) * lerp(0.85, 1.15, random());
   const turn = random() * 6;
-  for (let i = 0; i < 9; i += 1) {
-    const share = i / 8;
+  for (let i = 0; i < 8; i += 1) {
+    const share = i / 7;
     const heading = turn + i * 2.4;
     const out = 0.07 * size * (1 - share);
     foliage.leaf({
@@ -577,7 +595,7 @@ export const basil: Grow = ({ foliage, random, growth }, at) => {
       opens: 0.55,
       closes: 0.7,
       fold: 0.16,
-      segments: 4,
+      segments: 3,
       color: vary(GREEN.basil, random),
     });
   }
@@ -611,7 +629,10 @@ export function fillCrate(planting: Planting, at: Vector3, width: number, depth:
     [-0.33, -0.2],
     [-0.3, 0.24],
   ] as const)
-    head({ ...planting, growth: 0.42 }, at.clone().add(new Vector3(x * width, 0, z * depth)));
+    head(
+      { ...planting, growth: 0.42, detail: 0.7 },
+      at.clone().add(new Vector3(x * width, 0, z * depth)),
+    );
   for (let i = 0; i < 24; i += 1) {
     const column = i % 5;
     const row = Math.floor(i / 5) % 4;
@@ -629,8 +650,8 @@ export function fillCrate(planting: Planting, at: Vector3, width: number, depth:
       0.035,
       vary(TOMATO, random, 0.1),
       0.92,
-      14,
-      8,
+      layer ? 12 : 9,
+      layer ? 7 : 5,
     );
   }
 }

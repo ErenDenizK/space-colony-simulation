@@ -17,7 +17,7 @@ export function addSpare(
 ): void {
   const inner = BED.back - 0.17;
   const center = v(inner - WHEEL.width / 2, BED.top + 0.01 + TREAD_RADIUS, 0);
-  addWheel(parts, { center, outward: v(-1, 0, 0), ...options });
+  addWheel(parts, { center, outward: v(-1, 0, 0), hasMotor: false, ...options });
   addSaddle(parts, center);
 
   // The hoop stands behind the wheel, one post beside each strap.

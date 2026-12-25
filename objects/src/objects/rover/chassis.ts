@@ -66,11 +66,7 @@ export function addChassis(parts: PartBin): void {
     );
     // Rubber blocks carry the crate and the bed, so that the frame may twist below them.
     for (const x of [-2.1, -0.8, 0.4, 1.35, 2.15])
-      parts.add(
-        'hard',
-        softBox([0.16, 0.07, 0.13], [x, 0.9, side * RAIL.z], 0.012),
-        PALETTE.rubber,
-      );
+      parts.add('hard', softBox([0.16, 0.07, 0.13], [x, 0.9, side * RAIL.z], 0), PALETTE.rubber);
   }
   for (const x of [REAR_AXLE + 0.82, FRONT_AXLE - 0.82, REAR_AXLE + 0.12, FRONT_AXLE - 0.12])
     parts.add('hard', rod(v(x, 0.78, -0.72), v(x, 0.78, 0.72), 0.045, 12), PALETTE.fitting);
@@ -117,7 +113,7 @@ export function addSuspension(parts: PartBin, corner: Corner, wear: number): voi
   );
   parts.add(
     'hard',
-    rod(pivot.clone().setZ(side * 0.62), pivot.clone().setZ(side * 0.83), 0.085, 24),
+    rod(pivot.clone().setZ(side * 0.62), pivot.clone().setZ(side * 0.83), 0.085, 16),
     PALETTE.fitting,
   );
   parts.add(
@@ -127,8 +123,8 @@ export function addSuspension(parts: PartBin, corner: Corner, wear: number): voi
   );
   // The upright: a forged ring that holds the motor, on a pin around which the wheel is steered.
   const ring = (r: number, z: number): Vector3[] =>
-    Array.from({ length: 28 }, (_, i) => {
-      const angle = (i / 28) * Math.PI * 2;
+    Array.from({ length: 18 }, (_, i) => {
+      const angle = (i / 18) * Math.PI * 2;
       return v(x + Math.cos(angle) * r, AXLE_HEIGHT + Math.sin(angle) * r, carrier.z + side * z);
     });
   parts.add(
@@ -148,7 +144,7 @@ export function addSuspension(parts: PartBin, corner: Corner, wear: number): voi
   );
   parts.add(
     'hard',
-    rod(v(x, AXLE_HEIGHT - 0.15, carrier.z), v(x, AXLE_HEIGHT + 0.17, carrier.z), 0.042, 20),
+    rod(v(x, AXLE_HEIGHT - 0.15, carrier.z), v(x, AXLE_HEIGHT + 0.17, carrier.z), 0.042, 12),
     PALETTE.shellDark,
   );
   for (const [y, up] of [
@@ -167,9 +163,9 @@ export function addSuspension(parts: PartBin, corner: Corner, wear: number): voi
         v(x + inward * 0.2, AXLE_HEIGHT + 0.12, side * 0.93),
         v(x + inward * 0.27, AXLE_HEIGHT + 0.16, side * 0.76),
         v(x + inward * 0.3, 0.8, side * 0.6),
-      ]).getSpacedPoints(20),
+      ]).getSpacedPoints(14),
       0.012,
-      7,
+      5,
     ),
     PALETTE.rubber,
   );
@@ -184,10 +180,10 @@ function addSpring(parts: PartBin, { x, side }: Corner, inward: number): void {
   const high = v(x - inward * (isFront ? 0.07 : 0.03), isFront ? 0.93 : 0.875, side * 0.82);
   const along = high.clone().sub(low);
   const point = (t: number): Vector3 => low.clone().addScaledVector(along, t);
-  parts.add('fittings', rod(low, point(0.6), 0.032, 14), PALETTE.fitting);
-  parts.add('fittings', rod(point(0.5), high, 0.016, 10), PALETTE.steel);
+  parts.add('fittings', rod(low, point(0.6), 0.032, 10), PALETTE.fitting);
+  parts.add('fittings', rod(point(0.5), high, 0.016, 8), PALETTE.steel);
   for (const t of [0.13, 0.9])
-    parts.add('hard', rod(point(t - 0.025), point(t + 0.025), 0.078, 24), PALETTE.shellDark);
+    parts.add('hard', rod(point(t - 0.025), point(t + 0.025), 0.078, 16), PALETTE.shellDark);
   const axis = along.clone().normalize();
   const a = axis
     .clone()
@@ -195,7 +191,7 @@ function addSpring(parts: PartBin, { x, side }: Corner, inward: number): void {
     .normalize();
   const b = axis.clone().cross(a);
   const turns = 4;
-  const count = turns * 13;
+  const count = turns * 10;
   parts.add(
     'fittings',
     rope(
@@ -206,7 +202,7 @@ function addSpring(parts: PartBin, { x, side }: Corner, inward: number): void {
           .addScaledVector(b, Math.sin(angle) * 0.06);
       }),
       0.0125,
-      5,
+      4,
     ),
     PALETTE.accent.clone().lerp(PALETTE.steel, 0.75),
   );
@@ -214,13 +210,13 @@ function addSpring(parts: PartBin, { x, side }: Corner, inward: number): void {
   for (const end of [low, high])
     parts.add(
       'fittings',
-      rod(end.clone().setZ(end.z - 0.055), end.clone().setZ(end.z + 0.055), 0.021, 12),
+      rod(end.clone().setZ(end.z - 0.055), end.clone().setZ(end.z + 0.055), 0.021, 8),
       PALETTE.steel,
     );
   for (const z of [-0.05, 0.05])
     parts.add(
       'hard',
-      softBox([0.075, 0.1, 0.018], [high.x, high.y - 0.02, high.z + z], 0.0085),
+      softBox([0.075, 0.1, 0.018], [high.x, high.y - 0.02, high.z + z], 0),
       PALETTE.shellDark,
     );
   const from = side * (RAIL.z + 0.03);
@@ -256,7 +252,7 @@ function addGuard(
       .clone()
       .addScaledVector(ahead, Math.sin(angle) * inward * r)
       .add(v(0, Math.cos(angle) * r, 0));
-  const steps = 26;
+  const steps = 22;
   const frames = Array.from({ length: steps + 1 }, (_, i) => {
     const angle = from + ((to - from) * i) / steps;
     const origin = onArc(angle);
@@ -288,7 +284,7 @@ function addGuard(
             .addScaledVector(across, edge * (w - 0.004)),
         ),
         bead,
-        7,
+        5,
       ),
       rolled,
     );
@@ -297,7 +293,7 @@ function addGuard(
     const reach = across.clone().multiplyScalar(w + 0.008);
     parts.add(
       'hard',
-      rod(middle.clone().sub(reach), middle.clone().add(reach), bead + 0.001, 12),
+      rod(middle.clone().sub(reach), middle.clone().add(reach), bead + 0.001, 8),
       rolled,
     );
   }
@@ -324,7 +320,7 @@ function addGuard(
           { at: top, radius: 0 },
         ]),
         0.0155,
-        7,
+        5,
       ),
       PALETTE.shellDark,
     );

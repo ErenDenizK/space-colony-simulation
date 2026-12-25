@@ -48,7 +48,7 @@ export const SETTLEMENTS: Record<string, Settlement> = {
       },
       { object: 'airlock', x: -20.5, z: -14, turnDegrees: 22, seed: 4, values: { dust: 0.8 } },
       { object: 'ship', x: 25, z: -30, turnDegrees: -10, seed: 1, values: { cargo: 0.4 } },
-      { object: 'antenna', x: -1.5, z: -21, turnDegrees: 4, seed: 1 },
+      { object: 'antenna', x: 0.6, z: -21, turnDegrees: 4, seed: 1 },
       { object: 'rover', x: 2, z: 5.5, turnDegrees: 28, seed: 2, values: { load: 0.9 } },
       { object: 'person', x: 5.2, z: 8.4, turnDegrees: 200, seed: 2, values: { accent: 1 } },
       { object: 'person', x: -4.4, z: 7.2, turnDegrees: 50, seed: 3, values: { pose: 1 } },

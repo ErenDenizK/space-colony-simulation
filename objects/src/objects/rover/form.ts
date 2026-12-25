@@ -186,7 +186,7 @@ export function roundCorners(corners: readonly { at: Vector3; radius: number }[]
     }
     const enter = at.clone().add(before.clone().sub(at).setLength(radius));
     const leave = at.clone().add(after.clone().sub(at).setLength(radius));
-    const steps = Math.max(10, Math.ceil(radius * 30));
+    const steps = Math.max(radius < 0.05 ? 3 : 8, Math.ceil(radius * 30));
     for (let i = 0; i <= steps; i += 1) {
       const u = i / steps;
       path.push(

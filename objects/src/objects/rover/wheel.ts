@@ -17,6 +17,8 @@ export interface WheelPlace {
   roll: number;
   dust: number;
   wear: number;
+  /** The spare is only the wheel; motors stay on the axles. */
+  hasMotor?: boolean;
 }
 
 const LEAVES = 10;
@@ -70,17 +72,20 @@ function nut(at: Vector3, axis: Vector3, radius: number, height: number): Buffer
   return geometry;
 }
 
-/** A block between two radii, two angles, and two places along the axle, with flat faces. */
+/**
+ * A block between two radii, two angles, and two places along the axle, with flat faces. The face
+ * that lies on the drum (`hub`) or on the band (`band`) is left out.
+ */
 function block(
   at: (r: number, angle: number, z: number) => Vector3,
   [r0, r1]: readonly [number, number],
   [a0, a1]: readonly [number, number],
   [z0, z1]: readonly [number, number],
+  liesOn: 'hub' | 'band',
 ): BufferGeometry {
   const p = (i: number): Vector3 => at(i & 1 ? r1 : r0, i & 2 ? a1 : a0, i & 4 ? z1 : z0);
   const faces = [
-    [1, 3, 7, 5],
-    [0, 4, 6, 2],
+    liesOn === 'hub' ? [1, 3, 7, 5] : [0, 4, 6, 2],
     [2, 6, 7, 3],
     [0, 1, 5, 4],
     [4, 5, 7, 6],
@@ -141,12 +146,11 @@ export function addWheel(parts: PartBin, place: WheelPlace): void {
     [0.003, half - 0.016],
     [0.001, half - 0.004],
     [-0.012, half],
-    [-0.034, half],
-    [-0.044, half - 0.009],
+    [-0.038, half],
     [-BAND, half - 0.024],
   ] as const;
   // The rim toward the vehicle is seen from farther away and gets fewer steps.
-  const far = [rim[5], rim[3], rim[2], rim[0]].map(([r, z]) => [r, -z] as const);
+  const far = [rim[4], rim[2], rim[0]].map(([r, z]) => [r, -z] as const);
   const section = [...rim, ...far, rim[0]];
   parts.add(
     'hard',
@@ -164,6 +168,7 @@ export function addWheel(parts: PartBin, place: WheelPlace): void {
 
   addLeaves(parts, at, hoop, { hand, outward, center });
   addHub(parts, at, lathe, outward);
+  if (place.hasMotor ?? true) addMotor(parts, at, lathe, outward);
 }
 
 /**
@@ -210,15 +215,23 @@ function addLeaves(
       const end = root + hand * SWEEP;
       parts.add(
         'hard',
-        block(at, [hub - 0.01, hub + 0.03], [root - 0.1, root + 0.115], [z0 - 0.007, z1 + 0.007]),
+        block(
+          at,
+          [hub - 0.01, hub + 0.03],
+          [root - 0.1, root + 0.115],
+          [z0 - 0.007, z1 + 0.007],
+          'hub',
+        ),
         PALETTE.shellDark,
       );
       // The folded foot lies on the band, and a plate with a bolt presses it down.
       parts.add(
         'hard',
-        block(at, [seat - 0.017, seat - 0.001], [end - 0.075, end + 0.075], [z0, z1]),
+        block(at, [seat - 0.017, seat - 0.001], [end - 0.075, end + 0.075], [z0, z1], 'band'),
         shade(PALETTE.ballast, 0.95),
       );
+      // Behind the outer row nobody sees the plates and the bolts of the inner one.
+      if (!isOuter) continue;
       parts.add(
         'hard',
         block(
@@ -226,10 +239,10 @@ function addLeaves(
           [seat - 0.024, seat - 0.015],
           [end - 0.034, end + 0.034],
           [z0 + 0.012, z1 - 0.012],
+          'band',
         ),
         PALETTE.fitting,
       );
-      if (!isOuter) continue;
       const inward = at(seat - 0.1, end, 0)
         .sub(at(seat, end, 0))
         .normalize();
@@ -259,7 +272,7 @@ function leafSpring(
   isOuter: boolean,
 ): BufferGeometry {
   const [from, to] = [WHEEL.hub - 0.012, WHEEL.radius - BAND - 0.0095];
-  const steps = isOuter ? 19 : 11;
+  const steps = isOuter ? 17 : 10;
   // A quarter of an ellipse in radius and angle: square to the drum, then along the band.
   const line = Array.from({ length: steps + 1 }, (_, i) => {
     const t = (i / steps) * (Math.PI / 2);
@@ -273,10 +286,9 @@ function leafSpring(
   // Rounded edges on the row that is seen; the one behind it shows only its faces.
   const outline = isOuter
     ? ([
-        [half - 0.006, 1],
-        [half, 0.35],
-        [half, -0.35],
-        [half - 0.006, -1],
+        [half - 0.005, 1],
+        [half, 0],
+        [half - 0.005, -1],
         [-half, -1],
         [-half, 1],
       ] as const)
@@ -314,11 +326,12 @@ function addPlates(
   band: Color,
   cleat: Color,
 ): void {
-  const { plates, slant, across, along } = TREAD;
-  const lifts = along.map(([, lift]) => lift);
+  const { plates, slant, across } = TREAD;
   for (let i = 0; i < plates; i += 1)
     for (const side of [-1, 1]) {
       const start = i + (side > 0 ? 0.5 : 0);
+      // The row toward the vehicle is seen from farther away and keeps only the shape of the cleat.
+      const along = TREAD.along.filter((_, k) => side > 0 || (k !== 1 && k !== 4));
       const rows = across.map(({ z, pressed }) =>
         along.map(([u, lift, isCleat]) =>
           at(
@@ -335,7 +348,7 @@ function addPlates(
         const { pressed } = across[Math.floor(index / along.length)]!;
         if (along[column]![2] && pressed > 0) return cleat;
         // The joint lies in the shade of the next plate.
-        return shade(band, lifts[column]! < 0 ? 0.4 : 1.12);
+        return shade(band, along[column]![1] < 0 ? 0.4 : 1.12);
       });
     }
 }
@@ -373,45 +386,52 @@ function addHub(
     32,
     PALETTE.shell,
   );
-  // The motor behind it: a flange on the drum, a round can, and a boot over the joint to the upright.
+  for (let i = 0; i < 6; i += 1)
+    parts.add(
+      'fittings',
+      nut(at(0.148, ((i + 0.5) / 6) * Math.PI * 2, 0.139), outward, 0.017, 0.018),
+      PALETTE.steel,
+    );
+}
+
+/**
+ * The motor behind the drum: a flange, a round can, and a boot over the joint to the upright. It
+ * stands in the shade between wheel and frame, so it has few steps.
+ */
+function addMotor(
+  parts: PartBin,
+  at: (r: number, angle: number, z: number) => Vector3,
+  lathe: (outline: readonly (readonly [number, number])[], sides: number, paint: Paint) => void,
+  outward: Vector3,
+): void {
   lathe(
     [
-      [hub, -0.16],
-      [hub - 0.008, -0.17],
+      [WHEEL.hub, -0.16],
       [0.208, -0.172],
       [0.2, -0.19],
       [0.156, -0.19],
-      [0.156, -0.242],
-      [0.146, -0.254],
+      [0.156, -0.25],
       [0.09, -0.256],
     ],
-    32,
+    22,
     PALETTE.shell,
   );
   lathe(
     [
       [0.092, -0.254],
       [0.092, -0.262],
-      [0.072, -0.268],
-      [0.086, -0.278],
-      [0.066, -0.286],
-      [0.08, -0.296],
+      [0.07, -0.274],
+      [0.086, -0.288],
       [0.06, -0.304],
       [0.06, -0.33],
     ],
-    16,
+    12,
     PALETTE.rubber,
   );
   for (let i = 0; i < 8; i += 1)
     parts.add(
       'fittings',
       nut(at(0.183, (i / 8) * Math.PI * 2, -0.189), outward.clone().negate(), 0.012, 0.01),
-      PALETTE.steel,
-    );
-  for (let i = 0; i < 6; i += 1)
-    parts.add(
-      'fittings',
-      nut(at(0.148, ((i + 0.5) / 6) * Math.PI * 2, 0.139), outward, 0.017, 0.018),
       PALETTE.steel,
     );
 }

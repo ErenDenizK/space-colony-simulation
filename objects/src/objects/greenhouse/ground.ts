@@ -3,7 +3,9 @@ import type { Footing } from '../../contract';
 import { PALETTE } from '../../kit/palette';
 import { clamp01, gridSurface, lerp, type PartBin, smoothstep } from '../../kit/shapes';
 import { ballastBag, boxLoop, contactShade, type GroundAt } from '../../kit/soft-parts';
+import { addBlocks } from './blocks';
 import { BAY_METERS, type Hull, NECK_METERS } from './form';
+import { TrimmingBin } from './trim';
 
 const FRONT_METERS = 2.42;
 const BACK_METERS = -1.86;
@@ -136,7 +138,13 @@ function addBags(
       return new Vector3(hull.crateBack - at, -0.045, lerp(2.02, 2.34, along) + aside);
     };
     const long = to - from;
-    ballastBag(parts, footing, {
+    // The back of a bag and its collar lie against the rail, and its belly lies in the soil.
+    const outOfSight = new TrimmingBin(parts, ({ x, y, z }, group) => {
+      const behind = z - place(hull.crateBack - x, 0).z;
+      if (group !== 'canvas') return behind < -0.1;
+      return (behind < -0.1 && y < 0.24) || y < (groundAt?.(x, z) ?? 0) - 0.01;
+    });
+    ballastBag(outOfSight, footing, {
       from: place(from, jitter(0.025)),
       to: place(to, jitter(0.025)),
       outward: new Vector3(0, 0, 1),
@@ -175,7 +183,7 @@ export function addGround(
     reachMeters: 0.24,
     strength: 0.75,
     liftMeters: isDeck ? 0.003 : 0.008,
-    detail: 0.35,
+    detail: 0.22,
     ...(groundAt && { groundAt }),
   });
   // The sleeve narrows to the crate, and so does its line of contact.
@@ -192,8 +200,9 @@ export function addGround(
     reachMeters: 0.22,
     strength: 0.75,
     liftMeters: isDeck ? 0.003 : 0.01,
-    detail: 0.8,
+    detail: 0.4,
     ...(groundAt && { groundAt }),
   });
-  addBags(parts, hull, footing, random, groundAt);
+  if (footing === 'ice' && groundAt) addBlocks(parts, hull, random, groundAt);
+  else addBags(parts, hull, footing, random, groundAt);
 }

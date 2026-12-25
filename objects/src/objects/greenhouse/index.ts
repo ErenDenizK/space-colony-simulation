@@ -186,7 +186,8 @@ function createLamps(hull: Hull, lit: number): Lamp[] {
       target: new Vector3(x, 0, side === 1 ? 3.1 : -3.7),
       halfAngle: side === 1 ? 0.66 : 0.8,
       color: GROW_LIGHT,
-      intensity: (side === 1 ? 8.5 : 6) * lit,
+      // The air before the film shines with them, so more would veil the beds.
+      intensity: (side === 1 ? 4 : 3.4) * lit,
       sizeMeters: 0.018,
     };
   };

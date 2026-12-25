@@ -39,9 +39,11 @@ export function addLoad(
     strapsV: [0.5],
     swellMeters: 0.08,
     foldMeters: 0.006,
-    perMeter: 13,
+    perMeter: 11,
     hemRadius: 0.014,
     seed,
+    group: 'cover',
+    hemGroup: 'canvas',
   });
   // The end at the tail. The other end is open, clamped round the back of the cab.
   quilt(
@@ -53,7 +55,15 @@ export function addLoad(
       const low = Math.min(0.12, rise * 0.5);
       return { point: top.setY(BED.top + low + (rise - low) * w), normal: v(-1, 0, 0) };
     },
-    { sizeMeters: [1.96, 1], swellMeters: 0.05, foldMeters: 0, hemRadius: 0, perMeter: 7, seed },
+    {
+      sizeMeters: [1.96, 1],
+      swellMeters: 0.05,
+      foldMeters: 0,
+      hemRadius: 0,
+      perMeter: 7,
+      seed,
+      group: 'cover',
+    },
   );
   addClamps(parts, shape);
 
@@ -98,7 +108,7 @@ export function addLoad(
  * and the same ring runs along the edge of the bed from one foot of the arch to the other.
  */
 function addClamps(parts: PartBin, shape: LoadShape): void {
-  const steps = 52;
+  const steps = 34;
   const depth = CAB_BACK - LOAD_FRONT + 0.004;
   const low = v(0, BED.top - 0.03, 0);
   const arch = Array.from({ length: steps + 1 }, (_, i) => shape.coverAt(LOAD_FRONT, i / steps));
@@ -158,6 +168,7 @@ function addPatch(
     foldMeters: 0,
     perMeter: 12,
     hemRadius: 0.003,
+    group: 'cover',
     color: blend(PALETTE.canvas, PALETTE.canvasSoil, 0.45),
   });
   stitches(
@@ -171,7 +182,7 @@ function addBed(parts: PartBin): void {
   const [length, x] = [BED.front - BED.back, (BED.front + BED.back) / 2];
   parts.add(
     'hard',
-    softBox([length, 0.05, BED.halfWidth * 2 - 0.03], [x, BED.top - 0.045, 0], 0.012),
+    softBox([length, 0.05, BED.halfWidth * 2 - 0.03], [x, BED.top - 0.045, 0], 0),
     PALETTE.shellDark,
   );
   // A folded edge runs all around the tray and catches the light.
