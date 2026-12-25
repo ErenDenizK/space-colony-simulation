@@ -296,7 +296,8 @@ export function chooseSite(
     Math.sin(lat),
     Math.cos(lat) * Math.sin(longitude),
   ];
-  if (terrain.look.cloudWorld)
+  // Whoever floats has no ground to choose. `afloat.ts` turns such a town.
+  if (terrain.look.cloudWorld || terrain.look.landless)
     return { up: at(0, latitude - 0.05), front: 0.6, against: 'nothing' };
   const seen: { up: Vector; rated: Rated; map: number }[] = [];
   const look = (up: Vector, map: number): void => {

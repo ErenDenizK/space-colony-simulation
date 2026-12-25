@@ -26,7 +26,8 @@ describe('the site of a town', () => {
     let shores = 0;
     for (const planet of [...PRESETS, ...lots.map(generatePlanet)]) {
       const look = createLook(planet, derivePlanet(planet.parameters));
-      if (look.sea.kind === 'none' || look.cloudWorld) continue;
+      // Without any land, the town floats.
+      if (look.sea.kind === 'none' || look.cloudWorld || look.landless) continue;
       const { terrain, site } = founded(planet);
       const { up, against } = site;
       if (climateAt(look.climate.ice, up[1]) > 0.5) continue;

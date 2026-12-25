@@ -80,7 +80,13 @@ describe('answers', () => {
     const house = state.structures.find(
       ({ kind, builtDay }) => kind === 'house' && builtDay < 400,
     )!;
-    const event = { weight: 1, text: '', people: [], structures: [house.id], causes: [] };
+    const event = {
+      weight: 1 as const,
+      text: '',
+      people: [],
+      structures: [house.id],
+      causes: [],
+    };
     const quake = state.log.length;
     const shaken = (...quakeDays: number[]): ColonyState => ({
       ...state,

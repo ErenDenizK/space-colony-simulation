@@ -83,6 +83,7 @@ uniform vec3 uForward;
 ${STAR_SHADOW}
 uniform vec4 uLow; // extinction at the ground, height, how far it scatters forward, extinction of spray
 uniform vec3 uLowColor;
+uniform float uFogBanks; // how much of the haze is fog of a storm, from 0 to 1
 uniform vec3 uShells[2]; // height, thickness, optical depth
 uniform vec4 uLampPosition; // xyz, strength
 uniform mat4 uLampMatrix;
@@ -120,6 +121,11 @@ float hazePattern(vec3 p, float height) {
   // Haze gathers in slow banks near the ground and evens out higher up.
   float bank = texture(uNoise, (p + uDrift) / vec3(5200.0, 2600.0, 5200.0)).g;
   float low = exp(-height / (uHazeHeight * 1.4));
+  if (uFogBanks > 0.0) {
+    // Fog lies in flat banks, one above the other, with clearer air between them.
+    float layers = texture(uNoise, (p + uDrift * 2.0) / vec3(2300.0, 390.0, 2300.0)).r;
+    bank = mix(bank, smoothstep(0.28, 0.72, layers), 0.75 * uFogBanks);
+  }
   return mix(1.0, 0.35 + 1.3 * bank, low);
 }
 
@@ -358,7 +364,8 @@ void throughLow(vec3 ray, float t1, float cosine, inout vec3 light, inout vec3 k
   }
   // Over bright land or water, as much light comes from below as from the sky.
   vec3 above = skyAt(0.0, sine);
-  vec3 around = uStarLight * (above * 0.6 + (above + starlightAt(0.0, sine) * max(sine, 0.0)) * 0.16) / PI + uNight;
+  // Mist is as bright as the sky around it, or it would stand before it as a dark strip.
+  vec3 around = uStarLight * skySide(cosine) * (above * (uLow.w > 0.0 ? 0.95 : 0.6) + (above + starlightAt(0.0, sine) * max(sine, 0.0)) * 0.16) / PI + uNight;
   float before = 0.0;
   float gone = 0.0;
   vec3 sum = vec3(0.0);
@@ -368,14 +375,19 @@ void throughLow(vec3 ray, float t1, float cosine, inout vec3 light, inout vec3 k
     float dt = (after - before) * far;
     before = after;
     vec3 p = uEye + ray * t;
-    float height = max(p.y - layAt(p.xz, 0.0), 0.0);
+    // Beyond the known land, the ground or the sea falls away with the curve of the planet.
+    float height = max(p.y - layAt(p.xz, -0.5 * dot(p.xz, p.xz) / uRadius), 0.0);
     if (height > max(uLow.y, uLow.w > 0.0 ? SPRAY_HEIGHT : 0.0) * 6.0) continue;
     // It drifts in sheets that the wind draws out.
     float sheet = texture(uNoise, vec3(dot(p.xz, uWind) + uDrift.x * 2.0, p.y * 6.0, dot(p.xz, vec2(-uWind.y, uWind.x)) * 3.5) / 190.0).g;
     float loss = (uLow.x * exp(-height / uLow.y) * (0.35 + 1.3 * sheet) + uLow.w * exp(-height / SPRAY_HEIGHT)) * dt;
     vec2 at = (p.xz - uPoolArea.xy) / max(uPoolArea.z, 1.0);
     vec3 lamps = vec3(0.0);
-    if (max(abs(at.x), abs(at.y)) < 1.0) lamps = uWindowLight * textureLod(uPools, at * 0.5 + 0.5, 0.0).rgb * exp(-height * 0.45) / PI;
+    if (max(abs(at.x), abs(at.y)) < 1.0) {
+      // Light that falls out of a door fills the fog above the ground that it reaches.
+      lamps = uWindowLight * textureLod(uPools, at * 0.5 + 0.5, 0.0).rgb * exp(-height * mix(0.45, 0.24, uFogBanks))
+        * (1.0 + 5.0 * uFogBanks) / PI;
+    }
     vec3 here = star * nearShadow(p) + around + lamps;
     sum += here * exp(-gone) * (1.0 - exp(-loss));
     gone += loss;
@@ -547,6 +559,7 @@ void main() {
       + textureLod(uNoise, d / vec3(47000.0, 7300.0, 47000.0), 0.0).g * 0.4;
     filtered = pow(uHazeAlbedo, vec3(smog * 0.9 * smoothstep(0.1, 0.9, thick)));
   }
+  filtered *= skySide(cosine);
   Cloud plume = plumeOf(ray, t1);
 
   // Steps crowd near an eye inside the air and spread evenly for an eye outside it.
@@ -678,6 +691,7 @@ uniform vec3 uCenter;
 uniform float uExposure;
 uniform highp sampler3D uNoise;
 uniform float uAway; // 1 where the eye is so far out that no air is drawn
+uniform vec2 uMist; // extinction of the air around the eye, per meter, and how fast it falls with height
 in vec2 vUv;
 layout(location = 0) out vec4 outColor;
 
@@ -842,7 +856,12 @@ void main() {
   if (scene.a > 1.004 && depth < 1.0 && own < 1500.0) scene.rgb = mirrored(scene.rgb, min(scene.a - 1.0, 1.0), ray, own * 4.0);
   vec3 color = scene.rgb * mix(skyKept, solidKept, solid);
   color += solidLight * solid + skyLight.rgb * (1.0 - solid);
-  outColor = vec4(color, 1.0);
+  // How clearly the eye sees what is here. Light spreads where the air is thick. The sky gets a minus,
+  // because fog draws halos around lamps and not around the stars.
+  float away = min(own * 4.0, 1500.0);
+  float climb = ray.y * uMist.y;
+  float through = abs(climb * away) < 1e-3 ? away : (1.0 - exp(-climb * away)) / climb;
+  outColor = vec4(color, exp(-uMist.x * min(through, 3000.0)) * (depth >= 1.0 ? -1.0 : 1.0));
 }
 `;
 
@@ -857,7 +876,7 @@ uniform sampler2D uImage;
 uniform sampler2D uDepth;
 uniform vec3 uLens; // radius of the disc per difference of inverse distances, inverse distance in focus, largest radius
 in vec2 vUv;
-layout(location = 0) out vec4 outColor;
+layout(location = 0) out vec4 outColor; // with how clearly the eye sees it, see COMPOSE_FRAGMENT
 
 /** Radius of the disc in pixels, and the distance of what is there. */
 vec2 discAt(vec2 uv) {
@@ -866,7 +885,8 @@ vec2 discAt(vec2 uv) {
   return vec2(min(uLens.x * abs(1.0 / away - uLens.y), uLens.z), away);
 }
 void main() {
-  vec3 sharp = texture(uImage, vUv).rgb;
+  vec4 here = texture(uImage, vUv);
+  vec3 sharp = here.rgb;
   vec2 own = discAt(vUv);
   vec2 texel = 1.0 / vec2(textureSize(uImage, 0));
   // Most of a picture is in focus. There, only something near that spreads this far matters.
@@ -875,7 +895,7 @@ void main() {
     float turn = float(i) * 2.3999632;
     widest = max(widest, discAt(vUv + vec2(cos(turn), sin(turn)) * texel * uLens.z * (0.35 + 0.65 * float(i) / 7.0)).x);
   }
-  if (widest < 0.7) { outColor = vec4(sharp, 1.0); return; }
+  if (widest < 0.7) { outColor = here; return; }
   vec3 sum = sharp;
   float count = 1.0;
   for (int i = 0; i < 40; i++) {
@@ -889,27 +909,36 @@ void main() {
     sum += mix(sum / count, texture(uImage, at).rgb, arrives);
     count += 1.0;
   }
-  outColor = vec4(sum / count, 1.0);
+  outColor = vec4(sum / count, here.a);
 }
 `;
 
-/** Halves an image with a wide, stable filter. */
+/**
+ * Halves an image with a wide, stable filter. The fourth value carries only what far outshines all
+ * that the eye has adapted to: lamps, fire, and the star. Fog draws halos around that.
+ */
 export const DOWN_FRAGMENT = /* glsl */ `
 precision highp float;
 uniform sampler2D uImage;
 uniform vec2 uTexel;
 uniform float uLimit;
+uniform vec2 uLamps; // brightness from which on something is a lamp, and the most that a pixel of it counts
 in vec2 vUv;
 layout(location = 0) out vec4 outColor;
-vec3 at(float x, float y) {
-  return min(texture(uImage, vUv + vec2(x, y) * uTexel).rgb, vec3(uLimit));
+vec4 at(float x, float y) {
+  vec4 here = texture(uImage, vUv + vec2(x, y) * uTexel);
+  here.rgb = min(here.rgb, vec3(uLimit));
+  // Only the first of these passes has the picture before it, and there the fourth value tells how
+  // clearly the eye sees the place. So the lamps of a town count, and the night sky does not.
+  if (uLamps.y > 0.0) here.a = max(here.a, 0.0) * max(here.a, 0.0) * clamp(dot(here.rgb, vec3(0.25, 0.6, 0.15)) - uLamps.x, 0.0, uLamps.y);
+  return here;
 }
 void main() {
-  vec3 center = at(0.0, 0.0);
-  vec3 inner = at(-1.0, -1.0) + at(1.0, -1.0) + at(-1.0, 1.0) + at(1.0, 1.0);
-  vec3 cross_ = at(-2.0, 0.0) + at(2.0, 0.0) + at(0.0, -2.0) + at(0.0, 2.0);
-  vec3 corner = at(-2.0, -2.0) + at(2.0, -2.0) + at(-2.0, 2.0) + at(2.0, 2.0);
-  outColor = vec4(center * 0.125 + inner * 0.125 + cross_ * 0.0625 + corner * 0.03125, 1.0);
+  vec4 center = at(0.0, 0.0);
+  vec4 inner = at(-1.0, -1.0) + at(1.0, -1.0) + at(-1.0, 1.0) + at(1.0, 1.0);
+  vec4 cross_ = at(-2.0, 0.0) + at(2.0, 0.0) + at(0.0, -2.0) + at(0.0, 2.0);
+  vec4 corner = at(-2.0, -2.0) + at(2.0, -2.0) + at(-2.0, 2.0) + at(2.0, 2.0);
+  outColor = center * 0.125 + inner * 0.125 + cross_ * 0.0625 + corner * 0.03125;
 }
 `;
 
@@ -921,12 +950,12 @@ uniform vec2 uTexel;
 uniform float uSpread;
 in vec2 vUv;
 layout(location = 0) out vec4 outColor;
-vec3 at(float x, float y) { return texture(uBelow, vUv + vec2(x, y) * uTexel).rgb; }
+vec4 at(float x, float y) { return texture(uBelow, vUv + vec2(x, y) * uTexel); }
 void main() {
-  vec3 wide = at(0.0, 0.0) * 4.0
+  vec4 wide = at(0.0, 0.0) * 4.0
     + (at(-1.0, 0.0) + at(1.0, 0.0) + at(0.0, -1.0) + at(0.0, 1.0)) * 2.0
     + at(-1.0, -1.0) + at(1.0, -1.0) + at(-1.0, 1.0) + at(1.0, 1.0);
-  outColor = vec4(mix(texture(uImage, vUv).rgb, wide / 16.0, uSpread), 1.0);
+  outColor = mix(texture(uImage, vUv), wide / 16.0, vec4(vec3(uSpread), 0.8));
 }
 `;
 
@@ -940,9 +969,13 @@ uniform float uGlowShare;
 uniform float uContrast; // more from orbit, where no air lies in between
 uniform float uColorfulness; // 1 leaves colors as they are
 uniform float uPivot; // brightness that the contrast leaves as it is
+uniform vec3 uHalo; // light that fog adds around a lamp, where it hides everything
 uniform vec3 uShade; // color that dark places take on beside colored light
 in vec2 vUv;
 layout(location = 0) out vec4 outColor;
+
+/** Share of the light that has spread where fog hides everything. */
+const float GLOW_IN_FOG = 0.4;
 
 /** A soft shoulder that keeps hue, with highlights that lose color only near white. */
 vec3 develop(vec3 c) {
@@ -959,7 +992,12 @@ vec3 encode(vec3 c) {
   return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
 }
 void main() {
-  vec3 color = mix(texture(uImage, vUv).rgb, texture(uGlowImage, vUv).rgb, uGlowShare);
+  vec4 image = texture(uImage, vUv);
+  image.a = abs(image.a);
+  vec4 spread = texture(uGlowImage, vUv);
+  vec3 color = mix(image.rgb, spread.rgb, mix(GLOW_IN_FOG, uGlowShare, image.a));
+  // A lamp shines in all directions, and fog sends some of that light here as well.
+  color += uHalo * (spread.a * (1.0 - image.a));
   color *= uExposure;
   float light = dot(color, vec3(0.25, 0.6, 0.15));
   // Under smog blue is so faint that this would push it below black, and orange would turn to mustard.

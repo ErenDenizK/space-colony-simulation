@@ -64,6 +64,8 @@ One colony lives by the real calendar and is the same for everybody. `src/core/s
 
 `src/app/shared.ts` holds what the page needs during a visit, and `visit-words.ts` the sentences for somebody who comes back. A town that still grows keeps every house in its place, so `ColonyView.grow` takes in a later state while the eye stays where it is.
 
+`src/app/watching.ts` says what a visitor is looking at: the colony as it is now, one day of it, its years, or something told apart from the town. Only the first of these is today, although a life or an old day can end on the same date. Four things ask it: whether the next step is shown, on which day the picture stands, what the button beside the years says and does, and whether the visit is remembered. A step that is over while the visitor looks at something else waits, and counts as news until the page has shown it.
+
 ## Adding something
 
 What the code knows about one kind of thing stands in one record, and the compiler asks for every field. The tests then ask whether anything comes of it. In every case, these come last:

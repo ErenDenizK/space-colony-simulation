@@ -10,7 +10,6 @@ import type { PlanetFacts } from '../planet/physics.ts';
 import { windSea } from '../planet/waves.ts';
 import { loseAir } from './air.ts';
 import {
-  countOf,
   currentHome,
   endStructure,
   eventsOf,
@@ -192,9 +191,7 @@ export function sinkRaft(
   const what =
     names.length === 0
       ? ''
-      : names.length < 4
-        ? ` ${listOf(names)} ${names.length === 1 ? 'goes' : 'go'} down with it.`
-        : ` ${countOf(names.length, 'building')} go down with it.`;
+      : ` ${listOf(names)} ${names.length === 1 ? 'goes' : 'go'} down with it.`;
   const event = record(state, {
     kind: 'abandoned',
     weight: upright.length > 0 ? 2 : 1,
