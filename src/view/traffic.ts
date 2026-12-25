@@ -263,8 +263,16 @@ export class Traffic {
   private readonly height: HeightProbe;
   private readonly tracks: Float32Array[];
   private readonly rowOf = new Map<number, number>();
+  private readonly speedOf: (person: number) => number;
 
-  constructor(plan: SettlementPlan, places: Places, height: HeightProbe) {
+  constructor(
+    plan: SettlementPlan,
+    places: Places,
+    height: HeightProbe,
+    /** Meters per second at which somebody walks on this world. */
+    speedOf: (person: number) => number,
+  ) {
+    this.speedOf = speedOf;
     this.places = places;
     this.height = height;
     this.tracks = [];
@@ -320,8 +328,9 @@ export class Traffic {
     const outMeters = here ? 0 : inside(from);
     const inMeters = inside(to);
     const luck = new RandomStream('pace', walk.figures[0]!.person);
-    const smallest = Math.min(...walk.figures.map(({ scale }) => scale));
-    const speed = luck.between(0.8, 1.15) * (0.6 + 0.4 * smallest);
+    // Whoever goes together goes as fast as the slowest of them.
+    const slowest = Math.min(...walk.figures.map(({ person }) => this.speedOf(person)));
+    const speed = luck.between(0.93, 1.07) * slowest;
     walk.trip = {
       outMeters,
       inMeters,

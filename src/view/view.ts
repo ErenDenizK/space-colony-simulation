@@ -130,6 +130,7 @@ export class ColonyView {
 
   /** Takes the settlement away, because nobody has settled under these conditions. */
   clearRun(): void {
+    for (const colony of this.colonies) colony.dispose();
     this.colonies = [];
     this.among = false;
     this.around?.setColony(null);
@@ -151,6 +152,7 @@ export class ColonyView {
       this.visited.clear();
       this.among = false;
     }
+    for (const colony of this.colonies) if (colony !== known) colony.dispose();
     this.colonies = [known ?? new ShownColony(place, this.stage.town, state)];
     if (other) {
       this.otherTown ??= this.stage.addTown();
@@ -591,6 +593,7 @@ export class ColonyView {
     this.lightSky();
     for (const colony of this.colonies) colony.refine();
     const pose = override ?? this.pose(aspect);
+    if (pose) for (const colony of this.colonies) colony.seenFrom(pose.position);
     const [, other] = this.colonies;
     // The wind blows only while pictures follow each other, so nothing jumps after a pause.
     if (this.place) {

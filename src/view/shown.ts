@@ -35,6 +35,7 @@ import { SignRecord, outdoorsOn } from './signs.ts';
 import { directionFromSite, type Terrain } from './terrain.ts';
 import type { TargetWindow, Town } from './town.ts';
 import { Traffic, type Outsider } from './traffic.ts';
+import { Walkers } from './walkers.ts';
 import { WarmthRecord } from './warmth.ts';
 import { Places } from './places.ts';
 import { assignWindows, atWork, statusAt, windowLights, type Stay } from './windows.ts';
@@ -44,6 +45,8 @@ import { groundAt, shoreAt, type WorldData } from './world.ts';
 const RISE_DAYS = 40;
 /** Hour at which the last light stands beside the town, as a share of the day. */
 const EVENING = 0.77;
+/** An eye that went farther than this between two pictures sees other people, in meters. */
+const EYE_JUMP = 5;
 /** Least time between two plans for the people outside, in seconds. */
 const PLAN_SECONDS = 0.25;
 /** A longer step on the line of years is a jump, and puts everybody somewhere else at once, in days. */
@@ -139,6 +142,10 @@ export class ShownColony {
   private readonly stones: readonly Stone[];
   private readonly errands: ErrandRecord;
   private readonly traffic: Traffic;
+  /** The bodies of whoever is near the eye. */
+  private readonly walkers: Walkers;
+  /** Where the eye was in the last picture, or null as long as there was none. */
+  private eye: Vector3 | null = null;
   /** Everybody outside as last drawn, and what they are out for. */
   outside: readonly Outsider[] = [];
   /** What the figures outside were last fitted to. */
@@ -222,7 +229,13 @@ export class ShownColony {
     this.marks = new MarkRecord(state);
     this.signs = new SignRecord(state, this.plan.placements);
     this.errands = new ErrandRecord(state, stones);
-    this.traffic = new Traffic(this.plan, new Places(this.plan, stones, this.ground), this.ground);
+    this.walkers = new Walkers(state, facts, world.surface.wind);
+    this.traffic = new Traffic(
+      this.plan,
+      new Places(this.plan, stones, this.ground),
+      this.ground,
+      (person) => this.walkers.speedOf(person),
+    );
     this.warmth =
       world.look.cloudWorld || world.look.ground.frost < LEAST_FROST || facts.frostBar <= 0
         ? null
@@ -417,7 +430,7 @@ export class ShownColony {
     );
     this.town.setLights(allLights, this.target);
     this.sendOut(closeUp, watch);
-    this.move(watch.walked, true);
+    this.move(watch.walked, true, !watch.playing);
   }
 
   /** Fits the people outside to the day. While years pass, that happens a few times a second. */
@@ -438,6 +451,7 @@ export class ShownColony {
     if (closeUp && target)
       for (const stay of this.stays)
         if (stay.house === this.house && stay.from <= day && day < stay.to) stayIn.add(stay.person);
+    this.walkers.live(day, hour);
     const outings = this.errands.on(day, hour, outdoorsOn(state, day), stayIn);
     this.traffic.plan(
       {
@@ -526,6 +540,18 @@ export class ShownColony {
     this.settleGround();
   }
 
+  /** Gives the live bodies back. Another colony may need them. */
+  dispose(): void {
+    this.walkers.dispose();
+  }
+
+  /** Tells where the eye is, right before a picture. Whoever is near it gets a body of their own. */
+  seenFrom(eye: Vector3): void {
+    const isFar = !this.eye || this.eye.distanceTo(eye) > EYE_JUMP;
+    this.eye = (this.eye ?? new Vector3()).copy(eye);
+    if (isFar && !this.traffic.isEmpty) this.move(this.walkedTo, false, !this.watched.playing);
+  }
+
   /** Lets people walk on and rotors turn. Returns false if nothing moves. */
   walk(walked: number, shadows: boolean): boolean {
     this.sendOut(this.watched.closeUp, { ...this.watched, walked, seen: true });
@@ -574,7 +600,8 @@ export class ShownColony {
     return this.lastStand;
   }
 
-  private move(walked: number, shadows: boolean): void {
+  /** Moves everything outside to a moment. With `anew`, that may be far from the last one. */
+  private move(walked: number, shadows: boolean, anew = false): void {
     this.walkedTo = walked;
     const { lookout } = this.plan;
     this.town.act(
@@ -582,7 +609,11 @@ export class ShownColony {
       shadows,
     );
     this.outside = this.traffic.at(walked);
-    const moving: Placement[] = [...this.outside];
+    const moves = this.eye && this.walkers.pose(this.outside, this.eye, walked, this.ground, anew);
+    const moving = this.outside.map((one, row): Placement => {
+      const motion = moves?.get(row);
+      return motion ? { ...one, motion } : one;
+    });
     for (const thing of this.beside) moving.push({ ...thing, y: this.ground(thing.x, thing.z) });
     this.seated = [];
     const { heap } = this;
