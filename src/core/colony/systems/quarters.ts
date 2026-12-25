@@ -193,7 +193,8 @@ function evidence(state: ColonyState, quarter: Quarter): EventCause[] {
   return facts;
 }
 
-const COMPLAINTS: Record<Grievance, (name: string) => string> = {
+/** Every one of these contains the words of its kind in `GRUDGES`. */
+export const COMPLAINTS: Record<Grievance, (name: string) => string> = {
   repairs: (name) =>
     `Broken houses in ${name} wait longest for spares. People there say that they always come last.`,
   warmth: (name) =>

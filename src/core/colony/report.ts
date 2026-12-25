@@ -13,7 +13,7 @@ import {
 } from './colony.ts';
 import { STRUCTURE_TYPES } from './content.ts';
 import { RULE_KINDS, describeLapse, lapsedRule } from './rules.ts';
-import { isSplit } from './quarters.ts';
+import { GRUDGES, isSplit } from './quarters.ts';
 import { generatorOutput } from './systems/power.ts';
 import { HOW_THEY_DIE } from './words.ts';
 import {
@@ -113,7 +113,8 @@ const WAVE_VERBS: Partial<Record<ColonyEvent['kind'], string>> = {
 function waveOf(state: ColonyState, event: ColonyEvent): string {
   const verb = WAVE_VERBS[event.kind];
   const kind = state.structures[event.structures[0] ?? -1]?.kind;
-  if (!verb || !kind) return event.text;
+  // Whoever gives up a whole street has said so.
+  if (!verb || !kind || event.structures.length > 1) return event.text;
   const same = new Set(event.structures);
   for (let id = event.id - 1; id >= 0; id -= 1) {
     const other = state.log[id]!;
@@ -182,6 +183,9 @@ export function traceCauses(state: ColonyState, start: number): CauseStep[] {
     (step, i) => !(comesBack(steps[i - 1]) && comesBack(step) && comesBack(steps[i + 1])),
   );
 }
+
+/** A shortage that lasted this long before it did harm is told with its length. */
+const LONG_SHORTAGE = 2 * DAYS_PER_YEAR;
 
 /** Shortages of spares with fewer days than this between them are one long shortage. */
 const SHORTAGE_GAP = 4 * DAYS_PER_YEAR;
@@ -388,6 +392,15 @@ const COMMON_TROUBLES: Partial<Record<ColonyEvent['kind'], string>> = {
   outbreak: 'illnesses',
 };
 
+/** "68 storms", when a trouble is of a kind that a colony had often come through, or null. */
+function usualTrouble(state: ColonyState, root: ColonyEvent): string | null {
+  // The heaviest kind is unlike anything that came before.
+  const name = root.weight === 3 ? undefined : COMMON_TROUBLES[root.kind];
+  if (!name) return null;
+  const earlier = eventsOf(state, root.kind).filter((event) => event.id < root.id).length;
+  return earlier < 3 ? null : `${earlier} ${name}`;
+}
+
 function middleOf(values: readonly number[]): number {
   return [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)] ?? 0;
 }
@@ -409,13 +422,25 @@ function describeReserves(state: ColonyState, steps: readonly ColonyEvent[], day
   return '';
 }
 
+/** Generators that stood on a certain day, by kind. */
+function sourcesOn(state: ColonyState, day: number): Map<StructureKind, number> {
+  const sources = new Map<StructureKind, number>();
+  for (const { kind, builtDay, timeline } of state.structures) {
+    if (LONE_SOURCES[kind] === undefined || builtDay > day) continue;
+    if (timeline.some((change) => change.status === 'ruined' && change.day <= day)) continue;
+    sources.set(kind, (sources.get(kind) ?? 0) + 1);
+  }
+  return sources;
+}
+
 /** What was left of the power when dust hid the sun, or nothing when that was enough. */
 function describeBackup(
   context: ColonyContext,
   sources: ReadonlyMap<StructureKind, number>,
-  day: number,
+  storm: ColonyEvent,
 ): string {
-  const need = context.state.history.findLast((sample) => sample.day < day)?.powerDemand ?? 0;
+  if (storm.kind !== 'storm' || !storm.text.includes('dust')) return '';
+  const need = context.state.history.findLast((sample) => sample.day < storm.day)?.powerDemand ?? 0;
   const others = [...sources].filter(([kind]) => kind !== 'solar-field');
   const made = others.reduce((sum, [kind, n]) => sum + n * generatorOutput(context.facts, kind), 0);
   if (!sources.has('solar-field') || need === 0 || made > 0.8 * need) return '';
@@ -454,16 +479,10 @@ function describeWeakness(
     words.push(`The colony was already short of ${names([...open.keys()])}.`);
   words.push(describeReserves(state, steps, root.day));
   if (steps.some((event) => event.shortage === 'power')) {
-    const sources = new Map<StructureKind, number>();
-    for (const { kind, builtDay, timeline } of state.structures) {
-      if (LONE_SOURCES[kind] === undefined || builtDay > root.day) continue;
-      if (timeline.some(({ status, day }) => status === 'ruined' && day <= root.day)) continue;
-      sources.set(kind, (sources.get(kind) ?? 0) + 1);
-    }
+    const sources = sourcesOn(state, root.day);
     const [only] = sources.keys();
     if (sources.size === 1 && only) words.push(LONE_SOURCES[only]!);
-    else if (root.kind === 'storm' && root.text.includes('dust'))
-      words.push(describeBackup(context, sources, root.day));
+    else words.push(describeBackup(context, sources, root));
   }
   return words.filter(Boolean).join(' ');
 }
@@ -478,22 +497,110 @@ function explainEnding(context: ColonyContext, chain: readonly CauseStep[]): str
   const root = state.log[step?.event ?? -1];
   if (!root) return '';
   const weakness = describeWeakness(context, chain, root);
-  // The heaviest kind is unlike anything that came before.
-  const name = root.weight === 3 ? undefined : COMMON_TROUBLES[root.kind];
-  const earlier = name
-    ? state.log.filter((event) => event.kind === root.kind && event.id < root.id).length
-    : 0;
-  if (earlier < 3) return `${describeRoot(state, chain)} ${weakness}`.trim();
+  const usual = usualTrouble(state, root);
+  if (!usual) return `${describeRoot(state, chain)} ${weakness}`.trim();
   const year = Math.floor(root.day / DAYS_PER_YEAR);
   const sudden = (state.outcome?.day ?? state.clock.day) - root.day < 5 * DAYS_PER_YEAR;
   return [
     weakness,
     // Some colonies fall at once, and some never get over it.
     `${sudden ? 'The last push came' : 'What it never got over came'} in year ${year}. ${root.text}`,
-    `The colony had come through ${earlier} ${name} before it.`,
+    `The colony had come through ${usual} before it.`,
   ]
     .filter(Boolean)
     .join(' ');
+}
+
+/**
+ * Leads the trail on behind a trouble that the colony had often come through before, to what
+ * made it too weak this time: years without spares, or too little power behind the sun.
+ */
+function leadOn(context: ColonyContext, chain: CauseStep[]): CauseStep[] {
+  const { state } = context;
+  const at = chain.findLastIndex((step) => step.event !== null);
+  const root = state.log[chain[at]?.event ?? -1];
+  if (!root || !usualTrouble(state, root)) return chain;
+  const upToRoot = chain.slice(0, at + 1);
+  const worn = wornSince(state, root.day);
+  if (worn && !chain.some((step) => step.event === worn.first.id)) {
+    const years = spokenDays(root.day - worn.first.day);
+    const text = `The colony had been short of spare parts, on and off, for ${years}.`;
+    const [, ...behind] = traceCauses(state, worn.first.id);
+    return [
+      ...upToRoot,
+      { day: root.day, text, event: null },
+      { day: worn.first.day, text: worn.text, event: worn.first.id },
+      ...behind,
+    ];
+  }
+  const backup = describeBackup(context, sourcesOn(state, root.day), root);
+  return backup ? [...upToRoot, { day: root.day, text: backup, event: null }] : chain;
+}
+
+/** Whether a shortage was open for most of the days between two days, and whether it ever paused. */
+function shortThrough(
+  state: ColonyState,
+  kind: ShortageKind,
+  from: number,
+  to: number,
+): { most: boolean; paused: boolean } {
+  let open = from;
+  let days = 0;
+  let paused = false;
+  for (const event of state.log) {
+    if (event.day < from || event.shortage !== kind) continue;
+    if (event.day >= to) break;
+    if (event.kind === 'shortage-ended') {
+      if (open !== Infinity) days += event.day - open;
+      open = Infinity;
+      paused = true;
+    } else if (open === Infinity) open = event.day;
+  }
+  if (open !== Infinity) days += to - open;
+  return { most: days > (to - from) / 2, paused };
+}
+
+/**
+ * Fills the places where the trail jumps over years: a shortage that lasted, and the deaths
+ * between a vote to go home and the ship.
+ */
+function fillGaps(state: ColonyState, chain: readonly CauseStep[]): CauseStep[] {
+  return chain.flatMap((step, i) => {
+    const event = state.log[chain[i + 1]?.event ?? -1];
+    const later = state.log[step.event ?? -1];
+    if (!event || !later) return [step];
+    const days = step.day - event.day;
+    if (event.kind === 'decision' && later.kind === 'departure') {
+      const there = state.people.filter(
+        ({ arrivedDay, end }) => arrivedDay <= event.day && (!end || end.day > event.day),
+      );
+      const dead = there.filter(({ end }) => end?.kind === 'died' && end.day <= later.day).length;
+      if (dead < there.length * 0.25) return [step];
+      const text = `Before the ship came, ${dead} of the ${there.length} people died.`;
+      return [step, { day: step.day, text, event: null }];
+    }
+    if (event.kind !== 'shortage' || !event.shortage || days < LONG_SHORTAGE) return [step];
+    const { most, paused } = shortThrough(state, event.shortage, event.day, step.day);
+    if (!most) return [step];
+    const often = paused ? ', on and off,' : '';
+    const text = `By then, the colony had been short of ${SHORTAGE_WORDS[event.shortage]}${often} for ${spokenDays(days)}.`;
+    return [step, { day: step.day, text, event: null }];
+  });
+}
+
+/** What a quarter did that had stopped trusting the town, where it lay on the way to the end. */
+function describeQuarter(state: ColonyState, chain: readonly CauseStep[]): string {
+  const steps = chain.flatMap(({ event }) => (event === null ? [] : [state.log[event]!]));
+  const shut = steps.find((event) => event.text.includes(' shuts its gate.'));
+  if (!shut) return '';
+  const [name] = shut.text.split(' shuts');
+  const [cause] = shut.causes;
+  const complaint = cause && 'event' in cause ? state.log[cause.event]!.text : '';
+  const told = Object.values(GRUDGES).find(({ says }) => complaint.includes(says))?.told;
+  const year = (event: ColonyEvent): number => Math.floor(event.day / DAYS_PER_YEAR);
+  const gone = steps.findLast((event) => event.kind === 'departure' && event.day > shut.day);
+  const left = gone ? `, and in year ${year(gone)} its people left` : '';
+  return `${name}, ${told ? `${told}, ` : ''}shut its gate in year ${year(shut)}${left}.`;
 }
 
 /** What the lack of nitrogen did, where it lay on the way to the end. */
@@ -835,7 +942,8 @@ export function writeReport(context: ColonyContext): Report {
   }
   const end = state.outcome?.event ?? state.log.length - 1;
   const ended = state.outcome !== null && state.outcome.kind !== 'alive';
-  const chain = ended ? traceEnding(state, end) : traceCauses(state, end);
+  const trail = ended ? traceEnding(state, end) : traceCauses(state, end);
+  const chain = ended ? fillGaps(state, leadOn(context, trail)) : trail;
   const count = (test: (person: Person) => boolean): number => people.filter(test).length;
   const crises = findCrises(state);
   return {
@@ -844,7 +952,9 @@ export function writeReport(context: ColonyContext): Report {
     headline: headline(context),
     root: ended ? describeRoot(state, chain) : '',
     why: ended
-      ? [explainEnding(context, chain), describeAir(state, chain)].filter(Boolean).join(' ')
+      ? [explainEnding(context, trail), describeQuarter(state, chain), describeAir(state, chain)]
+          .filter(Boolean)
+          .join(' ')
       : '',
     witness: findWitness(state),
     losses: findLosses(state),

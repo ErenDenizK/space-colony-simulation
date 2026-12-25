@@ -39,6 +39,14 @@ export function quarterOf(state: ColonyState, person: Person): number | null {
 /** How the log begins to tell that a quarter is locked in with a fever. */
 export const LOCKED = 'The council locks the gate';
 
+/** What a complaint in the log says, and how the report repeats it when all is over. */
+export const GRUDGES: Record<Grievance, { says: string; told: string }> = {
+  repairs: { says: 'wait longest for spares', told: 'which had always waited longest for spares' },
+  warmth: { says: 'goes cold first', told: 'which had always gone cold first' },
+  food: { says: 'gets its share last', told: 'which had always been fed last' },
+  sickness: { says: 'who locked the gate', told: 'which the town had once locked in with a fever' },
+};
+
 const ORDINALS: readonly string[] = [
   'first',
   'second',
