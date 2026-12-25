@@ -106,11 +106,11 @@ float linesOn(vec3 d, float radius, vec3 toward, vec3 aside) {
   // Lines that reach beyond the edge are open, and the wind has emptied them.
   float closed = smoothstep(uField.y * 1.5, uField.y * 0.6, shell);
   float place = ringNoise(turn, 0.9, 0.12 + radius * 0.31);
-  float width = max(fwidth(place) * 1.2, 0.012);
+  float width = max(fwidth(place) * 1.2, mix(0.012, 0.026, uFromOrbit));
   float line = 0.0;
-  for (int k = 0; k < 2; k++) {
+  for (int k = 0; k < (uFromOrbit > 0.5 ? 1 : 2); k++) {
     float off = abs(place - 0.36 - 0.26 * float(k));
-    line += exp(-pow(off / width, 2.0) * 0.4) * min(0.012 / width, 1.0) + 0.3 * exp(-pow(off / 0.075, 2.0));
+    line += exp(-pow(off / width, 2.0) * 0.4) * min(mix(0.012, 0.02, uFromOrbit) / width, 1.0) + 0.3 * exp(-pow(off / 0.075, 2.0));
   }
   float alive = smoothstep(0.2, 0.9, texture(uNoise, vec3(d.xz * 0.35, radius * 0.4 + d.y * 0.35)).g);
   return line * (0.1 + 0.9 * alive) * mix(0.3, 1.0, closed) * smoothstep(0.02, 0.3, 1.0 - mu * mu);
@@ -186,7 +186,9 @@ void main() {
     vec2 way = normalize(flat_.xz + 1e-4);
     float curtain = texture(uNoise, vec3(way * 0.45, 0.35)).r * 0.6 + texture(uNoise, vec3(way * 1.2, 0.75)).g * 0.4;
     curtain = mix(1.0, 0.45 + 1.2 * pow(smoothstep(0.2, 0.95, curtain), 1.5), (1.0 - uFromOrbit) * smoothstep(0.98, 0.7, dot(ray, up)));
-    float share = 1.0 - exp(-sum * curtain * mix(uField.x > 0.0 ? 0.011 : 0.3, uField.x > 0.0 ? 0.013 : 0.05, uFromOrbit));
+    // Straight down, all air together glows only faintly. At the rim a ray stays in the glow for long.
+    float shining = mix(sum * curtain * (uField.x > 0.0 ? 0.011 : 0.3), pow(sum * (uField.x > 0.0 ? 0.034 : 0.085), 1.9), uFromOrbit);
+    float share = 1.0 - exp(-shining);
     fromAbove = uRays * share * mix(0.4, 0.62, uFromOrbit) * (1.0 + 0.4 * uFlares);
   }
   color += fromAbove;
@@ -206,7 +208,7 @@ void main() {
       sum += fieldGlow(eye + ray * t, toward, aside) * far * (next - last);
       last = next;
     }
-    color += sum * mix(0.05, 0.075, uFromOrbit);
+    color += sum * mix(0.05, 0.034, uFromOrbit);
 
     float lines = 0.0;
     for (int i = 0; i < 2; i++) {
@@ -215,7 +217,7 @@ void main() {
       if (hit.x > hit.y) continue;
       for (int k = 0; k < 2; k++) {
         float t = k == 0 ? hit.x : hit.y;
-        if (t <= 0.0 || t * uRadius > reach) continue;
+        if (t <= 0.0 || t * uRadius > reach || (uFromOrbit > 0.5 && (k > 0 || i > 0))) continue;
         vec3 at = eye + ray * t;
         lines += linesOn(normalize(at), shell, toward, aside) / (shell * shell) * smoothstep(0.0, 0.4, t);
       }
@@ -225,8 +227,8 @@ void main() {
     // Where lines stop closing, the wind gets in. Curtains stand there in a ring around each pole.
     vec3 ring = vec3(0.0);
     float grain = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
-    for (int i = 0; i < 18; i++) {
-      float share = (float(i) + grain) / 18.0;
+    for (int i = 0; i < 40; i++) {
+      float share = (float(i) + grain) / 40.0;
       float shell = 1.0 + 0.012 + 0.15 * share;
       vec2 hit = ball(eye, ray, shell);
       if (hit.x > hit.y) continue;
@@ -239,11 +241,11 @@ void main() {
         float sway = (ringNoise(turn, 0.45, 0.81) - 0.5) * 0.12 + (ringNoise(turn, 1.7, 0.27) - 0.5) * 0.035;
         float off = (latitude - uField.z - sway) / 0.02;
         float folds = 0.35 + 0.9 * ringNoise(turn, 5.0, 0.6);
-        float slant = 1.0 / max(abs(dot(d, ray)), 0.16);
+        float slant = 1.0 / max(abs(dot(d, ray)), mix(0.16, 0.34, uFromOrbit));
         ring += mix(uRays, uEdge, smoothstep(0.2, 1.0, share)) * exp(-off * off) * folds * slant * exp(-share * 2.6) * smoothstep(0.0, 0.1, share);
       }
     }
-    color += ring / 18.0 * mix(1.3, 0.9, uFromOrbit) * (0.45 + 0.55 * uField.x + 0.5 * uField.w);
+    color += ring / 40.0 * mix(1.3, 0.9, uFromOrbit) * (0.45 + 0.55 * uField.x + 0.5 * uField.w);
   }
   outColor = vec4(color / uExposure, 1.0);
 }
