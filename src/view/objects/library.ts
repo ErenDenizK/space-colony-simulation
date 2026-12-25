@@ -107,6 +107,7 @@ function jointsOf(entry: JointsEntry): ModelJoints {
     strays: entry.strays,
     motions: entry.motions,
     bones: entry.bones ?? null,
+    binds: entry.binds ?? null,
     address: null,
     request: asking(
       async () => decodeTracks(await fetchPart(entry)),

@@ -182,14 +182,14 @@ The [brief](brief.md) also promises **one shared colony that lives by the real c
 
 ## X. The drill
 
-The [brief](brief.md) asks for a proof: an agent that did not write any of this adds one world, one structure, one event, and one system, with the documents as its only help. Whatever gets in its way is fixed first. It has not been done yet, and the core has grown to 21 systems.
+The [brief](brief.md) asks for a proof: an agent that did not write any of this adds one world, one structure, one event, and one system, with the documents as its only help. Whatever gets in its way is fixed first. The first agent got through, but only by reading the code: a structure touched eleven files, and six of them said nothing when they were forgotten. [Decision 0028](decisions/0028-one-entry-per-thing.md) says what changed. The proof is still open. A second one has to get through with the documents alone, and the brief wants structures and events without any change to core code, which is not so today. The decision says what that would take. Eren chooses.
 
 ## K. Known worlds from their causes
 
 Titan's numbers gave a blue ball, because the model knew nothing of what starlight does to methane. A real world goes in only if it teaches the model a rule that every other world uses as well:
 
 - **Titan:** smog from methane, lakes of methane, and wind far above the ground. People need a coat and a mask but no pressure suit. The cold kills, and kites 29 km up hold it off.
-- **The Moon:** a ridge at the pole where the sun almost never sets, and home in the sky.
+- **The Moon:** a ridge at the pole where the sun almost never sets, and home in the sky. The drill showed that its numbers alone are not enough. Without a rule for ridges it has a night of 15 days, and without an Earth that it circles it gets a ship every 12 years and an empty sky.
 - **Pluto:** air that freezes and fills the lowlands. Everything that warms people comes with them, and in all trials the last reactor went dark in year 14.
 - **Europa:** rays that shut people in.
 
@@ -225,7 +225,7 @@ Wind after the density and speed of sound of each air, pumps that hum as long as
 | Written diaries | Invented feelings on top of facts. The facts are stranger |
 | A stronger plague | Kills large towns quickly and by dice |
 | Inbreeding as a cause of the end | 0.7% after a hundred years. The effect is too small to be true |
-| Dust in the lungs, faster loss of air under red stars | No numbers that hold |
+| Dust in the lungs, faster loss of air under red stars | No numbers that hold. The drill built the dust. Nobody sees it in the picture, and over 8 seeds a world it changed no more than chance does |
 | Buttons for a storm or a broken machine | They change no outcome. A button without a consequence teaches that nothing matters |
 | "Too late after year X" | It is not a clean line: some earlier ships failed where later ones worked |
 | A tree of many futures | Two at a time can be compared. A third replaces the second |

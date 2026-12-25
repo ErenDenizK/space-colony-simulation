@@ -18,7 +18,7 @@ A lint rule guards the first row: it bans rendering imports and the built-in fun
 
 ```text
 PlanetParameters ──► derivePlanet() ──► PlanetFacts ──┬─► runColony() ──► ColonyState ──► writeReport()
-  22 numbers,          physics.ts        gravity, air, │     engine.ts      log, people,      report.ts
+  27 numbers,          physics.ts        gravity, air, │     engine.ts      log, people,      report.ts
   each with its                          warmth, light │                    buildings
   source                                               └─► createLook() ──► Look ──► buildWorld() ──► Stage
                                                              look.ts        colors,    terrain, air    draws one
@@ -42,13 +42,115 @@ Two consequences matter most:
 - **Random numbers are looked up, not drawn in sequence.** `RandomStream` takes a key such as seed, planet, system, person, and date. A new system therefore does not change old results.
 - **Math is our own.** `src/core/math.ts` builds sine, exponential, and logarithm from basic arithmetic, because browsers disagree in the last digits, and a colony amplifies them.
 
-To add a system, write its module and register it in `engine.ts`. To add a building, add an entry to `content.ts`, a district in `src/view/settlement.ts`, and an object in `src/view/objects/catalog.ts`.
+To add a world, a structure, a system, or an event, see [Adding something](#adding-something).
 
 ### Forks
 
 An experiment holds dated interventions, and one of them, `other-luck`, lets chance fall out differently from a day on. `runColonyUntil` stops on a day, and `continueColony` goes on from a copy of that state with other interventions. The copy can be used as often as needed, so twenty lucks share one past.
 
 `questions.ts` turns interventions into sentences that a visitor can ask, and into a short text for the address. `compare.ts` reads the records of both futures: where they part, which store differed most, and what twenty lucks have in common.
+
+### The shared colony
+
+One colony lives by the real calendar and is the same for everybody. `src/core/shared.ts` says what day it is there at a real moment, and `SharedLife` lets it live up to that day and never further. It has no clock of its own: whoever asks says what time it is. `tools/shared.ts` stores the whole state at each release as a checkpoint, and the new code goes on from there. See [decision 0027](decisions/0027-the-shared-colony.md). Until `begins` in `shared/colony.json` holds a date, only `?shared=rehearsal` shows one.
+
+**Every change of results, or of the shape of the state, needs a step.** That holds for a new part of `ColonyState` as well as for a number in a rule. Several changes that are merged together can share one step:
+
+1. Raise `RULES_VERSION` in `engine.ts` from n to n + 1.
+2. Add `UPGRADES[n]` in `src/core/colony/upgrade.ts`. It gives every new part of the state a value for a colony that has lived without it, and never touches what has happened. If the part is empty in a new colony, such as a shortage or a quarrel, put an example of it into `whole.ts`, so that a forgotten field is found.
+3. Commit, and then run `node tools/shared.ts fixture`. It stores a colony of the new rules under the name of that commit.
+
+`test/core/shared.test.ts` fails if somebody forgets. It compares the fingerprint of a rehearsal, and it lives on with a stored colony of every earlier version.
+
+`src/app/shared.ts` holds what the page needs during a visit, and `visit-words.ts` the sentences for somebody who comes back. A town that still grows keeps every house in its place, so `ColonyView.grow` takes in a later state while the eye stays where it is.
+
+## Adding something
+
+What the code knows about one kind of thing stands in one record, and the compiler asks for every field. The tests then ask whether anything comes of it. In every case, these come last:
+
+1. `npx tsc --noEmit` names every record that has no entry yet.
+2. The tests named below say what is still missing, and in which file.
+3. If colonies fare differently now, or if the state has a new part, follow [How to change a rule](model.md#how-to-change-a-rule) and add a step for [the shared colony](#the-shared-colony).
+4. Look at it with `node tools/shoot.ts`. [Objects](objects.md#look-at-an-object) shows how.
+
+### A world
+
+A world is data and needs no code: one entry in `PRESETS` in `src/core/planet/presets.ts`. The page, the sweep, and the tests read that list.
+
+| Field | What to know |
+|---|---|
+| `parameters` | `PlanetParameters` in `parameters.ts` explains each number, and `PARAMETER_DEFINITIONS` holds its limits. A moon goes through `settle()`, so that its giant sets its day. |
+| `calibration` | `NO_CALIBRATION` for an imagined world. For a real one, factors that bring the model to measured values. List them in [the model](model.md#calibration). |
+| `provenance` | The source of each number. One without a source counts as invented, and the page says so. |
+| `mission` | The first ship. Leave it out until a sweep shows that all colonies share one fate. |
+| `companions` | Other planets in its sky, if it has any. |
+
+**It is complete** when `test/core/planet.test.ts` passes with a test of its own that compares the world with published values, and when `node tools/sweep.ts --only <id> --seeds 20` shows more than one outcome.
+
+**What the numbers cannot say yet:** a home that the world circles. Ships fly between two orbits around the star, and what a world circles is a giant of at least 0.05 Jupiters. So Earth's Moon would get a ship every 12 years and an empty sky.
+
+### A structure
+
+| File | What to add |
+|---|---|
+| `src/core/colony/types.ts` | Its name in `StructureKind` |
+| `src/core/colony/content.ts` | Its entry in `STRUCTURE_TYPES`. Each field has a comment that says what it means |
+| `src/core/colony/systems/` | What it does, in the system that it belongs to: `structuresOf(state, 'clinic')` gives those that work |
+| `src/view/objects/catalog.ts` | The object that shows it. The object of another kind will do at first |
+
+Three fields need a line elsewhere, but only if you choose so:
+
+- `wanted` is a share for so many people, or `'planner.ts'` for a rule of its own in `assessNeeds`.
+- `draws: 'by load'` means that `measurePowerDemand` in `systems/power.ts` reckons its power.
+- `aloneAsSource` makes it a generator, and `generatorOutput` in `systems/power.ts` says how much it gives.
+
+Building, repair, wear, quakes, fire, nitrogen, lift, its lamps, and its place in town follow from the entry. Two lists in the picture are for finer things: `UNITS` in `src/view/settlement.ts` if it is many things side by side, and `WORKPLACES` in `src/view/errands.ts` if people should be seen on their way to it.
+
+**It is complete** when `test/core/structures.test.ts` passes. It fails for a structure that nobody ever builds, that draws no power, or that does nothing.
+
+### A system
+
+| File | What to add |
+|---|---|
+| `src/core/colony/systems/` | A module that exports a `ColonySystem`: its purpose, what it reads, what it writes, and its step |
+| `src/core/colony/engine.ts` | One line in `SYSTEMS`. The order matters: a system sees what those before it did in this step, and what those after it did in the last one |
+
+A system has no memory of its own. What it has to remember is a part of the state, so that a run can be copied, stored, and drawn on any day:
+
+- **About the colony:** a field in `types.ts` and its first value in `blankState` in `engine.ts`.
+- **About a person:** a field of `Person` in `types.ts` and its first value in `addPerson` in `systems/population.ts`.
+
+Either one also needs a step in `upgrade.ts`, because [the shared colony](#the-shared-colony) has lived without it.
+
+Most rules need only these helpers. The first four stand in `colony.ts` and the last in `trouble.ts`:
+
+- `luck()` and `luckOfEach()` for chance in this step, `fate()` for what holds for a whole run, and `chanceWithin()` in `random.ts` to turn a rate per year into a chance per step.
+- `move()` for stocks, `record()` for the log, and `eventsOf()` for earlier events. A search through the whole log in every step makes long runs slow.
+- `living()` for people, and `structuresOf()` for what works or `standing()` for what is not a ruin.
+- `outsideKelvin()` for the cold outside. `worksOutside()` in `systems/labor.ts` says who works in it.
+- `breakStructure()`, `ruinStructure()`, and `updateShortage()` for damage and for a lack that begins, has causes, and ends.
+
+**It is complete** when `test/core/colony.test.ts` passes. It compares what the system declares with what it reads and writes. Add a test of the rule itself, and run the sweep before and after. Keep the runs in a test short. A century of a large town takes many seconds.
+
+### An event
+
+An event is a call of `record()` in the system that lets it happen. Most need nothing else: `failure`, `decision`, or `milestone` fits many. `runQuakes` in `systems/environment.ts` is a good example of one with a kind of its own: chance, what it breaks, the event, and then the damage that points to it.
+
+| Part | What to know |
+|---|---|
+| `text` | One or two plain sentences that say what happened, not why |
+| `causes` | Why, the most important first: earlier events, or a fact. The report follows them, and an event without a cause stops the run |
+| `weight` | 0 is daily life and stays out of the news, 1 is notable, 2 is serious, 3 is a turning point |
+| `structures`, `people` | Whom it concerns, so that the page and the picture can find them |
+
+A new kind needs its name in `EventKind` in `types.ts` and an entry in `EVENT_TYPES` in `src/core/colony/events.ts`. The entry says whether the first one is news, whether the world itself deals the blow, when the page stops telling of one more, how they are counted, and what a visitor can ask about it.
+
+- If chance brings it, ask `isSpared()` first, so that "What if it had not come" works.
+- If it takes something from people, the log has to say so before or in the same step.
+- Ask what it changes before you write it. Run pairs with the same seeds, with and without it. An event that breaks one machine changes hardly anything, because the stores last for months.
+- Let the picture show what the event changes, and not the event: a structure that breaks, a stock that runs low, or a part of the state with a day.
+
+**It is complete** when `test/core/events.test.ts` passes, and when you have seen it in the picture.
 
 ## The picture
 
@@ -101,7 +203,9 @@ The ground has two materials, and only planets with a sea get the one that can d
 
 The simulation fixes the latitude and leaves the longitude open. `site.ts` looks for the strongest feature at that latitude, a coast or a wall of rock, and decides which way the town faces. The ground right below the buildings is eased to a gentle slope, and a small map of its heights lets banked soil follow it.
 
-`settlement.ts` gives every building a place that it keeps for the whole run. Homes stand in lanes, a ring, a strand along the water, rows, yards, or a street. The wind, the cold, the air, and what the town lies against decide which. On a cloud planet they stand on decks, and new decks join at the sides and behind, so that the way down to the first homes stays free.
+`settlement.ts` gives every building a place that it keeps for the whole run. While nobody knows how a colony goes on, room is kept for the heap and the stones to come (`ROOM`). Homes stand in lanes, a ring, a strand along the water, rows, yards, or a street. The wind, the cold, the air, and what the town lies against decide which. On a cloud planet they stand on decks, and new decks join at the sides and behind, so that the way down to the first homes stays free.
+
+`homes.ts` says how each house was built. It asks `objects/src/homes/plan.ts` with the facts of the world and with the first people of the house, so the answer never changes.
 
 ### Two futures in one picture
 
@@ -125,10 +229,11 @@ Nobody walks outside without a reason, and the record holds it. `errands.ts` fin
 - **Places.** `places.ts` knows every place that people go to: doors, the stair of the ship, the square, and the front of every stone, with a way through the gaps of the field. A way between two places follows both of their paths and crosses over where they meet.
 - **Figures outlast errands.** At the speed of the telling, a month passes in the blink of an eye, and a walk through the town takes a hundred years. So `traffic.ts` keeps figures, and four times a second it finds out whom each of them can be now: somebody with the same errand, somebody on the same way, or a resident of the house that they walk to. A figure comes out of a door and goes in at a door. Only when hardly anybody is alive does one vanish on its way.
 - **When the years stand still,** everybody gets an errand of that day, and new groups set out within 25 seconds.
+- **For readers who asked for less motion,** nobody walks. While the years pass, nobody is drawn outside, because people could only appear and vanish. Once the years stand still, everybody stands somewhere on their errand of that day.
 - **At most 44 people** are drawn outside. Rare errands come first, then those near the place that the eye goes to.
 - **Company.** Children below nine go to school with a parent or an older child of the house, couples walk side by side, and in front of a door they fall in behind each other.
 
-`outdoorsOn` holds back all errands that can wait. A stone, a ship, a repair, and a newborn cannot.
+`outdoorsOn` holds back all errands that can wait, and where the rays of a giant leave less than 30% of the usual time outside, it holds them back on every day. A stone, a ship, a repair, and a newborn cannot.
 
 ### Asking
 
@@ -148,13 +253,22 @@ A visitor should see how a colony fares before the log says it. `signs.ts` reads
 - **Beds turn yellow, then bare.** A disease of the crops starts in one tunnel and reaches the others within 40 days. Sick beds are cut within 60 days and grow back within 120. Two small numbers per tunnel travel beside its wear in `state.y` (`packNeglect`): from 0 to 1 neglect, in steps of 2 wreckage, from 64 upward the beds, from 4096 upward the frost on the walls. So no object is built anew. The light behind the film takes the color of what grows there.
 - **Frost settles on what is cold.** Where air lies frozen on the ground, the wall of a heated house is still some degrees too warm for frost. `warmth.ts` turns the walls white within months after the last resident left, a machine stopped, or a tunnel went dark. How fast follows from the heat that a cold wall radiates.
 - **Warm things keep the ground bare.** Rings around reactors, heat wells, and, where there is hardly any air, homes. Only the radiated share of the heat counts, because wind carries off the rest. A ring grows with the cube root of time, as fast as the light can turn the frozen air into gas. `town.ts` draws the rings into the green channel of the map that has the paths in red, and only when a ring has moved by a twenty-fourth.
-- **The bench is empty.** When morale is below 0.45, nobody sits and looks at the town. The two on the bench are the largest people in the picture, and of all signs this one tells best how a colony will end. `outdoorsOn` says which share of the usual walks remains on a day: none for five days after a flare whose rays reach the ground, fewer in deep storms, 40% in a serious outbreak. The bench and the errands ask it.
+- **The bench is empty.** When morale is below 0.45, nobody sits and looks at the town. The two on the bench are the largest people in the picture, and of all signs this one tells best how a colony will end. `outdoorsOn` says which share of the usual walks remains on a day: none for five days after a flare whose rays reach the ground, fewer in deep storms, 40% in a serious outbreak, and never more than the rays of a giant allow. Where people live below, the bench stays empty. The bench and the errands ask it.
 
 ### Marks
 
 What happened to a town stays visible in it. `marks.ts` reads the finished run and answers for any day what each building bears. All marks of one building are one whole number, and it travels above the tone of its paint in `state.w`: `tone + 4 · marks`. The shader takes it apart again with `toneOf` and `markOf`. So a mark costs no attribute, no texture, and no draw call.
 
 - **Three ways to end.** The record says how each building ended (`StatusChange.ending`). What fell to age or was given up leans and rusts, as before. What people took apart sinks from the top down within 240 days to its floor and walls of about a meter, cut in the shader of objects (`isCarriedOff`). A reactor without fuel stands as it stood and gathers dust. What a platform cuts loose is gone.
+- **Burned** is a mark of its own. The cloth between the ribs is eaten away, the rooms behind the panes are dark, and soot stands around every opening. `vents.ts` finds the openings from the windows and the door of the object, once for the walls and once for the ground.
+- **Cracked** walls show the crack of a quake until their next repair, and then the dark seam that closed it. The log says which failures had a quake as their cause.
+- **Leaning stones.** Every strong quake tilts the stones of the dead a little further. Nobody straightens them.
+
+### Traces on the ground
+
+Fires, quakes, and impacts leave something on the ground where they struck. `traces.ts` reads their days and buildings from the log and answers what still lies there on any day: soot in front of each opening, a crack that runs under the building and on up its wall, a crater at the wall of what was hit, with the blocks around it. How long each lasts follows from the footing of the world. Drifts, rain, and snow fill a hollow by its depth and hide a film of soot by the year. Without air nothing does, and all of it stays.
+
+The traces are drawn into the map of the ground (`ground-map.ts`) by the program that draws drifts, so they cost no texture and no program. The channel for damp ground says below 0 how black it is. A crack on a wall and the one in the ground follow one function, `crackLine`.
 
 ### Storms
 

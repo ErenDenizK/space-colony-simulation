@@ -9,10 +9,11 @@ import { askAt, type Asked, type Pointer } from './asking.ts';
 import { Surroundings, type Landmark } from './company.ts';
 import { clearOf, descentPose, restOn, type DescentPath, type Obstacle } from './descent.ts';
 import { objectModel, type ObjectKind } from './objects/catalog.ts';
+import { HOUSES } from './objects/homes.ts';
 import type { ErrandKind } from './errands.ts';
 import { outwardPose, outwardSeconds, type OutwardPath } from './outward.ts';
 import type { Placement } from './settlement.ts';
-import { ShownColony, type Place } from './shown.ts';
+import { ShownColony, type Place, type Staged } from './shown.ts';
 import { starDirection, trueDirection } from './sky.ts';
 import { Stage, type EyePose, type Quality } from './stage.ts';
 import type { Town } from './town.ts';
@@ -94,6 +95,9 @@ export class ColonyView {
   position = 0;
   /** Whether years pass. The planets in the sky then wait, unless the eye is outside. */
   playing = false;
+  /** Whether years passed when the people outside were last drawn, and whether they were seen. */
+  private shownPlaying = false;
+  private shownWalkers = false;
   /** Whether the eye stands at the lookout. There it rises with the heap below it. */
   resting = false;
   /** Whether that is down among the stones, and not on the heap. */
@@ -130,6 +134,7 @@ export class ColonyView {
 
   /** Takes the settlement away, because nobody has settled under these conditions. */
   clearRun(): void {
+    for (const colony of this.colonies) colony.dispose();
     this.colonies = [];
     this.among = false;
     this.around?.setColony(null);
@@ -151,6 +156,7 @@ export class ColonyView {
       this.visited.clear();
       this.among = false;
     }
+    for (const colony of this.colonies) if (colony !== known) colony.dispose();
     this.colonies = [known ?? new ShownColony(place, this.stage.town, state)];
     if (other) {
       this.otherTown ??= this.stage.addTown();
@@ -158,6 +164,25 @@ export class ColonyView {
     } else this.otherTown?.clear();
     this.around?.setColony(state);
     this.storms.length = Math.min(this.storms.length, known ? 1 : 0);
+  }
+
+  /**
+   * Shows a colony that still lives, as far as it has come. Called again with a later state of it,
+   * the eye stays where it is, and so does everything that stood there before. Follows with the
+   * next `setMoment`.
+   */
+  grow(state: ColonyState): void {
+    const { place } = this;
+    if (!place) throw new Error('Set a world first.');
+    const [before] = this.colonies;
+    const next = new ShownColony(place, this.stage.town, state, true);
+    if (before) next.succeed(before);
+    else {
+      this.visited.clear();
+      this.storms.length = 0;
+    }
+    this.colonies = [next];
+    this.around?.setColony(state);
   }
 
   /** Moves to a day of the run and an hour of the day, from 0 at midnight to 1. */
@@ -173,9 +198,9 @@ export class ColonyView {
    * For tools: puts things beside the town to look at them, and tells everything that moves how
    * many seconds have gone by. Follows with the next `setMoment`.
    */
-  showBeside(things: readonly Omit<Placement, 'y'>[], seconds = this.walked): void {
+  showBeside(things: readonly Staged[], seconds = this.walked): void {
     this.walked = seconds;
-    for (const colony of this.colonies) colony.beside = things;
+    for (const colony of this.colonies) Object.assign(colony, { beside: things, isExact: true });
   }
 
   /** Moves only the planets to a day. It costs so little that every picture can have its own. */
@@ -205,14 +230,16 @@ export class ColonyView {
 
   private refresh(): void {
     const { colonies } = this;
+    this.shownPlaying = this.playing;
+    this.shownWalkers = this.areWalkersSeen;
     if (colonies.length === 0) return;
     for (const colony of colonies) colony.moveTo(this.day, this.clock);
     this.keepUp();
     this.leaveFloor();
     if (colonies.some(({ target }) => target === null)) this.aim();
-    const { walked, playing } = this;
+    const { walked, playing, calm } = this;
     const seen = this.areWalkersSeen;
-    for (const colony of colonies) colony.appear(this.closeUp, { walked, seen, playing });
+    for (const colony of colonies) colony.appear(this.closeUp, { walked, seen, playing, calm });
     this.updatePath();
   }
 
@@ -232,7 +259,7 @@ export class ColonyView {
 
   /** From high above, people outside are too small to be seen. */
   private get areWalkersSeen(): boolean {
-    return this.position > 0.4 && !this.calm;
+    return this.position > 0.4;
   }
 
   /** Where people have taken a house apart, there is no window any more. The eye turns to another. */
@@ -279,10 +306,16 @@ export class ColonyView {
     return this.lead?.litHomes ?? 0;
   }
 
-  /** Where the first thing of a kind stands. Without a kind, the house that the descent ends at. */
-  placeOf(kind?: ObjectKind, nth = 0): Placement | undefined {
+  /**
+   * Where the first thing of a kind stands. Without a kind, the house that the descent ends at.
+   * With `like`, only houses count whose version has that in its name.
+   */
+  placeOf(kind?: ObjectKind, nth = 0, like = ''): Placement | undefined {
     const { lead } = this;
-    if (kind) return lead?.plan.placements.filter((p) => p.kind === kind).at(nth);
+    if (kind)
+      return lead?.plan.placements
+        .filter((p) => p.kind === kind && (HOUSES[p.variant] ?? '').includes(like))
+        .at(nth);
     return lead?.target ? lead.plan.placements[lead.target.placement] : undefined;
   }
 
@@ -329,7 +362,10 @@ export class ColonyView {
           p.kind === 'stone' ||
           p.kind === 'spoil-heap' ||
           p.kind === 'mast' ||
-          p.kind === 'wind-turbine'
+          p.kind === 'wind-turbine' ||
+          p.kind === 'raft' ||
+          p.kind === 'raft-link' ||
+          p.kind === 'raft-stand'
         )
           continue;
         const model = objectModel(p.kind, p.variant);
@@ -400,7 +436,12 @@ export class ColonyView {
     const circling = this.around?.advance(seconds, { wait, follow: this.position < 0, calm });
     const changing = this.weather(1 - Math.exp(-seconds / WEATHER_SECONDS)) || circling === true;
     let walking = false;
-    if (this.areWalkersSeen) {
+    if (calm && (wait !== this.shownPlaying || (this.areWalkersSeen && !this.shownWalkers))) {
+      // People stand outside again once the years stand still, and leave when they go on. Nobody
+      // has kept them up to date while the eye was too high to see them.
+      this.refresh();
+      walking = true;
+    } else if (this.areWalkersSeen && !calm) {
       // Nobody sees a shadow lag by a step, and redrawing all of them takes time.
       const step = Math.floor(this.walked * 7);
       const walked = this.walked + seconds;
@@ -591,6 +632,11 @@ export class ColonyView {
     this.lightSky();
     for (const colony of this.colonies) colony.refine();
     const pose = override ?? this.pose(aspect);
+    if (pose)
+      for (const colony of this.colonies) {
+        colony.seenFrom(pose.position);
+        colony.strew(pose.position);
+      }
     const [, other] = this.colonies;
     // The wind blows only while pictures follow each other, so nothing jumps after a pause.
     if (this.place) {

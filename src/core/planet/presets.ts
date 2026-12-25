@@ -348,6 +348,40 @@ const MAREN_SOURCES: Sources = {
   tidallyLocked: { basis: 'derived' },
 };
 
+/**
+ * Everything here is invented. Planets with far more water than Earth are thought to be common,
+ * and nobody has seen the sea of one. This one has too much for land and too little for a floor
+ * of ice, so 60 km down there is rock that nobody can reach.
+ */
+const UNDINE_PARAMETERS: PlanetParameters = {
+  starMassSolar: 0.88,
+  systemAgeGigayears: 3.2,
+  orbitAu: 0.82,
+  eccentricity: 0.02,
+  axialTiltDegrees: 12,
+  rotationHours: 29,
+  tidallyLocked: false,
+  massEarth: 0.72,
+  ironShare: 0.28,
+  waterShare: 0.006,
+  internalHeat: 0.06,
+  magneticField: 0.4,
+  pressureBar: 1.1,
+  air: { co2: 0.01, n2: 0.99, o2: 0, h2: 0, ch4: 0 },
+  hazeOpticalDepth: 0.05,
+  cloudOpticalDepth: 2,
+  windMetersPerSecond: 11,
+  waterCoverage: 1,
+  groundIceShare: 0,
+  reliefKilometers: 4,
+  siteAltitudeKilometers: 0,
+  siteAngleDegrees: 24,
+  ...NO_GIANT,
+  homeOrbitAu: 0,
+  supplyCargoTonnes: 60,
+  calibration: NO_CALIBRATION,
+};
+
 const JUPITER: Companion = {
   name: 'Jupiter',
   massEarth: 317.8,
@@ -417,6 +451,15 @@ export const PRESETS: readonly Planet[] = [
     mission: { crew: 24, cargoTonnes: 260 },
     parameters: MAREN_PARAMETERS,
     provenance: MAREN_SOURCES,
+  },
+  {
+    id: 'undine',
+    name: 'Undine',
+    summary:
+      'A sea without a shore. It gives the town everything but iron, and what sinks is gone.',
+    mission: { crew: 60, cargoTonnes: 600 },
+    parameters: UNDINE_PARAMETERS,
+    provenance: {},
   },
 ];
 

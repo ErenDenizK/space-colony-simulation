@@ -83,9 +83,9 @@ export async function make({ id, name }: Order, log?: (text: string) => void): P
         for (let k = 0; k < 3; k += 1)
           strays = Math.max(strays, there[i + k]! - high[k]!, low[k]! - there[i + k]!);
   }
-  const { motions, bones } = moving;
+  const { motions, bones, binds } = moving;
   const count = moving.tracks.joints;
-  entry.joints = { count, strays, file: coarse, start, length: tracks.length, motions, bones };
+  entry.joints = { count, strays, file: coarse, start, length: tracks.length, motions, bones, binds };
   return { entry, files, notes: moving.notes };
 }
 

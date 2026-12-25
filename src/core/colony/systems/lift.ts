@@ -16,7 +16,7 @@ import {
   structureName,
   structuresOf,
 } from '../colony.ts';
-import { GREENHOUSE_FEEDS, HOUSE_CAPACITY, STRUCTURE_TYPES } from '../content.ts';
+import { GREENHOUSE_FEEDS, HOUSE_CAPACITY, STRUCTURE_TYPES, kindsWhere } from '../content.ts';
 import { outageCauses, updateShortage } from '../trouble.ts';
 import type { ColonyContext, ColonySystem, Structure, StructureKind } from '../types.ts';
 
@@ -30,16 +30,9 @@ const ENVELOPE_CUBIC_METERS = 58_000;
 const LEAST_BALANCE = 0.92;
 
 /** What the colony can do without the longest comes first. Homes and food go last. */
-const JETTISON_ORDER: readonly StructureKind[] = [
-  'school',
-  'foundry',
-  'electronics-works',
-  'battery-bank',
-  'workshop',
-  'clinic',
-  'house',
-  'greenhouse',
-];
+const JETTISON_ORDER = kindsWhere(({ overboard }) => overboard !== null).sort(
+  (a, b) => STRUCTURE_TYPES[a].overboard! - STRUCTURE_TYPES[b].overboard!,
+);
 
 function liftPerEnvelope(context: ColonyContext): number {
   return ENVELOPE_CUBIC_METERS * liftPerCubicMeter(context.facts);
@@ -57,8 +50,8 @@ function carriedMass(context: ColonyContext): number {
     if (structure.status !== 'ruined') mass += massOf(context, structure.kind);
   }
   for (const project of state.projects) mass += massOf(context, project.kind);
-  const { water, food, material, parts, oxygen, electronics } = state.stocks;
-  return mass + water + food + material + parts + oxygen + electronics;
+  const { water, food, material, parts, oxygen, electronics, scrap } = state.stocks;
+  return mass + water + food + material + parts + oxygen + electronics + scrap;
 }
 
 export function envelopesNeeded(context: ColonyContext, margin: number): number {
@@ -153,7 +146,11 @@ function cutLoose(context: ColonyContext, balance: number): number {
     causes: shortageCause(state, 'lift'),
     structures: lost.map(({ id }) => id),
   });
-  for (const structure of lost) endStructure(state, structure, 'cut loose', event);
+  for (const structure of lost) {
+    endStructure(state, structure, 'cut loose', event);
+    // Its metal lies far below.
+    structure.clearedDay = state.clock.day;
+  }
   return buoyancy(context);
 }
 

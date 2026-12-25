@@ -21,12 +21,21 @@ import {
   type PerspectiveCamera,
   type RawShaderMaterial,
 } from 'three';
+import { isTakenApart, TONE_ROOM } from './marks.ts';
+import { isCut, wreckIn } from './neglect.ts';
+import { BAR_MOST } from './objects/corners.ts';
 import type { ObjectMesh, ObjectModel } from './objects/model.ts';
 import { REST } from './objects/manifest.ts';
 import { POSE, writePose, type Movement } from './objects/motions.ts';
 
 /** Largest error of a mesh on the screen, in device pixels. */
-const ERROR_PIXELS = 0.75;
+const ERROR_PIXELS = 1.5;
+/** The same for greenhouses. With plainer leaves behind it, their film turns from green to brown. */
+const FILMED_PIXELS = 0.75;
+/** Share of film in a mesh from which on it counts as a greenhouse. Windows have far less. */
+const FILMED = 0.05;
+/** A program that can leave holes comes later, so that whatever is whole can hide things from it. */
+const AFTER_WHOLE = 1;
 /** What `rests` holds for a copy that stands still. */
 const STILL = 255;
 /** So many steps after its last move, a copy counts as still again. About a second. */
@@ -40,6 +49,8 @@ export type Casters = 'all' | 'still' | 'moving' | 'rested';
 
 export interface ModelMaterials {
   solid: RawShaderMaterial;
+  /** The same for copies of which parts are gone. It costs more. */
+  torn: RawShaderMaterial;
   /** Thick bars, as part of the scene. */
   bars: RawShaderMaterial;
   /** Thin bars, over the finished air. */
@@ -73,6 +84,11 @@ interface Shown {
   rows: Rows;
   /** Which copies those are. */
   shows: number[];
+  /** Whether parts of any of them are gone. */
+  isTorn: boolean;
+  /** Shows its thick bars, and the radius of the thickest one in meters. */
+  thick: InstancedMesh | null;
+  thickest: number;
   /** The copies that a shadow map asks for, which are others than those the eye sees. */
   depth: InstancedMesh;
   casters: Rows;
@@ -92,6 +108,7 @@ interface Batch {
   posesChanged: boolean;
   /** Middle and radius of every copy. */
   spheres: Float32Array;
+  scales: Float32Array;
   /** The largest side of any copy, in meters. */
   size: number;
   /**
@@ -156,6 +173,7 @@ export class Copies {
           [place.x, place.y + (model.height * scale) / 2, place.z, (half + strays) * scale + 1],
           i * 4,
         );
+        batch.scales[i] = scale;
         batch.size = Math.max(batch.size, side * scale);
         if (!model.joints) return;
         batch.motions[i] = motion;
@@ -238,6 +256,7 @@ export class Copies {
       posesStale: true,
       posesChanged: false,
       spheres: new Float32Array(capacity * 4),
+      scales: new Float32Array(capacity),
       size: 0,
       rests: model.joints ? new Uint8Array(capacity).fill(STILL) : null,
       seenPoses: new Float32Array(model.joints ? capacity * POSE : 0),
@@ -309,8 +328,13 @@ export class Copies {
       return instanced;
     };
     const { solid, bars, lines, films, depth, hidden } = materials;
-    const seen = [make(geometry, [solid, bars, hidden], this.solids, matrices)];
-    if (mesh.bars) seen.push(make(geometry, [hidden, lines, hidden], this.lines, matrices));
+    const seen = [make(geometry, [solid, hidden, hidden], this.solids, matrices)];
+    let thick: InstancedMesh | null = null;
+    if (mesh.bars) {
+      thick = make(geometry, [hidden, bars, hidden], this.solids, matrices);
+      thick.renderOrder = AFTER_WHOLE;
+      seen.push(thick, make(geometry, [hidden, lines, hidden], this.lines, matrices));
+    }
     if (mesh.films) {
       const film = make(geometry, [hidden, hidden, films], this.solids, matrices);
       film.renderOrder = 15;
@@ -321,6 +345,9 @@ export class Copies {
       seen,
       rows,
       shows: [],
+      isTorn: false,
+      thick,
+      thickest: thick ? thickestBar(mesh.geometry) : 0,
       depth: make(withRows(casters), [depth, depth, hidden], this.depths, casters.matrices),
       casters,
     };
@@ -351,17 +378,21 @@ export class Copies {
     const sphere = new Sphere();
     this.triangles = 0;
     for (const batch of this.batches.values()) {
-      const { spheres, last, model } = batch;
+      const { spheres, scales, last, model } = batch;
       this.settle(batch);
       let changed = batch.stale;
+      const nearest = model.levels.map(() => Infinity);
+      const pixels = isFilmed(model) ? FILMED_PIXELS : ERROR_PIXELS;
       for (let i = 0; i < batch.count; i += 1) {
         sphere.center.fromArray(spheres, i * 4);
         sphere.radius = spheres[i * 4 + 3]!;
         const middle = Math.hypot(sphere.center.x - x, sphere.center.y - y, sphere.center.z - z);
         const away = Math.max(middle - sphere.radius, 2);
         const level = this.frustum.intersectsSphere(sphere)
-          ? this.available(batch, (ERROR_PIXELS * away) / perRadian, true)
+          ? this.available(batch, (pixels * away) / (perRadian * scales[i]!), true)
           : -1;
+        if (level >= 0)
+          nearest[level] = Math.min(nearest[level]!, Math.max(middle - sphere.radius, 0));
         if (last[i] !== level) {
           last[i] = level;
           changed = true;
@@ -374,6 +405,7 @@ export class Copies {
       batch.posesChanged = false;
       batch.levels.forEach((shown, i) => {
         const count = shown?.seen[0]!.count ?? 0;
+        if (shown && count > 0) dress(shown, batch.materials, nearest[i]! / perRadian);
         this.triangles += (count * (model.levels[i]!.mesh?.geometry.index?.count ?? 0)) / 3;
       });
     }
@@ -388,6 +420,10 @@ export class Copies {
       if (!shown) return;
       for (const mesh of shown.seen) show(mesh, rows.length);
       shown.shows = rows;
+      shown.isTorn = rows.some((row) => {
+        const [wear, tone] = [batch.state.getY(row), batch.state.getW(row)];
+        return isCut(wear) || (wreckIn(wear) > 0 && isTakenApart(Math.floor(tone / TONE_ROOM)));
+      });
       gather(batch, rows, shown.rows);
     });
   }
@@ -426,6 +462,37 @@ function isWanted(which: Casters, rests: number): boolean {
   if (which === 'all') return true;
   if (which === 'rested') return rests === RESTED;
   return which === 'still' ? rests >= RESTED : rests < RESTED;
+}
+
+/** Whether much of a model is clear film. Any mesh of it can tell. */
+function isFilmed({ levels }: ObjectModel): boolean {
+  const geometry = levels.find(({ mesh }) => mesh)?.mesh?.geometry;
+  const film = geometry?.groups.find(({ materialIndex }) => materialIndex === 2)?.count ?? 0;
+  return film > FILMED * (geometry?.index?.count ?? 0);
+}
+
+/** Radius of the thickest bar of a mesh, in meters. */
+function thickestBar({ groups, index, attributes: { trait } }: BufferGeometry): number {
+  let thickest = 0;
+  for (const { start, count, materialIndex } of groups)
+    if (materialIndex === 1)
+      for (let i = start; i < start + count; i += 1)
+        thickest = Math.max(thickest, trait!.getW(index!.getX(i)));
+  // The same as in the vertex shader. The square leaves more steps for thin ropes.
+  return thickest ** 2 * BAR_MOST;
+}
+
+/** Picks the programs for the solid parts. `pixel` is the size of one at the nearest copy, in meters. */
+function dress(
+  { seen, thick, thickest, isTorn }: Shown,
+  materials: ModelMaterials,
+  pixel: number,
+): void {
+  const [first] = seen;
+  (first!.material as RawShaderMaterial[])[0] = isTorn ? materials.torn : materials.solid;
+  first!.renderOrder = isTorn ? AFTER_WHOLE : 0;
+  // Bars thinner than a pixel show in the lines alone, and here they would only be thrown away.
+  if (thick) thick.visible = thickest >= pixel * 0.99;
 }
 
 /** Sets how many copies a mesh shows. Without any, three.js should not even look at it. */

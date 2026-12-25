@@ -63,9 +63,25 @@ export function packNeglect({ neglect, wreck }: Neglect, beds?: Beds | null, hoa
   return BED_UNIT * (steps(beds?.straw) + base * (steps(beds?.bare) + base * steps(hoar))) + worn;
 }
 
+/**
+ * The same for a raft. It has no plants and no frost, so the places of those hold how old it is and
+ * how much of it was mended, both from 0 to 1.
+ */
+export function packAge(worn: Neglect, age: number, mended: number): number {
+  const base = BED_STEPS + 1;
+  const steps = Math.round(clamp(age, 0, 1) * (base * base - 1));
+  const straw = Math.floor(steps / base) / BED_STEPS;
+  return packNeglect(worn, { straw, bare: mended }, (steps % base) / BED_STEPS);
+}
+
 /** The wreckage in a packed number, from 0 to 1. */
 export function wreckIn(packed: number): number {
   return Math.floor((packed % BED_UNIT) / 2) / WRECK_STEPS;
+}
+
+/** Whether some of the plants in a packed state are cut. */
+export function isCut(packed: number): boolean {
+  return Math.floor(packed / BED_UNIT / (BED_STEPS + 1) + 1e-4) % (BED_STEPS + 1) > 0;
 }
 
 /** From `day` on, somebody cares for the structure or nobody does. */

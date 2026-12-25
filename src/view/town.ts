@@ -40,18 +40,21 @@ import { clamp } from '../core/math.ts';
 import { RandomStream } from '../core/random.ts';
 import { Copies, type Casters, type Copy, type ModelMaterials } from './copies.ts';
 import { Floor } from './floor.ts';
+import type { Flotilla } from './flotilla.ts';
 import { GroundMap, NOTHING } from './ground-map.ts';
 import { beamOf, KeptDepths, partsOf } from './kept-depths.ts';
 import type { Rgb } from './look.ts';
 import { isTakenApart, TONE_ROOM } from './marks.ts';
 import { wreckIn } from './neglect.ts';
 import { objectModel, type ObjectKind } from './objects/catalog.ts';
+import { CRATES } from './objects/homes.ts';
 import { MAX_LAMPS, type ObjectModel, type Opening } from './objects/model.ts';
 import type { Movement } from './objects/motions.ts';
 import type { WornPath } from './paths.ts';
-import { stretchesOf, waysOf, type Way } from './ways.ts';
+import { isTrodden, stretchesOf, waysOf, type Way } from './ways.ts';
+import type { NearStone, NearStones } from './near-stones.ts';
 import type { Placement } from './settlement.ts';
-import type { Bank, Settling } from './settling.ts';
+import type { Bank, Obstacle, Settling } from './settling.ts';
 import { SEA_LAMPS } from './shaders/sea.ts';
 import type { Lay } from './shore.ts';
 import { stonesAtShore, type ShoreStone } from './shore-stones.ts';
@@ -86,7 +89,14 @@ const CASTS_SHADE = {
     kind !== 'landing-pad' &&
     kind !== 'spoil-heap' &&
     kind !== 'stone' &&
-    kind !== 'boulder',
+    kind !== 'boulder' &&
+    kind !== 'raft' &&
+    kind !== 'raft-link' &&
+    kind !== 'raft-stand' &&
+    kind !== 'name-plate' &&
+    kind !== 'ship-hull' &&
+    kind !== 'skiff' &&
+    kind !== 'deck-lamp',
 };
 
 /** Marks a lamp that an object does not have. */
@@ -145,6 +155,19 @@ function vector(color: Rgb, factor = 1): Vector3 {
   return new Vector3(color[0] * factor, color[1] * factor, color[2] * factor);
 }
 
+/** Where a thing stands and how it is turned, for the graphics card. */
+function placed(
+  { x, y, z, heading, roll = 0, scale }: Placement,
+  turn: Quaternion,
+  grown = 1,
+): Matrix4 {
+  return new Matrix4().compose(
+    new Vector3(x, y, z),
+    turn.setFromEuler(new Euler(0, heading, roll, 'YXZ')),
+    new Vector3(scale, scale * grown, scale),
+  );
+}
+
 export class Town {
   /** What the eye sees, what throws shadows, and thin lines that come after the air. */
   readonly solids = new Group();
@@ -154,6 +177,12 @@ export class Town {
   private readonly copies: Copies;
   /** People and vehicles outside. They change places in every frame. */
   private readonly traffic: Copies;
+  /** Stones around the eye. Others take their place every few steps. */
+  private readonly strewn: Copies;
+  /** The rafts that carry it, at sea. */
+  flotilla: Flotilla | null = null;
+  private stones: readonly NearStone[] = [];
+  private stonesStale = false;
   private placements: readonly Placement[] = [];
   private grown: number[] = [];
   private worn: number[] = [];
@@ -173,6 +202,8 @@ export class Town {
   private lampPlaces: DataTexture | null = null;
   private paths: readonly WornPath[] = [];
   private ways: readonly Way[] = [];
+  /** Whether anybody goes there by now, for each of them. */
+  private trodden: readonly boolean[] = [];
   /** The ground around all that stands here, for whoever draws finer things on it. */
   readonly settled: GroundMap;
   private sparks: Points | null = null;
@@ -206,9 +237,12 @@ export class Town {
     this.tools = tools;
     this.copies = new Copies(tools.materialsFor);
     this.traffic = new Copies(tools.materialsFor);
-    this.solids.add(this.copies.solids, this.traffic.solids);
-    this.depths.add(this.copies.depths, this.traffic.depths);
-    this.lines.add(this.copies.lines, this.traffic.lines);
+    this.strewn = new Copies(tools.materialsFor);
+    for (const copies of [this.copies, this.traffic, this.strewn]) {
+      this.solids.add(copies.solids);
+      this.depths.add(copies.depths);
+      this.lines.add(copies.lines);
+    }
     this.settled = new GroundMap(tools.renderer, tools.shared, tools.settledSize);
     this.poolTarget = new WebGLRenderTarget(1024, 1024, {
       type: HalfFloatType,
@@ -237,6 +271,7 @@ export class Town {
       uPlaces: null as DataTexture | null,
       uFirstGuest: 0,
       ...this.settled.uniforms,
+      uBodies: new Vector3(),
       uGlow: Array.from({ length: GLOWS }, () => new Vector4()),
       uGlowLight: Array.from({ length: GLOWS }, () => new Vector3()),
       uSeaLamp: new Float32Array(SEA_LAMPS * 4),
@@ -254,9 +289,17 @@ export class Town {
       for (const one of group.parent?.children ?? []) one.visible = one === group;
   }
 
+  /** Puts it on these rafts, or on land. */
+  setFlotilla(flotilla: Flotilla | null): void {
+    this.flotilla?.dispose();
+    this.flotilla = flotilla;
+  }
+
   /** Takes everything away. */
   clear(): void {
+    this.setFlotilla(null);
     this.setTraffic([]);
+    this.setStones({ x: 0, z: 0, within: 0, stones: [] }, []);
     this.setSettlement(
       [],
       [],
@@ -303,17 +346,20 @@ export class Town {
    * first.
    */
   prepare(world: WorldData, eye: Pick<EyePose, 'position' | 'target'>, ground: number): void {
+    // The skin runs over the shape below it.
+    if (this.settled.isStale) this.floor.forget();
     // The ground throws shadows too, so it takes its shape first.
     this.settled.prepare(eye.position, eye.target, ground);
-    if (this.walksStale && !world.look.cloudWorld) {
+    const isFirm = !world.look.cloudWorld && !world.look.landless;
+    if (this.walksStale && isFirm) {
       this.walksStale = false;
-      const isUsed = ({ ends }: Way): boolean => ends.every((row) => (this.grown[row] ?? 0) > 0.2);
       const homes = this.placements.filter((_, row) => (this.grown[row] ?? 0) > 0.6);
-      this.floor.setWalks(this.ways.filter(isUsed), homes, world.surface.footing);
+      const ways = this.ways.filter((_, i) => this.trodden[i]);
+      this.floor.setWalks(ways, homes, world.surface.footing);
     }
-    // The skin runs over the shape below it, so it comes second.
-    if (!world.look.cloudWorld)
-      this.floor.prepare(this.tools.renderer, eye.position, eye.target, ground);
+    if (isFirm) this.floor.prepare(this.tools.renderer, eye.position, eye.target, ground);
+    // Their row in the table of lights comes after the last one of the settlement.
+    if (this.copiesStale || this.stonesStale) this.arrangeStones();
     if (this.copiesStale) this.arrangeCopies();
     this.keepShadows(world);
     if (this.poolsStale) this.buildPools();
@@ -324,6 +370,7 @@ export class Town {
   choose(camera: PerspectiveCamera, perRadian: number): void {
     this.copies.choose(camera, perRadian);
     this.traffic.choose(camera, perRadian);
+    this.strewn.choose(camera, perRadian);
   }
 
   /** Stones that waves reach. */
@@ -356,15 +403,25 @@ export class Town {
       if (p.kind !== 'boulder' && p.kind !== 'spoil-heap' && p.kind !== 'stone')
         this.town = Math.max(this.town, away);
     });
-    if (paths !== this.paths) this.ways = paths.length > 0 ? waysOf(placements, paths) : [];
-    this.paths = paths;
-    this.settled.setWays(stretchesOf(this.ways, growth));
+    this.layWays(paths);
     this.walksStale = true;
     this.copiesStale = true;
     this.shadowsStale = true;
     this.poolsStale = true;
     this.lampStale = true;
     this.windowsStale = true;
+  }
+
+  /** Presses the ways into the ground on which people go by now. Most days bring no other. */
+  private layWays(paths: readonly WornPath[]): void {
+    const isNew = paths !== this.paths;
+    if (isNew) this.ways = paths.length > 0 ? waysOf(this.placements, paths) : [];
+    this.paths = paths;
+    const growth = (row: number): number => this.grown[row]!;
+    const used = this.ways.map((way) => isTrodden(way, growth));
+    if (!isNew && used.every((one, i) => one === this.trodden[i])) return;
+    this.trodden = used;
+    this.settled.setWays(stretchesOf(this.ways, growth));
   }
 
   /** Changes how things look, but not their shape: their colors, and the plants in the beds. */
@@ -388,11 +445,7 @@ export class Town {
       this.copyOf.set(row, copies.length);
       copies.push({
         model: objectModel(p.kind, p.variant),
-        matrix: new Matrix4().compose(
-          new Vector3(p.x, p.y, p.z),
-          turn.setFromEuler(new Euler(0, p.heading, p.roll ?? 0, 'YXZ')),
-          new Vector3(p.scale, p.scale * grown, p.scale),
-        ),
+        matrix: placed(p, turn, grown),
         state: [
           row,
           this.worn[row]!,
@@ -425,27 +478,54 @@ export class Town {
   /** See `Copies.chooseCasters`. What is outside always counts as moving. */
   private chooseCasters(beam: Frustum, least: number, texel: number, which: Casters): boolean {
     const isAny = this.copies.chooseCasters(beam, least, texel, which);
-    this.traffic.depths.visible = which === 'all' || which === 'moving';
-    return (this.traffic.depths.visible && this.traffic.chooseCasters(beam, least, texel)) || isAny;
+    const others = [this.traffic, this.strewn];
+    for (const { depths } of others) depths.visible = which === 'all' || which === 'moving';
+    return others
+      .map((other) => other.depths.visible && other.chooseCasters(beam, least, texel))
+      .reduce((any, one) => any || one, isAny);
   }
 
   /** Places what moves outside. Cheap enough for every frame, except for the shadows. */
   setTraffic(placements: readonly Placement[], shadows = true): void {
-    const upright = new Vector3(0, 1, 0);
     const turn = new Quaternion();
     const copies = placements.map((p): Copy => ({
       model: objectModel(p.kind, p.variant),
-      matrix: new Matrix4().compose(
-        new Vector3(p.x, p.y, p.z),
-        turn.setFromAxisAngle(upright, p.heading),
-        new Vector3().setScalar(p.scale),
-      ),
+      matrix: placed(p, turn),
       state: [this.placements.length + (p.dark ? 1 : 0), p.neglect ?? 0, 0.5, p.dug ? 2 : 1],
       scale: p.scale,
       motion: p.motion,
     }));
     this.traffic.set(copies);
     if (shadows) this.hasStepped = true;
+  }
+
+  /**
+   * Lays stones around the eye. Within some meters of it, the ground leaves its own blocks to them.
+   * `obstacles` are those of them that gather sand.
+   */
+  setStones(
+    { x, z, within, stones }: NonNullable<ReturnType<NearStones['around']>>,
+    obstacles: readonly Obstacle[],
+  ): void {
+    this.own.uBodies.set(x, z, within);
+    this.stones = stones;
+    this.stonesStale = true;
+    this.settled.setStones(obstacles);
+  }
+
+  private arrangeStones(): void {
+    this.stonesStale = false;
+    const turn = new Quaternion();
+    this.strewn.set(
+      this.stones.map((p) => ({
+        model: objectModel(p.kind, p.variant),
+        matrix: placed(p, turn),
+        state: [this.placements.length, 0, p.chance, 1],
+        scale: p.scale,
+        motion: undefined,
+      })),
+    );
+    this.hasStepped = true;
   }
 
   /** Clears the frost around whatever is warm. */
@@ -775,7 +855,7 @@ export class Town {
       if ((this.grown[row] ?? 0) <= 0.3) continue;
       if (!CASTS_SHADE.has(p.kind)) continue;
       const model = objectModel(p.kind, p.variant);
-      const banked = p.kind === 'house' ? 0.62 : 0.94;
+      const banked = p.kind === 'house' && p.variant < CRATES ? 0.62 : 0.94;
       spots.push(p.x, p.z, p.heading, Math.hypot(model.width, model.depth) * 0.5 + 6);
       // A bare floor takes hardly any sky from the ground around it.
       const open = isTakenApart(this.marks[row] ?? 0) ? 0.75 * wreckIn(this.worn[row]!) : 0;

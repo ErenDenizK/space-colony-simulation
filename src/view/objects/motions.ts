@@ -19,9 +19,9 @@ const TEXELS = 2;
 /** Most joints of one object. */
 const MOST_JOINTS = 64;
 /** Texels that one live body gets. A row holds eight, so no body crosses into the next row. */
-const LIVE_TEXELS = MOST_JOINTS * TEXELS;
+export const LIVE_TEXELS = MOST_JOINTS * TEXELS;
 /** Rows for live bodies. The place of the first body stays empty: address 0 means no motion. */
-const LIVE_ROWS = 16;
+export const LIVE_ROWS = 16;
 /** Bodies that can be posed live at the same time, by all towns together. */
 export const LIVE_PLACES = (LIVE_ROWS * MOTION_WIDTH) / LIVE_TEXELS - 1;
 const FIRST_ROWS = 2 * LIVE_ROWS;

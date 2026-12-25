@@ -88,7 +88,7 @@ export const healthSystem: ColonySystem = {
     const outsideDanger =
       1 +
       (facts.site.pressureBar < 0.3 ? 0.8 : 0) +
-      (facts.site.kind === 'floating' ? 0.8 : 0) +
+      { ground: 0, floating: 0.8, sea: 0.4 }[facts.site.kind] +
       0.45 * clamp(Math.abs(facts.site.temperatureKelvin - 285) / 100 - 0.2, 0, 2) +
       clamp((facts.gravity - 9.8) / 10, 0, 1.2);
     const force = state.environment.storm?.force ?? 0;

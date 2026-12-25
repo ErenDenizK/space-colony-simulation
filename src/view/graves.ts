@@ -5,7 +5,7 @@
  * It begins with one stone and grows around it, past whatever stands in the way.
  */
 
-import { lerp } from '../core/math.ts';
+import { clamp, lerp, smoothstep } from '../core/math.ts';
 import { RandomStream } from '../core/random.ts';
 import {
   EYE_HEIGHT,
@@ -56,6 +56,8 @@ export function layStones(
   open: (x: number, z: number, radius: number) => boolean,
   heightAt: (x: number, z: number) => number,
   key: string,
+  /** For how many the field is laid out. It takes no more. */
+  room = stones.length,
 ): Placement[] {
   if (stones.length === 0) return [];
   const { x, z, heading } = lookout;
@@ -76,7 +78,7 @@ export function layStones(
     column >= 0 && column < width && row >= 0 && row < ROWS && free[row * width + column]!;
 
   // Half the size that the whole field will have.
-  const deep = Math.sqrt((stones.length * SLAB_METERS * ROW_METERS) / WIDE) / 2;
+  const deep = Math.sqrt((room * SLAB_METERS * ROW_METERS) / WIDE) / 2;
   const half = { columns: (deep * WIDE) / SLAB_METERS, rows: deep / ROW_METERS };
   let first = -1;
   let least = Infinity;
@@ -105,7 +107,7 @@ export function layStones(
   const waiting = new Map([[first, 0]]);
   const taken = new Set<number>();
   const placements: Placement[] = [];
-  for (const { day, size } of stones) {
+  for (const { day, size } of stones.slice(0, room)) {
     let cell = -1;
     let nearest = Infinity;
     for (const [one, away] of waiting)
@@ -216,4 +218,64 @@ function isInSight(eye: readonly [number, number, number], home: Sight, ground: 
     if (ground(at.x, at.z) > lerp(y, home.y, share)) return false;
   }
   return true;
+}
+
+/** What a stone tips over in an ordinary quake under the gravity of Mars, in radians (invented). */
+const QUAKE_LEAN = 0.035;
+/** A stone that leans more than this would fall (invented). */
+const MOST_LEAN = 0.2;
+/** Gravity of Mars, in meters per second squared. */
+const MARS = 3.7;
+/** Days in which the picture tips a stone. A quake takes a second. */
+const TIPPING = 30;
+
+/** A quake that somebody noticed. */
+export interface Quake {
+  day: number;
+  /** 1 if it damaged something, 2 if it was a violent one. */
+  weight: number;
+}
+
+/** How far the stones lean. Nobody sets them upright again, so an old field has kept every quake. */
+export class Leaning {
+  private readonly quakes: readonly Quake[];
+  /** By stone, what each quake adds to its lean. */
+  private readonly added: number[][];
+
+  constructor(
+    stones: readonly Placement[],
+    quakes: readonly Quake[],
+    gravity: number,
+    key: string,
+  ) {
+    this.quakes = quakes;
+    const each = QUAKE_LEAN * clamp(MARS / Math.max(gravity, 0.1), 0.4, 2);
+    this.added = stones.map(({ from = 0, roll = 0 }, i) => {
+      const random = new RandomStream(key, 'lean', i);
+      // It leans further to the side to which it leaned from the first day on.
+      const side = roll < 0 ? -1 : 1;
+      let left = MOST_LEAN - Math.abs(roll);
+      return quakes.map(({ day, weight }) => {
+        const share = random.between(0.4, 1.6);
+        if (day < from) return 0;
+        const lean = Math.min(left, each * weight * share);
+        left -= lean;
+        return side * lean;
+      });
+    });
+  }
+
+  /** How many quakes there were by a day, with a part of one that has just come. */
+  shaken(day: number): number {
+    return this.quakes.reduce((sum, quake) => sum + smoothstep(0, TIPPING, day - quake.day), 0);
+  }
+
+  /** What a stone leans more on a day than when it was set, in radians. */
+  at(stone: number, day: number): number {
+    let lean = 0;
+    this.quakes.forEach((quake, i) => {
+      if (day > quake.day) lean += this.added[stone]![i]! * smoothstep(0, TIPPING, day - quake.day);
+    });
+    return lean;
+  }
 }

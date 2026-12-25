@@ -6,6 +6,7 @@
  * around that every town has, and the place from which people look at what they made.
  */
 
+import { STRUCTURE_TYPES } from '../core/colony/content.ts';
 import { DAYS_PER_YEAR, type ColonyState, type StructureKind } from '../core/colony/types.ts';
 import { clamp, lerp, smoothstep } from '../core/math.ts';
 import { FINISH, type ObjectMesh } from './objects/model.ts';
@@ -262,14 +263,8 @@ export function chooseLookout(
 /** Rise of the ground around the edge that still leaves the town in view, in meters. */
 const RISE = 1.5;
 
-/** Structures that stand on feet or stakes. Nobody digs for them. */
-const ON_FEET: ReadonlySet<StructureKind> = new Set<StructureKind>([
-  'solar-field',
-  'wind-turbine',
-  'high-kite',
-  'battery-bank',
-  'lifting-envelope',
-]);
+/** Nobody digs for what stands on feet or stakes, or hangs in the air. */
+const digsFor = (kind: StructureKind): boolean => STRUCTURE_TYPES[kind].footing === 'ground';
 
 /** How large the heap is on any day of a finished run, against the shape. */
 export function heapGrowth(
@@ -279,7 +274,7 @@ export function heapGrowth(
 ): (day: number) => number {
   const loads = state.structures.map((structure) => ({
     day: structure.builtDay,
-    amount: ON_FEET.has(structure.kind) ? 0 : groundOf(structure) * DUG_DEPTH,
+    amount: digsFor(structure.kind) ? groundOf(structure) * DUG_DEPTH : 0,
   }));
   state.history.forEach(({ day, population }, i) => {
     const next = state.history[i + 1];

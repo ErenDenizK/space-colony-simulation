@@ -24,6 +24,10 @@ function houses(count: number): Structure[] {
     brokenBy: null,
     repair: 0,
     improvised: false,
+    clearedDay: null,
+    raft: null,
+    cell: null,
+    sunkDay: null,
     timeline: [],
   }));
 }

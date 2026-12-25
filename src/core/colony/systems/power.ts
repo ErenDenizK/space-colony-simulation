@@ -7,6 +7,7 @@ import { living, outsideKelvin, structuresOf } from '../colony.ts';
 import {
   BATTERY_KILOWATT_HOURS,
   CROP_LIGHT,
+  GENERATORS,
   LIVING_KILOWATTS,
   REACTOR_KILOWATTS,
   SOLAR_AREA,
@@ -17,6 +18,7 @@ import {
   WELL_DEPTH_KILOMETERS,
   WELL_HOTTEST_KELVIN,
   WIND_ROTOR_AREA,
+  kindsWhere,
 } from '../content.ts';
 import { mainLoss, raysAbove } from '../burden.ts';
 import { watchFuel } from '../fuel.ts';
@@ -29,6 +31,7 @@ import {
   type ColonyState,
   type ColonySystem,
   type EventCause,
+  type PowerGroup,
   type StructureKind,
 } from '../types.ts';
 import { isDusty } from './environment.ts';
@@ -36,14 +39,6 @@ import { INDUSTRY_KINDS, industryLoad } from './industry.ts';
 
 /** The beginning of the line that warns how much reactor fuel is left. */
 export const FUEL_LEFT = 'The reactors have about';
-
-export const GENERATORS: readonly StructureKind[] = [
-  'solar-field',
-  'reactor',
-  'heat-well',
-  'wind-turbine',
-  'high-kite',
-];
 
 /**
  * Why there is too little power now. A shortage can last for years, and what turns it into
@@ -97,7 +92,7 @@ export function generatorOutput(facts: PlanetFacts, kind: StructureKind): number
     case 'high-kite':
       return kitePower(facts);
     case 'heat-well': {
-      if (site.kind === 'floating') return 0;
+      if (site.kind !== 'ground') return 0;
       const warmer = clamp(
         facts.geothermalGradient * WELL_DEPTH_KILOMETERS,
         0,
@@ -133,11 +128,16 @@ export function naturalCropLight(context: ColonyContext): number {
   return clamp(((light * facts.star.plantLightQuality) / CROP_LIGHT) * 0.65, 0, 0.75);
 }
 
-export interface PowerDemand {
-  lifeSupport: number;
-  farming: number;
-  industry: number;
-}
+/**
+ * A foundry at sea draws magnesium out of the water, which takes 35 kWh for each kilogram (a
+ * modeled plant of the PNNL, read in an excerpt). So it draws more power, and gives less.
+ */
+const FOUNDRY_AT_SEA = 3.6;
+
+export type PowerDemand = Record<PowerGroup, number>;
+
+/** Kinds that draw what their entry says for as long as they work. */
+const STEADY = kindsWhere(({ draws, power }) => draws === 'steady' && power > 0);
 
 export function measurePowerDemand(context: ColonyContext): PowerDemand {
   const { state, facts } = context;
@@ -151,26 +151,34 @@ export function measurePowerDemand(context: ColonyContext): PowerDemand {
   const oxygenPower = (oxygenPlants * 34 * 0.6 * OXYGEN_KILOWATT_HOURS) / 24;
   const nitrogenPower =
     nitrogenFromAir(facts) > 0 ? (state.air.wonPerDay * nitrogenKilowattHours(facts)) / 24 : 0;
-  const envelopes = structuresOf(state, 'lifting-envelope').length * 2;
   const climate = houses * houseClimatePower(context);
   // Spare heat warms houses. It cannot cool them.
   const heating =
     outsideKelvin(context) < 292
       ? heatingLeft(climate, structuresOf(state, 'reactor').length)
       : climate;
-  let industry = 0;
-  for (const kind of ['clinic', 'school'] as const) {
-    industry += structuresOf(state, kind).length * STRUCTURE_TYPES[kind].power;
+  const steady: PowerDemand = { lifeSupport: 0, farming: 0, industry: 0 };
+  for (const kind of STEADY) {
+    const { power, powerGroup } = STRUCTURE_TYPES[kind];
+    steady[powerGroup] += structuresOf(state, kind).length * power;
   }
+  let { industry } = steady;
   for (const kind of INDUSTRY_KINDS) {
     const load = 0.15 + 0.85 * industryLoad(context, kind) * state.labor.industry;
-    industry += structuresOf(state, kind).length * STRUCTURE_TYPES[kind].power * load;
+    const effort = kind === 'foundry' && facts.site.kind === 'sea' ? FOUNDRY_AT_SEA : 1;
+    industry += structuresOf(state, kind).length * STRUCTURE_TYPES[kind].power * load * effort;
   }
   const lamps = STRUCTURE_TYPES.greenhouse.power * (1 - 0.3 * state.society.technology);
   return {
     lifeSupport:
-      people * LIVING_KILOWATTS + heating + waterPower + oxygenPower + nitrogenPower + envelopes,
+      people * LIVING_KILOWATTS +
+      heating +
+      waterPower +
+      oxygenPower +
+      nitrogenPower +
+      steady.lifeSupport,
     farming:
+      steady.farming +
       structuresOf(state, 'greenhouse').length * (6 + lamps * (1 - naturalCropLight(context))),
     industry,
   };

@@ -17,8 +17,8 @@ const HOLD_SECONDS = 0.6;
 export const TURN_SECONDS = 1.6;
 
 /**
- * Homes and greenhouses have a door that does not open yet. The lamp over it hangs this far in
- * front of its threshold, in meters. People go in there without stopping.
+ * Crates and greenhouses have a door that does not open yet, and nothing says where it is. The lamp
+ * over it hangs this far in front of its threshold, in meters. People go in without stopping.
  */
 const LAMP_OUT = 1;
 const SHUT_DOORS: Partial<Record<ObjectKind, number>> = { house: 0, greenhouse: Math.PI / 2 };
@@ -27,14 +27,12 @@ const FLOOR = 0.36;
 
 function doorOf({ kind, variant }: Placement): (Doorway & { seconds: number }) | null {
   const { door, joints, lamps } = objectModel(kind, variant);
-  const motion = door && joints?.motions[door.motion];
-  if (motion) return { ...door, seconds: motion.seconds };
+  if (door) return { ...door, seconds: joints?.motions[door.motion ?? '']?.seconds ?? 0 };
   const heading = SHUT_DOORS[kind];
   const lamp = lamps.at(-1);
   if (heading === undefined || !lamp) return null;
   const [x, , z] = lamp.at;
   return {
-    motion: '',
     at: [x - Math.sin(heading) * LAMP_OUT, FLOOR, z - Math.cos(heading) * LAMP_OUT],
     heading,
     floorMeters: 1.4,

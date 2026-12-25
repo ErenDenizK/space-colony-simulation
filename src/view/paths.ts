@@ -120,7 +120,7 @@ export function planPaths(placements: readonly Placement[], key: string): WornPa
     const front = heap ? -(model.depth / 2) * p.scale : model.depth / 2 + 1.2;
     const s = Math.sin(p.heading);
     const c = Math.cos(p.heading);
-    // Where there is a door, the path ends in front of it.
+    // Where a door is known, the path ends in front of it.
     const { x, z, heading } = doorstepOf(p) ?? {
       x: p.x + s * front,
       z: p.z + c * front,

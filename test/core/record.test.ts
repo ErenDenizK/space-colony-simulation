@@ -108,6 +108,7 @@ describe('the record for the picture', () => {
       burned: /[Ff]ire/,
       struck: /meteorite/,
       'cut loose': /cuts loose/,
+      sunk: /sinks/,
     };
     const seen = new Set<Ending>();
     for (let i = 0; i < 8; i += 1) {

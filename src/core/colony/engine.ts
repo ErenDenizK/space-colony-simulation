@@ -5,6 +5,8 @@ import { describeBelow } from '../planet/below.ts';
 import { derivePlanet, isDug } from '../planet/physics.ts';
 import { noteArrival } from './arrival.ts';
 import { nitrogenFor, nitrogenNeeded, nitrogenSource } from './air.ts';
+import { berthsFor, isAfloat, moor, waveMeters, windNow } from './afloat.ts';
+import { landHull, noteFarRock, onWornParts } from './metal.ts';
 import {
   addStructure,
   electronicsFor,
@@ -19,6 +21,7 @@ import {
   whileStepping,
 } from './colony.ts';
 import { FOOD_USE, OXYGEN_USE, STRUCTURE_TYPES } from './content.ts';
+import { afloatSystem } from './systems/afloat.ts';
 import { chronicleSystem } from './systems/chronicle.ts';
 import { constructionSystem } from './systems/construction.ts';
 import { councilSystem } from './systems/council.ts';
@@ -56,7 +59,7 @@ import {
 } from './types.ts';
 
 /** The rules of this version. Raise it when old experiments no longer replay. */
-export const RULES_VERSION = 13;
+export const RULES_VERSION = 17;
 
 /** Every system, in the order in which it runs. A new system is one more line. */
 export const SYSTEMS: readonly ColonySystem[] = [
@@ -74,6 +77,7 @@ export const SYSTEMS: readonly ColonySystem[] = [
   nitrogenSystem,
   fireSystem,
   constructionSystem,
+  afloatSystem,
   plannerSystem,
   healthSystem,
   populationSystem,
@@ -134,6 +138,8 @@ function blankState(experiment: Experiment): ColonyState {
       thinning: null,
       missed: { hands: 0, power: 0 },
     },
+    metal: null,
+    afloat: null,
     power: { generation: 0, demand: 0, lifeSupport: 1, farming: 1, industry: 1 },
     labor: {
       capacity: even(0),
@@ -220,6 +226,7 @@ export function foundColony(experiment: Experiment): ColonyContext {
   }
 
   let cargo = colony.cargoTonnes * 1000 * landedShare(facts);
+  landHull(context, cargo);
   // Stores first: food, water, and air for the first years, then spares. Too many people
   // on too small a ship land with less of everything.
   const stores = {
@@ -245,12 +252,21 @@ export function foundColony(experiment: Experiment): ColonyContext {
   // Robots dug most of the material on site, so only machines count as cargo.
   const massOf = (kind: StructureKind): number => {
     const type = STRUCTURE_TYPES[kind];
-    const machines = type.parts + electronicsFor(state, kind) + materialFor(context, kind) * 0.08;
+    // Robots have cast the rafts out of the sea, and only their joints come by ship.
+    const hull = kind === 'raft' ? 0 : materialFor(context, kind) * 0.08;
+    const machines = type.parts + electronicsFor(state, kind) + hull;
     return machines + (source === 'none' ? nitrogenFor(kind) : 0);
   };
   // Whoever lands needs a door to open, however small the ship.
-  addStructure(context, 'house');
-  cargo = Math.max(0, cargo - massOf('house'));
+  const first: readonly StructureKind[] = isAfloat(context) ? ['raft', 'house'] : ['house'];
+  for (const kind of first) {
+    addStructure(context, kind);
+    cargo = Math.max(0, cargo - massOf(kind));
+  }
+  if (isAfloat(context)) {
+    state.afloat = { waveMeters: waveMeters(facts, windNow(context)), stormSeen: null };
+    moor(state);
+  }
 
   // A world without a good source of power gets reactors from the first cargo.
   const darkestLight = facts.site.panelLight * facts.site.seasons.winterLight;
@@ -266,12 +282,18 @@ export function foundColony(experiment: Experiment): ColonyContext {
     // Two years of spare parts matter more than one more building.
     const spares = Math.max(0, yearlyUpkeep(context).parts * 2 - state.stocks.parts);
     const room = cargo - spares / 0.55;
-    const need = assessNeeds(context).find((candidate) => massOf(candidate.kind) <= room);
+    const need = assessNeeds(context).find(
+      ({ kind }) => massOf(kind) <= room && berthsFor(context, kind) > 0,
+    );
     if (!need) break;
     if (need.kind === 'reactor') state.supply.reactorKits -= 1;
     cargo -= massOf(need.kind);
     addStructure(context, need.kind);
+    moor(state);
   }
+  // Now that it is known what there is, homes go to the middle, and what needs wind to the rim.
+  for (const structure of state.structures) structure.raft = null;
+  moor(state);
   const filled = nitrogenNeeded(state);
   if (source === 'none') move(state, 'first cargo', { nitrogen: filled });
   else move(state, 'nitrogen won', { nitrogen: filled * 1.25 });
@@ -283,19 +305,25 @@ export function foundColony(experiment: Experiment): ColonyContext {
       material: cargo * 0.4,
     });
   }
-  // On the ground, robots have dug ahead. In the air, they have drawn carbon out of the clouds
-  // for the walls, but nothing is left over.
-  if (facts.site.kind === 'ground') move(state, 'material won', { material: 40_000 });
-  else hangBalloons(context);
+  // On the ground and at sea, robots have worked ahead. In the air, they have drawn carbon out of
+  // the clouds for the walls, but nothing is left over.
+  if (facts.site.kind === 'floating') hangBalloons(context);
+  else move(state, 'material won', { material: 40_000 });
 
   assignHomes(context);
   const below = describeBelow(facts);
   record(state, {
     kind: 'landing',
     weight: 3,
-    text: `${colony.crew} people land and open the doors of ${colony.name}.`,
+    text: isAfloat(context)
+      ? `${colony.crew} people step onto the first raft of ${colony.name}.`
+      : `${colony.crew} people land and open the doors of ${colony.name}.`,
     causes: [
-      { fact: 'Robots had prepared the place for two years.' },
+      {
+        fact: isAfloat(context)
+          ? 'Robots had been casting rafts out of the sea for ten years.'
+          : 'Robots had prepared the place for two years.',
+      },
       ...(below ? [{ fact: `${below} A short well finds plenty of heat for power.` }] : []),
       ...(packed < 0.95
         ? [
@@ -309,6 +337,7 @@ export function foundColony(experiment: Experiment): ColonyContext {
     people: state.people.map((person) => person.id),
   });
   noteArrival(context);
+  noteFarRock(context);
   return context;
 }
 
@@ -350,11 +379,13 @@ export function stepColony(context: ColonyContext): void {
 function finishAlive(context: ColonyContext): void {
   const { state, experiment } = context;
   const people = living(state).length;
+  const worn = onWornParts(state);
+  const metal = worn.length > 0 ? ' The only metal they still get comes out of worn parts.' : '';
   const event = record(state, {
     kind: 'end',
     weight: 3,
-    text: `After ${experiment.years} years, ${people} people live in ${experiment.colony.name}.`,
-    causes: [{ fact: 'The experiment ends here. The colony goes on.' }],
+    text: `After ${experiment.years} years, ${people} people live in ${experiment.colony.name}.${metal}`,
+    causes: [{ fact: 'The experiment ends here. The colony goes on.' }, ...worn],
   });
   state.outcome = { kind: 'alive', day: state.clock.day, event };
 }
@@ -366,7 +397,14 @@ export function runColony(experiment: Experiment): ColonyContext {
 
 /** Runs an experiment from the landing to the last step that does not go past a day. */
 export function runColonyUntil(experiment: Experiment, day: number): ColonyContext {
-  const context = foundColony(experiment);
+  return livingUntil(foundColony(experiment), day);
+}
+
+/**
+ * Lets a colony live on to the last step that does not go past a day, or to its end. A day that
+ * lies behind it changes nothing. The context itself moves on, and nothing is copied.
+ */
+export function livingUntil(context: ColonyContext, day: number): ColonyContext {
   while (!context.state.outcome && context.state.clock.day + STEP_DAYS <= day) stepColony(context);
   return context;
 }
