@@ -29,6 +29,7 @@ const NEVER_CLOSED: ReadonlySet<ObjectKind> = new Set<ObjectKind>([
   'oxygen-plant',
   'landing-pad',
   'gangway',
+  'stores-rack',
 ]);
 
 /** Lamps in a home that belong to one person each. The others hang at its entrance. */

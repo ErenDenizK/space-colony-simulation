@@ -4,6 +4,7 @@ import type { StructureKind } from '../../core/colony/types.ts';
 import { spoilHeap } from '../lookout.ts';
 import { designedModel } from './library.ts';
 import type { ObjectModel } from './model.ts';
+import { RACK_STEPS } from './racks.ts';
 import { RESIDENTS } from './people.ts';
 import { modelOf, type StandIn } from './stand-in.ts';
 import * as standIns from './stand-ins.ts';
@@ -26,7 +27,8 @@ export type SceneryKind =
   | 'stone'
   | 'bench'
   | 'sitter'
-  | 'pennant';
+  | 'pennant'
+  | 'stores-rack';
 export type ObjectKind = StructureKind | SceneryKind;
 
 export interface CatalogEntry {
@@ -102,6 +104,8 @@ export const CATALOG: Record<ObjectKind, CatalogEntry> = {
   sitter: designed('sitter-0', 'sitter-1', 'sitter-2', 'sitter-3'),
   // Eight moments of one wave, and the last one hangs without wind.
   pennant: designed(...Array.from({ length: 8 }, (_, i) => `pennant-${i}`), 'pennant-calm'),
+  // From empty to full.
+  'stores-rack': designed(...Array.from({ length: RACK_STEPS + 1 }, (_, i) => `stores-rack-${i}`)),
 };
 
 const models = new Map<string, ObjectModel>();
