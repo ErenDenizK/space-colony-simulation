@@ -199,6 +199,16 @@ export function chooseLookout(
       if (giant === null && glow !== null)
         cost += Math.abs(Math.abs(turnBetween(angle + Math.PI, glow)) - 0.45);
       cost += distance * 0.0012 + Math.abs(y - middle.y) * 0.02;
+      if (cost >= least) continue;
+      // On a slope, the higher side of the heap would stand between the eye and the town.
+      let highest = y;
+      for (const across of [-24, 24])
+        for (const ahead of [0, 35])
+          highest = Math.max(
+            highest,
+            firmAt(x - sx * ahead + sz * across, z - sz * ahead - sx * across).y,
+          );
+      cost += Math.max(0, highest - y - RISE) * 0.25;
       if (cost < least) {
         least = cost;
         best = { x, y, z, heading: angle + Math.PI, middle };
@@ -207,6 +217,9 @@ export function chooseLookout(
   }
   return best;
 }
+
+/** Rise of the ground around the edge that still leaves the town in view, in meters. */
+const RISE = 1.5;
 
 /** Structures that stand on feet or stakes. Nobody digs for them. */
 const ON_FEET: ReadonlySet<StructureKind> = new Set<StructureKind>([
