@@ -364,22 +364,21 @@ void shorten(inout vec3 light, inout vec3 kept, float far, float near) {
 }
 `;
 
-/** Joins the scene and the air, and draws the star. */
+/** Joins the scene and the air. */
 export const COMPOSE_FRAGMENT = /* glsl */ `
 precision highp float;
 ${RAY}
 uniform sampler2D uScene;
 uniform sampler2D uDepth;
 uniform vec3 uForward;
-uniform vec3 uStarDirection;
-uniform vec3 uStarDisc;
-uniform float uStarRadius;
+uniform float uAway; // 1 where the eye is so far out that no air is drawn
 in vec2 vUv;
 layout(location = 0) out vec4 outColor;
 
 ${NEAR_AIR}
 void main() {
   vec4 scene = texture(uScene, vUv);
+  if (uAway > 0.5) { outColor = vec4(scene.rgb, 1.0); return; }
   vec3 ray = rayAt(vUv);
   float depth = texture(uDepth, vUv).r;
   if (depth >= 1.0 && scene.a > 0.0) {
@@ -457,14 +456,6 @@ void main() {
   float solid = clamp(scene.a, 0.0, 1.0);
   vec3 color = scene.rgb * mix(skyKept, solidKept, solid);
   color += solidLight * solid + skyLight.rgb * (1.0 - solid);
-
-  if (uStarRadius > 0.0 && solid < 1.0) {
-    float angle = acos(clamp(dot(ray, uStarDirection), -1.0, 1.0));
-    float width = max(fwidth(angle), 1e-5);
-    float disc = 1.0 - smoothstep(uStarRadius - width, uStarRadius + width, angle);
-    float limb = sqrt(max(0.0, 1.0 - pow(min(angle / uStarRadius, 1.0), 2.0)));
-    color += uStarDisc * disc * (0.55 + 0.45 * limb) * skyKept * (1.0 - solid);
-  }
   outColor = vec4(color, 1.0);
 }
 `;

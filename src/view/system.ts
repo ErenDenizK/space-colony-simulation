@@ -5,8 +5,7 @@
  * settlement: x to the east, y up, z to the south. They are the real distances, so a drawing
  * multiplies them only with the radius that the world has in the picture.
  *
- * Orbits are circles in one plane, passed at an even pace. The calendar of a colony has 365 days
- * in a year, and the orbits follow it, so that a ship never drifts away from its window.
+ * Orbits are circles in one plane, passed at an even pace.
  */
 
 import { Vector3 } from 'three';
@@ -15,7 +14,7 @@ import { clamp } from '../core/math.ts';
 export const TAU = Math.PI * 2;
 const AU_KILOMETERS = 149_597_870.7;
 const EARTH_RADIUS_KM = 6371;
-const DAYS_PER_YEAR = 365;
+const DAYS_PER_YEAR = 365.25;
 /** A flight that has to turn by more than this beside half a circle has no orbit that works. */
 const WORST_TURN = 0.7;
 /** Shortest height, as an angle, at which orbits climb away from a star that never moves. */
