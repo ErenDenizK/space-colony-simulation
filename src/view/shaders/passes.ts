@@ -304,6 +304,8 @@ vec3 shaftOfWindow(vec3 ray, float t1) {
     vec3 away = p - uLampPosition.xyz;
     float lit = texture(uLampShadow, vec3(clamp(q.x, 0.0005, 0.9995) * 0.5, q.y, q.z));
     float height = max(p.y - layAt(p.xz, 0.0), 0.0);
+    // The room itself has clean air.
+    lit *= smoothstep(1.4, 3.2, length(away));
     sum += lit * exp(-height / 6.0) * (0.55 + 0.45 * lobe(0.5, dot(normalize(away), -ray)) * 4.0 * PI * 0.4);
   }
   float scatter = uLow.x * 2.4 + 6.0 * dot(uGas + uHaze * uHazeAlbedo, vec3(0.333));
@@ -423,6 +425,20 @@ void main() {
     }
   }
 
+  // Where smog lies thicker, light has met more of its grains and taken on more of their color.
+  vec3 filtered = vec3(1.0);
+  float smog = smoothstep(1.0, 3.0, uHaze.g * uHazeHeight);
+  if (smog > 0.0) {
+    vec2 face = sphere(from, ray, uRadius + uHazeHeight);
+    vec3 at = from + ray * (face.x < face.y ? max(face.x, 0.0) : max(-dot(from, ray), 0.0));
+    vec3 d = uTurn[0] * at.x + uTurn[1] * at.y + uTurn[2] * at.z;
+    vec3 swirl = textureLod(uNoise, d / 61000.0, 0.0).rgb - 0.5;
+    d += swirl * 4500.0;
+    float thick = textureLod(uNoise, d / vec3(83000.0, 26000.0, 83000.0), 0.0).r * 0.6
+      + textureLod(uNoise, d / vec3(47000.0, 7300.0, 47000.0), 0.0).g * 0.4;
+    filtered = pow(uHazeAlbedo, vec3(smog * 0.9 * smoothstep(0.1, 0.9, thick)));
+  }
+
   // Steps crowd near an eye inside the air and spread evenly for an eye outside it.
   float height0 = length(from) - uRadius;
   float crowd = mix(2.1, 1.0, smoothstep(0.15, 1.0, height0 / uAirTop));
@@ -446,7 +462,7 @@ void main() {
     vec3 lost = max(gas + haze, vec3(1e-9));
     vec3 dust = haze * uHazeAlbedo;
     vec3 direct = starlightAt(height, sine) * farShadow(site);
-    vec3 many = scatteredAt(height, sine);
+    vec3 many = scatteredAt(height, sine) * filtered;
     // What haze throws straight on is neither scattered nor lost.
     vec3 straight = dust * 0.75 * uHazeForward;
     vec3 source = uStarLight * (direct * (gas * phaseGas + dust * phaseHaze)
@@ -759,11 +775,12 @@ layout(location = 0) out vec4 outColor;
 /** A soft shoulder that keeps hue, with highlights that lose color only near white. */
 vec3 develop(vec3 c) {
   float peak = max(max(c.r, c.g), max(c.b, 1e-6));
-  float mapped = peak < 0.55 ? peak : 0.55 + 0.45 * (1.0 - exp(-(peak - 0.55) / 0.45));
+  // Rises ever more slowly, so that even the sky around a star keeps its shades.
+  float mapped = peak < 0.5 ? peak : 0.5 + 0.5 * (peak - 0.5) / (peak + 0.05);
   vec3 kept = c * (mapped / peak);
   vec3 each = mix(c, 1.0 - exp(-c * 1.15), smoothstep(0.35, 0.9, c));
   float over = smoothstep(0.55, 6.0, peak);
-  return mix(kept, vec3(mapped), over * 0.72) * 0.75 + min(each, vec3(1.0)) * 0.25;
+  return mix(kept, vec3(mapped), over * 0.6) * 0.75 + min(each, vec3(1.0)) * 0.25;
 }
 vec3 encode(vec3 c) {
   c = clamp(c, 0.0, 1.0);

@@ -261,7 +261,12 @@ vec3 shaded() {
     light.star *= smoothstep(0.02, 0.12, vTrait.z);
     // Walls and floor pass some of it on.
     light.sky += (uNight * PI + uStarLight * skyAt(0.0, uStarDirection.y)) * 0.05 * free;
-    return reflected(color, light) + color * uWindowLight * lampsOf(room, vPosition, n, free);
+    vec3 lamps = lampsOf(room, vPosition, n, free);
+#ifndef HOSTED
+    // The lamp over the door only shows the way in. The window is what the eye should find.
+    if (float(room) == uOutside) lamps *= 0.42;
+#endif
+    return reflected(color, light) + color * uWindowLight * lamps;
   }
 
   vec3 up = normalize(vPosition - uCenter);
@@ -359,7 +364,7 @@ vec3 shaded() {
   Light light = lightAt(vPosition, n, open, uPlain);
 #ifndef BAR
   if (finish == 1)
-    return answered(skin, color, vPosition, n, up, eye, length(vPosition - uCenter) - uRadius, open, light);
+    return answered(skin, color, vPosition, n, up, eye, light);
 #endif
   vec3 result = reflected(color, light);
 
@@ -378,7 +383,6 @@ vec3 shaded() {
     result += gloss * (fresnel * sky * open + star);
   }
 
-  // The lamp at the door only shows the way in. The window is what the eye should find.
   result += color * uWindowLight * vTrait.w * 0.085;
   if (finish == 3) result += uWindowLight * vColor * vKind.z * 1.6;
   if (finish == 4) result += uWindowLight * vec3(1.0, 0.78, 0.5) * vKind.z * vTrait.x * 1.15;
@@ -458,7 +462,8 @@ void main() {
 #ifdef FILM
   outColor = filmed();
 #elif !defined(BAR)
-  outColor = vec4(shaded(), 1.0);
+  // Slivers of a mesh can give a pixel no direction at all. The lens would spread it as a black spot.
+  outColor = vec4(clamp(shaded(), 0.0, 6e4), 1.0);
 #elif BAR == NEAR
   if (vBar.w < 1.0) discard;
   outColor = vec4(shaded(), 1.0);

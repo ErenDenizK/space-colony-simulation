@@ -354,7 +354,7 @@ Light lightAt(vec3 p, vec3 n, float open, vec3 ground) {
   if (max(abs(at.x), abs(at.y)) < 1.0 && uPoolArea.z > 0.0) {
     vec4 pool = texture(uPools, at * 0.5 + 0.5);
     float low = exp(-aboveGround(p) * 0.45);
-    light.colony = uWindowLight * pool.rgb * low * (0.45 + 0.55 * upward);
+    light.colony = uWindowLight * pool.rgb * low * max(0.45 + 0.55 * upward, 0.0);
   }
   light.colony += uWindowLight * lampReach(p, n) * uLampPosition.w;
   return light;

@@ -1002,7 +1002,9 @@ export class Stage {
     const total = arriving + night;
     // Dark scenes stay darker than bright ones, though far less than they really are.
     this.daylight = clamp(Math.log10(total / night) / 2.4, 0, 1);
-    const key = lerp(0.05, 0.25, this.daylight);
+    // A low star stands in the picture itself, and an eye turned toward it closes a little.
+    const lowStar = lerp(0.72, 1, smoothstep(0.05, 0.38, sine));
+    const key = lerp(0.05, (0.27 + 0.07 * look.cloud.coverage) * lowStar, this.daylight);
     // Clouds should look white, so the eye does not adapt to them as it does to pale ground.
     const pale = look.cloudWorld ? 0.32 : 0.5;
     const ground = 0.16 + pale * luminance(look.ground.plain) + 0.1 * look.ground.frost;
@@ -1025,7 +1027,11 @@ export class Stage {
     const develop = this.developMaterial.uniforms;
     // In thick smog everything has nearly one tone, and an eye there learns to tell the rest apart.
     const smog = smoothstep(1, 4, look.haze.extinction[1] * look.haze.scaleHeight);
-    develop.uContrast!.value = lerp(1.2 + 0.35 * smog, star ? 1.34 : 1.2, height);
+    develop.uContrast!.value = lerp(
+      1.27 + 0.3 * smog + 0.8 * (1 - lowStar) * this.daylight,
+      star ? 1.34 : 1.2,
+      height,
+    );
     // What the eye has adapted to stays; what is brighter or darker moves away from it.
     develop.uPivot!.value = lerp(key * 0.62, 0.22, height);
     this.shared.uExposure!.value = exposure;
@@ -1036,13 +1042,16 @@ export class Stage {
     // The light of the stars has to come down through the same air as that of the day.
     const overhead = lightAtSite(look, this.world!.air, look.floatHeight, 0.6);
     const [r, g, b] = NIGHT_BLUE.map(
-      (c, i) => c * Math.min(1, overhead.direct[i]! * 0.6 + overhead.sky[i]!) * (1 - 0.45 * look.cloud.coverage),
+      (c, i) =>
+        c *
+        Math.min(1, overhead.direct[i]! * 0.6 + overhead.sky[i]!) *
+        (1 - 0.45 * look.cloud.coverage),
     ) as [number, number, number];
     (this.shared.uNight!.value as Vector3).copy(
       vector([r, g, b], 0.00034 * Math.pow(dark, 0.75) * lerp(1, 0.6, height)),
     );
     (this.shared.uWindowLight!.value as Vector3).copy(
-      vector(WARM, 0.0105 * Math.pow(dark, 0.82) * lerp(1, 1.5, height)),
+      vector(WARM, 0.0073 * Math.pow(dark, 0.9) * lerp(1, 1.5, height)),
     );
     this.shared.uGlowBoost!.value = lerp(3, 150, height);
     if (star) {

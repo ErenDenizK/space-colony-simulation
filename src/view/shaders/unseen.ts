@@ -85,8 +85,82 @@ float threads(float turn, float fine, float shift) {
   return pow(smoothstep(0.32, 0.95, a * 0.5 + b * 0.5), 1.7);
 }
 
+/** The angle around the axis where a ray crosses a shell between two samples, if it does. */
+float turnAt(vec3 from, vec3 ray, float before, float dt, float g, float g2, float level, float otherwise) {
+  if (abs(g2 - g) < 1e-5) return otherwise;
+  float share = (level - g) / (g2 - g);
+  if (share < -0.6 || share > 1.6) return otherwise;
+  share = clamp(share, 0.0, 1.0);
+  vec2 there = lineAt(from + ray * (before + dt * share));
+  // One step of the secant method. Without it, threads would show the length of the samples.
+  float g3 = log(there.x);
+  if (abs(g3 - level) > 1e-4) {
+    float low = (level - g) * (g3 - level) > 0.0 ? 0.0 : 1.0;
+    float gEnd = low < 0.5 ? g : g2;
+    if (abs(g3 - gEnd) > 1e-5) share = mix(share, low, clamp((g3 - level) / (g3 - gEnd), 0.0, 1.0));
+    there = lineAt(from + ray * (before + dt * share));
+  }
+  return there.y;
+}
+
 /** Soft step whose slope is a bell, so that a thin sheet can be summed exactly between two samples. */
 float crossed(float x) { return x / sqrt(1.0 + x * x); }
+
+/** How far a place lies outside each of three curtains, as a share of its distance, and its angle. */
+vec4 foldsAt(vec3 p) {
+  vec2 line = lineAt(p);
+  // The wind drags the ring toward the night side, where it reaches farther from the poles.
+  vec3 outward = p - uAxis * dot(p, uAxis);
+  float night = smoothstep(-0.9, 0.5, -dot(outward, uStarDirection) / max(length(outward), 1e-3));
+  float ring = log(uField.y) * (1.0 - 0.33 * night);
+  vec2 round_ = vec2(cos(line.y), sin(line.y));
+  vec3 fold = (texture(uNoise, vec3(round_ * 0.42, 0.2)).rgb - 0.5) * 0.2;
+  return vec4(vec3(log(line.x) - ring) + vec3(0.0, 0.17, 0.34) + fold, line.y);
+}
+
+/**
+ * The outermost closed line ends in the air as curtains of light, one behind the other, the
+ * brightest one farthest out. A ray meets the layer where they hang once or twice.
+ */
+float curtainsAlong(vec3 from, vec3 ray, float end) {
+  const int STEPS = 32;
+  vec2 outer = sphere(from, ray, 1.0 + uCurtain.x + 3.2 * uCurtain.y);
+  if (outer.y <= max(outer.x, 0.0)) return 0.0;
+  vec2 inner = sphere(from, ray, 1.0 + uCurtain.x - 0.16 * uCurtain.y);
+  if (inner.x >= inner.y) inner = vec2(0.5 * (outer.x + outer.y));
+  float far = smoothstep(0.2, 0.6, length(from) - 1.0);
+  float width = mix(0.03, 0.016, far);
+  // Rays look coarser from below, where they are near.
+  float fine = mix(1.3, 5.0, far);
+  float sum = 0.0;
+  for (int side = 0; side < 2; side++) {
+    float a = max(side == 0 ? outer.x : inner.y, 0.0);
+    float b = min(side == 0 ? inner.x : outer.y, end);
+    if (b <= a) continue;
+    float dt = (b - a) / float(STEPS);
+    vec4 last = foldsAt(from + ray * a);
+    for (int i = 1; i <= STEPS; i++) {
+      float t = a + dt * float(i);
+      vec4 next = foldsAt(from + ray * t);
+      float bend = next.w - last.w;
+      bend -= 2.0 * PI * floor(bend / (2.0 * PI) + 0.5);
+      for (int k = 0; k < 3; k++) {
+        float slope = next[k] - last[k];
+        float path = abs(slope) > 1e-4
+          ? (crossed(next[k] / width) - crossed(last[k] / width)) * width / slope
+          : pow(1.0 + last[k] * last[k] / (width * width), -1.5);
+        if (path < 0.004) continue;
+        // Neighboring samples have to agree on where the ray crosses, or threads would show them.
+        float share = abs(slope) > 1e-4 ? clamp(-last[k] / slope, -2.0, 3.0) : 0.5;
+        float high = (length(from + ray * (t - dt * (1.0 - clamp(share, 0.0, 1.0)))) - 1.0 - uCurtain.x) / uCurtain.y;
+        float rays = 0.3 + 1.5 * threads(last.w + bend * share, fine, 0.7 + float(k));
+        sum += min(path, 1.0) * dt * rays * smoothstep(-0.12, 0.08, high) * exp(-max(high, 0.0) * 1.15) * pow(0.62, float(k));
+      }
+      last = next;
+    }
+  }
+  return sum;
+}
 
 /** Straight tracks of single particles, as fine as a pixel, that come from everywhere. */
 float tracks(vec3 ray, float reach, float cell) {
@@ -157,7 +231,6 @@ void main() {
     const int STEPS = 110;
     vec3 p = from + ray * t0;
     float lines = 0.0;
-    float curtains = 0.0;
     float borders = 0.0;
     vec2 line = lineAt(p);
     float r = length(p);
@@ -195,25 +268,11 @@ void main() {
         float width = 0.014 + 0.006 * float(k);
         float part = (crossed((g2 - level) / width) - crossed((g - level) / width)) * width;
         // Threads are read right where the ray meets the shell.
-        float turn = line.y + bend * clamp((level - g) * steep, 0.0, 1.0);
+        float turn = turnAt(from, ray, before, dt, g, g2, level, line.y + bend * 0.5);
         float path = abs(slope) > 1e-4 ? part / slope * dt : exp(-pow((g - level) / width, 2.0)) * dt;
         path = min(abs(path), dt);
         float cloth = 0.07 + 2.4 * threads(turn, (1.0 + 0.4 * float(k)) * finer, float(k) * 0.23);
         lines += path * cloth * inside * exp(-0.55 * level) * smoothstep(1.0, 1.06, rm);
-      }
-      // The outermost closed line ends in the air as a curtain of light.
-      float turn = line.y + bend * clamp((closest - g) * steep, 0.0, 1.0);
-      float fold = closest + (texture(uNoise, vec3(cos(turn), sin(turn), 0.2) * 1.4).r - 0.5) * 0.16
-        + (texture(uNoise, vec3(cos(turn), sin(turn), 0.6) * 5.2).g - 0.5) * 0.045;
-      float high = (rm - 1.0 - uCurtain.x) / uCurtain.y;
-      if (high > -0.25 && high < 4.0) {
-        for (int k = 0; k < 2; k++) {
-          float level = fold + float(k) * 0.13;
-          float W = mix(0.034, 0.016, above);
-          float part = (crossed((g2 - level) / W) - crossed((g - level) / W)) * W * steep * dt;
-          float rays = 0.25 + 1.6 * threads(turn, 5.0, 0.7 + float(k));
-          curtains += min(abs(part), dt) * rays * smoothstep(-0.12, 0.05, high) * exp(-max(high, 0.0) * 1.15) * (1.0 - 0.45 * float(k));
-        }
       }
       // Where the wind of the star is turned aside: a skin, thickest where it is hit head on.
       float skin = (crossed((m2 - 1.0) / 0.035) - crossed((m - 1.0) / 0.035)) * 0.035;
@@ -223,8 +282,8 @@ void main() {
       line = next; g = g2; m = m2; r = r2; before = t;
     }
     float strength = clamp(0.55 + 0.5 * uField.x, 0.0, 1.0);
-    seen += GUIDED * (1.0 - exp(-lines * mix(0.9 / uField.y, 1.0, above) * strength)) * 0.6;
-    seen += mix(GUIDED, vec3(0.75, 1.0, 0.9), 0.4) * (1.0 - exp(-curtains * uField.z * mix(190.0, 60.0, above))) * 0.95;
+    seen += GUIDED * (1.0 - exp(-lines * mix(min(0.9 / uField.y, 0.3) * 0.6, 1.0, above) * strength)) * 0.6;
+    seen += mix(GUIDED, vec3(0.75, 1.0, 0.9), 0.4) * (1.0 - exp(-curtainsAlong(from, ray, end) * uField.z * mix(26.0, 60.0, above))) * 0.95;
     seen += mix(GUIDED, HARMFUL, 0.55) * (1.0 - exp(-borders * 0.4)) * 0.22;
   }
 
@@ -272,7 +331,7 @@ void main() {
       stopped += max(loss, 0.0) * cloth * (t - last);
       last = t;
     }
-    seen += HARMFUL * (1.0 - exp(-stopped * mix(0.014, 0.035, above))) * 0.55;
+    seen += HARMFUL * (1.0 - exp(-stopped * mix(mix(0.014, 0.05, smoothstep(0.3, 0.08, uDoses[5])), 0.035, above))) * 0.55;
   }
 
   float altitude = (away - 1.0) * uRadius;

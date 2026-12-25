@@ -85,7 +85,11 @@ vec3 groundColor(vec3 p, vec3 planet, float altitude, float level, float walls, 
   drift = mix(drift, 0.6, 0.45 * smoothstep(500.0, 2000.0, length(cameraPosition - p)) + 0.55 * smoothstep(5000.0, 30000.0, length(cameraPosition - p)));
   vec3 color = mix(uPlain, uPatch, clamp(smoothstep(0.35, 0.85, soft) * 0.6 + (1.0 - drift) * 0.4, 0.0, 1.0));
   color *= mix(0.8, 1.1, drift);
-  if (uRays[0].w > 0.0) color *= 1.0 + 0.75 * splashed(planet) * (1.0 - walls);
+  if (uRays[0].w > 0.0) {
+    // Old ground without weather is never of one tone.
+    float old = texture(uNoise, planet / 24000.0).r * 0.6 + near.g * 0.4;
+    color *= (0.82 + 0.36 * old) * (1.0 + 0.75 * splashed(planet) * (1.0 - walls));
+  }
   float warp = texture(uNoise, planet / 2300.0).g - 0.5;
   float band = (altitude + warp * 26.0) / uStrataHeight;
   vec3 rock = texture(uStrata, vec2(band, 0.5)).rgb;
@@ -301,8 +305,9 @@ Skin skinOf(vec3 p, vec3 up, float cover, float worn, inout vec3 color, inout ve
   // Damp soil is dark, and darkest where water stands.
   color *= mix(1.0, 0.3 + 0.3 * smoothstep(0.3, 0.8, texture(uNoise, vec3(at, 1.7) / 47.0).g), wet * (1.0 - cover) * (1.0 - 0.7 * smoothstep(900.0, 6000.0, length(at))));
   float soaked = uFeel.z > 0.0 ? lying : 0.0;
-  color *= 1.0 - 0.42 * soaked;
-  skin.film = soaked;
+  // A dark margin surrounds each puddle.
+  color *= 1.0 - 0.5 * smoothstep(0.0, 0.6, soaked);
+  skin.film = smoothstep(0.52, 0.8, soaked);
   float dusted = uFeel.z > 0.0 ? 0.0 : lying * (1.0 - cover);
   color = mix(color, uFrostColor, dusted * 0.85);
   skin.snow = max(skin.snow, dusted);
@@ -324,11 +329,10 @@ Skin skinOf(vec3 p, vec3 up, float cover, float worn, inout vec3 color, inout ve
 }
 
 /** Sky that a wet place mirrors. It is brightest low above the horizon and toward the star. */
-vec3 skyToward(vec3 way, vec3 up, float altitude) {
-  float sine = dot(up, uStarDirection);
+vec3 skyToward(vec3 way, vec3 up, vec3 sky) {
   float low = pow(1.0 - max(dot(way, up), 0.0), 3.0);
   float near = max(dot(way, uStarDirection), 0.0);
-  return uStarLight * skyAt(altitude, sine) / PI * (0.8 + 0.9 * low + 2.2 * pow(near, 6.0)) + uNight;
+  return sky / PI * (0.8 + 0.9 * low + 2.2 * pow(near, 6.0));
 }
 
 /**
@@ -336,7 +340,7 @@ vec3 skyToward(vec3 way, vec3 up, float altitude) {
  * throws it back at its source, snow lets it in and hands it out bluer and softer, crust shines,
  * and water mirrors the sky at low angles.
  */
-vec3 answered(Skin skin, vec3 color, vec3 p, vec3 n, vec3 up, vec3 eye, float altitude, float open, Light light) {
+vec3 answered(Skin skin, vec3 color, vec3 p, vec3 n, vec3 up, vec3 eye, Light light) {
   float back = max(dot(eye, uStarDirection), 0.0);
   light.star *= skin.lit * mix(1.0, 0.86 + 0.5 * pow(back, 5.0) + 0.75 * pow(back, 60.0), skin.powder);
   light.colony *= skin.lamp;
@@ -345,6 +349,7 @@ vec3 answered(Skin skin, vec3 color, vec3 p, vec3 n, vec3 up, vec3 eye, float al
   if (skin.snow > 0.0) {
     // Light that went in comes out again some way off, and has lost its red.
     float wrap = max((facing + 0.55) / 1.55, 0.0) - max(facing, 0.0) * skin.lit;
+    wrap *= smoothstep(-0.02, 0.06, dot(up, uStarDirection));
     result += skin.snow * color * vec3(0.5, 0.78, 1.0) * light.beam * max(wrap, 0.0) * 0.42 / PI;
     // Some crystals lie just so that they mirror the star or the lamp into the eye.
     float size = max(0.011, skin.foot * 2.4);
@@ -362,7 +367,7 @@ vec3 answered(Skin skin, vec3 color, vec3 p, vec3 n, vec3 up, vec3 eye, float al
   if (skin.crust > 0.0) {
     float shine = pow(max(dot(normalize(eye + uStarDirection), n), 0.0), 46.0);
     float graze = pow(1.0 - max(dot(eye, n), 0.0), 4.0);
-    result += skin.crust * (light.beam * skin.lit * shine * 0.34 + skyToward(reflect(-eye, n), up, altitude) * graze * 0.35 * open);
+    result += skin.crust * (light.beam * skin.lit * shine * 0.34 + skyToward(reflect(-eye, n), up, light.sky) * graze * 0.35);
   }
   float damp = uFeel.z * (1.0 - skin.snow) * 0.28 * smoothstep(0.0, 0.3, uFeel.z);
   float film = max(skin.film, damp);
@@ -370,7 +375,7 @@ vec3 answered(Skin skin, vec3 color, vec3 p, vec3 n, vec3 up, vec3 eye, float al
     vec3 calm = normalize(mix(n, up, 0.93 * skin.film));
     float fresnel = 0.02 + 0.98 * pow(1.0 - max(dot(calm, eye), 0.0), 5.0);
     vec3 way = reflect(-eye, calm);
-    vec3 mirrored = skyToward(way, up, altitude) * smoothstep(-0.05, 0.1, dot(way, up)) * open;
+    vec3 mirrored = skyToward(way, up, light.sky) * smoothstep(-0.05, 0.1, dot(way, up));
     float power = mix(26.0, 900.0, skin.film);
     float shine = pow(max(dot(normalize(eye + uStarDirection), calm), 0.0), power) * (power + 8.0) / 60.0;
     mirrored += light.beam * skin.lit * shine * 0.6;
@@ -485,6 +490,12 @@ void main() {
   float worn = wornAt(vPosition);
   // The triangles are too coarse to draw the water's edge beside a town.
   float sea = uSea > 0.5 ? seaAt(vPosition.xz, vSea) : vSea;
+  // Waves and ice have gnawed at every shore.
+  if (uSea > 0.5 && away < 6000.0) {
+    float gnawed = texture(uNoise, vec3(vPosition.xz / 173.0, 0.3)).r * 0.6 + texture(uNoise, vec3(vPosition.xz / 41.0, 0.7)).g * 0.28
+      + texture(uNoise, vec3(vPosition.xz / 9.7, 0.1)).r * 0.12;
+    sea += (gnawed - 0.5) * 2.6 * smoothstep(4.0, 0.5, abs(sea)) * smoothstep(6000.0, 2500.0, away);
+  }
   if (uSea > 0.5) {
     // The same holds for the light on the last steps down to the water.
     n = normalize(mix(n, up, 0.85 * smoothstep(3.5, 0.0, sea) * smoothstep(2500.0, 900.0, away)));
@@ -553,7 +564,7 @@ void main() {
     color *= mix(1.0, 0.62, smoothstep(damp, 0.0, sea) * (1.0 - wet) * (1.0 - ice));
     // Sea ice breaks into plates. Dark water shows where they part, wide in some places, closed in others.
     vec4 drifted = texture(uNoise, planet / 3300.0);
-    vec2 bent = vPosition.xz + (drifted.rg - 0.5) * 900.0;
+    vec2 bent = vPosition.xz + (drifted.rg - 0.5) * 900.0 + (texture(uNoise, vec3(vPosition.xz / 260.0, 0.2)).rg - 0.5) * 70.0 + (texture(uNoise, vec3(vPosition.xz / 47.0, 0.9)).rg - 0.5) * 12.0;
     float foot = max(length(dFdx(vPosition)), length(dFdy(vPosition)));
     float wide = mix(4.0, 60.0, smoothstep(0.45, 0.85, drifted.a));
     float leads = smoothstep(wide + foot, wide * 0.5, net(bent / 1500.0) * 1500.0) * smoothstep(0.3, 0.6, drifted.a)
@@ -561,9 +572,21 @@ void main() {
     leads = min(leads, 1.0) * (1.0 - smoothstep(14.0, 60.0, foot)) * (1.0 - smoothstep(8000.0, 15000.0, length(vPosition.xz)));
     // From orbit these drifts would look like woven cloth.
     float snowed = 0.9 + (0.22 * texture(uNoise, planet / 1500.0).g - 0.1 * texture(uNoise, planet / 420.0).r - 0.06) * (1.0 - smoothstep(4000.0, 20000.0, away));
+    // Close by, sea ice is dark and clear between long drifts, and pale where it broke and froze again.
+    float beside = 1.0 - smoothstep(700.0, 2600.0, away);
+    vec3 plate = uIceColor * snowed;
+    if (beside > 0.0) {
+      vec2 way = vec2(dot(vPosition.xz, WIND), dot(vPosition.xz, vec2(-WIND.y, WIND.x)));
+      float drifts = texture(uNoise, vec3(way / vec2(64.0, 17.0), 0.4)).r * 0.6 + texture(uNoise, vec3(way / vec2(15.0, 4.1), 0.8)).g * 0.4;
+      drifts = smoothstep(0.62 - 0.4 * uFeel.w, 0.8 - 0.3 * uFeel.w, drifts);
+      vec2 crooked = vPosition.xz + (texture(uNoise, vec3(vPosition.xz / 37.0, 0.5)).rg - 0.5) * 16.0;
+      float healed = smoothstep(0.55 + foot, 0.1, net(crooked / 46.0) * 46.0) * (1.0 - smoothstep(0.5, 2.5, foot));
+      vec3 clear_ = mix(uIceColor, uSeaColor * 2.6, 0.62) * (0.85 + 0.3 * drifted.g);
+      plate = mix(plate, mix(mix(clear_, uFrostColor, healed * 0.5), uFrostColor * 0.96, drifts), beside);
+    }
     // Shallow water shows a little of its bed.
     vec3 water = mix(uSeaColor, mix(uSeaColor, uPlain, 0.35), smoothstep(-26.0, 0.0, sea));
-    color = mix(color, mix(water, mix(uIceColor * snowed, uSeaColor * 1.6, leads * 0.75), ice), wet);
+    color = mix(color, mix(water, mix(plate, uSeaColor * 1.6, leads * 0.75), ice), wet);
     n = normalize(mix(n, up, wet * (1.0 - ice)));
   }
 
@@ -589,7 +612,7 @@ void main() {
 
   Light light = lightAt(vPosition, n, open, uPlain);
   vec3 result = uCloudWorld > 0.5 ? reflected(color, light)
-    : answered(skin, color, vPosition, n, up, eye, altitude, open, light);
+    : answered(skin, color, vPosition, n, up, eye, light);
   if (uLava > 0.0) result += molten(planet, vGround.b, away) * (1.0 - walls);
 
   if (uCloudWorld > 0.5) {
@@ -612,7 +635,7 @@ void main() {
     vec3 sky = uStarLight * skyAt(altitude, sine) / PI * (1.0 + 0.7 * low + 1.5 * pow(max(dot(mirrored, uStarDirection), 0.0), 4.0)) + uNight;
     float shine = pow(max(dot(normalize(eye + uStarDirection), up), 0.0), mix(220.0, 60.0, ice));
     vec3 glint = uStarLight * starlightAt(altitude, sine) * shine * mix(9.0, 0.6, ice);
-    result += wet * mix(1.0, 0.35, ice) * fresnel * (sky + glint);
+    result += wet * mix(1.0, 0.22, ice) * fresnel * (sky + glint);
   }
   outColor = vec4(result, 1.0);
 }

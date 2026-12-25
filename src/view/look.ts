@@ -320,7 +320,7 @@ export function createLook(planet: Planet, facts: PlanetFacts): Look {
       [[0.95, 0, 0], dust + 0.001],
       [[0.6, 0, 0], mist],
       // Sunlight makes smog far above the ground, so it hides the blue of the gas below it.
-      [[3.6, 0, 0], smog],
+      [[2.7, 0, 0], smog],
       [[1, 0, 0], acid],
       [[0.6, 0, 0], rime],
     ])[0];
@@ -426,7 +426,11 @@ function lowHaze(footing: Footing, facts: PlanetFacts, ground: GroundLook, dust:
   return {
     extinction: air * (0.0008 + 0.005 * blown + 0.0034 * wet + 0.0026 * crystals),
     scaleHeight: 1.7 + 2.6 * wet + 1.6 * crystals,
-    color: mix(mix(dust, scale(ground.plain, 1.7), 0.5 * blown), [0.98, 0.985, 0.99], Math.max(wet, snow) * 0.8),
+    color: mix(
+      mix(dust, scale(ground.plain, 1.7), 0.5 * blown),
+      [0.98, 0.985, 0.99],
+      Math.max(wet, snow) * 0.8,
+    ),
     forward: lerp(0.72, 0.8, crystals),
   };
 }
@@ -434,8 +438,16 @@ function lowHaze(footing: Footing, facts: PlanetFacts, ground: GroundLook, dust:
 function hazeShells(gas: number, haze: number, smog: number, depth: number): HazeShell[] {
   const thick = 0.25 + 3.4 * smog;
   return [
-    { height: Math.max(gas * 3.1, haze * 1.15), thickness: gas * 0.34, depth: 0.05 * thick * smoothstep(0, 0.4, depth) },
-    { height: Math.max(gas * 4.3, haze * 1.52), thickness: gas * 0.2, depth: 0.024 * thick * smoothstep(0, 0.4, depth) },
+    {
+      height: Math.max(gas * 3.1, haze * 1.95),
+      thickness: gas * 0.16,
+      depth: 0.05 * thick * smoothstep(0, 0.4, depth),
+    },
+    {
+      height: Math.max(gas * 4.3, haze * 2.35),
+      thickness: gas * 0.1,
+      depth: 0.024 * thick * smoothstep(0, 0.4, depth),
+    },
   ];
 }
 
@@ -654,7 +666,7 @@ function groundLook(
       mix(mix(bed(), scale(second, 0.8), 0.55), plain, 0.18 + 0.72 * frost),
       LAVA,
       // Without air nothing has covered the old lava in the basins, as in the seas of the Moon.
-      Math.max(lava * 0.94, 0.62 * smoothstep(0.0005, 0.00001, bar)),
+      Math.max(lava * 0.94, 0.42 * smoothstep(0.0005, 0.00001, bar)),
     ),
     strata: Array.from({ length: LAYERS }, () => mix(rock, bed(), banded)),
     frost,

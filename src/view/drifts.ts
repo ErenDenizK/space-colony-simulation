@@ -23,7 +23,19 @@ const REACH = 4.6;
 /** Marks corners of a drift for the shader of the ground, which knows its own height above the sea. */
 const DRIFT = 1000;
 /** Kinds that hang in the air or lie flat gather nothing. */
-const BARE = new Set(['lifting-envelope', 'platform', 'gangway', 'person', 'walker', 'rover', 'wind-rotor', 'landing-pad', 'landing-ship', 'spoil-heap', 'solar-field']);
+const BARE = new Set([
+  'lifting-envelope',
+  'platform',
+  'gangway',
+  'person',
+  'walker',
+  'rover',
+  'wind-rotor',
+  'landing-pad',
+  'landing-ship',
+  'spoil-heap',
+  'solar-field',
+]);
 
 interface Outline {
   nx: number;
@@ -97,7 +109,10 @@ function outlineOf(model: ObjectModel, mesh: ObjectMesh): Outline {
     else if (low[i]) decks.push(i);
   }
   const most = Math.ceil(REACH / CELL) + 1;
-  const nearest = (cells: readonly number[], each: (i: number, dx: number, dz: number, d: number) => void): void => {
+  const nearest = (
+    cells: readonly number[],
+    each: (i: number, dx: number, dz: number, d: number) => void,
+  ): void => {
     for (const cell of cells) {
       const cx = cell % nx;
       const cz = (cell - cx) / nx;
@@ -147,12 +162,17 @@ function fillInside(wall: Uint8Array, nx: number, nz: number): void {
 function layHeight({ lay }: WorldData, x: number, z: number): number {
   if (!lay) return 0;
   const { values, size, half } = lay;
-  const at = (value: number): number => clamp((value / half / 2 + 0.5) * size - 0.5, 0, size - 1.001);
+  const at = (value: number): number =>
+    clamp((value / half / 2 + 0.5) * size - 0.5, 0, size - 1.001);
   const [u, v] = [at(x), at(z)];
   const [i, k] = [Math.floor(u), Math.floor(v)];
   const read = (a: number, b: number): number => values[(b * size + a) * 2]!;
   const mix = (a: number, b: number, t: number): number => a + (b - a) * t;
-  return mix(mix(read(i, k), read(i + 1, k), u - i), mix(read(i, k + 1), read(i + 1, k + 1), u - i), v - k);
+  return mix(
+    mix(read(i, k), read(i + 1, k), u - i),
+    mix(read(i, k + 1), read(i + 1, k + 1), u - i),
+    v - k,
+  );
 }
 
 /** How high the ground lies against a wall, in meters, and how far wind draws it out behind. */
@@ -167,7 +187,10 @@ export function bankOf(footing: Footing): { height: number; tail: number } {
 }
 
 /** One mesh with the drifts of a whole settlement, or null while no object has arrived. */
-export function buildDrifts(world: WorldData, placements: readonly Placement[]): BufferGeometry | null {
+export function buildDrifts(
+  world: WorldData,
+  placements: readonly Placement[],
+): BufferGeometry | null {
   if (!world.lay) return null;
   const { height: bank, tail } = bankOf(world.look.footing);
   const windy = smoothstep(0.5, 1.2, tail);
@@ -196,11 +219,18 @@ export function buildDrifts(world: WorldData, placements: readonly Placement[]):
       const lee = d > 0 ? (fromX[i]! * wx + fromZ[i]! * wz) / out : 0;
       const u = x + (i % nx) * CELL;
       const v = z + Math.floor(i / nx) * CELL;
-      const lump = 0.8 + 0.28 * Math.sin(u * 0.9 + phase) * Math.cos(v * 1.1 - phase) + 0.14 * Math.sin(u * 2.3 - v * 1.7 + phase);
+      const lump =
+        0.8 +
+        0.28 * Math.sin(u * 0.9 + phase) * Math.cos(v * 1.1 - phase) +
+        0.14 * Math.sin(u * 2.3 - v * 1.7 + phase);
       const behind = Math.max(lee, 0);
       const before = Math.max(-lee, 0) * windy;
       const length = 0.5 + tail * behind * behind;
-      let h = much * lump * (0.62 + 0.5 * behind * windy - 0.38 * before) * Math.exp(-Math.pow(d / length, 1.3));
+      let h =
+        much *
+        lump *
+        (0.62 + 0.5 * behind * windy - 0.38 * before) *
+        Math.exp(-Math.pow(d / length, 1.3));
       h += much * 0.42 * before * lump * Math.exp(-Math.pow((d - 1.5) / 0.55, 2));
       h *= 0.12 + 0.88 * smoothstep(0.2, 1.7, swept[i]!);
       heights[i] = h;
@@ -215,10 +245,18 @@ export function buildDrifts(world: WorldData, placements: readonly Placement[]):
       const px = p.x + p.scale * (c * u + s * v);
       const pz = p.z + p.scale * (-s * u + c * v);
       const h = heights[i]!;
-      const slopeX = (heights[Math.min(a + 1, nx - 1) + b * nx]! - heights[Math.max(a - 1, 0) + b * nx]!) / (2 * CELL);
-      const slopeZ = (heights[a + Math.min(b + 1, nz - 1) * nx]! - heights[a + Math.max(b - 1, 0) * nx]!) / (2 * CELL);
+      const slopeX =
+        (heights[Math.min(a + 1, nx - 1) + b * nx]! - heights[Math.max(a - 1, 0) + b * nx]!) /
+        (2 * CELL);
+      const slopeZ =
+        (heights[a + Math.min(b + 1, nz - 1) * nx]! - heights[a + Math.max(b - 1, 0) * nx]!) /
+        (2 * CELL);
       const fade = smoothstep(0.004, 0.03, h);
-      const n = new Vector3(-(c * slopeX + s * slopeZ) * fade, 1, -(-s * slopeX + c * slopeZ) * fade).normalize();
+      const n = new Vector3(
+        -(c * slopeX + s * slopeZ) * fade,
+        1,
+        -(-s * slopeX + c * slopeZ) * fade,
+      ).normalize();
       positions.push(px, layHeight(world, px, pz) + h - 0.07 * (1 - smoothstep(0, 0.035, h)), pz);
       normals.push(n.x, n.y, n.z);
       // Close to a wall, half of the sky is hidden behind it.
@@ -242,8 +280,22 @@ export function buildDrifts(world: WorldData, placements: readonly Placement[]):
   const geometry = new BufferGeometry();
   const count = positions.length / 3;
   geometry.setAttribute('position', new BufferAttribute(Float32Array.from(positions), 3));
-  geometry.setAttribute('normal', new BufferAttribute(Int16Array.from(normals, (n) => Math.round(n * 32767)), 3, true));
-  geometry.setAttribute('ground', new BufferAttribute(Uint8Array.from(ground, (g) => Math.round(g * 255)), 4, true));
+  geometry.setAttribute(
+    'normal',
+    new BufferAttribute(
+      Int16Array.from(normals, (n) => Math.round(n * 32767)),
+      3,
+      true,
+    ),
+  );
+  geometry.setAttribute(
+    'ground',
+    new BufferAttribute(
+      Uint8Array.from(ground, (g) => Math.round(g * 255)),
+      4,
+      true,
+    ),
+  );
   geometry.setAttribute('sea', new BufferAttribute(new Float32Array(count).fill(DRIFT), 1));
   geometry.setIndex(new BufferAttribute(Uint32Array.from(indices), 1));
   geometry.boundingSphere = new Sphere(new Vector3(), reach + 60);

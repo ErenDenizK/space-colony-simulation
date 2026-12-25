@@ -120,7 +120,8 @@ float craters(vec2 at, float cell, float share) {
       float q = length(at - (one + 0.36 + 0.28 * h.xy) * cell) / radius;
       if (q > 1.7) continue;
       float old = mix(0.25, 1.0, fract(h.y * 7.7));
-      float bowl = q < 1.0 ? -0.34 + 0.5 * q * q : 0.16 * exp(-(q - 1.0) * 4.5) - 0.008;
+      // Rounded, because dust has been creeping down their walls ever since.
+      float bowl = q < 1.0 ? mix(-0.24, 0.07, smoothstep(0.1, 1.0, q)) : 0.07 * exp(-(q - 1.0) * (q - 1.0) * 9.0);
       sum += radius * bowl * old;
     }
   return sum;
@@ -197,7 +198,9 @@ void main() {
   // Water stands where the ground is low. A trace of snow lies there too, out of the wind.
   float low = (0.5 - wide.r) * 1.1 + (0.5 - middle.r) * 0.55 - height * 11.0 + worn * 0.25;
   float lying = 0.0;
-  if (wet > 0.0) lying = smoothstep(0.62, 0.9, low + wet * 0.92) * smoothstep(0.02, 0.3, wet);
+  // Puddles follow the land, so most of them lie together, and wide stretches are only damp.
+  float hollow = texture(uNoise, vec3(withWind(vAt) / vec2(71.0, 43.0), 0.45)).r;
+  if (wet > 0.0) lying = smoothstep(0.6, 1.4, low * 0.62 + (0.5 - hollow) * 1.6 + wet * 0.92) * smoothstep(0.02, 0.3, wet);
   else if (snow < 0.98) lying = smoothstep(0.62, 0.95, low * 0.8 + snow * 1.15 + (fine.g - 0.5) * 0.3) * smoothstep(0.0, 0.1, snow) * (1.0 - worn);
   outColor = vec4(height, worn, lying, stone);
 }
@@ -314,10 +317,11 @@ float grazed(vec2 at, float height, vec3 to, float reach, vec2 dx, vec2 dy) {
   vec2 way = to.xz / flat_;
   float climb = to.y / flat_;
   float lit = 1.0;
-  float before = 0.0;
+  // Between two texels the map is flat, and must not shade itself.
+  float spare = floorTexel(at) * 0.12;
   for (int i = 0; i < 9; i++) {
     float along = reach * pow((float(i) + 0.7) / 9.0, 1.8);
-    float over = floorAt(at + way * along, dx, dy).x - height - along * climb;
+    float over = floorAt(at + way * along, dx, dy).x - height - along * climb - spare;
     // The light has a size, so shade softens on its way.
     lit = min(lit, 1.0 - smoothstep(-0.15, 0.85, over / (0.0035 + along * 0.06)));
   }

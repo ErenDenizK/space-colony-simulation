@@ -23,7 +23,8 @@ export function showUnseen(uniforms: Record<string, IUniform>, unseen: Unseen, l
   (uniforms.uAxis!.value as Vector3).set(...axis);
   const edge = standoffRadii ?? 0;
   // Auroras get their light from the wind. A stronger one feeds them more.
-  const aurora = edge > 1 ? clamp(0.6 + 0.22 * Math.log10(Math.max(windPressure, 1e-3)), 0.2, 1) : 0;
+  const aurora =
+    edge > 1 ? clamp(0.75 + 0.2 * Math.log10(Math.max(windPressure, 1e-3)), 0.4, 1) : 0;
   (uniforms.uField!.value as Vector4).set(field, edge, aurora, windPressure);
   // The picture's air is far shallower than real air, so heights are counted in its own measure.
   const airRadii = look.airTop / look.radius;

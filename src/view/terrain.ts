@@ -407,7 +407,7 @@ export class Terrain {
     if (this.look.surfaceBar > 1e-4) return [];
     return this.craters
       .filter(({ radius }) => radius > 500)
-      .filter((_, index) => index % 5 === 2)
+      .filter((_, index) => index % 3 === 2)
       .sort((a, b) => b.radius - a.radius)
       .slice(1, count + 1)
       .map(({ direction, radius }) => [...direction, radius]);
@@ -578,8 +578,7 @@ export class Terrain {
       aboveSea: sea === 'none' ? 1e4 : aboveSea,
       // The basins have a floor of their own, with an edge that can be seen from space.
       patch: clamp(
-        0.9 *
-          smoothstep(0.16, -0.08, basin + patchNoise * 0.13 + wide * 0.12 + ragged * 0.05) +
+        0.9 * smoothstep(0.16, -0.08, basin + patchNoise * 0.13 + wide * 0.12 + ragged * 0.05) +
           0.12 +
           patchNoise * 0.18,
         0,

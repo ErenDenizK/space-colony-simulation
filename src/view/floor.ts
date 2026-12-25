@@ -97,7 +97,10 @@ function walksOf(
     const { width, depth } = objectModel(p.kind, p.variant);
     const s = Math.sin(p.heading);
     const c = Math.cos(p.heading);
-    const at = (x: number, z: number): [number, number] => [p.x + c * x + s * z, p.z - s * x + c * z];
+    const at = (x: number, z: number): [number, number] => [
+      p.x + c * x + s * z,
+      p.z - s * x + c * z,
+    ];
     const w = width / 2;
     const d = depth / 2;
     const door = row % 2 === 0 ? 1.95 : -1.95;
@@ -146,7 +149,10 @@ function rounded(points: readonly [number, number][]): [number, number][] {
     for (let i = 0; i + 1 < line.length; i += 1) {
       const [ax, az] = line[i]!;
       const [bx, bz] = line[i + 1]!;
-      next.push([ax * 0.75 + bx * 0.25, az * 0.75 + bz * 0.25], [ax * 0.25 + bx * 0.75, az * 0.25 + bz * 0.75]);
+      next.push(
+        [ax * 0.75 + bx * 0.25, az * 0.75 + bz * 0.25],
+        [ax * 0.25 + bx * 0.75, az * 0.25 + bz * 0.75],
+      );
     }
     next.push(line[line.length - 1]!);
     line = next;
@@ -165,7 +171,9 @@ function printsOf(walks: readonly Walk[], footing: Footing, lasts: number): Prin
   const presses: number[] = [];
   const random = new RandomStream('prints');
   // Drawn a little deeper than they are. On a small screen, a centimeter would not be seen.
-  const sink = Math.max(footing.sinkMillimeters / 1000, 0.002) + 0.012 * smoothstep(0.001, 0.008, footing.sinkMillimeters / 1000);
+  const sink =
+    Math.max(footing.sinkMillimeters / 1000, 0.002) +
+    0.012 * smoothstep(0.001, 0.008, footing.sinkMillimeters / 1000);
   const wheelSink = Math.min(sink * 0.8 + 0.004, 0.16);
   // Wind fills prints where it can lift grains, and the few that are left are fresh.
   const oldest = 1 - clamp(lasts * 1.6, 0.25, 0.95);
@@ -183,7 +191,8 @@ function printsOf(walks: readonly Walk[], footing: Footing, lasts: number): Prin
       if (length < 1e-4) continue;
       const heading = Math.atan2(bx - ax, bz - az);
       let t = left;
-      for (; t < length; t += step) each(ax + ((bx - ax) * t) / length, az + ((bz - az) * t) / length, heading, gone + t);
+      for (; t < length; t += step)
+        each(ax + ((bx - ax) * t) / length, az + ((bz - az) * t) / length, heading, gone + t);
       left = t - length;
       gone += length;
     }
@@ -211,10 +220,21 @@ function printsOf(walks: readonly Walk[], footing: Footing, lasts: number): Prin
       let foot = 1;
       along(line, step, (x, z, heading, at) => {
         foot = -foot;
-        const o = aside + foot * (ASIDE + (sink > 0.12 ? 0.03 : 0)) + Math.sin(at * 0.35 + sway) * 0.22;
+        const o =
+          aside + foot * (ASIDE + (sink > 0.12 ? 0.03 : 0)) + Math.sin(at * 0.35 + sway) * 0.22;
         const turn = heading + back + foot * 0.12 + random.normal(0, 0.06);
-        spots.push(x + Math.cos(heading) * o, z - Math.sin(heading) * o, turn, BOOT * (sink > 0.12 ? 1.2 : 1));
-        presses.push(foot, sink * random.between(0.75, 1.05), clamp(age + random.normal(0, 0.08), 0, 1), random.uniform() * 10);
+        spots.push(
+          x + Math.cos(heading) * o,
+          z - Math.sin(heading) * o,
+          turn,
+          BOOT * (sink > 0.12 ? 1.2 : 1),
+        );
+        presses.push(
+          foot,
+          sink * random.between(0.75, 1.05),
+          clamp(age + random.normal(0, 0.08), 0, 1),
+          random.uniform() * 10,
+        );
       });
     }
   }
