@@ -9,7 +9,7 @@
 
 import { clamp, smoothstep } from '../core/math.ts';
 import { RandomStream } from '../core/random.ts';
-import { FLARE_OUTSIDE, GREAT_FLARE } from '../core/colony/systems/environment.ts';
+import { FLARES_THAT_KEEP_IN } from '../core/colony/systems/environment.ts';
 import type { ColonyState, PastBlight, Sample } from '../core/colony/types.ts';
 import type { Beds } from './neglect.ts';
 import type { ObjectKind } from './objects/catalog.ts';
@@ -32,6 +32,12 @@ const SPREAD_DAYS = 40;
 const CUTTING_DAYS = 60;
 /** Days until the new plants stand as high as the old ones, as for most crops under lamps. */
 const REGROWTH_DAYS = 120;
+
+/**
+ * Kilograms of spare parts for each building with which the shelves are full. In an ordinary year, a
+ * town has 500 to 800 of them.
+ */
+const FULL_SHELVES = 600;
 
 /** Share of the needed power that reaches each group. The simulation serves them in this order. */
 export interface PowerShares {
@@ -143,8 +149,11 @@ export function bedsAfter(
 export class SignRecord {
   private readonly means: Record<keyof PowerShares, Mean>;
   private readonly hearts: Mean;
+  private readonly shelves: Mean;
   /** The members of each row, those next to the homes first. */
   private readonly rows: Record<Row, Member[]> = { farming: [], industry: [] };
+  /** The greenhouse that people see from the heap, and what else stands where it stood. */
+  private readonly inFront: ReadonlySet<number>;
   private readonly outbreaks: Outbreak[];
 
   constructor(state: ColonyState, placements: readonly Placement[]) {
@@ -158,6 +167,9 @@ export class SignRecord {
       ),
     };
     this.hearts = mean((sample) => sample.morale);
+    this.shelves = mean(({ partsKilograms, structures }) =>
+      Math.min(1, partsKilograms / Math.max(1, structures) / FULL_SHELVES),
+    );
     const homes = placements.filter(({ kind }) => kind === 'house');
     const middle = { x: 0, z: 0 };
     for (const { x, z } of homes) {
@@ -176,11 +188,21 @@ export class SignRecord {
       this.rows[row].push({ placement, from: builtDay, to: ruin?.day ?? Infinity });
     });
     for (const row of Object.values(this.rows)) row.sort((a, b) => away(a) - away(b));
+    const first = placements.find(({ kind }) => kind === 'greenhouse')?.structure;
+    const front = placements.filter(({ structure }) => structure === first && first !== undefined);
+    this.inFront = new Set(
+      this.rows.farming
+        .map(({ placement }) => placement)
+        .filter((placement) => {
+          const { x, z } = placements[placement]!;
+          return front.some((one) => Math.hypot(one.x - x, one.z - z) < 1);
+        }),
+    );
     this.outbreaks = state.farm.past.map((blight) => {
       const standing = this.rows.farming
         .filter(({ from, to }) => from <= blight.startDay && blight.startDay < to)
         .map(({ placement }) => placement);
-      const first = new RandomStream('blight', blight.event).integer(0, standing.length - 1);
+      const first = new RandomStream('blight', blight.source).integer(0, standing.length - 1);
       const source = placements[standing[first] ?? -1];
       const far = (placement: number): number => {
         const { x, z } = placements[placement]!;
@@ -199,6 +221,11 @@ export class SignRecord {
     return this.hearts.around(day);
   }
 
+  /** How full the shelves for spare parts are, from 0 to 1. */
+  stores(day: number): number {
+    return this.shelves.around(day);
+  }
+
   power(day: number): PowerShares {
     const { lifeSupport, farming, industry, whole } = this.means;
     return {
@@ -213,11 +240,20 @@ export class SignRecord {
    * How far each greenhouse, workshop, clinic, and school still has light, by its place in the plan.
    * What lies farthest from the homes goes dark first, so the share that is lit is the share of the
    * power. A new building moves the others within the row, but slowly.
+   *
+   * The greenhouse beside the homes is the only one that people see from the heap, and it would be
+   * the last to go dark. So its tunnels go dark one by one, as a small copy of the whole row.
    */
   lit(day: number): Map<number, number> {
     const power = this.power(day);
     const levels = new Map<number, number>();
-    for (const [row, members] of Object.entries(this.rows) as [Row, Member[]][]) {
+    const inFront = (member: Member): boolean => this.inFront.has(member.placement);
+    const groups: [Row, Member[]][] = [
+      ['farming', this.rows.farming.filter(inFront)],
+      ['farming', this.rows.farming.filter((member) => !inFront(member))],
+      ['industry', this.rows.industry],
+    ];
+    for (const [row, members] of groups) {
       const shares = members.map((member) => share(member, day));
       const all = shares.reduce((sum, one) => sum + one, 0);
       let before = 0;
@@ -263,7 +299,7 @@ export function outdoorsOn(state: ColonyState, day: number): number {
   for (const event of state.log) {
     if (event.day > day) break;
     // Below thick air, a flare harms only machines.
-    if (day < event.day + FLARE_DAYS && [GREAT_FLARE, FLARE_OUTSIDE].includes(event.text)) return 0;
+    if (day < event.day + FLARE_DAYS && FLARES_THAT_KEEP_IN.includes(event.text)) return 0;
     if (event.kind === 'outbreak') outbreak = event.weight >= 2;
     if (event.kind === 'outbreak-ended') outbreak = false;
   }

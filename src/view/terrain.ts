@@ -43,7 +43,7 @@ interface Seam {
   reach: number;
 }
 
-interface Volcano {
+export interface Volcano {
   direction: Vector;
   radius: number;
   rise: number;
@@ -59,6 +59,12 @@ function visible(wavelength: number, spacing: number): number {
   return smoothstep(2.2, 5, wavelength / Math.max(spacing, 0.01));
 }
 
+/** As many as `uVent` in the shader of the ground holds. */
+const MOST_VOLCANOES = 14;
+/** Radius of the lava lake in the top of a volcano, as a share of its foot. The shader agrees. */
+export const LAVA_LAKE = 0.1;
+/** Height of a volcano with its top fallen in, as a share of the cone that it would be. */
+const VOLCANO_TOP = Math.pow(1 - 0.15, 1.7);
 /** Height of the ground below a town that stands by the water, in meters. */
 const PLAIN_ABOVE_SEA = 7;
 /** How much lower the ground beside the water lies where the waves have leveled it, in meters. */
@@ -133,7 +139,7 @@ export class Terrain {
   private scatterVolcanoes(): Volcano[] {
     const random = new RandomStream(this.look.key, 'volcanoes');
     const { volcanoes, span } = this.look.landforms;
-    const most = 14;
+    const most = MOST_VOLCANOES;
     return Array.from({ length: most }, (_, i) => {
       const z = random.between(-1, 1);
       const angle = random.between(0, Math.PI * 2);
@@ -214,6 +220,41 @@ export class Terrain {
   private dune = 0;
   /** Dark seam between plates of ice, from 0 to 1. */
   private seam = 0;
+
+  /** Volcanoes from which lava runs today. */
+  get vents(): readonly Volcano[] {
+    const { lava } = this.look.ground;
+    return this.volcanoes.slice(0, Math.ceil(lava * MOST_VOLCANOES));
+  }
+
+  /**
+   * Moves the liveliest volcano to where the town sees it from afar. Which places a planet has is
+   * luck anyway, and whoever may choose settles where the ground gives heat, off the flows.
+   * `bearing` is an angle around y.
+   */
+  bringVolcano(frame: SiteFrame, bearing: number): void {
+    const volcano = this.vents[0];
+    if (!volcano) return;
+    const radius = Math.min(volcano.radius, 2700);
+    const away = radius * 1.32;
+    const direction = directionFromSite(
+      frame,
+      Math.sin(bearing) * away,
+      0,
+      Math.cos(bearing) * away,
+    );
+    // The planet of the picture is small, so a mountain that is far sinks behind its curve. It
+    // also may stand in the sea.
+    const sunk = (away * away) / (2 * this.look.radius);
+    const foot = this.sample(direction, 200).height - this.sample(frame.up, 200).height;
+    const rise = (sunk - foot + radius * 0.2) / VOLCANO_TOP;
+    this.moveVolcano({ direction, radius, rise: Math.max(volcano.rise, rise) });
+  }
+
+  /** Puts another volcano in the place of the first. */
+  moveVolcano(volcano: Volcano): void {
+    this.volcanoes[0] = volcano;
+  }
 
   /** Height of the solid ground, before the sea fills the low parts. */
   private landHeight(d: Vector, spacing: number): number {
@@ -369,13 +410,16 @@ export class Terrain {
       const dy = y - direction[1] * R;
       const dz = z - direction[2] * R;
       const d2 = dx * dx + dy * dy + dz * dz;
-      if (d2 > radius * radius) continue;
-      const r = Math.sqrt(d2) / radius;
+      if (d2 > radius * radius * 1.7) continue;
+      const round = Math.sqrt(d2) / radius;
+      // No foot is a circle: old flows reach out, and bays lie between them.
+      const lobes = this.broad.value((x / radius) * 1.9, (y / radius) * 1.9, (z / radius) * 1.9);
+      const r = round * (1 + 0.42 * lobes * smoothstep(0.14, 0.7, round));
+      if (r >= 1) continue;
       const flank = Math.pow(1 - r, 1.7);
       const gullies =
         1 + 0.1 * this.fine.value(x / 900, y / 900, z / 900) * smoothstep(0.1, 0.4, r);
-      const top = Math.pow(1 - 0.15, 1.7);
-      height += rise * (Math.min(flank * gullies, top) - 0.2 * smoothstep(0.15, 0.11, r));
+      height += rise * (Math.min(flank * gullies, VOLCANO_TOP) - 0.2 * smoothstep(0.15, 0.11, r));
     }
     return height;
   }
@@ -397,6 +441,20 @@ export class Terrain {
       this.rock = Math.max(this.rock, 1 - smoothstep(width, width + 22, distance));
     }
     return level;
+  }
+
+  /**
+   * Some of the larger craters, which are young enough to have rays. Air and weather would have
+   * covered those long ago.
+   */
+  rayedCraters(count: number): [number, number, number, number][] {
+    if (this.look.surfaceBar > 1e-4) return [];
+    return this.craters
+      .filter(({ radius }) => radius > 500)
+      .filter((_, index) => index % 3 === 2)
+      .sort((a, b) => b.radius - a.radius)
+      .slice(1, count + 1)
+      .map(({ direction, radius }) => [...direction, radius]);
   }
 
   private craterHeight(x: number, y: number, z: number): number {
@@ -544,6 +602,7 @@ export class Terrain {
       (d[2] * R) / 1700 + 17,
     );
     const wide = this.fine.value(d[0] * 3.1, d[1] * 3.1 + 8, d[2] * 3.1);
+    const ragged = this.fine.value((d[0] * R) / 640, (d[1] * R) / 640, (d[2] * R) / 640);
     if (sea !== 'none' && aboveSea < 0) {
       // Water is level. Ice is nearly so, with pressure ridges.
       let surface = this.seaLevel;
@@ -563,7 +622,7 @@ export class Terrain {
       aboveSea: sea === 'none' ? 1e4 : aboveSea,
       // The basins have a floor of their own, with an edge that can be seen from space.
       patch: clamp(
-        0.9 * smoothstep(0.1, -0.02, basin + patchNoise * 0.13 + wide * 0.12) +
+        0.9 * smoothstep(0.16, -0.08, basin + patchNoise * 0.13 + wide * 0.12 + ragged * 0.05) +
           0.12 +
           patchNoise * 0.18,
         0,

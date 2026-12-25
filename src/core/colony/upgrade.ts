@@ -9,7 +9,7 @@
 import { clamp } from '../math.ts';
 import { PRESETS } from '../planet/presets.ts';
 import { runColonyUntil } from './engine.ts';
-import type { ColonyState, Experiment } from './types.ts';
+import type { ColonyState, Experiment, PastBlight } from './types.ts';
 
 /** A stored colony: what was started, and what became of it. */
 export interface Saved {
@@ -34,9 +34,11 @@ export const UPGRADES: Ways = {
 function keepSigns({ state }: Saved): void {
   const { farm, history, log } = state;
   // Of the crop diseases before, only the last one and one that is still there are known.
-  farm.past = [farm.lastBlight, farm.blight]
+  const past = [farm.lastBlight, farm.blight]
     .filter((blight) => blight !== null)
     .map((blight) => ({ ...blight, startDay: log[blight.event]!.day }));
+  // This is the shape of rules 14, not of today. The ways after this one bring it up to date.
+  farm.past = past as unknown as PastBlight[];
   for (const sample of history) {
     // Nobody wrote down who was served first, so everybody got the same share.
     const met = clamp(sample.powerGeneration / Math.max(sample.powerDemand, 1e-9), 0, 1);

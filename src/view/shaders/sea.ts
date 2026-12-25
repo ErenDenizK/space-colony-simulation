@@ -26,7 +26,7 @@ float swellHeight(vec2 at, float depth, float grid) {
 }
 `;
 
-/** Everything that makes the look of the water. Needs `AIR` and `LIGHT`. */
+/** Everything that makes the look of the water. Needs `AIR`, `LIGHT`, and `COVER`. */
 export const WATER = /* glsl */ `
 #define CHOPS ${CHOP_LAYERS}
 #define LAYERS ${CHOP_LAYERS + FAR_LAYERS} // with the two that stand for the long waves far away
@@ -65,6 +65,8 @@ vec3 skyToward(vec3 from, vec3 ray, float spread) {
   float cosine = dot(ray, uStarDirection) * (1.0 - min(4.0 * spread * spread, 0.3));
   vec3 phaseHaze = hazePhase(cosine);
   float phaseGas = 3.0 / (16.0 * PI) * (1.0 + cosine * cosine);
+  // Light under thick smog has met many of its grains and taken on their color.
+  vec3 filtered = pow(uHazeAlbedo, vec3(0.45 * smoothstep(1.0, 3.0, uHaze.g * uHazeHeight)));
 
   // Clouds count as one thin sheet.
   float cloudAt = 1e9;
@@ -104,8 +106,9 @@ vec3 skyToward(vec3 from, vec3 ray, float spread) {
     vec3 haze = uHaze * exp(-height / uHazeHeight);
     vec3 lost = max(gas + haze, vec3(1e-9));
     vec3 dust = haze * uHazeAlbedo;
+    vec3 straight = dust * 0.75 * uHazeForward;
     vec3 source = uStarLight * (starlightAt(height, sine) * (gas * phaseGas + dust * phaseHaze)
-      + scatteredAt(height, sine) * (gas + dust * (1.0 - 0.75 * uHazeForward)));
+      + scatteredAt(height, sine) * filtered * (gas + dust - straight) / max(lost - straight, vec3(1e-12)) * lost);
     source += uNight * (gas + haze * dot(uHazeAlbedo, vec3(0.333))) * 0.42;
     vec3 stay = exp(-lost * dt);
     if (cloudAt < after) {
@@ -297,15 +300,14 @@ vec3 waterAt(vec3 p, vec3 up, vec3 eye, float away, float depth, vec3 bed, vec3 
   float share = mirrorShare(ahead, spread);
   vec3 sky = skyToward(p - uCenter, mirrored, spread);
   // The night sky is brighter on one side, as it is for the ground.
-  float side = 0.5 + 0.5 * dot(mirrored, normalize(vec3(-0.72, 0.12, -0.7)));
+  float side = 0.5 + 0.5 * dot(mirrored, uNightSide);
   sky += uNight * (0.05 + 0.4 * side * side * side);
   vec3 light = sky * share;
 
   // The star. Its light arrives as the ground gets it, so clouds and hills hold it back here too.
   float sine = dot(up, uStarDirection);
   if (sine > 0.002) {
-    vec3 beam = level.star / max(sine, 0.004);
-    light += beam * glitter(n, eye, uStarDirection, variance + 4e-5, ahead);
+    light += level.beam * glitter(n, eye, uStarDirection, variance + 4e-5, ahead);
   }
   light += lampsOnWater(p, n, eye, ahead, variance);
 
@@ -377,5 +379,11 @@ Shore shoreAt(vec2 at, float sea, float away, float edge) {
   float thin = smoothstep(3.0, 0.7, foot);
   shore.foam = close * (0.75 * rim * mix(0.4, 1.0, thin) + 0.8 * zone * mix(0.05, line, thin));
   return shore;
+}
+
+/** A dark, damp shore, darkest where the last wave has been. */
+void wash(float sea, Shore shore, float away, inout Cover cover) {
+  float reach = mix(2.0, 9.0, smoothstep(1500.0, 7000.0, away));
+  cover.damp = max(cover.damp, smoothstep(reach, 0.0, sea));
 }
 `;

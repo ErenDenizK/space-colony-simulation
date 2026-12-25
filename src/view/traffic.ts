@@ -47,6 +47,8 @@ const STAY = [20, 75] as const;
 /** How far beside the middle of a path people walk, and over which way they get there, in meters. */
 const ASIDE = 0.45;
 const ASIDE_WITHIN = 5;
+/** Paths this close to each other have met, in meters. */
+const MEET = 2;
 
 export type HeightProbe = (x: number, z: number) => number;
 
@@ -61,6 +63,21 @@ function measure(flat: readonly number[], height: HeightProbe): Pick<Walk, 'poin
     if (i > 0) along[i] = along[i - 1]! + Math.hypot(x - flat[i * 2 - 2]!, z - flat[i * 2 - 1]!);
   }
   return { points, along };
+}
+
+/**
+ * The way from one door to another. Both paths lead to the square, but nobody walks up to it and
+ * back again if the paths have met before.
+ */
+function shortcut(home: Float32Array, goal: Float32Array): number[] {
+  for (let i = 0; i < home.length; i += 2)
+    for (let k = 0; k < goal.length; k += 2)
+      if (Math.hypot(home[i]! - goal[k]!, home[i + 1]! - goal[k + 1]!) < MEET) {
+        const way = [...home.subarray(0, i)];
+        for (let j = k; j >= 0; j -= 2) way.push(goal[j]!, goal[j + 1]!);
+        return way;
+      }
+  return [...home, ...shortcut(goal.slice(-2), goal)];
 }
 
 /** Lets somebody go in where their way ends at a door, and plans their round. */
@@ -129,12 +146,9 @@ export function planTraffic(
     const night = clock !== null && (clock < 0.22 || clock > 0.92);
     if (!random.chance((outdoors ? 0.42 : 0.12) * (night ? 0.25 : 1))) continue;
     const goal = goals[random.integer(0, goals.length - 1)]!;
-    const back: number[] = [];
-    for (let i = goal.points.length - 2; i >= 0; i -= 2)
-      back.push(goal.points[i]!, goal.points[i + 1]!);
     const walk = {
       kind: 'walker' as const,
-      ...measure([...home, ...back], height),
+      ...measure(shortcut(home, goal.points), height),
       speed: random.between(0.8, 1.15),
       offset: random.between(0, 2000),
     };
@@ -158,24 +172,41 @@ export function planTraffic(
   return walks.filter((walk) => walk.along.at(-1)! > 12);
 }
 
-/** The place at some meters along a way, and the direction in which it goes on. */
+/** Meters before a corner at which people begin to turn into the next street. */
+const TURNS_WITHIN = 0.9;
+
+/**
+ * The place at some meters along a way, that far to the right of its middle, and the direction in
+ * which the way goes on.
+ */
 function placeOn(
-  { points, along }: Walk,
+  walk: Walk,
   at: number,
+  side: number,
 ): Pick<Placement, 'x' | 'y' | 'z' | 'heading'> {
+  const { x, y, z } = pointOn(walk, at);
+  // The direction is the way from a little before to a little after, so nobody snaps around.
+  const from = Math.max(0, at - TURNS_WITHIN);
+  const to = Math.min(walk.along.at(-1)!, at + TURNS_WITHIN);
+  const before = pointOn(walk, from);
+  const after = pointOn(walk, to);
+  const [dx, dz] = [after.x - before.x, after.z - before.z];
+  // Where a way doubles back, this distance is short, and people turn in the middle of the way.
+  const aside = side / Math.max(1e-3, to - from);
+  return { x: x - dz * aside, y, z: z + dx * aside, heading: Math.atan2(dx, dz) };
+}
+
+function pointOn({ points, along }: Walk, at: number): Pick<Placement, 'x' | 'y' | 'z'> {
   let i = 1;
   while (i < along.length - 1 && along[i]! < at) i += 1;
   const from = along[i - 1]!;
   const t = (at - from) / Math.max(1e-3, along[i]! - from);
   const a = (i - 1) * 3;
   const b = i * 3;
-  const dx = points[b]! - points[a]!;
-  const dz = points[b + 2]! - points[a + 2]!;
   return {
-    x: points[a]! + dx * t,
+    x: points[a]! + (points[b]! - points[a]!) * t,
     y: points[a + 1]! + (points[b + 1]! - points[a + 1]!) * t,
-    z: points[a + 2]! + dz * t,
-    heading: Math.atan2(dx, dz),
+    z: points[a + 2]! + (points[b + 2]! - points[a + 2]!) * t,
   };
 }
 
@@ -193,17 +224,12 @@ function gait(walkedMeters: number, pace: number): Movement {
 export function trafficAt(walks: readonly Walk[], seconds: number): Outsider[] {
   return walks.map((walk) => {
     const thing = { kind: walk.kind, variant: 0, structure: null, scale: 1 };
-    // Keep to the right, so that nobody walks through anybody.
-    const beside = (at: number, side: number): Pick<Placement, 'x' | 'y' | 'z' | 'heading'> => {
-      const { x, y, z, heading } = placeOn(walk, at);
-      return { x: x - Math.cos(heading) * side, y, z: z + Math.sin(heading) * side, heading };
-    };
     if (!walk.round) {
       // Whoever reaches the end of a track turns back.
       const length = walk.along.at(-1)!;
       const lap = ((seconds + walk.offset) * walk.speed) % (2 * length);
       const homeward = lap > length;
-      const place = beside(homeward ? 2 * length - lap : lap, homeward ? -1.6 : 1.6);
+      const place = placeOn(walk, homeward ? 2 * length - lap : lap, homeward ? -1.6 : 1.6);
       return {
         ...thing,
         ...place,
@@ -216,7 +242,8 @@ export function trafficAt(walks: readonly Walk[], seconds: number): Outsider[] {
     // The way is one person wide at its ends, where they turn around or go through a door.
     const toEnd = Math.min(now.atMeters, Math.max(0, round.wayMeters - now.atMeters));
     const side = ASIDE * smoothstep(0, ASIDE_WITHIN, toEnd) * (now.turned === 0 ? 1 : -1);
-    const place = beside(now.atMeters, side);
+    // Everyone keeps to the right, so that nobody walks through anybody.
+    const place = placeOn(walk, now.atMeters, side);
     return {
       ...thing,
       ...place,
