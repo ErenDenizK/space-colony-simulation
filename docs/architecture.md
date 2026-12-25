@@ -75,11 +75,19 @@ Shadow maps are fixed to the settlement and not to the camera, so shadows do not
 
 `Stage.adapt` sets the exposure from the light at the settlement and the height of the eye, never from the image. Nothing in the picture can therefore make it flicker.
 
+### The sea
+
+`src/core/planet/waves.ts` says how high the wind raises the sea. `src/view/sea.ts` turns that into ten long waves and one texture of short ones, and `Water` holds them as numbers for the shaders, for the weather over one town. `shaders/sea.ts` draws them. `Stage.waterLevel` and `Water.ride` return the height and slope of the drawn surface, for anything that floats.
+
+No wave is drawn that is smaller than a pixel. Its slope widens the reflections instead: of the star, of the sky, and of up to 24 lamps on the shore. Whitecaps, too small to see from above, become a share of white.
+
+The ground has two materials, and only planets with a sea get the one that can draw it. See [decision 0014](decisions/0014-the-sea.md).
+
 ### One frame
 
 1. Ground and objects, with depth.
 2. Air and clouds at half the size, marched along each ray.
-3. Both joined, with the star's disc.
+3. Both joined.
 4. Glow, exposure, tone curve, edge smoothing, and a trace of noise against banding.
 
 ### The settlement
@@ -96,11 +104,47 @@ A `Town` holds everything about one settlement that the graphics card needs: obj
 
 `household.ts` furnishes the rooms around the window that the descent ends at. The work of the resident decides the things, the family sits beside them, and the food and power of the colony decide what is on the shelf. `traffic.ts` sends those who are neither at home nor asleep along the paths. Both choose by person, so the same person always does the same.
 
+A visitor can follow one person. The way down then ends at their window: when they move, the eye turns to the new house, and after their death it stays at the last one. `lives.ts` finds the lives that are worth following and writes them down from the record.
+
 `windows.ts` gives every person a window. It is lit while they are awake at home, so a dying colony goes dark light by light. From far away a window becomes a point of light of fixed size that dims with distance, so that it neither flickers nor disappears.
+
+### Storms
+
+A storm is a depth of dust or cloud over the town on a day. `weather.ts` works out the light of the planet's air ahead of time for a few depths and mixes the nearest two, so a storm can rise and settle within days without a new computation. Each town has its own weather, because two futures may differ in it.
+
+### Where the eye rests
+
+Between orbit and the window there is one place to stand: the heap of soil that the town has dug out. `lookout.ts` finds a side of the town with a free view, and the heap grows with everything that is built and mined. `bench.ts` puts a bench and a pennant there, and `graves.ts` lays the field of stones where somebody on the heap sees it. When nobody lives in the town any more, `standAmong` moves the eye down between those stones. The town then shows no lamps, and the names are the last thing in the picture.
+
+### Wear, wind, and focus
+
+- `neglect.ts` counts how long nobody has looked after a building. Its number reaches the shader of objects, which turns it into dust, rust, missing panels, and at last a wreck.
+- `rotors.ts` turns the blades of a turbine as fast as the wind and its state allow. A shader moves the blades. No object is loaded twice for it.
+- The picture has the focus of a real lens. It is wide open by night and narrow by day, so near things blur against the town only when the light is low. `Stage` reads the distance from the pose of the eye and leaves the pass out where nothing would blur.
+
+### Limits of a graphics card
+
+WebGL 2 promises 16 textures for each program, and a real card may allow no more. Software drawing allows 32, so pictures from a machine without a card hide a mistake. `test/view/shaders.test.ts` counts the textures of every version of every program.
 
 ### The descent
 
 `descentPose` maps one number, from 0 in orbit to 1 at the glass, to a place, a direction, and a field of view. The distance shrinks by a constant factor per step. `clearOf` raises the path just enough to pass over the roofs in front of the window, and the picture shifts so that the town lies in its lower third. A test checks that no step jumps.
+
+### The sky
+
+`system.ts` places the star, the neighbors, home, a giant, and the ships around the settled world, in radii of that world. `company.ts` turns those places into bodies with a size, a color, and light. `bodies.ts` draws all of them in one call. A body is a square that faces the eye, and its shader cuts a lit ball out of it. The bodies are drawn after the fixed stars and as far away as anything can be, so hills and roofs cover them and the air lies in front of them. A body never gets smaller than a point, and no size exists at which a disc turns into one.
+
+A giant that covers the star takes away its light everywhere at once, because its shadow is far larger than the moon. By night it is the brighter side of the sky, and the light on walls comes from there.
+
+A real sky would whirl while years go by. The bodies wait at their places instead, and find the new ones within a second when time stops.
+
+### The way out
+
+`outwardPose` goes on where `descentPose` begins. `view.position` runs from 1 at the window through 0 in orbit to −1, where the star, the orbits, and home are in view. The distance grows by a constant factor per step. The eye turns around the world, then around its giant, and at last around the star. A test walks the way for all known worlds and for 50 drawn ones, and checks that the world stays in the picture. When the world is only a few pixels wide, one of the bodies replaces it, and ground, town, and air are not drawn any more.
+
+The picture gives `chart.ts` the places of the orbits, the ships, and the names on the canvas, and it draws them as ordinary elements of the page. `far.ts` says what one reads there. All distances are true. All sizes are too small to see, so bodies are drawn larger, and the page says so.
+
+The way out is closed while two futures share the picture, because they share one sky but not their ships, and while someone's life is followed.
 
 ## Work away from the page
 

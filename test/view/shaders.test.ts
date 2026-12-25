@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import * as bodies from '../../src/view/shaders/bodies.ts';
 import * as object from '../../src/view/shaders/object.ts';
 import * as passes from '../../src/view/shaders/passes.ts';
 import * as terrain from '../../src/view/shaders/terrain.ts';
@@ -84,10 +85,11 @@ function variants(source: string): Defines[] {
   const shapes: Defines[] = [{}];
   if (asks('BAR')) shapes.push({ BAR: 'NEAR' }, { BAR: 'FAR' });
   if (asks('FILM')) shapes.push({ FILM: '1' });
+  if (asks('SEA')) shapes.push({ SEA: '1' });
   return asks('HOSTED') ? shapes.flatMap((shape) => [shape, { ...shape, HOSTED: '1' }]) : shapes;
 }
 
-const programs = [object, passes, terrain].flatMap((file) =>
+const programs = [bodies, object, passes, terrain].flatMap((file) =>
   Object.entries(file).filter(
     (entry): entry is [string, string] =>
       typeof entry[1] === 'string' && entry[1].includes('void main'),
@@ -97,7 +99,7 @@ const programs = [object, passes, terrain].flatMap((file) =>
 describe('programs for the graphics card', () => {
   it('are all looked at', () => {
     expect(programs.length).toBeGreaterThan(12);
-    const known = new Set(['BAR', 'FILM', 'HOSTED', 'NEAR', 'FAR', 'defined']);
+    const known = new Set(['BAR', 'FILM', 'HOSTED', 'SEA', 'NEAR', 'FAR', 'defined']);
     for (const [name, source] of programs)
       for (const [, condition] of source.matchAll(/^\s*#\s*(?:if|ifdef|ifndef|elif)\s+(.*)$/gm))
         for (const [word] of condition!.matchAll(/\b[A-Za-z_]\w*/g))
@@ -125,6 +127,11 @@ describe('programs for the graphics card', () => {
       if (isVertex)
         expect(sum(declared(text, 'out')), `outputs of ${what}`).toBeLessThanOrEqual(LEAST.passed);
     }
+  });
+
+  it('draws every body in the sky with one texture', () => {
+    const uniforms = declared(preprocessed(bodies.BODY_FRAGMENT, {}), 'uniform');
+    expect(uniforms.map(({ type }) => type)).toEqual(['sampler3D']);
   });
 
   it('counts what a program would lack on a real graphics card', () => {
