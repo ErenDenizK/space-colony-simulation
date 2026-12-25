@@ -18,7 +18,7 @@ export interface GroundSample {
   height: number;
   /** 0 is open ground, 1 is bare rock wall. */
   rock: number;
-  /** 0 to 1, how much of a dune crest this is. */
+  /** 0 to 1, how much of a dune crest this is, or of a seam in the ice. */
   dune: number;
   /** Height above the sea, or a large number without one. */
   aboveSea: number;
@@ -30,6 +30,23 @@ interface Crater {
   direction: Vector;
   radius: number;
   depth: number;
+}
+
+interface Seam {
+  /** The seam follows the circle where a plane with this normal cuts the planet. */
+  axis: Vector;
+  offset: number;
+  wide: number;
+  rise: number;
+  /** Middle of the drawn arc, and how much of the circle it leaves out. */
+  middle: Vector;
+  reach: number;
+}
+
+interface Volcano {
+  direction: Vector;
+  radius: number;
+  rise: number;
 }
 
 interface Step {
@@ -51,6 +68,8 @@ export class Terrain {
   private readonly craters: Crater[];
   private readonly craterCells = new Map<number, number[]>();
   private readonly craterCell: number;
+  private readonly volcanoes: Volcano[];
+  private readonly seams: Seam[];
   /** Flat ground prepared for the settlement. */
   private pad: { direction: Vector; height: number; inner: number; outer: number } | null = null;
 
@@ -66,15 +85,58 @@ export class Terrain {
       { threshold: 0.215 + shift, rise: look.relief * shares[1]! },
       { threshold: 0.33 + shift, rise: look.relief * shares[2]! },
     ];
+    this.volcanoes = this.scatterVolcanoes();
+    this.seams = this.look.landforms.plates > 0.01 ? this.layOutSeams() : [];
     this.craters = this.scatterCraters();
     this.craterCell = Math.max(1, ...this.craters.map((crater) => crater.radius * 2.6));
     this.indexCraters();
     this.seaLevel = this.findSeaLevel();
   }
 
+  private layOutSeams(): Seam[] {
+    const random = new RandomStream(this.look.key, 'seams');
+    const anywhere = (): Vector => {
+      const z = random.between(-1, 1);
+      const angle = random.between(0, Math.PI * 2);
+      const flat = Math.sqrt(1 - z * z);
+      return [Math.cos(angle) * flat, Math.sin(angle) * flat, z];
+    };
+    return Array.from({ length: 46 }, () => {
+      const size = random.uniform() ** 2;
+      return {
+        axis: anywhere(),
+        offset: random.between(-0.5, 0.5),
+        wide: lerp(22, 120, size),
+        rise: lerp(8, 46, size),
+        middle: anywhere(),
+        reach: random.between(-0.4, 0.5),
+      };
+    });
+  }
+
+  private scatterVolcanoes(): Volcano[] {
+    const random = new RandomStream(this.look.key, 'volcanoes');
+    const { volcanoes, span } = this.look.landforms;
+    const most = 14;
+    return Array.from({ length: most }, (_, i) => {
+      const z = random.between(-1, 1);
+      const angle = random.between(0, Math.PI * 2);
+      const flat = Math.sqrt(1 - z * z);
+      const size = random.uniform();
+      return {
+        direction: [Math.cos(angle) * flat, Math.sin(angle) * flat, z] as const,
+        radius: lerp(2600, 7200, size * size) * span,
+        // They rise one after the other as the interior gets warmer.
+        rise:
+          this.look.relief * lerp(0.7, 1.7, size) * smoothstep(i / most, (i + 2) / most, volcanoes),
+      };
+    }).filter((volcano) => volcano.rise > 1);
+  }
+
   private scatterCraters(): Crater[] {
     const random = new RandomStream(this.look.key, 'craters');
-    const count = Math.round(this.look.craters * 420);
+    const { pits } = this.look.grain;
+    const count = Math.round(this.look.craters * lerp(420, 950, pits));
     const craters: Crater[] = [];
     for (let i = 0; i < count; i += 1) {
       const z = random.between(-1, 1);
@@ -85,7 +147,10 @@ export class Terrain {
       craters.push({
         direction: [Math.cos(angle) * flat, Math.sin(angle) * flat, z],
         radius,
-        depth: Math.min(radius * 0.2, 90 + radius * 0.05) * random.between(0.45, 1),
+        // Where wind and water never filled them, they are deep.
+        depth:
+          Math.min(radius * 0.2, lerp(90, 150, pits) + radius * lerp(0.05, 0.09, pits)) *
+          random.between(0.45, 1),
       });
     }
     return craters;
@@ -129,6 +194,8 @@ export class Terrain {
 
   private rock = 0;
   private dune = 0;
+  /** Dark seam between plates of ice, from 0 to 1. */
+  private seam = 0;
 
   /** Height of the solid ground, before the sea fills the low parts. */
   private landHeight(d: Vector, spacing: number): number {
@@ -149,8 +216,9 @@ export class Terrain {
 
     // Mesas stand where one smooth field passes a few thresholds. Dividing by its slope
     // turns the field into a distance, so that every wall is equally steep.
-    const k1 = 1 / 5200;
-    const k2 = 1 / 2100;
+    const { mesas, plates, ranges, span } = look.landforms;
+    const k1 = 1 / (5200 * span);
+    const k2 = 1 / (2100 * span);
     const k3 = 1 / 820;
     let v = broad.sample(x * k1, y * k1, z * k1);
     let gx = broad.dx * k1;
@@ -165,8 +233,9 @@ export class Terrain {
     const slope = Math.max(Math.sqrt(gx * gx + gy * gy + gz * gz), 0.00006);
 
     this.rock = 0;
+    this.seam = 0;
     const first = (v - this.steps[0]!.threshold) / slope;
-    if (first > -900) {
+    if (mesas > 0.01 && first > -900) {
       // Gullies cut into the walls.
       const flute = visible(190, spacing);
       const flutes = fine.sample(x / 190, y / 190, z / 190);
@@ -174,9 +243,14 @@ export class Terrain {
       const cut = (Math.abs(flutes) - 0.25) * 62 * flute + bays * 75;
       for (const step of this.steps) {
         const distance = (v - step.threshold) / slope + cut;
-        height += step.rise * this.wall(distance, step.rise, spacing);
+        const rise = step.rise * mesas;
+        height += rise * this.wall(distance, rise, spacing);
       }
+      this.rock *= smoothstep(0, 0.3, mesas);
     }
+    if (ranges > 0.01) height += this.rangeHeight(x, y, z, spacing) * ranges;
+    if (plates > 0.01) height += this.plateHeight(x, y, z, spacing) * plates;
+    height += this.volcanoHeight(x, y, z);
 
     // Rolling ground.
     height += fine.sample(x / 1400 + 1.7, y / 1400, z / 1400) * 34;
@@ -201,6 +275,79 @@ export class Terrain {
         height += crest * 6.5 * strength;
         this.dune = crest * strength;
       }
+    }
+    return height;
+  }
+
+  /** Mountains: sharp crests that gather in chains, with open country between them. */
+  private rangeHeight(x: number, y: number, z: number, spacing: number): number {
+    const { relief, landforms } = this.look;
+    const size = 6800 * landforms.span;
+    const chain = this.broad.sample(x / (size * 2.4) + 4.2, y / (size * 2.4), z / (size * 2.4));
+    const mask = smoothstep(-0.06, 0.34, chain);
+    if (mask <= 0) return 0;
+    let height = 0;
+    let share = 1;
+    let carried = 1;
+    let wave = size;
+    for (let octave = 0; octave < 5; octave += 1) {
+      const keep = visible(wave, spacing);
+      if (keep <= 0) break;
+      const noise = octave % 2 === 0 ? this.fine : this.broad;
+      const n = noise.sample(x / wave + octave * 3.3, y / wave, z / wave - octave * 1.7);
+      const crest = Math.max(0, 1 - Math.abs(n) * 2.1);
+      const sharp = crest * crest;
+      height += sharp * share * carried * keep;
+      // Smaller crests grow on the flanks of large ones, and valleys stay smooth.
+      carried = clamp(sharp * 1.6, 0, 1);
+      share *= 0.46;
+      wave *= 0.47;
+    }
+    return height * mask * relief * 1.25;
+  }
+
+  /** Dark seams with a ridge on both sides, where a shell of ice pulls apart. */
+  private plateHeight(x: number, y: number, z: number, spacing: number): number {
+    const R = this.look.radius;
+    // Tides pull cracks into long arcs. A slow bend keeps them from looking drawn with a ruler.
+    const bendX = this.broad.sample(x / 9000, y / 9000 + 21, z / 9000) * 1500;
+    const bendZ = this.fine.sample(x / 9000 + 8, y / 9000, z / 9000) * 1500;
+    const fray = this.fine.sample(x / 700, y / 700, z / 700) * 26;
+    let height = 0;
+    for (const { axis, offset, wide, rise, middle, reach } of this.seams) {
+      const side = (x + bendX) * axis[0] + y * axis[1] + (z + bendZ) * axis[2] - offset * R + fray;
+      const drawn = Math.max(wide, spacing * 1.3);
+      if (Math.abs(side) > drawn * 3) continue;
+      // Each arc covers a part of its circle and tapers off at its ends.
+      const along = (x * middle[0] + y * middle[1] + z * middle[2]) / R;
+      const keep = smoothstep(reach, reach + 0.25, along);
+      if (keep <= 0) continue;
+      const thin = wide / drawn;
+      const ridge = Math.exp(-(((Math.abs(side) - drawn * 0.9) / (drawn * 0.45)) ** 2));
+      const groove = Math.exp(-((side / (drawn * 0.4)) ** 2));
+      height += (ridge - groove * 0.5) * rise * thin * keep;
+      const stain = Math.exp(-((side / (drawn * 1.05)) ** 2)) * Math.sqrt(thin) * keep;
+      this.seam = Math.max(this.seam, stain);
+    }
+    return height;
+  }
+
+  /** Wide, gentle cones. The top has fallen in where the lava drained away. */
+  private volcanoHeight(x: number, y: number, z: number): number {
+    const R = this.look.radius;
+    let height = 0;
+    for (const { direction, radius, rise } of this.volcanoes) {
+      const dx = x - direction[0] * R;
+      const dy = y - direction[1] * R;
+      const dz = z - direction[2] * R;
+      const d2 = dx * dx + dy * dy + dz * dz;
+      if (d2 > radius * radius) continue;
+      const r = Math.sqrt(d2) / radius;
+      const flank = Math.pow(1 - r, 1.7);
+      const gullies =
+        1 + 0.1 * this.fine.sample(x / 900, y / 900, z / 900) * smoothstep(0.1, 0.4, r);
+      const top = Math.pow(1 - 0.15, 1.7);
+      height += rise * (Math.min(flank * gullies, top) - 0.2 * smoothstep(0.15, 0.11, r));
     }
     return height;
   }
@@ -244,11 +391,14 @@ export class Terrain {
       const rim = crater.depth * 0.32 * Math.exp(-((r - 1.03) * (r - 1.03)) / 0.022);
       const apron = crater.depth * 0.1 * (1 - smoothstep(1, 1.9, r)) * smoothstep(0.9, 1.05, r);
       height += bowl + rim + apron;
+      // The ground springs back in the middle of large impacts.
+      if (crater.radius > 1100 && r < 0.3)
+        height += crater.depth * 0.5 * (1 - smoothstep(0.03, 0.26, r));
     }
     return height;
   }
 
-  /** Billows of a cloud deck, from slow swells down to small towers. */
+  /** Billows of a cloud deck, from slow swells down to towers. The shader adds the small ones. */
   private cloudTop(x: number, y: number, z: number, swell: number, spacing: number): number {
     const { broad, fine } = this;
     // Winds draw the deck out along the equator, more so at large scales.
@@ -258,14 +408,15 @@ export class Terrain {
       const keep = visible(size, spacing);
       if (keep <= 0) return 0;
       const n = noise.sample(x / size, y / (size * 0.8), z / size + size * 0.013);
-      return (0.55 - Math.abs(n) * 1.9) * tall * keep;
+      // Round tops with creases between them, as warm air rises in bubbles.
+      return (Math.sqrt(n * n * 2.4 + 0.035) - 0.5) * 1.3 * tall * keep;
     };
-    const lively = 0.45 + 0.9 * smoothstep(-0.25, 0.35, large);
-    height += billow(broad, 1900, 120) * lively;
-    height += billow(fine, 760, 62) * lively;
-    height += billow(broad, 310, 26) * lively;
-    height += billow(fine, 128, 10) * lively;
-    this.rock = 0;
+    const lively = 0.35 + 0.9 * smoothstep(-0.25, 0.35, large);
+    const tall = billow(broad, 2300, 150) + billow(fine, 860, 58);
+    height += tall * lively;
+    this.seam = 0;
+    // The picture reads how high a billow stands from here, because a deck has no rock.
+    this.rock = clamp(0.45 + (tall * lively) / 190, 0, 1);
     this.dune = clamp(0.5 + large, 0, 1);
     return height;
   }
@@ -282,7 +433,7 @@ export class Terrain {
     const R = this.look.radius;
     let height = this.landHeight(d, spacing);
     let rock = this.rock;
-    let dune = this.dune;
+    let dune = Math.max(this.dune, this.seam * this.look.landforms.plates);
     const pad = this.pad;
     if (pad) {
       const dx = (d[0] - pad.direction[0]) * R;
@@ -292,7 +443,7 @@ export class Terrain {
       if (distance < pad.outer) {
         const keep = smoothstep(pad.inner, pad.outer, distance);
         // Streets need gentle ground, though not a table.
-        height = lerp(pad.height + (height - pad.height) * 0.12, height, keep);
+        height = lerp(pad.height + (height - pad.height) * 0.2, height, keep);
         rock *= keep;
         dune *= keep;
       }

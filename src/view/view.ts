@@ -9,17 +9,22 @@ import { descentPose, type DescentPath } from './descent.ts';
 import { objectModel } from './objects/catalog.ts';
 import { MAX_WINDOW_SLOTS } from './objects/model.ts';
 import { figureOf } from './objects/people.ts';
+import { NeglectRecord, packNeglect } from './neglect.ts';
 import { planSettlement, type Placement, type SettlementPlan } from './settlement.ts';
 import { starDirection } from './sky.ts';
 import { Stage, type EyePose, type Quality, type TargetWindow } from './stage.ts';
 import type { Terrain } from './terrain.ts';
-import { assignWindows, statusAt, windowLights, type Stay } from './windows.ts';
+import { assignWindows, windowLights, type Stay } from './windows.ts';
 import { groundAt, terrainOf, type WorldData } from './world.ts';
 
 /** Days that a new structure takes to rise in the picture. */
 const RISE_DAYS = 40;
 /** How far from the target window people are drawn, in meters. */
 const SIGHT = 130;
+/** Score for ending at the home of the last people alive, once nobody is left. */
+const STORY = 10;
+/** Days before the end after which a last resident counts only about a third as much. */
+const STORY_DAYS = 500;
 
 export class ColonyView {
   readonly stage: Stage;
@@ -30,6 +35,7 @@ export class ColonyView {
   private state: ColonyState | null = null;
   private plan: SettlementPlan | null = null;
   private stays: Stay[] = [];
+  private neglect: NeglectRecord | null = null;
   private path: DescentPath | null = null;
   private target: TargetWindow | null = null;
   private day = 0;
@@ -88,6 +94,7 @@ export class ColonyView {
       this.planet.id,
     );
     this.stays = assignWindows(state.people, state.clock.day);
+    this.neglect = new NeglectRecord(state);
     this.shownKey = '';
     this.target = null;
   }
@@ -131,12 +138,14 @@ export class ColonyView {
       allLights[(plan.placements.length + i) * MAX_WINDOW_SLOTS] = p.light;
     });
 
+    // Neglect moves in small steps, so that the settlement is not rebuilt for every day.
+    const wear = placements.map((p) => this.wearOf(p));
     const key = [
       ...plan.placements.map((p) => {
         if (p.structure === null) return '';
-        const structure = state.structures[p.structure]!;
-        return `${Math.round(growthOf(p) * 20)}${statusAt(structure, this.day)[0]}`;
+        return `${Math.round(growthOf(p) * 20)}`;
       }),
+      ...wear,
       ...people.map((p) => `${p.id}/${p.placement.variant}/${p.placement.scale.toFixed(2)}`),
     ].join();
     if (key !== this.shownKey) {
@@ -145,16 +154,27 @@ export class ColonyView {
         placements,
         plan.paths,
         (row) => growthOf(placements[row]!),
-        (row) => {
-          const p = placements[row]!;
-          if (p.structure === null) return 0;
-          const status = statusAt(state.structures[p.structure]!, this.day);
-          return status === 'ruined' ? 1 : status === 'broken' ? 0.35 : 0;
-        },
+        (row) => wear[row]!,
       );
     }
     this.stage.setLights(allLights, this.target);
     this.updatePath();
+  }
+
+  /** How neglected a thing looks, packed into one number. Rocks and people never do. */
+  private wearOf(placement: Placement): number {
+    if (!this.neglect || placement.kind === 'boulder' || placement.kind === 'person') return 0;
+    return packNeglect(this.neglect.at(placement.structure, this.day));
+  }
+
+  /** How much a house has to do with the end of the colony. 0 while people still live here. */
+  private storyOf(placement: Placement): number {
+    const { neglect, day } = this;
+    if (!neglect || placement.structure === null || day < neglect.endedDay) return 0;
+    const last = neglect.lastResidentDay(placement.structure, day);
+    const story = last === null ? 0 : STORY * Math.exp((last - neglect.endedDay) / STORY_DAYS);
+    // A wreck leans, so its window is a poor place to end.
+    return story - 4 * neglect.at(placement.structure, day).wreck;
   }
 
   /** Stands everyone who is awake behind their own window, as far as the eye could make them out. */
@@ -204,7 +224,10 @@ export class ColonyView {
     return found;
   }
 
-  /** Picks a lit front window with a free view, so that the eye can come close. */
+  /**
+   * Picks a lit front window with a free view, so that the eye can come close.
+   * Once nobody is left, it prefers a home of the last people alive.
+   */
   private chooseTarget(
     lights: Float32Array,
     stands: (row: number) => boolean,
@@ -237,7 +260,8 @@ export class ColonyView {
         } else if (ahead > 4 && ahead < 130 && aside < reach + 5 + ahead * 0.1) blocked += 1;
       }
       const facing = Math.cos(p.heading - plan.front);
-      const score = (lit ? 6 : 0) - blocked * 3 + facing * 2 - Math.hypot(p.x, p.z) * 0.002;
+      const score =
+        (lit ? 6 : 0) + this.storyOf(p) - blocked * 3 + facing * 2 - Math.hypot(p.x, p.z) * 0.002;
       if (score > bestScore) {
         bestScore = score;
         best = { placement: row, slot: 0 };

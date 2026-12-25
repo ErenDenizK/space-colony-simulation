@@ -156,7 +156,10 @@ export class Shape {
         const angle = (j / segments) * Math.PI * 2;
         const n = side.clone().multiplyScalar(Math.cos(angle)).addScaledVector(other, Math.sin(angle));
         const p = start.clone().addScaledVector(axis, t * length).addScaledVector(n, r);
-        return this.vertex([p.x, p.y, p.z], [n.x, n.y, n.z]);
+        const id = this.vertex([p.x, p.y, p.z], [n.x, n.y, n.z]);
+        // Far away, the picture keeps thin bars at least a pixel wide and fades them instead.
+        if (r < 0.2) this.traits[id * 4 + 3] = r;
+        return id;
       });
     const a = ring(0, radius);
     const b = ring(1, endRadius);

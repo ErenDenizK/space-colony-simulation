@@ -31,6 +31,7 @@ import {
   Mesh,
   NearestFilter,
   OneFactor,
+  OneMinusSrcAlphaFactor,
   OrthographicCamera,
   PerspectiveCamera,
   Points,
@@ -307,6 +308,8 @@ export class Stage {
   private readonly starDirection = new Vector3(0, 1, 0);
   private readonly shadowCenter = new Vector3();
   private exposureNow = 1;
+  /** Half the width of the settlement, in meters. */
+  private reach = 0;
 
   constructor(canvas: HTMLCanvasElement, quality: Quality) {
     this.quality = quality;
@@ -386,6 +389,10 @@ export class Stage {
       uIceColor: value(new Vector3()),
       uClimate: value<Texture | null>(null),
       uRipples: value(0),
+      uGrain: value(new Vector3()),
+      uSeam: value(new Vector4()),
+      uBelts: value(new Vector2()),
+      uDeckShade: value(new Vector4()),
       uWorn: value<Texture | null>(null),
       uWornArea: value(new Vector2(1, 0)),
       uCloudMap: value<Texture | null>(null),
@@ -588,6 +595,9 @@ export class Stage {
         ? 0
         : 0.15 + 0.85 * smoothstep(0.0005, 0.02, look.dunes + look.ground.frost * 0.3),
     );
+    set('uBelts', new Vector2(look.belts.count, look.belts.contrast));
+    set('uGrain', new Vector3(look.grain.streaks, look.grain.pits, look.grain.nets));
+    set('uSeam', new Vector4(...look.ground.seamColor, look.landforms.plates));
     (this.shared.uClimate!.value as Texture | null)?.dispose();
     set('uClimate', climateTexture(look.climate));
     set('uTurn', [
@@ -638,7 +648,7 @@ export class Stage {
     placements: readonly Placement[],
     paths: readonly WornPath[],
     growth: (row: number) => number,
-    ruin: (row: number) => number,
+    wear: (row: number) => number,
   ): void {
     this.placements = placements;
     this.grown = placements.map((_, row) => growth(row));
@@ -668,12 +678,16 @@ export class Stage {
         );
         batch.mesh.setMatrixAt(i, matrix);
         const random = new RandomStream('tone', p.structure ?? row);
-        batch.state.setXYZW(i, row, ruin(row), random.uniform(), random.between(0.9, 1.06));
+        batch.state.setXYZW(i, row, wear(row), random.uniform(), random.between(0.9, 1.06));
       });
       batch.mesh.count = batch.depth.count = rows.length;
       batch.mesh.instanceMatrix.needsUpdate = true;
       batch.state.needsUpdate = true;
     }
+    this.reach = 0;
+    placements.forEach((p, row) => {
+      if (this.grown[row]! > 0) this.reach = Math.max(this.reach, Math.hypot(p.x, p.z));
+    });
     this.drawPaths(paths);
     this.shadowsStale = true;
     this.poolsStale = true;
@@ -699,6 +713,13 @@ export class Stage {
     geometry.setAttribute('state', state);
     const mesh = new InstancedMesh(geometry, this.objectMaterial(model), capacity);
     const depth = new InstancedMesh(geometry, this.depthMaterial(), capacity);
+    // Bars that may turn faint are drawn last, over whatever stands behind them.
+    const traits = model.geometry.getAttribute('trait');
+    for (let i = 0; i < traits.count; i += 1)
+      if (traits.getW(i) > 0) {
+        mesh.renderOrder = 5;
+        break;
+      }
     depth.instanceMatrix = mesh.instanceMatrix;
     for (const m of [mesh, depth]) {
       m.frustumCulled = false;
@@ -776,6 +797,12 @@ export class Stage {
       fragmentShader: OBJECT_FRAGMENT,
       uniforms: { ...this.shared, uLamps: { value: lamps } },
       side: FrontSide,
+      // Only thin bars let anything shine through; everything else covers fully.
+      blending: CustomBlending,
+      blendSrc: OneFactor,
+      blendDst: OneMinusSrcAlphaFactor,
+      blendSrcAlpha: OneFactor,
+      blendDstAlpha: OneMinusSrcAlphaFactor,
     });
   }
 
@@ -871,6 +898,14 @@ export class Stage {
     const positions: number[] = [];
     const facings: number[] = [];
     const tints: number[] = [];
+    // The beacon on the mast has its own small source, so it outlives the people.
+    this.placements.forEach((p, row) => {
+      if (p.kind !== 'mast' || (this.lights[row * MAX_WINDOW_SLOTS] ?? 0) > 0) return;
+      const at = this.toWorld(p, objectModel(p.kind, p.variant).windows[0]!.center);
+      positions.push(at.x, at.y + 0.1, at.z);
+      facings.push(0, 0, 0, 6);
+      tints.push(0.5, 0.13, 0.09);
+    });
     for (const w of this.litWindows()) {
       const n = new Vector3(Math.sin(w.heading), 0, Math.cos(w.heading));
       const at = w.center.clone().addScaledVector(n, 0.4);
@@ -954,6 +989,8 @@ export class Stage {
         const strength = Math.min(w.area, 6) * w.level;
         sum.add(vector(w.color, strength));
       }
+      // The blue of the night would turn a pale halo gray, so it is a little warmer than its lamps.
+      sum.multiply(new Vector3(1.1, 0.8, 0.45));
       glow[k]!.set(c.x, c.y + 6, c.z, 26 + Math.sqrt(spread) * 0.9);
     });
   }
@@ -1169,19 +1206,23 @@ export class Stage {
     if (star) {
       const { direct, sky } = lightAtSite(look, air, look.floatHeight, sine);
       const covered = 1 - look.cloud.coverage * 0.55;
+      // Walls and slopes face a low star, so the eye never adapts to level ground alone.
+      const facing = Math.max(sine, 0.14 * smoothstep(-0.03, 0.03, sine)) * covered;
       arriving =
         star.irradiance *
         luminance([
-          (direct[0] * Math.max(sine, 0) * covered + sky[0]) * star.color[0],
-          (direct[1] * Math.max(sine, 0) * covered + sky[1]) * star.color[1],
-          (direct[2] * Math.max(sine, 0) * covered + sky[2]) * star.color[2],
+          (direct[0] * facing + sky[0]) * star.color[0],
+          (direct[1] * facing + sky[1]) * star.color[1],
+          (direct[2] * facing + sky[2]) * star.color[2],
         ]);
     }
     const night = 0.0022;
     const total = arriving + night;
     // Dark scenes stay darker than bright ones, though far less than they really are.
     const key = lerp(0.05, 0.3, clamp((Math.log10(total) + 2.66) / 2.4, 0, 1));
-    const ground = 0.16 + 0.5 * luminance(look.ground.plain) + 0.1 * look.ground.frost;
+    // Clouds should look white, so the eye does not adapt to them as it does to pale ground.
+    const pale = look.cloudWorld ? 0.32 : 0.5;
+    const ground = 0.16 + pale * luminance(look.ground.plain) + 0.1 * look.ground.frost;
     const near = (key * Math.PI) / (ground * total);
     // From orbit the lit side is in view, so the eye settles for it.
     const orbit = star ? 3.4 / Math.pow(star.irradiance * (0.35 + ground), 0.85) : near;
@@ -1196,7 +1237,7 @@ export class Stage {
     (this.shared.uWindowLight!.value as Vector3).copy(
       vector(WARM, 0.0105 * Math.pow(dark, 0.82) * lerp(1, 1.5, height)),
     );
-    this.shared.uGlowBoost!.value = lerp(26, 150, height);
+    this.shared.uGlowBoost!.value = lerp(3, 150, height);
     if (star) {
       (this.shared.uStarLight!.value as Vector3).copy(vector(star.color, star.irradiance));
       const disc = this.composeMaterial.uniforms;
@@ -1207,7 +1248,7 @@ export class Stage {
       this.composeMaterial.uniforms.uStarRadius!.value = 0;
     }
     (this.stars.material as RawShaderMaterial).uniforms.uStars!.value =
-      (7 / exposure) * (star ? clamp(1.1 - Math.log10(1 + arriving * 40), 0.12, 1) : 1.15);
+      (7 / exposure) * (star ? clamp(1.1 - Math.log10(1 + arriving * 40), 0, 1) : 1.15);
   }
 
   render(eye: EyePose): void {
@@ -1238,6 +1279,21 @@ export class Stage {
     camera.getWorldDirection(shared.uForward!.value as Vector3);
     const { width, height } = this.sceneTarget;
     shared.uPixelsPerRadian!.value = height / 2 / Math.tan((camera.fov * Math.PI) / 360);
+    // By day, the shade on the clouds shows from orbit where a floating settlement is.
+    const { look } = this.world;
+    const sine = this.starDirection.y;
+    const shade = shared.uDeckShade!.value as Vector4;
+    if (look.cloudWorld && look.star && this.reach > 0 && sine > 0.05) {
+      const fall = look.floatHeight / Math.max(sine, 0.2);
+      const foot = eye.position.length() / (shared.uPixelsPerRadian!.value as number);
+      const radius = Math.max(this.reach * 0.9, foot * 3.2 * (shared.uPixelRatio!.value as number));
+      shade.set(
+        this.starDirection.x * -fall,
+        this.starDirection.y * -fall,
+        this.starDirection.z * -fall,
+        radius * smoothstep(0.05, 0.2, sine),
+      );
+    } else shade.w = 0;
     const rotationView = new Matrix4().copy(rotation).invert();
     ((this.stars.material as RawShaderMaterial).uniforms.uRotation!.value as Matrix4)
       .copy(camera.projectionMatrix)

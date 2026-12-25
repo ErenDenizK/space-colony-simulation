@@ -45,7 +45,8 @@ export interface ObjectModel {
    * Meters, y up, origin on the ground in the middle, front toward +z.
    * Attributes: `position`, `normal`, `paint` (linear color and finish), and
    * `trait` (gloss, window slot, height above the ground where soil stops
-   * sticking, and unused).
+   * sticking, and the radius of a thin bar, or 0). From afar, thin bars keep the
+   * width of a pixel and turn faint, so that they do not break into dashes.
    */
   geometry: BufferGeometry;
   /** Space on the ground, in meters. */

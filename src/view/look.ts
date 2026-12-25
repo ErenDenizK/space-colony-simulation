@@ -49,6 +49,32 @@ export interface GroundLook {
   /** Frost or snow at the settlement: 0 is bare, 1 covers everything flat. */
   frost: number;
   frostColor: Rgb;
+  /** Cracks between plates of ice, stained by what comes up through them. */
+  seamColor: Rgb;
+}
+
+/** Which shapes the ground takes. Each runs from 0 to 1, and several can mix. */
+export interface Landforms {
+  /** Stepped walls of layered rock, laid down by water and wind and cut open later. */
+  mesas: number;
+  /** Ridges and dark seams where a shell of ice cracked. */
+  plates: number;
+  /** Mountain ranges, pushed up from below and cut by weather. */
+  ranges: number;
+  /** Broad volcanoes with a sunken top. */
+  volcanoes: number;
+  /** Width of walls, basins, and ranges, where 1 is usual. */
+  span: number;
+}
+
+/** Small features of open ground, between 10 and 300 meters. Each runs from 0 to 1. */
+export interface GrainLook {
+  /** Streaks of dust or snow behind the wind. */
+  streaks: number;
+  /** Small craters, where no air stops small stones. */
+  pits: number;
+  /** Cracks in the shape of a net, where frozen ground shrinks in the cold. */
+  nets: number;
 }
 
 /**
@@ -89,6 +115,8 @@ export interface Look {
   cloudWorld: boolean;
   /** Height of the settlement above that surface, for floating settlements. */
   floatHeight: number;
+  /** Belts of cloud from pole to pole. A fast spin splits the winds into more of them. */
+  belts: { count: number; contrast: number };
   gas: Medium;
   haze: Medium;
   cloud: CloudLook;
@@ -98,6 +126,8 @@ export interface Look {
   star: StarLook | null;
   /** Height of the tallest rock steps, in meters. */
   relief: number;
+  landforms: Landforms;
+  grain: GrainLook;
   /** 0 has no craters, 1 is covered with them. */
   craters: number;
   /** 0 has no dunes, 1 has them wherever the ground is open. */
@@ -129,6 +159,12 @@ function blendWeighted(parts: readonly (readonly [Rgb, number])[]): Rgb {
 const RUST: Rgb = [0.52, 0.255, 0.125];
 const SAND: Rgb = [0.6, 0.44, 0.27];
 const BASALT: Rgb = [0.235, 0.215, 0.205];
+/** Bright rock with little iron, as in the highlands of the Moon. */
+const PALE_ROCK: Rgb = [0.47, 0.445, 0.415];
+/** Rock rich in iron that never rusted. */
+const DARK_ROCK: Rgb = [0.15, 0.138, 0.135];
+/** Olivine and its dust, on dry worlds with some air. */
+const OLIVE: Rgb = [0.33, 0.315, 0.2];
 const LOAM: Rgb = [0.34, 0.285, 0.215];
 const TAR: Rgb = [0.36, 0.215, 0.1];
 const SULFUR: Rgb = [0.66, 0.53, 0.2];
@@ -161,9 +197,11 @@ export function createLook(planet: Planet, facts: PlanetFacts): Look {
 
   const climate = climateLook(planet, facts);
   const site = Math.cos((parameters.siteAngleDegrees * Math.PI) / 180);
+  const landforms = landformsOf(planet, facts);
   const ground = groundLook(
+    planet,
     facts,
-    parameters.internalHeat,
+    landforms,
     dry,
     climateAt(climate.snow, parameters.tidallyLocked ? site : Math.sqrt(1 - site * site)),
   );
@@ -245,10 +283,14 @@ export function createLook(planet: Planet, facts: PlanetFacts): Look {
     radius,
     cloudWorld: floating,
     floatHeight: floating ? 900 : 0,
+    belts: {
+      count: clamp(2.2 * power(240 / Math.max(parameters.rotationHours, 5), 0.42), 1.2, 9),
+      contrast: 0.45 + 0.55 * smoothstep(1000, 30, parameters.rotationHours),
+    },
     gas: floating ? thinForFloating(gas, facts) : gas,
     haze,
     cloud,
-    ground: floating ? cloudDeckGround(cloudColor) : ground,
+    ground: floating ? cloudDeckGround(cloudColor, facts) : ground,
     climate,
     sea: {
       kind: hasSea ? 'water' : 'none',
@@ -258,12 +300,48 @@ export function createLook(planet: Planet, facts: PlanetFacts): Look {
     },
     star: starLook(planet, facts),
     relief: floating ? 420 : relief,
+    landforms,
+    grain: {
+      streaks: smoothstep(0.0005, 0.006, bar) * smoothstep(0.5, 6, parameters.windMetersPerSecond),
+      pits: smoothstep(0.012, 0.0008, bar),
+      nets:
+        smoothstep(262, 215, kelvin) *
+        smoothstep(0.08, 0.5, Math.max(parameters.groundIceShare, parameters.waterCoverage)),
+    },
     craters: floating ? 0 : clamp(exp(-facts.columnGrams / 120) * (1 - 0.6 * (1 - dry)), 0, 1),
     dunes: floating
       ? 0
       : dry * smoothstep(0.001, 0.01, bar) * smoothstep(1, 7, parameters.windMetersPerSecond),
     airTop: gasHeight * 7,
   };
+}
+
+/** Decides from heat, water, and air which shapes the ground takes. */
+function landformsOf(planet: Planet, facts: PlanetFacts): Landforms {
+  const { parameters } = planet;
+  const bar = facts.surfacePressureBar;
+  const heat = parameters.internalHeat;
+  const shell =
+    smoothstep(195, 120, facts.surfaceKelvin) *
+    smoothstep(0.15, 0.6, Math.max(parameters.waterCoverage, parameters.groundIceShare));
+  const weather = smoothstep(0.0008, 0.005, bar);
+  const ranges = smoothstep(0.05, 0.2, heat) * (1 - shell) * smoothstep(0.004, 0.2, bar);
+  // Water lays down rock in layers. Wind alone does it too, though less.
+  const layers = lerp(0.4, 1, waterPast(planet));
+  return {
+    mesas: weather * layers * (1 - 0.45 * shell) * (1 - 0.7 * ranges),
+    plates: shell * lerp(0.4, 1, smoothstep(0.02, 0.2, heat)),
+    ranges,
+    volcanoes: smoothstep(0.08, 0.6, heat) * (1 - 0.8 * shell),
+    // Weak gravity lets the same rock stand farther apart and higher.
+    span: clamp(power(6 / facts.gravity, 0.45), 0.65, 1.5),
+  };
+}
+
+/** How much water the ground has seen, as far as today's planet tells. */
+function waterPast(planet: Planet): number {
+  const { waterCoverage, groundIceShare } = planet.parameters;
+  return smoothstep(0.004, 0.06, waterCoverage + groundIceShare * 0.15);
 }
 
 /** The gas above a floating settlement: only the share of the column that is overhead. */
@@ -273,14 +351,29 @@ function thinForFloating(gas: Medium, facts: PlanetFacts): Medium {
   return { ...gas, extinction: scale(gas.extinction, share * 1.8) };
 }
 
-function cloudDeckGround(cloudColor: Rgb): GroundLook {
-  const warm = mix(cloudColor, [0.9, 0.74, 0.5], 0.35);
+/** Clouds take their color from what condenses in them and from what sunlight makes above them. */
+function cloudDeckGround(cloudColor: Rgb, facts: PlanetFacts): GroundLook {
+  const kelvin = facts.site.temperatureKelvin;
+  const { air } = facts;
+  // Hydrogen worlds with methane: ammonia is white, and what rises from below is tan and brown.
+  const tan = smoothstep(0.2, 0.7, air.h2) * smoothstep(330, 200, kelvin);
+  // Methane swallows red light, so cold decks under much of it turn pale blue-green.
+  const teal = smoothstep(0.01, 0.06, air.ch4) * smoothstep(0.2, 0.7, air.h2 + air.n2);
+  // Sulfuric acid is colorless, but sulfur from below stains it yellow.
+  const sulfur = air.co2 * smoothstep(5, 40, facts.surfacePressureBar);
+  const warm = blendWeighted([
+    [mix(cloudColor, [0.82, 0.84, 0.88], 0.6), 0.5],
+    [[0.72, 0.5, 0.31], tan * 1.4],
+    [[0.46, 0.66, 0.68], teal * 1.4],
+    [[0.87, 0.7, 0.42], sulfur],
+  ]);
   return {
-    plain: scale(cloudColor, 0.86),
-    patch: scale(warm, 0.8),
+    plain: scale(mix(cloudColor, warm, 0.12), 0.86),
+    patch: scale(warm, 0.68),
     strata: [cloudColor, warm],
     frost: 0,
     frostColor: SNOW,
+    seamColor: warm,
   };
 }
 
@@ -325,17 +418,22 @@ function climateLook(planet: Planet, facts: PlanetFacts): ClimateLook {
 }
 
 function groundLook(
+  planet: Planet,
   facts: PlanetFacts,
-  internalHeat: number,
+  landforms: Landforms,
   dry: number,
   frost: number,
 ): GroundLook {
   const kelvin = facts.surfaceKelvin;
   const bar = facts.surfacePressureBar;
+  const { internalHeat, ironShare } = planet.parameters;
   // Iron rusts where there was water or oxygen and some air, and shows where it is dry.
-  const oxidizing = clamp(facts.air.co2 * 0.8 + facts.air.o2 * 3, 0, 1);
-  const rust = oxidizing * dry * smoothstep(0.0005, 0.004, bar) * smoothstep(420, 330, kelvin);
+  const airy = smoothstep(0.0005, 0.004, bar) * smoothstep(420, 330, kelvin);
+  const past = clamp(facts.air.co2 * 0.8 * waterPast(planet) + facts.air.o2 * 3, 0, 1);
+  const rust = past * dry * airy;
+  const olive = dry * airy * (1 - past) * 0.9;
   const sand = (0.25 + dry) * smoothstep(0.03, 1.5, bar) * smoothstep(170, 260, kelvin);
+  const bedrock = mix(PALE_ROCK, DARK_ROCK, smoothstep(0.17, 0.42, ironShare));
   const basalt = 0.3 + smoothstep(0.004, 0.0005, bar) + smoothstep(330, 480, kelvin);
   const loam = (1 - dry) * smoothstep(250, 275, kelvin) * 1.4;
   const tar = smoothstep(0.005, 0.05, facts.air.ch4) * 1.6;
@@ -344,7 +442,8 @@ function groundLook(
   const plain = blendWeighted([
     [RUST, rust * 2],
     [SAND, sand * 0.8],
-    [BASALT, basalt * 0.45],
+    [bedrock, basalt * 0.45],
+    [OLIVE, olive],
     [LOAM, loam],
     [TAR, tar],
     [SULFUR, sulfur],
@@ -357,9 +456,12 @@ function groundLook(
   const aged = smoothstep(90, 40, kelvin);
   // Without fresh snow or air above it, ice gathers dust and darkens, as on Ganymede.
   const dirt = 0.62 * smoothstep(0.02, 0.0005, bar);
+  // Broken rock without layers has one color; layered rock shows its bands.
+  const banded = clamp(0.22 + landforms.mesas, 0, 1);
   return {
     plain,
-    patch: mix(scale(plain, 0.8), red, 0.35),
+    // Dark sand and old lava gather in some regions, as on Mars.
+    patch: mix(mix(scale(plain, 0.8), red, 0.35), scale(bedrock, 0.95), 0.42 * (1 - frost)),
     strata: [
       scale(rock, 0.74),
       pale,
@@ -369,8 +471,9 @@ function groundLook(
       scale(rock, 0.6),
       mix(red, pale, 0.3),
       scale(pale, 1.1),
-    ],
+    ].map((color) => mix(rock, color, banded)),
     frost,
+    seamColor: mix(scale(plain, 0.5), [0.32, 0.2, 0.13], 0.55),
     frostColor: mix(mix(SNOW, [0.8, 0.74, 0.69], aged * 0.45), scale(plain, 1.5), dirt),
   };
 }

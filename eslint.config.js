@@ -66,7 +66,10 @@ export default tseslint.config(
         'fetch',
         'Date',
       ],
-      'no-restricted-imports': ['error', { patterns: ['three', '../view/*', '../app/*'] }],
+      'no-restricted-imports': [
+        'error',
+        { patterns: ['three', 'three/*', '**/view/**', '**/app/**'] },
+      ],
     },
   },
 );

@@ -4,6 +4,27 @@ import { Vector3 } from 'three';
 import type { PlanetParameters } from '../core/planet/parameters.ts';
 import type { PlanetFacts } from '../core/planet/physics.ts';
 
+/** How many times faster twilight passes in the picture than its small planet would let it. */
+const TWILIGHT_PACE = 2.4;
+
+/**
+ * Lowers a star that is below the horizon.
+ *
+ * The picture's planet is small and its air is deep in comparison, so light
+ * would reach over the horizon for half of the night. A star that sinks faster
+ * gives the length of dusk that the real planet has.
+ */
+function sinkBelowHorizon(direction: Vector3): Vector3 {
+  if (direction.y >= 0) return direction;
+  const depth = Math.asin(Math.min(1, -direction.y));
+  const quarter = Math.PI / 2;
+  const sunk =
+    (quarter * (1 - Math.exp((-TWILIGHT_PACE * depth) / quarter))) / (1 - Math.exp(-TWILIGHT_PACE));
+  const level = Math.hypot(direction.x, direction.z) || 1e-6;
+  const flat = Math.cos(sunk) / level;
+  return direction.set(direction.x * flat, -Math.sin(sunk), direction.z * flat);
+}
+
 /**
  * Direction to the star with x to the east, y up, and z to the south.
  * `clock` runs from 0 at midnight to 1. The date is an equinox.
@@ -13,6 +34,10 @@ export function starDirection(
   facts: PlanetFacts,
   clock: number,
 ): Vector3 {
+  return sinkBelowHorizon(trueDirection(parameters, facts, clock));
+}
+
+function trueDirection(parameters: PlanetParameters, facts: PlanetFacts, clock: number): Vector3 {
   if (!facts.star) return new Vector3(0, 1, 0);
   if (parameters.tidallyLocked) {
     // The pole of the picture's planet points at the star, so the star stands in the north.
@@ -28,7 +53,7 @@ export function starDirection(
   );
 }
 
-/** Hour at which the star stands a little below the horizon in the evening. */
+/** Hour of the evening at which the star stands at a height, given as a sine. */
 export function eveningClock(
   parameters: PlanetParameters,
   facts: PlanetFacts,
@@ -38,7 +63,7 @@ export function eveningClock(
   let miss = Infinity;
   for (let i = 0; i <= 200; i += 1) {
     const clock = 0.5 + i / 400;
-    const d = Math.abs(starDirection(parameters, facts, clock).y - sine);
+    const d = Math.abs(trueDirection(parameters, facts, clock).y - sine);
     if (d < miss) {
       miss = d;
       best = clock;

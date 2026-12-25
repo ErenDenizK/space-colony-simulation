@@ -70,11 +70,118 @@ uniform float uSea; // 1 with a sea
 uniform sampler2D uWorn;
 uniform vec2 uWornArea; // half width in meters, strength
 uniform float uRipples;
+uniform vec3 uGrain; // streaks, pits, nets
+uniform vec2 uBelts; // number, contrast
+uniform vec4 uDeckShade; // middle of the settlement's shade on the deck, radius
+uniform vec4 uSeam; // color of cracks between plates of ice, amount
 in vec3 vPosition;
 in vec3 vNormal;
 in vec4 vGround;
 in float vSea;
 layout(location = 0) out vec4 outColor;
+
+const vec2 WIND = vec2(0.36, 0.933);
+
+vec3 hash3(vec2 p) {
+  vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
+  q += dot(q, q.yxz + 33.33);
+  return fract((q.xxy + q.yzz) * q.zyx);
+}
+
+/** Small craters, at most one per cell. Returns the slope and how deep inside one a point is. */
+vec3 pits(vec2 at, float cell, float share, float foot) {
+  vec2 home = floor(at / cell);
+  vec3 h = hash3(home + cell);
+  if (h.z > share) return vec3(0.0);
+  float radius = cell * mix(0.1, 0.36, h.z / share * h.x);
+  float keep = 1.0 - smoothstep(0.16, 0.5, foot / radius);
+  if (keep <= 0.0) return vec3(0.0);
+  float room = radius * 1.35 / cell;
+  vec2 to = at - (home + mix(vec2(room), vec2(1.0 - room), h.xy)) * cell;
+  float q = length(to) / radius;
+  if (q > 1.35) return vec3(0.0);
+  float slope = q < 1.0 ? 1.15 * q * smoothstep(1.0, 0.82, q) * smoothstep(0.1, 0.5, q)
+    : -0.55 * smoothstep(1.35, 1.06, q) * smoothstep(1.0, 1.05, q);
+  float fresh = mix(0.35, 1.0, fract(h.x * 7.3));
+  return vec3(to / max(length(to), 1e-3) * slope * 0.55 * fresh, (1.0 - smoothstep(0.5, 1.0, q)) * fresh) * keep;
+}
+
+/** Distance to the nearest line of an irregular net, as a share of its cells. */
+float net(vec2 p) {
+  vec2 home = floor(p);
+  float first = 8.0;
+  float second = 8.0;
+  for (int y = -1; y <= 1; y++)
+    for (int x = -1; x <= 1; x++) {
+      vec2 cell = home + vec2(x, y);
+      vec2 to = cell + 0.15 + 0.7 * hash3(cell).xy - p;
+      float d = length(to);
+      if (d < first) { second = first; first = d; } else second = min(second, d);
+    }
+  return second - first;
+}
+
+/**
+ * Open ground between 10 and 300 meters: too small for the mesh and too large for ripples.
+ * Changes the normal and the shade, and returns how much of the second ground color shows.
+ */
+float grain(vec2 at, vec3 planet, float bare, inout vec3 n, inout float open, inout float tone) {
+  // Beyond the site's own surroundings, none of this is wide enough to see.
+  float near = bare * (1.0 - smoothstep(7000.0, 12000.0, length(at)));
+  if (near <= 0.0) return 0.0;
+  float foot = max(length(dFdx(at)), length(dFdy(at)));
+  vec4 wide = texture(uNoise, planet / 910.0);
+  vec4 middle = texture(uNoise, planet / 260.0);
+  float soft = (wide.a - 0.5) * 0.9 + (middle.r - 0.5) * 0.7;
+  tone += near * ((middle.a - 0.5) * 0.13 + (wide.g - 0.5) * 0.1);
+
+  // Streaks lie along the wind, long and thin, and bend around hills.
+  if (uGrain.x > 0.0) {
+    vec2 bent = at + (wide.rg - 0.5) * 260.0;
+    vec2 along = vec2(dot(bent, WIND), dot(bent, vec2(-WIND.y, WIND.x)));
+    float long_ = texture(uNoise, vec3(along.x / 2600.0, along.y / 430.0, 0.37)).r;
+    float thin = texture(uNoise, vec3(along.x / 1100.0, along.y / 120.0, 0.71)).g;
+    float streak = smoothstep(0.35, 0.95, long_) * 0.6 + smoothstep(0.4, 1.0, thin * (0.6 + 0.5 * long_)) * 0.7;
+    tone += near * uGrain.x * (streak - 0.42) * 0.24;
+    soft += uGrain.x * (streak - 0.42) * 0.8;
+  }
+  if (uGrain.y > 0.0) {
+    vec3 sum = pits(at, 420.0, 0.5, foot) + pits(at + 91.0, 150.0, 0.55, foot)
+      + pits(at + 17.0, 52.0, 0.6, foot) + pits(at + 41.0, 19.0, 0.6, foot);
+    n = normalize(n - vec3(sum.x, 0.0, sum.y) * near * uGrain.y);
+    open *= 1.0 - min(sum.z, 1.0) * 0.22 * near * uGrain.y;
+  }
+  if (uGrain.z > 0.0) {
+    // Large nets split into smaller ones.
+    vec2 bent = at + (middle.rg - 0.5) * 22.0;
+    float big = net(bent / 84.0) * 84.0;
+    float small = net(bent / 23.0 + 5.0) * 23.0;
+    float seams = smoothstep(max(7.0, foot * 1.6), 0.0, big) * (1.0 - smoothstep(5.0, 16.0, foot))
+      + 0.55 * smoothstep(max(2.2, foot * 1.6), 0.0, small) * (1.0 - smoothstep(1.2, 4.5, foot));
+    seams *= near * uGrain.z * smoothstep(0.25, 0.7, wide.b);
+    tone -= seams * 0.17;
+    open *= 1.0 - 0.12 * seams;
+  }
+  return clamp(soft, -1.0, 1.0) * near;
+}
+
+/** Slope of small billows on a cloud deck. It fades where they get too small to see. */
+vec3 billows(vec3 planet, float foot) {
+  vec3 slope = vec3(0.0);
+  float size = 3100.0;
+  for (int i = 0; i < 3; i++) {
+    float keep = (1.0 - smoothstep(0.02, 0.09, foot / size)) * (1.0 - 0.3 * float(i));
+    if (keep <= 0.0) break;
+    vec3 q = planet / size + float(i) * 0.37;
+    const float E = 0.012;
+    float here = texture(uNoise, q).b;
+    slope += keep * vec3(texture(uNoise, q + vec3(E, 0.0, 0.0)).b - here,
+      texture(uNoise, q + vec3(0.0, E, 0.0)).b - here, texture(uNoise, q + vec3(0.0, 0.0, E)).b - here) / E;
+    size *= 0.36;
+  }
+  // From the planet's own axes back to the picture's.
+  return vec3(dot(uTurn[0], slope), dot(uTurn[1], slope), dot(uTurn[2], slope));
+}
 
 void main() {
   vec3 fromCenter = vPosition - uCenter;
@@ -86,6 +193,8 @@ void main() {
   vec3 toEye = cameraPosition - vPosition;
   float away = length(toEye);
   vec3 eye = toEye / away;
+  // From orbit a wall is thinner than a pixel. Its light would break up into dashes.
+  n = normalize(mix(n, up, 0.5 * smoothstep(9000.0, 34000.0, away)));
   float open = vGround.a * standingShade(vPosition);
   float level = dot(n, up);
 
@@ -102,12 +211,11 @@ void main() {
     vec2 at = vPosition.xz;
     vec4 wide = texture(uNoise, planet / 310.0);
     vec4 bend = texture(uNoise, planet / 95.0);
-    vec2 wind = vec2(0.36, 0.933);
-    float phase = dot(at, wind) * 2.0 + (wide.r - 0.5) * 34.0 + (bend.a - 0.5) * 7.0;
+    float phase = dot(at, WIND) * 2.0 + (wide.r - 0.5) * 34.0 + (bend.a - 0.5) * 7.0;
     float patches = smoothstep(0.3, 0.75, wide.g) * uRipples;
-    float fine = 1.0 - smoothstep(0.7, 2.2, fwidth(phase));
+    float fine = 1.0 - smoothstep(0.14, 0.6, fwidth(phase));
     float crest = sin(phase);
-    vec3 slope = vec3(wind.x, 0.0, wind.y) * cos(phase + 0.35 * crest);
+    vec3 slope = vec3(WIND.x, 0.0, WIND.y) * cos(phase + 0.35 * crest);
     n = normalize(n - slope * 0.13 * patches * fine * close + vec3(bend.r - 0.5, 0.0, bend.g - 0.5) * 0.12 * close);
     open *= 1.0 - 0.07 * close * fine * patches * (0.5 - 0.5 * crest);
   }
@@ -116,11 +224,26 @@ void main() {
   float walls = 0.0;
   float gloss = 0.0;
   if (uCloudWorld > 0.5) {
-    color = mix(uPatch, uPlain, vGround.g);
+    // Winds draw the clouds out into belts. Their borders wave and curl.
+    float along = normalize(planet).y;
+    float wave = (texture(uNoise, vec3(planet.x, planet.y * 2.2, planet.z) / 30000.0).r - 0.5) * 0.34
+      + (texture(uNoise, vec3(planet.x, planet.y * 3.0, planet.z) / 9000.0).g - 0.5) * 0.08;
+    float belt = 0.5 + 0.5 * sin((along + wave / uBelts.x * 2.4) * uBelts.x * PI * 2.0 + 0.8);
+    float streak = clamp(vGround.g * 0.55 + texture(uNoise, vec3(planet.x, planet.y * 5.0, planet.z) / 26000.0).a * 0.45, 0.0, 1.0);
+    color = mix(uPatch, uPlain, mix(1.0, smoothstep(0.15, 0.8, belt * 0.65 + streak * 0.5), uBelts.y));
+    float foot = max(length(dFdx(planet)), length(dFdy(planet)));
+    vec3 slope = billows(planet, foot);
+    slope -= up * dot(slope, up);
+    // Warm air rises in some regions and leaves others calm and smooth.
+    float lively = smoothstep(0.42, 0.95, texture(uNoise, planet / 17000.0).g * 0.7 + vGround.r * 0.5);
+    n = normalize(n - slope * 0.05 * lively);
   } else {
     walls = max(smoothstep(0.9, 0.66, level), vGround.r * smoothstep(0.985, 0.86, level));
-    color = groundColor(vPosition, planet, altitude, level, walls, vGround.b);
-    color *= 1.0 - 0.1 * vGround.g * (1.0 - uFrost);
+    float tone = 1.0;
+    float bare = (1.0 - walls) * (1.0 - 0.8 * worn) * (uSea > 0.5 ? smoothstep(0.0, 6.0, vSea) : 1.0);
+    float soft = grain(vPosition.xz, planet, bare, n, open, tone);
+    color = groundColor(vPosition, planet, altitude, level, walls, clamp(vGround.b + soft * 0.45, 0.0, 1.0)) * tone;
+    color = mix(color * (1.0 - 0.1 * vGround.g * (1.0 - uFrost) * (1.0 - uSeam.a)), uSeam.rgb, vGround.g * uSeam.a * 0.62);
     // Trodden snow turns gray, and trodden dust shows the darker soil below.
     vec3 trodden = mix(uPlain * 0.66, mix(uFrostColor, uPlain, 0.3) * 0.62, uFrost);
     color = mix(color, trodden, worn * 0.62);
@@ -144,8 +267,19 @@ void main() {
     n = normalize(mix(n, up, wet * (1.0 - ice)));
   }
 
+  // Thin cloud lies in the gaps between billows and in front of distant ones.
+  float veil = 0.0;
+  if (uCloudWorld > 0.5) {
+    float steep = max(dot(eye, up), 0.03);
+    veil = 1.0 - exp(-(0.42 + 1.2 * exp(-vGround.r * 4.0)) / (0.3 + steep));
+    n = normalize(mix(n, up, veil * 0.85));
+    vec3 aside = vPosition - uDeckShade.xyz;
+    float edge = length(aside) / max(uDeckShade.w, 1.0);
+    color *= uDeckShade.w > 0.0 ? 1.0 - 0.5 * smoothstep(1.25, 0.55, edge) : 1.0;
+  }
+
   Light light = lightAt(vPosition, n, open, uPlain);
-  vec3 result = color / PI * (light.star + light.sky + light.colony);
+  vec3 result = reflected(color, light);
 
   if (uCloudWorld > 0.5) {
     // Cloud lets light in and scatters it on, so shaded sides glow and edges facing the star burn.

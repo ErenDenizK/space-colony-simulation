@@ -1,0 +1,155 @@
+/**
+ * How long nobody has cared for each structure.
+ *
+ * Everything here depends only on the finished run and the day, so the picture
+ * is the same whether a visitor plays forward, plays back, or jumps.
+ */
+
+import { clamp, smoothstep } from '../core/math.ts';
+import { DAYS_PER_YEAR, type ColonyState, type Structure } from '../core/colony/types.ts';
+
+/** Years without care after which a structure looks half neglected. */
+const HALF_YEARS = 6;
+/** Bends the curve so that 25 years give 0.9, while the first months hardly show. */
+const BEND = 1.54;
+/** Time in which people clean up most of what gathered before they came back. */
+const CLEANING_DAYS = 60;
+/** Days in which a ruined structure gives way in the picture. */
+const COLLAPSE_DAYS = 240;
+
+/** Steps between 0 and 1 for neglect and for wreckage. More steps rebuild the settlement more often. */
+export const NEGLECT_STEPS = 40;
+export const WRECK_STEPS = 20;
+
+/** State of one structure's surface. Both values run from 0 to 1. */
+export interface Neglect {
+  /** Grows with the years since anyone cared for it. */
+  neglect: number;
+  /** 0 is whole, 1 is a wreck. Only ruined structures have it. */
+  wreck: number;
+}
+
+/** Neglect after some years without care: 0.5 after 6 years and 0.9 after 25. */
+export function neglectAfter(years: number): number {
+  if (years <= 0) return 0;
+  const aged = Math.pow(years / HALF_YEARS, BEND);
+  return aged / (1 + aged);
+}
+
+/**
+ * Packs both values into the one number that each instance carries.
+ * The shader reads it back: `wreck = floor(x / 2) / WRECK_STEPS`, and `neglect = mod(x, 2)`.
+ */
+export function packNeglect({ neglect, wreck }: Neglect): number {
+  const fine = Math.round(clamp(neglect, 0, 1) * NEGLECT_STEPS) / NEGLECT_STEPS;
+  return 2 * Math.round(clamp(wreck, 0, 1) * WRECK_STEPS) + fine;
+}
+
+/** From `day` on, somebody cares for the structure or nobody does. */
+interface Turn {
+  day: number;
+  cared: boolean;
+  /** Days of neglect that had gathered by then. */
+  gathered: number;
+}
+
+interface Span {
+  from: number;
+  to: number;
+}
+
+/** Days on which at least one person lived in each house, in order and without overlaps. */
+function livedIn(state: ColonyState): Map<number, Span[]> {
+  const spans = new Map<number, Span[]>();
+  for (const person of state.people) {
+    person.homes.forEach((home, i) => {
+      if (home.house === null) return;
+      const to = Math.min(person.end?.day ?? Infinity, person.homes[i + 1]?.day ?? Infinity);
+      if (to <= home.day) return;
+      const list = spans.get(home.house) ?? [];
+      list.push({ from: home.day, to });
+      spans.set(home.house, list);
+    });
+  }
+  for (const [house, list] of spans) {
+    list.sort((a, b) => a.from - b.from);
+    const joined: Span[] = [];
+    for (const span of list) {
+      const last = joined.at(-1);
+      if (last && span.from <= last.to) last.to = Math.max(last.to, span.to);
+      else joined.push({ ...span });
+    }
+    spans.set(house, joined);
+  }
+  return spans;
+}
+
+function gatheredAt(turn: Turn, day: number): number {
+  const passed = day - turn.day;
+  return turn.cared ? turn.gathered * Math.exp(-passed / CLEANING_DAYS) : turn.gathered + passed;
+}
+
+/** Answers for one run how neglected each structure looks on any day. */
+export class NeglectRecord {
+  /** Day on which the last person was gone, or infinity while people live here. */
+  readonly endedDay: number;
+  private readonly turns = new Map<number, Turn[]>();
+  private readonly ruined = new Map<number, number>();
+  private readonly homes: Map<number, Span[]>;
+
+  constructor(state: ColonyState) {
+    this.endedDay = state.outcome && state.outcome.kind !== 'alive' ? state.outcome.day : Infinity;
+    this.homes = livedIn(state);
+    for (const structure of state.structures) {
+      this.turns.set(structure.id, this.turnsOf(structure));
+      const ruin = structure.timeline.find((change) => change.status === 'ruined');
+      if (ruin) this.ruined.set(structure.id, ruin.day);
+    }
+  }
+
+  private turnsOf(structure: Structure): Turn[] {
+    const homes = structure.kind === 'house' ? (this.homes.get(structure.id) ?? []) : null;
+    const days = [
+      structure.builtDay,
+      this.endedDay,
+      ...structure.timeline.map((change) => change.day),
+      ...(homes ?? []).flatMap((span) => [span.from, span.to]),
+    ].filter((day) => day >= structure.builtDay && day < Infinity);
+    const turns: Turn[] = [];
+    for (const day of [...new Set(days)].sort((a, b) => a - b)) {
+      const status = structure.timeline.filter((change) => change.day <= day).at(-1)?.status;
+      const cared =
+        day < this.endedDay &&
+        (status ?? 'working') === 'working' &&
+        (homes === null || homes.some((span) => span.from <= day && day < span.to));
+      const last = turns.at(-1);
+      if (last?.cared === cared) continue;
+      turns.push({ day, cared, gathered: last ? gatheredAt(last, day) : 0 });
+    }
+    return turns;
+  }
+
+  /** Looks up a structure by its id. Null stands for what the colony cares for as a whole. */
+  at(structure: number | null, day: number): Neglect {
+    if (structure === null)
+      return { neglect: neglectAfter((day - this.endedDay) / DAYS_PER_YEAR), wreck: 0 };
+    let turn: Turn | undefined;
+    for (const next of this.turns.get(structure) ?? []) {
+      if (next.day > day) break;
+      turn = next;
+    }
+    const gathered = turn ? gatheredAt(turn, day) : 0;
+    const ruinedDay = this.ruined.get(structure) ?? Infinity;
+    return {
+      neglect: neglectAfter(gathered / DAYS_PER_YEAR),
+      wreck: ruinedDay < day ? smoothstep(0, COLLAPSE_DAYS, day - ruinedDay) : 0,
+    };
+  }
+
+  /** Day on which the last resident of a house was gone, or null if nobody lived there before `day`. */
+  lastResidentDay(house: number, day: number): number | null {
+    const before = (this.homes.get(house) ?? []).filter((span) => span.from <= day);
+    const last = before.at(-1);
+    return last ? Math.min(last.to, day) : null;
+  }
+}

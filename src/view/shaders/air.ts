@@ -113,6 +113,15 @@ float tap(highp sampler2DShadow map, vec3 at, float texel) {
   return sum / 9.0;
 }
 
+/** The same over a wider area, for the map that the eye comes closest to. */
+float tapWide(highp sampler2DShadow map, vec3 at, float texel) {
+  float sum = 0.0;
+  for (int y = -2; y <= 2; y++)
+    for (int x = -2; x <= 2; x++)
+      sum += texture(map, vec3(at.xy + vec2(x, y) * texel * 1.15, at.z));
+  return sum / 25.0;
+}
+
 /** Share of direct starlight at a point. Maps are fixed to the settlement, never to the camera. */
 float starShadow(vec3 p, vec3 n) {
   if (uShadowOn < 0.5) return 1.0;
@@ -128,7 +137,7 @@ float starShadow(vec3 p, vec3 n) {
     if (inside <= 0.0 || at.z <= 0.0 || at.z >= 1.0) continue;
     float texel = uShadowStep;
     float s;
-    if (i == 0) s = tap(uShadow0, at, texel);
+    if (i == 0) s = tapWide(uShadow0, at, texel);
     else if (i == 1) s = tap(uShadow1, at, texel);
     else if (i == 2) s = tap(uShadow2, at, texel);
     else s = tap(uShadow3, at, texel);
@@ -162,9 +171,17 @@ float lampReach(vec3 p, vec3 n) {
 
 struct Light {
   vec3 star;
-  vec3 sky;
+  vec3 sky; // with the light of the night
+  vec3 night; // the part of it that comes from the night
   vec3 colony;
 };
+
+/** Light that a dull surface sends to the eye. Eyes see little color at night, and mostly blue. */
+vec3 reflected(vec3 color, Light light) {
+  float gray = dot(color, vec3(0.25, 0.5, 0.25));
+  return (color * (light.star + max(light.sky - light.night, 0.0) + light.colony)
+    + mix(color, vec3(gray), 0.72) * light.night) / PI;
+}
 
 /** \`open\` is how much of the sky the point sees. */
 Light lightAt(vec3 p, vec3 n, float open, vec3 ground) {
@@ -200,13 +217,14 @@ Light lightAt(vec3 p, vec3 n, float open, vec3 ground) {
   light.sky = uStarLight * (sky * dome + bounce * 0.8) * open;
   // One side of the night sky is brighter, as with the Milky Way, so that shapes stay readable.
   float side = 0.5 + 0.5 * dot(n, normalize(vec3(-0.62, 0.35, -0.7)));
-  light.sky += uNight * PI * (0.3 + 0.7 * dome) * mix(open, 1.0, 0.1) * (0.45 + 1.1 * side * side);
+  light.night = uNight * PI * (0.3 + 0.7 * dome) * mix(open, 1.0, 0.1) * (0.45 + 1.1 * side * side);
+  light.sky += light.night;
 
   light.colony = vec3(0.0);
   vec2 at = (p.xz - uPoolArea.xy) / uPoolArea.z;
   if (max(abs(at.x), abs(at.y)) < 1.0 && uPoolArea.z > 0.0) {
     vec4 pool = texture(uPools, at * 0.5 + 0.5);
-    float low = exp(-max(p.y, 0.0) * 0.45);
+    float low = exp(-max(p.y, 0.0) * 0.45) * smoothstep(-90.0, -30.0, p.y);
     light.colony = uWindowLight * pool.rgb * low * (0.45 + 0.55 * upward);
   }
   light.colony += uWindowLight * lampReach(p, n) * uLampPosition.w;
@@ -218,6 +236,6 @@ float standingShade(vec3 p) {
   vec2 at = (p.xz - uPoolArea.xy) / uPoolArea.z;
   if (max(abs(at.x), abs(at.y)) >= 1.0 || uPoolArea.z <= 0.0) return 1.0;
   float shade = texture(uPools, at * 0.5 + 0.5).a;
-  return 1.0 - clamp(shade, 0.0, 0.85) * exp(-max(p.y, 0.0) * 0.5);
+  return 1.0 - clamp(shade, 0.0, 0.85) * exp(-max(p.y, 0.0) * 0.5) * smoothstep(-90.0, -30.0, p.y);
 }
 `;
