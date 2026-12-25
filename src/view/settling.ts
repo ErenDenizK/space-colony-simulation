@@ -327,6 +327,8 @@ export function settlingOf(
   const fresh = placements.map(() => 1);
   const vague = new Set<ObjectModel>();
   const { walks, sink } = treadOf(footing);
+  // As high as snow and dust lie everywhere along a wall that nobody shovels free.
+  const kept = 0.6 * (bankOf(footing).height + sink);
   let isRough = false;
   // Where the wind brings nothing, people push soil against their walls: a little against the cold,
   // and under a bare sky as much as they can, against rays and small impacts.
@@ -351,7 +353,7 @@ export function settlingOf(
     if (contact) {
       const { x, z, heading, scale } = p;
       const visited = left.way * (AROUND[p.kind] ?? SOMETIMES);
-      const indoors = indoorsOf(p, model, slope, ground);
+      const indoors = indoorsOf(p, contact, slope, ground);
       touching.push({ x, z, heading, scale, contact, grown, visited, indoors });
     }
     if (!isStone && !isExact(model)) vague.add(model);
@@ -383,7 +385,7 @@ export function settlingOf(
     obstacles.push(wall, ...heapsAt(p, model, wall));
     if (isStone) return;
     const lies = Math.max(0.4 * wall.banked, 0.15 * grown) * wall.height;
-    sills.push(...sillsOf(p, model, slope, ground, used, lies));
+    sills.push(...sillsOf(p, model, slope, ground, used, lies, kept));
   });
   return { fresh, pads, obstacles, doorsteps, touching, sills, traces, isRough, vague: [...vague] };
 }

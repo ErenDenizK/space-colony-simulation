@@ -9,7 +9,7 @@
  */
 
 import { SHAPE } from '../craters.ts';
-import { SCOOP_RISE, WALL_INSIDE, WALL_RISE } from '../sills.ts';
+import { MESH_FILLS, SCOOP_RISE, WALL_INSIDE, WALL_RISE } from '../sills.ts';
 import { TRACE_CODES } from '../traces.ts';
 import { CRATER_PROFILE } from './craters.ts';
 
@@ -138,9 +138,15 @@ float settledHeight(vec2 at) {
   // that bends too sharply would show them as scallops. With these weights and distances, a tenth
   // of the first is left and a third of the second. The light still knows the exact form.
   float close = 0.0;
+  float own = 0.0;
   for (int i = -1; i <= 1; i++)
-    for (int k = -1; k <= 1; k++)
-      close += float((2 - abs(i)) * (2 - abs(k))) / 16.0 * settledLift(at + 1.15 * uNearGround.w * vec2(i, k));
+    for (int k = -1; k <= 1; k++) {
+      float there = settledLift(at + 1.15 * uNearGround.w * vec2(i, k));
+      close += float((2 - abs(i)) * (2 - abs(k))) / 16.0 * there;
+      if (i == 0 && k == 0) own = there;
+    }
+  // What lies against a wall must not come through it that way, into the room behind.
+  close = min(close, own + ${MESH_FILLS.toFixed(2)});
   // A way is as narrow as the steps of the coarse mesh, which would cut it into teeth. So it is
   // relief only here, and farther away the light alone shows it. It has to end before the coarse
   // mesh comes up again, or that one would lie over the ways.

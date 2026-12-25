@@ -16,6 +16,7 @@ import type { Placement } from '../../src/view/settlement.ts';
 import { settlingOf, type Settling } from '../../src/view/settling.ts';
 import {
   FREE,
+  MESH_FILLS,
   mostAt,
   openingsOf,
   WALL_INSIDE,
@@ -91,7 +92,7 @@ function drawn(settling: Settling, ground: OpenGround, x: number, z: number): nu
       sum +=
         (((2 - Math.abs(i)) * (2 - Math.abs(k))) / 16) *
         buried(settling, x + step * i, z + step * k);
-  return ground(x, z) + sum;
+  return ground(x, z) + Math.min(sum, buried(settling, x, z) + MESH_FILLS);
 }
 
 describe('the ground at a window', () => {
@@ -148,9 +149,10 @@ describe('the ground at a window', () => {
     each(({ where, p, settling, ground }) => {
       for (const { at, heading, half, isDoor } of openingsOf(p, objectModel('house', p.variant))) {
         const sill = p.y + at[1];
-        // Nobody digs a pit below a door or a window that begins at the ground.
-        const least = Math.max(sill - FREE, Math.min(ground(p.x, p.z), sill - 0.1));
-        if (!isDoor) windows += 1;
+        // Nobody digs a pit. Below a low sill and before a door, the ground only stays outside.
+        const isHigh = sill - FREE > ground(p.x, p.z) + 0.35;
+        const least = isHigh ? sill - FREE : sill - 0.1;
+        if (!isDoor && isHigh) windows += 1;
         for (const share of [-1, -0.5, 0, 0.5, 1])
           for (const out of [-0.4, 0, 0.3, 0.6]) {
             const [x, z] = placeAt(p, at, heading, share * half, out);
@@ -167,11 +169,12 @@ describe('the ground at a window', () => {
         const [home] = settling.touching;
         const floor = p.y + openingsOf(p, { windows: [] })[0]!.at[1];
         const reach = Math.max(...home!.contact.half) + 1;
+        const texel = (2 * reach) / CONTACT_SIZE;
         let places = 0;
         for (let x = p.x - reach; x < p.x + reach; x += 0.45)
           for (let z = p.z - reach; z < p.z + reach; z += 0.45) {
-            // Closer to the outline, the place lies in the wall. A texel of a long house is 0.2 m wide.
-            if (outlineAt(home!, x, z) > -0.55) continue;
+            // Closer to the outline, the place lies in the wall.
+            if (outlineAt(home!, x, z) > -0.45 - texel) continue;
             places += 1;
             expect(drawn(settling, ground, x, z), where).toBeLessThan(floor);
           }

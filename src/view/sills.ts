@@ -19,8 +19,13 @@ const LEFT = 0.1;
 /** How steeply the sides of what was dug may rise, and how steeply the ground may inside a wall. */
 export const SCOOP_RISE = 0.8;
 export const WALL_RISE = 2.5;
-/** The ground inside ends this far before the outline, because the mesh rounds every step off. */
-export const WALL_INSIDE = 0.15;
+/** The mesh around the eye fills a hollow by no more than this when it rounds the map, in meters. */
+export const MESH_FILLS = 0.22;
+/**
+ * The ground inside begins to rise this far before the outline, in meters. Any later, and it would
+ * lie in a trench around the house. The mesh rounds such a step off.
+ */
+export const WALL_INSIDE = 0.5;
 /** Room beside a window, and how far in front of it and behind it people dig, in meters. */
 const BESIDE = 0.35;
 const AHEAD = 1.3;
@@ -75,7 +80,8 @@ export function openingsOf(p: Placement, { windows }: Pick<ObjectModel, 'windows
 
 /**
  * The limits in front of the windows and doors of a thing. `used` says how much people still do
- * there, from 0 to 1, and `lies` how high the ground would lie against its walls, in meters.
+ * there, from 0 to 1, `lies` how high the ground would lie against its walls, and `kept` how high
+ * people leave it where the sill is low, both in meters.
  */
 export function sillsOf(
   p: Placement,
@@ -84,6 +90,7 @@ export function sillsOf(
   ground: OpenGround,
   used: number,
   lies: number,
+  kept: number,
 ): Sill[] {
   const [sin, cos] = [Math.sin(p.heading), Math.cos(p.heading)];
   const level = ground(p.x, p.z);
@@ -98,7 +105,7 @@ export function sillsOf(
     const wanted = sill - lerp(LEFT, FREE, used);
     // Nobody digs a pit below a low sill. There they only keep the ground level.
     const highest =
-      Math.max(wanted, Math.min(level, sill - LEFT)) + (isDoor ? 1.5 * (1 - used) : 0);
+      Math.max(wanted, Math.min(level + kept, sill - LEFT)) + (isDoor ? 1.5 * (1 - used) : 0);
     const heap = Math.min(HIGHEST_HEAP, 0.5 * Math.max(level + lies - highest, 0)) * used;
     return {
       ...{ x, z, heading: turned, slope: [-slope[0], -slope[1]] as const, heap },
@@ -109,28 +116,36 @@ export function sillsOf(
   });
 }
 
+/** Where a thing touches the ground, as in `Contact`: the middle, and half the width and depth. */
+interface Extent {
+  middle: readonly [number, number];
+  half: readonly [number, number];
+}
 /** Places below a thing, as shares of its width and depth. */
 const SHARES = [-0.5, -0.3, -0.1, 0.1, 0.3, 0.5];
 const AROUND = SHARES.flatMap((right) => SHARES.map((ahead) => [right, ahead] as const));
-const known = new WeakMap<Placement, { ground: OpenGround; indoors: Indoors | null }>();
+const known = new WeakMap<
+  Placement,
+  { ground: OpenGround; extent: Extent; indoors: Indoors | null }
+>();
 
 /** The limit below the floor of a thing, or null for one without any. */
 export function indoorsOf(
   p: Placement,
-  size: Pick<ObjectModel, 'width' | 'depth'>,
+  extent: Extent,
   slope: readonly [number, number],
   ground: OpenGround,
 ): Indoors | null {
   const before = known.get(p);
-  if (before?.ground === ground) return before.indoors;
-  const indoors = measured(p, size, slope, ground);
-  known.set(p, { ground, indoors });
+  if (before?.ground === ground && before.extent === extent) return before.indoors;
+  const indoors = measured(p, extent, slope, ground);
+  known.set(p, { ground, extent, indoors });
   return indoors;
 }
 
 function measured(
   p: Placement,
-  { width, depth }: Pick<ObjectModel, 'width' | 'depth'>,
+  { middle, half }: Extent,
   slope: readonly [number, number],
   ground: OpenGround,
 ): Indoors | null {
@@ -140,14 +155,16 @@ function measured(
   let hump = 0;
   // The limit is a plane, and open ground is not. The highest hump below the house decides.
   for (const [right, ahead] of AROUND) {
-    const [u, v] = [right * width * p.scale, ahead * depth * p.scale];
+    const u = (middle[0] + 2 * right * half[0]) * p.scale;
+    const v = (middle[1] + 2 * ahead * half[1]) * p.scale;
     const [dx, dz] = [cos * u + sin * v, cos * v - sin * u];
     hump = Math.max(
       hump,
       ground(p.x + dx, p.z + dz) - ground(p.x, p.z) - dx * slope[0] - dz * slope[1],
     );
   }
-  const most = p.y + (floor.at[1] - FREE) * p.scale - ground(p.x, p.z) - hump;
+  const up = p.y + floor.at[1] * p.scale - ground(p.x, p.z) - hump;
+  const most = Math.min(up - FREE, 0);
   // Under a hall one may look, so nothing is dug there. Below a home, nobody sees it.
   return { most: p.kind === 'house' ? most : Math.max(most, 0), slope: [-slope[0], -slope[1]] };
 }

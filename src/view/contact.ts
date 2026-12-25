@@ -16,7 +16,7 @@ import {
   type BufferGeometry,
 } from 'three';
 import { clamp, lerp } from '../core/math.ts';
-import { enclosed, SHOULDERS } from './foot.ts';
+import { enclosed } from './foot.ts';
 import type { ObjectModel } from './objects/model.ts';
 import type { Indoors } from './sills.ts';
 
@@ -32,7 +32,10 @@ export interface Contact {
   /** The same for whatever comes so close to the ground that blown sand closes the gap. */
   awayLow: Float32Array;
   wideLow: Float32Array;
-  /** The distance to what its walls enclose, below 0 inside. */
+  /**
+   * The distance to what its walls enclose at the height of its floor, below 0 inside. A round hull
+   * leans out over the ground, and what lies below its belly is still outside.
+   */
   awayInside: Float32Array;
 }
 
@@ -87,7 +90,10 @@ export function contactOf(model: ObjectModel): Contact | null | undefined {
   const geometry = meshFor(model);
   if (!geometry) return undefined;
   let contact = known.get(geometry);
-  if (contact === undefined) known.set(geometry, (contact = measure(geometry)));
+  if (contact === undefined) {
+    contact = measure(geometry, Math.max((model.door?.at[1] ?? 0) + 0.1, CLOSES));
+    known.set(geometry, contact);
+  }
   return contact;
 }
 
@@ -150,10 +156,11 @@ function eachBelow(
   }
 }
 
-function measure(geometry: BufferGeometry): Contact | null {
+/** `floor` is the height up to which a wall encloses the floor, in meters. */
+function measure(geometry: BufferGeometry, floor: number): Contact | null {
   let [left, right, back, front] = [Infinity, -Infinity, Infinity, -Infinity];
   let isStanding = false;
-  eachBelow(SHOULDERS, geometry, 0.5, (x, y, z) => {
+  eachBelow(floor, geometry, 0.5, (x, y, z) => {
     if (y <= TOUCHES) isStanding = true;
     [left, right] = [Math.min(left, x), Math.max(right, x)];
     [back, front] = [Math.min(back, z), Math.max(front, z)];
@@ -167,7 +174,7 @@ function measure(geometry: BufferGeometry): Contact | null {
   const touches = new Uint8Array(nx * nz);
   const hangs = new Uint8Array(nx * nz);
   const walls = new Uint8Array(nx * nz);
-  eachBelow(SHOULDERS, geometry, 0.7 * cell, (x, y, z) => {
+  eachBelow(floor, geometry, 0.7 * cell, (x, y, z) => {
     const i = Math.floor((x - middle[0] + half[0]) / cell);
     const k = Math.floor((z - middle[1] + half[1]) / cell);
     if (i < 0 || k < 0 || i >= nx || k >= nz) return;

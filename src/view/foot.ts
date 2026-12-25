@@ -22,7 +22,7 @@ export interface Foot {
 
 const CELL = 0.3;
 const KNEES = 0.55;
-export const SHOULDERS = 1.3;
+const SHOULDERS = 1.3;
 /** A row of cells belongs to the box if it holds this share of what the fullest rows hold. */
 const FULL = 0.45;
 /** Share of the wind that a floor on posts still stops. The rest blows sand through below it. */
