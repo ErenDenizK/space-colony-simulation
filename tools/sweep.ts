@@ -47,6 +47,8 @@ export interface RunSummary {
   fallDays: number | null;
   events: number;
   milliseconds: number;
+  /** Power, machines, and stores for one person, early and late. Rules that count twice show here. */
+  perPerson: { year: number; kilowatts: number; buildings: number; partsKilograms: number }[];
   population: number[];
 }
 
@@ -74,6 +76,21 @@ function fallDays(context: ColonyContext): number {
     }
   }
   return stop - start;
+}
+
+function perPerson(context: ColonyContext, share: number): RunSummary['perPerson'] {
+  const { history } = context.state;
+  const sample = history[Math.floor(history.length * share)];
+  if (!sample || sample.population < 10) return [];
+  const each = (value: number): number => Number((value / sample.population).toPrecision(3));
+  return [
+    {
+      year: Math.round(sample.day / 365),
+      kilowatts: each(sample.powerDemand),
+      buildings: each(sample.structures),
+      partsKilograms: each(sample.partsKilograms),
+    },
+  ];
 }
 
 function runJob(job: Job): RunSummary {
@@ -109,6 +126,7 @@ function runJob(job: Job): RunSummary {
     fallDays: report.outcome === 'alive' ? null : fallDays(context),
     events: context.state.log.filter((event) => event.weight >= 1).length,
     milliseconds,
+    perPerson: [0.25, 0.6, 0.95].flatMap((share) => perPerson(context, share)),
     population: context.state.history
       .filter((_, index) => index % 18 === 0)
       .map((sample) => sample.population),
