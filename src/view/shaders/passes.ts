@@ -76,17 +76,32 @@ float farShadow(vec3 p) {
   return mix(1.0, texture(uShadow3, at), inside);
 }
 
+/** 0 near the ground and 1 in orbit, where small lumps of cloud would look like wool. */
+float highAbove() { return smoothstep(4000.0, 22000.0, length(uEye - uCenter) - uRadius); }
+
+/** Height of a deck's upper side, as a share of the layer. */
+float deckTop(vec3 from, float high) {
+  float over = smoothstep(0.4, 0.8, uCloud.x);
+  vec3 q = from + uDrift * 1.3;
+  float lumps = (textureLod(uNoise, q / 3900.0, 0.0).b - 0.5) * 0.5 * mix(1.0, 0.16, high)
+    + (textureLod(uNoise, q / 1050.0, 0.0).g - 0.5) * 0.2 * (1.0 - high);
+  return cloudField(normalize(from) * uRadius).y + lumps * mix(0.3, 1.0, over);
+}
+
 /** \`grain\` is the distance between samples. Detail finer than that would only flicker. */
 float cloudDensity(vec3 from, float height, float grain) {
   float h = (height - uCloud.z) / (uCloud.w - uCloud.z);
   if (h <= 0.0 || h >= 1.0) return 0.0;
-  float cover = cloudCover(normalize(from) * uRadius);
+  vec2 field = cloudField(normalize(from) * uRadius);
+  float cover = field.x;
   if (cover <= 0.0) return 0.0;
-  // Thick clouds tower and thin ones stay low, which gives a deck its hills.
-  float tall = 0.3 + 0.7 * cover;
-  float shape = cover * smoothstep(0.0, 0.16, h) * smoothstep(tall, tall * 0.45, h);
   vec3 q = from + uDrift * 1.3;
   float large = textureLod(uNoise, q / 3900.0, log2(max(grain / 61.0, 1.0))).b;
+  // Thick clouds tower and thin ones stay low, which gives a deck its hills.
+  float over = smoothstep(0.4, 0.8, uCloud.x);
+  float tall = clamp(field.y + (large - 0.5) * 0.5 * over * mix(1.0, 0.16, highAbove()), 0.12, 1.0);
+  float base = 0.16 * (1.0 - large) * over;
+  float shape = cover * smoothstep(base, base + 0.16, h) * smoothstep(tall, tall * mix(0.45, 0.7, over), h);
   float small = textureLod(uNoise, q / 1050.0, log2(max(grain / 16.0, 1.0))).g;
   float detail = large * 0.5 + small * 0.5;
   // Seen from orbit, small lumps would look like wool. The large shapes stay.
@@ -111,6 +126,29 @@ Cloud marchCloud(vec3 from, vec3 ray, float t0, float t1, float cosine) {
   float weight = 0.0;
   float phase = mix(lobe(0.72, cosine), lobe(-0.2, cosine), 0.35);
   float soft = mix(lobe(0.3, cosine), 1.0 / (4.0 * PI), 0.5);
+  // The steps are too coarse to see the slopes of a deck, so they come from its shape directly.
+  float slopes = 1.0;
+  float high = highAbove();
+  float over = smoothstep(0.35, 0.7, uCloud.x);
+  if (length(uEye - uCenter) - uRadius > uCloud.w) {
+    vec3 q = from + ray * mix(t0, t1, 0.25);
+    vec3 up = normalize(q);
+    float sine = dot(up, uStarDirection);
+    vec3 side = uStarDirection - up * sine;
+    float leaning = length(side);
+    if (leaning > 0.02 && sine > -0.2) {
+      side /= leaning;
+      float e = mix(170.0, 900.0, high);
+      float rise = (deckTop(q + side * e, high) - deckTop(q - side * e, high)) / (2.0 * e);
+      float wide = (deckTop(q + side * e * 3.2, high) - deckTop(q - side * e * 3.2, high)) / (6.4 * e);
+      float tall = mix(1000.0, 3400.0, high);
+      float tilt = -(rise * 0.6 + wide) * tall;
+      slopes = mix(1.0, clamp(1.0 + tilt * leaning / max(sine, 0.25), 0.34, 1.6), max(high, over));
+    }
+    // The low parts of a deck lie deeper in the air and in the shade of the rest.
+    slopes *= mix(1.0, 0.66 + 0.42 * smoothstep(0.2, 0.95, deckTop(q, high)), over);
+    slopes *= 1.0 + over * high * clamp(cloudRelief(q) * 1.9, -0.45, 0.3);
+  }
   for (int i = 0; i < CLOUD_STEPS; i++) {
     float t = t0 + (float(i) + 0.5) * dt;
     vec3 p = from + ray * t;
@@ -129,7 +167,7 @@ Cloud marchCloud(vec3 from, vec3 ray, float t0, float t1, float cosine) {
     }
     vec3 direct = uStarLight * starlightAt(height, sine);
     // Two terms stand for light that crossed the cloud once and light that bounced around in it.
-    vec3 lit = direct * (phase * exp(-shade) + soft * 0.9 * exp(-shade * 0.22));
+    vec3 lit = direct * slopes * (phase * exp(-shade) + soft * 0.9 * exp(-shade * 0.22));
     float h = clamp((height - uCloud.z) / (uCloud.w - uCloud.z), 0.0, 1.0);
     vec3 around = uStarLight * skyAt(height, sine) / PI * (0.45 + 0.75 * h) + uNight * (0.5 + 0.7 * h);
     float kept = exp(-density * dt);

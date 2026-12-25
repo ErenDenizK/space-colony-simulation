@@ -508,7 +508,7 @@ function scatterBoulders(
     let x = Math.sin(angle) * r;
     let z = Math.cos(angle) * r;
     for (let k = 0; k < pieces; k += 1) {
-      if (free(x, z, size + 7)) {
+      if (free(x, z, size + 7) && !probe(x, z).wet) {
         placements.push({
           kind: 'boulder',
           variant: random.integer(0, 4),

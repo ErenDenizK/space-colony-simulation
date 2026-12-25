@@ -74,17 +74,34 @@ vec3 hazePhase(float cosine) {
   );
 }
 
-/** Cloud cover, 0 to 1, over a point on the ground, seen from the planet's center. */
-float cloudCover(vec3 onSphere) {
-  if (uCloud.x <= 0.0) return 0.0;
+vec2 cloudPlace(vec3 onSphere) {
   vec3 d = normalize(onSphere);
   d = uTurn[0] * d.x + uTurn[1] * d.y + uTurn[2] * d.z;
-  vec2 uv = vec2((atan(d.z, d.x) + uCloudTurn) / (2.0 * PI) + 0.5, asin(clamp(d.y, -1.0, 1.0)) / PI + 0.5);
-  float n = textureLod(uCloudMap, uv, 0.0).r;
+  return vec2((atan(d.z, d.x) + uCloudTurn) / (2.0 * PI) + 0.5, asin(clamp(d.y, -1.0, 1.0)) / PI + 0.5);
+}
+
+/** How far a place on a deck rises above the clouds around it, about -0.4 to 0.4. */
+float cloudRelief(vec3 onSphere) {
+  vec2 uv = cloudPlace(onSphere);
+  float here = textureLod(uCloudMap, uv, 0.0).r;
+  return (here - textureLod(uCloudMap, uv, 3.0).r) + 0.7 * (here - textureLod(uCloudMap, uv, 5.0).r);
+}
+
+/**
+ * Cloud cover over a point on the ground, seen from the planet's center, and how high the
+ * clouds tower there, both from 0 to 1.
+ */
+vec2 cloudField(vec3 onSphere) {
+  if (uCloud.x <= 0.0) return vec2(0.0);
+  float n = textureLod(uCloudMap, cloudPlace(onSphere), 0.0).r;
   float edge = 1.0 - uCloud.x;
   // The map is spread evenly between 0 and 1, so the cover matches the parameter.
   // Thin veils surround thick cores.
-  return smoothstep(edge - 0.06, edge + 0.4, n);
+  float cover = smoothstep(edge - 0.06, edge + 0.4, n);
+  // A closed deck covers everything, so only its hills and valleys tell where the weather is.
+  float over = smoothstep(0.4, 0.8, uCloud.x);
+  float top = mix(0.3 + 0.7 * cover, 0.22 + 0.78 * smoothstep(edge * 0.8, 1.0, n), over);
+  return vec2(cover, top);
 }
 `;
 
@@ -142,7 +159,7 @@ float tapWide(highp sampler2DShadow map, vec3 at, float texel) {
 /** Share of direct starlight at a point. Maps are fixed to the settlement, never to the camera. */
 float starShadow(vec3 p, vec3 n) {
   if (uShadowOn < 0.5) return 1.0;
-  float lit = 1.0;
+  float lit = 0.0;
   float open = 1.0;
   float facing = max(dot(n, uStarDirection), 0.0);
   float slant = sqrt(1.0 - facing * facing);
@@ -160,11 +177,12 @@ float starShadow(vec3 p, vec3 n) {
     else if (i == 1) s = tap(uShadow1, at, texel);
     else if (i == 2) s = tap(uShadow2, at, texel);
     else s = tap(uShadow3, at, texel);
-    lit = mix(lit, s, inside * open);
+    lit += s * inside * open;
     open *= 1.0 - inside;
     if (open < 0.01) break;
   }
-  return lit;
+  // Beyond all maps, nothing is known to stand in the way.
+  return lit + open;
 }
 
 /** Share of the target room's lamp that reaches a place inside the room. */
@@ -235,14 +253,16 @@ Light lightAt(vec3 p, vec3 n, float open, vec3 ground) {
 
   vec3 direct = starlightAt(height, sine);
   float overcast = 0.0;
+  float thin = 0.0;
   if (uCloud.x > 0.0 && height < uCloud.z) {
     // Where the star's ray crosses the cloud layer decides whether this spot lies in shade.
     float climb = (0.5 * (uCloud.z + uCloud.w) - height) / max(sine, 0.12);
     vec3 cross_ = normalize(out_ + uStarDirection * climb) * uRadius;
-    float cover = cloudCover(cross_);
+    vec2 field = cloudField(cross_);
     float depth = uCloud.y * (uCloud.w - uCloud.z);
-    direct *= exp(-cover * depth * 0.55);
+    direct *= exp(-field.x * depth * 0.55);
     overcast = uCloud.x * (1.0 - exp(-depth * 0.35));
+    thin = 1.0 - field.y * field.x;
   }
   float facing = max(dot(n, uStarDirection), 0.0);
   float shade = facing > 0.0 && sine > -0.3 ? starShadow(p, n) : 1.0;
@@ -251,9 +271,12 @@ Light lightAt(vec3 p, vec3 n, float open, vec3 ground) {
   vec3 sky = skyAt(height, sine);
   // Clouds trade direct light for a soft gray light from everywhere.
   vec3 above = starlightAt(uCloud.w, sine) * max(sine, 0.0) + sky;
-  sky = mix(sky, above * 0.45, overcast);
+  sky = mix(sky, above * 0.45 * (0.72 + 0.7 * thin), overcast);
   float upward = dot(n, up);
   float dome = 0.5 + 0.5 * upward;
+  // A deck glows most where the star stands behind it, which gives things a bright side.
+  float toward = max(0.5 + 0.5 * dot(n, normalize(up * 0.55 + uStarDirection)), 0.0);
+  dome = mix(dome, 1.25 * toward * toward, 0.75 * overcast * smoothstep(-0.05, 0.1, sine));
   vec3 bounce = (direct * max(sine, 0.0) + sky) * ground * (0.5 - 0.5 * upward);
   light.sky = uStarLight * (sky * dome + bounce * 0.8) * open;
   // One side of the night sky is brighter, as with the Milky Way, so that shapes stay readable.

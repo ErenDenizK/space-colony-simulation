@@ -169,6 +169,10 @@ const DARK_ROCK: Rgb = [0.15, 0.138, 0.135];
 /** Olivine and its dust, on dry worlds with some air. */
 const OLIVE: Rgb = [0.305, 0.292, 0.165];
 const LOAM: Rgb = [0.34, 0.285, 0.215];
+const RED_CLAY: Rgb = [0.44, 0.2, 0.115];
+const BLACK_SAND: Rgb = [0.13, 0.125, 0.135];
+const LIME: Rgb = [0.56, 0.515, 0.43];
+const GRAY_GREEN: Rgb = [0.225, 0.25, 0.205];
 const TAR: Rgb = [0.36, 0.215, 0.1];
 const SULFUR: Rgb = [0.7, 0.55, 0.16];
 const ICE_ROCK: Rgb = [0.4, 0.43, 0.47];
@@ -304,7 +308,11 @@ export function createLook(planet: Planet, facts: PlanetFacts): Look {
     coverage,
     opticalDepth: coverage > 0 ? parameters.cloudOpticalDepth / coverage : 0,
     base: cloudBase,
-    top: cloudBase + gasHeight * (0.35 + 0.35 * smoothstep(1, 12, parameters.cloudOpticalDepth)),
+    top:
+      cloudBase +
+      gasHeight *
+        (0.35 + 0.35 * smoothstep(1, 12, parameters.cloudOpticalDepth)) *
+        (1 + 0.7 * smoothstep(0.4, 0.8, coverage)),
     color: cloudColor,
   };
 
@@ -333,7 +341,7 @@ export function createLook(planet: Planet, facts: PlanetFacts): Look {
     sea: {
       kind: hasSea ? 'water' : 'none',
       coverage: hasSea ? parameters.waterCoverage : 0,
-      color: [0.016, 0.05, 0.08],
+      color: seaColor(facts, ground.plain),
       iceColor: mix([0.6, 0.7, 0.79], ground.frostColor, 0.4),
     },
     star: starLook(planet, facts),
@@ -457,6 +465,28 @@ function climateLook(planet: Planet, facts: PlanetFacts): ClimateLook {
   return { snow, ice };
 }
 
+/**
+ * Soil of mild worlds with water. Warm rain leaves red clay behind, iron-rich crust breaks down
+ * to black sand and iron-poor crust to pale lime, and without oxygen, iron stays gray-green, as
+ * it did on the early Earth.
+ */
+function wetSoil(planet: Planet, facts: PlanetFacts): Rgb {
+  const kelvin = facts.site.temperatureKelvin;
+  const iron = planet.parameters.ironShare;
+  const oxygen = smoothstep(0.01, 0.12, facts.air.o2);
+  let soil = mix(LOAM, GRAY_GREEN, 0.85 * (1 - oxygen));
+  soil = mix(soil, LIME, 0.85 * smoothstep(0.3, 0.2, iron));
+  soil = mix(soil, RED_CLAY, smoothstep(287, 306, kelvin) * (0.35 + 0.65 * oxygen));
+  return mix(soil, BLACK_SAND, 0.9 * smoothstep(0.33, 0.44, iron));
+}
+
+/** Water is blue where it is deep and clear, and green or dull where it carries life or rust. */
+function seaColor(facts: PlanetFacts, soil: Rgb): Rgb {
+  const warm = smoothstep(280, 312, facts.surfaceKelvin);
+  const clear = mix([0.01, 0.042, 0.095], [0.008, 0.085, 0.088], warm);
+  return mix(clear, scale(soil, 0.32), 0.16);
+}
+
 function groundLook(
   planet: Planet,
   facts: PlanetFacts,
@@ -484,7 +514,7 @@ function groundLook(
     [SAND, sand * 0.8],
     [bedrock, basalt * 0.45],
     [OLIVE, olive],
-    [LOAM, loam],
+    [wetSoil(planet, facts), loam],
     [TAR, tar],
     [SULFUR, sulfur],
     [ICE_ROCK, ice],

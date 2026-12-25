@@ -223,7 +223,9 @@ function cloudTexture(clouds: CloudMap | null): DataTexture {
   const { data, width, height } = clouds ?? { data: new Uint8Array(1), width: 1, height: 1 };
   const texture = new DataTexture(data, width, height, RedFormat, UnsignedByteType);
   texture.wrapS = RepeatWrapping;
-  texture.minFilter = LinearFilter;
+  // Coarser copies tell the shader what lies around a place.
+  texture.generateMipmaps = true;
+  texture.minFilter = LinearMipmapLinearFilter;
   texture.magFilter = LinearFilter;
   texture.unpackAlignment = 1;
   texture.needsUpdate = true;
@@ -1286,7 +1288,7 @@ export class Stage {
    * at the settlement and on the height of the eye, never on what is in view,
    * so nothing can make it flicker.
    */
-  private adapt(height: number): void {
+  private adapt(height: number, altitude: number): void {
     const { look, air } = this.world!;
     const star = look.star;
     const sine = this.starDirection.y;
@@ -1311,9 +1313,15 @@ export class Stage {
     // Clouds should look white, so the eye does not adapt to them as it does to pale ground.
     const pale = look.cloudWorld ? 0.32 : 0.5;
     const ground = 0.16 + pale * luminance(look.ground.plain) + 0.1 * look.ground.frost;
-    const near = (key * Math.PI) / (ground * total);
+    // Above a closed deck, the clouds are the ground: far brighter than the land under them.
+    const deck = smoothstep(0.35, 0.8, look.cloud.coverage) * (look.cloudWorld ? 0 : 1);
+    const above = deck * smoothstep(look.cloud.base, look.cloud.top * 1.25, altitude);
+    const white = lerp(ground, 0.46, above) * lerp(1, 1 / (1 - look.cloud.coverage * 0.36), above);
+    const near = (key * Math.PI) / (white * total);
     // From orbit the lit side is in view, so the eye settles for it.
-    const orbit = star ? 4.1 / Math.pow(star.irradiance * (0.35 + ground), 0.85) : near;
+    const orbit = star
+      ? 4.1 / Math.pow(star.irradiance * (0.35 + lerp(ground, 0.78, deck)), 0.85)
+      : near;
     const exposure = Math.exp(lerp(Math.log(near), Math.log(orbit), height));
     this.exposureNow = exposure;
     const develop = this.developMaterial.uniforms;
@@ -1352,7 +1360,7 @@ export class Stage {
     this.nearShadowsStale = false;
     if (this.poolsStale) this.buildPools();
     if (this.lampStale) this.renderLamp();
-    this.adapt(eye.height);
+    this.adapt(eye.height, eye.position.y);
 
     camera.position.copy(eye.position);
     camera.up.copy(eye.up);
