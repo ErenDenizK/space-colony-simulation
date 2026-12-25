@@ -1,23 +1,38 @@
 # Handover: interface
 
-Branch `claude/interface`. The old interface is the default. The new one opens with `?ui=lights`.
+Branch `claude/interface`. The old interface, the sheet, is the default. Others open with a name in the address: `?ui=lights` is the first attempt, which the owner refused as a page over a picture. It stays only for comparison. Nobody works on it.
+
+Read [interface.md](../interface.md) first. It has the owner's words and the rules: the operating system of the simulation, in small pieces of frosted glass.
 
 ## Done
 
-- **The logic is shared.** `visit.ts` holds one visit: what is shown, on which day, from where, and what can be done next. It knows no element of the page. A `Face` (`face.ts`) shows it. `sheet.ts` is the old face, `hands.ts` reads wheel, mouse, and finger for both. Three moments of the old page (planet, descent, year 8) are the same to the last pixel before and after the split.
+- **The logic is shared.** `visit.ts` holds one visit and knows no element of the page. `sheet.ts` is the old face. Three moments of the old page are the same to the last pixel before and after the split.
+- **Stepping in.** `visit.stepIn` lives a colony again from a day on with one thing changed, and that becomes its life. It can be seen beside the life without it, and be taken back. The address holds what was done (`did=`). Tried in the browser on Mars with two deeds in a row. The log before the day stays the same, and the link brings back the same people.
+- **Towns keep their places** when somebody steps in, because the new faces build them with `view.grow`. With `view.setRun`, a greenhouse jumped 60 meters.
+- **What every playable face shares:** `play/`, `frost/`, and `studio/`, as listed in [interface.md](../interface.md).
 
-## Half done
+## Half done, each on a local branch in `.claude/worktrees/`
 
-- The new face: see "Next".
+- Three layouts from the same material: `?ui=edges`, `?ui=island`, `?ui=near`. Judges who know nothing compare them. The best one becomes the base, and the other two stay for the owner to compare.
+- The tiny planet (`frost/globe.ts`) and the readings (`play/measures.ts`), which exist as first versions.
+- The engine of the strip of lights, for the time control and the film mode.
 
 ## Next
 
-1. The strip of lights and the language around it.
-2. The main screen of the new face, then the first minute, the comparison, the settings, the way through a life, and the cinematic mode.
+1. Choose the base, take over the best parts of the others, and finish piece by piece.
+2. The free camera, once `src/view/camera/` is there. `play/eye.ts` stands in for it.
+3. `break-machine` with a target and `start-storm`, once the core has words for them in `questions.ts`. Both tools appear by themselves then.
+
+## Lines in files of others
+
+- `src/view/view.ts`: `thingsOf`, one method that returns `answering()` of a future. The new faces need it to stay beside a thing.
 
 ## Surprises
 
-- `docs/architecture.md` says that `awaited` stands in `main.ts`. It stands in `visit.ts` now. The page belongs to the lead, so the line is still to be changed.
+- **A strip that glows is still a chart.** Four ideas were tried, and only the one with exactly one light for each person said something. The owner then refused the page around it, not the lights.
+- **Nobody had asked whether it was a page or a game.** Two rounds of polish went into a layout that kept the skeleton of the old one. A list of functions that must not get lost had quietly become the plan of the layout.
+- **Worktrees for helpers are cut from `main`,** which is almost empty here. Every helper has to move to `claude/interface` first.
+- `docs/architecture.md` says that `awaited` stands in `main.ts`. It stands in `visit.ts` now. The page belongs to the lead.
 
 ## What a visitor can do today
 
