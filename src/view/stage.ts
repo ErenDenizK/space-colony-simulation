@@ -1364,7 +1364,8 @@ export class Stage {
     for (const [name, targets] of Object.entries({
       scene: [this.sceneTarget],
       air: [this.airTarget],
-      composed: [this.composed, this.lensed],
+      composed: [this.composed],
+      lens: [this.lensed],
       glow: [...this.downs, ...this.ups],
       developed: [this.developed],
     }))
