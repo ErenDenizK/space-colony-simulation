@@ -161,13 +161,25 @@ export function planTraffic(
 /** Meters before a corner at which people begin to turn into the next street. */
 const TURNS_WITHIN = 0.9;
 
-/** The place at some meters along a way, and the direction in which it goes on. */
-function placeOn(walk: Walk, at: number): Pick<Placement, 'x' | 'y' | 'z' | 'heading'> {
-  const here = pointOn(walk, at);
+/**
+ * The place at some meters along a way, that far to the right of its middle, and the direction in
+ * which the way goes on.
+ */
+function placeOn(
+  walk: Walk,
+  at: number,
+  side: number,
+): Pick<Placement, 'x' | 'y' | 'z' | 'heading'> {
+  const { x, y, z } = pointOn(walk, at);
   // The direction is the way from a little before to a little after, so nobody snaps around.
-  const before = pointOn(walk, Math.max(0, at - TURNS_WITHIN));
-  const after = pointOn(walk, Math.min(walk.along.at(-1)!, at + TURNS_WITHIN));
-  return { ...here, heading: Math.atan2(after.x - before.x, after.z - before.z) };
+  const from = Math.max(0, at - TURNS_WITHIN);
+  const to = Math.min(walk.along.at(-1)!, at + TURNS_WITHIN);
+  const before = pointOn(walk, from);
+  const after = pointOn(walk, to);
+  const [dx, dz] = [after.x - before.x, after.z - before.z];
+  // Where a way doubles back, this distance is short, and people turn in the middle of the way.
+  const aside = side / Math.max(1e-3, to - from);
+  return { x: x - dz * aside, y, z: z + dx * aside, heading: Math.atan2(dx, dz) };
 }
 
 function pointOn({ points, along }: Walk, at: number): Pick<Placement, 'x' | 'y' | 'z'> {
@@ -198,17 +210,12 @@ function gait(walkedMeters: number, pace: number): Movement {
 export function trafficAt(walks: readonly Walk[], seconds: number): Outsider[] {
   return walks.map((walk) => {
     const thing = { kind: walk.kind, variant: 0, structure: null, scale: 1 };
-    // Keep to the right, so that nobody walks through anybody.
-    const beside = (at: number, side: number): Pick<Placement, 'x' | 'y' | 'z' | 'heading'> => {
-      const { x, y, z, heading } = placeOn(walk, at);
-      return { x: x - Math.cos(heading) * side, y, z: z + Math.sin(heading) * side, heading };
-    };
     if (!walk.round) {
       // Whoever reaches the end of a track turns back.
       const length = walk.along.at(-1)!;
       const lap = ((seconds + walk.offset) * walk.speed) % (2 * length);
       const homeward = lap > length;
-      const place = beside(homeward ? 2 * length - lap : lap, homeward ? -1.6 : 1.6);
+      const place = placeOn(walk, homeward ? 2 * length - lap : lap, homeward ? -1.6 : 1.6);
       return {
         ...thing,
         ...place,
@@ -221,7 +228,8 @@ export function trafficAt(walks: readonly Walk[], seconds: number): Outsider[] {
     // The way is one person wide at its ends, where they turn around or go through a door.
     const toEnd = Math.min(now.atMeters, Math.max(0, round.wayMeters - now.atMeters));
     const side = ASIDE * smoothstep(0, ASIDE_WITHIN, toEnd) * (now.turned === 0 ? 1 : -1);
-    const place = beside(now.atMeters, side);
+    // Everyone keeps to the right, so that nobody walks through anybody.
+    const place = placeOn(walk, now.atMeters, side);
     return {
       ...thing,
       ...place,
