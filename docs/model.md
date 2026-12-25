@@ -199,11 +199,21 @@ A world can be the moon of a giant, and it can have other planets of its star as
 | Falling stones | The giant pulls more stones in: 1 + 2 (v/12)², with v the speed of the moon in km/s | Derived; the 12 km/s are invented | 3.6 times as many at Europa |
 | Limits, `check.ts` | A moon is lost beyond 0.49 of the giant's [Hill radius][hill], torn apart within the Roche distance, and has no solid ground above 3 W/m² of heat from tides | Theoretical; the 3 W/m² are invented | |
 
-How near the giant stands decides fates. On an airless moon of Jupiter, with 80 people and ships, 8 of 24 colonies lived for 100 years at 9 radii and 20 of 24 at 20 radii, with nothing else changed.
+How near the giant stands decides fates. On an airless moon of Jupiter, with 80 people and ships, 9 of 24 colonies lived for 100 years at 9 radii and 20 of 24 at 20 radii, with nothing else changed.
 
 **The preset Maren is imagined.** Its giant has 3 Jupiter masses and stands 11° wide in the sky, 21 times as wide as our Moon. It gives 1.20 W/m² of the 1.23 W/m² that come from below, a 60-hour day, an eclipse of up to 1.8 hours, and a tide of about 19 meters. Its air stops the belts completely. For its giant, the moon is twice as heavy as theory expects of all moons together, so it is possible but not likely.
 
 **Its rock is molten two kilometers down,** if all the heat seeps up through solid rock (`planet/below.ts`: 1,300 K, 2.5 W/m/K). So one short well there gives about 250 kW, eight times as much as on Earth, and the landing names this as a reason. What follows from such a thin crust is not simulated. If lava carried all the heat instead, it would cover the moon with 7 to 8 mm a year. In flows about ten meters thick, that buries a given place with a chance of about 7% in a century. The more heat lava carries, the thicker and colder the crust between the vents gets, as on Io, so 2 km is the thinnest that it can be. The picture shows flows far from the town, and the rules never let one arrive.
+
+Colonies alive after 100 years, with the ordinary crew and cargo, before giants and the shelter against rays existed and with them. The runs ended before the rules for the ground, smog, and kites were added, so they need a new count.
+
+| World | Before | After | Same seeds |
+| --- | --- | --- | --- |
+| Mars | 25 of 37 (68%) | 26 of 37 (70%) | 5 ended differently |
+| Venus | 28 of 41 (68%) | 25 of 41 (61%) | 7 ended differently |
+| TRAPPIST-1e | 21 of 24 (88%) | 21 of 24 (88%) | None ended differently |
+| Starless planet | 12 of 24 (50%) | 10 of 24 (42%) | 2 ended differently |
+| Maren | – | 68 of 120 (57%) | 11 of 52 losses go back to a quake of the giant |
 
 The heat of TRAPPIST-1e is now split: 0.04 W/m² of its own, which is invented, and 0.12 from tides. The starless planet has a quarter of Earth's field, because a full one, now that latitude counts, would have cut its dose to a third and made it a safe place.
 

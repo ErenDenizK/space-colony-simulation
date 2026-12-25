@@ -766,7 +766,7 @@ void wash(vec3 p, vec4 coast, vec2 fall, float foot, float away, inout Shore sho
     float place = sea / 0.17 + (wide - 0.5) * 0.9 + (ragged - 0.5) * 0.25;
     float ring = place - floor(place);
     float older = floor(place);
-    float mark = bellOf((ring - 0.5) / 0.13) * step(0.0, place) * exp(-older * 0.42) * (0.55 + 0.45 * sin(older * 2.4 + 0.5));
+    float mark = bellOf((ring - 0.5) / 0.1) * step(0.0, place) * exp(-older * 0.75) * (0.55 + 0.45 * sin(older * 2.4 + 0.5));
     shore.salt = max(shore.salt, 0.55 * calm * mix(mark, 0.12, smoothstep(0.02, 0.4, foot * uRun.w / 0.05)) * smoothstep(1.4, 0.4, sea));
   }
   if (highest < 0.12) return;
@@ -823,9 +823,11 @@ void wash(vec3 p, vec4 coast, vec2 fall, float foot, float away, inout Shore sho
 
   // Water that drains out of the sand combs it, down the slope.
   float close = smoothstep(0.05, 0.01, foot) * cover.damp * step(0.0, sea);
-  float along = dot(p.xz, vec2(-landward.y, landward.x));
-  float comb = noiseAt(vec3(along / 0.9, 0.19, dot(p.xz, landward) / 4.5), foot / 0.9).g;
-  n = bumped(n, p, 0.012 * comb * close);
+  if (close <= 0.0) return;
+  vec2 aside = vec2(-landward.y, landward.x);
+  vec3 comb = vec3(dot(p.xz, aside) / 0.9, 0.19, dot(p.xz, landward) / 4.5);
+  float ridge = noiseAt(comb + vec3(0.02, 0.0, 0.0), foot / 0.9).g - noiseAt(comb - vec3(0.02, 0.0, 0.0), foot / 0.9).g;
+  n = normalize(n - vec3(aside.x, 0.0, aside.y) * ridge / 0.036 * 0.012 * close);
 }
 
 /** Light that a film of water on the beach throws to the eye: the sky, and the star. */

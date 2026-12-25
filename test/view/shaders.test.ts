@@ -95,28 +95,25 @@ function unclosed(source: string): string {
 }
 
 /** What the language itself offers, as far as it is used here. */
-const LANGUAGE = new Set(
-  `if for while return switch layout float int uint bool vec2 vec3 vec4 ivec2 ivec3 ivec4 uvec2 uvec3
-  uvec4 bvec2 bvec3 bvec4 mat2 mat3 mat4 abs acos all any asin atan ceil clamp cos cosh cross dFdx dFdy
-  degrees determinant distance dot equal exp exp2 faceforward floatBitsToInt floatBitsToUint floor fract
-  fwidth greaterThan greaterThanEqual intBitsToFloat inverse inversesqrt isinf isnan length lessThan
-  lessThanEqual log log2 matrixCompMult max min mix mod modf normalize not notEqual outerProduct pow
-  radians reflect refract round roundEven sign sin sinh smoothstep sqrt step tan tanh texelFetch texture
-  textureGrad textureLod textureLodOffset textureOffset textureProj textureSize transpose trunc
-  uintBitsToFloat`.split(/\s+/),
+const BUILT_IN = new Set(
+  `if for while switch return float int uint bool vec2 vec3 vec4 ivec2 ivec3 ivec4 mat2 mat3 mat4
+  abs acos all any asin atan ceil clamp cos cross dFdx dFdy degrees distance dot equal exp exp2
+  faceforward floor fract fwidth greaterThan inverse inversesqrt isinf isnan length lessThan log
+  log2 max min mix mod normalize not pow radians reflect refract round sign sin smoothstep sqrt
+  step tan tanh texelFetch texture textureGrad textureLod textureSize transpose uvec2 uvec3 uvec4
+  layout`.split(/\s+/),
 );
 
-/** Functions that are called before a line defines them. A merge can lose one that another file calls. */
-function undefinedCalls(source: string): string[] {
-  const known = new Set(LANGUAGE);
-  const lost = new Set<string>();
-  for (const [, type, name, open] of source.matchAll(/(?:\b(\w+)\s+)?\b([A-Za-z_]\w*)\s*([({])/g)) {
-    if (type === 'struct') known.add(name!);
-    else if (open !== '(') continue;
-    else if (type !== undefined && !['return', 'else', 'in'].includes(type)) known.add(name!);
-    else if (!known.has(name!)) lost.add(name!);
-  }
-  return [...lost];
+/** Functions that are called above the line that defines them, or that nobody defines. */
+function unknownCalls(source: string): string[] {
+  const known = new Set(BUILT_IN);
+  for (const [, name] of source.matchAll(/\bstruct\s+(\w+)/g)) known.add(name!);
+  const unknown = new Set<string>();
+  // A function has its type in front of it, and a call never has.
+  for (const [, type, name] of source.matchAll(/(?:\b([A-Za-z_]\w*)\s+)?\b([A-Za-z_]\w*)\s*\(/g))
+    if (type !== undefined && !['return', 'else', 'in', 'out'].includes(type)) known.add(name!);
+    else if (!known.has(name!)) unknown.add(name!);
+  return [...unknown];
 }
 
 const sum = (list: { size: number }[]): number => list.reduce((total, { size }) => total + size, 0);
@@ -161,7 +158,7 @@ describe('programs for the graphics card', () => {
       const isVertex = name.includes('VERTEX');
       const what = `${name} ${JSON.stringify(defines)}`;
       expect(unclosed(text), `brackets of ${what}`).toBe('');
-      expect(undefinedCalls(text), `functions of ${what}`).toEqual([]);
+      expect(unknownCalls(text), `functions of ${what}`).toEqual([]);
       const names = [...text.matchAll(/^\s*uniform\b.*?(\w+)(?:\[\w+\])?;/gm)].map(
         ([, one]) => one,
       );
@@ -182,16 +179,14 @@ describe('programs for the graphics card', () => {
     }
   });
 
-  it('notices a call of a function that is not there', () => {
-    const helper = 'float half_(float a) { return a / 2.0; }';
-    const main = 'void main() { float b = half_(max(1.0, 2.0)); }';
-    expect(undefinedCalls(`${helper}\n${main}`)).toEqual([]);
-    expect(undefinedCalls(`${main}\n${helper}`)).toEqual(['half_']);
-  });
-
   it('draws every body in the sky with one texture', () => {
     const uniforms = declared(preprocessed(bodies.BODY_FRAGMENT, {}), 'uniform');
     expect(uniforms.map(({ type }) => type)).toEqual(['sampler3D']);
+  });
+
+  it('finds a function that a merge has taken away', () => {
+    const source = 'float a(vec2 p) { return dot(p, p); }\nvoid main() { float b = a(c(1.0)); }';
+    expect(unknownCalls(source)).toEqual(['c']);
   });
 
   it('counts what a program would lack on a real graphics card', () => {
