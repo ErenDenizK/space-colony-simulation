@@ -18,7 +18,6 @@ import {
   Matrix4,
   Sphere,
   Vector3,
-  type Camera,
   type PerspectiveCamera,
   type RawShaderMaterial,
 } from 'three';
@@ -28,6 +27,16 @@ import { POSE, writePose, type Movement } from './objects/motions.ts';
 
 /** Largest error of a mesh on the screen, in device pixels. */
 const ERROR_PIXELS = 0.75;
+/** What `rests` holds for a copy that stands still. */
+const STILL = 255;
+/** So many steps after its last move, a copy counts as still again. About a second. */
+const RESTED = 7;
+
+/**
+ * Which copies a shadow map asks for: all, those that stand still, those that move, or those that
+ * have just come to rest.
+ */
+export type Casters = 'all' | 'still' | 'moving' | 'rested';
 
 export interface ModelMaterials {
   solid: RawShaderMaterial;
@@ -85,6 +94,12 @@ interface Batch {
   spheres: Float32Array;
   /** The largest side of any copy, in meters. */
   size: number;
+  /**
+   * For shadow maps, how often in a row each copy that moved was found resting, or `STILL`. Null for
+   * what never moves. Beside it, the poses at the last look. See `sortOut`.
+   */
+  rests: Uint8Array | null;
+  seenPoses: Float32Array;
   levels: (Shown | null)[];
   /** Which mesh each copy showed last. */
   last: Int8Array;
@@ -169,6 +184,43 @@ export class Copies {
     batch.posesChanged = true;
   }
 
+  /**
+   * Finds out which copies move, so that maps of shadows can keep the picture of all others. A copy
+   * moves from the first change of its pose until it has rested for a while. With `anew`, whatever
+   * rests now counts as still. Returns the middle and radius of each copy that stood still until
+   * now, and whether any has come to rest.
+   */
+  sortOut(anew: boolean): { left: Sphere[]; hasRested: boolean } {
+    const left: Sphere[] = [];
+    let hasRested = false;
+    for (const batch of this.batches.values()) {
+      const { rests, seenPoses, poses, spheres } = batch;
+      if (!rests) continue;
+      this.settle(batch);
+      for (let i = 0; i < batch.count; i += 1) {
+        const at = i * POSE;
+        let hasMoved = batch.motions[i] !== undefined && 'live' in batch.motions[i]!;
+        for (let k = at; k < at + POSE; k += 1)
+          if (seenPoses[k] !== poses[k]) {
+            seenPoses[k] = poses[k]!;
+            hasMoved = true;
+          }
+        const before = rests[i]!;
+        // Where a whole map is drawn anew, a jump from one moment to another is no movement.
+        if (anew && before >= RESTED) rests[i] = STILL;
+        else if (hasMoved) {
+          if (before >= RESTED)
+            left.push(new Sphere(new Vector3().fromArray(spheres, i * 4), spheres[i * 4 + 3]));
+          rests[i] = 0;
+        } else if (before !== STILL) {
+          rests[i] = before >= RESTED ? STILL : before + 1;
+          if (rests[i] === RESTED) hasRested = true;
+        }
+      }
+    }
+    return { left, hasRested };
+  }
+
   private batchFor(model: ObjectModel, count: number): Batch {
     const old = this.batches.get(model);
     if (old && old.capacity >= count) return old;
@@ -187,6 +239,8 @@ export class Copies {
       posesChanged: false,
       spheres: new Float32Array(capacity * 4),
       size: 0,
+      rests: model.joints ? new Uint8Array(capacity).fill(STILL) : null,
+      seenPoses: new Float32Array(model.joints ? capacity * POSE : 0),
       levels: model.levels.map(() => null),
       last: new Int8Array(capacity),
       stale: true,
@@ -250,7 +304,7 @@ export class Copies {
       instanced.instanceMatrix = places;
       instanced.frustumCulled = false;
       instanced.matrixAutoUpdate = false;
-      instanced.count = 0;
+      show(instanced, 0);
       parent.add(instanced);
       return instanced;
     };
@@ -332,37 +386,52 @@ export class Copies {
       for (let i = 0; i < count; i += 1) if (last[i] === level) rows.push(i);
       const shown = batch.levels[level] ?? (rows.length > 0 ? this.shownAt(batch, level) : null);
       if (!shown) return;
-      for (const mesh of shown.seen) mesh.count = rows.length;
+      for (const mesh of shown.seen) show(mesh, rows.length);
       shown.shows = rows;
       gather(batch, rows, shown.rows);
     });
   }
 
   /**
-   * Chooses what a shadow map draws: only what its camera sees, and nothing smaller than `least`.
-   * `texel` is the size of one point of the map. Both are in meters.
+   * Chooses what a shadow map draws: only what lies in `beam`, and nothing smaller than `least`.
+   * `texel` is the size of one point of the map. Both are in meters. Returns whether there is any.
    */
-  chooseCasters(camera: Camera, least: number, texel: number): void {
-    this.frustum.setFromProjectionMatrix(
-      new Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
-    );
+  chooseCasters(beam: Frustum, least: number, texel: number, which: Casters = 'all'): boolean {
     const sphere = new Sphere();
+    let isAny = false;
     for (const batch of this.batches.values()) {
       this.settle(batch);
       const rows: number[] = [];
       if (batch.size >= least)
         for (let i = 0; i < batch.count; i += 1) {
+          if (!isWanted(which, batch.rests?.[i] ?? STILL)) continue;
           sphere.center.fromArray(batch.spheres, i * 4);
           sphere.radius = batch.spheres[i * 4 + 3]!;
-          if (this.frustum.intersectsSphere(sphere)) rows.push(i);
+          if (beam.intersectsSphere(sphere)) rows.push(i);
         }
       const level = rows.length > 0 ? this.available(batch, texel * 0.7, false) : -1;
       const shown = level >= 0 ? this.shownAt(batch, level) : null;
-      if (shown) gather(batch, rows, shown.casters);
+      if (shown) {
+        gather(batch, rows, shown.casters);
+        isAny = true;
+      }
       for (const other of batch.levels)
-        if (other) other.depth.count = other === shown ? rows.length : 0;
+        if (other) show(other.depth, other === shown ? rows.length : 0);
     }
+    return isAny;
   }
+}
+
+function isWanted(which: Casters, rests: number): boolean {
+  if (which === 'all') return true;
+  if (which === 'rested') return rests === RESTED;
+  return which === 'still' ? rests >= RESTED : rests < RESTED;
+}
+
+/** Sets how many copies a mesh shows. Without any, three.js should not even look at it. */
+function show(mesh: InstancedMesh, count: number): void {
+  mesh.count = count;
+  mesh.visible = count > 0;
 }
 
 /** Copies some rows of a batch to the graphics card. */
