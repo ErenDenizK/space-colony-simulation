@@ -140,6 +140,8 @@ export interface Watch {
   walked: number;
   /** Whether they are seen and walk. Nobody notices if they stand somewhere else otherwise. */
   seen: boolean;
+  /** Whether they have to be at their places of this moment all the same, because a tool asks. */
+  exact: boolean;
   /** Whether the years are passing. */
   playing: boolean;
   /** Whether the visitor asked for less movement. Then nobody walks. */
@@ -596,15 +598,17 @@ export class ShownColony {
   }
 
   /** Fits the people outside to the day. While years pass, that happens a few times a second. */
-  private sendOut(closeUp: boolean, { walked, seen, playing, calm }: Watch): void {
+  private sendOut(closeUp: boolean, { walked, seen, exact, playing, calm }: Watch): void {
     const { state, plan, planned, target, day, hour } = this;
     this.watched = { closeUp, playing, calm };
     const key = `${playing} ${day} ${hour?.toFixed(3)} ${closeUp && target?.placement} ${this.followed}`;
-    // Each plan takes many milliseconds, so what nobody sees waits until the eye is low enough.
-    this.isOutdated = planned !== null && planned.key !== key && (this.isOutdated || !seen);
-    if (this.isOutdated && !seen) return;
+    // Each plan takes many milliseconds, so it waits until the eye is low enough to see it.
+    const mayWait = !seen && !exact;
+    this.isOutdated = planned !== null && planned.key !== key && (this.isOutdated || mayWait);
+    if (this.isOutdated && mayWait) return;
     const anew =
       !planned ||
+      !seen ||
       this.isOutdated ||
       calm ||
       walked < planned.seconds ||
@@ -742,7 +746,7 @@ export class ShownColony {
   /** Lets people walk on and rotors turn. Returns false if nothing moves. */
   walk(walked: number, shadows: boolean): boolean {
     const { isOutdated } = this;
-    this.sendOut(this.watched.closeUp, { ...this.watched, walked, seen: true });
+    this.sendOut(this.watched.closeUp, { ...this.watched, walked, seen: true, exact: false });
     // Those who were outside when the eye last saw them have to leave, even if nobody follows.
     const { lookout, aloft } = this.plan;
     if (!isOutdated && this.traffic.isEmpty && this.rotors.length === 0 && !lookout && !aloft)
@@ -867,7 +871,7 @@ export class ShownColony {
     const last = this.planned.seconds;
     const walked = Math.max(last, this.walkedTo);
     this.planned.seconds = -Infinity;
-    this.sendOut(closeUp, { walked, seen: true, playing: false, calm });
+    this.sendOut(closeUp, { walked, seen: true, exact: true, playing: false, calm });
     if (this.planned.seconds === -Infinity) this.planned.seconds = last;
     this.move(this.walkedTo, false);
   }
