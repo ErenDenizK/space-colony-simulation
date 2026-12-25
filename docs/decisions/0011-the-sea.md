@@ -1,4 +1,4 @@
-# 0009: A sea made by the wind
+# 0011: A sea made by the wind
 
 - **Status:** accepted
 - **Date:** 2026-12-25

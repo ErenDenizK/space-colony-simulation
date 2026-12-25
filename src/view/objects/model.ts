@@ -30,8 +30,20 @@ export const FINISH = {
   rock: 5,
   /** Glass or clear film that the eye sees through. */
   film: 6,
+  /**
+   * Parts of a person indoors, lit like a room. Their paint is a share of a color that each copy
+   * brings along. See `src/view/objects/people.ts`.
+   */
+  skin: 7,
+  hair: 8,
+  top: 9,
+  trousers: 10,
 } as const;
 export type Finish = (typeof FINISH)[keyof typeof FINISH];
+
+/** Whether the lamps of a room light a finish. */
+export const isIndoors = (finish: number): boolean =>
+  finish === FINISH.room || finish >= FINISH.skin;
 
 /** Most lamps that one object can light separately. */
 export const MAX_LAMPS = 8;

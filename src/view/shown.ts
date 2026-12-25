@@ -5,22 +5,27 @@ import { smoothstep } from '../core/math.ts';
 import { DAYS_PER_YEAR, type ColonyState } from '../core/colony/types.ts';
 import type { Planet } from '../core/planet/parameters.ts';
 import type { PlanetFacts } from '../core/planet/physics.ts';
-import { companyOf, lifeAtHome, poseOf } from './household.ts';
+import { companyOf, lifeAtHome, placeFor, poseOf, skinOf } from './household.ts';
 import { fitPattern } from './look.ts';
+import { benchOn, isEvening, pennantAt, sittersOn } from './bench.ts';
+import { heapAt, heapGrowth, standOn, stonesOn } from './lookout.ts';
 import { NeglectRecord, packNeglect } from './neglect.ts';
 import { objectModel } from './objects/catalog.ts';
 import { MAX_LAMPS } from './objects/model.ts';
-import { figureOf } from './objects/people.ts';
-import { planSettlement, type Placement, type SettlementPlan } from './settlement.ts';
+import { figureOf, RESIDENTS } from './objects/people.ts';
+import { rotorOf, turned, type Rotor } from './rotors.ts';
+import { footprint, planSettlement, type Placement, type SettlementPlan } from './settlement.ts';
 import { starDirection } from './sky.ts';
 import type { Terrain } from './terrain.ts';
 import type { TargetWindow, Town } from './town.ts';
 import { planTraffic, trafficAt, type Walk } from './traffic.ts';
-import { assignWindows, windowLights, type Stay } from './windows.ts';
+import { assignWindows, atWork, windowLights, type Stay } from './windows.ts';
 import { groundAt, shoreAt, type WorldData } from './world.ts';
 
 /** Days that a new structure takes to rise in the picture. */
 const RISE_DAYS = 40;
+/** Hour at which the last light stands beside the town, as a share of the day. */
+const EVENING = 0.77;
 /** How far from the target window people are drawn in their rooms, in meters. */
 const SIGHT = 100;
 /** Within this distance, families are drawn together, in meters. */
@@ -66,6 +71,13 @@ export class ShownColony {
   /** Days on which a ship came down. */
   private readonly landings: number[];
   private walks: Walk[] = [];
+  private rotors: Rotor[] = [];
+  /** Who comes to the bench on the heap in these evenings. */
+  private sitters: number[] = [];
+  /** Where the wind comes from, as an angle around y. */
+  private readonly windward: number;
+  /** Size of the heap of soil on any day. */
+  private readonly growth: (day: number) => number;
   private lights: Float32Array = new Float32Array(0);
   private shownKey = '';
   private day = 0;
@@ -75,7 +87,12 @@ export class ShownColony {
     this.place = place;
     this.town = town;
     this.state = state;
-    const { planet, world, terrain } = place;
+    const { planet, facts, world, terrain } = place;
+    this.growth = heapGrowth(state, ({ kind, id }) => {
+      const { width, depth } = footprint(kind, id);
+      return width * depth;
+    });
+    const evening = facts.star ? starDirection(planet.parameters, facts, EVENING) : null;
     this.plan = planSettlement(
       state.structures,
       (x, z) => {
@@ -90,7 +107,14 @@ export class ShownColony {
       world.look.cloudWorld ? null : fitPattern(world.look.pattern, world.against),
       world.front,
       planet.id,
+      {
+        glow: evening && Math.atan2(evening.x, evening.z),
+        scale: this.growth(state.clock.day),
+      },
     );
+    this.windward =
+      this.plan.placements.find(({ kind }) => kind === 'wind-turbine')?.heading ??
+      this.plan.front + 1.1;
     this.stays = assignWindows(state.people, state.clock.day);
     this.neglect = new NeglectRecord(state);
     this.landings = [
@@ -178,6 +202,7 @@ export class ShownColony {
     const { state, plan } = this;
     this.day = day;
     this.clock = clock;
+    this.sitters = sittersOn(state, day);
     const lights = windowLights({
       placements: plan.placements,
       structures: state.structures,
@@ -201,10 +226,19 @@ export class ShownColony {
     const { state, plan, lights } = this;
     const inside = closeUp ? this.households() : [];
     const flying = this.shipHeight();
+    const wind = this.place.facts.site.windMetersPerSecond;
+    this.rotors = [];
     const placements = [
-      ...plan.placements.map((p) =>
-        p.kind === 'landing-ship' && flying ? { ...p, y: p.y + flying } : p,
-      ),
+      ...plan.placements.map((p, row) => {
+        if (p.kind === 'landing-ship' && flying) return { ...p, y: p.y + flying };
+        if (p.kind === 'electronics-works' && atWork(this.hour) && lights[row * MAX_LAMPS]! > 0)
+          return { ...p, kind: 'staffed-electronics-works' as const };
+        if (p.kind !== 'wind-turbine' || this.growthOf(p) < 1) return p;
+        const rotor = rotorOf(p, state, this.day, wind);
+        if (!rotor) return p;
+        this.rotors.push(rotor);
+        return { ...p, kind: 'wind-mast' as const, variant: 0 };
+      }),
       ...inside.map((p) => p.placement),
     ];
     const allLights = new Float32Array(placements.length * MAX_LAMPS);
@@ -223,6 +257,8 @@ export class ShownColony {
         return `${Math.round(this.growthOf(p) * 20)}`;
       }),
       flying,
+      placements.filter(({ kind }) => kind === 'staffed-electronics-works').length,
+      this.rotors.map(({ placement }) => placement.structure).join('/'),
       ...wear,
       ...inside.map(
         ({ key, placement }) => `${key}/${placement.variant}/${placement.scale.toFixed(2)}`,
@@ -239,23 +275,55 @@ export class ShownColony {
     }
     this.town.setLights(allLights, this.target);
     const goal = this.target ? plan.placements[this.target.placement]! : { x: 0, z: 0 };
-    this.walks = planTraffic(
-      state,
-      plan,
-      this.stays,
-      this.day,
-      this.hour,
-      (x, z) => groundAt(this.place.world, this.place.terrain, x, z),
-      goal,
-    );
-    this.town.setTraffic(trafficAt(this.walks, walked));
+    this.walks = planTraffic(state, plan, this.stays, this.day, this.hour, this.ground, goal);
+    this.move(walked, true);
   }
 
-  /** Lets the people outside walk on. Returns false if nobody is there. */
+  /** Lets people walk on and rotors turn. Returns false if nothing moves. */
   walk(walked: number, shadows: boolean): boolean {
-    if (this.walks.length === 0) return false;
-    this.town.setTraffic(trafficAt(this.walks, walked), shadows);
+    if (this.walks.length + this.rotors.length === 0 && !this.plan.lookout) return false;
+    this.move(walked, shadows);
     return true;
+  }
+
+  private readonly ground = (x: number, z: number): number =>
+    groundAt(this.place.world, this.place.terrain, x, z);
+
+  /** Size of the heap of soil on the shown day, against its shape. */
+  get heap(): number {
+    return this.growth(this.day);
+  }
+
+  /** Where somebody stands who looks at the town from the heap, and what they look at. */
+  lookout(heap = this.heap): { eye: Vector3; target: Vector3 } | null {
+    const { lookout } = this.plan;
+    if (!lookout) return null;
+    const { eye, target } = standOn(lookout, heap, this.ground);
+    return { eye: new Vector3(...eye), target: new Vector3(...target) };
+  }
+
+  private move(walked: number, shadows: boolean): void {
+    const { lookout } = this.plan;
+    const moving = [...trafficAt(this.walks, walked), ...turned(this.rotors, walked)];
+    const { heap } = this;
+    if (lookout && heap > 0.05) {
+      const scenery = { structure: null, variant: 0 };
+      moving.push({ ...scenery, ...heapAt(lookout, heap, this.ground), kind: 'spoil-heap' });
+      for (const stone of stonesOn(lookout, heap, this.ground))
+        moving.push({ ...scenery, ...stone, kind: 'boulder' });
+      const { facts } = this.place;
+      const isDark = this.hour !== null && this.hour > 0.27 && this.hour < 0.7;
+      const isLit = this.sitters.length > 0 && !isDark;
+      const neglect = packNeglect(this.neglect.at(null, this.day));
+      moving.push(
+        ...benchOn(lookout, heap, this.ground, {
+          sitters: isEvening(this.hour) ? this.sitters : [],
+          pennant: pennantAt(facts.site, facts.gravity, walked),
+          wind: this.windward,
+        }).map((thing) => ({ ...thing, dark: thing.kind === 'bench' && !isLit, neglect })),
+      );
+    }
+    this.town.setTraffic(moving, shadows);
   }
 
   /** How neglected a thing looks, packed into one number. Rocks and people never do. */
@@ -306,18 +374,28 @@ export class ShownColony {
       const { stands } = objectModel(home.kind, home.variant);
       const sin = Math.sin(home.heading);
       const cos = Math.cos(home.heading);
+      const taken: number[] = [];
       for (const [i, id] of [owner.id, ...company].entries()) {
-        const stand = stands[i];
         const person = state.people[id]!;
         const ageYears = (this.day - person.bornDay) / DAYS_PER_YEAR;
-        if (!stand || ageYears < 2) continue;
+        if (ageYears < 2) continue;
         const pose = poseOf(
           person,
-          { first: i === 0, company: company.length > 0, bench: !stands[0]!.seated },
+          {
+            first: i === 0,
+            company: company.length > 0,
+            tasks: stands.map(({ task, low }) => (low ? undefined : task)),
+          },
           life,
           ageYears,
         );
-        const figure = figureOf({ key: id, female: person.female, ageYears }, pose, stand.seated);
+        const skin = skinOf(state.people, id);
+        const looks = { key: id, skin, female: person.female, ageYears };
+        const place = placeFor(RESIDENTS[figureOf(looks, pose).variant]!, stands, taken);
+        const stand = stands[place];
+        if (!stand) continue;
+        taken.push(place);
+        const figure = figureOf(looks, pose, stand.seated);
         const [dx, dy, dz] = stand.at;
         found.push({
           key: `person ${id}`,
@@ -332,6 +410,7 @@ export class ShownColony {
             heading: home.heading + stand.heading,
             scale: figure.scale,
             host: row,
+            dyes: figure.dyes,
           },
         });
       }

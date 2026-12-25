@@ -10,6 +10,7 @@
 import type { Structure, StructureKind } from '../core/colony/types.ts';
 import { clamp, smoothstep } from '../core/math.ts';
 import { RandomStream } from '../core/random.ts';
+import { chooseLookout, heapAt, type Lookout } from './lookout.ts';
 import type { Pattern } from './look.ts';
 import { objectModel, type ObjectKind } from './objects/catalog.ts';
 import { planPaths, type WornPath } from './paths.ts';
@@ -23,6 +24,8 @@ export interface Placement {
   y: number;
   z: number;
   heading: number;
+  /** Turn around its own forward axis, in radians. */
+  roll?: number;
   scale: number;
   /** Day on which a new structure takes the place of this fallen one. */
   until?: number;
@@ -30,6 +33,13 @@ export interface Placement {
   from?: number;
   /** Row of the house whose lamps light it, for people indoors. */
   host?: number;
+  /** For what moves outside: whether its lamps are off, and how neglected it looks, packed. */
+  dark?: boolean;
+  neglect?: number;
+  /** It stands on the heap of soil, so what is heaped around it has that color too. */
+  dug?: boolean;
+  /** Colors of a person indoors, as `figureOf` packs them. */
+  dyes?: number;
 }
 
 export interface SettlementPlan {
@@ -38,7 +48,20 @@ export interface SettlementPlan {
   paths: WornPath[];
   /** Direction that the homes look toward, as an angle around y. */
   front: number;
+  /** Where people go to look at their town. Null where nobody digs. */
+  lookout: Lookout | null;
 }
+
+/** What the town needs to know about its heap of soil before it is laid out. */
+export interface HeapPlan {
+  /** Direction of the evening light as an angle around y, or null without a star. */
+  glow: number | null;
+  /** Its size at the end, against the shape in `lookout.ts`. */
+  scale: number;
+}
+
+/** Day by which rovers have worn a track to the heap. */
+const HEAP_FROM = 500;
 
 /** Height of the ground at a place, and whether anything can stand there. */
 export type GroundProbe = (
@@ -63,6 +86,8 @@ interface Unit {
   /** Meters to the right of the middle, and ahead of it. */
   right: number;
   ahead: number;
+  /** Turn against the others, in radians. */
+  turn?: number;
 }
 
 const rows = (across: number, along: number, right: number, forward: number): Unit[] =>
@@ -75,10 +100,16 @@ const rows = (across: number, along: number, right: number, forward: number): Un
 const UNITS: Partial<Record<ObjectKind, readonly Unit[]>> = {
   // About 600 square meters of beds.
   greenhouse: rows(2, 3, 17.6, 6.4),
+  // About 2,000 square meters of film. People paced the rows off, so no two of them line up.
+  'solar-field': rows(2, 7, 30.2, 9.1).map(({ right, ahead }, i) => ({
+    right: right + 0.8 * Math.sin(i * 2.4 + 1),
+    ahead: ahead + 0.45 * Math.sin(i * 4.1),
+    turn: 0.022 * Math.sin(i * 1.7),
+  })),
 };
 
 /** Space that a structure takes, in meters. */
-function footprint(kind: ObjectKind, variant: number): { width: number; depth: number } {
+export function footprint(kind: ObjectKind, variant: number): { width: number; depth: number } {
   const { width, depth } = objectModel(kind, variant);
   const units = UNITS[kind] ?? [{ right: 0, ahead: 0 }];
   return {
@@ -109,7 +140,7 @@ function unitsOf(
       x: x + at.x,
       y: heightAt(x + at.x + step.x, z + at.z + step.z),
       z: z + at.z,
-      heading,
+      heading: heading + (unit.turn ?? 0),
       scale: 1,
     };
   });
@@ -419,10 +450,12 @@ export function planSettlement(
   pattern: Pattern | null,
   front: number,
   key: string,
+  /** What people dig out. */
+  heap: HeapPlan = { glow: null, scale: 1 },
 ): SettlementPlan {
   return pattern === null
     ? planFloating(structures, front, key)
-    : planOnGround(structures, probe, pattern, front, key);
+    : planOnGround(structures, probe, pattern, front, key, heap);
 }
 
 /** Days that people need to clear a wreck away before they build in its place. */
@@ -434,6 +467,7 @@ function planOnGround(
   pattern: Pattern,
   front: number,
   key: string,
+  heap: HeapPlan,
 ): SettlementPlan {
   const slots = groundSlots(pattern, front, probe, key);
   const next: Record<District, number> = {
@@ -538,9 +572,32 @@ function planOnGround(
     if (fell !== undefined) wrecks.push({ day: fell, structure: structure.id, slot: chosen });
     settle(structure, chosen);
   }
+  const lookout = chooseLookout(
+    placements.map(({ kind, variant, x, y, z }) => {
+      const { width, depth } = objectModel(kind, variant);
+      return { x, y, z, radius: Math.hypot(width, depth) / 2, home: kind === 'house' };
+    }),
+    front,
+    heap.glow,
+    (x, z) => {
+      const { y, steep, wet } = probe(x, z);
+      return { y, firm: !steep && !wet };
+    },
+  );
+  if (lookout) {
+    const at = heapAt(lookout, heap.scale, (x, z) => probe(x, z).y);
+    placements.push({ ...at, kind: 'spoil-heap', variant: 0, structure: null, from: HEAP_FROM });
+    const { sin, cos } = { sin: Math.sin(at.heading), cos: Math.cos(at.heading) };
+    for (const along of [-50, -20, 10, 40])
+      taken.push({
+        x: at.x + sin * along * heap.scale,
+        z: at.z + cos * along * heap.scale,
+        r: 34 * heap.scale,
+      });
+  }
   const paths = planPaths(placements, key);
   scatterBoulders(placements, probe, free, key);
-  return { placements, paths, front };
+  return { placements, paths, front, lookout };
 }
 
 /** Leaves loose rock where nobody has cleared it away: more of it farther out. */
@@ -687,5 +744,5 @@ function planFloating(
       from: Math.max(from, before),
     });
   }
-  return { placements, paths: [], front };
+  return { placements, paths: [], front, lookout: null };
 }

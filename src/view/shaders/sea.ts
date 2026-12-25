@@ -29,10 +29,10 @@ float swellHeight(vec2 at, float depth, float grid) {
 /** Everything that makes the look of the water. Needs `AIR` and `LIGHT`. */
 export const WATER = /* glsl */ `
 #define CHOPS ${CHOP_LAYERS}
-#define FARS ${FAR_LAYERS}
+#define LAYERS ${CHOP_LAYERS + FAR_LAYERS} // with the two that stand for the long waves far away
 #define SEA_LAMPS ${SEA_LAMPS}
 uniform sampler2D uChop; // slope along and across the wind, height, square of the slope
-uniform vec4 uChopPlace[CHOPS + FARS]; // axis along the wind over the width of a tile, offset; the last two stand for the long waves
+uniform vec4 uChopPlace[LAYERS]; // axis along the wind over the width of a tile, offset
 uniform vec4 uChopSlope; // mean square slope of each layer
 uniform vec4 uRipple; // mean square slope of the smallest waves, share mirrored from above, foam streaks, unused
 uniform vec4 uCaps; // where whitecaps begin, in deviations; their share; unused; time, as a share of a long while
@@ -205,7 +205,7 @@ Waves wavesAt(vec2 at, vec2 across, vec2 along, float away, float depth, float g
     w.crest *= near;
     w.lost *= 1.0 - far;
     visible *= 1.0 - far;
-    for (int i = CHOPS; i < CHOPS + FARS; i++) {
+    for (int i = CHOPS; i < LAYERS; i++) {
       vec4 wide = chopAt(at, across, along, pixel, uChopPlace[i]);
       w.slope += wide.xy * sqrt(0.5 * far * tall);
       w.lost += wide.w * 0.5 * far * tall;

@@ -38,7 +38,7 @@ export interface ModelMaterials {
 export interface Copy {
   model: ObjectModel;
   matrix: Matrix4;
-  /** Row of the light table, packed neglect, chance, and tone. */
+  /** Row of the light table, packed neglect, chance, and tone or the colors of a person. */
   state: readonly [number, number, number, number];
   scale: number;
 }

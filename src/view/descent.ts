@@ -22,6 +22,8 @@ export interface DescentPath {
   floating: boolean;
   /** Returns the height of the ground near the settlement. */
   ground: (x: number, z: number) => number;
+  /** Somewhere to stand on the way, at the height of a person's eyes. */
+  stand?: { eye: Vector3; target: Vector3 };
   /** Least angle above the window along the way, so that roofs pass below the eye. */
   over?: Float32Array;
 }
@@ -112,13 +114,38 @@ function fieldOfViewFor(aspect: number): number {
   return aspect < 1 ? lerp(36, 52, clamp((1 - aspect) / 0.5, 0, 1)) : 36;
 }
 
-/** Where the eye is above the ground, with the angle by which it looks down on the window. */
-function placeAt(path: DescentPath, e: number, aspect: number) {
-  const start = path.radius * ORBIT_RADII;
-  // A narrow screen stays farther away, so that the whole window fits.
+/** How much of the way before and after the place to stand leads there. */
+const STAND_BEFORE = 0.34;
+const STAND_AFTER = 0.2;
+
+/** Share by which the way bends to the place to stand, from 0 to 1. */
+function nearStand(e: number, at: number): number {
+  return e < at
+    ? smoothstep(at - STAND_BEFORE, at, e)
+    : 1 - smoothstep(at, Math.min(1, at + STAND_AFTER), e);
+}
+
+/** Closest distance to the window. A narrow screen stays farther away, so that all of it fits. */
+function closestFor(aspect: number): number {
   const half = Math.tan((fieldOfViewFor(aspect) * Math.PI) / 360);
-  const closest = Math.max(CLOSEST, LEAST_WIDTH / (2 * half * aspect));
-  const distance = start * Math.pow(closest / start, e);
+  return Math.max(CLOSEST, LEAST_WIDTH / (2 * half * aspect));
+}
+
+/** Where the place to stand comes on the way, with its angles around the window. */
+function standAt(path: DescentPath, aspect: number) {
+  if (!path.stand) return null;
+  const start = path.radius * ORBIT_RADII;
+  const to = path.stand.eye.clone().sub(path.window);
+  const distance = to.length();
+  return {
+    e: Math.log(distance / start) / Math.log(closestFor(aspect) / start),
+    steep: Math.asin(to.y / distance),
+    angle: Math.atan2(to.x, to.z),
+  };
+}
+
+/** The way as it would be without a place to stand, in angles around the window. */
+function anglesAt(path: DescentPath, e: number): { steep: number; angle: number } {
   // High above the settlement at first, and level with the window at the end.
   let steep = path.floating
     ? lerp(0.86, 0.02, smoothstep(0.05, 0.72, e))
@@ -126,7 +153,22 @@ function placeAt(path: DescentPath, e: number, aspect: number) {
   // The larger of the two, without a kink where they meet.
   if (path.over) steep = Math.pow(steep ** 6 + overAt(path.over, e) ** 6, 1 / 6);
   const swing = turn(path.heading, path.orbitHeading) * (1 - smoothstep(0.1, 0.86, e));
-  const angle = path.heading + swing + 0.24 * smoothstep(0.55, 1, e);
+  return { steep, angle: path.heading + swing + 0.24 * smoothstep(0.55, 1, e) };
+}
+
+/** Where the eye is above the ground. */
+function placeAt(path: DescentPath, e: number, aspect: number) {
+  const start = path.radius * ORBIT_RADII;
+  const distance = start * Math.pow(closestFor(aspect) / start, e);
+  let { steep, angle } = anglesAt(path, e);
+  const stand = standAt(path, aspect);
+  let near = 0;
+  if (stand) {
+    near = nearStand(e, stand.e);
+    const without = anglesAt(path, stand.e);
+    steep += (stand.steep - without.steep) * near;
+    angle += turn(without.angle, stand.angle) * near;
+  }
   const level = Math.cos(steep) * distance;
   return {
     x: path.window.x + Math.sin(angle) * level,
@@ -134,15 +176,29 @@ function placeAt(path: DescentPath, e: number, aspect: number) {
     z: path.window.z + Math.cos(angle) * level,
     distance,
     start,
+    near,
   };
+}
+
+/** Where on the way, from 0 to 1, the eye comes to the place to stand. Null without one. */
+export function restOn(path: DescentPath, aspect: number): number | null {
+  const stand = standAt(path, aspect);
+  if (!stand) return null;
+  let [low, high] = [0, 1];
+  for (let i = 0; i < 40; i += 1) {
+    const middle = (low + high) / 2;
+    if (ease(middle) < stand.e) low = middle;
+    else high = middle;
+  }
+  return low;
 }
 
 /** The eye at one point of the way, from 0 in orbit to 1 at the glass. */
 export function descentPose(path: DescentPath, s: number, aspect: number): EyePose {
   const e = ease(s);
-  const { x, y, z, distance, start } = placeAt(path, e, aspect);
+  const { x, y, z, distance, start, near } = placeAt(path, e, aspect);
   const position = new Vector3(x, y, z);
-  if (!path.floating && distance < 6000) {
+  if (!path.floating && distance < 6000 && near < 1) {
     // Never fly through a hill.
     const floor = path.ground(position.x, position.z) + Math.min(1.5, distance * 0.2);
     const lift = floor - position.y;
@@ -166,13 +222,18 @@ export function descentPose(path: DescentPath, s: number, aspect: number): EyePo
   // Look slightly past the settlement on the way in, so that the horizon stays in view.
   const target = path.window.clone();
   target.y -= 0.08 * smoothstep(0.8, 1, e);
+  if (path.stand) target.lerp(path.stand.target, near);
   return {
     position,
     target,
     up: new Vector3(0, 1, 0),
     fieldOfView: fieldOfViewFor(aspect),
     shift: [0.11 * settle * wide, 0.12 * settle + 0.2 * low],
-    clearance: distance,
+    clearance: path.stand
+      ? Math.min(distance, 9 + 0.5 * position.distanceTo(path.stand.eye))
+      : distance,
+    // Close to a window, the lens is focused on the people behind it.
+    focus: distance + 1.2 * (1 - smoothstep(4, 30, distance)),
     height,
   };
 }

@@ -30,6 +30,8 @@ interface LabRequest {
 export interface LabShot {
   /** 0 in orbit, 1 at the window. */
   s?: number;
+  /** Stands where the eye rests on its way. */
+  rest?: boolean;
   year?: number;
   /** Hour as a share of the day, or the star's height as a sine in the evening. */
   clock?: number;
@@ -80,6 +82,8 @@ const lab = {
     );
     const t2 = performance.now();
     view ??= new ColonyView(canvas, quality);
+    view.stage.onRefusal = (reason) =>
+      console.error('The graphics card refuses a program.', reason);
     size = { width: request.width, height: request.height };
     canvas.style.width = `${size.width}px`;
     canvas.style.height = `${size.height}px`;
@@ -111,6 +115,7 @@ const lab = {
     const t0 = performance.now();
     view.setMoment((shot.year ?? 20) * 365, clock);
     view.position = shot.s ?? 0;
+    if (shot.rest) view.position = view.restOn(size.width / size.height);
     view.weather(1);
     view.seaSeconds = shot.seconds ?? 20;
     if (shot.storm !== undefined) view.stage.setStorm(view.stage.town, shot.storm);
@@ -132,6 +137,7 @@ const lab = {
         fieldOfView: shot.eye.fov ?? 36,
         shift: [0, 0],
         clearance: shot.eye.afloat ? 4 : Math.max(3, position.length() * 0.2),
+        focus: position.length(),
         height: shot.eye.height ?? 0,
       };
     }
@@ -151,6 +157,7 @@ const lab = {
         fieldOfView: shot.near.fov ?? 36,
         shift: [0, 0],
         clearance: Math.max(1, position.distanceTo(target) * 0.3),
+        focus: position.distanceTo(target),
         height: 0,
       };
     }
@@ -158,12 +165,15 @@ const lab = {
     const gl = view.stage.renderer.getContext();
     gl.finish();
     const own = view.pose(aspect);
+    const textures = view.stage.mostTextures();
+    if (textures > 16) console.error(`A program reads ${textures} textures. Many cards allow 16.`);
     return {
       ms: Math.round(performance.now() - t0),
       eye: own ? own.position.toArray().map(Math.round) : null,
       error: gl.getError(),
       triangles: view.stage.renderer.info.render.triangles,
       calls: view.stage.renderer.info.render.calls,
+      textures,
     };
   },
 };

@@ -120,8 +120,9 @@ function openWater(terrain: Terrain, frame: SiteFrame, front: number): number {
 }
 
 function layAround(terrain: Terrain, frame: SiteFrame): WorldData['lay'] {
-  const size = 280;
-  const half = 420;
+  const size = 400;
+  // Far enough for the heap of soil outside a large town.
+  const half = 600;
   const values = new Float32Array(size * size * 2);
   for (let row = 0; row < size; row += 1)
     for (let i = 0; i < size; i += 1) {

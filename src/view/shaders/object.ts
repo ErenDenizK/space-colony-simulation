@@ -1,7 +1,10 @@
 /** Everything that people built, with one shader for outside and inside. */
 
+import { DUG_EDGE } from '../lookout.ts';
 import { WRECK_STEPS } from '../neglect.ts';
 import { BAR_MOST, SOILED_MOST, SPILL_MOST } from '../objects/corners.ts';
+import { FINISH } from '../objects/model.ts';
+import { DYE_STEP, DYES } from '../objects/people.ts';
 import { AIR, LAY, LIGHT } from './air.ts';
 import { NEAR_AIR, RAY } from './passes.ts';
 import { GROUND } from './terrain.ts';
@@ -60,6 +63,20 @@ const BARS = /* glsl */ `
 #define FAR 2
 `;
 
+/** People bring their own colors: skin, hair, top, and trousers, in one packed number. */
+const DYE = /* glsl */ `
+const vec3 DYES[${DYES.length * DYE_STEP}] = vec3[](${DYES.flatMap((list) =>
+  Array.from(
+    { length: DYE_STEP },
+    (_, i) => `vec3(${list[i % list.length]!.map((v) => v.toFixed(4)).join()})`,
+  ),
+).join()});
+vec3 dyeOf(int part, float packed) {
+  int choice = (int(packed + 0.5) >> (part * ${Math.log2(DYE_STEP)})) & ${DYE_STEP - 1};
+  return DYES[part * ${DYE_STEP} + choice];
+}
+`;
+
 export const OBJECT_VERTEX = /* glsl */ `
 ${BARS}
 precision highp float;
@@ -73,7 +90,7 @@ in vec4 normal; // direction, share of the light around that arrives
 in vec4 paint; // square roots of the color, finish
 in vec4 trait; // gloss, room, height up to which soil clings, square root of the radius of a bar
 in mat4 instanceMatrix;
-in vec4 state; // row of the light table, packed neglect, dust, tone
+in vec4 state; // row of the light table, packed neglect, dust, tone (2 on a heap) or the colors of a person
 out vec3 vPosition;
 out vec3 vNormal;
 out vec3 vLocal;
@@ -89,8 +106,12 @@ out vec4 vBar; // drawn radius, size of a pixel, share that is really covered, r
 #endif
 uniform vec3 cameraPosition;
 uniform float uPixelsPerRadian;
+uniform vec3 uLens;
 ${WEAR}
 ${LAY}
+#ifdef HOSTED
+${DYE}
+#endif
 void main() {
   vec2 wear = wearOf(state.y);
   vec3 at = position;
@@ -122,7 +143,9 @@ void main() {
   vBar = vec4(bar, pixel, 1.0, bar / pixel);
 #if BAR == FAR
   // A bar thinner than a pixel would break into dashes, so it stays as wide and turns faint.
-  float wide = max(bar, 0.5 * pixel);
+  // So does one that the lens is not focused on.
+  float off = uLens.x * abs(1.0 / distance(vAxis, cameraPosition) - uLens.y);
+  float wide = max(bar, max(0.5, off) * pixel);
   vBar.x = wide + 0.5 * pixel;
   vBar.z = bar / wide;
   at = middle + n * vBar.x;
@@ -133,7 +156,7 @@ void main() {
   if (finish == 1 && uLayHalf > 0.0) {
     // Soil lies on the ground as it is, uphill and downhill.
     float lies = instanceMatrix[3].y;
-    world.y += layAt(world.xz, lies) - lies;
+    world.y += layAt(world.xz, lies) - layAt(instanceMatrix[3].xz, lies);
     vec2 e = vec2(2.5, 0.0);
     vec2 fall = vec2(layAt(world.xz + e.xy, lies) - layAt(world.xz - e.xy, lies),
       layAt(world.xz + e.yx, lies) - layAt(world.xz - e.yx, lies)) / 5.0;
@@ -143,10 +166,18 @@ void main() {
   vLocal = position;
   vPlace = instanceMatrix;
   vColor = paint.rgb * paint.rgb;
+#ifdef HOSTED
+  if (finish >= ${FINISH.skin}) {
+    vColor *= dyeOf(finish - ${FINISH.skin}, state.w);
+    finish = ${FINISH.room};
+  }
+#endif
   vKind = vec3(float(finish), room, finish == 3 || finish == 4 || finish == 6 ? roomLevel(int(room + 0.5), int(state.x + 0.5)) : 0.0);
   float spill = finish == 0 || finish == 1 ? trait.y * trait.y * ${SPILL_MOST}.0 : 0.0;
   vTrait = vec4(trait.x, trait.z * ${SOILED_MOST}, max(normal.w, 0.0),
     spill > 0.0 && uOutside >= 0.0 ? spill * roomLevel(int(uOutside + 0.5), int(state.x + 0.5)) : 0.0);
+  // It stands on dug soil, and has brought some of it along.
+  if (finish == 1 && state.w > 1.5) vTrait.x = 1.0;
   vState = state;
   vWear = wear;
   gl_Position = projectionMatrix * modelViewMatrix * world;
@@ -262,7 +293,7 @@ vec3 shaded() {
 
   vec3 up = normalize(vPosition - uCenter);
   float level = dot(n, up);
-  float gloss = finish == 4 ? 0.1 : vTrait.x;
+  float gloss = finish == 4 ? 0.1 : finish == 1 ? 0.0 : vTrait.x;
   vec3 color = vColor;
   float base = vLocal.y;
   float soilOpen = 1.0;
@@ -272,9 +303,17 @@ vec3 shaded() {
     vec3 planet = onPlanet(vPosition);
     float worn = wornAt(vPosition);
     float mixed = clamp(uSoil.x + dot(uSoil.yz, vPosition.xz), 0.0, 1.0);
-    ripple(vPosition, planet, away, worn, n, soilOpen);
-    color = coveredGround(vPosition, planet, length(vPosition - uCenter) - uRadius, level, 0.0, 1.0,
-      mixed, 0.0, worn, n, soilOpen);
+    float altitude = length(vPosition - uCenter) - uRadius;
+    if (vTrait.x > 0.5) {
+      // The object has its origin in the middle of the ramp, and its size changes. What stands
+      // on the heap brings some of its soil along.
+      vec3 edge = vState.w > 1.5 ? vec3(-9.0, 0.0, 12.0) : vec3(0.0, 0.0, ${DUG_EDGE.toFixed(1)});
+      color = dugSoil(vPosition, planet, (vLocal - edge) * length(vPlace[0].xyz), altitude, level, away, n);
+    } else {
+      ripple(vPosition, planet, away, worn, n, soilOpen);
+      color = coveredGround(vPosition, planet, altitude, level, 0.0, 1.0,
+        mixed, 0.0, worn, n, soilOpen);
+    }
   } else if (finish == 5) {
     // Loose rock comes from the walls around, each piece from its own layer.
     vec3 planet = onPlanet(vPosition);
@@ -285,7 +324,7 @@ vec3 shaded() {
     vec3 grime = settling();
     float speck = texture(uNoise, vPosition / 7.0).g;
     float fine = neglect > 0.0 ? texture(uNoise, vPosition / 1.7).r : 0.5;
-    if (finish == 0) color *= cloud ? 1.0 : vState.w;
+    if (finish == 0) color *= cloud || vState.w > 1.5 ? 1.0 : vState.w;
 
     if (wreck > 0.0 && finish == 0) {
       // Panels of the outer skin are gone here and there, and bare sheet shows below them.
@@ -323,6 +362,8 @@ vec3 shaded() {
       float climb = vTrait.y + neglect * (0.7 + 1.5 * texture(uNoise, vPosition / 13.0).r);
       float low = climb > 0.0 ? 1.0 - smoothstep(climb * 0.6 * neglect, climb, base + (speck - 0.5) * 0.9) : 0.0;
       float lying = smoothstep(0.35, 0.95, level) * (0.25 + 0.35 * vState.z + 0.3 * uFrost);
+      // Little stays on what is as smooth as solar film, and people wipe it.
+      lying *= 1.0 - 0.75 * smoothstep(0.42, 0.5, vTrait.x);
       float covered = clamp(low * mix(0.75, 0.95, neglect) + lying * (0.6 + 0.8 * speck), 0.0, 0.92);
       // Without anyone to sweep, a film covers walls, and roofs disappear below it.
       float film = 0.1 + 0.36 * fine + 0.8 * smoothstep(0.1, 0.8, level);
@@ -463,7 +504,8 @@ void main() {
   float wreck = finishOf() == 1 ? 0.0 : wearOf(state.y).y;
   vec3 at = finishOf() == 1 && uCloudWorld > 0.5 ? vec3(0.0) : slumped(position, wreck, state.z);
   vec4 world = instanceMatrix * vec4(at, 1.0);
-  if (finishOf() == 1) world.y += layAt(world.xz, instanceMatrix[3].y) - instanceMatrix[3].y;
+  float lies = instanceMatrix[3].y;
+  if (finishOf() == 1) world.y += layAt(world.xz, lies) - layAt(instanceMatrix[3].xz, lies);
   gl_Position = projectionMatrix * modelViewMatrix * world;
 }
 `;

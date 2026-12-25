@@ -40,8 +40,6 @@ const DESCENT_SECONDS = 19;
 const ARRIVAL_SINE = 0.34;
 /** Height of the star once people live there: dusk, so that their windows can be seen. */
 const SETTLED_SINE = -0.1;
-/** Where the eye waits while the years pass: near enough to see the settlement grow. */
-const HOVER = 0.46;
 /** Seconds in which the first evening falls. */
 const EVENING_SECONDS = 4;
 
@@ -64,6 +62,10 @@ const view = new ColonyView(canvas, quality, () => {
   // An object has arrived in more detail.
   dirty = true;
 });
+view.stage.onRefusal = (reason) => {
+  console.error('The graphics card refuses a program.', reason);
+  purpose.textContent = 'Your graphics card cannot draw a part of this picture.';
+};
 view.calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 let base: Planet = PRESETS[0]!;
@@ -107,8 +109,8 @@ let playing = false;
 let toldSeconds = 0;
 let running = false;
 let worldReady = false;
-/** Where the eye is going: 1 is the window, 0 is orbit, null stays put. */
-let heading: number | null = null;
+/** Where the eye is going: 1 is the window, 0 is orbit, 'rest' is the lookout, null stays put. */
+let heading: number | 'rest' | null = null;
 /** Speed of the eye along the way, in ways per second. */
 let drift = 0;
 /** The first evening after the landing, while it falls. */
@@ -481,6 +483,11 @@ function showHour(): void {
   hourWords.textContent = `${Math.floor(minutes / 60) % 24}:${String(minutes % 60).padStart(2, '0')}`;
 }
 
+/** Where on its way the eye comes to the lookout. */
+function restOn(): number {
+  return view.restOn(innerWidth / innerHeight);
+}
+
 /** Whether the eye is at the window, or on the way there. */
 function isDown(): boolean {
   return heading === null ? view.position > 0.7 : heading === 1;
@@ -639,7 +646,7 @@ async function ask(question: Question, start = question.day): Promise<void> {
   openPage('story');
   pages.story.scrollTop = 0;
   playing = !options.has('still');
-  if (playing && view.position < HOVER) heading = HOVER;
+  if (playing && view.position < restOn()) heading = 'rest';
   moveTo(start);
   toldSeconds = telling.secondsAt(start);
   showActions();
@@ -724,6 +731,7 @@ async function showPlanet(next: Planet, changes = '', words = INVITATION): Promi
   evening = null;
   day = 0;
   heading = null;
+  view.resting = false;
   drift = 0;
   for (const [id, button] of choices) button.setAttribute('aria-current', String(id === next.id));
   another.setAttribute('aria-current', String(!choices.has(next.id)));
@@ -816,7 +824,7 @@ async function settle(): Promise<void> {
   if (!options.has('hour')) startEvening();
   openPage('story');
   playing = !options.has('still');
-  if (playing && view.position < HOVER) heading = HOVER;
+  if (playing && view.position < restOn()) heading = 'rest';
   moveTo((Number(options.get('still')) || 0) * DAYS_PER_YEAR);
   toldSeconds = 0;
   showActions();
@@ -992,6 +1000,7 @@ canvas.addEventListener(
     if (!run) return;
     playing = false;
     heading = null;
+    view.resting = false;
     drift = 0;
     if (view.position <= 0 && event.deltaY > 0) view.retarget();
     const lines = event.deltaMode === 1 ? 30 : 1;
@@ -1014,6 +1023,7 @@ canvas.addEventListener('pointermove', (event) => {
   if (pull?.id !== event.pointerId || !run) return;
   playing = false;
   heading = null;
+  view.resting = false;
   drift = 0;
   view.position = clamp(view.position + ((pull.y - event.clientY) / innerHeight) * 0.6, 0, 1);
   pull.y = event.clientY;
@@ -1038,14 +1048,22 @@ function resize(): void {
   dirty = true;
 }
 
-/** Draws fewer pixels when frames take too long. Only judged while everything moves. */
+/**
+ * Draws fewer pixels when frames take too long. Only judged while everything moves.
+ *
+ * One long frame says nothing: a program was made ready, or the page lay behind another. The
+ * frame in the middle counts, and a very slow machine does not have to wait for 24 of them.
+ */
 function adapt(elapsed: number): void {
+  // Whoever asks for a quality in the address gets it.
+  if (options.has('quality') || elapsed > 1000) return;
   frameTimes.push(elapsed);
-  if (frameTimes.length < 24) return;
-  const middle = frameTimes.sort((a, b) => a - b)[12]!;
+  const spent = frameTimes.reduce((sum, time) => sum + time, 0);
+  if (frameTimes.length < (spent > 1500 ? 9 : 24)) return;
+  const middle = frameTimes.sort((a, b) => a - b)[frameTimes.length >> 1]!;
   frameTimes.length = 0;
   if (middle > 30 && scale > 0.5) {
-    scale = Math.max(0.5, scale * 0.82);
+    scale = Math.max(0.5, scale * clamp(Math.sqrt(24 / middle), 0.6, 0.85));
     resize();
   }
 }
@@ -1054,7 +1072,8 @@ let last = performance.now();
 let lastMoment = 0;
 
 function frame(now: number): void {
-  const seconds = Math.min(0.1, (now - last) / 1000);
+  const elapsed = now - last;
+  const seconds = Math.min(0.1, elapsed / 1000);
   last = now;
   let moving = now < movingUntil;
 
@@ -1076,17 +1095,20 @@ function frame(now: number): void {
     moving = true;
   }
   if (heading !== null) {
-    const way = heading - view.position;
+    view.resting = false;
+    const goal = heading === 'rest' ? restOn() : heading;
+    const way = goal - view.position;
     // The way itself is slow at both ends. Anywhere else, the eye slows down before it stops.
     const wanted =
-      heading === HOVER
+      heading === 'rest'
         ? Math.min(1, Math.abs(way) * 9 + 0.03) / DESCENT_SECONDS
         : 1 / DESCENT_SECONDS;
     drift += (Math.sign(way) * wanted - drift) * Math.min(1, seconds * 3);
     const next = clamp(view.position + drift * seconds, 0, 1);
     const there = drift * way > 0 && Math.abs(next - view.position) >= Math.abs(way);
-    view.position = there ? heading : next;
+    view.position = there ? goal : next;
     if (there) {
+      view.resting = heading === 'rest';
       heading = null;
       drift = 0;
     }
@@ -1094,8 +1116,8 @@ function frame(now: number): void {
     showActions();
     moving = true;
   }
-  // From high above nobody sees into the rooms, and years pass more smoothly without them.
-  view.furnished = heading === 1 || view.position > 0.5;
+  // From the lookout nobody sees into the rooms, and years pass more smoothly without them.
+  view.furnished = heading === 1 || view.position > restOn() + 0.05;
   if (view.advance(seconds)) moving = true;
   if (view.slide !== slideEnd) {
     const slid = Math.min(1, (now - slideStart) / SLIDE_MILLISECONDS);
@@ -1134,7 +1156,7 @@ function frame(now: number): void {
     view.covered.bottom = wide ? 0 : clamp((innerHeight - bounds.top) / innerHeight, 0, 0.7);
     placeBorder();
     view.render(innerWidth / innerHeight);
-    if (moving && seconds < 0.1) adapt(seconds * 1000);
+    if (moving) adapt(elapsed);
     dirty = false;
   }
   requestAnimationFrame(frame);

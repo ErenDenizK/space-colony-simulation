@@ -102,6 +102,7 @@ A lesson about how to work may be changed freely. The owner's decisions and the 
 - **Run every setting at both ends, on every kind of world.** The same luck, twice, with one value changed. If the outcomes agree, the setting is decoration. If a colony lives where none could, a limit is missing. Random runs hardly ever reach the ends. This holds for pictures as well: draw the extremes with `tools/extremes.ts`. (2026-12-25)
 - **Reproduce a finding, then look for its cause yourself.** Reviewers see well and explain less well. (2026-12-25)
 - **Hand the running page to a stranger early.** After a few hours, the builder no longer sees what cannot be understood. (2026-12-25)
+- **Our machine is kinder than a visitor's.** Software drawing allows twice the textures of a real card and hides slowness. Hold the code to what the specification promises, with a test, and let the picture tool fail loudly. (2026-12-25)
 - **A style cannot rescue weak objects.** Three visual styles over the same rough models all looked cheap up close. Improve the object first. (2026-12-25)
 - **Build the general system, not beautiful exceptions.** A scene tuned by hand for one planet is lost work when the next planet arrives. (2026-12-25)
 - **Look at the whole picture early.** Four small stills of each style settled the direction faster than any written description. (2026-12-25)

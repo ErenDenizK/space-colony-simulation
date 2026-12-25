@@ -1,6 +1,6 @@
 /** Full-screen passes: air, composition, glow, and the final image. */
 
-import { AIR } from './air.ts';
+import { AIR, STAR_SHADOW } from './air.ts';
 
 export const SCREEN_VERTEX = /* glsl */ `
 precision highp float;
@@ -38,10 +38,7 @@ ${RAY}
 #define GLOWS 6
 uniform sampler2D uDepth;
 uniform vec3 uForward;
-uniform highp sampler2DShadow uShadow3;
-uniform highp sampler2DShadow uShadow2;
-uniform mat4 uShadowMatrix[4];
-uniform float uShadowOn;
+${STAR_SHADOW}
 uniform vec4 uGlow[GLOWS]; // position, softness
 uniform vec3 uGlowLight[GLOWS];
 uniform float uExposure;
@@ -76,7 +73,7 @@ float farShadow(vec3 p) {
   vec2 border = abs(at.xy - 0.5) * 2.0;
   float inside = 1.0 - smoothstep(0.8, 0.98, max(border.x, border.y));
   if (inside <= 0.0 || at.z >= 1.0 || at.z <= 0.0) return 1.0;
-  return mix(1.0, texture(uShadow3, at), inside);
+  return mix(1.0, starTap(3, at.xy, at.z), inside);
 }
 
 /** 0 near the ground and 1 in orbit, where small lumps of cloud would look like wool. */
@@ -469,6 +466,53 @@ void main() {
     color += uStarDisc * disc * (0.55 + 0.45 * limb) * skyKept * (1.0 - solid);
   }
   outColor = vec4(color, 1.0);
+}
+`;
+
+/**
+ * What a real lens does to things that it is not focused on. Each point of them spreads over a
+ * disc, whose size follows from the opening of the lens and from the two distances.
+ */
+export const LENS_FRAGMENT = /* glsl */ `
+precision highp float;
+${RAY}
+uniform sampler2D uImage;
+uniform sampler2D uDepth;
+uniform vec3 uLens; // radius of the disc per difference of inverse distances, inverse distance in focus, largest radius
+in vec2 vUv;
+layout(location = 0) out vec4 outColor;
+
+/** Radius of the disc in pixels, and the distance of what is there. */
+vec2 discAt(vec2 uv) {
+  float depth = textureLod(uDepth, uv, 0.0).r;
+  float away = depth >= 1.0 ? 1e9 : axisDistance(depth);
+  return vec2(min(uLens.x * abs(1.0 / away - uLens.y), uLens.z), away);
+}
+void main() {
+  vec3 sharp = texture(uImage, vUv).rgb;
+  vec2 own = discAt(vUv);
+  vec2 texel = 1.0 / vec2(textureSize(uImage, 0));
+  // Most of a picture is in focus. There, only something near that spreads this far matters.
+  float widest = own.x;
+  for (int i = 0; i < 8; i++) {
+    float turn = float(i) * 2.3999632;
+    widest = max(widest, discAt(vUv + vec2(cos(turn), sin(turn)) * texel * uLens.z * (0.35 + 0.65 * float(i) / 7.0)).x);
+  }
+  if (widest < 0.7) { outColor = vec4(sharp, 1.0); return; }
+  vec3 sum = sharp;
+  float count = 1.0;
+  for (int i = 0; i < 40; i++) {
+    float reach = sqrt((float(i) + 0.5) / 40.0) * widest;
+    float turn = float(i) * 2.3999632;
+    vec2 at = vUv + vec2(cos(turn), sin(turn)) * texel * reach;
+    vec2 disc = discAt(at);
+    // What lies behind a sharp edge cannot spread over it.
+    float size = disc.y > own.y * 1.02 ? min(disc.x, own.x) : disc.x;
+    float arrives = smoothstep(reach - 0.5, reach + 0.5, size);
+    sum += mix(sum / count, texture(uImage, at).rgb, arrives);
+    count += 1.0;
+  }
+  outColor = vec4(sum / count, 1.0);
 }
 `;
 

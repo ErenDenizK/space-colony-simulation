@@ -22,6 +22,7 @@ import {
   Matrix4,
   Mesh,
   OrthographicCamera,
+  type Camera,
   PerspectiveCamera,
   Points,
   Quaternion,
@@ -51,6 +52,8 @@ import type { WorldData } from './world.ts';
 const SHADOW_HALVES = [15, 120, 700, 6500];
 /** How far the lamp of the target room is followed, in meters. */
 const LAMP_REACH = 80;
+/** Texels along each side of what that lamp sees. */
+const LAMP_MAP = 1024;
 /** Color and strength of a beacon that still burns over a dead town. */
 const BEACON_LIGHT: readonly [number, number, number] = [9, 1.5, 0.9];
 /** How much of that light reaches the ground below the mast. */
@@ -64,7 +67,11 @@ const CASTS_SHADE = {
     kind !== 'platform' &&
     kind !== 'mast' &&
     kind !== 'person' &&
+    kind !== 'bench' &&
+    kind !== 'sitter' &&
+    kind !== 'pennant' &&
     kind !== 'landing-pad' &&
+    kind !== 'spoil-heap' &&
     kind !== 'boulder',
 };
 
@@ -99,7 +106,7 @@ export interface StageTools {
   shared: Record<string, IUniform>;
   materials: { pools: RawShaderMaterial; sparks: RawShaderMaterial };
   materialsFor: (model: ObjectModel) => ModelMaterials;
-  depthTarget: (size: number) => WebGLRenderTarget;
+  depthTarget: (width: number, height: number) => WebGLRenderTarget;
   shadowSize: number;
   /** What throws shadows. The ground is a part of it that can be left out. */
   shadows: Scene;
@@ -138,9 +145,10 @@ export class Town {
   private readonly poolScene = new Scene();
   private poolMesh: Mesh | null = null;
   private readonly poolTarget: WebGLRenderTarget;
-  private readonly shadowTargets: WebGLRenderTarget[];
+  /** The four maps of the star's shadows, two by two. */
+  private readonly shadowTarget: WebGLRenderTarget;
+  /** What the lamp of the target room sees: out of the window, and back into the room. */
   private readonly lampTarget: WebGLRenderTarget;
-  private readonly lampBackTarget: WebGLRenderTarget;
   private readonly shadowCenter = new Vector3();
   private readonly star = new Vector3(0, 1, 0);
   private copiesStale = true;
@@ -166,19 +174,16 @@ export class Town {
       minFilter: LinearFilter,
       magFilter: LinearFilter,
     });
-    this.shadowTargets = SHADOW_HALVES.map(() => tools.depthTarget(tools.shadowSize));
-    this.lampTarget = tools.depthTarget(1024);
-    this.lampBackTarget = tools.depthTarget(1024);
+    // Shaders can read only sixteen textures, so maps that belong together share one.
+    this.shadowTarget = tools.depthTarget(tools.shadowSize * 2, tools.shadowSize * 2);
+    this.lampTarget = tools.depthTarget(LAMP_MAP * 2, LAMP_MAP);
     // Shaders read every map, so each one has to exist before the first frame.
-    for (const target of [...this.shadowTargets, this.lampTarget, this.lampBackTarget]) {
+    for (const target of [this.shadowTarget, this.lampTarget]) {
       tools.renderer.setRenderTarget(target);
       tools.renderer.clear(true, true, false);
     }
     this.own = {
-      uShadow0: this.shadowTargets[0]!.depthTexture,
-      uShadow1: this.shadowTargets[1]!.depthTexture,
-      uShadow2: this.shadowTargets[2]!.depthTexture,
-      uShadow3: this.shadowTargets[3]!.depthTexture,
+      uShadow: this.shadowTarget.depthTexture,
       uShadowMatrix: SHADOW_HALVES.map(() => new Matrix4()),
       uShadowTexel: new Vector4(),
       uPools: this.poolTarget.texture,
@@ -187,7 +192,6 @@ export class Town {
       uLampMatrix: new Matrix4(),
       uLampShadow: this.lampTarget.depthTexture,
       uLampBackMatrix: new Matrix4(),
-      uLampBackShadow: this.lampBackTarget.depthTexture,
       uWorn: null as CanvasTexture | null,
       uWornArea: new Vector2(1, 0),
       uLit: null as DataTexture | null,
@@ -269,7 +273,7 @@ export class Town {
       if (this.grown[row]! <= 0) return;
       const away = Math.hypot(p.x, p.z);
       this.reach = Math.max(this.reach, away);
-      if (p.kind !== 'boulder') this.town = Math.max(this.town, away);
+      if (p.kind !== 'boulder' && p.kind !== 'spoil-heap') this.town = Math.max(this.town, away);
     });
     this.drawPaths(paths);
     this.copiesStale = true;
@@ -285,7 +289,8 @@ export class Town {
     const upright = new Vector3(0, 1, 0);
     const turn = new Quaternion();
     const copies = this.placements.flatMap((p, row): Copy[] => {
-      if (this.grown[row]! <= 0) return [];
+      // The heap grows every day, so it comes with what moves.
+      if (this.grown[row]! <= 0 || p.kind === 'spoil-heap') return [];
       // Loose rocks lie far out, up on slopes and down in hollows.
       if (p.kind !== 'boulder') this.bottom = Math.min(this.bottom, p.y);
       const grown = clamp(this.grown[row]!, 0.02, 1);
@@ -298,7 +303,7 @@ export class Town {
             turn.setFromAxisAngle(upright, p.heading),
             new Vector3(p.scale, p.scale * grown, p.scale),
           ),
-          state: [row, this.worn[row]!, random.uniform(), random.between(0.9, 1.06)],
+          state: [row, this.worn[row]!, random.uniform(), p.dyes ?? random.between(0.9, 1.06)],
           scale: p.scale,
         },
       ];
@@ -315,15 +320,19 @@ export class Town {
   /** Places what moves outside. Cheap enough for every frame, except for the shadows. */
   setTraffic(placements: readonly Placement[], shadows = true): void {
     const upright = new Vector3(0, 1, 0);
+    const ahead = new Vector3(0, 0, 1);
     const turn = new Quaternion();
+    const roll = new Quaternion();
     const copies = placements.map((p): Copy => ({
       model: objectModel(p.kind, p.variant),
       matrix: new Matrix4().compose(
         new Vector3(p.x, p.y, p.z),
-        turn.setFromAxisAngle(upright, p.heading),
+        turn
+          .setFromAxisAngle(upright, p.heading)
+          .multiply(roll.setFromAxisAngle(ahead, p.roll ?? 0)),
         new Vector3().setScalar(p.scale),
       ),
-      state: [0, 0, 0.5, 1],
+      state: [this.placements.length + (p.dark ? 1 : 0), p.neglect ?? 0, 0.5, p.dug ? 2 : 1],
       scale: p.scale,
     }));
     this.traffic.set(copies, this.shadowCenter);
@@ -388,10 +397,12 @@ export class Town {
   setLights(lights: Float32Array, target: TargetWindow | null): void {
     this.lights = Float32Array.from(lights);
     this.target = target;
-    const rows = Math.max(this.placements.length, 1);
+    // What moves outside has no rows of its own. Behind all others, one row is lit and one dark.
+    const rows = this.placements.length + 2;
     this.litTexture?.dispose();
     const data = new Uint16Array(rows * MAX_LAMPS);
     for (let i = 0; i < lights.length; i += 1) data[i] = DataUtils.toHalfFloat(lights[i]!);
+    data.fill(DataUtils.toHalfFloat(1), (rows - 2) * MAX_LAMPS, (rows - 1) * MAX_LAMPS);
     this.litTexture = new DataTexture(data, MAX_LAMPS, rows, RedFormat, HalfFloatType);
     this.litTexture.needsUpdate = true;
     this.own.uLit = this.litTexture;
@@ -722,6 +733,22 @@ export class Town {
     this.poolsStale = false;
   }
 
+  /** Draws what casts shadows into one square of a texture, and leaves the others as they are. */
+  private drawDepths(
+    target: WebGLRenderTarget,
+    column: number,
+    row: number,
+    size: number,
+    camera: Camera,
+  ): void {
+    for (const area of [target.viewport, target.scissor])
+      area.set(column * size, row * size, size, size);
+    target.scissorTest = true;
+    this.tools.renderer.setRenderTarget(target);
+    this.tools.renderer.clear(true, true, false);
+    this.tools.renderer.render(this.tools.shadows, camera);
+  }
+
   private renderShadows(world: WorldData, maps: number = SHADOW_HALVES.length): void {
     const matrices = this.own.uShadowMatrix;
     const texels = this.own.uShadowTexel;
@@ -747,9 +774,7 @@ export class Town {
       const coarse = i === 3 && this.town < SHADOW_HALVES[2]! * 0.75 ? 6 : 2.5;
       const texel = texels.getComponent(i);
       this.chooseCasters(half * Math.SQRT2 + middle, stretch, texel * coarse, texel);
-      this.tools.renderer.setRenderTarget(this.shadowTargets[i]!);
-      this.tools.renderer.clear(true, true, false);
-      this.tools.renderer.render(this.tools.shadows, camera);
+      this.drawDepths(this.shadowTarget, i & 1, i >> 1, this.tools.shadowSize, camera);
     });
     if (maps === SHADOW_HALVES.length) this.shadowsStale = false;
   }
@@ -770,13 +795,7 @@ export class Town {
     this.tools.ground.visible = false;
     this.chooseCasters(LAMP_REACH, 0, 0, 0.02);
     const bias = new Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
-    const look = (
-      way: 1 | -1,
-      matrix: Matrix4,
-      target: WebGLRenderTarget,
-      angle: number,
-      far: number,
-    ): void => {
+    const look = (way: 1 | -1, matrix: Matrix4, angle: number, far: number): void => {
       const camera = new PerspectiveCamera(angle, 1, 0.3, far);
       camera.position.copy(lamp);
       camera.lookAt(
@@ -784,12 +803,10 @@ export class Town {
       );
       camera.updateMatrixWorld();
       matrix.copy(bias).multiply(camera.projectionMatrix).multiply(camera.matrixWorldInverse);
-      this.tools.renderer.setRenderTarget(target);
-      this.tools.renderer.clear(true, true, false);
-      this.tools.renderer.render(this.tools.shadows, camera);
+      this.drawDepths(this.lampTarget, way === 1 ? 0 : 1, 0, LAMP_MAP, camera);
     };
-    look(1, this.own.uLampMatrix, this.lampTarget, 128, LAMP_REACH);
-    look(-1, this.own.uLampBackMatrix, this.lampBackTarget, 146, 8);
+    look(1, this.own.uLampMatrix, 128, LAMP_REACH);
+    look(-1, this.own.uLampBackMatrix, 146, 8);
     this.tools.ground.visible = true;
   }
 }

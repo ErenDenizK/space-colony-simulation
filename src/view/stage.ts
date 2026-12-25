@@ -51,7 +51,7 @@ import {
 } from 'three';
 import { clamp, lerp, smoothstep } from '../core/math.ts';
 import { RandomStream } from '../core/random.ts';
-import { lightAtSite, type AirTable, type AirTables } from './air.ts';
+import { AIR_TABLES, lightAtSite, type AirTables } from './air.ts';
 import type { CloudMap } from './clouds.ts';
 import type { ModelMaterials } from './copies.ts';
 import { climateAt, type ClimateLook, type Look, type Medium, type Rgb } from './look.ts';
@@ -75,6 +75,7 @@ import {
   DEVELOP_FRAGMENT,
   DOWN_FRAGMENT,
   FINISH_FRAGMENT,
+  LENS_FRAGMENT,
   SCREEN_VERTEX,
   UP_FRAGMENT,
 } from './shaders/passes.ts';
@@ -96,6 +97,8 @@ export interface Quality {
   name: 'low' | 'medium' | 'high';
   /** Largest number of device pixels per CSS pixel. */
   pixelRatio: number;
+  /** Most pixels in one picture, in millions, so that a huge screen does not become slow. */
+  megapixels: number;
   samples: number;
   /** Size of the air image relative to the screen. */
   airScale: number;
@@ -110,6 +113,7 @@ export const QUALITIES: Record<Quality['name'], Quality> = {
   low: {
     name: 'low',
     pixelRatio: 1.25,
+    megapixels: 1.6,
     samples: 0,
     airScale: 0.34,
     airSteps: 14,
@@ -120,6 +124,7 @@ export const QUALITIES: Record<Quality['name'], Quality> = {
   medium: {
     name: 'medium',
     pixelRatio: 1.5,
+    megapixels: 3.6,
     samples: 4,
     airScale: 0.5,
     airSteps: 22,
@@ -130,6 +135,7 @@ export const QUALITIES: Record<Quality['name'], Quality> = {
   high: {
     name: 'high',
     pixelRatio: 2,
+    megapixels: 6,
     samples: 4,
     airScale: 0.5,
     airSteps: 32,
@@ -150,6 +156,8 @@ export interface EyePose {
   shift: readonly [number, number];
   /** Distance to the nearest thing that must stay visible, in meters. */
   clearance: number;
+  /** Distance at which the picture is sharpest, in meters. */
+  focus: number;
   /** 0 on the ground, 1 in orbit. It decides how the eye adapts to the light. */
   height: number;
 }
@@ -163,6 +171,8 @@ export interface Split {
 const WARM: Rgb = [1, 0.62, 0.27];
 /** Share of the lost light, on a scale of powers, by which a storm looks darker than a clear day. */
 const STORM_DIMMING = 0.42;
+/** Focal length of a lens with this field of view on 35 mm film, in meters. */
+const FOCAL_LENGTH = 0.037;
 const NIGHT_BLUE: Rgb = [0.2, 0.42, 1];
 /**
  * The picture shows the night far brighter than it is against a lamp, so that people can see
@@ -189,18 +199,27 @@ function lampUniforms({ lamps, outside }: ObjectModel): {
   };
 }
 
-function tableTexture(table: AirTable): DataTexture {
-  const half = new Uint16Array(table.data.length);
-  const texture = new DataTexture(half, table.width, table.height, RGBAFormat, HalfFloatType);
+function tablesTexture(tables: AirTables): DataTexture {
+  const { width, height } = AIR_TABLES;
+  const half = new Uint16Array(width * height * 4);
+  const texture = new DataTexture(half, width, height, RGBAFormat, HalfFloatType);
   texture.minFilter = LinearFilter;
   texture.magFilter = LinearFilter;
-  fillTable(texture, table);
+  fillTables(texture, tables);
   return texture;
 }
 
-function fillTable(texture: DataTexture, table: AirTable): void {
+function fillTables(texture: DataTexture, tables: AirTables): void {
   const half = texture.image.data as Uint16Array;
-  for (let i = 0; i < table.data.length; i += 1) half[i] = DataUtils.toHalfFloat(table.data[i]!);
+  for (const name of ['transmittance', 'scatter', 'sky'] as const) {
+    const { width, height, row } = AIR_TABLES.places[name];
+    const { data } = tables[name];
+    for (let y = 0; y < height; y += 1)
+      for (let x = 0; x < width * 4; x += 1)
+        half[(row + y) * AIR_TABLES.width * 4 + x] = DataUtils.toHalfFloat(
+          data[y * width * 4 + x]!,
+        );
+  }
   texture.needsUpdate = true;
 }
 
@@ -210,9 +229,7 @@ interface ShownAir {
   depth: number;
   tables: AirTables;
   haze: Medium;
-  transmittance: DataTexture;
-  scatter: DataTexture;
-  sky: DataTexture;
+  texture: DataTexture;
   /** The sea below it, or null without one. */
   water: Water | null;
 }
@@ -349,19 +366,25 @@ export class Stage {
   private readonly composeMaterial: RawShaderMaterial;
   private readonly downMaterial: RawShaderMaterial;
   private readonly upMaterial: RawShaderMaterial;
+  private readonly lensMaterial: RawShaderMaterial;
   private readonly developMaterial: RawShaderMaterial;
   private readonly finishMaterial: RawShaderMaterial;
 
   private sceneTarget: WebGLRenderTarget | null = null;
   private airTarget: WebGLRenderTarget | null = null;
   private composed: WebGLRenderTarget | null = null;
+  private lensed: WebGLRenderTarget | null = null;
   private developed: WebGLRenderTarget | null = null;
   private downs: WebGLRenderTarget[] = [];
   private ups: WebGLRenderTarget[] = [];
   private readonly starDirection = new Vector3(0, 1, 0);
   private exposureNow = 1;
+  /** 0 by night, 1 in full daylight. */
+  private daylight = 0;
   /** Called when the picture would look different although nothing was asked of it. */
   onChange: () => void = () => {};
+  /** Called when the graphics card refuses a program, so that something is missing in the picture. */
+  onRefusal: (reason: string) => void = () => {};
 
   constructor(canvas: HTMLCanvasElement, quality: Quality) {
     this.quality = quality;
@@ -374,6 +397,14 @@ export class Stage {
     this.renderer.autoClear = false;
     this.renderer.setClearColor(0x000000, 0);
     this.renderer.info.autoReset = false;
+    // three.js only leaves out what cannot be drawn, and rooms without people look as if meant so.
+    this.renderer.debug.onShaderError = (gl, program, ...shaders) => {
+      const logs = [
+        gl.getProgramInfoLog(program),
+        ...shaders.map((one) => gl.getShaderInfoLog(one)),
+      ];
+      this.onRefusal(logs.filter(Boolean).join('\n') || 'The graphics card gives no reason.');
+    };
     // The graphics card may drop everything. three.js uploads it again, but not what was drawn once.
     canvas.addEventListener('webglcontextrestored', () => {
       for (const town of this.towns) town.forget();
@@ -403,18 +434,13 @@ export class Stage {
       uStarDirection: value(this.starDirection),
       uStarLight: value(new Vector3()),
       uNight: value(new Vector3()),
-      uTransmittance: value<Texture | null>(null),
-      uScatter: value<Texture | null>(null),
-      uSky: value<Texture | null>(null),
+      uAirTables: value<Texture | null>(null),
       uNoise: value(noise),
       uDrift: value(new Vector3()),
       uCloud: value(new Vector4()),
       uCloudColor: value(new Vector3()),
       uCloudWorld: value(0),
-      uShadow0: value<Texture | null>(null),
-      uShadow1: value<Texture | null>(null),
-      uShadow2: value<Texture | null>(null),
-      uShadow3: value<Texture | null>(null),
+      uShadow: value<Texture | null>(null),
       uShadowMatrix: value<Matrix4[]>([]),
       uShadowTexel: value(new Vector4()),
       uShadowOn: value(0),
@@ -426,7 +452,6 @@ export class Stage {
       uLampMatrix: value(new Matrix4()),
       uLampShadow: value<Texture | null>(null),
       uLampBackMatrix: value(new Matrix4()),
-      uLampBackShadow: value<Texture | null>(null),
       uPlain: value(new Vector3()),
       uPatch: value(new Vector3()),
       uLava: value(0),
@@ -481,6 +506,7 @@ export class Stage {
       uAirKept: value<Texture | null>(null),
       uAirSize: value(new Vector2()),
       uPixelsPerRadian: value(1000),
+      uLens: value(new Vector3()),
       uPixelRatio: value(1),
       uExposure: value(1),
     };
@@ -522,6 +548,7 @@ export class Stage {
       uTexel: value(new Vector2()),
       uSpread: value(0.6),
     });
+    this.lensMaterial = this.pass(LENS_FRAGMENT, { uImage: value<Texture | null>(null) });
     this.developMaterial = this.pass(DEVELOP_FRAGMENT, {
       uImage: value<Texture | null>(null),
       uGlowImage: value<Texture | null>(null),
@@ -536,6 +563,23 @@ export class Stage {
     });
   }
 
+  /** The most textures that one program really reads. Sixteen is all that every browser allows. */
+  mostTextures(): number {
+    const gl = this.renderer.getContext();
+    const kinds: number[] = [gl.INT, gl.FLOAT, gl.FLOAT_VEC2, gl.FLOAT_VEC3, gl.FLOAT_VEC4];
+    kinds.push(gl.FLOAT_MAT2, gl.FLOAT_MAT3, gl.FLOAT_MAT4);
+    const counts = (this.renderer.info.programs ?? []).map(({ program }) => {
+      const uniforms = gl.getProgramParameter(
+        program as WebGLProgram,
+        gl.ACTIVE_UNIFORMS,
+      ) as number;
+      return Array.from({ length: uniforms }, (_, i) =>
+        gl.getActiveUniform(program as WebGLProgram, i),
+      ).reduce((sum, one) => sum + (one && !kinds.includes(one.type) ? one.size : 0), 0);
+    });
+    return Math.max(0, ...counts);
+  }
+
   /** Adds an empty settlement on the same ground. It is seen only where a `Split` shows it. */
   addTown(): Town {
     const town = new Town({
@@ -543,7 +587,7 @@ export class Stage {
       shared: this.shared,
       materials: this.materials,
       materialsFor: (model) => this.materialsOf(model),
-      depthTarget: (size) => this.depthTarget(size),
+      depthTarget: (width, height) => this.depthTarget(width, height),
       shadowSize: this.quality.shadowSize,
       shadows: this.shadowScene,
       ground: this.terrainDepth,
@@ -564,12 +608,12 @@ export class Stage {
     return made;
   }
 
-  private depthTarget(size: number): WebGLRenderTarget {
-    const depthTexture = new DepthTexture(size, size, UnsignedIntType);
+  private depthTarget(width: number, height: number): WebGLRenderTarget {
+    const depthTexture = new DepthTexture(width, height, UnsignedIntType);
     depthTexture.compareFunction = LessEqualCompare;
     depthTexture.minFilter = LinearFilter;
     depthTexture.magFilter = LinearFilter;
-    return new WebGLRenderTarget(size, size, {
+    return new WebGLRenderTarget(width, height, {
       depthTexture,
       format: RedFormat,
       type: UnsignedByteType,
@@ -660,8 +704,7 @@ export class Stage {
     set('uGas', vector(look.gas.extinction));
     for (const name of ['uStrata', 'uLay']) (this.shared[name]!.value as Texture | null)?.dispose();
     this.storms = [];
-    for (const shown of this.airs.values())
-      for (const table of [shown.transmittance, shown.scatter, shown.sky]) table.dispose();
+    for (const shown of this.airs.values()) shown.texture.dispose();
     this.airs.clear();
     const { cloud } = look;
     set(
@@ -862,9 +905,7 @@ export class Stage {
       depth: 0,
       tables: air,
       haze: look.haze,
-      transmittance: tableTexture(air.transmittance),
-      scatter: tableTexture(air.scatter),
-      sky: tableTexture(air.sky),
+      texture: tablesTexture(air),
       water: sea
         ? new Water(sea, climateAt(look.climate.ice, frame.up[1]), {
             ratio: (Math.PI * 2) / this.quality.terrainSegments,
@@ -888,8 +929,7 @@ export class Stage {
     shown.tables = airIn(air, this.storms, wanted);
     shown.haze = hazeIn(look, wanted);
     shown.water?.setStorm(wanted);
-    for (const name of ['transmittance', 'scatter', 'sky'] as const)
-      fillTable(shown[name], shown.tables[name]);
+    fillTables(shown.texture, shown.tables);
   }
 
   /** Moves the sea to a moment, in seconds. */
@@ -922,7 +962,8 @@ export class Stage {
   }
 
   resize(width: number, height: number, pixelRatio: number): void {
-    const ratio = Math.min(pixelRatio, this.quality.pixelRatio);
+    const most = Math.sqrt((this.quality.megapixels * 1e6) / Math.max(1, width * height));
+    const ratio = Math.min(pixelRatio, this.quality.pixelRatio, most);
     this.renderer.setPixelRatio(ratio);
     this.renderer.setSize(width, height, false);
     this.camera.aspect = width / height;
@@ -932,6 +973,7 @@ export class Stage {
       this.sceneTarget,
       this.airTarget,
       this.composed,
+      this.lensed,
       this.developed,
       ...this.downs,
       ...this.ups,
@@ -961,6 +1003,7 @@ export class Stage {
       magFilter: LinearFilter,
     } as const;
     this.composed = new WebGLRenderTarget(w, h, { ...plain, depthBuffer: true });
+    this.lensed = new WebGLRenderTarget(w, h, { ...plain, depthBuffer: true });
     this.developed = new WebGLRenderTarget(w, h, plain);
     this.downs = [];
     this.ups = [];
@@ -973,6 +1016,30 @@ export class Stage {
       this.ups.push(new WebGLRenderTarget(dw, dh, plain));
     }
     this.shared.uPixelRatio!.value = ratio;
+  }
+
+  /**
+   * Opens the lens as wide as the light asks for: wide by night, narrow by day. Near things need a
+   * smaller opening, or too little of them would be sharp. Returns whether anything is blurred.
+   */
+  private focusLens(eye: EyePose, perRadian: number): boolean {
+    const lens = this.shared.uLens!.value as Vector3;
+    if (this.quality.name === 'low' || eye.clearance > 400) {
+      lens.set(0, 0, 0);
+      return false;
+    }
+    const near = 1 - smoothstep(4, 30, eye.focus);
+    const stop = Math.max(2 * Math.pow(4, this.daylight), 4 * near);
+    const perDiopter = (FOCAL_LENGTH / stop / 2) * perRadian;
+    // Nothing in the picture is much nearer than this.
+    const nearest = Math.max(1.2, eye.clearance * 0.4);
+    const largest = perDiopter * Math.max(1 / nearest - 1 / eye.focus, 1 / eye.focus);
+    lens.set(
+      perDiopter,
+      1 / eye.focus,
+      Math.min(largest, 14 * (this.shared.uPixelRatio!.value as number)),
+    );
+    return lens.z > 0.7;
   }
 
   private draw(material: RawShaderMaterial, target: WebGLRenderTarget | null): void {
@@ -1016,7 +1083,8 @@ export class Stage {
     const night = 0.0022 * faint;
     const total = arriving + night;
     // Dark scenes stay darker than bright ones, though far less than they really are.
-    const key = lerp(0.064, 0.3, clamp(Math.log10(total / night) / 2.4, 0, 1));
+    this.daylight = clamp(Math.log10(total / night) / 2.4, 0, 1);
+    const key = lerp(0.064, 0.3, this.daylight);
     // Clouds should look white, so the eye does not adapt to them as it does to pale ground.
     const pale = look.cloudWorld ? 0.32 : 0.5;
     const ground = 0.16 + pale * luminance(look.ground.plain) + 0.1 * look.ground.frost;
@@ -1074,12 +1142,10 @@ export class Stage {
 
   /** Puts the air over a town into the shaders. */
   private breathe(town: Town): void {
-    const { transmittance, scatter, sky, haze, water } = this.airOver(town);
+    const { texture, haze, water } = this.airOver(town);
     if (water)
       for (const [name, value] of Object.entries(water.uniforms)) this.shared[name]!.value = value;
-    this.shared.uTransmittance!.value = transmittance;
-    this.shared.uScatter!.value = scatter;
-    this.shared.uSky!.value = sky;
+    this.shared.uAirTables!.value = texture;
     this.shared.uHazeHeight!.value = haze.scaleHeight;
     (this.shared.uHaze!.value as Vector3).copy(vector(haze.extinction));
     (this.shared.uHazeAlbedo!.value as Vector3).copy(vector(haze.albedo));
@@ -1192,15 +1258,23 @@ export class Stage {
     shared.uAirLight!.value = this.airTarget!.textures[0]!;
     shared.uAirKept!.value = this.airTarget!.textures[1]!;
     (shared.uAirSize!.value as Vector2).set(this.airTarget!.width, this.airTarget!.height);
-    each(this.composed!, () => {
-      this.draw(this.composeMaterial, this.composed);
+    each(this.composed!, () => this.draw(this.composeMaterial, this.composed));
+    let image = this.composed!;
+    if (this.focusLens(eye, perRadian)) {
+      this.lensMaterial.uniforms.uImage!.value = image.texture;
+      image = this.lensed!;
+      image.scissorTest = false;
+      this.draw(this.lensMaterial, image);
+    }
+    each(image, () => {
+      renderer.setRenderTarget(image);
       renderer.clear(false, true, false);
       renderer.render(this.barScene, camera);
     });
 
     // Very bright spots are capped, so that a single pixel cannot flood the picture.
     this.downMaterial.uniforms.uLimit!.value = 24 / this.exposureNow;
-    let source = this.composed!;
+    let source = image;
     for (const down of this.downs) {
       const u = this.downMaterial.uniforms;
       u.uImage!.value = source.texture;
@@ -1217,7 +1291,7 @@ export class Stage {
       this.draw(this.upMaterial, this.ups[i]!);
       below = this.ups[i]!;
     }
-    this.developMaterial.uniforms.uImage!.value = this.composed!.texture;
+    this.developMaterial.uniforms.uImage!.value = image.texture;
     this.developMaterial.uniforms.uGlowImage!.value = below.texture;
     this.draw(this.developMaterial, this.developed);
     this.finishMaterial.uniforms.uImage!.value = this.developed!.texture;

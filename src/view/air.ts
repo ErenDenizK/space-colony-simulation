@@ -299,6 +299,17 @@ function skyTable(model: AirModel, transmittance: AirTable, scatter: AirTable): 
   return { width: K_WIDTH, height: K_HEIGHT, data };
 }
 
+/** Where each table lies in the one texture that holds them all. Rows are counted from below. */
+export const AIR_TABLES = {
+  width: T_WIDTH,
+  height: T_HEIGHT + S_HEIGHT + K_HEIGHT,
+  places: {
+    transmittance: { width: T_WIDTH, height: T_HEIGHT, row: 0 },
+    scatter: { width: S_WIDTH, height: S_HEIGHT, row: T_HEIGHT },
+    sky: { width: K_WIDTH, height: K_HEIGHT, row: T_HEIGHT + S_HEIGHT },
+  },
+} as const;
+
 export function buildAirTables(look: Look): AirTables {
   const model = new AirModel(look);
   const transmittance = transmittanceTable(model);

@@ -52,6 +52,8 @@ export interface Reading {
   ground: MeshStandardMaterial;
   /** Room of each group of parts that lamps light, by the name of its mesh. */
   rooms: Readonly<Record<string, number>>;
+  /** What each group without a color of its own is, by the name of its mesh. */
+  dyed?: Readonly<Record<string, Finish>>;
   /** Lamp of each shining group, by the name of its mesh. */
   lamps: Readonly<Record<string, number>>;
   /** Groups that the picture draws in its own way or not at all. */
@@ -120,6 +122,10 @@ function surfaceOf(mesh: Mesh, reading: Reading): Surface | null {
   const surface = material.userData.surface as Record<string, { value: number }> | undefined;
   const dusty = surface?.surfaceDust?.value ?? 0;
   const room = reading.rooms[name];
+  const dyed = reading.dyed?.[name];
+  // The picture brings the color, so what the material says is only for the stage.
+  if (dyed !== undefined)
+    return { finish: dyed, gloss: 0, slot: room ?? 0, soiled: 0, tint: (paint) => paint };
   return {
     finish: room === undefined ? FINISH.solid : FINISH.room,
     gloss: Math.max(0, 1 - material.roughness) * (material.metalness > 0.3 ? 1 : 0.8),

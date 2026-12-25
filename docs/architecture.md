@@ -81,7 +81,7 @@ Shadow maps are fixed to the settlement and not to the camera, so shadows do not
 
 No wave is drawn that is smaller than a pixel. Its slope widens the reflections instead: of the star, of the sky, and of up to 24 lamps on the shore. Whitecaps, too small to see from above, become a share of white.
 
-The ground has two materials, and only planets with a sea get the one that can draw it. See [decision 0009](decisions/0009-the-sea.md).
+The ground has two materials, and only planets with a sea get the one that can draw it. See [decision 0011](decisions/0011-the-sea.md).
 
 ### One frame
 

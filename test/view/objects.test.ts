@@ -18,7 +18,8 @@ describe('every designed object', () => {
       if (i > 0) expect(level.error).toBeGreaterThan(entry.levels[i - 1]!.error);
       expect(level.length).toBeGreaterThan(0);
     });
-    expect(entry.low[1]).toBeLessThanOrEqual(0.01);
+    // Whoever sits on a bench may let the feet hang.
+    expect(entry.low[1]).toBeLessThanOrEqual(id.startsWith('sitter') ? 0.3 : 0.01);
   });
 });
 

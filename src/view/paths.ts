@@ -37,8 +37,8 @@ export function planPaths(placements: readonly Placement[], key: string): WornPa
   for (const p of placements) {
     if (p.kind === 'mast' || p.kind === 'boulder' || p.kind === 'landing-ship') continue;
     const model = objectModel(p.kind, p.variant);
-    const halfWidth = model.width / 2 + 1.5;
-    const halfDepth = model.depth / 2 + 1.5;
+    const halfWidth = (model.width / 2) * p.scale + 1.5;
+    const halfDepth = (model.depth / 2) * p.scale + 1.5;
     const s = Math.sin(p.heading);
     const c = Math.cos(p.heading);
     for (let a = -halfWidth; a <= halfWidth; a += CELL / 2)
@@ -112,13 +112,16 @@ export function planPaths(placements: readonly Placement[], key: string): WornPa
     const model = objectModel(p.kind, p.variant);
     const field = p.kind === 'solar-field';
     // Fields and wells are visited at their side, and houses at their door.
-    const front = model.depth / 2 + 1.2;
+    // Rovers climb the heap from behind.
+    const heap = p.kind === 'spoil-heap';
+    const front = heap ? -(model.depth / 2) * p.scale : model.depth / 2 + 1.2;
     const aside = p.kind === 'house' ? (p.variant % 2 === 0 ? 1.95 : -1.95) : 0;
     const s = Math.sin(p.heading);
     const c = Math.cos(p.heading);
     const x = p.x + c * aside + s * front;
     const z = p.z - s * aside + c * front;
-    let cell = cellOf(x + s * 3, z + c * 3);
+    const on = heap ? -3 : 3;
+    let cell = cellOf(x + s * on, z + c * on);
     if (cell < 0) return;
     const points: [number, number][] = [[x, z]];
     for (let guard = 0; cell >= 0 && guard < 600; guard += 1) {
@@ -130,7 +133,7 @@ export function planPaths(placements: readonly Placement[], key: string): WornPa
     paths.push({
       placement: row,
       points: smooth(points),
-      width: field || p.kind === 'landing-pad' ? 2.6 : 1.5,
+      width: field || heap || p.kind === 'landing-pad' ? 2.6 : 1.5,
     });
   });
   return paths;

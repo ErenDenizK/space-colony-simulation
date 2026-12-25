@@ -31,6 +31,7 @@ The settlement hands out the versions evenly, so that repetition does not show. 
 - **Meters, y up, origin on the ground in the middle, front toward +z.**
 - **Its true size.** The settlement keeps that much ground free, and the descent looks past it and flies over it.
 - **At most eight lamps.** In a house, the first five belong to one resident each, and the rest are the entrance.
+- **At most 16 textures in a program.** That is all WebGL 2 promises, and many cards stop there. `test/view/shaders.test.ts` counts them, and `npm run draw` ends with an error when a card refuses a program. Pictures made without a graphics card do not show the problem.
 - **No dust, frost, or night in its colors.** They depend on the planet and are added while drawing.
 
 A structure can be many things of one kind. `UNITS` in `src/view/settlement.ts` says how many and where: a greenhouse of the model has 600 square meters of beds, which is six tunnels.
@@ -46,6 +47,13 @@ A structure can be many things of one kind. `UNITS` in `src/view/settlement.ts` 
 | `membrane` | Cloth with a lamp behind it | Light from inside shines through the skin |
 | `film` | Clear covers and panes | Mirrors the sky, and dust and streaks show on it. Drawn last, over everything else |
 | `rock` | Loose rock | Takes the colors of the planet's layers |
+| `skin`, `hair`, `top`, `trousers` | People at home | Paint is a share of a color, and each copy brings its own colors |
+
+### Options of a recipe
+
+- `fine: true` is for what the eye meets from a few steps away: people, the bench. Its first mesh is finer, and every corner asks for its own shade.
+- `dyed` names the parts of a design that take the colors of each copy, by the name of their mesh.
+- `footing` is `soil`, `ice`, or `deck`.
 
 ## Stand-ins
 
@@ -53,22 +61,18 @@ What has no design yet is a plain shape of the right size, made in `src/view/obj
 
 | Object | Width × depth × height in meters |
 |---|---|
-| solar-field | 59.6 × 67.1 × 2.9 |
-| reactor | 42.0 × 42.0 × 6.5 |
-| heat-well | 16.9 × 8.1 × 15.6 |
-| wind-turbine | 27.8 × 8.2 × 43.0 |
-| battery-bank | 19.4 × 9.2 × 2.8 |
 | water-plant | 15.6 × 10.9 × 6.5 |
 | oxygen-plant | 13.2 × 8.9 × 5.0 |
 | foundry | 38.3 × 26.0 × 13.6 |
-| workshop | 33.1 × 25.2 × 8.5 |
-| electronics-works | 18.0 × 13.1 × 5.5 |
-| clinic | 26.4 × 17.0 × 5.2 |
-| school | 33.0 × 33.0 × 9.9 |
 | gangway | 2.6 × 18.8 × 4.1 |
 | landing-pad | 30.0 × 30.0 × 0.3 |
-| person | 0.5 × 1.0 × 1.8 |
 | boulder | 1.0 × 0.9 × 0.6 |
+
+## People
+
+`buildings/resident/` makes the people at home. `src/view/objects/people.ts` lists them by age, build, and what they do, and gives every person their own skin, hair, and clothes ([decision 0010](decisions/0010-people-with-a-face.md)). `src/view/household.ts` decides who is in the room and what each of them does there, from the state of the colony: the partner first, then the children.
+
+People outside wear suits: `walker` for eight moments of a step, and `sitter` for those on the bench.
 
 ## Who uses the paths
 
