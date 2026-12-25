@@ -23,7 +23,12 @@ export interface DescentPath {
   /** Returns the height of the ground near the settlement. */
   ground: (x: number, z: number) => number;
   /** Somewhere to stand on the way, at the height of a person's eyes. */
-  stand?: { eye: Vector3; target: Vector3 };
+  stand?: {
+    eye: Vector3;
+    target: Vector3;
+    /** The giant that one has to see from there as well. */
+    sky?: SkyGiant;
+  };
   /** Least angle above the window along the way, so that roofs pass below the eye. */
   over?: Float32Array;
   /** The first picture of a moon, with its giant above its edge. */
@@ -110,6 +115,43 @@ export function riseOver(giant: Vector3, half: number): Rise | null {
 /** Distance between the window and the eye in orbit, in meters. */
 function startOf(path: DescentPath): number {
   return path.radius * (path.rise?.away ?? ORBIT_RADII);
+}
+
+const UP = new Vector3(0, 1, 0);
+
+/** Lowest place of the horizon in the picture, as a share of its height below the middle. */
+const LOWEST_HORIZON = 0.29;
+/** Highest place above the horizon, in radians, that a view of the town can still take in. */
+const HIGHEST_SKY = (36 * Math.PI) / 180;
+
+/** Room beside a giant in a view of the town, in radians. */
+const SKY_MARGIN = (2.5 * Math.PI) / 180;
+/** The middle of the town stays within this share of half the picture's width. */
+const TOWN_ASIDE = 0.62;
+
+/** Where a giant stands in the sky of a town, in radians. */
+export interface SkyGiant {
+  /** Height above the horizon up to which one has to see. */
+  top: number;
+  /** Direction as an angle around y. */
+  heading: number;
+  /** Half its width, with some room beside it. */
+  half: number;
+}
+
+/** What has to be in view beside the town, or null if the giant stands too high or too low. */
+export function skyFor(giant: Vector3, width: number): SkyGiant | null {
+  const half = width + SKY_MARGIN;
+  const top = Math.asin(clamp(giant.y, -1, 1)) + half;
+  if (giant.y <= 0.05 || top >= HIGHEST_SKY) return null;
+  return { top, heading: Math.atan2(giant.x, giant.z), half };
+}
+
+/** How far to turn from the town toward a giant, so that both are in a picture this wide. */
+function asideFor(sky: SkyGiant, townHeading: number, halfWidth: number): number {
+  const beside = turn(townHeading, sky.heading);
+  const missing = Math.max(0, Math.abs(beside) + sky.half - halfWidth);
+  return Math.sign(beside) * Math.min(missing, TOWN_ASIDE * halfWidth);
 }
 
 /** Shortest way around from one angle to another. */
@@ -307,13 +349,30 @@ export function descentPose(path: DescentPath, s: number, aspect: number): EyePo
       .addScaledVector(look, (far * Math.sin((1 - share) * between)) / Math.sin(between))
       .addScaledVector(rise.giant, (far * Math.sin(share * between)) / Math.sin(between));
   }
-  const usual = fieldOfViewFor(aspect);
+  let usual = fieldOfViewFor(aspect);
+  let lowered = 0.12 * settle * (1 - rising) + 0.2 * low;
+  if (path.stand?.sky) {
+    // The horizon moves down as far as a view of a town allows, and then the lens gets wider.
+    const { sky, eye, target: town } = path.stand;
+    const need = Math.tan(sky.top);
+    const half = Math.tan((usual * Math.PI) / 360);
+    const deep = clamp(need / (2 * half) - 0.5, lowered, LOWEST_HORIZON);
+    lowered = lerp(lowered, deep, near);
+    const wider = (Math.atan(Math.max(half, need / (1 + 2 * deep))) * 360) / Math.PI;
+    usual = lerp(usual, wider, near);
+    // Where the heap could not stand opposite the giant, the head turns a little.
+    const halfWidth = Math.atan(Math.tan((wider * Math.PI) / 360) * aspect);
+    const heading = Math.atan2(town.x - eye.x, town.z - eye.z);
+    const look = target.clone().sub(position);
+    look.applyAxisAngle(UP, asideFor(sky, heading, halfWidth) * near);
+    target.copy(position).add(look);
+  }
   return {
     position,
     target,
     up: new Vector3(0, 1, 0),
     fieldOfView: rise ? lerp(usual, Math.max(rise.fieldOfView, usual * 0.8), rising) : usual,
-    shift: [0.11 * settle * wide * (1 - rising), 0.12 * settle * (1 - rising) + 0.2 * low],
+    shift: [0.11 * settle * wide * (1 - rising), lowered],
     clearance: path.stand
       ? Math.min(distance, 9 + 0.5 * position.distanceTo(path.stand.eye))
       : distance,

@@ -20,7 +20,7 @@ import { generatePlanet } from '../core/planet/generate.ts';
 import type { Planet, PlanetParameters } from '../core/planet/parameters.ts';
 import { derivePlanet, type PlanetFacts } from '../core/planet/physics.ts';
 import { FIRST_WORLD, PRESETS, findPreset } from '../core/planet/presets.ts';
-import { eclipseClock, eveningClock } from '../view/sky.ts';
+import { arrivalClock, eclipseClock, eveningClock } from '../view/sky.ts';
 import { QUALITIES, type Quality } from '../view/stage.ts';
 import { ColonyView } from '../view/view.ts';
 import type { WorldData } from '../view/world.ts';
@@ -925,7 +925,7 @@ async function loadWorld(chosen: boolean): Promise<void> {
   if (!world || wanted !== planet) return;
   if (!arriving) keepLastFrame();
   view.setWorld(wanted, world);
-  if (arriving) clock = eveningClock(wanted.parameters, facts, ARRIVAL_SINE);
+  if (arriving) clock = arrivalClock(wanted.parameters, facts, ARRIVAL_SINE);
   view.setMoment(0, clock);
   worldReady = true;
   // Nobody has to wait for bad weather.

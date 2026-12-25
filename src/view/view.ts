@@ -310,8 +310,10 @@ export class ColonyView {
       this.turned = 0;
     }
     this.among = among;
+    // Among the stones, one looks at them and not at the sky.
+    const sky = among ? null : this.around?.sky;
     this.path = clearOf(obstacles, {
-      ...(stand ? { stand } : {}),
+      ...(stand ? { stand: { ...stand, ...(sky ? { sky } : {}) } } : {}),
       window,
       heading,
       orbitHeading,
@@ -352,8 +354,7 @@ export class ColonyView {
   advance(seconds: number): boolean {
     this.sinceDrawn += seconds;
     const { playing: wait, calm } = this;
-    const ahead = this.position < 0 ? 0 : this.skyDays;
-    this.around?.setMoment(this.day + ahead, this.clock);
+    this.keepSky();
     const circling = this.around?.advance(seconds, { wait, follow: this.position < 0, calm });
     const changing = this.weather(1 - Math.exp(-seconds / WEATHER_SECONDS)) || circling === true;
     // People outside are too small to be seen from high above.
@@ -508,11 +509,18 @@ export class ColonyView {
     return clamp(aside, -0.35, 0.35) * (1 - smoothstep(0.6, 0.85, this.position));
   }
 
+  /** Gives the sky its day and hour. From outside, it is the day of the town. */
+  private keepSky(): void {
+    const ahead = this.position < 0 ? 0 : this.skyDays;
+    this.around?.setMoment(this.day + ahead, this.clock);
+  }
+
   /** Puts the star and everything else into the sky, as this height of the eye sees it. */
   private lightSky(): void {
     const { place, around } = this;
     if (!place || !around) return;
     around.way = Math.max(0, -this.position);
+    this.keepSky();
     const clock = around.hour;
     const { parameters } = place.planet;
     // Seen from outside, a star that has set may not hang lower than its light comes from.

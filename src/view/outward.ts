@@ -26,6 +26,8 @@ export interface OutwardPath {
   giant: Vector3 | null;
   /** Radius of that giant. */
   giantRadius: number;
+  /** Whether that giant is in the picture already where the way begins. */
+  rising: boolean;
   /** The direction that the plane of the orbits faces. */
   plane: Vector3;
   /** Radius of the widest orbit that has to fit into the picture. */
@@ -115,8 +117,6 @@ interface Bearing {
   up: Vector3;
   /** Tangent of half of what the eye sees from top to bottom. */
   high: number;
-  /** How far the eye looks from the world toward the giant, from 0 to 1. */
-  aside: number;
 }
 
 /** The way past a giant. */
@@ -158,8 +158,8 @@ function pastGiant(
     return low;
   };
   // With a giant high above the town, most of the turn comes later, and it must not hurry then.
-  const beside = clamp(Math.max(sunkTo(TOWN_SEEN.beside), 0.6), 0, 0.94);
-  const edge = clamp(Math.min(sunkTo(TOWN_SEEN.edge), 0.7 * beside), 0.02, 0.7);
+  const beside = clamp(Math.max(sunkTo(TOWN_SEEN.beside), 0.68), 0, 0.94);
+  const edge = clamp(Math.min(sunkTo(TOWN_SEEN.edge), 0.7 * beside), 0.4 * beside, 0.7);
   const turned = through(
     [
       [0, 0],
@@ -192,7 +192,7 @@ function pastGiant(
   // On a wide screen, the moon and the giant stand side by side. On a narrow one, the giant is above.
   const roll = aspect > 1 ? smoothstep(0.04, 0.42, u) : smoothstep(PAST.before, PAST.on, u);
   const wide = 1 - smoothstep(PAST.beside - 0.06, PAST.before, u);
-  const back = smoothstep(PAST.before + 0.02, PAST.on, u);
+  const back = smoothstep(PAST.before, 0.72, u);
   return {
     distance,
     direction,
@@ -200,7 +200,6 @@ function pastGiant(
     high: Math.exp(
       lerp(lerp(Math.log(lens), Math.log(high), wide), Math.log(halfView(aspect).high), back),
     ),
-    aside: lerp(0.5, 0.72, smoothstep(PAST.edge, PAST.before, u)),
   };
 }
 
@@ -225,7 +224,6 @@ function alone(
     direction: swing(out, last, smoothstep(0.03, 0.8, u)),
     up: swing(new Vector3(0, 1, 0), north, smoothstep(0.1, 0.8, u)),
     high,
-    aside: 0,
   };
 }
 
@@ -238,7 +236,7 @@ export function outwardPose(path: OutwardPath, start: EyePose, u: number, aspect
   const end = farthest(path, aspect);
   const shown = giant !== null && star !== null;
   const view = Math.tan((start.fieldOfView * Math.PI) / 360);
-  const { distance, direction, up, high, aside } = shown
+  const { distance, direction, up, high } = shown
     ? pastGiant(path, [out, from, end], view, u, aspect)
     : alone(path, [out, from, end], view, u);
 
@@ -263,14 +261,24 @@ export function outwardPose(path: OutwardPath, start: EyePose, u: number, aspect
   const target = start.target.clone().lerp(center, settle).sub(center).add(pivot);
   const position = pivot.clone().addScaledVector(direction, distance);
   if (shown) {
-    // Both have their place in the picture by the angle between them, not by their distance.
-    const [toWorld, toGiant] = [pivot, center.clone().add(giant)].map((one) =>
-      one.clone().sub(position).normalize(),
-    ) as [Vector3, Vector3];
-    const between = swing(toWorld, toGiant, aside);
-    const look = swing(between, toWorld, smoothstep(PAST.before, PAST.on - 0.1, u));
     const first = start.target.clone().sub(start.position).normalize();
-    target.copy(position).addScaledVector(swing(first, look, settle), distance);
+    // Otherwise the giant is behind the eye at first, and the eye waits until it has turned.
+    const aside = path.rising
+      ? lerp(0.56, 0.72, smoothstep(0.05, PAST.before, u))
+      : 0.72 * smoothstep(PAST.edge, PAST.before, u);
+    // Both have their place in the picture by the angle between them, not by their distance.
+    const [toWorld, toGiant] = [path.rising ? pivot : target, center.clone().add(giant)].map(
+      (one) => one.clone().sub(position).normalize(),
+    ) as [Vector3, Vector3];
+    // Where they stand far apart, the world stays in the picture, and the giant comes in later.
+    const apart = Math.max(1e-6, Math.acos(clamp(toWorld.dot(toGiant), -1, 1)));
+    const most = 0.72 * Math.atan(high * Math.min(1, aspect));
+    const turned = ((aside * apart) ** -4 + most ** -4) ** -0.25;
+    const between = swing(toWorld, toGiant, turned / apart);
+    const look = swing(between, toWorld, smoothstep(PAST.before, PAST.on - 0.1, u));
+    target
+      .copy(position)
+      .addScaledVector(path.rising ? swing(first, look, settle) : look, distance);
   }
   return {
     position,

@@ -66,6 +66,23 @@ export function giantBearing(parameters: PlanetParameters, facts: PlanetFacts): 
   return Math.atan2(-Math.sin(turn), Math.sin(latitude) * Math.cos(turn));
 }
 
+/**
+ * Hour of the first picture, with the star at a height that is given as a sine. It is an evening,
+ * unless a giant stands in the west. The star would then stand beside it, and only a thin part of
+ * the giant would be lit, so that world begins with its morning.
+ */
+export function arrivalClock(
+  parameters: PlanetParameters,
+  facts: PlanetFacts,
+  sine: number,
+): number {
+  const evening = eveningClock(parameters, facts, sine);
+  const giant = giantBearing(parameters, facts);
+  if (giant === null || parameters.tidallyLocked) return evening;
+  const star = trueDirection(parameters, facts, evening);
+  return Math.cos(giant - Math.atan2(star.x, star.z)) > 0 ? 1 - evening : evening;
+}
+
 /** Hour, from 0 to 1, at which a giant covers the star over the settlement. Null if none does. */
 export function eclipseClock(parameters: PlanetParameters, facts: PlanetFacts): number | null {
   if (!facts.star || !facts.giant || facts.giant.eclipseHours <= 0) return null;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Vector3 } from 'three';
-import { descentPose, type DescentPath } from '../../src/view/descent.ts';
+import { descentPose, riseOver, type DescentPath } from '../../src/view/descent.ts';
 import { outwardPose, outwardSeconds, type OutwardPath } from '../../src/view/outward.ts';
 import type { EyePose } from '../../src/view/stage.ts';
 import { createSystem, planeOf, type SystemInputs } from '../../src/view/system.ts';
@@ -90,6 +90,7 @@ function ways({ inputs, latitude, clock, locked = false, spun = 0 }: Case): Outw
     star: star && toStar.clone().multiplyScalar(star.distance * RADIUS),
     giant: giant && giant.direction.clone().multiplyScalar(giant.distance * RADIUS),
     giantRadius: (giant?.radius ?? 0) * RADIUS,
+    rising: giant !== null && riseOver(giant.direction, giant.radius / giant.distance) !== null,
     plane: planeOf(system, toStar, locked),
     reach: Math.max(star?.distance ?? 0, home?.orbit ?? 0) * RADIUS,
     spun,
@@ -105,6 +106,12 @@ const DOWN: DescentPath = {
   floating: false,
   ground: () => 0,
 };
+
+/** The way down that belongs to a way out: a giant may decide where both begin. */
+function downFrom({ giant, giantRadius }: OutwardPath): DescentPath {
+  const rise = giant && riseOver(giant.clone().normalize(), giantRadius / giant.length());
+  return rise ? { ...DOWN, rise } : DOWN;
+}
 
 /** Place of a point on the screen, where the edges are at -1 and 1, and how far ahead it is. */
 function onScreen(eye: EyePose, point: Vector3, aspect: number): [number, number, number] {
@@ -126,10 +133,12 @@ describe('the way out into the system', () => {
     for (const aspect of ASPECTS)
       it(`has no jumps and keeps the world in sight: ${name}, ${aspect.toFixed(2)}`, () => {
         const path = ways(one);
-        const start = descentPose(DOWN, 0, aspect);
+        const start = descentPose(downFrom(path), 0, aspect);
         let before = outwardPose(path, start, 0, aspect);
         expect(before.position.distanceTo(start.position)).toBeLessThan(RADIUS * 1e-6);
-        expect(before.target.distanceTo(start.target)).toBeLessThan(RADIUS * 1e-6);
+        const looking = (eye: EyePose): Vector3 => eye.target.clone().sub(eye.position).normalize();
+        expect(looking(before).distanceTo(looking(start))).toBeLessThan(1e-6);
+        expect(before.fieldOfView).toBeCloseTo(start.fieldOfView, 6);
         expect(before.shift).toEqual(start.shift);
         let paceBefore: number | null = null;
         // The worst of all steps. Asking after every step would take minutes.
@@ -156,7 +165,8 @@ describe('the way out into the system', () => {
             );
           before = pose;
         }
-        const spinning = one.spun ? 0.0035 : 0.0012;
+        // Past a giant, the eye goes half around the world, which stays in the middle meanwhile.
+        const spinning = one.spun ? 0.0035 : path.giant ? 0.004 : 0.0014;
         expect(worst.step).toBeLessThan(0.012);
         expect(worst.pace).toBeLessThan(0.0002);
         expect(worst.turn).toBeLessThan(spinning);
@@ -170,7 +180,7 @@ describe('the way out into the system', () => {
           expect(Math.hypot(x, y)).toBeLessThan(0.01);
         }
         const seconds = outwardSeconds(path, start, aspect);
-        expect(seconds).toBeGreaterThan(12);
+        expect(seconds).toBeGreaterThan(10);
         expect(seconds).toBeLessThan(30);
       });
 

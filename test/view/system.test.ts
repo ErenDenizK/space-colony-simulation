@@ -243,6 +243,7 @@ describe('the way out from every world', () => {
               airTop: look.airTop,
               floating: look.cloudWorld,
               ground: () => 0,
+              ...(one.rise ? { rise: one.rise } : {}),
             },
             0,
             aspect,

@@ -10,7 +10,7 @@ import type { Planet } from '../core/planet/parameters.ts';
 import type { PlanetFacts } from '../core/planet/physics.ts';
 import { steadyCompanions } from '../core/planet/neighbors.ts';
 import type { ShownBody } from './bodies.ts';
-import { riseOver, type Rise } from './descent.ts';
+import { riseOver, skyFor, type Rise, type SkyGiant } from './descent.ts';
 import type { Look, Rgb } from './look.ts';
 import type { OutwardPath } from './outward.ts';
 import { trueDirection } from './sky.ts';
@@ -56,7 +56,7 @@ const GIANT_COLORS: readonly { kelvin: number; bright: Rgb; dark: Rgb }[] = [
   // Ammonia clouds over brown ones, as on Jupiter and Saturn.
   { kelvin: 120, bright: [0.78, 0.69, 0.55], dark: [0.42, 0.275, 0.17] },
   // Clouds of water, white over gray-blue depths.
-  { kelvin: 240, bright: [0.8, 0.79, 0.76], dark: [0.36, 0.4, 0.45] },
+  { kelvin: 240, bright: [0.84, 0.79, 0.7], dark: [0.29, 0.36, 0.46] },
   // Too warm for any cloud. Only the deep, clear gas scatters light, and it scatters blue.
   { kelvin: 360, bright: [0.2, 0.33, 0.52], dark: [0.08, 0.15, 0.31] },
 ];
@@ -124,6 +124,8 @@ export class Surroundings {
   private clock = 0.8;
   private settled = true;
   private readonly passingHour: number | null;
+  /** Where the giant stands over the town, if a view of the town can take it in. */
+  readonly sky: SkyGiant | null;
   /** Where the eye begins, so that the giant is in the first picture. Null without one. */
   readonly rise: Rise | null;
   /** How far the eye is on its way out, from 0 to 1. */
@@ -161,11 +163,10 @@ export class Surroundings {
     this.angles = anglesOn(this.system, 0);
     this.passingHour = this.findPassingHour();
     const { giant, star } = this.system;
+    const half = giant ? Math.asin(clamp(giant.radius / giant.distance, 0, 1)) : 0;
+    this.sky = giant && star ? skyFor(giant.direction, half) : null;
     // Without a star, a giant is only a dark place among the stars.
-    this.rise =
-      giant && star && !look.cloudWorld
-        ? riseOver(giant.direction, Math.asin(clamp(giant.radius / giant.distance, 0, 1)))
-        : null;
+    this.rise = giant && star && !look.cloudWorld ? riseOver(giant.direction, half) : null;
   }
 
   /** The colony whose ships fly, or null while nobody has settled. */
@@ -424,6 +425,7 @@ export class Surroundings {
       radius: look.radius,
       star: star && toStar.clone().multiplyScalar(own * look.radius),
       giant: giant && giant.direction.clone().multiplyScalar(giant.distance * look.radius),
+      rising: this.rise !== null,
       giantRadius: (giant?.radius ?? 0) * look.radius,
       plane,
       reach: Math.max(own, home?.orbit ?? 0, ...orbits) * look.radius,
