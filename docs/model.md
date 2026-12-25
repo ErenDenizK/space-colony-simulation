@@ -22,7 +22,7 @@ Every rule carries one of the four labels that the project uses:
 - Every event records at least one cause: an earlier event or a plain fact. The final report follows these causes back to a root.
 - Stocks change only through `move`, which books each kilogram under a reason. The books always balance, but they are not a closed mass balance. Harvested food, for example, appears without using up carbon or an equal mass of water, and buildings that are taken apart can return more electronics than simple controls had used.
 - Random numbers are looked up by seed, planet, purpose, step, and entity. A changed decision therefore doesn't reshuffle unrelated luck, and one seed gives each planet its own people. Editing a parameter keeps the planet's name in the key, so the people stay the same. The core uses its own `sin`, `exp`, and `log`, so that every browser can give the same result.
-- Some things are written down only for the picture: the mean share of power that reached the homes, the farms, and the industry between two samples, every crop disease with its first and last day, the day on which work on a broken machine began, and how each building ended. No rule reads them.
+- Some things are written down only for the picture: the mean share of power that reached the homes, the farms, and the industry between two samples, every crop disease with its first and last day, the day on which work on a broken machine began, how each building ended, and since when somebody has had their trade. No rule reads them.
 - Who walks outside is read from the record, too: whose stone is new, who came by ship, what is broken, who goes to school, who is close to whom. The hours, and how many of those with a usual reason are on their way at one moment, are invented: 42% of builders, miners, and engineers, 12% of all others, and a third of those who are out in the evening and have somebody close in another house. No rule reads any of it.
 
 ### Interventions
@@ -460,7 +460,7 @@ We checked each item against the code.
 2. **Change it.** Name the source in a comment, or say that the number is invented. A machine in the cloud may reach no web pages. Then say that a number comes from an excerpt or from memory, and never write a link that you have not seen. Use the functions in `src/core/math.ts`; a lint rule bans the engine's own. Change stocks with `move`, and give every event a cause.
 3. **Test it.** Run `npm test`. Add the case that showed the problem to `rules.test.ts`, or a file of its own for a new subject.
 4. **Compare many runs** before and after, with the same seeds.
-5. **Update this document.** Raise `RULES_VERSION` in `engine.ts`, now 16, if old experiments no longer replay. Then the shared colony needs a way over: add an entry to `UPGRADES` in `upgrade.ts` that gives new parts of the state a value, commit that, and then run `node tools/shared.ts fixture`. It stores a colony of the new rules under the name of the commit that made it. Never make an old one again with newer code.
+5. **Update this document.** Raise `RULES_VERSION` in `engine.ts`, now 18, if old experiments no longer replay. Then the shared colony needs a way over: add an entry to `UPGRADES` in `upgrade.ts` that gives new parts of the state a value, commit that, and then run `node tools/shared.ts fixture`. It stores a colony of the new rules under the name of the commit that made it. Never make an old one again with newer code.
 
 | Test in `test/core` | What it guards |
 |---|---|

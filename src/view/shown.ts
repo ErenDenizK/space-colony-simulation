@@ -2,6 +2,7 @@
 
 import { Vector3, Vector4 } from 'three';
 import { smoothstep } from '../core/math.ts';
+import { tradeOn } from '../core/colony/colony.ts';
 import { stonesOf, type Stone } from '../core/colony/stones.ts';
 import { DAYS_PER_YEAR, type ColonyState, type Person } from '../core/colony/types.ts';
 import type { Planet } from '../core/planet/parameters.ts';
@@ -834,6 +835,7 @@ export class ShownColony {
           },
           life,
           ageYears,
+          tradeOn(person, this.day),
         );
         const skin = skinOf(state.people, id);
         const looks = { key: id, skin, female: person.female, ageYears };
