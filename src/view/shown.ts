@@ -58,7 +58,7 @@ export class ShownColony {
   /** Homes with a lit front window at this moment. */
   litHomes = 0;
   private readonly place: Place;
-  private readonly town: Town;
+  readonly town: Town;
   private readonly stays: Stay[];
   private readonly neglect: NeglectRecord;
   /** Days on which a ship came down. */

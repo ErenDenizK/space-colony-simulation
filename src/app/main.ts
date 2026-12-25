@@ -477,6 +477,10 @@ async function loadWorld(chosen: boolean): Promise<void> {
   if (arriving) clock = eveningClock(wanted.parameters, facts, ARRIVAL_SINE);
   view.setMoment(0, clock);
   worldReady = true;
+  // Nobody has to wait for bad weather.
+  void jobs.stormAir(world.look).then((storms) => {
+    if (storms && view.setStormAir(wanted, storms)) dirty = true;
+  }, console.error);
   if (arriving) slideTo(-1, 0);
   showHour();
   showActions();

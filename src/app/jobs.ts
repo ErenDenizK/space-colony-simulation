@@ -3,6 +3,8 @@
 import type { Report } from '../core/colony/report.ts';
 import type { ColonyState, Experiment } from '../core/colony/types.ts';
 import type { Planet } from '../core/planet/parameters.ts';
+import type { Look } from '../view/look.ts';
+import type { StormAir } from '../view/weather.ts';
 import type { WorldData } from '../view/world.ts';
 import type { Request, Response } from './worker.ts';
 
@@ -59,6 +61,12 @@ export class Jobs {
   async world(planet: Planet, segments: number): Promise<WorldData | null> {
     const answer = await this.builder.ask({ kind: 'world', planet, segments });
     return answer?.kind === 'world' ? answer.world : null;
+  }
+
+  /** Works out the air in storms. Null if another planet was asked for in the meantime. */
+  async stormAir(look: Look): Promise<StormAir | null> {
+    const answer = await this.builder.ask({ kind: 'storms', look });
+    return answer?.kind === 'storms' ? answer.storms : null;
   }
 
   /** Runs a colony. Null if the run was stopped. */

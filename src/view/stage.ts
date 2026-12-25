@@ -51,10 +51,10 @@ import {
 } from 'three';
 import { clamp, lerp, smoothstep } from '../core/math.ts';
 import { RandomStream } from '../core/random.ts';
-import { lightAtSite, type AirTable } from './air.ts';
+import { lightAtSite, type AirTable, type AirTables } from './air.ts';
 import type { CloudMap } from './clouds.ts';
 import type { ModelMaterials } from './copies.ts';
-import type { ClimateLook, Look, Rgb } from './look.ts';
+import type { ClimateLook, Look, Medium, Rgb } from './look.ts';
 import { onArrival } from './objects/library.ts';
 import { MAX_LAMPS, type ObjectModel } from './objects/model.ts';
 import { Town, NO_ROOM } from './town.ts';
@@ -84,6 +84,7 @@ import {
   TERRAIN_FRAGMENT,
   TERRAIN_VERTEX,
 } from './shaders/terrain.ts';
+import { airIn, hazeIn, type StormAir } from './weather.ts';
 import { buildNoiseBlock, type WorldData } from './world.ts';
 
 /** How much work a frame may take. */
@@ -156,6 +157,8 @@ export interface Split {
 }
 
 const WARM: Rgb = [1, 0.62, 0.27];
+/** Share of the lost light, on a scale of powers, by which a storm looks darker than a clear day. */
+const STORM_DIMMING = 0.42;
 const NIGHT_BLUE: Rgb = [0.2, 0.42, 1];
 function lampUniforms({ lamps, outside }: ObjectModel): {
   uOutside: IUniform<number>;
@@ -178,12 +181,28 @@ function lampUniforms({ lamps, outside }: ObjectModel): {
 
 function tableTexture(table: AirTable): DataTexture {
   const half = new Uint16Array(table.data.length);
-  for (let i = 0; i < table.data.length; i += 1) half[i] = DataUtils.toHalfFloat(table.data[i]!);
   const texture = new DataTexture(half, table.width, table.height, RGBAFormat, HalfFloatType);
   texture.minFilter = LinearFilter;
   texture.magFilter = LinearFilter;
-  texture.needsUpdate = true;
+  fillTable(texture, table);
   return texture;
+}
+
+function fillTable(texture: DataTexture, table: AirTable): void {
+  const half = texture.image.data as Uint16Array;
+  for (let i = 0; i < table.data.length; i += 1) half[i] = DataUtils.toHalfFloat(table.data[i]!);
+  texture.needsUpdate = true;
+}
+
+/** The air over one of the towns, as thick as its weather makes it. */
+interface ShownAir {
+  /** Optical depth of the storm. 0 in calm weather. */
+  depth: number;
+  tables: AirTables;
+  haze: Medium;
+  transmittance: DataTexture;
+  scatter: DataTexture;
+  sky: DataTexture;
 }
 
 function vector(color: Rgb, factor = 1): Vector3 {
@@ -287,6 +306,8 @@ export class Stage {
   readonly town: Town;
   private readonly stars: Points;
   private world: WorldData | null = null;
+  private storms: StormAir = [];
+  private readonly airs = new Map<Town, ShownAir>();
 
   private readonly screen: Mesh;
   private readonly screenScene = new Scene();
@@ -582,7 +603,7 @@ export class Stage {
   /** Shows another planet. */
   setWorld(world: WorldData): void {
     this.world = world;
-    const { look, air, frame, mesh } = world;
+    const { look, frame, mesh } = world;
     const set = (name: string, v: unknown): void => {
       this.shared[name]!.value = v;
     };
@@ -590,16 +611,12 @@ export class Stage {
     set('uRadius', look.radius);
     set('uAirTop', look.airTop);
     set('uGasHeight', look.gas.scaleHeight);
-    set('uHazeHeight', look.haze.scaleHeight);
     set('uGas', vector(look.gas.extinction));
-    set('uHaze', vector(look.haze.extinction));
-    set('uHazeAlbedo', vector(look.haze.albedo));
-    set('uHazeForward', vector(look.haze.forward));
-    for (const name of ['uTransmittance', 'uScatter', 'uSky', 'uStrata', 'uLay'])
-      (this.shared[name]!.value as Texture | null)?.dispose();
-    set('uTransmittance', tableTexture(air.transmittance));
-    set('uScatter', tableTexture(air.scatter));
-    set('uSky', tableTexture(air.sky));
+    for (const name of ['uStrata', 'uLay']) (this.shared[name]!.value as Texture | null)?.dispose();
+    this.storms = [];
+    for (const shown of this.airs.values())
+      for (const table of [shown.transmittance, shown.scatter, shown.sky]) table.dispose();
+    this.airs.clear();
     const { cloud } = look;
     set(
       'uCloud',
@@ -775,6 +792,42 @@ export class Stage {
     for (const town of this.towns) town.setStar(now);
   }
 
+  /** Sets the air that storms bring. Until it is there, every day looks calm. */
+  setStormAir(storms: StormAir): void {
+    this.storms = storms;
+  }
+
+  /** The air over a town. Each has its own, because two futures have different weather. */
+  private airOver(town: Town): ShownAir {
+    const known = this.airs.get(town);
+    if (known) return known;
+    const { look, air } = this.world!;
+    const shown: ShownAir = {
+      depth: 0,
+      tables: air,
+      haze: look.haze,
+      transmittance: tableTexture(air.transmittance),
+      scatter: tableTexture(air.scatter),
+      sky: tableTexture(air.sky),
+    };
+    this.airs.set(town, shown);
+    return shown;
+  }
+
+  /** Lets a storm of some optical depth hang over a town. 0 is calm weather. */
+  setStorm(town: Town, depth: number): void {
+    if (!this.world) return;
+    const shown = this.airOver(town);
+    const wanted = this.storms.length > 0 ? depth : 0;
+    if (Math.abs(shown.depth - wanted) < 0.004 && (wanted > 0 || shown.depth === 0)) return;
+    const { look, air } = this.world;
+    shown.depth = wanted;
+    shown.tables = airIn(air, this.storms, wanted);
+    shown.haze = hazeIn(look, wanted);
+    for (const name of ['transmittance', 'scatter', 'sky'] as const)
+      fillTable(shown[name], shown.tables[name]);
+  }
+
   /** Moves the haze and the clouds. */
   setDrift(meters: Vector3): void {
     (this.shared.uDrift!.value as Vector3).copy(meters);
@@ -845,23 +898,30 @@ export class Stage {
    * at the settlement and on the height of the eye, never on what is in view,
    * so nothing can make it flicker.
    */
-  private adapt(height: number, altitude: number): void {
-    const { look, air } = this.world!;
+  private adapt(height: number, altitude: number, airs: readonly AirTables[]): void {
+    const { look } = this.world!;
     const star = look.star;
     const sine = this.starDirection.y;
     let arriving = 0;
+    let calm = 0;
     if (star) {
-      const { direct, sky } = lightAtSite(look, air, look.floatHeight, sine);
       const covered = 1 - look.cloud.coverage * 0.55;
       // Walls and slopes face a low star, so the eye never adapts to level ground alone.
       const facing = Math.max(sine, 0.14 * smoothstep(-0.03, 0.03, sine)) * covered;
-      arriving =
-        star.irradiance *
-        luminance([
-          (direct[0] * facing + sky[0]) * star.color[0],
-          (direct[1] * facing + sky[1]) * star.color[1],
-          (direct[2] * facing + sky[2]) * star.color[2],
-        ]);
+      // With two futures in one picture, the eye settles between their skies.
+      const under = (air: AirTables): number => {
+        const { direct, sky } = lightAtSite(look, air, look.floatHeight, sine);
+        return (
+          star.irradiance *
+          luminance([
+            (direct[0] * facing + sky[0]) * star.color[0],
+            (direct[1] * facing + sky[1]) * star.color[1],
+            (direct[2] * facing + sky[2]) * star.color[2],
+          ])
+        );
+      };
+      for (const air of airs) arriving += under(air) / airs.length;
+      calm = under(this.world!.air);
     }
     // Under a far, faint star the eye settles for less, so a day there still looks like a day.
     const faint = star ? Math.pow(clamp(star.irradiance / 0.2, 0.002, 1), 0.8) : 1;
@@ -876,7 +936,9 @@ export class Stage {
     const deck = smoothstep(0.35, 0.8, look.cloud.coverage) * (look.cloudWorld ? 0 : 1);
     const above = deck * smoothstep(look.cloud.base, look.cloud.top * 1.25, altitude);
     const white = lerp(ground, 0.46, above) * lerp(1, 1 / (1 - look.cloud.coverage * 0.36), above);
-    const near = (key * Math.PI) / (white * total);
+    // A storm darkens the day, and the eye follows only part of the way.
+    const dimmed = Math.pow(Math.min(1, total / (calm + night)), STORM_DIMMING);
+    const near = (key * dimmed * Math.PI) / (white * total);
     // From orbit the lit side is in view, so the eye settles for it.
     const orbit = star
       ? 4.1 /
@@ -922,6 +984,18 @@ export class Stage {
       (star ? clamp(1.1 - Math.log10(1 + (arriving * 40) / Math.sqrt(faint)), 0, 1) : 1.15);
   }
 
+  /** Puts the air over a town into the shaders. */
+  private breathe(town: Town): void {
+    const { transmittance, scatter, sky, haze } = this.airOver(town);
+    this.shared.uTransmittance!.value = transmittance;
+    this.shared.uScatter!.value = scatter;
+    this.shared.uSky!.value = sky;
+    this.shared.uHazeHeight!.value = haze.scaleHeight;
+    (this.shared.uHaze!.value as Vector3).copy(vector(haze.extinction));
+    (this.shared.uHazeAlbedo!.value as Vector3).copy(vector(haze.albedo));
+    (this.shared.uHazeForward!.value as Vector3).copy(vector(haze.forward));
+  }
+
   /** By day, the shade on the clouds shows from orbit where a floating settlement is. */
   private shadeDeck({ reach }: Town, eye: EyePose): void {
     const { shared } = this;
@@ -961,7 +1035,11 @@ export class Stage {
       town.hold();
       town.prepare(this.world);
     }
-    this.adapt(eye.height, eye.position.y);
+    this.adapt(
+      eye.height,
+      eye.position.y,
+      parts.map(({ town }) => this.airOver(town).tables),
+    );
 
     camera.position.copy(eye.position);
     camera.up.copy(eye.up);
@@ -996,6 +1074,7 @@ export class Stage {
         target.scissorTest = parts.length > 1;
         target.scissor.set(left, 0, Math.round(to * target.width) - left, target.height);
         town.hold();
+        this.breathe(town);
         this.shadeDeck(town, eye);
         step();
       }

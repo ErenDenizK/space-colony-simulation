@@ -122,6 +122,8 @@ export interface Look {
   belts: { count: number; contrast: number };
   gas: Medium;
   haze: Medium;
+  /** What a storm adds to the haze for each unit of its optical depth, per meter. */
+  storm: Rgb;
   cloud: CloudLook;
   ground: GroundLook;
   climate: ClimateLook;
@@ -291,10 +293,10 @@ export function createLook(planet: Planet, facts: PlanetFacts): Look {
       [[1, 0, 0], acid],
       [[0.6, 0, 0], rime],
     ])[0];
-  // A storm triples what calm weather holds; that is applied while drawing.
   // Level sight lines cross far more haze here than on a real planet for the same depth
   // overhead, because the picture's air is so shallow. A share of it is left out for that.
-  const hazeDepth = parameters.hazeOpticalDepth * (floating ? 0.45 : 0.62);
+  const overhead = floating ? 0.45 : 0.62;
+  const hazeDepth = parameters.hazeOpticalDepth * overhead;
   const haze: Medium = {
     scaleHeight: hazeHeight,
     extinction: scale(hazeSlope, hazeDepth / hazeHeight),
@@ -341,6 +343,7 @@ export function createLook(planet: Planet, facts: PlanetFacts): Look {
     },
     gas: floating ? thinForFloating(gas, facts) : gas,
     haze,
+    storm: scale(hazeSlope, overhead / hazeHeight),
     cloud,
     ground: floating ? cloudDeckGround(cloudColor, facts) : ground,
     climate,

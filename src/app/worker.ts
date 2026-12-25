@@ -4,13 +4,18 @@ import { runColony } from '../core/colony/engine.ts';
 import { writeReport, type Report } from '../core/colony/report.ts';
 import type { ColonyState, Experiment } from '../core/colony/types.ts';
 import type { Planet } from '../core/planet/parameters.ts';
+import type { Look } from '../view/look.ts';
+import { buildStormAir, type StormAir } from '../view/weather.ts';
 import { buildWorld, type WorldData } from '../view/world.ts';
 
 export type Request =
-  { kind: 'world'; planet: Planet; segments: number } | { kind: 'run'; experiment: Experiment };
+  | { kind: 'world'; planet: Planet; segments: number }
+  | { kind: 'storms'; look: Look }
+  | { kind: 'run'; experiment: Experiment };
 
 export type Response =
   | { kind: 'world'; world: WorldData }
+  | { kind: 'storms'; storms: StormAir }
   | { kind: 'run'; state: ColonyState; report: Report }
   | { kind: 'error'; message: string };
 
@@ -33,7 +38,9 @@ scope.onmessage = ({ data }) => {
         ...(world.clouds ? [world.clouds.data.buffer] : []),
         ...(world.lay ? [world.lay.values.buffer] : []),
       ]);
-    } else {
+    } else if (data.kind === 'storms')
+      scope.postMessage({ kind: 'storms', storms: buildStormAir(data.look) });
+    else {
       const context = runColony(data.experiment);
       scope.postMessage({
         kind: 'run',

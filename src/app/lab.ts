@@ -11,6 +11,7 @@ import { allArrived, meshesOnTheWay } from '../view/objects/library.ts';
 import { eveningClock } from '../view/sky.ts';
 import { QUALITIES, type EyePose, type Quality } from '../view/stage.ts';
 import { ColonyView } from '../view/view.ts';
+import { buildStormAir } from '../view/weather.ts';
 import { buildWorld } from '../view/world.ts';
 import { Vector3 } from 'three';
 
@@ -33,6 +34,8 @@ export interface LabShot {
   /** Hour as a share of the day, or the star's height as a sine in the evening. */
   clock?: number;
   sine?: number;
+  /** Optical depth of a storm, whatever the weather of that day was. */
+  storm?: number;
   /** A free eye: position and target in meters around the settlement. */
   eye?: {
     from: [number, number, number];
@@ -78,6 +81,7 @@ const lab = {
     canvas.style.height = `${size.height}px`;
     view.stage.resize(size.width, size.height, window.devicePixelRatio);
     view.setWorld(planet, world);
+    view.setStormAir(planet, buildStormAir(world.look));
     view.setRun(context.state);
     return {
       name: planet.name,
@@ -103,6 +107,8 @@ const lab = {
     const t0 = performance.now();
     view.setMoment((shot.year ?? 20) * 365, clock);
     view.position = shot.s ?? 0;
+    view.weather(1);
+    if (shot.storm !== undefined) view.stage.setStorm(view.stage.town, shot.storm);
     const aspect = size.width / size.height;
     let pose: EyePose | undefined;
     if (shot.eye) {
