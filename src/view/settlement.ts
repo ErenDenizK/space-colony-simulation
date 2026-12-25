@@ -11,16 +11,16 @@ import { STRUCTURE_TYPES, type District } from '../core/colony/content.ts';
 import type { Structure, StructureKind } from '../core/colony/types.ts';
 import { clamp, lerp, smoothstep } from '../core/math.ts';
 import { RandomStream } from '../core/random.ts';
-import { overlook, planAtSea, type Fleet, type Overlook } from './afloat.ts';
+import { namesOnRail, overlook, planAtSea, type Fleet, type Overlook } from './afloat.ts';
 import { scatterBlocks } from './blocks.ts';
 import { layStones, type Remembered } from './graves.ts';
+import { planDeckWays } from './deck-ways.ts';
 import { chooseLookout, heapAt, standOn, type Lookout } from './lookout.ts';
 import type { Pattern } from './look.ts';
 import { objectModel, type ObjectKind } from './objects/catalog.ts';
 import type { Movement } from './objects/motions.ts';
 import { RACK_STEPS } from './objects/racks.ts';
 import { planPaths, type WornPath } from './paths.ts';
-import type { AtSea } from './sea-draft.ts';
 import type { Blocks } from './terrain.ts';
 
 export interface Placement {
@@ -907,14 +907,18 @@ export function planOnRafts(
   structures: readonly Structure[],
   front: number,
   level: (x: number, z: number) => number,
+  /** Days on which people hang up another name. */
+  days: readonly number[],
 ): SettlementPlan {
   const { placements, fleet } = planAtSea(
-    structures as unknown as readonly AtSea[],
+    structures,
     front,
-    (structure, at, y) => unitsOf(structure as unknown as Structure, at, () => y),
+    (structure, at, y) => unitsOf(structure, at, () => y),
     level,
   );
-  return { placements, paths: [], front, lookout: null, fleet, watch: overlook(front) };
+  placements.push(...namesOnRail(days, front, level));
+  const paths = planDeckWays(placements, structures, fleet.rafts, front);
+  return { placements, paths, front, lookout: null, fleet, watch: overlook(front) };
 }
 
 /** Length and depth of a deck, in meters. Its envelope hangs above it. */

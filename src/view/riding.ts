@@ -11,8 +11,9 @@
  * to the other.
  */
 
+import { neighbors, placeOf } from '../core/colony/honeycomb.ts';
 import { sunkAt, type RaftLife } from './afloat.ts';
-import { PITCH, placeOfCell, RAFT_HALF, SIDES, stepsOf, type Steps } from './honeycomb.ts';
+import { PITCH, placeOfCell, RAFT_HALF, type Steps } from './honeycomb.ts';
 import { phaseAt, type SeaState } from './sea.ts';
 
 /** Rows of cells around the middle whose rafts have a motion of their own. */
@@ -130,16 +131,15 @@ export function rowsBefore(
   return Math.log(kept) / Math.log(USUAL_SHARE);
 }
 
-/** The way from a raft to the open water beside it, or none if it lies among others. */
+/** The way from a raft to the open water beside it, or outward if it lies among others. */
 function freeSide(raft: RaftLife, others: readonly RaftLife[], front: number): [number, number] {
-  const cells = new Set(others.map(({ cell }) => stepsOf(cell).join()));
-  const [q, r] = stepsOf(raft.cell);
+  const taken = new Set(others.map(({ cell }) => cell));
   let [x, z] = [0, 0];
-  for (const [dq, dr] of SIDES) {
-    if (cells.has([q + dq, r + dr].join())) continue;
-    const way = placeOfCell([dq, dr], front);
-    x += way.x;
-    z += way.z;
+  for (const cell of neighbors(raft.cell)) {
+    if (taken.has(cell)) continue;
+    const there = placeOfCell(placeOf(cell), front);
+    x += there.x - raft.x;
+    z += there.z - raft.z;
   }
   const length = Math.hypot(x, z);
   if (length > 1) return [x / length, z / length];
@@ -191,10 +191,10 @@ export function ride(
     const slopeX = plane.slopeX - x / radius - free[0] * Math.tan(lean);
     const slopeZ = plane.slopeZ - z / radius - free[1] * Math.tan(lean);
     // The ship does not lie in the middle of its cell, but the plane counts from there.
-    const steps = stepsOf(cell);
+    const steps = placeOf(cell);
     const middle = placeOfCell(steps, front);
     const height = plane.height - depth + slopeX * (middle.x - x) + slopeZ * (middle.z - z);
-    planes.set([height, slopeX, slopeZ, 1], indexOf(steps) * 4);
+    planes.set([height, slopeX, slopeZ, 1 + USUAL_SHARE ** rows], indexOf(steps) * 4);
   }
 }
 

@@ -9,7 +9,7 @@ import { RIDE_CELLS, RIDE_RINGS, RIDE_SIDE } from '../riding.ts';
  * plane of one to that of the other. On land, `uAfloat` is 0 and nothing happens.
  */
 export const RIDING = /* glsl */ `
-uniform vec4 uRide[${RIDE_CELLS}]; // for each cell: lift in meters, rise per meter along x and z, whether a raft is there
+uniform vec4 uRide[${RIDE_CELLS}]; // for each cell: lift in meters, rise per meter along x and z, 1 where a raft is and up to 1 more for the waves that reach it
 uniform vec3 uAfloat; // sine and cosine of the direction of the first neighbor, 1 at sea
 /** The cell around a place: its two steps, and its middle in meters. */
 vec4 cellAt(vec2 at) {
@@ -28,6 +28,8 @@ vec4 planeAt(vec2 steps) {
   vec2 inside = clamp(steps, ${(-RIDE_RINGS).toFixed(1)}, ${RIDE_RINGS.toFixed(1)}) + ${RIDE_RINGS.toFixed(1)};
   return uRide[int(inside.x * ${RIDE_SIDE.toFixed(1)} + inside.y + 0.5)];
 }
+/** How much of the waves of the open sea arrives at the raft that carries a place, from 0 to 1. */
+float exposureAt(vec2 at) { return max(planeAt(cellAt(at).xy).w - 1.0, 0.0); }
 vec3 onPlane(vec4 plane, vec2 middle, vec3 p) {
   return p + vec3(-plane.y * p.y, plane.x + dot(plane.yz, p.xz - middle), -plane.z * p.y);
 }

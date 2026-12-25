@@ -156,10 +156,7 @@ export const lab = {
     const context = runColony(
       createExperiment(planet, request.seed ?? 1, changes, request.years ?? 40),
     );
-    if (
-      world.look.landless &&
-      !context.state.structures.some(({ kind }) => String(kind) === 'raft')
-    )
+    if (world.look.landless && !context.state.structures.some(({ kind }) => kind === 'raft'))
       setAfloat(context.state, request.losses ?? [], request.shipLeft ?? 0.6);
     const t2 = performance.now();
     view ??= new ColonyView(canvas, quality);

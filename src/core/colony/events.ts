@@ -103,6 +103,7 @@ export const EVENT_TYPES: Readonly<Record<EventKind, EventType>> = {
   repaired: PLAIN,
   abandoned: { ...PLAIN, machines: 'are given up' },
   'worn-out': { ...PLAIN, machines: 'are worn out' },
+  cleared: PLAIN,
   shortage: { ...PLAIN, fades: 'text' },
   'shortage-ended': PLAIN,
   decision: PLAIN,

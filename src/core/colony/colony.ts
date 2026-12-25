@@ -24,7 +24,16 @@ import {
 } from './types.ts';
 
 export function emptyStocks(): Stocks {
-  return { water: 0, oxygen: 0, food: 0, material: 0, parts: 0, electronics: 0, nitrogen: 0 };
+  return {
+    water: 0,
+    oxygen: 0,
+    food: 0,
+    material: 0,
+    parts: 0,
+    electronics: 0,
+    nitrogen: 0,
+    scrap: 0,
+  };
 }
 
 /**
@@ -281,7 +290,9 @@ export function outsideKelvin(context: ColonyContext): number {
 }
 
 export function materialFor(context: ColonyContext, kind: StructureKind): number {
-  const share = context.facts.site.kind === 'floating' ? FLOATING_MATERIAL_SHARE : 1;
+  // Whatever has to float is built light, all but the rafts that carry it.
+  const light = context.facts.site.kind !== 'ground' && kind !== 'raft';
+  const share = light ? FLOATING_MATERIAL_SHARE : 1;
   return STRUCTURE_TYPES[kind].material * share;
 }
 
@@ -335,6 +346,10 @@ export function addStructure(context: ColonyContext, kind: StructureKind): Struc
     brokenBy: null,
     repair: 0,
     improvised: false,
+    clearedDay: null,
+    raft: null,
+    cell: null,
+    sunkDay: null,
     timeline: [{ day: state.clock.day, status: 'working' }],
   };
   state.counters.structure += 1;

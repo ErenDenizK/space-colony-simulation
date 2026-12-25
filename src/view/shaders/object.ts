@@ -339,6 +339,23 @@ vec3 lampsOf(int room, vec3 p, vec3 n, float free) {
   return sum * 0.9 / (1.0 + 0.55 * grayOf(sum));
 }
 
+/**
+ * A raft stays in the water that it lies in. So its pipes are dark and wet up to where waves reach,
+ * and above that, what they leave dries to a white crust and runs down in streaks.
+ */
+void saltedAt(float stands, float exposed, inout vec3 color, inout float gloss) {
+  float reaches = 0.32 + 0.5 * exposed * uTrain.y;
+  if (stands > reaches * 1.6 + 2.0) return;
+  float splashed = texture(uNoise, vPosition / 2.3).g - 0.5;
+  float streaks = texture(uNoise, vPosition / vec3(0.7, 4.6, 0.7)).r;
+  float line = stands / reaches + 0.6 * splashed;
+  float wet = smoothstep(1.2, 0.8, line);
+  float crust = smoothstep(0.85, 1.25, line) * smoothstep(1.7 + 0.9 / reaches, 1.1, line) * smoothstep(0.35, 0.7, streaks);
+  color = mix(color, vec3(0.6, 0.6, 0.58), 0.62 * crust);
+  color *= 1.0 - 0.55 * wet;
+  gloss = mix(gloss * (1.0 - 0.8 * crust), max(gloss, 0.62), wet);
+}
+
 vec3 shaded() {
   int finish = int(vKind.x + 0.5);
   int room = int(vKind.y + 0.5);
@@ -475,7 +492,13 @@ vec3 shaded() {
   }
 
   // Up to where waves reach, stone and wood are dark and shine. Without a sea, the radius is 0.
-  if (uSpray.w > 0.0) {
+  if (uAfloat.z > 0.5) {
+    // A raft at rest is level, while the sea bends away with the planet.
+    vec2 middle = cellAt(vPlace[3].xz).zw;
+    float still = sqrt(uSpray.w * uSpray.w - dot(middle, middle)) + uCenter.y;
+    saltedAt(vPosition.y - still, exposureAt(middle), color, gloss);
+  }
+  else if (uSpray.w > 0.0) {
     float stands = length(vPosition - uCenter) - uSpray.w;
     if (stands < 4.0) {
       float reaches = uRun.x + 1.1 * uRun.y + 0.25 * uTrain.y + 0.05;

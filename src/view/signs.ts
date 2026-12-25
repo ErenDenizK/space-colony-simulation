@@ -179,7 +179,6 @@ export class SignRecord {
     placements.forEach(({ structure }, placement) => {
       if (structure === null) return;
       const { kind, builtDay, timeline } = state.structures[structure]!;
-      if ((kind as string) === 'raft') return;
       const row = rowOf(kind);
       if (!row) return;
       const ruin = timeline.find(({ status }) => status === 'ruined');

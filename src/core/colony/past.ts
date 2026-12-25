@@ -56,11 +56,15 @@ export function pastUntil(state: ColonyState, day: number): Record<string, unkno
       end: person.end && person.end.day <= day ? person.end : null,
     })),
     structures: upTo(state.structures, day, (structure) => structure.builtDay).map(
-      ({ id, kind, number, builtDay, timeline }) => ({
+      ({ id, kind, number, builtDay, clearedDay, raft, cell, sunkDay, timeline }) => ({
         id,
         kind,
         number,
         builtDay,
+        clearedDay: over(clearedDay),
+        raft,
+        cell,
+        sunkDay: over(sunkDay),
         timeline: upTo(timeline, day, (change) => change.day),
       }),
     ),

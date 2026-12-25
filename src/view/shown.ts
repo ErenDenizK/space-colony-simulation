@@ -12,6 +12,7 @@ import { standAmong } from './graves.ts';
 import { risenAt, SINKING_DAYS } from './afloat.ts';
 import type { Answering, Asked } from './asking.ts';
 import { shipAt } from './berth.ts';
+import { deckAt } from './deck-ways.ts';
 import { ErrandRecord } from './errands.ts';
 import { benchOn, feelLikeSitting, isEvening, pennantAt, sittersOn, type Sitter } from './bench.ts';
 import { heapAt, heapGrowth, standOn, stonesOn, type Stand } from './lookout.ts';
@@ -32,7 +33,6 @@ import {
   type Placement,
   type SettlementPlan,
 } from './settlement.ts';
-import type { AtSea, SeaSample } from './sea-draft.ts';
 import { giantBearing, starDirection } from './sky.ts';
 import {
   bankOf,
@@ -212,7 +212,12 @@ export class ShownColony {
     /** Whether there is ground that wind, frost, and feet can shape. */
     const firm = !world.look.cloudWorld && !world.look.landless;
     this.plan = world.look.landless
-      ? planOnRafts(state.structures, world.front, this.ground)
+      ? planOnRafts(
+          state.structures,
+          world.front,
+          this.ground,
+          stones.map(({ day }) => day),
+        )
       : planSettlement(
           state.structures,
           (x, z) => {
@@ -258,7 +263,12 @@ export class ShownColony {
     this.marks = new MarkRecord(state);
     this.signs = new SignRecord(state, this.plan.placements);
     this.errands = new ErrandRecord(state, stones);
-    this.traffic = new Traffic(this.plan, new Places(this.plan, stones, this.ground), this.ground);
+    const { fleet } = this.plan;
+    /** What people walk on. */
+    const floor = fleet
+      ? (x: number, z: number): number => deckAt(x, z, fleet.front, this.ground)
+      : this.ground;
+    this.traffic = new Traffic(this.plan, new Places(this.plan, stones, floor), floor);
     if (firm) {
       const drawn = drawnGround(world.mesh, FARTHEST_BLOCK);
       for (const block of this.plan.placements)
@@ -322,11 +332,12 @@ export class ShownColony {
   private afloat({ structure, from = 0, until = Infinity }: Placement): number {
     const { day } = this;
     if (structure === null) return day < until ? risenAt(from, day) : 0;
-    const { builtDay, sunkDay, clearedDay } = this.state.structures[structure] as unknown as AtSea;
+    const { builtDay, sunkDay, clearedDay, raft } = this.state.structures[structure]!;
+    const carrier = this.plan.fleet!.rafts.find(({ id }) => id === (raft ?? structure));
     if (sunkDay !== null && day >= sunkDay + SINKING_DAYS) return 0;
     // Waves and salt take the last of a wreck, and nobody has to clear it away.
     const left = clearedDay === null ? 1 : smoothstep(clearedDay, clearedDay - DAYS_PER_YEAR, day);
-    return risenAt(builtDay, day) * left;
+    return risenAt(Math.max(builtDay, carrier?.from ?? 0), day) * left;
   }
 
   /** The house that the descent ends at. */
@@ -704,8 +715,7 @@ export class ShownColony {
   private ship(): Placement | null {
     const berth = this.flotilla?.berth;
     if (!berth) return null;
-    const samples = this.state.history as readonly SeaSample[];
-    const left = samples.findLast(({ day }) => day <= this.day)?.metalShare ?? 1;
+    const left = this.state.history.findLast(({ day }) => day <= this.day)?.metalShare ?? 1;
     return shipAt(berth, left, this.ground(berth.x, berth.z));
   }
 
@@ -748,7 +758,7 @@ export class ShownColony {
     });
     let stones = 0;
     for (const placement of plan.placements) {
-      const isStone = placement.kind === 'stone';
+      const isStone = placement.kind === 'stone' || placement.kind === 'name-plate';
       const stone = isStone ? this.stones[(stones += 1) - 1] : undefined;
       const { structure } = placement;
       if ((structure === null && !stone) || this.growthOf(placement) < 1) continue;
@@ -769,8 +779,7 @@ export class ShownColony {
     const aged = this.neglect.at(placement.structure, this.day);
     // What the sea takes goes down whole.
     const isSunk =
-      this.plan.fleet &&
-      this.marks.endOf(placement.structure, this.day)?.ending === ('sunk' as string);
+      this.plan.fleet && this.marks.endOf(placement.structure, this.day)?.ending === 'sunk';
     return packNeglect(isSunk ? { ...aged, wreck: 0 } : aged, beds, hoar);
   }
 

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { SINKING_DAYS, sunkAt, type RaftLife } from '../../src/view/afloat.ts';
-import { cellOf, neighborsOf, PITCH, placeOfCell, stepsOf } from '../../src/view/honeycomb.ts';
+import { cellAt, placeOf } from '../../src/core/colony/honeycomb.ts';
+import { PITCH, placeOfCell } from '../../src/view/honeycomb.ts';
 import {
   indexOf,
   nearestCell,
@@ -33,31 +34,21 @@ const town = (count: number, front = 0.3): RaftLife[] =>
   Array.from({ length: count }, (_, cell) => ({
     id: cell,
     cell,
-    ...placeOfCell(stepsOf(cell), front),
+    ...placeOfCell(placeOf(cell), front),
     from: 0,
     until: Infinity,
   }));
 
 describe('honeycomb', () => {
-  it('counts cells in a spiral, each beside the one before', () => {
-    for (let cell = 0; cell < 60; cell += 1) expect(cellOf(stepsOf(cell))).toBe(cell);
-    // Each ring begins straight ahead, beside the first cell of the ring before.
-    for (let cell = 1, last = 1; cell < 60; cell += 1) {
-      const isFirst = stepsOf(cell)[1] === 0 && stepsOf(cell)[0] > 0;
-      expect(neighborsOf(cell)).toContain(isFirst ? (cell === 1 ? 0 : last) : cell - 1);
-      if (isFirst) last = cell;
-    }
-  });
-
   it('finds the cell that a place lies in', () => {
     for (let cell = 0; cell < 37; cell += 1) {
-      const { x, z } = placeOfCell(stepsOf(cell), 1.1);
+      const { x, z } = placeOfCell(placeOf(cell), 1.1);
       for (const [dx, dz] of [
         [0, 0],
         [18, -9],
         [-12, 17],
       ] as const)
-        expect(cellOf(nearestCell(x + dx, z + dz, 1.1))).toBe(cell);
+        expect(cellAt(...nearestCell(x + dx, z + dz, 1.1))).toBe(cell);
     }
   });
 });
@@ -105,7 +96,7 @@ describe('riding', () => {
 
   it('takes a lost raft down on its free side, and never by a jump', () => {
     const rafts = town(7).map((raft) => (raft.cell === 4 ? { ...raft, until: 1000 } : raft));
-    const middle = placeOfCell(stepsOf(4), 0.3);
+    const middle = placeOfCell(placeOf(4), 0.3);
     const away = 1 / PITCH;
     let last = 3;
     const outside: number[] = [];
@@ -118,7 +109,7 @@ describe('riding', () => {
       last = y;
       const edge = 1 + 20 * away;
       outside.push(riddenAt(planes, 0.3, middle.x * edge, 3, middle.z * edge)[1] - y);
-      expect(planes[indexOf(stepsOf(1)) * 4]).toBe(0);
+      expect(planes[indexOf(placeOf(1)) * 4]).toBe(0);
     }
     expect(last).toBeLessThan(-8);
     expect(outside[0]).toBeCloseTo(0, 4);

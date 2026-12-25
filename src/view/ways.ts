@@ -71,6 +71,11 @@ export function waysOf(placements: readonly Placement[], paths: readonly WornPat
   return ways;
 }
 
+/** Gives a town ways that were planned elsewhere, because it has no open ground to cross. */
+export function keepWays(paths: readonly WornPath[], ways: Way[]): void {
+  planned.set(paths, ways);
+}
+
 function planWays(placements: readonly Placement[], paths: readonly WornPath[]): Way[] {
   const cost = new Float32Array(SIZE * SIZE).fill(1);
   const cover = (p: Placement, halfWidth: number, halfDepth: number): void => {

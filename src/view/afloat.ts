@@ -7,11 +7,12 @@
  * raft that is lost brings the open water one row closer to the first, where the visitor stands.
  */
 
+import { neighbors, placeOf, slotsOf } from '../core/colony/honeycomb.ts';
+import type { Structure } from '../core/colony/types.ts';
 import { smoothstep } from '../core/math.ts';
-import { cellOf, GAP, PITCH, placeOfCell, RAFT_HALF, SIDES, stepsOf } from './honeycomb.ts';
-import { DECK_HEIGHT, RAFT_VARIANTS, RAIL_INSET } from './objects/rafts.ts';
-import type { AtSea } from './sea-draft.ts';
-import { slotsOf } from './sea-draft.ts';
+import { PITCH, placeOfCell, RAFT_HALF } from './honeycomb.ts';
+import { PLATE_VARIANTS } from './objects/name-plates.ts';
+import { besideRail, DECK_HEIGHT, RAFT_VARIANTS, RAIL_INSET, railPosts } from './objects/rafts.ts';
 import type { Placement } from './settlement.ts';
 
 /** Days that a raft takes to go down. */
@@ -78,7 +79,7 @@ function turned(front: number, right: number, ahead: number): { x: number; z: nu
   return { x: right * c + ahead * s, z: ahead * c - right * s };
 }
 
-/** Whether a raft lies there on a day, from 0 while it is on its way to 1. */
+/** Whether a raft lies there on a day. */
 export const isAfloat = ({ from, until }: RaftLife, day: number): boolean =>
   from <= day && day < until;
 
@@ -87,10 +88,10 @@ export const isAfloat = ({ from, until }: RaftLife, day: number): boolean =>
  * the still water, which bends away with the planet.
  */
 export function planAtSea(
-  structures: readonly AtSea[],
+  structures: readonly Structure[],
   front: number,
   unitsOf: (
-    structure: AtSea,
+    structure: Structure,
     at: { x: number; z: number; heading: number },
     y: number,
   ) => Placement[],
@@ -100,9 +101,11 @@ export function planAtSea(
   const rafts = new Map<number, RaftLife>();
   for (const { id, kind, cell, builtDay, sunkDay } of structures) {
     if (kind !== 'raft' || cell === null) continue;
-    const at = placeOfCell(stepsOf(cell), front);
-    const until = sunkDay ?? Infinity;
-    rafts.set(id, { id, cell, ...at, from: builtDay, until });
+    const at = placeOfCell(placeOf(cell), front);
+    // Where another one went down, the new raft waits in the picture until that one is out of sight.
+    const before = [...rafts.values()].findLast((raft) => raft.cell === cell);
+    const from = Math.max(builtDay, before ? before.until + SINKING_DAYS + CAST_DAYS : 0);
+    rafts.set(id, { id, cell, ...at, from, until: sunkDay ?? Infinity });
     placements.push({
       kind: 'raft',
       variant: (cell * 7 + id) % RAFT_VARIANTS,
@@ -126,12 +129,12 @@ export function planAtSea(
     const until = taken.get(raft.id) ?? PLACES.map(() => -Infinity);
     taken.set(raft.id, until);
     const size = slotsOf(structure.kind);
-    const first = [0, 1, 2, 3].find(
-      (i) =>
-        i % size === 0 &&
-        until.slice(i, i + size).every((day) => day <= structure.builtDay) &&
-        i + size <= 4,
+    const isFree = (i: number): boolean => until[i]! <= structure.builtDay;
+    const free = PLACES.map((_, i) => i).filter(
+      (i) => i % size === 0 && until.slice(i, i + size).every((_, k) => isFree(i + k)),
     );
+    // Small things share a side, so that a large one finds the other side free.
+    const first = free.find((i) => size === 1 && !isFree(i ^ 1)) ?? free[0];
     if (first === undefined) continue;
     until.fill(structure.clearedDay ?? Infinity, first, first + size);
     const own = PLACES.slice(first, first + size);
@@ -162,9 +165,7 @@ function linksOf(
   for (const raft of rafts) byCell.set(raft.cell, [...(byCell.get(raft.cell) ?? []), raft]);
   for (const raft of rafts)
     for (let side = 0; side < 3; side += 1) {
-      const [q, r] = stepsOf(raft.cell);
-      const [dq, dr] = SIDES[side]!;
-      for (const other of byCell.get(cellOf([q + dq, r + dr])) ?? []) {
+      for (const other of byCell.get(neighbors(raft.cell)[side]!) ?? []) {
         const from = Math.max(raft.from, other.from);
         const until = Math.min(raft.until, other.until);
         if (from >= until) continue;
@@ -225,4 +226,48 @@ export function overlook(front: number): Overlook {
     eye,
     target: [eye[0] + s * far, eye[1] - LOOKS_DOWN * far, eye[2] + c * far],
   };
+}
+
+/** Names on the rail: how far apart they hang, from the corner on, and how high the rows are, in meters. */
+const NAMES = { first: 0.42, step: 0.285, rows: [1.045, 0.955, 0.865], beside: 0.17 };
+
+/**
+ * Where the names of the dead hang. The first ones are at the corner where the visitor stands, and
+ * the rows grow along the rail to both sides, one name for each day in `days`.
+ */
+export function namesOnRail(
+  days: readonly number[],
+  front: number,
+  level: (x: number, z: number) => number,
+): Placement[] {
+  const posts = railPosts();
+  const end = posts.at(-1)!;
+  // Places along half of one side, counted from its corner. None is at a post or in the gate.
+  const free: number[] = [];
+  for (let along = NAMES.first; along < end - 1.2; along += NAMES.step)
+    if (posts.every((post) => Math.abs(end - along - post) > NAMES.beside)) free.push(along);
+  const y = level(0, 0) + DECK_HEIGHT;
+  return days.flatMap((from, i): Placement[] => {
+    // Left and right of the corner in turn, then around the next corners.
+    const row = NAMES.rows[Math.floor(i / 2) % NAMES.rows.length]!;
+    const column = Math.floor(i / (2 * NAMES.rows.length));
+    const along = free[column % free.length]!;
+    const corner = Math.floor(column / free.length);
+    if (corner > 5) return [];
+    const side = (i % 2 === 0 ? corner : corner + 1) % 6;
+    const [right, ahead] = besideRail(side, i % 2 === 0 ? end - along : along - end, 0.035);
+    const at = turned(front, right, ahead);
+    return [
+      {
+        kind: 'name-plate',
+        variant: (i * 5 + 1) % PLATE_VARIANTS,
+        structure: null,
+        ...at,
+        y: y + row,
+        heading: front + (side * Math.PI) / 3 + Math.PI,
+        scale: 1,
+        from,
+      },
+    ];
+  });
 }

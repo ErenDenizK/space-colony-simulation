@@ -153,8 +153,8 @@ function layPlanks(shape: Shape, variant: number, planks: Detail['planks']): voi
       );
       // Every plank has its own past: a few are new, some are bleached, most are worn alike.
       const fate = random.uniform();
-      const light = fate < 0.05 ? 1.5 : fate < 0.16 ? 0.78 : random.between(0.9, 1.1);
-      const warm = random.between(-0.035, 0.05);
+      const light = fate < 0.04 ? 1.22 : fate < 0.12 ? 0.88 : random.between(0.955, 1.045);
+      const warm = random.between(-0.015, 0.03);
       const lies = random.between(-0.004, 0.004);
       if (cut.length < 3 || Math.abs(area(cut)) < 0.12) continue;
       const middle: Flat = [
@@ -360,6 +360,10 @@ function circle([x, y, z]: Point, radius: number, parts: number): Point[] {
     return [x + Math.sin(angle) * radius, y, z + Math.cos(angle) * radius];
   });
 }
+
+/** A place on the deck beside one side: meters along that side, and out from the middle. */
+export const besideRail = (side: number, along: number, inward: number): Flat =>
+  bySide(side, along, RAFT_HALF - RAIL_INSET - inward);
 
 /** Places of the posts along one side, with a gate in the middle. */
 export function railPosts(): number[] {

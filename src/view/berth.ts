@@ -6,9 +6,10 @@
  * place, they haul it on.
  */
 
+import { neighbors, placeOf } from '../core/colony/honeycomb.ts';
 import { smoothstep } from '../core/math.ts';
 import { isAfloat, windAtSea, type RaftLife } from './afloat.ts';
-import { neighborsOf, placeOfCell, RAFT_HALF, stepsOf } from './honeycomb.ts';
+import { placeOfCell, RAFT_HALF } from './honeycomb.ts';
 import { HULL, HULL_SLICES } from './objects/rafts.ts';
 import type { Placement } from './settlement.ts';
 
@@ -45,15 +46,15 @@ export function berthBeside(rafts: readonly RaftLife[], front: number): Berth | 
   const taken = new Set(rafts.map(({ cell }) => cell));
   let best: { cell: number; score: number } | null = null;
   for (const raft of rafts)
-    for (const cell of neighborsOf(raft.cell)) {
+    for (const cell of neighbors(raft.cell)) {
       if (taken.has(cell)) continue;
-      const { x, z } = placeOfCell(stepsOf(cell), front);
+      const { x, z } = placeOfCell(placeOf(cell), front);
       const score = x * s + z * c - 0.75 * Math.abs(x * c - z * s);
       if (!best || score > best.score + 1e-6) best = { cell, score };
     }
   if (!best) return null;
-  const beside = neighborsOf(best.cell);
-  const { x, z } = placeOfCell(stepsOf(best.cell), front);
+  const beside = neighbors(best.cell);
+  const { x, z } = placeOfCell(placeOf(best.cell), front);
   let [inX, inZ] = [0, 0];
   for (const raft of rafts) {
     if (!beside.includes(raft.cell)) continue;

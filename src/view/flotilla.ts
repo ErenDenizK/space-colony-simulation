@@ -1,10 +1,11 @@
 /** The rafts of one town at one moment, for the picture: how each one rides, and what it holds back. */
 
 import type { Vector3 } from 'three';
+import { cellAt } from '../core/colony/honeycomb.ts';
 import { smoothstep } from '../core/math.ts';
 import { isAfloat, SINKING_DAYS, type Fleet } from './afloat.ts';
 import { Moorings, type Berth } from './berth.ts';
-import { cellOf, placeOfCell } from './honeycomb.ts';
+import { placeOfCell } from './honeycomb.ts';
 import {
   indexOf,
   nearestCell,
@@ -65,7 +66,7 @@ export class Flotilla {
 
   /** The ship rides like a raft of its own, in the free cell where it lies. */
   private shipIn({ x, z }: Berth, afloat: Fleet['rafts']): Rider {
-    const cell = cellOf(nearestCell(x, z, this.fleet.front));
+    const cell = cellAt(...nearestCell(x, z, this.fleet.front));
     const rows = rowsBefore(afloat, x, z, this.wind);
     return { cell, x, z, rows, until: Infinity, free: [0, 0] };
   }
