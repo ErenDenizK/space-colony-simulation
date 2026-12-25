@@ -35,9 +35,9 @@ import type { Footing } from '../core/planet/footing.ts';
 import { RandomStream } from '../core/random.ts';
 import { doorstepOf } from './doors.ts';
 import { objectModel } from './objects/catalog.ts';
-import type { WornPath } from './paths.ts';
 import type { Placement } from './settlement.ts';
 import { FLOOR_FRAGMENT, FLOOR_VERTEX, PRINT_FRAGMENT, PRINT_VERTEX } from './shaders/floor.ts';
+import type { Way } from './ways.ts';
 
 /** Half the width of each map, in meters. */
 const HALVES = [12, 62, 325] as const;
@@ -71,7 +71,7 @@ export function feelUniforms(footing: Footing, bar: number): [Vector4, Vector4, 
 
 /** Where people walked: a line with a number of walkers, and whether a rover drove there too. */
 interface Walk {
-  points: [number, number][];
+  points: readonly (readonly [number, number])[];
   walkers: number;
   spread: number;
   rover: boolean;
@@ -79,19 +79,19 @@ interface Walk {
 
 function walksOf(
   placements: readonly Placement[],
-  paths: readonly WornPath[],
+  ways: readonly Way[],
   lasts: number,
   deep: number,
 ): Walk[] {
-  const walks: Walk[] = [];
   // Nobody breaks a new way through deep snow while there is an old one.
-  const many = 1 + Math.round(4 * lasts * (1 - 0.6 * deep));
-  for (const { points, width, placement } of paths) {
-    const line: [number, number][] = [];
-    for (let i = 0; i + 1 < points.length; i += 2) line.push([points[i]!, points[i + 1]!]);
-    const rover = width > 2 || placement % 3 === 0;
-    walks.push({ points: line, walkers: many, spread: width * (0.45 - 0.25 * deep), rover });
-  }
+  const many = 4 * lasts * (1 - 0.6 * deep);
+  const walks = ways.map(({ ends, points, used, half }): Walk => ({
+    points,
+    walkers: 1 + Math.round(many * Math.min(used, 1)),
+    spread: Math.max(half, 0.6) * (0.9 - 0.5 * deep),
+    // A rover brought most houses to their place.
+    rover: half > 0.5 || (ends.length === 1 && ends[0]! % 3 === 0),
+  }));
   const random = new RandomStream('errands');
   placements.forEach((p) => {
     if (p.kind !== 'house') return;
@@ -148,7 +148,7 @@ function walksOf(
 }
 
 /** Rounds the corners of a line. */
-function rounded(points: readonly [number, number][]): [number, number][] {
+function rounded(points: Walk['points']): [number, number][] {
   let line = points.map((p): [number, number] => [p[0], p[1]]);
   for (let round = 0; round < 2; round += 1) {
     const next: [number, number][] = [line[0]!];
@@ -275,6 +275,7 @@ export class Floor {
       generateMipmaps: true,
       anisotropy: 8,
     });
+    this.target.texture.name = 'ground';
     const uniforms = { ...shared, ...this.own };
     this.material = new RawShaderMaterial({
       glslVersion: GLSL3,
@@ -314,10 +315,11 @@ export class Floor {
     this.stale = true;
   }
 
-  setWalks(placements: readonly Placement[], paths: readonly WornPath[], footing: Footing): void {
+  /** Takes the ways on which people go and the things that stand there. */
+  setWalks(ways: readonly Way[], placements: readonly Placement[], footing: Footing): void {
     const lasts = clamp((Math.log10(footing.printDays) + 1) / 5, 0, 1);
     const { spots, presses } = printsOf(
-      walksOf(placements, paths, lasts, smoothstep(60, 220, footing.sinkMillimeters)),
+      walksOf(placements, ways, lasts, smoothstep(60, 220, footing.sinkMillimeters)),
       footing,
       lasts,
     );
@@ -325,10 +327,14 @@ export class Floor {
     this.stale = true;
   }
 
-  /** Draws the maps that the eye has left behind, or all of them after a change. */
-  prepare(renderer: WebGLRenderer, eye: Vector3, ahead: Vector3): void {
-    if (eye.y > SEEN_FROM) return;
-    const height = Math.max(eye.y, 1);
+  /**
+   * Draws the maps that the eye has left behind, or all of them after a change. The eye looks at
+   * `target`, and `ground` is the height of the ground below it.
+   */
+  prepare(renderer: WebGLRenderer, eye: Vector3, target: Vector3, ground: number): void {
+    const height = Math.max(eye.y - ground, 1);
+    if (height > SEEN_FROM) return;
+    const ahead = { x: target.x - eye.x, z: target.z - eye.z };
     const level = Math.hypot(ahead.x, ahead.z) || 1;
     HALVES.forEach((half, layer) => {
       const tile = this.tiles[layer]!;

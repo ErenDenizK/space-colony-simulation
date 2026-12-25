@@ -12,6 +12,7 @@ import {
   type SeaCauses,
 } from '../../src/view/sea.ts';
 import { SWELL, WATER } from '../../src/view/shaders/sea.ts';
+import type { Lay } from '../../src/view/shore.ts';
 import { Water } from '../../src/view/water.ts';
 
 const CAUSES: SeaCauses = {
@@ -26,6 +27,15 @@ const CAUSES: SeaCauses = {
   swallow: [0.5, 0.2, 0.2],
 };
 const SCALE = seaScale(CAUSES);
+/** A map of nothing, for a place far out at sea. */
+const OPEN: Lay = {
+  values: new Float32Array(4),
+  size: 1,
+  half: 0,
+  beach: 0.06,
+  plane: [0, 0],
+  beyond: [0, 0],
+};
 
 /** Runs the shader's own sum over the waves, word for word, with the numbers that it gets. */
 function shaderHeight(waves: Float32Array, x: number, z: number): number {
@@ -51,18 +61,18 @@ describe('the long waves', () => {
       [130, -70, 12.5],
       [-400, 333, 4000],
     ] as const) {
-      const at = swellAt(state, x, z, t, 9);
-      const east = swellAt(state, x + step, z, t, 9).height;
-      const west = swellAt(state, x - step, z, t, 9).height;
-      const south = swellAt(state, x, z + step, t, 9).height;
-      const north = swellAt(state, x, z - step, t, 9).height;
+      const at = swellAt(state, x, z, t, 0.7);
+      const east = swellAt(state, x + step, z, t, 0.7).height;
+      const west = swellAt(state, x - step, z, t, 0.7).height;
+      const south = swellAt(state, x, z + step, t, 0.7).height;
+      const north = swellAt(state, x, z - step, t, 0.7).height;
       expect(at.slopeX).toBeCloseTo((east - west) / (2 * step), 5);
       expect(at.slopeZ).toBeCloseTo((south - north) / (2 * step), 5);
     }
   });
 
   it('gives a raft the same height that the shader draws', () => {
-    const water = new Water(CAUSES, 0, { ratio: 0.01, least: 2 });
+    const water = new Water(CAUSES, OPEN, 40_000, 0, { ratio: 0.01, least: 2 });
     water.setStorm(3);
     water.setTime(1234.5);
     for (const [x, z] of [
@@ -71,7 +81,6 @@ describe('the long waves', () => {
       [-820, 640],
     ] as const)
       expect(water.ride(x, z).height).toBeCloseTo(shaderHeight(water.uniforms.uWave, x, z), 3);
-    expect(water.ride(57, -31).height).toBe(water.ride(57, -31, 100).height);
   });
 
   it('holds most of the height that the wind gives to the sea', () => {
@@ -99,7 +108,7 @@ describe('the long waves', () => {
     const state = seaState(CAUSES, SCALE, 4);
     expect(swellAt(state, 10, 10, 3, 0).height).toBe(0);
     expect(openDepth(state.heightMeters)).toBeGreaterThan(1);
-    const frozen = new Water(CAUSES, 1, { ratio: 0.01, least: 2 });
+    const frozen = new Water(CAUSES, OPEN, 40_000, 1, { ratio: 0.01, least: 2 });
     expect(Math.abs(frozen.ride(10, 20).height)).toBe(0);
   });
 

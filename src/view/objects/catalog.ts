@@ -7,6 +7,7 @@ import { designedModel } from './library.ts';
 import type { ObjectModel } from './model.ts';
 import { RACK_STEPS } from './racks.ts';
 import { RESIDENTS } from './people.ts';
+import { boulder, BOULDER_VARIANTS } from './rocks.ts';
 import { modelOf, type StandIn } from './stand-in.ts';
 import * as standIns from './stand-ins.ts';
 
@@ -90,7 +91,7 @@ export const CATALOG: Record<ObjectKind, CatalogEntry> = {
   },
   walker: designed('walker'),
   rover: designed('rover'),
-  boulder: plain(standIns.boulder, standIns.BOULDER_VARIANTS),
+  boulder: { variants: BOULDER_VARIANTS, create: boulder },
   'spoil-heap': plain(spoilHeap),
   // One for each of the dead.
   stone: plain(standIns.stone, standIns.STONE_VARIANTS),
