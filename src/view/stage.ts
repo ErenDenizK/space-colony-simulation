@@ -599,6 +599,7 @@ export class Stage {
       uFrost: value(0),
       uStrata: value<Texture | null>(null),
       uRubble: value(new Vector3()),
+      uDamp: value(0),
       uStrataHeight: value(1),
       uTurn: value([new Vector3(1, 0, 0), new Vector3(0, 1, 0), new Vector3(0, 0, 1)]),
       uSeaColor: value(new Vector3()),
@@ -956,6 +957,7 @@ export class Stage {
     set('uFrost', Math.max(look.ground.frost, smoothstep(0.35, 0.95, world.surface.footing.snow)));
     set('uStrata', strataTexture(look));
     set('uRubble', vector(rubbleColor(look)));
+    set('uDamp', world.surface.footing.wet);
     set('uStrataHeight', 240);
     set('uSeaColor', vector(look.sea.color));
     set('uIceColor', vector(look.sea.iceColor));

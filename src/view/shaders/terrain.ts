@@ -27,7 +27,7 @@ out float vLift;
 #endif
 out vec3 vPosition; // on the still sea and the open plain
 out vec3 vNormal;
-// Beside a thin triangle, plain ones would be drawn out far beyond their range.
+// Beyond the edge of a triangle, these would be read far out of their range.
 centroid out vec4 vGround;
 centroid out vec4 vCover;
 out float vSea;
@@ -49,7 +49,8 @@ void main() {
   }
 #endif
   // What stands or walks there has changed the ground. The light knows of it from the same map.
-  if (sea > 0.0) at.y += settledHeight(position.xz);
+  // Blocks lie on the finer mesh too, so they never sink with the coarse one.
+  if (sea > 0.0) at.y += cover.w > 0.5 ? settledLift(position.xz) : settledHeight(position.xz);
   gl_Position = projectionMatrix * modelViewMatrix * vec4(at, 1.0);
 }
 `;
@@ -621,7 +622,7 @@ void main() {
     vec3 thrown = vec3(clamp(craters.rocky, 0.0, 1.0), craters.coarse, vCover.z);
     vec3 even = n;
     if (block) cover.deep = 9.0;
-    else cover = coverAt(vPosition, planet, up, eye, vCover, thrown, walls, altitude, foot, n, open, land);
+    else cover = coverAt(vPosition, planet, up, vCover, thrown, walls, altitude, foot, n, open, land);
     color = coveredGround(vPosition, planet, altitude, dot(n, up), 0.0, bare, vGround.b, vGround.g, worn, n, open);
     if (!block) settle(settled, even, n, cover, land, color);
     vec3 smoothColor = color;
@@ -629,7 +630,7 @@ void main() {
     float smoothOpen = open;
     skin = skinOf(vPosition, up, snowAt(color), worn, color, n, open);
     // Only loose ground has this skin. Rock, blocks, and open water have their own.
-    float own = block ? 1.0 : max(smoothstep(land.unsure, -land.unsure, cover.deep), land.stone);
+    float own = block ? 1.0 : smoothstep(land.unsure, -land.unsure, cover.deep);
 #ifdef SEA
     own = max(own, smoothstep(0.35, 0.0, sea));
 #endif
@@ -646,11 +647,13 @@ void main() {
   }
 
 #ifdef SEA
+  float inland = cover.coarse;
   wash(vPosition, coast.x, coast, shore, away, cover);
   float soaked = shore.film * (1.0 - wet) * (1.0 - ice);
   vec3 dry = color;
-  // Stones are darker than the sand that lies between them.
-  color *= 1.0 - 0.9 * cover.coarse * (1.0 - walls);
+  // Stones that the waves have sorted are darker than the sand that lies between them. All others
+  // have their color by now.
+  color *= 1.0 - 0.9 * (cover.coarse - inland) * (1.0 - walls);
   color *= mix(1.0, 0.72, cover.damp * (1.0 - ice)) * mix(1.0, 0.7, soaked);
   if (ice > 0.0) {
     // Sea ice breaks into plates. Dark water shows where they part, wide in some places, closed in others.

@@ -1,0 +1,112 @@
+import { describe, expect, it } from 'vitest';
+import { generatePlanet } from '../../src/core/planet/generate.ts';
+import { PRESETS } from '../../src/core/planet/presets.ts';
+import { layScree } from '../../src/view/scree.ts';
+import { buildTerrainMesh } from '../../src/view/terrain-mesh.ts';
+import { directionFromSite } from '../../src/view/terrain.ts';
+import { buildWorld, groundAt, terrainOf } from '../../src/view/world.ts';
+
+/** Two known planets and three by lot, with walls, mountains, craters, and a sea among them. */
+const WORLDS = ['mars', 'maren', 'r1', 'r5', 'r42'];
+
+const built = new Map(
+  WORLDS.map((name) => {
+    const planet = PRESETS.find(({ id }) => id === name) ?? generatePlanet(Number(name.slice(1)));
+    const world = buildWorld(planet, 60);
+    return [name, { world, terrain: terrainOf(world) }];
+  }),
+);
+
+describe.each(WORLDS)('the land around the town on %s', (name) => {
+  const { world, terrain } = built.get(name)!;
+  const at = (angle: number, r: number): [number, number] => [
+    Math.sin(angle) * r,
+    Math.cos(angle) * r,
+  ];
+
+  it('has a height and a cover everywhere', () => {
+    for (let i = 0; i < 1500; i += 1) {
+      const [x, z] = at(i * 2.4, 4 * 1.0055 ** i);
+      const s = terrain.sample(directionFromSite(world.frame, x, 0, z), 8);
+      for (const value of Object.values(s)) expect(Number.isFinite(value)).toBe(true);
+      expect(s.coarse).toBeGreaterThanOrEqual(0);
+      expect(s.coarse).toBeLessThanOrEqual(1);
+      expect(s.fall).toBeGreaterThanOrEqual(0);
+      expect(s.fall).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it('leads up to every high wall without a gap at its foot', () => {
+    // From a heap at the edge of the town, the distance of the ground may only jump a little from one
+    // line of the picture to the next. A larger jump means that the foot of the wall is behind the horizon.
+    const [ex, ez] = at(world.front, 300);
+    const eye = groundAt(world, terrain, ex, ez) + 14;
+    let high = 0;
+    let gaps = 0;
+    for (let i = 0; i < 36; i += 1) {
+      let best = -Infinity;
+      let last = 30;
+      let jump = 1;
+      for (let r = 30; r < 2800; r *= 1.02) {
+        const [x, z] = at((i / 36) * Math.PI * 2, r);
+        const rise = (groundAt(world, terrain, ex + x, ez + z) - eye) / r;
+        if (rise <= best) continue;
+        if (best > -Infinity) jump = Math.max(jump, r / last);
+        best = rise;
+        last = r;
+      }
+      if (best < 0.08) continue;
+      high += 1;
+      if (jump > 2.2) gaps += 1;
+    }
+    expect(high).toBeGreaterThan(5);
+    expect(gaps).toBe(0);
+  });
+
+  it('lets blocks lie on dry ground, outside of the town', () => {
+    const { positions, normals, indices, starts } = layScree(terrain, world.frame);
+    expect(indices.length).toBeGreaterThan(0);
+    expect(starts.at(-1)!).toBeLessThanOrEqual(indices.length);
+    // Five sides with four corners each, and then the top with five.
+    const size = 25 * 3;
+    const blocks = positions.length / size;
+    let lost = 0;
+    for (let block = 0; block < blocks; block += 1) {
+      const mean = (axis: number): number => {
+        let sum = 0;
+        for (let i = 0; i < 20; i += 1) sum += positions[block * size + i * 3 + axis]!;
+        return sum / 20;
+      };
+      const [x, y, z] = [mean(0), mean(1), mean(2)];
+      expect(Math.hypot(x, z)).toBeGreaterThan(400);
+      expect(terrain.sample(directionFromSite(world.frame, x, 0, z), 8).aboveSea).toBeGreaterThan(
+        0,
+      );
+      if (Math.abs(y - groundAt(world, terrain, x, z)) > 3) lost += 1;
+      const first = block * size;
+      const normal = Math.hypot(normals[first]!, normals[first + 1]!, normals[first + 2]!);
+      expect(normal).toBeCloseTo(1, 3);
+    }
+    // They stand on the triangles of the mesh, which cut off the sharpest edges of a wall far away.
+    expect(lost).toBeLessThan(0.15 * blocks);
+  });
+});
+
+it('draws a cliff in the sea as one line', () => {
+  const { world, terrain } = built.get('maren')!;
+  const { positions, sea, cover, indices } = buildTerrainMesh(terrain, world.frame, 200);
+  expect(positions.every(Number.isFinite)).toBe(true);
+  let across = 0;
+  let along = 0;
+  for (let i = 0; i < indices.length; i += 3) {
+    const corners = [indices[i]!, indices[i + 1]!, indices[i + 2]!];
+    if (corners.some((corner) => cover[corner * 4 + 3]! > 0)) continue;
+    const far = Math.hypot(positions[corners[0]! * 3]!, positions[corners[0]! * 3 + 2]!);
+    const depths = corners.map((corner) => sea[corner]!);
+    if (far < 600) continue;
+    if (Math.min(...depths) < 0 && Math.max(...depths) > 0) across += 1;
+    if (depths.filter((depth) => depth === 0).length === 2) along += 1;
+  }
+  // Nearly every triangle at the coast ends at the waterline instead of climbing out of the water.
+  expect(across).toBeLessThan(0.15 * along);
+});
