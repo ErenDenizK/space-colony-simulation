@@ -55,7 +55,12 @@ export function foundingFacts(parameters: PlanetParameters, facts: PlanetFacts):
   );
   add(!star, 5.5, 'No star shines here. Light and warmth last only as long as the machines run.');
   add(
-    !isOnGround,
+    site.kind === 'sea',
+    5,
+    'There is no land here, only sea. The town floats on rafts, and all its iron came with the ship.',
+  );
+  add(
+    site.kind === 'floating',
     5,
     'There is no ground here. The town hangs from balloons, and they have to carry all that is ever built.',
   );
@@ -145,8 +150,11 @@ export function foundingFacts(parameters: PlanetParameters, facts: PlanetFacts):
   return all.sort((a, b) => b.weight - a.weight);
 }
 
-/** Said of every landing, so it says nothing about this one. */
-const EVERYWHERE = 'Robots had prepared the place for two years.';
+/** Said of every landing, on land or at sea, so it says nothing about this one. */
+const EVERYWHERE: readonly string[] = [
+  'Robots had prepared the place for two years.',
+  'Robots had been casting rafts out of the sea for ten years.',
+];
 
 /**
  * The second line of the landing. What the visitor has decided comes first: a ship too small for
@@ -160,7 +168,7 @@ export function foundingLine(
   const landing = state.log.find(({ kind }) => kind === 'landing');
   const below = describeBelow(facts);
   for (const cause of landing?.causes ?? []) {
-    if (!('fact' in cause) || cause.fact === EVERYWHERE) continue;
+    if (!('fact' in cause) || EVERYWHERE.includes(cause.fact)) continue;
     // The world itself is weighed below, together with everything else about it.
     if (below === null || !cause.fact.startsWith(below)) return cause.fact;
   }

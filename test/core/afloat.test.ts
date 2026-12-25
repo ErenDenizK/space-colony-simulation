@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { jointWork, stormWind } from '../../src/core/colony/afloat.ts';
 import { foundColony, runColony, stepColony } from '../../src/core/colony/engine.ts';
+import { structureName } from '../../src/core/colony/colony.ts';
 import { SLOTS, slotsOf } from '../../src/core/colony/honeycomb.ts';
 import type { ColonyState } from '../../src/core/colony/types.ts';
+import { traceCauses } from '../../src/core/colony/report.ts';
 import { createExperiment } from '../../src/core/experiment.ts';
 import { derivePlanet } from '../../src/core/planet/physics.ts';
 import { PRESETS, findPreset } from '../../src/core/planet/presets.ts';
@@ -132,6 +134,38 @@ describe('a town on land or in the air', () => {
       expect(context.state.afloat, planet.name).toBeNull();
       for (const { kind, raft, cell, sunkDay } of context.state.structures)
         expect([kind === 'raft', raft, cell, sunkDay]).toEqual([false, null, null, null]);
+    }
+  });
+});
+
+describe('the log of a town at sea that died', () => {
+  // Here, 60 people die of thirst nine years after a raft took one of two water plants with it.
+  const { state } = runColony(createExperiment(UNDINE, 9));
+
+  it('leads back to a raft or to the metal', () => {
+    expect(state.outcome!.kind).toBe('died-out');
+    const trail = traceCauses(state, state.outcome!.event).map(({ text }) => text);
+    expect(trail.join(' ')).toMatch(/Raft \d+ .*sinks|ship is used up|no rock here/);
+  });
+
+  it('says that a third of the ship is gone when it is', () => {
+    const told = state.log.find(({ text }) => text.startsWith('A third of the ship is gone'))!;
+    const after = state.history.find(({ day }) => day >= told.day)!;
+    const before = state.history.findLast(({ day }) => day < told.day)!;
+    expect(before.metalShare!).toBeGreaterThan(2 / 3);
+    expect(after.metalShare!).toBeLessThanOrEqual(2 / 3);
+    expect(after.metalShare!).toBeGreaterThan(0.55);
+  });
+
+  it('names whatever went down with a raft', () => {
+    for (const { kind, text, structures } of state.log) {
+      if (kind !== 'abandoned' || !text.includes('sinks')) continue;
+      const [raft, ...cargo] = structures;
+      expect(text).toContain(structureName(state.structures[raft!]!));
+      for (const id of cargo) {
+        const one = state.structures[id]!;
+        if (one.timeline.at(-1)!.ending === 'sunk') expect(text).toContain(structureName(one));
+      }
     }
   });
 });

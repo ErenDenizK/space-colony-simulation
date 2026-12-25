@@ -160,13 +160,26 @@ export function outageCauses(
   for (let i = state.structures.length - 1; i >= 0 && causes.length < limit; i -= 1) {
     const structure = state.structures[i];
     if (!structure || structure.status === 'working' || !kinds.includes(structure.kind)) continue;
-    const change = structure.timeline.at(-1);
-    const recent = state.clock.day - (change?.day ?? 0) < 1100;
+    const recent = state.clock.day - lastChange(structure) < 1100;
     if (structure.brokenBy !== null && (structure.status === 'broken' || recent)) {
       causes.push({ event: structure.brokenBy });
     }
   }
-  return causes;
+  // Tanks and stores can last for years after the loss that empties them. Without metal, nobody
+  // makes up for it, so at sea the last loss still counts.
+  return causes.length > 0 || !state.afloat ? causes : lastLoss(state, kinds);
+}
+
+const lastChange = ({ timeline }: Structure): number => timeline.at(-1)?.day ?? 0;
+
+/** The last of some kinds that was lost, unless another one has been built since. */
+function lastLoss(state: ColonyState, kinds: readonly StructureKind[]): EventCause[] {
+  const all = state.structures.filter(({ kind }) => kinds.includes(kind));
+  const lost = all.filter(({ status, brokenBy }) => status === 'ruined' && brokenBy !== null);
+  if (lost.length === 0) return [];
+  const last = lost.reduce((a, b) => (lastChange(b) >= lastChange(a) ? b : a));
+  const replaced = all.some(({ builtDay }) => builtDay > lastChange(last));
+  return replaced ? [] : [{ event: last.brokenBy! }];
 }
 
 export interface ShortageReport {
