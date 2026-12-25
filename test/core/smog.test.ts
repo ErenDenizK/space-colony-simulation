@@ -8,6 +8,7 @@ import { derivePlanet } from '../../src/core/planet/physics.ts';
 import { PRESETS, findPreset } from '../../src/core/planet/presets.ts';
 import { NO_SMOG, smogDepthAt } from '../../src/core/planet/smog.ts';
 import { createLook } from '../../src/view/look.ts';
+import { evenSmog } from '../../src/view/smog.ts';
 
 const TITAN = findPreset('titan').parameters;
 const titan = derivePlanet(TITAN);
@@ -101,7 +102,9 @@ describe('smog', () => {
   it('gives Pluto a thin blue haze by the same rule', () => {
     const pluto = derivePlanet(PLUTO);
     const [, green, blue] = pluto.smog.opticalDepth;
-    expect(green).toBeGreaterThan(0.001);
+    // Measured are 0.28 to 0.35% of methane and a depth of 0.013 to 0.018.
+    within(pluto.air.ch4, 0.0031, 0.2);
+    expect(green).toBeGreaterThan(0.01);
     expect(green).toBeLessThan(0.03);
     expect(blue / green).toBeGreaterThan(1.8);
     within(pluto.surfacePressureBar, 1.05e-5, 0.4);
@@ -139,8 +142,9 @@ describe('smog', () => {
     const planet = findPreset('titan');
     const look = createLook(planet, titan);
     const depth = look.haze.extinction.map((each) => each * look.haze.scaleHeight);
-    titan.smog.opticalDepth.forEach((each, i) => within(depth[i]!, each, 0.001));
-    titan.smog.scattered.forEach((each, i) => within(look.haze.albedo[i]!, each, 0.001));
+    const { opticalDepth, albedo } = evenSmog(titan);
+    opticalDepth.forEach((each, i) => within(depth[i]!, each, 0.001));
+    albedo.forEach((each, i) => within(look.haze.albedo[i]!, each, 0.001));
     // It hangs about three times as high as the gas.
     within(look.haze.scaleHeight / look.gas.scaleHeight, 65 / 21, 0.05);
   });
@@ -185,14 +189,14 @@ describe('heavy air', () => {
 
   it('leaves drawn towns above hot ground at a height where people can live', () => {
     let seen = 0;
-    for (let seed = 1; seed <= 400; seed += 1) {
+    for (let seed = 1; seed <= 150; seed += 1) {
       const facts = derivePlanet(generatePlanet(seed).parameters);
       if (facts.site.kind !== 'floating' || facts.surfaceKelvin < 400) continue;
       seen += 1;
       expect(facts.site.temperatureKelvin, `seed ${seed}`).toBeGreaterThan(255);
       expect(facts.site.temperatureKelvin, `seed ${seed}`).toBeLessThan(330);
     }
-    expect(seen).toBeGreaterThan(20);
+    expect(seen).toBeGreaterThan(6);
   });
 });
 

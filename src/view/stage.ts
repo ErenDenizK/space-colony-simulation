@@ -993,7 +993,9 @@ export class Stage {
       calm = under(this.world!.air);
     }
     // Under a far, faint star the eye settles for less, so a day there still looks like a day.
-    const faint = star ? Math.pow(clamp(star.irradiance / 0.2, 0.002, 1), 0.8) : 1;
+    // Under smog as on Titan, a sixth of that light is all that a day ever has.
+    const usual = star ? star.irradiance * lerp(1, 0.16, look.smog) : 0;
+    const faint = star ? Math.pow(clamp(usual / 0.2, 0.002, 1), 0.8) : 1;
     const night = 0.0022 * faint;
     const total = arriving + night;
     // Dark scenes stay darker than bright ones, though far less than they really are.

@@ -1,6 +1,6 @@
-/** What a planet is made of, and what follows for its size, its ground, and its metal. */
+/** What a planet is made of, and what follows for its size and its ground. */
 
-import { power, smoothstep } from '../math.ts';
+import { power } from '../math.ts';
 import type { PlanetParameters } from './parameters.ts';
 
 /** Below this mass, in Earths, rock is hardly squeezed. */
@@ -25,12 +25,4 @@ export const SHEET_FROM = 0.12;
 export function isIceBedrock(parameters: PlanetParameters, surfaceKelvin: number): boolean {
   const icy = parameters.groundIceShare > 0.6 || parameters.waterCoverage > SHEET_FROM;
   return parameters.waterShare > 0.1 && icy && surfaceKelvin < 230;
-}
-
-/**
- * How well a workshop is supplied with metal, where 1 is usual. On a planet with a lot of water,
- * the rock lies under hundreds of kilometers of ice, and only meteorites bring metal to the top.
- */
-export function metalWithinReach(parameters: PlanetParameters): number {
-  return 1 - 0.6 * smoothstep(0.04, 0.08, parameters.waterShare);
 }

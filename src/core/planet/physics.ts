@@ -7,9 +7,10 @@
  */
 
 import { DEGREES, PI, clamp, cos, exp, lerp, power, sin, smoothstep } from '../math.ts';
-import { SHEET_FROM, isIceBedrock, metalWithinReach, smallBodyFactor } from './body.ts';
+import { SHEET_FROM, isIceBedrock, smallBodyFactor } from './body.ts';
 import { heavyAir } from './evenness.ts';
 import { deriveHighWind, type HighWind } from './high-wind.ts';
+import { warmerMethaneIce } from './ices.ts';
 import { normalizeAir, type AirMix, type PlanetParameters } from './parameters.ts';
 import { deriveSeasons, type Seasons } from './seasons.ts';
 import { NO_SMOG, SMOG_ALBEDO, deriveSmog, shadeOf, smogAbove, type Smog } from './smog.ts';
@@ -143,8 +144,6 @@ export interface PlanetFacts {
   highWind: HighWind;
   /** The ground is ice down to a great depth. */
   iceBedrock: boolean;
-  /** How much metal workshops can find, where 1 is usual. */
-  metal: number;
 
   site: SiteFacts;
 }
@@ -369,11 +368,15 @@ export function derivePlanet(parameters: PlanetParameters): PlanetFacts {
       star && parameters.tidallyLocked
         ? surfaceKelvin * localWarmth(parameters, surfacePressureBar, gravity, -1)
         : surfaceKelvin;
+    const warmer = warmerMethaneIce(surfacePressureBar, frozenBar.n2);
     surfacePressureBar = 0;
     frostBar = 0;
     for (const gas of GAS_NAMES) {
       const present = mix[gas] * stated;
-      const allowed = Math.min(present, frostPressureBar(gas, coldest));
+      const allowed = Math.min(
+        present,
+        frostPressureBar(gas, gas === 'ch4' ? coldest + warmer : coldest),
+      );
       pressures[gas] = allowed;
       frozenBar[gas] = present - allowed;
       surfacePressureBar += allowed;
@@ -511,7 +514,6 @@ export function derivePlanet(parameters: PlanetParameters): PlanetFacts {
       floating: site.kind === 'floating',
     }),
     iceBedrock: site.kind === 'ground' && isIceBedrock(parameters, surfaceKelvin),
-    metal: metalWithinReach(parameters),
     site,
   };
 }

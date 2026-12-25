@@ -205,7 +205,8 @@ const TITAN_PARAMETERS: PlanetParameters = {
   tidallyLocked: false,
   massEarth: 0.0225,
   ironShare: 0,
-  waterShare: 0.45,
+  // This gives about 500 km of ice, as Cassini found.
+  waterShare: 0.3,
   internalHeat: 0.005,
   magneticField: 0,
   pressureBar: 1.467,
@@ -224,7 +225,7 @@ const TITAN_PARAMETERS: PlanetParameters = {
   supplyCargoTonnes: 100,
   calibration: {
     ...NO_CALIBRATION,
-    planetRadius: 0.977,
+    planetRadius: 1.046,
     // Midwinter in the north comes about nine months before the closest approach.
     winterTurn: 0.976,
   },

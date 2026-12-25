@@ -4,8 +4,28 @@ import { lerp } from '../core/math.ts';
 import type { PlanetFacts } from '../core/planet/physics.ts';
 import type { Medium, Rgb } from './look.ts';
 
-/** How strongly the grains send light on in the same direction (theoretical, from Titan's). */
+/** Mean cosine of the angle by which a grain turns light aside (theoretical, from Titan's). */
 const FORWARD: Rgb = [0.6, 0.62, 0.64];
+const CHANNELS = [0, 1, 2] as const;
+
+const each = (value: (channel: 0 | 1 | 2) => number): Rgb => CHANNELS.map(value) as unknown as Rgb;
+
+/**
+ * Smog as the air tables need it: a thinner haze that scatters evenly to all sides.
+ *
+ * Light meets a grain of Titan's smog many times, and most of the time it hardly turns. The tables
+ * count each of these meetings as a loss, so the ground would get a tenth of its light. Leaving out
+ * the part that goes straight on changes nothing else (the similarity relation of radiative
+ * transfer). With it, the tables agree with a Monte Carlo of the same smog to about a tenth.
+ */
+export function evenSmog({ smog }: PlanetFacts): { opticalDepth: Rgb; albedo: Rgb } {
+  const { opticalDepth, scattered } = smog;
+  const turned = each((c) => 1 - scattered[c] * FORWARD[c]);
+  return {
+    opticalDepth: each((c) => opticalDepth[c] * turned[c]),
+    albedo: each((c) => (scattered[c] * (1 - FORWARD[c])) / turned[c]),
+  };
+}
 
 /**
  * Adds the smog to dust and mist. The picture knows one haze, so the two are mixed by how much
@@ -13,20 +33,17 @@ const FORWARD: Rgb = [0.6, 0.62, 0.64];
  */
 export function withSmog(haze: Medium, facts: PlanetFacts, gasHeight: number): Medium {
   const { smog, site } = facts;
-  const green = smog.opticalDepth[1];
-  if (green <= 0) return haze;
-  const overhead = site.smogAbove / green;
-  const channels = [0, 1, 2] as const;
-  const mine = channels.map((c) => smog.opticalDepth[c] * overhead);
-  const other = channels.map((c) => haze.extinction[c] * haze.scaleHeight);
-  const share = channels.map((c) => mine[c]! / Math.max(mine[c]! + other[c]!, 1e-12));
-  const scaleHeight = lerp(haze.scaleHeight, gasHeight * smog.spread, share[1]!);
-  const mixed = (values: Rgb, smogs: Rgb): Rgb =>
-    channels.map((c) => lerp(values[c], smogs[c], share[c]!)) as unknown as Rgb;
+  if (smog.opticalDepth[1] <= 0) return haze;
+  const overhead = site.smogAbove / smog.opticalDepth[1];
+  const { opticalDepth, albedo } = evenSmog(facts);
+  const mine = each((c) => opticalDepth[c] * overhead);
+  const other = each((c) => haze.extinction[c] * haze.scaleHeight);
+  const share = each((c) => mine[c] / Math.max(mine[c] + other[c], 1e-12));
+  const scaleHeight = lerp(haze.scaleHeight, gasHeight * smog.spread, share[1]);
   return {
     scaleHeight,
-    extinction: channels.map((c) => (mine[c]! + other[c]!) / scaleHeight) as unknown as Rgb,
-    albedo: mixed(haze.albedo, smog.scattered),
-    forward: mixed(haze.forward, FORWARD),
+    extinction: each((c) => (mine[c] + other[c]) / scaleHeight),
+    albedo: each((c) => lerp(haze.albedo[c], albedo[c], share[c])),
+    forward: each((c) => lerp(haze.forward[c], 0, share[c])),
   };
 }

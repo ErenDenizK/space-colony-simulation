@@ -40,8 +40,8 @@ export interface HighWindInputs {
  *
  * On Venus and Titan, which hardly turn, the air high up circles the planet much faster than the
  * ground below. The speed is about 80 m/s at this pressure on Venus. For Titan it gives 10 m/s,
- * and the one probe that fell through suggests about 17. Fast planets split their winds into belts
- * and get a quarter. Everything between is a guess, and it decides whether Titan can be lived on.
+ * and the one probe that fell through met about that, on one day. Fast planets split their winds
+ * into belts and get a quarter. Everything between is a guess, and it decides who lives on Titan.
  */
 export function deriveHighWind(inputs: HighWindInputs): HighWind {
   const { starlight, surfaceBar, surfaceKelvin, lapseRate, gravity } = inputs;
