@@ -176,6 +176,8 @@ export class ShownColony {
   private watched = { closeUp: false, playing: false, calm: false };
   private walkedTo = 0;
   private planned: { key: string; day: number; seconds: number } | null = null;
+  /** Whether the day has changed since then while nobody saw it. */
+  private isOutdated = false;
   /** Things that a tool looks at. They stand on the ground. */
   beside: readonly Omit<Placement, 'y'>[] = [];
   private rotors: Rotor[] = [];
@@ -495,9 +497,12 @@ export class ShownColony {
     const { state, plan, planned, target, day, hour } = this;
     this.watched = { closeUp, playing, calm };
     const key = `${playing} ${day} ${hour?.toFixed(3)} ${closeUp && target?.placement} ${this.followed}`;
+    // Each plan takes many milliseconds, so what nobody sees waits until the eye is low enough.
+    this.isOutdated = planned !== null && planned.key !== key && (this.isOutdated || !seen);
+    if (this.isOutdated && !seen) return;
     const anew =
       !planned ||
-      !seen ||
+      this.isOutdated ||
       calm ||
       walked < planned.seconds ||
       (!playing && Math.abs(day - planned.day) > JUMP_DAYS);
@@ -537,6 +542,7 @@ export class ShownColony {
       (person) => (day - state.people[person]!.bornDay) / DAYS_PER_YEAR,
     );
     this.planned = { key, day, seconds: walked };
+    this.isOutdated = false;
   }
 
   /** Lets wind, rain, and feet shape the ground around everything that stands. */
@@ -629,9 +635,12 @@ export class ShownColony {
 
   /** Lets people walk on and rotors turn. Returns false if nothing moves. */
   walk(walked: number, shadows: boolean): boolean {
+    const { isOutdated } = this;
     this.sendOut(this.watched.closeUp, { ...this.watched, walked, seen: true });
-    if (this.traffic.isEmpty && this.rotors.length === 0 && !this.plan.lookout) return false;
-    this.move(walked, shadows);
+    // Those who were outside when the eye last saw them have to leave, even if nobody follows.
+    if (!isOutdated && this.traffic.isEmpty && this.rotors.length === 0 && !this.plan.lookout)
+      return false;
+    this.move(walked, shadows || isOutdated, isOutdated);
     return true;
   }
 
