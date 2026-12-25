@@ -105,6 +105,8 @@ export interface Planet {
   parameters: PlanetParameters;
   /** Where each parameter comes from. Missing entries count as invented. */
   provenance: Partial<Record<ParameterKey, Provenance>>;
+  /** The first ship, where the usual one would settle the outcome before the start. */
+  mission?: { crew: number; cargoTonnes: number };
 }
 
 export type NumericParameterKey = {

@@ -1,6 +1,6 @@
 /** Mood, memory, knowledge, unrest, and the decision to leave. */
 
-import { clamp, power } from '../../math.ts';
+import { clamp, exp, power } from '../../math.ts';
 import { chanceWithin } from '../../random.ts';
 import { holdElection } from './council.ts';
 import { currentHome, living, luck, record, recentEvents, structuresOf } from '../colony.ts';
@@ -14,6 +14,9 @@ import {
   type ShortageKind,
 } from '../types.ts';
 
+/** People wait this long before they bring down the next council, in days. */
+const STRIKE_GAP_DAYS = 900;
+
 const HARDSHIP: Record<ShortageKind, number> = {
   power: 0.25,
   oxygen: 0.9,
@@ -26,11 +29,31 @@ const HARDSHIP: Record<ShortageKind, number> = {
   lift: 0.9,
 };
 
-const KNOWLEDGE_STEPS: readonly { level: number; text: string }[] = [
-  { level: 0.45, text: 'The workshops now copy most machines from the first landing.' },
-  { level: 0.65, text: 'The colony designs its own machines for this world.' },
-  { level: 0.85, text: 'Engineers here know this world better than anyone back home.' },
+const KNOWLEDGE_STEPS: readonly { level: number; text: string; lost: string }[] = [
+  {
+    level: 0.45,
+    text: 'The workshops now copy most machines from the first landing.',
+    lost: 'The workshops can no longer copy the machines from the first landing.',
+  },
+  {
+    level: 0.65,
+    text: 'The colony designs its own machines for this world.',
+    lost: 'Nobody designs new machines any more. The drawings are there, but the makers are not.',
+  },
+  {
+    level: 0.85,
+    text: 'Engineers here know this world better than anyone back home.',
+    lost: 'Much of what the engineers had learned about this world is forgotten.',
+  },
 ];
+
+/**
+ * What a group of experts can hold between them. Few hands keep few crafts alive, as on
+ * islands that were cut off (theoretical: the idea is debated, and the numbers are invented).
+ */
+function knowledgeKept(experts: number): number {
+  return 0.35 + 0.65 * (1 - exp(-experts / 24));
+}
 
 function hardship(context: ColonyContext): number {
   let sum = 0;
@@ -82,29 +105,47 @@ function updateKnowledge(context: ColonyContext, people: readonly Person[]): voi
   const { society } = state;
   const years = STEP_DAYS / DAYS_PER_YEAR;
   let experts = 0;
+  let teachers = 0;
   for (const person of people) {
     if (person.occupation === 'engineer' || person.occupation === 'teacher') {
+      teachers += 1;
       experts += person.skill * person.health;
     }
   }
   const schooled = structuresOf(state, 'school').length > 0 ? 1 : 0.6;
   const before = society.technology;
+  const kept = knowledgeKept(experts);
   const gain =
-    0.017 * power(experts / 25, 0.45) * schooled * state.labor.coverage.teacher * (1 - before);
+    0.022 *
+    power(experts / 25, 0.45) *
+    schooled *
+    state.labor.coverage.teacher *
+    Math.max(kept - before, 0);
   // What only a few people know is forgotten when they die.
-  const loss = experts < 9 ? 0.012 * (1 - experts / 9) * before : 0;
+  const loss = 0.045 * Math.max(before - kept - 0.03, 0);
   society.technology = clamp(before + (gain - loss) * years, 0, 1);
-  for (const step of KNOWLEDGE_STEPS) {
-    if (before < step.level && society.technology >= step.level) {
-      record(state, {
-        kind: 'knowledge',
-        weight: 1,
-        text: step.text,
-        causes: [
-          { fact: `${Math.round(experts)} engineers and teachers pass on what they learn.` },
-        ],
-      });
-    }
+  const next = KNOWLEDGE_STEPS[society.crafts];
+  if (next && society.technology >= next.level) {
+    society.crafts += 1;
+    record(state, {
+      kind: 'knowledge',
+      weight: 1,
+      text: next.text,
+      causes: [{ fact: `${teachers} engineers and teachers pass on what they learn.` }],
+    });
+  }
+  const held = KNOWLEDGE_STEPS[society.crafts - 1];
+  if (held && society.technology < held.level - 0.05) {
+    society.crafts -= 1;
+    record(state, {
+      kind: 'knowledge',
+      weight: 2,
+      text: held.lost,
+      causes: [
+        { fact: `Only ${teachers} engineers and teachers are left to pass it on.` },
+        ...recentEvents(state, ['death'], 8 * DAYS_PER_YEAR, 1),
+      ],
+    });
   }
 }
 
@@ -137,6 +178,8 @@ function runUnrest(context: ColonyContext, people: readonly Person[]): void {
   // Nobody strikes while the air runs out.
   const { oxygen, water, warmth, lift } = state.shortages;
   if (oxygen || water || warmth || lift) return;
+  // A new council gets its chance, even an unhappy one.
+  if (recentEvents(state, ['unrest'], STRIKE_GAP_DAYS, 1).length > 0) return;
   const random = luck(context, 'unrest');
   if (!random.chance(chanceWithin(1.6 * (0.42 - society.morale) * 5, STEP_DAYS))) return;
   const event = record(state, {

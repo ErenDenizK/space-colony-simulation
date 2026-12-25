@@ -45,7 +45,7 @@ import {
 } from './types.ts';
 
 /** The rules of this version. Raise it when old experiments no longer replay. */
-export const RULES_VERSION = 4;
+export const RULES_VERSION = 5;
 
 /** Every system, in the order in which it runs. A new system is one more line. */
 export const SYSTEMS: readonly ColonySystem[] = [
@@ -94,7 +94,7 @@ function blankState(experiment: Experiment): ColonyState {
       winter: null,
     },
     site: { waterTaken: 0, waterEffort: waterLuck, waterLuck, depositsOpened: 0, sealed: false },
-    farm: { blight: null },
+    farm: { blight: null, spores: null },
     people: [],
     structures: [],
     stocks: emptyStocks(),
@@ -119,6 +119,7 @@ function blankState(experiment: Experiment): ColonyState {
       },
       caution: colony.caution,
       technology: 0.12 + 0.2 * colony.training,
+      crafts: 0,
       rationing: 0,
       strike: null,
       outbreak: null,

@@ -244,6 +244,8 @@ export const PRESETS: readonly Planet[] = [
     id: 'trappist-1e',
     name: 'TRAPPIST-1e',
     summary: 'The star never sets and never rises. Nobody will ever send help.',
+    // A mild world. With 40 people every colony lives, and with 20 almost none does.
+    mission: { crew: 28, cargoTonnes: 300 },
     parameters: TRAPPIST_PARAMETERS,
     provenance: TRAPPIST_SOURCES,
   },
@@ -251,6 +253,7 @@ export const PRESETS: readonly Planet[] = [
     id: 'starless',
     name: 'The starless planet',
     summary: 'No star at all. Heat comes from below, and the only light is in the windows.',
+    mission: { crew: 100, cargoTonnes: 1_000 },
     parameters: STARLESS_PARAMETERS,
     provenance: STARLESS_SOURCES,
   },

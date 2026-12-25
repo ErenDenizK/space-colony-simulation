@@ -116,7 +116,7 @@ Systems are in `src/core/colony/systems`. What can be built, and its masses, lab
 | Water, `life-support.ts` | 0.9 kg per person and day lost for good, 22 kg per greenhouse | Invented, and pessimistic: the space station [recovers 98%][water], which would lose less than 0.1 kg |
 | Food, `life-support.ts` | 0.62 kg of dry food per person and day; a 600 m² greenhouse feeds 12 | Theoretical: [0.62 kg][food] and [about 50 m² per person][area] |
 | | Food target of 150 to 350 days, depending on caution | Invented |
-| Crop disease, `farm.ts` | 0.045 outbreaks a year at four greenhouses, taking 25% to 80% of the harvest for 80 to 210 days | Invented. No closed farm ran long enough to know |
+| Crop disease, `farm.ts` | 0.045 outbreaks a year at four greenhouses, taking 25% to 80% of the harvest for 80 to 210 days. For three years afterward, the same disease can return, 0.42 times a year where nobody knows better | Invented. No closed farm ran long enough to know |
 | Power, `power.ts` | 1.7 kW per person; 80 kW of lamps per greenhouse; life support first, then farms, then industry | Living power is invented. The lamps match [0.2 kW/m² for 16 hours][lamps], an illustrative assumption |
 | | Solar field: 2,000 m² at 24%. On Mars, 72 kW | Invented. On dry ground with air, output falls to 55% when no engineer is left to wipe off dust. Measured losses are [0.2% a sol][panel-dust]; here dust doesn't build up over time |
 | | Reactor: 150 kW for 14 years, about 80 kg of imports per kW | Optimistic: a study has [40 kW, 6.6 tonnes, and 8 years][reactor], or 165 kg per kW |
@@ -161,9 +161,9 @@ The first ship is part of `foundColony`. Its stores aim at 640 days of food, 130
 | Cold and heat, `life-support.ts` | Below 80% of life-support power, people share a few warm rooms and slowly weaken. Below 45%, they start to die. A mild climate softens both | Invented |
 | Birth, `population.ts` | Partnered women from 20 to 43; more with ambition, morale, and room; less with hunger. Weak gravity, strong gravity, and radiation make pregnancies fail: 78% end well on Mars, 88% on the starless planet | Invented. Nobody knows the effect of weak gravity. The radiation is the 24% that reaches people behind their walls |
 | Morale, `society.ts` | Rests near 0.68, lowered by shortages, grief, rationing, darkness, and isolation; raised by family | Invented |
-| Strikes, `society.ts` | From 30 people when morale is at most 0.36; half the work stops for 20 to 60 days | Invented |
+| Strikes, `society.ts` | From 30 people when morale is at most 0.36; half the work stops for 20 to 60 days. Then the next council gets 900 days | Invented |
 | Leaving, `society.ts` | If a ship is due, a vote can pass when morale is below 0.26, the population has halved, or spares have been short for 400 days | Invented |
-| Knowledge, `society.ts` | One number from 0 to 1. Experts and schools raise it; fewer than nine expert equivalents let it fade | Invented. It improves harvests, power, work, and repairs |
+| Knowledge, `society.ts` | One number from 0 to 1. Experts and schools raise it toward what they can hold between them: 0.35 + 0.65 × (1 − exp(−experts / 24)). Above that, it fades by up to 4.5% a year of the difference | Theoretical. That small, cut-off groups lose crafts is an [idea from anthropology][tasmania] that others [dispute][vaesen]; the numbers are invented. Knowledge improves harvests, power, work, and repairs |
 | Caution, `society.ts` | Disasters raise it; quiet years pull it back toward the council's wish over about 11 years | Invented |
 | Elections, `council.ts` | First in year 5, then every 7 years, after a leader's death, and after a strike; at least 12 people. The winner changes caution and ambition | Invented |
 
@@ -194,7 +194,7 @@ We checked each item against the code.
 2. **Change it.** Name the source in a comment, or say that the number is invented. Use the functions in `src/core/math.ts`; a lint rule bans the engine's own. Change stocks with `move`, and give every event a cause.
 3. **Test it.** Run `npm test`. Add the case that showed the problem to `rules.test.ts`.
 4. **Compare many runs** before and after, with the same seeds.
-5. **Update this document.** Raise `RULES_VERSION` in `engine.ts`, now 4, if old experiments no longer replay.
+5. **Update this document.** Raise `RULES_VERSION` in `engine.ts`, now 5, if old experiments no longer replay.
 
 | Test in `test/core` | What it guards |
 |---|---|
@@ -257,3 +257,5 @@ The table shows, for each planet, how many colonies survive, their size, their c
 [limit]: https://www.nationalacademies.org/news/2021/06/nasa-should-update-astronaut-radiation-exposure-limits-improve-communication-of-cancer-risks
 [mining]: https://www.bls.gov/opub/ted/2023/mining-fatalities-rose-21-8-percent-from-2020-to-2021.htm
 [jamestown]: https://en.wikipedia.org/wiki/Starving_Time
+[tasmania]: https://henrich.fas.harvard.edu/resource/pdf-69
+[vaesen]: https://pmc.ncbi.nlm.nih.gov/articles/PMC3404092

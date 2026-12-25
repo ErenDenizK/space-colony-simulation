@@ -288,8 +288,8 @@ export function foundry(): ObjectModel {
 export function clinic(): ObjectModel {
   return hall(11, 5, 17, [0.66, 0.65, 0.62], (shape, front) => {
     // Green, because the red cross belongs to the Red Cross.
-    shape.use({ color: [0.05, 0.27, 0.17] }).box([0, 4.2, front + 0.02], [1.2, 0.3, 0.1], 0.02);
-    shape.box([0, 3.75, front + 0.02], [0.3, 1.2, 0.1], 0.02);
+    shape.use({ color: [0.05, 0.27, 0.17] }).box([0, 3.95, front + 0.02], [1.2, 0.3, 0.1], 0.02);
+    shape.box([0, 3.95, front + 0.02], [0.3, 1.2, 0.1], 0.02);
   }, [gateSlot(11, 5, 17)]);
 }
 

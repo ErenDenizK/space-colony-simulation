@@ -32,8 +32,8 @@ export function defaultColony(planet: Planet, seed: number): ColonyParameters {
   const random = new RandomStream(seed, 'colony-name', planet.id);
   return {
     name: random.pick(COLONY_NAMES),
-    crew: alone ? 80 : 24,
-    cargoTonnes: alone ? 900 : 260,
+    crew: planet.mission?.crew ?? (alone ? 80 : 24),
+    cargoTonnes: planet.mission?.cargoTonnes ?? (alone ? 900 : 260),
     caution: 0.5,
     ambition: 0.5,
     training: 0.7,

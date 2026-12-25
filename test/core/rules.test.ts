@@ -12,11 +12,13 @@ import {
 } from '../../src/core/colony/colony.ts';
 import { foundColony, runColony, stepColony } from '../../src/core/colony/engine.ts';
 import { traceCauses } from '../../src/core/colony/report.ts';
+import { farmSystem } from '../../src/core/colony/systems/farm.ts';
 import { laborSystem } from '../../src/core/colony/systems/labor.ts';
 import { dailyNeeds } from '../../src/core/colony/systems/life-support.ts';
 import { buoyancy } from '../../src/core/colony/systems/lift.ts';
 import { maintenanceSystem } from '../../src/core/colony/systems/maintenance.ts';
 import { retreatSystem } from '../../src/core/colony/systems/retreat.ts';
+import { societySystem } from '../../src/core/colony/systems/society.ts';
 import { createExperiment } from '../../src/core/experiment.ts';
 import { findPreset } from '../../src/core/planet/presets.ts';
 
@@ -191,6 +193,51 @@ describe('reasons for a slow decline', () => {
     for (let i = 0; i < 40; i += 1) addStructure(context, 'solar-field');
     const causes = heaviestBurden(context, { factor: 1, reason: 'Nothing.' }, weak);
     expect(JSON.stringify(causes)).toContain('gives only 30 kW here');
+  });
+});
+
+describe('knowledge', () => {
+  it('is forgotten when only a few experts are left, and the log says so', () => {
+    const context = landed('starless');
+    const { state } = context;
+    state.society.technology = 0.8;
+    state.society.crafts = 2;
+    const experts = living(state).filter(
+      ({ occupation }) => occupation === 'engineer' || occupation === 'teacher',
+    );
+    for (const person of experts.slice(3)) person.occupation = 'grower';
+    for (let step = 0; step < 1_100; step += 1) {
+      state.clock.day += 10;
+      societySystem.step(context);
+    }
+    expect(state.society.technology).toBeLessThan(0.6);
+    expect(state.society.crafts).toBeLessThan(2);
+    expect(state.log.some((entry) => entry.text.startsWith('Nobody designs new machines'))).toBe(
+      true,
+    );
+  });
+});
+
+describe('a crop disease', () => {
+  it('can come back while its spores last, and names the first outbreak', () => {
+    const context = landed('starless');
+    const { state } = context;
+    const event = record(state, {
+      kind: 'blight',
+      weight: 1,
+      text: 'A mildew takes half of the crops.',
+      causes: [{ fact: 'A test.' }],
+    });
+    for (let step = 0; step < 2_000; step += 1) {
+      state.clock.step += 1;
+      state.clock.day += 10;
+      state.farm.spores = { disease: 'mildew', event, endDay: Infinity };
+      state.farm.blight = null;
+      farmSystem.step(context);
+    }
+    const back = state.log.filter((entry) => entry.text.startsWith('The mildew is back'));
+    expect(back.length).toBeGreaterThan(5);
+    expect(back[0]!.causes[0]).toEqual({ event });
   });
 });
 

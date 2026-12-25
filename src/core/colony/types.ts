@@ -263,8 +263,16 @@ export interface Blight {
   share: number;
 }
 
+/** What a disease leaves behind. While it lasts, the disease can return. */
+export interface Spores {
+  disease: string;
+  event: number;
+  endDay: number;
+}
+
 export interface FarmState {
   blight: Blight | null;
+  spores: Spores | null;
 }
 
 export interface PowerState {
@@ -322,6 +330,8 @@ export interface SocietyState {
   /** Current caution. Disasters raise it, and quiet years wear it down. */
   caution: number;
   technology: number;
+  /** Steps of knowledge that the colony holds now, from 0 to 3. */
+  crafts: number;
   rationing: number;
   strike: { event: number; endDay: number } | null;
   outbreak: Outbreak | null;
