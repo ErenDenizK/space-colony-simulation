@@ -23,9 +23,11 @@ import { derivePlanet, type PlanetFacts } from '../core/planet/physics.ts';
 import { FIRST_WORLD, PRESETS, findPreset } from '../core/planet/presets.ts';
 import { arrivalClock, eclipseClock, eveningClock } from '../view/sky.ts';
 import { QUALITIES, type Quality } from '../view/stage.ts';
+import type { Pointer } from '../view/asking.ts';
 import { ColonyView } from '../view/view.ts';
 import type { WorldData } from '../view/world.ts';
 import { Telling, chooseBeats, tellBoth } from './beats.ts';
+import { answerTo, type Reply } from './answers.ts';
 import { Chart } from './chart.ts';
 import { colonyControls, planetControls } from './controls.ts';
 import { make, spoken } from './dom.ts';
@@ -193,7 +195,7 @@ const followButton = make('button', {
   attributes: { type: 'button' },
   on: {
     click: () => {
-      const person = whoIsThere();
+      const person = whoIsMeant();
       if (run && person !== null) follow(lifeOf(run.state, run.state.people[person]!));
     },
   },
@@ -203,6 +205,9 @@ const letGoButton = make('button', {
   attributes: { type: 'button' },
   on: { click: () => letGo() },
 });
+/** What the picture answers when somebody points at it. It takes the place of the line above it. */
+const answerLine = make('p', { class: 'answer', attributes: { 'aria-live': 'polite' } });
+let answer: Reply | null = null;
 const heads = [
   make('div', { class: 'head' }, planetName, planetSummary),
   make('div', { class: 'head' }, residentName, residentLife),
@@ -705,7 +710,7 @@ function showActions(): void {
   sheet.classList.toggle('reaching', !run && !spaceButton.hidden);
   showHour();
   nextWindow.hidden = !down || view.litHomes < 2;
-  const there = down && !followed && !other ? whoIsThere() : null;
+  const there = whoIsMeant();
   followButton.hidden = there === null;
   if (run && there !== null) followButton.textContent = `Follow ${firstName(there)}`;
   letGoButton.hidden = followed === null;
@@ -716,8 +721,10 @@ function showActions(): void {
   today.hidden = run === null;
   history.classList.toggle('open', run !== null || earlier !== null);
   undoButton.hidden = run !== null || earlier === null;
-  // Beside another future, there is one thing to do next, and that is to ask again.
-  againButton.hidden = run === null || other !== null || followed !== null || down;
+  // Beside another future, there is one thing to do next, and that is to ask again. Whoever has
+  // just asked about somebody can follow them, and four actions do not fit on a phone.
+  againButton.hidden =
+    run === null || other !== null || followed !== null || there !== null || down;
   ifButton.hidden = run === null || asking || followed !== null;
   ifButton.disabled = running;
   ifButton.textContent = other ? 'What if something else' : 'What if…';
@@ -813,6 +820,25 @@ function overDay(): number {
 function whoIsThere(): number | null {
   const [there] = view.residents;
   return there?.resident ?? there?.last ?? null;
+}
+
+/** Whoever can be followed from here on: somebody whom the visitor asked about, or the resident. */
+function whoIsMeant(): number | null {
+  if (followed || other) return null;
+  return answer?.person ?? (isDown() ? whoIsThere() : null);
+}
+
+/** Puts an answer under the name on the sheet, or gives the place back to what it says otherwise. */
+function say(next: Reply | null): void {
+  if (!next && !answer) return;
+  answer = next;
+  const near = view.position > 0.77 ? 1 : 0;
+  if (next) heads[near].append(answerLine);
+  answerLine.textContent = next?.text ?? '';
+  planetSummary.hidden = next !== null && near === 0;
+  residentLife.hidden = next !== null && near === 1;
+  showResident();
+  showActions();
 }
 
 function firstName(person: number): string {
@@ -1214,6 +1240,7 @@ function act(): void {
 
 function togglePlay(): void {
   if (!run) return;
+  say(null);
   asking = false;
   // With two futures, the story starts where they part, and a life starts with its first day.
   if (!playing && day >= lastDay() - 1) moveTo(followed?.life.from ?? other?.question.day ?? 0);
@@ -1230,6 +1257,7 @@ function togglePlay(): void {
 function moveTo(target: number): void {
   if (!run) return;
   const last = lastDay();
+  say(null);
   day = clamp(target, 0, last);
   // Whoever is gone leaves the room to others.
   if (host !== null && host !== hostToday()) leaveHost();
@@ -1297,7 +1325,8 @@ function showResident(): void {
       ...(same ? [who.lines.join(' ')] : bothFutures(said(who), said(twin))),
     );
   }
-  smallWords.textContent = view.position > 0.77 ? residentName.textContent : timeline.words;
+  smallWords.textContent =
+    answer?.text ?? (view.position > 0.77 ? residentName.textContent : timeline.words);
 }
 
 // ---------------------------------------------------------------------------
@@ -1370,6 +1399,7 @@ function reachFrom(by: number): [number, number] {
 
 /** Moves the eye along its way by hand. */
 function pullBy(by: number): void {
+  say(null);
   stopYears();
   heading = null;
   passing = false;
@@ -1398,8 +1428,40 @@ canvas.addEventListener(
   { passive: false },
 );
 
-/** The finger or mouse that pulls the eye up and down. Others are ignored. */
-let pull: { id: number; y: number; reach: [number, number] | null } | null = null;
+/** Way that a finger may tremble while it points at something, in pixels. */
+const TREMBLE = 6;
+/** Pause between two looks at what lies under the mouse, in milliseconds. */
+const HOVER_PAUSE = 80;
+let lastHover = -Infinity;
+
+const pointerOf = ({ clientX, clientY, pointerType }: PointerEvent): Pointer => ({
+  ...{ x: clientX, y: clientY, width: innerWidth, height: innerHeight },
+  isFinger: pointerType === 'touch',
+});
+
+/** Answers whoever points at somebody, a stone, or a building. The years wait meanwhile. */
+function answerAt(event: PointerEvent): void {
+  if (!run || !worldReady || view.ask(pointerOf(event), false) === null) return;
+  stopYears();
+  view.playing = false;
+  const found = view.ask(pointerOf(event));
+  const state = found?.future === 1 ? other!.state : run.state;
+  say(found && answerTo(state, found.asked, day));
+  showActions();
+  dirty = true;
+}
+
+/**
+ * The finger or mouse that pulls the eye up and down. Others are ignored. It pulls once it has
+ * moved further than a finger trembles.
+ */
+let pull: {
+  id: number;
+  from: [x: number, y: number];
+  y: number;
+  pulls: boolean;
+  reach: [number, number] | null;
+} | null = null;
 canvas.addEventListener('pointerdown', (event) => {
   // A touch alone is enough to be free, on any way. The eye glides to a stop.
   if (awaited || heading !== null) {
@@ -1409,11 +1471,19 @@ canvas.addEventListener('pointerdown', (event) => {
     showActions();
   }
   if (pull) return;
-  pull = { id: event.pointerId, y: event.clientY, reach: null };
+  const { pointerId: id, clientX, clientY: y } = event;
+  pull = { id, from: [clientX, y], y, pulls: false, reach: null };
   canvas.setPointerCapture(event.pointerId);
 });
 canvas.addEventListener('pointermove', (event) => {
+  if (!pull && event.pointerType === 'mouse' && run && event.timeStamp - lastHover > HOVER_PAUSE) {
+    lastHover = event.timeStamp;
+    canvas.classList.toggle('answers', view.ask(pointerOf(event), false) !== null);
+  }
   if (pull?.id !== event.pointerId || !worldReady || event.clientY === pull.y) return;
+  const [x, y] = pull.from;
+  pull.pulls ||= Math.hypot(event.clientX - x, event.clientY - y) >= TREMBLE;
+  if (!pull.pulls) return;
   const by = ((pull.y - event.clientY) / innerHeight) * 0.6;
   reach = pull.reach ??= reachFrom(by);
   pullBy(by);
@@ -1423,7 +1493,9 @@ canvas.addEventListener('pointermove', (event) => {
 });
 for (const end of ['pointerup', 'pointercancel'] as const) {
   canvas.addEventListener(end, (event) => {
-    if (pull?.id === event.pointerId) pull = null;
+    if (pull?.id !== event.pointerId) return;
+    if (end === 'pointerup' && !pull.pulls) answerAt(event);
+    pull = null;
   });
 }
 

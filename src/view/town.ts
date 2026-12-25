@@ -44,6 +44,8 @@ import { Copies, type Copy, type ModelMaterials } from './copies.ts';
 import { buildDrifts } from './drifts.ts';
 import { Floor } from './floor.ts';
 import type { Rgb } from './look.ts';
+import { isTakenApart, TONE_ROOM } from './marks.ts';
+import { wreckIn } from './neglect.ts';
 import { objectModel, type ObjectKind } from './objects/catalog.ts';
 import { MAX_LAMPS, type ObjectModel, type Opening } from './objects/model.ts';
 import type { Movement } from './objects/motions.ts';
@@ -147,6 +149,8 @@ export class Town {
   private placements: readonly Placement[] = [];
   private grown: number[] = [];
   private worn: number[] = [];
+  /** What the past has left on each building, packed. */
+  private marks: number[] = [];
   /** How buildings move, by their row. */
   private acts: ReadonlyMap<number, Movement> = new Map();
   /** The number of each row among the copies. */
@@ -317,16 +321,18 @@ export class Town {
     this.traffic.choose(camera, perRadian);
   }
 
-  /** Places the objects. Rows of `growth` and `wear` match `placements`. */
+  /** Places the objects. Rows of `growth`, `wear`, and `marks` match `placements`. */
   setSettlement(
     placements: readonly Placement[],
     paths: readonly WornPath[],
     growth: (row: number) => number,
     wear: (row: number) => number,
+    marks: (row: number) => number = () => 0,
   ): void {
     this.placements = placements;
     this.grown = placements.map((_, row) => growth(row));
     this.worn = placements.map((_, row) => wear(row));
+    this.marks = placements.map((_, row) => marks(row));
     this.reach = 0;
     this.town = 0;
     placements.forEach((p, row) => {
@@ -372,7 +378,12 @@ export class Town {
           turn.setFromEuler(new Euler(0, p.heading, p.roll ?? 0, 'YXZ')),
           new Vector3(p.scale, p.scale * grown, p.scale),
         ),
-        state: [row, this.worn[row]!, random.uniform(), p.dyes ?? random.between(0.9, 1.06)],
+        state: [
+          row,
+          this.worn[row]!,
+          random.uniform(),
+          p.dyes ?? random.between(0.9, 1.06) + TONE_ROOM * this.marks[row]!,
+        ],
         scale: p.scale,
         motion: this.acts.get(row) ?? p.motion,
       });
@@ -816,7 +827,9 @@ export class Town {
       const model = objectModel(p.kind, p.variant);
       const banked = p.kind === 'house' ? 0.62 : 0.94;
       spots.push(p.x, p.z, p.heading, Math.hypot(model.width, model.depth) * 0.5 + 6);
-      lights.push(model.width * banked, model.depth * 0.94, 0, -1);
+      // A bare floor takes hardly any sky from the ground around it.
+      const open = isTakenApart(this.marks[row] ?? 0) ? 0.75 * wreckIn(this.worn[row]!) : 0;
+      lights.push(model.width * banked, model.depth * 0.94, open, -1);
       reach = Math.max(reach, Math.abs(p.x) + 40, Math.abs(p.z) + 40);
     }
     reach = Math.min(reach, 900);

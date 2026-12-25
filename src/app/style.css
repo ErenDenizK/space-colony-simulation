@@ -155,8 +155,21 @@ h3 {
 }
 
 /* This line gets shorter and longer with the years, and nothing below it may move with it. */
-.settled .head:first-child p {
+.settled .head:first-child p:not(.answer:empty) {
   min-height: 2lh;
+}
+
+/* What the picture answers when somebody points at it. */
+.head .answer {
+  color: var(--text);
+}
+
+.head .answer:empty {
+  margin: 0;
+}
+
+#view.answers {
+  cursor: pointer;
 }
 
 /* Pages */
@@ -1008,8 +1021,8 @@ footer {
 
   /* Once people live here, their story needs the room. The planet keeps its own page. */
   .settled:not([data-page='planet']) .switcher,
-  .settled[data-page='planet'] .head:first-child p,
-  .changed .head:first-child p,
+  .settled[data-page='planet'] .head:first-child p:not(.answer),
+  .changed .head:first-child p:not(.answer),
   #sheet:not(.near) .head:last-child p,
   .settled:not([data-page='planet']) .hour,
   .settled:not([data-page='planet']) .eclipse {
