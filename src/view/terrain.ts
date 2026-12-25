@@ -63,6 +63,10 @@ function visible(wavelength: number, spacing: number): number {
 const PLAIN_ABOVE_SEA = 7;
 /** How much lower the ground beside the water lies where the waves have leveled it, in meters. */
 const BEACH_DROP = 2;
+/** How fast the beach of a town rises, in meters per meter. */
+const BEACH_SLOPE = 0.17;
+/** Height of the cliffs beside a town that people can still dig away, in meters. */
+const CLIFF_LIMIT = 150;
 
 export class Terrain {
   readonly look: Look;
@@ -76,7 +80,14 @@ export class Terrain {
   private readonly volcanoes: Volcano[];
   private readonly seams: Seam[];
   /** Flat ground prepared for the settlement. */
-  private pad: { direction: Vector; height: number; inner: number; outer: number } | null = null;
+  private pad: {
+    direction: Vector;
+    height: number;
+    inner: number;
+    outer: number;
+    /** Whether the town stands by the water. */
+    shore: boolean;
+  } | null = null;
 
   constructor(look: Look) {
     this.look = look;
@@ -440,20 +451,30 @@ export class Terrain {
     this.pad = null;
     if (this.look.cloudWorld) return;
     const { height } = this.sample(direction, 1);
-    this.pad = { direction, height: Math.min(height, this.plainHeight(direction)), inner, outer };
+    const plain = this.plainHeight(direction);
+    const shore = plain < Infinity;
+    this.pad = { direction, height: Math.min(height, plain), inner, outer, shore };
   }
 
-  /** Mean height over a few steps around a place. A cliff in the sea would leave a ragged edge. */
-  private softened(d: Vector, height: number, spacing: number): number {
+  /**
+   * Mean height over a few steps around a place, and how steep it is there. A cliff in the sea
+   * would leave a ragged edge.
+   */
+  private softened(d: Vector, height: number, spacing: number): { mean: number; slope: number } {
     const frame = frameAt(d, this.look.radius);
     let sum = height * 2;
+    let across = 0;
+    let along = 0;
     for (let i = 0; i < 8; i += 1) {
       const angle = (i / 8) * Math.PI * 2;
       const reach = i % 2 === 0 ? 8 : 15;
-      const at = directionFromSite(frame, Math.sin(angle) * reach, 0, Math.cos(angle) * reach);
-      sum += this.landHeight(at, spacing);
+      const [x, z] = [Math.sin(angle), Math.cos(angle)];
+      const there = this.landHeight(directionFromSite(frame, x * reach, 0, z * reach), spacing);
+      sum += there;
+      across += (there * x) / reach / 4;
+      along += (there * z) / reach / 4;
     }
-    return sum / 10;
+    return { mean: sum / 10, slope: Math.sqrt(across * across + along * along) };
   }
 
   /** Towns by the water stand on a low plain, so that the ground meets the water gently. */
@@ -486,13 +507,26 @@ export class Terrain {
       const dz = (d[2] - pad.direction[2]) * R;
       const distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
       if (distance < pad.outer) {
-        if (this.look.sea.kind !== 'none' && Math.abs(height - this.seaLevel) < 45) {
-          height = this.softened(d, height, spacing);
-        }
         const keep = smoothstep(pad.inner, pad.outer, distance);
+        const natural = height - this.seaLevel;
+        if (this.look.sea.kind !== 'none' && Math.abs(natural) < (pad.shore ? CLIFF_LIMIT : 45)) {
+          const { mean, slope } = this.softened(d, height, spacing);
+          height = mean;
+          if (pad.shore && mean > this.seaLevel) {
+            // People dig a cliff by the water down to a beach. The slope tells how far the water is.
+            const inland = (mean - this.seaLevel) / Math.max(slope, 1e-3);
+            const beach =
+              this.seaLevel + 0.4 + inland * lerp(BEACH_SLOPE, 4, smoothstep(0, 0.35, keep));
+            const dug = smoothstep(CLIFF_LIMIT, CLIFF_LIMIT * 0.6, natural);
+            height = lerp(mean, Math.min(mean, beach), dug);
+          }
+        }
         // Streets need gentle ground, though not a table. Nobody moves the water's edge.
         const beach = smoothstep(this.seaLevel + 11, this.seaLevel, height);
-        height = lerp(pad.height + (height - pad.height) * 0.2, height, Math.max(keep, beach));
+        const above = (height - pad.height) * 0.2;
+        // A town by the water stays low, however high the cliff once was.
+        const rest = pad.shore && above > 0 ? (6 * above) / (6 + above) : above;
+        height = lerp(pad.height + rest, height, Math.max(keep, beach));
         rock *= keep;
         dune *= keep;
         shore = 1 - keep;
