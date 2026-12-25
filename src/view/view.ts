@@ -95,6 +95,8 @@ export class ColonyView {
   position = 0;
   /** Whether years pass. The planets in the sky then wait, unless the eye is outside. */
   playing = false;
+  /** Whether years passed when the people outside were last drawn. */
+  private shownPlaying = false;
   /** Whether the eye stands at the lookout. There it rises with the heap below it. */
   resting = false;
   /** Whether that is down among the stones, and not on the heap. */
@@ -227,14 +229,15 @@ export class ColonyView {
 
   private refresh(): void {
     const { colonies } = this;
+    this.shownPlaying = this.playing;
     if (colonies.length === 0) return;
     for (const colony of colonies) colony.moveTo(this.day, this.clock);
     this.keepUp();
     this.leaveFloor();
     if (colonies.some(({ target }) => target === null)) this.aim();
-    const { walked, playing } = this;
+    const { walked, playing, calm } = this;
     const seen = this.areWalkersSeen;
-    for (const colony of colonies) colony.appear(this.closeUp, { walked, seen, playing });
+    for (const colony of colonies) colony.appear(this.closeUp, { walked, seen, playing, calm });
     this.updatePath();
   }
 
@@ -254,7 +257,7 @@ export class ColonyView {
 
   /** From high above, people outside are too small to be seen. */
   private get areWalkersSeen(): boolean {
-    return this.position > 0.4 && !this.calm;
+    return this.position > 0.4;
   }
 
   /** Where people have taken a house apart, there is no window any more. The eye turns to another. */
@@ -428,7 +431,11 @@ export class ColonyView {
     const circling = this.around?.advance(seconds, { wait, follow: this.position < 0, calm });
     const changing = this.weather(1 - Math.exp(-seconds / WEATHER_SECONDS)) || circling === true;
     let walking = false;
-    if (this.areWalkersSeen) {
+    if (calm && wait !== this.shownPlaying) {
+      // People stand outside again once the years stand still, and leave when they go on.
+      this.refresh();
+      walking = true;
+    } else if (this.areWalkersSeen && !calm) {
       // Nobody sees a shadow lag by a step, and redrawing all of them takes time.
       const step = Math.floor(this.walked * 7);
       const walked = this.walked + seconds;

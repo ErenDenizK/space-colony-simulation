@@ -183,6 +183,7 @@ const nextWindow = make('button', {
   attributes: { type: 'button' },
   on: {
     click: () => {
+      say(null);
       if (followed) letGo();
       leaveHost();
       view.retarget(true);
@@ -317,6 +318,7 @@ const hourSlider = make('input', {
   attributes: { type: 'range', min: '0', max: '240', step: '1', 'aria-label': 'Time of day' },
   on: {
     input: () => {
+      say(null);
       const share = Number(hourSlider.value) / 240;
       // Where the star never moves, the slider moves the neighbors through the days.
       if (view.skyLength > 0) view.skyDays = share * view.skyLength;
@@ -341,6 +343,7 @@ const eclipseButton = make('button', {
     click: () => {
       const goal = eclipseClock(planet.parameters, facts);
       if (goal === null) return;
+      say(null);
       // Forward through the night: the star rises, and the giant takes it away.
       const to = goal > clock ? goal : goal + 1;
       evening = {
@@ -400,6 +403,7 @@ const spaceButton = make('button', {
   on: {
     click: () => {
       const out = mayGoOut() && !isOutside() && (isInOrbit() || arrival() !== null);
+      say(null);
       // Years that have begun go on in orbit. Those that wait for the eye do not begin there.
       if (awaited || out || isOutside()) stopYears();
       passing = out && view.position > 0;
@@ -794,6 +798,11 @@ function hostToday(): number | null {
 
 /** Points the way down at the window of somebody known, or at the best one if they are gone. */
 function chooseWindow(): void {
+  // Whoever follows a life comes back to its window.
+  if (followed) {
+    view.retarget();
+    return;
+  }
   host = hostToday();
   keepsUp = host !== null;
   view.follow(host);
@@ -856,7 +865,10 @@ function whoIsMeant(): number | null {
   return answer?.person ?? (isDown() ? whoIsThere() : null);
 }
 
-/** Puts an answer under the name on the sheet, or gives the place back to what it says otherwise. */
+/**
+ * Puts an answer under the name on the sheet, or gives the place back to what it says otherwise.
+ * Every move through time or space has to clear the answer, because it holds for one moment.
+ */
 function say(next: Reply | null): void {
   if (!next && !answer) return;
   answer = next;
@@ -916,10 +928,15 @@ function follow(life: Life): void {
 
 /** Goes back from one life to the story of the whole town. */
 function letGo(): void {
-  if (!run) return;
+  if (run) showAlone(run, day);
+}
+
+/** Shows one colony by itself again. Years that are passing go on from the same day. */
+function showAlone(lived: Lived, at: number): void {
   dropOther();
-  show(run);
-  moveTo(day);
+  show(lived);
+  moveTo(at);
+  toldSeconds = lived.telling.secondsAt(day);
 }
 
 /** Lets go of the other future, or of the one life. The run that was lived stays. */
@@ -965,6 +982,8 @@ function showQuestions(): void {
 async function ask(question: Question, start = question.day): Promise<void> {
   const lived = run;
   if (!lived || running) return;
+  // The picture must not show a future that nobody can ask about any more.
+  if (other) showAlone(lived, day);
   dropOther();
   leaveHost();
   running = true;
@@ -985,6 +1004,8 @@ async function ask(question: Question, start = question.day): Promise<void> {
     showActions();
     return;
   }
+  // Somebody may have been followed meanwhile, whose life belongs to what was shown before.
+  dropOther();
   const states = [lived.state, result.state];
   const founding = foundingLine(lived.state, planet.parameters, facts);
   const telling = new Telling(states, tellBoth(lived.state, result.state, question, founding));
@@ -997,10 +1018,7 @@ async function ask(question: Question, start = question.day): Promise<void> {
     other: { state: result.state, day: question.day },
   });
   const answer = new Answer(lived, result, question, YEARS, () => {
-    const seen = Math.min(day, lastDayOf(lived.state));
-    dropOther();
-    show(lived);
-    moveTo(seen);
+    showAlone(lived, day);
   });
   story.showInstead(lived.state, overDay(), telling.beats, answer.node);
   jobs.tryLucks(experiment, question, LUCKS, (trial) => {
@@ -1033,6 +1051,7 @@ function forget(): void {
   view.clearRun();
   stopYears();
   host = null;
+  say(null);
   day = 0;
   showSummary();
   // Whoever changes a planet from far outside wants to see the orbits change.
@@ -1098,6 +1117,7 @@ async function showPlanet(next: Planet, changes = '', words = INVITATION): Promi
   earlier = null;
   stopYears();
   host = null;
+  say(null);
   evening = null;
   day = 0;
   heading = null;
@@ -1190,6 +1210,8 @@ async function settle(): Promise<void> {
     showActions();
     return;
   }
+  // Somebody may have been followed meanwhile, whose life belongs to what was shown before.
+  dropOther();
   const founding = foundingLine(result.state, planet.parameters, facts);
   show({
     planet,
@@ -1267,9 +1289,13 @@ function act(): void {
     void settle();
     return;
   }
+  say(null);
   if (isWaiting()) beginYears();
-  else if (isDown()) heading = 0;
-  else {
+  else if (isDown()) {
+    // A life that still waits for the eye would begin in orbit, where nobody sees it.
+    if (awaited) stopYears();
+    heading = 0;
+  } else {
     stopYears();
     passing = view.position < 0;
     view.furnished = true;
@@ -1593,8 +1619,9 @@ canvas.addEventListener('pointermove', (event) => {
 for (const end of ['pointerup', 'pointercancel'] as const) {
   canvas.addEventListener(end, (event) => {
     if (pull?.id !== event.pointerId) return;
-    if (end === 'pointerup' && !pull.pulls) answerAt(event);
+    const { pulls } = pull;
     pull = null;
+    if (end === 'pointerup' && !pulls) answerAt(event);
   });
 }
 
@@ -1671,7 +1698,7 @@ function frame(now: number): void {
     moving = true;
     if (now - lastMoment > 90 || day >= lastDay()) {
       lastMoment = now;
-      toldSeconds = run.telling.secondsAt(day);
+      toldSeconds = (followed ?? other ?? run).telling.secondsAt(day);
       moveTo(day);
     }
   } else if (playing && run) {
