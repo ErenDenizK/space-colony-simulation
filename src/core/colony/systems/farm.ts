@@ -1,8 +1,9 @@
 /** Diseases of the crops. Beds full of one plant fall ill together. */
 
+import { smoothstep } from '../../math.ts';
 import { chanceWithin } from '../../random.ts';
-import { isSpared, luck, record, structuresOf } from '../colony.ts';
-import { STEP_DAYS, type ColonySystem } from '../types.ts';
+import { eventsOf, isSpared, luck, record, structuresOf } from '../colony.ts';
+import { DAYS_PER_YEAR, STEP_DAYS, type ColonySystem } from '../types.ts';
 
 const DISEASES: readonly string[] = [
   'gray mold',
@@ -22,6 +23,19 @@ const BLIGHTS_PER_YEAR = 0.045;
 const SPORES_LAST_DAYS = 1_100;
 /** Returns per year while the spores last and nobody knows better. */
 const RETURNS_PER_YEAR = 0.42;
+
+/**
+ * Chance that a disease in a large farm takes nearly everything. Where every bed grows the same
+ * plant, nothing stops it: Ireland's potatoes in 1845, and a ninth or more of the maize in the
+ * United States in 1970 (both from memory). The numbers are invented.
+ */
+const GREAT_CHANCE = 0.35;
+/** Greenhouses from which a great crop failure is possible, and from which it is as likely as it gets. */
+const GREAT_BEDS = [12, 70] as const;
+/** Days longer that it lasts, until clean seeds are grown from what is left. */
+const GREAT_DAYS = [60, 210] as const;
+/** New seeds keep the next one away for this long. */
+const GREAT_GAP_YEARS = 20;
 
 export const farmSystem: ColonySystem = {
   id: 'farm',
@@ -51,12 +65,19 @@ export const farmSystem: ColonySystem = {
     const again = RETURNS_PER_YEAR * (1 - 0.75 * state.society.technology);
     const returns = spores !== null && random.chance(chanceWithin(again, STEP_DAYS));
     if (!returns && !random.chance(chanceWithin(rate, STEP_DAYS))) return;
-    const share = random.between(0.25, 0.8);
-    const loss = share > 0.65 ? 'most' : share > 0.4 ? 'half' : 'a third';
+    const ordinary = random.between(0.25, 0.8);
+    const last = eventsOf(state, 'blight').findLast((event) => event.weight === 3);
+    const rare = luck(context, 'great blight');
+    const great =
+      !returns &&
+      (!last || state.clock.day - last.day > GREAT_GAP_YEARS * DAYS_PER_YEAR) &&
+      rare.chance(GREAT_CHANCE * smoothstep(...GREAT_BEDS, beds));
+    const share = great ? 0.86 + 0.15 * ordinary : ordinary;
+    const loss = great ? 'nearly all' : share > 0.65 ? 'most' : share > 0.4 ? 'half' : 'a third';
     const disease = returns ? spores.disease : random.pick(DISEASES);
     const event = record(state, {
       kind: 'blight',
-      weight: share > 0.55 ? 2 : 1,
+      weight: great ? 3 : share > 0.55 ? 2 : 1,
       text: returns
         ? `The ${disease} is back and takes ${loss} of the crops.`
         : `A ${disease} takes ${loss} of the crops.`,
@@ -64,7 +85,8 @@ export const farmSystem: ColonySystem = {
         ? [{ event: spores.event }, { fact: 'It had stayed in the pipes and in the seeds.' }]
         : [{ fact: 'All the beds share the same water, the same air, and the same seeds.' }],
     });
-    const endDay = state.clock.day + random.between(80, 210);
+    const endDay =
+      state.clock.day + random.between(80, 210) + (great ? rare.between(...GREAT_DAYS) : 0);
     farm.blight = { event, share, endDay };
     farm.spores = { disease, event, endDay: endDay + SPORES_LAST_DAYS };
   },
