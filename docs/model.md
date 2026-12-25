@@ -54,27 +54,39 @@ These values were computed with the presets on 2026-12-25.
 | Year (days) | 687.2 | 686.98 | 224.7 | 224.70 |
 | Solar day | 24.66 h | 24.66 h | 116.75 days | 116.75 days |
 | Bond albedo | 0.256 | 0.250 | 0.757 | 0.76 to 0.77 |
-| Mean surface temperature (K) | 212 | about 210 | 732 | 733; 737 (from memory) |
-| Scale height (km) | 10.96 | 11.0 to 11.1 | 15.8 | 15.9 |
+| Mean surface temperature (K) | 212 | about 210 | 737 | 733; 737 (from memory) |
+| Scale height (km) | 10.96 | 11.0 to 11.1 | 15.9 | 15.9 |
 | Surface dose (mSv/year) | 259 | 234 to 245 | not compared | none found |
 
 Most published values are from the NASA fact sheets for [Mars][mars] and [Venus][venus]. Others are the [Mars temperature][mars-temperature], the [Venus temperature][venus-temperature], the [Venus day and orbit][venus-wiki], and the dose measured by [Curiosity][dose] and reported by [SwRI][swri].
 
-In the Venusian clouds, the model gives 348 K and 1.08 bar at 50 km, and 316 K and 0.62 bar at the settlement, 54 km up. The reference profile, from memory, has 350 K and 1.07 bar at 50 km, and 302 K and 0.53 bar at 55 km. The model gives 308 K and 0.53 bar there. At 52 km the model gives 332 K, while [Venera 4][venera] reported about 306 K.
+In the Venusian clouds, the model gives 339 K and 1.00 bar at 50 km, and 307 K and 0.56 bar at the settlement, 54 km up. The reference profile, from memory, has 350 K and 1.07 bar at 50 km, and 302 K and 0.53 bar at 55 km. The model gives 299 K and 0.48 bar there. At 52 km the model gives 323 K, while [Venera 4][venera] reported about 306 K.
+
+Titan has values of its own to compare. The published ones come from the Huygens probe:
+
+| Quantity | Titan, model | Titan, published |
+|---|---|---|
+| Radius (km) | 2,575 | 2,575 (from memory) |
+| Gravity (m/s²) | 1.35 | 1.352 (from memory) |
+| Pressure at the ground (bar) | 1.467, put in | [1.467][huygens-air] |
+| Mean surface temperature (K) | 94.1 | [93.65][huygens-air] |
+| Depth of the smog at 531 nm | 4.5, fitted | [4.5][huygens-light] |
+| Depth of the smog at 939 nm | 2.0, fitted | [2][huygens-light] |
+| Temperature between the coldest and the warmest season (K) | 8 at 72° north | about 2 to 4 (from memory) |
 
 ### Calibration
 
-A calibration factor multiplies a general relation so that a real planet comes out right. Agreement in a calibrated row is therefore no proof of the relation. Without calibration, Mars would have a radius of 3,554 km, an albedo of 0.18, and a temperature of 217 K. Venus would have 6,058 km, 0.74, and 740 K.
+A calibration factor multiplies a general relation so that a real planet comes out right. Agreement in a calibrated row is therefore no proof of the relation. Without calibration, Mars would have an albedo of 0.18 and a temperature of 217 K. Venus would have 6,058 km, 0.74, and 740 K. Titan would have 2,462 km and 93 K.
 
-| Factor | Mars | Venus | TRAPPIST-1e | Imagined and starless |
-|---|---|---|---|---|
-| Star luminosity | 1 | 1 | 0.694 | 1 |
-| Star radius | 1 | 1 | 1.043 | 1 |
-| Planet radius | 0.954 | 0.998 | 0.993 | 1 |
-| Albedo | 1.42 | 1.025 | 1 | 1 |
-| Greenhouse | 1 | 1.03 | 1 | 1 |
+| Factor | Mars | Venus | TRAPPIST-1e | Titan | Imagined and starless |
+|---|---|---|---|---|---|
+| Star luminosity | 1 | 1 | 0.694 | 1 | 1 |
+| Star radius | 1 | 1 | 1.043 | 1 | 1 |
+| Planet radius | 1 | 0.998 | 0.993 | 1.046 | 1 |
+| Albedo | 1.42 | 1.025 | 1 | 1 | 1 |
+| Greenhouse | 1 | 1.06 | 1 | 1 | 1 |
 
-`winterTurn` is stored with these factors but isn't a ratio. It is the share of the year between the closest approach to the star and midwinter at the settlement. It is 0.045 on Mars, our estimate for the northern hemisphere, and an invented 0.25 elsewhere.
+`winterTurn` is stored with these factors but isn't a ratio. It is the share of the year between the closest approach to the star and midwinter at the settlement. It is 0.045 on Mars and 0.976 on Titan, our estimates for their northern hemispheres, and an invented 0.25 elsewhere.
 
 ### Rules
 
@@ -82,11 +94,14 @@ A calibration factor multiplies a general relation so that a real planet comes o
 |---|---|---|---|
 | Star | Luminosity follows four power laws in mass, with exponents from 2.03 to 5.54. Radius is M^0.9 below the Sun's mass and M^1.05 above | Theoretical. Mass ranges and the lowest exponent follow [Eker et al. 2018][eker]; the others are adjusted so that the pieces meet. The radius exponents are ours; a [textbook][star-radius] has 0.8 | Extended below 0.18 solar masses, where TRAPPIST-1 needs corrections. Stars don't brighten with age |
 | Orbit | Kepler's third law and the inverse square law, averaged over the orbit | Derived | Planets don't pull at each other |
-| Size and gravity | Radius is (1.07 − 0.21 × iron share) M^(1/3.7); gravity is M/R² | Theoretical, [Zeng et al. 2016][zeng], for 1 to 8 Earth masses. The increase for water is invented | Used far below its range, down to 0.01 Earth masses |
+| Size and gravity | Radius is (1.07 − 0.21 × iron share) M^(1/3.7); gravity is M/R² | Theoretical, [Zeng et al. 2016][zeng], for 1 to 8 Earth masses. The increase for water is invented | |
+| Small bodies, `planet/body.ts` | Below 0.2266 Earth masses, the radius grows with M^(1/3), because rock is hardly squeezed | Derived; the mass where it begins is fitted to Mars | Without calibration, Mercury comes out 1.3% too large, the Moon 1% too small, Europa 3%, and Pluto 3.5% |
+| Smog, `planet/smog.ts` | Starlight breaks methane. The amount follows from the light, the gases, and how long a grain falls: 95 years on Titan. Carbon dioxide holds it back until there is a methane molecule for every five to ten of it, free oxygen burns it, and rain washes it out. It stops more blue light than red, and swallows it | Theoretical. The form is ours, and [Titan][huygens-light] is the one point it is fitted to. The rate there, 4e-14 g/cm²/s, is from Lavvas et al. (excerpt), and the limit under carbon dioxide from [Trainer et al. 2006][smog-early]. Independent of the fit: the limit, and Pluto, which gets a thin haze with a depth of 0.024, twice as deep in blue. [Measured][pluto-haze] are 0.013 to 0.018 (excerpts) | On drawn worlds the depth may be wrong by a factor of two. At 1,500 nm Titan gets 1.0 instead of 0.5 |
+| Cooling by smog | It draws the albedo toward 0.28. The light it swallows high up warms the ground only by half | Theoretical form, fitted to [Titan, where smog cools by about 9 K][smog-cools] | An early Earth under smog cools by 2 K. [Arney et al. 2016][smog-early-cool] have about 20 K |
 | Albedo | Ground 0.17, brighter with ice or frost, darker with seas; clouds approach 0.76 | Invented, tuned to Earth and Venus | Mars needs a factor of 1.42 |
-| Temperature | T⁴ = T₀⁴ (1 + 0.75 τ), including heat from below; τ depends on each gas | Theoretical form. The hydrogen and other gas terms are fits through very few points; hydrogen follows [Stevenson][stevenson] | A mean temperature, not a climate. It picks the warm answer when a frozen one is also stable |
-| Local warmth | The mean temperature shifts with the star's height, by up to 25% (rotating) or 55% (locked) in thin air and 10% in thick air | Invented | Makes the ground at the Venus site 15 K warmer than the mean, which real Venus is unlikely to show |
-| Frozen air | Each gas is capped at its vapor pressure over ice | Carbon dioxide: theoretical fit from [James et al., quoted here][james]. Others: our estimates | On a locked planet the coldest place of the night side sets the cap, so thin air can freeze out there altogether. Elsewhere frost is spread evenly, without polar caps |
+| Temperature | T⁴ = T₀⁴ (1 + 0.75 τ), including heat from below; τ depends on each gas | Theoretical form. The hydrogen and other gas terms are fits through very few points; hydrogen follows [Stevenson][stevenson]. Below 220 K, methane stops up to 3.6 times as much warmth, fitted to [Titan, where gas warms by 21 K][smog-cools] | A mean temperature, not a climate. It picks the warm answer when a frozen one is also stable |
+| Local warmth | The mean temperature shifts with the star's height, by up to 25% (rotating) or 55% (locked) in thin air and 10% in thick air. Air heavier than Earth's evens it out further, `planet/evenness.ts`, and also softens nights and seasons | Invented | |
+| Frozen air | Each gas is capped at its vapor pressure over ice | Carbon dioxide: theoretical fit from [James et al., quoted here][james]. Others: our estimates | Methane ice lies up to 5 K warmer than nitrogen ice in very thin air, fitted to the [0.3% of methane][pluto-air] over Pluto. On a locked planet the coldest place of the night side sets the cap, so thin air can freeze out there altogether. Elsewhere frost is spread evenly, without polar caps |
 | Pressure and temperature with height | Dry adiabat, eased by moisture | Derived; the heat capacities are approximate | Too warm at 52 km on Venus if the Venera 4 value holds |
 | Light through haze and cloud | Clouds only scatter, by Eddington's two-stream solution. Dust also absorbs. Low light takes a longer way. Upright panels on a locked planet get the beam and half of the bright sky | Theoretical form. The dust term is fitted, from memory, to what Opportunity's panels got in 2018 | 3% of the light at the Mars site arrives at τ = 10.8. The angle is one value for the whole year |
 | Color of the sky | Rayleigh depth scaled from [Earth][rayleigh] by the amount and kind of gas | Theoretical; ratios from [measured cross sections][cross-sections], except oxygen and methane, which are ours | Argon isn't a gas here; Mars counts it as nitrogen, so its 4.7% is two measured shares added up |
@@ -97,14 +112,19 @@ A calibration factor multiplies a general relation so that a real planet comes o
 | Flares | More from small and young stars. The strength is star mass × distance^−1.2, at most 12 times that of the Sun at Earth. Air and a magnetic field stop it by the range of its protons: 0.5 GV leave 2% | Invented; the TRAPPIST-1 rate, 2.5 a year, is near the [reported 4][trappist] for the strongest | TRAPPIST-1e gets 6.2 times the Sun's effect at Earth, an estimate that nothing checks |
 | Quakes and impacts | Quakes follow the heat from below and mass. An airless site loses a building every 1,250 years, and more often on the moon of a giant | Invented; the impact rate is estimated from small craters on the Moon, without a source here | The impact rate doesn't grow with the settlement |
 | Ground heat | Temperature gradient is heat flow divided by 2.5 W/m/K | Derived; Earth gives 35 K/km against [25 to 30][gradient] | One rock everywhere; no volcanoes. Heat from tides comes on top of a planet's own |
-| Water | Sea, ice, ground ice, cloud droplets, or scarce, from 0.01 to 16 kWh/kg | Theoretical for ice. 4.5 for acid droplets, 1.6 for others, and 16 for scarce are invented; warming 100 kg of dry rock by 400 K for one liter takes about 9 kWh | Mars needs 0.85 kWh/kg; studies give [about 0.75][rodwell] to [2.8][ice-one] |
+| Wind far above, `planet/high-wind.ts` | At 0.25 bar, over ground with thicker air and under a star: 20 m/s, or 80 where a planet hardly turns, times (starlight / 2,602)^0.4. Air up there is never colder than 0.84 times the balance with starlight | **Invented** between Venus, with about 80 m/s, and Titan | On Titan it gives 10 m/s at 31 km. The one probe that fell there met about 10 (ESA, sci.esa.int 55223, excerpt), and another reading of it is 17. It has only been measured on one day, and [it decides who lives](#titan-and-its-kites) |
+| Water | Sea, ice, ground ice, cloud droplets, or scarce, from 0.01 to 16 kWh/kg | Theoretical for ice. 4.5 for acid droplets, 1.6 for others, and 16 for scarce are invented; warming 100 kg of dry rock by 400 K for one liter takes about 9 kWh. Where a planet has much water and stays below 230 K, the ground itself is ice | Mars needs 0.85 kWh/kg; studies give [about 0.75][rodwell] to [2.8][ice-one] |
 | Waves, `planet/waves.ts` | Height 0.22 U²/g on an open sea, less near a shore or in thin air. Below a least wind there are none | [Measured on Earth][waves], from excerpts; growth near a shore is from memory. The step to other air and liquids is ours. It gives least winds of 2.7 m/s on Earth and 0.3 m/s on Titan, against [reported 2.2 on Lake Superior and 0.5][titan-waves] | Only the picture uses them so far. No currents, tides, or swell bent by the ground |
 
 ### Sites and imagined planets
 
+Outside, people need a pressure suit, a mask, or nothing (`planet/suit.ts`). A mask is enough between 0.5 and 4 bar, on Titan as in the clouds of Venus. The limits are theoretical and from memory: below, blood takes up too little oxygen, and above, breathing gets hard.
+
 A site is on the ground or afloat. Clouds count as acid where carbon dioxide dominates and the ground is above 450 K; otherwise they are mild. Acid clouds make machines wear 1.5 times as fast, and mild ones 1.2 times; heat and cold add to that as on the ground. No settlement is possible above 420 K, on the ground or afloat. A floating site gets its water from droplets, and has hardly any where the planet has no clouds. It also feels a calm 1.5 m/s wind and never changes its height unless it falls.
 
 On a locked planet, clouds gather below the star: the site at TRAPPIST-1e has about half of the mean cloud. The code credits a simplified Yang et al. 2013, which isn't in our research files. Panels there get 75 W/m², against 150 W/m² on Mars and 621 W/m² at the Venus site.
+
+Titan is the coldest preset and the only one with smog, and nobody typed that in: `hazeOpticalDepth`, which stands for dust and mist, is 0. Its internal heat, clouds, and relief are estimates from memory.
 
 Two presets are more imagined than measured:
 
@@ -113,7 +133,7 @@ Two presets are more imagined than measured:
 
 `planet/generate.ts` first draws one of 14 kinds of world, such as a sea under a mild sky, a furnace below clouds, or bare rock kneaded by tides. One world in twelve is the moon of a giant instead. The kind only narrows the causes. Then come the star, light, mass, gases, water, and a site, each from the one before. A draw that turns into another kind is repeated. Chance alone made two of three planets thin, dry, and cold.
 
-- **Dust:** the air holds dust where gusts, taken as three times the mean wind, push harder than about 1.8 Pa for each m/s² of gravity. Elsewhere it is clear. The threshold is our rounding of what lifts sand on Earth and Mars.
+- **Dust:** the air holds dust where gusts, taken as three times the mean wind, push harder than about 1.8 Pa for each m/s² of gravity. Elsewhere it is clear. The threshold is our rounding of what lifts sand on Earth and Mars. Smog is never drawn, because it follows from the gases.
 - **Drowned land:** a planet keeps dry land up to about 0.2% of water in its mass, whatever it weighs, as [Cowan and Abbot 2014][drowned] found for moving plates (excerpt). `planet/water.ts` turns that into one share from 0.1 to 0.3%, and the width is invented. Towns can't float on a sea yet. Until `TOWNS_AT_SEA` is switched on, a drawn world that would drown gets 0.2% of water instead and keeps a shore. Under ice it doesn't matter, because people can stand on it.
 - **Lost seas:** a sea boils away above 1.06 times Earth's light, 0.92 times under a red star, and 1.6 times on a locked planet that clouds shade. The values are rounded from memory after Kopparapu et al. 2013 and Yang et al. 2013. A lost sea can leave oxygen behind.
 - **Tides:** where the kind asks for kneaded ground, the orbit is close and slightly out of round, and the heat follows from it. A neighbor then circles in step, at 3:2 or 2:1, because only that keeps an orbit out of round. Everywhere else, tides have rounded the orbit until at most 0.2 W/m² are left (invented).
@@ -161,7 +181,7 @@ Systems are in `src/core/colony/systems`. What can be built, and its masses, lab
 |---|---|---|
 | Air, `life-support.ts` | 0.84 kg of oxygen per person and day; 7 kWh and 1.125 kg of water per kilogram made | Theoretical: planning values of [0.82][oxygen] to [0.89 kg][simoc]. The energy is from memory; the physical floor is 5 kWh. The water ratio is derived. Where people can breathe the air outside, nobody makes oxygen: 0.16 to 0.4 bar of oxygen, less than 0.01 bar of carbon dioxide, less than 3.5 bar of nitrogen |
 | | Crops return up to 75% of breathing, in proportion to the harvest | Invented |
-| Leaks, `air.ts` | A new building loses 0.01% of its air a day, a worn-out one 3.5 times as much, times the relative pressure difference from 0.6 bar, times 1.2 to 0.4 with growing knowledge. A house holds 400 m³, a greenhouse 1,800 m³. Panels and turbines hold no air | The rate is Theoretical: [the same as a study of closed habitats][leak], which puts the space station at 0.06 to 0.23 kg a day in quiet times. We read only an excerpt. Volumes and the effect of age are invented |
+| Leaks, `air.ts` | A new building loses 0.01% of its air a day, a worn-out one 3.5 times as much, times the relative pressure difference from 0.6 bar (a tenth where the air outside is denser, up to 4 bar), times 1.2 to 0.4 with growing knowledge. A house holds 400 m³, a greenhouse 1,800 m³. Panels and turbines hold no air | The rate is Theoretical: [the same as a study of closed habitats][leak], which puts the space station at 0.06 to 0.23 kg a day in quiet times. We read only an excerpt. Volumes and the effect of age are invented |
 | Nitrogen, `nitrogen.ts` | Rooms hold 0.21 bar of oxygen and 0.39 bar of nitrogen. Each new room has to be filled, 180 kg for a house and 900 kg for a greenhouse with its beds. Besides leaks, airlocks lose 10 g per person and day, and the beds 2.4 g | The mix is close to [NASA's 0.56 bar with 34% oxygen][atmosphere]. Losses are invented; [one exit from the station costs about 1.6 kg of air][airlock]. Excerpts only |
 | | Oxygen plants also press nitrogen out of the air outside, if one plant gets at least 1 kg a day. Frozen nitrogen gives 0.25 kg for each kilogram of ice that the water plants could win. Old ice below 150 K gives 8 g per kilogram, from 1% of ammonia. Bare rock gives nothing. Wherever the air outside has none, the first ship carries 2.5% of its cargo as a reserve, or 7% if no other ship will come | Derived from the planet's gases, pressure, and frost. Yields are invented, except the ammonia: [about 0.8% in comets][ammonia], excerpt only |
 | | A council first counts every use of an airlock, which cuts leaks to 55% and costs work. Then it asks for nitrogen on ships, stops building houses, and closes rooms. A bold council lets the rooms fall to 55% of their nitrogen first, a careful one closes some as soon as they are no longer full | Invented |
@@ -177,6 +197,8 @@ Systems are in `src/core/colony/systems`. What can be built, and its masses, lab
 | | Battery bank: 1,000 kWh from 3.1 tonnes of parts | About 320 Wh/kg, twice the [150 to 200 Wh/kg][battery] of flown packs |
 | | Heat well: 3.5 km deep, or less where the rock reaches 700 K before that, half the Carnot limit, at most 260 kW. A worn well falls to 30%, until it is drilled deeper | Derived form, invented size and cooling |
 | | Wind turbine: 900 m² rotor, 33% efficient, 1.9 for gusts | Derived form, invented size |
+| | High kite, `kites.ts`: a sail as large as the turbine's rotor, 33% efficient, at most 260 kW. 175 kW on Titan | Derived form, invented size, wear, and breakdowns. Kites are proposed for Titan by Hendrix and Yung 2017 (excerpt) |
+| | Reactors also give off three times their power as heat, and pipes bring up to 85% of the warmth that houses need, `heat.ts` | [About a quarter of the heat becomes power][kilopower]. The 85% is invented |
 | Lift, `lift.ts` | Each 58,000 m³ balloon lifts by the difference between the air and helium. With a little too much weight, a platform only sinks into denser air. Below 92% support, the crew throws out building material and cuts loose what is least missed. Below 80%, everyone dies | Derived lift, invented size and limits. Helium is free |
 | Ships, `supply.ts` and `planet/orbits.ts` | They fly when home and the world stand right for half an ellipse, which is every 2.13 years for Mars and 1.60 for Venus. Nobody builds and loads one in less than 1.2 years, so to Saturn they take every second window. Where home and the world have nearly the same year, windows are decades apart; after 12 years a ship takes a slower way (invented). 100 tonnes for Mars. Ships keep to whole windows, 3% early to 5% late | Derived; it agrees with the [780-day cycle][synodic]. The 1.2 years are invented; the cargo is a [vendor claim][starship] |
 | | A flight takes 259 days to Mars and 146 to Venus. A ship that has left lands, whatever happens at home | Derived. Orbits are circles, and nobody pays for a faster way |
@@ -226,6 +248,19 @@ The first ship is part of `foundColony`. Its stores aim at 640 days of food, 130
 | Caution, `society.ts` | Disasters raise it; quiet years pull it back toward three quarters of the council's wish over about 11 years | Invented |
 | Rules, `rules.ts` | See [below](#rules-that-blows-leave-behind) | Invented |
 | Elections, `council.ts` | First in year 5, then every 7 years, after a leader's death, and after a strike; at least 12 people. While food, air, water, or warmth is short, a deputy leads and the vote waits up to three years. The winner changes caution and ambition | Invented |
+
+### Titan and its kites
+
+On Titan the sun gives 0.4 W/m², the ground is cold, and hardly any wind blows near it. Reactors last 14 years and come only by ship. All other power hangs on kites, and so on a wind that is partly a guess. 24 colonies of 100 years, with the same seeds:
+
+| Wind at 31 km (m/s) | 0, no kites | 5 | 7 | 10, the model | 13 | 17 |
+|---|---|---|---|---|---|---|
+| Power of one kite (kW) | 0 | 21 | 58 | 175 | 260, the largest | 260 |
+| Colonies alive after 100 years | 0 | 0 | 14 | 16 | 17 | 17 |
+
+Without kites the last one ends in year 77. So the question is only whether the wind blows harder than about 6 m/s. Of the 8 that end at 10 m/s, 5 go through failing kites, cold, or spares that run out, and 3 through a crop disease. The log says of the first kite that its wind is assumed.
+
+What people notice there follows from general rules. `arrival.ts` says that a mask is enough, and that houses stand on legs where a warm floor would drive something out of the ground: methane, which boils at 116 K under that air, or frozen nitrogen. Ice alone carries a warm house. The ground below an insulated floor warms by about 22 K (derived). `polar-night.ts` tells of a night that lasts longer than one of our years, on Titan almost eight. `fuel.ts` warns two years before the last reactor goes dark where nothing can take over.
 
 ### Rules that blows leave behind
 
@@ -313,6 +348,8 @@ We checked each item against the code.
 |---|---|
 | `planet.test.ts` | Mars, Venus, TRAPPIST-1e, and Earth against published values; the Venusian day; light through dust and cloud; consistent imagined planets |
 | `planet-waves.test.ts` | Waves against Earth's laws, half and full gravity, thin air, and short ways over water |
+| `smog.test.ts` | Titan against Huygens; where smog forms and where it does not; Pluto, the Moon, Mercury, and Europa; the warmth in the clouds of Venus; the wind that kites reach |
+| `titan.test.ts` | Legs, kites, warmth from reactors, the long night, and the warning before the last reactor goes dark |
 | `seasons.test.ts` | Yearly means, tilt, stretched orbits, and polar night |
 | `colony.test.ts` | Same seed, same result; balanced books; no electronics or reactors from nothing; causes; every person accounted for; what each system may write |
 | `record.test.ts` | That what is written down for the picture is true and changes no run |
@@ -345,6 +382,14 @@ The table shows, for each planet, how many colonies survive, their size, their c
 [mars-temperature]: https://www.ebsco.com/research-starters/earth-and-atmospheric-sciences/marss-atmosphere/
 [venus-temperature]: https://lco.global/spacebook/solar-system/venus/
 [venera]: https://en.wikipedia.org/wiki/Venera_4
+[huygens-air]: https://doi.org/10.1038/nature04314
+[huygens-light]: https://hal-insu.archives-ouvertes.fr/insu-00356824
+[smog-early]: https://doi.org/10.1073/pnas.0608561103
+[smog-early-cool]: https://arxiv.org/abs/1610.04515
+[smog-cools]: https://ntrs.nasa.gov/citations/19920059300
+[pluto-haze]: https://arxiv.org/abs/1702.07771
+[pluto-air]: https://arxiv.org/abs/1704.01511
+[kilopower]: https://ntrs.nasa.gov/citations/20180005431
 [vega]: https://www.osti.gov/etdeweb/biblio/5086756
 [dose]: https://www.michaeleisen.org/blog/wp-content/uploads/2013/12/Science-2013-Hassler-science.1244797.pdf
 [swri]: https://www.swri.org/newsroom/press-releases/swri-scientists-publish-first-radiation-measurements-the-surface-of-mars

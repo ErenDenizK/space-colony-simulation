@@ -23,6 +23,7 @@ import {
   recordDeaths,
   structureName,
 } from '../colony.ts';
+import { longNight, watchLongNight } from '../polar-night.ts';
 import { breakStructure, ruinStructure } from '../trouble.ts';
 import {
   DAYS_PER_YEAR,
@@ -82,6 +83,10 @@ function turnSeasons(context: ColonyContext): number {
   const { seasons } = facts.site;
   const { light, kelvin } = seasonOn(seasons, facts.yearDays, state.clock.day);
   state.environment.seasonKelvin = kelvin;
+  if (longNight(context) > 0) {
+    watchLongNight(context);
+    return light;
+  }
   if (seasons.winterLight > 0.8 || (facts.yearDays ?? 0) < 200) return light;
   // Winter begins and ends six tenths of the way down to its darkest day.
   const edge = 1 - 0.6 * (1 - seasons.winterLight);
@@ -148,7 +153,8 @@ function runStorms(context: ColonyContext): void {
   const depth = facts.stormOpticalDepth * strength;
   const force = floating ? 0 : strength * gustForce(facts);
   // Without light to lose and without wind to fear, a storm is only weather.
-  const matters = floating || facts.star !== null || force > 0.1;
+  const lit = facts.star !== null && facts.site.panelLight > 2;
+  const matters = floating || lit || force > 0.1;
   const heavy = matters && (strength > 1.4 || days > 110);
   const event = record(state, {
     kind: ordered ? 'intervention' : 'storm',
@@ -156,7 +162,7 @@ function runStorms(context: ColonyContext): void {
     text: floating
       ? 'The platform is carried into a belt of violent updrafts.'
       : heavy
-        ? facts.star
+        ? lit
           ? isDusty(context)
             ? 'A great dust storm rises and hides the sky.'
             : 'A great storm rises and hides the sky.'
@@ -279,6 +285,7 @@ export const FLARE_OUTSIDE = 'The star flares. People stay under cover for days.
 const FRAGILE: readonly StructureKind[] = [
   'solar-field',
   'wind-turbine',
+  'high-kite',
   'heat-well',
   'battery-bank',
   'oxygen-plant',
@@ -372,12 +379,12 @@ export const environmentSystem: ColonySystem = {
     runImpacts(context);
 
     const { environment } = context.state;
-    const { hazeAbove, cloudAbove, starSine } = context.facts.site;
+    const { hazeAbove, smogAbove, cloudAbove, starSine } = context.facts.site;
     const { tidallyLocked } = context.experiment.planet.parameters;
     const storm = environment.storm?.opticalDepth ?? 0;
     // Dry ground gives dust, which swallows light. Over seas and in clouds, a storm is only cloud.
     const dusty = isDusty(context);
-    const haze = hazeAbove * environment.dustFactor + (dusty ? storm : 0);
+    const haze = (hazeAbove - smogAbove) * environment.dustFactor + smogAbove + (dusty ? storm : 0);
     const cloud = cloudAbove + (dusty ? 0 : storm * 3);
     environment.lightFactor =
       season *

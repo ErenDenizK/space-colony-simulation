@@ -3,6 +3,7 @@
 import { clamp, exp } from '../math.ts';
 import { describeBelow } from '../planet/below.ts';
 import { derivePlanet, isDug } from '../planet/physics.ts';
+import { noteArrival } from './arrival.ts';
 import { nitrogenFor, nitrogenNeeded, nitrogenSource } from './air.ts';
 import {
   addStructure,
@@ -297,6 +298,7 @@ export function foundColony(experiment: Experiment): ColonyContext {
     structures: state.structures.map((structure) => structure.id),
     people: state.people.map((person) => person.id),
   });
+  noteArrival(context);
   return context;
 }
 

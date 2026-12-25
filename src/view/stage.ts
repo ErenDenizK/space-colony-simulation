@@ -1146,10 +1146,14 @@ export class Stage {
       calm = under(this.world!.air);
     }
     // Under a far, faint star the eye settles for less, so a day there still looks like a day.
-    const faint = star ? Math.pow(clamp(star.irradiance / 0.2, 0.002, 1), 0.8) : 1;
+    // Under smog as on Titan, a sixth of that light is all that a day ever has.
+    const smogLets = lerp(1, 0.16, look.smog);
+    const faint = star ? Math.pow(clamp((star.irradiance * smogLets) / 0.2, 0.002, 1), 0.8) : 1;
     const dark = NIGHT_LIGHT * faint;
     const giant = this.company?.giant ?? null;
-    const giantLight = giant ? giant.light * smoothstep(-0.02, 0.15, giant.direction.y) : 0;
+    const giantLight = giant
+      ? giant.light * smogLets * smoothstep(-0.02, 0.15, giant.direction.y)
+      : 0;
     const night = dark + giantLight;
     const total = arriving + night;
     // Dark scenes stay darker than bright ones, though far less than they really are.
@@ -1183,7 +1187,10 @@ export class Stage {
     this.shared.uEmber!.value = Math.min(0.05, 1.5 / exposure);
     // Lamps and the night sky are drawn relative to the adapted eye.
     const open = 260 / exposure;
-    const glow = (star ? 0.001 : 0.0008) * Math.pow(open, 0.75) * lerp(1, 0.75, height);
+    // By day under smog, the light of the night sky would drown the orange.
+    const nightShare = lerp(1, night / total, look.smog);
+    const glow =
+      nightShare * (star ? 0.001 : 0.0008) * Math.pow(open, 0.75) * lerp(1, 0.75, height);
     (this.shared.uNight!.value as Vector3)
       .copy(vector(NIGHT_BLUE, glow))
       .add(vector(GIANT_WHITE, (glow * giantLight) / dark));
