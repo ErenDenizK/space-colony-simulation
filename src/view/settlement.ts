@@ -156,6 +156,18 @@ function ahead(front: number, right: number, forward: number): { x: number; z: n
   return { x: right * c + forward * s, z: forward * c - right * s };
 }
 
+/** How far the ground around a place lies above or below its middle, in meters. */
+function unevenness(probe: GroundProbe, { x, z }: { x: number; z: number }, reach: number): number {
+  const { y, steep } = probe(x, z);
+  if (steep) return Infinity;
+  return Math.max(
+    ...Array.from({ length: 8 }, (_, i) => {
+      const angle = (i / 8) * Math.PI * 2;
+      return Math.abs(probe(x + Math.sin(angle) * reach, z + Math.cos(angle) * reach).y - y);
+    }),
+  );
+}
+
 function homeSlots(
   pattern: Pattern,
   front: number,
@@ -483,11 +495,12 @@ function planOnGround(
   const round = pattern === 'ring';
   const mast = round ? ahead(front, 27, -72) : place(front, 0.4, 7);
   put('mast', { ...mast, heading: front, cost: 0 });
-  // Ships come down beside the homes, on the first side with solid ground.
-  const landing =
-    [1.02, 1.5, -1.35, 2.1, -1.9, 2.7]
-      .map((angle) => place(front, angle, round ? 235 : 205))
-      .find(({ x, z }) => !probe(x, z).steep) ?? place(front, 1.02, 205);
+  // Ships come down beside the homes. A pad is stiff, so it takes the first side with level ground,
+  // or else the most level one.
+  const landing = [1.02, 1.5, -1.35, 2.1, -1.9, 2.7]
+    .map((angle) => place(front, angle, round ? 235 : 205))
+    .map((at) => ({ ...at, uneven: unevenness(probe, at, 13) }))
+    .reduce((best, at) => (best.uneven > 0.1 && at.uneven < best.uneven ? at : best));
   const pad = { ...landing, heading: front, cost: 0 };
   put('landing-pad', pad);
   put('landing-ship', pad);
@@ -595,7 +608,7 @@ const DECK = { length: 34, depth: 15 };
 /** Decks of a raft lie one behind the other, this far from middle to middle. */
 const DECK_STEP = 27;
 /** Where the gate of a deck is, to the right of its middle, in meters. */
-const GATE = 7.4;
+const GATE = 14.7;
 const RAFT_DECKS = 3;
 /** Rafts keep their distance, so that no envelope ever touches another. */
 const RAFT_STEP = 67;

@@ -1,6 +1,6 @@
-/** A small set of solids for stand-ins. Edges are beveled, because bare edges look like paper. */
+/** A small set of solids for what is made on the page itself. Edges are beveled, because bare edges look like paper. */
 
-import { Matrix4, ShapeUtils, Vector2, Vector3 } from 'three';
+import { Matrix4, Vector3 } from 'three';
 import type { Rgb } from '../look.ts';
 import { normalBytes, paintBytes, traitBytes } from './corners.ts';
 import { FINISH, meshOf, type Finish, type ObjectMesh } from './model.ts';
@@ -36,12 +36,6 @@ export class Shape {
   /** Moves everything that follows. `turn` is an angle around y. */
   at(x: number, y: number, z: number, turn = 0): this {
     this.matrix = new Matrix4().makeRotationY(turn).setPosition(x, y, z);
-    return this;
-  }
-
-  /** Applies any transform to everything that follows. */
-  transform(matrix: Matrix4): this {
-    this.matrix = matrix.clone();
     return this;
   }
 
@@ -215,149 +209,6 @@ export class Shape {
     return this;
   }
 
-  /**
-   * An arched hall along z, with walls that have thickness.
-   * The arch is half an ellipse. Its ends stay open, so that a wall can sit inside them.
-   */
-  vault(width: number, height: number, length: number, thickness: number, segments = 22): this {
-    const w = width / 2;
-    const inner = { w: w - thickness, h: height - thickness };
-    const z0 = -length / 2;
-    const z1 = length / 2;
-    const arch = (a: number, rw: number, rh: number): readonly [number, number] => [
-      -Math.cos(a) * rw,
-      Math.sin(a) * rh,
-    ];
-    const normal = (a: number, rw: number, rh: number): readonly [number, number] => {
-      const x = -Math.cos(a) / rw;
-      const y = Math.sin(a) / rh;
-      const l = Math.hypot(x, y);
-      return [x / l, y / l];
-    };
-    const b = Math.min(thickness * 0.35, 0.12);
-    for (let i = 0; i < segments; i += 1) {
-      const a0 = (i / segments) * Math.PI;
-      const a1 = ((i + 1) / segments) * Math.PI;
-      const strip = (
-        rw0: number,
-        rh0: number,
-        z0_: number,
-        rw1: number,
-        rh1: number,
-        z1_: number,
-        lean: number,
-        turn: number,
-      ): void => {
-        const corner = (a: number, rw: number, rh: number, z: number): number => {
-          const [x, y] = arch(a, rw, rh);
-          const [nx, ny] = normal(a, w, height);
-          return this.vertex([x, y, z], [nx * lean, ny * lean, turn]);
-        };
-        const p = corner(a0, rw0, rh0, z0_);
-        const q = corner(a1, rw0, rh0, z0_);
-        const r = corner(a1, rw1, rh1, z1_);
-        const s = corner(a0, rw1, rh1, z1_);
-        this.triangle(p, s, r).triangle(p, r, q);
-      };
-      strip(w, height, z0 + b, w, height, z1 - b, 1, 0);
-      strip(w, height, z1 - b, w - b, height - b, z1, 0.7, 0.7);
-      strip(w - b, height - b, z1, inner.w, inner.h, z1, 0, 1);
-      strip(inner.w, inner.h, z1, inner.w, inner.h, z0, -1, 0);
-      strip(inner.w, inner.h, z0, w - b, height - b, z0, 0, -1);
-      strip(w - b, height - b, z0, w, height, z0 + b, 0.7, -0.7);
-    }
-    return this;
-  }
-
-  /** A flat plate with a rounded outline and rounded holes, facing +z or -z. */
-  plate(
-    outline: readonly (readonly [number, number])[],
-    z: number,
-    facing: 1 | -1 = 1,
-  ): this {
-    const points = outline.map(([x, y]) => [x, y, z] as Point);
-    return this.face(facing > 0 ? points : points.reverse());
-  }
-
-  /** A wall with openings. It has a front at `z`, a back `thickness` behind it, and lined holes. */
-  wall(
-    outline: readonly (readonly [number, number])[],
-    holes: readonly (readonly (readonly [number, number])[])[],
-    z: number,
-    thickness: number,
-  ): this {
-    const contour = outline.map(([x, y]) => new Vector2(x, y));
-    const cuts = holes.map((hole) => hole.map(([x, y]) => new Vector2(x, y)));
-    const faces = ShapeUtils.triangulateShape(contour, cuts);
-    const all = [...outline, ...holes.flat()];
-    const front = all.map(([x, y]) => this.vertex([x, y, z], [0, 0, 1]));
-    const back = all.map(([x, y]) => this.vertex([x, y, z - thickness], [0, 0, -1]));
-    for (const [a, b, c] of faces as [number, number, number][]) {
-      const [p, q, r] = [all[a]!, all[b]!, all[c]!];
-      const turn = (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]);
-      if (turn > 0) {
-        this.triangle(front[a]!, front[b]!, front[c]!);
-        this.triangle(back[a]!, back[c]!, back[b]!);
-      } else {
-        this.triangle(front[a]!, front[c]!, front[b]!);
-        this.triangle(back[a]!, back[b]!, back[c]!);
-      }
-    }
-    for (const hole of holes) this.lining(hole, z, thickness);
-    return this;
-  }
-
-  /** The inside faces of an opening. */
-  lining(hole: readonly (readonly [number, number])[], z: number, thickness: number): this {
-    for (let i = 0; i < hole.length; i += 1) {
-      const a = hole[i]!;
-      const b = hole[(i + 1) % hole.length]!;
-      const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
-      if (length < 1e-6) continue;
-      const n: Point = [-(b[1] - a[1]) / length, (b[0] - a[0]) / length, 0];
-      const p = this.vertex([a[0], a[1], z], n);
-      const q = this.vertex([b[0], b[1], z], n);
-      const r = this.vertex([b[0], b[1], z - thickness], n);
-      const s = this.vertex([a[0], a[1], z - thickness], n);
-      this.triangle(p, r, q).triangle(p, s, r);
-    }
-    return this;
-  }
-
-  /** A raised frame around an opening. */
-  frame(
-    inner: readonly (readonly [number, number])[],
-    outer: readonly (readonly [number, number])[],
-    z: number,
-    depth: number,
-  ): this {
-    const count = inner.length;
-    for (let i = 0; i < count; i += 1) {
-      const j = (i + 1) % count;
-      const [a, b, c, d] = [inner[i]!, inner[j]!, outer[j]!, outer[i]!];
-      if (Math.hypot(c[0] - d[0], c[1] - d[1]) < 1e-6) continue;
-      this.face([
-        [a[0], a[1], z + depth],
-        [d[0], d[1], z + depth],
-        [c[0], c[1], z + depth],
-        [b[0], b[1], z + depth],
-      ]);
-      this.face([
-        [d[0], d[1], z + depth],
-        [d[0], d[1], z],
-        [c[0], c[1], z],
-        [c[0], c[1], z + depth],
-      ]);
-      this.face([
-        [b[0], b[1], z + depth],
-        [b[0], b[1], z],
-        [a[0], a[1], z],
-        [a[0], a[1], z + depth],
-      ]);
-    }
-    return this;
-  }
-
   build(): ObjectMesh {
     // Bars come last, because the picture draws them in their own way when they are thin.
     const solid: number[] = [];
@@ -391,28 +242,4 @@ export class Shape {
       parts: [solid.length, thin.length, 0],
     });
   }
-}
-
-/** Corners of a rounded rectangle in counterclockwise order. */
-export function roundedRectangle(
-  x: number,
-  y: number,
-  width: number,
-  height: number,
-  radius: number,
-  steps = 5,
-): [number, number][] {
-  const points: [number, number][] = [];
-  const corners = [
-    [x + width / 2 - radius, y + height / 2 - radius, 0],
-    [x - width / 2 + radius, y + height / 2 - radius, 1],
-    [x - width / 2 + radius, y - height / 2 + radius, 2],
-    [x + width / 2 - radius, y - height / 2 + radius, 3],
-  ] as const;
-  for (const [cx, cy, quarter] of corners)
-    for (let i = 0; i <= steps; i += 1) {
-      const angle = (quarter + i / steps) * (Math.PI / 2);
-      points.push([cx + Math.cos(angle) * radius, cy + Math.sin(angle) * radius]);
-    }
-  return points;
 }
