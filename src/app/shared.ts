@@ -110,6 +110,8 @@ export class SharedColony {
   person: number | null = null;
   /** What the page says on top. Each new state brings a new one. */
   greeting: Greeting;
+  /** The last day that can be looked at: today, as of the last question, even if nobody is left. */
+  lastDay = 0;
   /** Whether a question to the worker is open. */
   isBusy = false;
   private readonly plan: SharedPlan;
@@ -161,15 +163,6 @@ export class SharedColony {
     return (LANDING_CLOCK + (24 * this.day) / this.dayHours) % 1;
   }
 
-  /** The last day that can be looked at: today, whether anybody lives there or not. */
-  get lastDay(): number {
-    const { state } = this;
-    if (!state) return 0;
-    return endOf(state) === null
-      ? state.clock.day
-      : Math.max(state.clock.day, lastStepDay(this.day));
-  }
-
   /** Whether something has happened there that this page does not show yet. */
   get isBehind(): boolean {
     if (this.halt || this.isBusy || !this.hasLanded) return false;
@@ -196,6 +189,8 @@ export class SharedColony {
       if (!lived) return null;
       if (!this.state) this.person = whoToVisit(lived.state, this.before, this.day);
       this.state = lived.state;
+      const { day } = lived.state.clock;
+      this.lastDay = endOf(lived.state) === null ? day : Math.max(day, lastStepDay(this.day));
       this.greeting = this.greetNow();
       return lived;
     } finally {

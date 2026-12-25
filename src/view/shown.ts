@@ -85,6 +85,8 @@ export class ShownColony {
   private readonly place: Place;
   readonly town: Town;
   private stays: Stay[];
+  /** The last day on which it is known who lives where. */
+  private readonly lastDay: number;
   /** Someone whose window the eye stays at for as long as they live, wherever they move. */
   private followed: number | null = null;
   private readonly neglect: NeglectRecord;
@@ -149,7 +151,9 @@ export class ShownColony {
     this.windward =
       this.plan.placements.find(({ kind }) => kind === 'wind-turbine')?.heading ??
       this.plan.front + 1.1;
-    this.stays = assignWindows(state.people, state.clock.day);
+    // Its days go on until the next state is there, and people stay at home until then.
+    this.lastDay = growing && !state.outcome ? Infinity : state.clock.day;
+    this.stays = assignWindows(state.people, this.lastDay);
     this.neglect = new NeglectRecord(state);
     this.signs = new SignRecord(state, this.plan.placements);
     this.warmth =
@@ -221,7 +225,7 @@ export class ShownColony {
   /** Gives someone the front window of every home that they ever live in. */
   follow(person: number | null): void {
     this.followed = person;
-    this.stays = assignWindows(this.state.people, this.state.clock.day, person);
+    this.stays = assignWindows(this.state.people, this.lastDay, person);
   }
 
   /** The house of whoever is followed, or the last one that they lived in. */

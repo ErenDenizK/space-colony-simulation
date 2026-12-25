@@ -189,6 +189,24 @@ describe('one visit', () => {
     expect(textOf(colony)).toContain('Load it again');
   });
 
+  it('shows the empty town for as long as somebody comes', async () => {
+    // With 24 people, this luck ends in its seventh year.
+    const small = rehearsalOf({ world: 'maren', crew: 24, cargoTonnes: 260 }, 10);
+    const { page, means } = pageAt(2000, small);
+    const colony = new SharedColony(small, means);
+    await colony.catchUp();
+    colony.remember(null);
+    page.day = 6000;
+    const later = new SharedColony(small, means);
+    const { state } = (await later.catchUp())!;
+    expect(state.clock.day).toBeLessThan(4000);
+    expect(later.lastDay).toBe(6000);
+    expect(later.greeting.lines).toHaveLength(1);
+    expect(textOf(later)).toMatch(/people lived here then\. Nobody lives here now\./);
+    page.day = 6400;
+    expect(later.isBehind).toBe(false);
+  });
+
   it('works without a memory', async () => {
     const { means } = pageAt(303);
     const refuse = (): never => {

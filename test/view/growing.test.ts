@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { stonesOf } from '../../src/core/colony/stones.ts';
 import { rehearsalOf, SharedLife } from '../../src/core/shared.ts';
+import { assignWindows } from '../../src/view/windows.ts';
 import { planSettlement, ROOM, type Placement } from '../../src/view/settlement.ts';
 
 /** Ground with gentle hills and a cliff, so that not every place can be built on. */
@@ -58,5 +59,18 @@ describe('the town of a colony that still lives', () => {
     const heap = { glow: 1.2, scale: 1, stones, growing: true };
     const plan = planSettlement(state.structures, hills, 'lanes', 0.7, 'maren', heap);
     expect(plan.placements.filter(({ kind }) => kind === 'stone')).toHaveLength(ROOM.stones);
+  });
+
+  it('leaves nobody without a window between two steps', () => {
+    const { state } = new SharedLife(
+      rehearsalOf({ world: 'maren', crew: 80, cargoTonnes: 900 }),
+    ).on(2000);
+    const housed = state.people.filter(({ end, homes }) => !end && homes.at(-1)?.house != null);
+    const between = state.clock.day + 9.9;
+    const stays = assignWindows(state.people, Infinity);
+    for (const { id } of housed)
+      expect(
+        stays.some((one) => one.person === id && one.from <= between && between < one.to),
+      ).toBe(true);
   });
 });
