@@ -1,9 +1,9 @@
 /** Recipes for the homes that people build from what they find. See `objects/src/homes/`. */
 
-import { Color } from 'three';
+import { Color, DoubleSide, Mesh, Raycaster, Vector3, type Object3D } from 'three';
 import type { HomeDescription, HomeModule } from '../../../objects/src/homes/description';
 import type { BuiltWay } from '../../../objects/src/homes/versions';
-import type { ObjectLamp } from '../../../src/view/objects/manifest.ts';
+import type { Doorway, ObjectLamp, Point } from '../../../src/view/objects/manifest.ts';
 import { BROWN_LOAM } from '../../../src/view/objects/model.ts';
 import { MADE_HOMES } from '../homes.ts';
 import type { Recipe } from './recipe.ts';
@@ -41,6 +41,54 @@ function lampsOf({ lamps, windows }: HomeDescription): ObjectLamp[] {
   return lamps.map((lamp, i) => (i === PEOPLE - 1 ? { at, room } : lamp));
 }
 
+/** Height of the hips over the floor, and the highest step that somebody takes, in meters. */
+const HIPS = 1.1;
+const STEP = 0.38;
+/** How finely the way to a door is felt out, and how long it may be, in meters. */
+const FEEL = 0.05;
+const LONGEST_WAY = 4.5;
+/** A sill at the foot of a leaf is no floor. Only what lies this far before it is, in meters. */
+const BEFORE_LEAF = 0.3;
+
+/**
+ * Where people go in. A design says only where the path begins, so this walks from there toward the
+ * house, up its steps, until something stands in the way at the height of the hips.
+ */
+function doorwayOf(root: Object3D, [startX, , startZ]: Point, heading: number): Doorway {
+  root.updateMatrixWorld(true);
+  root.traverse((child) => {
+    // A ray has to find the back of a leaf as well.
+    if (child instanceof Mesh) for (const one of [child.material].flat()) one.side = DoubleSide;
+  });
+  const [sin, cos] = [Math.sin(heading), Math.cos(heading)];
+  const ray = new Raycaster();
+  const from = (meters: number, y: number): Vector3 =>
+    new Vector3(startX - sin * meters, y, startZ - cos * meters);
+  const [down, on] = [new Vector3(0, -1, 0), new Vector3(-sin, 0, -cos)];
+  const floors = [0];
+  const standing = (): number => Math.min(...floors.slice(-1 - Math.round(BEFORE_LEAF / FEEL)));
+  for (let gone = 0; gone < LONGEST_WAY; gone += FEEL) {
+    const floor = floors.at(-1)!;
+    ray.set(from(gone, standing() + HIPS), on);
+    ray.far = FEEL;
+    if (ray.intersectObject(root, true).length > 0) break;
+    ray.set(from(gone + FEEL, floor + STEP), down);
+    ray.far = 2 * STEP;
+    // Between two steps there may be nothing at all.
+    floors.push(ray.intersectObject(root, true)[0]?.point.y ?? floor);
+  }
+  const floor = standing();
+  const way = (floors.length - 1) * FEEL;
+  const edge = floors.findIndex((y) => y > floor - 0.05) * FEEL;
+  return {
+    at: [startX - sin * way, floor, startZ - cos * way],
+    heading,
+    floorMeters: way - edge,
+    outMeters: way,
+    inMeters: 0.8,
+  };
+}
+
 /** All versions of one way to build that are worth their bytes. */
 export const homeRecipes = (
   wanted: BuiltWay,
@@ -55,8 +103,12 @@ export const homeRecipes = (
       footing,
       soil: LOAM,
       describe: (built) => {
-        const { door, ...rest } = describeHome(built, values, footing);
-        const lamps = lampsOf({ door, ...rest });
+        const about = describeHome(built, values, footing);
+        const { door, ...rest } = about;
+        const lamps = lampsOf(about);
+        const [x, , z] = lamps.at(-1)!.at;
+        // A wall that winds has its door on the slant, below a lamp. All others look ahead.
+        const heading = wanted === 'strata' ? Math.atan2(door[0] - x, door[2] - z) : 0;
         const earth = Object.fromEntries(
           Object.entries(EARTH).filter(
             ([name]) => values.matter === 0 && built.root.getObjectByName(name),
@@ -66,7 +118,7 @@ export const homeRecipes = (
           ...rest,
           lamps,
           earth,
-          doorstep: door,
+          door: doorwayOf(built.root as Object3D, door, heading),
           outside: { room: rest.lamps.at(-1)!.room, lamps: [DOOR_LAMP] },
         };
       },

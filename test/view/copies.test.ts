@@ -29,7 +29,6 @@ function modelWith(joints: Partial<ModelJoints> | null): ObjectModel {
     outside: null,
     hosted: false,
     door: null,
-    doorstep: null,
     joints: joints && {
       count: 1,
       strays: 0,

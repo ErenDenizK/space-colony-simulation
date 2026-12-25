@@ -11,6 +11,7 @@ import {
   WRECK_STEPS,
   neglectAfter,
   packNeglect,
+  wreckIn,
 } from '../../src/view/neglect.ts';
 
 const YEAR = 365;
@@ -70,6 +71,23 @@ describe('a neglect record', () => {
     expect(record.at(0, repaired + YEAR).neglect).toBeLessThan(0.01);
   });
 
+  it('leaves a reactor standing that has burned its fuel, and wrecks one that was given up', () => {
+    const record = new NeglectRecord(
+      colony(
+        [
+          structure(0, 'reactor', [{ day: 100, status: 'ruined', ending: 'spent' }]),
+          structure(1, 'reactor', [{ day: 100, status: 'ruined', ending: 'fallen' }]),
+        ],
+        [],
+        null,
+      ),
+    );
+    const later = 100 + 6 * YEAR;
+    expect(record.at(0, later).wreck).toBe(0);
+    expect(record.at(0, later).neglect).toBeCloseTo(0.5, 3);
+    expect(record.at(1, later).wreck).toBe(1);
+  });
+
   it('lets everything age once the last person is gone', () => {
     const state = colony([structure(0, 'workshop')], [person([], 500)], 500);
     const record = new NeglectRecord(state);
@@ -102,7 +120,10 @@ describe('a neglect record', () => {
       wrecks += last.wreck;
     }
     expect(largest).toBeLessThan(0.06);
-    expect(wrecks).toBe(state.structures.filter((s) => s.status === 'ruined').length);
+    const fallen = state.structures.filter(
+      ({ status, timeline }) => status === 'ruined' && timeline.at(-1)!.ending !== 'spent',
+    );
+    expect(wrecks).toBe(fallen.length);
   });
 });
 
@@ -134,6 +155,7 @@ describe('the packed number', () => {
         const packed = Math.fround(packNeglect({ neglect, wreck }));
         const steps = Math.floor(packed / 2 + 1e-4);
         expect(steps / WRECK_STEPS).toBeCloseTo(wreck, 5);
+        expect(wreckIn(packed)).toBeCloseTo(wreck, 5);
         expect(packed - 2 * steps).toBeCloseTo(neglect, 5);
       }
     expect(packNeglect({ neglect: 0.5 / NEGLECT_STEPS - 0.001, wreck: 0 })).toBe(0);

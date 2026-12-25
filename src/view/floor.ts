@@ -33,6 +33,7 @@ import {
 import { clamp, smoothstep } from '../core/math.ts';
 import type { Footing } from '../core/planet/footing.ts';
 import { RandomStream } from '../core/random.ts';
+import { doorstepOf } from './doors.ts';
 import { objectModel } from './objects/catalog.ts';
 import type { WornPath } from './paths.ts';
 import type { Placement } from './settlement.ts';
@@ -94,7 +95,7 @@ function walksOf(
   const random = new RandomStream('errands');
   placements.forEach((p) => {
     if (p.kind !== 'house') return;
-    const { width, depth, doorstep } = objectModel(p.kind, p.variant);
+    const { width, depth } = objectModel(p.kind, p.variant);
     const s = Math.sin(p.heading);
     const c = Math.cos(p.heading);
     const at = (x: number, z: number): [number, number] => [
@@ -103,7 +104,9 @@ function walksOf(
     ];
     const w = width / 2;
     const d = depth / 2;
-    const [door, front] = doorstep ?? [0, d + 1.6];
+    const step = doorstepOf(p)!;
+    const [stepX, stepZ] = [step.x - p.x, step.z - p.z];
+    const [door, front] = [c * stepX - s * stepZ, s * stepX + c * stepZ];
     // The way around the house begins at the side where the door is.
     const side = door < 0 ? -1 : 1;
     // Some doors lie deeper than the rest of the front.

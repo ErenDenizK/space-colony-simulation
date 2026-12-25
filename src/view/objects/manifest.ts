@@ -85,8 +85,8 @@ export interface JointsEntry {
 
 /** Where people walk in and out. */
 export interface Doorway {
-  /** The motion that opens it. */
-  motion: string;
+  /** The motion that opens it. Without one, people go in through a door that stays shut. */
+  motion?: string;
   /** Middle of the threshold, on the floor. */
   at: Point;
   /** Direction that it faces, as an angle around y. */
@@ -113,8 +113,6 @@ export interface ObjectEntry {
   /** Only for objects that move. */
   joints?: JointsEntry;
   door?: Doorway;
-  /** Where the way from a door that never opens meets the ground. */
-  doorstep?: Point;
 }
 
 export type Manifest = Readonly<Record<string, ObjectEntry>>;

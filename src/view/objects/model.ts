@@ -116,8 +116,6 @@ export interface ObjectModel {
   joints: ModelJoints | null;
   /** Where people walk in and out, if it can open there. */
   door: Doorway | null;
-  /** Where the way from a door that never opens meets the ground: x and z. */
-  doorstep: readonly [x: number, z: number] | null;
 }
 
 /** Puts corners where the graphics card finds them. */

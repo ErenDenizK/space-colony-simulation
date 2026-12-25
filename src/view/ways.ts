@@ -1,0 +1,286 @@
+/** Where people go to on foot, and how they get there from anywhere else. */
+
+import type { Stone } from '../core/colony/stones.ts';
+import { RandomStream } from '../core/random.ts';
+import { passageOf, type Passage } from './doors.ts';
+import type { Goal } from './errands.ts';
+import { ROW_METERS, SLAB_METERS } from './graves.ts';
+import type { Placement, SettlementPlan } from './settlement.ts';
+
+export type HeightProbe = (x: number, z: number) => number;
+
+/** One end of a way. */
+export interface Place {
+  /** The same for everything that happens at one spot. */
+  readonly key: string;
+  /** x and z of every corner of the path from here to the square. */
+  readonly path: ArrayLike<number>;
+  /** The door that they go through, or null where they stay outside. */
+  readonly passage: Passage | null;
+  /** Direction in which they look while they stand here, as an angle around y. */
+  readonly heading: number;
+  /** Seconds that they spend here. */
+  readonly staySeconds: number;
+}
+
+/** Seconds that people spend behind a door, at a stone, at work on something, and anywhere else. */
+const STAY = { inside: 60, stone: 40, work: 60, other: 20 };
+/** Foot and top of the stair of a ship, and a place behind its door, in the space of the ship. */
+const SHIP_STAIR = [
+  [1.84, 0.1, 3.7],
+  [1.84, 2.5, 2],
+  [1.84, 2.5, 0.2],
+] as const;
+/** How far in front of a slab people stand, in meters. */
+const BEFORE_STONE = 0.9;
+/** Free ground at the edge of the field of stones, in meters. */
+const FIELD_EDGE = 3;
+/** How far from the middle of the square people stop, in meters. */
+const SQUARE = [4, 9] as const;
+/** Two paths this close to each other are one, in meters. */
+const SAME_PATH = 4.5;
+/** Corners that people leave out where they go over from one path to another. */
+const MOST_CUT = 3;
+
+/** Knows every place of a town. The plan of a town never changes, so each is worked out once. */
+export class Places {
+  private readonly plan: SettlementPlan;
+  private readonly height: HeightProbe;
+  private readonly paths = new Map<number, { row: number; path: ArrayLike<number> }>();
+  private readonly stoneOf = new Map<number, Placement>();
+  private readonly field: { path: ArrayLike<number>; stones: Placement[] } | null = null;
+  private readonly pad: { building: Placement; path: ArrayLike<number> } | null = null;
+  private readonly known = new Map<string, Place | null>();
+
+  constructor(plan: SettlementPlan, stones: readonly Stone[], height: HeightProbe) {
+    this.plan = plan;
+    this.height = height;
+    const placed = plan.placements.filter(({ kind }) => kind === 'stone');
+    placed.forEach((placement, i) => this.stoneOf.set(stones[i]?.person ?? -1, placement));
+    for (const { placement: row, points } of plan.paths) {
+      const building = plan.placements[row]!;
+      if (building.structure !== null) this.paths.set(building.structure, { row, path: points });
+      else if (building.kind === 'stone') this.field = { path: points, stones: placed };
+      else if (building.kind === 'landing-pad') this.pad = { building, path: points };
+    }
+  }
+
+  /** The place of a goal. `mends` is set for whoever works on a building from outside. */
+  of(goal: Goal, person: number, mends = false): Place | null {
+    const key =
+      'structure' in goal
+        ? `${mends ? 'mend' : 'structure'} ${goal.structure}`
+        : 'stone' in goal
+          ? `stone ${goal.stone}`
+          : `${goal.place} ${goal.place === 'square' ? person : ''}`;
+    let place = this.known.get(key);
+    if (place === undefined) {
+      place =
+        'structure' in goal
+          ? this.building(goal.structure, key, mends)
+          : 'stone' in goal
+            ? this.stone(goal.stone, key)
+            : goal.place === 'pad'
+              ? this.ship(key)
+              : square(key, person);
+      this.known.set(key, place);
+    }
+    return place;
+  }
+
+  private building(structure: number, key: string, mends: boolean): Place | null {
+    const found = this.paths.get(structure);
+    if (!found) return null;
+    const { row, path } = found;
+    const building = this.plan.placements[row]!;
+    const passage = passageOf(building, row, this.height);
+    return {
+      key,
+      path,
+      passage: mends ? null : passage,
+      heading: (passage?.heading ?? building.heading) + Math.PI,
+      staySeconds: mends || !passage ? STAY.work : STAY.inside,
+    };
+  }
+
+  /** Up the stair of the ship that stands on the pad. */
+  private ship(key: string): Place | null {
+    if (!this.pad) return null;
+    const { building, path } = this.pad;
+    const { x, y, z, heading } = building;
+    const [sin, cos] = [Math.sin(heading), Math.cos(heading)];
+    const points = SHIP_STAIR.map(([right, up, ahead]): [number, number, number] => [
+      x + cos * right + sin * ahead,
+      y + up,
+      z - sin * right + cos * ahead,
+    ]);
+    const [foot] = points as [[number, number, number]];
+    return {
+      key,
+      path: [foot[0], foot[2], ...Array.from(path)],
+      passage: { row: -1, openSeconds: 0, points, heading },
+      heading,
+      staySeconds: STAY.other,
+    };
+  }
+
+  private stone(person: number, key: string): Place | null {
+    const stone = this.stoneOf.get(person);
+    if (!stone || !this.field) return null;
+    const heading = this.plan.lookout?.heading ?? stone.heading;
+    const path = amongStones(this.field.path, this.field.stones, stone, heading);
+    return { key, path, passage: null, heading: heading + Math.PI, staySeconds: STAY.stone };
+  }
+}
+
+function square(key: string, person: number): Place {
+  const luck = new RandomStream('square', person);
+  const angle = luck.between(0, 2 * Math.PI);
+  const away = luck.between(...SQUARE);
+  const [x, z] = [Math.sin(angle) * away, Math.cos(angle) * away];
+  return { key, path: [x, z, 0, 0], passage: null, heading: angle, staySeconds: STAY.other };
+}
+
+/**
+ * The path to the field, and from its edge through the gaps between slabs and rows to the front of
+ * one stone. `heading` is the direction from the hill to the town, which every slab looks in.
+ */
+function amongStones(
+  path: ArrayLike<number>,
+  stones: readonly Placement[],
+  goal: Placement,
+  heading: number,
+): number[] {
+  const [first] = stones as [Placement];
+  const [sin, cos] = [Math.sin(heading), Math.cos(heading)];
+  /** Meters to the right along a row, and ahead from row to row, as `layStones` counts them. */
+  const inField = (x: number, z: number): [right: number, ahead: number] => {
+    const [dx, dz] = [x - first.x, z - first.z];
+    return [dz * sin - dx * cos, dx * sin + dz * cos];
+  };
+  const inWorld = (right: number, ahead: number): [number, number] => [
+    first.x + sin * ahead - cos * right,
+    first.z + cos * ahead + sin * right,
+  ];
+  let [left, right, back, front] = [Infinity, -Infinity, Infinity, -Infinity];
+  for (const { x, z } of stones) {
+    const [u, v] = inField(x, z);
+    left = Math.min(left, u);
+    right = Math.max(right, u);
+    back = Math.min(back, v);
+    front = Math.max(front, v);
+  }
+  // Coming from the town, the field begins here.
+  let enters = path.length - 2;
+  for (; enters > 0; enters -= 2) {
+    const [u, v] = inField(path[enters]!, path[enters + 1]!);
+    const isIn =
+      u > left - FIELD_EDGE &&
+      u < right + FIELD_EDGE &&
+      v > back - FIELD_EDGE &&
+      v < front + FIELD_EDGE;
+    if (isIn) break;
+  }
+  const [fromRight, fromAhead] = inField(path[enters]!, path[enters + 1]!);
+  const [toRight, toAhead] = inField(goal.x, goal.z);
+  const gapBefore = (ahead: number): number => (Math.round(ahead / ROW_METERS) + 0.5) * ROW_METERS;
+  const column = Math.round(toRight / SLAB_METERS) * SLAB_METERS;
+  const aisle = column + (fromRight > column ? 0.5 : -0.5) * SLAB_METERS;
+  const enter = (Math.round(fromAhead / ROW_METERS - 0.5) + 0.5) * ROW_METERS;
+  const corners: [number, number][] = [
+    [toRight, toAhead + BEFORE_STONE],
+    [aisle, gapBefore(toAhead)],
+    [aisle, enter],
+  ];
+  const points = corners.flatMap(([u, v]) => inWorld(u, v));
+  for (let i = enters; i < path.length; i += 1) points.push(path[i]!);
+  return points;
+}
+
+/**
+ * The way from one path to another. Both lead to the square, and where they meet or come close, it
+ * goes over from one to the other.
+ */
+export function wayBetween(from: ArrayLike<number>, to: ArrayLike<number>): number[] {
+  const count = from.length / 2;
+  const ends = to.length / 2;
+  let leaves = count - 1;
+  let joins = ends - 1;
+  for (let i = 0; i < count; i += 1) {
+    let nearest = SAME_PATH;
+    for (let j = 0; j < ends; j += 1) {
+      const away = Math.hypot(from[2 * i]! - to[2 * j]!, from[2 * i + 1]! - to[2 * j + 1]!);
+      if (away >= nearest) continue;
+      nearest = away;
+      joins = j;
+    }
+    if (nearest === SAME_PATH) continue;
+    leaves = i;
+    break;
+  }
+  /** Whether somebody would turn back at the middle one of three corners. */
+  const isSpike = (ax: number, az: number, bx: number, bz: number, cx: number, cz: number) =>
+    (bx - ax) * (cx - bx) + (bz - az) * (cz - bz) < 0;
+  const fromAt = (i: number): [number, number] => [from[2 * i]!, from[2 * i + 1]!];
+  const toAt = (j: number): [number, number] => [to[2 * j]!, to[2 * j + 1]!];
+  for (let k = 0; k < MOST_CUT && joins > 0; k += 1) {
+    if (!isSpike(...fromAt(leaves), ...toAt(joins), ...toAt(joins - 1))) break;
+    joins -= 1;
+  }
+  for (let k = 0; k < MOST_CUT && leaves > 0; k += 1) {
+    if (!isSpike(...fromAt(leaves - 1), ...fromAt(leaves), ...toAt(joins))) break;
+    leaves -= 1;
+  }
+  const points: number[] = [];
+  for (let i = 0; i <= leaves; i += 1) points.push(from[2 * i]!, from[2 * i + 1]!);
+  for (let j = joins; j >= 0; j -= 1) points.push(to[2 * j]!, to[2 * j + 1]!);
+  return rounded(points, leaves);
+}
+
+/** Cuts the corners around one point of a way, as people do. */
+function rounded(points: number[], at: number): number[] {
+  let line = points;
+  let [low, high] = [Math.max(1, at - 1), at + 3];
+  for (let round = 0; round < 2; round += 1) {
+    const count = line.length / 2;
+    const next: number[] = [];
+    for (let i = 0; i < count; i += 1) {
+      const [x, z] = [line[2 * i]!, line[2 * i + 1]!];
+      if (i < low || i > high || i >= count - 1) {
+        next.push(x, z);
+        continue;
+      }
+      const cut = (other: number): void => {
+        next.push(x + (line[2 * other]! - x) / 4, z + (line[2 * other + 1]! - z) / 4);
+      };
+      cut(i - 1);
+      cut(i + 1);
+    }
+    high = 2 * high - low + 1;
+    low = Math.max(1, low);
+    line = next;
+  }
+  return line;
+}
+
+/** What is left of a path to the square for somebody at x and z on it. */
+export function restOf(path: ArrayLike<number>, x: number, z: number): number[] {
+  const count = path.length / 2;
+  let nearest = 0;
+  let least = Infinity;
+  for (let i = 0; i < count; i += 1) {
+    const away = Math.hypot(path[2 * i]! - x, path[2 * i + 1]! - z);
+    if (away >= least) continue;
+    least = away;
+    nearest = i;
+  }
+  // Nobody walks back to a corner that lies behind them.
+  if (nearest < count - 1) {
+    const [ax, az] = [path[2 * nearest]!, path[2 * nearest + 1]!];
+    const [bx, bz] = [path[2 * nearest + 2]!, path[2 * nearest + 3]!];
+    if ((bx - ax) * (x - ax) + (bz - az) * (z - az) >= 0) nearest += 1;
+  }
+  const points = [x, z];
+  for (let i = nearest; i < count; i += 1) points.push(path[2 * i]!, path[2 * i + 1]!);
+  return points;
+}

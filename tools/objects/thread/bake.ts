@@ -50,7 +50,6 @@ function turned(about: Description, turns: number): Description {
       at: turn(stand.at),
       heading: stand.heading + angle,
     })),
-    doorstep: about.doorstep && turn(about.doorstep),
     door: about.door && {
       ...about.door,
       at: turn(about.door.at),

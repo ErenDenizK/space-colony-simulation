@@ -121,9 +121,12 @@ export function planPaths(placements: readonly Placement[], key: string): WornPa
     const s = Math.sin(p.heading);
     const c = Math.cos(p.heading);
     // Where a door is known, the path ends in front of it.
-    const [x, z] = doorstepOf(p) ?? [p.x + s * front, p.z + c * front];
-    const on = heap ? -3 : 3;
-    let cell = cellOf(x + s * on, z + c * on);
+    const { x, z, heading } = doorstepOf(p) ?? {
+      x: p.x + s * front,
+      z: p.z + c * front,
+      heading: heap ? p.heading + Math.PI : p.heading,
+    };
+    let cell = cellOf(x + 3 * Math.sin(heading), z + 3 * Math.cos(heading));
     if (cell < 0) return;
     const points: [number, number][] = [[x, z]];
     for (let guard = 0; cell >= 0 && guard < 600; guard += 1) {

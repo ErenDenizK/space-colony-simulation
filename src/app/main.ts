@@ -23,15 +23,20 @@ import { derivePlanet, type PlanetFacts } from '../core/planet/physics.ts';
 import { FIRST_WORLD, PRESETS, findPreset } from '../core/planet/presets.ts';
 import { arrivalClock, eclipseClock, eveningClock } from '../view/sky.ts';
 import { QUALITIES, type Quality } from '../view/stage.ts';
+import type { Pointer } from '../view/asking.ts';
 import { ColonyView } from '../view/view.ts';
 import type { WorldData } from '../view/world.ts';
 import { Telling, chooseBeats, tellBoth } from './beats.ts';
+import { answerTo, type Reply } from './answers.ts';
 import { Chart } from './chart.ts';
 import { colonyControls, planetControls } from './controls.ts';
 import { make, spoken } from './dom.ts';
 import { nextShip, remarks, type Remark } from './far.ts';
+import { foundingLine } from './founding.ts';
 import { Jobs } from './jobs.ts';
+import { known, knownLine } from './known.ts';
 import { lifeOf, whatRemains, type Life } from './lives.ts';
+import { Opening } from './opening.ts';
 import { farewell, portrait, type Portrait } from './people.ts';
 import { Story, inNumbers } from './story.ts';
 import { colonyToday } from './today.ts';
@@ -41,6 +46,12 @@ import { Answer, LUCKS, questionList } from './whatif.ts';
 const YEARS = 100;
 /** Seconds for the way down, or back up. */
 const DESCENT_SECONDS = 19;
+/** The same way after a landing, while the years wait for the eye. */
+const ARRIVAL_SECONDS = 14;
+/** Seconds for a first look at the place before the years hurry on. */
+const FIRST_LOOK_SECONDS = 3;
+/** Rest of a way, as a share of all of it, at which the eye counts as arrived. It ends slowly. */
+const NEARLY_THERE = 0.02;
 /** Seconds in which one window for ships passes, or one year where nobody comes, seen from outside. */
 const WINDOW_SECONDS = 10;
 /** Pause, in milliseconds, after which the wheel begins a new pull. */
@@ -49,7 +60,8 @@ const PULL_PAUSE = 250;
 const ARRIVAL_SINE = 0.34;
 /** Height of the star once people live there: dusk, so that their windows can be seen. */
 const SETTLED_SINE = -0.1;
-/** Seconds in which the first evening falls. */
+/** Seconds in which the first evening falls, for an eye on its way down, and for one in place. */
+const EVENING_ON_THE_WAY = 9;
 const EVENING_SECONDS = 4;
 /** Seconds for the way through a night to the hour at which a giant covers the star. */
 const ECLIPSE_SECONDS = 8;
@@ -129,6 +141,13 @@ let sharedLife = options.has('life') ? Number(options.get('life')) : null;
 let day = 0;
 let clock = 0.8;
 let playing = false;
+/** Whether the years begin by themselves as soon as the eye has come to where it is going. */
+let awaited = false;
+const opening = new Opening();
+/** Whom the window at the end of the way down belongs to, as long as they live here. */
+let host: number | null = null;
+/** Whether the way down bends to each new house of theirs. */
+let keepsUp = false;
 /** Seconds of the telling that have passed, where time follows the story. */
 let toldSeconds = 0;
 let running = false;
@@ -162,8 +181,9 @@ const nextWindow = make('button', {
   on: {
     click: () => {
       if (followed) letGo();
+      leaveHost();
       view.retarget(true);
-      playing = false;
+      stopYears();
       heading = 1;
       showResident();
       showActions();
@@ -175,7 +195,7 @@ const followButton = make('button', {
   attributes: { type: 'button' },
   on: {
     click: () => {
-      const person = whoIsThere();
+      const person = whoIsMeant();
       if (run && person !== null) follow(lifeOf(run.state, run.state.people[person]!));
     },
   },
@@ -185,6 +205,9 @@ const letGoButton = make('button', {
   attributes: { type: 'button' },
   on: { click: () => letGo() },
 });
+/** What the picture answers when somebody points at it. It takes the place of the line above it. */
+const answerLine = make('p', { class: 'answer', attributes: { 'aria-live': 'polite' } });
+let answer: Reply | null = null;
 const heads = [
   make('div', { class: 'head' }, planetName, planetSummary),
   make('div', { class: 'head' }, residentName, residentLife),
@@ -239,6 +262,8 @@ for (const [key, label] of [
   tabRow.append(button);
 }
 
+/** What the planet is like. While a colony is told, the first page says it, and not the head. */
+const about = make('p', { class: 'about' });
 const factList = make('dl', { class: 'facts' });
 const origins = make('p', {
   class: 'origins',
@@ -250,11 +275,11 @@ const INVITATION = `Settle this planet and watch ${YEARS} years pass. Every pers
 const OLD_LINK =
   'This link was made with older rules, so its story, or even its planet, may have changed.';
 const purpose = make('p', { class: 'purpose' });
-pages.planet.append(factList, origins, warnings, purpose, planetRows);
+pages.planet.append(about, factList, origins, warnings, purpose, planetRows);
 
 const story = new Story(
   (target) => {
-    playing = false;
+    stopYears();
     moveTo(target);
   },
   (question) => void ask(question),
@@ -268,7 +293,7 @@ const emptyStory = make('p', {
 pages.story.append(emptyStory, questions, story.node);
 
 const timeline = new Timeline((target) => {
-  playing = false;
+  stopYears();
   moveTo(target);
 });
 const playButton = make('button', {
@@ -315,6 +340,7 @@ const eclipseButton = make('button', {
         seconds: view.calm ? 0.01 : ECLIPSE_SECONDS,
       };
       // The heap is the place from which people see it.
+      if (awaited) stopYears();
       if (run && !followed) heading = 'rest';
       dirty = true;
     },
@@ -364,7 +390,8 @@ const spaceButton = make('button', {
   on: {
     click: () => {
       const out = mayGoOut() && !isOutside() && (isInOrbit() || arrival() !== null);
-      if (out || isOutside()) playing = false;
+      // Years that have begun go on in orbit. Those that wait for the eye do not begin there.
+      if (awaited || out || isOutside()) stopYears();
       passing = out && view.position > 0;
       heading = out ? -1 : 0;
       showActions();
@@ -613,6 +640,8 @@ function restOn(): number {
 
 /** Whether the eye is at the window, or on the way there. */
 function isDown(): boolean {
+  // The opening only passes by the window, on its way to the hill.
+  if (opening.isOn) return false;
   return heading === null ? view.position > 0.7 : heading === 1;
 }
 
@@ -639,7 +668,7 @@ function mayGoOut(): boolean {
  * not look for one. While years pass, it would change all the time, so it waits for a pause.
  */
 function arrival(): string | null {
-  if (!run || playing || !mayGoOut()) return null;
+  if (!run || playing || awaited || !mayGoOut()) return null;
   const next = nextShip(run.state, facts, day);
   if (next.kind !== 'flying') return null;
   return next.landsIn < 1 ? 'Ship lands today' : `Ship in ${spokenDays(next.landsIn)}`;
@@ -648,6 +677,7 @@ function arrival(): string | null {
 function showActions(): void {
   const down = isDown();
   const outside = isOutside();
+  const waiting = isWaiting();
   const hopeless = !run && checkPlanet(planet.parameters, facts).some(isImpossible);
   mainButton.disabled = running || !worldReady || hopeless;
   mainButton.textContent = running
@@ -660,9 +690,11 @@ function showActions(): void {
         : earlier
           ? 'Settle again with this change'
           : 'Settle here'
-      : down
-        ? 'Back to space'
-        : 'Go down to a window';
+      : waiting
+        ? 'Let the years begin'
+        : down
+          ? 'Back to space'
+          : `Go down to ${hostToday() === null ? 'a' : `${firstName(hostToday()!)}’s`} window`;
   // The ruins can be watched for years after the end, but the story is over then.
   const over = run !== null && day >= overDay();
   sheet.classList.toggle('settled', run !== null);
@@ -678,7 +710,7 @@ function showActions(): void {
   sheet.classList.toggle('reaching', !run && !spaceButton.hidden);
   showHour();
   nextWindow.hidden = !down || view.litHomes < 2;
-  const there = down && !followed && !other ? whoIsThere() : null;
+  const there = whoIsMeant();
   followButton.hidden = there === null;
   if (run && there !== null) followButton.textContent = `Follow ${firstName(there)}`;
   letGoButton.hidden = followed === null;
@@ -689,12 +721,16 @@ function showActions(): void {
   today.hidden = run === null;
   history.classList.toggle('open', run !== null || earlier !== null);
   undoButton.hidden = run !== null || earlier === null;
-  // Beside another future, there is one thing to do next, and that is to ask again.
-  againButton.hidden = run === null || other !== null || followed !== null || down;
+  // Beside another future, there is one thing to do next, and that is to ask again. Whoever has
+  // just asked about somebody can follow them, and four actions do not fit on a phone.
+  againButton.hidden =
+    run === null || other !== null || followed !== null || there !== null || down;
   ifButton.hidden = run === null || asking || followed !== null;
   ifButton.disabled = running;
   ifButton.textContent = other ? 'What if something else' : 'What if…';
-  playButton.hidden = run === null;
+  // The main button says the same.
+  playButton.hidden = run === null || waiting;
+  about.hidden = run === null;
   // The end is where someone looks for the next planet.
   onwardButton.hidden = down || !over || other !== null || followed !== null;
   playButton.textContent = playing ? 'Pause' : 'Play';
@@ -705,6 +741,60 @@ function showActions(): void {
 
 // ---------------------------------------------------------------------------
 // What the visitor does
+
+/** Stops the years, or keeps them from beginning by themselves. */
+function stopYears(): void {
+  playing = false;
+  awaited = false;
+  if (opening.end()) heading = 'rest';
+}
+
+/** Whether a colony has landed, and its years wait for the eye. */
+function isWaiting(): boolean {
+  return awaited && !followed && !other;
+}
+
+/**
+ * Begins the years, wherever the eye is. The first moment could be read on the way, so whoever has
+ * waited for the eye, or no longer wants to, gives it only a first look.
+ */
+function beginYears(look = FIRST_LOOK_SECONDS): void {
+  stopYears();
+  togglePlay();
+  const { telling } = (followed ?? other ?? run)!;
+  toldSeconds = Math.max(toldSeconds, telling.afterReading(day) - look);
+}
+
+/** The one whom the visitor got to know, while they live here and only one future is shown. */
+function hostToday(): number | null {
+  const person = run && !other && !followed ? known(run.state) : null;
+  return person && (person.end === null || person.end.day > day) ? person.id : null;
+}
+
+/** Points the way down at the window of somebody known, or at the best one if they are gone. */
+function chooseWindow(): void {
+  host = hostToday();
+  keepsUp = host !== null;
+  view.follow(host);
+  if (host === null) view.retarget();
+}
+
+/** Gives the window at the end of the way down back to whoever lives there. */
+function leaveHost(): void {
+  if (host !== null) view.follow(null);
+  host = null;
+  keepsUp = false;
+}
+
+/** Sends the eye somewhere, and lets the years begin once it is there. */
+function playFrom(goal: 1 | 'rest'): void {
+  const still = options.has('still');
+  const place = goal === 'rest' ? restOn() : goal;
+  if (view.position < 0 || goal === 1 || (!still && view.position < place)) heading = goal;
+  passing = view.position < 0;
+  awaited = !still && Math.abs(place - view.position) > NEARLY_THERE && heading === goal;
+  playing = !still && !awaited;
+}
 
 /** Stops a run that nobody waits for any more. */
 function stopRunning(): void {
@@ -732,6 +822,25 @@ function whoIsThere(): number | null {
   return there?.resident ?? there?.last ?? null;
 }
 
+/** Whoever can be followed from here on: somebody whom the visitor asked about, or the resident. */
+function whoIsMeant(): number | null {
+  if (followed || other) return null;
+  return answer?.person ?? (isDown() ? whoIsThere() : null);
+}
+
+/** Puts an answer under the name on the sheet, or gives the place back to what it says otherwise. */
+function say(next: Reply | null): void {
+  if (!next && !answer) return;
+  answer = next;
+  const near = view.position > 0.77 ? 1 : 0;
+  if (next) heads[near].append(answerLine);
+  answerLine.textContent = next?.text ?? '';
+  planetSummary.hidden = next !== null && near === 0;
+  residentLife.hidden = next !== null && near === 1;
+  showResident();
+  showActions();
+}
+
 function firstName(person: number): string {
   return run?.state.people[person]?.name.split(' ')[0] ?? '';
 }
@@ -740,6 +849,7 @@ function firstName(person: number): string {
 function follow(life: Life): void {
   if (!run) return;
   dropOther();
+  host = null;
   const { state } = run;
   followed = { life, telling: new Telling([state], life.moments) };
   timeline.show({ state, years: YEARS, marks: life.moments });
@@ -770,9 +880,7 @@ function follow(life: Life): void {
   moveTo(life.from);
   view.follow(life.person);
   view.furnished = true;
-  passing = view.position < 0;
-  heading = 1;
-  playing = !options.has('still');
+  playFrom(1);
   toldSeconds = followed.telling.secondsAt(life.from);
   showResident();
   showActions();
@@ -799,7 +907,7 @@ function dropOther(): void {
 /** Shows what could have been different on the day that is shown. */
 function openQuestions(): void {
   if (!run) return;
-  playing = false;
+  stopYears();
   asking = true;
   openPage('story');
   // Once all is over, the time to ask about is some years before the end.
@@ -830,8 +938,9 @@ async function ask(question: Question, start = question.day): Promise<void> {
   const lived = run;
   if (!lived || running) return;
   dropOther();
+  leaveHost();
   running = true;
-  playing = false;
+  stopYears();
   showActions();
   const experiment = createExperiment(planet, seed, colony, YEARS);
   runTicket += 1;
@@ -849,7 +958,8 @@ async function ask(question: Question, start = question.day): Promise<void> {
     return;
   }
   const states = [lived.state, result.state];
-  const telling = new Telling(states, tellBoth(lived.state, result.state, question));
+  const founding = foundingLine(lived.state, planet.parameters, facts);
+  const telling = new Telling(states, tellBoth(lived.state, result.state, question, founding));
   other = { question, ...result, telling };
   view.setRun(lived.state, result.state);
   timeline.show({
@@ -874,10 +984,8 @@ async function ask(question: Question, start = question.day): Promise<void> {
   rememberInAddress();
   openPage('story');
   pages.story.scrollTop = 0;
-  playing = !options.has('still');
-  if (view.position < 0 || (playing && view.position < restOn())) heading = 'rest';
-  passing = view.position < 0;
   moveTo(start);
+  playFrom('rest');
   toldSeconds = telling.secondsAt(start);
   showActions();
 }
@@ -895,8 +1003,10 @@ function forget(): void {
   timeline.showEarlier(earlier.state);
   keepLastFrame();
   view.clearRun();
-  playing = false;
+  stopYears();
+  host = null;
   day = 0;
+  showSummary();
   // Whoever changes a planet from far outside wants to see the orbits change.
   if ((heading !== null && heading !== -1) || view.position > 0) heading = 0;
   showActions();
@@ -958,7 +1068,8 @@ async function showPlanet(next: Planet, changes = '', words = INVITATION): Promi
   dropOther();
   run = null;
   earlier = null;
-  playing = false;
+  stopYears();
+  host = null;
   evening = null;
   day = 0;
   heading = null;
@@ -968,7 +1079,8 @@ async function showPlanet(next: Planet, changes = '', words = INVITATION): Promi
   another.setAttribute('aria-current', String(!choices.has(next.id)));
   rememberInAddress();
   planetName.textContent = next.name;
-  planetSummary.textContent = next.summary;
+  about.textContent = next.summary;
+  showSummary();
   showFacts();
   planetRows.replaceChildren(planetControls(planet, base, changeParameters));
   buildColonyPage();
@@ -1011,7 +1123,8 @@ function rememberInAddress(): void {
 function startEvening(): void {
   if (!facts.star || planet.parameters.tidallyLocked) return;
   const goal = eveningClock(planet.parameters, facts, SETTLED_SINE);
-  evening = { from: clock, to: goal, start: performance.now(), seconds: EVENING_SECONDS };
+  const seconds = awaited ? EVENING_ON_THE_WAY : EVENING_SECONDS;
+  evening = { from: clock, to: goal, start: performance.now(), seconds };
 }
 
 function isImpossible(issue: PlanetIssue): boolean {
@@ -1030,7 +1143,7 @@ async function settle(): Promise<void> {
   if (checkPlanet(planet.parameters, facts).some(isImpossible)) return;
   dropOther();
   running = true;
-  playing = false;
+  stopYears();
   showActions();
   const experiment = createExperiment(planet, seed, colony, YEARS);
   runTicket += 1;
@@ -1047,32 +1160,35 @@ async function settle(): Promise<void> {
     showActions();
     return;
   }
+  const founding = foundingLine(result.state, planet.parameters, facts);
   show({
     planet,
     colony,
     seed,
     ...result,
-    telling: new Telling([result.state], chooseBeats(result.state)),
+    telling: new Telling([result.state], chooseBeats(result.state, founding)),
   });
-  if (!options.has('hour')) startEvening();
   openPage('story');
-  playing = !options.has('still');
-  if (playing && view.position < restOn()) heading = 'rest';
-  passing = view.position < 0;
-  moveTo((Number(options.get('still')) || 0) * DAYS_PER_YEAR);
-  toldSeconds = 0;
-  showActions();
   // Whoever follows a link to two futures sees both, from the landing on.
   const question = sharedQuestion && readQuestion(result.state, sharedQuestion);
   sharedQuestion = null;
-  if (question) await ask(question, day);
   const person = result.state.people[sharedLife ?? -1];
   sharedLife = null;
+  const asked = options.has('still') || Boolean(question) || person !== undefined;
+  opening.begin({ world: base.id, asked, calm: view.calm });
+  moveTo((Number(options.get('still')) || 0) * DAYS_PER_YEAR);
+  if (opening.isOn) chooseWindow();
+  playFrom(opening.isOn ? 1 : 'rest');
+  if (!options.has('hour')) startEvening();
+  toldSeconds = 0;
+  showActions();
+  if (question) await ask(question, day);
   if (person && !question) follow(lifeOf(result.state, person));
 }
 
 /** Puts a colony on the planet, on the line of years, and into the story. */
 function show(lived: Lived): void {
+  leaveHost();
   run = lived;
   view.setRun(lived.state);
   timeline.show({
@@ -1092,7 +1208,7 @@ async function undo(): Promise<void> {
   earlier = null;
   stopRunning();
   run = null;
-  playing = false;
+  stopYears();
   ({ planet, colony, seed } = old);
   facts = derivePlanet(planet.parameters);
   showFacts();
@@ -1110,12 +1226,13 @@ function act(): void {
     void settle();
     return;
   }
-  if (isDown()) heading = 0;
+  if (isWaiting()) beginYears();
+  else if (isDown()) heading = 0;
   else {
-    playing = false;
+    stopYears();
     passing = view.position < 0;
     view.furnished = true;
-    view.retarget();
+    chooseWindow();
     heading = 1;
   }
   showActions();
@@ -1123,9 +1240,12 @@ function act(): void {
 
 function togglePlay(): void {
   if (!run) return;
+  say(null);
   asking = false;
   // With two futures, the story starts where they part, and a life starts with its first day.
   if (!playing && day >= lastDay() - 1) moveTo(followed?.life.from ?? other?.question.day ?? 0);
+  // Whoever asks for the years does not have to wait for the eye.
+  awaited = false;
   playing = !playing;
   // The years would pass in the shadow of the giant.
   const covered = eclipseClock(planet.parameters, facts);
@@ -1137,16 +1257,50 @@ function togglePlay(): void {
 function moveTo(target: number): void {
   if (!run) return;
   const last = lastDay();
+  say(null);
   day = clamp(target, 0, last);
+  // Whoever is gone leaves the room to others.
+  if (host !== null && host !== hostToday()) leaveHost();
   view.setMoment(day, clock);
   timeline.move(day);
   story.move(day);
+  showSummary();
   showResident();
   showToday();
   showQuestions();
   if (day >= last) playing = false;
   showActions();
   dirty = true;
+}
+
+/**
+ * The line under the name of the planet: what the place is like, and once people live there, what
+ * became of the one whom the visitor got to know. While the years pass, it changes only together
+ * with a new moment, so that nothing has to be read twice.
+ */
+function showSummary(): void {
+  let line = base.summary;
+  const person = run && known(run.state);
+  if (run && person) {
+    const told = (other ?? run).telling.beats.map((beat) => beat.day).filter((one) => one <= day);
+    const at = playing ? (told.at(-1) ?? 0) : day;
+    const before = told.findLast((one) => one < at) ?? 0;
+    line = knownLine(run.state, person, at, before);
+    const now = other ? knownLine(other.state, person, at, before) : line;
+    if (now !== line) {
+      planetSummary.replaceChildren(...bothFutures(line, now));
+      return;
+    }
+  }
+  if (planetSummary.textContent !== line) planetSummary.textContent = line;
+}
+
+/** Two sentences about one thing, each with the future that it belongs to. */
+function bothFutures(was: string, now: string): HTMLElement[] {
+  const both = [['As it was', was] as const, [other!.question.label, now] as const];
+  return both.map(([future, text]) =>
+    make('span', { class: 'life' }, make('span', { class: 'future', text: `${future}: ` }), text),
+  );
 }
 
 /** Who is behind the window that the way down ends at, in one of the futures. */
@@ -1158,26 +1312,21 @@ function atWindow(state: ColonyState, index: number): Portrait {
 }
 
 function showResident(): void {
-  if (run) {
+  // Whoever the eye moves away from keeps their words, so that nothing changes while it fades.
+  const isLeft = heading === 'rest' && view.position > restOn() && !followed && !other;
+  if (run && !(isLeft && residentName.textContent)) {
     const who = followed ? portrait(run.state, followed.life.person, day) : atWindow(run.state, 0);
     const twin = other && atWindow(other.state, 1);
     const same = !twin || twin.lines.join() === who.lines.join();
     residentName.textContent = same || twin.name === who.name ? who.name : 'One window, two lives';
+    const said = ({ name, lines }: Portrait): string =>
+      `${name === residentName.textContent ? '' : `${name}. `}${lines.join(' ')}`;
     residentLife.replaceChildren(
-      ...(same
-        ? [who.lines.join(' ')]
-        : [[who, 'As it was'] as const, [twin, other!.question.label] as const].map(
-            ([{ name, lines }, label]) =>
-              make(
-                'span',
-                { class: 'life' },
-                make('span', { class: 'future', text: `${label}: ` }),
-                `${name === residentName.textContent ? '' : `${name}. `}${lines.join(' ')}`,
-              ),
-          )),
+      ...(same ? [who.lines.join(' ')] : bothFutures(said(who), said(twin))),
     );
   }
-  smallWords.textContent = view.position > 0.77 ? residentName.textContent : timeline.words;
+  smallWords.textContent =
+    answer?.text ?? (view.position > 0.77 ? residentName.textContent : timeline.words);
 }
 
 // ---------------------------------------------------------------------------
@@ -1250,12 +1399,13 @@ function reachFrom(by: number): [number, number] {
 
 /** Moves the eye along its way by hand. */
 function pullBy(by: number): void {
-  playing = false;
+  say(null);
+  stopYears();
   heading = null;
   passing = false;
   view.resting = false;
   drift = 0;
-  if (view.position === 0 && by > 0 && reach[1] > 0) view.retarget();
+  if (view.position === 0 && by > 0 && reach[1] > 0) chooseWindow();
   // A pull covers the same part of a distance on both sides of the orbit.
   const pace = reach[0] < 0 ? DESCENT_SECONDS / view.outwardSeconds(innerWidth / innerHeight) : 1;
   view.position = clamp(view.position + by * pace, ...reach);
@@ -1278,15 +1428,62 @@ canvas.addEventListener(
   { passive: false },
 );
 
-/** The finger or mouse that pulls the eye up and down. Others are ignored. */
-let pull: { id: number; y: number; reach: [number, number] | null } | null = null;
+/** Way that a finger may tremble while it points at something, in pixels. */
+const TREMBLE = 6;
+/** Pause between two looks at what lies under the mouse, in milliseconds. */
+const HOVER_PAUSE = 80;
+let lastHover = -Infinity;
+
+const pointerOf = ({ clientX, clientY, pointerType }: PointerEvent): Pointer => ({
+  ...{ x: clientX, y: clientY, width: innerWidth, height: innerHeight },
+  isFinger: pointerType === 'touch',
+});
+
+/** Answers whoever points at somebody, a stone, or a building. The years wait meanwhile. */
+function answerAt(event: PointerEvent): void {
+  if (!run || !worldReady || view.ask(pointerOf(event), false) === null) return;
+  stopYears();
+  view.playing = false;
+  const found = view.ask(pointerOf(event));
+  const state = found?.future === 1 ? other!.state : run.state;
+  say(found && answerTo(state, found.asked, day));
+  showActions();
+  dirty = true;
+}
+
+/**
+ * The finger or mouse that pulls the eye up and down. Others are ignored. It pulls once it has
+ * moved further than a finger trembles.
+ */
+let pull: {
+  id: number;
+  from: [x: number, y: number];
+  y: number;
+  pulls: boolean;
+  reach: [number, number] | null;
+} | null = null;
 canvas.addEventListener('pointerdown', (event) => {
+  // A touch alone is enough to be free, on any way. The eye glides to a stop.
+  if (awaited || heading !== null) {
+    stopYears();
+    heading = null;
+    passing = false;
+    showActions();
+  }
   if (pull) return;
-  pull = { id: event.pointerId, y: event.clientY, reach: null };
+  const { pointerId: id, clientX, clientY: y } = event;
+  pull = { id, from: [clientX, y], y, pulls: false, reach: null };
   canvas.setPointerCapture(event.pointerId);
 });
 canvas.addEventListener('pointermove', (event) => {
+  if (!pull && event.pointerType === 'mouse' && run && event.timeStamp - lastHover > HOVER_PAUSE) {
+    lastHover = event.timeStamp;
+    canvas.classList.toggle('answers', view.ask(pointerOf(event), false) !== null);
+  }
   if (pull?.id !== event.pointerId || !worldReady || event.clientY === pull.y) return;
+  const [x, y] = pull.from;
+  pull.pulls ||= Math.hypot(event.clientX - x, event.clientY - y) >= TREMBLE;
+  if (!pull.pulls) return;
   const by = ((pull.y - event.clientY) / innerHeight) * 0.6;
   reach = pull.reach ??= reachFrom(by);
   pullBy(by);
@@ -1296,7 +1493,9 @@ canvas.addEventListener('pointermove', (event) => {
 });
 for (const end of ['pointerup', 'pointercancel'] as const) {
   canvas.addEventListener(end, (event) => {
-    if (pull?.id === event.pointerId) pull = null;
+    if (pull?.id !== event.pointerId) return;
+    if (end === 'pointerup' && !pull.pulls) answerAt(event);
+    pull = null;
   });
 }
 
@@ -1398,10 +1597,15 @@ function frame(now: number): void {
     view.resting = false;
     const goal = heading === 'rest' ? restOn() : heading;
     const way = goal - view.position;
+    // From a window back to the hill, as at the end of the opening.
+    const isWithdrawing = heading === 'rest' && way < 0;
     const wholeWay =
       view.position < 0 || goal < 0
         ? view.outwardSeconds(innerWidth / innerHeight)
-        : DESCENT_SECONDS;
+        : awaited || isWithdrawing
+          ? ARRIVAL_SECONDS
+          : DESCENT_SECONDS;
+    if (awaited && !opening.isOn && Math.abs(way) < NEARLY_THERE) beginYears();
     // Both ways are slow where they meet, in orbit. Whoever only passes there does not wait.
     const hurry = passing ? 1 + 2 * Math.max(0, 1 - Math.abs(view.position) / 0.14) : 1;
     // The way itself is slow at both ends. Anywhere else, the eye slows down before it stops.
@@ -1420,9 +1624,24 @@ function frame(now: number): void {
     showResident();
     showActions();
     moving = true;
+  } else if (opening.stay(seconds)) {
+    heading = 'rest';
+    // The first days pass while the eye withdraws, and the years when it has come to the hill.
+    beginYears(Infinity);
+  } else if (drift !== 0) {
+    drift *= Math.exp(-seconds * 5);
+    if (Math.abs(drift) < 0.002) drift = 0;
+    view.position = clamp(view.position + drift * seconds, view.position < 0 ? -1 : 0, 1);
+    moving = true;
   }
   // From the lookout nobody sees into the rooms, and years pass more smoothly without them.
-  view.furnished = heading === 1 || view.position > restOn() + 0.05;
+  const seesRooms = view.position > restOn() + 0.05;
+  view.furnished = heading === 1 || seesRooms;
+  // On its last steps to the hill, the eye would rise over the town if the host moved house.
+  if (host !== null && keepsUp !== (seesRooms || heading !== 'rest')) {
+    keepsUp = !keepsUp;
+    view.follow(keepsUp ? host : null);
+  }
   view.playing = playing;
   if (view.advance(seconds)) moving = true;
   if (view.slide !== slideEnd) {

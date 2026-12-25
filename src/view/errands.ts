@@ -1,0 +1,526 @@
+/**
+ * Who is outside, where they go, and why.
+ *
+ * Everything here is read from the finished run, so any day has the same errands, whether a visitor
+ * plays forward, plays back, or jumps. Who has a reason to go is in the record. That somebody is on
+ * the way at this very hour is how the picture reads it, as it does for the lamps in the rooms.
+ */
+
+import type { Stone } from '../core/colony/stones.ts';
+import { tiesOf, type Tie } from '../core/colony/ties.ts';
+import {
+  DAYS_PER_YEAR,
+  type ColonyState,
+  type Occupation,
+  type Person,
+  type Structure,
+  type StructureKind,
+} from '../core/colony/types.ts';
+import { RandomStream } from '../core/random.ts';
+import { awakeAtHome, habitOf, statusAt } from './windows.ts';
+
+/** Reasons to go out. Whoever has several follows the first one. */
+export const ERRANDS = [
+  'new stone',
+  'old stone',
+  'from the ship',
+  'to the ship',
+  'repair',
+  'newborn',
+  'school',
+  'visit',
+  'square',
+  'work',
+] as const;
+/** `home` is no reason to go out, but the way back from anywhere. */
+export type ErrandKind = (typeof ERRANDS)[number] | 'home';
+
+/** These are rare, so the picture never leaves one out. */
+export const RARE: ReadonlySet<ErrandKind> = new Set<ErrandKind>([
+  'new stone',
+  'old stone',
+  'from the ship',
+  'to the ship',
+  'repair',
+  'newborn',
+]);
+
+/** Where an errand leads: to a structure, to the stone of somebody, or to a place of the town. */
+export type Goal =
+  | { readonly structure: number }
+  | { readonly stone: number }
+  | { readonly place: 'pad' | 'square' };
+
+export interface Errand {
+  readonly kind: ErrandKind;
+  /** Whoever has the reason comes first. The others come along. */
+  readonly people: readonly number[];
+  /** The house that they come from and go back to. */
+  readonly home: number;
+  readonly to: Goal;
+  /** Whom it is about: the dead, the newborn, or whoever is visited. */
+  readonly about?: number;
+}
+
+/** Somebody without an errand. */
+export interface Idle {
+  readonly person: number;
+  readonly ageYears: number;
+}
+
+/** What a day holds for those who go out. */
+export interface Outings {
+  readonly errands: readonly Errand[];
+  /** By house, those without an errand who are old enough to walk outside. */
+  readonly idle: ReadonlyMap<number, readonly Idle[]>;
+  /** People who are here. */
+  readonly living: number;
+}
+
+/** Age from which somebody is grown up here, in years. */
+export const GROWN = 16;
+/** Age from which a child goes to school and comes along, in years. */
+const WALKS_ALONG = 6;
+/** Below this age, a parent brings a child to school, in years. */
+const BROUGHT = 9;
+/** Days after a stone is set in which the family goes there. */
+const NEW_STONE_DAYS = 40;
+/** Days after the day of a death, in each later year. */
+const REMEMBERED_DAYS = 10;
+/** Days around a landing or a departure. */
+const SHIP_DAYS = 20;
+const NEWBORN_DAYS = 20;
+/** How much the dead have to have meant to those who come in later years. */
+const CLOSE = 0.5;
+/** Most people who walk together. */
+const MOST_TOGETHER = 3;
+/** Share of those who are out on an evening and would visit somebody (invented). */
+const VISITS = 0.35;
+/** They visit one of so many who are closest to them. */
+const VISITED = 3;
+/** Shares of people who are on their way to work, by whether their work is outside (invented). */
+const OUTDOOR_WAYS = 0.42;
+const INDOOR_WAYS = 0.12;
+const OUTDOOR_TRADES: ReadonlySet<Occupation> = new Set<Occupation>([
+  'builder',
+  'miner',
+  'engineer',
+]);
+
+/** Where each trade works. The first kind that stands counts. */
+const WORKPLACES: Record<Occupation, readonly StructureKind[]> = {
+  grower: ['greenhouse'],
+  medic: ['clinic'],
+  teacher: ['school'],
+  miner: ['water-plant', 'foundry'],
+  engineer: [
+    'workshop',
+    'reactor',
+    'battery-bank',
+    'oxygen-plant',
+    'heat-well',
+    'solar-field',
+    'wind-turbine',
+  ],
+  builder: ['workshop', 'foundry', 'electronics-works'],
+};
+
+const within = (hour: number, from: number, to: number): boolean => hour > from && hour < to;
+
+const ways = new Map<number, number>();
+/** How seldom somebody is on the way to work, from 0 to 1. It never changes. */
+function luckOutside(person: number): number {
+  let luck = ways.get(person);
+  if (luck === undefined) ways.set(person, (luck = new RandomStream('outside', person).uniform()));
+  return luck;
+}
+
+/** One of several things that somebody keeps to, even when others are added. */
+function choiceOf(person: number, from: readonly number[]): number {
+  let best = from[0]!;
+  let most = -1;
+  for (const id of from) {
+    const luck = (Math.imul(person + 1, 40_503) ^ Math.imul(id + 1, 2_654_435)) >>> 0;
+    const value = (Math.imul(luck, 0x9e3779b1) >>> 0) / 2 ** 32;
+    if (value > most) {
+      most = value;
+      best = id;
+    }
+  }
+  return best;
+}
+
+/** Days since something that happens again on the same day of every later year. */
+const sinceDayOfYear = (days: number): number => days % DAYS_PER_YEAR;
+
+/** Everybody who is here on a day, and where they live. */
+class Here {
+  readonly people: Person[] = [];
+  readonly houses = new Map<number, Person[]>();
+  readonly working = new Map<StructureKind, number[]>();
+  readonly broken: Structure[] = [];
+  private readonly homes = new Map<number, number>();
+  private readonly busy = new Set<number>();
+
+  private readonly state: ColonyState;
+  readonly day: number;
+  private readonly clock: number | null;
+  private readonly stayIn: ReadonlySet<number>;
+
+  constructor(state: ColonyState, day: number, clock: number | null, stayIn: ReadonlySet<number>) {
+    this.state = state;
+    this.day = day;
+    this.clock = clock;
+    this.stayIn = stayIn;
+    for (const person of state.people) {
+      if (person.arrivedDay > day || person.bornDay > day) continue;
+      if (person.end && person.end.day <= day) continue;
+      const house = person.homes.findLast((home) => home.day <= day)?.house ?? null;
+      this.people.push(person);
+      if (house === null) continue;
+      this.homes.set(person.id, house);
+      const others = this.houses.get(house);
+      if (others) others.push(person);
+      else this.houses.set(house, [person]);
+    }
+    for (const structure of state.structures) {
+      const status = statusAt(structure, day);
+      if (status === 'broken') this.broken.push(structure);
+      if (status !== 'working') continue;
+      const others = this.working.get(structure.kind);
+      if (others) others.push(structure.id);
+      else this.working.set(structure.kind, [structure.id]);
+    }
+  }
+
+  person(id: number): Person {
+    return this.state.people[id]!;
+  }
+  isHere(id: number): boolean {
+    const { arrivedDay, bornDay, end } = this.person(id);
+    return arrivedDay <= this.day && bornDay <= this.day && (!end || end.day > this.day);
+  }
+  homeOf({ id }: Person): number | undefined {
+    return this.homes.get(id);
+  }
+  age({ bornDay }: Person): number {
+    return (this.day - bornDay) / DAYS_PER_YEAR;
+  }
+  /** The hour by which somebody lives. Without a star, that is the shift that they keep. */
+  hour({ id }: Person): number {
+    if (this.clock !== null) return this.clock;
+    const { shift } = habitOf(id);
+    return shift < 0.34 ? 0.33 : shift < 0.68 ? 0.74 : 0.5;
+  }
+  isFree(person: Person): boolean {
+    return !this.busy.has(person.id) && !this.stayIn.has(person.id) && this.homes.has(person.id);
+  }
+  isOut({ id }: Person): boolean {
+    return !awakeAtHome({ person: id, followed: false }, this.clock);
+  }
+  take(people: readonly Person[]): number[] {
+    for (const { id } of people) this.busy.add(id);
+    return people.map(({ id }) => id);
+  }
+  partnerOf(person: Person): Person | null {
+    const bond = person.partners.find(
+      ({ from, until }) => from <= this.day && (until === null || until > this.day),
+    );
+    return bond && this.isHere(bond.id) ? this.person(bond.id) : null;
+  }
+}
+
+/** Finds the errands of any day of one run. */
+export class ErrandRecord {
+  /** The stones, the first one first. */
+  private readonly stones: readonly Stone[];
+
+  private readonly state: ColonyState;
+  /** By the dead, who mattered to them on their last day. */
+  private readonly mourners = new Map<number, Tie[]>();
+
+  constructor(state: ColonyState, stones: readonly Stone[]) {
+    this.state = state;
+    this.stones = stones;
+  }
+
+  /** Those who were close to somebody at the end and spoke with them, the closest first. */
+  private mournersOf(dead: Person): Tie[] {
+    let ties = this.mourners.get(dead.id);
+    if (!ties) {
+      ties = tiesOf(this.state, dead.id, dead.end!.day - 1).filter(({ speaking }) => speaking);
+      this.mourners.set(dead.id, ties);
+    }
+    return ties;
+  }
+
+  /**
+   * Everybody who is out on a day, the rarest reasons first. `outdoors` is the share of usual ways
+   * that people do not put off, and whoever is in `stayIn` is at home.
+   */
+  on(
+    day: number,
+    clock: number | null,
+    outdoors = 1,
+    stayIn: ReadonlySet<number> = new Set(),
+  ): Outings {
+    const here = new Here(this.state, day, clock, stayIn);
+    const errands: Errand[] = [];
+    this.toStones(here, errands);
+    this.withShips(here, errands);
+    this.toRepairs(here, errands);
+    this.toNewborns(here, errands);
+    // Nobody goes out in a storm without need.
+    const dares = ({ id }: Person): boolean => outdoors >= 1 || (id * 0.618034) % 1 < outdoors;
+    if (outdoors > 0) {
+      this.toSchool(here, errands, dares);
+      this.inTheEvening(here, errands, dares);
+      this.toWork(here, errands, dares);
+    }
+    const idle = new Map<number, Idle[]>();
+    for (const [house, people] of here.houses) {
+      const free = people.filter(
+        (person) => here.isFree(person) && here.age(person) >= WALKS_ALONG,
+      );
+      // Whoever is not at home anyway comes first.
+      free.sort((a, b) => Number(here.isOut(b)) - Number(here.isOut(a)));
+      if (free.length > 0)
+        idle.set(
+          house,
+          free.map((person) => ({ person: person.id, ageYears: here.age(person) })),
+        );
+    }
+    return { errands, idle, living: here.people.length };
+  }
+
+  /**
+   * Family and friends of the dead in the weeks after the burial, and on the day of every later year
+   * the one who was closest to them of all who are still here.
+   */
+  private toStones(here: Here, errands: Errand[]): void {
+    const { day } = here;
+    for (let i = this.stones.length - 1; i >= 0; i -= 1) {
+      const { person: id, day: setDay } = this.stones[i]!;
+      if (setDay > day) continue;
+      const dead = here.person(id);
+      const since = day - dead.end!.day;
+      const isNew = day - setDay < NEW_STONE_DAYS;
+      if (!isNew && !(since > 300 && sinceDayOfYear(since) < REMEMBERED_DAYS)) continue;
+      const left = this.mournersOf(dead).filter(({ person }) => here.isHere(person));
+      const [closest] = left;
+      const come = isNew ? left : closest && closest.strength >= CLOSE ? [closest] : [];
+      const groups = new Map<number, Person[]>();
+      for (const { person: other } of come) {
+        const person = here.person(other);
+        if (!here.isFree(person) || here.age(person) < WALKS_ALONG) continue;
+        if (!within(here.hour(person), 0.4, 0.9)) continue;
+        const home = here.homeOf(person)!;
+        groups.set(home, [...(groups.get(home) ?? []), person]);
+      }
+      for (const [home, family] of groups) {
+        const leader = family.find((person) => here.age(person) >= GROWN);
+        if (!leader) continue;
+        const others = family.filter((person) => person !== leader);
+        errands.push({
+          kind: isNew ? 'new stone' : 'old stone',
+          people: here.take([leader, ...others].slice(0, MOST_TOGETHER)),
+          home,
+          to: { stone: id },
+          about: id,
+        });
+      }
+    }
+  }
+
+  private withShips(here: Here, errands: Errand[]): void {
+    const { day } = here;
+    const groups = new Map<string, { kind: ErrandKind; home: number; people: Person[] }>();
+    for (const person of here.people) {
+      if (!here.isFree(person)) continue;
+      const { arrivedDay, bornHere, end } = person;
+      const came = !bornHere && arrivedDay > 0 && day - arrivedDay < SHIP_DAYS;
+      const goes = end?.kind === 'left' && end.day - day < SHIP_DAYS;
+      if (!came && !goes) continue;
+      const home = here.homeOf(person)!;
+      const key = `${came} ${home}`;
+      const group = groups.get(key) ?? {
+        kind: came ? 'from the ship' : 'to the ship',
+        home,
+        people: [],
+      };
+      if (here.age(person) >= GROWN) group.people.unshift(person);
+      else if (here.age(person) >= WALKS_ALONG) group.people.push(person);
+      groups.set(key, group);
+    }
+    for (const { kind, home, people } of groups.values())
+      for (let i = 0; i < people.length; i += MOST_TOGETHER) {
+        const some = people.slice(i, i + MOST_TOGETHER);
+        if (here.age(some[0]!) < GROWN) continue;
+        errands.push({ kind, people: here.take(some), home, to: { place: 'pad' } });
+      }
+  }
+
+  /** An engineer for each broken thing, from the day on which there is something to mend it with. */
+  private toRepairs(here: Here, errands: Errand[]): void {
+    const { day } = here;
+    const inPairs = this.state.rules.some(
+      ({ kind, since, until }) =>
+        kind === 'never-alone' && since <= day && (until === null || until > day),
+    );
+    for (const structure of here.broken) {
+      const { workFrom } = structure.timeline.findLast((change) => change.day <= day)!;
+      if (workFrom === undefined || workFrom > day) continue;
+      const crew = here.people
+        .filter(
+          (person) =>
+            person.occupation === 'engineer' &&
+            here.isFree(person) &&
+            here.age(person) >= GROWN &&
+            within(here.hour(person), 0.28, 0.95),
+        )
+        .slice(0, inPairs ? 2 : 1);
+      const [first] = crew;
+      if (!first) return;
+      errands.push({
+        kind: 'repair',
+        people: here.take(crew),
+        home: here.homeOf(first)!,
+        to: { structure: structure.id },
+      });
+    }
+  }
+
+  private toNewborns(here: Here, errands: Errand[]): void {
+    for (const child of here.people) {
+      if (!child.bornHere || here.day - child.bornDay >= NEWBORN_DAYS) continue;
+      const house = here.homeOf(child);
+      if (house === undefined) continue;
+      const medic = here.people.find(
+        (person) =>
+          person.occupation === 'medic' &&
+          here.isFree(person) &&
+          here.age(person) >= GROWN &&
+          here.homeOf(person) !== house &&
+          within(here.hour(person), 0.3, 0.8),
+      );
+      if (!medic) return;
+      errands.push({
+        kind: 'newborn',
+        people: here.take([medic]),
+        home: here.homeOf(medic)!,
+        to: { structure: house },
+        about: child.id,
+      });
+    }
+  }
+
+  /** Brothers and sisters go together, and a parent brings the small ones. */
+  private toSchool(here: Here, errands: Errand[], dares: (person: Person) => boolean): void {
+    const schools = here.working.get('school');
+    if (!schools) return;
+    for (const [home, family] of here.houses) {
+      const pupils = family.filter((person) => {
+        const age = here.age(person);
+        if (age < WALKS_ALONG || age >= GROWN || !here.isFree(person) || !dares(person))
+          return false;
+        const hour = here.hour(person);
+        return within(hour, 0.3, 0.37) || within(hour, 0.56, 0.64);
+      });
+      while (pupils.length > 0) {
+        const child = pupils.shift()!;
+        const siblings = pupils.filter((other) => other.parents?.[0] === child.parents?.[0]);
+        // The small ones first, who are not to go alone.
+        const together = [child, ...siblings].sort((a, b) => here.age(a) - here.age(b));
+        const small = together.find((one) => here.age(one) < BROUGHT);
+        const parent = small?.parents
+          ?.filter((id) => here.isHere(id))
+          .map((id) => here.person(id))
+          .find((one) => here.isFree(one) && here.homeOf(one) === home);
+        const group = [...(parent ? [parent] : []), ...together].slice(0, MOST_TOGETHER);
+        for (const one of group) if (pupils.includes(one)) pupils.splice(pupils.indexOf(one), 1);
+        errands.push({
+          kind: 'school',
+          people: here.take(group),
+          home,
+          to: { structure: choiceOf(home, schools) },
+        });
+      }
+    }
+  }
+
+  /**
+   * Whoever is not at home in the evening sees somebody close in another house, or walks with a
+   * partner. Nobody visits a person whom they don't speak to.
+   */
+  private inTheEvening(here: Here, errands: Errand[], dares: (person: Person) => boolean): void {
+    const goesOut = (person: Person): boolean =>
+      here.isFree(person) &&
+      here.age(person) >= GROWN &&
+      within(here.hour(person), 0.68, 0.92) &&
+      here.isOut(person) &&
+      dares(person);
+    for (const person of here.people) {
+      if (!goesOut(person)) continue;
+      const home = here.homeOf(person)!;
+      const partner = here.partnerOf(person);
+      const mate = partner && goesOut(partner) && here.homeOf(partner) === home ? partner : null;
+      const close =
+        luckOutside(person.id) < VISITS
+          ? tiesOf(this.state, person.id, here.day)
+              .filter(({ person: id, speaking }) => {
+                const other = here.person(id);
+                const house = here.homeOf(other);
+                return (
+                  speaking && here.age(other) >= GROWN && house !== undefined && house !== home
+                );
+              })
+              .slice(0, VISITED)
+          : [];
+      if (close.length > 0) {
+        const about = choiceOf(
+          person.id,
+          close.map((tie) => tie.person),
+        );
+        errands.push({
+          kind: 'visit',
+          people: here.take([person, ...(mate ? [mate] : [])]),
+          home,
+          to: { structure: here.homeOf(here.person(about))! },
+          about,
+        });
+      } else if (mate)
+        errands.push({
+          kind: 'square',
+          people: here.take([person, mate]),
+          home,
+          to: { place: 'square' },
+        });
+    }
+  }
+
+  private toWork(here: Here, errands: Errand[], dares: (person: Person) => boolean): void {
+    const groups = new Map<string, { home: number; to: number; people: Person[] }>();
+    for (const person of here.people) {
+      const { occupation } = person;
+      if (!occupation || here.age(person) < GROWN || !here.isFree(person)) continue;
+      if (!within(here.hour(person), 0.28, 0.8) || !here.isOut(person) || !dares(person)) continue;
+      if (luckOutside(person.id) >= (OUTDOOR_TRADES.has(occupation) ? OUTDOOR_WAYS : INDOOR_WAYS))
+        continue;
+      const places = WORKPLACES[occupation].map((kind) => here.working.get(kind)).find(Boolean);
+      if (!places) continue;
+      const home = here.homeOf(person)!;
+      // Whoever shares a house and a trade shares the way.
+      const key = `${home} ${occupation}`;
+      const group = groups.get(key);
+      if (group && group.people.length < 2) group.people.push(person);
+      else
+        groups.set(group ? `${key} ${person.id}` : key, {
+          home,
+          to: choiceOf(home, places),
+          people: [person],
+        });
+    }
+    for (const { home, to, people } of groups.values())
+      errands.push({ kind: 'work', people: here.take(people), home, to: { structure: to } });
+  }
+}

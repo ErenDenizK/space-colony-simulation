@@ -30,8 +30,6 @@ export interface Description {
   outside?: { room: number; lamps: number[] };
   /** Where people walk in and out, if the design can open there. */
   door?: Doorway;
-  /** Where the way from a door that never opens meets the ground. */
-  doorstep?: Point;
 }
 
 export interface Recipe {

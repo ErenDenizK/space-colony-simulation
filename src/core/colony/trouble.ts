@@ -4,6 +4,7 @@ import { loseAir } from './air.ts';
 import {
   countOf,
   currentHome,
+  endStructure,
   eventsOf,
   living,
   luck,
@@ -17,6 +18,7 @@ import { blameLapse, praiseRule, ruleOf } from './rules.ts';
 import type {
   ColonyContext,
   ColonyState,
+  Ending,
   EventCause,
   Shortage,
   ShortageKind,
@@ -55,6 +57,7 @@ export function breakStructure(
 export function ruinStructure(
   context: ColonyContext,
   structure: Structure,
+  ending: Ending,
   causes: EventCause[],
   text: string,
   kind: 'worn-out' | 'abandoned' | 'impact' = 'worn-out',
@@ -69,9 +72,7 @@ export function ruinStructure(
   });
   // What wears out can be emptied in time. What a rock or a fire hits cannot.
   loseAir(context, structure, kind === 'impact' ? 1 : 0.1);
-  setStatus(context.state, structure, 'ruined');
-  structure.condition = 0;
-  structure.brokenBy = event;
+  endStructure(context.state, structure, ending, event);
   return event;
 }
 
