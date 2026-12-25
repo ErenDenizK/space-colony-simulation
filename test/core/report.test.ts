@@ -9,10 +9,12 @@ import {
   recordDeaths,
   setStatus,
 } from '../../src/core/colony/colony.ts';
-import { foundColony } from '../../src/core/colony/engine.ts';
+import { foundColony, runColony } from '../../src/core/colony/engine.ts';
 import { writeReport } from '../../src/core/colony/report.ts';
+import { roomForAll } from '../../src/core/colony/systems/supply.ts';
 import type { ColonyContext, EventCause, ShortageKind } from '../../src/core/colony/types.ts';
 import { createExperiment } from '../../src/core/experiment.ts';
+import { generatePlanet } from '../../src/core/planet/generate.ts';
 import { findPreset } from '../../src/core/planet/presets.ts';
 
 const WHY: EventCause[] = [{ fact: 'It is a test.' }];
@@ -172,6 +174,19 @@ describe('the trail in the report', () => {
     expect(end(23, [gone])).toContain('Before the last ship came, 50 of the 100 people died.');
   });
 
+  it('says how long it took to bring everyone home', () => {
+    const { context, tell, end } = story();
+    const { state } = context;
+    const vote = tell(8, 'decision', 'The colony votes to go home.');
+    let gone = vote;
+    for (const year of [10, 14, 18]) {
+      gone = tell(year, 'departure', 'People board the ship and leave.', [vote]);
+      for (const person of living(state).slice(0, 34))
+        endLife(context, person, 'left', null, 'event' in gone ? gone.event : 0);
+    }
+    expect(end(18, [gone])).toContain('It took 3 ships and 10 years to bring everyone home.');
+  });
+
   it('says how little of the power was left behind dust', () => {
     const { context, tell, dies, end } = story();
     for (const structure of context.state.structures)
@@ -186,5 +201,19 @@ describe('the trail in the report', () => {
     const chain = end(21, [dies(20.1, 90, [dark])]);
     expect(chain.at(-1)).toMatch(/^Without the sun, its 1 reactor could make only \d+% of the/);
     expect(writeReport(context).why).toContain('4 storms');
+  });
+});
+
+describe('a vote to go home', () => {
+  it('promises one ship only where one is enough', () => {
+    const run = runColony(
+      createExperiment(generatePlanet(19), 1, { crew: 300, cargoTonnes: 3_300 }, 25),
+    );
+    const { log } = run.state;
+    const vote = log.find((event) => event.text.startsWith('The colony votes to go home.'))!;
+    const [, said] = /carry (\d+) people/.exec(vote.text)!;
+    expect(Number(said)).toBeGreaterThan(roomForAll(run));
+    const ships = log.filter((event) => event.kind === 'departure' && event.id > vote.id);
+    expect(ships.length).toBeGreaterThan(1);
   });
 });

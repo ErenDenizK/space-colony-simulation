@@ -596,12 +596,17 @@ function fillGaps(state: ColonyState, chain: readonly CauseStep[]): CauseStep[] 
         ({ arrivedDay, end }) => arrivedDay <= event.day && (!end || end.day > event.day),
       );
       const dead = there.filter(({ end }) => end?.kind === 'died' && end.day <= later.day).length;
-      if (dead < there.length * 0.25) return [step];
-      const others = eventsOf(state, 'departure').some(
-        ({ day }) => day > event.day && day < later.day,
-      );
-      const text = `Before the ${others ? 'last ' : ''}ship came, ${dead} of the ${there.length} people died.`;
-      return [step, { day: step.day, text, event: null }];
+      const ships = eventsOf(state, 'departure').filter(
+        ({ day }) => day > event.day && day <= later.day,
+      ).length;
+      const tell = (text: string): CauseStep[] => [step, { day: step.day, text, event: null }];
+      if (dead >= there.length * 0.25)
+        return tell(
+          `Before the ${ships > 1 ? 'last ' : ''}ship came, ${dead} of the ${there.length} people died.`,
+        );
+      if (ships > 1 && days > 3 * DAYS_PER_YEAR)
+        return tell(`It took ${ships} ships and ${spokenDays(days)} to bring everyone home.`);
+      return [step];
     }
     if (event.kind !== 'shortage' || !event.shortage || days < LONG_SHORTAGE) return [step];
     // In a long fall the same shortage comes back. Its length is told once.

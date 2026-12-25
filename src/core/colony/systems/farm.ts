@@ -74,7 +74,8 @@ export const farmSystem: ColonySystem = {
       (!last || state.clock.day - last.day > GREAT_GAP_YEARS * DAYS_PER_YEAR) &&
       rare.chance(GREAT_CHANCE * smoothstep(...GREAT_BEDS, beds));
     const share = great ? 0.62 + 0.32 * ordinary : ordinary;
-    const loss = great ? 'nearly all' : share > 0.65 ? 'most' : share > 0.4 ? 'half' : 'a third';
+    const loss =
+      share > 0.8 ? 'nearly all' : share > 0.65 ? 'most' : share > 0.4 ? 'half' : 'a third';
     const disease = returns ? spores.disease : random.pick(DISEASES);
     const event = record(state, {
       kind: 'blight',
