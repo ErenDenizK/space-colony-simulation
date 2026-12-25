@@ -47,7 +47,7 @@ function unclosed(source: string): string {
 
 /** What the language itself offers, as far as it is used here. */
 const BUILT_IN = new Set(
-  `if for while switch return float int uint bool vec2 vec3 vec4 ivec2 ivec3 ivec4 mat2 mat3 mat4
+  `if for while switch return float int uint bool vec2 vec3 vec4 ivec2 ivec3 ivec4 mat2 mat3 mat4 mat4x3
   abs acos all any asin atan ceil clamp cos cross dFdx dFdy degrees distance dot equal exp exp2
   faceforward floor fract fwidth greaterThan inverse inversesqrt isinf isnan length lessThan log
   log2 max min mix mod normalize not pow radians reflect refract round sign sin smoothstep sqrt
