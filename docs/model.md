@@ -142,7 +142,7 @@ A world can be the moon of a giant, and it can have other planets of its star as
 | Falling stones | The giant pulls more stones in: 1 + 2 (v/12)², with v the speed of the moon in km/s | Derived; the 12 km/s are invented | 3.6 times as many at Europa |
 | Limits, `check.ts` | A moon is lost beyond 0.49 of the giant's [Hill radius][hill], torn apart within the Roche distance, and has no solid ground above 3 W/m² of heat from tides | Theoretical; the 3 W/m² are invented | |
 
-How near the giant stands decides fates. On an airless moon of Jupiter, with 80 people and ships, 8 of 24 colonies lived for 100 years at 9 radii and 20 of 24 at 20 radii, with nothing else changed.
+How near the giant stands decides fates. On an airless moon of Jupiter, with 80 people and ships, 9 of 24 colonies lived for 100 years at 9 radii and 20 of 24 at 20 radii, with nothing else changed.
 
 **The preset Maren is imagined.** Its giant has 3 Jupiter masses and stands 11° wide in the sky, 21 times as wide as our Moon. It gives 1.20 W/m² of the 1.23 W/m² that come from below, a 60-hour day, an eclipse of up to 1.8 hours, and a tide of about 19 meters. Its air stops the belts completely. For its giant, the moon is twice as heavy as theory expects of all moons together, so it is possible but not likely.
 
