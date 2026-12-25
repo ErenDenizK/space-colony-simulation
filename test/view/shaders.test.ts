@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import * as bodies from '../../src/view/shaders/bodies.ts';
+import * as floor from '../../src/view/shaders/floor.ts';
 import * as object from '../../src/view/shaders/object.ts';
 import * as passes from '../../src/view/shaders/passes.ts';
+import * as spray from '../../src/view/shaders/spray.ts';
+import * as settled from '../../src/view/shaders/settled.ts';
 import * as terrain from '../../src/view/shaders/terrain.ts';
+import * as unseen from '../../src/view/shaders/unseen.ts';
 
 /**
  * What every browser with WebGL 2 has to offer, and what a program can count on. Software drawing
@@ -77,6 +81,19 @@ function declared(
   });
 }
 
+/** Brackets that stay open, or the first one that closes nothing. Merges leave them behind. */
+function unclosed(source: string): string {
+  const pairs: Record<string, string> = { ')': '(', ']': '[', '}': '{' };
+  let open = '';
+  for (const [one] of source.matchAll(/[()[\]{}]/g)) {
+    const opened = pairs[one];
+    if (opened === undefined) open += one;
+    else if (open.endsWith(opened)) open = open.slice(0, -1);
+    else return one;
+  }
+  return open;
+}
+
 const sum = (list: { size: number }[]): number => list.reduce((total, { size }) => total + size, 0);
 
 /** Every way in which a program is built: each switch that it asks for, on and off. */
@@ -86,10 +103,13 @@ function variants(source: string): Defines[] {
   if (asks('BAR')) shapes.push({ BAR: 'NEAR' }, { BAR: 'FAR' });
   if (asks('FILM')) shapes.push({ FILM: '1' });
   if (asks('SEA')) shapes.push({ SEA: '1' });
+  if (asks('FINE')) shapes.push({ FINE: '1' }, { FINE: '1', SEA: '1' });
+  for (const layer of ['WAYS', 'SWEPT', 'THAWED', 'PAD'])
+    if (asks(layer)) shapes.push({ [layer]: '1' }, { [layer]: '1', CLEARS: '1' });
   return asks('HOSTED') ? shapes.flatMap((shape) => [shape, { ...shape, HOSTED: '1' }]) : shapes;
 }
 
-const programs = [bodies, object, passes, terrain].flatMap((file) =>
+const programs = [bodies, floor, object, passes, settled, spray, terrain, unseen].flatMap((file) =>
   Object.entries(file).filter(
     (entry): entry is [string, string] =>
       typeof entry[1] === 'string' && entry[1].includes('void main'),
@@ -99,7 +119,9 @@ const programs = [bodies, object, passes, terrain].flatMap((file) =>
 describe('programs for the graphics card', () => {
   it('are all looked at', () => {
     expect(programs.length).toBeGreaterThan(12);
-    const known = new Set(['BAR', 'FILM', 'HOSTED', 'SEA', 'NEAR', 'FAR', 'defined']);
+    const known = new Set(
+      'BAR FILM HOSTED SEA NEAR FAR FINE WAYS SWEPT THAWED PAD CLEARS SOILED defined'.split(' '),
+    );
     for (const [name, source] of programs)
       for (const [, condition] of source.matchAll(/^\s*#\s*(?:if|ifdef|ifndef|elif)\s+(.*)$/gm))
         for (const [word] of condition!.matchAll(/\b[A-Za-z_]\w*/g))
@@ -113,6 +135,11 @@ describe('programs for the graphics card', () => {
       const isTexture = ({ type }: { type: string }): boolean => type.includes('sampler');
       const isVertex = name.includes('VERTEX');
       const what = `${name} ${JSON.stringify(defines)}`;
+      expect(unclosed(text), `brackets of ${what}`).toBe('');
+      const names = [...text.matchAll(/^\s*uniform\b.*?(\w+)(?:\[\w+\])?;/gm)].map(
+        ([, one]) => one,
+      );
+      expect(names, `uniforms of ${what}`).toEqual([...new Set(names)]);
       expect(sum(uniforms.filter(isTexture)), `textures of ${what}`).toBeLessThanOrEqual(
         LEAST.textures,
       );

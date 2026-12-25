@@ -1,0 +1,252 @@
+import { type Color, Vector3 } from 'three';
+import {
+  gridSurface,
+  orientOutward,
+  type PartBin,
+  place,
+  rod,
+  rope,
+  roundedRectangle,
+  softBox,
+  turned,
+} from '../../kit/shapes';
+import { blend, PALETTE, shade } from '../../kit/palette';
+
+/**
+ * Small things of a household. They follow the ones in house B, whose room keeps them to itself, so
+ * that a cup is the same cup wherever people carry it.
+ */
+
+export const at = (x: number, y: number, z: number): Vector3 => new Vector3(x, y, z);
+const from = at;
+const COOL = blend(PALETTE.shell, PALETTE.linen, 0.26);
+
+/** A stuffed cushion: round corners, a dent where somebody leaned, and a piped seam. */
+export function addCushion(
+  parts: PartBin,
+  size: [number, number, number],
+  center: [number, number, number],
+  color: Color,
+  rotation: [number, number, number] = [0, 0, 0],
+  isClose = false,
+): void {
+  const [width, height, depth] = size;
+  const corner = Math.min(width, depth) * 0.24;
+  const outline = roundedRectangle(width, depth, corner, isClose ? 5 : 3, isClose ? 3 : 2);
+  const rings = isClose ? 5 : 3;
+  const at = (ring: number, index: number, face: 1 | -1): Vector3 => {
+    const v = ring / rings;
+    const reach = Math.sin((v * Math.PI) / 2);
+    const p = outline[index % outline.length]!;
+    // The stuffing never fills the corners, so the sides draw in between them.
+    const along = Math.abs((p.x / width) * 2) ** 3 * Math.abs((p.y / depth) * 2) ** 3;
+    const drawn = 1 - 0.05 * (1 - along) * v;
+    const [x, z] = [p.x * reach * drawn, p.y * reach * drawn];
+    const full = Math.cos((v * Math.PI) / 2) ** 0.72;
+    const crease = 0.05 * v * v * (1 - v) * 4 * Math.sin(index * 1.9);
+    const dent =
+      face === 1 ? 0.34 * Math.exp(-(((x / width) * 4) ** 2 + ((z / depth) * 3.4) ** 2)) : 0;
+    return from(x, (face * height * (full * (1 - dent) + crease * full)) / 2, z);
+  };
+  const row = (ring: number, face: 1 | -1): Vector3[] =>
+    outline.map((_, index) => at(ring, index, face));
+  const rows = [
+    ...Array.from({ length: rings + 1 }, (_, ring) => row(ring, 1)),
+    ...Array.from({ length: rings }, (_, ring) => row(rings - 1 - ring, -1)),
+  ];
+  parts.add(
+    'room',
+    place(orientOutward(gridSurface(rows, { closed: true })), center, rotation),
+    color,
+  );
+  parts.add(
+    'room',
+    place(rope(row(rings, 1), 0.0065, isClose ? 5 : 4, true), center, rotation),
+    shade(color, 0.86),
+  );
+}
+
+/** A mattress or a thick blanket: a slab with full, round ends. */
+export function addMattress(
+  parts: PartBin,
+  size: [number, number, number],
+  center: [number, number, number],
+  color: Color,
+): void {
+  parts.add('room', softBox(size, center, Math.min(...size) * 0.46, [0, 0, 0], 2), color);
+}
+
+/** Cloth that hangs over an edge, with folds that open toward the hem. */
+export function drape(
+  top: [Vector3, Vector3],
+  over: Vector3,
+  drop: number,
+  folds: number,
+  depth: number,
+): ReturnType<typeof gridSurface> {
+  const columns = 26;
+  const rows: Vector3[][] = [];
+  const along = top[1].clone().sub(top[0]);
+  const out = over.clone().normalize();
+  for (let r = 0; r <= 6; r += 1) {
+    const v = r / 6;
+    rows.push(
+      Array.from({ length: columns + 1 }, (_, c) => {
+        const u = c / columns;
+        const wave = Math.sin(u * folds * Math.PI * 2 + Math.sin(u * 7) * 0.8);
+        return top[0]
+          .clone()
+          .addScaledVector(along, u)
+          .addScaledVector(out, wave * depth * (0.35 + 0.65 * v))
+          .add(from(0, -drop * v - 0.012 * wave * v, 0));
+      }),
+    );
+  }
+  return gridSurface(rows);
+}
+
+export const book = (
+  parts: PartBin,
+  at: [number, number, number],
+  size: [number, number, number],
+  color: Color,
+  turn = 0,
+): void => {
+  parts.add('room', softBox(size, at, 0.004, [0, turn, 0]), color);
+};
+
+export function mug(parts: PartBin, x: number, y: number, z: number, color: Color): void {
+  parts.add(
+    'room',
+    turned(
+      [
+        [0.03, 0],
+        [0.036, 0.006],
+        [0.038, 0.085],
+        [0.033, 0.085],
+        [0.031, 0.02],
+      ],
+      [x, y, z],
+      14,
+    ),
+    color,
+  );
+  const handle = Array.from({ length: 7 }, (_, i) => {
+    const angle = -Math.PI / 2 + (i / 6) * Math.PI;
+    return from(x + 0.036 + Math.cos(angle) * 0.026, y + 0.045 + Math.sin(angle) * 0.026, z);
+  });
+  parts.add('room', rope(handle, 0.005, 5), color);
+}
+
+/** Leaves are curved strips with a folded middle. They throw the shadows on the ground outside. */
+export function plant(
+  parts: PartBin,
+  at: Vector3,
+  options: {
+    leaves: number;
+    height: number;
+    reach: number;
+    width: number;
+    droop: number;
+    seed: number;
+  },
+): void {
+  const { leaves, height, reach, width, droop, seed } = options;
+  for (let leaf = 0; leaf < leaves; leaf += 1) {
+    const share = leaf / leaves;
+    const angle = leaf * 2.4 + seed;
+    const rise = height * (0.45 + 0.6 * ((share * 7.3 + seed) % 1));
+    const outward = from(Math.cos(angle), 0, Math.sin(angle) * 0.75);
+    const across = from(-Math.sin(angle), 0, Math.cos(angle));
+    const length = reach * (0.65 + 0.5 * ((share * 4.1 + seed * 2) % 1));
+    const stem: Vector3[] = [];
+    const rows: Vector3[][] = [];
+    const curve = (u: number): Vector3 =>
+      at
+        .clone()
+        .addScaledVector(outward, length * (0.12 * u + 0.88 * u * u))
+        .add(from(0, rise * Math.sin(Math.min(1, u * 1.15) * Math.PI * 0.5) - droop * u ** 3, 0));
+    const joints = width > 0.03 ? 7 : 4;
+    for (let i = 0; i <= joints; i += 1) stem.push(curve((i / joints) * 0.5));
+    const lengthwise = width > 0.03 ? 11 : 6;
+    const lanes = width > 0.03 ? [-1, -0.55, 0, 0.55, 1] : [-1, 0, 1];
+    for (let i = 0; i <= lengthwise; i += 1) {
+      const v = i / lengthwise;
+      // Broad below the middle, drawn out to a point.
+      const half = width * 3 * v ** 0.65 * (1 - v) + 0.0008;
+      const middle = curve(0.46 + 0.54 * v);
+      const ahead = curve(0.47 + 0.54 * v).sub(curve(0.45 + 0.54 * v));
+      const up = across.clone().cross(ahead).normalize();
+      if (up.y < 0) up.negate();
+      // Both halves rise from the midrib and roll down again at the edge.
+      rows.push(
+        lanes.map((lane) => {
+          const a = Math.abs(lane);
+          const wave = 0.07 * a * a * Math.sin(v * 9 + leaf + (lane > 0 ? 1.4 : 0));
+          return middle
+            .clone()
+            .addScaledVector(across, half * lane * 0.96)
+            .addScaledVector(up, half * (0.62 * a - 0.5 * a ** 3 + wave));
+        }),
+      );
+    }
+    const color = blend(PALETTE.leafDark, PALETTE.leaf, (share * 5.7) % 1);
+    parts.add(
+      'room',
+      rope(stem, (u) => 0.0068 - 0.003 * u, width > 0.03 ? 5 : 3),
+      PALETTE.leafDark,
+    );
+    parts.add('room', gridSurface(rows), (_position, _normal, index) =>
+      // The midrib is paler than the leaf.
+      shade(color, index % lanes.length === (lanes.length - 1) / 2 ? 1.28 : 1),
+    );
+  }
+}
+
+export function pot(
+  parts: PartBin,
+  at: Vector3,
+  radius: number,
+  height: number,
+  color: Color,
+): void {
+  parts.add(
+    'room',
+    turned(
+      [
+        [radius * 0.68, 0],
+        [radius * 0.92, height * 0.8],
+        [radius * 1.05, height * 0.8],
+        [radius * 1.05, height],
+        [radius * 0.9, height],
+        [radius * 0.86, height * 0.86],
+      ],
+      at.toArray(),
+      18,
+    ),
+    color,
+  );
+}
+
+/** A small receiver with a cloth front, a dial, and an antenna bent by many hands. */
+export function addRadio(parts: PartBin, at: Vector3): void {
+  const { x, y, z } = at;
+  const face = z + 0.048;
+  parts.add('room', softBox([0.27, 0.15, 0.09], [x, y + 0.077, z], 0.026, [0, 0, 0], 3), COOL);
+  parts.add(
+    'room',
+    softBox([0.13, 0.1, 0.012], [x - 0.045, y + 0.078, face - 0.002], 0.0055),
+    PALETTE.linen,
+  );
+  for (const dy of [0.05, 0.106])
+    parts.add(
+      'room',
+      rod(from(x + 0.078, y + dy, face - 0.006), from(x + 0.078, y + dy, face + 0.014), 0.017, 14),
+      dy > 0.1 ? PALETTE.accent : PALETTE.fitting,
+    );
+  parts.add(
+    'room',
+    rod(from(x + 0.11, y + 0.14, z - 0.02), from(x + 0.19, y + 0.39, z - 0.05), 0.003, 6),
+    PALETTE.steel,
+  );
+}

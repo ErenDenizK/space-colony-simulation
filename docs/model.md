@@ -18,7 +18,7 @@ Every rule carries one of the four labels that the project uses:
 ## How a run works
 
 - An experiment is a planet, a colony, a seed, a duration, and dated interventions. `foundColony` in `src/core/colony/engine.ts` lands the first ship.
-- Time advances in steps of ten Earth days. In each step, the 22 systems listed in `SYSTEMS` run in a fixed order: interventions, environment, giant, supply, labor, power, farm, life support, lift, industry, maintenance, nitrogen, fire, construction, planner, health, population, society, council, rules, retreat, chronicle.
+- Time advances in steps of ten Earth days. In each step, the 23 systems listed in `SYSTEMS` run in a fixed order: interventions, environment, giant, supply, labor, power, farm, life support, lift, industry, maintenance, nitrogen, fire, construction, planner, health, population, ties, society, council, rules, retreat, chronicle.
 - Every event records at least one cause: an earlier event or a plain fact. The final report follows these causes back to a root.
 - Stocks change only through `move`, which books each kilogram under a reason. The books always balance, but they are not a closed mass balance. Harvested food, for example, appears without using up carbon or an equal mass of water, and buildings that are taken apart can return more electronics than simple controls had used.
 - Random numbers are looked up by seed, planet, purpose, step, and entity. A changed decision therefore doesn't reshuffle unrelated luck, and one seed gives each planet its own people. Editing a parameter keeps the planet's name in the key, so the people stay the same. The core uses its own `sin`, `exp`, and `log`, so that every browser can give the same result.
@@ -178,6 +178,7 @@ A world can be the moon of a giant, and it can have other planets of its star as
 | Work under the belts | 4.8 hours a day outside, behind 10 g/cm² of a cab, and at most 50 mSv a year. What does not fit is not done, and a quarter of the work goes on by machine | The limit is that for workers on Earth, from memory. Hours, cab, and quarter are invented | Io, Europa, and Ganymede 25%, Callisto 100% |
 | Magnetic fields | A field turns cosmic rays away below 14.9 GV × cos⁴(latitude) × strength; the giant's field helps. Air stops the slow ones anyway, so under one bar a field changes little | The limit is measured for Earth; the shape of the factor is ours. It gives low orbits near the equator about half the dose of steep ones, as reported | With Earth's field and no air: 35 mSv a year at the equator, 129 at 45°, 296 at 65° |
 | Lights in the sky | They stand where field lines reach the edge of the field: 72° on Earth, 42° on a moon like Ganymede, which has its own small bubble inside the field of its giant | Derived for Earth. Seen at Ganymede at about 40 to 50° (from memory). The wind of a star is taken to grow with its surface, an estimate | Only the picture uses it |
+| Color of a giant | From the temperature of its cloud tops: cream and brown with ammonia clouds near 120 K, white over gray-blue with water clouds near 240 K, clear dark blue from 360 K | The classes follow theory (Sudarsky), from memory. **The colors themselves and the pattern of the stripes are invented** | Only the picture uses it. No giant with water clouds has been seen up close |
 | Falling stones | The giant pulls more stones in: 1 + 2 (v/12)², with v the speed of the moon in km/s | Derived; the 12 km/s are invented | 3.6 times as many at Europa |
 | Limits, `check.ts` | A moon is lost beyond 0.49 of the giant's [Hill radius][hill], torn apart within the Roche distance, and has no solid ground above 3 W/m² of heat from tides | Theoretical; the 3 W/m² are invented | |
 
@@ -199,16 +200,16 @@ Systems are in `src/core/colony/systems`. What can be built, and its masses, lab
 |---|---|---|
 | Air, `life-support.ts` | 0.84 kg of oxygen per person and day; 7 kWh and 1.125 kg of water per kilogram made | Theoretical: planning values of [0.82][oxygen] to [0.89 kg][simoc]. The energy is from memory; the physical floor is 5 kWh. The water ratio is derived. Where people can breathe the air outside, nobody makes oxygen: 0.16 to 0.4 bar of oxygen, less than 0.01 bar of carbon dioxide, less than 3.5 bar of nitrogen |
 | | Crops return up to 75% of breathing, in proportion to the harvest | Invented |
-| Leaks, `air.ts` | A new building loses 0.01% of its air a day, a worn-out one 3.5 times as much, times the relative pressure difference from 0.6 bar (a tenth where the air outside is denser, up to 4 bar), times 1.2 to 0.4 with growing knowledge. A house holds 400 m³, a greenhouse 1,800 m³. Panels and turbines hold no air | The rate is Theoretical: [the same as a study of closed habitats][leak], which puts the space station at 0.06 to 0.23 kg a day in quiet times. We read only an excerpt. Volumes and the effect of age are invented |
+| Leaks, `air.ts` | A new building loses 0.01% of its air a day, a worn-out one 3.5 times as much, times how much harder the rooms push out than the air outside pushes in, from 0.6 bar, and at least a tenth of that where the air outside is as dense or denser, times 1.2 to 0.4 with growing knowledge. A house holds 400 m³, a greenhouse 1,800 m³. Panels and turbines hold no air | The rate is Theoretical: [the same as a study of closed habitats][leak], which puts the space station at 0.06 to 0.23 kg a day in quiet times. We read only an excerpt. Volumes and the effect of age are invented |
 | Nitrogen, `nitrogen.ts` | Rooms hold 0.21 bar of oxygen and 0.39 bar of nitrogen. Each new room has to be filled, 180 kg for a house and 900 kg for a greenhouse with its beds. Besides leaks, airlocks lose 10 g per person and day, and the beds 2.4 g | The mix is close to [NASA's 0.56 bar with 34% oxygen][atmosphere]. Losses are invented; [one exit from the station costs about 1.6 kg of air][airlock]. Excerpts only |
-| | Oxygen plants also press nitrogen out of the air outside, if one plant gets at least 1 kg a day. Frozen nitrogen gives 0.25 kg for each kilogram of ice that the water plants could win. Old ice below 150 K gives 8 g per kilogram, from 1% of ammonia. Bare rock gives nothing. Wherever the air outside has none, the first ship carries 2.5% of its cargo as a reserve, or 7% if no other ship will come | Derived from the planet's gases, pressure, and frost. Yields are invented, except the ammonia: [about 0.8% in comets][ammonia], excerpt only |
-| | A council first counts every use of an airlock, which cuts leaks to 55% and costs work. Then it asks for nitrogen on ships, stops building houses, and closes rooms. A bold council lets the rooms fall to 55% of their nitrogen first, a careful one closes some as soon as they are no longer full | Invented |
-| Fire, `fire.ts` | The usual mix has 35% oxygen, and at 80% of the nitrogen it has 40%. Up to there, fires stay small. At 50% oxygen, each building has a great fire 0.0016 times a year, and the rate grows with the square of the excess. A fire can reach five more buildings | Invented. NASA [tests materials up to 37%][oxygen-fire], excerpt only. No limit for a whole town is known to us |
+| | A colony takes the cheapest source that its world offers. Oxygen plants press nitrogen out of the air outside, if one plant gets at least 1 kg a day and it costs less than digging, and never above 50 kWh per kilogram (Mars 4.2, Venus 0.9). Frozen nitrogen gives 0.25 kg for each kilogram of ice, but only on ground that is itself colder than 77 K, so that the frost lies where people live. Old ice below 150 K gives 8 g per kilogram, from 1% of ammonia. Bare rock gives nothing. Wherever the air outside has none, the first ship carries 2.5% of its cargo as a reserve, or 7% if no other ship will come | Derived from the planet's gases, pressure, and frost. Yields and the cost limit are invented, except the ammonia: [about 0.8% in comets][ammonia], excerpt only |
+| | A council first counts every use of an airlock, which cuts leaks to 55% and costs work. Then it asks for nitrogen on ships, stops building houses, and closes rooms. A bold council lets the rooms fall to 55% of their nitrogen first, a careful one closes some as soon as they are no longer full | Invented. The 55% is what the council aims at, not a floor: it can close at most a quarter of the houses in a year, and keeps the beds that feed people, so the filling of a dying colony drifts well below it, down to 14% in the worst runs, and people burn |
+| Fire, `fire.ts` | The usual mix has 35% oxygen, and at 80% of the nitrogen it has 40%. Below 37% this model has no great fires. At 50% oxygen, each building has a great fire 0.0016 times a year, and the rate grows with the square of the share above 37%. A fire can reach five more buildings | Invented, and optimistic below 37%: NASA plans for 34% in thin air and [tests materials up to 37%][oxygen-fire] (excerpt only), where things already catch fire sooner than on Earth. No limit for a whole town is known to us |
 | Water, `life-support.ts` | 0.9 kg per person and day lost for good, 22 kg per greenhouse | Invented, and pessimistic: the space station [recovers 98%][water], which would lose less than 0.1 kg |
 | Food, `life-support.ts` | 0.62 kg of dry food per person and day; a 600 m² greenhouse feeds 12 | Theoretical: [0.62 kg][food] and [about 50 m² per person][area] |
 | | Food target of 110 to 410 days, depending on caution | Invented |
 | Crop disease, `farm.ts` | 0.045 outbreaks a year at four greenhouses, taking 25% to 80% of the harvest for 80 to 210 days. For three years afterward, the same disease can return, 0.42 times a year where nobody knows better | Invented. No closed farm ran long enough to know |
-| | In a large farm, up to 35% of new outbreaks take 70% to 88% of the harvest and last 170 to 540 days. The chance grows between 12 and 70 greenhouses, and none follows for 20 years | Theoretical that one plant in every bed falls to one disease; the numbers are invented |
+| | In a large farm, up to 35% of new outbreaks are a gray mold or a root rot that no crop is safe from. It takes 35% to 52% of the first sowing, 70% to 92% of the next, and 25% to 50% of the one after that, with 280 to 440 days between sowings. The chance grows between 12 and 70 greenhouses, and none follows for 20 years | Theoretical in shape: [root rot swims from plant to plant wherever the beds share their water, and losses run from slight to total][root-rot] (excerpt only), and the [Irish potato blight took a third to a half of the first harvest, three quarters or more of the second, and came back after a better year][famine] (excerpt only). The numbers are invented |
 | Power, `power.ts` | 1.7 kW per person; 80 kW of lamps per greenhouse; life support first, then farms, then industry | Living power is invented. The lamps match [0.2 kW/m² for 16 hours][lamps], an illustrative assumption |
 | | Solar field: 2,000 m² at 24%. On Mars, 72 kW | Invented. On dry ground with air, output falls to 55% when no engineer is left to wipe off dust. Measured losses are [0.2% a sol][panel-dust]; here dust doesn't build up over time |
 | | Reactor: 150 kW for 14 years, about 80 kg of imports per kW, and 64 kg packed for the first ship | Optimistic: a study has [40 kW, 6.6 tonnes, and 8 years][reactor], or 165 kg per kW |
@@ -253,15 +254,19 @@ The first ship is part of `foundColony`. Its stores aim at 640 days of food, 130
 | Flares, `environment.ts`, `planet/rays.ts` | A strong flare gives 1,500 mSv outside, without air or field, at Earth's distance, falling as 1/(1 + x/2)² with x g/cm² of cover. A field counts as the cover that stops the same protons. Under two meters of soil hardly anything is left. Whoever is outside gets 4% of the storm on the way home, and up to 12% near a star, where the warning is short. The chance of death reaches one half at 4 Sv in one flare. Currents also burn out machines with long cables | The range of protons is derived. The 1,500 are from memory and good to a factor of three. A warning of 60 minutes at Earth's distance is reported as 30 to 90; the way home of 30 minutes and the storm of six hours are invented |
 | Accidents, `health.ts` | 0.11% a year, times trade, outside danger, storms, fatigue, and skill. As knowledge grows, accidents and leaks kill fewer people, down to 0.4 times as many | Invented, and about eight times [US mining at 0.014%][mining] before the multipliers |
 | Outbreaks, `health.ts` | 0.045 a year at 30 people, more in crowds and after a ship; 20 to 70 days | Invented |
-| Plagues, `health.ts` | From 150 people on, and fully at 1,200, one outbreak in seven is a new illness that nobody has any defense against. It lasts 60 to 130 days and often kills a tenth to a third. A careful council slows it by up to a third. None follows for 25 years | Theoretical that crowd diseases need many people to keep going; the numbers are invented |
+| Plagues, `health.ts` | From 150 people on, and fully at 1,200, one outbreak in seven is an illness that nobody here can fight. Within three years of a ship it is a germ from outside that nobody has met; otherwise it is an old illness that the last medicines no longer hold. It lasts 60 to 130 days and often kills a tenth to a third. A careful council slows it by up to a third. None follows for 25 years | Theoretical that a town of a few hundred is far too small to keep a crowd disease going by itself: on [Tristan da Cunha colds came with the ships][colds], and influenza found almost everyone after nine years without it (excerpts only). That a resistant germ fills that place is invented, and so are the numbers |
 | Lost rows, `trouble.ts` | Where the air outside is thin or very dense, one house breakdown in four is a hole. In 6% of those, the door to the next house does not close, and the whole row loses its air. A row holds as many houses as the square root of their number, and up to half of its people die, fewer as knowledge grows | Derived length, as in a square town with as many rows as houses in a row; the rest is invented |
-| Hunger, thirst, bad air, `life-support.ts` | Each person has a fixed frailty for hunger. Thirst and bad air kill by chance, in proportion to what is missing | Invented |
+| Hunger, thirst, bad air, `life-support.ts` | A body goes without 40% of its food for a long time, growing thin and weak. Below that it starves, and the loss of strength goes with the square of what is missing: without any food at all, about two months; on two thirds of a ration, years. Each person has a fixed frailty, and the old and the small lose 1.4 times as fast. Thirst and bad air kill by chance, in proportion to what is missing | Invented in detail, but fitted to the [Minnesota experiment][starvation], where men lived 24 weeks on 1,570 kcal instead of 3,468 and their basal rate fell by about 40% (excerpt only) |
 | Cold and heat, `life-support.ts` | Below 80% of life-support power, people share a few warm rooms and slowly weaken. Below 45%, they start to die. A mild climate softens both | Invented |
 | Birth, `population.ts` | Partnered women from 20 to 43; more with ambition, morale, and room; less with hunger. Weak gravity, strong gravity, and radiation make pregnancies fail: 78% end well on Mars, 88% on the starless planet | Invented. Nobody knows the effect of weak gravity. The radiation is the 24% that reaches people behind their walls |
 | Homes, `homes.ts` | Five beds a house, eight at worst. Partners and their children under 18 move as one household. People move to marry, to take an empty house from 21, out of a crowded one, or out of one that is gone or has been broken for 60 days, and go back when it works. A grown child without a house of its own gets a parent's | Invented |
+| Friends, `ties.ts` | Everybody has room for one to five friends for life, on top of the family. They come from the same ship, the same house, the same work, childhood, or the one who taught the trade. Whoever has room finds one with a chance of 20% a quarter | Measured that people have [about five close ones][layers], and that adults in Honduran villages name [about 4.3 ties and 0.67 bad ones][villages]; that is our division of the totals. The chances are invented |
+| Grief, `ties.ts` | A death takes 2.2 from the morale of all others together. A partner carries up to 0.55 of it, a child, parent, sibling, or friend 0.1 to 0.5, and everybody shares the rest. Somebody who goes home is missed half as much, by those who were close only. It fades to a third in 420 days | Measured that a friend's death is felt for [at least four years][friend]; the numbers are invented |
+| Death after a loss, `ties.ts` | Natural death is 41% more likely for half a year after a partner's death, and 14% more after that. Whoever has nobody dies half as often again | Measured: [widows and widowers][widows], and [people with few ties][ties]. The second is a ratio of odds over many kinds of ties, used here as a ratio of risks |
+| Quarrels, `ties.ts` | After one death in four, the closest blames somebody, if there is anybody to blame: a workmate, a medic, an engineer, the leader, or whoever let a rule go. They stop speaking. Friends of both may take a side. It ends with 1.2% a quarter, or with one half at a grave where both stand. It costs no work and causes no accident | Invented |
 | Morale, `society.ts` | Rests near 0.68, lowered by shortages, grief, rationing, darkness, isolation, and by empty streets: 0.2 times the square of the share of people lost since the best of the last 20 years. Raised by family | Invented |
 | Strikes, `society.ts` | From 30 people when morale is at most 0.36; half the work stops for 20 to 60 days. Then the next council gets 900 days | Invented |
-| Leaving, `society.ts` | If a ship is due, a vote can pass when morale is below 0.26; below 0.5 once half of the people are gone; or below 0.52 in a town of fewer than 150 whose spares have been short for 400 days. If the ship brings those spares, people vote again and may stay | Invented |
+| Leaving, `society.ts` | If a ship is due, a vote can pass when more than half of the grown-ups have a morale below 0.26; below 0.5 once half of the people are gone; or below 0.52 in a town of fewer than 150 whose spares have been short for 400 days. If the ship brings those spares, people vote again and may stay. Without a vote, up to 12 people take each ship. A family thinks of it when the lowest morale in it is below 0.38. That line moves by up to 0.1, up when their close ones go or have gone within four years, down when they stay | Invented. That people follow others who leave is measured among [Swedish emigrants][emigrants], without a number that fits here |
 | Knowledge, `society.ts` | One number from 0 to 1. Experts and schools raise it toward what they can hold between them: 0.35 + 0.65 × (1 − exp(−experts / 24)). Above that, it fades by up to 4.5% a year of the difference | Theoretical. That small, cut-off groups lose crafts is an [idea from anthropology][tasmania] that others [dispute][vaesen]; the numbers are invented. Knowledge improves harvests, power, work, and repairs |
 | Caution, `society.ts` | Disasters raise it; quiet years pull it back toward three quarters of the council's wish over about 11 years | Invented |
 | Rules, `rules.ts` | See [below](#rules-that-blows-leave-behind) | Invented |
@@ -287,7 +292,7 @@ A blow that kills enough people within 500 days makes a rule. Every rule costs s
 | Rule | Made after | What it costs | What it saves |
 |---|---|---|---|
 | Second door | 3 deaths and 1% of the people, behind walls that lose their air | 3.65 days of work and 45 kg of parts a year for each house | No row is lost |
-| Sealed store | 3 deaths and 1%, of hunger | 15% of the store spoils each year, about 27 days of food | 180 more days of food |
+| Sealed store | 3 deaths and 1%, of hunger | 3% of the store spoils each year, about 5 days of food | 180 more days of food |
 | Never alone | 3 deaths and 0.8%, in accidents | 7% of the work of builders, miners, and engineers | Half of the accidents |
 | Distance | 3 deaths and 1.2%, in outbreaks | 1.5% of all work, and 4% more homes | Illness spreads half as fast |
 
@@ -315,7 +320,11 @@ This changes no run. It decides only which cause the log names first, and what t
 - `burden.ts` names the heaviest burden behind a shortage of parts or electronics, such as weak generators, strong gravity, or fast growth. Where a quarter of the people died or left within eight years, that comes first. Ships that no longer come count for twelve years, until one lands that left after the cut.
 - Where the belts of a giant keep people inside, a shortage of parts or power names them. The log tells of the rays on the first day.
 - A quake names the giant, or the star, where more than half of the heat below comes from its tides.
-- A parts shortage names a power cut first only if it has lasted more than 90 days.
+- A parts shortage weighs its reasons in kilograms: the spares that the ships would have brought since they stopped, those that empty workshops did not make, and those that a power cut cost. The largest comes first. A power cut counts only after 90 days.
+- A shortage that takes a fifth more of the need than on the day it began is told again, with the later blow as its reason, and whatever follows points to that line instead of the first one. When the blow passes, the trail goes back to the first line.
+- Workshops that stand half empty for five hundred days become a line of their own, with how many people are past sixty-two and how many are children. A store of spares that has fallen for two years and holds less than two years of upkeep becomes a warning. Where reactors are the only power and no ship will bring fuel, the colony is told about four years before the last of it burns.
+- A flare says that not everyone was fast enough only if someone died of it, and otherwise that everyone got below in time, or came back ill.
+- A town that died out after most of its people had gone home says so in its headline.
 - An empty food store names what took most of the harvest: a disease now or in the last 500 days, too few or worn greenhouses, too little power, or too few hands. Diseases and power cuts count in full only after 180 days, because a store that holds months empties slowly.
 - A vote to go home says whether one ship is enough. It names a day first on which more than 6% of the people died.
 - `report.ts` tells a wave of broken machines as one, says how long a shortage had lasted before it did harm, and how many died or how many ships it took after a vote. It names the greatest blow of a famine, with the number that the summary gives.
@@ -323,19 +332,37 @@ This changes no run. It decides only which cause the log names first, and what t
 
 ### How large towns end
 
-The four presets and 40 imagined planets, two seeds, and crews of 24, 80, 200, and 300 with 11 tonnes of cargo a head, at least 260: 352 runs of 100 years. A large town is one that passed 200 people and grew by a quarter. "Before" is the version without rules after blows, nitrogen, and homes that stay in a family.
+The four presets and 40 imagined planets, seeds 3 and 4, and crews of 24, 80, 200, and 300 with 11
+tonnes of cargo a head, at least 260: 352 runs of 100 years. A large town is one that passed 200
+people and grew by a quarter. "Before" is the same 352 runs with the version of the last batch. The
+figures of earlier batches were measured with seeds 1 and 2, so they are not the same runs.
 
 | | Before | Now |
 |---|---|---|
-| Large towns that ended or were abandoned | 56 of 223, 25% | 62 of 223, 28% |
-| Of those, landed with 24 or 80 people | 5 of 66 | 7 of 67 |
-| Colonies that never passed 200 people and ended | 101 of 110 | 102 of 109 |
-| Presets with their ordinary cargo and crews of 24, 50, and 80, eight seeds | 45 of 96 | 45 of 96 |
-| Large towns whose trail begins more than ten years before the end | 30 of 56 | 29 of 62 |
+| Large towns that ended or were abandoned | 73 of 224, 33% | 69 of 225, 31% |
+| Of those, landed with 24 or 80 people | 8 of 67 | 8 of 67 |
+| Colonies that never passed 200 people and ended | 99 of 110 | 101 of 109 |
+| Presets with their ordinary cargo and crews of 24, 50, and 80, eight seeds | 37 of 96 | 36 of 96 |
+| Of the large towns that ended, those whose first cause lies more than ten years before the last day | 34 of 73 | 28 of 69 |
+| Of those, more than ten years before half of the people were gone | 7 of 73 | 7 of 69 |
+| Of those, half of the people gone within two years of the last good year | 57 of 73 | 52 of 69 |
 
-The trails of the 62 begin with a shortage of spares in 20, a crop disease in 12, a breakdown in 12, a lack of power in 5, the end of support from home in 4, and others in 9. No first cause stands behind more than a third. How people die is less varied: hunger took the most in 46 of the 62, against 29 of 56 before. Spare oxygen plants made suffocation rarer, and whatever fails slowly now ends in an empty store.
+The first causes of the 69 are a crop disease in 13, one machine that broke in 13, a storm in 12, a
+warning that the colony was given in 11 (empty workshops, thinning shelves, the last reactor fuel),
+a shortage of spares in 9, something worn out in 4, an illness in 3, and one each in 4 more. No
+first cause stands behind more than a fifth. How people die is less varied: hunger took the most in
+41 of the 69, bad air in 13, and cold in 6.
 
-Historical settlements such as [Jamestown][jamestown] failed through a similar mix of late ships, hunger, and disease. No number here was fitted to them.
+**A town that loses its farm or its power falls within a year, and the model does not hide it.** The
+trail now reaches years back, but the last part is short: half of the towns that ended lost half of
+their people within half a year of their last good year. Where a dust storm takes the only power, or
+a disease the whole harvest, there is no slower path: people die of cold or hunger in weeks. Hunger
+itself is slower than it was, because a body can go without 40% of its food, so a town that keeps
+part of its harvest now shrinks and lives on instead of dying. The runs in which that happens show
+up as towns that are alive at year 100 with a third of their people.
+
+Historical settlements such as [Jamestown][jamestown] failed through a similar mix of late ships,
+hunger, and disease. No number here was fitted to them.
 
 ## What the model leaves out
 
@@ -344,6 +371,7 @@ We checked each item against the code.
 - **The planet doesn't answer.** A colony can't change the air, water, or climate. The weather is storms, a slow dust drift, and a slow temperature drift. There is no rain, snow, changing wind, or volcano. The tide of a giant moves no water.
 - **One settlement, in one place.** It never moves, splits, or meets another. Quarters that shut their gates and leave were built and [taken out again](decisions/0013-no-quarters-that-split.md). There are no trips, vehicles, trade, or migration between worlds. Ships are deliveries.
 - **Air outside is all or nothing.** A planet either has air that people can breathe or it does not; nothing lies between. Carbon dioxide buildup is missing, and so are fires in ordinary air. All rooms share one mix. The weight of nitrogen doesn't pull on a floating site, and nobody bakes nitrogen out of rock.
+- **Friends and grudges end no colony.** They decide who mourns, who goes home, and who stays. They don't slow work or repairs: that was [tried and left out](decisions/0024-friends-and-grief.md). Nobody becomes a friend by character, and nobody quarrels over anything but a death.
 - **Disease isn't an epidemic model.** During an outbreak, everyone has the same chance in each step. Nobody infects anyone, and nobody becomes immune.
 - **No genetics.** Parents, children, and siblings don't become couples, but inbreeding has no cost. This hides a known limit on small populations.
 - **Hardly any politics.** Elections change two numbers, caution and ambition, and a council can drop a rule. There are no parties, laws, money, crime, or war in the colony. A war at home is only a reason for fewer ships.
@@ -374,6 +402,7 @@ We checked each item against the code.
 | `rules.test.ts` | Rules that once went wrong, launch windows, elections, retreat, and different people on each planet |
 | `blows.test.ts` | Rules after blows: who makes them, what they cost and save, and when they are forgotten |
 | `homes.test.ts` | Who moves, who inherits a house, and who waits for one |
+| `ties.test.ts` | Whom a death falls on, who is left alone, who goes along on a ship, and that ties hold in both directions on every past day |
 | `partners.test.ts` | That a partnership stays on record after a death |
 | `report.test.ts` | The words of the trail: waves, long shortages, deaths before a ship, power behind dust |
 | `neighbors.test.ts` | Tides against Io and Europa, months, windows for ships, eclipses against a sky watched for a year, fields, belts, and what a giant leaves unchanged |
@@ -455,6 +484,10 @@ The table shows, for each planet, how many colonies survive, their size, their c
 [spares]: https://dspace.mit.edu/bitstream/handle/1721.1/122499/1121186424-MIT.pdf
 [limit]: https://www.nationalacademies.org/news/2021/06/nasa-should-update-astronaut-radiation-exposure-limits-improve-communication-of-cancer-risks
 [mining]: https://www.bls.gov/opub/ted/2023/mining-fatalities-rose-21-8-percent-from-2020-to-2021.htm
+[root-rot]: https://www.scielo.br/j/sp/a/cGCh3FGRRzGLVFJf577mypy/
+[famine]: https://pmc.ncbi.nlm.nih.gov/articles/PMC6735970/
+[starvation]: https://www.fao.org/3/m2758e/m2758e00.htm
+[colds]: https://pmc.ncbi.nlm.nih.gov/articles/PMC2130434/
 [jamestown]: https://en.wikipedia.org/wiki/Starving_Time
 [tasmania]: https://henrich.fas.harvard.edu/resource/pdf-69
 [vaesen]: https://pmc.ncbi.nlm.nih.gov/articles/PMC3404092
@@ -469,3 +502,9 @@ The table shows, for each planet, how many colonies survive, their size, their c
 [crater-count]: https://arxiv.org/pdf/1902.07746
 [crater-least]: https://repository.arizona.edu/handle/10150/655706
 [crater-light]: https://authors.library.caltech.edu/35838
+[layers]: https://pmc.ncbi.nlm.nih.gov/articles/PMC11918532/
+[villages]: https://www.ncbi.nlm.nih.gov/pmc/articles/PMC7340493/
+[friend]: https://pmc.ncbi.nlm.nih.gov/articles/PMC6448887
+[widows]: https://www.ncbi.nlm.nih.gov/pmc/articles/PMC3157386/
+[ties]: https://pmc.ncbi.nlm.nih.gov/articles/PMC2910600
+[emigrants]: https://ideas.repec.org/a/taf/rpstxx/v74y2020i1p103-118.html

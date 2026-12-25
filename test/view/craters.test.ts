@@ -26,7 +26,7 @@ import {
 } from '../../src/view/craters.ts';
 import { createLook, type Look } from '../../src/view/look.ts';
 import { CRATERS } from '../../src/view/shaders/craters.ts';
-import { chooseSite, craterFall } from '../../src/view/site.ts';
+import { chooseSite, craterFall, type Site } from '../../src/view/site.ts';
 import { giantBearing } from '../../src/view/sky.ts';
 import { Terrain, type Vector } from '../../src/view/terrain.ts';
 
@@ -290,14 +290,15 @@ describe('the ground and its shader', () => {
 });
 
 describe('the sites of towns', () => {
-  it('stay where the pictures of the known worlds have them, and off the walls of craters', () => {
-    const known: Record<string, Vector> = {
-      mars: [-0.77215, 0.61408, 0.16339],
-      starless: [-0.42501, 0.32412, 0.84517],
-      'trappist-1e': [-0.95799, 0.14107, 0.2497],
-      maren: [-0.06129, 0.3591, 0.93128],
+  // Changes to the land move towns along their latitude, and may. What counts is what stands beside them.
+  it('keep the wall or the shore that their pictures show, on dry ground, off the walls of craters', () => {
+    const known: Record<string, Site['against']> = {
+      mars: 'wall',
+      starless: 'shore',
+      'trappist-1e': 'shore',
+      maren: 'shore',
     };
-    for (const [id, up] of Object.entries(known)) {
+    for (const [id, against] of Object.entries(known)) {
       const planet = settled(findPreset(id));
       const { parameters } = planet;
       const facts = derivePlanet(parameters);
@@ -308,8 +309,9 @@ describe('the sites of towns', () => {
         parameters.tidallyLocked,
         giantBearing(parameters, facts),
       );
-      for (const i of [0, 1, 2] as const) expect(site.up[i]).toBeCloseTo(up[i], 4);
-      expect(craterFall(terrain, site.up)).toBeLessThan(20);
+      expect(site.against, id).toBe(against);
+      expect(terrain.sample(site.up, 2).aboveSea, id).toBeGreaterThan(2);
+      expect(craterFall(terrain, site.up), id).toBeLessThan(20);
     }
   });
 });

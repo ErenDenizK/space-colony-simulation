@@ -20,9 +20,10 @@ import {
   typeOf,
 } from '../colony.ts';
 import { mainLoss, raysAbove } from '../burden.ts';
-import { HOUSE_CAPACITY } from '../content.ts';
+import { GREENHOUSE_FEEDS, HOUSE_CAPACITY } from '../content.ts';
 import { EMPTY_AT, FUEL_LASTS, afterLastReactor } from '../fuel.ts';
 import { breakStructure, ruinStructure } from '../trouble.ts';
+import { FUEL_LEFT, GENERATORS } from './power.ts';
 import {
   DAYS_PER_YEAR,
   STEP_DAYS,
@@ -83,14 +84,62 @@ function isNeeded(context: ColonyContext, structure: Structure, occupied: Set<nu
   return houses * HOUSE_CAPACITY < living(context.state).length * 1.5 + 10;
 }
 
+/** Years of reactor fuel at which a colony without ships is told (invented). */
+const WARN_YEARS = 4;
+
+/**
+ * Reactors burn fuel that nobody here can make. Where no ship will bring more, the colony is
+ * told while there is still time to build something else.
+ */
+function warnAboutFuel(context: ColonyContext): void {
+  const { state } = context;
+  if (state.clock.step % 36 !== 0) return;
+  const reactors = standing(state, 'reactor');
+  if (reactors.length === 0 || state.supply.nextShipDay !== null) return;
+  if (state.supply.reactorKits > 0) return;
+  if (eventsOf(state, 'milestone').some((event) => event.text.startsWith(FUEL_LEFT))) return;
+  const lifetime = typeOf(reactors[0]!).lifetimeYears;
+  const left = reactors.map(({ condition }) => condition * lifetime).sort((a, b) => a - b);
+  const half = left[Math.floor(left.length / 2)]!;
+  if (half > WARN_YEARS) return;
+  const share = structuresOf(state, 'reactor').length / Math.max(1, countGenerators(state));
+  record(state, {
+    kind: 'milestone',
+    weight: 2,
+    text: `${FUEL_LEFT} ${Math.max(1, Math.round(half))} years of fuel left, and no ship will bring more.`,
+    causes: [
+      FUEL_LASTS,
+      {
+        fact: `${Math.round(100 * share)}% of the power here comes from them.`,
+      },
+    ],
+  });
+}
+
+/** Generators of every kind that still run. */
+function countGenerators(state: ColonyState): number {
+  return GENERATORS.reduce((sum, kind) => sum + structuresOf(state, kind).length, 0);
+}
+
 export const maintenanceSystem: ColonySystem = {
   id: 'maintenance',
   purpose: 'Wears structures down, breaks them, and repairs them as far as hands and parts allow.',
-  reads: ['clock', 'people', 'labor', 'environment', 'society', 'rules'],
+  reads: [
+    'clock',
+    'people',
+    'labor',
+    'environment',
+    'society',
+    'rules',
+    'shortages',
+    'supply',
+    'air',
+  ],
   writes: ['structures', 'stocks', 'flows', 'people', 'society', 'log'],
   step(context) {
     const { state } = context;
     if (living(state).length === 0) return;
+    warnAboutFuel(context);
     const { factor, reason } = wearFactor(context);
     const occupied = new Set<number>();
     for (const person of living(state)) {
@@ -340,6 +389,8 @@ function salvage(
       state.stocks.electronics + structure.electronics * share >= electronics
     );
   };
+  // Greenhouses that the colony needs to eat, with a little margin for a bad harvest.
+  const fed = Math.ceil((living(state).length * 1.15) / GREENHOUSE_FEEDS);
   const rank = (structure: Structure): number => {
     const kind = typeOf(structure);
     if (structure.id === target.id || structure.status === 'ruined') return -1;
@@ -349,6 +400,10 @@ function salvage(
       return spare ? 100 + kind.priority : -1;
     }
     if (KEPT.includes(structure.kind) || kind.priority <= 3) return -1;
+    // Beds that still feed people are not spare parts, whatever else stands still.
+    if (structure.kind === 'greenhouse' && structuresOf(state, 'greenhouse').length <= fed) {
+      return -1;
+    }
     if (structure.kind === 'house') return occupied.has(structure.id) ? -1 : 50;
     return kind.priority;
   };

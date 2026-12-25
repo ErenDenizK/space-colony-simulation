@@ -56,7 +56,7 @@ interface Seam {
   reach: number;
 }
 
-interface Volcano {
+export interface Volcano {
   direction: Vector;
   radius: number;
   rise: number;
@@ -84,6 +84,8 @@ const GRADE_EASE = 1200;
 /** The most that the slope may take from the land, and add to it, in meters. */
 const GRADE_CUT = 25;
 const GRADE_FILL = 60;
+/** Height above the sea from which on all of that change counts, in meters (invented). */
+const COAST_RISE = 12;
 
 interface Step {
   threshold: number;
@@ -95,6 +97,12 @@ function visible(wavelength: number, spacing: number): number {
   return smoothstep(2.2, 5, wavelength / Math.max(spacing, 0.01));
 }
 
+/** As many as `uVent` in the shader of the ground holds. */
+const MOST_VOLCANOES = 14;
+/** Radius of the lava lake in the top of a volcano, as a share of its foot. The shader agrees. */
+export const LAVA_LAKE = 0.1;
+/** Height of a volcano with its top fallen in, as a share of the cone that it would be. */
+const VOLCANO_TOP = Math.pow(1 - 0.15, 1.7);
 /** How far a wall spreads what it sheds over the plain, in meters, where walls are of usual width. */
 const APRON_REACH = 1500;
 /** Height of that apron at the foot of the wall, as a share of all that the wall rises. */
@@ -108,11 +116,27 @@ const TALUS_SLOPE = 0.6;
 /** Height of the ground below a town that stands by the water, in meters. */
 const PLAIN_ABOVE_SEA = 7;
 /** How much lower the ground beside the water lies where the waves have leveled it, in meters. */
-const BEACH_DROP = 2;
+const BEACH_DROP = 1.2;
+/** Height at which half of that is reached, in meters. */
+const BEACH_BEND = 2;
+/** Share of its depth that shallow water has over the shelf that the waves have built (invented). */
+const SHELF_SHARE = 0.42;
+/** Depth below which waves no longer move the bed, in meters (invented). */
+const SHELF_DEPTH = 30;
 /** How fast the beach of a town rises, in meters per meter. */
 const BEACH_SLOPE = 0.17;
 /** Height of the cliffs beside a town that people can still dig away, in meters. */
 const CLIFF_LIMIT = 150;
+
+/**
+ * Waves wear the land down and lay it out again as a shelf that sinks slowly, so they arrive over
+ * shallow water. Without it, they would stand right in front of the beach.
+ */
+function shelved(aboveSea: number): number {
+  return aboveSea >= 0
+    ? aboveSea
+    : aboveSea * lerp(SHELF_SHARE, 1, smoothstep(0, -SHELF_DEPTH, aboveSea));
+}
 
 export class Terrain {
   readonly look: Look;
@@ -178,7 +202,7 @@ export class Terrain {
   private scatterVolcanoes(): Volcano[] {
     const random = new RandomStream(this.look.key, 'volcanoes');
     const { volcanoes, span } = this.look.landforms;
-    const most = 14;
+    const most = MOST_VOLCANOES;
     return Array.from({ length: most }, (_, i) => {
       const z = random.between(-1, 1);
       const angle = random.between(0, Math.PI * 2);
@@ -220,6 +244,41 @@ export class Terrain {
   private dune = 0;
   /** Dark seam between plates of ice, from 0 to 1. */
   private seam = 0;
+
+  /** Volcanoes from which lava runs today. */
+  get vents(): readonly Volcano[] {
+    const { lava } = this.look.ground;
+    return this.volcanoes.slice(0, Math.ceil(lava * MOST_VOLCANOES));
+  }
+
+  /**
+   * Moves the liveliest volcano to where the town sees it from afar. Which places a planet has is
+   * luck anyway, and whoever may choose settles where the ground gives heat, off the flows.
+   * `bearing` is an angle around y.
+   */
+  bringVolcano(frame: SiteFrame, bearing: number): void {
+    const volcano = this.vents[0];
+    if (!volcano) return;
+    const radius = Math.min(volcano.radius, 2700);
+    const away = radius * 1.32;
+    const direction = directionFromSite(
+      frame,
+      Math.sin(bearing) * away,
+      0,
+      Math.cos(bearing) * away,
+    );
+    // The planet of the picture is small, so a mountain that is far sinks behind its curve. It
+    // also may stand in the sea.
+    const sunk = (away * away) / (2 * this.look.radius);
+    const foot = this.sample(direction, 200).height - this.sample(frame.up, 200).height;
+    const rise = (sunk - foot + radius * 0.2) / VOLCANO_TOP;
+    this.moveVolcano({ direction, radius, rise: Math.max(volcano.rise, rise) });
+  }
+
+  /** Puts another volcano in the place of the first. */
+  moveVolcano(volcano: Volcano): void {
+    this.volcanoes[0] = volcano;
+  }
 
   /**
    * Height of the solid ground, before the sea fills the low parts. A `rough` shape
@@ -430,13 +489,16 @@ export class Terrain {
       const dy = y - direction[1] * R;
       const dz = z - direction[2] * R;
       const d2 = dx * dx + dy * dy + dz * dz;
-      if (d2 > radius * radius) continue;
-      const r = Math.sqrt(d2) / radius;
+      if (d2 > radius * radius * 1.7) continue;
+      const round = Math.sqrt(d2) / radius;
+      // No foot is a circle: old flows reach out, and bays lie between them.
+      const lobes = this.broad.value((x / radius) * 1.9, (y / radius) * 1.9, (z / radius) * 1.9);
+      const r = round * (1 + 0.42 * lobes * smoothstep(0.14, 0.7, round));
+      if (r >= 1) continue;
       const flank = Math.pow(1 - r, 1.7);
       const gullies =
         1 + 0.1 * this.fine.value(x / 900, y / 900, z / 900) * smoothstep(0.1, 0.4, r);
-      const top = Math.pow(1 - 0.15, 1.7);
-      height += rise * (Math.min(flank * gullies, top) - 0.2 * smoothstep(0.15, 0.11, r));
+      height += rise * (Math.min(flank * gullies, VOLCANO_TOP) - 0.2 * smoothstep(0.15, 0.11, r));
     }
     return height;
   }
@@ -600,6 +662,17 @@ export class Terrain {
     return { change };
   }
 
+  /**
+   * Height of the solid ground with the slopes that lead up to the walls. They end at the coast,
+   * because raised ground would turn water into land.
+   */
+  private gradedHeight(d: Vector, spacing: number, rough = false): number {
+    const height = this.landHeight(d, spacing, rough);
+    const change = this.gradeAt(d);
+    if (change === 0 || this.look.sea.kind === 'none') return height + change;
+    return height + change * smoothstep(this.seaLevel, this.seaLevel + COAST_RISE, height);
+  }
+
   /** Meters by which the ground at a place differs from its natural swell. */
   private gradeAt(d: Vector): number {
     const { grade, frame } = this;
@@ -650,7 +723,7 @@ export class Terrain {
       const reach = i % 2 === 0 ? 8 : 15;
       const [x, z] = [Math.sin(angle), Math.cos(angle)];
       const place = directionFromSite(frame, x * reach, 0, z * reach);
-      const there = this.landHeight(place, spacing) + this.gradeAt(place);
+      const there = this.gradedHeight(place, spacing);
       sum += there;
       across += (there * x) / reach / 4;
       along += (there * z) / reach / 4;
@@ -680,7 +753,7 @@ export class Terrain {
    */
   sample(d: Vector, spacing: number, rough = false): GroundSample {
     const R = this.look.radius;
-    let height = this.landHeight(d, spacing, rough) + this.gradeAt(d);
+    let height = this.gradedHeight(d, spacing, rough);
     let { rock, deep, coarse } = this;
     const { fall } = this;
     const basin = this.basin;
@@ -728,14 +801,16 @@ export class Terrain {
     // Whoever looks for a place to settle asks about craters separately, in `site.ts`.
     let crater = pad ? this.craters.heightAt(d, spacing) : 0;
     height += crater;
-    const aboveSea = height - this.seaLevel;
     const sea = this.look.sea.kind;
+    let aboveSea = height - this.seaLevel;
+    if (sea !== 'none') aboveSea = shelved(aboveSea);
     const patchNoise = this.broad.value(
       (d[0] * R) / 1700,
       (d[1] * R) / 1700,
       (d[2] * R) / 1700 + 17,
     );
     const wide = this.fine.value(d[0] * 3.1, d[1] * 3.1 + 8, d[2] * 3.1);
+    const ragged = this.fine.value((d[0] * R) / 640, (d[1] * R) / 640, (d[2] * R) / 640);
     if (sea !== 'none' && aboveSea < 0) {
       // Water is level. Ice is nearly so, with pressure ridges.
       let surface = this.seaLevel;
@@ -748,8 +823,10 @@ export class Terrain {
       coarse = 0;
       deep = 9;
     } else if (sea !== 'none' && shore > 0) {
-      // A town's beach runs out level, so that coarse triangles still meet the water in one line.
-      height -= (shore * (BEACH_DROP * aboveSea)) / (aboveSea + BEACH_DROP);
+      // A town's beach gets gentler toward the water, as sand does that every wave carries up and back.
+      const drop = (shore * (BEACH_DROP * aboveSea)) / (aboveSea + BEACH_BEND);
+      height -= drop;
+      aboveSea -= drop;
     }
     return {
       height,
@@ -762,7 +839,7 @@ export class Terrain {
       fall,
       // The basins have a floor of their own, with an edge that can be seen from space.
       patch: clamp(
-        0.9 * smoothstep(0.1, -0.02, basin + patchNoise * 0.13 + wide * 0.12) +
+        0.9 * smoothstep(0.16, -0.08, basin + patchNoise * 0.13 + wide * 0.12 + ragged * 0.05) +
           0.12 +
           patchNoise * 0.18,
         0,

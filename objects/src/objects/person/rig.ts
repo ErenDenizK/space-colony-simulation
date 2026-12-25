@@ -1,4 +1,8 @@
 import { Euler, Matrix4, Quaternion, Vector3 } from 'three';
+import { type Pose, type Side, SIZE, type Triple } from '../../body/skeleton.ts';
+
+export { SIZE };
+export type { ArmPose, LegPose, Pose, Side, Triple } from '../../body/skeleton.ts';
 
 /**
  * The skeleton is a flat list of rigid frames, solved from where the hands and feet should be. That
@@ -23,63 +27,17 @@ export const BONES = [
   'footR',
   /** Does not move; whatever the person sits on hangs from it. */
   'seat',
+  /** The front of the boot, which stays on the ground while the heel rises. */
+  'toeL',
+  'toeR',
 ] as const;
 export type BoneName = (typeof BONES)[number];
-export type Side = 'L' | 'R';
 export const SIDES: readonly Side[] = ['L', 'R'];
 /** The figure looks along +z, so its own left is +x. */
 export const signOf = (side: Side): 1 | -1 => (side === 'L' ? 1 : -1);
 export const boneIndex = (name: BoneName): number => BONES.indexOf(name);
 
 export type Frames = Record<BoneName, Matrix4>;
-export type Triple = readonly [number, number, number];
-
-/** Bone lengths in meters. They add up to 1.75 m from sole to the top of the hood. */
-export const SIZE = {
-  hipHalf: 0.088,
-  waistUp: 0.115,
-  shoulderHalf: 0.194,
-  shoulderUp: 0.304,
-  neckUp: 0.405,
-  /** The head nods around this point above the collar. */
-  napeUp: 0.08,
-  thigh: 0.415,
-  shin: 0.4,
-  ankle: 0.09,
-  upperArm: 0.275,
-  foreArm: 0.25,
-} as const;
-
-export interface ArmPose {
-  /** Wrist in figure space. */
-  wrist: Triple;
-  /** Where the elbow points. */
-  pole: Triple;
-  /** Direction of the outstretched fingers, and of the back of the hand. */
-  fingers: Triple;
-  back: Triple;
-}
-
-export interface LegPose {
-  ankle: Triple;
-  /** Where the knee points. */
-  pole: Triple;
-  /** Turn of the foot around the vertical, and lift of the toe, in radians. */
-  yaw: number;
-  pitch: number;
-}
-
-export interface Pose {
-  pelvis: Triple;
-  /** Euler angles in the order pitch (x), turn (y), lean (z), all in figure space. */
-  pelvisTurn: Triple;
-  chestTurn: Triple;
-  headTurn: Triple;
-  /** Share by which the chest widens with a breath. */
-  breath: number;
-  arms: Record<Side, ArmPose>;
-  legs: Record<Side, LegPose>;
-}
 
 const vector = (value: Triple): Vector3 => new Vector3(...value);
 const turnOf = ([x, y, z]: Triple): Quaternion =>
@@ -185,6 +143,9 @@ export function solvePose(pose: Pose): Frames {
       new Quaternion().setFromEuler(new Euler(-leg.pitch, leg.yaw, 0, 'YXZ')),
       ONE,
     );
+    const toe = new Matrix4().makeRotationX(-(leg.toe ?? 0));
+    toe.setPosition(0, -SIZE.ankle, SIZE.ball);
+    frames[`toe${side}`] = frames[`foot${side}`].clone().multiply(toe);
   }
   return frames;
 }

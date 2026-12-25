@@ -4,10 +4,26 @@ Surprises worth remembering, newest first. The [guide](guide.md#learning-as-we-g
 
 An entry is a few lines: what happened, why, and what it cost or saved. Name the model and effort when they mattered.
 
+## 2026-12-25: Three looks, and the one that was chosen
+
+- **The owner chose what the maker would not have named.** Haze and dark surroundings do one job together. A trial that set them against each other took both away, and he disliked it for a reason that had nothing to do with the question. Before drawing a pair, check that each side really has what it stands for.
+- **A blind viewer never saw what the makers saw.** The picture of rays and fields was clear to everyone who had built it. The owner thought that he was looking at the planet from behind. Show such a picture to a fresh agent without a word, and count only what it says.
+- **Three frames that were not equal were compared as if they were.** One look was the darkest in all six, and its camera stood elsewhere. Measure the mean brightness and compare the cameras before anyone judges.
+- **Titan was gray for the eye's sake.** From orbit, the eye was still used to the orange under the smog, which it cannot see from there, and took it away. The smog had been right all along.
+- **Chosen frames flattered the look.** Of twelve moments drawn by lot, four were good, and the poor ones nearly all lay in full daylight. The six test frames held one such hour. Draw by lot early, not at the end.
+- **More light in the lamp did not make it stand out.** Windows were brighter in the picture that he rejected. The ratio to the wall behind it told the two apart, the brightness did not.
+
 ## 2026-12-25: Batch 2, depth
 
 - **The shadow fell from a rim that was gone.** Black wedges lay in small craters under a high sun. The shadow map was the first suspect, and filling every crater in it changed nothing. A small crater had cut away the rim of a larger one, and the formula still used that rim. A script that walked along the real ground beside the formula showed within minutes that nothing should be dark there.
 - **A hole that only the eye knows cannot carry a house.** Small craters were dug for the line of sight and not in the mesh. A house beside one seemed to float half a meter high. Where people walk, the ground may have only one height.
+- **Opening a door shows the room behind it.** The first door that swung open led into a black hole, because nobody had ever needed the back of a lock. Everything that starts to move uncovers something. Look there first.
+- **A walk that breathes never comes full circle.** The designed walk took each breath at its own pace, so its last moment did not meet its first, and the tool rightly refused it as a loop. What lives beside a motion, such as breath, belongs to a second motion or to the one who moves it.
+- **A number from a source can still be used in the wrong place.** Frozen nitrogen was counted on worlds whose own ground is 240 K, because the frost was computed for the coldest point of the planet. A rule that takes a planet-wide value needs the site's value next to it.
+- **A famine was fast because nobody's body gave way.** Health fell in a straight line with what was missing, so a town of 280 died within four months. Making the loss go with the square of the deficit, and letting a body live on two thirds of a ration, turned the same runs into towns that shrink and live on. The Minnesota experiment was the measure.
+- **The cause of a shortage was decided on its first day.** Twelve reactors that burned out in one month in year 13.7 never reached the log, because a shortage already had its reason. Shortages now speak again when they deepen, and point at the later blow.
+- **The contract test only watched writes.** A dozen systems read parts of the state that they did not declare. A proxy that records reads, over 480 steps of four worlds, now checks the other half.
+- **Early trials said that friends save colonies, and more seeds took it back.** In the first 175 pairs of runs, seven colonies lived only with friends and one only without. With other seeds it was two against two. Pairs with the same luck still drift apart by chance after decades, so a handful of flips is no effect ([decision 0024](../decisions/0024-friends-and-grief.md)).
 - **Priorities changed nothing for hours.** Twelve helpers shared four cores, and `nice` seemed to be ignored. Linux first shares the processor between groups of processes, one for each session of a shell, and looks at `nice` only inside a group. Writing the priority to `/proc/<pid>/autogroup` made drawing about three times faster.
 - **The lava was perfect and nobody could see it.** On a planet with a radius of 38 km, the horizon is 1.5 km away, and the nearest volcano stood at 16 km. The same small planet cuts off the foot of every hill. Work out what can be seen before drawing it.
 - **A command that waits does not always wait.** `gl.finish()` returned after 20 ms for pictures that took seconds. Only reading back a pixel proves that a picture is finished, so `npm run measure` does that.

@@ -7,7 +7,7 @@
  * Production Ready Sky and Atmosphere Rendering Technique".
  */
 
-import type { Look, Medium } from './look.ts';
+import type { Look } from './look.ts';
 
 export interface AirTable {
   width: number;
@@ -141,9 +141,16 @@ function starlightAt(model: AirModel, table: AirTable, r: number, mu: number, ou
 const S_WIDTH = 32;
 const S_HEIGHT = 20;
 
-/** Light that no longer has a direction loses less to strongly forward scattering. */
-function isotropicShare(medium: Medium, channel: number): number {
-  return 1 - medium.forward[channel]! * 0.75;
+/**
+ * The share of light without a direction that survives a bounce at the sampled height. Light that
+ * haze throws straight on has not been turned at all, so it counts neither as scattered nor as
+ * lost. Counted as lost, it would leave thick haze dark, and the gas below would shine through.
+ */
+function turned(model: AirModel, channel: number): number {
+  const haze = model.look.haze;
+  const straight = model.hazeShare[channel]! * haze.forward[channel]! * 0.75;
+  const scattered = model.gasShare[channel]! + model.hazeShare[channel]!;
+  return (scattered - straight) / Math.max(model.lost[channel]! - straight, 1e-12);
 }
 
 /** Light from two or more bounces, assumed equal from all directions. */
@@ -182,8 +189,7 @@ function scatterTable(model: AirModel, transmittance: AirTable): AirTable {
           starlightAt(model, transmittance, pr, starSine, light);
           for (let c = 0; c < 3; c += 1) {
             const lost = Math.max(model.lost[c]!, 1e-12);
-            const scattered =
-              model.gasShare[c]! + model.hazeShare[c]! * isotropicShare(look.haze, c);
+            const scattered = turned(model, c) * lost;
             const kept = Math.exp(-lost * dt);
             const gained = ((scattered * (1 - kept)) / lost) * through[c]!;
             second[c]! += (gained * light[c]!) / (4 * Math.PI) / directions;
@@ -283,8 +289,7 @@ function skyTable(model: AirModel, transmittance: AirTable, scatter: AirTable): 
               light[c]! *
               (model.gasShare[c]! * gasPhase +
                 model.hazeShare[c]! * hazePhase(look.haze.forward[c]!, cosine));
-            const often =
-              many[c]! * (model.gasShare[c]! + model.hazeShare[c]! * isotropicShare(look.haze, c));
+            const often = many[c]! * turned(model, c) * lost;
             const kept = Math.exp(-lost * dt);
             total[c]! += (((once + often) * (1 - kept)) / lost) * through[c]!;
             through[c]! *= kept;

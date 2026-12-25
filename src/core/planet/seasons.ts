@@ -52,6 +52,9 @@ export function deriveSeasons(parameters: PlanetParameters, inputs: SeasonInputs
   const tilt = parameters.tidallyLocked ? 0 : (lean > 90 ? 180 - lean : lean) * DEGREES;
   const latitude = Math.min(parameters.siteAngleDegrees, 89) * DEGREES;
 
+  // The settlement leans away from the star most at midwinter.
+  const declinationOf = (mean: number): number =>
+    -tilt * cos(mean - TAU * parameters.calibration.winterTurn);
   const dayOf = (mean: number): { near: number; share: number; energy: number } => {
     // Kepler's equation, by Newton's method.
     let anomaly = mean + eccentricity * sin(mean);
@@ -59,9 +62,7 @@ export function deriveSeasons(parameters: PlanetParameters, inputs: SeasonInputs
       anomaly -= (anomaly - eccentricity * sin(anomaly) - mean) / (1 - eccentricity * cos(anomaly));
     }
     const distance = 1 - eccentricity * cos(anomaly);
-    // The settlement leans away from the star most at midwinter.
-    const declination = -tilt * cos(mean - TAU * parameters.calibration.winterTurn);
-    return { near: 1 / (distance * distance), ...daylight(latitude, declination) };
+    return { near: 1 / (distance * distance), ...daylight(latitude, declinationOf(mean)) };
   };
   const nearness: number[] = [];
   const dayShares: number[] = [];
@@ -103,8 +104,13 @@ export function deriveSeasons(parameters: PlanetParameters, inputs: SeasonInputs
   if (winterLight > 0.9 && swingKelvin < 5) return { ...NO_SEASONS, light, kelvin };
   // The samples are too coarse to say on which day the sun is gone, so this looks closer.
   const first = (darkest + 2) / SAMPLES;
-  const isDark = (turn: number): boolean => dayOf(TAU * ((first + turn) % 1)).share === 0;
-  const moments = Array.from({ length: NIGHT_STEPS }, (_, i) => i / NIGHT_STEPS).filter(isDark);
+  const isDark = (turn: number): boolean =>
+    daylight(latitude, declinationOf(TAU * ((first + turn) % 1))).share === 0;
+  // Only beyond a polar circle can the sun stay away for a day.
+  const moments =
+    latitude + tilt < PI / 2 - 0.01
+      ? []
+      : Array.from({ length: NIGHT_STEPS }, (_, i) => i / NIGHT_STEPS).filter(isDark);
   const polarNight =
     moments.length > 0 && moments.length < NIGHT_STEPS
       ? { from: moments[0]!, to: moments.at(-1)! + 1 / NIGHT_STEPS }

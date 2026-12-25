@@ -33,7 +33,7 @@ Two consequences matter most:
 
 ## The simulation
 
-`runColony` founds a colony and steps it ten days at a time. In every step, 21 systems run in a fixed order, from the interventions and the weather to the chronicle. Each one is a module in `src/core/colony/systems` that declares which parts of the state it reads and writes; a test compares that declaration with what the module really does.
+`runColony` founds a colony and steps it ten days at a time. In every step, 23 systems run in a fixed order, from the interventions and the weather to the chronicle. Each one is a module in `src/core/colony/systems` that declares which parts of the state it reads and writes; two tests compare that declaration with what the module really does, one for what it changes and one, through a proxy that records every lookup, for what it reads.
 
 - **Stocks move only through `move()`.** It keeps a ledger, and a test checks that every stock equals the sum of what moved.
 - **A link holds a whole experiment.** `src/core/changes.ts` writes what differs from the preset or the imagined planet as one short text. The address also carries the seed and the version of the rules, so the page can say when an old link may tell another story.
@@ -119,6 +119,9 @@ A visitor should see how a colony fares before the log says it. `signs.ts` reads
 
 - **Nothing blinks.** A hundred years can pass in a minute. So the share of power is the mean over 200 days before and after the shown day, which a finished run allows, and a lamp is half gone on the true day.
 - **One after another.** Everything of a kind has a rank in its row. Works and greenhouses go dark from the far end toward the homes, and the share that is lit is the share of the power that is left.
+- **What tells the most stands in front.** The eye rests on the heap of soil, and there it saw hardly anything but homes. So `placesInView` in `settlement.ts` picks places between the heap and the homes for three things: the shelves with spare parts, the first greenhouse, and the first workshop. It counts how many homes they would hide, and then lays the town out again around them. A home that is not in the way keeps its place, so that two runs of one place can still be compared side by side. The tunnels of that greenhouse go dark one by one, as a small copy of all of them. `chooseLookout` avoids ground that rises beside the heap, because it hid the town on slopes.
+- **Shelves empty from one end.** Five shelves hold the spare parts that a town should have, 600 kg for each building. An ordinary year has 500 to 800. They empty one after another, crate by crate, and each has a lamp under its roof, so that one can count them at dusk.
+- **One workshop works in the evening.** It is the one in front. It closes when the works get less than 65% of their power, so there a dark hall means that power is short, and not that the day is over.
 - **Beds turn yellow, then bare.** A disease of the crops starts in one tunnel and reaches the others within 40 days. Sick beds are cut within 60 days and grow back within 120. Two small numbers per tunnel travel beside its wear in `state.y` (`packNeglect`): from 0 to 1 neglect, in steps of 2 wreckage, from 64 upward the beds, from 4096 upward the frost on the walls. So no object is built anew. The light behind the film takes the color of what grows there.
 - **Frost settles on what is cold.** Where air lies frozen on the ground, the wall of a heated house is still some degrees too warm for frost. `warmth.ts` turns the walls white within months after the last resident left, a machine stopped, or a tunnel went dark. How fast follows from the heat that a cold wall radiates.
 - **Warm things keep the ground bare.** Rings around reactors, heat wells, and, where there is hardly any air, homes. Only the radiated share of the heat counts, because wind carries off the rest. A ring grows with the cube root of time, as fast as the light can turn the frozen air into gas. `town.ts` draws the rings into the green channel of the map that has the paths in red, and only when a ring has moved by a twenty-fourth.
@@ -158,7 +161,15 @@ A real sky would whirl while years go by. The bodies wait at their places instea
 
 ### The way out
 
-`outwardPose` goes on where `descentPose` begins. `view.position` runs from 1 at the window through 0 in orbit to −1, where the star, the orbits, and home are in view. The distance grows by a constant factor per step. The eye turns around the world, then around its giant, and at last around the star. A test walks the way for all known worlds and for 50 drawn ones, and checks that the world stays in the picture. When the world is only a few pixels wide, one of the bodies replaces it, and ground, town, and air are not drawn any more.
+`outwardPose` goes on where `descentPose` begins. `view.position` runs from 1 at the window through 0 in orbit to −1, where the star, the orbits, and home are in view. The eye turns around the world, then around its giant, and at last around the star. A test walks the way for all known worlds and for 50 drawn ones, and checks that the world stays in the picture. When the world is only a few pixels wide, one of the bodies replaces it, and ground, town, and air are not drawn any more.
+
+The way has one strong picture in the middle, and which one depends on the world.
+
+- **A giant holds the world.** The first picture already looks over the edge of the moon at the giant (`riseOver`), with the town on this side of the edge. The giant cannot stand lower there than it stands over the town, so it is left out where it stands higher than about 28 degrees. On the way out, the eye sinks behind the moon and the lens gets longer, down to about 16 degrees, until the moon stands small before the giant. Hours pass meanwhile (`Surroundings.hour`), so that the star lights both from the side.
+- **Only a star.** The eye goes behind the world and looks back. The world is a crescent, and the neighbors stand in a row with the star, because they share a plane.
+- **Neither.** The world becomes one small point.
+
+From the heap of soil, the giant is in view with the town if it stands low enough. `chooseSite` and `chooseLookout` look for places where it does, and the view turns, lowers its horizon, and widens its lens a little where that is not enough.
 
 The picture gives `chart.ts` the places of the orbits, the ships, and the names on the canvas, and it draws them as ordinary elements of the page. `far.ts` says what one reads there. All distances are true. All sizes are too small to see, so bodies are drawn larger, and the page says so.
 

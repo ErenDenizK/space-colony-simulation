@@ -4,6 +4,8 @@ import {
   clearOf,
   descentPose,
   restOn,
+  riseOver,
+  skyFor,
   type DescentPath,
   type Obstacle,
 } from '../../src/view/descent.ts';
@@ -37,6 +39,13 @@ const ROOFS: readonly Obstacle[] = Array.from({ length: 24 }, (_, i) => {
 /** Somewhere to stand in front of the town, on a heap of soil. */
 const STAND = { eye: new Vector3(210, 17, 205), target: new Vector3(0, 3, 0) };
 
+/** A giant at a height, given as a sine, behind the town. */
+function lifted(sine: number): Partial<DescentPath> {
+  const level = -Math.sqrt(1 - sine * sine);
+  const giant = new Vector3(level * Math.sin(0.4), sine, level * Math.cos(0.4));
+  return { rise: riseOver(giant, 0.097)! };
+}
+
 const PATHS: Record<string, DescentPath> = {
   'flat ground': path({}),
   'hills in the way': path({
@@ -47,6 +56,13 @@ const PATHS: Record<string, DescentPath> = {
   'a small planet': path({ radius: 26_000, airTop: 4_200 }),
   'a town in the way': clearOf(ROOFS, path({})),
   'a lookout on the way': clearOf(ROOFS, path({ stand: STAND })),
+  'a giant over the edge of its moon': path({
+    ...lifted(0.24),
+    radius: 38_000,
+    airTop: 7_600,
+    stand: { ...STAND, sky: { top: 0.55, heading: 0.4, half: 0.14 } },
+  }),
+  'a giant that never rises over the town': path(lifted(-0.4)),
   'a lookout off to the side': path({
     stand: { eye: new Vector3(-215, 11, 190), target: new Vector3(0, 3, 0) },
   }),
@@ -115,4 +131,75 @@ describe('the lookout', () => {
       expect(pose.position.distanceTo(STAND.eye)).toBeLessThan(0.02);
       expect(pose.target.distanceTo(STAND.target)).toBeLessThan(0.02);
     });
+});
+
+describe('the giant over a town', () => {
+  const ahead = Math.atan2(STAND.target.x - STAND.eye.x, STAND.target.z - STAND.eye.z);
+  const giantAt = (beside: number, height: number): Vector3 =>
+    new Vector3(
+      Math.sin(ahead + beside) * Math.cos(height),
+      Math.sin(height),
+      Math.cos(ahead + beside) * Math.cos(height),
+    );
+
+  for (const [beside, height] of [
+    [0.44, 0.24],
+    [-0.3, 0.42],
+    [0.12, 0.14],
+  ] as const)
+    it(`is in the picture with it: ${beside} beside, ${height} high`, () => {
+      const half = 0.097;
+      const giant = giantAt(beside, height);
+      const track = clearOf(ROOFS, path({ stand: { ...STAND, sky: skyFor(giant, half)! } }));
+      for (const aspect of [1.18, 1.6]) {
+        const eye = descentPose(track, restOn(track, aspect)!, aspect);
+        const look = eye.target.clone().sub(eye.position).normalize();
+        const right = look.clone().cross(eye.up).normalize();
+        const up = right.clone().cross(look);
+        const high = Math.tan((eye.fieldOfView * Math.PI) / 360);
+        // Places from -1 to 1. The shift moves the middle of the picture, as the camera does.
+        const placed = (to: Vector3): [number, number] => {
+          const far = to.dot(look) * high;
+          return [to.dot(right) / far / aspect, to.dot(up) / far - 2 * eye.shift[1]];
+        };
+        const [x, y] = placed(giant);
+        expect(Math.abs(x) + half / high / aspect).toBeLessThan(1);
+        expect(y + half / high).toBeLessThan(1);
+        const [town, ground] = placed(STAND.target.clone().sub(eye.position));
+        expect(Math.abs(town)).toBeLessThan(0.75);
+        expect(ground).toBeGreaterThan(-0.85);
+      }
+    });
+
+  it('is left out where it stands too high for both', () => {
+    expect(skyFor(giantAt(0, 0.9), 0.097)).toBeNull();
+  });
+});
+
+describe('the first picture of a moon', () => {
+  it('has the giant over the edge and the town on this side of it', () => {
+    for (const height of [-0.6, -0.2, 0, 0.1, 0.24, 0.35])
+      for (const aspect of [1.13, 0.8]) {
+        const track = path(lifted(height));
+        const eye = descentPose(track, 0, aspect);
+        const center = new Vector3(0, -track.radius, 0);
+        const out = eye.position.clone().sub(center);
+        const edge = Math.asin(track.radius / out.length());
+        const toGiant = out.clone().negate().angleTo(track.rise!.giant);
+        // More than the lower half of it never hides, and the town is not beyond the edge.
+        expect(toGiant).toBeGreaterThan(edge - 0.02);
+        expect(out.y / out.length()).toBeGreaterThan(track.radius / out.length());
+        const look = eye.target.clone().sub(eye.position).normalize();
+        const right = look.clone().cross(eye.up).normalize();
+        const up = right.clone().cross(look);
+        const high = Math.tan((eye.fieldOfView * Math.PI) / 360) * look.dot(track.rise!.giant);
+        const half = 0.097;
+        expect(track.rise!.giant.dot(up) / high + half / high).toBeLessThan(1);
+        expect(Math.abs(track.rise!.giant.dot(right)) / high / aspect).toBeLessThan(0.7);
+      }
+  });
+
+  it('is like that of other worlds when the giant stands high', () => {
+    expect(riseOver(new Vector3(0, 0.9, -0.43), 0.097)).toBeNull();
+  });
 });

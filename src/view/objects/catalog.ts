@@ -4,7 +4,9 @@ import type { StructureKind } from '../../core/colony/types.ts';
 import { spoilHeap } from '../lookout.ts';
 import { designedModel } from './library.ts';
 import type { ObjectModel } from './model.ts';
+import { RACK_STEPS } from './racks.ts';
 import { RESIDENTS } from './people.ts';
+import { boulder, BOULDER_VARIANTS } from './rocks.ts';
 import { modelOf, type StandIn } from './stand-in.ts';
 import * as standIns from './stand-ins.ts';
 
@@ -24,7 +26,8 @@ export type SceneryKind =
   | 'stone'
   | 'bench'
   | 'sitter'
-  | 'pennant';
+  | 'pennant'
+  | 'stores-rack';
 export type ObjectKind = StructureKind | SceneryKind;
 
 export interface CatalogEntry {
@@ -86,7 +89,7 @@ export const CATALOG: Record<ObjectKind, CatalogEntry> = {
   },
   walker: designed('walker'),
   rover: designed('rover'),
-  boulder: plain(standIns.boulder, standIns.BOULDER_VARIANTS),
+  boulder: { variants: BOULDER_VARIANTS, create: boulder },
   'spoil-heap': plain(spoilHeap),
   // One for each of the dead.
   stone: plain(standIns.stone, standIns.STONE_VARIANTS),
@@ -96,6 +99,8 @@ export const CATALOG: Record<ObjectKind, CatalogEntry> = {
   sitter: designed('sitter-0', 'sitter-1', 'sitter-2', 'sitter-3'),
   // One flies, and one hangs without wind.
   pennant: designed('pennant', 'pennant-calm'),
+  // From empty to full.
+  'stores-rack': designed(...Array.from({ length: RACK_STEPS + 1 }, (_, i) => `stores-rack-${i}`)),
 };
 
 const models = new Map<string, ObjectModel>();

@@ -27,10 +27,11 @@ import {
 } from '../types.ts';
 
 /**
- * Share of oxygen up to which fires stay as small as on Earth. NASA plans for 34% in thin air and
- * tests its materials up to 37% (excerpt only); a little more is the margin of a careful builder.
+ * Share of oxygen up to which this model has no great fires. NASA plans for 34% in thin air and
+ * tests its materials up to 37% (excerpt only). That nothing burns down below it is optimistic:
+ * in thin air with 32%, things already catch fire sooner than on Earth.
  */
-const SAFE_SHARE = 0.4;
+const SAFE_SHARE = 0.37;
 /** Great fires per building and year at 50% oxygen (invented). */
 const FIRES_AT_HALF = 0.0016;
 
@@ -46,7 +47,7 @@ const INSIDE: Partial<Record<StructureKind, number>> = {
 
 /** Great fires per building and year. Most things burn faster and faster as the share rises. */
 export function fireRate(share: number): number {
-  const excess = Math.max(0, share - SAFE_SHARE) / 0.1;
+  const excess = Math.max(0, share - SAFE_SHARE) / (0.5 - SAFE_SHARE);
   return FIRES_AT_HALF * excess * excess;
 }
 
@@ -112,7 +113,7 @@ export const fireSystem: ColonySystem = {
       causes: [
         ...shortageCause(state, 'nitrogen'),
         {
-          fact: `The air holds ${Math.round(100 * share)}% oxygen. One spark is enough.`,
+          fact: `The air holds ${Math.round(100 * share)}% oxygen. In such air, a small flame outruns people.`,
         },
       ],
       structures: burning.map(({ id }) => id),

@@ -37,7 +37,6 @@ const number = (value: number): string => {
 export const CRATERS = /* glsl */ `
 uniform vec4 uCraters; // share of cells with a large one, with a small one, smallest radius, sand in them
 uniform vec3 uCraterSeed; // two seeds, and the radius from which craters are flatter
-uniform vec4 uRays[${RAYS}]; // the youngest large ones: where, along the planet's axes, and their radius
 
 const float SIDES[${LAYERS}] = float[${LAYERS}](${SIDES.map(number).join(', ')});
 
