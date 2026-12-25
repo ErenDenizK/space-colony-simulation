@@ -359,6 +359,15 @@ describe('the past of the shared colony', () => {
     expect(filled.experiment.planet.parameters.ringShare).toBe(0);
   });
 
+  it('is not handed to rules that cannot go on with it', () => {
+    const before = fromOlderRules({ ...context, state: moments[5]! });
+    const spoil = (change: (state: ColonyState) => void) => (): Checkpoint =>
+      throughRules(before, ({ state }) => change(state));
+    const broken = 'cannot go on';
+    expect(spoil((state) => (state.stocks.water = NaN))).toThrow(broken);
+    expect(spoil((state) => (state.society.technology = NaN))).toThrow(broken);
+  });
+
   it('may get new kinds of entries, but none for days that are over', () => {
     const before = fromOlderRules({ ...context, state: moments[5]! });
     // As if the version before had known no rules that the dead leave behind.

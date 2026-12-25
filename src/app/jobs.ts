@@ -6,6 +6,7 @@ import type { Report } from '../core/colony/report.ts';
 import type { ColonyState, Experiment } from '../core/colony/types.ts';
 import { clamp } from '../core/math.ts';
 import type { Planet } from '../core/planet/parameters.ts';
+import type { SharedPlan } from '../core/shared.ts';
 import type { Look } from '../view/look.ts';
 import type { StormAir } from '../view/weather.ts';
 import type { WorldData } from '../view/world.ts';
@@ -82,6 +83,18 @@ export class Jobs {
   async run(experiment: Experiment): Promise<{ state: ColonyState; report: Report } | null> {
     const answer = await this.runner.ask({ kind: 'run', experiment });
     return answer?.kind === 'run' ? { state: answer.state, report: answer.report } : null;
+  }
+
+  /**
+   * The shared colony after the last step that is over on a day. Null if it was asked again in the
+   * meantime. `source` is the text of its last checkpoint, or its plan while there is none.
+   */
+  async shared(
+    source: string | SharedPlan,
+    day: number,
+  ): Promise<{ experiment: Experiment; state: ColonyState } | null> {
+    const answer = await this.runner.ask({ kind: 'shared', source, day });
+    return answer?.kind === 'shared' ? answer : null;
   }
 
   /** Runs a colony again with one thing changed. Null if the run was stopped. */

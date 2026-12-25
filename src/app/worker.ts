@@ -6,6 +6,7 @@ import { askedOf, type Question } from '../core/colony/questions.ts';
 import { writeReport, type Report } from '../core/colony/report.ts';
 import type { ColonyState, Experiment } from '../core/colony/types.ts';
 import type { Planet } from '../core/planet/parameters.ts';
+import { SharedLife, type SharedPlan } from '../core/shared.ts';
 import type { Look } from '../view/look.ts';
 import { buildStormAir, type StormAir } from '../view/weather.ts';
 import { buildWorld, type WorldData } from '../view/world.ts';
@@ -18,12 +19,15 @@ export type Request =
   /** The same colony with one thing changed. */
   | { kind: 'fork'; experiment: Experiment; question: Question }
   /** The same question under other lucks. Each is answered with a trial as soon as it is known. */
-  | { kind: 'lucks'; experiment: Experiment; question: Question; lucks: readonly number[] };
+  | { kind: 'lucks'; experiment: Experiment; question: Question; lucks: readonly number[] }
+  /** The shared colony on a day. `source` is the text of its checkpoint, or its plan. */
+  | { kind: 'shared'; source: string | SharedPlan; day: number };
 
 export type Response =
   | { kind: 'world'; world: WorldData }
   | { kind: 'storms'; storms: StormAir }
   | { kind: 'run'; state: ColonyState; report: Report }
+  | { kind: 'shared'; experiment: Experiment; state: ColonyState }
   | { kind: 'trial'; trial: Trial }
   | { kind: 'error'; message: string };
 
@@ -40,6 +44,15 @@ function tryLucks({ experiment, question, lucks }: Request & { kind: 'lucks' }):
     );
     scope.postMessage({ kind: 'trial', trial: { luck, was: was!, now: now! } });
   }
+}
+
+/** The shared colony stays alive between two questions, so that a step costs milliseconds. */
+let shared: { key: string; life: SharedLife } | null = null;
+
+function lifeOfShared(source: string | SharedPlan): SharedLife {
+  const key = typeof source === 'string' ? source : JSON.stringify(source);
+  if (shared?.key !== key) shared = { key, life: new SharedLife(source) };
+  return shared.life;
 }
 
 scope.onmessage = ({ data }) => {
@@ -59,7 +72,10 @@ scope.onmessage = ({ data }) => {
     } else if (data.kind === 'storms')
       scope.postMessage({ kind: 'storms', storms: buildStormAir(data.look) });
     else if (data.kind === 'lucks') tryLucks(data);
-    else {
+    else if (data.kind === 'shared') {
+      const { experiment, state } = lifeOfShared(data.source).on(data.day);
+      scope.postMessage({ kind: 'shared', experiment, state });
+    } else {
       const { experiment } = data;
       const context =
         data.kind === 'run'

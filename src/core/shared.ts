@@ -15,6 +15,7 @@ import { isStepping } from './colony/colony.ts';
 import { foundColony, livingUntil, RULES_VERSION } from './colony/engine.ts';
 import { changedPast } from './colony/past.ts';
 import {
+  DAYS_PER_YEAR,
   STEP_DAYS,
   type ColonyContext,
   type ColonyState,
@@ -207,6 +208,19 @@ export function resume(checkpoint: Checkpoint, untilDay: number): ColonyContext 
   return livingUntil({ experiment, facts, state }, untilDay);
 }
 
+/** Lives a year on a copy, so that rules that break off do so before anyone sees them. */
+function tryYear({ experiment, state, day }: Checkpoint): void {
+  const facts = derivePlanet(experiment.planet.parameters);
+  const copy = { experiment, facts, state: structuredClone(state) };
+  try {
+    livingUntil(copy, day + DAYS_PER_YEAR);
+    writeCheckpoint(copy, [{ from: 0, rules: RULES_VERSION, commit: '' }]);
+  } catch (error) {
+    // Nothing is said about that year but this.
+    throw new Error('The new rules cannot go on with this colony.', { cause: error });
+  }
+}
+
 /**
  * Hands a colony over to these rules. The old ones must have lived it up to now, because nothing
  * before the checkpoint is computed again. Fails if the way over would change the past or leave
@@ -224,6 +238,7 @@ export function adopt(checkpoint: Checkpoint, commit: string, ways = UPGRADES): 
     next.experiment.seed !== checkpoint.experiment.seed
   )
     throw new Error('The new rules would move the day or change the luck.');
+  tryYear(next);
   // Rules that never saw a step of their own leave no era behind.
   next.eras = next.eras.filter((era) => era.from < checkpoint.day);
   next.eras.push({ from: checkpoint.day, rules: RULES_VERSION, commit });
