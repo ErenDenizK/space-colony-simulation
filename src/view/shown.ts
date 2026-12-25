@@ -1,0 +1,402 @@
+/** One colony in the picture: what has risen, who is at home, and how it has aged. */
+
+import { Vector3 } from 'three';
+import { smoothstep } from '../core/math.ts';
+import { DAYS_PER_YEAR, type ColonyState } from '../core/colony/types.ts';
+import type { Planet } from '../core/planet/parameters.ts';
+import type { PlanetFacts } from '../core/planet/physics.ts';
+import { companyOf, lifeAtHome, poseOf } from './household.ts';
+import { fitPattern } from './look.ts';
+import { NeglectRecord, packNeglect } from './neglect.ts';
+import { objectModel } from './objects/catalog.ts';
+import { MAX_LAMPS } from './objects/model.ts';
+import { figureOf } from './objects/people.ts';
+import { planSettlement, type Placement, type SettlementPlan } from './settlement.ts';
+import { starDirection } from './sky.ts';
+import type { Terrain } from './terrain.ts';
+import type { TargetWindow, Town } from './town.ts';
+import { planTraffic, trafficAt, type Walk } from './traffic.ts';
+import { assignWindows, windowLights, type Stay } from './windows.ts';
+import { groundAt, shoreAt, type WorldData } from './world.ts';
+
+/** Days that a new structure takes to rise in the picture. */
+const RISE_DAYS = 40;
+/** How far from the target window people are drawn in their rooms, in meters. */
+const SIGHT = 100;
+/** Within this distance, families are drawn together, in meters. */
+const COMPANY_SIGHT = 45;
+/** Score for ending at the home of the last people alive, once nobody is left. */
+const STORY = 10;
+/** Days before the end after which a last resident counts only about a third as much. */
+const STORY_DAYS = 500;
+/** Days that a ship stands on its pad, days that it takes to come down or leave, and how high it goes. */
+const SHIP_STAY = 420;
+const SHIP_DAYS = 25;
+const SHIP_TOP = 2600;
+
+/** The planet that a colony stands on, as the picture knows it. */
+export interface Place {
+  planet: Planet;
+  facts: PlanetFacts;
+  world: WorldData;
+  terrain: Terrain;
+}
+
+/** Something that stands in a lit or dark room. */
+interface Inside {
+  key: string;
+  /** Row of the house. */
+  house: number;
+  placement: Placement;
+}
+
+export class ShownColony {
+  readonly state: ColonyState;
+  readonly plan: SettlementPlan;
+  /** The window that the descent ends at. */
+  target: TargetWindow | null = null;
+  /** Homes with a lit front window at this moment. */
+  litHomes = 0;
+  private readonly place: Place;
+  private readonly town: Town;
+  private readonly stays: Stay[];
+  private readonly neglect: NeglectRecord;
+  /** Days on which a ship came down. */
+  private readonly landings: number[];
+  private walks: Walk[] = [];
+  private lights: Float32Array = new Float32Array(0);
+  private shownKey = '';
+  private day = 0;
+  private clock = 0.8;
+
+  constructor(place: Place, town: Town, state: ColonyState) {
+    this.place = place;
+    this.town = town;
+    this.state = state;
+    const { planet, world, terrain } = place;
+    this.plan = planSettlement(
+      state.structures,
+      (x, z) => {
+        const y = groundAt(world, terrain, x, z);
+        const lean = Math.max(
+          Math.abs(groundAt(world, terrain, x + 14, z) - y),
+          Math.abs(groundAt(world, terrain, x, z + 14) - y),
+        );
+        const { wet, aboveSea } = shoreAt(world, terrain, x, z);
+        return { y, steep: lean > 5 || aboveSea < 1.2, wet };
+      },
+      world.look.cloudWorld ? null : fitPattern(world.look.pattern, world.against),
+      world.front,
+      planet.id,
+    );
+    this.stays = assignWindows(state.people, state.clock.day);
+    this.neglect = new NeglectRecord(state);
+    this.landings = [
+      0,
+      ...state.log.filter((event) => event.kind === 'ship-arrived').map((event) => event.day),
+    ];
+  }
+
+  /**
+   * Height of the ship above its pad, or null while there is none. A ship stays until
+   * its way home opens, and the last one leaves an empty pad.
+   */
+  private shipHeight(): number | null {
+    const landed = this.landings.findLast((day) => day <= this.day + SHIP_DAYS);
+    if (landed === undefined) return null;
+    const since = this.day - landed;
+    if (since > SHIP_STAY + SHIP_DAYS) return null;
+    const away = Math.max(0, -since, since - SHIP_STAY) / SHIP_DAYS;
+    return away * away * SHIP_TOP;
+  }
+
+  private growthOf(placement: Placement): number {
+    if (placement.kind === 'landing-ship') return this.shipHeight() === null ? 0 : 1;
+    if (placement.structure === null)
+      return placement.from === undefined || placement.from <= 0
+        ? 1
+        : smoothstep(-2 * RISE_DAYS, -RISE_DAYS, this.day - placement.from);
+    const structure = this.state.structures[placement.structure]!;
+    const risen =
+      structure.builtDay <= 0 ? 1 : smoothstep(-RISE_DAYS, 0, this.day - structure.builtDay);
+    if (placement.until === undefined) return risen;
+    // The wreck is gone before the new walls rise.
+    return risen * smoothstep(-RISE_DAYS, -2 * RISE_DAYS, this.day - placement.until);
+  }
+
+  /** The house that the descent ends at. */
+  get house(): number | null {
+    return this.target && this.plan.placements[this.target.placement]!.structure;
+  }
+
+  /** The place of a house in the plan, or null if it does not stand there now. */
+  rowOf(house: number): number | null {
+    const row = this.plan.placements.findIndex(
+      (p) => p.structure === house && p.kind === 'house' && this.growthOf(p) >= 1,
+    );
+    return row < 0 ? null : row;
+  }
+
+  /** Middle of the target window in the world, once `appear` has built the town. */
+  get window(): Vector3 | null {
+    return this.target && this.town.windowPosition(this.target);
+  }
+
+  /** The hour, or null where it makes no difference to people. */
+  private get hour(): number | null {
+    const { planet, facts } = this.place;
+    return facts.star && !planet.parameters.tidallyLocked ? this.clock : null;
+  }
+
+  /** Moves to a moment and lights the lamps. What can be seen follows with `appear`. */
+  moveTo(day: number, clock: number): void {
+    const { state, plan } = this;
+    this.day = day;
+    this.clock = clock;
+    const lights = windowLights({
+      placements: plan.placements,
+      structures: state.structures,
+      stays: this.stays,
+      history: state.history,
+      day: this.day,
+      clock: this.hour,
+    });
+    plan.placements.forEach((p, row) => {
+      if (this.growthOf(p) < 1) lights.fill(0, row * MAX_LAMPS, (row + 1) * MAX_LAMPS);
+    });
+    this.litHomes = plan.placements.reduce(
+      (sum, p, row) => sum + (p.kind === 'house' && lights[row * MAX_LAMPS]! > 0 ? 1 : 0),
+      0,
+    );
+    this.lights = lights;
+  }
+
+  /** Puts everything into the picture. With `closeUp`, people stand in the rooms near the target. */
+  appear(closeUp: boolean, walked: number): void {
+    const { state, plan, lights } = this;
+    const inside = closeUp ? this.households() : [];
+    const flying = this.shipHeight();
+    const placements = [
+      ...plan.placements.map((p) =>
+        p.kind === 'landing-ship' && flying ? { ...p, y: p.y + flying } : p,
+      ),
+      ...inside.map((p) => p.placement),
+    ];
+    const allLights = new Float32Array(placements.length * MAX_LAMPS);
+    allLights.set(lights);
+    inside.forEach((p, i) => {
+      // Things in a room stand in the light of its house.
+      const house = lights.subarray(p.house * MAX_LAMPS, (p.house + 1) * MAX_LAMPS);
+      allLights.set(house, (plan.placements.length + i) * MAX_LAMPS);
+    });
+
+    // Neglect moves in small steps, so that the settlement is not rebuilt for every day.
+    const wear = placements.map((p) => this.wearOf(p));
+    const key = [
+      ...plan.placements.map((p) => {
+        if (p.structure === null && p.from === undefined) return '';
+        return `${Math.round(this.growthOf(p) * 20)}`;
+      }),
+      flying,
+      ...wear,
+      ...inside.map(
+        ({ key, placement }) => `${key}/${placement.variant}/${placement.scale.toFixed(2)}`,
+      ),
+    ].join();
+    if (key !== this.shownKey) {
+      this.shownKey = key;
+      this.town.setSettlement(
+        placements,
+        plan.paths,
+        (row) => this.growthOf(placements[row]!),
+        (row) => wear[row]!,
+      );
+    }
+    this.town.setLights(allLights, this.target);
+    const goal = this.target ? plan.placements[this.target.placement]! : { x: 0, z: 0 };
+    this.walks = planTraffic(
+      state,
+      plan,
+      this.stays,
+      this.day,
+      this.hour,
+      (x, z) => groundAt(this.place.world, this.place.terrain, x, z),
+      goal,
+    );
+    this.town.setTraffic(trafficAt(this.walks, walked));
+  }
+
+  /** Lets the people outside walk on. Returns false if nobody is there. */
+  walk(walked: number, shadows: boolean): boolean {
+    if (this.walks.length === 0) return false;
+    this.town.setTraffic(trafficAt(this.walks, walked), shadows);
+    return true;
+  }
+
+  /** How neglected a thing looks, packed into one number. Rocks and people never do. */
+  private wearOf(placement: Placement): number {
+    if (placement.kind === 'boulder' || placement.kind === 'person') return 0;
+    return packNeglect(this.neglect.at(placement.structure, this.day));
+  }
+
+  /** How much a house has to do with the end of the colony. 0 while people still live here. */
+  private storyOf(placement: Placement): number {
+    const { neglect, day } = this;
+    if (placement.structure === null || day < neglect.endedDay) return 0;
+    const last = neglect.lastResidentDay(placement.structure, day);
+    const story = last === null ? 0 : STORY * Math.exp((last - neglect.endedDay) / STORY_DAYS);
+    // A wreck leans, so its window is a poor place to end.
+    return story - 4 * neglect.at(placement.structure, day).wreck;
+  }
+
+  /** Stands those who are awake in the rooms around the target window. */
+  private households(): Inside[] {
+    const { state, plan, target, lights } = this;
+    if (!target) return [];
+    const center = plan.placements[target.placement]!;
+    const homes = new Map<number, { row: number; away: number; stays: Stay[]; last?: Stay }>();
+    plan.placements.forEach((p, row) => {
+      if (p.kind !== 'house' || p.structure === null) return;
+      const away = Math.hypot(p.x - center.x, p.z - center.z);
+      if (away < SIGHT) homes.set(p.structure, { row, away, stays: [] });
+    });
+    for (const stay of this.stays) {
+      const home = homes.get(stay.house);
+      if (!home || this.day < stay.from) continue;
+      if (this.day < stay.to) home.stays.push(stay);
+      else if (stay.slot === 0 && stay.to > (home.last?.to ?? 0)) home.last = stay;
+    }
+    const sample = state.history.findLast((line) => line.day <= this.day);
+    const found: Inside[] = [];
+    for (const { row, away, stays, last } of homes.values()) {
+      const lit = (stay: Stay): boolean => lights[row * MAX_LAMPS + stay.slot]! > 0;
+      const resident = stays.find((stay) => stay.slot === 0);
+      const owner = state.people[(resident ?? last)?.person ?? -1];
+      if (!owner) continue;
+      const home = plan.placements[row]!;
+      const life = lifeAtHome(sample, resident !== undefined);
+      const awake = stays.filter(lit).map((stay) => stay.person);
+      if (!resident || !lit(resident)) continue;
+      const company = away < COMPANY_SIGHT ? companyOf(state, owner, awake, this.day) : [];
+      const { stands } = objectModel(home.kind, home.variant);
+      const sin = Math.sin(home.heading);
+      const cos = Math.cos(home.heading);
+      for (const [i, id] of [owner.id, ...company].entries()) {
+        const stand = stands[i];
+        const person = state.people[id]!;
+        const ageYears = (this.day - person.bornDay) / DAYS_PER_YEAR;
+        if (!stand || ageYears < 2) continue;
+        const pose = poseOf(
+          person,
+          { first: i === 0, company: company.length > 0, bench: !stands[0]!.seated },
+          life,
+          ageYears,
+        );
+        const figure = figureOf({ key: id, female: person.female, ageYears }, pose, stand.seated);
+        const [dx, dy, dz] = stand.at;
+        found.push({
+          key: `person ${id}`,
+          house: row,
+          placement: {
+            kind: 'person',
+            variant: figure.variant,
+            structure: null,
+            x: home.x + cos * dx + sin * dz,
+            y: home.y + dy,
+            z: home.z - sin * dx + cos * dz,
+            heading: home.heading + stand.heading,
+            scale: figure.scale,
+            host: row,
+          },
+        });
+      }
+    }
+    return found;
+  }
+
+  /**
+   * Picks a lit front window with a free view, so that the eye can come close.
+   * Once nobody is left, it prefers a home of the last people alive.
+   * `visited` holds the houses that the eye has already been to.
+   */
+  chooseTarget(
+    visited: ReadonlySet<number>,
+    suits: (structure: number) => boolean = () => true,
+  ): TargetWindow | null {
+    const { plan, lights } = this;
+    const { planet, facts } = this.place;
+    const stands = (row: number): boolean => this.growthOf(plan.placements[row]!) >= 1;
+    const star = facts.star
+      ? starDirection(planet.parameters, facts, this.clock)
+      : new Vector3(0, -1, 0);
+    let best: TargetWindow | null = null;
+    let bestScore = -Infinity;
+    plan.placements.forEach((p, row) => {
+      if (p.kind !== 'house' || !stands(row) || !suits(p.structure!)) return;
+      const lit = (lights[row * MAX_LAMPS] ?? 0) > 0;
+      const sin = Math.sin(p.heading);
+      const cos = Math.cos(p.heading);
+      let blocked = 0;
+      for (const [index, other] of plan.placements.entries()) {
+        if (
+          other === p ||
+          !stands(index) ||
+          other.kind === 'lifting-envelope' ||
+          other.kind === 'mast'
+        )
+          continue;
+        const dx = other.x - p.x;
+        const dz = other.z - p.z;
+        const ahead = dx * sin + dz * cos;
+        const aside = Math.abs(dx * cos - dz * sin);
+        const model = objectModel(other.kind, other.variant);
+        const reach = Math.max(model.width, model.depth) * 0.5 * other.scale;
+        if (other.kind === 'platform') {
+          // Between decks, the eye needs a wide way in below their envelopes.
+          if (ahead > 40 && ahead < 420 && aside < 42 + ahead * 0.22) blocked += 0.8;
+        } else if (other.kind === 'boulder') {
+          if (ahead > 4 && ahead < 45 && aside < reach + 2.5) blocked += other.scale * 0.5;
+        } else if (ahead > 4 && ahead < 130 && aside < reach + 5 + ahead * 0.1) blocked += 1;
+      }
+      const facing = Math.cos(p.heading - plan.front);
+      // A lit window shows best in a wall that the star does not reach.
+      const shade = star.y > -0.02 ? -(sin * star.x + cos * star.z) : 0;
+      const score =
+        (lit ? 12 : 0) +
+        this.storyOf(p) -
+        (visited.has(p.structure!) ? 20 : 0) -
+        blocked * 3 +
+        facing * 2 +
+        shade * 1.5 -
+        Math.hypot(p.x, p.z) * 0.002;
+      if (score > bestScore) {
+        bestScore = score;
+        best = { placement: row, slot: 0 };
+      }
+    });
+    return best;
+  }
+
+  /** Person who lives behind the window that the descent ends at. */
+  get resident(): number | null {
+    if (!this.target) return null;
+    const house = this.plan.placements[this.target.placement]!.structure;
+    const stay = this.stays.find(
+      (s) =>
+        s.house === house && s.slot === this.target!.slot && s.from <= this.day && this.day < s.to,
+    );
+    return stay ? stay.person : null;
+  }
+
+  /** The person who lived behind the target window last, once the room is empty. */
+  get lastResident(): number | null {
+    if (!this.target) return null;
+    const house = this.plan.placements[this.target.placement]!.structure;
+    let last: Stay | null = null;
+    for (const stay of this.stays) {
+      if (stay.house !== house || stay.slot !== this.target.slot || stay.to > this.day) continue;
+      if (!last || stay.to > last.to) last = stay;
+    }
+    return last?.person ?? null;
+  }
+}
