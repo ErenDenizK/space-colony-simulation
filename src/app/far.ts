@@ -50,7 +50,8 @@ export function nextShip(state: ColonyState, facts: PlanetFacts, day: number): N
   return { kind: 'waiting', leavesIn: Math.max(1, goal - supply.flightDays - day) };
 }
 
-function aboutShips(state: ColonyState, facts: PlanetFacts, day: number): string {
+/** What people know about the next ship on a day, in words. */
+export function aboutShips(state: ColonyState, facts: PlanetFacts, day: number): string {
   const next = nextShip(state, facts, day);
   if (next.kind === 'none') return 'No ship is on its way.';
   if (next.kind === 'waiting') return `The next ship leaves in ${spokenDays(next.leavesIn)}.`;

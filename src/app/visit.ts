@@ -3,6 +3,7 @@
  * next. It knows nothing about how the page looks. That is what a `Face` is for.
  */
 
+import { Vector3 } from 'three';
 import {
   questionsAt,
   readQuestion,
@@ -26,12 +27,13 @@ import { generatePlanet } from '../core/planet/generate.ts';
 import type { Planet, PlanetParameters } from '../core/planet/parameters.ts';
 import { derivePlanet, type PlanetFacts } from '../core/planet/physics.ts';
 import { FIRST_WORLD, PRESETS, findPreset } from '../core/planet/presets.ts';
-import type { Pointer } from '../view/asking.ts';
+import type { Asked, Pointer } from '../view/asking.ts';
 import { arrivalClock, eclipseClock, eveningClock } from '../view/sky.ts';
 import { QUALITIES, type Quality } from '../view/stage.ts';
 import { ColonyView } from '../view/view.ts';
 import type { WorldData } from '../view/world.ts';
 import { answerTo, type Reply } from './answers.ts';
+import { answerOfSky, deedsFor, type Deed, type Sky } from './deeds.ts';
 import { Telling, chooseBeats, tellBoth } from './beats.ts';
 import { make } from './dom.ts';
 import type { Face } from './face.ts';
@@ -74,6 +76,8 @@ const MOMENT_MILLISECONDS = 4000;
 const SLIDE_MILLISECONDS = 900;
 /** Time in which the border between two futures comes in from the side. */
 const BORDER_MILLISECONDS = 1600;
+/** Height above the horizon, as a sine, from which on nobody means the land any more. */
+const SKY_SINE = 0.12;
 
 const INVITATION = `Settle this planet and watch ${YEARS} years pass. Every person has a name, and nobody knows how it ends.`;
 const OLD_LINK =
@@ -170,6 +174,8 @@ export class Visit {
   answer: Reply | null = null;
   /** Where they pointed, in pixels, or null if it was not at the picture. */
   answerPlace: { x: number; y: number } | null = null;
+  /** What can be done to the thing that the answer is about. */
+  deeds: readonly Deed[] = [];
   /** Place of the border between two futures, as a share of the free width of the picture. */
   border = 0.5;
   /** When the border began to move in from the side, or null once someone can move it. */
@@ -785,10 +791,11 @@ export class Visit {
    * Answers whoever pointed at something, or ends the answer. Every move through time or space has
    * to clear it, because it holds for one moment.
    */
-  say(next: Reply | null, place: Visit['answerPlace'] = null): void {
+  say(next: Reply | null, place: Visit['answerPlace'] = null, deeds: readonly Deed[] = []): void {
     if (!next && !this.answer) return;
     this.answer = next;
     this.answerPlace = place;
+    this.deeds = next ? deeds : [];
     this.face.showAnswer();
     this.face.showResident();
     this.face.showActions();
@@ -1364,15 +1371,48 @@ export class Visit {
     this.face.showActions();
   }
 
-  /** Answers whoever points at somebody, a stone, or a building. The years wait meanwhile. */
+  /** Whether somebody points at the sky, and not at a mountain. */
+  private isSky({ x, y, width, height }: Pointer): boolean {
+    const { camera } = this.view.stage;
+    const far = new Vector3((x / width) * 2 - 1, 1 - (y / height) * 2, 0.5).unproject(camera);
+    return far.sub(camera.position).normalize().y > SKY_SINE;
+  }
+
+  /** What lies under a pointer: a thing in the picture, or the sky where something can be done. */
+  private meantBy(
+    pointer: Pointer,
+    settled: boolean,
+  ): { asked: Asked | Sky; future: number } | null {
+    const { view } = this;
+    const found = view.ask(pointer, settled);
+    if (found || !this.face.canStepIn || this.other || this.shared) return found;
+    const isLow = view.position >= this.restOn - 0.05;
+    return isLow && this.isSky(pointer) ? { asked: { kind: 'sky' }, future: 0 } : null;
+  }
+
+  /** Whether something under a pointer would answer. */
+  isAnswering(pointer: Pointer): boolean {
+    return this.run !== null && this.meantBy(pointer, false) !== null;
+  }
+
+  /** Answers whoever points at something in the picture. The years wait meanwhile. */
   answerAt(pointer: Pointer): void {
-    const { run, view } = this;
-    if (!run || !this.worldReady || view.ask(pointer, false) === null) return;
+    const { run, view, day } = this;
+    if (!run || !this.worldReady || !this.isAnswering(pointer)) return;
     this.stopYears();
     view.playing = false;
-    const found = view.ask(pointer);
+    const found = this.meantBy(pointer, true);
     const state = found?.future === 1 ? this.other!.state : run.state;
-    this.say(found && answerTo(state, found.asked, this.day), pointer);
+    const reply =
+      found?.asked.kind === 'sky'
+        ? answerOfSky(state, this.facts, day)
+        : found && answerTo(state, found.asked, day);
+    const mayAct = this.face.canStepIn && !this.other && !this.followed && !this.shared;
+    const deeds =
+      found && reply && mayAct
+        ? deedsFor(found.asked, state, this.experimentWith(run.deeds), day)
+        : [];
+    this.say(reply, pointer, deeds);
     this.face.showActions();
     this.redraw();
   }

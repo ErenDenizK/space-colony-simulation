@@ -27,7 +27,7 @@ interface Pull {
 
 /** Lets a visitor reach into the picture. `moved` runs after each pull. */
 export function takeHands(visit: Visit, moved: () => void): void {
-  const { canvas, view } = visit;
+  const { canvas } = visit;
   let reach: [number, number] = [0, 1];
   let lastWheel = -Infinity;
   let lastHover = -Infinity;
@@ -59,7 +59,7 @@ export function takeHands(visit: Visit, moved: () => void): void {
     const isLook = !pull && event.pointerType === 'mouse' && visit.run !== null;
     if (isLook && event.timeStamp - lastHover > HOVER_PAUSE) {
       lastHover = event.timeStamp;
-      canvas.classList.toggle('answers', view.ask(pointerOf(event), false) !== null);
+      canvas.classList.toggle('answers', visit.isAnswering(pointerOf(event)));
     }
     if (pull?.id !== event.pointerId || !visit.worldReady || event.clientY === pull.y) return;
     const [x, y] = pull.from;
