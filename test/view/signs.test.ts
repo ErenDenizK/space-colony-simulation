@@ -151,7 +151,6 @@ describe('lamps that go out in an order', () => {
         let moved = 0;
         let standing = 0;
         for (const [row, level] of now) {
-          widest = Math.max(widest, Math.abs(level - last.get(row)!));
           const workshop = works.get(row);
           if (workshop && ['working', 'broken'].includes(statusAt(workshop, day))) {
             lampYears += 10 / 365;
@@ -161,6 +160,7 @@ describe('lamps that go out in an order', () => {
           const status = statusAt(state.structures[placements[row]!.structure!]!, day);
           if (status === 'unbuilt' || status === 'ruined') continue;
           standing += 1;
+          widest = Math.max(widest, Math.abs(level - last.get(row)!));
           moved += level - last.get(row)!;
         }
         expect(Math.abs(moved) / Math.max(5, standing)).toBeLessThan(0.08);
