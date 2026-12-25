@@ -97,7 +97,14 @@ A `Town` holds everything about one settlement that the graphics card needs: obj
 
 `household.ts` furnishes the rooms around the window that the descent ends at. The work of the resident decides the things, the family sits beside them, and the food and power of the colony decide what is on the shelf. `traffic.ts` sends those who are neither at home nor asleep along the paths. Both choose by person, so the same person always does the same.
 
-`windows.ts` gives every person a window. It is lit while they are awake at home, so a dying colony goes dark light by light. From far away a window becomes a point of light of fixed size that dims with distance, so that it neither flickers nor disappears.
+`windows.ts` gives every person a window. It is lit while they are awake at home, so a dying colony goes dark light by light. When power is short, the simulation cuts off industry first, then farms, and homes last, and the lamps show it. From far away a window becomes a point of light of fixed size that dims with distance, so that it neither flickers nor disappears.
+
+### Signs
+
+A visitor should see how a colony fares before the log says it. `signs.ts` reads the finished run and answers for any day what its town shows, as `neglect.ts` does for wear.
+
+- **Nothing blinks.** A hundred years can pass in a minute. So the share of power is the mean over 200 days before and after the shown day, which a finished run allows, and a lamp is half gone on the true day.
+- **One after another.** Everything of a kind has a rank in its row. Works and greenhouses go dark from the far end toward the homes, and the share that is lit is the share of the power that is left.
 
 ### The descent
 

@@ -16,6 +16,7 @@ import { MAX_LAMPS } from './objects/model.ts';
 import { figureOf, RESIDENTS } from './objects/people.ts';
 import { rotorOf, turned, type Rotor } from './rotors.ts';
 import { footprint, planSettlement, type Placement, type SettlementPlan } from './settlement.ts';
+import { SignRecord } from './signs.ts';
 import { starDirection } from './sky.ts';
 import type { Terrain } from './terrain.ts';
 import type { TargetWindow, Town } from './town.ts';
@@ -75,6 +76,7 @@ export class ShownColony {
   /** Someone whose window the eye stays at for as long as they live, wherever they move. */
   private followed: number | null = null;
   private readonly neglect: NeglectRecord;
+  private readonly signs: SignRecord;
   /** Days on which a ship came down. */
   private readonly landings: number[];
   private walks: Walk[] = [];
@@ -128,6 +130,7 @@ export class ShownColony {
       this.plan.front + 1.1;
     this.stays = assignWindows(state.people, state.clock.day);
     this.neglect = new NeglectRecord(state);
+    this.signs = new SignRecord(state, this.plan.placements);
     this.landings = [
       0,
       ...state.log.filter((event) => event.kind === 'ship-arrived').map((event) => event.day),
@@ -218,7 +221,8 @@ export class ShownColony {
       placements: plan.placements,
       structures: state.structures,
       stays: this.stays,
-      history: state.history,
+      signs: this.signs,
+      populated: this.day < this.neglect.endedDay,
       day: this.day,
       clock: this.hour,
     });

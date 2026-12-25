@@ -1,0 +1,168 @@
+/**
+ * Signs by which a visitor sees how a colony fares, before the log says it.
+ *
+ * Like `neglect.ts`, everything here depends only on the finished run and the day, so the picture is
+ * the same whether a visitor plays forward, plays back, or jumps. A hundred years can pass in a
+ * minute. So nothing follows a single day: values are means over many days, and what goes out goes
+ * out one thing after the other.
+ */
+
+import { smoothstep } from '../core/math.ts';
+import type { ColonyState, Sample } from '../core/colony/types.ts';
+import type { ObjectKind } from './objects/catalog.ts';
+import type { Placement } from './settlement.ts';
+
+/**
+ * Power is the mean over so many days before and after the shown one. The run is finished, so the
+ * days after are known, and a lamp is half gone on the true day.
+ */
+const SMOOTH_DAYS = 200;
+/** Half of the span in which one lamp of a row fades, as a share of the whole row. */
+const SOFT = 0.06;
+/** Days in which a new or a fallen structure joins or leaves its row. */
+const JOIN_DAYS = 200;
+
+/** Share of the needed power that reaches each group. The simulation serves them in this order. */
+export interface PowerShares {
+  lifeSupport: number;
+  farming: number;
+  industry: number;
+  /** Share of all demand that is met. */
+  whole: number;
+}
+
+/** What goes dark together: first the works, then the greenhouses. */
+type Row = 'farming' | 'industry';
+
+const ROWS: Partial<Record<ObjectKind, Row>> = {
+  greenhouse: 'farming',
+  workshop: 'industry',
+  foundry: 'industry',
+  'electronics-works': 'industry',
+  clinic: 'industry',
+  school: 'industry',
+};
+
+/** How much of a thing is on when it has this rank in its row, from 0 to 1, and so much is left. */
+export function levelOf(rank: number, left: number): number {
+  const u = SOFT + (1 - 2 * SOFT) * rank;
+  return smoothstep(u - SOFT, u + SOFT, left);
+}
+
+/** Means of a value that holds from one sample back to the one before. */
+class Mean {
+  private readonly days: number[] = [0];
+  private readonly sums: number[] = [0];
+
+  constructor(history: readonly Sample[], read: (sample: Sample) => number) {
+    for (const sample of history) {
+      const passed = sample.day - this.days.at(-1)!;
+      if (passed <= 0) continue;
+      this.days.push(sample.day);
+      this.sums.push(this.sums.at(-1)! + passed * read(sample));
+    }
+  }
+
+  private sumTo(day: number): number {
+    const { days, sums } = this;
+    let low = 0;
+    let high = days.length - 1;
+    while (high - low > 1) {
+      const middle = (low + high) >> 1;
+      if (days[middle]! <= day) low = middle;
+      else high = middle;
+    }
+    const share = (day - days[low]!) / (days[high]! - days[low]!);
+    return sums[low]! + (sums[high]! - sums[low]!) * share;
+  }
+
+  /** The mean over the days around a day, as far as the record goes. */
+  around(day: number): number {
+    const last = this.days.at(-1)!;
+    if (last <= 0) return 1;
+    const to = Math.min(last, Math.max(day + SMOOTH_DAYS, 1));
+    const from = Math.max(0, Math.min(day - SMOOTH_DAYS, last - 1));
+    return (this.sumTo(to) - this.sumTo(from)) / (to - from);
+  }
+}
+
+/** One member of a row, and when it stands. */
+interface Member {
+  placement: number;
+  from: number;
+  to: number;
+}
+
+/** How far a member belongs to its row on a day, from 0 to 1. */
+function share({ from, to }: Member, day: number): number {
+  const come = from <= 0 ? 1 : smoothstep(0, JOIN_DAYS, day - from);
+  return come * (1 - smoothstep(0, JOIN_DAYS, day - to));
+}
+
+/** Answers for one run what its town shows on any day. */
+export class SignRecord {
+  private readonly means: Record<keyof PowerShares, Mean>;
+  /** The members of each row, those next to the homes first. */
+  private readonly rows: Record<Row, Member[]> = { farming: [], industry: [] };
+
+  constructor(state: ColonyState, placements: readonly Placement[]) {
+    const mean = (read: (sample: Sample) => number): Mean => new Mean(state.history, read);
+    this.means = {
+      lifeSupport: mean((sample) => sample.lifeSupport),
+      farming: mean((sample) => sample.farming),
+      industry: mean((sample) => sample.industry),
+      whole: mean(({ powerGeneration, powerDemand }) =>
+        Math.min(1, powerGeneration / Math.max(powerDemand, 1e-6)),
+      ),
+    };
+    const homes = placements.filter(({ kind }) => kind === 'house');
+    const middle = { x: 0, z: 0 };
+    for (const { x, z } of homes) {
+      middle.x += x / homes.length;
+      middle.z += z / homes.length;
+    }
+    const away = ({ placement }: Member): number => {
+      const { x, z } = placements[placement]!;
+      return Math.hypot(x - middle.x, z - middle.z);
+    };
+    placements.forEach(({ kind, structure }, placement) => {
+      const row = ROWS[kind];
+      if (!row || structure === null) return;
+      const { builtDay, timeline } = state.structures[structure]!;
+      const ruin = timeline.find(({ status }) => status === 'ruined');
+      this.rows[row].push({ placement, from: builtDay, to: ruin?.day ?? Infinity });
+    });
+    for (const row of Object.values(this.rows)) row.sort((a, b) => away(a) - away(b));
+  }
+
+  power(day: number): PowerShares {
+    const { lifeSupport, farming, industry, whole } = this.means;
+    return {
+      lifeSupport: lifeSupport.around(day),
+      farming: farming.around(day),
+      industry: industry.around(day),
+      whole: whole.around(day),
+    };
+  }
+
+  /**
+   * How far each greenhouse, workshop, clinic, and school still has light, by its place in the plan.
+   * What lies farthest from the homes goes dark first, so the share that is lit is the share of the
+   * power. A new building moves the others within the row, but slowly.
+   */
+  lit(day: number): Map<number, number> {
+    const power = this.power(day);
+    const levels = new Map<number, number>();
+    for (const [row, members] of Object.entries(this.rows) as [Row, Member[]][]) {
+      const shares = members.map((member) => share(member, day));
+      const all = shares.reduce((sum, one) => sum + one, 0);
+      let before = 0;
+      members.forEach(({ placement }, i) => {
+        const rank = all > 0 ? (before + shares[i]! / 2) / all : 0;
+        levels.set(placement, levelOf(rank, power[row]));
+        before += shares[i]!;
+      });
+    }
+    return levels;
+  }
+}

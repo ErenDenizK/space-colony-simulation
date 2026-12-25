@@ -1,0 +1,158 @@
+import { describe, expect, it } from 'vitest';
+import type { ColonyState, Sample, Structure } from '../../src/core/colony/types.ts';
+import { planSettlement, type Placement } from '../../src/view/settlement.ts';
+import { SignRecord, levelOf } from '../../src/view/signs.ts';
+import { assignWindows, statusAt, windowLights } from '../../src/view/windows.ts';
+import { MAX_LAMPS } from '../../src/view/objects/model.ts';
+import { lived } from '../core/lived.ts';
+
+type Shares = Pick<Sample, 'lifeSupport' | 'farming' | 'industry'>;
+
+/** A row of ten greenhouses and ten workshops, on a day when so much power reaches each group. */
+function town(power: (day: number) => Shares): SignRecord {
+  const kinds = [
+    ...Array<'greenhouse'>(10).fill('greenhouse'),
+    ...Array<'workshop'>(10).fill('workshop'),
+  ];
+  const placements = kinds.map((kind, i) => ({ kind, structure: i, x: 10 * (i % 10), z: 0 }));
+  const structures = kinds.map((kind, id) => ({ id, kind, builtDay: 0, timeline: [] }));
+  const history = Array.from({ length: 100 }, (_, i) => {
+    const day = (i + 1) * 100;
+    return { day, powerGeneration: 1, powerDemand: 1, ...power(day) };
+  });
+  return new SignRecord(
+    { structures, history, farm: { past: [] } } as unknown as ColonyState,
+    placements as unknown as Placement[],
+  );
+}
+
+const mean = (list: readonly number[]): number =>
+  list.reduce((sum, value) => sum + value, 0) / Math.max(1, list.length);
+
+/** Colonies on imagined planets, with the plan of their towns. */
+function real(index: number) {
+  const { state } = lived(index);
+  const { placements } = planSettlement(
+    state.structures,
+    () => ({ y: 0, steep: false }),
+    'lanes',
+    0,
+    'x',
+  );
+  return { state, placements, signs: new SignRecord(state, placements) };
+}
+
+describe('lamps that go out in an order', () => {
+  it('light as large a part of a row as there is power', () => {
+    for (const left of [0, 0.2, 0.5, 0.77, 1]) {
+      const { lit } = {
+        lit: town(() => ({ lifeSupport: 1, farming: left, industry: left })).lit(5000),
+      };
+      const row = [...lit.values()].slice(0, 10);
+      expect(Math.abs(mean(row) - left)).toBeLessThan(0.06);
+      // Those next to the homes keep their light the longest.
+      for (let i = 1; i < 10; i += 1) expect(row[i]).toBeLessThanOrEqual(row[i - 1]!);
+    }
+    for (const rank of [0, 0.3, 1]) {
+      expect(levelOf(rank, 0)).toBe(0);
+      expect(levelOf(rank, 1)).toBe(1);
+    }
+  });
+
+  it('take the works first, then the greenhouses, and the homes last', () => {
+    const { state, placements } = real(0);
+    const day = 3000;
+    const stays = assignWindows(state.people, state.clock.day);
+    const levels = (shares: Shares): Record<'works' | 'gardens' | 'homes', number> => {
+      const history = state.history.map((sample) => ({ ...sample, ...shares }));
+      const signs = new SignRecord({ ...state, history }, placements);
+      const lights = windowLights({
+        placements,
+        structures: state.structures,
+        stays,
+        signs,
+        populated: true,
+        day,
+        clock: null,
+      });
+      const full = windowLights({
+        placements,
+        structures: state.structures,
+        stays,
+        signs: new SignRecord({ ...state, history: [] }, placements),
+        populated: true,
+        day,
+        clock: null,
+      });
+      const share = (kinds: readonly string[]): number => {
+        const lamps = placements
+          .flatMap(({ kind }, row) =>
+            kinds.includes(kind)
+              ? Array.from({ length: MAX_LAMPS }, (_, slot) => row * MAX_LAMPS + slot)
+              : [],
+          )
+          .filter((lamp) => full[lamp]! > 0);
+        expect(lamps.length).toBeGreaterThan(0);
+        return mean(lamps.map((lamp) => lights[lamp]! / full[lamp]!));
+      };
+      return {
+        works: share(['workshop', 'foundry']),
+        gardens: share(['greenhouse']),
+        homes: share(['house']),
+      };
+    };
+    for (const shares of [
+      { lifeSupport: 1, farming: 1, industry: 0.5 },
+      { lifeSupport: 1, farming: 0.6, industry: 0 },
+      { lifeSupport: 0.9, farming: 0.2, industry: 0.1 },
+      { lifeSupport: 0.5, farming: 0, industry: 0 },
+    ]) {
+      const { works, gardens, homes } = levels(shares);
+      expect(works).toBeLessThanOrEqual(gardens + 1e-6);
+      expect(gardens).toBeLessThanOrEqual(homes + 1e-6);
+    }
+    expect(levels({ lifeSupport: 1, farming: 1, industry: 0 })).toEqual({
+      works: 0,
+      gardens: 1,
+      homes: 1,
+    });
+  });
+
+  it('do not jump, and do not blink', () => {
+    let switches = 0;
+    let lampYears = 0;
+    for (let i = 0; i < 8; i += 1) {
+      const { state, placements, signs } = real(i);
+      const works = new Map(
+        placements.flatMap(({ kind, structure }, row): [number, Structure][] =>
+          kind === 'workshop' ? [[row, state.structures[structure!]!]] : [],
+        ),
+      );
+      let last = signs.lit(0);
+      for (let day = 10; day < state.outcome!.day; day += 10) {
+        const now = signs.lit(day);
+        let moved = 0;
+        for (const [row, level] of now) {
+          expect(Math.abs(level - last.get(row)!)).toBeLessThan(0.5);
+          const workshop = works.get(row);
+          if (workshop && ['working', 'broken'].includes(statusAt(workshop, day))) {
+            lampYears += 10 / 365;
+            if (level > 0.5 !== last.get(row)! > 0.5) switches += 1;
+          }
+          moved += level - last.get(row)!;
+        }
+        expect(Math.abs(moved) / now.size).toBeLessThan(0.1);
+        last = now;
+      }
+    }
+    // Read raw, each lamp would switch about sixteen times in a hundred years.
+    expect((100 * switches) / lampYears).toBeLessThan(8);
+  });
+
+  it('are the same whether time runs forward or backward', () => {
+    const { signs } = real(1);
+    const forward = [1000, 2000, 3000].map((day) => [...signs.lit(day)]);
+    const backward = [3000, 2000, 1000].map((day) => [...signs.lit(day)]);
+    expect(backward.reverse()).toEqual(forward);
+  });
+});
