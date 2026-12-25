@@ -15,6 +15,10 @@ On 26 December, Eren looked at the page and decided. His words, passed on by the
 - Stepping in: the visitor changes something while looking at it, and then sees what came of it and why.
 - "Ses yapalım." Sound, made from the numbers of the world.
 
+The order, also his: first the mode of today, in which one watches, steps in, tries things out, and reads what came of it. The system behind it, the picture, the movement, and the use of it have to be at their best. Then speed is brought to its goal. A mode in which the visitor decides for the colony comes later. Nobody builds it now, and nobody builds anything that stands in its way.
+
+The measure for the picture: "Her açıdan, her uzaklıktan, her mesafeden her şey inanılmaz kaliteli gözükecek." The frames named in [the choice of the look](../look/choice.md) are the floor, not the goal. Nine of ten views drawn by lot, from any height, direction, hour, and world, have to reach it. Somebody who did not build it judges.
+
 `docs/brief.md` does not say this yet. See [For Eren](#for-eren).
 
 ## Sessions
