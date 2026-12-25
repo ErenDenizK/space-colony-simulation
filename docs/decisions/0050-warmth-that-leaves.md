@@ -11,7 +11,7 @@ The page can say that power is short, but nobody could see what the power is for
 
 An eye for warmth lies over the living scene. It draws the same things at the same places, but in the color of the heat that leaves each surface. Whatever gives off nothing stays in the blue of a night without lamps.
 
-**It shows a flow, not a temperature.** On Titan, a wall is only three kelvin warmer than the dense air that strips it, and a camera for heat would hardly see it. Yet it loses five times as much as a wall on Mars. So the color stands for watts per square meter, on one scale of powers for all worlds: about 6 for a house by the mild sea, 13 on Mars, 55 for a person, 80 for a greenhouse, and thousands for a reactor.
+**It shows a flow, not a temperature.** On Titan, a wall is only three kelvin warmer than the dense air that strips it, and a camera for heat would hardly see it. Yet it loses five times as much as a wall on Mars. So the color stands for watts per square meter, on one scale of powers for all worlds: about 6 for a house on TRAPPIST-1e, 13 on Mars, 55 for a person, 80 for a greenhouse, and thousands for a reactor.
 
 **Nothing is counted twice.** What goes in as power comes out as heat:
 
