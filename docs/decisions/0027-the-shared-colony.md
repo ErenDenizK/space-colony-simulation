@@ -1,4 +1,4 @@
-# 0018: The shared colony keeps its past as a stored state
+# 0027: The shared colony keeps its past as a stored state
 
 - **Status:** accepted for the code. Publishing it and choosing the date wait for Eren.
 - **Date:** 2026-12-25

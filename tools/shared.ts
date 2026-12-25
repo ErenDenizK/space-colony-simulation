@@ -8,7 +8,7 @@
  *   node tools/shared.ts rehearse --lucks 40 --years 300 --crew 80 --cargo 900
  *   node tools/shared.ts fixture                    a colony of these rules, for later tests
  *
- * `docs/decisions/0018-the-shared-colony.md` says in which order a release runs them. Nothing
+ * `docs/decisions/0027-the-shared-colony.md` says in which order a release runs them. Nothing
  * here needs an installed package, so an old commit only has to be checked out.
  *
  * With `--rehearsal <luck>`, `begin` notes a colony that only tries things out. For such a

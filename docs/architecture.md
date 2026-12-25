@@ -52,7 +52,7 @@ An experiment holds dated interventions, and one of them, `other-luck`, lets cha
 
 ### The shared colony
 
-One colony lives by the real calendar and is the same for everybody. `src/core/shared.ts` says what day it is there at a real moment, and `SharedLife` lets it live up to that day and never further. It has no clock of its own: whoever asks says what time it is. `tools/shared.ts` stores the whole state at each release as a checkpoint, and the new code goes on from there. See [decision 0018](decisions/0018-the-shared-colony.md). Until `begins` in `shared/colony.json` holds a date, only `?shared=rehearsal` shows one.
+One colony lives by the real calendar and is the same for everybody. `src/core/shared.ts` says what day it is there at a real moment, and `SharedLife` lets it live up to that day and never further. It has no clock of its own: whoever asks says what time it is. `tools/shared.ts` stores the whole state at each release as a checkpoint, and the new code goes on from there. See [decision 0027](decisions/0027-the-shared-colony.md). Until `begins` in `shared/colony.json` holds a date, only `?shared=rehearsal` shows one.
 
 **Every change of results, or of the shape of the state, needs a step.** That holds for a new part of `ColonyState` as well as for a number in a rule. Several changes that are merged together can share one step:
 
