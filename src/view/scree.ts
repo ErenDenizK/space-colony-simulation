@@ -37,7 +37,10 @@ const DENSITY = 60;
 const RARER = 2.1;
 /** A block has to look at least this wide, in radians. Smaller ones are a color of the ground. */
 const LEAST_ANGLE = 0.0015;
-/** Rise per meter on which a block still comes to rest. Heaps of broken rock stand at up to 38 degrees. */
+/**
+ * Rise per meter on which a block still comes to rest: 38 degrees. Heaps of broken rock approach 35, and
+ * the slope is measured here over several meters, so a little is added (estimated).
+ */
 const STEEPEST = 0.78;
 
 /** Sides of a block. Broken rock has few. */

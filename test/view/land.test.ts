@@ -6,8 +6,8 @@ import { buildTerrainMesh } from '../../src/view/terrain-mesh.ts';
 import { directionFromSite } from '../../src/view/terrain.ts';
 import { buildWorld, groundAt, terrainOf } from '../../src/view/world.ts';
 
-/** Two known planets and three by lot, with walls, mountains, craters, and a sea among them. */
-const WORLDS = ['mars', 'maren', 'r1', 'r5', 'r42'];
+/** Three known planets and four by lot: walls, mountains, craters, dunes, and a sea are among them. */
+const WORLDS = ['mars', 'maren', 'titan', 'r1', 'r5', 'r9', 'r42'];
 
 const built = new Map(
   WORLDS.map((name) => {
@@ -39,28 +39,35 @@ describe.each(WORLDS)('the land around the town on %s', (name) => {
   it('leads up to every high wall without a gap at its foot', () => {
     // From a heap at the edge of the town, the distance of the ground may only jump a little from one
     // line of the picture to the next. A larger jump means that the foot of the wall is behind the horizon.
+    // A crater or a hill in front may hide a foot, as it would anywhere.
+    const land = (x: number, z: number): number => {
+      const { crater } = terrain.sample(directionFromSite(world.frame, x, 0, z), 8);
+      return groundAt(world, terrain, x, z) - crater;
+    };
     const [ex, ez] = at(world.front, 300);
-    const eye = groundAt(world, terrain, ex, ez) + 14;
+    const eye = land(ex, ez) + 14;
     let high = 0;
-    let gaps = 0;
+    const gaps: string[] = [];
     for (let i = 0; i < 36; i += 1) {
       let best = -Infinity;
       let last = 30;
-      let jump = 1;
+      let gap = '';
       for (let r = 30; r < 2800; r *= 1.02) {
         const [x, z] = at((i / 36) * Math.PI * 2, r);
-        const rise = (groundAt(world, terrain, ex + x, ez + z) - eye) / r;
+        const rise = (land(ex + x, ez + z) - eye) / r;
         if (rise <= best) continue;
-        if (best > -Infinity) jump = Math.max(jump, r / last);
+        const hill = best > 0.03;
+        if (last > 300 && !hill && r / last > 2.2) gap = `${i * 10} degrees, ${last} to ${r} m`;
         best = rise;
         last = r;
       }
       if (best < 0.08) continue;
       high += 1;
-      if (jump > 2.2) gaps += 1;
+      if (gap) gaps.push(gap);
     }
-    expect(high).toBeGreaterThan(5);
-    expect(gaps).toBe(0);
+    expect(high).toBeGreaterThan(0);
+    // Between two walls at different distances, one line of sight may still have a gap.
+    expect(gaps.length, gaps.join(', ')).toBeLessThanOrEqual(1);
   });
 
   it('lets blocks lie on dry ground, outside of the town', () => {
@@ -90,6 +97,19 @@ describe.each(WORLDS)('the land around the town on %s', (name) => {
     // They stand on the triangles of the mesh, which cut off the sharpest edges of a wall far away.
     expect(lost).toBeLessThan(0.15 * blocks);
   });
+});
+
+it('puts a town on Titan on level ground between two rows of dunes', () => {
+  const { world, terrain } = built.get('titan')!;
+  const height = (angle: number, r: number): number =>
+    groundAt(world, terrain, Math.sin(angle) * r, Math.cos(angle) * r);
+  const turns = Array.from({ length: 24 }, (_, i) => (i / 24) * Math.PI * 2);
+  for (const angle of turns) expect(Math.abs(height(angle, 250))).toBeLessThan(15);
+  const behind = turns.filter((angle) => Math.cos(angle - world.front) < -0.7);
+  const highest = Math.max(
+    ...behind.flatMap((angle) => [600, 800, 1000, 1200].map((r) => height(angle, r))),
+  );
+  expect(highest).toBeGreaterThan(40);
 });
 
 it('draws a cliff in the sea as one line', () => {

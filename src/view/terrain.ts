@@ -130,6 +130,10 @@ const APRON_SLOPE = 1.7e-4;
 /** Height of the heap of broken rock right under a wall, as a share of the wall, and its slope. */
 const TALUS_RISE = 0.26;
 const TALUS_SLOPE = 0.6;
+/** From one long dune to the next, its height, and half its width as a share of that distance, in meters. */
+const ROW_APART = 1700;
+const ROW_HEIGHT = 100;
+const ROW_HALF = 0.33;
 
 /** How much lower the ground beside the water lies where the waves have leveled it, in meters. */
 const BEACH_DROP = 1.2;
@@ -145,6 +149,13 @@ const BEACH_SLOPE = 0.12;
 const BANK_SLOPE = 0.62;
 /** The highest storm that the picture shows climbs so far, in meters. See `shore.ts`. */
 const BANK_FOOT = 1.9;
+/**
+ * Depth of a sandy bed that waves have worked on: a share of the distance from the shore to the power
+ * of 2/3, in meters. The share is the one for fine sand (Dean 1991).
+ */
+const SAND_SHARE = 0.1;
+/** Where that bed ends on the way out of a town, as shares of the radius of its ground (invented). */
+const SAND_ENDS = [0.68, 1] as const;
 /** Cells on each side of the map of distances to the water. */
 const COAST_CELLS = 72;
 /** People fill up at most so much, in meters. */
@@ -404,6 +415,9 @@ export class Terrain {
     if (plates > 0.01) height += this.plateHeight(x, y, z, spacing) * plates;
     height += this.volcanoHeight(x, y, z);
 
+    this.dune = 0;
+    if (look.longDunes > 0.01) height += this.longDune(d, x, y, z, spacing, ranges);
+
     const s1 = visible(330, spacing);
     if (s1 > 0) {
       const roll = broad.value(x / 330, y / 330 + 9.2, z / 330) * s1;
@@ -420,7 +434,6 @@ export class Terrain {
     this.plain = swell + foot;
 
     // Dunes gather in open ground, in fields with bare gaps between them.
-    this.dune = 0;
     if (look.dunes > 0.01) {
       const field = smoothstep(0.02, 0.3, broad.value(x / 2600, y / 2600 + 31, z / 2600));
       const strength = look.dunes * field * (1 - this.rock) * visible(105, spacing);
@@ -435,7 +448,7 @@ export class Terrain {
         // A long windward slope and a short steep lee.
         const crest = wave < 0.72 ? smoothstep(0, 0.72, wave) : 1 - smoothstep(0.72, 1, wave);
         height += crest * 9 * tall * strength;
-        this.dune = crest * tall * strength;
+        this.dune = Math.max(this.dune, crest * tall * strength);
       }
     }
     return height;
@@ -483,6 +496,47 @@ export class Terrain {
       wave *= 0.47;
     }
     return height * mask;
+  }
+
+  /**
+   * Dunes in rows from east to west, as on Titan: about 100 m high, with level ground between them. They
+   * gather on wide plains and leave out walls, what walls have shed, and mountains.
+   */
+  private longDune(
+    d: Vector,
+    x: number,
+    y: number,
+    z: number,
+    spacing: number,
+    ranges: number,
+  ): number {
+    const { broad, fine, look } = this;
+    const field = smoothstep(-0.3, 0, broad.value(x / 9000, y / 9000 + 13.1, z / 9000));
+    const open = (1 - smoothstep(0, 0.25, Math.max(this.coarse, this.rock))) * (1 - ranges);
+    const strength = look.longDunes * field * open * visible(ROW_APART, spacing);
+    if (strength <= 0.01) return 0;
+    // Each row swings a little, and rises and sinks along its length.
+    const bend =
+      fine.value(x / 3100, y / 3100 + 2.9, z / 3100) * 0.3 +
+      broad.value(x / 820 + 6.6, y / 820, z / 820) * 0.07;
+    const row = (Math.asin(clamp(d[1], -1, 1)) * look.radius) / ROW_APART + bend;
+    const aside = Math.abs(row - Math.floor(row) - 0.5) / ROW_HALF;
+    if (aside >= 1) return 0;
+    const tall = lerp(0.45, 1.1, smoothstep(-0.4, 0.4, fine.value(x / 1900, y / 1900, z / 1900)));
+    // Gentle at the foot and steeper toward the crest. A lower crest runs along each side, so that one
+    // line stands behind the other. A crest without any width would show as a row of dashes.
+    const rest = 1 - aside;
+    const second = broad.value(x / 1300 + 1.4, y / 1300, z / 1300);
+    const beside = Math.max(0, 1 - Math.abs(aside - 0.56 - 0.1 * second) / 0.3);
+    const share = Math.max(
+      0.6 * rest * rest * (3 - 2 * rest) + 0.4 * Math.pow(rest, 1.4),
+      (0.52 + 0.3 * second) * smoothstep(0, 1, beside),
+    );
+    // Whatever lay there before is deep under sand.
+    this.deep = lerp(this.deep, 9, smoothstep(0, 0.12, share * strength));
+    this.coarse *= 1 - smoothstep(0, 0.12, share * strength);
+    this.dune = strength * smoothstep(0.08, 0.6, share);
+    return share * tall * strength * ROW_HEIGHT;
   }
 
   /** Crests stand bare. Frost breaks them, what falls lies on the flanks, and soil fills the valleys. */
@@ -831,12 +885,8 @@ export class Terrain {
     return { inland, half, frame, reach: highestReach(this.look, frame.up[1]) };
   }
 
-  /**
-   * Height above the sea up to which waves have left the ground: a beach, and behind it the bank that
-   * storms cut where the highest of them end. Without storms, nothing cuts one. `keep` is 0 in the
-   * town and 1 where the land stays as it is.
-   */
-  private leftByWaves(d: Vector, { inland, half, frame, reach }: Coastline, keep: number): number {
+  /** Distance of a place from the water's edge, in meters, and below 0 out in the water. */
+  private inlandAt(d: Vector, { inland, half, frame }: Coastline): number {
     const R = this.look.radius;
     const on = (a: Vector): number =>
       (((a[0] * d[0] + a[1] * d[1] + a[2] * d[2]) * R) / half / 2 + 0.5) * (COAST_CELLS - 1);
@@ -844,11 +894,22 @@ export class Terrain {
     const i = clamp(Math.floor(u), 0, COAST_CELLS - 2);
     const row = clamp(Math.floor(v), 0, COAST_CELLS - 2);
     const at = (di: number, dRow: number): number => inland[(row + dRow) * COAST_CELLS + i + di]!;
-    const away = lerp(
+    return lerp(
       lerp(at(0, 0), at(1, 0), clamp(u - i, 0, 1)),
       lerp(at(0, 1), at(1, 1), clamp(u - i, 0, 1)),
       clamp(v - row, 0, 1),
     );
+  }
+
+  /**
+   * Height above the sea up to which waves have left the ground: a beach, and behind it the bank that
+   * storms cut where the highest of them end. Without storms, nothing cuts one. `keep` is 0 in the
+   * town and 1 where the land stays as it is.
+   */
+  private leftByWaves(d: Vector, coast: Coastline, keep: number): number {
+    const R = this.look.radius;
+    const { reach } = coast;
+    const away = this.inlandAt(d, coast);
     const steeper = smoothstep(0, 0.35, keep);
     const slope = lerp(BEACH_SLOPE, 4, steeper);
     // Low enough that the highest wave just reaches it, once the beach has got its hollow shape.
@@ -878,6 +939,8 @@ export class Terrain {
     let dune = Math.max(this.dune, this.seam * this.look.landforms.plates);
     const pad = this.pad;
     let shore = 0;
+    /** How much of the bed in front of a town is sand, from 0 to 1. */
+    let sand = 0;
     if (pad) {
       const dx = (d[0] - pad.direction[0]) * R;
       const dy = (d[1] - pad.direction[1]) * R;
@@ -905,6 +968,8 @@ export class Terrain {
           const dug = smoothstep(CLIFF_LIMIT, CLIFF_LIMIT * 0.6, natural);
           height = lerp(level, lower(level, left, 0.9 * smoothstep(1, 4, land)), dug);
         }
+        if (pad.coast)
+          sand = smoothstep(SAND_ENDS[1] * pad.outer, SAND_ENDS[0] * pad.outer, distance);
         rock *= keep;
         dune *= keep;
         deep = lerp(2, deep, keep);
@@ -923,6 +988,12 @@ export class Terrain {
     const sea = this.look.sea.kind;
     let aboveSea = height - this.seaLevel;
     if (sea !== 'none') aboveSea = shelved(aboveSea);
+    if (sand > 0 && aboveSea < 0) {
+      // People settle where sand has gathered, and over it waves arrive from far out.
+      const out = Math.max(-this.inlandAt(d, pad!.coast!), 0);
+      const bed = -SAND_SHARE * Math.pow(out, 2 / 3) - 0.05;
+      aboveSea = lerp(aboveSea, Math.max(aboveSea, bed), sand);
+    }
     const patchNoise = this.broad.value(
       (d[0] * R) / 1700,
       (d[1] * R) / 1700,

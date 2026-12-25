@@ -661,6 +661,7 @@ export class Stage {
       uCraterSeed: value(new Vector3()),
       uRays: value(Array.from({ length: RAYS }, () => new Vector4())),
       uSeam: value(new Vector4()),
+      uDuneShade: value(0),
       uSoil: value(new Vector3()),
       uLay: value<Texture | null>(null),
       uLayHalf: value(0),
@@ -1012,6 +1013,7 @@ export class Stage {
       ),
     );
     set('uSeam', new Vector4(...look.ground.seamColor, look.landforms.plates));
+    set('uDuneShade', look.duneShade);
     set('uSoil', new Vector3(...world.soil));
     set('uLay', layTexture(world.lay));
     set('uLayHalf', world.lay?.half ?? 0);
@@ -1364,7 +1366,8 @@ export class Stage {
     for (const [name, targets] of Object.entries({
       scene: [this.sceneTarget],
       air: [this.airTarget],
-      composed: [this.composed, this.lensed],
+      composed: [this.composed],
+      lens: [this.lensed],
       glow: [...this.downs, ...this.ups],
       developed: [this.developed],
     }))

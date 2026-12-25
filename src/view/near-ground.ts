@@ -59,6 +59,7 @@ export class NearGround {
     geometry.setIndex(new BufferAttribute(index, 1));
     geometry.boundingSphere = new Sphere(new Vector3(), half * 1.6 + 20);
     this.mesh = new Mesh(geometry);
+    this.mesh.name = 'near ground';
     this.mesh.matrixAutoUpdate = false;
     this.mesh.visible = false;
   }
