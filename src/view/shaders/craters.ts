@@ -34,6 +34,24 @@ const number = (value: number): string => {
   return /[.e]/.test(text) ? text : `${text}.0`;
 };
 
+/** Whole numbers by lot. More than one part of a shader may bring it along. */
+export const SCRAMBLE = /* glsl */ `
+#ifndef SCRAMBLES
+#define SCRAMBLES
+highp uvec3 scramble(highp uvec3 v) {
+  v = v * 1664525u + 1013904223u;
+  v.x += v.y * v.z;
+  v.y += v.z * v.x;
+  v.z += v.x * v.y;
+  v ^= v >> 16u;
+  v.x += v.y * v.z;
+  v.y += v.z * v.x;
+  v.z += v.x * v.y;
+  return v;
+}
+#endif
+`;
+
 export const CRATER_PROFILE = /* glsl */ `
 /** Height and slope of the ground in a crater. See the function profile in craters.ts. */
 vec2 craterProfile(float r, float deep, float round_, float wide, float lump) {
@@ -79,17 +97,7 @@ struct Craters {
   float runs;    // light and dark tongues of what has slid down, around 0
 };
 
-highp uvec3 scramble(highp uvec3 v) {
-  v = v * 1664525u + 1013904223u;
-  v.x += v.y * v.z;
-  v.y += v.z * v.x;
-  v.z += v.x * v.y;
-  v ^= v >> 16u;
-  v.x += v.y * v.z;
-  v.y += v.z * v.x;
-  v.z += v.x * v.y;
-  return v;
-}
+${SCRAMBLE}
 
 /** Place on a side of the cube, from -1 to 1, for slopes from its middle. */
 vec2 unbend(vec2 slope) {

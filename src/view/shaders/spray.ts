@@ -18,7 +18,7 @@ uniform vec2 uSeaWind;
 uniform vec4 uSpray; // strength, speed of the wind in meters per second, gravity, distance from the planet's center to the still sea
 in vec2 corner;
 in vec4 place; // x, z, height above the still sea, when waves arrive; or the number of a stone
-in vec4 chance; // share of the waves that arrives, or -1 at a stone, and three numbers by lot
+in vec4 chance; // share of the waves that arrives, with 2 more at a cliff, or -1 at a stone, and three numbers by lot
 out vec2 vCorner;
 out vec2 vPuff; // how thick it is, and which part of the noise shapes it
 out vec3 vLight;
@@ -37,6 +37,11 @@ void main() {
     vec4 coast = coastAt(stone.xy, -1.0);
     from = vec4(stone.xy, coast.x, coast.y);
     reach = coast.z;
+  } else if (reach > 1.5) {
+    // A cliff throws a wave up as a stone does, only higher.
+    reach -= 2.0;
+    atStone = true;
+    stone = vec4(place.xy, 1.6, 1.0);
   }
   float depth = max(-from.z, 0.0);
   float pushed = pushedUp(depth, reach);

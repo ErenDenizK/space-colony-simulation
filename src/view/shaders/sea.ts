@@ -168,7 +168,7 @@ float seaLift(vec2 at, float sea, float grid) {
   float fine = smoothstep(0.79, 0.7, rim) * smoothstep(8.8, 7.0, depth);
   float triangle = mix(max(grid, uSurfStep.y), max(length(at) * uSurfStep.x, uSurfStep.y), fine);
   float beach = max(coast.x, 0.0);
-  if (uIce.x > 0.0) return uIce.x * (max(iceAt(at, coast.x, triangle).lift, beach) - beach);
+  if (uIce.x > 0.0) return uIce.x * (max(iceAt(at, coast.x, triangle, blocksAt(at, sea, triangle)).lift, beach) - beach);
   if (reach <= 0.001 || depth > 4.5 * uTrain.w) return lift;
   // The front of a wave is never narrower than the triangles that draw it.
   float narrow = 1.8 * triangle / (uPlane.z * uPlane.w * sqrt(depth + 0.5));
@@ -624,6 +624,13 @@ Shore shoreAt(vec2 at, float lift, vec4 coast, vec2 fall, float edge, float away
   if (uStones > 0 && foot < 0.5 && sea > -3.0 && sea < 1.5) {
     stones = aroundStones(at, ahead, past > 0.0 ? past : past + seconds, roll.tall);
     foam = max(foam, 0.9 * netOf(at * 1.5 - ahead * swing, stones.x, 0.55, 0.61, middle));
+  }
+  // At a cliff, waves do not roll out. They beat against it, and foam is left at its foot.
+  float slant = length(fall);
+  float cliff = smoothstep(0.25, 0.7, slant) * smoothstep(3.2, 0.0, depth / max(slant, 0.05)) * smoothstep(1.5, 0.3, foot);
+  if (cliff > 0.0) {
+    float beat = 0.35 + 0.65 * exp(-max(past, 0.0) / 1.6) * step(0.0, past);
+    foam = max(foam, 0.95 * netOf(at * 1.2, cliff * beat * smoothstep(0.02, 0.5, uTrain.y * reach), 0.6, 0.77, middle));
   }
   // Lines narrower than a pixel turn into an even, faint white.
   float ends = 1.1 * uTrain.w;

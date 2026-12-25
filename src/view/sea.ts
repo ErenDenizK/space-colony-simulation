@@ -6,7 +6,7 @@
  * shorter waves live in one repeating texture that only bends the light.
  */
 
-import { TAU, clamp, smoothstep } from '../core/math.ts';
+import { TAU, clamp, lerp, smoothstep } from '../core/math.ts';
 import {
   LIQUID_METHANE,
   OPEN_SEA_FETCH_METERS,
@@ -87,6 +87,20 @@ export function stormReach(look: Pick<SeaLook, 'kind'>, facts: PlanetFacts): num
   if (!causes) return 0;
   const { heightMeters, lengthMeters } = seaState(causes, seaScale(causes), causes.stormDepth);
   return runUp(heightMeters, lengthMeters, USUAL_BEACH);
+}
+
+/** How hard the wind pushes the ice on a frozen sea, from 0 without wind to 1 (invented). */
+export function icePush({ airDensity, wind }: Pick<SeaCauses, 'airDensity' | 'wind'>): number {
+  return smoothstep(0, 60, airDensity * wind * wind);
+}
+
+/**
+ * Height to which ice climbs a shore, in meters (invented). Wind pushes slabs of it far up. Without
+ * wind, a sheet still grows a little each time a crack in it fills and freezes, and lifts its rim.
+ */
+export function iceReach({ site }: PlanetFacts): number {
+  const push = icePush({ airDensity: site.airDensity, wind: site.windMetersPerSecond });
+  return lerp(0.5, 2.2, push);
 }
 
 /** The wind over the sea while a storm of some optical depth hangs there. */

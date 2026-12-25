@@ -101,6 +101,7 @@ import {
 import { LEAST_STEP } from './terrain-mesh.ts';
 import { Craters, RAYS } from './craters.ts';
 import { NEAR_HALF, nearMiddle } from './ground-map.ts';
+import { CLEFT_NUMBERS, CLEFTS, Shell } from './shell.ts';
 import { NearGround } from './near-ground.ts';
 import { buildChop } from './sea.ts';
 import { SEA_LAMPS } from './shaders/sea.ts';
@@ -658,6 +659,10 @@ export class Stage {
       uSpray: value(new Float32Array(4)),
       uSurfStep: value(new Float32Array(2)),
       uIce: value(new Float32Array(4)),
+      uSheet: value(new Float32Array(2)),
+      uShell: value(new Vector4()),
+      uShellSeed: value(0),
+      uCleft: value(new Float32Array(CLEFTS * CLEFT_NUMBERS)),
       uStone: value(new Float32Array(SHORE_STONES * 4)),
       uStones: value(0),
       uSeaWind: value(new Float32Array(2)),
@@ -1035,6 +1040,10 @@ export class Stage {
         young[i] ? new Vector4(...young[i].direction, young[i].radius) : new Vector4(),
       ),
     );
+    const shell = new Shell(look);
+    set('uShell', new Vector4(shell.share, shell.risen, shell.tall, world.seaRadius));
+    set('uShellSeed', shell.seed);
+    set('uCleft', shell.numbers);
     set('uSeam', new Vector4(...look.ground.seamColor, look.landforms.plates));
     set('uDuneShade', look.duneShade);
     set('uSoil', new Vector3(...world.soil));
@@ -1286,6 +1295,7 @@ export class Stage {
               least: LEAST_STEP,
             },
             this.quality.terrainSegments >= FINE_SEGMENTS ? SURF_STEP : undefined,
+            look.grain.pits,
           )
         : null,
     };

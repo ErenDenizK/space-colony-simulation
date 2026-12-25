@@ -1,9 +1,13 @@
 import { describe, expect, it } from 'vitest';
+import { generatePlanet } from '../../src/core/planet/generate.ts';
+import { derivePlanet } from '../../src/core/planet/physics.ts';
 import { LIQUID_METHANE, SEA_WATER } from '../../src/core/planet/waves.ts';
 import {
   CHOP_SIZE,
   buildChop,
   deviationOf,
+  icePush,
+  iceReach,
   openDepth,
   phaseAt,
   seaScale,
@@ -11,6 +15,8 @@ import {
   swellAt,
   type SeaCauses,
 } from '../../src/view/sea.ts';
+import { createLook } from '../../src/view/look.ts';
+import { ICE_LOOK } from '../../src/view/shaders/ice.ts';
 import { SWELL, WATER } from '../../src/view/shaders/sea.ts';
 import type { Lay } from '../../src/view/shore.ts';
 import { Water } from '../../src/view/water.ts';
@@ -156,5 +162,36 @@ describe('the short waves', () => {
       expect(sum / (data.length / 4)).toBeCloseTo(1, 1);
     }
     expect(WATER).toContain('chop.w - dot(chop.xy, chop.xy)');
+  });
+});
+
+describe('a frozen sea', () => {
+  it('is pushed ashore by wind and by nothing else', () => {
+    // Generated planet 104 has a frozen sea and no air. On 22, a wind of 8 m/s blows.
+    const [still, windy] = [104, 22].map((seed) => derivePlanet(generatePlanet(seed).parameters));
+    expect(still!.site.windMetersPerSecond).toBe(0);
+    expect(iceReach(still!)).toBeLessThan(0.6);
+    expect(iceReach(windy!)).toBeGreaterThan(iceReach(still!) + 0.4);
+    const { sea } = createLook(generatePlanet(22), windy!);
+    expect(sea.iceReach).toBe(iceReach(windy!));
+  });
+
+  it('gets one push from the wind, for its heaps, its cracks, and its drifts', () => {
+    const step = { ratio: 0.01, least: 2 };
+    const uniformsAt = (wind: number, airless = 0) => {
+      const causes = { ...CAUSES, wind };
+      return new Water(causes, OPEN, 40_000, 1, step, step, airless).uniforms;
+    };
+    let before = -1;
+    for (const wind of [0, 2, 4, 6, 9]) {
+      const { uIce, uSheet } = uniformsAt(wind);
+      expect(uSheet[0]).toBeCloseTo(icePush({ ...CAUSES, wind }), 6);
+      expect(uIce[1]).toBeGreaterThan(before);
+      before = uIce[1]!;
+    }
+    // Without air, the sheet still grows and shrinks between noon and night, and lifts its rim.
+    expect(uniformsAt(0, 1).uIce[1]).toBeGreaterThan(uniformsAt(0).uIce[1]!);
+    // Without a push, a drift is not longer along the wind than across it.
+    expect(ICE_LOOK).toContain('mix(vec2(34.0, 7.0), vec2(90.0, 17.0), uSheet.x)');
   });
 });

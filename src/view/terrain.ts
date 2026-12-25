@@ -11,6 +11,7 @@ import { clamp, lerp, smoothstep } from '../core/math.ts';
 import { Craters } from './craters.ts';
 import { climateAt, highestReach, safeHeight, type Look } from './look.ts';
 import { Noise } from './noise.ts';
+import { CLEAR_OF_LINES, Shell, SWIMS_FROM } from './shell.ts';
 
 export type Vector = readonly [number, number, number];
 
@@ -183,6 +184,8 @@ export class Terrain {
   private readonly steps: Step[];
   readonly craters: Craters;
   private readonly volcanoes: Volcano[];
+  /** The lines in the ice of a frozen sea. */
+  private readonly shell: Shell;
   private readonly seams: Seam[];
   /** Flat ground prepared for the settlement. */
   private pad: {
@@ -212,6 +215,7 @@ export class Terrain {
     this.volcanoes = this.scatterVolcanoes();
     this.seams = this.look.landforms.plates > 0.01 ? this.layOutSeams() : [];
     this.craters = new Craters(look);
+    this.shell = new Shell(look);
     this.seaLevel = this.findSeaLevel();
   }
 
@@ -1011,7 +1015,12 @@ export class Terrain {
       // Water is level. Ice is nearly so, with pressure ridges.
       let surface = this.seaLevel;
       const frozen = climateAt(this.look.climate.ice, d[1]);
-      if (frozen > 0) surface += this.iceRidges(d, spacing) * smoothstep(0, -25, aboveSea) * frozen;
+      if (frozen > 0) {
+        // Ice that rests on the ground does not bend with the tides, and does not break.
+        const swims = smoothstep(0, -SWIMS_FROM, aboveSea) * frozen;
+        surface += swims * this.iceRidges(d, spacing) * (1 - this.shell.share);
+        surface += swims * this.shellHeight(d, spacing) * this.shell.share;
+      }
       height = surface;
       crater = 0;
       rock = 0;
@@ -1064,6 +1073,18 @@ export class Terrain {
       return { likely, meters: lerp(0.6, 3.2, coarse), from: 'wall' };
     }
     return { likely: 0.08 * smoothstep(3, -0.5, deep), meters: 0.6, from: 'rock' };
+  }
+
+  private shellHeight(d: Vector, spacing: number): number {
+    if (this.shell.share <= 0) return 0;
+    let clear = 1;
+    if (this.pad) {
+      const { direction } = this.pad;
+      const [dx, dy, dz] = [d[0] - direction[0], d[1] - direction[1], d[2] - direction[2]];
+      const away = Math.sqrt(dx * dx + dy * dy + dz * dz) * this.look.radius;
+      clear = smoothstep(CLEAR_OF_LINES[0], CLEAR_OF_LINES[1], away);
+    }
+    return clear > 0 ? clear * this.shell.heightAt(d, spacing) : 0;
   }
 
   private iceRidges(d: Vector, spacing: number): number {

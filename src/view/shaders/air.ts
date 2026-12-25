@@ -8,6 +8,14 @@ const place = (name: keyof typeof AIR_TABLES.places): string => {
   return `vec3(${width}.0, ${height}.0, ${row}.0)`;
 };
 
+/** The planet's own axes, so that patterns stay with the planet. More than one part brings it along. */
+export const TURN = /* glsl */ `
+#ifndef TURNS
+#define TURNS
+uniform vec3 uTurn[3];
+#endif
+`;
+
 /** Four maps of what the star sees, each wider than the one before, in one picture. */
 export const STAR_SHADOW = /* glsl */ `
 uniform highp sampler2DShadow uShadow;
@@ -44,7 +52,7 @@ uniform float uCloudTurn;
 uniform vec4 uSkySide; // color toward a low star, and how much brighter that side is
 uniform float uFairClouds; // share of the ground near the town that small clouds shade, on a fair day
 uniform vec2 uVeil; // share of the sky under high clouds of ice, and their height
-uniform vec3 uTurn[3]; // the planet's own axes, so that patterns stay with the planet
+${TURN}
 
 const float PI = 3.14159265;
 const float LOWEST_SINE = -0.5;
