@@ -143,18 +143,55 @@ function turnBetween(from: number, to: number): number {
   return Math.atan2(Math.sin(to - from), Math.cos(to - from));
 }
 
+/** Directions beside the middle of the view in which water is looked for, in radians. */
+const LOOKS = [-0.48, -0.36, -0.24, -0.12, 0, 0.12, 0.24, 0.36, 0.48];
+/** From where to where along each of them, in meters, and by how much one step is longer. */
+const LOOK = { from: 16, to: 1300, longer: 1.3 };
+/** Height of the water in the picture from which on a view has enough of it: 3.5 degrees. */
+const ENOUGH_SEA = 0.061;
+/**
+ * What a view without the sea costs, against the costs in `chooseLookout`. It decides between places
+ * that are much alike. The giant and the windows of the homes count for more.
+ */
+const NO_SEA = 1.2;
+
+/** How much of the view of an eye that looks at a town is water, from 0 to 1 for enough of it. */
+function seaInView(
+  eye: { x: number; y: number; z: number },
+  heading: number,
+  groundAt: (x: number, z: number) => { y: number; wet?: boolean },
+): number {
+  let sum = 0;
+  for (const aside of LOOKS) {
+    const [sx, sz] = [Math.sin(heading + aside), Math.cos(heading + aside)];
+    // What lies below the edge of the picture does not count.
+    let horizon = -0.35;
+    for (let far = LOOK.from; far < LOOK.to; far *= LOOK.longer) {
+      const { y, wet } = groundAt(eye.x + sx * far, eye.z + sz * far);
+      const rise = (y - eye.y) / far;
+      if (rise <= horizon) continue;
+      if (wet) sum += rise - horizon;
+      horizon = rise;
+    }
+  }
+  return clamp(sum / LOOKS.length / ENOUGH_SEA, 0, 1);
+}
+
 /**
  * Finds a place for the heap: near the town but in nobody's way, on firm ground, where one sees
- * the front windows of the homes, with the last light of the day beside the town.
+ * the front windows of the homes, with the last light of the day beside the town. Where there is a
+ * sea, whoever sits there wants to watch it as well.
  */
 export function chooseLookout(
   town: readonly Neighbor[],
   front: number,
   /** Direction of the evening light as an angle around y, or null without a star. */
   glow: number | null,
-  firmAt: (x: number, z: number) => { y: number; firm: boolean },
+  firmAt: (x: number, z: number) => { y: number; firm: boolean; wet?: boolean },
   /** Direction in which a giant stands. It belongs into the view, whatever the evening does. */
   giant: number | null = null,
+  /** Size of the heap in the end, if there is a sea to watch from it. */
+  bySea: number | null = null,
 ): Lookout | null {
   const homes = town.filter(({ home }) => home);
   if (homes.length === 0) return null;
@@ -209,6 +246,10 @@ export function chooseLookout(
             firmAt(x - sx * ahead + sz * across, z - sz * ahead - sx * across).y,
           );
       cost += Math.max(0, highest - y - RISE) * 0.25;
+      if (bySea !== null && cost < least) {
+        const eye = { x, y: y + HEIGHT * bySea + EYE_HEIGHT, z };
+        cost += NO_SEA * (1 - seaInView(eye, angle + Math.PI, firmAt));
+      }
       if (cost < least) {
         least = cost;
         best = { x, y, z, heading: angle + Math.PI, middle };

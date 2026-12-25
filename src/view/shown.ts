@@ -204,6 +204,7 @@ export class ShownColony {
       {
         glow: evening && Math.atan2(evening.x, evening.z),
         giant: giantBearing(planet.parameters, facts),
+        bySea: world.look.sea.kind !== 'none',
         scale: this.growth(state.clock.day),
         stones: stones.map(({ person, day }) => ({
           day,

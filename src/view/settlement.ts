@@ -65,6 +65,8 @@ export interface HeapPlan {
   glow: number | null;
   /** Direction in which a giant stands over the horizon. It counts for more than the evening. */
   giant?: number | null;
+  /** Whether there is a sea that people want to watch from there. */
+  bySea?: boolean;
   /** Its size at the end, against the shape in `lookout.ts`. */
   scale: number;
   /** One for each of the dead who got one, in the order in which they are set. */
@@ -538,9 +540,10 @@ function planOnGround(
     heap.glow,
     (x, z) => {
       const { y, steep, wet } = probe(x, z);
-      return { y, firm: !steep && !wet };
+      return { y, firm: !steep && !wet, wet: wet ?? false };
     },
     heap.giant,
+    heap.bySea ? heap.scale : null,
   );
   if (lookout) {
     const at = heapAt(lookout, heap.scale, heightAt);
