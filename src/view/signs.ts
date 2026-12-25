@@ -9,10 +9,12 @@
 
 import { clamp, smoothstep } from '../core/math.ts';
 import { RandomStream } from '../core/random.ts';
+import { FLARE_OUTSIDE, GREAT_FLARE } from '../core/colony/systems/environment.ts';
 import type { ColonyState, PastBlight, Sample } from '../core/colony/types.ts';
 import type { Beds } from './neglect.ts';
 import type { ObjectKind } from './objects/catalog.ts';
 import type { Placement } from './settlement.ts';
+import { stormDepthOn } from './weather.ts';
 
 /**
  * Power is the mean over so many days before and after the shown one. The run is finished, so the
@@ -140,6 +142,7 @@ export function bedsAfter(
 /** Answers for one run what its town shows on any day. */
 export class SignRecord {
   private readonly means: Record<keyof PowerShares, Mean>;
+  private readonly hearts: Mean;
   /** The members of each row, those next to the homes first. */
   private readonly rows: Record<Row, Member[]> = { farming: [], industry: [] };
   private readonly outbreaks: Outbreak[];
@@ -154,6 +157,7 @@ export class SignRecord {
         Math.min(1, powerGeneration / Math.max(powerDemand, 1e-6)),
       ),
     };
+    this.hearts = mean((sample) => sample.morale);
     const homes = placements.filter(({ kind }) => kind === 'house');
     const middle = { x: 0, z: 0 };
     for (const { x, z } of homes) {
@@ -188,6 +192,11 @@ export class SignRecord {
         reached: standing.map((placement, i) => ({ placement, rank: (i + 0.5) / standing.length })),
       };
     });
+  }
+
+  /** How people feel in the months around a day. */
+  morale(day: number): number {
+    return this.hearts.around(day);
   }
 
   power(day: number): PowerShares {
@@ -238,4 +247,26 @@ export class SignRecord {
     }
     return found;
   }
+}
+
+/** Days for which people stay below after a flare. */
+const FLARE_DAYS = 5;
+/** Depths of a storm at which people begin to stay in, and at which nobody goes out (invented). */
+const STORM_KEEPS_IN = [1, 4] as const;
+/** Share of the usual walks in a serious outbreak (invented). */
+const OUTBREAK_WALKS = 0.4;
+
+/** Share of those who would be outside on an ordinary day and go out on this one. */
+export function outdoorsOn(state: ColonyState, day: number): number {
+  let share = 1 - smoothstep(...STORM_KEEPS_IN, stormDepthOn(state, day));
+  let outbreak = false;
+  for (const event of state.log) {
+    if (event.day > day) break;
+    // Below thick air, a flare harms only machines.
+    if (day < event.day + FLARE_DAYS && [GREAT_FLARE, FLARE_OUTSIDE].includes(event.text)) return 0;
+    if (event.kind === 'outbreak') outbreak = event.weight >= 2;
+    if (event.kind === 'outbreak-ended') outbreak = false;
+  }
+  if (outbreak) share *= OUTBREAK_WALKS;
+  return share;
 }

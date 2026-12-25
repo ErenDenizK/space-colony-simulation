@@ -8,7 +8,7 @@ import type { Planet } from '../core/planet/parameters.ts';
 import type { PlanetFacts } from '../core/planet/physics.ts';
 import { companyOf, lifeAtHome, placeFor, poseOf, skinOf } from './household.ts';
 import { fitPattern } from './look.ts';
-import { benchOn, isEvening, pennantAt, sittersOn } from './bench.ts';
+import { benchOn, feelLikeSitting, isEvening, pennantAt, sittersOn } from './bench.ts';
 import { heapAt, heapGrowth, standOn, stonesOn } from './lookout.ts';
 import { NeglectRecord, packNeglect, type Beds } from './neglect.ts';
 import { objectModel } from './objects/catalog.ts';
@@ -16,7 +16,7 @@ import { MAX_LAMPS } from './objects/model.ts';
 import { figureOf, RESIDENTS } from './objects/people.ts';
 import { rotorOf, turned, type Rotor } from './rotors.ts';
 import { footprint, planSettlement, type Placement, type SettlementPlan } from './settlement.ts';
-import { SignRecord } from './signs.ts';
+import { SignRecord, outdoorsOn } from './signs.ts';
 import { starDirection } from './sky.ts';
 import type { Terrain } from './terrain.ts';
 import type { TargetWindow, Town } from './town.ts';
@@ -225,7 +225,8 @@ export class ShownColony {
     const { state, plan } = this;
     this.day = day;
     this.clock = clock;
-    this.sitters = sittersOn(state, day);
+    const areUpToIt = feelLikeSitting(this.signs.morale(day), outdoorsOn(state, day));
+    this.sitters = areUpToIt ? sittersOn(state, day) : [];
     const lights = windowLights({
       placements: plan.placements,
       structures: state.structures,

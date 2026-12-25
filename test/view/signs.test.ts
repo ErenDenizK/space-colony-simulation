@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { FLARE_OUTSIDE } from '../../src/core/colony/systems/environment.ts';
 import type { ColonyState, Sample, Structure } from '../../src/core/colony/types.ts';
 import { planSettlement, type Placement } from '../../src/view/settlement.ts';
-import { SignRecord, bedsAfter, levelOf } from '../../src/view/signs.ts';
+import { SignRecord, bedsAfter, levelOf, outdoorsOn } from '../../src/view/signs.ts';
 import { assignWindows, statusAt, windowLights } from '../../src/view/windows.ts';
 import { MAX_LAMPS } from '../../src/view/objects/model.ts';
 import { lived } from '../core/lived.ts';
@@ -213,5 +214,35 @@ describe('sick beds', () => {
     }
     expect(rations).toBeGreaterThan(5);
     expect(warned / rations).toBeGreaterThan(0.5);
+  });
+});
+
+describe('days on which people stay in', () => {
+  const quiet = { log: [], environment: { storms: [] } } as unknown as ColonyState;
+  const logged = (
+    ...log: [day: number, kind: string, weight: number, text?: string][]
+  ): ColonyState =>
+    ({
+      ...quiet,
+      log: log.map(([day, kind, weight, text]) => ({ day, kind, weight, text })),
+    }) as unknown as ColonyState;
+
+  it('are those after a flare, in a deep storm, and in an outbreak', () => {
+    expect(outdoorsOn(quiet, 100)).toBe(1);
+    const flare = logged([100, 'flare', 1, FLARE_OUTSIDE]);
+    expect([99, 100, 104, 105].map((day) => outdoorsOn(flare, day))).toEqual([1, 0, 0, 1]);
+    const harmless = 'The star flares. Lights dim, and machines behave strangely.';
+    expect(outdoorsOn(logged([100, 'flare', 1, harmless]), 101)).toBe(1);
+    const plague = logged([100, 'outbreak', 2], [200, 'outbreak-ended', 0]);
+    expect([99, 150, 200].map((day) => outdoorsOn(plague, day))).toEqual([1, 0.4, 1]);
+    expect(outdoorsOn(logged([100, 'outbreak', 1]), 150)).toBe(1);
+    const storm = (opticalDepth: number): ColonyState =>
+      ({
+        ...quiet,
+        environment: { storms: [{ startDay: 100, endDay: 160, opticalDepth }] },
+      }) as unknown as ColonyState;
+    expect(outdoorsOn(storm(0.8), 130)).toBe(1);
+    expect(outdoorsOn(storm(2.5), 130)).toBeCloseTo(0.5, 5);
+    expect(outdoorsOn(storm(6), 130)).toBe(0);
   });
 });
