@@ -1,32 +1,43 @@
 /** What happened and why, newest first, with the final report on top once the end is reached. */
 
 import type { Report } from '../core/colony/report.ts';
-import {
-  DAYS_PER_YEAR,
-  type ColonyEvent,
-  type ColonyState,
-  type DeathCause,
-} from '../core/colony/types.ts';
+import type { ColonyEvent, ColonyState, DeathCause } from '../core/colony/types.ts';
 import { make } from './dom.ts';
+import {
+  addEvent,
+  describeEntry,
+  monthOf,
+  reasonsOf,
+  weightOf,
+  yearOf,
+  type Entry,
+} from './entries.ts';
 
-const LONGEST = 90;
-
-function yearOf(day: number): string {
-  return `Year ${Math.floor(day / DAYS_PER_YEAR)}`;
-}
+/** Lines that are shown at first, and added with each look further back. */
+const PAGE = 60;
+/** A year with this many lines is told month by month. */
+const CROWDED = 4;
 
 function list(items: readonly string[]): string {
   if (items.length < 2) return items.join('');
   return `${items.slice(0, -1).join(', ')}${items.length > 2 ? ',' : ''} and ${items.at(-1)}`;
 }
 
+function byCause(counts: readonly (readonly [DeathCause, number])[]): string {
+  const listed = counts.slice(0, 3).map(([cause, count]) => `${count} of ${cause}`);
+  const rest = counts.slice(3).reduce((sum, [, count]) => sum + count, 0);
+  if (rest > 0) listed.push(`${rest} of other causes`);
+  return list(listed);
+}
+
 /** Joins the numbers of a run into sentences. */
 export function summarize(report: Report): string[] {
   const sentences: string[] = [];
-  const peak = `At most ${report.peakPopulation} people lived there, in year ${Math.round(report.peakYear)}.`;
-  sentences.push(peak);
+  const last = report.lastLosses.map(({ cause, count }) => [cause, count] as const);
+  const lost = last.reduce((sum, [, count]) => sum + count, 0);
+  if (lost > 0) sentences.push(`In its last three years, ${lost} people died: ${byCause(last)}.`);
   sentences.push(
-    `${report.arrived} came by ship, ${report.bornHere} were born there${
+    `At most ${report.peakPopulation} people lived there, in year ${Math.round(report.peakYear)}. ${report.arrived} came by ship and ${report.bornHere} were born there${
       report.left > 0 ? `, and ${report.left} went home` : ''
     }.`,
   );
@@ -34,10 +45,7 @@ export function summarize(report: Report): string[] {
     (a, b) => b[1] - a[1],
   );
   const total = deaths.reduce((sum, [, count]) => sum + count, 0);
-  if (total > 0) {
-    const most = deaths.slice(0, 3).map(([cause, count]) => `${count} of ${cause}`);
-    sentences.push(`${total} died, ${list(most)}.`.replace(', and', ' and'));
-  }
+  if (total > lost) sentences.push(`In all its years, ${total} died: ${byCause(deaths)}.`);
   return sentences;
 }
 
@@ -45,27 +53,42 @@ export class Story {
   readonly node = make('div', { class: 'story' });
   private readonly report = make('section', { class: 'report' });
   private readonly lines = make('ol', { class: 'lines' });
+  private readonly earlier = make('button', {
+    class: 'quiet earlier',
+    text: 'Show earlier years',
+    attributes: { type: 'button' },
+    on: {
+      click: () => {
+        this.room += PAGE;
+        this.fill();
+      },
+    },
+  });
   private state: ColonyState | null = null;
   private events: ColonyEvent[] = [];
+  private entries: Entry[] = [];
+  private readonly nodes = new Map<Entry, HTMLElement>();
   private shown = 0;
+  private room = PAGE;
   private readonly jump: (day: number) => void;
 
   constructor(jump: (day: number) => void) {
     this.jump = jump;
-    this.node.append(this.report, this.lines);
+    this.node.append(this.report, this.lines, this.earlier);
   }
 
   show(state: ColonyState, report: Report): void {
     this.state = state;
     this.events = state.log.filter((event) => event.weight >= 1);
-    this.shown = 0;
-    this.lines.replaceChildren();
+    this.restart();
+    this.fill();
     this.report.classList.remove('open');
     const chain = report.outcome === 'alive' ? [] : report.chain;
     const inner = make(
       'div',
       {},
       make('h2', { text: report.headline }),
+      report.root && make('p', { text: report.root }),
       ...summarize(report).map((text) => make('p', { text })),
       chain.length > 1 && make('h3', { text: 'Why it ended, back to the beginning' }),
       chain.length > 1 &&
@@ -88,43 +111,90 @@ export class Story {
     this.report.replaceChildren(inner);
   }
 
+  private restart(): void {
+    this.shown = 0;
+    this.room = PAGE;
+    this.entries = [];
+    this.nodes.clear();
+  }
+
   private link(day: number, text: string): HTMLElement {
     return make(
       'button',
       { class: 'link', attributes: { type: 'button' }, on: { click: () => this.jump(day) } },
-      make('span', { class: 'when', text: `${yearOf(day)}. ` }),
+      make('span', { class: 'when', text: `Year ${yearOf(day)}. ` }),
       text,
     );
   }
 
-  private line(event: ColonyEvent): HTMLElement {
+  /** Writes the content of a line anew, because another event of the same kind has joined it. */
+  private write(entry: Entry, node: HTMLElement): void {
     const state = this.state!;
-    const reasons = event.causes.map((cause) => {
+    const reasons = reasonsOf(entry).map((cause) => {
       if ('fact' in cause) return make('span', { text: cause.fact });
       const source = state.log[cause.event];
       if (!source) return null;
       return make('button', {
         class: 'link',
         text: source.text,
-        title: `Go to ${yearOf(source.day).toLowerCase()}`,
+        title: `Go to year ${yearOf(source.day)}`,
         attributes: { type: 'button' },
         on: { click: () => this.jump(source.day) },
       });
     });
-    return make(
-      'li',
-      {
-        class: `line weight-${event.weight}`,
-        attributes: { 'data-year': String(Math.floor(event.day / DAYS_PER_YEAR)) },
-      },
+    node.className = `line weight-${weightOf(entry)}`;
+    node.replaceChildren(
       make(
         'div',
         {},
-        make('p', { class: 'when', text: yearOf(event.day) }),
-        make('p', { class: 'what', text: event.text }),
+        make('p', { class: 'when' }),
+        make('p', { class: 'what', text: describeEntry(state, entry) }),
         make('p', { class: 'why' }, ...reasons.flatMap((r, i) => (i > 0 ? [' ', r] : [r]))),
       ),
     );
+  }
+
+  private line(entry: Entry): HTMLElement {
+    const known = this.nodes.get(entry);
+    if (known) return known;
+    const node = make('li');
+    this.write(entry, node);
+    this.nodes.set(entry, node);
+    return node;
+  }
+
+  /** Puts the newest entries on the page, as many as there is room for. */
+  private fill(): void {
+    const from = Math.max(0, this.entries.length - this.room);
+    this.lines.replaceChildren(
+      ...this.entries
+        .slice(from)
+        .reverse()
+        .map((entry) => this.line(entry)),
+    );
+    this.nameYears();
+  }
+
+  /** A year is named once, above its newest line. Crowded years also name their months. */
+  private nameYears(): void {
+    const visible = this.entries.slice(-this.room).reverse();
+    this.earlier.classList.toggle('open', this.entries.length > visible.length);
+    const perYear = new Map<number, number>();
+    for (const { year } of visible) perYear.set(year, (perYear.get(year) ?? 0) + 1);
+    let above = -1;
+    for (const entry of visible) {
+      const label = this.nodes.get(entry)?.querySelector('.when');
+      if (!label) continue;
+      const crowded = perYear.get(entry.year)! >= CROWDED;
+      const month = `onth ${monthOf(entry.events.at(-1)!.day)}`;
+      label.textContent =
+        entry.year !== above
+          ? `Year ${entry.year}${crowded ? `, m${month}` : ''}`
+          : crowded
+            ? `M${month}`
+            : '';
+      above = entry.year;
+    }
   }
 
   move(day: number): void {
@@ -132,29 +202,25 @@ export class Story {
     if (!state) return;
     let index = this.events.findIndex((event) => event.day > day);
     if (index < 0) index = this.events.length;
-    if (index < this.shown || index > this.shown + LONGEST) {
-      const from = Math.max(0, index - LONGEST);
-      this.lines.replaceChildren(
-        ...this.events
-          .slice(from, index)
-          .reverse()
-          .map((event) => this.line(event)),
-      );
-    } else {
+    const far = index < this.shown || index > this.shown + PAGE;
+    if (index < this.shown) this.restart();
+    if (index !== this.shown) {
       for (const event of this.events.slice(this.shown, index)) {
-        const line = this.line(event);
-        line.classList.add('new');
-        this.lines.prepend(line);
+        const count = this.entries.length;
+        const entry = addEvent(this.entries, state, event);
+        if (far) continue;
+        const node = this.line(entry);
+        if (this.entries.length > count) {
+          node.classList.add('new');
+          this.lines.prepend(node);
+        } else this.write(entry, node);
       }
-      while (this.lines.childElementCount > LONGEST) this.lines.lastElementChild!.remove();
-    }
-    this.shown = index;
-    // A year is named once, above its newest line.
-    let above = '';
-    for (const line of this.lines.children as HTMLCollectionOf<HTMLElement>) {
-      const year = line.dataset['year']!;
-      line.classList.toggle('same-year', year === above);
-      above = year;
+      this.shown = index;
+      if (far) this.fill();
+      else {
+        while (this.lines.childElementCount > this.room) this.lines.lastElementChild!.remove();
+        this.nameYears();
+      }
     }
     this.report.classList.toggle('open', day >= (state.outcome?.day ?? state.clock.day) - 1);
   }

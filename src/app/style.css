@@ -120,6 +120,15 @@ h3 {
   color: var(--text);
 }
 
+.switcher .imagine {
+  flex-basis: 100%;
+  color: var(--warm);
+}
+
+.switcher .imagine:hover {
+  color: #ffc987;
+}
+
 .tabs [aria-current='true'] {
   box-shadow: 0 2px 0 var(--warm);
 }
@@ -173,6 +182,10 @@ h3 {
 
 .facts dt {
   color: var(--quiet);
+}
+
+.purpose {
+  margin-top: 18px;
 }
 
 .warnings p {
@@ -367,8 +380,16 @@ input[type='range']::-moz-range-thumb {
   padding-bottom: 16px;
 }
 
-.line.same-year .when {
+.line .when:empty {
   display: none;
+}
+
+.earlier {
+  display: none;
+}
+
+.earlier.open {
+  display: block;
 }
 
 .line.new {
@@ -434,6 +455,9 @@ footer {
 
 .timeline-people {
   color: var(--quiet);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .play {
@@ -483,6 +507,10 @@ footer {
 .turn {
   fill: var(--quiet);
   opacity: 0.5;
+}
+
+.ground {
+  fill: var(--line);
 }
 
 .hour {
@@ -588,8 +616,8 @@ footer {
   #sheet {
     inset: auto 0 0 0;
     width: 100%;
-    height: 56%;
-    padding-block: 16px;
+    height: 58%;
+    padding-block: 10px max(14px, env(safe-area-inset-bottom));
   }
 
   #sheet.folded {
@@ -597,29 +625,112 @@ footer {
   }
 
   .heads {
-    margin-block: 14px 10px;
+    margin-block: 8px 4px;
   }
 
   h1 {
-    font-size: 26px;
+    font-size: 24px;
+  }
+
+  h2 {
+    font-size: 18px;
+  }
+
+  .head p {
+    margin-top: 4px;
+  }
+
+  .pages {
+    margin-top: 0;
+  }
+
+  .page {
+    padding-top: 14px;
+  }
+
+  footer {
+    padding-top: 10px;
+  }
+
+  .actions {
+    margin-top: 8px;
+  }
+
+  /* Once people live here, their story needs the room. The planet keeps its own page. */
+  .settled:not([data-page='planet']) .switcher,
+  .settled .head:first-child p,
+  #sheet:not(.near) .head:last-child p,
+  .settled:not([data-page='planet']) .hour {
+    display: none;
+  }
+
+  .timeline-picture {
+    height: 44px;
   }
 
   .fold {
-    left: calc(50% - 32px);
-    top: -22px;
-    width: 64px;
-    height: 22px;
+    left: calc(50% - 40px);
+    top: -26px;
+    width: 80px;
+    height: 26px;
     border-radius: 4px 4px 0 0;
   }
 
   .fold::before {
-    left: 28px;
-    top: 5px;
+    left: 36px;
+    top: 7px;
     transform: rotate(-45deg);
   }
 
   .folded .fold::before {
     transform: translateY(4px) rotate(135deg);
+  }
+}
+
+/* A finger needs more room than a pointer. */
+@media (pointer: coarse) {
+  .switcher,
+  .tabs {
+    gap: 0 20px;
+  }
+
+  .switcher button,
+  .tabs button {
+    min-height: 44px;
+  }
+
+  .tabs button {
+    min-width: 44px;
+  }
+
+  .timeline-words {
+    align-items: center;
+  }
+
+  .play,
+  .actions .quiet,
+  .earlier {
+    min-height: 44px;
+    min-width: 44px;
+    text-align: right;
+  }
+
+  .earlier {
+    text-align: left;
+  }
+
+  .main {
+    min-height: 48px;
+  }
+
+  .fold::after {
+    content: '';
+    position: absolute;
+    inset: -14px -6px 0;
+  }
+
+  input[type='range'] {
+    height: 44px;
   }
 }
 

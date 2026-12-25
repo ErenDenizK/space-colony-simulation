@@ -19,13 +19,19 @@ import { make, spoken } from './dom.ts';
 import { Jobs } from './jobs.ts';
 import { portrait } from './people.ts';
 import { Story } from './story.ts';
-import { Timeline, lastDayOf } from './timeline.ts';
+import { Timeline, lastDayOf, paceAt } from './timeline.ts';
 
 const YEARS = 100;
 /** Seconds that a whole run takes to pass before the visitor's eyes. */
 const PLAY_SECONDS = 55;
 /** Seconds for the way down, or back up. */
 const DESCENT_SECONDS = 19;
+/** Height of the star, as a sine, when a planet appears: enough light to see what the place is. */
+const ARRIVAL_SINE = 0.45;
+/** Height of the star once people live there: dusk, so that their windows can be seen. */
+const SETTLED_SINE = -0.1;
+/** Seconds in which the first evening falls. */
+const EVENING_SECONDS = 4;
 
 type Page = 'planet' | 'colony' | 'story';
 
@@ -58,6 +64,8 @@ let running = false;
 let worldReady = false;
 /** Where the eye is going: 1 is the window, 0 is orbit, null stays put. */
 let heading: 0 | 1 | null = null;
+/** The first evening after the landing, while it falls. */
+let evening: { from: number; to: number; start: number } | null = null;
 let dirty = true;
 /** Counts the requests for a planet, so that a late answer to an old one is dropped. */
 let worldTicket = 0;
@@ -86,7 +94,8 @@ for (const preset of PRESETS) {
   switcher.append(button);
 }
 const another = make('button', {
-  text: 'Imagine one',
+  class: 'imagine',
+  text: 'Imagine a new one',
   attributes: { type: 'button' },
   on: { click: () => void showPlanet(generatePlanet(1 + Math.floor(Math.random() * 99_999))) },
 });
@@ -116,7 +125,11 @@ for (const [key, label] of [
 const factList = make('dl', { class: 'facts' });
 const warnings = make('div', { class: 'warnings' });
 const planetRows = make('div');
-pages.planet.append(factList, warnings, planetRows);
+const purpose = make('p', {
+  class: 'purpose',
+  text: `Settle this planet and watch ${YEARS} years pass. Every person has a name, and nobody knows how it ends.`,
+});
+pages.planet.append(factList, warnings, purpose, planetRows);
 
 const story = new Story((target) => {
   playing = false;
@@ -144,6 +157,7 @@ const hourSlider = make('input', {
   on: {
     input: () => {
       clock = Number(hourSlider.value) / 240;
+      evening = null;
       showHour();
       view.setMoment(day, clock);
       dirty = true;
@@ -189,6 +203,7 @@ const body = make('div', { class: 'pages' }, pages.planet, pages.colony, pages.s
 sheet.append(switcher, make('div', { class: 'heads' }, ...heads), tabRow, body, footer, foldButton);
 
 function openPage(next: Page): void {
+  sheet.dataset['page'] = next;
   for (const [key, node] of Object.entries(pages) as [Page, HTMLElement][]) {
     node.classList.toggle('open', key === next);
     node.inert = key !== next;
@@ -204,6 +219,11 @@ function fold(): void {
   movingUntil = performance.now() + 700;
 }
 
+function pressure(bar: number): string {
+  if (bar < 0.0005) return 'Almost none';
+  return bar < 0.01 ? `${spoken(bar * 1000)} millibars` : `${spoken(bar)} bar`;
+}
+
 function celsius(kelvin: number): string {
   const value = Math.round(kelvin - 273.15);
   return `${value < 0 ? '−' : ''}${Math.abs(value)} °C`;
@@ -215,7 +235,7 @@ function showFacts(): void {
   const entries: [string, string][] = [
     ['Gravity', `${spoken(facts.gravity / 9.81)} of Earth’s`],
     ['Temperature', celsius(site.temperatureKelvin)],
-    ['Air pressure', `${spoken(site.pressureBar)} bar`],
+    ['Air pressure', pressure(site.pressureBar)],
     ['Starlight', facts.star ? `${spoken(facts.insolationEarth)} of Earth’s` : 'None'],
     [
       'Day',
@@ -273,6 +293,7 @@ function showActions(): void {
       : down
         ? 'Back to space'
         : 'Go down to a window';
+  sheet.classList.toggle('settled', run !== null);
   againButton.classList.toggle('open', run !== null);
   againButton.disabled = running;
   history.classList.toggle('open', run !== null);
@@ -319,7 +340,7 @@ async function loadWorld(arriving: boolean): Promise<void> {
   if (ticket !== worldTicket) return;
   if (!arriving) keepLastFrame();
   view.setWorld(wanted, world);
-  if (arriving) clock = eveningClock(wanted.parameters, facts, -0.1);
+  if (arriving) clock = eveningClock(wanted.parameters, facts, ARRIVAL_SINE);
   view.setMoment(0, clock);
   worldReady = true;
   if (arriving) slideTo(-1, 0);
@@ -335,10 +356,12 @@ async function showPlanet(next: Planet): Promise<void> {
   colony = defaultColony(next, seed);
   run = null;
   playing = false;
+  evening = null;
   day = 0;
   heading = null;
   for (const [id, button] of choices) button.setAttribute('aria-current', String(id === next.id));
   another.setAttribute('aria-current', String(!choices.has(next.id)));
+  rememberInAddress();
   planetName.textContent = next.name;
   planetSummary.textContent = next.summary;
   showFacts();
@@ -350,6 +373,23 @@ async function showPlanet(next: Planet): Promise<void> {
   worldShown = true;
   showActions();
   await loadWorld(true);
+}
+
+/** Keeps the address in step, so that a planet worth keeping can be opened and shared again. */
+function rememberInAddress(): void {
+  const address = new URL(location.href);
+  address.searchParams.set('planet', base.id.replace('random-', 'r'));
+  // The luck belongs to the address only once someone has lived with it.
+  if (run) address.searchParams.set('seed', String(seed));
+  else address.searchParams.delete('seed');
+  window.history.replaceState(null, '', address);
+}
+
+/** Lets the star sink after the landing. Where it never moves, nothing happens. */
+function startEvening(): void {
+  if (!facts.star || planet.parameters.tidallyLocked) return;
+  const goal = eveningClock(planet.parameters, facts, SETTLED_SINE);
+  evening = { from: clock, to: goal, start: performance.now() };
 }
 
 function isImpossible(issue: PlanetIssue): boolean {
@@ -371,7 +411,9 @@ async function settle(): Promise<void> {
   }
   run = result;
   view.setRun(result.state);
-  timeline.show(result.state);
+  timeline.show(result.state, YEARS);
+  rememberInAddress();
+  if (!options.has('hour')) startEvening();
   story.show(result.state, result.report);
   openPage('story');
   playing = !options.has('still');
@@ -527,6 +569,9 @@ function adapt(elapsed: number): void {
 
 let last = performance.now();
 let lastMoment = 0;
+/** Speed of time now, and the speed it is changing to. See `paceAt`. */
+let pace = 1;
+let pacePlanned = 1;
 
 function frame(now: number): void {
   const seconds = Math.min(0.1, (now - last) / 1000);
@@ -537,11 +582,21 @@ function frame(now: number): void {
     const end = lastDayOf(run.state);
     // Short lives pass more slowly than long ones, but not so slowly that nothing happens.
     const rate = Math.max((YEARS * DAYS_PER_YEAR) / PLAY_SECONDS / 2.2, end / PLAY_SECONDS);
-    day = Math.min(end, day + seconds * rate);
+    pace += (pacePlanned - pace) * Math.min(1, seconds * 4);
+    day = Math.min(end, day + seconds * rate * pace);
     if (now - lastMoment > 90 || day >= end) {
       lastMoment = now;
+      pacePlanned = paceAt(run.state, day);
       moveTo(day);
     }
+  }
+  if (evening) {
+    const passed = Math.min(1, (now - evening.start) / 1000 / EVENING_SECONDS);
+    clock = evening.from + (evening.to - evening.from) * smoothstep(0, 1, passed);
+    if (passed >= 1) evening = null;
+    showHour();
+    view.setMoment(day, clock);
+    moving = true;
   }
   if (heading !== null) {
     const step = seconds / DESCENT_SECONDS;
@@ -567,6 +622,7 @@ function frame(now: number): void {
   heads[1].style.transform = `translateY(${(1 - turned) * 100}%)`;
   heads[0].style.visibility = turned >= 1 ? 'hidden' : 'visible';
   heads[1].style.visibility = turned <= 0 ? 'hidden' : 'visible';
+  sheet.classList.toggle('near', turned > 0);
 
   if (moving || dirty) {
     const bounds = sheet.getBoundingClientRect();
@@ -585,12 +641,14 @@ resize();
 
 function planetFromAddress(): Planet {
   const name = options.get('planet') ?? 'mars';
-  const number = /^r(\d+)$/.exec(name);
+  const number = /^(?:r|random-)(\d+)$/.exec(name);
   if (number) return generatePlanet(Number(number[1]));
   return PRESETS.find((preset) => preset.id === name) ?? PRESETS[0]!;
 }
 
-seed = clamp(Math.round(Number(options.get('seed') ?? 1)) || 1, 1, 1000);
+seed = options.has('seed')
+  ? clamp(Math.round(Number(options.get('seed'))) || 1, 1, 1000)
+  : 1 + Math.floor(Math.random() * 1000);
 void showPlanet(planetFromAddress()).then(() => {
   if (options.has('settle')) void settle();
 });
