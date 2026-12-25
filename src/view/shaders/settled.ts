@@ -383,7 +383,8 @@ vec4 traced(vec2 at) {
     vec2 to = at / max(away, 1e-3);
     float uneven = textureLod(uNoise, vec3(to * 0.21, vSize.w), 1.0).r - 0.5;
     float r = away / (vSize.x * (1.0 + 0.3 * uneven));
-    float tongue = smoothstep(-0.02, 0.16, textureLod(uNoise, vec3(to * 0.8 + 3.0, vSize.w), 0.0).g - 0.5);
+    // Their edges are frayed, or they would look like lines that somebody has drawn.
+    float tongue = smoothstep(-0.02, 0.2, textureLod(uNoise, vec3(to * 0.8 + 3.0, vSize.w), 2.0).g - 0.5 + 0.4 * wavy(vAt, 9.0));
     float thrown = smoothstep(${THROWN.toFixed(1)}, 1.0, r) * smoothstep(0.75, 1.1, r);
     thrown *= thrown * mix(tongue, 1.0, smoothstep(2.0, 1.1, r));
     float lumps = smoothstep(-0.08, 0.3, 0.6 * ragged(vAt, 5.0) + 0.5 * ragged(vAt, 1.7));
