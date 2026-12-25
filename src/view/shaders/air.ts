@@ -41,6 +41,7 @@ uniform vec3 uCloudColor;
 uniform float uCloudWorld;
 uniform sampler2D uCloudMap;
 uniform float uCloudTurn;
+uniform vec4 uSkySide; // color toward a low star, and how much brighter that side is
 uniform float uFairClouds; // share of the ground near the town that small clouds shade, on a fair day
 uniform vec2 uVeil; // share of the sky under high clouds of ice, and their height
 uniform vec3 uTurn[3]; // the planet's own axes, so that patterns stay with the planet
@@ -86,6 +87,10 @@ vec3 skyAt(float height, float sine) {
 
 float lobe(float g, float cosine) {
   return (1.0 - g * g) / (4.0 * PI * pow(1.0 + g * g - 2.0 * g * cosine, 1.5));
+}
+/** How the light that went astray in the air differs between the side of a low star and the other. */
+vec3 skySide(float cosine) {
+  return pow(uSkySide.rgb, vec3(cosine)) * (1.0 + uSkySide.a * cosine);
 }
 vec3 hazePhase(float cosine) {
   float back = 0.18 * lobe(-0.25, cosine);
@@ -354,6 +359,7 @@ Light lightAt(vec3 p, vec3 n, float open, vec3 ground) {
   // A deck glows most where the star stands behind it, which gives things a bright side.
   float toward = max(0.5 + 0.5 * dot(n, normalize(up * 0.55 + uStarDirection)), 0.0);
   dome = mix(dome, 1.25 * toward * toward, 0.75 * overcast * smoothstep(-0.05, 0.1, sine));
+  sky *= skySide(0.6 * dot(n, uStarDirection));
   vec3 bounce = (direct * max(sine, 0.0) + sky) * ground * (0.5 - 0.5 * upward);
   light.sky = uStarLight * (sky * dome + bounce * 0.8) * open;
   // One side of the night sky is brighter, as with the Milky Way, so that shapes stay readable.
