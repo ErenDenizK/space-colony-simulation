@@ -92,8 +92,8 @@ export function landingsOf(state: ColonyState, flightDays: number): number[] {
   const { nextShipDay } = state.supply;
   if (nextShipDay === null || nextShipDay <= (landed.at(-1) ?? -1)) return landed;
   // Nobody starts a ship to a town that is gone.
-  const gone = state.outcome !== null && state.outcome.kind !== 'alive';
-  if (gone && nextShipDay - flightDays > state.outcome.day) return landed;
+  const { outcome } = state;
+  if (outcome && outcome.kind !== 'alive' && nextShipDay - flightDays > outcome.day) return landed;
   return [...landed, nextShipDay];
 }
 
