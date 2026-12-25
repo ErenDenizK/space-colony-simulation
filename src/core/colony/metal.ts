@@ -11,8 +11,8 @@
 import type { FarRock } from '../planet/water.ts';
 import type { PlanetFacts } from '../planet/physics.ts';
 import { shipTrouble } from './burden.ts';
-import { living, move, record, structureName, typeOf } from './colony.ts';
-import type { ColonyContext, ColonyState, EventCause, Structure } from './types.ts';
+import { living, move, record, structureName, standing, structuresOf, typeOf } from './colony.ts';
+import type { ColonyContext, ColonyState, EventCause, Structure, StructureKind } from './types.ts';
 
 /** Kilograms of building material that go into a kilogram of parts, on rock (invented). */
 const MATERIAL_PER_PART = 1.25;
@@ -221,6 +221,14 @@ export function partsToSpare(
   return partsInStore(state) - years * yearlyParts;
 }
 
+/**
+ * Whether this is the last foundry of a town without ore. Its workshops could make nothing
+ * without it, so nobody takes it apart for them, and a lost one is replaced first.
+ */
+export function isLastFoundry({ state, facts }: ColonyContext, kind: StructureKind): boolean {
+  return kind === 'foundry' && !hasOre(facts) && standing(state, 'foundry').length <= 1;
+}
+
 /** Says that the council saves metal instead of building, once until it builds again. */
 export function haltBuilding({ state }: ColonyContext, yearlyParts: number): void {
   const { metal } = state;
@@ -241,12 +249,30 @@ export function haltBuilding({ state }: ColonyContext, yearlyParts: number): voi
 
 const HALTED = 'The council stops building. The metal that is left goes into repairs.';
 
-/** Years of upkeep for which scrap has to be there before other reasons count (invented). */
+/** Years of upkeep that the stores have to allow before other reasons count (invented). */
 const EMPTY_YEARS = 0.5;
 
-/** Why no parts can be made, if it is for want of metal and not of hands or power. */
+/** What a part needs besides metal is gone, and nothing makes more of it. */
+function noMaterial(state: ColonyState, yearlyParts: number): EventCause[] {
+  const needed = yearlyParts * MATERIAL_PER_PART * (1 - metalShare(state));
+  if (state.stocks.material > EMPTY_YEARS * needed) return [];
+  if (structuresOf(state, 'foundry').length > 0) return [];
+  const stopped = state.structures.flatMap(({ kind, brokenBy }) =>
+    kind === 'foundry' && brokenBy !== null ? [brokenBy] : [],
+  );
+  if (stopped.length === 0) return [];
+  return [
+    { event: Math.max(...stopped) },
+    { fact: 'Parts need building material too, and only a foundry makes it.' },
+  ];
+}
+
+/** Why no parts can be made, if it is for want of what they are made of and not of hands. */
 export function metalCauses({ state }: ColonyContext, yearlyParts: number): EventCause[] {
-  if (!state.metal || state.stocks.scrap > EMPTY_YEARS * yearlyParts * metalShare(state)) return [];
+  if (!state.metal) return [];
+  const material = noMaterial(state, yearlyParts);
+  if (material.length > 0) return material;
+  if (state.stocks.scrap > EMPTY_YEARS * yearlyParts * metalShare(state)) return [];
   const { scarce } = state.metal;
   return scarce === null ? noMetal(state) : [{ event: scarce }, ...noMetal(state)];
 }

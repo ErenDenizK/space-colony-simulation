@@ -374,12 +374,13 @@ Without ore, a town can only shrink its losses. The same worlds and seeds with t
 | --- | --- | --- | --- | --- |
 | Venus | 12 | 7 | 7 | 831 and 400 |
 | Titan | 12 | 7 | 6 | 604 and 671 |
-| Imagined, in clouds or on ice, with ships | 18 | 10 | 8 | 644 and 329 |
-| The same, without ships | 6 | 4 | 0 | – |
-| 44 runs on 40 worlds with rock | 44 | same | same | Not one entry of the log differs |
+| Imagined, in clouds or on ice, with ships | 18 | 10 | 9 | 644 and 307 |
+| The same, without ships | 6 | 4 | 4 | 274 and 38 |
+| 44 runs on 40 worlds with rock | 44 | same | same | No entry of the log and no person differs |
 
-- **Without ships and without rock, nobody lasted a century.** The six towns ended in the years 67 to 97. Every cycle of a part loses some of its metal, so what landed runs out. A larger ship buys time.
-- **It is the counting that saves Venus.** In a trial without a council that holds metal back, 2 of 5 colonies lived where 5 of 5 live with it. They had grown on parts that nobody could replace.
+- **Without ships and without rock, a town shrinks but need not die.** Each round of use loses some metal, so four of six towns ended their century with 29 to 98 people and hardly any metal in store. Three of the four were still losing people.
+- **It is the counting that saves many of them.** In 28 pairs of runs, 12 towns lived where the council held no metal back, and 19 where it did. None lived only without it. They had grown on parts that nobody could replace.
+- **Parts need building material too.** The council never takes its last foundry apart for a workshop, because the workshop could then make nothing.
 - On the ground of an ordinary world, the ledger is empty and changes nothing.
 
 **How to ask the ledger.** Only `metal.ts` has numbers for metal. `hasOre(facts)` says whether there is rock in reach; `facts.farRock` says what lies above it and how deep, and is found in one place, `findFarRock` in `planet/water.ts`. A rule that uses up parts takes them with `move` and then calls `keepWorn(context, kilograms)`, so that their metal goes into `stocks.scrap`. A rule that makes parts asks `mostParts` and calls `makeParts`. `partsToSpare` is what the council may give away, and `metalCauses` is why there are no parts, if metal is the reason. For the picture, `Structure.clearedDay` is the day on which a wreck is gone, and `Sample.metalShare` the least metal so far as a share of what landed.

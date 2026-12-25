@@ -106,4 +106,20 @@ describe('metal without rock', () => {
     expect(scarce).toBeGreaterThan(0);
     if (out >= 0) expect(scarce).toBeLessThan(out);
   });
+
+  it('does not end because the last foundry was taken apart for a workshop', () => {
+    // Such a town once had scrap for seventy tonnes of parts, and nothing to mix into them.
+    const { state } = runColony(createExperiment(generatePlanet(6), 1));
+    expect(state.metal).not.toBeNull();
+    for (const { kind, timeline } of state.structures) {
+      if (kind !== 'foundry' || timeline.at(-1)!.ending !== 'taken apart') continue;
+      const { day } = timeline.at(-1)!;
+      const others = state.structures.filter((other) => {
+        const end = other.timeline.at(-1)!;
+        const upright = other.status !== 'ruined' || end.day > day;
+        return other.kind === 'foundry' && other.timeline[0]!.day <= day && upright;
+      });
+      expect(others.length).toBeGreaterThan(0);
+    }
+  });
 });
