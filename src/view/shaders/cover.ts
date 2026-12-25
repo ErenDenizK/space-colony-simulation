@@ -125,7 +125,8 @@ Cover coverAt(vec3 p, vec3 planet, vec3 up, vec3 eye, vec4 lies, vec3 thrown, fl
     // Read twice more, along the wall and up it. A slope taken from the triangles would show them,
     // and one taken from the pixels beside this one would break up into squares.
     float reach = max(3.0, foot);
-    vec3 aside = normalize(cross(up, n) + 1e-4);
+    vec3 aside = cross(up, n);
+    aside /= max(length(aside), 1e-3);
     vec3 upward = cross(n, aside);
     vec2 fall = abs(vec2(texture(uNoise, normalize(onPlanet(p + aside * reach)) * uRadius / 420.0).r,
       texture(uNoise, normalize(onPlanet(p + upward * reach)) * uRadius / 420.0).r) - 0.5) * 2.0 - rib;
@@ -153,7 +154,9 @@ Cover coverAt(vec3 p, vec3 planet, vec3 up, vec3 eye, vec4 lies, vec3 thrown, fl
     if (little.z > one.z) one = little;
     land.stone = one.z;
     land.shade = one.w;
-    n = normalize(mix(n, normalize(n + vec3(one.x, 0.0, one.y)), one.z));
+    // Only the part along the surface counts, so that the sum can never be nothing.
+    vec3 lean = vec3(one.x, 0.0, one.y);
+    n = normalize(n + (lean - n * dot(lean, n)) * one.z);
   }
   return cover;
 }
