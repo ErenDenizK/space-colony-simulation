@@ -6,6 +6,7 @@ import { FLOATING_MATERIAL_SHARE, STRUCTURE_TYPES, type StructureType } from './
 import {
   DAYS_PER_YEAR,
   RESOURCES,
+  type Occupation,
   STEP_DAYS,
   type ColonyContext,
   type ColonyEvent,
@@ -356,6 +357,17 @@ export function addStructure(context: ColonyContext, kind: StructureKind): Struc
   state.structures.push(structure);
   index = null;
   return structure;
+}
+
+/** Gives somebody a trade from today on. */
+export function takeUpTrade(state: ColonyState, person: Person, occupation: Occupation): void {
+  person.occupation = occupation;
+  person.trades.push({ day: state.clock.day, occupation });
+}
+
+/** The trade that somebody had on a day, or null if they had none yet. */
+export function tradeOn({ trades }: Person, day: number): Occupation | null {
+  return trades.findLast((trade) => trade.day <= day)?.occupation ?? null;
 }
 
 export function currentHome(person: Person): number | null {
