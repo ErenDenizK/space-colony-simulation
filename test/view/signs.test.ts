@@ -283,3 +283,28 @@ describe('the shelves for spare parts', () => {
     expect(mean(left)).toBeLessThan(0.5);
   });
 });
+
+describe('the workshop beside the homes', () => {
+  it('goes on in the evening while there is power, and then goes dark', () => {
+    const { state, placements } = real(0);
+    const day = 3000;
+    const workshops = placements.flatMap(({ kind, structure }, row) =>
+      kind === 'workshop' && statusAt(state.structures[structure!]!, day) === 'working'
+        ? [row]
+        : [],
+    );
+    expect(workshops.length).toBeGreaterThan(0);
+    const evening = (industry: number): number => {
+      const power = { lifeSupport: 1, farming: 1, industry };
+      const history = state.history.map((sample) => ({ ...sample, ...power }));
+      const signs = new SignRecord({ ...state, history }, placements);
+      const { structures } = state;
+      const inputs = { placements, structures, stays: [], signs, populated: true, day };
+      return windowLights({ ...inputs, clock: 0.8 })[workshops[0]! * MAX_LAMPS]!;
+    };
+    expect(evening(1)).toBeGreaterThan(0.5);
+    expect(evening(0.75)).toBeLessThan(evening(1));
+    expect(evening(0.75)).toBeGreaterThan(0);
+    expect(evening(0.6)).toBe(0);
+  });
+});

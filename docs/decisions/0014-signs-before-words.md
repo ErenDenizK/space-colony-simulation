@@ -9,12 +9,13 @@ The log said how a colony fared, and the picture hardly changed until people wer
 
 ## Decision
 
-The picture shows six things that the simulation already decides. None of them changes an outcome, and `RULES_VERSION` stays.
+The picture shows seven things that the simulation already decides. None of them changes an outcome, and `RULES_VERSION` stays.
 
 | What happens | What a visitor sees |
 |---|---|
 | Power runs short | Works and greenhouses go dark one after another, from the far end toward the homes |
 | Spare parts run short | The shelves in front of the homes empty from one end |
+| The works get too little power | The workshop in front of the homes no longer works in the evening |
 | A disease in the crops | Rows turn to straw, then the beds are bare, then green again |
 | On a world of frozen air, a house stands empty or a machine stops | Its walls turn white |
 | There, a reactor or a well runs | The ground around it is bare, and freezes over once it stops |
@@ -34,4 +35,4 @@ The picture shows six things that the simulation already decides. None of them c
 
 ## Limits
 
-The delays of lamps and beds are invented. So are the 600 kg that fill the shelves, the morale at which the bench stays empty, the warmth that keeps frozen air away (1 K), and the temperature of radiators (400 K). The ground is drawn flat, although a ring on the starless planet melts through four meters of frozen air.
+The delays of lamps and beds are invented. So are the 600 kg that fill the shelves, the power at which the evening shift ends, the morale at which the bench stays empty, the warmth that keeps frozen air away (1 K), and the temperature of radiators (400 K). The ground is drawn flat, although a ring on the starless planet melts through four meters of frozen air.
