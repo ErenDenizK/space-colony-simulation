@@ -16,7 +16,7 @@ An agent that did not know the project added a world, a structure, an event, and
 - **The object stays in `CATALOG`** in the picture and not in the entry. The core must not know the names of drawings, and one kind may look different from world to world. The compiler asks for it as well.
 - **A system that remembers puts it into the state.** The compiler already asks for the first value, so this needed only a sentence in the documents.
 
-This changed no colony: 106 runs on 76 worlds gave the same state, report, and news to the last bit.
+The first step changed no colony: 106 runs on 76 worlds gave the same state, report, and news to the last bit. A second step, in a commit of its own, changes results a little. A shrinking town now keeps as many clinics, schools, and foundries as the council would want for so few people, and one that runs out of nitrogen closes halls in the same order in which a sinking one cuts them loose. Before, the first had numbers of its own, in which a new structure would have been missing, and the second an order of its own. In 96 pairs of runs, two colonies had other numbers and none another kind of end.
 
 ## What the brief asks, and what we have
 
@@ -42,7 +42,7 @@ Houses, greenhouses, batteries, clinics, schools, and the envelopes that carry a
 
 The measure was whether a visitor sees it, whether it follows from physics, and whether it changes how a colony ends. Nothing came in.
 
-- **The burst main stays out.** Its physics is right: water takes 9% more room as ice, and a main freezes when the power fails. But in 96 pairs of runs with the same luck, with and without it, 31 colonies had a burst and none of them ended differently, and in 16 of the 31 not one more or fewer person died. A trial in which the burst stopped every water plant changed no ending either, in 29 pairs, 8 of them with a burst. The council keeps water for 120 days, which would explain it. In the picture, a hall would only stand dark until it is repaired.
+- **The burst main stays out.** Its physics is right: water takes 9% more room as ice, and a main freezes when the power fails. But in 96 pairs of runs with the same luck, with and without it, 31 colonies had a burst, and none of them met another kind of end. In 20 of the 31, exactly as many people died. In the others it was between 30 fewer and 40 more, in both directions, as with any small change of luck. A trial in which the burst stopped every water plant changed no ending either, in 29 pairs, 8 of them with a burst. The council keeps water for 120 days, which would explain it. In the picture, a hall would only stand dark until it is repaired.
 - **Dust in the lungs stays out.** Its numbers are invented, nobody sees it in the picture, and its effect was no larger than chance.
 - **The Moon's south pole stays out for now.** Two things make that place: ridges where the sun almost never sets, and the Earth over the horizon. The model has a rule for neither. It would give the town a night of 15 days, an empty sky, and a ship every 12 years, because ships fly between two orbits around the sun. Both rules are worth having, and other worlds would use them.
 - **The common hall stays out.** It looked like a second school.

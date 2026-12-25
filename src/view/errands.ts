@@ -6,6 +6,7 @@
  * the way at this very hour is how the picture reads it, as it does for the lamps in the rooms.
  */
 
+import { tradeOn } from '../core/colony/colony.ts';
 import type { Stone } from '../core/colony/stones.ts';
 import { tiesOf, type Tie } from '../core/colony/ties.ts';
 import {
@@ -374,7 +375,7 @@ export class ErrandRecord {
       const crew = here.people
         .filter(
           (person) =>
-            person.occupation === 'engineer' &&
+            tradeOn(person, day) === 'engineer' &&
             here.isFree(person) &&
             here.age(person) >= GROWN &&
             within(here.hour(person), 0.28, 0.95),
@@ -398,7 +399,7 @@ export class ErrandRecord {
       if (house === undefined) continue;
       const medic = here.people.find(
         (person) =>
-          person.occupation === 'medic' &&
+          tradeOn(person, here.day) === 'medic' &&
           here.isFree(person) &&
           here.age(person) >= GROWN &&
           here.homeOf(person) !== house &&
@@ -502,7 +503,7 @@ export class ErrandRecord {
   private toWork(here: Here, errands: Errand[], dares: (person: Person) => boolean): void {
     const groups = new Map<string, { home: number; to: number; people: Person[] }>();
     for (const person of here.people) {
-      const { occupation } = person;
+      const occupation = tradeOn(person, here.day);
       if (!occupation || here.age(person) < GROWN || !here.isFree(person)) continue;
       if (!within(here.hour(person), 0.28, 0.8) || !here.isOut(person) || !dares(person)) continue;
       if (luckOutside(person.id) >= (OUTDOOR_TRADES.has(occupation) ? OUTDOOR_WAYS : INDOOR_WAYS))

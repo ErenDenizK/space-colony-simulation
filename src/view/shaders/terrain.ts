@@ -307,7 +307,7 @@ Skin skinOf(vec3 p, vec3 up, vec3 land, float cover, float worn, inout vec3 colo
   covered *= flat_;
   // Hollows see less of the sky than the ground around them.
   float around = floorAt(at, vec2(0.3, 0.0), vec2(0.0, 0.3)).x;
-  open *= mix(1.0, clamp(1.0 + (here.x - around) * 9.0, 0.45, 1.08), covered);
+  open *= mix(1.0, clamp(1.0 + (here.x - around) * mix(9.0, 4.5, cover), 0.45, 1.08), covered);
   n = normalize(n - vec3(slope.x, 0.0, slope.y) * covered);
 
   float pressed = mix(worn, here.y, covered);
@@ -327,8 +327,11 @@ Skin skinOf(vec3 p, vec3 up, vec3 land, float cover, float worn, inout vec3 colo
   vec3 rock = texture(uStrata, vec2(texture(uNoise, vec3(at, 0.3) / 5.3).r, 0.5)).rgb * 0.85;
   color = mix(color, rock * mix(1.0, 0.62, wet), stone);
   // Below dry ground lies darker ground. Thin crust breaks through to the soil, deep snow only packs.
-  vec3 below = mix(uPlain * mix(0.62, 0.55, uSnowFeel.z * (1.0 - wet) * (1.0 - uWindFeel.w)), mix(uPlain * 0.5, uFrostColor * vec3(0.72, 0.79, 0.88), deep), cover);
-  color = mix(color, below, pressed * mix(0.85, 0.7, cover) * (1.0 - stone));
+  // Packed snow is grayer than the powder around it, because its grains have grown together.
+  vec3 below = mix(uPlain * mix(0.62, 0.55, uSnowFeel.z * (1.0 - wet) * (1.0 - uWindFeel.w)), mix(uPlain * 0.5, color * vec3(0.66, 0.72, 0.79), deep), cover);
+  color = mix(color, below, pressed * mix(0.85, 0.95, cover) * (1.0 - stone));
+  // Where most people go, all that was loose and light is gone, and what is left lies packed.
+  color *= 1.0 - 0.24 * smoothstep(0.35, 0.95, worn) * (1.0 - stone);
   skin.snow *= 1.0 - pressed * (1.0 - deep) * 0.7;
   // Damp soil is dark, and darkest where water stands.
   vec4 patchy = texture(uNoise, vec3(at, 1.7) / 47.0);
@@ -345,6 +348,7 @@ Skin skinOf(vec3 p, vec3 up, vec3 land, float cover, float worn, inout vec3 colo
   float hue = 1.0 - min(color.r, min(color.g, color.b)) / max(max(color.r, max(color.g, color.b)), 1e-4);
   color *= 1.0 + sorted * (1.0 - cover) * mix(vec3(0.56), vec3(0.5, 0.56, 0.72), smoothstep(0.1, 0.5, hue));
   float soaked = 0.0;
+  float pool = 0.0;
   if (wet > 0.0) {
     // Water stands only where it cannot run off: on level ground, and a little longer in a rut or a
     // print. On a slope it leaves dark streaks.
@@ -353,12 +357,15 @@ Skin skinOf(vec3 p, vec3 up, vec3 land, float cover, float worn, inout vec3 colo
     float steep = length(rises);
     float holds = mix(0.035, 0.1, here.y * covered);
     float stands = 1.0 - smoothstep(holds, 2.2 * holds, steep);
-    soaked = lying * stands;
+    pool = lying * stands;
+    soaked = pool;
     if (stands < 1.0) soaked += (1.0 - stands) * 0.5 * covered * runnels(at, rises) * smoothstep(0.0, 0.4, wet);
   }
-  // Around each puddle the ground is darker.
-  color *= 1.0 - 0.38 * smoothstep(0.0, 1.0, soaked);
-  skin.film = smoothstep(0.52, 0.8, soaked);
+  // Around each puddle the ground is wet and dark. A pixel that holds both water and bank shows a
+  // share of each, or the edge of a puddle far away would be a row of steps.
+  color *= 1.0 - 0.55 * smoothstep(0.08, 0.62, soaked);
+  float mixed = clamp(0.5 * fwidth(pool), 0.0, 0.4);
+  skin.film = smoothstep(0.6 - mixed, 0.86 + mixed, pool) * mix(1.0, 0.75, smoothstep(0.02, 0.12, skin.foot));
   float dusted = uFeel.z > 0.0 ? 0.0 : lying * (1.0 - cover);
   color = mix(color, uFrostColor, dusted * 0.85);
   skin.snow = max(skin.snow, dusted);

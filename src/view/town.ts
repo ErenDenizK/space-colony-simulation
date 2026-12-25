@@ -53,8 +53,9 @@ import type { Movement } from './objects/motions.ts';
 import type { WornPath } from './paths.ts';
 import { isTrodden, stretchesOf, waysOf, type Way } from './ways.ts';
 import type { NearStone, NearStones } from './near-stones.ts';
+import type { InUse } from './prints.ts';
 import type { Placement } from './settlement.ts';
-import type { Bank, Obstacle, Settling } from './settling.ts';
+import type { Bank, Obstacle, Settling, Treading } from './settling.ts';
 import { SEA_LAMPS } from './shaders/sea.ts';
 import type { Lay } from './shore.ts';
 import { stonesAtShore, type ShoreStone } from './shore-stones.ts';
@@ -70,6 +71,8 @@ const LAMP_REACH = 80;
 const KEPT_MAPS = 2;
 /** Texels along each side of what that lamp sees. */
 const LAMP_MAP = 1024;
+/** Ground on which nobody has ever walked. */
+const UNTRODDEN: Treading = { depth: 0, rim: 0, bowl: 0, sink: 0, walks: 0 };
 /** Color and strength of a beacon that still burns over a dead town. */
 const BEACON_LIGHT: readonly [number, number, number] = [9, 1.5, 0.9];
 /** How much of that light reaches the ground below the mast. */
@@ -92,7 +95,8 @@ const CASTS_SHADE = {
     kind !== 'boulder' &&
     kind !== 'raft' &&
     kind !== 'raft-link' &&
-    kind !== 'raft-stand' &&
+    kind !== 'watch-spar' &&
+    kind !== 'spar-walk' &&
     kind !== 'name-plate' &&
     kind !== 'ship-hull' &&
     kind !== 'skiff' &&
@@ -308,20 +312,33 @@ export class Town {
     );
     this.setLights(new Float32Array(0), null);
     this.settled.setWarmth([]);
-    this.setSettling(NOTHING, 0, new Vector4(), {
-      height: 0,
-      reach: 1,
-      snow: 0,
-    });
+    this.setSettling(
+      NOTHING,
+      0,
+      new Vector4(),
+      {
+        height: 0,
+        reach: 1,
+        snow: 0,
+      },
+      UNTRODDEN,
+    );
   }
 
   /**
    * Shapes the ground around what stands here. `rain` is how much drips from the roofs, from 0 to
-   * 1, `tread` holds what feet do to this ground, as `uTread` in the shaders, and `bank` what lies
-   * along every wall.
+   * 1, `tread` holds what feet do to this ground, as `uTread` in the shaders, `bank` what lies along
+   * every wall, and `treading` all that weight does.
    */
-  setSettling(settling: Settling, rain: number, tread: Vector4, bank: Bank): void {
-    this.settled.set(settling, rain, tread, bank);
+  setSettling(
+    settling: Settling,
+    rain: number,
+    tread: Vector4,
+    bank: Bank,
+    treading: Treading,
+  ): void {
+    this.settled.set(settling, rain, tread, bank, treading);
+    this.walksStale = true;
     this.shadowsStale = true;
   }
 
@@ -353,9 +370,7 @@ export class Town {
     const isFirm = !world.look.cloudWorld && !world.look.landless;
     if (this.walksStale && isFirm) {
       this.walksStale = false;
-      const homes = this.placements.filter((_, row) => (this.grown[row] ?? 0) > 0.6);
-      const ways = this.ways.filter((_, i) => this.trodden[i]);
-      this.floor.setWalks(ways, homes, world.surface.footing);
+      this.floor.setWalks(...this.walked(), world.surface.footing);
     }
     if (isFirm) this.floor.prepare(this.tools.renderer, eye.position, eye.target, ground);
     // Their row in the table of lights comes after the last one of the settlement.
@@ -364,6 +379,20 @@ export class Town {
     this.keepShadows(world);
     if (this.poolsStale) this.buildPools();
     if (this.seaLampsStale && world.sea) this.gatherSeaLamps(world.front);
+  }
+
+  /** The ways and homes that people have used, and how much somebody still does. */
+  private walked(): [ways: InUse<Way>[], homes: InUse<Placement>[]] {
+    const { fresh } = this.settled;
+    const usedAt = (row: number): number => fresh[row] ?? 1;
+    return [
+      this.ways.flatMap((what, i) =>
+        this.trodden[i] ? [{ what, used: Math.min(...what.ends.map(usedAt)) }] : [],
+      ),
+      this.placements.flatMap((what, row) =>
+        (this.grown[row] ?? 0) > 0.6 ? [{ what, used: usedAt(row) }] : [],
+      ),
+    ];
   }
 
   /** Chooses how exactly everything is drawn for this eye. `perRadian` is in device pixels. */
