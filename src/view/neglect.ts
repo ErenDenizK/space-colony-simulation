@@ -49,16 +49,18 @@ export function neglectAfter(years: number): number {
 }
 
 /**
- * Packs everything into the one number that each instance carries. The shader reads it back:
- * `beds = floor(x / BED_UNIT)`, and of the rest `wreck = floor(x / 2) / WRECK_STEPS`, and
+ * Packs everything into the one number that each instance carries, also how white its walls are
+ * with frost. The shader reads it back: `steps = floor(x / BED_UNIT)` holds straw, bare, and frost
+ * as three digits to the base `BED_STEPS + 1`, and of the rest `wreck = floor(x / 2) / WRECK_STEPS`, and
  * `neglect = mod(x, 2)`.
  */
-export function packNeglect({ neglect, wreck }: Neglect, beds?: Beds): number {
+export function packNeglect({ neglect, wreck }: Neglect, beds?: Beds | null, hoar = 0): number {
   const fine = Math.round(clamp(neglect, 0, 1) * NEGLECT_STEPS) / NEGLECT_STEPS;
   const worn = 2 * Math.round(clamp(wreck, 0, 1) * WRECK_STEPS) + fine;
-  if (!beds) return worn;
-  const steps = (value: number): number => Math.round(clamp(value, 0, 1) * BED_STEPS);
-  return BED_UNIT * (steps(beds.straw) + (BED_STEPS + 1) * steps(beds.bare)) + worn;
+  if (!beds && hoar <= 0) return worn;
+  const steps = (value = 0): number => Math.round(clamp(value, 0, 1) * BED_STEPS);
+  const base = BED_STEPS + 1;
+  return BED_UNIT * (steps(beds?.straw) + base * (steps(beds?.bare) + base * steps(hoar))) + worn;
 }
 
 /** From `day` on, somebody cares for the structure or nobody does. */
@@ -160,6 +162,11 @@ export class NeglectRecord {
       neglect: neglectAfter(gathered / DAYS_PER_YEAR),
       wreck: ruinedDay < day ? smoothstep(0, COLLAPSE_DAYS, day - ruinedDay) : 0,
     };
+  }
+
+  /** Days on which at least one person lived in a house, in order and without overlaps. */
+  livedIn(house: number): readonly { from: number; to: number }[] {
+    return this.homes.get(house) ?? [];
   }
 
   /** Day on which the last resident of a house was gone, or null if nobody lived there before `day`. */

@@ -21,6 +21,7 @@ import { starDirection } from './sky.ts';
 import type { Terrain } from './terrain.ts';
 import type { TargetWindow, Town } from './town.ts';
 import { planTraffic, trafficAt, type Walk } from './traffic.ts';
+import { WarmthRecord } from './warmth.ts';
 import { assignWindows, atWork, windowLights, type Stay } from './windows.ts';
 import { groundAt, shoreAt, type WorldData } from './world.ts';
 
@@ -36,6 +37,8 @@ const COMPANY_SIGHT = 45;
 const STORY = 10;
 /** Days before the end after which a last resident counts only about a third as much. */
 const STORY_DAYS = 500;
+/** Share of the ground under frost below which nobody would see where it is gone. */
+const LEAST_FROST = 0.02;
 /** Days that a ship stands on its pad, days that it takes to come down or leave, and how high it goes. */
 const SHIP_STAY = 420;
 const SHIP_DAYS = 25;
@@ -77,6 +80,8 @@ export class ShownColony {
   private followed: number | null = null;
   private readonly neglect: NeglectRecord;
   private readonly signs: SignRecord;
+  /** Null where no air lies frozen on the ground. */
+  private readonly warmth: WarmthRecord | null;
   /** Days on which a ship came down. */
   private readonly landings: number[];
   private walks: Walk[] = [];
@@ -131,6 +136,10 @@ export class ShownColony {
     this.stays = assignWindows(state.people, state.clock.day);
     this.neglect = new NeglectRecord(state);
     this.signs = new SignRecord(state, this.plan.placements);
+    this.warmth =
+      world.look.cloudWorld || world.look.ground.frost < LEAST_FROST || facts.frostBar <= 0
+        ? null
+        : new WarmthRecord(state, facts, this.plan.placements, this.neglect, this.signs);
     this.landings = [
       0,
       ...state.log.filter((event) => event.kind === 'ship-arrived').map((event) => event.day),
@@ -267,6 +276,7 @@ export class ShownColony {
     // Neglect moves in small steps, so that the settlement is not rebuilt for every day.
     const wear = placements.map((p) => this.wearOf(p));
     const beds = this.signs.beds(this.day);
+    const hoar = this.warmth?.hoar(this.day);
     const key = [
       ...plan.placements.map((p) => {
         if (p.structure === null && p.from === undefined) return '';
@@ -289,9 +299,14 @@ export class ShownColony {
         (row) => wear[row]!,
       );
     }
+    this.town.setWarmth(this.warmth?.rings(this.day) ?? []);
     // A disease changes the color of leaves and throws no other shadow, so nothing is built anew.
     this.town.setWear(
-      placements.map((p, row) => (beds.has(row) ? this.wearOf(p, beds.get(row)) : wear[row]!)),
+      placements.map((p, row) =>
+        beds.has(row) || hoar?.has(row)
+          ? this.wearOf(p, beds.get(row), hoar?.get(row))
+          : wear[row]!,
+      ),
     );
     this.town.setLights(allLights, this.target);
     const goal = this.target ? plan.placements[this.target.placement]! : { x: 0, z: 0 };
@@ -347,9 +362,9 @@ export class ShownColony {
   }
 
   /** How neglected a thing looks, packed into one number. Rocks and people never do. */
-  private wearOf(placement: Placement, beds?: Beds): number {
+  private wearOf(placement: Placement, beds?: Beds, hoar?: number): number {
     if (placement.kind === 'boulder' || placement.kind === 'person') return 0;
-    return packNeglect(this.neglect.at(placement.structure, this.day), beds);
+    return packNeglect(this.neglect.at(placement.structure, this.day), beds, hoar);
   }
 
   /** How much a house has to do with the end of the colony. 0 while people still live here. */

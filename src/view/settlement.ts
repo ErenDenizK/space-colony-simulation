@@ -100,7 +100,7 @@ const rows = (across: number, along: number, right: number, forward: number): Un
   }));
 
 /** Structures that are many things of one kind, side by side. */
-const UNITS: Partial<Record<ObjectKind, readonly Unit[]>> = {
+export const UNITS: Partial<Record<ObjectKind, readonly Unit[]>> = {
   // About 600 square meters of beds.
   greenhouse: rows(2, 3, 17.6, 6.4),
   // About 2,000 square meters of film. People paced the rows off, so no two of them line up.

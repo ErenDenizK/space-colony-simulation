@@ -105,7 +105,9 @@ A visitor should see how a colony fares before the log says it. `signs.ts` reads
 
 - **Nothing blinks.** A hundred years can pass in a minute. So the share of power is the mean over 200 days before and after the shown day, which a finished run allows, and a lamp is half gone on the true day.
 - **One after another.** Everything of a kind has a rank in its row. Works and greenhouses go dark from the far end toward the homes, and the share that is lit is the share of the power that is left.
-- **Beds turn yellow, then bare.** A disease of the crops starts in one tunnel and reaches the others within 40 days. Sick beds are cut within 60 days and grow back within 120. Two small numbers per tunnel travel beside its wear in `state.y` (`packNeglect`): from 0 to 1 neglect, in steps of 2 wreckage, from 64 upward the beds. So no object is built anew. The light behind the film takes the color of what grows there.
+- **Beds turn yellow, then bare.** A disease of the crops starts in one tunnel and reaches the others within 40 days. Sick beds are cut within 60 days and grow back within 120. Two small numbers per tunnel travel beside its wear in `state.y` (`packNeglect`): from 0 to 1 neglect, in steps of 2 wreckage, from 64 upward the beds, from 4096 upward the frost on the walls. So no object is built anew. The light behind the film takes the color of what grows there.
+- **Frost settles on what is cold.** Where air lies frozen on the ground, the wall of a heated house is still some degrees too warm for frost. `warmth.ts` turns the walls white within months after the last resident left, a machine stopped, or a tunnel went dark. How fast follows from the heat that a cold wall radiates.
+- **Warm things keep the ground bare.** Rings around reactors, heat wells, and, where there is hardly any air, homes. Only the radiated share of the heat counts, because wind carries off the rest. A ring grows with the cube root of time, as fast as the light can turn the frozen air into gas. `town.ts` draws the rings into the green channel of the map that has the paths in red, and only when a ring has moved by a twenty-fourth.
 
 ### The descent
 

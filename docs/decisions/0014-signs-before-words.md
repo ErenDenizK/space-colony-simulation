@@ -9,12 +9,14 @@ The log said how a colony fared, and the picture hardly changed until people wer
 
 ## Decision
 
-The picture shows two things that the simulation already decides. Neither changes an outcome, and `RULES_VERSION` stays.
+The picture shows four things that the simulation already decides. None of them changes an outcome, and `RULES_VERSION` stays.
 
 | What happens | What a visitor sees |
 |---|---|
 | Power runs short | Works and greenhouses go dark one after another, from the far end toward the homes |
 | A disease in the crops | Rows turn to straw, then the beds are bare, then green again |
+| On a world of frozen air, a house stands empty or a machine stops | Its walls turn white |
+| There, a reactor or a well runs | The ground around it is bare, and freezes over once it stops |
 
 ## Reasons for the details
 
@@ -23,6 +25,9 @@ The picture shows two things that the simulation already decides. Neither change
 - **Clinics and schools go dark with the works.** The simulation cuts their power in the same step.
 - **Beds grow back in 120 days.** That is about one harvest. In 60 days, the bare beds passed too quickly to be seen.
 
+- **White walls instead of rings around homes.** The first version drew a bare ring of 10 m around each house. On the starless planet the wind takes 99% of the heat of a wall, and the ring is 1.8 m, inside the house. The wall itself, 9 K warmer than the air, tells the truth.
+- **Only frozen air.** Old water ice below 150 K does not care about one kelvin, so worlds with nothing but water ice show neither.
+
 ## Limits
 
-The delays are invented.
+The delays of lamps and beds are invented, and so are the warmth that keeps frozen air away (1 K) and the temperature of radiators (400 K). The ground is drawn flat, although a ring on the starless planet melts through four meters of frozen air.

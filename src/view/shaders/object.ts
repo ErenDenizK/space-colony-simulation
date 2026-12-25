@@ -17,11 +17,11 @@ vec2 wearOf(float packed) {
   float steps = floor(packed * 0.5 + 1e-4);
   return vec2(packed - 2.0 * steps, steps / ${WRECK_STEPS.toFixed(1)});
 }
-/** How far the plants have turned to straw in x, and how many are cut in y, both from 0 to 1. */
-vec2 bedsOf(float packed) {
+/** Plants that are straw in x, plants that are cut in y, and frost on the walls in z, from 0 to 1. */
+vec3 coatOf(float packed) {
   float steps = floor(packed / ${BED_UNIT.toFixed(1)} + 1e-4);
-  float bare = floor(steps / ${(BED_STEPS + 1).toFixed(1)} + 1e-4);
-  return vec2(steps - ${(BED_STEPS + 1).toFixed(1)} * bare, bare) / ${BED_STEPS.toFixed(1)};
+  vec3 digits = floor(steps / vec3(1.0, ${(BED_STEPS + 1).toFixed(1)}, ${((BED_STEPS + 1) ** 2).toFixed(1)}) + 1e-4);
+  return mod(digits, ${(BED_STEPS + 1).toFixed(1)}) / ${BED_STEPS.toFixed(1)};
 }
 /**
  * Where a wreck sags and leans. Long shells have corners only at their ends,
@@ -107,6 +107,7 @@ flat out vec3 vKind; // finish, room, how bright the room is
 out vec4 vTrait; // gloss, height up to which soil clings, share of the light around, lamp light from outside
 flat out vec4 vState;
 flat out vec4 vWear; // neglect, wreckage, straw, cut plants
+flat out float vHoar; // frost on the walls
 #ifdef BAR
 out vec3 vAxis; // nearest point on the middle line of a bar
 out vec4 vBar; // drawn radius, size of a pixel, share that is really covered, radius in pixels
@@ -186,7 +187,9 @@ void main() {
   // It stands on dug soil, and has brought some of it along.
   if (finish == 1 && state.w > 1.5) vTrait.x = 1.0;
   vState = state;
-  vWear = vec4(wear, bedsOf(state.y));
+  vec3 coat = coatOf(state.y);
+  vWear = vec4(wear, coat.xy);
+  vHoar = coat.z;
   gl_Position = projectionMatrix * modelViewMatrix * world;
 }
 `;
@@ -215,6 +218,7 @@ flat in vec3 vKind;
 in vec4 vTrait;
 flat in vec4 vState;
 flat in vec4 vWear;
+flat in float vHoar;
 #ifdef BAR
 in vec3 vAxis;
 in vec4 vBar;
@@ -226,6 +230,13 @@ float grayOf(vec3 color) { return dot(color, vec3(0.3, 0.55, 0.15)); }
 /** What settles on things here: dust, snow, or, in the clouds, the residue of acid haze. */
 vec3 settling() {
   return uCloudWorld > 0.5 ? vec3(0.27, 0.225, 0.155) : mix(uPlain, uFrostColor, uFrost);
+}
+
+/** How much of a surface that faces up so far is hidden by the frost of a cold building. */
+float hoarOn(float level) {
+  float patches = texture(uNoise, vPosition / 2.3).r * 0.6 + texture(uNoise, vPosition / 0.7).g * 0.4;
+  float layer = vHoar * 1.5 - 0.5 + 0.3 * smoothstep(-0.2, 0.7, level);
+  return 0.9 * smoothstep(0.0, 0.35, layer + (patches - 0.5) * 0.9 * vHoar);
 }
 
 /** Paint that years of light and grit have worn toward the tone of the ground. */
@@ -384,6 +395,12 @@ vec3 shaded() {
       if (finish != 0) aged *= neglect;
       color = mix(color, dust, aged);
       gloss *= 1.0 - aged;
+      if (vHoar > 0.0) {
+        // Frozen air settles on what is cold: first on what faces the sky, then on every wall.
+        float white = hoarOn(level);
+        color = mix(color, uFrostColor, white);
+        gloss *= 1.0 - white;
+      }
     }
   }
 
@@ -475,6 +492,7 @@ vec4 filmed() {
   float dust = glass ? 0.015 : 0.035 + 0.1 * smoothstep(0.35, 0.8, fine) + 0.12 * max(dot(n, up), 0.0);
   dust = mix(dust, clamp(0.25 + 0.75 * fine, 0.0, 0.8), neglect);
   vec3 lying = reflected(mix(settling(), vec3(0.6), glass ? 0.0 : 0.4), light);
+  if (vHoar > 0.0) dust = max(dust, hoarOn(dot(n, up)));
   // Lamps behind a film make it shine a little by night.
   if (!glass) {
     // The light has met the leaves before: it is green, or the color of straw, or that of bare beds.
