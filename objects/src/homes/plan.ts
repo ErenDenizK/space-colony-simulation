@@ -37,7 +37,7 @@ export interface HomeColony {
   number: number;
   /** People on the first ship. Their homes came in its hold. */
   crew: number;
-  /** Share of the grown-ups who were born here, from 0 to 1. */
+  /** Share of those it was built for who were born here, from 0 to 1. See `builtFor`. */
   bornHere: number;
   /** Whether the machines that came along still run: the stores hold electronics to mend them. */
   machines: boolean;
@@ -68,6 +68,35 @@ export interface HomePlan {
   weight: Weight;
   /** So cold that walls are thick, windows small, and the floor stands clear of the frozen ground. */
   frigid: boolean;
+}
+
+/** What `builtFor` reads of a person in the record. */
+export interface Dweller {
+  bornDay: number;
+  bornHere: boolean;
+  homes: readonly { day: number; house: number | null }[];
+}
+
+const GROWN_UP_DAYS = 18 * 365;
+/** Whoever moves in this soon after the first one belongs to the first household. */
+const TOGETHER_DAYS = 200;
+
+/**
+ * Share of a house's first household who were born here, or null if nobody grown up ever lived in
+ * it. A house is built for somebody. Asking the whole colony instead would hide the grandchildren
+ * wherever ships keep bringing people: on Mars, newcomers stay the majority to the end, and yet
+ * a daughter of the first crew builds for herself from about the twentieth year.
+ */
+export function builtFor(house: number, people: readonly Dweller[]): number | null {
+  const arrivals = people.flatMap(({ homes, bornDay, bornHere }) =>
+    homes
+      .filter((home) => home.house === house && home.day - bornDay >= GROWN_UP_DAYS)
+      .map(({ day }) => ({ day, bornHere })),
+  );
+  if (arrivals.length === 0) return null;
+  const first = Math.min(...arrivals.map(({ day }) => day));
+  const household = arrivals.filter(({ day }) => day <= first + TOGETHER_DAYS);
+  return household.filter(({ bornHere }) => bornHere).length / household.length;
 }
 
 /** Pressure in the rooms, in bar, as in `src/core/colony/air.ts`. */
