@@ -985,7 +985,7 @@ footer {
 
 /*
  * Small windows: a phone upright, where the sheet lies below, and any low window, where it stands
- * beside the picture. `upright` in main.ts asks for the first of the two as well.
+ * beside the picture. `upright` in sheet.ts asks for the first of the two as well.
  */
 @media (max-width: 760px) and (max-aspect-ratio: 1), (max-height: 560px) {
   :root {
