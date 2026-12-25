@@ -125,11 +125,12 @@ export const industrySystem: ColonySystem = {
       ends: 'There are enough spare parts again.',
       causes: () => {
         const cut = shipTrouble(state);
-        const dark =
-          state.power.industry < 0.6 && state.shortages.power
-            ? [{ event: state.shortages.power.event }]
-            : [];
-        const burden = [...cut, ...dark, ...heaviestBurden(context, wearFactor(context), output)];
+        const { power } = state.shortages;
+        const dark = state.power.industry < 0.6 && power ? [{ event: power.event }] : [];
+        const heavy = heaviestBurden(context, wearFactor(context), output);
+        // Workshops that stood still for a few weeks have not emptied a store that lasts a season.
+        const long = power !== undefined && state.clock.day - power.startedDay > 90;
+        const burden = [...cut, ...(long ? [...dark, ...heavy] : [...heavy, ...dark])];
         const outages = outageCauses(state, ['workshop', 'foundry']);
         // One broken workshop tips a colony over only where life is hard anyway.
         return structuresOf(state, 'workshop').length === 0

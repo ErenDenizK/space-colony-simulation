@@ -23,7 +23,7 @@ import {
 } from './types.ts';
 
 export function emptyStocks(): Stocks {
-  return { water: 0, oxygen: 0, food: 0, material: 0, parts: 0, electronics: 0 };
+  return { water: 0, oxygen: 0, food: 0, material: 0, parts: 0, electronics: 0, nitrogen: 0 };
 }
 
 /**
@@ -361,7 +361,14 @@ export function endLife(
   if (kind === 'died') context.state.society.recentLoss += 1;
   if (person.partner !== null) {
     const partner = context.state.people[person.partner];
-    if (partner) partner.partner = null;
+    if (!partner) return;
+    partner.partner = null;
+    for (const one of [person, partner]) {
+      const bond = one.partners.at(-1);
+      if (!bond || bond.until !== null) continue;
+      bond.until = context.state.clock.day;
+      bond.end = kind;
+    }
   }
 }
 

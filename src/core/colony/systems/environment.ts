@@ -330,8 +330,8 @@ export function isDusty(context: ColonyContext): boolean {
 export const environmentSystem: ColonySystem = {
   id: 'environment',
   purpose: 'Decides what the planet and its star do to the colony.',
-  reads: ['clock', 'people', 'structures'],
-  writes: ['environment', 'structures', 'people', 'society', 'log'],
+  reads: ['clock', 'people', 'structures', 'rules', 'air'],
+  writes: ['environment', 'structures', 'stocks', 'flows', 'people', 'society', 'log'],
   step(context) {
     driftClimate(context);
     const season = turnSeasons(context);

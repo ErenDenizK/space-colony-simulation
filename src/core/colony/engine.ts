@@ -2,6 +2,7 @@
 
 import { clamp, exp } from '../math.ts';
 import { derivePlanet, isDug } from '../planet/physics.ts';
+import { nitrogenFor, nitrogenNeeded, nitrogenSource } from './air.ts';
 import {
   addStructure,
   electronicsFor,
@@ -22,17 +23,21 @@ import { councilSystem } from './systems/council.ts';
 import { environmentSystem } from './systems/environment.ts';
 import { farmSystem } from './systems/farm.ts';
 import { healthSystem } from './systems/health.ts';
+import { assignHomes } from './systems/homes.ts';
 import { industrySystem, yearlyUpkeep } from './systems/industry.ts';
+import { fireSystem } from './systems/fire.ts';
 import { interventionSystem } from './systems/interventions.ts';
 import { laborSystem } from './systems/labor.ts';
 import { lifeSupportSystem } from './systems/life-support.ts';
 import { buoyancy, liftSystem } from './systems/lift.ts';
 import { maintenanceSystem } from './systems/maintenance.ts';
 import { assessNeeds, bestGenerator, isPoorInPower, plannerSystem } from './systems/planner.ts';
-import { addPerson, assignHomes, populationSystem } from './systems/population.ts';
+import { addPerson, populationSystem } from './systems/population.ts';
+import { nitrogenSystem } from './systems/nitrogen.ts';
 import { powerSystem } from './systems/power.ts';
 import { societySystem } from './systems/society.ts';
 import { retreatSystem } from './systems/retreat.ts';
+import { rulesSystem } from './systems/rules.ts';
 import { landedShare, supplySystem } from './systems/supply.ts';
 import {
   DAYS_PER_YEAR,
@@ -47,7 +52,7 @@ import {
 } from './types.ts';
 
 /** The rules of this version. Raise it when old experiments no longer replay. */
-export const RULES_VERSION = 11;
+export const RULES_VERSION = 12;
 
 /** Every system, in the order in which it runs. A new system is one more line. */
 export const SYSTEMS: readonly ColonySystem[] = [
@@ -61,12 +66,15 @@ export const SYSTEMS: readonly ColonySystem[] = [
   liftSystem,
   industrySystem,
   maintenanceSystem,
+  nitrogenSystem,
+  fireSystem,
   constructionSystem,
   plannerSystem,
   healthSystem,
   populationSystem,
   societySystem,
   councilSystem,
+  rulesSystem,
   retreatSystem,
   chronicleSystem,
 ];
@@ -99,7 +107,16 @@ function blankState(experiment: Experiment): ColonyState {
       winter: null,
     },
     site: { waterTaken: 0, waterEffort: waterLuck, waterLuck, depositsOpened: 0, sealed: false },
-    farm: { blight: null, spores: null },
+    air: {
+      origin: null,
+      filling: 1,
+      wonPerDay: 0,
+      strict: null,
+      noNewRooms: null,
+      asked: null,
+      fire: null,
+    },
+    farm: { blight: null, lastBlight: null, spores: null },
     people: [],
     structures: [],
     stocks: emptyStocks(),
@@ -131,6 +148,7 @@ function blankState(experiment: Experiment): ColonyState {
       leaving: null,
       recentLoss: 0,
     },
+    rules: [],
     supply: {
       nextShipDay: interval > 0 ? interval * DAYS_PER_YEAR : null,
       window: 1,
@@ -148,6 +166,10 @@ function blankState(experiment: Experiment): ColonyState {
 
 /** A reactor in the first cargo, before it is set up. */
 const FIRST_KIT_KILOGRAMS = 8_000;
+
+/** Share of the first cargo that is spare nitrogen, where the air outside has none (invented). */
+const RESERVE_ALONE = 0.07;
+const RESERVE_WITH_SHIPS = 0.025;
 
 const FIRST_TRADES: readonly Occupation[] = [
   'engineer',
@@ -196,10 +218,17 @@ export function foundColony(experiment: Experiment): ColonyContext {
     cargo -= stores[key] * packed;
   }
 
+  // Where the world outside has no nitrogen, all of it lies in tanks on the ship.
+  const source = nitrogenSource(facts);
+  const alone = experiment.planet.parameters.supplyIntervalYears === 0;
+  const reserve = source === 'air' ? 0 : cargo * (alone ? RESERVE_ALONE : RESERVE_WITH_SHIPS);
+  cargo -= reserve;
+
   // Robots dug most of the material on site, so only machines count as cargo.
   const massOf = (kind: StructureKind): number => {
     const type = STRUCTURE_TYPES[kind];
-    return type.parts + electronicsFor(state, kind) + materialFor(context, kind) * 0.08;
+    const machines = type.parts + electronicsFor(state, kind) + materialFor(context, kind) * 0.08;
+    return machines + (source === 'none' ? nitrogenFor(kind) : 0);
   };
   // Whoever lands needs a door to open, however small the ship.
   addStructure(context, 'house');
@@ -225,6 +254,10 @@ export function foundColony(experiment: Experiment): ColonyContext {
     cargo -= massOf(need.kind);
     addStructure(context, need.kind);
   }
+  const filled = nitrogenNeeded(state);
+  if (source === 'none') move(state, 'first cargo', { nitrogen: filled });
+  else move(state, 'nitrogen won', { nitrogen: filled * 1.25 });
+  if (reserve > 0) move(state, 'first cargo', { nitrogen: reserve });
   if (cargo > 0) {
     move(state, 'first cargo', {
       parts: cargo * 0.55,

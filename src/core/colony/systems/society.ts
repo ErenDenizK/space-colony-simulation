@@ -21,6 +21,7 @@ const STRIKE_GAP_DAYS = 900;
 const HARDSHIP: Record<ShortageKind, number> = {
   power: 0.25,
   oxygen: 0.9,
+  nitrogen: 0.25,
   water: 0.6,
   food: 0.7,
   warmth: 0.8,
@@ -162,6 +163,10 @@ function deadIn(state: ColonyState, cause: EventCause): number {
   return 'event' in cause ? (state.log[cause.event]?.people.length ?? 0) : 0;
 }
 
+/** Share of the people whose loss in one day comes before everything else that is wrong. */
+const EMPTY_STREETS = 0.06;
+
+/** What people would name if somebody asked them why they have had enough. */
 function grievances(context: ColonyContext): EventCause[] {
   const { state } = context;
   // Cold and hunger weigh more than a crowded house, however crowded it is.
@@ -178,7 +183,9 @@ function grievances(context: ColonyContext): EventCause[] {
     (best, cause) => (best && deadIn(state, best) >= deadIn(state, cause) ? best : cause),
     null,
   );
-  if (worst) causes.push(worst);
+  // A crowded house does not outweigh a day on which every street lost someone.
+  if (worst && deadIn(state, worst) > EMPTY_STREETS * living(state).length) causes.unshift(worst);
+  else if (worst) causes.push(worst);
   if (causes.length === 0) causes.push({ fact: 'Years of hard work with little to show for it.' });
   return causes;
 }

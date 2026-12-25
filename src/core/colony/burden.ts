@@ -86,6 +86,12 @@ export function heaviestBurden(
   outputOf: (kind: StructureKind) => number,
 ): EventCause[] {
   const { facts, state } = context;
+  const people = living(state).length;
+  const machines = state.structures.filter((s) => s.status !== 'ruined').length;
+  const crowd = { fact: `${people} people have to keep ${machines} buildings and machines alive.` };
+  // Where every fourth person is gone, nobody asks how much a machine weighs.
+  const blow = mainLoss(state, 8 * DAYS_PER_YEAR, 0.25);
+  if (blow.length > 0) return [...blow, crowd];
   const burdens: Burden[] = [];
   const weight = facts.gravity / 9.81;
   if (weight > 1.2) {
@@ -115,25 +121,25 @@ export function heaviestBurden(
   if (power) burdens.push(power);
   const growth = growthBurden(state);
   if (growth) burdens.push(growth);
-  const people = living(state).length;
-  const machines = state.structures.filter((s) => s.status !== 'ruined').length;
   burdens.push({
     weight: 0.12 + (machines / Math.max(1, people) - 0.7) * 0.8,
-    causes: [
-      ...mainLoss(state, 12 * DAYS_PER_YEAR, 0.15),
-      { fact: `${people} people have to keep ${machines} buildings and machines alive.` },
-    ],
+    causes: [...mainLoss(state, 12 * DAYS_PER_YEAR, 0.15), crowd],
   });
   const heaviest = burdens.reduce((best, item) => (item.weight > best.weight ? item : best));
   return heaviest.weight > 0.1 ? heaviest.causes : [];
 }
 
-/** The last bad news from home, if no ship has come since. */
+/** Whoever has lived this long without ships has learned to. Something else is wrong then. */
+const WEANED = 12 * DAYS_PER_YEAR;
+
+/** The last bad news from home, if no ship has come since and it is still news. */
 export function shipTrouble(state: ColonyState): EventCause[] {
   const event = state.log.findLast((entry) =>
     ['ship-arrived', 'ship-lost', 'support-changed'].includes(entry.kind),
   );
-  return event && event.kind !== 'ship-arrived' ? [{ event: event.id }] : [];
+  return event && event.kind !== 'ship-arrived' && state.clock.day - event.day < WEANED
+    ? [{ event: event.id }]
+    : [];
 }
 
 /** The event that stands for most deaths of the last years, if they cost a real share of people. */

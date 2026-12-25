@@ -2,6 +2,7 @@
 
 import { clamp, exp } from '../../math.ts';
 import { chanceWithin } from '../../random.ts';
+import { nitrogenTarget, yearsOfNitrogen } from '../air.ts';
 import {
   ageYears,
   countOf,
@@ -125,6 +126,14 @@ function unload(context: ColonyContext, capacity: number): string {
         state.stocks.electronics,
     ),
   );
+  // Full rooms come before spare machines, but a ship cannot be all tanks.
+  const thin = state.shortages.nitrogen !== undefined;
+  const nitrogen =
+    state.air.asked === null || (!thin && yearsOfNitrogen(context) === Infinity)
+      ? 0
+      : load(
+          Math.min(capacity * (thin ? 0.45 : 0.3), nitrogenTarget(context) - state.stocks.nitrogen),
+        );
   const food =
     state.society.rationing > 0 || state.stocks.food < people * FOOD_USE * 120
       ? load(people * FOOD_USE * 300 * 1.5)
@@ -149,10 +158,11 @@ function unload(context: ColonyContext, capacity: number): string {
   // Ships come only as full as the colony needs. Nobody pays to land a heap of bolts.
   const parts = load(12_000 + upkeep.parts * years * 1.6 - state.stocks.parts);
   const material = load(Math.max(0, 50_000 - state.stocks.material));
-  move(state, 'ship cargo', { electronics, food, parts, material });
+  move(state, 'ship cargo', { electronics, food, parts, material, nitrogen });
   const items: string[] = [];
   if (parts > 500) items.push('spare parts');
   if (electronics > 100) items.push('electronics');
+  if (nitrogen > 500) items.push('nitrogen');
   if (food > 0) items.push('food');
   if (kits > 0) items.push(kits === 1 ? 'a reactor' : `${kits} reactors`);
   if (items.length === 0) items.push('small things from home');
@@ -324,7 +334,7 @@ export function receiveShip(context: ColonyContext, ordered: boolean): void {
 export const supplySystem: ColonySystem = {
   id: 'supply',
   purpose: 'Brings cargo and people from outside, for as long as someone there cares.',
-  reads: ['clock', 'structures', 'power', 'labor', 'environment', 'site'],
+  reads: ['clock', 'structures', 'power', 'labor', 'environment', 'site', 'air'],
   writes: ['supply', 'people', 'counters', 'stocks', 'flows', 'society', 'log'],
   step(context) {
     const { state } = context;

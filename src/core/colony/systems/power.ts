@@ -2,6 +2,7 @@
 
 import { clamp } from '../../math.ts';
 import type { PlanetFacts } from '../../planet/physics.ts';
+import { nitrogenFromAir, nitrogenKilowattHours } from '../air.ts';
 import { living, outsideKelvin, structuresOf } from '../colony.ts';
 import {
   BATTERY_KILOWATT_HOURS,
@@ -115,6 +116,8 @@ export function measurePowerDemand(context: ColonyContext): PowerDemand {
   const waterPower =
     (waterPlants * WATER_PLANT_OUTPUT * 0.6 * facts.waterKilowattHoursPerKilogram) / 24;
   const oxygenPower = (oxygenPlants * 34 * 0.6 * OXYGEN_KILOWATT_HOURS) / 24;
+  const nitrogenPower =
+    nitrogenFromAir(facts) > 0 ? (state.air.wonPerDay * nitrogenKilowattHours(facts)) / 24 : 0;
   const envelopes = structuresOf(state, 'lifting-envelope').length * 2;
   let industry = 0;
   for (const kind of ['clinic', 'school'] as const) {
@@ -131,6 +134,7 @@ export function measurePowerDemand(context: ColonyContext): PowerDemand {
       houses * houseClimatePower(context) +
       waterPower +
       oxygenPower +
+      nitrogenPower +
       envelopes,
     farming:
       structuresOf(state, 'greenhouse').length * (6 + lamps * (1 - naturalCropLight(context))),
@@ -222,7 +226,7 @@ function explainPowerShortage(context: ColonyContext): EventCause[] {
 export const powerSystem: ColonySystem = {
   id: 'power',
   purpose: 'Compares power made with power needed, and sheds load in a fixed order.',
-  reads: ['environment', 'people', 'structures', 'labor', 'society', 'site'],
+  reads: ['environment', 'people', 'structures', 'labor', 'society', 'site', 'air'],
   writes: ['power', 'shortages', 'log'],
   step(context) {
     const demand = measurePowerDemand(context);

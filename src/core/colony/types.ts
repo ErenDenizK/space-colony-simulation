@@ -63,6 +63,8 @@ export interface Stocks {
   material: number;
   parts: number;
   electronics: number;
+  /** All of it: in the rooms, in the beds, and in the tanks. */
+  nitrogen: number;
 }
 export type Resource = keyof Stocks;
 export const RESOURCES: readonly Resource[] = [
@@ -72,6 +74,7 @@ export const RESOURCES: readonly Resource[] = [
   'material',
   'parts',
   'electronics',
+  'nitrogen',
 ];
 
 export type StructureKind =
@@ -144,12 +147,23 @@ export type DeathCause =
   | 'decompression'
   | 'radiation'
   | 'impact'
+  | 'fire'
   | 'the fall of the platform';
 
 export interface HomeChange {
   day: number;
   /** Null while the person has no home of their own. */
   house: number | null;
+}
+
+export interface Partnership {
+  /** The other person. */
+  id: number;
+  from: number;
+  /** Day on which the first of the two died or went home, or null while both are here. */
+  until: number | null;
+  /** What happened on that day. */
+  end: 'died' | 'left' | null;
 }
 
 export interface Person {
@@ -161,7 +175,10 @@ export interface Person {
   arrivedDay: number;
   bornHere: boolean;
   parents: readonly [number, number] | null;
+  /** The partner now. Whoever dies or leaves keeps the last one. */
   partner: number | null;
+  /** Every partnership, the oldest first, so that the past of a person can be told. */
+  partners: Partnership[];
   children: number[];
   occupation: Occupation | null;
   /** 0 is untrained, 1 is a specialist. */
@@ -173,6 +190,8 @@ export interface Person {
   temperament: number;
   doseMilliSievert: number;
   homes: HomeChange[];
+  /** The house that broke and that they go back to once it works again, or null. */
+  claim: number | null;
   end: { day: number; kind: 'died' | 'left'; cause: DeathCause | null; event: number } | null;
 }
 
@@ -207,6 +226,7 @@ export type EventKind =
   | 'shortage-ended'
   | 'decision'
   | 'blight'
+  | 'fire'
   | 'outbreak'
   | 'outbreak-ended'
   | 'birth'
@@ -216,6 +236,7 @@ export type EventKind =
   | 'knowledge'
   | 'milestone'
   | 'election'
+  | 'rule'
   | 'intervention'
   | 'end';
 
@@ -235,7 +256,16 @@ export interface ColonyEvent {
 }
 
 export type ShortageKind =
-  'power' | 'oxygen' | 'water' | 'food' | 'warmth' | 'housing' | 'parts' | 'electronics' | 'lift';
+  | 'power'
+  | 'oxygen'
+  | 'nitrogen'
+  | 'water'
+  | 'food'
+  | 'warmth'
+  | 'housing'
+  | 'parts'
+  | 'electronics'
+  | 'lift';
 
 export interface Shortage {
   startedDay: number;
@@ -286,6 +316,24 @@ export interface SiteState {
   sealed: boolean;
 }
 
+/** The mix that people breathe, and what the council does to keep it. */
+export interface AirState {
+  /** Event that told people where their nitrogen comes from, if not from the air outside. */
+  origin: number | null;
+  /** How well the rooms are filled with nitrogen. 1 is the usual mix, 0 is pure oxygen. */
+  filling: number;
+  /** Nitrogen that the plants win from the air or the ice, in kilograms a day. */
+  wonPerDay: number;
+  /** The decision to check every seal and every airlock, while it holds. */
+  strict: number | null;
+  /** The decision to open no new rooms, while there is nothing to fill them. */
+  noNewRooms: number | null;
+  /** The decision to ask for nitrogen by ship. */
+  asked: number | null;
+  /** The last deadly fire, for as long as people fear the next one. */
+  fire: number | null;
+}
+
 /** A disease of the crops. */
 export interface Blight {
   event: number;
@@ -303,6 +351,8 @@ export interface Spores {
 
 export interface FarmState {
   blight: Blight | null;
+  /** The last one that is over. */
+  lastBlight: Blight | null;
   spores: Spores | null;
 }
 
@@ -383,6 +433,33 @@ export interface SupplyState {
   reactorKits: number;
 }
 
+export type RuleKind = 'second-door' | 'sealed-store' | 'never-alone' | 'distance';
+
+/** What a blow taught the colony. It holds for as long as enough people remember why. */
+export interface Rule {
+  kind: RuleKind;
+  /** The day it was made. */
+  since: number;
+  /** The day it was dropped, or null while it stands. */
+  until: number | null;
+  /** The last day on which such a blow killed enough people to be remembered. */
+  lastBlow: number;
+  /** The log entry of the day it was made. */
+  event: number;
+  /** The deaths behind it: the worst day of the blow. */
+  reason: number;
+  /** People who died in that blow. */
+  dead: number;
+  /** Who asked for it, or null for the whole crew. */
+  author: number | null;
+  /** The log entry of the day it was dropped. */
+  dropped: number | null;
+  /** Who led the council that dropped it. */
+  droppedBy: number | null;
+  /** How well it is remembered, from 0 to 1: grown-ups who were there, and in part their children. */
+  memory: number;
+}
+
 /** One line of the colony's statistics, taken every hundred days. */
 export interface Sample {
   day: number;
@@ -398,6 +475,8 @@ export interface Sample {
   caution: number;
   technology: number;
   structures: number;
+  /** Share of oxygen in the air of the rooms. Everything burns faster above 0.4. */
+  oxygenShare: number;
 }
 
 export type OutcomeKind = 'alive' | 'died-out' | 'abandoned';
@@ -412,6 +491,7 @@ export interface ColonyState {
   clock: { step: number; day: number };
   environment: EnvironmentState;
   site: SiteState;
+  air: AirState;
   farm: FarmState;
   people: Person[];
   structures: Structure[];
@@ -422,6 +502,8 @@ export interface ColonyState {
   labor: LaborState;
   projects: Project[];
   society: SocietyState;
+  /** Rules that blows have left behind, the oldest first. Dropped ones stay in the list. */
+  rules: Rule[];
   supply: SupplyState;
   shortages: Partial<Record<ShortageKind, Shortage>>;
   log: ColonyEvent[];

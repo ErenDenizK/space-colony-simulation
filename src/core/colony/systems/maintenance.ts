@@ -85,7 +85,7 @@ function isNeeded(context: ColonyContext, structure: Structure, occupied: Set<nu
 export const maintenanceSystem: ColonySystem = {
   id: 'maintenance',
   purpose: 'Wears structures down, breaks them, and repairs them as far as hands and parts allow.',
-  reads: ['clock', 'people', 'labor', 'environment', 'society'],
+  reads: ['clock', 'people', 'labor', 'environment', 'society', 'rules'],
   writes: ['structures', 'stocks', 'flows', 'people', 'society', 'log'],
   step(context) {
     const { state } = context;
@@ -95,6 +95,8 @@ export const maintenanceSystem: ColonySystem = {
     for (const person of living(state)) {
       const home = currentHome(person);
       if (home !== null) occupied.add(home);
+      // A house that someone waits to go back to is still worth repairing.
+      if (person.claim !== null) occupied.add(person.claim);
     }
     const hands = state.labor.coverage.engineer;
     // When parts run out, what keeps people alive gets them first.

@@ -1,5 +1,6 @@
 /** Tells who lives behind a window, as far as the visitor has come in time. */
 
+import { countOf } from '../core/colony/colony.ts';
 import { HOW_THEY_DIE } from '../core/colony/report.ts';
 import { DAYS_PER_YEAR, type ColonyState, type Person } from '../core/colony/types.ts';
 
@@ -59,7 +60,7 @@ export function portrait(state: ColonyState, id: number, day: number): Portrait 
   const age = Math.floor((day - person.bornDay) / DAYS_PER_YEAR);
   const lines: string[] = [];
   const work = person.occupation && age >= 16 ? `, ${person.occupation}` : '';
-  lines.push(age < 1 ? 'Not yet one year old.' : `${age} years old${work}.`);
+  lines.push(age < 1 ? 'Not yet one year old.' : `${countOf(age, 'year')} old${work}.`);
   lines.push(
     person.bornHere
       ? `Born here in year ${year(person.bornDay)}.`
@@ -76,10 +77,14 @@ export function portrait(state: ColonyState, id: number, day: number): Portrait 
     });
     if (lost.length > 0) lines.push(`Lost ${names(state, lost)} here.`);
   }
-  const partner = person.partner === null ? null : state.people[person.partner];
-  if (partner?.end?.kind === 'died' && partner.end.day <= day) {
+  for (const bond of person.partners) {
+    if (bond.end !== 'died' || bond.until === null || bond.until > day) continue;
+    const partner = state.people[bond.id]!;
+    // The one who died first is not the one who is widowed.
+    if (partner.end?.day !== bond.until) continue;
+    const then = Math.floor((bond.until - person.bornDay) / DAYS_PER_YEAR);
     lines.push(
-      `${partner.name.split(' ')[0]}, the partner, died of ${partner.end.cause} in year ${year(partner.end.day)}.`,
+      `Widowed at ${then}. ${partner.name.split(' ')[0]} died ${HOW_ONE_DIES[partner.end.cause!]} in year ${year(bond.until)}.`,
     );
   }
   return { name: person.name, lines };
