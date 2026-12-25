@@ -47,6 +47,7 @@ function lookAround(terrain: Terrain, up: Vector, parts: number, height: number)
       terrain.sample(
         directionFromSite(frame, Math.sin(angle) * r, 0, Math.cos(angle) * r),
         spacing,
+        true,
       );
     let shore = Infinity;
     let open = 0;
@@ -114,7 +115,7 @@ function rate(
   fixedStar: number | null,
   giant: number | null,
 ): Rated {
-  const center = terrain.sample(up, 60);
+  const center = terrain.sample(up, 60, true);
   if (center.aboveSea < 3) return { score: -Infinity, front: 0, against: 'nothing' };
   const { shore, open, rise, rough } = lookAround(terrain, up, parts, center.height);
   let best: Rated = { score: -Infinity, front: 0, against: 'nothing' };

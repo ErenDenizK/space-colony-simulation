@@ -178,6 +178,9 @@ float lampTap(float side, vec2 at, float depth) {
   return texture(uLampShadow, vec3((clamp(at.x, 0.001, 0.999) + side) * 0.5, at.y, depth));
 }
 
+/** From a place in a crater up to where the ground was before. The widest map knows no craters. */
+vec3 filled = vec3(0.0);
+
 /** Share of direct starlight at a point. Maps are fixed to the settlement, never to the camera. */
 float starShadow(vec3 p, vec3 n) {
   if (uShadowOn < 0.5) return 1.0;
@@ -189,6 +192,7 @@ float starShadow(vec3 p, vec3 n) {
     float size = uShadowTexel[i];
     // Lifted so far that no tap of the filter can reach the ground's own depth.
     vec3 q = p + n * size * (0.6 + (i == 0 ? 3.1 : 1.9) * slant);
+    if (i == 3) q += filled;
     vec3 at = (uShadowMatrix[i] * vec4(q, 1.0)).xyz;
     vec2 border = abs(at.xy - 0.5) * 2.0;
     float inside = 1.0 - smoothstep(0.82, 0.97, max(border.x, border.y));
