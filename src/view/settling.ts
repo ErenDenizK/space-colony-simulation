@@ -9,6 +9,7 @@
 
 import { clamp, exp, lerp, smoothstep } from '../core/math.ts';
 import type { Footing } from '../core/planet/footing.ts';
+import { contactOf, isExact, type Touching } from './contact.ts';
 import { doorstepOf } from './doors.ts';
 import { footOf, guessedFoot, wallEndsOf, type Foot } from './foot.ts';
 import { objectModel, type ObjectKind } from './objects/catalog.ts';
@@ -41,12 +42,18 @@ export interface Obstacle {
 
 /** Ground in front of a door, kept free and trodden as long as somebody goes in and out. */
 export interface Doorstep {
+  /** Row of the thing among the placements. */
+  row: number;
   x: number;
   z: number;
   heading: number;
   radius: number;
   /** How much people still use it, from 0 to 1. */
   used: number;
+  /** Share of the ground there that feet have pressed since the wind last wiped it, from 0 to 1. */
+  worn: number;
+  /** Whether people step down there from a floor. Otherwise they only walk up to something. */
+  isStep: boolean;
 }
 
 /**
@@ -62,14 +69,19 @@ export interface Pad {
   halfDepth: number;
   /** How steeply the open ground rises along x and z, in meters per meter. */
   slope: readonly [number, number];
+  /** How far the thing has sunk in, drawn as ground that rises around it, in meters. */
+  sunk: number;
 }
 
 export interface Settling {
   pads: Pad[];
   obstacles: Obstacle[];
   doorsteps: Doorstep[];
+  touching: Touching[];
   /** Whether the foot of something is only a guess, because its mesh has not arrived. */
   isRough: boolean;
+  /** Models whose mesh is still too coarse to say exactly where they touch the ground. */
+  vague: ObjectModel[];
 }
 
 /** What the picture knows about a thing on one day. */
@@ -113,6 +125,24 @@ const VISITED: Partial<Record<ObjectKind, number>> = {
   greenhouse: 3,
 };
 
+/**
+ * How often somebody walks around a thing, against the walks from one house to the square. Whoever
+ * mends, cleans, or loads it has to go there. Whatever is not in the list gets a few such visits.
+ */
+const AROUND: Partial<Record<ObjectKind, number>> = {
+  house: 0.12,
+  stone: 0.03,
+  mast: 0.08,
+  'wind-turbine': 0.08,
+  'solar-field': 0.1,
+  greenhouse: 0.3,
+  workshop: 0.4,
+  foundry: 0.4,
+  'stores-rack': 0.4,
+  'landing-pad': 0.3,
+};
+const SOMETIMES = 0.2;
+
 /** Share of its final shape that a drift has reached after some years. 0 where no sand flies. */
 export function driftAfter(years: number, { windReach, loose }: Footing): number {
   if (windReach <= LEAST_REACH || years <= 0) return 0;
@@ -122,10 +152,10 @@ export function driftAfter(years: number, { windReach, loose }: Footing): number
 }
 
 /** Where people step out of a thing or walk up to it, and how far around they tread the ground. */
-export function doorOf(p: Placement): Omit<Doorstep, 'used'> | null {
+export function doorOf(p: Placement): Omit<Doorstep, 'row' | 'used' | 'worn'> | null {
   const visited = VISITED[p.kind];
   const step = doorstepOf(p);
-  if (step) return { ...step, radius: visited ?? (p.kind === 'house' ? 3.2 : 5) };
+  if (step) return { ...step, radius: visited ?? (p.kind === 'house' ? 3.2 : 5), isStep: true };
   if (!visited) return null;
   const { heading, scale } = p;
   const ahead = (0.36 * objectModel(p.kind, p.variant).depth + 1.2) * scale;
@@ -134,23 +164,54 @@ export function doorOf(p: Placement): Omit<Doorstep, 'used'> | null {
     z: p.z + Math.cos(heading) * ahead,
     heading,
     radius: visited,
+    isStep: false,
   };
 }
 
+/** Walks a day over the way from one house to the square, there and back. */
+export const WALKS_A_DAY = 10;
+/** Whoever walks there afterwards wipes out what is older than this, in days. */
+const LONG_AGO = 30;
+
+/** What weight does to the ground. Lengths are in meters. */
+export interface Treading {
+  /** How deep many feet press a way into the ground, and how high its rim stands. */
+  depth: number;
+  rim: number;
+  /** How deep feet that turn and wait dig the ground in front of a step. */
+  bowl: number;
+  /** How high the ground stands around the foot of something heavy. */
+  sink: number;
+  /** Walks from one house to the square since wind last wiped out what they left. */
+  walks: number;
+}
+
+/** Share of a way that so many walks have pressed. The same as in the shader. */
+export const trampled = (walks: number): number => 1 - exp(-0.075 * walks);
+
 /**
- * What many feet do to this ground: how deep they press a way into it, and how high its rim stands,
- * both in meters. One step goes in as deep as `sinkMillimeters`, and a way about three times that.
- * Where wind moves the ground, it fills every hollow between two walks, so a trench with sharp
- * edges lasts only in calm air.
+ * What many feet do to this ground. One step goes in as deep as `sinkMillimeters`, and a way more
+ * than three times that. Wind fills a way all the time, and feet clear it again. So how deep it is
+ * and whether it has a rim depend on how many walk there before a print is gone.
  */
-export function treadOf(footing: Footing): { depth: number; rim: number } {
-  const { sinkMillimeters, loose, holdsEdges, snow } = footing;
-  const pressed = clamp(0.004 + (3 * sinkMillimeters * loose) / 1_000, 0.004, 0.3);
-  const filled = driftAfter(Infinity, footing);
+export function treadOf(footing: Footing): Treading {
+  const { sinkMillimeters, loose, holdsEdges, snow, wet, printDays } = footing;
+  const boot = sinkMillimeters / 1_000;
+  // Drawn deeper than it is where a boot goes in at all. A centimeter would not be seen.
+  const shown = 0.012 * smoothstep(0.001, 0.008, boot);
+  const walks = WALKS_A_DAY * Math.min(printDays, LONG_AGO);
+  const kept = trampled(3 * walks);
+  // A trench in windy ground would look like a ditch in front of every window.
+  const deepest = lerp(0.3, 0.12, driftAfter(Infinity, footing));
+  const depth = clamp(0.004 + shown + 3.5 * boot * loose, 0.004, deepest) * lerp(0.4, 1, kept);
   return {
-    depth: pressed * lerp(1, 0.4, filled),
+    depth,
     // Snow gives way below a foot, where soil has to move aside.
-    rim: pressed * lerp(0.35, 0.7, holdsEdges) * lerp(1, 0.4, snow) * lerp(1, 0.25, filled),
+    rim: depth * lerp(0.25, 0.5, holdsEdges) * lerp(1, 0.4, snow) * lerp(0.25, 1, kept),
+    bowl: Math.min(0.006 + 1.9 * depth + 0.02 * wet, 0.17),
+    // A house stands on few feet, and each presses several times as hard as a boot.
+    sink: clamp(0.003 + shown + 4 * boot * loose, 0.003, 0.13),
+    walks,
   };
 }
 
@@ -224,6 +285,9 @@ export function settlingOf(
   const pads: Pad[] = [];
   const obstacles: Obstacle[] = [];
   const doorsteps: Doorstep[] = [];
+  const touching: Touching[] = [];
+  const vague = new Set<ObjectModel>();
+  const { walks, sink } = treadOf(footing);
   let isRough = false;
   // Where the wind brings nothing, people push soil against their walls: a little against the cold,
   // and under a bare sky as much as they can, against rays and small impacts.
@@ -237,9 +301,19 @@ export function settlingOf(
     isRough ||= measured === undefined;
     const door = doorOf(p);
     const used = 1 - smoothstep(0.02, 0.5, neglect);
-    if (door) doorsteps.push({ ...door, used });
+    // At a door, everybody takes several steps on the same spot, and the house keeps off the wind.
+    if (door) doorsteps.push({ ...door, row, used, worn: used * trampled(8 * walks) });
     const foot = measured === undefined ? guessedFoot(model) : measured;
-    if (!foot || PASSING.has(p.kind)) return;
+    if (PASSING.has(p.kind)) return;
+    const grown = driftAfter(years, footing) * risen;
+    const contact = isStone ? null : contactOf(model);
+    if (contact) {
+      const { x, z, heading, scale } = p;
+      const visited = used * (AROUND[p.kind] ?? SOMETIMES);
+      touching.push({ x, z, heading, scale, contact, grown, visited });
+    }
+    if (!isStone && !isExact(model)) vague.add(model);
+    if (!foot) return;
     if (!isStone && p.kind !== 'stone')
       pads.push({
         x: p.x,
@@ -249,8 +323,10 @@ export function settlingOf(
         halfWidth: 0.46 * model.width * p.scale,
         halfDepth: 0.5 * model.depth * p.scale,
         slope,
+        // Its weight presses it in, and what the wind brings covers its lowest edge. A slab that
+        // people drive over stays clear.
+        sunk: Math.min(0.6 * sink + 0.05 * grown, 0.06 * foot.height * p.scale),
       });
-    const grown = driftAfter(years, footing) * risen;
     const stands = standingOn(p, foot);
     obstacles.push({
       ...stands,
@@ -265,7 +341,7 @@ export function settlingOf(
     });
     obstacles.push(...heapsAt(p, model, obstacles.at(-1)!));
   });
-  return { pads, obstacles, doorsteps, isRough };
+  return { pads, obstacles, doorsteps, touching, isRough, vague: [...vague] };
 }
 
 /** How wide the bank around a pad is, in meters, where the ground lies so far above or below it. */
@@ -283,7 +359,7 @@ export function padLift(pads: readonly Pad[], x: number, z: number): number {
       Math.max(Math.abs(cos * dx - sin * dz) - pad.halfWidth, 0),
       Math.max(Math.abs(sin * dx + cos * dz) - pad.halfDepth, 0),
     );
-    const level = -(dx * pad.slope[0] + dz * pad.slope[1]);
+    const level = pad.sunk - (dx * pad.slope[0] + dz * pad.slope[1]);
     lift += level * (1 - smoothstep(0, bankWidth(level), away));
   }
   return lift;
@@ -301,11 +377,14 @@ export interface Bank {
  * What has gathered along a wall on its own. Snow falls there and stays, and deep powder leans on
  * whatever stands in it. Under a crust it holds a steeper and a wider bank.
  */
-export function bankOf({ snow, crusted, sinkMillimeters }: Footing): Bank {
+export function bankOf(footing: Footing): Bank {
+  const { snow, crusted, sinkMillimeters } = footing;
   const deep = smoothstep(30, 250, sinkMillimeters);
+  // Where sand flies, the lowest edge of every wall lies under it after some years.
+  const blown = driftAfter(Infinity, footing) * (1 - snow);
   return {
-    height: clamp(0.1 + 0.2 * snow + 0.13 * deep, 0.08, 0.45),
-    reach: 0.4 + 0.9 * snow + 0.4 * crusted,
+    height: clamp(0.1 + 0.09 * blown + 0.2 * snow + 0.13 * deep, 0.08, 0.45),
+    reach: 0.4 + 0.12 * blown + 0.9 * snow + 0.4 * crusted,
     snow,
   };
 }

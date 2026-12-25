@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Footing } from '../../src/core/planet/footing.ts';
 import { RandomStream } from '../../src/core/random.ts';
-import { changedWalks, printsOf, type Walk } from '../../src/view/floor.ts';
+import { changedWalks, printsOf, type Walk } from '../../src/view/prints.ts';
 
 const footing: Footing = {
   loose: 1,
@@ -33,17 +33,18 @@ function walks(): Walk[] {
     walkers: 1 + (i % 9),
     spread: random.between(0.35, 1.2),
     rover: i % 5 === 0,
+    faded: 0,
   }));
 }
 
 describe('prints in a tile', () => {
   it('are the same as if those of the whole town had been worked out', () => {
-    const everything = printsOf(walks(), footing, 0.9, { x: 0, y: 0, z: 1000 });
+    const everything = printsOf(walks(), footing, { x: 0, y: 0, z: 1000 });
     for (const tile of [
       { x: 20, y: -30, z: 62 },
       { x: -110, y: 85, z: 12 },
     ]) {
-      const near = printsOf(walks(), footing, 0.9, tile);
+      const near = printsOf(walks(), footing, tile);
       const [spots, presses]: number[][] = [[], []];
       for (let i = 0; i < everything.spots.length; i += 4) {
         const [x, z] = [everything.spots[i]!, everything.spots[i + 1]!];
@@ -60,8 +61,8 @@ describe('prints in a tile', () => {
   it('stay as they are when others move in', () => {
     const tile = { x: 20, y: -30, z: 62 };
     const [first, ...others] = walks();
-    const before = printsOf(others, footing, 0.9, tile);
-    const after = printsOf([first!, ...others], footing, 0.9, tile);
+    const before = printsOf(others, footing, tile);
+    const after = printsOf([first!, ...others], footing, tile);
     // Boots come after all wheels, so what is new lies in between.
     const presses = new Set(after.presses);
     expect(before.presses.filter((one) => !presses.has(one))).toEqual([]);

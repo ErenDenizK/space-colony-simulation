@@ -29,7 +29,8 @@ import {
   type IUniform,
   type WebGLRenderer,
 } from 'three';
-import type { Bank, Doorstep, Obstacle, Settling } from './settling.ts';
+import { ContactImages } from './contact.ts';
+import type { Bank, Doorstep, Obstacle, Settling, Treading } from './settling.ts';
 import { SETTLING_FRAGMENT, SETTLING_VERTEX } from './shaders/settled.ts';
 import type { Ring } from './warmth.ts';
 import type { Stretch } from './ways.ts';
@@ -45,7 +46,14 @@ const TOWN_HALF = 640;
 const WARM_REACH = 1.45;
 
 /** An empty place. */
-export const NOTHING: Settling = { pads: [], obstacles: [], doorsteps: [], isRough: false };
+export const NOTHING: Settling = {
+  pads: [],
+  obstacles: [],
+  doorsteps: [],
+  touching: [],
+  isRough: false,
+  vague: [],
+};
 
 const FLAT = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
 
@@ -66,6 +74,14 @@ export class GroundMap {
   private readonly strewn: Mesh;
   private readonly thawed: Mesh;
   private readonly pads: Mesh;
+  /** What each foot of a thing does to the ground: drifts, a wall of what gave way, and steps. */
+  private readonly feet: readonly Mesh[];
+  private readonly bowls: Mesh;
+  private readonly contacts = new ContactImages();
+  private readonly contactImages: IUniform<ContactImages['texture']> = {
+    value: this.contacts.texture,
+  };
+  private readonly press: IUniform<Vector3> = { value: new Vector3() };
   /** Each is drawn to clear drifts away, and to mark where people walk. */
   private readonly doors: readonly Mesh[];
   private readonly ways: readonly Mesh[];
@@ -100,6 +116,8 @@ export class GroundMap {
       uRain: this.rain,
       uBank: this.bank,
       uTread: { value: this.uniforms.uTread },
+      uPress: this.press,
+      uContact: this.contactImages,
     };
     const layer = (
       order: number,
@@ -143,6 +161,13 @@ export class GroundMap {
     this.ways = both({ WAYS: 1 });
     // The level of a pad stays, also where people walk on it.
     this.pads = layer(4, { PAD: 1 }, 'adds');
+    // Nobody clears away the ground that a foot has pushed up, or it would stand on a table again.
+    this.feet = [
+      layer(2, { CONTACT: 1 }, 'adds'),
+      layer(4, { CONTACT: 1, PRESSED: 1 }, 'adds'),
+      layer(5, { CONTACT: 1, VISITED: 1 }, 'joins'),
+    ];
+    this.bowls = layer(4, { BOWL: 1 }, 'adds');
   }
 
   /** Pieces of all ways on which people go, for whoever draws their prints. */
@@ -155,9 +180,19 @@ export class GroundMap {
     return this.standing.doorsteps;
   }
 
-  /** Takes what stands in the town. `tread` holds what `treadOf` says of its ground. */
-  set(settling: Settling, rain: number, tread: Vector4, { height, reach, snow }: Bank): void {
-    const { pads, obstacles, doorsteps } = settling;
+  /**
+   * Takes what stands in the town. `tread` holds what `treadOf` says of its ground, for the shaders,
+   * and `treading` all of it.
+   */
+  set(
+    settling: Settling,
+    rain: number,
+    tread: Vector4,
+    { height, reach, snow }: Bank,
+    { sink, walks, bowl }: Treading,
+  ): void {
+    const { pads, obstacles, doorsteps, touching } = settling;
+    this.press.value.set(sink, walks, bowl);
     this.standing = settling;
     this.rain.value = rain;
     this.uniforms.uTread.copy(tread);
@@ -167,7 +202,7 @@ export class GroundMap {
       pads.map((p) => [
         ...[p.x, p.z, Math.sin(p.heading), Math.cos(p.heading)],
         ...[p.halfWidth, p.halfDepth, 0, Math.abs(p.x * 0.37 + p.z * 0.61) % 1],
-        ...[p.slope[0], p.slope[1], 0, 0],
+        ...[p.slope[0], p.slope[1], p.sunk, 0],
       ]),
     );
     fill([this.laid], obstacles.map(rowOf));
@@ -180,7 +215,26 @@ export class GroundMap {
       doorsteps.map((d) => [
         ...[d.x, d.z, Math.sin(d.heading), Math.cos(d.heading)],
         ...[d.radius, d.radius, 1, Math.abs(d.x * 0.37 + d.z * 0.61) % 1],
-        ...[d.used, 0, 0, 0],
+        ...[d.used, d.worn, 0, 0],
+      ]),
+    );
+    const steps = doorsteps.filter(({ worn, isStep }) => isStep && worn > 0.02);
+    fill(
+      [this.bowls],
+      steps.map((d) => [
+        ...[d.x, d.z, Math.sin(d.heading), Math.cos(d.heading)],
+        ...[0.95, 0, 0, Math.abs(d.x * 0.37 + d.z * 0.61) % 1],
+        ...[d.used, d.worn, 0, 0],
+      ]),
+    );
+    const images = this.contacts.numbers(touching.map(({ contact }) => contact));
+    this.contactImages.value = this.contacts.texture;
+    fill(
+      this.feet,
+      touching.map(({ x, z, heading, scale, contact, grown, visited }, i) => [
+        ...[x, z, Math.sin(heading), Math.cos(heading)],
+        ...[...contact.half, images[i]!, scale],
+        ...[...contact.middle, grown, visited],
       ]),
     );
     this.measure();
@@ -197,9 +251,9 @@ export class GroundMap {
     this.treaded = stretches;
     fill(
       this.ways,
-      stretches.map(({ from, to, half, pressed }) => [
+      stretches.map(({ from, to, half, load }) => [
         ...[from[0], from[1], to[0], to[1]],
-        ...[half, pressed, 0, 0.37],
+        ...[half, load, 0, 0.37],
         ...[0, 0, 0, 0],
       ]),
     );

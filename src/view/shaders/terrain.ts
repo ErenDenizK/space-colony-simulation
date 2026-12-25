@@ -306,7 +306,7 @@ Skin skinOf(vec3 p, vec3 up, vec3 land, float cover, float worn, inout vec3 colo
   covered *= flat_;
   // Hollows see less of the sky than the ground around them.
   float around = floorAt(at, vec2(0.3, 0.0), vec2(0.0, 0.3)).x;
-  open *= mix(1.0, clamp(1.0 + (here.x - around) * 9.0, 0.45, 1.08), covered);
+  open *= mix(1.0, clamp(1.0 + (here.x - around) * mix(9.0, 4.5, cover), 0.45, 1.08), covered);
   n = normalize(n - vec3(slope.x, 0.0, slope.y) * covered);
 
   float pressed = mix(worn, here.y, covered);
@@ -326,8 +326,9 @@ Skin skinOf(vec3 p, vec3 up, vec3 land, float cover, float worn, inout vec3 colo
   vec3 rock = texture(uStrata, vec2(texture(uNoise, vec3(at, 0.3) / 5.3).r, 0.5)).rgb * 0.85;
   color = mix(color, rock * mix(1.0, 0.62, wet), stone);
   // Below dry ground lies darker ground. Thin crust breaks through to the soil, deep snow only packs.
-  vec3 below = mix(uPlain * mix(0.62, 0.55, uSnowFeel.z * (1.0 - wet) * (1.0 - uWindFeel.w)), mix(uPlain * 0.5, uFrostColor * vec3(0.72, 0.79, 0.88), deep), cover);
-  color = mix(color, below, pressed * mix(0.85, 0.7, cover) * (1.0 - stone));
+  // Packed snow is grayer than the powder around it, because its grains have grown together.
+  vec3 below = mix(uPlain * mix(0.62, 0.55, uSnowFeel.z * (1.0 - wet) * (1.0 - uWindFeel.w)), mix(uPlain * 0.5, color * vec3(0.66, 0.72, 0.79), deep), cover);
+  color = mix(color, below, pressed * mix(0.85, 0.95, cover) * (1.0 - stone));
   skin.snow *= 1.0 - pressed * (1.0 - deep) * 0.7;
   // Damp soil is dark, and darkest where water stands.
   vec4 patchy = texture(uNoise, vec3(at, 1.7) / 47.0);

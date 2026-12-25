@@ -30,9 +30,10 @@ vec4 settledRaw(vec4 tile, float right, vec2 at) {
 /** The same with ways pressed into the ground, and soil pushed to their sides. */
 vec4 settledTile(vec4 tile, float right, vec2 at) {
   vec4 here = settledRaw(tile, right, at);
-  // Where the wind moves the ground, it fills a way from its sides and leaves no edge.
-  float floor_ = uTread.z * smoothstep(mix(0.3, 0.02, uTread.w), mix(0.8, 1.0, uTread.w), here.g);
-  float rim = uTread.z * smoothstep(0.02, 0.24, here.g) * (1.0 - smoothstep(0.24, 0.5, here.g));
+  // Where the wind fills a way faster than feet can clear it, it leaves neither rim nor edge.
+  float firm = clamp(2.4 * uTread.y / max(uTread.x, 1e-4), 0.0, 1.0);
+  float floor_ = uTread.z * smoothstep(mix(0.02, 0.26, firm), mix(1.0, 0.72, firm), here.g);
+  float rim = uTread.z * smoothstep(0.02, 0.2, here.g) * (1.0 - smoothstep(0.2, 0.46, here.g));
   here.r += rim * uTread.y - floor_ * uTread.x;
   here.g = uTread.z * smoothstep(0.24, 0.7, here.g);
   return here;
@@ -199,6 +200,9 @@ in vec2 corner;
 in vec4 spot; // x, z, and the direction ahead
 in vec4 size; // half its width, half its depth, its height, and a number that differs for each
 in vec4 life; // how far its drift has grown, how far it lies buried, 1 for a stone or 0.4 of how round its corners are, soil that lies against it on all sides
+// For what touches the ground, size holds half the size of its image, the number of that image, and
+// the scale of the thing. Life holds the middle of the image in the space of the thing, how far its
+// drift has grown, and how often somebody comes there.
 out vec2 vAt;
 ${DRIFT_SIZE}
 flat out vec4 vSpot;
@@ -211,10 +215,15 @@ void main() {
 #if defined(WAYS)
   // From one end of a stretch of the way to the other, with room for its rim.
   vec2 along = normalize(spot.zw - spot.xy + 1e-4);
-  float room = 2.6 * max(size.x, uTile.z / float(TILE)) + 2.0;
+  float room = 5.6 * max(size.x, uTile.z / float(TILE)) + 1.0;
   vec2 at = mix(spot.xy, spot.zw, 0.5 + 0.5 * corner.x) + (along * corner.x + vec2(-along.y, along.x) * corner.y) * room;
 #elif defined(PAD)
   vec2 at = spot.xy + corner * (length(size.xy) + 12.0);
+#elif defined(CONTACT)
+  vec2 own = (life.xy + corner * size.xy) * size.w;
+  vec2 at = spot.xy + vec2(spot.w, -spot.z) * own.x + spot.zw * own.y;
+#elif defined(BOWL)
+  vec2 at = spot.xy + corner * 3.4;
 #elif defined(SWEPT) || defined(THAWED)
   // Around a door, as wide as people keep it free, or around something warm.
   vec2 at = spot.xy + corner * (size.x + 2.0) * 1.3;
@@ -250,6 +259,10 @@ uniform vec2 uWind;
 uniform float uRain; // how much drips from the roofs, from 0 to 1
 uniform vec4 uTread;
 uniform vec3 uBank; // height of loose ground along every wall and how far it runs out, in meters, and how much of it is snow
+uniform vec3 uPress; // how high ground is pushed up around a foot, in meters; walks to one house that the wind has not wiped out yet; and how deep feet dig before a step, in meters
+#ifdef CONTACT
+uniform highp sampler2DArray uContact; // for each model, meters to whatever touches the ground, below 0 under it, and half the width of that; then the same for whatever hangs close above it
+#endif
 in vec2 vAt;
 flat in vec4 vSpot;
 flat in vec4 vSize;
@@ -266,6 +279,16 @@ float hump(float x) { float y = max(0.0, 1.0 - x * x); return y * y; }
 float boxed(vec2 at, vec2 half_) { return length(max(abs(at) - half_, 0.0)); }
 /** A drift: a foot that runs out softly, and a crest that the wind keeps sharp. */
 float drift(float x) { float y = max(0.0, 1.0 - abs(x)); return y * y * (2.0 - y); }
+
+/** Share of the ground that feet have pressed, after so many walks over a way. */
+float trampled(float walks) { return 1.0 - exp(-0.075 * walks); }
+
+#ifdef CONTACT
+/** What is known about a place in the space of the thing, in meters at its own scale. */
+vec4 contactAt(vec2 at) {
+  return texture(uContact, vec3((at - vLife.xy) / vSize.xy * 0.5 + 0.5, vSize.z));
+}
+#endif
 
 /** Marks where people walk. The number is 1 in the middle of a way. */
 void trodden(float much) {
@@ -286,7 +309,7 @@ void main() {
 #if defined(PAD)
   // Level ground below a thing, with a bank around it. See padLift in settling.ts.
   vec2 near = max(abs(vec2(dot(q, vec2(vSpot.w, -vSpot.z)), dot(q, vSpot.zw))) - vSize.xy, 0.0);
-  float level = -dot(q, vLife.xy);
+  float level = vLife.z - dot(q, vLife.xy);
   float bank = length(near) * (1.0 + 0.5 * wavy(vAt, 17.0)) / (1.2 + 2.0 * abs(level));
   outColor = vec4(level * (1.0 - smoothstep(0.0, 1.0, bank)), 0.0, 0.0, 0.0);
 #elif defined(WAYS)
@@ -297,9 +320,13 @@ void main() {
   float d = length(q - to * t) + (0.35 + 0.4 * vSize.x) * (1.5 * wavy(vAt, 53.0) + 0.7 * wavy(vAt, 19.0));
   float half_ = max(vSize.x, texel);
 #ifdef CLEARS
-  clearAway(uTread.z * vSize.y, d - 0.7 * vSize.x);
+  clearAway(uTread.z * (1.0 - 0.42 * exp(-vSize.y / 1.4)), d - 0.7 * vSize.x);
 #else
-  trodden(vSize.y * mix(1.0, vSize.x / half_, 0.6) * (1.0 - smoothstep(0.1, 2.5, d / half_)));
+  // Where many go, the middle has been trodden long ago, and those who step aside widen it.
+  // They do so by different lengths, so the way has no edge: prints become fewer until none is left.
+  float aside = max(d + (0.15 + 0.5 * vSize.x) * 1.8 * wavy(vAt, 9.0), 0.0) / half_;
+  float walks = uPress.y * vSize.y / (1.0 + pow(aside / 0.85, 3.4));
+  trodden(trampled(walks) * mix(1.0, vSize.x / half_, 0.6) * (1.0 - smoothstep(3.2, 5.0, aside)));
 #endif
 #elif defined(THAWED)
   // Two warm things together clear a wider place than each alone.
@@ -313,7 +340,68 @@ void main() {
 #elif defined(CLEARS)
   clearAway(uTread.z * vLife.x, (reach - 0.75) * vSize.x);
 #else
-  trodden(vLife.x * (1.0 - smoothstep(0.3, 1.25, reach)));
+  trodden(vLife.y * (1.0 - smoothstep(0.2, 0.95, reach + 0.3 * wavy(vAt, 11.0))));
+#endif
+#elif defined(BOWL)
+  // In front of a step, feet turn, wait, and scrape. They dig a bowl wider than the step, and what
+  // they push out lies around it. The way leaves it ahead, so there the rim is trodden down.
+  vec2 at = vec2(dot(q, vec2(vSpot.w, -vSpot.z)), dot(q, vSpot.zw));
+  at += 0.55 * vec2(wavy(vAt, 13.0), wavy(vAt.yx, 11.0));
+  vec2 from = (at - vec2(0.0, 0.32)) / vec2(vSize.x, mix(0.62, 1.05, smoothstep(-0.2, 0.7, at.y)));
+  float r = length(from);
+  float hollow = 1.0 - smoothstep(0.1, 1.0, r);
+  float beside = 1.0 - 0.9 * smoothstep(0.35, 0.9, from.y / max(r, 0.1));
+  // The step itself keeps feet from the ground below it.
+  float rim = drift((r - 1.16) / 0.42) * beside * smoothstep(-1.1, -0.5, from.y);
+  float dug = vLife.y * uPress.z * (1.0 - smoothstep(0.2, 0.6, uTile.z / float(TILE)));
+  outColor = vec4(dug * (0.42 * rim * (1.0 + 1.2 * wavy(vAt, 7.0)) - hollow), 0.0, 0.0, 0.0);
+#elif defined(CONTACT)
+  vec2 right = vec2(vSpot.w, -vSpot.z);
+  vec2 at = vec2(dot(q, right), dot(q, vSpot.zw)) / vSize.w;
+  vec4 here = contactAt(at) * vSize.w;
+  float d = here.x;
+  float wide = here.y;
+  float edge = 1.0 - smoothstep(0.86, 1.0, max(abs(at.x - vLife.x) / vSize.x, abs(at.y - vLife.y) / vSize.y));
+#ifdef VISITED
+  // Whoever built it has dug and driven all around it, and whoever mends it walks around it.
+  // Nobody keeps to a lane there, so it never gets as firm as a way.
+  float off = max(d + 1.3 * wavy(vAt, 13.0), 0.0) / 0.95;
+  float walks = uPress.y * vLife.w * max(1.0 + 2.4 * wavy(vAt, 29.0), 0.0) * exp(-off * off);
+  trodden(edge * 0.62 * trampled(walks));
+#elif defined(PRESSED)
+  // What is heavy sinks, and the ground that gives way stands around it as a low wall.
+  float texel = uTile.z / float(TILE);
+  float high = min(uPress.x, 0.05 + 0.6 * wide) * (0.75 + 1.3 * wavy(vAt, 5.0));
+  float run = 0.07 + 1.3 * high;
+  float around = d > 0.0 ? exp(-pow(d / run, 1.5)) : 1.0 - smoothstep(0.0, 0.35, -d);
+  outColor = vec4(edge * high * around * (1.0 - smoothstep(0.12, 0.4, texel)), 0.0, 0.0, 0.0);
+#else
+  vec2 wind = vec2(dot(uWind, right), dot(uWind, vSpot.zw));
+  // How far apart both samples are decides how softly the side of the wind turns into the lee. Read
+  // closer, the ground would break off halfway between two walls.
+  const vec2 E = vec2(0.45, 0.0);
+  vec4 across = contactAt(at + E.xy) - contactAt(at - E.xy);
+  vec4 along = contactAt(at + E.yx) - contactAt(at - E.yx);
+  vec4 faces = -(across * wind.x + along * wind.y) / (2.0 * E.x); // 1 before it, -1 behind it
+  float grown = vLife.z;
+  // Wind also closes a low gap below a wall, so there the wall counts and not its feet.
+  float heavy = smoothstep(0.15, 0.9, here.w);
+  // Whatever the world is like, some ground lies against the foot of a wall. It is never even:
+  // here it covers the lowest edge, and there the wall comes out of it.
+  float lump = 0.8 + 1.7 * wavy(vAt, 19.0) + 0.7 * wavy(vAt.yx, 6.0);
+  float away = max(here.z, 0.0);
+  float lift = uBank.x * heavy * max(lump, 0.12) * (1.0 - 0.7 * grown * smoothstep(0.1, 0.9, faces.z)) * exp(-pow(away / uBank.y, 1.3));
+  // Each foot, peg, and bag has a small drift behind it, and a dent before it.
+  float light = 1.0 - smoothstep(0.15, 0.7, wide);
+  float shelter = 0.0;
+  for (int i = 1; i <= 6; i++) {
+    float far = 0.14 * float(i);
+    vec2 before = contactAt(at - wind * far / vSize.w).xy * vSize.w;
+    shelter += smoothstep(0.12, -0.05, before.x) * (1.0 - float(i) / 7.0) * (0.03 + 0.2 * min(before.y, 0.3));
+  }
+  lift += grown * light * min(0.6 * shelter, 0.12) * smoothstep(-0.06, 0.03, d);
+  lift -= grown * 0.045 * light * hump((d - 0.1) / 0.17) * smoothstep(0.0, 0.8, faces.x);
+  outColor = vec4(edge * lift, 0.0, 0.0, 0.0);
 #endif
 #else
   // Into the space of the thing: to its right, and ahead of it.
@@ -414,9 +502,6 @@ void main() {
     float shape = max(wings, full * mix(0.3, 1.0, buried));
     float along = smoothstep(-0.9 * h, 0.8 * h, behind) * (1.0 - t) * (1.0 - t * t);
     lift += grown * h * mix(0.27 + 0.1 * uBank.z, 0.68, buried) * shape * along;
-    // Whatever the world is like, some ground lies against the foot of a wall.
-    float lump = 0.85 + 0.9 * wavy(vAt, 13.0) + 0.5 * wavy(vAt.yx, 5.0);
-    lift += uBank.x * lump * (1.0 - 0.7 * grown * before) * exp(-pow(d / uBank.y, 1.3));
     // Rain runs off the roof and washes a line around the house.
     float drip = uRain * hump((d - 0.42) / 0.2);
     lift -= 0.035 * drip;

@@ -18,7 +18,7 @@ import { MarkRecord } from './marks.ts';
 import { NeglectRecord, neglectAfter, packNeglect, type Beds } from './neglect.ts';
 import { objectModel } from './objects/catalog.ts';
 import { meshesArrived } from './objects/library.ts';
-import { MAX_LAMPS } from './objects/model.ts';
+import { MAX_LAMPS, type ObjectModel } from './objects/model.ts';
 import { figureOf, RESIDENTS } from './objects/people.ts';
 import { rotorOf, turned, type Rotor } from './rotors.ts';
 import {
@@ -38,6 +38,7 @@ import {
   rainOf,
   settlingOf,
   stoneInWind,
+  trampled,
   treadOf,
   type Pad,
 } from './settling.ts';
@@ -50,6 +51,7 @@ import { WarmthRecord } from './warmth.ts';
 import { drawnGround } from './near-ground.ts';
 import { NearStones } from './near-stones.ts';
 import { FARTHEST_BLOCK } from './scree.ts';
+import { isExact } from './contact.ts';
 import { Places } from './places.ts';
 import { stretchesOf, waysOf } from './ways.ts';
 import { assignWindows, atWork, statusAt, windowLights, type Stay } from './windows.ts';
@@ -190,11 +192,15 @@ export class ShownColony {
   private shownKey = '';
   private readonly slopes = new Map<Placement, readonly [number, number]>();
   private pads: readonly Pad[] = [];
+  private laneDepth = 0;
   /** Null where no ground is. */
   private readonly nearStones: NearStones | null = null;
   private settledKey = '';
   /** How many meshes had arrived when the foot of something was only a guess, or null. */
   private guessedAt: number | null = null;
+  /** Whether the foot of something is only a guess, and models that are not known exactly yet. */
+  private isGuessed = false;
+  private vague: readonly ObjectModel[] = [];
   private day = 0;
   private clock = 0.8;
   private lastStand: Stand | null | undefined;
@@ -262,8 +268,8 @@ export class ShownColony {
     this.walkers = new Walkers(state, facts, world.surface.wind);
     this.traffic = new Traffic(
       this.plan,
-      new Places(this.plan, stones, this.ground),
-      this.ground,
+      new Places(this.plan, stones, this.trodden),
+      this.trodden,
       (person) => this.walkers.speedOf(person),
     );
     if (!world.look.cloudWorld) {
@@ -569,11 +575,15 @@ export class ShownColony {
       footing,
     );
     const gone = neglectAfter((day - neglect.endedDay) / DAYS_PER_YEAR);
-    const { depth, rim } = treadOf(footing);
+    const treading = treadOf(footing);
+    const { depth, rim, walks } = treading;
+    this.laneDepth = depth * trampled(walks) * (1 - gone);
     const tread = new Vector4(depth, rim, 1 - gone, driftAfter(Infinity, footing));
-    this.town.setSettling(settling, rainOf(footing), tread, bankOf(footing));
+    this.town.setSettling(settling, rainOf(footing), tread, bankOf(footing), treading);
     this.pads = settling.pads;
-    this.guessedAt = settling.isRough ? meshesArrived() : null;
+    this.vague = settling.vague;
+    this.guessedAt = settling.isRough || this.vague.length > 0 ? meshesArrived() : null;
+    this.isGuessed = settling.isRough;
   }
 
   /** How steeply the open ground rises below a thing along x and z. */
@@ -596,6 +606,9 @@ export class ShownColony {
   /** Looks again at what stands here once more of its meshes have arrived. */
   refine(): void {
     if (this.guessedAt === null || this.guessedAt === meshesArrived()) return;
+    this.guessedAt = meshesArrived();
+    // What is far away never needs a finer mesh, so only an arrival that says more counts.
+    if (!this.isGuessed && !this.vague.some(isExact)) return;
     this.settledKey = '';
     this.settleGround();
   }
@@ -636,6 +649,9 @@ export class ShownColony {
 
   private readonly ground = (x: number, z: number): number =>
     groundAt(this.place.world, this.place.terrain, x, z) + padLift(this.pads, x, z);
+
+  /** Height of a way at a place. Everybody walks in the lane that feet have dug, not above it. */
+  private readonly trodden = (x: number, z: number): number => this.ground(x, z) - this.laneDepth;
 
   /** Size of the heap of soil on the shown day, against its shape. */
   get heap(): number {

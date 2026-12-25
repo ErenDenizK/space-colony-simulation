@@ -66,9 +66,13 @@ describe('what settles around things', () => {
 
   it('puts a thing on a slope on level ground that ends in a bank', () => {
     const { pads } = settled(footings[0]!.footing, 0);
-    // The ground rises by 0.1 along x, so all below the house comes to the height of its middle.
-    expect(padLift(pads, home.x + 3, home.z)).toBeCloseTo(-0.3, 5);
-    expect(padLift(pads, home.x - 3, home.z)).toBeCloseTo(0.3, 5);
+    // The ground rises by 0.1 along x, so all below the house comes to the height of its middle, and
+    // the house has sunk into that a little.
+    const sunk = padLift(pads, home.x, home.z);
+    expect(sunk).toBeGreaterThan(0.01);
+    expect(sunk).toBeLessThan(0.15);
+    expect(padLift(pads, home.x + 3, home.z)).toBeCloseTo(sunk - 0.3, 5);
+    expect(padLift(pads, home.x - 3, home.z)).toBeCloseTo(sunk + 0.3, 5);
     expect(padLift(pads, home.x + 25, home.z)).toBe(0);
   });
 });
