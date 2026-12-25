@@ -18,7 +18,7 @@ npm ci
 npm run dev
 ```
 
-Open the address that it prints. `?planet=starless&seed=7` opens a certain planet and settles it with a certain luck; `r42` is the imagined planet number 42. `&quality=low`, `medium`, or `high` sets how much the picture costs.
+Open the address that it prints. `?planet=starless&seed=7` opens a certain planet and settles it with a certain luck; `r42` is the imagined planet number 42. Whatever you change is kept in the address, so a link brings back the whole experiment. `&quality=low`, `medium`, or `high` sets how much the picture costs.
 
 ## What it does
 

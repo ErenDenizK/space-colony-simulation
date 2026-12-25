@@ -1,5 +1,6 @@
 /** The list of everything that can be changed about a planet and its colony. */
 
+import { COLONY_LIMITS } from '../core/changes.ts';
 import type { ColonyParameters } from '../core/colony/types.ts';
 import {
   PARAMETER_DEFINITIONS,
@@ -157,8 +158,11 @@ function choice(
 
 export type ParameterChange = (parameters: PlanetParameters, resting: boolean) => void;
 
-/** Lists the parameters of a planet. `change` receives a complete new set each time. */
-export function planetControls(planet: Planet, change: ParameterChange): HTMLElement {
+/**
+ * Lists the parameters of a planet. `change` receives a complete new set each time.
+ * `base` is the planet as it was before anyone changed it.
+ */
+export function planetControls(planet: Planet, base: Planet, change: ParameterChange): HTMLElement {
   let current = planet.parameters;
   const apply = (changes: Partial<PlanetParameters>, resting: boolean): void => {
     current = { ...current, ...changes };
@@ -173,7 +177,10 @@ export function planetControls(planet: Planet, change: ParameterChange): HTMLEle
         row({
           ...definition,
           value: planet.parameters[definition.key],
-          origin: provenance.basis,
+          origin:
+            planet.parameters[definition.key] === base.parameters[definition.key]
+              ? provenance.basis
+              : 'yours',
           source: provenance.source,
           change: (value, resting) =>
             apply(
@@ -205,7 +212,8 @@ export function planetControls(planet: Planet, change: ParameterChange): HTMLEle
             value: (planet.parameters.air[gas] / total) * 100,
             minimum: 0,
             maximum: 100,
-            origin: provenance.basis,
+            origin:
+              planet.parameters.air[gas] === base.parameters.air[gas] ? provenance.basis : 'yours',
             source: provenance.source,
             change: (value, resting) =>
               apply({ air: { ...current.air, [gas]: value / 100 } }, resting),
@@ -237,8 +245,7 @@ export function colonyControls(
       unit: 'people',
       effect: 'More hands and more trades, but more mouths from the first day.',
       value: colony.crew,
-      minimum: 4,
-      maximum: 300,
+      ...COLONY_LIMITS.crew,
       logarithmic: true,
       whole: true,
       origin: null,
@@ -249,8 +256,7 @@ export function colonyControls(
       unit: 'tonnes',
       effect: 'Food, spare parts, and machines for the first years.',
       value: colony.cargoTonnes,
-      minimum: 40,
-      maximum: 4000,
+      ...COLONY_LIMITS.cargoTonnes,
       logarithmic: true,
       origin: null,
       change: (cargoTonnes) => apply({ cargoTonnes }),

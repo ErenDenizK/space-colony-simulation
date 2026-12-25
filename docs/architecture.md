@@ -36,6 +36,7 @@ Two consequences matter most:
 `runColony` founds a colony and steps it ten days at a time. In every step, 17 systems run in a fixed order, from the weather to the chronicle. Each one is a module in `src/core/colony/systems` that declares which parts of the state it reads and writes; a test compares that declaration with what the module really does.
 
 - **Stocks move only through `move()`.** It keeps a ledger, and a test checks that every stock equals the sum of what moved.
+- **A link holds a whole experiment.** `src/core/changes.ts` writes what differs from the preset or the imagined planet as one short text. The address also carries the seed and the version of the rules, so the page can say when an old link may tell another story.
 - **Events are recorded with causes.** `record()` takes the text, a weight from 0 to 3, and the events or facts that led to it. The report walks these links backward from the end.
 - **Random numbers are looked up, not drawn in sequence.** `RandomStream` takes a key such as seed, planet, system, person, and date. A new system therefore does not change old results.
 - **Math is our own.** `src/core/math.ts` builds sine, exponential, and logarithm from basic arithmetic, because browsers disagree in the last digits, and a colony amplifies them.

@@ -4,6 +4,8 @@ import '@fontsource-variable/atkinson-hyperlegible-next';
 import './style.css';
 import type { Report } from '../core/colony/report.ts';
 import { DAYS_PER_YEAR, type ColonyParameters, type ColonyState } from '../core/colony/types.ts';
+import { readChanges, writeChanges, type Choices } from '../core/changes.ts';
+import { RULES_VERSION } from '../core/colony/engine.ts';
 import { createExperiment, defaultColony } from '../core/experiment.ts';
 import { clamp, smoothstep } from '../core/math.ts';
 import { checkPlanet, type PlanetIssue } from '../core/planet/check.ts';
@@ -125,10 +127,10 @@ for (const [key, label] of [
 const factList = make('dl', { class: 'facts' });
 const warnings = make('div', { class: 'warnings' });
 const planetRows = make('div');
-const purpose = make('p', {
-  class: 'purpose',
-  text: `Settle this planet and watch ${YEARS} years pass. Every person has a name, and nobody knows how it ends.`,
-});
+const INVITATION = `Settle this planet and watch ${YEARS} years pass. Every person has a name, and nobody knows how it ends.`;
+const OLD_LINK =
+  'This link was made with older rules. The planet is the same, but its story may have changed.';
+const purpose = make('p', { class: 'purpose' });
 pages.planet.append(factList, warnings, purpose, planetRows);
 
 const story = new Story((target) => {
@@ -267,6 +269,7 @@ function buildColonyPage(): void {
       colony = { ...next, name: luck === seed ? next.name : defaultColony(planet, luck).name };
       seed = luck;
       forget();
+      rememberInAddress();
     }),
   );
 }
@@ -326,6 +329,7 @@ function changeParameters(parameters: PlanetParameters, resting: boolean): void 
   showFacts();
   if (!resting) return;
   forget();
+  rememberInAddress();
   void loadWorld(false);
 }
 
@@ -349,11 +353,14 @@ async function loadWorld(arriving: boolean): Promise<void> {
   dirty = true;
 }
 
-async function showPlanet(next: Planet): Promise<void> {
+/** Brings a planet into the picture. `changes` holds what someone changed about it before. */
+async function showPlanet(next: Planet, changes = '', words = INVITATION): Promise<void> {
+  purpose.textContent = words;
   base = next;
-  planet = next;
-  facts = derivePlanet(next.parameters);
-  colony = defaultColony(next, seed);
+  const chosen = readChanges(changes, untouched());
+  planet = { ...next, parameters: chosen.parameters };
+  colony = chosen.colony;
+  facts = derivePlanet(planet.parameters);
   run = null;
   playing = false;
   evening = null;
@@ -365,7 +372,7 @@ async function showPlanet(next: Planet): Promise<void> {
   planetName.textContent = next.name;
   planetSummary.textContent = next.summary;
   showFacts();
-  planetRows.replaceChildren(planetControls(next, changeParameters));
+  planetRows.replaceChildren(planetControls(planet, base, changeParameters));
   buildColonyPage();
   openPage('planet');
   body.scrollTop = 0;
@@ -375,13 +382,26 @@ async function showPlanet(next: Planet): Promise<void> {
   await loadWorld(true);
 }
 
+/** The planet and the colony as they are offered before anyone changes something. */
+function untouched(): Choices {
+  return { parameters: base.parameters, colony: defaultColony(base, seed) };
+}
+
 /** Keeps the address in step, so that a planet worth keeping can be opened and shared again. */
 function rememberInAddress(): void {
   const address = new URL(location.href);
   address.searchParams.set('planet', base.id.replace('random-', 'r'));
   // The luck belongs to the address only once someone has lived with it.
-  if (run) address.searchParams.set('seed', String(seed));
-  else address.searchParams.delete('seed');
+  if (run) {
+    address.searchParams.set('seed', String(seed));
+    address.searchParams.set('rules', String(RULES_VERSION));
+  } else {
+    address.searchParams.delete('seed');
+    address.searchParams.delete('rules');
+  }
+  const changes = writeChanges(untouched(), { parameters: planet.parameters, colony });
+  if (changes) address.searchParams.set('change', changes);
+  else address.searchParams.delete('change');
   window.history.replaceState(null, '', address);
 }
 
@@ -649,7 +669,12 @@ function planetFromAddress(): Planet {
 seed = options.has('seed')
   ? clamp(Math.round(Number(options.get('seed'))) || 1, 1, 1000)
   : 1 + Math.floor(Math.random() * 1000);
-void showPlanet(planetFromAddress()).then(() => {
+const oldLink = options.has('rules') && Number(options.get('rules')) !== RULES_VERSION;
+void showPlanet(
+  planetFromAddress(),
+  options.get('change') ?? '',
+  oldLink ? OLD_LINK : INVITATION,
+).then(() => {
   if (options.has('settle')) void settle();
 });
 requestAnimationFrame(frame);
