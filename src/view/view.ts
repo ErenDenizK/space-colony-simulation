@@ -7,7 +7,14 @@ import type { Planet } from '../core/planet/parameters.ts';
 import { derivePlanet } from '../core/planet/physics.ts';
 import { askAt, type Asked, type Pointer } from './asking.ts';
 import { Surroundings, type Landmark } from './company.ts';
-import { clearOf, descentPose, restOn, type DescentPath, type Obstacle } from './descent.ts';
+import {
+  beforeStar,
+  clearOf,
+  descentPose,
+  restOn,
+  type DescentPath,
+  type Obstacle,
+} from './descent.ts';
 import { objectModel, type ObjectKind } from './objects/catalog.ts';
 import { HOUSES } from './objects/homes.ts';
 import type { ErrandKind } from './errands.ts';
@@ -385,6 +392,8 @@ export class ColonyView {
     const among = this.colonies.length === 1 && first!.deserted && !first!.plan.watch;
     const stand = first?.lookout(heap, among);
     const bend = lead?.target ? lead.bendTo(lead.target.placement) : null;
+    const ring =
+      world.look.cloudWorld && facts.star && stand ? beforeStar(star, stand, window) : null;
     if (among !== this.among && this.path && this.position > 0.02) {
       this.oldPath = this.path;
       this.turned = 0;
@@ -401,6 +410,7 @@ export class ColonyView {
       airTop: world.look.airTop,
       floating: world.look.cloudWorld,
       ...(bend ? { bend } : {}),
+      ...(ring ? { ring } : {}),
       ...(this.around?.rise ? { rise: this.around.rise } : {}),
       ground: (x, z) => groundAt(world, terrain, x, z),
     });

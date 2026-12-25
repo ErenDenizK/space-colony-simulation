@@ -39,10 +39,18 @@ there, and after three to seven, a new clump begins. Works weigh more and hang l
 hangs a deck in front of a neighbor's windows. A lane stays open for ships. Homes look to the
 morning, so that the evening star stands behind the town, in that lane.
 
-**Lines show the height.** Ropes with small cloths tie the rafts together. From the first raft and from
-all with works, a line with a net hangs 1,130 m down, into the clouds. The net combs droplets
-from them, which is where the model takes its water. Air down there is slower, so the lines trail,
-and the town is left with a wind on its decks. Every fourth line carries lanterns.
+**What hangs from a deck shows the height, and has a reason to hang there.** A line that reaches
+1,130 m down into the clouds hangs from every raft with a water plant, and from no other. The net on it
+combs droplets out of them, which is where the model takes its water. Lanterns on it warn pilots.
+Works let go of waste through a hose. Baskets go from deck to deck, because rafts hang at different
+heights, and weights keep light decks from swinging. The first raft lets instruments down. All of these
+have lengths of their own, and almost half of the rafts have none. An earlier version hung a net
+from every raft with works, and a hundred equal threads looked like a curtain. Ropes with small
+cloths tie the rafts together.
+
+**The way down passes before the star.** If it stands high, the eye goes by between it and the
+town, 2 km off. There, the town lies over its own shadow, and the ring of light that clouds of
+droplets throw back surrounds it. In the morning, one sees the same from the railing.
 
 ## What physics decides, and what does not
 

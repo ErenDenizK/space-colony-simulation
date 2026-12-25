@@ -18,7 +18,7 @@ const WAVELENGTHS = [0.62, 0.54, 0.46] as const;
  */
 const RING = 3.05;
 /** How much brighter than the cloud around it the ring is. Measured ones reach a tenth to a third. */
-const STRENGTH = 0.2;
+const STRENGTH = 0.34;
 
 /** Below this, clouds are crystals, and crystals make no glory. Drops stay liquid down to it. */
 const COLDEST_DROPS = 236;

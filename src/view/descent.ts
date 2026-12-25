@@ -33,6 +33,8 @@ export interface DescentPath {
   over?: Float32Array;
   /** How far the way swings aside between the place to stand and the window. See `bendAround`. */
   bend?: Bend;
+  /** The way passes between the star and a floating town here. See `beforeStar`. */
+  ring?: Ring;
   /** The first picture of a moon, with its giant above its edge. */
   rise?: Rise;
 }
@@ -41,6 +43,14 @@ export interface DescentPath {
 export interface Bend {
   steep: number;
   angle: number;
+}
+
+/** Where the eye comes between the star and the town, and how far it goes there, from 0 to 1. */
+export interface Ring {
+  /** Angles around the window, in radians. */
+  steep: number;
+  angle: number;
+  share: number;
 }
 
 /** Where the eye begins if a giant is to stand over the edge of the world. */
@@ -249,6 +259,25 @@ export function bendAround(
 /** Steps in which a way is looked over. Along the last hundred meters they are a meter long. */
 const WAY_STEPS = 220;
 
+/**
+ * Finds out whether the way down can pass between the star and a floating town. Whoever looks along
+ * the light sees the town over its own shadow, and around that the ring of light that clouds of
+ * droplets throw back. See `cloud-deck.ts`. A low star is left out, because it throws the shadow
+ * miles away, where one sees it from the railing. So is one in front of the eye at the railing, which
+ * would take more than half a turn.
+ */
+export function beforeStar(star: Vector3, stand: DescentPath['stand'], window: Vector3): Ring | null {
+  if (!stand) return null;
+  const up = Math.asin(clamp(star.y, -1, 1));
+  const angle = Math.atan2(star.x, star.z);
+  const after = Math.atan2(stand.eye.x - window.x, stand.eye.z - window.z);
+  const share = smoothstep(0.22, 0.42, up) * (1 - smoothstep(1.6, 2.4, Math.abs(turn(angle, after))));
+  // A little lower than the light, so that the town does not hide all of its shadow.
+  return share > 0 ? { steep: Math.min(up, STEEPEST) - BESIDE_SHADOW, angle, share } : null;
+}
+const STEEPEST = 1.3;
+const BESIDE_SHADOW = 0.1;
+
 function overAt(over: Float32Array, e: number): number {
   const at = ((e - OVER_FROM) / (1 - OVER_FROM)) * OVER_STEPS;
   if (at <= 0) return over[0]! * smoothstep(OVER_FROM - 0.25, OVER_FROM, e);
@@ -329,6 +358,12 @@ function placeAt(path: DescentPath, e: number, aspect: number) {
       steep += path.bend.steep * aside;
       angle += path.bend.angle * aside;
     }
+  }
+  if (path.ring) {
+    // The town and its shadow both fit into the ring at this distance, about 2 km.
+    const share = path.ring.share * smoothstep(0.14, 0.39, e) * (1 - smoothstep(0.42, 0.64, e));
+    steep += (path.ring.steep - steep) * share;
+    angle += turn(angle, path.ring.angle) * share;
   }
   const level = Math.cos(steep) * distance;
   const x = path.window.x + Math.sin(angle) * level;
