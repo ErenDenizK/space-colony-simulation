@@ -3,7 +3,7 @@
 import { clamp } from '../../math.ts';
 import { isDug } from '../../planet/physics.ts';
 import { oxygenShare } from '../air.ts';
-import { living, record } from '../colony.ts';
+import { living, outsideKelvin, record } from '../colony.ts';
 import { mainLoss } from '../burden.ts';
 import type { ColonyContext, ColonyState, ColonySystem, EventCause } from '../types.ts';
 import { dailyNeeds } from './life-support.ts';
@@ -45,6 +45,7 @@ function takeSample(context: ColonyContext): void {
     farming: mean(state.tally.farming, state.power.farming),
     industry: mean(state.tally.industry, state.power.industry),
     metalShare: state.metal && state.metal.least / Math.max(1, state.metal.first),
+    outsideKelvin: Math.round(outsideKelvin(context) * 10) / 10,
   });
   state.tally = { steps: 0, lifeSupport: 0, farming: 0, industry: 0 };
 }
@@ -169,7 +170,18 @@ function closeStory(context: ColonyContext): void {
 export const chronicleSystem: ColonySystem = {
   id: 'chronicle',
   purpose: 'Writes down what happened, and notices when the story is over.',
-  reads: ['clock', 'people', 'stocks', 'power', 'society', 'air', 'labor', 'farm', 'metal'],
+  reads: [
+    'clock',
+    'people',
+    'stocks',
+    'power',
+    'society',
+    'air',
+    'environment',
+    'labor',
+    'farm',
+    'metal',
+  ],
   writes: ['history', 'tally', 'site', 'structures', 'people', 'society', 'log', 'outcome'],
   step(context) {
     const { state } = context;

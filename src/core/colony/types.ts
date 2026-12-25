@@ -647,6 +647,11 @@ export interface Sample {
    * grows back, not even when a ship lands. Null where there is rock.
    */
   metalShare: number | null;
+  /**
+   * Warmth outside the walls on this day, in kelvin, with the season and the slow drift. Null in
+   * samples from before rules 18.
+   */
+  outsideKelvin: number | null;
 }
 
 /** Sums of `PowerState` since the last sample. */
