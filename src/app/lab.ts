@@ -71,7 +71,7 @@ export interface LabShot {
     fromStar: number;
     /** Where the eye looks: 0 at the settlement, 1 at the middle of the planet. */
     toMiddle: number;
-    /** Turns the eye toward the side of the star, in degrees. */
+    /** Turns the eye from there toward the star, in degrees. */
     toStar?: number;
     fov: number;
     shift: [number, number];
@@ -104,9 +104,7 @@ function poseInSpace(space: NonNullable<LabShot['space']>, star: Vector3): EyePo
   ).multiplyScalar(space.radii * radius);
   const target = new Vector3(0, -radius * space.toMiddle, 0);
   const way = target.clone().sub(position);
-  const right = way.clone().cross(new Vector3(0, 1, 0));
-  const side = right.dot(star) > 0 ? -1 : 1;
-  way.applyAxisAngle(right.cross(way).normalize(), (side * (space.toStar ?? 0) * Math.PI) / 180);
+  way.applyAxisAngle(way.clone().cross(star).normalize(), ((space.toStar ?? 0) * Math.PI) / 180);
   return {
     position,
     target: position.clone().add(way),

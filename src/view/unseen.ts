@@ -59,7 +59,7 @@ function shareAt(unseen: Unseen, look: Look, height: number): number {
  */
 function raysMatter({ standoffRadii, windPressure }: Unseen): number {
   if ((standoffRadii ?? 0) <= 1) return 1;
-  return smoothstep(0.35, 0.9, 1 - windLight(windPressure));
+  return 0.65 * smoothstep(0.35, 0.9, 1 - windLight(windPressure));
 }
 
 export function showUnseen(uniforms: Record<string, IUniform>, unseen: Unseen, look: Look): void {
@@ -79,7 +79,10 @@ export function showUnseen(uniforms: Record<string, IUniform>, unseen: Unseen, l
   );
 }
 
-type Sort = 'raysTown' | 'raysGlobe' | 'fieldTown' | 'fieldGlobe' | 'wind';
+type Sort = 'raysTown' | 'raysGlobe' | 'fieldTown' | 'fieldGlobe' | 'windTown' | 'windGlobe';
+
+/** What has to be made anew when the star has moved. */
+const TURNING: readonly Sort[] = ['fieldTown', 'fieldGlobe', 'windTown', 'windGlobe'];
 
 /** The lines of light, made once for each planet and drawn over the picture. */
 export class Strands {
@@ -87,6 +90,7 @@ export class Strands {
   private readonly meshes: Record<Sort, Mesh<BufferGeometry, RawShaderMaterial>>;
   private of: { unseen: Unseen; world: WorldData; globe: Globe } | null = null;
   private readonly star = new Vector3();
+  private readonly made = new Set<Sort>();
 
   constructor(shared: Record<string, IUniform>) {
     const make = (): Mesh<BufferGeometry, RawShaderMaterial> => {
@@ -99,6 +103,7 @@ export class Strands {
           uShare: { value: 1 },
           uNearest: { value: 0 },
           uSink: { value: 0 },
+          uFront: { value: 0 },
         },
         depthTest: false,
         depthWrite: false,
@@ -118,7 +123,8 @@ export class Strands {
       raysGlobe: make(),
       fieldTown: make(),
       fieldGlobe: make(),
-      wind: make(),
+      windTown: make(),
+      windGlobe: make(),
     };
   }
 
@@ -131,32 +137,41 @@ export class Strands {
     star: Vector3,
     above: number,
   ): void {
-    const fresh = this.of?.unseen !== unseen || this.of.world !== world;
-    if (fresh) this.prepare(unseen, world);
-    const { globe } = this.of!;
-    if (fresh || this.star.dot(star) < SAME_STAR) {
+    if (this.of?.unseen !== unseen || this.of.world !== world) this.prepare(unseen, world);
+    if (this.star.dot(star) < SAME_STAR) {
       this.star.copy(star);
-      this.replace('fieldTown', fieldLines(unseen, globe, star, 'town'));
-      this.replace('fieldGlobe', fieldLines(unseen, globe, star, 'space'));
-      this.replace('wind', starWind(unseen, globe, star));
+      for (const sort of TURNING) this.made.delete(sort);
     }
+    const { globe } = this.of!;
     const rays = raysMatter(unseen);
-    this.show('raysTown', rays * (1 - above), 0);
-    this.show('raysGlobe', rays * above, globe.radius * 0.25);
-    this.show('fieldTown', 1 - above, 0);
-    // A line right in front of the eye would only be a smear.
-    this.show('fieldGlobe', above, globe.radius * 0.6);
-    this.show('wind', 1, globe.radius * above);
+    this.show('raysTown', rays * (1 - above), 0, () => raysOverTown(unseen, globe));
+    this.show('raysGlobe', rays * above, globe.radius * 0.25, () => raysOverGlobe(unseen, globe));
+    this.meshes.raysGlobe.material.uniforms.uFront!.value = above;
+    // From space, a line right in front of the eye would only be a smear.
+    const make = (from: 'space' | 'town') => ({
+      field: () => fieldLines(unseen, globe, star, from),
+      wind: () => starWind(unseen, globe, star, from),
+    });
+    this.show('fieldTown', 1 - above, 0, make('town').field);
+    this.show('fieldGlobe', above, globe.radius * 0.6, make('space').field);
+    this.show('windTown', 1 - above, 0, make('town').wind);
+    this.show('windGlobe', above, globe.radius, make('space').wind);
     // Low over the horizon, the wind far outside would look as if it came down there.
-    this.meshes.wind.material.uniforms.uSink!.value = 1 - above;
+    this.meshes.windTown.material.uniforms.uSink!.value = 1;
     renderer.render(this.scene, camera);
   }
 
-  private show(sort: Sort, share: number, nearest: number): void {
-    const { material } = this.meshes[sort];
-    material.uniforms.uShare!.value = share;
-    material.uniforms.uNearest!.value = nearest;
-    this.meshes[sort].visible = share > 0.01;
+  /** Lines are made only once somebody sees them. */
+  private show(sort: Sort, share: number, nearest: number, make: () => BufferGeometry): void {
+    const mesh = this.meshes[sort];
+    mesh.visible = share > 0.01;
+    if (!mesh.visible) return;
+    mesh.material.uniforms.uShare!.value = share;
+    mesh.material.uniforms.uNearest!.value = nearest;
+    if (this.made.has(sort)) return;
+    mesh.geometry.dispose();
+    mesh.geometry = make();
+    this.made.add(sort);
   }
 
   private prepare(unseen: Unseen, world: WorldData): void {
@@ -174,12 +189,6 @@ export class Strands {
       },
     };
     this.of = { unseen, world, globe };
-    this.replace('raysTown', raysOverTown(unseen, globe));
-    this.replace('raysGlobe', raysOverGlobe(unseen, globe));
-  }
-
-  private replace(sort: Sort, geometry: BufferGeometry): void {
-    this.meshes[sort].geometry.dispose();
-    this.meshes[sort].geometry = geometry;
+    this.made.clear();
   }
 }

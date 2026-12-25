@@ -172,7 +172,10 @@ void main() {
       stopped += max(loss, 0.0) * cloth * (t - last) * mix(HOLDING, COMING, smoothstep(0.05, 0.6, doseAt(height)));
       last = t;
     }
-    seen += (1.0 - exp(-stopped * mix(0.006, 0.12, above))) * uField.w;
+    // The rim of the planet tells it best. In front of the globe it would only hide the place.
+    float rim = smoothstep(0.7, 1.02, length(from - ray * dot(from, ray)));
+    stopped *= mix(1.0, mix(0.22, 1.0, rim), above);
+    seen += (1.0 - exp(-stopped * mix(0.012, 0.12, above))) * uField.w;
   }
 
   // Where nothing stops them, rays end in the ground, which then glows a little. Walls banked with
@@ -204,16 +207,21 @@ uniform mat4 viewMatrix;
 uniform vec3 uEye;
 uniform float uPixelsPerRadian;
 uniform float uNearest;
-uniform float uSink;
+uniform float uSink; // 1 lets lines fade toward the horizon
+uniform float uFront; // 1 leaves out what is beyond the planet
+uniform vec3 uCenter;
+uniform float uRadius;
 out vec3 vLight;
 out vec2 vForm;
+out vec2 vKind;
+out vec2 vThread;
 out vec3 vPlace;
 void main() {
   vec3 toward = position - uEye;
   float away = length(toward);
   // A line never gets thinner than the picture can show. It gets fainter instead.
   float wanted = max(form.z, form.w * away);
-  float width = max(wanted, 1.0 * away / uPixelsPerRadian);
+  float width = max(wanted, 1.3 * away / uPixelsPerRadian);
   vec3 aside = cross(way, toward / away);
   float turned = length(aside);
   bool ribbon = form.z + form.w > 0.0;
@@ -224,8 +232,13 @@ void main() {
     vec3 u = normalize(cross(toward, vec3(0.3, 0.9, 0.1)));
     place = position - form.z * (form.x * u + form.y * cross(u, toward / away));
   }
-  vLight *= mix(1.0, smoothstep(0.06, 0.4, toward.y / away), uSink);
+  vLight *= mix(1.0, smoothstep(0.24, 0.42, toward.y / away), uSink);
+  float beyond = dot(place - uCenter, normalize(uCenter - uEye)) / uRadius;
+  vLight *= 1.0 - uFront * smoothstep(-0.35, 0.15, beyond);
   vForm = form.xy;
+  // Wide ribbons are veils, woven of threads that run along them.
+  vKind = vec2(ribbon ? 1.0 : 0.0, smoothstep(0.005, 0.02, form.w));
+  vThread = vec2(form.x * 0.35 + fract(dot(light, vec3(91.7, 37.3, 53.9))), form.y * 0.8);
   vPlace = place;
   gl_Position = projectionMatrix * viewMatrix * vec4(place, 1.0);
   // Nothing is lost behind the far end of what the camera draws.
@@ -235,13 +248,17 @@ void main() {
 
 export const STRAND_FRAGMENT = /* glsl */ `
 precision highp float;
+precision highp sampler3D;
 ${RAY}
 uniform sampler2D uDepth;
 uniform vec3 uForward;
 uniform float uExposure;
 uniform float uShare;
+uniform sampler3D uNoise;
 in vec3 vLight;
 in vec2 vForm;
+in vec2 vKind;
+in vec2 vThread;
 in vec3 vPlace;
 layout(location = 0) out vec4 outColor;
 void main() {
@@ -249,7 +266,13 @@ void main() {
   float at = dot(vPlace - uEye, uForward);
   // Spots lie on the ground, which the picture draws a little coarser than it is.
   float open = depth >= 1.0 ? 1.0 : step(at, axisDistance(depth) * 1.01 + 0.05);
-  float soft = max(exp(-4.5 * dot(vForm, vForm)) - 0.011, 0.0);
+  float off = vForm.x * vForm.x + (vKind.x > 0.5 ? 0.0 : vForm.y * vForm.y);
+  float soft = max(exp(-4.5 * off) - 0.011, 0.0);
+  if (vKind.y > 0.0) {
+    float cloth = texture(uNoise, vec3(vThread.x * 1.3, vThread.y * 0.25, 0.3)).g * 0.6
+      + texture(uNoise, vec3(vThread.x * 5.0, vThread.y * 0.4, 0.7)).r * 0.4;
+    soft *= mix(1.0, 2.2 * smoothstep(0.3, 0.9, cloth), vKind.y);
+  }
   outColor = vec4(vLight * soft * open * uShare / uExposure, 1.0);
 }
 `;

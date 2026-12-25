@@ -195,18 +195,21 @@ const UNSEEN: readonly [FramePlace, Hour][] = [
  * toward the side that the star's wind comes from, or to the rim, where rays meet the air.
  */
 function towardUnseen({ setting, shot }: Frame): LabShot {
+  const { parameters } = setting.planet;
+  const unseen = deriveUnseen(parameters, derivePlanet(parameters));
+  const sheltered = unseen.doseAt(0) < unseen.doseInSpace / 2;
   if (shot.near) {
     const { from, to, fov = 36 } = shot.near;
     const far = Math.hypot(to[0] - from[0], to[2] - from[2]);
-    const raised: typeof to = [to[0], to[1] + 0.1 * far, to[2]];
+    // Where the rays end high above the town, the eye has to look up to see it.
+    const raised: typeof to = [to[0], to[1] + (sheltered ? 0.2 : 0.07) * far, to[2]];
     return { ...shot, near: { ...shot.near, to: raised, fov: fov * 1.25 } };
   }
-  const { parameters } = setting.planet;
-  const edge = deriveUnseen(parameters, derivePlanet(parameters)).standoffRadii ?? 0;
+  const edge = unseen.standoffRadii ?? 0;
   // The nearer the wind is held, the more of the place where it is held fits into the picture.
   const aim =
     edge > 1
-      ? { toMiddle: 0.4, toStar: 26 * Math.min(1, 5 / edge), fov: 50 }
+      ? { toMiddle: 0.42, toStar: 35 * Math.min(1, 5 / edge), fov: 50 }
       : { toMiddle: 0.12, fov: 48 };
   return { ...shot, space: { ...shot.space!, ...aim, shift: [0, 0] } };
 }

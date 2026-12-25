@@ -58,7 +58,7 @@ class Ribbons {
       const way = points[Math.min(i + 1, last)]!.clone().sub(points[Math.max(i - 1, 0)]!);
       way.normalize();
       const color = light(i / last, i);
-      for (const side of [-1, 1]) this.corner(point, way, [side, 0, meters, angle], color);
+      for (const side of [-1, 1]) this.corner(point, way, [side, i / last, meters, angle], color);
       if (i > 0) this.square(this.places.length / 3 - 4);
     });
   }
@@ -160,7 +160,7 @@ interface Ray {
 function drawRay(ribbons: Ribbons, random: RandomStream, ray: Ray, meters: number): void {
   const { up, end, landed, length, burst } = ray;
   // Rays come from everywhere, but steep ones cross the least air and are the ones that get far.
-  const from = within(random, up, 0.62);
+  const from = within(random, up, 0.55);
   const strength = random.between(0.35, 1) ** 1.6;
   const start = end.clone().addScaledVector(from, length);
   const points = [0, 0.35, 0.7, 0.9, 1].map((share) => start.clone().lerp(end, share));
@@ -169,11 +169,11 @@ function drawRay(ribbons: Ribbons, random: RandomStream, ray: Ray, meters: numbe
   );
   if (landed) {
     const above = end.clone().addScaledVector(up, burst * 0.03);
-    ribbons.spot(above, up, burst, mix(COMING, STRIKING, 0.12, strength * 0.42));
-    ribbons.spot(above, up, burst * 0.2, mix(COMING, STRIKING, 0.8, strength * 0.9));
+    ribbons.spot(above, up, burst, mix(COMING, STRIKING, 0.12, strength * 0.34));
+    ribbons.spot(above, up, burst * 0.2, mix(COMING, STRIKING, 0.8, strength * 0.7));
     return;
   }
-  ribbons.puff(end, burst * 0.55, mix(COMING, HOLDING, 0.45, strength * 0.3));
+  ribbons.puff(end, burst * 0.2, mix(COMING, HOLDING, 0.4, strength * 0.12));
   const down = from.clone().negate();
   for (let k = 0; k < 7; k += 1) {
     const way = within(random, down, 0.2);
@@ -189,15 +189,15 @@ export function raysOverTown(unseen: Unseen, globe: Globe): BufferGeometry {
   const ribbons = new Ribbons();
   const random = new RandomStream('rays over the town');
   const middle = new Vector3(0, -globe.distance, 0);
-  const count = Math.round(520 * Math.min(1.5, unseen.doseInSpace / 336));
+  const count = Math.round(360 * Math.min(1.5, unseen.doseInSpace / 336));
   for (let i = 0; i < count; i += 1) {
     const share = random.uniform();
     const landed = share < globe.shareAt(0);
     const height = landed ? 0 : heightOf(share, globe);
     // Closer together near the town than far away, so that a picture of it is evenly full.
     const away = landed
-      ? 10 + 2_600 * random.uniform() ** 1.9
-      : random.logBetween(0.2, 1.7) * Math.max(height, 500);
+      ? 10 + 2_400 * random.uniform() ** 1.6
+      : random.logBetween(0.4, 2.5) * Math.max(height, 500);
     const turn = random.between(0, 2 * Math.PI);
     const up = new Vector3(Math.cos(turn) * away, globe.distance, Math.sin(turn) * away);
     up.normalize();
@@ -242,7 +242,7 @@ export function raysOverGlobe(unseen: Unseen, globe: Globe): BufferGeometry {
         landed,
         length: globe.radius * random.logBetween(0.18, 0.9),
         burst:
-          globe.radius * (landed ? random.logBetween(0.008, 0.035) : random.between(0.025, 0.06)),
+          globe.radius * (landed ? random.logBetween(0.005, 0.03) : random.between(0.025, 0.06)),
       },
       globe.radius * 0.0002,
     );
@@ -277,13 +277,13 @@ function fieldAt(at: Vector3, axis: Vector3, star: Vector3, edge: number): Vecto
 }
 
 /** Follows the field from the ground until it comes back or is lost behind the planet. */
-function follow(from: Vector3, axis: Vector3, star: Vector3, edge: number): Vector3[] {
+function follow(from: Vector3, axis: Vector3, star: Vector3, edge: number, fine = 1): Vector3[] {
   const points = [from.clone()];
   const at = from.clone();
   // Out of the ground, whichever way the field points there.
   const sense = fieldAt(at, axis, star, edge).dot(at) > 0 ? 1 : -1;
   for (let i = 0; i < 420; i += 1) {
-    const step = clamp(at.length() * 0.045, 0.03, 0.4) * sense;
+    const step = clamp(at.length() * 0.045, 0.03, 0.4) * fine * sense;
     const half = at.clone().addScaledVector(fieldAt(at, axis, star, edge).normalize(), step * 0.5);
     at.addScaledVector(fieldAt(half, axis, star, edge).normalize(), step);
     points.push(at.clone());
@@ -352,16 +352,25 @@ export function fieldLines(
     };
     // Closed lines, one around the other: the roof over the planet.
     for (const reach of reaches(ring)) {
-      const points = follow(footAt(reach, 1), axis, star, edge);
-      ribbons.line(points.map(place), 0, 0.0013, () => mix(HOLDING, HOLDING, 0, light));
+      const points = follow(footAt(reach, 1), axis, star, edge, Math.min(1, (reach - 1) * 2.2));
+      const line = points.map(place);
+      ribbons.line(line, 0, 0.0012, () => mix(HOLDING, HOLDING, 0, light * 0.8));
+      // Around each hangs a veil of finer ones.
+      ribbons.line(line, 0, from === 'space' ? 0.035 : 0.06, () =>
+        mix(HOLDING, HOLDING, 0, light * (from === 'space' ? 0.13 : 0.2)),
+      );
     }
     // The last closed lines carry what gets in down to the auroras.
-    for (const side of [1, -1]) {
+    for (const side of from === 'space' ? [1, -1] : []) {
       const points = follow(footAt(ring, side), axis, star, edge);
-      ribbons.line(points.map(place), 0, 0.0016, (_, index) => {
-        const near = Math.exp(-(points[index]!.length() - 1) * 1.6);
-        return mix(HOLDING, [0.6, 1, 0.85], near, light * 1.2 + strength * 0.8 * near);
-      });
+      const line = points.map(place);
+      const near = points.map((point) => Math.exp(-(point.length() - 1) * 1.6));
+      ribbons.line(line, 0, 0.0015, (_, i) =>
+        mix(HOLDING, [0.6, 1, 0.85], near[i]!, light + strength * 0.7 * near[i]!),
+      );
+      ribbons.line(line, 0, 0.022, (_, i) =>
+        mix(HOLDING, HOLDING, 0, light * 0.22 + 0.05 * near[i]!),
+      );
     }
   };
 
@@ -377,18 +386,29 @@ export function fieldLines(
     for (let turn = 0.8; turn < Math.PI - 0.7; turn += 0.2)
       for (const side of [1, -1]) meridian(turn * side, () => [], 0.02);
   } else {
+    // Near a pole the lines stand upright and are lost to sight. There is no arch to see.
+    const overhead = smoothstep(
+      2,
+      1.4,
+      1 / Math.cos((unseen.siteLatitudeDegrees * Math.PI) / 180) ** 2,
+    );
     for (let k = -7; k <= 7; k += 1)
       meridian(
         (k / 7) * EQUATOR * 0.75,
-        () => [1.035, 1.09, 1.2, 1.42, 1.9].filter((reach) => reach < edge * 0.85),
-        strength * 0.5,
+        () => [1.03, 1.065, 1.12, 1.2].filter((reach) => reach < edge * 0.85),
+        strength * 0.42 * overhead,
       );
   }
   return ribbons.build();
 }
 
 /** The wind of the star. Where a field holds it off, it has to go around. */
-export function starWind(unseen: Unseen, globe: Globe, star: Vector3): BufferGeometry {
+export function starWind(
+  unseen: Unseen,
+  globe: Globe,
+  star: Vector3,
+  from: 'space' | 'town',
+): BufferGeometry {
   const ribbons = new Ribbons();
   const edge = unseen.standoffRadii ?? 0;
   const push = windLight(unseen.windPressure);
@@ -399,34 +419,47 @@ export function starWind(unseen: Unseen, globe: Globe, star: Vector3): BufferGeo
   const north = axis.addScaledVector(star, -axis.dot(star)).normalize();
   const across = star.clone().cross(north);
   const nose = edge * 1.06;
-  for (let i = 0; i < 1100; i += 1) {
-    // Most lanes run through the poles, where one sees from the side how they part.
-    const turn = random.pick([0, Math.PI]) + random.normal(0, 0.55);
+  for (let i = 0; i < 1500; i += 1) {
+    // From space, only the lanes over the poles are drawn. One sees from the side how they part, and
+    // others would cross the planet in the picture although they pass far behind it.
+    const turn = random.pick([0, Math.PI]) + random.normal(0, from === 'space' ? 0.2 : 1.6);
     const aside = north
       .clone()
       .multiplyScalar(Math.cos(turn))
       .addScaledVector(across, Math.sin(turn));
-    const lane = edge * (0.03 + 1.3 * random.uniform() ** 1.4);
-    const head = edge * random.between(-3, 2.2);
+    const lane = edge * (0.03 + 1.2 * random.uniform() ** 1.7);
+    const head = edge * random.between(-2.6, 2.4);
     const length = edge * random.between(0.4, 1.3);
-    const steps = 22;
+    const steps = 40;
     const along = Array.from({ length: steps + 1 }, (_, k) => head + length * (1 - k / steps));
     const points = along.map((s) => {
-      // The edge of the field is close to a paraboloid, and the wind keeps its lanes around it.
-      const held = s < nose ? 2.2 * edge * (nose - s) : 0;
+      // The edge of the field is close to a paraboloid, drawn in over the poles, where the lines
+      // open. The wind keeps its lanes around it.
+      const held = 0.18 * edge * edge * Math.log1p(Math.exp((nose - s) / (0.15 * edge)));
       return star
         .clone()
         .multiplyScalar(s)
         .addScaledVector(aside, Math.sqrt(lane * lane + held));
     });
     const own = random.between(0.3, 1) ** 1.5 * push;
-    ribbons.line(points.map(place), 0, 0.0014, (share, index) => {
+    const line = points.map(place);
+    const light = (share: number, index: number): Color => {
       // It is dammed up where it is met head on, and glows there.
-      const met =
-        Math.exp(-(((along[index]! - edge * 0.75) / (edge * 0.7)) ** 2)) * Math.exp(-lane / edge);
+      const at = along[index]! / edge;
+      const met = Math.exp(-(((at - 1.1) / 0.8) ** 2)) * Math.exp((-0.7 * lane) / edge);
+      // Behind the planet it runs on, thinner and thinner.
       const shape = share ** 1.5 * (1 - share ** 10);
-      return mix(COMING, STRIKING, clamp(met * 1.1, 0, 1), own * (0.5 + 1.6 * met) * shape);
-    });
+      return mix(
+        COMING,
+        STRIKING,
+        clamp(met * 1.1, 0, 1),
+        own * (0.7 * Math.exp(Math.min(at, 0) / 1.5) + 2.6 * met) * shape,
+      );
+    };
+    ribbons.line(line, 0, 0.0014, light);
+    // Some draw a veil along, so that the stream has a body.
+    if (from === 'space' && i % 4 === 0)
+      ribbons.line(line, 0, 0.03, (share, index) => mix(light(share, index), [0, 0, 0], 0.88, 1));
   }
   return ribbons.build();
 }
