@@ -25,6 +25,8 @@ export interface RoomLight {
   color: Color;
   /** 1 is an ordinary room at night. */
   intensity: number;
+  /** Turns the lamp into a row of lamps along x, this far to both sides of `position`, in meters. */
+  halfLengthMeters?: number;
 }
 
 export interface SurfaceOptions extends MeshStandardMaterialParameters {
@@ -133,6 +135,7 @@ export class SurfaceKit {
       surfaceVariation: { value: variation },
       surfaceVariationScale: { value: 1 / variationMeters },
       roomLamp: { value: room?.position ?? new Vector3() },
+      roomReach: { value: room?.halfLengthMeters ?? 0 },
       roomColor: { value: room ? room.color.clone().multiplyScalar(room.intensity) : new Color(0) },
     };
     material.userData.surface = uniforms;
@@ -147,7 +150,7 @@ export class SurfaceKit {
           uniform vec3 worldDust; uniform float worldDustiness;
           uniform float surfaceDust; uniform float surfaceDustBand;
           uniform float surfaceVariation; uniform float surfaceVariationScale;
-          uniform vec3 roomLamp; uniform vec3 roomColor;
+          uniform vec3 roomLamp; uniform vec3 roomColor; uniform float roomReach;
           ${NOISE_GLSL}`,
         )
         .replace(
@@ -174,6 +177,7 @@ export class SurfaceKit {
           `#include <emissivemap_fragment>
           #ifdef ROOM_LIGHT
             vec3 toLamp = roomLamp - vSurfaceRoom;
+            toLamp.x -= clamp(toLamp.x, -roomReach, roomReach);
             float lampDistance = length(toLamp);
             vec3 roomNormal = normalize(vSurfaceNormal) * (gl_FrontFacing ? 1.0 : -1.0);
             float facing = dot(roomNormal, toLamp / max(lampDistance, 0.001));

@@ -1,16 +1,21 @@
-import { Color, DoubleSide, Group, Vector3 } from 'three';
-import type { ObjectDefinition } from '../../contract';
+import { Color, DoubleSide, Group, type Mesh, Vector3 } from 'three';
+import type { Lamp, ObjectDefinition } from '../../contract';
+import { contactMesh } from '../../kit/soft-parts';
+import { PartBin } from '../../kit/shapes';
 import { addCanvas, createSkylight } from './canvas';
 import { createContactShade } from './contact';
 import { addCrate, BAY_LAMP, DOOR_LAMP, LOCK_LAMP } from './crate';
-import { PORTHOLE, WINDOW } from './form';
-import { addCrateClamp, addFrame, HOOD_LAMP } from './frame';
-import { PartBin } from '../../kit/shapes';
-import { addGround } from './ground';
-import { addRoom, createLantern, LANTERN } from './room';
+import { HouseForm } from './form';
+import { addCrateClamp, addFrame, hoodLampAt } from './frame';
+import { createGround } from './ground';
+import { addRoom, createLantern, planRoom } from './room';
+import { addSnow } from './snow';
+import { drawTraits, type House } from './traits';
 import { addWindows } from './window';
 
 const WARM = new Color(1, 0.66, 0.36);
+/** Inside, the walls add their own warmth, so the light itself is paler. */
+const ROOM_LIGHT = new Color(1, 0.75, 0.5);
 
 /**
  * Arrived folded: a hard crate landed, its front opened, and a canvas house was drawn out of it
@@ -33,157 +38,198 @@ export const definition: ObjectDefinition = {
     ridge: { position: [-0.6, 3.7, 4.4], target: [-2.3, 3.5, 0.4], fovDegrees: 44 },
     neck: { position: [2.0, 2.3, 5.2], target: [3.0, 2.2, 1.6], fovDegrees: 40 },
     hood: { position: [-10.2, 1.9, 3.4], target: [-5.1, 2.1, 0], fovDegrees: 42 },
+    fork: { position: [-1.9, 1.6, 5.2], target: [-1.4, 2.3, 1.9], fovDegrees: 40 },
+    loft: { position: [-9.0, 1.9, 1.5], target: [-4.8, 3.0, 0], fovDegrees: 30 },
+    cover: { position: [-3.2, 1.7, 6.4], target: [-4.3, 3.1, 1.2], fovDegrees: 42 },
+    supply: { position: [9.2, 1.7, -3.6], target: [5.8, 1.2, -0.9], fovDegrees: 40 },
     lacing: { position: [-3.4, 2.6, 5.2], target: [-4.7, 2.6, 1.6], fovDegrees: 36 },
   },
-  build: ({ surfaces, random, nightness }) => {
+  parameters: {
+    bays: { label: 'Bays', min: 4, max: 7, step: 1, initial: 6 },
+    windows: { label: 'Front windows', min: 0, max: 2, step: 1, initial: 1 },
+    wear: { label: 'Wear', min: 0, max: 1, step: 0.05, initial: 0.4 },
+    dust: { label: 'Dust', min: 0, max: 1, step: 0.05, initial: 0.5 },
+    lit: { label: 'Somebody is home', min: 0, max: 1, step: 1, initial: 1 },
+  },
+  build: ({ surfaces, random, nightness, footing }, values) => {
+    const { bays = 6, windows = 1, wear = 0.4, dust = 0.5, lit = 1 } = values;
+    const form = new HouseForm({ bays, windows, footing });
+    const traits = drawTraits(random, { wear, dust, isHome: lit >= 0.5 });
     const parts = new PartBin();
-    addCanvas(parts, random);
-    addFrame(parts);
-    addCrateClamp(parts);
-    addCrate(parts);
-    addWindows(parts);
-    addRoom(parts);
-    addGround(parts);
+    const house: House = {
+      parts,
+      form,
+      footing,
+      traits,
+      ground: createGround(form, footing, dust),
+    };
+    const plan = planRoom(form);
+    // The house grows away from the crate. Its middle stays where the middle of six bays is, and a
+    // platform wants the crate a little farther in.
+    const originX = (7.9 - form.lengthMeters) / 2 + (footing === 'deck' ? 0.33 : 0);
+    addCanvas(house);
+    addFrame(house, originX);
+    addCrateClamp(house);
+    addCrate(house);
+    addWindows(house);
+    addSnow(house);
+    addRoom(house, plan);
+    house.ground.addTo(parts);
 
     const root = new Group();
+    root.position.x = -originX;
     const base = { vertexColors: true, color: 0xffffff } as const;
+    const home = traits.isHome ? 1 : 0;
+    // Twice the usual dust after a storm, none after a sweep.
+    const dusty = (ordinary: number): number => ordinary * 2 * dust;
     const canvas = surfaces.createSurface({
       ...base,
       roughness: 0.86,
       side: DoubleSide,
-      dust: 0.3,
-      dustBandMeters: 0.45,
+      dust: dusty(0.34),
+      dustBandMeters: 0.55,
       variation: 0.18,
       // The lit ridge spills a little light on the upper canvas and shines through the rest.
-      ...(nightness > 0 && {
-        room: { position: new Vector3(-2.7, 5.1, 0), color: WARM, intensity: 0.1 * nightness },
+      ...(nightness * home > 0 && {
+        room: {
+          position: new Vector3(plan.living - 2.7, 5.1, 0),
+          color: WARM,
+          intensity: 0.1 * nightness,
+        },
       }),
     });
-    const shadowless = parts.mesh('shadowless', canvas);
-    shadowless.castShadow = false;
-    const rearRoof = parts.mesh('rearRoof', canvas);
-    rearRoof.receiveShadow = false;
     const hard = surfaces.createSurface({
       ...base,
       roughness: 0.62,
       metalness: 0.05,
       side: DoubleSide,
-      dust: 0.35,
+      dust: dusty(0.35),
       dustBandMeters: 0.4,
       variation: 0.25,
     });
-    root.add(
-      parts.mesh('canvas', canvas),
-      shadowless,
-      rearRoof,
-      parts.mesh('hard', hard),
-      // The pale lining of the porch takes the light of its lamp evenly, up to the hood itself.
-      parts.mesh(
-        'porch',
-        surfaces.createSurface({
-          ...base,
-          roughness: 0.62,
-          side: DoubleSide,
-          dust: 0.35,
-          dustBandMeters: 0.4,
-          variation: 0.25,
-          room: {
-            position: DOOR_LAMP.clone().add(new Vector3(0, -0.22, -0.1)),
-            color: new Color(1, 0.76, 0.48),
-            intensity: 0.28 * nightness,
-          },
-        }),
-      ),
-      parts.mesh(
-        'fittings',
-        surfaces.createSurface({
-          ...base,
-          roughness: 0.38,
-          metalness: 0.55,
-          side: DoubleSide,
-          dust: 0.25,
-        }),
-      ),
-      createSkylight(surfaces, nightness),
-      createLantern(surfaces),
-      parts.mesh('glow', surfaces.createGlow(new Color(1, 0.8, 0.56), 1.5 + nightness * 3), false),
-      parts.mesh(
-        'room',
-        surfaces.createSurface({
-          ...base,
-          roughness: 0.8,
-          side: DoubleSide,
-          dust: 0,
-          room: { position: LANTERN, color: WARM, intensity: 1.45 - 0.4 * nightness },
-        }),
-      ),
-      parts.mesh(
-        'lock',
-        surfaces.createSurface({
-          ...base,
-          roughness: 0.7,
-          side: DoubleSide,
-          dust: 0,
-          room: { position: LOCK_LAMP, color: new Color(1, 0.8, 0.56), intensity: 1.1 },
-        }),
-      ),
-      parts.mesh(
-        'bay',
-        surfaces.createSurface({
-          ...base,
-          roughness: 0.5,
-          side: DoubleSide,
-          dust: 0.12,
-          room: {
-            position: BAY_LAMP,
-            color: new Color(1, 0.68, 0.38),
-            intensity: 0.08 + 0.27 * nightness,
-          },
-        }),
-      ),
-      createContactShade(surfaces),
-      parts.mesh('ground', surfaces.ground),
-      parts.mesh('glass', surfaces.createGlass(), false),
+    // The pale lining of the porch takes the light of its lamp evenly, up to the hood itself. The
+    // lamp marks the entrance, so it stays on for whoever comes back, only lower.
+    const porchLight = nightness * (home ? 1 : 0.35);
+    const porch = surfaces.createSurface({
+      ...base,
+      roughness: 0.62,
+      side: DoubleSide,
+      dust: dusty(0.35),
+      dustBandMeters: 0.4,
+      variation: 0.25,
+      room: {
+        position: DOOR_LAMP.clone().add(new Vector3(0, -0.22, -0.1)),
+        color: new Color(1, 0.76, 0.48),
+        intensity: 0.28 * porchLight,
+      },
+    });
+    const fittings = surfaces.createSurface({
+      ...base,
+      roughness: 0.38,
+      metalness: 0.55,
+      side: DoubleSide,
+      dust: dusty(0.25),
+    });
+    const inside = (position: Vector3, color: Color, intensity: number, roughness = 0.8) =>
+      surfaces.createSurface({
+        ...base,
+        roughness,
+        side: DoubleSide,
+        dust: 0,
+        room: { position, color, intensity, halfLengthMeters: 0 },
+      });
+    const daylight = 0.5 * (1 - nightness);
+    const room = inside(plan.lantern, ROOM_LIGHT, home ? 1.45 - 0.4 * nightness : daylight + 0.012);
+    const lock = inside(
+      LOCK_LAMP,
+      new Color(1, 0.8, 0.56),
+      home ? 1.1 : daylight + 0.1 * nightness,
+      0.7,
+    );
+    const bay = inside(BAY_LAMP, new Color(1, 0.68, 0.38), 0.08 + 0.27 * nightness * home, 0.5);
+    const glow = surfaces.createGlow(
+      new Color(1, 0.8, 0.56),
+      (1.5 + nightness * 3) * (home ? 1 : 0.3),
     );
 
-    return {
-      root,
-      lamps: [
-        // A little in front of the lantern, so that the table does not stand in the light.
-        {
-          position: new Vector3(-1.45, 1.74, 0.62),
-          target: new Vector3(WINDOW.center.x, 0.55, 3.4),
+    const add = (group: string, ...rest: [Parameters<PartBin['mesh']>[1], boolean?]): Mesh => {
+      const mesh = parts.mesh(group, ...rest);
+      root.add(mesh);
+      return mesh;
+    };
+    add('canvas', canvas);
+    add('shadowless', canvas).castShadow = false;
+    add('rearRoof', canvas).receiveShadow = false;
+    add('hard', hard);
+    add('porch', porch);
+    add('fittings', fittings);
+    add('glow', glow, false);
+    add('room', room);
+    add('lock', lock);
+    add('bay', bay);
+    if (footing !== 'deck') add('ground', surfaces.ground);
+    add('glass', surfaces.createGlass({ dust: 0.3 * dust }), false);
+    root.add(
+      createSkylight(house, surfaces, nightness),
+      createLantern(house, plan, surfaces),
+      createContactShade(form, plan, surfaces),
+      contactMesh(parts),
+    );
+
+    const lamps: Lamp[] = [
+      {
+        position: DOOR_LAMP.clone(),
+        // Tilted to the door, so that the edge of its cone does not cross the wall.
+        target: new Vector3(DOOR_LAMP.x, 0.3, 1.25),
+        halfAngle: 1.25,
+        color: new Color(1, 0.76, 0.48),
+        intensity: home ? 1.5 : 0.5,
+        sizeMeters: 0.2,
+      },
+    ];
+    if (home) {
+      if (form.window)
+        lamps.unshift({
+          // A little in front of the lantern, so that the table does not stand in the light.
+          position: plan.lantern.clone().add(new Vector3(0.05, -0.38, 0.42)),
+          target: new Vector3(form.window.center.x, 0.55, 3.4),
           halfAngle: 0.84,
           color: WARM,
           intensity: 3.4,
           sizeMeters: 0.08,
-        },
+        });
+      lamps.push(
         {
-          position: DOOR_LAMP,
-          // Tilted to the door, so that the edge of its cone does not cross the wall.
-          target: new Vector3(DOOR_LAMP.x, 0.3, 1.25),
-          halfAngle: 1.25,
-          color: new Color(1, 0.76, 0.48),
-          intensity: 1.5,
-          sizeMeters: 0.2,
-        },
-        {
-          position: HOOD_LAMP,
-          target: new Vector3(-4.7, 1.0, 0),
+          position: hoodLampAt(form),
+          target: new Vector3(form.shiftAlong(1, 0), 1.0, 0),
           halfAngle: 1.1,
           color: WARM,
           intensity: 1.1,
           sizeMeters: 0.14,
         },
         {
-          position: new Vector3(-0.6, 2.05, -0.35),
-          target: new Vector3(PORTHOLE.center.x, 0.6, -3.6),
+          position: new Vector3(form.porthole.center.x - 0.18, 2.05, -0.35),
+          target: new Vector3(form.porthole.center.x, 0.6, -3.6),
           halfAngle: 0.5,
           color: WARM,
           intensity: 1.5,
           sizeMeters: 0.1,
         },
-      ],
-    };
+      );
+      if (form.smallWindow)
+        lamps.push({
+          position: new Vector3(form.smallWindow.center.x - 0.25, 2.0, 0.55),
+          target: new Vector3(form.smallWindow.center.x, 0.5, 3.4),
+          halfAngle: 0.5,
+          color: WARM,
+          intensity: 2,
+          sizeMeters: 0.1,
+        });
+    }
+    for (const lamp of lamps) {
+      lamp.position.x -= originX;
+      lamp.target.x -= originX;
+    }
+    return { root, lamps };
   },
 };

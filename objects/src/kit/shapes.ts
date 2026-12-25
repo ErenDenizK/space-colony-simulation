@@ -116,8 +116,10 @@ export function softBox(
   // A radius below 8 mm is never visible, so small parts stay plain boxes.
   if (radius <= 0.008) return place(new BoxGeometry(...size), center, rotation);
   const limit = Math.min(...size) / 2 - 0.0005;
+  const round = Math.min(radius, limit);
   return place(
-    new RoundedBoxGeometry(...size, segments, Math.min(radius, limit)),
+    // One step is enough for an edge as thin as a pencil.
+    new RoundedBoxGeometry(...size, round < 0.0095 ? 1 : segments, round),
     center,
     rotation,
   );

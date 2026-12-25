@@ -8,7 +8,8 @@ import {
   RGBAFormat,
 } from 'three';
 import type { SurfaceKit } from '../../kit/surfaces';
-import { FLOOR_METERS } from './form';
+import { FLOOR_METERS, type HouseForm } from './form';
+import { KITCHEN, kitchenCrates, type RoomPlan, STOOLS } from './room';
 import { clamp01, lerp, smoothstep } from '../../kit/shapes';
 
 /**
@@ -43,16 +44,14 @@ function boxShade(
 const layer = (...shades: number[]): number => 1 - shades.reduce((left, s) => left * (1 - s), 1);
 
 const TABLE = { x: -1.5, z: 0.15 };
-const STOOLS = [
-  [-1.95, 0.78, 0.2],
-  [-0.72, 0.42, -0.5],
-] as const;
-
-function floorShade(x: number, z: number): number {
+/** Shade on the floor. `x` counts from the living end, `bedX` from the bed. */
+function floorShade(x: number, bedX: number, z: number, crates: number): number {
+  const width = KITCHEN.pitch * crates;
   const shades = [
     0.6 * boxShade(x, z, [TABLE.x, TABLE.z, 0.95, 0.4], 0.62),
-    0.8 * boxShade(x, z, [-1.05, -1.27, 2.5, 0.44], 0.3),
-    0.8 * boxShade(x, z, [-3.15, -0.85, 1.3, 0.95], 0.32),
+    0.8 * boxShade(x, z, [KITCHEN.left + width / 2, KITCHEN.z, width, 0.44], 0.3),
+    // The berth hangs a foot above the floor, so its shade is wide and soft.
+    0.66 * boxShade(bedX, z, [-3.15, -0.85, 1.1, 0.75], 0.42),
     // Along the walls.
     0.4 * smoothstep(1.1, 1.62, Math.abs(z)),
   ];
@@ -61,19 +60,24 @@ function floorShade(x: number, z: number): number {
       shades.push(0.75 * spot(x - TABLE.x - dx, z - TABLE.z - dz, 0.085));
   for (const [sx, sz, turn] of STOOLS) {
     shades.push(0.55 * spot(x - sx, z - sz, 0.25));
-    for (let leg = 0; leg < 3; leg += 1) {
-      const angle = turn + (leg / 3) * Math.PI * 2;
-      shades.push(
-        0.6 * spot(x - sx - Math.cos(angle) * 0.18, z - sz - Math.sin(angle) * 0.18, 0.075),
-      );
-    }
+    // It stands on two bars.
+    const [dx, dz] = [x - sx, z - sz];
+    const across = dx * Math.cos(turn) - dz * Math.sin(turn);
+    const along = dx * Math.sin(turn) + dz * Math.cos(turn);
+    for (const side of [-1, 1])
+      shades.push(0.6 * boxShade(across, along, [side * 0.18, 0, 0.02, 0.32], 0.07));
   }
-  for (const rail of [0.18, 0.52]) shades.push(0.65 * spot(x + 2.45, z - rail, 0.07));
+  for (const rail of [0.18, 0.52]) shades.push(0.65 * spot(bedX + 2.45, z - rail, 0.07));
   return layer(...shades);
 }
 
-const SURFACES: readonly Surface[] = [
-  { y: FLOOR_METERS + 0.0175, x: [-4, 1.6], z: [-1.6, 1.6], shadeAt: floorShade },
+const surfacesOf = (form: HouseForm, plan: RoomPlan): readonly Surface[] => [
+  {
+    y: FLOOR_METERS + 0.0175,
+    x: [form.shiftAlong(1, 0) + 0.7, 2.8],
+    z: [-1.6, 1.6],
+    shadeAt: (x, z) => floorShade(x - plan.living, x - plan.bed, z, kitchenCrates(form)),
+  },
   {
     y: FLOOR_METERS + 0.7415,
     x: [-2.17, -0.83],
@@ -88,7 +92,7 @@ const SURFACES: readonly Surface[] = [
   },
   {
     y: FLOOR_METERS + 0.904,
-    x: [-2.33, 0.23],
+    x: [KITCHEN.left - 0.03, KITCHEN.left + KITCHEN.pitch * kitchenCrates(form) + 0.03],
     z: [-1.5, -1.02],
     shadeAt: (x, z) =>
       layer(
@@ -101,14 +105,22 @@ const SURFACES: readonly Surface[] = [
   },
 ];
 
-export function createContactShade(surfaces: SurfaceKit): Mesh {
+export function createContactShade(form: HouseForm, plan: RoomPlan, surfaces: SurfaceKit): Mesh {
+  // The table and the worktop are drawn at their places in a house of six bays.
+  const [floor, ...tops] = surfacesOf(form, plan);
+  const moved = tops.map((top): Surface => ({
+    ...top,
+    x: [top.x[0] + plan.living, top.x[1] + plan.living],
+    shadeAt: (x, z) => top.shadeAt(x - plan.living, z),
+  }));
+  const all = [floor!, ...moved];
   const [width, height] = [448, 256];
-  const data = new Uint8Array(width * height * SURFACES.length * 4);
+  const data = new Uint8Array(width * height * all.length * 4);
   const positions: number[] = [];
   const normals: number[] = [];
   const uvs: number[] = [];
   const indices: number[] = [];
-  SURFACES.forEach((surface, band) => {
+  all.forEach((surface, band) => {
     for (let row = 0; row < height; row += 1)
       for (let column = 0; column < width; column += 1) {
         const shade = surface.shadeAt(
@@ -131,7 +143,7 @@ export function createContactShade(surfaces: SurfaceKit): Mesh {
     ] as const) {
       positions.push(lerp(...surface.x, u), surface.y, lerp(...surface.z, v));
       normals.push(0, 1, 0);
-      uvs.push(u, lerp(low, high, v) / SURFACES.length);
+      uvs.push(u, lerp(low, high, v) / all.length);
     }
     indices.push(base, base + 2, base + 1, base, base + 3, base + 2);
   });
@@ -141,7 +153,7 @@ export function createContactShade(surfaces: SurfaceKit): Mesh {
   geometry.setAttribute('uv', new BufferAttribute(new Float32Array(uvs), 2));
   geometry.setIndex(indices);
 
-  const map = new DataTexture(data, width, height * SURFACES.length, RGBAFormat);
+  const map = new DataTexture(data, width, height * all.length, RGBAFormat);
   map.minFilter = map.magFilter = LinearFilter;
   map.needsUpdate = true;
   const material = surfaces.createSurface({
