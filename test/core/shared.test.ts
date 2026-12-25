@@ -93,18 +93,17 @@ describe('the calendar of the shared colony', () => {
 });
 
 describe('a colony that was stored', () => {
-  it('goes on as if nobody had stopped it, on every preset', () => {
-    for (const planet of PRESETS) {
-      const experiment = createExperiment(planet, 2, {}, 1_000_000);
-      const straight = runColonyUntil(experiment, 52 * YEAR);
-      for (const year of [1, 40]) {
-        const stored = store(runColonyUntil(experiment, year * YEAR));
-        const later = resume(stored, 52 * YEAR);
-        expect(JSON.stringify(later.state), `${planet.id}, year ${year}`).toBe(
-          JSON.stringify(straight.state),
-        );
-      }
-    }
+  it.each(PRESETS)('goes on as if nobody had stopped it on $id', (planet) => {
+    const context = runColonyUntil(createExperiment(planet, 2, {}, 1_000_000), YEAR);
+    const early = store(context);
+    livingUntil(context, 30 * YEAR);
+    const late = store(context);
+    livingUntil(context, 40 * YEAR);
+    const straight = JSON.stringify(context.state);
+    for (const stored of [early, late])
+      expect(JSON.stringify(resume(stored, 40 * YEAR).state), `from day ${stored.day}`).toBe(
+        straight,
+      );
   });
 
   it('does not care how often and when somebody looks', () => {

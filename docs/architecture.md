@@ -57,7 +57,7 @@ One colony lives by the real calendar and is the same for everybody. `src/core/s
 **Every change of results, or of the shape of the state, needs a step.** That holds for a new part of `ColonyState` as well as for a number in a rule. Several changes that are merged together can share one step:
 
 1. Raise `RULES_VERSION` in `engine.ts` from n to n + 1.
-2. Add `UPGRADES[n]` in `src/core/colony/upgrade.ts`. It gives every new part of the state a value for a colony that has lived without it, and never touches what has happened.
+2. Add `UPGRADES[n]` in `src/core/colony/upgrade.ts`. It gives every new part of the state a value for a colony that has lived without it, and never touches what has happened. If the part is empty in a new colony, such as a shortage or a quarrel, put an example of it into `whole.ts`, so that a forgotten field is found.
 3. Commit, and then run `node tools/shared.ts fixture`. It stores a colony of the new rules under the name of that commit.
 
 `test/core/shared.test.ts` fails if somebody forgets. It compares the fingerprint of a rehearsal, and it lives on with a stored colony of every earlier version.
