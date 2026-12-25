@@ -279,7 +279,7 @@ function chopTexture(): DataTexture {
   texture.wrapT = RepeatWrapping;
   texture.minFilter = LinearMipmapLinearFilter;
   texture.magFilter = LinearFilter;
-  texture.anisotropy = 8;
+  texture.anisotropy = 4;
   texture.needsUpdate = true;
   return texture;
 }
@@ -1153,9 +1153,10 @@ export class Stage {
     shared.uPixelsPerRadian!.value = perRadian;
     // By day, no eye would find these paths.
     const dark = this.world.look.star ? 1 - smoothstep(-0.06, 0.14, this.starDirection.y) : 1;
-    shared.uSeaLampGain!.value = lerp(1, NIGHT_LAMP_GAIN, dark);
-    for (const { town } of parts)
-      town.mirrorLamps(camera.position, perRadian, shared.uPixelRatio!.value as number);
+    shared.uSeaLampGain!.value = NIGHT_LAMP_GAIN * dark;
+    if (this.world.sea)
+      for (const { town } of parts)
+        town.mirrorLamps(dark > 0, camera.position, perRadian, shared.uPixelRatio!.value as number);
     const rotationView = new Matrix4().copy(rotation).invert();
     ((this.stars.material as RawShaderMaterial).uniforms.uRotation!.value as Matrix4)
       .copy(camera.projectionMatrix)

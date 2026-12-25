@@ -66,6 +66,10 @@ export class Water {
     const { heightMeters, chop, ripples, whitecaps, streaks } = this.state;
     const { uSeaScale, uChopSlope, uRipple, uCaps, uSurf } = this.uniforms;
     uSeaScale[0] = openDepth(heightMeters);
+    uSeaScale[3] = this.state.swell.reduce(
+      (sum, { x, z, amplitude }) => sum + (amplitude * amplitude * (x * x + z * z)) / 2,
+      0,
+    );
     uChopSlope.set(chop);
     uRipple.set([ripples, this.causes.mirror, streaks * whitecaps * 4, 0]);
     uCaps[0] = deviationOf(whitecaps);

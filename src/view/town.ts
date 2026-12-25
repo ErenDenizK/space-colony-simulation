@@ -644,11 +644,13 @@ export class Town {
 
   /**
    * Lays the lamps on the water for an eye. Far windows are drawn as points larger than they are,
-   * so their paths have to be as bright as those points. `perRadian` is in device pixels.
+   * so their paths have to be as bright as those points. `perRadian` is in device pixels. By day,
+   * when it is not `dark`, there are no paths.
    */
-  mirrorLamps(eye: Vector3, perRadian: number, pixelRatio: number): void {
+  mirrorLamps(dark: boolean, eye: Vector3, perRadian: number, pixelRatio: number): void {
     const { uSeaLamp, uSeaLampLight } = this.own;
-    this.own.uSeaLamps = this.seaLamps.length;
+    this.own.uSeaLamps = dark ? this.seaLamps.length : 0;
+    if (!dark) return;
     this.seaLamps.forEach(({ center, color, area, single, heading }, i) => {
       const pixels = (single * perRadian * perRadian) / center.distanceToSquared(eye);
       const spark = SPARK_WIDTH * SPARK_WIDTH * pixelRatio * pixelRatio;
