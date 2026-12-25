@@ -172,7 +172,13 @@ function describeWeakPower(context: ColonyContext, demand: number, generation: n
     const label = STRUCTURE_TYPES[main.kind].label.toLowerCase();
     return `Each ${label} gives only ${Math.round(output)} kW here, and the colony needs ${Math.round(demand)} kW.`;
   }
-  return `The colony needs ${Math.round(demand)} kW and can make only ${Math.round(generation)} kW.`;
+  const balance = `The colony needs ${Math.round(demand)} kW and can make only ${Math.round(generation)} kW.`;
+  const alone =
+    main.kind === 'reactor' && counts.every((item) => item === main || item.count === 0);
+  if (alone && state.supply.nextShipDay === null && main.count > 1) {
+    return `${balance} It lives on the ${main.count} reactors from the ship, and no more will come.`;
+  }
+  return balance;
 }
 
 function explainPowerShortage(context: ColonyContext): EventCause[] {

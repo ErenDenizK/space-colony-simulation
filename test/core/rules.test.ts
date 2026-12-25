@@ -27,6 +27,7 @@ import { societySystem } from '../../src/core/colony/systems/society.ts';
 import { DAYS_PER_YEAR, STEP_DAYS } from '../../src/core/colony/types.ts';
 import { createExperiment } from '../../src/core/experiment.ts';
 import { generatePlanet } from '../../src/core/planet/generate.ts';
+import type { PlanetParameters } from '../../src/core/planet/parameters.ts';
 import { findPreset } from '../../src/core/planet/presets.ts';
 
 function landed(id: string, seed = 1, changes = {}) {
@@ -287,13 +288,13 @@ describe('the report of an ending', () => {
 
 describe('the trail of an ending', () => {
   it('does not blame one death among many for an empty store', () => {
-    // A leaf rust came back for seventeen years, but the trail once ended at one old patient.
-    const { chain } = writeReport(runColony(createExperiment(generatePlanet(1310), 3)));
+    // A crop disease comes back here eighteen times. In a case like it, the trail once ended at one old patient.
+    const { chain } = writeReport(runColony(createExperiment(generatePlanet(1312), 3)));
     const texts = chain.map((step) => step.text);
-    expect(texts.some((text) => text.includes('leaf rust'))).toBe(true);
+    expect(texts.some((text) => text.includes('strange wilt'))).toBe(true);
     expect(texts).not.toContain('Some illnesses cannot be healed here.');
-    // The many returns of the rust are told once at each end.
-    expect(texts.filter((text) => text.includes('leaf rust')).length).toBeLessThanOrEqual(2);
+    // The many returns of the wilt are told once at each end.
+    expect(texts.filter((text) => text.includes('strange wilt')).length).toBeLessThanOrEqual(2);
   });
 });
 
@@ -499,5 +500,39 @@ describe('one seed', () => {
     const names = (planet: typeof mars) =>
       foundColony(createExperiment(planet, 4)).state.people.map((person) => person.name);
     expect(names(heavier)).toEqual(names(mars));
+  });
+});
+
+describe('power on a hard world', () => {
+  const settle = (edits: Partial<PlanetParameters>) => {
+    const mars = findPreset('mars');
+    const planet = { ...mars, parameters: { ...mars.parameters, ...edits } };
+    return foundColony(createExperiment(planet, 1));
+  };
+
+  it('never comes from machines that need more hands than they feed', () => {
+    // Far from the sun, a heat well on Mars gives 9 kW. Fourteen of them once took every engineer.
+    const { state } = settle({ orbitAu: 12 });
+    expect(structuresOf(state, 'heat-well')).toHaveLength(0);
+    expect(structuresOf(state, 'reactor').length).toBeGreaterThan(1);
+  });
+
+  it('comes from reactors where the night outlasts every battery', () => {
+    const { state } = settle({ rotationHours: 1000 });
+    expect(structuresOf(state, 'reactor').length).toBeGreaterThan(0);
+  });
+});
+
+describe('air that people can breathe', () => {
+  it('leaves the oxygen plants at home', () => {
+    const mars = findPreset('mars');
+    const air = { co2: 0.0004, n2: 0.79, o2: 0.2096, h2: 0, ch4: 0 };
+    const parameters = { ...mars.parameters, massEarth: 1, orbitAu: 1, pressureBar: 1, air };
+    const context = foundColony(createExperiment({ ...mars, parameters }, 1));
+    expect(context.facts.breathable).toBe(true);
+    expect(structuresOf(context.state, 'oxygen-plant')).toHaveLength(0);
+    for (let i = 0; i < 40; i += 1) stepColony(context);
+    expect(context.state.shortages.oxygen).toBeUndefined();
+    expect(living(context.state).length).toBeGreaterThan(20);
   });
 });

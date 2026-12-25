@@ -34,9 +34,10 @@ What our helpers returned in batch 1 (**ours**):
 |---|---|---|
 | Collecting planet data | Sonnet 5.6, medium | Good lists with links. Many values came from search excerpts, so they still need opening |
 | Describing the model from the code | Opus 5.6, medium | The best value of all: a usable document, and about 25 real errors on the way |
-| Using the page as a stranger | Opus 5.6, high | Three times, 38 findings, nearly all right. The explanation of a finding was sometimes wrong. Send a new stranger each time: each one saw what the others had walked past |
+| Using the page as a stranger | Opus 5.6, high | Four times, about 46 findings, nearly all right. The explanation of a finding was sometimes wrong. Send a new stranger each time: each one saw what the others had walked past |
 | Reviewing pictures | Opus 5.6, high | Few findings, nearly all worth fixing |
 | Breaking the simulation | Opus 5.6, high | 12 findings, all confirmed, each with a script. It moved one number in small steps and found cliffs that hundreds of random runs had hidden |
+| Checking the documents against the code | Opus 5.6, high | 10 findings in 11 minutes, all confirmed: labels that claimed too much, and limits that only one kind of settlement had |
 | Reviewing code | Opus 5.6, high | 15 findings, 14 of them right, each with a script that proves it. Ask for the scripts: they test the fixes as well |
 
 ## Writing a task
@@ -98,7 +99,7 @@ A lesson about how to work may be changed freely. The owner's decisions and the 
 - **Let someone describe it from the code.** A document that states every rule makes nonsense visible that tests never asked about. Do it before balancing, not after. (2026-12-25)
 - **Suspect the setup before the rules.** When many cases fail alike, first check what they share: a random key, a seed, an old result file. (2026-12-25)
 - **Move one number in small steps.** Random runs show averages. A slow walk along one parameter shows cliffs, and a cliff is nearly always a loop that feeds itself. (2026-12-25)
-- **Run every setting at both ends.** The same luck, twice, with one value changed. If the outcomes agree, the setting is decoration. (2026-12-25)
+- **Run every setting at both ends, on every kind of world.** The same luck, twice, with one value changed. If the outcomes agree, the setting is decoration. If a colony lives where none could, a limit is missing. Random runs hardly ever reach the ends. (2026-12-25)
 - **Reproduce a finding, then look for its cause yourself.** Reviewers see well and explain less well. (2026-12-25)
 - **Hand the running page to a stranger early.** After a few hours, the builder no longer sees what cannot be understood. (2026-12-25)
 - **A style cannot rescue weak objects.** Three visual styles over the same rough models all looked cheap up close. Improve the object first. (2026-12-25)

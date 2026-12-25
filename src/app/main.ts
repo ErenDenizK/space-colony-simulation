@@ -156,13 +156,17 @@ for (const [key, label] of [
 }
 
 const factList = make('dl', { class: 'facts' });
+const origins = make('p', {
+  class: 'origins',
+  text: 'These six are derived from the values below.',
+});
 const warnings = make('div', { class: 'warnings' });
 const planetRows = make('div');
 const INVITATION = `Settle this planet and watch ${YEARS} years pass. Every person has a name, and nobody knows how it ends.`;
 const OLD_LINK =
   'This link was made with older rules. The planet is the same, but its story may have changed.';
 const purpose = make('p', { class: 'purpose' });
-pages.planet.append(factList, warnings, purpose, planetRows);
+pages.planet.append(factList, origins, warnings, purpose, planetRows);
 
 const story = new Story((target) => {
   playing = false;
@@ -323,9 +327,11 @@ function showFacts(): void {
         ? 'No sun rises'
         : p.tidallyLocked
           ? 'Never ends'
-          : p.rotationHours > 72
-            ? `${spoken(p.rotationHours / 24)} days`
-            : `${spoken(p.rotationHours)} hours`,
+          : site.dayHours <= 0
+            ? 'None in this season'
+            : site.dayHours > 72
+              ? `${spoken(site.dayHours / 24)} days`
+              : `${spoken(site.dayHours)} hours`,
     ],
     ['Year', facts.yearDays === null ? 'None' : `${spoken(facts.yearDays)} days`],
   ];
@@ -344,7 +350,7 @@ function showFacts(): void {
 function buildColonyPage(): void {
   begun.replaceChildren(
     make('h3', { text: 'What the first ship brings' }),
-    colonyControls(colony, seed, (next, luck) => {
+    colonyControls(colony, defaultColony(base, seed), seed, (next, luck) => {
       colony = { ...next, name: luck === seed ? next.name : defaultColony(planet, luck).name };
       seed = luck;
       forget();

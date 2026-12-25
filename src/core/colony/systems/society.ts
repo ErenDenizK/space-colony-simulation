@@ -164,10 +164,15 @@ function deadIn(state: ColonyState, cause: EventCause): number {
 
 function grievances(context: ColonyContext): EventCause[] {
   const { state } = context;
-  const causes: EventCause[] = Object.values(state.shortages)
-    .sort((a, b) => b.depth - a.depth)
+  // Cold and hunger weigh more than a crowded house, however crowded it is.
+  const causes: EventCause[] = Object.entries(state.shortages)
+    .map(([kind, shortage]) => ({
+      event: shortage.event,
+      weight: HARDSHIP[kind as ShortageKind] * clamp(0.25 + shortage.depth, 0, 1),
+    }))
+    .sort((a, b) => b.weight - a.weight)
     .slice(0, 2)
-    .map((shortage) => ({ event: shortage.event }));
+    .map(({ event }) => ({ event }));
   // The worst day counts, not the last one.
   const worst = recentEvents(state, ['death'], 400, Infinity).reduce<EventCause | null>(
     (best, cause) => (best && deadIn(state, best) >= deadIn(state, cause) ? best : cause),

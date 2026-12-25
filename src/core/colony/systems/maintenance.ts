@@ -37,17 +37,24 @@ export function wearFactor(context: ColonyContext): { factor: number; reason: st
   const { facts, experiment, state } = context;
   const site = facts.site;
   const parameters = experiment.planet.parameters;
-  if (site.kind === 'floating') {
-    return facts.clouds === 'acid'
-      ? { factor: 1.5, reason: 'Acid in the cloud eats at every seal.' }
-      : { factor: 1.2, reason: 'Nothing on a platform ever hangs still.' };
-  }
   const dust =
     facts.water === 'sea' || site.pressureBar < 0.0005
       ? 0
       : 0.35 * clamp(parameters.hazeOpticalDepth * state.environment.dustFactor, 0, 2);
   const cold = 0.2 * Math.max(0, (260 - site.temperatureKelvin) / 100);
-  const heat = 0.7 * Math.max(0, (305 - site.temperatureKelvin) / -100);
+  const heat = 0.7 * Math.max(0, (site.temperatureKelvin - 305) / 100);
+  if (site.kind === 'floating') {
+    const base = facts.clouds === 'acid' ? 1.5 : 1.2;
+    const reason =
+      Math.max(heat, cold) > base - 1
+        ? heat > cold
+          ? 'The heat ages everything.'
+          : 'In this cold, metal turns brittle.'
+        : facts.clouds === 'acid'
+          ? 'Acid in the cloud eats at every seal.'
+          : 'Nothing on a platform ever hangs still.';
+    return { factor: base + heat + cold, reason };
+  }
   const swing = 0.15 * clamp(site.temperatureSwingKelvin / 100, 0, 1);
   const largest = Math.max(dust, cold, heat, swing);
   const reason =

@@ -30,6 +30,7 @@ import {
 } from '../content.ts';
 import {
   DAYS_PER_YEAR,
+  STEP_DAYS,
   type ColonyContext,
   type ColonyState,
   type ColonySystem,
@@ -77,6 +78,11 @@ function costPerKilowatt(context: ColonyContext, kind: StructureKind): number {
   const { facts, state } = context;
   const output = plannedOutput(context, kind);
   if (output < 3) return Infinity;
+  // Fifteen kilowatts keep one person alive. When more than one hand in six has to look after
+  // the machines that make them, nobody is left to eat, build, or repair.
+  const crewShare =
+    Object.values(STRUCTURE_TYPES[kind].crew).reduce((sum, days) => sum + days, 0) / STEP_DAYS;
+  if ((crewShare * 15) / output > 1 / 6) return Infinity;
   const price = (item: StructureKind): number => {
     const type = STRUCTURE_TYPES[item];
     const scarce = state.stocks.electronics < 1_200 ? 3 : 1;
@@ -85,7 +91,10 @@ function costPerKilowatt(context: ColonyContext, kind: StructureKind): number {
       type.parts / 4_000 +
       (scarce * electronicsFor(state, item)) / 180 +
       materialFor(context, item) / 20_000;
-    return effort * (24 / type.lifetimeYears);
+    // A machine that needs a hand every day costs more than the work of building it.
+    const crew = Object.values(type.crew).reduce((sum, days) => sum + days, 0);
+    const running = (crew * (24 * DAYS_PER_YEAR)) / STEP_DAYS / 400;
+    return effort * (24 / type.lifetimeYears) + 0.5 * running;
   };
   let cost = price(kind);
   if (kind === 'solar-field') {
@@ -111,6 +120,20 @@ export function bestGenerator(context: ColonyContext): StructureKind | null {
     }
   }
   return best;
+}
+
+/**
+ * Whether power is hard to win here: nothing gives much, or only the sun does and the night is
+ * longer than any battery that a first ship could carry.
+ */
+export function isPoorInPower(context: ColonyContext): boolean {
+  const { site } = context.facts;
+  const best = bestGenerator(context);
+  if (best === null || generatorOutput(context.facts, best) < 25) return true;
+  return (
+    best === 'solar-field' &&
+    (site.panelLight * site.seasons.winterLight < 60 || site.nightHours > 60)
+  );
 }
 
 export function assessNeeds(context: ColonyContext): Need[] {
@@ -146,8 +169,10 @@ export function assessNeeds(context: ColonyContext): Need[] {
   const daily = dailyNeeds(context);
   add(
     'oxygen-plant',
-    Math.ceil((daily.oxygen * growth * margin) / (OXYGEN_PLANT_OUTPUT * 0.8)) +
-      (caution > 0.35 ? 1 : 0),
+    facts.breathable
+      ? 0
+      : Math.ceil((daily.oxygen * growth * margin) / (OXYGEN_PLANT_OUTPUT * 0.8)) +
+          (caution > 0.35 ? 1 : 0),
     6,
     `The colony breathes and leaks ${Math.round(daily.oxygen)} kg of oxygen a day.`,
     shortageCause(state, 'oxygen'),

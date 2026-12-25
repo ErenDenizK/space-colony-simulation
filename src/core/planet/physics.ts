@@ -113,6 +113,9 @@ export interface PlanetFacts {
   /** Vertical optical depth from gas alone at 650, 550, and 450 nm. */
   rayleighOpticalDepth: readonly [number, number, number];
 
+  /** Whether people can breathe the air at the site as it is. */
+  breathable: boolean;
+
   water: WaterState;
   clouds: CloudKind;
   /** Energy to win one kilogram of clean water. */
@@ -260,7 +263,9 @@ function deriveWaterEnergy(
       // be caught and cleaned.
       return clouds === 'acid' ? 4.5 : 1.6;
     case 'scarce':
-      return 9;
+      // Baked out of dry ground: warming 100 kg of rock by 400 K for one liter takes about 9 kWh,
+      // and the rest is digging and lost heat.
+      return 16;
   }
 }
 
@@ -275,6 +280,22 @@ function cosmicDose(columnGrams: number, magneticField: number, hasStar: boolean
   // The wind of a star keeps out part of the rays between the stars (our estimate).
   const open = hasStar ? 336 : 336 * 2.3;
   return open * shield * (1 - 0.45 * clamp(magneticField, 0, 1));
+}
+
+/**
+ * People need between about 0.16 and 0.4 bar of oxygen, fall ill from one hundredth of a bar of
+ * carbon dioxide, and grow numb from about 3.5 bar of nitrogen. Methane or hydrogen would burn.
+ */
+function isBreathable(air: AirMix, pressureBar: number, clouds: CloudKind): boolean {
+  const oxygen = air.o2 * pressureBar;
+  return (
+    clouds !== 'acid' &&
+    oxygen >= 0.16 &&
+    oxygen <= 0.4 &&
+    air.co2 * pressureBar < 0.01 &&
+    air.n2 * pressureBar < 3.5 &&
+    air.h2 + air.ch4 < 0.04
+  );
 }
 
 export function derivePlanet(parameters: PlanetParameters): PlanetFacts {
@@ -412,6 +433,7 @@ export function derivePlanet(parameters: PlanetParameters): PlanetFacts {
     scaleHeightKilometers,
     columnGrams,
     rayleighOpticalDepth,
+    breathable: isBreathable(air, site.pressureBar, clouds),
     water,
     clouds,
     waterKilowattHoursPerKilogram: deriveWaterEnergy(

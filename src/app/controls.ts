@@ -11,7 +11,8 @@ import {
   type PlanetParameters,
   type Provenance,
 } from '../core/planet/parameters.ts';
-import { GAS_NAMES } from '../core/planet/physics.ts';
+import { whyIdle } from '../core/planet/idle.ts';
+import { derivePlanet, GAS_NAMES } from '../core/planet/physics.ts';
 import { make, spoken } from './dom.ts';
 
 /** A visitor's own value counts as invented, and the page says whose it is. */
@@ -28,6 +29,8 @@ interface RowOptions {
   whole?: boolean;
   origin: Origin | null;
   source?: string | undefined;
+  /** Says why moving the slider would change nothing, or null. */
+  idle?: () => string | null;
   /** Runs while the control moves, and once more when it rests. */
   change: (value: number, resting: boolean) => void;
 }
@@ -81,30 +84,15 @@ function row(options: RowOptions): HTMLElement {
     },
   });
   const origin = make('span', { class: 'row-origin' });
-  const showOrigin = (kind: Origin | null, source?: string): void => {
-    origin.replaceChildren();
-    if (kind === null) return;
-    if (kind === 'yours') origin.append('Your value.');
-    else if (source && /^https?:/.test(source)) {
-      const words = kind[0]!.toUpperCase() + kind.slice(1);
-      origin.append(
-        `${words}, `,
-        make('a', {
-          text: new URL(source).hostname.replace(/^www\./, ''),
-          attributes: { href: source, target: '_blank', rel: 'noreferrer' },
-        }),
-        '.',
-      );
-    } else origin.append(`${kind[0]!.toUpperCase()}${kind.slice(1)}.`);
-  };
-  showOrigin(options.origin, options.source);
+  const effect = make('span');
+  showOrigin(origin, options.origin, options.source);
 
   const say = (): string => `${number.textContent} ${options.unit}`;
   const update = (resting: boolean): void => {
     const value = fromStep(Number(slider.value));
     number.textContent = spoken(value);
     slider.setAttribute('aria-valuetext', say());
-    if (options.origin !== null) showOrigin('yours');
+    if (options.origin !== null) showOrigin(origin, 'yours');
     options.change(value, resting);
   };
   slider.setAttribute('aria-valuetext', say());
@@ -114,7 +102,7 @@ function row(options: RowOptions): HTMLElement {
   const detail = make(
     'div',
     { class: 'row-detail' },
-    make('div', {}, slider, make('p', { text: options.effect + ' ' }, origin)),
+    make('div', {}, slider, make('p', {}, effect, ' ', origin)),
   );
   detail.inert = true;
   const head = make(
@@ -141,19 +129,57 @@ function row(options: RowOptions): HTMLElement {
     toggle(opening);
   });
   head.addEventListener('fold', () => toggle(false));
+  const explain = (): void => {
+    const idle = options.idle?.() ?? null;
+    effect.textContent = idle ? `${options.effect} ${idle}` : options.effect;
+    node.classList.toggle('idle', idle !== null);
+  };
+  node.addEventListener('explain', explain);
+  explain();
   return node;
 }
 
-function choice(
-  label: string,
-  effect: string,
-  value: boolean,
-  change: (value: boolean) => void,
-): HTMLElement {
-  const box = make('input', { attributes: { type: 'checkbox' }, title: effect });
-  box.checked = value;
-  box.addEventListener('change', () => change(box.checked));
-  return make('label', { class: 'row row-choice' }, make('span', { text: label }), box);
+/** Writes where a value comes from, with a link to its source. */
+function showOrigin(place: HTMLElement, kind: Origin | null, source?: string): void {
+  place.replaceChildren();
+  if (kind === null) return;
+  const word = kind === 'yours' ? 'Your value' : `${kind[0]!.toUpperCase()}${kind.slice(1)}`;
+  if (kind === 'yours' || !source || !/^https?:/.test(source)) {
+    place.append(`${word}.`);
+    return;
+  }
+  place.append(
+    `${word}, `,
+    make('a', {
+      text: new URL(source).hostname.replace(/^www\./, ''),
+      attributes: { href: source, target: '_blank', rel: 'noreferrer' },
+    }),
+    '.',
+  );
+}
+
+function choice(options: {
+  label: string;
+  effect: string;
+  value: boolean;
+  origin: Origin;
+  source?: string | undefined;
+  change: (value: boolean) => void;
+}): HTMLElement {
+  const box = make('input', { attributes: { type: 'checkbox' } });
+  const origin = make('span', { class: 'row-origin' });
+  showOrigin(origin, options.origin, options.source);
+  box.checked = options.value;
+  box.addEventListener('change', () => {
+    showOrigin(origin, 'yours');
+    options.change(box.checked);
+  });
+  return make(
+    'div',
+    { class: 'row row-switch' },
+    make('label', { class: 'row-choice' }, make('span', { text: options.label }), box),
+    make('p', {}, make('span', { text: options.effect }), ' ', origin),
+  );
 }
 
 export type ParameterChange = (parameters: PlanetParameters, resting: boolean) => void;
@@ -167,7 +193,10 @@ export function planetControls(planet: Planet, base: Planet, change: ParameterCh
   const apply = (changes: Partial<PlanetParameters>, resting: boolean): void => {
     current = { ...current, ...changes };
     change(current, resting);
+    facts = derivePlanet(current);
+    for (const child of node.querySelectorAll('.row')) child.dispatchEvent(new Event('explain'));
   };
+  let facts = derivePlanet(current);
   const node = make('div', { class: 'controls' });
   for (const group of GROUPS) {
     node.append(make('h3', { text: group.label }));
@@ -182,6 +211,7 @@ export function planetControls(planet: Planet, base: Planet, change: ParameterCh
               ? provenance.basis
               : 'yours',
           source: provenance.source,
+          idle: () => whyIdle(definition.key, current, facts),
           change: (value, resting) =>
             apply(
               { [definition.key]: value } as Partial<Record<NumericParameterKey, number>>,
@@ -192,12 +222,17 @@ export function planetControls(planet: Planet, base: Planet, change: ParameterCh
     }
     if (group.key === 'star') {
       node.append(
-        choice(
-          'One side always faces the star',
-          'The day lasts forever on one side, and the night on the other.',
-          planet.parameters.tidallyLocked,
-          (value) => apply({ tidallyLocked: value }, true),
-        ),
+        choice({
+          label: 'One side always faces the star',
+          effect: 'The day lasts forever on one side, and the night on the other.',
+          value: planet.parameters.tidallyLocked,
+          origin:
+            planet.parameters.tidallyLocked === base.parameters.tidallyLocked
+              ? (planet.provenance.tidallyLocked?.basis ?? 'invented')
+              : 'yours',
+          source: planet.provenance.tidallyLocked?.source,
+          change: (value) => apply({ tidallyLocked: value }, true),
+        }),
       );
     }
     if (group.key === 'air') {
@@ -227,6 +262,7 @@ export function planetControls(planet: Planet, base: Planet, change: ParameterCh
 
 export function colonyControls(
   colony: ColonyParameters,
+  base: ColonyParameters,
   seed: number,
   change: (colony: ColonyParameters, seed: number) => void,
 ): HTMLElement {
@@ -237,6 +273,8 @@ export function colonyControls(
     change(current, luck);
   };
   const share = (value: number): number => value * 100;
+  const originOf = (key: keyof ColonyParameters): Origin =>
+    colony[key] === base[key] ? 'invented' : 'yours';
   return make(
     'div',
     { class: 'controls' },
@@ -248,7 +286,7 @@ export function colonyControls(
       ...COLONY_LIMITS.crew,
       logarithmic: true,
       whole: true,
-      origin: null,
+      origin: originOf('crew'),
       change: (crew) => apply({ crew }),
     }),
     row({
@@ -258,7 +296,7 @@ export function colonyControls(
       value: colony.cargoTonnes,
       ...COLONY_LIMITS.cargoTonnes,
       logarithmic: true,
-      origin: null,
+      origin: originOf('cargoTonnes'),
       change: (cargoTonnes) => apply({ cargoTonnes }),
     }),
     row({
@@ -269,7 +307,7 @@ export function colonyControls(
       minimum: 0,
       maximum: 100,
       whole: true,
-      origin: null,
+      origin: originOf('caution'),
       change: (value) => apply({ caution: value / 100 }),
     }),
     row({
@@ -280,7 +318,7 @@ export function colonyControls(
       minimum: 0,
       maximum: 100,
       whole: true,
-      origin: null,
+      origin: originOf('ambition'),
       change: (value) => apply({ ambition: value / 100 }),
     }),
     row({
@@ -291,7 +329,7 @@ export function colonyControls(
       minimum: 0,
       maximum: 100,
       whole: true,
-      origin: null,
+      origin: originOf('training'),
       change: (value) => apply({ training: value / 100 }),
     }),
     row({

@@ -112,7 +112,8 @@ export const healthSystem: ColonySystem = {
       const natural = 0.000062 * exp(0.086 * age) * (1.7 - 0.85 * care);
       const infant = age < 1 ? 0.004 + 0.035 * (1 - care) : 0;
       const weakness = person.health < 0.35 ? 0.6 * (0.35 - person.health) : 0;
-      const cancer = age > 28 ? ((person.doseMilliSievert / 1000) * 0.05) / 28 : 0;
+      // Five percent for each sievert, spread over the fifty years after the age of 28.
+      const cancer = age > 28 ? ((person.doseMilliSievert / 1000) * 0.05) / 50 : 0;
       const yearly = natural + infant + weakness + cancer;
       if (fate < chanceWithin(yearly, STEP_DAYS)) {
         const cause = cancer > natural + weakness ? 'cancer' : age > 66 ? 'old age' : 'illness';

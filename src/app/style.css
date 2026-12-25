@@ -188,6 +188,20 @@ h3 {
   color: var(--quiet);
 }
 
+.origins {
+  margin-top: 12px;
+  color: var(--quiet);
+}
+
+.row-switch p {
+  padding-bottom: 12px;
+  color: var(--quiet);
+}
+
+.idle .row-head {
+  color: var(--quiet);
+}
+
 .purpose {
   margin-top: 18px;
 }
@@ -205,8 +219,7 @@ h3 {
   color: var(--text);
 }
 
-.row,
-.row-choice {
+.row {
   border-bottom: 1px solid var(--line);
 }
 

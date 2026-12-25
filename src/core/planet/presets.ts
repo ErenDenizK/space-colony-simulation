@@ -179,7 +179,8 @@ const TRAPPIST_PARAMETERS: PlanetParameters = {
 };
 
 const TRAPPIST_SOURCES: Sources = {
-  starMassSolar: measured(AGOL_2021),
+  // From the light of the star, and from orbits. About four fifths sure in the second digit.
+  starMassSolar: derived(AGOL_2021),
   systemAgeGigayears: derived('https://en.wikipedia.org/wiki/TRAPPIST-1'),
   orbitAu: measured('https://en.wikipedia.org/wiki/TRAPPIST-1e'),
   eccentricity: derived('https://en.wikipedia.org/wiki/TRAPPIST-1e'),
@@ -202,7 +203,7 @@ const STARLESS_PARAMETERS: PlanetParameters = {
   ironShare: 0.35,
   waterShare: 0.03,
   internalHeat: 0.26,
-  magneticField: 1.2,
+  magneticField: 1,
   pressureBar: 0.6,
   air: { co2: 0.05, n2: 0.87, o2: 0, h2: 0.08, ch4: 0 },
   hazeOpticalDepth: 0.18,
@@ -220,9 +221,7 @@ const STARLESS_PARAMETERS: PlanetParameters = {
 
 const STARLESS_SOURCES: Sources = {
   starMassSolar: theoretical('https://arxiv.org/abs/2310.07502'),
-  massEarth: theoretical('https://arxiv.org/abs/1102.1108'),
   internalHeat: theoretical('https://arxiv.org/abs/1102.1108'),
-  air: theoretical('https://www.nature.com/articles/21811'),
 };
 
 export const PRESETS: readonly Planet[] = [

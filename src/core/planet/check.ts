@@ -112,10 +112,19 @@ export function checkPlanet(parameters: PlanetParameters, facts: PlanetFacts): P
         message: 'The air at this height is too thin to carry a settlement.',
       });
     }
-  } else if (facts.site.temperatureKelvin > 420) {
+    // Nitrogen and heavier gases turn to rain long before 60 K. Hydrogen does not.
+    if (facts.site.temperatureKelvin < 60 && facts.meanMolarMass > 10) {
+      issues.push({
+        severity: 'impossible',
+        message: `At ${Math.round(facts.site.temperatureKelvin)} K, the air at this height would freeze and fall.`,
+      });
+    }
+  }
+  if (facts.site.temperatureKelvin > 420) {
+    const place = facts.site.kind === 'floating' ? 'The air at this height' : 'The ground';
     issues.push({
       severity: 'impossible',
-      message: `The ground is ${Math.round(facts.site.temperatureKelvin)} K hot. No machine lasts there, so nobody can settle.`,
+      message: `${place} is ${Math.round(facts.site.temperatureKelvin)} K hot. No machine lasts there, so nobody can settle.`,
     });
   } else if (facts.site.pressureBar > 60) {
     issues.push({

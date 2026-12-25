@@ -69,9 +69,9 @@ export function dailyNeeds(context: ColonyContext): DailyNeeds {
   // Crops give back the oxygen that eating them uses, but only while they grow.
   const fromCrops = Math.min(eaters, dailyHarvest(context) / FOOD_USE) * OXYGEN_USE * 0.75;
   const ration = 1 - 0.3 * state.society.rationing;
-  const breath = Math.max(0.05 * eaters, eaters * OXYGEN_USE - fromCrops);
+  const breath = facts.breathable ? 0 : Math.max(0.05 * eaters, eaters * OXYGEN_USE - fromCrops);
   return {
-    oxygen: breath + leak,
+    oxygen: facts.breathable ? 0 : breath + leak,
     breath,
     water: eaters * WATER_LOSS * ration + greenhouses * GREENHOUSE_WATER,
     food: eaters * FOOD_USE * ration,
@@ -332,7 +332,7 @@ function blameForHunger(context: ColonyContext, daily: DailyNeeds): EventCause[]
 function sealRooms(context: ColonyContext, daily: DailyNeeds): void {
   const { state } = context;
   const days = state.stocks.oxygen / Math.max(daily.oxygen, 1e-6);
-  if (!state.site.sealed && days < 14) {
+  if (!state.site.sealed && daily.oxygen > 0 && days < 14) {
     state.site.sealed = true;
     record(state, {
       kind: 'decision',

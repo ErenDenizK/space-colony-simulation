@@ -145,7 +145,7 @@ export const PARAMETER_DEFINITIONS: readonly ParameterDefinition[] = [
     unit: 'billion years',
     minimum: 0.3,
     maximum: 12,
-    effect: 'Young stars flare more often. Old planets have cooled.',
+    effect: 'Young stars flare more often. A planet does not cool with it. Set its heat below.',
     group: 'star',
   },
   {
@@ -229,8 +229,8 @@ export const PARAMETER_DEFINITIONS: readonly ParameterDefinition[] = [
     label: 'Magnetic field',
     unit: 'times Earth',
     minimum: 0,
-    maximum: 3,
-    effect: 'Shelter from radiation.',
+    maximum: 1,
+    effect: 'Shelter from radiation. A stronger field than Earth’s would help no further.',
     group: 'body',
   },
   {

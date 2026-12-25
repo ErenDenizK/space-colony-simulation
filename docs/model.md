@@ -74,7 +74,7 @@ A calibration factor multiplies a general relation so that a real planet comes o
 | Frozen air | Each gas is capped at its vapor pressure over ice | Carbon dioxide: theoretical fit from [James et al., quoted here][james]. Others: our estimates | Frost is spread evenly; there are no polar caps |
 | Pressure and temperature with height | Dry adiabat, eased by moisture | Derived; the heat capacities are approximate | Too warm at 52 km on Venus if the Venera 4 value holds |
 | Light through haze and cloud | Clouds only scatter, by Eddington's two-stream solution. Dust also absorbs. Low light takes a longer way. Upright panels on a locked planet get the beam and half of the bright sky | Theoretical form. The dust term is fitted, from memory, to what Opportunity's panels got in 2018 | 3% of the light at the Mars site arrives at τ = 10.8. The angle is one value for the whole year |
-| Color of the sky | Rayleigh depth scaled from [Earth][rayleigh] by the amount and kind of gas | Theoretical; ratios from [measured cross sections][cross-sections], except oxygen and methane, which are ours | Argon isn't a gas here; Mars counts it as nitrogen |
+| Color of the sky | Rayleigh depth scaled from [Earth][rayleigh] by the amount and kind of gas | Theoretical; ratios from [measured cross sections][cross-sections], except oxygen and methane, which are ours | Argon isn't a gas here; Mars counts it as nitrogen, so its 4.7% is two measured shares added up |
 | Day and night | From rotation and orbit. A tilt above 90° means backward spin. Winds of 250 km/h carry a floating settlement around its planet if that is faster than the day | Derived. The wind is that of [Venus at 54 km, 69 m/s][vega], and gives 6.3 days there | The same wind blows on every planet. On a locked planet, a floating settlement stands still |
 | Seasons, `planet/seasons.ts` | Kepler's equation and day length at the site; 24 samples a year | Derived light; invented response of temperature | None for years under 60 days. Mars swings by 24 K, but its light falls only 10% below the mean |
 | Storms | Ground: more often with air, dryness, and wind. Depth is 1.5 + 0.35 × wind, times a strength of 0.4 to 2.8, usually near 0.86. Dry ground gives dust; elsewhere a storm is thicker cloud | Invented | Mars gets 0.27 a year, usually τ near 3.4 and at most 11.1. A global storm comes [every 3 to 4 Martian years][mars-storm]; peaks of 8.5 and [10.8][mars-storm-peak] were reported |
@@ -82,18 +82,18 @@ A calibration factor multiplies a general relation so that a real planet comes o
 | Flares | More from small and young stars. The strength is star mass × distance^−1.2, at most 12 times that of the Sun at Earth. Air and a magnetic field weaken it | Invented; the TRAPPIST-1 rate, 2.5 a year, is near the [reported 4][trappist] for the strongest | TRAPPIST-1e gets 6.2 times the Sun's effect at Earth, an estimate that nothing checks |
 | Quakes and impacts | Quakes follow internal heat and mass. An airless site loses a building every 1,250 years | Invented; the impact rate is estimated from small craters on the Moon, without a source here | The impact rate doesn't grow with the settlement |
 | Ground heat | Temperature gradient is heat flow divided by 2.5 W/m/K | Derived; Earth gives 35 K/km against [25 to 30][gradient] | One rock everywhere; no volcanoes |
-| Water | Sea, ice, ground ice, cloud droplets, or scarce, from 0.01 to 9 kWh/kg | Theoretical for ice. 4.5 for acid droplets, 1.6 for others, and 9 for scarce are invented | Mars needs 0.85 kWh/kg; studies give [about 0.75][rodwell] to [2.8][ice-one] |
+| Water | Sea, ice, ground ice, cloud droplets, or scarce, from 0.01 to 16 kWh/kg | Theoretical for ice. 4.5 for acid droplets, 1.6 for others, and 16 for scarce are invented; warming 100 kg of dry rock by 400 K for one liter takes about 9 kWh | Mars needs 0.85 kWh/kg; studies give [about 0.75][rodwell] to [2.8][ice-one] |
 
 ### Sites and imagined planets
 
-A site is on the ground or afloat. Clouds count as acid where carbon dioxide dominates and the ground is above 450 K; otherwise they are mild. Acid clouds make machines wear 1.5 times as fast, and mild ones 1.2 times. A floating site gets its water from droplets, and has hardly any where the planet has no clouds. It also feels a calm 1.5 m/s wind and never changes its height unless it falls.
+A site is on the ground or afloat. Clouds count as acid where carbon dioxide dominates and the ground is above 450 K; otherwise they are mild. Acid clouds make machines wear 1.5 times as fast, and mild ones 1.2 times; heat and cold add to that as on the ground. No settlement is possible above 420 K, on the ground or afloat. A floating site gets its water from droplets, and has hardly any where the planet has no clouds. It also feels a calm 1.5 m/s wind and never changes its height unless it falls.
 
 On a locked planet, clouds gather below the star: the site at TRAPPIST-1e has about half of the mean cloud. The code credits a simplified Yang et al. 2013, which isn't in our research files. Panels there get 75 W/m², against 150 W/m² on Mars and 621 W/m² at the Venus site.
 
 Two presets are more imagined than measured:
 
 - **TRAPPIST-1e:** mass, orbit, and star are [measured or derived][agol]. The air is invented. Webb [can't yet tell][jwst] whether there is any.
-- **The starless planet:** it has 46 K at the surface and 0.05 bar of mostly hydrogen, above frozen nitrogen. [Stevenson's][stevenson] warm starless worlds need 100 to 10,000 bar. Its internal heat fits the [Steppenwolf][steppenwolf] scaling for its mass and younger age.
+- **The starless planet:** it has 46 K at the surface and 0.05 bar of mostly hydrogen, above frozen nitrogen. [Stevenson's][stevenson] warm starless worlds need 100 to 10,000 bar, so its air and its mass are invented. Its internal heat fits the [Steppenwolf][steppenwolf] scaling for its mass and younger age.
 
 `planet/generate.ts` draws the star first, then light, mass, gases, water, and a site. `planet/check.ts` rejects draws that break a rule:
 
@@ -111,7 +111,7 @@ Systems are in `src/core/colony/systems`. What can be built, and its masses, lab
 
 | System and file | Numbers that matter most | Label and source |
 |---|---|---|
-| Air, `life-support.ts` | 0.84 kg of oxygen per person and day; 7 kWh and 1.125 kg of water per kilogram made | Theoretical: planning values of [0.82][oxygen] to [0.89 kg][simoc]. The energy is from memory; the physical floor is 5 kWh. The water ratio is derived |
+| Air, `life-support.ts` | 0.84 kg of oxygen per person and day; 7 kWh and 1.125 kg of water per kilogram made | Theoretical: planning values of [0.82][oxygen] to [0.89 kg][simoc]. The energy is from memory; the physical floor is 5 kWh. The water ratio is derived. Where people can breathe the air outside, nobody makes oxygen: 0.16 to 0.4 bar of oxygen, less than 0.01 bar of carbon dioxide, less than 3.5 bar of nitrogen |
 | | Each room leaks 0.35 kg a day times the relative pressure difference from 0.6 bar. Crops return up to 75% of breathing, in proportion to the harvest | Invented |
 | Water, `life-support.ts` | 0.9 kg per person and day lost for good, 22 kg per greenhouse | Invented, and pessimistic: the space station [recovers 98%][water], which would lose less than 0.1 kg |
 | Food, `life-support.ts` | 0.62 kg of dry food per person and day; a 600 m² greenhouse feeds 12 | Theoretical: [0.62 kg][food] and [about 50 m² per person][area] |
@@ -119,7 +119,7 @@ Systems are in `src/core/colony/systems`. What can be built, and its masses, lab
 | Crop disease, `farm.ts` | 0.045 outbreaks a year at four greenhouses, taking 25% to 80% of the harvest for 80 to 210 days. For three years afterward, the same disease can return, 0.42 times a year where nobody knows better | Invented. No closed farm ran long enough to know |
 | Power, `power.ts` | 1.7 kW per person; 80 kW of lamps per greenhouse; life support first, then farms, then industry | Living power is invented. The lamps match [0.2 kW/m² for 16 hours][lamps], an illustrative assumption |
 | | Solar field: 2,000 m² at 24%. On Mars, 72 kW | Invented. On dry ground with air, output falls to 55% when no engineer is left to wipe off dust. Measured losses are [0.2% a sol][panel-dust]; here dust doesn't build up over time |
-| | Reactor: 150 kW for 14 years, about 80 kg of imports per kW | Optimistic: a study has [40 kW, 6.6 tonnes, and 8 years][reactor], or 165 kg per kW |
+| | Reactor: 150 kW for 14 years, about 80 kg of imports per kW, and 64 kg packed for the first ship | Optimistic: a study has [40 kW, 6.6 tonnes, and 8 years][reactor], or 165 kg per kW |
 | | Battery bank: 1,000 kWh from 3.1 tonnes of parts | About 320 Wh/kg, twice the [150 to 200 Wh/kg][battery] of flown packs |
 | | Heat well: 3.5 km deep, half the Carnot limit, at most 260 kW. A worn well falls to 30%, until it is drilled deeper | Derived form, invented size and cooling |
 | | Wind turbine: 900 m² rotor, 33% efficient, 1.9 for gusts | Derived form, invented size |
@@ -128,13 +128,13 @@ Systems are in `src/core/colony/systems`. What can be built, and its masses, lab
 | | 4.5% of landings fail; strong gravity cuts the landed share by exp(−(g − 3.7)/20) | Invented. The direction is physical, but air is ignored |
 | | Support at home drifts with morale. A cut skips whole windows, and 22% of cuts end the ships for good | Invented |
 
-The first ship is part of `foundColony`. Its stores aim at 640 days of food, 130 kg of water and 70 days of oxygen per person, 3 tonnes of parts plus 110 kg per person, and 420 kg of electronics plus 26 kg per person. All are invented. The crew is 23 to 41 years old, with skills that vary around its training. An overloaded ship carries less of each. Robots are said to have worked for two years, so the first buildings cost their machines plus only 8% of their local material, even on a floating site.
+The first ship is part of `foundColony`. Its stores aim at 640 days of food, 130 kg of water and 70 days of oxygen per person, 3 tonnes of parts plus 110 kg per person, and 420 kg of electronics plus 26 kg per person. All are invented. Reactors come along where the sun is weak, the night lasts more than 60 hours, or nothing else gives 25 kW a piece: 11 kW per person, or 17 where nothing else will ever make power. The crew is 23 to 41 years old, with skills that vary around its training. An overloaded ship carries less of each. Robots are said to have worked for two years, so the first buildings cost their machines plus only 8% of their local material, even on a floating site.
 
 ### Work and machines
 
 | System and file | Numbers that matter most | Label and source |
 |---|---|---|
-| Labor, `labor.ts` | 6.2 working days in ten; age 16 to 72 at full or reduced strength; 55% output outside one's trade | Invented. Work slows above 10 m/s². Low gravity has no effect here |
+| Labor, `labor.ts` | 6.2 working days in ten; from age 16, with three quarters of their strength after 62 and a quarter of it after 72; 55% output outside one's trade | Invented. Work slows above 10 m/s². Low gravity has no effect here |
 | Industry, `industry.ts` | Per day at full output: foundry 330 kg, workshop 22 kg, electronics works 1.5 kg | Invented. The foundry's 3.3 kWh/kg is near a [NASA sintering figure of 1.8 to 2.6][sintering] |
 | | An isolated colony may build an electronics works from 30 people | Invented, and the most generous assumption of all. Real chips need a vast supply chain |
 | Storms, `environment.ts` | On the ground, the pressure of gusts at 2.5 times the mean wind, relative to 1,000 Pa. A storm as strong as a hurricane makes turbines fail 13 times as often and accidents four times as likely | Derived pressure, invented effects |
@@ -144,7 +144,7 @@ The first ship is part of `foundColony`. Its stores aim at 640 days of food, 130
 | | Without electronics, a vital machine may be improvised: 2.5 times the parts, a 10% to 35% chance per step, slower work | Invented |
 | | Each machine lasts 0.5 to 1.9 times its normal life, by luck; reactors don't vary, and a repair brings them no new fuel | Invented |
 | | Broken or less vital structures yield 40% of their parts, less when worn. After 900 days a broken one is given up | Invented |
-| Building, `construction.ts` | Spare hands finish projects; 160 (balloon) to 2,600 (electronics works) person-days each | Invented |
+| Building, `construction.ts` | Spare hands finish projects; 160 (battery bank) to 2,600 (electronics works) person-days each | Invented |
 | Planning, `planner.ts` | Every 30 days the council ranks needs by urgency, keeps reserves, and picks the cheapest power source. It plans 2% (careless) to 32% (careful) more air and water than people need, and 8% to 16% more power and food. A careful one also adds power that runs through storms. Generators and workshops become urgent when the works stand still or parts run low, and when nothing gets built for years, the council spends more of its reserve | Invented. It follows no plan beyond the next shortage |
 | Retreat, `retreat.ts` | When people fill less than 68% of the beds and engineers are short, surplus buildings close, and 45% of their parts are kept, less when worn | Invented |
 | Water deposit, `chronicle.ts` | 4,000 tonnes plus 90,000 times the ice share, then a new and costlier one: the work grows by 0.3 times the root of the number of fields used up. Poorer ground makes a plant win less for the same power. Where people dig for water, luck multiplies the effort by 0.65 to 1.6 for the whole run | Invented |
@@ -154,7 +154,7 @@ The first ship is part of `foundColony`. Its stores aim at 640 days of food, 130
 | System and file | Numbers that matter most | Label and source |
 |---|---|---|
 | Death, `health.ts` | Risk grows by 8.6% per year of age and doubles about every eight years; care lowers it | Theoretical form (Gompertz), invented constants |
-| Radiation, `health.ts` | 24% of the site's dose reaches people, 62 mSv a year on Mars; 5% cancer deaths per sievert, spread over 28 years | The share is invented. The risk is from memory. For comparison, the [career limit is 600 mSv][limit], which nobody enforces here. |
+| Radiation, `health.ts` | 24% of the site's dose reaches people, 62 mSv a year on Mars; 5% cancer deaths per sievert, spread over the 50 years after age 28 | The share is invented. The risk is from memory. For comparison, the [career limit is 600 mSv][limit], which nobody enforces here. |
 | Flares, `environment.ts` | An ordinary flare gives people behind walls 45 mSv at Earth's distance without air; after the first great one, shelters cut the dose to 35%. The chance of death reaches one half at 4 Sv in one flare. Currents also burn out machines with long cables | Invented, except that the lethal dose is from memory |
 | Accidents, `health.ts` | 0.11% a year, times trade, outside danger, storms, fatigue, and skill. As knowledge grows, accidents and leaks kill fewer people, down to 0.4 times as many | Invented, and about eight times [US mining at 0.014%][mining] before the multipliers |
 | Outbreaks, `health.ts` | 0.045 a year at 30 people, more in crowds and after a ship; 20 to 70 days | Invented |
@@ -165,9 +165,9 @@ The first ship is part of `foundColony`. Its stores aim at 640 days of food, 130
 | Homes, `population.ts` | Five beds a house, eight at worst. Partners and their children under 18 move as one household, and single people leave a crowded house first | Invented |
 | Morale, `society.ts` | Rests near 0.68, lowered by shortages, grief, rationing, darkness, isolation, and by empty streets: 0.2 times the square of the share of people lost since the best of the last 20 years. Raised by family | Invented |
 | Strikes, `society.ts` | From 30 people when morale is at most 0.36; half the work stops for 20 to 60 days. Then the next council gets 900 days | Invented |
-| Leaving, `society.ts` | If a ship is due, a vote can pass when morale is below 0.26, the population has halved, or spares have been short for 400 days. If the ship brings those spares, people vote again and may stay | Invented |
+| Leaving, `society.ts` | If a ship is due, a vote can pass when morale is below 0.26; below 0.5 once half of the people are gone; or below 0.52 in a town of fewer than 150 whose spares have been short for 400 days. If the ship brings those spares, people vote again and may stay | Invented |
 | Knowledge, `society.ts` | One number from 0 to 1. Experts and schools raise it toward what they can hold between them: 0.35 + 0.65 × (1 − exp(−experts / 24)). Above that, it fades by up to 4.5% a year of the difference | Theoretical. That small, cut-off groups lose crafts is an [idea from anthropology][tasmania] that others [dispute][vaesen]; the numbers are invented. Knowledge improves harvests, power, work, and repairs |
-| Caution, `society.ts` | Disasters raise it; quiet years pull it back toward the council's wish over about 11 years | Invented |
+| Caution, `society.ts` | Disasters raise it; quiet years pull it back toward three quarters of the council's wish over about 11 years | Invented |
 | Elections, `council.ts` | First in year 5, then every 7 years, after a leader's death, and after a strike; at least 12 people. While food, air, water, or warmth is short, a deputy leads and the vote waits up to three years. The winner changes caution and ambition | Invented |
 
 `burden.ts` names the heaviest burden behind a shortage of parts or electronics, such as weak generators, strong gravity, or fast growth. It only explains; it changes no state.
@@ -180,7 +180,7 @@ We checked each item against the code.
 
 - **The planet doesn't answer.** A colony can't change the air, water, or climate. The weather is storms, a slow dust drift, and a slow temperature drift. There is no rain, snow, changing wind, volcano, or moon.
 - **One settlement, in one place.** It never moves, splits, or meets another. There are no trips, vehicles, trade, or migration between worlds. Ships are deliveries.
-- **Air is only oxygen.** Carbon dioxide buildup, nitrogen losses, and fire are missing.
+- **Air is only oxygen.** A planet either has air that people can breathe or it does not; nothing lies between. Carbon dioxide buildup, nitrogen losses, and fire are missing.
 - **Disease isn't an epidemic model.** During an outbreak, everyone has the same chance in each step. Nobody infects anyone, and nobody becomes immune.
 - **No genetics.** Parents, children, and siblings don't become couples, but inbreeding has no cost. This hides a known limit on small populations.
 - **Hardly any politics.** Elections change two numbers, caution and ambition. There are no parties, laws, money, crime, or war in the colony. A war at home is only a reason for fewer ships.
@@ -197,7 +197,7 @@ We checked each item against the code.
 2. **Change it.** Name the source in a comment, or say that the number is invented. Use the functions in `src/core/math.ts`; a lint rule bans the engine's own. Change stocks with `move`, and give every event a cause.
 3. **Test it.** Run `npm test`. Add the case that showed the problem to `rules.test.ts`.
 4. **Compare many runs** before and after, with the same seeds.
-5. **Update this document.** Raise `RULES_VERSION` in `engine.ts`, now 6, if old experiments no longer replay.
+5. **Update this document.** Raise `RULES_VERSION` in `engine.ts`, now 10, if old experiments no longer replay.
 
 | Test in `test/core` | What it guards |
 |---|---|

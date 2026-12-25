@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { checkPlanet } from '../../src/core/planet/check.ts';
 import { generatePlanet } from '../../src/core/planet/generate.ts';
+import { whyIdle } from '../../src/core/planet/idle.ts';
 import {
   NO_CALIBRATION,
   PARAMETER_DEFINITIONS,
@@ -171,5 +172,34 @@ describe('impossible edits', () => {
     const parameters = { ...findPreset('mars').parameters, siteAltitudeKilometers: 20 };
     const issues = checkPlanet(parameters, derivePlanet(parameters));
     expect(issues.some((issue) => issue.severity === 'impossible')).toBe(true);
+  });
+});
+
+describe('a settlement afloat', () => {
+  it('cannot hang in air that would melt its machines', () => {
+    const venus = findPreset('venus').parameters;
+    const low = { ...venus, siteAltitudeKilometers: 5 };
+    const issues = checkPlanet(low, derivePlanet(low));
+    expect(issues.some((issue) => issue.severity === 'impossible')).toBe(true);
+  });
+});
+
+describe('a value that is said to change nothing', () => {
+  const planets = [...PRESETS, ...Array.from({ length: 40 }, (_, i) => generatePlanet(9100 + i))];
+
+  it('changes nothing for the settlement', () => {
+    let checked = 0;
+    for (const planet of planets) {
+      const facts = derivePlanet(planet.parameters);
+      for (const { key, minimum, maximum } of PARAMETER_DEFINITIONS) {
+        if (key === 'supplyCargoTonnes') continue;
+        if (whyIdle(key, planet.parameters, facts) === null) continue;
+        for (const value of [minimum, maximum]) {
+          checked += 1;
+          expect(derivePlanet({ ...planet.parameters, [key]: value }), key).toEqual(facts);
+        }
+      }
+    }
+    expect(checked).toBeGreaterThan(20);
   });
 });

@@ -26,7 +26,7 @@ import { laborSystem } from './systems/labor.ts';
 import { lifeSupportSystem } from './systems/life-support.ts';
 import { buoyancy, liftSystem } from './systems/lift.ts';
 import { maintenanceSystem } from './systems/maintenance.ts';
-import { assessNeeds, bestGenerator, plannerSystem } from './systems/planner.ts';
+import { assessNeeds, bestGenerator, isPoorInPower, plannerSystem } from './systems/planner.ts';
 import { addPerson, assignHomes, populationSystem } from './systems/population.ts';
 import { powerSystem } from './systems/power.ts';
 import { societySystem } from './systems/society.ts';
@@ -45,7 +45,7 @@ import {
 } from './types.ts';
 
 /** The rules of this version. Raise it when old experiments no longer replay. */
-export const RULES_VERSION = 9;
+export const RULES_VERSION = 10;
 
 /** Every system, in the order in which it runs. A new system is one more line. */
 export const SYSTEMS: readonly ColonySystem[] = [
@@ -181,7 +181,7 @@ export function foundColony(experiment: Experiment): ColonyContext {
   const stores = {
     food: colony.crew * FOOD_USE * 640,
     water: colony.crew * 130,
-    oxygen: colony.crew * OXYGEN_USE * 70,
+    oxygen: facts.breathable ? 0 : colony.crew * OXYGEN_USE * 70,
     parts: 3_000 + colony.crew * 110,
     electronics: 420 + colony.crew * 26,
   };
@@ -203,8 +203,10 @@ export function foundColony(experiment: Experiment): ColonyContext {
 
   // A world without a good source of power gets reactors from the first cargo.
   const darkestLight = facts.site.panelLight * facts.site.seasons.winterLight;
-  if (bestGenerator(context) === null || darkestLight < 60) {
-    const wanted = clamp(Math.round((colony.crew * 11) / 150), 1, 6);
+  if (darkestLight < 60 || isPoorInPower(context)) {
+    // Where nothing else will ever make power, the reactors have to carry the whole colony.
+    const kilowatts = bestGenerator(context) === null ? 17 : 11;
+    const wanted = clamp(Math.round((colony.crew * kilowatts) / 150), 1, 12);
     const kits = Math.min(wanted, Math.floor((cargo * 0.7) / FIRST_KIT_KILOGRAMS));
     state.supply.reactorKits = kits;
     cargo -= kits * FIRST_KIT_KILOGRAMS;

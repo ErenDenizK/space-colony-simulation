@@ -106,7 +106,7 @@ function drawParameters(seed: number, attempt: number): PlanetParameters {
     ironShare: clamp(random.normal(0.3, 0.1), 0.05, 0.65),
     waterShare,
     internalHeat: 0.05,
-    magneticField: random.chance(0.4) ? 0 : random.logBetween(0.05, 2),
+    magneticField: random.chance(0.4) ? 0 : random.logBetween(0.05, 1),
     pressureBar: 0,
     air: { co2: 1, n2: 0, o2: 0, h2: 0, ch4: 0 },
     hazeOpticalDepth: 0,
