@@ -487,6 +487,12 @@ export class Telling {
   secondsAt(day: number): number {
     return along(this.points, 'day', 'at', day);
   }
+
+  /** The time at which a moment that is told on this day has been read. */
+  afterReading(day: number): number {
+    const start = this.points.findLastIndex((point) => point.day <= day);
+    return this.points[Math.min(start + 1, this.points.length - 1)]!.at;
+  }
 }
 
 function along<A extends string, B extends string>(

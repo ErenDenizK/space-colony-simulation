@@ -1,0 +1,155 @@
+/**
+ * The one person whom a visitor gets to know, and the sentence about them that moves away from
+ * them as the years pass: from their family, to the few who came with them, to how many of the
+ * town still knew them.
+ */
+
+import { DAYS_PER_YEAR, type ColonyState, type Person } from '../core/colony/types.ts';
+
+/** Years in which somebody is told with their family, in a town and in a small village. */
+const FAMILY_YEARS = 8;
+const VILLAGE_YEARS = 25;
+/** Up to this many people, everyone knows everyone by name. */
+const VILLAGE = 60;
+/** Years in which a death, or a flight home, is still news. */
+const NEWS_YEARS = 3;
+/** Children below this age do not remember somebody who is gone, as in `systems/rules.ts`. */
+const MEMORY_YEARS = 5;
+
+/**
+ * The youngest of those who land. It is known on the first day, so it gives nothing away: this
+ * person may lead the town one day, or die in the first year.
+ */
+export function known(state: ColonyState): Person | null {
+  let youngest: Person | null = null;
+  for (const person of state.people)
+    if (isFounder(person) && person.bornDay > (youngest?.bornDay ?? -Infinity)) youngest = person;
+  return youngest;
+}
+
+export function isFounder({ arrivedDay, bornHere }: Person): boolean {
+  return arrivedDay <= 0 && !bornHere;
+}
+
+/** Everyone who came with the first ship, whatever became of them. */
+export function foundersOf(state: ColonyState): Person[] {
+  return state.people.filter(isFounder);
+}
+
+const first = (person: Person): string => person.name.split(' ')[0]!;
+
+const isHere = ({ arrivedDay, end }: Person, day: number): boolean =>
+  arrivedDay <= day && (end === null || end.day > day);
+
+const homeOn = ({ homes }: Person, day: number): number | null =>
+  homes.findLast((home) => home.day <= day)?.house ?? null;
+
+/** Who of the closest family shares a home with somebody, in words, or who else of it is here. */
+function familyOf(state: ColonyState, person: Person, day: number): string {
+  const { female } = person;
+  const bond = person.partners.findLast(
+    ({ from, until }) => from <= day && (until === null || until > day),
+  );
+  const mate = bond ? state.people[bond.id]! : null;
+  const children = person.children
+    .map((id) => state.people[id]!)
+    .filter((child) => isHere(child, day));
+  const house = homeOn(person, day);
+  const isNear = (other: Person): boolean => house !== null && homeOn(other, day) === house;
+  const home: string[] = [];
+  if (mate && isHere(mate, day)) home.push(first(mate));
+  const near = children.filter(isNear);
+  const [child] = near;
+  if (child && near.length === 1)
+    home.push(`${female ? 'her' : 'his'} ${child.female ? 'daughter' : 'son'} ${first(child)}`);
+  else if (child) home.push(`${near.length} children`);
+  if (home.length > 0) return ` and lives with ${home.join(' and ')}.`;
+  const [grown] = children;
+  if (grown && children.length === 1)
+    return `. ${female ? 'Her' : 'His'} ${grown.female ? 'daughter' : 'son'} ${first(grown)} lives here too.`;
+  if (grown) return `. ${children.length} children of ${female ? 'hers' : 'his'} live here too.`;
+  return state.people.some((other) => other !== person && isHere(other, day))
+    ? ' and has no family here.'
+    : ' and lives here alone.';
+}
+
+/** Living descendants of somebody. */
+function heirsOf(state: ColonyState, { children }: Person, day: number): number {
+  const line = new Set<number>();
+  const open = [...children];
+  while (open.length > 0) {
+    const id = open.pop()!;
+    if (line.has(id)) continue;
+    line.add(id);
+    open.push(...state.people[id]!.children);
+  }
+  return [...line].filter((id) => isHere(state.people[id]!, day)).length;
+}
+
+/** What is left of somebody in the town once they are gone. */
+function memoryOf(
+  state: ColonyState,
+  person: Person,
+  here: readonly Person[],
+  day: number,
+  before: number,
+): string {
+  const { female } = person;
+  const end = person.end!;
+  const her = female ? 'her' : 'him';
+  const people = here.length;
+  const knew = here.filter(
+    ({ arrivedDay, bornDay }) =>
+      arrivedDay <= end.day && bornDay <= end.day - MEMORY_YEARS * DAYS_PER_YEAR,
+  ).length;
+  if (knew === 0) {
+    const heirs = heirsOf(state, person, day);
+    const line =
+      heirs === 0
+        ? ''
+        : heirs === people
+          ? ` Everyone here descends from ${her}.`
+          : ` ${heirs} of the ${people} people ${heirs === 1 ? 'descends' : 'descend'} from ${her}.`;
+    return `Nobody here has met ${first(person)}.${line}`;
+  }
+  const isNews = end.day > before || day - end.day < NEWS_YEARS * DAYS_PER_YEAR;
+  const whom = isNews ? her : first(person);
+  const count =
+    people === 1
+      ? `The last one here knew ${whom}.`
+      : knew === people
+        ? `Everyone here knew ${whom}.`
+        : `Of ${people} people, ${knew === 1 ? 'one' : knew} knew ${whom}.`;
+  if (!isNews) return count;
+  const year = Math.floor(end.day / DAYS_PER_YEAR);
+  const when = year === 0 ? 'the first year' : `year ${year}`;
+  return `${first(person)} ${end.kind === 'left' ? 'went home' : 'died'} in ${when}. ${count}`;
+}
+
+/**
+ * One or two sentences about somebody on a day, or nothing once the settlement is empty. `before`
+ * is the last day of which the reader was told, so that nobody is gone without a word.
+ */
+export function knownLine(
+  state: ColonyState,
+  person: Person,
+  day: number,
+  before = Infinity,
+): string {
+  const here = state.people.filter((other) => isHere(other, day));
+  if (here.length === 0) return '';
+  if (!isHere(person, day)) return memoryOf(state, person, here, day, before);
+  const age = Math.floor((day - person.bornDay) / DAYS_PER_YEAR);
+  const hasFamily =
+    person.partners.some(({ from }) => from <= day) ||
+    person.children.some((id) => state.people[id]!.bornDay <= day);
+  if (day < DAYS_PER_YEAR && !hasFamily)
+    return `The youngest of the ${foundersOf(state).length} who came is ${person.name}, ${age}.`;
+  const familyYears = here.length <= VILLAGE ? VILLAGE_YEARS : FAMILY_YEARS;
+  if (day < familyYears * DAYS_PER_YEAR)
+    return `${first(person)} is ${age}${familyOf(state, person, day)}`;
+  const founders = here.filter(isFounder).length;
+  return founders === 1
+    ? `${first(person)}, ${age}, is the last here who came with the first ship.`
+    : `${first(person)}, ${age}, is one of ${founders} here who came with the first ship.`;
+}

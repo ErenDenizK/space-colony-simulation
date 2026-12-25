@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { known } from '../../src/app/known.ts';
 import { findLives, lifeOf, whatRemains } from '../../src/app/lives.ts';
 import { runColony } from '../../src/core/colony/engine.ts';
 import { createExperiment } from '../../src/core/experiment.ts';
@@ -13,6 +14,8 @@ describe('lives worth following', () => {
       expect(lives.length).toBeGreaterThan(0);
       expect(new Set(lives.map(({ person }) => person)).size).toBe(lives.length);
       for (const { hook } of lives) expect(hook).not.toBe('');
+      // Whom the visitor met on the first evening can always be followed.
+      expect(lives.map(({ person }) => person)).toContain(known(state)!.id);
     }
   });
 
