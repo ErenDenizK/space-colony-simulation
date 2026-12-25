@@ -76,3 +76,12 @@ An entry is a few lines: what happened, why, and what it cost or saved. Name the
 - **Browsers disagree on basic math.** Chrome's and Safari's engines returned slightly different values for sine, exponential, and logarithm. In a toy colony, stocks differed in 94 of 100 seeds after 100 colony years. Found by measuring, before any core existed.
 - **Style sketches were stopped halfway and still settled the direction.** Three of five planned styles were enough to choose from (Opus 5.6).
 - **A long planning phase left few results that run.** The throwaway simulation test ended without an answer. The next batch therefore builds, and keeps its plan to one page.
+
+## 2026-12-25: The extension drill
+
+- **A stranger needed eleven files for one building.** `docs/architecture.md` names three. The other eight, six of them in systems that the compiler never complains about, were found by searching for `'school'`. A building that is missing from `power.ts` quietly draws no power, and one that is missing from `planner.ts` is never built at all. The diary is in `drill.md`.
+- **The promise that events are data is not true.** The brief says worlds, structures, technologies and event rules are versioned files. Events are code in systems, and `EventKind` is a closed union. Nobody had noticed because nobody from outside had tried.
+- **A system cannot remember anything on its own.** Dust in the lungs needed one field on `Person` and one line in `population.ts`, against the promise that a system is its module and its registration.
+- **The container cannot reach the sources.** `nssdc.gsfc.nasa.gov`, `en.wikipedia.org`, `ntrs.nasa.gov` and `arxiv.org` all answer 403 through the proxy, so a new preset's values can only come from search excerpts. Half an hour went into that, and four sources in the first commit were DOIs written from memory, which the next commit had to correct. A document should say that links in `docs/model.md` cannot be opened from inside.
+- **The nitrogen caught a new building at once.** The common hall holds 1,400 cubic meters, three houses' worth, and the first version let a council on a world without nitrogen build one, which broke a ten-year-old test. The planner now asks for six years of nitrogen before a hall. The test was right.
+- **A full century in a test file costs a minute under load.** A 100-year run that took 10 seconds alone took 61 in a file that had already run five tests, one second over vitest's limit. Keep integration runs at 70 years.
