@@ -342,10 +342,10 @@ void main() {
   // From orbit a wall is thinner than a pixel. Its light would break up into dashes.
   // Towers of cloud would look like a crust, so of a deck only the slow swells remain.
   n = normalize(mix(n, up, mix(0.5, 0.86, uCloudWorld) * smoothstep(9000.0, 34000.0, away)));
-  Craters craters = cratersAt(planet, turned(eye), turned(uStarDirection), turned(n), away / uPixelsPerRadian);
-  // Beside the town, a smooth map of the land hides the edges of the triangles.
-  // A fallen block is a body of its own and keeps its sides.
+  // A fallen block is a body of its own and keeps its sides. They say nothing about the land around it.
   bool block = vCover.w > 0.5;
+  Craters craters = cratersAt(planet, turned(eye), turned(uStarDirection), turned(block ? up : n), away / uPixelsPerRadian);
+  // Beside the town, a smooth map of the land hides the edges of the triangles.
   float near = uLayHalf > 0.0 && !block ? smoothstep(0.95, 0.7, max(abs(vPosition.x), abs(vPosition.z)) / uLayHalf) : 0.0;
   near *= 1.0 - craters.touched;
   if (near > 0.0) {

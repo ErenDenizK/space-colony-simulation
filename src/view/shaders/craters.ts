@@ -219,13 +219,15 @@ Craters cratersAt(vec3 place, vec3 eye, vec3 star, vec3 land, float near) {
     vec3 q = v / real;
     float ahead = dot(q, toStar);
     float beside = r * r - ahead * ahead;
-    float crest = craterProfile(1.0, deep, round_, 0.0, 1.0).x * tall;
     float clears = -1.0;
+    float past = 1.0;
     if (r < 1.0) clears = -ahead + sqrt(max(1.0 - beside, 0.0));
     else if (ahead < 0.0) {
+      // From outside, it meets the rim, or passes beside it over ground that is lower.
       clears = -ahead - sqrt(max(1.0 - beside, 0.0));
-      crest *= beside < 1.0 ? 1.0 : 1.0 / (beside * sqrt(beside));
+      past = sqrt(max(beside, 1.0));
     }
+    float crest = craterProfile(past, deep, round_, 0.0, 1.0).x * tall;
     // Whatever stands higher here gets out of the shadows of the larger ones, and a hole deeper into
     // them. But where the hole has taken away the very rim that casts the shadow, it brings no more.
     float exit_ = max(clears, 0.0) * radius;
@@ -302,7 +304,8 @@ float raysAt(vec3 place) {
     float r = length(v) / radius;
     if (r > 16.0) continue;
     vec3 up = uRays[i].xyz;
-    vec3 out_ = normalize(v - up * dot(v, up));
+    vec3 level = v - up * dot(v, up);
+    vec3 out_ = level / max(length(level), 1e-3);
     float ray = textureLod(uNoise, out_ * 0.9 + float(i) * 0.37, 0.0).r;
     float fine = textureLod(uNoise, out_ * 2.7 + float(i) * 0.19, 0.0).g;
     float torn = texture(uNoise, place / (radius * 6.0)).a;
