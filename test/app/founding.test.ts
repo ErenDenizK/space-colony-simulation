@@ -45,11 +45,18 @@ describe('the world that a landing names', () => {
     expect(lineOf(findPreset('trappist-1e'), { homeOrbitAu: 0.05 })).toContain('star');
   });
 
-  it('comes after what the visitor has decided', () => {
-    const planet = findPreset('mars');
-    const { state } = foundColony(createExperiment(planet, 1, { crew: 90, cargoTonnes: 60 }));
-    const line = foundingLine(state, planet.parameters, derivePlanet(planet.parameters));
-    expect(line).toContain('The ship was small for so many people');
+  it('comes after what the visitor has decided, and only after that', () => {
+    const line = (id: string, crew?: { crew: number; cargoTonnes: number }): string => {
+      const planet = findPreset(id);
+      const { state } = foundColony(createExperiment(planet, 1, crew));
+      return foundingLine(state, planet.parameters, derivePlanet(planet.parameters));
+    };
+    const crowded = { crew: 90, cargoTonnes: 60 };
+    for (const id of ['mars', 'maren'])
+      expect(line(id, crowded)).toContain('The ship was small for so many people');
+    // The log of a landing also names what lies below. That has to compete with the rest.
+    for (const { id, parameters } of PRESETS)
+      expect(line(id)).toBe(foundingFacts(parameters, derivePlanet(parameters))[0]!.text);
   });
 });
 

@@ -9,6 +9,7 @@
 import { spokenDays } from '../core/colony/colony.ts';
 import type { ColonyState } from '../core/colony/types.ts';
 import { clamp } from '../core/math.ts';
+import { describeBelow } from '../core/planet/below.ts';
 import type { PlanetParameters } from '../core/planet/parameters.ts';
 import type { PlanetFacts } from '../core/planet/physics.ts';
 import { suitFor } from '../core/planet/suit.ts';
@@ -69,6 +70,8 @@ export function foundingFacts(parameters: PlanetParameters, facts: PlanetFacts):
     5 * (1 - site.outsideShare),
     'The giant fills this sky with rays. People have to live below, and machines work outside.',
   );
+  const below = describeBelow(facts);
+  add(below !== null, 3.6, `${below} A short well finds plenty of heat for power.`);
   add(
     weighs > 1.3,
     2 + 5 * (weighs - 1.2),
@@ -155,7 +158,11 @@ export function foundingLine(
   facts: PlanetFacts,
 ): string {
   const landing = state.log.find(({ kind }) => kind === 'landing');
-  for (const cause of landing?.causes ?? [])
-    if ('fact' in cause && cause.fact !== EVERYWHERE) return cause.fact;
+  const below = describeBelow(facts);
+  for (const cause of landing?.causes ?? []) {
+    if (!('fact' in cause) || cause.fact === EVERYWHERE) continue;
+    // The world itself is weighed below, together with everything else about it.
+    if (below === null || !cause.fact.startsWith(below)) return cause.fact;
+  }
   return foundingFacts(parameters, facts)[0]?.text ?? '';
 }
