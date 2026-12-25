@@ -1,0 +1,372 @@
+/** Water: long waves that lift the surface, short ones that bend the light, and what they mirror. */
+
+import { CHOP_LAYERS, FAR_LAYERS, SWELL_WAVES } from '../sea.ts';
+
+/** Number of lamps on the shore that lie on the water. `Town` picks them. */
+export const SEA_LAMPS = 24;
+
+/** The long waves. Kept word for word in step with `swellAt` in `src/view/sea.ts`. */
+export const SWELL = /* glsl */ `
+#define WAVES ${SWELL_WAVES}
+uniform vec4 uWave[WAVES]; // wave vector along x and z, amplitude in meters, angle at the origin
+uniform vec4 uSeaScale; // depth from which the swell runs free, step of the mesh per meter, its least step, unused
+
+float freeSwell(float depth) { return smoothstep(0.0, uSeaScale.x, depth); }
+
+/** Height of the water. Waves that the triangles are too coarse to draw are left out. */
+float swellHeight(vec2 at, float depth, float grid) {
+  float height = 0.0;
+  for (int i = 0; i < WAVES; i++) {
+    vec4 w = uWave[i];
+    float number = length(w.xy);
+    float angle = dot(w.xy, at) + w.w;
+    height += w.z * (cos(angle) + 0.5 * w.z * number * cos(2.0 * angle)) * smoothstep(2.1, 1.05, number * grid);
+  }
+  return height * freeSwell(depth);
+}
+`;
+
+/** Everything that makes the look of the water. Needs `AIR` and `LIGHT`. */
+export const WATER = /* glsl */ `
+#define CHOPS ${CHOP_LAYERS}
+#define FARS ${FAR_LAYERS}
+#define SEA_LAMPS ${SEA_LAMPS}
+uniform sampler2D uChop; // slope along and across the wind, height, square of the slope
+uniform vec4 uChopPlace[CHOPS + FARS]; // axis along the wind over the width of a tile, offset; the last two stand for the long waves
+uniform vec4 uChopSlope; // mean square slope of each layer
+uniform vec4 uRipple; // mean square slope of the smallest waves, share mirrored from above, foam streaks, unused
+uniform vec4 uCaps; // where whitecaps begin, in deviations; their share; unused; time, as a share of a long while
+uniform vec2 uSeaWind; // direction in which the wind blows
+uniform vec3 uSwallow; // light that the water swallows per meter
+uniform vec4 uSeaLamp[SEA_LAMPS]; // place, area
+uniform vec4 uSeaLampLight[SEA_LAMPS]; // color, direction that the window faces
+uniform int uSeaLamps;
+uniform float uSeaLampGain;
+uniform float uPixelsPerRadian;
+
+/** Noise without any detail smaller than \`foot\`, a share of its width. */
+vec4 noiseAt(vec3 q, float foot) { return textureLod(uNoise, q, log2(max(foot * 64.0, 1.0))); }
+
+/** Cloud cover as in \`cloudField\`, over a wider place. */
+float cloudBlurred(vec3 onSphere, float level) {
+  float edge = 1.0 - uCloud.x;
+  float n = textureLod(uCloudMap, cloudPlace(onSphere), level).r;
+  float soft = 0.05 * level;
+  return smoothstep(edge - 0.06 - soft, edge + 0.4 + soft * 0.5, n);
+}
+
+/** Light of the sky from one direction, seen from the ground. The same sum as in the air pass, in few steps. */
+vec3 skyToward(vec3 from, vec3 ray, float spread) {
+  const int STEPS = 5;
+  float top = uRadius + uAirTop;
+  float r0 = length(from);
+  float b = dot(from, ray);
+  float reach = -b + sqrt(max(b * b - r0 * r0 + top * top, 0.0));
+  float cosine = dot(ray, uStarDirection) * (1.0 - min(4.0 * spread * spread, 0.3));
+  vec3 phaseHaze = hazePhase(cosine);
+  float phaseGas = 3.0 / (16.0 * PI) * (1.0 + cosine * cosine);
+
+  // Clouds count as one thin sheet.
+  float cloudAt = 1e9;
+  vec3 cloudLight = vec3(0.0);
+  float cloudKept = 1.0;
+  if (uCloud.x > 0.0) {
+    float height = mix(uCloud.z, uCloud.w, 0.35);
+    float shell = uRadius + height;
+    cloudAt = -b + sqrt(max(b * b - r0 * r0 + shell * shell, 0.0));
+    vec3 q = from + ray * cloudAt;
+    vec3 up = q / length(q);
+    float sine = dot(up, uStarDirection);
+    // Waves blur what they mirror, and most of all a low, distant cloud.
+    float texel = 6.283 * uRadius / float(textureSize(uCloudMap, 0).x);
+    float cover = cloudBlurred(up * uRadius, log2(max(cloudAt * (0.06 + 2.5 * spread) / texel, 1.0)));
+    float depth = uCloud.y * (uCloud.w - uCloud.z);
+    cloudKept = 1.0 - cover * (1.0 - exp(-depth * 0.8));
+    // Thin edges in front of the star burn, and thick bellies are gray.
+    float through = exp(-cover * depth * 0.4);
+    vec3 direct = starlightAt(uCloud.w, sine) * (0.055 + through * 0.5 * lobe(0.6, cosine));
+    cloudLight = uCloudColor * (uStarLight * (direct + skyAt(height, sine) / PI * 0.75) + uNight * 0.7) * (1.0 - cloudKept);
+  }
+
+  vec3 light = vec3(0.0);
+  vec3 kept = vec3(1.0);
+  float before = 0.0;
+  for (int i = 0; i < STEPS; i++) {
+    float share = float(i + 1) / float(STEPS);
+    float after = reach * share * share;
+    float dt = after - before;
+    vec3 p = from + ray * (before + 0.5 * dt);
+    before = after;
+    float r = length(p);
+    float height = max(r - uRadius, 0.0);
+    float sine = dot(p, uStarDirection) / r;
+    vec3 gas = uGas * exp(-height / uGasHeight);
+    vec3 haze = uHaze * exp(-height / uHazeHeight);
+    vec3 lost = max(gas + haze, vec3(1e-9));
+    vec3 dust = haze * uHazeAlbedo;
+    vec3 source = uStarLight * (starlightAt(height, sine) * (gas * phaseGas + dust * phaseHaze)
+      + scatteredAt(height, sine) * (gas + dust * (1.0 - 0.75 * uHazeForward)));
+    source += uNight * (gas + haze * dot(uHazeAlbedo, vec3(0.333))) * 0.42;
+    vec3 stay = exp(-lost * dt);
+    if (cloudAt < after) {
+      light += kept * cloudLight;
+      kept *= cloudKept;
+      cloudAt = 1e9;
+    }
+    light += kept * source * (1.0 - stay) / lost;
+    kept *= stay;
+  }
+  return light;
+}
+
+/** Share of light mirrored by water whose waves lean by \`spread\` (after Bruneton et al. 2010). */
+float mirrorShare(float cosine, float spread) {
+  float grazing = pow(1.0 - cosine, 5.0 * exp(-2.69 * spread)) / (1.0 + 22.7 * pow(spread, 1.5));
+  return uRipple.y + (1.0 - uRipple.y) * grazing;
+}
+
+/**
+ * How much of a small light reaches the eye from countless little mirrors that lean by chance.
+ * \`variance\` is the mean square slope along one axis.
+ */
+float glitter(vec3 n, vec3 eye, vec3 toLight, float variance, float ahead) {
+  vec3 middle = normalize(eye + toLight);
+  float c = max(dot(middle, n), 1e-3);
+  float c2 = c * c;
+  float lean = (1.0 - c2) / c2;
+  float crowd = exp(-min(lean / (2.0 * variance), 60.0)) / (2.0 * PI * variance * c2 * c2);
+  float fresnel = uRipple.y + (1.0 - uRipple.y) * pow(1.0 - max(dot(eye, middle), 0.0), 5.0);
+  // Waves hide behind each other where the way is low.
+  float low = max(dot(n, toLight), 0.0);
+  float hidden = sqrt(variance) * 0.8;
+  float seen = ahead / (ahead + hidden) * low / (low + hidden);
+  return fresnel * crowd * seen / (4.0 * max(ahead, 0.015));
+}
+
+/** Share of a bell curve above a border, for a curve of a certain width. */
+float bellAbove(float border, float middle, float width) {
+  float x = (border - middle) / max(width, 0.05);
+  return 1.0 / (1.0 + exp(1.7 * x));
+}
+
+/** Slope of the water, how much of it is too small to see, and how high the crests stand. */
+struct Waves {
+  vec2 slope;
+  float lost;
+  float crest; // in deviations
+  float blind; // share of the height that is averaged away
+};
+
+/** Short waves from one layer of the texture: slope, height, and square of the slope that is too small to see. */
+vec4 chopAt(vec2 at, vec2 across, vec2 along, float pixel, vec4 place) {
+  vec2 side = vec2(-place.y, place.x);
+  vec2 uv = vec2(dot(at, place.xy) + place.z, dot(at, side) + place.w);
+  vec4 chop = textureGrad(uChop, uv, vec2(dot(across, place.xy), dot(across, side)) * 0.8,
+    vec2(dot(along, place.xy), dot(along, side)) * 0.8);
+  // The texture repeats. It gives way to roughness before an eye could count its copies.
+  chop.xyz *= smoothstep(1.0 / 45.0, 1.0 / 130.0, pixel * length(place.xy));
+  vec2 axis = normalize(place.xy);
+  return vec4(axis * chop.x + vec2(-axis.y, axis.x) * chop.y, chop.z, max(chop.w - dot(chop.xy, chop.xy), 0.0));
+}
+
+/** \`across\` and \`along\` say how far one pixel reaches on the water, as seen by the eye. */
+Waves wavesAt(vec2 at, vec2 across, vec2 along, float away, float depth, float gust) {
+  Waves w = Waves(vec2(0.0), 0.0, 0.0, 0.0);
+  float free = freeSwell(depth);
+  float pixel = sqrt(length(across) * length(along));
+  // Ten waves cross in a pattern that an eye would know again from above. Some way off, the texture
+  // takes their place. Close by, only what the CPU knows too is drawn, so that rafts fit.
+  float far = smoothstep(120.0, 420.0, away);
+  float tall = 0.0;
+  float seen = 0.0;
+  for (int i = 0; i < WAVES; i++) {
+    vec4 one = uWave[i];
+    float number = length(one.xy);
+    float steep = one.z * number * free;
+    tall += 0.5 * steep * steep;
+    if (steep < 1e-4 || far >= 1.0) continue;
+    vec2 blur = vec2(dot(one.xy, across), dot(one.xy, along));
+    float keep = exp(-dot(blur, blur) * 0.1);
+    float angle = dot(one.xy, at) + one.w;
+    w.slope -= one.xy * (one.z * free * keep * (sin(angle) + one.z * number * sin(2.0 * angle)));
+    w.lost += 0.5 * steep * steep * (1.0 - keep * keep);
+    // Steep waves break, not tall ones.
+    w.crest += steep * keep * cos(angle);
+    seen += 0.5 * steep * steep * keep * keep;
+  }
+  float swellShare = 0.4 * smoothstep(0.0, 0.002, tall);
+  w.crest *= sqrt(swellShare / max(tall, 1e-6));
+  float visible = swellShare * seen / max(tall, 1e-6);
+  if (far > 0.0) {
+    // Weights whose squares add up to 1 keep the steepness of the sea the same all the way.
+    float near = sqrt(1.0 - far);
+    w.slope *= near;
+    w.crest *= near;
+    w.lost *= 1.0 - far;
+    visible *= 1.0 - far;
+    for (int i = CHOPS; i < CHOPS + FARS; i++) {
+      vec4 wide = chopAt(at, across, along, pixel, uChopPlace[i]);
+      w.slope += wide.xy * sqrt(0.5 * far * tall);
+      w.lost += wide.w * 0.5 * far * tall;
+      w.crest += wide.z * sqrt(0.5 * far * swellShare);
+      visible += 0.5 * far * swellShare * exp(-length(along) * length(uChopPlace[i].xy) * 7.0);
+    }
+  }
+
+  // In the shelter of the shore, short waves are weaker too.
+  float shelter = mix(0.5, 1.0, smoothstep(0.0, 3.0, depth)) * gust;
+  for (int i = 0; i < CHOPS; i++) {
+    float strength = uChopSlope[i] * shelter;
+    vec4 chop = chopAt(at, across, along, pixel, uChopPlace[i]);
+    w.slope += chop.xy * sqrt(strength);
+    w.lost += chop.w * strength;
+    if (i < 2) {
+      float share = 0.5 * (1.0 - swellShare);
+      w.crest += chop.z * sqrt(share);
+      visible += share * exp(-length(along) * length(uChopPlace[i].xy) * 7.0);
+    }
+  }
+  w.lost += uRipple.x * shelter;
+  w.blind = clamp(1.0 - visible, 0.0, 1.0);
+  return w;
+}
+
+/** Light of the lamps on the shore. Each lies on the water as a path toward the eye. */
+vec3 lampsOnWater(vec3 p, vec3 n, vec3 eye, float ahead, float variance) {
+  vec3 sum = vec3(0.0);
+  if (uSeaLamps == 0 || dot(p, p) > 2.5e7) return sum;
+  for (int i = 0; i < uSeaLamps; i++) {
+    vec4 lamp = uSeaLamp[i];
+    vec3 to = lamp.xyz - p;
+    float d2 = dot(to, to);
+    vec3 toLamp = to * inversesqrt(d2);
+    float facing = uSeaLampLight[i].w;
+    float front = facing > 90.0 ? 1.0 : smoothstep(-0.25, 0.5, -dot(toLamp.xz, vec2(sin(facing), cos(facing))));
+    if (front <= 0.0) continue;
+    // Seen from the water, the window covers a part of the sky. Close by, its own size blurs it.
+    float covers = lamp.w * front / (d2 + lamp.w);
+    float bright = covers * uSeaLampGain * glitter(n, eye, toLamp, variance + covers * 0.08, ahead);
+    // A mirror is never brighter than the lamp itself.
+    sum += uSeaLampLight[i].rgb * bright / (1.0 + bright);
+  }
+  return uWindowLight * sum;
+}
+
+/**
+ * The light that comes from the sea to the eye.
+ *
+ * \`depth\` is the depth of the water in meters, \`bed\` the color of the ground below it, and
+ * \`level\` the light that falls on level water. \`surf\` is foam that the shore adds.
+ */
+vec3 waterAt(vec3 p, vec3 up, vec3 eye, float away, float depth, vec3 bed, vec3 planet, Light level, float surf) {
+  // Two directions on the level sea. Near the settlement they are x and z.
+  vec3 east = normalize(vec3(1.0, 0.0, 0.0) - up * up.x);
+  vec3 south = cross(east, up);
+  float steepness = max(dot(up, eye), 0.012);
+  vec2 toward = vec2(dot(eye, east), dot(eye, south));
+  toward /= max(length(toward), 1e-4);
+  float foot = away / uPixelsPerRadian;
+  vec2 across = vec2(-toward.y, toward.x) * foot;
+  vec2 along = toward * foot / steepness;
+
+  // Gusts roughen the sea in patches. Seen from high above, they are all that is left of the waves.
+  float middle = foot / sqrt(steepness);
+  vec2 lee = vec2(dot(p.xz, uSeaWind), dot(p.xz, vec2(-uSeaWind.y, uSeaWind.x)));
+  float gust = noiseAt(vec3(lee.x / 2600.0, 0.31, lee.y / 900.0), middle / 900.0).r * 0.6 + noiseAt(planet / 9300.0, middle / 9300.0).g * 0.4;
+  gust = mix(0.55, 1.45, gust);
+  Waves waves = wavesAt(p.xz, across, along, away, depth, gust);
+
+  vec3 n = normalize(up - east * waves.slope.x - south * waves.slope.y);
+  // A wave that turns away from the eye is hidden by the one before it.
+  float turned = dot(n, eye);
+  if (turned < 0.04) n = normalize(n + eye * (0.04 - turned));
+  float ahead = max(dot(n, eye), 0.02);
+  float variance = 0.5 * waves.lost + 1e-5;
+  float spread = sqrt(variance);
+
+  // Where only low sight lines meet the sea, they meet the sides of the waves that lean toward the eye.
+  vec3 leaning = normalize(n + (eye - up * dot(eye, up)) * spread * 1.1 * (1.0 - ahead));
+  vec3 mirrored = reflect(-eye, leaning);
+  float climb = dot(mirrored, up);
+  mirrored = normalize(mirrored + up * (max(climb, 0.0) + 0.02 - climb));
+  float share = mirrorShare(ahead, spread);
+  vec3 sky = skyToward(p - uCenter, mirrored, spread);
+  // The night sky is brighter on one side, as it is for the ground.
+  float side = 0.5 + 0.5 * dot(mirrored, normalize(vec3(-0.72, 0.12, -0.7)));
+  sky += uNight * (0.05 + 0.4 * side * side * side);
+  vec3 light = sky * share;
+
+  // The star. Its light arrives as the ground gets it, so clouds and hills hold it back here too.
+  float sine = dot(up, uStarDirection);
+  if (sine > 0.002) {
+    vec3 beam = level.star / max(sine, 0.004);
+    light += beam * glitter(n, eye, uStarDirection, variance + 4e-5, ahead);
+  }
+  light += lampsOnWater(p, n, eye, ahead, variance);
+
+  // What comes back out of the water: a little blue from the deep, or the bed where it is shallow.
+  vec3 clear = exp(-uSwallow * depth * 2.2);
+  vec3 body = mix(uSeaColor, bed, clear);
+  // Low light shines through the thin tops of the waves.
+  float behind = pow(max(dot(-eye, uStarDirection), 0.0), 3.0) * smoothstep(0.3, 2.0, waves.crest);
+  body += uSeaColor * vec3(0.7, 1.3, 1.0) * behind * 0.9 * (1.0 - clear);
+  light += reflected(body, level) * (1.0 - share);
+
+  // Whitecaps stand on the highest crests. What is too small to see counts as a share.
+  float foam = 0.0;
+  if (uCaps.y > 1e-5) {
+    float torn = noiseAt(vec3(lee.x / 9.0, uCaps.w * 2.0, lee.y / 21.0), middle / 9.0).r * 0.55
+      + noiseAt(vec3(lee.x / 2.3, uCaps.w * 4.0, lee.y / 3.1), middle / 2.3).g * 0.45;
+    float blur = sqrt(waves.blind * waves.blind + 0.004);
+    foam = bellAbove(uCaps.x, waves.crest + (torn - 0.62) * 1.5, blur) * gust;
+    // Close by, foam is a net of bubbles with holes in it.
+    float holes = noiseAt(vec3(lee.x / 1.1, uCaps.w * 6.0, lee.y / 0.8), middle / 0.8).b;
+    foam *= mix(1.0, 0.3 + 1.1 * smoothstep(0.25, 0.75, holes), smoothstep(0.3, 0.06, middle));
+    // A strong wind draws old foam out into long lines.
+    float line = noiseAt(vec3(lee.x / 420.0, 0.13, lee.y / 26.0), middle / 26.0).r * 0.62
+      + noiseAt(vec3(lee.x / 90.0, 0.57, lee.y / 9.0), middle / 9.0).g * 0.38;
+    float thin = smoothstep(4.0, 0.6, foot / steepness);
+    foam += uRipple.z * mix(0.06, 0.4 * smoothstep(0.6, 0.86, line), thin) * smoothstep(1.0, 6.0, depth);
+  }
+  foam = clamp(foam * 0.8 + surf, 0.0, 0.92);
+  return mix(light, reflected(vec3(0.72, 0.75, 0.77), level), foam);
+}
+
+uniform vec4 uSurf; // angle of the waves on the beach, how high they run up, turns per root of depth, depth where they break
+
+/** What the waves do at the edge of the land. */
+struct Shore {
+  float sea; // height above the water as it stands right now
+  float foam;
+  float soaked; // how wet the last wave has left the ground
+};
+
+/** The sea breathes: every wave runs up the beach, leaves a line of foam, and sinks back. */
+Shore shoreAt(vec2 at, float sea, float away, float edge) {
+  Shore shore = Shore(sea, 0.0, 0.0);
+  float close = smoothstep(2200.0, 700.0, away);
+  if (close <= 0.0 || abs(sea) > 9.0) return shore;
+  float foot = away / uPixelsPerRadian;
+  vec4 wide = noiseAt(vec3(at.x / 230.0, 0.21, at.y / 230.0), foot / 230.0);
+  vec4 torn = noiseAt(vec3(at.x / 19.0, uCaps.w * 3.0, at.y / 19.0), foot / 19.0);
+  // Waves reach different parts of the beach at different times.
+  float angle = uSurf.x + (wide.r - 0.5) * 7.0 + (torn.a - 0.5) * 1.6;
+  float climb = 0.5 + 0.5 * sin(angle);
+  float run = uSurf.y * close * (0.2 + 0.8 * climb * climb) * mix(0.55, 1.2, wide.g);
+  shore.sea = sea - run;
+  shore.soaked = close * smoothstep(uSurf.y * 1.45, uSurf.y * 0.5, sea);
+
+  float depth = max(-shore.sea, 0.0);
+  // The rim of the water, thin and torn.
+  float rim = smoothstep(0.02 + 0.55 * uSurf.y, 0.0, depth) * smoothstep(0.25, 0.7, torn.r);
+  // Farther out, the waves stand up over the rising ground and break in lines along the shore.
+  float turn = angle + uSurf.z * sqrt(depth);
+  float crest = 0.5 + 0.5 * sin(turn);
+  float zone = smoothstep(0.0, 0.12, depth) * smoothstep(uSurf.w, uSurf.w * 0.35, depth);
+  float line = smoothstep(0.86, 1.0, crest) * smoothstep(0.42, 0.72, torn.g * 0.55 + wide.b * 0.5);
+  // Lines narrower than a pixel turn into an even, faint white.
+  float thin = smoothstep(3.0, 0.7, foot);
+  shore.foam = close * (0.75 * rim * mix(0.4, 1.0, thin) + 0.8 * zone * mix(0.05, line, thin));
+  return shore;
+}
+`;
