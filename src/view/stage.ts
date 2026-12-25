@@ -52,6 +52,8 @@ import {
 } from 'three';
 import { clamp, lerp, smoothstep } from '../core/math.ts';
 import type { Unseen } from '../core/planet/unseen.ts';
+import { UNSEEN_FRAGMENT } from './shaders/unseen.ts';
+import { showUnseen } from './unseen.ts';
 import { RandomStream } from '../core/random.ts';
 import { lightAtSite, type AirTable, type AirTables } from './air.ts';
 import type { CloudMap } from './clouds.ts';
@@ -172,6 +174,8 @@ const LAMP_SHOWN = 3.4;
 const FOCAL_LENGTH = 0.037;
 /** Light of a sky without a star in it. It only draws edges, so it must never fill the dark. */
 const NIGHT_SKY: Rgb = [0.3, 0.48, 1];
+/** Color of ground that rays make shine, for an eye that sees them. */
+const RAYS: Rgb = [0.5, 0.95, 0.85];
 function lampUniforms({ lamps, outside }: ObjectModel): {
   uOutside: IUniform<number>;
   uLamps: IUniform<Vector4[]>;
@@ -327,6 +331,7 @@ export class Stage {
   private readonly downMaterial: RawShaderMaterial;
   private readonly upMaterial: RawShaderMaterial;
   private readonly lensMaterial: RawShaderMaterial;
+  private readonly unseenMaterial: RawShaderMaterial;
   private readonly developMaterial: RawShaderMaterial;
   private readonly finishMaterial: RawShaderMaterial;
 
@@ -496,6 +501,14 @@ export class Stage {
       uBelow: value<Texture | null>(null),
       uTexel: value(new Vector2()),
       uSpread: value(0.6),
+    });
+    this.unseenMaterial = this.pass(UNSEEN_FRAGMENT, {
+      uImage: value<Texture | null>(null),
+      uField: value(new Vector4()),
+      uAurora: value(new Vector3()),
+      uStopped: value<number[]>([]),
+      uShell: value(0),
+      uFalling: value(0),
     });
     this.lensMaterial = this.pass(LENS_FRAGMENT, { uImage: value<Texture | null>(null) });
     this.developMaterial = this.pass(DEVELOP_FRAGMENT, {
@@ -1060,7 +1073,7 @@ export class Stage {
     // Lamps and the night sky are drawn relative to the adapted eye.
     const dark = 260 / exposure;
     // Little of the light of the stars comes through smog or clouds.
-    const through = (1 - 0.75 * lid) * (1 - 0.5 * look.cloud.coverage);
+    const through = (1 - 0.88 * lid) * (1 - 0.5 * look.cloud.coverage);
     (this.shared.uNight!.value as Vector3).copy(
       vector(NIGHT_SKY, 0.0001 * Math.pow(dark, 0.75) * lerp(through, 0.3, height)),
     );
@@ -1087,6 +1100,29 @@ export class Stage {
     (this.stars.material as RawShaderMaterial).uniforms.uStars!.value =
       (7 / exposure) *
       (star ? clamp(1.1 - Math.log10(1 + (arriving * 40) / Math.sqrt(faint)), 0, 1) : 1.15);
+    if (this.unseen) this.closeEye(this.unseen, look, exposure);
+  }
+
+  /** Dims ordinary light to a memory of the place, and lets rays light the ground instead. */
+  private closeEye(unseen: Unseen, look: Look, exposure: number): void {
+    const shown = showUnseen(unseen, look);
+    const u = this.unseenMaterial.uniforms;
+    (u.uField!.value as Vector4).set(...unseen.axis, shown.edge);
+    (u.uAurora!.value as Vector3).set(shown.auroraLatitude, shown.auroraLight, shown.wind);
+    u.uStopped!.value = shown.stopped;
+    u.uShell!.value = shown.shell;
+    u.uFalling!.value = shown.falling;
+    const light = this.shared.uStarLight!.value as Vector3;
+    // The wind of the star runs into bare ground where neither a field nor air is in its way.
+    const struck = shown.falling * shown.wind * (shown.edge > 0 ? 0 : 1);
+    light.copy(vector(RAYS, luminance([light.x, light.y, light.z]) * lerp(0.03, 0.55, struck)));
+    (this.shared.uNight!.value as Vector3).copy(
+      vector(RAYS, ((shown.edge > 0 ? 0.012 : 0.003) + 0.42 * shown.falling) / exposure),
+    );
+    (this.shared.uWindowLight!.value as Vector3).multiplyScalar(0.13);
+    this.shared.uGlowBoost!.value *= 0.03;
+    (this.composeMaterial.uniforms.uStarDisc!.value as Vector3).multiplyScalar(0.02);
+    (this.stars.material as RawShaderMaterial).uniforms.uStars!.value *= 0.3;
   }
 
   /** Puts the air over a town into the shaders. */
@@ -1208,9 +1244,14 @@ export class Stage {
     (shared.uAirSize!.value as Vector2).set(this.airTarget!.width, this.airTarget!.height);
     each(this.composed!, () => this.draw(this.composeMaterial, this.composed));
     let image = this.composed!;
+    if (this.unseen) {
+      this.unseenMaterial.uniforms.uImage!.value = image.texture;
+      image = this.lensed!;
+      each(image, () => this.draw(this.unseenMaterial, image));
+    }
     if (this.focusLens(eye, perRadian)) {
       this.lensMaterial.uniforms.uImage!.value = image.texture;
-      image = this.lensed!;
+      image = image === this.lensed ? this.composed! : this.lensed!;
       image.scissorTest = false;
       this.draw(this.lensMaterial, image);
     }

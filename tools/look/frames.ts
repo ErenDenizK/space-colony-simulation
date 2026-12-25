@@ -114,6 +114,8 @@ const BESIDE: Setting['window'] = { from: [-7.5, 1.6, 10.5], to: [1.2, 1, 2.4], 
 const ACROSS: Setting['window'] = { from: [4.5, 2.3, 12.5], to: [-0.9, 0.9, 3], fov: 42 };
 const FACING: Setting['window'] = { from: [-1.2, 1.3, 13], to: [0.4, 1.6, 2], fov: 44 };
 const FROM_THE_HEAP: Setting['town'] = { from: [70, 16, 75], to: [6, 0, 8], fov: 24 };
+/** By night the smog is the larger half: the town is small at the bottom of it. */
+const UNDER_THE_SMOG: Setting['town'] = { ...FROM_THE_HEAP, to: [6, 15, 8], fov: 29 };
 const FROM_THE_SIDE: Setting['town'] = { from: [-80, 9, 60], to: [-3, 5, -2], fov: 22 };
 /** The same place, with the head up: without air, the sky is the darkest thing by day too. */
 const UNDER_THE_BLACK: Setting['town'] = { ...FROM_THE_SIDE, to: [-3, 14, -2] };
@@ -129,12 +131,14 @@ const DAY: Record<Hour, Setting['shot']> = {
   night: { sine: -0.3 },
 };
 
-function turning(planet: Planet, eyes: Eyes, dusk = DAY.dusk): World['hours'] {
+type Towns = Partial<Record<Hour, Setting['town']>>;
+
+function turning(planet: Planet, eyes: Eyes, dusk = DAY.dusk, towns: Towns = {}): World['hours'] {
   const base = { planet, seed: 3, crew: 60, year: 18, ...eyes };
   return {
     noon: { ...base, shot: DAY.noon },
     dusk: { ...base, shot: dusk },
-    night: { ...base, shot: DAY.night },
+    night: { ...base, shot: DAY.night, town: towns.night ?? eyes.town },
   };
 }
 
@@ -143,7 +147,7 @@ function locked(
   planet: Planet,
   eyes: Eyes,
   angles: Record<Hour, number>,
-  towns: Partial<Record<Hour, Setting['town']>> = {},
+  towns: Towns = {},
 ): World['hours'] {
   const base = { seed: 3, crew: 60, year: 18, ...eyes, shot: {} };
   const town = (hour: Hour): Setting => ({
@@ -164,7 +168,12 @@ export const WORLDS: readonly World[] = [
       { dusk: UNDER_THE_GLOW },
     ),
   },
-  { id: 'titan', hours: turning(TITAN, { town: FROM_THE_HEAP, window: BESIDE }) },
+  {
+    id: 'titan',
+    hours: turning(TITAN, { town: FROM_THE_HEAP, window: BESIDE }, DAY.dusk, {
+      night: UNDER_THE_SMOG,
+    }),
+  },
   // The town lies in a crater. A star lower than this would leave all of it in the shade of the rim.
   { id: 'moon', hours: turning(MOON, { town: UNDER_THE_BLACK, window: BESIDE }, { sine: 0.17 }) },
   {

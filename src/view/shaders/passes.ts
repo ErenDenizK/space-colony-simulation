@@ -47,7 +47,7 @@ uniform float uExposure;
 /** Light in the air under a thick cloud, against the light in a gap. */
 const float GAP_SHAFT = 0.25;
 /** Brightness, as the eye sees it, that lit haze only approaches: near the ground and from orbit. */
-const vec2 GLOW_LIMIT = vec2(0.011, 0.05);
+const vec2 GLOW_LIMIT = vec2(0.004, 0.05);
 uniform float uGlowBoost;
 in vec2 vUv;
 layout(location = 0) out vec4 outLight;

@@ -145,6 +145,8 @@ export interface Look {
   dunes: number;
   /** Height at which the air no longer shows. */
   airTop: number;
+  /** Scale height of the real air in kilometers, for values that belong to a real height. */
+  airKilometers: number;
 }
 
 const EARTH_RADIUS_KM = 6371;
@@ -375,6 +377,7 @@ export function createLook(planet: Planet, facts: PlanetFacts): Look {
     pattern: choosePattern(planet, facts),
     surfaceBar: bar,
     airTop: gasHeight * 7,
+    airKilometers: facts.scaleHeightKilometers,
   };
 }
 
