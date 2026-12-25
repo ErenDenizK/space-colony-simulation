@@ -76,10 +76,10 @@ export function deriveUnseen(parameters: PlanetParameters, facts: PlanetFacts): 
   const doseAt = (altitudeKilometers: number): number =>
     cosmicDose(
       facts.columnGrams * exp(-altitudeKilometers / Math.max(facts.scaleHeightKilometers, 1e-3)),
-      field,
+      site.cutoffGigavolts,
       star !== null,
     );
-  const doseInSpace = cosmicDose(0, field, star !== null);
+  const doseInSpace = cosmicDose(0, site.cutoffGigavolts, star !== null);
   let shelterKilometers = 0;
   if (doseAt(0) < doseInSpace / 10) {
     let [low, high] = [0, 40 * facts.scaleHeightKilometers];

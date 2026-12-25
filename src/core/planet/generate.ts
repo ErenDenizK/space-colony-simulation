@@ -10,7 +10,7 @@
  * another kind of world, is thrown away and repeated.
  */
 
-import { DEGREES, clamp, cos, exp, power, smoothstep } from '../math.ts';
+import { DEGREES, clamp, cos, power, smoothstep } from '../math.ts';
 import { RandomStream } from '../random.ts';
 import {
   airLossPressure,
@@ -21,12 +21,15 @@ import {
 } from './check.ts';
 import {
   NO_CALIBRATION,
+  NO_GIANT,
   type AirMix,
+  type Companion,
   type ParameterKey,
   type Planet,
   type PlanetParameters,
   type Provenance,
 } from './parameters.ts';
+import { giantRadiusKilometers, settle, steadyCompanions, tidalHeat } from './neighbors.ts';
 import { derivePlanet, groundKelvinAt, type PlanetFacts } from './physics.ts';
 
 /** Draws in which a kind of world has to come about. After them, any world will do. */
@@ -70,8 +73,10 @@ interface Wish {
   /** Pressure in bar. */
   pressure?: Range;
   wet?: boolean;
-  /** Heat from below, in watts per square meter, where tides knead the planet. */
-  heat?: Range;
+  /** A close and slightly oval orbit, on which the star kneads the planet. */
+  kneaded?: boolean;
+  /** The world is the moon of a giant. */
+  moon?: boolean;
   /** Angle between the site and the point below the star, on a locked planet. */
   twilight?: Range;
 }
@@ -139,10 +144,10 @@ const KINDS: readonly Kind[] = [
       star: [0.09, 0.4],
       light: [0.05, 1.6],
       mass: [0.05, 2],
-      heat: [0.9, 3],
+      kneaded: true,
       ...(random.chance(0.4) ? ({ air: 'none' } as const) : {}),
     }),
-    came: (_, { internalHeat }) => internalHeat > 0.8,
+    came: ({ tidalHeat }) => tidalHeat > 0.8,
   },
   {
     name: 'air frozen to the ground',
@@ -208,9 +213,34 @@ const KINDS: readonly Kind[] = [
   },
 ];
 
-export function generatePlanet(seed: number): Planet {
+/**
+ * The world that the settlers come from circles the same star, where the light is about as strong
+ * as on Earth. Two planets need room between them, so it moves aside where they come too close.
+ */
+function placeHome(orbitAu: number, luminosity: number, light: number): number {
+  const home = Math.sqrt(luminosity / light);
+  if (Math.abs(home / orbitAu - 1) >= 0.25) return home;
+  return home < orbitAu ? orbitAu / 1.35 : orbitAu * 1.35;
+}
+
+/** How many of the drawn worlds are moons of a giant (invented; nobody knows one yet). */
+const SHARE_OF_MOONS = 0.085;
+const MOON: Kind = {
+  name: 'moon of a giant',
+  weight: 0,
+  wish: () => ({ star: [0.4, 1.2], light: [0.3, 1.4], moon: true }),
+  came: ({ giant }) => giant !== null,
+};
+
+function drawKind(seed: number): Kind {
+  // Moons are drawn apart, so that the other worlds stay what they were before there were any.
+  if (new RandomStream(seed, 'planet-moon').chance(SHARE_OF_MOONS)) return MOON;
   const kinds = new RandomStream(seed, 'planet-kind');
-  const kind = KINDS[kinds.weighted(KINDS.map(({ weight }) => weight))]!;
+  return KINDS[kinds.weighted(KINDS.map(({ weight }) => weight))]!;
+}
+
+export function generatePlanet(seed: number): Planet {
+  const kind = drawKind(seed);
   for (let attempt = 0; attempt < MAXIMUM_ATTEMPTS; attempt += 1) {
     const parameters = drawParameters(seed, attempt, attempt < ATTEMPTS_FOR_KIND ? kind : null);
     if (!parameters) continue;
@@ -223,13 +253,14 @@ export function generatePlanet(seed: number): Planet {
       summary: describePlanet(parameters, facts),
       parameters,
       provenance: inventedProvenance(parameters),
+      companions: drawCompanions(seed, parameters, facts),
     };
   }
   throw new Error(`No consistent planet found for seed ${seed}.`);
 }
 
-function drawName(seed: number): string {
-  const random = new RandomStream(seed, 'planet-name');
+function drawName(seed: number, purpose = 'planet-name'): string {
+  const random = new RandomStream(seed, purpose);
   const middle = random.chance(0.45) ? random.pick(NAME_MIDDLES) : '';
   return random.pick(NAME_STARTS) + random.pick(NAME_MIDDLES) + middle + random.pick(NAME_ENDS);
 }
@@ -258,7 +289,9 @@ function drawParameters(seed: number, attempt: number, kind: Kind | null): Plane
       : drawStarMass(random);
   const systemAgeGigayears = random.between(0.8, 10);
   // Most rocky planets are no heavier than twice Earth, but the tail is interesting.
-  const massEarth = random.logBetween(...(wish.mass ?? [0.06, 6]));
+  const drawnMass = random.logBetween(...(wish.mass ?? [0.06, 6]));
+  const giant = wish.moon ? drawGiant(seed, attempt) : null;
+  const massEarth = giant?.massEarth ?? drawnMass;
   const waterShare = random.chance(0.25) ? random.between(0.05, 0.4) : random.between(0, 0.02);
 
   const parameters: PlanetParameters = {
@@ -287,46 +320,129 @@ function drawParameters(seed: number, attempt: number, kind: Kind | null): Plane
     reliefKilometers: 5,
     siteAltitudeKilometers: 0,
     siteAngleDegrees: 30,
-    supplyIntervalYears: random.chance(0.5) ? 0 : random.between(1.2, 6),
-    supplyCargoTonnes: random.logBetween(25, 150),
+    ...NO_GIANT,
+    ...giant,
+    homeOrbitAu: 0,
+    supplyCargoTonnes: 60,
     calibration: NO_CALIBRATION,
   };
+  // Half of the worlds have a home that still sends ships.
+  const homeLight = random.chance(0.5) ? 0 : random.between(0.5, 1.2);
+  parameters.supplyCargoTonnes = random.logBetween(25, 150);
 
   // Distance follows from how much light the planet receives, which is drawn evenly in octaves.
   if (!starless) {
     const luminosity = derivePlanet(parameters).star?.luminositySolar ?? 1;
     const light = random.logBetween(...(wish.light ?? [0.04, 2.6]));
     parameters.orbitAu = clamp(Math.sqrt(luminosity / light), 0.01, 30);
+    if (homeLight > 0)
+      parameters.homeOrbitAu = placeHome(parameters.orbitAu, luminosity, homeLight);
   }
 
   // Heat from below: radioactive decay in the bulk, and kneading by tides on tight orbits.
   const bare = derivePlanet(parameters);
   const gravity = bare.gravity / 9.81;
   // A neighbor in step keeps an orbit out of round, and with it the kneading.
-  const tides =
-    wish.heat && parameters.orbitAu < 0.2
-      ? random.between(...wish.heat)
-      : starless
-        ? 0
-        : 0.4 * parameters.eccentricity * exp(-parameters.orbitAu / 0.04);
+  if (wish.kneaded) parameters.eccentricity = random.logBetween(0.001, 0.03);
   parameters.internalHeat = clamp(
-    EARTH_HEAT * gravity * radiogenicHeat(systemAgeGigayears) * random.logBetween(0.5, 2) + tides,
+    EARTH_HEAT * gravity * radiogenicHeat(systemAgeGigayears) * random.logBetween(0.5, 2),
     0.002,
     3,
   );
   parameters.tidallyLocked =
-    !starless && tidalLockYears(parameters, bare) < systemAgeGigayears * 1e9 * 0.6;
+    !starless && !giant && tidalLockYears(parameters, bare) < systemAgeGigayears * 1e9 * 0.6;
   if (parameters.tidallyLocked) {
     parameters.axialTiltDegrees = 0;
     parameters.rotationHours = clamp((bare.yearDays ?? 1) * 24, 5, 6000);
     parameters.eccentricity = Math.min(parameters.eccentricity, 0.05);
+    // Kneading takes its heat from the orbit and rounds it, unless a neighbor pulls against it.
+    const heat = tidalHeat(parameters, bare.radiusKilometers);
+    if (!wish.kneaded && heat > ROUNDED_HEAT) {
+      parameters.eccentricity *= Math.sqrt(ROUNDED_HEAT / heat);
+    }
   }
+  if (giant) parameters.rotationHours = settle(parameters).rotationHours;
 
   drawAir(random, parameters, bare, wish);
   drawSurface(random, parameters, wish);
   if (kind && !kind.came(derivePlanet(parameters), parameters)) return null;
   chooseSite(random, parameters, wish.twilight);
   return parameters;
+}
+
+/** Heat from tides that is left once they have rounded an orbit, in W/m² (invented). */
+const ROUNDED_HEAT = 0.2;
+
+/** Draws a giant and a moon that it could have, before anyone asks whether the two can last. */
+function drawGiant(seed: number, attempt: number) {
+  const random = new RandomStream(seed, 'planet-giant', attempt);
+  const giantMassJupiter = random.logBetween(0.3, 6);
+  // Moons together weigh about a ten-thousandth of their giant. Ten times that is a rare find.
+  const heaviest = Math.min(0.3, 0.3 * giantMassJupiter);
+  return {
+    giantMassJupiter,
+    giantDistanceKm: random.logBetween(6, 27) * giantRadiusKilometers(giantMassJupiter),
+    moonEccentricity: random.logBetween(0.0002, 0.01),
+    siteTurnDegrees: random.between(-85, 85),
+    ringShare: random.chance(0.25) ? random.between(0.3, 1) : 0,
+    massEarth: random.logBetween(0.015, heaviest),
+  };
+}
+
+/** Size of a planet that nobody settles, from its mass: rock, then deep gas, then a giant. */
+function radiusOf(massEarth: number): number {
+  if (massEarth < 2.5) return power(massEarth, 0.27);
+  if (massEarth < 90) return 0.85 * power(massEarth, 0.55);
+  return giantRadiusKilometers(massEarth / 317.8) / 6371;
+}
+
+/**
+ * The other planets of the star. They keep their distance from the settled world and from home.
+ * Where tides warm the ground, one of them circles in step with it, because only a neighbor that
+ * pulls again and again at the same place keeps an orbit out of round.
+ */
+function drawCompanions(
+  seed: number,
+  parameters: PlanetParameters,
+  facts: PlanetFacts,
+): readonly Companion[] {
+  if (!facts.star) return [];
+  const random = new RandomStream(seed, 'companions');
+  const { orbitAu, homeOrbitAu } = parameters;
+  const orbits: number[] = [];
+  const kneaded = !facts.giant && facts.tidalHeat > ROUNDED_HEAT * 1.5;
+  const isClear = (orbit: number): boolean =>
+    homeOrbitAu === 0 || Math.max(orbit / homeOrbitAu, homeOrbitAu / orbit) > 1.25;
+  if (kneaded) {
+    // Three turns while the neighbor makes two, or two while it makes one. Where home is in the
+    // way, the neighbor circles inside.
+    const periods = random.chance(0.5) ? [1.5, 2, 1 / 1.5, 1 / 2] : [2, 1.5, 1 / 2, 1 / 1.5];
+    const inStep = periods.map((period) => orbitAu * power(period, 2 / 3));
+    orbits.push(inStep.find(isClear) ?? inStep[0]!);
+  }
+  const more = Math.floor(random.between(0, kneaded ? 4 : 5));
+  let inner = Math.min(orbitAu, ...orbits);
+  let outer = Math.max(orbitAu, ...orbits);
+  for (let i = 0; i < more; i += 1) {
+    const step = random.between(1.4, 2.1);
+    if (random.chance(0.5)) orbits.push((inner /= step));
+    else orbits.push((outer *= step));
+  }
+  const companions = orbits.map((orbit, i): Companion => {
+    const light = random.chance(0.75) || (kneaded && i === 0);
+    // Whatever kneads this world from so near has to be light, or it would throw it out.
+    const massEarth = light
+      ? random.logBetween(0.1, kneaded && i === 0 ? 1.5 : 5)
+      : random.logBetween(5, 900);
+    return {
+      name: drawName(seed, `companion-name-${i}`),
+      massEarth,
+      radiusEarth: radiusOf(massEarth),
+      orbitAu: orbit,
+      phase: random.uniform(),
+    };
+  });
+  return steadyCompanions(parameters, companions).filter(({ orbitAu: orbit }) => isClear(orbit));
 }
 
 /** Planets end up at any angle after their last great collision, so the axis points anywhere. */
@@ -539,6 +655,7 @@ function describeTrials(parameters: PlanetParameters, facts: PlanetFacts): strin
       (facts.stormsPerYear / 0.7) * clamp(parameters.windMetersPerSecond / 8, 0.4, 1.5),
     ],
     [`nights of ${Math.round(long / 24)} days`, long / 24 / 4],
+    ['rays from the giant', 3 * (1 - site.outsideShare)],
     ['little light', star ? 1.6 - site.panelLight / 55 : 0],
     ['hard radiation', site.radiationMilliSievertPerYear / 450],
   ];
@@ -551,7 +668,8 @@ function describeTrials(parameters: PlanetParameters, facts: PlanetFacts): strin
 /** Names what a settler would notice first about a planet, and what will decide life there. */
 export function describePlanet(parameters: PlanetParameters, facts: PlanetFacts): string {
   const parts: string[] = [];
-  if (!facts.star) parts.push('No star, heat from below');
+  if (facts.giant) parts.push('A moon of a giant');
+  else if (!facts.star) parts.push('No star, heat from below');
   else if (parameters.tidallyLocked) {
     const angle = parameters.siteAngleDegrees;
     parts.push(angle > 70 ? 'A star that never leaves the horizon' : 'A star that never sets');
@@ -589,7 +707,7 @@ export function describePlanet(parameters: PlanetParameters, facts: PlanetFacts)
   const trials = describeTrials(parameters, facts);
   parts.push(...trials.slice(0, Math.max(1, 4 - parts.length)));
   if (parts.length === 1) parts.push('and nothing that stands in the way');
-  if (parameters.supplyIntervalYears === 0) parts.push('no help from outside');
+  if (!facts.supply) parts.push('no help from outside');
   return `${parts.slice(0, 5).join(', ')}.`;
 }
 

@@ -11,6 +11,7 @@ import type { ColonyEvent, ColonyState, DeathCause } from '../core/colony/types.
 import { listOf } from '../core/colony/colony.ts';
 import type { Beat } from './beats.ts';
 import { make } from './dom.ts';
+import { findLives, type Life } from './lives.ts';
 import {
   addEvent,
   describeEntry,
@@ -59,6 +60,9 @@ export function summarize(report: Report): string[] {
     );
   else if (report.losses.length > 0) sentences.push(byLoss(report.losses));
   if (report.why) sentences.push(report.why);
+  if (report.withoutStone === 1) sentences.push('Nobody was left to set a stone for the last one.');
+  else if (report.withoutStone > 1)
+    sentences.push(`Nobody was left to set a stone for the last ${report.withoutStone}.`);
   return sentences;
 }
 
@@ -114,10 +118,16 @@ export class Story {
   private over = Infinity;
   private readonly jump: (day: number) => void;
   private readonly ask: (question: Question) => void;
+  private readonly follow: (life: Life) => void;
 
-  constructor(jump: (day: number) => void, ask: (question: Question) => void) {
+  constructor(
+    jump: (day: number) => void,
+    ask: (question: Question) => void,
+    follow: (life: Life) => void,
+  ) {
     this.jump = jump;
     this.ask = ask;
+    this.follow = follow;
     this.node.append(this.report, this.beatList, this.depth, this.lines, this.earlier);
     this.goDeeper(false);
   }
@@ -131,7 +141,7 @@ export class Story {
 
   /** Tells a colony's story. `earlier` is how the one before a change ended. */
   show(state: ColonyState, report: Report, beats: readonly Beat[], earlier?: Report): void {
-    this.node.classList.remove('both');
+    this.node.classList.remove('apart');
     this.over = (state.outcome?.day ?? state.clock.day) - 1;
     // The report on top tells the end.
     this.begin(
@@ -142,6 +152,7 @@ export class Story {
     this.repeated = repeatedFacts(state, this.events);
     this.fill();
     const chain = report.outcome === 'alive' ? [] : report.chain;
+    const lives = findLives(state);
     const inner = make(
       'div',
       {},
@@ -152,18 +163,36 @@ export class Story {
       chain.length > 1 && make('ol', { class: 'chain' }, ...this.steps(chain)),
       report.dangers.length > 0 && make('h3', { text: 'What could end it' }),
       ...report.dangers.map((text) => make('p', { text })),
+      lives.length > 0 && make('h3', { text: 'Follow someone from the first day to the last' }),
+      lives.length > 0 && make('ul', { class: 'lives' }, ...lives.map((life) => this.offer(life))),
       make('p', {}, this.linkToHere()),
     );
     this.report.replaceChildren(inner);
   }
 
-  /** Tells two futures side by side. The answer stands on top once both have been seen. */
-  showBoth(state: ColonyState, over: number, beats: readonly Beat[], answer: HTMLElement): void {
-    this.node.classList.add('both');
+  /**
+   * Tells something else than the whole story of one colony: two futures side by side, or a single
+   * life. The answer stands on top once everything has been seen.
+   */
+  showInstead(state: ColonyState, over: number, beats: readonly Beat[], answer: HTMLElement): void {
+    this.node.classList.add('apart');
     this.over = over - 1;
     this.goDeeper(false);
     this.begin(state, beats);
     this.report.replaceChildren(answer);
+  }
+
+  private offer(life: Life): HTMLElement {
+    return make(
+      'li',
+      {},
+      make(
+        'button',
+        { attributes: { type: 'button' }, on: { click: () => this.follow(life) } },
+        make('span', { class: 'who', text: life.name }),
+        make('span', { class: 'why', text: `${life.hook[0]!.toUpperCase()}${life.hook.slice(1)}` }),
+      ),
+    );
   }
 
   private begin(state: ColonyState, beats: readonly Beat[]): void {

@@ -40,6 +40,8 @@ export interface Beat {
 
 /** Moments in a full century, besides the landing and the end. */
 const MOST = 8;
+/** Longest time without a moment, as a share of the whole story. */
+const LONGEST_SILENCE = 0.3;
 /** Years after which nobody would still say that one thing came of another. */
 const REACH_YEARS = 3;
 /** Things that a colony meets for the first time only once. */
@@ -147,14 +149,31 @@ function sameDeaths(state: ColonyState, event: ColonyEvent): ColonyEvent[] {
   return found;
 }
 
-/** How much an event would add to the story, before anything else is chosen. */
+interface Candidate {
+  event: ColonyEvent;
+  toll: Toll;
+  value: number;
+  /** The part of its value that comes from the people who died of it. */
+  grief: number;
+}
+
+/** Two moments that led to deaths at the same time, so they tell of the same people. */
+function sameDead(a: Candidate, b: Candidate): boolean {
+  if (a.toll.dead < 2 || b.toll.dead < 2) return false;
+  return a.event.day <= b.toll.lastDay && b.event.day <= a.toll.lastDay;
+}
+
+function griefOf(state: ColonyState, event: ColonyEvent, toll: Toll): number {
+  if (event.people.length === 1 && event.kind === 'death') return 0;
+  // Losing four in a hundred at once is a sad day. Losing a third is the story.
+  return Math.min(7, (26 * toll.dead) / Math.max(populationOn(state, event.day - 1), 1));
+}
+
+/** How much an event would add to the story besides its dead, before anything else is chosen. */
 function worth(record: Reading, event: ColonyEvent, toll: Toll, first: boolean): number {
   const { state } = record;
   let value = [0, 1, 3, 6][event.weight]!;
   const people = Math.max(populationOn(state, event.day - 1), 1);
-  const share = toll.dead / people;
-  // Losing four in a hundred at once is a sad day. Losing a third is the story.
-  value += event.people.length === 1 && event.kind === 'death' ? 0 : Math.min(7, share * 26);
   value += Math.min(1.5, toll.broken * 0.12);
   if (event.kind === 'shortage' && toll.dead === 0) value -= 2;
   if (event.kind === 'shortage-ended') value -= 1.5;
@@ -236,7 +255,7 @@ export function chooseBeats(state: ColonyState): Beat[] {
   const record = read(state);
   const { end, log } = { end: record.end, log: state.log };
   const seen = new Set<EventKind>();
-  const candidates: { event: ColonyEvent; toll: Toll; value: number }[] = [];
+  const candidates: Candidate[] = [];
   for (const event of log) {
     if (event.day > end) break;
     const famous =
@@ -246,52 +265,78 @@ export function chooseBeats(state: ColonyState): Beat[] {
     const toll = tollOf(record, event);
     const first = !seen.has(event.kind);
     seen.add(event.kind);
-    candidates.push({ event, toll, value: worth(record, event, toll, first) });
+    const grief = griefOf(state, event, toll);
+    candidates.push({ event, toll, grief, value: grief + worth(record, event, toll, first) });
   }
   const landing = candidates.find(({ event }) => event.kind === 'landing');
   const last = candidates.findLast(({ event }) => event.kind === 'end');
   const chosen = [landing, last].filter((one) => one !== undefined);
   const room = Math.round(lerp(4, MOST, clamp(end / (80 * DAYS_PER_YEAR), 0, 1)));
   const apart = (end / (room + 2)) * 0.62;
-  while (chosen.length < room + 2) {
-    let best: (typeof candidates)[number] | null = null;
-    let most = 0.6;
-    for (const one of candidates) {
-      if (chosen.includes(one)) continue;
-      let value = one.value;
-      let nearest = Infinity;
-      for (const other of chosen) {
-        const away = Math.abs(other.event.day - one.event.day);
-        nearest = Math.min(nearest, away);
-        // The same thing twice says less, and the same words say almost nothing.
-        if (other.event.kind === one.event.kind) value -= 1.7;
-        if (other.event.text === one.event.text) value -= 2.5;
-        // What has been told as the result of another moment is not news.
-        if (away < 2 * DAYS_PER_YEAR && other.toll.dead > 1 && one.event.kind === 'death')
-          value -= 6;
-        if (away < 2 * DAYS_PER_YEAR && one.toll.dead > 1 && other.event.kind === 'death')
-          value -= 6;
-      }
-      // Moments need room between them, though what matters most may come at once.
-      if (nearest < 0.25 * DAYS_PER_YEAR) continue;
-      value -= 6 * clamp(1 - nearest / apart, 0, 1);
-      // A long silence is worth filling.
-      value += 1.5 * clamp(nearest / apart - 1, 0, 1.5);
-      if (value > most) {
-        most = value;
-        best = one;
+  /** What a moment would add to those that are chosen already. */
+  const adds = (one: Candidate): number => {
+    let value = one.value;
+    let nearest = Infinity;
+    let grieved = false;
+    for (const other of chosen) {
+      const away = Math.abs(other.event.day - one.event.day);
+      nearest = Math.min(nearest, away);
+      // The same thing twice says less, and the same words say almost nothing.
+      if (other.event.kind === one.event.kind) value -= 1.7;
+      if (other.event.text === one.event.text) value -= 2.5;
+      // What has been told as the result of another moment is not news.
+      const soon = away < 2 * DAYS_PER_YEAR;
+      const led = soon && other.toll.dead > 1 && one.event.kind === 'death';
+      const leads = soon && one.toll.dead > 1 && other.event.kind === 'death';
+      if (led) value -= 6;
+      if (leads) value -= 6;
+      if (!led && !leads && !grieved && sameDead(one, other)) {
+        value -= 0.7 * one.grief;
+        grieved = true;
       }
     }
-    if (!best) break;
-    chosen.push(best);
+    // Moments need room between them, though what matters most may come at once.
+    if (nearest < 0.25 * DAYS_PER_YEAR) return -Infinity;
+    value -= 6 * clamp(1 - nearest / apart, 0, 1);
+    // A long silence is worth filling.
+    return value + 1.5 * clamp(nearest / apart - 1, 0, 1.5);
+  };
+  const add = (from: number, to: number, least: number): boolean => {
+    let best: Candidate | null = null;
+    let most = least;
+    for (const one of candidates) {
+      if (one.event.day <= from || one.event.day >= to || chosen.includes(one)) continue;
+      const value = adds(one);
+      if (value <= most) continue;
+      most = value;
+      best = one;
+    }
+    if (best) chosen.push(best);
+    return best !== null;
+  };
+  while (chosen.length < room + 2) if (!add(-1, end + 1, 0.6)) break;
+  chosen.sort((a, b) => a.event.day - b.event.day);
+  // Nobody should watch a third of the story without a word, if there is anything to say.
+  const gap = Math.max(LONGEST_SILENCE * end, 8 * DAYS_PER_YEAR);
+  for (const [i, { event }] of [...chosen.entries()].slice(1)) {
+    const before = chosen[i - 1]!.event.day;
+    const margin = 0.2 * (event.day - before);
+    if (event.day - before > gap) add(before + margin, event.day - margin, -4);
   }
   const told = new Set<string>();
   return chosen
     .sort((a, b) => a.event.day - b.event.day || a.event.id - b.event.id)
-    .map(({ event, toll }, i): Beat => {
-      // The dead are counted once. Where a later moment tells of them, this one does not.
-      const next = chosen[i + 1]?.event;
-      const counted = next?.kind === 'death' && next.day <= toll.lastDay;
+    .map((one, i): Beat => {
+      const { event, toll } = one;
+      // The dead are counted once: where they die, or else at the last moment that led to nearly
+      // all of them.
+      const counted = chosen.some((other, k) => {
+        if (k === i || !sameDead(one, other)) return false;
+        if (other.event.kind === 'death') return k > i;
+        if (event.kind === 'death') return false;
+        const nearly = 0.9 * toll.dead;
+        return k > i ? other.toll.dead >= nearly : 0.9 * other.toll.dead > toll.dead;
+      });
       const text = sentence(event, toll);
       const after = explain(record, event, counted ? { ...toll, dead: 0 } : toll, told);
       told.add(event.text);

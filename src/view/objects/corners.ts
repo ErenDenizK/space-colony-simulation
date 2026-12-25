@@ -16,6 +16,8 @@ export interface Corners {
   paint: Uint8Array;
   /** Gloss, room or lamp, height where dust stops, and radius of a thin bar. See `traitBytes`. */
   trait: Uint8Array;
+  /** Only for objects that move: the strongest joint, the next one, the share of the first, and 0. */
+  joint?: Uint8Array;
   index: Uint16Array | Uint32Array;
   /** Number of indices for solid parts, thin bars, and clear films, in this order. */
   parts: readonly [solid: number, bars: number, films: number];
@@ -24,6 +26,9 @@ export interface Corners {
 /** Largest height where dust stops, and largest radius of a bar, in meters. */
 export const SOILED_MOST = 2.55;
 export const BAR_MOST = 0.25;
+
+/** Bytes of a corner that say what moves it. */
+const JOINT_VALUES = 3;
 
 const byte = (value: number): number => Math.max(0, Math.min(255, Math.round(value)));
 
@@ -94,6 +99,11 @@ export function encodeCorners(mesh: Corners): Uint8Array {
     }
     bytes.push(back);
   }
+  // Nothing else follows, so a mesh that never moves takes no byte more.
+  if (mesh.joint)
+    for (let k = 0; k < JOINT_VALUES; k += 1)
+      for (let i = 0; i < count; i += 1)
+        bytes.push((mesh.joint[i * 4 + k]! - (i > 0 ? mesh.joint[i * 4 - 4 + k]! : 0)) & 0xff);
   const out = new Uint8Array(32 + bytes.length);
   out.set(new Uint8Array(head.buffer));
   out.set(bytes, 32);
@@ -116,8 +126,8 @@ export function decodeCorners(bytes: Uint8Array): Corners {
     }
     at += count * 2;
   }
-  const read = <T extends Int8Array | Uint8Array>(list: T): T => {
-    for (let k = 0; k < 4; k += 1) {
+  const read = <T extends Int8Array | Uint8Array>(list: T, values = 4): T => {
+    for (let k = 0; k < values; k += 1) {
       let value = 0;
       for (let i = 0; i < count; i += 1) {
         value = (value + bytes[at + i]!) & 0xff;
@@ -144,5 +154,6 @@ export function decodeCorners(bytes: Uint8Array): Corners {
     index[i] = next - back;
     if (back === 0) next += 1;
   }
-  return { position, normal, paint, trait, index, parts };
+  const mesh = { position, normal, paint, trait, index, parts };
+  return at < bytes.length ? { ...mesh, joint: read(new Uint8Array(count * 4), JOINT_VALUES) } : mesh;
 }

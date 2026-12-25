@@ -9,8 +9,7 @@ export const FEEL = /* glsl */ `
 uniform vec4 uFeel; // loose, frozen, wet, snow
 uniform vec4 uSnowFeel; // crusted, meters that a boot sinks in, how well edges stand, how long prints last
 uniform vec4 uWindFeel; // how often wind lifts grains, meters between ripples, size of a grain in meters, air
-/** Where the wind goes. */
-const vec2 WIND = vec2(0.36, 0.933);
+uniform vec2 uWind; // direction toward which the wind blows, along x and z
 `;
 
 export const FLOOR_VERTEX = /* glsl */ `
@@ -48,7 +47,7 @@ vec3 hash3(vec2 p) {
 /** 1 for what this map can show, 0 for what is finer than its texels. */
 float shows(float size) { return smoothstep(2.0, 4.5, size / uTexel); }
 
-vec2 withWind(vec2 at) { return vec2(dot(at, WIND), dot(at, vec2(-WIND.y, WIND.x))); }
+vec2 withWind(vec2 at) { return vec2(dot(at, uWind), dot(at, vec2(-uWind.y, uWind.x))); }
 
 /** A row of waves that are long on the side of the wind and steep behind. */
 float wave(float phase) {

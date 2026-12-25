@@ -16,6 +16,7 @@ import {
   structuresOf,
 } from '../colony.ts';
 import { DOSE_INDOORS, HOUSE_CAPACITY } from '../content.ts';
+import { DISTANCE_SPREAD, WATCHED_ACCIDENTS, blameLapse, praiseRule, ruleOf } from '../rules.ts';
 import { safetyFromKnowledge } from '../trouble.ts';
 import {
   DAYS_PER_YEAR,
@@ -25,7 +26,7 @@ import {
   type EventCause,
   type Person,
 } from '../types.ts';
-import { WORKING_AGE } from './labor.ts';
+import { OUTSIDE, WORKING_AGE } from './labor.ts';
 import { NO_CHILDREN } from './population.ts';
 
 const ILLNESSES: readonly string[] = [
@@ -59,7 +60,7 @@ export function medicalCare(context: ColonyContext): number {
 export const healthSystem: ColonySystem = {
   id: 'health',
   purpose: 'Decides who falls ill, who recovers, and who dies, and of what.',
-  reads: ['clock', 'structures', 'labor', 'shortages'],
+  reads: ['clock', 'structures', 'labor', 'shortages', 'rules'],
   writes: ['people', 'society', 'log'],
   step(context) {
     const { state, facts, experiment } = context;
@@ -68,6 +69,7 @@ export const healthSystem: ColonySystem = {
     const care = medicalCare(context);
     const years = STEP_DAYS / DAYS_PER_YEAR;
     const dose = facts.site.radiationMilliSievertPerYear * DOSE_INDOORS * years;
+    const doseAtWork = facts.site.beltAtWorkMilliSievertPerYear * years;
     const outsideDanger =
       1 +
       (facts.site.pressureBar < 0.3 ? 0.8 : 0) +
@@ -77,6 +79,7 @@ export const healthSystem: ColonySystem = {
     const force = state.environment.storm?.force ?? 0;
     const learned = safetyFromKnowledge(state);
     const fatigue = 1 + 1.5 * (1 - state.labor.coverage.engineer);
+    const watched = ruleOf(state, 'never-alone') ? WATCHED_ACCIDENTS : 1;
     const fed = 1 - (state.shortages.food?.depth ?? 0);
     const outbreak = runOutbreak(context, people, care);
 
@@ -92,6 +95,9 @@ export const healthSystem: ColonySystem = {
       const survival = random.uniform();
 
       person.doseMilliSievert += dose;
+      if (person.occupation && age >= WORKING_AGE && OUTSIDE.includes(person.occupation)) {
+        person.doseMilliSievert += doseAtWork;
+      }
       const best = clamp(
         1 -
           Math.max(0, age - 45) * 0.008 -
@@ -132,7 +138,7 @@ export const healthSystem: ColonySystem = {
         continue;
       }
       if (age >= WORKING_AGE && age < 70 && person.occupation) {
-        const risky = ['builder', 'miner', 'engineer'].includes(person.occupation) ? 1.5 : 0.4;
+        const risky = OUTSIDE.includes(person.occupation) ? 1.5 : 0.4;
         const rate =
           0.0011 *
           risky *
@@ -140,12 +146,15 @@ export const healthSystem: ColonySystem = {
           fatigue *
           (1.5 - 0.5 * person.skill) *
           learned *
+          watched *
           (1 + 3 * force);
         if (happensWithin(mishap, rate, STEP_DAYS)) accidents.push(person);
       }
     }
     if (outbreak && taken.length > 0) {
-      recordDeaths(context, taken, 'illness', [{ event: outbreak.event }], `of ${outbreak.name}`);
+      const blow = [{ event: outbreak.event }];
+      const causes = [...blameLapse(state, 'distance', blow), ...blow];
+      recordDeaths(context, taken, 'illness', causes, `of ${outbreak.name}`);
     }
     for (const person of accidents) {
       if (person.end) continue;
@@ -162,6 +171,7 @@ export const healthSystem: ColonySystem = {
       const { storm } = state.environment;
       if (storm && force > 0.2) causes.unshift({ event: storm.event });
       if (fatigue > 1.3) causes.unshift({ fact: 'Too few engineers do too much work.' });
+      causes.unshift(...blameLapse(state, 'never-alone', []));
       recordDeaths(context, [person], 'accident', causes, 'in an accident at work');
     }
   },
@@ -259,5 +269,11 @@ function runOutbreak(context: ColonyContext, people: readonly Person[], care: nu
         spread: clamp(0.1 + 0.25 * severity * crowding, 0, 0.6),
         lethality: 0.004 + 0.075 * severity * severity * severity * (1.3 - care),
       };
+  const serious = plague || severity > 0.7;
+  if (ruleOf(state, 'distance')) {
+    society.outbreak.spread *= DISTANCE_SPREAD;
+    const text = `Gauze and closed doors slow ${name.replace(/^an? /, 'the ')}.`;
+    if (serious) praiseRule(state, 'distance', text, { event });
+  } else if (serious) blameLapse(state, 'distance', [{ event }]);
   return society.outbreak;
 }

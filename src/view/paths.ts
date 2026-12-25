@@ -6,6 +6,7 @@
  */
 
 import { RandomStream } from '../core/random.ts';
+import { doorstepOf } from './doors.ts';
 import { objectModel } from './objects/catalog.ts';
 import type { Placement } from './settlement.ts';
 
@@ -108,7 +109,9 @@ export function planPaths(placements: readonly Placement[], key: string): WornPa
   placements.forEach((p, row) => {
     if (SKIPPED.has(p.kind)) return;
     // One way leads to a group of things that belong together.
-    if (p.structure !== null && placements[row - 1]?.structure === p.structure) return;
+    const before = placements[row - 1];
+    if (p.structure !== null && before?.structure === p.structure) return;
+    if (p.kind === 'stone' && before?.kind === 'stone') return;
     const model = objectModel(p.kind, p.variant);
     const field = p.kind === 'solar-field';
     // Fields and wells are visited at their side, and houses at their door.
@@ -118,8 +121,8 @@ export function planPaths(placements: readonly Placement[], key: string): WornPa
     const aside = p.kind === 'house' ? (p.variant % 2 === 0 ? 1.95 : -1.95) : 0;
     const s = Math.sin(p.heading);
     const c = Math.cos(p.heading);
-    const x = p.x + c * aside + s * front;
-    const z = p.z - s * aside + c * front;
+    // Where a door opens, the path ends in front of it.
+    const [x, z] = doorstepOf(p) ?? [p.x + c * aside + s * front, p.z - s * aside + c * front];
     const on = heap ? -3 : 3;
     let cell = cellOf(x + s * on, z + c * on);
     if (cell < 0) return;

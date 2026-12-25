@@ -13,7 +13,7 @@ import {
 } from '../types.ts';
 
 /** Share of a building's machines that find a use elsewhere. */
-const SAVED_SHARE = 0.45;
+export const SAVED_SHARE = 0.45;
 
 /**
  * How many buildings of a kind so few people still need. Other kinds always stay.

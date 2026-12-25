@@ -3,6 +3,7 @@
 import { clamp, exp, power } from '../../math.ts';
 import { chanceWithin } from '../../random.ts';
 import { holdElection } from './council.ts';
+import { roomForAll } from './supply.ts';
 import { currentHome, living, luck, record, recentEvents, structuresOf } from '../colony.ts';
 import {
   DAYS_PER_YEAR,
@@ -21,6 +22,7 @@ const STRIKE_GAP_DAYS = 900;
 const HARDSHIP: Record<ShortageKind, number> = {
   power: 0.25,
   oxygen: 0.9,
+  nitrogen: 0.25,
   water: 0.6,
   food: 0.7,
   warmth: 0.8,
@@ -71,7 +73,7 @@ function updateMood(context: ColonyContext, people: readonly Person[]): void {
   society.recentLoss *= 1 - STEP_DAYS / 420;
   const load = hardship(context);
   const dark = facts.star === null ? 0.05 : 0;
-  const alone = context.experiment.planet.parameters.supplyIntervalYears === 0 ? 0.03 : 0;
+  const alone = facts.supply === null ? 0.03 : 0;
   // Whoever remembers full streets does not feel at home in empty ones.
   const since = state.clock.day - 20 * DAYS_PER_YEAR;
   const most = state.history.reduce(
@@ -162,6 +164,10 @@ function deadIn(state: ColonyState, cause: EventCause): number {
   return 'event' in cause ? (state.log[cause.event]?.people.length ?? 0) : 0;
 }
 
+/** Share of the people whose loss in one day comes before everything else that is wrong. */
+const EMPTY_STREETS = 0.06;
+
+/** What people would name if somebody asked them why they have had enough. */
 function grievances(context: ColonyContext): EventCause[] {
   const { state } = context;
   // Cold and hunger weigh more than a crowded house, however crowded it is.
@@ -178,7 +184,9 @@ function grievances(context: ColonyContext): EventCause[] {
     (best, cause) => (best && deadIn(state, best) >= deadIn(state, cause) ? best : cause),
     null,
   );
-  if (worst) causes.push(worst);
+  // A crowded house does not outweigh a day on which every street lost someone.
+  if (worst && deadIn(state, worst) > EMPTY_STREETS * living(state).length) causes.unshift(worst);
+  else if (worst) causes.push(worst);
   if (causes.length === 0) causes.push({ fact: 'Years of hard work with little to show for it.' });
   return causes;
 }
@@ -248,7 +256,10 @@ function considerLeaving(context: ColonyContext, people: readonly Person[]): voi
   society.leaving = record(state, {
     kind: 'decision',
     weight: 3,
-    text: 'The colony votes to go home. Everyone will leave on the next ship.',
+    text:
+      people.length <= roomForAll(context)
+        ? 'The colony votes to go home. Everyone will leave on the next ship.'
+        : `The colony votes to go home. It will take several ships to carry ${people.length} people.`,
     causes: grievances(context),
   });
 }

@@ -432,14 +432,37 @@ input[type='range']::-moz-range-thumb {
   margin-block: 4px 14px;
 }
 
-/* Two futures share one list of moments, and nothing lies below it. */
-.both .depth,
+/* Two futures share one list of moments, and so does a single life. Nothing lies below it. */
+.apart .depth,
 .beats .line:not(:first-child) .if {
   display: none;
 }
 
 .if {
   margin-top: 6px;
+}
+
+.lives {
+  list-style: none;
+  padding: 0;
+  margin-top: 8px;
+  border-top: 1px solid var(--line);
+}
+
+.lives button {
+  display: block;
+  width: 100%;
+  padding-block: 9px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+}
+
+.lives span {
+  display: block;
+}
+
+.lives button:hover .who {
+  color: var(--warm);
 }
 
 .questions .lines {
@@ -764,7 +787,8 @@ footer {
 }
 
 .settled .others,
-.changed .others {
+.changed .others,
+.reaching .others {
   display: flex;
 }
 
@@ -778,6 +802,82 @@ footer {
 
 .onward {
   display: none;
+}
+
+/* The way out into the system: thin orbits, names, and a few words over the picture. */
+
+.far,
+.far svg {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.far {
+  overflow: hidden;
+  text-shadow: 0 0 10px #000c;
+}
+
+.orbit,
+.flown {
+  fill: none;
+  stroke: var(--quiet);
+  stroke-opacity: 0.45;
+  stroke-width: 1;
+}
+
+.flown {
+  stroke: var(--warm);
+  stroke-opacity: 0.9;
+}
+
+.far-name {
+  position: absolute;
+  left: 0;
+  top: 0;
+  line-height: 22px;
+  white-space: nowrap;
+  color: var(--quiet);
+  opacity: 0;
+  transition: opacity 0.4s ease;
+}
+
+.far-name.open {
+  opacity: 1;
+}
+
+.far-name.colony {
+  color: var(--text);
+}
+
+.far-name.ship {
+  color: var(--warm);
+}
+
+.far-words {
+  position: absolute;
+  display: grid;
+  align-items: end;
+}
+
+.far-words > div {
+  grid-row: 1;
+  grid-column: 1;
+  max-width: 34em;
+  font-size: 17px;
+}
+
+.far-words > .fine {
+  grid-row: 2;
+  margin-top: 10px;
+  font-size: 13px;
+  color: var(--quiet);
+}
+
+.far-words .gone {
+  visibility: hidden;
 }
 
 /* The little that stays when the sheet is folded away. */
@@ -836,28 +936,13 @@ footer {
   border-color: var(--text);
 }
 
-@media (max-width: 760px) {
+/*
+ * Small windows: a phone upright, where the sheet lies below, and any low window, where it stands
+ * beside the picture. `upright` in main.ts asks for the first of the two as well.
+ */
+@media (max-width: 760px) and (max-aspect-ratio: 1), (max-height: 560px) {
   :root {
     --edge: 20px;
-  }
-
-  #sheet {
-    inset: auto 0 0 0;
-    width: 100%;
-    height: 58%;
-    padding-block: 10px max(14px, env(safe-area-inset-bottom));
-    transition:
-      transform 0.6s cubic-bezier(0.6, 0, 0.2, 1),
-      height 0.6s cubic-bezier(0.6, 0, 0.2, 1);
-  }
-
-  /* At the end, the reason matters more than the picture. */
-  #sheet.over:not(.near)[data-page='story'] {
-    height: 76%;
-  }
-
-  #sheet.folded {
-    transform: translateY(100%);
   }
 
   .heads {
@@ -896,21 +981,17 @@ footer {
     margin-top: 2px;
   }
 
-  .small {
-    bottom: calc(var(--edge) + 30px);
-  }
-
   /* Once people live here, their story needs the room. The planet keeps its own page. */
-  .settled:not([data-page='planet']) .onward {
-    display: block;
-  }
-
   .settled:not([data-page='planet']) .switcher,
   .settled .head:first-child p,
   .changed .head:first-child p,
   #sheet:not(.near) .head:last-child p,
   .settled:not([data-page='planet']) .hour {
     display: none;
+  }
+
+  .settled:not([data-page='planet']) .onward {
+    display: block;
   }
 
   /* Beside a colony's past, the other planets take one line, so that the values stay in reach. */
@@ -931,6 +1012,40 @@ footer {
   .timeline-picture {
     height: 44px;
   }
+}
+
+@media (max-width: 760px) and (max-aspect-ratio: 1) {
+  #sheet {
+    inset: auto 0 0 0;
+    width: 100%;
+    height: 58%;
+    padding-block: 10px max(14px, env(safe-area-inset-bottom));
+    transition:
+      transform 0.6s cubic-bezier(0.6, 0, 0.2, 1),
+      height 0.6s cubic-bezier(0.6, 0, 0.2, 1);
+  }
+
+  /* At the end, the reason matters more than the picture. */
+  #sheet.over:not(.near)[data-page='story'] {
+    height: 76%;
+  }
+
+  #sheet.folded {
+    transform: translateY(100%);
+  }
+
+  .small {
+    bottom: calc(var(--edge) + 30px);
+  }
+
+  .far-words > div {
+    font-size: 15px;
+  }
+
+  .far-words > .fine {
+    margin-top: 4px;
+    font-size: 12px;
+  }
 
   .fold {
     left: calc(50% - 40px);
@@ -948,6 +1063,29 @@ footer {
 
   .folded .fold::before {
     transform: translateY(4px) rotate(135deg);
+  }
+}
+
+@media (max-height: 560px) and (min-aspect-ratio: 1) {
+  :root {
+    --sheet: clamp(324px, 44vw, 376px);
+  }
+
+  #sheet {
+    padding-block: 8px 10px;
+  }
+
+  .timeline {
+    padding-bottom: 2px;
+  }
+
+  .timeline-picture {
+    height: 32px;
+    margin-top: 2px;
+  }
+
+  .main {
+    padding-block: 8px;
   }
 }
 
