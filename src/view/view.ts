@@ -5,15 +5,18 @@ import { clamp, lerp, smoothstep } from '../core/math.ts';
 import type { ColonyState } from '../core/colony/types.ts';
 import type { Planet } from '../core/planet/parameters.ts';
 import { derivePlanet } from '../core/planet/physics.ts';
+import { askAt, type Asked, type Pointer } from './asking.ts';
 import { Surroundings, type Landmark } from './company.ts';
 import { clearOf, descentPose, restOn, type DescentPath, type Obstacle } from './descent.ts';
 import { objectModel, type ObjectKind } from './objects/catalog.ts';
+import type { ErrandKind } from './errands.ts';
 import { outwardPose, outwardSeconds, type OutwardPath } from './outward.ts';
 import type { Placement } from './settlement.ts';
 import { ShownColony, type Place } from './shown.ts';
 import { starDirection, trueDirection } from './sky.ts';
 import { Stage, type EyePose, type Quality } from './stage.ts';
 import type { Town } from './town.ts';
+import type { Outsider } from './traffic.ts';
 import { stormDepthOn, type StormAir } from './weather.ts';
 import { groundAt, terrainOf, type WorldData } from './world.ts';
 
@@ -29,6 +32,8 @@ const TURN_RISE = 0.24;
 const SEA_MOVES_FROM = 0.34;
 /** Where the eye rests if there is nowhere to stand: near enough to see the town grow. */
 const HOVER = 0.46;
+/** Position of the eye from which on people and stones can be told apart. */
+const ASKS_FROM = 0.4;
 
 /** A point on the canvas, as shares of its width and height from the top left corner. */
 export interface OnCanvas {
@@ -203,8 +208,11 @@ export class ColonyView {
     if (colonies.length === 0) return;
     for (const colony of colonies) colony.moveTo(this.day, this.clock);
     this.keepUp();
+    this.leaveFloor();
     if (colonies.some(({ target }) => target === null)) this.aim();
-    for (const colony of colonies) colony.appear(this.closeUp, this.walked);
+    const { walked, playing } = this;
+    const seen = this.areWalkersSeen;
+    for (const colony of colonies) colony.appear(this.closeUp, { walked, seen, playing });
     this.updatePath();
   }
 
@@ -217,6 +225,21 @@ export class ColonyView {
     if (row === null) return;
     const before = colony.target && this.position > 0.02 ? this.path : null;
     colony.target = { placement: row, slot: 0 };
+    if (!before) return;
+    this.oldPath = before;
+    this.turned = 0;
+  }
+
+  /** From high above, people outside are too small to be seen. */
+  private get areWalkersSeen(): boolean {
+    return this.position > 0.4 && !this.calm;
+  }
+
+  /** Where people have taken a house apart, there is no window any more. The eye turns to another. */
+  private leaveFloor(): void {
+    if (!this.colonies.some((colony) => colony.hasLostTarget)) return;
+    const before = this.position > 0.02 ? this.path : null;
+    for (const colony of this.colonies) colony.target = null;
     if (!before) return;
     this.oldPath = before;
     this.turned = 0;
@@ -257,10 +280,15 @@ export class ColonyView {
   }
 
   /** Where the first thing of a kind stands. Without a kind, the house that the descent ends at. */
-  placeOf(kind?: ObjectKind): Placement | undefined {
+  placeOf(kind?: ObjectKind, nth = 0): Placement | undefined {
     const { lead } = this;
-    if (kind) return lead?.plan.placements.find((p) => p.kind === kind);
+    if (kind) return lead?.plan.placements.filter((p) => p.kind === kind).at(nth);
     return lead?.target ? lead.plan.placements[lead.target.placement] : undefined;
+  }
+
+  /** Somebody who is outside for this just now, as they were last drawn. */
+  outsideFor(kind: ErrandKind): Outsider | undefined {
+    return this.lead?.outside.find(({ errand }) => errand?.kind === kind);
   }
 
   /**
@@ -371,9 +399,8 @@ export class ColonyView {
     this.keepSky();
     const circling = this.around?.advance(seconds, { wait, follow: this.position < 0, calm });
     const changing = this.weather(1 - Math.exp(-seconds / WEATHER_SECONDS)) || circling === true;
-    // People outside are too small to be seen from high above.
     let walking = false;
-    if (this.position > 0.4 && !this.calm) {
+    if (this.areWalkersSeen) {
       // Nobody sees a shadow lag by a step, and redrawing all of them takes time.
       const step = Math.floor(this.walked * 7);
       const walked = this.walked + seconds;
@@ -547,8 +574,22 @@ export class ColonyView {
     this.stage.setCompany(around.company(seen));
   }
 
+  /**
+   * What a visitor points at, and in which of the futures that are shown. From high above, nothing
+   * can be told apart. With `settled`, everybody outside first gets the errand of this very day.
+   */
+  ask(pointer: Pointer, settled = true): { asked: Asked; future: number } | null {
+    if (this.position < ASKS_FROM) return null;
+    const future = this.colonies.length > 1 && pointer.x / pointer.width > this.split ? 1 : 0;
+    const colony = this.colonies[future];
+    if (settled) colony?.settle();
+    const asked = colony && askAt(this.stage.camera, pointer, colony.answering());
+    return asked ? { asked, future } : null;
+  }
+
   render(aspect: number, override?: EyePose): void {
     this.lightSky();
+    for (const colony of this.colonies) colony.refine();
     const pose = override ?? this.pose(aspect);
     const [, other] = this.colonies;
     // The wind blows only while pictures follow each other, so nothing jumps after a pause.

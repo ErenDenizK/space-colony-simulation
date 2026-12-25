@@ -107,17 +107,40 @@ export interface LightInputs {
   clock: number | null;
 }
 
+/** The rhythm that somebody lives by, the same from day to day. */
+export interface Habit {
+  /** How much later than others they live, as a share of the day. */
+  late: number;
+  /** From 0 to 1. Without a star, it says which of three shifts they keep. */
+  shift: number;
+  /** From 0 to 1. Whoever has a high one is seldom at home. */
+  out: number;
+}
+
+const habits: Habit[] = [];
+
+export function habitOf(person: number): Habit {
+  const known = habits[person];
+  if (known) return known;
+  const luck = new RandomStream('habit', person);
+  return (habits[person] = {
+    late: luck.normal(0, 0.035),
+    shift: luck.uniform(),
+    out: luck.uniform(),
+  });
+}
+
 /**
  * Whether someone is awake at home, by the clock that they live by.
  *
  * Habits stay the same from day to day. So when years pass quickly, a light
  * goes out only because someone moved, left, or died.
  */
-export function awakeAtHome({ person, followed }: Stay, clock: number | null): boolean {
-  const habit = new RandomStream('habit', person);
-  const late = habit.normal(0, 0.035);
-  const shift = habit.uniform();
-  const out = habit.uniform();
+export function awakeAtHome(
+  { person, followed }: Pick<Stay, 'person' | 'followed'>,
+  clock: number | null,
+): boolean {
+  const { late, shift, out } = habitOf(person);
   // Without a star, people keep three shifts, so some window is always lit.
   if (clock === null && followed) return true;
   if (clock === null) return shift > 0.34 && shift < 0.68 ? out < 0.9 : out < 0.12;

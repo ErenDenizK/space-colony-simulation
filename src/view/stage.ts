@@ -19,6 +19,8 @@ import {
   GLSL3,
   Group,
   HalfFloatType,
+  InstancedBufferAttribute,
+  InstancedBufferGeometry,
   LessEqualCompare,
   LinearFilter,
   LinearMipmapLinearFilter,
@@ -95,11 +97,18 @@ import {
   TERRAIN_VERTEX,
 } from './shaders/terrain.ts';
 import { LEAST_STEP } from './terrain-mesh.ts';
+import { Craters, RAYS } from './craters.ts';
+import { NEAR_HALF, nearMiddle } from './ground-map.ts';
+import { NearGround } from './near-ground.ts';
 import { buildChop } from './sea.ts';
 import { SEA_LAMPS } from './shaders/sea.ts';
+import { SPRAY_FRAGMENT, SPRAY_VERTEX } from './shaders/spray.ts';
+import { SHORE_STONES, pickStones } from './shore-stones.ts';
+import { sprayPlaces } from './spray.ts';
 import { Water } from './water.ts';
 import { airIn, hazeIn, type StormAir } from './weather.ts';
-import { buildNoiseBlock, type WorldData } from './world.ts';
+import { SURF_STEP } from './shore-mesh.ts';
+import { FINE_SEGMENTS, buildNoiseBlock, type WorldData } from './world.ts';
 
 /** How much work a frame may take. */
 export interface Quality {
@@ -118,6 +127,10 @@ export interface Quality {
   floorSize: number;
   /** Segments of the terrain mesh around the settlement. */
   terrainSegments: number;
+  /** Texels along each half of the map of what has settled around things. */
+  settledSize: number;
+  /** Distance between two corners of the fine ground around the eye, in meters. */
+  nearStep: number;
 }
 
 export const QUALITIES: Record<Quality['name'], Quality> = {
@@ -132,6 +145,8 @@ export const QUALITIES: Record<Quality['name'], Quality> = {
     shadowSize: 1024,
     floorSize: 768,
     terrainSegments: 360,
+    settledSize: 512,
+    nearStep: 0.5,
   },
   medium: {
     name: 'medium',
@@ -144,6 +159,8 @@ export const QUALITIES: Record<Quality['name'], Quality> = {
     shadowSize: 2048,
     floorSize: 1536,
     terrainSegments: 560,
+    settledSize: 1024,
+    nearStep: 0.32,
   },
   high: {
     name: 'high',
@@ -156,6 +173,8 @@ export const QUALITIES: Record<Quality['name'], Quality> = {
     shadowSize: 2048,
     floorSize: 2048,
     terrainSegments: 768,
+    settledSize: 1024,
+    nearStep: 0.25,
   },
 };
 
@@ -200,13 +219,15 @@ export interface Split {
   at: number;
 }
 
+/** From this height above the ground on, nobody sees that its mesh is coarse. */
+const NEAR_GROUND_BELOW = 45;
 const WARM: Rgb = [1, 0.62, 0.27];
 /** Share of the lost light, on a scale of powers, by which a storm looks darker than a clear day. */
 const STORM_DIMMING = 0.42;
 /** Focal length of a lens with this field of view on 35 mm film, in meters. */
 const FOCAL_LENGTH = 0.037;
 /** Light of the stars. Blue, but only as much as shade needs: more would lie over all as a veil. */
-const NIGHT_BLUE: Rgb = [0.3, 0.5, 1];
+const NIGHT_BLUE: Rgb = [0.27, 0.48, 1.05];
 /** Strength of a lamp over a door or in a store, next to one in a room that has a window. */
 const PASSAGE_LAMP = 0.1;
 /** Steam above molten rock, lit from below. */
@@ -304,8 +325,31 @@ function vector(color: Rgb, factor = 1): Vector3 {
   return new Vector3(color[0] * factor, color[1] * factor, color[2] * factor);
 }
 
+/** How much of the opposite of a light's color an eye sees in the shade beside it (invented). */
+const COLORED_SHADE = 0.4;
+
+/**
+ * Next to yellow light, gray shade looks blue: Goethe saw it, and painters use it. The stronger the
+ * color of a star, the more its shade leans the other way, at the same brightness.
+ */
+function shadeBeside(light: Rgb, share: number): Rgb {
+  const mean = luminance(light);
+  const other = light.map((c) => Math.pow(mean / Math.max(c, 0.05), COLORED_SHADE * share)) as [
+    number,
+    number,
+    number,
+  ];
+  const own = luminance(other);
+  return [other[0] / own, other[1] / own, other[2] / own];
+}
+
 function luminance(color: Rgb): number {
   return color[0] * 0.2126 + color[1] * 0.7152 + color[2] * 0.0722;
+}
+
+/** Whether a number of 16 bits is infinite, not a number, or below about -0.001. */
+function isBrokenHalf(bits: number): boolean {
+  return (bits & 0x7c00) === 0x7c00 || bits > 0x9400;
 }
 
 function climateTexture(climate: ClimateLook): DataTexture {
@@ -324,9 +368,9 @@ function climateTexture(climate: ClimateLook): DataTexture {
 }
 
 function layTexture(lay: WorldData['lay']): DataTexture {
-  const { values, size } = lay ?? { values: new Float32Array(2), size: 1 };
+  const { values, size } = lay ?? { values: new Float32Array(4), size: 1 };
   const half = Uint16Array.from(values, (value) => DataUtils.toHalfFloat(value));
-  const texture = new DataTexture(half, size, size, RGFormat, HalfFloatType);
+  const texture = new DataTexture(half, size, size, RGBAFormat, HalfFloatType);
   texture.minFilter = LinearFilter;
   texture.magFilter = LinearFilter;
   texture.unpackAlignment = 1;
@@ -367,17 +411,32 @@ function chopTexture(): DataTexture {
   return texture;
 }
 
-/** Builds the bands of rock as one repeating strip. */
+/** Color of rock that has fallen from all layers and lies mixed. */
+function rubbleColor(look: Look): Rgb {
+  const { strata } = look.ground;
+  const mean = (i: 0 | 1 | 2): number =>
+    strata.reduce((sum, color) => sum + color[i], 0) / strata.length;
+  return [mean(0), mean(1), mean(2)];
+}
+
+/** Builds the bands of rock as one repeating strip. The fourth value is how well a band holds. */
 function strataTexture(look: Look): DataTexture {
   const size = 512;
   const random = new RandomStream(look.key, 'strata');
-  const bands: { color: Rgb; end: number }[] = [];
+  const bands: { color: Rgb; end: number; hard: number }[] = [];
   let total = 0;
   const colors = look.ground.strata;
   for (let i = 0; i < 19; i += 1) {
     total += random.logBetween(0.35, 2.4);
-    bands.push({ color: colors[(i * 3 + random.integer(0, 2)) % colors.length]!, end: total });
+    bands.push({
+      color: colors[(i * 3 + random.integer(0, 2)) % colors.length]!,
+      end: total,
+      hard: 0,
+    });
   }
+  // Drawn after all others, so that the bands themselves stay as they were. Soft and hard take turns.
+  for (const [i, band] of bands.entries())
+    band.hard = i % 2 === 0 ? random.between(0.6, 1) : random.between(0, 0.4);
   const data = new Uint8Array(size * 4);
   for (let i = 0; i < size; i += 1) {
     const at = ((i + 0.5) / size) * total;
@@ -385,7 +444,7 @@ function strataTexture(look: Look): DataTexture {
     const band = bands[Math.max(index, 0)]!;
     for (let c = 0; c < 3; c += 1)
       data[i * 4 + c] = Math.round(255 * Math.sqrt(clamp(band.color[c]!, 0, 1)));
-    data[i * 4 + 3] = 255;
+    data[i * 4 + 3] = Math.round(255 * band.hard);
   }
   // Stored as linear light, because the shader mixes colors.
   for (let i = 0; i < size * 4; i += 1)
@@ -400,6 +459,9 @@ function strataTexture(look: Look): DataTexture {
   texture.needsUpdate = true;
   return texture;
 }
+
+/** What `uSpray` holds on a planet without a sea. */
+const NO_SEA = new Float32Array(4);
 
 /** One triangle that covers the whole picture. */
 function wholeScreen(): BufferGeometry {
@@ -421,6 +483,7 @@ export class Stage {
   private readonly materials: ReturnType<Stage['createMaterials']>;
   private readonly terrain = new Group();
   private readonly terrainDepth = new Group();
+  private readonly nearGround: NearGround;
   private readonly barScene = new Scene();
   private readonly solids = new Group();
   private readonly depths = new Group();
@@ -435,6 +498,8 @@ export class Stage {
   private readonly bodies: Bodies;
   /** The settled world from far away. */
   private readonly point: Bodies;
+  /** Spray above the surf. */
+  private readonly spray: Mesh<InstancedBufferGeometry, RawShaderMaterial>;
   private company: Company | null = null;
   private world: WorldData | null = null;
   private storms: StormAir = [];
@@ -555,6 +620,8 @@ export class Stage {
       uFrostColor: value(new Vector3()),
       uFrost: value(0),
       uStrata: value<Texture | null>(null),
+      uRubble: value(new Vector3()),
+      uDamp: value(0),
       uStrataHeight: value(1),
       uTurn: value([new Vector3(1, 0, 0), new Vector3(0, 1, 0), new Vector3(0, 0, 1)]),
       uSeaColor: value(new Vector3()),
@@ -565,7 +632,15 @@ export class Stage {
       uChopSlope: value(new Float32Array(4)),
       uRipple: value(new Float32Array(4)),
       uCaps: value(new Float32Array(4)),
-      uSurf: value(new Float32Array(4)),
+      uTrain: value(new Float32Array(4)),
+      uRun: value(new Float32Array(4)),
+      uPlane: value(new Float32Array(4)),
+      uBeyond: value(new Float32Array(4)),
+      uSpray: value(new Float32Array(4)),
+      uSurfStep: value(new Float32Array(2)),
+      uIce: value(new Float32Array(4)),
+      uStone: value(new Float32Array(SHORE_STONES * 4)),
+      uStones: value(0),
       uSeaWind: value(new Float32Array(2)),
       uSwallow: value(new Float32Array(3)),
       uSeaLamp: value(new Float32Array(SEA_LAMPS * 4)),
@@ -574,7 +649,6 @@ export class Stage {
       uSeaLampGain: value(1),
       uIceColor: value(new Vector3()),
       uClimate: value<Texture | null>(null),
-      uRays: value([0, 1, 2, 3, 4, 5].map(() => new Vector4())),
       uFeel: value(new Vector4()),
       uSnowFeel: value(new Vector4()),
       uWindFeel: value(new Vector4()),
@@ -582,14 +656,22 @@ export class Stage {
       uFloor: value<Texture | null>(null),
       uFloorTiles: value([new Vector3(), new Vector3(), new Vector3()]),
       uGrain: value(new Vector3()),
+      uCraters: value(new Vector4()),
+      uFilled: value(0),
+      uCraterSeed: value(new Vector3()),
+      uRays: value(Array.from({ length: RAYS }, () => new Vector4())),
       uSeam: value(new Vector4()),
+      uDuneShade: value(0),
       uSoil: value(new Vector3()),
       uLay: value<Texture | null>(null),
       uLayHalf: value(0),
       uBelts: value(new Vector2()),
       uDeckShade: value(new Vector4()),
-      uWorn: value<Texture | null>(null),
-      uWornArea: value(new Vector2(1, 0)),
+      uSettled: value<Texture | null>(null),
+      uSettledTown: value(new Vector4(0, 0, 1, 0)),
+      uSettledNear: value(new Vector4(0, 0, 1, 0)),
+      uTread: value(new Vector4()),
+      uNearGround: value(new Vector4(0, 0, 1, 0)),
       uCloudMap: value<Texture | null>(null),
       uCloudTurn: value(0),
       uLit: value<Texture | null>(null),
@@ -616,14 +698,26 @@ export class Stage {
       uMotions: MOTIONS.uniform,
     };
     this.materials = this.createMaterials();
+    this.nearGround = new NearGround(NEAR_HALF * 0.8, quality.nearStep);
 
     this.stars = this.createStars();
     this.bodies = new Bodies(this.shared.uNoise!);
     this.point = new Bodies(this.shared.uNoise!);
     // After the stars, which they hide, and before everything that is thin enough to see through.
     this.bodies.mesh.renderOrder = 12;
+    this.spray = new Mesh(new InstancedBufferGeometry(), this.materials.spray);
+    this.spray.frustumCulled = false;
+    this.spray.renderOrder = 15;
     this.galaxy = this.createGalaxy();
-    this.scene.add(this.galaxy, this.stars, this.bodies.mesh, this.terrain, this.solids);
+    this.scene.add(
+      this.galaxy,
+      this.stars,
+      this.bodies.mesh,
+      this.terrain,
+      this.nearGround.mesh,
+      this.solids,
+      this.spray,
+    );
     this.shadowScene.add(this.terrainDepth, this.depths);
     this.barScene.add(this.lines, this.point.mesh);
     this.town = this.addTown();
@@ -660,12 +754,28 @@ export class Stage {
       uContrast: value(1),
       uColorfulness: value(1),
       uPivot: value(0.2),
+      uShade: value(new Vector3(1, 1, 1)),
     });
     this.finishMaterial = this.pass(FINISH_FRAGMENT, {
       uImage: value<Texture | null>(null),
       uTexel: value(new Vector2()),
       uSmooth: value(1),
     });
+  }
+
+  /**
+   * How many pixels of the last scene have no light that can be: less than none, or not a number.
+   * The glow around bright spots spreads a single one of them over half of the picture.
+   */
+  brokenPixels(): number {
+    if (!this.sceneTarget) return 0;
+    const { width, height } = this.sceneTarget;
+    const halves = new Uint16Array(width * height * 4);
+    this.renderer.readRenderTargetPixels(this.sceneTarget, 0, 0, width, height, halves);
+    let broken = 0;
+    for (let i = 0; i < halves.length; i += 4)
+      if ([0, 1, 2].some((channel) => isBrokenHalf(halves[i + channel]!))) broken += 1;
+    return broken;
   }
 
   /** The most textures that one program really reads. Sixteen is all that every browser allows. */
@@ -695,6 +805,7 @@ export class Stage {
       depthTarget: (width, height) => this.depthTarget(width, height),
       shadowSize: this.quality.shadowSize,
       floorSize: this.quality.floorSize,
+      settledSize: this.quality.settledSize,
       shadows: this.shadowScene,
       ground: this.terrainDepth,
     });
@@ -791,6 +902,7 @@ export class Stage {
       depthTest: true,
     });
     const stars = new Points(geometry, material);
+    stars.name = 'stars';
     stars.frustumCulled = false;
     stars.renderOrder = 10;
     return stars;
@@ -872,6 +984,8 @@ export class Stage {
     set('uFrostColor', vector(look.ground.frostColor));
     set('uFrost', Math.max(look.ground.frost, smoothstep(0.35, 0.95, world.surface.footing.snow)));
     set('uStrata', strataTexture(look));
+    set('uRubble', vector(rubbleColor(look)));
+    set('uDamp', world.surface.footing.wet);
     set('uStrataHeight', 240);
     set('uSeaColor', vector(look.sea.color));
     set('uIceColor', vector(look.sea.iceColor));
@@ -887,7 +1001,19 @@ export class Stage {
     set('uCraterLean', new Vector3(Math.sin(wind), 0, Math.cos(wind)).multiplyScalar(lean));
     set('uBelts', new Vector2(look.belts.count, look.belts.contrast));
     set('uGrain', new Vector3(look.grain.streaks, look.grain.pits, look.grain.nets));
+    const craters = new Craters(look);
+    const { shares, filled, seed, flatter } = craters.numbers;
+    set('uCraters', new Vector4(...shares, filled));
+    set('uCraterSeed', new Vector3(...seed, flatter));
+    const young = craters.withRays();
+    set(
+      'uRays',
+      Array.from({ length: RAYS }, (_, i) =>
+        young[i] ? new Vector4(...young[i].direction, young[i].radius) : new Vector4(),
+      ),
+    );
     set('uSeam', new Vector4(...look.ground.seamColor, look.landforms.plates));
+    set('uDuneShade', look.duneShade);
     set('uSoil', new Vector3(...world.soil));
     set('uLay', layTexture(world.lay));
     set('uLayHalf', world.lay?.half ?? 0);
@@ -895,13 +1021,6 @@ export class Stage {
     this.renderer.initTexture(this.shared.uLay!.value as Texture);
     (this.shared.uClimate!.value as Texture | null)?.dispose();
     set('uClimate', climateTexture(look.climate));
-    set(
-      'uRays',
-      [0, 1, 2, 3, 4, 5].map((i) => {
-        const [x, y, z, size] = world.rays[i] ?? [0, 0, 0, 0];
-        return new Vector4(x, y, z, size);
-      }),
-    );
     set('uTurn', [
       new Vector3(...frame.east),
       new Vector3(...frame.up),
@@ -916,7 +1035,9 @@ export class Stage {
       position: new BufferAttribute(mesh.positions, 3),
       normal: new BufferAttribute(mesh.normals, 3, true),
       ground: new BufferAttribute(mesh.ground, 4, true),
+      cover: new BufferAttribute(mesh.cover, 4, true),
       sea: new BufferAttribute(mesh.sea, 1),
+      hole: new BufferAttribute(mesh.holes, 1),
     };
     const index = new BufferAttribute(mesh.indices, 1);
     for (const { start, count, center, radius } of mesh.patches) {
@@ -933,10 +1054,34 @@ export class Stage {
       ] as const) {
         const patch = new Mesh(geometry, material);
         patch.matrixAutoUpdate = false;
+        patch.name = 'ground';
         group.add(patch);
       }
     }
+    this.buildSpray(world);
+    this.nearGround.setGround(
+      mesh,
+      this.quality.terrainSegments,
+      world.sea ? this.materials.nearShore : this.materials.nearTerrain,
+    );
     for (const town of this.towns) town.forget();
+  }
+
+  /** Lays out where spray can fly up. */
+  private buildSpray({ lay, sea }: WorldData): void {
+    this.spray.geometry.dispose();
+    const geometry = new InstancedBufferGeometry();
+    const places = sea && lay ? sprayPlaces(lay) : null;
+    if (places) {
+      const corners = new Float32Array([-1, -1, 1, -1, 1, 1, -1, 1]);
+      geometry.setAttribute('corner', new BufferAttribute(corners, 2));
+      geometry.setIndex([0, 1, 2, 0, 2, 3]);
+      geometry.setAttribute('place', new InstancedBufferAttribute(places.place, 4));
+      geometry.setAttribute('chance', new InstancedBufferAttribute(places.chance, 4));
+      geometry.instanceCount = places.count;
+    }
+    this.spray.geometry = geometry;
+    this.spray.visible = places !== null && places.count > 0;
   }
 
   /** The lamps of an object are its own, so each object needs its own materials. */
@@ -992,9 +1137,25 @@ export class Stage {
         uniforms: this.shared,
         defines: { SEA: 1 },
       }),
+      /** The same, for the finer mesh around the eye. */
+      nearTerrain: new RawShaderMaterial({
+        glslVersion,
+        vertexShader: TERRAIN_VERTEX,
+        fragmentShader: TERRAIN_FRAGMENT,
+        uniforms: this.shared,
+        defines: { FINE: 1 },
+      }),
+      nearShore: new RawShaderMaterial({
+        glslVersion,
+        vertexShader: TERRAIN_VERTEX,
+        fragmentShader: TERRAIN_FRAGMENT,
+        uniforms: this.shared,
+        defines: { SEA: 1, FINE: 1 },
+      }),
       terrainDepth: new RawShaderMaterial({
         glslVersion,
         vertexShader: TERRAIN_DEPTH_VERTEX,
+        uniforms: this.shared,
         fragmentShader: DEPTH_FRAGMENT,
         side: DoubleSide,
       }),
@@ -1040,6 +1201,17 @@ export class Stage {
         blendDstAlpha: OneFactor,
         side: DoubleSide,
       }),
+      spray: new RawShaderMaterial({
+        glslVersion,
+        vertexShader: SPRAY_VERTEX,
+        fragmentShader: SPRAY_FRAGMENT,
+        uniforms: this.shared,
+        transparent: true,
+        depthWrite: false,
+        blending: CustomBlending,
+        blendSrc: OneFactor,
+        blendDst: OneMinusSrcAlphaFactor,
+      }),
       hidden: new RawShaderMaterial({ visible: false }),
     };
   }
@@ -1074,10 +1246,17 @@ export class Stage {
       haze: look.haze,
       texture: tablesTexture(air),
       water: sea
-        ? new Water(sea, climateAt(look.climate.ice, frame.up[1]), {
-            ratio: (Math.PI * 2) / this.quality.terrainSegments,
-            least: LEAST_STEP,
-          })
+        ? new Water(
+            sea,
+            this.world!.lay!,
+            this.world!.seaRadius,
+            climateAt(look.climate.ice, frame.up[1]),
+            {
+              ratio: (Math.PI * 2) / this.quality.terrainSegments,
+              least: LEAST_STEP,
+            },
+            this.quality.terrainSegments >= FINE_SEGMENTS ? SURF_STEP : undefined,
+          )
         : null,
     };
     shown.water?.setTime(this.seaSeconds);
@@ -1183,6 +1362,15 @@ export class Stage {
       this.ups.push(new WebGLRenderTarget(dw, dh, plain));
     }
     this.shared.uPixelRatio!.value = ratio;
+    // `tools/cost.ts` and debuggers of graphics cards tell the passes apart by these names.
+    for (const [name, targets] of Object.entries({
+      scene: [this.sceneTarget],
+      air: [this.airTarget],
+      composed: [this.composed, this.lensed],
+      glow: [...this.downs, ...this.ups],
+      developed: [this.developed],
+    }))
+      for (const { texture } of targets) texture.name = name;
   }
 
   /**
@@ -1217,10 +1405,17 @@ export class Stage {
 
   /**
    * Chooses how bright the picture is, as an eye would. It depends on the light
-   * at the settlement and on the height of the eye, never on what is in view,
-   * so nothing can make it flicker.
+   * at the settlement, on the height of the eye, and on how far it is turned toward
+   * the star, never on the picture itself, so nothing can make it flicker.
+   *
+   * @param toward 1 where the eye looks at the place below the star, and -1 where it has it behind.
    */
-  private adapt(height: number, altitude: number, airs: readonly AirTables[]): void {
+  private adapt(
+    height: number,
+    altitude: number,
+    toward: number,
+    airs: readonly AirTables[],
+  ): void {
     const { look } = this.world!;
     const { star } = look;
     const share = this.company?.starShare ?? 1;
@@ -1260,9 +1455,12 @@ export class Stage {
     const total = arriving + night;
     // Dark scenes stay darker than bright ones, though far less than they really are.
     this.daylight = clamp(Math.log10(total / night) / 2.4, 0, 1);
-    // A low star stands in the picture itself, and an eye turned toward it closes a little.
-    const lowStar = lerp(0.72, 1, smoothstep(0.05, 0.38, sine));
-    const key = lerp(0.05, (0.27 + 0.03 * look.cloud.coverage) * lowStar, this.daylight);
+    // A low star makes the sky far brighter than the land, and an eye turned toward it closes.
+    // Houses then stand dark in front of the glow, and their windows shine.
+    const closed = lerp(0.62, 0.2, smoothstep(-0.4, 0.95, toward));
+    const lowStar = lerp(closed, 1, smoothstep(0.05, 0.38, sine));
+    const wide = 0.27 + 0.03 * look.cloud.coverage;
+    const key = lerp(0.05, wide * lowStar, this.daylight);
     // Clouds should look white, so the eye does not adapt to them as it does to pale ground.
     const pale = look.cloudWorld ? 0.32 : 0.5;
     const ground = 0.16 + pale * luminance(look.ground.plain) + 0.1 * look.ground.frost;
@@ -1285,20 +1483,23 @@ export class Stage {
     const develop = this.developMaterial.uniforms;
     // In thick smog everything has nearly one tone, and an eye there learns to tell the rest apart.
     const smog = smoothstep(1, 4, look.haze.extinction[1] * look.haze.scaleHeight);
+    const dusk = 0.8 * (1 - lowStar) * this.daylight;
     develop.uContrast!.value = lerp(
-      1.27 +
-        0.3 * smog +
-        0.16 * look.cloud.coverage * this.daylight +
-        0.8 * (1 - lowStar) * this.daylight,
+      1.27 + 0.3 * smog + 0.16 * look.cloud.coverage * this.daylight + dusk,
       star ? 1.34 : 1.2,
       height,
     );
-    // Contrast draws color out as well.
+    // Contrast draws color out as well, except for that of a low star, which has enough of it.
     const contrast = develop.uContrast!.value as number;
-    develop.uColorfulness!.value = 1 + (contrast - 1) * 0.8;
-    // What the eye has adapted to stays; what is brighter or darker moves away from it.
-    develop.uPivot!.value = lerp(key * 0.62, 0.22, height);
+    develop.uColorfulness!.value = 1 + (contrast - 1) * 0.8 - dusk * (1 - height) * 0.4;
+    // What the eye has adapted to stays; what is brighter or darker moves away from it. Before a low
+    // star it closes further than it adapts, so that all of the land sinks below the lights in it.
+    const adaptedTo = lerp(0.05, wide * lerp(1, lowStar, 0.4), this.daylight);
+    develop.uPivot!.value = lerp(adaptedTo * 0.62, 0.22, height);
     this.shared.uExposure!.value = exposure;
+    (develop.uShade!.value as Vector3).copy(
+      star ? vector(shadeBeside(star.color, this.daylight)) : new Vector3(1, 1, 1),
+    );
     // Molten rock is about as bright as sunlit ground. At night it would blind, so it is held back.
     const ember = Math.min(0.05, 3.2 / exposure);
     this.shared.uEmber!.value = ember;
@@ -1309,7 +1510,7 @@ export class Stage {
     const overhead = lightAtSite(look, this.world!.air, look.floatHeight, 0.6);
     // By day under smog, the light of the night sky would drown the orange.
     const nightShare = lerp(1, night / total, look.smog);
-    const glow = nightShare * 0.00034 * Math.pow(open, 0.75) * lerp(1, 0.6, height);
+    const glow = nightShare * 0.00055 * Math.pow(open, 0.75) * lerp(1, 0.6, height);
     const nightly = NIGHT_BLUE.map(
       (blue, i) =>
         (blue + (GIANT_WHITE[i]! * giantLight) / dark) *
@@ -1322,7 +1523,7 @@ export class Stage {
     (this.shared.uWindowLight!.value as Vector3).copy(
       vector(WARM, 0.0073 * Math.pow(open, 0.9) * lerp(1, 1.5, height)),
     );
-    this.shared.uGlowBoost!.value = lerp(3, 150, height);
+    this.shared.uGlowBoost!.value = lerp(1.5, 150, height);
     if (star) {
       // From orbit nobody lives under that air, and the eye knows the star's own light.
       const { adapted, adaptedInSpace } = this.world!;
@@ -1341,11 +1542,47 @@ export class Stage {
     const { texture, haze, water } = this.airOver(town);
     if (water)
       for (const [name, value] of Object.entries(water.uniforms)) this.shared[name]!.value = value;
+    // Things stand in the same light everywhere, and only this tells them that nothing wets their feet.
+    else this.shared.uSpray!.value = NO_SEA;
     this.shared.uAirTables!.value = texture;
     this.shared.uHazeHeight!.value = haze.scaleHeight;
     (this.shared.uHaze!.value as Vector3).copy(vector(haze.extinction));
     (this.shared.uHazeAlbedo!.value as Vector3).copy(vector(haze.albedo));
     (this.shared.uHazeForward!.value as Vector3).copy(vector(haze.forward));
+  }
+
+  /** Tells the shaders around which stones the surf foams. */
+  private findShoreStones(town: Town, eye: Vector3): void {
+    const { lay, sea } = this.world!;
+    const { uStone, uStones } = this.shared;
+    // From farther away, that foam is narrower than a pixel.
+    const near = sea && lay && eye.length() < 1500;
+    uStones!.value = near
+      ? pickStones(town.shoreStones(lay), eye, uStone!.value as Float32Array)
+      : 0;
+  }
+
+  /** Height of the ground below a place near the settlement, or of its middle farther out. */
+  private heightBelow({ x, z }: Vector3): number {
+    const { lay } = this.world!;
+    if (!lay || Math.max(Math.abs(x), Math.abs(z)) >= lay.half) return 0;
+    const on = (value: number): number =>
+      Math.min(Math.floor((value / lay.half) * 0.5 * lay.size + 0.5 * lay.size), lay.size - 1);
+    return lay.values[(on(z) * lay.size + on(x)) * 4]!;
+  }
+
+  /** Lays the finer mesh around the eye, or takes it away where nobody would see it. */
+  private layNearGround({ position, target }: EyePose, isLow: boolean): void {
+    const { nearGround } = this;
+    const area = this.shared.uNearGround!.value as Vector4;
+    const [x, z] = nearMiddle(position, target);
+    if (!isLow || this.world!.look.cloudWorld || !nearGround.reaches(x, z)) {
+      nearGround.hide();
+      area.w = 0;
+      return;
+    }
+    nearGround.show(x, z);
+    area.set(x, z, NEAR_HALF * 0.8, this.quality.nearStep);
   }
 
   /** By day, the shade on the clouds shows from orbit where a floating settlement is. */
@@ -1394,13 +1631,18 @@ export class Stage {
         ].filter(({ from, to }) => to > from)
       : [{ town: this.town, from: 0, to: 1 }];
     MOTIONS.upload(renderer);
+    const ground = this.heightBelow(eye.position);
     for (const { town } of parts) {
       town.hold();
-      if (near) town.prepare(this.world, eye.position, eye.target.clone().sub(eye.position));
+      if (near) town.prepare(this.world, eye, ground);
     }
+    this.layNearGround(eye, near && eye.position.y - ground < NEAR_GROUND_BELOW);
+    const ahead = eye.target.clone().sub(eye.position).setY(0).normalize();
+    const { x, z } = this.starDirection;
     this.adapt(
       eye.height,
       eye.position.y,
+      (ahead.x * x + ahead.z * z) / Math.max(Math.hypot(x, z), 1e-3),
       parts.map(({ town }) => this.airOver(town).tables),
     );
 
@@ -1457,6 +1699,11 @@ export class Stage {
     }
     this.point.mesh.visible = company !== null && size < POINT.from;
     this.terrain.visible = near;
+    // From far away, spray is part of the white line along the shore.
+    this.spray.visible =
+      this.spray.geometry.instanceCount > 0 &&
+      this.spray.geometry.instanceCount < Infinity &&
+      camera.position.length() < 2500;
     this.solids.visible = near;
     this.lines.visible = near;
 
@@ -1469,6 +1716,7 @@ export class Stage {
         target.scissor.set(left, 0, Math.round(to * target.width) - left, target.height);
         town.hold();
         this.breathe(town);
+        this.findShoreStones(town, camera.position);
         this.shadeDeck(town, eye);
         step();
       }

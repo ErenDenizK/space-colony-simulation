@@ -1,6 +1,6 @@
 /** Gives up what a shrinking colony can no longer keep, so that the rest can go on. */
 
-import { ageYears, living, luck, move, record, setStatus, standing, typeOf } from '../colony.ts';
+import { ageYears, endStructure, living, luck, move, record, standing, typeOf } from '../colony.ts';
 import { GREENHOUSE_FEEDS, HOUSE_CAPACITY } from '../content.ts';
 import { mainLoss } from '../burden.ts';
 import {
@@ -80,11 +80,6 @@ export const retreatSystem: ColonySystem = {
       causes,
       structures: surplus.map((structure) => structure.id),
     });
-    for (const structure of surplus) {
-      setStatus(state, structure, 'ruined');
-      structure.condition = 0;
-      structure.repair = 0;
-      structure.brokenBy = event;
-    }
+    for (const structure of surplus) endStructure(state, structure, 'taken apart', event);
   },
 };

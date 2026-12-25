@@ -17,6 +17,7 @@ import {
   groundKelvinAt,
   type PlanetFacts,
 } from '../core/planet/physics.ts';
+import { stormReach } from './sea.ts';
 import { withSmog } from './smog.ts';
 
 export type Rgb = readonly [number, number, number];
@@ -122,6 +123,29 @@ export interface SeaLook {
   coverage: number;
   color: Rgb;
   iceColor: Rgb;
+  /** How high the worst storm climbs an open beach, in meters above the still water. */
+  stormReach: number;
+}
+
+/** Height above the storms at which people feel safe, in meters: tides, surges, and doubt (invented). */
+const DOUBT_METERS = 2.5;
+/** Nobody has seen the worst storm yet, so people count on more than the worst that they expect. */
+const CAUTION = 1.4;
+/** Height to which wind pushes slabs of ice up a shore, in meters (invented). */
+const ICE_PUSH_METERS = 2.2;
+
+/** How high above the still water a sea reaches at its worst, in meters: waves, or ice. */
+export function highestReach(
+  { sea, climate }: Pick<Look, 'sea' | 'climate'>,
+  along: number,
+): number {
+  return lerp(sea.stormReach, ICE_PUSH_METERS, climateAt(climate.ice, along));
+}
+
+/** Height above the sea at which people build, in meters. The number along lies between the poles. */
+export function safeHeight(look: Pick<Look, 'sea' | 'climate'>, along: number): number {
+  if (look.sea.kind === 'none') return -Infinity;
+  return DOUBT_METERS + CAUTION * highestReach(look, along);
 }
 
 export interface StarLook {
@@ -169,8 +193,16 @@ export interface Look {
   surfaceBar: number;
   /** 0 has no craters, 1 is covered with them. */
   craters: number;
+  /** Width of the smallest crater, in meters: what makes smaller ones burns up in the air. */
+  smallestCrater: number;
+  /** In meters per second squared. Under strong gravity, large craters cave in and end up flat. */
+  gravity: number;
   /** 0 has no dunes, 1 has them wherever the ground is open. */
   dunes: number;
+  /** 0 to 1: how far sand has gathered into dunes as large as hills, in long rows over wide plains. */
+  longDunes: number;
+  /** 0 to 1: how much darker their sand is than the plain between them. */
+  duneShade: number;
   /** Height at which the air no longer shows. */
   airTop: number;
 }
@@ -360,6 +392,10 @@ export function createLook(planet: Planet, facts: PlanetFacts): Look {
   // Where it rains methane, it gathers in the basins that water ice would fill elsewhere.
   const methane = !floating && parameters.waterCoverage > 0.12 && methaneRuns(facts);
 
+  const sand = floating ? 0 : dry * longDunesOf(footing, facts.site.pressureBar);
+  // Half a dune is only a bump, so there are rows or there are none.
+  const longDunes = sand < 0.15 ? 0 : sand;
+
   const relief =
     (190 + 330 * Math.sqrt(parameters.reliefKilometers / 30)) *
     // Strong gravity keeps rock low.
@@ -405,6 +441,7 @@ export function createLook(planet: Planet, facts: PlanetFacts): Look {
       coverage: methane || hasSea ? parameters.waterCoverage : 0,
       color: methane ? METHANE_SEA : seaColor(facts, ground.plain),
       iceColor: mix([0.3, 0.43, 0.53], ground.frostColor, 0.25),
+      stormReach: stormReach({ kind: methane ? 'methane' : hasSea ? 'water' : 'none' }, facts),
     },
     star: starLook(planet, facts),
     relief: floating ? 420 : relief,
@@ -417,13 +454,29 @@ export function createLook(planet: Planet, facts: PlanetFacts): Look {
         smoothstep(0.08, 0.5, Math.max(parameters.groundIceShare, parameters.waterCoverage)),
     },
     craters: floating ? 0 : clamp(exp(-facts.columnGrams / 120) * (1 - 0.6 * (1 - dry)), 0, 1),
+    smallestCrater: 0.1 * facts.columnGrams,
+    gravity: facts.gravity,
     dunes: floating
       ? 0
       : dry * smoothstep(0.001, 0.01, bar) * smoothstep(1, 7, parameters.windMetersPerSecond),
+    longDunes,
+    // Grains that smog has rained down are dark. On Titan, brighter ice lies between the rows. How
+    // much darker is invented.
+    duneShade: longDunes * lerp(0.1, 0.5, smoothstep(0.003, 0.02, facts.air.ch4)),
     pattern: choosePattern(planet, facts),
     surfaceBar: bar,
     airTop: Math.max(gasHeight * 7, haze.scaleHeight * 4),
   };
+}
+
+/**
+ * Dunes a hundred meters high take air that lifts loose grains and is dense enough to carry many of
+ * them. Low weight helps, so on Titan a wind below 1 m/s does it. In the thin air of Mars, a dune of
+ * that size would need far longer than the ground around the town stays as it is. All limits are invented.
+ */
+function longDunesOf({ windReach, loose, snow }: Footing, bar: number): number {
+  const lifted = smoothstep(0.25, 0.45, windReach) * smoothstep(0.2, 0.5, loose);
+  return lifted * smoothstep(0.02, 0.4, bar) * (1 - snow);
 }
 
 function lowHaze(footing: Footing, facts: PlanetFacts, ground: GroundLook, dust: Rgb): LowHaze {
