@@ -152,6 +152,25 @@ A calibration factor multiplies a general relation so that a real planet comes o
 | Long dunes | Rows from east to west, 1.7 km apart and 45 to 110 m high, on plains where the wind lifts loose grains and the air has more than about 0.1 bar. Not where seas cover half of the planet, nor under snow | Measured on Titan: [about 100 m high][long-dunes], and [2.7 km apart on average][dune-rows], or 1 to 3 km in an older survey (excerpts). We keep the shorter distance, so that the small planet in the picture does not hide them. The limits of wind and air, and the use on other worlds, are invented. So is how much darker the sand is: up to half as bright where smog rains down grains, and a tenth darker elsewhere |
 | Rise of the plain toward a wall | The foot of a wall stands at least 4.5% of its distance above the town | Invented, so that the small planet in the picture doesn't hide it |
 
+### What stands in the wind, in the picture only
+
+`src/view/settling.ts`, `src/view/ways.ts`, and `src/view/shaders/settled.ts`. The simulation doesn't know them. `Footing` in `src/core/planet/footing.ts` says how loose, wet, snowy, or frozen the ground is, and how far gusts exceed the wind that lifts sand.
+
+| What | Rule | How sure |
+| --- | --- | --- |
+| Where sand lies | Before the wall in a crescent, behind it in two tails, and none along the front and the sides, where the wind digs | Measured on [boxes on a beach][drift-size] by Poppema and others 2021, and on [a cube of 1 m in snow][drift-cube] by Oikawa and others 1999 (excerpts) |
+| Size of a drift | Its tails are 2.7 times (width² × height)^(1/3) long, up to 3.9 times without anybody who shovels. The width is the one across the wind | [Form measured][drift-size] on the same boxes: width counts more than height, and length hardly (excerpt). The factors are invented. The excerpts say that a pattern can be ten times as large as the building |
+| Height | The tails reach a quarter to a third of the height of the wall, and 0.68 of it where nobody shovels. The hollow at the windward corners is a tenth of the height deep | Invented |
+| Growth | Two thirds after 3 years where gusts just reach the wind that lifts sand, and faster in stronger wind | Invented. The boxes on the beach had their pattern after days, but in loose sand without people |
+| No wind | Below a quarter of the wind that lifts sand, nothing drifts | Derived for calm and airless worlds, the quarter is invented |
+| Heaped soil | People push soil up to 0.4 of the height of a wall against it, at most as steep as 44° | Invented. Dry sand comes to rest at [about 34°][repose], damp soil is steeper (excerpt) |
+| A stone | A tail in its lee that is 4.6 times half its width long, a hollow before it a seventh of its height deep, and none of it without wind | Form from memory, numbers invented |
+| Ways | People choose a line that costs less where others have walked, down to 0.6 of the open ground | Theoretical form by [Helbing and others 1997][trails]. The numbers are invented |
+| Depth of a way | Three times the depth of one step, at most 30 cm. Moving sand fills 60% of it | Invented |
+| Stones around the eye | One in up to half of the cells of 3.3 m, and smaller ones in cells of 1.2 m. Fewer in moving sand, in snow, and without air. Twice as wide means a quarter as many | Invented |
+| Steepest ground with loose rock | 37°, a height of 0.75 of the distance | Estimated from the slope at which loose rock comes to rest, from memory |
+| Water on the ground | It stands where the ground rises less than 2%, and up to 10% in ruts and prints. Steeper ground shows wet streaks | Invented |
+
 ### Sites and imagined planets
 
 Outside, people need a pressure suit, a mask, or nothing (`planet/suit.ts`). A mask is enough between 0.5 and 4 bar, on Titan as in the clouds of Venus. The limits are theoretical and from memory: below, blood takes up too little oxygen, and above, breathing gets hard.
@@ -536,6 +555,10 @@ The table shows, for each planet, how many colonies survive, their size, their c
 [regolith]: https://dx.doi.org/10.1007/978-3-319-05546-6_42-1
 [regolith-new]: https://www.brown.edu/news/2026-07-14/moon-regolith
 [crater-light]: https://authors.library.caltech.edu/35838
+[drift-size]: https://doi.org/10.1016/j.coastaleng.2021.103866
+[drift-cube]: https://www.jstage.jst.go.jp/article/jsse1986/15/4/15_4_283/_article/-char/en
+[trails]: https://doi.org/10.1038/40353
+[repose]: https://en.wikipedia.org/wiki/Angle_of_repose
 [layers]: https://pmc.ncbi.nlm.nih.gov/articles/PMC11918532/
 [villages]: https://www.ncbi.nlm.nih.gov/pmc/articles/PMC7340493/
 [friend]: https://pmc.ncbi.nlm.nih.gov/articles/PMC6448887
