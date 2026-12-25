@@ -274,7 +274,7 @@ vec3 shaded() {
 #ifndef BAR
   Skin skin;
   skin.film = skin.snow = skin.powder = skin.crust = 0.0;
-  skin.lit = skin.lamp = 1.0;
+  skin.lit = skin.lamp = skin.day = 1.0;
   skin.foot = 1.0;
 #endif
 

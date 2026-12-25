@@ -59,11 +59,12 @@ float wave(float phase) {
 float ripples(vec2 at, float size) {
   if (size <= 0.0 || shows(size) <= 0.0) return 0.0;
   vec2 way = withWind(at);
-  vec4 wide = cut(at, size * 95.0);
-  vec4 bend = cut(at, size * 31.0);
-  float phase = way.x / size + (wide.r - 0.5) * 9.0 + (bend.g - 0.5) * 2.6;
+  // Crests wind gently. Bent more, they would close into rings, like the grain of wood.
+  vec4 wide = texture(uNoise, vec3(way / (size * vec2(150.0, 330.0)), 0.37));
+  vec4 bend = texture(uNoise, vec3(way / (size * vec2(34.0, 60.0)), 0.71));
+  float phase = way.x / size + (wide.r - 0.5) * 6.0 + (bend.g - 0.5) * 1.1;
   // Two rows that hardly differ meet in forks.
-  float other = way.x / (size * 1.17) + (wide.g - 0.5) * 10.0 + (bend.b - 0.5) * 2.4 + 0.4;
+  float other = way.x / (size * 1.17) + (wide.g - 0.5) * 6.5 + (bend.b - 0.5) * 1.1 + 0.4;
   float rows = mix(wave(phase), wave(other), smoothstep(0.42, 0.58, wide.a));
   return (rows - 0.5) * smoothstep(0.12, 0.55, bend.a * 0.5 + wide.b * 0.6) * shows(size);
 }

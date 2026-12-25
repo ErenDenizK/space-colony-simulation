@@ -256,6 +256,7 @@ struct Skin {
   float crust; // ice that shines a little
   float lit; // share of the star's light that no ridge or stone holds back
   float lamp; // the same for the lamp behind the window
+  float day; // whether the slope as a whole faces the star
   float foot; // width of a pixel on the ground, in meters
 };
 
@@ -268,6 +269,7 @@ Skin skinOf(vec3 p, vec3 up, float cover, float worn, inout vec3 color, inout ve
   vec2 at = p.xz;
   vec2 dx = dFdx(at);
   vec2 dy = dFdy(at);
+  skin.day = smoothstep(-0.02, 0.14, dot(n, uStarDirection));
   skin.foot = sqrt(max(min(dot(dx, dx), dot(dy, dy)), 1e-8));
   float wide = sqrt(max(dot(dx, dx), dot(dy, dy)));
   float flat_ = smoothstep(0.75, 0.93, dot(n, up));
@@ -350,7 +352,7 @@ vec3 answered(Skin skin, vec3 color, vec3 p, vec3 n, vec3 up, vec3 eye, Light li
   if (skin.snow > 0.0) {
     // Light that went in comes out again some way off, and has lost its red.
     float wrap = max((facing + 0.55) / 1.55, 0.0) - max(facing, 0.0) * skin.lit;
-    wrap *= smoothstep(-0.02, 0.06, dot(up, uStarDirection));
+    wrap *= skin.day * smoothstep(-0.02, 0.06, dot(up, uStarDirection));
     result += skin.snow * color * vec3(0.5, 0.78, 1.0) * light.beam * max(wrap, 0.0) * 0.42 / PI;
     // Some crystals lie just so that they mirror the star or the lamp into the eye.
     float size = max(0.011, skin.foot * 2.4);
@@ -513,7 +515,7 @@ void main() {
   float cover = 0.0;
   Skin skin;
   skin.film = skin.snow = skin.powder = skin.crust = 0.0;
-  skin.lit = skin.lamp = 1.0;
+  skin.lit = skin.lamp = skin.day = 1.0;
   skin.foot = 1.0;
   if (uCloudWorld > 0.5) {
     // Winds draw the clouds out into belts. Their borders wave and curl.
