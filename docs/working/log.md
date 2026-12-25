@@ -10,6 +10,7 @@ An entry is a few lines: what happened, why, and what it cost or saved. Name the
 
 ## 2026-12-25: Homes and bodies
 
+- **Homes full of people went dark at night.** Seen from a few hundred meters, the simplifier had closed small windows, moved walls in front of rooms, and thrown away lamps as small parts. A coarser limit for the detail brought that fault close to the eye. An earlier check of the same meshes had found nothing, because it read only the first of four meshes in a file and never said how many it had read. Print what a check has covered, not only what it has found.
 - **Two versions were one house.** The designs offered two seeds of each home, and a comparison of all corners found hardly a millimeter between them. Baking both would have doubled the bytes for nothing. Compare the results before paying for variety.
 - **A new file landed on an old one.** A module for walking people was written to a name that already drew the planets in the sky. Only the status of the work tree showed it, and Git gave the old file back. Look whether a name is free before writing.
 - **The picture had the wrong label.** A sheet promised a home of the grandchildren and showed one of the first crew, because things are numbered by their place in the town and not by age. The tool can now ask for a version by its name.

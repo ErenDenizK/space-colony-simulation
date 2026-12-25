@@ -8,8 +8,19 @@ import { SurfaceKit } from '../../../objects/src/kit/surfaces';
 import type { Point } from '../../../src/view/objects/manifest.ts';
 import { drawBars, takeBars } from './bars.ts';
 import { bodiesOf, brightened, isSkin } from './bodies.ts';
+import { relighter } from './glow.ts';
 import { findJoints } from './joints.ts';
-import { compacted, joined, ready, simplified, sizeOf, survivors, welded } from './levels.ts';
+import {
+  compacted,
+  joined,
+  kindAt,
+  lightsIn,
+  ready,
+  simplified,
+  sizeOf,
+  survivors,
+  welded,
+} from './levels.ts';
 import { readObject, STRIDE, type RawMesh } from './raw.ts';
 import { pointOf, type Description, type Recipe } from './recipe.ts';
 import { shade, soften, spill, treeOf } from './shade.ts';
@@ -112,8 +123,9 @@ export async function bake(recipe: Recipe, log = (text: string): void => void te
   const rests = taken.map(({ rest }) => rest);
   mark(`bars ${bars.length}, rest ${rests.reduce((sum, { indices }) => sum + indices.length / 3, 0)}`);
   const wholes = rests.map(welded).filter(({ indices }) => indices.length > 0 || !moving);
+  let lights: ReadonlyMap<number, number> | undefined;
   const plainer = (meshes: readonly RawMesh[], error: number): RawMesh[] =>
-    meshes.map((mesh) => simplified(mesh, error, isSkin(mesh) ? moving?.farthest : []));
+    meshes.map((mesh) => simplified(mesh, error, isSkin(mesh) ? moving?.farthest : [], lights));
   const whole = together(wholes);
   mark(`weld ${whole.corners.length / STRIDE} corners, ${whole.indices.length / 3}`);
   // What hides the light may be plain. The rays then have to start clear of the difference.
@@ -140,12 +152,24 @@ export async function bake(recipe: Recipe, log = (text: string): void => void te
   );
   mark(`shade ${asked}`);
   const shaded = apart(finest, fines);
-  const levels: RawMesh[] = errors.map((error, i) => {
+  const levels: RawMesh[] = [];
+  let relit: ReturnType<typeof relighter> = (mesh) => mesh;
+  errors.forEach((error, i) => {
     const mesh = i === 0 && !fine ? finest : together(plainer(shaded, error));
-    const shown = bars.filter(({ radius }) => radius > error / 20);
-    const level = compacted(joined([mesh, drawBars(shown, BAR_SIDES[i]!, error * 0.5, moving?.farthest)]));
+    // Tubes of light stay for as long as all of them together are larger than a pixel.
+    const shown = bars.filter(
+      ({ radius, sample }) =>
+        radius > error / 20 ||
+        (lights?.get(kindAt(sample, 0)) ?? 0) > error ** 2,
+    );
+    const drawn = compacted(joined([mesh, drawBars(shown, BAR_SIDES[i]!, error * 0.5, moving?.farthest)]));
+    if (i === 0) {
+      relit = relighter(drawn, about.lamps, about.windows ?? []);
+      lights = lightsIn(drawn);
+    }
+    const level = i === 0 ? drawn : relit(drawn, error);
     mark(`level ${error}: ${level.corners.length / STRIDE} corners, ${level.indices.length / 3} triangles, ${shown.length} bars`);
-    return level;
+    levels.push(level);
   });
   return { levels, errors, about, bars, moving };
 }
