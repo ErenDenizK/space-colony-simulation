@@ -363,6 +363,7 @@ vec3 shaded() {
     }
     // What comes in through the window falls on what faces it. The star reaches in as well, but
     // only the finest shadow map can tell where, so far from a window it does not count.
+    starFrom = vTrait.z > 0.02 ? 0.0 : 2.0;
     Light light = lightAt(vPosition, n, vTrait.z, uPlain);
     light.star *= smoothstep(0.02, 0.12, vTrait.z);
     // Walls and floor pass some of it on.
@@ -446,7 +447,7 @@ vec3 shaded() {
     } else {
       // Soil gathers low on walls and on level surfaces. That ties an object to its ground.
       vec3 dust = mix(uPlain, uFrostColor, uFrost * max(smoothstep(0.3, 0.8, level), neglect));
-      float climb = vTrait.y + neglect * (0.7 + 1.5 * texture(uNoise, vPosition / 13.0).r);
+      float climb = vTrait.y + (neglect > 0.0 ? neglect * (0.7 + 1.5 * texture(uNoise, vPosition / 13.0).r) : 0.0);
       float low = climb > 0.0 ? 1.0 - smoothstep(climb * 0.6 * neglect, climb, base + (speck - 0.5) * 0.9) : 0.0;
       float lying = smoothstep(0.35, 0.95, level) * (0.25 + 0.35 * vState.z + 0.3 * uFrost);
       // Little stays on what is as smooth as solar film, and people wipe it.
@@ -481,6 +482,7 @@ vec3 shaded() {
 
   // Which part of the view its own object takes is known for each corner. Heaped soil lies in the open.
   float open = finish == 1 ? standingShade(vPosition) * soilOpen : vTrait.z;
+  if (finish != 1) starFrom = 0.0;
   Light light = lightAt(vPosition, n, open, uPlain);
 #ifndef BAR
   if (finish == 1)
@@ -558,6 +560,7 @@ vec4 filmed() {
   float sine = dot(up, uStarDirection);
   vec3 mirrored = reflect(-eye, n);
   float fresnel = 0.04 + 0.96 * pow(clamp(1.0 - dot(n, eye), 0.0, 1.0), 5.0);
+  starFrom = 0.0;
   Light light = lightAt(vPosition, n, 1.0, uPlain);
   vec3 above = uStarLight * skyAt(height, sine) / PI + uNight;
   vec3 below = uPlain * (above + uStarLight * starlightAt(0.0, sine) * max(sine, 0.0) / PI);

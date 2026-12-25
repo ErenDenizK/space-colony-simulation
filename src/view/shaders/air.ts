@@ -185,12 +185,20 @@ float aboveGround(vec3 p) {
   return uLayHalf > 0.0 ? max(p.y - layAt(p.xz, p.y), 0.0) : p.y < -30.0 ? 60.0 : max(p.y, 0.0);
 }
 
+/**
+ * The mean of nine taps in a square, one texel apart. The card mixes four texels in each tap, so
+ * four taps between the right ones give the same sum of the sixteen texels as nine would.
+ */
 float tap(int map, vec3 at, float texel) {
-  float sum = 0.0;
-  for (int y = -1; y <= 1; y++)
-    for (int x = -1; x <= 1; x++)
-      sum += starTap(map, at.xy + vec2(x, y) * texel, at.z);
-  return sum / 9.0;
+  vec2 on = at.xy / texel - 0.5;
+  vec2 f = fract(on);
+  vec2 low = 2.0 - f;
+  vec2 high = 1.0 + f;
+  // Along each axis, four texels count 1 - f, 1, 1, and f.
+  vec2 a = (floor(on) - 0.5 + 1.0 / low) * texel;
+  vec2 b = (floor(on) + 1.5 + f / high) * texel;
+  return (low.y * (low.x * starTap(map, a, at.z) + high.x * starTap(map, vec2(b.x, a.y), at.z))
+    + high.y * (low.x * starTap(map, vec2(a.x, b.y), at.z) + high.x * starTap(map, b, at.z))) / 9.0;
 }
 
 /** The same over a wider area, for the map that the eye comes closest to. */
@@ -209,6 +217,12 @@ float lampTap(float side, vec2 at, float depth) {
 
 /** From a place in a crater up to where the ground was before. The widest map knows no craters. */
 vec3 filled = vec3(0.0);
+
+/**
+ * What faces the star no more than this gets none of its light, and its shadow is not looked up,
+ * which is costly. The ground needs the light also from behind, for snow and wet soil.
+ */
+float starFrom = -1.0;
 
 /** Share of direct starlight at a point. Maps are fixed to the settlement, never to the camera. */
 float starShadow(vec3 p, vec3 n) {
@@ -262,7 +276,7 @@ float lampReach(vec3 p, vec3 n) {
   if (uLampPosition.w <= 0.0) return 0.0;
   vec3 away = uLampPosition.xyz - p;
   float d2 = dot(away, away);
-  if (d2 > 3600.0) return 0.0;
+  if (d2 > 3600.0 || dot(n, away) <= 0.0) return 0.0;
   vec4 at = uLampMatrix * vec4(p + n * 0.02, 1.0);
   if (at.w <= 0.0) return 0.0;
   vec3 q = at.xyz / at.w;
@@ -274,14 +288,14 @@ float lampReach(vec3 p, vec3 n) {
     for (int x = -2; x <= 2; x++)
       // Turned by a fifth, so that no two taps meet a straight edge at once and leave stripes.
       sum += lampTap(0.0, q.xy + mat2(1.0, 0.2, -0.2, 1.0) * vec2(x, y) * spread, q.z);
-  float facing = max(dot(n, away) / sqrt(d2), 0.0);
+  float facing = dot(n, away) / sqrt(d2);
   float fade = 1.0 - smoothstep(900.0, 3600.0, d2);
   return sum / 25.0 * facing * fade / (d2 + 1.0);
 }
 
 struct Light {
   vec3 star;
-  vec3 beam; // the star's light before it meets the surface at an angle
+  vec3 beam; // the star's light before it meets the surface at an angle, or 0 for less than starFrom
   vec3 sky; // with the light of the night
   vec3 night; // the part of it that comes from the night
   vec3 colony;
@@ -319,7 +333,7 @@ Light lightAt(vec3 p, vec3 n, float open, vec3 ground) {
     thin = 1.0 - field.y * field.x;
   }
   float facing = max(dot(n, uStarDirection), 0.0);
-  float shade = sine > -0.3 ? starShadow(p, facing > 0.0 ? n : up) : 0.0;
+  float shade = sine > -0.3 && facing > starFrom ? starShadow(p, facing > 0.0 ? n : up) : 0.0;
   light.beam = uStarLight * direct * shade;
   light.star = light.beam * facing;
 
