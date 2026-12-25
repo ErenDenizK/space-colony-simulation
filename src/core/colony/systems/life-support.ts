@@ -61,7 +61,7 @@ export function dailyNeeds(context: ColonyContext): DailyNeeds {
     eaters += ageYears(state, person) < 10 ? 0.6 : 1;
   }
   const greenhouses = structuresOf(state, 'greenhouse').length;
-  const leak = dailyLeak(context) * OXYGEN_PER_CUBIC_METER * (state.site.sealed ? 0.35 : 1);
+  const leak = dailyLeak(context) * OXYGEN_PER_CUBIC_METER;
   // Crops give back the oxygen that eating them uses, but only while they grow.
   const fromCrops = Math.min(eaters, dailyHarvest(context) / FOOD_USE) * OXYGEN_USE * 0.75;
   const ration = 1 - 0.3 * state.society.rationing;

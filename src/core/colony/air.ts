@@ -84,6 +84,8 @@ const DAILY_LEAK = 0.0001;
 const LEAK_OF_AGE = 2.5;
 /** What careful doors, seals, and checks still let through (invented). */
 const STRICT_LEAK = 0.55;
+/** What still leaks when people close off the rooms they can spare for a while (invented). */
+const SEALED_LEAK = 0.35;
 /**
  * Nitrogen lost through airlocks per person and day, in kilograms. One exit costs the station
  * about 1.6 kg of air (NASA, ICES 2011, excerpt only); one exit a day for a hundred people is
@@ -115,7 +117,8 @@ export function dailyLeak(context: ColonyContext): number {
     DAILY_LEAK *
     outwardPush(facts) *
     safetyFromKnowledge(state) *
-    (state.air.strict === null ? 1 : STRICT_LEAK)
+    (state.air.strict === null ? 1 : STRICT_LEAK) *
+    (state.site.sealed ? SEALED_LEAK : 1)
   );
 }
 

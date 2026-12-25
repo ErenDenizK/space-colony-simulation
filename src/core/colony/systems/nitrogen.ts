@@ -282,7 +282,7 @@ function closeRooms(context: ColonyContext): void {
 export const nitrogenSystem: ColonySystem = {
   id: 'nitrogen',
   purpose: 'Follows the nitrogen in the air, which leaks away and which nobody can make.',
-  reads: ['clock', 'people', 'structures', 'labor', 'power', 'society', 'supply', 'site', 'farm'],
+  reads: ['clock', 'people', 'structures', 'labor', 'power', 'society', 'supply', 'site'],
   writes: ['air', 'stocks', 'flows', 'structures', 'shortages', 'log'],
   step(context) {
     const { state, facts } = context;
