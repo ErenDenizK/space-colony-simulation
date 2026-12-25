@@ -404,6 +404,14 @@ export function tellBoth(
 
 /** Seconds that the years between the moments take, all together. */
 const TRAVEL_SECONDS = 24;
+/**
+ * After the landing, time gathers speed, or else whoever has just met somebody would see them nine
+ * years older within two seconds. Each entry is a number of years and the seconds for them.
+ */
+const FIRST_YEARS: readonly (readonly [years: number, seconds: number])[] = [
+  [3, 3],
+  [6, 3],
+];
 /** Seconds that the ruins are watched after the end. */
 const AFTERMATH_SECONDS = 9;
 /** Words that a calm reader takes in per second. */
@@ -429,7 +437,7 @@ export class Telling {
     // The story goes on for as long as people live in one of the futures.
     const end = ends.reduce((a, b) => (a === null || b === null ? null : Math.max(a, b)));
     const years = last / DAYS_PER_YEAR;
-    const travel = TRAVEL_SECONDS * clamp(years / 70, 0.4, 1);
+    let travel = TRAVEL_SECONDS * clamp(years / 70, 0.4, 1);
     // Where many people are about to die, a day takes longer.
     const step = 60;
     const slow: number[] = [0];
@@ -447,6 +455,13 @@ export class Telling {
       this.points.push({ at, day });
     };
     for (const [i, beat] of beats.entries()) {
+      for (const [spell, seconds] of i === 1 ? FIRST_YEARS : []) {
+        const share = Math.min(1, (beat.day - day) / (spell * DAYS_PER_YEAR));
+        if (share <= 0) break;
+        add(seconds * share, day + share * spell * DAYS_PER_YEAR);
+        // The later years give back half of it, so that the whole story takes hardly longer.
+        travel -= (seconds * share) / 2;
+      }
       if (beat.day > day)
         add(Math.max(0.8, (travel * (passed(beat.day) - passed(day))) / whole), beat.day);
       const next = beats[i + 1]?.day ?? last;

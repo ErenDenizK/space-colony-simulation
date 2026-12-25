@@ -182,6 +182,17 @@ export class Story {
     this.report.replaceChildren(answer);
   }
 
+  /** Tells the story of a colony that still lives. Nobody knows how it goes on, so no report does. */
+  showSoFar(state: ColonyState, beats: readonly Beat[]): void {
+    this.node.classList.remove('apart');
+    this.over = Infinity;
+    this.begin(state, beats);
+    this.events = newsOf(state);
+    this.repeated = repeatedFacts(state, this.events);
+    this.fill();
+    this.report.replaceChildren();
+  }
+
   private offer(life: Life): HTMLElement {
     return make(
       'li',
