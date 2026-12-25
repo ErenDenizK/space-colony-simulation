@@ -3,6 +3,8 @@
  *
  *   node tools/shoot.mjs --object house-a --setting day,night --view near,close --out .shots/a
  *
+ * Or --settlement soil,ice,clouds --view wide,street for many objects together.
+ *
  * Options: --size 1600x1000, --time 4, --p length=9,windows=3, --sheet (one contact sheet),
  * --query seed=2 (anything else for the page), --page settlement.html
  * Prints one JSON line per picture with its cost and time. At most two run at once on a machine,
@@ -73,6 +75,7 @@ const { values } = parseArgs({
     size: { type: 'string', default: '1600x1000' },
     time: { type: 'string', default: '4' },
     p: { type: 'string', default: '' },
+    settlement: { type: 'string', default: '' },
     query: { type: 'string', default: '' },
     page: { type: 'string', default: 'index.html' },
     sheet: { type: 'boolean', default: false },
@@ -107,8 +110,11 @@ const browser = await loadPlaywright().chromium.launch({
 const taken = [];
 let failed = false;
 try {
-  for (const object of values.object.split(',')) {
-    for (const setting of values.setting.split(',')) {
+  const settlements = values.settlement.split(',').filter(Boolean);
+  // A settlement brings its own light.
+  const subjects = settlements.length > 0 ? settlements : values.object.split(',');
+  for (const object of subjects) {
+    for (const setting of settlements.length > 0 ? ['settlement'] : values.setting.split(',')) {
       for (const view of values.view.split(',')) {
         const page = await browser.newPage({ viewport: { width, height } });
         const problems = [];
@@ -116,7 +122,9 @@ try {
           if (message.type() === 'error') problems.push(message.text().slice(0, 1500));
         });
         page.on('pageerror', (error) => problems.push(String(error)));
-        const query = new URLSearchParams({ object, setting, view, still: '1', time: values.time });
+        const query = new URLSearchParams({ view, still: '1', time: values.time });
+        if (settlements.length > 0) query.set('settlement', object);
+        else for (const [key, value] of Object.entries({ object, setting })) query.set(key, value);
         for (const pair of values.p.split(',').filter(Boolean)) {
           const [key, value] = pair.split('=');
           query.set(`p.${key}`, value);
@@ -125,7 +133,7 @@ try {
         await page.goto(`${origin}${values.page}?${query}`);
         await page.waitForFunction(() => window.stageReport, null, { timeout: 280_000 });
         const report = await page.evaluate(() => window.stageReport);
-        const file = path.join(out, `${object || 'scene'}-${setting}-${view}.jpg`);
+        const file = path.join(out, `${object}-${setting}-${view}.jpg`);
         await page.screenshot({ path: file, type: 'jpeg', quality: 92, timeout: 120_000 });
         taken.push(file);
         if (report.error || problems.length > 0) failed = true;
@@ -143,7 +151,7 @@ try {
     const scaled = taken.map((_, i) => `[${i}]scale=1000:-1[s${i}]`).join(';');
     const cell = Math.round((1000 * height) / width);
     const layout = taken.map((_, i) => `${(i % columns) * 1000}_${Math.floor(i / columns) * cell}`);
-    const sheet = path.join(out, `${values.object.replaceAll(',', '+') || 'scene'}-sheet.jpg`);
+    const sheet = path.join(out, `${subjects.join('+')}-sheet.jpg`);
     const graph = `${scaled};${taken.map((_, i) => `[s${i}]`).join('')}xstack=inputs=${taken.length}:layout=${layout.join('|')}[o]`;
     execFileSync('ffmpeg', [
       '-y',

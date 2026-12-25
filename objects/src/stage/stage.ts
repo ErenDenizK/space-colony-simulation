@@ -61,6 +61,8 @@ export class Stage {
   readonly camera = new PerspectiveCamera(40, 1, 0.08, 9000);
   readonly scene = new Scene();
   readonly renderer: WebGLRenderer;
+  /** Where real lamps matter most. Without it, that is a few meters ahead of the camera. */
+  lampFocus?: Vector3;
   private readonly post: PostPipeline;
   private readonly sun: DirectionalLight;
   private readonly lamps: SpotLight[] = [];
@@ -178,7 +180,7 @@ export class Stage {
   private assignLamps(): void {
     const ahead = new Vector3();
     this.camera.getWorldDirection(ahead);
-    const focus = this.camera.position.clone().addScaledVector(ahead, 6);
+    const focus = this.lampFocus ?? this.camera.position.clone().addScaledVector(ahead, 6);
     const candidates = this.requestedLamps
       .map(({ lamp, owner }) => {
         owner.updateWorldMatrix(true, false);

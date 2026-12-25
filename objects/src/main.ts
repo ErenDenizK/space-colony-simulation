@@ -1,13 +1,15 @@
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { Vector3 } from 'three';
-import type { CameraShot, ObjectDefinition } from './contract';
+import type { CameraShot } from './contract';
 import { loadDefinition, OBJECT_IDS } from './registry';
+import { findSettlement, SETTLEMENT_IDS } from './settlements';
 import { allShots, applyShot } from './stage/cameras';
-import { findSetting, SETTING_IDS, SETTINGS } from './stage/settings';
+import { findSetting, SETTING_IDS } from './stage/settings';
 import { type ObjectCost, Stage } from './stage/stage';
 
 /**
  * URL: ?object=<id>&setting=day|night|starless|ice|clouds&view=far|near|close&still=1&time=4&p.length=9
+ * or ?settlement=soil&view=wide for many objects together.
  * `still` draws one frame, hides the controls, and reports through `window.stageReport`.
  */
 declare global {
@@ -28,8 +30,12 @@ function readParameters(): Record<string, number> {
 function addSelect(label: string, key: string, options: readonly string[], current: string): void {
   const select = document.createElement('select');
   select.setAttribute('aria-label', label);
-  for (const option of options) select.add(new Option(option, option, false, option === current));
+  for (const option of options)
+    select.add(new Option(option || label, option, false, option === current));
   select.addEventListener('change', () => {
+    // Another scene has other views, and a settlement brings its own light.
+    if (key === 'settlement' || key === 'object') query.delete('view');
+    if (key === 'settlement') query.delete('setting');
     query.set(key, select.value);
     window.location.search = query.toString();
   });
@@ -42,21 +48,72 @@ function raise(shot: CameraShot, y: number): CameraShot {
   return { ...shot, position: [px, py + y, pz], target: [tx, ty + y, tz] };
 }
 
+/** What the page shows: one object on the stage, or a settlement made of many. */
+interface Scene {
+  settingId: string;
+  radiusMeters: number;
+  centerMeters: number;
+  shots: Record<string, CameraShot>;
+  firstShot: string;
+  build: (stage: Stage) => Promise<void>;
+}
+
+async function objectScene(id: string, settingId: string): Promise<Scene> {
+  const definition = await loadDefinition(id);
+  const isCloud = findSetting(settingId).land === 'cloud';
+  const y = isCloud ? 0 : (definition.floatsAtMeters ?? 0);
+  const shots = Object.entries(allShots(definition)).map(([key, shot]) => [key, raise(shot, y)]);
+  return {
+    settingId,
+    radiusMeters: Math.max(definition.radiusMeters * 1.8, definition.heightMeters * 2, 9),
+    centerMeters: y,
+    shots: Object.fromEntries(shots) as Record<string, CameraShot>,
+    firstShot: 'near',
+    build: async (stage) => {
+      if (isCloud && !definition.floatsAtMeters) stage.addPlainDeck(definition.radiusMeters);
+      const seed = Number(query.get('seed') ?? 1);
+      await stage.place(definition, readParameters(), { y, seed });
+    },
+  };
+}
+
+function settlementScene(id: string): Scene {
+  const settlement = findSettlement(id);
+  return {
+    settingId: query.get('setting') ?? settlement.setting,
+    radiusMeters: settlement.radiusMeters,
+    centerMeters: 0,
+    shots: settlement.shots,
+    firstShot: Object.keys(settlement.shots)[0] ?? '',
+    build: async (stage) => {
+      const definitions = await Promise.all(
+        settlement.placements.map(({ object }) => loadDefinition(object)),
+      );
+      for (const [index, placement] of settlement.placements.entries()) {
+        const { x, z, y = 0, turnDegrees = 0, seed = index + 1, values } = placement;
+        const turnRadians = (turnDegrees * Math.PI) / 180;
+        await stage.place(definitions[index]!, values, { x, y, z, turnRadians, seed });
+      }
+    },
+  };
+}
+
 async function start(): Promise<void> {
   const canvas = document.querySelector<HTMLCanvasElement>('#view');
   if (!canvas) throw new Error('The page has no canvas');
+  const settlementId = query.get('settlement');
   const objectId = query.get('object') ?? OBJECT_IDS[0] ?? '';
-  const settingId = query.get('setting') ?? 'day';
-  const definition: ObjectDefinition = await loadDefinition(objectId);
-  const shots = allShots(definition);
-  const viewId = query.get('view') ?? 'near';
-  const shot = shots[viewId];
-  if (!shot) throw new Error(`Unknown view "${viewId}". Known: ${Object.keys(shots).join(', ')}`);
+  const scene = settlementId
+    ? settlementScene(settlementId)
+    : await objectScene(objectId, query.get('setting') ?? 'day');
+  const viewId = query.get('view') ?? scene.firstShot;
+  const shot = scene.shots[viewId];
+  if (!shot)
+    throw new Error(`Unknown view "${viewId}". Known: ${Object.keys(scene.shots).join(', ')}`);
 
-  const setting = findSetting(settingId);
   const stage = new Stage({
     canvas,
-    setting,
+    setting: findSetting(scene.settingId),
     samples: 4,
     shadowMapSize: Number(query.get('shadow') ?? 4096),
   });
@@ -65,15 +122,11 @@ async function start(): Promise<void> {
     stage.setSize(window.innerWidth, window.innerHeight, ratio);
   };
   resize();
-  stage.focusShadow(
-    new Vector3(0, definition.floatsAtMeters ?? 0, 0),
-    Math.max(definition.radiusMeters * 1.8, definition.heightMeters * 2, 9),
-  );
-  const y = setting.land === 'cloud' ? 0 : (definition.floatsAtMeters ?? 0);
-  if (setting.land === 'cloud' && !definition.floatsAtMeters)
-    stage.addPlainDeck(definition.radiusMeters);
-  await stage.place(definition, readParameters(), { y, seed: Number(query.get('seed') ?? 1) });
-  const target = applyShot(stage.camera, raise(shot, y));
+  stage.focusShadow(new Vector3(0, scene.centerMeters, 0), scene.radiusMeters);
+  await scene.build(stage);
+  const target = applyShot(stage.camera, shot);
+  // In a settlement the nearest lamps to the camera may be behind somebody's back.
+  if (settlementId) stage.lampFocus = target;
 
   if (still) {
     document.querySelector('#controls')?.setAttribute('hidden', '');
@@ -84,15 +137,17 @@ async function start(): Promise<void> {
     return;
   }
 
-  addSelect('Object', 'object', OBJECT_IDS, objectId);
-  addSelect('Setting', 'setting', SETTING_IDS, settingId in SETTINGS ? settingId : 'day');
-  addSelect('View', 'view', Object.keys(shots), viewId);
+  addSelect('Settlement', 'settlement', ['', ...SETTLEMENT_IDS], settlementId ?? '');
+  if (!settlementId) addSelect('Object', 'object', OBJECT_IDS, objectId);
+  addSelect('Setting', 'setting', SETTING_IDS, scene.settingId);
+  addSelect('View', 'view', Object.keys(scene.shots), viewId);
   const controls = new OrbitControls(stage.camera, canvas);
   controls.target.copy(target);
   controls.enableDamping = true;
-  controls.maxPolarAngle = 1.55;
+  controls.maxPolarAngle = scene.centerMeters > 0 || settlementId ? Math.PI : 1.55;
   controls.minDistance = 0.4;
   controls.maxDistance = 400;
+  if (settlementId) stage.lampFocus = controls.target;
   window.addEventListener('resize', resize);
   stage.renderer.setAnimationLoop((milliseconds) => {
     controls.update();
