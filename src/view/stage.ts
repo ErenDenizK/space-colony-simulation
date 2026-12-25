@@ -658,6 +658,7 @@ export class Stage {
       uSpray: value(new Float32Array(4)),
       uSurfStep: value(new Float32Array(2)),
       uIce: value(new Float32Array(4)),
+      uSheet: value(new Float32Array(2)),
       uStone: value(new Float32Array(SHORE_STONES * 4)),
       uStones: value(0),
       uSeaWind: value(new Float32Array(2)),
@@ -1286,6 +1287,7 @@ export class Stage {
               least: LEAST_STEP,
             },
             this.quality.terrainSegments >= FINE_SEGMENTS ? SURF_STEP : undefined,
+            look.grain.pits,
           )
         : null,
     };

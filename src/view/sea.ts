@@ -89,6 +89,11 @@ export function stormReach(look: Pick<SeaLook, 'kind'>, facts: PlanetFacts): num
   return runUp(heightMeters, lengthMeters, USUAL_BEACH);
 }
 
+/** How hard the wind pushes the ice on a frozen sea, from 0 without wind to 1 (invented). */
+export function icePush({ airDensity, wind }: Pick<SeaCauses, 'airDensity' | 'wind'>): number {
+  return smoothstep(0, 60, airDensity * wind * wind);
+}
+
 /** The wind over the sea while a storm of some optical depth hangs there. */
 export function windIn(causes: SeaCauses, storm: number): number {
   const share = clamp(storm / Math.max(causes.stormDepth, 0.1), 0, 1.25);
