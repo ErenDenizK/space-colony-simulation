@@ -21,6 +21,16 @@ export const HOUSES: readonly string[] = [
   ...BUILT.map(({ id }) => id),
 ];
 
+/**
+ * How deep a home stands in the ground, in meters, below the place where its mesh ends. Walls of
+ * earth go on below the ground. The floor of a coil lies 28 cm up, so its steps end up in the soil.
+ */
+const DUG: Partial<Record<BuiltWay, number>> = { coil: 0.2, strata: 0.15 };
+
+/** How deep the version of the house with this number stands in the ground, in meters. */
+export const dugDepth = (variant: number): number =>
+  DUG[BUILT[(variant % HOUSES.length) - CRATES]?.way ?? 'hull'] ?? 0;
+
 /** How wrong a house would look that differs in one of these from what was planned. */
 const MISFIT: Readonly<Record<string, number>> = { hands: 8, matter: 6, frigid: 2, weight: 1 };
 

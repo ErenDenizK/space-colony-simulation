@@ -16,7 +16,7 @@ import { layStones, type Remembered } from './graves.ts';
 import { chooseLookout, heapAt, standOn, type Lookout } from './lookout.ts';
 import type { Pattern } from './look.ts';
 import { objectModel, type ObjectKind } from './objects/catalog.ts';
-import { CRATES } from './objects/homes.ts';
+import { CRATES, dugDepth } from './objects/homes.ts';
 import type { Movement } from './objects/motions.ts';
 import { RACK_STEPS } from './objects/racks.ts';
 import { planPaths, type WornPath } from './paths.ts';
@@ -191,6 +191,21 @@ function unitsOf(
   depth = Infinity,
 ): Placement[] {
   const model = objectModel(kind, version);
+  // Homes stand on ground that has been leveled through their middle, see `Pad`. A slope cancels out
+  // between opposite points of the outline, and what stays are the dips under the walls.
+  const lowestUnder = (atX: number, atZ: number): number =>
+    Math.min(
+      heightAt(atX, atZ),
+      ...Array.from({ length: 6 }, (_, i) => {
+        const angle = (i / 6) * Math.PI;
+        const { x: dx, z: dz } = ahead(
+          heading,
+          Math.cos(angle) * model.width * 0.42,
+          Math.sin(angle) * model.depth * 0.42,
+        );
+        return (heightAt(atX + dx, atZ + dz) + heightAt(atX - dx, atZ - dz)) / 2;
+      }),
+    );
   const fitting = (UNITS[kind] ?? [{ right: 0, ahead: 0 }]).filter(
     (unit, _, all) => all.length === 1 || Math.abs(unit.ahead) + model.depth / 2 <= depth / 2 + 1,
   );
@@ -198,12 +213,16 @@ function unitsOf(
     const at = ahead(heading, unit.right, unit.ahead);
     // The doorstep meets the ground. The back digs into a slope or stands on its footing.
     const step = ahead(heading, 0, model.depth * 0.4);
+    const y =
+      kind === 'house'
+        ? lowestUnder(x + at.x, z + at.z) - dugDepth(version + i)
+        : heightAt(x + at.x + step.x, z + at.z + step.z);
     return {
       kind,
       variant: version + i,
       structure: id,
       x: x + at.x,
-      y: heightAt(x + at.x + step.x, z + at.z + step.z),
+      y,
       z: z + at.z,
       heading: heading + (unit.turn ?? 0),
       scale: 1,
