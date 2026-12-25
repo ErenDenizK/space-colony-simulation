@@ -186,6 +186,8 @@ export interface Person {
   temperament: number;
   doseMilliSievert: number;
   homes: HomeChange[];
+  /** The house that broke and that they go back to once it works again, or null. */
+  claim: number | null;
   end: { day: number; kind: 'died' | 'left'; cause: DeathCause | null; event: number } | null;
 }
 
