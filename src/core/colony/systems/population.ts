@@ -99,11 +99,18 @@ function areKin(a: Person, b: Person): boolean {
   );
 }
 
+/** Shortest time between the loss of a partner and a new one (invented). */
+const MOURNING_DAYS = 1.5 * DAYS_PER_YEAR;
+const COURTING_HEALTH = 0.5;
+
 function matchCouples(context: ColonyContext, people: readonly Person[]): void {
   const { state } = context;
   const singles = people.filter((person) => {
     const age = ageYears(state, person);
-    return person.partner === null && age >= 19 && age < 60;
+    if (person.partner !== null || age < 19 || age >= 60) return false;
+    // Nobody looks for love while they starve, or in the first years of grief.
+    const lost = person.partners.at(-1)?.until ?? -Infinity;
+    return person.health > COURTING_HEALTH && state.clock.day - lost > MOURNING_DAYS;
   });
   const chances = luckOfEach(context, 'courtship');
   for (const person of singles) {
