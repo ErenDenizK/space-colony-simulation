@@ -4,8 +4,6 @@ import { Vector3 } from 'three';
 import type { PlanetParameters } from '../core/planet/parameters.ts';
 import type { PlanetFacts } from '../core/planet/physics.ts';
 
-/** Hour at which the last light stands beside the town, as a share of the day. */
-export const EVENING = 0.77;
 /** How many times faster twilight passes in the picture than its small planet would let it. */
 const TWILIGHT_PACE = 2.4;
 

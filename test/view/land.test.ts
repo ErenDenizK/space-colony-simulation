@@ -1,7 +1,9 @@
+import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { generatePlanet } from '../../src/core/planet/generate.ts';
 import { PRESETS } from '../../src/core/planet/presets.ts';
-import { layScree } from '../../src/view/scree.ts';
+import { drawnGround } from '../../src/view/drawn-ground.ts';
+import { FARTHEST_BLOCK, layScree } from '../../src/view/scree.ts';
 import { buildTerrainMesh } from '../../src/view/terrain-mesh.ts';
 import { directionFromSite } from '../../src/view/terrain.ts';
 import { buildWorld, groundAt, terrainOf } from '../../src/view/world.ts';
@@ -71,31 +73,55 @@ describe.each(WORLDS)('the land around the town on %s', (name) => {
   });
 
   it('lets blocks lie on dry ground, outside of the town', () => {
-    const { positions, normals, indices, starts } = layScree(terrain, world.frame);
+    const { positions, normals, indices, starts, blocks } = layScree(terrain, world.frame);
     expect(indices.length).toBeGreaterThan(0);
     expect(starts.at(-1)!).toBeLessThanOrEqual(indices.length);
-    // Five sides with four corners each, and then the top with five.
-    const size = 25 * 3;
-    const blocks = positions.length / size;
+    const corners = positions.length / 3 / blocks.length;
+    expect(corners).toBe(Math.round(corners));
+    const corner = (at: number): Vector3 => new Vector3().fromArray(positions, at * 3);
     let lost = 0;
-    for (let block = 0; block < blocks; block += 1) {
-      const mean = (axis: number): number => {
-        let sum = 0;
-        for (let i = 0; i < 20; i += 1) sum += positions[block * size + i * 3 + axis]!;
-        return sum / 20;
-      };
-      const [x, y, z] = [mean(0), mean(1), mean(2)];
+    blocks.forEach(({ x, z, size }, block) => {
       expect(Math.hypot(x, z)).toBeGreaterThan(400);
       expect(terrain.sample(directionFromSite(world.frame, x, 0, z), 8).aboveSea).toBeGreaterThan(
         0,
       );
-      if (Math.abs(y - groundAt(world, terrain, x, z)) > 3) lost += 1;
-      const first = block * size;
-      const normal = Math.hypot(normals[first]!, normals[first + 1]!, normals[first + 2]!);
-      expect(normal).toBeCloseTo(1, 3);
+      let [low, high] = [Infinity, -Infinity];
+      for (let i = block * corners; i < (block + 1) * corners; i += 1) {
+        const { x: atX, y, z: atZ } = corner(i);
+        expect(Math.hypot(atX - x, atZ - z)).toBeLessThan(0.8 * size);
+        [low, high] = [Math.min(low, y), Math.max(high, y)];
+      }
+      // Heights are those above the ground below its middle, and it lies along the slope.
+      if (low > 0 || high < 0) lost += 1;
+      expect(new Vector3().fromArray(normals, block * corners * 3).length()).toBeCloseTo(1, 3);
+    });
+    expect(lost).toBe(0);
+    // In the finished mesh they lie on its triangles, however far these are from the exact ground.
+    // Otherwise they would hang in the sky above a distant ridge.
+    const { mesh } = world;
+    const drawn = drawnGround(mesh, FARTHEST_BLOCK);
+    const own = mesh.positions.length / 3 - mesh.blocks.length * corners;
+    expect(mesh.blocks.length).toBe(blocks.length);
+    mesh.blocks.forEach(({ x, z, size }, block) => {
+      const heights = Array.from(
+        { length: corners },
+        (_, i) => mesh.positions[(own + block * corners + i) * 3 + 1]! - drawn(x, z),
+      );
+      expect(Math.min(...heights)).toBeLessThan(0);
+      expect(Math.min(...heights)).toBeGreaterThan(-0.8 * size);
+      expect(Math.max(...heights)).toBeGreaterThan(0);
+    });
+    // Every triangle faces the way that its corners do, or the block would be drawn from inside.
+    let inside = 0;
+    for (let i = 0; i < indices.length; i += 3) {
+      const [a, b, c] = [corner(indices[i]!), corner(indices[i + 1]!), corner(indices[i + 2]!)];
+      const face = b.sub(a).cross(c.sub(a));
+      const mean = [0, 1, 2]
+        .map((k) => new Vector3().fromArray(normals, indices[i + k]! * 3))
+        .reduce((sum, one) => sum.add(one));
+      if (face.dot(mean) < 0) inside += 1;
     }
-    // They stand on the triangles of the mesh, which cut off the sharpest edges of a wall far away.
-    expect(lost).toBeLessThan(0.15 * blocks);
+    expect(inside).toBeLessThan(0.01 * (indices.length / 3));
   });
 });
 

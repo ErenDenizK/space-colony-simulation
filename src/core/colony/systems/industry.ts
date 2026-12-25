@@ -11,6 +11,7 @@ import {
 import { outageCauses, updateShortage } from '../trouble.ts';
 import { ageYears, living as livingPeople, record } from '../colony.ts';
 import { heaviestBurden, mainLoss, shipTrouble } from '../burden.ts';
+import { hasOre, keepWorn, makeParts, metalCauses, mostParts, watchMetal } from '../metal.ts';
 import {
   DAYS_PER_YEAR,
   STEP_DAYS,
@@ -92,7 +93,11 @@ export function industryLoad(context: ColonyContext, kind: IndustryKind): number
     workshop: stocks.parts,
     'electronics-works': stocks.electronics,
   };
-  return clamp((1.12 - stock[kind] / industryTarget(context, kind)) * 4, 0.08, 1);
+  const load = clamp((1.12 - stock[kind] / industryTarget(context, kind)) * 4, 0.08, 1);
+  if (kind !== 'workshop' || hasOre(context.facts)) return load;
+  // Nobody stands at a bench for which there is no metal.
+  const busy = mostParts(context) / Math.max(1, fullOutput(context, 'workshop', WORKSHOP_OUTPUT));
+  return clamp(busy, 0.08, load);
 }
 
 /** Below this share of staffed workshops, the shelves empty whatever else happens (invented). */
@@ -209,9 +214,10 @@ function partsCauses(context: ColonyContext): EventCause[] {
     .sort((a, b) => b.lost - a.lost)
     .flatMap(({ causes }) => causes);
   const burden = heaviestBurden(context, wearFactor(context), output);
+  const metal = metalCauses(context, yearlyUpkeep(context).parts);
   return structuresOf(state, 'workshop').length === 0
-    ? [...outages, ...ordered, ...burden]
-    : [...ordered, ...burden, ...outages];
+    ? [...outages, ...metal, ...ordered, ...burden]
+    : [...metal, ...ordered, ...burden, ...outages];
 }
 
 export const industrySystem: ColonySystem = {
@@ -219,6 +225,7 @@ export const industrySystem: ColonySystem = {
   purpose: 'Makes building material, spare parts, and, late and with effort, electronics.',
   reads: [
     'structures',
+    'afloat',
     'power',
     'labor',
     'society',
@@ -228,7 +235,7 @@ export const industrySystem: ColonySystem = {
     'supply',
     'environment',
   ],
-  writes: ['stocks', 'flows', 'shortages', 'works', 'log'],
+  writes: ['stocks', 'flows', 'shortages', 'works', 'metal', 'log'],
   step(context) {
     const { state, facts } = context;
     if (living(state).length === 0) return;
@@ -236,8 +243,9 @@ export const industrySystem: ColonySystem = {
     const output = (kind: StructureKind): number => generatorOutput(facts, kind);
     const skill = 0.8 + 0.4 * state.society.technology;
 
-    // Air holds little to build with, so floating works are slow.
-    const richness = facts.site.kind === 'floating' ? 0.4 : 1;
+    // Air holds little to build with, so floating works are slow. So are those that draw
+    // magnesium out of the sea.
+    const richness = { ground: 1, floating: 0.4, sea: 0.33 }[facts.site.kind];
     const material = Math.min(
       outputOf(context, 'foundry', FOUNDRY_OUTPUT) * richness * skill,
       Math.max(0, industryTarget(context, 'foundry') - state.stocks.material),
@@ -248,9 +256,9 @@ export const industrySystem: ColonySystem = {
     const parts = Math.min(
       outputOf(context, 'workshop', WORKSHOP_OUTPUT) * skill,
       Math.max(0, industryTarget(context, 'workshop') - state.stocks.parts),
-      state.stocks.material / 1.25,
+      mostParts(context),
     );
-    if (parts > 0) move(state, 'parts made', { parts, material: -1.25 * parts });
+    if (parts > 0) makeParts(context, parts);
 
     const electronics = Math.min(
       outputOf(context, 'electronics-works', ELECTRONICS_OUTPUT) * skill,
@@ -259,9 +267,12 @@ export const industrySystem: ColonySystem = {
     );
     if (electronics > 0) {
       move(state, 'electronics made', { electronics, parts: -3 * electronics });
+      // A third becomes the chips and their boards, and the rest is waste.
+      keepWorn(context, 2 * electronics);
     }
 
     watchWorks(context, fullParts);
+    watchMetal(context, upkeep.parts);
     watchStore(context, upkeep.parts);
     updateShortage(context, {
       kind: 'parts',

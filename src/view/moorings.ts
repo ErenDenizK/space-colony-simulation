@@ -1,16 +1,29 @@
 /**
  * The lines of a floating town.
  *
- * Every raft ties up at the raft that it came to. From the first one, and from all that carry works,
- * a line with a net hangs into the clouds 900 m below. The net combs droplets out of the cloud, which
- * is all the water there is. Air down there moves more slowly than the town, so the lines also give it
- * something to pull on: that is why a wind is left on its decks into which all noses point, and why the
- * lines trail ahead of them.
+ * Every raft ties up at the raft that it came to. The rest hangs down, and each piece of it has a
+ * reason that one can see. From a deck with a water plant, a line with a net reaches into the clouds
+ * 900 m below and combs droplets out of them, which is all the water there is. Works let go of waste
+ * through a hose. Baskets go from deck to deck, because rafts hang at different heights. Weights keep
+ * light decks from swinging. And the first raft lets instruments down, because it had to know first
+ * what the air is like below.
+ *
+ * Air near the clouds moves more slowly than the town, so the nets also give it something to pull on:
+ * that is why a wind is left on its decks into which all noses point, and why these lines trail ahead.
  */
 
+import { RandomStream } from '../core/random.ts';
 import { DECK, inFrame, windwardAloft, type Deck } from './aloft.ts';
 import type { ObjectKind } from './objects/catalog.ts';
-import { MOORING_LENGTH, PLUMB_LAG, PLUMB_LENGTH, mooringFor, mooringRise } from './objects/ropes.ts';
+import {
+  HANGING,
+  MOORING_LENGTH,
+  PLUMB_LAG,
+  PLUMB_LENGTH,
+  mooringFor,
+  mooringRise,
+  type Hanging,
+} from './objects/ropes.ts';
 
 /** A line, as a thing that stands in the picture from some day on. */
 export interface Line {
@@ -26,9 +39,6 @@ export interface Line {
 
 /** Lines are tied to the stays of an envelope, this high above the deck, in meters. */
 const TIED = { least: 1.2, most: 7 };
-/** Every so many long lines, one carries lanterns, so that ships see the height at night. */
-const LANTERNS_EVERY = 4;
-
 /** What the lines need to know of a raft: which one it is tied to, and whether people live on it. */
 export interface Moored {
   parent: number | null;
@@ -51,35 +61,73 @@ function cornerTowards(deck: Deck, to: Deck): { x: number; z: number } {
   return best;
 }
 
-/** Lays all lines. `from` holds the day on which each deck is there. */
+/** Share of the rafts from which nothing hangs that one could see from afar. */
+const BARE = 0.45;
+
+/** What hangs from a raft besides the net of a water plant, if anything. */
+function hangingFrom(raft: number, homes: boolean, random: RandomStream): number | null {
+  const pick = (what: Hanging): number => {
+    const kinds = HANGING.flatMap((one, i) => (one.what === what ? [i] : []));
+    return kinds[random.integer(0, kinds.length - 1)]!;
+  };
+  if (raft === 0) return pick('sampler');
+  if (random.chance(BARE)) return null;
+  if (!homes) return pick('drain');
+  return pick(random.chance(0.6) ? 'basket' : 'weight');
+}
+
+/**
+ * Lays all lines. `from` holds the day on which each deck is there, and `waters` the day on which a
+ * deck got a water plant.
+ */
 export function layLines(
   decks: readonly Deck[],
   from: readonly (number | undefined)[],
+  waters: ReadonlyMap<number, number>,
   rafts: readonly Moored[],
   front: number,
+  key: string,
 ): Line[] {
   const lines: Line[] = [];
-  const there = decks.flatMap((deck, i) => (from[i] === undefined ? [] : [{ deck, day: from[i] }]));
-  let plumbs = 0;
+  const there = decks.flatMap((deck, i) =>
+    from[i] === undefined ? [] : [{ deck, day: from[i], water: waters.get(i) }],
+  );
   rafts.forEach(({ parent, homes }, raft) => {
     const own = there.filter(({ deck }) => deck.raft === raft);
     const head = own[0];
     if (!head) return;
-    if (parent === null || !homes) {
+    const random = new RandomStream(key, 'hanging', raft);
+    const plain = { heading: head.deck.heading, scale: 1 };
+    // One net is enough for a raft, below the first of its water plants.
+    const wet = own.find(({ water }) => water !== undefined);
+    if (wet) {
       const heading = windwardAloft(front);
       const lag = inFrame(heading, 0, PLUMB_LAG);
-      const under = inFrame(head.deck.heading, -9, -DECK.depth / 2 + 1);
+      const under = inFrame(wet.deck.heading, -9, -DECK.depth / 2 + 1);
       lines.push({
+        ...plain,
         kind: 'plumb-line',
-        variant: plumbs % LANTERNS_EVERY === 0 ? 1 : 0,
-        x: head.deck.x + under.x + lag.x,
-        y: head.deck.y - 1 - PLUMB_LENGTH,
-        z: head.deck.z + under.z + lag.z,
+        variant: 0,
+        x: wet.deck.x + under.x + lag.x,
+        y: wet.deck.y - 1 - PLUMB_LENGTH,
+        z: wet.deck.z + under.z + lag.z,
         heading,
-        scale: 1,
+        from: wet.water!,
+      });
+    }
+    const variant = hangingFrom(raft, homes, random);
+    if (variant !== null) {
+      // From an edge of the deck, where somebody can reach it.
+      const at = inFrame(head.deck.heading, random.between(-13, 12), DECK.depth / 2 - 0.6);
+      lines.push({
+        ...plain,
+        kind: 'hanging',
+        variant,
+        x: head.deck.x + at.x,
+        y: head.deck.y - 0.6 - HANGING[variant]!.length,
+        z: head.deck.z + at.z,
         from: head.day,
       });
-      plumbs += 1;
     }
     if (parent === null) return;
     // The shortest way between both rafts, among the decks that are there first.
@@ -102,13 +150,13 @@ export function layLines(
     const [x, z] = [end.x - start.x, end.z - start.z];
     const length = Math.hypot(x, z);
     const between = best.b.deck.y - best.a.deck.y;
-    const variant = mooringFor(between / length);
+    const slope = mooringFor(between / length);
     // Both ends slide along the stays until the line fits.
     const middle = (TIED.least + TIED.most) / 2;
-    const over = (mooringRise(variant) * length - between) / 2;
+    const over = (mooringRise(slope) * length - between) / 2;
     lines.push({
       kind: 'mooring',
-      variant,
+      variant: slope,
       x: start.x,
       y: best.a.deck.y + middle - over,
       z: start.z,

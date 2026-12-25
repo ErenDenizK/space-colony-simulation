@@ -38,12 +38,24 @@ export const FINISH = {
   hair: 8,
   top: 9,
   trousers: 10,
+  /**
+   * A solid wall made of the soil of the place. Its gloss tells how much of its color is that soil:
+   * the design draws it on brown loam, and the picture puts the color of the planet there.
+   */
+  earth: 11,
 } as const;
 export type Finish = (typeof FINISH)[keyof typeof FINISH];
 
+/** Linear color of the loam that walls of earth are drawn in. */
+export const BROWN_LOAM = [0.3231, 0.1441, 0.0648] as const;
+
 /** Whether the lamps of a room light a finish. */
 export const isIndoors = (finish: number): boolean =>
-  finish === FINISH.room || finish >= FINISH.skin;
+  finish === FINISH.room || (finish >= FINISH.skin && finish <= FINISH.trousers);
+
+/** Whether lamps at doors and over decks light a finish. */
+export const isOutdoors = (finish: number): boolean =>
+  finish === FINISH.solid || finish === FINISH.soil || finish === FINISH.earth;
 
 /** Most lamps that one object can light separately. */
 export const MAX_LAMPS = 8;
@@ -78,6 +90,8 @@ export interface ModelJoints {
   motions: Readonly<Record<string, MotionEntry>>;
   /** The bone of each joint, if the object is one body that can be posed live. */
   bones: readonly number[] | null;
+  /** With `bones`: see `JointsEntry.binds`. */
+  binds: readonly number[] | null;
   /** Where the motions begin in the texture of `motions.ts`. Null until they are there. */
   address: number | null;
   /** Asks for them. Does nothing if they are there or on their way. */

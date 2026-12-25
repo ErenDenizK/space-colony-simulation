@@ -71,6 +71,11 @@ export function waysOf(placements: readonly Placement[], paths: readonly WornPat
   return ways;
 }
 
+/** Gives a town ways that were planned elsewhere, because it has no open ground to cross. */
+export function keepWays(paths: readonly WornPath[], ways: Way[]): void {
+  planned.set(paths, ways);
+}
+
 function planWays(placements: readonly Placement[], paths: readonly WornPath[]): Way[] {
   const cost = new Float32Array(SIZE * SIZE).fill(1);
   const cover = (p: Placement, halfWidth: number, halfDepth: number): void => {
@@ -109,6 +114,11 @@ function planWays(placements: readonly Placement[], paths: readonly WornPath[]):
     tread(line);
   }
 
+  const field: Field = {
+    from: new Int32Array(cost.length),
+    source: new Int32Array(cost.length),
+    total: new Float64Array(cost.length),
+  };
   const homes = placements.flatMap((p, row) => (p.kind === 'house' ? [row] : []));
   const doors = placements.map((p) => doorOf(p));
   /** Ground right before a door is free, whatever stands beside it. */
@@ -134,7 +144,8 @@ function planWays(placements: readonly Placement[], paths: readonly WornPath[]):
     );
     const goals = found.find((rows) => rows.length > 0);
     if (!goals) continue;
-    const { from, total, source } = search(cost, goals.map(start), WORK.farthest / CELL);
+    const { from, total, source } = field;
+    search(cost, goals.map(start), homes.map(start), WORK.farthest / CELL, field);
     for (const home of homes) {
       const cell = start(home);
       if (cell >= 0 && total[cell]! < Infinity) link(home, goals[source[cell]!]!, WORK.used, from);
@@ -154,8 +165,9 @@ function planWays(placements: readonly Placement[], paths: readonly WornPath[]):
     // Seen from the neighbor's door, so that the way can be followed from this one.
     for (const { row } of near) {
       known.add([home, row].sort((a, b) => a - b).join());
-      const { from, total } = search(cost, [start(row)], (2.2 * NEIGHBOR_METERS) / CELL);
+      const { from, total } = field;
       const cell = start(home);
+      search(cost, [start(row)], [cell], (2.2 * NEIGHBOR_METERS) / CELL, field);
       if (cell >= 0 && total[cell]! < Infinity) link(home, row, 0.3, from);
     }
   }
@@ -181,21 +193,22 @@ function join(ways: readonly Way[]): Way[] {
     fixed: boolean;
     next: Map<Knot, number>;
   }
-  const cells = new Map<string, Knot[]>();
+  const cells = new Map<number, Knot[]>();
   const cornerAt = (x: number, z: number, within: number, fixed: boolean): Knot => {
     const [i, k] = [Math.floor(x / JOINS), Math.floor(z / JOINS)];
     let nearest: Knot | null = null;
     let least = within;
     for (let di = -1; di <= 1; di += 1)
       for (let dk = -1; dk <= 1; dk += 1)
-        for (const corner of cells.get(`${i + di},${k + dk}`) ?? []) {
+        for (const corner of cells.get(pairOf(i + di, k + dk)) ?? []) {
           const away = Math.hypot(corner.x - x, corner.z - z);
           if (away < least) [nearest, least] = [corner, away];
         }
     if (nearest) return nearest;
     const corner = { x, z, fixed, next: new Map<Knot, number>() };
-    const key = `${i},${k}`;
-    cells.set(key, [...(cells.get(key) ?? []), corner]);
+    const near = cells.get(pairOf(i, k));
+    if (near) near.push(corner);
+    else cells.set(pairOf(i, k), [corner]);
     return corner;
   };
   const lines = ways.map(({ points, used, half }) => {
@@ -252,15 +265,28 @@ function resample(line: Way['points'], step: number): [number, number][] {
   return out;
 }
 
-/** Finds the easiest way from everywhere to the nearest of some cells. */
+/** What a search has found for each cell: the next one on the way, the goal, and what it costs. */
+interface Field {
+  from: Int32Array;
+  source: Int32Array;
+  total: Float64Array;
+}
+
+/**
+ * Finds the easiest way to the nearest of some cells. It begins at these goals, and ends once all
+ * `starts` are reached, or at the largest cost. What it found before is lost.
+ */
 function search(
   cost: Float32Array,
   goals: readonly number[],
+  starts: readonly number[],
   farthest: number,
-): { from: Int32Array; total: Float64Array; source: Int32Array } {
-  const from = new Int32Array(cost.length).fill(-1);
-  const source = new Int32Array(cost.length).fill(-1);
-  const total = new Float64Array(cost.length).fill(Infinity);
+  { from, source, total }: Field,
+): void {
+  from.fill(-1);
+  source.fill(-1);
+  total.fill(Infinity);
+  const wanted = starts.filter((cell) => cell >= 0);
   // Every step costs between half a cell and 85, so buckets a tenth of a cell wide keep the order.
   const buckets: number[][] = [];
   const push = (cell: number): void => {
@@ -274,6 +300,9 @@ function search(
   });
   for (let at = 0; at < buckets.length; at += 1) {
     if (at > farthest * 10) break;
+    // Nothing in an earlier bucket can still become easier.
+    while (wanted.length > 0 && Math.floor(total[wanted.at(-1)!]! * 10) < at) wanted.pop();
+    if (wanted.length === 0) break;
     const cells = buckets[at];
     if (!cells) continue;
     for (const cell of cells) {
@@ -295,7 +324,6 @@ function search(
         }
     }
   }
-  return { from, total, source };
 }
 
 /** Takes the zigzag of the grid out of a line, whose ends stay where they are. */
@@ -310,26 +338,69 @@ function smooth(line: readonly (readonly [number, number])[]): [number, number][
   return out.filter((_, i) => i % 2 === 0 || i === out.length - 1);
 }
 
-/** Cuts the ways that exist so far into pieces. Where many go, the ground is pressed wider. */
+/** A small number for a cell of some lattice. Cells far outside of any town may share one. */
+const pairOf = (i: number, k: number): number => ((i + 0x2000) << 14) + k + 0x2000;
+
+/** Counts pairs of numbers: the same pair always gets the same number, and a new one the next. */
+function numberer(): (a: number, b: number) => number {
+  const known = new Map<number, Map<number, number>>();
+  let count = 0;
+  return (a, b) => {
+    let row = known.get(a);
+    if (!row) known.set(a, (row = new Map()));
+    let number = row.get(b);
+    if (number === undefined) row.set(b, (number = count++));
+    return number;
+  };
+}
+
+const numbered = new WeakMap<readonly Way[], readonly (readonly number[])[]>();
+
+/**
+ * A number for each piece of each way. Ways that have been joined share their corners exactly, in
+ * either direction, and so they share these numbers. They stay the same while the town grows.
+ */
+function piecesOf(ways: readonly Way[]): readonly (readonly number[])[] {
+  const known = numbered.get(ways);
+  if (known) return known;
+  const cornerOf = numberer();
+  const pieceOf = numberer();
+  const pieces = ways.map(({ points }) => {
+    const corners = points.map(([x, z]) => cornerOf(x, z));
+    return corners
+      .slice(1)
+      .map((to, i) => pieceOf(Math.min(corners[i]!, to), Math.max(corners[i]!, to)));
+  });
+  numbered.set(ways, pieces);
+  return pieces;
+}
+
+/** Whether both ends of a way have risen far enough for anybody to go there. */
+export function isTrodden({ ends }: Way, grown: (row: number) => number): boolean {
+  return ends.every((row) => grown(row) >= 0.2);
+}
+
+/**
+ * Cuts the ways that exist so far into pieces. Where many go, the ground is pressed wider. The list
+ * of ways must not change after the first call.
+ */
 export function stretchesOf(ways: readonly Way[], grown: (row: number) => number): Stretch[] {
   const pieces = new Map<
-    string,
+    number,
     { from: Way['points'][0]; to: Way['points'][0]; load: number; half: number }
   >();
-  for (const { ends, points, used, half } of ways) {
-    const share = Math.min(...ends.map(grown));
-    if (share < 0.2) continue;
-    for (let i = 0; i + 1 < points.length; i += 1) {
-      const [from, to] = [points[i]!, points[i + 1]!];
-      // Ways that have been joined share their corners exactly, in either direction.
-      const key = [from.join(), to.join()].sort().join();
-      const known = pieces.get(key);
+  const numbers = piecesOf(ways);
+  ways.forEach((way, row) => {
+    if (!isTrodden(way, grown)) return;
+    const { points, used, half } = way;
+    numbers[row]!.forEach((number, i) => {
+      const known = pieces.get(number);
       if (known) {
         known.load += used;
         known.half = Math.max(known.half, half);
-      } else pieces.set(key, { from, to, load: used, half });
-    }
-  }
+      } else pieces.set(number, { from: points[i]!, to: points[i + 1]!, load: used, half });
+    });
+  });
   return [...pieces.values()].map(({ from, to, load, half }) => ({
     from,
     to,
@@ -353,25 +424,26 @@ interface Corner {
 interface Edge {
   meters: number;
   used: number;
+  /** What it costs to go there, in meters of open ground. */
+  cost: number;
   ways: Way[];
 }
 
 /** Finds the way over worn ground from one place to another. */
 export class Net {
   private readonly corners: Corner[] = [];
-  private readonly cells = new Map<string, number[]>();
+  private readonly cells = new Map<number, number[]>();
 
   constructor(ways: readonly Way[]) {
-    const known = new Map<string, number>();
+    const cornerOf = numberer();
     const idOf = ([x, z]: Way['points'][0]): number => {
-      const key = `${x},${z}`;
-      let id = known.get(key);
-      if (id === undefined) {
-        id = this.corners.push({ x, z, next: new Map() }) - 1;
-        known.set(key, id);
-        const cell = `${Math.floor(x / ON_NET)},${Math.floor(z / ON_NET)}`;
-        this.cells.set(cell, [...(this.cells.get(cell) ?? []), id]);
-      }
+      const id = cornerOf(x, z);
+      if (id < this.corners.length) return id;
+      this.corners.push({ x, z, next: new Map() });
+      const cell = pairOf(Math.floor(x / ON_NET), Math.floor(z / ON_NET));
+      const near = this.cells.get(cell);
+      if (near) near.push(id);
+      else this.cells.set(cell, [id]);
       return id;
     };
     for (const way of ways)
@@ -380,11 +452,12 @@ export class Net {
         const [from, to] = [this.corners[a]!, this.corners[b]!];
         let edge = from.next.get(b);
         if (!edge) {
-          edge = { meters: Math.hypot(to.x - from.x, to.z - from.z), used: 0, ways: [] };
+          edge = { meters: Math.hypot(to.x - from.x, to.z - from.z), used: 0, cost: 0, ways: [] };
           from.next.set(b, edge);
           to.next.set(a, edge);
         }
         edge.used += way.used;
+        edge.cost = edge.meters * (EASIEST + (1 - EASIEST) * Math.exp(-edge.used / 3));
         edge.ways.push(way);
       }
   }
@@ -427,7 +500,7 @@ export class Net {
       let least = ON_NET;
       for (let dx = -1; dx <= 1; dx += 1)
         for (let dz = -1; dz <= 1; dz += 1)
-          for (const id of this.cells.get(`${cx + dx},${cz + dz}`) ?? []) {
+          for (const id of this.cells.get(pairOf(cx + dx, cz + dz)) ?? []) {
             const { x: ax, z: az, next } = this.corners[id]!;
             const away = Math.hypot(ax - x, az - z);
             if (away >= least || ![...next.values()].some((edge) => isWorn(edge, isThere)))
@@ -442,8 +515,9 @@ export class Net {
 
   private search(start: number, goal: number, isThere: (row: number) => boolean): number[] | null {
     const { x: goalX, z: goalZ } = this.corners[goal]!;
-    const total = new Map([[start, 0]]);
-    const from = new Map<number, number>();
+    const total = new Float64Array(this.corners.length).fill(Infinity);
+    const from = new Int32Array(this.corners.length);
+    total[start] = 0;
     /** The least that is left from a corner, so that the search looks toward the goal first. */
     const left = ({ x, z }: Corner): number => EASIEST * Math.hypot(goalX - x, goalZ - z);
     const base = left(this.corners[start]!);
@@ -453,16 +527,15 @@ export class Net {
       for (const id of buckets[at] ?? []) {
         if (id === goal) {
           const line = [goal];
-          for (let one = goal; one !== start; line.push(one)) one = from.get(one)!;
+          for (let one = goal; one !== start; line.push(one)) one = from[one]!;
           return line.reverse();
         }
         const { next } = this.corners[id]!;
         for (const [other, edge] of next) {
-          const { meters, used } = edge;
-          const sum = total.get(id)! + meters * (EASIEST + (1 - EASIEST) * Math.exp(-used / 3));
-          if (sum >= (total.get(other) ?? Infinity) || !isWorn(edge, isThere)) continue;
-          total.set(other, sum);
-          from.set(other, id);
+          const sum = total[id]! + edge.cost;
+          if (sum >= total[other]! || !isWorn(edge, isThere)) continue;
+          total[other] = sum;
+          from[other] = id;
           const bucket = Math.max(at, Math.floor((sum + left(this.corners[other]!) - base) * 4));
           (buckets[bucket] ??= []).push(other);
         }

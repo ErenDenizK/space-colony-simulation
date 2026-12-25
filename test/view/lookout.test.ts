@@ -46,6 +46,25 @@ describe('the lookout', () => {
     }
   });
 
+  it('has the sea in its view where one place is as good as another', () => {
+    for (const side of [-1, 1]) {
+      const bay = (x: number) => ({ y: 0, firm: side * x < 190, wet: side * x > 210 });
+      const { x, z, heading } = chooseLookout(TOWN, 0, null, bay, null, 0.6)!;
+      // At the edge of the picture, the eye still meets the water in front of the horizon.
+      const seen = [-0.45, 0.45].some((aside) => {
+        const far = (side * 210 - x) / Math.sin(heading + aside);
+        return far > 0 && far < 600;
+      });
+      expect(seen).toBe(true);
+      expect(z).toBeGreaterThan(20);
+    }
+    // The giant still counts for more.
+    const west = (x: number) => ({ y: 0, firm: x > -190, wet: x < -210 });
+    const giant = Math.PI - 0.5;
+    const { heading } = chooseLookout(TOWN, 0, null, west, giant, 0.6)!;
+    expect(Math.abs(giant - heading)).toBeLessThan(0.36);
+  });
+
   it('carries the eyes at the height of a person, however large the heap is', () => {
     const lookout = chooseLookout(TOWN, 0, null, () => ({ y: 3, firm: true }))!;
     let before = 0;

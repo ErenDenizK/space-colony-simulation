@@ -343,6 +343,7 @@ export function blockedBy(
   { deck: watch, town }: Watch,
   /** The house to which the eye goes. It may come close to what stands on the same deck. */
   goal: { x: number; z: number },
+  room = ROOM,
 ): (x: number, y: number, z: number) => boolean {
   const all = [watch, ...town].map((deck) => ({
     ...deck,
@@ -354,12 +355,12 @@ export function blockedBy(
   return (x, y, z) =>
     all.some((deck) => {
       const up = y - deck.y;
-      if (up < -1.5 || up > DECK_TOP + ROOM) return false;
+      if (up < -1.5 || up > DECK_TOP + room) return false;
       const [dx, dz] = [x - deck.x, z - deck.z];
       const right = Math.abs(dx * deck.c - dz * deck.s);
       const ahead = Math.abs(dx * deck.s + dz * deck.c);
-      if (right > DECK.length / 2 + 2 + ROOM || ahead > DECK.depth / 2 + ROOM * 0.5) return false;
-      if (up > BELLY - ROOM) return true;
+      if (right > DECK.length / 2 + 2 + room || ahead > DECK.depth / 2 + room * 0.5) return false;
+      if (up > BELLY - room) return true;
       if (!deck.isWatch) return !deck.own && up < ROOFS;
       // Whoever leaves the watch goes over its railing.
       return up < (right > RAILS.right || ahead > RAILS.ahead ? RAILS.top : 0.3);

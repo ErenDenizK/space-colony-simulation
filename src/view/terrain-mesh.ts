@@ -11,11 +11,14 @@
  * out of view can be left out, and no seam can open between two of them.
  */
 
-import { lerp } from '../core/math.ts';
-import { layScree } from './scree.ts';
+import { clamp, lerp } from '../core/math.ts';
+import { drawnGround } from './drawn-ground.ts';
+import { BLOCK_CORNERS, FARTHEST_BLOCK, layScree, type FallenBlock } from './scree.ts';
 import { directionFromSite, type SiteFrame, type Terrain, type Vector } from './terrain.ts';
 
 export interface TerrainMeshData {
+  /** Corners in each ring around the town. */
+  segments: number;
   /** Positions relative to the settlement, in meters. */
   positions: Float32Array<ArrayBuffer>;
   normals: Int16Array<ArrayBuffer>;
@@ -23,7 +26,8 @@ export interface TerrainMeshData {
   ground: Uint8Array<ArrayBuffer>;
   /**
    * What lies on the rock, from 0 to 255: how deep (see `DEEPEST`), how coarse, and the number that
-   * stays the same down a slope. The fourth value marks a fallen block, whose third is its shade.
+   * stays the same down a slope. The fourth value marks a fallen block. Its second one is the
+   * height above its foot, up to half its size, and its third one is its chance.
    */
   cover: Uint8Array<ArrayBuffer>;
   /** Height above the sea in meters, cut off at 100. */
@@ -32,6 +36,8 @@ export interface TerrainMeshData {
   holes: Float32Array<ArrayBuffer>;
   indices: Uint32Array<ArrayBuffer>;
   patches: TerrainPatch[];
+  /** The fallen blocks that are part of the mesh. */
+  blocks: readonly FallenBlock[];
 }
 
 /** Neighboring triangles that are drawn or left out together. */
@@ -263,14 +269,24 @@ export function buildTerrainMesh(
 
   const normals = smoothNormals(smooth, indices);
   if (scree) {
+    // Far from the town, the triangles cut off the rims of craters and the edges of walls. A block
+    // that stood on the exact ground would hang in the sky there.
+    const drawn = drawnGround({ positions, segments }, FARTHEST_BLOCK);
     positions.set(scree.positions, own * 3);
+    for (const [i, { x, z }] of scree.blocks.entries()) {
+      const ground = drawn(x, z);
+      for (let k = 0; k < BLOCK_CORNERS; k += 1)
+        positions[(own + i * BLOCK_CORNERS + k) * 3 + 1]! += ground;
+    }
     normals.set(
       scree.normals.map((value) => Math.round(value * 32767)),
       own * 3,
     );
     for (const [i, shade] of scree.shades.entries()) {
       ground.set([0, 0, 0, 255], (own + i) * 4);
-      cover.set([255, 0, Math.round(shade * 255), 255], (own + i) * 4);
+      // How high it is above the foot of its block, up to half its size.
+      const above = Math.round(clamp(scree.above[i]! * 2, 0, 1) * 255);
+      cover.set([255, above, Math.round(shade * 255), 255], (own + i) * 4);
       sea[own + i] = 100;
       holes[own + i] = scree.holes[i]!;
     }
@@ -289,7 +305,18 @@ export function buildTerrainMesh(
       });
     }
   }
-  return { positions, normals, ground, cover, sea, holes, indices, patches };
+  return {
+    segments,
+    positions,
+    normals,
+    ground,
+    cover,
+    sea,
+    holes,
+    indices,
+    patches,
+    blocks: scree?.blocks ?? [],
+  };
 }
 
 function ballAround(

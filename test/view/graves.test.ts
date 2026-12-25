@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { layStones, standAmong } from '../../src/view/graves.ts';
+import { layStones, Leaning, standAmong } from '../../src/view/graves.ts';
 import { seenFrom, type Lookout } from '../../src/view/lookout.ts';
 
 const lookout: Lookout = { x: 10, y: 0, z: -40, heading: 0.6, middle: { x: 130, y: 0, z: 130 } };
@@ -45,6 +45,33 @@ describe('the field of stones', () => {
       for (const b of placed.slice(i + 1))
         expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeGreaterThan(1.5);
     });
+  });
+
+  it('leans further with every quake, and never upright again', () => {
+    const placed = layStones(
+      stones,
+      lookout,
+      1,
+      () => true,
+      () => 0,
+      'test',
+    );
+    const quakes = Array.from({ length: 12 }, (_, i) => ({
+      day: 700 * i + 350,
+      weight: 1 + (i % 2),
+    }));
+    const leaning = new Leaning(placed, quakes, 3.7, 'test');
+    placed.forEach(({ roll = 0, from = 0 }, i) => {
+      let before = Math.abs(roll);
+      for (let day = 0; day < 10_000; day += 170) {
+        const lean = Math.abs(roll + leaning.at(i, day));
+        expect(lean).toBeGreaterThanOrEqual(before - 1e-9);
+        if (day < from) expect(lean).toBeCloseTo(Math.abs(roll), 9);
+        before = lean;
+      }
+      expect(before).toBeLessThanOrEqual(0.2001);
+    });
+    expect(Math.abs(placed[0]!.roll! + leaning.at(0, 10_000))).toBeGreaterThan(0.19);
   });
 
   it('is not there where the ground does not carry it', () => {

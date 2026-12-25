@@ -62,6 +62,8 @@ export interface Recorded {
   motions: Record<string, MotionEntry>;
   /** The number of each joint's bone, if all joints are bones of a single skeleton. */
   bones?: number[];
+  /** With `bones`: see `JointsEntry`. */
+  binds?: number[];
   /** Where every joint has gone in the moment of each motion that is farthest from rest. */
   farthest: Matrix4[][];
   /** The same for several moments of each motion. */
@@ -77,8 +79,14 @@ interface Joint {
   /** What moves its corners from rest to where they are now. */
   now: () => Matrix4;
   /** The skeleton that it belongs to and its number there, if it is a bone. */
-  bone?: { skeleton: string; index: number };
+  bone?: { skeleton: string; index: number; inverse: Matrix4 };
 }
+
+/** The first three rows of a matrix, to a hundredth of a millimeter. */
+const rowsOf = ({ elements }: Matrix4): number[] =>
+  [0, 1, 2].flatMap((row) =>
+    [0, 4, 8, 12].map((column) => Math.round(elements[column + row]! * 1e5) / 1e5),
+  );
 
 /** Turn, place, and size of a joint. A point p goes to `turn * (p - rest) * size + place`. */
 interface State {
@@ -321,7 +329,7 @@ export function findJoints(
       const joint = add({
         rest: new Vector3().setFromMatrixPosition(inverse.clone().invert()),
         now: () => bone.matrixWorld.clone().multiply(inverse),
-        bone: { skeleton: skeleton.uuid, index },
+        bone: { skeleton: skeleton.uuid, index, inverse },
       });
       bones.set(key, joint);
       return joint;
@@ -489,7 +497,10 @@ export function findJoints(
       joints.every(({ bone }) => bone?.skeleton === one.bone!.skeleton) &&
       !differs(turn, new Matrix4());
     return {
-      ...(isBody ? { bones: joints.map(({ bone }) => bone!.index) } : {}),
+      ...(isBody && {
+        bones: joints.map(({ bone }) => bone!.index),
+        binds: joints.flatMap(({ bone }) => rowsOf(bone!.inverse)),
+      }),
       tracks: {
         joints: joints.length,
         rests: Float32Array.from(joints.flatMap(({ rest }) => rest.toArray())),

@@ -42,6 +42,7 @@ export const HOW_THEY_DIE: Record<DeathCause, string> = {
   radiation: 'of radiation sickness',
   impact: 'under a falling rock',
   fire: 'in fires',
+  drowning: 'when their raft goes down',
   'the fall of the platform': 'when the platform falls',
 };
 
@@ -334,8 +335,12 @@ function findDangers(context: ColonyContext): string[] {
     if (people.length > 30 && structuresOf(state, kind).length === 1)
       dangers.push(`Only one ${name} still runs.`);
   }
-  const peak = state.history.reduce((best, s) => (s.population > best.population ? s : best));
-  if (people.length < peak.population * 0.75) {
+  // On the day of the landing, nobody has been counted yet.
+  const peak = state.history.reduce<ColonyState['history'][number] | null>(
+    (best, s) => (best && best.population >= s.population ? best : s),
+    null,
+  );
+  if (peak && people.length < peak.population * 0.75) {
     dangers.push(
       `${countOf(peak.population - people.length, 'person', 'people')} fewer live here than in year ${Math.round(peak.day / DAYS_PER_YEAR)}.`,
     );
@@ -414,6 +419,7 @@ const SHORTAGE_WORDS: Record<ShortageKind, string> = {
   parts: 'spare parts',
   electronics: 'electronics',
   lift: 'lift',
+  rafts: 'rafts',
 };
 
 /** "68 storms", when a trouble is of a kind that a colony had often come through, or null. */

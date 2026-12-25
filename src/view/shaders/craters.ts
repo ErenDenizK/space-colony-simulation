@@ -34,6 +34,33 @@ const number = (value: number): string => {
   return /[.e]/.test(text) ? text : `${text}.0`;
 };
 
+export const CRATER_PROFILE = /* glsl */ `
+/** Height and slope of the ground in a crater. See the function profile in craters.ts. */
+vec2 craterProfile(float r, float deep, float round_, float wide, float lump) {
+  float root = sqrt(r * r + 0.04);
+  float cone = ${number(SHAPE.wall)} * (root - 1.0198) + ${number(SHAPE.rim)};
+  float onWall = clamp(0.5 + 0.5 * (cone + deep) / 0.2, 0.0, 1.0);
+  float inside = mix(-deep, cone, onWall) + 0.2 * onWall * (1.0 - onWall);
+  float insideSlope = onWall * ${number(SHAPE.wall)} * r / root;
+  float s = max(r, 0.3);
+  float past = max(s - 1.0, 0.0) / ${number(REACH - 1)};
+  float ends = max(1.0 - past * past, 0.0);
+  float thin = ${number(SHAPE.rim)} / (s * s * s);
+  float outside = thin * ends * ends;
+  float outsideSlope = -3.0 * outside / s - thin * ends * 4.0 * past / ${number(REACH - 1)};
+  float within = clamp(0.5 + 0.5 * (outside - inside) / round_, 0.0, 1.0);
+  vec2 at = vec2(mix(outside, inside, within) - round_ * within * (1.0 - within), mix(outsideSlope, insideSlope, within));
+  if (wide > 0.0) {
+    float q = r * lump / 0.2;
+    float peak = 0.45 * deep * wide * exp(-q * q);
+    float steps = 0.01 * wide * smoothstep(0.9, 1.18, lump) * smoothstep(0.58, 0.72, r) * smoothstep(1.0, 0.92, r);
+    float turn = 30.0 * r * lump;
+    at += vec2(peak + steps * sin(turn), -2.0 * q * lump / 0.2 * peak + steps * 30.0 * lump * cos(turn));
+  }
+  return at;
+}
+`;
+
 export const CRATERS = /* glsl */ `
 uniform vec4 uCraters; // share of cells with a large one, with a small one, smallest radius, sand in them
 uniform vec3 uCraterSeed; // two seeds, and the radius from which craters are flatter
@@ -76,31 +103,7 @@ vec2 bent(vec2 w) {
   return w * (${number(BEND[0])} + ${number(BEND[1])} * w * w);
 }
 
-/** Height and slope of the ground in a crater. See the function profile in craters.ts. */
-vec2 craterProfile(float r, float deep, float round_, float wide, float lump) {
-  float root = sqrt(r * r + 0.04);
-  float cone = ${number(SHAPE.wall)} * (root - 1.0198) + ${number(SHAPE.rim)};
-  float onWall = clamp(0.5 + 0.5 * (cone + deep) / 0.2, 0.0, 1.0);
-  float inside = mix(-deep, cone, onWall) + 0.2 * onWall * (1.0 - onWall);
-  float insideSlope = onWall * ${number(SHAPE.wall)} * r / root;
-  float s = max(r, 0.3);
-  float past = max(s - 1.0, 0.0) / ${number(REACH - 1)};
-  float ends = max(1.0 - past * past, 0.0);
-  float thin = ${number(SHAPE.rim)} / (s * s * s);
-  float outside = thin * ends * ends;
-  float outsideSlope = -3.0 * outside / s - thin * ends * 4.0 * past / ${number(REACH - 1)};
-  float within = clamp(0.5 + 0.5 * (outside - inside) / round_, 0.0, 1.0);
-  vec2 at = vec2(mix(outside, inside, within) - round_ * within * (1.0 - within), mix(outsideSlope, insideSlope, within));
-  if (wide > 0.0) {
-    float q = r * lump / 0.2;
-    float peak = 0.45 * deep * wide * exp(-q * q);
-    float steps = 0.01 * wide * smoothstep(0.9, 1.18, lump) * smoothstep(0.58, 0.72, r) * smoothstep(1.0, 0.92, r);
-    float turn = 30.0 * r * lump;
-    at += vec2(peak + steps * sin(turn), -2.0 * q * lump / 0.2 * peak + steps * 30.0 * lump * cos(turn));
-  }
-  return at;
-}
-
+${CRATER_PROFILE}
 
 /**
  * All craters at a place on the planet, in meters from its center. The vector eye points to the eye and

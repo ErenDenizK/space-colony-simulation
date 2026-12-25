@@ -6,13 +6,16 @@
  * not have to describe its foot, and the ground changes with the design.
  */
 
-import type { ObjectMesh, ObjectModel } from './objects/model.ts';
+import { lerp } from '../core/math.ts';
+import { FINISH, type ObjectMesh, type ObjectModel } from './objects/model.ts';
 
 /** A box around the walls of a thing, in its own space, in meters. */
 export interface Foot {
   /** From its left to its right end, and from its back to its front. */
   across: readonly [number, number];
   along: readonly [number, number];
+  /** Radius of its corners, as a share of half its shorter side: 0 is a box, and 1 a round tower. */
+  round: number;
   /** How high it holds against the wind. Less than it stands, where wind passes through or below. */
   height: number;
 }
@@ -22,6 +25,8 @@ const KNEES = 0.55;
 const SHOULDERS = 1.3;
 /** A row of cells belongs to the box if it holds this share of what the fullest rows hold. */
 const FULL = 0.45;
+/** Share of the wind that a floor on posts still stops. The rest blows sand through below it. */
+const RAISED = 0.4;
 /** A tower throws no longer a drift than a cube as wide. See `docs/model.md`. */
 const SLENDER = 0.9;
 
@@ -45,13 +50,50 @@ export function footOf(model: ObjectModel): Foot | null | undefined {
 export const guessedFoot = ({ width, depth, height }: ObjectModel): Foot => ({
   across: [-0.38 * width, 0.38 * width],
   along: [-0.33 * depth, 0.33 * depth],
+  round: 0,
   height: Math.min(0.6 * height, 4),
 });
+
+/** A wall that ends no farther out than this has no low end of its own, in meters. */
+const RUNS_OUT = 0.5;
+/** Place of a point to the right of a thing and ahead of it, in its own space, in meters. */
+type Place = readonly [right: number, ahead: number];
+const knownEnds = new WeakMap<ObjectModel, readonly Place[]>();
+
+/**
+ * Where walls of earth run out below the knees, at the left and at the right. Such an end is too
+ * low to belong to the foot, and without anything around it, it would lie on the ground like a blade.
+ */
+export function wallEndsOf(model: ObjectModel): readonly Place[] {
+  const before = knownEnds.get(model);
+  if (before) return before;
+  const foot = footOf(model);
+  const mesh = model.levels.findLast((level) => level.mesh)?.mesh;
+  if (!foot || !mesh) return [];
+  const { across, along } = foot;
+  const at = mesh.geometry.getAttribute('position').array;
+  const paint = mesh.geometry.getAttribute('paint').array;
+  let left = -1;
+  let right = -1;
+  for (let i = 0; i < at.length / 3; i += 1) {
+    if (paint[i * 4 + 3] !== FINISH.earth || at[i * 3 + 1]! > KNEES) continue;
+    if (left < 0 || at[i * 3]! < at[left * 3]!) left = i;
+    if (right < 0 || at[i * 3]! > at[right * 3]!) right = i;
+  }
+  const ends = (left < 0 ? [] : [left, right])
+    .map((i): Place => [at[i * 3]!, at[i * 3 + 2]!])
+    .filter(
+      ([x, z]) => Math.max(across[0] - x, x - across[1], along[0] - z, z - along[1]) > RUNS_OUT,
+    );
+  knownEnds.set(model, ends);
+  return ends;
+}
 
 function measure(model: ObjectModel, { geometry }: ObjectMesh): Foot | null {
   const nx = Math.ceil(model.width / CELL) + 4;
   const nz = Math.ceil(model.depth / CELL) + 4;
   const wall = new Uint8Array(nx * nz);
+  const low = new Uint8Array(nx * nz);
   const top = new Float32Array(nx * nz);
   const at = geometry.getAttribute('position').array;
   const index = geometry.getIndex()!.array;
@@ -75,6 +117,7 @@ function measure(model: ObjectModel, { geometry }: ObjectMesh): Foot | null {
         const cell = cz * nx + cx;
         top[cell] = Math.max(top[cell]!, y);
         if (y > KNEES && y < SHOULDERS) wall[cell] = 1;
+        if (y > 0 && y <= KNEES) low[cell] = 1;
       }
   }
   const inside = enclosed(wall, nx, nz);
@@ -93,9 +136,46 @@ function measure(model: ObjectModel, { geometry }: ObjectMesh): Foot | null {
   const across = fullSpan(columns);
   const along = fullSpan(rows);
   // Between legs, the wind runs through.
-  const closed = (closedShare(wall, nx, nx, across) + closedShare(wall, nx, nz, along)) / 2;
+  const closedIn = (cells: Uint8Array): number =>
+    (closedShare(cells, nx, nx, across) + closedShare(cells, nx, nz, along)) / 2;
+  const closed = closedIn(wall) * lerp(RAISED, 1, closedIn(low));
   const wide = Math.sqrt((across[1] - across[0]) * (along[1] - along[0]));
-  return { across, along, height: Math.min(tops / cells, SLENDER * wide) * closed };
+  return {
+    ...{ across, along, round: roundness(inside, nx, across, along) },
+    height: Math.min(tops / cells, SLENDER * wide) * closed,
+  };
+}
+
+/** How round the corners of a box have to be, so that it covers what is inside and little else. */
+function roundness(
+  inside: Uint8Array,
+  nx: number,
+  across: readonly [number, number],
+  along: readonly [number, number],
+): number {
+  const nz = inside.length / nx;
+  const cellOf = (at: number, count: number): number => Math.round(at / CELL + count / 2);
+  const [x0, x1] = [cellOf(across[0], nx), cellOf(across[1], nx)];
+  const [z0, z1] = [cellOf(along[0], nz), cellOf(along[1], nz)];
+  const half = Math.min(x1 - x0, z1 - z0) / 2;
+  let best = 0;
+  let least = Infinity;
+  for (let round = 0; round <= 1; round += 0.125) {
+    const radius = round * half;
+    let wrong = 0;
+    for (let z = z0; z < z1; z += 1)
+      for (let x = x0; x < x1; x += 1) {
+        // How far a cell reaches into the square of its corner.
+        const right = Math.max(0, radius - Math.min(x + 0.5 - x0, x1 - x - 0.5));
+        const ahead = Math.max(0, radius - Math.min(z + 0.5 - z0, z1 - z - 0.5));
+        const covers = Math.hypot(right, ahead) <= radius;
+        if (covers !== (inside[z * nx + x] === 1)) wrong += 1;
+      }
+    if (wrong >= least) continue;
+    least = wrong;
+    best = round;
+  }
+  return best;
 }
 
 /** Share of the lines through a box that meet a wall. They run along z for columns, else along x. */

@@ -1,0 +1,525 @@
+/**
+ * What the shared colony says to somebody who opens the page: what became of the people that they
+ * had looked at, and of the town, since they were here.
+ *
+ * A list of events would be empty every second week, and it would read like a report. So the page
+ * speaks of people first, says at most four things, and says nothing about what is still to come.
+ */
+
+import { listOf } from '../core/colony/colony.ts';
+import {
+  DAYS_PER_YEAR,
+  type ColonyEvent,
+  type ColonyState,
+  type Person,
+} from '../core/colony/types.ts';
+import { landingMillis, lastStepDay, millisOfDay, sharedDay } from '../core/shared.ts';
+import { isHere } from './known.ts';
+import { HOW_ONE_DIES } from './people.ts';
+import { endOf, populationOn } from './timeline.ts';
+
+/** What a browser remembers of the last visit. It never leaves the device. */
+export interface Visit {
+  /** The landing of the colony that was visited. */
+  begins: string;
+  /** The day of the colony, with its fraction. */
+  day: number;
+  /** Whose window the eye ended at, if it went down to one. */
+  person: number | null;
+}
+
+/** The words on top of the page. */
+export interface Greeting {
+  /** When somebody was here, or what this place is. */
+  opening: string;
+  /** At most four, the closest to the visitor first. */
+  lines: string[];
+}
+
+const SMALL = [
+  'no',
+  'one',
+  'two',
+  'three',
+  'four',
+  'five',
+  'six',
+  'seven',
+  'eight',
+  'nine',
+  'ten',
+  'eleven',
+  'twelve',
+];
+const inWords = (count: number): string => SMALL[count] ?? count.toLocaleString('en-US');
+const capital = (text: string): string => `${text[0]!.toUpperCase()}${text.slice(1)}`;
+const counted = (count: number, one: string, many = `${one}s`): string =>
+  count === 1 ? `${/^[aeiou]/.test(one) ? 'an' : 'a'} ${one}` : `${inWords(count)} ${many}`;
+
+const first = (person: Person): string => person.name.split(' ')[0]!;
+const ageOn = (person: Person, day: number): number =>
+  Math.floor((day - person.bornDay) / DAYS_PER_YEAR);
+const homeOn = (person: Person, day: number): number | null =>
+  person.homes.findLast((home) => home.day <= day)?.house ?? null;
+const she = (person: Person): string => (person.female ? 'she' : 'he');
+const her = (person: Person): string => (person.female ? 'her' : 'his');
+const childWord = (child: Person): string => (child.female ? 'daughter' : 'son');
+
+/** A stretch of the colony's time, as somebody would say it: "a month", "seven months". */
+function stretch(days: number): string {
+  if (days < 25) return counted(Math.max(1, Math.round(days)), 'day');
+  if (days < 340) return counted(Math.round(days / 30.4), 'month');
+  return counted(Math.max(1, Math.round(days / DAYS_PER_YEAR)), 'year');
+}
+
+const isOne = (stretchOfTime: string): boolean => /^an? /.test(stretchOfTime);
+
+/** The real date of a moment where the visitor is. */
+function dateOf(millis: number): string {
+  return new Date(millis).toLocaleDateString('en-US', {
+    month: 'long',
+    day: 'numeric',
+    year: 'numeric',
+  });
+}
+
+/** How many midnights lie between two moments where the visitor is. */
+function midnightsBetween(before: number, now: number): number {
+  const dayOf = (millis: number): number =>
+    Math.floor((millis - new Date(millis).getTimezoneOffset() * 60_000) / 86_400_000);
+  return dayOf(now) - dayOf(before);
+}
+
+/** Says how long ago somebody was here, by the days of their own calendar. */
+export function whenItWas(before: number, now: number): string {
+  const days = midnightsBetween(before, now);
+  if (days <= 0) return 'You were here today.';
+  if (days === 1) return 'You were here yesterday.';
+  if (days < 60) return `You were here ${inWords(days)} days ago.`;
+  if (days < 700) return `You were here ${inWords(Math.round(days / 30.4))} months ago.`;
+  return `You were here ${inWords(Math.round(days / 365))} years ago.`;
+}
+
+/** The people of the town as somebody finds them who was last here on one day and comes on another. */
+interface Absence {
+  state: ColonyState;
+  from: number;
+  to: number;
+  /** Everybody whose news has been told, so that nobody is named twice for the same thing. */
+  told: Set<number>;
+  /** Events that have been told as part of somebody's life. */
+  blows: Set<number>;
+}
+
+function peopleOf({ people }: ColonyState, ids: readonly number[]): Person[] {
+  return ids.map((id) => people[id]).filter((one) => one !== undefined);
+}
+
+const during = ({ from, to }: Absence, day: number): boolean => day > from && day <= to;
+
+/** Who lives in a house now, those first who are closest to somebody who has gone. */
+function heirsOf(absence: Absence, person: Person): Person[] {
+  const { state, to } = absence;
+  const house = homeOn(person, to);
+  if (house === null) return [];
+  const partner = person.partners.at(-1)?.id;
+  const nearness = (other: Person): number =>
+    other.id === partner ? 0 : person.children.includes(other.id) ? 1 : 2;
+  return state.people
+    .filter((other) => other !== person && isHere(other, to) && homeOn(other, to) === house)
+    .sort((a, b) => nearness(a) - nearness(b) || a.bornDay - b.bornDay);
+}
+
+/** What a home is like after its owner has gone. */
+function afterwards(absence: Absence, person: Person): string {
+  const [heir] = heirsOf(absence, person);
+  if (!heir) return 'Nobody lives there now.';
+  absence.told.add(heir.id);
+  if (heir.id === person.partners.at(-1)?.id) return `${heir.name} still lives there.`;
+  if (person.children.includes(heir.id))
+    return `${capital(her(person))} ${childWord(heir)} ${first(heir)} lives there now.`;
+  return `${heir.name} lives there now.`;
+}
+
+/** What became of the person whose window somebody had looked into, or null if nothing did. */
+function changeFor(absence: Absence, person: Person): string | null {
+  const { state, from, to, told } = absence;
+  const known = `${person.name}, whose window you looked into,`;
+  const { end } = person;
+  if (end && end.day <= to) {
+    const long = to - end.day > 2 * DAYS_PER_YEAR ? ` ${stretch(to - end.day)} ago` : '';
+    const gone =
+      end.kind === 'left'
+        ? `${known} went home by ship${long}.`
+        : `${known} died${long}${end.cause === 'old age' ? '' : ` ${HOW_ONE_DIES[end.cause!]}`}. ${capital(she(person))} was ${ageOn(person, end.day)}.`;
+    return `${gone} ${afterwards(absence, person)}`;
+  }
+
+  const born = peopleOf(state, person.children).filter(
+    (child) => during(absence, child.bornDay) && isHere(child, to),
+  );
+  if (born.length > 0) {
+    for (const child of born) told.add(child.id);
+    if (born.length === 1) return `${known} has a ${childWord(born[0]!)} now, ${first(born[0]!)}.`;
+    return `${known} has ${inWords(born.length)} more children now, ${listOf(born.map(first))}.`;
+  }
+  const loss = person.partners.findLast(
+    (bond) => bond.until !== null && during(absence, bond.until),
+  );
+  const bond = person.partners.at(-1);
+  if (bond && bond.until === null && during(absence, bond.from)) {
+    const partner = state.people[bond.id]!;
+    told.add(partner.id);
+    return `${known} and ${partner.name} are a couple now.`;
+  }
+  if (loss) {
+    const partner = state.people[loss.id]!;
+    told.add(partner.id);
+    return loss.end === 'left'
+      ? `${known} stayed when ${first(partner)} went home by ship.`
+      : `${known} has lost ${first(partner)}, who died ${HOW_ONE_DIES[partner.end!.cause!]}.`;
+  }
+  const buried = peopleOf(state, person.children).filter(
+    ({ end: gone }) => gone?.kind === 'died' && during(absence, gone.day),
+  );
+  if (buried.length > 0) {
+    for (const child of buried) told.add(child.id);
+    return `${known} has lost ${her(person)} ${childWord(buried[0]!)} ${first(buried[0]!)}.`;
+  }
+  if (
+    state.log.some(
+      ({ kind, day, people }) =>
+        kind === 'election' && during(absence, day) && people[0] === person.id,
+    )
+  )
+    return `${known} leads the council now.`;
+  const grandchild = peopleOf(
+    state,
+    peopleOf(state, person.children).flatMap((child) => child.children),
+  ).find((one) => during(absence, one.bornDay) && isHere(one, to));
+  if (grandchild) {
+    told.add(grandchild.id);
+    return `${known} has a grand${childWord(grandchild)} now, ${first(grandchild)}.`;
+  }
+  const broken = aboutTheirHouse(absence, person);
+  if (broken) return broken;
+  if (homeOn(person, from) !== homeOn(person, to) && homeOn(person, to) !== null)
+    return `${known} has moved to another house.`;
+
+  const age = ageOn(person, to);
+  if (age >= GROWN_UP && ageOn(person, from) < GROWN_UP && person.occupation)
+    return `${known} is grown up now, and works as ${person.occupation === 'engineer' ? 'an' : 'a'} ${person.occupation}.`;
+  return null;
+}
+
+/** Somebody for whom nothing changed but the years. */
+function stillThere(absence: Absence, person: Person): string {
+  const { state, from, to } = absence;
+  const still = `${person.name} is still there.`;
+  const grew = (one: Person): boolean => ageOn(one, from) < ageOn(one, to);
+  const child = peopleOf(state, person.children).findLast(
+    (one) => isHere(one, to) && ageOn(one, to) < GROWN_UP && grew(one),
+  );
+  if (child)
+    return `${still} ${capital(her(person))} ${childWord(child)} ${first(child)} is ${inWords(ageOn(child, to))} now.`;
+  const bond = person.partners.at(-1);
+  const years = bond?.until === null ? roundYears(absence, bond.from, 5) : null;
+  if (bond && years)
+    return `${still} ${capital(she(person))} and ${first(state.people[bond.id]!)} have been together for ${inWords(years)} years.`;
+  return `${still} ${capital(she(person))} is ${inWords(ageOn(person, to))}${grew(person) ? ' now' : ''}.`;
+}
+
+/** A round number of years since a day that was reached in somebody's absence, or null. */
+function roundYears({ from, to }: Absence, since: number, step: number): number | null {
+  const years = Math.floor((to - since) / DAYS_PER_YEAR / step) * step;
+  return years > 0 && since + years * DAYS_PER_YEAR > from ? years : null;
+}
+
+/** What can break a house from outside, and how people speak of it. */
+const BLOWS: Partial<Record<ColonyEvent['kind'], string>> = {
+  quake: 'when the ground shook',
+  impact: 'when a rock came down',
+  storm: 'in a storm',
+};
+
+/** The house behind the window has been hit. Then it is their story, and not one of the town. */
+function aboutTheirHouse(absence: Absence, person: Person): string | null {
+  const { state, from, to, blows } = absence;
+  const house = state.structures[homeOn(person, from) ?? -1];
+  const blow =
+    house &&
+    state.log.findLast(
+      ({ day, kind, structures }) =>
+        during(absence, day) && kind in BLOWS && structures.includes(house.id),
+    );
+  if (!house || !blow) return null;
+  blows.add(blow.id);
+  const whole = house.timeline.findLast(({ day }) => day <= to)?.status === 'working';
+  const away = person.homes.some(
+    ({ day, house: other }) => during(absence, day) && other !== house.id,
+  );
+  const back = homeOn(person, to) === house.id;
+  const now = !back
+    ? `${capital(she(person))} lives in another one now.`
+    : !whole
+      ? 'It is not mended yet.'
+      : away
+        ? `It is mended, and ${she(person)} is back.`
+        : 'It is mended now.';
+  return `${person.name} is still there. ${capital(her(person))} house cracked ${BLOWS[blow.kind]}. ${now}`;
+}
+
+/** Age at which children begin to work, as in the rules. */
+const GROWN_UP = 16;
+
+/** Turns a sentence of the log, which stands in the present, into one about the past. */
+const PAST: readonly (readonly [RegExp, string])[] = [
+  [/\bis born\b/, 'was born'],
+  [/\bis back and takes\b/, 'came back and took'],
+  [/\btakes\b/, 'took'],
+  [/\bshakes\b/, 'shook'],
+  [/\bcrack\b/, 'cracked'],
+  [/\bcracks\b/, 'cracked'],
+  [/\brises and hides\b/, 'rose and hid'],
+  [/\brises\b/, 'rose'],
+  [/\bspreads\b/, 'spread'],
+  [/\bflares\b/, 'flared'],
+  [/\bburn out\b/, 'burned out'],
+  [/\bpeople die\b/, 'people died'],
+  [/\bloses its air\b/, 'lost its air'],
+  [/\bruns out\b/, 'ran out'],
+  [/\bdoes not close\b/, 'did not close'],
+  [/\bcreeps\b/, 'crept'],
+  [/\bis carried\b/, 'was carried'],
+  [/\bis lost\b/, 'was lost'],
+  [/\bThe program ends\b/, 'The program ended'],
+  [/\bvotes\b/, 'voted'],
+  [/\basks for a rule and gets it\b/, 'asked for a rule and got it'],
+  [/\bis sinking\b/, 'sank'],
+  [/\bcan no longer\b/, 'could no longer'],
+  [/\bFamilies share\b/, 'Families shared'],
+  [/\bare empty\b/, 'were empty'],
+  [/\bis elected to lead\b.*/, 'leads the council now.'],
+  [/\bis not enough\b/, 'was not enough'],
+  [/\bare not enough\b/, 'were not enough'],
+  [/\bswitches off what it can do\b/, 'switched off what it could do'],
+  [/\bare running out\b/, 'ran out'],
+  [/\bare being shared out\b/, 'were shared out'],
+  [/\bgives up\b/, 'gave up'],
+  [/\bkeeps their\b/, 'kept their'],
+  [/\bdraws together\b/, 'drew together'],
+  [/\bbreaks down\b.*/, 'broke down.'],
+];
+
+export function inThePast(text: string): string {
+  return capital(
+    PAST.reduce((said, [now, then]) => said.replace(now, then), text).replace(
+      /\b(\d{1,2})(?= (?:people|buildings?|houses|machines)\b)/g,
+      (count) => inWords(Number(count)),
+    ),
+  );
+}
+
+/** Small things that somebody who was away wants to hear of. Of other kinds, only serious ones. */
+const SMALL_NEWS: ReadonlySet<ColonyEvent['kind']> = new Set([
+  'outbreak',
+  'milestone',
+  'knowledge',
+  'election',
+]);
+/** What is told in another place, or is no news to anyone who comes from far away. */
+const NO_NEWS: ReadonlySet<ColonyEvent['kind']> = new Set(['landing', 'birth', 'built', 'end']);
+/** Colony days after which two things have happened that are worth a line, and not only one. */
+const LONG_ABSENCE = 100;
+/** Years after which one blow is only one of many, and the first generation has grown old. */
+const HALF_A_LIFE = 10;
+
+/** The most serious things that happened, in their order. At most one of each kind. */
+function newsOf(absence: Absence): string[] {
+  const { state, from, to, told, blows } = absence;
+  const known = (event: ColonyEvent): boolean =>
+    event.people.length > 0 && event.people.every((id) => told.has(id));
+  const all = state.log.filter(
+    (event) =>
+      during(absence, event.day) &&
+      event.weight > (SMALL_NEWS.has(event.kind) ? 0 : 1) &&
+      !NO_NEWS.has(event.kind) &&
+      !blows.has(event.id) &&
+      // Whoever dies alone is named below.
+      !(event.kind === 'death' && event.people.length < 2) &&
+      !known(event),
+  );
+  const away = to - from;
+  const most = away > LONG_ABSENCE && away < HALF_A_LIFE * DAYS_PER_YEAR ? 2 : 1;
+  const chosen: ColonyEvent[] = [];
+  const toll = (event: ColonyEvent): number =>
+    10 * event.weight + (event.kind === 'death' ? Math.min(9, event.people.length) : 0);
+  for (const event of [...all].sort((a, b) => toll(b) - toll(a) || b.id - a.id)) {
+    if (chosen.length >= most) break;
+    // One small thing is enough to say, and nothing small beside something serious.
+    if (chosen.length > 0 && event.weight < 2) break;
+    if (!chosen.some(({ kind }) => kind === event.kind)) chosen.push(event);
+  }
+  return chosen
+    .sort((a, b) => a.id - b.id)
+    .map((event) => {
+      if (event.kind === 'death') for (const id of event.people) told.add(id);
+      // What still lasts is told in the present.
+      const lasts = event.shortage && state.shortages[event.shortage]?.event === event.id;
+      return lasts ? event.text : inThePast(event.text);
+    });
+}
+
+/** How many of the first ship are left, once that says how long somebody was away. */
+function foundersLeft({ state, from, to }: Absence): string | null {
+  if (to - from < HALF_A_LIFE * DAYS_PER_YEAR) return null;
+  const founders = state.people.filter(({ bornHere, arrivedDay }) => !bornHere && arrivedDay <= 0);
+  const left = founders.filter((person) => isHere(person, to)).length;
+  if (founders.every((person) => !isHere(person, from))) return null;
+  return left === 0
+    ? 'Nobody who came with the first ship is there any more.'
+    : `Of the ${founders.length} people who landed, ${inWords(left)} ${left === 1 ? 'is' : 'are'} still there.`;
+}
+
+/** Names that somebody can still take in at once. */
+const FEW = 3;
+
+/** Children who were born and people who died, by name while they are few. */
+function comingAndGoing(absence: Absence): string | null {
+  const { state, to, told } = absence;
+  const untold = state.people.filter((person) => !told.has(person.id));
+  const born = untold.filter((person) => person.bornHere && during(absence, person.bornDay));
+  const died = untold.filter(({ end }) => end?.kind === 'died' && during(absence, end.day));
+  const [child] = born;
+  const [dead] = died;
+  const now = `${populationOn(state, to).toLocaleString('en-US')} people live there now.`;
+  const many = (count: number, one: string, more: string): string =>
+    `${count === 1 ? one : inWords(count)} ${count === 1 ? '' : more}`.trim();
+  if (born.length > FEW || died.length > FEW) {
+    const parts = [
+      born.length > 0 &&
+        `${many(born.length, 'a child', 'children')} ${born.length === 1 ? 'was' : 'were'} born`,
+      died.length > 0 && `${many(died.length, 'one person', 'people')} died`,
+    ].filter((part) => part !== false);
+    return `${capital(parts.join(', and '))}. ${now}`;
+  }
+  const names = (people: readonly Person[]): string =>
+    listOf(people.length === 1 ? [people[0]!.name] : people.map(first));
+  if (!child && !dead) return null;
+  if (!dead) {
+    if (born.length > 1) return `${names(born)} were born.`;
+    if (state.people.find((person) => person.bornHere) === child)
+      return `${child!.name} was born, the first child of this world.`;
+    const parents = peopleOf(state, child!.parents ?? []);
+    return `${first(child!)} was born, the ${childWord(child!)} of ${listOf(parents.map(first))}.`;
+  }
+  if (!child) {
+    if (died.length > 1) return `${listOf(died.map(({ name }) => name))} died.`;
+    const age = ageOn(dead, dead.end!.day);
+    const how = dead.end!.cause === 'old age' ? '' : ` ${HOW_ONE_DIES[dead.end!.cause!]}`;
+    return `${dead.name} died${how}${age < 1 ? ', not yet a year old' : `. ${capital(she(dead))} was ${age}`}.`;
+  }
+  return `${names(born)} ${born.length === 1 ? 'was' : 'were'} born, and ${listOf(died.map(({ name }) => name))} died.`;
+}
+
+/** What the page needs to know to greet somebody. */
+export interface Arrival {
+  state: ColonyState;
+  /** Name of the world for the middle of a sentence. The town's own name stands above the words. */
+  world: string;
+  begins: string;
+  now: number;
+  before: Visit | null;
+}
+
+/** The end of a colony, for everybody who comes after it. */
+function farewellTo({ state, begins }: Arrival, end: number): string {
+  const years = Math.max(1, Math.round(end / DAYS_PER_YEAR));
+  const how =
+    state.outcome?.kind === 'abandoned' ? 'The last people left' : 'The last of them died';
+  return `Nobody lives here now. ${how} on ${dateOf(millisOfDay(begins, end))}, after ${counted(years, 'year')} of theirs.`;
+}
+
+/** What there is to say while the ship is still on its way. */
+export function greetBeforeLanding(world: string, begins: string): Greeting {
+  return {
+    opening: `A ship is on its way to ${world}. It lands on ${dateOf(landingMillis(begins))}.`,
+    lines: ['From then on, one day for us is a month for the people on board.'],
+  };
+}
+
+/** What stands there while the page computes the days that have passed. */
+export function catchingUp(days: number): Greeting {
+  const passed = stretch(days);
+  return {
+    opening: `${capital(passed)} ${isOne(passed) ? 'is' : 'are'} being caught up.`,
+    lines: [],
+  };
+}
+
+/** Greets whoever opens the shared colony, for the first time or again. */
+export function greet(arrival: Arrival): Greeting {
+  const { state, world, begins, now } = arrival;
+  const landing = landingMillis(begins);
+  const day = sharedDay(begins, now);
+  const end = endOf(state);
+  const over = end !== null && end <= day;
+  // A visit to another colony, or by a clock that has been set back, says nothing about this one.
+  const before =
+    arrival.before?.begins === begins && arrival.before.day <= day ? arrival.before : null;
+
+  if (!before) {
+    const landed = `People landed on ${world} on ${dateOf(landing)}. For them, that was ${stretch(Math.max(1, day))} ago.`;
+    if (over) return { opening: landed, lines: [farewellTo(arrival, end)] };
+    return {
+      opening: landed,
+      lines: ['One day for us is a month for them. Nobody can change what happens here.'],
+    };
+  }
+
+  const when = whenItWas(millisOfDay(begins, before.day), now);
+  if (over) {
+    // Whoever knows already is told once more, and nothing else.
+    if (end <= before.day) return { opening: when, lines: [farewellTo(arrival, end)] };
+    const then = populationOn(state, before.day);
+    return {
+      opening: `${when} ${capital(then === 1 ? 'one person' : `${inWords(then)} people`)} lived here then.`,
+      lines: [farewellTo(arrival, end)],
+    };
+  }
+  const from = lastStepDay(before.day);
+  const to = Math.min(state.clock.day, lastStepDay(day));
+  if (to <= from) return { opening: `${when} Nothing has changed but the light.`, lines: [] };
+
+  const absence: Absence = { state, from, to, told: new Set(), blows: new Set() };
+  const person = before.person === null ? undefined : state.people[before.person];
+  if (person) absence.told.add(person.id);
+  const change = person ? changeFor(absence, person) : null;
+  const town = [...newsOf(absence), foundersLeft(absence), comingAndGoing(absence)];
+  const lines = [change ?? (person ? stillThere(absence, person) : null), ...town].filter(
+    (line) => line !== null,
+  );
+  // Whoever has just read of a death or a child would not call it quiet.
+  if (!change && town.every((line) => line === null)) lines.push('It was a quiet time.');
+  const passed = stretch(day - before.day);
+  return {
+    opening: `${when} ${capital(passed)} ${isOne(passed) ? 'has' : 'have'} passed there.`,
+    lines,
+  };
+}
+
+/** Whose window the way down leads to after an absence, or null for the one the eye finds itself. */
+export function whoToVisit(state: ColonyState, before: Visit | null, day: number): number | null {
+  const person = before?.person == null ? undefined : state.people[before.person];
+  if (!before || !person) return null;
+  const to = lastStepDay(day);
+  if (isHere(person, to)) return person.id;
+  const absence = {
+    state,
+    from: before.day,
+    to,
+    told: new Set<number>(),
+    blows: new Set<number>(),
+  };
+  return heirsOf(absence, person)[0]?.id ?? null;
+}

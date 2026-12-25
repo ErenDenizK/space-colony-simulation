@@ -45,8 +45,6 @@ const MOST = 8;
 const LONGEST_SILENCE = 0.3;
 /** Years after which nobody would still say that one thing came of another. */
 const REACH_YEARS = 3;
-/** Blows that the world deals. The first of each kind that is told says what in this world does it. */
-const FROM_THE_WORLD: ReadonlySet<EventKind> = new Set(['storm', 'quake', 'flare', 'impact']);
 /** Words of a reason, at most, so that it can be read in passing. */
 const LONGEST_REASON = 16;
 
@@ -201,9 +199,11 @@ function explain(record: Reading, event: ColonyEvent, toll: Toll, told: Set<stri
     told.add(reason);
     parts.push(reason);
   };
-  const isFirst = FROM_THE_WORLD.has(event.kind) && !told.has(event.kind);
+  // The first of each kind that is told says what in this world does it.
+  const { fromTheWorld } = EVENT_TYPES[event.kind];
+  const isFirst = fromTheWorld && !told.has(event.kind);
   if (isFirst) tell(reasonOf(event, told));
-  if (FROM_THE_WORLD.has(event.kind)) told.add(event.kind);
+  if (fromTheWorld) told.add(event.kind);
   const alone = event.people.length === 1 && (event.kind === 'death' || event.kind === 'birth');
   if (event.kind === 'death' && !alone) {
     // The text of the beat already counts them.
@@ -404,6 +404,14 @@ export function tellBoth(
 
 /** Seconds that the years between the moments take, all together. */
 const TRAVEL_SECONDS = 24;
+/**
+ * After the landing, time gathers speed, or else whoever has just met somebody would see them nine
+ * years older within two seconds. Each entry is a number of years and the seconds for them.
+ */
+const FIRST_YEARS: readonly (readonly [years: number, seconds: number])[] = [
+  [3, 3],
+  [6, 3],
+];
 /** Seconds that the ruins are watched after the end. */
 const AFTERMATH_SECONDS = 9;
 /** Words that a calm reader takes in per second. */
@@ -429,7 +437,7 @@ export class Telling {
     // The story goes on for as long as people live in one of the futures.
     const end = ends.reduce((a, b) => (a === null || b === null ? null : Math.max(a, b)));
     const years = last / DAYS_PER_YEAR;
-    const travel = TRAVEL_SECONDS * clamp(years / 70, 0.4, 1);
+    let travel = TRAVEL_SECONDS * clamp(years / 70, 0.4, 1);
     // Where many people are about to die, a day takes longer.
     const step = 60;
     const slow: number[] = [0];
@@ -447,6 +455,13 @@ export class Telling {
       this.points.push({ at, day });
     };
     for (const [i, beat] of beats.entries()) {
+      for (const [spell, seconds] of i === 1 ? FIRST_YEARS : []) {
+        const share = Math.min(1, (beat.day - day) / (spell * DAYS_PER_YEAR));
+        if (share <= 0) break;
+        add(seconds * share, day + share * spell * DAYS_PER_YEAR);
+        // The later years give back half of it, so that the whole story takes hardly longer.
+        travel -= (seconds * share) / 2;
+      }
       if (beat.day > day)
         add(Math.max(0.8, (travel * (passed(beat.day) - passed(day))) / whole), beat.day);
       const next = beats[i + 1]?.day ?? last;

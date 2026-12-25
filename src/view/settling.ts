@@ -10,9 +10,11 @@
 import { clamp, exp, lerp, smoothstep } from '../core/math.ts';
 import type { Footing } from '../core/planet/footing.ts';
 import { doorstepOf } from './doors.ts';
-import { footOf, guessedFoot } from './foot.ts';
+import { footOf, guessedFoot, wallEndsOf, type Foot } from './foot.ts';
 import { objectModel, type ObjectKind } from './objects/catalog.ts';
+import type { ObjectModel } from './objects/model.ts';
 import type { Placement } from './settlement.ts';
+import type { Lying } from './traces.ts';
 
 /** Something that stands in the wind. Lengths are in meters. */
 export interface Obstacle {
@@ -21,6 +23,8 @@ export interface Obstacle {
   heading: number;
   halfWidth: number;
   halfDepth: number;
+  /** Radius of its corners, as a share of half its shorter side. */
+  round: number;
   height: number;
   /** Differs from thing to thing, so that no two drifts are alike. */
   chance: number;
@@ -29,7 +33,10 @@ export interface Obstacle {
   /** How far it lies under what nobody has cleared away, from 0 to 1. */
   buried: number;
   isStone: boolean;
-  /** How much soil people have pushed against it, from 0 to 1. */
+  /**
+   * How much soil lies against it on all sides, from 0 to 1. People push it against a wall, and
+   * small impacts throw it against a stone.
+   */
   banked: number;
 }
 
@@ -62,6 +69,8 @@ export interface Settling {
   pads: Pad[];
   obstacles: Obstacle[];
   doorsteps: Doorstep[];
+  /** What disasters have left. */
+  traces: readonly Lying[];
   /** Whether the foot of something is only a guess, because its mesh has not arrived. */
   isRough: boolean;
 }
@@ -80,6 +89,8 @@ export interface Standing {
 
 /** Below this, no gust ever keeps sand moving. Matches the ripples of `deriveFooting`. */
 const LEAST_REACH = 0.25;
+/** How far a thing has risen, from 0 to 1, when the ground around it begins to settle. */
+export const SETTLES_FROM = 0.3;
 /** Years in which a drift grows to two thirds where gusts just reach the wind that lifts sand. */
 const DRIFT_YEARS = 3;
 
@@ -90,6 +101,7 @@ const PASSING = new Set<ObjectKind>([
   'pulpit',
   'mooring',
   'plumb-line',
+  'hanging',
   'gangway',
   'landing-ship',
   'person',
@@ -151,10 +163,73 @@ export function treadOf(footing: Footing): { depth: number; rim: number } {
   };
 }
 
+/** The last piece of a wall that runs out into the ground, in meters. */
+const WALL_END = { halfWidth: 0.7, halfDepth: 0.35, height: 1.1 };
+
+/**
+ * What lies at the thin ends of a wall of earth. Whoever rams a wall heaps soil over them, or the
+ * wind would get below it. That soil lies there on every world, so it does not wait for a drift.
+ */
+const heapsAt = (p: Placement, model: ObjectModel, wall: Obstacle): Obstacle[] =>
+  wallEndsOf(model).map(([side, ahead]) => {
+    const right = side - Math.sign(side) * WALL_END.halfWidth;
+    const [sin, cos] = [Math.sin(p.heading), Math.cos(p.heading)];
+    return {
+      ...wall,
+      ...WALL_END,
+      x: p.x + (cos * right + sin * ahead) * p.scale,
+      z: p.z + (cos * ahead - sin * right) * p.scale,
+      banked: 1,
+    };
+  });
+
+/** Where the foot of a thing is, and how large. */
+function standingOn(
+  p: Placement,
+  { across, along, round, height }: Foot,
+): Pick<
+  Obstacle,
+  'x' | 'z' | 'heading' | 'halfWidth' | 'halfDepth' | 'round' | 'height' | 'chance'
+> {
+  const [sin, cos] = [Math.sin(p.heading), Math.cos(p.heading)];
+  const right = ((across[0] + across[1]) / 2) * p.scale;
+  const ahead = ((along[0] + along[1]) / 2) * p.scale;
+  return {
+    x: p.x + cos * right + sin * ahead,
+    z: p.z + cos * ahead - sin * right,
+    heading: p.heading,
+    halfWidth: ((across[1] - across[0]) / 2) * p.scale,
+    halfDepth: ((along[1] - along[0]) / 2) * p.scale,
+    round,
+    height: height * p.scale,
+    // Its place decides, so a thing keeps its drift when others come and go.
+    chance: Math.abs(Math.sin(p.x * 12.9898 + p.z * 78.233) * 43758.5453) % 1,
+  };
+}
+
+/**
+ * How high a skirt lies around a stone, from 0 to 1. Without air, small impacts grind the stone and
+ * throw the ground about, the same on every side (Ruesch and Wöhler 2021,
+ * https://arxiv.org/abs/2109.00052).
+ */
+const skirtOf = ({ windReach, loose }: Footing): number =>
+  windReach === 0 ? smoothstep(0.05, 0.4, loose) : 0;
+
+/** What lies around a stone that has been there since long before anybody came. */
+export const stoneInWind = (p: Placement, model: ObjectModel, footing: Footing): Obstacle => ({
+  ...standingOn(p, guessedFoot(model)),
+  grown: driftAfter(Infinity, footing),
+  buried: 0,
+  isStone: true,
+  banked: skirtOf(footing),
+});
+
+/** What all that stands in a town does to its ground on one day. */
 export function settlingOf(
   placements: readonly Placement[],
   standing: (row: number) => Standing,
   footing: Footing,
+  traces: readonly Lying[] = [],
 ): Settling {
   const pads: Pad[] = [];
   const obstacles: Obstacle[] = [];
@@ -165,7 +240,7 @@ export function settlingOf(
   const shielded = (1 - driftAfter(Infinity, footing)) * (footing.windReach === 0 ? 1 : 0.45);
   placements.forEach((p, row) => {
     const { risen, years, neglect, slope } = standing(row);
-    if (risen < 0.3) return;
+    if (risen < SETTLES_FROM) return;
     const isStone = p.kind === 'boulder';
     const model = objectModel(p.kind, p.variant);
     const measured = isStone || p.kind === 'stone' ? guessedFoot(model) : footOf(model);
@@ -185,41 +260,66 @@ export function settlingOf(
         halfDepth: 0.5 * model.depth * p.scale,
         slope,
       });
-    const { across, along, height } = foot;
-    const [sin, cos] = [Math.sin(p.heading), Math.cos(p.heading)];
-    /** From meters to its right and ahead of it to a place in the town. */
-    const at = (right: number, ahead: number): { x: number; z: number } => ({
-      x: p.x + (cos * right + sin * ahead) * p.scale,
-      z: p.z + (cos * ahead - sin * right) * p.scale,
-    });
     const grown = driftAfter(years, footing) * risen;
-    // Its place decides, so a thing keeps its drift when others come and go.
-    const chance = Math.abs(Math.sin(p.x * 12.9898 + p.z * 78.233) * 43758.5453) % 1;
+    const stands = standingOn(p, foot);
     obstacles.push({
-      ...at((across[0] + across[1]) / 2, (along[0] + along[1]) / 2),
-      heading: p.heading,
-      halfWidth: ((across[1] - across[0]) / 2) * p.scale,
-      halfDepth: ((along[1] - along[0]) / 2) * p.scale,
-      height: height * p.scale,
-      chance,
+      ...stands,
       grown,
       buried: isStone ? 0 : grown * neglect,
       isStone,
-      banked: SHIELDED.has(p.kind) ? shielded * (0.7 + 0.3 * chance) : 0,
+      banked: isStone
+        ? skirtOf(footing)
+        : SHIELDED.has(p.kind)
+          ? shielded * (0.7 + 0.3 * stands.chance)
+          : 0,
     });
+    obstacles.push(...heapsAt(p, model, obstacles.at(-1)!));
   });
-  return { pads, obstacles, doorsteps, isRough };
+  return { pads, obstacles, doorsteps, traces, isRough };
 }
 
 /** How wide the bank around a pad is, in meters, where the ground lies so far above or below it. */
 const bankWidth = (level: number): number => 1.2 + 2 * Math.abs(level);
 
-/** How far people have dug or filled the ground at a place, in meters. The same as in the shader. */
+/** Farther than this beside a pad, its bank has ended, in meters. */
+export const PAD_BANK = 12;
+/** How far a pad and its bank reach from its middle, in meters. */
+const padReach = (pad: Pad): number => pad.halfWidth + pad.halfDepth + PAD_BANK;
+
+/** Width of the cells in which pads are found quickly, in meters. */
+const CELL = 32;
+const cellOf = (i: number, k: number): number => i * 65_536 + k;
+const cells = new WeakMap<readonly Pad[], ReadonlyMap<number, readonly Pad[]>>();
+
+/** The pads around each cell. Everybody outside asks for the ground at every step. */
+function cellsOf(pads: readonly Pad[]): ReadonlyMap<number, readonly Pad[]> {
+  const known = cells.get(pads);
+  if (known) return known;
+  const found = new Map<number, Pad[]>();
+  for (const pad of pads) {
+    const reach = padReach(pad);
+    const last = (at: number): number => Math.floor((at + reach) / CELL);
+    for (let i = Math.floor((pad.x - reach) / CELL); i <= last(pad.x); i += 1)
+      for (let k = Math.floor((pad.z - reach) / CELL); k <= last(pad.z); k += 1) {
+        const list = found.get(cellOf(i, k));
+        if (list) list.push(pad);
+        else found.set(cellOf(i, k), [pad]);
+      }
+  }
+  cells.set(pads, found);
+  return found;
+}
+
+/**
+ * How far people have dug or filled the ground at a place, in meters. The same as in the shader.
+ * The list must not change after the first question about it.
+ */
 export function padLift(pads: readonly Pad[], x: number, z: number): number {
   let lift = 0;
-  for (const pad of pads) {
+  const near = cellsOf(pads).get(cellOf(Math.floor(x / CELL), Math.floor(z / CELL)));
+  for (const pad of near ?? []) {
     const [dx, dz] = [x - pad.x, z - pad.z];
-    const reach = pad.halfWidth + pad.halfDepth + 12;
+    const reach = padReach(pad);
     if (Math.abs(dx) > reach || Math.abs(dz) > reach) continue;
     const [sin, cos] = [Math.sin(pad.heading), Math.cos(pad.heading)];
     const away = Math.hypot(

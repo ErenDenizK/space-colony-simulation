@@ -41,6 +41,8 @@ uniform vec3 uCloudColor;
 uniform float uCloudWorld;
 uniform sampler2D uCloudMap;
 uniform float uCloudTurn;
+uniform vec4 uSkySide; // color toward a low star, and how much brighter that side is
+uniform float uFairClouds; // share of the ground near the town that small clouds shade, on a fair day
 uniform vec2 uVeil; // share of the sky under high clouds of ice, and their height
 uniform vec3 uTurn[3]; // the planet's own axes, so that patterns stay with the planet
 
@@ -86,6 +88,10 @@ vec3 skyAt(float height, float sine) {
 float lobe(float g, float cosine) {
   return (1.0 - g * g) / (4.0 * PI * pow(1.0 + g * g - 2.0 * g * cosine, 1.5));
 }
+/** How the light that went astray in the air differs between the side of a low star and the other. */
+vec3 skySide(float cosine) {
+  return pow(uSkySide.rgb, vec3(cosine)) * (1.0 + uSkySide.a * cosine);
+}
 vec3 hazePhase(float cosine) {
   float back = 0.18 * lobe(-0.25, cosine);
   return vec3(
@@ -120,6 +126,13 @@ vec2 cloudField(vec3 onSphere) {
   // around the town, where the map has promised a gap.
   vec3 q = normalize(onSphere) * uRadius;
   float free = smoothstep(900.0, 5200.0, length(q + uCenter));
+  float fair = 0.0;
+  if (uFairClouds > 0.0 && free < 1.0) {
+    // Small clouds of a fair day drift through that gap, and their shade wanders over the land.
+    vec3 adrift = q + uDrift * 1.3;
+    float puffs = textureLod(uNoise, adrift / 3100.0, 0.0).r * 0.65 + textureLod(uNoise, adrift / 1150.0, 0.0).g * 0.35;
+    fair = (1.0 - free) * smoothstep(0.63 - 0.15 * uFairClouds, 0.76 - 0.15 * uFairClouds, puffs) * 0.8;
+  }
   if (free > 0.0) {
     vec4 swirl = textureLod(uNoise, q / 13700.0, 0.0);
     q += (swirl.rgb - 0.5) * 2600.0;
@@ -128,7 +141,7 @@ vec2 cloudField(vec3 onSphere) {
   }
   // The map is spread evenly between 0 and 1, so the cover matches the parameter.
   // Thin veils surround thick cores.
-  float cover = smoothstep(edge - 0.06, edge + 0.4, n);
+  float cover = max(smoothstep(edge - 0.06, edge + 0.4, n), fair);
   // The thickest clouds close the last gaps. Left open, they would end like torn paper.
   float closed = smoothstep(0.98, 0.998, uCloud.x);
   cover = mix(cover, 1.0, closed);
@@ -180,17 +193,26 @@ uniform mat4 uLampMatrix;
 uniform mat4 uLampBackMatrix; // the same lamp, looking into its room
 uniform highp sampler2DShadow uLampShadow; // both, side by side: out of the window, and back
 ${LAY}
-/** Height above the ground near the settlement. Nothing lies below a deck in the clouds. */
+uniform vec2 uDecks; // height of the decks of a town at sea and how it falls with the square of the way, or far below every ground
+/** Height above the ground near the settlement, or above the decks. Nothing lies below a deck in the clouds. */
 float aboveGround(vec3 p) {
-  return uLayHalf > 0.0 ? max(p.y - layAt(p.xz, p.y), 0.0) : p.y < -30.0 ? 60.0 : max(p.y, 0.0);
+  return uLayHalf > 0.0 ? max(p.y - max(layAt(p.xz, p.y), uDecks.x - uDecks.y * dot(p.xz, p.xz)), 0.0) : p.y < -30.0 ? 60.0 : max(p.y, 0.0);
 }
 
+/**
+ * The mean of nine taps in a square, one texel apart. The card mixes four texels in each tap, so
+ * four taps between the right ones give the same sum of the sixteen texels as nine would.
+ */
 float tap(int map, vec3 at, float texel) {
-  float sum = 0.0;
-  for (int y = -1; y <= 1; y++)
-    for (int x = -1; x <= 1; x++)
-      sum += starTap(map, at.xy + vec2(x, y) * texel, at.z);
-  return sum / 9.0;
+  vec2 on = at.xy / texel - 0.5;
+  vec2 f = fract(on);
+  vec2 low = 2.0 - f;
+  vec2 high = 1.0 + f;
+  // Along each axis, four texels count 1 - f, 1, 1, and f.
+  vec2 a = (floor(on) - 0.5 + 1.0 / low) * texel;
+  vec2 b = (floor(on) + 1.5 + f / high) * texel;
+  return (low.y * (low.x * starTap(map, a, at.z) + high.x * starTap(map, vec2(b.x, a.y), at.z))
+    + high.y * (low.x * starTap(map, vec2(a.x, b.y), at.z) + high.x * starTap(map, b, at.z))) / 9.0;
 }
 
 /** The same over a wider area, for the map that the eye comes closest to. */
@@ -210,12 +232,18 @@ float lampTap(float side, vec2 at, float depth) {
 /** From a place in a crater up to where the ground was before. The widest map knows no craters. */
 vec3 filled = vec3(0.0);
 
+/**
+ * What faces the star no more than this gets none of its light, and its shadow is not looked up,
+ * which is costly. The ground needs the light also from behind, for snow and wet soil.
+ */
+float starFrom = -1.0;
+
 /** Share of direct starlight at a point. Maps are fixed to the settlement, never to the camera. */
 float starShadow(vec3 p, vec3 n) {
   if (uShadowOn < 0.5) return 1.0;
   float lit = 0.0;
   float open = 1.0;
-  float facing = max(dot(n, uStarDirection), 0.0);
+  float facing = clamp(dot(n, uStarDirection), 0.0, 1.0);
   float slant = sqrt(1.0 - facing * facing);
   for (int i = 0; i < 4; i++) {
     float size = uShadowTexel[i];
@@ -262,7 +290,7 @@ float lampReach(vec3 p, vec3 n) {
   if (uLampPosition.w <= 0.0) return 0.0;
   vec3 away = uLampPosition.xyz - p;
   float d2 = dot(away, away);
-  if (d2 > 3600.0) return 0.0;
+  if (d2 > 3600.0 || dot(n, away) <= 0.0) return 0.0;
   vec4 at = uLampMatrix * vec4(p + n * 0.02, 1.0);
   if (at.w <= 0.0) return 0.0;
   vec3 q = at.xyz / at.w;
@@ -274,14 +302,14 @@ float lampReach(vec3 p, vec3 n) {
     for (int x = -2; x <= 2; x++)
       // Turned by a fifth, so that no two taps meet a straight edge at once and leave stripes.
       sum += lampTap(0.0, q.xy + mat2(1.0, 0.2, -0.2, 1.0) * vec2(x, y) * spread, q.z);
-  float facing = max(dot(n, away) / sqrt(d2), 0.0);
+  float facing = dot(n, away) / sqrt(d2);
   float fade = 1.0 - smoothstep(900.0, 3600.0, d2);
   return sum / 25.0 * facing * fade / (d2 + 1.0);
 }
 
 struct Light {
   vec3 star;
-  vec3 beam; // the star's light before it meets the surface at an angle
+  vec3 beam; // the star's light before it meets the surface at an angle, or 0 for less than starFrom
   vec3 sky; // with the light of the night
   vec3 night; // the part of it that comes from the night
   vec3 colony;
@@ -319,7 +347,7 @@ Light lightAt(vec3 p, vec3 n, float open, vec3 ground) {
     thin = 1.0 - field.y * field.x;
   }
   float facing = max(dot(n, uStarDirection), 0.0);
-  float shade = sine > -0.3 ? starShadow(p, facing > 0.0 ? n : up) : 0.0;
+  float shade = sine > -0.3 && facing > starFrom ? starShadow(p, facing > 0.0 ? n : up) : 0.0;
   light.beam = uStarLight * direct * shade;
   light.star = light.beam * facing;
 
@@ -332,6 +360,7 @@ Light lightAt(vec3 p, vec3 n, float open, vec3 ground) {
   // A deck glows most where the star stands behind it, which gives things a bright side.
   float toward = max(0.5 + 0.5 * dot(n, normalize(up * 0.55 + uStarDirection)), 0.0);
   dome = mix(dome, 1.25 * toward * toward, 0.75 * overcast * smoothstep(-0.05, 0.1, sine));
+  sky *= skySide(0.6 * dot(n, uStarDirection));
   vec3 bounce = (direct * max(sine, 0.0) + sky) * ground * (0.5 - 0.5 * upward);
   light.sky = uStarLight * (sky * dome + bounce * 0.8) * open;
   // One side of the night sky is brighter, as with the Milky Way, so that shapes stay readable.

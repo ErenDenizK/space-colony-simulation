@@ -103,8 +103,8 @@ describe('the watch', () => {
           ground: () => -900,
           stand: { eye: new Vector3(...watch.eye), target: new Vector3(...watch.target) },
         };
-        const isBlocked = blockedBy(watch, { x: x + glass.x, z: z + glass.z });
-        const bend = bendAround(path, isBlocked);
+        const goal = { x: x + glass.x, z: z + glass.z };
+        const bend = bendAround(path, blockedBy(watch, goal));
         all += 1;
         if (!bend) {
           // Whoever moves into one of the first homes can be visited in any case.
@@ -113,9 +113,11 @@ describe('the watch', () => {
         }
         open += 1;
         const rest = restOn({ ...path, bend }, 1.6)!;
+        // The way was looked over in steps, and between them it may cut a corner a little.
+        const touches = blockedBy(watch, goal, 0.45);
         for (let k = 0; k <= 200; k += 1) {
           const { position } = descentPose({ ...path, bend }, rest + ((1 - rest) * k) / 200, 1.6);
-          expect(isBlocked(position.x, position.y, position.z)).toBe(false);
+          expect(touches(position.x, position.y, position.z)).toBe(false);
         }
       });
     }

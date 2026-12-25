@@ -81,12 +81,17 @@ export interface JointsEntry {
   motions: Readonly<Record<string, MotionEntry>>;
   /** For a skin: the number of each joint's bone in the skeleton, for poses worked out live. */
   bones?: readonly number[];
+  /**
+   * With `bones`: for each joint, the first three rows of the matrix that leads from the object into
+   * the space of its bone, as the design was sculpted.
+   */
+  binds?: readonly number[];
 }
 
 /** Where people walk in and out. */
 export interface Doorway {
-  /** The motion that opens it. */
-  motion: string;
+  /** The motion that opens it. Without one, people go in through a door that stays shut. */
+  motion?: string;
   /** Middle of the threshold, on the floor. */
   at: Point;
   /** Direction that it faces, as an angle around y. */

@@ -31,7 +31,7 @@ import {
 import { deriveSupply, type SupplyFacts } from './orbits.ts';
 import { HOURS_OUTSIDE, HOURS_OUTSIDE_OTHERS } from './rays.ts';
 import { deriveSeasons, type Seasons } from './seasons.ts';
-import { isLandless } from './water.ts';
+import { findFarRock, isLandless, shellKilometers, type FarRock } from './water.ts';
 import { moltenKilometers } from './below.ts';
 import { NO_SMOG, SMOG_ALBEDO, deriveSmog, shadeOf, smogAbove, type Smog } from './smog.ts';
 import { suitFor, type Suit } from './suit.ts';
@@ -68,7 +68,7 @@ export function isDug(water: WaterState): boolean {
 }
 
 /** What a colony stands on or in. It decides which structures make sense. */
-export type SiteKind = 'ground' | 'floating';
+export type SiteKind = 'ground' | 'floating' | 'sea';
 
 export interface StarFacts {
   luminositySolar: number;
@@ -191,6 +191,8 @@ export interface PlanetFacts {
   highWind: HighWind;
   /** The ground is ice down to a great depth. */
   iceBedrock: boolean;
+  /** The way to the nearest rock where it is out of reach, and with it all metal. Else null. */
+  farRock: FarRock | null;
 
   site: SiteFacts;
 }
@@ -491,10 +493,14 @@ export function derivePlanet(stated: PlanetParameters): PlanetFacts {
 
   const thickness = clamp(surfacePressureBar / 0.02, 0, 1);
   const dryness = 1 - smoothstep(0.05, 0.5, parameters.waterCoverage);
+  const landless = isLandless(water, parameters.waterCoverage);
   const stormsPerYear =
     parameters.siteAltitudeKilometers > 0
       ? 0.9 + parameters.windMetersPerSecond / 30
-      : thickness * (0.1 + 0.9 * dryness) * clamp(parameters.windMetersPerSecond / 8, 0.1, 2.5);
+      : landless
+        ? // Over an open sea, a storm is wind and waves and no dust (invented).
+          clamp(0.12 * parameters.windMetersPerSecond, 0.1, 2.5)
+        : thickness * (0.1 + 0.9 * dryness) * clamp(parameters.windMetersPerSecond / 8, 0.1, 2.5);
 
   const giant = deriveGiant(parameters, {
     starlight,
@@ -516,8 +522,10 @@ export function derivePlanet(stated: PlanetParameters): PlanetFacts {
     clouds,
     air,
     yearDays,
+    landless,
   });
 
+  const iceBedrock = site.kind === 'ground' && isIceBedrock(parameters, surfaceKelvin);
   // Heat flow divided by the conductivity of rock, 2.5 W/m/K.
   const geothermalGradient = (heatFromBelow / 2.5) * 1000;
   return {
@@ -545,7 +553,7 @@ export function derivePlanet(stated: PlanetParameters): PlanetFacts {
     rayleighOpticalDepth,
     breathable: site.suit === 'none',
     water,
-    landless: isLandless(water, parameters.waterCoverage),
+    landless,
     clouds,
     waterKilowattHoursPerKilogram: deriveWaterEnergy(
       water,
@@ -577,7 +585,18 @@ export function derivePlanet(stated: PlanetParameters): PlanetFacts {
       molarMass,
       floating: site.kind === 'floating',
     }),
-    iceBedrock: site.kind === 'ground' && isIceBedrock(parameters, surfaceKelvin),
+    iceBedrock,
+    farRock: findFarRock({
+      altitudeKilometers: parameters.siteAltitudeKilometers,
+      water,
+      waterCoverage: parameters.waterCoverage,
+      iceBedrock,
+      shellKilometers: shellKilometers(
+        radiusKilometers,
+        parameters.waterShare,
+        densityGramsPerCubicCentimeter,
+      ),
+    }),
     site,
   };
 }
@@ -597,11 +616,12 @@ interface SiteInputs {
   clouds: CloudKind;
   air: AirMix;
   yearDays: number | null;
+  landless: boolean;
 }
 
 function deriveSite(parameters: PlanetParameters, inputs: SiteInputs): SiteFacts {
   const altitude = parameters.siteAltitudeKilometers;
-  const kind: SiteKind = altitude > 0 ? 'floating' : 'ground';
+  const kind: SiteKind = altitude > 0 ? 'floating' : inputs.landless ? 'sea' : 'ground';
   const groundKelvin =
     inputs.surfaceKelvin *
     (inputs.star

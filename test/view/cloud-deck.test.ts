@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { derivePlanet } from '../../src/core/planet/physics.ts';
 import { findPreset } from '../../src/core/planet/presets.ts';
-import { dropletMicrometers, gloryOf } from '../../src/view/deck.ts';
+import { dropletMicrometers, gloryOf } from '../../src/view/cloud-deck.ts';
 
 const degrees = (radians: number): number => (radians * 180) / Math.PI;
 

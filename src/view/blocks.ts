@@ -6,7 +6,7 @@
  */
 
 import { RandomStream } from '../core/random.ts';
-import { BOULDER_VARIANTS } from './objects/rocks.ts';
+import { BOULDER_VARIANTS, restOn, type Rise } from './objects/rock-form.ts';
 import type { GroundProbe, Placement } from './settlement.ts';
 
 /** Nobody has left a block closer to the middle of the town than this, in meters. */
@@ -22,13 +22,6 @@ const LARGEST = 6;
 const SMALLEST = 0.09;
 /** Beyond this distance from the middle of the town, nobody comes close enough to see crumbs. */
 const CRUMBS_WITHIN = 380;
-/** Height over distance beyond which loose rock rolls on. */
-const STEEPEST = 0.75;
-/** On a slope below this, a block lies as it fell. */
-const LEVEL = 0.05;
-
-/** How far the ground rises per meter along x and z. */
-type Rise = readonly [x: number, z: number];
 
 /** Adds loose rock to a town. `free` says whether nothing else needs a place. */
 export function scatterBlocks(
@@ -45,27 +38,20 @@ export function scatterBlocks(
       (probe(x, z + e).y - probe(x, z - e).y) / (2 * e),
     ];
   };
-  const put = (x: number, z: number, size: number, [riseX, riseZ]: Rise): boolean => {
+  const put = (x: number, z: number, size: number, rise: Rise): boolean => {
     const { y, aboveSea = Infinity } = probe(x, z);
-    const slope = Math.hypot(riseX, riseZ);
-    if (aboveSea < SHORE_BAND[0] || slope > STEEPEST) return false;
-    const deep = size * random.between(0.05, 0.15);
-    const heading = random.between(0, Math.PI * 2);
-    // It lies along the slope. If it stood level, the hill would cover all but its crown.
-    const side = heading < Math.PI ? 1 : -1;
-    const lies =
-      slope < LEVEL
-        ? { heading }
-        : { heading: Math.atan2(-riseZ * side, riseX * side), roll: side * Math.atan(slope) };
+    const rest = aboveSea < SHORE_BAND[0] ? null : restOn(rise, random);
+    if (!rest) return false;
     placements.push({
       kind: 'boulder',
       variant: random.integer(0, BOULDER_VARIANTS - 1),
       structure: null,
       x,
       // Large blocks lie deeper in the ground. In the sea, a stone stands on the floor.
-      y: y + Math.max(Math.min(aboveSea, 0), -0.35 * size) - deep,
+      y: y + Math.max(Math.min(aboveSea, 0), -0.35 * size) - rest.deep * size,
       z,
-      ...lies,
+      heading: rest.heading,
+      roll: rest.roll,
       scale: size,
     });
     return true;
