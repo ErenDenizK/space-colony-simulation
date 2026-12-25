@@ -192,6 +192,10 @@ void main() {
 #endif
   vec4 world = instanceMatrix * vec4(at, 1.0);
   vNormal = mat3(instanceMatrix) * n;
+#ifdef SOILED
+  // Their steps know the open ground. This is what wind and feet have made of it since.
+  if (isAfoot()) world.y += settledLift(instanceMatrix[3].xz);
+#endif
   if (finish == 1 && uLayHalf > 0.0) {
     // Soil lies on the ground as it is, uphill and downhill.
     float lies = instanceMatrix[3].y;
@@ -635,6 +639,7 @@ ${WEAR}
 ${MARKS}
 ${LAY}
 ${MOTION}
+${SETTLED_MAP}
 void main() {
   // Heaped soil keeps its first height here. Its shadow hardly differs.
   float wreck = finishOf() == 1 ? 0.0 : wearOf(state.y).y;
@@ -649,6 +654,7 @@ void main() {
     if (here.y > left) at.y = abs(normal.y) > 0.4 * length(normal.xyz) ? 0.0 : left;
   }
   vec4 world = instanceMatrix * vec4(at, 1.0);
+  if (isAfoot()) world.y += settledLift(instanceMatrix[3].xz);
   float lies = instanceMatrix[3].y;
   // A thin skirt of soil lies below the ground that wind and feet have shaped since.
   if (finishOf() == 1) world.y += layAt(world.xz, lies) - layAt(instanceMatrix[3].xz, lies) - 0.7 * (1.0 - smoothstep(0.1, 0.6, at.y));
