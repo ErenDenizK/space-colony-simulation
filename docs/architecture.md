@@ -120,6 +120,12 @@ A visitor should see how a colony fares before the log says it. `signs.ts` reads
 - **Warm things keep the ground bare.** Rings around reactors, heat wells, and, where there is hardly any air, homes. Only the radiated share of the heat counts, because wind carries off the rest. A ring grows with the cube root of time, as fast as the light can turn the frozen air into gas. `town.ts` draws the rings into the green channel of the map that has the paths in red, and only when a ring has moved by a twenty-fourth.
 - **The bench is empty.** When morale is below 0.45, nobody sits and looks at the town. The two on the bench are the largest people in the picture, and of all signs this one tells best how a colony will end. `outdoorsOn` says which share of the usual walks remains on a day: none for five days after a flare whose rays reach the ground, fewer in deep storms, 40% in a serious outbreak. Only the bench asks it so far.
 
+### Marks
+
+What happened to a town stays visible in it. `marks.ts` reads the finished run and answers for any day what each building bears. All marks of one building are one whole number, and it travels above the tone of its paint in `state.w`: `tone + 4 · marks`. The shader takes it apart again with `toneOf` and `markOf`. So a mark costs no attribute, no texture, and no draw call.
+
+- **Three ways to end.** The record says how each building ended (`StatusChange.ending`). What fell to age or was given up leans and rusts, as before. What people took apart sinks from the top down within 240 days to its floor and walls of about a meter, cut in the shader of objects (`isCarriedOff`). A reactor without fuel stands as it stood and gathers dust. What a platform cuts loose is gone.
+
 ### Storms
 
 A storm is a depth of dust or cloud over the town on a day. `weather.ts` works out the light of the planet's air ahead of time for a few depths and mixes the nearest two, so a storm can rise and settle within days without a new computation. Each town has its own weather, because two futures may differ in it.

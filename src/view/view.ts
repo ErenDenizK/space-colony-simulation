@@ -202,6 +202,7 @@ export class ColonyView {
     if (colonies.length === 0) return;
     for (const colony of colonies) colony.moveTo(this.day, this.clock);
     this.keepUp();
+    this.leaveFloor();
     if (colonies.some(({ target }) => target === null)) this.aim();
     for (const colony of colonies) colony.appear(this.closeUp, this.walked);
     this.updatePath();
@@ -216,6 +217,16 @@ export class ColonyView {
     if (row === null) return;
     const before = colony.target && this.position > 0.02 ? this.path : null;
     colony.target = { placement: row, slot: 0 };
+    if (!before) return;
+    this.oldPath = before;
+    this.turned = 0;
+  }
+
+  /** Where people have taken a house apart, there is no window any more. The eye turns to another. */
+  private leaveFloor(): void {
+    if (!this.colonies.some((colony) => colony.hasLostTarget)) return;
+    const before = this.position > 0.02 ? this.path : null;
+    for (const colony of this.colonies) colony.target = null;
     if (!before) return;
     this.oldPath = before;
     this.turned = 0;

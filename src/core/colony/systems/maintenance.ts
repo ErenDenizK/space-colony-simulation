@@ -278,6 +278,7 @@ function repair(
     ruinStructure(
       context,
       structure,
+      'fallen',
       causes.length > 0 ? causes : [{ fact: 'Nobody needed it any more.' }],
       `${structureName(structure)} is given up.`,
       'abandoned',
@@ -366,6 +367,7 @@ function salvage(
   ruinStructure(
     context,
     victim,
+    'taken apart',
     [
       ...(target.brokenBy === null ? [] : [{ event: target.brokenBy }]),
       ...shortageCause(state, 'electronics'),
@@ -428,6 +430,7 @@ function retire(context: ColonyContext, structure: Structure, needed: boolean): 
     ruinStructure(
       context,
       structure,
+      'spent',
       [{ fact: 'The fuel of a reactor lasts about fourteen years, and none can be made here.' }],
       `${name} has burned the last of its fuel.`,
     );
@@ -439,6 +442,7 @@ function retire(context: ColonyContext, structure: Structure, needed: boolean): 
   ruinStructure(
     context,
     structure,
+    'fallen',
     causes.length > 0 ? causes : [{ fact: `${name} wore out before anyone could rebuild it.` }],
     needed ? `${name} is worn out.` : `${name} falls into ruin, empty.`,
     'worn-out',

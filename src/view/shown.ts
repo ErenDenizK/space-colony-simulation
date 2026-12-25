@@ -11,6 +11,7 @@ import { fitPattern } from './look.ts';
 import { standAmong } from './graves.ts';
 import { benchOn, isEvening, pennantAt, sittersOn, feelLikeSitting } from './bench.ts';
 import { heapAt, heapGrowth, standOn, stonesOn, type Stand } from './lookout.ts';
+import { MarkRecord } from './marks.ts';
 import { NeglectRecord, packNeglect, type Beds } from './neglect.ts';
 import { objectModel } from './objects/catalog.ts';
 import { MAX_LAMPS } from './objects/model.ts';
@@ -82,6 +83,7 @@ export class ShownColony {
   /** Someone whose window the eye stays at for as long as they live, wherever they move. */
   private followed: number | null = null;
   private readonly neglect: NeglectRecord;
+  private readonly marks: MarkRecord;
   private readonly signs: SignRecord;
   /** Null where no air lies frozen on the ground. */
   private readonly warmth: WarmthRecord | null;
@@ -142,6 +144,7 @@ export class ShownColony {
       this.plan.front + 1.1;
     this.stays = assignWindows(state.people, state.clock.day);
     this.neglect = new NeglectRecord(state);
+    this.marks = new MarkRecord(state);
     this.signs = new SignRecord(state, this.plan.placements);
     this.warmth =
       world.look.cloudWorld || world.look.ground.frost < LEAST_FROST || facts.frostBar <= 0
@@ -173,8 +176,11 @@ export class ShownColony {
         ? 1
         : smoothstep(-2 * RISE_DAYS, -RISE_DAYS, this.day - placement.from);
     const structure = this.state.structures[placement.structure]!;
-    const risen =
+    let risen =
       structure.builtDay <= 0 ? 1 : smoothstep(-RISE_DAYS, 0, this.day - structure.builtDay);
+    // What a platform cuts loose falls into the clouds below it, and nothing of it stays.
+    const end = this.marks.endOf(structure.id, this.day);
+    if (end?.ending === 'cut loose') risen *= smoothstep(RISE_DAYS, 0, this.day - end.day);
     if (placement.until === undefined) return risen;
     // The wreck is gone before the new walls rise.
     return risen * smoothstep(-RISE_DAYS, -2 * RISE_DAYS, this.day - placement.until);
@@ -185,8 +191,18 @@ export class ShownColony {
     return this.target && this.plan.placements[this.target.placement]!.structure;
   }
 
+  private isTakenApart(structure: number | null): boolean {
+    return this.marks.endOf(structure, this.day)?.ending === 'taken apart';
+  }
+
+  /** Whether people have taken the house apart that the descent ends at. */
+  get hasLostTarget(): boolean {
+    return this.isTakenApart(this.house);
+  }
+
   /** The place of a house in the plan, or null if it does not stand there now. */
   rowOf(house: number): number | null {
+    if (this.isTakenApart(house)) return null;
     const row = this.plan.placements.findIndex(
       (p) => p.structure === house && p.kind === 'house' && this.growthOf(p) >= 1,
     );
@@ -281,6 +297,7 @@ export class ShownColony {
 
     // Neglect moves in small steps, so that the settlement is not rebuilt for every day.
     const wear = placements.map((p) => this.wearOf(p));
+    const marks = placements.map(({ structure }) => this.marks.at(structure, this.day));
     const beds = this.signs.beds(this.day);
     const hoar = this.warmth?.hoar(this.day);
     const key = [
@@ -291,6 +308,7 @@ export class ShownColony {
       flying,
       placements.filter(({ kind }) => kind === 'staffed-electronics-works').length,
       ...wear,
+      ...marks,
       ...inside.map(
         ({ key, placement }) => `${key}/${placement.variant}/${placement.scale.toFixed(2)}`,
       ),
@@ -302,6 +320,7 @@ export class ShownColony {
         plan.paths,
         (row) => this.growthOf(placements[row]!),
         (row) => wear[row]!,
+        (row) => marks[row]!,
       );
     }
     this.town.setWarmth(this.warmth?.rings(this.day) ?? []);
@@ -506,6 +525,7 @@ export class ShownColony {
     let bestScore = -Infinity;
     plan.placements.forEach((p, row) => {
       if (p.kind !== 'house' || !stands(row) || !suits(p.structure!)) return;
+      if (this.isTakenApart(p.structure)) return;
       const lit = (lights[row * MAX_LAMPS] ?? 0) > 0;
       const sin = Math.sin(p.heading);
       const cos = Math.cos(p.heading);
