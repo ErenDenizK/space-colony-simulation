@@ -1,0 +1,597 @@
+/** The page: one planet, one colony, one line of time, and one way down. */
+
+import '@fontsource-variable/atkinson-hyperlegible-next';
+import './style.css';
+import type { Report } from '../core/colony/report.ts';
+import { DAYS_PER_YEAR, type ColonyParameters, type ColonyState } from '../core/colony/types.ts';
+import { createExperiment, defaultColony } from '../core/experiment.ts';
+import { clamp, smoothstep } from '../core/math.ts';
+import { checkPlanet } from '../core/planet/check.ts';
+import { generatePlanet } from '../core/planet/generate.ts';
+import type { Planet, PlanetParameters } from '../core/planet/parameters.ts';
+import { derivePlanet, type PlanetFacts } from '../core/planet/physics.ts';
+import { PRESETS } from '../core/planet/presets.ts';
+import { eveningClock } from '../view/sky.ts';
+import { QUALITIES, type Quality } from '../view/stage.ts';
+import { ColonyView } from '../view/view.ts';
+import { colonyControls, planetControls } from './controls.ts';
+import { make, spoken } from './dom.ts';
+import { Jobs } from './jobs.ts';
+import { portrait } from './people.ts';
+import { Story } from './story.ts';
+import { Timeline } from './timeline.ts';
+
+const YEARS = 100;
+/** Seconds that a whole run takes to pass before the visitor's eyes. */
+const PLAY_SECONDS = 55;
+/** Seconds for the way down, or back up. */
+const DESCENT_SECONDS = 19;
+
+type Page = 'planet' | 'colony' | 'story';
+
+const options = new URLSearchParams(location.search);
+
+function chooseQuality(): Quality {
+  const wish = options.get('quality');
+  if (wish === 'low' || wish === 'medium' || wish === 'high') return QUALITIES[wish];
+  const small = Math.min(screen.width, screen.height) < 600;
+  return QUALITIES[small ? 'low' : 'medium'];
+}
+
+const canvas = document.querySelector<HTMLCanvasElement>('#view')!;
+const sheet = document.querySelector<HTMLElement>('#sheet')!;
+const quality = chooseQuality();
+const jobs = new Jobs();
+const view = new ColonyView(canvas, quality);
+
+let base: Planet = PRESETS[0]!;
+let planet: Planet = base;
+let facts: PlanetFacts = derivePlanet(planet.parameters);
+let seed = 1;
+let colony: ColonyParameters = defaultColony(planet, seed);
+let run: { state: ColonyState; report: Report } | null = null;
+
+let day = 0;
+let clock = 0.8;
+let playing = false;
+let running = false;
+let worldReady = false;
+/** Where the eye is going: 1 is the window, 0 is orbit, null stays put. */
+let heading: 0 | 1 | null = null;
+let dirty = true;
+/** Counts the requests for a planet, so that a late answer to an old one is dropped. */
+let worldTicket = 0;
+
+// ---------------------------------------------------------------------------
+// The sheet
+
+const planetName = make('h1');
+const planetSummary = make('p');
+const residentName = make('h1');
+const residentLife = make('p');
+const heads = [
+  make('div', { class: 'head' }, planetName, planetSummary),
+  make('div', { class: 'head' }, residentName, residentLife),
+] as const;
+
+const switcher = make('nav', { class: 'switcher', attributes: { 'aria-label': 'Planets' } });
+const choices = new Map<string, HTMLButtonElement>();
+for (const preset of PRESETS) {
+  const button = make('button', {
+    text: preset.name.replace('The s', 'S').replace(/,.*/, ''),
+    attributes: { type: 'button' },
+    on: { click: () => void showPlanet(preset) },
+  });
+  choices.set(preset.id, button);
+  switcher.append(button);
+}
+const another = make('button', {
+  text: 'Imagine one',
+  attributes: { type: 'button' },
+  on: { click: () => void showPlanet(generatePlanet(1 + Math.floor(Math.random() * 99_999))) },
+});
+switcher.append(another);
+
+const pages: Record<Page, HTMLElement> = {
+  planet: make('section', { class: 'page' }),
+  colony: make('section', { class: 'page' }),
+  story: make('section', { class: 'page' }),
+};
+const tabs = new Map<Page, HTMLButtonElement>();
+const tabRow = make('div', { class: 'tabs' });
+for (const [key, label] of [
+  ['planet', 'Planet'],
+  ['colony', 'Colony'],
+  ['story', 'Story'],
+] as const) {
+  const button = make('button', {
+    text: label,
+    attributes: { type: 'button' },
+    on: { click: () => openPage(key) },
+  });
+  tabs.set(key, button);
+  tabRow.append(button);
+}
+
+const factList = make('dl', { class: 'facts' });
+const warnings = make('div', { class: 'warnings' });
+const planetRows = make('div');
+pages.planet.append(factList, warnings, planetRows);
+
+const story = new Story((target) => {
+  playing = false;
+  moveTo(target);
+});
+const emptyStory = make('p', {
+  class: 'hint',
+  text: 'Nobody has settled here yet. The story begins when the first people land.',
+});
+pages.story.append(emptyStory, story.node);
+
+const timeline = new Timeline((target) => {
+  playing = false;
+  moveTo(target);
+});
+const playButton = make('button', {
+  class: 'quiet play',
+  attributes: { type: 'button' },
+  on: { click: () => togglePlay() },
+});
+timeline.node.querySelector('.timeline-words')!.append(playButton);
+
+const hourSlider = make('input', {
+  attributes: { type: 'range', min: '0', max: '240', step: '1', 'aria-label': 'Time of day' },
+  on: {
+    input: () => {
+      clock = Number(hourSlider.value) / 240;
+      showHour();
+      view.setMoment(day, clock);
+      dirty = true;
+    },
+  },
+});
+const hourWords = make('span');
+const hourRow = make('label', { class: 'hour' }, hourWords, hourSlider);
+
+const mainButton = make('button', {
+  class: 'main',
+  attributes: { type: 'button' },
+  on: { click: () => act() },
+});
+const againButton = make('button', {
+  class: 'quiet',
+  text: 'Try other luck',
+  attributes: { type: 'button' },
+  on: {
+    click: () => {
+      seed = 1 + (seed % 1000);
+      colony = { ...colony, name: defaultColony(planet, seed).name };
+      buildColonyPage();
+      void settle();
+    },
+  },
+});
+const foldButton = make('button', {
+  class: 'fold',
+  attributes: { type: 'button', 'aria-label': 'Fold the sheet away', 'aria-expanded': 'true' },
+  on: { click: () => fold() },
+});
+
+const history = make('div', { class: 'history' }, make('div', {}, timeline.node));
+const footer = make(
+  'footer',
+  {},
+  history,
+  hourRow,
+  make('div', { class: 'actions' }, mainButton, againButton),
+);
+const body = make('div', { class: 'pages' }, pages.planet, pages.colony, pages.story);
+sheet.append(switcher, make('div', { class: 'heads' }, ...heads), tabRow, body, footer, foldButton);
+
+function openPage(next: Page): void {
+  for (const [key, node] of Object.entries(pages) as [Page, HTMLElement][]) {
+    node.classList.toggle('open', key === next);
+    node.inert = key !== next;
+    tabs.get(key)!.setAttribute('aria-current', String(key === next));
+  }
+}
+
+function fold(): void {
+  const folded = sheet.classList.toggle('folded');
+  foldButton.setAttribute('aria-expanded', String(!folded));
+  foldButton.setAttribute('aria-label', folded ? 'Open the sheet' : 'Fold the sheet away');
+  // Keep drawing while the sheet slides, so that the picture moves along.
+  movingUntil = performance.now() + 700;
+}
+
+function celsius(kelvin: number): string {
+  const value = Math.round(kelvin - 273.15);
+  return `${value < 0 ? '−' : ''}${Math.abs(value)} °C`;
+}
+
+function showFacts(): void {
+  const p = planet.parameters;
+  const site = facts.site;
+  const entries: [string, string][] = [
+    ['Gravity', `${spoken(facts.gravity / 9.81)} of Earth’s`],
+    ['Temperature', celsius(site.temperatureKelvin)],
+    ['Air pressure', `${spoken(site.pressureBar)} bar`],
+    ['Starlight', facts.star ? `${spoken(facts.insolationEarth)} of Earth’s` : 'None'],
+    [
+      'Day',
+      !facts.star
+        ? 'No sun rises'
+        : p.tidallyLocked
+          ? 'Never ends'
+          : p.rotationHours > 72
+            ? `${spoken(p.rotationHours / 24)} days`
+            : `${spoken(p.rotationHours)} hours`,
+    ],
+    ['Year', facts.yearDays === null ? 'None' : `${spoken(facts.yearDays)} days`],
+  ];
+  factList.replaceChildren(
+    ...entries.map(([label, value]) =>
+      make('div', {}, make('dt', { text: label }), make('dd', { text: value })),
+    ),
+  );
+  warnings.replaceChildren(
+    ...checkPlanet(p, facts).map((issue) =>
+      make('p', { class: issue.severity, text: issue.message }),
+    ),
+  );
+}
+
+function buildColonyPage(): void {
+  pages.colony.replaceChildren(
+    colonyControls(colony, seed, (next, luck) => {
+      colony = { ...next, name: luck === seed ? next.name : defaultColony(planet, luck).name };
+      seed = luck;
+      forget();
+    }),
+  );
+}
+
+function showHour(): void {
+  const cycle = facts.star !== null && !planet.parameters.tidallyLocked;
+  hourRow.classList.toggle('open', cycle);
+  hourSlider.disabled = !cycle;
+  hourSlider.value = String(Math.round(clock * 240));
+  const minutes = Math.round(clock * 24 * 6) * 10;
+  hourWords.textContent = `${Math.floor(minutes / 60) % 24}:${String(minutes % 60).padStart(2, '0')}`;
+}
+
+function showActions(): void {
+  const down = view.position > 0.5 ? heading !== 0 : heading === 1;
+  mainButton.disabled = running || !worldReady;
+  mainButton.textContent = running
+    ? `Living through ${YEARS} years`
+    : !run
+      ? 'Settle here'
+      : down
+        ? 'Back to space'
+        : 'Go down to a window';
+  againButton.classList.toggle('open', run !== null);
+  againButton.disabled = running;
+  history.classList.toggle('open', run !== null);
+  playButton.textContent = playing ? 'Pause' : 'Play';
+  emptyStory.hidden = run !== null;
+  story.node.hidden = run === null;
+}
+
+// ---------------------------------------------------------------------------
+// What the visitor does
+
+/** Forgets the run, because its conditions no longer hold. */
+function forget(): void {
+  if (!run) return;
+  run = null;
+  playing = false;
+  day = 0;
+  if (heading === 1 || view.position > 0) heading = 0;
+  showActions();
+}
+
+function changeParameters(parameters: PlanetParameters, resting: boolean): void {
+  planet = {
+    ...planet,
+    parameters,
+    id: base.id,
+    summary: base.summary,
+  };
+  facts = derivePlanet(parameters);
+  showFacts();
+  if (!resting) return;
+  forget();
+  void loadWorld(false);
+}
+
+async function loadWorld(arriving: boolean): Promise<void> {
+  worldTicket += 1;
+  const ticket = worldTicket;
+  worldReady = false;
+  showActions();
+  const wanted = planet;
+  const world = await jobs.world(wanted, quality.terrainSegments);
+  if (arriving) await gone;
+  if (ticket !== worldTicket) return;
+  if (!arriving) keepLastFrame();
+  view.setWorld(wanted, world);
+  if (arriving) clock = eveningClock(wanted.parameters, facts, -0.1);
+  view.setMoment(0, clock);
+  worldReady = true;
+  if (arriving) slideTo(-1, 0);
+  showHour();
+  showActions();
+  dirty = true;
+}
+
+async function showPlanet(next: Planet): Promise<void> {
+  base = next;
+  planet = next;
+  facts = derivePlanet(next.parameters);
+  colony = defaultColony(next, seed);
+  run = null;
+  playing = false;
+  day = 0;
+  heading = null;
+  for (const [id, button] of choices) button.setAttribute('aria-current', String(id === next.id));
+  another.setAttribute('aria-current', String(!choices.has(next.id)));
+  planetName.textContent = next.name;
+  planetSummary.textContent = next.summary;
+  showFacts();
+  planetRows.replaceChildren(planetControls(next, changeParameters));
+  buildColonyPage();
+  openPage('planet');
+  body.scrollTop = 0;
+  gone = worldShown ? leave() : Promise.resolve();
+  worldShown = true;
+  showActions();
+  await loadWorld(true);
+}
+
+async function settle(): Promise<void> {
+  running = true;
+  playing = false;
+  showActions();
+  const experiment = createExperiment(planet, seed, colony, YEARS);
+  const ticket = worldTicket;
+  const result = await jobs.run(experiment);
+  running = false;
+  if (ticket !== worldTicket) {
+    showActions();
+    return;
+  }
+  run = result;
+  view.setRun(result.state);
+  timeline.show(result.state);
+  story.show(result.state, result.report);
+  openPage('story');
+  playing = !options.has('still');
+  moveTo(options.has('still') ? Number(options.get('still')) * DAYS_PER_YEAR : 0);
+  showActions();
+}
+
+function act(): void {
+  if (!run) {
+    void settle();
+    return;
+  }
+  const down = view.position > 0.5 ? heading !== 0 : heading === 1;
+  if (down) heading = 0;
+  else {
+    playing = false;
+    if (view.position < 0.05) view.retarget();
+    heading = 1;
+  }
+  showActions();
+}
+
+function togglePlay(): void {
+  if (!run) return;
+  const last = run.state.outcome?.day ?? run.state.clock.day;
+  if (!playing && day >= last - 1) moveTo(0);
+  playing = !playing;
+  showActions();
+}
+
+function moveTo(target: number): void {
+  if (!run) return;
+  const last = run.state.outcome?.day ?? run.state.clock.day;
+  day = clamp(target, 0, last);
+  view.setMoment(day, clock);
+  timeline.move(day);
+  story.move(day);
+  showResident();
+  if (day >= last) playing = false;
+  showActions();
+  dirty = true;
+}
+
+function showResident(): void {
+  const id = view.resident;
+  if (run === null || id === null) {
+    residentName.textContent = 'An empty room';
+    residentLife.textContent = 'Nobody lives here now.';
+    return;
+  }
+  const who = portrait(run.state, id, day);
+  residentName.textContent = who.name;
+  residentLife.textContent = who.lines.join(' ');
+}
+
+// ---------------------------------------------------------------------------
+// Movement
+
+let movingUntil = 0;
+let worldShown = false;
+let gone: Promise<void> = Promise.resolve();
+let slideFrom = 0;
+let slideEnd = 0;
+let slideStart = 0;
+let slideDone: (() => void) | null = null;
+const SLIDE_MILLISECONDS = 900;
+
+function slideTo(from: number, to: number): void {
+  slideFrom = from;
+  slideEnd = to;
+  slideStart = performance.now();
+  view.slide = from;
+}
+
+function leave(): Promise<void> {
+  // The way back to space and the way out of the picture happen as one move.
+  slideTo(view.slide, 1);
+  return new Promise((resolve) => {
+    slideDone = resolve;
+  });
+}
+
+const still = make('canvas', { class: 'still', attributes: { 'aria-hidden': 'true' } });
+canvas.after(still);
+
+/** Lays the last picture over the new one and lets it fade, so that an edit changes gently. */
+function keepLastFrame(): void {
+  view.render(canvas.width / canvas.height);
+  still.width = canvas.width;
+  still.height = canvas.height;
+  still.getContext('2d')!.drawImage(canvas, 0, 0);
+  still.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 700, easing: 'ease-in-out' });
+}
+
+canvas.addEventListener(
+  'wheel',
+  (event) => {
+    event.preventDefault();
+    if (!run) return;
+    playing = false;
+    heading = null;
+    if (view.position <= 0 && event.deltaY > 0) view.retarget();
+    const lines = event.deltaMode === 1 ? 30 : 1;
+    view.position = clamp(view.position + event.deltaY * lines * 0.00016, 0, 1);
+    showResident();
+    showActions();
+    dirty = true;
+  },
+  { passive: false },
+);
+
+let pinch: number | null = null;
+canvas.addEventListener('pointerdown', (event) => {
+  pinch = event.clientY;
+  canvas.setPointerCapture(event.pointerId);
+});
+canvas.addEventListener('pointermove', (event) => {
+  if (pinch === null || !run) return;
+  playing = false;
+  heading = null;
+  view.position = clamp(view.position + ((pinch - event.clientY) / innerHeight) * 0.6, 0, 1);
+  pinch = event.clientY;
+  dirty = true;
+  showActions();
+});
+canvas.addEventListener('pointerup', () => {
+  pinch = null;
+});
+
+let scale = 1;
+const frameTimes: number[] = [];
+
+function resize(): void {
+  view.stage.resize(
+    innerWidth,
+    innerHeight,
+    Math.min(devicePixelRatio, quality.pixelRatio) * scale,
+  );
+  dirty = true;
+}
+
+/** Draws fewer pixels when frames take too long. Only judged while everything moves. */
+function adapt(elapsed: number): void {
+  frameTimes.push(elapsed);
+  if (frameTimes.length < 24) return;
+  const middle = frameTimes.sort((a, b) => a - b)[12]!;
+  frameTimes.length = 0;
+  if (middle > 30 && scale > 0.5) {
+    scale = Math.max(0.5, scale * 0.82);
+    resize();
+  }
+}
+
+let last = performance.now();
+let lastMoment = 0;
+
+function frame(now: number): void {
+  const seconds = Math.min(0.1, (now - last) / 1000);
+  last = now;
+  let moving = now < movingUntil;
+
+  if (playing && run) {
+    const end = run.state.outcome?.day ?? run.state.clock.day;
+    // Short lives pass more slowly than long ones, but not so slowly that nothing happens.
+    const rate = Math.max((YEARS * DAYS_PER_YEAR) / PLAY_SECONDS / 2.2, end / PLAY_SECONDS);
+    day = Math.min(end, day + seconds * rate);
+    if (now - lastMoment > 90 || day >= end) {
+      lastMoment = now;
+      moveTo(day);
+    }
+  }
+  if (heading !== null) {
+    const step = seconds / DESCENT_SECONDS;
+    view.position = clamp(view.position + (heading === 1 ? step : -step), 0, 1);
+    if (view.position === heading) heading = null;
+    showResident();
+    showActions();
+    moving = true;
+  }
+  if (view.slide !== slideEnd) {
+    const slid = Math.min(1, (now - slideStart) / SLIDE_MILLISECONDS);
+    view.slide = slideFrom + (slideEnd - slideFrom) * smoothstep(0, 1, slid);
+    if (slid >= 1 && slideDone) {
+      slideDone();
+      slideDone = null;
+      view.position = 0;
+    }
+    moving = true;
+  }
+
+  const turned = smoothstep(0.66, 0.88, view.position);
+  heads[0].style.transform = `translateY(${-turned * 100}%)`;
+  heads[1].style.transform = `translateY(${(1 - turned) * 100}%)`;
+  heads[0].style.visibility = turned >= 1 ? 'hidden' : 'visible';
+  heads[1].style.visibility = turned <= 0 ? 'hidden' : 'visible';
+
+  if (moving || dirty) {
+    const bounds = sheet.getBoundingClientRect();
+    const wide = innerWidth > 760;
+    view.covered.left = wide ? clamp(bounds.right / innerWidth, 0, 0.6) : 0;
+    view.covered.bottom = wide ? 0 : clamp((innerHeight - bounds.top) / innerHeight, 0, 0.7);
+    view.render(innerWidth / innerHeight);
+    if (moving && seconds < 0.1) adapt(seconds * 1000);
+    dirty = false;
+  }
+  requestAnimationFrame(frame);
+}
+
+addEventListener('resize', resize);
+resize();
+
+function planetFromAddress(): Planet {
+  const name = options.get('planet') ?? 'mars';
+  const number = /^r(\d+)$/.exec(name);
+  if (number) return generatePlanet(Number(number[1]));
+  return PRESETS.find((preset) => preset.id === name) ?? PRESETS[0]!;
+}
+
+seed = clamp(Math.round(Number(options.get('seed') ?? 1)) || 1, 1, 1000);
+void showPlanet(planetFromAddress()).then(() => {
+  if (options.has('settle')) void settle();
+});
+requestAnimationFrame(frame);
+
+/** For tools that drive the page. */
+declare global {
+  interface Window {
+    page: { view: ColonyView; moveTo: (day: number) => void; ready: () => boolean };
+  }
+}
+window.page = { view, moveTo, ready: () => worldReady && !running && view.slide === 0 };

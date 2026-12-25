@@ -71,7 +71,9 @@ export function descentPose(path: DescentPath, s: number, aspect: number): EyePo
     const floor = path.ground(position.x, position.z) + Math.min(1.5, distance * 0.2);
     const lift = floor - position.y;
     const soft = Math.min(30, distance * 0.1);
-    if (lift > -soft) position.y += (lift + soft) ** 2 / (4 * soft) * (lift > soft ? 0 : 1) + (lift > soft ? lift : 0);
+    if (lift > -soft)
+      position.y +=
+        ((lift + soft) ** 2 / (4 * soft)) * (lift > soft ? 0 : 1) + (lift > soft ? lift : 0);
   }
 
   // In orbit the settlement sits high in the picture; it moves to the middle on the way down.

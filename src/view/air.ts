@@ -214,8 +214,7 @@ function scatterTable(model: AirModel, transmittance: AirTable): AirTable {
 }
 
 function readScatter(model: AirModel, table: AirTable, r: number, sine: number, out: Triple): void {
-  const fx =
-    Math.min(1, Math.max(0, (sine - LOWEST_SINE) / (1 - LOWEST_SINE))) * (S_WIDTH - 1);
+  const fx = Math.min(1, Math.max(0, (sine - LOWEST_SINE) / (1 - LOWEST_SINE))) * (S_WIDTH - 1);
   const span = Math.min(1, Math.max(0, (r - model.bottom) / (model.top - model.bottom)));
   const fy = Math.sqrt(span) * (S_HEIGHT - 1);
   const x0 = Math.min(S_WIDTH - 2, Math.floor(fx));
@@ -285,8 +284,7 @@ function skyTable(model: AirModel, transmittance: AirTable, scatter: AirTable): 
               (model.gasShare[c]! * gasPhase +
                 model.hazeShare[c]! * hazePhase(look.haze.forward[c]!, cosine));
             const often =
-              many[c]! *
-              (model.gasShare[c]! + model.hazeShare[c]! * isotropicShare(look.haze, c));
+              many[c]! * (model.gasShare[c]! + model.hazeShare[c]! * isotropicShare(look.haze, c));
             const kept = Math.exp(-lost * dt);
             total[c]! += (((once + often) * (1 - kept)) / lost) * through[c]!;
             through[c]! *= kept;
@@ -318,8 +316,7 @@ export function lightAtSite(
   const model = new AirModel(look);
   const direct: Triple = [0, 0, 0];
   starlightAt(model, tables.transmittance, model.bottom + height, sine, direct);
-  const fx =
-    Math.min(1, Math.max(0, (sine - LOWEST_SINE) / (1 - LOWEST_SINE))) * (K_WIDTH - 1);
+  const fx = Math.min(1, Math.max(0, (sine - LOWEST_SINE) / (1 - LOWEST_SINE))) * (K_WIDTH - 1);
   const x0 = Math.min(K_WIDTH - 2, Math.floor(fx));
   const w = fx - x0;
   const sky: Triple = [0, 0, 0];

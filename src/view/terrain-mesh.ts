@@ -32,7 +32,7 @@ export function buildTerrainMesh(
   const R = terrain.look.radius;
   const ratio = 1 + (Math.PI * 2) / segments;
   const radii: number[] = [];
-  for (let r = FIRST_RING; r < R * Math.PI * 0.985; ) {
+  for (let r = FIRST_RING; r < R * Math.PI * 0.985;) {
     radii.push(r);
     // Beyond a quarter of the way around, rings shrink again, so keep the step.
     r += Math.min(r, R * 1.3) * (ratio - 1);
@@ -131,10 +131,7 @@ export function buildTerrainMesh(
   return { positions, normals: smoothNormals(positions, indices), ground, sea, indices };
 }
 
-function smoothNormals(
-  positions: Float32Array,
-  indices: Uint32Array,
-): Int16Array<ArrayBuffer> {
+function smoothNormals(positions: Float32Array, indices: Uint32Array): Int16Array<ArrayBuffer> {
   const sums = new Float32Array(positions.length);
   for (let i = 0; i < indices.length; i += 3) {
     const a = indices[i]! * 3;

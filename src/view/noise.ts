@@ -120,15 +120,6 @@ export class Noise {
     this.dx = blend(0) + du * (k1 + v * k4 + w * k6 + v * w * k7);
     this.dy = blend(1) + dv * (k2 + u * k4 + w * k5 + u * w * k7);
     this.dz = blend(2) + dw * (k3 + v * k5 + u * k6 + u * v * k7);
-    return (
-      v000 +
-      u * k1 +
-      v * k2 +
-      w * k3 +
-      u * v * k4 +
-      v * w * k5 +
-      u * w * k6 +
-      u * v * w * k7
-    );
+    return v000 + u * k1 + v * k2 + w * k3 + u * v * k4 + v * w * k5 + u * w * k6 + u * v * w * k7;
   }
 }

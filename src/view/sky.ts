@@ -29,7 +29,11 @@ export function starDirection(
 }
 
 /** Hour at which the star stands a little below the horizon in the evening. */
-export function eveningClock(parameters: PlanetParameters, facts: PlanetFacts, sine: number): number {
+export function eveningClock(
+  parameters: PlanetParameters,
+  facts: PlanetFacts,
+  sine: number,
+): number {
   let best = 0.8;
   let miss = Infinity;
   for (let i = 0; i <= 200; i += 1) {

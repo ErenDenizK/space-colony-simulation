@@ -57,22 +57,30 @@ export interface LightInputs {
   clock: number | null;
 }
 
-/** Whether someone is awake at home, by the clock that they live by. */
-export function awakeAtHome(person: number, day: number, clock: number | null): boolean {
+/**
+ * Whether someone is awake at home, by the clock that they live by.
+ *
+ * Habits stay the same from day to day. So when years pass quickly, a light
+ * goes out only because someone moved, left, or died.
+ */
+export function awakeAtHome(person: number, clock: number | null): boolean {
   const habit = new RandomStream('habit', person);
   const late = habit.normal(0, 0.035);
   const shift = habit.uniform();
+  const out = habit.uniform();
   // Without a star, people keep three shifts, so some window is always lit.
-  const time = clock === null ? shift : (((clock - late) % 1) + 1) % 1;
-  const out = new RandomStream('evening', person, Math.floor(day)).uniform();
-  if (clock === null) return time > 0.34 && time < 0.68 ? out < 0.9 : out < 0.12;
+  if (clock === null) return shift > 0.34 && shift < 0.68 ? out < 0.9 : out < 0.12;
+  const time = (((clock - late) % 1) + 1) % 1;
   if (time > 0.27 && time < 0.35) return out < 0.8;
   if (time >= 0.35 && time < 0.71) return out < 0.18;
   if (time >= 0.71 && time < 0.95) return out < 0.86;
   return out < 0.06;
 }
 
-export function statusAt(structure: Structure, day: number): 'unbuilt' | 'working' | 'broken' | 'ruined' {
+export function statusAt(
+  structure: Structure,
+  day: number,
+): 'unbuilt' | 'working' | 'broken' | 'ruined' {
   if (day < structure.builtDay) return 'unbuilt';
   let status: 'working' | 'broken' | 'ruined' = 'working';
   for (const change of structure.timeline) {
@@ -104,7 +112,7 @@ export function windowLights(inputs: LightInputs): Float32Array {
   for (const stay of stays) {
     if (day < stay.from || day >= stay.to) continue;
     const row = byStructure.get(stay.house);
-    if (row === undefined || !awakeAtHome(stay.person, day, clock)) continue;
+    if (row === undefined || !awakeAtHome(stay.person, clock)) continue;
     const tone = new RandomStream('lamp', stay.person).between(0.72, 1.12);
     lights[row * MAX_WINDOW_SLOTS + stay.slot] = tone * (0.45 + 0.55 * power);
   }
@@ -115,9 +123,9 @@ export function windowLights(inputs: LightInputs): Float32Array {
     const structure = placement.structure === null ? null : structures[placement.structure];
     if (structure && statusAt(structure, day) !== 'working') return;
     if (!populated) return;
-    const luck = new RandomStream('shift', placement.structure ?? row, Math.floor(day));
+    const luck = new RandomStream('shift', placement.structure ?? row);
     for (let slot = 0; slot < MAX_WINDOW_SLOTS; slot += 1) {
-      let level = 0;
+      let level: number;
       if (placement.kind === 'greenhouse') level = power > 0.55 ? 0.16 : 0;
       else if (placement.kind === 'mast') level = 1.4;
       else if (placement.kind === 'landing-ship') level = 0.5;

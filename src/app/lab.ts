@@ -32,7 +32,12 @@ export interface LabShot {
   clock?: number;
   sine?: number;
   /** A free eye: position and target in meters around the settlement. */
-  eye?: { from: [number, number, number]; to: [number, number, number]; height?: number; fov?: number };
+  eye?: {
+    from: [number, number, number];
+    to: [number, number, number];
+    height?: number;
+    fov?: number;
+  };
 }
 
 const canvas = document.querySelector<HTMLCanvasElement>('#view')!;
@@ -54,7 +59,9 @@ const lab = {
     const world = buildWorld(planet, quality.terrainSegments);
     const t1 = performance.now();
     const changes = request.crew === undefined ? {} : { crew: request.crew };
-    const context = runColony(createExperiment(planet, request.seed ?? 1, changes, request.years ?? 40));
+    const context = runColony(
+      createExperiment(planet, request.seed ?? 1, changes, request.years ?? 40),
+    );
     const t2 = performance.now();
     view ??= new ColonyView(canvas, quality);
     size = { width: request.width, height: request.height };
@@ -75,7 +82,8 @@ const lab = {
     if (!view || !planet) throw new Error('Load a planet first.');
     const facts = derivePlanet(planet.parameters);
     const clock =
-      shot.clock ?? (shot.sine === undefined ? 0.8 : eveningClock(planet.parameters, facts, shot.sine));
+      shot.clock ??
+      (shot.sine === undefined ? 0.8 : eveningClock(planet.parameters, facts, shot.sine));
     const t0 = performance.now();
     view.setMoment((shot.year ?? 20) * 365, clock);
     view.position = shot.s ?? 0;

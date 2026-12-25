@@ -101,9 +101,36 @@ export interface Quality {
 }
 
 export const QUALITIES: Record<Quality['name'], Quality> = {
-  low: { name: 'low', pixelRatio: 1.25, samples: 0, airScale: 0.34, airSteps: 14, cloudSteps: 6, shadowSize: 1024, terrainSegments: 360 },
-  medium: { name: 'medium', pixelRatio: 1.5, samples: 4, airScale: 0.5, airSteps: 22, cloudSteps: 9, shadowSize: 2048, terrainSegments: 560 },
-  high: { name: 'high', pixelRatio: 2, samples: 4, airScale: 0.5, airSteps: 32, cloudSteps: 14, shadowSize: 2048, terrainSegments: 768 },
+  low: {
+    name: 'low',
+    pixelRatio: 1.25,
+    samples: 0,
+    airScale: 0.34,
+    airSteps: 14,
+    cloudSteps: 6,
+    shadowSize: 1024,
+    terrainSegments: 360,
+  },
+  medium: {
+    name: 'medium',
+    pixelRatio: 1.5,
+    samples: 4,
+    airScale: 0.5,
+    airSteps: 22,
+    cloudSteps: 9,
+    shadowSize: 2048,
+    terrainSegments: 560,
+  },
+  high: {
+    name: 'high',
+    pixelRatio: 2,
+    samples: 4,
+    airScale: 0.5,
+    airSteps: 32,
+    cloudSteps: 14,
+    shadowSize: 2048,
+    terrainSegments: 768,
+  },
 };
 
 /** Where the eye is, and how close it has come. */
@@ -501,7 +528,11 @@ export class Stage {
     set('uStrataHeight', 240);
     set('uSeaColor', vector(look.sea.color));
     set('uSeaKind', look.sea.kind === 'none' ? 0 : look.sea.kind === 'liquid' ? 1 : 2);
-    set('uTurn', [new Vector3(...frame.east), new Vector3(...frame.up), new Vector3(...frame.south)]);
+    set('uTurn', [
+      new Vector3(...frame.east),
+      new Vector3(...frame.up),
+      new Vector3(...frame.south),
+    ]);
     set('uShadowOn', look.star ? 1 : 0);
 
     this.terrain?.geometry.dispose();
@@ -541,7 +572,11 @@ export class Stage {
   }
 
   /** Places the settlement's objects. */
-  setSettlement(placements: readonly Placement[], growth: (row: number) => number, ruin: (row: number) => number): void {
+  setSettlement(
+    placements: readonly Placement[],
+    growth: (row: number) => number,
+    ruin: (row: number) => number,
+  ): void {
     this.placements = placements;
     this.grown = placements.map((_, row) => growth(row));
     for (const batch of this.batches) {
@@ -683,7 +718,12 @@ export class Stage {
           heading: p.heading + w.heading,
           area: w.width * w.height * p.scale * p.scale,
           height: w.center[1] * p.scale,
-          color: p.kind === 'greenhouse' ? [0.95, 1, 0.8] : p.kind === 'mast' ? [1, 0.4, 0.3] : [1, 1, 1],
+          color:
+            p.kind === 'greenhouse'
+              ? [0.95, 1, 0.8]
+              : p.kind === 'mast'
+                ? [1, 0.4, 0.3]
+                : [1, 1, 1],
         };
       }
     }
@@ -793,7 +833,12 @@ export class Stage {
       const far = 9 + w.height * 3.2;
       spots.push(w.center.x, w.center.z, w.heading, far);
       const strength = w.level * Math.min(w.area, 5) * 1.5;
-      lights.push(w.color[0] * strength, w.color[1] * strength, w.color[2] * strength, w.height + 0.4);
+      lights.push(
+        w.color[0] * strength,
+        w.color[1] * strength,
+        w.color[2] * strength,
+        w.height + 0.4,
+      );
       reach = Math.max(reach, Math.abs(w.center.x) + far, Math.abs(w.center.z) + far);
     }
     for (const [row, p] of this.placements.entries()) {
@@ -867,7 +912,11 @@ export class Stage {
       const center = i === 0 ? this.shadowCenter : new Vector3();
       const back = Math.min(half * 3 + relief, half * 3 + 2600);
       camera.position.copy(center).addScaledVector(this.starDirection, back);
-      camera.up.set(0, Math.abs(this.starDirection.y) > 0.95 ? 0 : 1, Math.abs(this.starDirection.y) > 0.95 ? 1 : 0);
+      camera.up.set(
+        0,
+        Math.abs(this.starDirection.y) > 0.95 ? 0 : 1,
+        Math.abs(this.starDirection.y) > 0.95 ? 1 : 0,
+      );
       camera.lookAt(center);
       camera.near = 0;
       camera.far = back * 2;
@@ -918,7 +967,14 @@ export class Stage {
     this.camera.aspect = width / height;
     const w = Math.max(1, Math.floor(width * ratio));
     const h = Math.max(1, Math.floor(height * ratio));
-    for (const target of [this.sceneTarget, this.airTarget, this.composed, this.developed, ...this.downs, ...this.ups])
+    for (const target of [
+      this.sceneTarget,
+      this.airTarget,
+      this.composed,
+      this.developed,
+      ...this.downs,
+      ...this.ups,
+    ])
       target?.dispose();
     const depthTexture = new DepthTexture(w, h, FloatType);
     this.sceneTarget = new WebGLRenderTarget(w, h, {

@@ -231,7 +231,8 @@ export function createLook(planet: Planet, facts: PlanetFacts): Look {
     sea: {
       kind: floating ? 'none' : seaKind,
       coverage: floating || seaKind === 'none' ? 0 : parameters.waterCoverage,
-      color: seaKind === 'ice' ? mix([0.62, 0.7, 0.78], ground.frostColor, 0.4) : [0.02, 0.05, 0.075],
+      color:
+        seaKind === 'ice' ? mix([0.62, 0.7, 0.78], ground.frostColor, 0.4) : [0.02, 0.05, 0.075],
     },
     star: starLook(planet, facts),
     relief: floating ? 420 : relief,

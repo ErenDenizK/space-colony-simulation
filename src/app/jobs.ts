@@ -6,7 +6,11 @@ import type { Planet } from '../core/planet/parameters.ts';
 import type { WorldData } from '../view/world.ts';
 import type { Request, Response } from './worker.ts';
 
-type RequestBody = Request extends infer R ? (R extends { id: number } ? Omit<R, 'id'> : never) : never;
+type RequestBody = Request extends infer R
+  ? R extends { id: number }
+    ? Omit<R, 'id'>
+    : never
+  : never;
 
 export class Jobs {
   private readonly worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });

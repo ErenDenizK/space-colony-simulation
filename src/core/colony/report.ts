@@ -138,9 +138,9 @@ function headline(context: ColonyContext, chain: readonly CauseStep[]): string {
     return `${name} is alive after ${Math.round(years)} years, with ${living(state).length} people.`;
   }
   const root = chain.at(-1);
-  const span = years < 2 ? `${Math.round(years * 12)} months` : `${Math.round(years)} years`;
   const verb = outcome.kind === 'abandoned' ? 'was abandoned' : 'died out';
-  return `${name} ${verb} after ${span}.${root ? ` It began with this: ${root.text}` : ''}`;
+  const when = years < 1 ? 'in its first year' : `in year ${Math.floor(years)}`;
+  return `${name} ${verb} ${when}.${root ? ` It began with this: ${root.text}` : ''}`;
 }
 
 export function writeReport(context: ColonyContext): Report {

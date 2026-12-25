@@ -6,7 +6,14 @@ import { buildAirTables, type AirTables } from './air.ts';
 import { createLook, type Look } from './look.ts';
 import { Noise } from './noise.ts';
 import { buildTerrainMesh, type TerrainMeshData } from './terrain-mesh.ts';
-import { Terrain, directionFromSite, findSite, frameAt, type SiteFrame, type Vector } from './terrain.ts';
+import {
+  Terrain,
+  directionFromSite,
+  findSite,
+  frameAt,
+  type SiteFrame,
+  type Vector,
+} from './terrain.ts';
 
 /** Radius of the level ground under a settlement, and where it runs out, in meters. */
 const PAD = { inner: 330, outer: 820 };

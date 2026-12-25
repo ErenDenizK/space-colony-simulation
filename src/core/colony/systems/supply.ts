@@ -111,6 +111,7 @@ function unload(context: ColonyContext, capacity: number): string {
   if (electronics > 100) items.push('electronics');
   if (food > 0) items.push('food');
   if (kits > 0) items.push(kits === 1 ? 'a reactor' : `${kits} reactors`);
+  if (items.length === 0) items.push('small things from home');
   return items.length === 1
     ? items.join('')
     : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`;

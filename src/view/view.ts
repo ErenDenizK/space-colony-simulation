@@ -34,6 +34,10 @@ export class ColonyView {
   private shownKey = '';
   /** 0 in orbit, 1 at the window. */
   position = 0;
+  /** Part of the canvas that something else covers, as shares of its width and height. */
+  readonly covered = { left: 0, right: 0, top: 0, bottom: 0 };
+  /** Moves the planet sideways out of the picture. 1 is far enough to hide it. */
+  slide = 0;
 
   constructor(canvas: HTMLCanvasElement, quality: Quality) {
     this.stage = new Stage(canvas, quality);
@@ -49,7 +53,11 @@ export class ColonyView {
     this.plan = null;
     this.target = null;
     this.path = null;
-    this.stage.setSettlement([], () => 0, () => 0);
+    this.stage.setSettlement(
+      [],
+      () => 0,
+      () => 0,
+    );
     this.stage.setLights(new Float32Array(0), null);
     this.stage.setStar(starDirection(planet.parameters, this.facts, this.clock));
     this.updatePath();
@@ -134,7 +142,10 @@ export class ColonyView {
   }
 
   /** Picks a lit front window with a free view, so that the eye can come close. */
-  private chooseTarget(lights: Float32Array, stands: (row: number) => boolean): TargetWindow | null {
+  private chooseTarget(
+    lights: Float32Array,
+    stands: (row: number) => boolean,
+  ): TargetWindow | null {
     const plan = this.plan!;
     let best: TargetWindow | null = null;
     let bestScore = -Infinity;
@@ -145,7 +156,13 @@ export class ColonyView {
       const cos = Math.cos(p.heading);
       let blocked = 0;
       for (const [index, other] of plan.placements.entries()) {
-        if (other === p || !stands(index) || other.kind === 'platform' || other.kind === 'lifting-envelope') continue;
+        if (
+          other === p ||
+          !stands(index) ||
+          other.kind === 'platform' ||
+          other.kind === 'lifting-envelope'
+        )
+          continue;
         const dx = other.x - p.x;
         const dz = other.z - p.z;
         const ahead = dx * sin + dz * cos;
@@ -169,7 +186,8 @@ export class ColonyView {
     if (!this.target || !this.plan) return null;
     const house = this.plan.placements[this.target.placement]!.structure;
     const stay = this.stays.find(
-      (s) => s.house === house && s.slot === this.target!.slot && s.from <= this.day && this.day < s.to,
+      (s) =>
+        s.house === house && s.slot === this.target!.slot && s.from <= this.day && this.day < s.to,
     );
     return stay ? stay.person : null;
   }
@@ -201,8 +219,28 @@ export class ColonyView {
     };
   }
 
+  /** Lets the next descent end at whichever window suits this moment best. */
+  retarget(): void {
+    this.target = null;
+    this.refresh();
+  }
+
   pose(aspect: number): EyePose | null {
-    return this.path ? descentPose(this.path, this.position, aspect) : null;
+    if (!this.path) return null;
+    const { left, right, top, bottom } = this.covered;
+    const width = 1 - left - right;
+    const height = 1 - top - bottom;
+    const pose = descentPose(this.path, this.position, (aspect * width) / height);
+    // The free part of the canvas keeps its full field of view, and the rest continues it.
+    const half = Math.tan((pose.fieldOfView * Math.PI) / 360) / height;
+    return {
+      ...pose,
+      fieldOfView: (Math.atan(half) * 360) / Math.PI,
+      shift: [
+        pose.shift[0] * width - (left - right) / 2 + this.slide * 1.5,
+        pose.shift[1] * height + (bottom - top) / -2,
+      ],
+    };
   }
 
   render(aspect: number, override?: EyePose): void {
