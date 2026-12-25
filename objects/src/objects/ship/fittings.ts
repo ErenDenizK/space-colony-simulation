@@ -1,8 +1,8 @@
 import { ExtrudeGeometry, Path, Shape, Vector3 } from 'three';
 import { Bench, bolt } from '../../kit/hard-space';
 import { PALETTE } from '../../kit/palette';
-import { button, type PartBin, rod, rope, softBox } from '../../kit/shapes';
-import { deltaRing, stay, type StrapRing } from '../../kit/soft-parts';
+import { button, type PartBin, rod, rope, smoothstep, softBox } from '../../kit/shapes';
+import { deltaRing, type Spot, stay, type StrapRing } from '../../kit/soft-parts';
 import { at3 } from './layout';
 
 /** An ear welded to a bolted plate, with a ring in its hole. Returns the bar of the ring. */
@@ -24,7 +24,7 @@ export function eyePlate(
   const { at, facing, pull, across, strapWidth = 0.05, scale = 1, detail = 0.5 } = options;
   const bench = new Bench(parts, { at: { position: at, facing, up: across } });
   const s = scale;
-  bench.add('hard', softBox([0.068 * s, 0.15 * s, 0.014], [0, 0, 0.006], 0.009), PALETTE.fitting);
+  bench.add('hard', softBox([0.068 * s, 0.15 * s, 0.014], [0, 0, 0.006], 0), PALETTE.fitting);
   for (const y of [-0.053, 0.053])
     bench.add('fittings', bolt(0, y * s, 0.013, 0.012 * s), PALETTE.steel);
   const [r, stand] = [0.026 * s, 0.046 * s];
@@ -70,6 +70,40 @@ export function tie(
   const middle = a.center.clone().lerp(b.center, 0.5);
   stay(parts, middle, a, { radiusMeters, screwMeters, detail });
   stay(parts, middle, b, { radiusMeters, screwMeters: 0, detail });
+}
+
+/**
+ * Leads a strap in four steps from the end of its path to a hand's width before its ring. The kit
+ * bends the last part finely, which a straight run of a meter or more does not need.
+ */
+export function leadTo(path: readonly Spot[], ring: StrapRing, bendMeters: number): Spot[] {
+  const last = path[path.length - 1]!;
+  const before = path[path.length - 2]!;
+  const reach = last.point.distanceTo(ring.center);
+  if (reach < 0.5) return [...path];
+  const leaving = last.point.clone().sub(before.point).normalize();
+  const bend = last.point.clone().addScaledVector(leaving, bendMeters);
+  const startSide = leaving.clone().cross(last.normal).normalize();
+  const endSide = ring.across.clone();
+  if (endSide.dot(startSide) < 0) endSide.negate();
+  const steps = 4;
+  const lead = Array.from({ length: steps }, (_, i): Spot => {
+    const u = ((i + 1) / steps) * (1 - 0.26 / reach);
+    const tangent = bend
+      .clone()
+      .sub(last.point)
+      .multiplyScalar(1 - u)
+      .addScaledVector(ring.center.clone().sub(bend), u)
+      .normalize();
+    const point = last.point
+      .clone()
+      .multiplyScalar((1 - u) ** 2)
+      .addScaledVector(bend, 2 * u * (1 - u))
+      .addScaledVector(ring.center, u * u);
+    const side = startSide.clone().lerp(endSide, smoothstep(0, 1, u));
+    return { point, normal: side.cross(tangent).normalize() };
+  });
+  return [...path, ...lead];
 }
 
 const SHEAVE = 0.1;

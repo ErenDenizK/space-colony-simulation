@@ -1,7 +1,6 @@
 import { type BufferGeometry, Color, Vector3 } from 'three';
 import { blend, PALETTE, shade } from '../../kit/palette';
-import { gasStrut } from '../../kit/hard-parts';
-import { gridSurface, type PartBin, rod, rope, smoothstep, softBox } from '../../kit/shapes';
+import { gridSurface, type PartBin, place, rod, rope, smoothstep, softBox } from '../../kit/shapes';
 import { at3, FRAME, STACK_X } from './layout';
 
 const SOOT = new Color(0x17110d);
@@ -38,7 +37,7 @@ function band(
 }
 
 function addEngine(parts: PartBin, x: number): void {
-  const sides = 48;
+  const sides = 40;
   const ring = (y: number, r: number): Vector3[] =>
     Array.from({ length: sides }, (_, i) => {
       const a = (i / sides) * Math.PI * 2;
@@ -119,7 +118,7 @@ function addEngine(parts: PartBin, x: number): void {
       ],
       x,
       THROAT_Y - 0.03,
-      32,
+      24,
     ),
     // Heat and soot crept up the chamber to the frame.
     (p) => blend(stained, SOOT, 0.5 + 0.3 * smoothstep(1.95, FRAME.bottom, p.y)),
@@ -128,13 +127,47 @@ function addEngine(parts: PartBin, x: number): void {
   // Two actuators swing the bell to steer. Both ends turn on pins in bolted brackets.
   for (const side of [-1, 1]) {
     const out = at3(side * 0.8, 0, 0.6);
-    gasStrut(parts, {
-      from: at3(x + side * 0.56, FRAME.bottom - 0.02, 0.42),
-      fromFacing: [0, -1, 0],
-      to: at3(x, 1.52, 0).addScaledVector(out, bell(1.52) + wall + 0.018),
-      toFacing: out,
-      radius: 0.032,
-    });
+    addActuator(
+      parts,
+      at3(x + side * 0.56, FRAME.bottom - 0.02, 0.42),
+      at3(x, 1.52, 0).addScaledVector(out, bell(1.52) + wall + 0.018),
+      Math.atan2(out.x, out.z),
+    );
+  }
+}
+
+/** Barrel, rod, and a pinned bracket at each end. Nobody crawls under the ship to look closer. */
+function addActuator(parts: PartBin, from: Vector3, to: Vector3, turn: number): void {
+  const a = from.clone().setY(from.y - 0.06);
+  const b = to.clone().addScaledVector(at3(Math.sin(turn), 0, Math.cos(turn)), 0.055);
+  const middle = a.clone().lerp(b, 0.55);
+  parts.add('fittings', rod(a, middle, 0.034, 14), PALETTE.fitting);
+  parts.add('fittings', rod(middle, b, 0.018, 10), PALETTE.steel);
+  for (const [face, pin, size] of [
+    [from, a, [0.09, 0.012, 0.19]],
+    [to, b, [0.19, 0.09, 0.012]],
+  ] as const) {
+    parts.add('hard', place(softBox([...size], [0, 0, 0], 0), face, [0, turn, 0]), PALETTE.fitting);
+    const across = at3(Math.cos(turn), 0, -Math.sin(turn));
+    for (const side of [-1, 1])
+      parts.add(
+        'hard',
+        place(
+          softBox([0.012, 0.07, 0.07], [0, 0, 0], 0),
+          face
+            .clone()
+            .lerp(pin, 0.6)
+            .addScaledVector(across, side * 0.042),
+          [0, turn, 0],
+        ),
+        PALETTE.fitting,
+      );
+    const reach = across.clone().multiplyScalar(0.058);
+    parts.add(
+      'fittings',
+      rod(pin.clone().sub(reach), pin.clone().add(reach), 0.017, 10),
+      PALETTE.steel,
+    );
   }
 }
 
@@ -149,9 +182,9 @@ function addFeed(parts: PartBin, x: number): void {
     }),
     at3(x, y, 0.2),
   ];
-  parts.add('fittings', rope(path, 0.046, 16), stained);
+  parts.add('fittings', rope(path, 0.046, 12), stained);
   const collar = (from: Vector3, to: Vector3, radius: number): void => {
-    parts.add('fittings', rod(from, to, radius, 28), blend(stained, SOOT, 0.45));
+    parts.add('fittings', rod(from, to, radius, 18), blend(stained, SOOT, 0.45));
   };
   collar(at3(x, FRAME.bottom - 0.05, z), at3(x, FRAME.bottom, z), 0.095);
   collar(at3(x, y, 0.3), at3(x, y, 0.335), 0.078);

@@ -12,7 +12,7 @@ import {
   smoothstep,
   softBox,
 } from '../../kit/shapes';
-import { circleLoop, contactShade } from '../../kit/soft-parts';
+import { circleLoop, contactShade, groundAnchor, ribbon, strap } from '../../kit/soft-parts';
 import { Color, ExtrudeGeometry, Shape, Vector3 } from 'three';
 import { at3, FRAME, type Leg, LEGS } from './layout';
 
@@ -99,12 +99,12 @@ function addLeg(parts: PartBin, leg: Leg, footing: Footing): void {
     );
   // A rubber boot keeps grit off the piston. It is still pressed together from the landing.
   const folds = 6;
-  const perFold = isNear ? 7 : 4;
+  const perFold = isNear ? 6 : 4;
   const boot = Array.from({ length: folds * perFold + 1 }, (_, i): [number, number] => [
     barrel - 0.01 + (i / (folds * perFold)) * (length - barrel - 0.5),
     0.13 - 0.03 * Math.cos((i / perFold) * Math.PI * 2),
   ]);
-  parts.add('hard', sleeve(hip, along, boot, isNear ? 28 : 16), PALETTE.rubber);
+  parts.add('hard', sleeve(hip, along, boot, isNear ? 22 : 14), PALETTE.rubber);
   parts.add(
     'fittings',
     sleeve(
@@ -140,22 +140,63 @@ function addLeg(parts: PartBin, leg: Leg, footing: Footing): void {
     at3(sx * 1.25, FRAME.bottom + 0.02, sz * (FRAME.halfZ - 0.18)),
     at3(sx * (FRAME.halfX - 0.06), FRAME.bottom + 0.12, sz > 0 ? -0.2 : -0.5),
   ]) {
-    parts.add('hard', rod(root, knee, 0.06, 18), PALETTE.shellDark);
+    parts.add('hard', rod(root, knee, 0.06, 14), PALETTE.shellDark);
     parts.add('hard', softBox([0.2, 0.2, 0.2], root.toArray(), 0.03), PALETTE.fitting);
   }
 
-  addAnkle(parts, ankle, along);
+  addAnkle(parts, ankle, along, isNear);
   addFoot(parts, foot, SINK[footing], isNear, Math.atan2(along.z, along.x));
-  if (footing === 'deck') contactShade(parts, circleLoop(foot, FOOT_RADIUS), { reachMeters: 0.16 });
-  else heapSoil(parts, leg, footing, isNear);
+  if (footing === 'deck') {
+    contactShade(parts, circleLoop(foot, FOOT_RADIUS), { reachMeters: 0.16 });
+    lashFoot(parts, leg, isNear);
+  } else heapSoil(parts, leg, footing, isNear);
+}
+
+/** On a floating deck a sling around the socket of each foot runs to two rings in the deck. */
+function lashFoot(parts: PartBin, { hip, foot }: Leg, isNear: boolean): void {
+  const outward = Math.atan2(foot.z - hip.z, foot.x - hip.x);
+  const [width, neck, y] = [0.06, 0.2, 0.225];
+  const around = (angle: number, radius: number, height: number): Vector3 =>
+    at3(foot.x + Math.cos(angle) * radius, height, foot.z + Math.sin(angle) * radius);
+  const loop = Array.from({ length: 17 }, (_, i) => {
+    const angle = (i / 16) * Math.PI * 2;
+    return { point: around(angle, neck, y), normal: at3(Math.cos(angle), 0, Math.sin(angle)) };
+  });
+  parts.add('canvas', ribbon(loop, width, 0.012), PALETTE.webbing);
+  for (const side of [-1, 1]) {
+    const angle = outward + side * 0.85;
+    const [from, at] = [around(angle, neck + 0.01, y + 0.01), around(angle, 1.22, 0)];
+    const pull = from.clone().sub(at).normalize();
+    const across = at3(-Math.sin(angle), 0, Math.cos(angle));
+    const ring = groundAnchor(parts, 'deck', {
+      at,
+      pull,
+      across,
+      strapWidth: width,
+      detail: isNear ? 0.6 : 0.25,
+    });
+    const normal = pull.clone().cross(across).normalize();
+    if (normal.y < 0) normal.negate();
+    const path = [0, 0.4, 0.74].map((share) => ({
+      point: from.clone().lerp(ring.center, share),
+      normal: normal.clone(),
+    }));
+    strap(parts, path, {
+      widthMeters: width,
+      stitched: false,
+      ring,
+      foldBackMeters: isNear ? 0.12 : 0,
+      ...(isNear ? { buckle: 'cam', buckleMeters: 0.42 } : {}),
+    });
+  }
 }
 
 /** The pin lies across the leg, so that the foot can lean with the ground. */
-function addAnkle(parts: PartBin, ankle: Vector3, along: Vector3): void {
+function addAnkle(parts: PartBin, ankle: Vector3, along: Vector3, isNear: boolean): void {
   const pin = at3(0, 1, 0).cross(along).normalize();
   const at = (meters: number): Vector3 => ankle.clone().addScaledVector(pin, meters);
-  parts.add('fittings', rod(at(-0.055), at(0.055), 0.1, 40), PALETTE.steel);
-  parts.add('fittings', rod(at(-0.17), at(0.17), 0.036, 24), PALETTE.steel);
+  parts.add('fittings', rod(at(-0.055), at(0.055), 0.1, isNear ? 28 : 16), PALETTE.steel);
+  parts.add('fittings', rod(at(-0.17), at(0.17), 0.036, isNear ? 18 : 10), PALETTE.steel);
   const ear = new Shape();
   ear.moveTo(-0.13, -0.17);
   ear.lineTo(0.13, -0.17);
@@ -198,6 +239,9 @@ const DISH = [
   [0.02, 0.22],
 ] as const;
 
+/** The same dish without the small steps in its rolls, for the feet that nobody bends down to. */
+const PLAIN_DISH = DISH.filter((_, i) => ![1, 4, 7, 12, 14].includes(i));
+
 const dishTop = (radius: number): number => {
   const rim = DISH.findIndex(([, height]) => height > 0.086);
   for (let i = rim; i + 1 < DISH.length; i += 1) {
@@ -212,7 +256,7 @@ function addFoot(parts: PartBin, foot: Vector3, sink: number, isNear: boolean, t
   const bench = new Bench(parts, {
     at: { position: foot.clone().setY(-sink), facing: [0, 1, 0] },
   });
-  bench.add('hard', smoothTurned(DISH, isNear ? 56 : 32), PALETTE.shell);
+  bench.add('hard', smoothTurned(isNear ? DISH : PLAIN_DISH, isNear ? 48 : 30), PALETTE.shell);
   // Ribs grow out of the socket and run out into the rolled rim.
   const rib = new Shape();
   rib.moveTo(0.15, 0.1);
@@ -252,7 +296,7 @@ function heapSoil(
   const amount = footing === 'soil' ? 1 : 0.4;
   const pushed = Math.atan2(foot.z - hip.z, foot.x - hip.x);
   const seed = foot.x + foot.z * 2;
-  const around = isNear ? 64 : 36;
+  const around = isNear ? 56 : 32;
   const steps = [-1, -0.8, -0.55, -0.3, -0.1, 0.05, 0.13, 0.23, 0.36, 0.53, 0.76, 1];
   const wave = (angle: number, shift: number): number =>
     0.45 * Math.sin(angle * 3 + seed + shift) +

@@ -136,6 +136,10 @@ export const definition: ObjectDefinition = {
       parts.mesh('glass', surfaces.createGlass(), false),
       contactMesh(parts),
     );
+    if (footing === 'ice')
+      root.add(
+        parts.mesh('melt', surfaces.createSurface({ ...base, roughness: 0.14, dust: 0 }), true),
+      );
     if (footing !== 'deck') {
       // Heaps a hand high would draw a hard line of shadow along their rims, where the plain starts.
       const ground = parts.mesh('ground', surfaces.ground);

@@ -1,8 +1,8 @@
 import { ExtrudeGeometry, Path, Shape, Vector2, Vector3 } from 'three';
-import { crateShell, hinge } from '../../kit/hard-parts';
+import { crateShell } from '../../kit/hard-parts';
 import { PALETTE, shade } from '../../kit/palette';
-import { type PartBin, place, profileRing, roundedRectangle, softBox } from '../../kit/shapes';
-import { ribbon, strap, type Spot } from '../../kit/soft-parts';
+import { type PartBin, place, profileRing, rod, roundedRectangle, softBox } from '../../kit/shapes';
+import { ribbon, stitches, strap, type Spot } from '../../kit/soft-parts';
 import { eyePlate, hookBlock, tie } from './fittings';
 import {
   at3,
@@ -77,16 +77,18 @@ function lid(parts: PartBin, center: Vector3, side: 1 | -1): void {
     ),
     (p, normal) => shade(PALETTE.shell, normal.z > 0.97 && p.z < z + LID.face - 0.05 ? 1.1 : 0.9),
   );
-  for (const x of [-0.62, 0.62])
-    hinge(parts, {
-      at: {
-        position: [center.x + x, center.y + side * (height + 0.015), z + 0.06],
-        up: [1, 0, 0],
-      },
-      height: 0.32,
-      leafReach: 0,
-      frameReach: 0,
-    });
+  // Of a closed hinge only the knuckles show, and a pin that runs through them.
+  for (const x of [-0.62, 0.62]) {
+    const at = (dx: number): Vector3 =>
+      at3(center.x + x + dx, center.y + side * (height + 0.015), z + 0.06);
+    for (const [from, to] of [
+      [-0.16, -0.056],
+      [-0.05, 0.05],
+      [0.056, 0.16],
+    ] as const)
+      parts.add('fittings', rod(at(from), at(to), 0.02, 12), PALETTE.steel);
+    parts.add('fittings', rod(at(-0.172), at(0.172), 0.011, 8), PALETTE.steel);
+  }
 }
 
 /** Two over-center latches hold the halves together, in line with the hinges. */
@@ -216,14 +218,20 @@ function lash(parts: PartBin, center: Vector3, side: 1 | -1): void {
     parts.add('hard', ribbon(edge(1, 0), 0.17, PAD), PALETTE.rubber);
     strap(parts, path, {
       widthMeters: 0.09,
-      // Only the lowest belt hangs at the height of the eye.
-      stitched: center.y < STACK_TOP / 2 && y < 0,
+      stitched: false,
       ring,
       bendMeters: 0.03,
       foldBackMeters: 0.15,
       buckle: center.y < STACK_TOP / 2 || side > 0 ? 'ratchet' : 'cam',
       buckleMeters: 0.95,
     });
+    // Only the lowest belt hangs at the height of the eye, and only in front of its crate.
+    if (center.y < STACK_TOP / 2 && y < 0)
+      for (const sideways of [-0.034, 0.034])
+        stitches(parts, [spot(x1 - bend, z1, 0, 1), spot(0.86, z1, 0, 1)], {
+          sideways,
+          above: 0.0105,
+        });
   }
 }
 
@@ -292,7 +300,7 @@ function addSling(parts: PartBin, center: Vector3): void {
           across: along,
           scale,
         }),
-        { radiusMeters: 0.017 },
+        { radiusMeters: 0.017, detail: 0.3 },
       );
     }
   const eye = eyePlate(parts, {

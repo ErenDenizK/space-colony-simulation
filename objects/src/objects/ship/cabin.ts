@@ -49,11 +49,12 @@ export function addCabin(parts: PartBin): void {
     at: { position: [CABIN.x, CABIN.y, -FRONT_Z + 0.031], facing: [0, 0, -1] },
     width: 1.98,
     height: 2.06,
-    pitch: 0.105,
+    pitch: 0.15,
   });
   pressureDoor(parts, {
     at: { position: [CABIN.x, DOOR.y, DOOR.z] },
     portAt: FLOOR_Y + 1.5 - DOOR.y,
+    detail: 0.7,
   });
   for (const side of [-1, 1])
     grabRail(parts, {
@@ -67,6 +68,8 @@ export function addCabin(parts: PartBin): void {
     reach: 0.12,
     depth: 0.3,
     gasket: true,
+    boltPitch: 0.3,
+    detail: 0.7,
     mullions: [0.55],
     liningPaint: PALETTE.wood,
   });
@@ -143,7 +146,7 @@ function addBlanket(parts: PartBin): void {
     strapsV: BLANKET.straps.map((z) => (z - BLANKET.from) / length),
     swellMeters: 0.075,
     hemRadius: 0.02,
-    perMeter: 9,
+    perMeter: 7,
     seed: 5,
   });
   for (const z of BLANKET.straps) {
@@ -161,7 +164,7 @@ function addBlanket(parts: PartBin): void {
     strap(
       parts,
       Array.from({ length: 26 }, (_, i) => on(0.02 + (i / 25) * 0.96, v, 0.004)),
-      { ring, buckle: 'cam', buckleMeters: 0.36, bendMeters: 0.05 },
+      { ring, stitched: false, buckle: 'cam', buckleMeters: 0.36, bendMeters: 0.05 },
     );
   }
 }

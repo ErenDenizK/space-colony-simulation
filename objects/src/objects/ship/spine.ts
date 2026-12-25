@@ -72,7 +72,7 @@ function addArm(parts: PartBin, { x: side, y, z }: Vector3, holds: boolean): voi
   for (const dz of [-0.075, 0.075])
     parts.add(
       'hard',
-      softBox([0.13, 0.12, 0.024], [pivot.x - side * 0.02, y, z + dz], 0.008),
+      softBox([0.13, 0.12, 0.024], [pivot.x - side * 0.02, y, z + dz], 0),
       PALETTE.fitting,
     );
   parts.add(
@@ -87,7 +87,7 @@ function addArm(parts: PartBin, { x: side, y, z }: Vector3, holds: boolean): voi
   const along = holds ? at3(side, 0, 0) : at3(0, 1, 0);
   const at = (meters: number): [number, number, number] =>
     pivot.clone().addScaledVector(along, meters).toArray();
-  parts.add('hard', softBox(arm.toArray(), at(reach / 2 - 0.03), 0.02), PALETTE.fitting);
+  parts.add('hard', softBox(arm.toArray(), at(reach / 2 - 0.03), 0), PALETTE.fitting);
   parts.add('hard', softBox(pad.toArray(), at(reach - 0.004), 0.008), PALETTE.rubber);
 }
 
@@ -132,8 +132,8 @@ function addTanks(parts: PartBin): void {
   const [bottom, top] = [2.66, 8.25];
   const r = 0.46;
   const paint = blend(PALETTE.shellInside, PALETTE.steel, 0.35);
-  const dome = Array.from({ length: 9 }, (_, i): [number, number] => {
-    const a = (i / 8) * (Math.PI / 2);
+  const dome = Array.from({ length: 6 }, (_, i): [number, number] => {
+    const a = (i / 5) * (Math.PI / 2);
     return [Math.max(0.02, Math.cos(a) * r), Math.sin(a) * r * 0.72];
   });
   const belts = [LOWER_BOTTOM, UPPER_BOTTOM].flatMap((y) => [y + 0.62, y + BOX.height - 0.62]);
@@ -164,11 +164,11 @@ function addTanks(parts: PartBin): void {
             [r - 0.004, 0.012],
           ],
           [0, y, z],
-          30,
+          22,
         ),
         shade(paint, 0.82),
       );
-    parts.add('fittings', turned(NECK, [0, top - 0.012, z], 32), PALETTE.steel);
+    parts.add('fittings', turned(NECK, [0, top - 0.012, z], 20), PALETTE.steel);
     for (let i = 0; i < 8; i += 1) {
       const angle = ((i + 0.5) / 8) * Math.PI * 2;
       parts.add(
@@ -196,20 +196,20 @@ function addTanks(parts: PartBin): void {
             [r - 0.004, 0.075],
           ],
           [0, y, z],
-          30,
+          22,
         ),
         PALETTE.fitting,
       );
       parts.add(
         'hard',
-        softBox([0.2, 0.13, 0.36], [0, y, side * (0.82 + r + 0.15)], 0.02),
+        softBox([0.2, 0.13, 0.36], [0, y, side * (0.82 + r + 0.15)], 0),
         PALETTE.fitting,
       );
     }
   }
   for (const y of belts) {
-    parts.add('hard', softBox([0.12, 0.1, 0.72], [0, y, 0], 0.02), PALETTE.fitting);
-    parts.add('hard', softBox([0.14, 0.05, 0.14], [0.1, y, 0], 0.018), PALETTE.steel);
+    parts.add('hard', softBox([0.12, 0.1, 0.72], [0, y, 0], 0), PALETTE.fitting);
+    parts.add('hard', softBox([0.14, 0.05, 0.14], [0.1, y, 0], 0), PALETTE.steel);
   }
   const elbow = (side: 1 | -1): Vector3[] => {
     const bend = 0.11;
@@ -403,7 +403,7 @@ function addWinch(parts: PartBin, aside: Vector3): void {
   const roll = new Bench(parts, {
     at: (x, y, z) => space(drum.x + x, drum.y + y, z),
   });
-  roll.add('fittings', smoothTurned(wound, 30), PALETTE.webbing);
+  roll.add('fittings', smoothTurned(wound, 18), PALETTE.webbing);
   // The trolley that carries the load along the arm, with the sheave on its back.
   bench.add('hard', softBox([0.42, 0.3, 0.26], [REACH, -0.06, 0], 0.03), PALETTE.fitting);
   const sheave = { y: 0.24, radius: 0.1 };
@@ -421,7 +421,7 @@ function addWinch(parts: PartBin, aside: Vector3): void {
   }
   bench.add(
     'fittings',
-    rod(at3(REACH, sheave.y, -0.02), at3(REACH, sheave.y, 0.02), sheave.radius, 30),
+    rod(at3(REACH, sheave.y, -0.02), at3(REACH, sheave.y, 0.02), sheave.radius, 20),
     PALETTE.steel,
   );
   const over = Array.from({ length: 10 }, (_, i) => {

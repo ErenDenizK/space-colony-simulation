@@ -15,7 +15,7 @@ import { blend, PALETTE, shade } from '../../kit/palette';
 import { gridSurface, lerp, type PartBin, rope, smoothstep } from '../../kit/shapes';
 import { deltaRing, lacing, type Spot, stitches, strap } from '../../kit/soft-parts';
 import { basePoint, cloakAt, creaseAt, NECK_Y, SEAMS_V, STRAPS_U } from './cloak-form';
-import { eyePlate } from './fittings';
+import { eyePlate, leadTo } from './fittings';
 import { at3, FRAME, MAST } from './layout';
 
 const SCORCH = new Color(0x6b4a33);
@@ -218,8 +218,8 @@ function addRoll(parts: PartBin, wear: number): void {
   // Under the shoulder the roll is no thicker than an arm and needs fewer rings.
   const vs = ties
     .slice(0, -1)
-    .flatMap((tie, i) => crowded([tie, ties[i + 1]!], i === 0 ? 9 : 15).slice(i === 0 ? 0 : 1));
-  const sides = 42;
+    .flatMap((tie, i) => crowded([tie, ties[i + 1]!], i === 0 ? 7 : 13).slice(i === 0 ? 0 : 1));
+  const sides = 34;
   // The last turn ends in a corded edge, which winds slowly around the front of the roll.
   const rows = vs.map((v) => {
     const section = rollAt(v);
@@ -240,7 +240,7 @@ function addRoll(parts: PartBin, wear: number): void {
   const edge = rows.map((row) => row[1]!);
   parts.add(
     'canvas',
-    rope(edge.slice(7), (t) => 0.02 * smoothstep(0, 0.12, t) + 0.002, 7),
+    rope(edge.slice(5), (t) => 0.02 * smoothstep(0, 0.12, t) + 0.002, 7),
     cord,
   );
   addRollEnd(parts);
@@ -258,7 +258,7 @@ function addRollEnd(parts: PartBin): void {
   const end = rollAt(1);
   const along = alongRoll(end);
   const turns = (end.radius + LAP) / LAP - 1.15;
-  const steps = Math.round(turns * 30);
+  const steps = Math.round(turns * 24);
   /** `across` runs from the outer face of a turn (0) to its inner face (1). */
   const place = (turn: number, across: number, depth: number): Vector3 => {
     const angle = lapAngle(1) - turn * Math.PI * 2;
@@ -337,7 +337,13 @@ function holdRoll(parts: PartBin, end: RollSection, along: Vector3): void {
     scale: 1.2,
     detail: 1,
   });
-  strap(parts, spots, { ring, buckle: 'cam', buckleMeters: 0.3, bendMeters: 0.12 });
+  strap(parts, leadTo(spots, ring, 0.12), {
+    ring,
+    stitched: false,
+    buckle: 'cam',
+    buckleMeters: 0.3,
+    bendMeters: 0.06,
+  });
 }
 
 /** Webbing around the roll, tightened in a buckle in front. The rest of it hangs down. */
@@ -346,7 +352,7 @@ function addRollTie(parts: PartBin, tie: number): void {
   const from = Math.PI / 2 + 0.25;
   const overlap = 0.12 / section.radius;
   const total = Math.PI * 2 + overlap;
-  const steps = 30;
+  const steps = 20;
   const loop: Spot[] = Array.from({ length: steps + 1 }, (_, i) => {
     const turn = (i / steps) * total;
     const angle = from - turn;
@@ -409,7 +415,7 @@ function addLacing(parts: PartBin): void {
     point: at3(-half + 0.05, lerp(point.y, edge[i + 1]!.point.y, 0.5) + 0.05, half),
     normal: at3(0, 0, 1),
   }));
-  lacing(parts, edge, pins, { cordRadius: 0.013, toHoles: 'pin', detail: 0.55 });
+  lacing(parts, edge, pins, { cordRadius: 0.013, toHoles: 'pin', detail: 0.4 });
   const rear = Array.from({ length: count }, (_, i) =>
     cloakAt(0.985, lerp(0.055, 0.25, share(i)), 0.004),
   );
@@ -417,14 +423,17 @@ function addLacing(parts: PartBin): void {
     point: at3(half - 0.05, lerp(point.y, rear[i + 1]!.point.y, 0.5) + 0.05, -half),
     normal: at3(0, 0, -1),
   }));
-  lacing(parts, rear, rearPins, { cordRadius: 0.013, toHoles: 'pin', detail: 0.45 });
+  lacing(parts, rear, rearPins, { cordRadius: 0.013, toHoles: 'pin', detail: 0.3 });
 }
 
 function addStraps(parts: PartBin): void {
   for (const u of STRAPS_U.slice(1, -1)) {
     const isFront = u < 0.35;
-    const path = Array.from({ length: 31 }, (_, i) => cloakAt(u, i / 30, 0.004));
-    const hem = path[30]!;
+    const steps = isFront ? 28 : 20;
+    const path = Array.from({ length: steps + 1 }, (_, i) =>
+      cloakAt(u, i / steps, isFront ? 0.013 : 0.012),
+    );
+    const hem = path[steps]!;
     // From the hem each strap runs on to the edge of the frame, so the cloak is stretched, not hung.
     const foot = new Vector3(
       Math.max(-FRAME.halfX - 0.02, Math.min(0, hem.point.x + 0.6)),
@@ -433,12 +442,12 @@ function addStraps(parts: PartBin): void {
     );
     const pull = hem.point.clone().sub(foot);
     const across = pull.clone().cross(hem.normal);
-    const ring = deltaRing(parts, { foot, pull, across, detail: 0.6 });
-    strap(parts, path, {
+    const ring = deltaRing(parts, { foot, pull, across, detail: 0.4 });
+    strap(parts, leadTo(path, ring, 0.1), {
       stitched: false,
       ring,
       ...(isFront ? { buckle: 'cam' } : { foldBackMeters: 0 }),
-      bendMeters: 0.1,
+      bendMeters: 0.05,
       buckleMeters: 0.42,
     });
   }

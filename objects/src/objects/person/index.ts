@@ -148,8 +148,8 @@ export const definition: ObjectDefinition = {
       target: new Vector3(),
       halfAngle: 1.15,
       color: COLLAR_LIGHT,
-      intensity: 0.16 * lit,
-      sizeMeters: 0.12,
+      intensity: 0.12 * lit,
+      sizeMeters: 0.3,
     };
     const roomLamp = (face as MeshStandardMaterial).userData.surface.roomLamp as { value: Vector3 };
     const update = (time: number): void => {
