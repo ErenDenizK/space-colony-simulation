@@ -57,6 +57,7 @@ import { clamp, lerp, smoothstep } from '../core/math.ts';
 import type { Unseen } from '../core/planet/unseen.ts';
 import { RandomStream } from '../core/random.ts';
 import { AIR_TABLES, lightAtSite, type AirTables } from './air.ts';
+import { Eyes } from './eyes/eyes.ts';
 import { Bodies, type BodySight, type ShownBody } from './bodies.ts';
 import type { CloudMap } from './clouds.ts';
 import type { ModelMaterials } from './copies.ts';
@@ -547,6 +548,8 @@ export class Stage {
   private daylight = 0;
   /** What no eye can see around this planet, to be drawn into the scene. Null for the usual eye. */
   unseen: Unseen | null = null;
+  /** Other ways of seeing the same scene. */
+  readonly eyes: Eyes;
   /** Called when the picture would look different although nothing was asked of it. */
   onChange: () => void = () => {};
   /** Called when the graphics card refuses a program, so that something is missing in the picture. */
@@ -725,6 +728,7 @@ export class Stage {
       uMotions: MOTIONS.uniform,
     };
     this.materials = this.createMaterials();
+    this.eyes = new Eyes(this.renderer, this.shared, this.modelMaterials);
     this.nearGround = new NearGround(NEAR_HALF * 0.8, quality.nearStep);
 
     this.stars = this.createStars();
@@ -1833,7 +1837,7 @@ export class Stage {
 
     // Two towns share every image, each in its own part. The later steps look a little over the
     // border, so all parts of one image are finished before the next one begins.
-    const each = (target: WebGLRenderTarget, step: () => void): void => {
+    const each = (target: WebGLRenderTarget, step: (town: Town) => void): void => {
       for (const { town, from, to } of parts) {
         const left = Math.round(from * target.width);
         target.scissorTest = parts.length > 1;
@@ -1843,7 +1847,7 @@ export class Stage {
         this.float(town);
         this.findShoreStones(town, camera.position);
         this.shadeDeck(town, eye);
-        step();
+        step(town);
       }
     };
 
@@ -1922,7 +1926,11 @@ export class Stage {
     this.developMaterial.uniforms.uImage!.value = image.texture;
     this.developMaterial.uniforms.uGlowImage!.value = below.texture;
     this.draw(this.developMaterial, this.developed);
-    this.finishMaterial.uniforms.uImage!.value = this.developed!.texture;
+    const { eyes, scene } = this;
+    let seen = this.developed!.texture;
+    if (eyes.isOpen)
+      seen = eyes.draw({ scene, camera, image: seen, each }, (pass, to) => this.draw(pass, to));
+    this.finishMaterial.uniforms.uImage!.value = seen;
     (this.finishMaterial.uniforms.uTexel!.value as Vector2).set(1 / width, 1 / height);
     this.draw(this.finishMaterial, null);
   }

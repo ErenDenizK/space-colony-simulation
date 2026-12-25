@@ -281,6 +281,11 @@ export class Town {
     this.setLights(this.lights, null);
   }
 
+  /** What stands here, by row, with the people in their rooms at the end. */
+  get rows(): readonly Placement[] {
+    return this.placements;
+  }
+
   /** Makes this town the one that everything drawn from now on belongs to. */
   hold(): void {
     for (const [name, value] of Object.entries(this.own)) this.tools.shared[name]!.value = value;
