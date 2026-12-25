@@ -76,6 +76,22 @@ export function mostParts({ state, facts }: ColonyContext): number {
   return Math.min(scrap / share, material / (MATERIAL_PER_PART * (1 - share)));
 }
 
+/** Years of upkeep for which a sinking platform keeps its scrap (invented). */
+const SCRAP_YEARS = 5;
+
+/**
+ * Scrap that nobody will make parts of for years, in kilograms: without a workshop all of it,
+ * and without a foundry what the building material in store is too little for.
+ */
+export function idleScrap({ state }: ColonyContext, yearlyParts: number): number {
+  const { scrap, material } = state.stocks;
+  if (standing(state, 'workshop').length === 0) return scrap;
+  const share = metalShare(state);
+  const mixed =
+    standing(state, 'foundry').length > 0 ? Infinity : material / (MATERIAL_PER_PART * (1 - share));
+  return Math.max(0, scrap - share * Math.min(SCRAP_YEARS * yearlyParts, mixed));
+}
+
 /** Makes spare parts, and takes what they are made of out of the stores. */
 export function makeParts({ state, facts }: ColonyContext, parts: number): void {
   if (hasOre(facts)) {
