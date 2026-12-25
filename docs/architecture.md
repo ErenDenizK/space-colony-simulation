@@ -50,6 +50,20 @@ An experiment holds dated interventions, and one of them, `other-luck`, lets cha
 
 `questions.ts` turns interventions into sentences that a visitor can ask, and into a short text for the address. `compare.ts` reads the records of both futures: where they part, which store differed most, and what twenty lucks have in common.
 
+### The shared colony
+
+One colony lives by the real calendar and is the same for everybody. `src/core/shared.ts` says what day it is there at a real moment, and `SharedLife` lets it live up to that day and never further. It has no clock of its own: whoever asks says what time it is. `tools/shared.ts` stores the whole state at each release as a checkpoint, and the new code goes on from there. See [decision 0018](decisions/0018-the-shared-colony.md). Until `begins` in `shared/colony.json` holds a date, only `?shared=rehearsal` shows one.
+
+**Every change of results, or of the shape of the state, needs a step.** That holds for a new part of `ColonyState` as well as for a number in a rule. Several changes that are merged together can share one step:
+
+1. Raise `RULES_VERSION` in `engine.ts` from n to n + 1.
+2. Add `UPGRADES[n]` in `src/core/colony/upgrade.ts`. It gives every new part of the state a value for a colony that has lived without it, and never touches what has happened.
+3. Commit, and then run `node tools/shared.ts fixture`. It stores a colony of the new rules under the name of that commit.
+
+`test/core/shared.test.ts` fails if somebody forgets. It compares the fingerprint of a rehearsal, and it lives on with a stored colony of every earlier version.
+
+`src/app/shared.ts` holds what the page needs during a visit, and `visit-words.ts` the sentences for somebody who comes back. A town that still grows keeps every house in its place, so `ColonyView.grow` takes in a later state while the eye stays where it is.
+
 ## The picture
 
 ### One frame of reference
@@ -95,7 +109,7 @@ The ground has two materials, and only planets with a sea get the one that can d
 
 The simulation fixes the latitude and leaves the longitude open. `site.ts` looks for the strongest feature at that latitude, a coast or a wall of rock, and decides which way the town faces. The ground right below the buildings is eased to a gentle slope, and a small map of its heights lets banked soil follow it.
 
-`settlement.ts` gives every building a place that it keeps for the whole run. Homes stand in lanes, a ring, a strand along the water, rows, yards, or a street. The wind, the cold, the air, and what the town lies against decide which. On a cloud planet they stand on decks, and new decks join at the sides and behind, so that the way down to the first homes stays free.
+`settlement.ts` gives every building a place that it keeps for the whole run. While nobody knows how a colony goes on, room is kept for the heap and the stones to come (`ROOM`). Homes stand in lanes, a ring, a strand along the water, rows, yards, or a street. The wind, the cold, the air, and what the town lies against decide which. On a cloud planet they stand on decks, and new decks join at the sides and behind, so that the way down to the first homes stays free.
 
 ### Two futures in one picture
 

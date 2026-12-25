@@ -23,6 +23,8 @@ An entry is a few lines: what happened, why, and what it cost or saved. Name the
 - **Lives found a fault that charts had not.** The page can now tell one life from first to last. The first one read: a partner dies of hunger, days later there is a new partner, who dies of hunger too. The rule for couples knew nothing of grief or famine. Read the record as somebody's life, not as a table.
 - **One pair of futures says little.** In 3 of 20 trials the pair in the picture said the opposite of twenty others. The page now shows both: the pair, because it can be watched, and twenty lucks, because they can be believed.
 - **Saving a file stopped a recording, again.** The remedy is a script now and not another sentence: every recording runs from a frozen copy.
+- **Two merged parts of the state had no version.** Signs and motions brought new fields into `ColonyState`, and nothing complained until a stored colony of the old rules met them. The test that lives on with stored colonies failed at once. Every change of the shape needs a step, not only a change of the results.
+- **Houses that "never move" moved.** The plan of a town was tested only with houses on flat ground. With stones, a heap, and rocks, five houses jumped after the first deaths, because the plan followed from the last state. A test of a promise needs everything in it that the picture has.
 
 ## 2026-12-25: Batch 1, the working foundation
 
