@@ -1,7 +1,7 @@
 /** Diseases of the crops. Beds full of one plant fall ill together. */
 
 import { chanceWithin } from '../../random.ts';
-import { luck, record, structuresOf } from '../colony.ts';
+import { isSpared, luck, record, structuresOf } from '../colony.ts';
 import { STEP_DAYS, type ColonySystem } from '../types.ts';
 
 const DISEASES: readonly string[] = [
@@ -41,7 +41,7 @@ export const farmSystem: ColonySystem = {
       farm.blight = null;
     }
     if (farm.spores && state.clock.day >= farm.spores.endDay) farm.spores = null;
-    if (farm.blight) return;
+    if (farm.blight || isSpared(context)) return;
     const beds = structuresOf(state, 'greenhouse').length;
     if (beds === 0) return;
     const random = luck(context, 'blight');

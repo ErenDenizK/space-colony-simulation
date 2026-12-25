@@ -2,11 +2,9 @@
 
 import { clamp } from '../../math.ts';
 import { isDug } from '../../planet/physics.ts';
-import { living, luck, record } from '../colony.ts';
+import { living, record } from '../colony.ts';
 import { mainLoss } from '../burden.ts';
-import { breakStructure } from '../trouble.ts';
 import type { ColonyContext, ColonySystem, EventCause } from '../types.ts';
-import { isDue } from './environment.ts';
 import { dailyNeeds } from './life-support.ts';
 
 const SAMPLE_STEPS = 10;
@@ -123,24 +121,6 @@ function markMilestones(context: ColonyContext): void {
   }
 }
 
-function applyInterventions(context: ColonyContext): void {
-  const { state, experiment } = context;
-  for (const item of experiment.interventions) {
-    if (item.kind !== 'break-machine' || !isDue(context, item.day)) continue;
-    const machines = state.structures.filter(
-      (structure) => structure.status === 'working' && structure.kind !== 'house',
-    );
-    if (machines.length === 0) continue;
-    const target = luck(context, 'sabotage').pick(machines);
-    breakStructure(
-      context,
-      target,
-      [{ fact: 'You broke it.' }],
-      `Something inside ${target.kind.replace('-', ' ')} ${target.number} snaps.`,
-    );
-  }
-}
-
 function closeStory(context: ColonyContext): void {
   const { state } = context;
   if (living(state).length > 0) return;
@@ -175,7 +155,6 @@ export const chronicleSystem: ColonySystem = {
   writes: ['history', 'site', 'structures', 'people', 'society', 'log', 'outcome'],
   step(context) {
     const { state } = context;
-    applyInterventions(context);
     watchDeposit(context);
     if (state.clock.step % SAMPLE_STEPS === 0) {
       takeSample(context);

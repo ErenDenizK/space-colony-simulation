@@ -6,6 +6,7 @@ import { FLOATING_MATERIAL_SHARE, STRUCTURE_TYPES, type StructureType } from './
 import {
   DAYS_PER_YEAR,
   RESOURCES,
+  STEP_DAYS,
   type ColonyContext,
   type ColonyEvent,
   type ColonyState,
@@ -39,16 +40,45 @@ export function fate(
   return new RandomStream(experiment.seed, experiment.planet.id, purpose, ...rest);
 }
 
+/** The seed that chance follows now. It changes where a visitor asked for other luck. */
+function seedNow({ experiment, state }: ColonyContext): KeyPart {
+  const other = experiment.interventions.findLast(
+    (item) => item.kind === 'other-luck' && item.day < state.clock.day,
+  );
+  return other?.kind === 'other-luck' ? `${experiment.seed}/${other.seed}` : experiment.seed;
+}
+
 /** Random numbers for one purpose, one entity, and the current step. */
 export function luck(context: ColonyContext, purpose: string, ...rest: KeyPart[]): RandomStream {
-  return fate(context.experiment, purpose, context.state.clock.step, ...rest);
+  const { experiment, state } = context;
+  return new RandomStream(
+    seedNow(context),
+    experiment.planet.id,
+    purpose,
+    state.clock.step,
+    ...rest,
+  );
 }
 
 /** Random numbers for many entities in the current step: the same as `luck` for each of them. */
 export function luckOfEach(context: ColonyContext, purpose: string): (id: number) => RandomStream {
-  const { seed, planet } = context.experiment;
-  const beginning = openKey(seed, planet.id, purpose, context.state.clock.step);
+  const { planet } = context.experiment;
+  const beginning = openKey(seedNow(context), planet.id, purpose, context.state.clock.step);
   return (id) => RandomStream.after(beginning, id);
+}
+
+/** Whether an intervention falls into this step. Those of the landing day belong to the first. */
+export function isDue(context: ColonyContext, day: number): boolean {
+  const now = context.state.clock.day;
+  const due = Math.max(day, 1);
+  return due > now - STEP_DAYS && due <= now;
+}
+
+/** Whether a visitor wants chance to bring nothing in this step. */
+export function isSpared(context: ColonyContext): boolean {
+  return context.experiment.interventions.some(
+    (item) => item.kind === 'spare' && isDue(context, item.day),
+  );
 }
 
 /**

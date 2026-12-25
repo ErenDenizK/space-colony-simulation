@@ -7,6 +7,8 @@ import { seasonOn } from '../../planet/seasons.ts';
 import {
   countOf,
   currentHome,
+  isDue,
+  isSpared,
   living,
   luck,
   record,
@@ -128,7 +130,8 @@ function runStorms(context: ColonyContext): void {
   );
   const random = luck(context, 'storm');
   const rate = facts.stormsPerYear * environment.dustFactor;
-  if (!ordered && !random.chance(chanceWithin(rate, STEP_DAYS))) return;
+  const comes = random.chance(chanceWithin(rate, STEP_DAYS)) && !isSpared(context);
+  if (!ordered && !comes) return;
 
   // Most storms are small. A rare one hides the sky for a season.
   const strength = clamp(exp(random.normal(-0.15, 0.5)), 0.4, 2.8);
@@ -184,18 +187,12 @@ export function describeRate(perYear: number): string {
   return `once in ${Math.max(2, Math.round(1 / Math.max(perYear, 1e-3)))} years`;
 }
 
-/** Whether an intervention falls into this step. Those of the landing day belong to the first. */
-export function isDue(context: ColonyContext, day: number): boolean {
-  const now = context.state.clock.day;
-  const due = Math.max(day, 1);
-  return due > now - STEP_DAYS && due <= now;
-}
-
 function runFlares(context: ColonyContext): void {
   const { state, facts } = context;
   if (!facts.star) return;
   const random = luck(context, 'flare');
-  if (!random.chance(chanceWithin(facts.star.strongFlaresPerYear, STEP_DAYS))) return;
+  if (isSpared(context) || !random.chance(chanceWithin(facts.star.strongFlaresPerYear, STEP_DAYS)))
+    return;
   const strength = exp(random.normal(0, 1.1));
   const column = (facts.site.pressureBar * 100_000) / facts.gravity / 10;
   const magnetic = clamp(context.experiment.planet.parameters.magneticField, 0, 1);
@@ -267,7 +264,7 @@ function runQuakes(context: ColonyContext): void {
   const { state, facts } = context;
   if (facts.site.kind === 'floating') return;
   const random = luck(context, 'quake');
-  if (!random.chance(chanceWithin(facts.quakesPerYear, STEP_DAYS))) return;
+  if (isSpared(context) || !random.chance(chanceWithin(facts.quakesPerYear, STEP_DAYS))) return;
   const strength = exp(random.normal(-0.6, 0.9));
   if (strength < 0.7) return;
   const cracked = state.structures.filter((structure) => {
@@ -297,7 +294,7 @@ function runQuakes(context: ColonyContext): void {
 function runImpacts(context: ColonyContext): void {
   const { state, facts } = context;
   const random = luck(context, 'impact');
-  if (!random.chance(chanceWithin(facts.impactsPerYear, STEP_DAYS))) return;
+  if (isSpared(context) || !random.chance(chanceWithin(facts.impactsPerYear, STEP_DAYS))) return;
   const targets = state.structures.filter((structure) => structure.status === 'working');
   if (targets.length === 0) return;
   const target = random.pick(targets);

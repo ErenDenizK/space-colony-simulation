@@ -7,6 +7,7 @@ import {
   countOf,
   endLife,
   fate,
+  isSpared,
   living,
   luck,
   move,
@@ -24,7 +25,6 @@ import {
   type EventCause,
   type Person,
 } from '../types.ts';
-import { isDue } from './environment.ts';
 import { yearlyUpkeep } from './industry.ts';
 import { WORKING_AGE } from './labor.ts';
 import { bestGenerator, missingBackup } from './planner.ts';
@@ -67,9 +67,15 @@ function updateSupport(context: ColonyContext): void {
     (mood - supply.support) * 0.12 * years +
     0.06 * Math.sqrt(years) * luck(context, 'support').normal();
   supply.support = clamp(supply.support, 0, 1);
+  if (
+    experiment.interventions.some(
+      (item) => item.kind === 'keep-ships' && item.day <= state.clock.day,
+    )
+  )
+    return;
   const rate = 0.016 + 0.1 * Math.max(0, 0.5 - supply.support);
   const random = luck(context, 'support-cut');
-  if (!random.chance(chanceWithin(rate, STEP_DAYS))) return;
+  if (isSpared(context) || !random.chance(chanceWithin(rate, STEP_DAYS))) return;
   const forGood = random.chance(0.22);
   const interval = experiment.planet.parameters.supplyIntervalYears;
   const missed = Math.max(
@@ -160,7 +166,7 @@ function unload(context: ColonyContext, capacity: number): string {
  * Children without living parents join another party, so that nobody small is left behind.
  * Parties with children come first.
  */
-function travelParties(context: ColonyContext, people: readonly Person[]): Person[][] {
+export function travelParties(context: ColonyContext, people: readonly Person[]): Person[][] {
   const { state } = context;
   const isAdult = (person: Person): boolean => ageYears(state, person) >= WORKING_AGE;
   const partyOf = new Map<number, Person[]>();
@@ -273,7 +279,8 @@ function welcome(context: ColonyContext, capacity: number): number {
   return seats;
 }
 
-function receiveShip(context: ColonyContext, ordered: boolean): void {
+/** Lands an ordinary ship, or loses it on the way down. */
+export function receiveShip(context: ColonyContext, ordered: boolean): void {
   const { state, experiment } = context;
   const capacity =
     experiment.planet.parameters.supplyCargoTonnes * 1000 * landedShare(context.facts.gravity);
@@ -281,7 +288,7 @@ function receiveShip(context: ColonyContext, ordered: boolean): void {
   const waited = state.log.findLast(
     (event) => event.kind === 'support-changed' || event.kind === 'ship-arrived',
   );
-  if (random.chance(LANDING_LOSS)) {
+  if (!ordered && !isSpared(context) && random.chance(LANDING_LOSS)) {
     record(state, {
       kind: 'ship-lost',
       weight: 2,
@@ -320,14 +327,9 @@ export const supplySystem: ColonySystem = {
   reads: ['clock', 'structures', 'power', 'labor', 'environment', 'site'],
   writes: ['supply', 'people', 'counters', 'stocks', 'flows', 'society', 'log'],
   step(context) {
-    const { state, experiment } = context;
+    const { state } = context;
     if (living(state).length === 0) return;
     updateSupport(context);
-    if (
-      experiment.interventions.some((item) => item.kind === 'send-ship' && isDue(context, item.day))
-    ) {
-      receiveShip(context, true);
-    }
     if (state.supply.nextShipDay === null || state.clock.day < state.supply.nextShipDay) return;
     scheduleNext(context);
     receiveShip(context, false);

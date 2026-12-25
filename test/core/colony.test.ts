@@ -1,10 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { foundColony, runColony, stepColony, SYSTEMS } from '../../src/core/colony/engine.ts';
+import {
+  continueColony,
+  foundColony,
+  runColony,
+  runColonyUntil,
+  stepColony,
+  SYSTEMS,
+} from '../../src/core/colony/engine.ts';
 import { traceCauses, writeReport } from '../../src/core/colony/report.ts';
 import {
   RESOURCES,
   type ColonyContext,
   type Experiment,
+  type Intervention,
   type StatePart,
 } from '../../src/core/colony/types.ts';
 import { createExperiment } from '../../src/core/experiment.ts';
@@ -165,8 +173,13 @@ describe('the contract of the systems', () => {
 });
 
 describe('interventions', () => {
+  const base = createExperiment(findPreset('trappist-1e'), 1, {}, 12);
+  const logUntil = (run: ColonyContext, day: number): string =>
+    JSON.stringify(run.state.log.filter((event) => event.day < day));
+  const people = (run: ColonyContext): number =>
+    run.state.people.filter((person) => person.end === null).length;
+
   it('take effect on their day and are named as the cause', () => {
-    const base = createExperiment(findPreset('trappist-1e'), 1, {}, 12);
     const context = runColony({
       ...base,
       interventions: [
@@ -179,10 +192,63 @@ describe('interventions', () => {
       event.causes.flatMap((cause) => ('fact' in cause ? [cause.fact] : [])),
     );
     expect(facts).toContain('You sent this ship.');
-    expect(facts).toContain('You broke it.');
-    const untouched = runColony(base);
-    const until = (run: ColonyContext): string =>
-      JSON.stringify(run.state.log.filter((event) => event.day < 400));
-    expect(until(context)).toBe(until(untouched));
+    expect(facts).toContain('You changed this.');
+    expect(logUntil(context, 400)).toBe(logUntil(runColony(base), 400));
+  });
+
+  it('go on from a copy exactly as from the landing', () => {
+    const fork = 1500;
+    const changed: Experiment = {
+      ...base,
+      interventions: [
+        { day: fork + 10, kind: 'send-ship', people: 9 },
+        { day: fork, kind: 'other-luck', seed: 3 },
+      ],
+    };
+    const half = runColonyUntil(base, fork);
+    const before = JSON.stringify(half.state);
+    const continued = continueColony(half, changed);
+    expect(JSON.stringify(continued.state)).toBe(JSON.stringify(runColony(changed).state));
+    // The copy can be used again.
+    expect(JSON.stringify(half.state)).toBe(before);
+  });
+
+  it('change the future and never the past', () => {
+    const fork = 2000;
+    const plain = runColony(base);
+    const other = runColony({
+      ...base,
+      interventions: [{ day: fork, kind: 'other-luck', seed: 1 }],
+    });
+    expect(logUntil(other, fork)).toBe(logUntil(plain, fork));
+    expect(logUntil(other, Infinity)).not.toBe(logUntil(plain, Infinity));
+  });
+
+  it('bring, take, and burn what they say, and balance the books', () => {
+    const fork = 1500;
+    const half = runColonyUntil(base, fork);
+    const after = (item: Intervention): ColonyContext => {
+      const context = { ...half, state: structuredClone(half.state) };
+      context.experiment = { ...base, interventions: [item] };
+      stepColony(context);
+      return context;
+    };
+    const day = fork + 5;
+    const plain = after({ day, kind: 'other-luck', seed: 1 });
+    expect(people(after({ day, kind: 'send-ship', people: 9 }))).toBe(people(plain) + 9);
+    const gone = people(plain) - people(after({ day, kind: 'send-home', share: 0.5 }));
+    expect(gone).toBeGreaterThan(people(plain) * 0.35);
+    expect(gone).toBeLessThanOrEqual(people(plain) * 0.5 + 1);
+    const burned = after({ day, kind: 'burn-stores' });
+    expect(burned.state.stocks.parts).toBeLessThan(plain.state.stocks.parts * 0.1);
+    const lost = Object.values(burned.state.flows).reduce((sum, flow) => sum + flow.parts, 0);
+    expect(lost).toBeCloseTo(burned.state.stocks.parts, 3);
+    const ended = after({ day, kind: 'end-ships' });
+    expect(ended.state.supply.nextShipDay).toBeNull();
+    const worn = half.state.structures.find(
+      (one) => one.condition < 0.9 && one.status === 'working',
+    )!;
+    const renewed = after({ day, kind: 'renew', structure: worn.id });
+    expect(renewed.state.structures[worn.id]!.condition).toBeGreaterThan(0.95);
   });
 });

@@ -23,6 +23,7 @@ import { environmentSystem } from './systems/environment.ts';
 import { farmSystem } from './systems/farm.ts';
 import { healthSystem } from './systems/health.ts';
 import { industrySystem, yearlyUpkeep } from './systems/industry.ts';
+import { interventionSystem } from './systems/interventions.ts';
 import { laborSystem } from './systems/labor.ts';
 import { lifeSupportSystem } from './systems/life-support.ts';
 import { buoyancy, liftSystem } from './systems/lift.ts';
@@ -50,6 +51,7 @@ export const RULES_VERSION = 11;
 
 /** Every system, in the order in which it runs. A new system is one more line. */
 export const SYSTEMS: readonly ColonySystem[] = [
+  interventionSystem,
   environmentSystem,
   supplySystem,
   laborSystem,
@@ -304,7 +306,22 @@ function finishAlive(context: ColonyContext): void {
 
 /** Runs an experiment from the landing to its end. */
 export function runColony(experiment: Experiment): ColonyContext {
+  return runColonyUntil(experiment, Infinity);
+}
+
+/** Runs an experiment from the landing to the last step that does not go past a day. */
+export function runColonyUntil(experiment: Experiment, day: number): ColonyContext {
   const context = foundColony(experiment);
+  while (!context.state.outcome && context.state.clock.day + STEP_DAYS <= day) stepColony(context);
+  return context;
+}
+
+/**
+ * Lives on from a copy of a moment to the end. The new experiment has to share the past of the
+ * old one, so it may differ only in interventions after that moment.
+ */
+export function continueColony(from: ColonyContext, experiment: Experiment): ColonyContext {
+  const context = { experiment, facts: from.facts, state: structuredClone(from.state) };
   while (!context.state.outcome) stepColony(context);
   return context;
 }

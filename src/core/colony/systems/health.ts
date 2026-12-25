@@ -5,6 +5,7 @@ import { chanceWithin, happensWithin } from '../../random.ts';
 import {
   ageYears,
   eventsOf,
+  isSpared,
   living,
   luck,
   luckOfEach,
@@ -215,7 +216,8 @@ function runOutbreak(context: ColonyContext, people: readonly Person[], care: nu
   const fresh = lastShip && state.clock.day - lastShip.day < 60 ? 3 : 1;
   const rate = 0.045 * Math.sqrt(people.length / 30) * crowding * crowding * fresh;
   const random = luck(context, 'outbreak');
-  if (people.length < 8 || !random.chance(chanceWithin(rate, STEP_DAYS))) return null;
+  if (people.length < 8 || isSpared(context) || !random.chance(chanceWithin(rate, STEP_DAYS)))
+    return null;
 
   let name = random.pick(ILLNESSES);
   const severity = random.uniform();

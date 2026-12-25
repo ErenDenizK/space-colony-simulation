@@ -22,10 +22,28 @@ export interface ColonyParameters {
 }
 
 /** Something that a visitor does to an experiment on a given day. */
-export interface Intervention {
-  day: number;
-  kind: 'send-ship' | 'start-storm' | 'break-machine';
-}
+export type Intervention = { day: number } & (
+  | {
+      /** Without people and tonnes, an ordinary ship lands with whatever is needed most. */
+      kind: 'send-ship';
+      people?: number;
+      /** Spare parts and electronics. */
+      tonnes?: number;
+    }
+  /** From this day on, no ship comes any more, or none is ever canceled. */
+  | { kind: 'end-ships' | 'keep-ships' }
+  /** A share of the people, from 0 to 1, goes home. */
+  | { kind: 'send-home'; share: number }
+  /** All spare parts and electronics in the stores are gone. */
+  | { kind: 'burn-stores' }
+  /** A structure is as good as new. */
+  | { kind: 'renew'; structure: number }
+  /** What chance brings on this day does not happen. */
+  | { kind: 'spare' }
+  | { kind: 'start-storm' | 'break-machine' }
+  /** From this day on, chance falls out differently. The past stays as it was. */
+  | { kind: 'other-luck'; seed: number }
+);
 
 /** Everything that is needed to repeat a run exactly. */
 export interface Experiment {
