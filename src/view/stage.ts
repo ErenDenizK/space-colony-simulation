@@ -21,6 +21,7 @@ import {
   HalfFloatType,
   InstancedBufferAttribute,
   InstancedBufferGeometry,
+  InstancedMesh,
   LessEqualCompare,
   LinearFilter,
   LinearMipmapLinearFilter,
@@ -59,6 +60,7 @@ import { AIR_TABLES, lightAtSite, type AirTables } from './air.ts';
 import { Bodies, type BodySight, type ShownBody } from './bodies.ts';
 import type { CloudMap } from './clouds.ts';
 import type { ModelMaterials } from './copies.ts';
+import { takeFirstCorner } from './first-corner.ts';
 import { feelUniforms } from './floor.ts';
 import { showUnseen, unseenUniforms } from './unseen.ts';
 import { UNSEEN_FRAGMENT } from './shaders/unseen.ts';
@@ -489,6 +491,8 @@ export class Stage {
   private readonly depths = new Group();
   private readonly lines = new Group();
   private readonly modelMaterials = new Map<ObjectModel, ModelMaterials>();
+  /** Its program is made after the first picture, or else the first collapse would wait for it. */
+  private torn: { material: RawShaderMaterial; isMade: boolean } | null = null;
   private readonly towns = new Set<Town>();
   /** The settlement, and the only one unless two futures are compared. */
   readonly town: Town;
@@ -545,6 +549,7 @@ export class Stage {
       alpha: false,
       powerPreference: 'high-performance',
     });
+    takeFirstCorner(this.renderer.getContext());
     this.renderer.autoClear = false;
     this.renderer.setClearColor(0x000000, 0);
     this.renderer.info.autoReset = false;
@@ -558,6 +563,7 @@ export class Stage {
     };
     // The graphics card may drop everything. three.js uploads it again, but not what was drawn once.
     canvas.addEventListener('webglcontextrestored', () => {
+      takeFirstCorner(this.renderer.getContext());
       for (const town of this.towns) town.forget();
     });
 
@@ -824,6 +830,8 @@ export class Stage {
     if (known) return known;
     const made = this.objectMaterials(model);
     this.modelMaterials.set(model, made);
+    // All buildings share one program. Nothing breaks among what stands inside of them.
+    if (!model.hosted) this.torn ??= { material: made.torn, isMade: false };
     return made;
   }
 
@@ -1113,9 +1121,10 @@ export class Stage {
     } as const;
     return {
       solid: material({}),
-      bars: material({ BAR: 'NEAR' }),
-      lines: material({ BAR: 'FAR' }, { ...over, depthWrite: true }),
-      films: material({ FILM: 1 }, over),
+      torn: material({ TORN: 1 }),
+      bars: material({ BAR: 'NEAR', TORN: 1 }),
+      lines: material({ BAR: 'FAR', TORN: 1 }, { ...over, depthWrite: true }),
+      films: material({ FILM: 1, TORN: 1 }, over),
       depth: this.materials.objectDepth,
       hidden: this.materials.hidden,
     };
@@ -1751,6 +1760,11 @@ export class Stage {
       renderer.clear(true, true, false);
       renderer.render(this.scene, camera);
     });
+    if (this.torn && !this.torn.isMade) {
+      const one = new InstancedMesh(new BufferGeometry(), this.torn.material, 1);
+      renderer.compile(one, camera, this.scene);
+      this.torn.isMade = true;
+    }
 
     shared.uDepth!.value = this.sceneTarget.depthTexture;
     // Where the world is a point, its air is thinner than a pixel.
