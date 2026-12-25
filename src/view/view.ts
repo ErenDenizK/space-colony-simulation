@@ -15,7 +15,14 @@ import {
   type Whereabouts,
 } from './camera/camera.ts';
 import type { EyeKind } from './eyes/eyes.ts';
-import { clearOf, descentPose, restOn, type DescentPath, type Obstacle } from './descent.ts';
+import {
+  beforeStar,
+  clearOf,
+  descentPose,
+  restOn,
+  type DescentPath,
+  type Obstacle,
+} from './descent.ts';
 import { objectModel, type ObjectKind } from './objects/catalog.ts';
 import { HOUSES } from './objects/homes.ts';
 import type { ErrandKind } from './errands.ts';
@@ -52,6 +59,18 @@ const ASKS_FROM = 0.4;
 export interface OnCanvas {
   x: number;
   y: number;
+}
+
+/** Something in the town that a tool looks for. */
+export interface Wanted {
+  /** Without a kind, it is the house that the descent ends at. */
+  kind?: ObjectKind;
+  /** Which one of that kind, from 0. Negative numbers count from the last one. */
+  nth?: number;
+  /** Counts only houses whose version has this in its name. */
+  like?: string;
+  /** The number of its structure in the record, instead of `nth`. */
+  id?: number;
 }
 
 /** What is written and drawn over the picture outside, already placed on the canvas. */
@@ -212,8 +231,10 @@ export class ColonyView {
     if (!place) throw new Error('Set a world first.');
     const [before] = this.colonies;
     const next = new ShownColony(place, this.stage.town, state, true);
-    if (before) next.succeed(before);
-    else {
+    if (before) {
+      next.succeed(before);
+      before.dispose();
+    } else {
       this.visited.clear();
       this.storms.length = 0;
     }
@@ -351,16 +372,14 @@ export class ColonyView {
     return this.lead?.litHomes ?? 0;
   }
 
-  /**
-   * Where the first thing of a kind stands. Without a kind, the house that the descent ends at.
-   * With `like`, only houses count whose version has that in its name.
-   */
-  placeOf(kind?: ObjectKind, nth = 0, like = ''): Placement | undefined {
+  /** Where something stands, for tools. */
+  placeOf({ kind, nth = 0, like = '', id }: Wanted): Placement | undefined {
     const { lead } = this;
     if (kind)
       return lead?.plan.placements
         .filter((p) => p.kind === kind && (HOUSES[p.variant] ?? '').includes(like))
-        .at(nth);
+        .filter(({ structure }) => id === undefined || structure === id)
+        .at(id === undefined ? nth : 0);
     return lead?.target ? lead.plan.placements[lead.target.placement] : undefined;
   }
 
@@ -410,7 +429,9 @@ export class ColonyView {
           p.kind === 'wind-turbine' ||
           p.kind === 'raft' ||
           p.kind === 'raft-link' ||
-          p.kind === 'raft-stand'
+          p.kind === 'watch-spar' ||
+          p.kind === 'spar-walk' ||
+          p.kind === 'name-plate'
         )
           continue;
         const model = objectModel(p.kind, p.variant);
@@ -425,9 +446,13 @@ export class ColonyView {
     const [first] = this.colonies;
     // Beside another future, both heaps lie at one place, and the eye stands on the higher one.
     const heap = Math.max(...this.colonies.map((colony) => colony.heap));
-    // Once nobody is left, there is nobody on the bench either. The eye goes down to the stones.
-    const among = this.colonies.length === 1 && first!.deserted;
+    // Once nobody is left, there is nobody on the bench either. The eye goes down to the stones, and
+    // a floating town has none.
+    const among = this.colonies.length === 1 && first!.deserted && !first!.plan.watch;
     const stand = first?.lookout(heap, among);
+    const bend = lead?.target ? lead.bendTo(lead.target.placement) : null;
+    const ring =
+      world.look.cloudWorld && facts.star && stand ? beforeStar(star, stand, window) : null;
     if (among !== this.among && this.path && this.position > 0.02) {
       this.oldPath = this.path;
       this.turned = 0;
@@ -443,6 +468,8 @@ export class ColonyView {
       radius: world.look.radius,
       airTop: world.look.airTop,
       floating: world.look.cloudWorld,
+      ...(bend ? { bend } : {}),
+      ...(ring ? { ring } : {}),
       ...(this.around?.rise ? { rise: this.around.rise } : {}),
       ground: (x, z) => groundAt(world, terrain, x, z),
     });

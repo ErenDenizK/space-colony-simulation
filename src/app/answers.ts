@@ -5,7 +5,7 @@
  * is how the picture reads it, as it does for the lamps in the rooms.
  */
 
-import { countOf, listOf, structureName } from '../core/colony/colony.ts';
+import { countOf, listOf, structureName, tradeOn } from '../core/colony/colony.ts';
 import { tiesOf } from '../core/colony/ties.ts';
 import {
   DAYS_PER_YEAR,
@@ -137,7 +137,7 @@ class Words {
       case 'repair': {
         const broken = this.state.structures[(to as { structure: number }).structure]!;
         const since = broken.timeline.findLast((change) => change.day <= day)!.day;
-        return `${person.name}, ${person.occupation}, ${goes} ${structureName(broken)}${company}. It broke ${ago(day - since)}.`;
+        return `${person.name}, ${tradeOn(person, day)}, ${goes} ${structureName(broken)}${company}. It broke ${ago(day - since)}.`;
       }
       case 'newborn': {
         const where = this.place((to as { structure: number }).structure);
@@ -165,7 +165,8 @@ class Words {
       }
       case 'work': {
         const where = this.place((to as { structure: number }).structure);
-        const trade = person.occupation ? TRADES[person.occupation] : 'works';
+        const occupation = tradeOn(person, day);
+        const trade = occupation ? TRADES[occupation] : 'works';
         return `${name} ${trade}, and ${goes} ${where}${company}.`;
       }
       case 'home':

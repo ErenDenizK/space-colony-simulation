@@ -106,7 +106,7 @@ Three fields need a line elsewhere, but only if you choose so:
 - `draws: 'by load'` means that `measurePowerDemand` in `systems/power.ts` reckons its power.
 - `aloneAsSource` makes it a generator, and `generatorOutput` in `systems/power.ts` says how much it gives.
 
-Building, repair, wear, quakes, fire, nitrogen, lift, its lamps, and its place in town follow from the entry. Two lists in the picture are for finer things: `UNITS` in `src/view/settlement.ts` if it is many things side by side, and `WORKPLACES` in `src/view/errands.ts` if people should be seen on their way to it.
+Building, repair, wear, quakes, fire, nitrogen, lift, retreat, its lamps, and its place in town follow from the entry. Two lists in the picture are for finer things: `UNITS` in `src/view/settlement.ts` if it is many things side by side, and `WORKPLACES` in `src/view/errands.ts` if people should be seen on their way to it.
 
 **It is complete** when `test/core/structures.test.ts` passes. It fails for a structure that nobody ever builds, that draws no power, or that does nothing.
 
@@ -271,6 +271,10 @@ What happened to a town stays visible in it. `marks.ts` reads the finished run a
 Fires, quakes, and impacts leave something on the ground where they struck. `traces.ts` reads their days and buildings from the log and answers what still lies there on any day: soot in front of each opening, a crack that runs under the building and on up its wall, a crater at the wall of what was hit, with the blocks around it. How long each lasts follows from the footing of the world. Drifts, rain, and snow fill a hollow by its depth and hide a film of soot by the year. Without air nothing does, and all of it stays ([decision 0032](decisions/0032-what-disasters-leave.md)). Whoever points at soot or a crater gets the answer of the building that was hit.
 
 The traces are drawn into the map of the ground (`ground-map.ts`) by the program that draws drifts, so they cost no texture and no program. The channel for damp ground says below 0 how black it is. A crack on a wall and the one in the ground follow one function, `crackLine`.
+
+### What feet and weight do to the ground
+
+`ways.ts` lays the net of ways and counts who uses each of them. `prints.ts` turns the last walks into single prints and wheel tracks, which go into the tiles of `floor.ts`. `settling.ts` answers how deep a way, a bowl before a step, and the foot of a building lie on this world (`treadOf`), and what is left of them after some years without anybody (`tracesAfter`). `contact.ts` measures where each mesh touches the ground, so that banks follow the real wall and not its box. All of it lands in the map of the ground, which the mesh, the light, and the bodies of walkers read ([decision 0034](decisions/0034-where-people-tread.md)).
 
 ### Storms
 
