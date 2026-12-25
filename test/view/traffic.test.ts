@@ -122,8 +122,7 @@ describe('people outside', () => {
       },
       () => 30,
     );
-    // Rovers drive to the end of their track first.
-    expect(walkers(traffic, 2)).toEqual([]);
+    expect(traffic.at(2)).toEqual([]);
     expect(traffic.at(1e5)).toEqual([]);
   });
 });
