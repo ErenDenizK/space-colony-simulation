@@ -420,6 +420,14 @@ export function tellBoth(
 
 /** Seconds that the years between the moments take, all together. */
 const TRAVEL_SECONDS = 24;
+/**
+ * After the landing, time gathers speed, or else whoever has just met somebody would see them nine
+ * years older within two seconds. Each entry is a number of years and the seconds for them.
+ */
+const FIRST_YEARS: readonly (readonly [years: number, seconds: number])[] = [
+  [3, 3],
+  [6, 3],
+];
 /** Seconds that the ruins are watched after the end. */
 const AFTERMATH_SECONDS = 9;
 /** Words that a calm reader takes in per second. */
@@ -463,6 +471,10 @@ export class Telling {
       this.points.push({ at, day });
     };
     for (const [i, beat] of beats.entries()) {
+      for (const [spell, seconds] of i === 1 ? FIRST_YEARS : []) {
+        const share = Math.min(1, (beat.day - day) / (spell * DAYS_PER_YEAR));
+        if (share > 0) add(seconds * share, day + share * spell * DAYS_PER_YEAR);
+      }
       if (beat.day > day)
         add(Math.max(0.8, (travel * (passed(beat.day) - passed(day))) / whole), beat.day);
       const next = beats[i + 1]?.day ?? last;
