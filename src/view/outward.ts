@@ -59,6 +59,8 @@ const PAST = { edge: 0.2, beside: 0.36, before: 0.52, on: 0.88 };
 const BACK = { behind: 0.36, rise: 0.62, over: 1 };
 /** Seconds that the star and its row of planets add. */
 const STAR_SECONDS = 5;
+/** Angle between the world and the eye at the end, around the star, in radians. */
+const BESIDE_STAR = (68 * Math.PI) / 180;
 /** Radius of the world there, and its angle from the star, against half of the shorter side. */
 const CRESCENT = { radius: 0.3, apart: 1.35 };
 /** Distances in radii between which the middle of a world comes into the picture. */
@@ -239,10 +241,15 @@ function pastStar(
     .addScaledVector(aside, -0.94 * Math.sin(apart))
     .addScaledVector(north, 0.34 * Math.sin(apart))
     .normalize();
+  // At the end, the world stands on the same side of its star, above the words along the lower edge.
+  const right = north.clone().cross(behind);
+  const level = within(behind, plane)
+    .normalize()
+    .applyAxisAngle(north, toStar.dot(right) > 0 ? BESIDE_STAR : -BESIDE_STAR);
   const over = north
     .clone()
     .multiplyScalar(Math.sin(LOOK_DOWN))
-    .addScaledVector(within(behind, plane).normalize(), Math.cos(LOOK_DOWN));
+    .addScaledVector(level, Math.cos(LOOK_DOWN));
   const near = Math.max(1.3 * from, radius / (CRESCENT.radius * Math.tan(half)));
   return {
     distance: Math.exp(

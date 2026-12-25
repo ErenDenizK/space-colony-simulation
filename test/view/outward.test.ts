@@ -167,6 +167,9 @@ describe('the star on the way out', () => {
           most = Math.max(most, Math.abs(x), Math.abs(y));
         }
         expect(most).toBeLessThan(0.97);
+        // The words stand along the lower edge.
+        const [, low] = onScreen(outwardPose(path, start, 1, aspect), path.center, aspect);
+        expect(low).toBeGreaterThan(-0.55);
       });
 });
 
