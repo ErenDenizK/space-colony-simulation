@@ -188,9 +188,10 @@ uniform mat4 uLampMatrix;
 uniform mat4 uLampBackMatrix; // the same lamp, looking into its room
 uniform highp sampler2DShadow uLampShadow; // both, side by side: out of the window, and back
 ${LAY}
-/** Height above the ground near the settlement. Nothing lies below a deck in the clouds. */
+uniform vec2 uDecks; // height of the decks of a town at sea and how it falls with the square of the way, or far below every ground
+/** Height above the ground near the settlement, or above the decks. Nothing lies below a deck in the clouds. */
 float aboveGround(vec3 p) {
-  return uLayHalf > 0.0 ? max(p.y - layAt(p.xz, p.y), 0.0) : p.y < -30.0 ? 60.0 : max(p.y, 0.0);
+  return uLayHalf > 0.0 ? max(p.y - max(layAt(p.xz, p.y), uDecks.x - uDecks.y * dot(p.xz, p.xz)), 0.0) : p.y < -30.0 ? 60.0 : max(p.y, 0.0);
 }
 
 /**

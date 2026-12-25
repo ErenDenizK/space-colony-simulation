@@ -89,7 +89,12 @@ const CASTS_SHADE = {
     kind !== 'landing-pad' &&
     kind !== 'spoil-heap' &&
     kind !== 'stone' &&
-    kind !== 'boulder',
+    kind !== 'boulder' &&
+    kind !== 'raft' &&
+    kind !== 'raft-link' &&
+    kind !== 'raft-stand' &&
+    kind !== 'name-plate' &&
+    kind !== 'ship-hull',
 };
 
 /** Marks a lamp that an object does not have. */

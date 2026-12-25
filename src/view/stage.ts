@@ -467,6 +467,7 @@ function strataTexture(look: Look): DataTexture {
 const NO_SEA = new Float32Array(4);
 /** What the shaders read of a town that stands on land. */
 const ASHORE = [0, 1, 0];
+const NO_DECKS = [-1e5, 0];
 
 /** One triangle that covers the whole picture. */
 function wholeScreen(): BufferGeometry {
@@ -679,6 +680,7 @@ export class Stage {
       uRide: value(new Float32Array(RIDE_CELLS * 4)),
       uRafts: value(new Uint32Array(4)),
       uAfloat: value(ASHORE),
+      uDecks: value(NO_DECKS),
       uLayHalf: value(0),
       uBelts: value(new Vector2()),
       uDeckShade: value(new Vector4()),
@@ -1585,6 +1587,7 @@ export class Stage {
     const { shared } = this;
     const { flotilla } = town;
     shared.uAfloat!.value = flotilla?.turn ?? ASHORE;
+    shared.uDecks!.value = flotilla?.decks ?? NO_DECKS;
     shared.uLay!.value = flotilla?.shelter.texture ?? this.layTexture;
     if (!flotilla) return;
     flotilla.ride(this.airOver(town).water?.moment ?? null);

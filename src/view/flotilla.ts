@@ -5,6 +5,7 @@ import { cellAt, placeOf } from '../core/colony/honeycomb.ts';
 import { smoothstep } from '../core/math.ts';
 import { isAfloat, SINKING_DAYS, type Fleet } from './afloat.ts';
 import { Moorings, type Berth } from './berth.ts';
+import { DECK_HEIGHT } from './objects/rafts.ts';
 import {
   indexOf,
   nearestCell,
@@ -26,6 +27,8 @@ export class Flotilla {
   /** For the shaders: see `uRide` and `uAfloat` in `shaders/riding.ts`. */
   readonly planes = new Float32Array(RIDE_CELLS * 4);
   readonly turn: [number, number, number];
+  /** For `uDecks` in `shaders/air.ts`. */
+  readonly decks: [number, number];
   /** One bit for each cell in which a raft lies. */
   readonly cells = new Uint32Array(4);
   readonly shelter: Shelter;
@@ -48,6 +51,7 @@ export class Flotilla {
     this.radius = frame.distance;
     this.shelter = new Shelter(lay!);
     this.turn = [Math.sin(fleet.front), Math.cos(fleet.front), 1];
+    this.decks = [DECK_HEIGHT, 1 / (2 * frame.distance)];
   }
 
   /** Moves to a day. */

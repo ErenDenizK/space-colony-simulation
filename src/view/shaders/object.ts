@@ -520,6 +520,8 @@ vec3 shaded() {
 
   // Which part of the view its own object takes is known for each corner. Heaped soil lies in the open.
   float open = finish == 1 ? standingShade(vPosition) * soilOpen : vTrait.z;
+  // Houses stand on a deck as they do on the ground, and take some of its sky away.
+  if (uAfloat.z > 0.5 && n.y > 0.6 && aboveGround(vPosition) < 0.2) open *= standingShade(vPosition);
   if (finish != 1) starFrom = 0.0;
   Light light = lightAt(vPosition, n, open, uPlain);
 #ifndef BAR
