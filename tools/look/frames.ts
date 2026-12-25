@@ -8,6 +8,8 @@
 
 import type { LabShot } from '../../src/app/lab.ts';
 import { generatePlanet } from '../../src/core/planet/generate.ts';
+import { derivePlanet } from '../../src/core/planet/physics.ts';
+import { deriveUnseen } from '../../src/core/planet/unseen.ts';
 import {
   NO_CALIBRATION,
   type Planet,
@@ -188,6 +190,27 @@ const UNSEEN: readonly [FramePlace, Hour][] = [
   ['town', 'night'],
 ];
 
+/**
+ * The same eye in the same place, turned toward what it now sees: up from the town, and in space
+ * toward the side that the star's wind comes from, or to the rim, where rays meet the air.
+ */
+function towardUnseen({ setting, shot }: Frame): LabShot {
+  if (shot.near) {
+    const { from, to, fov = 36 } = shot.near;
+    const far = Math.hypot(to[0] - from[0], to[2] - from[2]);
+    const raised: typeof to = [to[0], to[1] + 0.1 * far, to[2]];
+    return { ...shot, near: { ...shot.near, to: raised, fov: fov * 1.25 } };
+  }
+  const { parameters } = setting.planet;
+  const edge = deriveUnseen(parameters, derivePlanet(parameters)).standoffRadii ?? 0;
+  // The nearer the wind is held, the more of the place where it is held fits into the picture.
+  const aim =
+    edge > 1
+      ? { toMiddle: 0.4, toStar: 26 * Math.min(1, 5 / edge), fov: 50 }
+      : { toMiddle: 0.12, fov: 48 };
+  return { ...shot, space: { ...shot.space!, ...aim, shift: [0, 0] } };
+}
+
 const SEEN: readonly Frame[] = WORLDS.flatMap(({ id, hours }) =>
   HOURS.flatMap((hour) =>
     PLACES.map((place): Frame => {
@@ -208,6 +231,9 @@ const SEEN: readonly Frame[] = WORLDS.flatMap(({ id, hours }) =>
 
 export const FRAMES: readonly Frame[] = SEEN.flatMap((frame) =>
   UNSEEN.some(([place, hour]) => frame.place === place && frame.hour === hour)
-    ? [frame, { ...frame, name: `${frame.name}-unseen`, shot: { ...frame.shot, unseen: true } }]
+    ? [
+        frame,
+        { ...frame, name: `${frame.name}-unseen`, shot: { ...towardUnseen(frame), unseen: true } },
+      ]
     : [frame],
 );

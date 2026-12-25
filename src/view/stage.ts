@@ -56,7 +56,7 @@ import { lightAtSite, type AirTable, type AirTables } from './air.ts';
 import type { CloudMap } from './clouds.ts';
 import type { ModelMaterials } from './copies.ts';
 import { feelUniforms } from './floor.ts';
-import { showUnseen, unseenUniforms } from './unseen.ts';
+import { showUnseen, Strands, unseenUniforms } from './unseen.ts';
 import { UNSEEN_FRAGMENT } from './shaders/unseen.ts';
 import type { ClimateLook, Look, Medium, Rgb } from './look.ts';
 import { onArrival } from './objects/library.ts';
@@ -345,6 +345,7 @@ export class Stage {
   private readonly lensMaterial: RawShaderMaterial;
   /** Made when somebody first asks for it. */
   private unseenMaterial: RawShaderMaterial | null = null;
+  private strands: Strands | null = null;
   private readonly developMaterial: RawShaderMaterial;
   private readonly finishMaterial: RawShaderMaterial;
 
@@ -1226,6 +1227,21 @@ export class Stage {
       showUnseen(this.unseenMaterial.uniforms, this.unseen, this.world.look);
       this.unseenMaterial.uniforms.uImage!.value = image.texture;
       this.draw(this.unseenMaterial, other);
+      const { radius } = this.world.look;
+      const away =
+        eye.position
+          .clone()
+          .sub(shared.uCenter!.value as Vector3)
+          .length() / radius;
+      this.strands ??= new Strands(shared);
+      this.strands.draw(
+        renderer,
+        camera,
+        this.unseen,
+        this.world,
+        this.starDirection,
+        smoothstep(0.2, 0.6, away - 1),
+      );
       image = other;
     }
 
