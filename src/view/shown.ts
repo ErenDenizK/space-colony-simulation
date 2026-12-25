@@ -272,7 +272,7 @@ export class ShownColony {
     this.lastDay = growing && !state.outcome ? Infinity : state.clock.day;
     this.stays = assignWindows(state.people, this.lastDay);
     this.neglect = new NeglectRecord(state);
-    this.marks = new MarkRecord(state);
+    this.marks = new MarkRecord(state, (structure) => versionOf(structure, homes));
     this.signs = new SignRecord(state, this.plan.placements);
     this.errands = new ErrandRecord(state, stones);
     this.walkers = new Walkers(state, facts, world.surface.wind);
