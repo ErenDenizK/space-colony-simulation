@@ -24,6 +24,8 @@ An eye for warmth lies over the living scene. It draws the same things at the sa
 | Ground | What falls on it from all of these, as for the rings without frost |
 | Outside | Season and hour of the site |
 
+**A frost comes from the log, not from a mean.** The record holds the power for life support as means over a hundred days, and a deadly frost can be over in thirty. The first version read the smoothed mean of the lamps, and on 78 of 104 days on which people died of cold or heat it showed their houses warm. Now the log says on which days frost creeps into the houses, and whatever the mean is short of was missing on those days.
+
 A building cools as slowly as its mass and its walls let it, so a heater that broke three days ago still leaves a tepid house.
 
 ## Reasons for the details
@@ -36,12 +38,15 @@ A building cools as slowly as its mass and its walls let it, so a heater that br
 ## What the simulation does not know
 
 - **Joints.** Leaking air carries about 0.03 W out of a house, so joints would stay dark. Heat that a frame conducts is not simulated, and so it is not shown.
-- **How a house loses its heat.** There is one number for each house. The eye lets 1 W through each square meter of glass for each kelvin (from memory), takes that out of this number, and leaves the rest to the walls.
+- **How a house loses its heat (our assumption).** There is one number for each house. The eye lets 1 W through each square meter of glass for each kelvin (from memory), takes that out of this number, and leaves the rest to the walls.
+- **Where the power of daily life goes.** The simulation spends 1.7 kW for each person on air, water, and light. By its own rule, a wall at 292 K cannot let that much through on a mild world, and no rule says where it goes. So the eye shows less heat than the town makes, above all where it is mild.
+- **How hard a hall works.** The load of foundries, workshops, and works is not recorded. They are shown as if they worked at full load whenever they have power, which can be two or three times too much, and at sea a foundry gives off about twice what is shown.
+- **Warmth from pipes in a frost.** The rule by which people freeze does not count the heat that reactors send into the houses, so the eye does not either while a frost lasts.
 - **Rovers, the ship after its landing, batteries, turbines, and panels.** They are as cold as the land.
 - **The slow drift of the temperature over decades** is not kept for past days.
 
 ## Consequences
 
-- While an eye is open, the scene is drawn a second time into an image of its own, with four samples and its own depth, and one more pass over the whole picture follows, which reads 50 texels. While it opens over another eye, both are drawn. When all are shut, nothing is made and nothing is drawn.
+- While an eye is open, the scene is drawn a second time into an image of its own, with as many samples as the ordinary one and its own depth, and one more pass over the whole picture follows, which reads 50 texels. While it opens over another eye, both are drawn. When all are shut, nothing is drawn, and the images are given back.
 - How smoothly this runs on a real graphics card has not been measured.
 - A new eye implements `Sight` in `src/view/eyes/sight.ts` and gets one line in `eyes.ts`.
