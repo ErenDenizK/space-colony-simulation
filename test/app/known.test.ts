@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { foundersOf, known, knownLine } from '../../src/app/known.ts';
-import { runColony } from '../../src/core/colony/engine.ts';
+import { runColony, runColonyUntil } from '../../src/core/colony/engine.ts';
 import { DAYS_PER_YEAR, type ColonyState, type Person } from '../../src/core/colony/types.ts';
 import { createExperiment } from '../../src/core/experiment.ts';
-import { PRESETS } from '../../src/core/planet/presets.ts';
+import { findPreset, PRESETS } from '../../src/core/planet/presets.ts';
 
 const runs = PRESETS.map((planet) => runColony(createExperiment(planet, 1)).state);
 
@@ -62,6 +62,25 @@ describe('the person a visitor gets to know', () => {
       }
     }
     expect(counted).toBeGreaterThan(20);
+  });
+
+  it('lives with a partner only once they share a house', () => {
+    const { state } = runColonyUntil(createExperiment(findPreset('maren'), 2), 300);
+    const person = known(state)!;
+    const homeOn = (id: number, day: number): number =>
+      state.people[id]!.homes.findLast((home) => home.day <= day)!.house;
+    const seen = new Set<string>();
+    for (let day = 0; day <= 300; day += 10) {
+      const bond = person.partners.find(({ from }) => from <= day);
+      if (!bond) continue;
+      const mate = state.people[bond.id]!.name.split(' ')[0]!;
+      const together = homeOn(person.id, day) === homeOn(bond.id, day);
+      const line = knownLine(state, person, day);
+      if (together) expect(line).toContain(`and lives with ${mate}.`);
+      else expect(line).toMatch(new RegExp(`\\d\\. (Her|His) partner ${mate} lives here too\\.$`));
+      seen.add(String(together));
+    }
+    expect([...seen].sort()).toEqual(['false', 'true']);
   });
 
   it('is never gone without a word, however long the last moment was ago', () => {
