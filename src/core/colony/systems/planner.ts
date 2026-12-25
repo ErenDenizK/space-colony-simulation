@@ -340,6 +340,14 @@ function repairReserve(context: ColonyContext): { parts: number; electronics: nu
   };
 }
 
+/** Building sites that one council can still oversee. */
+const MOST_PROJECTS = 60;
+
+function pluralOf(label: string): string {
+  const word = label.toLowerCase();
+  return word.endsWith('s') ? word : `${word}s`;
+}
+
 export const plannerSystem: ColonySystem = {
   id: 'planner',
   purpose: 'Decides what to build next, and says why.',
@@ -350,7 +358,7 @@ export const plannerSystem: ColonySystem = {
     if (state.clock.step % 3 !== 0) return;
     if (living(state).length === 0 || state.society.leaving !== null || state.society.strike)
       return;
-    const slots = Math.min(7, 1 + Math.floor(state.labor.spare / 45));
+    const slots = Math.min(MOST_PROJECTS, 1 + Math.floor(state.labor.spare / 45));
     const reserve = repairReserve(context);
     for (const need of assessNeeds(context)) {
       if (state.projects.length >= slots) return;
@@ -361,36 +369,50 @@ export const plannerSystem: ColonySystem = {
       const electronics = electronicsFor(state, need.kind);
       const keepParts = urgent ? reserve.parts * 0.2 : reserve.parts;
       const keepElectronics = urgent ? reserve.electronics * 0.2 : reserve.electronics;
-      if (
-        state.stocks.material < material ||
-        state.stocks.parts < type.parts + keepParts ||
-        state.stocks.electronics < electronics + keepElectronics
-      ) {
+      // A large colony builds several of a kind at once, or it would never catch up with its age.
+      const wanted = Math.ceil(Math.min(need.want - need.have, slots / 4));
+      const count = Math.floor(
+        Math.min(
+          wanted,
+          slots - state.projects.length,
+          need.kind === 'reactor' ? state.supply.reactorKits : Infinity,
+          material > 0 ? state.stocks.material / material : Infinity,
+          type.parts > 0 ? (state.stocks.parts - keepParts) / type.parts : Infinity,
+          electronics > 0 ? (state.stocks.electronics - keepElectronics) / electronics : Infinity,
+        ),
+      );
+      if (count < 1) {
         // Save up for what matters most instead of spending on something smaller.
         if (urgent) return;
         continue;
       }
       move(state, 'building', {
-        material: -material,
-        parts: -type.parts,
-        electronics: -electronics,
+        material: -material * count,
+        parts: -type.parts * count,
+        electronics: -electronics * count,
       });
-      if (need.kind === 'reactor') state.supply.reactorKits -= 1;
+      if (need.kind === 'reactor') state.supply.reactorKits -= count;
       const first = need.have === 0;
       const decision = record(state, {
         kind: 'decision',
         weight: first || need.urgency > 2.5 ? 1 : 0,
-        text: `The council decides to build ${first ? 'the first' : 'another'} ${type.label.toLowerCase()}.`,
+        text: `The council decides to build ${
+          count > 1
+            ? `${count}${first ? '' : ' more'} ${pluralOf(type.label)}`
+            : `${first ? 'the first' : 'another'} ${type.label.toLowerCase()}`
+        }.`,
         causes: [...need.causes, { fact: need.reason }],
       });
-      state.projects.push({
-        id: state.counters.project,
-        kind: need.kind,
-        startedDay: state.clock.day,
-        laborDone: 0,
-        decision,
-      });
-      state.counters.project += 1;
+      for (let i = 0; i < count; i += 1) {
+        state.projects.push({
+          id: state.counters.project,
+          kind: need.kind,
+          startedDay: state.clock.day,
+          laborDone: 0,
+          decision,
+        });
+        state.counters.project += 1;
+      }
     }
   },
 };

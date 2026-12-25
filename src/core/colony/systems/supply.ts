@@ -3,6 +3,7 @@
 import { clamp, exp } from '../../math.ts';
 import { chanceWithin } from '../../random.ts';
 import {
+  ageYears,
   countOf,
   endLife,
   fate,
@@ -21,14 +22,18 @@ import {
   type ColonyContext,
   type ColonySystem,
   type EventCause,
+  type Person,
 } from '../types.ts';
 import { isDue } from './environment.ts';
 import { yearlyUpkeep } from './industry.ts';
+import { WORKING_AGE } from './labor.ts';
 import { bestGenerator, missingBackup } from './planner.ts';
 import { addPerson, scarcestTrade } from './population.ts';
 
 const REACTOR_KIT_KILOGRAMS = 10_500;
 const PASSENGER_KILOGRAMS = 1_200;
+/** How far beyond its seats a ship is filled when everyone wants to leave. */
+const CROWDING = 1.25;
 /** About one landing in twenty fails. Mars has seen worse; near-future ships should do better. */
 const LANDING_LOSS = 0.045;
 
@@ -149,24 +154,66 @@ function unload(context: ColonyContext, capacity: number): string {
     : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`;
 }
 
+/**
+ * Groups people into parties that travel together: partners and their children.
+ * Children without living parents join another party, so that nobody small is left behind.
+ * Parties with children come first.
+ */
+function travelParties(context: ColonyContext, people: readonly Person[]): Person[][] {
+  const { state } = context;
+  const isAdult = (person: Person): boolean => ageYears(state, person) >= WORKING_AGE;
+  const partyOf = new Map<number, Person[]>();
+  const parties: Person[][] = [];
+  for (const person of people) {
+    if (!isAdult(person)) continue;
+    const party = person.partner === null ? undefined : partyOf.get(person.partner);
+    if (party) party.push(person);
+    else parties.push([person]);
+    partyOf.set(person.id, party ?? parties.at(-1)!);
+  }
+  let next = 0;
+  for (const child of people) {
+    if (isAdult(child)) continue;
+    const parent = child.parents?.find((id) => partyOf.has(id));
+    const party =
+      parent === undefined ? parties[next++ % Math.max(1, parties.length)] : partyOf.get(parent);
+    if (party) party.push(child);
+    else parties.push([child]);
+  }
+  const children = (party: Person[]): number => party.filter((person) => !isAdult(person)).length;
+  return parties.sort((a, b) => children(b) - children(a) || a[0]!.id - b[0]!.id);
+}
+
 function takeLeavers(context: ColonyContext, seats: number, ship: number): number {
   const { state } = context;
+  const here = living(state);
   const everyone = state.society.leaving !== null;
-  const leavers = living(state)
-    .filter((person) => everyone || (person.morale < 0.33 && person.occupation !== null))
-    .slice(0, everyone ? seats : Math.min(seats, 12));
+  // On the last voyage people sit on the floor before anyone is told to stay.
+  const room = everyone ? seats * CROWDING : Math.min(seats, 12);
+  const leavers: Person[] = [];
+  for (const party of travelParties(context, here)) {
+    // Whoever has lost faith takes the family along.
+    const wants =
+      everyone || party.some((person) => person.morale < 0.33 && person.occupation !== null);
+    if (wants && leavers.length + party.length <= room) leavers.push(...party);
+  }
   if (leavers.length === 0) return 0;
-  const all = leavers.length === living(state).length;
+  const rest = here.length - leavers.length;
   const event = record(state, {
     kind: 'departure',
-    weight: all ? 3 : leavers.length > 5 ? 2 : 1,
-    text: all
-      ? 'The last people board the ship and leave.'
-      : `${countOf(leavers.length, 'person', 'people')} ${leavers.length === 1 ? 'goes' : 'go'} home.`,
+    weight: rest === 0 ? 3 : leavers.length > 5 ? 2 : 1,
+    text:
+      rest === 0
+        ? 'The last people board the ship and leave.'
+        : `${countOf(leavers.length, 'person', 'people')} ${leavers.length === 1 ? 'goes' : 'go'} home.` +
+          (everyone ? ` ${countOf(rest, 'person', 'people')} must wait for the next ship.` : ''),
     causes: [
       ...(state.society.leaving === null ? [] : [{ event: state.society.leaving }]),
       { event: ship },
       ...(everyone ? [] : [{ fact: 'They had lost faith in the place.' }]),
+      ...(everyone && rest > 0
+        ? [{ fact: `The ship has room for ${Math.floor(room)}. Families with children go first.` }]
+        : []),
     ],
     people: leavers.map((person) => person.id),
   });

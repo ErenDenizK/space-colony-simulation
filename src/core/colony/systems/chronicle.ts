@@ -60,8 +60,9 @@ function watchDeposit(context: ColonyContext): void {
   const used = state.site.waterTaken / size - state.site.depositsOpened;
   const thinning = clamp(used, 0, 1);
   const before = state.site.waterEffort;
-  state.site.waterEffort =
-    state.site.waterLuck * (1 + 0.18 * state.site.depositsOpened + 1.3 * thinning * thinning);
+  // The fields lie side by side on a plain, so the way to them grows with the root of their number.
+  const distance = 0.3 * Math.sqrt(state.site.depositsOpened);
+  state.site.waterEffort = state.site.waterLuck * (1 + distance + 1.3 * thinning * thinning);
   const late = 1.5 * state.site.waterLuck;
   if (before <= late && state.site.waterEffort > late && used < 1) {
     record(state, {

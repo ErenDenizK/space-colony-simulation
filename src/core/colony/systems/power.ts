@@ -90,13 +90,9 @@ export function measurePowerDemand(context: ColonyContext): PowerDemand {
   const houses = structuresOf(state, 'house').length;
   const waterPlants = structuresOf(state, 'water-plant').length;
   const oxygenPlants = structuresOf(state, 'oxygen-plant').length;
+  // Poor ground makes a plant win less, not use more: it still digs and heats the same mass.
   const waterPower =
-    (waterPlants *
-      WATER_PLANT_OUTPUT *
-      0.6 *
-      facts.waterKilowattHoursPerKilogram *
-      state.site.waterEffort) /
-    24;
+    (waterPlants * WATER_PLANT_OUTPUT * 0.6 * facts.waterKilowattHoursPerKilogram) / 24;
   const oxygenPower = (oxygenPlants * 34 * 0.6 * OXYGEN_KILOWATT_HOURS) / 24;
   const envelopes = structuresOf(state, 'lifting-envelope').length * 2;
   let industry = 0;

@@ -146,7 +146,7 @@ The first ship is part of `foundColony`. Its stores aim at 640 days of food, 130
 | Building, `construction.ts` | Spare hands finish projects; 160 (balloon) to 2,600 (electronics works) person-days each | Invented |
 | Planning, `planner.ts` | Every 30 days the council ranks needs by urgency, keeps reserves, and picks the cheapest power source. A careful one adds power that runs through storms | Invented. It follows no plan beyond the next shortage |
 | Retreat, `retreat.ts` | When people fill less than 68% of the beds and engineers are short, surplus buildings close, and 45% of their parts are kept, less when worn | Invented |
-| Water deposit, `chronicle.ts` | 4,000 tonnes plus 90,000 times the ice share, then a new and costlier one. Where people dig for water, luck multiplies the effort by 0.65 to 1.6 for the whole run | Invented |
+| Water deposit, `chronicle.ts` | 4,000 tonnes plus 90,000 times the ice share, then a new and costlier one: the work grows by 0.3 times the root of the number of fields used up. Poorer ground makes a plant win less for the same power. Where people dig for water, luck multiplies the effort by 0.65 to 1.6 for the whole run | Invented |
 
 ### People
 
@@ -194,7 +194,7 @@ We checked each item against the code.
 2. **Change it.** Name the source in a comment, or say that the number is invented. Use the functions in `src/core/math.ts`; a lint rule bans the engine's own. Change stocks with `move`, and give every event a cause.
 3. **Test it.** Run `npm test`. Add the case that showed the problem to `rules.test.ts`.
 4. **Compare many runs** before and after, with the same seeds.
-5. **Update this document.** Raise `RULES_VERSION` in `engine.ts`, now 2, if old experiments no longer replay.
+5. **Update this document.** Raise `RULES_VERSION` in `engine.ts`, now 4, if old experiments no longer replay.
 
 | Test in `test/core` | What it guards |
 |---|---|

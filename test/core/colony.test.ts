@@ -106,6 +106,26 @@ describe('a colony run', () => {
     }
   });
 
+  it('never sends parents home without their small children', () => {
+    let checked = 0;
+    for (const { state } of RUNS) {
+      for (const child of state.people) {
+        const parents = (child.parents ?? []).map((id) => state.people[id]!);
+        for (const parent of parents) {
+          if (parent.end?.kind !== 'left') continue;
+          const { day } = parent.end;
+          if (child.bornDay > day || day - child.bornDay >= 16 * 365) continue;
+          if (child.end !== null && child.end.day < day) continue;
+          checked += 1;
+          const together = child.end?.kind === 'left' && child.end.day === day;
+          const otherStays = parents.some((other) => other.end === null || other.end.day > day);
+          expect(together || otherStays, child.name).toBe(true);
+        }
+      }
+    }
+    expect(checked).toBeGreaterThan(0);
+  });
+
   it('explains every ending with a chain that reaches a fact', () => {
     for (const context of RUNS) {
       const end = context.state.outcome;
