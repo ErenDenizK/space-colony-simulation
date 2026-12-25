@@ -22,6 +22,7 @@ import { constructionSystem } from './systems/construction.ts';
 import { councilSystem } from './systems/council.ts';
 import { environmentSystem } from './systems/environment.ts';
 import { farmSystem } from './systems/farm.ts';
+import { dustSystem } from './systems/dust.ts';
 import { healthSystem } from './systems/health.ts';
 import { assignHomes } from './systems/homes.ts';
 import { industrySystem, yearlyUpkeep } from './systems/industry.ts';
@@ -71,6 +72,7 @@ export const SYSTEMS: readonly ColonySystem[] = [
   constructionSystem,
   plannerSystem,
   healthSystem,
+  dustSystem,
   populationSystem,
   societySystem,
   councilSystem,

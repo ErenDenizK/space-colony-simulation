@@ -190,6 +190,8 @@ export interface Person {
   /** Lifts or lowers this person's morale for life. */
   temperament: number;
   doseMilliSievert: number;
+  /** Fine dust that has gathered deep in the lungs, in milligrams. */
+  dustMilligrams: number;
   homes: HomeChange[];
   /** The house that broke and that they go back to once it works again, or null. */
   claim: number | null;

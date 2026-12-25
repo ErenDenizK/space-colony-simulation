@@ -67,6 +67,7 @@ export function addPerson(context: ColonyContext, draft: NewPerson): Person {
     morale: 0.65,
     temperament: clamp(random.normal(0, 0.08), -0.2, 0.2),
     doseMilliSievert: 0,
+    dustMilligrams: 0,
     homes: [],
     claim: null,
     partners: [],

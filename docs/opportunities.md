@@ -168,7 +168,7 @@ The [brief](brief.md) also promises **one shared colony that lives by the real c
 
 ## X. The drill
 
-The [brief](brief.md) asks for a proof: an agent that did not write any of this adds one world, one structure, one event, and one system, with the documents as its only help. Whatever gets in its way is fixed first. It has not been done yet, and the core has grown to 21 systems.
+The [brief](brief.md) asks for a proof: an agent that did not write any of this adds one world, one structure, one event, and one system, with the documents as its only help. Whatever gets in its way is fixed first. It has not been done yet, and the core has grown to 22 systems.
 
 ## K. Known worlds from their causes
 
