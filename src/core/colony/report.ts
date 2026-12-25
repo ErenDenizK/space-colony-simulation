@@ -15,7 +15,7 @@ import {
 /** How a sentence about several deaths ends. */
 export const HOW_THEY_DIE: Record<DeathCause, string> = {
   'old age': 'of old age',
-  illness: 'after an illness',
+  illness: 'of illness',
   cancer: 'of cancer',
   accident: 'in accidents at work',
   hunger: 'of hunger',

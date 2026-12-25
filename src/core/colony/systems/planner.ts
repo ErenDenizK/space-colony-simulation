@@ -458,13 +458,14 @@ export const plannerSystem: ColonySystem = {
       });
       if (need.kind === 'reactor') state.supply.reactorKits -= count;
       const first = need.have === 0;
+      const before = state.structures.some((structure) => structure.kind === need.kind);
       const decision = record(state, {
         kind: 'decision',
         weight: first || need.urgency > 2.5 ? 1 : 0,
         text: `The council decides to build ${
           count > 1
             ? `${count}${first ? '' : ' more'} ${pluralOf(type.label)}`
-            : `${first ? 'the first' : 'another'} ${type.label.toLowerCase()}`
+            : `${first ? (before ? 'a new' : 'the first') : 'another'} ${type.label.toLowerCase()}`
         }.`,
         causes: [...need.causes, { fact: need.reason }],
       });

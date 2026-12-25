@@ -78,7 +78,8 @@ function updateSupport(context: ColonyContext): void {
   );
   const causes: EventCause[] = [
     { fact: random.pick(['A recession at home.', 'A war at home.', 'An election at home.']) },
-    ...recentEvents(state, ['death', 'shortage', 'unrest'], 700, 1),
+    // Troubles in the colony count only once they have cost it goodwill at home.
+    ...(supply.support < 0.5 ? recentEvents(state, ['death', 'shortage', 'unrest'], 700, 1) : []),
   ];
   record(state, {
     kind: 'support-changed',
