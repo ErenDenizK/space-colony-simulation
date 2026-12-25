@@ -60,6 +60,11 @@ const ONE_HOUSE_YEARS = 45;
 /** Years in this place that a life needs, to be worth following. */
 const LEAST_YEARS = 18;
 
+/** Years of silence between two people that are worth telling. */
+const SILENT_YEARS = 12;
+/** Years without anybody close that are worth telling. */
+const LONELY_YEARS = 3;
+
 const first = (person: Person): string => person.name.split(' ')[0]!;
 
 function ageOn(person: Person, day: number): number {
@@ -306,6 +311,41 @@ function factsOf(record: Record, person: Person): Fact[] {
         ? `widowed ${i === 1 ? 'twice' : `${inWords(i + 1)} times`}`
         : undefined,
     );
+  }
+
+  // Those they did not speak to, and the years without anybody
+  for (const id of person.quarrels) {
+    const { a, b, since, until: peace, over } = state.ties.quarrels[id]!;
+    const other = state.people[a === person.id ? b : a]!;
+    const ended = Math.min(until, other.end?.day ?? Infinity, peace ?? Infinity);
+    const years = Math.floor((ended - since) / DAYS_PER_YEAR);
+    const dead = state.people[over]!;
+    const rare = years >= SILENT_YEARS;
+    add(
+      'silence',
+      rare ? 2.5 : 1,
+      since,
+      a === person.id
+        ? `${first(person)} no longer speaks to ${first(other)}, since ${first(dead)} died.`
+        : `${first(other)} no longer speaks to ${first(person)}, since ${first(dead)} died.`,
+      rare
+        ? `who did not speak with ${first(other)} for ${years} years${ended === peace ? '' : ', to the end'}`
+        : undefined,
+    );
+    if (peace !== null && peace === ended)
+      add('peace', 1.5, peace, `${first(person)} and ${first(other)} speak again.`);
+  }
+  for (const { since, until: over } of person.alone) {
+    const years = Math.floor((Math.min(until, over ?? Infinity) - since) / DAYS_PER_YEAR);
+    if (years < LONELY_YEARS) continue;
+    add(
+      'nobody left',
+      2.5,
+      since,
+      `Nobody whom ${first(person)} was close to lives here any more.`,
+      `who had nobody for ${years} years`,
+    );
+    break;
   }
 
   // What the town remembers
