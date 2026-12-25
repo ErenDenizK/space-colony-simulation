@@ -307,8 +307,8 @@ const FACE_CENTER = at(0, 0.14, 0.004);
 function addSkin(put: Put, person: Person, skull: Field): void {
   const { skin, age, beard } = person;
   const low = drop(person);
-  const turns = focused(-1.8, 1.8, 40, 0, 2.1);
-  const lifts = focused(-1.3, person.style === 'bald' ? 1.57 : 1.25, 35, -0.12, 1.5);
+  const turns = focused(-1.8, 1.8, 36, 0, 2.1);
+  const lifts = focused(-1.3, person.style === 'bald' ? 1.57 : 1.25, 31, -0.12, 1.5);
   const normals: number[] = [];
   const rows = lifts.map((lift) =>
     turns.map((turn) => {
@@ -352,8 +352,8 @@ function addSkin(put: Put, person: Person, skull: Field): void {
     return blend(color, deep, clamp01(hollow + under + line + bag));
   });
   const neck = [0.092, 0.07, 0.045, 0.02].map((y, i) =>
-    Array.from({ length: 28 }, (_, k) => {
-      const angle = (k / 28) * Math.PI * 2;
+    Array.from({ length: 18 }, (_, k) => {
+      const angle = (k / 18) * Math.PI * 2;
       const r = 0.047 + person.jaw * 0.007 + i * 0.0015;
       return at(Math.sin(angle) * r, y, -0.02 + Math.cos(angle) * r);
     }),
@@ -602,7 +602,7 @@ function addBeard(put: Put, person: Person, skull: Field): void {
   const color = shade(person.hair, 1.1);
   const skin = blend(person.skin, color, 0.45);
   if (person.beard === 'full') {
-    const [across, down] = [52, 14];
+    const [across, down] = [40, 9];
     const from = at(0, 0.115, 0.0);
     // Heights of the upper edge, from below the lip over the cheek to the ear.
     const top = curve([
@@ -747,7 +747,7 @@ function addEye(put: Put, person: Person, side: number, lid: Color): void {
   const gaze = at(person.gaze[0] - side * 0.02, person.gaze[1], 1).normalize();
   const right = at(0, 1, 0).cross(gaze).normalize();
   const up = gaze.clone().cross(right);
-  const columns = 16;
+  const columns = 12;
   put(
     gridSurface(
       rings.map(([degrees]) => {
@@ -803,7 +803,7 @@ function addEye(put: Put, person: Person, side: number, lid: Color): void {
           Math.cos(lean) * Math.cos(tilt) * radius,
         ),
       );
-  const steps = 14;
+  const steps = 10;
   for (const upper of [true, false]) {
     const far = upper ? 1.25 : -1.25;
     const leanAt = (i: number): number => -1.12 + (2.24 * i) / steps;
@@ -827,7 +827,7 @@ function addEye(put: Put, person: Person, side: number, lid: Color): void {
       rope(
         lash,
         (t) => (upper ? 0.00105 : 0.0005) * Math.sin(Math.PI * (0.08 + t * 0.84)) ** 0.5,
-        6,
+        4,
       ),
       upper ? hex(0x1a100c) : shade(lid, 0.6),
     );
@@ -840,8 +840,8 @@ function addMouth(put: Put, person: Person, skull: Field): void {
   const full = lerp(0.75, 1.3, person.lips);
   const wide = lerp(0.0215, 0.0255, person.jaw) + 0.0018 * person.smile;
   const line = (height: (t: number) => number, out: number): Vector3[] =>
-    Array.from({ length: 23 }, (_, i) => {
-      const t = i / 11 - 1;
+    Array.from({ length: 17 }, (_, i) => {
+      const t = i / 8 - 1;
       // One corner rises more than the other: a smile that has just begun.
       const corner = 0.0026 * person.smile * t * t + 0.0016 * Math.max(0, t * person.side) ** 2;
       return onSkin(skull, t * wide, center + corner + height(t), out);
@@ -851,7 +851,7 @@ function addMouth(put: Put, person: Person, skull: Field): void {
     rope(
       line((t) => full * (0.0029 * (1 - t * t) - 0.0011 * Math.exp(-((t / 0.13) ** 2))), -0.0012),
       (t) => 0.0005 + 0.0027 * full * taper(t),
-      8,
+      6,
     ),
     shade(lip, 0.86),
   );
@@ -859,7 +859,7 @@ function addMouth(put: Put, person: Person, skull: Field): void {
     rope(
       line((t) => -0.0036 * full * (1 - t * t), -0.001),
       (t) => 0.0005 + 0.0036 * full * taper(t),
-      8,
+      6,
     ),
     lip,
   );

@@ -189,7 +189,7 @@ export function createGround(form: HouseForm, footing: Footing, dust: number): G
 
   /** One body of soil, in the terrain's own material. It runs out flat, so that no rim shows. */
   function addTo(parts: PartBin): void {
-    const rings = 26;
+    const rings = 18;
     const stations = footLine();
     const rows = Array.from({ length: rings + 1 }, (_, ring) => {
       const u = (ring / rings) ** 1.25;

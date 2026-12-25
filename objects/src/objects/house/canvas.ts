@@ -27,6 +27,7 @@ import {
 } from '../../kit/shapes';
 import {
   ballastBag,
+  circleLoop,
   clampRing,
   contactShade,
   deltaRing,
@@ -101,7 +102,7 @@ function columnsAlong(form: HouseForm, perMeter: number): number[] {
   return columns;
 }
 
-const ROWS_PER_METER = { front: 12.5, back: 9.5 } as const;
+const ROWS_PER_METER = { front: 9.5, back: 6 } as const;
 
 /** The rows of the cloth at one place along the house. Straps use the same ones, so they fit it. */
 function rowShares(form: HouseForm, side: Side, t: number): { shares: number[]; wallRows: number } {
@@ -201,7 +202,15 @@ function addStraps(house: House): void {
   for (const side of [1, -1] as const) {
     for (const at of form.straps.slice(1, -1)) {
       const isForked = side === 1 && at === form.windowStrap;
-      const lowest = isForked ? FORK + 0.024 : 0.17;
+      // Where a bank leans on the wall, the strap leaves the cloth above it and runs over the sand.
+      const footX = form.strapFootX(at, side);
+      const bank = side === -1 ? ground.heightAt(footX, side * (HALF_WIDTH_METERS + 0.35)) : 0;
+      const isBanked = bank > 0.45;
+      const lowest = isForked
+        ? FORK + 0.024
+        : isBanked
+          ? Math.max(0.17, form.shareAt(at, bank + 0.26))
+          : 0.17;
       const top = form.spinePoint(at);
       const shares = rowShares(form, side, at).shares.filter(
         (s) => s > lowest + 0.004 && s < 0.985,
@@ -220,6 +229,7 @@ function addStraps(house: House): void {
             const lift = STRAP_LIFT_METERS + coverLift(form, at, s);
             return { point: form.skinPoint(at, s, side).addScaledVector(normal, lift), normal };
           }),
+          side === 1 ? 0.0025 : 0.005,
         ),
       ];
       const shared = {
@@ -242,25 +252,38 @@ function addStraps(house: House): void {
             ...anchorOf(form, at, side),
             groundAt: ground.heightAt,
           }),
+          foldBackMeters: 0.1,
           buckle: 'ratchet',
           buckleMeters: 0.4,
         });
-      else if (footing === 'soil') {
-        // At the back the sand has closed over the anchors: the strap runs down between two bags
-        // and into the bank. The ratchets are at the front, where one stands on firm ground.
-        const { at: foot } = anchorOf(form, at, side);
-        const ring = {
-          center: foot.setY(ground.heightAt(foot.x, foot.z) - 0.32),
-          across: new Vector3(1, 0, 0),
-          wireRadius: 0.009,
-        };
-        strap(parts, path, { ...shared, ring, foldBackMeters: 0 });
-      } else {
+      else {
+        // The ratchets are at the front, where one stands on firm ground.
+        const anchor = anchorOf(form, at, side);
+        // On sand its plate lies buried, level under the slope, and only the head shows.
+        const sunk = footing === 'soil' ? 0.07 : 0;
         const ring = groundAnchor(parts, footing, {
-          ...anchorOf(form, at, side),
-          groundAt: ground.heightAt,
+          ...anchor,
+          plateRadius: 0.1,
+          // On sand the plate and its own lip lie out of sight.
+          detail: footing === 'soil' ? 0.12 : 0.25,
+          groundAt: (x, z) => ground.heightAt(x, z) - sunk,
         });
-        strap(parts, path, { ...shared, ring, foldBackMeters: 0.12 });
+        if (sunk > 0)
+          soilLip(parts, footing, circleLoop(anchor.at, 0.05), {
+            heightMeters: 0.022,
+            reachMeters: 0.24,
+            overlapMeters: 0.03,
+            innerMeters: 0.012,
+            detail: 0.3,
+            seed: at * 9,
+            groundAt: ground.heightAt,
+          });
+        strap(parts, path, {
+          ...shared,
+          ring,
+          foldBackMeters: 0.07,
+          ...(isBanked && { bendMeters: 0.08 }),
+        });
       }
       // The loop over the spine.
       parts.add(
@@ -308,7 +331,7 @@ function anchorOf(
   return {
     at: new Vector3(form.strapFootX(t, side), 0, side * (HALF_WIDTH_METERS + 0.8)),
     pull: new Vector3(0, 0.75, -0.66 * side),
-    detail: 0.38,
+    detail: side === 1 ? 0.32 : 0.25,
   };
 }
 
@@ -420,14 +443,14 @@ function addFork(house: House): StrapRing {
   const up = new Vector3(1, 0, 0).cross(facing).normalize();
   if (up.y < 0) up.negate();
   const along = up.clone().cross(facing).normalize();
-  const ring = Array.from({ length: 48 }, (_, i) => {
-    const angle = (i / 48) * Math.PI * 2;
+  const ring = Array.from({ length: 30 }, (_, i) => {
+    const angle = (i / 30) * Math.PI * 2;
     return center
       .clone()
       .addScaledVector(along, Math.cos(angle) * radius)
       .addScaledVector(up, Math.sin(angle) * radius);
   });
-  parts.add('fittings', rope(ring, wireRadius, 12, true), PALETTE.steel);
+  parts.add('fittings', rope(ring, wireRadius, 8, true), PALETTE.steel);
   const barAt = (direction: Vector3): StrapRing => ({
     center: center.clone().addScaledVector(direction, radius),
     across: facing.clone().cross(direction).normalize(),
@@ -534,10 +557,10 @@ function addRepairs(house: House): void {
     const [from, to] = [form.straps[bay]!, form.straps[bay + 1]!];
     const width = size[0] / form.lengthMeters;
     const start = lerp(from + 0.16 * (to - from), to - 0.16 * (to - from) - width, along);
-    const tone = shade(PALETTE.ballast, 0.9 + 0.08 * scatter);
+    const tone = shade(traits.repairCloth, 0.9 + 0.08 * scatter);
     addPatch(house, { t: [start, start + width], s: [s, s + size[1] / 5] }, tone);
   };
-  patch(bays[first]!, [0.38, 0.31], 0.2 + 0.6 * scatter, 0.2 + 0.1 * scatter);
+  patch(bays[first]!, [0.38, 0.31], 0.2 + 0.6 * scatter, 0.18 + 0.25 * traits.repairUp);
   if (traits.wear > 0.7 && bays.length > 1)
     patch(bays[(first + 1) % bays.length]!, [0.2, 0.52], 0.75 - 0.5 * scatter, 0.32);
 }
@@ -583,7 +606,7 @@ function addHems(house: House): void {
       });
       lacing(parts, pins, eyelets, {
         cordRadius: 0.013,
-        detail: side === 1 ? 0.62 : 0.5,
+        detail: 0.3,
         fromHoles: 'pin',
         // Too thin for a shadow map: their shadows would only leave scratches.
         group: 'shadowless',
@@ -616,14 +639,42 @@ function addBallast(house: House): void {
       const end = form.strapFootX(Math.min(straps[index + 1]!, END_EDGE), side, 0.2) + 0.055;
       const level = ground.heightAt((start + end) / 2, z + side * 0.2);
       if (level > 0.26) return;
+      const kind = side === 1 ? traits.ballast[index]! : 'one';
+      const isSplit = kind === 'split';
+      const middle = lerp(start, end, 0.42 + 0.16 * vary(index + 50));
+      const pieces = isSplit
+        ? [
+            [start, middle + 0.02],
+            [middle - 0.02, end],
+          ]
+        : [[start, end]];
+      pieces.forEach(([near, far], piece) =>
+        ballastBag(parts, footing, {
+          from: new Vector3(near, 0, z),
+          to: new Vector3(far, 0, z),
+          outward: new Vector3(0, 0, side),
+          groundAt: ground.heightAt,
+          heightMeters: 0.56 - (isSplit ? 0.1 * vary(index + piece + 60) : 0),
+          detail: side === 1 ? 0.46 : 0.26,
+          tone: 0.95 + vary(index + side + piece * 5) * 0.08,
+          seed: vary(index * 2 + side + 20 + piece * 7) * 9,
+        }),
+      );
+      // Where a bay pulled loose once, somebody put a second bag on top.
+      if (kind !== 'stack') return;
+      const half = 0.36 + 0.05 * vary(index + 70);
+      const on = lerp(start - half - 0.1, end + half + 0.1, vary(index + 80));
       ballastBag(parts, footing, {
-        from: new Vector3(start, 0, z),
-        to: new Vector3(end, 0, z),
+        from: new Vector3(on + half, 0.47, z + 0.09),
+        to: new Vector3(on - half, 0.47, z + 0.09),
         outward: new Vector3(0, 0, side),
+        depthMeters: 0.4,
+        heightMeters: 0.32,
+        collar: false,
         groundAt: ground.heightAt,
-        detail: side === 1 ? 0.64 : 0.36,
-        tone: 0.95 + vary(index + side) * 0.08,
-        seed: vary(index * 2 + side + 20) * 9,
+        detail: 0.36,
+        tone: 0.9 + vary(index + 90) * 0.1,
+        seed: vary(index + 95) * 9,
       });
     });
   }
@@ -638,7 +689,7 @@ function addBallast(house: House): void {
       to: new Vector3(x, 0, far),
       outward: new Vector3(-1, 0, 0),
       depthMeters: 0.5,
-      detail: 0.46,
+      detail: 0.32,
       groundAt: ground.heightAt,
       tone: 0.95 + vary(near) * 0.08,
       seed: vary(far + 7) * 9,
@@ -654,8 +705,8 @@ function addDeckRail(house: House): void {
   const railY = 0.062;
   const cloth = clothPaint(house);
   for (const side of [1, -1] as const) {
-    const path = Array.from({ length: 41 }, (_, i) => {
-      const t = lerp(0.004, form.fromEnd(0.02), i / 40);
+    const path = Array.from({ length: 27 }, (_, i) => {
+      const t = lerp(0.004, form.fromEnd(0.02), i / 26);
       const point = form.basePoint(t, form.shareAt(t, railY), side);
       return point.setY(railY);
     });
@@ -890,9 +941,9 @@ function addBedCover(house: House): void {
         .basePoint(t, s, side)
         .addScaledVector(form.baseNormal(t, s, side), cellAt(u, v).height + lift);
     };
-    const density = side === 1 ? 17 : 10;
+    const density = side === 1 ? 12 : 8;
     const us = coverStops(width, straps, halfStrap, density);
-    const vs = coverStops(depth, seams, 0, side === 1 ? 28 : 17);
+    const vs = coverStops(depth, seams, 0, side === 1 ? 21 : 13);
     const cloth = clothPaint(house);
     const paint = (position: Vector3, normal: Vector3, index: number): Color => {
       const { hollow } = cellAt(us[Math.floor(index / vs.length)]!, vs[index % vs.length]!);
@@ -909,10 +960,10 @@ function addBedCover(house: House): void {
     // The cord in the seam between its upper and its lower sheet runs all the way round.
     const inset = 0.016;
     const corner = 0.05;
-    const cord = roundedRectangle(width - inset * 2, depth - inset * 2, corner, 5, 26).map((p) =>
+    const cord = roundedRectangle(width - inset * 2, depth - inset * 2, corner, 4, 18).map((p) =>
       place(p.x + width / 2, p.y + depth / 2, 0.002),
     );
-    parts.add('canvas', rope(cord, 0.0125, side === 1 ? 8 : 5, true), PALETTE.rope);
+    parts.add('canvas', rope(cord, 0.0125, side === 1 ? 6 : 4, true), PALETTE.rope);
   }
 }
 
@@ -971,14 +1022,14 @@ function addSaddle(house: House): void {
     strapsU: [strapAt],
     strapsV: [(1 - hoop) / 2, (1 + hoop) / 2],
     swellMeters: 0.15,
-    perMeter: 7.5,
+    perMeter: 6,
     hemRadius: 0.018,
     group: 'shadowless',
     hemGroup: 'canvas',
     color: clothPaint(house)(new Vector3(0, 9, 0), 0),
   });
   const at = (u: number, v: number, lift = 0): Spot => cover(u, (v + 1) / 2, lift);
-  addCoverEdge(house, edgeOf(cover, 40, 36), surface(0.5, 0).point, 0.095);
+  addCoverEdge(house, edgeOf(cover, 30, 26), surface(0.5, 0).point, 0.095);
   parts.add(
     'hard',
     gridSurface(
@@ -1027,7 +1078,7 @@ function addSaddle(house: House): void {
       thicknessMeters: STRAP_THICKNESS_METERS,
       ring,
       buckle: 'cam',
-      foldBackMeters: 0.13,
+      foldBackMeters: 0.09,
       buckleMeters: 0.22,
     });
   }
@@ -1063,7 +1114,7 @@ function addBankEdge(house: House): void {
       overlapMeters: 0.07,
       innerMeters: -0.03,
       shade: 1.4,
-      detail: 1.3,
+      detail: 0.5,
       seed: 9,
       groundAt: ground.heightAt,
     },

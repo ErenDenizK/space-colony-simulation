@@ -1,7 +1,7 @@
-import { Color, Matrix4, Vector3 } from 'three';
+import { type BufferGeometry, Color, Matrix4, Vector3 } from 'three';
 import { blend, PALETTE, shade } from '../../kit/palette';
 import { lerp, rope, smoothstep, softBox } from '../../kit/shapes';
-import { type Body, CUFF, SEAMS, STRAPS, WAIST } from './body';
+import { type Body, CHEST_PINCHES, CUFF, LEG_SEAM, PADS, SEAMS, STRAPS, WAIST } from './body';
 import { cast } from './mesher';
 import {
   addBolt,
@@ -18,6 +18,7 @@ import {
 import { boneIndex, type BoneName, type Frames, type Side, SIDES, signOf, SIZE } from './rig';
 import { closeness, type Field, reach, slopeAt } from './sculpt';
 import type { SkinBin } from './skin-bin';
+import { skinOf, stations, type Tube, without } from './tube';
 
 /** Cloth of the sash, one color for each crew. Muted, so that ochre stays the color of touch. */
 export const ACCENTS = [0x34566a, 0x8f4430, 0x5f6b45, 0x6c4a58].map((hex) => new Color(hex));
@@ -28,60 +29,116 @@ export const SASH_METERS = 0.052;
 /** Cloth in a fold gets less light, and what it gets has touched other cloth. */
 const FOLD_SHADE = new Color(0.62, 0.52, 0.42);
 
-/** Jacket, sleeves, and trousers: one skin, cut open only where a ring or a boot covers it. */
-function addCloth(bin: SkinBin, body: Body, rest: Frames): void {
+/** Sand-colored cloth over elbows and knees. */
+const PAD = blend(PALETTE.ballast, PALETTE.canvas, 0.35);
+
+/** The jacket, laid in level rings around the chest. The seams of its quilt are rings of the net. */
+function jacketNet(body: Body, rest: Frames, waist: number): BufferGeometry {
+  const clamped = oval(WAIST.half * waist, WAIST.deep * waist, WAIST.power);
+  const sides = 40;
+  const loops = [0, 0.012, 0.022, 0.036, 0.064, 0.094]
+    .concat(stations(CHEST_PINCHES, 0.11, 0.34, [0.318]), 0.353, 0.368, 0.392)
+    .map((height) => {
+      // The lowest ring lies in the waist ring, and the next ones turn from hip to chest.
+      const turned = smoothstep(0, STRAPS.chest - 0.02, height);
+      const start = at(0, SIZE.waistUp + 0.002 + height, 0)
+        .applyMatrix4(rest.pelvis)
+        .lerp(at(0, height, 0).applyMatrix4(rest.chest), turned);
+      return Array.from({ length: sides }, (_, i) => {
+        const angle = (i / sides) * Math.PI * 2;
+        const level = at(Math.sin(angle), 0, Math.cos(angle));
+        const ray = level
+          .clone()
+          .transformDirection(rest.pelvis)
+          .lerp(level.transformDirection(rest.chest), turned)
+          .normalize();
+        const free = reach(body.chest, start, ray, 0.05, 0.3);
+        // In the ring the cloth fills the metal, and right above it the cloth lies on its edge.
+        const { x, z } = clamped(angle);
+        const held = Math.hypot(x, z) + 0.007 * smoothstep(0.012, 0.022, height);
+        const loose = smoothstep(0.022, 0.07, height);
+        const r = lerp(held, free, loose);
+        return start.clone().addScaledVector(ray, height < 0.02 ? held : Math.max(r, free));
+      });
+    });
+  const toChest = rest.chest.clone().invert();
+  const sleeves = SIDES.map((side) => body.tube(side, 'arm'));
+  const q = new Vector3();
+  return without(skinOf(loops), (point) => {
+    const { x, y, z } = point;
+    if (sleeves.some((arm) => arm.field(x, y, z) < -0.004 && arm.stationOf(point) < 0.09))
+      return true;
+    // The cushion of the crate covers this part of the back.
+    q.copy(point).applyMatrix4(toChest);
+    return q.z < -0.08 && Math.abs(q.x) < 0.085 && q.y > 0.075 && q.y < 0.31;
+  });
+}
+
+/** Seat and thighs in one piece: here three forms grow into each other, so the skin is cast. */
+function seatNet(body: Body, rest: Frames): BufferGeometry {
   const low = new Vector3(Infinity, Infinity, Infinity);
   const high = low.clone().negate();
+  const corners = [at(0, SIZE.waistUp, 0).applyMatrix4(rest.pelvis)];
   for (const side of SIDES)
-    for (const bone of [`arm${side}`, `fore${side}`, `hand${side}`, `thigh${side}`] as const) {
-      const p = new Vector3().setFromMatrixPosition(rest[bone]);
-      low.min(p);
-      high.max(p);
-    }
-  for (const side of SIDES)
-    for (const down of [0, CUFF.boot]) {
-      const p = at(0, -down, 0).applyMatrix4(rest[`shin${side}`]);
-      low.min(p);
-      high.max(p);
-    }
-  const toChest = rest.chest.clone().invert();
-  const ends = SIDES.flatMap((side) =>
-    (
-      [
-        [`fore${side}`, CUFF.wrist - 0.003],
-        [`shin${side}`, CUFF.boot + 0.012],
-      ] as const
-    ).map(([bone, end]) => ({ bone: boneIndex(bone), into: rest[bone].clone().invert(), end })),
-  );
+    corners.push(...[0, -LEG_SEAM].map((y) => at(0, y, 0).applyMatrix4(rest[`thigh${side}`])));
+  for (const corner of corners) {
+    low.min(corner);
+    high.max(corner);
+  }
+  const toPelvis = rest.pelvis.clone().invert();
+  const legs = SIDES.map((side) => body.tube(side, 'leg'));
   const q = new Vector3();
-  const geometry = cast(body.suit, low.addScalar(-0.15), high.addScalar(0.15), {
-    cell: 0.0118,
-    triangles: 11500,
+  return cast(body.hips, low.addScalar(-0.17), high.addScalar(0.17), {
+    cell: 0.0125,
+    triangles: 1400,
     keep: (point) => {
-      q.copy(point).applyMatrix4(toChest);
-      // Only at the neck: a forearm that is raised in front of the chest gets just as high.
-      if (q.y > 0.392 && Math.hypot(q.x, q.z) < 0.16) return false;
-      // The cushion of the crate covers this part of the back.
-      if (q.z < -0.08 && Math.abs(q.x) < 0.085 && q.y > 0.075 && q.y < 0.31) return false;
-      return !ends.some(({ bone, into, end }) => {
-        q.copy(point).applyMatrix4(into);
-        if (-q.y < end || Math.hypot(q.x, q.y + end, q.z) > 0.13) return false;
-        // The hip may lie beside a wrist, and it is not cut.
-        return body.weightsAt(point).reduce((x, y) => (y[1] > x[1] ? y : x))[0] === bone;
-      });
+      if (q.copy(point).applyMatrix4(toPelvis).y > SIZE.waistUp + 0.004) return false;
+      return !legs.some(
+        (leg) =>
+          leg.stationOf(point) > LEG_SEAM + 0.012 && leg.field(point.x, point.y, point.z) < -0.002,
+      );
     },
   });
-  bin.add(
-    'cloth',
-    geometry,
-    (p, n) => {
+}
+
+/** Jacket, sleeves, and trousers, each cut open only where a ring or a boot covers it. */
+function addCloth(bin: SkinBin, body: Body, rest: Frames, waist: number): void {
+  const paint =
+    (color: (point: Vector3) => Color) =>
+    (p: Vector3, n: Vector3): Color => {
       const close =
         0.75 * closeness(body.suit, p, n, 0.02) + 0.35 * closeness(body.suit, p, n, 0.05);
-      const dark = Math.min(1, close);
-      return PALETTE.canvas.clone().multiply(new Color(1, 1, 1).lerp(FOLD_SHADE, dark));
-    },
-    body.weightsAt,
-  );
+      return color(p)
+        .clone()
+        .multiply(new Color(1, 1, 1).lerp(FOLD_SHADE, Math.min(1, close)));
+    };
+  const canvas = paint(() => PALETTE.canvas);
+  const padded = (tube: Tube, [from, to]: readonly [number, number]) =>
+    paint((point) => {
+      const station = tube.stationOf(point);
+      return station > from + 0.002 && station < to - 0.002 ? PAD : PALETTE.canvas;
+    });
+  const toPelvis = rest.pelvis.clone().invert();
+  const q = new Vector3();
+  bin.add('cloth', jacketNet(body, rest, waist), canvas, (p) => {
+    // The hem stays in its ring when the chest turns above it.
+    const free = smoothstep(0.012, 0.075, q.copy(p).applyMatrix4(toPelvis).y - SIZE.waistUp);
+    return [
+      [boneIndex('chest'), free],
+      [boneIndex('pelvis'), 1 - free],
+    ];
+  });
+  bin.add('cloth', seatNet(body, rest), canvas, body.trouserWeights);
+  for (const side of SIDES) {
+    const [arm, leg] = [body.tube(side, 'arm'), body.tube(side, 'leg')];
+    const sleeve = without(
+      arm.net(-0.08, SIZE.upperArm + CUFF.wrist + 0.01, 22),
+      (p) => arm.stationOf(p) < 0.09 && body.chest(p.x, p.y, p.z) < -0.006,
+    );
+    bin.add('cloth', sleeve, padded(arm, PADS.arm), (p) => body.sleeveWeights(side, p));
+    const end = SIZE.thigh + CUFF.boot + 0.008;
+    bin.add('cloth', leg.net(LEG_SEAM, end, 22), padded(leg, PADS.leg), body.trouserWeights);
+  }
 }
 
 /**
@@ -145,13 +202,14 @@ function addSeam(
   height: number,
   carried: BoneName,
   over: Field,
+  count = 24,
 ): void {
   const middle = at(0, height, 0).applyMatrix4(frame);
   // It rides on the cloth, high enough that a flat piece of the net never covers it.
-  const path = girdle(form, frame, height, 0, 40, over).map((p) =>
+  const path = girdle(form, frame, height, 0, count, over).map((p) =>
     p.addScaledVector(p.clone().sub(middle).normalize(), 0.0014),
   );
-  bin.add('cloth', rope(path, 0.0027, 5, true), CORD, carried);
+  bin.add('cloth', rope(path, 0.0027, 4, true), CORD, carried);
 }
 
 /** One sewn repair, above the knee that touches the ground first. */
@@ -202,7 +260,7 @@ function addLegSeam(bin: SkinBin, body: Body, rest: Frames, side: Side): void {
       const inside = 0.0012 - body.suit(p.x, p.y, p.z);
       if (inside > 0) p.addScaledVector(slopeAt(body.suit, p).normalize(), inside);
     }
-  bin.add('cloth', rope(line, 0.0025, 5), CORD, body.weightsAt);
+  bin.add('cloth', rope(line, 0.0025, 4), CORD, body.trouserWeights);
 }
 
 type Flat = { u: number; v: number };
@@ -358,21 +416,22 @@ export function addSuit(
   rest: Frames,
   options: { accent: Color; held: boolean; girth: number },
 ): void {
-  addCloth(bin, body, rest);
+  const waist = lerp(1, options.girth, 0.8);
+  addCloth(bin, body, rest, waist);
   for (const side of SIDES) {
     const sign = signOf(side);
-    const [arm, leg] = [body.limb(side, 'arm'), body.limb(side, 'leg')];
+    const [arm, leg] = [body.tube(side, 'arm').field, body.tube(side, 'leg').field];
     addGirth(bin, arm, rest[`fore${side}`], `fore${side}`, {
       height: -STRAPS.fore,
       width: WEBBING_METERS,
       buckleAt: Math.PI * (0.35 * sign + 1),
-      count: 28,
+      count: 20,
     });
     addGirth(bin, leg, rest[`thigh${side}`], `thigh${side}`, {
       height: -STRAPS.thigh,
       width: 0.025,
       buckleAt: sign * 0.5,
-      count: 32,
+      count: 24,
     });
     addSeam(bin, arm, rest[`arm${side}`], -SEAMS.arm, `arm${side}`, body.suit);
     addLegSeam(bin, body, rest, side);
@@ -380,26 +439,26 @@ export function addSuit(
       bin,
       `fore${side}`,
       new Matrix4().setPosition(0, -CUFF.wrist - 0.008, 0),
-      oval(0.0445, 0.0455),
-      { height: 0.028, depth: 0.0075, sides: 48, joint: true },
+      oval(0.0405, 0.041),
+      { height: 0.026, depth: 0.0075, sides: 32, joint: true },
     );
   }
-  const waist = lerp(1, options.girth, 0.8);
   addRing(
     bin,
     'pelvis',
     new Matrix4().setPosition(0, SIZE.waistUp + 0.002, 0),
     oval(WAIST.half * waist, WAIST.deep * waist, WAIST.power),
-    { height: 0.04, depth: 0.012, sides: 56, joint: true },
+    { height: 0.036, depth: 0.0125, sides: 48, joint: true },
   );
   // The belt of the crate runs under the arms and behind the cushion, all the way around.
   addGirth(bin, body.chest, rest.chest, 'chest', {
     height: STRAPS.chest,
     width: 0.024,
     buckleAt: 0.62,
-    count: 48,
+    count: 36,
     over: body.suit,
   });
+  addSeam(bin, body.chest, rest.chest, SEAMS.chest, 'chest', body.chest, 40);
   if (bin.wear > 0.25) addRepair(bin, body, rest);
   addSash(bin, body, rest, options.accent, options.held);
 }

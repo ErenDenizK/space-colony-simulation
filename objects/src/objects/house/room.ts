@@ -118,9 +118,9 @@ function liningColumns(form: HouseForm, side: Side): number[] {
   return [...free, ...straps].sort((a, b) => a - b);
 }
 
-function addLining({ parts, form }: House): void {
+function addLining({ parts, form, traits }: House): void {
   for (const side of [1, -1] as const) {
-    const rowsUp = side === 1 ? 14 : 22;
+    const rowsUp = side === 1 ? 11 : 18;
     const openings = form.openings.filter((opening) => opening.side === side);
     const places = liningColumns(form, side);
     const rows: Vector3[][] = [];
@@ -155,9 +155,9 @@ function addLining({ parts, form }: House): void {
           ![rows[r]![c]!, rows[r]![c + 1]!, rows[r + 1]![c]!, rows[r + 1]![c + 1]!].some(isCut),
         flip: side === -1,
       }),
-      PALETTE.lining,
+      traits.wall,
     );
-    if (side === -1) addFacing(parts, form);
+    if (side === -1) addFacing(parts, form, traits.wall);
     for (const strap of form.straps.slice(1, -1)) {
       if (side === 1 && strap === form.windowStrap) continue;
       const steps = Array.from({ length: 21 }, (_, i) => lerp(0.06, 0.985, i / 20));
@@ -171,7 +171,7 @@ function addLining({ parts, form }: House): void {
 }
 
 /** A sewn-on facing around the round light follows the lining and covers the raw edge of its cut. */
-function addFacing(parts: PartBin, form: HouseForm): void {
+function addFacing(parts: PartBin, form: HouseForm, color: Color): void {
   const opening: Opening = form.porthole;
   const { center } = opening;
   const onLining = (x: number, y: number): Vector3 => {
@@ -192,11 +192,15 @@ function addFacing(parts: PartBin, form: HouseForm): void {
       12,
     ).map((p) => onLining(center.x + p.x, center.y + p.y).add(from(0, 0, i < 4 ? 0.012 : -0.012))),
   );
-  parts.add('room', gridSurface(facing, { closed: true, flip: true }), PALETTE.lining);
+  parts.add('room', gridSurface(facing, { closed: true, flip: true }), color);
 }
 
 /** Closes the room at a given place along the house, in the shape of the lining there. */
-function addEndWall({ parts, form }: House, t: number, hole?: { y: number; radius: number }): void {
+function addEndWall(
+  { parts, form, traits }: House,
+  t: number,
+  hole?: { y: number; radius: number },
+): void {
   const rim = endRim(form, t, WALL_DEPTH - 0.02, 0.06, 48);
   const y = hole?.y ?? 1.6;
   const center = from(form.shiftAlong(t, y), y, 0);
@@ -214,7 +218,7 @@ function addEndWall({ parts, form }: House, t: number, hole?: { y: number; radiu
         .add(from(puff, 0, 0));
     }),
   );
-  parts.add('room', gridSurface(rows, { closed: true }), PALETTE.lining);
+  parts.add('room', gridSurface(rows, { closed: true }), traits.wall);
 }
 
 /** A stuffed cushion: round corners, a dent where somebody leaned, and a piped seam. */
@@ -478,7 +482,8 @@ export function createLantern({ traits }: House, plan: RoomPlan, surfaces: Surfa
   }
   return createLitCloth(surfaces, rows, {
     name: 'lantern',
-    color: PALETTE.linen,
+    // Unlit paper in a dark room is gray.
+    color: traits.isHome ? PALETTE.linen : shade(PALETTE.linen, 0.07),
     strength: traits.isHome ? 1.7 : 0,
     flip: true,
     texels: [4, 136],
@@ -646,11 +651,11 @@ function addTable(parts: PartBin): void {
 }
 
 /** Two crossed frames and a piece of canvas between them: it folds flat with one hand. */
-function addStool(parts: PartBin, at: Vector3, turn: number): void {
+export function addStool(parts: PartBin, at: Vector3, turn: number, group = 'room'): void {
   const [width, depth, height] = [0.36, 0.32, 0.45];
   const rotation: [number, number, number] = [0, turn, 0];
   const add = (geometry: BufferGeometry, color: Color): unknown =>
-    parts.add('room', place(geometry, at, rotation), color);
+    parts.add(group, place(geometry, at, rotation), color);
   for (const dz of [-depth / 2, depth / 2])
     for (const side of [-1, 1])
       add(
@@ -692,7 +697,7 @@ function addKitchen(parts: PartBin, crates: number, shelfRight: number, seed: nu
     const x = kitchenLeft + pitch * (i + 0.5);
     parts.add(
       'room',
-      softBox([pitch - 0.022, 0.76, 0.44], [x, FLOOR_METERS + 0.46, z], 0.05, [0, 0, 0], 2),
+      softBox([pitch - 0.022, 0.76, 0.44], [x, FLOOR_METERS + 0.46, z], 0.05),
       COOL,
     );
     parts.add(
@@ -841,13 +846,7 @@ function addKitchen(parts: PartBin, crates: number, shelfRight: number, seed: nu
   for (const [i, color] of [PALETTE.ink, PALETTE.linen, PALETTE.wool].entries())
     parts.add(
       'room',
-      softBox(
-        [0.32, 0.05, 0.17],
-        [left + 0.29, highTop + 0.027 + i * 0.05, highZ],
-        0.022,
-        [0, 0, 0],
-        2,
-      ),
+      softBox([0.32, 0.05, 0.17], [left + 0.29, highTop + 0.027 + i * 0.05, highZ], 0.022),
       color,
     );
   if (isShort) return;
@@ -1072,6 +1071,71 @@ function addSill(parts: PartBin, traits: Traits): void {
   }
 }
 
+/**
+ * Cloth that glows with the light of the room behind it. Its faces look out of the window, but its
+ * normals look into the room, so that the lamp shines through it.
+ */
+function litFromInside(geometry: BufferGeometry): BufferGeometry {
+  const normals = geometry.getAttribute('normal');
+  const isFacingOut = normals.getZ(0) > 0;
+  if (!isFacingOut) {
+    const index = geometry.index!;
+    for (let i = 0; i < index.count; i += 3) {
+      const second = index.getX(i + 1);
+      index.setX(i + 1, index.getX(i + 2));
+      index.setX(i + 2, second);
+    }
+  } else
+    for (let i = 0; i < normals.count; i += 1)
+      normals.setXYZ(i, -normals.getX(i), -normals.getY(i), -normals.getZ(i));
+  return geometry;
+}
+
+/** A pleated blind, let down in part, or one curtain drawn to its side. */
+function addWindowShade(parts: PartBin, window: Opening, traits: Traits): void {
+  const { shadeKind: kind, shadeShare: share } = traits;
+  if (kind === 'none') return;
+  const { center, width, height } = window;
+  const z = center.z - 0.1;
+  const top = center.y + height / 2;
+  if (kind === 'blind') {
+    const drop = share * height;
+    const pleats = Math.round(drop / 0.045);
+    const rows = Array.from({ length: pleats + 1 }, (_, i) =>
+      [-1, 1].map((side) =>
+        from(
+          center.x + side * (width / 2 + 0.05),
+          top - (drop * i) / pleats,
+          z + (i % 2 ? 0.012 : -0.012),
+        ),
+      ),
+    );
+    parts.add('room', litFromInside(gridSurface(rows)), (_position, _normal, index) =>
+      shade(blend(traits.curtain, PALETTE.linen, 0.55), Math.floor(index / 2) % 2 ? 1 : 0.8),
+    );
+    parts.add(
+      'room',
+      softBox([width - 0.05, 0.03, 0.035], [center.x, top - drop - 0.01, z], 0.0095),
+      BIRCH,
+    );
+    return;
+  }
+  const side = kind === 'left' ? -1 : 1;
+  const reach = width * share * 0.8;
+  const edge = center.x + (side * width) / 2;
+  const cloth = drape(
+    [
+      from(Math.min(edge, edge - side * reach), top, z),
+      from(Math.max(edge, edge - side * reach), top, z),
+    ],
+    from(0, 0, 1),
+    height,
+    Math.max(2, Math.round(reach / 0.13)),
+    0.028,
+  );
+  parts.add('room', litFromInside(cloth), traits.curtain);
+}
+
 /** Stiff leaves like blades, with pale edges, that stand up from one root. */
 function uprightPlant(parts: PartBin, at: Vector3, seed: number): void {
   for (let leaf = 0; leaf < 9; leaf += 1) {
@@ -1205,6 +1269,8 @@ export function addRoom(house: House, plan: RoomPlan): void {
   addBunk(bed, traits);
   addLoft(house, bed);
   if (form.window) addSill(new MovedBin(parts, plan.window), traits);
+  for (const window of [form.window, form.smallWindow])
+    if (window) addWindowShade(parts, window, traits);
   const kitchenRight = plan.living + KITCHEN.left + KITCHEN.pitch * kitchenCrates(form);
   // It only shows through the small window.
   if (form.smallWindow && start - kitchenRight > 1.2)

@@ -107,14 +107,14 @@ export function addHelmet(bin: SkinBin, rest: Frames): void {
       triangles,
       keep: (q) => q.y > 0.004 && openness(q) > 1.005,
     });
-  put('cloth', skin(form, 0.0068, 2700), (position, normal) =>
+  put('cloth', skin(form, 0.0078, 1950), (position, normal) =>
     shade(PALETTE.canvas, 1 - 0.16 * closeness(form, position, normal, 0.02)),
   );
-  put('face', skin(hoodForm(0.014), 0.016, 700), shade(PALETTE.lining, 0.62));
+  put('face', skin(hoodForm(0.014), 0.018, 420), shade(PALETTE.lining, 0.62));
   // A cord in the hem locks the cloth into the ring, with one bar around all of it.
   put(
     'cloth',
-    hoop(oval(0.1205, 0.1205), circle(0.0042, 6), 56).translate(0, 0.0205, 0),
+    hoop(oval(0.1205, 0.1205), circle(0.0042, 5), 40).translate(0, 0.0205, 0),
     shade(PALETTE.webbing, 1.1),
   );
 
@@ -132,8 +132,8 @@ export function addHelmet(bin: SkinBin, rest: Frames): void {
   for (const sign of [-1, 1]) {
     const ear = leave(form, PIVOT, at(sign, 0, 0), 0.3);
     const cap = (radius: number, out: number): Vector3[] =>
-      Array.from({ length: 36 }, (_, i) => {
-        const angle = (i / 36) * Math.PI * 2;
+      Array.from({ length: 20 }, (_, i) => {
+        const angle = (i / 20) * Math.PI * 2;
         return at(
           ear.x + sign * out,
           ear.y + Math.cos(angle) * radius,
@@ -210,7 +210,7 @@ export function addHelmet(bin: SkinBin, rest: Frames): void {
   // A knitted collar keeps the neck off the ring.
   put(
     'face',
-    hoop(oval(0.07, 0.068), circle(0.021, 7), 30).translate(0, 0.03, -0.02),
+    hoop(oval(0.07, 0.068), circle(0.021, 6), 18).translate(0, 0.03, -0.02),
     shade(PALETTE.ink, 0.9),
   );
 
@@ -225,7 +225,7 @@ export function addHelmet(bin: SkinBin, rest: Frames): void {
   addRing(bin, 'head', new Matrix4().setPosition(0, 0.006, 0), oval(0.12, 0.12), {
     height: 0.018,
     depth: 0.0095,
-    sides: 64,
+    sides: 44,
   });
   // The lower half of the collar belongs to the suit; the helmet turns on it.
   addRing(
@@ -236,7 +236,7 @@ export function addHelmet(bin: SkinBin, rest: Frames): void {
     {
       height: 0.026,
       depth: 0.0135,
-      sides: 64,
+      sides: 44,
     },
   );
   // The dark seal between them.
@@ -248,7 +248,7 @@ export function addHelmet(bin: SkinBin, rest: Frames): void {
         [0.005, -0.014],
         [0.005, 0.01],
       ],
-      64,
+      44,
       false,
     ),
     shade(PALETTE.rubber, 0.8),
@@ -296,7 +296,7 @@ const frontOf = (lean: number): number =>
  * as the lid of the house turns over its door. It narrows to an arm at each end.
  */
 function addShade(put: Put, form: Field): void {
-  const steps = 48;
+  const steps = 36;
   const thick = 0.0125;
   const round = 0.0042;
   // Around the cross-section: across the plate from -1 to 1, and up from the hood in meters.
@@ -305,11 +305,9 @@ function addShade(put: Put, form: Field): void {
     [-1, thick - round, 0],
     [-1, thick - round * 0.3, 0.3],
     [-1, thick, 1],
-    [-0.66, thick, 0],
-    [-0.33, thick, 0],
+    [-0.5, thick, 0],
     [0, thick, 0],
-    [0.33, thick, 0],
-    [0.66, thick, 0],
+    [0.5, thick, 0],
     [1, thick, -1],
     [1, thick - round * 0.3, -0.3],
     [1, thick - round, 0],

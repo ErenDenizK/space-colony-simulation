@@ -199,9 +199,9 @@ function addStays({ parts, form, footing, ground }: House, originX: number): voi
       across: new Vector3(0, 0, 1),
       groundAt: ground.heightAt,
       group,
-      detail: 0.38,
+      detail: 0.25,
     });
-    stay(parts, from, ring, { radiusMeters: 0.022, screwMeters: 1.15, group });
+    stay(parts, from, ring, { radiusMeters: 0.022, screwMeters: 1.15, detail: 0.5, group });
   }
 }
 
@@ -313,7 +313,7 @@ function addHoodLacing({ parts, form }: House): void {
   ] as const;
   // The canvas folds inward at its two seams, so the hem folds there too.
   const shares = [
-    ...Array.from({ length: 46 }, (_, i) => lerp(0.06, 1, i / 45)),
+    ...Array.from({ length: 32 }, (_, i) => lerp(0.06, 1, i / 31)),
     form.lowSeam + 0.001,
     EAVE,
   ].sort((a, b) => a - b);
@@ -353,7 +353,7 @@ function addHoodLacing({ parts, form }: House): void {
     lacing(parts, eyelets, pins, {
       toHoles: 'pin',
       group: 'shadowless',
-      detail: 0.6,
+      detail: 0.35,
     });
   }
 }
@@ -371,7 +371,7 @@ function addEndWall(house: House): void {
   const cloth = clothPaint(house);
   // Few lobes, each full. Cords in the seams between them carry the load from the ring around the
   // window to the ring at the canvas, as on a pressure balloon.
-  const [lobes, across, rings] = [12, 13, 22];
+  const [lobes, across, rings] = [12, 9, 15];
   // One lobe stands in the middle at the top, so that both halves mirror each other.
   const crown = (1 - footShare) / 2;
   const seamAt = (lobe: number): number => crown + (lobe - 0.5) / lobes;
@@ -422,11 +422,11 @@ function addEndWall(house: House): void {
   );
   for (let lobe = 0; lobe < lobes; lobe += 1) {
     const seam = { share: seamAt(lobe), across: 0, lobe };
-    const cord = Array.from({ length: 16 }, (_, i) => wallPoint(seam, i / 15, 0.009));
-    if (cord[0]!.y > 0.2) parts.add('canvas', rope(cord, 0.011, 5), PALETTE.webbing);
+    const cord = Array.from({ length: 11 }, (_, i) => wallPoint(seam, i / 10, 0.009));
+    if (cord[0]!.y > 0.2) parts.add('canvas', rope(cord, 0.011, 4), PALETTE.webbing);
   }
   // One bent bar, bolted through, clamps the wall and the canvas together.
-  const bar = Array.from({ length: 132 }, (_, i) => rim(i / 132).addScaledVector(outward, 0.035));
+  const bar = Array.from({ length: 90 }, (_, i) => rim(i / 90).addScaledVector(outward, 0.035));
   parts.add(
     'hard',
     sweepInPlane(bar, outward, chamferedOutline(0.085, 0.075, 0.016), true),
@@ -446,8 +446,8 @@ function addEndWall(house: House): void {
     radius,
     depth: LOFT_REVEAL_METERS,
     innerReach: 0.1,
-    boltPitch: 0.26,
-    detail: 0.8,
+    boltPitch: 0.34,
+    detail: 0.55,
     liningPaint: blend(PALETTE.wood, PALETTE.linen, 0.45),
   });
   if (footing !== 'deck') return;
@@ -556,7 +556,7 @@ const CLAMP_LIFT_METERS = 0.08;
 /** The bulkhead ring that clamps the canvas to the crate, from the ground over the ridge. */
 export function addCrateClamp(house: House): void {
   const { parts, form, footing } = house;
-  const steps = 34;
+  const steps = 24;
   const x = 3.142;
   const t = form.fromCrate(0.06);
   const half = (side: Side): Vector3[] => {
@@ -579,7 +579,7 @@ export function addCrateClamp(house: House): void {
     hemMeters: 0.066,
     // The canvas swells over the inner half of the hem.
     stitched: false,
-    boltSpacingMeters: 0.42,
+    boltSpacingMeters: 0.6,
     boltsAboveMeters: 0.7,
     clothColor: (position) => cloth(position, 0),
   });

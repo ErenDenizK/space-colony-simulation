@@ -2,6 +2,16 @@
 
 Surprises worth remembering, newest first. The [guide](../docs/working/guide.md#learning-as-we-go) explains when to write here.
 
+## 2026-12-25: The rest of the set
+
+- **Shared parts made a family without a style police.** Doors, windows, straps, and bags were taken out of the winning house before anybody designed the next object. Seven designers who never spoke to each other then built objects that a fresh reviewer placed in one colony (belonging 6 to 9.5 of 10). The weakest was the person, the one object that could use almost none of those parts.
+- **Triangle budgets did not hold.** Six of eight objects ended at up to two and a half times their budget, although every brief named it, because each review asked for finer curves and nobody was asked to take anything away. Next time the test should set the budget before the first round, not after the last.
+- **The person was harder than the ship.** Three rounds brought it from craft 4 to 5, while hard objects reached 7 or 8. Faces, hands, and cloth over a body need another method than parts made of rounded boxes and swept straps.
+- **Low scores were useful, high ones less so.** From round 2 on, nearly every object got 8 for whole and character. The list of concrete faults kept moving the work, not the number.
+- **Helpers shared one scratch folder and overwrote each other's scripts,** because they chose names such as `count.ts`. Give each helper its own folder in the brief.
+- **Flat decks drew blocks into soft shadows.** The width of a soft edge was read from single texels. Soil hid it for hours; the first wide, flat, plain surface showed it at once. Test a stage on a flat plate too.
+- **People and crates gave the settlements their scale.** In the first composition everything stood apart in one row. Overlap, a lower camera, and a rover crossing the front helped more than any new object.
+
 ## 2026-12-25: The house contest
 
 - **Designers judged their own houses kindly, reviewers did not, but they agreed on faults.** Five designers reported about 12 to 22 rounds and named few weak points. Three reviewers who had built nothing (Opus 5.6, high) found the same shadow streaks, blunt strap ends, and floating plates in several houses. Faults that appear in more than one entry were mostly faults of the stage or of a shared habit, and cheaper to fix once.

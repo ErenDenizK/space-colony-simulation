@@ -1,16 +1,25 @@
-import { type Matrix4, Vector3 } from 'three';
+import { Vector3 } from 'three';
 import { smoothstep } from '../../kit/shapes';
 import { boneIndex, type BoneName, type Frames, type Side, SIDES, signOf, SIZE } from './rig';
-import { blendMax, blendMin, type Crease, creases, curve, type Field, inFrame } from './sculpt';
+import { blendMax, blendMin, curve, type Field, inFrame } from './sculpt';
 import type { Weights } from './skin-bin';
+import { createTube, type Pinch, sewn, swell, type Tube } from './tube';
 
 /** Where straps pinch the cloth, as distance from the upper joint in meters. */
-export const STRAPS = { fore: 0.105, thigh: 0.225, chest: 0.128 } as const;
-/** Where a sewn seam divides the quilt. Seams pinch less than straps and carry a thin cord. */
-export const SEAMS = { arm: 0.15 } as const;
+export const STRAPS = { fore: 0.108, thigh: 0.225, chest: 0.128 } as const;
+/** Seams of the quilt that carry a thin cord; the others are only sewn. */
+export const SEAMS = { arm: 0.142, chest: 0.256 } as const;
+/** Below this seam the trouser legs are tubes; above it, seat and thighs are one piece. */
+export const LEG_SEAM = 0.112;
 
 /** The trousers end in the boots and the sleeves in the wrist rings, at these distances. */
 export const CUFF = { wrist: 0.226, boot: 0.255 } as const;
+
+export const CHEST_PINCHES: readonly Pinch[] = [
+  ...sewn(-0.01),
+  [STRAPS.chest, 0.012],
+  ...sewn(SEAMS.chest, 0.34),
+];
 
 /** The outline of the waist ring: a rounded box, half its width and depth in meters. */
 export const WAIST = { half: 0.167, deep: 0.126, power: 2.3 } as const;
@@ -28,90 +37,19 @@ export interface Body {
   under: Field;
   /** The rib cage alone, with its quilting. */
   chest: Field;
-  /** An arm or a leg alone. */
-  limb: (side: Side, kind: 'arm' | 'leg') => Field;
-  weightsAt: (point: Vector3) => Weights;
+  /** Seat and thighs as one piece, down to a little below the seam of the legs. */
+  hips: Field;
+  /** A sleeve from inside the jacket to the wrist, or a trouser leg from the hip to the boot. */
+  tube: (side: Side, kind: 'arm' | 'leg') => Tube;
+  sleeveWeights: (side: Side, point: Vector3) => Weights;
+  trouserWeights: (point: Vector3) => Weights;
 }
 
-type Pinch = readonly [place: number, halfWidth: number];
-
-/**
- * Cloth between two pinches swells; under a strap it is pressed flat over the width of the webbing,
- * so the webbing lies in a valley and the quilt stands up on both sides of it.
- */
-function swell(at: number, pinches: readonly Pinch[], height: number): number {
-  for (let i = 0; i + 1 < pinches.length; i += 1) {
-    const low = pinches[i]![0] + pinches[i]![1];
-    const high = pinches[i + 1]![0] - pinches[i + 1]![1];
-    if (at <= low || at >= high) continue;
-    const u = (2 * (at - low)) / (high - low) - 1;
-    // Short quilts hold less filling than long ones.
-    return height * Math.min(1, (high - low) / 0.1) * (1 - Math.abs(u) ** 2.8);
-  }
-  return 0;
-}
-
-interface LimbShape {
-  bone: BoneName;
-  length: number;
-  /** Radius along the limb, from the upper to the lower joint. */
-  radius: (at: number) => number;
-  /** Depth of the cross-section compared with its width. */
-  depth: number;
-  /** How far the flesh lies behind the bone. */
-  offset?: (at: number) => number;
-  pinches: readonly Pinch[];
-  height: number;
-  /** The joint that bends: its place on this part, and which side lies inside the bend. */
-  joint: { at: number; inner: 1 | -1; rolls: number; outside: number };
-  /** The side that carries the corded seam, 1 for +x. */
-  seam?: 1 | -1;
-  /** Extra cloth, for example where it hangs over a boot. */
-  extra?: (at: number) => number;
-}
-
-function limb(shape: LimbShape): Field {
-  const { length, radius, depth, pinches, height, joint } = shape;
-  const { offset = () => 0, extra = () => 0, seam } = shape;
-  return (x, y, z) => {
-    const at = -y;
-    const inside = Math.min(length, Math.max(0, at));
-    // Most questions come from far away, and there a plain tube is answer enough.
-    const rough = Math.hypot(x, z, at - inside);
-    if (rough > 0.24) return rough - 0.13;
-    const zc = z - offset(inside);
-    const across = Math.hypot(x, zc / depth);
-    let r = radius(inside) + swell(inside, pinches, height) + extra(inside);
-    // Loose cloth lies in rolls around a joint: high on the inside of the bend, and never level.
-    const from = at - joint.at + 0.1 * x;
-    if (Math.abs(from) < 0.12) {
-      const inner = 0.5 + (0.5 * joint.inner * zc) / Math.max(0.02, across);
-      r +=
-        joint.rolls *
-        (joint.outside + (1 - joint.outside) * inner) *
-        Math.cos((from * Math.PI * 2) / 0.05) *
-        Math.exp(-((from / 0.05) ** 2));
-    }
-    // Front and back of a trouser leg are two quilts that meet in the side seam.
-    if (seam && x * seam > 0) r -= 0.0065 * Math.exp(-((zc / 0.013) ** 2));
-    return (Math.hypot(across, at - inside) - r) * Math.min(1, depth);
-  };
-}
-
-const mirrored = (list: readonly Crease[]): Crease[] =>
-  list.flatMap((one) => [
-    one,
-    {
-      ...one,
-      from: [-one.from[0], one.from[1], one.from[2]],
-      to: [-one.to[0], one.to[1], one.to[2]],
-    } as const,
-  ]);
-
-/** Folds are drawn on front and back separately, in the space of one bone. */
-function foldsIn(frame: Matrix4, list: readonly Crease[]): Field {
-  return inFrame(frame, creases(list));
-}
+/** Elbows and knees are padded with sand-colored cloth between two seams, as stations of a tube. */
+export const PADS = {
+  arm: [SIZE.upperArm - 0.062, SIZE.upperArm + 0.054],
+  leg: [SIZE.thigh - 0.07, SIZE.thigh + 0.078],
+} as const;
 
 export function createBody(rest: Frames, build: Build): Body {
   const { girth } = build;
@@ -142,15 +80,11 @@ export function createBody(rest: Frames, build: Build): Body {
     [0.37, 0.1],
     [0.42, 0.098],
   ]);
-  const chestPinches: Pinch[] = [
-    [0.004, 0.004],
-    [STRAPS.chest, 0.012],
-    [0.35, 0.004],
-  ];
   const chestForm =
     (quilted: boolean): Field =>
     (x, y, z) => {
-      const at = Math.min(0.4, Math.max(-0.02, y));
+      // It reaches below the waist, because the ring that clamps it stands askew to the chest.
+      const at = Math.min(0.4, Math.max(-0.07, y));
       const a = chestWidth(at);
       const b = chestDepth(at);
       const zc = z - 0.003;
@@ -158,7 +92,7 @@ export function createBody(rest: Frames, build: Build): Body {
       const k = Math.sqrt(
         Math.sqrt((x / a) ** 4 + (zc / b) ** 4 + 1.5 * ((x * zc) / (a * b)) ** 2),
       );
-      const cloth = quilted ? swell(at, chestPinches, 0.0175) : 0.0155;
+      const cloth = quilted ? swell(at, CHEST_PINCHES, 0.019) : 0.016;
       const beyond = y - at;
       const side = (k - 1) * Math.min(a, b) * 1.08 - cloth;
       const trunk = beyond === 0 ? side : Math.hypot(Math.max(0, side), beyond) + Math.min(0, side);
@@ -194,144 +128,66 @@ export function createBody(rest: Frames, build: Build): Body {
     return beyond === 0 ? side : Math.hypot(Math.max(0, side + 0.05), beyond) - 0.05;
   };
 
-  const chest = inFrame(rest.chest, chestForm(true));
   const smoothChest = inFrame(rest.chest, chestForm(false));
   const pelvis = inFrame(rest.pelvis, pelvisForm);
-  const limbField = (shape: LimbShape): Field => inFrame(rest[shape.bone], limb(shape));
-
-  // A joint that is bent tight has its cloth pressed into one fold; an open one lies in rolls.
-  const open = (upper: BoneName, lower: BoneName): number => {
-    const axis = (bone: BoneName) => new Vector3().setFromMatrixColumn(rest[bone], 1);
-    return smoothstep(0.35, 0.92, axis(upper).dot(axis(lower)));
-  };
-  const rollsAt = (side: Side, kind: 'arm' | 'leg'): number =>
-    kind === 'arm'
-      ? 0.0062 * open(`arm${side}`, `fore${side}`)
-      : 0.0068 * open(`thigh${side}`, `shin${side}`);
-
-  const limbsOf = (side: Side) => ({
-    arm: limbField({
-      bone: `arm${side}`,
-      length: SIZE.upperArm,
-      radius: wide([
-        [0, 0.064],
-        [0.1, 0.06],
-        [0.2, 0.0575],
-        [0.275, 0.057],
-      ]),
-      depth: 1.04,
-      pinches: [
-        [-0.03, 0],
-        [SEAMS.arm, 0.002],
-        [0.28, 0.004],
-      ],
-      height: 0.0125,
-      joint: { at: SIZE.upperArm, inner: -1, rolls: rollsAt(side, 'arm'), outside: 0.12 },
-    }),
-    fore: limbField({
-      bone: `fore${side}`,
-      length: SIZE.foreArm,
-      radius: wide([
-        [0, 0.057],
-        [0.09, 0.0525],
-        [0.17, 0.047],
-        [0.24, 0.041],
-      ]),
-      depth: 1.02,
-      pinches: [
-        [-0.01, 0.004],
-        [STRAPS.fore, 0.011],
-        [CUFF.wrist - 0.01, 0.003],
-      ],
-      height: 0.0145,
-      joint: { at: 0, inner: -1, rolls: rollsAt(side, 'arm'), outside: 0.12 },
-      extra: (at) => -0.01 * smoothstep(CUFF.wrist - 0.016, CUFF.wrist - 0.002, at),
-    }),
-    thigh: limbField({
-      bone: `thigh${side}`,
-      length: SIZE.thigh,
-      radius: wide([
-        [0, 0.097],
-        [0.1, 0.0935],
-        [0.25, 0.0805],
-        [0.36, 0.0755],
-        [0.415, 0.075],
-      ]),
-      depth: 1.06,
-      pinches: [
-        [-0.04, 0],
-        [STRAPS.thigh, 0.0125],
-        [0.42, 0.004],
-      ],
-      height: 0.0175,
-      joint: { at: SIZE.thigh, inner: -1, rolls: rollsAt(side, 'leg'), outside: 0.4 },
-      seam: signOf(side),
-    }),
-    shin: limbField({
-      bone: `shin${side}`,
-      length: SIZE.shin,
-      radius: wide([
-        [0, 0.075],
-        [0.1, 0.071],
-        [0.2, 0.0635],
-        [0.3, 0.052],
-        [0.4, 0.05],
-      ]),
-      depth: 1.05,
-      offset: curve([
-        [0, 0],
-        [0.13, -0.01],
-        [0.26, 0.001],
-      ]),
-      pinches: [
-        [-0.01, 0.004],
-        [CUFF.boot + 0.01, 0.002],
-      ],
-      height: 0.0155,
-      joint: { at: 0, inner: -1, rolls: rollsAt(side, 'leg'), outside: 0.4 },
-      seam: signOf(side),
-      // The trouser leg is longer than the leg, so it lies in one fat fold on the boot.
-      extra: (at) =>
-        0.0105 * Math.exp(-(((at - CUFF.boot + 0.026) / 0.02) ** 2)) -
-        0.005 * Math.exp(-(((at - CUFF.boot + 0.064) / 0.013) ** 2)) -
-        0.018 * smoothstep(CUFF.boot - 0.012, CUFF.boot + 0.01, at),
-    }),
-  });
-  const limbs = { L: limbsOf('L'), R: limbsOf('R') };
 
   const origin = (bone: BoneName): Vector3 => new Vector3().setFromMatrixPosition(rest[bone]);
-  const shoulders = { L: origin('armL'), R: origin('armR') };
-  const crotch = origin('pelvis').y - 0.075;
-  const withArm = (trunk: number, arm: number, side: Side, x: number, y: number, z: number) => {
-    const s = shoulders[side];
-    // Sleeve and trunk are one cloth at the shoulder, and two below the armpit.
-    const away = Math.hypot(x - s.x, y - s.y, z - s.z);
-    return blendMin(trunk, arm, 0.07 - 0.061 * smoothstep(0.07, 0.17, away));
-  };
-  const whole = Object.fromEntries(
-    SIDES.flatMap((side) => {
-      const { arm, fore, thigh, shin } = limbs[side];
-      return [
-        [`arm${side}`, ((x, y, z) => blendMin(arm(x, y, z), fore(x, y, z), 0.03)) as Field],
-        [`leg${side}`, ((x, y, z) => blendMin(thigh(x, y, z), shin(x, y, z), 0.03)) as Field],
-      ];
+  const sleeveRadius = wide([
+    [-0.1, 0.05],
+    [0, 0.0525],
+    [0.1, 0.0505],
+    [0.2, 0.0495],
+    [SIZE.upperArm, 0.049],
+    [SIZE.upperArm + 0.1, 0.0455],
+    [SIZE.upperArm + CUFF.wrist, 0.0395],
+  ]);
+  const legRadius = wide([
+    [0, 0.096],
+    [LEG_SEAM, 0.0885],
+    [0.25, 0.079],
+    [SIZE.thigh, 0.0725],
+    [SIZE.thigh + 0.12, 0.067],
+    [SIZE.thigh + CUFF.boot - 0.03, 0.0595],
+    [SIZE.thigh + CUFF.boot, 0.0565],
+  ]);
+  const tubesOf = (side: Side): Record<'arm' | 'leg', Tube> => ({
+    // The sleeve is set in from inside the jacket, so its top is a shoulder line and not a ball.
+    arm: createTube({
+      joints: [
+        new Vector3(signOf(side) * 0.085, 0.303, -0.006).applyMatrix4(rest.chest),
+        origin(`arm${side}`),
+        origin(`fore${side}`),
+        origin(`hand${side}`),
+      ],
+      origin: 1,
+      radius: sleeveRadius,
+      pinches: [
+        ...sewn(-0.1, SEAMS.arm, ...PADS.arm),
+        [SIZE.upperArm + STRAPS.fore, 0.011],
+        ...sewn(SIZE.upperArm + CUFF.wrist - 0.004),
+      ],
+      height: 0.0125,
+      // The jacket covers the inside of the shoulder, so the line may turn there in a tight corner.
+      tightness: [1, 0.6, 1.12, 1],
     }),
-  ) as Record<string, Field>;
-  const armOf = { L: whole.armL!, R: whole.armR! };
-  const legOf = { L: whole.legL!, R: whole.legR! };
-
-  // Large folds where the cloth is caught: from the crotch along the groin, and from the armpit.
-  const hipFolds = foldsIn(
-    rest.pelvis,
-    mirrored([
-      { from: [0.018, -0.088, 0.13], to: [0.15, 0.012, 0.12], depth: 0.013, width: 0.019 },
-      { from: [0.01, -0.09, -0.12], to: [0.15, -0.055, -0.13], depth: 0.013, width: 0.019 },
-    ]),
-  );
-  const chestFolds = foldsIn(
-    rest.chest,
-    mirrored([{ from: [0.15, 0.2, 0.1], to: [0.07, 0.3, 0.13], depth: 0.0085, width: 0.019 }]),
-  );
+    leg: createTube({
+      joints: [
+        origin(`thigh${side}`),
+        origin(`shin${side}`),
+        new Vector3(0, -SIZE.shin, 0).applyMatrix4(rest[`shin${side}`]),
+      ],
+      origin: 0,
+      radius: legRadius,
+      pinches: [
+        ...sewn(LEG_SEAM),
+        [STRAPS.thigh, 0.0125],
+        ...sewn(...PADS.leg, SIZE.thigh + 0.17, SIZE.thigh + CUFF.boot + 0.004),
+      ],
+      height: 0.0145,
+    }),
+  });
+  const tubes = { L: tubesOf('L'), R: tubesOf('R') };
+  const crotch = origin('pelvis').y - 0.075;
 
   const slim = 1 + (girth - 1) * 0.8;
   // Jacket and trousers are clamped in the waist ring, so neither may bulge over it, not even when
@@ -341,56 +197,82 @@ export function createBody(rest: Frames, build: Build): Body {
     const [a, b] = [half * slim - 0.004, deep * slim - 0.004];
     const k = (Math.abs(x / a) ** power + Math.abs(z / b) ** power) ** (1 / power);
     const out = (k - 1) * Math.min(a, b);
-    return Math.max(-out, out - 0.06, Math.abs(y - SIZE.waistUp - 0.002) - 0.021);
+    return Math.max(-out, out - 0.06, Math.abs(y - SIZE.waistUp - 0.002) - 0.013);
   });
 
-  const suit: Field = (x, y, z) => {
-    const groove = -ringed(x, y, z);
-    let jacket = blendMax(chest(x, y, z), groove, 0.016);
-    for (const side of SIDES) jacket = withArm(jacket, armOf[side](x, y, z), side, x, y, z);
+  const chestAlone = inFrame(rest.chest, chestForm(true));
+  const chest: Field = (x, y, z) => blendMax(chestAlone(x, y, z), -ringed(x, y, z), 0.006);
+  const probe = new Vector3();
+  const seat = (left: number, right: number, x: number, y: number, z: number): number => {
     // Wide enough that the gap between the thighs opens at once, or a web would hang in it.
     const k = 0.046 - 0.014 * smoothstep(crotch, crotch - 0.06, y);
-    const seat = blendMin(pelvis(x, y, z), legOf.L(x, y, z), 0.045);
-    const trousers = blendMax(blendMin(seat, legOf.R(x, y, z), k), groove, 0.016);
-    const d = Math.min(jacket, trousers);
-    // Folds matter near the skin only; elsewhere they would just cost time.
-    return Math.abs(d) > 0.03 ? d : d + hipFolds(x, y, z) + chestFolds(x, y, z);
+    const cloth = blendMin(blendMin(pelvis(x, y, z), left, 0.045), right, k);
+    return blendMax(cloth, -ringed(x, y, z), 0.006);
+  };
+  const { L, R } = tubes;
+  const suit: Field = (x, y, z) =>
+    Math.min(
+      chest(x, y, z),
+      L.arm.field(x, y, z),
+      R.arm.field(x, y, z),
+      seat(L.leg.field(x, y, z), R.leg.field(x, y, z), x, y, z),
+    );
+  /** The seat slips under the trouser legs at their seam. */
+  const tucked = (
+    { leg }: Record<'arm' | 'leg', Tube>,
+    x: number,
+    y: number,
+    z: number,
+  ): number => {
+    const d = leg.field(x, y, z);
+    if (Math.abs(d) > 0.05) return d;
+    const past = leg.stationOf(probe.set(x, y, z)) - LEG_SEAM;
+    return past > 0 ? d + Math.min(0.012, past * 1.5) : d;
   };
 
-  const carriers: [BoneName, Field, BoneName[]][] = [
-    ['chest', chest, ['armL', 'armR']],
-    ['pelvis', pelvis, ['thighL', 'thighR']],
-    ...SIDES.flatMap((side): [BoneName, Field, BoneName[]][] => [
-      [`arm${side}`, limbs[side].arm, ['chest', `fore${side}`]],
-      [`fore${side}`, limbs[side].fore, [`arm${side}`]],
-      [
-        `thigh${side}`,
-        limbs[side].thigh,
-        ['pelvis', `shin${side}`, side === 'L' ? 'thighR' : 'thighL'],
-      ],
-      [`shin${side}`, limbs[side].shin, [`thigh${side}`]],
-    ]),
-  ];
+  const share = (tube: Tube, joint: number, place: number, least: number, station: number) => {
+    const half = Math.max(least, tube.bendAt(joint));
+    return smoothstep(place - half, place + half, station);
+  };
+  const sleeveWeights = (side: Side, point: Vector3): Weights => {
+    const { arm } = tubes[side];
+    const station = arm.stationOf(point);
+    const inArm = share(arm, 1, 0, 0.045, station);
+    const inFore = share(arm, 2, SIZE.upperArm, 0.045, station);
+    return [
+      [boneIndex('chest'), 1 - inArm],
+      [boneIndex(`arm${side}`), inArm - inFore],
+      [boneIndex(`fore${side}`), inFore],
+    ];
+  };
+  const trouserWeights = (point: Vector3): Weights => {
+    const { x, y, z } = point;
+    const legs = SIDES.map((side) => ({ side, d: tubes[side].leg.field(x, y, z) }));
+    legs.sort((a, b) => a.d - b.d);
+    const [near, far] = [legs[0]!, legs[1]!];
+    const { leg } = tubes[near.side];
+    const station = leg.stationOf(point);
+    const inShin = share(leg, 1, SIZE.thigh, 0.055, station);
+    // Seat and thighs share their cloth; a leg below its seam belongs to itself alone.
+    const joined = 1 - smoothstep(0.03, LEG_SEAM, station);
+    const body = pelvis(x, y, z);
+    const best = Math.min(near.d, body);
+    const weigh = (d: number): number => 1 / (1 + ((d - best) / 0.012) ** 2) ** 2;
+    return [
+      [boneIndex(`thigh${near.side}`), Math.max(0.001, weigh(near.d)) * (1 - inShin)],
+      [boneIndex(`shin${near.side}`), Math.max(0.001, weigh(near.d)) * inShin],
+      [boneIndex('pelvis'), weigh(body) * joined],
+      [boneIndex(`thigh${far.side}`), weigh(far.d) * joined],
+    ];
+  };
 
   return {
     chest,
     suit,
-    under: (x, y, z) => withArm(smoothChest(x, y, z), limbs.L.arm(x, y, z), 'L', x, y, z),
-    limb: (side, kind) => whole[`${kind}${side}`]!,
-    weightsAt: ({ x, y, z }) => {
-      const distances = carriers.map(([bone, form, joins]) => ({
-        bone,
-        joins,
-        d: form(x, y, z),
-      }));
-      const nearest = distances.reduce((a, b) => (b.d < a.d ? b : a));
-      // A sleeve that brushes the hip must not drag it along, so only sewn parts share a point.
-      return distances
-        .filter(({ bone }) => bone === nearest.bone || nearest.joins.includes(bone))
-        .map(
-          ({ bone, d }) =>
-            [boneIndex(bone), 1 / (1 + ((d - nearest.d) / 0.012) ** 2) ** 2] as const,
-        );
-    },
+    hips: (x, y, z) => seat(tucked(L, x, y, z), tucked(R, x, y, z), x, y, z),
+    under: (x, y, z) => blendMin(smoothChest(x, y, z), L.arm.field(x, y, z), 0.03),
+    tube: (side, kind) => tubes[side][kind],
+    sleeveWeights,
+    trouserWeights,
   };
 }

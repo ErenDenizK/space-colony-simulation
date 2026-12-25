@@ -24,7 +24,6 @@ export function cast(
 ): BufferGeometry {
   const { cell, triangles, keep } = options;
   const { points, faces } = surfaceNet(field, low, high, cell);
-  for (const point of points) settle(field, point, cell);
   const seen = keep ? faces.filter((face) => keep(middleOf(points, face))) : faces;
   const kept = thin(points, seen, triangles, cell * 3.2);
 

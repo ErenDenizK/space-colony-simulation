@@ -20,6 +20,7 @@ import {
   gridSurface,
   lerp,
   orientOutward,
+  type Paint,
   type PartBin,
   place,
   profileRing,
@@ -31,7 +32,7 @@ import {
   webbing,
 } from '../../kit/shapes';
 import { boxLoop, contactShade, soilLip } from '../../kit/soft-parts';
-import type { House } from './traits';
+import type { House, Traits } from './traits';
 import { blend, PALETTE, shade } from '../../kit/palette';
 
 /**
@@ -123,7 +124,7 @@ function addShell(house: House): void {
     parts.add('fittings', rope(eye, 0.012, 8, true), PALETTE.steel);
     parts.add(
       'hard',
-      softBox([0.05, 0.07, 0.09], [at.x + 0.012, LASHING_METERS - 0.08, z], 0.016, [0, 0, 0], 2),
+      softBox([0.05, 0.07, 0.09], [at.x + 0.012, LASHING_METERS - 0.08, z], 0.016, [0, 0, 0], 1),
       PALETTE.fitting,
     );
   }
@@ -156,7 +157,8 @@ function addSkid({ parts, footing, ground: { heightAt } }: House): void {
     reachMeters: 0.45,
     strength: 0.72,
     groundAt: heightAt,
-    detail: 0.5,
+    detail: 0.4,
+    steps: 4,
   });
   for (const z of [-HOOP_METERS, HOOP_METERS]) {
     const x = CRATE.right + 0.125;
@@ -165,7 +167,7 @@ function addSkid({ parts, footing, ground: { heightAt } }: House): void {
       at: { position: [x, ground, z], facing: [1, 0, 0] },
       height: 0.43 - ground,
       bracketTo: 0.093,
-      detail: 0.65,
+      detail: 0.3,
       footing,
     });
   }
@@ -222,7 +224,7 @@ function addServiceBay(parts: PartBin): void {
       groups: inBay,
       height: 0.92,
       strapTo: 0.18,
-      detail: 0.55,
+      detail: 0.34,
       paint,
     });
     // From each valve a thin pipe climbs past the hand wheel to the common line.
@@ -263,7 +265,7 @@ function addServiceBay(parts: PartBin): void {
   hoseReel(parts, {
     at: { position: [face - 0.325, 1.3, center.z - 0.41], facing: [1, 0, 0] },
     groups: inBay,
-    detail: 0.55,
+    detail: 0.34,
   });
   // A strip under the top edge, so that a bottle can be changed at night.
   lampStrip(parts, {
@@ -316,6 +318,7 @@ function addDoor(parts: PartBin, isHome: boolean): void {
     width: DOOR.width,
     height: DOOR.height,
     portAt: EYE_METERS - DOOR_MIDDLE,
+    detail: 0.5,
   });
   addLock(parts, isHome);
 }
@@ -368,11 +371,11 @@ function addSuit(parts: PartBin, at: Vector3): void {
       at.z - x * Math.sin(turn) + z * Math.cos(turn),
     );
   const radius = 0.14;
-  const around = 24;
+  const around = 16;
   const ringOf = (point: (angle: number) => Vector3): Vector3[] =>
     Array.from({ length: around }, (_, i) => point((i / around) * Math.PI * 2));
-  const helmet = Array.from({ length: 12 }, (_, i) => {
-    const tilt = lerp(-1.0, Math.PI / 2, i / 11);
+  const helmet = Array.from({ length: 9 }, (_, i) => {
+    const tilt = lerp(-1.0, Math.PI / 2, i / 8);
     const wide = Math.max(0.002, Math.cos(tilt) * radius);
     return ringOf((a) =>
       toWorld(Math.cos(a) * wide, Math.sin(tilt) * radius * 1.06, Math.sin(a) * wide),
@@ -392,8 +395,8 @@ function addSuit(parts: PartBin, at: Vector3): void {
       Math.cos(yaw) * Math.cos(pitch) * r,
     );
   };
-  const visor = Array.from({ length: 8 }, (_, ring) =>
-    ringOf((a) => onHelmet(a, Math.max(0.01, ring / 7), 0.009)),
+  const visor = Array.from({ length: 6 }, (_, ring) =>
+    ringOf((a) => onHelmet(a, Math.max(0.01, ring / 5), 0.009)),
   );
   // Its upper part mirrors the lamp of the lock.
   parts.add('lock', orientOutward(gridSurface(visor, { closed: true })), (position) => {
@@ -559,14 +562,33 @@ function addSuitBrush(parts: PartBin, hook: Vector3): void {
   }
 }
 
+/** The top of the deck in front of the door. */
+export const DECK_METERS = 0.35;
+
 export const DOOR_LAMP = new Vector3(DOOR.x, 2.86, 2.36);
 
-function addLid({ parts, footing, traits }: House): void {
-  const length = HEIGHT / 2 - 0.02;
-  const z0 = CRATE.front + 0.045;
+/** The open hood: the middle of its edge at the crate, its directions outward and downward. */
+export function hoodOf({ hoodTilt }: Traits): {
+  edge: Vector3;
+  along: Vector3;
+  below: Vector3;
+  length: number;
+} {
+  return {
+    edge: new Vector3(MIDDLE.x, CRATE.top - 0.015, CRATE.front + 0.045),
+    along: new Vector3(0, Math.sin(hoodTilt), Math.cos(hoodTilt)),
+    below: new Vector3(0, -Math.cos(hoodTilt), Math.sin(hoodTilt)),
+    length: HEIGHT / 2 - 0.02,
+  };
+}
+
+function addLid(house: House): void {
+  const { parts, footing, traits } = house;
+  const { edge: hoodEdge, along, below, length } = hoodOf(traits);
+  const z0 = hoodEdge.z;
   // Deck: the lower half, folded down on two feet. Its frame keeps the corners of the opening, and
   // the boards inside it have real gaps, so that sand falls through.
-  const deck = 0.35;
+  const deck = DECK_METERS;
   slattedDeck(parts, {
     at: { position: [MIDDLE.x, deck, z0] },
     width: WIDTH - 0.08,
@@ -582,14 +604,11 @@ function addLid({ parts, footing, traits }: House): void {
       height: deck - 0.07,
       plate: 0.24,
       head: 'plate',
-      detail: 0.65,
+      detail: 0.3,
       footing,
     });
-  // Hood: the upper half, held open by two struts. It leans down a little and sheds dust.
-  const tilt = 0.1;
-  const hoodEdge = new Vector3(MIDDLE.x, CRATE.top - 0.015, z0);
-  const along = new Vector3(0, Math.sin(tilt), Math.cos(tilt));
-  const below = new Vector3(0, -Math.cos(tilt), Math.sin(tilt));
+  // Hood: the upper half, held open by two struts. Everybody props it at another angle.
+  const tilt = traits.hoodTilt;
   parts.add(
     'hard',
     place(lidHalf(length, 0.09, 0), hoodEdge.toArray(), [Math.PI / 2 - tilt, 0, 0]),
@@ -679,13 +698,13 @@ function addSupply(house: House): void {
     const { z, y, hose } = line;
     const along = (from: number, to: number, radius: number, sides: number): BufferGeometry =>
       rod(at3(back + from, y, z), at3(back + to, y, z), radius, sides);
-    parts.add('fittings', along(0.015, 0.05, hose + 0.036, 28), PALETTE.steel);
-    parts.add('hard', along(0.05, 0.105, hose + 0.022, 28), PALETTE.fitting);
-    parts.add('fittings', along(0.105, 0.125, hose + 0.028, 28), PALETTE.steel);
+    parts.add('fittings', along(0.015, 0.05, hose + 0.036, 16), PALETTE.steel);
+    parts.add('hard', along(0.05, 0.105, hose + 0.022, 16), PALETTE.fitting);
+    parts.add('fittings', along(0.105, 0.125, hose + 0.028, 16), PALETTE.steel);
     // The lever that locks it lies along the wall, so that no sleeve can catch it.
     parts.add(
       'hard',
-      softBox([0.022, 0.17, 0.034], [back + 0.078, y + 0.105, z], 0.0105, [0, 0, 0], 2),
+      softBox([0.022, 0.17, 0.034], [back + 0.078, y + 0.105, z], 0.0105, [0, 0, 0], 1),
       PALETTE.accent,
     );
     // One round bend, then straight down.
@@ -699,13 +718,13 @@ function addSupply(house: House): void {
       at3(dropX, lerp(y - bend, lid, 0.5), z),
       at3(dropX, lid - 0.02, z),
     ];
-    parts.add('hard', rope(path, hose, hose > 0.04 ? 20 : 14), line.paint);
+    parts.add('hard', rope(path, hose, hose > 0.04 ? 14 : 10), line.paint);
     const bands = hose > 0.04 ? [0.1, 0.32, 0.54, 0.76] : [];
     for (const share of bands) {
       const bandY = lerp(y - bend, lid, share);
       parts.add(
         'hard',
-        rod(at3(dropX, bandY - 0.014, z), at3(dropX, bandY + 0.014, z), hose + 0.004, 20),
+        rod(at3(dropX, bandY - 0.014, z), at3(dropX, bandY + 0.014, z), hose + 0.004, 14),
         PALETTE.webbing,
       );
     }
@@ -722,7 +741,7 @@ function addSupply(house: House): void {
           [hose + 0.004, 0.066],
         ],
         [dropX, lid + 0.002, z],
-        30,
+        16,
       ),
       PALETTE.steel,
     );
@@ -739,7 +758,7 @@ function addJunction(
   const height = lid - floor + 0.12;
   parts.add(
     'hard',
-    softBox([box.depth, height, box.width], [box.x, lid - height / 2, box.z], 0.035, [0, 0, 0], 3),
+    softBox([box.depth, height, box.width], [box.x, lid - height / 2, box.z], 0.035, [0, 0, 0], 1),
     PALETTE.shell,
   );
   // Its lid overhangs a little, so that nothing runs in.
@@ -783,6 +802,63 @@ function addJunction(
 
 /** Bare handles, bleached by the sun and gray from gloves. */
 const ASH = blend(PALETTE.wood, PALETTE.linen, 0.42);
+
+/** From the tip of the blade to the grip. */
+const SHOVEL_METERS = 1.215;
+
+/** A shovel that stands on `foot`, for sand or, with a wide blade, for snow. */
+export function addShovel(
+  parts: PartBin,
+  isSnow: boolean,
+  foot: Vector3,
+  rotation: [number, number, number] = [0, 0, 0],
+): void {
+  const add = (group: string, geometry: BufferGeometry, paint: Paint): unknown =>
+    parts.add(group, place(geometry, foot, rotation), paint);
+  // The handle: ash wood, a grip across its upper end.
+  add('hard', rod(at3(0, 0.36, 0), at3(0, SHOVEL_METERS - 0.03, 0), 0.0175, 10), (p) =>
+    blend(ASH, PALETTE.woodDark, 0.45 * smoothstep(0.82, 1.12, p.y - foot.y)),
+  );
+  add(
+    'hard',
+    softBox([0.036, 0.034, 0.15], [0, SHOVEL_METERS - 0.017, 0], 0.0165, [0, 0, 0], 1),
+    PALETTE.woodDark,
+  );
+  // The blade is dished, rolled at its shoulders, and worn bright along its edge.
+  const [width, length] = isSnow ? [0.4, 0.36] : [0.25, 0.34];
+  const blade = [0, 0.006].map((thick) =>
+    Array.from({ length: 13 }, (_, row) => {
+      const v = row / 12;
+      const half = (width / 2) * (isSnow ? 1 : (1 - v ** 5 * 0.62) * (0.9 + 0.1 * Math.sin(v * 3)));
+      return Array.from({ length: 13 }, (_, column) => {
+        const u = (column / 12) * 2 - 1;
+        const dish = 0.036 * (1 - u * u) * (1 - v * 0.5);
+        const tip = isSnow ? 0 : 0.055 * (1 - u * u) * v ** 3;
+        return at3(0.018 - dish + thick, 0.4 - v * (length - (isSnow ? 0 : 0.05)) - tip, u * half);
+      });
+    }),
+  );
+  const steel = (position: Vector3): Color =>
+    blend(PALETTE.fitting, PALETTE.steel, 1 - smoothstep(0.02, 0.24, position.y - foot.y));
+  add('hard', gridSurface(blade[0]!), steel);
+  add('hard', gridSurface(blade[1]!, { flip: true }), steel);
+  add(
+    'fittings',
+    rope(
+      [
+        ...blade[0]!.map((row) => row[0]!),
+        ...blade[0]![12]!.slice(1, -1),
+        ...blade[0]!.map((row) => row[12]!).reverse(),
+        ...blade[0]![0]!.slice(1, -1).reverse(),
+      ].map((p) => p.clone().add(at3(0.003, 0, 0))),
+      0.0045,
+      6,
+      true,
+    ),
+    PALETTE.steel,
+  );
+  add('hard', rod(at3(0, 0.3, 0), at3(0, 0.52, 0), 0.0225, 10), PALETTE.fitting);
+}
 
 /**
  * The front half of the wall holds one tool, the one this ground asks for: a shovel where sand or
@@ -840,59 +916,8 @@ function addWallTool(house: House): void {
     }
     return;
   }
-  const isSnow = footing === 'ice';
-  // The handle: ash wood, a grip across its upper end.
-  const out = wall + 0.06;
-  parts.add('hard', rod(at3(out, foot + 0.36, z), at3(out, top - 0.03, z), 0.0175, 18), (p) =>
-    blend(ASH, PALETTE.woodDark, 0.45 * smoothstep(1.5, 1.8, p.y)),
-  );
-  parts.add(
-    'hard',
-    softBox([0.036, 0.034, 0.15], [out, top - 0.017, z], 0.0165, [0, 0, 0], 3),
-    PALETTE.woodDark,
-  );
-  // The blade is dished, rolled at its shoulders, and worn bright along its edge.
-  const [width, length] = isSnow ? [0.4, 0.36] : [0.25, 0.34];
-  const blade = [0, 0.006].map((thick) =>
-    Array.from({ length: 13 }, (_, row) => {
-      const v = row / 12;
-      const half = (width / 2) * (isSnow ? 1 : (1 - v ** 5 * 0.62) * (0.9 + 0.1 * Math.sin(v * 3)));
-      return Array.from({ length: 13 }, (_, column) => {
-        const u = (column / 12) * 2 - 1;
-        const dish = 0.036 * (1 - u * u) * (1 - v * 0.5);
-        const tip = isSnow ? 0 : 0.055 * (1 - u * u) * v ** 3;
-        return at3(
-          out + 0.018 - dish + thick,
-          foot + 0.4 - v * (length - (isSnow ? 0 : 0.05)) - tip,
-          z + u * half,
-        );
-      });
-    }),
-  );
-  const steel = (position: Vector3): Color =>
-    blend(PALETTE.fitting, PALETTE.steel, 1 - smoothstep(foot + 0.02, foot + 0.24, position.y));
-  parts.add('hard', gridSurface(blade[0]!), steel);
-  parts.add('hard', gridSurface(blade[1]!, { flip: true }), steel);
-  parts.add(
-    'fittings',
-    rope(
-      [
-        ...blade[0]!.map((row) => row[0]!),
-        ...blade[0]![12]!.slice(1, -1),
-        ...blade[0]!.map((row) => row[12]!).reverse(),
-        ...blade[0]![0]!.slice(1, -1).reverse(),
-      ].map((p) => p.clone().add(at3(0.003, 0, 0))),
-      0.0045,
-      6,
-      true,
-    ),
-    PALETTE.steel,
-  );
-  parts.add(
-    'hard',
-    rod(at3(out, foot + 0.3, z), at3(out, foot + 0.52, z), 0.0225, 18),
-    PALETTE.fitting,
-  );
+  if (!house.traits.outside.includes('shovel'))
+    addShovel(parts, footing === 'ice', at3(wall + 0.06, foot, z));
   // Two loops of webbing hold it. The upper one opens with a stud.
   for (const y of [foot + 0.6, top - 0.2]) {
     const loop = [
@@ -931,6 +956,6 @@ export function addCrate(house: House): void {
     at: { position: [MIDDLE.x, MIDDLE.y, CRATE.back + 0.031], facing: [0, 0, -1] },
     width: 1.98,
     height: 2.06,
-    pitch: 0.105,
+    pitch: 0.165,
   });
 }

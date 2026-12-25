@@ -245,11 +245,11 @@ export function addBuckle(
     );
   }
   put(
-    rod(at(-w / 2 - 0.002, -0.0135 * s, 0.0021), at(w / 2 + 0.002, -0.0135 * s, 0.0021), 0.002, 8),
+    rod(at(-w / 2 - 0.002, -0.0135 * s, 0.0021), at(w / 2 + 0.002, -0.0135 * s, 0.0021), 0.002, 5),
     PALETTE.steel,
   );
   put(
-    rod(at(-w / 2 - 0.0046, 0.008 * s, 0.0035), at(w / 2 + 0.0046, 0.008 * s, 0.0035), 0.0022, 10),
+    rod(at(-w / 2 - 0.0046, 0.008 * s, 0.0035), at(w / 2 + 0.0046, 0.008 * s, 0.0035), 0.0022, 6),
     PALETTE.fitting,
   );
   const lever = [
@@ -315,7 +315,7 @@ export function strapTail(
     [
       webbing(lifted, facing.slice(0, count), width * 0.92, 0.0028),
       // The end is turned over and sewn, so it is a roll and not a cut.
-      rod(hem[0], hem[1], 0.0026, 8),
+      rod(hem[0], hem[1], 0.0026, 5),
     ].map((part) => {
       part.deleteAttribute('uv');
       return part;

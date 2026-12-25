@@ -43,7 +43,7 @@ function holdSash(pose: Omit<Pose, 'arms' | 'legs'>): ArmPose {
       fingers,
       back,
     ),
-    pole: [0.95, -0.55, -0.25],
+    pole: [0.95, -0.55, 0.1],
     fingers: triple(fingers),
     back: triple(back),
   };

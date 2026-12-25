@@ -36,7 +36,7 @@ export function addSnowBlocks(house: House): void {
     return value - Math.floor(value);
   };
   let count = 0;
-  const addRow = (from: Vector3, to: Vector3, outward: Vector3): void => {
+  const addRow = (from: Vector3, to: Vector3, outward: Vector3, liftMeters = 0): void => {
     const total = from.distanceTo(to);
     const along = to.clone().sub(from).normalize();
     const pieces = Math.max(1, Math.round(total / 0.66));
@@ -44,15 +44,15 @@ export function addSnowBlocks(house: House): void {
     for (let i = 0; i < pieces; i += 1) {
       count += 1;
       const length = total / pieces - 0.018;
-      const height = 0.52 + 0.035 * vary(count);
+      const height = (liftMeters > 0 ? 0.32 : 0.52) + 0.035 * vary(count);
       const depth = 0.44 + 0.03 * vary(count + 40);
       const middle = from
         .clone()
         .addScaledVector(along, (total * (i + 0.5)) / pieces)
         .addScaledVector(outward, 0.02 * vary(count + 80));
       // Where the drift is deep, it has swallowed the row.
-      if (ground.heightAt(middle.x, middle.z) > height - 0.14) continue;
-      const block = new RoundedBoxGeometry(length, height, depth, 2, 0.032);
+      if (ground.heightAt(middle.x, middle.z) > height + liftMeters - 0.14) continue;
+      const block = new RoundedBoxGeometry(length, height, depth, 1, 0.032);
       // Wind and handling have rounded them unevenly, and no two were sawn quite alike.
       const position = block.getAttribute('position');
       const lean = 0.03 * (vary(count + 120) - 0.5);
@@ -63,7 +63,7 @@ export function addSnowBlocks(house: House): void {
         position.setZ(k, position.getZ(k) * (1 - 0.05 * top));
       }
       block.rotateY(turn + 0.03 * (vary(count + 160) - 0.5));
-      block.translate(middle.x, height / 2 - 0.05, middle.z);
+      block.translate(middle.x, height / 2 - 0.05 + liftMeters, middle.z);
       const tone = 0.95 + 0.07 * vary(count + 200);
       parts.add('canvas', block, (at, normal) => {
         const level = ground.heightAt(at.x, at.z);
@@ -73,7 +73,7 @@ export function addSnowBlocks(house: House): void {
           .multiplyScalar(tone * near);
       });
     }
-    if (ground.heightAt((from.x + to.x) / 2, from.z) > 0.3) return;
+    if (liftMeters > 0 || ground.heightAt((from.x + to.x) / 2, from.z) > 0.3) return;
     const loop = boxLoop(from.clone().lerp(to, 0.5), total - 0.02, 0.46, 0.03, turn);
     soilLip(parts, footing, loop, {
       heightMeters: 0.05,
@@ -81,7 +81,7 @@ export function addSnowBlocks(house: House): void {
       overlapMeters: 0.01,
       innerMeters: 0.045,
       shade: 0.6,
-      detail: 0.55,
+      detail: 0.35,
       seed: count,
       groundAt: ground.heightAt,
     });
@@ -93,6 +93,15 @@ export function addSnowBlocks(house: House): void {
       const start = Math.min(form.strapFootX(strap, side, 0.25) - 0.05, 3.074);
       const end = form.strapFootX(Math.min(straps[bay + 1]!, 0.998), side, 0.25) + 0.05;
       addRow(new Vector3(start, 0, z), new Vector3(end, 0, z), new Vector3(0, 0, side));
+      // Some bays carry one more block, set back against the canvas.
+      if (side === -1 || traits.ballast[bay] !== 'stack') return;
+      const middle = lerp(start - 0.4, end + 0.4, vary(bay + 240));
+      addRow(
+        new Vector3(middle + 0.32, 0, z + 0.03),
+        new Vector3(middle - 0.32, 0, z + 0.03),
+        new Vector3(0, 0, side),
+        0.505,
+      );
     });
   }
   const x = form.shiftAlong(1, 0) + 0.06;

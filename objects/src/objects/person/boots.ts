@@ -111,7 +111,7 @@ function bootForms(rest: Frames, side: Side): { boot: Field; foot: Field; shaft:
 /** Rubber with a heel: the arch does not touch the ground, and a groove runs around the side. */
 function addSole(bin: SkinBin, side: Side, sign: number): void {
   const loop = (grow: number, y: number, arch = 0): Vector3[] =>
-    soleOutline(sign, grow, 40).map((q) => {
+    soleOutline(sign, grow, 30).map((q) => {
       const free = smoothstep(-0.022, -0.012, q.z) * smoothstep(0.066, 0.03, q.z);
       return q.setY(y + arch * free);
     });
@@ -140,7 +140,7 @@ function addSole(bin: SkinBin, side: Side, sign: number): void {
   bin.addTo(
     `foot${side}`,
     'cloth',
-    rope(loop(0.0008, SOLE_TOP + 0.0014), 0.003, 6, true),
+    rope(loop(0.0008, SOLE_TOP + 0.0014), 0.003, 4, true),
     shade(PALETTE.webbing, 1.1),
   );
 }
@@ -184,8 +184,8 @@ export function addBoots(bin: SkinBin, rest: Frames, footing: string): void {
     bin.add(
       'cloth',
       cast(boot, low.addScalar(-0.085), high.addScalar(0.085), {
-        cell: 0.0075,
-        triangles: 1300,
+        cell: 0.0088,
+        triangles: 900,
         keep: (q) =>
           p.copy(q).applyMatrix4(toFoot).y > SOLE_TOP - 0.001 &&
           -p.copy(q).applyMatrix4(toShin).y > CUFF.boot - 0.002,
@@ -194,7 +194,7 @@ export function addBoots(bin: SkinBin, rest: Frames, footing: string): void {
       weights,
     );
     // A padded roll closes the shaft around the cloth.
-    const roll = hoop(oval(0.058, 0.063), circle(0.0085, 7), 32);
+    const roll = hoop(oval(0.058, 0.063), circle(0.0085, 6), 22);
     const top = rest[`shin${side}`]
       .clone()
       .multiply(new Matrix4().setPosition(0, -CUFF.boot + 0.0045, 0.002));
@@ -203,8 +203,8 @@ export function addBoots(bin: SkinBin, rest: Frames, footing: string): void {
 
     // The strap that holds the boot comes up out of the welt on one side and goes in on the other.
     const middle = at(0, -0.045, 0.042).applyMatrix4(frame);
-    const over = Array.from({ length: 33 }, (_, i) => {
-      const angle = sign * (-1.95 + (i / 32) * 3.9);
+    const over = Array.from({ length: 23 }, (_, i) => {
+      const angle = sign * (-1.95 + (i / 22) * 3.9);
       const direction = at(Math.sin(angle), Math.cos(angle), 0.55 * Math.max(0, Math.cos(angle)));
       const ray = direction.transformDirection(frame);
       // Over the fillet of the ankle, but never up the shaft when the foot is bent.

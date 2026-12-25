@@ -73,7 +73,7 @@ export function addPack(bin: SkinBin): void {
     at(0.062, top + 0.018, z - 0.02),
     at(0.062, top - 0.004, z - 0.02),
   ];
-  put('hard', rope(handle, 0.0065, 8), PALETTE.accent);
+  put('hard', rope(handle, 0.0065, 7), PALETTE.accent);
   for (const side of [-1, 1])
     put(
       'fittings',
@@ -90,10 +90,10 @@ export function addPack(bin: SkinBin): void {
     at(-0.117, top + 0.042, z + 0.118),
     socket.clone().add(at(-0.0105, 0.024, -0.011)),
   ];
-  put('hard', rope(smooth(hose, 4), 0.0098, 14), shade(PALETTE.rubber, 1.25));
+  put('hard', rope(smooth(hose, 4), 0.0098, 10), shade(PALETTE.rubber, 1.25));
   put(
     'fittings',
-    rope([at(-0.112, top - 0.004, z + 0.03), at(-0.113, top + 0.016, z + 0.031)], 0.0135, 18),
+    rope([at(-0.112, top - 0.004, z + 0.03), at(-0.113, top + 0.016, z + 0.031)], 0.0135, 12),
     PALETTE.steel,
   );
   // The elbow: out of the ring, around the corner, and up into the hose.
@@ -111,7 +111,7 @@ export function addPack(bin: SkinBin): void {
         4,
       ),
       0.0125,
-      16,
+      12,
     ),
     PALETTE.steel,
   );

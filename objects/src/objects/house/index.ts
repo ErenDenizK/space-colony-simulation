@@ -8,6 +8,7 @@ import { addCrate, BAY_LAMP, DOOR_LAMP, LOCK_LAMP } from './crate';
 import { HouseForm } from './form';
 import { addCrateClamp, addFrame, hoodLampAt } from './frame';
 import { createGround } from './ground';
+import { addPorch } from './porch';
 import { addRoom, createLantern, planRoom } from './room';
 import { addSnow } from './snow';
 import { drawTraits, type House } from './traits';
@@ -16,6 +17,9 @@ import { addWindows } from './window';
 const WARM = new Color(1, 0.66, 0.36);
 /** Inside, the walls add their own warmth, so the light itself is paler. */
 const ROOM_LIGHT = new Color(1, 0.75, 0.5);
+
+/** With nobody home no lamp burns, and behind glass by day an empty room is dark and cool. */
+const EMPTY_ROOM = new Color(0.085, 0.12, 0.16);
 
 /**
  * Arrived folded: a hard crate landed, its front opened, and a canvas house was drawn out of it
@@ -71,6 +75,7 @@ export const definition: ObjectDefinition = {
     addFrame(house, originX);
     addCrateClamp(house);
     addCrate(house);
+    addPorch(house);
     addWindows(house);
     addSnow(house);
     addRoom(house, plan);
@@ -133,12 +138,13 @@ export const definition: ObjectDefinition = {
     const inside = (position: Vector3, color: Color, intensity: number, roughness = 0.8) =>
       surfaces.createSurface({
         ...base,
+        color: home ? 0xffffff : EMPTY_ROOM,
         roughness,
         side: DoubleSide,
         dust: 0,
         room: { position, color, intensity, halfLengthMeters: 0 },
       });
-    const daylight = 0.5 * (1 - nightness);
+    const daylight = 0.12 * (1 - nightness);
     const room = inside(plan.lantern, ROOM_LIGHT, home ? 1.45 - 0.4 * nightness : daylight + 0.012);
     const lock = inside(
       LOCK_LAMP,
@@ -168,7 +174,15 @@ export const definition: ObjectDefinition = {
     add('lock', lock);
     add('bay', bay);
     if (footing !== 'deck') add('ground', surfaces.ground);
-    add('glass', surfaces.createGlass({ dust: 0.3 * dust }), false);
+    add(
+      'glass',
+      surfaces.createGlass({
+        dust: (home ? 0.3 : 0.12) * dust,
+        // In front of a dark room, pale glass would look like fog.
+        ...(!home && { tint: 0x2c3c47, opacity: 0.12 }),
+      }),
+      false,
+    );
     root.add(
       createSkylight(house, surfaces, nightness),
       createLantern(house, plan, surfaces),

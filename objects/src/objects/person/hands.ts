@@ -38,8 +38,8 @@ const GRIPS: Record<Grip, GripShape> = {
    * lies between y = -0.052 and -0.104, against the palm.
    */
   strap: {
-    index: [0.28, 1.5, 1.2],
-    little: [0.44, 1.5, 1.15],
+    index: [0.42, 1.15, 1.05],
+    little: [0.55, 1.15, 1.0],
     spread: 0.03,
     thumb: [ROOT, [-0.045, -0.035, -0.021], [-0.053, -0.055, -0.046], [-0.045, -0.079, -0.053]],
   },
@@ -87,12 +87,12 @@ const triple = (p: Vector3): Point => [p.x, p.y, p.z];
 /** A finger as one tapered tube through its joints. */
 function digit(joints: readonly Vector3[], radius: number): Field {
   const last = joints.length - 1;
-  // Padded over the bones and tight at the joints, like a work glove.
+  // Thick padding hides the joints, so a bent finger is one round curve.
   const at = (k: number): number => radius * lerp(1.02, 0.8, k / last);
   const pieces = joints
     .slice(1)
     .map((to, k) => capsule(triple(joints[k]!), triple(to), at(k), at(k + 1)));
-  return (x, y, z) => pieces.reduce((d, piece) => blendMin(d, piece(x, y, z), 0.004), 1);
+  return (x, y, z) => pieces.reduce((d, piece) => blendMin(d, piece(x, y, z), 0.006), 1);
 }
 
 function fingerJoints(grip: GripShape, i: number): Vector3[] {
@@ -134,7 +134,7 @@ const palm: Field = (x, y, z) => {
 
 /**
  * Palm, fingers, and thumb as one skin. Near the knuckles the fingers grow out of the palm with a
- * web between them; farther out they only touch.
+ * web between them; farther out a shallow valley parts them, as in a thick mitten.
  */
 function gloveForm(grip: GripShape, held?: Field): { form: Field; joints: Vector3[] } {
   const fingers = FINGERS.map((finger, i) => {
@@ -151,7 +151,7 @@ function gloveForm(grip: GripShape, held?: Field): { form: Field; joints: Vector
       let d = blendMin(palm(x, y, z), ball(x, y, z), 0.02);
       for (const { form, knuckle } of fingers) {
         const away = Math.hypot(x - knuckle.x, y - knuckle.y, z - knuckle.z);
-        d = blendMin(d, form(x, y, z), 0.0025 + 0.0125 * smoothstep(0.034, 0.012, away));
+        d = blendMin(d, form(x, y, z), 0.0085 + 0.004 * smoothstep(0.04, 0.012, away));
       }
       const away = Math.hypot(x - joints[1]!.x, y - joints[1]!.y, z - joints[1]!.z);
       d = blendMin(d, thumb(x, y, z), 0.0025 + 0.0155 * smoothstep(0.042, 0.02, away));
@@ -175,7 +175,7 @@ export function addHands(bin: SkinBin, grips: Record<Side, Grip>, rest: Frames):
     const wrist = new Vector3().setFromMatrixPosition(hand);
     const inRing = new Vector3(0, -CUFF.wrist + 0.012, 0).applyMatrix4(fore);
     // The cuff is narrower than the ring that clamps it, however the hand is turned in it.
-    const cuff = capsule(triple(inRing), triple(wrist), 0.0345, 0.0295);
+    const cuff = capsule(triple(inRing), triple(wrist), 0.0375, 0.0305);
     const skin: Field = (x, y, z) => blendMin(glove(x, y, z), cuff(x, y, z), 0.018);
     const weights: WeightsAt = (point) => {
       const share = smoothstep(0.034, 0.008, point.distanceTo(inRing));
@@ -198,8 +198,8 @@ export function addHands(bin: SkinBin, grips: Record<Side, Grip>, rest: Frames):
       high.max(q);
     }
     const geometry = cast(skin, low.addScalar(-0.045), high.addScalar(0.045), {
-      cell: 0.0046,
-      triangles: 1600,
+      cell: 0.005,
+      triangles: 1400,
       // What is inside the ring is never seen.
       keep: (q) => p.copy(q).applyMatrix4(toFore).y < -CUFF.wrist + 0.001,
     });
