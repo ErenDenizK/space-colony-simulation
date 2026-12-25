@@ -37,37 +37,6 @@ export interface World {
 
 const MARS = findPreset('mars').parameters;
 
-/** Saturn's moon. Values from https://nssdc.gsfc.nasa.gov/planetary/factsheet/saturniansatfact.html. */
-const TITAN: Planet = {
-  id: 'titan',
-  name: 'Titan',
-  summary: 'Dense, cold air full of orange smog. The Sun is a rumor.',
-  provenance: {},
-  mission: { crew: 60, cargoTonnes: 400 },
-  parameters: {
-    ...MARS,
-    orbitAu: 9.58,
-    eccentricity: 0.0565,
-    axialTiltDegrees: 26.7,
-    rotationHours: 382.7,
-    massEarth: 0.02253,
-    ironShare: 0,
-    waterShare: 0.4,
-    internalHeat: 0.005,
-    magneticField: 0,
-    pressureBar: 1.47,
-    air: { co2: 0, n2: 0.95, o2: 0, h2: 0, ch4: 0.05 },
-    hazeOpticalDepth: 5,
-    cloudOpticalDepth: 0.15,
-    windMetersPerSecond: 1,
-    waterCoverage: 0.08,
-    groundIceShare: 0.8,
-    reliefKilometers: 2,
-    siteAngleDegrees: 20,
-    calibration: { ...NO_CALIBRATION, planetRadius: 0.863 },
-  },
-};
-
 /**
  * The far side of the Moon, where the Earth never rises. Values from
  * https://nssdc.gsfc.nasa.gov/planetary/factsheet/moonfact.html.
@@ -153,13 +122,14 @@ export const WORLDS: readonly World[] = [
       { noon: 38, dusk: 81, night: 112 },
     ),
   },
-  { id: 'titan', hours: turning(TITAN, { town: FROM_THE_HEAP, window: BESIDE }) },
+  { id: 'titan', hours: turning(findPreset('titan'), { town: FROM_THE_HEAP, window: BESIDE }) },
   // The town lies in a crater. A star lower than this would leave all of it in the shade of the rim.
   { id: 'moon', hours: turning(MOON, { town: FROM_THE_SIDE, window: BESIDE }, { sine: 0.17 }) },
   {
     id: 'neral',
-    // Far enough north for a low star at noon, and close to the ring of auroras.
-    hours: turning(at(generatePlanet(NERAL_SEED), { siteAngleDegrees: 64 }), {
+    // Far enough north for a low star at noon, and close to the ring of auroras. Its sea keeps the
+    // size that it had when these frames were chosen, or no land would be left to stand on.
+    hours: turning(at(generatePlanet(NERAL_SEED), { siteAngleDegrees: 64, waterCoverage: 0.527 }), {
       town: AT_THE_GABLE,
       window: FACING,
     }),

@@ -209,6 +209,8 @@ const FOCAL_LENGTH = 0.037;
 const NIGHT_BLUE: Rgb = [0.3, 0.5, 1];
 /** Strength of a lamp over a door or in a store, next to one in a room that has a window. */
 const PASSAGE_LAMP = 0.1;
+/** Steam above molten rock, lit from below. */
+const HOT_STEAM: Rgb = [1, 0.16, 0.025];
 /**
  * The picture shows the night far brighter than it is against a lamp, so that people can see
  * something. The lamps get a part of that back on the water, or their paths would drown in it.
@@ -544,7 +546,12 @@ export class Stage {
       uPlain: value(new Vector3()),
       uPatch: value(new Vector3()),
       uLava: value(0),
+      uVents: value(0),
+      uVent: value(Array.from({ length: 14 }, () => new Vector4())),
       uEmber: value(0),
+      uCrater: value(new Vector4()),
+      uCraterLean: value(new Vector3()),
+      uCraterLight: value(new Vector3()),
       uFrostColor: value(new Vector3()),
       uFrost: value(0),
       uStrata: value<Texture | null>(null),
@@ -854,6 +861,14 @@ export class Stage {
     set('uPlain', vector(look.ground.plain));
     set('uPatch', vector(look.ground.patch));
     set('uLava', look.ground.lava);
+    set('uVents', world.vents.length);
+    world.vents.forEach(({ direction, radius }, i) =>
+      (this.shared.uVent!.value as Vector4[])[i]!.set(...direction, radius),
+    );
+    (this.shared.uCrater!.value as Vector4).set(
+      ...(world.crater?.at ?? [0, 0, 0]),
+      world.crater?.radius ?? 0,
+    );
     set('uFrostColor', vector(look.ground.frostColor));
     set('uFrost', Math.max(look.ground.frost, smoothstep(0.35, 0.95, world.surface.footing.snow)));
     set('uStrata', strataTexture(look));
@@ -861,12 +876,15 @@ export class Stage {
     set('uSeaColor', vector(look.sea.color));
     set('uIceColor', vector(look.sea.iceColor));
     if (world.sea) this.shared.uChop!.value ??= chopTexture();
-    const { footing, wind } = world.surface;
+    const { footing, wind, windMetersPerSecond } = world.surface;
     const [feel, snowFeel, windFeel] = feelUniforms(footing, look.surfaceBar);
     set('uFeel', feel);
     set('uSnowFeel', snowFeel);
     set('uWindFeel', windFeel);
     set('uWind', new Vector2(Math.sin(wind), Math.cos(wind)));
+    // Steam rises at about 6 m/s, and the wind carries it along (the speed is invented).
+    const lean = Math.min(1.2, windMetersPerSecond / 6);
+    set('uCraterLean', new Vector3(Math.sin(wind), 0, Math.cos(wind)).multiplyScalar(lean));
     set('uBelts', new Vector2(look.belts.count, look.belts.contrast));
     set('uGrain', new Vector3(look.grain.streaks, look.grain.pits, look.grain.nets));
     set('uSeam', new Vector4(...look.ground.seamColor, look.landforms.plates));
@@ -1230,10 +1248,14 @@ export class Stage {
       calm = under(this.world!.air);
     }
     // Under a far, faint star the eye settles for less, so a day there still looks like a day.
-    const faint = star ? Math.pow(clamp(star.irradiance / 0.2, 0.002, 1), 0.8) : 1;
+    // Under smog as on Titan, a sixth of that light is all that a day ever has.
+    const smogLets = lerp(1, 0.16, look.smog);
+    const faint = star ? Math.pow(clamp((star.irradiance * smogLets) / 0.2, 0.002, 1), 0.8) : 1;
     const dark = NIGHT_LIGHT * faint;
     const giant = this.company?.giant ?? null;
-    const giantLight = giant ? giant.light * smoothstep(-0.02, 0.15, giant.direction.y) : 0;
+    const giantLight = giant
+      ? giant.light * smogLets * smoothstep(-0.02, 0.15, giant.direction.y)
+      : 0;
     const night = dark + giantLight;
     const total = arriving + night;
     // Dark scenes stay darker than bright ones, though far less than they really are.
@@ -1278,12 +1300,16 @@ export class Stage {
     develop.uPivot!.value = lerp(key * 0.62, 0.22, height);
     this.shared.uExposure!.value = exposure;
     // Molten rock is about as bright as sunlit ground. At night it would blind, so it is held back.
-    this.shared.uEmber!.value = Math.min(0.05, 1.5 / exposure);
+    const ember = Math.min(0.05, 3.2 / exposure);
+    this.shared.uEmber!.value = ember;
+    (this.shared.uCraterLight!.value as Vector3).copy(vector(HOT_STEAM, ember));
     // Lamps and the night sky are drawn relative to the adapted eye.
     const open = 260 / exposure;
     // The light of the stars and of a giant has to come down through the same air as that of the day.
     const overhead = lightAtSite(look, this.world!.air, look.floatHeight, 0.6);
-    const glow = 0.00034 * Math.pow(open, 0.75) * lerp(1, 0.6, height);
+    // By day under smog, the light of the night sky would drown the orange.
+    const nightShare = lerp(1, night / total, look.smog);
+    const glow = nightShare * 0.00034 * Math.pow(open, 0.75) * lerp(1, 0.6, height);
     const nightly = NIGHT_BLUE.map(
       (blue, i) =>
         (blue + (GIANT_WHITE[i]! * giantLight) / dark) *
@@ -1301,7 +1327,7 @@ export class Stage {
       // From orbit nobody lives under that air, and the eye knows the star's own light.
       const { adapted, adaptedInSpace } = this.world!;
       const seen = star.color.map(
-        (c, i) => c * lerp(adapted[i]!, adaptedInSpace[i]!, 0.7 * height),
+        (c, i) => c * lerp(adapted[i]!, adaptedInSpace[i]!, height),
       ) as unknown as Rgb;
       (this.shared.uStarLight!.value as Vector3).copy(vector(seen, star.irradiance * share));
     } else (this.shared.uStarLight!.value as Vector3).set(0, 0, 0);

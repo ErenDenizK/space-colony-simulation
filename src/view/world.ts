@@ -12,7 +12,15 @@ import { seaCauses, type SeaCauses } from './sea.ts';
 import { chooseSite, type Site } from './site.ts';
 import { giantBearing } from './sky.ts';
 import { surfaceOf, type Surface } from './surface.ts';
-import { Terrain, directionFromSite, frameAt, type SiteFrame, type Vector } from './terrain.ts';
+import {
+  LAVA_LAKE,
+  Terrain,
+  directionFromSite,
+  frameAt,
+  type SiteFrame,
+  type Vector,
+  type Volcano,
+} from './terrain.ts';
 
 /** Heights above the sea are stored as h / (1 + |h| / range). See `seaAt` in the shaders. */
 const LAY_SEA_RANGE = 3;
@@ -31,6 +39,10 @@ export interface WorldData {
   rays: [number, number, number, number][];
   frame: SiteFrame;
   mesh: TerrainMeshData;
+  /** Volcanoes from which lava runs. */
+  vents: readonly Volcano[];
+  /** The lava lake that the town sees, in its own frame, or null. */
+  crater: { at: Vector; radius: number } | null;
   /** Null for a clear sky. */
   clouds: CloudMap | null;
   /** What the ground is made of, and what keeps changing it. */
@@ -56,13 +68,10 @@ export function buildWorld(planet: Planet, segments: number): WorldData {
   const look = createLook(planet, facts);
   const terrain = new Terrain(look);
   const { siteAngleDegrees, tidallyLocked } = planet.parameters;
-  const { up, front, against } = chooseSite(
-    terrain,
-    siteAngleDegrees,
-    tidallyLocked,
-    giantBearing(planet.parameters, facts),
-  );
+  const giant = giantBearing(planet.parameters, facts);
+  const { up, front, against } = chooseSite(terrain, siteAngleDegrees, tidallyLocked, giant);
   const frame = prepareSite(terrain, up);
+  terrain.bringVolcano(frame, volcanoBearing(front, against, giant));
   const air = buildAirTables(look);
   const surface = surfaceOf(planet, facts, { front, against });
   return {
@@ -73,6 +82,8 @@ export function buildWorld(planet: Planet, segments: number): WorldData {
     rays: terrain.rayedCraters(6),
     frame,
     mesh: buildTerrainMesh(terrain, frame, segments),
+    vents: terrain.vents,
+    crater: craterOf(terrain, frame),
     clouds: buildCloudMap(look, planet.parameters, frame),
     surface,
     sea: seaCauses(
@@ -86,6 +97,30 @@ export function buildWorld(planet: Planet, segments: number): WorldData {
     against,
     soil: soilAround(terrain, frame),
     lay: look.cloudWorld ? null : layAround(terrain, frame),
+  };
+}
+
+/**
+ * Where a volcano belongs, as an angle around y, so that whoever looks at the town sees it too. By
+ * the water, the only firm place for the heap is along the beach. Elsewhere the eye looks at the
+ * homes from in front.
+ */
+function volcanoBearing(front: number, against: Site['against'], giant: number | null): number {
+  const side = giant !== null && Math.sin(giant - front) < 0 ? -1 : 1;
+  // Beside a giant, not in front of it.
+  return against === 'shore' ? front + side * 1.45 : front + Math.PI + side * 0.4;
+}
+
+function craterOf(terrain: Terrain, frame: SiteFrame): WorldData['crater'] {
+  const volcano = terrain.vents[0];
+  if (!volcano) return null;
+  const { direction, radius } = volcano;
+  const far = terrain.look.radius + terrain.sample(direction, 60).height;
+  const along = (axis: Vector): number =>
+    (direction[0] * axis[0] + direction[1] * axis[1] + direction[2] * axis[2]) * far;
+  return {
+    at: [along(frame.east), along(frame.up) - frame.distance, along(frame.south)],
+    radius: radius * LAVA_LAKE,
   };
 }
 
@@ -181,6 +216,7 @@ function prepareSite(terrain: Terrain, up: Vector): SiteFrame {
 export function terrainOf(world: WorldData): Terrain {
   const terrain = new Terrain(world.look);
   if (!world.look.cloudWorld) terrain.prepare(world.frame.up, PAD.inner, PAD.outer);
+  if (world.vents[0]) terrain.moveVolcano(world.vents[0]);
   return terrain;
 }
 

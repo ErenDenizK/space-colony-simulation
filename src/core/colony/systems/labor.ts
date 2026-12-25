@@ -10,8 +10,10 @@ import {
   OCCUPATIONS,
   STEP_DAYS,
   type ColonyContext,
+  type ColonyState,
   type ColonySystem,
   type Occupation,
+  type Person,
   type StructureKind,
 } from '../types.ts';
 import { INDUSTRY_KINDS, industryLoad, type IndustryKind } from './industry.ts';
@@ -26,6 +28,15 @@ const ORDER: readonly Occupation[] = ['engineer', 'grower', 'miner', 'medic', 't
 
 /** Trades whose work is mostly outside, or beside heavy machines. */
 export const OUTSIDE: readonly Occupation[] = ['builder', 'miner', 'engineer'];
+
+/** Whether someone's trade is done outside, and they are old enough for it. */
+export function worksOutside(state: ColonyState, person: Person): boolean {
+  return (
+    person.occupation !== null &&
+    OUTSIDE.includes(person.occupation) &&
+    ageYears(state, person) >= WORKING_AGE
+  );
+}
 
 export const WORKING_AGE = 16;
 export const RETIREMENT_AGE = 72;
