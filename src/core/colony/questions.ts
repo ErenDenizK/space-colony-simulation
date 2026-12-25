@@ -1,0 +1,252 @@
+/** Questions that a visitor can ask about a colony: what if one thing had been different? */
+
+import { clamp } from '../math.ts';
+import { typeOf } from './colony.ts';
+import {
+  DAYS_PER_YEAR,
+  STEP_DAYS,
+  type ColonyEvent,
+  type ColonyState,
+  type EventKind,
+  type Experiment,
+  type Intervention,
+} from './types.ts';
+
+/** One thing that could have been different from one day on. */
+export interface Question {
+  /** The last day that both futures share. */
+  readonly day: number;
+  /** The end of a sentence that begins with "What if, in year 40,". */
+  readonly text: string;
+  /** A name for the other future, such as "With the ship". */
+  readonly label: string;
+  readonly intervention: Intervention;
+  /**
+   * The day after which luck may differ when the question is asked again. A question about a
+   * storm makes sense only where the storm comes, so there luck changes after it.
+   */
+  readonly luckDay: number;
+}
+
+/** Spare parts and electronics on a ship that somebody sends, in tonnes. */
+const SPARES_TONNES = 40;
+/** People on such a ship, as a share of those who live there. */
+const SHIP_SHARE = 0.25;
+/** Days before a breakdown on which the machine is replaced, so that nobody misses it. */
+const IN_TIME_DAYS = 90;
+/** Days after a blow for which "What if?" still means the blow. */
+const FRESH_DAYS = 240;
+
+/** What chance brings, and how the same day goes without it. */
+const CHANCES: Partial<Record<EventKind, readonly [text: string, label: string]>> = {
+  outbreak: ['the illness had not come?', 'Without the illness'],
+  blight: ['the blight had spared the greenhouses?', 'Without the blight'],
+  storm: ['the storm had passed them by?', 'Without the storm'],
+  quake: ['the ground had not shaken?', 'Without the quake'],
+  flare: ['the star had stayed calm?', 'Without the flare'],
+  impact: ['the stone from the sky had missed them?', 'Without the impact'],
+  'ship-lost': ['the ship had landed safely?', 'With a safe landing'],
+};
+
+function endsShips(event: ColonyEvent): boolean {
+  return event.kind === 'support-changed' && event.weight === 3;
+}
+
+/** Whether ships still came on a day. */
+function shipsCome({ log }: ColonyState, { planet }: Experiment, day: number): boolean {
+  if (planet.parameters.supplyIntervalYears === 0) return false;
+  return !log.some((event) => event.day <= day && endsShips(event));
+}
+
+function peopleOn({ people }: ColonyState, day: number): number {
+  return people.filter(({ arrivedDay, end }) => arrivedDay <= day && (!end || end.day > day))
+    .length;
+}
+
+/** The last step that ends before or on a day. */
+function stepOf(day: number): number {
+  return Math.max(0, Math.floor(day / STEP_DAYS) * STEP_DAYS);
+}
+
+/** Puts a change into words, or null where it makes no sense in this run. */
+function ask(state: ColonyState, day: number, intervention: Intervention): Question | null {
+  const say = (text: string, label: string, luckDay = day): Question => ({
+    day,
+    text,
+    label,
+    intervention,
+    luckDay,
+  });
+  switch (intervention.kind) {
+    case 'send-ship': {
+      const { people = 0, tonnes = 0 } = intervention;
+      return people > 0
+        ? say(`a ship had brought ${people} more people?`, 'With the ship')
+        : say(
+            `a ship had brought ${tonnes} tonnes of spare parts and electronics?`,
+            'With the spares',
+          );
+    }
+    case 'end-ships':
+      return say('no ship had ever come again?', 'Without ships');
+    case 'keep-ships': {
+      const cut = state.log.some(
+        (event) => event.day === intervention.day && event.kind === 'support-changed',
+      );
+      return say(
+        'the ships had never stopped coming?',
+        'With all ships',
+        cut ? intervention.day : day,
+      );
+    }
+    case 'send-home':
+      return say('half of the people had gone home?', 'With half of them');
+    case 'burn-stores':
+      return say('a fire had burned all their spare parts?', 'After the fire');
+    case 'other-luck':
+      return say('only luck had been different?', 'With other luck');
+    case 'renew': {
+      const machine = state.structures[intervention.structure];
+      if (!machine || machine.builtDay > day) return null;
+      const name = typeOf(machine).label.toLowerCase();
+      return say(
+        `they had replaced ${typeOf(machine).label} ${machine.number}?`,
+        `With a new ${name}`,
+      );
+    }
+    case 'spare': {
+      const event = state.log.find(
+        (one) => one.day === intervention.day && one.weight > 0 && CHANCES[one.kind],
+      );
+      return event ? say(...CHANCES[event.kind]!, intervention.day) : null;
+    }
+    default:
+      return null;
+  }
+}
+
+/** The question whether something had to happen, or null where nobody could have changed it. */
+export function questionAbout(state: ColonyState, event: ColonyEvent): Question | null {
+  // The step before the one in which it happened.
+  const day = event.day - STEP_DAYS;
+  if (day < 0) return null;
+  if (event.kind === 'support-changed')
+    return ask(state, day, { day: event.day, kind: 'keep-ships' });
+  if (event.kind === 'failure' || event.kind === 'worn-out') {
+    const [structure] = event.structures;
+    const before = stepOf(event.day - IN_TIME_DAYS);
+    if (structure === undefined) return null;
+    return ask(state, before, { day: before + STEP_DAYS, kind: 'renew', structure });
+  }
+  if (!CHANCES[event.kind] || event.weight === 0) return null;
+  return ask(state, day, { day: event.day, kind: 'spare' });
+}
+
+/** What could have been different from a day on. Empty once nobody is left. */
+export function questionsAt(
+  state: ColonyState,
+  experiment: Experiment,
+  shownDay: number,
+): Question[] {
+  const day = stepOf(shownDay);
+  const people = peopleOn(state, day);
+  if (people === 0 || day >= (state.outcome?.day ?? Infinity) - STEP_DAYS) return [];
+  const next = day + STEP_DAYS;
+  const blow = state.log
+    .filter((event) => event.day <= shownDay && event.day > shownDay - FRESH_DAYS)
+    .filter((event) => event.weight > 0)
+    .sort((a, b) => b.weight - a.weight || b.day - a.day)
+    .map((event) => questionAbout(state, event))
+    .find((question) => question !== null);
+  const ships = shipsCome(state, experiment, day);
+  // The promise changes something only where somebody broke it.
+  const broken = state.log.some((event) => event.day > day && event.kind === 'support-changed');
+  const changes: (Intervention | false)[] = [
+    { day: next, kind: 'send-ship', people: Math.max(6, Math.round(people * SHIP_SHARE)) },
+    { day: next, kind: 'send-ship', tonnes: SPARES_TONNES },
+    ships && { day: next, kind: 'end-ships' },
+    ships && broken && { day: next, kind: 'keep-ships' },
+    { day: next, kind: 'send-home', share: 0.5 },
+    { day: next, kind: 'burn-stores' },
+    { day, kind: 'other-luck', seed: 1 },
+  ];
+  return [blow, ...changes.map((change) => (change ? ask(state, day, change) : null))].filter(
+    (question) => question !== null && question !== undefined,
+  );
+}
+
+/** The same experiment with one thing changed, or with other luck, or with both. */
+export function askedOf(
+  experiment: Experiment,
+  question: Question,
+  changed: boolean,
+  luck: number | null,
+): Experiment {
+  const interventions = [...experiment.interventions];
+  if (changed) interventions.push(question.intervention);
+  if (luck !== null) interventions.push({ day: question.luckDay, kind: 'other-luck', seed: luck });
+  return { ...experiment, interventions };
+}
+
+/** Short names of the changes for the address of the page. */
+const SHORT = {
+  people: 'send-ship',
+  spares: 'send-ship',
+  noships: 'end-ships',
+  ships: 'keep-ships',
+  half: 'send-home',
+  fire: 'burn-stores',
+  renew: 'renew',
+  spare: 'spare',
+  luck: 'other-luck',
+} as const;
+
+/** Writes a question as a short text without spaces, such as `14600_people_29`. */
+export function writeQuestion({ day, intervention }: Question): string {
+  const { kind } = intervention;
+  if (kind === 'send-ship') {
+    const { people = 0, tonnes = 0 } = intervention;
+    return people > 0 ? `${day}_people_${people}` : `${day}_spares_${tonnes}`;
+  }
+  const short = Object.entries(SHORT).find(([, long]) => long === kind)?.[0] ?? kind;
+  const value =
+    kind === 'renew' ? intervention.structure : kind === 'other-luck' ? intervention.seed : null;
+  return value === null ? `${day}_${short}` : `${day}_${short}_${value}`;
+}
+
+/** Reads a text from `writeQuestion`. Null where it makes no sense in this run. */
+export function readQuestion(state: ColonyState, text: string): Question | null {
+  const match = /^(\d{1,6})_([a-z]+)(?:_(\d{1,6}))?$/.exec(text);
+  if (!match) return null;
+  const day = stepOf(Number(match[1]));
+  const value = Number(match[3] ?? 0);
+  if (peopleOn(state, day) === 0) return null;
+  const next = day + STEP_DAYS;
+  switch (match[2] as keyof typeof SHORT) {
+    case 'people':
+      return ask(state, day, { day: next, kind: 'send-ship', people: clamp(value, 1, 500) });
+    case 'spares':
+      return ask(state, day, { day: next, kind: 'send-ship', tonnes: clamp(value, 1, 500) });
+    case 'noships':
+      return ask(state, day, { day: next, kind: 'end-ships' });
+    case 'ships':
+      return ask(state, day, { day: next, kind: 'keep-ships' });
+    case 'half':
+      return ask(state, day, { day: next, kind: 'send-home', share: 0.5 });
+    case 'fire':
+      return ask(state, day, { day: next, kind: 'burn-stores' });
+    case 'renew':
+      return ask(state, day, { day: next, kind: 'renew', structure: value });
+    case 'spare':
+      return ask(state, day, { day: next, kind: 'spare' });
+    case 'luck':
+      return ask(state, day, { day, kind: 'other-luck', seed: clamp(value, 1, 1000) });
+    default:
+      return null;
+  }
+}
+
+/** The year in which a question is asked. A blow is named by the year in which it came. */
+export function yearAsked({ day, intervention }: Question): number {
+  return Math.floor(Math.max(day, intervention.day) / DAYS_PER_YEAR);
+}

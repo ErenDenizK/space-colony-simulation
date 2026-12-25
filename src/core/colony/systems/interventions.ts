@@ -16,7 +16,8 @@ import type { ColonyContext, ColonySystem, Person } from '../types.ts';
 import { addPerson, scarcestTrade } from './population.ts';
 import { receiveShip, travelParties } from './supply.ts';
 
-const YOURS = { fact: 'You changed this.' };
+/** The cause of everything that a visitor did. */
+export const YOURS = 'You changed this.';
 /** Share of a load of spares that is electronics. The rest is metal and plastic. */
 const ELECTRONICS_SHARE = 0.08;
 
@@ -46,7 +47,7 @@ function sendShip(context: ColonyContext, people: number, tonnes: number): void 
         : tonnes === 0
           ? `A ship lands with ${crew} and nothing else.`
           : `A ship lands with ${crew} and ${tonnes} tonnes of spares.`,
-    causes: [YOURS],
+    causes: [{ fact: YOURS }],
   });
 }
 
@@ -66,7 +67,7 @@ function sendHome(context: ColonyContext, share: number): void {
     kind: 'departure',
     weight: 3,
     text: `${countOf(leavers.length, 'person', 'people')} ${leavers.length === 1 ? 'boards' : 'board'} a ship and ${leavers.length === 1 ? 'goes' : 'go'} home. ${here.length - leavers.length} stay.`,
-    causes: [YOURS],
+    causes: [{ fact: YOURS }],
     people: leavers.map((person) => person.id),
   });
   for (const person of leavers) endLife(context, person, 'left', null, event);
@@ -81,7 +82,7 @@ function burnStores(context: ColonyContext): void {
     kind: 'intervention',
     weight: 3,
     text: `A fire burns the stores, and ${tonnes > 1 ? `${tonnes} tonnes of` : 'all'} spare parts and electronics are gone.`,
-    causes: [YOURS],
+    causes: [{ fact: YOURS }],
   });
 }
 
@@ -95,7 +96,7 @@ function renew(context: ColonyContext, id: number): void {
     kind: 'intervention',
     weight: 3,
     text: `${structureName(structure)} is replaced in time. It is as good as new.`,
-    causes: [YOURS],
+    causes: [{ fact: YOURS }],
     structures: [id],
   });
 }
@@ -109,7 +110,7 @@ function changeShips(context: ColonyContext, coming: boolean): void {
     text: coming
       ? 'The people at home promise to send ships for as long as anyone lives here.'
       : 'The program ends. No more ships will come.',
-    causes: [YOURS],
+    causes: [{ fact: YOURS }],
   });
 }
 
@@ -123,7 +124,7 @@ function breakMachine(context: ColonyContext): void {
   breakStructure(
     context,
     target,
-    [YOURS],
+    [{ fact: YOURS }],
     `Something inside ${target.kind.replace('-', ' ')} ${target.number} snaps.`,
   );
 }
