@@ -4,19 +4,32 @@ What is missing, found on 2026-12-25 by six fresh reviewers with one side each: 
 
 It decides what is built next. Work goes from the top down, and the order is looked at again after every few rounds. "Large", "medium", and "small" are a day, half a day, and an hour or two of careful work.
 
+## The compass
+
+Eren set it on 2026-12-25, after he had read the list: *to believe for a moment that people live on another world, and then to understand why they held on or why they perished. What surprises should come out of physics, not out of invention.* Each item is measured against it before it counts as done.
+
+He also asked two questions that the list did not answer. Both are now part of it, as [S](#s-a-town-at-sea) and [P](#p-as-if-somebody-had-stood-there).
+
+- How would people hold on at sea, on a world without land?
+- Does what we look at feel like a screenshot, or as if somebody had stood there and taken it?
+
 ## The ranking
+
+Ranked again on 2026-12-25 at 11:00 UTC. The first six are built or nearly so. P comes next, because it changes every picture that is made after it. S follows, because it brings a new kind of world, a new way to fail, and an answer to the weakest thing in our pictures, the flat sea. The others keep their order.
 
 | | What a visitor would notice | Cost | Risk | Needs | State |
 |---|---|---|---|---|---|
-| 1 | [Planets that differ](#1-planets-that-differ-by-causes): no more warm brown towns under a warm brown sky | Large | Old links | | |
-| 2 | [A century told in about a minute](#2-a-century-told-in-about-a-minute) instead of twenty words a second | Medium | Pace is taste | | |
-| 3 | [The laboratory](#3-the-laboratory): "What if…" from any year, both futures in one picture, and twenty other lucks | Large | Computing time | 2 | |
-| 4 | [Large towns that fail](#4-large-towns-that-fail-for-reasons) slowly, for reasons that can be followed | Large | Balance | | |
-| 5 | [Weather that can be seen](#5-weather-that-can-be-seen): storms darken the town, clouds move, flags hang | Medium | Memory | | |
-| 6 | [Lives worth following](#6-lives-worth-following): three people whose stories are worth an evening | Medium | Low | | |
-| 7 | [Settlements with a past](#7-settlements-with-a-past): age, quarters, names, a place for the dead | Medium | Low | Objects | |
+| 1 | [Planets that differ](#1-planets-that-differ-by-causes): no more warm brown towns under a warm brown sky | Large | Old links | | Built, first round |
+| 2 | [A century told in about a minute](#2-a-century-told-in-about-a-minute) instead of twenty words a second | Medium | Pace is taste | | Built |
+| 3 | [The laboratory](#3-the-laboratory): "What if…" from any year, both futures in one picture, and twenty other lucks | Large | Computing time | 2 | Built |
+| 4 | [Large towns that fail](#4-large-towns-that-fail-for-reasons) slowly, for reasons that can be followed | Large | Balance | | Being merged |
+| 5 | [Weather that can be seen](#5-weather-that-can-be-seen): storms darken the town, clouds move, flags hang | Medium | Memory | | Storms and drifting air built, flags open |
+| 6 | [Lives worth following](#6-lives-worth-following): three people whose stories are worth an evening | Medium | Low | | Built, waits for 4 |
+| P | [As if somebody had stood there](#p-as-if-somebody-had-stood-there): a place to stand, a lens, a moment | Medium | Taste | | Next |
+| S | [A town at sea](#s-a-town-at-sea) on a world without land | Large | New site | P | Water begun |
+| 7 | [Settlements with a past](#7-settlements-with-a-past): age, quarters, names, a place for the dead | Medium | Low | Objects | Objects in work |
 | 8 | [The moon of a giant](#8-the-moon-of-a-giant): a striped planet that fills the sky | Large | Physics | 1 | |
-| 9 | [A link that opens the colony](#9-a-link-that-opens-the-colony), and a page that fits a phone | Small | Low | | |
+| 9 | [A link that opens the colony](#9-a-link-that-opens-the-colony), and a page that fits a phone | Small | Low | | A link can hold a question or a life |
 | 10 | [Sound](#10-sound), off until somebody asks | Medium | Only Eren can judge it | 5 | |
 
 ## 1. Planets that differ by causes
@@ -69,6 +82,24 @@ The core has storms with a start, an end, and a depth. The picture shows none of
 A thousand people live and die in the record, and the page shows whoever sleeps behind the first window. Rare facts find the others: the one who outlived three partners, the child who came back to lead the town, the last one who knew the founders. The page offers three of them, and following one turns the line of years into that life. One window can also be watched through all its hundred years.
 
 A bug belongs here: the page never says that somebody was widowed.
+
+## P. As if somebody had stood there
+
+The pictures are clean and complete, and that is what gives them away: a drone hovers in still air, everything is sharp, and nothing stands in front. Somebody who is there stands on the ground, at the height of their eyes, beside something. They hold the camera with two hands, they wait for a moment, and they expose for the light that they came for.
+
+- **A place to stand.** On the way down, the eye should come to rest once between the orbit and the window: on foot, where a person could stand, with something close at the edge of the picture and the town behind it.
+- **A lens.** What is near the lens is soft, light spills a little, and bright windows are not all equally white. No effect that calls attention to itself.
+- **Hands.** The eye breathes. It never swings.
+- **A moment.** Somebody is just closing a door, dust drifts, a flag shows the wind.
+
+## S. A town at sea
+
+On a world covered by one ocean there is no ground to build on, no ore to dig, and no place to stay. Everything that people need has to float, and it moves.
+
+- **What holds them up** is a hull. It can be cast from magnesium, which every cubic meter of sea water holds, but hardly any iron does. Whatever needs steel or copper came by ship and cannot be replaced.
+- **What breaks them** is the wave. On an open ocean its height follows from the wind and the weight of things: half the gravity, twice the wave. A town grows its own shelter, because the outer rafts take the waves for the inner ones. When the rim is lost, the sea reaches in.
+- **What moves them** is the current. The sea is kilometers deep and no anchor holds. Where the star never moves, a town that loses its engines drifts out of the light.
+- **What does not matter** is as strange: an earthquake passes below without a cup falling over, and there is always water to stop radiation.
 
 ## 7. Settlements with a past
 
