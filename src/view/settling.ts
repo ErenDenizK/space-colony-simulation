@@ -139,13 +139,18 @@ export function doorOf(p: Placement): Omit<Doorstep, 'used'> | null {
 /**
  * What many feet do to this ground: how deep they press a way into it, and how high its rim stands,
  * both in meters. One step goes in as deep as `sinkMillimeters`, and a way about three times that.
+ * Where wind moves the ground, it fills every hollow between two walks, so a trench with sharp
+ * edges lasts only in calm air.
  */
-export function treadOf({ sinkMillimeters, loose, holdsEdges }: Footing): {
-  depth: number;
-  rim: number;
-} {
-  const depth = clamp(0.004 + (3 * sinkMillimeters * loose) / 1_000, 0.004, 0.3);
-  return { depth, rim: depth * lerp(0.35, 0.7, holdsEdges) };
+export function treadOf(footing: Footing): { depth: number; rim: number } {
+  const { sinkMillimeters, loose, holdsEdges, snow } = footing;
+  const pressed = clamp(0.004 + (3 * sinkMillimeters * loose) / 1_000, 0.004, 0.3);
+  const filled = driftAfter(Infinity, footing);
+  return {
+    depth: pressed * lerp(1, 0.4, filled),
+    // Snow gives way below a foot, where soil has to move aside.
+    rim: pressed * lerp(0.35, 0.7, holdsEdges) * lerp(1, 0.4, snow) * lerp(1, 0.25, filled),
+  };
 }
 
 export function settlingOf(

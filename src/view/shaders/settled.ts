@@ -30,7 +30,8 @@ vec4 settledRaw(vec4 tile, float right, vec2 at) {
 /** The same with ways pressed into the ground, and soil pushed to their sides. */
 vec4 settledTile(vec4 tile, float right, vec2 at) {
   vec4 here = settledRaw(tile, right, at);
-  float floor_ = uTread.z * smoothstep(0.3, 0.8, here.g);
+  // Where the wind moves the ground, it fills a way from its sides and leaves no edge.
+  float floor_ = uTread.z * smoothstep(mix(0.3, 0.02, uTread.w), mix(0.8, 1.0, uTread.w), here.g);
   float rim = uTread.z * smoothstep(0.02, 0.24, here.g) * (1.0 - smoothstep(0.24, 0.5, here.g));
   here.r += rim * uTread.y - floor_ * uTread.x;
   here.g = uTread.z * smoothstep(0.24, 0.7, here.g);
@@ -69,7 +70,7 @@ float settledLift(vec2 at) {
 /** Lifts the mesh. The ground around the eye has a finer mesh of its own, so the coarse one sinks below it. */
 export const SETTLED_VERTEX = /* glsl */ `
 ${SETTLED_MAP}
-uniform vec4 uNearGround; // middle along x and z of the finer mesh, half its width, and 0 without one
+uniform vec4 uNearGround; // middle along x and z of the finer mesh, half its width, and its step in meters, 0 without one
 /** Drifts without ways, and without anything that is smaller than a step of the planet's mesh. */
 float broadLift(vec2 at) {
   float share = settledShare(uSettledTown, at);
@@ -84,10 +85,13 @@ float settledHeight(vec2 at) {
   float edge = max(off.x, off.y);
   float lift = broadLift(at);
 #ifdef FINE
-  // The crest beside a way is hardly wider than a step of this mesh, so each corner takes the mean
-  // of what lies around it.
+  // Whatever is narrower than two steps of this mesh would show its triangles as a saw, and a crest
+  // that bends too sharply would show them as scallops. With these weights and distances, a tenth
+  // of the first is left and a third of the second. The light still knows the exact form.
   float close = 0.0;
-  for (int i = 0; i < 4; i++) close += 0.25 * settledLift(at + 0.2 * vec2(i % 2 * 2 - 1, i / 2 * 2 - 1));
+  for (int i = -1; i <= 1; i++)
+    for (int k = -1; k <= 1; k++)
+      close += float((2 - abs(i)) * (2 - abs(k))) / 16.0 * settledLift(at + 1.15 * uNearGround.w * vec2(i, k));
   // A way is as narrow as the steps of the coarse mesh, which would cut it into teeth. So it is
   // relief only here, and farther away the light alone shows it.
   lift = mix(close, lift, smoothstep(0.7, 0.93, edge / uNearGround.z));
@@ -182,13 +186,13 @@ void main() {
 #if defined(WAYS)
   // From one end of a stretch of the way to the other, with room for its rim.
   vec2 along = normalize(spot.zw - spot.xy + 1e-4);
-  float room = 2.6 * max(size.x, uTile.z / float(TILE)) + 0.8;
+  float room = 2.6 * max(size.x, uTile.z / float(TILE)) + 2.0;
   vec2 at = mix(spot.xy, spot.zw, 0.5 + 0.5 * corner.x) + (along * corner.x + vec2(-along.y, along.x) * corner.y) * room;
 #elif defined(PAD)
   vec2 at = spot.xy + corner * (length(size.xy) + 12.0);
 #elif defined(SWEPT) || defined(THAWED)
   // Around a door, as wide as people keep it free, or around something warm.
-  vec2 at = spot.xy + corner * size.x * 1.6;
+  vec2 at = spot.xy + corner * (size.x + 2.0) * 1.3;
 #else
   float reach = length(size.xy);
   // Wider than any drift, or the edge of the rectangle would cut it off.
@@ -236,18 +240,16 @@ float drift(float x) { float y = max(0.0, 1.0 - abs(x)); return y * y * (2.0 - y
 
 /** Marks where people walk. The number is 1 in the middle of a way. */
 void trodden(float much) {
-#ifdef CLEARS
-  // Drifts do not cross a way that is in use, because somebody clears it.
-  float cleared = uTread.z * smoothstep(0.3, 0.8, much);
-#ifdef EVER
-  // Nobody ever heaped soil before a door, also where nobody goes in any more.
-  cleared = smoothstep(0.1, 0.5, much);
-#endif
-  outColor = vec4(1.0 - 0.92 * cleared, 1.0, 1.0, 1.0);
-#else
   // The larger number counts here, so the other three have to be smaller than any that is there.
   outColor = vec4(-1e3, much, -1.0, -1.0);
-#endif
+}
+
+/**
+ * Drifts do not cross a way that is in use, because somebody clears it. What is left at its sides
+ * is loose and falls until it lies about as flat as sand can, so the cut is a slope and no cliff.
+ */
+void clearAway(float much, float beyond) {
+  outColor = vec4(1.0 - 0.92 * much * (1.0 - smoothstep(0.0, 1.9, beyond)), 1.0, 1.0, 1.0);
 }
 
 void main() {
@@ -265,18 +267,25 @@ void main() {
   // Nobody walks a straight line, and nobody steps on the same spot twice.
   float d = length(q - to * t) + (0.35 + 0.4 * vSize.x) * (1.5 * wavy(vAt, 53.0) + 0.7 * wavy(vAt, 19.0));
   float half_ = max(vSize.x, texel);
+#ifdef CLEARS
+  clearAway(uTread.z * vSize.y, d - 0.7 * vSize.x);
+#else
   trodden(vSize.y * mix(1.0, vSize.x / half_, 0.6) * (1.0 - smoothstep(0.1, 2.5, d / half_)));
+#endif
 #elif defined(THAWED)
   // Two warm things together clear a wider place than each alone.
   outColor = vec4(0.0, 0.0, 0.0, 1.0 - smoothstep(0.55, 1.45, length(q) / vSize.x));
 #elif defined(SWEPT)
   float reach = length(q * mat2(vSpot.w, -vSpot.z, vSpot.z, vSpot.w) * vec2(1.0, 0.8)) / vSize.x;
   reach += 0.6 * wavy(vAt, 31.0);
-  float much = 1.0 - smoothstep(0.3, 1.25, reach);
-#ifndef EVER
-  much *= vLife.x;
+#if defined(EVER)
+  // Nobody ever heaped soil before a door, also where nobody goes in any more.
+  clearAway(1.0, (reach - 0.75) * vSize.x);
+#elif defined(CLEARS)
+  clearAway(uTread.z * vLife.x, (reach - 0.75) * vSize.x);
+#else
+  trodden(vLife.x * (1.0 - smoothstep(0.3, 1.25, reach)));
 #endif
-  trodden(much);
 #else
   // Into the space of the thing: to its right, and ahead of it.
   vec2 at = vec2(dot(q, vec2(vSpot.w, -vSpot.z)), dot(q, vSpot.zw));

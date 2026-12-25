@@ -1515,7 +1515,7 @@ export class Stage {
       return;
     }
     nearGround.show(x, z);
-    area.set(x, z, NEAR_HALF * 0.8, 1);
+    area.set(x, z, NEAR_HALF * 0.8, this.quality.nearStep);
   }
 
   /** By day, the shade on the clouds shows from orbit where a floating settlement is. */
