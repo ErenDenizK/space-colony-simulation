@@ -241,7 +241,7 @@ function translated(name: string, ...given: string[]): (...values: number[]) => 
     const pair = (a, b) => [a, b];
     const plus = (a, b) => [a[0] + b[0], a[1] + b[1]];`;
   // The text is our own shader, so running it is safe.
-  // eslint-disable-next-line @typescript-eslint/no-implied-eval
+   
   return new Function(...inputs, ...given, `${tools}\n${body}`) as (...v: number[]) => number[];
 }
 
