@@ -5,7 +5,7 @@ import { designedModel } from './library.ts';
 import type { ObjectModel } from './model.ts';
 import { PERSON_VARIANTS, person } from './people.ts';
 import { modelOf, type StandIn } from './stand-in.ts';
-import { boulder, BOULDER_VARIANTS } from './stand-ins.ts';
+import * as standIns from './stand-ins.ts';
 
 /** Things that belong to a settlement without being simulated structures. */
 export type SceneryKind =
@@ -83,7 +83,7 @@ export const CATALOG: Record<ObjectKind, CatalogEntry> = {
   person: plain(person, PERSON_VARIANTS),
   walker: designed(...Array.from({ length: STEPS }, (_, step) => `walker-${step}`)),
   rover: designed('rover'),
-  boulder: plain(boulder, BOULDER_VARIANTS),
+  boulder: plain(standIns.boulder, standIns.BOULDER_VARIANTS),
 };
 
 const models = new Map<string, ObjectModel>();
