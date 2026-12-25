@@ -196,6 +196,7 @@ uniform vec4 uChopSlope; // mean square slope of each layer
 uniform vec4 uRipple; // mean square slope of the smallest waves, share mirrored from above, foam streaks, how high the last storm climbed the beach in meters
 uniform vec4 uCaps; // where whitecaps begin, in deviations; their share; how well the liquid foams, 1 for sea water; time, as a share of a long while
 uniform vec2 uSeaWind; // direction in which the wind blows
+uniform vec2 uFoamDrift; // how far it has pushed the foam on the beach, in meters
 uniform vec3 uSwallow; // light that the water swallows per meter
 uniform vec4 uSeaLamp[SEA_LAMPS]; // place, area
 uniform vec4 uSeaLampLight[SEA_LAMPS]; // color, direction that the window faces
@@ -782,8 +783,7 @@ void wash(vec3 p, vec4 coast, vec2 fall, float foot, float away, inout Shore sho
   // Foam that a storm beats out of the sea lies on the sand in flakes. Gusts push them on, inland.
   float stormy = smoothstep(0.012, 0.06, uCaps.y) * uCaps.z * smoothstep(0.6, 0.1, foot);
   if (stormy > 0.0 && place < 2.2) {
-    float seconds = uTrain.x * uPlane.z;
-    vec2 blown = p.xz - uSeaWind * (0.8 * seconds + 0.5 * sin(seconds * 0.7 + p.x * 0.13));
+    vec2 blown = p.xz - uFoamDrift - uSeaWind * 0.5 * sin(HALF_TURN * 10.0 * uCaps.w + p.x * 0.13);
     float heaps = noiseAt(vec3(blown.x / 7.0, 0.43, blown.y / 7.0), foot / 7.0).r;
     float flakes = noiseAt(vec3(blown.x / 0.8, 0.91, blown.y / 0.8), foot / 0.8).b * 0.5 + noiseAt(vec3(blown.x / 0.23, 0.17, blown.y / 0.23), foot / 0.23).a * 0.5;
     float covered = 0.62 * stormy * smoothstep(2.2, 0.9, place) * smoothstep(0.35, 0.7, heaps);

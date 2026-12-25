@@ -642,6 +642,7 @@ export class Stage {
       uStone: value(new Float32Array(SHORE_STONES * 4)),
       uStones: value(0),
       uSeaWind: value(new Float32Array(2)),
+      uFoamDrift: value(new Float32Array(2)),
       uSwallow: value(new Float32Array(3)),
       uSeaLamp: value(new Float32Array(SEA_LAMPS * 4)),
       uSeaLampLight: value(new Float32Array(SEA_LAMPS * 4)),
