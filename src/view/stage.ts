@@ -1598,12 +1598,8 @@ export class Stage {
     const { flotilla } = this.town;
     if (!flotilla || !this.world) return eye;
     flotilla.ride(this.airOver(this.town).water?.moment ?? null);
-    const lift = new Vector3(0, flotilla.liftAt(eye.position), 0);
-    return {
-      ...eye,
-      position: eye.position.clone().add(lift),
-      target: eye.target.clone().add(lift),
-    };
+    const position = flotilla.aboard(eye.position);
+    return { ...eye, position, target: eye.target.clone().add(position).sub(eye.position) };
   }
 
   /** Puts the air over a town into the shaders. */

@@ -7,6 +7,7 @@ import { designedModel } from './library.ts';
 import type { ObjectModel } from './model.ts';
 import { RACK_STEPS } from './racks.ts';
 import { namePlate, PLATE_VARIANTS } from './name-plates.ts';
+import { raftStand } from './raft-stand.ts';
 import { HULL_SLICES, raft, RAFT_VARIANTS, raftLink, shipHull } from './rafts.ts';
 import { RESIDENTS } from './people.ts';
 import { boulder, BOULDER_VARIANTS } from './rocks.ts';
@@ -32,6 +33,7 @@ export type SceneryKind =
   | 'pennant'
   | 'stores-rack'
   | 'raft-link'
+  | 'raft-stand'
   | 'ship-hull'
   | 'name-plate';
 export type ObjectKind = StructureKind | SceneryKind;
@@ -104,6 +106,7 @@ export const CATALOG: Record<ObjectKind, CatalogEntry> = {
   // What a town at sea stands on.
   raft: { variants: RAFT_VARIANTS, create: raft },
   'raft-link': { variants: 3, create: raftLink },
+  'raft-stand': { variants: 1, create: raftStand },
   'ship-hull': { variants: HULL_SLICES + 1, create: shipHull },
   'name-plate': { variants: PLATE_VARIANTS, create: namePlate },
   bench: designed('lookout-bench', 'lookout-bench-ice', 'lookout-bench-deck'),

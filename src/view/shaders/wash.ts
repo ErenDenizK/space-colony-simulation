@@ -17,14 +17,24 @@ bool isRaft(vec2 steps) {
   int at = int((steps.x + ${RIDE_RINGS.toFixed(1)}) * ${RIDE_SIDE.toFixed(1)} + steps.y + ${(RIDE_RINGS + 0.5).toFixed(1)});
   return ((uRafts[at >> 5] >> (at & 31)) & 1u) == 1u;
 }
+/** The way out from the edge of a raft, given a place around its middle. It turns slowly at corners. */
+vec3 edgeOf(vec2 way) {
+  vec2 ahead = sideOf(way).xy;
+  float off = dot(way, ahead) - ${RAFT_HALF.toFixed(1)};
+  vec2 along = vec2(ahead.y, -ahead.x);
+  float past = dot(way, along);
+  past = sign(past) * max(abs(past) - ${(RAFT_HALF / Math.sqrt(3)).toFixed(4)}, 0.0);
+  if (off < 0.0 || past == 0.0) return vec3(ahead, off);
+  float far = length(vec2(off, past));
+  return vec3((ahead * off + along * past) / max(far, 1e-4), far);
+}
 /** Way to the side of the nearest raft, and how far that is in meters. Below 0, a raft lies above. */
 vec3 nearestSide(vec2 at) {
   vec4 cell = cellAt(at);
   vec2 way = at - cell.zw;
   vec3 best = vec3(0.0, 1.0, 1e3);
   if (isRaft(cell.xy)) {
-    vec4 side = sideOf(way);
-    best = vec3(side.xy, dot(way, side.xy) - ${RAFT_HALF.toFixed(1)});
+    best = edgeOf(way);
     if (best.z < 0.0) return best;
   }
   for (int i = 0; i < 6; i++) {
@@ -33,9 +43,8 @@ vec3 nearestSide(vec2 at) {
     if (!isRaft(cell.xy + steps)) continue;
     vec2 middle = vec2(steps.y * 0.8660254, steps.x + 0.5 * steps.y) * ${PITCH.toFixed(1)};
     vec2 there = way - vec2(middle.x * uAfloat.y + middle.y * uAfloat.x, middle.y * uAfloat.y - middle.x * uAfloat.x);
-    vec4 side = sideOf(there);
-    float off = dot(there, side.xy) - ${RAFT_HALF.toFixed(1)};
-    if (off < best.z) best = vec3(side.xy, off);
+    vec3 edge = edgeOf(there);
+    if (edge.z < best.z) best = edge;
   }
   return best;
 }

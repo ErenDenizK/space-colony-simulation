@@ -1,16 +1,16 @@
 /** The rafts of one town at one moment, for the picture: how each one rides, and what it holds back. */
 
-import type { Vector3 } from 'three';
+import { Vector3 } from 'three';
 import { cellAt, placeOf } from '../core/colony/honeycomb.ts';
 import { smoothstep } from '../core/math.ts';
 import { isAfloat, SINKING_DAYS, type Fleet } from './afloat.ts';
 import { Moorings, type Berth } from './berth.ts';
-import { placeOfCell } from './honeycomb.ts';
 import {
   indexOf,
   nearestCell,
   ride,
   RIDE_CELLS,
+  riddenAt,
   ridersOn,
   rowsBefore,
   type Rider,
@@ -90,16 +90,12 @@ export class Flotilla {
   }
 
   /** How far the raft under an eye is lifted, in meters. High above the town, nothing lifts it. */
-  liftAt({ x, y, z }: Vector3): number {
+  aboard({ x, y, z }: Vector3): Vector3 {
     const steps = nearestCell(x, z, this.fleet.front);
-    const at = indexOf(steps) * 4;
-    if (this.planes[at + 3] === 0) return 0;
-    const middle = placeOfCell(steps, this.fleet.front);
-    const lift =
-      this.planes[at]! +
-      this.planes[at + 1]! * (x - middle.x) +
-      this.planes[at + 2]! * (z - middle.z);
-    return lift * smoothstep(BOARDS.from, BOARDS.to, y);
+    const share = this.planes[indexOf(steps) * 4 + 3] === 0 ? 0 : smoothstep(BOARDS.from, BOARDS.to, y);
+    if (share === 0) return new Vector3(x, y, z);
+    const moved = riddenAt(this.planes, this.fleet.front, x, y, z);
+    return new Vector3(x, y, z).lerp(new Vector3(...moved), share);
   }
 
   dispose(): void {
