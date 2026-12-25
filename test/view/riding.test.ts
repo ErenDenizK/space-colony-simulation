@@ -4,6 +4,7 @@ import { cellAt, placeOf } from '../../src/core/colony/honeycomb.ts';
 import { PITCH, placeOfCell } from '../../src/view/honeycomb.ts';
 import {
   indexOf,
+  liftAround,
   nearestCell,
   planeOf,
   ride,
@@ -115,5 +116,37 @@ describe('riding', () => {
     expect(outside[0]).toBeCloseTo(0, 4);
     expect(outside.at(-1)).toBeLessThan(-6);
     expect(sunkAt(Infinity, 5000)).toEqual({ depth: 0, lean: 0 });
+  });
+});
+
+describe('an eye that rides with what it looks at', () => {
+  const front = 0.3;
+  const planes = new Float32Array(RIDE_CELLS * 4);
+  const swell = { swell: [wave(90, 0.4, 1.5)] };
+  const rafts = town(7, front);
+  ride(planes, ridersOn(rafts, 10, SINKING_DAYS, front, 1), 10, 3e6, front, {
+    state: swell,
+    seconds: 4,
+  });
+
+  it('is lifted like the raft in the middle of its picture', () => {
+    for (const { x, z } of rafts)
+      expect(liftAround(planes, front, { x, z })).toBeCloseTo(
+        riddenAt(planes, front, x, 0, z)[1],
+        6,
+      );
+  });
+
+  it('feels no step from raft to raft, and nothing out on the water', () => {
+    let before = liftAround(planes, front, { x: -200, z: 13 });
+    expect(before).toBe(0);
+    let most = 0;
+    for (let x = -200; x <= 200; x += 0.5) {
+      const now = liftAround(planes, front, { x, z: 13 });
+      expect(Math.abs(now - before)).toBeLessThan(0.08);
+      most = Math.max(most, Math.abs(now));
+      before = now;
+    }
+    expect(most).toBeGreaterThan(0.1);
   });
 });

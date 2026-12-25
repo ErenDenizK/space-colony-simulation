@@ -36,6 +36,7 @@ export function stonesAtShore(placements: readonly Placement[], lay: Lay): Shore
  */
 export function pickStones(
   stones: readonly ShoreStone[],
+  /** The eye, or a place above what a free eye looks at. */
   eye: { x: number; y: number; z: number },
   out: Float32Array,
 ): number {
