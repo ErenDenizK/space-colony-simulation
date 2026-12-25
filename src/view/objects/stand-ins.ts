@@ -5,8 +5,8 @@
  * light comes from.
  */
 
+import { RandomStream } from '../../core/random.ts';
 import type { Rgb } from '../look.ts';
-import { addFigure, figureColors } from './people.ts';
 import { FINISH, type ObjectModel, type WindowSlot } from './model.ts';
 import { Shape, roundedRectangle, type Paint, type Point } from './shape.ts';
 
@@ -246,14 +246,6 @@ export function house(variant: number): ObjectModel {
   const benchY = 0.98;
   shape.use(room(WOOD)).box([window.x, benchY, near - 0.42], [3.3, 0.06, 0.62], 0.02);
   addPottedPlant(shape, window.x - 0.62 * mirror, benchY + 0.06, near - 0.42, 0);
-  const person = { x: window.x + 0.42 * mirror, z: near - 0.98 };
-  addFigure(
-    shape,
-    ([x, y, z]) => [person.x - x * mirror, floor + y, person.z + z + x * 0.55],
-    figureColors(pick),
-    { finish: FINISH.room, slot: 0, gloss: 0.05 },
-    true,
-  );
   // The lamp hangs where it throws the figure's shadow onto the ground outside.
   const lamp: Point = [window.x + 0.25 * mirror, 2.5, near - 1.95];
   shape
@@ -262,7 +254,15 @@ export function house(variant: number): ObjectModel {
   shape.use(room([0.2, 0.18, 0.16])).bar([lamp[0], lamp[1] + 0.1, lamp[2]], [lamp[0], top, lamp[2]], 0.012, 6);
 
   const windows: WindowSlot[] = [
-    { center: [window.x, window.y, front], heading: 0, width: window.w, height: window.h, lamp },
+    {
+      center: [window.x, window.y, front],
+      heading: 0,
+      width: window.w,
+      height: window.h,
+      lamp,
+      // Beside the bench, turned toward the plant.
+      stand: { at: [window.x + 0.42 * mirror, floor, near - 0.98], heading: Math.atan2(-mirror, 0.5) },
+    },
     { center: [door.x, 1.78, front - 0.1], heading: 0, width: 0.3, height: 0.3, lamp: [door.x, 1.9, front - 1] },
   ];
   // Round side windows, one per remaining person.
@@ -692,4 +692,43 @@ export function landingShip(): ObjectModel {
     height: 22.5,
     windows: [{ center: [0, 7.4, 3.3], heading: 0, width: 1, height: 1, lamp: [0, 8, 2] }],
   };
+}
+
+export const BOULDER_VARIANTS = 5;
+
+/** A loose block of rock, about a meter across. */
+export function boulder(variant: number): ObjectModel {
+  const random = new RandomStream('boulder', variant);
+  const shape = new Shape().use({ color: [0.4, 0.38, 0.36], finish: FINISH.rock, gloss: 0 });
+  // A ball cut by a few planes looks like broken stone.
+  const cuts = Array.from({ length: 9 }, () => {
+    const y = random.between(-0.3, 1);
+    const angle = random.between(0, Math.PI * 2);
+    const flat = Math.sqrt(1 - y * y);
+    return { n: [flat * Math.cos(angle), y, flat * Math.sin(angle)], d: random.between(0.3, 0.46) };
+  });
+  const squash = random.between(0.6, 0.95);
+  const rows = 9;
+  const columns = 14;
+  const at = (row: number, column: number): Point => {
+    const a = (row / rows) * Math.PI;
+    const b = ((column % columns) / columns) * Math.PI * 2;
+    const d = [Math.sin(a) * Math.cos(b), Math.cos(a), Math.sin(a) * Math.sin(b)] as const;
+    let r = 0.55;
+    for (const cut of cuts) {
+      const facing = d[0] * cut.n[0]! + d[1] * cut.n[1]! + d[2] * cut.n[2]!;
+      if (facing > 0.05) r = Math.min(r, cut.d / facing);
+    }
+    return [d[0] * r, d[1] * r * squash + 0.16, d[2] * r];
+  };
+  for (let row = 0; row < rows; row += 1)
+    for (let column = 0; column < columns; column += 1) {
+      const p = at(row, column);
+      const q = at(row, column + 1);
+      const r = at(row + 1, column + 1);
+      const s = at(row + 1, column);
+      if (row > 0) shape.face([p, q, r]);
+      if (row < rows - 1) shape.face([p, r, s]);
+    }
+  return { geometry: shape.build(), width: 1, depth: 1, height: 0.8, windows: [] };
 }

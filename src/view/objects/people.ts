@@ -1,68 +1,126 @@
-/** A plain figure, so that every scene has a human scale. A stand-in, not the final person. */
+/**
+ * Plain figures, so that every scene has a human scale. Stand-ins, not the final people.
+ *
+ * A figure is an object like any other. It stands on its origin, is about
+ * 1.7 m tall, and faces +z. The lamp of the room where it stands lights it.
+ */
 
 import type { Rgb } from '../look.ts';
-import { FINISH } from './model.ts';
-import type { Paint, Point, Shape } from './shape.ts';
+import { FINISH, type ObjectModel } from './model.ts';
+import { Shape, type Paint, type Point } from './shape.ts';
 
-export interface FigureColors {
-  skin: Rgb;
-  hair: Rgb;
-  top: Rgb;
-  legs: Rgb;
+const HAIR_STYLES = ['bun', 'short', 'long'] as const;
+const POSES = ['watering', 'cup', 'book'] as const;
+
+const SKINS: readonly Rgb[] = [
+  [0.44, 0.25, 0.16],
+  [0.6, 0.38, 0.26],
+  [0.2, 0.1, 0.06],
+  [0.33, 0.18, 0.105],
+];
+const HAIRS: readonly Rgb[] = [
+  [0.022, 0.016, 0.014],
+  [0.07, 0.035, 0.02],
+  [0.16, 0.075, 0.03],
+  [0.03, 0.02, 0.016],
+];
+const TOPS: readonly Rgb[] = [
+  [0.45, 0.32, 0.09],
+  [0.08, 0.17, 0.24],
+  [0.42, 0.085, 0.035],
+  [0.12, 0.2, 0.13],
+];
+
+/** What can be told about a person from across the street. */
+export interface Appearance {
+  /** Any whole number. The same person always gets the same one. */
+  key: number;
+  female: boolean;
+  ageYears: number;
 }
 
-/**
- * Adds a standing figure, 1.7 m tall, that faces along +x of the current place.
- * With \`watering\`, it holds a can out in front.
- */
-export function addFigure(
-  shape: Shape,
-  place: (p: Point) => Point,
-  colors: FigureColors,
-  base: Omit<Paint, 'color'>,
-  watering: boolean,
-): void {
+export const PERSON_VARIANTS = POSES.length * HAIR_STYLES.length * TOPS.length * 2;
+
+/** The version of the figure that fits a person, and how tall they stand. */
+export function figureOf(person: Appearance): { variant: number; scale: number; watering: boolean } {
+  const child = person.ageYears < 13;
+  const pose = child ? 1 + (person.key % 2) : person.key % POSES.length;
+  const hair = person.female ? (person.key % 3 === 1 ? 2 : 0) : 1;
+  const palette = (person.key * 7 + (person.key >> 2)) % TOPS.length;
+  const gray = person.ageYears > 57 ? 1 : 0;
+  const grown = Math.min(1, Math.max(0, (person.ageYears - 1) / 15));
+  const height = 0.5 + 0.5 * Math.pow(grown, 0.8);
+  return {
+    variant: pose + POSES.length * (hair + HAIR_STYLES.length * (palette + TOPS.length * gray)),
+    scale: height * (person.female ? 0.97 : 1.03),
+    watering: pose === 0,
+  };
+}
+
+export function person(variant: number): ObjectModel {
+  const pose = POSES[variant % POSES.length]!;
+  let rest = Math.floor(variant / POSES.length);
+  const hair = HAIR_STYLES[rest % HAIR_STYLES.length]!;
+  rest = Math.floor(rest / HAIR_STYLES.length);
+  const palette = rest % TOPS.length;
+  const gray = Math.floor(rest / TOPS.length) > 0;
+  const shape = new Shape();
+  const base = { finish: FINISH.room, slot: 0, gloss: 0.05 } as const;
+  // Limbs are written for a figure that faces +x and turned to +z here.
+  const place = ([x, y, z]: Point): Point => [-z, y, x];
   const bar = (a: Point, b: Point, r: number, end = r): void => {
     shape.bar(place(a), place(b), r, 10, end);
   };
-  shape.use({ ...base, color: colors.legs });
+  const ball = (at: Point, [x, y, z]: Point, segments: number): void => {
+    shape.ball(place(at), [z, y, x], segments);
+  };
+  const use = (color: Rgb, more: Partial<Paint> = {}): void => {
+    shape.use({ ...base, color, ...more });
+  };
+
+  use([0.055, 0.065, 0.1]);
   bar([0.02, 0.08, 0.09], [0, 0.86, 0.1], 0.062, 0.088);
   bar([-0.02, 0.08, -0.09], [0, 0.86, -0.1], 0.062, 0.088);
-  shape.use({ ...base, color: [0.05, 0.045, 0.04] });
+  use([0.05, 0.045, 0.04]);
   bar([-0.06, 0.045, 0.09], [0.16, 0.045, 0.09], 0.048, 0.04);
   bar([-0.09, 0.045, -0.09], [0.13, 0.045, -0.09], 0.048, 0.04);
-  shape.use({ ...base, color: colors.top });
-  shape.ball(place([0, 0.93, 0]), [0.145, 0.16, 0.19], 14);
-  shape.ball(place([0.01, 1.16, 0]), [0.13, 0.27, 0.195], 16);
-  shape.ball(place([0, 1.33, 0]), [0.105, 0.12, 0.2], 14);
-  if (watering) {
-    bar([0, 1.34, 0.18], [0.2, 1.1, 0.2], 0.055, 0.045);
-    bar([0.2, 1.1, 0.2], [0.44, 1.14, 0.1], 0.043, 0.034);
-    bar([0, 1.34, -0.18], [0.16, 1.12, -0.2], 0.055, 0.045);
-    bar([0.16, 1.12, -0.2], [0.36, 1.24, -0.12], 0.043, 0.034);
-  } else {
-    bar([0, 1.34, 0.19], [0.03, 1.06, 0.25], 0.055, 0.045);
-    bar([0.03, 1.06, 0.25], [0.12, 0.84, 0.23], 0.043, 0.034);
-    bar([0, 1.34, -0.19], [0.03, 1.06, -0.25], 0.055, 0.045);
-    bar([0.03, 1.06, -0.25], [0.12, 0.84, -0.23], 0.043, 0.034);
-  }
-  shape.use({ ...base, color: colors.skin });
+  use(TOPS[palette]!);
+  ball([0, 0.93, 0], [0.145, 0.16, 0.19], 14);
+  ball([0.01, 1.16, 0], [0.13, 0.27, 0.195], 16);
+  ball([0, 1.33, 0], [0.105, 0.12, 0.2], 14);
+  const arms: Record<(typeof POSES)[number], readonly [Point, Point][]> = {
+    watering: [
+      [[0.2, 1.1, 0.2], [0.44, 1.14, 0.1]],
+      [[0.16, 1.12, -0.2], [0.36, 1.24, -0.12]],
+    ],
+    cup: [
+      [[0.12, 1.08, 0.24], [0.27, 1.28, 0.1]],
+      [[-0.02, 1.07, -0.26], [0.04, 0.84, -0.23]],
+    ],
+    book: [
+      [[0.1, 1.07, 0.24], [0.31, 1.17, 0.1]],
+      [[0.1, 1.07, -0.24], [0.31, 1.17, -0.1]],
+    ],
+  };
+  arms[pose].forEach(([elbow, hand], i) => {
+    const side = i === 0 ? 1 : -1;
+    use(TOPS[palette]!);
+    bar([0, 1.34, 0.18 * side], elbow, 0.055, 0.045);
+    bar(elbow, hand, 0.043, 0.034);
+    use(SKINS[palette]!);
+    ball(hand, [0.04, 0.04, 0.04], 10);
+  });
+  use(SKINS[palette]!);
   bar([0.005, 1.4, 0], [0.02, 1.5, 0], 0.048, 0.045);
-  shape.ball(place([0.025, 1.59, 0]), [0.092, 0.115, 0.082], 16);
-  shape.ball(place([0.115, 1.575, 0]), [0.018, 0.02, 0.014], 8);
-  if (watering) {
-    shape.ball(place([0.46, 1.145, 0.09]), 0.04, 10);
-    shape.ball(place([0.38, 1.25, -0.11]), 0.04, 10);
-  } else {
-    shape.ball(place([0.13, 0.81, 0.23]), 0.04, 10);
-    shape.ball(place([0.13, 0.81, -0.23]), 0.04, 10);
-  }
-  shape.use({ ...base, color: colors.hair });
-  shape.ball(place([-0.012, 1.625, 0]), [0.1, 0.1, 0.092], 16);
-  shape.ball(place([-0.075, 1.72, 0]), [0.05, 0.048, 0.05], 12);
-  if (watering) {
-    shape.use({ ...base, color: [0.33, 0.12, 0.06], gloss: 0.5 });
-    const can = place([0.55, 1.03, 0.06]);
+  ball([0.025, 1.59, 0], [0.092, 0.115, 0.082], 16);
+  ball([0.115, 1.575, 0], [0.018, 0.02, 0.014], 8);
+  use(gray ? [0.36, 0.36, 0.37] : HAIRS[palette]!);
+  ball([-0.012, 1.625, 0], [0.1, 0.1, 0.092], 16);
+  if (hair === 'bun') ball([-0.075, 1.72, 0], [0.05, 0.048, 0.05], 12);
+  if (hair === 'long') ball([-0.055, 1.5, 0], [0.065, 0.17, 0.09], 14);
+
+  if (pose === 'watering') {
+    use([0.33, 0.12, 0.06], { gloss: 0.5 });
     shape.lathe(
       [
         [0.001, 0],
@@ -72,38 +130,26 @@ export function addFigure(
         [0.06, 0.18],
       ],
       14,
-      can,
+      place([0.55, 1.03, 0.06]),
     );
     bar([0.62, 1.07, 0.05], [0.83, 1.17, 0.02], 0.018, 0.012);
     bar([0.47, 1.18, 0.07], [0.55, 1.23, 0.06], 0.012);
+  } else if (pose === 'cup') {
+    use([0.6, 0.56, 0.48], { gloss: 0.4 });
+    bar([0.3, 1.25, 0.08], [0.3, 1.34, 0.08], 0.037, 0.042);
+  } else {
+    use([0.36, 0.1, 0.06]);
+    shape.at(0, 1.18, 0.37, 0).box([0, 0, 0], [0.3, 0.02, 0.2], 0.005);
+    use([0.7, 0.67, 0.58]);
+    shape.box([0, 0.022, 0], [0.27, 0.02, 0.18], 0.005);
+    shape.at(0, 0, 0);
   }
-}
-
-/** Colors for a figure, spread so that neighbors differ. */
-export function figureColors(pick: (count: number) => number): FigureColors {
-  const skins: Rgb[] = [
-    [0.44, 0.25, 0.16],
-    [0.6, 0.38, 0.26],
-    [0.2, 0.1, 0.06],
-    [0.33, 0.18, 0.105],
-  ];
-  const hairs: Rgb[] = [
-    [0.022, 0.016, 0.014],
-    [0.07, 0.035, 0.02],
-    [0.25, 0.25, 0.25],
-  ];
-  const tops: Rgb[] = [
-    [0.42, 0.085, 0.035],
-    [0.08, 0.17, 0.24],
-    [0.45, 0.32, 0.09],
-    [0.12, 0.2, 0.13],
-  ];
   return {
-    skin: skins[pick(skins.length)]!,
-    hair: hairs[pick(hairs.length)]!,
-    top: tops[pick(tops.length)]!,
-    legs: [0.055, 0.065, 0.1],
+    geometry: shape.build(),
+    width: 0.5,
+    depth: 0.4,
+    height: 1.75,
+    windows: [],
+    lamp: [0.1, 2.1, -0.95],
   };
 }
-
-export const ROOM_FINISH = FINISH.room;

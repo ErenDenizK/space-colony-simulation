@@ -1,0 +1,155 @@
+/**
+ * Paths that feet and wheels wear into the ground.
+ *
+ * Every door leads to the square by the easiest way. Ways that many people
+ * share become wide, as on any campus lawn, so the pattern grows by itself.
+ */
+
+import { RandomStream } from '../core/random.ts';
+import { objectModel } from './objects/catalog.ts';
+import type { Placement } from './settlement.ts';
+
+export interface WornPath {
+  /** Row of the placement that this path serves. */
+  placement: number;
+  /** x and z of its corners, in meters, from the door to the square. */
+  points: Float32Array;
+  /** Width of a single track, in meters. */
+  width: number;
+}
+
+const CELL = 5;
+const HALF = 78;
+const SIZE = HALF * 2 + 1;
+
+/** Nothing walks to these, or they are too far out. */
+const SKIPPED = new Set(['lifting-envelope', 'platform', 'mast', 'boulder', 'person']);
+
+export function planPaths(placements: readonly Placement[], key: string): WornPath[] {
+  const cost = new Float32Array(SIZE * SIZE);
+  const random = new RandomStream(key, 'paths');
+  for (let i = 0; i < cost.length; i += 1) cost[i] = 1 + random.uniform() * 0.7;
+  const cellOf = (x: number, z: number): number => {
+    const i = Math.round(x / CELL) + HALF;
+    const k = Math.round(z / CELL) + HALF;
+    return i < 1 || k < 1 || i >= SIZE - 1 || k >= SIZE - 1 ? -1 : k * SIZE + i;
+  };
+  for (const p of placements) {
+    if (p.kind === 'mast' || p.kind === 'boulder' || p.kind === 'person') continue;
+    const model = objectModel(p.kind, p.variant);
+    const halfWidth = model.width / 2 + 1.5;
+    const halfDepth = model.depth / 2 + 1.5;
+    const s = Math.sin(p.heading);
+    const c = Math.cos(p.heading);
+    for (let a = -halfWidth; a <= halfWidth; a += CELL / 2)
+      for (let b = -halfDepth; b <= halfDepth; b += CELL / 2) {
+        const cell = cellOf(p.x + c * a + s * b, p.z - s * a + c * b);
+        if (cell >= 0) cost[cell] = 60;
+      }
+  }
+
+  // One search outward from the square finds the way from everywhere.
+  const from = new Int32Array(SIZE * SIZE).fill(-1);
+  const total = new Float32Array(SIZE * SIZE).fill(Infinity);
+  const start = cellOf(0, 0);
+  total[start] = 0;
+  const heap: [number, number][] = [[0, start]];
+  const push = (value: number, cell: number): void => {
+    let i = heap.length;
+    heap.push([value, cell]);
+    while (i > 0) {
+      const parent = (i - 1) >> 1;
+      if (heap[parent]![0] <= heap[i]![0]) break;
+      [heap[parent], heap[i]] = [heap[i]!, heap[parent]!];
+      i = parent;
+    }
+  };
+  const pop = (): [number, number] => {
+    const top = heap[0]!;
+    const last = heap.pop()!;
+    if (heap.length > 0) {
+      heap[0] = last;
+      let i = 0;
+      for (;;) {
+        const left = i * 2 + 1;
+        const right = left + 1;
+        let least = i;
+        if (left < heap.length && heap[left]![0] < heap[least]![0]) least = left;
+        if (right < heap.length && heap[right]![0] < heap[least]![0]) least = right;
+        if (least === i) break;
+        [heap[least], heap[i]] = [heap[i]!, heap[least]!];
+        i = least;
+      }
+    }
+    return top;
+  };
+  while (heap.length > 0) {
+    const [value, cell] = pop();
+    if (value > total[cell]!) continue;
+    const i = cell % SIZE;
+    const k = (cell - i) / SIZE;
+    if (i < 1 || k < 1 || i >= SIZE - 1 || k >= SIZE - 1) continue;
+    for (let dk = -1; dk <= 1; dk += 1)
+      for (let di = -1; di <= 1; di += 1) {
+        if (di === 0 && dk === 0) continue;
+        const next = cell + dk * SIZE + di;
+        const length = di !== 0 && dk !== 0 ? 1.41421 : 1;
+        const sum = value + length * 0.5 * (cost[cell]! + cost[next]!);
+        if (sum < total[next]!) {
+          total[next] = sum;
+          from[next] = cell;
+          push(sum, next);
+        }
+      }
+  }
+
+  const paths: WornPath[] = [];
+  placements.forEach((p, row) => {
+    if (SKIPPED.has(p.kind)) return;
+    const model = objectModel(p.kind, p.variant);
+    const field = p.kind === 'solar-field';
+    // Fields and wells are visited at their side, and houses at their door.
+    const front = model.depth / 2 + 1.2;
+    const aside = p.kind === 'house' ? (p.variant % 2 === 0 ? 1.95 : -1.95) : 0;
+    const s = Math.sin(p.heading);
+    const c = Math.cos(p.heading);
+    const x = p.x + c * aside + s * front;
+    const z = p.z - s * aside + c * front;
+    let cell = cellOf(x + s * 3, z + c * 3);
+    if (cell < 0) return;
+    const points: [number, number][] = [[x, z]];
+    for (let guard = 0; cell >= 0 && guard < 600; guard += 1) {
+      const i = cell % SIZE;
+      const k = (cell - i) / SIZE;
+      points.push([(i - HALF) * CELL, (k - HALF) * CELL]);
+      cell = from[cell]!;
+    }
+    paths.push({
+      placement: row,
+      points: smooth(points),
+      width: field || p.kind === 'landing-ship' ? 2.6 : 1.5,
+    });
+  });
+  return paths;
+}
+
+/** Rounds the corners of a path. */
+function smooth(points: [number, number][]): Float32Array {
+  let line = points;
+  for (let round = 0; round < 3; round += 1) {
+    // First relax the zigzag of the grid, then cut the corners.
+    line = line.map((p, i) => {
+      const a = line[i - 1];
+      const b = line[i + 1];
+      return a && b ? [(a[0] + 2 * p[0] + b[0]) / 4, (a[1] + 2 * p[1] + b[1]) / 4] : p;
+    });
+  }
+  const out: number[] = [];
+  line.forEach((p, i) => {
+    const next = line[i + 1];
+    if (i === 0) out.push(p[0], p[1]);
+    if (next) out.push((p[0] + next[0]) / 2, (p[1] + next[1]) / 2);
+    else out.push(p[0], p[1]);
+  });
+  return Float32Array.from(out);
+}

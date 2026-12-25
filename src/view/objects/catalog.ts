@@ -2,10 +2,11 @@
 
 import type { StructureKind } from '../../core/colony/types.ts';
 import type { ObjectModel } from './model.ts';
+import { PERSON_VARIANTS, person } from './people.ts';
 import * as standIns from './stand-ins.ts';
 
 /** Things that belong to a settlement without being simulated structures. */
-export type SceneryKind = 'platform' | 'mast' | 'landing-ship';
+export type SceneryKind = 'platform' | 'mast' | 'landing-ship' | 'person' | 'boulder';
 export type ObjectKind = StructureKind | SceneryKind;
 
 export interface CatalogEntry {
@@ -33,6 +34,8 @@ export const CATALOG: Record<ObjectKind, CatalogEntry> = {
   platform: { variants: 1, create: standIns.platform },
   mast: { variants: 1, create: standIns.mast },
   'landing-ship': { variants: 1, create: standIns.landingShip },
+  person: { variants: PERSON_VARIANTS, create: person },
+  boulder: { variants: standIns.BOULDER_VARIANTS, create: standIns.boulder },
 };
 
 const models = new Map<string, ObjectModel>();

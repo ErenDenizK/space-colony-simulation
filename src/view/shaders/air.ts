@@ -22,6 +22,9 @@ uniform vec3 uDrift;
 uniform vec4 uCloud; // coverage, optical depth per meter, base, top
 uniform vec3 uCloudColor;
 uniform float uCloudWorld;
+uniform sampler2D uCloudMap;
+uniform float uCloudTurn;
+uniform vec3 uTurn[3]; // the planet's own axes, so that patterns stay with the planet
 
 const float PI = 3.14159265;
 const float LOWEST_SINE = -0.5;
@@ -74,13 +77,14 @@ vec3 hazePhase(float cosine) {
 /** Cloud cover, 0 to 1, over a point on the ground, seen from the planet's center. */
 float cloudCover(vec3 onSphere) {
   if (uCloud.x <= 0.0) return 0.0;
-  vec3 p = onSphere + uDrift;
-  float wide = texture(uNoise, p / 31000.0).r;
-  float mid = texture(uNoise, p / 11700.0 + 0.37).r;
-  float n = wide * 0.55 + mid * 0.45;
+  vec3 d = normalize(onSphere);
+  d = uTurn[0] * d.x + uTurn[1] * d.y + uTurn[2] * d.z;
+  vec2 uv = vec2((atan(d.z, d.x) + uCloudTurn) / (2.0 * PI) + 0.5, asin(clamp(d.y, -1.0, 1.0)) / PI + 0.5);
+  float n = textureLod(uCloudMap, uv, 0.0).r;
   float edge = 1.0 - uCloud.x;
-  // The stored noise is spread evenly between 0 and 1, so the cover matches the parameter.
-  return smoothstep(edge - 0.02, edge + 0.22, n + 0.06);
+  // The map is spread evenly between 0 and 1, so the cover matches the parameter.
+  // Thin veils surround thick cores.
+  return smoothstep(edge - 0.06, edge + 0.4, n);
 }
 `;
 
@@ -194,7 +198,9 @@ Light lightAt(vec3 p, vec3 n, float open, vec3 ground) {
   float dome = 0.5 + 0.5 * upward;
   vec3 bounce = (direct * max(sine, 0.0) + sky) * ground * (0.5 - 0.5 * upward);
   light.sky = uStarLight * (sky * dome + bounce * 0.8) * open;
-  light.sky += uNight * PI * (0.35 + 0.65 * dome) * mix(open, 1.0, 0.15);
+  // One side of the night sky is brighter, as with the Milky Way, so that shapes stay readable.
+  float side = 0.5 + 0.5 * dot(n, normalize(vec3(-0.62, 0.35, -0.7)));
+  light.sky += uNight * PI * (0.3 + 0.7 * dome) * mix(open, 1.0, 0.1) * (0.45 + 1.1 * side * side);
 
   light.colony = vec3(0.0);
   vec2 at = (p.xz - uPoolArea.xy) / uPoolArea.z;

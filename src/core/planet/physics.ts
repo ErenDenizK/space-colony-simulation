@@ -396,7 +396,15 @@ interface SiteInputs {
 function deriveSite(parameters: PlanetParameters, inputs: SiteInputs): SiteFacts {
   const altitude = parameters.siteAltitudeKilometers;
   const kind: SiteKind = altitude > 0 ? 'floating' : 'ground';
-  const groundKelvin = inputs.surfaceKelvin * deriveSiteWarmth(parameters, inputs);
+  const groundKelvin =
+    inputs.surfaceKelvin *
+    (inputs.star
+      ? localWarmth(
+          parameters,
+          inputs.surfacePressureBar,
+          cos(parameters.siteAngleDegrees * DEGREES),
+        )
+      : 1);
   const temperatureKelvin = Math.max(groundKelvin - inputs.lapseRate * altitude, 20);
   // Pressure along the same lapse rate, so that density, buoyancy, and warmth agree.
   const exponent =
@@ -445,16 +453,29 @@ function deriveSite(parameters: PlanetParameters, inputs: SiteInputs): SiteFacts
 }
 
 /**
- * How much warmer or colder the settlement is than the planet's mean (theoretical).
- * Thick air evens out the difference between the equator and the poles.
+ * How much warmer or colder a place is than the planet's mean (theoretical).
+ *
+ * `height` is the sine of the star's greatest height there, and negative on a
+ * side that never sees it. Thick air evens out the difference.
  */
-function deriveSiteWarmth(parameters: PlanetParameters, inputs: SiteInputs): number {
-  if (!inputs.star) return 1;
-  const height = cos(parameters.siteAngleDegrees * DEGREES);
-  const uneven = exp(-inputs.surfacePressureBar / 0.3);
+function localWarmth(parameters: PlanetParameters, pressureBar: number, height: number): number {
+  const uneven = exp(-pressureBar / 0.3);
   return parameters.tidallyLocked
     ? 1 + (0.1 + 0.45 * uneven) * (height - 0.25)
     : 1 + (0.1 + 0.15 * uneven) * (height - 0.785);
+}
+
+/**
+ * Mean temperature of the ground at a place, given the cosine of its latitude,
+ * or of its angle from the point below the star on a tidally locked planet.
+ */
+export function groundKelvinAt(
+  parameters: PlanetParameters,
+  facts: PlanetFacts,
+  height: number,
+): number {
+  if (!facts.star) return facts.surfaceKelvin;
+  return facts.surfaceKelvin * localWarmth(parameters, facts.surfacePressureBar, height);
 }
 
 /**

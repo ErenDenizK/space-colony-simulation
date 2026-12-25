@@ -71,13 +71,15 @@ export class Shape {
     return this;
   }
 
-  /** A box with beveled edges. `center` is the middle of its underside. */
+  /** A box with beveled edges, or sharp ones for small things. `center` is the middle of its underside. */
   box(center: Point, size: Point, bevel = 0.05): this {
     const [cx, cy, cz] = center;
     const hx = size[0] / 2;
     const hy = size[1] / 2;
     const hz = size[2] / 2;
-    const b = Math.min(bevel, hx * 0.9, hy * 0.9, hz * 0.9);
+    const wanted = Math.min(bevel, hx * 0.9, hy * 0.9, hz * 0.9);
+    // Bevels thinner than this are never seen.
+    const b = wanted < 0.0075 ? 0 : wanted;
     const y = cy + hy;
     const corner = (sx: number, sy: number, sz: number, axis: 0 | 1 | 2): Point => [
       cx + sx * (axis === 0 ? hx : hx - b),
@@ -91,6 +93,7 @@ export class Shape {
       this.face(order([corner(-1, s, 1, 1), corner(1, s, 1, 1), corner(1, s, -1, 1), corner(-1, s, -1, 1)]));
       this.face(order([corner(-1, -1, s, 2), corner(1, -1, s, 2), corner(1, 1, s, 2), corner(-1, 1, s, 2)]));
     }
+    if (b === 0) return this;
     for (const a of signs)
       for (const c of signs) {
         const flip = a * c > 0;

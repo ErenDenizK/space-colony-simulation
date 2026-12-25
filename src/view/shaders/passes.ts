@@ -76,15 +76,20 @@ float farShadow(vec3 p) {
   return mix(1.0, texture(uShadow3, at), inside);
 }
 
-float cloudDensity(vec3 from, float height) {
+/** \`grain\` is the distance between samples. Detail finer than that would only flicker. */
+float cloudDensity(vec3 from, float height, float grain) {
   float h = (height - uCloud.z) / (uCloud.w - uCloud.z);
   if (h <= 0.0 || h >= 1.0) return 0.0;
   float cover = cloudCover(normalize(from) * uRadius);
   if (cover <= 0.0) return 0.0;
-  float shape = cover * smoothstep(0.0, 0.18, h) * smoothstep(1.0, 0.45, h);
+  // Thick clouds tower and thin ones stay low, which gives a deck its hills.
+  float tall = 0.3 + 0.7 * cover;
+  float shape = cover * smoothstep(0.0, 0.16, h) * smoothstep(tall, tall * 0.45, h);
   vec3 q = from + uDrift * 1.3;
-  float detail = texture(uNoise, q / 2900.0).b * 0.65 + texture(uNoise, q / 880.0).g * 0.35;
-  return smoothstep(0.18, 0.75, shape - (1.0 - detail) * 0.55 + 0.12) * uCloud.y;
+  float large = textureLod(uNoise, q / 3900.0, log2(max(grain / 61.0, 1.0))).b;
+  float small = textureLod(uNoise, q / 1050.0, log2(max(grain / 16.0, 1.0))).g;
+  float detail = large * 0.5 + small * 0.5;
+  return smoothstep(0.02, 0.75, shape * 1.2 - (1.0 - detail) * 0.42) * uCloud.y;
 }
 
 struct Cloud {
@@ -109,7 +114,7 @@ Cloud marchCloud(vec3 from, vec3 ray, float t0, float t1, float cosine) {
     vec3 p = from + ray * t;
     float r = length(p);
     float height = r - uRadius;
-    float density = cloudDensity(p, height);
+    float density = cloudDensity(p, height, dt);
     if (density <= 1e-7) continue;
     vec3 up = p / r;
     float sine = dot(up, uStarDirection);
@@ -118,7 +123,7 @@ Cloud marchCloud(vec3 from, vec3 ray, float t0, float t1, float cosine) {
     float reach = (uCloud.w - uCloud.z) * 0.35;
     for (int k = 1; k <= 3; k++) {
       vec3 q = p + uStarDirection * reach * float(k) * 0.8;
-      shade += cloudDensity(q, length(q) - uRadius) * reach * 0.8;
+      shade += cloudDensity(q, length(q) - uRadius, reach) * reach * 0.8;
     }
     vec3 direct = uStarLight * starlightAt(height, sine);
     // Two terms stand for light that crossed the cloud once and light that bounced around in it.

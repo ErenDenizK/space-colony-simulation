@@ -33,6 +33,12 @@ void main() {
   vTrait = vec2(trait.x, trait.z);
   vState = state;
   gl_Position = projectionMatrix * modelViewMatrix * world;
+  if (int(paint.a + 0.5) == 2) {
+    // Walls of a room that are seen almost from their edge get an inexact depth and could
+    // shine through the front of the house. Everything inside counts as a little farther away.
+    float away = gl_Position.w + 1.5;
+    gl_Position.z = (projectionMatrix[3][2] - projectionMatrix[2][2] * away) * gl_Position.w / away;
+  }
 }
 `;
 
@@ -88,6 +94,11 @@ void main() {
     vec3 planet = onPlanet(vPosition);
     color = uCloudWorld > 0.5 ? vec3(0.3, 0.25, 0.2)
       : groundColor(vPosition, planet, length(vPosition - uCenter) - uRadius, level, 0.0, 0.5);
+  } else if (finish == 5) {
+    // Loose rock comes from the walls around, each piece from its own layer.
+    vec3 planet = onPlanet(vPosition);
+    float layer = vState.z * 900.0 + base * 6.0;
+    color = groundColor(vPosition, planet, layer, level, 0.8, 0.5) * mix(0.8, 1.0, smoothstep(0.0, 0.5, base));
   } else if (uCloudWorld < 0.5) {
     // Soil gathers low on walls and on level surfaces. That ties an object to its ground.
     vec3 dust = mix(uPlain, uFrostColor, uFrost * smoothstep(0.3, 0.8, level));

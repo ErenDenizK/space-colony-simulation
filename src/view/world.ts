@@ -3,6 +3,7 @@
 import type { Planet } from '../core/planet/parameters.ts';
 import { derivePlanet } from '../core/planet/physics.ts';
 import { buildAirTables, type AirTables } from './air.ts';
+import { buildCloudMap, type CloudMap } from './clouds.ts';
 import { createLook, type Look } from './look.ts';
 import { Noise } from './noise.ts';
 import { buildTerrainMesh, type TerrainMeshData } from './terrain-mesh.ts';
@@ -24,6 +25,8 @@ export interface WorldData {
   air: AirTables;
   frame: SiteFrame;
   mesh: TerrainMeshData;
+  /** Null for a clear sky. */
+  clouds: CloudMap | null;
   /** Direction that homes look toward: away from the finest view, which stays behind them. */
   front: number;
 }
@@ -41,6 +44,7 @@ export function buildWorld(planet: Planet, segments: number): WorldData {
     air: buildAirTables(look),
     frame,
     mesh: buildTerrainMesh(terrain, frame, segments),
+    clouds: buildCloudMap(look, planet.parameters, frame),
     front: chooseFront(terrain, frame, tidallyLocked),
   };
 }

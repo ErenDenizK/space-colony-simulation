@@ -87,7 +87,7 @@ function radiogenicHeat(ageGigayears: number): number {
 
 function drawParameters(seed: number, attempt: number): PlanetParameters {
   const random = new RandomStream(seed, 'planet', attempt);
-  const starless = random.chance(0.14);
+  const starless = random.chance(0.09);
   const starMassSolar = starless ? 0 : drawStarMass(random);
   const systemAgeGigayears = random.between(0.8, 10);
   // Most rocky planets are no heavier than twice Earth, but the tail is interesting.
@@ -125,7 +125,10 @@ function drawParameters(seed: number, attempt: number): PlanetParameters {
   // Distance follows from how much light the planet receives, which is drawn evenly in octaves.
   if (!starless) {
     const luminosity = derivePlanet(parameters).star?.luminositySolar ?? 1;
-    const insolation = random.logBetween(0.04, 2.6);
+    // Settlers rarely choose a planet at the far ends, so most draws stay near the middle.
+    const insolation = random.chance(0.72)
+      ? random.logBetween(0.28, 1.8)
+      : random.logBetween(0.04, 2.6);
     parameters.orbitAu = clamp(Math.sqrt(luminosity / insolation), 0.01, 12);
   }
 
@@ -209,7 +212,7 @@ function drawAir(random: RandomStream, parameters: PlanetParameters, bare: Plane
 function drawSurface(random: RandomStream, parameters: PlanetParameters): void {
   let facts = derivePlanet(parameters);
   const pressure = facts.surfacePressureBar;
-  const wetPlanet = parameters.waterShare > 0.02 || random.chance(0.45);
+  const wetPlanet = parameters.waterShare > 0.02 || random.chance(0.32);
   const keepsWater = pressure > 0.02 || facts.surfaceKelvin < 215;
 
   if (wetPlanet && keepsWater && facts.surfaceKelvin < 360) {

@@ -9,6 +9,7 @@
 import {
   BufferAttribute,
   BufferGeometry,
+  CanvasTexture,
   CustomBlending,
   Data3DTexture,
   DataTexture,
@@ -36,6 +37,7 @@ import {
   Quaternion,
   RawShaderMaterial,
   RedFormat,
+  RGFormat,
   RepeatWrapping,
   RGBAFormat,
   Scene,
@@ -50,12 +52,14 @@ import {
   type IUniform,
   type Texture,
 } from 'three';
-import { clamp, lerp } from '../core/math.ts';
+import { clamp, lerp, smoothstep } from '../core/math.ts';
 import { RandomStream } from '../core/random.ts';
 import { lightAtSite, type AirTable } from './air.ts';
-import type { Look, Rgb } from './look.ts';
+import type { CloudMap } from './clouds.ts';
+import type { ClimateLook, Look, Rgb } from './look.ts';
 import { objectModel, type ObjectKind } from './objects/catalog.ts';
 import { MAX_WINDOW_SLOTS, type ObjectModel } from './objects/model.ts';
+import type { WornPath } from './paths.ts';
 import type { Placement } from './settlement.ts';
 import {
   OBJECT_DEPTH_VERTEX,
@@ -157,6 +161,15 @@ const SHADOW_HALVES = [15, 120, 700, 6500];
 const GLOWS = 6;
 const WARM: Rgb = [1, 0.62, 0.27];
 const NIGHT_BLUE: Rgb = [0.2, 0.42, 1];
+/** Things that hang in the air, stand indoors, or are too slim take no sky light from the ground. */
+const CASTS_SHADE = {
+  has: (kind: ObjectKind): boolean =>
+    kind !== 'lifting-envelope' &&
+    kind !== 'platform' &&
+    kind !== 'mast' &&
+    kind !== 'person' &&
+    kind !== 'boulder',
+};
 
 function tableTexture(table: AirTable): DataTexture {
   const half = new Uint16Array(table.data.length);
@@ -174,6 +187,32 @@ function vector(color: Rgb, factor = 1): Vector3 {
 
 function luminance(color: Rgb): number {
   return color[0] * 0.2126 + color[1] * 0.7152 + color[2] * 0.0722;
+}
+
+function climateTexture(climate: ClimateLook): DataTexture {
+  const width = climate.snow.length;
+  const data = new Uint8Array(width * 2);
+  for (let i = 0; i < width; i += 1) {
+    data[i * 2] = Math.round(climate.snow[i]! * 255);
+    data[i * 2 + 1] = Math.round(climate.ice[i]! * 255);
+  }
+  const texture = new DataTexture(data, width, 1, RGFormat, UnsignedByteType);
+  texture.minFilter = LinearFilter;
+  texture.magFilter = LinearFilter;
+  texture.unpackAlignment = 1;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+function cloudTexture(clouds: CloudMap | null): DataTexture {
+  const { data, width, height } = clouds ?? { data: new Uint8Array(1), width: 1, height: 1 };
+  const texture = new DataTexture(data, width, height, RedFormat, UnsignedByteType);
+  texture.wrapS = RepeatWrapping;
+  texture.minFilter = LinearFilter;
+  texture.magFilter = LinearFilter;
+  texture.unpackAlignment = 1;
+  texture.needsUpdate = true;
+  return texture;
 }
 
 /** Builds the bands of rock as one repeating strip. */
@@ -210,10 +249,12 @@ function strataTexture(look: Look): DataTexture {
   return texture;
 }
 
+/** All copies of one model. It is filled again in place whenever the settlement changes. */
 interface ObjectBatch {
   mesh: InstancedMesh;
   depth: InstancedMesh;
-  rows: number[];
+  state: InstancedBufferAttribute;
+  capacity: number;
 }
 
 export class Stage {
@@ -225,7 +266,7 @@ export class Stage {
   private readonly shared: Record<string, IUniform>;
   private terrain: Mesh | null = null;
   private terrainDepth: Mesh | null = null;
-  private batches: ObjectBatch[] = [];
+  private readonly batches = new Map<ObjectModel, ObjectBatch>();
   private readonly objects = new Group();
   private readonly objectDepths = new Group();
   private sparks: Points | null = null;
@@ -236,6 +277,8 @@ export class Stage {
   private lights = new Float32Array(0);
   private target: TargetWindow | null = null;
   private litTexture: DataTexture | null = null;
+  private wornCanvas: HTMLCanvasElement | null = null;
+  private wornTexture: CanvasTexture | null = null;
 
   private readonly screen: Mesh;
   private readonly screenScene = new Scene();
@@ -339,7 +382,14 @@ export class Stage {
       uStrataHeight: value(1),
       uTurn: value([new Vector3(1, 0, 0), new Vector3(0, 1, 0), new Vector3(0, 0, 1)]),
       uSeaColor: value(new Vector3()),
-      uSeaKind: value(0),
+      uSea: value(0),
+      uIceColor: value(new Vector3()),
+      uClimate: value<Texture | null>(null),
+      uRipples: value(0),
+      uWorn: value<Texture | null>(null),
+      uWornArea: value(new Vector2(1, 0)),
+      uCloudMap: value<Texture | null>(null),
+      uCloudTurn: value(0),
       uLit: value<Texture | null>(null),
       uGlow: value(Array.from({ length: GLOWS }, () => new Vector4())),
       uGlowLight: value(Array.from({ length: GLOWS }, () => new Vector3())),
@@ -520,6 +570,9 @@ export class Stage {
     );
     set('uCloudColor', vector(cloud.color));
     set('uCloudWorld', look.cloudWorld ? 1 : 0);
+    (this.shared.uCloudMap!.value as Texture | null)?.dispose();
+    set('uCloudMap', cloudTexture(world.clouds));
+    set('uCloudTurn', world.clouds?.turn ?? 0);
     set('uPlain', vector(look.ground.plain));
     set('uPatch', vector(look.ground.patch));
     set('uFrostColor', vector(look.ground.frostColor));
@@ -527,7 +580,16 @@ export class Stage {
     set('uStrata', strataTexture(look));
     set('uStrataHeight', 240);
     set('uSeaColor', vector(look.sea.color));
-    set('uSeaKind', look.sea.kind === 'none' ? 0 : look.sea.kind === 'liquid' ? 1 : 2);
+    set('uIceColor', vector(look.sea.iceColor));
+    set('uSea', look.sea.kind === 'none' ? 0 : 1);
+    set(
+      'uRipples',
+      look.cloudWorld
+        ? 0
+        : 0.15 + 0.85 * smoothstep(0.0005, 0.02, look.dunes + look.ground.frost * 0.3),
+    );
+    (this.shared.uClimate!.value as Texture | null)?.dispose();
+    set('uClimate', climateTexture(look.climate));
     set('uTurn', [
       new Vector3(...frame.east),
       new Vector3(...frame.up),
@@ -571,68 +633,142 @@ export class Stage {
     this.shadowsStale = true;
   }
 
-  /** Places the settlement's objects. */
+  /** Places the settlement's objects. Rows of `growth` and `ruin` match `placements`. */
   setSettlement(
     placements: readonly Placement[],
+    paths: readonly WornPath[],
     growth: (row: number) => number,
     ruin: (row: number) => number,
   ): void {
     this.placements = placements;
     this.grown = placements.map((_, row) => growth(row));
-    for (const batch of this.batches) {
-      batch.mesh.removeFromParent();
-      batch.depth.removeFromParent();
-      batch.mesh.dispose();
-      batch.depth.dispose();
-    }
-    this.batches = [];
-    const groups = new Map<ObjectModel, { kind: ObjectKind; rows: number[] }>();
+    const groups = new Map<ObjectModel, number[]>();
     placements.forEach((placement, row) => {
-      if (growth(row) <= 0) return;
+      if (this.grown[row]! <= 0) return;
       const model = objectModel(placement.kind, placement.variant);
-      const group = groups.get(model) ?? { kind: placement.kind, rows: [] };
-      group.rows.push(row);
-      groups.set(model, group);
+      const rows = groups.get(model);
+      if (rows) rows.push(row);
+      else groups.set(model, [row]);
     });
-    for (const [model, { rows }] of groups) {
-      // One geometry per batch, because each batch has its own per-copy state.
-      const geometry = model.geometry.clone();
-      const state = new Float32Array(rows.length * 4);
-      const mesh = new InstancedMesh(geometry, this.objectMaterial(model), rows.length);
+    for (const [model, batch] of this.batches) {
+      if (!groups.has(model)) batch.mesh.count = batch.depth.count = 0;
+    }
+    const upright = new Vector3(0, 1, 0);
+    const turn = new Quaternion();
+    const matrix = new Matrix4();
+    for (const [model, rows] of groups) {
+      const batch = this.batchFor(model, rows.length);
       rows.forEach((row, i) => {
         const p = placements[row]!;
-        const grown = clamp(growth(row), 0.02, 1);
-        mesh.setMatrixAt(
-          i,
-          new Matrix4().compose(
-            new Vector3(p.x, p.y, p.z),
-            new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), p.heading),
-            new Vector3(p.scale, p.scale * grown, p.scale),
-          ),
+        const grown = clamp(this.grown[row]!, 0.02, 1);
+        matrix.compose(
+          new Vector3(p.x, p.y, p.z),
+          turn.setFromAxisAngle(upright, p.heading),
+          new Vector3(p.scale, p.scale * grown, p.scale),
         );
+        batch.mesh.setMatrixAt(i, matrix);
         const random = new RandomStream('tone', p.structure ?? row);
-        state.set([row, ruin(row), random.uniform(), random.between(0.9, 1.06)], i * 4);
+        batch.state.setXYZW(i, row, ruin(row), random.uniform(), random.between(0.9, 1.06));
       });
-      geometry.setAttribute('state', new InstancedBufferAttribute(state, 4));
-      const depth = new InstancedMesh(geometry, this.depthMaterial(), rows.length);
-      depth.instanceMatrix = mesh.instanceMatrix;
-      for (const m of [mesh, depth]) {
-        m.frustumCulled = false;
-        m.matrixAutoUpdate = false;
-      }
-      this.objects.add(mesh);
-      this.objectDepths.add(depth);
-      this.batches.push({ mesh, depth, rows });
+      batch.mesh.count = batch.depth.count = rows.length;
+      batch.mesh.instanceMatrix.needsUpdate = true;
+      batch.state.needsUpdate = true;
     }
+    this.drawPaths(paths);
     this.shadowsStale = true;
     this.poolsStale = true;
     this.lampStale = true;
   }
 
+  private batchFor(model: ObjectModel, count: number): ObjectBatch {
+    const old = this.batches.get(model);
+    if (old && old.capacity >= count) return old;
+    if (old) {
+      for (const mesh of [old.mesh, old.depth]) {
+        mesh.removeFromParent();
+        mesh.dispose();
+      }
+    }
+    const capacity = Math.max(8, 2 ** Math.ceil(Math.log2(count)));
+    // Copies share the corner data of the model. Only what differs per copy is their own.
+    const geometry = new BufferGeometry();
+    for (const [name, attribute] of Object.entries(model.geometry.attributes))
+      geometry.setAttribute(name, attribute);
+    geometry.setIndex(model.geometry.index);
+    const state = new InstancedBufferAttribute(new Float32Array(capacity * 4), 4);
+    geometry.setAttribute('state', state);
+    const mesh = new InstancedMesh(geometry, this.objectMaterial(model), capacity);
+    const depth = new InstancedMesh(geometry, this.depthMaterial(), capacity);
+    depth.instanceMatrix = mesh.instanceMatrix;
+    for (const m of [mesh, depth]) {
+      m.frustumCulled = false;
+      m.matrixAutoUpdate = false;
+    }
+    this.objects.add(mesh);
+    this.objectDepths.add(depth);
+    const batch = { mesh, depth, state, capacity };
+    this.batches.set(model, batch);
+    return batch;
+  }
+
+  /** Draws the paths into a small map that lies on the ground around the settlement. */
+  private drawPaths(paths: readonly WornPath[]): void {
+    const shown = paths.filter((path) => (this.grown[path.placement] ?? 0) > 0.2);
+    const area = this.shared.uWornArea!.value as Vector2;
+    if (shown.length === 0) {
+      area.set(1, 0);
+      return;
+    }
+    const size = 1024;
+    let half = 120;
+    for (const { points } of shown)
+      for (const value of points) half = Math.max(half, Math.abs(value) + 20);
+    half = Math.min(half, 420);
+    const canvas = (this.wornCanvas ??= Object.assign(document.createElement('canvas'), {
+      width: size,
+      height: size,
+    }));
+    const context = canvas.getContext('2d')!;
+    context.setTransform(1, 0, 0, 1, 0, 0);
+    context.globalCompositeOperation = 'source-over';
+    context.fillStyle = '#000';
+    context.fillRect(0, 0, size, size);
+    context.setTransform(size / 2 / half, 0, 0, size / 2 / half, size / 2, size / 2);
+    context.globalCompositeOperation = 'lighter';
+    context.lineCap = 'round';
+    context.lineJoin = 'round';
+    for (const { points, width } of shown) {
+      // Wide and faint, then narrow and clear. Shared stretches add up.
+      for (const [wide, level] of [
+        [width * 3.4, 0.07],
+        [width * 1.7, 0.16],
+        [width * 0.8, 0.22],
+      ] as const) {
+        context.strokeStyle = `rgba(255,255,255,${level})`;
+        context.lineWidth = wide;
+        context.beginPath();
+        context.moveTo(points[0]!, points[1]!);
+        for (let i = 2; i + 3 < points.length; i += 4)
+          context.quadraticCurveTo(points[i]!, points[i + 1]!, points[i + 2]!, points[i + 3]!);
+        context.stroke();
+      }
+    }
+    if (!this.wornTexture) {
+      this.wornTexture = new CanvasTexture(canvas);
+      this.wornTexture.flipY = false;
+      this.wornTexture.generateMipmaps = true;
+      this.wornTexture.minFilter = LinearMipmapLinearFilter;
+      this.wornTexture.anisotropy = 8;
+      this.shared.uWorn!.value = this.wornTexture;
+    }
+    this.wornTexture.needsUpdate = true;
+    area.set(half, 1);
+  }
+
   private objectMaterial(model: ObjectModel): RawShaderMaterial {
     const lamps = Array.from({ length: MAX_WINDOW_SLOTS }, (_, i) => {
-      const slot = model.windows[i];
-      return slot ? new Vector3(...slot.lamp) : new Vector3();
+      const lamp = model.lamp ?? model.windows[i]?.lamp;
+      return lamp ? new Vector3(...lamp) : new Vector3();
     });
     return new RawShaderMaterial({
       glslVersion: GLSL3,
@@ -843,7 +979,7 @@ export class Stage {
     }
     for (const [row, p] of this.placements.entries()) {
       if ((this.grown[row] ?? 0) <= 0.3) continue;
-      if (p.kind === 'lifting-envelope' || p.kind === 'platform' || p.kind === 'mast') continue;
+      if (!CASTS_SHADE.has(p.kind)) continue;
       const model = objectModel(p.kind, p.variant);
       const banked = p.kind === 'house' ? 0.62 : 0.94;
       spots.push(p.x, p.z, p.heading, Math.hypot(model.width, model.depth) * 0.5 + 6);

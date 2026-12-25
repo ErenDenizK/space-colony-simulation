@@ -9,7 +9,12 @@
 
 import { clamp, exp, lerp, power, smoothstep } from '../core/math.ts';
 import type { Planet } from '../core/planet/parameters.ts';
-import { blackBodyColor, type PlanetFacts } from '../core/planet/physics.ts';
+import {
+  blackBodyColor,
+  frostPressureBar,
+  groundKelvinAt,
+  type PlanetFacts,
+} from '../core/planet/physics.ts';
 
 export type Rgb = readonly [number, number, number];
 
@@ -41,16 +46,30 @@ export interface GroundLook {
   patch: Rgb;
   /** Bands of rock from bottom to top, repeated. */
   strata: readonly Rgb[];
-  /** 0 is bare, 1 is covered with frost or snow wherever it is flat. */
+  /** Frost or snow at the settlement: 0 is bare, 1 covers everything flat. */
   frost: number;
   frostColor: Rgb;
 }
 
+/**
+ * Snow and sea ice from one end of the planet's axis to the other.
+ *
+ * On a tidally locked planet the axis points at the star instead, so the last
+ * entry is the place where it stands overhead.
+ */
+export interface ClimateLook {
+  /** Share of flat ground under frost or snow, from 0 to 1. */
+  snow: readonly number[];
+  /** Share of the sea that is frozen over, from 0 to 1. */
+  ice: readonly number[];
+}
+
 export interface SeaLook {
-  kind: 'none' | 'liquid' | 'ice';
+  kind: 'none' | 'water';
   /** Share of the planet below the sea. */
   coverage: number;
   color: Rgb;
+  iceColor: Rgb;
 }
 
 export interface StarLook {
@@ -74,6 +93,7 @@ export interface Look {
   haze: Medium;
   cloud: CloudLook;
   ground: GroundLook;
+  climate: ClimateLook;
   sea: SeaLook;
   star: StarLook | null;
   /** Height of the tallest rock steps, in meters. */
@@ -139,7 +159,14 @@ export function createLook(planet: Planet, facts: PlanetFacts): Look {
     forward: [0, 0, 0],
   };
 
-  const ground = groundLook(facts, parameters.waterCoverage, parameters.internalHeat, dry);
+  const climate = climateLook(planet, facts);
+  const site = Math.cos((parameters.siteAngleDegrees * Math.PI) / 180);
+  const ground = groundLook(
+    facts,
+    parameters.internalHeat,
+    dry,
+    climateAt(climate.snow, parameters.tidallyLocked ? site : Math.sqrt(1 - site * site)),
+  );
 
   // What hangs in the air: dust of the ground, sea mist, methane smog, or acid haze.
   const smog = smoothstep(0.004, 0.05, facts.air.ch4) * smoothstep(0.02, 0.4, bar);
@@ -205,14 +232,8 @@ export function createLook(planet: Planet, facts: PlanetFacts): Look {
     color: cloudColor,
   };
 
-  const seaKind =
-    parameters.waterCoverage > 0.12
-      ? kelvin > 268 && kelvin < 390 && bar > 0.01
-        ? 'liquid'
-        : kelvin <= 268
-          ? 'ice'
-          : 'none'
-      : 'none';
+  const hasSea =
+    !floating && parameters.waterCoverage > 0.12 && kelvin < 390 && (kelvin <= 268 || bar > 0.01);
 
   const relief =
     (190 + 330 * Math.sqrt(parameters.reliefKilometers / 30)) *
@@ -228,11 +249,12 @@ export function createLook(planet: Planet, facts: PlanetFacts): Look {
     haze,
     cloud,
     ground: floating ? cloudDeckGround(cloudColor) : ground,
+    climate,
     sea: {
-      kind: floating ? 'none' : seaKind,
-      coverage: floating || seaKind === 'none' ? 0 : parameters.waterCoverage,
-      color:
-        seaKind === 'ice' ? mix([0.62, 0.7, 0.78], ground.frostColor, 0.4) : [0.02, 0.05, 0.075],
+      kind: hasSea ? 'water' : 'none',
+      coverage: hasSea ? parameters.waterCoverage : 0,
+      color: [0.016, 0.05, 0.08],
+      iceColor: mix([0.6, 0.7, 0.79], ground.frostColor, 0.4),
     },
     star: starLook(planet, facts),
     relief: floating ? 420 : relief,
@@ -262,11 +284,51 @@ function cloudDeckGround(cloudColor: Rgb): GroundLook {
   };
 }
 
+const CLIMATE_STEPS = 128;
+
+/** Reads a climate band. `along` runs from -1 to 1 on the planet's axis. */
+export function climateAt(band: readonly number[], along: number): number {
+  const at = clamp((along * 0.5 + 0.5) * (band.length - 1), 0, band.length - 1);
+  const low = Math.floor(at);
+  return lerp(band[low]!, band[Math.min(low + 1, band.length - 1)]!, at - low);
+}
+
+/** Snow lies where it is cold enough for the planet's own water or air to freeze. */
+function climateLook(planet: Planet, facts: PlanetFacts): ClimateLook {
+  const { parameters } = planet;
+  const bar = facts.surfacePressureBar;
+  const wet = smoothstep(0.1, 0.5, parameters.waterCoverage) * 0.85;
+  // Water leaves warm ground and settles in the coldest places, as at the poles of Mars.
+  const moving =
+    clamp(parameters.waterCoverage * 8 + parameters.groundIceShare * 1.6, 0, 1) *
+    smoothstep(0.0003, 0.004, bar);
+  const everywhere = smoothstep(0.0002, 0.05, facts.frostBar);
+  const snow: number[] = [];
+  const ice: number[] = [];
+  for (let i = 0; i < CLIMATE_STEPS; i += 1) {
+    const along = (i / (CLIMATE_STEPS - 1)) * 2 - 1;
+    const height = parameters.tidallyLocked ? along : Math.sqrt(1 - along * along);
+    const kelvin = groundKelvinAt(parameters, facts, height);
+    const cold = smoothstep(268, 240, kelvin);
+    const trap =
+      smoothstep(0.915, 0.845, kelvin / facts.surfaceKelvin) * smoothstep(262, 230, kelvin);
+    let air = everywhere;
+    for (const gas of ['co2', 'n2', 'ch4'] as const) {
+      const partial = facts.air[gas] * bar;
+      const settles = smoothstep(0.75, 1.5, partial / frostPressureBar(gas, kelvin));
+      air = Math.max(air, settles * smoothstep(0.0002, 0.004, partial));
+    }
+    snow.push(clamp(Math.max(cold * wet, trap * moving, air), 0, 1));
+    ice.push(bar > 0.006 ? smoothstep(271, 262, kelvin) : 1);
+  }
+  return { snow, ice };
+}
+
 function groundLook(
   facts: PlanetFacts,
-  waterCoverage: number,
   internalHeat: number,
   dry: number,
+  frost: number,
 ): GroundLook {
   const kelvin = facts.surfaceKelvin;
   const bar = facts.surfacePressureBar;
@@ -291,11 +353,10 @@ function groundLook(
   const rock = mix(scale(plain, 0.82), BASALT, 0.18);
   const pale = mix(scale(plain, 1.35), CREAM, 0.3);
   const red: Rgb = [rock[0] * 1.02, rock[1] * 0.78, rock[2] * 0.68];
-  // Snow needs water and cold; frozen air needs only cold.
-  const snow = smoothstep(268, 235, kelvin) * smoothstep(0.1, 0.5, waterCoverage);
-  const frost = clamp(Math.max(snow * 0.85, smoothstep(0.0002, 0.05, facts.frostBar)), 0, 1);
   // Old frozen gas turns faintly pink under radiation, as on Pluto.
   const aged = smoothstep(90, 40, kelvin);
+  // Without fresh snow or air above it, ice gathers dust and darkens, as on Ganymede.
+  const dirt = 0.62 * smoothstep(0.02, 0.0005, bar);
   return {
     plain,
     patch: mix(scale(plain, 0.8), red, 0.35),
@@ -310,7 +371,7 @@ function groundLook(
       scale(pale, 1.1),
     ],
     frost,
-    frostColor: mix(SNOW, [0.8, 0.74, 0.69], aged * 0.45),
+    frostColor: mix(mix(SNOW, [0.8, 0.74, 0.69], aged * 0.45), scale(plain, 1.5), dirt),
   };
 }
 

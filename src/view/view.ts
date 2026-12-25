@@ -2,12 +2,13 @@
 
 import { Vector3 } from 'three';
 import { smoothstep } from '../core/math.ts';
-import type { ColonyState } from '../core/colony/types.ts';
+import { DAYS_PER_YEAR, type ColonyState } from '../core/colony/types.ts';
 import type { Planet } from '../core/planet/parameters.ts';
 import { derivePlanet, type PlanetFacts } from '../core/planet/physics.ts';
 import { descentPose, type DescentPath } from './descent.ts';
 import { objectModel } from './objects/catalog.ts';
 import { MAX_WINDOW_SLOTS } from './objects/model.ts';
+import { figureOf } from './objects/people.ts';
 import { planSettlement, type Placement, type SettlementPlan } from './settlement.ts';
 import { starDirection } from './sky.ts';
 import { Stage, type EyePose, type Quality, type TargetWindow } from './stage.ts';
@@ -17,6 +18,8 @@ import { groundAt, terrainOf, type WorldData } from './world.ts';
 
 /** Days that a new structure takes to rise in the picture. */
 const RISE_DAYS = 40;
+/** How far from the target window people are drawn, in meters. */
+const SIGHT = 130;
 
 export class ColonyView {
   readonly stage: Stage;
@@ -54,6 +57,7 @@ export class ColonyView {
     this.target = null;
     this.path = null;
     this.stage.setSettlement(
+      [],
       [],
       () => 0,
       () => 0,
@@ -106,12 +110,6 @@ export class ColonyView {
       if (structure.builtDay <= 0) return this.day >= 0 ? 1 : 0;
       return smoothstep(-RISE_DAYS, 0, this.day - structure.builtDay);
     };
-    const key = plan.placements
-      .map((p) => {
-        const structure = p.structure === null ? null : state.structures[p.structure]!;
-        return `${Math.round(growthOf(p) * 20)}${structure ? statusAt(structure, this.day)[0] : ''}`;
-      })
-      .join();
     const lights = windowLights({
       placements: plan.placements,
       structures: state.structures,
@@ -123,22 +121,87 @@ export class ColonyView {
     plan.placements.forEach((p, row) => {
       if (growthOf(p) < 1) lights.fill(0, row * MAX_WINDOW_SLOTS, (row + 1) * MAX_WINDOW_SLOTS);
     });
+    this.target ??= this.chooseTarget(lights, (row) => growthOf(plan.placements[row]!) >= 1);
+
+    const people = this.peopleAtHome(lights);
+    const placements = [...plan.placements, ...people.map((p) => p.placement)];
+    const allLights = new Float32Array(placements.length * MAX_WINDOW_SLOTS);
+    allLights.set(lights);
+    people.forEach((p, i) => {
+      allLights[(plan.placements.length + i) * MAX_WINDOW_SLOTS] = p.light;
+    });
+
+    const key = [
+      ...plan.placements.map((p) => {
+        if (p.structure === null) return '';
+        const structure = state.structures[p.structure]!;
+        return `${Math.round(growthOf(p) * 20)}${statusAt(structure, this.day)[0]}`;
+      }),
+      ...people.map((p) => `${p.id}/${p.placement.variant}/${p.placement.scale.toFixed(2)}`),
+    ].join();
     if (key !== this.shownKey) {
       this.shownKey = key;
       this.stage.setSettlement(
-        plan.placements,
-        (row) => growthOf(plan.placements[row]!),
+        placements,
+        plan.paths,
+        (row) => growthOf(placements[row]!),
         (row) => {
-          const p = plan.placements[row]!;
+          const p = placements[row]!;
           if (p.structure === null) return 0;
           const status = statusAt(state.structures[p.structure]!, this.day);
           return status === 'ruined' ? 1 : status === 'broken' ? 0.35 : 0;
         },
       );
     }
-    this.target ??= this.chooseTarget(lights, (row) => growthOf(plan.placements[row]!) >= 1);
-    this.stage.setLights(lights, this.target);
+    this.stage.setLights(allLights, this.target);
     this.updatePath();
+  }
+
+  /** Stands everyone who is awake behind their own window, as far as the eye could make them out. */
+  private peopleAtHome(
+    lights: Float32Array,
+  ): { id: number; light: number; placement: Placement }[] {
+    const { state, plan, target } = this;
+    if (!state || !plan || !target) return [];
+    const center = plan.placements[target.placement]!;
+    const rows = new Map<number, number>();
+    plan.placements.forEach((p, row) => {
+      if (p.structure !== null && Math.hypot(p.x - center.x, p.z - center.z) < SIGHT)
+        rows.set(p.structure, row);
+    });
+    const found: { id: number; light: number; placement: Placement }[] = [];
+    for (const stay of this.stays) {
+      if (this.day < stay.from || this.day >= stay.to) continue;
+      const row = rows.get(stay.house);
+      if (row === undefined) continue;
+      const light = lights[row * MAX_WINDOW_SLOTS + stay.slot] ?? 0;
+      const home = plan.placements[row]!;
+      const stand = objectModel(home.kind, home.variant).windows[stay.slot]?.stand;
+      if (light <= 0 || !stand) continue;
+      const person = state.people[stay.person]!;
+      const ageYears = (this.day - person.bornDay) / DAYS_PER_YEAR;
+      if (ageYears < 2) continue;
+      const figure = figureOf({ key: person.id, female: person.female, ageYears });
+      const s = Math.sin(home.heading);
+      const c = Math.cos(home.heading);
+      const [x, y, z] = stand.at;
+      found.push({
+        id: person.id,
+        light,
+        placement: {
+          kind: 'person',
+          variant: figure.variant,
+          structure: null,
+          x: home.x + c * x + s * z,
+          y: home.y + y,
+          z: home.z - s * x + c * z,
+          // Whoever does not water the plant turns halfway toward the window.
+          heading: home.heading + stand.heading * (figure.watering ? 1 : 0.45),
+          scale: figure.scale,
+        },
+      });
+    }
+    return found;
   }
 
   /** Picks a lit front window with a free view, so that the eye can come close. */
@@ -168,8 +231,10 @@ export class ColonyView {
         const ahead = dx * sin + dz * cos;
         const aside = Math.abs(dx * cos - dz * sin);
         const model = objectModel(other.kind, other.variant);
-        const reach = Math.max(model.width, model.depth) * 0.5;
-        if (ahead > 4 && ahead < 130 && aside < reach + 5 + ahead * 0.1) blocked += 1;
+        const reach = Math.max(model.width, model.depth) * 0.5 * other.scale;
+        if (other.kind === 'boulder') {
+          if (ahead > 4 && ahead < 45 && aside < reach + 2.5) blocked += other.scale * 0.5;
+        } else if (ahead > 4 && ahead < 130 && aside < reach + 5 + ahead * 0.1) blocked += 1;
       }
       const facing = Math.cos(p.heading - plan.front);
       const score = (lit ? 6 : 0) - blocked * 3 + facing * 2 - Math.hypot(p.x, p.z) * 0.002;

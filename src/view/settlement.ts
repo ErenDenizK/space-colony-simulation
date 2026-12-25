@@ -9,6 +9,7 @@
 import type { Structure, StructureKind } from '../core/colony/types.ts';
 import { RandomStream } from '../core/random.ts';
 import { objectModel, type ObjectKind } from './objects/catalog.ts';
+import { planPaths, type WornPath } from './paths.ts';
 
 export interface Placement {
   kind: ObjectKind;
@@ -24,6 +25,8 @@ export interface Placement {
 
 export interface SettlementPlan {
   placements: Placement[];
+  /** Ways worn into the ground. Empty where there is no ground. */
+  paths: WornPath[];
   /** Distance from the center that holds nearly everything. */
   reach: number;
   /** Direction that the homes look toward, as an angle around y. */
@@ -214,7 +217,47 @@ function planOnGround(
     used.add(chosen);
     put(structure.kind, structure.id, chosen, structure.id);
   }
-  return { placements, reach: reachOf(placements), front };
+  const reach = reachOf(placements);
+  const paths = planPaths(placements, key);
+  scatterBoulders(placements, probe, free, key);
+  return { placements, paths, reach, front };
+}
+
+/** Leaves loose rock where nobody has cleared it away: more of it farther out. */
+function scatterBoulders(
+  placements: Placement[],
+  probe: GroundProbe,
+  free: (x: number, z: number, r: number) => boolean,
+  key: string,
+): void {
+  const random = new RandomStream(key, 'boulders');
+  for (let i = 0; i < 420; i += 1) {
+    // Rocks lie in loose groups: one large piece with smaller ones around it.
+    const r = 40 + 640 * Math.pow(random.uniform(), 0.8);
+    const angle = random.between(0, Math.PI * 2);
+    const pieces = random.integer(1, 4);
+    let size = Math.min(6, random.logBetween(0.5, 2.6) * (0.7 + r / 450));
+    let x = Math.sin(angle) * r;
+    let z = Math.cos(angle) * r;
+    for (let k = 0; k < pieces; k += 1) {
+      if (free(x, z, size + 7)) {
+        placements.push({
+          kind: 'boulder',
+          variant: random.integer(0, 4),
+          structure: null,
+          x,
+          y: probe(x, z).y - size * 0.12,
+          z,
+          heading: random.between(0, Math.PI * 2),
+          scale: size,
+        });
+      }
+      const turn = random.between(0, Math.PI * 2);
+      x += Math.sin(turn) * size * 1.6;
+      z += Math.cos(turn) * size * 1.6;
+      size *= random.between(0.35, 0.7);
+    }
+  }
 }
 
 const DECK_SPACING = 92;
@@ -329,7 +372,7 @@ function planFloating(
       });
     }
   }
-  return { placements, reach: reachOf(placements), front };
+  return { placements, paths: [], reach: reachOf(placements), front };
 }
 
 function reachOf(placements: readonly Placement[]): number {

@@ -21,6 +21,8 @@ export const FINISH = {
   lamp: 3,
   /** Thin skin that light shines through, such as a greenhouse cover. */
   membrane: 4,
+  /** Bare rock. It takes the colors of the planet's layered walls. */
+  rock: 5,
 } as const;
 export type Finish = (typeof FINISH)[keyof typeof FINISH];
 
@@ -34,6 +36,8 @@ export interface WindowSlot {
   height: number;
   /** Position of the lamp behind the window. */
   lamp: readonly [number, number, number];
+  /** Where a person stands in the room, and which way they face. Leave it out for small windows. */
+  stand?: { at: readonly [number, number, number]; heading: number };
 }
 
 export interface ObjectModel {
@@ -49,6 +53,8 @@ export interface ObjectModel {
   depth: number;
   height: number;
   windows: readonly WindowSlot[];
+  /** For things that stand inside a lit room, such as a person: the lamp in their own space. */
+  lamp?: readonly [number, number, number];
 }
 
 /** Most windows that one model can light separately. */

@@ -8,7 +8,7 @@
 
 import { RandomStream } from '../core/random.ts';
 import { clamp, lerp, smoothstep } from '../core/math.ts';
-import type { Look } from './look.ts';
+import { climateAt, type Look } from './look.ts';
 import { Noise } from './noise.ts';
 
 export type Vector = readonly [number, number, number];
@@ -308,7 +308,8 @@ export class Terrain {
     if (sea !== 'none' && aboveSea < 0) {
       // Water is level. Ice is nearly so, with pressure ridges.
       let surface = this.seaLevel;
-      if (sea === 'ice') surface += this.iceRidges(d, spacing) * smoothstep(0, -25, aboveSea);
+      const frozen = climateAt(this.look.climate.ice, d[1]);
+      if (frozen > 0) surface += this.iceRidges(d, spacing) * smoothstep(0, -25, aboveSea) * frozen;
       height = surface;
       rock = 0;
       dune = 0;
@@ -416,6 +417,17 @@ export function findSite(terrain: Terrain, angleDegrees: number, tidallyLocked: 
       }
       // Walls frame the view best when they stay low enough to leave room for sky.
       walls += (highest < 0.13 ? highest : 0.13 - (highest - 0.13) * 2.2) * 8;
+    }
+    // A coast in reach gives a place an edge that can be seen from space.
+    if (terrain.look.sea.kind !== 'none') {
+      let water = 0;
+      for (let a = 0; a < 12; a += 1)
+        for (const r of [2200, 4200, 7000]) {
+          const angle = (a / 12) * Math.PI * 2;
+          const d = directionFromSite(frame, Math.cos(angle) * r, 0, Math.sin(angle) * r);
+          if (terrain.sample(d, 250).aboveSea < 0) water += 1 / 36;
+        }
+      score += 26 * Math.min(water, 0.45) - 60 * Math.max(0, water - 0.6);
     }
     // Walls on some sides and an open view on the others.
     score += Math.min(walls, 8) * 5 - Math.max(0, walls - 10) * 5;
