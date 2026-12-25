@@ -1,8 +1,9 @@
 /** Everything heavy about a planet's picture, computed once and away from the main thread. */
 
 import type { Planet } from '../core/planet/parameters.ts';
-import { derivePlanet } from '../core/planet/physics.ts';
+import { derivePlanet, type PlanetFacts } from '../core/planet/physics.ts';
 import { buildAirTables, lightAtSite, type AirTables } from './air.ts';
+import { frontAloft } from './aloft.ts';
 import { buildCloudMap, type CloudMap } from './clouds.ts';
 import { createLook, type Look, type Rgb } from './look.ts';
 import { lerp, smoothstep } from '../core/math.ts';
@@ -12,7 +13,7 @@ import { seaCauses, seaScale, surfPeriod, type SeaCauses } from './sea.ts';
 import { layOf, type Lay } from './shore.ts';
 import { refineSurf } from './shore-mesh.ts';
 import { chooseSite, type Site } from './site.ts';
-import { giantBearing } from './sky.ts';
+import { EVENING, giantBearing, starDirection } from './sky.ts';
 import { surfaceOf, type Surface } from './surface.ts';
 import {
   LAVA_LAKE,
@@ -29,6 +30,9 @@ const PAD = { inner: 190, outer: 430 };
 
 /** Meshes with at least so many segments get smaller triangles in the surf. */
 export const FINE_SEGMENTS = 500;
+
+/** Segments of a mesh that nobody sees. */
+const LEAST_SEGMENTS = 24;
 
 export interface WorldData {
   look: Look;
@@ -66,7 +70,9 @@ export function buildWorld(planet: Planet, segments: number): WorldData {
   const terrain = new Terrain(look);
   const { siteAngleDegrees, tidallyLocked } = planet.parameters;
   const giant = giantBearing(planet.parameters, facts);
-  const { up, front, against } = chooseSite(terrain, siteAngleDegrees, tidallyLocked, giant);
+  const site = chooseSite(terrain, siteAngleDegrees, tidallyLocked, giant);
+  const { up, against } = site;
+  const front = look.cloudWorld ? frontAloft(eveningBearing(planet, facts)) : site.front;
   const frame = prepareSite(terrain, up);
   terrain.bringVolcano(frame, volcanoBearing(front, against, giant));
   const air = buildAirTables(look);
@@ -78,7 +84,8 @@ export function buildWorld(planet: Planet, segments: number): WorldData {
     (openWater(terrain, frame, front) * facts.radiusKilometers * 1000) / look.radius,
   );
   const lay = look.cloudWorld ? null : layAround(terrain, frame, sea);
-  const mesh = buildTerrainMesh(terrain, frame, segments);
+  // The picture draws clouds without a mesh. See `shaders/deck.ts`.
+  const mesh = buildTerrainMesh(terrain, frame, look.cloudWorld ? LEAST_SEGMENTS : segments);
   return {
     look,
     air,
@@ -108,6 +115,13 @@ function volcanoBearing(front: number, against: Site['against'], giant: number |
   const side = giant !== null && Math.sin(giant - front) < 0 ? -1 : 1;
   // Beside a giant, not in front of it.
   return against === 'shore' ? front + side * 1.45 : front + Math.PI + side * 0.4;
+}
+
+/** Where the star stands in the evening, as an angle around y. Null if it is not there then. */
+function eveningBearing({ parameters }: Planet, facts: PlanetFacts): number | null {
+  if (!facts.star) return null;
+  const { x, y, z } = starDirection(parameters, facts, EVENING);
+  return y > -0.5 && Math.hypot(x, z) > 0.1 ? Math.atan2(x, z) : null;
 }
 
 function craterOf(terrain: Terrain, frame: SiteFrame): WorldData['crater'] {

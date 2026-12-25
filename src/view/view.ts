@@ -347,6 +347,7 @@ export class ColonyView {
     // Once nobody is left, there is nobody on the bench either. The eye goes down to the stones.
     const among = this.colonies.length === 1 && first!.deserted;
     const stand = first?.lookout(heap, among);
+    const bend = lead?.target ? lead.bendTo(lead.target.placement) : null;
     if (among !== this.among && this.path && this.position > 0.02) {
       this.oldPath = this.path;
       this.turned = 0;
@@ -362,6 +363,7 @@ export class ColonyView {
       radius: world.look.radius,
       airTop: world.look.airTop,
       floating: world.look.cloudWorld,
+      ...(bend ? { bend } : {}),
       ...(this.around?.rise ? { rise: this.around.rise } : {}),
       ground: (x, z) => groundAt(world, terrain, x, z),
     });

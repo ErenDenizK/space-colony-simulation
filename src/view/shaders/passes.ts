@@ -1,6 +1,7 @@
 /** Full-screen passes: air, composition, glow, and the final image. */
 
 import { AIR, LAY, STAR_SHADOW } from './air.ts';
+import { DECK } from './deck.ts';
 
 export const SCREEN_VERTEX = /* glsl */ `
 precision highp float;
@@ -321,6 +322,10 @@ Cloud marchCloud(vec3 from, vec3 ray, float t0, float t1, float cosine) {
   return cloud;
 }
 
+#ifdef DECK
+${DECK}
+#endif
+
 /** Whether the star is seen from a place near the town, past houses and hills. */
 float nearShadow(vec3 p) {
   if (uShadowOn < 0.5) return 1.0;
@@ -523,6 +528,13 @@ void main() {
     }
   }
 
+#ifdef DECK
+  gatherTown();
+  first = marchDeck(from, ray, t0, t1, cosine);
+  // Nothing is seen behind a closed deck, so the steps through the air end where it does.
+  if (first.kept < 1.0) t1 = mix(min(t1, first.at + 400.0), t1, first.kept);
+#endif
+
   // Where smog lies thicker, light has met more of its grains and taken on more of their color.
   vec3 filtered = vec3(1.0);
   float smog = smoothstep(1.0, 3.0, uHaze.g * uHazeHeight);
@@ -644,8 +656,16 @@ export const NEAR_AIR = /* glsl */ `
 uniform sampler2D uAirLight;
 uniform sampler2D uAirKept;
 uniform vec2 uAirSize;
+uniform vec3 uNearLoss; // over a deck of clouds: light that the air around the eye takes per meter
 /** What the air in front of something close adds and lets through, guessed from a longer path. */
 void shorten(inout vec3 light, inout vec3 kept, float far, float near) {
+  if (far > 50000.0 && uNearLoss.g > 0.0) {
+    // The long path ends in clouds, so nothing of what it lets through is known. All of the light
+    // there has gone through the same haze and has its color.
+    kept = exp(-uNearLoss * near * 4.0);
+    light *= 1.0 - kept;
+    return;
+  }
   float length = min(far, 2000.0); // 8 km, in units of 4 m
   if (near >= length * 0.85) return;
   vec3 all = clamp(kept, 1e-4, 0.9999);

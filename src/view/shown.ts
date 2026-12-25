@@ -7,11 +7,21 @@ import { DAYS_PER_YEAR, type ColonyState, type Person } from '../core/colony/typ
 import type { Planet } from '../core/planet/parameters.ts';
 import type { PlanetFacts } from '../core/planet/physics.ts';
 import { companyOf, lifeAtHome, placeFor, poseOf, skinOf } from './household.ts';
+import { blockedBy, inFrame } from './aloft.ts';
+import { bendAround, type Bend } from './descent.ts';
 import { fitPattern } from './look.ts';
 import { standAmong } from './graves.ts';
 import type { Answering, Asked } from './asking.ts';
 import { ErrandRecord } from './errands.ts';
-import { benchOn, feelLikeSitting, isEvening, pennantAt, sittersOn, type Sitter } from './bench.ts';
+import {
+  benchAloft,
+  benchOn,
+  feelLikeSitting,
+  isEvening,
+  pennantAt,
+  sittersOn,
+  type Sitter,
+} from './bench.ts';
 import { heapAt, heapGrowth, standOn, stonesOn, type Stand } from './lookout.ts';
 import { MarkRecord } from './marks.ts';
 import { NeglectRecord, neglectAfter, packNeglect, type Beds } from './neglect.ts';
@@ -27,7 +37,7 @@ import {
   type Placement,
   type SettlementPlan,
 } from './settlement.ts';
-import { giantBearing, starDirection } from './sky.ts';
+import { EVENING, giantBearing, starDirection } from './sky.ts';
 import { bankOf, driftAfter, padLift, rainOf, settlingOf, treadOf, type Pad } from './settling.ts';
 import { SignRecord, outdoorsOn } from './signs.ts';
 import { directionFromSite, type Terrain } from './terrain.ts';
@@ -40,8 +50,6 @@ import { groundAt, shoreAt, type WorldData } from './world.ts';
 
 /** Days that a new structure takes to rise in the picture. */
 const RISE_DAYS = 40;
-/** Hour at which the last light stands beside the town, as a share of the day. */
-const EVENING = 0.77;
 /** Least time between two plans for the people outside, in seconds. */
 const PLAN_SECONDS = 0.25;
 /** A longer step on the line of years is a jump, and puts everybody somewhere else at once, in days. */
@@ -151,6 +159,8 @@ export class ShownColony {
   /** Those who sit there just now, as last drawn. */
   private seated: Placement[] = [];
   /** Where the wind comes from, as an angle around y. */
+  /** Ways from the watch to houses that were looked for already. */
+  private readonly bends = new Map<number, Bend | null>();
   private readonly windward: number;
   /** Size of the heap of soil on any day. */
   private readonly growth: (day: number) => number;
@@ -271,6 +281,33 @@ export class ShownColony {
   /** Whether people have taken the house apart that the descent ends at. */
   get hasLostTarget(): boolean {
     return this.isTakenApart(this.house);
+  }
+
+  /**
+   * How the eye gets from the watch of a floating town to a house without going through a deck or an
+   * envelope. Null where it cannot, or on the ground.
+   */
+  bendTo(row: number): Bend | null {
+    const { watch, placements } = this.plan;
+    if (!watch) return null;
+    const known = this.bends.get(row);
+    if (known !== undefined) return known;
+    const { x, y, z, heading } = placements[row]!;
+    const glass = inFrame(heading, 0, 5);
+    const { look } = this.place.world;
+    const path = {
+      window: new Vector3(x + glass.x, y + 2, z + glass.z),
+      heading,
+      orbitHeading: heading,
+      radius: look.radius,
+      airTop: look.airTop,
+      floating: true,
+      ground: () => -look.floatHeight,
+      stand: { eye: new Vector3(...watch.eye), target: new Vector3(...watch.target) },
+    };
+    const bend = bendAround(path, blockedBy(watch, { x, z }));
+    this.bends.set(row, bend);
+    return bend;
   }
 
   /** The place of a house in the plan, or null if it does not stand there now. */
@@ -525,7 +562,8 @@ export class ShownColony {
   /** Lets people walk on and rotors turn. Returns false if nothing moves. */
   walk(walked: number, shadows: boolean): boolean {
     this.sendOut(this.watched.closeUp, { ...this.watched, walked, seen: true });
-    if (this.traffic.isEmpty && this.rotors.length === 0 && !this.plan.lookout) return false;
+    if (this.traffic.isEmpty && this.rotors.length === 0 && !this.plan.lookout && !this.plan.watch)
+      return false;
     this.move(walked, shadows);
     return true;
   }
@@ -549,7 +587,8 @@ export class ShownColony {
    * among the stones of the dead, if there are any, and otherwise on the heap.
    */
   lookout(heap = this.heap, among = false): { eye: Vector3; target: Vector3 } | null {
-    const { lookout } = this.plan;
+    const { lookout, watch } = this.plan;
+    if (watch) return { eye: new Vector3(...watch.eye), target: new Vector3(...watch.target) };
     if (!lookout) return null;
     const { eye, target } =
       (among ? this.amongStones(heap) : null) ?? standOn(lookout, heap, this.ground);
@@ -572,7 +611,7 @@ export class ShownColony {
 
   private move(walked: number, shadows: boolean): void {
     this.walkedTo = walked;
-    const { lookout } = this.plan;
+    const { lookout, watch } = this.plan;
     this.town.act(
       new Map([...this.traffic.doorsAt(walked), ...turned(this.rotors, walked)]),
       shadows,
@@ -587,15 +626,20 @@ export class ShownColony {
       moving.push({ ...scenery, ...heapAt(lookout, heap, this.ground), kind: 'spoil-heap' });
       for (const stone of stonesOn(lookout, heap, this.ground))
         moving.push({ ...scenery, ...stone, kind: 'boulder' });
+    }
+    if (watch || (lookout && heap > 0.05)) {
       const { facts } = this.place;
       const isDark = this.hour !== null && this.hour > 0.27 && this.hour < 0.7;
       const isLit = this.sitters.length > 0 && !isDark;
       const neglect = packNeglect(this.neglect.at(null, this.day));
-      const bench = benchOn(lookout, heap, this.ground, {
+      const company = {
         sitters: this.sittersNow.map(({ look }) => look),
         pennant: pennantAt(facts.site, facts.gravity, walked),
         wind: this.windward,
-      });
+      };
+      const bench = watch
+        ? benchAloft(watch, company)
+        : benchOn(lookout!, heap, this.ground, company);
       this.seated = bench.filter(({ kind }) => kind === 'sitter');
       for (const thing of bench)
         moving.push({ ...thing, dark: thing.kind === 'bench' && !isLit, neglect });
@@ -769,8 +813,7 @@ export class ShownColony {
     const star = facts.star
       ? starDirection(planet.parameters, facts, this.clock)
       : new Vector3(0, -1, 0);
-    let best: TargetWindow | null = null;
-    let bestScore = -Infinity;
+    const rated: { row: number; score: number }[] = [];
     plan.placements.forEach((p, row) => {
       if (p.kind !== 'house' || !stands(row) || !suits(p.structure!)) return;
       if (this.isTakenApart(p.structure)) return;
@@ -811,12 +854,15 @@ export class ShownColony {
         facing * 2 +
         shade * 1.5 -
         Math.hypot(p.x, p.z) * 0.002;
-      if (score > bestScore) {
-        bestScore = score;
-        best = { placement: row, slot: 0 };
-      }
+      rated.push({ row, score });
     });
-    return best;
+    rated.sort((a, b) => b.score - a.score);
+    // Of the best ones, the eye takes the first that it can reach. On the ground, it always can.
+    const reached = plan.watch
+      ? rated.slice(0, 12).find(({ row }) => this.bendTo(row) !== null)
+      : undefined;
+    const best = reached ?? rated[0];
+    return best ? { placement: best.row, slot: 0 } : null;
   }
 
   /** Person who lives behind the window that the descent ends at. */
