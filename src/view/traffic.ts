@@ -4,7 +4,7 @@
  */
 
 import { DAYS_PER_YEAR, type ColonyState } from '../core/colony/types.ts';
-import { smoothstep } from '../core/math.ts';
+import { clamp, smoothstep } from '../core/math.ts';
 import { RandomStream } from '../core/random.ts';
 import {
   momentOf,
@@ -47,6 +47,10 @@ const STAY = [20, 75] as const;
 /** How far beside the middle of a path people walk, and over which way they get there, in meters. */
 const ASIDE = 0.45;
 const ASIDE_WITHIN = 5;
+/** Paths this close to each other have met, in meters. */
+const MEET = 2;
+/** People begin to turn this far before a bend in their path, in meters. */
+const BEND = 0.9;
 
 export type HeightProbe = (x: number, z: number) => number;
 
@@ -61,6 +65,21 @@ function measure(flat: readonly number[], height: HeightProbe): Pick<Walk, 'poin
     if (i > 0) along[i] = along[i - 1]! + Math.hypot(x - flat[i * 2 - 2]!, z - flat[i * 2 - 1]!);
   }
   return { points, along };
+}
+
+/**
+ * The way from one door to another. Both paths lead to the square, but nobody walks up to it and
+ * back again if the paths have met before.
+ */
+function shortcut(home: Float32Array, goal: Float32Array): number[] {
+  for (let i = 0; i < home.length; i += 2)
+    for (let k = 0; k < goal.length; k += 2)
+      if (Math.hypot(home[i]! - goal[k]!, home[i + 1]! - goal[k + 1]!) < MEET) {
+        const way = [...home.subarray(0, i)];
+        for (let j = k; j >= 0; j -= 2) way.push(goal[j]!, goal[j + 1]!);
+        return way;
+      }
+  return [...home, ...shortcut(goal.slice(-2), goal)];
 }
 
 /** Lets somebody go in where their way ends at a door, and plans their round. */
@@ -129,12 +148,9 @@ export function planTraffic(
     const night = clock !== null && (clock < 0.22 || clock > 0.92);
     if (!random.chance((outdoors ? 0.42 : 0.12) * (night ? 0.25 : 1))) continue;
     const goal = goals[random.integer(0, goals.length - 1)]!;
-    const back: number[] = [];
-    for (let i = goal.points.length - 2; i >= 0; i -= 2)
-      back.push(goal.points[i]!, goal.points[i + 1]!);
     const walk = {
       kind: 'walker' as const,
-      ...measure([...home, ...back], height),
+      ...measure(shortcut(home, goal.points), height),
       speed: random.between(0.8, 1.15),
       offset: random.between(0, 2000),
     };
@@ -161,8 +177,9 @@ export function planTraffic(
 /** The place at some meters along a way, and the direction in which it goes on. */
 function placeOn(
   { points, along }: Walk,
-  at: number,
+  meters: number,
 ): Pick<Placement, 'x' | 'y' | 'z' | 'heading'> {
+  const at = clamp(meters, 0, along.at(-1)!);
   let i = 1;
   while (i < along.length - 1 && along[i]! < at) i += 1;
   const from = along[i - 1]!;
@@ -194,9 +211,25 @@ export function trafficAt(walks: readonly Walk[], seconds: number): Outsider[] {
   return walks.map((walk) => {
     const thing = { kind: walk.kind, variant: 0, structure: null, scale: 1 };
     // Keep to the right, so that nobody walks through anybody.
-    const beside = (at: number, side: number): Pick<Placement, 'x' | 'y' | 'z' | 'heading'> => {
-      const { x, y, z, heading } = placeOn(walk, at);
-      return { x: x - Math.cos(heading) * side, y, z: z + Math.sin(heading) * side, heading };
+    const beside = (
+      at: number,
+      side: number,
+      bend = 0,
+    ): Pick<Placement, 'x' | 'y' | 'z' | 'heading'> => {
+      const place = placeOn(walk, at);
+      let [ahead, right] = [Math.cos(place.heading), Math.sin(place.heading)];
+      if (bend > 0) {
+        const [before, after] = [placeOn(walk, at - bend), placeOn(walk, at + bend)];
+        // In a sharp bend this is short, so whoever turns there does not swing around the corner.
+        ahead = (after.z - before.z) / (2 * bend);
+        right = (after.x - before.x) / (2 * bend);
+      }
+      return {
+        x: place.x - ahead * side,
+        y: place.y,
+        z: place.z + right * side,
+        heading: Math.atan2(right, ahead),
+      };
     };
     if (!walk.round) {
       // Whoever reaches the end of a track turns back.
@@ -216,7 +249,7 @@ export function trafficAt(walks: readonly Walk[], seconds: number): Outsider[] {
     // The way is one person wide at its ends, where they turn around or go through a door.
     const toEnd = Math.min(now.atMeters, Math.max(0, round.wayMeters - now.atMeters));
     const side = ASIDE * smoothstep(0, ASIDE_WITHIN, toEnd) * (now.turned === 0 ? 1 : -1);
-    const place = beside(now.atMeters, side);
+    const place = beside(now.atMeters, side, BEND);
     return {
       ...thing,
       ...place,
