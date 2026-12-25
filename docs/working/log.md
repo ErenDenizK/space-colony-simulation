@@ -6,6 +6,8 @@ An entry is a few lines: what happened, why, and what it cost or saved. Name the
 
 ## 2026-12-25: Batch 2, depth
 
+- **Opening a door shows the room behind it.** The first door that swung open led into a black hole, because nobody had ever needed the back of a lock. Everything that starts to move uncovers something. Look there first.
+- **A walk that breathes never comes full circle.** The designed walk took each breath at its own pace, so its last moment did not meet its first, and the tool rightly refused it as a loop. What lives beside a motion, such as breath, belongs to a second motion or to the one who moves it.
 - **Priorities changed nothing for hours.** Twelve helpers shared four cores, and `nice` seemed to be ignored. Linux first shares the processor between groups of processes, one for each session of a shell, and looks at `nice` only inside a group. Writing the priority to `/proc/<pid>/autogroup` made drawing about three times faster.
 - **The lava was perfect and nobody could see it.** On a planet with a radius of 38 km, the horizon is 1.5 km away, and the nearest volcano stood at 16 km. The same small planet cuts off the foot of every hill. Work out what can be seen before drawing it.
 - **A command that waits does not always wait.** `gl.finish()` returned after 20 ms for pictures that took seconds. Only reading back a pixel proves that a picture is finished, so `npm run measure` does that.
