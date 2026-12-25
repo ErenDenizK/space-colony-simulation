@@ -48,6 +48,8 @@ import type { Movement } from './objects/motions.ts';
 import type { WornPath } from './paths.ts';
 import type { Placement } from './settlement.ts';
 import { SEA_LAMPS } from './shaders/sea.ts';
+import type { Lay } from './shore.ts';
+import { stonesAtShore, type ShoreStone } from './shore-stones.ts';
 import type { Ring } from './warmth.ts';
 import type { WorldData } from './world.ts';
 
@@ -170,6 +172,9 @@ export class Town {
   private lampStale = true;
   private seaLamps: SeaLamp[] = [];
   private seaLampsStale = true;
+  private stonesInSurf: ShoreStone[] = [];
+  /** The placements that `stonesInSurf` was made from. */
+  private shoreStonesOf: readonly Placement[] | null = null;
   private readonly own;
 
   constructor(tools: StageTools) {
@@ -266,6 +271,15 @@ export class Town {
   choose(camera: PerspectiveCamera, perRadian: number): void {
     this.copies.choose(camera, perRadian);
     this.traffic.choose(camera, perRadian);
+  }
+
+  /** Stones that waves reach. */
+  shoreStones(lay: Lay): readonly ShoreStone[] {
+    if (this.shoreStonesOf !== this.placements) {
+      this.shoreStonesOf = this.placements;
+      this.stonesInSurf = stonesAtShore(this.placements, lay);
+    }
+    return this.stonesInSurf;
   }
 
   /** Places the objects. Rows of `growth` and `wear` match `placements`. */

@@ -1,6 +1,7 @@
 /** Water: long waves that lift the surface, short ones that bend the light, and what they mirror. */
 
 import { CHOP_LAYERS, FAR_LAYERS, SWELL_WAVES } from '../sea.ts';
+import { SHORE_STONES } from '../shore-stones.ts';
 
 /** Number of lamps on the shore that lie on the water. `Town` picks them. */
 export const SEA_LAMPS = 24;
@@ -162,18 +163,26 @@ float seaLift(vec2 at, float sea, float grid) {
   float reach = coast.z;
   float depth = max(-coast.x, 0.0);
   float lift = sea < 0.0 ? swellHeight(at, depth, grid, freeSwell(depth, coast)) : 0.0;
-  if (reach <= 0.001 || depth > 4.5 * uTrain.w) return lift;
-  // The front of a wave is never narrower than the triangles that draw it. They are small only in
-  // the surf around the town.
+  // Triangles are small only where the sea meets the land beside the town.
   float rim = max(abs(at.x), abs(at.y)) / max(uLayHalf, 1.0);
   float fine = smoothstep(0.79, 0.7, rim) * smoothstep(8.8, 7.0, depth);
   float triangle = mix(max(grid, uSurfStep.y), max(length(at) * uSurfStep.x, uSurfStep.y), fine);
+  float beach = max(coast.x, 0.0);
+  if (uIce.x > 0.0) return uIce.x * (max(iceAt(at, coast.x, triangle).lift, beach) - beach);
+  if (reach <= 0.001 || depth > 4.5 * uTrain.w) return lift;
+  // The front of a wave is never narrower than the triangles that draw it.
   float narrow = 1.8 * triangle / (uPlane.z * uPlane.w * sqrt(depth + 0.5));
   float level = pushedUp(depth, reach);
   level += rollAt(at, depth + level, coast.y, reach, narrow).height;
   if (coast.x <= 0.0) return lift + level;
   return max(level, 0.0) * clamp(1.0 - coast.x / max(climbAt(at, coast.y, reach), 1e-3), 0.0, 1.0);
 }
+`;
+
+/** Stones that stand in the surf, picked by `pickStones`. */
+export const STONES = /* glsl */ `
+uniform vec4 uStone[${SHORE_STONES}]; // x, z, radius in meters, strength from 0 to 1
+uniform int uStones;
 `;
 
 /** Everything that makes the look of the water. Needs `AIR`, `LIGHT`, and `COVER`. */
@@ -185,7 +194,7 @@ uniform sampler2D uChop; // slope along and across the wind, height, square of t
 uniform vec4 uChopPlace[LAYERS]; // axis along the wind over the width of a tile, offset
 uniform vec4 uChopSlope; // mean square slope of each layer
 uniform vec4 uRipple; // mean square slope of the smallest waves, share mirrored from above, foam streaks, how high the last storm climbed the beach in meters
-uniform vec4 uCaps; // where whitecaps begin, in deviations; their share; unused; time, as a share of a long while
+uniform vec4 uCaps; // where whitecaps begin, in deviations; their share; how well the liquid foams, 1 for sea water; time, as a share of a long while
 uniform vec2 uSeaWind; // direction in which the wind blows
 uniform vec3 uSwallow; // light that the water swallows per meter
 uniform vec4 uSeaLamp[SEA_LAMPS]; // place, area
@@ -418,6 +427,8 @@ struct Shore {
   float thin; // how much light shines through its top
   float lump; // bumps of its foam
   float free; // share of the waves of the open sea
+  float murk; // how much sand the breakers have stirred up
+  float salt; // what stays on the ground where a sea has dried
 };
 
 /**
@@ -478,6 +489,7 @@ vec3 waterAt(vec3 p, vec3 up, vec3 eye, float away, vec3 bed, vec3 planet, Light
   // What comes back out of the water: a little blue from the deep, or the bed where it is shallow.
   vec3 clear = exp(-uSwallow * depth * 2.2);
   vec3 body = mix(uSeaColor, bed, clear);
+  body = mix(body, bed * 1.15, shore.murk * (1.0 - clear));
   // Low light shines through the thin tops of the waves.
   float behind = pow(max(dot(-eye, uStarDirection), 0.0), 3.0) * smoothstep(0.3, 2.0, waves.crest);
   body += uSeaColor * vec3(0.7, 1.3, 1.0) * (behind * 0.9 * (1.0 - clear) + shore.thin * (0.5 + 2.0 * behind));
@@ -505,7 +517,7 @@ vec3 waterAt(vec3 p, vec3 up, vec3 eye, float away, vec3 bed, vec3 planet, Light
     float thin = smoothstep(4.0, 0.6, foot / steepness);
     foam += uRipple.z * mix(0.06, 0.4 * smoothstep(0.6, 0.86, line), thin) * smoothstep(1.0, 6.0, depth);
   }
-  foam = clamp(foam * 0.8 + shore.foam, 0.0, 0.94);
+  foam = clamp((foam * 0.8 + shore.foam) * uCaps.z, 0.0, 0.94);
   // Foam is a rough, white thing that stands in the light with the wave below it.
   float faces = dot(normalize(up - (east * shore.slope.x + south * shore.slope.y) * 0.8), uStarDirection) / max(sine, 0.08);
   level.star *= mix(1.0, clamp(faces, 0.25, 1.7), step(0.0, sine)) * (1.0 + 0.9 * shore.lump);
@@ -537,12 +549,37 @@ float netOf(vec2 at, float share, float size, float seed, float foot) {
   return smoothstep(1.0 - share - soft, 1.0 - share + soft, web) * smoothstep(0.03, 0.5, share);
 }
 
+/**
+ * What stones do to the water that hits them: foam on the side of the waves, which bursts when one
+ * arrives, two lines of eddies behind them, and a pool in the hollow that the water has dug.
+ */
+vec2 aroundStones(vec2 at, vec2 ahead, float since, float tall) {
+  vec2 sum = vec2(0.0);
+  for (int i = 0; i < uStones; i++) {
+    vec4 stone = uStone[i];
+    vec2 to = at - stone.xy;
+    float r = length(to);
+    if (r > stone.z * 7.0 + 1.0) continue;
+    float front = dot(to, ahead);
+    float side = abs(dot(to, vec2(-ahead.y, ahead.x)));
+    float hit = smoothstep(0.35, -0.8, front / max(r, 0.01));
+    float burst = exp(-since / 1.4) * smoothstep(0.05, 0.7, tall);
+    float wide = 0.14 + stone.z * (0.25 + 1.1 * burst);
+    float ring = smoothstep(wide, 0.0, r - 0.85 * stone.z) * (0.4 + 0.6 * max(hit, burst));
+    float line = 0.1 + 0.22 * stone.z + 0.07 * max(front, 0.0);
+    float eddies = step(0.0, front) * smoothstep(stone.z * 6.5, 0.0, front) * smoothstep(line, 0.0, abs(side - 0.8 * stone.z - 0.08 * front));
+    sum.x = max(sum.x, stone.w * max(ring, 0.65 * eddies));
+    sum.y = max(sum.y, stone.w * smoothstep(1.9, 1.3, length(to + ahead * 0.35 * stone.z) / stone.z));
+  }
+  return sum;
+}
+
 /** The sea at its edge: waves arrive, break, climb the beach, and leave it wet. */
 Shore shoreAt(vec2 at, float lift, vec4 coast, vec2 fall, float edge, float away, vec3 eye) {
   float sea = coast.x;
   float reach = coast.z;
   float depth = max(-sea, 0.0);
-  Shore shore = Shore(sea, depth, 0.0, 0.0, 0.0, vec2(0.0), 0.0, 0.0, 0.0, freeSwell(depth, coast));
+  Shore shore = Shore(sea, depth, 0.0, 0.0, 0.0, vec2(0.0), 0.0, 0.0, 0.0, freeSwell(depth, coast), 0.0, 0.0);
   if (reach <= 0.001 || sea > 9.0 || depth > 4.5 * uTrain.w) return shore;
 
   float foot = away / uPixelsPerRadian;
@@ -579,6 +616,11 @@ Shore shoreAt(vec2 at, float lift, vec4 coast, vec2 fall, float edge, float away
   float white = wall * smoothstep(0.0, 0.6, roll.broken - 0.5 * torn);
   foam = max(foam, white * (0.72 + 0.35 * torn));
   shore.lump = white * (torn - 0.5);
+  vec2 stones = vec2(0.0);
+  if (uStones > 0 && foot < 0.5 && sea > -3.0 && sea < 1.5) {
+    stones = aroundStones(at, ahead, past > 0.0 ? past : past + seconds, roll.tall);
+    foam = max(foam, 0.9 * netOf(at * 1.5 - ahead * swing, stones.x, 0.55, 0.61, middle));
+  }
   // Lines narrower than a pixel turn into an even, faint white.
   float ends = 1.1 * uTrain.w;
   float mean = 0.3 * reach * clamp((min(depth + 0.5 * edge, ends) - max(depth - 0.5 * edge, 0.0)) / edge, 0.0, 1.0);
@@ -588,6 +630,12 @@ Shore shoreAt(vec2 at, float lift, vec4 coast, vec2 fall, float edge, float away
   shore.slope *= min(1.0, 1.6 / max(steep, 1e-3));
   shore.lost = 0.05 * roll.broken + 0.5 * roll.rise * roll.rise * number * number * (1.0 - seen);
   shore.thin = smoothstep(0.35, 0.95, up) * step(roll.past, roll.front + 0.06) * smoothstep(0.1, 0.8, roll.tall) * (1.0 - roll.broken);
+
+  // Breakers stir up the sand. It drifts in clouds, and the open sea stays clear.
+  float cloudy = noiseAt(vec3(at.x / 46.0, uCaps.w, at.y / 46.0), middle / 46.0).g;
+  // Only the wind of a storm raises enough of it to turn all of the surf gray.
+  float raised = mix(0.3, 0.8, smoothstep(0.004, 0.04, uCaps.y)) * smoothstep(0.1, 0.9, uTrain.y * reach);
+  shore.murk = raised * smoothstep(1.9, 0.2, depth / ends + (cloudy - 0.5) * 0.9);
 
   float level = pushed + roll.height;
   shore.depth = max(depth + level, 0.0);
@@ -632,7 +680,9 @@ Shore shoreAt(vec2 at, float lift, vec4 coast, vec2 fall, float edge, float away
       // Its edge blurs while it dries.
       if (share > 0.5) shore.damp = max(shore.damp, 0.9 * smoothstep(-edge - 0.012 * since, edge + 0.002 + 0.012 * since, peak - place));
     }
-    float swash = max(0.9 * netOf(rides * 1.7, sheet, 0.55, 0.53, middle), 0.0);
+    // In the hollow at the foot of a stone, water stays when the wave has gone.
+    shore.film = max(shore.film, stones.y * smoothstep(0.1, 0.4, shore.damp));
+    float swash = max(0.9 * netOf(rides * 1.7, max(sheet, 0.8 * stones.x), 0.55, 0.53, middle), 0.0);
     float residue = netOf(at * 1.3, line * 0.8, 0.4, 0.29, middle);
     shore.foam = mix(shore.foam, dry < 0.0 ? max(swash, residue) : residue, beach);
     // Below the highest wave of the day, the ground never dries.
@@ -641,40 +691,120 @@ Shore shoreAt(vec2 at, float lift, vec4 coast, vec2 fall, float edge, float away
   return shore;
 }
 
-/** Small stones, at most one in each cell. Returns 1 on one, and more on the side of the star. */
-float pebbles(vec2 at, float cell, float share) {
-  vec2 home = floor(at / cell);
-  vec3 h = hash3(home + cell * 100.0);
-  if (h.z > share) return 0.0;
-  float radius = mix(0.16, 0.4, h.z / share * h.x);
-  vec2 to = at / cell - home - mix(vec2(radius), vec2(1.0 - radius), h.xy);
-  // None of them is round.
-  to = vec2(to.x + to.y * (h.y - 0.5), to.y * mix(0.8, 1.5, h.x));
-  float r = length(to) / radius;
-  return smoothstep(1.0, 0.75, r) * mix(0.75, 1.25, h.y);
+/** A bell around 0 with a width of about 1. */
+float bellOf(float x) { return exp(-x * x); }
+
+/** Share of the stones from the hills that still shows. Waves bury them in the sand that they move. */
+float unburied(vec4 coast) {
+  float climbs = uRipple.w * coast.z;
+  return climbs < 0.12 ? 1.0 : smoothstep(0.35, 1.1, coast.x / climbs);
 }
 
 /**
- * What the sea does to the ground: it soaks what the last waves have reached, and carries stones up
- * to where the last storm turned. Water that comes back is too weak to take them along.
+ * Stones that waves have rolled until they were round, at most one per cell: slope of its side,
+ * share of the pixel, and shade. Around it, a share below 0 tells how much light it takes away.
  */
-void wash(vec3 p, float sea, vec4 coast, Shore shore, float away, inout Cover cover) {
+vec4 cobble(vec2 at, float cell, float share, float foot) {
+  float keep = seen(cell * 0.6, foot);
+  if (keep <= 0.0 || share <= 0.0) return vec4(0.0);
+  vec2 home = floor(at / cell);
+  vec3 lot = hash3(home + cell * 3.1);
+  if (lot.z > share) return vec4(0.0);
+  float radius = mix(0.14, 0.4, lot.x * lot.x);
+  vec2 to = at / cell - home - mix(vec2(radius), vec2(1.0 - radius), fract(lot.xy * 7.7));
+  vec2 turn = vec2(cos(lot.y * 6.28), sin(lot.y * 6.28));
+  vec2 lies = vec2(dot(to, turn), dot(to, vec2(-turn.y, turn.x)) * mix(1.0, 1.6, lot.y)) / radius;
+  float d = length(lies);
+  float soft = foot / (cell * radius);
+  float inside = smoothstep(1.0 + soft, 1.0 - soft, d);
+  vec2 slope = -1.3 * (turn * lies.x + vec2(-turn.y, turn.x) * lies.y) * min(d, 1.0) * inside;
+  return vec4(slope, inside - 0.6 * (1.0 - inside) * smoothstep(1.7, 1.0, d), fract(lot.x * 13.7)) * vec4(keep, keep, keep, 1.0);
+}
+
+/**
+ * What the sea does to the ground: it soaks what the last waves have reached, and sorts what lies
+ * there. Where waves break, only pebbles stay. The sheet that climbs the beach carries sand, and
+ * drops the last of what it holds in a thin line where it turns. Storms carry stones up, and cut a
+ * step into the beach, because the water that comes back is too weak to take them along.
+ */
+void wash(vec3 p, vec4 coast, vec2 fall, float foot, float away, inout Shore shore, inout vec3 n, inout float open, inout Cover cover, inout Land land) {
+  float sea = coast.x;
+  float reach = coast.z;
   // Seen from far away, the damp ground is a line that belongs to the coast.
-  float reach = mix(0.4, 6.0, smoothstep(1500.0, 7000.0, away));
-  cover.damp = max(cover.damp, max(shore.damp, 0.8 * smoothstep(reach, 0.0, sea)));
-  float highest = uRipple.w * coast.z;
-  if (sea > 2.5 * highest + 0.1 || highest < 0.12) return;
-  float foot = away / uPixelsPerRadian;
+  float rim = mix(0.4, 6.0, smoothstep(1500.0, 7000.0, away));
+  float highest = uRipple.w * reach;
+  float calm = smoothstep(0.35, 0.1, highest);
   float wide = noiseAt(vec3(p.x / 37.0, 0.83, p.z / 37.0), foot / 37.0).r;
   float ragged = noiseAt(vec3(p.x / 6.1, 0.27, p.z / 6.1), foot / 6.1).a;
-  // Two lines: one from the last storm, and one from a higher tide or a lesser storm before it.
-  float place = sea / highest + (wide - 0.5) * 0.34 + (ragged - 0.5) * 0.16;
-  float line = exp(-pow((place - 0.98) / 0.1, 2.0)) + 0.7 * exp(-pow((place - 0.62) / 0.04, 2.0)) * smoothstep(0.35, 0.65, wide);
-  line *= 0.35 + 0.65 * smoothstep(0.3, 0.7, ragged);
-  if (line < 0.02) return;
-  // They lie one by one. From afar, only the share that they cover is left.
-  float covers = min(pebbles(p.xz, 0.55, line * 0.6) + pebbles(p.xz + 7.7, 0.23, line * 0.75), 1.0);
-  cover.coarse = max(cover.coarse, 0.5 * mix(covers, line * 0.4, smoothstep(0.02, 0.1, foot)));
+  cover.damp = max(cover.damp, max(shore.damp, 0.8 * smoothstep(rim, 0.0, sea + (ragged - 0.5) * 0.08)));
+  if (sea > 4.0 || sea < -2.5 || away > 3000.0) return;
+  vec2 landward = fall / max(length(fall), 1e-4);
+
+  if (calm > 0.0) {
+    // Without waves, the water has sunk without a sound, and each time it stood still it left a line.
+    float place = sea / 0.17 + (wide - 0.5) * 0.9 + (ragged - 0.5) * 0.25;
+    float ring = place - floor(place);
+    float older = floor(place);
+    float mark = bellOf((ring - 0.5) / 0.13) * step(0.0, place) * exp(-older * 0.42) * (0.55 + 0.45 * sin(older * 2.4 + 0.5));
+    shore.salt = max(shore.salt, 0.55 * calm * mix(mark, 0.12, smoothstep(0.02, 0.4, foot * uRun.w / 0.05)) * smoothstep(1.4, 0.4, sea));
+  }
+  if (highest < 0.12) return;
+
+  float place = sea / highest + (wide - 0.5) * 0.3 + (ragged - 0.5) * 0.14;
+  // Pebbles lie where the waves break on the beach, and in the line of the last storm.
+  float bar = 0.9 * bellOf((sea + 0.12 + (wide - 0.5) * 0.3) / 0.16) * smoothstep(0.35, 0.6, wide + 0.3 * ragged);
+  float line = bellOf((place - 1.0) / 0.11) + 0.6 * bellOf((place - 0.63) / 0.05) * smoothstep(0.35, 0.65, wide);
+  line *= 0.3 + 0.7 * smoothstep(0.3, 0.7, ragged);
+  float share = clamp(max(line, bar) + 0.05 * step(sea, highest), 0.0, 1.0);
+  if (share > 0.02) {
+    vec4 one = cobble(p.xz + 1.7, 0.42, share * 0.75, foot);
+    vec4 two = cobble(p.xz + 7.7, 0.19, share, foot);
+    if (abs(two.z) > abs(one.z) && one.z < 0.5) one = two;
+    n = normalize(n - vec3(one.x, 0.0, one.y));
+    open *= 1.0 + min(one.z, 0.0);
+    // They lie one by one. From afar, only the share that they cover is left.
+    float covers = max(one.z, 0.55 * share * (1.0 - seen(0.17, foot)));
+    if (covers > land.stone) {
+      land.stone = covers;
+      land.shade = mix(0.35, one.w, max(one.z, 0.0));
+    }
+  }
+
+  // Foam that a storm beats out of the sea lies on the sand in flakes. Gusts push them on, inland.
+  float stormy = smoothstep(0.012, 0.06, uCaps.y) * uCaps.z * smoothstep(0.6, 0.1, foot);
+  if (stormy > 0.0 && place < 2.2) {
+    float seconds = uTrain.x * uPlane.z;
+    vec2 blown = p.xz - uSeaWind * (0.8 * seconds + 0.5 * sin(seconds * 0.7 + p.x * 0.13));
+    float heaps = noiseAt(vec3(blown.x / 7.0, 0.43, blown.y / 7.0), foot / 7.0).r;
+    float flakes = noiseAt(vec3(blown.x / 0.8, 0.91, blown.y / 0.8), foot / 0.8).b * 0.5 + noiseAt(vec3(blown.x / 0.23, 0.17, blown.y / 0.23), foot / 0.23).a * 0.5;
+    float covered = 0.62 * stormy * smoothstep(2.2, 0.9, place) * smoothstep(0.35, 0.7, heaps);
+    shore.salt = max(shore.salt, 0.85 * smoothstep(0.98 - covered, 1.22 - covered, flakes) * step(0.02, covered));
+  }
+
+  // The step that the last storm has cut.
+  float cut = bellOf((place - 0.9) / 0.035) * smoothstep(0.45, 0.62, wide) * smoothstep(1.2, 0.2, foot);
+  n = normalize(n - vec3(landward.x, 0.0, landward.y) * 0.9 * cut);
+  open *= 1.0 - 0.35 * cut;
+  if (foot > 0.3) return;
+
+  // Each wave leaves an arc of dark grains where it turned. One that climbs higher wipes it out.
+  float still = uRun.x * reach;
+  float marks = 0.0;
+  for (int i = 0; i < 3; i++) {
+    float k = float(i);
+    float arcs = abs(sin(p.x * (0.11 + 0.023 * k) + p.z * (0.09 - 0.031 * k) + k * 2.1 + 2.0 * wide));
+    float peak = still + uRun.y * reach * (0.78 + 0.17 * k + 0.3 * arcs) + (ragged - 0.5) * 0.03;
+    marks = max(marks, (1.0 - 0.25 * k) * bellOf((sea - peak) / max(0.05 * uRun.w, 1.4 * foot * uRun.w + 0.001)));
+  }
+  float grains = noiseAt(vec3(p.x / 0.6, 0.71, p.z / 0.6), foot / 0.6).a;
+  land.shade = mix(land.shade, 0.2, step(land.stone, 0.01));
+  land.stone = max(land.stone, 0.6 * marks * smoothstep(0.35, 0.65, grains) * smoothstep(0.3, 0.05, foot));
+
+  // Water that drains out of the sand combs it, down the slope.
+  float close = smoothstep(0.05, 0.01, foot) * cover.damp * step(0.0, sea);
+  float along = dot(p.xz, vec2(-landward.y, landward.x));
+  float comb = noiseAt(vec3(along / 0.9, 0.19, dot(p.xz, landward) / 4.5), foot / 0.9).g;
+  n = bumped(n, p, 0.012 * comb * close);
 }
 
 /** Light that a film of water on the beach throws to the eye: the sky, and the star. */

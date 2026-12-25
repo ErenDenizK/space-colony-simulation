@@ -94,6 +94,7 @@ import { Craters, RAYS } from './craters.ts';
 import { buildChop } from './sea.ts';
 import { SEA_LAMPS } from './shaders/sea.ts';
 import { SPRAY_FRAGMENT, SPRAY_VERTEX } from './shaders/spray.ts';
+import { SHORE_STONES, pickStones } from './shore-stones.ts';
 import { sprayPlaces } from './spray.ts';
 import { Water } from './water.ts';
 import { airIn, hazeIn, type StormAir } from './weather.ts';
@@ -398,6 +399,9 @@ function strataTexture(look: Look): DataTexture {
   return texture;
 }
 
+/** What `uSpray` holds on a planet without a sea. */
+const NO_SEA = new Float32Array(4);
+
 export class Stage {
   readonly renderer: WebGLRenderer;
   readonly camera = new PerspectiveCamera(36, 1, 0.1, 1000);
@@ -551,6 +555,9 @@ export class Stage {
       uBeyond: value(new Float32Array(4)),
       uSpray: value(new Float32Array(4)),
       uSurfStep: value(new Float32Array(2)),
+      uIce: value(new Float32Array(4)),
+      uStone: value(new Float32Array(SHORE_STONES * 4)),
+      uStones: value(0),
       uSeaWind: value(new Float32Array(2)),
       uSwallow: value(new Float32Array(3)),
       uSeaLamp: value(new Float32Array(SEA_LAMPS * 4)),
@@ -1326,11 +1333,24 @@ export class Stage {
     const { texture, haze, water } = this.airOver(town);
     if (water)
       for (const [name, value] of Object.entries(water.uniforms)) this.shared[name]!.value = value;
+    // Things stand in the same light everywhere, and only this tells them that nothing wets their feet.
+    else this.shared.uSpray!.value = NO_SEA;
     this.shared.uAirTables!.value = texture;
     this.shared.uHazeHeight!.value = haze.scaleHeight;
     (this.shared.uHaze!.value as Vector3).copy(vector(haze.extinction));
     (this.shared.uHazeAlbedo!.value as Vector3).copy(vector(haze.albedo));
     (this.shared.uHazeForward!.value as Vector3).copy(vector(haze.forward));
+  }
+
+  /** Tells the shaders around which stones the surf foams. */
+  private findShoreStones(town: Town, eye: Vector3): void {
+    const { lay, sea } = this.world!;
+    const { uStone, uStones } = this.shared;
+    // From farther away, that foam is narrower than a pixel.
+    const near = sea && lay && eye.length() < 1500;
+    uStones!.value = near
+      ? pickStones(town.shoreStones(lay), eye, uStone!.value as Float32Array)
+      : 0;
   }
 
   /** By day, the shade on the clouds shows from orbit where a floating settlement is. */
@@ -1456,6 +1476,7 @@ export class Stage {
         target.scissor.set(left, 0, Math.round(to * target.width) - left, target.height);
         town.hold();
         this.breathe(town);
+        this.findShoreStones(town, camera.position);
         this.shadeDeck(town, eye);
         step();
       }

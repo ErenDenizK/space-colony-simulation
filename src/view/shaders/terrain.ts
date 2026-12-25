@@ -3,7 +3,8 @@
 import { AIR, LAY, LIGHT } from './air.ts';
 import { COVER } from './cover.ts';
 import { CRATERS } from './craters.ts';
-import { SURF, SWELL, WATER } from './sea.ts';
+import { ICE, ICE_LOOK } from './ice.ts';
+import { STONES, SURF, SWELL, WATER } from './sea.ts';
 import { SETTLED } from './settled.ts';
 
 export const TERRAIN_VERTEX = /* glsl */ `
@@ -19,6 +20,7 @@ in float hole;
 #ifdef SEA
 ${LAY}
 ${SURF}
+${ICE}
 ${SWELL}
 out float vLift;
 #endif
@@ -261,8 +263,11 @@ uniform vec3 uSeaColor;
 uniform vec3 uIceColor;
 #ifdef SEA
 ${SURF}
+${ICE}
 ${SWELL}
+${STONES}
 ${WATER}
+${ICE_LOOK}
 in float vLift;
 #endif
 uniform vec2 uBelts; // number, contrast
@@ -414,8 +419,10 @@ void main() {
   // The border of the ice breaks up into floes.
   float floes = texture(uNoise, planet / 7400.0).b * 0.6 + texture(uNoise, planet / 1900.0).b * 0.4;
   float ice = smoothstep(0.42, 0.58, climateAt(planet).g * 1.3 - 0.15 + (floes - 0.5) * 0.5);
-  Shore shore = shoreAt(vPosition.xz, vLift, coast, fallOf(vPosition.xz, sea), edge, away, eye);
-  sea = mix(shore.sea, sea, ice);
+  vec2 landward = fallOf(vPosition.xz, sea);
+  Shore shore = shoreAt(vPosition.xz, vLift, coast, landward, edge, away, eye);
+  Ice frozen = iceAt(vPosition.xz, sea, max(length(dFdx(vPosition.xz)), length(dFdy(vPosition.xz))));
+  sea = mix(shore.sea, sea - uIce.x * frozen.lift, ice);
   float wet = smoothstep(edge, -edge, sea);
   if (wet >= 1.0 && ice <= 0.0 && sea < -4.0 * edge && shore.depth > 1.5) {
     // Open water has nothing in common with the ground, and most of the picture may be water.
@@ -432,6 +439,10 @@ void main() {
   vec3 color;
   float walls = 0.0;
   Cover cover = Cover(1.0, 0.0, 0.0, 0.0);
+#ifdef SEA
+  // Stones on the ground shade the ground and not the water above them.
+  float openSea = open;
+#endif
   if (uCloudWorld > 0.5) {
     // Winds draw the clouds out into belts. Their borders wave and curl.
     float along = normalize(planet).y;
@@ -464,32 +475,31 @@ void main() {
     lies.x = mix(lies.x, 0.42, clamp(craters.rocky, 0.0, 1.0));
     lies.y = max(lies.y, craters.coarse);
     lies.z = mix(lies.z, craters.fall, step(0.01, max(craters.coarse, craters.rocky)));
+#ifdef SEA
+    lies.y *= unburied(coast);
+#endif
     cover = coverAt(vPosition, planet, up, lies, walls, altitude, foot, n, open, land);
     color = coveredGround(vPosition, planet, altitude, dot(n, up), 0.0, bare, vGround.b, vGround.g, worn, n, open);
     cover.packed = worn;
     settle(vPosition, cover);
+#ifdef SEA
+    if (ice < 1.0) wash(vPosition, coast, landward, foot, away, shore, n, open, cover, land);
+#endif
     color = coverColor(cover, land, planet, altitude, color);
   }
 
 #ifdef SEA
-  wash(vPosition, coast.x, coast, shore, away, cover);
   float soaked = shore.film * (1.0 - wet) * (1.0 - ice);
   vec3 dry = color;
-  // Stones are darker than the sand that lies between them.
-  color *= 1.0 - 0.9 * cover.coarse * (1.0 - walls);
-  color *= mix(1.0, 0.72, cover.damp * (1.0 - ice)) * mix(1.0, 0.7, soaked);
-  if (ice > 0.0) {
-    // Sea ice breaks into plates. Dark water shows where they part, wide in some places, closed in others.
-    vec4 drifted = texture(uNoise, planet / 3300.0);
-    vec2 bent = vPosition.xz + (drifted.rg - 0.5) * 900.0;
-    float foot = max(length(dFdx(vPosition)), length(dFdy(vPosition)));
-    float wide = mix(4.0, 60.0, smoothstep(0.45, 0.85, drifted.a));
-    float leads = smoothstep(wide + foot, wide * 0.5, net(bent / 1500.0) * 1500.0) * smoothstep(0.3, 0.6, drifted.a)
-      + 0.5 * smoothstep(9.0 + foot, 3.0, net(bent / 380.0 + 7.0) * 380.0) * smoothstep(0.42, 0.7, drifted.b);
-    leads = min(leads, 1.0) * (1.0 - smoothstep(14.0, 60.0, foot)) * (1.0 - smoothstep(8000.0, 15000.0, length(vPosition.xz)));
-    // From orbit these drifts would look like woven cloth.
-    float snowed = 0.9 + (0.22 * texture(uNoise, planet / 1500.0).g - 0.1 * texture(uNoise, planet / 420.0).r - 0.06) * (1.0 - smoothstep(4000.0, 20000.0, away));
-    color = mix(color, mix(uIceColor * snowed, uSeaColor * 1.6, leads * 0.75), wet);
+  // Methane turns the ground to a dark mud, and what was dissolved in it stays behind as a pale crust.
+  color *= mix(1.0, mix(0.4, 0.58, uCaps.z), cover.damp * (1.0 - ice)) * mix(1.0, 0.7, soaked);
+  color = mix(color, max(color * 1.3, mix(vec3(0.46, 0.38, 0.27), vec3(0.62, 0.61, 0.58), uCaps.z)), shore.salt * (1.0 - ice) * (1.0 - wet));
+  float cracks = 0.0;
+  if (ice * wet > 0.0) {
+    vec3 bent = n;
+    vec3 top = iceLook(vPosition, planet, landward, frozen, coast.x, away, up, bent, open, cracks);
+    n = normalize(mix(n, bent, ice * wet));
+    color = mix(color, mix(top, uSeaColor * 1.6, cracks), wet);
   }
 #endif
 
@@ -548,9 +558,9 @@ void main() {
     result += wet * ice * 0.35 * fresnel * (sky + uStarLight * starlightAt(altitude, sine) * shine * 0.6);
   }
   // A film of water is left on the beach for a moment and shines.
-  if (soaked > 0.01) result += soaked * filmLight(vPosition, up, eye, lightAt(vPosition, up, open, uPlain));
+  if (soaked > 0.01) result += soaked * filmLight(vPosition, up, eye, lightAt(vPosition, up, openSea, uPlain));
   if (wet * (1.0 - ice) > 0.0) {
-    Light above = lightAt(vPosition, up, open, uPlain);
+    Light above = lightAt(vPosition, up, openSea, uPlain);
     vec3 water = waterAt(vPosition, up, eye, away, mix(dry, uPlain, smoothstep(0.4, 1.5, shore.depth)) * 0.6, planet, above, shore);
     result = mix(result, water, wet * (1.0 - ice));
   }
