@@ -68,6 +68,8 @@ const CASTS_SHADE = {
     kind !== 'boulder',
 };
 
+/** Width of a map for the lamp behind the target window, in texels. */
+const LAMP_MAP = 1024;
 /** Marks a lamp that an object does not have. */
 export const NO_ROOM = 99;
 /** Looks straight at a square, for maps that are not seen from anywhere. */
@@ -85,7 +87,7 @@ export interface StageTools {
   shared: Record<string, IUniform>;
   materials: { pools: RawShaderMaterial; sparks: RawShaderMaterial };
   materialsFor: (model: ObjectModel) => ModelMaterials;
-  depthTarget: (size: number) => WebGLRenderTarget;
+  depthTarget: (width: number, height: number) => WebGLRenderTarget;
   shadowSize: number;
   /** What throws shadows. The ground is a part of it that can be left out. */
   shadows: Scene;
@@ -124,9 +126,12 @@ export class Town {
   private readonly poolScene = new Scene();
   private poolMesh: Mesh | null = null;
   private readonly poolTarget: WebGLRenderTarget;
-  private readonly shadowTargets: WebGLRenderTarget[];
+  /**
+   * The maps for the star, two by two, and the two for the lamp, side by side. Real graphics cards
+   * often read no more than 16 images in one step, so maps share one wherever they can.
+   */
+  private readonly shadowTarget: WebGLRenderTarget;
   private readonly lampTarget: WebGLRenderTarget;
-  private readonly lampBackTarget: WebGLRenderTarget;
   private readonly shadowCenter = new Vector3();
   private readonly star = new Vector3(0, 1, 0);
   private copiesStale = true;
@@ -150,19 +155,15 @@ export class Town {
       minFilter: LinearFilter,
       magFilter: LinearFilter,
     });
-    this.shadowTargets = SHADOW_HALVES.map(() => tools.depthTarget(tools.shadowSize));
-    this.lampTarget = tools.depthTarget(1024);
-    this.lampBackTarget = tools.depthTarget(1024);
+    this.shadowTarget = tools.depthTarget(tools.shadowSize * 2, tools.shadowSize * 2);
+    this.lampTarget = tools.depthTarget(LAMP_MAP * 2, LAMP_MAP);
     // Shaders read every map, so each one has to exist before the first frame.
-    for (const target of [...this.shadowTargets, this.lampTarget, this.lampBackTarget]) {
+    for (const target of [this.shadowTarget, this.lampTarget]) {
       tools.renderer.setRenderTarget(target);
       tools.renderer.clear(true, true, false);
     }
     this.own = {
-      uShadow0: this.shadowTargets[0]!.depthTexture,
-      uShadow1: this.shadowTargets[1]!.depthTexture,
-      uShadow2: this.shadowTargets[2]!.depthTexture,
-      uShadow3: this.shadowTargets[3]!.depthTexture,
+      uShadow: this.shadowTarget.depthTexture,
       uShadowMatrix: SHADOW_HALVES.map(() => new Matrix4()),
       uShadowTexel: new Vector4(),
       uPools: this.poolTarget.texture,
@@ -171,7 +172,6 @@ export class Town {
       uLampMatrix: new Matrix4(),
       uLampShadow: this.lampTarget.depthTexture,
       uLampBackMatrix: new Matrix4(),
-      uLampBackShadow: this.lampBackTarget.depthTexture,
       uWorn: null as CanvasTexture | null,
       uWornArea: new Vector2(1, 0),
       uLit: null as DataTexture | null,
@@ -644,6 +644,14 @@ export class Town {
     this.poolsStale = false;
   }
 
+  /** Sends what is drawn next into one square of an image. */
+  private drawInto(target: WebGLRenderTarget, x: number, y: number, size: number): void {
+    target.viewport.set(x, y, size, size);
+    target.scissor.set(x, y, size, size);
+    target.scissorTest = true;
+    this.tools.renderer.setRenderTarget(target);
+  }
+
   private renderShadows(world: WorldData, maps: number = SHADOW_HALVES.length): void {
     const matrices = this.own.uShadowMatrix;
     const texels = this.own.uShadowTexel;
@@ -669,7 +677,8 @@ export class Town {
       const coarse = i === 3 && this.town < SHADOW_HALVES[2]! * 0.75 ? 6 : 2.5;
       const texel = texels.getComponent(i);
       this.chooseCasters(half * Math.SQRT2 + middle, stretch, texel * coarse, texel);
-      this.tools.renderer.setRenderTarget(this.shadowTargets[i]!);
+      const size = this.tools.shadowSize;
+      this.drawInto(this.shadowTarget, (i & 1) * size, (i >> 1) * size, size);
       this.tools.renderer.clear(true, true, false);
       this.tools.renderer.render(this.tools.shadows, camera);
     });
@@ -692,13 +701,7 @@ export class Town {
     this.tools.ground.visible = false;
     this.chooseCasters(LAMP_REACH, 0, 0, 0.02);
     const bias = new Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
-    const look = (
-      way: 1 | -1,
-      matrix: Matrix4,
-      target: WebGLRenderTarget,
-      angle: number,
-      far: number,
-    ): void => {
+    const look = (way: 1 | -1, matrix: Matrix4, map: 0 | 1, angle: number, far: number): void => {
       const camera = new PerspectiveCamera(angle, 1, 0.3, far);
       camera.position.copy(lamp);
       camera.lookAt(
@@ -706,12 +709,12 @@ export class Town {
       );
       camera.updateMatrixWorld();
       matrix.copy(bias).multiply(camera.projectionMatrix).multiply(camera.matrixWorldInverse);
-      this.tools.renderer.setRenderTarget(target);
+      this.drawInto(this.lampTarget, map * LAMP_MAP, 0, LAMP_MAP);
       this.tools.renderer.clear(true, true, false);
       this.tools.renderer.render(this.tools.shadows, camera);
     };
-    look(1, this.own.uLampMatrix, this.lampTarget, 128, LAMP_REACH);
-    look(-1, this.own.uLampBackMatrix, this.lampBackTarget, 146, 8);
+    look(1, this.own.uLampMatrix, 0, 128, LAMP_REACH);
+    look(-1, this.own.uLampBackMatrix, 1, 146, 8);
     this.tools.ground.visible = true;
   }
 }

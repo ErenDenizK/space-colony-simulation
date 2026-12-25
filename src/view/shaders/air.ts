@@ -143,10 +143,7 @@ float seaAt(vec2 at, float otherwise) {
 
 /** Everything that lights a surface: star, sky, night, and the colony itself. */
 export const LIGHT = /* glsl */ `
-uniform highp sampler2DShadow uShadow0;
-uniform highp sampler2DShadow uShadow1;
-uniform highp sampler2DShadow uShadow2;
-uniform highp sampler2DShadow uShadow3;
+uniform highp sampler2DShadow uShadow; // four maps in one image, two by two
 uniform mat4 uShadowMatrix[4];
 uniform vec4 uShadowTexel; // size of one shadow texel in meters, per map
 uniform float uShadowOn;
@@ -156,29 +153,37 @@ uniform vec4 uPoolArea; // center x, center z, half width, unused
 uniform vec3 uWindowLight; // light that a lit window gives off
 uniform vec4 uLampPosition; // xyz, strength
 uniform mat4 uLampMatrix;
-uniform highp sampler2DShadow uLampShadow;
+uniform highp sampler2DShadow uLampShadow; // through the window on the left, the room on the right
 uniform mat4 uLampBackMatrix; // the same lamp, looking into its room
-uniform highp sampler2DShadow uLampBackShadow;
 ${LAY}
 /** Height above the ground near the settlement. Nothing lies below a deck in the clouds. */
 float aboveGround(vec3 p) {
   return uLayHalf > 0.0 ? max(p.y - layAt(p.xz, p.y), 0.0) : p.y < -30.0 ? 60.0 : max(p.y, 0.0);
 }
 
-float tap(highp sampler2DShadow map, vec3 at, float texel) {
+/** Place in the image of one of the four maps of the star. */
+vec3 onShadow(int map, vec3 at) {
+  return vec3((at.xy + vec2(map & 1, map >> 1)) * 0.5, at.z);
+}
+
+float tap(int map, vec3 at, float texel) {
+  at = onShadow(map, at);
+  texel *= 0.5;
   float sum = 0.0;
   for (int y = -1; y <= 1; y++)
     for (int x = -1; x <= 1; x++)
-      sum += texture(map, vec3(at.xy + vec2(x, y) * texel, at.z));
+      sum += texture(uShadow, vec3(at.xy + vec2(x, y) * texel, at.z));
   return sum / 9.0;
 }
 
 /** The same over a wider area, for the map that the eye comes closest to. */
-float tapWide(highp sampler2DShadow map, vec3 at, float texel) {
+float tapWide(int map, vec3 at, float texel) {
+  at = onShadow(map, at);
+  texel *= 0.5;
   float sum = 0.0;
   for (int y = -2; y <= 2; y++)
     for (int x = -2; x <= 2; x++)
-      sum += texture(map, vec3(at.xy + vec2(x, y) * texel * 1.15, at.z));
+      sum += texture(uShadow, vec3(at.xy + vec2(x, y) * texel * 1.15, at.z));
   return sum / 25.0;
 }
 
@@ -198,17 +203,18 @@ float starShadow(vec3 p, vec3 n) {
     float inside = 1.0 - smoothstep(0.82, 0.97, max(border.x, border.y));
     if (inside <= 0.0 || at.z <= 0.0 || at.z >= 1.0) continue;
     float texel = uShadowStep;
-    float s;
-    if (i == 0) s = tapWide(uShadow0, at, texel);
-    else if (i == 1) s = tap(uShadow1, at, texel);
-    else if (i == 2) s = tap(uShadow2, at, texel);
-    else s = tap(uShadow3, at, texel);
+    float s = i == 0 ? tapWide(i, at, texel) : tap(i, at, texel);
     lit += s * inside * open;
     open *= 1.0 - inside;
     if (open < 0.01) break;
   }
   // Beyond all maps, nothing is known to stand in the way.
   return lit + open;
+}
+
+/** Reads one of the two maps of the target room's lamp. */
+float lampTap(float map, vec3 at) {
+  return texture(uLampShadow, vec3((clamp(at.x, 0.0005, 0.9995) + map) * 0.5, at.yz));
 }
 
 /** Share of the target room's lamp that reaches a place inside the room. */
@@ -227,7 +233,7 @@ float lampInside(vec3 p, vec3 n) {
   for (int y = -2; y <= 2; y++)
     for (int x = -2; x <= 2; x++) {
       vec3 tapAt = vec3(q.xy + mat2(1.0, 0.2, -0.2, 1.0) * vec2(x, y) * spread, q.z - 0.003);
-      sum += front ? texture(uLampShadow, tapAt) : texture(uLampBackShadow, tapAt);
+      sum += lampTap(front ? 0.0 : 1.0, tapAt);
     }
   return sum / 25.0;
 }
@@ -248,7 +254,7 @@ float lampReach(vec3 p, vec3 n) {
   for (int y = -2; y <= 2; y++)
     for (int x = -2; x <= 2; x++)
       // Turned by a fifth, so that no two taps meet a straight edge at once and leave stripes.
-      sum += texture(uLampShadow, vec3(q.xy + mat2(1.0, 0.2, -0.2, 1.0) * vec2(x, y) * spread, q.z));
+      sum += lampTap(0.0, vec3(q.xy + mat2(1.0, 0.2, -0.2, 1.0) * vec2(x, y) * spread, q.z));
   float facing = max(dot(n, away) / sqrt(d2), 0.0);
   float fade = 1.0 - smoothstep(900.0, 3600.0, d2);
   return sum / 25.0 * facing * fade / (d2 + 1.0);

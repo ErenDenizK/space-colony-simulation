@@ -38,8 +38,7 @@ ${RAY}
 #define GLOWS 6
 uniform sampler2D uDepth;
 uniform vec3 uForward;
-uniform highp sampler2DShadow uShadow3;
-uniform highp sampler2DShadow uShadow2;
+uniform highp sampler2DShadow uShadow; // four maps in one image, two by two
 uniform mat4 uShadowMatrix[4];
 uniform float uShadowOn;
 uniform vec4 uGlow[GLOWS]; // position, softness
@@ -76,7 +75,7 @@ float farShadow(vec3 p) {
   vec2 border = abs(at.xy - 0.5) * 2.0;
   float inside = 1.0 - smoothstep(0.8, 0.98, max(border.x, border.y));
   if (inside <= 0.0 || at.z >= 1.0 || at.z <= 0.0) return 1.0;
-  return mix(1.0, texture(uShadow3, at), inside);
+  return mix(1.0, texture(uShadow, vec3(at.xy * 0.5 + 0.5, at.z)), inside);
 }
 
 /** 0 near the ground and 1 in orbit, where small lumps of cloud would look like wool. */
@@ -290,8 +289,10 @@ void main() {
     vec3 dust = haze * uHazeAlbedo;
     vec3 direct = starlightAt(height, sine) * farShadow(site);
     vec3 many = scatteredAt(height, sine);
+    // What haze throws straight on is neither scattered nor lost.
+    vec3 straight = dust * 0.75 * uHazeForward;
     vec3 source = uStarLight * (direct * (gas * phaseGas + dust * phaseHaze)
-      + many * (gas + dust * (1.0 - 0.75 * uHazeForward)));
+      + many * (gas + dust - straight) / max(lost - straight, vec3(1e-12)) * lost);
     source += uNight * (gas + haze * dot(uHazeAlbedo, vec3(0.333))) * 0.42;
     vec3 stay = exp(-lost * dt);
     vec3 gained = source * (1.0 - stay) / lost;

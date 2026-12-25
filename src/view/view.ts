@@ -176,6 +176,11 @@ export class ColonyView {
     }
   }
 
+  /** Radius of the planet in the picture, in meters. */
+  get radius(): number {
+    return this.place?.world.look.radius ?? 1;
+  }
+
   /** Homes with a lit front window at this moment. */
   get litHomes(): number {
     return this.lead?.litHomes ?? 0;

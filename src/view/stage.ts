@@ -50,6 +50,7 @@ import {
   type Texture,
 } from 'three';
 import { clamp, lerp, smoothstep } from '../core/math.ts';
+import type { Unseen } from '../core/planet/unseen.ts';
 import { RandomStream } from '../core/random.ts';
 import { lightAtSite, type AirTable, type AirTables } from './air.ts';
 import type { CloudMap } from './clouds.ts';
@@ -336,6 +337,8 @@ export class Stage {
   private exposureNow = 1;
   /** 0 by night, 1 in full daylight. */
   private daylight = 0;
+  /** What no eye can see around this planet, to be drawn into the scene. Null for the usual eye. */
+  unseen: Unseen | null = null;
   /** Called when the picture would look different although nothing was asked of it. */
   onChange: () => void = () => {};
 
@@ -387,10 +390,7 @@ export class Stage {
       uCloud: value(new Vector4()),
       uCloudColor: value(new Vector3()),
       uCloudWorld: value(0),
-      uShadow0: value<Texture | null>(null),
-      uShadow1: value<Texture | null>(null),
-      uShadow2: value<Texture | null>(null),
-      uShadow3: value<Texture | null>(null),
+      uShadow: value<Texture | null>(null),
       uShadowMatrix: value<Matrix4[]>([]),
       uShadowTexel: value(new Vector4()),
       uShadowOn: value(0),
@@ -402,7 +402,6 @@ export class Stage {
       uLampMatrix: value(new Matrix4()),
       uLampShadow: value<Texture | null>(null),
       uLampBackMatrix: value(new Matrix4()),
-      uLampBackShadow: value<Texture | null>(null),
       uPlain: value(new Vector3()),
       uPatch: value(new Vector3()),
       uLava: value(0),
@@ -508,7 +507,7 @@ export class Stage {
       shared: this.shared,
       materials: this.materials,
       materialsFor: (model) => this.materialsOf(model),
-      depthTarget: (size) => this.depthTarget(size),
+      depthTarget: (width, height) => this.depthTarget(width, height),
       shadowSize: this.quality.shadowSize,
       shadows: this.shadowScene,
       ground: this.terrainDepth,
@@ -529,12 +528,12 @@ export class Stage {
     return made;
   }
 
-  private depthTarget(size: number): WebGLRenderTarget {
-    const depthTexture = new DepthTexture(size, size, UnsignedIntType);
+  private depthTarget(width: number, height: number): WebGLRenderTarget {
+    const depthTexture = new DepthTexture(width, height, UnsignedIntType);
     depthTexture.compareFunction = LessEqualCompare;
     depthTexture.minFilter = LinearFilter;
     depthTexture.magFilter = LinearFilter;
-    return new WebGLRenderTarget(size, size, {
+    return new WebGLRenderTarget(width, height, {
       depthTexture,
       format: RedFormat,
       type: UnsignedByteType,

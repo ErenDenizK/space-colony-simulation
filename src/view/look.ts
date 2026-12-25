@@ -8,6 +8,7 @@
  */
 
 import { clamp, exp, lerp, power, smoothstep } from '../core/math.ts';
+import { deriveFooting, type Footing } from '../core/planet/footing.ts';
 import type { Planet } from '../core/planet/parameters.ts';
 import { RandomStream } from '../core/random.ts';
 import {
@@ -126,6 +127,8 @@ export interface Look {
   storm: Rgb;
   cloud: CloudLook;
   ground: GroundLook;
+  /** What the ground feels like underfoot. Its picture has to be drawn from this. */
+  footing: Footing;
   climate: ClimateLook;
   sea: SeaLook;
   star: StarLook | null;
@@ -266,7 +269,7 @@ export function createLook(planet: Planet, facts: PlanetFacts): Look {
   const hazeColor = blendWeighted([
     [scale(dustColor, 0.975), dust + 0.001],
     [[0.992, 0.993, 0.996], mist],
-    [[0.965, 0.83, 0.5], smog],
+    [[0.965, 0.8, 0.4], smog],
     [[0.999, 0.985, 0.9], acid],
     [[0.985, 0.99, 0.998], rime],
   ]);
@@ -289,7 +292,8 @@ export function createLook(planet: Planet, facts: PlanetFacts): Look {
     blendWeighted([
       [[0.95, 0, 0], dust + 0.001],
       [[0.6, 0, 0], mist],
-      [[1.2, 0, 0], smog],
+      // Sunlight makes smog far above the ground, so it hides the blue of the gas below it.
+      [[3.6, 0, 0], smog],
       [[1, 0, 0], acid],
       [[0.6, 0, 0], rime],
     ])[0];
@@ -346,6 +350,7 @@ export function createLook(planet: Planet, facts: PlanetFacts): Look {
     storm: scale(hazeSlope, overhead / hazeHeight),
     cloud,
     ground: floating ? cloudDeckGround(cloudColor, facts) : ground,
+    footing: deriveFooting(parameters, facts),
     climate,
     sea: {
       kind: hasSea ? 'water' : 'none',
