@@ -700,8 +700,8 @@ vec3 mirrored(vec3 light, float share, vec3 ray, float away) {
   ripple *= 0.02 * (1.0 - smoothstep(20.0, 160.0, away));
   vec3 n = normalize(up + vec3(ripple.x, 0.0, ripple.y));
   vec3 way = reflect(ray, n);
-  float cosine = max(dot(-ray, n), 0.0);
-  float fresnel = 0.02 + 0.98 * pow(1.0 - cosine, 5.0);
+  float cosine = clamp(dot(-ray, n), 0.0, 1.0);
+  float fresnel = 0.02 + 0.98 * pow(max(1.0 - cosine, 0.0), 5.0);
   float grow = 1.16;
   float t = 0.12;
   float last = 0.0;

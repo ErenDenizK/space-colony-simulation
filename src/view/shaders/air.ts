@@ -237,7 +237,7 @@ float starShadow(vec3 p, vec3 n) {
   if (uShadowOn < 0.5) return 1.0;
   float lit = 0.0;
   float open = 1.0;
-  float facing = max(dot(n, uStarDirection), 0.0);
+  float facing = clamp(dot(n, uStarDirection), 0.0, 1.0);
   float slant = sqrt(1.0 - facing * facing);
   for (int i = 0; i < 4; i++) {
     float size = uShadowTexel[i];

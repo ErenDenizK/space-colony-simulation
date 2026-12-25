@@ -53,10 +53,12 @@ void main() {
   }
 #endif
   // What stands or walks there has changed the ground. The light knows of it from the same map.
+  bool isBlock = cover.w > 0.5;
+  if (sea > 0.0) at.y += isBlock ? settledLift(position.xz) : settledHeight(position.xz);
   // Blocks lie on the finer mesh too, so they never sink with the coarse one.
-  if (sea > 0.0) at.y += cover.w > 0.5 ? settledLift(position.xz) : settledHeight(position.xz);
   // Near the eye, a finer body takes the place of each block. See near-stones.ts.
-  if (cover.w > 0.5 && distance(position.xz, uBodies.xy) < uBodies.z) at.y -= 40.0;
+  if (isBlock && distance(position.xz, uBodies.xy) < uBodies.z) at.y -= 40.0;
+  if (!isBlock) at.y -= sunken(position.xz);
   gl_Position = projectionMatrix * modelViewMatrix * vec4(at, 1.0);
 }
 `;
@@ -378,7 +380,7 @@ Skin skinOf(vec3 p, vec3 up, vec3 land, float cover, float worn, inout vec3 colo
 
 /** Sky that a wet place mirrors. It is brightest low above the horizon and toward the star. */
 vec3 skyOnWet(vec3 way, vec3 up, vec3 sky) {
-  float low = pow(1.0 - max(dot(way, up), 0.0), 3.0);
+  float low = pow(clamp(1.0 - dot(way, up), 0.0, 1.0), 3.0);
   float near = max(dot(way, uStarDirection), 0.0);
   return sky / PI * (0.8 + 0.9 * low + 2.2 * pow(near, 6.0));
 }
@@ -421,14 +423,14 @@ vec3 answered(Skin skin, vec3 color, vec3 p, vec3 n, vec3 up, vec3 eye, Light li
   }
   if (skin.crust > 0.0) {
     float shine = pow(max(dot(normalize(eye + uStarDirection), n), 0.0), 46.0);
-    float graze = pow(1.0 - max(dot(eye, n), 0.0), 4.0);
+    float graze = pow(clamp(1.0 - dot(eye, n), 0.0, 1.0), 4.0);
     result += skin.crust * (light.beam * skin.lit * shine * 0.34 + skyOnWet(reflect(-eye, n), up, light.sky) * graze * 0.35);
   }
   float damp = uFeel.z * (1.0 - skin.snow) * 0.28 * smoothstep(0.0, 0.3, uFeel.z);
   float film = max(skin.film, damp);
   if (film > 0.01) {
     vec3 calm = normalize(mix(n, up, 0.93 * skin.film));
-    float fresnel = 0.02 + 0.98 * pow(1.0 - max(dot(calm, eye), 0.0), 5.0);
+    float fresnel = 0.02 + 0.98 * pow(clamp(1.0 - dot(calm, eye), 0.0, 1.0), 5.0);
     vec3 way = reflect(-eye, calm);
     vec3 mirrored = skyOnWet(way, up, light.sky) * smoothstep(-0.05, 0.1, dot(way, up));
     float power = mix(26.0, 900.0, skin.film);
@@ -788,7 +790,7 @@ void main() {
     float sine = dot(up, uStarDirection);
     vec3 arriving = uStarLight * starlightAt(altitude, sine);
     float wrap = max(0.0, (dot(n, uStarDirection) + 0.7) / 1.7);
-    float thin = pow(1.0 - max(dot(n, eye), 0.0), 3.0);
+    float thin = pow(clamp(1.0 - dot(n, eye), 0.0, 1.0), 3.0);
     float forward = pow(max(dot(-eye, uStarDirection), 0.0), 6.0);
     result += color / PI * arriving * wrap * 0.5;
     result += arriving * color * thin * forward * 0.35;
@@ -796,10 +798,10 @@ void main() {
 #ifdef SEA
   if (wet * ice > 0.0) {
     // Ice mirrors a little, most of all where the sight line is low.
-    float fresnel = 0.02 + 0.98 * pow(1.0 - max(dot(up, eye), 0.0), 5.0);
+    float fresnel = 0.02 + 0.98 * pow(clamp(1.0 - dot(up, eye), 0.0, 1.0), 5.0);
     vec3 mirrored = reflect(-eye, up);
     float sine = dot(up, uStarDirection);
-    float low = pow(1.0 - max(dot(mirrored, up), 0.0), 3.0);
+    float low = pow(clamp(1.0 - dot(mirrored, up), 0.0, 1.0), 3.0);
     vec3 sky = uStarLight * skyAt(altitude, sine) / PI * (1.0 + 0.7 * low + 1.5 * pow(max(dot(mirrored, uStarDirection), 0.0), 4.0)) + uNight;
     float shine = pow(max(dot(normalize(eye + uStarDirection), up), 0.0), 60.0);
     vec3 sent = wet * ice * 0.22 * fresnel * (sky + uStarLight * starlightAt(altitude, sine) * shine * 0.6);
