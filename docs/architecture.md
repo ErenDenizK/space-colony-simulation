@@ -79,7 +79,7 @@ Shadow maps are fixed to the settlement and not to the camera, so shadows do not
 
 1. Ground and objects, with depth.
 2. Air and clouds at half the size, marched along each ray.
-3. Both joined, with the star's disc.
+3. Both joined.
 4. Glow, exposure, tone curve, edge smoothing, and a trace of noise against banding.
 
 ### The settlement
@@ -101,6 +101,22 @@ A `Town` holds everything about one settlement that the graphics card needs: obj
 ### The descent
 
 `descentPose` maps one number, from 0 in orbit to 1 at the glass, to a place, a direction, and a field of view. The distance shrinks by a constant factor per step. `clearOf` raises the path just enough to pass over the roofs in front of the window, and the picture shifts so that the town lies in its lower third. A test checks that no step jumps.
+
+### The sky
+
+`system.ts` places the star, the neighbors, home, a giant, and the ships around the settled world, in radii of that world. `company.ts` turns those places into bodies with a size, a color, and light. `bodies.ts` draws all of them in one call. A body is a square that faces the eye, and its shader cuts a lit ball out of it. The bodies are drawn after the fixed stars and as far away as anything can be, so hills and roofs cover them and the air lies in front of them. A body never gets smaller than a point, and no size exists at which a disc turns into one.
+
+A giant that covers the star takes away its light everywhere at once, because its shadow is far larger than the moon. By night it is the brighter side of the sky, and the light on walls comes from there.
+
+A real sky would whirl while years go by. The bodies wait at their places instead, and find the new ones within a second when time stops.
+
+### The way out
+
+`outwardPose` goes on where `descentPose` begins. `view.position` runs from 1 at the window through 0 in orbit to −1, where the star, the orbits, and home are in view. The distance grows by a constant factor per step. The eye turns around the world, then around its giant, and at last around the star. A test walks the way for all known worlds and for 50 drawn ones, and checks that the world stays in the picture. When the world is only a few pixels wide, one of the bodies replaces it, and ground, town, and air are not drawn any more.
+
+The picture gives `chart.ts` the places of the orbits, the ships, and the names on the canvas, and it draws them as ordinary elements of the page. `far.ts` says what one reads there. All distances are true. All sizes are too small to see, so bodies are drawn larger, and the page says so.
+
+The way out is closed while two futures share the picture, because they share one sky but not their ships, and while someone's life is followed.
 
 ## Work away from the page
 

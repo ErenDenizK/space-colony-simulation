@@ -276,10 +276,15 @@ const hourSlider = make('input', {
   attributes: { type: 'range', min: '0', max: '240', step: '1', 'aria-label': 'Time of day' },
   on: {
     input: () => {
-      clock = Number(hourSlider.value) / 240;
-      evening = null;
+      const share = Number(hourSlider.value) / 240;
+      // Where the star never moves, the slider moves the neighbors through the days.
+      if (view.skyLength > 0) view.skyDays = share * view.skyLength;
+      else {
+        clock = share;
+        evening = null;
+        view.setMoment(day, clock);
+      }
       showHour();
-      view.setMoment(day, clock);
       dirty = true;
     },
   },
@@ -523,10 +528,17 @@ function buildColonyPage(): void {
 
 function showHour(): void {
   // Far outside, no hour of the day can be seen.
-  const cycle = facts.star !== null && !planet.parameters.tidallyLocked && !isOutside();
+  const days = view.skyLength;
+  const cycle =
+    facts.star !== null && (days > 0 || !planet.parameters.tidallyLocked) && !isOutside();
   hourRow.classList.toggle('open', cycle);
   hourSlider.disabled = !cycle;
-  hourSlider.value = String(Math.round(clock * 240));
+  hourSlider.setAttribute('aria-label', days > 0 ? 'Days in the sky' : 'Time of day');
+  hourSlider.value = String(Math.round((days > 0 ? view.skyDays / days : clock) * 240));
+  if (days > 0) {
+    hourWords.textContent = `Day ${Math.round(view.skyDays)}`;
+    return;
+  }
   const minutes = Math.round(clock * 24 * 6) * 10;
   hourWords.textContent = `${Math.floor(minutes / 60) % 24}:${String(minutes % 60).padStart(2, '0')}`;
 }

@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { Vector3 } from 'three';
 import { derivePlanet } from '../../src/core/planet/physics.ts';
+import { generatePlanet } from '../../src/core/planet/generate.ts';
 import { findPreset } from '../../src/core/planet/presets.ts';
+import { descentPose } from '../../src/view/descent.ts';
+import { outwardPose } from '../../src/view/outward.ts';
 import { createLook } from '../../src/view/look.ts';
 import { drawnRadius } from '../../src/view/bodies.ts';
 import { Surroundings } from '../../src/view/company.ts';
@@ -212,4 +215,60 @@ describe('bodies', () => {
     for (let r = 0; r < 6; r += 0.01)
       expect(drawnRadius(r + 0.01, 1.2) - drawnRadius(r, 1.2)).toBeLessThan(0.0121);
   });
+});
+
+describe('the way out from every world', () => {
+  const worlds = [
+    ...['mars', 'venus', 'trappist-1e', 'starless', 'maren'].map(findPreset),
+    ...Array.from({ length: 50 }, (_, i) => generatePlanet(i + 1)),
+  ];
+  it.each(worlds.map((planet) => [planet.name, planet] as const))(
+    'keeps %s in sight',
+    (_, planet) => {
+      const facts = derivePlanet(planet.parameters);
+      const look = createLook(planet, facts);
+      const one = new Surroundings(planet, facts, look);
+      const { radius } = look;
+      const worst = { aside: 0, step: 0, behind: 0 };
+      for (const aspect of [1.6, 0.46])
+        for (const clock of [0.3, 0.78]) {
+          one.setMoment(0, clock);
+          const way = one.outward(new Vector3(0, -radius - look.floatHeight, 0));
+          const start = descentPose(
+            {
+              window: new Vector3(4, 2, 30),
+              heading: 0.4,
+              orbitHeading: -1.6,
+              radius,
+              airTop: look.airTop,
+              floating: look.cloudWorld,
+              ground: () => 0,
+            },
+            0,
+            aspect,
+          );
+          let before = start;
+          for (let i = 1; i <= 400; i += 1) {
+            const eye = outwardPose(way, start, i / 400, aspect);
+            const to = way.center.clone().sub(eye.position);
+            const away = to.length();
+            worst.step = Math.max(worst.step, eye.position.distanceTo(before.position) / away);
+            before = eye;
+            if (away < 4 * radius) continue;
+            const ahead = eye.target.clone().sub(eye.position).normalize();
+            const right = ahead.clone().cross(eye.up).normalize();
+            const high = Math.tan((eye.fieldOfView * Math.PI) / 360) * to.dot(ahead);
+            if (high <= 0) worst.behind += 1;
+            worst.aside = Math.max(
+              worst.aside,
+              Math.abs(to.dot(right) / high / aspect - eye.shift[0] * 2),
+              Math.abs(to.dot(right.cross(ahead)) / high - eye.shift[1] * 2),
+            );
+          }
+        }
+      expect(worst.behind).toBe(0);
+      expect(worst.aside).toBeLessThan(0.97);
+      expect(worst.step).toBeLessThan(0.09);
+    },
+  );
 });

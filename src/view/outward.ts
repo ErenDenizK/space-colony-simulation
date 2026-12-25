@@ -63,7 +63,7 @@ function farthest(path: OutwardPath, aspect: number): number {
   if (!path.star) return path.radius * LONELY;
   const { high, wide } = halfView(aspect);
   return (
-    path.reach * (1.12 * Math.max(1 / wide, Math.sin(LOOK_DOWN) / high) + 0.6 * Math.cos(LOOK_DOWN))
+    path.reach * (1.12 * Math.max(1 / wide, Math.sin(LOOK_DOWN) / high) + Math.cos(LOOK_DOWN))
   );
 }
 
@@ -110,7 +110,7 @@ export function outwardPose(path: OutwardPath, start: EyePose, u: number, aspect
   const reached = (scale: number): number =>
     (share(scale, distance) - share(scale, from)) / (share(scale, end) - share(scale, from));
   const pivot = center.clone();
-  const toStar = star ? reached(0.55 * end) : 0;
+  const toStar = star ? reached(0.7 * end) : 0;
   if (star) pivot.addScaledVector(star, toStar);
   if (giant) {
     // On a narrow screen the eye turns to the giant later, or its moon would leave the picture.

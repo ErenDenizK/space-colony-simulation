@@ -47,6 +47,11 @@ export interface SystemChart {
 
 export class ColonyView {
   readonly stage: Stage;
+  /**
+   * Days by which the sky is ahead of the town. Where the star never moves, only the neighbors
+   * tell one day from the next, so they have a slider of their own.
+   */
+  skyDays = 0;
   private place: Place | null = null;
   /** The star, the giant, home, and the neighbors of this world. */
   private around: Surroundings | null = null;
@@ -96,6 +101,7 @@ export class ColonyView {
     const facts = derivePlanet(planet.parameters);
     this.place = { planet, facts, world, terrain: terrainOf(world) };
     this.around = new Surroundings(planet, facts, world.look);
+    this.skyDays = 0;
     this.around.setMoment(this.day, this.clock);
     this.stage.setWorld(world);
     this.stage.setStar(starDirection(planet.parameters, facts, this.clock));
@@ -143,14 +149,20 @@ export class ColonyView {
     this.day = day;
     this.clock = clock;
     if (!this.place) return;
-    this.around!.setMoment(day, clock);
     this.stage.setStar(starDirection(this.place.planet.parameters, this.place.facts, clock));
     this.refresh();
   }
 
   /** Moves only the planets to a day. It costs so little that every picture can have its own. */
   setSky(day: number): void {
-    this.around?.setMoment(day, this.clock);
+    this.day = day;
+  }
+
+  /** Days in which every neighbor in this sky comes by, or 0 where the star moves. */
+  get skyLength(): number {
+    const { place, around } = this;
+    if (!place?.planet.parameters.tidallyLocked || !around) return 0;
+    return around.passingDays;
   }
 
   /** Distance to home at this moment, or null where nobody comes from. */
@@ -321,6 +333,8 @@ export class ColonyView {
   advance(seconds: number): boolean {
     this.sinceDrawn += seconds;
     const { playing: wait, calm } = this;
+    const ahead = this.position < 0 ? 0 : this.skyDays;
+    this.around?.setMoment(this.day + ahead, this.clock);
     const circling = this.around?.advance(seconds, { wait, follow: this.position < 0, calm });
     const changing = this.weather(1 - Math.exp(-seconds / WEATHER_SECONDS)) || circling === true;
     // People outside are too small to be seen from high above.

@@ -186,6 +186,13 @@ export class Surroundings {
     return { toStar, plane: planeOf(this.system, toStar, planet.parameters.tidallyLocked) };
   }
 
+  /** Days for two passes of the slowest neighbor, but not more than one can tell apart. */
+  get passingDays(): number {
+    if (this.look.cloudWorld) return 0;
+    const passes = this.system.neighbors.map(({ aheadPerDay }) => TAU / Math.abs(aheadPerDay));
+    return Math.min(60, Math.round(2 * Math.max(0, ...passes)));
+  }
+
   /** Distance to home at this moment, or null where nobody comes from. */
   get homeAu(): number | null {
     const { home, radiusKilometers } = this.system;
