@@ -1,6 +1,6 @@
 /** Tells who lives behind a window, as far as the visitor has come in time. */
 
-import { countOf } from '../core/colony/colony.ts';
+import { countOf, listOf } from '../core/colony/colony.ts';
 import { HOW_THEY_DIE } from '../core/colony/report.ts';
 import { DAYS_PER_YEAR, type ColonyState, type Person } from '../core/colony/types.ts';
 
@@ -9,7 +9,8 @@ export interface Portrait {
   lines: string[];
 }
 
-const HOW_ONE_DIES = {
+/** How one person dies, in words that fit behind "died". */
+export const HOW_ONE_DIES = {
   ...HOW_THEY_DIE,
   accident: 'in an accident at work',
   suffocation: 'when the air ran out',
@@ -25,8 +26,7 @@ function names(state: ColonyState, ids: readonly number[]): string {
   const found = ids
     .map((id) => state.people[id]?.name.split(' ')[0])
     .filter((n) => n !== undefined);
-  if (found.length < 2) return found.join('');
-  return `${found.slice(0, -1).join(', ')} and ${found.at(-1)}`;
+  return listOf(found);
 }
 
 /** What became of the person whose room is empty now. */
@@ -57,6 +57,12 @@ export function farewell(state: ColonyState, id: number, day: number): Portrait 
 /** The life of one person up to a given day, without telling the future. */
 export function portrait(state: ColonyState, id: number, day: number): Portrait {
   const person = state.people[id] as Person;
+  const { end } = person;
+  if (end && end.day <= day) {
+    const then = `in year ${year(end.day)}, at ${Math.floor((end.day - person.bornDay) / DAYS_PER_YEAR)}.`;
+    const how = end.kind === 'left' ? 'Went home by ship' : `Died ${HOW_ONE_DIES[end.cause!]}`;
+    return { name: person.name, lines: [`${how} ${then}`] };
+  }
   const age = Math.floor((day - person.bornDay) / DAYS_PER_YEAR);
   const lines: string[] = [];
   const work = person.occupation && age >= 16 ? `, ${person.occupation}` : '';
@@ -77,15 +83,23 @@ export function portrait(state: ColonyState, id: number, day: number): Portrait 
     });
     if (lost.length > 0) lines.push(`Lost ${names(state, lost)} here.`);
   }
-  for (const bond of person.partners) {
-    if (bond.end !== 'died' || bond.until === null || bond.until > day) continue;
-    const partner = state.people[bond.id]!;
-    // The one who died first is not the one who is widowed.
-    if (partner.end?.day !== bond.until) continue;
-    const then = Math.floor((bond.until - person.bornDay) / DAYS_PER_YEAR);
+  // The one who died first is not the one who is widowed.
+  const lost = person.partners.filter(
+    ({ id, end, until }) => end === 'died' && until! <= day && state.people[id]!.end!.day === until,
+  );
+  const [only] = lost;
+  if (only && lost.length === 1) {
+    const partner = state.people[only.id]!;
+    const then = Math.floor((only.until! - person.bornDay) / DAYS_PER_YEAR);
     lines.push(
-      `Widowed at ${then}. ${partner.name.split(' ')[0]} died ${HOW_ONE_DIES[partner.end.cause!]} in year ${year(bond.until)}.`,
+      `Widowed at ${then}. ${partner.name.split(' ')[0]} died ${HOW_ONE_DIES[partner.end!.cause!]} in year ${year(only.until!)}.`,
     );
-  }
+  } else if (only)
+    lines.push(
+      `Outlived ${countOf(lost.length, 'partner')}: ${names(
+        state,
+        lost.map(({ id }) => id),
+      )}.`,
+    );
   return { name: person.name, lines };
 }

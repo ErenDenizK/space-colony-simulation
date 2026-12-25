@@ -74,7 +74,7 @@ export function planTraffic(
     .sort((a, b) => ways.get(a.house)!.away - ways.get(b.house)!.away);
   for (const stay of byDistance) {
     if (walks.length >= MOST_WALKERS || goals.length === 0) break;
-    if (day < stay.from || day >= stay.to || awakeAtHome(stay.person, clock)) continue;
+    if (day < stay.from || day >= stay.to || awakeAtHome(stay, clock)) continue;
     const home = ways.get(stay.house)!.points;
     const person = state.people[stay.person]!;
     if (day - person.bornDay < 16 * DAYS_PER_YEAR) continue;

@@ -29,6 +29,8 @@ export interface Stay {
   slot: number;
   from: number;
   to: number;
+  /** Set for whoever the eye follows. They are at home whenever they are awake. */
+  followed: boolean;
 }
 
 /**
@@ -61,7 +63,7 @@ export function assignWindows(
     );
     let slot = 0;
     while (busy.has(slot) && slot < HOME_LAMPS - 1) slot += 1;
-    const stay = { ...move, slot };
+    const stay = { ...move, slot, followed: move.person === followed };
     list.push(stay);
     rooms.set(move.house, list);
     stays.push(stay);
@@ -85,14 +87,16 @@ export interface LightInputs {
  * Habits stay the same from day to day. So when years pass quickly, a light
  * goes out only because someone moved, left, or died.
  */
-export function awakeAtHome(person: number, clock: number | null): boolean {
+export function awakeAtHome({ person, followed }: Stay, clock: number | null): boolean {
   const habit = new RandomStream('habit', person);
   const late = habit.normal(0, 0.035);
   const shift = habit.uniform();
   const out = habit.uniform();
   // Without a star, people keep three shifts, so some window is always lit.
+  if (clock === null && followed) return true;
   if (clock === null) return shift > 0.34 && shift < 0.68 ? out < 0.9 : out < 0.12;
   const time = (((clock - late) % 1) + 1) % 1;
+  if (followed) return time > 0.27 && time < 0.95;
   if (time > 0.27 && time < 0.35) return out < 0.8;
   if (time >= 0.35 && time < 0.71) return out < 0.18;
   if (time >= 0.71 && time < 0.95) return out < 0.86;
@@ -143,7 +147,7 @@ export function windowLights(inputs: LightInputs): Float32Array {
     // Whoever has a home leaves its entrance lit, so that the others find it.
     for (let lamp = HOME_LAMPS; lamp < MAX_LAMPS; lamp += 1)
       lights[row * MAX_LAMPS + lamp] = 0.35 + 0.35 * power;
-    if (!awakeAtHome(stay.person, clock)) continue;
+    if (!awakeAtHome(stay, clock)) continue;
     const tone = new RandomStream('lamp', stay.person).between(0.72, 1.12);
     lights[row * MAX_LAMPS + stay.slot] = Math.max(
       lights[row * MAX_LAMPS + stay.slot]!,
