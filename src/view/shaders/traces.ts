@@ -75,6 +75,7 @@ void main() {
   } else if (vKind == 1) {
     float half_ = 0.5 * vShape.x;
     float share = clamp((half_ + 0.15 - abs(vAt.y)) / 0.3, 0.0, 1.0);
+    share = smoothstep(0.0, 1.0, share);
     float off = abs(abs(vAt.x) - 0.5 * vShape.y);
     float track = smoothstep(0.17, 0.1, off);
     float cleats = smoothstep(-0.5, 0.5, sin(vAt.y * 6.2832 / 0.16)) * smoothstep(0.3, 0.8, holds);
@@ -108,6 +109,7 @@ void main() {
     // Many legs have pushed the snow aside. Its walls lean, and what fell in lies trodden below.
     float share = clamp((0.5 * vShape.x + 0.25 - abs(vAt.y)) / 0.5, 0.0, 1.0);
     float off = abs(vAt.x) - 0.5 * vShape.y;
+    share = smoothstep(0.0, 1.0, share);
     high = share * depth * (0.16 * exp(-pow((off - 0.12) / 0.12, 2.0)) - 0.62 * smoothstep(0.1, -0.12, off));
     turned = share * smoothstep(0.1, -0.05, off) * 0.7;
   } else {
@@ -122,7 +124,7 @@ void main() {
     high *= smoothstep(8.0, 5.0, r);
   }
   // Nothing may end at the border of its stamp, or that border would show as a step.
-  vec2 rest = smoothstep(1.0, 0.86, abs(vCorner));
+  vec2 rest = smoothstep(1.0, vKind == 0 ? 0.5 : 0.86, abs(vCorner));
   if (vKind == 1 || vKind == 5) rest.y = 1.0;
   high *= rest.x * rest.y;
   turned *= rest.x * rest.y;

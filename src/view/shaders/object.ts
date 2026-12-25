@@ -486,7 +486,8 @@ void main() {
   float wreck = finishOf() == 1 ? 0.0 : wearOf(state.y).y;
   vec3 at = finishOf() == 1 && uCloudWorld > 0.5 ? vec3(0.0) : slumped(position, wreck, state.z);
   vec4 world = instanceMatrix * vec4(at, 1.0);
-  if (finishOf() == 1) world.y += layAt(world.xz, instanceMatrix[3].y) - instanceMatrix[3].y;
+  // It lies a little lower, or its thin border would draw a line of shade on the ground.
+  if (finishOf() == 1) world.y += layAt(world.xz, instanceMatrix[3].y) - instanceMatrix[3].y - 0.12;
   gl_Position = projectionMatrix * modelViewMatrix * world;
 }
 `;

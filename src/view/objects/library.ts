@@ -4,6 +4,7 @@ import manifest from 'virtual:objects';
 import { decodeCorners } from './corners.ts';
 import type { LevelEntry, ObjectEntry } from './manifest.ts';
 import { meshOf, type Level, type ObjectModel } from './model.ts';
+import { removeStains } from './stains.ts';
 
 /** Reads a file of meshes. Tests read from the disk instead. */
 export type Reader = (file: string) => Promise<ArrayBuffer>;
@@ -50,7 +51,9 @@ async function fetchMesh({ file, start, length }: LevelEntry): Promise<Level['me
     // Nothing is lost for good when the network fails for a moment.
     bytes.catch(() => files.delete(file));
   }
-  return meshOf(decodeCorners(await unpacked((await bytes).slice(start, start + length))));
+  const corners = decodeCorners(await unpacked((await bytes).slice(start, start + length)));
+  removeStains(corners);
+  return meshOf(corners);
 }
 
 function levelOf(entry: LevelEntry): Level {
