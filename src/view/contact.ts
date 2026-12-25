@@ -16,7 +16,9 @@ import {
   type BufferGeometry,
 } from 'three';
 import { clamp, lerp } from '../core/math.ts';
+import { enclosed, SHOULDERS } from './foot.ts';
 import type { ObjectModel } from './objects/model.ts';
+import type { Indoors } from './sills.ts';
 
 /** What touches the ground below one model, in its own space, in meters. */
 export interface Contact {
@@ -30,6 +32,8 @@ export interface Contact {
   /** The same for whatever comes so close to the ground that blown sand closes the gap. */
   awayLow: Float32Array;
   wideLow: Float32Array;
+  /** The distance to what its walls enclose, below 0 inside. */
+  awayInside: Float32Array;
 }
 
 /** What stands on the ground, and how that ground is used. */
@@ -43,6 +47,8 @@ export interface Touching {
   grown: number;
   /** How often somebody walks around it, against the ways of one house to the square. */
   visited: number;
+  /** How high the ground may come inside its walls, or null if it has no floor of its own. */
+  indoors: Indoors | null;
 }
 
 /** Texels along each side of an image. */
@@ -89,8 +95,9 @@ export function contactOf(model: ObjectModel): Contact | null | undefined {
 export const isExact = ({ levels }: ObjectModel): boolean =>
   levels.some(({ error, mesh }) => mesh && error <= EXACT) || levels[0]?.mesh != null;
 
-/** Calls back for all points of the mesh that lie low, no farther apart than `step`. */
-function eachLow(
+/** Calls back for all points of the mesh below a height, no farther apart than `step`. */
+function eachBelow(
+  most: number,
   geometry: BufferGeometry,
   step: number,
   found: (x: number, y: number, z: number) => void,
@@ -104,14 +111,14 @@ function eachLow(
     if (at[b + 1]! > at[c + 1]!) [b, c] = [c, b];
     if (at[a + 1]! > at[b + 1]!) [a, b] = [b, a];
     const [low, high] = [at[a + 1]!, at[c + 1]!];
-    if (low > CLOSES) continue;
+    if (low > most) continue;
     /** Place on an edge at a height, or its end below it. */
     const on = (p: number, q: number, share: number): [number, number] => [
       at[p]! + (at[q]! - at[p]!) * share,
       at[p + 2]! + (at[q + 2]! - at[p + 2]!) * share,
     ];
     // Levels through the triangle are lines from its long edge to one of the short ones.
-    const top = Math.min(high, CLOSES);
+    const top = Math.min(high, most);
     const longest = Math.max(
       Math.hypot(at[a]! - at[c]!, at[a + 1]! - at[c + 1]!, at[a + 2]! - at[c + 2]!),
       Math.hypot(at[a]! - at[b]!, at[a + 1]! - at[b + 1]!, at[a + 2]! - at[b + 2]!),
@@ -146,7 +153,7 @@ function eachLow(
 function measure(geometry: BufferGeometry): Contact | null {
   let [left, right, back, front] = [Infinity, -Infinity, Infinity, -Infinity];
   let isStanding = false;
-  eachLow(geometry, 0.5, (x, y, z) => {
+  eachBelow(SHOULDERS, geometry, 0.5, (x, y, z) => {
     if (y <= TOUCHES) isStanding = true;
     [left, right] = [Math.min(left, x), Math.max(right, x)];
     [back, front] = [Math.min(back, z), Math.max(front, z)];
@@ -159,16 +166,20 @@ function measure(geometry: BufferGeometry): Contact | null {
   const nz = Math.ceil((2 * half[1]) / cell);
   const touches = new Uint8Array(nx * nz);
   const hangs = new Uint8Array(nx * nz);
-  eachLow(geometry, 0.7 * cell, (x, y, z) => {
+  const walls = new Uint8Array(nx * nz);
+  eachBelow(SHOULDERS, geometry, 0.7 * cell, (x, y, z) => {
     const i = Math.floor((x - middle[0] + half[0]) / cell);
     const k = Math.floor((z - middle[1] + half[1]) / cell);
     if (i < 0 || k < 0 || i >= nx || k >= nz) return;
+    walls[k * nx + i] = 1;
+    if (y > CLOSES) return;
     hangs[k * nx + i] = 1;
     if (y <= TOUCHES) touches[k * nx + i] = 1;
   });
   const [away, wide] = distances(touches, nx, nz, cell);
   const [awayLow, wideLow] = distances(hangs, nx, nz, cell);
-  return { middle, half, away, wide, awayLow, wideLow };
+  const [awayInside] = distances(enclosed(walls, nx, nz), nx, nz, cell);
+  return { middle, half, away, wide, awayLow, wideLow, awayInside };
 }
 
 /** For each texel, how far the nearest marked cell is, and half the width of what it belongs to. */
@@ -297,7 +308,7 @@ export class ContactImages {
   texture = imagesOf([]);
   private readonly rows = new Map<Contact, number>();
 
-  /** Returns the number of the image of each contact. */
+  /** Returns the number of the first of the two images of each contact. */
   numbers(contacts: readonly Contact[]): number[] {
     const before = this.rows.size;
     for (const contact of contacts)
@@ -306,20 +317,23 @@ export class ContactImages {
       this.texture.dispose();
       this.texture = imagesOf([...this.rows.keys()]);
     }
-    return contacts.map((contact) => this.rows.get(contact)!);
+    return contacts.map((contact) => 2 * this.rows.get(contact)!);
   }
 }
 
 function imagesOf(contacts: readonly Contact[]): DataArrayTexture {
   const area = CONTACT_SIZE * CONTACT_SIZE;
-  const data = new Uint16Array(Math.max(contacts.length, 1) * area * 4);
-  contacts.forEach(({ away, wide, awayLow, wideLow }, image) => {
-    [away, wide, awayLow, wideLow].forEach((values, channel) => {
+  const depth = Math.max(2 * contacts.length, 1);
+  const data = new Uint16Array(depth * area * 4);
+  contacts.forEach(({ away, wide, awayLow, wideLow, awayInside }, row) => {
+    [away, wide, awayLow, wideLow, awayInside].forEach((values, channel) => {
+      // The last one begins the second image.
       for (let i = 0; i < area; i += 1)
-        data[(image * area + i) * 4 + channel] = DataUtils.toHalfFloat(clamp(values[i]!, -9, 9));
+        data[((2 * row + (channel >> 2)) * area + i) * 4 + (channel & 3)] = DataUtils.toHalfFloat(
+          clamp(values[i]!, -9, 9),
+        );
     });
   });
-  const depth = Math.max(contacts.length, 1);
   const texture = new DataArrayTexture(data, CONTACT_SIZE, CONTACT_SIZE, depth);
   texture.format = RGBAFormat;
   texture.type = HalfFloatType;

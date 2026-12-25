@@ -50,6 +50,7 @@ import {
   type Pad,
 } from './settling.ts';
 import { shipHeightOn, touchdownsOf } from './pad.ts';
+import type { OpenGround } from './sills.ts';
 import { SignRecord, outdoorsOn } from './signs.ts';
 import { directionFromSite, type Terrain } from './terrain.ts';
 import type { TargetWindow, Town } from './town.ts';
@@ -240,6 +241,8 @@ export class ShownColony {
   private lights: Float32Array = new Float32Array(0);
   private shownKey = '';
   private readonly slopes = new Map<Placement, readonly [number, number]>();
+  /** Height of the open ground as its mesh has it, which rounds small humps off. */
+  private openGround: OpenGround = (x, z) => groundAt(this.place.world, this.place.terrain, x, z);
   private pads: readonly Pad[] = [];
   /** Null where no ground is. */
   private readonly nearStones: NearStones | null = null;
@@ -324,6 +327,7 @@ export class ShownColony {
     );
     if (firm) {
       const drawn = drawnGround(world.mesh, FARTHEST_BLOCK);
+      this.openGround = drawn;
       for (const block of this.plan.placements)
         if (block.kind === 'boulder' && Math.hypot(block.x, block.z) > EXACT_WITHIN)
           block.y += drawn(block.x, block.z) - groundAt(world, terrain, block.x, block.z);
@@ -646,6 +650,7 @@ export class ShownColony {
       },
       footing,
       this.traces?.on(day),
+      this.openGround,
     );
     const { way } = tracesAfter((day - neglect.endedDay) / DAYS_PER_YEAR, footing);
     const treading = treadOf(footing);

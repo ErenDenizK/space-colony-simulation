@@ -78,12 +78,14 @@ function variants(source: string): Defines[] {
   if (asks('TORN')) shapes.push({ TORN: '1' });
   if (asks('SEA')) shapes.push({ SEA: '1' });
   if (asks('FINE')) shapes.push({ FINE: '1' }, { FINE: '1', SEA: '1' });
-  for (const layer of ['WAYS', 'SWEPT', 'THAWED', 'PAD', 'HEAPED', 'BOWL', 'CONTACT'])
+  for (const layer of ['WAYS', 'SWEPT', 'THAWED', 'PAD', 'HEAPED', 'BOWL', 'CONTACT', 'SILL'])
     if (asks(layer)) shapes.push({ [layer]: '1' }, { [layer]: '1', CLEARS: '1' });
   if (asks('CONTACT'))
     shapes.push(...['PRESSED', 'VISITED', 'CLOSE'].map((one) => ({ CONTACT: '1', [one]: '1' })));
   if (asks('CLOSE')) shapes.push({ CONTACT: '1', CLOSE: '1', CLEARS: '1' });
   if (asks('BOWL')) shapes.push({ BOWL: '1', WORN: '1' });
+  if (asks('SILL')) shapes.push({ SILL: '1', LIMITS: '1' });
+  if (asks('INDOORS')) shapes.push({ CONTACT: '1', INDOORS: '1' });
   if (asks('EVER')) shapes.push({ SWEPT: '1', CLEARS: '1', EVER: '1' });
   return asks('HOSTED') ? shapes.flatMap((shape) => [shape, { ...shape, HOSTED: '1' }]) : shapes;
 }
@@ -99,7 +101,7 @@ describe('programs for the graphics card', () => {
   it('are all looked at', () => {
     expect(programs.length).toBeGreaterThan(12);
     const known = new Set(
-      'BAR FILM TORN HOSTED SEA NEAR FAR FINE WAYS SWEPT THAWED PAD HEAPED EVER CLEARS SOILED BOWL CONTACT PRESSED VISITED CLOSE WORN defined'.split(
+      'BAR FILM TORN HOSTED SEA NEAR FAR FINE WAYS SWEPT THAWED PAD HEAPED EVER CLEARS SOILED BOWL CONTACT PRESSED VISITED CLOSE WORN SILL LIMITS INDOORS defined'.split(
         ' ',
       ),
     );

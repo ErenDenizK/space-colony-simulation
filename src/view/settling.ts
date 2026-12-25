@@ -18,6 +18,7 @@ import { yearsOf } from './neglect.ts';
 import { objectModel, type ObjectKind } from './objects/catalog.ts';
 import type { ObjectModel } from './objects/model.ts';
 import type { Placement } from './settlement.ts';
+import { indoorsOf, sillsOf, type OpenGround, type Sill } from './sills.ts';
 import type { Lying } from './traces.ts';
 
 /** Something that stands in the wind. Lengths are in meters. */
@@ -82,6 +83,8 @@ export interface Settling {
   obstacles: Obstacle[];
   doorsteps: Doorstep[];
   touching: Touching[];
+  /** How high the ground may lie in front of each window and door. */
+  sills: Sill[];
   /** What disasters have left. */
   traces: readonly Lying[];
   /** Whether the foot of something is only a guess, because its mesh has not arrived. */
@@ -314,11 +317,13 @@ export function settlingOf(
   standing: (row: number) => Standing,
   footing: Footing,
   traces: readonly Lying[] = [],
+  ground: OpenGround = () => 0,
 ): Settling {
   const pads: Pad[] = [];
   const obstacles: Obstacle[] = [];
   const doorsteps: Doorstep[] = [];
   const touching: Touching[] = [];
+  const sills: Sill[] = [];
   const fresh = placements.map(() => 1);
   const vague = new Set<ObjectModel>();
   const { walks, sink } = treadOf(footing);
@@ -346,7 +351,8 @@ export function settlingOf(
     if (contact) {
       const { x, z, heading, scale } = p;
       const visited = left.way * (AROUND[p.kind] ?? SOMETIMES);
-      touching.push({ x, z, heading, scale, contact, grown, visited });
+      const indoors = indoorsOf(p, model, slope, ground);
+      touching.push({ x, z, heading, scale, contact, grown, visited, indoors });
     }
     if (!isStone && !isExact(model)) vague.add(model);
     if (!foot) return;
@@ -363,7 +369,7 @@ export function settlingOf(
         sunk: Math.min(0.6 * sink, 0.06 * foot.height * p.scale),
       });
     const stands = standingOn(p, foot);
-    obstacles.push({
+    const wall: Obstacle = {
       ...stands,
       grown,
       buried: isStone ? 0 : grown * neglect,
@@ -373,10 +379,13 @@ export function settlingOf(
         : SHIELDED.has(p.kind)
           ? shielded * (0.7 + 0.3 * stands.chance)
           : 0,
-    });
-    obstacles.push(...heapsAt(p, model, obstacles.at(-1)!));
+    };
+    obstacles.push(wall, ...heapsAt(p, model, wall));
+    if (isStone) return;
+    const lies = Math.max(0.4 * wall.banked, 0.15 * grown) * wall.height;
+    sills.push(...sillsOf(p, model, slope, ground, used, lies));
   });
-  return { fresh, pads, obstacles, doorsteps, touching, traces, isRough, vague: [...vague] };
+  return { fresh, pads, obstacles, doorsteps, touching, sills, traces, isRough, vague: [...vague] };
 }
 
 /** How wide the bank around a pad is, in meters, where the ground lies so far above or below it. */

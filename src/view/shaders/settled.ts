@@ -9,6 +9,7 @@
  */
 
 import { SHAPE } from '../craters.ts';
+import { SCOOP_RISE, WALL_INSIDE, WALL_RISE } from '../sills.ts';
 import { TRACE_CODES } from '../traces.ts';
 import { CRATER_PROFILE } from './craters.ts';
 
@@ -243,10 +244,18 @@ ${DRIFT_SIZE}
 flat out vec4 vSpot;
 flat out vec4 vSize;
 flat out vec4 vLife;
+#ifdef INDOORS
+flat out float vMost;
+#endif
 void main() {
   vSpot = spot;
   vSize = size;
   vLife = life;
+#ifdef INDOORS
+  // Here, the third number is the direction as an angle, and the fourth how high the ground may lie.
+  vSpot = vec4(spot.xy, sin(spot.z), cos(spot.z));
+  vMost = spot.w;
+#endif
 #if defined(WAYS)
   // From one end of a stretch of the way to the other, with room for its rim.
   vec2 along = normalize(spot.zw - spot.xy + 1e-4);
@@ -256,6 +265,10 @@ void main() {
   vec2 at = spot.xy + corner * (length(size.xy) + 12.0);
 #elif defined(CONTACT)
   vec2 own = (life.xy + corner * size.xy) * size.w;
+  vec2 at = spot.xy + vec2(vSpot.w, -vSpot.z) * own.x + vSpot.zw * own.y;
+#elif defined(SILL)
+  // As far as its sides rise above anything that could lie there.
+  vec2 own = corner * (size.xy + 3.2);
   vec2 at = spot.xy + vec2(spot.w, -spot.z) * own.x + spot.zw * own.y;
 #elif defined(BOWL)
   vec2 at = spot.xy + corner * 3.4;
@@ -309,6 +322,9 @@ in vec2 vAt;
 flat in vec4 vSpot;
 flat in vec4 vSize;
 flat in vec4 vLife;
+#ifdef INDOORS
+flat in float vMost;
+#endif
 layout(location = 0) out vec4 outColor;
 uniform vec4 uTile;
 
@@ -331,6 +347,9 @@ vec4 contactAt(vec2 at) {
   return texture(uContact, vec3((at - vLife.xy) / vSize.xy * 0.5 + 0.5, vSize.z));
 }
 #endif
+
+/** Keeps the ground from lying higher than this. The smaller number counts, so the others are large. */
+void limited(float most) { outColor = vec4(most, 1e4, 1e4, 1e4); }
 
 /** Marks where people walk. The number is 1 in the middle of a way. */
 void trodden(float much) {
@@ -461,6 +480,23 @@ void main() {
   float dug = vLife.y * uPress.z * (1.0 - smoothstep(0.2, 0.6, uTile.z / float(TILE)));
   outColor = vec4(dug * (0.42 * rim * (1.0 + 1.2 * wavy(vAt, 7.0)) - hollow), 0.0, 0.0, 0.0);
 #endif
+#elif defined(SILL)
+  // Whoever lives behind a window digs it out, and throws the soil beside it. See sills.ts.
+  vec2 at = vec2(dot(q, vec2(vSpot.w, -vSpot.z)), dot(q, vSpot.zw));
+#ifdef LIMITS
+  limited(vSize.z + dot(q, vLife.xy) + ${SCOOP_RISE.toFixed(2)} * boxed(at, vSize.xy));
+#else
+  vec2 off = vec2(abs(at.x) - vSize.x - 0.7, at.y - 0.6) + 0.5 * vec2(wavy(vAt, 7.0), wavy(vAt.yx, 5.0));
+  // Most throw it to the same side.
+  float side = (at.x > 0.0) == (vSize.w > 0.5) ? 1.0 : 0.45;
+  off /= vec2(0.55, 0.8);
+  outColor = vec4(vLife.z * side * exp(-dot(off, off)), 0.0, 0.0, 0.0);
+#endif
+#elif defined(INDOORS)
+  // No ground comes up through a floor, however deep a house stands and whatever lies outside.
+  vec2 at = vec2(dot(q, vec2(vSpot.w, -vSpot.z)), dot(q, vSpot.zw)) / vSize.w;
+  float inside = texture(uContact, vec3((at - vLife.xy) / vSize.xy * 0.5 + 0.5, vSize.z + 1.0)).r * vSize.w;
+  limited(vMost + dot(q, vLife.zw) + ${WALL_RISE.toFixed(1)} * max(inside + ${WALL_INSIDE.toFixed(2)}, 0.0));
 #elif defined(CONTACT)
   vec2 right = vec2(vSpot.w, -vSpot.z);
   vec2 at = vec2(dot(q, right), dot(q, vSpot.zw)) / vSize.w;

@@ -15,6 +15,7 @@ import {
   InstancedBufferGeometry,
   LinearFilter,
   MaxEquation,
+  MinEquation,
   Mesh,
   OneFactor,
   OrthographicCamera,
@@ -53,6 +54,7 @@ export const NOTHING: Settling = {
   obstacles: [],
   doorsteps: [],
   touching: [],
+  sills: [],
   traces: [],
   isRough: false,
   vague: [],
@@ -80,6 +82,8 @@ export class GroundMap {
   /** What each foot of a thing does to the ground: drifts, a wall of what gave way, and steps. */
   private readonly feet: readonly Mesh[];
   private readonly bowls: readonly Mesh[];
+  private readonly sills: readonly Mesh[];
+  private readonly indoors: Mesh;
   private readonly contacts = new ContactImages();
   private readonly contactImages: IUniform<ContactImages['texture']> = {
     value: this.contacts.texture,
@@ -125,20 +129,25 @@ export class GroundMap {
     const layer = (
       order: number,
       defines: Record<string, number>,
-      blend: 'adds' | 'clears' | 'joins',
+      blend: 'adds' | 'clears' | 'joins' | 'limits',
     ): Mesh => {
       const shape = new RawShaderMaterial({
         glslVersion: GLSL3,
         vertexShader: SETTLING_VERTEX,
         fragmentShader: SETTLING_FRAGMENT,
         uniforms,
-        defines: { ...defines, TILE: size, ...(blend === 'clears' && { CLEARS: 1 }) },
+        defines: {
+          ...{ ...defines, TILE: size },
+          ...(blend === 'clears' && { CLEARS: 1 }),
+          ...(blend === 'limits' && { LIMITS: 1 }),
+        },
         depthTest: false,
         depthWrite: false,
         transparent: true,
         blending: CustomBlending,
         // Drifts add up. Where two ways meet, the ground is not pressed twice.
-        blendEquation: blend === 'joins' ? MaxEquation : AddEquation,
+        blendEquation:
+          blend === 'joins' ? MaxEquation : blend === 'limits' ? MinEquation : AddEquation,
         blendSrc: blend === 'clears' ? ZeroFactor : OneFactor,
         blendDst: blend === 'clears' ? SrcColorFactor : OneFactor,
         blendSrcAlpha: blend === 'clears' ? ZeroFactor : OneFactor,
@@ -178,6 +187,9 @@ export class GroundMap {
       layer(4, { BOWL: 1 }, 'adds'),
       layer(5.2, { BOWL: 1, WORN: 1 }, 'joins'),
     ];
+    // Last of all, so that nothing lies over a sill or a floor that comes after them.
+    this.sills = [layer(4, { SILL: 1 }, 'adds'), layer(9, { SILL: 1 }, 'limits')];
+    this.indoors = layer(9, { CONTACT: 1, INDOORS: 1 }, 'limits');
   }
 
   /** Pieces of all ways on which people go, for whoever draws their prints. */
@@ -206,7 +218,7 @@ export class GroundMap {
     { height, reach, snow }: Bank,
     { sink, walks, bowl }: Treading,
   ): void {
-    const { pads, obstacles, doorsteps, touching, traces } = settling;
+    const { pads, obstacles, doorsteps, touching, sills, traces } = settling;
     this.press.value.set(sink, walks, bowl);
     this.standing = settling;
     this.rain.value = rain;
@@ -254,6 +266,28 @@ export class GroundMap {
     );
     const images = this.contacts.numbers(touching.map(({ contact }) => contact));
     this.contactImages.value = this.contacts.texture;
+    fill(
+      this.sills,
+      sills.map(({ x, z, heading, halfWidth, halfDepth, most, slope, heap }) => [
+        ...[x, z, Math.sin(heading), Math.cos(heading)],
+        ...[halfWidth, halfDepth, most, Math.abs(x * 0.37 + z * 0.61) % 1],
+        ...[...slope, heap, 0],
+      ]),
+    );
+    fill(
+      [this.indoors],
+      touching.flatMap(({ x, z, heading, scale, contact, indoors }, i) =>
+        indoors
+          ? [
+              [
+                ...[x, z, heading, indoors.most],
+                ...[...contact.half, images[i]!, scale],
+                ...[...contact.middle, ...indoors.slope],
+              ],
+            ]
+          : [],
+      ),
+    );
     fill(
       this.feet,
       touching.map(({ x, z, heading, scale, contact, grown, visited }, i) => [

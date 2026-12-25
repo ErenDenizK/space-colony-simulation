@@ -22,7 +22,7 @@ export interface Foot {
 
 const CELL = 0.3;
 const KNEES = 0.55;
-const SHOULDERS = 1.3;
+export const SHOULDERS = 1.3;
 /** A row of cells belongs to the box if it holds this share of what the fullest rows hold. */
 const FULL = 0.45;
 /** Share of the wind that a floor on posts still stops. The rest blows sand through below it. */
@@ -209,7 +209,7 @@ function fullSpan(counts: Float64Array): [number, number] {
 }
 
 /** Marks the walls and what has walls on at least three sides, since a door may stand open. */
-function enclosed(wall: Uint8Array, nx: number, nz: number): Uint8Array {
+export function enclosed(wall: Uint8Array, nx: number, nz: number): Uint8Array {
   const sides = new Uint8Array(wall.length);
   const sweep = (start: number, step: number, count: number): void => {
     let behind = 0;
