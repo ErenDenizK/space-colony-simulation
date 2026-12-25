@@ -45,6 +45,9 @@ uniform float uExposure;
 /** Brightness, as the eye sees it, that lit haze only approaches: near the ground and from orbit. */
 const vec2 GLOW_LIMIT = vec2(0.011, 0.05);
 uniform float uGlowBoost;
+uniform vec4 uCrater; // middle of the lava lake that the town sees, and its radius, or 0
+uniform vec3 uCraterLean; // way that its steam drifts for each meter it rises
+uniform vec3 uCraterLight; // what the lake gives off
 in vec2 vUv;
 layout(location = 0) out vec4 outLight;
 layout(location = 1) out vec4 outKept;
@@ -139,6 +142,53 @@ void gatherTown() {
     sum += weight;
   }
   if (sum > 0.0) townAt /= sum;
+}
+
+#define PUFFS 9
+/**
+ * Steam over a lava lake. It stands over the mountain by day, and by night the lake lights it from
+ * below. Each puff is a soft ball, whose share on a ray has a closed form.
+ */
+Cloud plumeOf(vec3 ray, float t1) {
+  Cloud plume;
+  plume.at = 1e9;
+  plume.light = vec3(0.0);
+  plume.kept = 1.0;
+  vec3 to = uCrater.xyz - uEye;
+  float lake = uCrater.w;
+  float ahead = dot(to, ray);
+  // Most rays pass far beside it.
+  if (lake <= 0.0 || length(to - ray * ahead) > lake * 14.0) return plume;
+  vec3 up = normalize(uCrater.xyz - uCenter);
+  float thick = 0.0;
+  vec3 light = vec3(0.0);
+  for (int k = 0; k < PUFFS; k++) {
+    float share = (float(k) + 0.4) / float(PUFFS);
+    float rise = lake * (0.1 + 6.4 * share);
+    vec3 middle = to + up * rise + uCraterLean * rise * (0.25 + share);
+    float size = lake * (0.5 + 1.7 * share);
+    float along = dot(middle, ray);
+    vec3 beside = ray * along - middle;
+    float near = exp(-dot(beside, beside) / (size * size)) * smoothstep(-0.7, 0.7, (t1 - along) / size);
+    if (near < 0.002 || along < 0.0) continue;
+    vec3 q = uEye + ray * along + uDrift * 2.0;
+    float rough = texture(uNoise, q / (lake * 5.2)).g * 0.65 + texture(uNoise, q / (lake * 1.7)).a * 0.35;
+    float part = 2.1 * near * (1.0 - share) * smoothstep(0.3, 0.68, rough + 0.3 * near - 0.12 * share);
+    vec3 p = uEye + ray * along - uCenter;
+    float height = length(p) - uRadius;
+    float sine = dot(p, uStarDirection) / length(p);
+    // The side toward the star is brighter.
+    float side = 0.5 + 0.5 * dot(normalize(beside * sqrt(near) - ray * size * 0.5), uStarDirection);
+    vec3 day = uStarLight * (starlightAt(height, sine) * 0.26 * (0.3 + side) + skyAt(height, sine) / PI * 0.8);
+    float gap = rise / (lake * 1.5);
+    light += part * (day + uNight * 0.7 + uCraterLight / (1.0 + gap * gap));
+    thick += part;
+  }
+  if (thick <= 0.0) return plume;
+  plume.at = ahead;
+  plume.kept = exp(-thick);
+  plume.light = light / thick * (1.0 - plume.kept);
+  return plume;
 }
 
 Cloud marchCloud(vec3 from, vec3 ray, float t0, float t1, float cosine) {
@@ -263,6 +313,8 @@ void main() {
     }
   }
 
+  Cloud plume = plumeOf(ray, t1);
+
   // Steps crowd near an eye inside the air and spread evenly for an eye outside it.
   float height0 = length(from) - uRadius;
   float crowd = mix(2.1, 1.0, smoothstep(0.15, 1.0, height0 / uAirTop));
@@ -309,6 +361,13 @@ void main() {
       light += kept * gained * (1.0 - share) * second.kept;
       kept *= stay * second.kept;
       second.at = 1e9;
+    } else if (plume.at < tb) {
+      float share = clamp((plume.at - ta) / max(dt, 1e-3), 0.0, 1.0);
+      light += kept * gained * share;
+      light += kept * pow(stay, vec3(share)) * plume.light;
+      light += kept * gained * (1.0 - share) * plume.kept;
+      kept *= stay * plume.kept;
+      plume.at = 1e9;
     } else {
       light += kept * gained;
       kept *= stay;

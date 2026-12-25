@@ -50,7 +50,7 @@ export interface GroundLook {
   /** Frost or snow at the settlement: 0 is bare, 1 covers everything flat. */
   frost: number;
   frostColor: Rgb;
-  /** How much molten rock shows in the basins, from 0 to 1. */
+  /** How lively the volcanoes are, from 0 to 1. Above 0, molten rock shows on them. */
   lava: number;
   /** Cracks between plates of ice, stained by what comes up through them. */
   seamColor: Rgb;
