@@ -34,7 +34,10 @@ describe('pointing at the picture', () => {
   it('means the nearest building under the pointer', () => {
     const things = [house(1, 0, 0), house(2, 0, 30)];
     expect(askAt(camera, at(0, 2, 32), things)).toEqual({ kind: 'structure', structure: 2 });
-    expect(askAt(camera, at(0, 2, 32), [house(1, 0, 0)])).not.toBe(null);
+    expect(askAt(camera, at(0, 3, 0), [house(1, 0, 0)])).toEqual({
+      kind: 'structure',
+      structure: 1,
+    });
     expect(askAt(camera, at(20, 2, 0), things)).toBe(null);
   });
 

@@ -6,6 +6,7 @@
  */
 
 import { countOf, listOf, structureName } from '../core/colony/colony.ts';
+import { isAlone } from '../core/colony/ties.ts';
 import {
   DAYS_PER_YEAR,
   type ColonyState,
@@ -34,8 +35,6 @@ const TRADES: Record<Occupation, string> = {
   builder: 'builds the houses',
 };
 const SMALL = ['Nobody', 'One person', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight'];
-/** From this many days on, a time is told in years. */
-const LONG_AGO = 1.5 * DAYS_PER_YEAR;
 
 const yearOf = (day: number): number => Math.floor(day / DAYS_PER_YEAR);
 const firstName = ({ name }: Person): string => name.split(' ')[0]!;
@@ -49,13 +48,21 @@ const isHere = ({ arrivedDay, bornDay, end }: Person, day: number): boolean =>
 /** A stretch of time in the unit that says it best. */
 function span(days: number): string {
   if (days < 100) return countOf(Math.max(1, Math.round(days)), 'day');
-  if (days < LONG_AGO) return countOf(Math.round(days / 30.4), 'month');
+  if (days < DAYS_PER_YEAR) return countOf(Math.floor(days / 30.4), 'month');
   return countOf(Math.floor(days / DAYS_PER_YEAR), 'year');
 }
 const ago = (days: number): string => (days < 1 ? 'today' : `${span(days)} ago`);
 
-/** What somebody is to a person, in one word, or null if they are not family. */
-export function wordFor(person: Person, other: Person, day: number): string | null {
+/**
+ * What somebody is to a person on a day, in one word, or null for strangers. `wordFor` in `ties.ts`
+ * knows no day, and would tell of friends and partners before they are.
+ */
+export function wordOn(
+  { ties }: ColonyState,
+  person: Person,
+  other: Person,
+  day: number,
+): string | null {
   const [woman, man] = [other.female, !other.female];
   if (person.children.includes(other.id)) return woman ? 'daughter' : 'son';
   if (person.parents?.includes(other.id)) return woman ? 'mother' : 'father';
@@ -64,7 +71,12 @@ export function wordFor(person: Person, other: Person, day: number): string | nu
     ({ id, from, until, end }) =>
       id === other.id && from <= day && (until === null || until > day || end === 'died'),
   );
-  return isPartner ? 'partner' : null;
+  if (isPartner) return 'partner';
+  const isFriend = person.friends.some((id) => {
+    const { a, b, from } = ties.friendships[id]!;
+    return from <= day && (a === other.id || b === other.id);
+  });
+  return isFriend ? 'friend' : null;
 }
 
 /** Writes the sentences of one day of one record. */
@@ -81,18 +93,10 @@ class Words {
     return this.state.people[id]!;
   }
 
-  /** "his mother Mei", or the whole name of somebody who is no family. */
+  /** "his mother Mei", or the whole name of a stranger. */
   private relative(person: Person, other: Person): string {
-    const word = wordFor(person, other, this.day);
+    const word = wordOn(this.state, person, other, this.day);
     return word ? `${person.female ? 'her' : 'his'} ${word} ${firstName(other)}` : other.name;
-  }
-
-  /** Whether somebody has nobody of their closest family here. */
-  private isAlone(person: Person): boolean {
-    return !this.state.people.some(
-      (other) =>
-        other !== person && isHere(other, this.day) && wordFor(person, other, this.day) !== null,
-    );
   }
 
   private place(structure: number): string {
@@ -138,12 +142,12 @@ class Words {
       }
       case 'visit': {
         const where = this.place((to as { structure: number }).structure);
-        if (wordFor(person, target!, day) !== null) {
+        if (wordOn(this.state, person, target!, day) !== null) {
           const whom = `${this.relative(person, target!)} in ${where}${company}`;
           return `${name} ${homeward ? 'was with' : 'visits'} ${whom}.`;
         }
         const [host] = others;
-        return `${name} ${goes} ${where}${company}. ${firstName(host!)}’s ${wordFor(host!, target!, day) ?? 'family'} ${firstName(target!)} lives there.`;
+        return `${name} ${goes} ${where}${company}. ${firstName(host!)}’s ${wordOn(this.state, host!, target!, day) ?? 'family'} ${firstName(target!)} lives there.`;
       }
       case 'square': {
         const [mate] = others;
@@ -157,8 +161,8 @@ class Words {
       }
       case 'home':
         return `${name} goes home to ${this.place(home)}${company}.${
-          ageOn(person, day) >= GROWN && this.isAlone(person)
-            ? ` Nobody of ${person.female ? 'her' : 'his'} family lives here.`
+          ageOn(person, day) >= GROWN && isAlone(this.state, person, day)
+            ? ` ${person.female ? 'She' : 'He'} has no family here, and no friend.`
             : ''
         }`;
     }

@@ -7,6 +7,7 @@
  */
 
 import type { Stone } from '../core/colony/stones.ts';
+import { tiesOf, type Tie } from '../core/colony/ties.ts';
 import {
   DAYS_PER_YEAR,
   type ColonyState,
@@ -89,10 +90,14 @@ const REMEMBERED_DAYS = 10;
 /** Days around a landing or a departure. */
 const SHIP_DAYS = 20;
 const NEWBORN_DAYS = 20;
+/** How much the dead have to have meant to those who come in later years. */
+const CLOSE = 0.5;
 /** Most people who walk together. */
 const MOST_TOGETHER = 3;
-/** Share of those who are out on an evening and would visit their family (invented). */
+/** Share of those who are out on an evening and would visit somebody (invented). */
 const VISITS = 0.35;
+/** They visit one of so many who are closest to them. */
+const VISITED = 3;
 /** Shares of people who are on their way to work, by whether their work is outside (invented). */
 const OUTDOOR_WAYS = 0.42;
 const INDOOR_WAYS = 0.12;
@@ -231,10 +236,22 @@ export class ErrandRecord {
   private readonly stones: readonly Stone[];
 
   private readonly state: ColonyState;
+  /** By the dead, who mattered to them on their last day. */
+  private readonly mourners = new Map<number, Tie[]>();
 
   constructor(state: ColonyState, stones: readonly Stone[]) {
     this.state = state;
     this.stones = stones;
+  }
+
+  /** Those who were close to somebody at the end and spoke with them, the closest first. */
+  private mournersOf(dead: Person): Tie[] {
+    let ties = this.mourners.get(dead.id);
+    if (!ties) {
+      ties = tiesOf(this.state, dead.id, dead.end!.day - 1).filter(({ speaking }) => speaking);
+      this.mourners.set(dead.id, ties);
+    }
+    return ties;
   }
 
   /**
@@ -276,7 +293,10 @@ export class ErrandRecord {
     return { errands, idle, living: here.people.length };
   }
 
-  /** Those who lost somebody, in the weeks after the burial and on the day of every later year. */
+  /**
+   * Family and friends of the dead in the weeks after the burial, and on the day of every later year
+   * the one who was closest to them of all who are still here.
+   */
   private toStones(here: Here, errands: Errand[]): void {
     const { day } = here;
     for (let i = this.stones.length - 1; i >= 0; i -= 1) {
@@ -286,19 +306,13 @@ export class ErrandRecord {
       const since = day - dead.end!.day;
       const isNew = day - setDay < NEW_STONE_DAYS;
       if (!isNew && !(since > 300 && sinceDayOfYear(since) < REMEMBERED_DAYS)) continue;
-      const kin = new Set<number>();
-      for (const { id: other, until, end } of dead.partners)
-        if (end === 'died' && until === dead.end!.day) kin.add(other);
-      for (const parent of dead.parents ?? []) kin.add(parent);
-      if (isNew) {
-        for (const child of dead.children) kin.add(child);
-        for (const parent of dead.parents ?? [])
-          for (const child of here.person(parent).children) if (child !== id) kin.add(child);
-      }
+      const left = this.mournersOf(dead).filter(({ person }) => here.isHere(person));
+      const [closest] = left;
+      const come = isNew ? left : closest && closest.strength >= CLOSE ? [closest] : [];
       const groups = new Map<number, Person[]>();
-      for (const other of kin) {
+      for (const { person: other } of come) {
         const person = here.person(other);
-        if (!here.isHere(other) || !here.isFree(person) || here.age(person) < WALKS_ALONG) continue;
+        if (!here.isFree(person) || here.age(person) < WALKS_ALONG) continue;
         if (!within(here.hour(person), 0.4, 0.9)) continue;
         const home = here.homeOf(person)!;
         groups.set(home, [...(groups.get(home) ?? []), person]);
@@ -434,7 +448,10 @@ export class ErrandRecord {
     }
   }
 
-  /** Whoever is not at home in the evening sees family in another house, or walks with a partner. */
+  /**
+   * Whoever is not at home in the evening sees somebody close in another house, or walks with a
+   * partner. Nobody visits a person whom they don't speak to.
+   */
   private inTheEvening(here: Here, errands: Errand[], dares: (person: Person) => boolean): void {
     const goesOut = (person: Person): boolean =>
       here.isFree(person) &&
@@ -447,15 +464,23 @@ export class ErrandRecord {
       const home = here.homeOf(person)!;
       const partner = here.partnerOf(person);
       const mate = partner && goesOut(partner) && here.homeOf(partner) === home ? partner : null;
-      const family = [...(person.parents ?? []), ...person.children].filter((id) => {
-        if (!here.isHere(id)) return false;
-        const other = here.person(id);
-        const house = here.homeOf(other);
-        return here.age(other) >= GROWN && house !== undefined && house !== home;
-      });
-      const isVisit = luckOutside(person.id) < VISITS;
-      if (family.length > 0 && (isVisit || mate)) {
-        const about = choiceOf(person.id, family);
+      const close =
+        luckOutside(person.id) < VISITS
+          ? tiesOf(this.state, person.id, here.day)
+              .filter(({ person: id, speaking }) => {
+                const other = here.person(id);
+                const house = here.homeOf(other);
+                return (
+                  speaking && here.age(other) >= GROWN && house !== undefined && house !== home
+                );
+              })
+              .slice(0, VISITED)
+          : [];
+      if (close.length > 0) {
+        const about = choiceOf(
+          person.id,
+          close.map((tie) => tie.person),
+        );
         errands.push({
           kind: 'visit',
           people: here.take([person, ...(mate ? [mate] : [])]),

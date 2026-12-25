@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { runColony } from '../../src/core/colony/engine.ts';
 import { stonesOf } from '../../src/core/colony/stones.ts';
+import { tiesOf } from '../../src/core/colony/ties.ts';
 import type { ColonyState } from '../../src/core/colony/types.ts';
 import { createExperiment } from '../../src/core/experiment.ts';
 import { PRESETS } from '../../src/core/planet/presets.ts';
@@ -58,12 +59,12 @@ describe('errands', () => {
         const dead = person(about!);
         expect(dead.end!.kind).toBe('died');
         expect(dead.end!.day).toBeLessThan(day);
-        const isKin = (id: number): boolean =>
-          dead.partners.some((bond) => bond.id === id) ||
-          dead.parents?.includes(id) === true ||
-          dead.children.includes(id) ||
-          (dead.parents ?? []).some((parent) => person(id).parents?.includes(parent));
-        expect(people.every(isKin)).toBe(true);
+        const close = tiesOf(mars, about!, dead.end!.day - 1).filter(({ speaking }) => speaking);
+        expect(close.map((tie) => tie.person)).toEqual(expect.arrayContaining([...people]));
+        if (kind === 'old stone') {
+          expect(people).toHaveLength(1);
+          expect(close.find((tie) => isHere(tie.person, day))!.person).toBe(first);
+        }
       } else if (kind === 'from the ship') expect(day - who.arrivedDay).toBeLessThan(20);
       else if (kind === 'to the ship') expect(who.end!.day - day).toBeLessThan(20);
       else if (kind === 'repair') {
@@ -80,7 +81,8 @@ describe('errands', () => {
         expect(pupils.length).toBeGreaterThan(0);
         if (age(first, day) >= GROWN) expect(pupils.some((id) => age(id, day) < 9)).toBe(true);
       } else if (kind === 'visit') {
-        expect([...(who.parents ?? []), ...who.children]).toContain(about);
+        const tie = tiesOf(mars, first, day).find((one) => one.person === about);
+        expect(tie?.speaking).toBe(true);
         expect(homeOf(about!, day)).toBe(goal!.id);
       } else if (kind === 'square')
         expect(

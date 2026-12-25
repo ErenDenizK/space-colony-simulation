@@ -111,9 +111,10 @@ A visitor can follow one person. The way down then ends at their window: when th
 
 ### Errands
 
-Nobody walks outside without a reason, and the record holds it. `errands.ts` finds the reasons of any day in the finished run, so a day has the same errands whether a visitor plays, plays back, or jumps. Each person follows the first reason that they have: a new stone, a stone on the day of the year, the ship, something broken, a newborn, school, family in another house, a partner to walk with, and work.
+Nobody walks outside without a reason, and the record holds it. `errands.ts` finds the reasons of any day in the finished run, so a day has the same errands whether a visitor plays, plays back, or jumps. Each person follows the first reason that they have: a new stone, a stone on the day of the year, the ship, something broken, a newborn, school, somebody close in another house, a partner to walk with, and work.
 
 - **What is true and what is read into it.** That somebody lost a brother 26 days ago is in the record. That they are on the way at this very hour is how the picture reads it, as for the lamps in the rooms. No event may follow from it.
+- **Who mourns and who is visited** comes from `ties.ts`. Family and friends who still spoke with the dead go to the new stone. On the day of every later year it is one person, the closest who is left. Nobody visits a person whom they don't speak to.
 - **Nobody is in two places.** Whoever is on an errand is not in a room and not on the bench, and whoever is followed stays at the window.
 - **Places.** `ways.ts` knows every place that people go to: doors, the stair of the ship, the square, and the front of every stone, with a way through the gaps of the field. A way between two places follows both of their paths and crosses over where they meet.
 - **Figures outlast errands.** At the speed of the telling, a month passes in the blink of an eye, and a walk through the town takes a hundred years. So `traffic.ts` keeps figures, and four times a second it finds out whom each of them can be now: somebody with the same errand, somebody on the same way, or a resident of the house that they walk to. A figure comes out of a door and goes in at a door. Only when hardly anybody is alive does one vanish on its way.

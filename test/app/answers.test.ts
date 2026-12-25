@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { answerTo, wordFor } from '../../src/app/answers.ts';
+import { answerTo, wordOn } from '../../src/app/answers.ts';
 import { runColony } from '../../src/core/colony/engine.ts';
 import { stonesOf } from '../../src/core/colony/stones.ts';
 import { DAYS_PER_YEAR } from '../../src/core/colony/types.ts';
@@ -47,14 +47,18 @@ describe('answers', () => {
       for (const id of person.parents ?? []) {
         const parent = state.people[id]!;
         const day = person.bornDay;
-        expect(wordFor(person, parent, day)).toBe(parent.female ? 'mother' : 'father');
-        expect(wordFor(parent, person, day)).toBe(person.female ? 'daughter' : 'son');
+        expect(wordOn(state, person, parent, day)).toBe(parent.female ? 'mother' : 'father');
+        expect(wordOn(state, parent, person, day)).toBe(person.female ? 'daughter' : 'son');
       }
     const [couple] = state.people.flatMap(({ id, partners }) => partners.map((bond) => [id, bond]));
     const [id, bond] = couple as [number, { id: number; from: number }];
     const [one, other] = [state.people[id]!, state.people[bond.id]!];
-    expect(wordFor(one, other, bond.from)).toBe('partner');
-    expect(wordFor(one, other, bond.from - 1)).toBe(null);
+    expect(wordOn(state, one, other, bond.from)).toBe('partner');
+    expect(wordOn(state, one, other, bond.from - 1)).not.toBe('partner');
+    const { a, b, from } = state.ties.friendships.at(-1)!;
+    const [first, second] = [state.people[a]!, state.people[b]!];
+    expect(wordOn(state, first, second, from)).not.toBe(null);
+    expect(wordOn(state, first, second, from - 1)).not.toBe('friend');
   });
 
   it('tell of every stone, and of every building on any day', () => {
