@@ -558,6 +558,9 @@ uniform sampler2D uDepth;
 uniform vec3 uForward;
 uniform vec3 uStarDirection;
 uniform vec3 uStarDisc;
+uniform mat4 uToClip; // from a place relative to the eye
+uniform vec3 uCenter;
+uniform float uExposure;
 uniform float uStarRadius;
 uniform vec3 uNight;
 uniform highp sampler3D uNoise;
@@ -582,6 +585,59 @@ vec3 galaxy(vec3 ray) {
   float clumps = 0.7 + 0.9 * (fine.r * 0.6 + wide.b * 0.4 - 0.4);
   vec3 tint = mix(vec3(0.75, 0.85, 1.1), vec3(1.25, 1.0, 0.8), toCore * toCore * disc);
   return dot(uNight, vec3(0.333)) * tint * disc * clumps * (1.0 - 0.8 * dust) * (0.35 + 1.5 * toCore * toCore);
+}
+
+/** Where a place stands in the picture, and how far along the view axis. */
+vec3 seenAt(vec3 p) {
+  vec4 clip = uToClip * vec4(p - uEye, 1.0);
+  return vec3(clip.xy / clip.w * 0.5 + 0.5, clip.w);
+}
+
+/**
+ * Standing water shows what stands behind it: houses, lit windows, and the clouds. It is looked up
+ * in the picture itself. What the picture does not hold keeps the plain sky that the ground drew.
+ */
+vec3 mirrored(vec3 light, float share, vec3 ray, float away) {
+  vec3 p = uEye + ray * away;
+  vec3 up = normalize(p - uCenter);
+  // Wind keeps shallow water from lying quite still.
+  vec2 ripple = textureLod(uNoise, vec3(p.xz * vec2(1.1, 1.7), 0.5), 0.0).rg - 0.5;
+  ripple *= 0.02 * (1.0 - smoothstep(20.0, 160.0, away));
+  vec3 n = normalize(up + vec3(ripple.x, 0.0, ripple.y));
+  vec3 way = reflect(ray, n);
+  float cosine = max(dot(-ray, n), 0.0);
+  float fresnel = 0.02 + 0.98 * pow(1.0 - cosine, 5.0);
+  float grow = 1.16;
+  float t = 0.12;
+  float last = 0.0;
+  for (int i = 0; i < 46; i++) {
+    vec3 at = seenAt(p + way * t);
+    if (at.z <= uClip.x || any(greaterThan(abs(at.xy - 0.5), vec2(0.5)))) break;
+    float there = axisDistance(texture(uDepth, at.xy).r);
+    if (at.z > there + 0.02 && at.z < there + max(3.0, (t - last) * 2.0)) {
+      float a = last;
+      float b = t;
+      for (int k = 0; k < 6; k++) {
+        float middle = 0.5 * (a + b);
+        vec3 half_ = seenAt(p + way * middle);
+        if (half_.z > axisDistance(texture(uDepth, half_.xy).r)) b = middle;
+        else a = middle;
+      }
+      vec4 found = texture(uScene, seenAt(p + way * b).xy);
+      return light * (1.0 - share) + min(found.rgb, vec3(60.0 / uExposure)) * fresnel * min(found.a, 1.0) * smoothstep(0.0, 0.3, share);
+    }
+    last = t;
+    t = t * grow + 0.05;
+  }
+  // Nothing stands in the way. Clouds are seen where the picture holds that part of the sky.
+  vec3 at = seenAt(uEye + way * 1000.0);
+  vec2 inside = smoothstep(vec2(0.0), vec2(0.12), 0.5 - abs(at.xy - 0.5));
+  float held = at.z > 0.0 ? inside.x * inside.y : 0.0;
+  if (held > 0.0) {
+    vec4 sky = texelFetch(uAirLight, ivec2(at.xy * uAirSize), 0);
+    if (sky.a > 50000.0) return mix(light, light * (1.0 - share) + sky.rgb * fresnel * smoothstep(0.0, 0.3, share), held);
+  }
+  return light;
 }
 
 void main() {
@@ -661,6 +717,7 @@ void main() {
   skyKept /= skySum;
 
   float solid = clamp(scene.a, 0.0, 1.0);
+  if (scene.a > 1.004 && depth < 1.0 && own < 1500.0) scene.rgb = mirrored(scene.rgb, min(scene.a - 1.0, 1.0), ray, own * 4.0);
   vec3 color = scene.rgb * mix(skyKept, solidKept, solid);
   color += solidLight * solid + skyLight.rgb * (1.0 - solid);
 
@@ -768,6 +825,7 @@ uniform sampler2D uGlowImage;
 uniform float uExposure;
 uniform float uGlowShare;
 uniform float uContrast; // more from orbit, where no air lies in between
+uniform float uColorfulness; // 1 leaves colors as they are
 uniform float uPivot; // brightness that the contrast leaves as it is
 in vec2 vUv;
 layout(location = 0) out vec4 outColor;
@@ -790,7 +848,7 @@ void main() {
   vec3 color = mix(texture(uImage, vUv).rgb, texture(uGlowImage, vUv).rgb, uGlowShare);
   color *= uExposure;
   float light = dot(color, vec3(0.25, 0.6, 0.15));
-  color = mix(vec3(light), color, 1.0 + (uContrast - 1.0) * 0.8);
+  color = mix(vec3(light), color, uColorfulness);
   color = max(color, 0.0) * pow(max(light, 1e-5) / uPivot, uContrast - 1.0);
   vec3 shown = encode(develop(color));
   outColor = vec4(shown, dot(shown, vec3(0.299, 0.587, 0.114)));

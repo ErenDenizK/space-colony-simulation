@@ -262,10 +262,6 @@ vec3 shaded() {
     // Walls and floor pass some of it on.
     light.sky += (uNight * PI + uStarLight * skyAt(0.0, uStarDirection.y)) * 0.05 * free;
     vec3 lamps = lampsOf(room, vPosition, n, free);
-#ifndef HOSTED
-    // The lamp over the door only shows the way in. The window is what the eye should find.
-    if (float(room) == uOutside) lamps *= 0.42;
-#endif
     return reflected(color, light) + color * uWindowLight * lamps;
   }
 
@@ -383,7 +379,7 @@ vec3 shaded() {
     result += gloss * (fresnel * sky * open + star);
   }
 
-  result += color * uWindowLight * vTrait.w * 0.085;
+  result += color * uWindowLight * vTrait.w * 0.04;
   if (finish == 3) result += uWindowLight * vColor * vKind.z * 1.6;
   if (finish == 4) result += uWindowLight * vec3(1.0, 0.78, 0.5) * vKind.z * vTrait.x * 1.15;
   return result;

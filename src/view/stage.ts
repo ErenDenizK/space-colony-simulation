@@ -175,7 +175,14 @@ const STORM_DIMMING = 0.42;
 const FOCAL_LENGTH = 0.037;
 /** Light of the stars. Blue, but only as much as shade needs: more would lie over all as a veil. */
 const NIGHT_BLUE: Rgb = [0.3, 0.5, 1];
-function lampUniforms({ lamps, outside }: ObjectModel): {
+/** Strength of a lamp over a door or in a store, next to one in a room that has a window. */
+const PASSAGE_LAMP = 0.1;
+/** A lamp over a door only shows the way in. The window is what the eye should find first. */
+function lampStrength(room: number, windows: ObjectModel['windows']): number {
+  return windows.length === 0 || windows.some((one) => one.room === room) ? 1 : PASSAGE_LAMP;
+}
+
+function lampUniforms({ lamps, windows, outside }: ObjectModel): {
   uOutside: IUniform<number>;
   uLamps: IUniform<Vector4[]>;
   uLampShape: IUniform<Vector4[]>;
@@ -189,7 +196,11 @@ function lampUniforms({ lamps, outside }: ObjectModel): {
       ),
     },
     uLampShape: {
-      value: list.map((lamp) => new Vector4(...(lamp?.tint ?? [1, 1, 1]), lamp?.reach ?? 0)),
+      value: list.map((lamp) => {
+        const [r, g, b] = lamp?.tint ?? [1, 1, 1];
+        const strength = lamp ? lampStrength(lamp.room, windows) : 0;
+        return new Vector4(r * strength, g * strength, b * strength, lamp?.reach ?? 0);
+      }),
     },
   };
 }
@@ -456,6 +467,7 @@ export class Stage {
       uGlowBoost: value(1),
       uEye: value(new Vector3()),
       uRay: value(new Matrix4()),
+      uToClip: value(new Matrix4()),
       uClip: value(new Vector2(0.1, 1000)),
       uForward: value(new Vector3()),
       uDepth: value<Texture | null>(null),
@@ -511,6 +523,7 @@ export class Stage {
       uGlowImage: value<Texture | null>(null),
       uGlowShare: value(0.1),
       uContrast: value(1),
+      uColorfulness: value(1),
       uPivot: value(0.2),
     });
     this.finishMaterial = this.pass(FINISH_FRAGMENT, {
@@ -1004,7 +1017,7 @@ export class Stage {
     this.daylight = clamp(Math.log10(total / night) / 2.4, 0, 1);
     // A low star stands in the picture itself, and an eye turned toward it closes a little.
     const lowStar = lerp(0.72, 1, smoothstep(0.05, 0.38, sine));
-    const key = lerp(0.05, (0.27 + 0.07 * look.cloud.coverage) * lowStar, this.daylight);
+    const key = lerp(0.05, (0.27 + 0.03 * look.cloud.coverage) * lowStar, this.daylight);
     // Clouds should look white, so the eye does not adapt to them as it does to pale ground.
     const pale = look.cloudWorld ? 0.32 : 0.5;
     const ground = 0.16 + pale * luminance(look.ground.plain) + 0.1 * look.ground.frost;
@@ -1028,10 +1041,16 @@ export class Stage {
     // In thick smog everything has nearly one tone, and an eye there learns to tell the rest apart.
     const smog = smoothstep(1, 4, look.haze.extinction[1] * look.haze.scaleHeight);
     develop.uContrast!.value = lerp(
-      1.27 + 0.3 * smog + 0.8 * (1 - lowStar) * this.daylight,
+      1.27 +
+        0.3 * smog +
+        0.16 * look.cloud.coverage * this.daylight +
+        0.8 * (1 - lowStar) * this.daylight,
       star ? 1.34 : 1.2,
       height,
     );
+    // Contrast draws color out as well. Smog has more than enough of it, and seen for hours it pales.
+    const contrast = develop.uContrast!.value as number;
+    develop.uColorfulness!.value = 1 + (contrast - 1) * 0.8 - 0.48 * smog * (1 - height);
     // What the eye has adapted to stays; what is brighter or darker moves away from it.
     develop.uPivot!.value = lerp(key * 0.62, 0.22, height);
     this.shared.uExposure!.value = exposure;
@@ -1145,6 +1164,7 @@ export class Stage {
     (shared.uEye!.value as Vector3).copy(camera.position);
     const rotation = new Matrix4().extractRotation(camera.matrixWorld);
     (shared.uRay!.value as Matrix4).copy(rotation).multiply(camera.projectionMatrixInverse);
+    (shared.uToClip!.value as Matrix4).copy(rotation).invert().premultiply(camera.projectionMatrix);
     (shared.uClip!.value as Vector2).set(camera.near, camera.far);
     camera.getWorldDirection(shared.uForward!.value as Vector3);
     const { width, height } = this.sceneTarget;

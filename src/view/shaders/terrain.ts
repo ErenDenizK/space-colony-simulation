@@ -305,13 +305,13 @@ Skin skinOf(vec3 p, vec3 up, float cover, float worn, inout vec3 color, inout ve
   // Damp soil is dark, and darkest where water stands.
   color *= mix(1.0, 0.3 + 0.3 * smoothstep(0.3, 0.8, texture(uNoise, vec3(at, 1.7) / 47.0).g), wet * (1.0 - cover) * (1.0 - 0.7 * smoothstep(900.0, 6000.0, length(at))));
   float soaked = uFeel.z > 0.0 ? lying : 0.0;
-  // A dark margin surrounds each puddle.
-  color *= 1.0 - 0.5 * smoothstep(0.0, 0.6, soaked);
+  // Around each puddle the ground is darker.
+  color *= 1.0 - 0.38 * smoothstep(0.0, 1.0, soaked);
   skin.film = smoothstep(0.52, 0.8, soaked);
   float dusted = uFeel.z > 0.0 ? 0.0 : lying * (1.0 - cover);
   color = mix(color, uFrostColor, dusted * 0.85);
   skin.snow = max(skin.snow, dusted);
-  skin.powder = uSnowFeel.w * 0.0 + (1.0 - wet) * (1.0 - skin.snow) * mix(0.45, 1.0, 1.0 - smoothstep(6e-5, 2e-4, uWindFeel.z)) * (1.0 - 0.6 * uFeel.y);
+  skin.powder = (1.0 - wet) * (1.0 - skin.snow) * mix(0.45, 1.0, 1.0 - smoothstep(6e-5, 2e-4, uWindFeel.z)) * (1.0 - 0.6 * uFeel.y);
   skin.crust = skin.snow * uSnowFeel.x * (1.0 - pressed);
 
   skin.lit = 1.0;
@@ -340,6 +340,7 @@ vec3 skyToward(vec3 way, vec3 up, vec3 sky) {
  * throws it back at its source, snow lets it in and hands it out bluer and softer, crust shines,
  * and water mirrors the sky at low angles.
  */
+float mirrorShare = 0.0; // of the light that answered() returned
 vec3 answered(Skin skin, vec3 color, vec3 p, vec3 n, vec3 up, vec3 eye, Light light) {
   float back = max(dot(eye, uStarDirection), 0.0);
   light.star *= skin.lit * mix(1.0, 0.86 + 0.5 * pow(back, 5.0) + 0.75 * pow(back, 60.0), skin.powder);
@@ -385,7 +386,9 @@ vec3 answered(Skin skin, vec3 color, vec3 p, vec3 n, vec3 up, vec3 eye, Light li
       float lamp = pow(at, mix(18.0, 170.0, skin.film)) * mix(0.25, 1.6, skin.film);
       mirrored += uWindowLight * lamp * min(1.0, dot(light.colony, vec3(0.333)) / max(dot(uWindowLight, vec3(0.333)), 1e-6) * 14.0);
     }
-    result = mix(result, result * 0.92, film) + film * fresnel * mirrored;
+    vec3 sent = film * fresnel * mirrored;
+    result = mix(result, result * 0.92, film) + sent;
+    mirrorShare = skin.film * skin.film * clamp(dot(sent, vec3(0.333)) / max(dot(result, vec3(0.333)), 1e-9), 0.0, 1.0);
   }
   return result;
 }
@@ -635,9 +638,12 @@ void main() {
     vec3 sky = uStarLight * skyAt(altitude, sine) / PI * (1.0 + 0.7 * low + 1.5 * pow(max(dot(mirrored, uStarDirection), 0.0), 4.0)) + uNight;
     float shine = pow(max(dot(normalize(eye + uStarDirection), up), 0.0), mix(220.0, 60.0, ice));
     vec3 glint = uStarLight * starlightAt(altitude, sine) * shine * mix(9.0, 0.6, ice);
-    result += wet * mix(1.0, 0.22, ice) * fresnel * (sky + glint);
+    vec3 sent = wet * mix(1.0, 0.22, ice) * fresnel * (sky + glint);
+    result += sent;
+    mirrorShare = max(mirrorShare * (1.0 - wet), wet * clamp(dot(sent, vec3(0.333)) / max(dot(result, vec3(0.333)), 1e-9), 0.0, 1.0));
   }
-  outColor = vec4(result, 1.0);
+  // Above 1, the last number says how much of this light is a mirror image. See COMPOSE_FRAGMENT.
+  outColor = vec4(result, 1.0 + mirrorShare);
 }
 `;
 

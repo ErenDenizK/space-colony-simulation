@@ -336,7 +336,7 @@ Light lightAt(vec3 p, vec3 n, float open, vec3 ground) {
   vec3 sky = skyAt(height, sine);
   // Clouds trade direct light for a soft gray light from everywhere.
   vec3 above = starlightAt(uCloud.w, sine) * max(sine, 0.0) + sky;
-  sky = mix(sky, above * 0.45 * (0.72 + 0.7 * thin), overcast);
+  sky = mix(sky, above * 0.45 * (0.5 + 1.15 * thin), overcast);
   float upward = dot(n, up);
   float dome = 0.5 + 0.5 * upward;
   // A deck glows most where the star stands behind it, which gives things a bright side.
