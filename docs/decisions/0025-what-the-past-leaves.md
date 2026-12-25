@@ -25,5 +25,11 @@ People outside walk for a reason that the record holds, instead of on random rou
 - **Sheet by sheet.** The height of the cut varies by a quarter from one piece of 1.4 m to the next, because a straight cut looked like a fault of the drawing.
 - **The shadow follows.** In the shadow maps the roof lies on the floor, so light falls into the open rooms.
 - **Figures, not people, cross the town.** A century is told in a little more than a minute, and a walk takes one to two. If figures followed people, they would blink in and out by the dozen. So a figure keeps walking and stands for whoever has a reason to be there on that day. When the years stand still, it is one person with one errand.
-- **No figure without a door.** We counted figures that appeared or vanished more than two meters from a door while a century was played at 20 pictures a second. There were none, apart from colonies in which fewer people were alive than were drawn.
+- **No figure without a door.** We counted figures that appeared or vanished more than two meters from a door while a century was played at 20 pictures a second, in 14 runs of seven worlds. There were 108, all in moments when a disaster had left fewer people alive than were drawn.
 - **An old stone waits for the closest one.** Every stone has its day in every year. A visit should stay a rare sight, also in a town with two hundred stones. So only one person comes: of all who were close to the dead, the closest who is still here.
+- **An answer, no label.** Names above heads would cover the town. Whoever wants to know points at somebody, and one line on the sheet answers. It says less where the record holds less.
+
+## Consequences
+
+- A small town looks empty at times. In those 14 runs, fewer than five people were outside in 326 of the 8,610 pictures with more than 60 people alive. Nobody is sent out to fill the street.
+- While years fly, 17% to 63% of the figures stand for nobody at a given moment. They are on their way to a door, and nobody can ask about them. Once the years stand still, every figure gets a person where there is one.

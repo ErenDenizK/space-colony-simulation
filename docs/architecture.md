@@ -124,6 +124,12 @@ Nobody walks outside without a reason, and the record holds it. `errands.ts` fin
 
 `outdoorsOn` holds back all errands that can wait. A stone, a ship, a repair, and a newborn cannot.
 
+### Asking
+
+A click or a tap that does not pull the eye asks what lies under it. `view.ask` first gives everybody outside an errand of the shown day. Then `asking.ts` finds the walker, the bench, the stone, or the building there: people win over things, and a wall hides what is behind it. `answers.ts` turns that into one to three sentences. Each is read from the log, the timelines, and the ties, on the shown day and never later. A figure that stands for nobody just now gives no answer.
+
+The page puts the answer in the place of the line under the name, stops the years, and offers to follow whoever was meant. The next move through time or space clears it.
+
 ### Signs
 
 A visitor should see how a colony fares before the log says it. `signs.ts` reads the finished run and answers for any day what its town shows, as `neglect.ts` does for wear.
