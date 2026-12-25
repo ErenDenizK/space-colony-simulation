@@ -36,7 +36,9 @@ describe('the town of a colony that still lives', () => {
       const now = new Map<string, Placement[]>();
       for (const one of placements) now.set(nameOf(one), [...(now.get(nameOf(one)) ?? []), one]);
       for (const old of before) {
-        const { until: _until, ...rest } = old;
+        // When a new house takes the place of a fallen one is not known before.
+        const rest: Partial<Placement> = { ...old };
+        delete rest.until;
         const same = now.get(nameOf(old)) ?? [];
         if (old.kind === 'boulder' && same.length === 0) continue;
         expect(same, `${nameOf(old)} in year ${year}`).toContainEqual(
