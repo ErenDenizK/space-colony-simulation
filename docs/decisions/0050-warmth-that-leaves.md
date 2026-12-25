@@ -33,6 +33,9 @@ A building cools as slowly as its mass and its walls let it, so a heater that br
 - **Few colors.** Night blue, a dark red, amber, and nearly white, always brighter where more is lost. A rainbow has no order that an eye knows without a legend.
 - **The light of lamps is taken out.** It lights the ground and hardly warms it. By night, whatever has little blue in it is lamplight.
 - **Panes are not quite closed.** Real glass stops this kind of light. The eye still sees half of what is behind it, because whoever sits in a cold room is the story.
+- **What is cold has an edge.** Three strangers took dead houses for rocks or shadows at first. Now whatever people built and whatever gives off nothing stands a little paler than the land.
+- **A wall lights the ground at its foot.** How much follows from how large the wall looks from there. Farther out, only the whole building counts.
+- **Slits are not leaks.** The simplified shells of some homes have slits that rooms shine through. The eye paints the back of a room as wall, or it would tell of joints that nobody computed. Some slits still show.
 - **People at home stand out more than they would.** Clothes are only a few kelvin warmer than a room, so that difference is drawn eight times as large.
 
 ## What the simulation does not know
@@ -44,6 +47,10 @@ A building cools as slowly as its mass and its walls let it, so a heater that br
 - **Warmth from pipes in a frost.** The rule by which people freeze does not count the heat that reactors send into the houses, so the eye does not either while a frost lasts.
 - **Rovers, the ship after its landing, batteries, turbines, and panels.** They are as cold as the land.
 - **The slow drift of the temperature over decades** is not kept for past days.
+
+## What strangers saw
+
+Three people without any explanation read the pictures as heat within seconds. They named windows, greenhouses, and the machines on the horizon as what gives off the most, and said of the blue house that its people were gone or its heating had failed. Beauty got 6, 6, and 6.5 of 10. They could not tell what the far greenhouses were, and in soft light one took the ground for water.
 
 ## Consequences
 

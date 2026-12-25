@@ -27,8 +27,9 @@ For tools: `"sight": "heat"` in a shot of `tools/shoot.ts`, and `"opened": 0.5` 
 
 ## Half done
 
-- An eye for supplies and the underground, and one for false color, are being designed.
-- The heat eye has not been shown to a stranger yet, and has no key on the page.
+- `stores`, an eye for what is left (decision 0051): being built on `work/eye-stores`, in a worktree of this session.
+- `ground`, false color (decision 0052): being built on `work/eye-ground`, the same way.
+- No eye has a key or an address on the page yet. That comes with the other two, as one line in `src/app/main.ts`.
 
 ## Next
 
@@ -39,3 +40,7 @@ For tools: `"sight": "heat"` in a shot of `tools/shoot.ts`, and `"opened": 0.5` 
 - **A thermal camera would be blind on Titan.** Its walls lose the most and are the least warm. The loss is the story, not the temperature.
 - **The greenhouses are the leak, not the homes.** Their lamps end as heat, and there are six tunnels for each.
 - **Leaking air carries almost no heat.** A plan that wanted to see glowing joints had no number behind it.
+- **Nobody could see a frost.** The record holds means over a hundred days, and the lamps smooth over four hundred. People froze in warm, lit houses. Whatever shows a short blow has to take its days from the log. `supplyOf` in `heat.ts` does.
+- **Days of use lie when a town dies.** Food in days is divided by whoever is left. With nobody left, the last sample says 0 beside a hundred tonnes, and with few left, a store seems to fill.
+- **Nearly every dead town had water.** One year before the end, the tanks of 46 towns were full in 96% of all cases. Food or spare parts were gone in about two thirds.
+- **A border that follows from the town proves nothing.** The first false color ended the ice just beyond the town, by a rule that began with the town. It looked like a discovery. Move the thing that a picture seems to explain, and see whether the picture moves with it.
