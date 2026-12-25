@@ -600,6 +600,10 @@ footer {
   display: flex;
 }
 
+.others .quiet {
+  white-space: nowrap;
+}
+
 .others .quiet:last-child {
   margin-left: auto;
 }
@@ -727,9 +731,25 @@ footer {
 
   .settled:not([data-page='planet']) .switcher,
   .settled .head:first-child p,
+  .changed .head:first-child p,
   #sheet:not(.near) .head:last-child p,
   .settled:not([data-page='planet']) .hour {
     display: none;
+  }
+
+  /* Beside a colony's past, the other planets take one line, so that the values stay in reach. */
+  .settled .switcher,
+  .changed .switcher {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    white-space: nowrap;
+    scrollbar-width: none;
+  }
+
+  .settled .switcher .imagine,
+  .changed .switcher .imagine {
+    flex-basis: auto;
+    order: -1;
   }
 
   .timeline-picture {

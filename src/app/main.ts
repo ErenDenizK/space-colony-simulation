@@ -228,7 +228,7 @@ const undoButton = make('button', {
 /** On a phone, the names of the planets make room for the story, so the way onward is here. */
 const onwardButton = make('button', {
   class: 'quiet onward',
-  text: 'Imagine a new planet',
+  text: 'New planet',
   attributes: { type: 'button' },
   on: { click: () => another.click() },
 });
