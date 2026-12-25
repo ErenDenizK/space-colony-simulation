@@ -1,4 +1,12 @@
-import { Mesh, MeshStandardMaterial, type Object3D, type Scene, SphereGeometry } from 'three';
+import {
+  type BufferGeometry,
+  Mesh,
+  MeshStandardMaterial,
+  type Object3D,
+  type Scene,
+  SphereGeometry,
+  Vector3,
+} from 'three';
 import { BONE_COUNT, BONE_NUMBERS } from '../../body/life/figure.ts';
 import { Household } from '../../body/life/life.ts';
 import type { LifeRoom, Lodger } from '../../body/life/room.ts';
@@ -47,6 +55,15 @@ interface Place {
 }
 
 const SEAT_METERS = 0.45;
+/** A folding stool for those who sit. */
+export const stoolParts = (): BufferGeometry[] => [
+  softBox([0.42, 0.045, 0.36], [0, SEAT_METERS - 0.03, -0.02], 0.02),
+  ...[-0.17, 0.17].flatMap((x) =>
+    [-1, 1].map((s) =>
+      rod(new Vector3(x, 0, s * 0.15), new Vector3(x, SEAT_METERS - 0.04, -s * 0.15), 0.011),
+    ),
+  ),
+];
 
 /** People in a room for a film: figures, stools under those who sit, and one household for all. */
 export function furnish(
@@ -73,20 +90,7 @@ export function furnish(
     person.root.scale.setScalar(scale);
     scene.add(person.root);
     if (figure.seated) {
-      const seat = new Mesh(
-        softBox([0.42, 0.045, 0.36], [0, SEAT_METERS - 0.03, -0.02], 0.02),
-        canvas,
-      );
-      person.root.add(seat);
-      for (const x of [-0.17, 0.17])
-        for (const s of [-1, 1]) {
-          const leg = rod(
-            seat.position.clone().set(x, 0, s * 0.15),
-            seat.position.clone().set(x, SEAT_METERS - 0.04, -s * 0.15),
-            0.011,
-          );
-          person.root.add(new Mesh(leg, canvas));
-        }
+      person.root.add(...stoolParts().map((part) => new Mesh(part, canvas)));
     }
     if (figure.doing === 'working') person.root.add(tableTop(canvas, 0, 0.52, 0.9, 0.62));
     drops.push(
@@ -118,7 +122,7 @@ export function furnish(
   };
 }
 
-const TABLE_METERS = 0.74;
+export const TABLE_METERS = 0.74;
 export function tableTop(
   material: MeshStandardMaterial,
   x: number,

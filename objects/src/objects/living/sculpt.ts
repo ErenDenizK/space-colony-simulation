@@ -1,6 +1,6 @@
 import './one-three';
 import {
-  type BufferGeometry,
+  BufferGeometry,
   Float32BufferAttribute,
   Matrix4,
   Mesh,
@@ -9,19 +9,29 @@ import {
   Vector3,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { type Body, type Frames, SIDES, solve } from '../../../../buildings/resident/body';
+import {
+  type ArmPose,
+  type Body,
+  type Frames,
+  type LegPose,
+  SIDES,
+  solve,
+} from '../../../../buildings/resident/body';
 import { dress, type Outfit } from '../../../../buildings/resident/clothes';
 import { addHand } from '../../../../buildings/resident/hands';
 import { addHead, type Look, PIVOT } from '../../../../buildings/resident/head';
 import { addThing, type Thing } from '../../../../buildings/resident/things';
 import {
+  bindPose,
   boneIndex,
   type BoneName,
+  type LifePose,
   PAGE_LEAN,
   rigOf,
+  type Side,
   type Skeleton,
 } from '../../body/life/figure.ts';
-import { into, type V3 } from '../../body/life/math.ts';
+import { into, rotate, type V3 } from '../../body/life/math.ts';
 import { PALETTE, shade } from '../../kit/palette';
 import { gridSurface, lerp, type Paint, PartBin, place, smoothstep } from '../../kit/shapes';
 import { faceOf, sitterOf } from './figures';
@@ -37,7 +47,25 @@ const only = (name: BoneName): Carried => {
 
 const NO_MATERIAL = new Mesh().material as Material;
 
-/** Collects parts like the kit's bin, and gives every corner at most four bones. */
+/**
+ * The two strongest bones of a corner. What the third one had is taken from both, so that nothing
+ * jumps from one corner to the next when the second and the third change places.
+ */
+function strongest(shares: Shares): Shares {
+  const sums = new Map<number, number>();
+  for (const [bone, share] of shares)
+    if (share > 0.002) sums.set(bone, (sums.get(bone) ?? 0) + share);
+  const [first, second, third] = [...sums].sort((a, b) => b[1] - a[1]);
+  const less = third?.[1] ?? 0;
+  const best = [first!, ...(second ? [second] : [])].map(([bone, share], i): [number, number] => [
+    bone,
+    Math.max(share - less, i === 0 ? 1e-6 : 0),
+  ]);
+  const total = best.reduce((sum, [, share]) => sum + share, 0);
+  return best.map(([bone, share]) => [bone, share / total]);
+}
+
+/** Collects parts like the kit's bin, and gives every corner at most two bones. */
 class LivingBin {
   private readonly groups = new Map<string, BufferGeometry[]>();
 
@@ -45,24 +73,18 @@ class LivingBin {
     const part = new PartBin().add('part', geometry, paint).mesh('part', NO_MATERIAL).geometry;
     const position = part.getAttribute('position');
     const bones = new Uint8Array(position.count * 4);
-    const shares = new Float32Array(position.count * 4);
+    const weights = new Float32Array(position.count * 4);
     const point = new Vector3();
-    for (let i = 0; i < position.count; i += 1) {
-      const sums = new Map<number, number>();
-      for (const [bone, share] of carried(point.fromBufferAttribute(position, i), i))
-        if (share > 0.002) sums.set(bone, (sums.get(bone) ?? 0) + share);
-      const best = [...sums].sort((a, b) => b[1] - a[1]).slice(0, 4);
-      const total = best.reduce((sum, [, share]) => sum + share, 0);
-      best.forEach(([bone, share], slot) => {
-        bones[i * 4 + slot] = bone;
-        shares[i * 4 + slot] = share / total;
-      });
-    }
+    for (let i = 0; i < position.count; i += 1)
+      strongest(carried(point.fromBufferAttribute(position, i), i)).forEach(
+        ([bone, share], slot) => {
+          bones[i * 4 + slot] = bone;
+          weights[i * 4 + slot] = share;
+        },
+      );
     part.setAttribute('skinIndex', new Uint8BufferAttribute(bones, 4));
-    part.setAttribute('skinWeight', new Float32BufferAttribute(shares, 4));
-    const list = this.groups.get(group) ?? [];
-    list.push(part);
-    this.groups.set(group, list);
+    part.setAttribute('skinWeight', new Float32BufferAttribute(weights, 4));
+    this.groups.set(group, [...(this.groups.get(group) ?? []), part]);
   }
 
   merged(): Map<string, BufferGeometry> {
@@ -94,7 +116,7 @@ function inOrder(bin: LivingBin, what: string, parts: readonly Part[]) {
 
 /** What `dress` puts down for an outfit, in its order. */
 function clothParts({ top, neck, bib, apron }: Outfit, w: ReturnType<typeof weightsFor>): Part[] {
-  const chest = only('chest');
+  const upper = only('upper');
   const several = (count: number, part: Part): Part[] => Array.from({ length: count }, () => part);
   const open = top === 'vest' || top === 'cardigan';
   return [
@@ -104,12 +126,12 @@ function clothParts({ top, neck, bib, apron }: Outfit, w: ReturnType<typeof weig
     w.cuff('L'),
     w.cuff('R'),
     ...(top === 'sweater' && !bib ? [w.trunkOnly] : []),
-    ...several(neck === 'roll' ? 2 : 1, chest),
-    ...(top === 'cardigan' ? several(2, w.shirt) : []),
+    ...several(neck === 'roll' ? 2 : 1, upper),
+    ...(top === 'cardigan' ? several(2, w.shirtTrunk) : []),
     ...(top === 'vest' || top === 'coat' ? several(3, { small: w.trunkOnly }) : []),
     ...(top === 'shirt' ? several(4, { small: w.trunkOnly }) : []),
     ...(bib ? [w.trunkOnly, { small: w.trunkOnly }, w.trunkOnly, { small: w.trunkOnly }] : []),
-    ...(apron ? [w.apron, chest] : []),
+    ...(apron ? [w.apron, upper] : []),
     w.slipper('L'),
     w.slipper('R'),
   ];
@@ -119,12 +141,7 @@ function clothParts({ top, neck, bib, apron }: Outfit, w: ReturnType<typeof weig
 function headParts(body: Body, look: Look, rest: Skeleton, throatY: number): Part[] {
   const { eye, mouth, radius } = faceOf(body);
   const mouthY = mouth[1] + PIVOT.y;
-  const [HEAD, CHEST, JAW, LIDS] = (['head', 'chest', 'jaw', 'lids'] as const).map(boneIndex) as [
-    number,
-    number,
-    number,
-    number,
-  ];
+  const [HEAD, UPPER, JAW] = [boneIndex('head'), boneIndex('upper'), boneIndex('jaw')];
   /** A place in the drawing of the head. */
   const drawn = (p: Vector3): V3 => {
     const [x, y, z] = into(rest.head, [p.x, p.y, p.z]);
@@ -144,9 +161,10 @@ function headParts(body: Body, look: Look, rest: Skeleton, throatY: number): Par
   const skin: Carried = (p) => {
     const q = drawn(p);
     const up = smoothstep(throatY, 0.1, q[1] + 0.55 * Math.max(-0.03, q[2]));
-    const jaw = below(q) * up;
+    // The throat goes with the trunk or with the jaw, but never with both.
+    const jaw = below(q) * smoothstep(0.8, 1, up);
     return [
-      [CHEST, 1 - up],
+      [UPPER, 1 - up],
       [HEAD, up - jaw],
       [JAW, jaw],
     ];
@@ -156,7 +174,7 @@ function headParts(body: Body, look: Look, rest: Skeleton, throatY: number): Par
     const up = smoothstep(-0.1, 0.05, drawn(p)[1]);
     return [
       [HEAD, up],
-      [CHEST, 1 - up],
+      [UPPER, 1 - up],
     ];
   };
   const beard: Carried = (p) => {
@@ -167,24 +185,36 @@ function headParts(body: Body, look: Look, rest: Skeleton, throatY: number): Par
     ];
   };
   const head = only('head');
-  const lidShare = (lean: number, share: number): Shares => {
+  const lidShare = (side: Side, lean: number, share: number): Shares => {
     const w = Math.cos(Math.min(1.2, Math.abs(lean)) * 1.28) ** 0.8 * share;
     return [
-      [LIDS, w],
+      [boneIndex(`lid${side}`), w],
       [HEAD, 1 - w],
     ];
   };
   const LID_COLUMNS = 9;
-  const upperLid: Carried = (_p, index) =>
-    lidShare(
-      -1.12 + (2.24 * (index % LID_COLUMNS)) / (LID_COLUMNS - 1),
-      [1, 0.96, 0.5, 0][Math.floor(index / LID_COLUMNS)]!,
-    );
-  const lash: Carried = (p) => {
-    const [x] = drawn(p);
-    return lidShare(Math.asin(Math.min(1, Math.max(-1, (Math.abs(x) - eye[0]) / radius))), 1);
+  const upperLid =
+    (side: Side): Carried =>
+    (_p, index) =>
+      lidShare(
+        side,
+        -1.12 + (2.24 * (index % LID_COLUMNS)) / (LID_COLUMNS - 1),
+        [1, 0.96, 0.5, 0][Math.floor(index / LID_COLUMNS)]!,
+      );
+  const lash =
+    (side: Side): Carried =>
+    (p) => {
+      const [x] = drawn(p);
+      return lidShare(
+        side,
+        Math.asin(Math.min(1, Math.max(-1, (Math.abs(x) - eye[0]) / radius))),
+        1,
+      );
+    };
+  const eyeParts = (side: Side): Part[] => {
+    const ball = only(`eye${side}`);
+    return [ball, ball, upperLid(side), lash(side), head];
   };
-  const eyeParts = (ball: BoneName): Part[] => [only(ball), only(ball), upperLid, lash, head];
   const lowerLip: Carried = (p) => {
     const w = corner(drawn(p)[0]);
     return [
@@ -205,8 +235,8 @@ function headParts(body: Body, look: Look, rest: Skeleton, throatY: number): Par
     skin,
     look.hair === 'cap' ? head : hair,
     ...(look.beard === undefined ? [] : [beard]),
-    ...eyeParts('eyeR'),
-    ...eyeParts('eyeL'),
+    ...eyeParts('R'),
+    ...eyeParts('L'),
     only('brows'),
     only('brows'),
     head,
@@ -254,38 +284,55 @@ function thingParts(thing: Thing, frame: Matrix4, isSecond: boolean): Part[] {
   }
 }
 
-/** The page that is turned. Until then it lies on the right of the reader, where a page is. */
+/** The page that is turned. Until then it lies unseen inside the cover on the right of the reader. */
 function addPage(bin: LivingBin, frame: Matrix4): void {
-  const [half, tall] = [0.1245, 0.189];
+  const [half, tall] = [0.1245, 0.186];
   const rows = [-1, 1].map((end) =>
-    Array.from({ length: 9 }, (_, i) => {
-      const u = i / 8;
-      const rise = 0.016 * (1.15 * (1 - (1 - Math.min(1, u * 3)) ** 2) - 0.3 * u) + 0.0046;
-      return new Vector3(-half * u, rise, (end * tall) / 2);
-    }),
+    Array.from({ length: 5 }, (_, i) => new Vector3((-half * i) / 4, 0, (end * tall) / 2)),
   );
   const page = place(gridSurface(rows), [0, 0, 0], [0, 0, -PAGE_LEAN]).applyMatrix4(frame);
-  const paper = shade(PALETTE.linen, 0.9);
-  bin.add(
-    'things',
-    page,
-    (_p, _n, index) => shade(paper, index % 9 === 0 ? 0.6 : index % 9 === 1 ? 0.88 : 1),
-    only('part'),
-  );
+  bin.add('things', page, shade(PALETTE.linen, 0.9), only('part'));
 }
 
-/** Corners of the loose page, which the sculpted figure does not have. They come last in `things`. */
-export const PAGE_CORNERS = 18;
+/** Tea that can rock, just above the tea that is painted into the mug. */
+function addTea(bin: LivingBin, frame: Matrix4): void {
+  const rim = Array.from({ length: 14 }, (_, i) => {
+    const angle = (i / 14) * Math.PI * 2;
+    return new Vector3(0.0348 * Math.sin(angle), 0.0312, 0.0348 * Math.cos(angle));
+  });
+  const tea = gridSurface([rim.map(() => new Vector3(0, 0.0312, 0)), rim], { closed: true });
+  bin.add('things', tea.applyMatrix4(frame), shade(PALETTE.woodDark, 0.6), only('part'));
+}
+
+/** Corners of page and tea, which the sculpted figure does not have. They come last in `things`. */
+export const LOOSE_CORNERS: Partial<Record<string, number>> = { book: 10, mug: 30 };
+
+/** Arms for the sculptor, from a pose of the skeleton. */
+const armsOf = ({ hands, poles }: LifePose): Record<Side, ArmPose> => {
+  const arm = (side: Side): ArmPose => {
+    const { p, q } = hands[side];
+    const [down, behind] = [rotate(q, [0, -1, 0]), rotate(q, [0, 0, 1])];
+    return { wrist: [...p], pole: [...poles[side]], fingers: [...down], back: [...behind] };
+  };
+  return { L: arm('L'), R: arm('R') };
+};
 
 /**
- * The mesh of a figure, exactly as `buildings/resident` sculpts it, with `skinIndex` and
- * `skinWeight` for the bones of `src/body/life/figure.ts`. One geometry for each finish.
+ * The mesh of a figure, as `buildings/resident` sculpts it, with `skinIndex` and `skinWeight` for the
+ * bones of `src/body/life/figure.ts`. One geometry for each finish. Arms and seated legs are made in
+ * the pose of `bindPose`; bones bring them back to the sculpted one.
  */
 export function sculptLiving(version: number): Map<string, BufferGeometry> {
   const { body, scene, life } = sitterOf(version);
-  const frames: Frames = solve(body, { ...scene.trunk, arms: scene.arms, legs: scene.legs });
-  const { rest } = rigOf(life);
-  const w = weightsFor(body, rest, life.seated);
+  const { rest, bind } = rigOf(life);
+  const made = bindPose(life, rest);
+  const legOf = (side: Side): LegPose => ({ ...scene.legs[side], ankle: [...made.ankles[side]] });
+  const frames: Frames = solve(body, {
+    ...scene.trunk,
+    arms: armsOf(made),
+    legs: { L: legOf('L'), R: legOf('R') },
+  });
+  const w = weightsFor(body, bind, life.seated);
   const bin = new LivingBin();
 
   const cloth = inOrder(bin, 'dress', clothParts(scene.outfit, w));
@@ -319,6 +366,7 @@ export function sculptLiving(version: number): Map<string, BufferGeometry> {
     addThing(parts.put, thing, frame);
     parts.done();
     if (thing === 'book') addPage(bin, frame);
+    if (thing === 'mug') addTea(bin, frame);
   });
   return bin.merged();
 }
