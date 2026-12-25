@@ -11,8 +11,11 @@ import { STRUCTURE_TYPES, type District } from '../core/colony/content.ts';
 import type { Structure, StructureKind } from '../core/colony/types.ts';
 import { clamp, lerp, smoothstep } from '../core/math.ts';
 import { RandomStream } from '../core/random.ts';
+import { namesOnRail, overlook, planAtSea, type Fleet, type Overlook } from './afloat.ts';
 import { scatterBlocks } from './blocks.ts';
 import { layStones, type Remembered } from './graves.ts';
+import { keptOnDecks } from './deck-life.ts';
+import { planDeckWays } from './deck-ways.ts';
 import { chooseLookout, heapAt, standOn, type Lookout } from './lookout.ts';
 import type { Pattern } from './look.ts';
 import { objectModel, type ObjectKind } from './objects/catalog.ts';
@@ -59,6 +62,9 @@ export interface SettlementPlan {
   front: number;
   /** Where people go to look at their town. Null where nobody digs. */
   lookout: Lookout | null;
+  /** The rafts of a town at sea, and where somebody stands who looks at it. */
+  fleet?: Fleet;
+  watch?: Overlook;
 }
 
 /** What the town needs to know about its heap of soil before it is laid out. */
@@ -519,7 +525,7 @@ export function planSettlement(
   structures: readonly Structure[],
   probe: GroundProbe,
   /** Null where decks float in the air. */
-  pattern: Pattern | null,
+  pattern: Pattern | 'sea' | null,
   front: number,
   key: string,
   /** What people dig out. */
@@ -528,6 +534,8 @@ export function planSettlement(
   windward = front + 0.5 + Math.PI,
   homes: Homes = new Map(),
 ): SettlementPlan {
+  if (pattern === 'sea')
+    return planOnRafts(structures, front, (x, z) => probe(x, z).y, homes, heap.stones);
   return pattern === null
     ? planFloating(structures, front, key, homes)
     : planOnGround(structures, probe, pattern, front, windward, key, heap, homes);
@@ -912,6 +920,28 @@ function layTown(
     settle(structure, chosen);
   }
   return { placements, taken, fixed, found };
+}
+
+/** A town on a sea without a shore. See `afloat.ts`. */
+function planOnRafts(
+  structures: readonly Structure[],
+  front: number,
+  level: (x: number, z: number) => number,
+  homes: Homes,
+  /** The dead, whose names hang at the rail. */
+  names: HeapPlan['stones'],
+): SettlementPlan {
+  const { placements, fleet } = planAtSea(
+    structures,
+    front,
+    (structure, at, y) => unitsOf(structure, versionOf(structure, homes), at, () => y),
+    level,
+  );
+  placements.push(...keptOnDecks(structures, fleet.rafts, front, level));
+  const days = names.map(({ day }) => day);
+  placements.push(...namesOnRail(days, front, level));
+  const paths = planDeckWays(placements, structures, fleet.rafts, front);
+  return { placements, paths, front, lookout: null, fleet, watch: overlook(front) };
 }
 
 /** Length and depth of a deck, in meters. Its envelope hangs above it. */

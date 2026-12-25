@@ -7,10 +7,13 @@ import { BAR_MOST, SOILED_MOST, SPILL_MOST } from '../objects/corners.ts';
 import { BROWN_LOAM, FINISH } from '../objects/model.ts';
 import { DYE_STEP, DYES } from '../objects/people.ts';
 import { MAX_VENTS } from '../vents.ts';
+import { DECK_FINISH } from '../objects/shape.ts';
 import { AIR, LAY, LIGHT } from './air.ts';
 import { MOTION } from './motion.ts';
 import { NEAR_AIR, RAY } from './passes.ts';
+import { RIDING } from './riding.ts';
 import { ROCK } from './rock.ts';
+import { DECK } from './deck.ts';
 import { BLACKENED, CRACK_LINE, SETTLED_MAP } from './settled.ts';
 import { GROUND } from './terrain.ts';
 
@@ -143,6 +146,7 @@ ${WEAR}
 ${MARKS}
 ${LAY}
 ${MOTION}
+${RIDING}
 #ifdef HOSTED
 ${DYE}
 #endif
@@ -163,10 +167,11 @@ void main() {
   vec3 at = here;
   int finish = int(paint.a * 255.0 + 0.5);
   bool earth = finish == ${FINISH.earth};
-  if (earth) finish = ${FINISH.solid};
+  bool deck = finish == ${DECK_FINISH};
+  if (earth || deck) finish = ${FINISH.solid};
   float room = floor(trait.y * 255.0 + 0.5);
   float bar = trait.w * trait.w * ${BAR_MOST};
-  if (finish == 1 && uCloudWorld > 0.5) {
+  if (finish == 1 && (uCloudWorld > 0.5 || uAfloat.z > 0.5)) {
     // There is no soil on a deck.
     at = vec3(0.0);
   } else if (finish == 1) {
@@ -186,12 +191,13 @@ void main() {
 #ifdef BAR
   vec3 middle = at - n * bar;
   vAxis = (instanceMatrix * vec4(middle, 1.0)).xyz;
-  float pixel = distance(vAxis, cameraPosition) / uPixelsPerRadian;
+  float away = distance(ridden(instanceMatrix[3].xz, vAxis), cameraPosition);
+  float pixel = away / uPixelsPerRadian;
   vBar = vec4(bar, pixel, 1.0, bar / pixel);
 #if BAR == FAR
   // A bar thinner than a pixel would break into dashes, so it stays as wide and turns faint.
   // So does one that the lens is not focused on.
-  float off = uLens.x * abs(1.0 / distance(vAxis, cameraPosition) - uLens.y);
+  float off = uLens.x * abs(1.0 / away - uLens.y);
   float wide = max(bar, max(0.5, off) * pixel);
   vBar.x = wide + 0.5 * pixel;
   vBar.z = bar / wide;
@@ -233,6 +239,7 @@ void main() {
   float spill = finish == 0 || finish == 1 ? trait.y * trait.y * ${SPILL_MOST}.0 : 0.0;
   vTrait = vec4(trait.x, trait.z * ${SOILED_MOST}, max(normal.w, 0.0),
     spill > 0.0 && uOutside >= 0.0 ? spill * roomLevel(int(uOutside + 0.5), int(state.x + 0.5)) : 0.0);
+  if (deck) vKind.x = ${DECK_FINISH}.0;
   if (earth) {
     // Whoever built this wall took the soil that lay here.
     vColor *= mix(vec3(1.0), min(uPlain / vec3(${BROWN_LOAM.join()}), vec3(4.0)), trait.x);
@@ -245,6 +252,8 @@ void main() {
   // People bear no marks, and their colors are done.
   vState.w = 1.0;
 #endif
+  // Light and shade belong to the town at rest. Only where it is seen moves.
+  world.xyz = ridden(instanceMatrix[3].xz, world.xyz);
   gl_Position = projectionMatrix * modelViewMatrix * world;
 }
 `;
@@ -265,6 +274,7 @@ uniform sampler2D uDepth;
 uniform vec3 uForward;
 #endif
 ${LAMPS}
+${RIDING}
 uniform vec4 uTrain; // the sea as in \`SURF\`, all 0 without one
 uniform vec4 uRun;
 uniform vec4 uSpray;
@@ -349,6 +359,8 @@ vec3 cracked(vec3 color, float crack, float pixel) {
 
 /** What settles on things here: dust, snow, or, in the clouds, the residue of acid haze. */
 vec3 settling() {
+  // At sea it is salt.
+  if (uAfloat.z > 0.5) return vec3(0.42, 0.42, 0.405);
   return uCloudWorld > 0.5 ? vec3(0.27, 0.225, 0.155) : mix(uPlain, uFrostColor, uFrost);
 }
 
@@ -397,11 +409,41 @@ vec3 lampsOf(int room, vec3 p, vec3 n, float free) {
   return sum * 0.9 / (1.0 + 0.55 * grayOf(sum));
 }
 
+/**
+ * A raft stays in the water that it lies in. So its pipes are dark and wet up to where waves reach,
+ * and above that, what they leave dries to a white crust and runs down in streaks.
+ */
+void saltedAt(float stands, float exposed, float grown, inout vec3 color, inout float gloss) {
+  float reaches = 0.32 + 0.5 * exposed * uTrain.y;
+  if (stands > reaches * 1.6 + 2.0) return;
+  float splashed = texture(uNoise, vPosition / 2.3).g - 0.5;
+  float streaks = texture(uNoise, vPosition / vec3(0.7, 4.6, 0.7)).r;
+  float line = stands / reaches + 0.6 * splashed;
+  float wet = smoothstep(1.2, 0.8, line);
+  float crust = smoothstep(0.85, 1.25, line) * smoothstep(1.7 + 0.9 / reaches, 1.1, line) * smoothstep(0.35, 0.7, streaks);
+  color = mix(color, vec3(0.6, 0.6, 0.58), 0.62 * crust);
+  // Weed needs years, and it holds on where the water comes and goes.
+  float growth = grown * smoothstep(0.55 + 0.4 * exposed, 0.05, stands - 0.5 * splashed) * smoothstep(0.25, 0.5, streaks + 0.3 * grown);
+  color = mix(color, mix(vec3(0.045, 0.062, 0.018), vec3(0.075, 0.052, 0.024), splashed + 0.5), 0.88 * growth);
+  color *= 1.0 - 0.55 * wet * (1.0 - 0.6 * growth);
+  gloss = mix(gloss * (1.0 - 0.8 * crust), max(gloss, 0.62), wet);
+}
+
+${DECK}
+
 vec3 shaded() {
   int finish = int(vKind.x + 0.5);
+  bool deck = finish == ${DECK_FINISH};
+  float age = 0.0;
+  if (deck) {
+    // A raft bears no plants, so its age lies in their place. See \`packAge\`.
+    age = (aging.z * ${BED_STEPS}.0 * ${BED_STEPS + 1}.0 + hoar * ${BED_STEPS}.0) / ${(BED_STEPS + 1) ** 2 - 1}.0;
+    finish = 0;
+    hoar = 0.0;
+  }
   int room = int(vKind.y + 0.5);
   vec3 n = unit(vNormal) * (gl_FrontFacing ? 1.0 : -1.0);
-  vec3 toEye = cameraPosition - vPosition;
+  vec3 toEye = seenFrom(vPlace[3].xz, cameraPosition) - vPosition;
   float away = length(toEye);
   vec3 eye = toEye / away;
   float neglect = aging.x;
@@ -520,7 +562,7 @@ vec3 shaded() {
       gloss *= 1.0 - 0.9 * neglect;
     } else {
       // Soil gathers low on walls and on level surfaces. That ties an object to its ground.
-      vec3 dust = mix(uPlain, uFrostColor, uFrost * max(smoothstep(0.3, 0.8, level), neglect));
+      vec3 dust = uAfloat.z > 0.5 ? grime : mix(uPlain, uFrostColor, uFrost * max(smoothstep(0.3, 0.8, level), neglect));
       float climb = vTrait.y + (neglect > 0.0 ? neglect * (0.7 + 1.5 * texture(uNoise, vPosition / 13.0).r) : 0.0);
       float low = climb > 0.0 ? 1.0 - smoothstep(climb * 0.6 * neglect, climb, base + (speck - 0.5) * 0.9) : 0.0;
       float lying = smoothstep(0.35, 0.95, level) * (0.25 + 0.35 * vState.z + 0.3 * uFrost);
@@ -549,7 +591,14 @@ vec3 shaded() {
   }
 
   // Up to where waves reach, stone and wood are dark and shine. Without a sea, the radius is 0.
-  if (uSpray.w > 0.0) {
+  if (uAfloat.z > 0.5) {
+    if (deck) weathered(vPosition, n.y, away, age, aging.w, color, gloss);
+    // A raft at rest is level, while the sea bends away with the planet.
+    vec2 middle = cellAt(vPlace[3].xz).zw;
+    float still = sqrt(uSpray.w * uSpray.w - dot(middle, middle)) + uCenter.y;
+    saltedAt(vPosition.y - still, exposureAt(middle), deck ? 0.3 + 0.7 * age : 0.0, color, gloss);
+  }
+  else if (uSpray.w > 0.0) {
     float stands = length(vPosition - uCenter) - uSpray.w;
     if (stands < 4.0) {
       float reaches = uRun.x + 1.1 * uRun.y + 0.25 * uTrain.y + 0.05;
@@ -562,6 +611,8 @@ vec3 shaded() {
 
   // Which part of the view its own object takes is known for each corner. Heaped soil lies in the open.
   float open = finish == 1 ? standingShade(vPosition) * soilOpen : vTrait.z;
+  // Houses stand on a deck as they do on the ground, and take some of its sky away.
+  if (uAfloat.z > 0.5 && n.y > 0.6 && aboveGround(vPosition) < 0.2) open *= standingShade(vPosition);
   if (finish != 1) starFrom = 0.0;
   Light light = lightAt(vPosition, n, open, uPlain);
 #ifndef BAR
@@ -624,7 +675,7 @@ vec3 throughAir(vec3 color, float away) {
 /** Clear film and glass: what they mirror, what dust on them scatters, and nothing else. */
 vec4 filmed() {
   vec3 n = unit(vNormal);
-  vec3 eye = normalize(cameraPosition - vPosition);
+  vec3 eye = normalize(seenFrom(vPlace[3].xz, cameraPosition) - vPosition);
   if (dot(n, eye) < 0.0) n = -n;
   bool glass = vTrait.x > 0.9;
   float neglect = aging.x;
@@ -692,10 +743,11 @@ void main() {
   if (vBar.w < 1.0) discard;
   outColor = vec4(shaded(), 1.0);
 #else
-  vec3 ray = vPosition - cameraPosition;
+  vec3 ray = vPosition - seenFrom(vPlace[3].xz, cameraPosition);
   float cover = covered(normalize(ray));
+  float ahead = uAfloat.z > 0.5 ? axisDistance(gl_FragCoord.z) : dot(ray, uForward);
   float behind = axisDistance(texelFetch(uDepth, ivec2(gl_FragCoord.xy), 0).r);
-  if (vBar.w >= 1.0 || cover < 0.02 || dot(ray, uForward) > behind * 1.003 + 0.03) discard;
+  if (vBar.w >= 1.0 || cover < 0.02 || ahead > behind * 1.003 + 0.03) discard;
   outColor = vec4(throughAir(shaded(), length(ray)), 1.0) * cover;
 #endif
 }
@@ -710,6 +762,7 @@ in vec4 paint;
 in vec4 state;
 in mat4 instanceMatrix;
 uniform float uCloudWorld;
+uniform vec3 uAfloat;
 in vec4 normal;
 int finishOf() { return int(paint.a * 255.0 + 0.5); }
 ${WEAR}
@@ -723,7 +776,7 @@ void main() {
   vec3 here = position;
   vec3 n = vec3(0.0, 1.0, 0.0);
   moved(here, n);
-  vec3 at = finishOf() == 1 && uCloudWorld > 0.5 ? vec3(0.0) : slumped(here, wreck, state.z);
+  vec3 at = finishOf() == 1 && (uCloudWorld > 0.5 || uAfloat.z > 0.5) ? vec3(0.0) : slumped(here, wreck, state.z);
   if (wreck > 0.0 && isTakenApart(state.w)) {
     // Walls end where the picture cuts them, and the roof throws no shadow on the floor any more.
     float left = leftOf(wreck);
@@ -751,8 +804,10 @@ in vec3 position;
 in vec4 facing; // direction the window looks, area in square meters
 in vec3 tint;
 out vec3 vTint;
+${RIDING}
 void main() {
-  vec3 toEye = cameraPosition - position;
+  vec3 stands = ridden(position.xz, position);
+  vec3 toEye = cameraPosition - stands;
   float away = length(toEye);
   float side = sqrt(facing.w) * uPixelsPerRadian / away; // width of the window in pixels
   // The drawn window takes over where it is large enough to see.
@@ -764,7 +819,7 @@ void main() {
   float level = pow(min(side * side / (size * size), 1.0), 0.17);
   vTint = tint * level * need * seen;
   gl_PointSize = size * 1.6;
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(stands, 1.0);
   if (dot(vTint, vec3(1.0)) <= 0.0) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
 }
 `;

@@ -40,6 +40,7 @@ import { clamp } from '../core/math.ts';
 import { RandomStream } from '../core/random.ts';
 import { Copies, type Casters, type Copy, type ModelMaterials } from './copies.ts';
 import { Floor } from './floor.ts';
+import type { Flotilla } from './flotilla.ts';
 import { GroundMap, NOTHING } from './ground-map.ts';
 import { beamOf, KeptDepths, partsOf } from './kept-depths.ts';
 import type { Rgb } from './look.ts';
@@ -88,7 +89,14 @@ const CASTS_SHADE = {
     kind !== 'landing-pad' &&
     kind !== 'spoil-heap' &&
     kind !== 'stone' &&
-    kind !== 'boulder',
+    kind !== 'boulder' &&
+    kind !== 'raft' &&
+    kind !== 'raft-link' &&
+    kind !== 'raft-stand' &&
+    kind !== 'name-plate' &&
+    kind !== 'ship-hull' &&
+    kind !== 'skiff' &&
+    kind !== 'deck-lamp',
 };
 
 /** Marks a lamp that an object does not have. */
@@ -171,6 +179,8 @@ export class Town {
   private readonly traffic: Copies;
   /** Stones around the eye. Others take their place every few steps. */
   private readonly strewn: Copies;
+  /** The rafts that carry it, at sea. */
+  flotilla: Flotilla | null = null;
   private stones: readonly NearStone[] = [];
   private stonesStale = false;
   private placements: readonly Placement[] = [];
@@ -279,8 +289,15 @@ export class Town {
       for (const one of group.parent?.children ?? []) one.visible = one === group;
   }
 
+  /** Puts it on these rafts, or on land. */
+  setFlotilla(flotilla: Flotilla | null): void {
+    this.flotilla?.dispose();
+    this.flotilla = flotilla;
+  }
+
   /** Takes everything away. */
   clear(): void {
+    this.setFlotilla(null);
     this.setTraffic([]);
     this.setStones({ x: 0, z: 0, within: 0, stones: [] }, []);
     this.setSettlement(
@@ -333,14 +350,14 @@ export class Town {
     if (this.settled.isStale) this.floor.forget();
     // The ground throws shadows too, so it takes its shape first.
     this.settled.prepare(eye.position, eye.target, ground);
-    if (this.walksStale && !world.look.cloudWorld) {
+    const isFirm = !world.look.cloudWorld && !world.look.landless;
+    if (this.walksStale && isFirm) {
       this.walksStale = false;
       const homes = this.placements.filter((_, row) => (this.grown[row] ?? 0) > 0.6);
       const ways = this.ways.filter((_, i) => this.trodden[i]);
       this.floor.setWalks(ways, homes, world.surface.footing);
     }
-    if (!world.look.cloudWorld)
-      this.floor.prepare(this.tools.renderer, eye.position, eye.target, ground);
+    if (isFirm) this.floor.prepare(this.tools.renderer, eye.position, eye.target, ground);
     // Their row in the table of lights comes after the last one of the settlement.
     if (this.copiesStale || this.stonesStale) this.arrangeStones();
     if (this.copiesStale) this.arrangeCopies();

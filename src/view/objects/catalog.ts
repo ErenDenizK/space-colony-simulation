@@ -2,10 +2,14 @@
 
 import type { StructureKind } from '../../core/colony/types.ts';
 import { spoilHeap } from '../lookout.ts';
+import { deckLamp, RACK_VARIANTS, skiff, SKIFF_VARIANTS, weedRack } from './deck-things.ts';
 import { HOUSES } from './homes.ts';
 import { designedModel } from './library.ts';
 import type { ObjectModel } from './model.ts';
 import { RACK_STEPS } from './racks.ts';
+import { namePlate, PLATE_VARIANTS } from './name-plates.ts';
+import { raftStand } from './raft-stand.ts';
+import { HULL_SLICES, raft, RAFT_VARIANTS, raftLink, shipHull } from './rafts.ts';
 import { RESIDENTS } from './people.ts';
 import { boulder, BOULDER_VARIANTS } from './rocks.ts';
 import { modelOf, type StandIn } from './stand-in.ts';
@@ -28,7 +32,14 @@ export type SceneryKind =
   | 'bench'
   | 'sitter'
   | 'pennant'
-  | 'stores-rack';
+  | 'stores-rack'
+  | 'raft-link'
+  | 'raft-stand'
+  | 'skiff'
+  | 'weed-rack'
+  | 'deck-lamp'
+  | 'ship-hull'
+  | 'name-plate';
 export type ObjectKind = StructureKind | SceneryKind;
 
 export interface CatalogEntry {
@@ -80,8 +91,6 @@ export const CATALOG: Record<ObjectKind, CatalogEntry> = {
   school: designed('school-0', 'school-1'),
   // An envelope and the deck that it carries are one design.
   'lifting-envelope': designed('platform'),
-  // Nobody has drawn a raft yet, and no town has one.
-  raft: designed('platform'),
   platform: designed('platform'),
   gangway: designed('gangway'),
   mast: designed('antenna'),
@@ -97,6 +106,15 @@ export const CATALOG: Record<ObjectKind, CatalogEntry> = {
   'spoil-heap': plain(spoilHeap),
   // One for each of the dead.
   stone: plain(standIns.stone, standIns.STONE_VARIANTS),
+  // What a town at sea stands on.
+  raft: { variants: RAFT_VARIANTS, create: raft },
+  'raft-link': { variants: 3, create: raftLink },
+  'raft-stand': { variants: 1, create: raftStand },
+  skiff: { variants: SKIFF_VARIANTS, create: skiff },
+  'weed-rack': { variants: RACK_VARIANTS, create: weedRack },
+  'deck-lamp': { variants: 1, create: deckLamp },
+  'ship-hull': { variants: HULL_SLICES + 1, create: shipHull },
+  'name-plate': { variants: PLATE_VARIANTS, create: namePlate },
   // On soil, on ice, and on a deck.
   bench: designed('lookout-bench', 'lookout-bench-ice', 'lookout-bench-deck'),
   // Leaning back, resting on the knees, turned to somebody, and a child.
