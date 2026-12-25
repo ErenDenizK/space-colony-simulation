@@ -31,8 +31,28 @@ export interface DescentPath {
   };
   /** Least angle above the window along the way, so that roofs pass below the eye. */
   over?: Float32Array;
+  /** How far the way swings aside between the place to stand and the window. See `bendAround`. */
+  bend?: Bend;
+  /** The way passes between the star and a floating town here. See `beforeStar`. */
+  ring?: Ring;
   /** The first picture of a moon, with its giant above its edge. */
   rise?: Rise;
+}
+
+/** A detour, as angles around the window in radians. */
+export interface Bend {
+  steep: number;
+  angle: number;
+}
+
+/** Where the eye comes between the star and the town, and how far it goes there, from 0 to 1. */
+export interface Ring {
+  /** Angles around the window, in radians. */
+  steep: number;
+  angle: number;
+  share: number;
+  /** How much of the turn toward the star it takes. Below a star overhead, all sides are alike. */
+  turn: number;
 }
 
 /** Where the eye begins if a giant is to stand over the edge of the world. */
@@ -209,6 +229,60 @@ export function clearOf(obstacles: readonly Obstacle[], path: DescentPath): Desc
   return { ...path, over };
 }
 
+/** Detours from the smallest to the largest. Up and down cost more, because the eye looks level. */
+const BENDS: readonly Bend[] = [0, 0.14, -0.12, 0.28, 0.42]
+  .flatMap((steep) => [0, 0.16, -0.16, 0.32, -0.32, 0.48, -0.48].map((angle) => ({ steep, angle })))
+  .sort((a, b) => sizeOf(a) - sizeOf(b));
+
+function sizeOf({ steep, angle }: Bend): number {
+  return Math.hypot(steep * 1.4, angle);
+}
+
+/**
+ * Finds a way from the place to stand to the window that goes through nothing, or null if there is
+ * none. Where things hang above and below each other, the eye goes around them and not over them.
+ */
+export function bendAround(
+  path: DescentPath,
+  isBlocked: (x: number, y: number, z: number) => boolean,
+): Bend | null {
+  const stand = standAt(path, 1.6);
+  if (!stand) return null;
+  const isFree = (way: DescentPath): boolean => {
+    for (let k = 0; k <= WAY_STEPS; k += 1) {
+      const e = lerp(stand.e - 0.06, 1, k / WAY_STEPS);
+      const { x, y, z } = placeAt(way, e, 1.6);
+      if (isBlocked(x, y, z)) return false;
+    }
+    return true;
+  };
+  return BENDS.find((bend) => isFree({ ...path, bend })) ?? null;
+}
+/** Steps in which a way is looked over. Along the last hundred meters they are a meter long. */
+const WAY_STEPS = 220;
+
+/**
+ * Finds out whether the way down can pass between the star and a floating town. Whoever looks along
+ * the light sees the town over its own shadow, and around that the ring of light that clouds of
+ * droplets throw back. See `cloud-deck.ts`. A low star is left out, because it throws the shadow
+ * miles away, where one sees it from the railing. So is one in front of the eye at the railing, which
+ * would take more than half a turn.
+ */
+export function beforeStar(star: Vector3, stand: DescentPath['stand'], window: Vector3): Ring | null {
+  if (!stand) return null;
+  const up = Math.asin(clamp(star.y, -1, 1));
+  const angle = Math.atan2(star.x, star.z);
+  const after = Math.atan2(stand.eye.x - window.x, stand.eye.z - window.z);
+  const share = smoothstep(0.22, 0.42, up) * (1 - smoothstep(1.6, 2.4, Math.abs(turn(angle, after))));
+  // Lower than the light, so that the town does not hide its own shadow.
+  if (share <= 0) return null;
+  const steep = Math.min(up, STEEPEST) - BESIDE_SHADOW;
+  return { steep, angle, share, turn: 1 - 0.8 * smoothstep(1.05, 1.4, up) };
+}
+const STEEPEST = 1.15;
+/** From the town to the middle of its shadow, seen from where the ring is, in radians. */
+const BESIDE_SHADOW = 0.19;
+
 function overAt(over: Float32Array, e: number): number {
   const at = ((e - OVER_FROM) / (1 - OVER_FROM)) * OVER_STEPS;
   if (at <= 0) return over[0]! * smoothstep(OVER_FROM - 0.25, OVER_FROM, e);
@@ -220,6 +294,9 @@ function overAt(over: Float32Array, e: number): number {
 export function fieldOfViewFor(aspect: number): number {
   return aspect < 1 ? lerp(36, 52, clamp((1 - aspect) / 0.5, 0, 1)) : 36;
 }
+
+/** Whoever comes to a railing or leaves it does so from a little higher, in meters. */
+const OVER_RAILING = 1.3;
 
 /** How much of the way before and after the place to stand leads there. */
 const STAND_BEFORE = 0.34;
@@ -255,14 +332,16 @@ function standAt(path: DescentPath, aspect: number) {
 function anglesAt(path: DescentPath, e: number): { steep: number; angle: number } {
   // High above the settlement at first, and level with the window at the end.
   let steep = path.floating
-    ? lerp(0.86, 0.02, smoothstep(0.05, 0.72, e))
+    ? lerp(0.86, 0.02, smoothstep(0.05, path.stand ? 0.56 : 0.72, e))
     : lerp(0.88, 0.035, Math.pow(smoothstep(0, 1.02, e), 0.7));
   // From beyond its horizon, the eye rises over the settlement before it comes down.
   if (path.rise) steep = lerp(path.rise.steep, steep, smoothstep(0.03, 0.36, e));
   // The larger of the two, without a kink where they meet.
   if (path.over) steep = Math.pow(steep ** 6 + overAt(path.over, e) ** 6, 1 / 6);
   const orbitHeading = path.rise?.heading ?? path.orbitHeading;
-  const swing = turn(path.heading, orbitHeading) * (1 - smoothstep(0.1, 0.86, e));
+  // Between decks, the last part of the way must not depend on the hour. See `bendAround`.
+  const swing =
+    turn(path.heading, orbitHeading) * (1 - smoothstep(0.1, path.floating ? 0.6 : 0.86, e));
   return { steep, angle: path.heading + swing + 0.24 * smoothstep(0.55, 1, e) };
 }
 
@@ -278,15 +357,44 @@ function placeAt(path: DescentPath, e: number, aspect: number) {
     const without = anglesAt(path, stand.e);
     steep += (stand.steep - without.steep) * near;
     angle += turn(without.angle, stand.angle) * near;
+    if (path.bend && e > stand.e) {
+      const share = (e - stand.e) / (1 - stand.e);
+      const aside = smoothstep(0, 0.36, share) * (1 - smoothstep(0.4, 0.92, share));
+      steep += path.bend.steep * aside;
+      angle += path.bend.angle * aside;
+    }
+  }
+  let aligned = 0;
+  if (path.ring && stand) {
+    // The town and its shadow both fit into the ring at this distance, about 2 km. Whatever the star
+    // does, the way has to be back at the railing in time.
+    const back = 1 - smoothstep(0.42, Math.max(0.46, stand.e - 0.04), e);
+    aligned = path.ring.share * smoothstep(0.14, 0.39, e) * back;
+    steep += (path.ring.steep - steep) * aligned;
+    angle += turn(angle, path.ring.angle) * aligned * path.ring.turn;
   }
   const level = Math.cos(steep) * distance;
+  const x = path.window.x + Math.sin(angle) * level;
+  const z = path.window.z + Math.cos(angle) * level;
+  let lift = 0;
+  if (path.floating && path.stand) {
+    const { eye } = path.stand;
+    const off = Math.hypot(x - eye.x, z - eye.z);
+    lift = OVER_RAILING * smoothstep(0, 5, off) * (1 - smoothstep(8, 60, off));
+  }
   return {
-    x: path.window.x + Math.sin(angle) * level,
-    y: path.window.y + Math.sin(steep) * distance,
-    z: path.window.z + Math.cos(angle) * level,
+    x,
+    y: path.window.y + Math.sin(steep) * distance + lift,
+    z,
     distance,
     start,
     near,
+    // From the town to its shadow as the eye sees them, in radians.
+    below: new Vector3(
+      Math.sin(steep) * Math.sin(angle),
+      -Math.cos(steep),
+      Math.sin(steep) * Math.cos(angle),
+    ).multiplyScalar(aligned * BESIDE_SHADOW),
   };
 }
 
@@ -306,7 +414,7 @@ export function restOn(path: DescentPath, aspect: number): number | null {
 /** The eye at one point of the way, from 0 in orbit to 1 at the glass. */
 export function descentPose(path: DescentPath, s: number, aspect: number): EyePose {
   const e = ease(s);
-  const { x, y, z, distance, start, near } = placeAt(path, e, aspect);
+  const { x, y, z, distance, start, near, below } = placeAt(path, e, aspect);
   const position = new Vector3(x, y, z);
   if (!path.floating && distance < 6000 && near < 1) {
     // Never fly through a hill. The place to stand is on one, so the last steps lead down to it.
@@ -336,6 +444,7 @@ export function descentPose(path: DescentPath, s: number, aspect: number): EyePo
   const target = path.window.clone();
   target.y -= 0.08 * smoothstep(0.8, 1, e);
   if (path.stand) target.lerp(path.stand.target, near);
+  target.addScaledVector(below, distance);
   const rising = rise ? 1 - smoothstep(0.02, 0.4, e) : 0;
   if (rise && rising > 0) {
     const look = target.clone().sub(position);
