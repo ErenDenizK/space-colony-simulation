@@ -1459,8 +1459,10 @@ export class Stage {
     // Houses then stand dark in front of the glow, and their windows shine.
     const closed = lerp(0.62, 0.2, smoothstep(-0.4, 0.95, toward));
     const lowStar = lerp(closed, 1, smoothstep(0.05, 0.38, sine));
-    const wide = 0.27 + 0.03 * look.cloud.coverage;
-    const key = lerp(0.05, wide * lowStar, this.daylight);
+    // A day under smog stays heavy. The sky is the lamp there, so the eye closes until it has a color,
+    // and the land lies dark below it.
+    const wide = (0.27 + 0.03 * look.cloud.coverage) * lerp(1, 0.55, look.smog);
+    const key = lerp(0.05, wide * lowStar * lerp(1, 0.6, look.smog), this.daylight);
     // Clouds should look white, so the eye does not adapt to them as it does to pale ground.
     const pale = look.cloudWorld ? 0.32 : 0.5;
     const ground = 0.16 + pale * luminance(look.ground.plain) + 0.1 * look.ground.frost;
@@ -1482,16 +1484,18 @@ export class Stage {
     this.exposureNow = exposure;
     const develop = this.developMaterial.uniforms;
     // In thick smog everything has nearly one tone, and an eye there learns to tell the rest apart.
-    const smog = smoothstep(1, 4, look.haze.extinction[1] * look.haze.scaleHeight);
+    const thick = smoothstep(1, 4, look.haze.extinction[1] * look.haze.scaleHeight);
+    const smog = Math.max(thick, 2.4 * look.smog);
     const dusk = 0.8 * (1 - lowStar) * this.daylight;
     develop.uContrast!.value = lerp(
       1.27 + 0.3 * smog + 0.16 * look.cloud.coverage * this.daylight + dusk,
       star ? 1.34 : 1.2,
       height,
     );
-    // Contrast draws color out as well, except for that of a low star, which has enough of it.
+    // Contrast draws color out as well, except where a low star or smog has already given it enough.
     const contrast = develop.uContrast!.value as number;
-    develop.uColorfulness!.value = 1 + (contrast - 1) * 0.8 - dusk * (1 - height) * 0.4;
+    develop.uColorfulness!.value =
+      1 + (contrast - 1) * 0.8 - (dusk * 0.4 + 0.2 * look.smog) * (1 - height);
     // What the eye has adapted to stays; what is brighter or darker moves away from it. Before a low
     // star it closes further than it adapts, so that all of the land sinks below the lights in it.
     const adaptedTo = lerp(0.05, wide * lerp(1, lowStar, 0.4), this.daylight);

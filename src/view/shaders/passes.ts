@@ -925,8 +925,9 @@ void main() {
   vec3 color = mix(texture(uImage, vUv).rgb, texture(uGlowImage, vUv).rgb, uGlowShare);
   color *= uExposure;
   float light = dot(color, vec3(0.25, 0.6, 0.15));
-  color = mix(vec3(light), color, uColorfulness);
-  color = max(color, 0.0) * pow(max(light, 1e-5) / uPivot, uContrast - 1.0);
+  // Under smog blue is so faint that this would push it below black, and orange would turn to mustard.
+  color = max(mix(vec3(light), color, uColorfulness), color * 0.55);
+  color *= pow(max(light, 1e-5) / uPivot, uContrast - 1.0);
   color *= mix(uShade, vec3(1.0), smoothstep(-1.2, 1.4, log2(max(light, 1e-5) / uPivot)));
   vec3 shown = encode(develop(color));
   outColor = vec4(shown, dot(shown, vec3(0.299, 0.587, 0.114)));
