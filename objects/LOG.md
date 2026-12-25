@@ -9,7 +9,7 @@ Surprises worth remembering, newest first. The [guide](../docs/working/guide.md#
 - **The person was harder than the ship.** Three rounds brought it from craft 4 to 5, while hard objects reached 7 or 8. Faces, hands, and cloth over a body need another method than parts made of rounded boxes and swept straps.
 - **Low scores were useful, high ones less so.** From round 2 on, nearly every object got 8 for whole and character. The list of concrete faults kept moving the work, not the number.
 - **Helpers shared one scratch folder and overwrote each other's scripts,** because they chose names such as `count.ts`. Give each helper its own folder in the brief.
-- **Flat decks drew blocks into soft shadows.** The width of a soft edge was read from single texels. Soil hid it for hours; the first wide, flat, plain surface showed it at once. Test a stage on a flat plate too.
+- **Flat decks drew blocks into soft shadows.** The width of a soft edge was read from single texels. Soil hid it for hours; the first wide, flat, plain surface showed it at once. Blending between texels softened the blocks. A second fault remains: under a very low sun a deck shades itself, so people on the platform in `clouds` have almost no shadow. Two attempts made the shadows on the ground worse and were taken back. Test a stage on a flat plate too.
 - **People and crates gave the settlements their scale.** In the first composition everything stood apart in one row. Overlap, a lower camera, and a rover crossing the front helped more than any new object.
 
 ## 2026-12-25: The house contest

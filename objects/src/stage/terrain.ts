@@ -115,11 +115,11 @@ export function createGroundMaterial(setting: Setting): MeshStandardMaterial {
         diffuseColor.rgb = mix(groundLight, groundDark, tone);
         #ifdef FROZEN
           // Old cracks that closed again: clear dark ice between fields of wind-packed snow.
-          float wide = 0.05 + 0.3 * valueNoise(vec3(vGround.xz * 0.09, 12.0));
+          float wide = 0.03 + 0.1 * valueNoise(vec3(vGround.xz * 0.09, 12.0));
           float open_ = smoothstep(0.45, 0.62, valueNoise(vec3(vGround.xz * 0.02, 40.0)));
           float clear_ = crackLine(vGround.xz, 0.05, 21.0, wide) + crackLine(vGround.xz, 0.14, 33.0, wide * 0.4) * open_;
           clear_ = saturate(clear_) * smoothstep(12.0, 20.0, length(vGround.xz));
-          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.09, 0.24, 0.33), clear_ * 0.8);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.09, 0.24, 0.33), clear_ * 0.55);
         #endif`,
       )
       .replace(

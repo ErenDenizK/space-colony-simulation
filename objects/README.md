@@ -1,6 +1,8 @@
 # Objects for the colony
 
-A kit of objects that survive a close look, and the one stage where they are judged. See [the task](../docs/batches/01b-objects.md).
+![The eight objects by day](screenshots/set-day.jpg)
+
+A kit of objects that survive a close look, and the one stage where they are judged. See [the task](../docs/batches/01b-objects.md), [the design language](LANGUAGE.md), and [the log](LOG.md). The [five houses](screenshots/contest-five-houses.jpg) of the contest are kept in `src/entries/`; the one built further is in `src/objects/house/`.
 
 ## Run it
 
@@ -17,18 +19,27 @@ Take pictures without a graphics card, about 4 seconds each:
 node tools/shoot.mjs --object house --setting day,night,starless --view far,near,close --out .shots --sheet
 ```
 
+Settings: `day`, `night`, `starless` (no light but the object's own), `ice`, and `clouds` (above a sea of clouds, on a deck). The seed and the parameters (with `p.` in front) go into `--query`, for example `--query "seed=5&p.bays=4&p.windows=2"`.
+
+Many objects together, as listed in `src/settlements.ts`:
+
+```bash
+node tools/shoot.mjs --settlement soil,ice,clouds --view wide,street --out .shots
+```
+
 `npm run build`, `npm run lint`, and `npm test` must pass before a commit.
 
 ## How it fits together
 
-| Path              | What it holds                                                                        |
-| ----------------- | ------------------------------------------------------------------------------------ |
-| `src/contract.ts` | What an object is: a definition with shots, parameters, and a `build` function       |
-| `src/kit/`        | What objects may use: materials (`surfaces.ts`), seeded random numbers, glTF loading |
-| `src/stage/`      | Light, air, ground, and cameras. Objects never import from here.                     |
-| `src/entries/`    | Entries of the house contest, one folder each                                        |
-| `src/objects/`    | The finished set, one folder each                                                    |
-| `blender/`        | Scripts that build glTF files with Blender, and nothing else                         |
+| Path                 | What it holds                                                                        |
+| -------------------- | ------------------------------------------------------------------------------------ |
+| `src/contract.ts`    | What an object is: a definition with shots, parameters, and a `build` function       |
+| `src/kit/`           | What objects may use: materials (`surfaces.ts`), seeded random numbers, glTF loading |
+| `src/stage/`         | Light, air, ground, and cameras. Objects never import from here.                     |
+| `src/settlements.ts` | Settlements as data: which object stands where, with which seed and parameters       |
+| `src/entries/`       | Entries of the house contest, one folder each                                        |
+| `src/objects/`       | The finished set, one folder each                                                    |
+| `blender/`           | Scripts that build glTF files with Blender, and nothing else                         |
 
 An object is found automatically when its folder has an `index.ts` that exports `definition`.
 
@@ -40,6 +51,35 @@ An object is found automatically when its folder has an `index.ts` that exports 
 - Light that leaves a window: return `lamps`. At night, the stage turns the nearest ones into real lights with shadows, so frames, plants, and people throw shadows on the ground.
 - Set `castShadow` and `receiveShadow` on meshes yourself. Do not cast shadows from glass.
 - Merge parts that share a material. Few meshes matter more than few triangles.
+- Ask `context.footing` what the object stands on. Banks of soil belong on `soil`, blocks and screws on `ice`, bolted feet on a `deck`.
+- Let the seed and the parameters change what a neighbor would notice: size, windows, wear, dust, light, things left outside.
+
+## Cost
+
+Seed 1 with initial parameters, on soil by day. Code is compressed; objects share another 17 kB of hard parts and a common base.
+
+| Object                    | Triangles | Meshes | Materials | Geometry in memory | Code to download |
+| ------------------------- | --------: | -----: | --------: | -----------------: | ---------------: |
+| House                     |   213,454 |     16 |        14 |            10.8 MB |            30 kB |
+| Greenhouse                |   161,641 |     14 |        13 |             7.6 MB |            19 kB |
+| Airlock door              |   115,047 |     12 |        12 |             5.6 MB |            22 kB |
+| Rover                     |   136,314 |     15 |        14 |             7.3 MB |            17 kB |
+| Landing ship              |   191,716 |     13 |        13 |            11.3 MB |            17 kB |
+| Balloon platform          |   171,090 |     13 |        12 |             8.2 MB |            19 kB |
+| Antenna with solar panels |    99,254 |     18 |        13 |             4.6 MB |            17 kB |
+| Person                    |    41,806 |     11 |         9 |             2.1 MB |            26 kB |
+
+These objects are made for a close look and are still heavy. The settlement on sand has about 1.2 million triangles. Before a town is built from them, each needs a simpler version for the distance. Speed on a real graphics card has not been measured.
+
+The five entries of the contest:
+
+| Entry                                           | Tool    | Triangles | Meshes | Materials | To download |
+| ----------------------------------------------- | ------- | --------: | -----: | --------: | ----------: |
+| `house-a`                                       | code    |    89,739 |     12 |        12 |       15 kB |
+| `house-b`, the winner, before it became `house` | code    |   118,496 |     15 |        13 |       23 kB |
+| `house-c`                                       | code    |    89,468 |     16 |        12 |       11 kB |
+| `house-d`                                       | Blender |    89,762 |     11 |        11 |      2.7 MB |
+| `house-e`, second                               | Blender |   113,105 |     14 |        14 |      2.9 MB |
 
 ## Shared parts
 
