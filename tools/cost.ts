@@ -6,14 +6,14 @@
  *   npm run cost -- --look titan        the frames of `tools/look/frames.ts`
  *
  * It needs no graphics card, so it cannot say how long a card would take. `npm run measure` does
- * that. A picture is counted in three ways: the first one of a view, in which every map of shadows
- * may be drawn anew, the largest while the town goes on for a second, and the largest while years
- * pass. The work of the processor leaves out the browser and its driver.
+ * that. A picture is counted in three ways: with every map of shadows drawn anew, as in the first
+ * picture of a town, then the largest while the town goes on for a second, and the largest while
+ * years pass. The work of the processor leaves out the browser and its driver.
  */
 
 import { readFileSync } from 'node:fs';
 import { createServer } from 'vite';
-import { groupedBy, totalOf, type Share } from './cost/count.ts';
+import { groupedBy, totalOf, type Share } from './cost/shares.ts';
 import type { Job, Measured } from './cost/views.ts';
 import { FRAMES } from './look/frames.ts';
 import { makeObjects } from './objects/make.ts';
@@ -79,21 +79,22 @@ function report(found: readonly Measured[]): void {
   };
   console.log(`\n${SIZE.width} x ${SIZE.height} at ${SIZE.sharpness}x, ${QUALITY} quality`);
   console.log('Millions of triangles / draw calls, and milliseconds of the processor\n');
-  write(['View', 'first', 'living', 'work', 'years pass', 'work']);
-  for (const { name, first, living, passing, livingMs, passingMs } of found)
+  write(['View', 'all anew', 'living', 'work', 'years pass', 'work']);
+  for (const { name, anew, living, passing, livingMs, passingMs } of found)
     write([
       name,
-      cost(first),
+      cost(anew),
       cost(living),
       `${livingMs.toFixed(1)} ms`,
       cost(passing),
       `${passingMs.toFixed(1)} ms`,
     ]);
   if (!wanted) return;
-  for (const { name, first, living } of found)
+  for (const { name, anew, living, passing } of found)
     for (const [title, shares] of [
-      ['first picture', first],
-      ['living picture', living],
+      ['all anew', anew],
+      ['living', living],
+      ['years pass', passing],
     ] as const) {
       console.log(`\n${name}, ${title}`);
       for (const [pass, { triangles, calls }] of groupedBy(shares, (share) => share.pass)) {

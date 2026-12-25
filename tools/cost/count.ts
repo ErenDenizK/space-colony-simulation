@@ -1,18 +1,15 @@
 /** Counts what a picture asks of the graphics card: by pass, and by the kind of thing that is drawn. */
 
-import type { BufferGeometry, Camera, Object3D, OrthographicCamera, WebGLRenderer } from 'three';
+import type {
+  BufferGeometry,
+  Camera,
+  InstancedMesh,
+  Object3D,
+  OrthographicCamera,
+  WebGLRenderer,
+} from 'three';
 import { CATALOG, objectModel, type ObjectKind } from '../../src/view/objects/catalog.ts';
-
-export interface Cost {
-  triangles: number;
-  calls: number;
-}
-
-/** What one kind of thing costs in one pass. */
-export interface Share extends Cost {
-  pass: string;
-  thing: string;
-}
+import type { Share } from './shares.ts';
 
 /** Names what a call draws. Copies of a model share its corners, which tells them apart. */
 function namer(): (object: Object3D, geometry: BufferGeometry) => string {
@@ -52,6 +49,7 @@ export interface Watch {
 export function watch(renderer: WebGLRenderer): Watch {
   const nameOf = namer();
   let shares = new Map<string, Share>();
+  const drawn = new Set<string>();
   const { renderBufferDirect } = renderer;
   const draw = renderBufferDirect.bind(renderer);
   renderer.renderBufferDirect = (camera, scene, geometry, material, object, group) => {
@@ -64,47 +62,25 @@ export function watch(renderer: WebGLRenderer): Watch {
     const key = `${pass}/${thing}`;
     let share = shares.get(key);
     if (!share) {
-      share = { pass, thing, triangles: 0, calls: 0 };
+      share = { pass, thing, triangles: 0, calls: 0, copies: 0 };
       shares.set(key, share);
     }
     share.triangles += render.triangles - before.triangles;
     share.calls += render.calls - before.calls;
+    // Each material of a thing takes a call of its own, for the same copies.
+    const drawing = `${pass}/${render.frame}/${object.id}`;
+    if (!drawn.has(drawing)) share.copies += (object as InstancedMesh).count ?? 1;
+    drawn.add(drawing);
   };
   return {
     take: () => {
       const found = [...shares.values()];
       shares = new Map();
+      drawn.clear();
       return found;
     },
     stop: () => {
       renderer.renderBufferDirect = renderBufferDirect;
     },
   };
-}
-
-export function totalOf(shares: readonly Cost[]): Cost {
-  return shares.reduce<Cost>(
-    (sum, { triangles, calls }) => ({
-      triangles: sum.triangles + triangles,
-      calls: sum.calls + calls,
-    }),
-    { triangles: 0, calls: 0 },
-  );
-}
-
-/** Adds up what shares a name, the largest first. */
-export function groupedBy(
-  shares: readonly Share[],
-  name: (share: Share) => string,
-): [string, Cost][] {
-  const groups = new Map<string, Share[]>();
-  for (const share of shares) {
-    const key = name(share);
-    const group = groups.get(key);
-    if (group) group.push(share);
-    else groups.set(key, [share]);
-  }
-  return [...groups]
-    .map(([key, group]): [string, Cost] => [key, totalOf(group)])
-    .sort((a, b) => b[1].triangles - a[1].triangles);
 }
