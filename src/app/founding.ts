@@ -10,6 +10,7 @@ import { spokenDays } from '../core/colony/colony.ts';
 import type { ColonyState } from '../core/colony/types.ts';
 import { clamp } from '../core/math.ts';
 import { describeBelow } from '../core/planet/below.ts';
+import { LIFE_BELOW } from '../core/planet/neighbors.ts';
 import type { PlanetParameters } from '../core/planet/parameters.ts';
 import type { PlanetFacts } from '../core/planet/physics.ts';
 import { suitFor } from '../core/planet/suit.ts';
@@ -66,7 +67,7 @@ export function foundingFacts(parameters: PlanetParameters, facts: PlanetFacts):
     `The ${giant ? 'giant pulls at this moon' : 'star pulls at this planet'} and kneads its ground. The town will have to live with quakes.`,
   );
   add(
-    site.outsideShare < 0.3,
+    site.outsideShare < LIFE_BELOW,
     5 * (1 - site.outsideShare),
     'The giant fills this sky with rays. People have to live below, and machines work outside.',
   );
