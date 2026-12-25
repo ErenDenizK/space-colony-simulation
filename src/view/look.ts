@@ -108,6 +108,8 @@ export interface StarLook {
   irradiance: number;
   /** Half of its apparent size, in radians. Drawn larger than it is. */
   angularRadius: number;
+  /** Share of its light that an eye sees, relative to sunlight. A red star shines mostly unseen. */
+  visible: number;
 }
 
 export interface Look {
@@ -605,6 +607,20 @@ function groundLook(
   };
 }
 
+/**
+ * How well an eye sees the light of a glowing body, for the same warmth. The curve of the eye is
+ * the usual fit around 559 nm (https://en.wikipedia.org/wiki/Luminous_efficacy).
+ */
+function seenShare(kelvin: number): number {
+  let sum = 0;
+  for (let micrometers = 0.4; micrometers < 0.75; micrometers += 0.01) {
+    const eye = exp(-285.4 * (micrometers - 0.559) * (micrometers - 0.559));
+    sum += eye / (power(micrometers, 5) * (exp(14387.77 / (micrometers * kelvin)) - 1));
+  }
+  return sum / power(kelvin, 4);
+}
+const SUN_KELVIN = 5772;
+
 function starLook(planet: Planet, facts: PlanetFacts): StarLook | null {
   if (!facts.star) return null;
   const color = blackBodyColor(facts.star.temperatureKelvin);
@@ -617,5 +633,6 @@ function starLook(planet: Planet, facts: PlanetFacts): StarLook | null {
       0.007,
       0.07,
     ),
+    visible: Math.min(1, seenShare(facts.star.temperatureKelvin) / seenShare(SUN_KELVIN)),
   };
 }

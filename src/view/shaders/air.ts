@@ -297,6 +297,9 @@ vec3 reflected(vec3 color, Light light) {
     + mix(color, vec3(gray), 0.72) * light.night) / PI;
 }
 
+/** How far relief that is only painted moves a place for the shadows that fall on it, in meters. */
+vec3 leanStar = vec3(0.0);
+vec3 leanLamp = vec3(0.0);
 /** \`open\` is how much of the sky the point sees. */
 Light lightAt(vec3 p, vec3 n, float open, vec3 ground) {
   vec3 out_ = p - uCenter;
@@ -323,7 +326,7 @@ Light lightAt(vec3 p, vec3 n, float open, vec3 ground) {
     thin = 1.0 - field.y * field.x;
   }
   float facing = max(dot(n, uStarDirection), 0.0);
-  float shade = facing > 0.0 && sine > -0.3 ? starShadow(p, n) : 1.0;
+  float shade = facing > 0.0 && sine > -0.3 ? starShadow(p + leanStar, n) : 1.0;
   light.star = uStarLight * direct * facing * shade;
 
   vec3 sky = skyAt(height, sine);
@@ -349,7 +352,7 @@ Light lightAt(vec3 p, vec3 n, float open, vec3 ground) {
     float low = exp(-aboveGround(p) * 0.45);
     light.colony = uWindowLight * pool.rgb * low * (0.45 + 0.55 * upward);
   }
-  light.lamp = uWindowLight * lampReach(p, n) * uLampPosition.w;
+  light.lamp = uWindowLight * lampReach(p + leanLamp, n) * uLampPosition.w;
   // The lit ground throws some of that light back at the wall, and nothing else does.
   if (uLampFloor.w > 0.0) {
     vec3 to = uLampFloor.xyz - p;

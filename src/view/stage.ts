@@ -173,7 +173,7 @@ const LAMP_SHOWN = 3.4;
 /** Focal length of a lens with this field of view on 35 mm film, in meters. */
 const FOCAL_LENGTH = 0.037;
 /** Light of a sky without a star in it. It only draws edges, so it must never fill the dark. */
-const NIGHT_SKY: Rgb = [0.3, 0.48, 1];
+const NIGHT_SKY: Rgb = [0.4, 0.55, 0.92];
 /** Color of ground that rays make shine, for an eye that sees them. */
 const RAYS: Rgb = [0.5, 0.95, 0.85];
 function lampUniforms({ lamps, outside }: ObjectModel): {
@@ -429,6 +429,8 @@ export class Stage {
       uTraceArea: value(new Vector4()),
       uHouse: value(new Vector4()),
       uHouseSize: value(new Vector2()),
+      uPane: value(new Vector4()),
+      uStoneRound: value(0),
       uBounce: value(1),
       uFeel: value(new Vector4()),
       uFeet: value(new Vector4()),
@@ -689,13 +691,19 @@ export class Stage {
     set(
       'uGrit',
       new Vector4(
-        // Where wind cannot carry the coarse grains away, stones stay among them.
-        smoothstep(0.2, 0.45, footing.grainMillimeters) * (1 - footing.snow),
+        // Where wind cannot carry the coarse grains away, stones stay among them. Impacts throw
+        // them out on worlds without air, and soil hides most of them everywhere else.
+        Math.max(
+          0.7 * smoothstep(0.2, 0.45, footing.grainMillimeters),
+          look.surfaceBar < 1e-3 ? 0.2 : 0.1,
+        ) *
+          (1 - footing.snow),
         footing.windReach,
         footing.rippleMeters,
         0.12 * smoothstep(0.08, 0.15, footing.grainMillimeters),
       ),
     );
+    set('uStoneRound', smoothstep(0.1, 0.4, footing.wet));
     set('uBelts', new Vector2(look.belts.count, look.belts.contrast));
     set('uGrain', new Vector3(look.grain.streaks, look.grain.pits, look.grain.nets));
     set('uSeam', new Vector4(...look.ground.seamColor, look.landforms.plates));
@@ -1038,8 +1046,7 @@ export class Stage {
     const key = lerp(0.064, day, this.daylight);
     // Clouds should look white, so the eye does not adapt to them as it does to pale ground.
     const pale = look.cloudWorld ? 0.32 : 0.5;
-    const damp = 1 - 0.5 * look.footing.wet * (1 - lid);
-    const ground = 0.16 + pale * luminance(look.ground.plain) * damp + 0.1 * look.ground.frost;
+    const ground = 0.16 + pale * luminance(look.ground.plain) + 0.1 * look.ground.frost;
     // Above a closed deck, the clouds are the ground: far brighter than the land under them.
     const deck = smoothstep(0.35, 0.8, look.cloud.coverage) * (look.cloudWorld ? 0 : 1);
     const above = deck * smoothstep(look.cloud.base, look.cloud.top * 1.25, altitude);
@@ -1076,14 +1083,17 @@ export class Stage {
     // Little of the light of the stars comes through smog or clouds.
     const through = (1 - 0.88 * lid) * (1 - 0.5 * look.cloud.coverage);
     (this.shared.uNight!.value as Vector3).copy(
-      vector(NIGHT_SKY, 0.0001 * Math.pow(dark, 0.75) * lerp(through, 0.3, height)),
+      vector(NIGHT_SKY, 0.0002 * Math.pow(dark, 0.75) * lerp(through, 0.15, height)),
     );
     // By day a lamp fades against the light outside. By night the eye settles for the lamp.
     // Under a lid of smog, noon is about as dim as a room, so a lamp shows by day too. Against bare
     // sunlight it cannot, not even from a black shadow.
-    const burning = 1 + 1.8 * lid * this.daylight * (1 - height);
+    // A red star shines mostly in the infrared. To an eye, its day is as dim as a dull afternoon,
+    // and rooms stay bright beside it.
+    const red = star ? Math.pow(star.visible, -0.36 * smoothstep(0, 0.4, this.daylight)) : 1;
+    const burning = (1 + 1.8 * lid * this.daylight) * red;
     const lamp =
-      burning * lerp(0.0105 * Math.pow(dark, 0.42), 0.016 * Math.pow(dark, 0.82), height);
+      lerp(burning * 0.0105 * Math.pow(dark, 0.42), 0.016 * Math.pow(dark, 0.82), height);
     const most = lerp(LAMP_SHOWN, 60, height) / exposure;
     (this.shared.uWindowLight!.value as Vector3).copy(vector(WARM, (lamp * most) / (lamp + most)));
     this.shared.uGlowBoost!.value = lerp(3, 150, height);

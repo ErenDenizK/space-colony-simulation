@@ -245,7 +245,7 @@ vec3 shaded() {
   if (finish == 2) {
     float free = vTrait.x;
     // Under one warm lamp, an eye sees colors paler than they are.
-    vec3 color = mix(vec3(grayOf(vColor)), vColor, 0.42);
+    vec3 color = mix(vec3(grayOf(vColor)), vColor, 0.62);
     if (neglect > 0.0) {
       // Plants dry out within two or three years. Nothing else in a room is this green.
       float leaf = smoothstep(1.25, 1.6, color.g / max(max(color.r, color.b), 0.001));

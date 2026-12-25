@@ -217,9 +217,9 @@ vec3 coveredGround(vec3 p, vec3 planet, float altitude, float level, float walls
   vec3 color = groundColor(p, planet, altitude, level, walls, clamp(mixed + soft * 0.45, 0.0, 1.0)) * tone;
   color = mix(color * (1.0 - 0.1 * dune * (1.0 - uFrost) * (1.0 - uSeam.a)), uSeam.rgb, dune * uSeam.a * 0.62);
   // Trodden snow turns gray, and trodden dust shows the darker soil below.
-  vec3 trodden = mix(uPlain * 0.66, mix(uFrostColor, uPlain, 0.3) * 0.62, uFrost);
+  vec3 trodden = mix(uPlain * 0.56, mix(uFrostColor, uPlain, 0.3) * 0.58, uFrost);
   color = skinned(color, p, planet, away, bare, worn, marks, n, open);
-  return mix(color, trodden * mix(1.0, 0.5, skin.damp), worn * 0.5);
+  return mix(color, trodden * mix(1.0, 0.4, skin.damp), worn * 0.8 * (1.0 - 0.8 * skin.film));
 }
 `;
 
@@ -348,6 +348,8 @@ void main() {
   float open = vGround.a * standingShade(vPosition);
   float level = dot(n, up);
 
+  // What a slope hides from the star stays dark, however the small relief on it is turned.
+  float faces = smoothstep(-0.01, 0.05, dot(n, uStarDirection));
   float worn = wornAt(vPosition);
   // The triangles are too coarse to draw the water's edge beside a town.
   float sea = uSea > 0.5 ? seaAt(vPosition.xz, vSea) : vSea;
@@ -477,6 +479,7 @@ void main() {
   }
 
   Light light = lightAt(vPosition, n, open, uPlain);
+  if (uCloudWorld < 0.5) light.star *= faces;
   vec3 result = uCloudWorld > 0.5 ? reflected(color, light) : groundLight(color, light, vPosition, n, eye, up, open);
   if (uLava > 0.0) result += molten(planet, vGround.b, away) * (1.0 - walls);
 

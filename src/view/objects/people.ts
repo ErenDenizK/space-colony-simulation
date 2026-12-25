@@ -27,13 +27,14 @@ const HAIRS: readonly Rgb[] = [
   [0.16, 0.075, 0.03],
   [0.03, 0.02, 0.016],
 ];
+/** Deep colors. Rooms are pale, and nobody could tell a pale sweater from the wall behind it. */
 const TOPS: readonly Rgb[] = [
-  [0.45, 0.32, 0.09],
-  [0.08, 0.17, 0.24],
-  [0.42, 0.085, 0.035],
-  [0.12, 0.2, 0.13],
-  [0.5, 0.46, 0.38],
-  [0.2, 0.09, 0.14],
+  [0.3, 0.13, 0.025],
+  [0.045, 0.1, 0.17],
+  [0.33, 0.05, 0.022],
+  [0.05, 0.11, 0.065],
+  [0.17, 0.19, 0.21],
+  [0.15, 0.045, 0.085],
 ];
 const COATS: readonly Rgb[] = [
   [0.11, 0.12, 0.1],
@@ -131,10 +132,52 @@ export function person(variant: number): StandIn {
     bar([-0.09, 0.045, -0.09], [0.13, 0.045, -0.09], 0.048, 0.04);
   }
   const thick = coat ? 1.2 : 1;
+  /** Skin over a stack of ovals: height, half its depth, half its width, how far it leans ahead. */
+  const hull = (rows: readonly (readonly [number, number, number, number])[]): void => {
+    const around = 18;
+    const rings = rows.map(([y, deep, wide, ahead], row) => {
+      const [low, high] = [rows[Math.max(row - 1, 0)]!, rows[Math.min(row + 1, rows.length - 1)]!];
+      const lean = -(high[2] - low[2]) / Math.max(high[0] - low[0], 1e-3);
+      return Array.from({ length: around + 1 }, (_, i) => {
+        const angle = (i / around) * 2 * Math.PI;
+        const [s, c] = [Math.sin(angle), Math.cos(angle)];
+        const n = [s / wide, c / deep] as const;
+        const size = Math.hypot(...n);
+        const flat = Math.hypot(1, lean);
+        return shape.vertex(
+          [s * wide, y - drop, c * deep + ahead],
+          [n[0] / size / flat, lean / flat, n[1] / size / flat],
+        );
+      });
+    });
+    for (let row = 0; row + 1 < rings.length; row += 1)
+      for (let i = 0; i < around; i += 1) {
+        const [a, b] = [rings[row]![i]!, rings[row]![i + 1]!];
+        const [c, d] = [rings[row + 1]![i]!, rings[row + 1]![i + 1]!];
+        shape.triangle(a, b, d).triangle(a, d, c);
+      }
+  };
+  use([0.055, 0.065, 0.1]);
+  hull([
+    [0.8, 0.09, 0.15, 0],
+    [0.87, 0.115, 0.172, 0],
+    [0.95, 0.11, 0.165, 0],
+  ]);
   use(top);
-  ball([0, 0.93, 0], [0.145 * thick, coat ? 0.26 : 0.16, 0.19 * thick], 14);
-  ball([0.01, 1.16, 0], [0.13 * thick, 0.27, 0.195 * thick], 16);
-  ball([0, 1.33, 0], [0.105 * thick, 0.12, 0.2 * thick], 14);
+  hull(
+    [
+      [coat ? 0.68 : 0.915, 0.121, 0.176, 0],
+      [coat ? 0.7 : 0.93, 0.13, 0.186, 0],
+      [0.98, 0.122, 0.176, 0.004],
+      [1.08, 0.112, 0.162, 0.008],
+      [1.2, 0.122, 0.178, 0.012],
+      [1.31, 0.116, 0.198, 0.006],
+      [1.37, 0.094, 0.186, 0],
+      [1.41, 0.072, 0.125, 0],
+      [1.44, 0.058, 0.068, 0.004],
+    ].map(([y, deep, wide, ahead]) => [y!, deep! * thick, wide! * thick, ahead!] as const),
+  );
+  for (const side of [1, -1]) ball([0, 1.335, 0.18 * side], [0.062 * thick, 0.06, 0.058], 12);
   // A scarf up to the chin.
   if (coat) {
     use(TOPS[topAt]!);
@@ -176,10 +219,20 @@ export function person(variant: number): StandIn {
   });
   use(skin);
   bar([0.005, 1.4, 0], [0.02, 1.5, 0], 0.048, 0.045);
-  ball([0.025, 1.59, 0], [0.092, 0.115, 0.082], 16);
-  ball([0.115, 1.575, 0], [0.018, 0.02, 0.014], 8);
-  use(HAIRS[hairColor] ?? [0.36, 0.36, 0.37]);
-  ball([-0.012, 1.625, 0], [0.1, 0.1, 0.092], 16);
+  ball([0.025, 1.59, 0], [0.09, 0.115, 0.078], 18);
+  ball([0.114, 1.572, 0], [0.018, 0.024, 0.013], 8);
+  for (const side of [1, -1]) ball([0.012, 1.58, 0.078 * side], [0.018, 0.028, 0.01], 8);
+  // From a few steps away, a face is two eyes under brows and a mouth.
+  const shade = (by: number): Rgb => [skin[0] * by, skin[1] * by, skin[2] * by];
+  use(shade(0.45));
+  ball([0.103, 1.533, 0], [0.009, 0.005, 0.022], 8);
+  use([0.012, 0.01, 0.01]);
+  for (const side of [1, -1]) ball([0.1, 1.602, 0.031 * side], [0.01, 0.008, 0.012], 8);
+  const own = HAIRS[hairColor] ?? [0.36, 0.36, 0.37];
+  use(own);
+  for (const side of [1, -1]) ball([0.1, 1.626, 0.033 * side], [0.01, 0.005, 0.02], 8);
+  ball([-0.016, 1.632, 0], [0.098, 0.1, 0.09], 18);
+  ball([0.03, 1.672, 0], [0.074, 0.05, 0.078], 14);
   if (hair === 'bun') ball([-0.075, 1.72, 0], [0.05, 0.048, 0.05], 12);
   if (hair === 'long') ball([-0.055, 1.5, 0], [0.065, 0.17, 0.09], 14);
 

@@ -14,7 +14,7 @@ import { RandomStream } from '../core/random.ts';
 export const WIND = [0.36, 0.933] as const;
 
 /** Kinds of marks, as `TRACE_FRAGMENT` knows them. */
-export const MARK = { boot: 0, way: 1, wheels: 2, drift: 3 } as const;
+export const MARK = { boot: 0, way: 1, wheels: 2, drift: 3, berm: 4 } as const;
 
 /** Someone in a suit takes steps of this length, in meters. */
 const STRIDE = 0.62;
@@ -24,6 +24,10 @@ const APART = 0.13;
 const VISITS_PER_DAY = 14;
 /** More steps on one way than this only trample each other. */
 const MOST_PASSES = 14;
+/** Where nothing wipes them out, steps lie so close that hardly any ground between them is whole. */
+const MOST_KEPT = 34;
+/** Height of the soil that people push against the foot of a wall to keep it tight, in meters. */
+const PUSHED = 0.13;
 /** Shallowest mark that is drawn, in meters. A hard sole leaves at least a scuff. */
 const LEAST_DEPTH = 0.0022;
 
@@ -59,13 +63,21 @@ export function stepDepth({ sinkMillimeters }: Footing): number {
   return Math.max(LEAST_DEPTH, Math.min(sink, HELD) + 0.35 * Math.max(0, sink - HELD));
 }
 
-/** Plans all marks within `half` meters of the house. Every way is a line of x and z. */
+/** The square of ground that marks are planned for. */
+export interface TraceArea {
+  x: number;
+  z: number;
+  /** Half its width, in meters. */
+  half: number;
+}
+
+/** Plans all marks within an area. Every way is a line of x and z. */
 export function planTraces(
   house: HouseFoot,
   others: readonly HouseFoot[],
   ways: readonly { points: Float32Array; width: number }[],
   footing: Footing,
-  half: number,
+  area: TraceArea,
   key: string,
 ): TracePlan {
   const random = new RandomStream(key, 'traces');
@@ -73,8 +85,9 @@ export function planTraces(
   const forms: number[] = [];
   const sizes: number[] = [];
   const deep = stepDepth(footing);
+  const { half } = area;
   const inReach = (x: number, z: number, more = 0): boolean =>
-    Math.max(Math.abs(x - house.x), Math.abs(z - house.z)) < half + more;
+    Math.max(Math.abs(x - area.x), Math.abs(z - area.z)) < half + more;
   const add = (
     kind: number,
     x: number,
@@ -165,10 +178,22 @@ export function planTraces(
         6,
         0.34 * blown + 0.06,
       );
+  // Walls stand in the ground: people push soil against them, and it slumps.
+  for (const one of [house, ...others])
+    add(
+      MARK.berm,
+      one.x,
+      one.z,
+      one.heading,
+      [one.width / 2, one.depth / 2],
+      2.2,
+      PUSHED * (1 - 0.6 * footing.frozen * footing.crusted),
+    );
 
   // Where many walk, single steps vanish into a trodden way.
   const days = footing.printDays;
-  const passes = Math.round(clamp(VISITS_PER_DAY * days, 2, MOST_PASSES) * (1 - 0.6 * sunk));
+  const most = lerp(MOST_PASSES, MOST_KEPT, smoothstep(1e3, 1e6, days) * footing.holdsEdges);
+  const passes = Math.round(clamp(VISITS_PER_DAY * days, 2, most) * (1 - 0.8 * sunk));
   const trodden = smoothstep(0.5, 40, days);
   const packed = Math.min(deep * 0.62, 0.17);
   for (const { points, width } of ways) {

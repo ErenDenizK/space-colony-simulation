@@ -73,14 +73,16 @@ const CASTS_SHADE = {
 };
 
 /** Light that a drawn curtain lets out, and what other rooms of the target house and its porch get. */
-const CURTAIN = 0.16;
+const CURTAIN = 0.42;
 const BESIDE = 0.6;
-const PORCH = 0.04;
+const PORCH = 0.1;
 
 /** Width of a map for the lamp behind the target window, in texels. */
 const LAMP_MAP = 1024;
-/** Half the width of the ground around the target house whose marks are drawn, and texels across it. */
-const TRACE_HALF = 15;
+/** Half the width of the ground around the target house whose marks are drawn, how far its middle
+ * lies in front of the house, and texels across it. */
+const TRACE_HALF = 13;
+const TRACE_AHEAD = 4;
 const TRACE_MAP = 2048;
 /** How far ropes and the porch of a house reach out at each end, in meters. */
 const ROPES_METERS = 1.4;
@@ -196,6 +198,7 @@ export class Town {
       uTraceArea: new Vector4(),
       uHouse: new Vector4(),
       uHouseSize: new Vector2(),
+      uPane: new Vector4(),
       uLampPosition: new Vector4(),
       uLampMatrix: new Matrix4(),
       uLampShadow: this.lampTarget.depthTexture,
@@ -385,9 +388,9 @@ export class Town {
     for (const { points, width } of shown) {
       // Wide and faint, then narrow and clear. Shared stretches add up.
       for (const [wide, level] of [
-        [width * 3.4, 0.07],
-        [width * 1.7, 0.16],
-        [width * 0.8, 0.22],
+        [width * 3.4, 0.09],
+        [width * 1.7, 0.2],
+        [width * 0.9, 0.36],
       ] as const) {
         context.strokeStyle = `rgba(255,255,255,${level})`;
         context.lineWidth = wide;
@@ -737,20 +740,32 @@ export class Town {
     if (!this.target || look.cloudWorld) return;
     const row = this.target.placement;
     const house = this.footOf(row);
-    area.set(house.x, house.z, TRACE_HALF, 1);
+    const middle = {
+      x: house.x + Math.sin(house.heading) * TRACE_AHEAD,
+      z: house.z + Math.cos(house.heading) * TRACE_AHEAD,
+    };
+    area.set(middle.x, middle.z, TRACE_HALF, 1);
+    const pane = this.windowOf(this.target);
+    const { scale } = this.placements[row]!;
+    this.own.uPane.set(
+      pane.center[0] * scale,
+      this.windowPosition(this.target).y,
+      (pane.width * scale) / 2,
+      (pane.height * scale) / 2,
+    );
     this.own.uHouse.set(house.x, house.z, house.heading, 1);
     this.own.uHouseSize.set(house.width, house.depth);
     const near = this.placements.flatMap((p, i) =>
       i !== row &&
       p.kind === 'house' &&
       this.grown[i]! >= 1 &&
-      Math.max(Math.abs(p.x - house.x), Math.abs(p.z - house.z)) < TRACE_HALF + 12
+      Math.max(Math.abs(p.x - middle.x), Math.abs(p.z - middle.z)) < TRACE_HALF + 12
         ? [this.footOf(i)]
         : [],
     );
     const ways = this.paths.filter((path) => (this.grown[path.placement] ?? 0) > 0.2);
     const key = `${look.key}/${this.placements[row]!.structure}`;
-    const plan = planTraces(house, near, ways, look.footing, TRACE_HALF, key);
+    const plan = planTraces(house, near, ways, look.footing, { ...middle, half: TRACE_HALF }, key);
     const geometry = new InstancedBufferGeometry();
     geometry.setAttribute(
       'corner',

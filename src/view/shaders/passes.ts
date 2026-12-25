@@ -401,8 +401,27 @@ in vec2 vUv;
 layout(location = 0) out vec4 outColor;
 
 ${NEAR_AIR}
+/**
+ * A single pixel far brighter than all but one of its neighbors is an edge thinner than a pixel
+ * that caught the star by chance. Beside black shade it would sparkle.
+ */
+vec3 calmed(vec3 color) {
+  float own = dot(color, vec3(0.333));
+  if (own <= 0.0) return color;
+  float first = 0.0;
+  float second = 0.0;
+  ivec2 at = ivec2(gl_FragCoord.xy);
+  ivec2 last = textureSize(uScene, 0) - 1;
+  for (int i = 0; i < 9; i++) {
+    if (i == 4) continue;
+    float one = dot(texelFetch(uScene, clamp(at + ivec2(i % 3, i / 3) - 1, ivec2(0), last), 0).rgb, vec3(0.333));
+    if (one > first) { second = first; first = one; } else second = max(second, one);
+  }
+  return color * min(1.0, (second * 1.4 + 1e-7) / own);
+}
 void main() {
   vec4 scene = texture(uScene, vUv);
+  if (scene.a > 0.5) scene.rgb = calmed(scene.rgb);
   vec3 ray = rayAt(vUv);
   float depth = texture(uDepth, vUv).r;
   if (depth >= 1.0 && scene.a > 0.0) {
