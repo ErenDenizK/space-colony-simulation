@@ -1,0 +1,112 @@
+# Opportunities
+
+What is missing, found on 2026-12-25 by six fresh reviewers with one side each: science, life, experiment, picture, experience, and speed. Each of them used the running page, built small prototypes, and measured. This page merges what they found, ranks it by how much a visitor would notice, and says what we leave out.
+
+It decides what is built next. Work goes from the top down, and the order is looked at again after every few rounds. "Large", "medium", and "small" are a day, half a day, and an hour or two of careful work.
+
+## The ranking
+
+| | What a visitor would notice | Cost | Risk | Needs | State |
+|---|---|---|---|---|---|
+| 1 | [Planets that differ](#1-planets-that-differ-by-causes): no more warm brown towns under a warm brown sky | Large | Old links | | |
+| 2 | [A century told in about a minute](#2-a-century-told-in-about-a-minute) instead of twenty words a second | Medium | Pace is taste | | |
+| 3 | [The laboratory](#3-the-laboratory): "What if…" from any year, both futures in one picture, and twenty other lucks | Large | Computing time | 2 | |
+| 4 | [Large towns that fail](#4-large-towns-that-fail-for-reasons) slowly, for reasons that can be followed | Large | Balance | | |
+| 5 | [Weather that can be seen](#5-weather-that-can-be-seen): storms darken the town, clouds move, flags hang | Medium | Memory | | |
+| 6 | [Lives worth following](#6-lives-worth-following): three people whose stories are worth an evening | Medium | Low | | |
+| 7 | [Settlements with a past](#7-settlements-with-a-past): age, quarters, names, a place for the dead | Medium | Low | Objects | |
+| 8 | [The moon of a giant](#8-the-moon-of-a-giant): a striped planet that fills the sky | Large | Physics | 1 | |
+| 9 | [A link that opens the colony](#9-a-link-that-opens-the-colony), and a page that fits a phone | Small | Low | | |
+| 10 | [Sound](#10-sound), off until somebody asks | Medium | Only Eren can judge it | 5 | |
+
+## 1. Planets that differ by causes
+
+Of twelve imagined towns side by side, eight were the same warm brown. Counting showed three reasons, and none of them is a lack of colors.
+
+- **The picture shows the lamp, not the ground.** Most of these planets circle orange and red stars, and the picture showed their light as it is. Eyes adapt to a lamp within minutes. With most of that adaptation in place, 3 of 12 look alike instead of 8. Dusk has to stay warm, so it follows the light at noon.
+- **Dust was rust everywhere.** It now takes the color of the ground it comes from, and wind decides whether there is any: on many worlds the air should be clear to the horizon.
+- **The dice never throw anything strange.** The generator draws each cause alone and rejects what does not fit. None of 2,000 planets had a tilt above 50°, weaker gravity than 2 m/s², oxygen in the air, or a hot spot; 2% have methane seas. It should choose the kind of world first, and then causes that lead to it. The physics stays the judge. A trial went from 7 to 14 kinds that show up often, out of 15.
+
+Further causes, in this order: rock layers that record the past (lava, salt from a lost sea, rusted sand, ice), air that freezes out on the night side of a locked planet, seas that boil away near the star, a town in the ring of eternal dusk, provinces with a sharp edge, and coasts of lava. The eye should also hover lower, with the dusk behind the town and more sky above it.
+
+## 2. A century told in about a minute
+
+The page runs 100 years in 75 seconds and shows about 20 words a second. A person reads 4. A visitor sees that something happens and never learns what.
+
+The century gets about nine beats: the landing, the first child, the worst winter, the last founder's death, the end. Time crawls while one of them is on the page, just as long as it takes to read, and runs in between. Everything else waits in the log for whoever stops the clock. Each beat has its hour of the day, so the first birth is an evening and a storm is a gray noon.
+
+With it go: a report that tells the arc in three sentences instead of repeating the last line of the log, an end that sinks to somebody's window, and nothing that gives the end away before.
+
+## 3. The laboratory
+
+You stop at year 40 and ask "What if a ship had come?". The land stays still, and a thin line stands in the picture: left of it the town is dark, right of it the same houses are lit. You drag the line, and you move both futures through time together.
+
+One pair of futures misleads. A crew of 82 on TRAPPIST-1e died sooner than one of 28, and yet 16 of 24 crews of 82 live. So the same question is asked again under twenty other lucks, as two rows of dots: "As it was: 1. With the ship: 13." Each dot can be opened. In 3 of 20 trials the single pair said the opposite of the twenty.
+
+- **What can be changed** must matter. A ship, 30 more people, half of the people gone, no more ships, and lost electronics decide between life and death. The two things that the core offers today, a storm and a broken machine, changed the end of none of 95 colonies.
+- **Why it went differently** comes from the record: the first step on the way to the end that the other future does not have, and the largest difference in the stores before it. Never "because" where the record has no cause.
+- A copy of the state every ten years makes a fork cheap. A run that goes on from a copy equals the full run exactly.
+
+Later, from the same runner: "What is it here that kills?" and "How large must the crew be?".
+
+## 4. Large towns that fail for reasons
+
+Of 72 colonies with more than 200 people, 3 ended. Size protects from everything. Four causes, all from research or history, and all of them slow:
+
+- **Rules that outlive their reason.** A blow that kills makes a rule: double doors, a sealed store, never outside alone. It costs work every year and saves lives when the blow returns. When most of those who were there are dead, a council drops it. In a trial, rules lasted 33 to 72 years, and later deaths cite the year in which the rule went.
+- **Quarters that split.** Thirty houses are a quarter. Whoever goes short while others do not loses trust, and at the end a quarter shuts its gate, or walks out and builds elsewhere.
+- **Air runs out of nitrogen.** Rooms leak, and oxygen can be made but nitrogen cannot. Where the air outside has some, it costs nothing. Where it is frozen, it costs work. On an airless world, a town that grows has to close rooms, wait for ships, or live in air that burns.
+- **Homes stay in a family.** People moved every three to six years for no reason that anyone could see. A house that is inherited is the ground for quarters, names, and grudges.
+
+The leak rule itself is about twenty times too strong and has to be corrected with them.
+
+## 5. Weather that can be seen
+
+The core has storms with a start, an end, and a depth. The picture shows none of them. The same town in thin and in thick dust was the strongest pair of pictures that anyone made. The air has to be computed for two or three amounts of dust and blended. Clouds also have a wind that nobody ever switched on.
+
+## 6. Lives worth following
+
+A thousand people live and die in the record, and the page shows whoever sleeps behind the first window. Rare facts find the others: the one who outlived three partners, the child who came back to lead the town, the last one who knew the founders. The page offers three of them, and following one turns the line of years into that life. One window can also be watched through all its hundred years.
+
+A bug belongs here: the page never says that somebody was widowed.
+
+## 7. Settlements with a past
+
+- Houses of different age, size, and wear, and not in rows of one kind.
+- Structures that show what happened: patches after a storm, sealed doors after a plague.
+- A row of marks beside the town, one for each of the dead, and names on the rail where there is no ground.
+- Places named after what happened there.
+
+## 8. The moon of a giant
+
+A planet with stripes, 12° wide, hangs over the town and never sets. Its distance decides everything else: the length of the day, eclipses at noon, light by night, heat from tides, and radiation. It is the one new setting that no other setting can imitate.
+
+## 9. A link that opens the colony
+
+A link holds the planet and the luck, but it opens a menu. It should open the year, the hour, and the window: "Quiet Point, Mars. It died out in year 25. Watch how." On a phone, the sheet covers more than half of the picture; it should make room at the window.
+
+## 10. Sound
+
+Wind after the density and speed of sound of each air, pumps that hum as long as there is power, and a warm room behind the glass. It stays off until asked for.
+
+## Left out, and why
+
+| Idea | Why not |
+|---|---|
+| More colors for the ground | They change nothing as long as the light and the dust are the same |
+| A large table of social events | Chance without a cause cannot be followed, and it repeats after three colonies |
+| Parties, religion, money | Each needs a world of its own to be more than a word |
+| Sliders for personality, and caution | They changed the outcome in none of 16 colonies |
+| Written diaries | Invented feelings on top of facts. The facts are stranger |
+| A stronger plague | Kills large towns quickly and by dice |
+| Inbreeding as a cause of the end | 0.7% after a hundred years. The effect is too small to be true |
+| Dust in the lungs, faster loss of air under red stars | No numbers that hold |
+| Buttons for a storm or a broken machine | They change no outcome. A button without a consequence teaches that nothing matters |
+| "Too late after year X" | It is not a clean line: some earlier ships failed where later ones worked |
+| A tree of many futures | Two at a time can be compared. A third replaces the second |
+| Charts of stores side by side, survival in percent | A dashboard. One sentence with two numbers does it, and "13 of 20" is honest about its size |
+| Music, a tutorial, scores, badges | They tell visitors what to feel or do |
+| Real days and nights while years pass | Seventy flashes a second |
+| Lit ice cracks, lava everywhere, two suns, lightning | Wrong for almost every world that we can draw, or an effect without a cause |
+
+The reviewers could read only excerpts of the papers they name, so every number that enters the model needs its source checked first.

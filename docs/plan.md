@@ -1,6 +1,6 @@
 # Plan
 
-One page: what stands, what comes next, and what could go wrong. The batch that this plan serves is [the working foundation](batches/01-foundation.md).
+One page: what stands, what comes next, and what could go wrong. The batch that this plan serves is [depth](batches/02-depth.md), after [the working foundation](batches/01-foundation.md). [Opportunities](opportunities.md) ranks what is built next and says why.
 
 ## What stands
 
