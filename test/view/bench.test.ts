@@ -5,7 +5,7 @@ import { runColony } from '../../src/core/colony/engine.ts';
 import { DAYS_PER_YEAR } from '../../src/core/colony/types.ts';
 import { createExperiment } from '../../src/core/experiment.ts';
 import { findPreset } from '../../src/core/planet/presets.ts';
-import { benchOn, isEvening, pennantAt, sittersOn } from '../../src/view/bench.ts';
+import { benchOn, feelLikeSitting, isEvening, pennantAt, sittersOn } from '../../src/view/bench.ts';
 import { chooseLookout, standOn } from '../../src/view/lookout.ts';
 
 const TOWN = [-60, 0, 60].map((x) => ({ x, y: 0, z: 0, radius: 9, home: true }));
@@ -38,6 +38,13 @@ describe('the bench', () => {
       expect(sitters.length).toBeLessThanOrEqual(here);
       if (here === 0) expect(sitters).toEqual([]);
     }
+  });
+
+  it('stays empty when people have lost heart, or must not be outside', () => {
+    expect(feelLikeSitting(0.65, 1)).toBe(true);
+    expect(feelLikeSitting(0.44, 1)).toBe(false);
+    expect(feelLikeSitting(0.65, 0)).toBe(false);
+    expect(feelLikeSitting(0.65, 0.4)).toBe(true);
   });
 
   it('is used in the evening, and at any time where no evening comes', () => {

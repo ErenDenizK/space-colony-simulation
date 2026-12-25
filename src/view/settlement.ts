@@ -102,7 +102,7 @@ const rows = (across: number, along: number, right: number, forward: number): Un
   }));
 
 /** Structures that are many things of one kind, side by side. */
-const UNITS: Partial<Record<ObjectKind, readonly Unit[]>> = {
+export const UNITS: Partial<Record<ObjectKind, readonly Unit[]>> = {
   // About 600 square meters of beds.
   greenhouse: rows(2, 3, 17.6, 6.4),
   // About 2,000 square meters of film. People paced the rows off, so no two of them line up.
@@ -449,7 +449,11 @@ function groundSlots(
   const round = pattern === 'ring';
   return {
     homes: sorted(homeSlots(pattern, front, probe, random)),
-    works: sorted(fieldSlots(front, behind, 0.62, round ? 128 : 74, 37, 40, 5, true, random)),
+    // Their gates open toward the homes. That is where people come from, and it is where they look
+    // to see whether the works still have light.
+    works: sorted(fieldSlots(front, behind, 0.62, round ? 128 : 74, 37, 40, 5, true, random)).map(
+      (slot) => ({ ...slot, heading: slot.heading + Math.PI }),
+    ),
     gardens: sorted(
       fieldSlots(front, behind + 1.22, 0.5, round ? 150 : 112, 41, 27, 1.5, true, random),
     ),

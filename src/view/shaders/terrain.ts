@@ -65,6 +65,16 @@ vec2 climateAt(vec3 planet) {
   return texture(uClimate, vec2((along + ragged) * 0.5 + 0.5, 0.5)).rg;
 }
 
+/** How far whatever is warm has cleared the ground of frost, from 0 to 1. */
+float warmAt(vec3 p) {
+  if (uWornArea.y <= 0.0 || max(abs(p.x), abs(p.z)) >= uWornArea.x) return 0.0;
+  float warm = texture(uWorn, p.xz / uWornArea.x * 0.5 + 0.5).g;
+  if (warm <= 0.0) return 0.0;
+  // Its edge follows small hollows and stones.
+  float uneven = texture(uNoise, vec3(p.x / 31.0, 0.29, p.z / 31.0)).r * 0.6 + texture(uNoise, vec3(p.z / 9.0, 0.61, p.x / 9.0)).g * 0.4;
+  return smoothstep(0.36, 0.64, warm + (uneven - 0.5) * 0.36);
+}
+
 /** Color of the ground. \`walls\` is 1 on bare rock and 0 on open ground. */
 vec3 groundColor(vec3 p, vec3 planet, float altitude, float level, float walls, float soft) {
   // Dust drifts over old ground in wide sheets. Halfway down, this is what the eye reads.
@@ -80,7 +90,7 @@ vec3 groundColor(vec3 p, vec3 planet, float altitude, float level, float walls, 
   vec3 rock = texture(uStrata, vec2(band, 0.5)).rgb;
   color = mix(color, rock, walls);
   float hold = smoothstep(0.52, 0.8, level + (warp * 0.2));
-  return mix(color, uFrostColor, climateAt(planet).r * hold * mix(1.0, 0.86, soft));
+  return mix(color, uFrostColor, climateAt(planet).r * hold * mix(1.0, 0.86, soft) * (1.0 - warmAt(p)));
 }
 
 const vec2 WIND = vec2(0.36, 0.933);
@@ -243,7 +253,7 @@ vec3 coveredGround(vec3 p, vec3 planet, float altitude, float level, float walls
   vec3 color = groundColor(p, planet, altitude, level, walls, clamp(mixed + soft * 0.45, 0.0, 1.0)) * tone;
   color = mix(color * (1.0 - 0.1 * dune * (1.0 - uFrost) * (1.0 - uSeam.a)), uSeam.rgb, dune * uSeam.a * 0.62);
   // Trodden snow turns gray, and trodden dust shows the darker soil below.
-  vec3 trodden = mix(uPlain * 0.66, mix(uFrostColor, uPlain, 0.3) * 0.62, uFrost);
+  vec3 trodden = mix(uPlain * 0.66, mix(uFrostColor, uPlain, 0.3) * 0.62, uFrost * (1.0 - warmAt(p)));
   return mix(color, trodden, worn * 0.62);
 }
 `;

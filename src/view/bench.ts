@@ -61,6 +61,16 @@ export function sittersOn({ people }: ColonyState, day: number): number[] {
   return grown.length > 0 ? [LEANING] : [];
 }
 
+/** People who have lost heart do not go and look at their town. A strike comes at 0.36. */
+const SITTING_MORALE = 0.45;
+
+/**
+ * Whether anybody feels like sitting on the heap: not after a flare or in a deep storm. In an
+ * outbreak (0.4 of the usual walks), the open air is still better than a room full of the sick.
+ */
+export const feelLikeSitting = (morale: number, outdoors: number): boolean =>
+  morale >= SITTING_MORALE && outdoors > 0.3;
+
 /** Whether people come to the bench at this hour. Without a day, some always do. */
 export const isEvening = (clock: number | null): boolean =>
   clock === null || (clock > 0.66 && clock < 0.9);

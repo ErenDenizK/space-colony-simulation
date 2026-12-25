@@ -47,6 +47,7 @@ import { MAX_LAMPS, type ObjectModel, type Opening } from './objects/model.ts';
 import type { WornPath } from './paths.ts';
 import type { Placement } from './settlement.ts';
 import { SEA_LAMPS } from './shaders/sea.ts';
+import type { Ring } from './warmth.ts';
 import type { WorldData } from './world.ts';
 
 /** Half the width of each shadow map, in meters. */
@@ -76,6 +77,9 @@ const CASTS_SHADE = {
     kind !== 'stone' &&
     kind !== 'boulder',
 };
+
+/** The map of warm ground falls from 1 to 0 between these shares of a ring, and is a half at 1. */
+const RING_FADES = [0.55, 1.45] as const;
 
 /** Marks a lamp that an object does not have. */
 export const NO_ROOM = 99;
@@ -139,6 +143,8 @@ export class Town {
   private target: TargetWindow | null = null;
   private litTexture: DataTexture | null = null;
   private lampPlaces: DataTexture | null = null;
+  private paths: readonly WornPath[] = [];
+  private rings: readonly Ring[] = [];
   private wornCanvas: HTMLCanvasElement | null = null;
   private wornTexture: CanvasTexture | null = null;
   private sparks: Points | null = null;
@@ -276,11 +282,19 @@ export class Town {
       if (p.kind !== 'boulder' && p.kind !== 'spoil-heap' && p.kind !== 'stone')
         this.town = Math.max(this.town, away);
     });
-    this.drawPaths(paths);
+    this.paths = paths;
+    this.drawGround();
     this.copiesStale = true;
     this.shadowsStale = true;
     this.poolsStale = true;
     this.lampStale = true;
+  }
+
+  /** Changes how things look, but not their shape: their colors, and the plants in the beds. */
+  setWear(wear: readonly number[]): void {
+    if (wear.every((value, row) => value === this.worn[row])) return;
+    this.worn = [...wear];
+    this.copiesStale = true;
   }
 
   /** Hands every copy to the graphics card. */
@@ -336,11 +350,26 @@ export class Town {
     if (shadows && this.star.y > 0) this.nearShadowsStale = true;
   }
 
-  /** Draws the paths into a small map that lies on the ground around the settlement. */
-  private drawPaths(paths: readonly WornPath[]): void {
-    const shown = paths.filter((path) => (this.grown[path.placement] ?? 0) > 0.2);
+  /** Clears the frost around whatever is warm. */
+  setWarmth(rings: readonly Ring[]): void {
+    const same = ({ x, z, radius }: Ring, i: number): boolean => {
+      const old = this.rings[i];
+      return old?.x === x && old.z === z && old.radius === radius;
+    };
+    if (rings.length === this.rings.length && rings.every(same)) return;
+    this.rings = rings;
+    this.drawGround();
+  }
+
+  /**
+   * Draws a small map that lies on the ground around the settlement: paths in red, and in green how
+   * warm the ground is.
+   */
+  private drawGround(): void {
+    const { rings } = this;
+    const shown = this.paths.filter((path) => (this.grown[path.placement] ?? 0) > 0.2);
     const area = this.own.uWornArea;
-    if (shown.length === 0) {
+    if (shown.length + rings.length === 0) {
       area.set(1, 0);
       return;
     }
@@ -349,6 +378,10 @@ export class Town {
     for (const { points } of shown)
       for (const value of points) half = Math.max(half, Math.abs(value) + 20);
     half = Math.min(half, 420);
+    // Reactors and wells stand farther out than any path leads.
+    for (const { x, z, radius } of rings)
+      half = Math.max(half, Math.max(Math.abs(x), Math.abs(z)) + radius * RING_FADES[1]);
+    half = Math.min(half, 640);
     const canvas = (this.wornCanvas ??= Object.assign(document.createElement('canvas'), {
       width: size,
       height: size,
@@ -369,7 +402,7 @@ export class Town {
         [width * 1.7, 0.16],
         [width * 0.8, 0.22],
       ] as const) {
-        context.strokeStyle = `rgba(255,255,255,${level})`;
+        context.strokeStyle = `rgba(255,0,0,${level})`;
         context.lineWidth = wide;
         context.beginPath();
         context.moveTo(points[0]!, points[1]!);
@@ -377,6 +410,15 @@ export class Town {
           context.quadraticCurveTo(points[i]!, points[i + 1]!, points[i + 2]!, points[i + 3]!);
         context.stroke();
       }
+    }
+    // Where two rings meet, both warm the ground, so they join into one clearing.
+    for (const { x, z, radius } of rings) {
+      const far = radius * RING_FADES[1];
+      const glow = context.createRadialGradient(x, z, radius * RING_FADES[0], x, z, far);
+      glow.addColorStop(0, 'rgb(0,255,0)');
+      glow.addColorStop(1, 'rgb(0,0,0)');
+      context.fillStyle = glow;
+      context.fillRect(x - far, z - far, 2 * far, 2 * far);
     }
     if (!this.wornTexture) {
       this.wornTexture = new CanvasTexture(canvas);
