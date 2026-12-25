@@ -133,6 +133,12 @@ describe('programs for the graphics card', () => {
     }
   });
 
+  it.each(programs)('%s never raises a number below 0 to a power', (_, source) => {
+    // The cosine of two directions can come out a little above 1, and some cards then draw a hole.
+    // A phase comes from `fract`, which stays below 1.
+    for (const [call] of source.matchAll(/pow\(1\.0 - (?!phase\b).*/g)) expect(call).toBe('');
+  });
+
   it('draws every body in the sky with one texture', () => {
     const uniforms = declared(preprocessed(bodies.BODY_FRAGMENT, {}), 'uniform');
     expect(uniforms.map(({ type }) => type)).toEqual(['sampler3D']);

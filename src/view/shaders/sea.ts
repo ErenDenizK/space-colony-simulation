@@ -283,7 +283,8 @@ vec3 skyToward(vec3 from, vec3 ray, float spread) {
 
 /** Share of light mirrored by water whose waves lean by \`spread\` (after Bruneton et al. 2010). */
 float mirrorShare(float cosine, float spread) {
-  float grazing = pow(1.0 - cosine, 5.0 * exp(-2.69 * spread)) / (1.0 + 22.7 * pow(spread, 1.5));
+  // Two directions that are nearly the same can have a cosine a little above 1.
+  float grazing = pow(max(1.0 - cosine, 0.0), 5.0 * exp(-2.69 * spread)) / (1.0 + 22.7 * pow(spread, 1.5));
   return uRipple.y + (1.0 - uRipple.y) * grazing;
 }
 
@@ -297,7 +298,7 @@ float glitter(vec3 n, vec3 eye, vec3 toLight, float variance, float ahead) {
   float c2 = c * c;
   float lean = (1.0 - c2) / c2;
   float crowd = exp(-min(lean / (2.0 * variance), 60.0)) / (2.0 * PI * variance * c2 * c2);
-  float fresnel = uRipple.y + (1.0 - uRipple.y) * pow(1.0 - max(dot(eye, middle), 0.0), 5.0);
+  float fresnel = uRipple.y + (1.0 - uRipple.y) * pow(clamp(1.0 - dot(eye, middle), 0.0, 1.0), 5.0);
   // Waves hide behind each other where the way is low.
   float low = max(dot(n, toLight), 0.0);
   float hidden = sqrt(variance) * 0.8;
