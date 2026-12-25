@@ -47,7 +47,7 @@ function unclosed(source: string): string {
 
 /** What the language itself offers, as far as it is used here. */
 const BUILT_IN = new Set(
-  `if for while switch return float int uint bool vec2 vec3 vec4 ivec2 ivec3 ivec4 mat2 mat3 mat4
+  `if for while switch return float int uint bool vec2 vec3 vec4 ivec2 ivec3 ivec4 mat2 mat3 mat4 mat4x3
   abs acos all any asin atan ceil clamp cos cross dFdx dFdy degrees distance dot equal exp exp2
   faceforward floor fract fwidth greaterThan inverse inversesqrt isinf isnan length lessThan log
   log2 max min mix mod normalize not pow radians reflect refract round sign sin smoothstep sqrt
@@ -75,6 +75,7 @@ function variants(source: string): Defines[] {
   const shapes: Defines[] = [{}];
   if (asks('BAR')) shapes.push({ BAR: 'NEAR' }, { BAR: 'FAR' });
   if (asks('FILM')) shapes.push({ FILM: '1' });
+  if (asks('TORN')) shapes.push({ TORN: '1' });
   if (asks('SEA')) shapes.push({ SEA: '1' });
   if (asks('FINE')) shapes.push({ FINE: '1' }, { FINE: '1', SEA: '1' });
   for (const layer of ['WAYS', 'SWEPT', 'THAWED', 'PAD', 'HEAPED'])
@@ -94,7 +95,7 @@ describe('programs for the graphics card', () => {
   it('are all looked at', () => {
     expect(programs.length).toBeGreaterThan(12);
     const known = new Set(
-      'BAR FILM HOSTED SEA NEAR FAR FINE WAYS SWEPT THAWED PAD HEAPED EVER CLEARS SOILED defined'.split(
+      'BAR FILM TORN HOSTED SEA NEAR FAR FINE WAYS SWEPT THAWED PAD HEAPED EVER CLEARS SOILED defined'.split(
         ' ',
       ),
     );
@@ -130,6 +131,20 @@ describe('programs for the graphics card', () => {
       );
       if (isVertex)
         expect(sum(declared(text, 'out')), `outputs of ${what}`).toBeLessThanOrEqual(LEAST.passed);
+    }
+  });
+
+  it.each(programs)('%s never raises a number below 0 to a power', (_, source) => {
+    // The cosine of two directions can come out a little above 1, and some cards then draw a hole.
+    // A phase comes from `fract`, which stays below 1.
+    for (const [call] of source.matchAll(/pow\(1\.0 - (?!phase\b).*/g)) expect(call).toBe('');
+  });
+
+  it.each(programs)('%s never takes a root of what a cosine leaves below 0', (_, source) => {
+    for (const { 1: name, index } of source.matchAll(/sqrt\(1\.0 - (\w+) \* \1\)/g)) {
+      const before = source.slice(0, index);
+      const made = before.slice(before.lastIndexOf(`float ${name} = `)).split('\n')[0]!;
+      if (made.includes('dot(')) expect(made).toMatch(/= clamp\(/);
     }
   });
 

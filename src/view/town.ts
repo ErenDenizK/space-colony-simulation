@@ -47,6 +47,7 @@ import type { Rgb } from './look.ts';
 import { isTakenApart, TONE_ROOM } from './marks.ts';
 import { wreckIn } from './neglect.ts';
 import { objectModel, type ObjectKind } from './objects/catalog.ts';
+import { CRATES } from './objects/homes.ts';
 import { MAX_LAMPS, type ObjectModel, type Opening } from './objects/model.ts';
 import type { Movement } from './objects/motions.ts';
 import type { WornPath } from './paths.ts';
@@ -834,7 +835,7 @@ export class Town {
       if ((this.grown[row] ?? 0) <= 0.3) continue;
       if (!CASTS_SHADE.has(p.kind)) continue;
       const model = objectModel(p.kind, p.variant);
-      const banked = p.kind === 'house' ? 0.62 : 0.94;
+      const banked = p.kind === 'house' && p.variant < CRATES ? 0.62 : 0.94;
       spots.push(p.x, p.z, p.heading, Math.hypot(model.width, model.depth) * 0.5 + 6);
       // A bare floor takes hardly any sky from the ground around it.
       const open = isTakenApart(this.marks[row] ?? 0) ? 0.75 * wreckIn(this.worn[row]!) : 0;

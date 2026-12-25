@@ -4,6 +4,12 @@ Surprises worth remembering, newest first. The [guide](guide.md#learning-as-we-g
 
 An entry is a few lines: what happened, why, and what it cost or saved. Name the model and effort when they mattered.
 
+## 2026-12-25: Homes and bodies
+
+- **Two versions were one house.** The designs offered two seeds of each home, and a comparison of all corners found hardly a millimeter between them. Baking both would have doubled the bytes for nothing. Compare the results before paying for variety.
+- **A new file landed on an old one.** A module for walking people was written to a name that already drew the planets in the sky. Only the status of the work tree showed it, and Git gave the old file back. Look whether a name is free before writing.
+- **The picture had the wrong label.** A sheet promised a home of the grandchildren and showed one of the first crew, because things are numbered by their place in the town and not by age. The tool can now ask for a version by its name.
+
 ## 2026-12-25: Three looks, and the one that was chosen
 
 - **The owner chose what the maker would not have named.** Haze and dark surroundings do one job together. A trial that set them against each other took both away, and he disliked it for a reason that had nothing to do with the question. Before drawing a pair, check that each side really has what it stands for.
@@ -15,6 +21,7 @@ An entry is a few lines: what happened, why, and what it cost or saved. Name the
 
 ## 2026-12-25: Batch 2, depth
 
+- **A failing test was right about the picture.** After a new rule for metal, a test said that hunger no longer shows months ahead. The first idea was to loosen the number. The reason was that a broken greenhouse still had its lamps on: the rule had made breakdowns the main cause of hunger, and no sign spoke of them. When a rule changes what kills, look at what the picture says about it.
 - **The lids of a manhole were never boulders.** On a beach, stones of a meter seemed to be sunk to their crowns, so the first repair went into how deep a boulder sits. They were still there afterwards. They were drawn on the ground, by a map that only bends the light, and nothing stood there at all. Switch off one layer at a time before repairing the one that has the name of what you see.
 - **Slopes had swallowed the stones.** Boulders stood level on slopes of 20 degrees, so the ground covered their upper half. A test now asks every side of every block whether it shows, and the old code failed it on every slope that we tried.
 - **The hole in the ground was in the camera.** A free eye far from the town was given a near plane 13 meters away, and the picture lost all the ground before that. It looked exactly like the new code that lowers blocks near the eye. The formula, walked along the line of sight by a script, showed solid ground there.

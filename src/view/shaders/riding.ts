@@ -3,13 +3,8 @@
 import { GAP, PITCH, RAFT_HALF } from '../honeycomb.ts';
 import { RIDE_CELLS, RIDE_RINGS, RIDE_SIDE } from '../riding.ts';
 
-/**
- * `ridden` takes a place at rest to where it is now. `origin` is where the whole thing stands: on a
- * deck, all of it moves as one. Over the water between two rafts, each corner goes over from the
- * plane of one to that of the other. On land, `uAfloat` is 0 and nothing happens.
- */
-export const RIDING = /* glsl */ `
-uniform vec4 uRide[${RIDE_CELLS}]; // for each cell: lift in meters, rise per meter along x and z, 1 where a raft is and up to 1 more for the waves that reach it
+/** The honeycomb: which cell a place lies in, and which of its sides is near. */
+export const CELLS = /* glsl */ `
 uniform vec3 uAfloat; // sine and cosine of the direction of the first neighbor, 1 at sea
 /** The cell around a place: its two steps, and its middle in meters. */
 vec4 cellAt(vec2 at) {
@@ -24,15 +19,6 @@ vec4 cellAt(vec2 at) {
   vec2 middle = vec2(whole.y * 0.8660254, whole.x + 0.5 * whole.y) * ${PITCH.toFixed(1)};
   return vec4(whole.xy, middle.x * uAfloat.y + middle.y * uAfloat.x, middle.y * uAfloat.y - middle.x * uAfloat.x);
 }
-vec4 planeAt(vec2 steps) {
-  vec2 inside = clamp(steps, ${(-RIDE_RINGS).toFixed(1)}, ${RIDE_RINGS.toFixed(1)}) + ${RIDE_RINGS.toFixed(1)};
-  return uRide[int(inside.x * ${RIDE_SIDE.toFixed(1)} + inside.y + 0.5)];
-}
-/** How much of the waves of the open sea arrives at the raft that carries a place, from 0 to 1. */
-float exposureAt(vec2 at) { return max(planeAt(cellAt(at).xy).w - 1.0, 0.0); }
-vec3 onPlane(vec4 plane, vec2 middle, vec3 p) {
-  return p + vec3(-plane.y * p.y, plane.x + dot(plane.yz, p.xz - middle), -plane.z * p.y);
-}
 /**
  * The side of its cell that a place lies nearest to: the way there, and the steps to the cell beyond.
  */
@@ -45,6 +31,25 @@ vec4 sideOf(vec2 way) {
   if (abs(dot(way, second.xy)) > abs(dot(way, best.xy))) best = second;
   if (abs(dot(way, third.xy)) > abs(dot(way, best.xy))) best = third;
   return dot(way, best.xy) < 0.0 ? -best : best;
+}
+`;
+
+/**
+ * `ridden` takes a place at rest to where it is now. `origin` is where the whole thing stands: on a
+ * deck, all of it moves as one. Over the water between two rafts, each corner goes over from the
+ * plane of one to that of the other. On land, `uAfloat` is 0 and nothing happens.
+ */
+export const RIDING = /* glsl */ `
+${CELLS}
+uniform vec4 uRide[${RIDE_CELLS}]; // for each cell: lift in meters, rise per meter along x and z, 1 where a raft is and up to 1 more for the waves that reach it
+vec4 planeAt(vec2 steps) {
+  vec2 inside = clamp(steps, ${(-RIDE_RINGS).toFixed(1)}, ${RIDE_RINGS.toFixed(1)}) + ${RIDE_RINGS.toFixed(1)};
+  return uRide[int(inside.x * ${RIDE_SIDE.toFixed(1)} + inside.y + 0.5)];
+}
+/** How much of the waves of the open sea arrives at the raft that carries a place, from 0 to 1. */
+float exposureAt(vec2 at) { return max(planeAt(cellAt(at).xy).w - 1.0, 0.0); }
+vec3 onPlane(vec4 plane, vec2 middle, vec3 p) {
+  return p + vec3(-plane.y * p.y, plane.x + dot(plane.yz, p.xz - middle), -plane.z * p.y);
 }
 vec3 ridden(vec2 origin, vec3 p) {
   if (uAfloat.z < 0.5) return p;

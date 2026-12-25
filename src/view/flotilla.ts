@@ -1,7 +1,7 @@
 /** The rafts of one town at one moment, for the picture: how each one rides, and what it holds back. */
 
 import type { Vector3 } from 'three';
-import { cellAt } from '../core/colony/honeycomb.ts';
+import { cellAt, placeOf } from '../core/colony/honeycomb.ts';
 import { smoothstep } from '../core/math.ts';
 import { isAfloat, SINKING_DAYS, type Fleet } from './afloat.ts';
 import { Moorings, type Berth } from './berth.ts';
@@ -26,6 +26,8 @@ export class Flotilla {
   /** For the shaders: see `uRide` and `uAfloat` in `shaders/riding.ts`. */
   readonly planes = new Float32Array(RIDE_CELLS * 4);
   readonly turn: [number, number, number];
+  /** One bit for each cell in which a raft lies. */
+  readonly cells = new Uint32Array(4);
   readonly shelter: Shelter;
   /** Where the ship lies on the day that is shown. */
   berth: Berth | null = null;
@@ -59,6 +61,11 @@ export class Flotilla {
       this.known = known;
       this.rafts = ridersOn(rafts, day, SINKING_DAYS, front, this.wind);
       this.shelter.setRafts(afloat, this.wind);
+      this.cells.fill(0);
+      for (const { cell } of afloat) {
+        const at = indexOf(placeOf(cell));
+        this.cells[at >> 5]! |= 1 << (at & 31);
+      }
     }
     this.berth = this.moorings.on(day);
     this.riders = this.berth ? [this.shipIn(this.berth, afloat), ...this.rafts] : this.rafts;

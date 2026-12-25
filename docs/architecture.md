@@ -205,6 +205,8 @@ The simulation fixes the latitude and leaves the longitude open. `site.ts` looks
 
 `settlement.ts` gives every building a place that it keeps for the whole run. While nobody knows how a colony goes on, room is kept for the heap and the stones to come (`ROOM`). Homes stand in lanes, a ring, a strand along the water, rows, yards, or a street. The wind, the cold, the air, and what the town lies against decide which. On a cloud planet they stand on decks, and new decks join at the sides and behind, so that the way down to the first homes stays free.
 
+`homes.ts` says how each house was built. It asks `objects/src/homes/plan.ts` with the facts of the world and with the first people of the house, so the answer never changes.
+
 ### Two futures in one picture
 
 A `Town` holds everything about one settlement that the graphics card needs: objects, lights, paths, shadows. The `Stage` owns the ground, the air, and the star, which two futures share. With a `Split`, it draws the scene and the air twice, each on its side of the border, and then the glow and the tone curve once over both. `ShownColony` does the same for the record: it knows who is at home, what is lit, and what has been built on a day. The way down ends at a window that stands in both futures.
@@ -227,6 +229,7 @@ Nobody walks outside without a reason, and the record holds it. `errands.ts` fin
 - **Places.** `places.ts` knows every place that people go to: doors, the stair of the ship, the square, and the front of every stone, with a way through the gaps of the field. A way between two places follows both of their paths and crosses over where they meet.
 - **Figures outlast errands.** At the speed of the telling, a month passes in the blink of an eye, and a walk through the town takes a hundred years. So `traffic.ts` keeps figures, and four times a second it finds out whom each of them can be now: somebody with the same errand, somebody on the same way, or a resident of the house that they walk to. A figure comes out of a door and goes in at a door. Only when hardly anybody is alive does one vanish on its way.
 - **When the years stand still,** everybody gets an errand of that day, and new groups set out within 25 seconds.
+- **For readers who asked for less motion,** nobody walks. While the years pass, nobody is drawn outside, because people could only appear and vanish. Once the years stand still, everybody stands somewhere on their errand of that day.
 - **At most 44 people** are drawn outside. Rare errands come first, then those near the place that the eye goes to.
 - **Company.** Children below nine go to school with a parent or an older child of the house, couples walk side by side, and in front of a door they fall in behind each other.
 

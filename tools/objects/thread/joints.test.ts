@@ -42,6 +42,7 @@ function player({ tracks, motions, bones }: Recorded) {
     strays: 0,
     motions,
     bones: bones ?? null,
+    binds: null,
     address: store.add(tracks),
     request: () => {},
   };

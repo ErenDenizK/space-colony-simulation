@@ -67,10 +67,29 @@ float settledLift(vec2 at) {
 }
 `;
 
-/** Lifts the mesh. The ground around the eye has a finer mesh of its own, so the coarse one sinks below it. */
+/** Lifts the mesh. */
 export const SETTLED_VERTEX = /* glsl */ `
 ${SETTLED_MAP}
 uniform vec4 uNearGround; // middle along x and z of the finer mesh, half its width, and its step in meters, 0 without one
+uniform float uGroundStep; // step of the planet's mesh per meter from the town
+/**
+ * Width inside the border of the finer mesh in which the coarse one stays where it is, in meters. No
+ * triangle with a sunken corner may reach past the border, or it would open a trench there, and
+ * they grow with the distance from the town.
+ */
+float nearMargin(vec2 at) { return max(2.6, 1.2 * length(at) * uGroundStep); }
+/**
+ * How far a corner sinks, in meters. The ground around the eye has a finer mesh of its own, and the
+ * coarse one goes out of its way, under water as well.
+ */
+float sunken(vec2 at) {
+#ifdef FINE
+  return 0.0;
+#else
+  vec2 off = abs(at - uNearGround.xy);
+  return uNearGround.w > 0.0 && max(off.x, off.y) < uNearGround.z - nearMargin(at) ? 3.0 : 0.0;
+#endif
+}
 /** Drifts without ways, and without anything that is smaller than a step of the planet's mesh. */
 float broadLift(vec2 at) {
   float share = settledShare(uSettledTown, at);
@@ -81,10 +100,10 @@ float broadLift(vec2 at) {
   return 0.25 * share * sum;
 }
 float settledHeight(vec2 at) {
-  vec2 off = abs(at - uNearGround.xy);
-  float edge = max(off.x, off.y);
   float lift = broadLift(at);
 #ifdef FINE
+  vec2 off = abs(at - uNearGround.xy);
+  float edge = max(off.x, off.y);
   // Whatever is narrower than two steps of this mesh would show its triangles as a saw, and a crest
   // that bends too sharply would show them as scallops. With these weights and distances, a tenth
   // of the first is left and a third of the second. The light still knows the exact form.
@@ -93,10 +112,10 @@ float settledHeight(vec2 at) {
     for (int k = -1; k <= 1; k++)
       close += float((2 - abs(i)) * (2 - abs(k))) / 16.0 * settledLift(at + 1.15 * uNearGround.w * vec2(i, k));
   // A way is as narrow as the steps of the coarse mesh, which would cut it into teeth. So it is
-  // relief only here, and farther away the light alone shows it.
-  lift = mix(close, lift, smoothstep(0.7, 0.93, edge / uNearGround.z));
-#else
-  if (uNearGround.w > 0.0 && edge < uNearGround.z - 2.6) lift -= 3.0;
+  // relief only here, and farther away the light alone shows it. It has to end before the coarse
+  // mesh comes up again, or that one would lie over the ways.
+  float ends = uNearGround.z - nearMargin(at) - 1.0;
+  lift = mix(close, lift, smoothstep(ends - 7.0, ends, edge));
 #endif
   return lift;
 }
@@ -179,7 +198,7 @@ uniform vec2 uWind;
 in vec2 corner;
 in vec4 spot; // x, z, and the direction ahead
 in vec4 size; // half its width, half its depth, its height, and a number that differs for each
-in vec4 life; // how far its drift has grown, how far it lies buried, 1 for a stone, soil that people heap up
+in vec4 life; // how far its drift has grown, how far it lies buried, 1 for a stone or 0.4 of how round its corners are, soil that lies against it on all sides
 out vec2 vAt;
 ${DRIFT_SIZE}
 flat out vec4 vSpot;
@@ -243,6 +262,8 @@ float ragged(vec2 at, float size) { return texture(uNoise, vec3(at.x / size, vSi
 /** The same without its finest parts, for lines that feet have made. */
 float wavy(vec2 at, float size) { return textureLod(uNoise, vec3(at.x / size, vSize.w, at.y / size), 2.0).g - 0.5; }
 float hump(float x) { float y = max(0.0, 1.0 - x * x); return y * y; }
+/** How far a place is from a box around the origin, in meters. */
+float boxed(vec2 at, vec2 half_) { return length(max(abs(at) - half_, 0.0)); }
 /** A drift: a foot that runs out softly, and a crest that the wind keeps sharp. */
 float drift(float x) { float y = max(0.0, 1.0 - abs(x)); return y * y * (2.0 - y); }
 
@@ -306,7 +327,9 @@ void main() {
   vec2 side = vec2(-wind.y, wind.x);
   float s = dot(at, wind);
   float c = dot(at, side);
-  float wide = dot(half_, abs(side));
+  float radius = stone ? 0.0 : min(vLife.z / 0.4, 1.0) * min(half_.x, half_.y);
+  vec2 core = half_ - radius;
+  float wide = dot(core, abs(side)) + radius;
 
   // Where the line of the wind through this place leaves the thing.
   float ci = clamp(c, -0.999 * wide, 0.999 * wide);
@@ -314,9 +337,13 @@ void main() {
   vec2 slant = max(abs(wind), 1e-3);
   vec2 sense = vec2(wind.x < 0.0 ? -1.0 : 1.0, wind.y < 0.0 ? -1.0 : 1.0);
   vec2 leaves = (half_ - sense * on) / slant;
-  float behind = s - min(leaves.x, leaves.y);
-  vec2 near = at - clamp(at, -half_, half_);
-  float d = length(near);
+  float leaving = min(leaves.x, leaves.y);
+  // Round corners give way earlier.
+  if (radius > 0.0)
+    for (int i = 0; i < 5; i++) leaving -= max(boxed(on + wind * leaving, core) - radius, 0.0);
+  float behind = s - leaving;
+  vec2 near = at - clamp(at, -core, core);
+  float d = max(length(near) - radius, 0.0);
   if (stone) {
     d = max(length(at) - wide, 0.0);
     near = at;
@@ -340,6 +367,11 @@ void main() {
     lift += grown * h * (0.05 * drift((d - 1.1 * wide) / (0.8 * wide)) * smoothstep(0.0, 0.9, faces) - 0.15 * hollow);
     coarse += grown * hollow * smoothstep(-0.1, 0.3, ragged(vAt, 7.0)) * 0.6;
     lift += 0.12 * h * exp(-d / (0.3 * wide)) * (1.0 - grown * smoothstep(-0.2, 0.5, faces));
+    // Without wind, a low skirt lies all around, hollow like any slope that small impacts wear
+    // down, and what they have broken off the stone lies in it.
+    float skirt = max(0.0, 1.0 - d / (1.15 * min(wide, 1.4 * h) * (1.0 + 0.5 * ragged(vAt, 11.0))));
+    lift += vLife.w * 0.3 * min(h, 1.2 * wide) * skirt * skirt;
+    coarse += vLife.w * 0.7 * hump(2.2 * skirt - 1.0) * smoothstep(-0.05, 0.25, ragged(vAt, 5.0));
 #ifdef HEAPED
   } else {
     // What people have pushed there lies as steep as soil can, load beside load, with its hollow in front.
@@ -362,7 +394,7 @@ void main() {
     // The windward corners.
     for (int i = -1; i <= 1; i += 2) {
       vec2 out_ = side * float(i);
-      vec2 corner = half_ * vec2(out_.x < 0.0 ? -1.0 : 1.0, out_.y < 0.0 ? -1.0 : 1.0);
+      vec2 corner = core * vec2(out_.x < 0.0 ? -1.0 : 1.0, out_.y < 0.0 ? -1.0 : 1.0) + out_ * radius;
       vec2 rel = at - corner;
       vec2 e = vec2(dot(rel, wind) / h - 0.35, dot(rel, out_) / h - 0.15) / vec2(0.85, 0.36);
       float dug = exp(-dot(e, e));

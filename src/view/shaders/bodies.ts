@@ -113,8 +113,15 @@ void main() {
       float side = 1.0 - deep;
       color = mix(color, vTint.rgb * vec3(0.88, 0.94, 1.0), 0.45 * side * side);
       color *= mix(0.5, 1.0, sqrt(deep));
+      // Its air is deep. Day fades slowly there, turns red, and reaches far past the border. Its night
+      // is never quite black, and a last shine along the edge tells that the dark part is a ball too.
+      float evening = pow(clamp((facing + 0.24) / 1.24, 0.0, 1.0), 1.6);
+      vec3 late = mix(vec3(1.0, 0.5, 0.26), vec3(1.0), smoothstep(-0.12, 0.42, facing));
+      vec3 night = vec3(0.42, 0.62, 1.0) * (0.010 + 0.034 * side * side * side);
+      color = mix(color * (evening * late + night), color * lit, vTint.a);
+    } else {
+      color *= lit;
     }
-    color *= lit;
 
     // With the star behind it, the air of a giant bends some light around its edge.
     if (vMore.z > 0.0) {

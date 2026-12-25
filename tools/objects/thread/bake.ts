@@ -76,7 +76,7 @@ export async function bake(recipe: Recipe, log = (text: string): void => void te
   const { definition, seed, footing, fine = false } = recipe;
   const errors = LEVEL_ERRORS.map((error, i) => (fine && i === 0 ? FINE_ERROR : error));
   const ground = new MeshStandardMaterial();
-  const kit = new SurfaceKit({ worldDust: { value: new Color() }, worldDustiness: { value: 1 } }, ground);
+  const kit = new SurfaceKit({ worldDust: { value: recipe.soil ?? new Color() }, worldDustiness: { value: 1 } }, ground);
   const values = Object.fromEntries(
     Object.entries(definition.parameters ?? {}).map(([name, { initial }]) => [name, recipe.values[name] ?? initial]),
   );
@@ -98,6 +98,7 @@ export async function bake(recipe: Recipe, log = (text: string): void => void te
     rooms: about.rooms ?? {},
     dyed: about.dyed,
     lamps: about.shining ?? {},
+    earth: about.earth,
     skip: about.skip,
   };
   const raw = readObject(built.root as Object3D, reading, joints);

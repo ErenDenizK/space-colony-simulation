@@ -61,7 +61,7 @@ describe('what moves', () => {
     for (const kind of HALLS)
       for (let variant = 0; variant < CATALOG[kind].variants; variant += 1) {
         const { door, joints } = objectModel(kind, variant);
-        expect(joints!.motions[door!.motion]!.loops).toBe(false);
+        expect(joints!.motions[door!.motion!]!.loops).toBe(false);
       }
   });
 });

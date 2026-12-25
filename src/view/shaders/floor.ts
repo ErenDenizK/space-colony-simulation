@@ -187,7 +187,7 @@ void main() {
   // Only what is no wider than a hand. A larger stone would look like a lid here, because this map
   // only bends the light. Such stones are bodies, see near-stones.ts.
   vec2 rock = stones(vAt, 0.24, many * 0.8 * show, round_, tail);
-  vec2 more = stones(vAt + 7.3, 0.37, many * 0.4 * show, round_, tail);
+  vec2 more = stones(vAt + 7.3, 0.3, many * 0.4 * show, round_, tail);
   // Stones lie in fields, with open ground between.
   float field = smoothstep(0.3, 0.75, wide.g);
   field = max(field, shape.coarse);

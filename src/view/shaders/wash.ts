@@ -1,16 +1,21 @@
 /**
  * What rafts do to the water between and beside them. Belongs into the program of the ground, behind
- * `RIDING` and the shaders of the sea.
+ * the shaders of the sea.
  */
 
 import { PITCH, RAFT_HALF } from '../honeycomb.ts';
 import { DECK_HEIGHT } from '../objects/rafts.ts';
-import { RIDE_RINGS } from '../riding.ts';
+import { RIDE_RINGS, RIDE_SIDE } from '../riding.ts';
+import { CELLS } from './riding.ts';
 
 export const WASH = /* glsl */ `
+${CELLS}
+uniform uvec4 uRafts; // one bit for each cell in which a raft lies
 /** Whether a raft lies in a cell. */
 bool isRaft(vec2 steps) {
-  return max(abs(steps.x), abs(steps.y)) < ${(RIDE_RINGS + 0.5).toFixed(1)} && planeAt(steps).w > 0.5;
+  if (max(abs(steps.x), abs(steps.y)) > ${(RIDE_RINGS + 0.5).toFixed(1)}) return false;
+  int at = int((steps.x + ${RIDE_RINGS.toFixed(1)}) * ${RIDE_SIDE.toFixed(1)} + steps.y + ${(RIDE_RINGS + 0.5).toFixed(1)});
+  return ((uRafts[at >> 5] >> (at & 31)) & 1u) == 1u;
 }
 /** Way to the side of the nearest raft, and how far that is in meters. Below 0, a raft lies above. */
 vec3 nearestSide(vec2 at) {

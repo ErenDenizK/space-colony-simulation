@@ -35,6 +35,22 @@ import {
 
 /** Seconds after which torn foam has gone through all of its shapes (invented). */
 const FOAM_SECONDS = 48;
+/** Speed at which gusts push flakes of foam over the beach, in meters per second (invented). */
+const FLAKE_SPEED = 0.8;
+/**
+ * The way of the flakes begins again after so many meters. The shader reads their pattern from noise
+ * that repeats every 7, 0.8, and 0.23 m, and this is a whole number of times each of them.
+ */
+export const FLAKE_WAY_METERS = 1288;
+
+/** How far the wind has pushed the foam on the beach along x and z, in meters. */
+export function foamDrift(heading: number, seconds: number): [x: number, z: number] {
+  const way = FLAKE_SPEED * seconds;
+  const along = (share: number): number =>
+    (((way * share) % FLAKE_WAY_METERS) + FLAKE_WAY_METERS) % FLAKE_WAY_METERS;
+  return [along(Math.sin(heading)), along(Math.cos(heading))];
+}
+
 /** Seconds in which the cracks of a frozen sea open and close once (invented). */
 const BREATH_SECONDS = 24;
 
@@ -62,6 +78,7 @@ export class Water {
     uSurfStep: new Float32Array(2),
     uIce: new Float32Array(4),
     uSeaWind: new Float32Array(2),
+    uFoamDrift: new Float32Array(2),
     uSwallow: new Float32Array(3),
   };
   private readonly causes: SeaCauses;
@@ -159,12 +176,13 @@ export class Water {
 
   setTime(seconds: number): void {
     this.seconds = seconds;
-    const { uWave, uChopPlace, uCaps, uTrain } = this.uniforms;
+    const { uWave, uChopPlace, uCaps, uTrain, uFoamDrift } = this.uniforms;
     this.state.swell.forEach((wave, i) =>
       uWave.set([wave.x, wave.z, wave.amplitude, phaseAt(wave, seconds)], i * 4),
     );
     uChopPlace.set(chopPlaces(this.causes, this.scale, seconds));
     uCaps[3] = (seconds / FOAM_SECONDS) % 1;
+    uFoamDrift.set(foamDrift(this.causes.heading, seconds));
     this.uniforms.uIce[3] = (seconds / BREATH_SECONDS) % 1;
     this.surf.train[0] = trainAt(this.period, seconds);
     uTrain.set(this.surf.train);

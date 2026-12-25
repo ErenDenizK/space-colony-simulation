@@ -345,7 +345,7 @@ void main() {
   if (depth < 1.0 && bare > 0.02) {
     vec3 p = uEye + ray * reach;
     float ground = above > 0.5 ? 1.0 : 1.0 - smoothstep(0.25, 0.7, p.y - layAt(p.xz, p.y));
-    float low = pow(1.0 - abs(dot(ray, normalize(p - uCenter))), 2.0);
+    float low = pow(max(1.0 - abs(dot(ray, normalize(p - uCenter))), 0.0), 2.0);
     float glow = mix(0.018 + 0.03 * low, 0.035 + 0.1 * low, above);
     // Each track ends in a small shower of light.
     if (above < 0.5) for (int k = 0; k < 2; k++) {

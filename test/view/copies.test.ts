@@ -11,6 +11,8 @@ import {
 import { describe, expect, it } from 'vitest';
 import { Copies, type Casters, type Copy, type ModelMaterials } from '../../src/view/copies.ts';
 import { beamOf } from '../../src/view/kept-depths.ts';
+import { packMarks, TONE_ROOM } from '../../src/view/marks.ts';
+import { packNeglect } from '../../src/view/neglect.ts';
 import { REST } from '../../src/view/objects/manifest.ts';
 import type { ModelJoints, ObjectModel } from '../../src/view/objects/model.ts';
 
@@ -35,6 +37,7 @@ function modelWith(joints: Partial<ModelJoints> | null): ObjectModel {
       strays: 0,
       motions: { turn: { seconds: 1, loops: true, moments: 10, first: 0 } },
       bones: null,
+      binds: null,
       address: 5000,
       request: () => {},
       ...joints,
@@ -45,6 +48,7 @@ function modelWith(joints: Partial<ModelJoints> | null): ObjectModel {
 const material = new RawShaderMaterial();
 const materials: ModelMaterials = {
   solid: material,
+  torn: material,
   bars: material,
   lines: material,
   films: material,
@@ -147,5 +151,41 @@ describe('copies of a moving object', () => {
     copies.choose(camera, 1000);
     const { attributes } = (copies.solids.children[0] as InstancedMesh).geometry;
     expect(Object.keys(attributes).sort()).toEqual(['position', 'state']);
+  });
+
+  it('take the program with holes only where parts are gone, and thick bars only up close', () => {
+    const named = (name: string): RawShaderMaterial => new RawShaderMaterial({ name });
+    const [solid, torn, bars, hidden] = ['solid', 'torn', 'bars', 'hidden'].map(named);
+    const model = modelWith(null);
+    const { geometry } = model.levels[0]!.mesh!;
+    geometry.addGroup(0, 3, 1);
+    // The last value is the square root of a share of 0.25 m, so this rope is 1 cm thick.
+    const trait = new Uint8Array(12).fill(Math.round(Math.sqrt(0.02) * 255));
+    geometry.setAttribute('trait', new BufferAttribute(trait, 4, true));
+    model.levels[0]!.mesh!.bars = true;
+    const copies = new Copies(() => ({
+      ...materials,
+      solid: solid!,
+      torn: torn!,
+      bars: bars!,
+      hidden: hidden!,
+    }));
+    const shown = (wear: number, tone: number, perRadian: number): string[] => {
+      const copy: Copy = { ...copyOf(model, 0, 0), motion: undefined, state: [0, wear, 0, tone] };
+      copies.set([copy]);
+      copies.choose(camera, perRadian);
+      const [parts, thick] = copies.solids.children as InstancedMesh[];
+      const [whole] = parts!.material as unknown as RawShaderMaterial[];
+      return [whole!.name, thick!.visible ? 'bars' : 'hidden'];
+    };
+    const wreck = packNeglect({ neglect: 0.4, wreck: 0.5 });
+    const cut = packNeglect({ neglect: 0, wreck: 0 }, { straw: 0, bare: 0.4 });
+    const apart = 1 + TONE_ROOM * packMarks({ takenApart: true });
+    expect(shown(0, 1, 10_000)).toEqual(['solid', 'bars']);
+    expect(shown(wreck, 1, 10_000)).toEqual(['solid', 'bars']);
+    expect(shown(wreck, apart, 10_000)).toEqual(['torn', 'bars']);
+    expect(shown(cut, 1, 10_000)).toEqual(['torn', 'bars']);
+    // From 20 m, this rope is about half a pixel wide, so only the soft line of it shows.
+    expect(shown(0, 1, 1000)).toEqual(['solid', 'hidden']);
   });
 });

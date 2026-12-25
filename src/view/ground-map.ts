@@ -171,7 +171,10 @@ export class GroundMap {
       ]),
     );
     fill([this.laid], obstacles.map(rowOf));
-    fill([this.heaped], obstacles.filter(({ banked }) => banked > 0).map(rowOf));
+    fill(
+      [this.heaped],
+      obstacles.filter(({ banked, isStone }) => banked > 0 && !isStone).map(rowOf),
+    );
     fill(
       this.doors,
       doorsteps.map((d) => [
@@ -292,7 +295,7 @@ export function nearMiddle(eye: Vector3, target: Vector3): [x: number, z: number
 const rowOf = (o: Obstacle): number[] => [
   ...[o.x, o.z, Math.sin(o.heading), Math.cos(o.heading)],
   ...[o.halfWidth, o.halfDepth, o.height, o.chance],
-  ...[o.grown, o.buried, o.isStone ? 1 : 0, o.banked],
+  ...[o.grown, o.buried, o.isStone ? 1 : 0.4 * o.round, o.banked],
 ];
 
 /** Gives layers new rectangles. */

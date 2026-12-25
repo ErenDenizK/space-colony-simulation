@@ -33,6 +33,7 @@ import {
 import { clamp, smoothstep } from '../core/math.ts';
 import type { Footing } from '../core/planet/footing.ts';
 import { RandomStream } from '../core/random.ts';
+import { doorstepOf } from './doors.ts';
 import { objectModel } from './objects/catalog.ts';
 import type { Placement } from './settlement.ts';
 import { FLOOR_FRAGMENT, FLOOR_VERTEX, PRINT_FRAGMENT, PRINT_VERTEX } from './shaders/floor.ts';
@@ -92,7 +93,7 @@ function walksOf(
     rover: half > 0.5 || (ends.length === 1 && ends[0]! % 3 === 0),
   }));
   const random = new RandomStream('errands');
-  placements.forEach((p, row) => {
+  placements.forEach((p) => {
     if (p.kind !== 'house') return;
     const { width, depth } = objectModel(p.kind, p.variant);
     const s = Math.sin(p.heading);
@@ -103,19 +104,24 @@ function walksOf(
     ];
     const w = width / 2;
     const d = depth / 2;
-    const door = row % 2 === 0 ? 1.95 : -1.95;
-    const front = d + 1.6;
+    const step = doorstepOf(p)!;
+    const [stepX, stepZ] = [step.x - p.x, step.z - p.z];
+    const [door, front] = [c * stepX - s * stepZ, s * stepX + c * stepZ];
+    // The way around the house begins at the side where the door is.
+    const side = door < 0 ? -1 : 1;
+    // Some doors lie deeper than the rest of the front.
+    const before = Math.max(front, d + 0.3);
     // Whoever lives here walks around the house and looks after its ropes and its skin.
     walks.push({
       points: [
         at(door, front),
-        at(0, front + random.between(0, 0.8)),
-        at(-door * 1.6, front + random.between(-0.3, 0.8)),
-        at(-Math.sign(door) * (w + 1.8), d * 0.7),
-        at(-Math.sign(door) * (w + 2.1), -d * 0.6),
-        at(-Math.sign(door) * w * 0.4, -d - 1.9),
-        at(Math.sign(door) * (w + 1.9), -d * 0.8),
-        at(Math.sign(door) * (w + 1.7), d * 0.8),
+        at(0, before + random.between(0, 0.8)),
+        at(-side * 3.1, before + random.between(-0.3, 0.8)),
+        at(-side * (w + 1.8), d * 0.7),
+        at(-side * (w + 2.1), -d * 0.6),
+        at(-side * w * 0.4, -d - 1.9),
+        at(side * (w + 1.9), -d * 0.8),
+        at(side * (w + 1.7), d * 0.8),
         at(door, front + 0.4),
       ],
       walkers: 1 + Math.round(lasts * 1.4 * (1 - deep)),

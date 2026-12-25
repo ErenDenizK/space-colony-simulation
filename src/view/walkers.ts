@@ -1,0 +1,261 @@
+/**
+ * Gives the people nearest to the eye a body of their own.
+ *
+ * Everybody outside can play the one walk that was written down with the figure. Whoever comes near
+ * walks as they would here: by the weight, the air, and the wind of this world, and by their age and
+ * their years here. That takes the processor some time, so only so many people get it at once.
+ */
+
+import { Matrix4, type Vector3 } from 'three';
+import { habitsOf } from '../../objects/src/body/gait.ts';
+import { windOn } from '../../objects/src/body/gusts.ts';
+import { tiredness, type BodySelf, type BodyWorld } from '../../objects/src/body/traits.ts';
+import { treadOf } from '../../objects/src/body/walk.ts';
+import { BONES, solvePose } from '../../objects/src/objects/person/rig.ts';
+import { DAYS_PER_YEAR, type ColonyState } from '../core/colony/types.ts';
+import { smoothstep } from '../core/math.ts';
+import type { PlanetFacts } from '../core/planet/physics.ts';
+import { objectModel } from './objects/catalog.ts';
+import type { ModelJoints } from './objects/model.ts';
+import { BONE_VALUES, MOTIONS, type Movement } from './objects/motions.ts';
+import type { HeightProbe } from './places.ts';
+import { strideOf, Walker, type Stride } from './steps.ts';
+import type { Outsider } from './traffic.ts';
+
+/** Most people who get a body of their own, and how far away they may be, in meters. */
+const MOST = 24;
+const REACH = 110;
+/** From this share of the way on, the body fades into the walk that everybody has. */
+const FADES_FROM = 0.75;
+/** Seconds in which somebody goes over to a body of their own. */
+const COMES_IN = 0.5;
+/** Mass of a suit with its pack. An estimate, below the 90 kg of a suit for the Moon. */
+const SUIT_KILOGRAMS = 40;
+/** How deep the soles of the figure stand in soil, in meters. */
+const SINK = 0.014;
+/** Years after which a stride is looked at again. */
+const STRIDE_YEARS = 3;
+/** Most strides that are kept. */
+const MOST_STRIDES = 400;
+/** Hours of work, as shares of a day. See `atWork`. */
+const SHIFT = [0.3, 0.76] as const;
+
+interface Body {
+  walker: Walker;
+  place: number;
+  /** Person whose stride it has, and when it began. */
+  stride: Stride;
+  since: number;
+}
+
+/** The people of one colony, seen from close by. */
+export class Walkers {
+  private readonly state: ColonyState;
+  private readonly world: BodyWorld;
+  private readonly strides = new Map<string, Stride>();
+  private readonly bodies = new Map<number, Body>();
+  private places: number[] | null = null;
+  private readonly matrices = new Float32Array(BONES.length * BONE_VALUES);
+  private day = 0;
+  private hour: number | null = null;
+  /** Milliseconds that the last call took, for tools. */
+  tookMs = 0;
+
+  constructor(
+    state: ColonyState,
+    { gravity, site, water }: PlanetFacts,
+    /** Direction toward which the wind blows, as an angle around y. */
+    windHeading: number,
+  ) {
+    this.state = state;
+    this.world = {
+      gravity,
+      airDensity: site.airDensity,
+      windSpeed: site.windMetersPerSecond,
+      windHeading,
+      storm: 0,
+      footing: site.kind === 'floating' ? 'deck' : water === 'ice' ? 'ice' : 'soil',
+    };
+  }
+
+  /** Fits everybody to a day and an hour. The hour is null where no star sets the rhythm. */
+  live(day: number, hour: number | null): void {
+    this.day = day;
+    this.hour = hour;
+    const { storms } = this.state.environment;
+    this.world.storm = storms.reduce(
+      (most, { startDay, endDay, force }) =>
+        startDay <= day && day <= endDay ? Math.max(most, force) : most,
+      0,
+    );
+  }
+
+  private selfOf(id: number): BodySelf {
+    const { state, day, hour } = this;
+    const person = state.people[id]!;
+    const sample = state.history.findLast((line) => line.day <= day);
+    const done = hour === null ? 0.5 : smoothstep(SHIFT[0], SHIFT[1], hour);
+    return {
+      key: id,
+      female: person.female,
+      ageYears: (day - person.bornDay) / DAYS_PER_YEAR,
+      bornHere: person.bornHere,
+      yearsHere: Math.max(0, day - person.arrivedDay) / DAYS_PER_YEAR,
+      // The record keeps the health of a person for its last day only.
+      health: 1,
+      morale: sample?.morale ?? 0.7,
+      tired: tiredness(1, sample?.foodDays ?? Infinity, 1, done),
+      suitKilograms: SUIT_KILOGRAMS,
+    };
+  }
+
+  /** Meters per second at which somebody walks here. */
+  speedOf(person: number): number {
+    const { speed, scale } = habitsOf(this.selfOf(person), this.world);
+    return speed * scale;
+  }
+
+  /** The stride of somebody, if it is known or `mayLearn` is set. */
+  private strideOf(person: number, mayLearn: boolean): Stride | null {
+    const self = this.selfOf(person);
+    const age = Math.floor(self.ageYears / STRIDE_YEARS);
+    const key = `${person} ${age} ${Math.round(self.tired * 5)}`;
+    let stride = this.strides.get(key);
+    if (!stride && mayLearn) {
+      if (this.strides.size > MOST_STRIDES) this.strides.clear();
+      // The wind changes with the way that somebody goes, so it comes later.
+      stride = strideOf(treadOf(self, { ...this.world, windSpeed: 0, storm: 0 }));
+      this.strides.set(key, stride);
+    }
+    return stride ?? null;
+  }
+
+  /**
+   * Poses whoever is near the eye. Returns what each of them does, by their place in `outside`.
+   * With `atOnce`, nobody has to wait for a body, as for a single picture.
+   */
+  pose(
+    outside: readonly Outsider[],
+    eye: Vector3,
+    seconds: number,
+    height: HeightProbe,
+    atOnce = false,
+  ): Map<number, Movement> {
+    const began = performance.now();
+    const moves = new Map<number, Movement>();
+    const { joints } = objectModel('walker');
+    const near = outside
+      .map((one, row) => ({
+        one,
+        row,
+        away: Math.hypot(one.x - eye.x, one.y - eye.y, one.z - eye.z),
+      }))
+      .filter(({ one, away }) => one.kind === 'walker' && one.person >= 0 && away < REACH)
+      .sort((a, b) => a.away - b.away);
+    if (!joints?.binds || joints.address === null || near.length === 0) {
+      this.letGo(new Set());
+      return moves;
+    }
+    this.places ??= MOTIONS.claim(MOST);
+    // Whoever is next in line has a share of zero, so nobody notices when they come in.
+    const reach = Math.min(REACH, near[MOST]?.away ?? REACH);
+    const chosen = near.slice(0, MOST);
+    this.letGo(new Set(chosen.map(({ one }) => one.figure)));
+    let learned = 0;
+    for (const { one, row, away } of chosen) {
+      const stride = this.strideOf(one.person, atOnce || learned === 0);
+      if (!stride) continue;
+      if (!this.bodies.get(one.figure)) learned += 1;
+      const body = this.bodyOf(one, stride, atOnce ? -Infinity : seconds);
+      if (!body) continue;
+      const self = this.selfOf(one.person);
+      const { kilograms, scale } = habitsOf(self, this.world);
+      const pace = 1 - (one.motion?.from?.kept ?? 0);
+      const pose = body.walker.at({
+        ...{
+          seconds,
+          x: one.x,
+          y: one.y,
+          z: one.z,
+          heading: one.heading,
+          scale: one.scale,
+          height,
+          pace,
+        },
+        wind: windOn(this.world, scale, kilograms, one.person),
+      });
+      this.write(body.place, joints, pose);
+      const kept = Math.max(
+        smoothstep(reach * FADES_FROM, reach, away),
+        1 - smoothstep(0, COMES_IN, seconds - body.since),
+      );
+      const plain = one.motion;
+      const isStanding = (plain?.from?.kept ?? 0) > 0.5;
+      const from = isStanding ? plain!.from : plain && 'share' in plain ? plain : undefined;
+      moves.set(row, {
+        live: body.place,
+        ...(kept > 0 &&
+          from &&
+          'share' in from && {
+            from: { name: from.name, share: from.share, kept },
+          }),
+      });
+    }
+    this.tookMs = performance.now() - began;
+    return moves;
+  }
+
+  private bodyOf({ figure, motion }: Outsider, stride: Stride, seconds: number): Body | null {
+    const known = this.bodies.get(figure);
+    if (known) {
+      if (known.stride !== stride) known.walker.take(stride);
+      known.stride = stride;
+      return known;
+    }
+    const place = this.places!.pop();
+    if (place === undefined) return null;
+    const share = motion && 'share' in motion ? motion.share : 0;
+    const body = { walker: new Walker(stride, share), place, stride, since: seconds };
+    this.bodies.set(figure, body);
+    return body;
+  }
+
+  /** Takes the bodies of all others back. */
+  private letGo(kept: ReadonlySet<number>): void {
+    for (const [figure, { place }] of this.bodies)
+      if (!kept.has(figure)) {
+        this.places!.push(place);
+        this.bodies.delete(figure);
+      }
+  }
+
+  private write(place: number, joints: ModelJoints, pose: Parameters<typeof solvePose>[0]): void {
+    const { matrices } = this;
+    const frames = solvePose(pose);
+    joints.bones!.forEach((bone, j) => {
+      const at = joints.binds!.slice(j * BONE_VALUES, (j + 1) * BONE_VALUES);
+      BIND.set(...(at as unknown as Rows), 0, 0, 0, 1);
+      const { elements } = BIND.premultiply(frames[BONES[bone]!]);
+      for (let row = 0; row < 3; row += 1)
+        for (let column = 0; column < 4; column += 1)
+          matrices[bone * BONE_VALUES + row * 4 + column] = elements[column * 4 + row]!;
+      matrices[bone * BONE_VALUES + 7]! -= SINK;
+    });
+    MOTIONS.pose(place, joints, matrices);
+  }
+
+  /** Gives back its places in the store of motions. */
+  dispose(): void {
+    if (this.places)
+      MOTIONS.release([...this.places, ...[...this.bodies.values()].map((b) => b.place)]);
+    this.places = null;
+    this.bodies.clear();
+  }
+}
+
+type Rows = [
+  ...[number, number, number, number],
+  ...[number, number, number, number],
+  ...[number, number, number, number],
+];
+const BIND = new Matrix4();
