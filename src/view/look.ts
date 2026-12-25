@@ -138,6 +138,10 @@ export interface Look {
   surfaceBar: number;
   /** 0 has no craters, 1 is covered with them. */
   craters: number;
+  /** Width of the smallest crater, in meters: what makes smaller ones burns up in the air. */
+  smallestCrater: number;
+  /** In meters per second squared. Under strong gravity, large craters cave in and end up flat. */
+  gravity: number;
   /** 0 has no dunes, 1 has them wherever the ground is open. */
   dunes: number;
   /** Height at which the air no longer shows. */
@@ -367,6 +371,8 @@ export function createLook(planet: Planet, facts: PlanetFacts): Look {
         smoothstep(0.08, 0.5, Math.max(parameters.groundIceShare, parameters.waterCoverage)),
     },
     craters: floating ? 0 : clamp(exp(-facts.columnGrams / 120) * (1 - 0.6 * (1 - dry)), 0, 1),
+    smallestCrater: 0.1 * facts.columnGrams,
+    gravity: facts.gravity,
     dunes: floating
       ? 0
       : dry * smoothstep(0.001, 0.01, bar) * smoothstep(1, 7, parameters.windMetersPerSecond),
