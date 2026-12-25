@@ -5,10 +5,11 @@ import { createExperiment } from '../core/experiment.ts';
 import { generatePlanet } from '../core/planet/generate.ts';
 import type { Planet, PlanetParameters } from '../core/planet/parameters.ts';
 import { derivePlanet } from '../core/planet/physics.ts';
+import { deriveUnseen } from '../core/planet/unseen.ts';
 import { PRESETS } from '../core/planet/presets.ts';
 import type { ObjectKind } from '../view/objects/catalog.ts';
 import { allArrived, meshesOnTheWay } from '../view/objects/library.ts';
-import { eveningClock } from '../view/sky.ts';
+import { eveningClock, starDirection } from '../view/sky.ts';
 import { QUALITIES, type EyePose, type Quality } from '../view/stage.ts';
 import { ColonyView } from '../view/view.ts';
 import { buildStormAir } from '../view/weather.ts';
@@ -18,11 +19,15 @@ import { Vector3 } from 'three';
 interface LabRequest {
   /** A preset's id, or `r` and a number for an imagined planet. */
   planet: string;
+  /** A planet that is neither a preset nor drawn at random. It takes the place of `planet`. */
+  custom?: Planet;
   changes?: Partial<PlanetParameters>;
   seed?: number;
   years?: number;
   crew?: number;
   quality?: Quality['name'];
+  /** The moment that decides which window the pictures are about. */
+  aim?: Pick<LabShot, 'year' | 'clock' | 'sine'>;
   width: number;
   height: number;
 }
@@ -51,6 +56,23 @@ export interface LabShot {
     from: [number, number, number];
     to: [number, number, number];
     fov?: number;
+    /** Moves the picture on the screen, as a share of its size. */
+    shift?: [number, number];
+  };
+  /** Shows the field and the rays that no eye can see, in the same scene. */
+  unseen?: boolean;
+  /** An eye in space, placed by the star, so that every planet shows the same phase of light. */
+  space?: {
+    /** Distance from the settlement, in radii of the planet. */
+    radii: number;
+    /** Height of the eye above the settlement's horizon, in degrees. */
+    height: number;
+    /** Angle around the settlement between the eye and the star, in degrees. */
+    fromStar: number;
+    /** Where the eye looks: 0 at the settlement, 1 at the middle of the planet. */
+    toMiddle: number;
+    fov: number;
+    shift: [number, number];
   };
 }
 
@@ -64,10 +86,66 @@ export function planetByName(name: string): Planet {
   return preset ?? generatePlanet(Number(name.replace(/\D/g, '')));
 }
 
+function clockOf({ clock, sine }: Pick<LabShot, 'clock' | 'sine'>, { parameters }: Planet): number {
+  if (clock !== undefined) return clock;
+  return sine === undefined ? 0.8 : eveningClock(parameters, derivePlanet(parameters), sine);
+}
+
+function poseInSpace(space: NonNullable<LabShot['space']>, star: Vector3): EyePose {
+  const radius = view!.radius;
+  const angle = Math.atan2(star.x, star.z) + (space.fromStar * Math.PI) / 180;
+  const height = (space.height * Math.PI) / 180;
+  const position = new Vector3(
+    Math.sin(angle) * Math.cos(height),
+    Math.sin(height),
+    Math.cos(angle) * Math.cos(height),
+  ).multiplyScalar(space.radii * radius);
+  return {
+    position,
+    target: new Vector3(0, -radius * space.toMiddle, 0),
+    up: new Vector3(0, 1, 0),
+    fieldOfView: space.fov,
+    shift: space.shift,
+    clearance: position.length(),
+    focus: position.length(),
+    height: 1,
+  };
+}
+
+/**
+ * Textures that the hungriest drawing step reads. Real graphics cards often stop at 16, and the
+ * software renderer of the tools does not.
+ */
+function texturesPerProgram(): number {
+  const gl = view!.stage.renderer.getContext() as WebGL2RenderingContext;
+  const kinds = new Set<number>([
+    gl.SAMPLER_2D,
+    gl.SAMPLER_3D,
+    gl.SAMPLER_CUBE,
+    gl.SAMPLER_2D_SHADOW,
+    gl.SAMPLER_2D_ARRAY,
+    gl.SAMPLER_2D_ARRAY_SHADOW,
+    gl.SAMPLER_CUBE_SHADOW,
+    gl.INT_SAMPLER_2D,
+    gl.UNSIGNED_INT_SAMPLER_2D,
+  ]);
+  let most = 0;
+  for (const { program } of view!.stage.renderer.info.programs ?? []) {
+    const own = program as WebGLProgram;
+    let count = 0;
+    for (let i = 0; i < gl.getProgramParameter(own, gl.ACTIVE_UNIFORMS); i += 1) {
+      const uniform = gl.getActiveUniform(own, i);
+      if (uniform && kinds.has(uniform.type)) count += uniform.size;
+    }
+    most = Math.max(most, count);
+  }
+  return most;
+}
+
 const lab = {
   load(request: LabRequest): Record<string, unknown> {
     const quality = QUALITIES[request.quality ?? 'high'];
-    const base = planetByName(request.planet);
+    const base = request.custom ?? planetByName(request.planet);
     planet = { ...base, parameters: { ...base.parameters, ...request.changes } };
     const t0 = performance.now();
     const world = buildWorld(planet, quality.terrainSegments);
@@ -85,6 +163,7 @@ const lab = {
     view.setWorld(planet, world);
     view.setStormAir(planet, buildStormAir(world.look));
     view.setRun(context.state);
+    if (request.aim) view.setMoment((request.aim.year ?? 20) * 365, clockOf(request.aim, planet));
     return {
       name: planet.name,
       worldMs: Math.round(t1 - t0),
@@ -103,14 +182,13 @@ const lab = {
   shoot(shot: LabShot): Record<string, unknown> {
     if (!view || !planet) throw new Error('Load a planet first.');
     const facts = derivePlanet(planet.parameters);
-    const clock =
-      shot.clock ??
-      (shot.sine === undefined ? 0.8 : eveningClock(planet.parameters, facts, shot.sine));
+    const clock = clockOf(shot, planet);
     const t0 = performance.now();
     view.setMoment((shot.year ?? 20) * 365, clock);
     view.position = shot.s ?? 0;
     if (shot.rest) view.position = view.restOn(size.width / size.height);
     view.weather(1);
+    view.stage.unseen = shot.unseen ? deriveUnseen(planet.parameters, facts) : null;
     if (shot.storm !== undefined) view.stage.setStorm(view.stage.town, shot.storm);
     const aspect = size.width / size.height;
     let pose: EyePose | undefined;
@@ -141,12 +219,13 @@ const lab = {
         target,
         up: new Vector3(0, 1, 0),
         fieldOfView: shot.near.fov ?? 36,
-        shift: [0, 0],
+        shift: shot.near.shift ?? [0, 0],
         clearance: Math.max(1, position.distanceTo(target) * 0.3),
         focus: position.distanceTo(target),
         height: 0,
       };
     }
+    if (shot.space) pose = poseInSpace(shot.space, starDirection(planet.parameters, facts, clock));
     view.render(aspect, pose);
     const gl = view.stage.renderer.getContext();
     gl.finish();
@@ -157,6 +236,7 @@ const lab = {
       error: gl.getError(),
       triangles: view.stage.renderer.info.render.triangles,
       calls: view.stage.renderer.info.render.calls,
+      textures: texturesPerProgram(),
     };
   },
 };
