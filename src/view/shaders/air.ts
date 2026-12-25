@@ -255,6 +255,8 @@ float lampInside(vec3 p, vec3 n) {
   return sum / 25.0;
 }
 
+/** The room is held back so that nobody has to squint at it. The light that it throws out is not. */
+const float LAMP_ON_GROUND = 1.5;
 /** Light of the target room's lamp that falls out through its window. */
 float lampReach(vec3 p, vec3 n) {
   if (uLampPosition.w <= 0.0) return 0.0;
@@ -334,7 +336,7 @@ Light lightAt(vec3 p, vec3 n, float open, vec3 ground) {
   light.sky = uStarLight * (sky * dome + bounce * 0.8) * open;
   // One side of the night sky is brighter, as with the Milky Way, so that shapes stay readable.
   float side = 0.5 + 0.5 * dot(n, uNightSide);
-  light.night = uNight * PI * (0.3 + 0.7 * dome) * mix(open, 1.0, 0.1) * (0.2 + 2.6 * side * side * side);
+  light.night = uNight * PI * (0.3 + 0.7 * dome) * mix(open, 1.0, 0.1) * (0.55 + 2.25 * side * side * side);
   light.sky += light.night;
 
   light.colony = vec3(0.0);
@@ -344,7 +346,7 @@ Light lightAt(vec3 p, vec3 n, float open, vec3 ground) {
     float low = exp(-aboveGround(p) * 0.45);
     light.colony = uWindowLight * pool.rgb * low * max(0.45 + 0.55 * upward, 0.0);
   }
-  light.colony += uWindowLight * lampReach(p, n) * uLampPosition.w;
+  light.colony += uWindowLight * (LAMP_ON_GROUND * lampReach(p, n) * uLampPosition.w);
   return light;
 }
 
