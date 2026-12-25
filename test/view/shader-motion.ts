@@ -45,10 +45,9 @@ export function movedCorner(
     const index = number - 1;
     let [turn, place] = momentAt(pose[0]! + 2 * index, pose[2]!);
     if (pose[3]! > 0) {
-      let [otherTurn, otherPlace] = momentAt(pose[4]! + 2 * index, pose[5]!);
-      if (turn.reduce((sum, value, i) => sum + value * otherTurn[i]!, 0) < 0)
-        otherTurn = otherTurn.map((value) => -value) as Four;
-      turn = normalized(mix(turn, otherTurn, pose[3]!));
+      const [otherTurn, otherPlace] = momentAt(pose[4]! + 2 * index, pose[5]!);
+      const near = turn.reduce((sum, value, i) => sum + value * otherTurn[i]!, 0) < 0 ? -1 : 1;
+      turn = normalized(mix(turn, otherTurn.map((value) => value * near) as Four, pose[3]!));
       place = mix(place, otherPlace, pose[3]!);
     }
     const rest = motionAt(pose[6]! + index);

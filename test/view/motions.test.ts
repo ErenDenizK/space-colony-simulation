@@ -89,7 +89,7 @@ describe('a copy that moves', () => {
     );
   });
 
-  it('goes from one motion to the other in a straight line of time', () => {
+  it('goes from one motion to the other evenly', () => {
     const store = new MotionStore();
     const model = modelIn(store);
     const from = { name: 'open', share: 1 };
@@ -97,8 +97,9 @@ describe('a copy that moves', () => {
       where(store, model, { name: 'spin', share: 0.4, from: { ...from, kept } }).at;
     expect(apart(at(1), where(store, model, from).at)).toBeLessThan(1e-5);
     expect(apart(at(0), where(store, model, { name: 'spin', share: 0.4 }).at)).toBe(0);
-    for (let kept = 0; kept < 1; kept += 0.05)
-      expect(apart(at(kept), at(kept + 0.05))).toBeLessThan(0.1);
+    const [steps, whole] = [20, apart(at(0), at(1))];
+    for (let i = 0; i < steps; i += 1)
+      expect(apart(at(i / steps), at((i + 1) / steps))).toBeLessThan((whole / steps) * 2);
   });
 
   it('rests when nobody knows its motion, and says so once', () => {

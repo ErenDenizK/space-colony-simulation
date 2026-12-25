@@ -10,5 +10,16 @@
   {
     "load": { "planet": "venus", "seed": 5, "years": 30, "width": 640, "height": 400 },
     "shots": [{ "name": "venus-window", "s": 1, "year": 20, "sine": -0.2 }]
+  },
+  {
+    "load": { "planet": "r45", "seed": 3, "years": 12, "width": 640, "height": 400 },
+    "shots": [
+      {
+        "name": "sea-harbor",
+        "year": 10,
+        "sine": -0.35,
+        "eye": { "from": [330, 12, -330], "to": [0, 6, 0] }
+      }
+    ]
   }
 ]

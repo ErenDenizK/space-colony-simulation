@@ -60,6 +60,8 @@ export interface SettlementPlan {
 export interface HeapPlan {
   /** Direction of the evening light as an angle around y, or null without a star. */
   glow: number | null;
+  /** Direction in which a giant stands over the horizon. It counts for more than the evening. */
+  giant?: number | null;
   /** Its size at the end, against the shape in `lookout.ts`. */
   scale: number;
   /** One for each of the dead who got one, in the order in which they are set. */
@@ -507,6 +509,7 @@ function planOnGround(
       const { y, steep, wet } = probe(x, z);
       return { y, firm: !steep && !wet };
     },
+    heap.giant,
   );
   if (lookout) {
     const at = heapAt(lookout, heap.scale, heightAt);

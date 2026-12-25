@@ -18,7 +18,7 @@ Every rule carries one of the four labels that the project uses:
 ## How a run works
 
 - An experiment is a planet, a colony, a seed, a duration, and dated interventions. `foundColony` in `src/core/colony/engine.ts` lands the first ship.
-- Time advances in steps of ten Earth days. In each step, the 21 systems listed in `SYSTEMS` run in a fixed order: interventions, environment, supply, labor, power, farm, life support, lift, industry, maintenance, nitrogen, fire, construction, planner, health, population, society, council, rules, retreat, chronicle.
+- Time advances in steps of ten Earth days. In each step, the 22 systems listed in `SYSTEMS` run in a fixed order: interventions, environment, giant, supply, labor, power, farm, life support, lift, industry, maintenance, nitrogen, fire, construction, planner, health, population, society, council, rules, retreat, chronicle.
 - Every event records at least one cause: an earlier event or a plain fact. The final report follows these causes back to a root.
 - Stocks change only through `move`, which books each kilogram under a reason. The books always balance, but they are not a closed mass balance. Harvested food, for example, appears without using up carbon or an equal mass of water, and buildings that are taken apart can return more electronics than simple controls had used.
 - Random numbers are looked up by seed, planet, purpose, step, and entity. A changed decision therefore doesn't reshuffle unrelated luck, and one seed gives each planet its own people. Editing a parameter keeps the planet's name in the key, so the people stay the same. The core uses its own `sin`, `exp`, and `log`, so that every browser can give the same result.
@@ -80,7 +80,7 @@ A calibration factor multiplies a general relation so that a real planet comes o
 | Subject | Relation | Label and source | Known misses |
 |---|---|---|---|
 | Star | Luminosity follows four power laws in mass, with exponents from 2.03 to 5.54. Radius is M^0.9 below the Sun's mass and M^1.05 above | Theoretical. Mass ranges and the lowest exponent follow [Eker et al. 2018][eker]; the others are adjusted so that the pieces meet. The radius exponents are ours; a [textbook][star-radius] has 0.8 | Extended below 0.18 solar masses, where TRAPPIST-1 needs corrections. Stars don't brighten with age |
-| Orbit | Kepler's third law and the inverse square law, averaged over the orbit | Derived | No moons or resonances |
+| Orbit | Kepler's third law and the inverse square law, averaged over the orbit | Derived | Planets don't pull at each other |
 | Size and gravity | Radius is (1.07 − 0.21 × iron share) M^(1/3.7); gravity is M/R² | Theoretical, [Zeng et al. 2016][zeng], for 1 to 8 Earth masses. The increase for water is invented | Used far below its range, down to 0.01 Earth masses |
 | Albedo | Ground 0.17, brighter with ice or frost, darker with seas; clouds approach 0.76 | Invented, tuned to Earth and Venus | Mars needs a factor of 1.42 |
 | Temperature | T⁴ = T₀⁴ (1 + 0.75 τ), including heat from below; τ depends on each gas | Theoretical form. The hydrogen and other gas terms are fits through very few points; hydrogen follows [Stevenson][stevenson] | A mean temperature, not a climate. It picks the warm answer when a frozen one is also stable |
@@ -92,11 +92,12 @@ A calibration factor multiplies a general relation so that a real planet comes o
 | Day and night | From rotation and orbit. A tilt above 90° means backward spin. Winds of 250 km/h carry a floating settlement around its planet if that is faster than the day | Derived. The wind is that of [Venus at 54 km, 69 m/s][vega], and gives 6.3 days there | The same wind blows on every planet. On a locked planet, a floating settlement stands still |
 | Seasons, `planet/seasons.ts` | Kepler's equation and day length at the site; 24 samples a year | Derived light; invented response of temperature | None for years under 60 days. Mars swings by 24 K, but its light falls only 10% below the mean |
 | Storms | Ground: more often with air, dryness, and wind. Depth is 1.5 + 0.35 × wind, times a strength of 0.4 to 2.8, usually near 0.86. Dry ground gives dust; elsewhere a storm is thicker cloud | Invented | Mars gets 0.27 a year, usually τ near 3.4 and at most 11.1. A global storm comes [every 3 to 4 Martian years][mars-storm]; peaks of 8.5 and [10.8][mars-storm-peak] were reported |
-| Cosmic rays | Two exponentials in the air's column mass; a magnetic field removes up to 45%. Without a star, the dose is 2.3 times higher | Theoretical fit through [cruise][cruise], [Mars][dose], and Earth (from memory). The factor of 2.3 is our estimate | No secondary peak under thin shields |
-| Flares | More from small and young stars. The strength is star mass × distance^−1.2, at most 12 times that of the Sun at Earth. Air and a magnetic field weaken it | Invented; the TRAPPIST-1 rate, 2.5 a year, is near the [reported 4][trappist] for the strongest | TRAPPIST-1e gets 6.2 times the Sun's effect at Earth, an estimate that nothing checks |
-| Quakes and impacts | Quakes follow internal heat and mass. An airless site loses a building every 1,250 years | Invented; the impact rate is estimated from small craters on the Moon, without a source here | The impact rate doesn't grow with the settlement |
-| Ground heat | Temperature gradient is heat flow divided by 2.5 W/m/K | Derived; Earth gives 35 K/km against [25 to 30][gradient] | One rock everywhere; no volcanoes |
+| Cosmic rays | Two exponentials in the air's column mass; a magnetic field turns the slower ones away, see [below](#giants-moons-and-neighbors). Without a star, the dose is 2.3 times higher | Theoretical fit through [cruise][cruise], [Mars][dose], and Earth (from memory). The factor of 2.3 is our estimate | No secondary peak under thin shields |
+| Flares | More from small and young stars. The strength is star mass × distance^−1.2, at most 12 times that of the Sun at Earth. Air weakens it, and so does a magnetic field, by exp(−cutoff in GV) down to a tenth | Invented; the TRAPPIST-1 rate, 2.5 a year, is near the [reported 4][trappist] for the strongest | TRAPPIST-1e gets 6.2 times the Sun's effect at Earth, an estimate that nothing checks |
+| Quakes and impacts | Quakes follow the heat from below and mass. An airless site loses a building every 1,250 years, and more often on the moon of a giant | Invented; the impact rate is estimated from small craters on the Moon, without a source here | The impact rate doesn't grow with the settlement |
+| Ground heat | Temperature gradient is heat flow divided by 2.5 W/m/K | Derived; Earth gives 35 K/km against [25 to 30][gradient] | One rock everywhere; no volcanoes. Heat from tides comes on top of a planet's own |
 | Water | Sea, ice, ground ice, cloud droplets, or scarce, from 0.01 to 16 kWh/kg | Theoretical for ice. 4.5 for acid droplets, 1.6 for others, and 16 for scarce are invented; warming 100 kg of dry rock by 400 K for one liter takes about 9 kWh | Mars needs 0.85 kWh/kg; studies give [about 0.75][rodwell] to [2.8][ice-one] |
+| Waves, `planet/waves.ts` | Height 0.22 U²/g on an open sea, less near a shore or in thin air. Below a least wind there are none | [Measured on Earth][waves], from excerpts; growth near a shore is from memory. The step to other air and liquids is ours. It gives least winds of 2.7 m/s on Earth and 0.3 m/s on Titan, against [reported 2.2 on Lake Superior and 0.5][titan-waves] | Only the picture uses them so far. No currents, tides, or swell bent by the ground |
 
 ### Sites and imagined planets
 
@@ -109,11 +110,11 @@ Two presets are more imagined than measured:
 - **TRAPPIST-1e:** mass, orbit, and star are [measured or derived][agol]. The air is invented. Webb [can't yet tell][jwst] whether there is any.
 - **The starless planet:** it has 46 K at the surface and 0.05 bar of mostly hydrogen, above frozen nitrogen. [Stevenson's][stevenson] warm starless worlds need 100 to 10,000 bar, so its air and its mass are invented. Its internal heat fits the [Steppenwolf][steppenwolf] scaling for its mass and younger age.
 
-`planet/generate.ts` first draws one of 14 kinds of world, such as a sea under a mild sky, a furnace below clouds, or bare rock kneaded by tides. The kind only narrows the causes. Then come the star, light, mass, gases, water, and a site, each from the one before. A draw that turns into another kind is repeated. Chance alone made two of three planets thin, dry, and cold.
+`planet/generate.ts` first draws one of 14 kinds of world, such as a sea under a mild sky, a furnace below clouds, or bare rock kneaded by tides. One world in twelve is the moon of a giant instead. The kind only narrows the causes. Then come the star, light, mass, gases, water, and a site, each from the one before. A draw that turns into another kind is repeated. Chance alone made two of three planets thin, dry, and cold.
 
 - **Dust:** the air holds dust where gusts, taken as three times the mean wind, push harder than about 1.8 Pa for each m/s² of gravity. Elsewhere it is clear. The threshold is our rounding of what lifts sand on Earth and Mars.
 - **Lost seas:** a sea boils away above 1.06 times Earth's light, 0.92 times under a red star, and 1.6 times on a locked planet that clouds shade. The values are rounded from memory after Kopparapu et al. 2013 and Yang et al. 2013. A lost sea can leave oxygen behind.
-- **Tides:** where the kind asks for a restless ground, the heat from below is drawn, not derived. A neighbor that keeps the orbit out of round is assumed.
+- **Tides:** where the kind asks for kneaded ground, the orbit is close and slightly out of round, and the heat follows from it. A neighbor then circles in step, at 3:2 or 2:1, because only that keeps an orbit out of round. Everywhere else, tides have rounded the orbit until at most 0.2 W/m² are left (invented).
 
 `planet/check.ts` rejects draws that break a rule:
 
@@ -121,7 +122,30 @@ Two presets are more imagined than measured:
 - Tidal locking uses the [Gladman formula][locking] with typical values from memory.
 - Relief is capped at 24 km times Earth's gravity over local gravity, and at 30 km. The inverse scaling is [theoretical][mountains]; the 24 km are ours.
 
-The kinds, their weights, and the distributions of star types, masses, and air are invented for variety. They are not a census. Half of the imagined planets receive ships every 1.2 to 6 years, which is a story choice and not a claim about interstellar travel.
+The kinds, their weights, and the distributions of star types, masses, and air are invented for variety. They are not a census. Of 400 imagined worlds, 44% receive ships: half of those every 1.4 years or more often, and the rarest every 6 years. Where home circles is drawn, which is a story choice and not a claim about interstellar travel.
+
+### Giants, moons, and neighbors
+
+A world can be the moon of a giant, and it can have other planets of its star as neighbors. The formulas are in `planet/neighbors.ts` and `planet/orbits.ts`. Below 0.05 Jupiter masses there is no giant, and then nothing here changes a number.
+
+| Subject | Relation | Label and source | Known misses |
+|---|---|---|---|
+| Day of a moon | Kepler's third law; the moon always shows its giant the same side, so its month is its day | Derived. Titan 382.7 h and Io 42.5 h come out right | The parameter for the day is set by the giant |
+| Size of a giant | 1.08 (1 + (0.16/m)^1.2)^−0.75 Jupiter radii | Our fit: Jupiter 1.00, Saturn 0.81 (0.83), Neptune 0.34 (0.39) | Too small by up to 15% below 0.3 Jupiters. Young, hot giants are larger |
+| Heat from tides | (21/2) × 0.008 × G^1.5 M^2.5 R³ e² / a^7.5 over the surface, doubled where the rock is half melted | Theoretical form, from memory (Peale). The 0.008 and the doubling are chosen so that Io fits: 2.39 W/m² against [2.24 ± 0.45][io] | One rock for all. A sister moon that keeps the orbit out of round is assumed. TRAPPIST-1e gets 0.12 W/m²; a [study][trappist-tides] has 0.13 to 0.51 |
+| Eclipse | The giant's shadow is a cylinder. Length and season follow from its size, the tilt, and the orbit; the light lost from where the giant stands in the sky | Derived. A test follows the sky for a year and gets the same within 0.1% of the light | No half shadow, and no light bent through the giant's air |
+| Belts of rays | On open ground without air, 36,000 mSv a day at Io's distance, falling with distance in radii of the giant | A fit through Io, Europa, Ganymede, and Callisto, from popular pages only. **How it grows with the mass of the giant is invented:** m³ below one Jupiter, √m above | Real belts depend on what moons feed into them |
+| Work under the belts | 1.4 hours a day outside, behind 10 g/cm² of a cab, and at most 50 mSv a year. What does not fit is not done, and a quarter of the work goes on by machine | The limit is that for workers on Earth, from memory. Hours, cab, and quarter are invented | Europa and Io 25%, Ganymede 44%, Callisto 100% |
+| Magnetic fields | A field turns cosmic rays away below 14.9 GV × cos⁴(latitude) × strength; the giant's field helps. Air stops the slow ones anyway, so under one bar a field changes little | The limit is measured for Earth; the shape of the factor is ours. It gives low orbits near the equator about half the dose of steep ones, as reported | With Earth's field and no air: 35 mSv a year at the equator, 129 at 45°, 296 at 65° |
+| Lights in the sky | They stand where field lines reach the edge of the field: 72° on Earth, 42° on a moon like Ganymede | Derived for Earth. The wind of a star is taken to grow with its surface, an estimate | Only the picture uses it |
+| Falling stones | The giant pulls more stones in: 1 + 2 (v/12)², with v the speed of the moon in km/s | Derived; the 12 km/s are invented | 3.6 times as many at Europa |
+| Limits, `check.ts` | A moon is lost beyond 0.49 of the giant's [Hill radius][hill], torn apart within the Roche distance, and has no solid ground above 3 W/m² of heat from tides | Theoretical; the 3 W/m² are invented | |
+
+How near the giant stands decides fates. On an airless moon of Jupiter, with 80 people and ships, 8 of 24 colonies lived for 100 years at 9 radii and 20 of 24 at 20 radii, with nothing else changed.
+
+**The preset Maren is imagined.** Its giant has 3 Jupiter masses and stands 11° wide in the sky, 21 times as wide as our Moon. It gives 1.26 W/m² of the 1.29 W/m² that come from below, a 60-hour day, an eclipse of up to 1.9 hours, and a tide of about 20 meters. Its air stops the belts completely. For its giant, the moon is twice as heavy as theory expects of all moons together, so it is possible but not likely.
+
+The heat of TRAPPIST-1e is now split: 0.04 W/m² of its own, which is invented, and 0.12 from tides. The starless planet has a quarter of Earth's field, because a full one, now that latitude counts, would have cut its dose to a third and made it a safe place.
 
 ## The colony
 
@@ -150,9 +174,10 @@ Systems are in `src/core/colony/systems`. What can be built, and its masses, lab
 | | Heat well: 3.5 km deep, half the Carnot limit, at most 260 kW. A worn well falls to 30%, until it is drilled deeper | Derived form, invented size and cooling |
 | | Wind turbine: 900 m² rotor, 33% efficient, 1.9 for gusts | Derived form, invented size |
 | Lift, `lift.ts` | Each 58,000 m³ balloon lifts by the difference between the air and helium. With a little too much weight, a platform only sinks into denser air. Below 92% support, the crew throws out building material and cuts loose what is least missed. Below 80%, everyone dies | Derived lift, invented size and limits. Helium is free |
-| Ships, `supply.ts` | 100 tonnes for Mars every 2.135 years | Derived interval from the [780-day cycle][synodic]; the cargo is a [vendor claim][starship]. Ships keep to whole windows, 3% early to 5% late |
-| | 4.5% of landings fail; strong gravity cuts the landed share by exp(−(g − 3.7)/20) | Invented. The direction is physical, but air is ignored |
-| | Support at home drifts with morale. A cut skips whole windows, and 22% of cuts end the ships for good | Invented |
+| Ships, `supply.ts` and `planet/orbits.ts` | They fly when home and the world stand right for half an ellipse, which is every 2.13 years for Mars and 1.60 for Venus. Nobody builds and loads one in less than 1.2 years, so to Saturn they take every second window. 100 tonnes for Mars. Ships keep to whole windows, 3% early to 5% late | Derived; it agrees with the [780-day cycle][synodic]. The 1.2 years are invented; the cargo is a [vendor claim][starship] |
+| | A flight takes 259 days to Mars and 146 to Venus. A ship that has left lands, whatever happens at home | Derived. Orbits are circles, and nobody pays for a faster way |
+| | 4.5% of landings fail; strong gravity cuts the landed share by exp(−(g − 3.7)/20). A moon without air loses more, because the ship has to brake in the pull of the giant: 0.49 is left at Europa and 0.60 at Callisto | Invented. The direction is physical. The brake follows from the rocket equation with 5 km/s of arrival and 8.8 km/s of exhaust |
+| | Support at home drifts with morale. A cut skips whole windows, beginning with the first whose ship has not left, and 22% of cuts end the ships for good | Invented |
 
 The first ship is part of `foundColony`. Its stores aim at 640 days of food, 130 kg of water and 70 days of oxygen per person, 3 tonnes of parts plus 110 kg per person, and 420 kg of electronics plus 26 kg per person. All are invented. Reactors come along where the sun is weak, the night lasts more than 60 hours, or nothing else gives 25 kW a piece: 11 kW per person, or 17 where nothing else will ever make power. The crew is 23 to 41 years old, with skills that vary around its training. An overloaded ship carries less of each. Robots are said to have worked for two years, so the first buildings cost their machines plus only 8% of their local material, even on a floating site.
 
@@ -230,7 +255,9 @@ These runs copied the state by hand and set the blow, the rule, and a full store
 
 This changes no run. It decides only which cause the log names first, and what the report makes of it.
 
-- `burden.ts` names the heaviest burden behind a shortage of parts or electronics, such as weak generators, strong gravity, or fast growth. Where a quarter of the people died or left within eight years, that comes first. Ships that no longer come count for twelve years.
+- `burden.ts` names the heaviest burden behind a shortage of parts or electronics, such as weak generators, strong gravity, or fast growth. Where a quarter of the people died or left within eight years, that comes first. Ships that no longer come count for twelve years, until one lands that left after the cut.
+- Where the belts of a giant keep people inside, a shortage of parts or power names them. The log tells of the rays on the first day.
+- A quake names the giant, or the star, where more than half of the heat below comes from its tides.
 - A parts shortage names a power cut first only if it has lasted more than 90 days.
 - An empty food store names what took most of the harvest: a disease now or in the last 500 days, too few or worn greenhouses, too little power, or too few hands. Diseases and power cuts count in full only after 180 days, because a store that holds months empties slowly.
 - A vote to go home says whether one ship is enough. It names a day first on which more than 6% of the people died.
@@ -257,7 +284,7 @@ Historical settlements such as [Jamestown][jamestown] failed through a similar m
 
 We checked each item against the code.
 
-- **The planet doesn't answer.** A colony can't change the air, water, or climate. The weather is storms, a slow dust drift, and a slow temperature drift. There is no rain, snow, changing wind, volcano, or moon.
+- **The planet doesn't answer.** A colony can't change the air, water, or climate. The weather is storms, a slow dust drift, and a slow temperature drift. There is no rain, snow, changing wind, or volcano. The tide of a giant moves no water.
 - **One settlement, in one place.** It never moves, splits, or meets another. Quarters that shut their gates and leave were built and [taken out again](decisions/0013-no-quarters-that-split.md). There are no trips, vehicles, trade, or migration between worlds. Ships are deliveries.
 - **Air outside is all or nothing.** A planet either has air that people can breathe or it does not; nothing lies between. Carbon dioxide buildup is missing, and so are fires in ordinary air. All rooms share one mix. The weight of nitrogen doesn't pull on a floating site, and nobody bakes nitrogen out of rock.
 - **Disease isn't an epidemic model.** During an outbreak, everyone has the same chance in each step. Nobody infects anyone, and nobody becomes immune.
@@ -276,11 +303,12 @@ We checked each item against the code.
 2. **Change it.** Name the source in a comment, or say that the number is invented. Use the functions in `src/core/math.ts`; a lint rule bans the engine's own. Change stocks with `move`, and give every event a cause.
 3. **Test it.** Run `npm test`. Add the case that showed the problem to `rules.test.ts`.
 4. **Compare many runs** before and after, with the same seeds.
-5. **Update this document.** Raise `RULES_VERSION` in `engine.ts`, now 12, if old experiments no longer replay.
+5. **Update this document.** Raise `RULES_VERSION` in `engine.ts`, now 13, if old experiments no longer replay.
 
 | Test in `test/core` | What it guards |
 |---|---|
 | `planet.test.ts` | Mars, Venus, TRAPPIST-1e, and Earth against published values; the Venusian day; light through dust and cloud; consistent imagined planets |
+| `planet-waves.test.ts` | Waves against Earth's laws, half and full gravity, thin air, and short ways over water |
 | `seasons.test.ts` | Yearly means, tilt, stretched orbits, and polar night |
 | `colony.test.ts` | Same seed, same result; balanced books; no electronics or reactors from nothing; causes; every person accounted for; what each system may write |
 | `rules.test.ts` | Rules that once went wrong, launch windows, elections, retreat, and different people on each planet |
@@ -288,6 +316,9 @@ We checked each item against the code.
 | `homes.test.ts` | Who moves, who inherits a house, and who waits for one |
 | `partners.test.ts` | That a partnership stays on record after a death |
 | `report.test.ts` | The words of the trail: waves, long shortages, deaths before a ship, power behind dust |
+| `neighbors.test.ts` | Tides against Io and Europa, months, windows for ships, eclipses against a sky watched for a year, fields, belts, and what a giant leaves unchanged |
+| `moons.test.ts` | Colonies under a giant: rays told before they are blamed, quakes traced to the giant, ships that brake, and 400 drawn worlds |
+| `ships.test.ts` | That a cut never calls back a ship that has left |
 | `changes.test.ts` | Changes to a planet in a link |
 | `nitrogen.test.ts` | Where nitrogen comes from, the leak against the space station, warnings before the shortage, what a council closes, and fires |
 | `math.test.ts` | Accuracy and exact bits of the math; the random numbers |
@@ -327,6 +358,9 @@ The table shows, for each planet, how many colonies survive, their size, their c
 [rodwell]: https://strathprints.strath.ac.uk/94675/13/Inglezakis-ASR-2025-Martian-aqua-occurrence-of-water-and-appraisal-of-acquisition-technologies.pdf
 [ice-one]: https://www.lpi.usra.edu/meetings/LEA/whitepapers/Nozette_polar_strategy_FINAL.pdf
 [shoreline]: https://arxiv.org/pdf/1702.03386
+[io]: https://arxiv.org/abs/2310.12382
+[trappist-tides]: https://arxiv.org/abs/2601.03408
+[hill]: https://arxiv.org/abs/1007.4500
 [locking]: https://www.wikiwand.com/en/Tidal_locking
 [mountains]: https://arxiv.org/pdf/1511.04297
 [oxygen]: https://www.frontiersin.org/journals/space-technologies/articles/10.3389/frspt.2024.1461389/full
@@ -352,3 +386,5 @@ The table shows, for each planet, how many colonies survive, their size, their c
 [jamestown]: https://en.wikipedia.org/wiki/Starving_Time
 [tasmania]: https://henrich.fas.harvard.edu/resource/pdf-69
 [vaesen]: https://pmc.ncbi.nlm.nih.gov/articles/PMC3404092
+[waves]: https://geo.libretexts.org/Bookshelves/Oceanography/Introduction_to_Physical_Oceanography_(Stewart)
+[titan-waves]: https://news.mit.edu/2026/waves-hit-different-on-other-planets-0416

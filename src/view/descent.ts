@@ -54,7 +54,7 @@ function turn(from: number, to: number): number {
 }
 
 /** Eases in and out, with an even stretch in between. */
-function ease(s: number): number {
+export function ease(s: number): number {
   const t = clamp(s, 0, 1);
   const edge = 0.16;
   // The integral of a trapezoid with smooth corners, scaled to end at 1.
@@ -110,7 +110,7 @@ function overAt(over: Float32Array, e: number): number {
 }
 
 /** Field of view, in degrees. Tall screens see more. */
-function fieldOfViewFor(aspect: number): number {
+export function fieldOfViewFor(aspect: number): number {
   return aspect < 1 ? lerp(36, 52, clamp((1 - aspect) / 0.5, 0, 1)) : 36;
 }
 

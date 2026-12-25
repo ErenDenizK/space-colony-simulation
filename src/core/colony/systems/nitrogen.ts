@@ -129,11 +129,11 @@ function exchange(context: ColonyContext): void {
 
 /** Tightens the rules before the tanks are empty, and lifts them when there is plenty. */
 function reviewRules(context: ColonyContext): void {
-  const { state, experiment, facts } = context;
+  const { state, facts } = context;
   const { air } = state;
   const years = yearsOfNitrogen(context);
   const ships = state.supply.nextShipDay !== null;
-  const turn = experiment.planet.parameters.supplyIntervalYears;
+  const turn = facts.supply?.intervalYears ?? 0;
   const patience = ships ? 1 + turn : 10 + 25 * state.society.caution;
   if (air.strict === null && years < patience) {
     air.strict = record(state, {

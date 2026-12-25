@@ -36,6 +36,16 @@ describe('the lookout', () => {
     expect(chooseLookout(TOWN, 0, null, () => ({ y: 0, firm: false }))).toBeNull();
   });
 
+  it('has a giant in its view, a little beside the town', () => {
+    for (const giant of [Math.PI - 0.4, Math.PI, Math.PI + 0.6]) {
+      const firm = () => ({ y: 0, firm: true });
+      const { heading } = chooseLookout(TOWN, 0, 1.2, firm, giant)!;
+      const beside = Math.abs(Math.atan2(Math.sin(giant - heading), Math.cos(giant - heading)));
+      expect(beside).toBeGreaterThan(0.05);
+      expect(beside).toBeLessThan(0.36);
+    }
+  });
+
   it('carries the eyes at the height of a person, however large the heap is', () => {
     const lookout = chooseLookout(TOWN, 0, null, () => ({ y: 3, firm: true }))!;
     let before = 0;

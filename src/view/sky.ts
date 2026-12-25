@@ -14,7 +14,7 @@ const TWILIGHT_PACE = 2.4;
  * would reach over the horizon for half of the night. A star that sinks faster
  * gives the length of dusk that the real planet has.
  */
-function sinkBelowHorizon(direction: Vector3): Vector3 {
+export function sinkBelowHorizon(direction: Vector3): Vector3 {
   if (direction.y >= 0) return direction;
   const depth = Math.asin(Math.min(1, -direction.y));
   const quarter = Math.PI / 2;
@@ -37,7 +37,11 @@ export function starDirection(
   return sinkBelowHorizon(trueDirection(parameters, facts, clock));
 }
 
-function trueDirection(parameters: PlanetParameters, facts: PlanetFacts, clock: number): Vector3 {
+export function trueDirection(
+  parameters: PlanetParameters,
+  facts: PlanetFacts,
+  clock: number,
+): Vector3 {
   if (!facts.star) return new Vector3(0, 1, 0);
   if (parameters.tidallyLocked) {
     // The pole of the picture's planet points at the star, so the star stands in the north.
@@ -51,6 +55,15 @@ function trueDirection(parameters: PlanetParameters, facts: PlanetFacts, clock: 
     Math.cos(latitude) * Math.cos(hour),
     Math.sin(latitude) * Math.cos(hour),
   );
+}
+
+/** Direction in which a giant stands over the horizon, as an angle around y. Null if none does. */
+export function giantBearing(parameters: PlanetParameters, facts: PlanetFacts): number | null {
+  // Lower than this, hills hide most of it.
+  if (!facts.giant || facts.giant.heightDegrees < 4) return null;
+  const latitude = (parameters.siteAngleDegrees * Math.PI) / 180;
+  const turn = (parameters.siteTurnDegrees * Math.PI) / 180;
+  return Math.atan2(-Math.sin(turn), Math.sin(latitude) * Math.cos(turn));
 }
 
 /** Hour of the evening at which the star stands at a height, given as a sine. */

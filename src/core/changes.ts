@@ -7,6 +7,7 @@
 
 import type { ColonyParameters } from './colony/types.ts';
 import { clamp } from './math.ts';
+import { hasGiant, settle } from './planet/neighbors.ts';
 import { PARAMETER_DEFINITIONS, type PlanetParameters } from './planet/parameters.ts';
 import { GAS_NAMES } from './planet/physics.ts';
 
@@ -31,9 +32,14 @@ export interface Choices {
 export function writeChanges(before: Choices, now: Choices): string {
   const parts: string[] = [];
   for (const { key } of PARAMETER_DEFINITIONS) {
+    // The giant sets the day, so a link does not have to.
+    if (key === 'rotationHours' && hasGiant(now.parameters)) continue;
     if (now.parameters[key] !== before.parameters[key]) parts.push(`${key}_${now.parameters[key]}`);
   }
-  if (now.parameters.tidallyLocked !== before.parameters.tidallyLocked) {
+  if (
+    now.parameters.tidallyLocked !== before.parameters.tidallyLocked &&
+    !hasGiant(now.parameters)
+  ) {
     parts.push(`tidallyLocked_${now.parameters.tidallyLocked ? 1 : 0}`);
   }
   if (GAS_NAMES.some((gas) => now.parameters.air[gas] !== before.parameters.air[gas])) {
@@ -72,5 +78,5 @@ export function readChanges(text: string, before: Choices): Choices {
       parameters.air = air;
     }
   }
-  return { parameters, colony };
+  return { parameters: settle(parameters), colony };
 }

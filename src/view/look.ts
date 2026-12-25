@@ -94,7 +94,7 @@ export interface ClimateLook {
 }
 
 export interface SeaLook {
-  kind: 'none' | 'water';
+  kind: 'none' | 'water' | 'methane';
   /** Share of the planet below the sea. */
   coverage: number;
   color: Rgb;
@@ -327,6 +327,9 @@ export function createLook(planet: Planet, facts: PlanetFacts): Look {
   const hasSea =
     !floating && parameters.waterCoverage > 0.12 && kelvin < 390 && (kelvin <= 268 || bar > 0.01);
 
+  // Where it rains methane, it gathers in the basins that water ice would fill elsewhere.
+  const methane = !floating && parameters.waterCoverage > 0.12 && methaneRuns(facts);
+
   const relief =
     (190 + 330 * Math.sqrt(parameters.reliefKilometers / 30)) *
     // Strong gravity keeps rock low.
@@ -346,11 +349,11 @@ export function createLook(planet: Planet, facts: PlanetFacts): Look {
     storm: scale(hazeSlope, overhead / hazeHeight),
     cloud,
     ground: floating ? cloudDeckGround(cloudColor, facts) : ground,
-    climate,
+    climate: methane ? { ...climate, ice: climate.ice.map(() => 0) } : climate,
     sea: {
-      kind: hasSea ? 'water' : 'none',
-      coverage: hasSea ? parameters.waterCoverage : 0,
-      color: seaColor(facts, ground.plain),
+      kind: methane ? 'methane' : hasSea ? 'water' : 'none',
+      coverage: methane || hasSea ? parameters.waterCoverage : 0,
+      color: methane ? METHANE_SEA : seaColor(facts, ground.plain),
       iceColor: mix([0.6, 0.7, 0.79], ground.frostColor, 0.4),
     },
     star: starLook(planet, facts),
@@ -377,7 +380,7 @@ export function createLook(planet: Planet, facts: PlanetFacts): Look {
 function landformsOf(planet: Planet, facts: PlanetFacts): Landforms {
   const { parameters } = planet;
   const bar = facts.surfacePressureBar;
-  const heat = parameters.internalHeat;
+  const heat = facts.heatFromBelow;
   const shell =
     smoothstep(195, 120, facts.surfaceKelvin) *
     smoothstep(0.15, 0.6, Math.max(parameters.waterCoverage, parameters.groundIceShare));
@@ -490,11 +493,26 @@ function wetSoil(planet: Planet, facts: PlanetFacts): Rgb {
   return mix(soil, BLACK_SAND, 0.9 * smoothstep(0.33, 0.44, iron));
 }
 
+/**
+ * Whether methane can lie open on the ground: above its melting point at 90.7 K, and with enough of
+ * it in the air that a sea does not dry up. The pressure of its vapor follows Clausius and
+ * Clapeyron from the boiling point, 111.7 K at 1.013 bar, with 8.2 kJ/mol (textbook values).
+ */
+function methaneRuns({ surfaceKelvin, surfacePressureBar, air }: PlanetFacts): boolean {
+  if (surfaceKelvin < 90.7 || surfaceKelvin > 125) return false;
+  const saturated = 1.013 * exp(986 * (1 / 111.7 - 1 / surfaceKelvin));
+  return air.ch4 * surfacePressureBar > 0.4 * saturated;
+}
+
+/** Methane itself is clear. Titan's seas look black, stained by what the smog drops into them. */
+const METHANE_SEA: Rgb = [0.02, 0.013, 0.006];
+
 /** Water is blue where it is deep and clear, and green or dull where it carries life or rust. */
 function seaColor(facts: PlanetFacts, soil: Rgb): Rgb {
   const warm = smoothstep(280, 312, facts.surfaceKelvin);
-  const clear = mix([0.01, 0.042, 0.095], [0.008, 0.085, 0.088], warm);
-  return mix(clear, scale(soil, 0.32), 0.16);
+  // Of the light that enters deep water, only a few hundredths come back (Morel 1988, from memory).
+  const clear = mix([0.003, 0.016, 0.04], [0.003, 0.019, 0.027], warm);
+  return mix(clear, scale(soil, 0.12), 0.16);
 }
 
 /** Number of layers that a wall of rock repeats. */
@@ -509,20 +527,21 @@ function bedsOf(
   facts: PlanetFacts,
   { bedrock, rust, dry }: { bedrock: Rgb; rust: number; dry: number },
 ): [Rgb, number][] {
-  const { internalHeat, groundIceShare } = planet.parameters;
+  const { groundIceShare } = planet.parameters;
+  const { heatFromBelow } = facts;
   const water = waterPast(planet);
   const oxygen = smoothstep(0.01, 0.12, facts.air.o2);
   const rusted = Math.max(rust, oxygen);
   const cold = smoothstep(235, 175, facts.surfaceKelvin);
   return [
     [scale(bedrock, 0.85), 0.6],
-    [scale(LAVA, 1.4), 0.35 + 2.4 * Math.min(1, internalHeat)],
+    [scale(LAVA, 1.4), 0.35 + 2.4 * Math.min(1, heatFromBelow)],
     [[0.46, 0.37, 0.26], 0.9 * water], // Ash and sulfate that settled in lakes.
     [[0.5, 0.485, 0.45], 0.45 * water * dry], // Salt of a sea that dried out.
     [[0.4, 0.135, 0.07], 1.5 * rusted], // Sand that rusted.
     [[0.21, 0.26, 0.255], 0.9 * water * (1 - rusted)], // Clay that never met oxygen.
     [[0.38, 0.46, 0.53], 1.5 * cold * groundIceShare], // Buried ice.
-    [SULFUR, 1.2 * smoothstep(0.5, 1.8, internalHeat)],
+    [SULFUR, 1.2 * smoothstep(0.5, 1.8, heatFromBelow)],
   ];
 }
 
@@ -535,7 +554,8 @@ function groundLook(
 ): GroundLook {
   const kelvin = facts.surfaceKelvin;
   const bar = facts.surfacePressureBar;
-  const { internalHeat, ironShare } = planet.parameters;
+  const { ironShare } = planet.parameters;
+  const { heatFromBelow } = facts;
   // Iron rusts where there was water or oxygen and some air, and shows where it is dry.
   const airy = smoothstep(0.0005, 0.004, bar) * smoothstep(420, 330, kelvin);
   const past = clamp(facts.air.co2 * 0.8 * waterPast(planet) + facts.air.o2 * 3, 0, 1);
@@ -546,7 +566,7 @@ function groundLook(
   const basalt = 0.3 + smoothstep(0.004, 0.0005, bar) + smoothstep(330, 480, kelvin);
   const loam = (1 - dry) * smoothstep(250, 275, kelvin) * 1.4;
   const tar = smoothstep(0.005, 0.05, facts.air.ch4) * 1.6;
-  const sulfur = smoothstep(0.5, 1.8, internalHeat) * 1.5;
+  const sulfur = smoothstep(0.5, 1.8, heatFromBelow) * 1.5;
   const ice = smoothstep(190, 70, kelvin) * 1.6;
   const materials: [Rgb, number][] = [
     [RUST, rust * 2],
@@ -573,7 +593,7 @@ function groundLook(
   const dirt = 0.62 * smoothstep(0.02, 0.0005, bar);
   // Broken rock without layers has one color; layered rock shows its bands.
   const banded = clamp(0.3 + landforms.mesas, 0, 1);
-  const lava = smoothstep(0.7, 1.8, internalHeat) * (1 - landforms.plates);
+  const lava = smoothstep(0.7, 1.8, heatFromBelow) * (1 - landforms.plates);
   const beds = bedsOf(planet, facts, { bedrock, rust, dry });
   const layers = new RandomStream(planet.id, 'layers');
   const bed = (): Rgb => {

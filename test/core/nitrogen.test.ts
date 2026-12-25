@@ -186,7 +186,7 @@ describe('a fire', () => {
 
 describe('a town on bare rock that no ship visits', () => {
   // The first trial of this rule ended every colony. A long decline is right, a sudden end is not.
-  const alone = { ...BARE, parameters: { ...BARE.parameters, supplyIntervalYears: 0 } };
+  const alone = { ...BARE, parameters: { ...BARE.parameters, homeOrbitAu: 0 } };
   const experiment = createExperiment(alone, 5, { crew: 80, cargoTonnes: 900 });
   const run = runColony(experiment);
 

@@ -8,15 +8,16 @@ import type { Planet } from '../core/planet/parameters.ts';
 import type { PlanetFacts } from '../core/planet/physics.ts';
 import { companyOf, lifeAtHome, placeFor, poseOf, skinOf } from './household.ts';
 import { fitPattern } from './look.ts';
+import { standAmong } from './graves.ts';
 import { benchOn, isEvening, pennantAt, sittersOn } from './bench.ts';
-import { heapAt, heapGrowth, standOn, stonesOn } from './lookout.ts';
+import { heapAt, heapGrowth, standOn, stonesOn, type Stand } from './lookout.ts';
 import { NeglectRecord, packNeglect } from './neglect.ts';
 import { objectModel } from './objects/catalog.ts';
 import { MAX_LAMPS } from './objects/model.ts';
 import { figureOf, RESIDENTS } from './objects/people.ts';
 import { rotorOf, turned, type Rotor } from './rotors.ts';
 import { footprint, planSettlement, type Placement, type SettlementPlan } from './settlement.ts';
-import { starDirection } from './sky.ts';
+import { giantBearing, starDirection } from './sky.ts';
 import type { Terrain } from './terrain.ts';
 import type { TargetWindow, Town } from './town.ts';
 import { doorsAt, planTraffic, trafficAt, type Walk } from './traffic.ts';
@@ -40,6 +41,8 @@ const SHIP_STAY = 420;
 const SHIP_DAYS = 25;
 const SHIP_TOP = 2600;
 
+/** Height of a roof over the ground of its house, in meters. */
+const ROOF = 4;
 /** Children get smaller stones. */
 function sizeOfStone({ bornDay, end }: Person): number {
   const ageYears = ((end?.day ?? bornDay) - bornDay) / DAYS_PER_YEAR;
@@ -89,6 +92,7 @@ export class ShownColony {
   private shownKey = '';
   private day = 0;
   private clock = 0.8;
+  private lastStand: Stand | null | undefined;
 
   constructor(place: Place, town: Town, state: ColonyState) {
     this.place = place;
@@ -116,6 +120,7 @@ export class ShownColony {
       planet.id,
       {
         glow: evening && Math.atan2(evening.x, evening.z),
+        giant: giantBearing(planet.parameters, facts),
         scale: this.growth(state.clock.day),
         stones: stonesOf(state).map(({ person, day }) => ({
           day,
@@ -302,12 +307,36 @@ export class ShownColony {
     return this.growth(this.day);
   }
 
-  /** Where somebody stands who looks at the town from the heap, and what they look at. */
-  lookout(heap = this.heap): { eye: Vector3; target: Vector3 } | null {
+  /** Whether everybody is gone. */
+  get deserted(): boolean {
+    const { outcome } = this.state;
+    return outcome !== null && outcome.kind !== 'alive' && outcome.day <= this.day;
+  }
+
+  /**
+   * Where somebody stands who looks at the town, and what they look at. With `among`, they stand
+   * among the stones of the dead, if there are any, and otherwise on the heap.
+   */
+  lookout(heap = this.heap, among = false): { eye: Vector3; target: Vector3 } | null {
     const { lookout } = this.plan;
     if (!lookout) return null;
-    const { eye, target } = standOn(lookout, heap, this.ground);
+    const { eye, target } =
+      (among ? this.amongStones(heap) : null) ?? standOn(lookout, heap, this.ground);
     return { eye: new Vector3(...eye), target: new Vector3(...target) };
+  }
+
+  /** Nobody sets another stone once all are gone, so the place is looked for only once. */
+  private amongStones(heap: number): Stand | null {
+    if (this.lastStand === undefined) {
+      const { lookout, placements } = this.plan;
+      const stands = placements.filter(({ from = 0 }) => from <= this.day);
+      const homes = stands
+        .filter(({ kind }) => kind === 'house')
+        .map(({ x, y, z }) => ({ x, y: y + ROOF, z }));
+      const stones = stands.filter(({ kind }) => kind === 'stone');
+      this.lastStand = standAmong(stones, homes, lookout!, heap, this.ground);
+    }
+    return this.lastStand;
   }
 
   private move(walked: number, shadows: boolean): void {
