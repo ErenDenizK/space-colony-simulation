@@ -118,8 +118,6 @@ export class Town {
   private worn: number[] = [];
   /** Distance of the farthest building from the middle, in meters. */
   private town = 0;
-  /** Height of the lowest ground under the settlement, in meters. */
-  private bottom = 0;
   /** Half the width of the settlement, in meters. */
   reach = 0;
   private lights = new Float32Array(0);
@@ -267,13 +265,10 @@ export class Town {
   /** Hands every copy to the graphics card. */
   private arrangeCopies(): void {
     this.copiesStale = false;
-    this.bottom = 0;
     const turn = new Quaternion();
     const copies = this.placements.flatMap((p, row): Copy[] => {
       // The heap grows every day, so it comes with what moves.
       if (this.grown[row]! <= 0 || p.kind === 'spoil-heap') return [];
-      // Loose rocks lie far out, up on slopes and down in hollows.
-      if (p.kind !== 'boulder') this.bottom = Math.min(this.bottom, p.y);
       const grown = clamp(this.grown[row]!, 0.02, 1);
       const random = new RandomStream('tone', p.structure ?? row);
       return [
@@ -289,13 +284,13 @@ export class Town {
         },
       ];
     });
-    this.copies.set(copies, this.shadowCenter);
+    this.copies.set(copies);
   }
 
   /** See `Copies.chooseCasters`. */
-  private chooseCasters(limit: number, stretch: number, least: number, texel: number): void {
-    this.copies.chooseCasters(limit, stretch, least, texel, this.bottom);
-    this.traffic.chooseCasters(limit, stretch, least, texel, this.bottom);
+  private chooseCasters(camera: Camera, least: number, texel: number): void {
+    this.copies.chooseCasters(camera, least, texel);
+    this.traffic.chooseCasters(camera, least, texel);
   }
 
   /** Places what moves outside. Cheap enough for every frame, except for the shadows. */
@@ -316,7 +311,7 @@ export class Town {
       state: [this.placements.length + (p.dark ? 1 : 0), p.neglect ?? 0, 0.5, p.dug ? 2 : 1],
       scale: p.scale,
     }));
-    this.traffic.set(copies, this.shadowCenter);
+    this.traffic.set(copies);
     if (shadows && this.star.y > 0) this.nearShadowsStale = true;
   }
 
@@ -395,7 +390,6 @@ export class Town {
     const center = target ? this.windowPosition(target) : new Vector3();
     if (center.distanceTo(this.shadowCenter) > 0.01) {
       this.shadowCenter.copy(center);
-      this.copiesStale = true;
       this.shadowsStale = true;
     }
   }
@@ -672,8 +666,6 @@ export class Town {
     const texels = this.own.uShadowTexel;
     const bias = new Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
     const relief = world.look.relief * 2.4;
-    const { y } = this.star;
-    const stretch = Math.sqrt(1 - y * y) / Math.max(y, 0.01);
     SHADOW_HALVES.slice(0, maps).forEach((half, i) => {
       const camera = new OrthographicCamera(-half, half, half, -half, 0, 1);
       const center = i === 0 ? this.shadowCenter : new Vector3();
@@ -687,11 +679,10 @@ export class Town {
       camera.updateMatrixWorld();
       matrices[i]!.copy(bias).multiply(camera.projectionMatrix).multiply(camera.matrixWorldInverse);
       texels.setComponent(i, (2 * half) / this.tools.shadowSize);
-      const middle = i === 0 ? 0 : Math.hypot(this.shadowCenter.x, this.shadowCenter.z);
       // The widest map is for hills, unless the town grows out of the one before it.
       const coarse = i === 3 && this.town < SHADOW_HALVES[2]! * 0.75 ? 6 : 2.5;
       const texel = texels.getComponent(i);
-      this.chooseCasters(half * Math.SQRT2 + middle, stretch, texel * coarse, texel);
+      this.chooseCasters(camera, texel * coarse, texel);
       this.drawDepths(this.shadowTarget, i & 1, i >> 1, this.tools.shadowSize, camera);
     });
     if (maps === SHADOW_HALVES.length) this.shadowsStale = false;
@@ -711,7 +702,6 @@ export class Town {
     const heading = p.heading + window.heading;
     lampPosition.set(lamp.x, lamp.y, lamp.z, level * 34);
     this.tools.ground.visible = false;
-    this.chooseCasters(LAMP_REACH, 0, 0, 0.02);
     const bias = new Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
     const look = (way: 1 | -1, matrix: Matrix4, angle: number, far: number): void => {
       const camera = new PerspectiveCamera(angle, 1, 0.3, far);
@@ -721,6 +711,7 @@ export class Town {
       );
       camera.updateMatrixWorld();
       matrix.copy(bias).multiply(camera.projectionMatrix).multiply(camera.matrixWorldInverse);
+      this.chooseCasters(camera, 0, 0.02);
       this.drawDepths(this.lampTarget, way === 1 ? 0 : 1, 0, LAMP_MAP, camera);
     };
     look(1, this.own.uLampMatrix, 128, LAMP_REACH);

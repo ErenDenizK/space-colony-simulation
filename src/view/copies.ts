@@ -16,6 +16,7 @@ import {
   Matrix4,
   Sphere,
   Vector3,
+  type Camera,
   type PerspectiveCamera,
   type RawShaderMaterial,
 } from 'three';
@@ -49,7 +50,9 @@ interface Shown {
   seen: InstancedMesh[];
   matrices: InstancedBufferAttribute;
   state: InstancedBufferAttribute;
+  /** The copies that a shadow map asks for, which are others than those the eye sees. */
   depth: InstancedMesh;
+  casters: { matrices: InstancedBufferAttribute; state: InstancedBufferAttribute };
 }
 
 interface Batch {
@@ -61,27 +64,12 @@ interface Batch {
   state: InstancedBufferAttribute;
   /** Middle and radius of every copy. */
   spheres: Float32Array;
-  /** Distance of each copy's outer edge from the target window, in meters, nearest first. */
-  away: number[];
-  /** The largest side of any copy, and the highest point, in meters. */
+  /** The largest side of any copy, in meters. */
   size: number;
-  top: number;
   levels: (Shown | null)[];
   /** Which mesh each copy showed last. */
   last: Int8Array;
   stale: boolean;
-}
-
-/** How many of the ascending numbers are at most `limit`. */
-function countUpTo(sorted: readonly number[], limit: number): number {
-  let low = 0;
-  let high = sorted.length;
-  while (low < high) {
-    const middle = (low + high) >> 1;
-    if (sorted[middle]! <= limit) low = middle + 1;
-    else high = middle;
-  }
-  return low;
 }
 
 export class Copies {
@@ -100,37 +88,28 @@ export class Copies {
     this.materialsFor = materialsFor;
   }
 
-  /** Takes a new set of copies. `center` is the place that shadows are sorted around. */
-  set(copies: readonly Copy[], center: Vector3): void {
-    const groups = new Map<ObjectModel, { copy: Copy; away: number }[]>();
-    const place = new Vector3();
+  /** Takes a new set of copies. */
+  set(copies: readonly Copy[]): void {
+    const groups = new Map<ObjectModel, Copy[]>();
     for (const copy of copies) {
-      const { model, matrix, scale } = copy;
-      place.setFromMatrixPosition(matrix);
-      const away =
-        Math.hypot(place.x - center.x, place.z - center.z) -
-        Math.hypot(model.width, model.depth) * 0.5 * scale;
-      const group = groups.get(model);
-      if (group) group.push({ copy, away });
-      else groups.set(model, [{ copy, away }]);
+      const group = groups.get(copy.model);
+      if (group) group.push(copy);
+      else groups.set(copy.model, [copy]);
     }
     for (const batch of this.batches.values())
       if (!groups.has(batch.model)) {
         batch.count = 0;
-        batch.away = [];
         batch.stale = true;
       }
+    const place = new Vector3();
     for (const [model, group] of groups) {
       const batch = this.batchFor(model, group.length);
-      group.sort((a, b) => a.away - b.away || a.copy.state[0] - b.copy.state[0]);
       batch.count = group.length;
-      batch.away = group.map(({ away }) => away);
       batch.size = 0;
-      batch.top = -Infinity;
       batch.stale = true;
       const half = Math.hypot(model.width, model.height, model.depth) / 2;
       const side = Math.max(model.width, model.depth, model.height);
-      group.forEach(({ copy: { matrix, state, scale } }, i) => {
+      group.forEach(({ matrix, state, scale }, i) => {
         matrix.toArray(batch.matrices.array, i * 16);
         batch.state.setXYZW(i, ...state);
         place.setFromMatrixPosition(matrix);
@@ -139,10 +118,7 @@ export class Copies {
           i * 4,
         );
         batch.size = Math.max(batch.size, side * scale);
-        batch.top = Math.max(batch.top, place.y + model.height * scale);
       });
-      batch.matrices.needsUpdate = true;
-      batch.state.needsUpdate = true;
     }
   }
 
@@ -159,9 +135,7 @@ export class Copies {
       matrices: new InstancedBufferAttribute(new Float32Array(capacity * 16), 16),
       state: new InstancedBufferAttribute(new Float32Array(capacity * 4), 4),
       spheres: new Float32Array(capacity * 4),
-      away: [],
       size: 0,
-      top: 0,
       levels: model.levels.map(() => null),
       last: new Int8Array(capacity),
       stale: true,
@@ -195,10 +169,12 @@ export class Copies {
         geometry.addGroup(start, count, materialIndex);
       return geometry;
     };
-    const matrices = new InstancedBufferAttribute(new Float32Array(capacity * 16), 16);
-    const state = new InstancedBufferAttribute(new Float32Array(capacity * 4), 4);
-    matrices.setUsage(DynamicDrawUsage);
-    state.setUsage(DynamicDrawUsage);
+    const room = (size: number): InstancedBufferAttribute =>
+      new InstancedBufferAttribute(new Float32Array(capacity * size), size).setUsage(
+        DynamicDrawUsage,
+      ) as InstancedBufferAttribute;
+    const [matrices, state] = [room(16), room(4)];
+    const casters = { matrices: room(16), state: room(4) };
     const geometry = withState(state);
     const make = (
       shape: BufferGeometry,
@@ -227,7 +203,8 @@ export class Copies {
       seen,
       matrices,
       state,
-      depth: make(withState(batch.state), [depth, depth, hidden], this.depths, batch.matrices),
+      depth: make(withState(casters.state), [depth, depth, hidden], this.depths, casters.matrices),
+      casters,
     };
     batch.levels[index] = shown;
     return shown;
@@ -280,48 +257,57 @@ export class Copies {
 
   private fill(batch: Batch): void {
     const { last, count, model } = batch;
-    const all = batch.matrices.array;
-    const states = batch.state.array;
     model.levels.forEach((_, level) => {
-      let filled = 0;
-      let shown = batch.levels[level] ?? null;
-      for (let i = 0; i < count; i += 1) {
-        if (last[i] !== level) continue;
-        shown ??= this.shownAt(batch, level);
-        if (!shown) return;
-        shown.matrices.array.set(all.subarray(i * 16, i * 16 + 16), filled * 16);
-        shown.state.array.set(states.subarray(i * 4, i * 4 + 4), filled * 4);
-        filled += 1;
-      }
+      const rows: number[] = [];
+      for (let i = 0; i < count; i += 1) if (last[i] === level) rows.push(i);
+      const shown = batch.levels[level] ?? (rows.length > 0 ? this.shownAt(batch, level) : null);
       if (!shown) return;
-      for (const mesh of shown.seen) mesh.count = filled;
-      if (filled === 0) return;
-      shown.matrices.needsUpdate = true;
-      shown.state.needsUpdate = true;
+      for (const mesh of shown.seen) mesh.count = rows.length;
+      gather(batch, rows, shown.matrices, shown.state);
     });
   }
 
   /**
-   * Leaves out of a shadow map what cannot matter in it: copies whose shadow ends before it comes
-   * within `limit` of the target window, and things smaller than `least`. `stretch` is the length
-   * of a shadow for each meter of height, `bottom` the lowest ground, and `texel` the size of one
-   * point of the map. All are in meters.
+   * Chooses what a shadow map draws: only what its camera sees, and nothing smaller than `least`.
+   * `texel` is the size of one point of the map. Both are in meters.
    */
-  chooseCasters(
-    limit: number,
-    stretch: number,
-    least: number,
-    texel: number,
-    bottom: number,
-  ): void {
+  chooseCasters(camera: Camera, least: number, texel: number): void {
+    this.frustum.setFromProjectionMatrix(
+      new Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
+    );
+    const sphere = new Sphere();
     for (const batch of this.batches.values()) {
-      const shadow = (batch.top - bottom + 3) * stretch;
-      const count = batch.size < least ? 0 : countUpTo(batch.away, limit + shadow);
-      const level = count > 0 ? this.available(batch, texel * 0.7, false) : -1;
-      if (level >= 0) this.shownAt(batch, level);
-      batch.levels.forEach((shown, i) => {
-        if (shown) shown.depth.count = i === level ? count : 0;
-      });
+      const rows: number[] = [];
+      if (batch.size >= least)
+        for (let i = 0; i < batch.count; i += 1) {
+          sphere.center.fromArray(batch.spheres, i * 4);
+          sphere.radius = batch.spheres[i * 4 + 3]!;
+          if (this.frustum.intersectsSphere(sphere)) rows.push(i);
+        }
+      const level = rows.length > 0 ? this.available(batch, texel * 0.7, false) : -1;
+      const shown = level >= 0 ? this.shownAt(batch, level) : null;
+      if (shown) gather(batch, rows, shown.casters.matrices, shown.casters.state);
+      for (const other of batch.levels)
+        if (other) other.depth.count = other === shown ? rows.length : 0;
     }
+  }
+}
+
+/** Copies some rows of a batch to the graphics card. */
+function gather(
+  batch: Batch,
+  rows: readonly number[],
+  matrices: InstancedBufferAttribute,
+  state: InstancedBufferAttribute,
+): void {
+  if (rows.length === 0) return;
+  rows.forEach((row, i) => {
+    matrices.array.set(batch.matrices.array.subarray(row * 16, row * 16 + 16), i * 16);
+    state.array.set(batch.state.array.subarray(row * 4, row * 4 + 4), i * 4);
+  });
+  for (const attribute of [matrices, state]) {
+    attribute.clearUpdateRanges();
+    attribute.addUpdateRange(0, rows.length * attribute.itemSize);
+    attribute.needsUpdate = true;
   }
 }
