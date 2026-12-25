@@ -341,17 +341,32 @@ function chopTexture(): DataTexture {
   return texture;
 }
 
-/** Builds the bands of rock as one repeating strip. */
+/** Color of rock that has fallen from all layers and lies mixed. */
+function rubbleColor(look: Look): Rgb {
+  const { strata } = look.ground;
+  const mean = (i: 0 | 1 | 2): number =>
+    strata.reduce((sum, color) => sum + color[i], 0) / strata.length;
+  return [mean(0), mean(1), mean(2)];
+}
+
+/** Builds the bands of rock as one repeating strip. The fourth value is how well a band holds. */
 function strataTexture(look: Look): DataTexture {
   const size = 512;
   const random = new RandomStream(look.key, 'strata');
-  const bands: { color: Rgb; end: number }[] = [];
+  const bands: { color: Rgb; end: number; hard: number }[] = [];
   let total = 0;
   const colors = look.ground.strata;
   for (let i = 0; i < 19; i += 1) {
     total += random.logBetween(0.35, 2.4);
-    bands.push({ color: colors[(i * 3 + random.integer(0, 2)) % colors.length]!, end: total });
+    bands.push({
+      color: colors[(i * 3 + random.integer(0, 2)) % colors.length]!,
+      end: total,
+      hard: 0,
+    });
   }
+  // Drawn after all others, so that the bands themselves stay as they were. Soft and hard take turns.
+  for (const [i, band] of bands.entries())
+    band.hard = i % 2 === 0 ? random.between(0.6, 1) : random.between(0, 0.4);
   const data = new Uint8Array(size * 4);
   for (let i = 0; i < size; i += 1) {
     const at = ((i + 0.5) / size) * total;
@@ -359,7 +374,7 @@ function strataTexture(look: Look): DataTexture {
     const band = bands[Math.max(index, 0)]!;
     for (let c = 0; c < 3; c += 1)
       data[i * 4 + c] = Math.round(255 * Math.sqrt(clamp(band.color[c]!, 0, 1)));
-    data[i * 4 + 3] = 255;
+    data[i * 4 + 3] = Math.round(255 * band.hard);
   }
   // Stored as linear light, because the shader mixes colors.
   for (let i = 0; i < size * 4; i += 1)
@@ -504,6 +519,7 @@ export class Stage {
       uFrostColor: value(new Vector3()),
       uFrost: value(0),
       uStrata: value<Texture | null>(null),
+      uRubble: value(new Vector3()),
       uStrataHeight: value(1),
       uTurn: value([new Vector3(1, 0, 0), new Vector3(0, 1, 0), new Vector3(0, 0, 1)]),
       uSeaColor: value(new Vector3()),
@@ -777,6 +793,7 @@ export class Stage {
     set('uFrostColor', vector(look.ground.frostColor));
     set('uFrost', look.ground.frost);
     set('uStrata', strataTexture(look));
+    set('uRubble', vector(rubbleColor(look)));
     set('uStrataHeight', 240);
     set('uSeaColor', vector(look.sea.color));
     set('uIceColor', vector(look.sea.iceColor));
@@ -814,6 +831,7 @@ export class Stage {
       position: new BufferAttribute(mesh.positions, 3),
       normal: new BufferAttribute(mesh.normals, 3, true),
       ground: new BufferAttribute(mesh.ground, 4, true),
+      cover: new BufferAttribute(mesh.cover, 4, true),
       sea: new BufferAttribute(mesh.sea, 1),
     };
     const index = new BufferAttribute(mesh.indices, 1);

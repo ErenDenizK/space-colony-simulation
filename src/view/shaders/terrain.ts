@@ -12,6 +12,7 @@ uniform mat4 projectionMatrix;
 in vec3 position;
 in vec3 normal;
 in vec4 ground;
+in vec4 cover;
 in float sea;
 #ifdef SEA
 ${SWELL}
@@ -20,11 +21,13 @@ out float vLift;
 out vec3 vPosition; // on the still sea
 out vec3 vNormal;
 out vec4 vGround;
+out vec4 vCover;
 out float vSea;
 void main() {
   vPosition = position;
   vNormal = normal;
   vGround = ground;
+  vCover = cover;
   vSea = sea;
   vec3 at = position;
 #ifdef SEA
@@ -282,6 +285,7 @@ uniform vec4 uDeckShade; // middle of the settlement's shade on the deck, radius
 in vec3 vPosition;
 in vec3 vNormal;
 in vec4 vGround;
+in vec4 vCover;
 in float vSea;
 layout(location = 0) out vec4 outColor;
 
@@ -417,9 +421,14 @@ void main() {
 #ifdef SEA
     bare *= smoothstep(0.0, 4.0, sea);
 #endif
-    color = coveredGround(vPosition, planet, altitude, level, walls, bare, vGround.b, vGround.g, worn, n, open);
-    cover = Cover(mix(1.0, -1.0, walls), walls, 0.0, worn);
+    // Level ground is seen at a low angle, so a pixel is far longer than it is wide.
+    float foot = sqrt(length(dFdx(vPosition)) * length(dFdy(vPosition)));
+    Land land;
+    cover = coverAt(vPosition, planet, up, vCover, walls, altitude, foot, n, open, land);
+    color = coveredGround(vPosition, planet, altitude, dot(n, up), 0.0, bare, vGround.b, vGround.g, worn, n, open);
+    cover.packed = worn;
     settle(vPosition, cover);
+    color = coverColor(cover, land, planet, altitude, color);
   }
 
 #ifdef SEA
