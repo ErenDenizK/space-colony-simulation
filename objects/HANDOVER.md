@@ -35,6 +35,20 @@ The description comes with the recipe: lamps, windows, stands for people, and th
 
 A description may have a `far` part. The wound homes carry a second wall without coils, because coils thinner than a pixel flicker. The page draws it for coarse levels once its tool reads `far`. Until then `skip` leaves the second wall out, and nothing breaks.
 
+## How the houses from the ship grow
+
+People add to a house in the hours that work leaves them, so a house shows the years that people lived in it, not the date. Five people reach the first stage after about 4 years and the second after about 15. An empty house stays as it came.
+
+`recipes/grown-crate.ts` makes 48 additions: four kinds of world, two stages, six houses. An addition stands at the same place, heading, and scale as its house, and it has no lamps and no rooms. The page needs a kind of scenery for it with these two days:
+
+```ts
+const [first, second] = grownOn(house, state.people, state.clock.day);
+grownId(grownWorld(world), 1, crate); // from `first` until `second`
+grownId(grownWorld(world), 2, crate); // from `second` on
+```
+
+`crate` is the number in `house-0` to `house-5`. A house that falls or is taken apart has to take its addition with it.
+
 ## People at home
 
 `recipes/resident.ts` sculpts the same twenty figures as `buildings/resident/`, under the same names, on 31 bones:
