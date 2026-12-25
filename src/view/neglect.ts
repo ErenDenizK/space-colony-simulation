@@ -20,6 +20,10 @@ const COLLAPSE_DAYS = 240;
 /** Steps between 0 and 1 for neglect and for wreckage. More steps rebuild the settlement more often. */
 export const NEGLECT_STEPS = 40;
 export const WRECK_STEPS = 20;
+/** Steps between 0 and 1 for each of the two values of a bed. */
+export const BED_STEPS = 7;
+/** What one step of straw adds to the packed number. Wreckage and neglect stay below it. */
+export const BED_UNIT = 64;
 
 /** State of one structure's surface. Both values run from 0 to 1. */
 export interface Neglect {
@@ -27,6 +31,14 @@ export interface Neglect {
   neglect: number;
   /** 0 is whole, 1 is a wreck. Only ruined structures have it. */
   wreck: number;
+}
+
+/** How the plants in a greenhouse look. Both values run from 0 to 1. */
+export interface Beds {
+  /** Share of the way from green to straw. */
+  straw: number;
+  /** Share of the plants that are cut and not grown back yet. */
+  bare: number;
 }
 
 /** Neglect after some years without care: 0.5 after 6 years and 0.9 after 25. */
@@ -37,12 +49,16 @@ export function neglectAfter(years: number): number {
 }
 
 /**
- * Packs both values into the one number that each instance carries.
- * The shader reads it back: `wreck = floor(x / 2) / WRECK_STEPS`, and `neglect = mod(x, 2)`.
+ * Packs everything into the one number that each instance carries. The shader reads it back:
+ * `beds = floor(x / BED_UNIT)`, and of the rest `wreck = floor(x / 2) / WRECK_STEPS`, and
+ * `neglect = mod(x, 2)`.
  */
-export function packNeglect({ neglect, wreck }: Neglect): number {
+export function packNeglect({ neglect, wreck }: Neglect, beds?: Beds): number {
   const fine = Math.round(clamp(neglect, 0, 1) * NEGLECT_STEPS) / NEGLECT_STEPS;
-  return 2 * Math.round(clamp(wreck, 0, 1) * WRECK_STEPS) + fine;
+  const worn = 2 * Math.round(clamp(wreck, 0, 1) * WRECK_STEPS) + fine;
+  if (!beds) return worn;
+  const steps = (value: number): number => Math.round(clamp(value, 0, 1) * BED_STEPS);
+  return BED_UNIT * (steps(beds.straw) + (BED_STEPS + 1) * steps(beds.bare)) + worn;
 }
 
 /** From `day` on, somebody cares for the structure or nobody does. */

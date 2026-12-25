@@ -10,7 +10,7 @@ import { companyOf, lifeAtHome, placeFor, poseOf, skinOf } from './household.ts'
 import { fitPattern } from './look.ts';
 import { benchOn, isEvening, pennantAt, sittersOn } from './bench.ts';
 import { heapAt, heapGrowth, standOn, stonesOn } from './lookout.ts';
-import { NeglectRecord, packNeglect } from './neglect.ts';
+import { NeglectRecord, packNeglect, type Beds } from './neglect.ts';
 import { objectModel } from './objects/catalog.ts';
 import { MAX_LAMPS } from './objects/model.ts';
 import { figureOf, RESIDENTS } from './objects/people.ts';
@@ -266,6 +266,7 @@ export class ShownColony {
 
     // Neglect moves in small steps, so that the settlement is not rebuilt for every day.
     const wear = placements.map((p) => this.wearOf(p));
+    const beds = this.signs.beds(this.day);
     const key = [
       ...plan.placements.map((p) => {
         if (p.structure === null && p.from === undefined) return '';
@@ -288,6 +289,10 @@ export class ShownColony {
         (row) => wear[row]!,
       );
     }
+    // A disease changes the color of leaves and throws no other shadow, so nothing is built anew.
+    this.town.setWear(
+      placements.map((p, row) => (beds.has(row) ? this.wearOf(p, beds.get(row)) : wear[row]!)),
+    );
     this.town.setLights(allLights, this.target);
     const goal = this.target ? plan.placements[this.target.placement]! : { x: 0, z: 0 };
     this.walks = planTraffic(state, plan, this.stays, this.day, this.hour, this.ground, goal);
@@ -342,9 +347,9 @@ export class ShownColony {
   }
 
   /** How neglected a thing looks, packed into one number. Rocks and people never do. */
-  private wearOf(placement: Placement): number {
+  private wearOf(placement: Placement, beds?: Beds): number {
     if (placement.kind === 'boulder' || placement.kind === 'person') return 0;
-    return packNeglect(this.neglect.at(placement.structure, this.day));
+    return packNeglect(this.neglect.at(placement.structure, this.day), beds);
   }
 
   /** How much a house has to do with the end of the colony. 0 while people still live here. */

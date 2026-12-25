@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { ColonyState, Sample, Structure } from '../../src/core/colony/types.ts';
 import { planSettlement, type Placement } from '../../src/view/settlement.ts';
-import { SignRecord, levelOf } from '../../src/view/signs.ts';
+import { SignRecord, bedsAfter, levelOf } from '../../src/view/signs.ts';
 import { assignWindows, statusAt, windowLights } from '../../src/view/windows.ts';
 import { MAX_LAMPS } from '../../src/view/objects/model.ts';
 import { lived } from '../core/lived.ts';
+
+const RATIONS = 'The council rations food.';
 
 type Shares = Pick<Sample, 'lifeSupport' | 'farming' | 'industry'>;
 
@@ -154,5 +156,62 @@ describe('lamps that go out in an order', () => {
     const forward = [1000, 2000, 3000].map((day) => [...signs.lit(day)]);
     const backward = [3000, 2000, 1000].map((day) => [...signs.lit(day)]);
     expect(backward.reverse()).toEqual(forward);
+  });
+});
+
+describe('sick beds', () => {
+  const blight = { event: 7, share: 0.5, startDay: 1000, endDay: 1150 };
+  const ranks = Array.from({ length: 20 }, (_, i) => (i + 0.5) / 20);
+
+  it('turn to straw as far as the harvest is lost, are cut, and grow back', () => {
+    const sum = (day: number, part: 'straw' | 'bare'): number =>
+      mean(ranks.map((rank) => bedsAfter(blight, rank, day)[part]));
+    expect(sum(1000, 'straw')).toBe(0);
+    expect(sum(1060, 'straw')).toBeCloseTo(0.5, 1);
+    expect(sum(1060, 'bare')).toBe(0);
+    expect(sum(1150, 'bare')).toBeCloseTo(0.5, 1);
+    expect(sum(1210, 'straw')).toBe(0);
+    expect(sum(1210, 'bare')).toBeGreaterThan(0.1);
+    expect(sum(1270, 'bare')).toBe(0);
+  });
+
+  it('never jump', () => {
+    for (const rank of ranks) {
+      let last = bedsAfter(blight, rank, 999);
+      for (let day = 1000; day < 1300; day += 1) {
+        const now = bedsAfter(blight, rank, day);
+        // Whoever stops the time sees every day.
+        expect(Math.abs(now.straw - last.straw)).toBeLessThan(0.25);
+        expect(Math.abs(now.bare - last.bare)).toBeLessThan(0.25);
+        last = now;
+      }
+    }
+  });
+
+  it('or dark ones mostly show months before the council rations food', () => {
+    let rations = 0;
+    let warned = 0;
+    for (let i = 0; i < 8; i += 1) {
+      const { state, placements, signs } = real(i);
+      const gardens = placements.flatMap(({ kind }, row) => (kind === 'greenhouse' ? [row] : []));
+      for (const { day, text } of state.log) {
+        if (text !== RATIONS) continue;
+        rations += 1;
+        const lit = signs.lit(day - 100);
+        const beds = signs.beds(day - 100);
+        const standing = gardens.filter((row) => {
+          const { builtDay, timeline } = state.structures[placements[row]!.structure!]!;
+          const ruin = timeline.find(({ status }) => status === 'ruined');
+          return builtDay <= day - 100 && (ruin?.day ?? Infinity) > day - 100;
+        });
+        const lost = standing.map((row) => {
+          const { straw, bare } = beds.get(row) ?? { straw: 0, bare: 0 };
+          return Math.max(1 - lit.get(row)!, straw, bare);
+        });
+        if (mean(lost) > 0.1) warned += 1;
+      }
+    }
+    expect(rations).toBeGreaterThan(5);
+    expect(warned / rations).toBeGreaterThan(0.5);
   });
 });

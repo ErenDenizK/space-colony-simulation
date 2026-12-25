@@ -262,6 +262,13 @@ export class Town {
     this.lampStale = true;
   }
 
+  /** Changes how things look, but not their shape: their colors, and the plants in the beds. */
+  setWear(wear: readonly number[]): void {
+    if (wear.every((value, row) => value === this.worn[row])) return;
+    this.worn = [...wear];
+    this.copiesStale = true;
+  }
+
   /** Hands every copy to the graphics card. */
   private arrangeCopies(): void {
     this.copiesStale = false;

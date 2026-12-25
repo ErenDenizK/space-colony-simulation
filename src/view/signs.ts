@@ -7,8 +7,10 @@
  * out one thing after the other.
  */
 
-import { smoothstep } from '../core/math.ts';
-import type { ColonyState, Sample } from '../core/colony/types.ts';
+import { clamp, smoothstep } from '../core/math.ts';
+import { RandomStream } from '../core/random.ts';
+import type { ColonyState, PastBlight, Sample } from '../core/colony/types.ts';
+import type { Beds } from './neglect.ts';
 import type { ObjectKind } from './objects/catalog.ts';
 import type { Placement } from './settlement.ts';
 
@@ -21,6 +23,13 @@ const SMOOTH_DAYS = 200;
 const SOFT = 0.06;
 /** Days in which a new or a fallen structure joins or leaves its row. */
 const JOIN_DAYS = 200;
+
+/** Days in which a crop disease spreads from the first tunnel to the last one that it reaches. */
+const SPREAD_DAYS = 40;
+/** Days before the new beds are planted in which people cut the sick ones bare. */
+const CUTTING_DAYS = 60;
+/** Days until the new plants stand as high as the old ones, as for most crops under lamps. */
+const REGROWTH_DAYS = 120;
 
 /** Share of the needed power that reaches each group. The simulation serves them in this order. */
 export interface PowerShares {
@@ -99,11 +108,41 @@ function share({ from, to }: Member, day: number): number {
   return come * (1 - smoothstep(0, JOIN_DAYS, day - to));
 }
 
+/** One crop disease, and how early it reaches each greenhouse: 0 at its source, and 1 at the last. */
+interface Outbreak {
+  blight: PastBlight;
+  reached: { placement: number; rank: number }[];
+}
+
+/**
+ * The beds of a tunnel in the course of a disease. The leaves turn to straw from its source outward.
+ * Then people cut them in the same order, and green comes back.
+ */
+export function bedsAfter(
+  { share, startDay, endDay }: PastBlight,
+  rank: number,
+  day: number,
+): Beds {
+  const sick = levelOf(rank, share * smoothstep(0, SPREAD_DAYS, day - startDay));
+  if (sick <= 0) return { straw: 0, bare: 0 };
+  if (day <= endDay) {
+    const cut = clamp((day - endDay + CUTTING_DAYS) / CUTTING_DAYS, 0, 1);
+    return { straw: sick, bare: Math.min(sick, levelOf(rank, share * cut)) };
+  }
+  const since = (day - endDay) / REGROWTH_DAYS;
+  // What was left of the old plants is gone before the new ones show.
+  return {
+    straw: sick * (1 - smoothstep(0, 0.2, since)),
+    bare: sick * (1 - smoothstep(0.1, 1, since)),
+  };
+}
+
 /** Answers for one run what its town shows on any day. */
 export class SignRecord {
   private readonly means: Record<keyof PowerShares, Mean>;
   /** The members of each row, those next to the homes first. */
   private readonly rows: Record<Row, Member[]> = { farming: [], industry: [] };
+  private readonly outbreaks: Outbreak[];
 
   constructor(state: ColonyState, placements: readonly Placement[]) {
     const mean = (read: (sample: Sample) => number): Mean => new Mean(state.history, read);
@@ -133,6 +172,22 @@ export class SignRecord {
       this.rows[row].push({ placement, from: builtDay, to: ruin?.day ?? Infinity });
     });
     for (const row of Object.values(this.rows)) row.sort((a, b) => away(a) - away(b));
+    this.outbreaks = state.farm.past.map((blight) => {
+      const standing = this.rows.farming
+        .filter(({ from, to }) => from <= blight.startDay && blight.startDay < to)
+        .map(({ placement }) => placement);
+      const first = new RandomStream('blight', blight.event).integer(0, standing.length - 1);
+      const source = placements[standing[first] ?? -1];
+      const far = (placement: number): number => {
+        const { x, z } = placements[placement]!;
+        return source ? Math.hypot(x - source.x, z - source.z) : 0;
+      };
+      standing.sort((a, b) => far(a) - far(b));
+      return {
+        blight,
+        reached: standing.map((placement, i) => ({ placement, rank: (i + 0.5) / standing.length })),
+      };
+    });
   }
 
   power(day: number): PowerShares {
@@ -164,5 +219,23 @@ export class SignRecord {
       });
     }
     return levels;
+  }
+
+  /** The beds of every greenhouse that a crop disease has changed, by its place in the plan. */
+  beds(day: number): Map<number, Beds> {
+    const found = new Map<number, Beds>();
+    for (const { blight, reached } of this.outbreaks) {
+      if (day <= blight.startDay || day >= blight.endDay + REGROWTH_DAYS) continue;
+      for (const { placement, rank } of reached) {
+        const { straw, bare } = bedsAfter(blight, rank, day);
+        if (straw <= 0 && bare <= 0) continue;
+        const other = found.get(placement);
+        found.set(placement, {
+          straw: Math.max(straw, other?.straw ?? 0),
+          bare: Math.max(bare, other?.bare ?? 0),
+        });
+      }
+    }
+    return found;
   }
 }
