@@ -199,7 +199,10 @@ The ground has two materials, and only planets with a sea get the one that can d
 1. Ground and objects, with depth.
 2. Air and clouds at half the size, marched along each ray.
 3. Both joined.
-4. Glow, exposure, tone curve, edge smoothing, and a trace of noise against banding.
+4. Glow, exposure, and tone curve.
+5. Edge smoothing, and a trace of noise against banding. On the page, small pictures add up to a whole one here instead.
+
+`Stage.setScale` says how large the first four steps are, as a share of the canvas. `gathering.ts` shifts the samples of each picture and remembers what the pictures before have gathered, and `shaders/gather.ts` lays the new one over it. `pace.ts` chooses the size from the time between two pictures. Tools draw whole pictures unless they ask for a scale. [Decision 0036](decisions/0036-small-pictures-that-add-up.md) has the reasons.
 
 ### The settlement
 

@@ -17,7 +17,7 @@ import {
   type Texture,
 } from 'three';
 
-/** Pictures of the same moment that are worth drawing. After these, nothing gets finer. */
+/** At least so many pictures of the same moment are worth drawing. After these, nothing gets finer. */
 const REST_PICTURES = 24;
 /**
  * The most that a pixel gathers, where 1 is one sample in its middle: while the picture stands still
@@ -44,6 +44,17 @@ export function shiftsFor(scale: number): number {
   return Math.min(32, Math.max(8, Math.ceil(8 / (scale * scale))));
 }
 
+/**
+ * Those shifts, in pixels of the small picture. Their middle is that of the pixel, or the picture
+ * would move a little whenever its size changes.
+ */
+export function shiftsAt(scale: number): [number, number][] {
+  const all = Array.from({ length: shiftsFor(scale) }, (_, i) => [halton(i, 2), halton(i, 3)]);
+  const mean = (axis: number): number => all.reduce((sum, at) => sum + at[axis]!, 0) / all.length;
+  const middle = [mean(0), mean(1)] as const;
+  return all.map(([x, y]) => [x! - middle[0], y! - middle[1]]);
+}
+
 /** Where the eye is and what it sees, without the shift of the samples. */
 export interface Sight {
   /** From a direction or a place relative to the eye to the picture. */
@@ -68,12 +79,16 @@ export class Gathering {
   };
   private targets: [WebGLRenderTarget, WebGLRenderTarget] | null = null;
   private before: Sight | null = null;
+  private shiftsOf = 0;
+  private shifts: [number, number][] = [];
   private drawn = 0;
   private rested = 0;
 
   /** Whether another picture of the same moment would be finer. */
   get isUnfinished(): boolean {
-    return this.rested < REST_PICTURES;
+    // Only whole rounds of shifts look at each pixel equally often. Else some would stand out.
+    const round = Math.max(1, this.shifts.length);
+    return this.rested < Math.ceil(REST_PICTURES / round) * round;
   }
 
   /** Makes room for a canvas of this size. What was gathered stays if the size does. */
@@ -108,11 +123,9 @@ export class Gathering {
   shift(scale: number, rests: boolean): Vector2 {
     this.rested = rests ? this.rested + 1 : 0;
     this.drawn += 1;
-    const count = shiftsFor(scale);
-    const index = this.drawn % count;
-    // Half a step more, so that the middle of all shifts is that of the pixel.
-    const [x, y] = [halton(index, 2), halton(index, 3)].map((at) => at + 0.5 / count - 0.5);
-    return this.uniforms.uShift.value.set(x!, y!);
+    if (this.shiftsOf !== scale) [this.shiftsOf, this.shifts] = [scale, shiftsAt(scale)];
+    const [x, y] = this.shifts[this.drawn % this.shifts.length]!;
+    return this.uniforms.uShift.value.set(x, y);
   }
 
   /** Gets ready to lay a picture over those before. Returns where to draw it. */

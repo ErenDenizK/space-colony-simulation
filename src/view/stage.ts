@@ -597,6 +597,8 @@ export class Stage {
   private readonly composeMaterial: RawShaderMaterial;
   private readonly downMaterial: RawShaderMaterial;
   private readonly upMaterial: RawShaderMaterial;
+  /** Share of the light that each level of the glow takes from the wider ones. */
+  private glowSpread = 0.6;
   private readonly lensMaterial: RawShaderMaterial;
   /** Made when somebody first asks for it. */
   private unseenMaterial: RawShaderMaterial | null = null;
@@ -882,7 +884,7 @@ export class Stage {
       uImage: value<Texture | null>(null),
       uBelow: value<Texture | null>(null),
       uTexel: value(new Vector2()),
-      uSpread: value(0.6),
+      uSpread: value(new Vector2()),
     });
     this.lensMaterial = this.pass(LENS_FRAGMENT, { uImage: value<Texture | null>(null) });
     this.developMaterial = this.pass(DEVELOP_FRAGMENT, {
@@ -1882,7 +1884,7 @@ export class Stage {
         lerp(60, 3, byDay),
       ),
     );
-    this.upMaterial.uniforms.uSpread!.value = lerp(0.74, 0.6, Math.exp(-900 * mist));
+    this.glowSpread = lerp(0.74, 0.6, Math.exp(-900 * mist));
     (develop.uShade!.value as Vector3).copy(
       star ? vector(shadeBeside(star.color, this.daylight)) : new Vector3(1, 1, 1),
     );
@@ -2285,6 +2287,10 @@ export class Stage {
       u.uImage!.value = this.downs[i]!.texture;
       u.uBelow!.value = below.texture;
       (u.uTexel!.value as Vector2).set(1 / below.width, 1 / below.height);
+      // The finest level of a small picture is coarser. It stands for those that are left out, or
+      // the glow would be wider than in a whole picture.
+      const levels = i === 0 ? 1 - Math.log2(this.scale) : 1;
+      (u.uSpread!.value as Vector2).set(this.glowSpread ** levels, 0.8 ** levels);
       this.draw(this.upMaterial, this.ups[i]!);
       below = this.ups[i]!;
     }
