@@ -729,7 +729,7 @@ vec4 cobble(vec2 at, float cell, float share, float foot) {
   float soft = foot / (cell * radius);
   float inside = smoothstep(1.0 + soft, 1.0 - soft, d);
   vec2 slope = -1.3 * (turn * lies.x + vec2(-turn.y, turn.x) * lies.y) * min(d, 1.0) * inside;
-  return vec4(slope, inside - 0.4 * (1.0 - inside) * smoothstep(1.5, 1.0, d), fract(lot.x * 13.7)) * vec4(keep, keep, keep, 1.0);
+  return vec4(slope, inside - 0.6 * (1.0 - inside) * smoothstep(1.45, 1.0, d), fract(lot.x * 13.7)) * vec4(keep, keep, keep, 1.0);
 }
 
 /**
@@ -765,10 +765,12 @@ void wash(vec3 p, vec4 coast, vec2 fall, float foot, float away, inout Shore sho
   // Pebbles lie where the waves break on the beach, and in the line of the last storm.
   float bar = 0.9 * bellOf((sea + 0.12 + (wide - 0.5) * 0.3) / 0.16) * smoothstep(0.35, 0.6, wide + 0.3 * ragged);
   float line = bellOf((place - 1.0) / 0.11) + 0.6 * bellOf((place - 0.63) / 0.05) * smoothstep(0.35, 0.65, wide);
-  line *= 0.3 + 0.7 * smoothstep(0.3, 0.7, ragged);
-  float share = clamp(max(line, bar) + 0.05 * step(sea, highest), 0.0, 1.0);
+  // Both gather in heaps with clean sand between them. A few stones lie apart.
+  line *= 0.1 + 0.9 * smoothstep(0.35, 0.7, ragged);
+  float share = clamp(max(line, bar) + 0.012 * step(sea, highest), 0.0, 1.0);
   if (share > 0.02) {
-    vec4 one = cobble(p.xz + 1.7, 0.25, share * 0.75, foot);
+    // The strongest waves carry the largest ones, and leave them highest.
+    vec4 one = cobble(p.xz + 1.7, 0.25, share * mix(0.15, 0.85, smoothstep(0.55, 0.95, place)), foot);
     vec4 two = cobble(p.xz + 7.7, 0.14, share, foot);
     if (abs(two.z) > abs(one.z) && one.z < 0.5) one = two;
     n = normalize(n - vec3(one.x, 0.0, one.y));
