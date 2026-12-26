@@ -264,6 +264,8 @@ export class Town {
   private readonly star = new Vector3(0, 1, 0);
   private copiesStale = true;
   private shadowsStale = true;
+  /** Whether the maps of shadows have been drawn at least once. */
+  private hasShadows = false;
   /** Something small has moved close to the settlement. */
   private hasStepped = false;
   private poolsStale = true;
@@ -529,7 +531,9 @@ export class Town {
       const share = clamp(this.grown[row]!, 0.02, 1);
       // Small things come up as a whole. Buildings are built.
       const [grown, built] = isBuilt(p.kind) ? [1, share] : [share, 1];
-      const random = new RandomStream('tone', p.structure ?? row);
+      // What is built onto a house leans, cracks, and fades like that house.
+      const lot = p.structure ?? (p.on === undefined ? null : this.placements[p.on]!.structure);
+      const random = new RandomStream('tone', lot ?? row);
       this.copyOf.set(row, copies.length);
       copies.push({
         model: objectModel(p.kind, p.variant),
@@ -1058,11 +1062,11 @@ export class Town {
   private keepShadows(world: WorldData, hand: HandPose | undefined, isBusy: boolean): void {
     const hasStar = world.look.star !== null;
     const isLit = this.lightLamp();
-    const starStale = hasStar && this.shadowsStale;
+    // By night the maps wait for the star to come back, and nobody sees where they lie.
+    const isDark = (this.tools.shared.uStarDirection!.value as Vector3).y < DARK_BELOW;
+    const starStale = hasStar && this.shadowsStale && !(isDark && this.hasShadows);
     const lampStale = isLit && this.lampStale;
     const isDay = hasStar && this.star.y > 0;
-    // By night the maps keep the last star that shone, and nobody sees where they lie.
-    const isDark = (this.tools.shared.uStarDirection!.value as Vector3).y < DARK_BELOW;
     const mayMove = isDay && !isDark && !starStale && !(hand && isBusy);
     // While the eye slides, each picture pays for one new map at most.
     const moved = mayMove ? this.areas.follow(hand) : null;
@@ -1079,6 +1083,7 @@ export class Town {
       this.areas.settle(hand);
       this.renderShadows(world, [...SHADOW_HALVES.keys()], () => null);
       this.shadowsStale = false;
+      this.hasShadows = true;
     } else if (isDay) {
       const maps = [...SHADOW_HALVES.keys()].filter((i) => i < KEPT_MAPS || i === moved);
       this.renderShadows(world, maps, (i) => (i === moved ? null : changes));

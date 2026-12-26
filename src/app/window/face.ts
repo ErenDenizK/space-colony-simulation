@@ -10,7 +10,7 @@ import './window.css';
 import { make, svg } from '../dom.ts';
 import type { Covered, Face } from '../face.ts';
 import type { Visit } from '../visit.ts';
-import { postOf } from './posts.ts';
+import { postOf, type Outlook } from './posts.ts';
 
 /** Real days that pass once more, and the seconds that they take. */
 const RECALLED_DAYS = 2;
@@ -21,13 +21,19 @@ const RECALLED_SECONDS = 20;
  */
 const QUIET = 12;
 const FLYING = 30;
+/**
+ * Seconds after which shadows, lamps, and people follow the light. The star of Maren moves by one
+ * degree in that time, and the shadow of a roof by less than one pixel.
+ */
+const MOMENT_SECONDS = 4;
 
 export class SmallWindow implements Face {
   readonly canStepIn = false;
+  readonly secondsPerMoment = MOMENT_SECONDS;
   private readonly visit: Visit;
   private readonly key: HTMLButtonElement;
-  /** Whether the eye stands at its place, and whether the picture has come up. */
-  private stands = false;
+  /** What the eye was given its place for, or null as long as it has none. */
+  private placed: { outlook: Outlook | null; aspect: number } | null = null;
   private isUp = false;
 
   constructor(visit: Visit) {
@@ -74,17 +80,20 @@ export class SmallWindow implements Face {
   /**
    * Puts the eye in its place as soon as there is a town. The picture comes up when the card can
    * draw all of it: elsewhere the eye waits high in the air for the houses, but here it is close.
+   * A window of another shape needs another place, or it would cut the town off.
    */
   follow(): void {
     const { run, worldReady, view } = this.visit;
-    if (this.isUp || !run || !worldReady || view.slide !== 0) return;
-    if (!this.stands) {
-      const { x, z, size, heading, lean } = postOf(view.outlook, innerWidth / innerHeight);
+    if (!run || !worldReady || view.slide !== 0) return;
+    const aspect = innerWidth / innerHeight;
+    if (this.placed?.aspect !== aspect) {
+      const outlook = this.placed ? this.placed.outlook : view.outlook;
+      const { x, z, size, heading, lean } = postOf(outlook, aspect);
       view.camera.place(x, z, size, heading, lean);
       this.visit.changeHands();
-      this.stands = true;
+      this.placed = { outlook, aspect };
     }
-    if (!view.stage.isComplete) return;
+    if (this.isUp || !view.stage.isComplete) return;
     this.isUp = true;
     document.documentElement.classList.add('stands');
   }

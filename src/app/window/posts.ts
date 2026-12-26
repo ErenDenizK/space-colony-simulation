@@ -24,7 +24,7 @@ export interface Post {
   lean: number;
 }
 
-/** Heights of the picture between which a post may lie, in meters. */
+/** Heights of the picture between which a post may lie, in meters. A tall window may go higher. */
 const SIZES = { least: 70, most: 190 };
 /** Room around the homes, so that a town can grow in the picture. */
 const ROOM = 1.25;
@@ -40,11 +40,12 @@ const LEAN = -27;
  */
 export function postOf(outlook: Outlook | null, aspect: number): Post {
   const { heading, x, z, half } = outlook ?? { heading: Math.PI, x: 0, z: 0, half: 0 };
-  const size = (2 * half * ROOM) / Math.max(1, aspect);
+  // The size is a height, and the homes have to fit into the width.
+  const size = (2 * half * ROOM) / aspect;
   return {
     x,
     z,
-    size: Math.min(SIZES.most, Math.max(SIZES.least, size)),
+    size: Math.min(SIZES.most / Math.min(1, aspect), Math.max(SIZES.least, size)),
     heading: ((180 - (heading * 180) / Math.PI) % 360) + 0,
     lean: LEAN,
   };

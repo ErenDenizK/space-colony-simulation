@@ -123,7 +123,8 @@ function planWays(placements: readonly Placement[], paths: readonly WornPath[]):
       }
   };
   for (const p of placements) {
-    if (p.kind === 'mast' || p.kind === 'landing-ship') continue;
+    // What is built onto a house may come years later, and the house already covers its place.
+    if (p.kind === 'mast' || p.kind === 'landing-ship' || p.kind === 'grown') continue;
     const { width, depth } = objectModel(p.kind, p.variant);
     cover(p, (width / 2) * p.scale, (depth / 2) * p.scale);
   }

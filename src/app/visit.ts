@@ -267,6 +267,8 @@ export class Visit {
   private last = performance.now();
   private lastMoment = 0;
   private lastAttended = -Infinity;
+  /** When everything in the shared colony has moved on, and not only its light. */
+  private lastWhole = -Infinity;
 
   constructor(
     canvas: HTMLCanvasElement,
@@ -1379,6 +1381,12 @@ export class Visit {
     this.lastAttended = now;
     this.clock = shared.clock;
     const isLive = this.isToday;
+    if (now - this.lastWhole < (this.face.secondsPerMoment ?? 0) * 1000) {
+      view.setLight(this.clock);
+      this.redraw();
+      return;
+    }
+    this.lastWhole = now;
     if (isLive && shared.hasNews) void this.liveOn();
     if (isLive) shared.remember(view.position > 0.95 && view.isAtWindow ? this.whoIsThere() : null);
     view.setMoment(isLive ? shared.day : this.day, this.clock);
@@ -1557,6 +1565,7 @@ export class Visit {
   recall(days: number, seconds: number): void {
     if (!this.run) return;
     const { lastDay: to, planet, facts, shared } = this;
+    if (to <= 0) return;
     // The clock there goes on during the film, and its last picture has to be that of now.
     const hourAt = lightOver(
       shared?.clockIn(seconds) ?? this.clock,

@@ -128,6 +128,11 @@ export class MotionStore {
     this.rewritten.clear();
   }
 
+  /** The graphics card has lost everything, so the next `upload` has to send all of it. */
+  forget(): void {
+    this.stale = true;
+  }
+
   /** Bytes on the graphics card. */
   get bytes(): number {
     return this.uniform.value.image.data!.byteLength;

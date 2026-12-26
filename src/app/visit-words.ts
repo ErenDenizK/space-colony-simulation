@@ -13,7 +13,13 @@ import {
   type ColonyState,
   type Person,
 } from '../core/colony/types.ts';
-import { landingMillis, lastStepDay, millisOfDay, sharedDay } from '../core/shared.ts';
+import {
+  COLONY_DAYS_PER_DAY,
+  landingMillis,
+  lastStepDay,
+  millisOfDay,
+  sharedDay,
+} from '../core/shared.ts';
 import { isHere } from './known.ts';
 import { HOW_ONE_DIES } from './people.ts';
 import { endOf, populationOn } from './timeline.ts';
@@ -431,21 +437,27 @@ export interface Arrival {
   begins: string;
   now: number;
   before: Visit | null;
+  /** Days that pass there in one real day. Without it, as many as in the shared colony. */
+  daysPerDay?: number | undefined;
 }
 
+/** How fast it goes there, for whoever has never been there. */
+const paceFor = (daysPerDay = COLONY_DAYS_PER_DAY): string =>
+  `one day for us is ${stretch(daysPerDay)}`;
+
 /** The end of a colony, for everybody who comes after it. */
-function farewellTo({ state, begins }: Arrival, end: number): string {
+function farewellTo({ state, begins, daysPerDay }: Arrival, end: number): string {
   const years = Math.max(1, Math.round(end / DAYS_PER_YEAR));
   const how =
     state.outcome?.kind === 'abandoned' ? 'The last people left' : 'The last of them died';
-  return `Nobody lives here now. ${how} on ${dateOf(millisOfDay(begins, end))}, after ${counted(years, 'year')} of theirs.`;
+  return `Nobody lives here now. ${how} on ${dateOf(millisOfDay(begins, end, daysPerDay))}, after ${counted(years, 'year')} of theirs.`;
 }
 
 /** What there is to say while the ship is still on its way. */
-export function greetBeforeLanding(world: string, begins: string): Greeting {
+export function greetBeforeLanding(world: string, begins: string, daysPerDay?: number): Greeting {
   return {
     opening: `A ship is on its way to ${world}. It lands on ${dateOf(landingMillis(begins))}.`,
-    lines: ['From then on, one day for us is a month for the people on board.'],
+    lines: [`From then on, ${paceFor(daysPerDay)} for the people on board.`],
   };
 }
 
@@ -460,9 +472,9 @@ export function catchingUp(days: number): Greeting {
 
 /** Greets whoever opens the shared colony, for the first time or again. */
 export function greet(arrival: Arrival): Greeting {
-  const { state, world, begins, now } = arrival;
+  const { state, world, begins, now, daysPerDay } = arrival;
   const landing = landingMillis(begins);
-  const day = sharedDay(begins, now);
+  const day = sharedDay(begins, now, daysPerDay);
   const end = endOf(state);
   const over = end !== null && end <= day;
   // A visit to another colony, or by a clock that has been set back, says nothing about this one.
@@ -474,11 +486,11 @@ export function greet(arrival: Arrival): Greeting {
     if (over) return { opening: landed, lines: [farewellTo(arrival, end)] };
     return {
       opening: landed,
-      lines: ['One day for us is a month for them. Nobody can change what happens here.'],
+      lines: [`${capital(paceFor(daysPerDay))} for them. Nobody can change what happens here.`],
     };
   }
 
-  const when = whenItWas(millisOfDay(begins, before.day), now);
+  const when = whenItWas(millisOfDay(begins, before.day, daysPerDay), now);
   if (over) {
     // Whoever knows already is told once more, and nothing else.
     if (end <= before.day) return { opening: when, lines: [farewellTo(arrival, end)] };

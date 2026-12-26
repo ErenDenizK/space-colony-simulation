@@ -291,6 +291,16 @@ export class ColonyView {
     this.refresh();
   }
 
+  /**
+   * Moves only the light on, for an eye that is far away. Shadows, lamps, and people follow with the
+   * next `setMoment`, because drawing them anew costs far more than turning the light.
+   */
+  setLight(clock: number): void {
+    if (!this.place) return;
+    this.clock = clock;
+    this.stage.setStar(starDirection(this.place.planet.parameters, this.place.facts, clock), false);
+  }
+
   /** The town as one sees it from its lookout, or null without one. See `ShownColony.outlook`. */
   get outlook(): ReturnType<ShownColony['outlook']> {
     return this.colonies[0]?.outlook() ?? null;
@@ -303,7 +313,7 @@ export class ColonyView {
   showBeside(things: readonly Staged[], seconds = this.walked): void {
     this.walked = seconds;
     this.isForTool = true;
-    for (const colony of this.colonies) colony.beside = things;
+    for (const colony of this.colonies) Object.assign(colony, { beside: things, isExact: true });
   }
 
   /** Moves only the planets to a day. It costs so little that every picture can have its own. */
@@ -528,6 +538,8 @@ export class ColonyView {
         if (Math.hypot(p.x - window.x, p.z - window.z) > 900) continue;
         if (
           p.kind === 'boulder' ||
+          // It belongs to its house, which stands in the way already unless the eye goes there.
+          p.kind === 'grown' ||
           p.kind === 'stone' ||
           p.kind === 'spoil-heap' ||
           p.kind === 'mast' ||

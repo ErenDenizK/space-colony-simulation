@@ -19,7 +19,7 @@ describe('postOf', () => {
     expect(sizeOf(0)).toBe(sizeOf(10));
     expect(sizeOf(2000)).toBe(sizeOf(1000));
     // A tall window shows more of the ground, and not less of the town.
-    expect(sizeOf(60, 0.6)).toBeGreaterThanOrEqual(sizeOf(60));
+    for (const aspect of [0.5, 0.8, 1.2]) expect(sizeOf(60, aspect) * aspect).toBeGreaterThan(120);
   });
 
   it('has a place for a town without a lookout', () => {

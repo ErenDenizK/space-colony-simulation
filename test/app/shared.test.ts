@@ -103,6 +103,41 @@ describe('the memory of a visit', () => {
   });
 });
 
+describe('a colony that only tries things out', () => {
+  const fast: SharedPlan = { ...rehearsal, daysPerDay: 24 * 7 };
+
+  it('leaves the memory of the real one alone', async () => {
+    const { page, means } = pageAt(303, rehearsal);
+    const colony = new SharedColony(rehearsal, means);
+    await colony.catchUp();
+    colony.remember(null);
+    expect([...page.kept.keys()]).toEqual([`shared-visit/${begins}`]);
+  });
+
+  it('counts the days of an absence at its own pace', async () => {
+    const { page, means } = pageAt(303, fast);
+    means.now = () => millisOfDay(fast.begins, page.day, fast.daysPerDay);
+    const first = new SharedColony(fast, means);
+    await first.catchUp();
+    expect(first.day).toBeCloseTo(303, 6);
+    expect(textOf(first)).toContain('One day for us is six months for them.');
+    first.remember(null);
+    page.day = 306;
+    const again = new SharedColony(fast, means);
+    await again.catchUp();
+    expect(textOf(again)).toContain('Nothing has changed but the light.');
+  });
+
+  it('knows the hour that it will be in some seconds', () => {
+    const { page, means } = pageAt(303, fast);
+    means.now = () => millisOfDay(fast.begins, page.day, fast.daysPerDay);
+    const colony = new SharedColony(fast, means);
+    const later = colony.clockIn(600);
+    page.day += (600 * 24 * 7) / 86_400;
+    expect(colony.clock).toBeCloseTo(later, 6);
+  });
+});
+
 describe('one visit', () => {
   it('never asks for a day that has not come', async () => {
     const { page, means } = pageAt(303.4);

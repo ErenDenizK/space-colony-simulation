@@ -37,6 +37,10 @@ import type { SharedSource } from './worker.ts';
 
 /** Where a browser keeps the last visit. */
 const VISIT_KEY = 'shared-visit';
+
+/** Where a visit to a colony is kept. One that only tries things out may not erase the real one. */
+const keyOf = ({ begins, rehearsal }: SharedPlan): string =>
+  rehearsal === undefined ? VISIT_KEY : `${VISIT_KEY}/${begins}`;
 /** Folder of the stored colony, beside the page. */
 const FOLDER = 'shared/';
 /** They landed at noon. From then on, the real clock says what hour it is there. */
@@ -155,14 +159,14 @@ export class SharedColony {
     this.dayHours = derivePlanet(this.experiment.planet.parameters).site.dayHours;
     let kept: string | null = null;
     try {
-      kept = means.storage?.getItem(VISIT_KEY) ?? null;
+      kept = means.storage?.getItem(keyOf(plan)) ?? null;
     } catch {
       // Without a memory, every visit is the first one.
     }
     this.before = lastVisit(kept, plan.begins, this.day);
     this.told = this.hasLanded
       ? catchingUp(this.day - (this.before?.day ?? 0))
-      : greetBeforeLanding(this.world, plan.begins);
+      : greetBeforeLanding(this.world, plan.begins, plan.daysPerDay);
     this.greeting = this.told;
   }
 
@@ -237,9 +241,9 @@ export class SharedColony {
     this.state = state;
     const { day } = state.clock;
     this.lastDay = endOf(state) === null ? day : Math.max(day, lastStepDay(this.day));
-    const { begins } = this.plan;
-    const now = millisOfDay(begins, this.day, this.plan.daysPerDay);
-    this.told = greet({ state, world: this.world, begins, now, before: last });
+    const { begins, daysPerDay } = this.plan;
+    const now = millisOfDay(begins, this.day, daysPerDay);
+    this.told = greet({ state, world: this.world, begins, now, before: last, daysPerDay });
     this.speak();
     return news;
   }
@@ -273,11 +277,14 @@ export class SharedColony {
   /** This page cannot know what has happened since, so it only says when the visitor was here. */
   private stop(halt: 'changed' | 'missing'): void {
     this.halt = halt;
-    const { begins } = this.plan;
+    const { begins, daysPerDay } = this.plan;
     const last = this.hasLeft ? this.seen : (this.before?.day ?? null);
     if (last !== null)
       this.told = {
-        opening: whenItWas(millisOfDay(begins, last), millisOfDay(begins, this.day)),
+        opening: whenItWas(
+          millisOfDay(begins, last, daysPerDay),
+          millisOfDay(begins, this.day, daysPerDay),
+        ),
         lines: [],
       };
     else if (!this.state) this.told = NOTHING;
@@ -315,7 +322,7 @@ export class SharedColony {
       earlier: this.before,
     };
     try {
-      this.means.storage?.setItem(VISIT_KEY, JSON.stringify(visit));
+      this.means.storage?.setItem(keyOf(this.plan), JSON.stringify(visit));
     } catch {
       // Full or refused. The next visit is then told like a first one.
     }

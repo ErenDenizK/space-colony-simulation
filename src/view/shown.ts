@@ -780,11 +780,13 @@ export class ShownColony {
     this.settleGround();
     // A disease changes the color of leaves and throws no other shadow, so nothing is built anew.
     this.town.setWear(
-      placements.map((p, row) =>
-        beds.has(row) || hoar?.has(row)
-          ? this.wearOf(p, row, beds.get(row), hoar?.get(row))
-          : wear[row]!,
-      ),
+      placements.map((p, row) => {
+        // What is built onto a house is as cold as that house.
+        const frost = hoar?.get(p.on ?? row);
+        return beds.has(row) || frost !== undefined
+          ? this.wearOf(p, row, beds.get(row), frost)
+          : wear[row]!;
+      }),
     );
     this.town.setLights(allLights, this.target);
     this.sendOut(closeUp, watch);

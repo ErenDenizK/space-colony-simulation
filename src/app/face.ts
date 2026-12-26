@@ -21,6 +21,11 @@ export interface Face {
   readonly canStepIn: boolean;
   /** Most pictures in a second, for a face that stays open for hours. */
   readonly picturesPerSecond?: number;
+  /**
+   * Seconds between two moments of a colony that lives by the real clock. In between, only the light
+   * goes on. Without it, everything does.
+   */
+  readonly secondsPerMoment?: number;
   /** How far one planet has left, or the next one has come, after a share of the time for it. */
   slideShare?(passed: number, isLeaving: boolean): number;
   /** Another planet has been chosen. `words` is what the page says to somebody new there. */

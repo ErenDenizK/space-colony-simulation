@@ -674,6 +674,7 @@ export class Stage {
       takeFirstCorner(this.renderer.getContext());
       for (const town of this.towns) town.forget();
       for (const shade of this.shades.values()) shade.forget();
+      MOTIONS.forget();
       this.pages?.forget();
       this.programs.forget();
       if (this.foresees && this.world) this.programs.prepare(this.allPrograms(this.world));
