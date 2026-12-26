@@ -50,6 +50,11 @@ import type { Way } from './ways.ts';
 const HALVES = [12, 62, 325] as const;
 /** Prints are too small for the widest map. */
 const PRINTED = 2;
+/** Coarser texels than this do not show prints, in meters. */
+const SKETCHED_PRINTS = 0.05;
+/** Width of the squares that prints are looked for in, in meters, and how many of them are kept. */
+const PRINT_SQUARE = 20.48;
+const MOST_SQUARES = 160;
 /** Above this height nobody sees the skin of the ground. */
 const SEEN_FROM = 420;
 const FLAT = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
@@ -101,6 +106,8 @@ export class Floor {
   private stale = true;
   /** The prints in each tile, as long as they stay the same. */
   private readonly prints = new Map<number, { tile: Vector3; mesh: Mesh | null }>();
+  /** The same for the squares that pages of the land are part of. */
+  private readonly squares = new Map<string, { tile: Vector3; mesh: Mesh | null }>();
 
   constructor(shared: Record<string, IUniform>, size: number) {
     this.size = size;
@@ -188,6 +195,11 @@ export class Floor {
       mesh?.geometry.dispose();
       this.prints.delete(layer);
     }
+    for (const [name, { tile, mesh }] of this.squares) {
+      if (changed && !changed.some((walk) => comesTo(walk, tile))) continue;
+      mesh?.geometry.dispose();
+      this.squares.delete(name);
+    }
   }
 
   /** Takes the stones near the eye that are bodies. The next map darkens the ground at their feet. */
@@ -246,6 +258,56 @@ export class Floor {
       texture.generateMipmaps = i === steps.length - 1;
       renderer.render(step, FLAT);
     });
+  }
+
+  /**
+   * Draws the skin of any square into a layer of another image: around `place`, whose third number
+   * is half the width. With `isLast`, coarser copies of all layers follow.
+   */
+  sketch(
+    renderer: WebGLRenderer,
+    target: WebGLArrayRenderTarget,
+    layer: number,
+    place: Vector3,
+    texel: number,
+    isLast: boolean,
+  ): void {
+    (this.own.uTile!.value as Vector3).copy(place);
+    this.own.uTexel!.value = texel;
+    const steps = [this.scene];
+    if (texel <= SKETCHED_PRINTS) {
+      if (this.contacts.visible) steps.push(this.contactScene);
+      const mesh = this.printsIn(place);
+      this.printScene.clear();
+      if (mesh) steps.push(this.printScene.add(mesh));
+    }
+    renderer.setRenderTarget(target, layer);
+    steps.forEach((step, i) => {
+      target.texture.generateMipmaps = isLast && i === steps.length - 1;
+      renderer.render(step, FLAT);
+    });
+    target.texture.generateMipmaps = true;
+  }
+
+  /** Prints for a small square. Neighbors share them, because looking for them takes long. */
+  private printsIn({ x, y: z, z: half }: Vector3): Mesh | null {
+    if (!this.walked) return null;
+    const [i, k] = [Math.floor(x / PRINT_SQUARE), Math.floor(z / PRINT_SQUARE)];
+    const known = this.squares.get(`${i} ${k}`);
+    // The place may reach over the border of its square.
+    const wide = PRINT_SQUARE / 2 + half;
+    if (known && known.tile.z >= wide) return known.mesh;
+    known?.mesh?.geometry.dispose();
+    if (this.squares.size > MOST_SQUARES) this.dropSquares();
+    const tile = new Vector3((i + 0.5) * PRINT_SQUARE, (k + 0.5) * PRINT_SQUARE, wide);
+    const mesh = this.meshOf(tile, this.walked);
+    this.squares.set(`${i} ${k}`, { tile, mesh });
+    return mesh;
+  }
+
+  private dropSquares(): void {
+    for (const { mesh } of this.squares.values()) mesh?.geometry.dispose();
+    this.squares.clear();
   }
 
   private printsNear(layer: number, tile: Vector3): Mesh | null {

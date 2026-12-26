@@ -1,0 +1,91 @@
+/**
+ * The land as the eye sees it: its skin comes from pages that are drawn once and kept, see
+ * `pages.ts`, and only what depends on the hour or on the eye is worked out for each pixel.
+ */
+
+import { AIR, LIGHT } from './air.ts';
+import { CRATERS } from './craters.ts';
+import { LEVELED, ON_MAP, PAGES } from './pages.ts';
+import { GROUND, MOLTEN } from './terrain.ts';
+
+/** Goes with `TERRAIN_VERTEX`. */
+export const LAND_FRAGMENT = /* glsl */ `
+precision highp float;
+precision highp sampler2DShadow;
+${AIR}
+${LIGHT}
+${GROUND}
+${CRATERS}
+${LEVELED}
+${ON_MAP}
+${PAGES}
+uniform float uPixelsPerRadian;
+uniform vec4 uShadeFrom; // the lamp that the pages are shaded from in place of the star, and whether there is one
+in vec3 vPosition;
+in vec3 vNormal;
+in float vRaise;
+centroid in float vHole;
+#ifdef SEA
+in float vLift;
+#endif
+layout(location = 0) out vec4 outColor;
+${MOLTEN}
+
+/** Share of a light that no ridge, stone, or drift holds back. The vector toward points to it from level ground. */
+float unshaded(float horizon, vec3 toward) {
+  float climb = toward.y / max(length(toward.xz), 1e-3);
+  return 1.0 - 0.95 * smoothstep(-0.04, 0.1, horizon - climb);
+}
+
+void main() {
+  vec3 fromCenter = vPosition - uCenter;
+  float r = length(fromCenter);
+  vec3 up = fromCenter / r;
+  float altitude = r - uRadius;
+  vec3 planet = onPlanet(vPosition);
+  vec3 toEye = cameraPosition - vPosition;
+#ifdef SEA
+  toEye.y -= vLift;
+#endif
+  float away = length(toEye);
+  vec3 eye = toEye / away;
+  vec3 broad = normalize(vNormal); // the ground without anything smaller than its triangles
+
+  vec2 at = onMap(vPosition);
+  vec2 dx = dFdx(at);
+  vec2 dy = dFdy(at);
+  Page page = landOf(at, dx, dy);
+  // Halfway down, hills are too gentle to read. Drawn steeper, as on a map, they give the land its shape.
+  float region = smoothstep(700.0, 2400.0, away) * (1.0 - smoothstep(9000.0, 24000.0, away));
+  vec2 rises = page.rises * (1.0 + 1.5 * region);
+  vec3 n = unleveled(normalize(vec3(-rises.x, 1.0, -rises.y)), up);
+  // From orbit a wall is thinner than a pixel. Its light would break up into dashes.
+  float flatter = 0.5 * smoothstep(9000.0, 34000.0, away);
+  n = normalize(mix(n, up, flatter));
+  Craters craters = cratersAt(planet, turned(eye), turned(uStarDirection), turned(normalize(mix(broad, up, flatter))), away / uPixelsPerRadian);
+
+  Skin skin;
+  skin.film = page.film;
+  skin.snow = page.snow;
+  skin.foot = sqrt(max(min(dot(dx, dx), dot(dy, dy)), 1e-8));
+  skin.day = smoothstep(-0.02, 0.14, dot(broad, uStarDirection));
+  // Dust does not stay on walls.
+  skin.powder = (1.0 - uFeel.z) * (1.0 - page.snow) * mix(0.45, 1.0, 1.0 - smoothstep(6e-5, 2e-4, uWindFeel.z)) * (1.0 - 0.6 * uFeel.y)
+    * smoothstep(0.66, 0.9, dot(n, up));
+  skin.crust = page.snow * uSnowFeel.x;
+  skin.lit = skin.lamp = 1.0;
+  if (uShadeFrom.w > 0.5) skin.lamp = unshaded(page.horizon, uShadeFrom.xyz - vPosition);
+  else skin.lit = unshaded(page.horizon, leveled(uStarDirection, up));
+
+  vec3 color = page.color * grainsAt(at, skin.foot, skin.snow);
+  vec2 fresh = uVents > 0 ? molten(planet, away) : vec2(0.0);
+  color = mix(color, FRESH_ROCK, 0.93 * fresh.x);
+  n = leaned(n, up, craters.slope);
+  filled = -up * vHole;
+  Light light = lightAt(vPosition + up * vRaise, n, page.open * standingShade(vPosition) * craters.open, uPlain);
+  holeLight(craters, 1.0, uPlain, altitude, dot(up, uStarDirection), color, light);
+  vec3 result = answered(skin, color, vPosition, n, up, eye, light) + ember(fresh.y);
+  // Above 1, the last number says how much of this light is a mirror image. See COMPOSE_FRAGMENT.
+  outColor = vec4(result, 1.0 + imaged);
+}
+`;
