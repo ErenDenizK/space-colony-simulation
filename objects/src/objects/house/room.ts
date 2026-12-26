@@ -12,19 +12,19 @@ import {
   clamp01,
   gridSurface,
   lerp,
+  loftLoops,
   orientOutward,
   PartBin,
   place,
-  profileRing,
   rod,
   rope,
   roundedRectangle,
   smoothstep,
-  softBox,
   turned,
   webbing,
 } from '../../kit/shapes';
 import { blend, PALETTE, shade } from '../../kit/palette';
+import { band, slab } from './plain';
 import { endRim, LOFT_REVEAL_METERS, LOFT_WINDOW } from './frame';
 import { createLitCloth } from './glow';
 import type { House, Traits } from './traits';
@@ -49,6 +49,13 @@ export function planRoom(form: HouseForm): RoomPlan {
   const living = Math.max(window, bed - 0.05);
   return { window, living, bed, lantern: new Vector3(-1.5 + living, 2.12, 0.2) };
 }
+
+/** A plain box. Its underside is left out, unless it is tilted. */
+const block = (
+  size: [number, number, number],
+  center: [number, number, number],
+  rotation: [number, number, number] = [0, 0, 0],
+): BufferGeometry => slab(size, center, { rotation, hidden: rotation[2] === 0 ? ['bottom'] : [] });
 
 /** Moves everything added to it along the house. */
 class MovedBin extends PartBin {
@@ -98,18 +105,19 @@ function liningPoint(form: HouseForm, t: number, s: number, side: Side): Vector3
 function liningColumns(form: HouseForm, side: Side): number[] {
   const [first, last] = [form.fromCrate(0.316), form.fromEnd(0.71)];
   const openings = form.openings.filter((opening) => opening.side === side);
-  const columns = Array.from({ length: 19 }, (_, i) => lerp(first, last, i / 18));
+  const columns = [first, last];
+  form.straps.slice(1).forEach((to, i) => {
+    for (const u of side === 1 ? [] : [0.25, 0.75]) columns.push(lerp(form.straps[i]!, to, u));
+  });
   for (const { center, width } of openings) {
     const reach = width / 2 + 0.24;
-    const count = Math.ceil((reach * 2) / (side === 1 ? 0.14 : 0.055));
+    const count = Math.ceil((reach * 2) / (side === 1 ? 0.3 : 0.1));
     for (let i = 0; i <= count; i += 1)
       columns.push(form.tAt(center.x + lerp(-reach, reach, i / count), center.y));
   }
   // A column under each strap and along both its edges, so that the lining never cuts a strap.
   const beside = form.fromCrate(0.036);
-  const straps = form.straps
-    .slice(1, -1)
-    .flatMap((strap) => [strap - beside, strap, strap + beside]);
+  const straps = form.straps.slice(1, -1).flatMap((strap) => [strap]);
   const free = columns
     .filter((t) => t >= first && t <= last)
     .filter((t) => straps.every((strap) => Math.abs(strap - t) > beside * 0.6))
@@ -120,7 +128,8 @@ function liningColumns(form: HouseForm, side: Side): number[] {
 
 function addLining({ parts, form, traits }: House): void {
   for (const side of [1, -1] as const) {
-    const rowsUp = side === 1 ? 11 : 18;
+    // Only the round light shows the front wall from outside, so it stays a plain sheet there.
+    const rowsUp = side === 1 ? 5 : 9;
     const openings = form.openings.filter((opening) => opening.side === side);
     const places = liningColumns(form, side);
     const rows: Vector3[][] = [];
@@ -158,14 +167,14 @@ function addLining({ parts, form, traits }: House): void {
       traits.wall,
     );
     if (side === -1) addFacing(parts, form, traits.wall);
+    if (side === 1) continue;
     for (const strap of form.straps.slice(1, -1)) {
-      if (side === 1 && strap === form.windowStrap) continue;
-      const steps = Array.from({ length: 21 }, (_, i) => lerp(0.06, 0.985, i / 20));
+      const steps = Array.from({ length: 7 }, (_, i) => lerp(0.06, 0.985, i / 6));
       const inward = steps.map((s) => form.baseNormal(strap, s, side).negate());
       const path = steps.map((s, i) =>
         liningPoint(form, strap, s, side).addScaledVector(inward[i]!, 0.02),
       );
-      parts.add('room', webbing(path, inward, 0.06, 0.01), PALETTE.webbing);
+      parts.add('room', band(path, inward, 0.06), PALETTE.webbing);
     }
   }
 }
@@ -184,13 +193,13 @@ function addFacing(parts: PartBin, form: HouseForm, color: Color): void {
     }
     return from(x, y, liningPoint(form, t, low, -1).z);
   };
-  const facing = [0.1, 0.15, 0.2, 0.25, 0.3].map((reach, i) =>
+  const facing = [0.1, 0.2, 0.3].map((reach, i) =>
     roundedRectangle(
       opening.width + reach * 2,
       opening.height + reach * 2,
       opening.radius + reach,
-      12,
-    ).map((p) => onLining(center.x + p.x, center.y + p.y).add(from(0, 0, i < 4 ? 0.012 : -0.012))),
+      6,
+    ).map((p) => onLining(center.x + p.x, center.y + p.y).add(from(0, 0, i < 2 ? 0.012 : -0.012))),
   );
   parts.add('room', gridSurface(facing, { closed: true, flip: true }), color);
 }
@@ -201,20 +210,20 @@ function addEndWall(
   t: number,
   hole?: { y: number; radius: number },
 ): void {
-  const rim = endRim(form, t, WALL_DEPTH - 0.02, 0.06, 48);
+  const rim = endRim(form, t, WALL_DEPTH - 0.02, 0.06, 26);
   const y = hole?.y ?? 1.6;
   const center = from(form.shiftAlong(t, y), y, 0);
-  const rows = Array.from({ length: 7 }, (_, ring) =>
+  const rows = Array.from({ length: 4 }, (_, ring) =>
     rim.map((edge) => {
       const direction = edge.clone().sub(center);
       const start = direction
         .clone()
         .normalize()
         .multiplyScalar(hole?.radius ?? 0.01);
-      const puff = hole ? 0.05 * Math.sin((ring / 6) * Math.PI) : 0;
+      const puff = hole ? 0.05 * Math.sin((ring / 3) * Math.PI) : 0;
       return center
         .clone()
-        .add(start.lerp(direction, ring / 6))
+        .add(start.lerp(direction, ring / 3))
         .add(from(puff, 0, 0));
     }),
   );
@@ -232,8 +241,8 @@ function addCushion(
 ): void {
   const [width, height, depth] = size;
   const corner = Math.min(width, depth) * 0.24;
-  const outline = roundedRectangle(width, depth, corner, isClose ? 5 : 3, isClose ? 3 : 2);
-  const rings = isClose ? 5 : 3;
+  const outline = roundedRectangle(width, depth, corner, isClose ? 3 : 2, isClose ? 3 : 1);
+  const rings = isClose ? 4 : 2;
   const at = (ring: number, index: number, face: 1 | -1): Vector3 => {
     const v = ring / rings;
     const reach = Math.sin((v * Math.PI) / 2);
@@ -261,9 +270,24 @@ function addCushion(
   );
   parts.add(
     'room',
-    place(rope(row(rings, 1), 0.0065, isClose ? 5 : 4, true), center, rotation),
+    place(rope(row(rings, 1), 0.0065, isClose ? 4 : 3, true), center, rotation),
     shade(color, 0.86),
   );
+}
+
+/** Something stuffed: flat above, full at its sides. */
+function pad(
+  [width, height, depth]: [number, number, number],
+  center: [number, number, number],
+): BufferGeometry {
+  const r = height * 0.5;
+  const ring = (inset: number, y: number): Vector3[] =>
+    roundedRectangle(width - inset * 2, depth - inset * 2, Math.max(0.02, r - inset), 1).map((p) =>
+      from(center[0] + p.x, center[1] + y, center[2] - p.y),
+    );
+  return loftLoops([ring(r * 0.2, -height / 2), ring(0, 0), ring(r * 0.7, height / 2)], {
+    capEnd: true,
+  });
 }
 
 /** A mattress or a thick blanket: a slab with full, round ends. */
@@ -273,7 +297,7 @@ function addMattress(
   center: [number, number, number],
   color: Color,
 ): void {
-  parts.add('room', softBox(size, center, Math.min(...size) * 0.46, [0, 0, 0], 2), color);
+  parts.add('room', pad(size, center), color);
 }
 
 /** Cloth that hangs over an edge, with folds that open toward the hem. */
@@ -284,12 +308,12 @@ function drape(
   folds: number,
   depth: number,
 ): ReturnType<typeof gridSurface> {
-  const columns = 26;
+  const columns = 18;
   const rows: Vector3[][] = [];
   const along = top[1].clone().sub(top[0]);
   const out = over.clone().normalize();
-  for (let r = 0; r <= 6; r += 1) {
-    const v = r / 6;
+  for (let r = 0; r <= 3; r += 1) {
+    const v = r / 3;
     rows.push(
       Array.from({ length: columns + 1 }, (_, c) => {
         const u = c / columns;
@@ -312,7 +336,7 @@ const book = (
   color: Color,
   turn = 0,
 ): void => {
-  parts.add('room', softBox(size, at, 0.004, [0, turn, 0]), color);
+  parts.add('room', block(size, at, [0, turn, 0]), color);
 };
 
 function mug(parts: PartBin, x: number, y: number, z: number, color: Color): void {
@@ -327,15 +351,15 @@ function mug(parts: PartBin, x: number, y: number, z: number, color: Color): voi
         [0.031, 0.02],
       ],
       [x, y, z],
-      14,
+      8,
     ),
     color,
   );
-  const handle = Array.from({ length: 7 }, (_, i) => {
-    const angle = -Math.PI / 2 + (i / 6) * Math.PI;
+  const handle = Array.from({ length: 5 }, (_, i) => {
+    const angle = -Math.PI / 2 + (i / 4) * Math.PI;
     return from(x + 0.036 + Math.cos(angle) * 0.026, y + 0.045 + Math.sin(angle) * 0.026, z);
   });
-  parts.add('room', rope(handle, 0.005, 5), color);
+  parts.add('room', rope(handle, 0.005, 4), color);
 }
 
 function jar(parts: PartBin, x: number, y: number, z: number, height: number, color: Color): void {
@@ -349,7 +373,7 @@ function jar(parts: PartBin, x: number, y: number, z: number, height: number, co
         [0.034, height * 0.88],
       ],
       [x, y, z],
-      12,
+      7,
     ),
     color,
   );
@@ -361,7 +385,7 @@ function jar(parts: PartBin, x: number, y: number, z: number, height: number, co
         [0.037, height],
       ],
       [x, y, z],
-      12,
+      7,
     ),
     PALETTE.woodDark,
   );
@@ -395,9 +419,9 @@ function plant(
         .clone()
         .addScaledVector(outward, length * (0.12 * u + 0.88 * u * u))
         .add(from(0, rise * Math.sin(Math.min(1, u * 1.15) * Math.PI * 0.5) - droop * u ** 3, 0));
-    const joints = width > 0.03 ? 7 : 4;
+    const joints = width > 0.03 ? 5 : 3;
     for (let i = 0; i <= joints; i += 1) stem.push(curve((i / joints) * 0.5));
-    const lengthwise = width > 0.03 ? 11 : 6;
+    const lengthwise = width > 0.03 ? 8 : 4;
     const lanes = width > 0.03 ? [-1, -0.55, 0, 0.55, 1] : [-1, 0, 1];
     for (let i = 0; i <= lengthwise; i += 1) {
       const v = i / lengthwise;
@@ -422,7 +446,7 @@ function plant(
     const color = blend(PALETTE.leafDark, PALETTE.leaf, (share * 5.7) % 1);
     parts.add(
       'room',
-      rope(stem, (u) => 0.0068 - 0.003 * u, width > 0.03 ? 5 : 3),
+      rope(stem, (u) => 0.0068 - 0.003 * u, width > 0.03 ? 4 : 3),
       PALETTE.leafDark,
     );
     parts.add('room', gridSurface(rows), (_position, _normal, index) =>
@@ -445,7 +469,7 @@ function pot(parts: PartBin, at: Vector3, radius: number, height: number, color:
         [radius * 0.86, height * 0.86],
       ],
       at.toArray(),
-      18,
+      10,
     ),
     color,
   );
@@ -510,7 +534,7 @@ function addLanternFittings({ parts, traits }: House, plan: RoomPlan): void {
           [rim - 0.005, 0.008],
         ],
         [x, y + dy, z],
-        18,
+        10,
       ),
       PALETTE.woodDark,
     );
@@ -519,12 +543,12 @@ function addLanternFittings({ parts, traits }: House, plan: RoomPlan): void {
 
 /** A round fruit with a dimple at its stem. */
 function addFruit(parts: PartBin, at: Vector3, radius: number, index: number): void {
-  const rows = Array.from({ length: 9 }, (_, ring) => {
-    const tilt = -Math.PI / 2 + (ring / 8) * Math.PI;
+  const rows = Array.from({ length: 6 }, (_, ring) => {
+    const tilt = -Math.PI / 2 + (ring / 5) * Math.PI;
     const wide = Math.max(0.0004, Math.cos(tilt) * radius);
     const dimple = 0.2 * radius * Math.exp(-(((Math.PI / 2 - tilt) / 0.35) ** 2));
-    return Array.from({ length: 14 }, (_, i) => {
-      const angle = (i / 14) * Math.PI * 2;
+    return Array.from({ length: 8 }, (_, i) => {
+      const angle = (i / 8) * Math.PI * 2;
       return from(
         Math.cos(angle) * wide,
         Math.sin(tilt) * radius * 0.94 - dimple,
@@ -544,7 +568,7 @@ function addFruit(parts: PartBin, at: Vector3, radius: number, index: number): v
   );
   parts.add(
     'room',
-    place(rod(from(0, radius * 0.7, 0), from(0.004, radius * 1.02, 0), 0.0028, 6), at, turn),
+    place(rod(from(0, radius * 0.7, 0), from(0.004, radius * 1.02, 0), 0.0028, 3), at, turn),
     PALETTE.woodDark,
   );
 }
@@ -555,7 +579,7 @@ function addOpenBook(parts: PartBin, at: Vector3, turn: number): void {
   const rotation: [number, number, number] = [0, turn, 0];
   parts.add(
     'room',
-    place(softBox([half * 2 + 0.014, 0.005, depth + 0.012], [0, 0.0028, 0], 0.002), at, rotation),
+    place(block([half * 2 + 0.014, 0.005, depth + 0.012], [0, 0.0028, 0]), at, rotation),
     PALETTE.wool,
   );
   // More pages lie on the left, because the reader is past the middle.
@@ -563,8 +587,8 @@ function addOpenBook(parts: PartBin, at: Vector3, turn: number): void {
     [-1, 0.021],
     [1, 0.014],
   ] as const) {
-    const arch = Array.from({ length: 13 }, (_, i) => {
-      const u = i / 12;
+    const arch = Array.from({ length: 7 }, (_, i) => {
+      const u = i / 6;
       // Pages dive into the spine, rise beside it, and settle toward the outer edge.
       const height = thick * (1.18 * (1 - (1 - Math.min(1, u * 3.2)) ** 2) - 0.32 * u) + 0.0035;
       return [side * half * u, 0.005 + height] as const;
@@ -574,7 +598,7 @@ function addOpenBook(parts: PartBin, at: Vector3, turn: number): void {
     const page = gridSurface([rowAt(-depth / 2), rowAt(0), rowAt(depth / 2)]);
     // The gutter between the pages lies in their own shade.
     parts.add('room', place(page, at, rotation), (_position, _normal, index) =>
-      shade(PALETTE.linen, index % 13 === 0 ? 0.62 : index % 13 === 1 ? 0.86 : 1),
+      shade(PALETTE.linen, index % 7 === 0 ? 0.62 : index % 7 === 1 ? 0.86 : 1),
     );
     const edges = [
       gridSurface([rowAt(-depth / 2, true), rowAt(-depth / 2)]),
@@ -582,7 +606,7 @@ function addOpenBook(parts: PartBin, at: Vector3, turn: number): void {
       gridSurface(
         [-depth / 2, depth / 2].map((z) => [
           from(side * half, 0.005, z),
-          from(side * half, arch[12]![1], z),
+          from(side * half, arch[6]![1], z),
         ]),
       ),
     ];
@@ -600,23 +624,23 @@ export const STOOLS = [
 function addTable(parts: PartBin): void {
   const top = FLOOR_METERS + 0.74;
   const [x, z] = [-1.5, 0.15];
-  parts.add('room', softBox([1.35, 0.04, 0.78], [x, top - 0.02, z], 0.014, [0, 0, 0], 2), BIRCH);
+  parts.add('room', block([1.35, 0.04, 0.78], [x, top - 0.02, z], [0, 0, 0]), BIRCH);
   // Crossed legs with a strap between them: it folds.
   for (const dx of [-0.52, 0.52]) {
     parts.add(
       'room',
-      rod(from(x + dx, FLOOR_METERS, z - 0.32), from(x + dx, top - 0.04, z + 0.3), 0.019, 8),
+      rod(from(x + dx, FLOOR_METERS, z - 0.32), from(x + dx, top - 0.04, z + 0.3), 0.019, 5),
       PALETTE.woodDark,
     );
     parts.add(
       'room',
-      rod(from(x + dx, FLOOR_METERS, z + 0.32), from(x + dx, top - 0.04, z - 0.3), 0.019, 8),
+      rod(from(x + dx, FLOOR_METERS, z + 0.32), from(x + dx, top - 0.04, z - 0.3), 0.019, 5),
       PALETTE.woodDark,
     );
   }
   parts.add(
     'room',
-    rod(from(x - 0.52, FLOOR_METERS + 0.37, z), from(x + 0.52, FLOOR_METERS + 0.37, z), 0.014, 8),
+    rod(from(x - 0.52, FLOOR_METERS + 0.37, z), from(x + 0.52, FLOOR_METERS + 0.37, z), 0.014, 5),
     PALETTE.woodDark,
   );
   mug(parts, x - 0.36, top, z + 0.12, PALETTE.linen);
@@ -632,7 +656,7 @@ function addTable(parts: PartBin): void {
         [0.08, 0.026],
       ],
       [x + 0.05, top, z - 0.1],
-      20,
+      12,
     ),
     PALETTE.linen,
   );
@@ -647,11 +671,20 @@ function addTable(parts: PartBin): void {
     addFruit(parts, from(x + 0.05 + dx, top + dy, z - 0.1 + dz), r, i);
   addOpenBook(parts, from(x - 0.13, top, z + 0.2), 0.25);
   // Two folding stools, one pushed back.
-  for (const [sx, sz, turn] of STOOLS) addStool(parts, from(sx, FLOOR_METERS, sz), turn);
+  for (const [sx, sz, turn] of STOOLS)
+    addStool(parts, from(sx, FLOOR_METERS, sz), turn, 'room', 0.5);
 }
 
 /** Two crossed frames and a piece of canvas between them: it folds flat with one hand. */
-export function addStool(parts: PartBin, at: Vector3, turn: number, group = 'room'): void {
+export function addStool(
+  parts: PartBin,
+  at: Vector3,
+  turn: number,
+  group = 'room',
+  detail = 1,
+): void {
+  const sides = (full: number): number => Math.max(5, Math.round(full * detail));
+  const steps = Math.round(12 * detail);
   const [width, depth, height] = [0.36, 0.32, 0.45];
   const rotation: [number, number, number] = [0, turn, 0];
   const add = (geometry: BufferGeometry, color: Color): unknown =>
@@ -663,21 +696,21 @@ export function addStool(parts: PartBin, at: Vector3, turn: number, group = 'roo
           from((-side * width) / 2, 0.01, dz + side * 0.012),
           from((side * width) / 2, height, dz + side * 0.012),
           0.013,
-          8,
+          sides(8),
         ),
         PALETTE.woodDark,
       );
   for (const side of [-1, 1]) {
     const x = (side * width) / 2;
-    add(rod(from(x, height, -0.19), from(x, height, 0.19), 0.016, 10), PALETTE.woodDark);
-    add(rod(from(x, 0.03, -0.17), from(x, 0.03, 0.17), 0.011, 8), PALETTE.woodDark);
+    add(rod(from(x, height, -0.19), from(x, height, 0.19), 0.016, sides(10)), PALETTE.woodDark);
+    add(rod(from(x, 0.03, -0.17), from(x, 0.03, 0.17), 0.011, sides(8)), PALETTE.woodDark);
   }
   // The seat wraps both bars and sags between them.
-  const seat = Array.from({ length: 13 }, (_, i) => {
-    const u = i / 12;
+  const seat = Array.from({ length: steps + 1 }, (_, i) => {
+    const u = i / steps;
     const sag = 0.075 * (1 - (2 * u - 1) ** 2);
     const x = (u - 0.5) * (width + 0.036);
-    const y = height + 0.017 - sag - (i === 0 || i === 12 ? 0.02 : 0);
+    const y = height + 0.017 - sag - (i === 0 || i === steps ? 0.02 : 0);
     return [-0.15, -0.05, 0.05, 0.15].map((z) => from(x, y - 0.012 * (1 - (z / 0.15) ** 2), z));
   });
   add(gridSurface(seat, { flip: true }), PALETTE.shell);
@@ -697,25 +730,18 @@ function addKitchen(parts: PartBin, crates: number, shelfRight: number, seed: nu
     const x = kitchenLeft + pitch * (i + 0.5);
     parts.add(
       'room',
-      softBox([pitch - 0.022, 0.76, 0.44], [x, FLOOR_METERS + 0.46, z], 0.05),
+      slab([pitch - 0.022, 0.76, 0.44], [x, FLOOR_METERS + 0.46, z], {
+        hidden: ['back', 'top', 'bottom'],
+      }),
       COOL,
     );
     parts.add(
       'room',
-      profileRing(
-        { width: pitch - 0.16, height: 0.6, radius: 0.07, cornerSteps: 6 },
-        [
-          [0, 0],
-          [-0.006, 0.01],
-          [-0.02, 0.012],
-        ],
-        (px, py, pz) => from(x + px, FLOOR_METERS + 0.46 + py, z + 0.22 + pz),
-        { capEnd: true, orient: false },
-      ),
+      slab([pitch - 0.16, 0.6, 0.02], [x, FLOOR_METERS + 0.46, z + 0.222], { hidden: ['back'] }),
       shade(COOL, 1.12),
     );
-    const loop = Array.from({ length: 9 }, (_, step) => {
-      const u = step / 8;
+    const loop = Array.from({ length: 5 }, (_, step) => {
+      const u = step / 4;
       return from(
         x + (u - 0.5) * 0.15,
         FLOOR_METERS + 0.7 - 0.028 * Math.sin(u * Math.PI),
@@ -736,12 +762,12 @@ function addKitchen(parts: PartBin, crates: number, shelfRight: number, seed: nu
   // A dark recess keeps toes and dust away from them.
   parts.add(
     'room',
-    softBox([width - 0.08, 0.09, 0.36], [middle, FLOOR_METERS + 0.045, z - 0.02], 0.01),
+    block([width - 0.08, 0.09, 0.36], [middle, FLOOR_METERS + 0.045, z - 0.02]),
     PALETTE.fitting,
   );
   parts.add(
     'room',
-    softBox([width + 0.08, 0.045, 0.5], [middle, top - 0.02, z + 0.01], 0.012, [0, 0, 0], 2),
+    block([width + 0.08, 0.045, 0.5], [middle, top - 0.02, z + 0.01], [0, 0, 0]),
     PALETTE.linen,
   );
   // Kettle.
@@ -749,16 +775,14 @@ function addKitchen(parts: PartBin, crates: number, shelfRight: number, seed: nu
     'room',
     turned(
       [
-        [0.075, 0],
-        [0.095, 0.02],
+        [0.09, 0],
         [0.1, 0.07],
         [0.08, 0.14],
-        [0.045, 0.165],
-        [0.018, 0.17],
+        [0.02, 0.17],
         [0.018, 0.19],
       ],
       [-1.75, top, z],
-      18,
+      10,
     ),
     PALETTE.wool,
   );
@@ -772,20 +796,20 @@ function addKitchen(parts: PartBin, crates: number, shelfRight: number, seed: nu
         from(-1.665, top + 0.12, z),
       ],
       0.007,
-      6,
+      4,
     ),
     PALETTE.ink,
   );
   parts.add(
     'room',
-    rod(from(-1.66, top + 0.06, z + 0.02), from(-1.6, top + 0.14, z + 0.04), 0.012, 7),
+    rod(from(-1.66, top + 0.06, z + 0.02), from(-1.6, top + 0.14, z + 0.04), 0.012, 5),
     PALETTE.wool,
   );
   jar(parts, -1.42, top, z - 0.08, 0.17, PALETTE.clay);
   jar(parts, -1.3, top, z - 0.1, 0.13, PALETTE.linen);
   parts.add(
     'room',
-    softBox([0.3, 0.02, 0.2], [-0.95, top + 0.012, z + 0.03], 0.006, [0, 0.2, 0]),
+    block([0.3, 0.02, 0.2], [-0.95, top + 0.012, z + 0.03], [0, 0.2, 0]),
     PALETTE.woodDark,
   );
 
@@ -802,7 +826,7 @@ function addKitchen(parts: PartBin, crates: number, shelfRight: number, seed: nu
   ] as const)
     parts.add(
       'room',
-      softBox([right - left, 0.028, 0.2], [(left + right) / 2, y - 0.014, bz], 0.008),
+      block([right - left, 0.028, 0.2], [(left + right) / 2, y - 0.014, bz]),
       BIRCH,
     );
   for (const x of [left + 0.1, right - 0.1])
@@ -839,14 +863,14 @@ function addKitchen(parts: PartBin, crates: number, shelfRight: number, seed: nu
   }
   parts.add(
     'room',
-    softBox([0.03, 0.22, 0.15], [x + 0.035, lowTop + 0.11, lowZ], 0.004, [0, 0, 0.22]),
+    block([0.03, 0.22, 0.15], [x + 0.035, lowTop + 0.11, lowZ], [0, 0, 0.22]),
     PALETTE.linen,
   );
   // Upper board: folded blankets and a trailing plant.
   for (const [i, color] of [PALETTE.ink, PALETTE.linen, PALETTE.wool].entries())
     parts.add(
       'room',
-      softBox([0.32, 0.05, 0.17], [left + 0.29, highTop + 0.027 + i * 0.05, highZ], 0.022),
+      block([0.32, 0.05, 0.17], [left + 0.29, highTop + 0.027 + i * 0.05, highZ]),
       color,
     );
   if (isShort) return;
@@ -870,7 +894,7 @@ function addKitchen(parts: PartBin, crates: number, shelfRight: number, seed: nu
 function addBunk(parts: PartBin, traits: Traits): void {
   const [x, z] = [-3.15, -0.85];
   const board = FLOOR_METERS + 0.32;
-  parts.add('room', softBox([1.32, 0.05, 0.97], [x, board, z], 0.016), BIRCH);
+  parts.add('room', block([1.32, 0.05, 0.97], [x, board, z]), BIRCH);
   // Its straps run up to the beam of the loft. By day the berth folds against the wall.
   for (const [dx, lean] of [
     [0.6, -0.33],
@@ -900,18 +924,18 @@ function addBunk(parts: PartBin, traits: Traits): void {
   addMattress(parts, [0.86, 0.12, 1.03], [-3.0, FLOOR_METERS + 0.485, z], traits.lowBlanket);
 
   const loft = 2.4;
-  parts.add('room', softBox([1.36, 0.07, 2.3], [-3.58, loft, 0], 0.015), BIRCH);
-  parts.add('room', softBox([0.05, 0.14, 2.3], [-2.93, loft + 0.05, 0], 0.015), PALETTE.woodDark);
+  parts.add('room', block([1.36, 0.07, 2.3], [-3.58, loft, 0]), BIRCH);
+  parts.add('room', block([0.05, 0.14, 2.3], [-2.93, loft + 0.05, 0]), PALETTE.woodDark);
   for (const rail of [-0.17, 0.17])
     parts.add(
       'room',
-      rod(from(-2.45, FLOOR_METERS, 0.35 + rail), from(-2.92, loft + 0.5, 0.35 + rail), 0.021, 8),
+      rod(from(-2.45, FLOOR_METERS, 0.35 + rail), from(-2.92, loft + 0.5, 0.35 + rail), 0.021, 5),
       PALETTE.woodDark,
     );
   for (let rung = 1; rung < 8; rung += 1) {
     const u = rung / 8;
     const p = from(lerp(-2.45, -2.88, u), lerp(FLOOR_METERS, loft + 0.1, u), 0.35);
-    parts.add('room', rod(p.clone().setZ(0.18), p.clone().setZ(0.52), 0.015, 6), BIRCH);
+    parts.add('room', rod(p.clone().setZ(0.18), p.clone().setZ(0.52), 0.015, 4), BIRCH);
   }
   // Curtain, half drawn.
   parts.add(
@@ -921,7 +945,7 @@ function addBunk(parts: PartBin, traits: Traits): void {
   );
   parts.add(
     'room',
-    rod(from(-2.62, 2.33, -1.5), from(-2.62, 2.33, 0.1), 0.01, 6),
+    rod(from(-2.62, 2.33, -1.5), from(-2.62, 2.33, 0.1), 0.01, 4),
     PALETTE.woodDark,
   );
 }
@@ -959,8 +983,8 @@ function addLoft(house: House, bed: PartBin): void {
   // The reading lamp hangs where one also sees it from the ground outside.
   if (traits.isHome) {
     const lamp = from(-3.6, 3.44, -0.06);
-    bed.add('glow', new SphereGeometry(0.062, 20, 14).translate(...lamp.toArray()), PALETTE.linen);
-    bed.add('room', rod(lamp.clone().setY(3.49), lamp.clone().setY(3.54), 0.024, 12), PALETTE.ink);
+    bed.add('glow', new SphereGeometry(0.062, 10, 7).translate(...lamp.toArray()), PALETTE.linen);
+    bed.add('room', rod(lamp.clone().setY(3.49), lamp.clone().setY(3.54), 0.024, 6), PALETTE.ink);
     bed.add('room', rod(lamp, lamp.clone().setY(4.6), 0.004, 5), PALETTE.ink);
   }
 }
@@ -1015,16 +1039,8 @@ function addSill(parts: PartBin, traits: Traits): void {
     uprightPlant(parts, from(-2.08, y + 0.12, 1.86), traits.seed);
   } else {
     // A box of herbs, cut and grown again.
-    parts.add(
-      'room',
-      softBox([0.62, 0.12, 0.17], [-1.98, y + 0.06, 1.87], 0.018, [0, 0, 0], 2),
-      BIRCH,
-    );
-    parts.add(
-      'room',
-      softBox([0.58, 0.01, 0.13], [-1.98, y + 0.121, 1.87], 0.004),
-      PALETTE.woodDark,
-    );
+    parts.add('room', block([0.62, 0.12, 0.17], [-1.98, y + 0.06, 1.87], [0, 0, 0]), BIRCH);
+    parts.add('room', block([0.58, 0.01, 0.13], [-1.98, y + 0.121, 1.87]), PALETTE.woodDark);
     for (const [i, dx] of [-0.21, 0, 0.21].entries())
       plant(parts, from(-1.98 + dx, y + 0.115, 1.87), {
         leaves: 11 + i,
@@ -1113,11 +1129,7 @@ function addWindowShade(parts: PartBin, window: Opening, traits: Traits): void {
     parts.add('room', litFromInside(gridSurface(rows)), (_position, _normal, index) =>
       shade(blend(traits.curtain, PALETTE.linen, 0.55), Math.floor(index / 2) % 2 ? 1 : 0.8),
     );
-    parts.add(
-      'room',
-      softBox([width - 0.05, 0.03, 0.035], [center.x, top - drop - 0.01, z], 0.0095),
-      BIRCH,
-    );
+    parts.add('room', block([width - 0.05, 0.03, 0.035], [center.x, top - drop - 0.01, z]), BIRCH);
     return;
   }
   const side = kind === 'left' ? -1 : 1;
@@ -1144,8 +1156,8 @@ function uprightPlant(parts: PartBin, at: Vector3, seed: number): void {
     const [lean, half] = [0.05 + 0.07 * (leaf / 9), 0.024 + 0.006 * (leaf % 2)];
     const out = from(Math.cos(angle), 0, Math.sin(angle));
     const across = from(-Math.sin(angle + 0.5), 0, Math.cos(angle + 0.5));
-    const rows = Array.from({ length: 10 }, (_, i) => {
-      const v = i / 9;
+    const rows = Array.from({ length: 6 }, (_, i) => {
+      const v = i / 5;
       const wide = half * (0.72 + 0.6 * Math.sin(v * 2.2)) * (1 - v ** 5) + 0.0005;
       const middle = at
         .clone()
@@ -1172,21 +1184,17 @@ function uprightPlant(parts: PartBin, at: Vector3, seed: number): void {
 function addRadio(parts: PartBin, at: Vector3): void {
   const { x, y, z } = at;
   const face = z + 0.048;
-  parts.add('room', softBox([0.27, 0.15, 0.09], [x, y + 0.077, z], 0.026, [0, 0, 0], 3), COOL);
-  parts.add(
-    'room',
-    softBox([0.13, 0.1, 0.012], [x - 0.045, y + 0.078, face - 0.002], 0.0055),
-    PALETTE.linen,
-  );
+  parts.add('room', block([0.27, 0.15, 0.09], [x, y + 0.077, z], [0, 0, 0]), COOL);
+  parts.add('room', block([0.13, 0.1, 0.012], [x - 0.045, y + 0.078, face - 0.002]), PALETTE.linen);
   for (const dy of [0.05, 0.106])
     parts.add(
       'room',
-      rod(from(x + 0.078, y + dy, face - 0.006), from(x + 0.078, y + dy, face + 0.014), 0.017, 14),
+      rod(from(x + 0.078, y + dy, face - 0.006), from(x + 0.078, y + dy, face + 0.014), 0.017, 8),
       dy > 0.1 ? PALETTE.accent : PALETTE.fitting,
     );
   parts.add(
     'room',
-    rod(from(x + 0.11, y + 0.14, z - 0.02), from(x + 0.19, y + 0.39, z - 0.05), 0.003, 6),
+    rod(from(x + 0.11, y + 0.14, z - 0.02), from(x + 0.19, y + 0.39, z - 0.05), 0.003, 4),
     PALETTE.steel,
   );
 }
@@ -1198,7 +1206,7 @@ function addWallRail(house: House, right: number, left: number): void {
   const zAt = (x: number): number =>
     liningPoint(form, form.tAt(x, y), form.shareAt(form.tAt(x, y), y), -1).z + 0.1;
   const z = Math.max(zAt(left), zAt(right), zAt((left + right) / 2));
-  parts.add('room', rod(from(left, y, z), from(right, y, z), 0.014, 10), BIRCH);
+  parts.add('room', rod(from(left, y, z), from(right, y, z), 0.014, 6), BIRCH);
   for (const x of [left + 0.08, right - 0.08]) {
     const outward = from(0, 0, 1);
     parts.add(
@@ -1238,27 +1246,25 @@ export function addRoom(house: House, plan: RoomPlan): void {
   addLining(house);
   const start = form.shiftAlong(form.fromCrate(0.395), 0);
   const length = start - form.shiftAlong(form.fromEnd(0.71), 0);
-  for (let plank = 0; plank < 11; plank += 1)
+  for (let plank = 0; plank < 7; plank += 1)
     parts.add(
       'room',
-      softBox(
-        [length, 0.05, 0.283],
-        [start - length / 2, FLOOR_METERS - 0.025, -1.45 + plank * 0.289],
-        0.008,
+      slab(
+        [length, 0.05, 0.45],
+        [start - length / 2, FLOOR_METERS - 0.025, -1.37 + plank * 0.456],
+        {
+          hidden: ['bottom', 'front', 'back', 'left', 'right'],
+        },
       ),
       shade(BIRCH, 0.6 + 0.08 * Math.sin(plank * 2.7)),
     );
   addEndWall(house, form.fromCrate(0.395));
   addLanternFittings(house, plan);
   const living = new MovedBin(parts, plan.living);
+  living.add('room', block([1.9, 0.014, 1.25], [-1.45, FLOOR_METERS + 0.006, 0.3]), PALETTE.ink);
   living.add(
     'room',
-    softBox([1.9, 0.014, 1.25], [-1.45, FLOOR_METERS + 0.006, 0.3], 0.006),
-    PALETTE.ink,
-  );
-  living.add(
-    'room',
-    softBox([1.72, 0.016, 1.07], [-1.45, FLOOR_METERS + 0.007, 0.3], 0.006),
+    block([1.72, 0.016, 1.07], [-1.45, FLOOR_METERS + 0.007, 0.3]),
     blend(PALETTE.linen, PALETTE.shell, 0.22),
   );
   addTable(living);

@@ -1,7 +1,7 @@
 /** Tanks in quilted coats, with one long window that shows how much water there is. */
 
 import { DOOR, SIGHT } from '../../../../buildings/water-plant/form';
-import { definition, SIGHT_LAMP } from '../../../../buildings/water-plant/index';
+import { definition, SIGHT_LAMP } from '../../../../objects/src/objects/water-plant/index';
 import { MELT_LAMP } from '../../../../buildings/water-plant/melter';
 import type { ColonyObject } from '../../../../objects/src/contract';
 import { doorway, pointOf, type Description, type Recipe } from '../recipe.ts';

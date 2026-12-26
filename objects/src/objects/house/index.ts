@@ -8,6 +8,7 @@ import { addCrate, BAY_LAMP, DOOR_LAMP, LOCK_LAMP } from './crate';
 import { HouseForm } from './form';
 import { addCrateClamp, addFrame, hoodLampAt } from './frame';
 import { createGround } from './ground';
+import { householdOf } from './household';
 import { addPorch } from './porch';
 import { addRoom, createLantern, planRoom } from './room';
 import { addSnow } from './snow';
@@ -58,7 +59,11 @@ export const definition: ObjectDefinition = {
   build: ({ surfaces, random, nightness, footing }, values) => {
     const { bays = 6, windows = 1, wear = 0.4, dust = 0.5, lit = 1 } = values;
     const form = new HouseForm({ bays, windows, footing });
-    const traits = drawTraits(random, { wear, dust, isHome: lit >= 0.5 });
+    const traits = drawTraits(
+      random,
+      { wear, dust, isHome: lit >= 0.5 },
+      householdOf(bays, windows),
+    );
     const parts = new PartBin();
     const house: House = {
       parts,
@@ -102,6 +107,15 @@ export const definition: ObjectDefinition = {
           intensity: 0.1 * nightness,
         },
       }),
+    });
+    // The cloth of the roof is coated, so that dust slides off it. It has a faint sheen.
+    const roof = surfaces.createSurface({
+      ...base,
+      roughness: 0.62,
+      side: DoubleSide,
+      dust: dusty(0.15),
+      dustBandMeters: 0.4,
+      variation: 0.18,
     });
     const hard = surfaces.createSurface({
       ...base,
@@ -165,7 +179,7 @@ export const definition: ObjectDefinition = {
     };
     add('canvas', canvas);
     add('shadowless', canvas).castShadow = false;
-    add('rearRoof', canvas).receiveShadow = false;
+    add('roof', roof);
     add('hard', hard);
     add('porch', porch);
     add('fittings', fittings);

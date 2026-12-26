@@ -1,5 +1,9 @@
 /** One colony in the picture: what has risen, who is at home, and how it has aged. */
 
+import { celsiusAtHome } from '../../objects/src/body/life/temper.ts';
+import { type BodyWorld, tiredness } from '../../objects/src/body/traits.ts';
+import { grownId, grownOn, grownWorld } from '../../objects/src/homes/grown.ts';
+import { type Guest, Indoors } from './indoors.ts';
 import { Vector3, Vector4 } from 'three';
 import { smoothstep } from '../core/math.ts';
 import { stonesOf, type Stone } from '../core/colony/stones.ts';
@@ -20,7 +24,11 @@ import { meshesArrived } from './objects/library.ts';
 import { MAX_LAMPS } from './objects/model.ts';
 import { figureOf, RESIDENTS } from './objects/people.ts';
 import { rotorOf, turned, type Rotor } from './rotors.ts';
+import { builtFor, planHome } from '../../objects/src/homes/plan.ts';
+import { homeId } from '../../objects/src/homes/versions.ts';
+import { GROWN_IDS, HOME_IDS } from './objects/catalog.ts';
 import {
+  HOMES,
   footprint,
   planSettlement,
   rackStep,
@@ -123,6 +131,7 @@ export interface Watch {
 
 /** Something that stands in a lit or dark room. */
 interface Inside {
+  guest?: { id: number; at: readonly [number, number, number]; heading: number };
   key: string;
   /** Row of the house. */
   house: number;
@@ -166,6 +175,7 @@ export class ShownColony {
   private planned: { key: string; day: number; seconds: number } | null = null;
   /** Things that a tool looks at. They stand on the ground. */
   beside: readonly Omit<Placement, 'y'>[] = [];
+  private readonly indoors = new Indoors();
   private rotors: Rotor[] = [];
   /** Who comes to the bench on the heap in these evenings. */
   private sitters: Sitter[] = [];
@@ -195,10 +205,29 @@ export class ShownColony {
     this.state = state;
     const { planet, facts, world, terrain } = place;
     const growth = heapGrowth(state, ({ kind, id }) => {
-      const { width, depth } = footprint(kind, id);
+      const { width, depth } = footprint(kind, kind === 'house' ? (HOMES.get(id) ?? id % 6) : id);
       return width * depth;
     });
     this.growth = growing ? (day) => Math.min(growth(day), ROOM.scale) : growth;
+    HOMES.clear();
+    const about = {
+      gravity: facts.gravity,
+      outsideBar: facts.site.pressureBar,
+      kelvin: facts.site.temperatureKelvin,
+      milliSievertPerYear: facts.site.radiationMilliSievertPerYear,
+      floats: facts.site.kind === 'floating',
+      icy: facts.water === 'ice',
+      dry: facts.water === 'scarce',
+    };
+    const crew = state.people.filter((p) => !p.bornHere && p.homes[0] && p.homes[0].day < 30).length;
+    state.structures
+      .filter(({ kind }) => kind === 'house')
+      .forEach(({ id }, number) => {
+        const plan = planHome(about, { number, crew, bornHere: builtFor(id, state.people) ?? 0 });
+        const at =
+          plan.way === 'crate' ? -1 : HOME_IDS.indexOf(homeId({ ...plan, way: plan.way }, number));
+        HOMES.set(id, at < 0 ? number % 6 : 6 + at);
+      });
     const evening = facts.star ? starDirection(planet.parameters, facts, EVENING) : null;
     const stones = stonesOf(state);
     this.stones = stones;
@@ -238,6 +267,16 @@ export class ShownColony {
       },
       world.surface.wind + Math.PI,
     );
+    for (const p of [...this.plan.placements]) {
+      if (p.kind !== 'house' || p.structure === null || p.variant > 5) continue;
+      const [first, second] = grownOn(p.structure, state.people, state.clock.day);
+      const { x, y, z, heading, scale } = p;
+      const at = { kind: 'grown' as const, structure: null, x, y, z, heading, scale };
+      const variant = (stage: 1 | 2): number => GROWN_IDS.indexOf(grownId(grownWorld(about), stage, p.variant));
+      if (first !== null)
+        this.plan.placements.push({ ...at, variant: variant(1), from: first, ...(second !== null && { until: second }) });
+      if (second !== null) this.plan.placements.push({ ...at, variant: variant(2), from: second });
+    }
     this.windward = world.surface.wind + Math.PI;
     // Its days go on until the next state is there, and people stay at home until then.
     this.lastDay = growing && !state.outcome ? Infinity : state.clock.day;
@@ -291,9 +330,11 @@ export class ShownColony {
   private growthOf(placement: Placement): number {
     if (placement.kind === 'landing-ship') return this.shipHeight() === null ? 0 : 1;
     if (placement.structure === null)
-      return placement.from === undefined || placement.from <= 0
-        ? 1
-        : smoothstep(-2 * RISE_DAYS, -RISE_DAYS, this.day - placement.from);
+      return placement.until !== undefined && this.day >= placement.until
+        ? 0
+        : placement.from === undefined || placement.from <= 0
+          ? 1
+          : smoothstep(-2 * RISE_DAYS, -RISE_DAYS, this.day - placement.from);
     const structure = this.state.structures[placement.structure]!;
     let risen =
       structure.builtDay <= 0 ? 1 : smoothstep(-RISE_DAYS, 0, this.day - structure.builtDay);
@@ -455,6 +496,7 @@ export class ShownColony {
         (row) => marks[row]!,
       );
     }
+    this.letLive(inside, plan.placements.length);
     this.town.setWarmth(this.warmth?.rings(this.day) ?? []);
     this.settleGround();
     // A disease changes the color of leaves and throws no other shadow, so nothing is built anew.
@@ -642,7 +684,11 @@ export class ShownColony {
     this.walkedTo = walked;
     const { lookout } = this.plan;
     this.town.act(
-      new Map([...this.traffic.doorsAt(walked), ...turned(this.rotors, walked)]),
+      new Map([
+        ...this.traffic.doorsAt(walked),
+        ...turned(this.rotors, walked),
+        ...this.indoors.at(walked),
+      ]),
       shadows,
     );
     this.outside = this.traffic.at(walked);
@@ -742,6 +788,59 @@ export class ShownColony {
   }
 
   /** Stands those who are awake in the rooms around the target window. */
+  private letLive(inside: readonly Inside[], first: number): void {
+    const { state, plan } = this;
+    const { facts } = this.place;
+    const sample = state.history.findLast((line) => line.day <= this.day);
+    const power = sample ? sample.powerGeneration / Math.max(1, sample.powerDemand) : 1;
+    const tired = sample ? tiredness(1, sample.foodDays, 1, 0.5) : 0.2;
+    const world: BodyWorld = {
+      gravity: facts.gravity,
+      airDensity: facts.site.airDensity,
+      windSpeed: facts.site.windMetersPerSecond,
+      windHeading: this.windward + Math.PI,
+      storm: 0,
+      footing: 'deck',
+    };
+    const rooms = new Map<number, Guest[]>();
+    inside.forEach(({ guest, house, placement }, i) => {
+      if (!guest) return;
+      const { id, at, heading } = guest;
+      const person = state.people[id]!;
+      const guests = rooms.get(house) ?? [];
+      rooms.set(house, guests);
+      guests.push({
+        row: first + i,
+        version: placement.variant,
+        self: {
+          key: id,
+          female: person.female,
+          ageYears: (this.day - person.bornDay) / DAYS_PER_YEAR,
+          bornHere: person.parents !== null,
+          yearsHere: (this.day - Math.max(0, person.bornDay)) / DAYS_PER_YEAR,
+          health: 1,
+          morale: sample?.morale ?? 0.7,
+          tired,
+          suitKilograms: 0,
+        },
+        at,
+        heading,
+        scale: placement.scale,
+      });
+    });
+    this.indoors.settle(
+      [...rooms].map(([row, guests]) => ({
+        room: {
+          seed: plan.placements[row]!.structure ?? row,
+          world: { ...world, windHeading: world.windHeading - plan.placements[row]!.heading },
+          celsius: celsiusAtHome(power),
+          eye: [0, 1.6, 6],
+        },
+        guests,
+      })),
+    );
+  }
+
   private households(): Inside[] {
     const { state, plan, target, lights } = this;
     if (!target) return [];
@@ -804,6 +903,7 @@ export class ShownColony {
         found.push({
           key: `person ${id}`,
           house: row,
+          guest: { id, at: stand.at, heading: stand.heading },
           placement: {
             kind: 'person',
             variant: figure.variant,

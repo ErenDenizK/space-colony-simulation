@@ -1,6 +1,9 @@
 /** Which object stands for what. Swap an entry to replace a stand-in; nothing else changes. */
 
 import type { StructureKind } from '../../core/colony/types.ts';
+import OBJECTS from 'virtual:objects';
+import { CRATES, GROWN_WORLDS, grownId } from '../../../objects/src/homes/grown.ts';
+import { homeVersions } from '../../../objects/src/homes/versions.ts';
 import { spoilHeap } from '../lookout.ts';
 import { designedModel } from './library.ts';
 import type { ObjectModel } from './model.ts';
@@ -27,6 +30,7 @@ export type SceneryKind =
   | 'bench'
   | 'sitter'
   | 'pennant'
+  | 'grown'
   | 'stores-rack';
 export type ObjectKind = StructureKind | SceneryKind;
 
@@ -40,6 +44,13 @@ const plain = (create: (variant: number) => StandIn, variants = 1): CatalogEntry
   variants,
   create: (variant) => modelOf(create(variant)),
 });
+/** Homes after the six crates. */
+export const HOME_IDS = homeVersions()
+  .map(({ id }) => id)
+  .filter((id) => OBJECTS[id]);
+export const GROWN_IDS = GROWN_WORLDS.flatMap((world) =>
+  ([1, 2] as const).flatMap((stage) => CRATES.map((_, crate) => grownId(world, stage, crate))),
+);
 const shared = new Map<string, ObjectModel>();
 /** Name a version more than once to see it more often. All its copies share one model. */
 const designed = (...ids: string[]): CatalogEntry => ({
@@ -54,7 +65,8 @@ const designed = (...ids: string[]): CatalogEntry => ({
 const [LONG, SHORT, REEFED] = ['solar-field-0', 'solar-field-1', 'solar-field-2'] as const;
 
 export const CATALOG: Record<ObjectKind, CatalogEntry> = {
-  house: designed('house-0', 'house-1', 'house-2', 'house-3', 'house-4', 'house-5'),
+  house: designed('house-0', 'house-1', 'house-2', 'house-3', 'house-4', 'house-5', ...HOME_IDS),
+  grown: designed(...GROWN_IDS),
   greenhouse: designed('greenhouse-0', 'greenhouse-1'),
   // One row in seven is half rolled up.
   'solar-field': designed(LONG, SHORT, LONG, REEFED, LONG, SHORT, LONG),
