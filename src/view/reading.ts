@@ -189,7 +189,8 @@ function* layOut(
         glow: evening && Math.atan2(evening.x, evening.z),
         giant: giantBearing(planet.parameters, facts),
         bySea: look.sea.kind !== 'none',
-        scale: heap(state.clock.day),
+        // While it grows, the place that suits the whole heap is the one that stays.
+        scale: growing ? ROOM.scale : heap(state.clock.day),
         stones: stones.map(({ person, day }) => ({
           day,
           size: sizeOfStone(state.people[person]!),
