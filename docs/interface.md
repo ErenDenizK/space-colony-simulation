@@ -1,6 +1,6 @@
 # Interface
 
-The rules of the new face of the page. It replaces the first attempt, `?ui=lights`, which was a page over a picture and stays only for comparison. [Decision 0041](decisions/0041-two-faces.md) explains how several faces share one visit.
+The rules of the new face of the page. It replaces a first attempt, `?ui=lights`, which was a page over a picture. The owner refused it, and it is deleted. [Decision 0041](decisions/0041-two-faces.md) explains how several faces share one visit.
 
 ## What the owner wants
 

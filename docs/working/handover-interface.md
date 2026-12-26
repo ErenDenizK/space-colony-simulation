@@ -1,6 +1,6 @@
 # Handover: interface
 
-Branch `claude/interface`. The old interface, the sheet, is the default. Others open with a name in the address: `?ui=lights` is the first attempt, which the owner refused as a page over a picture. It stays only for comparison. Nobody works on it.
+Branch `claude/interface`. The old interface, the sheet, is the default. Others open with a name in the address. `?ui=edges` is the one that is being finished: tiny pieces of frosted glass at the edges of the living picture. `?ui=bare` has almost nothing on it and serves the studio. The first attempt, `?ui=lights`, was refused by the owner as a page over a picture and is deleted.
 
 Read [interface.md](../interface.md) first. It has the owner's words and the rules: the operating system of the simulation, in small pieces of frosted glass.
 
@@ -13,15 +13,14 @@ Read [interface.md](../interface.md) first. It has the owner's words and the rul
 
 ## Half done, each on a local branch in `.claude/worktrees/`
 
-- Three layouts from the same material: `?ui=edges`, `?ui=island`, `?ui=near`. Judges who know nothing compare them. The best one becomes the base, and the other two stay for the owner to compare.
-- The tiny planet (`frost/globe.ts`) and the readings (`play/measures.ts`), which exist as first versions.
-- The engine of the strip of lights, for the time control and the film mode.
+- **Two more layouts** from the same material, `?ui=island` and `?ui=near`, so that the owner can compare. Judges who know nothing look at all three.
+- **Five pieces of `?ui=edges`**, each built, doubted by fresh eyes, and mended: the readings, the time control, what appears beside a thing, the worlds, and the pointer on the land. Branches `piece/readings`, `piece/time`, `piece/things`, `piece/worlds`, and `piece/eye`.
 
 ## Next
 
-1. Choose the base, take over the best parts of the others, and finish piece by piece.
-2. The free camera, once `src/view/camera/` is there. `play/eye.ts` stands in for it.
-3. `break-machine` with a target and `start-storm`, once the core has words for them in `questions.ts`. Both tools appear by themselves then.
+1. Merge the pieces and the layouts, and try the whole again as a stranger.
+2. `commandsAt` from `src/core/colony/commands.ts`, once it is on the branch of the lead. It says what can be commanded at a place, with the words of the button.
+3. `src/app/lights/` holds only the engine of the strip of lights now. If no layout uses it in the end, delete it with its tests.
 
 ## Lines in files of others
 

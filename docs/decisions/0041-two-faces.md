@@ -1,6 +1,6 @@
 # 0041: Two faces share one visit
 
-- **Status:** accepted
+- **Status:** accepted. The face `lights` was refused and deleted later; see [0042](0042-the-operating-system-of-the-simulation.md). The sharing stays.
 - **Date:** 2026-12-25
 
 ## Context
