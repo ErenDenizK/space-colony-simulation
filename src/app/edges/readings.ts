@@ -36,6 +36,19 @@ const SLIDE = 12;
 /** How far a pointer has to go before it pulls the window and no longer means a key. */
 const PULL = 4;
 
+/**
+ * What comes and goes, its name, and the reading beside which it stands from the first day on. So a
+ * storm fills a cell that was there before, and moves nothing.
+ */
+const COMES_AND_GOES: Partial<Record<MeasureName, readonly [string, MeasureName]>> = {
+  illness: ['Illness', 'mood'],
+  strike: ['Strike', 'mood'],
+  crops: ['Crop disease', 'greenhouses'],
+  frost: ['Frost indoors', 'houses'],
+  storm: ['Storm', 'wind'],
+  'storm-strength': ['Storm force', 'wind'],
+};
+
 /** All readings that answer one question. */
 class Page {
   readonly node = make('ul', { class: 'reading-cells' });
@@ -63,16 +76,21 @@ class Page {
     this.cells.clear();
   }
 
-  write(readings: ReadonlyMap<MeasureName, Shown>, choose: (name: MeasureName) => void): void {
+  write(
+    readings: ReadonlyMap<MeasureName, Shown>,
+    isSeen: boolean,
+    choose: (name: MeasureName) => void,
+  ): void {
     let isTroubled = false;
     for (const name of this.names) {
       const shown = readings.get(name);
-      if (shown && !this.cells.has(name)) {
-        this.cells.set(name, new ReadingCell(name, () => choose(name)));
+      const [label = '', beside = name] = COMES_AND_GOES[name] ?? [];
+      if (!this.cells.has(name) && (shown || readings.has(beside))) {
+        this.cells.set(name, new ReadingCell(name, label, () => choose(name)));
         this.order();
       }
       const cell = this.cells.get(name);
-      if (shown) cell!.write(shown);
+      if (shown) cell!.write(shown, isSeen);
       else cell?.rest();
       isTroubled ||= shown !== undefined && isTrouble(shown.now);
     }
@@ -187,9 +205,9 @@ export class Readings {
     const isOther = colony !== this.colony || (people?.value === '0') !== this.isEmpty;
     this.colony = colony;
     this.isEmpty = people?.value === '0';
-    for (const page of Object.values(this.pages)) {
-      if (isOther) page.clear();
-      page.write(this.readings, (name) => this.choose(name));
+    for (const field of ALL_FIELDS) {
+      if (isOther) this.pages[field].clear();
+      this.writePage(field);
     }
     this.fit(readings.some(({ other }) => other !== null) ? DOUBLE_WIDTH : WIDTH);
     if (!this.field || this.pages[this.field].tab.disabled) this.show(this.mostTelling());
@@ -198,6 +216,10 @@ export class Readings {
   }
 
   private isEmpty = false;
+
+  private writePage(field: Field): void {
+    this.pages[field].write(this.readings, field === this.field, (name) => this.choose(name));
+  }
 
   /** The question to begin with: where something is wrong, or how the people are. */
   private mostTelling(): Field {
@@ -232,6 +254,7 @@ export class Readings {
     if (old === page) return;
     const way = this.field && ALL_FIELDS.indexOf(field) < ALL_FIELDS.indexOf(this.field) ? -1 : 1;
     this.field = field;
+    this.writePage(field);
     if (old) {
       old.node.classList.add('leaving');
       old.node.inert = true;

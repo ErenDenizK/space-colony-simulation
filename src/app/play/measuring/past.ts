@@ -230,9 +230,13 @@ export class Past {
     return line.slice(0, upTo(line, day, dayOf));
   }
 
-  /** The same for something that the record knows of any day, so that it begins at the landing. */
+  /**
+   * The same for something that the record knows of any day. So it begins at the landing, and ends
+   * with the shown day itself.
+   */
   dailyLineOf(name: string, day: number, on: (day: number) => number): readonly Point[] {
-    return this.lineOf(name, day, (sample) => on(sample.day), on(0));
+    const line = this.lineOf(name, day, (sample) => on(sample.day), on(0));
+    return line.at(-1)!.day < day ? [...line, { day, value: on(day) }] : line;
   }
 
   // -------------------------------------------------------------------------

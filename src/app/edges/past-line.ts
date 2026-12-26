@@ -91,8 +91,9 @@ export class PastLine {
     if (shown === this.drawn) return;
     this.drawn = shown;
     const [low, high] = rangeOf([past, other], 0, look.fits);
+    const reach = look.fits ? width : width - ROOM;
     const point = ({ day, value }: Past[number]): [number, number] => [
-      (Math.min(day, last) / last) * (width - ROOM),
+      (Math.min(day, last) / last) * reach,
       height - 1 - ((value - low) / (high - low)) * (height - 1 - ROOM),
     ];
     const path = (values: Past): string =>

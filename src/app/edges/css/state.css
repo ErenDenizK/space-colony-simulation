@@ -93,6 +93,11 @@
   overflow: hidden;
 }
 
+/* On its own ground, a number needs its own width. */
+.reading-key.worrying b::before {
+  display: none;
+}
+
 .unit {
   font-weight: 460;
   color: var(--quiet);

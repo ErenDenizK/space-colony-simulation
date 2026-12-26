@@ -226,6 +226,14 @@
   color: inherit;
 }
 
+.reading-cell:disabled .value {
+  color: inherit;
+}
+
+.pulled .key:active {
+  background: none;
+}
+
 /* Its past lies under the words like a line that somebody has drawn by hand. */
 .reading-cell .past {
   position: absolute;

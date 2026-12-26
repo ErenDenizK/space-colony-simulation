@@ -25,7 +25,7 @@ function seenOf(past: Past): Past {
   const [first] = past;
   if (!first) return past;
   const known = longest.get(first);
-  if (known && known.length >= past.length) return known;
+  if (known && known.at(-1)!.day >= past.at(-1)!.day) return known;
   longest.set(first, past);
   return past;
 }
@@ -179,18 +179,22 @@ export class ReadingCell {
   private readonly line = new PastLine({ width: CELL_LINE, height: 8 });
   private readonly value = new Value(true);
 
-  constructor(name: MeasureName, act: () => void) {
+  /** `label` stands there until something is measured. */
+  constructor(name: MeasureName, label: string, act: () => void) {
     this.node = key({ class: 'reading-cell', data: { cell: name }, act });
+    say(this.label, label);
     this.node.append(this.line.node, this.label, this.value.node);
   }
 
-  write({ now, other, seen, otherSeen }: Shown): void {
+  /** Its line is only drawn where somebody sees it. */
+  write({ now, other, seen, otherSeen }: Shown, isSeen: boolean): void {
     say(this.label, now.label);
     this.value.write(now, other);
-    this.line.show(now.past, other?.past, {
-      until: Math.max(seen.at(-1)?.day ?? 1, otherSeen.at(-1)?.day ?? 1),
-      fits: true,
-    });
+    if (isSeen)
+      this.line.show(now.past, other?.past, {
+        until: Math.max(seen.at(-1)?.day ?? 1, otherSeen.at(-1)?.day ?? 1),
+        fits: true,
+      });
     markTrouble(this.node, now);
     this.node.disabled = false;
   }
