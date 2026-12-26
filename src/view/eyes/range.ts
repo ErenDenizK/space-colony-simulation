@@ -17,7 +17,7 @@ const LEAST_RANGE = 6;
  * Shares of the picture that may be pure black or white. Something hot that comes into view reaches
  * them one after the other, so the range opens step by step and never jumps.
  */
-const BLACK = [0.01, 0.06] as const;
+const BLACK = [0.003, 0.03] as const;
 const WHITE = [0.001, 0.012] as const;
 const STAGES = 24;
 /** Share of the grays that go evenly over all temperatures, so that a stove differs from a face. */
