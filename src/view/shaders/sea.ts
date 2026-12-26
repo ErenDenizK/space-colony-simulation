@@ -607,12 +607,13 @@ vec2 aroundStones(vec2 at, vec2 ahead, float since, float tall) {
 /** The sea at its edge: waves arrive, break, climb the beach, and leave it wet. */
 Shore shoreAt(vec2 at, float lift, vec4 coast, vec2 fall, float edge, float away, vec3 eye) {
   float sea = coast.x;
-  // The map knows which bays the waves reach. Beyond it, only the way that the beach faces tells.
+  // The map knows which bays the waves reach. Beyond it, only the way that the beach faces tells. The
+  // film sees no such beach from nearby and keeps the waves that it has.
   float steep = length(fall);
   float faces = dot(fall, uPlane.xy) / max(steep * length(uPlane.xy), 1e-9);
   // Triangles are large there. One that lies nearly flat in the water is no shelf but a gap in what
   // is known, and waves all over it would show its outline.
-  coast.z *= mix(1.0, smoothstep(-0.4, 0.4, faces) * smoothstep(0.1, 0.5, steep / max(uRun.w, 1e-3)), coast.w);
+  if (uFree.w > 0.0) coast.z *= mix(1.0, smoothstep(-0.4, 0.4, faces) * smoothstep(0.1, 0.5, steep / max(uRun.w, 1e-3)), coast.w);
   float reach = coast.z;
   float depth = max(-sea, 0.0);
   Shore shore = Shore(sea, depth, 0.0, 0.0, 0.0, vec2(0.0), 0.0, 0.0, 0.0, freeSwell(depth, coast), 0.0, 0.0);
@@ -632,7 +633,10 @@ Shore shoreAt(vec2 at, float lift, vec4 coast, vec2 fall, float edge, float away
   coast.y += (noiseAt(vec3(at.x / 23.0, uCaps.w, at.y / 23.0), middle / 23.0).r - 0.5) * 0.05 + (torn - 0.5) * 0.02;
   float pushed = pushedUp(depth, reach);
   Roll roll = rollAt(at, depth + pushed, coast.y, reach, narrow);
-  float seen = 1.0 - smoothstep(0.25, 0.6, narrow);
+  // Waves that come in at a slant break in short pieces, one like the other. From far away, a row of
+  // them would look like the teeth of a comb, so there it turns into an even line earlier.
+  float slanted = uFree.w > 0.0 ? coast.w * smoothstep(0.95, 0.6, faces) : 0.0;
+  float seen = 1.0 - smoothstep(0.25, 0.6, narrow * (1.0 + 5.0 * slanted));
   float seconds = uPlane.z;
 
   // Water that has just broken is a white wall with a carpet of foam behind it.
@@ -660,6 +664,8 @@ Shore shoreAt(vec2 at, float lift, vec4 coast, vec2 fall, float edge, float away
   // Lines narrower than a pixel turn into an even, faint white.
   float ends = 1.1 * uTrain.w;
   float mean = 0.3 * reach * clamp((min(depth + 0.5 * edge, ends) - max(depth - 0.5 * edge, 0.0)) / edge, 0.0, 1.0);
+  // Beyond the map the bottom has corners, and an even band down to one depth would show them.
+  if (uFree.w > 0.0) mean *= mix(1.0, 2.0 * pow(clamp(1.0 - depth / ends, 0.0, 1.0), 2.0), coast.w);
   shore.foam = mix(mean, foam, seen);
   shore.slope = -roll.rise * march * seen;
   shore.slope *= min(1.0, 1.6 / max(length(shore.slope), 1e-3));
