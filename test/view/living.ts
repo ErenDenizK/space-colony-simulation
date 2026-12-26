@@ -237,8 +237,8 @@ export class Watcher {
     const now = numbersOf(this.living);
     const people = new Map(this.living.people.map((one) => [one.figure, one]));
     if (this.before) {
-      for (const key of new Set([...this.before.keys(), ...now.keys()]))
-        this.compare(key, this.before.get(key), now.get(key));
+      for (const [key, is] of now) this.compare(key, this.before.get(key), is);
+      for (const [key, was] of this.before) if (!now.has(key)) this.compare(key, was, undefined);
       this.comparePeople(people);
     }
     this.before = now;
@@ -250,6 +250,7 @@ export class Watcher {
   }
 
   private compare(key: string, was: number | undefined, is: number | undefined): void {
+    if (was === is) return;
     const [name] = key.split(' ') as [string];
     // Under a cloth, the ground is leveled for whatever rises there.
     if (name === 'ground' && (was === undefined || is === undefined)) return;
@@ -296,34 +297,50 @@ const waysOut = oncePerPlan(({ placements }) =>
 const doorsOf = ({ colony, told }: Living): (readonly [number, number])[] =>
   waysOut(colony.plan).flatMap((ways, row) => (told.growth[row]! > 0 ? ways : []));
 
-/** Nothing that stands ever moves, so its place says which one it is. */
-const placesOf = oncePerPlan(({ placements }) => {
+/** Nothing that stands ever moves, so its place says which one it is. With what is always noted. */
+const keysOf = oncePerPlan(({ placements }) => {
   const count = new Map<string, number>();
   return placements.map(({ kind, x, z }) => {
     const place = `${kind} ${x.toFixed(2)} ${z.toFixed(2)}`;
     const nth = count.get(place) ?? 0;
     count.set(place, nth + 1);
-    return `${place} ${nth}`;
+    const name = `${place} ${nth}`;
+    return { name, risen: `risen ${name}`, ground: `ground ${name}` };
   });
 });
 
-/** Every number that the picture is told, called by what it is about and never by a row. */
+/** Height that was added to or taken from the ground below everything, by row. */
+let leveled: { settling: Settling | null; plan: SettlementPlan; lifts: number[] } | null = null;
+function groundsOf({ colony: { plan }, told: { settling } }: Living): readonly number[] {
+  if (leveled?.settling !== settling || leveled.plan !== plan) {
+    const pads = settling?.pads ?? [];
+    const lifts = plan.placements.map(({ x, z }) => padLift(pads, x, z));
+    leveled = { settling, plan, lifts };
+  }
+  return leveled.lifts;
+}
+
+/**
+ * Every number that the picture is told, called by what it is about and never by a row. What is not
+ * there counts as 0.
+ */
 function numbersOf(living: Living): Numbers {
   const { colony, told } = living;
   const numbers = new Map<string, number>();
-  const names = placesOf(colony.plan);
-  const groundAt = padLift.bind(null, told.settling?.pads ?? []);
+  const keys = keysOf(colony.plan);
+  const grounds = groundsOf(living);
   colony.plan.placements.forEach((p, row) => {
-    const name = names[row]!;
+    const { name, risen, ground } = keys[row]!;
     // The walls behind a closed cloth change at once, and only the work on them goes on evenly.
     const shown = isCovered(p.kind) ? living.risenAt(row) : told.growth[row]!;
     if (shown <= 0) return;
     const drawn = told.placements[row]!;
-    numbers.set(`risen ${name}`, shown);
-    numbers.set(`wreck ${name}`, wreckIn(told.wear[row]!));
-    numbers.set(`wreck ${name} apart`, isTakenApart(told.marks[row]!) ? 0.05 : 0);
-    numbers.set(`lean ${name}`, drawn.roll ?? 0);
-    if (shown >= 1) numbers.set(`ground ${name}`, groundAt(p.x, p.z));
+    numbers.set(risen, shown);
+    const wreck = wreckIn(told.wear[row]!);
+    if (wreck > 0) numbers.set(`wreck ${name}`, wreck);
+    if (isTakenApart(told.marks[row]!)) numbers.set(`wreck ${name} apart`, 0.05);
+    if (drawn.roll) numbers.set(`lean ${name}`, drawn.roll);
+    if (shown >= 1) numbers.set(ground, grounds[row]!);
     for (let lamp = 0; lamp < MAX_LAMPS; lamp += 1) {
       const light = told.lights[row * MAX_LAMPS + lamp]!;
       if (light > 0) numbers.set(`lamp ${name} ${lamp}`, light);
