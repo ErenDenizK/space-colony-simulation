@@ -77,15 +77,14 @@ const BLANKETS = [
 ] as const;
 
 /** What five people keep in a room for some months: bunks, a table, and what they hung up. */
-export function addCabin(
-  parts: PartBin,
-  veils: Veils,
-  slice: Slice,
-  random: () => number,
-): void {
+export function addCabin(parts: PartBin, veils: Veils, slice: Slice, random: () => number): void {
   const { room, height, shape, floor } = slice;
   addSliceWalls(parts, slice, {
-    wall: blend(PALETTE.lining, [PALETTE.linen, PALETTE.canvas, PALETTE.clay][Math.floor(random() * 3)]!, 0.22),
+    wall: blend(
+      PALETTE.lining,
+      [PALETTE.linen, PALETTE.canvas, PALETTE.clay][Math.floor(random() * 3)]!,
+      0.22,
+    ),
   });
   const at = placeIn(slice);
   const pick = (): Color => BLANKETS[Math.floor(random() * BLANKETS.length)]!;
@@ -130,7 +129,9 @@ export function addCabin(
   const out = outward(middle);
   const right = new Vector3(out.z, 0, -out.x);
   const wall = (x: number, y: number, z: number): [number, number, number] => {
-    const p = at(0.5, 0, 0).addScaledVector(right, x).addScaledVector(out, z + 0.06);
+    const p = at(0.5, 0, 0)
+      .addScaledVector(right, x)
+      .addScaledVector(out, z + 0.06);
     return [p.x, floor + y, p.z];
   };
   const turn: [number, number, number] = [0, middle, 0];

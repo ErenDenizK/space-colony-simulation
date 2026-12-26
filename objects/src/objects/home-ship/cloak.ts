@@ -29,8 +29,7 @@ export class MovedBin extends PartBin {
   }
 }
 
-export const outward = (angle: number): Vector3 =>
-  new Vector3(Math.sin(angle), 0, Math.cos(angle));
+export const outward = (angle: number): Vector3 => new Vector3(Math.sin(angle), 0, Math.cos(angle));
 
 /** A piece of the cloak in the space of its foot: y = 0 there, and the mast at x = z = 0. */
 export class Shape {
@@ -131,7 +130,9 @@ export function addCloak(parts: PartBin, options: CloakOptions): Skin {
   const { shape, belts, solids, ports, wear, random, detail = 1 } = options;
   const { lobes, height } = shape;
   const heights = [0, ...belts.flatMap((y, i) => [y, (y + (belts[i + 1] ?? height)) / 2]), height];
-  const seams = [...new Set(heights)].sort((a, b) => a - b).filter((y, i, all) => i === 0 || y - all[i - 1]! > 0.3);
+  const seams = [...new Set(heights)]
+    .sort((a, b) => a - b)
+    .filter((y, i, all) => i === 0 || y - all[i - 1]! > 0.3);
   if (seams.at(-1)! < height) seams[seams.length - 1] = height;
   const patches = patchesOf(shape, options, ports);
   // Every cushion was sewn from its own roll, and each has faded in its own way since.
@@ -151,7 +152,8 @@ export function addCloak(parts: PartBin, options: CloakOptions): Skin {
       const cloth = blend(PALETTE.canvas, PALETTE.canvasSoil, 0.04 + (0.1 + 0.22 * wear) * roll);
       // Water that ran down from the belts has left a paler and a darker side.
       const run = 0.5 + 0.5 * Math.sin(point.x * 9 + point.z * 7 + lobe);
-      const below = 1 - smoothstep(0, 0.8, seams[Math.min(seams.length - 1, row + 1)]! - s * height);
+      const below =
+        1 - smoothstep(0, 0.8, seams[Math.min(seams.length - 1, row + 1)]! - s * height);
       return blend(cloth, PALETTE.canvasSoil, wear * 0.3 * run * below);
     },
   });
@@ -175,7 +177,10 @@ function addBelt(parts: PartBin, skin: Skin, shape: Shape, y: number): void {
   const around = shape.lobes * 4;
   const s = y / shape.height;
   const row = (lift: number, up: number): Vector3[] =>
-    Array.from({ length: around }, (_, i) => skin.at(i / around, s + up / shape.height, lift).point);
+    Array.from(
+      { length: around },
+      (_, i) => skin.at(i / around, s + up / shape.height, lift).point,
+    );
   parts.add(
     'canvas',
     gridSurface([row(-0.03, -0.075), row(0.016, -0.065), row(0.016, 0.065), row(-0.03, 0.075)], {
@@ -189,7 +194,11 @@ function addBelt(parts: PartBin, skin: Skin, shape: Shape, y: number): void {
 function addPatch(parts: PartBin, skin: Skin, shape: Shape, patch: Patch): void {
   const { lobe, low, high, width, color } = patch;
   const at = (u: number, v: number, lift: number): Spot =>
-    skin.at((lobe + 0.5 + (u - 0.5) * width) / shape.lobes, lerp(low, high, v) / shape.height, lift);
+    skin.at(
+      (lobe + 0.5 + (u - 0.5) * width) / shape.lobes,
+      lerp(low, high, v) / shape.height,
+      lift,
+    );
   const steps = Array.from({ length: 7 }, (_, i) => i / 6);
   parts.add(
     'canvas',

@@ -13,20 +13,30 @@ export const mastSpace =
 
 export interface MastOptions {
   at: MastSpace;
-  foot: number;
   top: number;
   /** Where ropes from the end of the jib go, and those from the arm at the side of the head. */
   stays: readonly Vector3[];
   sideStays: readonly Vector3[];
+  /** Length of the jib, as a share of the usual one. */
+  jibShare?: number;
   /** Heights at which brackets of this length tie it to the wall in front of it. */
   brackets?: { heights: readonly number[]; reach: number };
 }
 
 /** Two dark rails with a ladder between them. Everything that people sleep in hangs from its head. */
-export function addMast(parts: PartBin, { at, foot, top, stays, sideStays, brackets }: MastOptions): void {
+export function addMast(
+  parts: PartBin,
+  { at, top, stays, sideStays, jibShare = 1, brackets }: MastOptions,
+): void {
   const turn: [number, number, number] = [0, BELLY_ANGLE, 0];
-  const box = (size: [number, number, number], x: number, y: number, z: number, radius = 0): ReturnType<typeof softBox> =>
-    softBox(size, at(x, y, z).toArray(), radius, turn);
+  const box = (
+    size: [number, number, number],
+    x: number,
+    y: number,
+    z: number,
+    radius = 0,
+  ): ReturnType<typeof softBox> => softBox(size, at(x, y, z).toArray(), radius, turn);
+  const foot = 0;
   const height = top - foot;
   const middle = foot + height / 2;
   const worn = blend(PALETTE.shellDark, PALETTE.fitting, 0.4);
@@ -57,7 +67,7 @@ export function addMast(parts: PartBin, { at, foot, top, stays, sideStays, brack
 
   // The head: a cap with sheaves, and a jib that spreads the stays and lifts loads to the door.
   parts.add('hard', box([0.8, 0.5, 0.74], 0, top - 0.1, 0, 0.06), PALETTE.shellDark);
-  const jib = at(JIB.across, top + JIB.up, JIB.out);
+  const jib = at(JIB.across, top + JIB.up * jibShare, JIB.out * jibShare);
   const root = at(0, top - 0.05, 0.25);
   parts.add('hard', rod(root, jib, 0.085, 8), PALETTE.shellDark);
   parts.add(
@@ -67,8 +77,29 @@ export function addMast(parts: PartBin, { at, foot, top, stays, sideStays, brack
   );
   const arm = at(ARM.across, top + ARM.up, ARM.out);
   parts.add('hard', rod(at(0, top + ARM.up, 0), arm, 0.055, 7), PALETTE.shellDark);
-  parts.add('fittings', rod(at(0, top - 1.2, 0), arm.clone().lerp(root, 0.3), 0.02, 5), PALETTE.steel);
-  parts.add('fittings', turned([[0.05, -0.05], [0.17, -0.05], [0.13, 0], [0.17, 0.05], [0.05, 0.05]], [0, 0, 0], 14).rotateX(Math.PI / 2).rotateY(BELLY_ANGLE + Math.PI / 2).translate(jib.x, jib.y - 0.12, jib.z), PALETTE.steel);
+  parts.add(
+    'fittings',
+    rod(at(0, top - 1.2, 0), arm.clone().lerp(root, 0.3), 0.02, 5),
+    PALETTE.steel,
+  );
+  parts.add(
+    'fittings',
+    turned(
+      [
+        [0.05, -0.05],
+        [0.17, -0.05],
+        [0.13, 0],
+        [0.17, 0.05],
+        [0.05, 0.05],
+      ],
+      [0, 0, 0],
+      14,
+    )
+      .rotateX(Math.PI / 2)
+      .rotateY(BELLY_ANGLE + Math.PI / 2)
+      .translate(jib.x, jib.y - 0.12, jib.z),
+    PALETTE.steel,
+  );
   const hook = jib.clone().setY(jib.y - 1.7);
   parts.add('canvas', rope([jib.clone().setY(jib.y - 0.2), hook], 0.014, 4), PALETTE.rope);
   parts.add('hard', softBox([0.16, 0.3, 0.12], hook.toArray(), 0.03, turn), PALETTE.accent);
@@ -76,7 +107,17 @@ export function addMast(parts: PartBin, { at, foot, top, stays, sideStays, brack
   parts.add('fittings', rod(at(-0.3, top, 0), at(-0.3, top + 2.1, 0), 0.016, 5), PALETTE.steel);
   parts.add(
     'hard',
-    turned([[0.02, 0], [0.24, 0.05], [0.42, 0.17], [0.4, 0.18], [0.02, 0.05]], [0, 0, 0], 18)
+    turned(
+      [
+        [0.02, 0],
+        [0.24, 0.05],
+        [0.42, 0.17],
+        [0.4, 0.18],
+        [0.02, 0.05],
+      ],
+      [0, 0, 0],
+      18,
+    )
       .rotateX(0.9)
       .rotateY(BELLY_ANGLE + 2.4)
       .translate(...at(0.3, top + 0.55, -0.1).toArray()),

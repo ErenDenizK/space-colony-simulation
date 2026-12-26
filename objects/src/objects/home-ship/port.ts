@@ -37,7 +37,6 @@ export interface Port extends PortPlan {
 }
 
 const FRAME = 0.17;
-const DEEP = 1.5;
 
 /** Radius of the corners of an opening, one third of its shorter side. */
 const cornerOf = (width: number, height: number): number => Math.min(width, height) * 0.32;
@@ -51,7 +50,9 @@ export function portAt(shape: Shape, plan: PortPlan): Port {
   const middle = shape.at(turn, y);
   // The sleeve ends where it stands clear of the cloth, which leans out toward the ground.
   const reach = (at: number): number => shape.at(turn, at).sub(middle).dot(out);
-  const front = Math.max(reach(y - height / 2 - FRAME), reach(y + height / 2 + FRAME)) + 0.17 + stand;
+  const [low, high] = [reach(y - height / 2 - FRAME), reach(y + height / 2 + FRAME)];
+  const front = Math.max(low, high) + 0.17 + stand;
+  const deep = 0.6 + stand + Math.abs(low - high);
   const origin = middle.addScaledVector(out, front);
   const [halfX, halfY] = [width / 2 + FRAME - 0.012, height / 2 + FRAME - 0.012];
   const radius = cornerOf(width, height) + FRAME * 0.8;
@@ -59,7 +60,7 @@ export function portAt(shape: Shape, plan: PortPlan): Port {
   return {
     ...plan,
     angle,
-    deep: 0.62 + stand,
+    deep,
     space: (x, up, z) =>
       origin
         .clone()
@@ -72,7 +73,7 @@ export function portAt(shape: Shape, plan: PortPlan): Port {
       const qy = Math.abs(from.y) - halfY + radius;
       const z = from.dot(out);
       const round = Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0);
-      return Math.max(round - radius, -DEEP - stand - z, z);
+      return Math.max(round - radius, -deep - 1 - z, z);
     },
   };
 }
@@ -192,13 +193,26 @@ function addLid(parts: PartBin, port: Port, room: string, paint: Color, raised: 
   );
   parts.add(
     room,
-    profileRing(shape, [[-0.02, 0], [-0.05, 0.012]], onLid, { capEnd: true, orient: false }),
+    profileRing(
+      shape,
+      [
+        [-0.02, 0],
+        [-0.05, 0.012],
+      ],
+      onLid,
+      { capEnd: true, orient: false },
+    ),
     PALETTE.lining,
   );
   for (const side of [-1, 1])
     parts.add(
       'fittings',
-      rod(space(side * (w / 2 - 0.03), -height * 0.1, 0.01), onLid(side * (w / 2 - 0.03), -h * 0.18, 0), 0.011, 5),
+      rod(
+        space(side * (w / 2 - 0.03), -height * 0.1, 0.01),
+        onLid(side * (w / 2 - 0.03), -h * 0.18, 0),
+        0.011,
+        5,
+      ),
       PALETTE.steel,
     );
 }

@@ -18,3 +18,10 @@ export const upright = (
       { closed: true },
     ),
   );
+
+/** Where somebody can be, on the floor below them, and the way they face. */
+export interface Spot {
+  at: Vector3;
+  heading: number;
+  seated: boolean;
+}

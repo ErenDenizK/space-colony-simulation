@@ -86,7 +86,7 @@ export interface Cloak {
   decks: readonly Deck[];
 }
 
-const deck = (floor: number, cabins: number): Deck => ({ floor, height: 2.38, cabins });
+const deck = (floor: number, cabins: number, height = 2.38): Deck => ({ floor, height, cabins });
 
 /** The cabins that every ship is made of. Each piece has eight, one for each of its lamps. */
 export const CLOAKS = {
@@ -103,16 +103,39 @@ export const CLOAKS = {
 export type CloakName = keyof typeof CLOAKS;
 export const cloakHeight = ({ from, to }: Cloak): number => to - from;
 
-/** The room for everybody, with the kitchen, below the cabins. */
-export const COMMON = {
-  /** Its foot is the ring that the whole cloak hangs on. */
-  from: -8.55,
-  to: -5.4,
-  lobes: 32,
-  decks: [{ floor: 0.12, height: 2.82, cabins: 0 }],
+/** Rooms for everybody, with the kitchen, below the cabins. The ring at their foot carries all. */
+export const COMMONS = {
+  /** Below the wide cabins. */
+  large: { from: -8.55, to: -5.4, lobes: 32, decks: [deck(0.12, 0, 2.82)] },
+  /** Below the narrow ones. */
+  small: { from: -3.1, to: 0, lobes: 24, decks: [deck(0.12, 0, 2.76)] },
+} as const satisfies Record<string, Cloak>;
+export type CommonName = keyof typeof COMMONS;
+
+/** The whole cloak of the ship for 12: one room for all, and three cabins above it. */
+export const TENT = {
+  from: 2.65,
+  to: 10.9,
+  lobes: 18,
+  decks: [deck(0.12, 0), deck(0.12 + PITCH_METERS, 3)],
 } as const satisfies Cloak;
 
-/** The hold of the ship for 80: a hard crate on four legs. */
+export interface HoldPlan {
+  width: number;
+  depth: number;
+  bottom: number;
+  top: number;
+  floor: number;
+  radius: number;
+  /** The wide door. Its leaf is the ramp, so both have one size. */
+  door: { x: number; width: number; height: number; radius: number };
+  /** Where people walk in and out, unless they do that elsewhere. */
+  lock: { x: number; width: number; height: number } | null;
+  /** How far the wall with the doors stands behind the front lip. */
+  set: number;
+}
+
+/** The hard crates that hold what a colony begins with. All measures but the width are the same. */
 export const HOLD = {
   width: 9.4,
   depth: 9.4,
@@ -120,26 +143,208 @@ export const HOLD = {
   top: 6.2,
   floor: 1.4,
   radius: 0.9,
-  /** The wide door. Its leaf is the ramp, so both have one size. */
   door: { x: -1.25, width: 4.2, height: 4.2, radius: 0.5 },
-  /** Where people walk in and out. */
   lock: { x: 2.55, width: 1.02, height: 1.96 },
-  /** How far the wall with both doors stands behind the front lip. */
   set: 0.4,
-} as const;
+} as const satisfies HoldPlan;
+export const NARROW_HOLD = {
+  ...HOLD,
+  width: 6.5,
+  door: { ...HOLD.door, x: 0.3 },
+  lock: null,
+} as const satisfies HoldPlan;
 /** The stair at the door that people use. */
 export const STAIR = { landing: 1.25, treads: 7, run: 0.27, width: 1.2 } as const;
-/** Middle of the mast of the ship for 80, and its top. */
-export const MAST = { x: -5.2, z: -2.41, top: 28.3 } as const;
 /**
  * Where ropes leave the masthead, from the middle of its top: across, up, and toward the cloak. The
  * jib and the arm hold them clear of the cloth and of its windows.
  */
 export const JIB = { across: -0.2, up: 1.3, out: 5.4 } as const;
 export const ARM = { across: -1.8, up: -0.2, out: 0.25 } as const;
-/** Height of the ring that the cloak hangs from. */
-export const RING_METERS = 6.55;
-/** Four tanks beside the hold. Each has its engine below it and its leg on the outside. */
-export const PODS = { x: 5.54, z: 3.75, radius: 0.76, bottom: 1.75, top: 6.05 } as const;
-/** Where the feet stand. */
-export const FEET = { x: 8.5, z: 7.1 } as const;
+export const POD_RADIUS = 0.76;
+
+/** Height of the ring of a cloak that stands on the ground. Its floor is that of a hold. */
+export const LOW_RING_METERS = HOLD.floor - 0.12;
+
+/** One mast with its cloak. */
+export interface TowerPlace {
+  /** Middle of the mast. */
+  x: number;
+  z: number;
+  /** Top of the mast. */
+  top: number;
+  /** Height of the ring at the foot of the cloak. */
+  ring: number;
+  common: CommonName;
+  /** Pieces with cabins on the common room, from below. */
+  cloaks: readonly CloakName[];
+}
+
+export interface ShipPlan {
+  /** Middle of the hold. A ship without one carries its load below its umbrella. */
+  hold: { x: number } | null;
+  towers: readonly TowerPlace[];
+}
+
+/** Height of the mast above the point of its cloak. */
+const HEAD_METERS = 2.3;
+
+function tower(
+  [x, z]: readonly [number, number],
+  ring: number,
+  common: CommonName,
+  cloaks: readonly CloakName[],
+): TowerPlace {
+  const tall = [COMMONS[common], ...cloaks.map((name) => CLOAKS[name])];
+  const top = tall.reduce((sum, cloak) => sum + cloakHeight(cloak), ring + HEAD_METERS);
+  return { x, z, top, ring, common, cloaks };
+}
+
+const TALL = tower([-5.2, -2.41], 6.55, 'large', ['wide', 'narrow']);
+
+/**
+ * How the ship grows. What a crew needs more is not a wider room but one more mast, and where the
+ * cloak stands gives each ship its own outline: for 12 it is the ship, for 36 it stands beside the
+ * hold as a house beside its crate, for 80 on it, and for 200 two lower ones lean against that.
+ */
+export const SHIPS = {
+  12: {
+    hold: null,
+    towers: [
+      { x: -4.083, z: -1.892, top: 11.85, ring: LOW_RING_METERS, common: 'small', cloaks: [] },
+    ],
+  },
+  36: { hold: { x: -4.6 }, towers: [tower([-0.75, -1], LOW_RING_METERS, 'small', ['narrow'])] },
+  80: { hold: { x: 0 }, towers: [TALL] },
+  200: {
+    hold: { x: 0 },
+    towers: [
+      TALL,
+      tower([9.185, -3.88], LOW_RING_METERS, 'large', ['wide', 'narrow']),
+      tower([23.27, -1.29], LOW_RING_METERS, 'small', ['narrow']),
+    ],
+  },
+} as const satisfies Record<number, ShipPlan>;
+export type ShipSize = keyof typeof SHIPS;
+export const SHIP_SIZES: readonly ShipSize[] = [12, 36, 80, 200];
+
+/** Air for one deck, in cubic meters: what is between the well and the lining. */
+function airOf({ from, decks }: Cloak): number {
+  let air = 0;
+  for (const { floor, height } of decks) {
+    const steps = 12;
+    for (let i = 0; i < steps; i += 1) {
+      const radius = radiusAt(from + floor + ((i + 0.5) / steps) * height) - WALL_METERS;
+      air += (Math.PI * (radius ** 2 - WELL_METERS ** 2) * height) / steps;
+    }
+  }
+  return air;
+}
+
+/** People that a ship has beds for. */
+export function bedsOf(size: ShipSize): number {
+  if (size === 12) return 12;
+  const cabins = SHIPS[size].towers.flatMap(({ cloaks }) =>
+    cloaks.flatMap((name) => CLOAKS[name].decks.map((one) => one.cabins)),
+  );
+  return cabins.reduce((sum, count) => sum + count, 0) * CABIN_PEOPLE;
+}
+
+/** Air in the rooms that people live in, in cubic meters. The hold is not one of them. */
+export function airIn(size: ShipSize): number {
+  if (size === 12) return airOf(TENT);
+  return SHIPS[size].towers.reduce(
+    (sum, { common, cloaks }) =>
+      sum + airOf(COMMONS[common]) + cloaks.reduce((more, name) => more + airOf(CLOAKS[name]), 0),
+    0,
+  );
+}
+
+/** The smallest ship with a bed for everybody, or the largest one. */
+export const shipFor = (people: number): ShipSize =>
+  SHIP_SIZES.find((size) => bedsOf(size) >= people) ?? 200;
+
+/** Where the room with the load stands along x. It was drawn for the ship for 80. */
+export function cargoAside(size: ShipSize): number {
+  const { hold } = SHIPS[size];
+  if (!hold || size !== 36) return 0;
+  return hold.x + NARROW_HOLD.door.x - HOLD.door.x;
+}
+
+export interface LoadingPlace {
+  /** Middle of the way for the load: where it leaves the floor, and where it reaches the ground. */
+  from: Place;
+  to: Place;
+  /** Where crates are put down first, clear of the ramp, of the stair, and of the legs. */
+  crates: readonly Place[];
+}
+type Place = readonly [x: number, y: number, z: number];
+
+/** Where people work who unload a ship, in its own space. */
+export function loadingOf(size: ShipSize): LoadingPlace {
+  if (size === 12)
+    // Its load has stood on the ground since the landing, below the umbrella behind the door.
+    return {
+      from: [5.4, 0, -2],
+      to: [7.9, 0, -2],
+      crates: [
+        [9.6, 0, -1.2],
+        [9.6, 0, -3],
+        [11.3, 0, -2],
+      ],
+    };
+  const [front, x] = [
+    HOLD.depth / 2,
+    size === 36 ? SHIPS[36].hold.x + NARROW_HOLD.door.x : HOLD.door.x,
+  ];
+  const reach = Math.sqrt(HOLD.door.height ** 2 - HOLD.floor ** 2);
+  const foot = front + reach + 0.1;
+  return {
+    from: [x, HOLD.floor, front],
+    to: [x, 0, foot],
+    crates: [
+      [x - 1.1, 0, foot + 1.9],
+      [x - 3, 0, foot + 1.4],
+      [x - 2.2, 0, foot + 3.5],
+    ],
+  };
+}
+
+/** One object that a ship is made of, and where it stands in the space of the whole. */
+export interface ShipPart {
+  id: string;
+  at: Place;
+}
+
+/** Steps from a full hold to an empty one, and of the load that stands below the smallest ship. */
+export const CARGO_STEPS = 6;
+export const YARD_STEPS = 4;
+
+/**
+ * All objects of a ship. `unloaded` goes from 0 to 1. Every one of them faces the same way, and each
+ * keeps its place when the load goes or when the cloth has been patched.
+ */
+export function shipParts(
+  size: ShipSize,
+  { unloaded = 0, worn = false }: { unloaded?: number; worn?: boolean } = {},
+): ShipPart[] {
+  const cloth = (id: string): string => (worn ? `${id}-worn` : id);
+  const step = (steps: number): number =>
+    Math.round(Math.min(1, Math.max(0, unloaded)) * (steps - 1));
+  const parts: ShipPart[] =
+    size === 200
+      ? [80, 'wings'].map((name) => ({ id: cloth(`home-ship-${name}`), at: [0, 0, 0] }))
+      : [{ id: cloth(`home-ship-${size}`), at: [0, 0, 0] }];
+  for (const { x, z, ring, common, cloaks } of SHIPS[size].towers) {
+    let foot = ring + cloakHeight(COMMONS[common]);
+    for (const name of cloaks) {
+      parts.push({ id: cloth(`home-ship-${name}`), at: [x, foot, z] });
+      foot += cloakHeight(CLOAKS[name]);
+    }
+  }
+  if (size !== 12)
+    parts.push({ id: `home-ship-hold-${step(CARGO_STEPS)}`, at: [cargoAside(size), 0, 0] });
+  else if (step(YARD_STEPS) < YARD_STEPS - 1)
+    parts.push({ id: `home-ship-yard-${step(YARD_STEPS)}`, at: [0, 0, 0] });
+  return parts;
+}

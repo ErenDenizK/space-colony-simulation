@@ -1,60 +1,115 @@
 import { Color, DoubleSide, Group, type Object3D, Vector3 } from 'three';
 import type { BuildContext, ColonyObject, Lamp, ObjectDefinition } from '../../contract';
-import { PartBin } from '../../kit/shapes';
-import { addBerths, type Lit, type Pane } from './berths';
-import { addCargo } from './cargo';
-import { addHull } from './hull';
-import { CLOAKS, cloakHeight, COMMON, MAST, RING_METERS } from './plan';
-import { Veils } from './veils';
 import type { Leaf } from '../../kit/hall/door';
+import { PartBin } from '../../kit/shapes';
+import { contactMesh } from '../../kit/soft-parts';
+import { addBerths, BERTHS } from './berths';
+import { addCargo, addYard, cargoSpots } from './cargo';
+import { addHull, type Piece } from './hull';
+import {
+  CARGO_STEPS,
+  cargoAside,
+  type CloakName,
+  cloakHeight,
+  CLOAKS,
+  COMMONS,
+  SHIP_SIZES,
+  SHIPS,
+  type ShipSize,
+  YARD_STEPS,
+} from './plan';
+import { Veils } from './veils';
 
 const WARM = new Color(1, 0.72, 0.42);
 const NEUTRAL = new Color(1, 0.9, 0.76);
 
-export interface ShipDescription {
-  lamps: Lit[];
-  panes: Pane[];
-}
-const descriptions = new WeakMap<Object3D, ShipDescription>();
-export function describeShip(root: Object3D): ShipDescription {
-  const description = descriptions.get(root);
-  if (!description) throw new Error('This ship was not built here');
-  return description;
+/** The pieces that a ship is made of, by the number that the parameter `piece` has. */
+export const PIECES = ['whole', 'hull', 'wide', 'narrow', 'cargo'] as const;
+
+const descriptions = new WeakMap<Object3D, Piece>();
+
+/** What a piece tells about its lamps, windows, and door. */
+export function describeShip(root: Object3D): Piece {
+  const piece = descriptions.get(root);
+  if (!piece) throw new Error('This ship was not built here');
+  return piece;
 }
 
-function dress(parts: PartBin, veils: Veils, { surfaces, footing }: BuildContext, lampOf: (name: string) => Vector3 | undefined, wear: number, leaf?: Leaf): Group {
+interface Made {
+  parts: PartBin;
+  veils: Veils;
+  piece: Piece;
+}
+
+function dress(
+  { parts, veils, piece }: Made,
+  { surfaces, footing }: BuildContext,
+  wear: number,
+): Group {
   const root = new Group();
+  const leaf: Leaf | undefined = piece.entry?.leaf;
   const base = { vertexColors: true, color: 0xffffff, side: DoubleSide } as const;
+  const surface = (options: Parameters<typeof surfaces.createSurface>[0]) =>
+    surfaces.createSurface({ ...base, ...options });
   const add = (name: string, material: Parameters<PartBin['mesh']>[1], shadows = true): void => {
     root.add(parts.mesh(name, material, shadows));
     leaf?.dress(name, material, shadows);
   };
   for (const name of Object.keys(parts.count())) {
-    const lamp = lampOf(name);
-    if (name === 'canvas') add(name, surfaces.createSurface({ ...base, roughness: 0.86, dust: 0.16, variation: 0.12 + 0.2 * wear }));
-    else if (name === 'hard') add(name, surfaces.createSurface({ ...base, roughness: 0.62, metalness: 0.05, dust: 0.2, variation: 0.14 + 0.25 * wear }));
-    else if (name === 'fittings') add(name, surfaces.createSurface({ ...base, roughness: 0.38, metalness: 0.55, dust: 0.1 }));
+    const room = piece.rooms.find(({ mesh }) => mesh === name);
+    if (room)
+      add(
+        name,
+        surface({
+          roughness: 0.8,
+          dust: 0,
+          room: {
+            position: room.lamps[0]!,
+            color: name === 'lock' ? NEUTRAL : WARM,
+            intensity: 1,
+          },
+        }),
+      );
+    else if (name === 'canvas')
+      add(name, surface({ roughness: 0.86, dust: 0.16, variation: 0.12 + 0.2 * wear }));
+    else if (name === 'hard')
+      add(
+        name,
+        surface({ roughness: 0.62, metalness: 0.05, dust: 0.2, variation: 0.14 + 0.25 * wear }),
+      );
+    else if (name === 'fittings')
+      add(name, surface({ roughness: 0.38, metalness: 0.55, dust: 0.1 }));
     else if (name === 'glass') add(name, surfaces.createGlass({ dust: 0.1 }), false);
-    else if (name === 'ground') { if (footing !== 'deck') add(name, surfaces.ground); }
-    else if (name === 'contact') continue;
     else if (name === 'doorlamp') add(name, surfaces.createGlow(NEUTRAL, 3), false);
-    else if (lamp) add(name, surfaces.createSurface({ ...base, roughness: 0.8, dust: 0, room: { position: lamp, color: name === 'lock' ? NEUTRAL : WARM, intensity: 1 } }));
-    else throw new Error(name);
+    else if (name === 'ground') {
+      if (footing !== 'deck') add(name, surfaces.ground);
+    } else if (name === 'contact') root.add(contactMesh(parts));
+    else throw new Error(`No material for ${name}`);
   }
-  root.add(...veils.meshes(surfaces, WARM, 2.4));
+  for (const mesh of veils.meshes(surfaces, WARM, 2.4)) root.add(mesh);
   if (leaf) root.add(leaf.hinge);
+  descriptions.set(root, piece);
   return root;
 }
+
+type Build = (made: { parts: PartBin; veils: Veils }) => Piece;
 
 export const definition: ObjectDefinition = {
   id: 'home-ship',
   title: 'Ship that people live in',
   radiusMeters: 12,
-  heightMeters: 28.5,
+  heightMeters: 29.6,
   parameters: {
-    piece: { label: 'Piece: whole, hull, wide cabins, narrow cabins, cargo', min: 0, max: 4, step: 1, initial: 0 },
-    cargo: { label: 'Hold: full to empty', min: 0, max: 5, step: 1, initial: 0 },
+    crew: { label: 'For 12, 36, 80, 200', min: 0, max: 3, step: 1, initial: 2 },
+    cargo: {
+      label: 'Hold, from full to empty',
+      min: 0,
+      max: CARGO_STEPS - 1,
+      step: 1,
+      initial: 0,
+    },
     wear: { label: 'Worn', min: 0, max: 1, step: 0.05, initial: 0 },
+    piece: { label: 'Whole, or one piece', min: 0, max: PIECES.length - 1, step: 1, initial: 0 },
   },
   shots: {
     close: { position: [7, 2.4, 17], target: [0.5, 4.6, 3], fovDegrees: 48 },
@@ -63,45 +118,72 @@ export const definition: ObjectDefinition = {
     hold: { position: [-2.6, 2.4, 11.5], target: [-1.5, 3.4, 3], fovDegrees: 50 },
     windows: { position: [13, 14, 15], target: [2.4, 13.4, 1], fovDegrees: 34 },
     back: { position: [-30, 8, -30], target: [0, 13, 0], fovDegrees: 42 },
+    town: { position: [26, 6, 62], target: [12, 11, 0], fovDegrees: 46 },
   },
   build: (context, values): ColonyObject => {
-    const parts = new PartBin();
-    const veils = new Veils();
+    const size = SHIP_SIZES[Math.round(values.crew ?? 2)] ?? 80;
+    const cargo = Math.round(values.cargo ?? 0);
     const wear = values.wear ?? 0;
-    const piece = Math.round(values.piece ?? 0);
-    const lamps: Lamp[] = [];
-    if (piece === 2 || piece === 3) {
-      const berths = addBerths(parts, veils, piece === 3 ? 'narrow' : 'wide', { wear, random: context.random });
-      const root = dress(parts, veils, context, (name) => berths.lamps[Number(name.slice(5))]?.lamp, wear);
-      descriptions.set(root, berths);
-      return { root };
-    }
-    if (piece === 4) {
-      const lamp = addCargo(parts, veils, Math.round(values.cargo ?? 0), context.random);
-      const root = dress(parts, veils, context, () => lamp, wear);
-      descriptions.set(root, { lamps: [{ room: 0, lamp }], panes: [] });
-      return { root };
-    }
-    const hull = addHull(parts, veils, context, wear);
-    const group = dress(parts, veils, context, (name) => (name === 'common' ? hull.common[0] : name === 'lock' ? hull.lock : undefined), wear, hull.leaf);
-    if (piece === 0) {
-      let foot = RING_METERS + cloakHeight(COMMON);
-      for (const name of ['wide', 'narrow'] as const) {
-        const own = new PartBin();
-        const shades = new Veils();
-        const berths = addBerths(own, shades, name, { wear, random: context.random });
-        const upper = dress(own, shades, context, (n) => berths.lamps[Number(n.slice(5))]?.lamp, wear);
-        upper.position.set(MAST.x, foot, MAST.z);
-        group.add(upper);
-        foot += cloakHeight(CLOAKS[name]);
+    const { random } = context;
+    const make = (build: Build, at = new Vector3()): Group => {
+      const made = { parts: new PartBin(), veils: new Veils() };
+      const root = dress({ ...made, piece: build(made) }, context, wear);
+      root.position.copy(at);
+      return root;
+    };
+    const hull =
+      (name: ShipSize): Build =>
+      (made) =>
+        addHull(name, { ...made, context, wear });
+    const berths =
+      (name: CloakName): Build =>
+      ({ parts, veils }) => ({
+        rooms: addBerths(parts, veils, BERTHS[name], { wear, random }).rooms.map(
+          ({ mesh, veil, lamp, panes, spots }) => ({
+            mesh,
+            shines: veil,
+            lamps: [lamp],
+            panes,
+            spots,
+          }),
+        ),
+        outside: [],
+        entry: null,
+      });
+    const load: Build = ({ parts, veils }) => {
+      if (size === 12) {
+        addYard(parts, Math.min(cargo, YARD_STEPS - 1), random);
+        return { rooms: [], outside: [], entry: null };
       }
+      const lamp = addCargo(parts, veils, cargo, random);
+      const spots = cargoSpots(cargo);
+      const room = { mesh: 'hold', shines: 'holdlamps', lamps: [lamp], panes: [], spots };
+      return { rooms: [room], outside: [], entry: null };
+    };
+    const piece = PIECES[Math.round(values.piece ?? 0)] ?? 'whole';
+    if (piece === 'wide' || piece === 'narrow') return { root: make(berths(piece)) };
+    if (piece === 'cargo') return { root: make(load) };
+    const root = make(hull(size));
+    const { entry } = describeShip(root);
+    if (piece === 'whole') {
+      for (const { x, z, ring, common, cloaks } of SHIPS[size].towers) {
+        let foot = ring + (size === 12 ? 0 : cloakHeight(COMMONS[common]));
+        for (const name of cloaks) {
+          root.add(make(berths(name), new Vector3(x, foot, z)));
+          foot += cloakHeight(CLOAKS[name]);
+        }
+      }
+      if (size === 200) root.add(make(hull(80)));
+      if (size !== 12 || cargo < YARD_STEPS - 1)
+        root.add(make(load, new Vector3(cargoAside(size), 0, 0)));
     }
-    if (piece === 0) {
-      const own = new PartBin();
-      const lamps = new Veils();
-      const lamp = addCargo(own, lamps, Math.round(values.cargo ?? 0), context.random);
-      group.add(dress(own, lamps, context, () => lamp, wear));
-    }
-    return { root: group, lamps, motions: { door: hull.leaf.motion } };
+    const lamps: Lamp[] = describeShip(root).outside.map((position) => ({
+      position,
+      target: position.clone().add(new Vector3(0, -2.4, 1.2)),
+      halfAngle: 1,
+      color: NEUTRAL,
+      intensity: 0.8,
+    }));
+    return { root, lamps, ...(entry && { motions: { door: entry.leaf.motion } }) };
   },
 };
