@@ -100,7 +100,8 @@ export const CATALOG: Record<ObjectKind, CatalogEntry> = {
     variants: RESIDENTS.length,
     create: (variant) => ({ ...designedModel(`resident-${variant}`), hosted: true }),
   },
-  walker: designed('walker'),
+  // Grown, about five, and about ten years old, as in `STATURES`.
+  walker: designed('walker', 'walker-five', 'walker-ten'),
   rover: designed('rover'),
   boulder: { variants: BOULDER_VARIANTS, create: boulder },
   'spoil-heap': plain(spoilHeap),

@@ -6,14 +6,16 @@
  * their years here. That takes the processor some time, so only so many people get it at once.
  */
 
-import { Matrix4, type Vector3 } from 'three';
-import { habitsOf, statureOf } from '../../objects/src/body/gait.ts';
+import { Matrix4, Vector3 } from 'three';
+import { FLESH } from '../../objects/src/body/bones.ts';
+import { habitsOf } from '../../objects/src/body/gait.ts';
 import { windOn } from '../../objects/src/body/gusts.ts';
+import { girthOf, GROWN, outlineOf, STATURES } from '../../objects/src/body/stature.ts';
 import { tiredness, type BodySelf, type BodyWorld } from '../../objects/src/body/traits.ts';
 import { treadOf } from '../../objects/src/body/walk.ts';
-import { BONES, solvePose } from '../../objects/src/objects/person/rig.ts';
+import { BONES, type Pose, solvePose } from '../../objects/src/objects/person/rig.ts';
 import { DAYS_PER_YEAR, type ColonyState } from '../core/colony/types.ts';
-import { smoothstep } from '../core/math.ts';
+import { clamp, smoothstep } from '../core/math.ts';
 import type { PlanetFacts } from '../core/planet/physics.ts';
 import { objectModel } from './objects/catalog.ts';
 import type { ModelJoints } from './objects/model.ts';
@@ -31,6 +33,9 @@ const FADES_FROM = 0.75;
 const COMES_IN = 0.5;
 /** Mass of a suit with its pack. An estimate, below the 90 kg of a suit for the Moon. */
 const SUIT_KILOGRAMS = 40;
+/** Nobody hands a child more than a third of its weight. That is an estimate too. */
+const suitOf = (ageYears: number): number =>
+  SUIT_KILOGRAMS * clamp(0.2 + 0.8 * ((ageYears - 5) / 13), 0.2, 1);
 /** How deep the soles of the figure stand in soil, in meters. */
 const SINK = 0.014;
 /** Years after which a stride is looked at again. */
@@ -69,8 +74,8 @@ export class Walkers {
   /** Places for people whom a tool looks at: free ones, and those in use. */
   private readonly rehearsing: number[] = [];
   private readonly rehearsed: number[] = [];
-  /** From the object into the space of each bone, by joint. */
-  private binds: Matrix4[] | null = null;
+  /** From the object into the space of each bone, by joint, for each version of the figure. */
+  private readonly binds = new Map<number, Matrix4[]>();
   private readonly matrices = new Float32Array(BONES.length * BONE_VALUES);
   /** How many people may still learn to walk in this picture. */
   private lessons = 0;
@@ -113,17 +118,18 @@ export class Walkers {
     const person = state.people[id]!;
     const sample = state.history.findLast((line) => line.day <= day);
     const done = hour === null ? 0.5 : smoothstep(SHIFT[0], SHIFT[1], hour);
+    const ageYears = (day - person.bornDay) / DAYS_PER_YEAR;
     return {
       key: id,
       female: person.female,
-      ageYears: (day - person.bornDay) / DAYS_PER_YEAR,
+      ageYears,
       bornHere: person.bornHere,
       yearsHere: Math.max(0, day - person.arrivedDay) / DAYS_PER_YEAR,
       // The record keeps the health of a person for its last day only.
       health: 1,
       morale: sample?.morale ?? 0.7,
       tired: tiredness(1, sample?.foodDays ?? Infinity, 1, done),
-      suitKilograms: SUIT_KILOGRAMS,
+      suitKilograms: suitOf(ageYears),
     };
   }
 
@@ -163,7 +169,6 @@ export class Walkers {
   ): Map<number, Movement> {
     const began = performance.now();
     const moves = new Map<number, Movement>();
-    const { joints } = objectModel('walker');
     const near = outside
       .map((one, row) => ({
         one,
@@ -172,7 +177,7 @@ export class Walkers {
       }))
       .filter(({ one, away }) => one.kind === 'walker' && one.person >= 0 && away < REACH)
       .sort((a, b) => a.away - b.away);
-    if (!joints?.binds || joints.address === null || near.length === 0) {
+    if (near.length === 0 || !jointsOf(0)) {
       this.letGo(new Set());
       return moves;
     }
@@ -183,6 +188,8 @@ export class Walkers {
     this.letGo(new Set(chosen.map(({ one }) => one.figure)));
     this.lessons = atOnce ? Infinity : 1;
     for (const { one, row, away } of chosen) {
+      // The meshes of a child may come a little later.
+      if (!jointsOf(one.variant)) continue;
       // Until somebody has learned how they walk three years later, they walk as before.
       const stride = this.strideOf(one.person) ?? this.bodies.get(one.figure)?.stride;
       if (!stride) continue;
@@ -198,13 +205,13 @@ export class Walkers {
           y: one.y,
           z: one.z,
           heading: one.heading,
-          scale: one.scale,
+          scale: one.scale * (STATURES[one.variant] ?? GROWN).joints,
           height,
           pace,
         },
         wind: windOn(this.world, scale, kilograms, one.person),
       });
-      this.write(body.place, joints, pose);
+      this.write(body.place, one.variant, pose, girthOf(self, this.world.gravity));
       const kept = Math.max(
         smoothstep(reach * FADES_FROM, reach, away),
         1 - smoothstep(0, COMES_IN, seconds - body.since),
@@ -234,16 +241,22 @@ export class Walkers {
     { self: wanted, later = 0, storm = this.world.storm }: Rehearsal,
     seconds: number,
     height: HeightProbe,
-  ): { motion: Movement; scale: number } | null {
-    const { joints } = objectModel('walker');
-    if (!joints?.binds || joints.address === null) return null;
+  ): { motion: Movement; scale: number; variant: number } | null {
+    const self: BodySelf = {
+      ...{ key: 7, female: true, ageYears: 34, bornHere: false, yearsHere: 5 },
+      ...{
+        health: 1,
+        morale: 0.7,
+        tired: 0.2,
+        suitKilograms: suitOf(wanted.ageYears ?? 34),
+        ...wanted,
+      },
+    };
+    const { stature, size, girth } = outlineOf(self, this.world.gravity);
+    if (!jointsOf(stature.version)) return null;
     const [place] = this.rehearsing.length > 0 ? [this.rehearsing.pop()!] : MOTIONS.claim(1);
     if (place === undefined) return null;
     this.rehearsed.push(place);
-    const self: BodySelf = {
-      ...{ key: 7, female: true, ageYears: 34, bornHere: false, yearsHere: 5 },
-      ...{ health: 1, morale: 0.7, tired: 0.2, suitKilograms: SUIT_KILOGRAMS, ...wanted },
-    };
     const world = { ...this.world, storm };
     const stride = strideOf(treadOf(self, { ...world, windSpeed: 0, storm: 0 }));
     const { kilograms, scale, speed } = habitsOf(self, world);
@@ -260,8 +273,8 @@ export class Walkers {
         ...{ heading, scale, height, wind, pace: 1 },
       });
     }
-    this.write(place, joints, pose!);
-    return { motion: { live: place }, scale: statureOf(self) };
+    this.write(place, stature.version, pose!, girth);
+    return { motion: { live: place }, scale: size, variant: stature.version };
   }
 
   /** Before the next rehearsal: all places can be taken again. */
@@ -293,22 +306,35 @@ export class Walkers {
       }
   }
 
-  private write(place: number, joints: ModelJoints, pose: Parameters<typeof solvePose>[0]): void {
+  /** `girth` is how stout somebody is, compared with whoever grew up on Earth. */
+  private write(place: number, variant: number, pose: Pose, girth: number): void {
     const { matrices } = this;
-    const frames = solvePose(pose);
-    this.binds ??= joints.bones!.map((_, j) => {
-      const rows = joints.binds!.slice(j * BONE_VALUES, (j + 1) * BONE_VALUES);
-      return new Matrix4().set(...(rows as unknown as Rows), 0, 0, 0, 1);
-    });
-    const { binds } = this;
+    const joints = jointsOf(variant)!;
+    const stature = STATURES[variant] ?? GROWN;
+    const frames = solvePose(pose, stature);
+    const binds = this.bindsOf(variant, joints);
     joints.bones!.forEach((bone, j) => {
-      const { elements } = PLACED.multiplyMatrices(frames[BONES[bone]!], binds[j]!);
+      const frame = frames[BONES[bone]!];
+      if (FLESH.has(bone)) frame.scale(STOUT.set(girth, 1, girth));
+      const { elements } = PLACED.multiplyMatrices(frame, binds[j]!);
       for (let row = 0; row < 3; row += 1)
         for (let column = 0; column < 4; column += 1)
           matrices[bone * BONE_VALUES + row * 4 + column] = elements[column * 4 + row]!;
-      matrices[bone * BONE_VALUES + 7]! -= SINK;
+      matrices[bone * BONE_VALUES + 7]! -= SINK * stature.joints;
     });
     MOTIONS.pose(place, joints, matrices);
+  }
+
+  private bindsOf(variant: number, { bones, binds }: ModelJoints): Matrix4[] {
+    let own = this.binds.get(variant);
+    if (!own) {
+      own = bones!.map((_, j) => {
+        const rows = binds!.slice(j * BONE_VALUES, (j + 1) * BONE_VALUES);
+        return new Matrix4().set(...(rows as unknown as Rows), 0, 0, 0, 1);
+      });
+      this.binds.set(variant, own);
+    }
+    return own;
   }
 
   /** Gives back its places in the store of motions. */
@@ -327,3 +353,10 @@ type Rows = [
   ...[number, number, number, number],
 ];
 const PLACED = new Matrix4();
+const STOUT = new Vector3();
+
+/** The joints of a version of the figure, once they are there. */
+function jointsOf(variant: number): ModelJoints | null {
+  const { joints } = objectModel('walker', variant);
+  return joints?.binds && joints.address !== null ? joints : null;
+}

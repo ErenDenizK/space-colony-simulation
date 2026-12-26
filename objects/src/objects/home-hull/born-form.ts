@@ -1,4 +1,5 @@
 import type { Vector3 } from 'three';
+import type { HomeDoorway } from '../../homes/doorway';
 import { Husk, type HuskForm, type Opening } from './husk';
 import { v3 } from './furnish';
 
@@ -272,6 +273,20 @@ export class BornForm {
     const far = near + (this.weight === 2 ? 0.95 : 1.15);
     const run = this.weight === 2 ? 2.35 : this.weight === 1 ? 1.35 : 1.05;
     return { x: x + 0.08, near, far, end: far + run, width: 1.75 + 0.25 * this.weight };
+  }
+
+  /** Up to the landing, and past the leaf into the middle of the small husk, or a little beyond. */
+  get doorway(): HomeDoorway {
+    const { x, far, end } = this.landing;
+    const { z } = this.lock.beside(this.door, 0, -this.door.halfHeight);
+    return {
+      motion: 'door',
+      at: [x + this.shift, this.floor, z],
+      heading: 0,
+      floorMeters: far - z,
+      outMeters: end - z + 0.2,
+      inMeters: 1.2,
+    };
   }
 
   /** The bends that carry everything, from the deck over the tip, and their thickness. */

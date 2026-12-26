@@ -605,3 +605,7 @@ export function writeBones(rig: Rig, pose: LifePose, out: Float32Array, offset =
   }
   return now;
 }
+
+/** Whether the feet of somebody who sits are far above the floor. */
+export const dangles = ({ seated, legs, sizes }: LifeFigure): boolean =>
+  seated && legs.L.ankle[1] > sizes.ankle + 0.06;

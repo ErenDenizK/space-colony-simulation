@@ -1,6 +1,7 @@
 import { Color, DoubleSide, Group, type Material, type Mesh, type Object3D, Vector3 } from 'three';
 import type { ColonyObject, Lamp, ObjectDefinition, ParameterValues } from '../../contract';
 import { HOME_PARAMETERS, type HomeDescription, type HomeModule } from '../../homes/description';
+import { clearOfLeaf, type HomeDoorway, intoLock } from '../../homes/doorway';
 import { PartBin } from '../../kit/shapes';
 import { addCabin } from './cabin';
 import { doorMotion, type Hinged } from './door';
@@ -11,7 +12,7 @@ import { LitParts } from './lit';
 import { mirrorDescription, mirrorObject, mirrorPoint } from './mirror';
 import { addRoom, planRoom, type RoomPlan } from './rooms';
 import { addSweep } from './thatch';
-import { addWalls } from './walls';
+import { addWalls, wayUpOf } from './walls';
 
 const WARM = new Color(1, 0.66, 0.36);
 const ROOM_LIGHT = new Color(1, 0.75, 0.5);
@@ -183,6 +184,39 @@ function lampsFor(form: Form, plan: RoomPlan, hall: Vector3, home: number): Lamp
   return lamps;
 }
 
+/** Up the steps, across the veranda, and through the porch in which the leaf hangs. */
+function doorwayOf(form: Form): HomeDoorway | undefined {
+  const { door, floor, hallZ } = form;
+  if (!form.wishes.isBorn) {
+    // The leaf of the ship hangs behind the rim of its crate.
+    const leafZ = door.z - 0.3;
+    const stairs = (Math.ceil(floor / 0.2) - 1) * 0.3;
+    return {
+      motion: 'door',
+      at: [door.x, floor, leafZ],
+      heading: 0,
+      floorMeters: hallZ - leafZ,
+      outMeters: hallZ - leafZ + stairs + 0.3,
+      inMeters: intoLock(1.6),
+      // A crate has a thicker floor than a veranda.
+      sillMeters: 0.09,
+    };
+  }
+  const { front, isAside, long } = wayUpOf(form);
+  // People walk straight up to a door. Nobody would find the end of a ramp that runs aside.
+  if (isAside) return undefined;
+  // A woven leaf hangs in the ring of its porch.
+  const leafZ = door.z - 0.13;
+  return {
+    motion: 'door',
+    at: [door.x, floor, leafZ],
+    heading: 0,
+    floorMeters: front - leafZ,
+    outMeters: front - leafZ + long + 0.3,
+    inMeters: intoLock(1.87, clearOfLeaf(door.width)),
+  };
+}
+
 export const describeHome: HomeModule['describeHome'] = (built): HomeDescription => {
   const made = plans.get(built.root);
   if (!made) throw new Error('This home was not built by home-eaves');
@@ -193,7 +227,7 @@ export const describeHome: HomeModule['describeHome'] = (built): HomeDescription
   const only = (all: Record<string, number>): Record<string, number> =>
     Object.fromEntries(Object.entries(all).filter(([name]) => names.has(name)));
   const point = ({ x, y, z }: Vector3) => [x, y, z] as const;
-  const { door, hallZ, wallZ, wishes, second } = form;
+  const { wallZ, wishes, second } = form;
   const about: HomeDescription = {
     lamps: [
       ...plan.lamps.map((lamp) => ({ at: point(lamp), room: 0 })),
@@ -211,7 +245,7 @@ export const describeHome: HomeModule['describeHome'] = (built): HomeDescription
     stands: plan.stands,
     rooms: only({ room: 0, lock: 1, bunk: 3 }),
     shining: only({ lantern: 0, screens: 0, ice: 0, glow: 2 }),
-    door: [door.x, 0, Math.min(5.3, hallZ + 1)],
+    door: doorwayOf(form),
   };
   return wishes.isMirrored ? mirrorDescription(about) : about;
 };
