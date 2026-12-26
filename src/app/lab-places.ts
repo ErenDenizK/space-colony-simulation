@@ -17,8 +17,8 @@ export type Subject = (typeof SUBJECTS)[number];
 export interface Look {
   at: Subject;
   pick: readonly [number, number];
-  /** Height of the picture where the eye looks, in meters. */
-  size: number;
+  /** From 0 for a person in a street to 1 for the whole planet. Every power of ten is as likely. */
+  far: number;
   /** Where the eye looks, in degrees clockwise from north, and how much steeper than usual. */
   heading: number;
   lean: number;
@@ -42,8 +42,14 @@ const HEADROOM = 1.6;
 /** How far people of the town would walk for a view, in meters. */
 const WALK = 3000;
 
-export function find({ place, standing }: Site, { at, pick, size }: Look): Found {
+/** Height of the picture where the eye looks, in meters. */
+const CLOSEST = 3;
+/** The same for the whole planet, in radii of the planet as it is drawn. */
+const WHOLE = 2.4;
+
+export function find({ place, standing }: Site, { at, pick, far: share }: Look): Found {
   const { world, terrain } = place;
+  const size = CLOSEST * ((WHOLE * world.look.radius) / CLOSEST) ** share;
   const [first, second] = pick;
   const things = standing.filter(({ asked }) => asked.kind === 'structure');
   const count = Math.max(1, things.length);

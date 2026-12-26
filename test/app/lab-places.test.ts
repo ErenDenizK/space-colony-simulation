@@ -24,12 +24,12 @@ function siteOn(name: string): Site {
   return { place: { planet, facts: derivePlanet(planet.parameters), world, terrain }, standing };
 }
 
-function looks(count: number, sizes: readonly [number, number]): Look[] {
+function looks(count: number, farthest: number): Look[] {
   const random = new RandomStream('looks');
   return Array.from({ length: count }, (_, i) => ({
     at: SUBJECTS[i % SUBJECTS.length]!,
     pick: [random.uniform(), random.uniform()],
-    size: Math.exp(random.between(Math.log(sizes[0]), Math.log(sizes[1]))),
+    far: random.uniform() * farthest,
     heading: random.between(0, 360),
     lean: random.between(-25, 35),
   }));
@@ -40,7 +40,7 @@ describe('views by lot', () => {
   const { world, terrain } = site.place;
 
   it('never put the eye into the ground or into a house', () => {
-    for (const look of looks(120, [3, 3000])) {
+    for (const look of looks(120, 0.7)) {
       const { position } = plainEye(site, find(site, look), look, world.look.radius);
       const ground = groundAt(world, terrain, position.x, position.z);
       expect(position.y - ground).toBeGreaterThan(1.5);
@@ -52,7 +52,7 @@ describe('views by lot', () => {
   });
 
   it('find a shore between land and water', () => {
-    for (const look of looks(18, [3, 60])) {
+    for (const look of looks(18, 0.3)) {
       const { at, x, z } = find(site, { ...look, at: 'shore' });
       expect(at).toBe('shore');
       const { aboveSea } = shoreAt(world, terrain, x, z);
@@ -62,7 +62,6 @@ describe('views by lot', () => {
 
   it('look at the town where a world has no shore', () => {
     const dry = siteOn('mars');
-    for (const look of looks(6, [3, 60]))
-      expect(find(dry, { ...look, at: 'shore' }).at).toBe('edge');
+    for (const look of looks(6, 0.3)) expect(find(dry, { ...look, at: 'shore' }).at).toBe('edge');
   });
 });

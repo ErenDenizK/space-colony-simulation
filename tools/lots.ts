@@ -44,11 +44,6 @@ const SUBJECTS: readonly { at: Look['at']; share: number }[] = [
   { at: 'hill', share: 0.12 },
   { at: 'land', share: 0.12 },
 ];
-/**
- * Height of the picture in meters, from a person in a street to a whole planet. The eye stands at
- * 1.6 meters for the smallest and in orbit for the largest. Every power of ten is as likely.
- */
-const SIZES = { least: 3, most: 1.4e7 };
 /** Degrees by which a visitor looks down less or more steeply than the camera does by itself. */
 const LEAN = { least: -25, most: 35 };
 const PER_SHEET = 8;
@@ -64,12 +59,11 @@ const lot = number('lot', 1);
 
 function freeEye(random: RandomStream): { look: Look } {
   const { at } = SUBJECTS[random.weighted(SUBJECTS.map(({ share }) => share))]!;
-  const size = Math.exp(random.between(Math.log(SIZES.least), Math.log(SIZES.most)));
   return {
     look: {
       at,
       pick: [random.uniform(), random.uniform()],
-      size: Number(size.toPrecision(3)),
+      far: Math.round(random.uniform() * 1000) / 1000,
       heading: Math.round(random.between(0, 360)),
       // Two draws, so that most stay close to how the camera looks by itself.
       lean: Math.round(
@@ -140,7 +134,7 @@ const LOVED: readonly { most: number; day: readonly string[]; night: readonly st
     day: ['trappist-1e-town-dusk', 'wind-hill', 'volcano-noon', 'mars-town', 'shore-bench'],
     night: ['volcano-night', 'volcano-evening'],
   },
-  { most: 1e6, day: ['mars-above'], night: ['volcano-night'] },
+  { most: 25000, day: ['mars-above'], night: ['volcano-night'] },
   { most: Infinity, day: ['mars-space'], night: ['mars-space'] },
 ];
 
@@ -151,8 +145,8 @@ const said = JSON.parse(readFileSync(`${folder}/said.json`, 'utf8')) as Record<
 const drawn = all
   .flatMap(({ shots }) => shots)
   .filter(({ name }) => existsSync(`${folder}/${name}.png`));
-const pairs = drawn.map(({ name, look }, i) => {
-  const size = said[name]?.found?.size ?? look?.size ?? 300;
+const pairs = drawn.map(({ name }, i) => {
+  const size = said[name]?.found?.size ?? 300;
   const row = LOVED.find(({ most }) => size <= most)!;
   const group = (said[name]?.star ?? 1) < -0.05 ? row.night : row.day;
   return { name, loved: group[i % group.length]! };
