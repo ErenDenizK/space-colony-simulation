@@ -13,7 +13,7 @@ Noon was flat, and the dark hours impressed. Three directions were built, each w
 | Joined | All three | 6.0 | 6 to 23 ms |
 | Joined, cheaper | Without the part of the shade that asks the shadow maps 14 times for each pixel | Not judged | 3 to 6 ms |
 
-The marks are the mean of two judges over nine places: the four of the task, and five that no builder had been given. The cheaper picture stays nearly the same as the full one (likeness 0.97 to 0.9997). Times are at half width, as the page draws on an M1 Pro, where today's picture takes 31 to 60 ms.
+The marks are the mean of two judges over nine places: the four of the task, and five more. Of these five, two were not quite new to the builders, who had tried views of their own on Venus and in the snow. The cheaper picture stays nearly the same as the full one (likeness 0.97 to 0.9997). Times are at half width, as the page draws on an M1 Pro, where today's picture takes 31 to 60 ms.
 
 **Read the marks as an order and not as a level.** Judges have been [too mild](lots-1226.md) before.
 
@@ -26,6 +26,15 @@ The marks are the mean of two judges over nine places: the four of the task, and
 - Nobody has judged it in motion.
 - 20 of 21 loved frames stay the same (0.9998 or more). `volcano-noon` changes (0.974), and Eren sees that pair.
 
+## What the lead sees in the 45 pictures
+
+They lie in `noon-1227/` on the branch `claude/mac-lots`. This is one opinion, written before Eren had chosen.
+
+- **The eye is a gain in all nine places,** and it never looks added. Cloth becomes white, doors become dark, and the picture gets a front. It is the base, whatever else comes.
+- **The air is worth it on Mars and nearly nowhere else.** There it lifts the wall of rock off the town, which today's picture cannot do. But it lies like milk on the ground, half of it would do, and four dust devils at once are three too many. On Maren it takes the row of homes away that the eye has just given.
+- **The joined picture turns dark fields of solar panels pale,** in the snow and in the second town on Mars. This comes from the light that the ground throws back, or from the air. Nobody had reported it, and it is a fault.
+- **None of them is a noon that impresses.** The light is better, and the ground, the copies, and the missing short shadows stay.
+
 ## If Eren takes it
 
-Build it anew on the merged state, not from the prototype: clouds, night, and ground have changed the same files since. Let the air follow how much spray and dust the place really has, so that clear shores stay clear. Then the faults above, tests, the loved frames, and one film.
+Build it anew on the merged state, not from the prototype: clouds, night, and ground have changed the same files since. Begin with the eye. Let the air follow how much spray and dust the place really has, so that clear shores stay clear, and settle one depth of the dust layer with step 3 of [the view of Mars](mars-town.md#the-order-of-work). Then the faults above, tests, the loved frames, and one film.
