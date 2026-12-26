@@ -21,12 +21,13 @@
 ## Reasons for the details
 
 - **A building leaves room for the next one.** The rules count four places on a raft and know no lengths. When each building took the best place for itself, a school hung over the edge in 22 of 24 towns. A building may not move later either, because a town grows while somebody watches. So each one stands where the largest hall or a greenhouse still fits behind it. If a deck holds too much, the last building is made smaller.
+- **A wind turbine needs a third of a deck.** Its ropes end in blocks 11 meters from the mast. They stood in halls and hung over the gaps, one of them right before the visitor. The town begins with three turbines and a workshop on one raft, so half of the turbines are drawn smaller, down to 58%.
 - **People go around a cell that will be empty** as long as their building stands. Otherwise they would walk over open water after a raft of the inner ring is lost.
 - **The watch rises with only a sixth of the waves.** A long tube that reaches down into still water does that, and nobody gets seasick at the picture.
 
 ## Consequences
 
 - From the watch, a picture costs a third more triangles than from the lookout of a town on land of the same age, and the same work of the processor.
-- Planning a town takes two to three times as long as before the decks left room, about a quarter of a second on the machine that built it.
+- The first plan after the page opens takes 1.3 s of the processor on the busy machine that built it, and took 0.35 s before the decks left room. Each later one takes 0.1 s, less than before, because the answers are kept.
 - Four long halls on one raft still don't fit. The rules avoid that.
 - Locked seas that drift, ice between the rafts, and the years after the end are not drawn.

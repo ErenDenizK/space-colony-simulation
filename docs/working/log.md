@@ -10,6 +10,7 @@ An entry is a few lines: what happened, why, and what it cost or saved. Name the
 - **The visitor stood in the town and saw no sea.** Three rounds went into railings and wet planks before the coordinator asked where the visitor stands. From the sea anchor outside the rim, the same town was readable at once. Choose the place of the eye before the details.
 - **People stood on the decks of a dead town, but only in the test pictures.** `tools/shoot.ts` shows the walkers of the first picture until a shot has `wait`. The rules were right. Ask the state before you mend the picture.
 - **Decks looked like camouflage.** The noise repeats after one unit, so a layer that is divided by 1.3 repeats every 1.3 meters. The same fault came back twice in other layers, as bricks and as stripes. Search for every small divisor at once.
+- **A test measured the foot of the mast and not the ropes.** All layout tests passed while the block of a rope hung in the air before the visitor. The size of a thing in a test should come from its mesh, not from the number that the layout uses.
 - **A raft sank and nobody saw it.** It leaned so early that the visitor had only water before the eyes. The state was right, and the moment was lost. It now hangs at the surface for some weeks.
 
 ## 2026-12-25: Towns above the clouds
