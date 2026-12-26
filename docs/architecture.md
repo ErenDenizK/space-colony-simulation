@@ -168,7 +168,7 @@ The picture's planet has a radius of 26 to 60 km, so that its curve shows early 
 
 The price: a view from far to the side would look coarse. A settlement that moves needs a new mesh, which takes a few seconds in the worker.
 
-Details below the size of a triangle come from the shader: ripples, cracks in frozen ground, streaks of dust, and small billows on a cloud deck. Each fades out before it gets smaller than a pixel.
+Details below the size of a triangle come from the shader: ripples, cracks in frozen ground, and streaks of dust. Each fades out before it gets smaller than a pixel.
 
 ### Craters
 
@@ -178,7 +178,7 @@ Details below the size of a triangle come from the shader: ripples, cracks in fr
 
 `air.ts` computes how light travels through the planet's air once per planet, into small tables. The shaders read them for the sky, the light on the ground, and the haze between. The star, the glow of the night, and the colony's lamps all pass through the same function `lightAt`, outdoors and on objects. The lamp in the room at the end has two shadow maps of its own, one toward the window and one toward the back wall.
 
-A cloud deck gets its shape from the same field at every distance: tall storms seen from orbit, hills and valleys from close by. Above a closed deck, the eye adapts to the bright cloud instead of the dim ground.
+A closed cloud deck has no mesh. The pass that draws the air marches through it, in a program of its own (`shaders/cloud-deck.ts`), so planets with ground pay nothing for it. One function gives its shape at every distance. `cloud-deck.ts` says what its droplets do to the light, and `aloft.ts` where the tallest clouds near the town rise. Above such a deck, the eye adapts to the bright cloud instead of the dim ground. [Decision 0031](decisions/0031-a-cloud-is-not-a-hill.md) has the reasons.
 
 Shadow maps are fixed to the settlement and not to the camera, so shadows do not crawl during a descent. What stands still is drawn into them once and kept (`kept-depths.ts`), until the star or the settlement changes. When a walker, a rotor, or a door moves, a copy of what was kept comes back, and only what moves is drawn over it.
 
@@ -299,6 +299,8 @@ WebGL 2 promises 16 textures for each program, and a real card may allow no more
 ### The descent
 
 `descentPose` maps one number, from 0 in orbit to 1 at the glass, to a place, a direction, and a field of view. The distance shrinks by a constant factor per step. `clearOf` raises the path just enough to pass over the roofs in front of the window, and the picture shifts so that the town lies in its lower third. A test checks that no step jumps.
+
+A floating town hangs in the way itself. There, `bendAround` looks for a detour from the railing to the window that goes through nothing, and `beforeStar` leads the eye between the star and the town. `Rafts` in `aloft.ts` lays out the town and its railing, and `moorings.ts` all of its lines.
 
 ### The sky
 

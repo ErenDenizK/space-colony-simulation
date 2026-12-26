@@ -275,6 +275,7 @@ uniform vec3 uForward;
 #endif
 ${LAMPS}
 ${RIDING}
+uniform float uPixelsPerRadian;
 uniform vec4 uTrain; // the sea as in \`SURF\`, all 0 without one
 uniform vec4 uRun;
 uniform vec4 uSpray;
@@ -546,12 +547,19 @@ vec3 shaded() {
     float worn = settledAt(vPosition.xz).packed;
     float mixed = clamp(uSoil.x + dot(uSoil.yz, vPosition.xz), 0.0, 1.0);
     float altitude = length(vPosition - uCenter) - uRadius;
-    if (vTrait.x > 0.5) {
-      // The object has its origin in the middle of the ramp, and its size changes. What stands
-      // on the heap brings some of its soil along.
-      vec3 edge = toneOf(vState.w) > 1.5 ? vec3(-9.0, 0.0, 12.0) : vec3(0.0, 0.0, ${DUG_EDGE.toFixed(1)});
-      color = dugSoil(vPosition, planet, (vLocal - edge) * length(vPlace[0]), altitude, level, away, n);
-    } else {
+    bool isLoad = toneOf(vState.w) > 1.5; // what stands on the heap brings some of its soil along
+    float dug = vTrait.x > 0.5 ? 1.0 : 0.0;
+    // Wind and rain have long made the foot of the heap a part of the plain again.
+    if (dug > 0.5 && !isLoad)
+      dug = smoothstep(0.2, 2.2, vLocal.y * length(vPlace[0]) + 2.6 * (texture(uNoise, vPosition / 37.0).r - 0.5));
+    vec3 soil = vec3(0.0);
+    vec3 dugNormal = n;
+    if (dug > 0.0) {
+      // The object has its origin in the middle of the ramp, and its size changes.
+      vec3 edge = isLoad ? vec3(-9.0, 0.0, 12.0) : vec3(0.0, 0.0, ${DUG_EDGE.toFixed(1)});
+      soil = dugSoil(vPosition, planet, (vLocal - edge) * length(vPlace[0]), altitude, level, away, dugNormal);
+    }
+    if (dug < 1.0) {
       color = coveredGround(vPosition, planet, altitude, level, 0.0, 1.0,
         mixed, 0.0, worn, n, soilOpen);
 #ifndef BAR
@@ -559,6 +567,19 @@ vec3 shaded() {
 #endif
 #if !defined(BAR) && !defined(FILM) && !defined(HOSTED)
       color = blackened(color, settledAt(vPosition.xz).dark);
+#endif
+    }
+    if (dug > 0.0) {
+      color = mix(color, soil, dug);
+      n = normalize(mix(n, dugNormal, dug));
+      soilOpen = mix(soilOpen, 1.0, dug);
+#ifndef BAR
+      skin.film *= 1.0 - dug;
+      skin.snow *= 1.0 - dug;
+      skin.powder *= 1.0 - dug;
+      skin.crust *= 1.0 - dug;
+      skin.lit = mix(skin.lit, 1.0, dug);
+      skin.lamp = mix(skin.lamp, 1.0, dug);
 #endif
     }
   } else if (finish == 5) {
@@ -594,7 +615,7 @@ vec3 shaded() {
     }
 #if !defined(BAR) && !defined(FILM) && !defined(HOSTED)
     float crack = crackOf(vState.w);
-    if (finish == 0 && crack > 0.5 && !isTakenApart(vState.w)) color = cracked(color, crack, away / 900.0);
+    if (finish == 0 && crack > 0.5 && !isTakenApart(vState.w)) color = cracked(color, crack, away / uPixelsPerRadian);
 #endif
     color = mix(color, fadedPaint(color, grime), neglect * 0.72);
     if (finish == 3) color = mix(color, grime * 0.55, neglect * 0.85);
@@ -739,7 +760,7 @@ vec4 filmed() {
   float splits = 0.0;
   if (glass && (wreck > 0.0 || burned)) {
 #ifndef HOSTED
-    vec2 broken = brokenAt(burned ? 1.6 : smoothstep(0.1, 0.8, wreck), length(cameraPosition - vPosition) / 900.0);
+    vec2 broken = brokenAt(burned ? 1.6 : smoothstep(0.1, 0.8, wreck), length(cameraPosition - vPosition) / uPixelsPerRadian);
     if (broken.x > 0.5) discard;
     splits = broken.y;
 #endif

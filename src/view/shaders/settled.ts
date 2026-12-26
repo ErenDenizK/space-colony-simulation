@@ -383,7 +383,8 @@ vec4 traced(vec2 at) {
     vec2 to = at / max(away, 1e-3);
     float uneven = textureLod(uNoise, vec3(to * 0.21, vSize.w), 1.0).r - 0.5;
     float r = away / (vSize.x * (1.0 + 0.3 * uneven));
-    float tongue = smoothstep(-0.02, 0.16, textureLod(uNoise, vec3(to * 0.8 + 3.0, vSize.w), 0.0).g - 0.5);
+    // Their edges are frayed, or they would look like lines that somebody has drawn.
+    float tongue = smoothstep(-0.02, 0.2, textureLod(uNoise, vec3(to * 0.8 + 3.0, vSize.w), 2.0).g - 0.5 + 0.4 * wavy(vAt, 9.0));
     float thrown = smoothstep(${THROWN.toFixed(1)}, 1.0, r) * smoothstep(0.75, 1.1, r);
     thrown *= thrown * mix(tongue, 1.0, smoothstep(2.0, 1.1, r));
     float lumps = smoothstep(-0.08, 0.3, 0.6 * ragged(vAt, 5.0) + 0.5 * ragged(vAt, 1.7));
@@ -618,9 +619,14 @@ void main() {
     float t = clamp(behind / long_, 0.0, 1.0);
     float ridge = drift((c + 1.3 * bent * wide * t) / (wide * mix(1.15, 0.2, t)));
     lift += grown * 0.46 * h * ridge * (1.0 - t) * smoothstep(-0.9 * wide, 0.2 * wide, s);
-    float hollow = hump((d - 0.25 * wide) / (0.6 * wide)) * smoothstep(-0.1, 0.8, faces);
+    // At the very foot it is shallow, because the stone has settled into it.
+    float hollow = hump((d - 0.25 * wide) / (0.6 * wide)) * smoothstep(-0.1, 0.8, faces) * mix(0.4, 1.0, smoothstep(0.0, 0.25 * wide, d));
     lift += grown * h * (0.05 * drift((d - 1.1 * wide) / (0.8 * wide)) * smoothstep(0.0, 0.9, faces) - 0.15 * hollow);
     coarse += grown * hollow * smoothstep(-0.1, 0.3, ragged(vAt, 7.0)) * 0.6;
+    // Frost and heat break small pieces off it. They lie close by, and most of them where neither
+    // wind nor water comes.
+    float broken = d / ((0.5 + 0.9 * wide) * (1.0 - 0.4 * faces + 1.2 * ragged(vAt, 13.0)));
+    coarse += 0.75 * exp(-broken * broken);
     lift += 0.12 * h * exp(-d / (0.3 * wide)) * (1.0 - grown * smoothstep(-0.2, 0.5, faces));
     // Without wind, a low skirt lies all around, hollow like any slope that small impacts wear
     // down, and what they have broken off the stone lies in it.

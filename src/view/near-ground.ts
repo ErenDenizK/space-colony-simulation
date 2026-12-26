@@ -18,15 +18,13 @@ const FARTHEST = 900;
 export class NearGround {
   readonly mesh: Mesh;
   /** Middle of the patch, or null while there is none. */
-  private middle: [x: number, z: number] | null = null;
+  private middle: [x: number, z: number, half: number] | null = null;
   private readonly side: number;
-  private readonly half: number;
   private source: { mesh: TerrainMeshData; rings: Float64Array } | null = null;
   private readonly corners;
 
   /** `half` is half the width of the patch and `step` the distance between two corners, in meters. */
   constructor(half: number, step: number) {
-    this.half = half;
     this.side = Math.round((2 * half) / step) + 1;
     const { side } = this;
     const count = side * side;
@@ -73,21 +71,24 @@ export class NearGround {
     this.mesh.visible = false;
   }
 
-  /** Whether the ground around a place is known this finely. */
-  reaches(x: number, z: number): boolean {
-    return this.source !== null && Math.hypot(x, z) + this.half * 1.5 < FARTHEST;
+  /** Whether the ground is known this finely so far around a place, in meters. */
+  reaches(x: number, z: number, half: number): boolean {
+    return this.source !== null && Math.hypot(x, z) + half * 1.5 < FARTHEST;
   }
 
   hide(): void {
     this.mesh.visible = false;
   }
 
-  /** Lays the patch around a place. Does nothing if it is there. */
-  show(x: number, z: number): void {
+  /**
+   * Lays the patch around a place. Does nothing if it is there. A wider patch has as many corners, so
+   * its steps are longer, and they stay about as long in the picture.
+   */
+  show(x: number, z: number, half: number): void {
     this.mesh.visible = true;
-    if (this.middle?.[0] === x && this.middle[1] === z) return;
-    this.middle = [x, z];
-    const { side, half } = this;
+    if (this.middle?.[0] === x && this.middle[1] === z && this.middle[2] === half) return;
+    this.middle = [x, z, half];
+    const { side } = this;
     const { position, normal, ground, cover, sea, hole } = this.corners;
     const { mesh, rings } = this.source!;
     const from = [

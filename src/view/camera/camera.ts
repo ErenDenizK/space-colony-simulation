@@ -41,6 +41,8 @@ export interface Wall {
   width: number;
   height: number;
   depth: number;
+  /** Whether it hangs in the air, so that the eye may also pass below it. */
+  hangs?: boolean;
 }
 
 /** Where something is that the eye goes to or stays with. */
@@ -72,6 +74,8 @@ export interface CameraPlace {
   /** Direction in which it looks, clockwise from north, in radians. */
   heading: number;
   followed: CameraTarget | null;
+  /** The place on the ground that a free eye looks at, or null while the film has it. */
+  focus: Vector3 | null;
 }
 
 /** What the camera has to know about the world around it. `ColonyView` answers. */
@@ -87,6 +91,8 @@ export interface Surroundings {
   /** The way out, or null while there is none. */
   beyond: () => OutwardPath | null;
   whereIs: (target: CameraTarget) => Whereabouts | null;
+  /** What a visitor means who takes the eye now, if it is not what the film looks at. */
+  meant?: () => Vector3 | null;
   /** The eye of the film at this moment. */
   film: (aspect: number) => EyePose | null;
 }
@@ -98,6 +104,8 @@ const OVER_ROOF = 1.6;
 const BESIDE_WALL = 2.6;
 /** The eye never comes closer than for a picture of this height, in meters. */
 const CLOSEST = 1.9;
+/** What the film looks at counts as lying on the ground if it is this close to it, in meters. */
+const NEAR_GROUND = 30;
 /** How fast the eye follows what a visitor asks for, per second. */
 const ZOOMS = 9;
 const FOLLOWS = 5;
@@ -194,7 +202,14 @@ export class ViewCamera {
                 : 'system';
     const eye = world ? this.eye(this.aspect) : null;
     const height = eye && world ? eye.position.distanceTo(world.center) - this.floor : 0;
-    return { scale, height, size, heading: headingOf(orbit), followed: this.followed };
+    return {
+      scale,
+      height,
+      size,
+      heading: headingOf(orbit),
+      followed: this.followed,
+      focus: this.focus,
+    };
   }
 
   /** The place on the ground that the eye looks at, or null while it belongs to the film. */
@@ -242,7 +257,7 @@ export class ViewCamera {
     if (this.free || !this.world) return;
     const film = this.world.film(this.aspect);
     if (!film) return;
-    this.orbit = this.fit(film);
+    this.orbit = this.fit({ ...film, target: this.world.meant?.() ?? film.target });
     this.wanted = this.orbit.size;
     this.free = true;
     this.settle();
@@ -682,6 +697,7 @@ export class ViewCamera {
     const soft = Math.min(12, eye.distance * 0.12);
     const missing = floor - away;
     let rise = missing > soft ? missing : missing > -soft ? (missing + soft) ** 2 / (4 * soft) : 0;
+    let fall = 0;
     if (eye.position.lengthSq() < 4e6)
       for (const wall of world.walls()) {
         const dx = eye.position.x - wall.x;
@@ -692,11 +708,17 @@ export class ViewCamera {
           Math.max(0, Math.abs(sin * dx + cos * dz) - wall.depth / 2),
         );
         if (gap >= BESIDE_WALL) continue;
+        const isBelow = wall.hangs && eye.position.y < wall.y + wall.height / 2;
+        if (isBelow) {
+          const under = eye.position.y - (wall.y - OVER_ROOF);
+          if (under > 0) fall = Math.max(fall, under * smoothstep(BESIDE_WALL, 0.8, gap));
+          continue;
+        }
         const over = wall.y + wall.height + OVER_ROOF - eye.position.y;
         if (over > 0) rise = Math.max(rise, over * smoothstep(BESIDE_WALL, 0.8, gap));
       }
-    if (rise <= 0) return;
-    eye.position.addScaledVector(up, rise);
+    if (rise <= 0 && fall === 0) return;
+    eye.position.addScaledVector(up, rise > 0 ? rise : -fall);
     const look = middle.clone().sub(eye.position);
     eye.distance = look.length();
     eye.look.copy(look.divideScalar(eye.distance));
@@ -808,12 +830,17 @@ export class ViewCamera {
     const isOver = from.length() < 3.2 * world.radius;
     let middle: Vector3;
     if (isOver) {
-      // The film looks at the town, a window, or past them. What counts is the ground there.
-      const along = -from.dot(look);
-      const nearest = from.clone().addScaledVector(look, along);
-      const inside = world.radius ** 2 - nearest.lengthSq();
-      const hit = along > 0 && inside > 0 ? along - Math.sqrt(inside) : Infinity;
-      middle = from.clone().addScaledVector(look, Math.min(length, Math.max(hit, 1)));
+      // The film looks at the town or a window, over whatever lies in front of them. Where it looks
+      // past everything, or through the ground, what counts is the ground in the middle.
+      middle = film.target.clone().sub(world.center);
+      const ground = world.ground(middle.clone().normalize(), 2);
+      if (Math.abs(middle.length() - ground) > Math.max(NEAR_GROUND, 0.2 * high * length)) {
+        const along = -from.dot(look);
+        const nearest = from.clone().addScaledVector(look, along);
+        const inside = ground ** 2 - nearest.lengthSq();
+        const hit = along > 0 && inside > 0 ? along - Math.sqrt(inside) : Infinity;
+        if (hit > 1 && hit < Infinity) middle = from.clone().addScaledVector(look, hit);
+      }
       orbit.size = high * from.distanceTo(middle);
     } else {
       middle = from.clone();

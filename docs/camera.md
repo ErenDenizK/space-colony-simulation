@@ -13,7 +13,7 @@ A visitor moves the eye by hand, at every height from a street to beyond the out
 | `turn(angle, tilt)` | Turns around the middle of the picture, and looks down more steeply, in radians |
 | `nearer(factor, spot)` | Comes nearer by a factor, toward a spot of the picture. Below 1, it goes away |
 | `goTo(target)`, `follow(target)` | Flies to something, and stays with it. Both return false if it is not here now |
-| `at` | `scale`, `height`, `size`, `heading`, `followed` |
+| `at` | `scale`, `height`, `size`, `heading`, `followed`, `focus` |
 | `focus`, `isAtRest` | The place on the ground that it looks at, and whether nothing moves it |
 | `onChange` | Called when the camera goes free or back to the film, and when it follows somebody else |
 | `steer({ right, ahead, turn, tilt, nearer })` | What held keys or buttons ask for, each from -1 to 1, until it is called again |

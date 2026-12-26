@@ -741,9 +741,15 @@ export class ColonyView {
       },
       // The triangles of the ground grow with the distance from the town.
       finest: (up) => 0.06 * Math.max(0, Math.hypot(up.x, up.y - 1, up.z) * look.radius - 700),
-      walls: () => (this.walls ??= this.wallsNow()),
+      walls: () => (this.walls ??= this.colonies.flatMap((colony) => colony.walls())),
       beyond: () => (this.around && this.colonies.length < 2 ? this.ways() : null),
       whereIs: (target) => this.whereIs(target),
+      // From the watch of a town in the air, the film looks past the town and into the clouds.
+      meant: () => {
+        const rest = this.path && look.cloudWorld ? restOn(this.path, 1.6) : null;
+        const isResting = rest !== null && (this.resting || Math.abs(this.way - rest) < 0.02);
+        return isResting ? (this.lead?.middle ?? null) : null;
+      },
       film: (aspect) => this.filmPose(aspect),
     };
   }
@@ -753,16 +759,6 @@ export class ColonyView {
     this.camera.place(x, z, size, heading, lean);
     this.findPlace();
     this.refresh();
-  }
-
-  private wallsNow(): Wall[] {
-    return this.colonies.flatMap((colony) =>
-      colony
-        .answering()
-        .flatMap(({ asked, size: [width, height, depth], ...at }) =>
-          asked.kind === 'structure' ? [{ ...at, width, height, depth }] : [],
-        ),
-    );
   }
 
   /** Where something is that the camera goes to, or null if it is not here now. */
@@ -906,9 +902,10 @@ export class ColonyView {
     const future = this.colonies.length > 1 && pointer.x / pointer.width > this.split ? 1 : 0;
     const colony = this.colonies[future];
     if (settled) colony?.settle();
-    const asked =
-      colony &&
-      askAt(this.stage.camera, pointer, colony.answering(), (x, z) => colony.floorAt(x, z));
+    // Nothing hides anybody between decks in the air but the decks themselves.
+    const isAloft = this.place?.world.look.cloudWorld;
+    const hills = colony && !isAloft ? (x: number, z: number) => colony.floorAt(x, z) : undefined;
+    const asked = colony && askAt(this.stage.camera, pointer, colony.answering(), hills);
     return asked ? { asked, future } : null;
   }
 
