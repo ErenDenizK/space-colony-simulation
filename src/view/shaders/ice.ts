@@ -107,7 +107,9 @@ vec3 iceLook(vec3 p, vec3 planet, vec2 fall, Ice ice, float sea, float away, vec
   float held = uIce.x * smoothstep(500.0, 240.0, length(p.xz));
   leads *= 1.0 - held;
   // From orbit these drifts would look like woven cloth.
-  float snowed = 0.9 + (0.22 * texture(uNoise, planet / 1500.0).g - 0.1 * texture(uNoise, planet / 420.0).r - 0.06) * (1.0 - smoothstep(4000.0, 20000.0, away));
+  vec4 broad = texture(uNoise, planet / 1500.0);
+  vec4 patches = texture(uNoise, planet / 420.0);
+  float snowed = 0.9 + (0.22 * broad.g - 0.1 * patches.r - 0.06) * (1.0 - smoothstep(4000.0, 20000.0, away));
 
   float close = uIce.x * smoothstep(1400.0, 500.0, away);
   water = leads * 0.75;
@@ -117,9 +119,14 @@ vec3 iceLook(vec3 p, vec3 planet, vec2 fall, Ice ice, float sea, float away, vec
   // Wind lays the snow of the land out over the ice, in drifts that get fewer, and packs it behind heaps.
   vec2 along = vec2(dot(p.xz, uWind), dot(p.xz, vec2(-uWind.y, uWind.x)));
   float drift = noiseAt(vec3(along.x / 90.0, 0.31, along.y / 34.0), foot / 34.0).r * 0.6 + noiseAt(vec3(along.x / 17.0, 0.77, along.y / 7.0), foot / 7.0).g * 0.4;
+  // This pattern repeats every ninety meters, so from above it would be wallpaper. It stays near the
+  // eye, and wide patches that do not repeat say where the snow lies. Without wind there is no drift.
+  float blown = (1.0 - smoothstep(0.1, 0.8, foot)) * smoothstep(0.0, 0.02, uWindFeel.w);
+  drift = 0.5 + (drift - 0.5) * blown + (broad.r - 0.5) * 0.45 + (patches.b - 0.5) * 0.5;
   float shelf = max(-sea, 0.0);
   float want = mix(0.62, 0.4, smoothstep(0.0, 5.0, shelf)) - 0.08 * ice.ledge + 0.12 * ice.heap;
-  float snow = smoothstep(1.0 - want - 0.08, 1.0 - want + 0.08, drift) * climateAt(planet).r * (1.0 - ice.side);
+  float soft = mix(0.2, 0.08, blown);
+  float snow = smoothstep(1.0 - want - soft, 1.0 - want + soft, drift) * climateAt(planet).r * (1.0 - ice.side);
   // Bare ice is dark where it is clear, with white seams that have opened once and frozen again.
   float clear = noiseAt(vec3(p.x / 58.0, 0.11, p.z / 58.0), foot / 58.0).b;
   float seams = 0.0;
@@ -127,7 +134,7 @@ vec3 iceLook(vec3 p, vec3 planet, vec2 fall, Ice ice, float sea, float away, vec
     float fine = net(p.xz / 9.0 + 3.0) * 9.0;
     seams = smoothstep(0.1 + foot, 0.02, fine) * 0.6 * (1.0 - smoothstep(0.2, 0.6, foot));
   }
-  bare *= mix(vec3(0.62, 0.78, 0.86), vec3(0.95), smoothstep(0.3, 0.7, clear));
+  bare *= mix(vec3(0.62, 0.78, 0.86), vec3(0.95), smoothstep(0.3, 0.7, mix(clear, patches.g, smoothstep(0.1, 0.6, foot))));
   bare = mix(bare, uFrostColor * 0.92, seams);
   // The foot is spray that froze where it fell: lumpy, gray, and full of the sand of the beach.
   float lumps = ice.ledge > 0.0 ? lumpsAt(p.xz, foot) : 0.0;
