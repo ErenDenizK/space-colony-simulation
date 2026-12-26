@@ -281,6 +281,7 @@ export const lab = {
       shot.seconds,
     );
     moment = { day: (shot.year ?? 20) * 365, clock };
+    view.playing = false;
     view.setMoment(moment.day, clock);
     view.camera.leave();
     view.position = shot.s ?? 0;
@@ -400,6 +401,7 @@ export const lab = {
     if (pose && pose.height === 0) view.position = 1;
     if (days > 0) {
       moment.day += days;
+      view.playing = true;
       view.setMoment(moment.day, moment.clock);
     }
     view.advance(seconds);

@@ -330,7 +330,13 @@ export function filmYears(
     const row = house === null ? null : colony.rowOf(house);
     const isElsewhere = (row ?? undefined) !== colony.target?.placement;
     if (follow !== null) colony.target = row === null ? null : { placement: row, slot: 0 };
-    colony.appear(follow !== null, { walked: at, seen: true, playing: isPlaying, calm: false });
+    colony.appear(follow !== null, {
+      walked: at,
+      seen: true,
+      exact: false,
+      playing: isPlaying,
+      calm: false,
+    });
     const stand = (follow === null ? colony.lookout() : beforeWindow(colony)) ?? {
       eye: FAR,
       target: NOWHERE,
