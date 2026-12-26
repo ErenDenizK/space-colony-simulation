@@ -190,14 +190,17 @@ Ice shifted(Ice ice, vec2 by) {
 }
 
 /**
- * Snow on the ice: above 0 where it lies, and the relief of its top in meters.
+ * Snow on the ice: above 0 where it lies, and the relief of its top in meters. \`broad\` says from 0
+ * to 1 where much of it lies in a wide view.
  */
-vec2 snowOn(vec2 at, float foot, Ice ice, float works, float shelf, float fallen) {
+vec2 snowOn(vec2 at, float foot, float broad, Ice ice, float works, float shelf, float fallen) {
   vec2 along = vec2(dot(at, uWind), dot(at, vec2(-uWind.y, uWind.x)));
   float blown = smoothstep(0.02, 0.2, uSheet.x);
   // Drifts are longer along the wind that has laid them. Where none blows, no direction is special.
   vec2 longer = mix(vec2(34.0, 7.0), vec2(90.0, 17.0), uSheet.x);
   float drift = noiseAt(vec3(along.x / longer.x, 0.31, along.y / 34.0), foot / 34.0).r * 0.6 + noiseAt(vec3(along.x / longer.y, 0.77, along.y / 7.0), foot / 7.0).g * 0.4;
+  // This pattern begins anew every ninety meters, so from a hill it would be wallpaper.
+  drift = mix(drift, broad, 0.85 * smoothstep(0.1, 0.8, foot));
   float d = ice.plate.d;
   float behind = 0.5 - 0.5 * dot(ice.plate.way, uWind) * blown;
   float gathers = step(ice.plate.pair, 0.3 + 0.25 * uSheet.x) * exp(-d / 4.0) * behind;
@@ -231,7 +234,9 @@ vec3 iceLook(vec3 p, vec3 planet, vec2 fall, Ice ice, float sea, float away, vec
   float held = uIce.x * smoothstep(500.0, 240.0, length(p.xz));
   leads *= 1.0 - held;
   // From orbit these drifts would look like woven cloth.
-  float snowed = 0.9 + (0.22 * texture(uNoise, planet / 1500.0).g - 0.1 * texture(uNoise, planet / 420.0).r - 0.06) * (1.0 - smoothstep(4000.0, 20000.0, away));
+  vec4 region = texture(uNoise, planet / 1500.0);
+  vec4 spots = texture(uNoise, planet / 420.0);
+  float snowed = 0.9 + (0.22 * region.g - 0.1 * spots.r - 0.06) * (1.0 - smoothstep(4000.0, 20000.0, away));
 
   float close = uIce.x * smoothstep(1400.0, 500.0, away);
   water = leads * 0.75 * (1.0 - uSheet.y);
@@ -275,14 +280,15 @@ vec3 iceLook(vec3 p, vec3 planet, vec2 fall, Ice ice, float sea, float away, vec
 
   // Snow: how much of it lies here, and which way it falls off.
   float fallen = climateAt(planet).r;
-  vec2 lies = snowOn(p.xz, foot, ice, works, shelf, fallen);
+  float broad = 0.5 + 0.7 * (region.r - 0.5) + 0.7 * (spots.b - 0.5);
+  vec2 lies = snowOn(p.xz, foot, broad, ice, works, shelf, fallen);
   float e = max(0.14, foot);
   float near = smoothstep(0.7, 0.25, foot);
   vec2 rising = vec2(0.0);
   vec2 relief = vec2(0.0);
   if (near > 0.0) {
-    vec2 right = snowOn(p.xz + vec2(e, 0.0), foot, shifted(ice, vec2(e, 0.0)), works, shelf, fallen);
-    vec2 ahead = snowOn(p.xz + vec2(0.0, e), foot, shifted(ice, vec2(0.0, e)), works, shelf, fallen);
+    vec2 right = snowOn(p.xz + vec2(e, 0.0), foot, broad, shifted(ice, vec2(e, 0.0)), works, shelf, fallen);
+    vec2 ahead = snowOn(p.xz + vec2(0.0, e), foot, broad, shifted(ice, vec2(0.0, e)), works, shelf, fallen);
     rising = vec2(right.x, ahead.x) - lies.x;
     relief = (vec2(right.y, ahead.y) - lies.y) / e * near;
   }
