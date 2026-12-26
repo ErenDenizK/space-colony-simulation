@@ -61,6 +61,8 @@ describe('the calendar of the shared colony', () => {
     expect(sharedDay(begins, landing + 7 * 24 * HOUR)).toBe(210);
     expect(sharedDay(begins, landing + 3_650 * 24 * HOUR)).toBe(109_500);
     expect(sharedDay(begins, landing - 1)).toBe(0);
+    expect(sharedDay(begins, landing + HOUR, 24 * 7)).toBe(7);
+    expect(millisOfDay(begins, 7, 24 * 7)).toBe(landing + HOUR);
     expect(sharedDay(begins, 0)).toBe(0);
   });
 

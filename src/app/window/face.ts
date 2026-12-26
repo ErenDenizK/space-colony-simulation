@@ -15,11 +15,15 @@ import { postOf } from './posts.ts';
 /** Real days that pass once more, and the seconds that they take. */
 const RECALLED_DAYS = 2;
 const RECALLED_SECONDS = 20;
+/**
+ * Pictures in a second. From this far away, somebody who walks moves by half a pixel from one of the
+ * quiet ones to the next, so more of them would only cost power. Days that fly by need more.
+ */
+const QUIET = 12;
+const FLYING = 30;
 
 export class SmallWindow implements Face {
   readonly canStepIn = false;
-  /** Slow enough to stay open all day, and fast enough for somebody who walks. */
-  readonly picturesPerSecond = 30;
   private readonly visit: Visit;
   private readonly key: HTMLButtonElement;
   /** Whether the eye stands at its place. */
@@ -47,6 +51,10 @@ export class SmallWindow implements Face {
     );
     this.key.hidden = true;
     document.body.append(this.key);
+  }
+
+  get picturesPerSecond(): number {
+    return this.visit.playing ? FLYING : QUIET;
   }
 
   private recall(): void {
