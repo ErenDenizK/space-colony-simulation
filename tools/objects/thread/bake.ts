@@ -8,7 +8,7 @@ import { SurfaceKit } from '../../../objects/src/kit/surfaces';
 import type { Point } from '../../../src/view/objects/manifest.ts';
 import { drawBars, takeBars } from './bars.ts';
 import { bodiesOf, brightened, isSkin } from './bodies.ts';
-import { findJoints } from './joints.ts';
+import { findJoints, type Recorded } from './joints.ts';
 import { compacted, joined, ready, simplified, sizeOf, survivors, welded } from './levels.ts';
 import { readObject, STRIDE, type RawMesh } from './raw.ts';
 import { pointOf, type Description, type Recipe } from './recipe.ts';
@@ -26,6 +26,17 @@ const BAR_SIDES = [8, 6, 4, 3, 3, 3];
 const ROOM_METERS = 6;
 
 const UP = new Vector3(0, 1, 0);
+
+const without = (names: readonly string[] = [], others: readonly string[]): string[] =>
+  names.filter((name) => !others.includes(name));
+
+interface Baked {
+  levels: RawMesh[];
+  errors: number[];
+  about: Description;
+  bars: ReturnType<typeof takeBars>['bars'];
+  moving: Recorded | null;
+}
 
 function turnedLamp(lamp: Lamp, turns: number): Lamp {
   const turn = (v: Vector3): Vector3 => v.clone().applyAxisAngle(UP, (turns * Math.PI) / 2);
@@ -71,7 +82,12 @@ function apart(whole: RawMesh, parts: readonly RawMesh[]): RawMesh[] {
   });
 }
 
-export async function bake(recipe: Recipe, log = (text: string): void => void text) {
+export async function bake(
+  recipe: Recipe,
+  log = (text: string): void => void text,
+  /** Shows what the description has for eyes far away. */
+  isFar = false,
+): Promise<Baked> {
   await ready;
   const { definition, seed, footing, fine = false } = recipe;
   const errors = LEVEL_ERRORS.map((error, i) => (fine && i === 0 ? FINE_ERROR : error));
@@ -98,7 +114,7 @@ export async function bake(recipe: Recipe, log = (text: string): void => void te
     rooms: about.rooms ?? {},
     dyed: about.dyed,
     lamps: about.shining ?? {},
-    skip: about.skip,
+    skip: isFar && about.far ? [...without(about.skip, about.far.only), ...about.far.without] : about.skip,
   };
   const raw = readObject(built.root as Object3D, reading, joints);
   mark(`read ${raw.indices.length / 3}`);
@@ -146,5 +162,11 @@ export async function bake(recipe: Recipe, log = (text: string): void => void te
     mark(`level ${error}: ${level.corners.length / STRIDE} corners, ${level.indices.length / 3} triangles, ${shown.length} bars`);
     return level;
   });
-  return { levels, errors, about, bars, moving };
+  if (!about.far || isFar) return { levels, errors, about, bars, moving };
+  const { from: farError } = about.far;
+  const far = await bake(recipe, log, true);
+  return {
+    levels: levels.map((level, i) => (errors[i]! >= farError ? far.levels[i]! : level)),
+    ...{ errors, about, bars, moving },
+  };
 }

@@ -33,7 +33,7 @@ export const definition: ObjectDefinition = {
   id: 'grown-crate',
   title: 'What was added to the first house',
   radiusMeters: 7.4,
-  heightMeters: 6,
+  heightMeters: 6.4,
   shots: {
     close: { position: [-0.2, 1.85, 6.4], target: [-1.4, 1.75, 1.6], fovDegrees: 52 },
     // Where the journey from space ends, for the first house.
@@ -46,7 +46,7 @@ export const definition: ObjectDefinition = {
   parameters: {
     bays: { label: 'Bays of the house', min: 4, max: 7, step: 1, initial: 6 },
     windows: { label: 'Front windows of the house', min: 1, max: 2, step: 1, initial: 1 },
-    stage: { label: 'After: 8 years, 35 years', min: 1, max: 2, step: 1, initial: 2 },
+    stage: { label: 'After: 4 years, 15 years', min: 1, max: 2, step: 1, initial: 2 },
     world: {
       label: 'World: thin on soil, thin on ice, windy, floating',
       min: 0,

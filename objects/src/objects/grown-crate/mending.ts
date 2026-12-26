@@ -23,12 +23,13 @@ export function addPatches(site: Site, count: number, side: Side = 1): void {
   const length = form.lengthMeters;
   for (let i = 0, tries = 0; i < count && tries < 90; tries += 1) {
     const wide = between(0.24, 0.52);
-    const high = between(0.24, 0.62);
+    const high = between(0.24, 0.5);
     const bay = Math.floor(random() * (form.straps.length - 1));
     const [from, to] = [form.straps[bay]! * length + 0.16, form.straps[bay + 1]! * length - 0.16];
     if (to - from < wide) continue;
     const t = between(from, to - wide) / length;
-    const s = between(0.17, 0.5);
+    // Above the apron, which has a cloth of its own, and below the shade of the eave.
+    const s = between(0.27, 0.42);
     // One share of the way up the wall is about five meters of cloth.
     const [dt, ds] = [wide / length, high / 5];
     const middle = form.basePoint(t + dt / 2, s + ds / 2, side);

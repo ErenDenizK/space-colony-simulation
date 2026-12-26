@@ -164,6 +164,11 @@ export const UNITS: Partial<Record<ObjectKind, readonly Unit[]>> = {
   })),
 };
 
+/** Which home each house is, by structure. */
+export const HOMES = new Map<number, number>();
+const versionOf = ({ id, kind }: Pick<Structure, 'id' | 'kind'>): number =>
+  kind === 'house' ? (HOMES.get(id) ?? id % 6) : id;
+
 /** Space that a structure takes, in meters. */
 export function footprint(kind: ObjectKind, variant: number): { width: number; depth: number } {
   const { width, depth } = objectModel(kind, variant);
@@ -181,7 +186,8 @@ function unitsOf(
   heightAt: (x: number, z: number) => number,
   depth = Infinity,
 ): Placement[] {
-  const model = objectModel(kind, id);
+  const version = versionOf({ id, kind });
+  const model = objectModel(kind, version);
   const fitting = (UNITS[kind] ?? [{ right: 0, ahead: 0 }]).filter(
     (unit, _, all) => all.length === 1 || Math.abs(unit.ahead) + model.depth / 2 <= depth / 2 + 1,
   );
@@ -191,7 +197,7 @@ function unitsOf(
     const step = ahead(heading, 0, model.depth * 0.4);
     return {
       kind,
-      variant: id + i,
+      variant: version + i,
       structure: id,
       x: x + at.x,
       y: heightAt(x + at.x + step.x, z + at.z + step.z),
@@ -767,7 +773,7 @@ function layTown(
   const free = (x: number, z: number, r: number): boolean => isFree(taken, x, z, r);
   const heightAt = (x: number, z: number): number => probe(x, z).y;
   const radiusOf = ({ kind, id }: Structure): number => {
-    const { width, depth } = footprint(kind, id);
+    const { width, depth } = footprint(kind, versionOf({ id, kind }));
     return Math.hypot(width, depth) * 0.36;
   };
   const settle = (structure: Structure, slot: Slot): void => {
@@ -963,7 +969,7 @@ function planFloating(
   for (const structure of structures) {
     // Every deck hangs below an envelope of its own, and thin panels cover the tops of these.
     if (structure.kind === 'lifting-envelope' || structure.kind === 'solar-field') continue;
-    const whole = footprint(structure.kind, structure.id).width > DECK.length / 2 - 0.5;
+    const whole = footprint(structure.kind, versionOf(structure)).width > DECK.length / 2 - 0.5;
     // Homes take the front of a raft, where the view is open. The rest goes behind them.
     const wanted = (deck: Deck, d: number): boolean =>
       whole
