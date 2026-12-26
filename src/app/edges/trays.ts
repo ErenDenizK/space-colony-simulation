@@ -1,6 +1,6 @@
 /** What stands in the trays of the three keys: ways of seeing, ways of stepping in, and questions. */
 
-import { yearAsked } from '../../core/colony/questions.ts';
+import { yearAsked, type Question } from '../../core/colony/questions.ts';
 import { make } from '../dom.ts';
 import type { IconName } from '../frost/icons.ts';
 import type { Play } from '../play/play.ts';
@@ -121,6 +121,12 @@ function tools(visit: Visit, play: Play, { takeBack, close }: TrayOptions): HTML
   return make('div', { class: 'sheet tray-list told-list' }, back, ...toolsOf(visit).map(row));
 }
 
+/** The beginning of the sentence that each question ends, or why there is none to ask. */
+function headOf(last: Question | undefined, without: Offer | undefined): string {
+  if (last) return `What if, in year ${yearAsked(last)},`;
+  return without ? 'What if' : 'Nobody is left to ask about.';
+}
+
 function questions(visit: Visit, { without, close }: TrayOptions): HTMLElement {
   const all = visit.questions;
   const last = all.at(-1);
@@ -138,7 +144,7 @@ function questions(visit: Visit, { without, close }: TrayOptions): HTMLElement {
     { class: 'sheet tray-list questions' },
     make('p', {
       class: 'tray-head',
-      text: last ? `What if, in year ${yearAsked(last)},` : 'Nobody is left to ask about.',
+      text: headOf(last, without),
     }),
     without && row('you had not stepped in?', without.act),
     ...all.map((question) => row(question.text, () => void visit.ask(question))),
