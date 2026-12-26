@@ -421,8 +421,8 @@ void main() {
       if (finish == ${FINISH.lamp}) watts += 25.0 * vKind.z;
       // Neither is it equally dry, and dry earth lets go of the day sooner (assumed).
       float holds = heavy ? uKinds.z * (0.35 + 1.3 * mix(texture(uNoise, vLocal / 7.1 + vState.z).g, texture(uNoise, vLocal.zyx / 1.7).r, 0.4)) : 0.0;
-      // Whatever is strapped to such a wall is nearly as warm as that wall.
-      holds = max(holds, 0.6 * uKinds.z * uEarthen * smoothstep(1.4, 0.9, depth));
+      // Whatever is strapped to such a wall is nearly as warm. The wall hides half of its view.
+      holds = max(holds, 0.6 * uKinds.z * uEarthen * smoothstep(0.85, 0.6, vTrait.z));
       kelvin = balanced(n.y, open, watts + star, holds, uGroundNow.x);
       if (finish == ${FINISH.soil}) {
         // The soil against a wall is warm at the wall and as cold as the land at its foot.

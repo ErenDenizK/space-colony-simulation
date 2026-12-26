@@ -22,6 +22,8 @@ const WHITE = [0.001, 0.012] as const;
 const STAGES = 24;
 /** Share of the grays that go evenly over all temperatures, so that a stove differs from a face. */
 const EVEN = 0.3;
+/** Exponent by which the curve bends at most. */
+const MOST_BENT = 1.9;
 /** Gray at which a scene lies that is too even to fill the range. */
 const MIDDLE = 0.45;
 
@@ -96,7 +98,11 @@ export class Tally {
     });
     const used = steps.reduce((sum, step) => sum + step, 0);
     let tone = (1 - used) * MIDDLE;
-    const tones = Float32Array.from({ length: TONES + 1 }, (_, i) => (tone += steps[i - 1] ?? 0));
+    const even = Float32Array.from({ length: TONES + 1 }, (_, i) => (tone += steps[i - 1] ?? 0));
+    // A bright half of the picture moves down to the middle, so that it does not look washed out.
+    const half = toneOf({ low, high, tones: even }, kelvinAt(0.5));
+    const bends = clamp(Math.log(0.5) / Math.log(clamp(half, 0.01, 0.99)), 1, MOST_BENT);
+    const tones = even.map((one) => Math.max(0, one) ** bends);
     return { low, high, tones };
   }
 }
