@@ -59,15 +59,15 @@ Cover coverAt(vec3 p, vec3 planet, vec3 up, vec4 lies, vec3 thrown, float walls,
 
   // Relief of the rock: ridges and hollows from 150 meters down to 2. Small patches seen from high
   // above would look like camouflage, so they give way to their mean long before they blur.
-  vec4 broad = texture(uNoise, planet / 610.0);
-  vec4 small = texture(uNoise, planet.zxy / 71.0);
+  vec4 broad = texture(uNoise, cutThrough(planet / 610.0));
+  vec4 small = texture(uNoise, cutThrough(planet / 71.0 + 5.0));
   float wide = 1.0 - smoothstep(2.0, 9.0, foot);
   float fine = seen(6.0, foot);
   float stand = (broad.r - 0.5) * 2.0 * wide + (small.r - 0.5) * 2.2 * fine;
   land.unsure = 0.08 + 0.9 * (1.0 - wide) + 0.8 * (1.0 - fine);
   // Close by, single stones and cracks make every edge ragged.
   float crumbs = seen(1.2, foot);
-  float crumb = crumbs > 0.0 ? (texture(uNoise, planet.yzx / 13.0).r - 0.5) * crumbs : 0.0;
+  float crumb = crumbs > 0.0 ? (texture(uNoise, cutThrough(planet / 13.0 + 9.0)).r - 0.5) * crumbs : 0.0;
   stand += crumb * 0.9;
 
   if (walls > 0.0) {
@@ -79,9 +79,9 @@ Cover coverAt(vec3 p, vec3 planet, vec3 up, vec4 lies, vec3 thrown, float walls,
     float above = texture(uStrata, vec2((height + 6.0) / uStrataHeight, 0.5)).a;
     // Straight up and down, the wall has the same ribs and gullies in all layers.
     vec3 below = normalize(planet) * uRadius;
-    vec4 ribs = texture(uNoise, below / 420.0);
+    vec4 ribs = texture(uNoise, cutThrough(below / 420.0));
     // Layers break off in slabs, wide along the wall and thin across it.
-    vec4 joints = texture(uNoise, below / 150.0 + vec3(0.3, 0.9, 0.3) * height / 44.0);
+    vec4 joints = texture(uNoise, cutThrough(below / 150.0) + vec3(0.3, 0.9, 0.3) * height / 44.0);
     // Along the wall, one layer holds here and has broken off there, over hundreds of meters.
     float held = texture(uNoise, below / 2600.0 + vec3(height / 90.0)).a;
     land.bed = texture(uNoise, vec3(height / 47.0, below.xz / 1900.0)).r;
@@ -107,8 +107,8 @@ Cover coverAt(vec3 p, vec3 planet, vec3 up, vec4 lies, vec3 thrown, float walls,
     vec3 aside = cross(up, n);
     aside /= max(length(aside), 1e-3);
     vec3 upward = cross(n, aside);
-    vec2 fall = abs(vec2(texture(uNoise, normalize(onPlanet(p + aside * reach)) * uRadius / 420.0).r,
-      texture(uNoise, normalize(onPlanet(p + upward * reach)) * uRadius / 420.0).r) - 0.5) * 2.0 - rib;
+    vec2 fall = abs(vec2(texture(uNoise, cutThrough(normalize(onPlanet(p + aside * reach)) * uRadius / 420.0)).r,
+      texture(uNoise, cutThrough(normalize(onPlanet(p + upward * reach)) * uRadius / 420.0)).r) - 0.5) * 2.0 - rib;
     n = normalize(n - (aside * fall.x + upward * fall.y) * (8.0 * wide * walls / reach));
     // Joints break the rock into faces that look left and right, up and down.
     vec2 face = smoothstep(0.44, 0.56, joints.ga) - 0.5;

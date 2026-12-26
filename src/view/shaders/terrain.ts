@@ -2,6 +2,7 @@
 
 import { RAYS } from '../craters.ts';
 import { AIR, CLOUDS, LAY, LIGHT } from './air.ts';
+import { CUT } from './cut.ts';
 import { ON_FLOOR } from './floor.ts';
 import { COVER } from './cover.ts';
 import { CRATERS } from './craters.ts';
@@ -72,6 +73,7 @@ void main() {
 
 /** Colors of open ground and rock. Objects banked with soil use the same function. */
 export const GROUND = /* glsl */ `
+${CUT}
 ${SETTLED_MAP}
 uniform vec3 cameraPosition;
 uniform vec3 uPlain;
@@ -115,7 +117,7 @@ float warmAt(vec3 p) {
   float warm = settledAt(p.xz).damp;
   if (warm <= 0.0) return 0.0;
   // Its edge follows small hollows and stones.
-  float uneven = texture(uNoise, vec3(p.x / 31.0, 0.29, p.z / 31.0)).r * 0.6 + texture(uNoise, vec3(p.z / 9.0, 0.61, p.x / 9.0)).g * 0.4;
+  float uneven = texture(uNoise, cutAt(p.xz / 31.0)).r * 0.6 + texture(uNoise, cutAt(p.xz / 9.0 + 5.0)).g * 0.4;
   return smoothstep(0.36, 0.64, warm + (uneven - 0.5) * 0.36);
 }
 
@@ -203,8 +205,8 @@ float grain(vec2 at, vec3 planet, float bare, inout vec3 n, inout float open, in
   float near = bare * (1.0 - smoothstep(7000.0, 12000.0, length(at)));
   if (near <= 0.0) return 0.0;
   float foot = max(length(dFdx(at)), length(dFdy(at)));
-  vec4 wide = texture(uNoise, planet / 910.0);
-  vec4 middle = texture(uNoise, planet / 260.0);
+  vec4 wide = texture(uNoise, cutThrough(planet / 910.0));
+  vec4 middle = texture(uNoise, cutThrough(planet / 260.0));
   float soft = (wide.a - 0.5) * 0.9 + (middle.r - 0.5) * 0.7;
   tone += near * ((middle.a - 0.5) * 0.13 + (wide.g - 0.5) * 0.1);
 
@@ -212,8 +214,8 @@ float grain(vec2 at, vec3 planet, float bare, inout vec3 n, inout float open, in
   if (uGrain.x > 0.0) {
     vec2 bent = at + (wide.rg - 0.5) * 260.0;
     vec2 along = vec2(dot(bent, uWind), dot(bent, vec2(-uWind.y, uWind.x)));
-    float long_ = texture(uNoise, vec3(along.x / 2600.0, along.y / 430.0, 0.37)).r;
-    float thin = texture(uNoise, vec3(along.x / 1100.0, along.y / 120.0, 0.71)).g;
+    float long_ = texture(uNoise, cutAt(along / vec2(2600.0, 430.0))).r;
+    float thin = texture(uNoise, cutAt(along / vec2(1100.0, 120.0) + 5.0)).g;
     float streak = smoothstep(0.35, 0.95, long_) * 0.6 + smoothstep(0.4, 1.0, thin * (0.6 + 0.5 * long_)) * 0.7;
     tone += near * uGrain.x * (streak - 0.42) * 0.24;
     soft += uGrain.x * (streak - 0.42) * 0.8;
@@ -355,8 +357,8 @@ struct Skin {
 float grainsAt(vec2 at, float foot, float snow) {
   float close = 1.0 - smoothstep(0.004, 0.03, foot);
   if (close <= 0.0) return 1.0;
-  vec4 grains = texture(uNoise, vec3(at, dot(at, vec2(0.618, 0.414))) / 0.31);
-  vec4 finer = texture(uNoise, vec3(at.yx, dot(at, vec2(-0.37, 0.71))) / 0.093);
+  vec4 grains = texture(uNoise, cutAt(at / 0.31));
+  vec4 finer = texture(uNoise, cutAt(at / 0.093 + 5.0));
   float coarse = smoothstep(5e-5, 4e-4, uWindFeel.z) * (1.0 - snow);
   return 1.0 + close * mix(0.1, 0.42, coarse) * ((grains.a - 0.5) * 0.5 + (finer.r - 0.5) * 0.7) * (1.0 - 0.8 * snow);
 }
@@ -413,7 +415,7 @@ Skin skinOf(vec3 p, vec3 up, vec3 land, float cover, float worn, float firm, flo
   color *= grainsAt(at, skin.foot, skin.snow);
 #endif
   if (stone > 0.0) {
-    vec3 rock = texture(uStrata, vec2(texture(uNoise, vec3(at, 0.3) / 5.3).r, 0.5)).rgb * 0.85;
+    vec3 rock = texture(uStrata, vec2(texture(uNoise, cutAt(at / 5.3 + 3.0)).r, 0.5)).rgb * 0.85;
     color = mix(color, rock * mix(1.0, 0.62, wet), stone);
   }
   // Below dry ground lies darker ground. Thin crust breaks through to the soil, deep snow only packs.
@@ -898,7 +900,9 @@ void main() {
   float dust = 0.0;
   if (ice * wet > 0.0) {
     vec3 bent = n;
-    vec3 top = iceLook(vPosition, planet, landward, frozen, coast.x, away, up, bent, open, cracks, dust);
+    float lit;
+    vec3 top = iceLook(vPosition, planet, landward, frozen, coast.x, away, up, bent, open, cracks, dust, lit);
+    skin.lit = mix(skin.lit, lit, ice * wet);
     n = normalize(mix(n, bent, ice * wet));
     // What stays behind from the ice is finer than the dust of the land, and grayer.
     vec3 left = mix(color, vec3(dot(color, vec3(0.3, 0.5, 0.2))), 0.4) * 0.9;

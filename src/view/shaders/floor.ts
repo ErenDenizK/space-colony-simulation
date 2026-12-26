@@ -5,6 +5,7 @@
  */
 
 import { LAY } from './air.ts';
+import { CUT } from './cut.ts';
 import { MIDDLE, MIDDLE_SHADES } from './middle.ts';
 import { SETTLED_MAP } from './settled.ts';
 
@@ -17,6 +18,7 @@ uniform vec2 uWind; // direction toward which the wind blows, along x and z
 `;
 
 export const RUNNELS = /* glsl */ `
+${CUT}
 /**
  * Where water has run down a slope, from 0 to 1: a few long, soft streaks that point downhill. The
  * vector rises points uphill along x and z.
@@ -32,11 +34,11 @@ float runnels(vec2 at, vec2 rises) {
     vec2 down = vec2(cos(angle), sin(angle));
     vec2 q = vec2(dot(at, down), dot(at, vec2(-down.y, down.x)));
     // Without the finest parts of the noise, because water runs together.
-    float streak = textureLod(uNoise, vec3(q.x / 83.0, q.y / 9.0, 0.29), 2.0).g;
+    float streak = textureLod(uNoise, cutAt(vec2(q.x / 83.0, q.y / 9.0)), 2.0).g;
     sum += (i == 0 ? 1.0 - (turn - first) : turn - first) * streak;
   }
   // Most of a slope drains without a trace.
-  float field = textureLod(uNoise, vec3(at / 97.0, 0.61), 1.0).r;
+  float field = textureLod(uNoise, cutAt(at / 97.0 + 5.0), 1.0).r;
   return smoothstep(0.48, 0.85, sum) * smoothstep(0.4, 0.7, field);
 }
 `;
@@ -100,9 +102,9 @@ ${MIDDLE}
 in vec2 vAt;
 layout(location = 0) out vec4 outColor;
 
-/** Cuts through the block at a slant, so that its pattern never repeats along a line. */
+/** Noise of this size, see \`cut.ts\`. */
 vec4 cut(vec2 at, float size) {
-  return texture(uNoise, vec3(at, dot(at, vec2(0.618, 0.414))) / size);
+  return texture(uNoise, cutAt(at / size));
 }
 vec3 hash3(vec2 p) {
   vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
@@ -125,8 +127,8 @@ float ripples(vec2 at, float size, float ahead) {
   if (size <= 0.0 || shows(size) <= 0.0) return 0.0;
   vec2 way = withWind(at) + vec2(ahead, 0.0);
   // Crests wind gently. Bent more, they would close into rings, like the grain of wood.
-  vec4 wide = texture(uNoise, vec3(way / (size * vec2(150.0, 330.0)), 0.37));
-  vec4 bend = texture(uNoise, vec3(way / (size * vec2(40.0, 110.0)), 0.71));
+  vec4 wide = texture(uNoise, cutAt(way / (size * vec2(150.0, 330.0))));
+  vec4 bend = texture(uNoise, cutAt(way / (size * vec2(40.0, 110.0)) + 5.0));
   float phase = way.x / size + (wide.r - 0.5) * 6.0 + (bend.g - 0.5) * 0.9;
   // Two rows that hardly differ meet in forks.
   float other = way.x / (size * 1.17) + (wide.g - 0.5) * 6.5 + (bend.b - 0.5) * 0.9 + 0.4;
@@ -247,13 +249,13 @@ vec2 churned(vec2 at, float much) {
 /** Old hard snow, cut by the wind into tongues with steps along their sides. */
 float carved(vec2 at) {
   vec2 way = withWind(at + (cut(at, 23.0).rg - 0.5) * 2.4);
-  float field = texture(uNoise, vec3(way.x / 34.0, way.y / 7.5, 0.31)).r * 0.62
-    + texture(uNoise, vec3(way.x / 11.0, way.y / 2.6, 0.67)).g * 0.38;
+  float field = texture(uNoise, cutAt(way / vec2(34.0, 7.5))).r * 0.62
+    + texture(uNoise, cutAt(way / vec2(11.0, 2.6) + 5.0)).g * 0.38;
   // Two sheets, one over the other. Each ends in an edge that the wind has undercut.
-  float ragged = (texture(uNoise, vec3(way.x / 2.9, way.y / 1.3, 0.2)).r - 0.5) * 0.035;
+  float ragged = (texture(uNoise, cutAt(way / vec2(2.9, 1.3) + 11.0)).r - 0.5) * 0.035;
   float upper = smoothstep(0.6, 0.625, field + ragged);
   float lower = smoothstep(0.4, 0.43, field + ragged);
-  float swell = texture(uNoise, vec3(way.x / 19.0, way.y / 5.0, 0.83)).a - 0.5;
+  float swell = texture(uNoise, cutAt(way / vec2(19.0, 5.0) + 17.0)).a - 0.5;
   return lower * 0.045 + upper * 0.05 + (field - 0.5) * 0.12 + swell * 0.05;
 }
 
@@ -279,17 +281,16 @@ void main() {
   float moved = smoothstep(0.7, 2.2, reach) * loose * (1.0 - wet) * (1.0 - crusted);
 
   // The hollows of the land, without their finest parts and the same ones for every map, or the
-  // coarsest map would cut what gathers in them into steps. The slice through the noise is slanted,
-  // so it never repeats.
+  // coarsest map would cut what gathers in them into steps.
   vec3 land = landAt(vAt);
   float sag = clamp(land.z, -0.2, 0.2);
   vec2 along = withWind(vAt);
-  float deep = 0.5 - textureLod(uNoise, vec3(along / vec2(71.0, 43.0), 0.45 + (along.x + 0.6 * along.y) / 290.0), 0.8).r;
-  float region = 0.5 - textureLod(uNoise, vec3(vAt / 330.0, 0.8), 0.0).g;
+  float deep = 0.5 - textureLod(uNoise, cutAt(along / vec2(71.0, 43.0) + 3.0), 0.8).r;
+  float region = 0.5 - textureLod(uNoise, cutAt(vAt / 330.0 + 7.0), 0.0).g;
 
   // Loose sand lies in pockets, most of them in hollows. Between them the wind has swept the ground
   // hard and flat, and close to a stone it leaves only what is too heavy.
-  float heap = textureLod(uNoise, vec3(along / vec2(19.0, 12.0), 0.21 + (along.x - 0.4 * along.y) / 211.0), 1.6).b - 0.5;
+  float heap = textureLod(uNoise, cutAt(along / vec2(19.0, 12.0) + 13.0), 1.6).b - 0.5;
   // Fresh snow is loose everywhere.
   float scarce = mix(mix(0.16, -0.2, smoothstep(0.5, 1.0, loose) * smoothstep(0.25, 3.5, reach)), -0.5, powder);
   float pocket = smoothstep(scarce, scarce + 0.24, heap + 0.6 * deep) * (1.0 - smoothstep(0.08, 0.5, shape.coarse)) * (1.0 - 0.6 * laid);
@@ -356,7 +357,7 @@ void main() {
   float lying = 0.0;
   if (wet > 0.0) {
     // Close by, the ripples and lumps of the ground make its outline ragged.
-    float dent = 0.5 - textureLod(uNoise, vec3(vAt, dot(vAt, vec2(0.618, 0.414))) / 13.0, 2.5).r;
+    float dent = 0.5 - textureLod(uNoise, cutAt(vAt / 13.0), 2.5).r;
     float full = 2.1 * deep + 0.45 * dent + 1.6 * region + 1.5 * sag + 0.92 * wet - 0.72;
     full += 0.4 * worn - 2.0 * shape.lift - 6.0 * height + (0.5 - middle.r) * 0.25 * shows(0.8);
     float there = smoothstep(0.02, 0.3, wet);
@@ -368,8 +369,8 @@ void main() {
     // the relief: first it fills the troughs between the ripples, and farther in it covers them.
     // A trace of snow covers the floor of a crater, but does not fill it.
     // Its tongues are read without what is finer than a step, or they would crumple the ground.
-    float tongue = (textureLod(uNoise, vec3(along / vec2(27.0, 5.5), 0.13), 2.5).r - 0.5) * 0.9
-      + (textureLod(uNoise, vec3(along / vec2(9.0, 1.7), 0.57), 3.5).g - 0.5) * 0.35 * shows(0.8);
+    float tongue = (textureLod(uNoise, cutAt(along / vec2(27.0, 5.5) + 19.0), 2.5).r - 0.5) * 0.9
+      + (textureLod(uNoise, cutAt(along / vec2(9.0, 1.7) + 23.0), 3.5).g - 0.5) * 0.35 * shows(0.8);
     float there = smoothstep(0.0, 0.1, snow);
     float dug = 0.09 * tongue - 0.16 * deep;
     float fill = mix(-0.055, 0.12, snow) - 0.06 * (1.0 - there) + 0.09 * region + 0.4 * sag - dug - 0.85 * clamp(height, -0.1, 0.4)

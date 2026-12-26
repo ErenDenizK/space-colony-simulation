@@ -177,7 +177,7 @@ describe('a frozen sea', () => {
     }
     // Without air, the sheet still grows and shrinks between noon and night, and lifts its rim.
     expect(uniformsAt(0, 1).uIce[1]).toBeGreaterThan(uniformsAt(0).uIce[1]!);
-    // Without a push, a drift is not longer along the wind than across it.
-    expect(ICE_LOOK).toContain('mix(vec2(34.0, 7.0), vec2(90.0, 17.0), uSheet.x)');
+    // Where no wind lifts snow, a drift is not longer along it than across it.
+    expect(ICE_LOOK).toContain('mix(vec2(75.0), vec2(310.0, 95.0), blown)');
   });
 });
