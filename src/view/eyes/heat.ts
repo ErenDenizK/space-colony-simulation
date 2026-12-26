@@ -4,8 +4,7 @@
  * Everything here follows from what the simulation knows: how much power a house needs to stay warm,
  * what the machines draw, how much of it arrives, what people eat, and how cold it is outside. What
  * goes in as power comes out as heat, so each wall gives off what its building takes in. The result
- * is a flow in watts per square meter, because one scale for it holds on every world. A wall in the
- * dense air of Titan is hardly warmer than that air and still loses more than any wall on Mars.
+ * is a flow in watts per square meter. `thermal.ts` turns it into the temperature that a camera sees.
  *
  * Decision 0050 says what is computed and what is not.
  */
@@ -48,8 +47,6 @@ export const ROOM_KELVIN = 292;
 const HALL_SKINS = 2;
 /** Joules in a kilogram of dry food, about 4 kcal for each gram (from memory). */
 const JOULES_PER_FOOD = 1.7e7;
-/** Outside of a suit, in square meters: a body has about 1.8 (from memory). */
-const SUIT_AREA = 2.2;
 /**
  * Watts per square meter and kelvin that a good pane with three sheets lets through (from memory).
  * The simulation has only one number for a whole house, so what the panes let through is a part of
@@ -72,10 +69,12 @@ export interface Warmth {
   wall: number;
   /** What its panes give off. */
   pane: number;
-  /** What a thing as warm as its rooms would give off if it stood outside. */
-  room: number;
-  /** The same for whoever is in there. */
-  body: number;
+  /** Watts per square meter that a pane lets through for each kelvin, or 0 where nobody knows. */
+  paneLets: number;
+  /** Temperature of its rooms. As cold as the land where nothing heats them. */
+  roomKelvin: number;
+  /** Temperature of a machine that has to get rid of its heat, or 0. */
+  radiatorKelvin: number;
 }
 
 /** A place that warms the ground around it. */
@@ -104,8 +103,6 @@ export interface TownWarmth {
   /** By row of the plan. */
   rows: Warmth[];
   sources: Source[];
-  /** What a person outside gives off. */
-  walker: number;
 }
 
 /**
@@ -126,6 +123,10 @@ export function outsideAt(facts: PlanetFacts, day: number, clock: number | null)
   };
 }
 
+/** Walls and roof of one thing in the plan, in square meters. `Warmth.wall` counts for all of it. */
+export const skinOf = (kind: StructureKind): number =>
+  SKIN * (STRUCTURE_TYPES[kind].form === 'hall' ? HALL_SKINS : 1);
+
 /** What a pane gives off between a room and the outside. Its own warmth settles in between. */
 export function throughPane(roomKelvin: number, outside: Outside): number {
   let [low, high] = [0, PANE_LETS_THROUGH * (roomKelvin - outside.temperatureKelvin)];
@@ -140,10 +141,16 @@ export function throughPane(roomKelvin: number, outside: Outside): number {
 }
 
 /** Watts of a body that burns what it eats. */
-const BODY_WATTS = (FOOD_USE * JOULES_PER_FOOD) / DAY_SECONDS;
+export const BODY_WATTS = (FOOD_USE * JOULES_PER_FOOD) / DAY_SECONDS;
 
-/** Something as cold as the land. Whoever is in there still has the warmth of a body. */
-const COLD: Warmth = { wall: 0, pane: 0, room: 0, body: BODY_WATTS / SUIT_AREA };
+/** Something as cold as the land. */
+const coldAt = (kelvin: number): Warmth => ({
+  wall: 0,
+  pane: 0,
+  paneLets: 0,
+  roomKelvin: kelvin,
+  radiatorKelvin: 0,
+});
 
 /** A stretch of time in which a structure is kept warm, or at a share of that. */
 interface Span {
@@ -304,8 +311,9 @@ export class HeatRecord {
     const sources: Source[] = [];
     // Many things are alike, and each answer takes hundreds of steps to find.
     const known = new Map<string, Answer>();
+    const cold = coldAt(mean.temperatureKelvin);
     const rows = this.rows.map((row, i) => {
-      if (!row) return COLD;
+      if (!row) return cold;
       const { structure, spans, shape } = row;
       const { kind } = structure;
       const { form, material, parts, powerGroup } = STRUCTURE_TYPES[kind];
@@ -313,7 +321,7 @@ export class HeatRecord {
       const all = isHome
         ? 1000 * climateKilowatts(mean.temperatureKelvin, facts.site.airDensity)
         : this.wattsOf(kind, day) - (kind === 'reactor' ? throughPipes : 0);
-      if (all <= 0) return COLD;
+      if (all <= 0) return cold;
       const colder = Math.max(20, Math.abs(ROOM_KELVIN - mean.temperatureKelvin));
       const slowness = Math.min(
         REMEMBERS / 4,
@@ -323,7 +331,7 @@ export class HeatRecord {
       if (!isHome && form !== 'machine')
         level *= powerGroup === 'lifeSupport' ? served : (lit.get(i) ?? 1);
       level = Math.round(level * STEPS) / STEPS;
-      if (level <= 0) return COLD;
+      if (level <= 0) return cold;
       const key = `${kind} ${level} ${shape.glass}`;
       let answer = known.get(key);
       if (!answer) {
@@ -339,8 +347,7 @@ export class HeatRecord {
       return answer.warmth;
     });
     const hasGround = facts.site.kind === 'ground';
-    const walker = BODY_WATTS / SUIT_AREA;
-    return { outside, rows, sources: hasGround ? sources : [], walker };
+    return { outside, rows, sources: hasGround ? sources : [] };
   }
 
   /** What something gives off that has so many watts to get rid of, and how much of it shines. */
@@ -354,27 +361,27 @@ export class HeatRecord {
     const cold = outside.temperatureKelvin;
     if (form === 'machine') {
       const kelvin = cold + (RADIATOR_KELVIN - cold) * level;
-      const warmth = { ...COLD, wall: givenOff(kelvin, outside) };
+      const wall = givenOff(kelvin, outside);
+      const warmth = { ...coldAt(cold), wall, radiatorKelvin: kelvin };
       const share = radiatedShare(kelvin, outside);
       return { warmth, radiated: watts * share, shines: warmth.wall * share };
     }
     const isHome = form === 'home';
-    const skin = SKIN * (form === 'hall' ? HALL_SKINS : 1);
+    const skin = skinOf(structure.kind);
     const roomKelvin = cold + (ROOM_KELVIN - cold) * level;
     const pane = throughPane(roomKelvin, outside);
     // What the panes let through is a part of the same number, so that nothing is counted twice.
     const wall = (isHome ? Math.max(0, watts - Math.abs(pane) * glass) : watts) / skin;
     const outward = isHome && cold > ROOM_KELVIN ? -1 : 1;
-    const still = { ...outside, windMetersPerSecond: 0 };
-    const indoors = { ...still, temperatureKelvin: roomKelvin };
     const share = outward > 0 ? radiatedShare(wallKelvin(wall, outside), outside) : 0;
     return {
       warmth: {
         wall: outward * wall,
         // Only for homes does the simulation know what it takes to keep them warm.
         pane: isHome ? pane : wall,
-        room: givenOff(roomKelvin, still),
-        body: givenOff(wallKelvin(BODY_WATTS / SUIT_AREA, indoors), still),
+        paneLets: isHome ? PANE_LETS_THROUGH : 0,
+        roomKelvin,
+        radiatorKelvin: 0,
       },
       radiated: watts * share,
       shines: wall * share,

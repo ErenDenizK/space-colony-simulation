@@ -42,6 +42,8 @@ export interface Lining {
   area: number;
   /** Tenth, middle, and nine tenths of what the skin lets out, over its mean. */
   spread: readonly [number, number, number];
+  /** Whether it has heavy walls of earth or ice. */
+  isEarthen: boolean;
 }
 
 type Mesh = Pick<BufferGeometry, 'attributes' | 'index'>;
@@ -183,5 +185,6 @@ export function liningOf(mesh: Mesh, coldRoom: number | null): Lining | null {
     letsOutAll,
     area,
     spread,
+    isEarthen: paint.some((value, i) => i % 4 === 3 && value === FINISH.earth),
   };
 }
