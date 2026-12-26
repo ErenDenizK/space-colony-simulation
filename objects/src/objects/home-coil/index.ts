@@ -28,6 +28,7 @@ import { PartBin, smoothstep, turned } from '../../kit/shapes';
 import { addBornParts, HERE } from './born';
 import { type Form, planForm, type PlanNumber } from './form';
 import { addLandedParts, type Entrance, type Well } from './landed';
+import { planMaking } from './making';
 import { MeshWriter } from './mesh-writer';
 import { floorSlab } from './places';
 import { planRoom, type RoomReport } from './room';
@@ -303,7 +304,12 @@ function build(context: BuildContext, values: ParameterValues): ColonyObject {
   ];
   for (const lamp of lamps)
     for (const p of [lamp.position, lamp.target]) p.copy(turnedOver(p)).setZ(p.z + form.shift);
-  const built: ColonyObject = { root, lamps, motions: { door } };
+  const built: ColonyObject = {
+    root,
+    lamps,
+    motions: { door },
+    making: planMaking(plan, surfaces),
+  };
   decided.set(built, whole);
   return built;
 }

@@ -30,11 +30,14 @@ export function smoothstep(from: number, to: number, value: number): number {
  */
 export class PartBin {
   private readonly groups = new Map<string, BufferGeometry[]>();
+  /** For each group, the stage of each of its geometries. */
+  private readonly stages = new Map<string, string[]>();
 
   add(group: string, geometry: BufferGeometry, paint: Paint): this {
     const list = this.groups.get(group) ?? [];
     list.push(prepare(geometry, paint));
     this.groups.set(group, list);
+    this.stages.set(group, [...(this.stages.get(group) ?? []), currentStage]);
     return this;
   }
 
@@ -55,7 +58,43 @@ export class PartBin {
     mesh.name = group;
     mesh.castShadow = shadows;
     mesh.receiveShadow = shadows;
+    mesh.userData.stages = spansOf(parts, this.stages.get(group)!);
     return mesh;
+  }
+}
+
+/** Corners of a mesh up to `end`, and the stage of the work that they belong to. */
+export interface StageSpan {
+  end: number;
+  stage: string;
+}
+
+function spansOf(parts: readonly BufferGeometry[], stages: readonly string[]): StageSpan[] {
+  const spans: StageSpan[] = [];
+  let end = 0;
+  parts.forEach((part, i) => {
+    end += part.getAttribute('position').count;
+    const last = spans[spans.length - 1];
+    if (last && last.stage === stages[i]) last.end = end;
+    else spans.push({ end, stage: stages[i]! });
+  });
+  return spans;
+}
+
+let currentStage = '';
+
+/**
+ * Whatever is added to a bin while `add` runs belongs to this stage of the work. A step of the
+ * making can then name it (`{ stage: 'straps' }`) instead of guessing it by its place. The inner
+ * name holds where two are nested. `add` has to finish before it returns.
+ */
+export function stage(name: string, add: () => void): void {
+  const before = currentStage;
+  currentStage = name;
+  try {
+    add();
+  } finally {
+    currentStage = before;
   }
 }
 

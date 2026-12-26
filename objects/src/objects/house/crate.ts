@@ -15,6 +15,7 @@ import {
   softBox,
   turned,
   webbing,
+  stage,
 } from '../../kit/shapes';
 import { boxLoop, contactShade, soilLip } from '../../kit/soft-parts';
 import { cap, slab } from './plain';
@@ -1102,12 +1103,16 @@ function addWallTool(house: House): void {
 
 export function addCrate(house: House): void {
   const { parts, traits } = house;
-  addShell(house);
-  addServiceBay(parts, traits.crate);
-  addDoor(parts, traits.isHome);
-  addLid(house);
-  addThreshold(parts);
-  addSupply(house);
-  addWallTool(house);
-  addCooler(house);
+  stage('crate', () => {
+    addShell(house);
+    addServiceBay(parts, traits.crate);
+    addDoor(parts, traits.isHome);
+  });
+  stage('lid', () => addLid(house));
+  stage('dressing', () => addThreshold(parts));
+  stage('supply', () => addSupply(house));
+  stage('dressing', () => {
+    addWallTool(house);
+    addCooler(house);
+  });
 }
