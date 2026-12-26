@@ -1686,7 +1686,7 @@ export class Stage {
     const { flotilla } = this.town;
     if (!flotilla || !this.world) return eye;
     flotilla.ride(this.airOver(this.town).water?.moment ?? null);
-    const position = flotilla.aboard(eye.position);
+    const position = flotilla.aboard(eye);
     return { ...eye, position, target: eye.target.clone().add(position).sub(eye.position) };
   }
 
@@ -1723,13 +1723,16 @@ export class Stage {
   }
 
   /** Tells the shaders around which stones the surf foams. */
-  private findShoreStones(town: Town, eye: Vector3): void {
+  private findShoreStones(town: Town, { position, hand }: EyePose): void {
     const { lay, sea } = this.world!;
     const { uStone, uStones } = this.shared;
     // From farther away, that foam is narrower than a pixel.
-    const near = sea && lay && eye.length() < 1500;
+    const near =
+      sea && lay && (hand ? hand.size / this.sceneTarget!.height < 0.55 : position.length() < 1500);
+    // A free eye stands far beside the stones that it looks at.
+    const from = hand ? { x: hand.focus.x, y: hand.size / 2, z: hand.focus.z } : position;
     uStones!.value = near
-      ? pickStones(town.shoreStones(lay), eye, uStone!.value as Float32Array)
+      ? pickStones(town.shoreStones(lay), from, uStone!.value as Float32Array)
       : 0;
   }
 
@@ -1824,8 +1827,9 @@ export class Stage {
     camera.lookAt(eye.target);
     camera.fov = eye.fieldOfView;
     // From far outside, the nearest thing is the world itself, and depth has to tell its hills apart.
+    // A free eye stands farther away from the same things, so it needs more of that depth.
     camera.near = Math.max(
-      clamp(eye.clearance * 0.06, 0.06, 4000),
+      clamp(eye.clearance * (eye.hand ? 0.25 : 0.06), 0.06, 4000),
       (away - 1.6 * look.radius) * 0.5,
     );
     camera.far = eye.position.length() + look.radius * 4;
@@ -1876,7 +1880,7 @@ export class Stage {
     this.spray.visible =
       this.spray.geometry.instanceCount > 0 &&
       this.spray.geometry.instanceCount < Infinity &&
-      camera.position.length() < 2500;
+      (eye.hand ? eye.hand.size / height < 1 : camera.position.length() < 2500);
     this.solids.visible = near;
     this.lines.visible = near;
 
@@ -1890,7 +1894,7 @@ export class Stage {
         town.hold();
         this.breathe(town);
         this.float(town);
-        this.findShoreStones(town, camera.position);
+        this.findShoreStones(town, eye);
         this.shadeDeck(town, eye);
         step(town);
       }

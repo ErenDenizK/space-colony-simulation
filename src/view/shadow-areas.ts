@@ -1,0 +1,112 @@
+/**
+ * What each of the four maps of the star's shadows covers.
+ *
+ * The film ends at one window, so its finest map stays there and the others around the town. A free
+ * eye may look at any place, in a picture of any size. For it, the first two maps lie around what it
+ * looks at and grow with the picture, so that a texel stays about as large as a pixel.
+ */
+
+import { Vector3 } from 'three';
+import type { HandPose } from './stage.ts';
+
+/** Half the width of each map for the film, in meters. The last two always keep theirs. */
+export const SHADOW_HALVES = [15, 120, 700, 6500] as const;
+/** So many maps grow with the picture of a free eye. */
+const GROWING = 2;
+/** The least half of the finest map. There a shadow is as soft as a star with a disk makes it. */
+const FINEST = 7.5;
+/** Half the width of the finest map reaches over at least this share of the picture's height. */
+const SHARE = 0.75;
+/** How much wider the second map is, unless that of the film is wider still. */
+const WIDER = 4;
+/** How far a map may be too small or too large before it changes, so that no zoom flickers. */
+const PATIENCE = 1.15;
+/** The middle of a map may lie so far from what it should cover, as shares of its half. */
+const SLACK = [0.22, 0.22, 0.4, 0.4] as const;
+/** In a picture higher than this, in meters, shadows of hills are too small to follow. */
+const TOO_HIGH = 12000;
+
+export interface ShadowArea {
+  center: Vector3;
+  /** Half its width in meters. */
+  half: number;
+  /** Whether it lies where a free eye looks. */
+  isHeld: boolean;
+}
+
+/** Half the width of the finest map for a picture of some height, both in meters. */
+function finestHalf(size: number, now: number): number {
+  const least = Math.max(SHARE * size, FINEST);
+  if (now >= least / PATIENCE && now <= 2 * least * PATIENCE) return Math.max(now, FINEST);
+  return FINEST * 2 ** Math.ceil(Math.log2(least / FINEST) - 1e-6);
+}
+
+export class ShadowAreas {
+  /** From the finest to the widest. */
+  readonly all: readonly ShadowArea[] = SHADOW_HALVES.map((half) => ({
+    center: new Vector3(),
+    half,
+    isHeld: false,
+  }));
+  /** The window that the film ends at, or the middle of the town. */
+  private readonly window = new Vector3();
+
+  setWindow(at: Vector3): void {
+    this.window.copy(at);
+  }
+
+  /** What a map should cover now, or null if it may stay as it is. */
+  private wanted(i: number, hand: HandPose | undefined): ShadowArea | null {
+    const { center, half, isHeld } = this.all[i]!;
+    if (!hand) {
+      const middle = i === 0 ? this.window : new Vector3();
+      const usual = SHADOW_HALVES[i]!;
+      return !isHeld && center.distanceTo(middle) < 0.01
+        ? null
+        : { center: middle, half: usual, isHeld: false };
+    }
+    const { focus, size } = hand;
+    if (size > TOO_HIGH) return null;
+    let wide: number = SHADOW_HALVES[i]!;
+    const finest = finestHalf(size, this.all[0]!.half);
+    const second = Math.max(finest * WIDER, SHADOW_HALVES[1]);
+    if (i < GROWING) wide = i === 0 ? finest : second;
+    // Inside one that is finer and wider, nobody would see it.
+    else if (wide <= second) return null;
+    return half === wide && center.distanceTo(focus) <= SLACK[i]! * half
+      ? null
+      : { center: focus, half: wide, isHeld: true };
+  }
+
+  private take(i: number, { center, half, isHeld }: ShadowArea): void {
+    const area = this.all[i]!;
+    area.center.copy(center);
+    area.half = half;
+    area.isHeld = isHeld;
+  }
+
+  /** Brings all maps to where they should be, for when each is drawn anew in any case. */
+  settle(hand: HandPose | undefined): void {
+    for (const i of this.all.keys()) {
+      const area = this.wanted(i, hand);
+      if (area) this.take(i, area);
+    }
+  }
+
+  /**
+   * Moves the one map that is most out of place, and returns its number, or null if all are where
+   * they should be. The others still show true shadows, only not everywhere that the eye looks.
+   */
+  follow(hand: HandPose | undefined): number | null {
+    let worst: { i: number; area: ShadowArea; amiss: number } | null = null;
+    for (const [i, { center, half }] of this.all.entries()) {
+      const area = this.wanted(i, hand);
+      if (!area) continue;
+      const amiss = center.distanceTo(area.center) / half + Math.abs(Math.log2(area.half / half));
+      if (!worst || amiss > worst.amiss) worst = { i, area, amiss };
+    }
+    if (!worst) return null;
+    this.take(worst.i, worst.area);
+    return worst.i;
+  }
+}
