@@ -48,6 +48,8 @@ jobs:
           restore-keys: objects-
       - run: npx playwright install --with-deps chromium firefox webkit
       - run: npm run compare-engines
+      # Types, lint, and tests of the text let programs pass that a browser refuses.
+      - run: npm run shaders
       # A program that a graphics card refuses leaves things out without a word, so draw a few.
       - run: npm run draw
       - uses: actions/upload-artifact@v4

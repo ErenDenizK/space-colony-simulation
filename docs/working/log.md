@@ -84,6 +84,10 @@ An entry is a few lines: what happened, why, and what it cost or saved. Name the
 - **Counting a picture in few numbers made steps.** The range of the camera jumped by 13 grays when something tiny and hot came into view, because each building counted as five sharp temperatures. A test that lets the hot thing grow slowly found it at once.
 - **A texture repeats, also for heat.** From above, the patches of dust lay in a grid of 41 meters. Any pattern has to fade before its copies can be counted.
 
+## 2026-12-26: Programs that nobody compiled
+
+- **The first run of a check found a fault that nobody was looking for.** `npm run shaders` was written because merges had broken the ground of every sea world three times in one night. On its first run, the eye for warmth had no ground on any world without lava: it asked for the vents, which are only built in where there are some. Text checks had passed, because they never looked at the programs of the eyes.
+
 ## 2026-12-25: A colony that lives by the calendar
 
 - **One question was answered in four places.** Whether a visitor looks at today was put together from the day, the years, and the followed life, each time a little differently. A reader with scripts found four faults behind it: a picture that jumped eleven years, a button that did something else than it said, news that nobody was told, and a step that pulled people away. One function answers now. If a second place needs the same condition, give it a name first.

@@ -47,7 +47,7 @@ Lamps, glass, and walls that light shines through are made plainer piece by piec
 - **Meters, y up, origin on the ground in the middle, front toward +z.**
 - **Its true size.** The settlement keeps that much ground free, and the descent looks past it and flies over it.
 - **At most eight lamps.** In a house, the first five belong to one resident each, and the rest are the entrance.
-- **At most 16 textures in a program.** That is all WebGL 2 promises, and many cards stop there. `test/view/shaders.test.ts` counts them, and `npm run draw` ends with an error when a card refuses a program. Pictures made without a graphics card do not show the problem.
+- **At most 16 textures in a program.** That is all WebGL 2 promises, and many cards stop there. `test/view/shaders.test.ts` counts them, and `npm run shaders` ends with an error when a program needs more or does not compile. Pictures made without a graphics card do not show the problem.
 - **No dust, frost, or night in its colors.** They depend on the planet and are added while drawing.
 
 A structure can be many things of one kind. `UNITS` in `src/view/settlement.ts` says how many and where: a greenhouse of the model has 600 square meters of beds, which is six tunnels.

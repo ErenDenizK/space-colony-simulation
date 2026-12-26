@@ -14,6 +14,7 @@
     "format:check": "prettier --check .",
     "test": "vitest run",
     "compare-engines": "node tools/engines.ts",
+    "shaders": "node tools/shaders.ts",
     "draw": "node tools/shoot.ts output/draw tools/draw.json",
     "measure": "node tools/measure.ts",
     "cost": "node tools/cost.ts",

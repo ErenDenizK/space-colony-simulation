@@ -230,7 +230,7 @@ float iceBelow(vec3 from, vec3 look) {
     vec4 near = texture(uNoise, other / vec3(74.0, 38.0, 74.0));
     float lumps = 0.45 * wide.r + 0.35 * near.g + 0.2 * texture(uNoise, at / 27.0).b;
     // Where old ice has torn and frozen again, it is white.
-    float seam = pow(1.0 - abs(2.0 * near.r - 1.0), 14.0) * smoothstep(0.35, 0.6, wide.g);
+    float seam = pow(max(1.0 - abs(2.0 * near.r - 1.0), 0.0), 14.0) * smoothstep(0.35, 0.6, wide.g);
     float hollow = texture(uPlot, at.xz / uPlotHalf * 0.5 + 0.5).g;
     // Nobody digs a clean ball.
     float isLeft = smoothstep(-2.0, 2.5, into - hollow * (0.75 + 0.6 * lumps));

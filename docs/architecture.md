@@ -309,6 +309,8 @@ Between orbit and the window there is one place to stand: the heap of soil that 
 
 WebGL 2 promises 16 textures for each program, and a real card may allow no more. Software drawing allows 32, so pictures from a machine without a card hide a mistake. `test/view/shaders.test.ts` counts the textures of every version of every program.
 
+`npm run shaders` compiles and links every version of every program in a real browser. It ends with an error where one fails, and names the line and the file that it comes from. The test and the tool share one list, `tools/cost/programs.ts`. A new program or switch goes in there, and the test finds a program that is missing. CI runs both.
+
 ### The descent
 
 `descentPose` maps one number, from 0 in orbit to 1 at the glass, to a place, a direction, and a field of view. The distance shrinks by a constant factor per step. `clearOf` raises the path just enough to pass over the roofs in front of the window, and the picture shifts so that the town lies in its lower third. A test checks that no step jumps.

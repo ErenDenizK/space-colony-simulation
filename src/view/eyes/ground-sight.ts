@@ -15,7 +15,7 @@ import {
 import type { ShownColony } from '../shown.ts';
 import type { WorldData } from '../world.ts';
 import { groundMakeup, STEPS, type GroundMakeup } from './ground.ts';
-import { groundFragment, GROUND_OVER } from './ground-shaders.ts';
+import { groundFragment, GROUND_OVER_FRAGMENT } from './ground-shaders.ts';
 import { likeness, subjectOf, type Moment, type Sight } from './sight.ts';
 
 /** Open water, deep and dark, in the same family as ice. Methane is as dark and has no hue. */
@@ -49,7 +49,7 @@ function hardnessOf(strata: DataTexture): DataTexture {
 }
 
 export class GroundSight implements Sight {
-  readonly over = GROUND_OVER;
+  readonly over = GROUND_OVER_FRAGMENT;
   readonly uniforms: Record<string, IUniform> = {};
   private world: WorldData | null = null;
   /** The layers of the living picture that the hardness was read from. */

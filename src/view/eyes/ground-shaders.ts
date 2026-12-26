@@ -160,7 +160,7 @@ void main() {
       vec3 trodden = share;
       vec3 bent = n;
       float hollow = open;
-      skinOf(vPosition, up, normalize(vNormal), clamp(share.b, 0.0, 1.0), worn, settled.firm, trodden, bent, hollow);
+      skinOf(vPosition, up, normalize(vNormal), clamp(share.b, 0.0, 1.0), worn, settled.firm, 0.0, trodden, bent, hollow);
       float loose = close * smoothstep(-land.unsure, land.unsure, cover.deep);
       share = mix(share, trodden, loose);
       n = normalize(mix(n, bent, loose));
@@ -282,7 +282,7 @@ export function groundFragment(): string {
 }
 
 /** Lays the ground into the finished picture, whose own colors have faded to gray. */
-export const GROUND_OVER = /* glsl */ `
+export const GROUND_OVER_FRAGMENT = /* glsl */ `
 precision highp float;
 ${RAY}
 uniform sampler2D uImage; // the finished picture
