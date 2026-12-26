@@ -107,6 +107,11 @@ vec4 floorAt(vec2 at, vec2 dx, vec2 dy) {
   float wide = max(length(dx), length(dy)) / uPage.w;
   return textureLod(uSketch, vec3(q, uSketchLayer), log2(max(wide, 1.0)));
 }
+/** The sketch of a page holds no shares of rock and gravel yet, so the ground takes their means. */
+vec4 mapAt(vec2 at, vec2 dx, vec2 dy, float first, out float open) {
+  open = 1.0;
+  return vec4(0.0);
+}
 float floorTexel(vec2 at) { return uPage.w; }
 /** How much of the relief there is, from 0 to 1. */
 float floorShare(vec2 at) { return 1.0 - smoothstep(${(SKETCHED_TO * 0.3).toFixed(2)}, ${SKETCHED_TO.toFixed(2)}, uPage.w); }

@@ -1,6 +1,7 @@
 /**
  * Draws the skin of the ground near the eye into three maps, each five times as wide as the one
- * before, and presses the prints of the people who live there into it.
+ * before, and presses the prints of the people who live there into it. A second image for each map
+ * keeps what the color of the same ground needs, because that is too dear for every pixel.
  *
  * What the ground feels like decides what wind and boots leave behind, and for how long. The maps
  * are drawn again only when the eye has gone some way or the settlement has changed.
@@ -35,7 +36,15 @@ import {
 import { clamp } from '../core/math.ts';
 import type { Footing } from '../core/planet/footing.ts';
 import { lookedAt } from './ground-map.ts';
-import { changedWalks, comesTo, printsOf, walksOf, type InUse, type Walk } from './prints.ts';
+import {
+  changedWalks,
+  comesTo,
+  printsOf,
+  walksOf,
+  type InUse,
+  type KnownTracks,
+  type Walk,
+} from './prints.ts';
 import type { Placement } from './settlement.ts';
 import {
   CONTACT_FRAGMENT,
@@ -44,6 +53,7 @@ import {
   FLOOR_VERTEX,
   PRINT_FRAGMENT,
   PRINT_VERTEX,
+  SHADES_FRAGMENT,
 } from './shaders/floor.ts';
 import type { Way } from './ways.ts';
 
@@ -92,12 +102,16 @@ function squares(): InstancedBufferGeometry {
 }
 
 export class Floor {
-  /** Three maps in one image, because graphics cards read few images at once. */
+  /**
+   * Three maps of height and three for the color, all in one image, because graphics cards read few
+   * images at once.
+   */
   readonly target: WebGLArrayRenderTarget;
   /** Middle and half the width of each map, for the shaders. */
   readonly tiles = HALVES.map(() => new Vector3());
   private readonly size: number;
   private readonly scene = new Scene();
+  private readonly shadesScene = new Scene();
   private readonly printScene = new Scene();
   private readonly contactScene = new Scene();
   private readonly material: RawShaderMaterial;
@@ -109,9 +123,12 @@ export class Floor {
   };
   private walked: { walks: readonly Walk[]; footing: Footing } | null = null;
   private stale = true;
-  /** The prints in each tile, as long as they stay the same. */
-  private readonly prints = new Map<number, { tile: Vector3; mesh: Mesh | null }>();
-  /** The same for the squares that pages of the land are part of. */
+  /** The prints in each tile, and the tracks from which only those of new walks have to be redone. */
+  private readonly prints = new Map<
+    number,
+    { tile: Vector3; mesh: Mesh | null; tracks: KnownTracks; isStale: boolean }
+  >();
+  /** The prints in the squares that pages of the land are part of. */
   private readonly squares = new Map<string, { tile: Vector3; mesh: Mesh | null }>();
   /** What has changed since pages last asked. Null stands for everything. */
   private changedWalks: Walk[] | null = [];
@@ -120,7 +137,7 @@ export class Floor {
 
   constructor(shared: Record<string, IUniform>, size: number) {
     this.size = size;
-    this.target = new WebGLArrayRenderTarget(size, size, HALVES.length, {
+    this.target = new WebGLArrayRenderTarget(size, size, 2 * HALVES.length, {
       type: HalfFloatType,
       format: RGBAFormat,
       depthBuffer: false,
@@ -177,9 +194,22 @@ export class Floor {
       'position',
       new BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3),
     );
-    const screen = new Mesh(triangle, this.material);
-    screen.frustumCulled = false;
-    this.scene.add(screen);
+    const shades = new RawShaderMaterial({
+      glslVersion: GLSL3,
+      vertexShader: FLOOR_VERTEX,
+      fragmentShader: SHADES_FRAGMENT,
+      uniforms,
+      depthTest: false,
+      depthWrite: false,
+    });
+    for (const [scene, material] of [
+      [this.scene, this.material],
+      [this.shadesScene, shades],
+    ] as const) {
+      const screen = new Mesh(triangle, material);
+      screen.frustumCulled = false;
+      scene.add(screen);
+    }
   }
 
   /** Something on the ground has changed. */
@@ -199,11 +229,11 @@ export class Floor {
     const changed = before?.footing === footing ? changedWalks(before.walks, walks) : null;
     this.changedWalks = changed && this.changedWalks ? [...this.changedWalks, ...changed] : null;
     // While years pass, most days bring nobody new near the eye.
-    for (const [layer, { tile, mesh }] of this.prints) {
-      if (changed && !changed.some((walk) => comesTo(walk, tile))) continue;
+    for (const known of this.prints.values()) {
+      if (changed && !changed.some((walk) => comesTo(walk, known.tile))) continue;
       this.stale = true;
-      mesh?.geometry.dispose();
-      this.prints.delete(layer);
+      known.isStale = true;
+      if (!changed) known.tracks.clear();
     }
     for (const [name, { tile, mesh }] of this.squares) {
       if (changed && !changed.some((walk) => comesTo(walk, tile))) continue;
@@ -263,6 +293,7 @@ export class Floor {
     // From high above, a pixel is wider, and the maps grow with it.
     const wider = 2 ** Math.max(Math.round(Math.log2(height / 16)), 0);
     const looked = lookedAt(eye, target, height);
+    const due: { layer: number; texel: number }[] = [];
     HALVES.forEach((usual, layer) => {
       const half = usual * wider;
       const tile = this.tiles[layer]!;
@@ -283,12 +314,13 @@ export class Floor {
       if (!this.stale && tile.z === half && Math.hypot(tile.x - x, tile.y - z) < half * 0.22)
         return;
       tile.set(Math.round(x / texel) * texel, Math.round(z / texel) * texel, half);
-      this.draw(renderer, layer, texel);
+      due.push({ layer, texel });
     });
+    due.forEach(({ layer, texel }, i) => this.draw(renderer, layer, texel, i === due.length - 1));
     this.stale = false;
   }
 
-  private draw(renderer: WebGLRenderer, layer: number, texel: number): void {
+  private draw(renderer: WebGLRenderer, layer: number, texel: number, isLast: boolean): void {
     const tile = this.tiles[layer]!;
     (this.own.uTile!.value as Vector3).copy(tile);
     this.own.uTexel!.value = texel;
@@ -299,13 +331,14 @@ export class Floor {
     const steps = [this.scene];
     if (layer < PRINTED && this.contacts.visible) steps.push(this.contactScene);
     if (mesh) steps.push(this.printScene);
-    renderer.setRenderTarget(this.target, layer);
-    // Coarser copies are made once, after the last step.
     const { texture } = this.target;
-    steps.forEach((step, i) => {
-      texture.generateMipmaps = i === steps.length - 1;
-      renderer.render(step, FLAT);
-    });
+    texture.generateMipmaps = false;
+    renderer.setRenderTarget(this.target, layer);
+    for (const step of steps) renderer.render(step, FLAT);
+    renderer.setRenderTarget(this.target, HALVES.length + layer);
+    // Coarser copies are made of all maps at once, after the last step.
+    texture.generateMipmaps = isLast;
+    renderer.render(this.shadesScene, FLAT);
   }
 
   /**
@@ -348,7 +381,7 @@ export class Floor {
     known?.mesh?.geometry.dispose();
     if (this.squares.size > MOST_SQUARES) this.dropSquares();
     const tile = new Vector3((i + 0.5) * PRINT_SQUARE, (k + 0.5) * PRINT_SQUARE, wide);
-    const mesh = this.meshOf(tile, this.walked);
+    const mesh = this.meshOf(tile, this.walked, new Map());
     this.squares.set(`${i} ${k}`, { tile, mesh });
     return mesh;
   }
@@ -360,15 +393,21 @@ export class Floor {
 
   private printsNear(layer: number, tile: Vector3): Mesh | null {
     const known = this.prints.get(layer);
-    if (known?.tile.equals(tile)) return known.mesh;
+    const isSamePlace = known?.tile.equals(tile) ?? false;
+    if (known && isSamePlace && !known.isStale) return known.mesh;
     known?.mesh?.geometry.dispose();
-    const mesh = this.walked && this.meshOf(tile, this.walked);
-    this.prints.set(layer, { tile: tile.clone(), mesh });
+    const tracks: KnownTracks = known && isSamePlace ? known.tracks : new Map();
+    const mesh = this.walked && this.meshOf(tile, this.walked, tracks);
+    this.prints.set(layer, { tile: tile.clone(), mesh, tracks, isStale: false });
     return mesh;
   }
 
-  private meshOf(tile: Vector3, { walks, footing }: NonNullable<Floor['walked']>): Mesh | null {
-    const { spots: near, presses: how } = printsOf(walks, footing, tile);
+  private meshOf(
+    tile: Vector3,
+    { walks, footing }: NonNullable<Floor['walked']>,
+    tracks: KnownTracks,
+  ): Mesh | null {
+    const { spots: near, presses: how } = printsOf(walks, footing, tile, tracks);
     if (near.length === 0) return null;
     const geometry = squares();
     geometry.setAttribute('spot', new InstancedBufferAttribute(new Float32Array(near), 4));
