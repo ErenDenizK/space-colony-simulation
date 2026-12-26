@@ -59,12 +59,12 @@
 
 /* It comes up on a light that goes out by itself, so that a change is seen without a sound. */
 .reading-key.arrives {
-  animation: arrive 3s 0.3s cubic-bezier(0.4, 0, 0.6, 1) backwards;
+  animation: arrive 2.6s 0.3s ease-out backwards;
 }
 
 @keyframes arrive {
   from {
-    background-color: rgb(255 255 255 / 0.3);
+    background-color: rgb(255 255 255 / 0.2);
   }
 }
 
@@ -74,6 +74,9 @@
 
 .value {
   color: var(--text);
+  transition:
+    background-color 0.4s,
+    color 0.4s;
 }
 
 .value b {
@@ -130,7 +133,6 @@
   padding: 0 5px;
   border-radius: 6px;
   background: rgb(255 255 255 / 0.22);
-  transition: background-color 0.4s;
 }
 
 .worrying > .value .unit {

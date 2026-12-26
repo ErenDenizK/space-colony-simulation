@@ -123,10 +123,16 @@
 
 .readings {
   width: 300px;
-  max-height: calc(100vh - 28px);
-  overflow: hidden auto;
-  overscroll-behavior: contain;
-  scrollbar-width: none;
+}
+
+/* Only a phone that lies on its side is lower than this window. */
+@media (max-height: 460px) {
+  .readings {
+    max-height: calc(100vh - 28px);
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+  }
 }
 
 /* Two futures need room for two numbers. */

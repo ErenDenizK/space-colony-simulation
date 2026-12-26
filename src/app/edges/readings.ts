@@ -11,7 +11,7 @@ import { clamp } from '../../core/math.ts';
 import { make } from '../dom.ts';
 import type { Fade } from '../frost/fade.ts';
 import type { Pane, Place } from '../frost/pane.ts';
-import { Spring } from '../frost/spring.ts';
+import { OPENING, Spring } from '../frost/spring.ts';
 import { FIELDS, type Field, type MeasureName } from '../play/measures.ts';
 import { Detail, type Reach } from './detail.ts';
 import { Light } from './light.ts';
@@ -31,7 +31,7 @@ const ALL_FIELDS = Object.keys(QUESTIONS) as Field[];
 /** Width of the line of the past in full, in pixels. */
 const LINE_WIDTH = 276;
 /** How far a page comes from the side of its key, in pixels. */
-const SLIDE = 18;
+const SLIDE = 12;
 /** How far a pointer has to go before it pulls the window and no longer means a key. */
 const PULL = 4;
 
@@ -52,7 +52,8 @@ class Page {
     this.tab = key({ words, name: asks, data: { field }, act: open });
     this.node.setAttribute('aria-label', words);
     this.node.append(this.light.node);
-    this.fade = room.fade(this.node);
+    // It follows the one that goes at once, so that the glass is never empty between them.
+    this.fade = room.fade(this.node, 0);
   }
 
   /** Forgets what it has shown, because it now belongs to another colony. */
@@ -111,9 +112,14 @@ export class Readings {
   readonly pane: Pane;
   private readonly content: HTMLElement;
   private readonly head: HTMLElement;
+  /** Holds the page that is shown, and the one that fades. */
+  private readonly room: HTMLElement;
   private readonly tabs = new Light();
   private readonly pages: Record<Field, Page>;
   private readonly detail: Detail;
+  /** Where the reading in full stands under its page, and how far from there it is still seen. */
+  private detailTop = 0;
+  private readonly detailAway = new Spring(0, OPENING);
   private field: Field | null = null;
   private readings: ReadonlyMap<MeasureName, Shown> = new Map();
   private day = 0;
@@ -147,13 +153,8 @@ export class Readings {
       key({ class: 'small', sign: 'close', name: 'Close', act: () => this.close() }),
     );
     this.detail = new Detail(room, LINE_WIDTH, reach);
-    this.content = make(
-      'section',
-      { class: 'readings' },
-      this.head,
-      make('div', { class: 'reading-pages' }, ...pages.map(({ node }) => node)),
-      this.detail.node,
-    );
+    this.room = make('div', { class: 'reading-pages' }, ...pages.map(({ node }) => node));
+    this.content = make('section', { class: 'readings' }, this.head, this.room, this.detail.node);
     this.pane.fill(this.content);
     this.takePulls();
   }
@@ -252,8 +253,17 @@ export class Readings {
     if (shown) this.detail.write(shown, this.day, this.isOpen);
   }
 
+  /** The page above ends where the reading in full begins, so that no words lie on others. */
+  private drawDetail(): void {
+    const { detail, detailAway, room } = this;
+    const { value, rests } = detailAway;
+    detail.node.style.transform = rests ? '' : `translateY(${value.toFixed(1)}px)`;
+    room.style.clipPath = rests ? '' : `inset(0 -${SLIDE}px ${(-value).toFixed(1)}px)`;
+  }
+
   advance(seconds: number): void {
     if (!this.isOpen) return;
+    if (this.detailAway.advance(seconds, 0.05)) this.drawDetail();
     this.tabs.advance(seconds);
     this.detail.advance(seconds);
     for (const page of Object.values(this.pages)) page.advance(seconds);
@@ -272,10 +282,17 @@ export class Readings {
     this.pane.follow(this.place);
   }
 
-  /** The same after it has grown, but then it flows there. */
+  /** Takes its new size after a change. Whatever finds another place flows there with the glass. */
   private keepInside(): void {
-    const { left, top } = this;
+    const { left, top, detailAway } = this;
     this.pane.measure();
+    const { offsetTop } = this.detail.node;
+    if (offsetTop !== this.detailTop) {
+      detailAway.jump(this.isOpen ? detailAway.value + this.detailTop - offsetTop : 0);
+      detailAway.aim(0);
+      this.detailTop = offsetTop;
+      this.drawDetail();
+    }
     this.moveTo(left, top);
     if (left !== this.left || top !== this.top) this.pane.glide(this.place);
   }

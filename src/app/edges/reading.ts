@@ -5,6 +5,7 @@
 
 import { make } from '../dom.ts';
 import type { Measure, MeasureName, Words } from '../play/measures.ts';
+import { ASKS, DANGER } from '../play/measuring/alarms.ts';
 import { key, mark, say, show } from './parts.ts';
 import { PastLine, type Past } from './past-line.ts';
 
@@ -38,16 +39,20 @@ export const shownOf = (now: Measure, other: Measure | null): Shown => ({
 
 const NOTHING: Past = [];
 
-/** From here on, a reading asks to be looked at, and from here on, people die of it. */
-const WORRYING = 0.45;
-const DIRE = 0.75;
+/** What is left of an alarm counts as long as there is hardly anything there. */
+const HARDLY_ANY = 0.25;
 
-export const isTrouble = ({ alarm }: Measure): boolean => alarm > WORRYING;
+/**
+ * Whether something is wrong now. An alarm keeps a reading in sight for some years after its
+ * trouble, and a full store must not look like trouble in that time.
+ */
+export const isTrouble = ({ alarm, level }: Measure): boolean =>
+  alarm > ASKS || (alarm === ASKS && level !== null && level < HARDLY_ANY);
 
 /** Trouble shows in the number itself: it stands on light, and on more of it if people die. */
-export function markTrouble(node: Element, alarm: number): void {
-  node.classList.toggle('worrying', alarm > WORRYING);
-  node.classList.toggle('dire', alarm > DIRE);
+function markTrouble(node: Element, now: Measure | null): void {
+  node.classList.toggle('worrying', now !== null && isTrouble(now));
+  node.classList.toggle('dire', now !== null && now.alarm >= DANGER);
 }
 
 /** Units that belong to the number, and need no space before them. */
@@ -142,7 +147,7 @@ export class ReadingKey {
     this.gauge.write(shown.now);
     say(this.label, shown.now.label);
     this.value.write(shown.now, shown.other);
-    markTrouble(this.node, shown.now.alarm);
+    markTrouble(this.node, shown.now);
   }
 }
 
@@ -171,7 +176,7 @@ export class ReadingCell {
       until: Math.max(seen.at(-1)?.day ?? 1, otherSeen.at(-1)?.day ?? 1),
       fits: true,
     });
-    markTrouble(this.node, now.alarm);
+    markTrouble(this.node, now);
     this.node.disabled = false;
   }
 
@@ -179,7 +184,7 @@ export class ReadingCell {
   rest(): void {
     this.value.write(NONE, null);
     this.line.show(NOTHING);
-    markTrouble(this.node, 0);
+    markTrouble(this.node, null);
     this.node.disabled = true;
   }
 

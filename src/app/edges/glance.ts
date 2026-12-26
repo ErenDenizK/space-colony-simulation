@@ -11,6 +11,9 @@ import type { MeasureName } from '../play/measures.ts';
 import { ReadingKey, type Shown } from './reading.ts';
 import type { Room } from './room.ts';
 
+/** A new key waits until the others have made room for it, so that no words lie on others. */
+const AFTER_THE_OTHERS = 0.86;
+
 export class Glance {
   readonly node = make('div', { class: 'reading-keys' });
   private readonly room: Room;
@@ -48,7 +51,7 @@ export class Glance {
       const one = known?.one ?? new ReadingKey(shown, this.act);
       if (known) one.write(shown);
       else {
-        const fade = this.room.fade(one.node);
+        const fade = this.room.fade(one.node, wasEmpty ? undefined : AFTER_THE_OTHERS);
         fade.come();
         one.node.classList.toggle('arrives', !wasEmpty);
         this.keys.set(shown.now.name, { one, fade });

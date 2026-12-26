@@ -6,6 +6,7 @@
 import { DAYS_PER_YEAR } from '../../core/colony/types.ts';
 import { make } from '../dom.ts';
 import type { Fade } from '../frost/fade.ts';
+import type { Words } from '../play/measures.ts';
 import type { Thing } from '../play/things.ts';
 import { key, mark, say, show } from './parts.ts';
 import { after, type Past } from './past-line.ts';
@@ -131,8 +132,12 @@ export class Detail {
       say(page.when, now.when === 'now' ? '' : sentence(now.when));
       return;
     }
-    const then = (past: Past): number => past[Math.max(0, after(past, meant) - 1)]!.value;
-    page.value.write(now.says(then(seen)), otherSeen.length > 0 ? now.says(then(otherSeen)) : null);
+    const then = (past: Past): Words => {
+      const words = now.says(past[Math.max(0, after(past, meant) - 1)]!.value);
+      // The same unit in full, so that only the number changes under the pointer.
+      return words.unit && now.unit.startsWith(words.unit) ? { ...words, unit: now.unit } : words;
+    };
+    page.value.write(then(seen), otherSeen.length > 0 ? then(otherSeen) : null);
     say(page.when, `Year ${Math.floor(meant / DAYS_PER_YEAR)}`);
   }
 
