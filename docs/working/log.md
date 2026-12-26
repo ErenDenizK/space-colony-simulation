@@ -4,6 +4,11 @@ Surprises worth remembering, newest first. The [guide](guide.md#learning-as-we-g
 
 An entry is a few lines: what happened, why, and what it cost or saved. Name the model and effort when they mattered.
 
+## 2026-12-26: The first landing stood still
+
+- **Only an empty profile showed it.** A browser keeps finished programs, so whoever works on the page never waits for them. A visitor on Mars waited for nine seconds, twice. Measure a first visit with an empty profile.
+- **Waiting for the card needs an end.** The first version kept the last picture until every program was ready. A card that never says so would have hidden the planet for ever. The review asked for a last moment before anything else, and it was right.
+
 ## 2026-12-26: Sound that nobody could hear
 
 - **A guard against loud moments made everything louder.** The compressor of the browser adds gain by itself, about 5 dB with our settings, and two scenes clipped behind it. Rendering scenes to files and measuring them showed it at once. Code that can only be judged by ear needs a tool that writes numbers first.

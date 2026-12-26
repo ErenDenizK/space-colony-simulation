@@ -315,6 +315,14 @@ WebGL 2 promises 16 textures for each program, and a real card may allow no more
 
 `npm run shaders` compiles and links every version of every program in a real browser. It ends with an error where one fails, and names the line and the file that it comes from. The test and the tool share one list, `tools/cost/programs.ts`. A new program or switch goes in there, and the test finds a program that is missing. CI runs both.
 
+### Programs before anybody needs them
+
+three.js makes a program when something is first drawn with it, and then waits for the card. On the first visit to Mars, one such picture took nine seconds. So `src/view/programs.ts` sends all programs that a planet can need as soon as the planet is there, a few at a time, and those of the first picture first. `Stage.firstPrograms` and `Stage.allPrograms` list them, and a new material that draws the scene goes in there.
+
+Until the card is done, the last picture stays. After that, a picture leaves out what has no program yet, the ground keeps to its simple programs, and the eye waits halfway down. Nothing waits for ever: after 12 seconds without an answer, or 40 in all, everything is drawn as if it were ready. Tools do not switch this on, because each of their pictures has to be whole.
+
+`npm run land` lands on a few planets without a card and fails if a picture needed a program that nobody had foreseen. It cannot say how long a real card takes.
+
 ### The descent
 
 `descentPose` maps one number, from 0 in orbit to 1 at the glass, to a place, a direction, and a field of view. The distance shrinks by a constant factor per step. `clearOf` raises the path just enough to pass over the roofs in front of the window, and the picture shifts so that the town lies in its lower third. A test checks that no step jumps.
