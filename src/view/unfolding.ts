@@ -12,7 +12,7 @@ import type { ObjectKind } from './objects/catalog.ts';
 /** Seconds of the visitor that a building takes to rise, or a ship to come down. */
 export const BUILDING_SECONDS = 2.6;
 /** Seconds that a hall of cloth takes to come over a site, stand there, and go again. */
-export const COVERED_SECONDS = 4;
+export const COVERED_SECONDS = 6.5;
 /** Seconds for what one person sets up: a stone, a battery, a lamp on a pole. */
 const SMALL_SECONDS = 1.2;
 /** Seconds in which a lamp comes on or goes off. */

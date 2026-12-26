@@ -14,6 +14,9 @@ An entry is a few lines: what happened, why, and what it cost or saved. Name the
 - **Two families built on, and nobody wrote it down.** The film shows how one house gets a porch and another a new roof, better than any line of the log. But the log has no such line, because the view alone decides when a house grows. What is worth watching belongs into the record.
 
 - **An ant farm without ants.** The film was judged by its light and its houses, and five people were outside at noon in a town of a hundred. Nobody had counted. Whatever a scene is about, count it in the scene.
+- **The people were there all the time.** Twenty-seven of them walked through the film, in sand-colored suits on sand, and the log called it a town without people. A list of what the card draws settled it in one picture, after an hour of reading code that was right. When something is missing, first ask whether it is drawn or only not seen.
+- **A comment would have cost two hours.** The baked objects are named by a hash of their sources, and `src/view/objects/model.ts` is one of them. One new line in an interface there made the next build bake everything again. What only the picture needs to know belongs into another file.
+
 - **A sum from memory was wrong.** The text of the pull request said that eight of nine lost pieces were back. Counted one by one, five were, and the others only stood on a list. Count from the list before a number goes out.
 
 ## 2026-12-26: One session gathers what six had made

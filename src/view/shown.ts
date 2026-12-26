@@ -1,7 +1,7 @@
 /** One colony in the picture: what has risen, who is at home, and how it has aged. */
 
 import { Vector3, Vector4 } from 'three';
-import { smoothstep } from '../core/math.ts';
+import { lerp, smoothstep } from '../core/math.ts';
 import { tradeOn } from '../core/colony/colony.ts';
 import { stonesOf, type Stone } from '../core/colony/stones.ts';
 import { DAYS_PER_YEAR, type ColonyState, type Person } from '../core/colony/types.ts';
@@ -103,9 +103,11 @@ import { groundAt, shoreAt, type WorldData } from './world.ts';
 const RISE_DAYS = 40;
 /** What a household adds to its house is the work of two weeks. */
 const ADDING_DAYS = 14;
-/** Hours in which lamps burn at a building site, and how bright, against a lamp in a home. */
+/** Hours in which lamps burn at a building site, and those of full daylight, as shares of the day. */
 const SITE_HOURS = [0.2, 0.93] as const;
-const SITE_LAMP = 0.36;
+const DAYLIGHT = [0.3, 0.7] as const;
+/** How bright they are, against a lamp in a home: in the dark, and in daylight, which needs few. */
+const SITE_LAMP = { dark: 0.36, day: 0.08 };
 /** Steps in which a thing rises. In the largest one, a house next to the eye grows by a few pixels. */
 const RISING_STEPS = 60;
 /** The shelves waver by so much without anybody taking notice, as a share of what they hold. */
@@ -779,12 +781,18 @@ export class ShownColony {
     const isAtWork =
       day < this.neglect.endedDay &&
       (this.hour === null || (this.hour > SITE_HOURS[0] && this.hour < SITE_HOURS[1]));
+    const [from, to] = DAYLIGHT;
+    const daylight =
+      this.hour === null
+        ? 0
+        : smoothstep(from - 0.07, from, this.hour) * smoothstep(to + 0.07, to, this.hour);
+    const siteLamp = isAtWork ? lerp(SITE_LAMP.dark, SITE_LAMP.day, daylight) : 0;
     halls.forEach(({ over, cover, placement }, i) => {
       // Nobody sees the windows of a house through the cloth. The hall itself shines instead.
       const house = over * MAX_LAMPS;
       for (let lamp = house; lamp < house + MAX_LAMPS; lamp += 1) allLights[lamp]! *= 1 - cover;
       const { lamps } = objectModel(placement.kind, placement.variant);
-      const level = isAtWork ? (SITE_LAMP * cover ** 2) / lamps.length : 0;
+      const level = (siteLamp * cover ** 2) / lamps.length;
       const first = (plan.placements.length + i) * MAX_LAMPS;
       allLights.fill(level, first, first + lamps.length);
     });
@@ -1221,7 +1229,7 @@ export class ShownColony {
     );
     if (raft) {
       const sitters = this.day < raft.until ? this.visit.seated.map(({ look }) => look) : [];
-      const bench = benchAfloat(raft, { sitters });
+      const bench = this.dressed(benchAfloat(raft, { sitters }));
       this.seated = bench.filter(({ kind }) => kind === 'sitter');
       for (const thing of bench)
         moving.push({ ...thing, dark: thing.kind === 'bench' && !isBenchLit, neglect });
@@ -1234,15 +1242,29 @@ export class ShownColony {
     }
     if (aloft || (lookout && heap > 0.05)) {
       const { facts } = this.place;
-      const bench = this.benchWith(
-        this.visit.seated.map(({ look }) => look),
-        pennantAt(facts.site, facts.gravity, walked),
+      const bench = this.dressed(
+        this.benchWith(
+          this.visit.seated.map(({ look }) => look),
+          pennantAt(facts.site, facts.gravity, walked),
+        ),
       );
       this.seated = bench.filter(({ kind }) => kind === 'sitter');
       for (const thing of bench)
         moving.push({ ...thing, dark: thing.kind === 'bench' && !isBenchLit, neglect });
     }
     this.town.setTraffic(moving, shadows);
+  }
+
+  /** Whoever sits on the bench wears the same suit as on the way there. */
+  private dressed(bench: readonly Placement[]): Placement[] {
+    const { seated } = this.visit;
+    let next = 0;
+    return bench.map((thing) => {
+      if (thing.kind !== 'sitter') return thing;
+      const sitter = seated[next];
+      next += 1;
+      return sitter ? { ...thing, person: sitter.person } : thing;
+    });
   }
 
   /** The bench where the visitor stands, with those who sit on it. */

@@ -18,7 +18,7 @@ describe('a building site', () => {
       const { cover, built } = siteAt(share);
       // The hall is closed whenever something changes below it, except for the soil at the walls.
       if (built > 0 && built < 0.72) throw new Error(`${built} stands at ${share}`);
-      if (share > 0.37 && share < 0.63) expect(cover).toBe(1);
+      if (share > 0.45 && share < 0.55) expect(cover).toBe(1);
     }
     expect(siteAt(0)).toEqual({ cover: 0, built: 0 });
     expect(siteAt(1)).toEqual({ cover: 0, built: 1 });
@@ -42,9 +42,9 @@ describe('a building site', () => {
     let covers: number[] = [];
     for (const share of steps.slice(0, -1))
       covers.push(sites.on([1 - share, 0], turnOf, null).halls[0]?.cover ?? 0);
-    expect(covers.slice(37).every((cover) => cover === 1)).toBe(true);
+    expect(covers.slice(45).every((cover) => cover === 1)).toBe(true);
     covers = steps.map((share) => sites.on([0, share], turnOf, null).halls[0]?.cover ?? 0);
-    expect(covers.slice(0, 63).every((cover) => cover === 1)).toBe(true);
+    expect(covers.slice(0, 55).every((cover) => cover === 1)).toBe(true);
     expect(covers.at(-1)).toBe(0);
   });
 

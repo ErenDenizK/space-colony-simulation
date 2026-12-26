@@ -195,6 +195,18 @@ function vector(color: Rgb, factor = 1): Vector3 {
   return new Vector3(color[0] * factor, color[1] * factor, color[2] * factor);
 }
 
+/** Tells people in suits apart. Everybody keeps the same one, whether they walk or sit. */
+const lucks = new Map<number, number>();
+function luckOf({ person }: Placement): number {
+  if (person === undefined || person < 0) return 0.5;
+  let luck = lucks.get(person);
+  if (luck === undefined) {
+    luck = new RandomStream('suit', person).uniform();
+    lucks.set(person, luck);
+  }
+  return luck;
+}
+
 /** Where a thing stands and how it is turned, for the graphics card. */
 function placed(
   { x, y, z, heading, roll = 0, scale }: Placement,
@@ -210,7 +222,7 @@ function placed(
 }
 
 /** Share of its length that a folded hall of cloth takes, and when its hoops stand. */
-export const FOLDED = { long: 0.07, standing: 0.5 };
+export const FOLDED = { long: 0.07, standing: 0.66 };
 
 /** A hall of cloth comes as a bundle of hoops. They stand up, and people draw them out. */
 function drawnOut(p: Placement, turn: Quaternion, cover: number): Matrix4 {
@@ -597,7 +609,7 @@ export class Town {
     const copies = placements.map((p): Copy => ({
       model: objectModel(p.kind, p.variant),
       matrix: placed(p, turn),
-      state: [this.placements.length + (p.dark ? 1 : 0), p.neglect ?? 0, 0.5, p.dug ? 2 : 1],
+      state: [this.placements.length + (p.dark ? 1 : 0), p.neglect ?? 0, luckOf(p), p.dug ? 2 : 1],
       scale: p.scale,
       motion: p.motion,
     }));

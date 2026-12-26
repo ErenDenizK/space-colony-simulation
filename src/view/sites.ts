@@ -14,9 +14,9 @@ import type { Placement } from './settlement.ts';
 import { isCovered } from './unfolding.ts';
 
 /** The hall is closed from the first of these shares of the work until the second one. */
-const CLOSED = [0.36, 0.64] as const;
+const CLOSED = [0.44, 0.56] as const;
 /** At this share, the building takes its place inside. */
-const CHANGES = 0.45;
+const CHANGES = 0.48;
 /** With so much of a building, its walls and roof stand, and only the soil around it is missing. */
 const WALLS_STAND = 0.72;
 
@@ -97,7 +97,7 @@ export class Sites {
     close: number | null,
   ): { shown: number[]; halls: Hall[] } {
     const shown = [...shares];
-    const halls: Hall[] = [];
+    const halls = new Map<number, Hall>();
     for (const { row, before, next, hall, over, isAddition } of this.sites) {
       const share = shares[row]!;
       // What people add later takes the place of what they had added before, under the same hall.
@@ -122,8 +122,11 @@ export class Sites {
             turnOf(before.row) === 'makes room' &&
             shares[before.row]! <= 0 &&
             share < CLOSED[1];
-      if (waits || cover > 0) halls.push({ placement: hall, cover: waits ? 1 : cover, over });
+      // Work that begins before the last hall has gone uses that one.
+      const closed = waits ? 1 : cover;
+      if (closed > (halls.get(over)?.cover ?? 0))
+        halls.set(over, { placement: hall, cover: closed, over });
     }
-    return { shown, halls };
+    return { shown, halls: [...halls.values()] };
   }
 }
