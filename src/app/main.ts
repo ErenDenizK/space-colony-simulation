@@ -22,6 +22,7 @@ import type { Planet, PlanetParameters } from '../core/planet/parameters.ts';
 import { derivePlanet, type PlanetFacts } from '../core/planet/physics.ts';
 import { FIRST_WORLD, PRESETS, findPreset } from '../core/planet/presets.ts';
 import { arrivalClock, eclipseClock, eveningClock } from '../view/sky.ts';
+import { Pace, SCALES } from '../view/pace.ts';
 import { QUALITIES, type Quality } from '../view/stage.ts';
 import type { Pointer } from '../view/asking.ts';
 import { ColonyView } from '../view/view.ts';
@@ -1626,36 +1627,36 @@ for (const end of ['pointerup', 'pointercancel'] as const) {
   });
 }
 
-let scale = 1;
-const frameTimes: number[] = [];
+/**
+ * How fine the pictures are while things move. Whoever asks for a quality in the address gets whole
+ * ones, however long they take, and `scale` there holds one size, to look at it.
+ */
+const pace = options.has('quality') || options.has('scale') ? null : new Pace();
+/** Whether the last step of the clock drew a picture in which something moved. */
+let hasMoved = false;
+/** Where the eye was when the pace began to learn what the card can do there. */
+let pacedAt = 0;
 
 function resize(): void {
-  view.stage.resize(
-    innerWidth,
-    innerHeight,
-    Math.min(devicePixelRatio, quality.pixelRatio) * scale,
-  );
+  view.stage.resize(innerWidth, innerHeight, Math.min(devicePixelRatio, quality.pixelRatio));
   dirty = true;
 }
 
-/**
- * Draws fewer pixels when frames take too long. Only judged while everything moves.
- *
- * One long frame says nothing: a program was made ready, or the page lay behind another. The
- * frame in the middle counts, and a very slow machine does not have to wait for 24 of them.
- */
-function adapt(elapsed: number): void {
-  // Whoever asks for a quality in the address gets it.
-  if (options.has('quality') || elapsed > 1000) return;
-  frameTimes.push(elapsed);
-  const spent = frameTimes.reduce((sum, time) => sum + time, 0);
-  if (frameTimes.length < (spent > 1500 ? 9 : 24)) return;
-  const middle = frameTimes.sort((a, b) => a - b)[frameTimes.length >> 1]!;
-  frameTimes.length = 0;
-  if (middle > 30 && scale > 0.5) {
-    scale = Math.max(0.5, scale * clamp(Math.sqrt(24 / middle), 0.6, 0.85));
-    resize();
+function setScale(): void {
+  const asked = Number(options.get('scale')) || 1;
+  const scale = pace?.scale ?? clamp(asked, SCALES.at(-1)!, 1);
+  view.stage.setScale(scale, pace !== null || options.has('scale'));
+}
+
+/** Learns from the time since the last picture how fine the next ones can be. */
+function keepPace(elapsed: number): void {
+  if (!pace) return;
+  if (Math.abs(view.position - pacedAt) > 0.15) {
+    pacedAt = view.position;
+    pace.forget();
   }
+  if (!hasMoved) pace.pause();
+  else if (pace.take(elapsed)) setScale();
 }
 
 let said: Remark[] = [];
@@ -1810,13 +1811,15 @@ function frame(now: number): void {
     placeBorder();
     view.render(innerWidth / innerHeight);
     showChart();
-    if (moving) adapt(elapsed);
+    if (moving) keepPace(elapsed);
     dirty = false;
-  }
+  } else if (view.stage.isUnfinished) view.render(innerWidth / innerHeight, undefined, true);
+  hasMoved = moving;
   requestAnimationFrame(frame);
 }
 
 addEventListener('resize', resize);
+setScale();
 resize();
 canvas.addEventListener('webglcontextrestored', () => {
   dirty = true;
