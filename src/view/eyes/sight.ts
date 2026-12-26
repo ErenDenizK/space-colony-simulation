@@ -9,6 +9,7 @@ import {
   RGBAFormat,
   type IUniform,
   type Material,
+  type Object3D,
 } from 'three';
 import type { ShownColony, Place } from '../shown.ts';
 import type { Town } from '../town.ts';
@@ -33,6 +34,8 @@ export interface Sight {
   hold(town: Town): boolean;
   /** What draws a thing for this eye, or null for what it does not show, such as stars and spray. */
   materialFor(light: RawShaderMaterial): RawShaderMaterial | null;
+  /** Things that only this eye shows. They stand among the others while it is open. */
+  extra?: Object3D;
   /**
    * The last pass, which makes the picture. It reads `uImage`, the ordinary picture, `uBefore`,
    * what was seen before this eye opened, `uDrawn`, what `materialFor` has drawn, and `uShare`, how

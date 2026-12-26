@@ -26,9 +26,10 @@ import type { ShownColony } from '../shown.ts';
 import type { Town } from '../town.ts';
 import { HeatSight } from './heat-sight.ts';
 import type { Moment, Sight } from './sight.ts';
+import { StoresSight } from './stores-sight.ts';
 
 /** The eyes that a visitor can open. */
-export type EyeKind = 'heat';
+export type EyeKind = 'heat' | 'stores';
 
 /** Seconds that an eye takes to open or to shut. */
 export const OPENING_SECONDS = 1.6;
@@ -80,7 +81,10 @@ export class Eyes {
     this.samples = samples;
     this.renderer = renderer;
     this.shared = shared;
-    this.made = { heat: () => new HeatSight(materials) };
+    this.made = {
+      heat: () => new HeatSight(materials),
+      stores: () => new StoresSight(materials, shared),
+    };
   }
 
   /** Opens an eye, or shuts all with null. With `now`, it is open or shut at once. */
@@ -161,7 +165,10 @@ export class Eyes {
       uDrawn!.value = drawn.texture;
       uShare!.value = share;
       const target = laid[i % 2]!;
-      lay(drawer.over, target);
+      // An eye may know something about each town that only its last pass needs.
+      drawing.each(target, (town) => {
+        if (drawer.sight.hold(town)) lay(drawer.over, target);
+      });
       before = target.texture;
     });
     return before;
@@ -223,12 +230,14 @@ export class Eyes {
       mesh.material = Array.isArray(mesh.material) ? swapped : swapped[0]!;
     });
     for (const mesh of hidden) mesh.visible = false;
+    if (sight.extra) scene.add(sight.extra);
     each(target, (town) => {
       renderer.setRenderTarget(target);
       renderer.setClearColor(0x000000, 0);
       renderer.clear(true, true, false);
       if (sight.hold(town)) renderer.render(scene, camera);
     });
+    if (sight.extra) scene.remove(sight.extra);
     for (const [mesh, material] of before) mesh.material = material;
     for (const mesh of hidden) mesh.visible = true;
   }
