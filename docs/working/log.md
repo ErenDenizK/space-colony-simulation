@@ -4,12 +4,28 @@ Surprises worth remembering, newest first. The [guide](guide.md#learning-as-we-g
 
 An entry is a few lines: what happened, why, and what it cost or saved. Name the model and effort when they mattered.
 
+## 2026-12-26: Where people tread
+
+- **A page hung because of one rounded sum.** A loop ran up to a height that a sum had passed by the last digit, divided by zero, and never ended. The tests used simple boxes, and only the real meshes had such heights. Rules about homes now run over all homes.
+- **A picture drawn by lot found a room full of snow.** No view for comparison showed that window. A test now buries every home on the worlds with the most wind, snow, and weight.
+- **A dark line was a trench, and a test for the wrong side had let it through.** The first test only asked that no ground comes in, so holding down too much was free. Whoever sets a limit also has to test what must stay.
+
 ## 2026-12-25: Towns above the clouds
 
 - **The preview showed deep clouds and the picture pale ones.** A small program had drawn the new deck first, with good shadows. In the real picture, mist that creeps over the ground was also drawn below a town that has no ground, and it filled 900 m of air. When a part looks right alone and wrong in place, look for what lies between it and the eye.
 - **The day that stood for calm weather was a storm.** All pictures for comparison came from year 60.0, and a storm blew then. Look up the weather of a date before tuning anything by it.
 - **A reason thinned out a hundred lines.** A net hung from every raft with works, because the rule was written per raft. The question "what is it for?" gave the right number at once: one for each water plant, and other things elsewhere.
 - **The ring of light was in the picture before anybody could see it.** It is centered on the shadow of the eye, and no view looked there. An effect that depends on where one stands needs a place to stand as well.
+
+## 2026-12-25: What stands on the ground
+
+- **White scraps were a sampling fault.** Puddles far away looked like torn paper, and the first idea was to draw fewer. The rule set a hard limit on noise that was finer than the steps of the map, so every outline became a stair. A port of the formula to a script showed it in a minute, and counted the water as well: 8 to 15% of the ground instead of 2 to 4%. Before changing a rule, look at it at the size of the grid that carries it.
+- **The pattern came again every 71 meters.** Nobody saw it on foot, and from the hill it looked like a carpet. A slice through the noise that runs at a slant never repeats.
+- **Stones hung in the sky.** On an airless moon, 267 of 4,937 far blocks floated up to 3 m above a ridge. Each was laid on the exact ground, but the picture draws triangles between points that lie far apart. Whatever lies on the ground has to lie on the ground that is drawn.
+- **Even is what looks false.** Strangers called the pebbles strewn, although each one was well made. The same went for ripples. Both now lie where something holds them, and most places have none.
+- **A shader that did not compile looked almost right.** A merge had brought one function twice, so the map of the ground stayed empty. The picture was only a little plain, and the tool reported nothing before its end. A script that compiles the shaders in a browser without a window takes 7 seconds, and a drawing took 8 minutes.
+- **The real shader on a flat plain is a good sketch.** The skin of the ground now has a preview that runs its own shader without a world. It answers in half a minute, so ten trials cost less than one picture of the town.
+- **Two faults had the wrong name.** The lid on the horizon was the town's own heap of soil, and the pale band below a mountain was a row of houses. Find out what a thing is before repairing what it looks like.
 
 ## 2026-12-25: A colony that lives by the calendar
 

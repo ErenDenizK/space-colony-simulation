@@ -180,7 +180,7 @@ Details below the size of a triangle come from the shader: ripples, cracks in fr
 
 A closed cloud deck has no mesh. The pass that draws the air marches through it, in a program of its own (`shaders/cloud-deck.ts`), so planets with ground pay nothing for it. One function gives its shape at every distance. `cloud-deck.ts` says what its droplets do to the light, and `aloft.ts` where the tallest clouds near the town rise. Above such a deck, the eye adapts to the bright cloud instead of the dim ground. [Decision 0031](decisions/0031-a-cloud-is-not-a-hill.md) has the reasons.
 
-Shadow maps are fixed to the settlement and not to the camera, so shadows do not crawl during a descent. What stands still is drawn into them once and kept (`kept-depths.ts`), until the star or the settlement changes. When a walker, a rotor, or a door moves, a copy of what was kept comes back, and only what moves is drawn over it.
+During the film, shadow maps are fixed to the settlement and not to the camera, so shadows do not crawl. For a free eye, the two finest lie around the place that it looks at and grow with the picture (`shadow-areas.ts`). They move in whole texels, so shadows do not crawl then either, and at most one of them moves in each picture. Once the town is a small part of the picture, the finest map covers just the town. In small pictures, the one lamp that throws shadows is that of the lit window nearest to what the eye looks at. What stands still is drawn into them once and kept (`kept-depths.ts`), until the star or the settlement changes. When a walker, a rotor, or a door moves, a copy of what was kept comes back, and only what moves is drawn over it.
 
 `Stage.adapt` sets the exposure from the light at the settlement and the height of the eye, never from the image. Nothing in the picture can therefore make it flicker.
 
@@ -274,7 +274,9 @@ The traces are drawn into the map of the ground (`ground-map.ts`) by the program
 
 ### What feet and weight do to the ground
 
-`ways.ts` lays the net of ways and counts who uses each of them. `prints.ts` turns the last walks into single prints and wheel tracks, which go into the tiles of `floor.ts`. `settling.ts` answers how deep a way, a bowl before a step, and the foot of a building lie on this world (`treadOf`), and what is left of them after some years without anybody (`tracesAfter`). `contact.ts` measures where each mesh touches the ground, so that banks follow the real wall and not its box. All of it lands in the map of the ground, which the mesh, the light, and the bodies of walkers read ([decision 0034](decisions/0034-where-people-tread.md)).
+`ways.ts` lays the net of ways and counts who uses each of them. `prints.ts` turns the last walks into single prints and wheel tracks, which go into the tiles of `floor.ts`. `settling.ts` answers how deep a way, a bowl before a step, and the foot of a building lie on this world (`treadOf`), and what is left of them after some years without anybody (`tracesAfter`). `contact.ts` measures where each mesh touches the ground, so that banks follow the real wall and not its box. `sills.ts` keeps the ground below every window sill and below every floor. All of it lands in the map of the ground, which the mesh, the light, and the bodies of walkers read ([decision 0034](decisions/0034-where-people-tread.md)).
+
+That map has two halves: one for the whole town, and a finer one for the place that the eye looks at (`nearPatch` in `ground-map.ts`). The finer half grows with the distance to that place, from 80 m across at the door to some hundred from high above, and the finer mesh of `near-ground.ts` grows with it. `GroundMap.squareAround` draws the same map for any other square, and `changedSince` says where it has changed.
 
 ### Storms
 

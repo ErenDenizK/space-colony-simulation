@@ -171,10 +171,16 @@ A calibration factor multiplies a general relation so that a real planet comes o
 | Ways | People choose a line that costs less where others have walked, down to 0.6 of the open ground | Theoretical form by [Helbing and others 1997][trails]. The numbers are invented |
 | Depth of a way | Up to 3.5 times the depth of one step, at most 30 cm, and 12 cm where sand flies | Invented |
 | How trodden a way is | Walks / (walks + 13), counted since the wind last wiped out prints, over at most 30 days. Ten walks a day lead from a house to the square | Invented |
+| How wide a way is | Walkers spread to both sides by 0.38 m plus 0.13 m times the root of the traffic, at most 1.1 m, as a normal distribution. A rover leaves two ruts 1.9 m apart and presses as much as six walkers | Invented |
 | How heavy things sink | Four times as deep as a boot in loose ground, at most 13 cm for the bank at the foot. The thing itself goes down by 0.6 of that, and by no more than 6% of its height | Invented. That feet press harder than boots is estimated |
+| Windows and floors | What lies against a wall ends 0.4 m below every sill, 0.1 m where nobody lives any more, and rises from there by at most 0.8 m per meter. Inside, it stays 0.4 m below the floor | Invented |
 | Rovers at a gate | One to three a day at halls and plants, so that their lines are deeper than prints | Invented |
 | Once nobody comes any more | Single prints go with the next wind. Half of a way is gone after 30 times the life of a print, at least 4 years, and a bowl before a step in a third of that | Invented |
-| Stones around the eye | One in up to half of the cells of 3.3 m, and smaller ones in cells of 1.2 m. Fewer in moving sand, in snow, and without air. Twice as wide means a quarter as many | Invented |
+| Stones around the eye | Around a block, in patches where the wind has dug, and small ones around large ones. Between them lies none. A stone sits 0.12 to 0.3 of its size deep | Form from memory of deserts and beaches, numbers invented |
+| Pebbles | None is wider than a hand. They lie around blocks, in scoured ground, and in beds that water has left on slopes, sunk by a third to two thirds | Same |
+| Ripples | In pockets of loose sand, 10 to 15 times as long as high. Between the pockets the ground is flat | On Earth it is [15 to 20 times][ripple-index] (search excerpt, not opened). Ours are a little higher, or nobody would see them. The pockets are invented |
+| Thin snow | It fills hollows up to one level. The troughs of the ripples fill first | Theoretical form, depth of the hollows invented |
+| Foot of the soil heap | 0.15 of its height where the steep part ends, and it runs out over about half of that height | Form of old slopes from memory, numbers invented |
 | Steepest ground with loose rock | 37°, a height of 0.75 of the distance | Estimated from the slope at which loose rock comes to rest, from memory |
 | Water on the ground | It stands where the ground rises less than 3.5%, and up to 10% in ruts and prints. Steeper ground shows wet streaks | Invented |
 | Where puddles lie | In few hollows of 40 to 70 m, most of them in the low parts of the land, and along ways. After rain they cover 2 to 4% of the ground | Invented |
@@ -639,6 +645,7 @@ The table shows, for each planet, how many colonies survive, their size, their c
 [drift-size]: https://doi.org/10.1016/j.coastaleng.2021.103866
 [drift-cube]: https://www.jstage.jst.go.jp/article/jsse1986/15/4/15_4_283/_article/-char/en
 [trails]: https://doi.org/10.1038/40353
+[ripple-index]: https://personal.math.ubc.ca/~njb/Research/ripples.pdf
 [repose]: https://en.wikipedia.org/wiki/Angle_of_repose
 [fillets]: https://arxiv.org/abs/2109.00052
 [layers]: https://pmc.ncbi.nlm.nih.gov/articles/PMC11918532/

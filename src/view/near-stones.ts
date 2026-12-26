@@ -32,9 +32,16 @@ const STEP = 1.5;
 
 /** One stone at most lies in each cell. Smaller ones are more, and are seen less far. In meters. */
 const TIERS = [
-  { cell: 3.3, reach: 44, from: 0.32, to: 1 },
-  { cell: 1.2, reach: 19, from: 0.12, to: 0.34 },
+  { cell: 2.6, reach: 44, from: 0.32, to: 1 },
+  { cell: 0.9, reach: 19, from: 0.12, to: 0.34 },
 ] as const;
+/**
+ * How deep the ground holds them, as shares of their size. Between a third and two thirds of a
+ * piece stand out: it is about 0.8 high, and its lowest point is 0.3 below its middle.
+ */
+const SUNK = [0.12, 0.3] as const;
+/** Blocks smaller than this are crumbs themselves, in meters. */
+const CRUMBLES = 0.9;
 /** How much rarer stones of twice the width are, as a power of the width. */
 const RARER = 2;
 
@@ -44,6 +51,8 @@ export interface StonyGround {
   /** Height above the sea. Infinity without one. */
   aboveSea: (x: number, z: number) => number;
   footing: Footing;
+  /** Direction toward which the wind blows, as an angle around y. */
+  wind: number;
   blocks: readonly FallenBlock[];
   key: string;
 }
@@ -55,7 +64,7 @@ function stoniness({ wet, frozen, windReach, loose, snow }: Footing): number {
   const moved = smoothstep(0.7, 2.2, windReach) * loose * (1 - wet);
   const worn = smoothstep(0.15, 0.4, wet) * smoothstep(0.1, 0.3, frozen + wet);
   return (
-    lerp(0.3, 0.5, Math.max(wet, frozen)) *
+    lerp(0.6, 0.85, Math.max(wet, frozen)) *
     (windReach === 0 ? 0.6 : 1) *
     lerp(1, 0.4, moved) *
     lerp(1, 0.5, worn) *
@@ -70,6 +79,25 @@ interface Circle {
   z: number;
   r: number;
 }
+type Lots = Map<string, Circle[]>;
+
+const lotOf = (value: number): number => Math.floor(value / LOT);
+
+/** Notes a thing in every lot that lies within `reach` of its middle. */
+function note(lots: Lots, circle: Circle, reach: number): void {
+  for (let i = lotOf(circle.x - reach); i <= lotOf(circle.x + reach); i += 1)
+    for (let k = lotOf(circle.z - reach); k <= lotOf(circle.z + reach); k += 1) {
+      const at = `${i} ${k}`;
+      const there = lots.get(at);
+      if (there) there.push(circle);
+      else lots.set(at, [circle]);
+    }
+}
+const noted = (lots: Lots, x: number, z: number): readonly Circle[] =>
+  lots.get(`${lotOf(x)} ${lotOf(z)}`) ?? [];
+
+/** How far around a block its pieces lie, from its foot, in meters. */
+const crumbsReach = (r: number): number => 1 + 2.6 * r;
 
 export class NearStones {
   private readonly ground: StonyGround;
@@ -78,13 +106,21 @@ export class NearStones {
   /** What lies in each cell that the eye has come close to. */
   private lying = new Map<string, NearStone | null>();
   private readonly fallen = new Map<FallenBlock, NearStone>();
-  private taken = new Map<string, Circle[]>();
+  private taken: Lots = new Map();
+  /** Rock that falls apart: the blocks below the slopes, and those of the town. */
+  private readonly fallenRock: Lots = new Map();
+  private standingRock: Lots = new Map();
+  /** How far wind carries what lies in the open, so that more stays in the lee, from 0 to 1. */
+  private readonly carries: number;
   private last = '';
 
   constructor(ground: StonyGround) {
     this.ground = ground;
     this.fields = new Noise(ground.key, 'stones');
     this.many = stoniness(ground.footing);
+    this.carries = smoothstep(0.2, 1, ground.footing.windReach);
+    for (const { x, z, size } of ground.blocks)
+      if (size > CRUMBLES) note(this.fallenRock, { x, z, r: size / 2 }, 2 * crumbsReach(size / 2));
   }
 
   /**
@@ -97,23 +133,17 @@ export class NearStones {
     holes: readonly Circle[] = [],
   ): void {
     this.taken = new Map();
+    this.standingRock = new Map();
     this.lying = new Map();
     this.last = '';
-    const add = (circle: Circle): void => {
-      const lot = (value: number): number => Math.floor(value / LOT);
-      for (let i = lot(circle.x - circle.r); i <= lot(circle.x + circle.r); i += 1)
-        for (let k = lot(circle.z - circle.r); k <= lot(circle.z + circle.r); k += 1) {
-          const at = `${i} ${k}`;
-          const there = this.taken.get(at);
-          if (there) there.push(circle);
-          else this.taken.set(at, [circle]);
-        }
-    };
+    const add = (circle: Circle): void => note(this.taken, circle, circle.r);
     holes.forEach(add);
     for (const { kind, variant, x, z, scale } of placements) {
       const { width, depth } = objectModel(kind, variant);
       const isRock = kind === 'boulder';
-      add({ x, z, r: (isRock ? 0.6 : 0.55 * Math.hypot(width, depth)) * scale + 0.3 });
+      add({ x, z, r: (isRock ? 0.45 : 0.55 * Math.hypot(width, depth)) * scale + 0.3 });
+      if (isRock)
+        note(this.standingRock, { x, z, r: scale / 2 }, scale / 2 + 2 * crumbsReach(scale / 2));
     }
     for (const { from, to, half } of ways)
       add({
@@ -178,6 +208,43 @@ export class NearStones {
     return stone;
   }
 
+  /** How many pieces of a rock lie at a place, from 0 to 1. Behind it, no wind buries them. */
+  private brokenOff({ x, z, r }: Circle, atX: number, atZ: number): number {
+    const [dx, dz] = [atX - x, atZ - z];
+    const away = Math.hypot(dx, dz);
+    const { wind } = this.ground;
+    const lee = away > 0 ? (dx * Math.sin(wind) + dz * Math.cos(wind)) / away : 0;
+    const reach = crumbsReach(r) * (1 + 0.8 * this.carries * lee);
+    return 1 - smoothstep(0.1, 1, (away - r) / reach);
+  }
+
+  /**
+   * How many stones have gathered at a place, from 0 to 1. Nothing strews them evenly: they lie
+   * around the rock that they broke off from, the small ones around the large ones, and in a few
+   * patches where the cover has worn thin. Between them lie wide places without any.
+   */
+  private gatheredAt(tier: number, x: number, z: number): number {
+    const land = this.fields.value(x / 31, 0.5, z / 31);
+    const patch = this.fields.value(x / 8, 7.5, z / 8);
+    let most = (tier > 0 ? 0.25 : 0.7) * smoothstep(0.2, 0.6, land + 0.7 * patch);
+    for (const lots of [this.fallenRock, this.standingRock])
+      for (const rock of noted(lots, x, z)) most = Math.max(most, this.brokenOff(rock, x, z));
+    if (tier > 0) {
+      const { cell } = TIERS[tier - 1]!;
+      const [homeX, homeZ] = [Math.round(x / cell), Math.round(z / cell)];
+      for (let i = homeX - 1; i <= homeX + 1; i += 1)
+        for (let k = homeZ - 1; k <= homeZ + 1; k += 1) {
+          const large = this.stoneIn(tier - 1, i, k);
+          if (large)
+            most = Math.max(
+              most,
+              0.8 * this.brokenOff({ x: large.x, z: large.z, r: large.scale / 2 }, x, z),
+            );
+        }
+    }
+    return most;
+  }
+
   private stoneAt(tier: number, i: number, k: number): NearStone | null {
     const { ground, many } = this;
     const { cell, from, to } = TIERS[tier]!;
@@ -186,13 +253,19 @@ export class NearStones {
     if (luck > many) return null;
     const x = (i + random.between(-0.45, 0.45)) * cell;
     const z = (k + random.between(-0.45, 0.45)) * cell;
-    // Stones lie in fields, with open ground between.
-    const field = smoothstep(-0.35, 0.3, this.fields.value(x / 17, 0.5, z / 17));
-    if (luck > many * field) return null;
+    const gathered = this.gatheredAt(tier, x, z);
+    if (luck > many * gathered) return null;
     const rest = 1 - Math.pow(from / to, RARER);
-    const scale = from * Math.pow(1 - random.uniform() * rest, -1 / RARER);
-    const lot = this.taken.get(`${Math.floor(x / LOT)} ${Math.floor(z / LOT)}`) ?? [];
-    if (lot.some((other) => Math.hypot(other.x - x, other.z - z) < other.r + 0.5 * scale))
+    // Toward the edge of a heap, only small ones have come that far.
+    const scale =
+      from *
+      Math.pow(1 - random.uniform() * rest, -1 / RARER) *
+      lerp(0.65, 1, smoothstep(0.1, 0.6, gathered));
+    if (
+      noted(this.taken, x, z).some(
+        (other) => Math.hypot(other.x - x, other.z - z) < other.r + 0.5 * scale,
+      )
+    )
       return null;
     // Waves would carry it away.
     if (ground.aboveSea(x, z) < 0.4) return null;
@@ -201,6 +274,7 @@ export class NearStones {
     const lies = restOn(
       [(ground.heightAt(x + e, z) - y) / e, (ground.heightAt(x, z + e) - y) / e],
       random,
+      SUNK,
     );
     if (!lies) return null;
     const { deep, heading, roll } = lies;

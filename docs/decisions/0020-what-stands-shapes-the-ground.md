@@ -22,6 +22,9 @@ This record covers the form of the ground, half a meter and more. Record 0023 sa
 - **A stone lies along its slope.** On ground that is too steep for loose rock, none is placed.
 - **What is wider than a hand is a body.** Skin only bends the light, and a stone of a meter that is only skin looks like a lid. Such stones are bodies around the eye, in `src/view/near-stones.ts`. They come from the place, so they lie where they lay when somebody returns.
 - **One form of rock for all.** Boulders, stones around the eye, and the thousands of blocks on the slopes share six forms and one color. Within 120 m of the eye, a finer body takes the place of a block, and its shape and color stay.
+- **Loose stones need a reason.** They lie around the block that they broke off, where the wind has dug, and in the beds of old water. Wide places have none. Each one sits deep in the ground, with a dark foot, and ripples bend around it.
+- **Loose sand and thin snow gather in the same hollows.** Ripples come in pockets of sand that fade out within meters, and between them the ground is swept flat. Snow fills the hollows up to one level, the troughs of the ripples first, so its rim is thin.
+- **Every heap runs out.** What has rolled and washed down lies around the soil heap in a hollow foot, with the largest blocks farthest out.
 - **Water stands in few places.** It needs level ground in a low part of the land, or a rut or a print. On a slope, it leaves soft, dark streaks. Its outline comes from the same few hollows on every map, so a puddle far away is a calm sheen with a dark bank.
 
 ## Consequences
@@ -40,3 +43,4 @@ This record covers the form of the ground, half a meter and more. Record 0023 sa
 - **Soil heaped all around a house.** On worlds without air it closed the doors of the living.
 - **Water in thin, winding lines down a slope.** It looked like the grain of wood.
 - **Puddles with fine outlines on every map.** The coarsest map has steps of 42 cm, and a hard limit on finer noise cut its puddles into stairs. White scraps covered 8 to 15% of the ground, and their pattern came again every 71 m.
+- **Ripples everywhere.** Equal ripples on all open ground looked like a fingerprint, and hid the drifts that tell where the wind comes from.
