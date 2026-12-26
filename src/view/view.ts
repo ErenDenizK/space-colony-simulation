@@ -37,6 +37,7 @@ import type { Vector } from './terrain.ts';
 import type { Town } from './town.ts';
 import type { Outsider } from './traffic.ts';
 import { WALKERS_REACH } from './walkers.ts';
+import { FlyingStar } from './flying-star.ts';
 import { stormDepthOn, type StormAir } from './weather.ts';
 import { groundAt, terrainOf, type WorldData } from './world.ts';
 
@@ -159,6 +160,7 @@ export class ColonyView {
   private walls: readonly Wall[] | null = null;
   /** Whether years pass. The planets in the sky then wait, unless the eye is outside. */
   playing = false;
+  private readonly flying = new FlyingStar();
   /** Seconds for which somebody has been looking, and how many had passed at the last moment shown. */
   private passed = 0;
   private unfoldedTo = 0;
@@ -644,8 +646,11 @@ export class ColonyView {
     const steered = this.camera.advance(seconds);
     if (this.camera.isFree) this.findPlace();
     const elsewhere = this.lookAround(seconds);
+    const isFlying = this.flying.advance(this.clock, seconds);
+    if (isFlying) this.stage.setShadeBlurred(this.flying.blurred);
     const changing =
       this.weather(1 - Math.exp(-seconds / WEATHER_SECONDS)) ||
+      isFlying ||
       circling === true ||
       opening ||
       elsewhere ||
