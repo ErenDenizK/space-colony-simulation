@@ -264,7 +264,6 @@ precision highp sampler2DShadow;
 ${AIR}
 ${LIGHT}
 ${GROUND}
-uniform vec3 uRubble; // mean color of all layers of rock
 ${ROCK}
 ${BARS}
 #if defined(BAR) && BAR == FAR

@@ -6,6 +6,7 @@ import { ON_FLOOR } from './floor.ts';
 import { COVER } from './cover.ts';
 import { CRATERS } from './craters.ts';
 import { ICE, ICE_LOOK } from './ice.ts';
+import { MIDDLE_GROUND } from './middle.ts';
 import { ROCK } from './rock.ts';
 import { ON_SKETCH } from './pages.ts';
 import { STONES, SURF, SWELL, WATER } from './sea.ts';
@@ -93,6 +94,7 @@ float floorShare(vec2 at) {
 vec2 skinPlace(vec3 p) { return p.xz; }
 float farFrom(vec3 p) { return length(cameraPosition - p); }
 #endif
+${MIDDLE_GROUND}
 
 /** A direction of the picture along the planet's own axes. */
 vec3 turned(vec3 q) {
@@ -144,6 +146,12 @@ vec3 groundColor(vec3 p, vec3 planet, float altitude, float level, float walls, 
   float frost = climateAt(planet).r;
   frost = mix(max(frost, smoothstep(0.35, 0.95, uFeel.w)), frost, smoothstep(600.0, 4200.0, length(p.xz)));
   return mix(color, uFrostColor, frost * hold * mix(1.0, 0.9, soft) * (1.0 - warmAt(p)));
+}
+
+/** The layer of rock at a place, wherever it comes to light. */
+vec3 layerAt(vec3 p) {
+  float bend = (texture(uNoise, onPlanet(p) / 2300.0).g - 0.5) * 26.0;
+  return texture(uStrata, vec2((length(p - uCenter) - uRadius + bend) / uStrataHeight, 0.5)).rgb;
 }
 
 /** How much of a color of the ground is snow. */
@@ -399,17 +407,6 @@ Skin skinOf(vec3 p, vec3 up, vec3 land, float cover, float worn, inout vec3 colo
   // Damp soil is dark, and darkest where water stands.
   vec4 patchy = texture(uNoise, vec3(at, 1.7) / 47.0);
   color *= mix(1.0, 0.3 + 0.3 * smoothstep(0.3, 0.8, patchy.g), wet * (1.0 - cover) * (1.0 - 0.7 * smoothstep(900.0, 6000.0, length(at))));
-  // Wind sorts dry ground. Fine and pale grains gather in one place, coarse and dark ones in another.
-  // Each pattern repeats, so it fades before the eye could see it do so: from above, it would be a grid.
-  float sorted = 0.0;
-  if (cover < 1.0 && skin.foot < 6.0) {
-    float wider = texture(uNoise, vec3(dot(at, vec2(0.8, 0.6)), dot(at, vec2(-0.6, 0.8)), 170.0) / 610.0).a;
-    sorted = (wider - 0.5) * 1.5 * (1.0 - smoothstep(0.3, 3.5, skin.foot))
-      + (patchy.r - 0.5) * 1.1 * (1.0 - smoothstep(0.05, 0.35, skin.foot));
-  }
-  // Gray ground stays gray. Only colored ground has grains of more than one color.
-  float hue = 1.0 - min(color.r, min(color.g, color.b)) / max(max(color.r, max(color.g, color.b)), 1e-4);
-  color *= 1.0 + sorted * (1.0 - cover) * mix(vec3(0.56), vec3(0.5, 0.56, 0.72), smoothstep(0.1, 0.5, hue));
   float soaked = 0.0;
   float pool = 0.0;
   if (wet > 0.0) {
@@ -441,6 +438,10 @@ Skin skinOf(vec3 p, vec3 up, vec3 land, float cover, float worn, inout vec3 colo
   skin.snow = max(skin.snow, dusted);
   skin.powder = (1.0 - wet) * (1.0 - skin.snow) * mix(0.45, 1.0, 1.0 - smoothstep(6e-5, 2e-4, uWindFeel.z)) * (1.0 - 0.6 * uFeel.y);
   skin.crust = skin.snow * uSnowFeel.x * (1.0 - pressed);
+
+  float loose = 1.0 - stone;
+  middleGround(at, skin.foot, vec4(here.x, pressed, here.z, here.w), layerAt(p), color, skin.snow, skin.film, loose);
+  skin.powder *= loose;
 
   skin.lit = 1.0;
   skin.lamp = 1.0;
