@@ -30,7 +30,6 @@ The objects, interface, and eyes sessions have ended. All of their work is merge
 
 The Mac session has a graphics card, and the lead has none. It watches the branch of the lead, reads this list after every push, works from the top, and sends its answers as messages. Each entry has a number that never changes. What is finished is taken out by the lead.
 
-- **C15. Views by lot, on a real card.** Drawn: 48 views by lot and 48 from space. They lie on the Mac until Eren allows the branch `claude/mac-lots`, which is never merged. Push them as soon as he says yes, and judge nothing: people who have built none of it do that.
 - **C9. Noon.** Light at noon is flat, and the dark hours impress. Eren wants a trial of a direction of art for it. First half a page on how others have solved it: films in the desert, painters of white light, games. Then three directions that really differ, as quick prototypes in the same four places at noon: the small window on Maren, the hill on Mars, a town on ice, a town at sea. Everything has to follow from the numbers of the world, and the loved frames stay as they are (`tools/look/loved.ts`). Somebody who has built none of it judges blind. Then stop, and send one sheet with the cost of each and a recommendation. Eren chooses. Eren has set the effort and said go.
 
 ## Measure on the Mac
