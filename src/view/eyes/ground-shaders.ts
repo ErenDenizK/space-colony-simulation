@@ -106,7 +106,11 @@ void main() {
   vec3 aside = normalize(mix(moon - up * dot(moon, up), flatStar / max(slant, 1e-3), dayTime * smoothstep(0.1, 0.4, slant)));
   float rough = 0.0;
   vec3 source = dayTime > 0.3 ? uStarDirection : moon;
+#ifdef CRATERS
   Craters craters = cratersAt(planet, turned(eye), turned(source), turned(block ? up : n), away / uPixelsPerRadian);
+#else
+  Craters craters = NO_CRATERS;
+#endif
 
   // Beside the town, a smooth map of the land hides the edges of the triangles.
   float near = uLayHalf > 0.0 && !block ? smoothstep(0.95, 0.7, max(abs(vPosition.x), abs(vPosition.z)) / uLayHalf) : 0.0;
@@ -126,22 +130,8 @@ void main() {
   float dug = 1.0;
   float shine = 0.0;
 
-  if (uCloudWorld > 0.5) {
-    // The deck keeps its belts and billows. Only what its droplets hold gives it a color.
-    float along = normalize(planet).y;
-    float wave = (texture(uNoise, vec3(planet.x, planet.y * 2.2, planet.z) / 30000.0).r - 0.5) * 0.34
-      + (texture(uNoise, vec3(planet.x, planet.y * 3.0, planet.z) / 9000.0).g - 0.5) * 0.08;
-    float belt = 0.5 + 0.5 * sin((along + wave / uBelts.x * 2.4) * uBelts.x * PI * 2.0 + 0.8);
-    float streak = clamp(vGround.g * 0.55 + texture(uNoise, vec3(planet.x, planet.y * 5.0, planet.z) / 26000.0).a * 0.45, 0.0, 1.0);
-    float thick = smoothstep(0.1, 0.9, belt * 0.55 + streak * 0.5);
-    float foot = max(length(dFdx(planet)), length(dFdy(planet)));
-    vec3 slope = billows(planet, foot);
-    slope -= up * dot(slope, up);
-    float lively = 0.22 + 0.78 * smoothstep(0.32, 1.05, texture(uNoise, planet / 17000.0).g * 0.7 + vGround.r * 0.5);
-    n = normalize(n - slope * mix(0.036, 0.012, smoothstep(8000.0, 30000.0, away)) * lively);
-    color = DECK * mix(0.6, 1.25, thick);
-    color = mix(color, ICE * mix(0.45, 0.95, thick), 0.75 * uTownMakeup.w * mix(0.45, 1.0, thick));
-  } else {
+  // Nothing of a floating town's world is ground, so its deck is colored in the last pass.
+  {
     // Halfway down, hills are too gentle to read.
     float region = smoothstep(700.0, 2400.0, away) * (1.0 - smoothstep(9000.0, 24000.0, away));
     if (!block) n = normalize(up + (n - up * dot(n, up)) / max(dot(n, up), 0.2) * (1.0 + 1.5 * region));
@@ -199,14 +189,21 @@ void main() {
     // drown out houses and ways. From orbit it would look like fur, and basins and craters carry the picture.
     float calm = mix(0.35, 1.0, smoothstep(1.0, 14.0, foot)) * mix(1.0, 0.4, smoothstep(35.0, 100.0, foot));
     // Dust slides off what is steep, and a young crater has thrown out what lay below it.
+#ifdef CRATERS
     float rays = uRays[0].w > 0.0 ? raysAt(planet) : 0.0;
+#else
+    float rays = 0.0;
+#endif
     float steep = 1.0 - smoothstep(0.82, 1.0, dot(n, up));
     steep = max(steep, smoothstep(0.06, 0.5, length(craters.slope)));
     float swept = 0.6 * steep + 0.35 * rays + 0.5 * (0.95 - tone / darker);
 
     // Rock is never bare everywhere. Dust lies in its hollows.
     float rock = share.r * clamp(0.78 + 0.5 * swept + 0.9 * broad.x + 0.9 * calm * fine.x, 0.25, 1.0);
-    vec2 molten_ = uVents > 0 ? molten(planet, away) : vec2(0.0);
+    vec2 molten_ = vec2(0.0);
+#ifdef VENTS
+    molten_ = molten(planet, away);
+#endif
     rock = mix(rock, 1.0, molten_.x);
     glow = molten_.y;
     float frost = share.b * (1.0 - molten_.x);

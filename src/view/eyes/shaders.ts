@@ -2,7 +2,7 @@
 
 import { FINISH } from '../objects/model.ts';
 import { DECK_FINISH } from '../objects/shape.ts';
-import { AIR } from '../shaders/air.ts';
+import { AIR, CLOUDS } from '../shaders/air.ts';
 import { OBJECT_FRAGMENT, OBJECT_VERTEX } from '../shaders/object.ts';
 import { RAY } from '../shaders/passes.ts';
 import { TERRAIN_FRAGMENT } from '../shaders/terrain.ts';
@@ -114,6 +114,9 @@ export const warmTerrainFragment = (): string =>
     TERRAIN_FRAGMENT,
     /* glsl */ `
 ${BALANCE}
+#ifndef SEA
+${CLOUDS}
+#endif
 uniform vec4 uCloudTops; // kelvin per meter of height, kelvin of the clouds, how much of the sky below they close, their height
 void main() {
   vec3 fromCenter = vPosition - uCenter;
@@ -132,7 +135,11 @@ void main() {
     return;
   }
   bool block = vCover.w > 0.5;
+#ifdef CRATERS
   Craters craters = cratersAt(planet, turned(eye), turned(uStarDirection), turned(block ? up : n), away / uPixelsPerRadian);
+#else
+  Craters craters = NO_CRATERS;
+#endif
   vec2 at = vPosition.xz;
   float near = uLayHalf > 0.0 && !block ? smoothstep(0.95, 0.7, max(abs(vPosition.x), abs(vPosition.z)) / uLayHalf) : 0.0;
   near *= 1.0 - craters.touched;
@@ -215,12 +222,14 @@ void main() {
     kelvin = mix(kelvin, mix(water, kelvin - 0.4, ice), wet);
   }
 #endif
-  if (uVents > 0) {
+#ifdef VENTS
+  {
     // Crust that still moves has cooled to a third of what the rock below it has.
     vec2 fresh = molten(planet, away);
     kelvin = mix(kelvin, kelvin + 25.0, fresh.x);
     kelvin = mix(kelvin, 1300.0, pow(fresh.y, 1.5));
   }
+#endif
   if (uCloudTops.w > 0.0 && dot(cameraPosition - uCenter, cameraPosition - uCenter) > (uRadius + uCloudTops.w) * (uRadius + uCloudTops.w))
     kelvin = mix(kelvin, uCloudTops.y, uCloudTops.z * cloudField(fromCenter).x);
   outColor = written(kelvin, 0.0, 1.0, vPosition, cameraPosition);
@@ -469,6 +478,7 @@ export type HeatLook = keyof typeof LOOKS;
 export const HEAT_FRAGMENT = pruned(/* glsl */ `
 precision highp float;
 ${AIR}
+${CLOUDS}
 ${RAY}
 ${SKY}
 uniform sampler2D uBefore; // what was seen before this eye opened
