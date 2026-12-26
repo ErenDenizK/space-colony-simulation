@@ -9,6 +9,8 @@
   --title: 14px;
   --line: rgb(255 255 255 / 0.12);
   --hover: rgb(255 255 255 / 0.1);
+  /* A little more than elsewhere, because small letters stand in it. */
+  --faint: rgb(255 255 255 / 0.54);
   font-size: var(--body-size);
 }
 
@@ -152,6 +154,11 @@
 /* ---------------------------------------------------------------------------
  * The corner
  */
+
+.corner,
+.record {
+  --radius: 14px;
+}
 
 .corner {
   position: fixed;
@@ -617,7 +624,7 @@
 }
 
 .card .aside {
-  margin-top: 6px;
+  margin-top: 5px;
   font-size: var(--small);
   color: var(--faint);
 }
@@ -718,8 +725,8 @@
  * The world and its values
  */
 
-.world-page {
-  width: 304px;
+.beside .world-page {
+  width: 296px;
 }
 
 /* The beads around it do the same. */
@@ -785,7 +792,7 @@
 }
 
 .near .groups .tab {
-  padding: 0 6px;
+  padding: 0 5px;
 }
 
 .values {
@@ -927,8 +934,9 @@
   cursor: grabbing;
 }
 
+/* It is as wide as the corner that it hangs under. */
 .record-content {
-  min-width: 304px;
+  width: var(--record-width, 288px);
 }
 
 .record-body {
@@ -953,9 +961,9 @@
 
 .near .reading-head {
   display: grid;
-  grid-template-columns: 1fr 64px 108px;
+  grid-template-columns: 1fr 52px 44px 82px;
   align-items: baseline;
-  gap: 10px;
+  column-gap: 4px;
   width: 100%;
   height: 24px;
   padding: 0 8px;
@@ -972,6 +980,15 @@
   overflow: visible;
 }
 
+/* A name that has no past beside it may take its place. */
+.near .reading-head > .long {
+  grid-column: 1 / 3;
+}
+
+.near .reading-head > .long + .spark {
+  display: none;
+}
+
 .spark path {
   fill: none;
   stroke: rgb(255 255 255 / 0.6);
@@ -980,18 +997,15 @@
 }
 
 .amount {
+  font-weight: 560;
   text-align: right;
   white-space: nowrap;
 }
 
-.amount b {
-  font-weight: 560;
-}
-
 .unit {
-  margin-left: 4px;
   font-size: var(--small);
   color: var(--faint);
+  white-space: nowrap;
 }
 
 .reading-why {
@@ -1001,6 +1015,7 @@
 }
 
 .near .readings .facts {
+  grid-template-columns: 1fr 1fr;
   padding: 2px 8px 0;
 }
 
@@ -1008,7 +1023,6 @@
 
 .story,
 .answer {
-  width: 304px;
   padding: 2px 14px 12px;
 }
 

@@ -31,7 +31,7 @@ import { atAGlance, measuresOn, type Measure, type MeasureName } from '../play/m
 import type { Scale } from '../play/eye.ts';
 import { PlayFace, SPEEDS } from '../play/play-face.ts';
 import { isSame } from '../play/things.ts';
-import { SIGHTS, type DeedTool } from '../play/tools.ts';
+import { DEED_TOOLS, SIGHTS, type DeedTool } from '../play/tools.ts';
 import type { Visit } from '../visit.ts';
 import { Century, type Curve } from './century.ts';
 import { Corner, type Saying } from './corner.ts';
@@ -52,6 +52,7 @@ import {
   type Standing,
 } from './standing.ts';
 import {
+  iconOf,
   IN,
   OUT,
   thingSubject,
@@ -615,6 +616,15 @@ export class Near extends PlayFace {
         text: sight.name,
         keys: [{ words: 'Daylight', act: () => play.see(null) }],
       });
+    const tool = play.tool && DEED_TOOLS.find(({ name }) => name === play.tool);
+    if (tool)
+      said.push({
+        id: 'tool',
+        icon: iconOf(tool.name),
+        isLit: true,
+        text: tool.words,
+        keys: [{ words: 'Put back', act: () => play.hold(null) }],
+      });
     if (followed)
       said.push({
         id: 'followed',
@@ -716,9 +726,7 @@ export class Near extends PlayFace {
           words: report.outcome === 'alive' ? 'The whole story' : 'Why it ended',
           act: () => this.showRecord('story', '.saying-keys .word-key'),
         },
-        ...visit.offers
-          .filter(({ name }) => name === 'other luck')
-          .map(({ act }) => ({ words: 'Other luck', act })),
+        ...visit.offers.filter(({ name }) => name === 'other luck').map(this.asKey),
         { words: 'Worlds', act: () => this.showWorlds() },
       ],
     };

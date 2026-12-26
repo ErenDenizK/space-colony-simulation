@@ -24,6 +24,7 @@ export const CHAPTER_WORDS: Record<Chapter, string> = {
 const EDGE = 16;
 /** Free room between the corner and the record that hangs under it. */
 const GAP = 8;
+const LEAST_WIDTH = 288;
 
 export class RecordWindow {
   readonly pane: Pane;
@@ -107,6 +108,8 @@ export class RecordWindow {
   /** Grows out of a key of the corner, and hangs under it until a hand takes it away. */
   openUnder(origin: Origin, corner: DOMRect): void {
     if (!this.isOpen) {
+      const width = Math.max(LEAST_WIDTH, Math.round(corner.width));
+      this.content.style.setProperty('--record-width', `${width}px`);
       this.hangs = true;
       this.at = { left: corner.left, top: corner.bottom + GAP };
       this.floor = innerHeight;
@@ -176,7 +179,7 @@ const FIELDS: readonly (readonly [Field, string])[] = [
   ['sky', 'Sky'],
 ];
 /** Size of the small line that shows the past of a reading, in pixels. */
-const SPARK = { width: 64, height: 16 };
+const SPARK = { width: 52, height: 16 };
 
 function spark(past: Measure['past']): string {
   if (past.length < 2) return '';
@@ -196,12 +199,14 @@ function spark(past: Measure['past']): string {
 class Reading {
   readonly node: HTMLElement;
   private readonly line = svg('path');
-  private readonly value = make('b');
+  private readonly name: HTMLElement;
+  private readonly value = make('span', { class: 'amount' });
   private readonly unit = make('span', { class: 'unit' });
   private readonly why = make('p', { class: 'why' });
   private shown = '';
 
   constructor(label: string) {
+    this.name = make('span', { text: label });
     const picture = svg('svg', { class: 'spark', ...SPARK, 'aria-hidden': 'true' });
     picture.append(this.line);
     const detail = make('div', { class: 'reading-why' }, this.why);
@@ -218,9 +223,10 @@ class Reading {
           },
         },
       },
-      make('span', { text: label }),
+      this.name,
       picture as never as HTMLElement,
-      make('span', { class: 'amount' }, this.value, this.unit),
+      this.value,
+      this.unit,
     );
     this.node = make('div', { class: 'reading-line' }, head, detail);
   }
@@ -229,8 +235,11 @@ class Reading {
     const key = `${value} ${unit} ${when} ${why} ${past.length}`;
     if (key === this.shown) return;
     this.shown = key;
-    this.value.textContent = value;
-    this.unit.textContent = unit;
+    // Some values bring their unit along, such as "14 months". All units stand under each other.
+    const [amount = '', ...own] = value.split(' ');
+    this.value.textContent = amount;
+    this.unit.textContent = unit || own.join(' ');
+    this.name.classList.toggle('long', past.length < 2);
     this.line.setAttribute('d', spark(past));
     this.why.textContent = [when && `${when[0]!.toUpperCase()}${when.slice(1)}.`, why]
       .filter(Boolean)

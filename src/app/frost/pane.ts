@@ -78,10 +78,7 @@ export class Pane {
     if (old) {
       this.watch.unobserve(old);
       old.inert = true;
-      const fading = old.animate([{ opacity: 1 }, { opacity: 0 }], {
-        duration: FADE,
-        fill: 'forwards',
-      });
+      const fading = this.fade(old);
       fading.onfinish = () => {
         old.remove();
         // Or it would still be faded when somebody asks for it again.
@@ -106,6 +103,10 @@ export class Pane {
     this.measure();
   }
 
+  private fade(content: HTMLElement): Animation {
+    return content.animate([{ opacity: 1 }, { opacity: 0 }], { duration: FADE, fill: 'forwards' });
+  }
+
   private measure(): void {
     if (!this.content) return;
     const { offsetWidth: width, offsetHeight: height } = this.content;
@@ -118,6 +119,7 @@ export class Pane {
   open(origin: Origin, place: Place, delay = 0): void {
     this.origin = origin;
     this.place = place;
+    if (!this.isOpen) for (const fading of this.content?.getAnimations() ?? []) fading.cancel();
     if (!this.isOpen && this.shown.value < 0.02) {
       const { width = 0, height = 0 } = origin;
       this.x.jump(origin.x);
@@ -148,6 +150,8 @@ export class Pane {
     this.wait = 0;
     this.node.inert = true;
     this.node.classList.remove('open');
+    // The words leave first, so that the glass does not cut them while it shrinks.
+    if (this.content) this.fade(this.content);
     const { x, y, width = 0, height = 0 } = origin;
     this.x.aim(x, CLOSING);
     this.y.aim(y, CLOSING);

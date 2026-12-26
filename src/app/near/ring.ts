@@ -85,7 +85,7 @@ class BeadPane {
   advance(seconds: number): boolean {
     if (!this.pane.advance(seconds)) return false;
     const { openness } = this.pane;
-    this.word.style.opacity = clamp((openness - 0.6) / 0.35, 0, 1).toFixed(2);
+    this.word.style.opacity = clamp((openness - 0.78) / 0.2, 0, 1).toFixed(2);
     return true;
   }
 }
