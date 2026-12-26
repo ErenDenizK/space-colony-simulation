@@ -86,6 +86,8 @@ export interface LabShot {
     })[];
   /** An eye close to the first thing of a kind, or to the target house, in the space of that thing. */
   near?: Wanted & {
+    /** Counts only what is there on the day of the picture. */
+    now?: boolean;
     /** Instead of a thing, somebody who is outside for this. */
     errand?: ErrandKind;
     from: [number, number, number];
@@ -266,7 +268,9 @@ export const lab = {
     if (view.camera.isFree) view.camera.leave();
     // From orbit, the eye is at its next place at once instead of walking there.
     view.position = 0;
-    const host = shot.near && view.placeOf(shot.near);
+    const day = (shot.year ?? 20) * 365;
+    const near = shot.near && { ...shot.near, ...(shot.near.now && { day }) };
+    const host = near && view.placeOf(near);
     const { x = 0, z = 0, heading = 0 } = host ?? {};
     view.showBeside(
       (shot.stand ?? []).map(({ at: [right, ahead], ...thing }) => ({
@@ -280,7 +284,7 @@ export const lab = {
       })),
       shot.seconds,
     );
-    moment = { day: (shot.year ?? 20) * 365, clock };
+    moment = { day, clock };
     view.playing = false;
     view.setMoment(moment.day, clock);
     view.camera.leave();
@@ -338,7 +342,7 @@ export const lab = {
     }
     if (shot.near) {
       const { kind, errand, byStar } = shot.near;
-      const place = errand ? view.outsideFor(errand) : view.placeOf(shot.near);
+      const place = errand ? view.outsideFor(errand) : view.placeOf(near!);
       if (!place) throw new Error(`Nothing of the kind "${errand ?? kind}" is here.`);
       const star = starDirection(planet.parameters, facts, clock);
       const turn = byStar ? Math.atan2(star.x, star.z) : place.heading;

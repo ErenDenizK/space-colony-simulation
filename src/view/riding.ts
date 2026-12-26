@@ -29,7 +29,7 @@ const AROUND: readonly Steps[] = [0, ...neighbors(0)].map(placeOf);
 const SKIRT = 2.5;
 
 /** Half the width of a buoy, in meters. */
-const BUOY_HALF = 1;
+export const BUOY_HALF = 1;
 
 /** The motion of one cell: how much it is lifted, and how it leans. */
 export interface Plane {
@@ -88,13 +88,16 @@ export interface Rider {
   z: number;
   /** Rows of rafts that broke the waves before they came here. */
   rows: number;
+  /**
+   * For something smaller than a raft, which holds back no waves: half its length across them, in
+   * meters.
+   */
+  half?: number;
   /** Day on which it goes down, or infinity, and the way to its free side. */
   until: number;
   free: readonly [x: number, z: number];
   /** Share of the motion of a raft that it makes, for what is no raft and holds back no waves. */
   follows?: number;
-  /** Set for a small thing, which rides on every wave and holds back none. */
-  isSmall?: boolean;
 }
 
 /** Directions, against the wind, from which waves come, and how much each brings. */
@@ -194,9 +197,9 @@ export function ride(
   sea: { state: Pick<SeaState, 'swell'>; seconds: number } | null,
 ): void {
   planes.fill(0);
-  for (const { cell, x, z, rows, until, free, follows = 1, isSmall = false } of riders) {
+  for (const { cell, x, z, rows, half, until, free, follows = 1 } of riders) {
     const plane = sea
-      ? planeOf(sea.state, x, z, sea.seconds, rows, isSmall ? BUOY_HALF : RAFT_HALF)
+      ? planeOf(sea.state, x, z, sea.seconds, rows, half)
       : { height: 0, slopeX: 0, slopeZ: 0 };
     plane.height *= follows;
     plane.slopeX *= follows;
@@ -208,7 +211,9 @@ export function ride(
     const steps = placeOf(cell);
     const middle = placeOfCell(steps, front);
     const height = plane.height - depth + slopeX * (middle.x - x) + slopeZ * (middle.z - z);
-    const arrives = (follows < 1 || isSmall ? -1 : 1) * (1 + USUAL_SHARE ** rows);
+    // Spray flies over what is no raft, so its place counts as open water.
+    const isRaft = follows >= 1 && half === undefined;
+    const arrives = (isRaft ? 1 : -1) * (1 + USUAL_SHARE ** rows);
     planes.set([height, slopeX, slopeZ, arrives], indexOf(steps) * 4);
   }
 }

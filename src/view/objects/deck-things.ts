@@ -470,6 +470,37 @@ export function flotsam(variant: number): ObjectModel {
   return withLevels(build, { width: 2, depth: 2, height: 0.35 });
 }
 
+/** A plain fender at the edge of a deck, until the things that people keep there are designed. */
+export function raftEdge(): ObjectModel {
+  const build = (fine: boolean): ObjectMesh => {
+    const shape = new Shape();
+    shape.use({ color: toned(ROPE, 0.5), gloss: 0.05 });
+    shape.bar([0, -1.6, 0.3], [0, -0.6, 0.3], 0.27, fine ? 14 : 6);
+    shape.use({ color: ROPE, gloss: 0.02 });
+    shape.cord([[0, -0.6, 0.3], [0, 0.11, 0.02]], 0.016, fine ? 6 : 3);
+    return shape.build();
+  };
+  return withLevels(build, { width: 0.6, depth: 1.2, height: 0.1 });
+}
+
+/**
+ * One length of a floating bar that breaks the waves before they reach a raft: two pipes that hold a
+ * row of slats. Its origin is the still water below its middle, and +z faces the open sea.
+ */
+export function breakwater(): ObjectModel {
+  const long = 8;
+  const build = (fine: boolean): ObjectMesh => {
+    const shape = new Shape();
+    shape.use({ color: toned(PALE, 0.6), gloss: 0.25 });
+    for (const z of [-1, 1])
+      shape.bar([-long / 2 + 0.1, 0.05, z], [long / 2 - 0.1, 0.05, z], 0.4, fine ? 16 : 6);
+    shape.use({ color: BOARD, gloss: 0.08 });
+    for (let x = -3.6; x < 3.7; x += 0.6) shape.box([x, 0.35, 0], [0.3, 0.09, 2.5], fine ? 0.02 : 0);
+    return shape.build();
+  };
+  return withLevels(build, { width: long, depth: 2.8, height: 0.5 });
+}
+
 function withLevels(
   build: (fine: boolean) => ObjectMesh,
   size: { width: number; depth: number; height: number },

@@ -16,7 +16,7 @@ import type { Structure } from '../core/colony/types.ts';
 import { smoothstep } from '../core/math.ts';
 import { findSpot, findSpotBeside, remembering, type Size, type Spot } from './deck-layout.ts';
 import { findTower } from './deck-tower.ts';
-import { PITCH, placeOfCell, RAFT_HALF, type Steps } from './honeycomb.ts';
+import { PITCH, placeOfCell, RAFT_HALF, type Steps, wayHome } from './honeycomb.ts';
 import { PLATE_VARIANTS } from './objects/name-plates.ts';
 import { DECK_HEIGHT, RAFT_VARIANTS } from './objects/rafts.ts';
 import {
@@ -103,6 +103,21 @@ export interface RaftLife {
   from: number;
   /** Day on which it goes down, or infinity. */
   until: number;
+  /** The times when one of its joints is broken, and nobody has mended it yet. */
+  broken?: readonly Span[];
+}
+
+/** From one day to another. */
+interface Span {
+  from: number;
+  until: number;
+}
+
+/** When a structure stood there broken. */
+function brokenSpans(timeline: Structure['timeline']): Span[] {
+  return timeline.flatMap(({ day, status }, i) =>
+    status === 'broken' ? [{ from: day, until: timeline[i + 1]?.day ?? Infinity }] : [],
+  );
 }
 
 /** The ground that each structure covers on its raft, by the number of the raft, and until when. */
@@ -260,13 +275,20 @@ export function planAtSea(
 ): { placements: Placement[]; fleet: Fleet; stands: Stands } {
   const placements: Placement[] = [];
   const rafts = new Map<number, RaftLife>();
-  for (const { id, kind, cell, builtDay, sunkDay } of structures) {
+  for (const { id, kind, cell, builtDay, sunkDay, timeline } of structures) {
     if (kind !== 'raft' || cell === null) continue;
     const at = placeOfCell(placeOf(cell), front);
     // Where another one went down, the new raft waits in the picture until that one is out of sight.
     const before = [...rafts.values()].findLast((raft) => raft.cell === cell);
     const from = Math.max(builtDay, before ? before.until + SINKING_DAYS + CAST_DAYS : 0);
-    rafts.set(id, { id, cell, ...at, from, until: sunkDay ?? Infinity });
+    rafts.set(id, {
+      id,
+      cell,
+      ...at,
+      from,
+      until: sunkDay ?? Infinity,
+      broken: brokenSpans(timeline),
+    });
     placements.push({
       kind: 'raft',
       variant: (cell * 7 + id) % RAFT_VARIANTS,
@@ -396,8 +418,13 @@ export function planAtSea(
   return { placements, fleet: { front, corner, rafts: all, benches, marks }, stands };
 }
 
+/** The variant of `raft-link` with one joint torn. */
+const TORN_LINK = 3;
+/** The one whose joint has been wound with rope. A joint that broke once never looks new again. */
+const MENDED_LINK = 2;
+
 /** A bridge with its joints for every two rafts that ever lay side by side. */
-function linksOf(
+export function linksOf(
   rafts: readonly RaftLife[],
   front: number,
   level: (x: number, z: number) => number,
@@ -405,6 +432,14 @@ function linksOf(
   const links: Placement[] = [];
   const byCell = new Map<number, RaftLife[]>();
   for (const raft of rafts) byCell.set(raft.cell, [...(byCell.get(raft.cell) ?? []), raft]);
+  const home = wayHome(byCell.keys());
+  const isWayHome = (cell: number, side: number): boolean =>
+    home.get(cell) === side || home.get(neighbors(cell)[side]!) === (side + 3) % 6;
+  /** Side on which the joint of a raft breaks: one with a bridge that nobody needs on the way home. */
+  const tornSide = ({ cell }: RaftLife): number =>
+    [0, 1, 2, 3, 4, 5].findIndex(
+      (side) => byCell.has(neighbors(cell)[side]!) && !isWayHome(cell, side),
+    );
   for (const raft of rafts)
     for (let side = 0; side < 3; side += 1) {
       for (const other of byCell.get(neighbors(raft.cell)[side]!) ?? []) {
@@ -412,18 +447,37 @@ function linksOf(
         if (from >= Math.min(raft.until, other.until)) continue;
         const until = Math.min(raft.until, other.until) + TORN_DAYS;
         const [x, z] = [(raft.x + other.x) / 2, (raft.z + other.z) / 2];
-        links.push({
-          kind: 'raft-link',
-          variant: (raft.cell * 3 + side) % 3,
-          structure: null,
-          x,
-          y: level(x, z),
-          z,
-          heading: front + (side * Math.PI) / 3,
-          scale: 1,
-          from,
-          until,
-        });
+        const torn = [
+          ...(tornSide(raft) === side ? (raft.broken ?? []) : []),
+          ...(tornSide(other) === side + 3 ? (other.broken ?? []) : []),
+        ].sort((a, b) => a.from - b.from);
+        const add = (variant: number, since: number, to: number): void => {
+          if (since >= to) return;
+          links.push({
+            kind: 'raft-link',
+            variant,
+            structure: null,
+            x,
+            y: level(x, z),
+            z,
+            heading: front + (side * Math.PI) / 3,
+            scale: 1,
+            from: since,
+            until: to,
+            replaces: since > from,
+          });
+        };
+        let whole = (raft.cell * 3 + side) % 3;
+        let day = from;
+        for (const span of torn) {
+          const [since, to] = [Math.max(day, span.from), Math.min(until, span.until)];
+          if (since >= to) continue;
+          add(whole, day, since);
+          add(TORN_LINK, since, to);
+          day = to;
+          whole = MENDED_LINK;
+        }
+        add(whole, day, until);
       }
     }
   return links;

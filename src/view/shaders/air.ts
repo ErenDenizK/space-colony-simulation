@@ -228,6 +228,7 @@ float veilAt(vec3 onSphere) {
 
 /** The lay of the land around the settlement, for things that have to follow it. */
 export const LAY = /* glsl */ `
+#define LAID
 uniform highp sampler2D uLay; // height of the ground; for coastAt: height above the sea, when waves arrive, how much of them
 uniform float uLayHalf; // half the width that it covers, or 0
 float layAt(vec2 at, float otherwise) {

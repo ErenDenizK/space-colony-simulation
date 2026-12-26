@@ -92,6 +92,10 @@ export interface Wanted {
   like?: string;
   /** The number of its structure in the record, instead of `nth`. */
   id?: number;
+  /** Counts only this version. */
+  variant?: number;
+  /** Counts only what is there on this day. */
+  day?: number;
 }
 
 /** What is written and drawn over the picture outside, already placed on the canvas. */
@@ -459,12 +463,16 @@ export class ColonyView {
   }
 
   /** Where something stands, for tools. */
-  placeOf({ kind, nth = 0, like = '', id }: Wanted): Placement | undefined {
+  placeOf({ kind, nth = 0, like = '', id, variant, day }: Wanted): Placement | undefined {
     const { lead } = this;
     if (kind)
       return lead?.plan.placements
         .filter((p) => p.kind === kind && (HOUSES[p.variant] ?? '').includes(like))
         .filter(({ structure }) => id === undefined || structure === id)
+        .filter((p) => variant === undefined || p.variant === variant)
+        .filter(
+          ({ from = 0, until = Infinity }) => day === undefined || (from <= day && day < until),
+        )
         .at(id === undefined ? nth : 0);
     return lead?.target ? lead.plan.placements[lead.target.placement] : undefined;
   }
@@ -524,7 +532,8 @@ export class ColonyView {
           p.kind === 'watch-spar' ||
           p.kind === 'spar-walk' ||
           p.kind === 'name-plate' ||
-          p.kind === 'flotsam'
+          p.kind === 'flotsam' ||
+          p.kind === 'raft-edge'
         )
           continue;
         const model = objectModel(p.kind, p.variant);

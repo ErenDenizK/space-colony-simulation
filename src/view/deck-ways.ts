@@ -11,7 +11,7 @@ import type { Structure } from '../core/colony/types.ts';
 import type { RaftLife, Stands } from './afloat.ts';
 import { DeckMap, type Flat, type Spot } from './deck-layout.ts';
 import { doorstepOf } from './doors.ts';
-import { GAP, PITCH, placeOfCell, RAFT_HALF, type Steps } from './honeycomb.ts';
+import { GAP, PITCH, placeOfCell, RAFT_HALF, type Steps, wayHome } from './honeycomb.ts';
 import { DECK_HEIGHT } from './objects/rafts.ts';
 import type { WornPath } from './paths.ts';
 import { nearestCell } from './riding.ts';
@@ -57,40 +57,6 @@ class RaftWays {
     while (isSame(shared + 1)) shared += 1;
     return [...come.slice(0, come.length - shared), ...go.slice(0, -1 - shared).toReversed()];
   }
-}
-
-/** Days without a raft that count as much as one more raft on the way. */
-const DAYS_FOR_A_DETOUR = 30;
-
-/**
- * For each cell, the side through which people leave it for the first raft, by the shortest way.
- * `missing` is the number of days on which no raft lies in a cell. People go around it for that.
- */
-export function wayHome(
-  all: Iterable<number>,
-  missing: (cell: number) => number = () => 0,
-): Map<number, number> {
-  const outBy = new Map<number, number>();
-  const cost = new Map<number, number>([[0, 0]]);
-  const open = new Set(all).add(0);
-  while (open.size > 0) {
-    let [cell, least] = [-1, Infinity];
-    for (const one of open) {
-      const its = cost.get(one) ?? Infinity;
-      if (its < least) [cell, least] = [one, its];
-    }
-    if (cell === -1) break;
-    open.delete(cell);
-    if (cell === 0) outBy.set(0, 0);
-    neighbors(cell).forEach((other, side) => {
-      if (!open.has(other)) return;
-      const total = least + 1 + (cell === 0 ? 0 : missing(cell) / DAYS_FOR_A_DETOUR);
-      if (total >= (cost.get(other) ?? Infinity)) return;
-      cost.set(other, total);
-      outBy.set(other, (side + 3) % 6);
-    });
-  }
-  return outBy;
 }
 
 /** A place at the outer rail, where people stand and look at the sea. */

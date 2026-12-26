@@ -111,6 +111,8 @@ const CASTS_SHADE = {
     kind !== 'name-plate' &&
     kind !== 'ship-hull' &&
     kind !== 'skiff' &&
+    kind !== 'raft-edge' &&
+    kind !== 'breakwater' &&
     kind !== 'deck-lamp' &&
     kind !== 'wreck-buoy' &&
     kind !== 'flotsam',
@@ -986,11 +988,12 @@ export class Town {
       // The real lamp behind the window that is looked at lights the ground there.
       if (w.row === this.lamp?.row && w.window === this.lamp.window) continue;
       // A whole greenhouse glows, not only its windows.
-      const { kind } = this.placements[w.row]!;
+      const { kind, variant } = this.placements[w.row]!;
       const wide = kind === 'greenhouse' ? 4 : 1;
       if (kind === 'deck-lamp') {
         // Its hood throws the light down, all around the pole.
-        if (w.window !== objectModel(kind, 0).windows[0]) continue;
+        // It shines once, however many openings its version has.
+        if (w.window !== objectModel(kind, variant).windows[0]) continue;
         spots.push(w.center.x, w.center.z, 0, DECK_LAMP_REACH);
         const strength = w.level * DECK_LAMP_POOL;
         lights.push(...w.color.map((c) => c * strength), -3 - w.height);

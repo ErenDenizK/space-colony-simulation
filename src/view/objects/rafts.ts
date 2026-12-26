@@ -33,7 +33,6 @@ const UNDERSIDE = 1.72;
 const PALE: Rgb = [0.5, 0.5, 0.485];
 const DULL: Rgb = [0.27, 0.275, 0.275];
 const DARK: Rgb = [0.055, 0.057, 0.06];
-const RUBBER: Rgb = [0.028, 0.028, 0.03];
 const ROPE: Rgb = [0.47, 0.4, 0.27];
 const STEEL: Rgb = [0.2, 0.17, 0.145];
 
@@ -284,68 +283,6 @@ function buildEdge(shape: Shape, side: number, variant: number, detail: Detail):
       );
     }
   }
-  if (!fine) return;
-
-  // Fenders hang from two ropes each.
-  for (const along of [-10.2, 10.2]) {
-    const at = along + random.between(-0.5, 0.5);
-    const y = 0.95 + random.between(-0.12, 0.12);
-    shape.use({ color: RUBBER, gloss: 0.12 });
-    const place = onSide(side, at, 0, RAFT_HALF + 0.3);
-    shape.lathe(
-      [
-        [0.02, -0.62],
-        [0.16, -0.6],
-        [0.27, -0.46],
-        [0.29, 0],
-        [0.27, 0.46],
-        [0.16, 0.6],
-        [0.02, 0.62],
-      ],
-      12,
-      [place[0], y, place[2]],
-    );
-    shape.use({ color: ROPE, gloss: 0.02 });
-    shape.cord(
-      hanging(
-        onSide(side, at, y + 0.58, RAFT_HALF + 0.3),
-        onSide(side, at, DECK_HEIGHT + 0.13, RAFT_HALF - 0.1),
-        -0.05,
-        4,
-      ),
-      0.018,
-    );
-  }
-  // A pair of short posts takes the ropes of the neighbor.
-  for (const along of [-6.4, 6.4]) {
-    shape.use({ color: STEEL, gloss: 0.32 });
-    boxAt(shape, side, [along, DECK_HEIGHT, RAFT_HALF - 0.95], [0.86, 0.05, 0.3], 0.01);
-    for (const beside of [-0.25, 0.25]) {
-      const [x, z] = bySide(side, along + beside, RAFT_HALF - 0.95);
-      shape.lathe(
-        [
-          [0.075, 0.04],
-          [0.07, 0.3],
-          [0.11, 0.33],
-          [0.11, 0.37],
-          [0.02, 0.39],
-        ],
-        12,
-        [x, DECK_HEIGHT, z],
-      );
-      shape.use({ color: ROPE, gloss: 0.02 });
-      for (let turn = 0; turn < 3; turn += 1)
-        shape.cord(circle([x, DECK_HEIGHT + 0.1 + turn * 0.045, z], 0.1, 12), 0.022);
-      shape.use({ color: STEEL, gloss: 0.32 });
-    }
-  }
-}
-
-function circle([x, y, z]: Point, radius: number, parts: number): Point[] {
-  return Array.from({ length: parts + 1 }, (_, i) => {
-    const angle = (i / parts) * Math.PI * 2;
-    return [x + Math.sin(angle) * radius, y, z + Math.cos(angle) * radius];
-  });
 }
 
 /** A place on the deck beside one side: meters along that side, and out from the middle. */

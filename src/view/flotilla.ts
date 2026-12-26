@@ -5,9 +5,11 @@ import { cellAt, placeOf } from '../core/colony/honeycomb.ts';
 import { smoothstep } from '../core/math.ts';
 import { airFrom, anchorAt, isAfloat, SINKING_DAYS, type Fleet } from './afloat.ts';
 import { Moorings, type Berth } from './berth.ts';
+import { type Barrier, barriersOf } from './deck-life.ts';
 import { DECK_HEIGHT } from './objects/rafts.ts';
 import { openSides, RimSpray } from './rim-spray.ts';
 import {
+  BUOY_HALF,
   indexOf,
   liftAround,
   nearestCell,
@@ -31,6 +33,9 @@ const HELD = { from: 60, to: 15 };
 /** The sea anchor stands in deep water, which is still, so it makes only this share of the motion. */
 const ANCHOR_FOLLOWS = 0.16;
 
+/** Half the length of a floating bar across the waves, in meters. */
+const BARRIER_HALF = 8;
+
 export class Flotilla {
   /** For the shaders: see `uRide` and `uAfloat` in `shaders/riding.ts`. */
   readonly planes = new Float32Array(RIDE_CELLS * 4);
@@ -47,6 +52,7 @@ export class Flotilla {
   berth: Berth | null = null;
   private readonly fleet: Fleet;
   private readonly moorings: Moorings;
+  private readonly barriers: readonly Barrier[];
   private readonly wind: number;
   private readonly radius: number;
   /** The sea anchor. It lies in a cell where no raft comes, and carries the eye of the visitor. */
@@ -60,6 +66,7 @@ export class Flotilla {
   constructor(fleet: Fleet, { lay, surface, frame }: WorldData) {
     this.fleet = fleet;
     this.moorings = new Moorings(fleet.rafts, fleet.front);
+    this.barriers = barriersOf(fleet.rafts, fleet.front);
     this.wind = surface.wind;
     this.radius = frame.distance;
     const at = anchorAt(fleet.front, fleet.corner);
@@ -100,13 +107,25 @@ export class Flotilla {
       if (air > this.sinking[2]) this.sinking.splice(0, 3, x, z, air);
     }
     this.berth = this.moorings.on(day);
-    this.riders = [this.anchor, ...this.rafts];
+    // What is written later wins where two share a cell, so breakwaters come before all others.
+    this.riders = [...this.barriersOn(day), this.anchor, ...this.rafts];
     if (this.berth) this.riders.unshift(this.shipIn(this.berth, afloat));
     for (const { cell, x, z, since, until } of this.fleet.marks) {
       if (day < since || day >= until) continue;
       const rows = rowsBefore(afloat, x, z, this.wind);
-      this.riders.unshift({ cell, x, z, rows, until: Infinity, free: [0, 0], isSmall: true });
+      const half = BUOY_HALF;
+      this.riders.unshift({ cell, x, z, rows, half, until: Infinity, free: [0, 0] });
     }
+  }
+
+  /** A breakwater lies in a free cell before all rafts, and is too narrow to even out a wave. */
+  private barriersOn(day: number): Rider[] {
+    return this.barriers
+      .filter(({ from, until }) => from <= day + 60 && day < until)
+      .map(({ cell, x, z }) => ({
+        ...{ cell, x, z, rows: 0, half: BARRIER_HALF },
+        ...{ until: Infinity, free: [0, 0] },
+      }));
   }
 
   /** The ship rides like a raft of its own, in the free cell where it lies. */
