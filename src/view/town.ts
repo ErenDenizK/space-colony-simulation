@@ -152,6 +152,16 @@ interface LampWindow {
 /** What has moved since the maps of shadows were last drawn. */
 type Changes = ReturnType<Copies['sortOut']>;
 
+/** A square of a map of shadows that has what stands still, and has yet to get what moves. */
+interface Waiting {
+  square: number;
+  camera: Camera;
+  /** Whether what stands still there is not in the map yet. */
+  isStale: boolean;
+  /** Picks what throws shadows into a beam. Returns whether there is any. */
+  choose: (beam: Frustum, which: Casters) => boolean;
+}
+
 /** What a town needs from the stage that it stands on. */
 export interface StageTools {
   renderer: WebGLRenderer;
@@ -1047,7 +1057,7 @@ export class Town {
     // While the eye slides, each picture pays for one new map at most.
     const moved = mayMove ? this.areas.follow(hand) : null;
     if (!starStale && !lampStale && !this.hasStepped) {
-      if (moved !== null) this.renderShadow(world, moved, null);
+      if (moved !== null) this.renderShadows(world, [moved], () => null);
       return;
     }
     this.hasStepped = false;
@@ -1057,12 +1067,11 @@ export class Town {
     );
     if (starStale) {
       this.areas.settle(hand);
-      for (const i of SHADOW_HALVES.keys()) this.renderShadow(world, i, null);
+      this.renderShadows(world, [...SHADOW_HALVES.keys()], () => null);
       this.shadowsStale = false;
     } else if (isDay) {
-      for (let i = 0; i < KEPT_MAPS; i += 1)
-        this.renderShadow(world, i, i === moved ? null : changes);
-      if (moved !== null && moved >= KEPT_MAPS) this.renderShadow(world, moved, null);
+      const maps = [...SHADOW_HALVES.keys()].filter((i) => i < KEPT_MAPS || i === moved);
+      this.renderShadows(world, maps, (i) => (i === moved ? null : changes));
     }
     if (isLit) this.renderLamp(lampStale ? null : changes);
     // Nobody follows what moves around a dark lamp. A star that rises has moved, which counts anyway.
@@ -1070,18 +1079,16 @@ export class Town {
   }
 
   /**
-   * Draws one square of a map: what stands still in some parts of it, unless that is kept, and then
-   * what moves. `choose` picks what throws shadows, and returns whether there is any.
+   * Keeps what stands still in some parts of a square. What moves comes later, for all squares of a
+   * map at once.
    */
-  private renew(
+  private keep(
     map: KeptDepths,
-    square: number,
-    camera: Camera,
+    { square, camera, choose }: Omit<Waiting, 'isStale'>,
     size: number,
     parts: readonly (Vector4 | null)[],
     hasRested: boolean,
-    choose: (beam: Frustum, which: Casters) => boolean,
-  ): void {
+  ): Waiting {
     const { ground } = this.tools;
     for (const part of parts) {
       const beam = beamOf(camera, part, size);
@@ -1093,18 +1100,47 @@ export class Town {
     for (const patch of ground.children) patch.visible = true;
     const hadGround = ground.visible;
     ground.visible = false;
-    const beam = beamOf(camera);
-    if (hasRested && choose(beam, 'rested')) map.draw(square, camera, { kept: true, clear: false });
-    map.restore(square);
-    if (choose(beam, 'moving')) map.draw(square, camera, { clear: false });
+    const isMore = hasRested && choose(beamOf(camera), 'rested');
+    if (isMore) map.draw(square, camera, { kept: true, clear: false });
     ground.visible = hadGround;
+    return { square, camera, choose, isStale: parts.length > 0 || isMore };
+  }
+
+  /** Draws what moves. A square in which nothing does and nothing did stays as it is. */
+  private finish(map: KeptDepths, waiting: readonly Waiting[]): void {
+    const { ground } = this.tools;
+    const hadGround = ground.visible;
+    ground.visible = false;
+    map.restore(
+      waiting
+        .filter(({ square, isStale }) => isStale || map.hasMore[square])
+        .map(({ square }) => square),
+    );
+    for (const { square, camera, choose } of waiting) {
+      map.hasMore[square] = choose(beamOf(camera), 'moving');
+      if (map.hasMore[square]) map.draw(square, camera, { clear: false });
+    }
+    ground.visible = hadGround;
+  }
+
+  /** Draws some maps of the star. See `renderShadow` for what `changesIn` says of each. */
+  private renderShadows(
+    world: WorldData,
+    maps: readonly number[],
+    changesIn: (map: number) => Changes | null,
+  ): void {
+    const waiting = maps.map((i) => this.renderShadow(world, i, changesIn(i)));
+    this.finish(
+      this.shadowMap,
+      waiting.filter((one) => one !== null),
+    );
   }
 
   /**
    * Draws one map of the star: all of it, or, with `changes`, only what has changed in one that shows
-   * single walkers.
+   * single walkers. Returns that one, because it has yet to get what moves.
    */
-  private renderShadow(world: WorldData, i: number, changes: Changes | null): void {
+  private renderShadow(world: WorldData, i: number, changes: Changes | null): Waiting | null {
     const bias = new Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
     const relief = world.look.relief * 2.4;
     const size = this.tools.shadowSize;
@@ -1123,14 +1159,17 @@ export class Town {
     // Craters shade themselves. Here they would do it again, with the corners of their triangles.
     // The widest map does not even know them, but houses in it still have to stand on the ground.
     this.tools.shared.uFilled!.value = i === 3 && coarse === 6 ? 1 : 0.5;
+    let waiting: Waiting | null = null;
     if (i < KEPT_MAPS) {
       const parts = changes ? partsOf(changes.left, camera, half, size) : [null];
-      this.renew(this.shadowMap, i, camera, size, parts, changes?.hasRested ?? false, choose);
+      const hasRested = changes?.hasRested ?? false;
+      waiting = this.keep(this.shadowMap, { square: i, camera, choose }, size, parts, hasRested);
     } else {
       choose(beamOf(camera), 'all');
       this.shadowMap.draw(i, camera);
     }
     this.tools.shared.uFilled!.value = 0;
+    return waiting;
   }
 
   /** Puts the lamp that throws shadows where it hangs. Returns whether it burns. */
@@ -1158,7 +1197,7 @@ export class Town {
     const heading = this.placements[row]!.heading + window.heading;
     this.tools.ground.visible = false;
     const bias = new Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
-    const look = (way: 1 | -1, matrix: Matrix4, angle: number, far: number): void => {
+    const look = (way: 1 | -1, matrix: Matrix4, angle: number, far: number): Waiting => {
       const camera = new PerspectiveCamera(angle, 1, 0.3, far);
       camera.position.copy(lamp);
       camera.lookAt(
@@ -1168,18 +1207,22 @@ export class Town {
       matrix.copy(bias).multiply(camera.projectionMatrix).multiply(camera.matrixWorldInverse);
       const beam = beamOf(camera);
       const isKept = changes && !changes.left.some((ball) => beam.intersectsSphere(ball));
-      this.renew(
+      return this.keep(
         this.lampMap,
-        way === 1 ? 0 : 1,
-        camera,
+        {
+          square: way === 1 ? 0 : 1,
+          camera,
+          choose: (part, which) => this.chooseCasters(part, 0, 0.02, which),
+        },
         LAMP_MAP,
         isKept ? [] : [null],
         changes?.hasRested ?? false,
-        (part, which) => this.chooseCasters(part, 0, 0.02, which),
       );
     };
-    look(1, this.own.uLampMatrix, 128, LAMP_REACH);
-    look(-1, this.own.uLampBackMatrix, 146, 8);
+    this.finish(this.lampMap, [
+      look(1, this.own.uLampMatrix, 128, LAMP_REACH),
+      look(-1, this.own.uLampBackMatrix, 146, 8),
+    ]);
     this.tools.ground.visible = true;
   }
 }
