@@ -30,9 +30,7 @@ The objects, interface, and eyes sessions have ended. All of their work is merge
 
 The Mac session has a graphics card, and the lead has none. It watches the branch of the lead, reads this list after every push, works from the top, and sends its answers as messages. Each entry has a number that never changes. What is finished is taken out by the lead.
 
-- **C9. Noon.** Light at noon is flat, and the dark hours impress. Eren wants a trial of a direction of art for it. First half a page on how others have solved it: films in the desert, painters of white light, games. Then three directions that really differ, as quick prototypes in the same four places at noon: the small window on Maren, the hill on Mars, a town on ice, a town at sea. Everything has to follow from the numbers of the world, and the loved frames stay as they are (`tools/look/loved.ts`). Somebody who has built none of it judges blind. Then stop, and send one sheet with the cost of each and a recommendation. Eren chooses. Eren has set the effort and said go.
-
-- **C20. What the interface costs.** Small, and it may come between two pictures of noon. Eren has seen pictures of the three layouts, drawn here over an old still, and goes on with the edges. Measure pictures a second in `?ui=edges` with and without `?glass=off`, because nobody has done that on a real card. Then take `desktop-mars-young` and `desktop-pick-house` over the living scene: `node src/app/studio/shoot.ts <folder> desktop-mars-young,desktop-pick-house --ui edges --real`. If Eren wants to try it himself on that Mac, open `/?ui=edges&planet=mars&seed=3&settle&still=25` for him.
+- **C9. Noon.** The trial is finished ([what came out](../look/noon.md)), and Eren has the sheet. Merge nothing of it before Eren has chosen. Please push the sheet to `claude/mac-lots` as well: the lead has only read about it, and cannot advise Eren without having seen it.
 - **C16. The planet from space, steps 1 to 3 first.** Eren has asked for this one himself, so it comes right after noon. [The design](../look/planet-from-space.md) names the causes, eight steps, and numbers that a script checks. A section of it compares it with your 48 pictures from space and adds faults that the designers have not seen. Take steps 1 to 3 (a card that can say no, one light for sea, land, and cloud, and weather in every size), then stop and make one sheet for Eren: his view and three other worlds, before and after, at the same star. Steps 4 to 8 follow if these three are worth it. Two merges will reach the same files soon: the night (`adapt` in `stage.ts`, `nightOver` in `air.ts`) and the ground (small clouds over a town in `passes.ts`, craters, ice). They leave everything by day and above 100 km alone.
 - **C21. One view of Mars, finished to the end. Do not begin yet.** Eren saw the town on Mars of 25 December (`tools/look/not-loved/mars-town.jpg`) and found nothing in it that he loves: far distance, ground, depth, and light are poor, no contrast that an artist would have set, and the sand beside the homes is one shape copied. So one place gets everything that we know until it impresses, and only then do its means go to other worlds. A page that names the faults of today's picture, the picture that we want, and the order of work comes first.
 - **C17. What is left of the small things that look careless.** Tents, hoods, ropes, and the crates under tiled roofs are repaired and being merged; the new bake runs here. Still open: the side of a plate of rock that faces away from the star reads as a drawn line, and nobody has looked at a picture of the crates on their rope. Look at both when the lead has pushed the merge.
@@ -55,6 +53,12 @@ There is no graphics card where the lead works. Whoever has the MacBook measures
 
 
 ### What it said
+
+On `b9f36a6` (M1 Pro, headless Chrome with the real card, 1440 x 900 with two pixels for one, `?ui=edges` on Mars in year 25, medium quality):
+
+- The page keeps 60 pictures a second, with frosted glass and with `glass=off`. Without the limit of the screen it reaches 56 with both, so glass costs nothing that can be measured, and there is hardly any reserve.
+- Time stood still in this trial, and no window on a screen has been measured.
+- The pictures of the interface that came with it show homes as coarse lumps. The likely cause is the tool, which did not wait for the fine meshes. A repair is being tried.
 
 On `1c1220e`, with an empty browser profile, on Mars (seed 924, year 40), at medium quality:
 

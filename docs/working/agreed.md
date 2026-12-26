@@ -14,7 +14,7 @@ A search compared all of it with the files on 26 December 2026. No test was run 
 |---|---|
 | **What should impress a guest in the first half minute?** The bare address still opens the old page | A proposal in the edges, the layout that he has chosen |
 | **Keep `?ui=window` open for an hour beside other work.** Does the eye drift to it, and does the computer stay quiet? | Not yet. Today's town stands finished, and every 86 minutes the calendar steps on and everybody outside is exchanged at once. Both are in work ([0064](../decisions/0064-a-small-window-beside-the-work.md)) |
-| **Choose a direction for the light at noon** | One sheet with three directions, C9 on the [board](board.md#work-for-the-mac) |
+| **Choose a direction for the light at noon** | He has the sheet, with three directions and a fourth picture that joins them ([marks, costs, and faults](../look/noon.md)) |
 | **Approve the first pull request.** Number 2 holds all of the code, but it leads into `docs/visual-direction` and not into `main`. Number 1 is still open and only holds a part of it | The lead points number 2 at `main` and proposes to close number 1. With 1,600 files nobody can read it, so he decides by trying the page |
 | **Read the new wording of [the brief](../brief.md)** | The changed lines, side by side |
 | **Two pages of rules:** where branches start, and which pages an agent reads first | A proposal that needs only a yes ([board](board.md#for-eren)) |
@@ -116,7 +116,7 @@ The measure: as if one stood there, or had gone there and filmed it. Nine of ten
 | Black, flat nights. Light only from what that world really has, and no invented moon | In work | `work/night`. Lava that lights the ground (repair 6) is in no branch yet |
 | Snow like wallpaper, spots on ice, craters like flowers, a torn cloud over the town | In work | `work/relief` has the snow and the ice. Craters and cloud (repairs 4 and 5) were in neither branch when we looked, so check before the merge |
 | Craters are real holes, and one can guess their depth under a low star and under a high one | Partly | [0022](../decisions/0022-craters-are-holes.md). Good under a low star. Under a high one they still look painted on (row 5 of the board), and Eren liked none of the pictures of the Moon at noon that he saw on 25 December |
-| Noon and other flat hours impress as well. No false low star, no haze without air | In work | C9 on the board |
+| Noon and other flat hours impress as well. No false low star, no haze without air | In work | [The trial](../look/noon.md) is finished and waits for his choice |
 | The planet from space looks flat and empty | Planned | [Design](../look/planet-from-space.md), C16. Three of eight steps, then before and after for Eren. Whether it will succeed is open |
 | Flat surfaces that answer to light as if they had depth | Partly | The ground has it. Cloth and metal are a small trial, C18. Shifting depth by the angle of view (parallax) is left out for now: it costs more and shows at edges |
 | Mars from above has texture | Partly | [0061](../decisions/0061-the-land-between-grain-and-hill.md). Still flat in the evening and under a high star |
