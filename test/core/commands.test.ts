@@ -32,9 +32,10 @@ const PLACES = ['sky', 'star', 'ground', 'pad', 'people'] as const;
 
 /** A thing of a kind that works on a day. */
 function workingOne(state: ColonyState, kind: string, day: number): number {
-  return state.structures.find(
-    (one) => one.kind === kind && one.builtDay <= day && !one.timeline.some((t) => t.day <= day),
-  )!.id;
+  const isWorking = (one: ColonyState['structures'][number]): boolean =>
+    (one.timeline.findLast((change) => change.day <= day)?.status ?? 'working') === 'working';
+  return state.structures.find((one) => one.kind === kind && one.builtDay <= day && isWorking(one))!
+    .id;
 }
 
 const experiment = createExperiment(findPreset('mars'), 2, { crew: 40 }, 12);
@@ -88,8 +89,8 @@ describe('a command', () => {
   });
 
   it('can be written into an address and read back', () => {
-    for (const { order: _, ...question } of all)
-      expect(readQuestion(was, writeQuestion(question))).toEqual(question);
+    for (const { order, ...question } of all)
+      expect(readQuestion(was, writeQuestion(question)), order).toEqual(question);
   });
 
   it('leaves something to be seen', () => {
