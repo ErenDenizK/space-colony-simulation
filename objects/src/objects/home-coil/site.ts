@@ -1,3 +1,4 @@
+import { machineAt } from './air-plant';
 import { MeshWriter, type Point3 } from './mesh-writer';
 import { bezierTrace, type Corner, createPlanCurve, mix, smooth } from './plan-curve';
 import { facePoint } from './printed-wall';
@@ -296,7 +297,10 @@ export function writeBerm(writer: MeshWriter, plan: ShellPlan): void {
     const { nx, nz } = ring.at(s);
     // Three loads, each a little off the last. The bottles behind their pane stay in reach.
     const bay = Math.abs(((s - backOpening.center + span * 1.5) % span) - span / 2);
+    // The machine beside them runs warm and has to stay free, so nobody heaps ground against it.
+    const machine = Math.abs(((s - machineAt(plan) + span * 1.5) % span) - span / 2);
     const loads =
+      smooth(0.6, 3, machine) *
       (0.86 + 0.14 * Math.cos(u * 8.2 + 0.7)) *
       (1 - u * u) ** 1.4 *
       smooth(backOpening.halfWidth + 0.35, backOpening.halfWidth + 2.4, bay);

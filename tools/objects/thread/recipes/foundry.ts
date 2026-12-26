@@ -1,8 +1,8 @@
 /** Where ore becomes metal: the strongest light among the works. */
 
-import { DOOR, FRONT, MOUTH } from '../../../../buildings/foundry/form';
-import { LAMPS } from '../../../../buildings/foundry/hearth';
-import { definition } from '../../../../buildings/foundry/index';
+import { DOOR, FRONT, MOUTH } from '../../../../objects/src/objects/foundry/form';
+import { LAMPS } from '../../../../objects/src/objects/foundry/hearth';
+import { definition } from '../../../../objects/src/objects/foundry/index';
 import type { ColonyObject } from '../../../../objects/src/contract';
 import { doorway, pointOf, type Description, type Recipe } from '../recipe.ts';
 
