@@ -405,7 +405,7 @@ void main() {
     return;
   }
 #endif
-#if defined(FILM) || (defined(BAR) && BAR == FAR)
+#if defined(FILM) || defined(BAR) && BAR == FAR
   // These lie over what is drawn already, and take away as much of it as they cover.
   outColor = vec4(0.0, 0.0, 0.0, cover);
 #else
