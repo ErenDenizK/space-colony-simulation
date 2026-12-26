@@ -1,18 +1,23 @@
 /**
- * The lower right corner: how far away the eye is, from a window to the whole system. The light behind the
- * sign flows to where the eye goes. The sign of the town is home, from everywhere.
+ * The lower right corner: where the eye is, and how it gets back. Four distances, from a window to
+ * the whole system, and a light behind them that flows along while a hand comes nearer or goes
+ * away. The sign of the town is home, from everywhere.
  *
- * At a window, the name of whoever lives there stands beside its sign.
+ * Two things join it only while they are needed: a needle over the column once somebody has turned
+ * the eye, and beside it the name of whoever lives at this window, or whom the eye goes along with.
  */
 
-import { make } from '../dom.ts';
-import type { Pane } from '../frost/pane.ts';
+import { make, svg } from '../dom.ts';
+import type { Fade } from '../frost/fade.ts';
+import type { Pane, Place } from '../frost/pane.ts';
 import { Spring } from '../frost/spring.ts';
-import { SCALES, SCALE_WORDS, type Scale } from '../play/eye.ts';
+import { SCALES, SCALE_WORDS, type Scale, type Stand } from '../play/eye.ts';
 import type { Play } from '../play/play.ts';
+import { cardOf, type Thing } from '../play/things.ts';
 import type { OfferName, Visit } from '../visit.ts';
+import { FirstSteps } from './first-steps.ts';
 import { key, mark, originOf, say, show } from './parts.ts';
-import { EDGE, GAP, type Room } from './room.ts';
+import { BAR, EDGE, GAP, type Room } from './room.ts';
 
 /** From far away to close by, as from above to below. */
 const ORDER = [...SCALES].reverse();
@@ -21,21 +26,51 @@ const STEP = 28;
 const AHEAD = { seconds: 0.3, damping: 0.95 };
 const BEHIND = { seconds: 0.46, damping: 0.95 };
 
+/** Degrees that a hand has to turn the eye before the needle comes, and that count as north. */
+const TURNED = 12;
+const NORTH = 1;
+/** How the eye turns back to the north: without haste, and without passing it. */
+const TURNING = { seconds: 0.9, damping: 1 };
+/** Degrees by which the eye may differ from its way to the north before a hand has turned it. */
+const DISTURBED = 1.5;
+
+/** Whoever stands beside the column, with what can be done about it. */
+interface Company {
+  readonly name: string;
+  readonly thing: Thing | null;
+  readonly hasNext: boolean;
+  readonly leave: (() => void) | null;
+}
+
 export class Distance {
   readonly pane: Pane;
   private readonly visit: Visit;
   private readonly play: Play;
   private readonly keys: Record<Scale, HTMLButtonElement>;
+  private readonly column: HTMLElement;
   private readonly light = make('i', { class: 'light' });
   private readonly upper = new Spring(0, AHEAD);
   private readonly lower = new Spring(STEP, AHEAD);
-  /** The distance that the light shows. */
-  private scale: Scale | null = null;
+  private written = '';
+
+  private readonly needle = needle();
+  private readonly northKey: HTMLButtonElement;
+  private readonly needleComes: Fade;
+  /** The direction in which the eye looked before anybody turned it, in degrees. */
+  private untouched: number | null = null;
+  private isTurned = false;
+  private hasNeedle = false;
+  /** Degrees that are still missing to the north, while the eye turns back to it. */
+  private northward: Spring | null = null;
+  private needleAt = '';
 
   private readonly tag: Pane;
   private readonly who: HTMLButtonElement;
   private readonly next: HTMLButtonElement;
   private readonly leave: HTMLButtonElement;
+  private company: Company | null = null;
+
+  private readonly firstSteps: FirstSteps;
 
   constructor(room: Room, visit: Visit, play: Play) {
     this.visit = visit;
@@ -44,7 +79,6 @@ export class Distance {
       key({
         sign: scale,
         name: SCALE_WORDS[scale],
-        ...(scale === 'town' ? { letter: 'H' } : {}),
         data: { scale },
         act: () => play.eye.goTo(scale),
       });
@@ -54,78 +88,129 @@ export class Distance {
       town: one('town'),
       window: one('window'),
     };
+    this.northKey = key({
+      class: 'north',
+      sign: this.needle,
+      name: 'Turn to the north',
+      letter: 'N',
+      act: () => this.turnNorth(),
+    });
+    this.northKey.inert = true;
+    this.needleComes = room.fade(this.northKey);
+    this.column = make(
+      'div',
+      { class: 'distance' },
+      this.northKey,
+      make('div', { class: 'scales' }, this.light, ...ORDER.map((scale) => this.keys[scale])),
+    );
     this.pane = room.pane('piece');
     this.pane.node.setAttribute('role', 'group');
     this.pane.node.setAttribute('aria-label', 'Where the eye is');
-    this.pane.fill(
-      make('div', { class: 'bar distance' }, this.light, ...ORDER.map((scale) => this.keys[scale])),
-    );
-    const act = (name: OfferName): void => visit.offers.find((offer) => offer.name === name)?.act();
+    this.pane.fill(this.column);
     this.who = key({
       class: 'who',
       words: 'Somebody',
-      name: 'Who lives here',
-      act: () => this.meet(),
+      name: 'Who this is',
+      act: () => this.company?.thing && play.choose(this.company.thing),
     });
-    this.next = key({ sign: 'onward', name: 'Another window', act: () => act('another window') });
-    this.leave = key({ sign: 'close', name: 'Leave this life', act: () => act('let go') });
+    this.next = key({
+      sign: 'onward',
+      name: 'Another window',
+      act: () => this.act('another window'),
+    });
+    this.leave = key({ sign: 'close', name: 'Let go', act: () => this.company?.leave?.() });
     this.tag = room.pane('piece');
     this.tag.fill(make('div', { class: 'bar tag' }, this.who, this.next, this.leave));
+    this.firstSteps = new FirstSteps(room, visit.canvas);
+  }
+
+  private act(name: OfferName): void {
+    this.visit.offers.find((offer) => offer.name === name)?.act();
   }
 
   settle(): void {
     this.pane.stand({ left: innerWidth - EDGE, top: innerHeight - EDGE, x: 1, y: 1 });
-    if (this.tag.isOpen) this.tag.follow(this.beside);
+    if (this.tag.isOpen) this.tag.follow(this.beside(this.play.eye.scale));
+    this.firstSteps.settle(this.beside('town'));
   }
 
-  private get beside(): { left: number; top: number; x: number; y: number } {
-    const { left, top, height } = this.keys.window.getBoundingClientRect();
-    return { left: left - GAP - 1, top: Math.round(top + height / 2), x: 1, y: 0.5 };
+  /** Beside a key of the column. The column stands still, so nothing has to be measured. */
+  private beside(scale: Scale): Place {
+    const fromBelow = EDGE + 1 + STEP * (SCALES.indexOf(scale) + 0.5);
+    return {
+      left: innerWidth - EDGE - BAR - GAP,
+      top: innerHeight - fromBelow,
+      x: 1,
+      y: 0.5,
+    };
   }
 
-  /** Whoever lives behind this window, chosen like anybody else. */
-  private meet(): void {
-    const { visit, play } = this;
-    const [there] = visit.view.residents;
-    const person = visit.followed?.life.person ?? there?.resident ?? there?.last ?? null;
-    if (person !== null) play.choose({ kind: 'person', person });
-  }
-
+  /** Writes what can only change when something has happened. */
   update(): void {
-    const { visit, play, keys, upper, lower } = this;
-    const { eye } = play;
-    this.scale = eye.scale;
-    // Where nobody has landed, there is no town and no window.
-    for (const scale of ['town', 'window'] as const) show(keys[scale], visit.run !== null);
+    const { visit, play, keys } = this;
+    const isLanded = visit.run !== null;
+    // Where nobody has landed, there is no town and no window, and the planet is home.
+    for (const scale of ['town', 'window'] as const) show(keys[scale], isLanded);
+    mark(keys.town, 'data-letter', 'H');
+    mark(keys.planet, 'data-letter', isLanded ? '' : 'H');
     for (const scale of SCALES) {
-      keys[scale].disabled = !eye.canGoTo(scale);
-      mark(keys[scale], 'aria-pressed', String(eye.scale === scale));
+      const isClosed = !play.eye.canGoTo(scale);
+      if (keys[scale].disabled !== isClosed) keys[scale].disabled = isClosed;
     }
-    const place = ORDER.indexOf(eye.scale) * STEP;
-    if (place !== upper.goal) {
-      const goesDown = place > upper.goal;
-      upper.aim(place, goesDown ? BEHIND : AHEAD);
-      lower.aim(place + STEP, goesDown ? AHEAD : BEHIND);
-    }
-    this.updateTag();
+    const { now } = play.eye;
+    this.writeStand(now);
+    this.updateTag(now);
   }
 
-  private updateTag(): void {
-    const { visit, tag, play } = this;
-    const offers = new Set(visit.offers.map(({ name }) => name));
-    const name = visit.followed?.life.name ?? visit.resident?.name ?? '';
-    const isHere = name !== '' && (visit.followed !== null || play.eye.scale === 'window');
-    if (isHere) {
-      say(this.who.querySelector('span')!, name);
-      show(this.next, offers.has('another window') && !visit.followed);
-      show(this.leave, offers.has('let go'));
-      if (!tag.isOpen) tag.open(originOf(this.keys.window), this.beside);
-    } else tag.close(originOf(this.keys.window));
+  private writeStand({ scale, isAstray }: Stand): void {
+    const written = `${scale} ${isAstray}`;
+    if (written === this.written) return;
+    this.written = written;
+    for (const one of SCALES) mark(this.keys[one], 'aria-pressed', String(one === scale));
+    // Far from the town, its key leads back to it and does not say that one is there.
+    this.column.classList.toggle('astray', isAstray);
+    mark(this.keys.town, 'data-tip', isAstray ? 'Back to the town' : SCALE_WORDS.town);
   }
 
-  /** The eye can come somewhere else without anybody having touched a key. */
-  look(): void {
-    if (this.play.eye.scale !== this.scale) this.update();
+  private companyAt({ scale, followed }: Stand): Company | null {
+    const { visit, play } = this;
+    const { run, day, facts } = visit;
+    if (visit.followed) {
+      const { name, person } = visit.followed.life;
+      const leave = (): void => this.act('let go');
+      return { name, thing: { kind: 'person', person }, hasNext: false, leave };
+    }
+    const card = followed && run && cardOf(followed, run.state, facts, day);
+    if (card) {
+      const leave = (): void => void play.eye.goAlongWith(null);
+      return { name: card.title, thing: followed, hasNext: false, leave };
+    }
+    const { resident } = scale === 'window' ? visit : { resident: null };
+    if (!resident || resident.name === '') return null;
+    const [there] = visit.view.residents;
+    const person = there?.resident ?? there?.last ?? null;
+    return {
+      name: resident.name,
+      thing: person === null ? null : { kind: 'person', person },
+      hasNext: visit.offers.some(({ name }) => name === 'another window'),
+      leave: null,
+    };
+  }
+
+  private updateTag(now: Stand): void {
+    const { tag, keys } = this;
+    const company = this.companyAt(now);
+    this.company = company;
+    if (!company) {
+      tag.close(originOf(keys[now.scale]));
+      return;
+    }
+    say(this.who.querySelector('span')!, company.name);
+    show(this.next, company.hasNext);
+    show(this.leave, company.leave !== null);
+    const place = this.beside(now.scale);
+    if (!tag.isOpen) tag.open(originOf(keys[now.scale]), place);
+    else tag.glide(place);
   }
 
   /** Goes home, from wherever the eye is. */
@@ -133,11 +218,96 @@ export class Distance {
     this.play.eye.goTo(this.visit.run ? 'town' : 'planet');
   }
 
-  advance(seconds: number): void {
-    const { upper, lower, light } = this;
+  // -------------------------------------------------------------------------
+  // The needle
+
+  /** Turns the eye to the north on the shorter way. */
+  turnNorth(): void {
+    const { heading } = this.play.eye.now;
+    if (heading === null) return;
+    this.northward = new Spring(-signed(heading), TURNING);
+    this.northward.aim(0);
+  }
+
+  private turnOn(heading: number, seconds: number): void {
+    const { northward, play, visit } = this;
+    if (!northward) return;
+    // A hand that turns the eye meanwhile has the last word.
+    if (Math.abs(signed(heading + northward.value)) > DISTURBED) {
+      this.northward = null;
+      return;
+    }
+    if (visit.view.calm) northward.jump(0);
+    else northward.advance(seconds, 0.05);
+    play.eye.turn(-northward.value - signed(heading));
+    if (northward.rests) this.northward = null;
+  }
+
+  private watchNeedle({ heading, scale }: Stand, seconds: number): void {
+    if (heading === null) {
+      this.untouched = null;
+      this.isTurned = false;
+      this.northward = null;
+    } else {
+      this.turnOn(heading, seconds);
+      // On a flight, nobody has turned the eye by hand.
+      if (this.untouched === null || this.play.eye.isTravelling) this.untouched = heading;
+      const isNorth = Math.abs(signed(heading)) < NORTH;
+      if (isNorth) [this.isTurned, this.untouched] = [false, heading];
+      else if (Math.abs(signed(heading - this.untouched)) > TURNED) this.isTurned = true;
+      const at = `${-Math.round(heading * 2) / 2}deg`;
+      if (this.hasNeedle && at !== this.needleAt) this.needle.style.rotate = this.needleAt = at;
+    }
+    // Among the planets there is no north.
+    const isNeeded = this.isTurned && scale !== 'system';
+    if (isNeeded === this.hasNeedle) return;
+    this.hasNeedle = isNeeded;
+    this.northKey.inert = !isNeeded;
+    this.column.classList.toggle('turned', isNeeded);
+    if (isNeeded) this.needleComes.come();
+    else this.needleComes.go();
+    this.pane.measure();
+  }
+
+  // -------------------------------------------------------------------------
+  // Every picture
+
+  /** The eye can come somewhere else without anybody having touched a key. */
+  advance(now: number, seconds: number): void {
+    const { play, upper, lower, light } = this;
+    const stand = play.eye.now;
+    if (`${stand.scale} ${stand.isAstray}` !== this.written) {
+      this.writeStand(stand);
+      this.updateTag(stand);
+    }
+    this.watchNeedle(stand, seconds);
+    this.firstSteps.advance(now, {
+      isOverTown: this.visit.run !== null && stand.scale === 'town' && !play.eye.isTravelling,
+      place: () => this.beside('town'),
+      home: () => originOf(this.keys.town),
+    });
+    const place = (SCALES.length - 1 - stand.depth) * STEP;
+    if (place !== upper.goal) {
+      const goesDown = place > upper.goal;
+      upper.aim(place, goesDown ? BEHIND : AHEAD);
+      lower.aim(place + STEP, goesDown ? AHEAD : BEHIND);
+    }
     const moved = [upper, lower].map((spring) => spring.advance(seconds, 0.05)).includes(true);
     if (!moved) return;
     light.style.transform = `translateY(${upper.value.toFixed(1)}px)`;
     light.style.height = `${Math.max(8, lower.value - upper.value).toFixed(1)}px`;
   }
+}
+
+/** An angle in degrees as the shorter way around, from -180 to 180. */
+const signed = (degrees: number): number => ((((degrees + 180) % 360) + 360) % 360) - 180;
+
+/** The needle of a compass. Its bright half points to the north. */
+function needle(): SVGSVGElement {
+  const node = svg('svg', { width: 16, height: 16, viewBox: '0 0 20 20', 'aria-hidden': 'true' });
+  node.append(
+    svg('path', { class: 'to-north', d: 'M10 2 12.7 10H7.3Z' }),
+    svg('path', { class: 'to-south', d: 'M10 18 12.7 10H7.3Z' }),
+  );
+  return node;
 }

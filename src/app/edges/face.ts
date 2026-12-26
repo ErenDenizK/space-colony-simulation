@@ -210,10 +210,11 @@ export class Edges extends PlayFace {
   // Every picture
 
   protected place(now: number): void {
-    const seconds = this.room.advance(now);
+    const seconds = this.room.secondsTo(now);
+    // It reads sizes, and the room writes them. In this order nothing is laid out twice.
     this.beside.place(seconds);
-    this.distance.look();
-    this.distance.advance(seconds);
+    this.distance.advance(now, seconds);
+    this.room.advance(seconds);
     this.pointing.advance(now);
     this.tip.advance(now);
     const { visit, play } = this;
@@ -250,6 +251,7 @@ export class Edges extends PlayFace {
     } else if (key === '1' || key === '2' || key === '3') {
       if (this.visit.run) this.time.go(Number(key) - 1);
     } else if (key === 'h' || key === 'H') this.distance.goHome();
+    else if (key === 'n' || key === 'N') this.distance.turnNorth();
   }
 
   /** Lets go of one thing at a time, the lightest first. */

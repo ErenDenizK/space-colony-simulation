@@ -101,10 +101,10 @@ async function waitUntilReady(page: Page): Promise<void> {
   throw new Error('The page was not ready within two minutes.');
 }
 
-/** Clicks on the largest thing of a kind near the middle of the picture. */
+/** Clicks once or twice on the largest thing of a kind near the middle of the picture. */
 async function pick(
   page: Page,
-  kind: (Step & { pick: string })['pick'],
+  { pick: kind, twice }: Extract<Step, { pick: string }>,
   after: number,
 ): Promise<void> {
   const place = await page.evaluate((wanted) => {
@@ -134,7 +134,7 @@ async function pick(
     return best.size > 0 ? best : null;
   }, kind);
   if (!place) throw new Error(`No ${kind} is in the picture.`);
-  await page.mouse.click(place.x, place.y);
+  await page.mouse.click(place.x, place.y, { clickCount: twice ? 2 : 1 });
   if (after > 0) await tick(page, after);
 }
 
@@ -155,8 +155,20 @@ async function take(page: Page, step: Step, after = 100): Promise<void> {
     const { width, height } = page.viewportSize()!;
     await page.mouse.click(step.point[0] * width, step.point[1] * height);
     if (after > 0) await tick(page, after);
-  } else if ('pick' in step) await pick(page, step.pick, after);
-  else if ('stand' in step) {
+  } else if ('pick' in step) await pick(page, step, after);
+  else if ('drag' in step) {
+    const { width, height } = page.viewportSize()!;
+    const [fromX, fromY, toX, toY] = step.drag;
+    const button = step.button ?? 'left';
+    await page.mouse.move(fromX * width, fromY * height);
+    await page.mouse.down({ button });
+    await page.mouse.move(toX * width, toY * height, { steps: 6 });
+    await page.mouse.up({ button });
+  } else if ('wheel' in step) {
+    const { width, height } = page.viewportSize()!;
+    await page.mouse.move(width / 2, height / 2);
+    await page.mouse.wheel(0, step.wheel);
+  } else if ('stand' in step) {
     await page.evaluate((place) => {
       const { view } = (window as never as { page: { view: Record<string, unknown> } }).page;
       const restOn = (view['restOn'] as (aspect: number) => number).call(
@@ -194,6 +206,7 @@ async function shoot(browser: Browser, address: string, scene: Scene): Promise<v
     deviceScaleFactor: isSharp ? 2 : 1,
     hasTouch: size.touch,
     isMobile: size.touch,
+    reducedMotion: scene.isCalm ? 'reduce' : 'no-preference',
   });
   const page = await context.newPage();
   page.on('pageerror', (error) => {
@@ -206,6 +219,9 @@ async function shoot(browser: Browser, address: string, scene: Scene): Promise<v
     console.log(`[${scene.name}] ${message.text().slice(0, 800)}`);
   });
   await page.addInitScript(takeClock, isReal);
+  // The studio knows its way around. Only some scenes show what a first visitor is told.
+  if (!scene.isFirstVisit)
+    await page.addInitScript(() => localStorage.setItem('eye-steps', 'moved turned nearer'));
   await page.goto(`${address}/?ui=${ui}&quality=medium&${scene.query}`, { timeout: 120_000 });
   await waitUntilReady(page);
   const backdrop = path.join(BACKDROPS, `${scene.backdrop ?? scene.name}.png`);

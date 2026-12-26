@@ -61,18 +61,21 @@ export class Room {
     this.waiting.push(act);
   }
 
-  /** Lets time pass up to a moment. Returns the seconds that have passed. */
-  advance(now: number): number {
+  /** Seconds since the last picture. A page that has slept goes on where it was. */
+  secondsTo(now: number): number {
     const seconds = Math.min(0.1, Math.max(0, (now - this.last) / 1000));
     this.last = now;
+    return seconds;
+  }
+
+  /** Lets time pass for everything in it. */
+  advance(seconds: number): void {
     for (const pane of this.panes) pane.advance(seconds);
     for (const fade of this.fades) fade.advance(seconds);
     advancePresses(seconds);
     const { waiting } = this;
-    if (waiting.length > 0) {
-      this.waiting = [];
-      for (const act of waiting) act();
-    }
-    return seconds;
+    if (waiting.length === 0) return;
+    this.waiting = [];
+    for (const act of waiting) act();
   }
 }

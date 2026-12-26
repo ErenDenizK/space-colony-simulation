@@ -167,7 +167,8 @@ export class Chart {
     height: number,
     room: Room,
   ): void {
-    this.node.hidden = chart === null;
+    // Asked for every picture, and near a town the answer is always the same.
+    if (this.node.hidden !== (chart === null)) this.node.hidden = chart === null;
     if (!chart) return;
     const { way } = chart;
     const path = (lines: readonly OnCanvas[][]): string =>
