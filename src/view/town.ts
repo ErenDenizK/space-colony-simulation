@@ -36,7 +36,7 @@ import {
   type WebGLRenderer,
   Euler,
 } from 'three';
-import { clamp, smoothstep } from '../core/math.ts';
+import { clamp } from '../core/math.ts';
 import { RandomStream } from '../core/random.ts';
 import { Copies, type Casters, type Copy, type ModelMaterials } from './copies.ts';
 import { Floor } from './floor.ts';
@@ -219,20 +219,6 @@ function placed(
     turn.setFromEuler(new Euler(0, heading, roll + lean, 'YXZ')),
     new Vector3(scale, scale * grown, scale),
   );
-}
-
-/** Share of its length that a folded hall of cloth takes, and when its hoops stand. */
-export const FOLDED = { long: 0.07, standing: 0.66 };
-
-/** A hall of cloth comes as a bundle of hoops. They stand up, and people draw them out. */
-function drawnOut(p: Placement, turn: Quaternion, cover: number): Matrix4 {
-  const { long: least, standing: stands } = FOLDED;
-  const long = least + (1 - least) * smoothstep(stands, 1, cover);
-  const { width } = objectModel(p.kind, p.variant);
-  const matrix = placed(p, turn, Math.min(1, cover / stands));
-  return matrix
-    .multiply(new Matrix4().makeTranslation(((long - 1) * width) / 2, 0, 0))
-    .multiply(new Matrix4().makeScale(long, 1, 1));
 }
 
 export class Town {
@@ -563,7 +549,7 @@ export class Town {
       this.copyOf.set(row, copies.length);
       copies.push({
         model: objectModel(p.kind, p.variant),
-        matrix: p.kind === 'site-tent' ? drawnOut(p, turn, share) : placed(p, turn, tall, lean),
+        matrix: placed(p, turn, tall, lean),
         state: [
           row,
           this.worn[row]!,
@@ -748,8 +734,8 @@ export class Town {
     let least = Infinity;
     for (const { row, window, center, heading } of this.litWindows()) {
       const { kind, variant } = this.placements[row]!;
-      // The whole of a greenhouse glows, and not one lamp in it.
-      if (kind === 'greenhouse' || kind === 'site-tent') continue;
+      // The whole of a greenhouse or of a site glows, and not one lamp in it.
+      if (kind === 'greenhouse' || kind === 'site-cloth') continue;
       const [dx, dz] = [eye.x - center.x, eye.z - center.z];
       const isFacing = Math.sin(heading) * dx + Math.cos(heading) * dz > 0;
       const isKept = this.lamp !== null && center.distanceTo(this.lamp.center) < 0.3;

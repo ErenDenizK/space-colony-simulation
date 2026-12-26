@@ -11,7 +11,7 @@ import type { ObjectKind } from './objects/catalog.ts';
 
 /** Seconds of the visitor that a building takes to rise, or a ship to come down. */
 export const BUILDING_SECONDS = 2.6;
-/** Seconds that a hall of cloth takes to come over a site, stand there, and go again. */
+/** Seconds in which a scaffold goes up around a site, is covered with cloth, and goes again. */
 export const COVERED_SECONDS = 6.5;
 /** Seconds for what one person sets up: a stone, a battery, a lamp on a pole. */
 const SMALL_SECONDS = 1.2;
@@ -28,7 +28,7 @@ export const HEAP_SECONDS = 60;
 const SMALL = new Set<ObjectKind>([
   ...(['stone', 'name-plate', 'boulder', 'mast', 'battery-bank', 'deck-lamp'] as const),
 ]);
-/** What a hall of cloth stands over while people build it. See `sites.ts`. */
+/** What people build behind cloth. See `sites.ts`. */
 const COVERED = new Set<ObjectKind>([
   ...(['house', 'grown', 'greenhouse', 'reactor', 'water-plant', 'oxygen-plant'] as const),
   ...(['foundry', 'workshop', 'electronics-works', 'clinic', 'school'] as const),
@@ -50,8 +50,6 @@ export function standing(
   kind: ObjectKind,
   share: number,
 ): { tall: number; built: number; lean: number } {
-  // `Town` draws a hall out by itself.
-  if (kind === 'site-tent') return { tall: 1, built: 1, lean: 0 };
   if (OPENS.has(kind)) return { tall: share, built: 1, lean: 0 };
   if (kind !== 'wind-turbine') return { tall: 1, built: share, lean: 0 };
   // People put it together on the ground, and then pull it up around its foot.

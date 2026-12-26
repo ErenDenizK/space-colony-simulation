@@ -51,7 +51,7 @@ import {
   type SettlementPlan,
   versionOf,
 } from './settlement.ts';
-import { Sites, type Hall, type Turn } from './sites.ts';
+import { Sites, type Cover, type Turn } from './sites.ts';
 import { giantBearing, starDirection } from './sky.ts';
 import {
   bankOf,
@@ -296,8 +296,8 @@ export class ShownColony {
   isExact = false;
   private rotors: Rotor[] = [];
   private readonly sites: Sites;
-  /** The halls of cloth over building sites, as last drawn. */
-  private halls: readonly Hall[] = [];
+  /** What stands around building sites, as last drawn. */
+  private covers: readonly Cover[] = [];
   /** Who comes to the bench on the heap in these evenings. */
   private sitters: Sitter[] = [];
   private readonly visit = new BenchVisit();
@@ -499,9 +499,9 @@ export class ShownColony {
     return until === undefined || isCleared ? 'goes' : 'makes room';
   }
 
-  /** Whether a hall of cloth stands over a house now. */
+  /** Whether cloth hangs around a house now. */
   private isUnderCloth(row: number): boolean {
-    return this.halls.some(({ over, cover }) => over === row && cover > 0.1);
+    return this.covers.some(({ over, cover }) => over === row && cover > 0.1);
   }
 
   /** At sea, nothing falls into itself: it appears, and it goes down with its raft. */
@@ -751,13 +751,16 @@ export class ShownColony {
     const wind = this.place.facts.site.windMetersPerSecond;
     this.rotors = [];
     const stores = this.stores.at(0);
-    const { shown, halls } = this.sites.on(
+    const { shown, covers } = this.sites.on(
       plan.placements.map((_, row) => this.growthOf(row)),
       (row) => this.turnOf(row),
       closeUp && this.target ? this.target.placement : null,
     );
-    this.halls = halls;
-    const firstInside = plan.placements.length + halls.length;
+    this.covers = covers;
+    const [firstCloth, firstInside] = [1, 2].map(
+      (n) => plan.placements.length + n * covers.length,
+    ) as [number, number];
+    const around = [...covers.map((one) => one.scaffold), ...covers.map(({ cover }) => cover)];
     let stones = 0;
     const placements = [
       ...plan.placements.map((p, row) => {
@@ -773,7 +776,8 @@ export class ShownColony {
         if (rotor) this.rotors.push(rotor);
         return p;
       }),
-      ...this.halls.map(({ placement }) => placement),
+      ...covers.map(({ at }) => ({ ...at, kind: 'scaffold' as const })),
+      ...covers.map(({ at }) => ({ ...at, kind: 'site-cloth' as const })),
       ...inside.map((p) => p.placement),
     ];
     const allLights = new Float32Array(placements.length * MAX_LAMPS);
@@ -787,13 +791,13 @@ export class ShownColony {
         ? 0
         : smoothstep(from - 0.07, from, this.hour) * smoothstep(to + 0.07, to, this.hour);
     const siteLamp = isAtWork ? lerp(SITE_LAMP.dark, SITE_LAMP.day, daylight) : 0;
-    halls.forEach(({ over, cover, placement }, i) => {
-      // Nobody sees the windows of a house through the cloth. The hall itself shines instead.
+    covers.forEach(({ over, cover, at }, i) => {
+      // Nobody sees the windows of a house through the cloth. The cloth itself shines instead.
       const house = over * MAX_LAMPS;
       for (let lamp = house; lamp < house + MAX_LAMPS; lamp += 1) allLights[lamp]! *= 1 - cover;
-      const { lamps } = objectModel(placement.kind, placement.variant);
+      const { lamps } = objectModel('site-cloth', at.variant);
       const level = (siteLamp * cover ** 2) / lamps.length;
-      const first = (plan.placements.length + i) * MAX_LAMPS;
+      const first = (firstCloth + i) * MAX_LAMPS;
       allLights.fill(level, first, first + lamps.length);
     });
     inside.forEach((p, i) => {
@@ -815,7 +819,8 @@ export class ShownColony {
         if (p.structure === null && p.from === undefined) return '';
         return `${Math.round(this.growthOf(row) * RISING_STEPS)}`;
       }),
-      ...halls.map(({ over, cover }) => `${over}/${Math.round(cover * RISING_STEPS)}`),
+      ...around.map((share) => Math.round(share * RISING_STEPS)),
+      ...covers.map(({ over }) => over),
       flying,
       this.leaning.shaken(this.day).toFixed(1),
       placements.filter(({ kind }) => kind === 'staffed-electronics-works').length,
@@ -830,7 +835,7 @@ export class ShownColony {
       this.town.setSettlement(
         placements,
         plan.paths,
-        (row) => shown[row] ?? halls[row - shown.length]?.cover ?? 1,
+        (row) => shown[row] ?? around[row - shown.length] ?? 1,
         (row) => wear[row]!,
         (row) => marks[row]!,
       );
