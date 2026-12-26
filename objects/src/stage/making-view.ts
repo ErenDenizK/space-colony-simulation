@@ -8,7 +8,7 @@ import {
   type Object3D,
   type WebGLProgramParametersWithUniforms,
 } from 'three';
-import { type Making, MAKING_GLSL } from '../kit/making';
+import { type Making, MAKING_GLSL, MAKING_LIGHT_GLSL } from '../kit/making';
 
 /**
  * Shows an object at any share of its work, with the same shader text that the page uses. Returns
@@ -63,6 +63,19 @@ function patch(material: Material, work: { value: number }): void {
         '#include <begin_vertex>',
         `#include <begin_vertex>
         transformed = atWork(transformed, makingTime, makingWay, makingWork);`,
+      );
+    // The light of a room is added there by its surface, so this has to come after it.
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+        uniform float makingWork;
+        ${MAKING_LIGHT_GLSL}`,
+      )
+      .replace(
+        '#include <lights_physical_fragment>',
+        `totalEmissiveRadiance *= makingLight(makingWork);
+        #include <lights_physical_fragment>`,
       );
   };
   material.customProgramCacheKey = () => `${key()}-making`;

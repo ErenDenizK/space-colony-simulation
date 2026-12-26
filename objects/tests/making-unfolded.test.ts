@@ -44,7 +44,8 @@ for (const footing of ['soil', 'ice', 'deck'] as const) {
     for (const end of ['min', 'max'] as const) add(definition, footing, extremes(definition, end));
 }
 for (const shape of [1, 2])
-  for (const weight of [0, 1, 2]) add(hull, 'deck', { hands: 0, shape, weight });
+  for (const weight of [0, 1, 2])
+    for (const hands of [0, 1]) add(hull, 'deck', { hands, shape, weight });
 for (const world of [0, 1, 2, 3])
   for (const years of [1, 2])
     for (const bays of [4, 7])

@@ -1,6 +1,7 @@
 import { Color, DoubleSide, Group, type Mesh, Vector3 } from 'three';
 import type { Lamp, ObjectDefinition } from '../../contract';
 import { contactMesh } from '../../kit/soft-parts';
+import { Site } from '../../kit/making-site';
 import { inStage, PartBin, stage } from '../../kit/shapes';
 import { addCanvas, createSkylight } from './canvas';
 import { createContactShade } from './contact';
@@ -10,7 +11,7 @@ import { HouseForm } from './form';
 import { addCrateClamp, addFrame, hoodLampAt } from './frame';
 import { createGround } from './ground';
 import { householdOf } from './household';
-import { addPassing, houseMaking, PASSING } from './making';
+import { addPassing, addTools, houseMaking, PASSING } from './making';
 import { addPorch } from './porch';
 import { addRoom, createLantern, planRoom } from './room';
 import { addSnow } from './snow';
@@ -88,6 +89,9 @@ export const definition: ObjectDefinition = {
     stage('room', () => addRoom(house, plan));
     house.ground.addTo(parts);
     addPassing(parts, form);
+    const tools = new Site();
+    addTools(tools, form, footing !== 'deck');
+    const { temporary, steps } = tools.finish(surfaces);
 
     const root = new Group();
     root.position.x = -originX;
@@ -265,7 +269,8 @@ export const definition: ObjectDefinition = {
       motions,
       making: houseMaking(
         form,
-        PASSING.map((name) => parts.mesh(name, hard)),
+        [...PASSING.map((name) => parts.mesh(name, hard)), ...temporary],
+        steps,
       ),
     };
   },

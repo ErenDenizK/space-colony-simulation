@@ -197,9 +197,10 @@ function build(context: BuildContext, values: ParameterValues): ColonyObject {
     return mesh;
   };
   wound('shell', mergeGeometries(shell));
-  wound(FAR_WALL.without, buildShellGeometry(plan));
+  const near = wound(FAR_WALL.without, buildShellGeometry(plan));
   // The stage never shows it. The page may draw it in place of the other one.
-  wound(FAR_WALL.only, buildShellGeometry(plan, true)).visible = false;
+  const far = wound(FAR_WALL.only, buildShellGeometry(plan, true));
+  far.visible = false;
 
   if (footing !== 'deck') {
     const heaped = new MeshWriter();
@@ -308,7 +309,7 @@ function build(context: BuildContext, values: ParameterValues): ColonyObject {
     root,
     lamps,
     motions: { door },
-    making: planMaking(plan, surfaces),
+    making: planMaking(plan, surfaces, [near, far]),
   };
   decided.set(built, whole);
   return built;

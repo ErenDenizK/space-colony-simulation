@@ -2,6 +2,7 @@ import { Color, DoubleSide, Group, Vector3 } from 'three';
 import type { BuildContext, ColonyObject, Lamp, ParameterValues } from '../../contract';
 import type { HomeDescription, Point } from '../../homes/description';
 import { PALETTE } from '../../kit/palette';
+import { Site } from '../../kit/making-site';
 import { PartBin, stage } from '../../kit/shapes';
 import { contactMesh } from '../../kit/soft-parts';
 import { createLitCloth } from '../house/glow';
@@ -15,7 +16,7 @@ import { addHold, HOLD_LAMP, HOLD_STOOL, holdShade } from './landed-hold';
 import { addLandedHull } from './landed-hull';
 import { addLandedPorch, DOOR_PIN } from './landed-porch';
 import { addLandedRoom, lampShade, STOOL } from './landed-room';
-import { addPassing, hullMaking, passingOf } from './making';
+import { addPassing, addTools, hullMaking, passingOf } from './making';
 import { createLitSkin } from './lit-skin';
 
 const WARM = new Color(1, 0.66, 0.36);
@@ -118,9 +119,13 @@ export function buildLanded(
   );
   root.add(node);
 
+  const tools = new Site();
+  addTools(tools, form);
+  const { temporary, steps } = tools.finish(surfaces);
   const making = hullMaking(
     form,
-    passingOf(form).map((name) => parts.mesh(name, hard)),
+    [...passingOf(form).map((name) => parts.mesh(name, hard)), ...temporary],
+    steps,
   );
   const { lantern, porthole, shift } = form;
   const lamps: Lamp[] =

@@ -77,6 +77,14 @@ vec3 atWork(vec3 place, vec3 time, vec3 from, float work) {
 }
 `;
 
+/**
+ * For the fragment shader, after everything that shines is added up: nobody lives in a house that
+ * still hangs on a hook, so its rooms are dark until the lamps come. At work = 1 it changes nothing.
+ */
+export const MAKING_LIGHT_GLSL = /* glsl */ `
+float makingLight(float work) { return mix(0.12, 1.0, smoothstep(0.95, 0.99, work)); }
+`;
+
 /** What `makingOf` hands back. The attributes are on the meshes themselves. */
 export interface Making {
   /** Meshes that belong to the finished object. */

@@ -26,6 +26,9 @@ export interface Stay {
 /** Where a corner starts: one place for all, or a place for each. */
 export type Start = Vector3 | ((corner: Vector3, index: number) => Vector3);
 
+/** One time for a whole piece, or for each of its corners, where a piece is laid along a line. */
+export type Times = Stay | ((corner: Vector3, index: number) => Stay);
+
 const keyOf = (x: number, y: number, z: number): string =>
   `${Math.round(x * 2000)},${Math.round(y * 2000)},${Math.round(z * 2000)}`;
 
@@ -49,7 +52,7 @@ export class Site {
   }
 
   /** `kind` is `machine`, `cloth`, `form`, or another word for what it is. */
-  add(kind: string, geometry: BufferGeometry, paint: Color, stay: Stay, start: Start): this {
+  add(kind: string, geometry: BufferGeometry, paint: Color, times: Times, start: Start): this {
     const name = `making-${kind}`;
     const marks = this.marks.get(name) ?? new Map<string, { stay: Stay; start: Vector3 }>();
     this.marks.set(name, marks);
@@ -58,6 +61,7 @@ export class Site {
     for (let i = 0; i < position.count; i += 1) {
       corner.fromBufferAttribute(position, i);
       const from = this.moved(start instanceof Vector3 ? start : start(corner.clone(), i));
+      const stay = typeof times === 'function' ? times(corner.clone(), i) : times;
       const to = this.moved(corner);
       position.setXYZ(i, to.x, to.y, to.z);
       const key = keyOf(to.x, to.y, to.z);
@@ -210,7 +214,20 @@ export function holdsIn(
 export const HOOK_METERS = 1.3;
 
 /**
- * Two trestles and a beam over the place of a crate, and the chains on which it comes down. `space`
+ * For what is tilted up from the ground, and laid down again: at first each piece lies as a line
+ * from its foot along `way`, just below the ground.
+ */
+export const tilted =
+  (foot: Vector3, way: Vector3): Start =>
+  (corner) =>
+    foot
+      .clone()
+      .addScaledVector(way, corner.y - foot.y)
+      .setY(foot.y - 0.12);
+
+/**
+ * Two legs that lean over the place of a crate, held back by ropes, and the chains on which it comes
+ * down. All of it stands in front, because behind a crate there is a wall, or soon will be. `space`
  * has its origin in the middle of the crate, `middle` meters above the ground. The crate itself needs
  * `setDown` with the same window and `HOOK_METERS`.
  */
@@ -221,18 +238,30 @@ export function addHoist(
   middle: number,
   [comes, done]: readonly [number, number],
 ): void {
-  const half = width / 2 + 0.55;
+  const half = width / 2 + 0.5;
   const top = height / 2 + HOOK_METERS + 0.1;
-  const stay: Stay = { comes: comes - 0.035, done: comes, goes: done + 0.006 + (done - comes) };
-  const add = (geometry: BufferGeometry, paint: Color): void =>
-    void site.add('machine', geometry, paint, stay, (p) => p.setY(-0.15));
-  for (const side of [-1, 1])
-    for (const z of [-1, 1])
-      add(
-        beam(space(side * (half + 0.1), -middle, z), space(side * half, top, 0), 0.09),
-        PALETTE.shell,
-      );
-  add(beam(space(-half - 0.2, top, 0), space(half + 0.2, top, 0), 0.13), PALETTE.shell);
+  const front = 1.55;
+  // The chains go up first.
+  const goes = done + 0.01 + (done - comes);
+  const stay: Stay = { comes: comes - 0.035, done: comes, goes };
+  const outward = space(0, 0, 1).sub(space(0, 0, 0));
+  const ground = (x: number, z: number): Vector3 => space(x, -middle, z);
+  const add = (geometry: BufferGeometry, paint: Color, foot: Vector3): void =>
+    void site.add('machine', geometry, paint, stay, tilted(foot, outward));
+  for (const side of [-1, 1]) {
+    const foot = ground(side * half, front);
+    add(beam(foot, space(side * 0.3, top, 0.05), 0.11), PALETTE.shell, foot);
+    add(beam(foot, space(side * half, -middle + 0.05, front), 0.4), PALETTE.shellDark, foot);
+    const [head, peg] = [space(side * 0.3, top - 0.05, 0.05), ground(side * 0.9, front + 3)];
+    add(cane(head, peg, 0.016, 3), PALETTE.webbing, ground(side * 0.9, front));
+  }
+  for (const [x, y] of [
+    [0.42, top],
+    [half * 0.62, top * 0.35 - middle * 0.4],
+  ] as const) {
+    const z = 0.05 + ((top - y) / (top + middle)) * (front - 0.05);
+    add(beam(space(-x, y, z), space(x, y, z), 0.09), PALETTE.shell, ground(0, front));
+  }
   const hook = space(0, top - 0.06, 0);
   for (const x of [-0.35, 0.35])
     for (const z of [-0.45, 0.45])

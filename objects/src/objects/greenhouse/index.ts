@@ -11,7 +11,8 @@ import { addFlanks, createFilmMaterial, FilmBin, type FilmLook } from './film';
 import { Hull } from './form';
 import { addFrame } from './frame';
 import { addGround } from './ground';
-import { addPassing, CARRIER, greenhouseMaking } from './making';
+import { addPassing, addTools, CARRIER, greenhouseMaking } from './making';
+import { Site } from '../../kit/making-site';
 import { LAMP_LINE } from './lamp-line';
 import { LitCloth } from './lit-cloth';
 import { withoutLamps, withoutSpecks, withShadeBelow } from './shading';
@@ -63,6 +64,9 @@ export const definition: ObjectDefinition = {
     addBeds(parts, hull, { random, growth: values.growth ?? 0.9 });
     stage('ground', () => addGround(parts, hull, footing, random));
     addPassing(parts, hull);
+    const tools = new Site();
+    addTools(tools, hull, footing !== 'deck');
+    const { temporary, steps } = tools.finish(surfaces);
 
     const paint = (options: SurfaceOptions) => withoutSpecks(surfaces.createSurface(options));
     const base = { vertexColors: true, color: 0xffffff, side: DoubleSide } as const;
@@ -183,7 +187,7 @@ export const definition: ObjectDefinition = {
       root,
       lamps: createLamps(hull, lit),
       motions,
-      making: greenhouseMaking(hull, [parts.mesh(CARRIER, hard)]),
+      making: greenhouseMaking(hull, [parts.mesh(CARRIER, hard), ...temporary], steps),
     };
   },
 };
