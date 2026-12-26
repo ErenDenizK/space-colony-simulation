@@ -98,10 +98,6 @@ float farFrom(vec3 p) { return length(cameraPosition - p); }
 #endif
 ${MIDDLE_GROUND}
 
-/** A direction of the picture along the planet's own axes. */
-vec3 turned(vec3 q) {
-  return uTurn[0] * q.x + uTurn[1] * q.y + uTurn[2] * q.z;
-}
 vec3 onPlanet(vec3 p) {
   return turned(p - uCenter);
 }
@@ -661,6 +657,10 @@ in float vLift;
 #else
 uniform float uPixelsPerRadian;
 #endif
+#ifdef DRY
+uniform vec4 uCaps; // the third one: how well the liquid foams, 1 for sea water
+uniform vec4 uIce; // the first one: 1 where the sea at the town is frozen
+#endif
 in vec3 vPosition;
 in vec3 vNormal;
 centroid in vec4 vGround;
@@ -797,7 +797,7 @@ void main() {
     // Open water has nothing in common with the ground, and most of the picture may be water.
     Light above = lightAt(vPosition, up, open, uPlain);
     float under = uAfloat.z > 0.5 ? washed(vPosition.xz, vLift, foot, shore) : 1.0;
-    outColor = vec4(waterAt(vPosition, up, eye, away, uPlain * 0.6, planet, above, shore) * under, 1.0);
+    outColor = vec4(waterAt(vPosition, up, eye, away, uPlain * 0.6, gustAt(vPosition.xz, planet, foot), above, shore) * under, 1.0);
     return;
   }
 #endif
@@ -888,6 +888,11 @@ void main() {
   }
 #endif
 
+#ifdef DRY
+  // Damp ground is as dark as beside the water, or a border would show where no wave has ever been.
+  color *= mix(1.0, mix(0.4, 0.58, uCaps.z), cover.damp * (1.0 - uIce.x));
+#endif
+
 #ifdef PAGE
 #ifdef CRATERS
   if (uRays[0].w > 0.0) color = mix(color, min(color * 1.3 + 0.1, 0.72), 0.8 * raysAt(planet));
@@ -945,7 +950,7 @@ void main() {
   if (soaked > 0.01) result += soaked * filmLight(vPosition, up, eye, lightAt(vPosition, up, openSea, uPlain));
   if (wet * (1.0 - ice) > 0.0) {
     Light above = lightAt(vPosition, up, openSea, uPlain);
-    vec3 water = waterAt(vPosition, up, eye, away, mix(dry, uPlain, smoothstep(0.4, 1.5, shore.depth)) * 0.6, planet, above, shore);
+    vec3 water = waterAt(vPosition, up, eye, away, mix(dry, uPlain, smoothstep(0.4, 1.5, shore.depth)) * 0.6, gustAt(vPosition.xz, planet, foot), above, shore);
     result = mix(result, water, wet * (1.0 - ice));
     imaged *= 1.0 - wet * (1.0 - ice);
   }

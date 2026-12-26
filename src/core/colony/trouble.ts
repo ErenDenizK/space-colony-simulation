@@ -26,6 +26,37 @@ import type {
   StructureKind,
 } from './types.ts';
 
+function stopStructure(
+  { state }: ColonyContext,
+  structure: Structure,
+  causes: EventCause[],
+  text: string,
+  weight: 0 | 1 | 2,
+): number {
+  const { id } = structure;
+  const event = record(state, { kind: 'failure', weight, text, causes, structures: [id] });
+  setStatus(state, structure, 'broken');
+  structure.brokenBy = event;
+  structure.repair = 0;
+  return event;
+}
+
+/** How the log begins when a wall tears open. The picture shows a crack in that wall. */
+export const WALL_TEARS = 'A wall tears open.';
+
+/** Lets all the air of a structure escape at once through its wall. */
+export function tearWall(
+  context: ColonyContext,
+  structure: Structure,
+  causes: EventCause[],
+): number {
+  const text = `${WALL_TEARS} All the air of ${structureName(structure)} is lost.`;
+  const event = stopStructure(context, structure, causes, text, 2);
+  loseAir(context, structure, 1);
+  if (structure.kind === 'house') breachHouse(context, structure, event);
+  return event;
+}
+
 /** Stops a structure until someone repairs it. */
 export function breakStructure(
   context: ColonyContext,
@@ -34,16 +65,7 @@ export function breakStructure(
   text: string,
   weight: 0 | 1 | 2 = 1,
 ): number {
-  const event = record(context.state, {
-    kind: 'failure',
-    weight,
-    text,
-    causes,
-    structures: [structure.id],
-  });
-  setStatus(context.state, structure, 'broken');
-  structure.brokenBy = event;
-  structure.repair = 0;
+  const event = stopStructure(context, structure, causes, text, weight);
   // Most breakdowns are a pump or a door. One in four is a hole in the wall.
   if (luck(context, 'hole', structure.id).chance(0.25)) {
     // Where every door is watched, the next one is shut in time.

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { SEA_WATER } from '../../src/core/planet/waves.ts';
 import { seaScale, surfPeriod, type SeaCauses } from '../../src/view/sea.ts';
-import { SURF, WATER } from '../../src/view/shaders/sea.ts';
+import { BEACH, SURF } from '../../src/view/shaders/sea.ts';
 import {
   climbAt,
   coastAt,
@@ -254,7 +254,7 @@ describe('the waves that arrive', () => {
 describe('foam on the beach', () => {
   it('drifts on without a jump when its way begins again', () => {
     // The scales in which the shader reads the pattern of the flakes, in meters.
-    const scales = [...WATER.matchAll(/vec3\(blown\.x \/ ([\d.]+)/g)].map(([, scale]) =>
+    const scales = [...BEACH.matchAll(/vec3\(blown\.x \/ ([\d.]+)/g)].map(([, scale]) =>
       Number(scale),
     );
     expect(scales).toHaveLength(3);

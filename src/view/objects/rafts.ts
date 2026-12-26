@@ -166,7 +166,9 @@ function layPlanks(shape: Shape, variant: number, planks: Detail['planks']): voi
       }
     }
   }
-  shape.use({ color: [0.02, 0.02, 0.022], gloss: 0 });
+  // From afar, planks meet without a groove, and the bright sea must not show through the cracks.
+  if (planks === 'flat') shape.use({ color: coat, gloss: 0.08, finish: DECK_FINISH });
+  else shape.use({ color: [0.02, 0.02, 0.022], gloss: 0 });
   shape.face(raised(hexagon(edge + 0.1), DECK_HEIGHT - 0.034));
 }
 

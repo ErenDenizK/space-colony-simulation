@@ -46,6 +46,11 @@ uniform vec2 uVeil; // share of the sky under high clouds of ice, and their heig
 uniform vec3 uTurn[3]; // the planet's own axes, so that patterns stay with the planet
 
 const float PI = 3.14159265;
+
+/** A direction of the picture along the planet's own axes. */
+vec3 turned(vec3 q) {
+  return uTurn[0] * q.x + uTurn[1] * q.y + uTurn[2] * q.z;
+}
 const float LOWEST_SINE = -0.5;
 
 /** Reads one of the tables. Its texels never mix with those of its neighbors. */
@@ -216,10 +221,62 @@ vec3 fromShade(vec2 uv) {
 }
 `;
 
-/** Everything that lights a surface: star, sky, night, and the colony itself. */
-export const LIGHT = /* glsl */ `
+/** Light on its way to a place, before anything there turns it back. Needs `AIR`. */
+export const WEATHER = /* glsl */ `
 ${SHADE_MAP}
 uniform sampler2D uCloudShade; // cover of the clouds, the same times their height, and the veil far above them
+/**
+ * Light that arrives at a place, before anything there turns it back. It changes over hundreds of
+ * meters, so whatever has small triangles can work it out at their corners.
+ */
+struct Weather {
+  vec3 direct; // share of the star's light that air and clouds let through
+  vec3 sky; // light of the sky by day on level ground, per unit of starlight
+  float overcast;
+};
+/** \`sine\` is that of the star above the horizon there. */
+Weather weatherAt(vec3 p, float sine) {
+  vec3 out_ = p - uCenter;
+  float height = length(out_) - uRadius;
+  Weather weather = Weather(starlightAt(height, sine), skyAt(height, sine), 0.0);
+  if (uCloud.x <= 0.0) return weather;
+  float thin = 0.0;
+  if (height < uCloud.z) {
+    // Where the star's ray crosses the cloud layer decides whether this spot lies in shade.
+    float climb = (0.5 * (uCloud.z + uCloud.w) - height) / max(sine, 0.12);
+    vec2 field = textureLod(uCloudShade, onShade(normalize(out_ + uStarDirection * climb)), 0.0).xy;
+    float depth = uCloud.y * (uCloud.w - uCloud.z);
+    weather.direct *= exp(-field.x * depth * 0.55);
+    if (uVeil.x > 0.0) {
+      float rise = (uVeil.y - height) / max(sine, 0.12);
+      weather.direct *= exp(-textureLod(uCloudShade, onShade(normalize(out_ + uStarDirection * rise)), 0.0).z * 0.8);
+    }
+    weather.overcast = uCloud.x * (1.0 - exp(-depth * 0.35));
+    thin = 1.0 - field.y;
+  }
+  // Clouds trade direct light for a soft gray light from everywhere.
+  vec3 above = starlightAt(uCloud.w, sine) * max(sine, 0.0) + weather.sky;
+  weather.sky = mix(weather.sky, above * 0.45 * (0.5 + 1.15 * thin), weather.overcast);
+  return weather;
+}
+
+/** Share of the sky that a surface faces. */
+float domeOver(vec3 n, vec3 up, float sine, float overcast) {
+  // A deck glows most where the star stands behind it, which gives things a bright side.
+  float toward = max(0.5 + 0.5 * dot(n, normalize(up * 0.55 + uStarDirection)), 0.0);
+  return mix(0.5 + 0.5 * dot(n, up), 1.25 * toward * toward, 0.75 * overcast * smoothstep(-0.05, 0.1, sine));
+}
+
+/** One side of the night sky is brighter, as with the Milky Way, so that shapes stay readable. */
+vec3 nightOver(vec3 n, float dome) {
+  float side = 0.5 + 0.5 * dot(n, uNightSide);
+  return uNight * PI * (0.3 + 0.7 * dome) * (0.55 + 2.25 * side * side * side);
+}
+`;
+
+/** Everything that lights a surface: star, sky, night, and the colony itself. */
+export const LIGHT = /* glsl */ `
+${WEATHER}
 ${STAR_SHADOW}
 uniform vec4 uShadowTexel; // size of one shadow texel in meters, per map
 uniform float uShadowStep; // the same as a share of a map
@@ -370,62 +427,40 @@ vec3 reflected(vec3 color, Light light) {
     + mix(color, vec3(gray), 0.72) * light.night) / PI;
 }
 
-/** \`open\` is how much of the sky the point sees. */
-Light lightAt(vec3 p, vec3 n, float open, vec3 ground) {
-  vec3 out_ = p - uCenter;
-  float r = length(out_);
-  vec3 up = out_ / r;
-  float height = r - uRadius;
-  float sine = dot(up, uStarDirection);
-  Light light;
-
-  vec3 direct = starlightAt(height, sine);
-  float overcast = 0.0;
-  float thin = 0.0;
-  if (uCloud.x > 0.0 && height < uCloud.z) {
-    // Where the star's ray crosses the cloud layer decides whether this spot lies in shade.
-    float climb = (0.5 * (uCloud.z + uCloud.w) - height) / max(sine, 0.12);
-    vec2 field = textureLod(uCloudShade, onShade(normalize(out_ + uStarDirection * climb)), 0.0).xy;
-    float depth = uCloud.y * (uCloud.w - uCloud.z);
-    direct *= exp(-field.x * depth * 0.55);
-    if (uVeil.x > 0.0) {
-      float rise = (uVeil.y - height) / max(sine, 0.12);
-      direct *= exp(-textureLod(uCloudShade, onShade(normalize(out_ + uStarDirection * rise)), 0.0).z * 0.8);
-    }
-    overcast = uCloud.x * (1.0 - exp(-depth * 0.35));
-    thin = 1.0 - field.y;
-  }
-  float facing = max(dot(n, uStarDirection), 0.0);
-  float shade = sine > -0.3 && facing > starFrom ? starShadow(p, facing > 0.0 ? n : up) : 0.0;
-  light.beam = uStarLight * direct * shade;
-  light.star = light.beam * facing;
-
-  vec3 sky = skyAt(height, sine);
-  // Clouds trade direct light for a soft gray light from everywhere.
-  vec3 above = starlightAt(uCloud.w, sine) * max(sine, 0.0) + sky;
-  sky = mix(sky, above * 0.45 * (0.5 + 1.15 * thin), overcast);
-  float upward = dot(n, up);
-  float dome = 0.5 + 0.5 * upward;
-  // A deck glows most where the star stands behind it, which gives things a bright side.
-  float toward = max(0.5 + 0.5 * dot(n, normalize(up * 0.55 + uStarDirection)), 0.0);
-  dome = mix(dome, 1.25 * toward * toward, 0.75 * overcast * smoothstep(-0.05, 0.1, sine));
-  sky *= skySide(0.6 * dot(n, uStarDirection));
-  vec3 bounce = (direct * max(sine, 0.0) + sky) * ground * (0.5 - 0.5 * upward);
-  light.sky = uStarLight * (sky * dome + bounce * 0.8) * open;
-  // One side of the night sky is brighter, as with the Milky Way, so that shapes stay readable.
-  float side = 0.5 + 0.5 * dot(n, uNightSide);
-  light.night = uNight * PI * (0.3 + 0.7 * dome) * mix(open, 1.0, 0.1) * (0.55 + 2.25 * side * side * side);
-  light.sky += light.night;
-
-  light.colony = vec3(0.0);
+/** Light from the windows and lamps of the colony. */
+vec3 colonyAt(vec3 p, vec3 n, float upward) {
+  vec3 light = vec3(0.0);
   vec2 at = (p.xz - uPoolArea.xy) / uPoolArea.z;
   if (max(abs(at.x), abs(at.y)) < 1.0 && uPoolArea.z > 0.0) {
     vec4 pool = texture(uPools, at * 0.5 + 0.5);
     float low = exp(-aboveGround(p) * 0.45);
-    light.colony = uWindowLight * pool.rgb * low * max(0.45 + 0.55 * upward, 0.0);
+    light = uWindowLight * pool.rgb * low * max(0.45 + 0.55 * upward, 0.0);
   }
-  light.colony += uWindowLight * (LAMP_ON_GROUND * lampReach(p, n) * uLampPosition.w);
+  return light + uWindowLight * (LAMP_ON_GROUND * lampReach(p, n) * uLampPosition.w);
+}
+
+/** What a surface gets of the light that arrives. \`open\` is how much of the sky the point sees. */
+Light lightIn(Weather weather, vec3 p, vec3 n, float open, vec3 ground) {
+  vec3 up = normalize(p - uCenter);
+  float sine = dot(up, uStarDirection);
+  Light light;
+  float facing = max(dot(n, uStarDirection), 0.0);
+  float shade = sine > -0.3 && facing > starFrom ? starShadow(p, facing > 0.0 ? n : up) : 0.0;
+  light.beam = uStarLight * weather.direct * shade;
+  light.star = light.beam * facing;
+
+  vec3 sky = weather.sky * skySide(0.6 * dot(n, uStarDirection));
+  float upward = dot(n, up);
+  float dome = domeOver(n, up, sine, weather.overcast);
+  vec3 bounce = (weather.direct * max(sine, 0.0) + sky) * ground * (0.5 - 0.5 * upward);
+  light.night = nightOver(n, dome) * mix(open, 1.0, 0.1);
+  light.sky = uStarLight * (sky * dome + bounce * 0.8) * open + light.night;
+  light.colony = colonyAt(p, n, upward);
   return light;
+}
+
+Light lightAt(vec3 p, vec3 n, float open, vec3 ground) {
+  return lightIn(weatherAt(p, dot(normalize(p - uCenter), uStarDirection)), p, n, open, ground);
 }
 
 /** Softens contact: what stands on the ground takes sky light away from it. */

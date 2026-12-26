@@ -5,6 +5,7 @@
  * visitor plays forward, plays back, or jumps.
  */
 
+import { WALL_TEARS } from '../core/colony/trouble.ts';
 import type { ColonyState, Ending, Structure } from '../core/colony/types.ts';
 import { objectModel, type ObjectKind } from './objects/catalog.ts';
 
@@ -71,23 +72,26 @@ const WALLED: ReadonlySet<Structure['kind']> = new Set([
   'water-plant',
 ]);
 
-/** A crack that a quake has torn through a building, and the ground below it. */
+/** A crack through the wall of a building. A quake tears one through the ground below it, too. */
 export interface Crack {
   day: number;
+  /** Whether a quake did it. Otherwise only the wall gave way. */
+  isQuake: boolean;
   /** Day on which the building worked again, or infinity if nobody has mended it. */
   mendedDay: number;
 }
 
-/** All cracks in walls that quakes have left, by structure and in order. */
+/** All cracks in walls, by structure and in order. */
 export function cracksOf({
   log,
   structures,
 }: Pick<ColonyState, 'log' | 'structures'>): Map<number, Crack[]> {
   const quakes = new Set(log.filter(({ kind }) => kind === 'quake').map(({ id }) => id));
   const cracks = new Map<number, Crack[]>();
-  for (const { day, kind, causes, structures: hit } of log) {
-    if (kind !== 'failure' || !causes.some((cause) => 'event' in cause && quakes.has(cause.event)))
-      continue;
+  for (const { day, kind, text, causes, structures: hit } of log) {
+    if (kind !== 'failure') continue;
+    const isQuake = causes.some((cause) => 'event' in cause && quakes.has(cause.event));
+    if (!isQuake && !text.startsWith(WALL_TEARS)) continue;
     for (const id of hit) {
       const structure = structures[id]!;
       if (!WALLED.has(structure.kind)) continue;
@@ -95,7 +99,7 @@ export function cracksOf({
         (change) => change.day > day && change.status === 'working',
       );
       const list = cracks.get(id) ?? [];
-      list.push({ day, mendedDay: mended?.day ?? Infinity });
+      list.push({ day, isQuake, mendedDay: mended?.day ?? Infinity });
       cracks.set(id, list);
     }
   }

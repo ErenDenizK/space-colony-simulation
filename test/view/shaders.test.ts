@@ -4,11 +4,13 @@ import * as cloudShade from '../../src/view/shaders/cloud-shade.ts';
 import * as floor from '../../src/view/shaders/floor.ts';
 import * as land from '../../src/view/shaders/land.ts';
 import * as gather from '../../src/view/shaders/gather.ts';
+import * as mirroredSky from '../../src/view/shaders/mirrored-sky.ts';
 import * as object from '../../src/view/shaders/object.ts';
 import * as openSea from '../../src/view/shaders/open-sea.ts';
 import * as pages from '../../src/view/shaders/pages.ts';
 import * as passes from '../../src/view/shaders/passes.ts';
 import * as spray from '../../src/view/shaders/spray.ts';
+import * as rimSpray from '../../src/view/shaders/rim-spray.ts';
 import * as settled from '../../src/view/shaders/settled.ts';
 import * as terrain from '../../src/view/shaders/terrain.ts';
 import * as unseen from '../../src/view/shaders/unseen.ts';
@@ -102,6 +104,7 @@ function variants(source: string): Defines[] {
   if (asks('TORN')) shapes.push({ TORN: '1' });
   if (asks('SEA')) shapes.push({ SEA: '1' });
   if (asks('DRY')) shapes.push({ DRY: '1' });
+  if (asks('DEEP')) shapes.push({ DEEP: '1' });
   if (asks('FINE')) shapes.push({ FINE: '1' }, { FINE: '1', SEA: '1' });
   if (asks('BLOCK')) shapes.push({ BLOCK: '1' });
   // Whoever reads pages is never drawn into one.
@@ -130,10 +133,12 @@ const programs = [
   floor,
   gather,
   land,
+  mirroredSky,
   object,
   openSea,
   pages,
   passes,
+  rimSpray,
   settled,
   spray,
   terrain,
@@ -149,7 +154,7 @@ describe('programs for the graphics card', () => {
   it('are all looked at', () => {
     expect(programs.length).toBeGreaterThan(12);
     const known = new Set(
-      'BAR FILM TORN HOSTED CLOUD_DECK SEA DRY NEAR FAR FINE WAYS SWEPT THAWED PAD HEAPED EVER CLEARS SOILED BOWL CONTACT PRESSED VISITED CLOSE WORN SILL LIMITS INDOORS PAGE BLOCK CRATERS VENTS defined'.split(
+      'BAR FILM TORN HOSTED CLOUD_DECK SEA DRY DEEP NEAR FAR FINE WAYS SWEPT THAWED PAD HEAPED EVER CLEARS SOILED BOWL CONTACT PRESSED VISITED CLOSE WORN SILL LIMITS INDOORS PAGE BLOCK CRATERS VENTS defined'.split(
         ' ',
       ),
     );

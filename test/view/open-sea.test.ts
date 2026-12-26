@@ -1,6 +1,8 @@
+import { Material } from 'three';
 import { describe, expect, it } from 'vitest';
 import { PRESETS } from '../../src/core/planet/presets.ts';
 import { climateAt } from '../../src/view/look.ts';
+import { NearGround } from '../../src/view/near-ground.ts';
 import { buildWorld } from '../../src/view/world.ts';
 
 const SEAS = PRESETS.filter(({ id }) => ['maren', 'trappist-1e'].includes(id));
@@ -13,8 +15,8 @@ describe('the ground, sorted by what the sea does to it', () => {
       let water = 0;
       let until = 0;
       for (const { start, count, kinds } of mesh.patches) {
-        const [land, shore, open] = kinds!;
-        expect(land + shore + open).toBe(count);
+        const [land, shore, surf, deep] = kinds!;
+        expect(land + shore + surf + deep).toBe(count);
         expect(start).toBe(until);
         until = start + count;
         for (let at = start; at < start + land; at += 1)
@@ -35,4 +37,45 @@ describe('the ground, sorted by what the sea does to it', () => {
       if (planet.id === 'maren') expect(water).toBeGreaterThan(0);
     },
   );
+});
+
+describe('the finer ground around the eye', () => {
+  it('is sorted the same way, tile by tile, and loses no triangle', () => {
+    const { mesh } = buildWorld(
+      PRESETS.find(({ id }) => id === 'maren')!,
+      160,
+    );
+    const near = new NearGround(31.25, 1.25);
+    const materials = [new Material(), new Material(), new Material()];
+    near.setGround(mesh, materials);
+    const { geometry } = near.mesh;
+    const all = (): string => [...geometry.index!.array].sort((a, b) => a - b).join();
+    const before = all();
+    const used = new Set<number>();
+    for (const [x, z] of [
+      [0, 0],
+      [-150, 0],
+      [150, 0],
+      [0, 150],
+      [0, -150],
+      [300, 300],
+    ] as const) {
+      near.show(x, z, 31.25);
+      expect(all()).toBe(before);
+      let until = 0;
+      for (const { start, count, materialIndex } of geometry.groups) {
+        expect(start).toBe(until);
+        until = start + count;
+        used.add(materialIndex!);
+        const { array } = geometry.getAttribute('sea');
+        for (let at = start; at < until; at += 1) {
+          const height = array[geometry.index!.array[at]!]!;
+          if (materialIndex === 0) expect(height).toBeGreaterThan(4);
+          if (materialIndex === 2) expect(height).toBeLessThan(-2);
+        }
+      }
+      expect(until).toBe(geometry.index!.count);
+    }
+    expect([...used].sort()).toEqual([0, 1, 2]);
+  });
 });

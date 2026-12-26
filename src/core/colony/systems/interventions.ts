@@ -11,18 +11,22 @@ import {
   setStatus,
   structureName,
 } from '../colony.ts';
+import { airEscapes, nitrogenFor } from '../air.ts';
+import { YOURS } from '../events.ts';
 import { keepWorn } from '../metal.ts';
-import { breakStructure } from '../trouble.ts';
-import type { ColonyContext, ColonySystem, Person } from '../types.ts';
+import { breakStructure, tearWall } from '../trouble.ts';
+import type { PlanetFacts } from '../../planet/physics.ts';
+import type { ColonyContext, ColonySystem, Intervention, Person, Structure } from '../types.ts';
 import { addPerson, scarcestTrade } from './population.ts';
-import { departureDay, receiveShip, travelParties } from './supply.ts';
+import { departureDay, loseNextShip, receiveShip, travelParties } from './supply.ts';
 
-/** The cause of everything that a visitor did. */
-export const YOURS = 'You changed this.';
 /** Share of a load of spares that is electronics. The rest is metal and plastic. */
 const ELECTRONICS_SHARE = 0.08;
 
-function sendShip(context: ColonyContext, people: number, tonnes: number): void {
+function sendShip(
+  context: ColonyContext,
+  { people = 0, tonnes = 0, reactors = 0 }: Extract<Intervention, { kind: 'send-ship' }>,
+): void {
   const { state } = context;
   for (let i = 0; i < people; i += 1) {
     const random = luck(context, 'volunteer', i);
@@ -37,13 +41,15 @@ function sendShip(context: ColonyContext, people: number, tonnes: number): void 
     const electronics = tonnes * 1000 * ELECTRONICS_SHARE;
     move(state, 'ship cargo', { parts: tonnes * 1000 - electronics, electronics });
   }
+  state.supply.reactorKits += reactors;
   state.supply.shipsArrived += 1;
   const crew = countOf(people, 'person', 'people');
   record(state, {
     kind: 'ship-arrived',
     weight: 3,
-    text:
-      people === 0
+    text: reactors
+      ? `A ship lands with ${reactors === 1 ? 'a reactor' : `${reactors} reactors`}.`
+      : people === 0
         ? `A ship lands with ${tonnes} tonnes of spare parts and electronics.`
         : tonnes === 0
           ? `A ship lands with ${crew} and nothing else.`
@@ -128,10 +134,18 @@ function changeShips(context: ColonyContext, coming: boolean): void {
   if (!coming && wereDue) supply.trouble = event;
 }
 
-function breakMachine(context: ColonyContext): void {
+/** Everything that somebody could call a machine. */
+export function isMachine({ kind }: Pick<Structure, 'kind'>): boolean {
+  return kind !== 'house' && kind !== 'raft';
+}
+
+function breakMachine(context: ColonyContext, id: number | undefined): void {
   const { state } = context;
   const machines = state.structures.filter(
-    (structure) => structure.status === 'working' && structure.kind !== 'house',
+    (structure) =>
+      structure.status === 'working' &&
+      isMachine(structure) &&
+      (id === undefined || structure.id === id),
   );
   if (machines.length === 0) return;
   const target = luck(context, 'sabotage').pick(machines);
@@ -141,6 +155,11 @@ function breakMachine(context: ColonyContext): void {
     [{ fact: YOURS }],
     `Something inside ${target.kind.replace('-', ' ')} ${target.number} snaps.`,
   );
+}
+
+/** Whether a wall of this could tear and let air out. */
+export function canTear(facts: PlanetFacts, { kind }: Pick<Structure, 'kind'>): boolean {
+  return airEscapes(facts) && nitrogenFor(kind) > 0;
 }
 
 export const interventionSystem: ColonySystem = {
@@ -154,9 +173,10 @@ export const interventionSystem: ColonySystem = {
       if (!isDue(context, item.day)) continue;
       switch (item.kind) {
         case 'send-ship': {
-          const { people, tonnes } = item;
-          if (people === undefined && tonnes === undefined) receiveShip(context);
-          else sendShip(context, people ?? 0, tonnes ?? 0);
+          const { people, tonnes, reactors } = item;
+          if (people === undefined && tonnes === undefined && reactors === undefined)
+            receiveShip(context);
+          else sendShip(context, item);
           break;
         }
         case 'end-ships':
@@ -173,10 +193,23 @@ export const interventionSystem: ColonySystem = {
           renew(context, item.structure);
           break;
         case 'break-machine':
-          breakMachine(context);
+          breakMachine(context, item.structure);
+          break;
+        case 'tear-wall': {
+          const structure = context.state.structures[item.structure];
+          if (structure?.status === 'working' && canTear(context.facts, structure))
+            tearWall(context, structure, [{ fact: YOURS }]);
+          break;
+        }
+        case 'lose-ship':
+          loseNextShip(context);
           break;
         // The systems that ask chance look for these themselves.
         case 'start-storm':
+        case 'start-flare':
+        case 'shake-ground':
+        case 'strike':
+        case 'start-outbreak':
         case 'spare':
         case 'other-luck':
       }

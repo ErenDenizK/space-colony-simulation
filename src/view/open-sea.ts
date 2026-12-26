@@ -2,8 +2,8 @@
  * Sorts the triangles of the ground by what the sea does to them.
  *
  * Dry land, the shore, and open water share almost nothing in how they look. A card that has to be
- * ready for all three at once keeps room for all of it at every pixel. So each kind gets a program of
- * its own, and all of them use the same corners, which keeps every seam closed.
+ * ready for all of them at once keeps room for all of it at every pixel. So each kind gets a program
+ * of its own, and all of them use the same corners, which keeps every seam closed.
  */
 
 import { climateAt, type Look } from './look.ts';
@@ -28,14 +28,20 @@ const NO_FLOES = 0.24;
 /** What a corner belongs to. */
 export const LAND = 0;
 export const SHORE = 1;
-export const WATER = 2;
+/** Water that never shows its bed, though the waves feel it. */
+export const SURF = 2;
+export const DEEP = 3;
 
-/** Tells for every corner of the mesh what the sea can do to it. */
+/**
+ * Tells for every corner of the mesh what the sea can do to it. Below `surfDepth`, no wave of any
+ * storm breaks, or begins to turn toward the shore.
+ */
 export function kindsOf(
   { positions, sea }: Pick<TerrainMeshData, 'positions' | 'sea'>,
   { climate, sea: { stormReach } }: Pick<Look, 'climate' | 'sea'>,
   { east, up, south, distance }: SiteFrame,
   lay: Lay | null,
+  surfDepth: number,
 ): Uint8Array {
   const dryAbove = Math.max(DRY.meters, DRY.climbs * stormReach);
   /** Whether ice may lie on the water somewhere near this place along the axis. */
@@ -55,36 +61,39 @@ export function kindsOf(
       const [cx, cy, cz] = [x, y + distance, z];
       const along =
         (east[1] * cx + up[1] * cy + south[1] * cz) / Math.sqrt(cx * cx + cy * cy + cz * cz);
-      return freezes(along) ? SHORE : WATER;
+      return freezes(along) ? SHORE : high < -surfDepth ? DEEP : SURF;
     }
     const far = Math.hypot(x, z) > DRY_FAR.from ? DRY_FAR.meters : 0;
     return low > Math.max(dryAbove, far) ? LAND : SHORE;
   });
 }
 
-/** Puts dry triangles first in each patch and those of open water last. */
+/** Puts the triangles of each patch in the order of their kinds. */
 export function sortByWater(mesh: TerrainMeshData, kinds: Uint8Array): TerrainMeshData {
   const { indices, patches } = mesh;
   const sorted = new Uint32Array(indices.length);
   const kindOf = (at: number): number => {
     const [a, b, c] = [kinds[indices[at]!]!, kinds[indices[at + 1]!]!, kinds[indices[at + 2]!]!];
+    // Between two kinds, the program that can draw both of them takes over.
+    if (Math.min(a, b, c) >= SURF) return Math.min(a, b, c);
     return a === b && b === c ? a : SHORE;
   };
   return {
     ...mesh,
+    kinds,
     indices: sorted,
     patches: patches.map((patch) => {
       const end = patch.start + patch.count;
-      const counts = [0, 0, 0];
+      const counts = [0, 0, 0, 0];
       for (let at = patch.start; at < end; at += 3) counts[kindOf(at)]! += 3;
-      const [land, shore, water] = counts as [number, number, number];
-      const to = [patch.start, patch.start + land, patch.start + land + shore];
+      const [land, shore, surf, deep] = counts as [number, number, number, number];
+      const to = [0, land, land + shore, land + shore + surf].map((from) => patch.start + from);
       for (let at = patch.start; at < end; at += 3) {
         const kind = kindOf(at);
         sorted.set(indices.subarray(at, at + 3), to[kind]!);
         to[kind]! += 3;
       }
-      return { ...patch, kinds: [land, shore, water] };
+      return { ...patch, kinds: [land, shore, surf, deep] };
     }),
   };
 }
