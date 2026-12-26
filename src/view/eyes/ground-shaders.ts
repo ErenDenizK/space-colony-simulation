@@ -14,7 +14,7 @@ type Rgb = readonly [number, number, number];
 /** What each kind of ground sends back of white light, in linear light. */
 export const PALETTE = {
   /** Ice in the ground, and what lies below all dust on worlds like Titan. */
-  ICE: [0.31, 0.52, 0.6],
+  ICE: [0.225, 0.448, 0.555],
   /** Snow, and ice on a sea. */
   RIME: [0.6, 0.76, 0.82],
   AIR_ICE: [0.88, 0.735, 0.5],
@@ -25,7 +25,7 @@ export const PALETTE = {
 } as const satisfies Record<string, Rgb>;
 
 /** The color of droplets that are worth catching, next to gray. */
-export const DECK_TINT = [0.55, 1.05, 1.25] as const;
+export const DECK_TINT = [0.7, 1.02, 1.13] as const;
 
 /** How much stronger colors are by night, and how early bright ground is held back then. */
 export const NIGHT_CHROMA = 1.65;
@@ -116,7 +116,7 @@ const mat3 ASKEW = mat3(0.5147, -0.3267, -0.7927, 0.7692, 0.5844, 0.2586, 0.3788
  * field is also a height, so light from the direction way shows its shapes.
  */
 vec4 fieldsAt(vec3 planet, vec3 way, float foot) {
-  vec3 stretched = vec3(1.0, 1.0 + 0.4 * uGrain.x, 1.0);
+  vec3 stretched = vec3(1.0, 1.0 + 0.2 * uGrain.x, 1.0);
   vec3 at = planet * stretched;
   vec3 to = way * stretched * 0.07;
   vec4 sum = vec4(0.0);
@@ -130,10 +130,13 @@ vec4 fieldsAt(vec3 planet, vec3 way, float foot) {
     at = ASKEW * at;
     to = ASKEW * to;
     vec3 q = at / size + float(i) * 0.31;
-    vec2 cell = texture(uNoise, q).rg - 0.5;
+    // A little sharper than smooth, because a camera in orbit is sharp down to the pixel.
+    vec2 cell = texture(uNoise, q, -0.8).rg - 0.5;
     float isFine = 1.0 - smoothstep(24.0, 90.0, pixels);
-    sum += vec4(cell * (1.0 - isFine), cell * isFine) * shows;
-    weight += vec2(1.0 - isFine, isFine) * vec2(1.0 - isFine, isFine) * shows;
+    // Shapes much wider than the picture count less, so that every view has regions of its own.
+    vec2 part = vec2((1.0 - isFine) * (1.0 - 0.65 * smoothstep(1400.0, 5000.0, pixels)), isFine);
+    sum += vec4(cell * part.x, cell * part.y) * shows;
+    weight += part * part * shows;
     float rough = smoothstep(2.0, 9.0, pixels) * (1.0 - smoothstep(90.0, 420.0, pixels));
     if (rough > 0.0) small += rough * (cell.g + 0.5 - texture(uNoise, q + to).g) / 0.07;
     size *= 0.41;
@@ -245,6 +248,10 @@ void main() {
     makeup.x = mix(makeup.x * (1.0 - 0.45 * vGround.g * (1.0 - uSeam.a)), max(makeup.x, 0.8), clamp(seam * 1.4, 0.0, 1.0));
 
     vec4 fields = fieldsAt(planet, turned(lamp.aside), foot);
+    // Toward the edge of a globe, small shapes are seen from the side and would draw out into streaks.
+    float edgeOn = (1.0 - smoothstep(0.1, 0.5, dot(eye, up))) * smoothstep(9000.0, 34000.0, away);
+    fields.zw *= 1.0 - 0.8 * edgeOn;
+    small *= 1.0 - 0.8 * edgeOn;
     vec2 broad = fields.xy;
     vec2 fine = fields.zw;
 
@@ -252,7 +259,7 @@ void main() {
     // drown out houses and ways. From orbit it would look like fur, and basins and craters carry the picture.
     float calm = mix(0.35, 1.0, smoothstep(1.0, 14.0, foot)) * mix(1.0, 0.4, smoothstep(35.0, 100.0, foot));
     // Borders stay ragged down to the pixel, also where the relief is calm.
-    float torn = max(calm, 0.75);
+    float torn = mix(0.62, 1.0, smoothstep(3.0, 14.0, foot)) * mix(1.0, 0.75, smoothstep(35.0, 100.0, foot));
     // Dust slides off what is steep, and a young crater has thrown out what lay below it.
     float rays = uRays[0].w > 0.0 ? raysAt(planet) : 0.0;
     float steep = 1.0 - smoothstep(0.82, 1.0, dot(n, up));
@@ -268,15 +275,16 @@ void main() {
     float rest = max(1.0 - rock - frost, 0.0);
 
     // Ice in the ground shows where the dust is thin. Elsewhere the dust only takes on a breath of it.
-    float bareIce = smoothstep(0.28, 0.72, 0.42 + 0.55 * swept + shaded + hollow + 0.6 * broad.y + 0.75 * torn * fine.y);
-    float ice = makeup.x * mix(0.2, 0.92, bareIce);
+    // The more ice there is, the more ground shows it. A little of it shows only in the best places.
+    float bareIce = smoothstep(0.33, 0.67, 0.12 + 0.32 * makeup.x + 0.55 * swept + shaded + hollow + 0.95 * broad.y + 0.85 * torn * fine.y);
+    float ice = smoothstep(0.0, 0.25, makeup.x) * mix(0.2 * makeup.x, mix(0.72, 0.92, makeup.x), bareIce);
     // Feet and wheels bring dust, so a way through a town is no strip of ice.
     ice *= 1.0 - 0.85 * worn;
 
     // Tones within a kind of ground are stretched, as in every picture of this sort.
     float light = pow(clamp(tone, 0.2, 1.7), 1.6) * max(1.0 + 0.3 * mix(0.75, 1.0, calm) * fine.x + 0.25 * broad.y + 0.25 * rays, 0.2);
     // Plains under dust are smooth, and bare ground is rough.
-    rough = calm * mix(0.2, 1.0, clamp(0.45 + 1.6 * broad.y + 0.8 * swept + 0.4 * share.r - 0.3 * frost, 0.0, 1.0)) * (1.0 - 0.8 * settled.packed);
+    rough = calm * mix(0.2, 1.0, clamp(0.45 + 1.6 * broad.y + 0.8 * swept + 0.9 * share.r - 0.3 * frost, 0.0, 1.0)) * (1.0 - 0.8 * settled.packed);
     vec3 loose = mix(LOOSE, LOOSE_ON_ROCK, uTownMakeup.y);
     // Never cooler than gray, or dry ground would seem to hold ice.
     loose *= 1.0 + clamp(broad.x, -0.12, 0.5) * vec3(0.28, 0.0, -0.28) * uTownMakeup.y;
@@ -298,7 +306,7 @@ void main() {
     snowed = smoothstep(0.35, 0.65, snowed * 1.1 + 0.55 * broad.x + 0.5 * fine.x - 0.08) * smoothstep(0.0, 0.2, snowed);
     vec3 sheet = mix(mix(ICE, RIME, clean), AIR_ICE, 0.9 * snowed) * (0.86 + 0.6 * fine.y);
     // The bed of a shallow sea shines through a little.
-    vec3 liquid = uLiquid.rgb * mix(1.0, 1.9, pow(smoothstep(-30.0, 0.0, sea), 2.0) * uLiquid.a) * (1.0 + 0.5 * broad.y);
+    vec3 liquid = uLiquid.rgb * mix(0.8, 2.6, pow(smoothstep(-30.0, 0.0, sea), 2.0) * uLiquid.a) * (1.0 + 0.5 * broad.y);
     color = mix(color, mix(liquid, sheet, frozen), wet);
     dug = 1.0 - wet;
     n = normalize(mix(n, up, wet));
@@ -377,7 +385,9 @@ void main() {
     share = max(share, 0.0);
     float tone = share.r + share.g + share.b;
     share /= max(tone, 1e-4);
-    vec3 below = uTownMakeup.z > 0.5 ? ICE * 0.95 : WINE;
+    // Loads differ less than in the living picture, or their streaks would look like zebra hide.
+    if (vTrait.x > 0.5) share.rg = (share.r + share.g) * vec2(0.3, 0.7) + 0.3 * (share.r - 0.3) * vec2(1.0, -1.0);
+    vec3 below = uTownMakeup.z > 0.5 ? ICE * 0.7 : WINE;
     vec3 color = mix(LOOSE, LOOSE_ON_ROCK, uTownMakeup.y) * share.g + below * share.r + mix(RIME, AIR_ICE, makeupAt(planet).y) * share.b;
     outColor = vec4(shone(color * pow(clamp(tone, 0.2, 1.7), 1.6), lampAt(up), n, up, open, 1.0, 1.0), 1.0);
     return;
@@ -467,7 +477,7 @@ void main() {
   // A deck of clouds has no ground. The air that draws it holds the water, so it takes on the color there,
   // most where it is thick, and is graphite where its droplets hold none.
   float deck = uDeck.x * (1.0 - solid) * smoothstep(0.02, 0.2, light) * (1.0 - 0.8 * kept);
-  vec3 cloud = vec3(pow(light, 1.25)) * mix(vec3(1.0), vec3(${DECK_TINT.map((one) => one.toFixed(2)).join(', ')}), uDeck.y);
+  vec3 cloud = vec3(0.86 * pow(light, 1.5)) * mix(vec3(1.0), vec3(${DECK_TINT.map((one) => one.toFixed(2)).join(', ')}), uDeck.y);
   things = mix(things, cloud, deck);
   things = mix(things, seen, lamp);
 
@@ -479,7 +489,9 @@ void main() {
   vec3 own = ground.rgb / max(ground.a, 1e-3);
   own *= 1.0 + 0.1 * grain + 0.06 * tint * vec3(1.0, 0.0, -1.0);
   own = encode(own);
-  vec3 land = mix(vec3(light), own, clear);
+  // Haze never makes dark ground much brighter, or a sea would look like a painted floor.
+  float haze = min(light, 1.7 * dot(own, GRAY) + 0.03);
+  vec3 land = mix(vec3(haze), own, clear);
   land += 0.6 * seen * lamp;
 
   // First the picture loses its colors. Then its light goes over, and the new colors rise.

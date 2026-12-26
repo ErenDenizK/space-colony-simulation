@@ -27,18 +27,20 @@ An eye for the ground. Its model is the enhanced-color photograph of a probe: a 
 
 **The eye shows the world as it was found.** What people have dug is not shown here.
 
+**The heap beside a town is dry.** Soil that people have heaped up is drawn as loose ground and crushed rock without ice, because they dug it for its water. So it is the one place where a visitor sees what stays behind when the ice is gone.
+
 **Lamp gold belongs to people.** Whatever they built is gray, and their light keeps its color. A lamp is what is warm, bright, solid, and without thick air before it, so twilight does not count as one.
 
 ## How it is drawn
 
 - The functions that paint the ground get shares instead of colors: red is bedrock, green is loose ground, blue is frost. So every border lies where the ordinary picture has it. What those functions multiply in, such as grain and drifts, is left over as the sum of the three and is the brightness of the photograph.
-- One pass draws the ground, and one the screen. Buildings and people are not drawn again. The ground reads how far away the finished picture is and leaves out what stands behind something.
-- Dust slides off steep ground and lies on level ground, and young craters throw out what is below. So rock and ice show most on slopes, rims, and rays.
+- One pass draws the ground, and one the screen. In the first, buildings and people are drawn as holes, so what they cover is left to the finished picture. An earlier version compared the depth of the finished picture and painted over greenhouses that are only a few pixels high. Things are developed a little brighter than in the ordinary picture, or a town would sink into ground of the same gray.
+- Ice shows on slopes that face the cold, in hollows, on the floors and rims of craters, and where a young crater has thrown out what is below. Dust slides off steep ground. How much ice there is follows from the simulation. That it shows there first is what probes have found on Mars, and here it is a choice, because the simulation knows only one share for a whole region.
 - **What is chosen for display:** which small patches lie bare, and the finest relief. Both come from one field with shapes of all sizes, whose smallest ones are a few pixels wide at every distance. High spots are bare and hollows hold dust, and both throw light and shade. Without this relief, all colors looked like paint. Around a town and from orbit it is weaker, because there it would drown out houses, craters, and basins.
-- The light is white, with the real direction and shadows of the star. A low star is exposed as a photographer would. Under a high star, a part of the shading is done as if the light came lower from the same side, because maps are photographed that way. By night the brighter side of the sky lights the land far more than it really does, or the colors could not be told apart on a phone.
+- The light is white, with the real direction and shadows of the star. A low star is exposed as a photographer would. Under a high star, a part of the shading is done as if the light came lower from the same side, because maps are photographed that way. By night the brighter side of the sky lights the land far more than it really does, or the colors could not be told apart on a phone. What is brightest is held back, as film does it, and colors are stretched further, so that frozen air stays ivory and brighter than dust. A test compares the kinds of ground after this step.
 - From far away a wall is a line around a hill and would look like a contour on a map, so there most of it gives way to the ground behind it.
 - Cracks between plates of ice are ice.
-- In the clouds, the deck takes on some blue where droplets are the water supply, by the same scale. Otherwise it stays graphite.
+- A world of clouds has no ground, and the pass that draws the air draws its deck. So the last pass gives the deck its color: blue where droplets are the water supply, by the same scale, and otherwise graphite.
 - A little noise lies over the ground, as in every stretched photograph.
 - Smog before the sky is darkened. This eye sees through it to the ground, and it would shine like a lamp around it.
 - The picture first fades to a gray photograph. Then its light goes over, and the colors rise.
@@ -47,12 +49,15 @@ An eye for the ground. Its model is the enhanced-color photograph of a probe: a 
 
 - **Patches cut out of noise at a threshold** read as camouflage, from orbit and above the town.
 - **Filled basins with sharp shores** in the design made ice look like an ocean and rock like a map of treasure.
+- **Noise whose sizes all lie along the same axes** showed its grid and looked like canvas or fur. Each size now lies at another angle.
+- **Holding back bright ground by night** made frozen air darker than dust. The test looked only at the palette and stayed green.
+- **Mixing blue ice and ivory air** gives gray. On a frozen sea, each has its own patches.
 - **Finding lamps by their hue** made Titan's whole heap a lamp, because under an orange sky everything is warm. What counts now is how much warmer a place is than its surroundings.
 
 ## Consequences
 
-- While the eye is open, the ground is drawn a second time, and one more pass over the picture follows. Shut, it costs nothing.
-- The ground program reads 10 textures and the last pass 5. A pixel of open ground reads up to 24 more texels than the ordinary ground, for the field and its relief. How smoothly this runs on a real graphics card has not been measured.
+- While the eye is open, the ground and all buildings are drawn a second time, and one more pass over the picture follows. Buildings cost as many draw calls as in the ordinary picture, with a much shorter program. Shut, it costs nothing.
+- The ground program reads 9 textures, that of things at most 9, and the last pass 5. A pixel of open ground reads up to 28 more texels than the ordinary ground, for the field and its relief. How smoothly this runs on a real graphics card has not been measured.
 - `Sight.look` is new, so that this eye also works where nobody lives.
 - A colony changes little here: its ways, and the ground that reactors keep free of frozen air.
 - `ground.ts` repeats three rules of `look.ts` that are private there: frost of water, frost of air, and rock in the basins. Tests compare the first two with the ordinary picture.
