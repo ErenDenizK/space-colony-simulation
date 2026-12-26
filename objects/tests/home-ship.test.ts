@@ -1,0 +1,137 @@
+import { Box3, Color, MeshStandardMaterial, Vector3 } from 'three';
+import { describe, expect, it } from 'vitest';
+import type { BuildContext, ParameterValues } from '../src/contract';
+import { createRandom } from '../src/kit/random';
+import { SurfaceKit } from '../src/kit/surfaces';
+import { Shape } from '../src/objects/home-ship/cloak';
+import { definition, describeShip, PIECES } from '../src/objects/home-ship/index';
+import {
+  airIn,
+  AIR_PER_PERSON,
+  bedsOf,
+  cloakHeight,
+  CLOAKS,
+  COMMONS,
+  HOLD,
+  loadingOf,
+  SHIP_SIZES,
+  shipFor,
+  shipParts,
+  SHIPS,
+  type ShipPlan,
+  type ShipSize,
+  TENT,
+} from '../src/objects/home-ship/plan';
+
+const SLOW_MILLISECONDS = 120_000;
+
+function build(values: ParameterValues) {
+  const world = { worldDust: { value: new Color(0.5, 0.3, 0.2) }, worldDustiness: { value: 1 } };
+  const context: BuildContext = {
+    surfaces: new SurfaceKit(world, new MeshStandardMaterial()),
+    random: createRandom(7),
+    nightness: 1,
+    footing: 'soil',
+  };
+  const initial = Object.entries(definition.parameters ?? {}).map(
+    ([name, { initial }]) => [name, initial] as const,
+  );
+  return definition.build(context, { ...Object.fromEntries(initial), ...values });
+}
+
+describe('sizes of the ship', () => {
+  it.each(SHIP_SIZES)('has a bed and air to breathe for a crew of %s', (size) => {
+    expect(bedsOf(size)).toBeGreaterThanOrEqual(size);
+    expect(airIn(size) / size).toBeGreaterThan(AIR_PER_PERSON * 0.95);
+  });
+
+  it('gives each crew the smallest one with a bed for everybody', () => {
+    expect([5, 12, 13, 40, 41, 80, 81, 500].map(shipFor)).toEqual([
+      12, 12, 36, 36, 80, 80, 200, 200,
+    ]);
+  });
+
+  it('has cloth that goes on where the piece below it ends', () => {
+    const [large, small] = [COMMONS.large, COMMONS.small];
+    expect(large.to).toBeCloseTo(CLOAKS.wide.from);
+    expect(small.to).toBeCloseTo(CLOAKS.narrow.from);
+    expect(CLOAKS.wide.to).toBeCloseTo(CLOAKS.narrow.from);
+  });
+
+  it('keeps its hull and its cabins in place while the load goes and the cloth gets old', () => {
+    const placesOf = (unloaded: number, worn: boolean): string[] =>
+      shipParts(80, { unloaded, worn }).map(({ at }) => at.join());
+    expect(placesOf(1, true)).toEqual(placesOf(0, false));
+  });
+
+  it('puts the load down clear of the ramp and of its own feet', () => {
+    for (const size of SHIP_SIZES) {
+      const { from, to, crates } = loadingOf(size);
+      expect(from[1]).toBe(size === 12 ? 0 : HOLD.floor);
+      expect(to[1]).toBe(0);
+      for (const [x, , z] of crates) expect(Math.hypot(x - to[0], z - to[2])).toBeGreaterThan(1.4);
+    }
+  });
+});
+
+/** Smallest distance of a line to the cloth of any cloak of a ship. */
+function clearance(size: ShipSize, from: Vector3, to: Vector3): number {
+  const { towers }: ShipPlan = SHIPS[size];
+  const distances = towers.flatMap(({ x, z, ring, common, cloaks }) => {
+    const shape =
+      size === 12
+        ? new Shape(TENT.from, TENT.to, TENT.lobes)
+        : new Shape(COMMONS[common].from, CLOAKS[cloaks.at(-1)!].to, 20);
+    return Array.from({ length: 201 }, (_, i) => {
+      const at = from.clone().lerp(to, i / 200);
+      const y = at.y - ring;
+      if (y < 0 || y > shape.height) return Infinity;
+      const middle = shape.middle(y);
+      return Math.hypot(at.x - x - middle.x, at.z - z - middle.z) - shape.radius(y);
+    });
+  });
+  return Math.min(...distances);
+}
+
+describe('what the ship tells the page', () => {
+  it.each([0, 1, 2, 3])(
+    'has windows for its rooms, and a way in that ends on the ground: ship %s',
+    async (crew) => {
+      const { root, motions } = await build({ crew, piece: PIECES.indexOf('hull') });
+      const { rooms, outside, entry, ropes } = describeShip(root);
+      expect(rooms.flatMap(({ lamps }) => lamps).length + outside.length).toBeLessThanOrEqual(8);
+      for (const { mesh, lamps, panes } of rooms) {
+        expect(root.getObjectByName(mesh), mesh).toBeDefined();
+        expect(lamps.length).toBeGreaterThan(0);
+        if (mesh !== 'lock') expect(panes.length).toBeGreaterThan(0);
+      }
+      // Frames and lids of windows reach half a meter out of the cloth.
+      expect(ropes.length).toBeGreaterThan(0);
+      for (const { from, to } of ropes)
+        expect(clearance(SHIP_SIZES[crew]!, from, to), String(to.toArray())).toBeGreaterThan(0.55);
+      expect(entry!.threshold.y).toBeCloseTo(HOLD.floor, 1);
+      expect(motions).toHaveProperty('door');
+      expect(new Box3().setFromObject(root).min.y).toBeLessThan(0.01);
+    },
+    SLOW_MILLISECONDS,
+  );
+
+  it.each(['wide', 'narrow'] as const)(
+    'has a window, a lamp, and a place to look out for each cabin: %s',
+    async (name) => {
+      const { root } = await build({ piece: PIECES.indexOf(name) });
+      const { rooms } = describeShip(root);
+      expect(rooms).toHaveLength(CLOAKS[name].decks.reduce((sum, { cabins }) => sum + cabins, 0));
+      rooms.forEach(({ mesh, lamps, panes, spots }, i) => {
+        expect(mesh).toBe(`cabin${i}`);
+        expect([lamps.length, spots.length]).toEqual([1, 1]);
+        expect(panes.length).toBeGreaterThan(0);
+      });
+      // Its foot is its origin, and the next piece stands on its upper edge.
+      const box = new Box3().setFromObject(root);
+      expect(box.min.y).toBeGreaterThan(-0.3);
+      expect(box.max.y).toBeGreaterThan(cloakHeight(CLOAKS[name]) - 0.1);
+    },
+    SLOW_MILLISECONDS,
+  );
+});

@@ -14,6 +14,7 @@ import {
   weedRack,
   wreckBuoy,
 } from './deck-things.ts';
+import { SHIP_OBJECTS, type ShipKind } from './home-ship.ts';
 import { GROWN_IDS, HOUSES } from './homes.ts';
 import { designedModel, versionsOf } from './library.ts';
 import type { ObjectModel } from './model.ts';
@@ -32,6 +33,7 @@ import type { SuitedModel } from '../suits.ts';
 
 /** Things that belong to a settlement without being simulated structures. */
 export type SceneryKind =
+  | ShipKind
   | 'platform'
   | 'gangway'
   | 'pulpit'
@@ -138,6 +140,10 @@ export const CATALOG: Record<ObjectKind, CatalogEntry> = {
   mast: designed('antenna'),
   'landing-pad': designed('landing-pad'),
   'landing-ship': designed('ship'),
+  // The ship that people live in until their houses stand, in pieces. See `home-ship.ts`.
+  'home-ship': designed(...SHIP_OBJECTS['home-ship']),
+  'home-ship-cabins': designed(...SHIP_OBJECTS['home-ship-cabins']),
+  'home-ship-load': designed(...SHIP_OBJECTS['home-ship-load']),
   person: {
     variants: RESIDENTS.length,
     create: (variant) => ({ ...designedModel(`resident-${variant}`), hosted: true }),

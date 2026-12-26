@@ -45,6 +45,7 @@ function dress(
   { parts, veils, piece }: Made,
   { surfaces, footing }: BuildContext,
   wear: number,
+  isWhole: boolean,
 ): Group {
   const root = new Group();
   const leaf: Leaf | undefined = piece.entry?.leaf;
@@ -86,7 +87,7 @@ function dress(
     } else if (name === 'contact') root.add(contactMesh(parts));
     else throw new Error(`No material for ${name}`);
   }
-  for (const mesh of veils.meshes(surfaces, WARM, 2.4)) root.add(mesh);
+  for (const mesh of veils.meshes(surfaces, WARM, 2.4, isWhole)) root.add(mesh);
   if (leaf) root.add(leaf.hinge);
   descriptions.set(root, piece);
   return root;
@@ -125,9 +126,10 @@ export const definition: ObjectDefinition = {
     const cargo = Math.round(values.cargo ?? 0);
     const wear = values.wear ?? 0;
     const { random } = context;
+    const piece = PIECES[Math.round(values.piece ?? 0)] ?? 'whole';
     const make = (build: Build, at = new Vector3()): Group => {
       const made = { parts: new PartBin(), veils: new Veils() };
-      const root = dress({ ...made, piece: build(made) }, context, wear);
+      const root = dress({ ...made, piece: build(made) }, context, wear, piece === 'whole');
       root.position.copy(at);
       return root;
     };
@@ -149,18 +151,18 @@ export const definition: ObjectDefinition = {
         ),
         outside: [],
         entry: null,
+        ropes: [],
       });
     const load: Build = ({ parts, veils }) => {
       if (size === 12) {
         addYard(parts, Math.min(cargo, YARD_STEPS - 1), random);
-        return { rooms: [], outside: [], entry: null };
+        return { rooms: [], outside: [], entry: null, ropes: [] };
       }
       const lamp = addCargo(parts, veils, cargo, random);
       const spots = cargoSpots(cargo);
       const room = { mesh: 'hold', shines: 'holdlamps', lamps: [lamp], panes: [], spots };
-      return { rooms: [room], outside: [], entry: null };
+      return { rooms: [room], outside: [], entry: null, ropes: [] };
     };
-    const piece = PIECES[Math.round(values.piece ?? 0)] ?? 'whole';
     if (piece === 'wide' || piece === 'narrow') return { root: make(berths(piece)) };
     if (piece === 'cargo') return { root: make(load) };
     const root = make(hull(size));

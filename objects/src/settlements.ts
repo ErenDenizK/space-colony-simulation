@@ -147,6 +147,25 @@ export const SETTLEMENTS: Record<string, Settlement> = {
       street: { position: [13.5, 1.75, 5.6], target: [-4, 2.1, 1], fovDegrees: 58 },
     },
   },
+  arrival: {
+    title: 'The ship that everybody still sleeps in, and the first house',
+    setting: 'night',
+    radiusMeters: 44,
+    placements: [
+      { object: 'home-ship', x: -9, z: -8, turnDegrees: 6, seed: 7, values: { cargo: 2 } },
+      { object: 'house', x: 16, z: 1, turnDegrees: -22, seed: 1 },
+      { object: 'solar-field', x: 26, z: -26, turnDegrees: -10, seed: 1 },
+      { object: 'battery-bank', x: 13, z: -20, turnDegrees: -16, seed: 2 },
+      { object: 'rover', x: -17.5, z: 9.5, turnDegrees: 62, seed: 2, values: { load: 0.9 } },
+      { object: 'person', x: -9.4, z: 7.6, turnDegrees: 160, seed: 2, values: { accent: 1 } },
+      { object: 'person', x: 3.4, z: 8.2, turnDegrees: 235, seed: 4, values: { pose: 1 } },
+    ],
+    shots: {
+      wide: { position: [6, 2.2, 44], target: [2, 11.5, -6], fovDegrees: 46 },
+      street: { position: [9, 1.7, 17], target: [-7.6, 7.2, -4], fovDegrees: 58 },
+      far: { position: [50, 9, 165], target: [4, 12, -8], fovDegrees: 20 },
+    },
+  },
 };
 
 export const SETTLEMENT_IDS: readonly string[] = Object.keys(SETTLEMENTS);

@@ -23,11 +23,20 @@ export interface MastOptions {
   brackets?: { heights: readonly number[]; reach: number };
 }
 
-/** Two dark rails with a ladder between them. Everything that people sleep in hangs from its head. */
+/** A rope from the masthead to the tip of a rib. */
+export interface Rope {
+  from: Vector3;
+  to: Vector3;
+}
+
+/**
+ * Two dark rails with a ladder between them. Everything that people sleep in hangs from its head.
+ * Returns the ropes that hold the canopy, which have to stay clear of the cloth.
+ */
 export function addMast(
   parts: PartBin,
   { at, top, stays, sideStays, jibShare = 1, brackets }: MastOptions,
-): void {
+): Rope[] {
   const turn: [number, number, number] = [0, BELLY_ANGLE, 0];
   const box = (
     size: [number, number, number],
@@ -128,14 +137,15 @@ export function addMast(
   const king = at(0, top + 1.5, -0.05);
   parts.add('hard', rod(at(0, top, -0.05), king, 0.05, 7), PALETTE.shellDark);
   parts.add('canvas', rod(king, jib, 0.02, 5), PALETTE.webbing);
-  for (const [from, list] of [
-    [jib, stays],
-    [arm, sideStays],
-  ] as const)
-    for (const to of list) {
-      parts.add('canvas', rod(from, to, 0.028, 5), PALETTE.webbing);
-      const along = from.clone().sub(to).normalize();
-      const screw = (meters: number): Vector3 => to.clone().addScaledVector(along, meters);
-      parts.add('fittings', rod(screw(0.25), screw(0.75), 0.045, 7), PALETTE.fitting);
-    }
+  const ropes = [
+    ...stays.map((to): Rope => ({ from: jib, to })),
+    ...sideStays.map((to): Rope => ({ from: arm, to })),
+  ];
+  for (const { from, to } of ropes) {
+    parts.add('canvas', rod(from, to, 0.028, 5), PALETTE.webbing);
+    const along = from.clone().sub(to).normalize();
+    const screw = (meters: number): Vector3 => to.clone().addScaledVector(along, meters);
+    parts.add('fittings', rod(screw(0.25), screw(0.75), 0.045, 7), PALETTE.fitting);
+  }
+  return ropes;
 }

@@ -206,7 +206,7 @@ function addLid(parts: PartBin, port: Port, room: string, paint: Color, raised: 
   );
   for (const side of [-1, 1])
     parts.add(
-      'fittings',
+      'hard',
       rod(
         space(side * (w / 2 - 0.03), -height * 0.1, 0.01),
         onLid(side * (w / 2 - 0.03), -h * 0.18, 0),

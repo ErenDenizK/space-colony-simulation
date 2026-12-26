@@ -10,7 +10,7 @@ import { MovedBin, outward, Shape } from './cloak';
 import { addCommon, type CommonPlan } from './common';
 import { addGate, addHold, addRingBeams, type Entry, GATE } from './hold';
 import { addPod, type PodPlan } from './legs';
-import { addMast, mastSpace } from './mast';
+import { addMast, mastSpace, type Rope } from './mast';
 import {
   BELLY,
   BELLY_ANGLE,
@@ -48,6 +48,8 @@ export interface Piece {
   /** Lamps that shine on the ship from outside. */
   outside: Vector3[];
   entry: Entry | null;
+  /** What holds the canopies. */
+  ropes: Rope[];
 }
 
 interface Crew {
@@ -262,18 +264,19 @@ function addTall(crew: Crew): Piece {
     // The first bay that people cut up for patches was one that nobody sees from the ramp.
     cut: wear > 0.5 ? [1] : [],
   });
-  addMast(parts, {
+  const ropes = addMast(parts, {
     at: mastSpace(place.x, place.z),
     top: place.top,
     brackets: { heights: [1.7, 3.8, 5.8], reach: 0.4 },
     // None of them hangs in front of the large window.
-    stays: [raised[1]!, raised[3]!],
+    stays: [raised[3]!, raised[4]!],
     sideStays: [raised[0]!],
   });
   return {
     rooms: [room, lockRoom(entry)],
     outside: [entry.outside, v(HOLD.door.x, HOLD.top - 0.2, HOLD.depth / 2 + 0.7)],
     entry,
+    ropes,
   };
 }
 
@@ -342,7 +345,7 @@ function addBeside(crew: Crew): Piece {
     ribs: fan(2.8, 3.95, 3, () => [6.2, 0.95]),
     cut: wear > 0.5 ? [1] : [],
   });
-  addMast(parts, {
+  const ropes = addMast(parts, {
     at: mastSpace(place.x, place.z),
     top: place.top,
     stays: [raised[2]!, raised[4]!],
@@ -355,6 +358,7 @@ function addBeside(crew: Crew): Piece {
       v(hold.x + NARROW_HOLD.door.x, HOLD.top - 0.2, HOLD.depth / 2 + 0.7),
     ],
     entry: gate.entry,
+    ropes,
   };
 }
 
@@ -418,7 +422,7 @@ function addParasol(crew: Crew): Piece {
     ]),
     cut: wear > 0.5 ? [9] : [],
   });
-  addMast(parts, {
+  const ropes = addMast(parts, {
     at: mastSpace(place.x, place.z),
     top: place.top,
     jibShare: 0.8,
@@ -446,6 +450,7 @@ function addParasol(crew: Crew): Piece {
     ],
     outside: [gate.entry.outside],
     entry: gate.entry,
+    ropes,
   };
 }
 
@@ -508,7 +513,7 @@ function addWings(crew: Crew): Piece {
     ribs: fan(-0.2, 0.78, 3, () => [7, third.ring + 3.1]),
     brace: bracesOn(third, COMMONS.small.to - 0.72, third.ring + 2.28, [[0.3, 0.36]]),
   });
-  addMast(parts, {
+  const ropes = addMast(parts, {
     at: mastSpace(second.x, second.z),
     top: second.top,
     stays: [front[2]!, front[4]!],
@@ -519,6 +524,7 @@ function addWings(crew: Crew): Piece {
     rooms: [...rooms, lockRoom(gate.entry)],
     outside: [gate.entry.outside],
     entry: gate.entry,
+    ropes,
   };
 }
 

@@ -193,7 +193,7 @@ export function addBerths(
       ...[...ports.map(({ port }) => port), ...commonPorts].map(({ solid }) => solid),
       ...(common?.solids ?? []),
     ],
-    ports: new Set([...ports.map(({ port }) => port), ...commonPorts].map(({ lobe }) => lobe)),
+    ports: [...ports.map(({ port }) => port), ...commonPorts],
     wear,
     random,
   });

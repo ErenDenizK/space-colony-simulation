@@ -94,22 +94,40 @@ interface Patch {
   color: Color;
 }
 
-function patchesOf(shape: Shape, { wear, random }: CloakWear, ports: ReadonlySet<number>): Patch[] {
-  const count = wear > 0.5 ? Math.round(shape.height * 0.9) : 1;
-  const colors = [PALETTE.ballast, PALETTE.linen, blend(PALETTE.canvas, PALETTE.canvasSoil, 0.5)];
+/** Where an opening stands in a cushion. */
+export interface Hole {
+  lobe: number;
+  y: number;
+  height: number;
+}
+
+/** Cloth from later years: other rolls, dyed with what there was, and faded since. */
+const LATER: readonly Color[] = [
+  PALETTE.linen,
+  blend(PALETTE.canvas, PALETTE.ballast, 0.8),
+  blend(PALETTE.canvas, PALETTE.clay, 0.3),
+  blend(PALETTE.canvas, PALETTE.ink, 0.28),
+  blend(PALETTE.canvas, PALETTE.leaf, 0.3),
+];
+
+function patchesOf(shape: Shape, { wear, random }: CloakWear, holes: readonly Hole[]): Patch[] {
+  const count = Math.max(1, Math.round(shape.height * 2 * wear));
   const patches: Patch[] = [];
   for (let i = 0; i < count; i += 1) {
     const lobe = Math.floor(random() * shape.lobes);
-    const low = 0.4 + random() * (shape.height - 2.4);
-    const high = low + 0.5 + random() * 0.7;
-    if (!ports.has(lobe))
-      patches.push({
-        lobe,
-        low,
-        high,
-        width: 0.45 + random() * 0.2,
-        color: colors[i % colors.length]!,
-      });
+    const low = 0.3 + random() * (shape.height - 2);
+    const high = low + 0.4 + random() ** 2 * 1.1;
+    const width = 0.4 + random() * 0.32;
+    const color = LATER[wear > 0.5 ? i % LATER.length : 1]!;
+    const isFree = [
+      ...holes.map(({ y, height, ...hole }) => ({
+        lobe: hole.lobe,
+        low: y - height / 2 - 0.3,
+        high: y + height / 2 + 0.3,
+      })),
+      ...patches,
+    ].every((other) => other.lobe !== lobe || other.high < low || other.low > high);
+    if (isFree) patches.push({ lobe, low, high, width, color });
   }
   return patches;
 }
@@ -118,9 +136,9 @@ export interface CloakOptions extends CloakWear {
   shape: Shape;
   /** Heights of the floors, where a belt presses the cloth against a ring. */
   belts: readonly number[];
-  /** Openings that stand in the cloth, and the cushions that have one. */
+  /** What stands in the cloth, and those of them that are windows. */
   solids: readonly Solid[];
-  ports: ReadonlySet<number>;
+  ports: readonly Hole[];
   /** Below 1 for a piece that stands farther from the eye. */
   detail?: number;
 }
@@ -149,12 +167,21 @@ export function addCloak(parts: PartBin, options: CloakOptions): Skin {
       const lobe = Math.min(lobes - 1, Math.floor(t * lobes));
       const row = seams.findLastIndex((y) => y <= s * height + 0.01);
       const roll = rolls[(lobe + row * lobes) % rolls.length]!;
-      const cloth = blend(PALETTE.canvas, PALETTE.canvasSoil, 0.04 + (0.1 + 0.22 * wear) * roll);
+      // Every eighth cushion or so has been sewn anew by the time the ship is old.
+      const isLater = wear > 0.5 && (roll * 37) % 1 < 0.13;
+      const base = isLater ? LATER[Math.floor(roll * 1000) % LATER.length]! : PALETTE.canvas;
+      const cloth = blend(base, PALETTE.canvasSoil, 0.04 + 0.1 * roll + wear * (0.1 + 0.24 * roll));
       // Water that ran down from the belts has left a paler and a darker side.
       const run = 0.5 + 0.5 * Math.sin(point.x * 9 + point.z * 7 + lobe);
       const below =
         1 - smoothstep(0, 0.8, seams[Math.min(seams.length - 1, row + 1)]! - s * height);
-      return blend(cloth, PALETTE.canvasSoil, wear * 0.3 * run * below);
+      // Dust gathers on the frames of windows, and rain or frost carries it down from there.
+      const streaks = ports.map((hole) => {
+        const under = hole.y - hole.height / 2 - s * height;
+        return hole.lobe === lobe && under > 0 ? run * (1 - smoothstep(0.1, 2, under)) : 0;
+      });
+      const stain = Math.max(0.3 * run * below, 0.45 * Math.max(0, ...streaks));
+      return blend(cloth, PALETTE.canvasSoil, wear * stain);
     },
   });
   skin.addTo(solids.length > 0 ? new TrimmingBin(parts, solids) : parts);
@@ -257,7 +284,7 @@ export function addRing(
     const angle = shape.angle((i + 0.5) / clamps);
     const at = middle.clone().addScaledVector(outward(angle), shape.radius(y) + out);
     parts.add(
-      'fittings',
+      'hard',
       softBox([0.1, height * 1.15, 0.05], [at.x, y, at.z], 0.004, [0, angle, 0]),
       PALETTE.steel,
     );
@@ -278,7 +305,7 @@ export function addLacing(parts: PartBin, shape: Shape, pitch = 0.42): void {
         .addScaledVector(across, 0.33)
         .addScaledVector(new Vector3(BELLY.x, 0, BELLY.z), 0.2);
       eyes.push(cloth, rail);
-      parts.add('fittings', softBox([0.06, 0.06, 0.06], cloth.toArray(), 0.004), PALETTE.steel);
+      parts.add('hard', softBox([0.06, 0.06, 0.06], cloth.toArray(), 0.004), PALETTE.steel);
     }
     parts.add('canvas', rope(eyes, 0.016, 4), PALETTE.rope);
   }

@@ -81,7 +81,7 @@ export interface LabShot {
    * that person would on this world, and arrives there at the moment of the picture.
    */
   stand?: (Pick<Placement, 'kind'> &
-    Partial<Pick<Staged, 'variant' | 'heading' | 'scale' | 'motion' | 'walks'>> & {
+    Partial<Pick<Staged, 'variant' | 'heading' | 'scale' | 'motion' | 'walks' | 'up' | 'dark'>> & {
       at: [x: number, z: number];
     })[];
   /** An eye close to the first thing of a kind, or to the target house, in the space of that thing. */

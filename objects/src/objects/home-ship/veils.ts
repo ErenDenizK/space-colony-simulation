@@ -48,9 +48,14 @@ export class Veils {
     for (const { geometry } of this.groups.get(group) ?? []) geometry.translate(x, y, z);
   }
 
-  /** One mesh for each group. `strength` is the light of the brightest place. */
-  meshes(surfaces: SurfaceKit, light: Color, strength: number): Mesh[] {
-    return [...this.groups].map(([name, pieces]) => {
+  /**
+   * One mesh for each group, or a single one where no lamp ever goes out. `strength` is the light of
+   * the brightest place.
+   */
+  meshes(surfaces: SurfaceKit, light: Color, strength: number, isSingle = false): Mesh[] {
+    const all = [...this.groups.values()].flat();
+    const groups = isSingle && all.length > 0 ? [['veils', all] as const] : this.groups;
+    return [...groups].map(([name, pieces]) => {
       const data = new Uint8Array(STEPS * pieces.length * 4);
       pieces.forEach(({ geometry, color }, row) => {
         const uv = geometry.getAttribute('uv');

@@ -45,7 +45,7 @@ export function addCommon(parts: PartBin, veils: Veils, plan: CommonPlan): Commo
     shape,
     belts: [],
     solids: [...ports.map(({ solid }) => solid), ...solids],
-    ports: new Set(ports.map(({ lobe }) => lobe)),
+    ports,
     wear,
     random,
   });
