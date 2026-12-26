@@ -3,14 +3,14 @@
  * film, the year, and the century as one short line. What has been lived is bright, told moments
  * are marks, and what is still to come stays dark, because nobody knows it.
  *
- * When a hand comes to the years, the line rises out of its row and unfolds, and over it stands
- * everybody who ever lived here, each as one light. The row says what the hand points at. The keys
- * never move.
+ * When a hand comes to the years, the line rises out of its row and stretches to both sides, and out
+ * of it grows everybody who ever lived here, each as one light. The row says what the hand points
+ * at. The glass is only as large as the years and the people that are known, and the keys never move.
  */
 
 import { DAYS_PER_YEAR } from '../../core/colony/types.ts';
+import { clamp, lerp, smoothstep } from '../../core/math.ts';
 import { make, svg } from '../dom.ts';
-import type { Fade } from '../frost/fade.ts';
 import { icon } from '../frost/icons.ts';
 import type { Pane } from '../frost/pane.ts';
 import { OPENING, Spring } from '../frost/spring.ts';
@@ -22,31 +22,37 @@ import type { Visit } from '../visit.ts';
 import { nextStep } from '../watching.ts';
 import { Film } from './film.ts';
 import { HandOnStrip } from './hand-on-strip.ts';
-import { knownOf } from './meaning.ts';
-import { key, mark, say } from './parts.ts';
+import { knownOf, yearOf } from './meaning.ts';
+import { key, mark } from './parts.ts';
 import { BAR, EDGE, isNarrow, type Room } from './room.ts';
+import { Sentence } from './sentence.ts';
 import { Strip, between, type Frame, type Meant } from './strip.ts';
 
+/** Room beside the line: from the left edge of the sign to play, and for the point at the end. */
+const BEFORE = 12;
+const AFTER = 14;
 /** Width of the row at rest, in pixels, and where the line lies in it. */
 const WIDTH = 288;
-const REST: Frame = { first: 158, last: 274, line: BAR / 2 };
-/** The most that the lights take in width, and their height for one future and for two. */
+const REST: Frame = { first: 158, last: WIDTH - AFTER, line: BAR / 2 };
+/** The least width when it has unfolded, which a sentence needs, and the most. */
+const NARROWEST = 400;
 const WIDEST = 620;
+/** Share of the century that has been seen when the glass has all of its width, and its steps. */
+const WIDE_FROM = 0.5;
+const WIDER = 20;
+/** The most that the lights take in height, for one future and for two. */
 const HEIGHT = 64;
 const HEIGHT_OF_TWO = 104;
-/** Room beside the line when it has unfolded, over the row, and over the lights. */
-const SIDE = 20;
-const OVER_THE_ROW = 7;
-const OVER_THE_LIGHTS = 5;
+/** Height of the line when it has unfolded, and room over the lights. */
+const LINE = BAR + 7;
+const OVER_THE_LIGHTS = 6;
 /** What the keys in the lower middle need, from the middle of the window to the left. */
 const TOOLS = 43 + 14;
 /** Milliseconds that a hand rests on the years before they unfold, and is gone before they close. */
 const COMING = 70;
 const LEAVING = 180;
-/** Share of the way from which on the years lie still enough under a hand to say one of them. */
-const STILL = 0.95;
-/** Height of one line of words, in pixels. Two of them have to keep off the edge of the glass. */
-const LINE_HEIGHT = 14;
+/** Share of the way from which on there is room for the words. */
+const ROOM_FOR_WORDS = 0.8;
 const SPEED_NAMES = ['Slow', 'Three times faster', 'Nine times faster'] as const;
 
 export class Years {
@@ -57,24 +63,22 @@ export class Years {
   private readonly bar: HTMLElement;
   private readonly playKey: HTMLButtonElement;
   private readonly speeds: HTMLButtonElement[];
-  private readonly year = make('b');
   private readonly slider: HTMLInputElement;
   private readonly strip: Strip;
   private readonly hand: HandOnStrip;
-  private readonly words = make('span');
-  private readonly who = make('span', { class: 'who' });
-  private readonly told = make('p', { class: 'told' }, this.words, this.who);
-  private readonly telling: Fade;
+  private readonly sentence: Sentence;
 
   private content: TimelineContent | null = null;
   /** The latest day that has been lived. What comes after stays unknown. */
   private seen = 0;
   /** What the hand points at, while it is on the years. */
   private meant: Meant | null = null;
+  /** Whether the row has not said it yet. */
+  private isUnsaid = false;
   /** How far the line has unfolded, on the same spring as the glass around it. */
   private readonly unfolding = new Spring(0, OPENING);
-  /** Whether the row says what the hand points at, and not the day that is shown. */
-  private tells = false;
+  /** Width that it has when it is open. It is chosen on the way, and then no year moves any more. */
+  private openWidth = NARROWEST;
   /** Whether it should be open, and since when. */
   private wish = { isOpen: false, since: 0 };
 
@@ -103,6 +107,7 @@ export class Years {
     });
     this.strip = new Strip(visit.view.calm);
     this.film = new Film(room, visit, play, () => this.line);
+    this.sentence = new Sentence(room);
     this.bar = make(
       'div',
       { class: 'years' },
@@ -121,10 +126,9 @@ export class Years {
           act: () => this.film.start(),
         }),
       ),
-      make('span', { class: 'year' }, 'Year ', this.year),
-      this.told,
+      this.sentence.year,
+      this.sentence.words,
     );
-    this.telling = room.fade(this.told, 0);
     this.pane = room.pane('piece');
     this.pane.node.setAttribute('role', 'group');
     this.pane.node.setAttribute('aria-label', 'Time');
@@ -149,6 +153,7 @@ export class Years {
   }
 
   settle(): void {
+    this.openWidth = this.width;
     this.takeSize();
     this.film.settle();
     if (this.content) this.pane.stand(this.place);
@@ -210,12 +215,15 @@ export class Years {
       this.pane.vanish();
       return;
     }
-    this.takeSize();
     this.strip.show(content, day, this.seen, this.visit.other?.question.label);
+    this.openWidth = this.width;
+    this.takeSize();
     if (this.pane.isOpen) return;
-    if (origin) {
-      const { left, top, width, height } = origin.getBoundingClientRect();
-      this.pane.open({ x: left + width / 2, y: top + height / 2, width, height }, this.place);
+    const glass = origin?.closest('.pane');
+    if (glass) {
+      // It parts from the end of the glass that was pressed, so the two never lie on each other.
+      const { left, top, height } = glass.getBoundingClientRect();
+      this.pane.open({ x: left, y: top + height / 2, width: 0, height }, this.place);
     } else this.pane.stand(this.place);
   }
 
@@ -225,8 +233,10 @@ export class Years {
     this.seen = Math.max(this.seen, day);
     this.film.write(day, this.seen);
     if (!this.film.isOn) this.strip.write(day, this.seen);
-    const years = Math.floor(day / DAYS_PER_YEAR);
-    if (!this.tells) say(this.year, String(years));
+    const years = yearOf(day);
+    this.sentence.show(years);
+    // A crowd that has grown needs a higher glass.
+    if (this.isOpen) this.takeSize();
     if (this.slider.value === String(years)) return;
     this.slider.value = String(years);
     mark(this.slider, 'aria-valuetext', `Year ${years}, ${peopleInWords(content.state, day)}`);
@@ -234,16 +244,18 @@ export class Years {
 
   /** Lets time pass. Runs for every picture, and does something only while something moves. */
   advance(now: number, seconds: number): void {
-    const { visit, wish, unfolding } = this;
+    const { visit, wish, unfolding, sentence } = this;
     // The page is told of a new day a few times in a second. The line goes on in every picture.
     if (visit.playing) this.writeDay(visit.day);
     // The glass moves on before this runs. What is asked for now begins with the next picture in
     // both, so the line never runs ahead of the glass that carries it.
-    if (unfolding.advance(seconds, 0.002)) this.unroll();
-    if (this.isOpen && !this.tells && unfolding.value > STILL) this.beginToTell();
-    const isAsked = this.meant !== null;
+    if (unfolding.advance(seconds, 0.002) || this.bloom !== this.strip.placed.bloom) this.unroll();
+    // Whoever pulls the short line goes on with it. Another year would jump under the hand.
+    const isAsked = this.meant !== null && (this.isOpen || !this.hand.pulls);
     if (isAsked !== wish.isOpen) this.wish = { isOpen: isAsked, since: now };
     else if (now - wish.since > (isAsked ? COMING : LEAVING)) this.unfold(isAsked);
+    this.tell();
+    sentence.advance();
     this.strip.advance(seconds);
     this.film.advance(now, seconds);
   }
@@ -255,9 +267,16 @@ export class Years {
     return this.content?.other ? HEIGHT_OF_TWO : HEIGHT;
   }
 
+  /** A young colony has few years and few people to show, and gets a small glass. */
   private get width(): number {
-    const room = isNarrow() ? innerWidth - 2 * EDGE : innerWidth / 2 - TOOLS - EDGE;
-    return Math.round(Math.min(WIDEST, room));
+    if (isNarrow()) return innerWidth - 2 * EDGE;
+    const most = Math.min(WIDEST, innerWidth / 2 - TOOLS - EDGE);
+    const width = lerp(NARROWEST, most, Math.min(1, this.strip.share / WIDE_FROM));
+    return Math.min(Math.floor(most), Math.ceil(width / WIDER) * WIDER);
+  }
+
+  private get open(): Frame {
+    return { first: BEFORE, last: this.openWidth - AFTER, line: LINE };
   }
 
   private get isOpen(): boolean {
@@ -267,30 +286,37 @@ export class Years {
   private unfold(isOpen: boolean): void {
     if (isOpen === this.isOpen) return;
     const { unfolding, visit } = this;
+    // One that is called back on its way keeps its width.
+    if (isOpen && unfolding.value < 0.1) this.openWidth = this.width;
     if (visit.view.calm) unfolding.jump(isOpen ? 1 : 0);
     else unfolding.aim(isOpen ? 1 : 0);
-    if (!isOpen) this.stopTelling();
     this.bar.classList.toggle('open', isOpen);
     this.takeSize();
+    this.hand.lookAgain();
   }
 
   /** Gives the glass its size, open or at rest, and the lights the room that they will have. */
   private takeSize(): void {
-    const { bar, strip, width } = this;
-    strip.lay(width - 2 * SIDE, this.height);
-    const height = BAR + OVER_THE_ROW + strip.rise + OVER_THE_LIGHTS;
-    bar.style.width = `${this.isOpen ? width : WIDTH}px`;
-    bar.style.height = `${this.isOpen ? height : BAR}px`;
-    bar.style.setProperty('--open-width', `${width}px`);
+    const { bar, strip, openWidth, isOpen } = this;
+    if (isOpen) strip.lay(this.open, this.height);
+    const { style } = bar;
+    style.width = `${isOpen ? openWidth : WIDTH}px`;
+    style.height = `${isOpen ? LINE + strip.rise + OVER_THE_LIGHTS : BAR}px`;
+    style.setProperty('--open-width', `${openWidth}px`);
     this.pane.measure();
     this.unroll();
   }
 
   /** Puts the line where it is on its way out of the row. */
   private unroll(): void {
-    const { value } = this.unfolding;
-    const open = { first: SIDE, last: this.width - SIDE, line: BAR + OVER_THE_ROW };
-    this.strip.place(between(REST, open, value), value);
+    this.strip.place(between(REST, this.open, this.unfolding.value), this.bloom);
+  }
+
+  /** How far the lights are up. They fill the glass as high as it is by now, and it never cuts them. */
+  private get bloom(): number {
+    const height = parseFloat(this.pane.node.style.height) - LINE - OVER_THE_LIGHTS;
+    const share = smoothstep(0, 0.4, this.unfolding.value);
+    return Number((share * clamp(height / this.strip.rise, 0, 1)).toFixed(3));
   }
 
   /** Where the line lies in the window, for the film that grows out of it. */
@@ -303,35 +329,22 @@ export class Years {
   // -------------------------------------------------------------------------
   // Pointing at a year
 
+  /** What was said is gone before the glass closes. */
   private mean(meant: Meant | null): void {
     this.meant = meant;
-    // What was said stays until the glass closes, and goes with it.
-    if (meant && this.tells) this.tell(meant);
-  }
-
-  /** The years have come to rest. Until now, another one was under the hand in every picture. */
-  private beginToTell(): void {
-    this.tells = true;
-    this.telling.come();
-    this.hand.lookAgain();
-    if (this.meant) this.tell(this.meant);
-  }
-
-  private stopTelling(): void {
-    this.tells = false;
-    this.telling.go();
-    this.strip.mean(null);
-    say(this.year, String(Math.floor(this.visit.day / DAYS_PER_YEAR)));
-  }
-
-  private tell(meant: Meant): void {
-    if (!this.content) return;
+    this.isUnsaid = meant !== null;
     this.strip.mean(meant);
-    const { year, words, who } = knownOf(this.content, this.seen, meant);
-    say(this.year, year);
-    say(this.words, words);
-    say(this.who, who);
-    this.told.classList.toggle('long', this.words.offsetHeight > LINE_HEIGHT);
+    if (meant) this.tell();
+    else this.sentence.stop();
+  }
+
+  /** Says what the hand points at, as soon as there is room for the words. */
+  private tell(): void {
+    const { content, meant, isUnsaid, unfolding } = this;
+    if (!isUnsaid || !content || !meant) return;
+    if (!this.isOpen || unfolding.value < ROOM_FOR_WORDS) return;
+    this.isUnsaid = false;
+    this.sentence.tell(knownOf(content, this.seen, meant));
   }
 
   /** Goes to the day on which somebody came, and to them. */

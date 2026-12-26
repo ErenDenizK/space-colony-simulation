@@ -11,7 +11,7 @@ import type { Meant, Strip } from './strip.ts';
 const TREMBLE = 3;
 
 export interface Doing {
-  /** Whether the years have unfolded. A finger that comes before only unfolds them. */
+  /** Whether the years unfold or have unfolded. A finger that comes before only unfolds them. */
   readonly isOpen: () => boolean;
   /** Whether a point of the surface belongs to the years. */
   readonly isOver: (event: PointerEvent) => boolean;
@@ -97,7 +97,7 @@ export class HandOnStrip {
   private look(x: number, y: number): Meant {
     const { left, bottom } = this.strip.node.getBoundingClientRect();
     this.at = { x, y };
-    const meant = this.strip.meaningOf(x - left, bottom - y);
+    const meant = this.strip.meaningOf(x - left, bottom - y, this.doing.isOpen());
     this.doing.mean(meant);
     return meant;
   }

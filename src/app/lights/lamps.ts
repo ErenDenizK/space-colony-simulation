@@ -22,7 +22,7 @@ import { dayOfComing, placeLights, shareOf, type Life, type Place } from './plac
 
 /** Somebody who lives here, and somebody who has been here, in the colors of `lights.css`. */
 const WINDOW: LampKind = { core: 0.95, glow: 2.6, haze: 0.1, shine: [2.3, 1.22, 0.48] };
-const EMBER: LampKind = { core: 0.8, glow: 1, haze: 0, shine: [0.3, 0.37, 0.52] };
+const EMBER: LampKind = { core: 0.8, glow: 1, haze: 0, shine: [0.38, 0.47, 0.67] };
 /** Whoever is known already and yet to come is an ember with this share of its light. */
 const TO_COME = 1 / 3;
 
@@ -36,8 +36,8 @@ const NARROW_WIDTH = 700;
  */
 const FULL_SIZE_GAP = NARROW_GAP;
 const LEAST_CORE = 0.7;
-/** Room before the first day, for the founders around it, and the least and most after the last. */
-const BEFORE = 16;
+/** Room before the first day, for the glow of the founders, and the least and most after the last. */
+const BEFORE = 9;
 const LEAST_AFTER = 10;
 const MOST_AFTER = 34;
 
@@ -68,8 +68,9 @@ export interface Span {
 }
 
 /**
- * Room on a strip before its first day and after its last one, for lights that stray from their day.
- * A light strays less in a low strip, so that one needs less room at the end.
+ * Room on a strip before its first day and after its last one. Nobody stands before the first day,
+ * so only the glow of a light needs room there. After the last one, lights stray from their day,
+ * and less so in a low strip.
  */
 export function sidesOf(height: number): { before: number; after: number } {
   return { before: BEFORE, after: Math.min(MOST_AFTER, LEAST_AFTER + height / 5) };
@@ -113,6 +114,8 @@ class Colony {
   private readonly left: Float64Array;
   private readonly comings: Order;
   private readonly leavings: Order;
+  /** How far from the axis the lights reach once the first, the first two, and so on have come. */
+  private readonly spreads: Float64Array;
   /** How strongly each window burns, and all embers. */
   private readonly strength: Float32Array;
   private readonly emberStrength: number;
@@ -134,6 +137,11 @@ class Colony {
     this.left = Float64Array.from(people, ({ end }) => end?.day ?? Infinity);
     this.comings = new Order(this.came);
     this.leavings = new Order(this.left);
+    let spread = 0;
+    this.spreads = Float64Array.from(this.comings.between(-Infinity, Infinity), (id) => {
+      spread = Math.max(spread, Math.abs(places[id]!.y));
+      return spread;
+    });
     const ownStrength = ({ id }: Life): number => strength * (0.6 + 0.8 * shareOf(id, 'lamp'));
     this.strength = Float32Array.from(people, ownStrength);
     this.emberStrength = strength;
@@ -177,6 +185,11 @@ class Colony {
     this.embers.fill(0);
     for (const id of this.comings.between(-Infinity, seen))
       this.approach(field, id, day, seen, Infinity);
+  }
+
+  /** How far from the axis the lights of those reach who came until a day. */
+  spreadOn(day: number): number {
+    return this.spreads[this.comings.between(-Infinity, day).length - 1] ?? 0;
   }
 
   /** Those whose light has to change between two days. Somebody can be in both lists. */
@@ -284,7 +297,7 @@ export class Lamps {
     }
     const { gap, places } = placeLights(people, {
       pixelsPerDay: this.pixelsPerDay,
-      left: -BEFORE,
+      left: 0,
       right: width - BEFORE,
       half: height / 2 / Math.max(1, people.length),
       gap: width < NARROW_WIDTH ? NARROW_GAP : GAP,
@@ -340,6 +353,11 @@ export class Lamps {
       least = away;
     });
     return light;
+  }
+
+  /** How far from their axis the known lights reach, in pixels. It tells nothing of later ones. */
+  get spread(): number {
+    return Math.max(0, ...this.colonies.map((colony) => colony.spreadOn(this.seenDay)));
   }
 
   /** Where somebody's light stands. */
