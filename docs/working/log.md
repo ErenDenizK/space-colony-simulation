@@ -13,6 +13,13 @@ An entry is a few lines: what happened, why, and what it cost or saved. Name the
 - **A shader that did not compile looked almost right.** A merge had brought one function twice, so the map of the ground stayed empty. The picture was only a little plain, and the tool reported nothing before its end. A script that compiles the shaders in a browser without a window takes 7 seconds, and a drawing took 8 minutes.
 - **The real shader on a flat plain is a good sketch.** The skin of the ground now has a preview that runs its own shader without a world. It answers in half a minute, so ten trials cost less than one picture of the town.
 - **Two faults had the wrong name.** The lid on the horizon was the town's own heap of soil, and the pale band below a mountain was a row of houses. Find out what a thing is before repairing what it looks like.
+## 2026-12-25: Towns above the clouds
+
+- **The preview showed deep clouds and the picture pale ones.** A small program had drawn the new deck first, with good shadows. In the real picture, mist that creeps over the ground was also drawn below a town that has no ground, and it filled 900 m of air. When a part looks right alone and wrong in place, look for what lies between it and the eye.
+- **The day that stood for calm weather was a storm.** All pictures for comparison came from year 60.0, and a storm blew then. Look up the weather of a date before tuning anything by it.
+- **A reason thinned out a hundred lines.** A net hung from every raft with works, because the rule was written per raft. The question "what is it for?" gave the right number at once: one for each water plant, and other things elsewhere.
+- **The ring of light was in the picture before anybody could see it.** It is centered on the shadow of the eye, and no view looked there. An effect that depends on where one stands needs a place to stand as well.
+
 ## 2026-12-25: A colony that lives by the calendar
 
 - **One question was answered in four places.** Whether a visitor looks at today was put together from the day, the years, and the followed life, each time a little differently. A reader with scripts found four faults behind it: a picture that jumped eleven years, a button that did something else than it said, news that nobody was told, and a step that pulled people away. One function answers now. If a second place needs the same condition, give it a name first.

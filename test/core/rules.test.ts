@@ -204,6 +204,55 @@ describe('a floating colony', () => {
     expect(structuresOf(state, 'workshop').length).toBeGreaterThan(workshops / 2);
     expect(structuresOf(state, 'house').length * 5).toBeGreaterThanOrEqual(living(state).length);
   });
+
+  /** Fills the water tanks until the platform is too heavy by this much. */
+  function overload(context: ReturnType<typeof landed>, kilograms: number): void {
+    const { stocks } = context.state;
+    const before = 1 / buoyancy(context);
+    stocks.water += 1000;
+    const lift = 1000 / (1 / buoyancy(context) - before);
+    stocks.water += lift / 0.92 + kilograms - lift / buoyancy(context);
+  }
+
+  it('throws a tonne of material away for a few kilograms, and no building', () => {
+    const context = landed('venus', 1);
+    const { state } = context;
+    state.stocks.material = 20_000;
+    overload(context, 50);
+    liftSystem.step(context);
+    expect(state.structures.filter(({ status }) => status === 'ruined')).toEqual([]);
+    expect(state.stocks.material).toBe(19_000);
+    expect(state.log.at(-1)!.text).toBe('The crew throws 1 tonne of building material overboard.');
+  });
+
+  it('throws scrap away that nobody can use, and keeps the rest until last', () => {
+    const ending = (scrap: number, tooHeavy: number, withWorkshops: boolean) => {
+      const context = landed('venus', 1);
+      const { state } = context;
+      state.stocks.material = 0;
+      state.stocks.scrap = scrap;
+      structuresOf(state, 'battery-bank')[0]!.status = 'broken';
+      if (!withWorkshops)
+        for (const { id } of structuresOf(state, 'workshop'))
+          state.structures[id]!.status = 'ruined';
+      const before = state.structures.filter(({ status }) => status === 'ruined').length;
+      overload(context, tooHeavy);
+      liftSystem.step(context);
+      const gone = state.structures.filter(({ timeline }) => timeline.at(-1)!.ending !== undefined);
+      expect(state.structures.filter(({ status }) => status === 'ruined')).toHaveLength(
+        before + gone.length,
+      );
+      return { scrap: Math.round(state.stocks.scrap), gone: gone.map(({ kind }) => kind) };
+    };
+    // Nobody will ever make parts of it, so it goes before a battery that somebody could repair.
+    expect(ending(30_000, 5_000, false)).toEqual({ scrap: 24_900, gone: [] });
+    // A few years of work for the workshops are worth more than a broken battery.
+    expect(ending(8_000, 2_000, true)).toEqual({ scrap: 8_000, gone: ['battery-bank'] });
+    // And what works is worth more than both.
+    const last = ending(8_000, 8_000, true);
+    expect(last.gone).toEqual(['battery-bank']);
+    expect(last.scrap).toBeLessThan(8_000);
+  });
 });
 
 describe('the landing', () => {

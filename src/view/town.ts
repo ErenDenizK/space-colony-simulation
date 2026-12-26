@@ -41,7 +41,7 @@ import { RandomStream } from '../core/random.ts';
 import { Copies, type Casters, type Copy, type ModelMaterials } from './copies.ts';
 import { Floor } from './floor.ts';
 import type { Flotilla } from './flotilla.ts';
-import { GroundMap, NOTHING } from './ground-map.ts';
+import { GroundMap, nearPatch, NOTHING } from './ground-map.ts';
 import { beamOf, KeptDepths, partsOf } from './kept-depths.ts';
 import type { Rgb } from './look.ts';
 import { isTakenApart, TONE_ROOM } from './marks.ts';
@@ -362,11 +362,15 @@ export class Town {
    * Brings the maps of this town up to date for an eye above ground of some height. Call `hold`
    * first.
    */
-  prepare(world: WorldData, eye: Pick<EyePose, 'position' | 'target'>, ground: number): void {
+  prepare(
+    world: WorldData,
+    eye: Pick<EyePose, 'position' | 'target' | 'fieldOfView'>,
+    ground: number,
+  ): void {
     // The skin runs over the shape below it.
     if (this.settled.isStale) this.floor.forget();
     // The ground throws shadows too, so it takes its shape first.
-    this.settled.prepare(eye.position, eye.target, ground);
+    this.settled.prepare(nearPatch(eye, ground));
     const isFirm = !world.look.cloudWorld && !world.look.landless;
     if (this.walksStale && isFirm) {
       this.walksStale = false;
