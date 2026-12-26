@@ -22,7 +22,7 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: node_modules/.cache/colony-objects
-          key: objects-${{ hashFiles('objects/src/**', 'buildings/**', 'tools/objects/**', 'src/view/objects/corners.ts') }}
+          key: objects-${{ hashFiles('objects/src/**', 'objects/recipes/**', 'buildings/**', 'tools/objects/**', 'src/view/objects/corners.ts') }}
           restore-keys: objects-
       - run: npm run typecheck
       - run: npm run lint
@@ -44,7 +44,7 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: node_modules/.cache/colony-objects
-          key: objects-${{ hashFiles('objects/src/**', 'buildings/**', 'tools/objects/**', 'src/view/objects/corners.ts') }}
+          key: objects-${{ hashFiles('objects/src/**', 'objects/recipes/**', 'buildings/**', 'tools/objects/**', 'src/view/objects/corners.ts') }}
           restore-keys: objects-
       - run: npx playwright install --with-deps chromium firefox webkit
       - run: npm run compare-engines
