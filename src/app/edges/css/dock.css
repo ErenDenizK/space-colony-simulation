@@ -8,8 +8,69 @@
   display: flex;
 }
 
+/* A planet is drawn as large as it can become, so it stays sharp when it rises. */
+.globe-key {
+  position: relative;
+  width: var(--key);
+}
+
+.globe-key > * {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+}
+
 .globe-key[aria-pressed='true'] {
   background: var(--press);
+}
+
+/* The one under the mouse rises out of the glass, over its edge. */
+.pane.choosing {
+  overflow: visible;
+}
+
+.rising {
+  position: relative;
+  z-index: 2;
+}
+
+.rising .globe-key:hover:not([aria-pressed='true']) {
+  background: none;
+}
+
+.pane.world-words {
+  --radius: 13px;
+}
+
+.told {
+  width: max-content;
+  max-width: 232px;
+  padding: 7px 12px 8px;
+  text-align: center;
+}
+
+.told b {
+  font-weight: 640;
+}
+
+.told p {
+  color: var(--quiet);
+  text-wrap: balance;
+}
+
+.flying {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 4;
+  pointer-events: none;
+}
+
+/* A century is being lived through: the days of this very planet fly by. */
+.passing {
+  gap: 9px;
+  padding: 0 14px 0 6px;
 }
 
 .key.main {

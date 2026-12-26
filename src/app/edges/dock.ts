@@ -8,6 +8,7 @@
 import type { Question } from '../../core/colony/questions.ts';
 import { DAYS_PER_YEAR } from '../../core/colony/types.ts';
 import { make } from '../dom.ts';
+import { Globe } from '../frost/globe.ts';
 import { icon, type IconName } from '../frost/icons.ts';
 import type { Pane, Place } from '../frost/pane.ts';
 import type { Play } from '../play/play.ts';
@@ -18,12 +19,14 @@ import { inHand } from './in-hand.ts';
 import { key, mark, say, show } from './parts.ts';
 import { BAR, EDGE, GAP, isNarrow, type Room } from './room.ts';
 import { TOOL_SIGNS, toolsOf, trayOf, type TrayName } from './trays.ts';
-import { WorldRow } from './worlds.ts';
+import { HOUR, WorldRow } from './worlds.ts';
 
 /** Days for which a deed stands beside the keys with the way to undo it. */
 const FRESH_DAYS = 3 * DAYS_PER_YEAR;
 /** Half of the width of the three keys, with the edge of the glass. */
 const HALF = 43;
+/** How often the small planet turns in a second while its century is worked out. */
+const TURNS = 0.5;
 
 export class Dock {
   readonly pane: Pane;
@@ -34,6 +37,11 @@ export class Dock {
   private readonly landKey: HTMLButtonElement;
   private readonly undoKey: HTMLButtonElement;
   private readonly landing: HTMLElement;
+  /** The chosen planet, whose days fly by while a century is worked out. */
+  private readonly turning = new Globe(18);
+  private readonly passing: HTMLElement;
+  private readonly passingWords = make('span');
+  private hour = HOUR;
 
   private readonly keys: Record<TrayName, HTMLButtonElement>;
   private readonly drawer: Drawer;
@@ -48,7 +56,7 @@ export class Dock {
   constructor(room: Room, visit: Visit, play: Play) {
     this.visit = visit;
     this.play = play;
-    this.worlds = new WorldRow(visit);
+    this.worlds = new WorldRow(room, visit, true);
     this.landKey = key({ class: 'main', words: 'Settle here', act: () => visit.act() });
     this.undoKey = key({
       sign: 'undo',
@@ -61,6 +69,12 @@ export class Dock {
       this.worlds.node,
       this.undoKey,
       this.landKey,
+    );
+    this.passing = make(
+      'div',
+      { class: 'bar passing', attributes: { role: 'status' } },
+      this.turning.node,
+      this.passingWords,
     );
     const opens = (tray: TrayName, name: string): HTMLButtonElement =>
       key({ sign: tray, name, data: { open: tray }, act: (own) => this.toggle(tray, own) });
@@ -105,9 +119,23 @@ export class Dock {
     this.tray.settle();
   }
 
-  /** The key that has just let somebody land. Time is born out of it. */
+  /** The piece that has just let somebody land. Time is born out of it. */
   get origin(): Element {
-    return this.landKey;
+    return this.pane.node;
+  }
+
+  /** Lets time pass. Runs for every picture. */
+  advance(seconds: number): void {
+    this.worlds.advance(seconds);
+    const { visit } = this;
+    if (visit.run || !visit.running) return;
+    this.hour = (this.hour + seconds * TURNS) % 1;
+    this.showTurning();
+  }
+
+  private showTurning(): void {
+    const { planet, facts, view } = this.visit;
+    this.turning.show(planet, facts, this.hour, view.sideOf(planet));
   }
 
   private offer(name: OfferName): Offer | undefined {
@@ -123,19 +151,27 @@ export class Dock {
   }
 
   private updateLanding(): void {
-    const { visit, landKey } = this;
+    const { visit, landKey, pane } = this;
     this.closeTray();
+    pane.node.classList.toggle('choosing', !visit.running);
+    if (visit.running) {
+      say(this.passingWords, visit.mainWords);
+      this.showTurning();
+      this.stand(this.passing);
+      return;
+    }
+    this.hour = HOUR;
     this.worlds.update();
     say(landKey.querySelector('span')!, visit.mainWords);
     landKey.disabled = !visit.isMainReady;
-    landKey.classList.toggle('running', visit.running);
     show(this.undoKey, this.offer('undo') !== undefined);
     this.stand(this.landing);
   }
 
   private updateTools(): void {
-    const { visit, play, keys } = this;
+    const { visit, play, keys, pane } = this;
     const { tool, sight } = play;
+    pane.node.classList.remove('choosing');
     this.lit(keys.eyes, sight !== null, sight ?? 'eyes');
     this.lit(keys.hands, tool !== null, tool ? TOOL_SIGNS[tool] : 'hands');
     mark(keys.hands, 'aria-pressed', String(tool !== null));
@@ -147,7 +183,7 @@ export class Dock {
     if (this.open) this.fillTray(this.open);
     this.stand(this.drawer.node);
     this.drawer.fit();
-    this.pane.measure();
+    pane.measure();
   }
 
   /** Whether anything can be done or undone. What exactly is found out when somebody asks. */
