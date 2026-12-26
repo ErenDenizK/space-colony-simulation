@@ -3,7 +3,7 @@ import { PALETTE } from '../../kit/palette';
 import { blend, shade } from '../../kit/palette';
 import { gridSurface, lerp, loftLoops, softBox } from '../../kit/shapes';
 import type { Site } from './site';
-import { facing, iceBlock, stone, TINT, uneven, UP, v3, vary } from './make';
+import { facing, iceBlock, stone, SUNK_METERS, TINT, toward, uneven, UP, v3, vary } from './make';
 
 /** What a wall is made of: rammed soil, sawn ice, or flat stones without mortar. */
 export type Masonry = 'rammed' | 'ice' | 'stones';
@@ -19,11 +19,13 @@ export interface WallPlan {
   batter?: number;
   /** A rectangular opening: from and to along the wall in meters, and its lower and upper edge. */
   opening?: { from: number; to: number; low: number; high: number };
-  /** How deep it starts below the ground. */
+  /** How deep it starts below its foot. A wall on the ground goes on far enough for any slope. */
   sunk?: number;
+  /** Size of its pieces, as a factor. Long and high walls get larger ones. */
+  coarse?: number;
 }
 
-const COURSE: Record<Masonry, number> = { rammed: 0.15, ice: 0.38, stones: 0.17 };
+const COURSE: Record<Masonry, number> = { rammed: 0.17, ice: 0.38, stones: 0.17 };
 
 /** Parts of one course that stand below the outline of the wall and beside its opening. */
 function runsOf(plan: WallPlan, length: number, low: number, high: number): [number, number][] {
@@ -50,15 +52,19 @@ function runsOf(plan: WallPlan, length: number, low: number, high: number): [num
 
 /** Heights at which the courses change. The edges of an opening always lie on a course. */
 function coursesOf(kind: Masonry, plan: WallPlan, top: number): number[] {
-  const size = COURSE[kind];
+  const size = COURSE[kind] * (plan.coarse ?? 1);
+  const sunk = plan.sunk ?? SUNK_METERS;
+  // One high course below the ground is enough: it only shows where the ground falls away.
   const marks = [
-    -(plan.sunk ?? 0.08),
+    ...(sunk > 0.2 ? [-sunk] : []),
+    -Math.min(sunk, 0.06),
     ...(plan.opening ? [plan.opening.low, plan.opening.high] : []),
     top,
   ].filter((mark, i, all) => i === 0 || mark > all[i - 1]! + 0.02);
   const levels = [marks[0]!];
   marks.slice(1).forEach((mark, i) => {
-    const count = Math.max(1, Math.round((mark - marks[i]!) / size));
+    const isBelow = mark < 0;
+    const count = isBelow ? 1 : Math.max(1, Math.round((mark - marks[i]!) / size));
     // Nobody measures how much soil goes into the form.
     const slip = kind === 'rammed' ? 0.3 : 0;
     for (let k = 1; k <= count; k += 1)
@@ -75,7 +81,7 @@ function coursesOf(kind: Masonry, plan: WallPlan, top: number): number[] {
  */
 export function wall(site: Site, kind: Masonry, plan: WallPlan): void {
   const { parts, random, between } = site;
-  const { from, to, thick, batter = 0 } = plan;
+  const { from, to, thick, batter = 0, coarse = 1 } = plan;
   const length = from.distanceTo(to);
   const along = to.clone().sub(from).normalize();
   const right = along.clone().cross(UP).normalize();
@@ -101,7 +107,7 @@ export function wall(site: Site, kind: Masonry, plan: WallPlan): void {
         continue;
       }
       let run = start;
-      const usual = kind === 'ice' ? 0.74 : 0.44;
+      const usual = (kind === 'ice' ? 0.74 : 0.44) * coarse;
       // The first one of every second course is a half one, so that no joint runs through.
       let first = level % 2 === 0 ? 1 : 0.55;
       while (run < end - 0.02) {
@@ -164,7 +170,7 @@ function snowOnSteps(
           return onTop(run, high - 0.02 + 0.085 * full * bump, share);
         });
       });
-      parts.add('ground', gridSurface(rows), PALETTE.linen);
+      parts.add('ground', toward(gridSurface(rows), UP), PALETTE.linen);
     }
   }
 }
@@ -187,7 +193,7 @@ function rammedLift(
   at: (run: number, y: number, across: number) => Vector3,
 ): void {
   const length = end - start;
-  const count = Math.max(1, Math.round(length / 0.42));
+  const count = Math.max(1, Math.round(length / 0.6));
   const slip = 0.005 * Math.sin(level * 2.4 + seed);
   const corner = Math.min(0.07, length / 4, deep / 4);
   const loop = (y: number, inset: number): Vector3[] => {
@@ -254,21 +260,26 @@ export function bench(
     if (kind === 'ice')
       parts.add(
         'ice',
-        iceBlock([0.26, 0.4, 0.36], foot.setY(at.y + 0.19), facing(along), random),
+        iceBlock(
+          [0.26, 0.4 + SUNK_METERS, 0.36],
+          foot.setY(at.y + 0.19 - SUNK_METERS / 2),
+          facing(along),
+          random,
+        ),
         TINT.ice,
       );
     else
-      for (const [y, size] of [
-        [0.09, 0.36],
-        [0.28, 0.31],
+      for (const [y, size, high] of [
+        [0.18 - SUNK_METERS / 2, 0.36, SUNK_METERS],
+        [0.28, 0.31, 0.21],
       ] as const)
         parts.add(
           'earth',
-          stone([size, 0.21, 0.38], foot.clone().setY(at.y + y), facing(along), random),
+          stone([size, high, 0.38], foot.clone().setY(at.y + y), facing(along), random),
           vary(TINT.stone, random),
         );
   }
-  // The boards of a transport pallet, planed smooth by forty years of trousers.
+  // The boards of a transport pallet, planed smooth by years of trousers.
   const out = v3(Math.sin(turn), 0, Math.cos(turn));
   for (const step of [-1, 0, 1]) {
     const p = at.clone().addScaledVector(out, step * 0.135);

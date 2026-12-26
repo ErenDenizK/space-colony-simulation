@@ -24,6 +24,11 @@ export interface Description {
   shining?: Record<string, number>;
   /** Groups that the picture draws in its own way or not at all. */
   skip?: string[];
+  /**
+   * What stands in for what from afar: levels that are off by `from` meters or more show the groups
+   * in `only`, which are in `skip`, and not those in `without`.
+   */
+  far?: { from: number; only: string[]; without: string[] };
   /** Lamps of the design that shine on the outside, and the room that they belong to. */
   outside?: { room: number; lamps: number[] };
   /** Where people walk in and out, if the design can open there. */
