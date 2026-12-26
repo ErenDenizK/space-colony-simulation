@@ -35,6 +35,8 @@ const LAST_PART = 6;
 const LEAST = 0.09;
 /** From this width on, words are a sentence and not one word, in pixels. */
 const SENTENCE = 60;
+/** Height up to which it stands on one line, which is never seen by half. */
+const LINE = 30;
 /** Way over which a sentence dissolves toward an edge that goes over it, in pixels. */
 const SOFT = 28;
 
@@ -48,8 +50,9 @@ interface Item extends Edges {
   /** Whether it comes and goes by itself as well, so that its opacity belongs to somebody else. */
   readonly isTaken: boolean;
   seen: number;
-  /** What stands in its style now. */
+  /** What stands in its style now: how much of it is seen, and toward where it dissolves. */
   written: string;
+  dissolves: string;
 }
 
 export class Words {
@@ -140,6 +143,7 @@ export class Words {
         isTaken: old?.isTaken ?? node.style.opacity !== '',
         seen: old?.seen ?? seen,
         written: old?.written ?? '',
+        dissolves: old?.dissolves ?? '',
       };
     });
     for (const item of known.values()) release(item);
@@ -207,21 +211,22 @@ export class Words {
         right: glass.right - from.x - item.right,
         bottom: glass.bottom - from.y - item.bottom,
       };
-      const least = Math.min(inside.left, inside.top, inside.right, inside.bottom);
+      const across = Math.min(inside.left, inside.right);
+      const down = Math.min(inside.top, inside.bottom);
+      const least = Math.min(across, down);
       // A pixel is lost where edges are rounded.
       const enough = item.room - 1.5;
-      if (least < enough) isWhole = false;
+      let missing = least;
       if (item.node !== node && item.right - item.left > SENTENCE) {
-        write(item, 'mask', least < enough ? dissolved(inside, item.room) : '');
-        continue;
+        const isLine = item.bottom - item.top <= LINE;
+        dissolve(item, least < enough ? toward(inside, item.room, isLine) : '');
+        missing = isLine ? down : enough;
       }
-      const covered = smoothstep(enough - LAST_PART, enough, least);
+      const covered = smoothstep(enough - LAST_PART, enough, missing);
       item.seen = Math.min(covered, item.seen + seconds / LEAST);
-      const { seen, opacity } = item;
-      if (seen < 1) isWhole = false;
-      if (item.node === node) own *= seen;
-      else if (item.isTaken) write(item, 'filter', seen < 1 ? `opacity(${seen.toFixed(3)})` : '');
-      else write(item, 'opacity', seen < 1 ? (seen * opacity).toFixed(3) : '');
+      if (item.seen < 1 || least < enough) isWhole = false;
+      if (item.node === node) own *= item.seen;
+      else reveal(item);
     }
     const written = `${x} ${y} ${own.toFixed(3)}`;
     if (written !== this.written) {
@@ -233,29 +238,40 @@ export class Words {
   }
 }
 
-function write(item: Item, name: 'opacity' | 'filter' | 'mask', value: string): void {
-  if (item.written === value) return;
-  item.written = value;
-  item.node.style[name] = value;
+/** Shows as much of a word as is seen of it. */
+function reveal(item: Item): void {
+  const { node, seen, opacity, isTaken } = item;
+  const written = seen === 1 ? '' : (isTaken ? seen : seen * opacity).toFixed(3);
+  if (written === item.written) return;
+  item.written = written;
+  if (isTaken) node.style.filter = written && `opacity(${written})`;
+  else node.style.opacity = written;
+}
+
+function dissolve(item: Item, mask: string): void {
+  if (mask === item.dissolves) return;
+  item.dissolves = mask;
+  item.node.style.mask = mask;
 }
 
 /** Gives a word back to its own style. */
-function release({ node: { style }, isTaken }: Item): void {
-  style.mask = '';
-  if (isTaken) style.filter = '';
-  else style.opacity = '';
+function release(item: Item): void {
+  item.seen = 1;
+  reveal(item);
+  dissolve(item, '');
 }
 
-/** Lets a sentence dissolve toward the edges of the glass that have not passed it yet. */
-function dissolved({ left, top, right, bottom }: Edges, room: number): string {
-  const along = (toward: string, start: number, end: number): string => {
+/** A mask that ends at the edges of the glass that have not passed a sentence yet. */
+function toward({ left, top, right, bottom }: Edges, room: number, isLine: boolean): string {
+  const along = (way: string, start: number, end: number): string => {
     // Close to its place, the edge of the glass is as near as the room around the words.
     const over = (inside: number): number => Math.min(SOFT, 2 * room - inside);
     const [from, to] = [-start, end].map(Math.round) as [number, number];
     const [first, last] = [from + Math.max(1, over(start)), Math.max(1, over(end)) - to];
-    return `linear-gradient(${toward}, #0000 ${from}px, #000 ${first}px calc(100% - ${last}px), #0000 calc(100% + ${to}px))`;
+    return `linear-gradient(${way}, #0000 ${from}px, #000 ${first}px calc(100% - ${last}px), #0000 calc(100% + ${to}px))`;
   };
-  return `${along('to right', left, right)} intersect, ${along('to bottom', top, bottom)}`;
+  const across = along('to right', left, right);
+  return isLine ? across : `${across} intersect, ${along('to bottom', top, bottom)}`;
 }
 
 /**

@@ -215,14 +215,47 @@ const FILMS: readonly Place[] = [
     backdrop: 'mars-young',
     steps: ON_THE_HILL,
     film: {
-      // Turns the eye, lets it turn back, goes far away, and changes the mind on the way.
+      // Turns the eye, lets it turn back, goes far away, and comes home by the keyboard.
       acts: [
         { at: 1, step: TURN },
         { at: 16, step: { click: '.north' } },
-        { at: 44, step: { click: '[data-scale="system"]' } },
-        { at: 50, step: { press: 'h' } },
+        { at: 46, step: { click: '[data-scale="system"]' } },
+        { at: 62, step: { press: 'h' } },
       ],
-      frames: 64,
+      frames: 76,
+      every: 34,
+    },
+  },
+  {
+    name: 'film-along',
+    query: YOUNG,
+    backdrop: 'mars-young',
+    steps: ON_THE_HILL,
+    film: {
+      // Looks through a window, goes along with somebody else, and comes home.
+      acts: [
+        { at: 1, step: { click: '[data-scale="window"]' } },
+        { at: 16, step: { press: 'h' } },
+        { at: 30, step: { pick: 'person', twice: true } },
+        { at: 48, step: { click: '.tag [aria-label="Let go"]' } },
+      ],
+      frames: 60,
+      every: 34,
+    },
+  },
+  {
+    name: 'film-tool',
+    query: YOUNG,
+    backdrop: 'mars-young',
+    steps: ON_THE_HILL,
+    film: {
+      // Takes a tool into the hand, and puts it back.
+      acts: [
+        { at: 1, step: { click: '[data-open="hands"]' } },
+        { at: 14, step: { click: '[data-tool="renew"]' } },
+        { at: 30, step: { press: 'Escape' } },
+      ],
+      frames: 42,
       every: 34,
     },
   },
