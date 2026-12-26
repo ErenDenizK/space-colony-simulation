@@ -13,7 +13,7 @@ import type { Deed } from '../deeds.ts';
 import type { IconName } from '../frost/icons.ts';
 import { SCALE_WORDS, SCALES, type Scale } from '../play/eye.ts';
 import type { Play } from '../play/play.ts';
-import { DEED_TOOLS, type DeedName } from '../play/tools.ts';
+import { DEED_TOOLS, toolFor, type DeedName } from '../play/tools.ts';
 import type { OfferName, Visit } from '../visit.ts';
 import { townOn } from './town.ts';
 
@@ -62,45 +62,27 @@ const ICONS: Record<DeedName, IconName> = {
   break: 'break',
   renew: 'renew',
   storm: 'storm',
+  tear: 'tear',
+  strike: 'strike',
+  flare: 'flare',
+  quake: 'quake',
+  illness: 'illness',
   people: 'people',
   spares: 'ship',
-  burn: 'fire',
-  home: 'leave',
+  reactors: 'reactors',
+  'lose ship': 'loseShip',
   'no ships': 'close',
-  'all ships': 'ship',
 };
 export const iconOf = (name: DeedName): IconName => ICONS[name];
 
 /** Which tool does the same as a deed. */
-function toolOf(change: Intervention): DeedName | null {
-  switch (change.kind) {
-    case 'send-ship':
-      return change.people ? 'people' : 'spares';
-    case 'end-ships':
-      return 'no ships';
-    case 'keep-ships':
-      return 'all ships';
-    case 'send-home':
-      return 'home';
-    case 'burn-stores':
-      return 'burn';
-    case 'renew':
-      return 'renew';
-    case 'break-machine':
-      return 'break';
-    case 'start-storm':
-      return 'storm';
-    default:
-      return null;
-  }
-}
+const toolOf = (intervention: Intervention): DeedName | null =>
+  toolFor({ intervention })?.name ?? null;
 
 const SLOTS: Partial<Record<DeedName, Slot>> = {
   renew: HELP,
   break: CHANGE,
   storm: CHANGE,
-  home: CHANGE,
-  burn: IN,
 };
 
 const SCALE_ICONS: Record<Scale, IconName> = {

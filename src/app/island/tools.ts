@@ -13,12 +13,16 @@ export const DEED_SIGNS: Record<DeedName, IconName> = {
   break: 'break',
   renew: 'renew',
   storm: 'storm',
-  spares: 'ship',
+  tear: 'tear',
+  strike: 'strike',
+  flare: 'flare',
+  quake: 'quake',
+  illness: 'illness',
   people: 'people',
-  burn: 'fire',
-  home: 'home',
+  spares: 'ship',
+  reactors: 'reactors',
+  'lose ship': 'loseShip',
   'no ships': 'close',
-  'all ships': 'ship',
 };
 
 /** A line of words that explains whichever key the pointer rests on. */

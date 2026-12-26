@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { between, joined } from '../../src/app/edges/thing-line.ts';
 import { cameOf } from '../../src/app/play/came-of.ts';
 import { closeTo, inGroups, residentsOf } from '../../src/app/play/close-by.ts';
-import { commandsAt } from '../../src/app/play/commands.ts';
+import { commandsFor } from '../../src/app/play/commands.ts';
 import { pastOf } from '../../src/app/play/past-of.ts';
-import { cardOf, nameOf } from '../../src/app/play/things.ts';
-import { DEED_TOOLS } from '../../src/app/play/tools.ts';
+import { cardOf, nameOf, type Thing } from '../../src/app/play/things.ts';
+import { DEED_TOOLS, ordersAt, toolFor } from '../../src/app/play/tools.ts';
 import { isHere } from '../../src/app/known.ts';
 import { runColony } from '../../src/core/colony/engine.ts';
 import { questionsAt, type Question } from '../../src/core/colony/questions.ts';
@@ -197,24 +197,34 @@ describe('the words of a card', () => {
 });
 
 describe('the commands at a thing', () => {
-  const words = (recipient: Parameters<typeof commandsAt>[3]): string[] =>
-    commandsAt(state, experiment, day, recipient).map((command) => command.words);
+  const commandsAt = (thing: Thing) => commandsFor(thing, state, experiment, day);
+  const idOf = (kind: string): number =>
+    standing.find((one) => one.kind === kind && statusAt(one, day) === 'working')!.id;
 
-  it('do not send half of the town home from one house', () => {
-    const house = standing.find((one) => one.kind === 'house' && statusAt(one, day) === 'working')!;
-    expect(words(house.id)).toEqual([]);
+  it('are blows for a house, and more for a machine', () => {
+    const wordsAt = (structure: number): string[] =>
+      commandsAt({ kind: 'structure', structure }).map(({ words }) => words);
+    expect(wordsAt(idOf('house'))).toEqual(['Tear open', 'Strike']);
+    expect(wordsAt(idOf('workshop'))).toEqual(expect.arrayContaining(['Break', 'Renew']));
+  });
+
+  it('never tell somebody what to do', () => {
+    const { id } = state.people.find((person) => isHere(person, day))!;
+    expect(commandsAt({ kind: 'person', person: id })).toEqual([]);
   });
 
   it('ask to be held only for what nobody can make good', () => {
-    const workshop = standing.find(
-      (one) => one.kind === 'workshop' && statusAt(one, day) === 'working',
-    )!;
-    const all = [workshop.id, 'sky' as const].flatMap((one) =>
-      commandsAt(state, experiment, day, one),
-    );
-    expect(all.filter(({ isHeavy }) => isHeavy).map((command) => command.words)).toEqual([
-      'Burn stores',
-      'End ships',
-    ]);
+    const all = [
+      ...commandsAt({ kind: 'structure', structure: idOf('workshop') }),
+      ...commandsAt({ kind: 'sky' }),
+    ];
+    const heavy = all.filter(({ isHeavy }) => isHeavy).map(({ words }) => words);
+    expect(heavy).toEqual(['Tear open', 'Strike', 'End ships']);
+  });
+
+  it('all have a tool with a name of its own', () => {
+    for (const at of ['sky', 'star', 'ground', 'people', 'pad', idOf('workshop')] as const)
+      for (const order of ordersAt(at, state, experiment, day))
+        expect(toolFor(order), order.order).toBeDefined();
   });
 });

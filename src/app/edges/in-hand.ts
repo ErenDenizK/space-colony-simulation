@@ -36,6 +36,10 @@ export function inHand(visit: Visit, play: Play, justDone: Question | undefined)
     return { name: 'running', make: () => make('p', { class: 'running', text: visit.mainWords }) };
   if (visit.other) {
     const { label } = visit.other.question;
+    // Beside a life without the last deed, both keys are about that deed.
+    const [stay, leave] = visit.isLookingBack
+      ? ['Keep what you did', 'Take it back']
+      : ['Live on with this', 'Leave it as it was'];
     return {
       name: `other ${label}`,
       make: () =>
@@ -44,19 +48,20 @@ export function inHand(visit: Visit, play: Play, justDone: Question | undefined)
           { class: 'futures' },
           key({
             class: 'main',
-            words: 'Live on with this',
+            words: stay,
             name: label,
             act: act('live on'),
           }),
-          key({ class: 'quiet', words: 'Leave it as it was', act: () => visit.letGo() }),
+          key({ class: 'quiet', words: leave, act: () => visit.letGo() }),
         ),
     };
   }
   const tool = DEED_TOOLS.find(({ name }) => name === play.tool);
+  const place = tool?.name === 'break' || tool?.name === 'renew' ? 'machine' : 'building';
   if (tool)
     return {
       name: tool.name,
-      make: () => held(tool.words, 'Choose a machine', 'Put it back', () => play.hold(null)),
+      make: () => held(tool.words, `Choose a ${place}`, 'Put it back', () => play.hold(null)),
     };
   const sight = SIGHTS.find(({ eye }) => eye !== null && eye === play.sight);
   if (sight)

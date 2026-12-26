@@ -23,6 +23,28 @@
   font-weight: 400;
 }
 
+/* Many tools stand close together. A thin line parts what is used on one thing from what all feel. */
+.deeds-list {
+  width: 262px;
+  max-width: calc(100vw - 64px);
+}
+
+.deed-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+
+.deed-grid + .deed-grid {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid var(--line);
+}
+
+.tray-foot {
+  margin: 5px 8px 4px;
+  color: var(--quiet);
+}
+
 /* In a narrow window the column of distances keeps its place beside them, and long words break. */
 @media (width < 760px) {
   .told-list {

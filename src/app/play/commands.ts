@@ -1,20 +1,12 @@
 /**
- * What can be done to something on a day. Every key of the page that steps in asks here.
- *
- * The core will answer this by itself with a `commandsAt` of the same shape. Until then, the deeds
- * that a visitor has today stand behind it. Whoever plugs the new one in replaces the body of
- * `commandsAt` and gives each command its weight. Nothing else knows where they come from.
+ * What can be done to something on a day. Every key of a card that steps in asks here. The core
+ * says what makes sense (`commandsAt`), and the tools say it in few words.
  */
 
 import type { Question } from '../../core/colony/questions.ts';
 import type { ColonyState, Experiment } from '../../core/colony/types.ts';
-import type { Asked } from '../../view/asking.ts';
-import { deedsFor, type Sky } from '../deeds.ts';
 import type { Thing } from './things.ts';
-import { toolFor } from './tools.ts';
-
-/** What a command is given to: a place, everybody, or a structure by its number. */
-export type Recipient = 'sky' | 'star' | 'ground' | 'pad' | 'people' | number;
+import { ordersAt, toolFor, type Recipient } from './tools.ts';
 
 export interface Command {
   /** What stands on its key. */
@@ -28,39 +20,26 @@ export interface Command {
   readonly question: Question;
 }
 
-/** To whom a command is given by somebody who touches a thing. Null for a person and a stone. */
-export function recipientOf(thing: Thing): Recipient | null {
-  if (thing.kind === 'sky') return 'sky';
-  return thing.kind === 'structure' ? thing.structure : null;
+/** To whom a command is given by somebody who touches a thing. Nobody can be told what to do. */
+export function recipientsOf(thing: Thing): readonly Recipient[] {
+  if (thing.kind === 'structure') return [thing.structure];
+  // Storms, flares, and ships all come from above.
+  return thing.kind === 'sky' ? ['sky', 'star', 'pad'] : [];
 }
 
-/** The commands that make sense for a recipient on a day. */
-export function commandsAt(
+/** The commands that make sense for a thing on a day. */
+export function commandsFor(
+  thing: Thing,
   state: ColonyState,
   experiment: Experiment,
   day: number,
-  recipient: Recipient,
 ): Command[] {
-  const asked: Asked | Sky | null =
-    typeof recipient === 'number'
-      ? { kind: 'structure', structure: recipient }
-      : recipient === 'sky'
-        ? { kind: 'sky' }
-        : null;
-  if (!asked) return [];
-  return (
-    deedsFor(asked, state, experiment, day)
-      // Whoever touches one house does not mean half of the town. The tray has that one.
-      .filter(({ question }) => question.intervention.kind !== 'send-home')
-      .map(({ words, question }) => {
-        const tool = toolFor(question);
-        return {
-          words: tool?.words ?? words,
-          effect: tool?.effect ?? words,
-          did: tool?.did ?? question.label,
-          isHeavy: tool?.isHeavy ?? false,
-          question,
-        };
-      })
-  );
+  return recipientsOf(thing)
+    .flatMap((at) => ordersAt(at, state, experiment, day))
+    .flatMap((question) => {
+      const tool = toolFor(question);
+      if (!tool) return [];
+      const { words, effect, did, isHeavy } = tool;
+      return [{ words, effect, did, isHeavy, question }];
+    });
 }

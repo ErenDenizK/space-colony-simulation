@@ -22,7 +22,7 @@ import { inHand } from './in-hand.ts';
 import { remember, remembered } from './memory.ts';
 import { key, mark, say, show } from './parts.ts';
 import { BAR, EDGE, GAP, isNarrow, type Room } from './room.ts';
-import { TOOL_SIGNS, toolsOf, trayOf, type TrayName } from './trays.ts';
+import { TOOL_SIGNS, trayOf, type TrayName } from './trays.ts';
 import { HOUR, WorldRow } from './worlds.ts';
 
 /** Days for which a deed stands beside the keys with the way to undo it. */
@@ -232,8 +232,8 @@ export class Dock {
     if (!run || other || followed || shared || running) return false;
     // The tray has the way back only once it stands no longer beside the keys.
     if (this.offer('take back') && !this.justDone) return true;
-    // To look for questions takes too long for every moment of passing years.
-    return playing ? !this.visit.isOver : this.visit.questions.length > 0;
+    // To look for all that can be done takes too long for every moment of passing years.
+    return playing ? !this.visit.isOver : this.play.tools.length > 0;
   }
 
   /** A key in use takes the one color, and the sign of what is in use. */
@@ -304,10 +304,7 @@ export class Dock {
     const holds = [
       open,
       open === 'eyes' && play.sight,
-      open === 'hands' &&
-        toolsOf(visit)
-          .map(({ name }) => name)
-          .join(),
+      open === 'hands' && play.tools.map(({ name }) => name).join(),
       open === 'compare' && visit.questions.map(({ text }) => text).join(),
       visit.run?.deeds.length,
       isFresh,

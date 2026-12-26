@@ -170,6 +170,8 @@ export class Visit {
   followed: Followed | null = null;
   /** The colony that lived before something was changed, to compare the next one with. */
   earlier: Lived | null = null;
+  /** Whether the two futures are the life that is lived, and the same without the last deed. */
+  isLookingBack = false;
   /** The day on which somebody left it. */
   private leftOn = 0;
   /** Whether the page of the story shows the questions that can be asked. */
@@ -979,6 +981,7 @@ export class Visit {
     const telling = new Telling([lived.state, changed.state], beats);
     this.run = lived;
     this.other = { question, state: changed.state, report: changed.report, telling, changed };
+    this.isLookingBack = false;
     this.view.setRun(lived.state, changed.state);
     this.face.showYears({
       state: lived.state,
@@ -1021,7 +1024,10 @@ export class Visit {
   private seeWithout(): void {
     const { run, day } = this;
     const deed = run?.deeds.at(-1);
-    if (run?.before && deed) this.showBoth(run.before, run, deed, Math.max(day, deed.day));
+    if (!run?.before || !deed) return;
+    this.showBoth(run.before, run, deed, Math.max(day, deed.day));
+    this.isLookingBack = true;
+    this.face.showActions();
   }
 
   /** Lets the last thing that was done never have happened. */

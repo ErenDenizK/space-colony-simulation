@@ -10,9 +10,17 @@ import { DAYS_PER_YEAR } from '../../core/colony/types.ts';
 import type { Answering, Asked, Pointer } from '../../view/asking.ts';
 import type { Visit } from '../visit.ts';
 import { cameOf } from './came-of.ts';
-import { commandsAt, recipientOf, type Command } from './commands.ts';
+import { commandsFor, type Command } from './commands.ts';
 import { Eye } from './eye.ts';
-import { DEED_TOOLS, deedOf, type DeedName, type DeedTool, type SightKind } from './tools.ts';
+import {
+  DEED_TOOLS,
+  deedOf,
+  toolsOn,
+  toolsOnto,
+  type DeedName,
+  type DeedTool,
+  type SightKind,
+} from './tools.ts';
 import { cardOf, isSame, thingOf, type Card, type Thing } from './things.ts';
 
 /** A place on the screen, in pixels. */
@@ -176,9 +184,7 @@ export class Play {
     const { visit, thing } = this;
     const { run, other, day } = visit;
     const mayAct = run && !other && !visit.followed && !visit.shared && !visit.running;
-    const recipient = thing && recipientOf(thing);
-    if (!mayAct || recipient === null) return [];
-    return commandsAt(run.state, visit.experiment, day, recipient);
+    return mayAct && thing ? commandsFor(thing, run.state, visit.experiment, day) : [];
   }
 
   /** What a person does in the picture at this hour, or null while they are not outside. */
@@ -192,20 +198,12 @@ export class Play {
 
   /** The tools that could do something on the shown day. */
   get tools(): DeedTool[] {
-    return DEED_TOOLS.filter(({ name }) => this.isUsable(name));
+    const { run, other, followed, shared, day, experiment } = this.visit;
+    return !run || other || followed || shared ? [] : toolsOn(run.state, experiment, day);
   }
 
-  private isUsable(name: DeedName): boolean {
-    const { run, other, followed, shared, day, experiment } = this.visit;
-    if (!run || other || followed || shared) return false;
-    const tool = DEED_TOOLS.find((one) => one.name === name)!;
-    if (!tool.aims) return deedOf(name, null, run.state, experiment, day) !== null;
-    return run.state.structures.some(
-      ({ id, kind, builtDay }) =>
-        kind !== 'house' &&
-        builtDay <= day &&
-        deedOf(name, { kind: 'structure', structure: id }, run.state, experiment, day) !== null,
-    );
+  private isUsable(tool: DeedName): boolean {
+    return this.tools.some(({ name }) => name === tool);
   }
 
   /** Picks up a tool, or puts it back. One that needs no aim is used by `use`. */
@@ -322,7 +320,8 @@ export class Play {
         if (one.asked.kind !== 'structure' || seen.has(one.asked.structure)) continue;
         seen.add(one.asked.structure);
         const thing = thingOf(one.asked);
-        if (deedOf(tool, thing, run.state, experiment, day))
+        const structure = run.state.structures[one.asked.structure]!;
+        if (toolsOnto(structure, run.state, experiment, day).has(tool))
           this.targets.push({ thing, foot: new Vector3(one.x, one.y, one.z), height: one.size[1] });
       }
     }
