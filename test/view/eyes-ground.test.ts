@@ -11,7 +11,7 @@ import {
   waterShown,
   type GroundMakeup,
 } from '../../src/view/eyes/ground.ts';
-import { GROUND_OVER, groundFragment } from '../../src/view/eyes/ground-shaders.ts';
+import { GROUND_OVER, groundFragment, PALETTE } from '../../src/view/eyes/ground-shaders.ts';
 import { createLook } from '../../src/view/look.ts';
 
 function madeOf(planet: Planet): GroundMakeup {
@@ -138,6 +138,57 @@ describe('a deck of clouds', () => {
   it('shows water only where droplets are the supply', () => {
     expect(madeOf(findPreset('venus')).droplets).toBeGreaterThan(0.2);
     expect(madeOf(findPreset('mars')).droplets).toBe(0);
+  });
+});
+
+type Rgb = readonly number[];
+
+/** Linear light in OKLab, where equal steps look about equal (Ottosson 2020). */
+function okLab([r, g, b]: Rgb): Rgb {
+  const l = Math.cbrt(0.4122 * r! + 0.5363 * g! + 0.0514 * b!);
+  const m = Math.cbrt(0.2119 * r! + 0.6807 * g! + 0.1074 * b!);
+  const s = Math.cbrt(0.0883 * r! + 0.2817 * g! + 0.63 * b!);
+  return [
+    0.2105 * l + 0.7936 * m - 0.0041 * s,
+    1.978 * l - 2.4286 * m + 0.4506 * s,
+    0.0259 * l + 0.7828 * m - 0.8087 * s,
+  ];
+}
+
+/** What somebody without green cones sees (Machado et al. 2009, full strength). */
+const withoutGreen = ([r, g, b]: Rgb): Rgb =>
+  [
+    0.367 * r! + 0.861 * g! - 0.228 * b!,
+    0.28 * r! + 0.673 * g! + 0.047 * b!,
+    -0.012 * r! + 0.043 * g! + 0.969 * b!,
+  ].map((one) => Math.max(one, 0));
+
+describe('the few colors', () => {
+  const { ICE, AIR_ICE, WINE, LOOSE, LOOSE_ON_ROCK } = PALETTE;
+  const apart = (a: Rgb, b: Rgb): number =>
+    Math.hypot(...okLab(a).map((one, i) => one - okLab(b)[i]!));
+
+  it('stand well apart from each other', () => {
+    const kinds = [ICE, AIR_ICE, WINE, LOOSE_ON_ROCK];
+    kinds.forEach((a, i) =>
+      kinds.slice(i + 1).forEach((b) => expect(apart(a, b)).toBeGreaterThan(0.13)),
+    );
+    // A share of ice that is worth digging has to be seen beside dry ground, dust and all.
+    const little = 0.55 * waterShown(2.5);
+    const mixed = LOOSE_ON_ROCK.map((one, i) => one + (ICE[i]! - one) * little);
+    expect(apart(mixed, LOOSE_ON_ROCK)).toBeGreaterThan(0.07);
+  });
+
+  it('differ in lightness for whoever cannot tell red from green', () => {
+    const light = (color: Rgb): number => okLab(withoutGreen(color))[0]!;
+    for (const loose of [LOOSE, LOOSE_ON_ROCK]) {
+      expect(light(loose) - light(WINE)).toBeGreaterThan(0.1);
+      expect(light(ICE) - light(loose)).toBeGreaterThan(0.15);
+    }
+  });
+
+  it('keep the hue of lamps for people', () => {
+    for (const [r, , b] of Object.values(PALETTE)) expect(r - b).toBeLessThan(0.3);
   });
 });
 
