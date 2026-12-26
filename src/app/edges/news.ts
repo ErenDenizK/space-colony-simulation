@@ -24,6 +24,8 @@ export class News {
   private shown = '';
   /** Whether what is told has been read, so that only the sign is left. */
   private isRead = false;
+  /** At an end, what can be done next stays there, unless the story lies open. */
+  private isEnd = false;
 
   constructor(room: Room, visit: Visit, story: HTMLElement, goTo: (beat: Beat) => void) {
     this.visit = visit;
@@ -50,6 +52,7 @@ export class News {
       x: 1,
       y: 0,
     }));
+    this.story.onClose = () => this.draw();
   }
 
   settle(): void {
@@ -83,6 +86,7 @@ export class News {
       return;
     }
     const isEnd = visit.isOver && !visit.followed;
+    this.isEnd = isEnd;
     const shows = failure || `${beat?.day} ${beat?.text} ${beat?.future ?? ''} ${isEnd}`;
     if (shows !== this.shown) {
       this.shown = shows;
@@ -100,7 +104,8 @@ export class News {
 
   private draw(): void {
     const { drawer } = this;
-    const isTold = this.shown !== '' && !this.isRead;
+    const isRead = this.isEnd ? this.story.isOpen : this.isRead;
+    const isTold = this.shown !== '' && !isRead;
     if (isTold !== drawer.isOpen) {
       if (isTold) drawer.reopen();
       else drawer.hold(null);
@@ -108,6 +113,13 @@ export class News {
     drawer.fit();
     this.pane.node.classList.toggle('telling', drawer.isOpen);
     this.pane.measure();
+  }
+
+  /** What the story answers at the end. */
+  private get storyWords(): string {
+    const { other, run } = this.visit;
+    if (other) return 'What came of it';
+    return run?.report.outcome === 'alive' ? 'The story' : 'Why';
   }
 
   private write(beat: Beat | undefined, failure: string, isEnd: boolean): HTMLElement {
@@ -132,11 +144,7 @@ export class News {
       make(
         'div',
         { class: 'deeds' },
-        key({
-          words: visit.run?.report.outcome === 'alive' ? 'The story' : 'Why',
-          name: 'How it came to this',
-          act: () => this.toggleStory(),
-        }),
+        key({ words: this.storyWords, name: 'How it came to this', act: () => this.toggleStory() }),
         offer('other luck', 'Other luck'),
         offer('new planet', 'New planet'),
       ),

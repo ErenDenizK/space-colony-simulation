@@ -110,12 +110,7 @@ export class Edges extends PlayFace {
       this.world.close();
       this.writeReadings();
     });
-    this.world = new World(this.room, visit, {
-      facts: this.worldFacts,
-      warnings: this.worldWarnings,
-      controls: this.worldControls,
-      crew: this.crewControls,
-    });
+    this.world = new World(this.room, visit);
     this.state = new State(this.room, this.readings, reach, (key) => this.openWorld(key));
     this.told = new News(this.room, visit, this.story.node, (beat) => this.goToNews(beat));
     this.dock = new Dock(this.room, visit, play);
@@ -206,6 +201,15 @@ export class Edges extends PlayFace {
     this.readings.write(this.shown, this.visit.day);
   }
 
+  /** The panel of the world has instruments of its own. */
+  override showControls(): void {
+    this.touch();
+  }
+
+  override showColonyControls(): void {
+    this.touch();
+  }
+
   override fail(words: string): void {
     this.failure = words;
     super.fail(words);
@@ -225,6 +229,8 @@ export class Edges extends PlayFace {
     this.readings.advance(seconds);
     this.time.advance(now, seconds);
     this.beside.place(seconds);
+    this.dock.advance(seconds);
+    this.world.advance(seconds);
     this.distance.look();
     this.distance.advance(seconds);
     this.pointing.advance(now);

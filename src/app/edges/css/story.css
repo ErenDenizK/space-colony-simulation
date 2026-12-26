@@ -1,83 +1,122 @@
-/* The story */
+/*
+ * The story: a narrow page to read. The years stand in a column of their own, so the eye can run
+ * down the time without reading, and every line leads to its day.
+ */
 
 .story-page {
-  width: 292px;
-  padding: 0 4px 0 0;
+  --years: 24px;
+  width: 300px;
+  padding: 0;
+  font-size: 13px;
+  line-height: 19px;
 }
 
 .story-page .scroll {
-  padding: 11px 8px 22px 12px;
-}
-
-.story .report {
-  display: none;
-}
-
-.story .report.open {
-  display: block;
-  margin-bottom: 12px;
-  padding-bottom: 12px;
-  border-bottom: 1px solid var(--line);
-}
-
-.report p,
-.report h3 {
-  margin-top: 6px;
-}
-
-.report h3 {
-  margin-top: 12px;
-}
-
-.report p,
-.story .why {
-  color: var(--quiet);
-}
-
-.story .line + .line {
-  margin-top: 9px;
-}
-
-.story .when {
-  color: var(--quiet);
-}
-
-.story .when:empty {
-  display: none;
+  padding: 14px 16px 24px 12px;
+  /* Lines come up from the lower edge and leave at the upper one without being cut. */
+  mask: linear-gradient(transparent, #000 13px, #000 calc(100% - 26px), transparent);
 }
 
 .story button {
   border-radius: 6px;
 }
 
-.story .link {
-  text-decoration: underline;
-  text-decoration-color: rgb(255 255 255 / 0.3);
-  text-underline-offset: 2.5px;
+.story .why {
+  color: var(--quiet);
 }
 
-.story .link:hover,
+/* Years. Only the column says that they are years. */
+
+.story .lines:not(:empty)::before {
+  content: 'Year';
+  display: block;
+  width: var(--years);
+  margin-bottom: 3px;
+  color: var(--quiet);
+  font-size: 11px;
+  text-align: right;
+}
+
+.story .aside {
+  display: none;
+}
+
+.story .number {
+  color: rgb(255 255 255 / 0.62);
+  text-align: right;
+}
+
+.story .line:hover .number {
+  color: var(--text);
+}
+
+.story .line > div {
+  display: grid;
+  grid-template-columns: var(--years) 1fr;
+  column-gap: 10px;
+}
+
+.story .line > div > * {
+  grid-column: 2;
+}
+
+.story .line .when {
+  display: contents;
+}
+
+.story .line .number {
+  grid-column: 1;
+}
+
+/* In which of two futures it happens, or in which month. */
+.story .line .rest {
+  grid-column: 2;
+  color: rgb(255 255 255 / 0.62);
+}
+
+.story .line .rest::first-letter {
+  text-transform: uppercase;
+}
+
+.story .line + .line {
+  margin-top: 11px;
+}
+
+.story .what button {
+  display: block;
+}
+
+.story .link,
 .story .what button:hover {
   text-decoration: underline;
-  text-decoration-color: #fff;
-  text-underline-offset: 2.5px;
+  text-decoration-color: rgb(255 255 255 / 0.3);
+  text-underline-offset: 3px;
 }
 
-.story .all {
+.story .link:hover {
+  text-decoration-color: #fff;
+}
+
+/* What happened, as moments or whole */
+
+.story .all,
+.story.deep .beats,
+.story.apart .depth,
+.story .earlier:not(.open),
+.story .lines:empty,
+.story .if {
   display: none;
-  margin-top: 8px;
 }
 
 .story.deep .all {
   display: block;
 }
 
-.story.deep .beats {
-  display: none;
+.story .beats .line:first-child .if {
+  display: block;
 }
 
 .story .quiet {
-  margin-top: 5px;
   color: var(--quiet);
 }
 
@@ -85,71 +124,159 @@
   color: var(--text);
 }
 
-.story .depth {
-  display: block;
-  margin: 12px 0 0;
+.story .if {
+  margin-top: 4px;
+}
+
+.story .depth,
+.story .earlier {
+  margin: 14px 0 0 calc(var(--years) + 10px);
+}
+
+.story.deep .all {
+  margin-top: 14px;
 }
 
 .story.deep .depth {
   margin-top: 0;
 }
 
-.story.apart .depth,
-.story .earlier:not(.open),
-.story .lines:empty {
+/* The end, and the way back to its beginning */
+
+.story .report {
   display: none;
 }
 
-.story .if {
-  display: none;
-}
-
-.story .beats .line:first-child .if {
+.story .report.open {
   display: block;
+  margin-bottom: 18px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--line);
+}
+
+/* Beside the tools, a key does the same. */
+.report .leave,
+.report .trail {
+  display: none;
+}
+
+.report > div {
+  padding-left: 4px;
+}
+
+.report h2 {
+  font-size: 16px;
+  line-height: 21px;
+  text-wrap: balance;
+}
+
+.report p {
+  margin-top: 7px;
+  color: var(--quiet);
+}
+
+.report h3 {
+  margin-top: 20px;
+  text-wrap: balance;
 }
 
 .chain {
-  margin-top: 6px;
+  margin: 8px 0 0 -4px;
 }
 
 .chain li {
   position: relative;
-  padding: 0 0 7px 14px;
+}
+
+/* The thread that leads from step to step, down to the first one. */
+.chain li::before,
+.chain li::after {
+  content: '';
+  position: absolute;
+  left: calc(var(--years) + 9.5px);
+  background: rgb(255 255 255 / 0.3);
 }
 
 .chain li::before {
-  content: '';
-  position: absolute;
-  top: 6px;
-  left: 2px;
-  width: 4px;
-  height: 4px;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+}
+
+.chain li:first-child::before {
+  top: 13px;
+}
+
+.chain li:last-child::before {
+  bottom: auto;
+  height: 13px;
+}
+
+.chain li::after {
+  top: 10.5px;
+  width: 5px;
+  height: 5px;
+  margin-left: -2px;
   border-radius: 50%;
   background: #fff;
+  transition: scale 0.16s;
 }
 
-.chain li:not(:last-child)::after {
-  content: '';
-  position: absolute;
-  top: 13px;
-  bottom: -3px;
-  left: 3.5px;
-  width: 1px;
-  background: var(--line);
+/* Where it began. */
+.chain li:last-child::after {
+  background: var(--lit);
+  scale: 1.6;
 }
 
-.chain .link {
+.story .chain li:last-child > * {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.story .chain li > * {
+  display: block;
+  position: relative;
+  width: 100%;
+  padding: 4px 6px 4px calc(var(--years) + 21px);
+  color: var(--quiet);
   text-decoration: none;
 }
 
+.story .chain button:hover {
+  background: var(--fill);
+  color: var(--text);
+}
+
+.chain li:hover:not(:last-child)::after {
+  scale: 1.5;
+}
+
+.chain .when {
+  position: absolute;
+  left: 0;
+  width: var(--years);
+  text-align: right;
+}
+
+.chain .number {
+  color: var(--quiet);
+  font-weight: 450;
+}
+
+.chain .same-year .number {
+  display: none;
+}
+
+/* Three lives, each with its part of the whole time */
+
 .lives {
-  margin: 3px -6px 0;
+  margin: 4px -8px 0;
 }
 
 .lives button {
   display: grid;
   width: 100%;
-  padding: 4px 6px;
+  padding: 6px 8px 8px;
 }
 
 .lives button:hover {
@@ -160,22 +287,58 @@
   font-weight: 600;
 }
 
+.lived {
+  position: relative;
+  height: 1px;
+  margin-top: 6px;
+  background: rgb(255 255 255 / 0.18);
+}
+
+.lived::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: calc(var(--from) * 100%);
+  width: calc((var(--until) - var(--from)) * 100%);
+  height: 1px;
+  background: rgb(255 255 255 / 0.8);
+}
+
+.lives button:hover .lived::after {
+  background: var(--lit);
+}
+
+/* The same question under other lucks: each dot is a colony, at the year of its end */
+
 .lucks {
   display: grid;
-  gap: 8px;
-  margin: 8px 0;
+  gap: 10px;
+  margin: 12px 0;
 }
 
 .lucks-row {
   display: grid;
   grid-template-columns: 1fr auto;
   align-items: end;
-  gap: 2px 8px;
+  gap: 4px 8px;
 }
 
 .lucks-row > span:first-child {
   grid-column: 1 / -1;
+}
+
+.lucks-row svg {
+  display: block;
+}
+
+.lucks-count {
+  font-weight: 640;
+}
+
+.lucks-count::after {
+  content: ' live on';
   color: var(--quiet);
+  font-weight: 450;
 }
 
 .lucks .holds {
@@ -187,5 +350,5 @@
 }
 
 .lucks .ground {
-  fill: var(--line);
+  fill: rgb(255 255 255 / 0.3);
 }

@@ -8,8 +8,85 @@
   display: flex;
 }
 
+/* A planet is drawn as large as it can become, so it stays sharp when it rises. */
+.globe-key {
+  position: relative;
+  width: var(--key);
+  min-width: 0;
+}
+
+.globe-key > * {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+}
+
 .globe-key[aria-pressed='true'] {
   background: var(--press);
+}
+
+/* Its place is marked once it has grown. */
+.globe-key.being-born {
+  background: none;
+}
+
+/* The one under the mouse rises out of the glass, over its edge. */
+.pane.choosing {
+  overflow: visible;
+}
+
+.choosing > .pane-content {
+  z-index: 2;
+}
+
+.rising .globe-key:hover:not([aria-pressed='true']) {
+  background: none;
+}
+
+.pane.world-words {
+  --radius: 13px;
+}
+
+.told {
+  width: max-content;
+  max-width: 266px;
+  padding: 7px 13px 8px;
+  text-align: center;
+}
+
+.told b {
+  font-weight: 640;
+}
+
+.told p {
+  color: var(--quiet);
+  text-wrap: balance;
+}
+
+.flying {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 4;
+  pointer-events: none;
+}
+
+/* The words about a world come once its planet is there. */
+.world-name {
+  transition: opacity 0.3s;
+}
+
+.arriving .world-name,
+.arriving .welcome.on {
+  opacity: 0;
+  transition: none;
+}
+
+/* A century is being lived through: the days of this very planet fly by. */
+.passing {
+  gap: 9px;
+  padding: 0 14px 0 6px;
 }
 
 .key.main {

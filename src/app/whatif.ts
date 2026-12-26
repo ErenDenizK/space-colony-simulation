@@ -149,7 +149,7 @@ export class Answer {
       this.verdict,
       make(
         'p',
-        {},
+        { class: 'leave' },
         make('button', {
           class: 'link',
           text: 'Leave it as it was',
@@ -178,7 +178,7 @@ export class Answer {
     const done = trials.length >= LUCKS;
     this.words.textContent = done
       ? `Twenty other lucks from year ${year} on${this.onlyLuck ? '' : ', each lived twice'}. A dot is a colony, at the year of its end. The bright ones hold on.`
-      : `Living through twenty other lucks from year ${year} on. ${trials.length} are done.`;
+      : `Living through twenty other lucks from year ${year} on. ${trials.length} ${trials.length === 1 ? 'is' : 'are'} done.`;
     this.rows.at(-1)!.show(
       trials.map((trial) => (this.onlyLuck ? trial.was : trial.now)),
       question.day,

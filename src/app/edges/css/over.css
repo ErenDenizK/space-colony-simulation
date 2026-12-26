@@ -9,7 +9,8 @@
   margin-left: -10.5px;
   cursor: ew-resize;
   touch-action: none;
-  background: linear-gradient(rgb(255 255 255 / 0.75) 0 0) center / 1px 100% no-repeat;
+  /* It fades into the sky, and it ends over the tools. */
+  background: linear-gradient(transparent, rgb(255 255 255 / 0.6) 90px) center / 1px 100% no-repeat;
 }
 
 .border::after {
@@ -22,6 +23,18 @@
   margin-top: -13px;
   border-radius: 4px;
   background: #fff;
+  box-shadow: 0 1px 6px rgb(0 0 0 / 0.35);
+  transition:
+    scale 0.18s,
+    background-color 0.18s;
+}
+
+.border:hover::after {
+  scale: 1.15;
+}
+
+.border:active::after {
+  background: var(--lit);
 }
 
 .border span {
@@ -30,14 +43,29 @@
   right: 18px;
   color: #fff;
   white-space: nowrap;
+  transition: opacity 0.18s;
+  /* Even the brightest sky leaves them readable. */
   text-shadow:
-    0 0 2px rgb(0 0 0 / 0.55),
-    0 1px 8px rgb(0 0 0 / 0.45);
+    0 0 2px rgb(0 0 0 / 0.75),
+    0 0 6px rgb(0 0 0 / 0.55),
+    0 0 14px rgb(0 0 0 / 0.4);
+}
+
+/* In a narrow window, the news stands where they would be. */
+@media (width < 760px) {
+  .border span {
+    top: 122px;
+  }
 }
 
 .border span + span {
   right: auto;
   left: 18px;
+}
+
+.border.at-left span:first-child,
+.border.at-right span + span {
+  opacity: 0;
 }
 
 .far {
