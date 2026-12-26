@@ -5,7 +5,7 @@
  * Flat and in meters to the right of the middle of a raft and ahead of it, like `deck-layout.ts`.
  */
 
-import { overEdge, overlap, placesBeside, type Size, type Spot } from './deck-layout.ts';
+import { isOutside, overEdge, overlap, placesBeside, type Size, type Spot } from './deck-layout.ts';
 
 /** Where a turbine stands, how large it is there, and all the ground that it takes. */
 export interface Tower {
@@ -67,16 +67,27 @@ const GRID = 113;
 const cellOf = (right: number, ahead: number): number =>
   (Math.round(ahead / CELL) + (GRID - 1) / 2) * GRID + Math.round(right / CELL) + (GRID - 1) / 2;
 
+/** Which cells lie too close to the edge of a deck, or beside it. */
+const OUTSIDE = Uint8Array.from({ length: GRID * GRID }, (_, cell) => {
+  const at = (i: number): number => (i - (GRID - 1) / 2) * CELL;
+  const [right, ahead] = [at(cell % GRID), at(Math.floor(cell / GRID))];
+  return overEdge({ right, ahead, turn: 0, wide: 0, long: 0 }) > 0 ? 1 : 0;
+});
+
 /** Marks each cell that lies in something else or too close to the edge. */
 function blockedBy(others: readonly Spot[]): Uint8Array {
-  const blocked = new Uint8Array(GRID * GRID);
-  for (let i = 0; i < GRID; i += 1)
-    for (let k = 0; k < GRID; k += 1) {
-      const [right, ahead] = [(k - (GRID - 1) / 2) * CELL, (i - (GRID - 1) / 2) * CELL];
-      const point: Spot = { right, ahead, turn: 0, wide: 0, long: 0 };
-      if (overEdge(point) > 0 || others.some((other) => overlap(point, other) > 0))
-        blocked[i * GRID + k] = 1;
-    }
+  const blocked = OUTSIDE.slice();
+  for (const { right, ahead, wide, long, tilt = 0 } of others) {
+    const [s, c] = [Math.sin(tilt), Math.cos(tilt)];
+    const reach = Math.ceil(Math.hypot(wide, long) / 2 / CELL);
+    const [col, row] = [Math.round(right / CELL), Math.round(ahead / CELL)];
+    for (let k = row - reach; k <= row + reach; k += 1)
+      for (let i = col - reach; i <= col + reach; i += 1) {
+        const [x, z] = [i * CELL - right, k * CELL - ahead];
+        if (Math.abs(x * c - z * s) >= wide / 2 || Math.abs(x * s + z * c) >= long / 2) continue;
+        if (Math.max(Math.abs(i), Math.abs(k)) * 2 < GRID) blocked[cellOf(i * CELL, k * CELL)] = 1;
+      }
+  }
   return blocked;
 }
 
@@ -95,25 +106,51 @@ function pointsOf(turn: number, scale: number, withRopes: boolean): Float64Array
   );
 }
 
-/** The same points for every direction and size, because every turbine asks for them. */
-const known = new Map<string, Float64Array>();
-function knownPoints(turn: number, scale: number, withRopes: boolean): Float64Array {
-  const key = `${turn} ${scale} ${withRopes}`;
-  const points = known.get(key) ?? pointsOf(turn, scale, withRopes);
-  known.set(key, points);
-  return points;
+/** The same points for each size and direction, because every turbine asks for them. */
+const POINTS = [true, false].map((withRopes) => ({
+  withRopes,
+  sizes: SCALES.map((scale) => ({
+    scale,
+    turns: TURNS.map((turn) => ({ turn, points: pointsOf(turn, scale, withRopes) })),
+  })),
+}));
+
+/** For each cell, which of up to 32 times `words` places it lies in, as bits. */
+interface Covers {
+  words: number;
+  bits: Int32Array;
+  all: Int32Array;
 }
 
-/** Whether none of the points lies in a building without a tilt. */
-function isBeside(points: Float64Array, right: number, ahead: number, spot: Spot): boolean {
-  const [wide, long] = [spot.wide / 2 + APART, spot.long / 2 + APART];
-  for (let i = 0; i < points.length; i += 2)
-    if (
-      Math.abs(points[i]! + right - spot.right) < wide &&
-      Math.abs(points[i + 1]! + ahead - spot.ahead) < long
-    )
-      return false;
-  return true;
+function coversOf(places: readonly Spot[]): Covers {
+  const words = Math.ceil(places.length / 32);
+  const bits = new Int32Array(GRID * GRID * words);
+  const all = new Int32Array(words);
+  for (const [n, { right, ahead, wide, long }] of places.entries()) {
+    const [word, bit] = [n >> 5, 1 << (n & 31)];
+    all[word]! |= bit;
+    const [across, along] = [wide / 2 + APART, long / 2 + APART];
+    for (let z = Math.ceil((ahead - along) / CELL) * CELL; z <= ahead + along; z += CELL)
+      for (let x = Math.ceil((right - across) / CELL) * CELL; x <= right + across; x += CELL)
+        bits[cellOf(x, z) * words + word]! |= bit;
+  }
+  return { words, bits, all };
+}
+
+/** Whether at least one of the places stays free of all the points. */
+function leavesOne(
+  points: Float64Array,
+  right: number,
+  ahead: number,
+  { words, bits, all }: Covers,
+): boolean {
+  for (let word = 0; word < words; word += 1) {
+    let covered = 0;
+    for (let i = 0; i < points.length && covered !== all[word]; i += 2)
+      covered |= bits[cellOf(right + points[i]!, ahead + points[i + 1]!) * words + word]!;
+    if (covered !== all[word]) return true;
+  }
+  return false;
 }
 
 /**
@@ -134,16 +171,15 @@ export function findTower(
         middles.push([(right - wish.right) ** 2 + (ahead - wish.ahead) ** 2, right, ahead]);
   middles.sort(([a], [b]) => a - b);
   for (const size of leaving) {
-    const free = size && placesBeside(size, others);
-    for (const withRopes of [true, false])
-      for (const scale of SCALES)
+    const free = size && coversOf(placesBeside(size, others).filter(isOutside));
+    for (const { withRopes, sizes } of POINTS)
+      for (const { scale, turns } of sizes)
         for (const [, right, ahead] of middles)
-          for (const turn of TURNS) {
-            const points = knownPoints(turn, scale, withRopes);
+          for (const { turn, points } of turns) {
             let isOpen = true;
             for (let i = 0; isOpen && i < points.length; i += 2)
               isOpen = blocked[cellOf(right + points[i]!, ahead + points[i + 1]!)] === 0;
-            if (!isOpen || free?.every((spot) => !isBeside(points, right, ahead, spot))) continue;
+            if (!isOpen || (free && !leavesOne(points, right, ahead, free))) continue;
             const parts = groundOf({ right, ahead, turn, scale }, withRopes);
             const stands = parts.every(
               (part) =>

@@ -14,7 +14,7 @@
 import { cellAt, neighbors, placeOf, slotsOf } from '../core/colony/honeycomb.ts';
 import type { Structure } from '../core/colony/types.ts';
 import { smoothstep } from '../core/math.ts';
-import { findSpot, findSpotBeside, type Size, type Spot } from './deck-layout.ts';
+import { findSpot, findSpotBeside, remembering, type Size, type Spot } from './deck-layout.ts';
 import { findTower } from './deck-tower.ts';
 import { PITCH, placeOfCell, RAFT_HALF, type Steps } from './honeycomb.ts';
 import { PLATE_VARIANTS } from './objects/name-plates.ts';
@@ -180,7 +180,7 @@ const SHRINKS = [1, 0.95, 0.9, 0.85, 0.8, 0.75, 0.7, 0.64, 0.6, 0.55, 0.5];
  * A place for a building on its deck, and the scale at which it fits there. The rules count places
  * and know no lengths, so a raft may get more than it holds.
  */
-function roomFor(
+const roomFor = remembering(function (
   { width, depth }: Size,
   wish: Pick<Spot, 'right' | 'ahead' | 'turn'>,
   others: readonly Spot[],
@@ -195,7 +195,10 @@ function roomFor(
     }
   const least = SHRINKS.at(-1)!;
   return [findSpot({ width: width * least, depth: depth * least }, wish, others), least];
-}
+});
+
+/** A place for a turbine. The answers are kept too. */
+const towerFor = remembering(findTower);
 
 /** The ground that waits for a home on a raft, or null. */
 function keptOn(cell: number, corner: Steps): Kept | null {
@@ -362,7 +365,7 @@ export function planAtSea(
     const exact = takesKept ? kept.spot?.(roomOf(structure)) : undefined;
     const left = until.filter((day) => day <= structure.builtDay).length;
     const tower = isTall(structure)
-      ? findTower(wish, others, left > 0 ? [HALL, SMALL_HALL, null] : [null])
+      ? towerFor(wish, others, left > 0 ? [HALL, SMALL_HALL, null] : [null])
       : null;
     const [found, shrunk] = exact
       ? [exact, 1]

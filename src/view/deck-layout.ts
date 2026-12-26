@@ -84,14 +84,28 @@ export function overlap(a: Spot, b: Spot, room = 0): number {
         (a.long + b.long) / 2 + room - Math.abs(a.ahead - b.ahead),
       ),
     );
+  const [x, z] = [a.right - b.right, a.ahead - b.ahead];
+  // Most of them are far from each other, and circles around them tell that at once.
+  const near = Math.hypot(a.wide, a.long) / 2 + Math.hypot(b.wide, b.long) / 2 + room;
+  if (x * x + z * z >= near * near) return 0;
   let least = Infinity;
   // Two boxes stand apart if they do so along one of their sides.
-  for (const one of a.tilt === b.tilt ? [a] : [a, b])
-    for (const side of axesOf(one)) {
-      const away = Math.abs((a.right - b.right) * side[0] + (a.ahead - b.ahead) * side[1]);
-      least = Math.min(least, reachOf(a, side) + reachOf(b, side) + room - away);
-      if (least <= 0) return 0;
-    }
+  const [ta, tb] = [a.tilt ?? 0, b.tilt ?? 0];
+  const [s, c] = [Math.abs(Math.sin(ta - tb)), Math.abs(Math.cos(ta - tb))];
+  for (const [one, other, tilt] of [
+    [a, b, ta],
+    [b, a, tb],
+  ] as const) {
+    const [sin, cos] = [Math.sin(tilt), Math.cos(tilt)];
+    const across = (one.wide + other.wide * c + other.long * s) / 2;
+    const along = (one.long + other.wide * s + other.long * c) / 2;
+    least = Math.min(
+      least,
+      across + room - Math.abs(x * cos - z * sin),
+      along + room - Math.abs(x * sin + z * cos),
+    );
+    if (least <= 0) return 0;
+  }
   return least;
 }
 
@@ -117,6 +131,25 @@ const CLOSE = { edge: 0.45, apart: 0.3 };
 /** Whether a building stands well: on its raft, and in no other one. */
 export const isClear = (spot: Spot, others: readonly Spot[]): boolean =>
   overEdge(spot) <= CLOSE.edge && others.every((other) => overlap(spot, other, CLOSE.apart) === 0);
+
+/**
+ * Keeps the answers of a slow search in mind. A town that grows while somebody watches asks again
+ * for everything that stands already, with the same plain values.
+ */
+export function remembering<Values extends readonly unknown[], Answer>(
+  search: (...values: Values) => Answer,
+): (...values: Values) => Answer {
+  const answers = new Map<string, Answer>();
+  return (...values) => {
+    const key = JSON.stringify(values);
+    const known = answers.get(key);
+    if (known !== undefined) return known;
+    if (answers.size >= 2000) answers.clear();
+    const answer = search(...values);
+    answers.set(key, answer);
+    return answer;
+  };
+}
 
 /** Every place of a grid at which a building of a size stands on the deck, lengthwise or across. */
 function* placesOf({ width, depth }: Size, step: number): Generator<Spot> {
@@ -145,7 +178,7 @@ export function placesBeside(size: Size, others: readonly Spot[]): readonly Spot
 }
 
 /** Whether a building stands as far out as it can, along one side of the deck. */
-const isOutside = ({ right, ahead, turn, wide, long }: Spot): boolean =>
+export const isOutside = ({ right, ahead, turn, wide, long }: Spot): boolean =>
   overEdge({
     ...{ turn, wide, long },
     right: right + 2 * LOOKS.step * Math.sin(turn),
