@@ -41,6 +41,14 @@ The design:
 - The likely cause is `rangeHeight`. It builds a crest from `1 − |n|`, which has an edge, and here one crest runs into the sea. Nobody has tested the edge alone.
 - Two ways: give the crest a round top everywhere, which changes the mountains of every world. Or round only the coast around a town, by blurring the distances in `coastAround` over about 40 m, digging the tip away, and filling the bays with beach. The second one keeps the mountains and fits what waves do.
 
+## The sea from orbit has become darker
+
+- **A visitor would notice** a deeper blue. Maren's sea from orbit went from about (194, 199, 205) at 6532b00 to (174, 184, 198) at a69f853. Land and clouds there stayed within 4 of 255. Nobody chose this, so the old tone is the goal.
+- **Size:** small once the cause is known. **Depends on** nothing.
+- The cause is not known. One picture of a69f853 had the open water cut into stripes. In each, one step was put back: the exact sum of the mirrored sky, the light in the pixel, the gusts in the pixel, all three, the old field of clouds, and the edge of the sea. No stripe stood out, and their means lay within about 2 of 255 of the untouched one.
+- So the new programs for open water are probably not to blame. One doubt is left: nobody checked that this patch of water is drawn by them and not by the program of the shore, where the stripes had no effect.
+- The two pictures also had different sizes, 800 by 500 and 480 by 300. So first draw the orbit at 6532b00, 99d9c0f, and a69f853 in one size. If the difference is still there, search the merges between them. Since then, `chartOf` has changed the waves far from the town, so look at the newest state as well.
+
 ## Smaller things
 
 | What a visitor would notice | Size | Depends on |
