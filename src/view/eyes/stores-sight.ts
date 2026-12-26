@@ -26,6 +26,7 @@ import type { PlanetFacts } from '../../core/planet/physics.ts';
 import type { ModelMaterials } from '../copies.ts';
 import { CATALOG, objectModel, type ObjectKind } from '../objects/catalog.ts';
 import type { ObjectModel } from '../objects/model.ts';
+import { DECK_HEIGHT } from '../objects/rafts.ts';
 import type { Placement } from '../settlement.ts';
 import type { Place, ShownColony } from '../shown.ts';
 import type { Town } from '../town.ts';
@@ -318,13 +319,21 @@ export class StoresSight implements Sight {
       uSeenDepth: uDepth!,
       uSeenClip: uClip!,
       uHome: { value: this.draws(light, 'house') ? 1 : 0 },
-      uDeck: { value: this.draws(light, 'platform') ? 1 : 0 },
+      uDeck: { value: this.deckOf(light) },
     });
     // A film in front of a dark thing is a part of that thing.
     quiet.transparent = false;
     quiet.depthWrite = true;
     quiet.blending = NoBlending;
     return quiet;
+  }
+
+  /** Meters up to which a thing is a floor that this eye looks through, or 0. */
+  private deckOf(material: RawShaderMaterial): number {
+    if (this.draws(material, 'platform')) return 0.6;
+    return this.draws(material, 'raft') || this.draws(material, 'raft-link')
+      ? DECK_HEIGHT + 0.1
+      : 0;
   }
 
   private draws(material: RawShaderMaterial, kind: ObjectKind): boolean {

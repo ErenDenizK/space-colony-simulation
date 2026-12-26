@@ -4,7 +4,6 @@
  */
 
 import { FINISH } from '../objects/model.ts';
-import { DECK_FINISH } from '../objects/shape.ts';
 import { OBJECT_FRAGMENT } from '../shaders/object.ts';
 import { RAY } from '../shaders/passes.ts';
 import { pruned } from './prune.ts';
@@ -27,7 +26,7 @@ export function quietFragment(): string {
     `${OBJECT_FRAGMENT.slice(0, at)}${
       /* glsl */ `
 uniform float uHome; // 1 for what has windows that stay as they are
-uniform float uDeck; // 1 for what the eye looks through as through the ground
+uniform float uDeck; // meters up to which the eye looks through its floors as through the ground, or 0
 uniform sampler2D uSeenDepth;
 uniform vec2 uSeenClip;
 /** Whatever the ordinary picture hides behind the ground stays hidden, or footings would show. */
@@ -56,8 +55,8 @@ void main() {
   // The room behind a pane keeps its picture, and the pane is in that picture already.
   if (uHome > 0.5) discard;
 #else
-  if (finish == ${DECK_FINISH}) discard;
-  if (uDeck > 0.5 && abs(vNormal.y) > 0.7 && vLocal.y < 0.6) discard;
+  // The edge of a deck stays, or nobody would know what the houses stand on.
+  if (vLocal.y < uDeck && abs(vNormal.y) > 0.5) discard;
   if (uHome > 0.5 && (finish == ${FINISH.room} || finish == ${FINISH.lamp} || finish == ${FINISH.membrane})) shows = 1.0;
 #endif
   if (isBuried()) discard;
@@ -272,7 +271,7 @@ void main() {
   ground = ground * (1.0 - hides) + crates;
   // By night, the light that falls from the windows still lies on the ice and on the homes.
   float gold = clamp(1.7 * (seen.r - 1.3 * seen.b) / max(seen.r, 0.02), 0.0, 1.0);
-  vec3 warm = seen * gold * night * smoothstep(0.02, 0.12, seen.r);
+  vec3 warm = seen * gold * night * smoothstep(0.1, 0.3, seen.r);
   ground += warm * 0.75 * (1.0 - hides);
   vec3 color = mix(ground, ink * 1.2 + warm * mix(0.1, 0.8, isHome), isThing);
   color = mix(color, seen * mix(0.85, 1.0, night), keeps);
