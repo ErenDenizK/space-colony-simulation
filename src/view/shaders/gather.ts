@@ -29,6 +29,11 @@ layout(location = 0) out vec4 outColor;
 const vec2 ROOM = vec2(1.6, 1.1);
 /** What is left of the count where a color had to be cut. */
 const float KEPT = 1.5;
+/**
+ * How fast a sample loses its weight with the square of its distance: while still, and moving. In a
+ * picture that moves, one that counted for its own pixel alone would stand out as a dot.
+ */
+const vec2 FALLS = vec2(2.29, 0.9);
 
 /** Brightness and two differences of color. Boxes around colors are tighter in this form. */
 vec3 split(vec3 c) {
@@ -70,8 +75,6 @@ void main() {
   ivec2 base = ivec2(floor(at));
   ivec2 last = ivec2(small) - 1;
   vec3 colors[9];
-  vec3 exact = vec3(0.0);
-  float weight = 0.0;
   vec3 mean = vec3(0.0);
   vec3 square = vec3(0.0);
   float nearest = 1.0;
@@ -80,10 +83,6 @@ void main() {
     ivec2 texel = clamp(one, ivec2(0), last);
     vec3 color = split(texelFetch(uImage, texel, 0).rgb);
     colors[i] = color;
-    vec2 off = (vec2(one) + 0.5 - at) * finer;
-    float near = exp(-2.29 * dot(off, off));
-    exact += color * near;
-    weight += near;
     mean += color;
     square += color * color;
     // At an outline, the background moves along with what stands before it.
@@ -98,15 +97,24 @@ void main() {
     : uBefore * vec4(ray * axisDistance(nearest) / dot(ray, uForward) + uTravelled, 1.0);
   vec2 from = clip.xy / clip.w * 0.5 + 0.5;
   float moved = length((from - vUv) * size);
+  float moves = smoothstep(0.0, 1.0, moved);
+  vec3 exact = vec3(0.0);
+  float weight = 0.0;
+  for (int i = 0; i < 9; i++) {
+    vec2 off = (vec2(base + ivec2(i % 3, i / 3) - 1) + 0.5 - at) * finer;
+    float near = exp(-mix(FALLS.x, FALLS.y, moves) * dot(off, off));
+    exact += colors[i] * near;
+    weight += near;
+  }
   vec4 gathered = vec4(0.0);
   // A picture that stands still is copied exactly, or it would blur a little each time.
   if (moved < 0.02) gathered = texelFetch(uGathered, ivec2(gl_FragCoord.xy), 0);
   else if (clip.w > 0.0 && all(greaterThan(from, vec2(0.0))) && all(lessThan(from, vec2(1.0))))
     gathered = gatheredAt(from, size);
   vec3 known = split(gathered.rgb);
-  float count = min(gathered.a, uRests > 0.5 ? uMemory.z : mix(uMemory.x, uMemory.y, smoothstep(0.0, 1.5, moved)));
+  float count = min(gathered.a, uRests > 0.5 ? uMemory.z : mix(uMemory.x, uMemory.y, moves));
   if (uRests < 0.5) {
-    vec3 room = spread * mix(ROOM.x, ROOM.y, smoothstep(0.0, 1.0, moved)) + 0.004;
+    vec3 room = spread * mix(ROOM.x, ROOM.y, moves) + 0.004;
     vec3 off = abs(known - mean) / room;
     float over = max(off.x, max(off.y, off.z));
     if (over > 1.0) {

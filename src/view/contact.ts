@@ -15,7 +15,7 @@ import {
   RGBAFormat,
   type BufferGeometry,
 } from 'three';
-import { clamp, lerp } from '../core/math.ts';
+import { clamp, lerp, smoothstep } from '../core/math.ts';
 import type { ObjectModel } from './objects/model.ts';
 import type { Indoors } from './sills.ts';
 
@@ -26,7 +26,10 @@ export interface Contact {
   half: readonly [x: number, z: number];
   /** For each texel, the distance to the nearest thing that touches, below 0 under it. */
   away: Float32Array;
-  /** Half the width of that thing. Between two things, it changes evenly from one to the other. */
+  /**
+   * Half the width of that thing. Between two things, it changes evenly from one to the other. What
+   * is lower than a wall counts as less wide.
+   */
   wide: Float32Array;
   /** The same for whatever comes so close to the ground that blown sand closes the gap. */
   awayLow: Float32Array;
@@ -72,6 +75,16 @@ const CELL = 0.05;
 const MOST_CELLS = 256;
 /** Meshes that are off by more than this say too little about a foot, in meters. */
 const EXACT = 0.06;
+/**
+ * A sheet on the ground, the thin foot of a slope, and what lies buried stop neither wind nor boots.
+ * So a place gathers sand only if the mesh rises to `RISES` within `BESIDE` of it, and as a full
+ * wall only if it rises to `STANDS`. It presses its edge into the ground from `WEIGHS` on. All of
+ * these are in meters.
+ */
+const RISES = 0.12;
+const WEIGHS = 0.3;
+const STANDS = 0.5;
+const BESIDE = 0.35;
 /** Whatever is wider than this gathers no more ground, in meters from its middle to its side. */
 const WIDEST = 1.2;
 
@@ -177,10 +190,12 @@ function measure(geometry: BufferGeometry, floor: number): Contact | null {
   const hangs = new Uint8Array(nx * nz);
   const walls = new Uint8Array(nx * nz);
   const higher = new Uint8Array(nx * nz);
+  const tops = new Float32Array(nx * nz).fill(-1);
   eachBelow(floor + HIP, geometry, 0.7 * cell, (x, y, z) => {
     const i = Math.floor((x - middle[0] + half[0]) / cell);
     const k = Math.floor((z - middle[1] + half[1]) / cell);
     if (i < 0 || k < 0 || i >= nx || k >= nz) return;
+    tops[k * nx + i] = Math.max(tops[k * nx + i]!, y);
     if (y > floor + KNEE) higher[k * nx + i] = 1;
     if (y > floor) return;
     walls[k * nx + i] = 1;
@@ -188,8 +203,15 @@ function measure(geometry: BufferGeometry, floor: number): Contact | null {
     hangs[k * nx + i] = 1;
     if (y <= TOUCHES) touches[k * nx + i] = 1;
   });
-  const [away, wide] = distances(touches, nx, nz, cell);
-  const [awayLow, wideLow] = distances(hangs, nx, nz, cell);
+  const rises = highestBeside(tops, nx, nz, Math.round(BESIDE / cell));
+  rises.forEach((top, i) => {
+    if (top < RISES) hangs[i] = 0;
+    if (top < WEIGHS) touches[i] = 0;
+  });
+  const [away, wide] = distances(touches, nx, nz, cell, () => 1);
+  const [awayLow, wideLow] = distances(hangs, nx, nz, cell, (i) =>
+    smoothstep(RISES, STANDS, rises[i]!),
+  );
   // A hull leans out over its feet, and a slope of earth leans in. What both outlines enclose is
   // the room. Between them, the ground lies in front of the hull or below the slope.
   const above = insideOf(higher, nx, nz);
@@ -254,19 +276,43 @@ function awayFrom(
   );
 }
 
-/** For each texel, how far the nearest marked cell is, and half the width of what it belongs to. */
+/** For each cell, the largest value in a square of so many cells to every side. */
+function highestBeside(tops: Float32Array, nx: number, nz: number, reach: number): Float32Array {
+  let now = tops;
+  for (const [next, count] of [
+    [1, nx],
+    [nx, nz],
+  ] as const) {
+    const before = now;
+    now = before.map((_, cell) => {
+      const at = Math.floor(cell / next) % count;
+      let most = -Infinity;
+      for (let k = Math.max(-reach, -at); k <= Math.min(reach, count - 1 - at); k += 1)
+        most = Math.max(most, before[cell + k * next]!);
+      return most;
+    });
+  }
+  return now;
+}
+
+/**
+ * For each texel, how far the nearest marked cell is, and half the width of what it belongs to, as
+ * far as that cell `counts`, from 0 to 1.
+ */
 function distances(
   touches: Uint8Array,
   nx: number,
   nz: number,
   cell: number,
+  counts: (cell: number) => number,
 ): [away: Float32Array, wide: Float32Array] {
   const toFoot = nearestOf(touches, nx, nz, 1);
   const widths = widthsOf(touches, nx, nz);
   const away = awayFrom(touches, toFoot, nx, nz, cell);
-  const wide = imageOf(nx, nz, (from) =>
-    Math.min(cell * (widths[touches[from] ? from : toFoot[from]!] ?? 0), WIDEST),
-  );
+  const wide = imageOf(nx, nz, (from) => {
+    const nearest = touches[from] ? from : toFoot[from]!;
+    return nearest < 0 ? 0 : Math.min(cell * widths[nearest]!, WIDEST) * counts(nearest);
+  });
   // Halfway between a peg and a wall, the nearest thing changes at once, and every drift that asks
   // for its width would break off there. Only right at a thing does its own width count alone.
   const even = blurred(wide);

@@ -1,7 +1,7 @@
 /** The ground: quiet open plains, layered rock walls, frost, and water. */
 
 import { RAYS } from '../craters.ts';
-import { AIR, LAY, LIGHT } from './air.ts';
+import { AIR, CLOUDS, LAY, LIGHT } from './air.ts';
 import { ON_FLOOR } from './floor.ts';
 import { COVER } from './cover.ts';
 import { CRATERS } from './craters.ts';
@@ -648,6 +648,7 @@ ${SURF}
 ${ICE}
 ${SWELL}
 ${STONES}
+${CLOUDS}
 ${WATER}
 ${BEACH}
 ${WASH}
