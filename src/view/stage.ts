@@ -1648,11 +1648,18 @@ export class Stage {
     const { texture, haze, water, clouds, depth } = this.airOver(town);
     const { cloud, low } = this.world!.look;
     const wet = wetStorm(this.world!.look, depth);
+    // Heights count from the mean ground. Above a deep sea that covers it, clouds would hang so low
+    // that they look like boards, so they rise with the place where the town stands.
+    const ground =
+      this.world!.look.floatHeight > 0
+        ? 0
+        : -this.shared.uCenter!.value.y - this.shared.uRadius!.value;
+    const lift = Math.max(0, ground - 0.25 * cloud.base);
     (this.shared.uCloud!.value as Vector4).set(
       clouds.coverage,
       clouds.opticalDepth / Math.max((cloud.top - cloud.base) * 0.62, 1),
-      cloud.base,
-      cloud.top,
+      cloud.base + lift,
+      cloud.top + lift,
     );
     this.shared.uFairClouds!.value = clouds.fair;
     (this.shared.uLow!.value as Vector4).set(
