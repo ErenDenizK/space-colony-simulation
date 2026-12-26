@@ -4,7 +4,7 @@
  * upper left corner, so that everybody sees that the planet up there is this one.
  */
 
-import { smoothstep } from '../../core/math.ts';
+import { clamp, smoothstep } from '../../core/math.ts';
 import type { Planet } from '../../core/planet/parameters.ts';
 import { derivePlanet } from '../../core/planet/physics.ts';
 import { PRESETS } from '../../core/planet/presets.ts';
@@ -14,9 +14,10 @@ import { icon } from '../frost/icons.ts';
 import type { Pane } from '../frost/pane.ts';
 import { Spring, type Feel } from '../frost/spring.ts';
 import type { Visit } from '../visit.ts';
-import { Flight } from './flight.ts';
+import { Flight, cornerGlobe, holdCorner } from './flight.ts';
+import { Layers } from './layers.ts';
 import { key, mark, show } from './parts.ts';
-import type { Room } from './room.ts';
+import { EDGE, type Room } from './room.ts';
 
 /** The hour at which the small planets are drawn: most of them in the light. */
 export const HOUR = 0.38;
@@ -37,28 +38,22 @@ const BIRTH: Feel = { seconds: 0.62, damping: 0.62 };
 /** Seconds for which a new world shows itself before it flies up to its corner. */
 const SHOWN = 0.36;
 
-const UNKNOWN = {
-  name: 'A world that nobody has seen',
-  line: 'Imagined anew each time.',
+const UNKNOWN = { name: 'A world that nobody has seen', line: 'Imagined anew each time.' };
+
+/** What a world is, in fewer words than its own summary, which comes once it is chosen. */
+const LINES: Readonly<Record<string, string>> = {
+  mars: 'Thin air, dust, and ice.',
+  venus: 'A floating town in acid clouds.',
+  'trappist-1e': 'The star never sets and never rises.',
+  titan: 'Orange haze and lakes of methane.',
+  starless: 'No star. Heat comes from below.',
+  maren: 'A striped giant stands over the town.',
+  undine: 'A sea without a shore.',
 };
 
-/** The first sentence of what is said about a planet, and one more where that is only a few words. */
-function firstLine(summary: string): string {
-  const [first = '', second = ''] = summary.split(/(?<=\.)\s/);
-  return first.length < 20 ? `${first} ${second}` : first;
-}
-
-/** Words in lines of equal length leave room beside them, which their glass should not cover. */
-function fitWords(told: HTMLElement): void {
-  const { paddingLeft, paddingRight } = getComputedStyle(told);
-  const widths = [...told.children].map((one) => {
-    const range = document.createRange();
-    range.selectNodeContents(one);
-    return range.getBoundingClientRect().width;
-  });
-  const room = Number.parseFloat(paddingLeft) + Number.parseFloat(paddingRight);
-  told.style.width = `${Math.ceil(Math.max(...widths) + room) + 1}px`;
-}
+/** One line about a world. An imagined one is told by the first sentence of its summary. */
+export const lineOf = ({ id, summary }: Planet): string =>
+  LINES[id] ?? summary.split(/(?<=\.)\s/)[0]!;
 
 /** One place in the row: a world, or the sign for all that nobody has seen. */
 interface Place {
@@ -83,8 +78,10 @@ export class WorldRow {
   private imaginedPlanet: Planet | null = null;
   private readonly imaginedPlace: Place;
   private readonly unknown: Place;
-  /** What the raised world is. Only the chooser before a landing has it. */
-  private readonly words: Pane | null;
+  /** The glass over the raised world. It keeps its width, so that only its words change. */
+  private readonly words: Pane;
+  private readonly told: Layers;
+  private readonly onArrival: () => void;
   /** Where the mouse is in the row, in pixels from its left edge, or null. */
   private pointer: number | null = null;
   private said: Place | null = null;
@@ -92,9 +89,10 @@ export class WorldRow {
   /** Seconds that a new world still shows itself. */
   private showsNew = 0;
 
-  /** `rises` lets the worlds rise out of their glass and speak. A row in a list keeps still. */
-  constructor(room: Room, visit: Visit, rises: boolean) {
+  /** `onArrival` runs once a chosen world has reached the corner, which may tell of it then. */
+  constructor(room: Room, visit: Visit, onArrival: () => void) {
     this.visit = visit;
+    this.onArrival = onArrival;
     for (const planet of PRESETS) {
       const globe = new Globe(LARGE);
       globe.show(planet, derivePlanet(planet.parameters), HOUR);
@@ -109,10 +107,11 @@ export class WorldRow {
     this.places.push(this.imaginedPlace, this.unknown);
     this.node.append(...this.places.map(({ key: own }) => own));
     show(this.imaginedPlace.key, false);
-    this.words = rises ? room.pane('tip world-words') : null;
-    if (!rises) return;
+    // Each world says its name over the row, so no key has to say it once more.
     for (const { key: own } of this.places) delete own.dataset['tip'];
-    this.node.classList.add('rising');
+    this.words = room.pane('tip world-words');
+    this.told = new Layers('told', 0, () => this.words.measure());
+    this.words.fill(this.told.node);
     this.node.addEventListener('pointermove', ({ clientX, pointerType }) => {
       if (pointerType !== 'touch') this.pointer = clientX - this.node.getBoundingClientRect().left;
     });
@@ -140,12 +139,14 @@ export class WorldRow {
     const { visit } = this;
     const planet = place.planet();
     this.pointer = null;
+    if (planet?.id === visit.base.id) return;
+    // The corner keeps the world that was there until the chosen one has come.
+    const isFlying = this.fly();
     if (!planet) {
       visit.imagine();
       this.beImagined(visit.base);
-    } else if (visit.base.id === planet.id) return;
-    else void visit.showPlanet(planet);
-    this.fly(planet ? place : this.imaginedPlace);
+    } else void visit.showPlanet(planet);
+    if (isFlying) this.send(planet ? place : this.imaginedPlace);
   }
 
   /** A world comes into being beside the sign that it was called from. */
@@ -153,8 +154,6 @@ export class WorldRow {
     const { imaginedPlace } = this;
     this.imaginedPlanet = planet;
     this.imagined.show(planet, derivePlanet(planet.parameters), HOUR);
-    imaginedPlace.key.dataset['tip'] = planet.name;
-    if (this.words) delete imaginedPlace.key.dataset['tip'];
     mark(imaginedPlace.key, 'aria-label', planet.name);
     show(imaginedPlace.key, true);
     imaginedPlace.born.jump(0);
@@ -165,12 +164,23 @@ export class WorldRow {
     this.draw(imaginedPlace);
   }
 
-  /** Sends a copy of a world to the corner in which the shown planet stands. */
-  private fly(place: Place): void {
-    const goal = document.querySelector<HTMLElement>('.world-key .globe');
-    if (!goal || this.visit.view.calm || !(place.picture instanceof HTMLCanvasElement)) return;
+  /** Makes the corner wait. Returns whether anything can fly there. */
+  private fly(): boolean {
     this.flight?.end();
-    this.flight = new Flight(place.picture, goal, this.showsNew);
+    this.flight = null;
+    const isFlying = !this.visit.view.calm && cornerGlobe() !== null;
+    if (isFlying) holdCorner();
+    return isFlying;
+  }
+
+  /** Sends a copy of a world to the corner in which the shown planet stands. */
+  private send({ picture }: Place): void {
+    this.flight = new Flight(
+      picture as HTMLCanvasElement,
+      cornerGlobe()!,
+      this.showsNew,
+      this.onArrival,
+    );
   }
 
   /** Marks the world that is shown. */
@@ -209,6 +219,7 @@ export class WorldRow {
       if (moved.includes(true)) this.draw(place);
     }
     if (nearest !== this.said) this.say(nearest);
+    this.told.advance(seconds, this.words.node);
   }
 
   private draw({ key: own, picture, raised, born }: Place): void {
@@ -226,28 +237,20 @@ export class WorldRow {
   /** Says what the raised world is, over it. */
   private say(place: Place | null): void {
     this.said = place;
-    const { words } = this;
-    if (!words) return;
+    const { words, told } = this;
     if (!place) {
       words.vanish();
+      told.show(null);
       return;
     }
     const planet = place.planet();
-    const { name, line } = planet
-      ? { name: planet.name, line: firstLine(planet.summary) }
-      : UNKNOWN;
-    const told = make(
-      'div',
-      { class: 'told' },
-      make('b', { text: name }),
-      make('p', { text: line }),
-    );
-    words.fill(told);
-    fitWords(told);
+    const { name, line } = planet ? { name: planet.name, line: lineOf(planet) } : UNKNOWN;
+    told.show(make('div', {}, make('b', { text: name }), make('p', { text: line })));
     words.measure();
     const { left, top, width } = place.key.getBoundingClientRect();
+    const half = told.node.offsetWidth / 2 + EDGE;
     const at = {
-      left: left + width / 2,
+      left: clamp(left + width / 2, half, innerWidth - half),
       top: top + PITCH / 2 - RISE - LARGE / 2 - AWAY,
       x: 0.5,
       y: 1,

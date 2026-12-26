@@ -1621,7 +1621,8 @@ export class Visit {
     // Rounding can bring it there a moment early, and somebody still waits for the end.
     if (view.slide === slideEnd && !this.slideDone) return false;
     const slid = Math.min(1, (now - this.slideStart) / SLIDE_MILLISECONDS);
-    view.slide = slideFrom + (slideEnd - slideFrom) * smoothstep(0, 1, slid);
+    const share = this.face.slideShare?.(slid, slideEnd === 1) ?? smoothstep(0, 1, slid);
+    view.slide = slideFrom + (slideEnd - slideFrom) * share;
     if (slid >= 1 && this.slideDone) {
       this.slideDone();
       this.slideDone = null;

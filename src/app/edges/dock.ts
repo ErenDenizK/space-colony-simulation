@@ -25,6 +25,8 @@ import { HOUR, WorldRow } from './worlds.ts';
 const FRESH_DAYS = 3 * DAYS_PER_YEAR;
 /** Half of the width of the three keys, with the edge of the glass. */
 const HALF = 43;
+/** Seconds for which the glass stays as wide as the row of worlds, until those are gone from it. */
+const WORLDS_LEAVE = 0.12;
 /** How often the small planet turns in a second while its century is worked out. */
 const TURNS = 0.5;
 
@@ -42,6 +44,7 @@ export class Dock {
   private readonly passing: HTMLElement;
   private readonly passingWords = make('span');
   private hour = HOUR;
+  private staysWide = 0;
 
   private readonly keys: Record<TrayName, HTMLButtonElement>;
   private readonly drawer: Drawer;
@@ -53,10 +56,10 @@ export class Dock {
   private trayHolds = '';
   private trayContent: HTMLElement | null = null;
 
-  constructor(room: Room, visit: Visit, play: Play) {
+  constructor(room: Room, visit: Visit, play: Play, onArrival: () => void) {
     this.visit = visit;
     this.play = play;
-    this.worlds = new WorldRow(room, visit, true);
+    this.worlds = new WorldRow(room, visit, onArrival);
     this.landKey = key({ class: 'main', words: 'Settle here', act: () => visit.act() });
     this.undoKey = key({
       sign: 'undo',
@@ -119,9 +122,9 @@ export class Dock {
     this.tray.settle();
   }
 
-  /** The piece that has just let somebody land. Time is born out of it. */
+  /** The planet whose century has just been lived through. Time is born out of it. */
   get origin(): Element {
-    return this.pane.node;
+    return this.turning.node.isConnected ? this.turning.node : this.pane.node;
   }
 
   /** Lets time pass. Runs for every picture. */
@@ -129,6 +132,10 @@ export class Dock {
     this.worlds.advance(seconds);
     const { visit } = this;
     if (visit.run || !visit.running) return;
+    if (this.staysWide > 0) {
+      this.staysWide -= seconds;
+      if (this.staysWide <= 0) this.passing.style.minWidth = '';
+    }
     this.hour = (this.hour + seconds * TURNS) % 1;
     this.showTurning();
   }
@@ -157,15 +164,33 @@ export class Dock {
     if (visit.running) {
       say(this.passingWords, visit.mainWords);
       this.showTurning();
+      if (this.landing.offsetWidth > 0 && !this.landing.inert) {
+        this.passing.style.minWidth = `${this.landing.offsetWidth}px`;
+        this.staysWide = WORLDS_LEAVE;
+      }
       this.stand(this.passing);
       return;
     }
     this.hour = HOUR;
     this.worlds.update();
-    say(landKey.querySelector('span')!, visit.mainWords);
+    const { isLeft, undoKey } = this;
+    say(landKey.querySelector('span')!, isLeft ? 'Settle here' : visit.mainWords);
+    mark(undoKey, 'data-tip', isLeft ? 'Back to the colony' : 'Undo the change');
+    mark(undoKey, 'aria-label', undoKey.dataset['tip']!);
     landKey.disabled = !visit.isMainReady;
-    show(this.undoKey, this.offer('undo') !== undefined);
+    show(undoKey, this.offer('undo') !== undefined);
     this.stand(this.landing);
+  }
+
+  /** Whether somebody has only left a colony, and changed nothing that it depends on. */
+  private get isLeft(): boolean {
+    const { earlier, planet, colony, seed } = this.visit;
+    return (
+      earlier !== null &&
+      earlier.planet === planet &&
+      earlier.seed === seed &&
+      JSON.stringify(earlier.colony) === JSON.stringify(colony)
+    );
   }
 
   private updateTools(): void {

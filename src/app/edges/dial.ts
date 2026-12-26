@@ -26,6 +26,10 @@ const STEPS = 1000;
 export interface Value extends Range {
   readonly label: string;
   readonly unit: string;
+  /** How much that is, for a value of which the number alone tells nobody anything. */
+  readonly inWords?: (value: number) => string;
+  /** Whether it is something that is not there at all, and never was. */
+  readonly isAbsent?: () => boolean;
   /** One sentence on what it does. */
   readonly effect: string;
   readonly now: () => number;
@@ -44,10 +48,9 @@ export interface Value extends Range {
 export class Dial {
   readonly node: HTMLElement;
   readonly value: Value;
-  /** What is wrong because of this value. */
-  readonly warning = make('p', { class: 'warning' });
   private readonly scale: Scale;
   private readonly number = make('b');
+  private readonly amount = make('span', { class: 'amount' });
   private readonly line = make('div', { class: 'dial-line' });
   private readonly input: HTMLInputElement;
   /** The hand on it: where it is, and which place on the line it has reached. */
@@ -79,11 +82,16 @@ export class Dial {
         'div',
         { class: 'dial-hand' },
         make('span', { class: 'dial-name', text: value.label }),
-        make('span', { class: 'dial-value' }, this.number, value.unit && ` ${value.unit}`),
+        make(
+          'span',
+          { class: 'dial-value' },
+          this.amount,
+          this.number,
+          value.unit && ` ${value.unit}`,
+        ),
         this.line,
         this.input,
       ),
-      this.warning,
     );
     this.listen(this.node.firstElementChild as HTMLElement);
     this.write();
@@ -92,6 +100,10 @@ export class Dial {
   /** Whether somebody has changed it. */
   get isChanged(): boolean {
     return this.value.now() !== this.value.first();
+  }
+
+  get isAbsent(): boolean {
+    return this.value.isAbsent?.() ?? false;
   }
 
   get isHeld(): boolean {
@@ -182,11 +194,12 @@ export class Dial {
     const now = value.now();
     const words = spoken(now);
     say(this.number, words);
+    say(this.amount, value.inWords ? `${value.inWords(now)} ` : '');
     line.style.setProperty('--at', this.share.toFixed(4));
     line.style.setProperty('--first', this.firstShare.toFixed(4));
     if (document.activeElement !== input || this.isHeld)
       input.value = String(Math.round(this.share * STEPS));
-    mark(input, 'aria-valuetext', `${words} ${value.unit}`.trim());
+    mark(input, 'aria-valuetext', `${this.amount.textContent}${words} ${value.unit}`.trim());
     const isIdle = value.idle() !== null;
     input.disabled = isIdle;
     node.classList.toggle('idle', isIdle);

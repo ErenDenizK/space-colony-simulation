@@ -94,6 +94,16 @@ function writeWhen(place: HTMLElement, year: number | null, rest = ''): void {
   );
 }
 
+/** A face can name a future once for all the moments of it that follow each other. */
+const sideOf = ({ future }: Beat): string =>
+  !future
+    ? ''
+    : future === 'as it was'
+      ? ' of-was'
+      : future === 'in both'
+        ? ' of-both'
+        : ' of-other';
+
 export class Story {
   readonly node = make('div', { class: 'story' });
   private readonly report = make('section', { class: 'report', attributes: { inert: '' } });
@@ -252,7 +262,10 @@ export class Story {
       return make(
         'li',
         isSameYear ? { class: 'same-year' } : {},
-        step.event === null ? make('span', { text: step.text }) : this.link(step.day, step.text),
+        step.event === null
+          ? // What only held then has no day to go to, but a face may show its year.
+            make('span', { text: step.text, attributes: { 'data-year': `${yearOf(step.day)}` } })
+          : this.link(step.day, step.text),
       );
     });
     if (items.length <= LONG_CHAIN) return items;
@@ -398,7 +411,7 @@ export class Story {
     const question = event && questionAbout(this.state!, event);
     return make(
       'li',
-      { class: `line weight-${beat.weight}${fresh ? ' new' : ''}` },
+      { class: `line weight-${beat.weight}${fresh ? ' new' : ''}${sideOf(beat)}` },
       make(
         'div',
         {},

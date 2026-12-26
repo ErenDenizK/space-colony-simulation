@@ -1,41 +1,56 @@
-/** A small planet on its way to the corner in which the shown one stands. */
+/**
+ * A small planet on its way to the corner in which the shown one stands. Up there, the world that
+ * was shown before keeps its place and its name until the new one covers it.
+ */
 
 import { make } from '../dom.ts';
 import { Spring } from '../frost/spring.ts';
 
 /** It rises first and comes in from the side, so its way is a bow. */
-const UP = { seconds: 0.56, damping: 0.95 };
-const ASIDE = { seconds: 0.74, damping: 0.95 };
+const UP = { seconds: 0.5, damping: 0.95 };
+const ASIDE = { seconds: 0.66, damping: 0.92 };
 
-/** Distance in pixels at which it counts as there, so that nobody waits for the words. */
-const CLOSE = 14;
+/** Distance in pixels at which the old world fades up there, and at which the new one is there. */
+const NEAR = 60;
+const THERE = 1.5;
 
-/** Up in the corner, the name of the new planet and what it is like may be read now. */
-const letWordsCome = (): void => document.documentElement.classList.remove('arriving');
+const { classList } = document.documentElement;
+
+export const cornerGlobe = (): HTMLElement | null =>
+  document.querySelector<HTMLElement>('.world-key .globe');
+
+/** Whether the corner still tells of the world that was shown before. */
+export const isCornerHeld = (): boolean => classList.contains('arriving');
+export const holdCorner = (): void => classList.add('arriving');
 
 export class Flight {
   private readonly node: HTMLCanvasElement;
   private readonly from: HTMLCanvasElement;
   private readonly goal: HTMLElement;
+  private readonly whenThere: () => void;
   private readonly x = new Spring(0, ASIDE);
   private readonly y = new Spring(0, UP);
   private readonly size = new Spring(0, ASIDE);
   /** Seconds before it leaves, for a planet that has only just come into being. */
   private waits: number;
   private hasLeft = false;
+  private isThere = false;
 
-  constructor(from: HTMLCanvasElement, goal: HTMLElement, waits: number) {
+  constructor(from: HTMLCanvasElement, goal: HTMLElement, waits: number, whenThere: () => void) {
     this.from = from;
     this.goal = goal;
     this.waits = waits;
+    this.whenThere = whenThere;
     this.node = make('canvas', { class: 'globe flying', attributes: { 'aria-hidden': 'true' } });
-    // Up there is nothing until it arrives, not even its name. Then the words come after it.
-    goal.style.opacity = '0';
-    document.documentElement.classList.add('arriving');
   }
 
-  /** Lets time pass. Returns whether it is still on its way. */
+  /** Lets time pass. Returns whether it is still needed. */
   advance(seconds: number): boolean {
+    if (this.isThere) {
+      // The corner has drawn the same planet by now, so nobody sees that this one goes.
+      this.node.remove();
+      return false;
+    }
     this.waits -= seconds;
     if (this.waits > 0) return true;
     if (!this.hasLeft) this.leave();
@@ -45,11 +60,16 @@ export class Flight {
     x.aim(left + width / 2);
     y.aim(top + width / 2);
     size.aim(width);
-    const moves = [x, y, size].map((one) => one.advance(seconds, 0.6)).includes(true);
-    if (Math.hypot(x.goal - x.value, y.goal - y.value) < CLOSE) letWordsCome();
-    if (moves) this.draw();
-    else this.end();
-    return moves;
+    for (const one of [x, y, size]) one.advance(seconds, 0.6);
+    const away = Math.hypot(x.goal - x.value, y.goal - y.value);
+    if (away < NEAR) classList.add('here-soon');
+    if (away < THERE && Math.abs(size.value - width) < THERE) {
+      for (const one of [x, y, size]) one.jump(one.goal);
+      this.isThere = true;
+      this.letGo();
+    }
+    this.draw();
+    return true;
   }
 
   private leave(): void {
@@ -74,10 +94,15 @@ export class Flight {
     node.style.transform = `translate(${left.toFixed(2)}px, ${top.toFixed(2)}px) scale(${(size.value / whole).toFixed(4)})`;
   }
 
-  /** Is there at once. */
+  /** The corner may tell of the new world now. */
+  private letGo(): void {
+    classList.remove('arriving', 'here-soon');
+    this.whenThere();
+  }
+
+  /** Is over at once, because another world has been chosen meanwhile. */
   end(): void {
-    this.goal.style.opacity = '';
-    letWordsCome();
     this.node.remove();
+    this.letGo();
   }
 }

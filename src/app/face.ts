@@ -1,6 +1,6 @@
 /**
  * What a visit needs from the page. A visit knows what is shown and what can be done; a face
- * decides how that looks. There are two: the sheet, and the lights.
+ * decides how that looks. `main.ts` lists them all.
  */
 
 import type { Report } from '../core/colony/report.ts';
@@ -19,6 +19,8 @@ export interface Covered {
 export interface Face {
   /** Whether somebody can do something to a colony here, and not only ask what if. */
   readonly canStepIn: boolean;
+  /** How far one planet has left, or the next one has come, after a share of the time for it. */
+  slideShare?(passed: number, isLeaving: boolean): number;
   /** Another planet has been chosen. `words` is what the page says to somebody new there. */
   showPlanet(words: string): void;
   /** What follows from the values of the planet has changed. */

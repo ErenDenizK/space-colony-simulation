@@ -55,11 +55,12 @@ import './css/over.css';
 import './css/film.css';
 import { PlayFace } from '../play/play-face.ts';
 import { atAGlance } from '../play/measures.ts';
-import type { Visit } from '../visit.ts';
+import { INVITATION, type Visit } from '../visit.ts';
 import { Beside } from './about.ts';
 import type { Reach } from './detail.ts';
 import { Dock } from './dock.ts';
 import { Distance } from './distance.ts';
+import { isCornerHeld } from './flight.ts';
 import { thingsOf } from './leads.ts';
 import { Marks } from './marks.ts';
 import { News } from './news.ts';
@@ -74,6 +75,9 @@ import { Tip } from './tip.ts';
 import { TOOL_SIGNS } from './trays.ts';
 import { World } from './world.ts';
 import { Years } from './years.ts';
+
+/** The invitation in words that are read before anybody has decided to read. */
+const IN_SHORT = 'Settle here and watch 100 years pass. Nobody knows how they end.';
 
 /** Readings at a glance, the people among them. A narrow window has room for fewer. */
 const GLANCE = 3;
@@ -117,7 +121,7 @@ export class Edges extends PlayFace {
     this.world = new World(this.room, visit);
     this.state = new State(this.room, this.readings, reach, (key) => this.openWorld(key));
     this.told = new News(this.room, visit, this.story.node, (beat) => this.goToNews(beat));
-    this.dock = new Dock(this.room, visit, play);
+    this.dock = new Dock(this.room, visit, play, () => this.touch());
     this.time = new Years(this.room, visit, play);
     this.distance = new Distance(this.room, visit, play);
     this.pointing = new Pointing(visit, play, marks, this.tip);
@@ -165,13 +169,14 @@ export class Edges extends PlayFace {
   }
 
   private updateState(): void {
+    if (isCornerHeld()) return;
     const { visit, state, readings } = this;
     const { run, day, planet, facts, clock, base } = visit;
     state.showWorld(planet, facts, clock, run ? '' : base.name);
     const impossible = this.issues.find(({ severity }) => severity === 'impossible');
     state.welcomeTo(
       base.summary,
-      impossible?.message ?? this.greeting,
+      impossible?.message ?? (this.greeting === INVITATION ? IN_SHORT : this.greeting),
       !run && !this.world.isOpen && !this.readings.isOpen,
     );
     const shown = this.shown;
@@ -202,6 +207,11 @@ export class Edges extends PlayFace {
 
   private writeReadings(): void {
     this.readings.write(this.shown, this.visit.day);
+  }
+
+  /** One planet leaves faster and faster, and the next one comes to rest, so space is hardly empty. */
+  slideShare(passed: number, isLeaving: boolean): number {
+    return isLeaving ? passed * passed : 1 - (1 - passed) ** 2;
   }
 
   /** The panel of the world has instruments of its own. */
@@ -236,6 +246,7 @@ export class Edges extends PlayFace {
     this.time.advance(now, seconds);
     this.dock.advance(seconds);
     this.world.advance(seconds);
+    this.told.advance(seconds);
     this.room.advance(seconds);
     this.pointing.advance(now);
     this.tip.advance(now);

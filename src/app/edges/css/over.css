@@ -37,30 +37,35 @@
   background: var(--lit);
 }
 
+/* One small piece of glass rides on the line, which splits it: a name on each side. */
 .border span {
   position: absolute;
-  top: 58px;
-  right: 18px;
+  top: 51px;
+  right: 11px;
+  height: 26px;
+  padding: 0 11px 0 12px;
+  border-radius: 13px 0 0 13px;
+  background: var(--body);
+  -webkit-backdrop-filter: blur(var(--frost)) brightness(var(--through)) saturate(1.6);
+  backdrop-filter: blur(var(--frost)) brightness(var(--through)) saturate(1.6);
   color: #fff;
+  line-height: 26px;
   white-space: nowrap;
   transition: opacity 0.18s;
-  /* Even the brightest sky leaves them readable. */
-  text-shadow:
-    0 0 2px rgb(0 0 0 / 0.75),
-    0 0 6px rgb(0 0 0 / 0.55),
-    0 0 14px rgb(0 0 0 / 0.4);
 }
 
 /* In a narrow window, the news stands where they would be. */
 @media (width < 760px) {
   .border span {
-    top: 122px;
+    top: 116px;
   }
 }
 
 .border span + span {
   right: auto;
-  left: 18px;
+  left: 11px;
+  padding: 0 12px 0 11px;
+  border-radius: 0 13px 13px 0;
 }
 
 .border.at-left span:first-child,

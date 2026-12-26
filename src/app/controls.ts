@@ -200,7 +200,7 @@ function row(options: RowOptions): HTMLElement {
 }
 
 /** Writes where a value comes from, with a link to its source. */
-export function showOrigin(place: HTMLElement, kind: Origin | null, source?: string): void {
+function showOrigin(place: HTMLElement, kind: Origin | null, source?: string): void {
   place.replaceChildren();
   if (kind === null) return;
   const word = kind === 'yours' ? 'Your value' : `${kind[0]!.toUpperCase()}${kind.slice(1)}`;
