@@ -51,7 +51,33 @@ type Mesh = Pick<BufferGeometry, 'attributes' | 'index'>;
 const isSkin = (finish: number): boolean =>
   finish === FINISH.solid || finish === FINISH.earth || finish === FINISH.membrane;
 
-/** `coldRoom` is one that nobody heats, such as the lock behind the front door. */
+/** Numbers of the rooms that are heated. The lock behind the front door and cupboards are too small. */
+function heatedRooms(
+  position: Float32Array,
+  paint: Uint8Array,
+  trait: Uint8Array,
+  coldRoom: number | null,
+): Set<number> {
+  const rooms = new Map<number, [number, number, number, number]>();
+  for (let i = 0; i < position.length / 3; i += 1) {
+    const room = trait[i * 4 + 1]!;
+    if (paint[i * 4 + 3] !== FINISH.room || room === coldRoom) continue;
+    const [x, z] = [position[i * 3]!, position[i * 3 + 2]!];
+    const floor = rooms.get(room) ?? [x, x, z, z];
+    rooms.set(room, [
+      Math.min(floor[0], x),
+      Math.max(floor[1], x),
+      Math.min(floor[2], z),
+      Math.max(floor[3], z),
+    ]);
+  }
+  const large = [...rooms].filter(([, [w, e, n, s]]) => (e - w) * (s - n) >= SMALLEST_ROOM);
+  return new Set(large.map(([room]) => room));
+}
+/** Floor of the smallest room that has a heater of its own, in square meters (assumed). */
+const SMALLEST_ROOM = 3.5;
+
+/** `coldRoom` is one that nobody heats: the porch in front of a door. */
 export function liningOf(mesh: Mesh, coldRoom: number | null): Lining | null {
   const position = mesh.attributes.position!.array as Float32Array;
   const paint = mesh.attributes.paint!.array as Uint8Array;
@@ -59,8 +85,9 @@ export function liningOf(mesh: Mesh, coldRoom: number | null): Lining | null {
   const normal = mesh.attributes.normal!.array as Int8Array;
   const index = mesh.index!.array;
   const finishAt = (corner: number): number => paint[corner * 4 + 3]!;
+  const heated = heatedRooms(position, paint, trait, coldRoom);
   const isLining = (corner: number): boolean =>
-    finishAt(corner) === FINISH.room && trait[corner * 4 + 1] !== coldRoom;
+    finishAt(corner) === FINISH.room && heated.has(trait[corner * 4 + 1]!);
 
   const low = [Infinity, Infinity, Infinity];
   const high = [-Infinity, -Infinity, -Infinity];
@@ -76,7 +103,9 @@ export function liningOf(mesh: Mesh, coldRoom: number | null): Lining | null {
   if (!hasRoom) return null;
   const wide = low.map((value, axis) => Math.max(high[axis]! - value, FINEST));
   const cell = Math.max(FINEST, Math.cbrt((wide[0]! * wide[1]! * wide[2]!) / MOST_CELLS));
-  const [nx, ny, nz] = wide.map((value) => Math.ceil(value / cell) + 1) as [number, number, number];
+  // An empty layer of cells around everything spares the sweeps below a look at every border.
+  const [nx, ny, nz] = wide.map((value) => Math.ceil(value / cell) + 3) as [number, number, number];
+  low.forEach((value, axis) => (low[axis] = value - cell));
   const count = nx * ny * nz;
 
   // Each cell remembers the nearest point of a lining that anybody has told it of.
@@ -97,76 +126,74 @@ export function liningOf(mesh: Mesh, coldRoom: number | null): Lining | null {
   const corner = (i: number, axis: number): number => position[index[i]! * 3 + axis]!;
   for (let i = 0; i < index.length; i += 3) {
     if (!isLining(index[i]!)) continue;
-    const a = [0, 1, 2].map((axis) => corner(i, axis));
-    const b = [0, 1, 2].map((axis) => corner(i + 1, axis) - a[axis]!);
-    const c = [0, 1, 2].map((axis) => corner(i + 2, axis) - a[axis]!);
+    const [ax, ay, az] = [corner(i, 0), corner(i, 1), corner(i, 2)];
+    const [bx, by, bz] = [corner(i + 1, 0) - ax, corner(i + 1, 1) - ay, corner(i + 1, 2) - az];
+    const [cx, cy, cz] = [corner(i + 2, 0) - ax, corner(i + 2, 1) - ay, corner(i + 2, 2) - az];
     const longest = Math.max(
-      Math.hypot(...b),
-      Math.hypot(...c),
-      Math.hypot(...b.map((v, k) => v - c[k]!)),
+      Math.hypot(bx, by, bz),
+      Math.hypot(cx, cy, cz),
+      Math.hypot(bx - cx, by - cy, bz - cz),
     );
     const steps = Math.max(1, Math.ceil(longest / (0.7 * cell)));
     for (let u = 0; u <= steps; u += 1)
       for (let v = 0; u + v <= steps; v += 1) {
-        const p = a.map((value, axis) => value + (b[axis]! * u + c[axis]! * v) / steps);
-        const [x, y, z] = p.map((value, axis) => Math.round((value - low[axis]!) / cell));
-        const at = (z! * ny + y!) * nx + x!;
-        points.push(...p);
-        if (!offer(at, x!, y!, z!, points.length - 3)) points.length -= 3;
+        const px = ax + (bx * u + cx * v) / steps;
+        const py = ay + (by * u + cy * v) / steps;
+        const pz = az + (bz * u + cz * v) / steps;
+        const x = Math.round((px - low[0]!) / cell);
+        const y = Math.round((py - low[1]!) / cell);
+        const z = Math.round((pz - low[2]!) / cell);
+        points.push(px, py, pz);
+        if (!offer((z * ny + y) * nx + x, x, y, z, points.length - 3)) points.length -= 3;
       }
   }
   // Two sweeps carry that through the whole space, as one does for a map of distances.
-  const around: [number, number, number][] = [];
+  const around: number[] = [];
   for (let z = -1; z <= 0; z += 1)
     for (let y = -1; y <= 1; y += 1)
-      for (let x = -1; x <= 1; x += 1) if ((z * 3 + y) * 3 + x < 0) around.push([x, y, z]);
+      for (let x = -1; x <= 1; x += 1)
+        if ((z * 3 + y) * 3 + x < 0) around.push((z * ny + y) * nx + x);
   for (const way of [1, -1])
-    for (let n = 0; n < count; n += 1) {
-      const at = way > 0 ? n : count - 1 - n;
-      const x = at % nx;
-      const y = ((at - x) / nx) % ny;
-      const z = (at - x - y * nx) / (nx * ny);
-      for (let k = 0; k < around.length; k += 1) {
-        const [dx, dy, dz] = around[k]!;
-        const [i, j, l] = [x + dx * way, y + dy * way, z + dz * way];
-        if (i < 0 || j < 0 || l < 0 || i >= nx || j >= ny || l >= nz) continue;
-        const point = near[(l * ny + j) * nx + i]!;
-        if (point >= 0 && point !== near[at]) offer(at, x, y, z, point);
-      }
-    }
+    for (let c = 1; c < nz - 1; c += 1)
+      for (let b = 1; b < ny - 1; b += 1)
+        for (let a = 1; a < nx - 1; a += 1) {
+          const [x, y, z] = way > 0 ? [a, b, c] : [nx - 1 - a, ny - 1 - b, nz - 1 - c];
+          const at = (z * ny + y) * nx + x;
+          let last = near[at]!;
+          for (let k = 0; k < around.length; k += 1) {
+            const point = near[at + way * around[k]!]!;
+            if (point < 0 || point === last) continue;
+            last = point;
+            offer(at, x, y, z, point);
+          }
+        }
   const depths = Uint8Array.from(least, (away) =>
     Math.round((Math.min(Math.sqrt(away), DEEPEST) / DEEPEST) * 255),
   );
 
+  const last = [nx - 2, ny - 2, nz - 2] as const;
   const depthAt = (x: number, y: number, z: number): number => {
-    const q = [x, y, z].map((value, axis) => (value - low[axis]!) / cell);
-    const [i, j, l] = q.map((value, axis) =>
-      Math.min(Math.max(Math.floor(value), 0), [nx, ny, nz][axis]! - 2),
-    ) as [number, number, number];
-    const [u, v, w] = [q[0]! - i, q[1]! - j, q[2]! - l];
-    let sum = 0;
-    for (let k = 0; k < 8; k += 1)
-      sum +=
-        depths[((l + (k >> 2)) * ny + j + ((k >> 1) & 1)) * nx + i + (k & 1)]! *
-        (k & 1 ? u : 1 - u) *
-        (k & 2 ? v : 1 - v) *
-        (k & 4 ? w : 1 - w);
-    return (sum / 255) * DEEPEST;
+    const [p, q, r] = [(x - low[0]!) / cell, (y - low[1]!) / cell, (z - low[2]!) / cell];
+    const [i, j, l] = [Math.floor(p), Math.floor(q), Math.floor(r)];
+    if (i < 0 || j < 0 || l < 0 || i > last[0] || j > last[1] || l > last[2]) return DEEPEST;
+    const [u, v, w] = [p - i, q - j, r - l];
+    const at = (l * ny + j) * nx + i;
+    const layer = (from: number): number =>
+      (depths[from]! * (1 - u) + depths[from + 1]! * u) * (1 - v) +
+      (depths[from + nx]! * (1 - u) + depths[from + nx + 1]! * u) * v;
+    return ((layer(at) * (1 - w) + layer(at + nx * ny) * w) / 255) * DEEPEST;
   };
   const skin: { area: number; out: number }[] = [];
+  const freedom = (k: number): number => Math.max(0, normal[index[k]! * 4 + 3]!);
   for (let i = 0; i < index.length; i += 3) {
-    const own = [index[i]!, index[i + 1]!, index[i + 2]!];
-    if (!isSkin(finishAt(own[0]!))) continue;
-    if (own.reduce((sum, one) => sum + Math.max(0, normal[one * 4 + 3]!), 0) < 3 * 127 * IS_SKIN)
-      continue;
-    const [ax, ay, az, bx, by, bz] = [1, 2].flatMap((k) =>
-      [0, 1, 2].map((axis) => corner(i + k, axis) - corner(i, axis)),
-    ) as [number, number, number, number, number, number];
-    const area = 0.5 * Math.hypot(ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx);
-    const [x, y, z] = [0, 1, 2].map(
-      (axis) => (corner(i, axis) + corner(i + 1, axis) + corner(i + 2, axis)) / 3,
-    ) as [number, number, number];
-    skin.push({ area, out: letsOut(depthAt(x, y, z)) });
+    if (!isSkin(finishAt(index[i]!))) continue;
+    if (freedom(i) + freedom(i + 1) + freedom(i + 2) < 3 * 127 * IS_SKIN) continue;
+    const [ax, ay, az] = [corner(i, 0), corner(i, 1), corner(i, 2)];
+    const [bx, by, bz] = [corner(i + 1, 0) - ax, corner(i + 1, 1) - ay, corner(i + 1, 2) - az];
+    const [cx, cy, cz] = [corner(i + 2, 0) - ax, corner(i + 2, 1) - ay, corner(i + 2, 2) - az];
+    const area = 0.5 * Math.hypot(by * cz - bz * cy, bz * cx - bx * cz, bx * cy - by * cx);
+    const depth = depthAt(ax + (bx + cx) / 3, ay + (by + cy) / 3, az + (bz + cz) / 3);
+    skin.push({ area, out: letsOut(depth) });
   }
   const area = skin.reduce((sum, one) => sum + one.area, 0);
   const letsOutAll = skin.reduce((sum, one) => sum + one.area * one.out, 0);

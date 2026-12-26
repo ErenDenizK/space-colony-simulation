@@ -24,11 +24,13 @@ import type { ObjectModel } from '../objects/model.ts';
 import { SCREEN_VERTEX } from '../shaders/passes.ts';
 import type { ShownColony } from '../shown.ts';
 import type { Town } from '../town.ts';
+import { GroundSight } from './ground-sight.ts';
 import { HeatSight } from './heat-sight.ts';
 import type { Moment, Sight } from './sight.ts';
+import { StoresSight } from './stores-sight.ts';
 
 /** The eyes that there are. */
-type EyeName = 'heat';
+type EyeName = 'heat' | 'stores' | 'ground';
 /**
  * What a visitor can open: an eye, or one with another look of its picture after a colon. The heat eye
  * shows grays from cold to warm, `heat:iron` the same in the colors of real cameras, and `heat:loss`
@@ -86,7 +88,11 @@ export class Eyes {
     this.samples = samples;
     this.renderer = renderer;
     this.shared = shared;
-    this.made = { heat: () => new HeatSight(materials, shared) };
+    this.made = {
+      heat: () => new HeatSight(materials, shared),
+      stores: () => new StoresSight(materials, shared),
+      ground: () => new GroundSight(),
+    };
   }
 
   /** Opens an eye, or shuts all with null. With `now`, it is open or shut at once. */
@@ -147,6 +153,7 @@ export class Eyes {
     for (const { kind, share } of this.open) {
       const { sight, towns } = this.drawer(kind);
       if (kind === this.kind) sight.wear?.(this.look);
+      sight.look?.(moment);
       for (const town of towns)
         if (!colonies.some((colony) => colony.town === town)) {
           sight.forget(town);
@@ -174,7 +181,10 @@ export class Eyes {
       uDrawn!.value = drawn.texture;
       uShare!.value = share;
       const target = laid[i % 2]!;
-      lay(drawer.over, target);
+      // An eye may know something about each town that only its last pass needs.
+      drawing.each(target, (town) => {
+        if (drawer.sight.hold(town)) lay(drawer.over, target);
+      });
       before = target.texture;
     });
     return before;
@@ -238,12 +248,14 @@ export class Eyes {
     for (const mesh of hidden) mesh.visible = false;
     const finer = sight.pixels !== undefined && this.samples === 0 ? 2 : 1;
     sight.aim?.(camera, target.width / finer, target.height / finer);
+    if (sight.extra) scene.add(sight.extra);
     each(target, (town) => {
       renderer.setRenderTarget(target);
       renderer.setClearColor(0x000000, 0);
       renderer.clear(true, true, false);
       if (sight.hold(town)) renderer.render(scene, camera);
     });
+    if (sight.extra) scene.remove(sight.extra);
     for (const [mesh, material] of before) mesh.material = material;
     for (const mesh of hidden) mesh.visible = true;
   }

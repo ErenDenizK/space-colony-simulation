@@ -17,7 +17,7 @@ import {
   type RawShaderMaterial,
 } from 'three';
 import type { Structure } from '../../core/colony/types.ts';
-import { smoothstep } from '../../core/math.ts';
+import { clamp, smoothstep } from '../../core/math.ts';
 import type { ModelMaterials } from '../copies.ts';
 import { CATALOG, objectModel, type ObjectKind } from '../objects/catalog.ts';
 import type { ObjectModel } from '../objects/model.ts';
@@ -55,11 +55,14 @@ import {
   type AirNow,
 } from './thermal.ts';
 
+/** Height of clouds over land, in scale heights of the air (assumed). The picture draws them higher. */
+const CLOUDS_AT = 0.25;
 /** Pixels along the longer side of a good thermal camera. */
 const SENSOR = 640;
-/** Kelvin that one of its pixels errs by, as in data sheets, or this share of a wide range. */
+/** Kelvin that one of its pixels errs by, as in data sheets, or this share of a wide range, up to a limit. */
 const ERRS_KELVIN = 0.05;
 const ERRS_SHARE = 1 / 240;
+const ERRS_MOST = 0.3;
 /** Kinds that are people in suits, and kinds as thin as cloth, which are as warm in front as behind. */
 const SUITED = ['walker', 'sitter'] as const;
 const THIN = ['solar-field', 'pennant'] as const;
@@ -277,6 +280,11 @@ export class HeatSight implements Sight {
     if (!told) return;
     this.dispose(told);
     this.towns.delete(town);
+    if (this.towns.size > 0) return;
+    // The graphics card gives back what no hour changes, too. It is sent again when the eye opens.
+    for (const { uniforms } of this.designs.values()) uniforms.uLining.value.dispose();
+    this.uniforms.uTones.value.dispose();
+    (this.own.uGroundDay!.value as DataTexture | null)?.dispose();
   }
 
   private dispose({ tables: { uWarmth, uHosts, uWarmGround } }: Told): void {
@@ -358,10 +366,10 @@ export class HeatSight implements Sight {
         continue;
       }
       design.isMeasured = true;
-      // The front door leads into a lock that nobody heats. Halls are one room.
+      // The last lamp hangs over the front door, unless all belong to one hall.
       const rooms = new Set(model.lamps.map(({ room }) => room));
-      const lock = model.outside ?? model.lamps.at(-1)?.room ?? null;
-      const lining = liningOf(level.mesh.geometry, rooms.size > 1 ? lock : null);
+      const porch = model.outside ?? model.lamps.at(-1)?.room ?? null;
+      const lining = liningOf(level.mesh.geometry, rooms.size > 1 ? porch : null);
       if (!lining) continue;
       design.lining = lining;
       const { uniforms } = design;
@@ -413,12 +421,12 @@ export class HeatSight implements Sight {
     storm: number,
   ): Pick<Told, 'tables' | 'things' | 'air' | 'ground'> {
     const { facts, planet, world } = place;
-    const { cloud, gas, radius } = world.look;
+    const { cloud, radius } = world.look;
     const { cloudOpticalDepth } = planet.parameters;
     const clouds = {
       coverage: cloud.coverage,
       opticalDepth: cloudOpticalDepth,
-      baseKilometers: (cloud.base / gas.scaleHeight) * facts.scaleHeightKilometers,
+      baseKilometers: CLOUDS_AT * facts.scaleHeightKilometers,
     };
     const air = airNow(facts, warmth.outside, clouds, storm);
     const mean = outsideAt(facts, day, null).temperatureKelvin;
@@ -526,7 +534,8 @@ export class HeatSight implements Sight {
       (tone, i) => ((texture.image.data as Uint16Array)[i] = DataUtils.toHalfFloat(tone)),
     );
     texture.needsUpdate = true;
-    this.uniforms.uGrain.value.set(Math.max(ERRS_KELVIN, (high - low) * ERRS_SHARE), around);
+    const errs = clamp((high - low) * ERRS_SHARE, ERRS_KELVIN, ERRS_MOST);
+    this.uniforms.uGrain.value.set(errs, around);
   }
 }
 

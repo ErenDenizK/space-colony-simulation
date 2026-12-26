@@ -222,6 +222,8 @@ describe('the lining of a room', () => {
   it('is not found where nobody heats', () => {
     expect(liningOf(house(2, 1.5, 3), 3)).toBeNull();
     expect(liningOf(house(2, 1.5, 3), 2)).not.toBeNull();
+    // A lock of 1.6 by 1.6 meters has no heater of its own.
+    expect(liningOf(house(2, 0.8), null)).toBeNull();
   });
 });
 
@@ -243,7 +245,7 @@ describe('the range of the camera', () => {
     // Three kelvin of ground are worth more than as many of the sky.
     expect(tone(188) - tone(185)).toBeGreaterThan(2 * (tone(142) - tone(139)));
     expect(tone(186)).toBeGreaterThan(0.35);
-    expect(tone(186)).toBeLessThan(0.75);
+    expect(tone(186)).toBeLessThan(0.65);
     expect(tone(212)).toBeGreaterThan(0.85);
     expect(tone(120)).toBeLessThan(0.1);
   });
