@@ -83,13 +83,12 @@ export class Tip {
 
   /** Runs for every picture. Writes only when it says something else. */
   advance(now: number): void {
-    const { of } = this.wanted ?? {};
-    // A key that has gone takes its name along.
-    if (of && (!of.isConnected || of.closest('[inert]'))) this.want(null);
+    if (this.wanted && isGone(this.wanted.of)) this.want(null);
     const { pane, wanted, said } = this;
     const waits = now - this.since;
     if (!wanted?.words) {
-      if (pane.isOpen && waits > LEAVING) {
+      // A key that has gone takes its name along at once.
+      if (pane.isOpen && (waits > LEAVING || (said && isGone(said.of)))) {
         pane.vanish();
         this.said = null;
       }
@@ -109,6 +108,8 @@ export class Tip {
     else pane.stand(beside(wanted.of));
   }
 }
+
+const isGone = (key: HTMLElement): boolean => !key.isConnected || key.closest('[inert]') !== null;
 
 /** On the side of a key that looks into the picture, and never outside of the window. */
 function beside(key: HTMLElement): Place {

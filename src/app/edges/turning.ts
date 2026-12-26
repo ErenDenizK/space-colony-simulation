@@ -17,7 +17,7 @@ const TRAVELING = { seconds: 0.36, damping: 0.94 };
 /** From this many pixels over the edge of the glass to `CLEAR` inside of it, a part comes up. */
 const OVER = 4;
 const CLEAR = 3;
-/** Height over which a long list fades towards what is in its way, in pixels. */
+/** Height over which a part fades towards what is in its way, in pixels. */
 const SOFT = 12;
 /** So near to its place, the title makes room for what it has crossed, in pixels. */
 const ARRIVED = 12;
@@ -51,6 +51,8 @@ class Part {
   isWanted = false;
   /** Whether the title has not passed it yet. */
   waits = false;
+  /** The part that a copy was made of. */
+  was: Part | undefined;
   private written = '';
 
   constructor(node: HTMLElement, shown: number) {
@@ -71,7 +73,7 @@ class Part {
     return this.area.top + this.y.value;
   }
 
-  /** `floor` is where a long list ends, because the glass ends there, or because keys pass by. */
+  /** `floor` is where a part ends, because the one below it is still on its way. */
   advance(seconds: number, width: number, height: number, floor?: number): void {
     const { area, node, shown, x, y } = this;
     shown.advance(seconds, 0.01);
@@ -111,17 +113,14 @@ export interface Way {
 export interface Roles {
   /** The name of the thing, which travels. */
   readonly title: HTMLElement;
-  /** A long list, which comes up line by line. */
-  readonly list: HTMLElement;
-  /** What stands under the list, and moves with its end. */
-  readonly foot: HTMLElement;
+  /** What stands under each other. As long as one of them is on its way, it covers the one above. */
+  readonly column: readonly HTMLElement[];
 }
 
 export class Turning {
   private readonly parts: readonly Part[];
   private readonly title: Part;
-  private readonly list: Part;
-  private readonly foot: Part;
+  private readonly column: readonly Part[];
   /** Copies of what is not there any more, as long as they fade. */
   private ghosts: Part[] = [];
   private readonly calm: boolean;
@@ -133,8 +132,7 @@ export class Turning {
     this.parts = parts.map((node) => new Part(node, 0));
     const partOf = (role: HTMLElement): Part => this.parts.find(({ node }) => node === role)!;
     this.title = partOf(roles.title);
-    this.list = partOf(roles.list);
-    this.foot = partOf(roles.foot);
+    this.column = roles.column.map(partOf);
     this.calm = calm;
   }
 
@@ -172,7 +170,7 @@ export class Turning {
     const before = parts.map(({ node, area, x, y, shown, isWanted }) => ({
       area: { ...area, left: area.left + x.value, top: area.top + y.value },
       isSeen: !node.hidden && isWanted && shown.value > 0.05,
-      words: wordsIn(node),
+      words: node.textContent,
       copy: node.cloneNode(true) as HTMLElement,
     }));
     const start = from && wordsOf(from);
@@ -188,7 +186,7 @@ export class Turning {
     parts.forEach((part, i) => {
       const { node, shown, x, y } = part;
       const { area, words, copy, isSeen } = before[i]!;
-      if (isSeen && !node.hidden && wordsIn(node) === words) {
+      if (isSeen && !node.hidden && node.textContent === words) {
         if (!calm) part.startAt(area);
         return;
       }
@@ -217,7 +215,7 @@ export class Turning {
     this.advance(0, this.glass.width, this.glass.height);
   }
 
-  private leave({ node }: Part, copy: HTMLElement, area: Area): Part {
+  private leave(part: Part, copy: HTMLElement, area: Area): Part {
     const { style } = copy;
     copy.inert = true;
     copy.classList.add('ghost');
@@ -229,8 +227,9 @@ export class Turning {
       margin: '0',
       translate: '',
     });
-    node.parentElement!.append(copy);
+    part.node.parentElement!.append(copy);
     const ghost = new Part(copy, 1);
+    ghost.was = part;
     ghost.area = area;
     ghost.shown.aim(0, GOING);
     return ghost;
@@ -238,29 +237,30 @@ export class Turning {
 
   /** Lets time pass. The glass is so large in this picture. */
   advance(seconds: number, width: number, height: number): void {
-    const { parts, title, list, foot } = this;
+    const { parts, title, column } = this;
     this.glass = { width, height };
-    const hasFoot = foot.isWanted && !foot.node.hidden && foot.shown.value > 0.1;
-    const floor = hasFoot ? Math.min(height, foot.top) : height;
+    // Whatever has something under it ends there. The last one waits for the glass as a whole.
+    const floors = new Map<Part, number>();
+    let floor: number | undefined;
+    for (const part of column.toReversed()) {
+      if (floor !== undefined) floors.set(part, floor);
+      const isThere = part.isWanted && !part.node.hidden && part.shown.value > 0.1;
+      if (isThere) floor = Math.min(floor ?? height, part.top);
+    }
     for (const part of parts) {
       if (part.waits && title.y.value < ARRIVED) {
         part.waits = false;
         part.shown.aim(1, COMING);
       }
-      part.advance(seconds, width, height, part === list ? floor : undefined);
+      part.advance(seconds, width, height, floors.get(part));
     }
     this.ghosts = this.ghosts.filter((ghost) => {
-      const isList = ghost.node.classList.contains(list.node.classList[0]!);
-      ghost.advance(seconds, width, height, isList ? floor : undefined);
+      ghost.advance(seconds, width, height, ghost.was && floors.get(ghost.was));
       if (ghost.shown.rests) ghost.node.remove();
       return !ghost.shown.rests;
     });
   }
 }
-
-/** What somebody reads in a part. A picture has no words, so all of it counts. */
-const wordsIn = (node: HTMLElement): string =>
-  node.querySelector('[role="img"]') ? node.innerHTML : (node.textContent ?? '');
 
 /** Where the words of a name begin, inside of its key. It has to be on the page. */
 function wordsOf(name: HTMLElement): Spot {

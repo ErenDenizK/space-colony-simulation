@@ -92,7 +92,7 @@ export class CardPage {
     const { back, title, state, text, near, deeds, close, goThere } = this;
     this.turning = new Turning(
       [back, title, state, text, this.line.node, near, deeds, close, goThere],
-      { title, list: near, foot: deeds },
+      { title, column: [text, this.line.node, near, deeds] },
       visit.view.calm,
     );
     this.take('name');
