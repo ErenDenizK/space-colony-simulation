@@ -183,10 +183,14 @@ const placeOf = ({
 });
 
 /**
- * A thing that a tool puts on the ground, or `up` meters above it, where it stands on another one.
- * With `walks`, it is somebody with a body of their own.
+ * A thing that a tool puts on the ground. With `walks`, it is somebody with a body of their own. What
+ * is part of something larger stands `up` meters above the ground below that thing, `over` there.
  */
-export type Staged = Omit<Placement, 'y'> & { walks?: Rehearsal; up?: number };
+export type Staged = Omit<Placement, 'y'> & {
+  walks?: Rehearsal;
+  up?: number;
+  over?: { x: number; z: number };
+};
 
 /** How a visitor sees the people outside just now. */
 export interface Watch {
@@ -1217,9 +1221,10 @@ export class ShownColony {
     const ship = this.ship();
     if (ship) moving.push(ship);
     this.walkers.rehearseAnew();
-    for (const { walks, up = 0, ...thing } of this.beside) {
+    for (const { walks, up = 0, over, ...thing } of this.beside) {
       const body = walks && this.walkers.rehearse(thing, walks, walked, this.floor);
-      const y = this.floor(thing.x, thing.z) + up;
+      const ground = over ?? thing;
+      const y = this.floor(ground.x, ground.z) + up;
       moving.push({ ...thing, ...body, y: body ? this.openAt({ ...thing, y }) : y });
     }
     this.seated = [];

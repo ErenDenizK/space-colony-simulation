@@ -222,7 +222,7 @@ Two hulls differ. In the ship for 12, there is no ramp, and lamps 3 to 5 hang in
 - **The way of the load.** `loadingOf(crew)` says where it leaves the hold, where the ramp ends, and where the first crates are put down.
 - **Other crews.** `shipFor(people)` gives the smallest ship with a bed for everybody, and `bedsOf` counts the beds.
 
-`"stand"` in `tools/shoot.ts` takes `up`, the height of a thing that stands on another one, and `dark`, so that one can look at the pieces together.
+`"stand"` in `tools/shoot.ts` takes `up` and `over` for a piece, its height above the ground and the spot whose ground counts, and `dark` puts its lamps out. So one can look at a ship that no town has.
 
 ## Who uses the paths
 
