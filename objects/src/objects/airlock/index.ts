@@ -29,6 +29,7 @@ export const definition: ObjectDefinition = {
     latch: { position: [0.36, 1.46, 1.02], target: [0.3, 1.42, 0.5], fovDegrees: 58 },
     port: { position: [0.0, 1.66, 0.97], target: [-0.22, 1.6, 0.4], fovDegrees: 56 },
     ground: { position: [1.3, 1.45, 4.5], target: [-0.35, 0.15, 2.3], fovDegrees: 44 },
+    back: { position: [-6.4, 2.6, -12.2], target: [-0.7, 1.35, -4.6], fovDegrees: 34 },
   },
   parameters: {
     open: { label: 'Open', min: 0, max: 1, step: 0.05, initial: 0 },

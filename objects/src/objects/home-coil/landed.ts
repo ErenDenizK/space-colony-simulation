@@ -29,6 +29,7 @@ import {
   turned,
   webbing,
 } from '../../kit/shapes';
+import { addAirPlant } from './air-plant';
 import { addBedding, addNook, backing, carry, packedSack } from './places';
 import { facePoint, liftedHeight } from './printed-wall';
 import {
@@ -807,6 +808,7 @@ export function addLandedParts(parts: PartBin, plan: ShellPlan): Entrance & { we
   });
   const entrance = addPorchCrate(parts, plan);
   addBottles(parts, plan);
+  addAirPlant(parts, plan);
   const small = [...plan.ports, ...(plan.second ? [plan.second] : [])];
   small.forEach((port, index) => {
     const { width, height, radius, space, opening } = port;

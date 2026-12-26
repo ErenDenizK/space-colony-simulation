@@ -3,6 +3,7 @@ import { PALETTE } from '../../kit/palette';
 import { gridSurface, lerp, smoothstep, turned } from '../../kit/shapes';
 import { boxLoop, circleLoop, contactShade, type GroundAt, soilLip } from '../../kit/soft-parts';
 import { addRetainingWalls } from './bags';
+import { addBackOfHill } from './daylight';
 import { CRATE, DOOR, FLAP_LENGTH } from './form';
 import { film } from './shade';
 import { addDoorstep, addRidge } from './traces';
@@ -223,6 +224,7 @@ export function addGround(airlock: Airlock, heightAt: GroundAt): void {
   addHill(airlock, heightAt);
   addFootShade(airlock, heightAt);
   addVent(airlock, heightAt);
+  addBackOfHill(airlock, heightAt);
   soilLip(parts, form.footing, deck, {
     heightMeters: 0.05,
     reachMeters: 0.26,

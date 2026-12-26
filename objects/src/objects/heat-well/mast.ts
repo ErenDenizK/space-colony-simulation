@@ -1,0 +1,316 @@
+import { Vector3 } from 'three';
+import type { Footing } from '../../contract';
+import { hexagon } from '../../kit/hard-space';
+import { PALETTE, shade } from '../../kit/palette';
+import {
+  chamferedOutline,
+  gridSurface,
+  lerp,
+  type PartBin,
+  rod,
+  rope,
+  softBox,
+} from '../../kit/shapes';
+import {
+  ballastBag,
+  groundAnchor,
+  soilLip,
+  boxLoop,
+  stay,
+  sweepFrames,
+} from '../../kit/soft-parts';
+import { thinTube, v } from '../../../../buildings/power-kit/plain';
+import { CROWN, CROWN_HALF, FEET, WELL } from './form';
+
+/** Upper ends of the three legs. */
+const HEADS = [
+  CROWN.clone().add(v(-CROWN_HALF, 0, 0.12)),
+  CROWN.clone().add(v(CROWN_HALF, 0, 0.12)),
+  CROWN.clone().add(v(0, -0.12, -0.2)),
+] as const;
+
+/** A place on a leg, by height as a share of its length. */
+const leg = (index: number, t: number): Vector3 => FEET[index]!.clone().lerp(HEADS[index]!, t);
+
+/** Three legs that folded together for the journey, with braces between them. */
+export function addMast(parts: PartBin, footing: Footing): void {
+  for (let i = 0; i < 3; i += 1) {
+    const along = leg(i, 1).sub(leg(i, 0)).normalize();
+    const side = v(0, 0, 1).cross(along).normalize();
+    const up = along.clone().cross(side);
+    const piece = (
+      from: number,
+      to: number,
+      width: number,
+      group = 'hard',
+      color = PALETTE.shellDark,
+    ): void => {
+      parts.add(
+        group,
+        sweepFrames(
+          [from, to].map((t) => ({ origin: leg(i, t), side, up })),
+          chamferedOutline(width, width, width * 0.17),
+        ),
+        color,
+      );
+    };
+    piece(0.012, 0.47, 0.26);
+    piece(0.45, 1, 0.21);
+    piece(0.425, 0.475, 0.32, 'hard', PALETTE.fitting);
+    for (const t of [0.434, 0.466])
+      for (const sign of [-1, 1])
+        parts.add(
+          'fittings',
+          hexagon(
+            leg(i, t).addScaledVector(up, sign * 0.158),
+            up.clone().multiplyScalar(sign),
+            0.03,
+            0.025,
+          ),
+          PALETTE.steel,
+        );
+    addFoot(parts, footing, i);
+  }
+  // Rungs and slanting braces between the front legs, and slack-free wires on the other two sides.
+  const steps = [0.36, 0.475, 0.58, 0.675, 0.76, 0.835, 0.9];
+  steps.forEach((t, k) => {
+    parts.add('hard', thinTube([leg(0, t), leg(1, t)], 0.045, 8), PALETTE.shellDark);
+    const next = steps[k + 1];
+    if (next === undefined) return;
+    const [a, b] = k % 2 ? [0, 1] : [1, 0];
+    parts.add('hard', thinTube([leg(a, t), leg(b, next)], 0.034, 7), PALETTE.shellDark);
+  });
+  for (const front of [0, 1])
+    [0.36, 0.52, 0.66, 0.78, 0.88].forEach((t, k, all) => {
+      parts.add('hard', thinTube([leg(front, t), leg(2, t)], 0.036, 7), PALETTE.shellDark);
+      const next = all[k + 1];
+      if (next === undefined) return;
+      const [a, b] = k % 2 ? [front, 2] : [2, front];
+      parts.add('hard', thinTube([leg(a, t), leg(b, next)], 0.026, 6), PALETTE.shellDark);
+    });
+  addCrown(parts);
+  addScreen(parts);
+  // One guy behind holds the mast while a rod is pulled.
+  for (const at of [v(-7.6, 0, -4.1), v(-1.3, 0, -4.1)]) {
+    const eye = CROWN.clone().add(v(Math.sign(at.x - CROWN.x) * 0.25, -0.25, -0.2));
+    const ring = groundAnchor(parts, footing, {
+      at,
+      pull: eye.clone().sub(at).normalize(),
+      across: v(1, 0, 0),
+      plateRadius: 0.2,
+      detail: 0.35,
+    });
+    stay(parts, eye, ring, { radiusMeters: 0.016, screwMeters: 1.1, detail: 0.45 });
+  }
+}
+
+function addFoot(parts: PartBin, footing: Footing, index: number): void {
+  const foot = FEET[index]!;
+  parts.add('hard', softBox([0.82, 0.1, 0.82], [foot.x, 0.02, foot.z], 0.02), PALETTE.fitting);
+  for (const side of [-1, 1])
+    parts.add(
+      'hard',
+      softBox([0.05, 0.42, 0.36], [foot.x + side * 0.19, 0.26, foot.z], 0.015),
+      PALETTE.fitting,
+    );
+  parts.add(
+    'fittings',
+    rod(foot.clone().add(v(-0.26, 0.3, 0)), foot.clone().add(v(0.26, 0.3, 0)), 0.045, 14),
+    PALETTE.steel,
+  );
+  soilLip(parts, footing, boxLoop(foot, 0.82, 0.82, 0.04), {
+    heightMeters: 0.1,
+    reachMeters: 0.5,
+    overlapMeters: 0.1,
+    detail: 0.5,
+    seed: index + 2,
+  });
+  const out = foot
+    .clone()
+    .sub(v(WELL.x, 0, -0.5))
+    .normalize();
+  const across = out.clone().cross(v(0, 1, 0));
+  const middle = foot.clone().addScaledVector(out, 0.56);
+  ballastBag(parts, footing, {
+    from: middle.clone().addScaledVector(across, -0.72),
+    to: middle.clone().addScaledVector(across, 0.7),
+    outward: out,
+    depthMeters: 0.6,
+    heightMeters: 0.42,
+    detail: 0.42,
+    seed: index * 2.3 + 1,
+    tone: 1 - 0.05 * index,
+  });
+}
+
+/** Wheels at the top, and the hook that hangs still since the last rod went down. */
+function addCrown(parts: PartBin): void {
+  parts.add(
+    'hard',
+    softBox([0.95, 0.3, 0.62], [CROWN.x, CROWN.y + 0.05, CROWN.z], 0.05, [0, 0, 0], 2),
+    PALETTE.fitting,
+  );
+  const wheel = (x: number, y: number, z: number, radius: number): void => {
+    parts.add('fittings', rod(v(x - 0.035, y, z), v(x + 0.035, y, z), radius, 26), PALETTE.steel);
+    parts.add(
+      'hard',
+      rod(v(x - 0.045, y, z), v(x + 0.045, y, z), radius * 0.55, 18),
+      PALETTE.shellDark,
+    );
+  };
+  for (const dx of [-0.16, 0.16]) {
+    wheel(CROWN.x + dx, CROWN.y + 0.32, CROWN.z, 0.25);
+    for (const dz of [-0.17, 0.17])
+      parts.add(
+        'hard',
+        softBox(
+          [0.03, 0.4, 0.09],
+          [CROWN.x + dx + 0.075 * Math.sign(dx), CROWN.y + 0.3, CROWN.z + dz],
+          0.01,
+        ),
+        PALETTE.fitting,
+      );
+  }
+  const block = v(WELL.x, 8.2, WELL.z);
+  for (const dx of [-0.16, 0.16])
+    for (const dz of [-0.06, 0.06])
+      parts.add(
+        'fittings',
+        thinTube(
+          [
+            v(CROWN.x + dx, CROWN.y + 0.1, CROWN.z + dz),
+            v(block.x + dx, block.y + 0.4, block.z + dz),
+          ],
+          0.012,
+          5,
+        ),
+        PALETTE.steel,
+      );
+  parts.add(
+    'hard',
+    softBox([0.62, 0.72, 0.3], [block.x, block.y + 0.1, block.z], 0.09, [0, 0, 0], 3),
+    PALETTE.shell,
+  );
+  parts.add(
+    'hard',
+    softBox([0.66, 0.12, 0.34], [block.x, block.y + 0.1, block.z], 0.03),
+    PALETTE.accent,
+  );
+  // The hook, seen from the front.
+  const hook = [
+    [0, -0.24],
+    [0, -0.42],
+    [0.1, -0.52],
+    [0.14, -0.66],
+    [0.06, -0.78],
+    [-0.07, -0.77],
+    [-0.13, -0.66],
+  ].map(([x, y]) => v(block.x + x!, block.y + y!, block.z));
+  parts.add('fittings', rope(hook, 0.04, 9), PALETTE.steel);
+}
+
+/** A cloth between two legs broke the wind for whoever drilled. It still shelters the well. */
+function addScreen(parts: PartBin): void {
+  const [low, high] = [0.075, 0.33];
+  const bays = 4;
+  for (const [a, b] of [
+    [0, 2],
+    [2, 1],
+  ] as const) {
+    const at = (u: number, w: number, lift = 0): Vector3 => {
+      const x = w * bays;
+      const f = x - Math.floor(x);
+      const puff = Math.sqrt(1 - (1 - Math.min(1, Math.min(f, 1 - f) / 0.4)) ** 2);
+      const hollow = 4 * u * (1 - u);
+      // Edges hollow out between the lashings, and the wind has filled the cloth.
+      const t = lerp(low + 0.012 * hollow, high - 0.016 * hollow, w);
+      const [p, q] = [leg(a, t), leg(b, t)];
+      const edge = 0.055 + 0.014 * Math.abs(Math.sin(w * Math.PI * bays));
+      const point = p.clone().lerp(q, lerp(edge, 1 - edge, u));
+      const inward = q
+        .clone()
+        .sub(p)
+        .cross(v(0, 1, 0))
+        .normalize();
+      if (
+        inward.dot(
+          point
+            .clone()
+            .sub(v(WELL.x, 0, 0))
+            .setY(0),
+        ) > 0
+      )
+        inward.negate();
+      const belly =
+        0.2 * hollow * Math.sin(Math.PI * Math.min(1, w * 1.05)) + 0.055 * puff * hollow ** 0.3;
+      return point.addScaledVector(inward, belly + lift);
+    };
+    const us = Array.from({ length: 15 }, (_, i) => i / 14);
+    const inBay = [0, 0.06, 0.18, 0.4, 0.6, 0.82, 0.94];
+    const ws = [
+      ...Array.from({ length: bays }, (_, i) => inBay.map((f) => (i + f) / bays)).flat(),
+      1,
+    ];
+    parts.add('screen', gridSurface(ws.map((w) => us.map((u) => at(u, w)))), (_p, _n, index) => {
+      const x = ws[Math.floor(index / us.length)]! * bays;
+      const f = Math.min(x % 1, 1 - (x % 1));
+      return shade(PALETTE.canvas, 1 - 0.15 * Math.exp(-f / 0.06));
+    });
+    for (let i = 0; i <= bays; i += 1) {
+      const w = i / bays;
+      for (const lift of [0.012, -0.012])
+        parts.add(
+          'screen',
+          gridSurface(
+            [-0.011, 0.011].map((d) => us.map((u) => at(u, Math.min(1, Math.max(0, w + d)), lift))),
+          ),
+          PALETTE.webbing,
+        );
+    }
+    // One cord from eye to leg and back.
+    for (const [index, u] of [
+      [a, 0],
+      [b, 1],
+    ] as const) {
+      const count = 17;
+      const cord = Array.from({ length: count }, (_, i) => {
+        const w = i / (count - 1);
+        if (i % 2 === 0) return at(u, w);
+        const p = leg(index, lerp(low, high, w));
+        return p.addScaledVector(at(u, w).sub(p).normalize(), 0.12);
+      });
+      parts.add('canvas', thinTube(cord, 0.011, 5), PALETTE.rope);
+    }
+  }
+}
+
+/** Rods that were left over, on two trestles behind the crate. */
+export function addRods(parts: PartBin): void {
+  const z = -3.62;
+  for (const x of [0.6, 5.2]) {
+    parts.add('hard', softBox([0.14, 0.12, 1.25], [x, 0.56, z], 0.02), PALETTE.woodDark);
+    for (const dz of [-0.46, 0.46])
+      for (const lean of [-1, 1])
+        parts.add(
+          'hard',
+          thinTube([v(x, 0.54, z + dz), v(x + lean * 0.26, -0.05, z + dz * 1.12)], 0.035, 7),
+          PALETTE.woodDark,
+        );
+  }
+  for (let i = 0; i < 6; i += 1) {
+    const at = z - 0.44 + i * 0.175;
+    const shift = 0.22 * Math.sin(i * 2.6);
+    const [from, to] = [v(-0.4 + shift, 0.69, at), v(6.4 + shift, 0.69, at)];
+    parts.add(
+      'fittings',
+      thinTube([from, to], 0.062, 9),
+      shade(PALETTE.steel, 0.7 + 0.08 * (i % 3)),
+    );
+    for (const end of [from, to])
+      parts.add(
+        'fittings',
+        rod(end.clone().add(v(-0.13, 0, 0)), end.clone().add(v(0.13, 0, 0)), 0.082, 12),
+        PALETTE.fitting,
+      );
+  }
+}

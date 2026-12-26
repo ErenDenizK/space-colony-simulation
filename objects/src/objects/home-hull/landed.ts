@@ -8,6 +8,7 @@ import { createLitCloth } from '../house/glow';
 import type { WeightClass } from './born-form';
 import { hangDoor } from './door-leaf';
 import { v3 } from './furnish';
+import { addCatcher } from './landed-catcher';
 import { envelope, envelopeGlow, envelopePaint, holesOf, hood } from './landed-envelope';
 import { END, FLOOR, LandedForm, LOCK, MAIN_LAMP, TABLE, TANK, WINDOW } from './landed-form';
 import { addHold, HOLD_LAMP, HOLD_STOOL, holdShade } from './landed-hold';
@@ -41,6 +42,7 @@ export function buildLanded(
   const form = landedForm(values, isSecond);
   const parts = new PartBin();
   addLandedHull(parts, form);
+  addCatcher(parts, form);
   addLandedPorch(parts, form);
   if (form.isLong) addLandedRoom(parts, form);
   else addHold(parts, form);
