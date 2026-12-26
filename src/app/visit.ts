@@ -297,7 +297,9 @@ export class Visit {
         options.get('change') ?? '',
         oldLink ? OLD_LINK : INVITATION,
       ).then(() => {
-        if (options.has('settle')) void this.settle();
+        // A landing would hide the words that an old link may tell another story now.
+        const isWarned = oldLink && this.face.canStepIn;
+        if (options.has('settle') && !isWarned) void this.settle();
       });
     requestAnimationFrame((now) => this.frame(now));
   }
@@ -1137,6 +1139,8 @@ export class Visit {
     // The luck belongs to the address only once someone has lived with it.
     set('seed', this.run && String(this.seed));
     set('rules', this.run && String(RULES_VERSION));
+    // Whoever steps in has made a colony of their own. Loading the page anew may not take it away.
+    if (this.face.canStepIn) set('settle', this.run && 'yes');
     set('did', this.run && this.run.deeds.map(writeQuestion).join('*'));
     set('if', this.other && writeQuestion(this.other.question));
     set('life', this.followed && String(this.followed.life.person));
