@@ -135,6 +135,15 @@ export interface TargetWindow {
 /** What has moved since the maps of shadows were last drawn. */
 type Changes = ReturnType<Copies['sortOut']>;
 
+/** One square of a map of shadows. */
+interface Square {
+  camera: Camera;
+  /** What has to be drawn anew of whatever stands still there, or null for all of it. */
+  parts: readonly (Vector4 | null)[];
+  /** Picks what throws shadows into a beam. Returns whether there is any. */
+  choose: (beam: Frustum, which: Casters) => boolean;
+}
+
 /** What a town needs from the stage that it stands on. */
 export interface StageTools {
   renderer: WebGLRenderer;
@@ -1023,32 +1032,38 @@ export class Town {
   }
 
   /**
-   * Draws one square of a map: what stands still in some parts of it, unless that is kept, and then
-   * what moves. `choose` picks what throws shadows, and returns whether there is any.
+   * Draws squares of a map: what stands still in some parts of each, unless that is kept, and then
+   * what moves. Where nothing moves and nothing did, the map stays as it is.
    */
   private renew(
     map: KeptDepths,
-    square: number,
-    camera: Camera,
+    squares: readonly Square[],
     size: number,
-    parts: readonly (Vector4 | null)[],
     hasRested: boolean,
-    choose: (beam: Frustum, which: Casters) => boolean,
   ): void {
     const { ground } = this.tools;
-    for (const part of parts) {
-      const beam = beamOf(camera, part, size);
-      choose(beam, 'still');
-      this.cullGround(part && beam);
-      map.draw(square, camera, { kept: true, part });
-    }
-    this.cullGround(null);
     const hadGround = ground.visible;
+    const stale: number[] = [];
+    squares.forEach(({ camera, parts, choose }, square) => {
+      for (const part of parts) {
+        const beam = beamOf(camera, part, size);
+        choose(beam, 'still');
+        this.cullGround(part && beam);
+        map.draw(square, camera, { kept: true, part });
+      }
+      this.cullGround(null);
+      ground.visible = false;
+      const rested = hasRested && choose(beamOf(camera), 'rested');
+      if (rested) map.draw(square, camera, { kept: true, clear: false });
+      ground.visible = hadGround;
+      if (rested || parts.length > 0 || map.hasMore[square]) stale.push(square);
+    });
+    map.restore(stale);
     ground.visible = false;
-    const beam = beamOf(camera);
-    if (hasRested && choose(beam, 'rested')) map.draw(square, camera, { kept: true, clear: false });
-    map.restore(square);
-    if (choose(beam, 'moving')) map.draw(square, camera, { clear: false });
+    squares.forEach(({ camera, choose }, square) => {
+      map.hasMore[square] = choose(beamOf(camera), 'moving');
+      if (map.hasMore[square]) map.draw(square, camera, { clear: false });
+    });
     ground.visible = hadGround;
   }
 
@@ -1066,6 +1081,7 @@ export class Town {
     const bias = new Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
     const relief = world.look.relief * 2.4;
     const size = this.tools.shadowSize;
+    const kept: Square[] = [];
     SHADOW_HALVES.forEach((half, i) => {
       const camera = new OrthographicCamera(-half, half, half, -half, 0, 1);
       const center = i === 0 ? this.shadowCenter : new Vector3();
@@ -1094,7 +1110,9 @@ export class Town {
       const isAnew = !changes || own?.whole === true;
       const parts = isAnew ? [null] : partsOf(balls, camera, half, size);
       if (isKept) {
-        this.renew(this.shadowMap, i, camera, size, parts, changes?.hasRested ?? false, choose);
+        kept.push({ camera, parts, choose });
+        if (i === KEPT_MAPS - 1)
+          this.renew(this.shadowMap, kept, size, changes?.hasRested ?? false);
         return;
       }
       for (const part of parts) {
@@ -1135,7 +1153,7 @@ export class Town {
       this.placements[this.target!.placement]!.heading + this.windowOf(this.target!).heading;
     this.tools.ground.visible = false;
     const bias = new Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
-    const look = (way: 1 | -1, matrix: Matrix4, angle: number, far: number): void => {
+    const look = (way: 1 | -1, matrix: Matrix4, angle: number, far: number): Square => {
       const camera = new PerspectiveCamera(angle, 1, 0.3, far);
       camera.position.copy(lamp);
       camera.lookAt(
@@ -1146,18 +1164,17 @@ export class Town {
       const beam = beamOf(camera);
       const isKept =
         changes && ![...changes.left, ...changed].some((ball) => beam.intersectsSphere(ball));
-      this.renew(
-        this.lampMap,
-        way === 1 ? 0 : 1,
+      return {
         camera,
-        LAMP_MAP,
-        isKept ? [] : [null],
-        changes?.hasRested ?? false,
-        (part, which) => this.chooseCasters(part, 0, LAMP_TEXEL, which),
-      );
+        parts: isKept ? [] : [null],
+        choose: (part, which) => this.chooseCasters(part, 0, LAMP_TEXEL, which),
+      };
     };
-    look(1, this.own.uLampMatrix, 128, LAMP_REACH);
-    look(-1, this.own.uLampBackMatrix, 146, 8);
+    const squares = [
+      look(1, this.own.uLampMatrix, 128, LAMP_REACH),
+      look(-1, this.own.uLampBackMatrix, 146, 8),
+    ];
+    this.renew(this.lampMap, squares, LAMP_MAP, changes?.hasRested ?? false);
     this.tools.ground.visible = true;
   }
 }
