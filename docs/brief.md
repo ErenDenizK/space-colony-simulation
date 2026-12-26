@@ -1,8 +1,8 @@
 # Brief: Space Colony Simulation
 
-A parametric simulation of colonies that grow by themselves on very different worlds. Whoever starts a run enters parameters and observes where the colony goes, how long it survives, or why it collapses. Half art, half engineering: the look must be truly striking, and the engineering must make it believable.
+A parametric simulation of colonies that grow by themselves on very different worlds. Whoever starts a colony enters parameters, lets it live, comes back to it, and observes where it goes, how people hold on, or why it collapses. Half art, half engineering: the look must be truly striking, and the engineering must make it believable.
 
-"Goal" and "Two ways to use it" state what Eren wants. The rest is a proposal: if you find something better, change it and record why in `docs/decisions/`. The batches in `docs/batches/` say what is built now, and win where they disagree. [Batch 1](batches/01-foundation.md) turned this brief from a few handmade worlds into one parametric system.
+"Goal" and "Ways to use it" state what Eren wants. The rest is a proposal: if you find something better, change it and record why in `docs/decisions/`. The batches in `docs/batches/` say what is built now, and win where they disagree. [Batch 1](batches/01-foundation.md) turned this brief from a few handmade worlds into one parametric system.
 
 ## Goal
 
@@ -10,10 +10,14 @@ A parametric simulation of colonies that grow by themselves on very different wo
 - Worlds differ for real: planets, moons, atmospheres, weather, surface conditions, and orbits. A settlement can be on the ground, below it, afloat in an atmosphere, or in orbit.
 - Many parameters can be changed, and worlds can be generated procedurally, so that a visitor can run very different experiments.
 - It is both a very good simulation and an astonishing thing to look at.
+- The visitor is the one who does the experiment, not a player. They set the conditions, watch, step in if they want to, and come to understand why things happened. Nobody knows what comes, not even they.
+- It simplifies, but it does not cheat. Rules decide what happens and never a script, and the page says openly what is simplified. Everything that one can look at or touch is made with care.
 
-## Two ways to use it
+## Ways to use it
 
-**Watch.** One shared colony lives at the pace of the real calendar: one real day is about one colony month. Its state is computed only from a start date and a seed, so everyone sees the same colony, with no server and no computer left on. It still loads quickly years later, from checkpoints that a scheduled job computes and publishes with the site.
+**Live with it.** The main way since 26 December 2026. A visitor founds a colony and calls it their own. It lives on by the real clock while they are away, at about one week an hour in the beginning, and faster once it is large and quiet. It can stay open in a small window beside other work, like an ant farm on the desk. Whoever comes back reads in a few lines what happened, looks at an important moment again as if a camera had kept it, or goes straight to now. The past never changes: stepping into it opens a second colony. [Decision 0063](decisions/0063-a-colony-that-lives-on.md) says how, and [five scenes](scenes.md) have to be worth looking at, each by its own measure.
+
+**Watch together.** One shared colony lives at the pace of the real calendar: one real day is about one colony month. Its state is computed only from a start date and a seed, so everyone sees the same colony, with no server and no computer left on. It still loads quickly years later, from checkpoints that a scheduled job computes and publishes with the site.
 
 **Experiment.** Choose a world or generate one, change its conditions and the colony's starting point, and run years in seconds. Then:
 
@@ -21,7 +25,7 @@ A parametric simulation of colonies that grow by themselves on very different wo
 - **Repeat** an experiment over hundreds of seeds and see the spread of outcomes, not one lucky run.
 - **Share** it: a link contains the complete experiment and reproduces it exactly.
 
-Both use the same simulation core. Experiments come first; the shared colony follows later.
+All of them use the same simulation core. A colony of one's own comes first now, the laboratory stays one key away, and the shared colony follows later.
 
 ## Worlds
 
@@ -102,7 +106,7 @@ New worlds, structures, vehicles, illnesses, politics, impacts, and views will k
 
 **View**
 
-- **Two clocks.** The calendar runs about 30 times faster than life, so a day on Mars passes in about 49 minutes, on Titan in about 12.6 hours, and at the Moon's pole in about 23 hours. People, vehicles, and machines move at natural speed; sped up 30 times, a walker would cross the screen at 30 m/s. The scene shows typical work for that moment of the colony, not a replay of every step.
+- **People move at natural speed** while the calendar runs much faster than life. Sped up like the calendar, a walker would shoot across the screen. The scene shows typical work for that moment of the colony, not a replay of every step. Once days become too short for the eye, light follows a calmer clock of its own.
 - It reads the core's documented output and never changes it.
 - **Sky, light, air, ground, and weather are derived from the world's physical values** and then art-directed. A new world does not need a new renderer.
 - **Structures are assembled from a kit** of parts with defined connections, materials, wear, night lighting, and levels of detail.
@@ -114,7 +118,7 @@ New worlds, structures, vehicles, illnesses, politics, impacts, and views will k
 
 **Proof: the extension drill.** At the end of stages 2 and 3, a fresh agent that did not write the foundation adds one world, one structure, one event, and one new system, using only the documentation. Worlds, structures, and events must need no change to core code. A system must need only its own module and its registration. In stage 3 the additions must also look finished. Whatever gets in the way is fixed before work goes on.
 
-Do not build the later features early. Build the places where they attach, and only as far as the drill requires.
+Do not build the later features early. Build the places where they attach, and only as far as the drill requires. One thing cannot wait: the record. A picture can be added later, but a past that nobody wrote down is gone.
 
 ## Stages
 
@@ -124,9 +128,9 @@ This is a large project. Each stage ends with a review by Eren.
 2. **Foundation.** One system for every planet: engine, generator, picture from parameters, descent, and many runs, in [batch 1](batches/01-foundation.md). Good objects come at the same time from [batch 1b](batches/01b-objects.md).
 3. **Real objects.** The designed parts replace the stand-ins. It ends with the full extension drill.
 4. **The laboratory.** Fork, repeat over many seeds, compare, and share.
-5. **Growth loop.** One subject per round: worlds, structures, events, weather, orbits, sound, speed. Build, run, look at the image, have a fresh agent review it, fix, and open a pull request.
+5. **Growth loop.** One [scene](scenes.md) per round: write its measure, build, run, look at the image, have a fresh agent review it, and fix. Begin with a small step, and let the next one grow only if the result is worth it.
 
-Stop the loop when two rounds in a row bring no visible gain. Using up the allowance is not a goal.
+Stop the loop when two rounds in a row bring no visible gain.
 
 ## Definition of done
 
