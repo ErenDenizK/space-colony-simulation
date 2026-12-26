@@ -500,7 +500,7 @@ Sound changes nothing in a colony. It follows from the same facts, in `src/sound
 | Grains that tick                            | Where wind throws them. Once they fly, weaker wind is enough, far weaker on Mars (Kok 2010, from memory)                             | derived, level invented |
 | Breaking waves                              | Level with the height of the wave. Flat from 100 to 1,600 Hz, then 5 to 6 dB less per octave ([surf in Nova Scotia][surf-sound])     | measured shape          |
 | Rain                                        | Level and pitch from the speed and size of its drops                                                                                 | derived, level estimate |
-| Through the ground                          | Low tones only, weaker by 0.35 dB on each meter of soil and 0.05 dB on a deck                                                        | invented                |
+| Through the ground                          | Mostly low tones, weaker by 0.35 dB on each meter of soil and 0.05 dB on a deck                                                        | invented                |
 | In a suit                                   | Its fan and pump, and what comes through hard parts, as astronauts tell ([Reisman][suit-one], [Jones][suit-two])                     | reported                |
 | How loud a quiet world is played            | Almost as loud as others, down to 24 dB. Below that, 0.9 dB less for each decibel                                                    | invented                |
 

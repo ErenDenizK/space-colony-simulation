@@ -457,7 +457,7 @@ export class Listening {
         decibels: 10 * Math.log10(all) + runDown(spin),
         pan: aside / all,
         // The ground lets only low tones through, and a wall not many high ones.
-        hertz: lerp(Math.min(1_600, dullBy(air, near)), 800, byGround / all),
+        hertz: lerp(Math.min(1_600, dullBy(air, near)), 1_300, byGround / all),
         rate: Math.max(spin, 0.1),
       };
     }

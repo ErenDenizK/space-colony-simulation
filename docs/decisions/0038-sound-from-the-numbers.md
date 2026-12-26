@@ -27,7 +27,7 @@ button.addEventListener('click', () => sound.set(!sound.on)); // a gesture, or b
 sound.hear(() => view.heard()); // after each picture, or on any timer
 ```
 
-`hear` takes a function, so that nothing is worked out while sound is off or between two looks. It looks about ten times in a second, however often it is called. The page draws only when something changes, but sound goes on. So `hear` has to be called while the picture stands still too, a few times in a second.
+`hear` takes a function, so that nothing is worked out while sound is off or between two looks. It looks about ten times in a second, however often it is called. One look costs 0.03 to 0.16 ms of the main thread, also in a town of 944 parts, and nothing while sound is off. The page draws only when something changes, but sound goes on. So `hear` has to be called while the picture stands still too, a few times in a second.
 
 ## Reasons for the details
 
@@ -41,5 +41,6 @@ sound.hear(() => view.heard()); // after each picture, or on any timer
 ## Consequences
 
 - **Nobody has listened to it.** Levels, spectra, clipping, and clicks were checked as numbers and pictures, from files that `tools/listen.ts` writes. Whether it sounds good is open until somebody hears it.
-- `tools/listen.ts` renders any scene to a file, without a loudspeaker.
+- `node tools/listen.ts <folder> tools/listen.json` renders six scenes to files, without a loudspeaker. Five of them lie between -16.3 and -18.7 LUFS, and none reaches full scale. In the sixth, the power fails.
+- The class has run in Chromium with its worker, from a click to a hidden page and back. Other browsers and phones were not tried.
 - There is no music. A very quiet bed of tones is possible, for example from the hum of the town itself, but it would no longer come from the world. It is not proposed for now.

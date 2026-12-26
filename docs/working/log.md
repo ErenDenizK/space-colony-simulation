@@ -4,6 +4,12 @@ Surprises worth remembering, newest first. The [guide](guide.md#learning-as-we-g
 
 An entry is a few lines: what happened, why, and what it cost or saved. Name the model and effort when they mattered.
 
+## 2026-12-26: Sound that nobody could hear
+
+- **A guard against loud moments made everything louder.** The compressor of the browser adds gain by itself, about 5 dB with our settings, and two scenes clipped behind it. Rendering scenes to files and measuring them showed it at once. Code that can only be judged by ear needs a tool that writes numbers first.
+- **An ear that gets used to everything hears no storm.** Playing all worlds equally loud also made a storm as loud as a calm day. A test that compared both failed, and it was right.
+- **The first sample had almost nothing for a phone.** Hums and quakes live below 400 Hz. Loudness above 400 Hz is now measured on its own.
+
 ## 2026-12-25: A colony that lives by the calendar
 
 - **One question was answered in four places.** Whether a visitor looks at today was put together from the day, the years, and the followed life, each time a little differently. A reader with scripts found four faults behind it: a picture that jumped eleven years, a button that did something else than it said, news that nobody was told, and a step that pulled people away. One function answers now. If a second place needs the same condition, give it a name first.
