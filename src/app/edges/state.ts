@@ -132,7 +132,8 @@ export class State {
     const { detail, past } = this;
     detail.aim(true, true);
     detail.settleDown();
-    detail.node.style.height = `${detail.heightWhen(true)}px`;
+    // The glass wants to know where all of it stands before it opens.
+    detail.draw(0, Infinity);
     past.pane.measure();
   }
 

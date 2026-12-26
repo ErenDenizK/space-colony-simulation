@@ -162,6 +162,8 @@ class Page {
       row.detail.aim(row === this.opened && row.isThere, row.isThere, feel);
       if (!flows) row.detail.settleDown();
     }
+    // They have their places before anybody asks where their words are.
+    if (!flows) this.advance(0, Infinity);
   }
 
   /** Lets time pass. `room` is how far the glass goes on below its upper edge. */
@@ -270,13 +272,24 @@ export class Readings {
       this.top = underTop();
     }
     this.stepAside();
-    this.pane.open(originOf(from), this.place);
+    this.uncover(() => this.pane.open(originOf(from), this.place));
   }
 
   close(): void {
     const { origin, pane } = this;
     if (pane.node.contains(document.activeElement)) origin?.focus({ preventScroll: true });
-    pane.close(origin?.isConnected ? originOf(origin) : undefined);
+    this.uncover(() => pane.close(origin?.isConnected ? originOf(origin) : undefined));
+  }
+
+  /**
+   * The glass looks after all words that take room on its page. While it stands open, the rows take
+   * none, because they move by themselves and know best what there is room for.
+   */
+  private uncover(act: () => void): void {
+    const { style } = this.seen.node;
+    style.height = `${this.seen.height}px`;
+    act();
+    style.height = '';
   }
 
   write(readings: readonly Shown[], day: number): void {

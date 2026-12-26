@@ -337,6 +337,7 @@ export class Detail {
   settleDown(): void {
     this.open.jump(this.open.goal);
     this.height.jump(this.height.goal);
+    this.node.style.height = `${this.height.value}px`;
   }
 
   /** Lets time pass. Returns how high it is now. */
@@ -351,11 +352,6 @@ export class Detail {
     return this.height.value;
   }
 
-  /** Whether it is on its way out, and nothing of it is left. */
-  get isGone(): boolean {
-    return this.height.rests && this.height.value === 0;
-  }
-
   /** Puts it at a height of its window. `room` is how far the glass goes on from there. */
   draw(top: number, room: number): void {
     const { node, size, plot, plotTop, lead } = this;
@@ -365,6 +361,7 @@ export class Detail {
     if (drawn === this.drawn) return;
     this.drawn = drawn;
     node.style.transform = `translateY(${top.toFixed(1)}px)`;
+    node.style.height = `${this.height.value.toFixed(1)}px`;
     node.style.setProperty('--open', open.toFixed(3));
     this.head.style.opacity = seenWith(height - size.row + MARGIN).toFixed(3);
     for (const { node: words, bottom } of this.blocks)

@@ -42,7 +42,7 @@ export class PastPlot {
   private readonly drawing = svg('g', {});
   private width = 0;
   private tiny: Tiny = { x: 0, y: 0, width: 0, height: 0 };
-  private shape: Shape = { left: 0, top: 0, wide: 1, high: 1 };
+  private shape: Shape = { wide: 1, high: 1 };
   private readonly aim = svg('rect', { class: 'past-aim', y: 0, width: 1 });
   /** Cuts off the bright line behind the point. */
   private readonly lived = svg('svg', {});
@@ -65,7 +65,6 @@ export class PastPlot {
     lived.append(own.ground, own.bright, other.bright);
     const faint = svg('g', { class: 'past-rest' });
     faint.append(own.faint, other.faint);
-    picture.setAttribute('height', String(height));
     drawing.append(faint, aim, lived);
     picture.append(drawing, other.point, own.point);
     this.node = make(
@@ -80,7 +79,6 @@ export class PastPlot {
   fit(width: number, tiny: Tiny): void {
     this.width = width;
     this.tiny = tiny;
-    this.picture.setAttribute('width', String(width));
     this.past = [];
   }
 
@@ -96,9 +94,13 @@ export class PastPlot {
     const top = lerp(tiny.y, 0, down);
     const wide = lerp(tiny.width / width, 1, sideways);
     const high = lerp(tiny.height / look.height, 1, share);
-    this.shape = { left, top, wide, high };
-    const place = `translate(${left.toFixed(2)} ${top.toFixed(2)})`;
-    this.drawing.setAttribute('transform', `${place} scale(${wide.toFixed(4)} ${high.toFixed(4)})`);
+    this.shape = { wide, high };
+    // The picture is only as large as its line, so that everybody can tell where that is.
+    const { picture, drawing } = this;
+    picture.style.translate = `${left.toFixed(2)}px ${top.toFixed(2)}px`;
+    picture.setAttribute('width', (width * wide).toFixed(2));
+    picture.setAttribute('height', (look.height * high).toFixed(2));
+    drawing.setAttribute('transform', `scale(${wide.toFixed(4)} ${high.toFixed(4)})`);
     this.stand();
   }
 

@@ -218,6 +218,12 @@
   .readings {
     max-height: calc(100vh - 102px);
   }
+
+  .reading-pages {
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+  }
 }
 
 .readings.pulled,
@@ -325,9 +331,6 @@
   position: relative;
   flex: 1;
   min-height: 0;
-  overflow: hidden auto;
-  overscroll-behavior: contain;
-  scrollbar-width: none;
 }
 
 /* Hidden pages keep their size, so that a new one knows its height before anybody sees it. */

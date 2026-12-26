@@ -11,10 +11,8 @@ interface Heights {
   readonly lower: readonly number[];
 }
 
-/** Where a line is drawn, and how large, as shares of its full size. */
+/** How large a line is drawn, as shares of its full size. */
 export interface Shape {
-  readonly left: number;
-  readonly top: number;
   readonly wide: number;
   readonly high: number;
 }
@@ -109,12 +107,12 @@ export class Curve {
   }
 
   /** Puts its point at a place of its width. The point stays round, however small the line is. */
-  stand(x: number, { left, top, wide, high }: Shape): void {
+  stand(x: number, { wide, high }: Shape): void {
     const { line } = this.now;
     const y = line[clamp(Math.round(x), 0, line.length - 1)];
     this.point.toggleAttribute('hidden', y === undefined);
     if (y === undefined) return;
-    this.point.setAttribute('cx', (left + x * wide).toFixed(1));
-    this.point.setAttribute('cy', (top + y * high).toFixed(1));
+    this.point.setAttribute('cx', (x * wide).toFixed(1));
+    this.point.setAttribute('cy', (y * high).toFixed(1));
   }
 }
