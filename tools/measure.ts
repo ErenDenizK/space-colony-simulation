@@ -11,6 +11,7 @@
  * `--only house` leaves the views with this in their names, and `--high` takes the best quality
  * instead of the one that the page starts with on a laptop. `--scale 0.5` draws pictures of half the
  * width that add up to whole ones, as the page does where a card needs it. Without it, all are whole.
+ * `--samples 1` takes one sample for each pixel of the scene instead of several.
  *
  * The views are in `tools/measure.json`, in the form that `tools/shoot.ts` reads. Every view is
  * drawn at the size of a laptop while the sea, the people, and the rotors move. The first run
@@ -39,7 +40,9 @@ const SIZE = { width: 1440, height: 900, sharpness: 2 };
 const here = resolve(import.meta.dirname, '..');
 const words = process.argv.slice(2);
 const only = words.includes('--only') ? words.splice(words.indexOf('--only'), 2)[1]! : '';
-const scale = words.includes('--scale') ? Number(words.splice(words.indexOf('--scale'), 2)[1]) : 0;
+const numberAfter = (word: string): number | undefined =>
+  words.includes(word) ? Number(words.splice(words.indexOf(word), 2)[1]) : undefined;
+const [scale, samples] = [numberAfter('--scale'), numberAfter('--samples')];
 const older = words.find((word) => !word.startsWith('--'));
 const jobs = (JSON.parse(readFileSync(`${here}/tools/measure.json`, 'utf8')) as Job[])
   .map(({ load, shots }) => ({
@@ -47,6 +50,7 @@ const jobs = (JSON.parse(readFileSync(`${here}/tools/measure.json`, 'utf8')) as 
       ...load,
       quality: words.includes('--high') ? 'high' : 'medium',
       ...(scale && { scale }),
+      ...(samples && { samples }),
     },
     shots: shots.filter(({ name }) => name.includes(only)),
   }))

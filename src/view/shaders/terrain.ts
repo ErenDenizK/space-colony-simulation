@@ -6,8 +6,9 @@ import { ON_FLOOR } from './floor.ts';
 import { COVER } from './cover.ts';
 import { CRATERS } from './craters.ts';
 import { ICE, ICE_LOOK } from './ice.ts';
+import { MIDDLE_GROUND } from './middle.ts';
 import { ROCK } from './rock.ts';
-import { STONES, SURF, SWELL, WATER } from './sea.ts';
+import { BEACH, STONES, SURF, SWELL, WATER } from './sea.ts';
 import { SETTLED, SETTLED_MAP, SETTLED_VERTEX } from './settled.ts';
 import { WASH } from './wash.ts';
 
@@ -37,6 +38,8 @@ centroid out vec4 vCover;
 out float vSea;
 centroid out float vHole;
 uniform vec3 uBodies; // around which place blocks are bodies of their own, and within how many meters
+// Dry land, shore, and open water share corners, but not programs. No gap may open between them.
+invariant gl_Position;
 void main() {
   vPosition = position;
   vNormal = normal;
@@ -80,11 +83,8 @@ uniform vec4 uSeam; // color of cracks between plates of ice, amount
 uniform float uDuneShade; // how much darker the sand of long dunes is than the plain, from 0 to 1
 uniform vec4 uRays[${RAYS}]; // young craters: where, along the planet's axes, and their radius
 ${ON_FLOOR}
+${MIDDLE_GROUND}
 
-/** A direction of the picture along the planet's own axes. */
-vec3 turned(vec3 q) {
-  return uTurn[0] * q.x + uTurn[1] * q.y + uTurn[2] * q.z;
-}
 vec3 onPlanet(vec3 p) {
   return turned(p - uCenter);
 }
@@ -130,6 +130,12 @@ vec3 groundColor(vec3 p, vec3 planet, float altitude, float level, float walls, 
   float frost = climateAt(planet).r;
   frost = mix(max(frost, smoothstep(0.35, 0.95, uFeel.w)), frost, smoothstep(600.0, 4200.0, length(p.xz)));
   return mix(color, uFrostColor, frost * hold * mix(1.0, 0.9, soft) * (1.0 - warmAt(p)));
+}
+
+/** The layer of rock at a place, wherever it comes to light. */
+vec3 layerAt(vec3 p) {
+  float bend = (texture(uNoise, onPlanet(p) / 2300.0).g - 0.5) * 26.0;
+  return texture(uStrata, vec2((length(p - uCenter) - uRadius + bend) / uStrataHeight, 0.5)).rgb;
 }
 
 /** How much of a color of the ground is snow. */
@@ -393,9 +399,6 @@ Skin skinOf(vec3 p, vec3 up, vec3 land, float cover, float worn, float firm, ino
   // Damp soil is dark, and darkest where water stands.
   vec4 patchy = texture(uNoise, vec3(at, 1.7) / 47.0);
   color *= mix(1.0, 0.3 + 0.3 * smoothstep(0.3, 0.8, patchy.g), wet * (1.0 - cover) * (1.0 - 0.7 * smoothstep(900.0, 6000.0, length(at))));
-  // Wind sorts dry ground a little: pale grains gather in one place, dark ones in another. The pattern
-  // repeats, so it fades before the eye could see it do so.
-  color *= 1.0 + (patchy.r - 0.5) * 0.36 * (1.0 - cover) * (1.0 - smoothstep(0.05, 0.35, skin.foot));
   float soaked = 0.0;
   float pool = 0.0;
   if (wet > 0.0) {
@@ -427,6 +430,10 @@ Skin skinOf(vec3 p, vec3 up, vec3 land, float cover, float worn, float firm, ino
   skin.snow = max(skin.snow, dusted);
   skin.powder = (1.0 - wet) * (1.0 - skin.snow) * mix(0.45, 1.0, 1.0 - smoothstep(6e-5, 2e-4, uWindFeel.z)) * (1.0 - 0.6 * uFeel.y);
   skin.crust = skin.snow * uSnowFeel.x * (1.0 - pressed);
+
+  float loose = 1.0 - stone;
+  middleGround(at, skin.foot, vec4(here.x, pressed, here.z, here.w), layerAt(p), color, skin.snow, skin.film, loose);
+  skin.powder *= loose;
 
   skin.lit = 1.0;
   skin.lamp = 1.0;
@@ -536,11 +543,16 @@ ${ICE}
 ${SWELL}
 ${STONES}
 ${WATER}
+${BEACH}
 ${WASH}
 ${ICE_LOOK}
 in float vLift;
 #else
 uniform float uPixelsPerRadian;
+#endif
+#ifdef DRY
+uniform vec4 uCaps; // the third one: how well the liquid foams, 1 for sea water
+uniform vec4 uIce; // the first one: 1 where the sea at the town is frozen
 #endif
 uniform vec2 uBelts; // number, contrast
 uniform float uLava; // how lively the volcanoes are, from 0 to 1
@@ -713,7 +725,7 @@ void main() {
     // Open water has nothing in common with the ground, and most of the picture may be water.
     Light above = lightAt(vPosition, up, open, uPlain);
     float under = uAfloat.z > 0.5 ? washed(vPosition.xz, vLift, foot, shore) : 1.0;
-    outColor = vec4(waterAt(vPosition, up, eye, away, uPlain * 0.6, planet, above, shore) * under, 1.0);
+    outColor = vec4(waterAt(vPosition, up, eye, away, uPlain * 0.6, gustAt(vPosition.xz, planet, foot), above, shore) * under, 1.0);
     return;
   }
 #endif
@@ -821,6 +833,11 @@ void main() {
   }
 #endif
 
+#ifdef DRY
+  // Damp ground is as dark as beside the water, or a border would show where no wave has ever been.
+  color *= mix(1.0, mix(0.4, 0.58, uCaps.z), cover.damp * (1.0 - uIce.x));
+#endif
+
   // Thin cloud lies in the gaps between billows and in front of distant ones.
   float veil = 0.0;
   if (uCloudWorld > 0.5) {
@@ -890,7 +907,7 @@ void main() {
   if (soaked > 0.01) result += soaked * filmLight(vPosition, up, eye, lightAt(vPosition, up, openSea, uPlain));
   if (wet * (1.0 - ice) > 0.0) {
     Light above = lightAt(vPosition, up, openSea, uPlain);
-    vec3 water = waterAt(vPosition, up, eye, away, mix(dry, uPlain, smoothstep(0.4, 1.5, shore.depth)) * 0.6, planet, above, shore);
+    vec3 water = waterAt(vPosition, up, eye, away, mix(dry, uPlain, smoothstep(0.4, 1.5, shore.depth)) * 0.6, gustAt(vPosition.xz, planet, foot), above, shore);
     result = mix(result, water, wet * (1.0 - ice));
     imaged *= 1.0 - wet * (1.0 - ice);
   }

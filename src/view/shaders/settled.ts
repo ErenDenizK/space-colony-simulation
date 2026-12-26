@@ -228,7 +228,7 @@ void settle(Settled s, vec3 even, inout vec3 n, inout Cover cover, inout Land la
   cover.packed = max(cover.packed, s.packed);
   if (uFrost <= 0.0) {
     cover.damp = max(cover.damp, s.damp);
-#ifndef SEA
+#if !defined(SEA) && !defined(DRY)
     // At a sea, wash darkens all that is wet.
     color *= 1.0 - 0.3 * s.damp;
 #endif

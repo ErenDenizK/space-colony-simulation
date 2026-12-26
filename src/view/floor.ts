@@ -59,6 +59,8 @@ import type { Way } from './ways.ts';
 const HALVES = [12, 62, 325] as const;
 /** Prints are too small for the widest map. */
 const PRINTED = 2;
+/** A print is lost in texels wider than this, in meters. */
+const PRINT_TEXEL = 0.12;
 /** From more than so many texels of a map above the ground, nobody sees them any more. */
 const SHARP_FROM = 3800;
 /** Above this height nobody sees the skin of the ground. */
@@ -229,8 +231,11 @@ export class Floor {
     if (height > SEEN_FROM) return;
     const ahead = { x: target.x - eye.x, z: target.z - eye.z };
     const level = Math.hypot(ahead.x, ahead.z) || 1;
+    // From high above, a pixel is wider, and the maps grow with it.
+    const wider = 2 ** Math.max(Math.round(Math.log2(height / 16)), 0);
     const looked = lookedAt(eye, target, height);
-    HALVES.forEach((half, layer) => {
+    HALVES.forEach((usual, layer) => {
+      const half = usual * wider;
       const tile = this.tiles[layer]!;
       const texel = (2 * half) / this.size;
       // From high above, a pixel holds so many texels that the next map says the same.
@@ -246,7 +251,8 @@ export class Floor {
       );
       const x = eye.x + (ahead.x / level) * far;
       const z = eye.z + (ahead.z / level) * far;
-      if (!this.stale && tile.z > 0 && Math.hypot(tile.x - x, tile.y - z) < half * 0.22) return;
+      if (!this.stale && tile.z === half && Math.hypot(tile.x - x, tile.y - z) < half * 0.22)
+        return;
       tile.set(Math.round(x / texel) * texel, Math.round(z / texel) * texel, half);
       this.draw(renderer, layer, texel);
     });
@@ -258,7 +264,8 @@ export class Floor {
     (this.own.uTile!.value as Vector3).copy(tile);
     this.own.uTexel!.value = texel;
     this.printScene.clear();
-    const mesh = layer < PRINTED ? this.printsNear(layer, tile) : null;
+    const prints = layer < PRINTED && texel < PRINT_TEXEL;
+    const mesh = prints ? this.printsNear(layer, tile) : null;
     if (mesh) this.printScene.add(mesh);
     const steps = [this.scene];
     if (layer < PRINTED && this.contacts.visible) steps.push(this.contactScene);

@@ -27,9 +27,9 @@ const EXPOSED = 2;
 /** Middle of the warm walls above the ground, in meters. */
 const HEIGHT = 4;
 /** Walls and roof of a house or of one greenhouse, in square meters. */
-const SKIN = 164;
+export const SKIN = 164;
 /** Temperature at which the radiator of a reactor or a well gets rid of heat (invented). */
-const RADIATOR_KELVIN = 400;
+export const RADIATOR_KELVIN = 400;
 /** Ground that is this much warmer than its surroundings keeps no frozen air (invented). */
 const WARMER_KELVIN = 1;
 /** Joules that turn one kilogram of frozen air into gas. Nitrogen needs about this, hydrogen more. */
@@ -73,6 +73,11 @@ const windTakes = ({ temperatureKelvin, pressureBar, windMetersPerSecond }: Outs
 const radiated = (from: number, to: number): number =>
   EMISSIVITY * STEFAN_BOLTZMANN * (from ** 4 - to ** 4);
 
+/** Watts per square meter that a wall of some temperature gives off, or takes in where it is colder. */
+export const givenOff = (kelvin: number, outside: Outside): number =>
+  radiated(kelvin, outside.temperatureKelvin) +
+  EXPOSED * windTakes(outside) * (kelvin - outside.temperatureKelvin);
+
 /** Temperature of an outer wall that gives off so many watts per square meter. */
 export function wallKelvin(wattsPerSquareMeter: number, outside: Outside): number {
   const cold = outside.temperatureKelvin;
@@ -95,7 +100,7 @@ export function radiatedShare(surfaceKelvin: number, outside: Outside): number {
 }
 
 /** Heat that one square meter of ground passes on for each kelvin above its surroundings. */
-const passedOn = (outside: Outside): number =>
+export const passedOn = (outside: Outside): number =>
   4 * STEFAN_BOLTZMANN * outside.temperatureKelvin ** 3 + windTakes(outside);
 
 /**
@@ -116,9 +121,12 @@ export function radiatedWatts(kind: StructureKind, facts: PlanetFacts): number {
   // All light of the lamps ends as heat.
   if (kind === 'greenhouse')
     return skin((1000 * STRUCTURE_TYPES.greenhouse.power) / UNITS.greenhouse!.length);
-  const waste = 1000 * generatorOutput(facts, kind) * wastePerPower(kind, facts);
-  return waste * radiatedShare(RADIATOR_KELVIN, site);
+  return wasteWatts(kind, facts) * radiatedShare(RADIATOR_KELVIN, site);
 }
+
+/** Watts of heat that a generator has to get rid of. */
+export const wasteWatts = (kind: StructureKind, facts: PlanetFacts): number =>
+  1000 * generatorOutput(facts, kind) * wastePerPower(kind, facts);
 
 /** Heat that a generator has to get rid of for each unit of power. */
 function wastePerPower(kind: StructureKind, facts: PlanetFacts): number {
