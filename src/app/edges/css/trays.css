@@ -1,0 +1,28 @@
+/* A tray of tools */
+
+.tray-list {
+  display: flex;
+  flex-direction: column;
+  width: 136px;
+  padding: 4px;
+}
+
+.pane.flyout {
+  --radius: 13px;
+}
+
+.tray-list.questions {
+  width: 292px;
+}
+
+.tray-head {
+  margin: 5px 8px 3px;
+  color: var(--quiet);
+}
+
+.questions .key.line {
+  height: auto;
+  min-height: 24px;
+  padding: 4px 8px;
+  white-space: normal;
+}

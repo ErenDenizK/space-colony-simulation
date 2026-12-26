@@ -1,0 +1,102 @@
+/* The state of the world */
+
+.world-key {
+  gap: 7px;
+}
+
+.world-name {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.world-key:has(.world-name:not([hidden])) {
+  padding: 0 9px 0 5px;
+}
+
+.world-name[hidden] + svg {
+  display: none;
+}
+
+.welcome {
+  position: fixed;
+  left: 20px;
+  top: 53px;
+  width: 246px;
+  opacity: 0;
+  pointer-events: none;
+  text-shadow: 0 0 6px rgb(0 0 0 / 0.5);
+  transition: opacity 0.16s;
+}
+
+.welcome.on {
+  opacity: 1;
+  transition: opacity 0.4s 0.1s;
+}
+
+.welcome p + p {
+  margin-top: 5px;
+}
+
+.globe {
+  display: block;
+  border-radius: 50%;
+}
+
+.reading-keys {
+  display: flex;
+}
+
+.reading-key {
+  gap: 5px;
+  padding: 0 8px;
+}
+
+.label {
+  color: var(--quiet);
+}
+
+.value {
+  color: var(--text);
+}
+
+.value b {
+  font-weight: 640;
+}
+
+.unit {
+  font-weight: 460;
+  color: var(--quiet);
+}
+
+.value .other {
+  margin-left: 5px;
+  padding-left: 5px;
+  box-shadow: -1px 0 var(--faint);
+}
+
+.gauge {
+  display: flex;
+  align-items: flex-end;
+  width: 3px;
+  height: 10px;
+  margin-right: 1px;
+  border-radius: 1.5px;
+  background: rgb(255 255 255 / 0.26);
+}
+
+.gauge i {
+  width: 100%;
+  border-radius: 1.5px;
+  background: #fff;
+}
+
+/* An empty one is only an outline, which the eye finds before it reads. */
+.worrying .gauge {
+  background: none;
+  outline: 1px solid var(--quiet);
+  outline-offset: 1px;
+}
+
+.worrying .label {
+  color: var(--text);
+}

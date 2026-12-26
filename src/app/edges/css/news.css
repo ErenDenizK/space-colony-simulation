@@ -1,0 +1,33 @@
+/* News */
+
+.news > .bar {
+  position: absolute;
+  top: 0;
+  right: 0;
+}
+
+.news .drawer-words {
+  top: 0;
+}
+
+.news .drawer-words > .leaving {
+  right: 0;
+}
+
+.moment {
+  display: block;
+  max-width: 236px;
+  padding: 7px 4px 7px 12px;
+  color: var(--text);
+  text-wrap: pretty;
+}
+
+.moment .when {
+  margin-right: 3px;
+  color: var(--quiet);
+}
+
+.news .deeds {
+  margin: 0;
+  padding: 0 0 7px 10px;
+}

@@ -1,0 +1,47 @@
+/* The distance of the eye */
+
+.distance {
+  flex-direction: column;
+  width: 30px;
+  height: auto;
+}
+
+.distance .key {
+  position: relative;
+  width: 28px;
+}
+
+.distance .key[aria-pressed='true'] {
+  color: var(--text);
+}
+
+.distance .key:not([aria-pressed='true'], :hover) {
+  color: rgb(255 255 255 / 0.62);
+}
+
+.distance .key:disabled {
+  color: rgb(255 255 255 / 0.28);
+}
+
+.distance .light {
+  position: absolute;
+  top: 1px;
+  left: 1px;
+  width: 28px;
+  height: 28px;
+  border-radius: 14px;
+  background: var(--press);
+}
+
+.distance .key:hover {
+  background: none;
+}
+
+.tag .who {
+  padding: 0 11px;
+  font-weight: 600;
+}
+
+.tag .who:not(:last-child) {
+  padding-right: 6px;
+}

@@ -32,7 +32,21 @@
  */
 
 import '../frost/glass.css';
-import './edges.css';
+// Each piece has its style beside its name. They stand in the order in which they count.
+import './css/base.css';
+import './css/state.css';
+import './css/years.css';
+import './css/dock.css';
+import './css/distance.css';
+import './css/news.css';
+import './css/opened.css';
+import './css/trays.css';
+import './css/about.css';
+import './css/marks.css';
+import './css/readings.css';
+import './css/world.css';
+import './css/story.css';
+import './css/over.css';
 import { PlayFace } from '../play/play-face.ts';
 import { atAGlance } from '../play/measures.ts';
 import type { Visit } from '../visit.ts';

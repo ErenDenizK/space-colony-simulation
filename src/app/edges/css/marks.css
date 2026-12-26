@@ -1,0 +1,72 @@
+/* Marks in the world */
+
+.marks-layer {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.finder {
+  position: absolute;
+  opacity: 0;
+}
+
+.finder i {
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  border: solid var(--lit);
+  border-width: 1.5px 0 0 1.5px;
+  border-top-left-radius: 3px;
+  filter: drop-shadow(0 0 1px rgb(0 0 0 / 0.75));
+}
+
+.finder .b {
+  right: 0;
+  transform: scaleX(-1);
+}
+
+.finder .c {
+  bottom: 0;
+  transform: scaleY(-1);
+}
+
+.finder .d {
+  right: 0;
+  bottom: 0;
+  transform: scale(-1);
+}
+
+.finder.faint {
+  opacity: 0;
+  transition: opacity 0.14s;
+}
+
+.finder.faint.on {
+  opacity: 0.65;
+}
+
+.finder.faint.for-tool.on {
+  opacity: 1;
+}
+
+.finder.faint:not(.for-tool) i {
+  border-color: #fff;
+}
+
+.light-over {
+  position: absolute;
+  width: 5px;
+  height: 5px;
+  margin: -2.5px;
+  border-radius: 50%;
+  background: var(--lit);
+  box-shadow: 0 0 0 1.5px rgb(0 0 0 / 0.5);
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+
+.light-over.on {
+  opacity: 1;
+}

@@ -1,0 +1,129 @@
+/* Time */
+
+.years-rise {
+  position: absolute;
+  right: 0;
+  bottom: 30px;
+  left: 0;
+  padding-top: 10px;
+}
+
+.years-rise .told {
+  padding: 0 14px 8px;
+}
+
+/* The curve stands right over the line, year over year. */
+.years-rise > div {
+  display: flex;
+  justify-content: space-between;
+  padding: 0 10px 0 14px;
+}
+
+.years-rise b {
+  font-weight: 640;
+}
+
+.play > svg:last-of-type,
+.playing .play > svg:first-of-type {
+  display: none;
+}
+
+.playing .play > svg:last-of-type {
+  display: block;
+  stroke-width: 2.2;
+}
+
+.play > svg:first-of-type {
+  fill: currentColor;
+}
+
+.play {
+  color: var(--text);
+}
+
+.speeds {
+  display: flex;
+}
+
+.key.speed {
+  min-width: 11px;
+  width: 11px;
+  border-radius: 6px;
+  color: rgb(255 255 255 / 0.3);
+}
+
+.key.speed svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.key.speed.on {
+  color: var(--quiet);
+}
+
+.key.speed:hover {
+  color: var(--text);
+}
+
+.year {
+  width: 62px;
+  padding-left: 8px;
+  color: var(--quiet);
+}
+
+.year b {
+  font-weight: 640;
+  color: var(--text);
+}
+
+.years-line {
+  position: relative;
+  height: 28px;
+  margin-right: 6px;
+}
+
+.years-line svg {
+  display: block;
+}
+
+.edges .years-line input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+  touch-action: none;
+}
+
+.years-line:focus-within:has(input:focus-visible) {
+  outline: 1.5px solid var(--lit);
+  outline-offset: -4px;
+  border-radius: 10px;
+}
+
+.century {
+  fill: rgb(255 255 255 / 0.24);
+  rx: 1px;
+}
+
+.lived {
+  fill: #fff;
+  rx: 1px;
+}
+
+.marks {
+  fill: #fff;
+}
+
+.point {
+  fill: #fff;
+}
+
+.aim {
+  fill: rgb(255 255 255 / 0.6);
+}

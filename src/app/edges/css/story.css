@@ -1,0 +1,191 @@
+/* The story */
+
+.story-page {
+  width: 292px;
+  padding: 0 4px 0 0;
+}
+
+.story-page .scroll {
+  padding: 11px 8px 22px 12px;
+}
+
+.story .report {
+  display: none;
+}
+
+.story .report.open {
+  display: block;
+  margin-bottom: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.report p,
+.report h3 {
+  margin-top: 6px;
+}
+
+.report h3 {
+  margin-top: 12px;
+}
+
+.report p,
+.story .why {
+  color: var(--quiet);
+}
+
+.story .line + .line {
+  margin-top: 9px;
+}
+
+.story .when {
+  color: var(--quiet);
+}
+
+.story .when:empty {
+  display: none;
+}
+
+.story button {
+  border-radius: 6px;
+}
+
+.story .link {
+  text-decoration: underline;
+  text-decoration-color: rgb(255 255 255 / 0.3);
+  text-underline-offset: 2.5px;
+}
+
+.story .link:hover,
+.story .what button:hover {
+  text-decoration: underline;
+  text-decoration-color: #fff;
+  text-underline-offset: 2.5px;
+}
+
+.story .all {
+  display: none;
+  margin-top: 8px;
+}
+
+.story.deep .all {
+  display: block;
+}
+
+.story.deep .beats {
+  display: none;
+}
+
+.story .quiet {
+  margin-top: 5px;
+  color: var(--quiet);
+}
+
+.story .quiet:hover {
+  color: var(--text);
+}
+
+.story .depth {
+  display: block;
+  margin: 12px 0 0;
+}
+
+.story.deep .depth {
+  margin-top: 0;
+}
+
+.story.apart .depth,
+.story .earlier:not(.open),
+.story .lines:empty {
+  display: none;
+}
+
+.story .if {
+  display: none;
+}
+
+.story .beats .line:first-child .if {
+  display: block;
+}
+
+.chain {
+  margin-top: 6px;
+}
+
+.chain li {
+  position: relative;
+  padding: 0 0 7px 14px;
+}
+
+.chain li::before {
+  content: '';
+  position: absolute;
+  top: 6px;
+  left: 2px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #fff;
+}
+
+.chain li:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  top: 13px;
+  bottom: -3px;
+  left: 3.5px;
+  width: 1px;
+  background: var(--line);
+}
+
+.chain .link {
+  text-decoration: none;
+}
+
+.lives {
+  margin: 3px -6px 0;
+}
+
+.lives button {
+  display: grid;
+  width: 100%;
+  padding: 4px 6px;
+}
+
+.lives button:hover {
+  background: var(--fill);
+}
+
+.who {
+  font-weight: 600;
+}
+
+.lucks {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0;
+}
+
+.lucks-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: end;
+  gap: 2px 8px;
+}
+
+.lucks-row > span:first-child {
+  grid-column: 1 / -1;
+  color: var(--quiet);
+}
+
+.lucks .holds {
+  fill: #fff;
+}
+
+.lucks .ends {
+  fill: rgb(255 255 255 / 0.36);
+}
+
+.lucks .ground {
+  fill: var(--line);
+}

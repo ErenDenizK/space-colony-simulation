@@ -1,0 +1,102 @@
+/* ---------------------------------------------------------------------------------------------- */
+/* Over the picture */
+
+.border {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  width: 21px;
+  margin-left: -10.5px;
+  cursor: ew-resize;
+  touch-action: none;
+  background: linear-gradient(rgb(255 255 255 / 0.75) 0 0) center / 1px 100% no-repeat;
+}
+
+.border::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 7px;
+  width: 7px;
+  height: 26px;
+  margin-top: -13px;
+  border-radius: 4px;
+  background: #fff;
+}
+
+.border span {
+  position: absolute;
+  top: 58px;
+  right: 18px;
+  color: #fff;
+  white-space: nowrap;
+  text-shadow:
+    0 0 2px rgb(0 0 0 / 0.55),
+    0 1px 8px rgb(0 0 0 / 0.45);
+}
+
+.border span + span {
+  right: auto;
+  left: 18px;
+}
+
+.far {
+  position: fixed;
+  inset: 0;
+  color: #fff;
+  pointer-events: none;
+}
+
+.far svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.orbit,
+.flown {
+  fill: none;
+  stroke: rgb(255 255 255 / 0.22);
+}
+
+.flown {
+  stroke: rgb(255 255 255 / 0.7);
+}
+
+.far-name {
+  position: absolute;
+  left: 0;
+  top: 0;
+  line-height: 22px;
+  color: var(--quiet);
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+
+.far-name.open {
+  opacity: 1;
+}
+
+.far-name.colony {
+  color: #fff;
+}
+
+.far-words {
+  position: absolute;
+  display: grid;
+  gap: 8px;
+}
+
+.far-words > div {
+  width: 300px;
+}
+
+.far-words .fine {
+  color: rgb(255 255 255 / 0.55);
+}
+
+.far-words .gone {
+  display: none;
+}

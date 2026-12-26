@@ -1,0 +1,91 @@
+/* The lower middle */
+
+.landing {
+  padding-right: 3px;
+}
+
+.worlds {
+  display: flex;
+}
+
+.globe-key[aria-pressed='true'] {
+  background: var(--press);
+}
+
+.key.main {
+  height: 24px;
+  margin-left: 6px;
+  padding: 0 12px;
+  border-radius: 12px;
+  background: #fff;
+  color: #14161c;
+  font-weight: 640;
+}
+
+.key.main:hover {
+  background: rgb(255 255 255 / 0.88);
+}
+
+.key.main:disabled {
+  background: var(--fill);
+  color: var(--quiet);
+}
+
+.tools .drawer-words {
+  top: 0;
+  height: 30px;
+}
+
+.tools > .bar {
+  width: max-content;
+}
+
+.held,
+.futures,
+.done,
+p.running {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 30px;
+  padding: 0 4px 0 9px;
+  color: var(--quiet);
+  box-shadow: inset 1px 0 0 -0.5px var(--line);
+}
+
+.held b {
+  color: var(--lit);
+  font-weight: 640;
+}
+
+.futures {
+  gap: 0;
+  padding: 0 1px 0 3px;
+}
+
+.done {
+  gap: 0;
+  padding-right: 1px;
+}
+
+.done span:first-child {
+  margin-right: 4px;
+}
+
+p.running {
+  padding-right: 14px;
+}
+
+/* The only thing that moves by itself: a century that is being worked out is time that passes. */
+.running {
+  -webkit-mask: linear-gradient(100deg, #000 40%, rgb(0 0 0 / 0.45) 50%, #000 60%) 100% 0 / 300%
+    100%;
+  mask: linear-gradient(100deg, #000 40%, rgb(0 0 0 / 0.45) 50%, #000 60%) 100% 0 / 300% 100%;
+  animation: passing 1.6s linear infinite;
+}
+
+@keyframes passing {
+  to {
+    mask-position: 0 0;
+  }
+}
