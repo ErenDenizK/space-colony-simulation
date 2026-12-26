@@ -61,7 +61,8 @@ describe('the air before a free eye', () => {
     const air = of(film);
     expect(air.altitude).toBe(film.position.y);
     expect(air.up.toArray()).toEqual([0, 1, 0]);
-    expect([air.closer, air.skipped, air.ground, air.opening, air.opened]).toEqual([1, 0, 0, 0, 0]);
+    expect([air.closer, air.skipped, air.steep]).toEqual([1, 0, 0]);
+    expect([air.ground, air.opening, air.opened]).toEqual([0, 0, 0]);
     expect(air.toward).toBeCloseTo(1, 6);
   });
 

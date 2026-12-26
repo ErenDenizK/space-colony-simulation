@@ -24,6 +24,8 @@ export interface FreeAir {
   closer: number;
   /** Way in front of the eye whose air is left out, in meters. */
   skipped: number;
+  /** How far a line of sight falls per meter of its way, at least a little. 0 for the film. */
+  steep: number;
   /** Height of the ground that the eye looks at above the town's level, in meters. */
   ground: number;
   /** Radius of the hole in the clouds in front of the place that the eye looks at, in meters. */
@@ -98,6 +100,7 @@ export function freeAir(
     toward: levelCosine(look, star, TOWN_UP),
     closer: 1,
     skipped: 0,
+    steep: 0,
     ground: 0,
     opening: 0,
     opened: 0,
@@ -111,13 +114,14 @@ export function freeAir(
     share;
   // Under thick smog or in a storm, nothing would be left of the land long before the clouds begin.
   const usualWay = focus * closer;
-  const clear = clearWay(media, clamp(-look.dot(hand.up), 0.2, 1));
+  const steep = clamp(-look.dot(hand.up), -1, 1);
+  const clear = clearWay(media, Math.max(steep, 0.2));
   const skipped = focus - usualWay * Math.pow(Math.min(1, clear / usualWay), near);
   const center = new Vector3(0, -distance, 0);
   const altitude = position.clone().addScaledVector(look, skipped).distanceTo(center) - distance;
   // With a deck of clouds for ground, a hole in it would lead nowhere.
   const above = cloudWorld ? 0 : smoothstep(0.7 * cloud.base, cloud.base, altitude);
-  const edge = Math.asin(clamp(-look.dot(hand.up), -1, 1)) - half(fieldOfView);
+  const edge = Math.asin(steep) - half(fieldOfView);
   const sky = 1 - smoothstep(SKY_SHOWS.to, SKY_SHOWS.from, edge);
   const toward = lerp(ASIDE, levelCosine(look, star, hand.up), sky * TURNED);
   const opened = above * near;
@@ -127,6 +131,7 @@ export function freeAir(
     toward: lerp(film.toward, toward, share),
     closer,
     skipped,
+    steep: Math.max(steep, 0.05),
     ground: (hand.focus.distanceTo(center) - distance) * share,
     opening: OPEN_WIDE * hand.size * opened,
     opened,

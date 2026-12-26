@@ -15,13 +15,19 @@ void main() {
 
 export const RAY = /* glsl */ `
 uniform vec3 uEye;
-uniform vec4 uFree; // for a free eye: how much closer its lens makes things look, meters of air left out before it, height of the ground there, and 1
+uniform vec4 uFree; // for a free eye: how much closer its lens makes things look, meters of air left out before it, height of the ground there, and how steeply it looks down, above 0
+uniform vec3 uFreeUp; // way up at the place that the eye looks at
 uniform mat4 uRay; // from clip space to a direction, without the camera's position
 uniform vec2 uClip; // near, far
 vec3 rayAt(vec2 uv) {
   vec4 far = uRay * vec4(uv * 2.0 - 1.0, 1.0, 1.0);
   return normalize(far.xyz / far.w);
 }
+/**
+ * Meters before a free eye whose air is left out. They end at one height all over the picture, or
+ * its upper edge would drown in haze while its lower one had none.
+ */
+float airless(vec3 ray) { return uFree.y * clamp(uFree.w / max(-dot(ray, uFreeUp), 0.001), 0.6, 1.6); }
 /** Distance along the view axis for a stored depth. */
 float axisDistance(float depth) {
   float z = depth * 2.0 - 1.0;
@@ -389,7 +395,7 @@ void throughLow(vec3 ray, float t1, float foot, float cosine, inout vec3 light, 
   // Spray hangs thin and deep, so it takes a long way to see it.
   float far = min(t1, begins + (uLow.w > 0.0 ? 2600.0 : 620.0)) - begins;
   if (far <= 0.0) return;
-  float share = mix(1.0, smoothstep(900.0, 500.0, level), uFree.w);
+  float share = uFree.w > 0.0 ? smoothstep(900.0, 500.0, level) : 1.0;
   float crowd = uLow.w > 0.0 ? 2.4 : 1.8;
   vec3 up = normalize(airEye - uCenter);
   float sine = dot(up, uStarDirection);
@@ -536,9 +542,10 @@ void main() {
   vec3 ray = rayAt(vUv);
   float depth = texture(uDepth, vUv).r;
   bool open = depth >= 1.0;
-  airEye = uEye + ray * uFree.y;
+  float skipped = airless(ray);
+  airEye = uEye + ray * skipped;
   // From here on, all distances count from there, also those that are stored.
-  float reach = open ? 1e7 : max(axisDistance(depth) / dot(ray, uForward) - uFree.y, 0.0);
+  float reach = open ? 1e7 : max(axisDistance(depth) / dot(ray, uForward) - skipped, 0.0);
   vec3 from = airEye - uCenter;
   vec2 shell = sphere(from, ray, uRadius + uAirTop);
   float t0 = max(shell.x, 0.0);
@@ -755,7 +762,6 @@ uniform float uExposure;
 uniform highp sampler3D uNoise;
 uniform float uAway; // 1 where the eye is so far out that no air is drawn
 uniform vec2 uMist; // extinction of the air around the eye, per meter, and how fast it falls with height
-uniform vec3 uFreeUp; // way up at the place that the eye looks at
 in vec2 vUv;
 layout(location = 0) out vec4 outColor;
 
@@ -826,7 +832,7 @@ void main() {
       for (int x = -1; x <= 1; x++)
         depth = min(depth, texelFetch(uDepth, clamp(at + ivec2(x, y), ivec2(0), last), 0).r);
   }
-  float own = depth >= 1.0 ? 65000.0 : min(max(axisDistance(depth) / dot(ray, uForward) - uFree.y, 0.0) * 0.25, 60000.0);
+  float own = depth >= 1.0 ? 65000.0 : min(max(axisDistance(depth) / dot(ray, uForward) - airless(ray), 0.0) * 0.25, 60000.0);
 
   // Four air samples lie around this pixel. Solid parts use those at a like distance, and
   // open sky uses those that saw the sky. At an outline, both are mixed by how much of the
@@ -917,7 +923,7 @@ void main() {
   }
 
   float solid = clamp(scene.a, 0.0, 1.0);
-  if (scene.a > 1.004 && depth < 1.0 && own < 1500.0) scene.rgb = mirrored(scene.rgb, min(scene.a - 1.0, 1.0), ray, own * 4.0 + uFree.y);
+  if (scene.a > 1.004 && depth < 1.0 && own < 1500.0) scene.rgb = mirrored(scene.rgb, min(scene.a - 1.0, 1.0), ray, own * 4.0 + airless(ray));
   vec3 color = scene.rgb * mix(skyKept, solidKept, solid);
   color += solidLight * solid + skyLight.rgb * (1.0 - solid);
   // How clearly the eye sees what is here. Light spreads where the air is thick. The sky gets a minus,
