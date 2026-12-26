@@ -320,8 +320,13 @@ Cloud marchCloud(vec3 from, vec3 ray, float t0, float t1, float cosine) {
   // Whoever comes down looks for the town. Clouds make way between it and an eye above them.
   vec3 home = -uCenter - from;
   float above = smoothstep(uCloud.z, uCloud.w, length(from) - uRadius) * (1.0 - high);
-  float gap = above * step(0.0, dot(home, ray)) * 1.3 * (1.0 - smoothstep(150.0, 650.0, length(cross(home, ray))));
+  float gap = above * step(0.0, dot(home, ray));
   vec3 p = from + ray * t0;
+  if (gap > 0.0) {
+    // The rim of that hole is as torn as any other.
+    float rim = textureLod(uNoise, (p + uDrift * 1.3) / 1900.0, 1.0).r - 0.5;
+    gap *= 1.3 * (1.0 - smoothstep(100.0, 800.0, length(cross(home, ray)) + rim * 900.0));
+  }
   vec3 after = cloudSides(p, length(p) - uRadius, dt);
   after.x -= gap;
   for (int i = 0; i < CLOUD_STEPS; i++) {

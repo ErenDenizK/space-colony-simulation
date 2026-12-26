@@ -172,10 +172,13 @@ float veilAt(vec3 onSphere) {
   float ahead = textureLod(uCloudMap, vec2(uv.x + 0.06, uv.y - 0.03), 3.0).r;
   d = uTurn[0] * d.x + uTurn[1] * d.y + uTurn[2] * d.z;
   vec3 q = d * uRadius + vec3(ahead, weather * 0.35, -ahead) * 6000.0;
-  // Falling crystals draw out into long fibers.
-  float sheets = textureLod(uNoise, q / vec3(31000.0, 15000.0, 31000.0), 0.0).r;
-  float fibers = textureLod(uNoise, q / vec3(16000.0, 2900.0, 16000.0), 0.0).g * 0.6
-    + textureLod(uNoise, q / vec3(5100.0, 1130.0, 5100.0), 0.0).r * 0.4;
+  vec4 wide = textureLod(uNoise, q / vec3(31000.0, 15000.0, 31000.0), 2.0);
+  float sheets = wide.r;
+  // Falling crystals draw out into fibers. They are short and bend a little, for long straight ones
+  // would all run to one point in the sky, like a picture of something fast.
+  q += (wide.gba - 0.5) * 5000.0;
+  float fibers = textureLod(uNoise, q / vec3(11000.0, 4600.0, 11000.0), 0.6).g * 0.6
+    + textureLod(uNoise, q / vec3(4300.0, 2100.0, 4300.0), 0.6).r * 0.4;
   float there = smoothstep(1.02 - uVeil.x, 1.5 - uVeil.x, weather * 0.5 + sheets * 0.55);
   return there * (0.35 + 0.95 * fibers) * 0.55;
 }
