@@ -312,7 +312,7 @@ float around() {
 /** Lamplight as pale as cream, so that only the stores have a strong color. */
 vec3 calmed(vec3 seen) {
   float light = dot(seen, vec3(0.299, 0.587, 0.114));
-  return min(mix(seen, light * vec3(1.18, 1.0, 0.72), 0.6), vec3(0.92));
+  return min(mix(seen, light * vec3(1.12, 1.0, 0.76), 0.8), vec3(0.8, 0.74, 0.6));
 }
 
 void main() {

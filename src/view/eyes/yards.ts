@@ -166,15 +166,16 @@ function isHidden(from: Circle, x: number, z: number, circles: readonly Circle[]
   const far = Math.hypot(x - from.x, z - from.z);
   const [u, v] = [(x - from.x) / far, (z - from.z) / far];
   return circles.some((one) => {
+    if (!one.high) return false;
     const along = (one.x - from.x) * u + (one.z - from.z) * v;
-    if (along < 20 || along > far || (one.high ?? 0) < from.high! * (1 - along / far)) return false;
+    if (along < 20 || along > far || one.high < from.high! * (1 - along / far)) return false;
     return Math.abs((one.x - from.x) * v - (one.z - from.z) * u) < one.r + 0.4 * YARD;
   });
 }
 
 /** Circles in a grid, so that whoever asks for room looks only at those close by. */
 class Crowd {
-  private readonly cells = new Map<string, Circle[]>();
+  private readonly cells = new Map<number, Circle[]>();
 
   constructor(circles: readonly Circle[]) {
     for (const circle of circles) this.add(circle);
@@ -188,7 +189,7 @@ class Crowd {
     ]) as [[number, number], [number, number]];
     for (let u = from[0]; u <= to[0]; u += 1)
       for (let v = from[1]; v <= to[1]; v += 1) {
-        const key = `${u},${v}`;
+        const key = cellOf(u, v);
         const cell = this.cells.get(key);
         if (cell) cell.push(circle);
         else this.cells.set(key, [circle]);
@@ -198,12 +199,13 @@ class Crowd {
   /** Meters between a yard at a place and what is next to it. More than `OPEN` counts as that. */
   roomAt(x: number, z: number): number {
     let room = OPEN;
-    for (const one of this.cells.get(`${Math.floor(x / CELL)},${Math.floor(z / CELL)}`) ?? [])
+    for (const one of this.cells.get(cellOf(Math.floor(x / CELL), Math.floor(z / CELL))) ?? [])
       room = Math.min(room, Math.hypot(one.x - x, one.z - z) - one.r - YARD);
     return room;
   }
 }
 const CELL = 24;
+const cellOf = (u: number, v: number): number => (u + 4096) * 8192 + v + 4096;
 /** Free ground around a yard that is enough, so that no roof covers it for a slanted look. */
 const OPEN = 9;
 /** A yard that lies there already gives way only if something comes so much closer, in meters. */
