@@ -34,3 +34,5 @@ A person has exactly one light. It stands at the day on which they landed or wer
 - The height of the band shows how many came in a time, not how many live there. How many live there is how much of it burns, and the number stands below.
 - Two futures need two strips, one above the other. Up to the day on which they part, both are the same.
 - A person who came by ship and one who was born are not told apart, except that ships bring clusters.
+- The strip can have any size (`lamps.ts`). The distance between the lights is the largest, in steps of 15%, with which everybody finds room, and below 2.7 pixels the lamps shrink with it. On 320 x 28 pixels, 4,967 people stand about one pixel apart. There, a crowd is a texture, and single lights are seen only on a screen with two or more pixels to a point.
+- So a town that does not fit gives something away after all: its lights are closer together from the first day on. On 1200 x 128 pixels with one future, none of the six runs that were tried needs that. Two futures of a large town do. If a colony outgrows its strip while it lives on, all of its lights move once.
