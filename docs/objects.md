@@ -207,7 +207,7 @@ Nobody sees half a building. `src/view/sites.ts` puts a scaffold with cloth arou
 | `src/view/objects/raising.ts`   | the turn in which each part goes up                                                   |
 | `src/view/yards.ts`             | the ground around each building that every way leads around                           |
 
-A part goes up by itself if it is added with `Raising.part`: say when it begins, from which plane it grows, and in which direction. It must reach the ground, a pole, or a bar at that plane.
+A part goes up by itself if it is added with `Raising.part`: say when it begins, from which plane it grows, and in which direction. Times are in meters of work, so a part of three meters takes three times as long as one of one meter. `reached` tells when a part has come far enough to carry the next one. A part must reach the ground, a pole, or a bar at its plane.
 
 ## Who uses the paths
 
