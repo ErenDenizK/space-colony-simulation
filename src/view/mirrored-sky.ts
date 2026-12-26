@@ -44,6 +44,8 @@ export class MirroredSky {
   private readonly scene = new Scene();
   private readonly shared: Record<string, IUniform>;
   private readonly uHeight: IUniform<number> = { value: 0 };
+  /** The program that draws it. */
+  readonly material: RawShaderMaterial;
 
   constructor(shared: Record<string, IUniform>) {
     this.shared = shared;
@@ -52,17 +54,15 @@ export class MirroredSky {
       'position',
       new BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3),
     );
-    const screen = new Mesh(
-      triangle,
-      new RawShaderMaterial({
-        glslVersion: GLSL3,
-        vertexShader: SCREEN_VERTEX,
-        fragmentShader: MIRRORED_SKY_FRAGMENT,
-        uniforms: { ...shared, uHeight: this.uHeight },
-        depthTest: false,
-        depthWrite: false,
-      }),
-    );
+    this.material = new RawShaderMaterial({
+      glslVersion: GLSL3,
+      vertexShader: SCREEN_VERTEX,
+      fragmentShader: MIRRORED_SKY_FRAGMENT,
+      uniforms: { ...shared, uHeight: this.uHeight },
+      depthTest: false,
+      depthWrite: false,
+    });
+    const screen = new Mesh(triangle, this.material);
     screen.frustumCulled = false;
     this.scene.add(screen);
   }

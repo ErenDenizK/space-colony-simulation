@@ -51,6 +51,8 @@ import { isNow, nextStep, type Watching } from './watching.ts';
 import { Answer, LUCKS } from './whatif.ts';
 
 export const YEARS = 100;
+/** On the way down, the eye waits here until all that lies below can be drawn. See `descent.ts`. */
+const WAITS_AT = 0.5;
 /** Seconds for the way down, or back up. */
 const DESCENT_SECONDS = 19;
 /** The same way after a landing, while the years wait for the eye. */
@@ -272,6 +274,7 @@ export class Visit {
     // An object has arrived in more detail.
     this.view = new ColonyView(canvas, this.quality, () => this.redraw());
     this.view.stage.keepLand(options.get('land') === 'pages');
+    this.view.stage.foresee();
     this.view.calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
     canvas.after(this.still);
     this.face = makeFace(this);
@@ -1101,6 +1104,9 @@ export class Visit {
     if (arriving)
       this.clock = shared?.clock ?? arrivalClock(wanted.parameters, this.facts, ARRIVAL_SINE);
     view.setMoment(0, this.clock);
+    // The graphics card first has to learn how to draw it. Meanwhile, the page goes on.
+    await view.stage.ready();
+    if (wanted !== this.planet) return;
     this.worldReady = true;
     // Nobody has to wait for bad weather.
     void this.jobs.stormAir(world.look).then((storms) => {
@@ -1522,10 +1528,11 @@ export class Visit {
         const { left } = this.view.covered;
         this.view.split = left + this.border * (1 - left);
       }
+      // A picture that is not complete asks for the next one.
+      this.dirty = false;
       this.view.render(innerWidth / innerHeight);
       this.face.drawOver();
       if (moving) this.keepPace(elapsed);
-      this.dirty = false;
     } else if (this.view.stage.isUnfinished)
       this.view.render(innerWidth / innerHeight, undefined, true);
     this.hasMoved = moving;
@@ -1571,6 +1578,16 @@ export class Visit {
     return true;
   }
 
+  /**
+   * How fast the eye may go down, from 0 to 1. While the graphics card still learns to draw the
+   * ground, it waits high in the air.
+   */
+  private wayIsFree(): number {
+    const { position, stage } = this.view;
+    if (position > WAITS_AT || stage.isComplete) return 1;
+    return clamp((WAITS_AT - position) / 0.12, 0, 1);
+  }
+
   private passWay(seconds: number): boolean {
     const { view, opening } = this;
     if (this.heading !== null) {
@@ -1591,10 +1608,10 @@ export class Visit {
       // Both ways are slow where they meet, in orbit. Whoever only passes there does not wait.
       const hurry = this.passing ? 1 + 2 * Math.max(0, 1 - Math.abs(view.position) / 0.14) : 1;
       // The way itself is slow at both ends. Anywhere else, the eye slows down before it stops.
+      const free = way > 0 ? this.wayIsFree() : 1;
       const wanted =
-        this.heading === 'rest'
-          ? Math.min(hurry, Math.abs(way) * 9 + 0.03) / wholeWay
-          : hurry / wholeWay;
+        (free * (this.heading === 'rest' ? Math.min(hurry, Math.abs(way) * 9 + 0.03) : hurry)) /
+        wholeWay;
       this.drift += (Math.sign(way) * wanted - this.drift) * Math.min(1, seconds * 3);
       const next = clamp(view.position + this.drift * seconds, -1, 1);
       const there =

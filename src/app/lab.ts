@@ -39,6 +39,8 @@ interface LabRequest {
    * picture is whole and complete by itself.
    */
   scale?: number;
+  /** Makes programs ahead and leaves out what is not ready, as the page does. */
+  foresees?: boolean;
   /** Samples for each pixel of the scene, instead of what the quality says. Counts in the first call. */
   samples?: number;
   /** The moment that decides which window the pictures are about. */
@@ -164,6 +166,14 @@ function poseInSpace(space: NonNullable<LabShot['space']>, star: Vector3): EyePo
   };
 }
 
+/** How many different colors a small copy of the picture has. Call it in the task that drew it. */
+function shadesOf(picture: HTMLCanvasElement): number {
+  const [width, height] = [64, 40];
+  const pen = new OffscreenCanvas(width, height).getContext('2d')!;
+  pen.drawImage(picture, 0, 0, width, height);
+  return new Set(new Uint32Array(pen.getImageData(0, 0, width, height).data.buffer)).size;
+}
+
 /** Height of an eye above the ground of the town, over the round of the planet, in meters. */
 function eyeAbove(eye: EyePose | null): number {
   const radius = view!.radius;
@@ -201,6 +211,7 @@ export const lab = {
     view.stage.setScale(request.scale ?? 1, request.scale !== undefined);
     // A picture that is compared with another one waits for all of its pages.
     view.stage.keepLand(request.land === 'pages', true);
+    if (request.foresees) view.stage.foresee();
     view.setWorld(planet, world);
     view.setStormAir(planet, buildStormAir(world.look));
     view.setRun(context.state);
@@ -212,6 +223,27 @@ export const lab = {
       outcome: context.state.outcome,
       structures: context.state.structures.length,
     };
+  },
+  /**
+   * Goes down from orbit to the window in so many steps, once the first picture can be drawn, and
+   * tells which programs nobody had foreseen. Needs `foresees`.
+   */
+  async land(
+    steps: number,
+    shot: LabShot = {},
+  ): Promise<{ made: number; unforeseen: string[]; seconds: number; shades: number }> {
+    const { stage } = view!;
+    const start = performance.now();
+    await stage.ready();
+    const seconds = (performance.now() - start) / 1000;
+    for (let i = 0; i <= steps; i += 1) {
+      this.shoot({ ...shot, s: i / steps });
+      await allArrived();
+      while (stage.programs.isBusy) await new Promise((done) => setTimeout(done, 20));
+      this.shoot({ ...shot, s: i / steps });
+    }
+    const made = stage.renderer.info.programs?.length ?? 0;
+    return { made, unforeseen: stage.programs.unforeseen, seconds, shades: shadesOf(canvas) };
   },
   /** Loads all meshes that a picture needs. Call it before `shoot`. */
   async prepare(shot: LabShot): Promise<void> {

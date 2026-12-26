@@ -1,4 +1,4 @@
-import { Vector3, Vector4, type WebGLRenderer } from 'three';
+import { Material, Vector3, Vector4, type WebGLRenderer } from 'three';
 import { describe, expect, it } from 'vitest';
 import {
   GroundMap,
@@ -90,6 +90,52 @@ describe('the finer mesh', () => {
       const side = Math.sqrt(mesh.geometry.getAttribute('position').count);
       expect(((25 / 32) * 2 * NEAR_HALF) / (side - 1)).toBe(step);
     }
+  });
+});
+
+describe('the next patch of the finer mesh', () => {
+  const segments = 40;
+  const rings = Array.from({ length: 90 }, (_, i) => 2 + i * 14);
+  const count = 1 + rings.length * segments;
+  const position = (corner: number): number[] => {
+    if (corner === 0) return [0, 0, 0];
+    const ring = Math.floor((corner - 1) / segments);
+    const turn = ((((corner - 1) % segments) + (ring % 2) / 2) / segments) * 2 * Math.PI;
+    return [Math.cos(turn) * rings[ring]!, Math.sin(corner) * 3, Math.sin(turn) * rings[ring]!];
+  };
+  const land = {
+    ...{ segments, patches: [], blocks: [], indices: new Uint32Array() },
+    positions: Float32Array.from(Array.from({ length: count }, (_, i) => position(i)).flat()),
+    normals: new Int16Array(count * 3).map((_, i) => (i * 37) % 9000),
+    ground: new Uint8Array(count * 4).map((_, i) => i * 7),
+    cover: new Uint8Array(count * 4).map((_, i) => i * 11),
+    sea: new Float32Array(count),
+    holes: new Float32Array(count),
+  };
+  const groundOf = (): NearGround => {
+    const ground = new NearGround(31.25, 0.5);
+    ground.setGround(land, new Material());
+    return ground;
+  };
+  const cornersOf = ({ mesh }: NearGround) =>
+    Object.values(mesh.geometry.attributes).map(({ array }) => array);
+
+  it('comes in small steps, and the last one stays until then', () => {
+    const [slow, fast] = [groundOf(), groundOf()];
+    expect(fast.show(20, 30, 31.25)).toEqual([20, 30, 31.25]);
+    expect(slow.show(20, 30, 31.25)).toEqual([20, 30, 31.25]);
+    fast.show(100, -45, 44);
+    const [, before] = [slow.mesh.visible, cornersOf(slow).map((array) => array.slice())];
+    let calls = 0;
+    // The eye goes on meanwhile, and what has begun is finished all the same.
+    while (slow.show(100 + (calls ? 0 : 5), -45, 44, false)?.[0] !== 100) {
+      calls += 1;
+      expect(slow.mesh.visible).toBe(true);
+      if (slow.show(105, -45, 44, false)?.[0] === 20) expect(cornersOf(slow)).toEqual(before);
+      if (calls > 5000) break;
+    }
+    while (slow.show(100, -45, 44, false)?.[0] !== 100 || slow.isLaying);
+    expect(cornersOf(slow)).toEqual(cornersOf(fast));
   });
 });
 

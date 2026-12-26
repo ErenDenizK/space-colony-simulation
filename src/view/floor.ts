@@ -117,6 +117,8 @@ export class Floor {
   private readonly material: RawShaderMaterial;
   private readonly printMaterial: RawShaderMaterial;
   private readonly contacts: Mesh<InstancedBufferGeometry>;
+  /** All programs that draw the maps. */
+  readonly programs: readonly RawShaderMaterial[];
   private readonly own: Record<string, IUniform> = {
     uTile: { value: new Vector3() },
     uTexel: { value: 1 },
@@ -202,6 +204,7 @@ export class Floor {
       depthTest: false,
       depthWrite: false,
     });
+    this.programs = [this.material, this.printMaterial, contactMaterial, shades];
     for (const [scene, material] of [
       [this.scene, this.material],
       [this.shadesScene, shades],
