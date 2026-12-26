@@ -38,7 +38,9 @@ describe('every designed object', () => {
     });
     // Whoever sits on a bench may let the feet hang, and so does a small child on any seat.
     const hangs = id.startsWith('sitter') || id === SMALL_AND_SEATED;
-    expect(entry.low[1]).toBeLessThanOrEqual(hangs ? 0.3 : 0.01);
+    // A bridge between two rafts lies on their decks, above the water.
+    const isBridge = id.startsWith('raft-link');
+    expect(entry.low[1]).toBeLessThanOrEqual(isBridge ? 0.6 : hangs ? 0.3 : 0.01);
   });
 });
 
