@@ -72,6 +72,8 @@ const SHARP_LAMP_BELOW = 45;
 const LAMP_STEP = 0.04;
 /** So many of the star's maps are fine enough for walkers, rotors, and doors. */
 const KEPT_MAPS = 2;
+/** With the star so far below the horizon, as a sine, not even a hill near the town has its light. */
+const DARK_BELOW = -0.08;
 /** Texels along each side of what that lamp sees. */
 const LAMP_MAP = 1024;
 /** Ground on which nobody has ever walked. */
@@ -1012,8 +1014,8 @@ export class Town {
   }
 
   /**
-   * Brings the maps of shadows up to date, as far as something in them has changed. When this picture
-   * `isBusy` with a new lamp, the maps of the star stay where they are.
+   * Brings the maps of shadows up to date, as far as something in them has changed. When a picture of a
+   * free eye `isBusy` with a new lamp, the maps of the star stay where they are.
    */
   private keepShadows(world: WorldData, hand: HandPose | undefined, isBusy: boolean): void {
     const hasStar = world.look.star !== null;
@@ -1021,8 +1023,11 @@ export class Town {
     const starStale = hasStar && this.shadowsStale;
     const lampStale = isLit && this.lampStale;
     const isDay = hasStar && this.star.y > 0;
+    // By night the maps keep the last star that shone, and nobody sees where they lie.
+    const isDark = (this.tools.shared.uStarDirection!.value as Vector3).y < DARK_BELOW;
+    const mayMove = isDay && !isDark && !starStale && !(hand && isBusy);
     // While the eye slides, each picture pays for one new map at most.
-    const moved = starStale || !isDay || isBusy ? null : this.areas.follow(hand);
+    const moved = mayMove ? this.areas.follow(hand) : null;
     if (!starStale && !lampStale && !this.hasStepped) {
       if (moved !== null) this.renderShadow(world, moved, null);
       return;
