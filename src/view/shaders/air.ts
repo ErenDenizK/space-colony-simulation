@@ -41,6 +41,7 @@ uniform vec3 uCloudColor;
 uniform float uCloudWorld;
 uniform float uCloudTurn;
 uniform vec4 uSkySide; // color toward a low star, and how much brighter that side is
+uniform vec4 uDusk; // color of the band above a star that has set, and its share of the light
 uniform float uFairClouds; // share of the ground near the town that small clouds shade, on a fair day
 uniform vec2 uVeil; // share of the sky under high clouds of ice, and their height
 uniform vec3 uTurn[3]; // the planet's own axes, so that patterns stay with the planet
@@ -95,6 +96,23 @@ float lobe(float g, float cosine) {
 /** How the light that went astray in the air differs between the side of a low star and the other. */
 vec3 skySide(float cosine) {
   return pow(uSkySide.rgb, vec3(cosine)) * (1.0 + uSkySide.a * cosine);
+}
+/**
+ * How the last light differs between surfaces, 1 on level ground. After the star has set, most of what is
+ * left comes from a wide band above the place where it went down. Even a slope of a few degrees then
+ * glows or turns blue, so the shape of the land stays readable though nothing throws a shadow.
+ * \`clear\` is the share of the sky without clouds.
+ */
+vec3 duskOver(vec3 n, vec3 up, float clear) {
+  float share = uDusk.a * clear;
+  if (share <= 0.0) return vec3(1.0);
+  vec3 band = normalize(normalize(uStarDirection - up * dot(uStarDirection, up)) + up * 0.12);
+  // The band is wide, so its light ends softly on slopes that turn away.
+  vec2 faced = vec2(dot(n, band), dot(up, band));
+  vec2 given = (faced + sqrt(faced * faced + 0.02)) / (1.0 + faced * faced);
+  // What the band has in warmth, the rest of the sky has in blue, and level ground gets both.
+  vec3 rest = max(1.0 - share * uDusk.rgb, 0.05);
+  return rest + share * uDusk.rgb * given.x / given.y;
 }
 vec3 hazePhase(float cosine) {
   float back = 0.18 * lobe(-0.25, cosine);
@@ -467,11 +485,12 @@ Light lightIn(Weather weather, vec3 p, vec3 n, float open, vec3 ground) {
   light.beam = uStarLight * weather.direct * shade;
   light.star = light.beam * facing;
 
-  vec3 sky = weather.sky * skySide(0.6 * dot(n, uStarDirection));
+  vec3 last = duskOver(n, up, 1.0 - weather.overcast);
+  vec3 sky = weather.sky * skySide(0.6 * dot(n, uStarDirection)) * last;
   float upward = dot(n, up);
   float dome = domeOver(n, up, sine, weather.overcast);
   vec3 bounce = (weather.direct * max(sine, 0.0) + sky) * ground * (0.5 - 0.5 * upward);
-  light.night = nightOver(n, dome) * mix(open, 1.0, 0.1);
+  light.night = nightOver(n, dome) * last * mix(open, 1.0, 0.1);
   light.sky = uStarLight * (sky * dome + bounce * 0.8) * open + light.night;
   light.colony = colonyAt(p, n, upward);
   return light;
