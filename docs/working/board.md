@@ -58,8 +58,8 @@ Some pages were written for a stage that is over. Where they disagree with this 
 - [Batch 1](../batches/01-foundation.md), [batch 1b](../batches/01b-objects.md), and [batch 2](../batches/02-depth.md) tell the story of finished tasks. Their hours, their numbers of helpers, and "no ultracode" no longer apply. Their limits do: nothing goes to `main`, nothing is published, no money is spent, nothing personal is written down, and nobody claims what was not run.
 - `CONTRIBUTING.md` says that branches are cut from `main` and are named after their type. Until the first pull request is merged, they start from the lead's branch and carry the names in the table above. Everything else in it holds.
 - The look is settled: [docs/look/choice.md](../look/choice.md) wins over [the art directions](../art-directions.md) and the three directions in [visual-direction](../visual-direction/README.md).
-- The numbers of decisions 0001 to 0037 are taken. The interface uses 0040 to 0049, the camera and the eyes use 0050 to 0059, so that two sessions never take the same one.
-- **After 04:00 UTC on 26 December, nothing new begins.** Everybody finishes what is in their hands, pushes a state that works, writes the handover page, and stops. The lead merges, writes down here where things stand, and stops as well. Eren decides how it goes on.
+- The numbers of decisions 0001 to 0039 are taken. The interface uses 0040 to 0049, the camera and the eyes use 0050 to 0059, so that two sessions never take the same one.
+- **26 December, in UTC.** Until 03:15, full speed. From 03:15 on, nothing long begins. At 03:40 the side sessions have pushed a state that works and have stopped. The lead merges, writes down here what remains, and has stopped by 03:55. After that nobody works until Eren writes. The limit may run out earlier, so everybody commits and pushes each finished part at once, and holds nothing back for more than 20 minutes.
 
 ## For Eren
 
