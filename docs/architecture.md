@@ -194,6 +194,8 @@ Near the shore, one train of numbered waves takes over. `shore.ts` works out on 
 
 The ground has two materials, and only planets with a sea get the one that can draw it. See [decision 0014](decisions/0014-the-sea.md).
 
+The programs of the ground hold only what a planet has: `Stage.fitGround` builds craters and volcanoes in, or leaves them out. With `?land=pages`, dry land reads its finished skin from pages, which `ground-pages.ts` draws from above once and keeps, and `pages.ts` chooses by the width of a pixel ([decision 0037](decisions/0037-the-skin-of-the-land-in-pages.md)). Clouds shade everything below them through one small map, see `cloud-shade.ts`.
+
 ### One frame
 
 1. Ground and objects, with depth.

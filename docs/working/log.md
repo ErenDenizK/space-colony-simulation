@@ -4,6 +4,13 @@ Surprises worth remembering, newest first. The [guide](guide.md#learning-as-we-g
 
 An entry is a few lines: what happened, why, and what it cost or saved. Name the model and effort when they mattered.
 
+## 2026-12-26: The land in pages
+
+- **A comparison with itself says nothing.** The pictures of the old version had been drawn from files that were being edited, so old and new agreed to the last bit. A difference of exactly zero is a reason to look at what was compared. A script now draws each version from its commit.
+- **Code that never runs still costs time.** On a laptop, craters took 20 to 30 ms of each picture on planets that have next to none. What a world does not have must not be in its program.
+- **The first page was half right, and the edge between the halves named the fault.** It ran straight through the town along one axis, so no texture could be the cause. A script counted the triangles above a point on the map: two instead of one, and the second came from the far side of the planet. That took a minute, and a picture took ten.
+- **Software drawing makes a page look broken that is only slow.** 115 pages of 128 texels take two minutes. A count of pages in the output of the tool tells the two apart.
+
 ## 2026-12-26: Where people tread
 
 - **A page hung because of one rounded sum.** A loop ran up to a height that a sum had passed by the last digit, divided by zero, and never ended. The tests used simple boxes, and only the real meshes had such heights. Rules about homes now run over all homes.

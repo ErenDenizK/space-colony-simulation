@@ -557,6 +557,8 @@ export class Stage {
   private nearMaterial: Material | Material[] | null = null;
   /** The middle of the fine mesh for which it was chosen. */
   private nearFits = '';
+  /** Programs of the ground that no picture has needed yet, but the next step of the eye may. */
+  private coming: Material[] = [];
   /** How clouds shade the ground of each town. */
   private readonly shades = new Map<Town, CloudShade>();
   /** The map of the land around the settlement. */
@@ -1311,6 +1313,10 @@ export class Stage {
       // three.js keeps the program of every planet that has been here.
       material.needsUpdate = true;
     }
+    // Beside a crater, the fine mesh takes another program than on smooth ground.
+    const { nearTerrain, nearLand } = this.materials;
+    const near = this.pages ? [nearLand, nearSmoothLand] : [nearTerrain, nearSmooth];
+    this.coming = craterNumbers(look).shares[0] > 0 ? near : [];
   }
 
   /** Whether a crater may reach the ground within so many meters of a place. */
@@ -2233,6 +2239,9 @@ export class Stage {
       renderer.compile(one, camera, this.scene);
       this.torn.isMade = true;
     }
+    // One in each picture, before a picture has to wait for it.
+    const next = near && this.coming.pop();
+    if (next) renderer.compile(new Mesh(new BufferGeometry(), next), camera, this.scene);
 
     shared.uDepth!.value = this.sceneTarget.depthTexture;
     // Where the world is a point, its air is thinner than a pixel.
