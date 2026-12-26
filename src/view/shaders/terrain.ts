@@ -436,7 +436,10 @@ Skin skinOf(vec3 p, vec3 up, vec3 land, float cover, float worn, float firm, ino
   skin.crust = skin.snow * uSnowFeel.x * (1.0 - pressed);
 
   float loose = 1.0 - stone;
-  middleGround(at, skin.foot, vec4(here.x, pressed, here.z, here.w), layerAt(p), color, skin.snow, skin.film, loose);
+  float beyond;
+  vec4 shades = mapAt(at, dx, dy, 3.0, beyond);
+  if (beyond > 0.02) shades += meanShades(at) * beyond;
+  middleGround(shades, layerAt(p), color, skin.snow, skin.film, loose);
   skin.powder *= loose;
 
   skin.lit = 1.0;

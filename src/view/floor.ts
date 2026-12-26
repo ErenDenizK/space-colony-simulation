@@ -1,6 +1,7 @@
 /**
  * Draws the skin of the ground near the eye into three maps, each five times as wide as the one
- * before, and presses the prints of the people who live there into it.
+ * before, and presses the prints of the people who live there into it. A second image for each map
+ * keeps what the color of the same ground needs, because that is too dear for every pixel.
  *
  * What the ground feels like decides what wind and boots leave behind, and for how long. The maps
  * are drawn again only when the eye has gone some way or the settlement has changed.
@@ -44,6 +45,7 @@ import {
   FLOOR_VERTEX,
   PRINT_FRAGMENT,
   PRINT_VERTEX,
+  SHADES_FRAGMENT,
 } from './shaders/floor.ts';
 import type { Way } from './ways.ts';
 
@@ -87,12 +89,16 @@ function squares(): InstancedBufferGeometry {
 }
 
 export class Floor {
-  /** Three maps in one image, because graphics cards read few images at once. */
+  /**
+   * Three maps of height and three for the color, all in one image, because graphics cards read few
+   * images at once.
+   */
   readonly target: WebGLArrayRenderTarget;
   /** Middle and half the width of each map, for the shaders. */
   readonly tiles = HALVES.map(() => new Vector3());
   private readonly size: number;
   private readonly scene = new Scene();
+  private readonly shadesScene = new Scene();
   private readonly printScene = new Scene();
   private readonly contactScene = new Scene();
   private readonly material: RawShaderMaterial;
@@ -109,7 +115,7 @@ export class Floor {
 
   constructor(shared: Record<string, IUniform>, size: number) {
     this.size = size;
-    this.target = new WebGLArrayRenderTarget(size, size, HALVES.length, {
+    this.target = new WebGLArrayRenderTarget(size, size, 2 * HALVES.length, {
       type: HalfFloatType,
       format: RGBAFormat,
       depthBuffer: false,
@@ -166,9 +172,22 @@ export class Floor {
       'position',
       new BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3),
     );
-    const screen = new Mesh(triangle, this.material);
-    screen.frustumCulled = false;
-    this.scene.add(screen);
+    const shades = new RawShaderMaterial({
+      glslVersion: GLSL3,
+      vertexShader: FLOOR_VERTEX,
+      fragmentShader: SHADES_FRAGMENT,
+      uniforms,
+      depthTest: false,
+      depthWrite: false,
+    });
+    for (const [scene, material] of [
+      [this.scene, this.material],
+      [this.shadesScene, shades],
+    ] as const) {
+      const screen = new Mesh(triangle, material);
+      screen.frustumCulled = false;
+      scene.add(screen);
+    }
   }
 
   /** Something on the ground has changed. */
@@ -223,6 +242,7 @@ export class Floor {
     // From high above, a pixel is wider, and the maps grow with it.
     const wider = 2 ** Math.max(Math.round(Math.log2(height / 16)), 0);
     const looked = lookedAt(eye, target, height);
+    const due: { layer: number; texel: number }[] = [];
     HALVES.forEach((usual, layer) => {
       const half = usual * wider;
       const tile = this.tiles[layer]!;
@@ -243,12 +263,13 @@ export class Floor {
       if (!this.stale && tile.z === half && Math.hypot(tile.x - x, tile.y - z) < half * 0.22)
         return;
       tile.set(Math.round(x / texel) * texel, Math.round(z / texel) * texel, half);
-      this.draw(renderer, layer, texel);
+      due.push({ layer, texel });
     });
+    due.forEach(({ layer, texel }, i) => this.draw(renderer, layer, texel, i === due.length - 1));
     this.stale = false;
   }
 
-  private draw(renderer: WebGLRenderer, layer: number, texel: number): void {
+  private draw(renderer: WebGLRenderer, layer: number, texel: number, isLast: boolean): void {
     const tile = this.tiles[layer]!;
     (this.own.uTile!.value as Vector3).copy(tile);
     this.own.uTexel!.value = texel;
@@ -259,13 +280,14 @@ export class Floor {
     const steps = [this.scene];
     if (layer < PRINTED && this.contacts.visible) steps.push(this.contactScene);
     if (mesh) steps.push(this.printScene);
-    renderer.setRenderTarget(this.target, layer);
-    // Coarser copies are made once, after the last step.
     const { texture } = this.target;
-    steps.forEach((step, i) => {
-      texture.generateMipmaps = i === steps.length - 1;
-      renderer.render(step, FLAT);
-    });
+    texture.generateMipmaps = false;
+    renderer.setRenderTarget(this.target, layer);
+    for (const step of steps) renderer.render(step, FLAT);
+    renderer.setRenderTarget(this.target, HALVES.length + layer);
+    // Coarser copies are made of all maps at once, after the last step.
+    texture.generateMipmaps = isLast;
+    renderer.render(this.shadesScene, FLAT);
   }
 
   private printsNear(layer: number, tile: Vector3): Mesh | null {

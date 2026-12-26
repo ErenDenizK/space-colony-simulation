@@ -1,3 +1,22 @@
+/** The one field that leads, for the maps of the floor and for the ground beyond them. */
+const COVER_DEPTH = /* glsl */ `
+uniform vec4 uMiddle; // shares of the open ground: rock, ridges of sand, nets over ice, small craters
+uniform vec4 uMiddleSize; // meters between ridges, across a net, across a plate; how much blocks are rounded
+
+/**
+ * How deep loose ground lies over the rock, as a number around 0. Wide forms lead, and each has
+ * lobes of its own. The slices through the noise are slanted, so they never repeat.
+ */
+float depthAt(vec2 at) {
+  float broad = textureLod(uNoise, vec3(at / 171.0, 0.37 + dot(at, vec2(0.31, -0.22)) / 640.0), 1.0).r - 0.5;
+  vec2 bent = at + broad * 31.0;
+  float lobes = textureLod(uNoise, vec3(bent / 47.0, 0.11 + dot(at, vec2(-0.27, 0.36)) / 410.0), 1.0).g - 0.5;
+  return broad * 1.3 + lobes * 0.62;
+}
+/** Which depth a share of the land lies below. */
+float depthOf(float share) { return share <= 0.0 ? -9.0 : (share - 0.5) * 1.15 - 0.1 * (0.5 - share); }
+`;
+
 /**
  * What the land shows between half a meter and ten meters: plates of rock that look out of the
  * ground, blocks that broke off them, ridges of sand, nets of cracks over ice, and small craters.
@@ -11,9 +30,7 @@
  * ground keeps its tone from every height.
  */
 export const MIDDLE = /* glsl */ `
-uniform vec4 uMiddle; // shares of the open ground: rock, ridges of sand, nets over ice, small craters
-uniform vec4 uMiddleSize; // meters between ridges, across a net, across a plate; how much blocks are rounded
-
+${COVER_DEPTH}
 /** Three numbers from 0 to 1 that belong to a cell. In whole numbers, so every machine gets the same. */
 vec3 lotOf(vec2 cell, int salt) {
   uvec3 v = uvec3(ivec3(ivec2(cell), salt)) * 1664525u + 1013904223u;
@@ -50,19 +67,6 @@ Slab slabAt(vec2 at, float size, int salt) {
   float edge = (dot(second, second) - dot(first, first)) / (2.0 * max(length(second - first), 1e-3));
   return Slab(edge * size, first * size, second * size, lotOf(cell, salt + 7), lotOf(next, salt + 7));
 }
-
-/**
- * How deep loose ground lies over the rock, as a number around 0. Wide forms lead, and each has
- * lobes of its own. The slices through the noise are slanted, so they never repeat.
- */
-float depthAt(vec2 at) {
-  float broad = textureLod(uNoise, vec3(at / 171.0, 0.37 + dot(at, vec2(0.31, -0.22)) / 640.0), 1.0).r - 0.5;
-  vec2 bent = at + broad * 31.0;
-  float lobes = textureLod(uNoise, vec3(bent / 47.0, 0.11 + dot(at, vec2(-0.27, 0.36)) / 410.0), 1.0).g - 0.5;
-  return broad * 1.3 + lobes * 0.62;
-}
-/** Which depth a share of the land lies below. */
-float depthOf(float share) { return share <= 0.0 ? -9.0 : (share - 0.5) * 1.15 - 0.1 * (0.5 - share); }
 
 /** How much people have cleared a place: the ways and everything within a few steps of them. */
 float yardAt(vec2 at) {
@@ -302,39 +306,61 @@ Middle middleOf(vec2 at, float texel, float sag, float coarse, float yard) {
 }
 `;
 
-/** What differs in color. The relief of the same things belongs to the map of heights. */
-export const MIDDLE_GROUND = /* glsl */ `
-${MIDDLE}
-uniform vec3 uRubble; // mean color of all layers of rock, for what has fallen from them
-
+/** Writes what the color of the ground needs into the second half of the maps of the floor. */
+export const MIDDLE_SHADES = /* glsl */ `
 /**
- * Colors the ground at a place. The vector here is the map of the floor there: height, how much
- * feet have pressed it, what lies on it, and stones. The color rock is that of the layer at this
- * height, so that plates on the plain and a wall beside it are one rock.
+ * Four numbers for \`middleGround\`: the shares of rock, of gravel, and of clean sand, and how much
+ * lighter or darker the place is. They are kept, because to find them takes about thirty reads.
  */
-void middleGround(vec2 at, float texel, vec4 here, vec3 rock, inout vec3 color, inout float snow, inout float film, inout float loose) {
-  // Below snow or water, none of it shows. Its relief is in the map of the floor.
-  if ((1.0 - snow) * (1.0 - film) < 0.01) return;
+vec4 shadesAt(vec2 at, float texel, float sag, Settled shape, float buried) {
   float yard = yardAt(at);
-  Middle m = middleOf(at, texel, 0.0, settledAt(at).coarse, yard);
+  Middle m = middleOf(at, texel, sag, shape.coarse, yard);
+  float worn = shape.packed;
+  float open = 1.0 - worn;
+  float rock = m.rock * open * (1.0 - buried);
+  vec4 rough = texture(uNoise, vec3(at.yx, dot(at, vec2(0.414, 0.618))) / 17.0);
   // No way is a ribbon of one tone. Feet stray from it and carry its dust along, and the ground
   // beside it is trodden here and there.
+  float light = worn * ((rough.r - 0.5) * 0.5 + (rough.a - 0.5) * 0.25);
+  light -= 0.22 * yard * smoothstep(0.35, 0.8, rough.g * 0.7 + 0.5 * yard) * open;
+  light += 0.45 * m.fresh * open;
+  // Dust lies as a thin film on level rock, here more and there less.
+  float thinly = texture(uNoise, vec3(at, dot(at, vec2(-0.52, 0.37))) / 3.9).a - 0.5;
+  light += rock * (0.42 * m.tone + 0.25 * thinly);
+  return vec4(rock, m.gravel * open, m.sand * open, light);
+}
+`;
+
+/** What differs in color. The relief of the same things belongs to the map of heights. */
+export const MIDDLE_GROUND = /* glsl */ `
+${COVER_DEPTH}
+uniform vec3 uRubble; // mean color of all layers of rock, for what has fallen from them
+
+/** The same numbers beyond the maps, where a pixel is too wide for all but their means. */
+vec4 meanShades(vec2 at) {
+  float depth = depthAt(at);
+  float wind = smoothstep(0.1, 0.45, uWindFeel.x) * (1.0 - smoothstep(0.1, 0.5, uFeel.z));
+  float rock = uMiddle.x > 0.0 ? smoothstep(-0.12, 0.3, (depthOf(uMiddle.x) - depth) * 0.7 - 0.05) : 0.0;
+  float sand = uMiddle.y > 0.0 ? 0.6 * smoothstep(-0.12, 0.16, depth - depthOf(1.0 - uMiddle.y)) * (1.0 - rock) : 0.0;
+  float gravel = wind * smoothstep(-0.13, 0.17, depthOf(uMiddle.x + 0.2) - depth) * (1.0 - rock) * (1.0 - sand);
+  return vec4(rock, gravel, sand, 0.0);
+}
+
+/**
+ * Colors the ground at a place. The vector here is what the map of the floor keeps for this, see
+ * \`shadesAt\`. The color rock is that of the layer at this height, so that plates on the plain
+ * and a wall beside it are one rock.
+ */
+void middleGround(vec4 here, vec3 rock, inout vec3 color, float snow, float film, inout float loose) {
+  // Below snow or water, none of it shows. Its relief is in the map of the floor.
   float dry = (1.0 - snow) * (1.0 - film);
-  float open = dry * (1.0 - here.y);
-  vec4 rough = texture(uNoise, vec3(at.yx, dot(at, vec2(0.414, 0.618))) / 17.0);
-  color *= 1.0 + dry * here.y * ((rough.r - 0.5) * 0.5 + (rough.a - 0.5) * 0.25);
-  float strayed = yard * smoothstep(0.35, 0.8, rough.g * 0.7 + 0.5 * yard) * open;
-  color *= 1.0 - 0.22 * strayed;
-  color = mix(color, uRubble * 0.66, 0.42 * m.gravel * open);
-  color = mix(color, mix(uPatch, color, 0.4) * 1.12, m.sand * open);
-  color *= 1.0 + 0.45 * m.fresh * open;
-  // Dust lies as a film on level rock.
-  // Dust of the land has stained it, so it differs from the ground more in light than in color.
+  color = mix(color, uRubble * 0.66, 0.42 * here.y * dry);
+  color = mix(color, mix(uPatch, color, 0.4) * 1.12, here.z * dry);
+  // Dust of the land has stained the rock, so it differs from the ground more in light than in color.
   const vec3 LIGHT = vec3(0.21, 0.72, 0.07);
   vec3 tinted = mix(rock, color * dot(rock, LIGHT) / max(dot(color, LIGHT), 1e-4), 0.65);
-  vec4 thinly = texture(uNoise, vec3(at, dot(at, vec2(-0.52, 0.37))) / 3.9);
-  float dusty = mix(0.45, mix(0.3, 0.65, smoothstep(0.2, 0.8, thinly.g * 0.6 + rough.r * 0.4)), resolves(0.8, texel));
-  color = mix(color, mix(tinted * (0.86 + 0.28 * thinly.a), color, dusty) * (1.0 + 0.42 * m.tone), m.rock * open);
-  loose *= 1.0 - m.rock * open;
+  color = mix(color, mix(tinted, color, 0.45), here.x * dry);
+  color *= 1.0 + here.w * dry;
+  loose *= 1.0 - here.x * dry;
 }
 `;
