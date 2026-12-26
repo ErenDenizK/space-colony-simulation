@@ -4,6 +4,12 @@ Surprises worth remembering, newest first. The [guide](guide.md#learning-as-we-g
 
 An entry is a few lines: what happened, why, and what it cost or saved. Name the model and effort when they mattered.
 
+## 2026-12-26: The price of a sea
+
+- **A black ball hung over the sea, and two good views had hidden it.** Light worked out at the corners of triangles fell below zero in one pixel at the horizon, and the glow spread it. The view from the hill looked right, and only a line in the log of the storm view warned of it. It was published before the view from above was drawn. A change of the ground is seen only when it has been seen from the hill and from above, and a warning about a broken pixel stops everything.
+- **"The same picture" was said too early.** Two views matched to 0.06 % of their pixels. The third one, from above, showed that damp ground had become lighter, because its line stood among those of the sea.
+- **A merge without a conflict took the clouds away from the water.** One branch had moved them into a block of their own, and the other had moved the code that reads them. No text overlapped. Only compiling every program showed it.
+
 ## 2026-12-26: Where people tread
 
 - **A page hung because of one rounded sum.** A loop ran up to a height that a sum had passed by the last digit, divided by zero, and never ended. The tests used simple boxes, and only the real meshes had such heights. Rules about homes now run over all homes.

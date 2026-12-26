@@ -207,7 +207,7 @@ float gustAt(vec2 at, vec3 planet, float middle) {
 }
 `;
 
-/** Everything that makes the look of the water. Needs `AIR` and `LIGHT`. */
+/** Everything that makes the look of the water. Needs `AIR`, `CLOUDS`, and `LIGHT`. */
 export const WATER = /* glsl */ `
 ${MIRRORED_SKY}
 ${GUSTS}

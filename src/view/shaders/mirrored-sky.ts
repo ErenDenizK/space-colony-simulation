@@ -13,7 +13,7 @@ import { AIR } from './air.ts';
 /** Steps of the table: angles beside the star, climbs, and heights of the star. */
 export const MIRRORED = { sides: 32, climbs: 32, heights: 24 };
 
-/** Reads the table. Needs `AIR`. */
+/** Reads the table. Needs `AIR` and `CLOUDS`. */
 export const MIRRORED_SKY = /* glsl */ `
 uniform highp sampler3D uMirrored; // three parts side by side, see MIRRORED_SKY_FRAGMENT
 
