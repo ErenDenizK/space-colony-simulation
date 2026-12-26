@@ -6,6 +6,7 @@
 
 import { clamp, smoothstep } from '../core/math.ts';
 import { objectModel } from './objects/catalog.ts';
+import { HOUSES } from './objects/homes.ts';
 import type { Doorway } from './objects/manifest.ts';
 import type { Placement } from './settlement.ts';
 
@@ -43,6 +44,20 @@ function doorOf({ kind, variant }: Placement): Door | null {
     : null;
 }
 
+/**
+ * Some doors swing into their lock, and the leaf would go through whoever stands at its usual place.
+ * So people go farther in there, or to the side where the leaf never comes, both in meters. To the
+ * side is along the x-axis of a door that looks along z. Measured on the meshes. See
+ * `test/view/doorway.test.ts`. The lock of a `strata-born` home is too small for such a place.
+ */
+function besideLeaf({ kind, variant }: Placement): { aside: number; deeper: number } {
+  const name = kind === 'house' ? HOUSES[variant % HOUSES.length]! : '';
+  if (name.includes('eaves-born')) return { aside: 0, deeper: 0.2 };
+  if (/^house-\d+$/.test(name)) return { aside: -0.4, deeper: 0 };
+  if (name.includes('coil-born')) return { aside: name.endsWith('0') ? 0.4 : -0.4, deeper: 0 };
+  return { aside: 0, deeper: 0 };
+}
+
 /** Middle of the threshold of a door in the space of its building, and the way it looks, if any. */
 export function floorOf(building: Placement): Pick<Doorway, 'at' | 'heading'> | null {
   const door = doorOf(building);
@@ -73,9 +88,9 @@ export function passageOf(
   if (!door) return null;
   const { scale, heading, y } = building;
   const [sin, cos] = [Math.sin(heading), Math.cos(heading)];
-  const place = (out: number, up: number | null): [number, number, number] => {
-    const x = door.at[0] + Math.sin(door.heading) * out;
-    const z = door.at[2] + Math.cos(door.heading) * out;
+  const place = (out: number, up: number | null, aside = 0): [number, number, number] => {
+    const x = door.at[0] + Math.sin(door.heading) * out + Math.cos(door.heading) * aside;
+    const z = door.at[2] + Math.cos(door.heading) * out - Math.sin(door.heading) * aside;
     const at = [
       building.x + (cos * x + sin * z) * scale,
       building.z + (cos * z - sin * x) * scale,
@@ -83,6 +98,7 @@ export function passageOf(
     return [at[0], up === null ? height(...at) : y + (door.at[1] + up) * scale, at[1]];
   };
   const sill = door.sillMeters ?? 0;
+  const { aside, deeper } = besideLeaf(building);
   return {
     row,
     openSeconds: door.seconds,
@@ -92,7 +108,7 @@ export function passageOf(
       place(door.outMeters, null),
       place(door.floorMeters, 0),
       ...(sill ? [place(SILL_REACH, 0), place(-SILL_REACH, sill)] : []),
-      place(-door.inMeters, sill),
+      place(-door.inMeters - deeper, sill, aside),
     ],
   };
 }
