@@ -7,6 +7,7 @@ import * as object from '../../src/view/shaders/object.ts';
 import * as openSea from '../../src/view/shaders/open-sea.ts';
 import * as passes from '../../src/view/shaders/passes.ts';
 import * as spray from '../../src/view/shaders/spray.ts';
+import * as rimSpray from '../../src/view/shaders/rim-spray.ts';
 import * as settled from '../../src/view/shaders/settled.ts';
 import * as terrain from '../../src/view/shaders/terrain.ts';
 import * as unseen from '../../src/view/shaders/unseen.ts';
@@ -122,6 +123,7 @@ const programs = [
   object,
   openSea,
   passes,
+  rimSpray,
   settled,
   spray,
   terrain,
