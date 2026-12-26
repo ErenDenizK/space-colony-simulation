@@ -40,13 +40,22 @@ export class State {
   private readonly past: Flyout;
   private readonly detail: Detail;
   private readonly all: Readings;
+  private readonly makeRoom: () => void;
   /** The reading of which the past is shown. */
   private open: ReadingKey | null = null;
   private globeShows = '';
   private day = 0;
 
-  constructor(room: Room, all: Readings, reach: Reach, openWorld: (key: HTMLElement) => void) {
+  /** `makeRoom` runs before the past of a reading opens, because the world stands in that place. */
+  constructor(
+    room: Room,
+    all: Readings,
+    reach: Reach,
+    openWorld: (key: HTMLElement) => void,
+    makeRoom: () => void,
+  ) {
     this.all = all;
+    this.makeRoom = makeRoom;
     this.worldKey = key({
       class: 'world-key',
       sign: this.globe.node,
@@ -126,6 +135,7 @@ export class State {
       this.past.close();
       return;
     }
+    this.makeRoom();
     // From one reading to the next, the numbers fade and the line bends.
     this.detail.write(own.shown, this.day, this.past.isOpen);
     this.past.open(own.node, this.detail.node);
