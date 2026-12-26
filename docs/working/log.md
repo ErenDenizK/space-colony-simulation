@@ -4,6 +4,13 @@ Surprises worth remembering, newest first. The [guide](guide.md#learning-as-we-g
 
 An entry is a few lines: what happened, why, and what it cost or saved. Name the model and effort when they mattered.
 
+## 2026-12-26: A camera for heat
+
+- **Three strangers read it as heat, and it was still wrong.** The first heat eye painted warm things red, and everybody understood it at once. The owner saw a made-up camera. Asking whether a picture is understood does not ask whether it is true. Set it beside a real one of its kind before showing it.
+- **Shapes came from the physics, not from tricks.** Factors for angle, height, and folds had made round things look round. Solving one balance of heat for each pixel, with a cold sky above, did all of that better and took the factors away.
+- **Counting a picture in few numbers made steps.** The range of the camera jumped by 13 grays when something tiny and hot came into view, because each building counted as five sharp temperatures. A test that lets the hot thing grow slowly found it at once.
+- **A texture repeats, also for heat.** From above, the patches of dust lay in a grid of 41 meters. Any pattern has to fade before its copies can be counted.
+
 ## 2026-12-25: A colony that lives by the calendar
 
 - **One question was answered in four places.** Whether a visitor looks at today was put together from the day, the years, and the followed life, each time a little differently. A reader with scripts found four faults behind it: a picture that jumped eleven years, a button that did something else than it said, news that nobody was told, and a step that pulled people away. One function answers now. If a second place needs the same condition, give it a name first.
