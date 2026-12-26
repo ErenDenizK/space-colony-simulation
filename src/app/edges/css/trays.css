@@ -7,6 +7,22 @@
   padding: 4px;
 }
 
+/* Two columns: what it is called, and what comes of it. */
+.told-list {
+  width: max-content;
+  max-width: min(360px, calc(100vw - 28px));
+}
+
+.told-list .key.line > span:not(.effect) {
+  min-width: 78px;
+  text-align: left;
+}
+
+.key .effect {
+  color: var(--quiet);
+  font-weight: 400;
+}
+
 .pane.flyout {
   --radius: 13px;
 }

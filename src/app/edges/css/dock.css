@@ -178,3 +178,14 @@ p.running {
     mask-position: 0 0;
   }
 }
+
+/* On a phone, there is only room for the signs. */
+@media (width < 760px) {
+  .tools > .bar .key > span {
+    display: none;
+  }
+
+  .tools > .bar .key.worded {
+    padding: 0;
+  }
+}

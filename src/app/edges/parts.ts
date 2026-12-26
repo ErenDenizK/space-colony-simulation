@@ -13,6 +13,8 @@ export interface KeyLook {
   readonly sign?: IconName | Element;
   /** What stands on the key. Without words, the name is only told when somebody rests on it. */
   readonly words?: string;
+  /** What it does, in a quieter column beside the words. Then nothing has to be told on top. */
+  readonly note?: string;
   /** What the key is, for whoever rests on it and for a screen reader. */
   readonly name?: string;
   /** The letter of the keyboard that does the same. */
@@ -24,7 +26,7 @@ export interface KeyLook {
 
 /** A key that gives way under a finger. */
 export function key(look: KeyLook): HTMLButtonElement {
-  const { sign, words, name, letter } = look;
+  const { sign, words, note, name, letter } = look;
   const node = make(
     'button',
     {
@@ -40,8 +42,9 @@ export function key(look: KeyLook): HTMLButtonElement {
     },
     typeof sign === 'string' ? icon(sign, SIGN) : sign,
     words !== undefined && make('span', { text: words }),
+    note !== undefined && make('span', { class: 'effect', text: note }),
   );
-  if (name) {
+  if (name && !note) {
     node.dataset['tip'] = name;
     // What a worded key does is told after its words, and not instead of them.
     node.setAttribute(words ? 'aria-description' : 'aria-label', name);

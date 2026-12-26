@@ -8,6 +8,7 @@
 
 import { make, svg } from '../dom.ts';
 import type { Origin, Pane, Place } from '../frost/pane.ts';
+import { remember, remembered } from './memory.ts';
 import type { Room } from './room.ts';
 
 type Step = 'moved' | 'turned' | 'nearer';
@@ -51,7 +52,7 @@ export class FirstSteps {
   constructor(room: Room, canvas: HTMLElement) {
     this.pane = room.pane('piece beside-eye');
     this.pane.node.setAttribute('role', 'status');
-    this.known = matchMedia('(pointer: coarse)').matches ? new Set(STEPS) : remembered();
+    this.known = matchMedia('(pointer: coarse)').matches ? new Set(STEPS) : stepsDone();
     if (this.isDone) return;
     this.watch(canvas);
   }
@@ -95,7 +96,7 @@ export class FirstSteps {
   private learn(step: Step): void {
     if (this.known.has(step)) return;
     this.known.add(step);
-    remember(this.known);
+    remember(MEMORY, this.known);
     if (this.isDone) this.listening.abort();
   }
 
@@ -152,20 +153,7 @@ function mouse(step: Step): SVGSVGElement {
   return node;
 }
 
-/** What is remembered here, or nothing where the browser keeps nothing. */
-function remembered(): Set<Step> {
-  try {
-    const words = (localStorage.getItem(MEMORY) ?? '').split(' ');
-    return new Set(STEPS.filter((step) => words.includes(step)));
-  } catch {
-    return new Set();
-  }
-}
-
-function remember(known: ReadonlySet<Step>): void {
-  try {
-    localStorage.setItem(MEMORY, [...known].join(' '));
-  } catch {
-    // Full or refused. The next visit then begins with the same hints.
-  }
+function stepsDone(): Set<Step> {
+  const done = remembered(MEMORY);
+  return new Set(STEPS.filter((step) => done.has(step)));
 }

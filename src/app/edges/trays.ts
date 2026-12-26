@@ -76,7 +76,7 @@ function sights(play: Play, { close }: TrayOptions): HTMLElement {
       class: `line${play.sight === eye ? ' lit' : ''}`,
       sign: eye ?? 'day',
       words: name,
-      name: words,
+      note: words,
       data: { tool: eye ?? 'day' },
       act: () => {
         play.see(eye);
@@ -86,7 +86,7 @@ function sights(play: Play, { close }: TrayOptions): HTMLElement {
     node.setAttribute('aria-pressed', String(play.sight === eye));
     return node;
   };
-  return make('div', { class: 'sheet tray-list' }, ...SIGHTS.map(row));
+  return make('div', { class: 'sheet tray-list told-list' }, ...SIGHTS.map(row));
 }
 
 function tools(visit: Visit, play: Play, { takeBack, close }: TrayOptions): HTMLElement {
@@ -96,6 +96,7 @@ function tools(visit: Visit, play: Play, { takeBack, close }: TrayOptions): HTML
       sign: TOOL_SIGNS[name],
       words,
       name: effect,
+      note: isHeavy ? `Hold to ${effect}.` : effect,
       data: { tool: name },
       act: () => {
         close();
@@ -117,7 +118,7 @@ function tools(visit: Visit, play: Play, { takeBack, close }: TrayOptions): HTML
         takeBack.act();
       },
     });
-  return make('div', { class: 'sheet tray-list' }, back, ...toolsOf(visit).map(row));
+  return make('div', { class: 'sheet tray-list told-list' }, back, ...toolsOf(visit).map(row));
 }
 
 function questions(visit: Visit, { without, close }: TrayOptions): HTMLElement {

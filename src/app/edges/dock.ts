@@ -3,6 +3,8 @@
  * and the landing. Then they are three keys: to see differently, to step in, and to ask what if.
  *
  * The keys never move. Whatever is in the hand stands beside them, with the way to put it back.
+ * A sign alone tells a stranger nothing, so each key carries its word until somebody has used it.
+ * From their next visit on, the sign is enough, and a hand that rests on it still sees the word.
  */
 
 import type { Question } from '../../core/colony/questions.ts';
@@ -16,6 +18,7 @@ import type { Offer, OfferName, Visit } from '../visit.ts';
 import { Drawer } from './drawer.ts';
 import { Flyout } from './flyout.ts';
 import { inHand } from './in-hand.ts';
+import { remember, remembered } from './memory.ts';
 import { key, mark, say, show } from './parts.ts';
 import { BAR, EDGE, GAP, isNarrow, type Room } from './room.ts';
 import { TOOL_SIGNS, toolsOf, trayOf, type TrayName } from './trays.ts';
@@ -23,8 +26,8 @@ import { HOUR, WorldRow } from './worlds.ts';
 
 /** Days for which a deed stands beside the keys with the way to undo it. */
 const FRESH_DAYS = 3 * DAYS_PER_YEAR;
-/** Half of the width of the three keys, with the edge of the glass. */
-const HALF = 43;
+/** Where this device remembers which keys its visitor has used. */
+const MEMORY = 'keys-used';
 /** Seconds for which the glass stays as wide as the row of worlds, until those are gone from it. */
 const WORLDS_LEAVE = 0.12;
 /** How often the small planet turns in a second while its century is worked out. */
@@ -47,6 +50,8 @@ export class Dock {
   private staysWide = 0;
 
   private readonly keys: Record<TrayName, HTMLButtonElement>;
+  private readonly keyBar: HTMLElement;
+  private readonly used = remembered(MEMORY);
   private readonly drawer: Drawer;
   private drawerHolds = '';
 
@@ -79,20 +84,20 @@ export class Dock {
       this.turning.node,
       this.passingWords,
     );
-    const opens = (tray: TrayName, name: string): HTMLButtonElement =>
-      key({ sign: tray, name, data: { open: tray }, act: (own) => this.toggle(tray, own) });
+    const opens = (tray: TrayName, words: string, name: string): HTMLButtonElement =>
+      key({
+        ...{ sign: tray, name, data: { open: tray } },
+        ...(this.used.has(tray) ? {} : { words }),
+        act: (own) => this.toggle(tray, own),
+      });
     this.keys = {
-      eyes: opens('eyes', 'See differently'),
-      hands: opens('hands', 'Step in'),
-      compare: opens('compare', 'What if'),
+      eyes: opens('eyes', 'See', 'See differently'),
+      hands: opens('hands', 'Step in', 'Step in'),
+      compare: opens('compare', 'What if', 'What if'),
     };
     const { eyes, hands, compare } = this.keys;
-    this.drawer = new Drawer(
-      room,
-      'tools',
-      'right',
-      make('div', { class: 'bar' }, eyes, hands, compare),
-    );
+    this.keyBar = make('div', { class: 'bar' }, eyes, hands, compare);
+    this.drawer = new Drawer(room, 'tools', 'right', this.keyBar);
     this.pane = room.pane('piece dock');
     mark(this.pane.node, 'role', 'group');
     mark(this.pane.node, 'aria-label', 'What can be done here');
@@ -114,7 +119,9 @@ export class Dock {
     const top = innerHeight - EDGE;
     // A narrow window has no room beside the line of years.
     if (isNarrow()) return { left: EDGE, top: run ? top - BAR - GAP : top, x: 0, y: 1 };
-    return run ? { left: middle - HALF, top, x: 0, y: 1 } : { left: middle, top, x: 0.5, y: 1 };
+    if (!run) return { left: middle, top, x: 0.5, y: 1 };
+    // The keys stand in the middle, whatever comes to stand beside them.
+    return { left: middle - Math.round(this.keyBar.offsetWidth / 2), top, x: 0, y: 1 };
   }
 
   settle(): void {
@@ -268,6 +275,8 @@ export class Dock {
     if (this.open === 'compare') visit.closeQuestions();
     if (tray === 'compare') visit.openQuestions();
     this.open = tray;
+    this.used.add(tray);
+    remember(MEMORY, this.used);
     this.trayHolds = '';
     this.tray.open(own, this.fillTray(tray));
   }
