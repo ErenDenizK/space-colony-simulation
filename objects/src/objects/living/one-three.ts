@@ -1,5 +1,5 @@
 import { Color } from 'three';
-import { gray } from '../../../../buildings/resident/cloth';
+import { gray } from '../resident/cloth';
 
 /**
  * `buildings/` and `objects/` each find a three.js of their own, so a color of one is no `Color` for

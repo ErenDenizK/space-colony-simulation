@@ -17,8 +17,11 @@ import {
   type V3,
   within,
 } from './math.ts';
+import { shoulderOf } from './figure.ts';
+import { byWay, restingHand } from './hands.ts';
 import { about, type Act, actSlot, carry, type Moment, partly, turnPoles } from './moment.ts';
-import { during, ease, swing, wander } from './time.ts';
+import { arrive, doing } from './temper.ts';
+import { during, ease, swing, wander, detour } from './time.ts';
 
 /** A place that is chosen anew in every stretch, and the way from the last one. */
 const spot = (chosen: (question: number) => number, size: V3, question = 40): V3 => [
@@ -45,7 +48,7 @@ function pourAt(moment: Moment): Pour {
   const slot = actSlot(moment, 7.5 * slow, 13);
   const { into, seconds, roll, before } = slot;
   const go = 1.5 * slow;
-  const way = ease(into / go);
+  const way = arrive(into / go, temper);
   const size: V3 = [0.11, 0.025, 0.055];
   const resting = roll(1) < 0.1 + 0.6 * temper.rest;
   return {
@@ -60,6 +63,7 @@ function pourAt(moment: Moment): Pour {
 }
 
 export const watering: Act = {
+  waits: true,
   move: (moment, draft) => {
     const { at, pour, rests } = pourAt(moment);
     const { load } = moment.temper;
@@ -83,7 +87,9 @@ export const watering: Act = {
     const loose = swing(since, 0.95 * temper.fall, 0.2) * 0.1 * (1 - pour);
     const level = -0.36 * (1 - pour) + 0.2 * pour + loose;
     const close = 0.05 * Math.min(1, temper.load) * (1 - pour);
-    const down = outOf(trunk.chest, [-0.2, -0.05, 0.16]);
+    // Hanging from the shoulder, also when the back is bent.
+    const k = figure.sizes.upperArm / 0.262;
+    const down = add(shoulderOf(figure, trunk.chest, 'R', pose), scale([-0.035, -0.375, 0.16], k));
     const place = mix3(
       add(outOf(sway, grip), [at[0], at[1] + 0.02 * lifted, at[2] - 0.02 * lifted - close]),
       down,
@@ -151,6 +157,8 @@ interface Tending {
   off: number;
   leaf: V3;
   look: number;
+  /** 1 while the arm hangs, for nobody holds a hand up at a plant for long. */
+  rests: number;
 }
 
 function tendingAt(moment: Moment): Tending {
@@ -159,18 +167,25 @@ function tendingAt(moment: Moment): Tending {
   const slot = actSlot(moment, 7 * slow, 14);
   const { into, seconds, roll, before } = slot;
   const go = 1.7 * slow;
-  const way = ease((into - 0.25 * go) / (0.6 * go));
+  const way = arrive((into - 0.25 * go) / (0.6 * go), temper);
   const size: V3 = [0.03, 0.03, 0.03];
   const looks = roll(1) < 0.3;
+  // The heavier the arm, the sooner it is let down.
+  const heavy = Math.min(1, temper.load + temper.sink);
+  const wish = looks ? 0 : 0.62 + 0.3 * heavy - 0.25 * temper.light;
+  const works = Math.max(go, seconds * (0.46 - 0.14 * heavy));
+  const [falls, lifts] = [0.95 * slow * mix(1, temper.fall, 0.8), 1.1 * slow * temper.lift];
   return {
     turn: mix(before(2) - 0.5, roll(2) - 0.5, way) * 0.9,
     off: during(into, 0, go, 0.4 * go, 0.4 * go),
     leaf: mix3(spot(before, size), spot(roll, size), way),
-    look: looks ? during(into, go * 0.6, seconds, 0.9 * slow, 1.1 * slow) : 0,
+    look: looks ? doing(temper, into, go * 0.6, seconds, 0.9 * slow, 1.1 * slow) : 0,
+    rests: roll(4) < wish ? during(into, works, seconds, falls, lifts) : 0,
   };
 }
 
 export const tending: Act = {
+  waits: true,
   move: (moment, draft) => {
     const { look, turn } = tendingAt(moment);
     draft.headTurn[0] += -0.14 * look;
@@ -181,7 +196,7 @@ export const tending: Act = {
   hold: (moment, trunk, pose) => {
     const { figure, temper, time, seed, shake } = moment;
     const [thing] = figure.things;
-    const { turn, off, leaf, look } = tendingAt(moment);
+    const { turn, off, leaf, look, rests } = tendingAt(moment);
     turnPoles(moment, trunk, pose);
     const held = Math.min(1, temper.load + 0.4 * temper.tired);
     const raise: V3 = [0, 0.085 * look - 0.09 * held * (1 - look), 0.02 * look - 0.045 * held];
@@ -198,7 +213,7 @@ export const tending: Act = {
     const other = moment.rest.handR;
     const pluck = 0.006 * Math.sin(time * 5.2) * (1 - off) * Math.max(0, wander(time * 0.7, seed));
     pose.hands.R = {
-      p: add(add(place, sub(other.p, thing!.at)), [
+      p: add(add(place, rotate(partly(trunk.moved, 0.7).q, sub(other.p, thing!.at))), [
         leaf[0] - 0.05 * off - 0.03 * look,
         leaf[1] + 0.045 * off + pluck,
         leaf[2] - 0.05 * off,
@@ -206,6 +221,14 @@ export const tending: Act = {
       q: within(partly(trunk.moved, 0.7), other).q,
     };
     pose.fingers.R = -0.3 * off;
+    if (rests > 0) {
+      const low = restingHand(moment, trunk, 'R', pose, true);
+      const way = byWay(moment, trunk, 'R', pose.hands.R, low.hand, rests);
+      const aside = rotate(trunk.chest.q, [-0.06 * detour(rests), 0, 0.05 * detour(rests)]);
+      pose.hands.R = { p: add(way.p, aside), q: way.q };
+      pose.poles.R = mix3(pose.poles.R, low.pole, rests);
+      pose.fingers.R = mix(pose.fingers.R, low.fingers, rests);
+    }
     // Leaves nod after every turn of the pot.
     const slot = actSlot(moment, 7 * temper.slow, 14);
     const nod = swing(slot.into - 0.9 * temper.slow, 0.55 * Math.sqrt(temper.fall), 0.09);
@@ -219,7 +242,9 @@ interface Kneading {
   turn: number;
   /** Half turn that it began with. */
   half: number;
+  /** Way of the hand up to the forehead, and across it. */
   wipe: number;
+  stroke: number;
   /** Straight arms and a hanging head: a pause. */
   lean: number;
 }
@@ -231,8 +256,9 @@ function kneadingAt(moment: Moment): Kneading {
   const { into, seconds, roll } = slot;
   const pauses = roll(1) < 0.7 * temper.rest;
   const wipes = !pauses && roll(2) < 0.3 + 0.4 * load;
-  const spare = pauses ? 0.42 : wipes ? 0.3 : 0;
+  const spare = pauses ? 0.42 : wipes ? 0.34 : 0;
   const work = seconds * (1 - spare);
+  const [up, down] = [1.25 * slow * temper.lift, 1.35 * slow * mix(1, temper.fall, 0.5)];
   const turnFor = 1.3 * slow;
   const beat = 1.15 * (0.55 + 0.45 * slow);
   const phase = into / beat;
@@ -243,12 +269,14 @@ function kneadingAt(moment: Moment): Kneading {
     push: push * during(into, 0, work - turnFor, 0.8, 0.8),
     turn: ease((into - work + turnFor) / turnFor),
     half: Math.abs(slot.index % 2),
-    wipe: wipes ? during(into, work, seconds, 1.15 * slow, 1 * slow) : 0,
+    wipe: wipes ? doing(temper, into, work, seconds, up, down) : 0,
+    stroke: ease((into - work - 0.85 * up) / (seconds - work - 0.85 * up - 0.75 * down)),
     lean: pauses ? during(into, work, seconds, 1.1 * slow, 1.2 * slow) : 0,
   };
 }
 
 export const kneading: Act = {
+  waits: true,
   move: (moment, draft) => {
     const { push, turn, wipe, lean } = kneadingAt(moment);
     const { load } = moment.temper;
@@ -266,7 +294,7 @@ export const kneading: Act = {
   hold: (moment, trunk, pose) => {
     const { shake, rest, figure } = moment;
     const [thing] = figure.things;
-    const { push, turn, half, wipe } = kneadingAt(moment);
+    const { push, turn, half, wipe, stroke } = kneadingAt(moment);
     turnPoles(moment, trunk, pose);
     const lift = Math.sin(Math.PI * turn);
     const dig: V3 = [0, -0.016 * push + 0.05 * lift, 0.034 * push - 0.012];
@@ -288,18 +316,20 @@ export const kneading: Act = {
       );
     }
     if (wipe > 0) {
-      const brow = outOf(trunk.head, scale([-0.035, 0.112, 0.128], figure.sizes.head));
+      const brow = outOf(
+        trunk.head,
+        scale([0.012 - 0.066 * stroke, 0.112, 0.128 - 0.02 * stroke], figure.sizes.head),
+      );
       const over: Frame = {
         p: brow,
         q: turnFrom(rotate(trunk.head.q, [-1, -0.35, 0.1]), rotate(trunk.head.q, [0.1, 0.1, -1])),
       };
-      const rub = 0.025 * Math.sin(Math.PI * 2 * wipe);
       const { p, q } = pose.hands.R;
-      const go = ease(wipe);
+      const go = clamp(wipe, 0, 1.05);
       // Up in front of the chest, not through it.
-      const arc = 0.07 * Math.sin(Math.PI * go);
+      const arc = 0.07 * detour(go);
       pose.hands.R = {
-        p: add(mix3(p, add(over.p, [rub, 0, 0]), go), [-arc, 0, arc * 0.6]),
+        p: add(mix3(p, over.p, go), [-arc, 0, arc * 0.6]),
         q: mixTurn(q, over.q, go),
       };
       pose.poles.R = mix3(pose.poles.R, [-1, 0.1, 0.2], go);
@@ -307,14 +337,11 @@ export const kneading: Act = {
     // It gives way below the hands, spreads, and is lifted at one end to be turned.
     pose.thing = about(add(thing!.at, [0, 0.04, 0]), turnOf(0, Math.PI * (half + turn), 0), [
       0,
-      0.012 * lift,
-      0,
+      0.012 * lift - 0.011 * push,
+      0.012 * push,
     ]);
-    pose.thingSize = [
-      1 + 0.05 * push - 0.06 * lift,
-      1 - 0.2 * push + 0.1 * lift,
-      1 + 0.14 * push - 0.05 * lift,
-    ];
+    // Half of the push goes down into the board, and dough that was lifted draws together.
+    pose.thingSize = 1 - 0.05 * lift;
   },
 };
 
@@ -344,15 +371,16 @@ function repairAt(moment: Moment): Repair {
   const twist = wave < 0.6 ? ease(wave / 0.6) : 1 - ease((wave - 0.6) / 0.4);
   const from = go + 1.6 * slow;
   return {
-    at: mix3(spot(before, size), spot(roll, size), ease(into / go)),
+    at: mix3(spot(before, size), spot(roll, size), arrive(into / go, temper)),
     twist: (twist - 0.5) * works,
     lifted: during(into, 0, go * 1.05, go * 0.5, go * 0.45),
-    listen: listens ? during(into, from, seconds, 1 * slow, 0.9 * slow) : 0,
+    listen: listens ? doing(temper, into, from, seconds, 1 * slow, 0.9 * slow) : 0,
     pause: pauses ? during(into, from, seconds, 1 * slow, 1.1 * slow) : 0,
   };
 }
 
 export const repairing: Act = {
+  waits: true,
   move: (moment, draft) => {
     const { listen, pause, at } = repairAt(moment);
     const { load } = moment.temper;

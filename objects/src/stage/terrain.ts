@@ -141,6 +141,33 @@ export function createGroundMaterial(setting: Setting): MeshStandardMaterial {
   return material;
 }
 
+/** Water that lies still but for a light ripple. The page has the real sea. */
+function createWaterMaterial({ ground }: Setting): MeshStandardMaterial {
+  const material = new MeshStandardMaterial({
+    color: toColor(ground.light),
+    roughness: ground.roughness,
+  });
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vWater;')
+      .replace(
+        '#include <project_vertex>',
+        '#include <project_vertex>\nvWater = (modelMatrix * vec4(transformed, 1.0)).xyz;',
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>\nvarying vec3 vWater;\n${NOISE_GLSL}`)
+      .replace(
+        '#include <normal_fragment_maps>',
+        `#include <normal_fragment_maps>
+        vec2 at = vWater.xz * vec2(0.9, 1.6);
+        vec3 tilt = vec3(fractalNoise(vec3(at, 1.0)) - 0.5, 0.0, fractalNoise(vec3(at, 7.0)) - 0.5);
+        normal = normalize(normal + (viewMatrix * vec4(tilt * 0.35 * exp(-length(vViewPosition) / 60.0), 0.0)).xyz);`,
+      );
+  };
+  material.customProgramCacheKey = () => 'colony-water';
+  return material;
+}
+
 /** Table mountains of hard and soft layers. Hard layers stand out, soft ones recede. */
 function createMesaGeometry(radius: number, height: number, seed: number): BufferGeometry {
   const around = 220;
@@ -295,6 +322,15 @@ export function createTerrain(setting: Setting): Group {
   terrain.name = 'terrain';
   // Above the clouds there is no land; the sky draws the cloud sea.
   if (setting.land === 'cloud') return terrain;
+  if (setting.land === 'sea') {
+    const water = new Mesh(
+      createGroundGeometry(() => 0, 96, 60),
+      createWaterMaterial(setting),
+    );
+    water.receiveShadow = true;
+    terrain.add(water);
+    return terrain;
+  }
   const ground = new Mesh(createGroundGeometry(groundHeight), createGroundMaterial(setting));
   ground.receiveShadow = true;
   ground.name = 'ground';

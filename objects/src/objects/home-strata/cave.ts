@@ -2,8 +2,10 @@ import { type BufferGeometry, Color, Vector2, Vector3 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { blend, PALETTE, shade } from '../../kit/palette';
 import { gridSurface, lerp, type PartBin, rope, softBox } from '../../kit/shapes';
-import type { Colors, Form } from './form';
+import type { HomeDescription } from '../../homes/description';
+import { byWeight, type Colors, type Form } from './form';
 import { BAMBOO, from, Furnisher, REED } from './furniture';
+import { furnishHearth, hearthOf } from './hearth';
 import { type Hole, outlineOf, spanAt } from './openings';
 
 /** The room of the born: one vault dug into the lift, with its shelves and beds cut out of the wall. */
@@ -18,33 +20,80 @@ export interface Cave {
   bed: Hole;
   /** Middle of the light well. */
   well: [x: number, z: number];
+  /** Where the lamps of the residents hang besides the lantern. */
+  lamps: readonly [x: number, y: number, z: number][];
+  stands: readonly CaveStand[];
 }
 
-export function caveOf(form: Form): Cave {
+/** A place for somebody, seen from the floor below the middle of the window. */
+export type CaveStand = Omit<HomeDescription['stands'][number], 'at'> & {
+  at: [x: number, z: number];
+};
+
+export const caveOf = (form: Form): Cave =>
+  form.about.plan === 0 ? potteryOf(form) : hearthOf(form);
+
+/** A room around a round table, on which somebody makes pots. */
+function potteryOf(form: Form): Cave {
   const { weight } = form.about;
-  const by = <T>(light: T, usual: T, heavy: T): T => ({ light, usual, heavy })[weight];
+  const by = byWeight(weight);
   const high = form.ceiling - form.floor;
   const table: [number, number] = [-0.42, -2.12];
+  const [tx, tz] = table;
+  // Behind a thick wall the glass lies deeper, and the room begins with it.
+  const { isFrigid } = form.about;
+  const back = by(-3.72, -3.72, -3.52) + (isFrigid ? by(0.2, 0.2, 0.1) : 0);
+  const bed: Hole = {
+    s: by(-1.55, -1.75, -1.55),
+    a: by(0.62, 0.92, 0.95),
+    b: by(0.62, 0.72, 0.5),
+    y: by(2.55, 1.02, 0.86),
+    power: by(2, 2, 2.4),
+    base: by(2.02, 0.5, 0.42),
+  };
+  const bench: CaveStand[] =
+    weight === 'heavy' ? [{ at: [0.72, back + 0.3], heading: -0.1, seated: true }] : [];
   return {
     left: -3.05,
     right: 1.72,
-    back: -3.72,
+    back,
     high,
     table,
     lantern:
       weight === 'heavy'
-        ? from(-1.35, high - 0.14, table[1] - 0.25)
-        : from(table[0] - 0.12, by(2.35, 2.04, 0), table[1] + 0.05),
-    bed: {
-      s: by(-1.55, -1.75, -1.75),
-      a: by(0.62, 0.92, 1.0),
-      b: by(0.62, 0.72, 0.5),
-      y: by(2.55, 1.02, 0.86),
-      power: by(2, 2, 2.4),
-      base: by(2.02, 0.5, 0.42),
-    },
-    well: [table[0] + 0.15, table[1] - 0.35],
+        ? from(-1.35, high - 0.14, tz - 0.25)
+        : from(tx - 0.12, by(2.35, 2.04, 0), tz + 0.05),
+    bed,
+    well: [tx + 0.15, tz - 0.35],
+    lamps: [
+      [bed.s - bed.a + 0.2, bed.base! + bed.b * 0.8, back - 0.7],
+      [0.3, high - 0.35, back + 0.6],
+      [-2.2, Math.min(1.9, high - 0.5), -1.6],
+      [0.9, Math.min(1.8, high - 0.5), -1.1],
+    ],
+    stands: [
+      { at: [-1.12, -1.02], heading: 0.35, seated: false, task: 'plant' },
+      { at: [tx - 0.35, tz - 0.78], heading: 0.1, seated: false, task: 'table' },
+      { at: [-1.42, -1.95], heading: 0.9, seated: true },
+      { at: [0.4, -1.5], heading: -0.5, seated: true },
+      { at: [0.3, -0.98], heading: -0.15, seated: false, low: true },
+      { at: [tx + 0.45, tz - 0.78], heading: 0.05, seated: false },
+      { at: [-0.32, -1.02], heading: 0.25, seated: false, low: true },
+      ...bench,
+    ],
   };
+}
+
+export interface Paints {
+  /** Up to the shoulder, where backs and hands touch the wall. */
+  below: Color;
+  above: Color;
+}
+
+/** Each household burnishes its walls with another earth. */
+export function caveColors({ about }: Form, { plaster, clay }: Colors): Paints {
+  if (about.plan === 0) return { below: blend(PALETTE.shell, plaster, 0.42), above: plaster };
+  return { below: blend(clay, plaster, 0.3), above: blend(plaster, PALETTE.accent, 0.2) };
 }
 
 /** A flat wall with holes, cut into upright strips like the outer wall. */
@@ -153,14 +202,13 @@ export function addCave(
   random: () => number,
   behind: number,
   flare: number,
-): Cave {
+): void {
   const cave = caveOf(form);
   const { glass, floor, window, about } = form;
-  const { left, right, back, bed, table } = cave;
+  const { left, right, back, bed } = cave;
   const kit = new Furnisher(parts, from(glass.x, floor, glass.z));
-  const { plaster, clay, worn } = colors;
-  /** Below the shoulder the plaster is burnished with green clay, where backs and hands touch it. */
-  const burnished = blend(PALETTE.shell, plaster, 0.42);
+  const { clay } = colors;
+  const { below: burnished, above: plaster } = caveColors(form, colors);
   const washHigh = about.weight === 'heavy' ? 0.86 : 1.04;
   const wash = (p: Vector3): Color => (p.y - floor < washHigh ? burnished : plaster);
 
@@ -206,7 +254,7 @@ export function addCave(
       0.02,
       meet(end, new Vector2(Math.min(right - 0.47, Math.max(left + 0.47, x)), 0.01), UP).y,
     );
-  const niches = NICHES(about.weight);
+  const niches = about.plan === 0 ? NICHES(about.weight) : [];
   const span: [number, number] = [left + 0.45 - tuck, right - 0.45 + tuck];
   const cut = [bed, ...niches];
   kit.add(
@@ -270,27 +318,41 @@ export function addCave(
   }
 
   addFloor(kit, cave, clay, front);
+  if (about.plan === 0) furnishPottery(kit, form, cave, niches, colors, random, front);
+  else furnishHearth(kit, form, cave, colors, random, front);
+  addWellMouth(kit, form, cave, clay);
+}
+
+function furnishPottery(
+  kit: Furnisher,
+  form: Form,
+  cave: Cave,
+  niches: readonly Hole[],
+  colors: Colors,
+  random: () => number,
+  front: number,
+): void {
+  const { weight } = form.about;
+  const pale = blend(REED, PALETTE.linen, 0.45);
+  const { wool } = PALETTE;
+  kit.mat(
+    [2.05, 1.5],
+    [-0.62, 0.012, -2.05],
+    [REED, pale, pale, wool, pale, pale, REED, pale, pale, wool, pale, pale, REED],
+    0.04,
+  );
   addBed(kit, form, cave);
-  addShelves(kit, niches, back, colors, about.weight);
-  addBenches(kit, form, cave, worn, front);
-  addTable(kit, form, table, colors);
+  addShelves(kit, niches, cave.back, colors, weight);
+  addBenches(kit, form, cave, colors.worn, front);
+  addTable(kit, form, cave.table, colors);
   addWindowSeat(kit, form, colors, random);
   addPlay(kit, colors, front);
-  if (about.weight === 'heavy') {
+  const { x, y, z } = cave.lantern;
+  if (weight === 'heavy') {
     // Nothing hangs over a head here. One lamp clings to the vault, and one stands on the bench.
-    const { x, y, z } = cave.lantern;
     kit.lantern([x, y, z], 0.24, 0.12, 0.04, 3);
-    kit.lantern([1.12, 0.6, back + 0.34], 0.15, 0.3, 0.001, 6);
-  } else
-    kit.lantern(
-      cave.lantern.toArray(),
-      0.17,
-      0.3,
-      Math.max(0.1, cave.high - cave.lantern.y - 0.2),
-      6,
-    );
-  addWellMouth(kit, form, cave, clay);
-  return cave;
+    kit.lantern([1.12, 0.6, cave.back + 0.34], 0.15, 0.3, 0.001, 6);
+  } else kit.lantern([x, y, z], 0.17, 0.3, Math.max(0.1, cave.high - y - 0.2), 6);
 }
 
 /** Tiles of fired clay, as large as two hands can carry, laid without much of a joint. */
@@ -307,13 +369,6 @@ function addFloor(kit: Furnisher, { left, right, back }: Cave, clay: Color, fron
         0.009,
       );
     }
-  const pale = blend(REED, PALETTE.linen, 0.45);
-  kit.mat(
-    [2.05, 1.5],
-    [-0.62, 0.012, -2.05],
-    [REED, pale, pale, PALETTE.wool, pale, pale, REED, pale, pale, PALETTE.wool, pale, pale, REED],
-    0.04,
-  );
 }
 
 function addBed(kit: Furnisher, form: Form, { bed, back }: Cave): void {
@@ -708,8 +763,6 @@ function addWindowSeat(kit: Furnisher, form: Form, { clay }: Colors, random: () 
       Math.max(0, 1 - Math.abs(x / (window.a - 0.045)) ** window.power) ** (1 / window.power);
   const pad = about.weight === 'light' ? 0.62 : 1.0;
   kit.cushion([pad, 0.12, 0.4], [0.12, bottom + 0.1, -0.3], PALETTE.wool);
-  if (about.weight !== 'light')
-    kit.cushion([0.4, 0.13, 0.34], [0.52, lie(0.52) + 0.16, -0.3], PALETTE.linen, [0, 0, 0.85]);
   // The plant stands where the light is, on a slab let into the reveal.
   const x = -window.a * (about.weight === 'heavy' ? 0.72 : 0.6);
   const shelf = Math.max(lie(x), bottom + 0.05) + 0.02;
@@ -810,6 +863,7 @@ function addWellMouth(kit: Furnisher, form: Form, { well: [x, z], high }: Cave, 
     ),
   );
   kit.add(gridSurface(disc, { closed: true, flip: true }), PALETTE.linen, 'lantern');
+  if (form.about.plan === 1) return;
   // Beans climb the cords toward it.
   const reach = form.about.weight === 'heavy' ? 0.35 : 0.8;
   for (const [i, turn] of [0.9, 2.3, 3.6].entries()) {

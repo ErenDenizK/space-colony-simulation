@@ -1,6 +1,8 @@
-import type { Vector3 } from 'three';
+import { Matrix4, type Vector3 } from 'three';
+import type { HomeDoorway } from '../../homes/doorway';
 import { v3 } from './furnish';
 import type { WeightClass } from './born-form';
+import { shiftBy } from './moved-bin';
 
 /** The tank of the lander, lying on its side: middle, radius, and what is left of it inside. */
 export const TANK = { y: 2.05, radius: 1.85, liner: 1.7, right: 0.6, dome: 0.86 } as const;
@@ -37,13 +39,23 @@ export const PARTITION = -3.05;
 export const TABLE = { x: -0.42, z: 0.4 } as const;
 /** High enough that nobody who stands at the table has it before the face. */
 export const MAIN_LAMP = v3(-0.62, 2.78, 0.25);
-/** The lock and the nose stand this far to the right of where they are drawn, to leave the bellows room. */
-export const ASIDE = 0.8;
+/** How far the porch stands from where it is drawn, to leave the bellows room. */
+const ASIDE = 0.8;
+
+/**
+ * Two ways to put one ship together again. `long` lies across, with its window in the side and half
+ * of the nose as its porch. `end` was sawn open, so that one looks down the whole hold, and lies
+ * behind a door of the cargo bay.
+ */
+export type LandedPlan = 'long' | 'end';
+/** Where the sawn end of the hold stands, and the wall between its living room and the bunks. */
+export const END = { z: 2.7, wall: -1.75 } as const;
 
 interface Build {
   /** How far the floor of the ship hangs above the height at which it is drawn. */
   lift: number;
-  tubes: number;
+  /** Half the thickness of a frame of the hull. */
+  rib: number;
   leg: number;
   noseTop: number;
   /** Height at which the nose was sawn off, or 0. */
@@ -53,23 +65,23 @@ interface Build {
 }
 
 /**
- * They know one way to build, and thin it or prop it up until it holds. Where little weighs, the
- * tank stands high on thin legs, for the wind to pass below, and stairs from Earth lead up to it.
- * Where much weighs, its legs buckled. It lies on its belly between props, and they sawed the nose
- * off before it could fall. All over the nose, panels that carry nothing were cut out and dropped.
+ * They know one way to build, and thin it or prop it up until it holds. The hull hangs in slings
+ * between the ship's own legs, as a boat hangs in its hoist, so that a tilting deck does not wrench
+ * it. Where much weighs, the slings tore. It lies on its belly between props, and they sawed the
+ * nose off before it could fall. All over the nose, panels that carry nothing were cut out and dropped.
  */
 const BUILDS: Record<WeightClass, Build> = {
   0: {
     lift: 1.5,
-    tubes: 9,
-    leg: 0.06,
+    rib: 0.03,
+    leg: 0.075,
     noseTop: 6.7,
     sawn: 0,
     panels: ['xxxxxx', 'xo..ox', 'o.oo.o', '.oooo.', 'xoooox'],
   },
   1: {
-    lift: 0.45,
-    tubes: 13,
+    lift: 0.85,
+    rib: 0.036,
     leg: 0.1,
     noseTop: 5.95,
     sawn: 0,
@@ -77,7 +89,7 @@ const BUILDS: Record<WeightClass, Build> = {
   },
   2: {
     lift: -0.12,
-    tubes: 17,
+    rib: 0.055,
     leg: 0.15,
     noseTop: 5.95,
     sawn: 3.42,
@@ -88,27 +100,45 @@ const BUILDS: Record<WeightClass, Build> = {
 export class LandedForm {
   readonly build: Build;
   readonly left: number;
-  readonly shift: number;
+  /** From the middle of what is drawn to the middle of the ground that the home takes. */
+  readonly shift: Vector3;
   /** Half outline of the nose: radius and height, from the deck to the tip. */
   readonly nose: readonly (readonly [number, number])[];
+  readonly isLong: boolean;
 
   constructor(
     readonly weight: WeightClass,
     size: number,
     readonly smallWindows: number,
+    readonly plan: LandedPlan,
   ) {
     this.build = BUILDS[weight];
+    this.isLong = plan === 'long';
     this.left = -5.2 + (1 - size) * 0.55;
-    this.shift = -(this.left - TANK.dome + 7.05) / 2;
+    this.shift = this.isLong ? v3(-(this.left - TANK.dome + 7.05) / 2, 0, 0) : v3(1.87, 0, -0.1);
     this.nose = noseOutline(this.build.noseTop);
+  }
+
+  /** From the space in which the tank is drawn, along x, to the home. */
+  tank(hangs = true): Matrix4 {
+    const up = shiftBy(0, hangs ? this.build.lift : 0, this.isLong ? 0 : END.z - TANK.right);
+    return this.isLong ? up : up.multiply(new Matrix4().makeRotationY(-Math.PI / 2));
+  }
+
+  /** From the space in which lock and porch are drawn. In the other home they stand at the left. */
+  porchMatrix(hangs = true): Matrix4 {
+    const y = hangs ? this.build.lift : 0;
+    if (this.isLong) return shiftBy(ASIDE, y, 0);
+    return shiftBy(-1.3, y, -1).multiply(new Matrix4().makeScale(-1, 1, 1));
   }
 
   get porthole(): Vector3 {
     return v3(this.left + 1.35, 2.16, 1.9);
   }
 
+  /** Hung where one sees it through the porthole. */
   get bunkLamp(): Vector3 {
-    return v3(this.left + 0.95, 2.6, 0.2);
+    return this.isLong ? v3(this.left + 1.3, 2.34, 0.55) : v3(0.75, 2.4, END.wall - 0.75);
   }
 
   noseRadius(y: number): number {
@@ -118,11 +148,20 @@ export class LandedForm {
     return r0 + ((r1 - r0) * (y - y0)) / Math.max(1e-6, y1 - y0);
   }
 
-  /** Where feet reach the deck. */
-  get wayUp(): readonly [number, number, number] {
-    const { left, front } = PORCH;
-    if (this.weight === 0) return [left + ASIDE - 3.1, 0, front - 0.5];
-    return [LOCK.x + ASIDE, 0, front + (this.weight === 1 ? 1.75 : 2.35)];
+  /** Up the stairs, across the platform, and over the sill. No straight way where stairs lead aside. */
+  get doorway(): HomeDoorway | undefined {
+    if (this.weight === 0 && this.isLong) return undefined;
+    const { x, y, z } = this.porch(v3(LOCK.x, DECK, LOCK.doorZ)).add(this.shift);
+    const floorMeters = PORCH.front - LOCK.doorZ;
+    return {
+      motion: 'door',
+      at: [x, y, z],
+      heading: 0,
+      floorMeters,
+      outMeters: floorMeters + [2.9, 2.35, 2.35][this.weight]!,
+      inMeters: 1.2,
+      sillMeters: FLOOR - DECK,
+    };
   }
 
   /** Where the shell of the nose ends. */
@@ -130,18 +169,23 @@ export class LandedForm {
     return this.build.sawn || this.build.noseTop;
   }
 
+  /** Where the neck of the lock runs. The round side of the sawn hold lets it meet the middle. */
+  get neckZ(): number {
+    return this.isLong ? LOCK.neckZ : LOCK.z;
+  }
+
   get lantern(): Vector3 {
+    if (!this.isLong) return v3(3.85, 2.55, 2.15);
     return v3(4.35, Math.min(this.build.noseTop - 2.05, this.noseEnd - 0.62), 0.7);
   }
 
-  /** From the space in which tank and rooms are drawn to the deck. */
+  /** From the space in which the rooms are drawn. */
   up(point: Vector3): Vector3 {
     return point.clone().add(v3(0, this.build.lift, 0));
   }
 
-  /** The same for porch, lock, and nose. */
   porch(point: Vector3): Vector3 {
-    return point.clone().add(v3(ASIDE, this.build.lift, 0));
+    return point.clone().applyMatrix4(this.porchMatrix());
   }
 }
 

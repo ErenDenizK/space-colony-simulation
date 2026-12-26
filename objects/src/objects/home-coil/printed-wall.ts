@@ -42,6 +42,8 @@ export interface Opening {
   fadeMeters: number;
   /** How far the arching courses step forward to shade the opening. */
   hoodMeters: number;
+  /** How much narrower an arch without a frame is on the ground: its feet flare. */
+  flare?: number;
   /** With a frame, the coils turn into the opening and run back to it. Without one, they end round. */
   frame?: Frame;
 }
@@ -64,6 +66,12 @@ export interface PrintedWall {
   levels: readonly number[];
   /** Depth of the groove at each boundary: shallow within a day's print, deep between two days. */
   grooves: readonly number[];
+  /** Height at which the wall begins, for what stands on a roof. */
+  from?: number;
+  /** True inside another wall. There the nozzle stops, and the two grow together. */
+  buried?: (s: number, y: number) => boolean;
+  /** Width of the ring at a height. Near the middle of a roof, fewer columns draw it as round. */
+  share?: (y: number) => number;
   /** Total height of the wall at a distance along the line. */
   crest: (s: number) => number;
   /** Outward shift of the outer face from the line. */
@@ -249,7 +257,8 @@ const levelOf = (wall: PrintedWall, index: number): number => wall.levels[index]
 export function isPresent(wall: PrintedWall, course: number, s: number): boolean {
   if (course < 0 || course + 1 >= wall.levels.length) return false;
   const middle = (levelOf(wall, course) + levelOf(wall, course + 1)) / 2;
-  if (middle > wall.crest(s)) return false;
+  if (middle > wall.crest(s) || middle < (wall.from ?? -Infinity)) return false;
+  if (wall.buried?.(s, middle)) return false;
   return !wall.openings.some(
     (opening) =>
       middle > opening.sill &&
@@ -266,7 +275,10 @@ export function halfOpenAt(
   side: 1 | -1,
 ): number {
   const { frame } = opening;
-  if (!frame) return opening.halfWidth;
+  if (!frame) {
+    const level = (levelOf(wall, course) + levelOf(wall, course + 1)) / 2;
+    return opening.halfWidth - (opening.flare ?? 0) * clamp01(1 - level / opening.spring) ** 1.6;
+  }
   const edge = Math.max(
     edgeAt(wall, opening, course, side),
     edgeAt(wall, opening, course + 1, side),
@@ -393,7 +405,12 @@ function profileRow(
     const depth = inset * (rise < 0.5 ? grooves[0] : grooves[1]);
     const press = rise === 0 ? -PRESS_METERS : rise === 1 ? PRESS_METERS : 0;
     const y = station.bottom + (station.top - station.bottom) * rise + press;
-    return [point.x - nx * depth, y, point.z - nz * depth];
+    // On a roof the coils lie more than they stand, and their grooves look up.
+    const [low, high] = station[face];
+    const inward = (low.x - high.x) * nx + (low.z - high.z) * nz;
+    const slope = Math.hypot(inward, station.top - station.bottom) || 1;
+    const [out, up] = [(station.top - station.bottom) / slope, inward / slope];
+    return [point.x - nx * depth * out, y - depth * up, point.z - nz * depth * out];
   });
 }
 
@@ -403,6 +420,7 @@ function writeCourse(
   course: number,
   [from, to]: [number, number],
   outwardSide: 1 | -1,
+  name: string,
 ): void {
   const { line } = wall;
   const baseBottom = levelOf(wall, course);
@@ -432,7 +450,11 @@ function writeCourse(
   const innerFrom = from + startNose + (startFrame ? startFrame.frame!.turn + 0.03 : 0);
   const innerTo = to - endNose - (endFrame ? endFrame.frame!.turn + 0.03 : 0);
   if (!startFrame) stops.push(innerFrom);
-  for (const s of wall.columns) if (s > innerFrom + 0.05 && s < innerTo - 0.05) stops.push(s);
+  const share = wall.share?.(middle) ?? 1;
+  const every = share < 0.42 ? 2 : 1;
+  wall.columns.forEach((s, i) => {
+    if (i % every === 0 && s > innerFrom + 0.05 && s < innerTo - 0.05) stops.push(s);
+  });
   if (!endFrame) stops.push(innerTo);
   for (let i = noseSteps - 1; i >= 0 && endNose > 0; i -= 1)
     stops.push(to - endNose * (i / noseSteps) ** 2);
@@ -509,7 +531,11 @@ function writeCourse(
   const glows = wall.glow && stations.map(({ s }) => wall.glow!(s, middle));
   // Toward its rim a coil is thin and clear, and most light comes through there.
   const clear = wall.glow && profile.map(({ inset }) => inset ** 0.8);
-  writer.strip(outerRows, shades, outwardSide === -1, glows, clear);
+  const jointsOf = (face: string): [string, string] => [
+    `${name} ${face} ${course}`,
+    `${name} ${face} ${course + 1}`,
+  ];
+  writer.strip(outerRows, shades, outwardSide === -1, glows, clear, jointsOf('outer'));
   const innerSide = -outwardSide as 1 | -1;
   const innerRows = profile.map((step) =>
     profileRow(stations, 'inner', step, innerSide, round, grooves),
@@ -524,6 +550,7 @@ function writeCourse(
         innerSide === -1,
         glows && run.map((i) => glows[i]!),
         clear,
+        jointsOf('inner'),
       );
     run = [];
   };
@@ -569,7 +596,8 @@ function writeCaps(
       return isPresent(wall, course, probe) && !isPresent(wall, neighbor, probe);
     });
   for (const side of ['top', 'bottom'] as const) {
-    if (side === 'bottom' && course === 0) continue;
+    // Nobody sees what a roof carries from below.
+    if (side === 'bottom' && (course === 0 || wall.from !== undefined)) continue;
     const neighbor = side === 'top' ? course + 1 : course - 1;
     const outer = outerRows[side === 'top' ? outerRows.length - 1 : 0];
     const inner = innerRows[side === 'top' ? innerRows.length - 1 : 0];
@@ -633,11 +661,24 @@ export function spaceColumns(lengthMeters: number, spacing: (s: number) => numbe
   return columns;
 }
 
-/** Writes all courses. `outwardSide` is 1 when the line runs to the right as seen from outside. */
-export function writePrintedWall(writer: MeshWriter, wall: PrintedWall, outwardSide: 1 | -1): void {
+/** Courses whose rims are closer than this belong together. */
+const JOINT_METERS = 0.035;
+
+/**
+ * Writes all courses. `outwardSide` is 1 when the line runs to the right as seen from outside. Each
+ * wall of a mesh has its own `name`.
+ */
+export function writePrintedWall(
+  writer: MeshWriter,
+  wall: PrintedWall,
+  outwardSide: 1 | -1,
+  name: string,
+): void {
   const courses = wall.levels.length - 1;
   for (let course = 0; course < courses; course += 1)
-    for (const run of findRuns(wall, course)) writeCourse(writer, wall, course, run, outwardSide);
+    for (const run of findRuns(wall, course))
+      writeCourse(writer, wall, course, run, outwardSide, name);
+  writer.closeJoints(JOINT_METERS);
 }
 
 /** A point on the outer face, as deep in it as `inMeters`. */

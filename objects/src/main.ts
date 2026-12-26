@@ -1,15 +1,22 @@
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { Vector3 } from 'three';
-import type { CameraShot } from './contract';
+import type { CameraShot, ObjectDefinition } from './contract';
+import { makingOf } from './kit/making';
+import { RAFT } from './kit/sea';
+import { planFor } from './making';
 import { loadDefinition, OBJECT_IDS } from './registry';
 import { findSettlement, SETTLEMENT_IDS } from './settlements';
-import { allShots, applyShot } from './stage/cameras';
-import { findSetting, SETTING_IDS } from './stage/settings';
+import { allShots, applyShot, roundShots } from './stage/cameras';
+import { showMaking } from './stage/making-view';
+import { findSetting, type Setting, SETTING_IDS } from './stage/settings';
 import { type ObjectCost, Stage } from './stage/stage';
 
 /**
- * URL: ?object=<id>&setting=day|night|starless|ice|clouds&view=far|near|close&still=1&time=4&p.length=9
+ * URL: ?object=<id>&setting=day|night|starless|ice|clouds|sea|sea-night&view=far|near|close&still=1&time=4&p.length=9
+ * `sun=30` moves the star around, for example behind the eye.
+ * `&work=0.4` shows an object while it is being built, from 0 (bare ground) to 1 (finished).
  * or ?settlement=soil&view=wide for many objects together.
+ * or ?object=<id>&round=1 for one sheet with views from everywhere, see `roundShots`.
  * `still` draws one frame, hides the controls, and reports through `window.stageReport`.
  */
 declare global {
@@ -58,10 +65,22 @@ interface Scene {
   build: (stage: Stage) => Promise<void>;
 }
 
+/** Height of an object's origin above the water. */
+const heightAtSea = ({ atSea }: ObjectDefinition): number =>
+  atSea?.origin === 'deck' || atSea?.origin === 'edge' ? RAFT.deck : 0;
+
+/** The light of a setting, from another side if the page asks for `sun=<degrees from +z toward +x>`. */
+function settingOf(id: string): Setting {
+  const setting = findSetting(id);
+  const azimuthDegrees = Number(query.get('sun') ?? setting.sun.azimuthDegrees);
+  return { ...setting, sun: { ...setting.sun, azimuthDegrees } };
+}
+
 async function objectScene(id: string, settingId: string): Promise<Scene> {
   const definition = await loadDefinition(id);
   const isCloud = findSetting(settingId).land === 'cloud';
-  const y = isCloud ? 0 : (definition.floatsAtMeters ?? 0);
+  const isSea = findSetting(settingId).land === 'sea';
+  const y = isCloud ? 0 : isSea ? heightAtSea(definition) : (definition.floatsAtMeters ?? 0);
   const shots = Object.entries(allShots(definition)).map(([key, shot]) => [key, raise(shot, y)]);
   return {
     settingId,
@@ -71,8 +90,11 @@ async function objectScene(id: string, settingId: string): Promise<Scene> {
     firstShot: 'near',
     build: async (stage) => {
       if (isCloud && !definition.floatsAtMeters) stage.addPlainDeck(definition.radiusMeters);
+      if (isSea && definition.atSea) stage.addRaft(definition.atSea, readParameters());
       const seed = Number(query.get('seed') ?? 1);
-      await stage.place(definition, readParameters(), { y, seed });
+      const built = await stage.place(definition, readParameters(), { y, seed });
+      const work = query.get('work');
+      if (work !== null) showMaking(built.root, makingOf(built, planFor(id, built)))(Number(work));
     },
   };
 }
@@ -98,6 +120,27 @@ function settlementScene(id: string): Scene {
   };
 }
 
+const ROUND = { columns: 8, width: 360, height: 240 };
+
+/** Draws all views of the walk around an object onto one sheet, from one built scene. */
+function drawRound(stage: Stage, canvas: HTMLCanvasElement, shots: CameraShot[]): void {
+  const { columns, width, height } = ROUND;
+  const sheet = document.createElement('canvas');
+  sheet.width = columns * width;
+  sheet.height = Math.ceil(shots.length / columns) * height;
+  const paper = sheet.getContext('2d');
+  stage.setSize(width, height, 1);
+  shots.forEach((shot, index) => {
+    applyShot(stage.camera, shot);
+    stage.render(4);
+    // The browser clears the canvas after this task, so the copy has to follow at once.
+    const row = Math.floor(index / columns);
+    paper?.drawImage(canvas, (index % columns) * width, row * height, width, height);
+  });
+  sheet.style.cssText = 'position:fixed;inset:0;z-index:9';
+  document.body.append(sheet);
+}
+
 async function start(): Promise<void> {
   const canvas = document.querySelector<HTMLCanvasElement>('#view');
   if (!canvas) throw new Error('The page has no canvas');
@@ -113,7 +156,7 @@ async function start(): Promise<void> {
 
   const stage = new Stage({
     canvas,
-    setting: findSetting(scene.settingId),
+    setting: settingOf(scene.settingId),
     samples: 4,
     shadowMapSize: Number(query.get('shadow') ?? 4096),
   });
@@ -128,6 +171,14 @@ async function start(): Promise<void> {
   // In a settlement the nearest lamps to the camera may be behind somebody's back.
   if (settlementId) stage.lampFocus = target;
 
+  if (query.get('round') === '1') {
+    const definition = await loadDefinition(objectId);
+    const began = performance.now();
+    document.querySelector('#controls')?.setAttribute('hidden', '');
+    drawRound(stage, canvas, Object.values(roundShots(definition, ROUND.height)));
+    window.stageReport = { cost: stage.measure(), frameMilliseconds: performance.now() - began };
+    return;
+  }
   if (still) {
     document.querySelector('#controls')?.setAttribute('hidden', '');
     const began = performance.now();

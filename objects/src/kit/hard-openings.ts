@@ -24,6 +24,8 @@ import {
 export interface WindowOptions extends PartOptions {
   /** Below 1 round corners get fewer steps, for windows that nobody comes close to. */
   detail?: number;
+  /** A frame of few flat faces and plain bolts, for windows that stand in a town by the dozen. */
+  isPlain?: boolean;
   /** Clear opening. For a circle, give `radius` half of both. */
   width: number;
   height: number;
@@ -61,6 +63,7 @@ export function clampedWindow(parts: PartBin, options: WindowOptions): void {
     boltPaint = PALETTE.steel,
     innerReach = 0.12,
     detail = 1,
+    isPlain = false,
   } = options;
   const around = (r: number): number => Math.max(4, Math.round(stepsFor(r) * detail));
   const { gasket = true, mullions = [], sill = false } = options;
@@ -72,27 +75,36 @@ export function clampedWindow(parts: PartBin, options: WindowOptions): void {
     'hard',
     profileRing(
       shape,
-      [
-        [reach, -0.12],
-        [reach, stand - 0.017],
-        [reach - 0.004, stand - 0.005],
-        [reach - 0.016, stand],
-        [0.075, stand],
-        [0.062, stand + 0.015],
-        [0.062, 0.075],
-        [0.056, 0.089],
-        [0.042, 0.095],
-        [0.004, 0.095],
-        [-0.007, 0.091],
-        [-0.012, 0.08],
-        [-0.012, -0.12],
-      ],
+      isPlain
+        ? [
+            [reach, -0.12],
+            [reach, stand],
+            [0.07, stand],
+            [0.055, 0.095],
+            [0, 0.095],
+            [-0.012, -0.03],
+          ]
+        : [
+            [reach, -0.12],
+            [reach, stand - 0.017],
+            [reach - 0.004, stand - 0.005],
+            [reach - 0.016, stand],
+            [0.075, stand],
+            [0.062, stand + 0.015],
+            [0.062, 0.075],
+            [0.056, 0.089],
+            [0.042, 0.095],
+            [0.004, 0.095],
+            [-0.007, 0.091],
+            [-0.012, 0.08],
+            [-0.012, -0.12],
+          ],
       flat,
-      { closeProfile: true },
+      isPlain ? { orient: false } : { closeProfile: true },
     ),
     framePaint,
   );
-  if (gasket)
+  if (gasket && !isPlain)
     // It stands a little higher than the skin's folds, so that the outline of the frame stays even.
     bench.add(
       'hard',
@@ -117,20 +129,30 @@ export function clampedWindow(parts: PartBin, options: WindowOptions): void {
     'hard',
     profileRing(
       inner,
-      [
-        [0, -0.01],
-        [0, 0.02],
-        [-0.026, 0.012],
-        [-0.026, -0.01],
-      ],
+      isPlain
+        ? [
+            [0, 0.02],
+            [-0.026, 0.008],
+          ]
+        : [
+            [0, -0.01],
+            [0, 0.02],
+            [-0.026, 0.012],
+            [-0.026, -0.01],
+          ],
       flat,
-      { closeProfile: true },
+      isPlain ? { orient: false } : { closeProfile: true },
     ),
     PALETTE.rubber,
   );
   const middle = (reach + 0.07) / 2;
   const bolts = evenlyAround(width + middle * 2, height + middle * 2, radius + middle, boltPitch);
   for (const p of bolts) {
+    if (isPlain) {
+      const head = new Vector3(p.x, p.y, stand - 0.002);
+      bench.add('fittings', stud(head, OUT, 0.017 * boltScale, 0.012, 6), boltPaint);
+      continue;
+    }
     bench.add(
       'fittings',
       stud(
@@ -157,14 +179,20 @@ export function clampedWindow(parts: PartBin, options: WindowOptions): void {
     'lining',
     profileRing(
       inner,
-      [
-        [0, -0.1],
-        [0.05, -depth + 0.02],
-        [0.065, -depth],
-        [innerReach - 0.012, -depth],
-        [innerReach, -depth + 0.012],
-        [innerReach, -depth + 0.05],
-      ],
+      isPlain
+        ? [
+            [0, -0.02],
+            [0.06, -depth],
+            [innerReach, -depth],
+          ]
+        : [
+            [0, -0.1],
+            [0.05, -depth + 0.02],
+            [0.065, -depth],
+            [innerReach - 0.012, -depth],
+            [innerReach, -depth + 0.012],
+            [innerReach, -depth + 0.05],
+          ],
       flat,
       { orient: false },
     ),
@@ -201,6 +229,8 @@ export function clampedWindow(parts: PartBin, options: WindowOptions): void {
 }
 
 export interface DoorOptions extends PartOptions {
+  /** Frame and leaf of few flat faces, for doors that stand in a town by the dozen. */
+  isPlain?: boolean;
   /** 1 for a look from two meters; 2 for a door that people see from an arm's length, 0.5 far in. */
   detail?: number;
   /** Size of the leaf. */
@@ -238,7 +268,15 @@ export const doorHole = (width = 1.02, height = 1.91, radius = 0.27): Vector2[] 
 export function pressureDoor(parts: PartBin, options: DoorOptions): void {
   const { width = 1.02, height = 1.91, radius = 0.27, depth = 0, portRadius = 0.15 } = options;
   const { portAt = height * 0.233, leverAt = height * 0.034 } = options;
-  const { gauge = true, kickPlate = true, open = 0, detail = 1, omit = [], reading } = options;
+  const {
+    isPlain = false,
+    gauge = true,
+    kickPlate = true,
+    open = 0,
+    detail = 1,
+    omit = [],
+    reading,
+  } = options;
   const around = (r: number): number => Math.max(4, Math.round(stepsFor(r) * detail));
   const { leafPaint = PALETTE.accent, framePaint = wornEdges(PALETTE.shellDark) } = options;
   const outer = new Bench(parts, options);
@@ -270,18 +308,26 @@ export function pressureDoor(parts: PartBin, options: DoorOptions): void {
     'hard',
     profileRing(
       shape,
-      [
-        [0.13, -0.12],
-        [0.13, 0.05],
-        [0.126, 0.061],
-        [0.115, 0.065],
-        [0.03, 0.065],
-        [0.018, 0.061],
-        [0.01, 0.045],
-        [0.01, -0.12],
-      ],
+      isPlain
+        ? [
+            [0.13, -0.12],
+            [0.13, 0.055],
+            [0.115, 0.065],
+            [0.02, 0.065],
+            [0.01, -0.12],
+          ]
+        : [
+            [0.13, -0.12],
+            [0.13, 0.05],
+            [0.126, 0.061],
+            [0.115, 0.065],
+            [0.03, 0.065],
+            [0.018, 0.061],
+            [0.01, 0.045],
+            [0.01, -0.12],
+          ],
       flat,
-      { closeProfile: true },
+      isPlain ? { orient: false } : { closeProfile: true },
     ),
     framePaint,
   );
@@ -290,14 +336,19 @@ export function pressureDoor(parts: PartBin, options: DoorOptions): void {
     'hard',
     profileRing(
       shape,
-      [
-        [0.012, -0.03],
-        [0.012, 0.01],
-        [-0.02, 0.01],
-        [-0.02, -0.03],
-      ],
+      isPlain
+        ? [
+            [0.012, 0.01],
+            [-0.02, 0.01],
+          ]
+        : [
+            [0.012, -0.03],
+            [0.012, 0.01],
+            [-0.02, 0.01],
+            [-0.02, -0.03],
+          ],
       flat,
-      { closeProfile: true },
+      isPlain ? { orient: false } : { closeProfile: true },
     ),
     PALETTE.rubber,
   );
@@ -305,14 +356,21 @@ export function pressureDoor(parts: PartBin, options: DoorOptions): void {
     'hard',
     profileRing(
       shape,
-      [
-        [-0.012, -0.1],
-        [-0.012, 0],
-        [-0.017, 0.014],
-        [-0.03, 0.02],
-        [-0.15, 0.02],
-        [-0.19, -0.012],
-      ],
+      isPlain
+        ? [
+            [-0.012, -0.02],
+            [-0.024, 0.02],
+            [-0.15, 0.02],
+            [-0.19, -0.012],
+          ]
+        : [
+            [-0.012, -0.1],
+            [-0.012, 0],
+            [-0.017, 0.014],
+            [-0.03, 0.02],
+            [-0.15, 0.02],
+            [-0.19, -0.012],
+          ],
       flat,
       { orient: false },
     ),
@@ -326,7 +384,7 @@ export function pressureDoor(parts: PartBin, options: DoorOptions): void {
       inner.width + 0.006,
       inner.height + 0.006,
       Math.max(0.003, radius - 0.187),
-      16,
+      isPlain ? 3 : 16,
     ),
   );
   if (portRadius > 0)

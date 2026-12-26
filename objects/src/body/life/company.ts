@@ -1,6 +1,15 @@
 /** What people do with each other, for fun, or against the cold. */
 
-import { type Side, SIDES, signOf } from './figure.ts';
+import { heelTurn, legOf, type LifePose, type Side, SIDES, signOf } from './figure.ts';
+import {
+  byWay,
+  chinInHand,
+  clearOfChest,
+  heldOut,
+  palmOn,
+  type Rest,
+  restingHand,
+} from './hands.ts';
 import {
   add,
   clamp,
@@ -9,7 +18,6 @@ import {
   mix,
   mix3,
   mixFrame,
-  mixTurnBy,
   outOf,
   rotate,
   scale,
@@ -26,136 +34,39 @@ import {
   type Draft,
   handNear,
   hanging,
-  HANGING_POLE,
   type Moment,
-  partly,
   type Trunk,
   turnPoles,
 } from './moment.ts';
-import { type Hop, hopAt, hopSeconds } from './temper.ts';
-import { chance, during, ease, slotAt, swing, wander } from './time.ts';
-
-/** How far the weight is on the leg that the figure stands on: 1 as sculpted, -1 on the other one. */
-export function stanceAt({ temper, time, seed }: Moment): {
-  side: number;
-  since: number;
-  step: number;
-} {
-  // The heavier the body, the sooner a leg wants to be relieved.
-  const slot = slotAt(time, 11 / (1 + 0.8 * temper.load + 0.5 * temper.tired), seed ^ 0x61);
-  const at = (index: number): number =>
-    chance(seed ^ 0x62, index) < 0.55 ? 1 : chance(seed ^ 0x63, index) * 1.4 - 1;
-  const [from, to] = [at(slot.index - 1), at(slot.index)];
-  const go = Math.min(1.4 * temper.slow * Math.sqrt(temper.fall), 0.8 * slot.seconds);
-  return {
-    side: mix(from, to, ease(slot.into / go)),
-    since: slot.into - go * 0.4,
-    step: (to - from) * (1 - ease((slot.into - slot.seconds) / 0.7 + 1)),
-  };
-}
-
-/** An arm that hangs swings after every shift of the body, in the beat of a pendulum. */
-function dangling(moment: Moment, side: Side): { forward: number; out: number } {
-  const { temper, time, seed, figure } = moment;
-  const { since, step } = stanceAt(moment);
-  const k = (figure.sizes.upperArm + figure.sizes.foreArm) / 0.5;
-  // An arm of 50 cm that is a little bent swings about once in 1.25 seconds on Earth.
-  const beat = 1.25 * temper.fall * Math.sqrt(k);
-  const push = swing(since, beat, 0.075) * step * k;
-  return {
-    forward:
-      0.05 * push * (side === 'L' ? 1 : -0.8) +
-      0.008 * wander(time / beat, seed ^ (side === 'L' ? 71 : 72)),
-    out: 0.018 * Math.abs(push) * signOf(side) * Math.sign(push),
-  };
-}
-
-/** Brings a hand up from the side, with the palm turned inward on its way. */
-function byWay(
-  moment: Moment,
-  trunk: Pick<Trunk, 'chest'>,
-  side: Side,
-  from: Frame,
-  to: Frame,
-  share: number,
-): Frame {
-  const s = signOf(side);
-  const { q } = handNear(moment, trunk, [0, 0, 0], [-s * 0.2, -0.15, 1], [s, 0, 0.1]);
-  return { p: mix3(from.p, to.p, share), q: mixTurnBy(from.q, q, to.q, share) };
-}
-
-/** Places a hand that hangs, or that has found a place on the body. */
-function restingHand(
-  moment: Moment,
-  trunk: Trunk,
-  side: Side,
-  plays = false,
-): { hand: Frame; pole: V3; fingers: number } {
-  const { temper, figure } = moment;
-  const s = signOf(side);
-  const { forward, out } = dangling(moment, side);
-  // Without much weight an arm does not hang straight, but floats a little bent before the body.
-  const { light } = temper;
-  const hand = hanging(moment, trunk, side, forward + 0.05 * light, out + 0.018 * light);
-  const slot = actSlot(moment, 10 * temper.slow, side === 'L' ? 17 : 18);
-  const kind = slot.roll(1);
-  const pole = rotate(trunk.moved.q, HANGING_POLE(side));
-  if (plays || kind < 0.22) return { hand, pole, fingers: 0 };
-  const up = 1.2 * temper.slow;
-  const down = 0.95 * temper.slow * mix(1, temper.fall, 0.6);
-  const share = during(slot.into, 0.6, slot.seconds, up, down);
-  let place: Frame;
-  let elbow: V3 = [s, 0, -0.55];
-  if (kind < 0.72 + 0.1 * temper.tired) {
-    // On the hip.
-    place = handNear(
-      moment,
-      trunk,
-      [s * 0.215, 0.015, 0.035],
-      [-s * 0.75, -0.55, 0.42],
-      [s * 0.5, 0.25, 0.75],
-    );
-    elbow = [s, -0.1, -0.7];
-  } else {
-    // At the cheek or the neck, with the elbow close to the body.
-    const cheek = outOf(trunk.head, scale([s * 0.062, 0.018, 0.052], figure.sizes.head));
-    const near = handNear(moment, trunk, [0, 0, 0], [-s * 0.3, 0.86, -0.35], [s * 0.75, -0.1, 0.6]);
-    place = {
-      p: add(cheek, scale(rotate(near.q, [0, 0.105, 0.012]), figure.sizes.hand)),
-      q: near.q,
-    };
-    elbow = [s * 0.5, -1, 0.25];
-  }
-  const way = byWay(moment, trunk, side, hand, place, share);
-  const arc = 0.09 * Math.sin(Math.PI * share);
-  return {
-    hand: { p: add(way.p, rotate(trunk.chest.q, [s * arc * 0.4, 0, arc])), q: way.q },
-    pole: mix3(pole, elbow, share),
-    fingers: 0.1 * share,
-  };
-}
+import { arrive, doing, type Hop, hopAt, type HopMoment, hopSeconds } from './temper.ts';
+import { chance, during, ease, slotAt, swing, wander, detour } from './time.ts';
 
 export const talking: Act = {
   move: (moment, draft) => {
     const { voice, temper, time, seed } = moment;
     draft.chestTurn[1] += 0.1 * voice * wander(time * 0.55, seed ^ 81) * temper.size;
     draft.chestTurn[0] += 0.03 * voice;
+    chinInHand(moment, 'R', draft);
   },
   hold: (moment, trunk, pose) => {
     const { turn, who, temper, time, seed, shake, figure, rest } = moment;
     const k = figure.sizes.upperArm / 0.262;
     const speaks = turn.speaker === who;
     // The hand comes up as the voice begins, and is let go when all is said.
+    // The weary begin late, and give up on a gesture before the sentence is over.
+    const said = turn.to + 0.2 - turn.start;
     const up = speaks
-      ? during(
+      ? doing(
+          temper,
           time,
-          turn.start,
-          turn.to + 0.2,
-          0.7 * temper.slow,
-          0.65 * temper.slow * mix(1, temper.fall, 0.7),
+          turn.start + 0.12 * temper.sink * said,
+          turn.to + 0.2 - 0.34 * temper.sink * said,
+          0.7 * temper.slow * temper.lift,
+          // Then it is let go, and falls as fast as the planet pulls.
+          0.5 * temper.slow * mix(1, temper.fall, 0.85),
         )
       : 0;
-    const low = restingHand(moment, trunk, 'L');
+    const low = restingHand(moment, trunk, 'L', pose);
     // Strokes: quick to their place, and then a short hold.
     const beat = 0.85 * (0.4 + 0.6 * temper.slow) * Math.sqrt(temper.fall);
     const stroke = slotAt(time, beat, seed ^ 0x71);
@@ -164,37 +75,41 @@ export const talking: Act = {
       (chance(seed ^ 0x73, index) - 0.42) * 0.15,
       (chance(seed ^ 0x74, index) - 0.5) * 0.13,
     ];
-    const way = mix3(
-      at(stroke.index - 1),
-      at(stroke.index),
-      ease(stroke.into / (stroke.seconds * 0.62)),
-    );
+    const [last, next] = [at(stroke.index - 1), at(stroke.index)];
+    const stroked = mix3(last, next, arrive(stroke.into / (stroke.seconds * 0.62), temper));
+    // Where little pulls, a hand swings on past the end of a stroke before it comes to rest.
+    const swings = 0.45 * temper.light * during(stroke.into, 0, stroke.seconds, 0.3, 0.3);
+    const on = swings * swing(stroke.into - 0.4 * stroke.seconds, 0.9 * temper.fall, 0.18);
+    const way = add(stroked, scale(sub(next, last), on));
     // Against a great weight the hand stays low and close.
-    const heavy = clamp(temper.load + 0.3 * temper.tired, 0, 1);
+    const heavy = clamp(1.2 * temper.load + 0.3 * temper.tired, 0, 1);
     const talkingHand = within(trunk.moved, rest.handL);
     const gesture: Frame = within(
       about(
         talkingHand.p,
         turnOf(-way[1] * 2.6, way[0] * 2.4, way[0] * 1.6 - way[2] * 2),
         scale(
-          add(way, [-0.03 * heavy, -0.1 * heavy, -0.06 * heavy]),
+          add(way, [-0.04 * heavy, -0.15 * heavy, -0.1 * heavy]),
           k * (0.35 + 0.65 * temper.size),
         ),
       ),
       talkingHand,
     );
     const lifted = byWay(moment, trunk, 'L', low.hand, gesture, up);
-    const arc = 0.05 * k * Math.sin(Math.PI * up);
+    const arc = 0.05 * k * detour(up);
+    const near = clearOfChest(moment, trunk, [lifted], 0.05);
     pose.hands.L = {
       p: add(
-        add(lifted.p, rotate(trunk.chest.q, [arc * 0.5, 0, arc])),
+        add(add(lifted.p, scale(near, up)), rotate(trunk.chest.q, [arc * 0.5, 0, arc])),
         scale(shake, 0.3 + 0.7 * up),
       ),
       q: lifted.q,
     };
-    pose.poles.L = mix3(low.pole, rotate(trunk.moved.q, figure.arms.L.pole), up);
+    // An elbow that has much to carry stays at the ribs.
+    const elbow = mix3(rotate(trunk.moved.q, figure.arms.L.pole), [0.2, -1, -0.6], heavy);
+    pose.poles.L = mix3(low.pole, elbow, up);
     pose.fingers.L = mix(0.28 + low.fingers, 0.3 * way[1] * 6, up);
-    const right = restingHand(moment, trunk, 'R');
+    const right = restingHand(moment, trunk, 'R', pose);
     pose.hands.R = { p: add(right.hand.p, scale(shake, 0.4)), q: right.hand.q };
     pose.poles.R = right.pole;
     pose.fingers.R = -0.1 + right.fingers;
@@ -213,6 +128,7 @@ interface Play {
   hug: number;
   /** 1 while the thing is held out to somebody. */
   show: number;
+  toss: Toss;
 }
 
 function playAt(moment: Moment, salt: number): Play {
@@ -224,8 +140,20 @@ function playAt(moment: Moment, salt: number): Play {
   const weary = temper.rest + 0.5 * temper.chill;
   const quiet = kind < weary * 0.8;
   const hops = quiet ? 0 : kind > 0.52 ? 1 + Math.floor(roll(2) * 3) : 0;
-  const fits = Math.min(hops, Math.floor((seconds - 0.7) / whole));
+  let fits = Math.min(hops, Math.floor((seconds - 0.7) / whole));
+  // Nobody hops away from under a hand, or while the house shakes.
+  for (let at = 0; fits > 0 && at < fits * whole + 1.2; at += 0.6)
+    if (moment.touchedAt(slot.start + at) || moment.startledAt(slot.start + at)) fits = 0;
   const busy = fits > 0 ? 0.35 + fits * whole : 0;
+  // Children who were born to a small weight have found out how long they may wait for a thing.
+  const { light, native, sink, gravity } = temper;
+  const speed = THROW.speed * (1 - 0.25 * Math.min(1, temper.load));
+  const once = tossSeconds(speed, gravity);
+  const wish = quiet ? 0 : (0.45 + 0.5 * light * native) * (1 - sink);
+  const room = Math.floor((seconds - busy - 1.8) / once);
+  const throws = roll(4) < wish ? clamp(room, 0, 1 + Math.floor(roll(5) * 3)) : 0;
+  const thrown = into - busy - 0.9;
+  const toss = thrown > 0 && thrown < throws * once ? tossAt(thrown % once, speed, gravity) : HELD;
   const show =
     turn.speaker === who
       ? during(time, turn.start, turn.to + 0.2, 0.75 * temper.slow, 0.7 * temper.slow)
@@ -238,41 +166,118 @@ function playAt(moment: Moment, salt: number): Play {
     fly: quiet || seconds - busy < 1.6 ? 0 : during(into, busy, seconds, 0.8, 0.8),
     hug: quiet ? during(into, 0.2, seconds, 1 * temper.slow, 1 * temper.slow) : 0,
     show,
+    toss,
   };
 }
 
+interface Toss {
+  /** Heights of the thing and of the hands, next to where they are when it is held. */
+  thing: number;
+  hands: number;
+  /** Opening of the hands, and 1 while nothing is in them. */
+  open: number;
+  away: number;
+}
+const HELD: Toss = { thing: 0, hands: 0, open: 0, away: 0 };
+
+/** Speed that a small child gives a thing, how far the hands give way at the catch, and two rests. */
+const THROW = { speed: 1.15, push: 0.07, give: 0.05, dip: 0.35, rest: 0.45 };
+const tossSeconds = (speed: number, gravity: number): number =>
+  THROW.dip + THROW.rest + (2 * (THROW.push + THROW.give + speed ** 2 / gravity)) / speed;
+
+/**
+ * A thing that is thrown up and caught. The hands give it the same speed on every world, and the
+ * planet says when it comes back.
+ */
+function tossAt(time: number, speed: number, gravity: number): Toss {
+  const { push, give, dip, rest } = THROW;
+  if (time <= 0) return HELD;
+  let t = time;
+  const held = (hands: number): Toss => ({ ...HELD, thing: hands, hands });
+  if (t < dip) return held(-push * ease(t / dip));
+  t -= dip;
+  const lasts = (2 * push) / speed;
+  if (t < lasts) return held(-push + push * (t / lasts) ** 2);
+  t -= lasts;
+  const air = (2 * speed) / gravity;
+  if (t < air) {
+    const x = t / air;
+    // The hands slow down from the throw, wait, and move down with the thing as it comes.
+    const hands = speed * air * x * (1 - x) * ((1 - x) ** 2 + x ** 2);
+    const thing = speed * t - (gravity * t * t) / 2;
+    return { thing, hands, open: Math.sin(Math.PI * x) ** 2, away: 1 };
+  }
+  t -= air;
+  const soft = (2 * give) / speed;
+  if (t < soft) return held(-give * (1 - (1 - t / soft) ** 2));
+  return held(-give * (1 - ease((t - soft) / rest)));
+}
+
 /** Height over the floor of a row of hops. */
-function bounce(
-  { hops, since, hop }: Play,
-  gravity: number,
-): ReturnType<typeof hopAt> & { u: number } {
+function bounce({ hops, since, hop }: Play, gravity: number): HopMoment & { index: number } {
   const whole = hopSeconds(hop);
   const index = Math.floor(since / whole);
-  if (since <= 0 || index >= hops) return { lift: 0, feet: 0, air: 0, u: 0 };
-  const into = since - index * whole;
-  return { ...hopAt(hop, into, gravity), u: into / whole };
+  if (since <= 0 || index >= hops) return { ...hopAt(hop, 0, gravity), index: 0 };
+  return { ...hopAt(hop, since - index * whole, gravity), index };
 }
 
 function hopping(moment: Moment, draft: Draft, play: Play): void {
-  const { lift, feet } = bounce(play, moment.temper.gravity);
+  const { temper, figure, seed } = moment;
+  const { hops, hop } = play;
+  const { lift, feet, heel, flown, pushed, bent, landed, index } = bounce(play, temper.gravity);
   draft.hop += lift;
-  const crouch = ease(-lift / play.hop.push);
-  draft.chestTurn[0] += 0.2 * crouch;
-  draft.headTurn[0] += 0.05 * crouch;
-  draft.pelvis[2] -= 0.02 * crouch;
-  const droop = Math.min(1, feet / 0.07);
-  const toes = -0.5 * droop * droop * (3 - 2 * droop);
-  draft.feet.L = [feet, toes];
-  draft.feet.R = [feet, toes];
+  const crouch = ease(bent);
+  draft.chestTurn[0] += 0.26 * crouch;
+  // A head is heavy. The push gets to it last, so it nods, and flies up behind the shoulders.
+  draft.headTurn[0] += 0.17 * Math.sin(Math.PI * pushed) ** 2 - 0.06 * crouch;
+  draft.headTurn[0] -= 0.12 * during(flown, 0, 0.7, 0.3, 0.4);
+  draft.pelvis[2] -= 0.026 * crouch;
+  const own = seed + index * 97;
+  // Nobody comes down where they went up. In the air nothing pushes, so the way is even.
+  const spot = (i: number): V3 =>
+    i <= 0 || i >= hops
+      ? [0, 0, 0]
+      : [
+          (chance(seed ^ 0xd1, i) - 0.5) * 0.3 * hop.airSeconds,
+          0,
+          (chance(seed ^ 0xd2, i) - 0.5) * 0.2 * hop.airSeconds,
+        ];
+  const drift = mix3(spot(index), spot(index + 1), flown);
+  draft.pelvis[0] += drift[0];
+  draft.pelvis[2] += drift[2];
+  // There is only time to draw up the knees where a flight lasts.
+  const long = ease((hop.airSeconds - 0.2) / 0.9);
+  const legs = figure.sizes.thigh + figure.sizes.shin;
+  // The trunk goes slowly over and back while the legs do the opposite.
+  const tipped = Math.sin(Math.PI * 2 * ease(flown)) * long * (flown < 1 ? 1 : 0);
+  draft.chestTurn[0] += 0.14 * tipped + 0.12 * long * Math.sin(Math.PI * flown);
+  draft.pelvisTurn[0] += 0.1 * tipped;
+  const first: Side = chance(seed ^ 0xd3, own) < 0.5 ? 'L' : 'R';
+  const toes = heelTurn(figure.sizes, heel);
+  for (const side of SIDES) {
+    const lead = side === first;
+    const from = lead ? 0.02 : 0.14;
+    const tuck = long * during(flown, from, lead ? 0.86 : 0.97, 0.42, 0.4);
+    // One sole meets the floor a moment after the other.
+    const late =
+      lead || landed >= 0.09 ? 0 : 0.016 * ease(flown * 4 - 3) * (1 - ease(landed / 0.09));
+    draft.feet[side] = {
+      at: [drift[0], feet + late + tuck * legs * 0.27, drift[2] - tuck * legs * (lead ? 0.2 : 0.3)],
+      yaw: 0,
+      pitch: -0.35 * tuck,
+      heel: toes,
+      toe: 0,
+      hang: ease(feet / 0.05),
+    };
+  }
+  // Who is new to a small weight comes down with too much force left, and has to catch it.
+  const stumble = (1 - temper.ease) * temper.light;
+  if (landed >= 0) {
+    // It is over when the knees are straight again, for then the next hop may begin.
+    const left = 1 - ease(landed / (hop.giveSeconds + hop.riseSeconds));
+    draft.chestTurn[0] += 0.3 * stumble * left * swing(landed, 1.1 * temper.fall, 0.35);
+  }
 }
-
-/** Way to the face of whoever is spoken to, no longer than an arm. */
-const heldOut = ({ toward, figure }: Moment, from: V3, share: number): V3 => {
-  const way = sub(toward, from);
-  const size = length(way) || 1;
-  const arm = figure.sizes.upperArm + figure.sizes.foreArm;
-  return scale(way, (arm * share) / size);
-};
 
 export const flying: Act = {
   move: (moment, draft) => {
@@ -295,16 +300,17 @@ export const flying: Act = {
     const { figure, temper, shake } = moment;
     const [thing] = figure.things;
     const play = playAt(moment, 19);
-    const { fly, show, hug } = play;
-    const { lift, feet } = bounce(play, temper.gravity);
+    const { fly, show, hug, hop } = play;
+    const { lift, feet, wound, thrown } = bounce(play, temper.gravity);
     const phase = flight(moment);
     const k = figure.sizes.upperArm / 0.262;
     turnPoles(moment, trunk, pose);
     const size = k * (0.45 + 0.55 * temper.size);
     const loop: V3 = [
-      0.17 * Math.sin(phase) * fly,
-      (0.055 * Math.sin(2 * phase + 1) + 0.02) * fly,
-      0.05 * Math.cos(phase) * fly,
+      // Out beside the face and ahead of it, for a wing is wide.
+      (0.15 * Math.sin(phase) + 0.07) * fly,
+      (0.055 * Math.sin(2 * phase + 1) - 0.015) * fly,
+      (0.05 * Math.cos(phase) + 0.09) * fly,
     ];
     // In the air the arm goes up, and it sinks with the knees.
     const high: V3 = [0, clamp(lift * 0.35, -0.03, 0.05) + 0.05 * ease(feet / 0.12), 0];
@@ -326,18 +332,25 @@ export const flying: Act = {
     pose.carrier = 'L';
     // An arm that is held out keeps its elbow down.
     pose.poles.L = mix3(pose.poles.L, [0.35, -1, -0.45], Math.max(show, 0.7 * fly));
-    const right = restingHand(moment, trunk, 'R', true);
-    // The free arm goes out for balance, the farther the longer the flight.
-    const spread = ease(feet / 0.16);
+    const right = restingHand(moment, trunk, 'R', pose, true);
+    // The free arm swings back in the crouch, pulls the body up in the push, and balances the flight.
+    const long = ease(hop.airSeconds / 0.5);
+    const back = hanging(moment, trunk, 'R', -0.27, 0.05).hand;
     const wide = handNear(
       moment,
       trunk,
-      [-0.265, 0.0, 0.15],
+      [-0.28, 0.02 + 0.08 * long, 0.18],
       [-0.35, -0.75, 0.5],
       [-0.9, 0.3, 0.3],
     );
-    const open = 0.75 * spread + 0.3 * fly * (0.5 + 0.5 * Math.sin(phase));
-    pose.hands.R = mixFrame(right.hand, wide, Math.min(1, open));
+    // Whoever is new to a small weight goes higher than they meant to, and rows with the arm.
+    const strange = (1 - temper.ease) * temper.light;
+    const open = Math.min(
+      1,
+      (0.45 + 0.3 * long + 0.15 * strange) * thrown + 0.3 * fly * (0.5 + 0.5 * Math.sin(phase)),
+    );
+    const low = mixFrame(right.hand, back, 0.9 * wound);
+    pose.hands.R = mixFrame(low, wide, open);
     pose.poles.R = mix3(right.pole, [-0.6, -0.4, -0.8], open);
   },
 };
@@ -351,7 +364,7 @@ function flight({ time, seed, temper }: Moment): number {
 export const cuddling: Act = {
   move: (moment, draft) => {
     const play = playAt(moment, 20);
-    const { fly, hug, show } = play;
+    const { fly, hug, show, toss } = play;
     hopping(moment, draft, play);
     const sway = Math.sin(flight(moment));
     draft.chestTurn[2] += 0.07 * fly * sway;
@@ -359,6 +372,8 @@ export const cuddling: Act = {
     draft.headTurn[2] += 0.09 * fly * sway + 0.22 * hug;
     draft.headTurn[0] += 0.1 * fly + 0.16 * hug - 0.05 * show;
     draft.headTurn[1] += 0.12 * hug;
+    // Eyes and head go up with what is in the air.
+    draft.headTurn[0] -= 1.6 * Math.max(0, toss.thing) * toss.away;
     draft.lids += 0.55 * hug;
     draft.free = 1 - 0.8 * hug;
   },
@@ -366,7 +381,7 @@ export const cuddling: Act = {
     const { figure, temper, shake } = moment;
     const [thing] = figure.things;
     const play = playAt(moment, 20);
-    const { fly, hug, show, since, left, hop, hops } = play;
+    const { fly, hug, show, since, left, hop, hops, toss } = play;
     const { lift, feet } = bounce(play, temper.gravity);
     const phase = flight(moment);
     turnPoles(moment, trunk, pose);
@@ -395,58 +410,84 @@ export const cuddling: Act = {
         add(add(rotate(trunk.moved.q, add(dance, heavy)), add(close, out)), shake),
       ),
     );
-    carry(moment, pose, 'L', moved);
-    carry(moment, pose, 'R', moved);
-    pose.carrier = 'L';
+    const raised = (by: number): Frame => ({ p: add(moved.p, [0, by, 0]), q: moved.q });
+    carry(moment, pose, 'L', raised(toss.hands));
+    carry(moment, pose, 'R', raised(toss.hands));
+    pose.fingers = { L: -0.4 * toss.open, R: -0.4 * toss.open };
+    if (toss.away) pose.thing = raised(toss.thing);
+    else pose.carrier = 'L';
     // Ears of cloth hang back on the way up, fly at the top, and flop when the feet are down again.
     const whole = hopSeconds(hop);
     let flop = 0;
     for (let i = 1; i <= hops; i += 1)
-      flop += swing(since - i * whole + 0.38 + hop.pushSeconds, 0.42 * temper.fall, 0.12);
+      flop += swing(
+        since - i * whole + hop.riseSeconds + hop.giveSeconds,
+        0.42 * temper.fall,
+        0.12,
+      );
     flop *= 1 - ease((since - left + 0.5) / 0.5);
     const float = Math.min(1, feet / 0.05) * 0.35;
     pose.partTurn = turnOf(
-      0.55 * flop - float + 0.12 * fly * Math.sin(phase * 1.5 - 1),
+      0.55 * flop - float + 0.12 * fly * Math.sin(phase * 1.5 - 1) - 0.4 * toss.open,
       0,
       0.16 * fly * Math.cos(phase),
     );
   },
 };
 
+/** What somebody does against the cold. Nobody does all of it, and nobody the same as the next one. */
+type Against = 'wrap' | 'pits' | 'blow' | 'rub' | 'collar' | 'thighs';
+
 interface Shivers {
-  rub: number;
+  /** What the hands do, what they did before, and how far they are on the way. */
+  last: Against;
+  next: Against;
+  share: number;
+  /** Strength of the feet that stamp. */
   stamp: number;
   hunch: number;
-  into: number;
 }
 
-function shiversAt(moment: Moment, seated: boolean): Shivers {
-  const { temper } = moment;
-  const slot = actSlot(moment, 6.5 * Math.sqrt(temper.slow), 23);
-  const { into, seconds, roll } = slot;
-  const kind = roll(1);
-  // Who is weary no longer stamps, but only shrinks.
-  const rubs = kind < 0.45 - 0.2 * temper.rest;
-  const stamps = !rubs && !seated && kind < 0.8 - 0.4 * temper.rest;
-  const on = during(into, 0.3, seconds, 0.7, 0.7);
+function shiversAt(moment: Moment): Shivers {
+  const { temper, figure, seed } = moment;
+  const slot = actSlot(moment, 6 * Math.sqrt(temper.slow), 23);
+  const { into, seconds, roll, before } = slot;
+  // Everybody has two ways of their own, and goes back to crossed arms between them.
+  const ways: Against[] = figure.seated
+    ? ['thighs', 'blow', 'rub', 'collar']
+    : ['pits', 'blow', 'rub', 'collar'];
+  const first = Math.floor(chance(seed, 0x2e1) * 4);
+  const second = (first + 1 + Math.floor(chance(seed, 0x2e2) * 3)) % 4;
+  const choice = (kind: number, late: number): Against =>
+    kind < 0.3 + 0.35 * late ? 'wrap' : ways[kind < 0.72 ? first : second]!;
+  const { rest } = temper;
+  const stamps = !figure.seated && roll(2) < 0.55 - 0.6 * rest;
   return {
-    rub: rubs ? on : 0,
-    stamp: stamps ? on : 0,
-    hunch: rubs || stamps ? 0 : on,
-    into,
+    last: choice(before(1), rest),
+    next: choice(roll(1), rest),
+    share: arrive(into / (1.3 * temper.slow * temper.lift), temper),
+    stamp: stamps ? during(into, 0.6, seconds, 0.7, 0.7) : 0,
+    hunch: stamps ? 0 : during(into, 0.3, seconds, 0.8, 0.8),
   };
 }
 
 export const freezing: Act = {
   move: (moment, draft) => {
     const { figure, temper, time } = moment;
-    const { rub, stamp, hunch } = shiversAt(moment, figure.seated);
-    draft.chestTurn[0] += 0.09 * hunch + 0.03 * rub;
-    draft.headTurn[0] += 0.12 * hunch;
-    draft.shrug += (0.012 * hunch + 0.006 * rub) * figure.sizes.limb;
-    draft.chestTurn[1] += 0.035 * rub * Math.sin(time * rubBeat(moment));
-    draft.free = 1 - 0.5 * hunch;
-    draft.lids += 0.3 * hunch;
+    const { last, next, share, stamp, hunch } = shiversAt(moment);
+    const doingIt = (what: Against): number =>
+      (last === what ? 1 - share : 0) + (next === what ? share : 0);
+    const { limb } = figure.sizes;
+    draft.spine += 0.16 * hunch + 0.08 * doingIt('blow') + 0.1 * doingIt('thighs');
+    draft.round += 0.02 * hunch * limb;
+    draft.headTurn[0] += 0.12 * hunch + 0.16 * doingIt('blow') + 0.12 * doingIt('collar');
+    draft.shrug += (0.012 * hunch + 0.012 * doingIt('pits') + 0.01 * doingIt('collar')) * limb;
+    draft.chestTurn[0] += 0.14 * doingIt('thighs');
+    draft.chestTurn[1] += 0.02 * doingIt('rub') * Math.sin(time * rubBeat(moment));
+    draft.free = 1 - 0.5 * hunch - 0.4 * doingIt('blow');
+    draft.lids += 0.25 * hunch + 0.3 * doingIt('blow');
+    // Cheeks and lips round for a breath into the hands.
+    draft.jaw += 0.3 * doingIt('blow') * breathInto(moment);
     if (stamp <= 0) return;
     // A foot is lifted by force, and comes down no faster than it falls.
     const beat = 0.34 + 0.2 * temper.fall + 0.12 * (temper.slow - 1);
@@ -454,40 +495,135 @@ export const freezing: Act = {
     const foot = phase - Math.floor(phase);
     const side: Side = Math.floor(phase) % 2 === 0 ? 'L' : 'R';
     const rise = Math.sin(Math.PI * ease(foot * 1.08));
-    const height = 0.075 * figure.sizes.limb * stamp * rise * (1 - 0.35 * temper.load);
-    draft.feet[side] = [height, -0.16 * stamp * rise];
+    const height = 0.075 * limb * stamp * rise * (1 - 0.35 * temper.load);
+    // Whatever else the feet were doing ends as the stamping begins.
+    for (const own of SIDES) {
+      const { at, yaw, pitch, heel, toe } = draft.feet[own];
+      const calm = 1 - stamp;
+      const up = own === side ? 1 : 0;
+      draft.feet[own] = {
+        at: [at[0], Math.hypot(at[1], height * up), at[2]],
+        yaw,
+        pitch: pitch * calm - 0.16 * stamp * rise * up,
+        heel: heel * calm,
+        toe: toe * calm,
+      };
+    }
     const wave = Math.sin(Math.PI * phase);
-    const lean = 0.02 * figure.sizes.limb * stamp;
     // Left up means the weight on the right.
-    draft.pelvis[0] -= lean * wave;
+    draft.pelvis[0] -= 0.02 * limb * stamp * wave;
     draft.pelvis[1] -= 0.006 * stamp * rise;
     draft.chestTurn[2] += 0.03 * stamp * wave;
   },
   hold: (moment, trunk, pose) => {
-    const { figure, shake, time, rest } = moment;
-    const { rub, hunch } = shiversAt(moment, figure.seated);
+    const { shake } = moment;
+    const { last, next, share } = shiversAt(moment);
     turnPoles(moment, trunk, pose);
-    const wave = Math.sin(time * rubBeat(moment));
-    const k = figure.sizes.upperArm / 0.262;
+    const poles = { ...pose.poles };
     for (const side of SIDES) {
-      const s = signOf(side);
-      // Each hand runs up and down the other arm.
-      const other = side === 'L' ? 'R' : 'L';
-      const arm = sub(rest[`arm${other}`].p, rest[`fore${other}`].p);
-      const run = scale(arm, (0.034 * k * rub * wave * s) / length(arm));
-      const pull: V3 = [-s * 0.006 * hunch, 0.008 * hunch, -0.004 * hunch];
-      carry(
-        moment,
-        pose,
-        side,
-        within(partly(trunk.moved, 1), {
-          p: add(add(run, scale(pull, k)), scale(shake, 0.5)),
-          q: [0, 0, 0, 1],
-        }),
-      );
-      pose.fingers[side] = 0.1 * hunch;
+      const [from, to] = [last, next].map((what) =>
+        againstCold(moment, trunk, pose, side, what, poles[side]),
+      ) as [Rest, Rest];
+      // From one place to the other the hands go out in front, and not through the coat.
+      const arc = last === next ? 0 : 0.09 * detour(share);
+      const { p, q } = mixFrame(from.hand, to.hand, share);
+      const out = rotate(trunk.chest.q, [signOf(side) * 0.3 * arc, 0, arc]);
+      pose.hands[side] = { p: add(add(p, out), scale(shake, 0.5)), q };
+      pose.poles[side] = mix3(from.pole, to.pole, share);
+      pose.fingers[side] = mix(from.fingers, to.fingers, clamp(share, 0, 1));
     }
   },
 };
+
+/** Where a hand is while it does one thing against the cold. */
+function againstCold(
+  moment: Moment,
+  trunk: Trunk,
+  pose: LifePose,
+  side: Side,
+  what: Against,
+  pole: V3,
+): Rest {
+  const { figure, rest, time, temper } = moment;
+  const k = figure.sizes.upperArm / 0.262;
+  const s = signOf(side);
+  const other = side === 'L' ? 'R' : 'L';
+  const wave = Math.sin(time * rubBeat(moment));
+  const crossed = (at: V3, fingers: number): Rest => ({
+    hand: within(trunk.moved, {
+      p: add(rest[`hand${side}`].p, scale(at, k)),
+      q: rest[`hand${side}`].q,
+    }),
+    pole,
+    fingers,
+  });
+  switch (what) {
+    case 'wrap': {
+      // Each hand grips the other sleeve, and runs up and down on it.
+      const arm = sub(rest[`arm${other}`].p, rest[`fore${other}`].p);
+      const run = Math.max(0, wander(time * 0.4, moment.seed ^ 0x2e4));
+      return crossed(scale(arm, (0.045 * run * wave * s) / length(arm)), 0.55);
+    }
+    case 'pits':
+      // Deep under the upper arms, where it is warmest.
+      return crossed([-s * 0.035, 0.045, -0.045], 0.35);
+    case 'collar':
+      // One hand holds the scarf closed, and the other arm stays around the body.
+      if (side === 'L') return crossed([0, 0, 0], 0.55);
+      return {
+        hand: handNear(moment, trunk, [-0.065, 0.235, 0.165], [0.5, 0.75, -0.1], [-0.35, 0.1, 1]),
+        pole: [-0.5, -1, 0],
+        fingers: 0.8,
+      };
+    case 'thighs': {
+      // Between the knees of somebody who sits.
+      const { hip, knee } = legOf(figure, pose, side);
+      const place = add(mix3(hip, knee, 0.74), [0, 0.035, 0]);
+      return {
+        hand: palmOn(
+          figure.sizes.hand,
+          [s * (0.018 + 0.004 * wave), place[1], place[2]],
+          [0, -0.45, 0.9],
+          [s, 0.1, 0],
+        ),
+        pole: [s, -0.35, -0.5],
+        fingers: 0.1,
+      };
+    }
+    case 'blow': {
+      // Two hands around the breath.
+      const lips = outOf(trunk.head, scale(figure.mouth, figure.sizes.head));
+      const near = 0.055 - 0.012 * breathInto(moment);
+      const at = add(lips, rotate(trunk.head.q, [s * 0.034, -0.03, near]));
+      return {
+        hand: palmOn(figure.sizes.hand, at, [-s * 0.22, 1, -0.1], [s * 0.85, 0.1, 0.55]),
+        pole: [s * 0.55, -1, 0.05],
+        fingers: 0.45,
+      };
+    }
+    case 'rub': {
+      // Palm on palm, one up while the other one goes down.
+      const slide = 0.03 * wave * s * (1 - 0.4 * temper.rest);
+      return {
+        hand: handNear(
+          moment,
+          trunk,
+          [s * 0.028, 0.115 + 0.7 * slide, 0.25 + 0.7 * slide],
+          [-s * 0.1, 0.72, 0.7],
+          [s, 0.05, 0],
+        ),
+        pole: [s * 0.8, -0.8, -0.3],
+        fingers: 0.05,
+      };
+    }
+  }
+}
+
+/** Breaths into the hands: out for a while, and then a short one in. */
+function breathInto({ time, temper }: Moment): number {
+  const phase = time / (1.7 * Math.sqrt(temper.slow));
+  const share = phase - Math.floor(phase);
+  return ease(share / 0.2) * (1 - ease((share - 0.62) / 0.2));
+}
 
 const rubBeat = ({ temper }: Moment): number => (Math.PI * 2 * 1.9) / Math.sqrt(temper.slow);

@@ -5,7 +5,8 @@ import type { Film } from '../main';
 /**
  * All twenty figures at home, each busy with its own things. Options: `only=2,3` for some of them,
  * `g` for the weight in m/s2, `turn` for the side that is seen in degrees, `near` for a closer eye,
- * `tired`, `celsius`, `age`, and `high` for the height that is looked at.
+ * `tired`, `celsius`, `age`, `years` on this world, `born=1` for those who were born there, `wind`
+ * outside in m/s, and `high` for the height that is looked at.
  */
 export const film: Film = {
   seconds: 12,
@@ -32,11 +33,13 @@ export const film: Film = {
             self: {
               ageYears: number('age', isChild || age === 74 ? age : 36),
               tired: number('tired', 0.1),
+              yearsHere: number('years', 6),
+              bornHere: number('born', 0) === 1,
             },
           },
         ],
         {
-          world: worldOf(number('g', 9.81)),
+          world: { ...worldOf(number('g', 9.81)), windSpeed: number('wind', 0) },
           celsius: number('celsius', life.doing === 'cold' ? 8 : 21),
           eye: [0, 1.5, 6],
           seed: version + 1,

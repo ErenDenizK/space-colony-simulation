@@ -1,12 +1,13 @@
 import { type Color, Vector3 } from 'three';
 import { blend, PALETTE, shade } from '../../kit/palette';
 import { lerp, place, profileRing, rod, rope, softBox, turned, webbing } from '../../kit/shapes';
-import { byWeight, type Form, type House, type Opening } from './form';
+import type { Hull } from './cabin';
+import { byWeight, DEEP, type Form, type House, type Opening } from './form';
 import { ICE_THICK, layIce } from './ice';
 import type { LitParts } from './lit';
 import { type Hole, holeOf, ticks } from './shapes';
 import { at } from './things';
-import { BIRCH, FROST, SAGE } from './tints';
+import { BLOCK, BIRCH, FROST, SAGE } from './tints';
 
 /**
  * What the cabin had to be given after the first winters: quilts, a second skin of sawn ice, frames
@@ -14,7 +15,7 @@ import { BIRCH, FROST, SAGE } from './tints';
  */
 
 /** How far a window's frame stands out from the hull. */
-export const frameOut = ({ wishes, coat }: Form): number =>
+const frameOut = ({ wishes, coat }: Form): number =>
   Math.max(coat + 0.05, wishes.isFrigid ? 0.42 : 0.1);
 
 /** Width of the frame around the ring that the ship gave the window. */
@@ -128,13 +129,13 @@ function addShutter(
 }
 
 /** The front and one end stand behind blocks. The gap keeps the warm hull from melting them. */
-export function addIceCoat(house: House, ice: LitParts): void {
+export function addIceCoat(house: House, ice: LitParts, hulls: readonly Hull[]): void {
   const { parts, form, random } = house;
-  const { wallZ, coat, floor, left, right, window, others, wishes } = form;
+  const { wallZ, coat, floor, left, right, second, window, others } = form;
   if (!coat) return;
   const face = wallZ + coat;
-  const end = right + 0.42;
-  const low = wishes.isFrigid ? floor : -0.08;
+  const end = (second?.to ?? right) + 0.42;
+  const low = floor;
   const lip = lipOf(form);
   const holes: Hole[] = [window, ...others].map((o, i) =>
     holeOf(o, (i ? lip * 0.82 : lip) + (i ? 0.03 : 0.05)),
@@ -149,32 +150,32 @@ export function addIceCoat(house: House, ice: LitParts): void {
       }),
     );
   // They began at the door. The last courses wait for the next free day.
-  const top = floor + 2.36;
-  const heightAt = (x: number): number =>
-    x < -1.7
-      ? top
-      : x < window.x + 1.7
-        ? floor + 2.36
-        : x < right - 0.7
-          ? floor + 1.98
-          : floor + 1.6;
-  layIce(
-    ice,
-    { axis: 'x', out: 1, face, posts: [-1.42], light },
-    { from: left - 0.06, to: end, low, high: top },
-    { holes, keep: (x, y) => y < heightAt(x), random },
-  );
+  const top = floor + 2.42;
+  const edge = end - 1.5;
+  for (const hull of hulls)
+    layIce(
+      ice,
+      { axis: 'x', out: 1, face, light },
+      { from: hull.from - 0.06, to: hull === hulls.at(-1) ? end : hull.to + 0.06, low, high: top },
+      { holes, keep: (x, y) => y < (x < edge ? top : floor + 1.7), random },
+    );
   layIce(
     ice,
     { axis: 'z', out: 1, face: end, light: () => 0.03 },
     { from: -2.3, to: face - ICE_THICK, low, high: floor + 1.6 },
     { keep: (z, y) => y < floor + (z > -0.6 ? 1.6 : z > -1.5 ? 1.2 : 0.8), random },
   );
+  // Below the floor of the cabins the end stands on a wall of the same blocks.
+  layIce(
+    ice,
+    { axis: 'z', out: 1, face: end, light: () => 0, thick: 0.4 },
+    { from: -2.3, to: face - 0.05, low: DEEP, high: floor - 0.01 },
+    { random },
+  );
   // Pegs through the joints hold the skin off the hull.
   for (const [x, y] of [
-    [-2.55, floor + 1.94],
-    [-1.75, floor + 0.62],
-    [right - 0.35, floor + 0.62],
+    [left + 0.5, floor + 1.94],
+    [end - 0.8, floor + 0.62],
   ] as const)
     parts.add('hard', rod(at(x, y, wallZ), at(x, y, face + 0.05), 0.03, 10), PALETTE.shellDark);
   addSawnStack(house, ice);
@@ -182,14 +183,13 @@ export function addIceCoat(house: House, ice: LitParts): void {
 
 /** Blocks that lie ready, and the saw that cut them. */
 function addSawnStack({ parts, form, random }: House, ice: LitParts): void {
-  const { right } = form;
-  const x = right + 1.15;
+  const x = Math.min(6.25, (form.second?.to ?? form.right) + 1.15);
   const light = (): number => 0.02;
   for (const [from, to, y, z] of [
-    [x, x + 0.86, -0.05, 1.42],
+    [x, x + 0.86, DEEP, 1.42],
     [x + 0.12, x + 0.88, 0.33, 1.36],
   ] as const) {
-    const area = { low: y, high: y + 0.38 };
+    const area = { low: y, high: y < 0 ? 0.33 : y + 0.38 };
     layIce(ice, { axis: 'x', out: 1, face: z, light }, { from, to, ...area }, { random });
     for (const side of [-1, 1] as const)
       layIce(
@@ -199,6 +199,11 @@ function addSawnStack({ parts, form, random }: House, ice: LitParts): void {
         { random },
       );
   }
+  parts.add(
+    'hard',
+    softBox([1.2, 0.03 - DEEP, 0.7], [x + 0.32, (0.03 + DEEP) / 2, 1.3], 0.03),
+    BLOCK,
+  );
   const foot = at(x - 0.14, 0, 1.62);
   const head = at(x + 0.085, 1.17, 1.455);
   parts.add(
@@ -215,11 +220,11 @@ function addSawnStack({ parts, form, random }: House, ice: LitParts): void {
 
 /** Quilts were strapped over the hull, one more after each winter, in whatever cloth was left. */
 export function quiltTone(x: number, y: number, form: Form): Color {
-  const cell = Math.floor((x + 6) / 0.71) * 3 + Math.floor((y - form.floor) / 0.9 + 4) * 5;
+  const cell = Math.floor((x + 6) / 0.74) * 3 + Math.floor((y - form.floor) / 0.9 + 4) * 5;
   const tones = [
     PALETTE.canvas,
     blend(PALETTE.canvas, PALETTE.canvasSoil, 0.8),
-    blend(PALETTE.canvas, SAGE, 0.75),
+    blend(PALETTE.canvas, SAGE, 0.42),
     blend(PALETTE.canvas, PALETTE.accent, 0.3),
   ];
   return tones[cell % tones.length]!;

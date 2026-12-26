@@ -16,8 +16,10 @@ import {
   WebGLRenderer,
 } from 'three';
 import type {
+  AtSea,
   BuildContext,
   ColonyObject,
+  Footing,
   Lamp,
   ObjectDefinition,
   ParameterValues,
@@ -26,7 +28,7 @@ import { createRandom, hashText } from '../kit/random';
 import { SurfaceKit } from '../kit/surfaces';
 import { createCloudPanorama } from './cloud-sea';
 import { MAX_LAMPS, PostPipeline } from './post';
-import type { Setting } from './settings';
+import type { Land, Setting } from './settings';
 import {
   createEnvironment,
   createSkyMesh,
@@ -35,7 +37,11 @@ import {
   toColor,
 } from './sky';
 import { installSoftShadows, LAMP_FAR_METERS, LAMP_NEAR_METERS } from './soft-shadows';
+import { createRaft } from './raft';
 import { createGroundMaterial, createTerrain } from './terrain';
+
+/** Above the clouds and at sea there is neither soil nor dust. */
+const footingOf = (land: Land): Footing => (land === 'soil' || land === 'ice' ? land : 'deck');
 
 const SUN_DISTANCE_METERS = 220;
 const SUN_DEPTH_METERS = 440;
@@ -101,7 +107,7 @@ export class Stage {
     this.surfaces = new SurfaceKit(
       {
         worldDust: { value: toColor(setting.ground.dust) },
-        worldDustiness: { value: setting.land === 'cloud' ? 0 : 1 },
+        worldDustiness: { value: footingOf(setting.land) === 'deck' ? 0 : 1 },
       },
       createGroundMaterial(setting),
     );
@@ -162,7 +168,7 @@ export class Stage {
       surfaces: this.surfaces,
       random: createRandom(hashText(definition.id) + (at.seed ?? 1)),
       nightness: this.setting.nightness,
-      footing: this.setting.land === 'cloud' ? 'deck' : this.setting.land,
+      footing: footingOf(this.setting.land),
     };
     const built = await definition.build(context, complete);
     const holder = new Group();
@@ -216,6 +222,11 @@ export class Stage {
     deck.position.y = -0.25;
     deck.receiveShadow = deck.castShadow = true;
     this.scene.add(deck);
+  }
+
+  /** At sea: the raft that a thing belongs to. */
+  addRaft(about: AtSea, values: ParameterValues): void {
+    this.scene.add(createRaft(this.surfaces, about, values));
   }
 
   setSize(width: number, height: number, pixelRatio: number): void {

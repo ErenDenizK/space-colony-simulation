@@ -91,13 +91,6 @@ const character = (seed: number): number => {
 const wander = (value: number, seed: number): number =>
   Math.sin(value * 1.7 + seed) * 0.9 + Math.sin(value * 4.3 + seed * 2.1) * 0.5;
 
-/** Distance from a point to a segment, all in meters on the unrolled skin. */
-function toSegment(p: readonly number[], a: readonly number[], b: readonly number[]): number {
-  const [dx, dy] = [b[0]! - a[0]!, b[1]! - a[1]!];
-  const share = clamp01(((p[0]! - a[0]!) * dx + (p[1]! - a[1]!) * dy) / (dx * dx + dy * dy));
-  return Math.hypot(p[0]! - a[0]! - dx * share, p[1]! - a[1]! - dy * share);
-}
-
 /** One share of the way up a flank is about this long on the cloth. */
 const FLANK_METERS = 5;
 
@@ -106,22 +99,15 @@ export const leanOf = (t: number): number => 0.2 * Math.max(0, t) ** 1.6;
 /** The ridge dips like a slack line and climbs to the end frame, which is what pulls it tight. */
 export const ridgeHeight = (t: number): number => 3 - 0.06 * t + 2.12 * t * t;
 
-/** Where the roof strap over the window parts in two, as a share of the way up the flank. */
-export const FORK = 0.62;
-/** The legs of the fork meet the window this far from its middle: at the third bolt on each side. */
-export const FORK_HALF_METERS = 0.549;
-/** The row of bolts in the upper flange of the window. */
-export const FORK_FOOT_METERS = 2.4525;
-
 /** The filled cover over the bed. */
 export const COVER = {
   /** Lower and upper edge, as shares of the way up the flank. */
-  from: 0.565,
+  from: 0.655,
   to: 0.885,
   /** Thickness on the crown of a cell, in the seam between two cells, and under a strap. */
-  crownMeters: 0.165,
-  seamMeters: 0.05,
-  pressedMeters: 0.08,
+  crownMeters: 0.19,
+  seamMeters: 0.07,
+  pressedMeters: 0.1,
   /** How far its rounded end reaches past its first strap, and how far it clears the end frame. */
   beyondMeters: 0.19,
   clearMeters: 0.035,
@@ -143,8 +129,6 @@ export class HouseForm {
   /** Middle of the living end, where the window is or would be. */
   readonly livingX: number;
   readonly window: Opening | null;
-  /** Where the two legs of the fork meet the frame of the window, as places [t, s] on the skin. */
-  readonly forkFeet: readonly (readonly [t: number, s: number])[];
   readonly smallWindow: Opening | null;
   /**
    * Looks out of the kitchen, so that the back of the house has a face too. Its middle lies as
@@ -168,8 +152,8 @@ export class HouseForm {
       i === layout.bays.length ? 1 : t,
     );
     const windowAt = this.straps[layout.window]!;
-    // The window hangs from the ring of the fork, so its middle lies plumb below that ring.
-    this.livingX = this.shiftAlong(windowAt, this.sectionAt(windowAt, FORK)[1]);
+    // Its middle lies plumb below the place where the strap over it crosses the eave.
+    this.livingX = this.shiftAlong(windowAt, this.sectionAt(windowAt, 0.62)[1]);
     this.windowStrap = windows >= 1 ? windowAt : null;
     this.coverStrap = this.straps[Math.max(layout.bays.length - 2, layout.window + 1)]!;
     this.window =
@@ -182,10 +166,6 @@ export class HouseForm {
             side: 1,
           }
         : null;
-    this.forkFeet = [-1, 1].map((hand) => {
-      const t = this.tAt(this.livingX + hand * FORK_HALF_METERS, FORK_FOOT_METERS);
-      return [t, this.shareAt(t, FORK_FOOT_METERS)] as const;
-    });
     const bayMiddle = (bay: number, y: number): number =>
       (this.shiftAlong(this.straps[bay]!, y) + this.shiftAlong(this.straps[bay + 1]!, y)) / 2;
     const smallBay =
@@ -332,20 +312,6 @@ export class HouseForm {
     return smoothstep(-0.1, 0.02, along) * smoothstep(COVER.from - 0.03, COVER.from + 0.008, s);
   }
 
-  /** Distance from the legs of the fork over the window, in meters on the cloth. */
-  private fromLegs(t: number, s: number): number {
-    const at = [(t - this.windowStrap!) * this.lengthMeters, s * FLANK_METERS];
-    return Math.min(
-      ...this.forkFeet.map(([footT, footS]) =>
-        toSegment(
-          at,
-          [0, FORK * FLANK_METERS],
-          [(footT - this.windowStrap!) * this.lengthMeters, footS * FLANK_METERS],
-        ),
-      ),
-    );
-  }
-
   /** Swelling between straps, from 0 to 1, and the distance to the nearest strap in meters. */
   private betweenStraps(t: number, s: number, side: Side): { pressed: number; across: number } {
     const length = this.lengthMeters;
@@ -360,11 +326,10 @@ export class HouseForm {
     const narrow = measure(true);
     if (side === -1 || this.windowStrap === null) return narrow;
     const wide = measure(false);
-    // Below the ring the panel is one wide bay, into which the two legs press. Above it, two.
-    const dent = 1 - 0.34 * Math.exp(-((this.fromLegs(t, s) / 0.1) ** 2));
+    // Around the window the wall is one wide panel. The roof above it has two.
     const above = smoothstep(EAVE - 0.04, 0.93, s);
     return {
-      pressed: lerp(wide.pressed * dent, narrow.pressed, above),
+      pressed: lerp(wide.pressed, narrow.pressed, above),
       across: lerp(wide.across, narrow.across, above),
     };
   }

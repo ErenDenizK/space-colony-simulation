@@ -1,4 +1,5 @@
 import type { Color, Object3D, Vector3 } from 'three';
+import type { MakingPlan } from './kit/making-ways';
 import type { SurfaceKit } from './kit/surfaces';
 
 /** Which light the object stands in. A setting is data; see `stage/settings.ts`. */
@@ -52,6 +53,18 @@ export interface ColonyObject {
   update?: (timeSeconds: number) => void;
   /** Movements by name, such as `walk`, `stand`, or `door` (from closed to open). */
   motions?: Record<string, Motion>;
+  /** How it is built, where the order that `makingOf` finds by itself is not good enough. */
+  making?: MakingPlan;
+}
+
+/**
+ * Where a thing of a town at sea has its origin: on the still `water`, on a `deck`, or on the deck at
+ * the outer `edge` of a raft, with +z outward. `gap` is the still water between two rafts.
+ */
+export interface AtSea {
+  origin: 'water' | 'deck' | 'edge' | 'gap';
+  /** Whether it stands in the gate of the rail instead of between two posts. */
+  isInGate?: (values: ParameterValues) => boolean;
 }
 
 /** One adjustable number of an object. */
@@ -94,6 +107,8 @@ export interface ObjectDefinition {
    * deck, so that others can stand on it at y = 0.
    */
   floatsAtMeters?: number;
+  /** For things of a town at sea: what the stage puts around them in the settings `sea`. */
+  atSea?: AtSea;
   parameters?: Record<string, Parameter>;
   /** Named close cameras. `close` is required; add others for details worth judging. */
   shots: { close: CameraShot } & Record<string, CameraShot>;

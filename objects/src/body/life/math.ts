@@ -40,6 +40,10 @@ export const after = (a: Turn, b: Turn): Turn => [
   a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3],
   a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2],
 ];
+export const unitTurn = ([x, y, z, w]: Turn): Turn => {
+  const size = 1 / (Math.hypot(x, y, z, w) || 1);
+  return [x * size, y * size, z * size, w * size];
+};
 export const back = (q: Turn): Turn => [-q[0], -q[1], -q[2], q[3]];
 
 export function rotate(q: Turn, v: V3): V3 {
@@ -121,8 +125,15 @@ export const motion = (from: Frame, to: Frame): Frame => within(to, inverse(from
  * From one turn to another by way of a third. Two hands may be half a turn apart, and then the
  * shorter side changes from one moment to the next.
  */
-export const mixTurnBy = (a: Turn, by: Turn, b: Turn, t: number): Turn =>
-  mixTurn(mixTurn(a, by, t), mixTurn(by, b, t), t);
+export function mixTurnBy(a: Turn, by: Turn, b: Turn, t: number): Turn {
+  // Every turn is also its own opposite. Seen from the middle one, all lie on the same side, so that
+  // their sum never comes near zero, where a hand would flip over.
+  const near = (turn: Turn, share: number): number =>
+    turn[0] * by[0] + turn[1] * by[1] + turn[2] * by[2] + turn[3] * by[3] < 0 ? -share : share;
+  const [first, second, third] = [near(a, (1 - t) ** 2), 2 * t * (1 - t), near(b, t * t)];
+  const at = (i: 0 | 1 | 2 | 3): number => a[i] * first + by[i] * second + b[i] * third;
+  return unitTurn([at(0), at(1), at(2), at(3)]);
+}
 export const mixFrame = (a: Frame, b: Frame, t: number): Frame => ({
   p: mix3(a.p, b.p, t),
   q: mixTurn(a.q, b.q, t),

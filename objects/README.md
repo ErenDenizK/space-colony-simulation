@@ -2,7 +2,7 @@
 
 ![The eight objects by day](screenshots/set-day.jpg)
 
-A kit of objects that survive a close look, and the one stage where they are judged. See [the task](../docs/batches/01b-objects.md), [the design language](LANGUAGE.md), and [the log](LOG.md). The [five houses](screenshots/contest-five-houses.jpg) of the contest are kept in `src/entries/`; the one built further is in `src/objects/house/`.
+A kit of objects that survive a close look, and the one stage where they are judged. See [the task](../docs/batches/01b-objects.md), [the design language](LANGUAGE.md), [what the page needs](HANDOVER.md), and [the log](LOG.md). The [five houses](screenshots/contest-five-houses.jpg) of the contest are kept in `src/entries/`; the one built further is in `src/objects/house/`.
 
 ## Run it
 
@@ -19,12 +19,26 @@ Take pictures without a graphics card, about 4 seconds each:
 node tools/shoot.mjs --object house --setting day,night,starless --view far,near,close --out .shots --sheet
 ```
 
+Any object can also be seen while it is being built: add `&work=0.4` to the address, and read `src/kit/MAKING.md` to say how it comes together.
+
+A free camera sees everything, so look at an object from everywhere before you call it done. One sheet shows eight directions, the same from above, and four each from 40 m and 150 m at the size they have in the page:
+
+```sh
+node tools/shoot.mjs --object house --setting day --view near --query round=1 --size 2880x720 --out .shots/round
+```
+
 Settings: `day`, `night`, `starless` (no light but the object's own), `ice`, and `clouds` (above a sea of clouds, on a deck). The seed and the parameters (with `p.` in front) go into `--query`, for example `--query "seed=5&p.bays=4&p.windows=2"`.
 
 Many objects together, as listed in `src/settlements.ts`:
 
 ```bash
 node tools/shoot.mjs --settlement soil,ice,clouds --view wide,street --out .shots
+```
+
+Films of people, as MP4, for the names in `src/film/films/`:
+
+```bash
+node tools/film.mjs --film walk-worlds --out .shots --size 1280x480
 ```
 
 `npm run build`, `npm run lint`, and `npm test` must pass before a commit.
@@ -39,6 +53,10 @@ node tools/shoot.mjs --settlement soil,ice,clouds --view wide,street --out .shot
 | `src/settlements.ts` | Settlements as data: which object stands where, with which seed and parameters       |
 | `src/entries/`       | Entries of the house contest, one folder each                                        |
 | `src/objects/`       | The finished set, one folder each                                                    |
+| `src/homes/`         | Which house fits a world, its builders, and its years                                |
+| `src/body/`          | How people walk, wait, and live at home, from weight, wind, age, and tiredness       |
+| `src/film/`          | Short films of bodies in motion, to judge the motion alone                           |
+| `recipes/`           | How the page makes its meshes from the newer objects                                 |
 | `blender/`           | Scripts that build glTF files with Blender, and nothing else                         |
 
 An object is found automatically when its folder has an `index.ts` that exports `definition`.

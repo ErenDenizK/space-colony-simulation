@@ -1,5 +1,5 @@
 import type { Film } from '../main';
-import { enter, secondsTo, somebody, WORLDS } from './walk-one';
+import { abreast, enter, secondsTo, somebody, WORLDS } from './walk-one';
 
 /**
  * Wind that comes from the right, against the chest. From left to right: calm air, the wind of an
@@ -23,19 +23,17 @@ export const film: Film = {
       skies.map((world, i) => enter(studio, somebody(), world, { accent: i, seed: 3 })),
     );
     const apart = across ? 1.9 : 2.1;
-    if (across) studio.look([14.5, 1.3, 0], [0, 0.92, 0], 20, 7);
-    else studio.look([0, 1.3, 14.5], [0, 0.92, 0], 20, 7);
-    const starts = walkers.map(({ journey }) => secondsTo(journey, 6));
-    return (time) => {
-      walkers.forEach(({ journey, show }, i) => {
-        const from = starts[i]!;
-        const a = journey.at(from).x;
-        const b = journey.at(from + film.seconds).x;
-        const mean = a + ((b - a) * time) / film.seconds;
-        const place = (i - 1.5) * apart;
-        if (across) show(from + time, mean, -place);
-        else show(from + time, mean - place);
-      });
-    };
+    studio.look([0, 2.5, 14.5], [0, 0.92, 0], 20, 7);
+    return abreast(
+      studio,
+      walkers.map((walker, i) => ({
+        walker,
+        from: secondsTo(walker.journey, 6),
+        atX: (i - 1.5) * apart,
+      })),
+      film.seconds,
+      apart - 0.1,
+      across,
+    );
   },
 };

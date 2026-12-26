@@ -1,4 +1,4 @@
-import type { Footing, ObjectDefinition, ParameterValues, ColonyObject } from '../src/contract';
+import type { ColonyObject, Footing, ObjectDefinition, ParameterValues } from '../src/contract';
 import type { HomeDescription, HomeModule } from '../src/homes/description';
 import { homeVersions, type BuiltWay } from '../src/homes/versions';
 
@@ -9,7 +9,7 @@ export interface HomeRecipe {
   seed: number;
   values: ParameterValues;
   footing: Footing;
-  describe: (built: ColonyObject) => Omit<HomeDescription, 'door'>;
+  describe: (built: ColonyObject) => HomeDescription;
 }
 
 /** All versions of one way to build. Each way has a file of its own, so that it is made alone. */
@@ -22,9 +22,5 @@ export const recipesFor = (way: BuiltWay, { definition, describeHome }: HomeModu
       seed,
       values,
       footing,
-      describe: (built) => {
-        // The page asks for more than a point where a door is, so it finds that one by itself.
-        const { door: _door, ...rest } = describeHome(built, values, footing);
-        return rest;
-      },
+      describe: (built) => describeHome(built, values, footing),
     }));

@@ -1,8 +1,10 @@
 import { Vector3 } from 'three';
-import { blend, PALETTE, shade } from '../../kit/palette';
-import { button, gridSurface, lerp, type PartBin, rod, rope, softBox } from '../../kit/shapes';
+import { PALETTE, shade } from '../../kit/palette';
+import { button, gridSurface, lerp, type PartBin, rod, rope } from '../../kit/shapes';
 import { type Spot, stitches } from '../../kit/soft-parts';
+import { chest } from './beam';
 import { BAY_METERS, type Hull, NECK_METERS } from './form';
+import type { LitCloth } from './lit-cloth';
 import { tape } from './tape';
 
 /** The blanket hangs from a batten just below the lacing, and ends on top of the bags. */
@@ -13,7 +15,7 @@ const LIFT_METERS = 0.112;
 const CORE_METERS = 0.045;
 const THICKNESS_METERS = 0.032;
 const CHANNEL_METERS = 0.36;
-const ROW_METERS = 0.06;
+const ROW_METERS = 0.12;
 
 /**
  * The night blanket. One turns its roller from the far end, so that end leads and the roll lies
@@ -64,16 +66,16 @@ export class Blanket {
     return point.addScaledVector(normal, LIFT_METERS + puff);
   }
 
-  add(parts: PartBin): void {
-    this.addSheet(parts);
+  add(parts: PartBin, cloth: LitCloth): void {
+    this.addSheet(parts, cloth);
     this.addRoll(parts);
     this.addCords(parts);
     this.addCrank(parts);
     if (this.wear > 0.15) this.addPatch(parts);
   }
 
-  private addSheet(parts: PartBin): void {
-    const count = Math.round(((this.to - this.from) / BAY_METERS) * 7);
+  private addSheet(parts: PartBin, cloth: LitCloth): void {
+    const count = Math.round(((this.to - this.from) / BAY_METERS) * 4);
     const columns = Array.from({ length: count + 1 }, (_, i) =>
       lerp(this.from, this.to, i / count),
     );
@@ -83,26 +85,26 @@ export class Blanket {
     const rows = Array.from({ length: rowCount + 1 }, (_, r) =>
       columns.map((a) => this.sheet(a, Math.min(r * ROW_METERS, this.outAt(a)))),
     );
-    const seam = (index: number): number => {
-      const meters = Math.floor(index / columns.length) * ROW_METERS;
+    const seam = (row: number): number => {
+      const meters = row * ROW_METERS;
       return Math.exp(-Math.abs(Math.sin((meters / CHANNEL_METERS) * Math.PI)) * 5);
     };
-    parts.add(
-      'canvas',
-      gridSurface(rows, {
-        keep: (row, column) => row * ROW_METERS < Math.max(reach[column]!, reach[column + 1]!),
-      }),
-      (_p, _n, index) => shade(PALETTE.canvas, 1 - 0.2 * seam(index)),
+    // Dust stays in the seams, and by night the lamps shine through them.
+    cloth.add(
+      rows,
+      (row) => shade(PALETTE.canvas, 0.96 - 0.36 * seam(row)),
+      (row) => lerp(0.16, 0.4, seam(row)),
+      { keep: (row, column) => row * ROW_METERS < Math.max(reach[column]!, reach[column + 1]!) },
     );
     for (const a of [this.from, this.to]) {
       const edge = Array.from({ length: 18 }, (_, i) => this.sheet(a, (i / 17) * this.outAt(a)));
-      if (this.outAt(a) > 0.1) parts.add('canvas', rope(edge, 0.021, 7), PALETTE.rope);
+      if (this.outAt(a) > 0.1) parts.add('canvas', rope(edge, 0.021, 5), PALETTE.rope);
     }
     const batten = [this.from - 0.03, this.to + 0.03].map((a) => {
       const { point, normal } = this.hull.base(a, TOP + 0.006, 1);
       return point.addScaledVector(normal, LIFT_METERS + 0.012);
     });
-    parts.add('hard', rod(batten[0]!, batten[1]!, 0.026, 14), PALETTE.shellDark);
+    parts.add('hard', rod(batten[0]!, batten[1]!, 0.026, 8), PALETTE.shellDark);
   }
 
   /** One repair, sewn on where the quilt is let down most often, and only if it lies open. */
@@ -134,8 +136,8 @@ export class Blanket {
   }
 
   private addRoll(parts: PartBin): void {
-    const steps = this.hull.bays * 7;
-    const around = 24;
+    const steps = this.hull.bays * 2;
+    const around = 8;
     const places = Array.from({ length: steps + 1 }, (_, i) => lerp(this.from, this.to, i / steps));
     const ring = (a: number, scale = 1, push = 0): Vector3[] => {
       const { point, normal, radius } = this.axis(a);
@@ -186,26 +188,29 @@ export class Blanket {
       button(
         face.clone().add(new Vector3(-out * 0.012, 0, 0)),
         new Vector3(out, 0, 0),
-        radius * 0.82,
-        0.014,
-        26,
+        radius * 0.9,
+        0.012,
+        14,
       ),
       shade(PALETTE.canvasSoil, 0.72),
     );
-    const turns = Math.max(1, (radius - CORE_METERS) / (THICKNESS_METERS * 1.15));
-    const steps = Math.ceil(turns * 18);
-    const spiral = Array.from({ length: steps + 1 }, (_, i) => {
-      const angle = (i / steps) * turns * Math.PI * 2;
-      const r = lerp(CORE_METERS + 0.008, radius * 0.88, i / steps);
-      return face
-        .clone()
-        .addScaledVector(normal, Math.cos(angle) * r)
-        .addScaledVector(side, Math.sin(angle) * r);
-    });
-    parts.add('canvas', rope(spiral, THICKNESS_METERS * 0.4, 6), shade(PALETTE.canvas, 0.96));
+    const turns = Math.max(1, Math.floor((radius - CORE_METERS) / (THICKNESS_METERS * 2)));
+    for (let i = 0; i < turns; i += 1) {
+      const r = lerp(CORE_METERS + 0.02, radius * 0.86, i / turns);
+      const ring = [r, r + 0.03].map((away) =>
+        Array.from({ length: 16 }, (_, step) => {
+          const angle = (step / 16) * Math.PI * 2;
+          return face
+            .clone()
+            .addScaledVector(normal, Math.cos(angle) * away)
+            .addScaledVector(side, Math.sin(angle) * away);
+        }),
+      );
+      parts.add('canvas', gridSurface(ring, { closed: true }), shade(PALETTE.canvas, 0.96));
+    }
     parts.add(
       'fittings',
-      rod(point, point.clone().add(new Vector3(out * 0.12, 0, 0)), 0.024, 16),
+      rod(point, point.clone().add(new Vector3(out * 0.12, 0, 0)), 0.024, 8),
       PALETTE.steel,
     );
   }
@@ -226,8 +231,8 @@ export class Blanket {
       const { point, normal, radius } = this.axis(a);
       const side = new Vector3(1, 0, 0).cross(normal).negate();
       // From the sheet it climbs over the roll and runs around its front.
-      for (let i = 0; i <= 9; i += 1) {
-        const angle = lerp(-1.15, 2.7, i / 9);
+      for (let i = 0; i <= 4; i += 1) {
+        const angle = lerp(-1.15, 2.7, i / 4);
         const away = normal
           .clone()
           .multiplyScalar(Math.cos(angle))
@@ -237,7 +242,7 @@ export class Blanket {
           normal: away,
         });
       }
-      parts.add('canvas', tape(path, 0.05, 0.009), blend(PALETTE.webbing, PALETTE.rope, 0.25));
+      parts.add('canvas', tape(path, 0.06, 0.012), shade(PALETTE.webbing, 0.8));
     }
   }
 
@@ -245,35 +250,31 @@ export class Blanket {
   private addCrank(parts: PartBin): void {
     const { point } = this.axis(this.to);
     const gear = point.clone().add(new Vector3(-0.17, 0, 0));
-    parts.add(
-      'hard',
-      softBox([0.11, 0.15, 0.15], gear.toArray(), 0.03, [0, 0, 0], 2),
-      PALETTE.fitting,
-    );
+    parts.add('hard', chest([0.11, 0.15, 0.15], gear.toArray(), 0.03), PALETTE.fitting);
     const foot = new Vector3(gear.x, 0, 2.72);
     const along = foot.clone().sub(gear).normalize();
     const hand = gear.clone().lerp(foot, (gear.y - 1.12) / gear.y);
-    parts.add('fittings', rod(gear, hand, 0.017, 12), PALETTE.steel);
-    parts.add('fittings', rod(hand, foot, 0.023, 12), PALETTE.fitting);
+    parts.add('fittings', rod(gear, hand, 0.017, 6), PALETTE.steel);
+    parts.add('fittings', rod(hand, foot, 0.023, 6), PALETTE.fitting);
     parts.add(
       'hard',
       rod(
         hand.clone().addScaledVector(along, -0.07),
         hand.clone().addScaledVector(along, 0.07),
         0.036,
-        18,
+        8,
       ),
       PALETTE.fitting,
     );
     const arm = hand.clone().add(new Vector3(-0.2, 0, 0));
-    parts.add('fittings', rod(hand, arm, 0.013, 12), PALETTE.steel);
+    parts.add('fittings', rod(hand, arm, 0.013, 6), PALETTE.steel);
     const grip = new Vector3(0, along.z, -along.y).normalize();
     parts.add(
       'hard',
       rope(
         [0.0, 0.004, 0.02, 0.13, 0.146, 0.15].map((m) => arm.clone().addScaledVector(grip, m)),
         (u) => (u < 0.1 || u > 0.9 ? 0.014 : 0.024),
-        14,
+        7,
       ),
       PALETTE.accent,
     );

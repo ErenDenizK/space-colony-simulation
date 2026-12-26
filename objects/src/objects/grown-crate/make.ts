@@ -84,6 +84,29 @@ export function compact(geometry: BufferGeometry): BufferGeometry {
   return result;
 }
 
+/**
+ * Turns a sheet so that its lit side looks along `out`. What faces inward gets no light in the bake
+ * and turns black, and nobody sees from the code which way a grid was laid.
+ */
+export function toward(geometry: BufferGeometry, out: Vector3): BufferGeometry {
+  const position = geometry.getAttribute('position');
+  const index = geometry.index!;
+  const [a, b, c, sum] = [v3(0, 0, 0), v3(0, 0, 0), v3(0, 0, 0), v3(0, 0, 0)];
+  for (let i = 0; i < index.count; i += 3) {
+    a.fromBufferAttribute(position, index.getX(i));
+    b.fromBufferAttribute(position, index.getX(i + 1)).sub(a);
+    c.fromBufferAttribute(position, index.getX(i + 2)).sub(a);
+    sum.add(b.cross(c));
+  }
+  if (sum.dot(out) >= 0) return geometry;
+  const turned = Array.from(index.array);
+  for (let i = 0; i < turned.length; i += 3)
+    [turned[i + 1], turned[i + 2]] = [turned[i + 2]!, turned[i + 1]!];
+  geometry.setIndex(turned);
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
 /** Moves geometry that was built around the origin: turned by `turn`, then set down at `at`. */
 export function set(geometry: BufferGeometry, at: Vector3, turn: Quaternion): BufferGeometry {
   return geometry.applyMatrix4(new Matrix4().compose(at, turn, v3(1, 1, 1)));
@@ -135,6 +158,8 @@ export function iceBlock(
   at: Vector3,
   turn: Quaternion,
   random: Random,
+  /** Whether something shows its lower side. */
+  hasBase = true,
 ): BufferGeometry {
   const [length, height, depth] = size;
   const skew = (): number => (random() - 0.5) * 0.024;
@@ -156,7 +181,7 @@ export function iceBlock(
   const half = height / 2;
   return set(
     loftLoops([loop(cut, -half), loop(0, -half + cut), loop(0, half - cut), loop(cut, half)], {
-      capStart: true,
+      capStart: hasBase,
       capEnd: true,
     }),
     at,
@@ -205,6 +230,24 @@ export function bamboo(
       ),
       blend(tint, TINT.bambooNode, 0.75),
     );
+}
+
+/** Whatever stands on natural ground goes on this far below it, because no ground is level. */
+export const SUNK_METERS = 0.6;
+
+/** A post of bamboo that was dug in. Below the ground it has no knots. */
+export function post(
+  parts: PartBin,
+  foot: Vector3,
+  top: Vector3,
+  radius = 0.045,
+  options: { sides?: number; tint?: Color; knotMeters?: number } = {},
+): void {
+  const { sides = 6, tint = TINT.bamboo } = options;
+  bamboo(parts, foot, top, radius, options);
+  const along = top.clone().sub(foot).normalize();
+  const deep = foot.clone().addScaledVector(along, -SUNK_METERS);
+  parts.add('hard', rope([deep, foot.clone().addScaledVector(along, 0.01)], radius, sides), tint);
 }
 
 /** Cord wound around a joint. Nobody here has nails to spare. */
@@ -330,12 +373,7 @@ export function crateBox(
   parts.add('hard', softBox([length, height, depth], middle, 0.035, rotation), tint);
   parts.add(
     'hard',
-    softBox(
-      [length + 0.016, 0.035, depth + 0.016],
-      [at.x, at.y + height * 0.8, at.z],
-      0.012,
-      rotation,
-    ),
+    softBox([length + 0.016, 0.035, depth + 0.016], [at.x, at.y + height * 0.8, at.z], 0, rotation),
     shade(tint, 0.72),
   );
   const side = v3(Math.sin(turn), 0, Math.cos(turn));
@@ -450,15 +488,19 @@ export function patch(
   const line = Array.from({ length: steps + 1 }, (_, i) => i / steps);
   // The outermost ring turns down to the cloth below, so that the patch has an edge.
   const shares = [-0.012, ...line, 1.012];
+  const out = surface(0.5, 0.5, 1).sub(surface(0.5, 0.5, 0));
   parts.add(
     'cloth',
-    gridSurface(
-      shares.map((u) =>
-        shares.map((v) => {
-          const isRim = Math.min(u, v) < 0 || Math.max(u, v) > 1;
-          return surface(u, v, isRim ? 0 : 0.014);
-        }),
+    toward(
+      gridSurface(
+        shares.map((u) =>
+          shares.map((v) => {
+            const isRim = Math.min(u, v) < 0 || Math.max(u, v) > 1;
+            return surface(u, v, isRim ? 0 : 0.014);
+          }),
+        ),
       ),
+      out,
     ),
     tint,
   );
@@ -471,14 +513,20 @@ export function patch(
     [1, 1],
   ] as const) {
     const count = Math.max(3, Math.round(size[axis] / stitchMeters));
+    const half = (0.29 / count) * (1 - 2 * inset);
+    // Half the width of a thread, as a share of the other side of the patch.
+    const thin = 0.007 / size[axis === 0 ? 1 : 0];
+    const across = side === 0 ? inset : 1 - inset;
     for (let i = 0; i < count; i += 1) {
       const middle = lerp(inset, 1 - inset, (i + 0.5) / count);
-      const half = (0.29 / count) * (1 - 2 * inset);
-      const across = side === 0 ? inset : 1 - inset;
-      const ends = [middle - half, middle + half].map((run) =>
-        axis === 0 ? surface(run, across, 0.019) : surface(across, run, 0.019),
+      const stitch = [-half, half].map((run) =>
+        [-thin, thin].map((aside) =>
+          axis === 0
+            ? surface(middle + run, across + aside, 0.019)
+            : surface(across + aside, middle + run, 0.019),
+        ),
       );
-      parts.add('cloth', rod(ends[0]!, ends[1]!, 0.005, 4), thread);
+      parts.add('cloth', toward(gridSurface(stitch), out), thread);
     }
   }
 }

@@ -5,7 +5,7 @@
 export type Rgb = readonly [number, number, number];
 
 /** What the site is made of. It decides the shape of the land and how a building is founded. */
-export type Land = 'soil' | 'ice' | 'cloud';
+export type Land = 'soil' | 'ice' | 'cloud' | 'sea';
 
 export interface Setting {
   title: string;
@@ -67,6 +67,15 @@ const SAND = {
     [0.74, 0.55, 0.4],
   ],
   roughness: 0.95,
+} as const satisfies Setting['ground'];
+
+/** Open water under a gray sky. Only the first two colors are seen. */
+const WATER = {
+  light: [0.017, 0.03, 0.045],
+  dark: [0.008, 0.016, 0.027],
+  dust: [0.6, 0.6, 0.58],
+  strata: SAND.strata,
+  roughness: 0.3,
 } as const satisfies Setting['ground'];
 
 export const SETTINGS = {
@@ -240,6 +249,61 @@ export const SETTINGS = {
     nightness: 0.12,
     exposure: 1.15,
     bloom: 0.14,
+  },
+  /** A town on rafts. The stage puts a raft there if a thing asks for it. */
+  sea: {
+    title: 'At sea',
+    land: 'sea',
+    sun: {
+      elevationDegrees: 24,
+      azimuthDegrees: -52,
+      color: [1, 0.93, 0.82],
+      intensity: 5.6,
+      softnessDegrees: 1.2,
+      disc: 8,
+      discDegrees: 0.6,
+    },
+    sky: {
+      zenith: [0.16, 0.25, 0.42],
+      horizon: [0.66, 0.72, 0.8],
+      glow: [0.6, 0.55, 0.45],
+      core: [0.5, 0.48, 0.42],
+      falloff: 0.5,
+      stars: 0,
+      ambient: 0.8,
+    },
+    air: { densityPerMeter: 0.0016, scaleHeightMeters: 60, sunShare: 0.5, lampGlow: 0.2 },
+    ground: WATER,
+    nightness: 0,
+    exposure: 1.2,
+    bloom: 0.08,
+  },
+  'sea-night': {
+    title: 'At sea by night',
+    land: 'sea',
+    sun: {
+      elevationDegrees: 36,
+      azimuthDegrees: -74,
+      color: [0.4, 0.6, 1],
+      intensity: 0.5,
+      softnessDegrees: 1.4,
+      disc: 0,
+      discDegrees: 0.6,
+    },
+    sky: {
+      zenith: [0.006, 0.014, 0.035],
+      horizon: [0.025, 0.05, 0.09],
+      glow: [0.02, 0.04, 0.07],
+      core: [0.02, 0.03, 0.05],
+      falloff: 0.6,
+      stars: 0.8,
+      ambient: 1.2,
+    },
+    air: { densityPerMeter: 0.0028, scaleHeightMeters: 55, sunShare: 0.45, lampGlow: 0.7 },
+    ground: WATER,
+    nightness: 1,
+    exposure: 1.7,
+    bloom: 0.3,
   },
 } as const satisfies Record<string, Setting>;
 

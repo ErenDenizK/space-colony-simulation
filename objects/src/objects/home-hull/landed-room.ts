@@ -37,8 +37,8 @@ import {
   WINDOW,
 } from './landed-form';
 import { addGauge, addSewing, CHUTE } from './landed-sewing';
-import { ShiftedBin } from './shifted-bin';
-import { onTank } from './landed-hull';
+import { onTank } from './landed-envelope';
+import { MovedBin, shiftBy } from './moved-bin';
 
 const WOOD = blend(PALETTE.wood, PALETTE.linen, 0.16);
 const WOOD_DARK = PALETTE.woodDark;
@@ -519,7 +519,7 @@ function addPartition(room: Corner): void {
 
 /** Beans climb on strings to the light. What grows at the window need not be carried up. */
 function addGreen(room: Corner): void {
-  const [x0, x1, z] = [-2.24, -1.5, 1.02];
+  const [x0, x1, z] = [-2.72, -2.3, 1.02];
   const sill = WINDOW.y - WINDOW.height / 2;
   room.add(
     softBox([x1 - x0 + 0.16, 0.2, 0.24], [(x0 + x1) / 2, FLOOR + 0.24, z], 0.05, [0, 0, 0], 3),
@@ -531,11 +531,11 @@ function addGreen(room: Corner): void {
   );
   for (const x of [x0 + 0.08, x1 - 0.08])
     room.add(softBox([0.05, 0.15, 0.2], [x, FLOOR + 0.075, z], 0.012), WOOD_DARK);
-  const tall = [1.5, 0.9, 1.25, 1.62];
+  const tall = [1.62, 1.1, 1.4];
   tall.forEach((height, i) => {
-    const x = lerp(x0 + 0.04, x1 - 0.02, i / 3);
+    const x = lerp(x0 + 0.04, x1 - 0.02, i / 2);
     const foot = v3(x, FLOOR + 0.34, z);
-    const head = v3(x + 0.03, 2.98, 1.12);
+    const head = v3(x + 0.03, 2.98, 1.1);
     room.add(rod(foot, head, 0.0035, 4), PALETTE.rope);
     climber(room, foot, foot.clone().lerp(head, height / (head.y - foot.y)), i * 1.7);
   });
@@ -568,8 +568,13 @@ function addSnug(parts: PartBin, form: LandedForm): void {
   snug.add(softBox([long * 0.8, 0.03, 0.22], [middle, y, back], 0.009), WOOD);
   books(snug, middle - 0.5, y + 0.015, back, 0.4, 3);
   jar(snug, v3(middle + 0.25, y + 0.015, back), 0.15, RUST, WOOD_DARK);
+  // It hangs behind the porthole, for whoever comes home late, over a cup that waits there.
   const { bunkLamp: at } = form;
-  snug.add(rod(at, at.clone().setY(3.7), 0.006, 5), PALETTE.fitting);
+  const sill = v3(form.porthole.x, 1.83, 1.42);
+  snug.add(softBox([0.62, 0.03, 0.3], sill.toArray(), 0.01), WOOD);
+  mug(snug, sill.clone().add(v3(0.12, 0.015, 0)), OCHER);
+  jar(snug, sill.clone().add(v3(-0.1, 0.015, -0.02)), 0.13, PALETTE.leaf, WOOD_DARK);
+  snug.add(rod(at, at.clone().setY(3.6), 0.006, 5), PALETTE.fitting);
   snug.add(
     turned(
       [
@@ -625,7 +630,7 @@ function addHatch(room: Corner): void {
 }
 
 export function addLandedRoom(deck: PartBin, form: LandedForm): void {
-  const parts = new ShiftedBin(deck, form.up(v3(0, 0, 0)));
+  const parts = new MovedBin(deck, shiftBy(0, form.build.lift, 0));
   const room = new Corner(parts, 'room');
   addLining(parts, form, 'room');
   addLining(parts, form, 'snug');

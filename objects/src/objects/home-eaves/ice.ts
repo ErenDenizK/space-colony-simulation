@@ -9,7 +9,7 @@ import { FROST, ICE, ICE_DEEP } from './tints';
 /** Sawn ice stands this thick, and always clear of whatever is warm. */
 export const ICE_THICK = 0.15;
 const BEVEL = 0.014;
-const GRID = 0.075;
+const GRID = 0.1;
 
 export interface IceWall {
   axis: 'x' | 'z';
@@ -78,23 +78,22 @@ function addBlock(
   const alongOf = (p: Vector3): number => (axis === 'x' ? p.x : p.z);
   const edge = (p: Vector3): number => {
     const u = alongOf(p);
-    return clamp01(1 - Math.min(u - a, b - u, p.y - y0, y1 - p.y) / 0.085);
+    return clamp01(1 - Math.min(u - a, b - u, p.y - y0, y1 - p.y) / (BEVEL * 1.1));
   };
-  // Cracks and bubbles scatter the light in clouds, a little lower than the middle of a block.
+  // Bubbles scatter the light in clouds, a little lower than the middle of a block.
   const cloud = (p: Vector3): number =>
     0.5 + 0.5 * Math.sin(alongOf(p) * 5.1 + p.y * 3.3 + own * 40) * Math.sin(p.y * 6.7 + own * 23);
   ice.add(
     geometry,
     (p) =>
-      blend(
-        shade(blend(ICE_DEEP, ICE, 0.2 + cloud(p) * 0.65), 0.9 + own * 0.16),
-        FROST,
-        0.8 * edge(p),
+      shade(
+        blend(blend(ICE_DEEP, ICE, 0.45 + cloud(p) * 0.4), FROST, 0.16 + 0.2 * own),
+        (0.95 + own * 0.08) * (1 - 0.3 * edge(p)),
       ),
     (p) => {
       const u = alongOf(p);
       const post = posts.reduce((dark, x) => dark + Math.exp(-(((u - x) / 0.055) ** 2)), 0);
-      const through = 0.62 + 0.24 * cloud(p) + 0.3 * edge(p) ** 2;
+      const through = 0.74 + 0.2 * cloud(p) - 0.3 * edge(p);
       return light(u, p.y) * (0.78 + 0.34 * own) * through * (1 - 0.62 * Math.min(1, post));
     },
   );
@@ -122,8 +121,8 @@ export function layIce(
     .flatMap(({ y0, y1 }) => [y0, y1])
     .sort((a, b) => a - b)
     .filter((mark, i, all) => i === 0 || mark - all[i - 1]! > 0.05);
-  const levels = ticks(low, high, 0.42, marks);
-  const count = Math.max(1, Math.round((to - from) / 0.84));
+  const levels = ticks(low, high, 0.58, marks);
+  const count = Math.max(1, Math.round((to - from) / 1.35));
   for (let course = 0; course + 1 < levels.length; course += 1) {
     const [y0, y1] = [levels[course]!, levels[course + 1]!];
     const shift = course % 2 ? 0.5 : 0;
@@ -131,7 +130,7 @@ export function layIce(
     const joints = Array.from(
       { length: count + 2 },
       (_, i) =>
-        lerp(from, to, (i - 1 + shift) / count) + (i === 1 && !shift ? 0 : 0.24 * (random() - 0.5)),
+        lerp(from, to, (i - 1 + shift) / count) + (i === 1 && !shift ? 0 : 0.3 * (random() - 0.5)),
     );
     for (const [c, d] of freeSpans(from, to, y0, y1, holes))
       for (let i = -1; i < count; i += 1) {

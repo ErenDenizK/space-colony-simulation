@@ -12,8 +12,18 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { SurfaceKit } from '../../kit/surfaces';
 import { gridSurface, lerp } from '../../kit/shapes';
 import { withoutLamps, withoutSpecks } from './shading';
-import { BAY_METERS, type Hull, NECK_METERS, type Side, SILL_METERS, WELD } from './form';
+import {
+  BAY_METERS,
+  HEM,
+  type Hull,
+  NECK_METERS,
+  SHOULDER,
+  type Side,
+  SILL_METERS,
+  WELD,
+} from './form';
 import { LAMP_LINE } from './lamp-line';
+import { isRolledUp } from './shoulder';
 
 /**
  * What the film material must know about a place, all in meters, so that the shader can draw crisp
@@ -71,6 +81,17 @@ function rowsUp(weld: number, count: number): number[] {
   ];
 }
 
+/** Columns of the outer film in each bay. */
+const COLUMNS = 4;
+const BACK_ROWS = [0, 0.2, 0.45, 0.7, 1] as const;
+
+/** Heights of the rows of the outer film, as shares of its arc where a strap crosses it. */
+export function filmRows(hull: Hull, side: Side): number[] {
+  if (side === 1) return rowsUp(WELD.front, 9).map((s) => s * HEM);
+  const foot = (SILL_METERS - 0.04) / hull.arcMeters(side);
+  return BACK_ROWS.map((s) => lerp(foot, SHOULDER.low + 0.05, s));
+}
+
 function addFlank(film: FilmBin, hull: Hull, side: Side): void {
   const weld = WELD[side === 1 ? 'front' : 'back'];
   const arc = hull.arcMeters(side);
@@ -80,31 +101,48 @@ function addFlank(film: FilmBin, hull: Hull, side: Side): void {
     (s - weld) * arc,
     isOuter ? 1 : 0.6,
   ];
-  // Behind, the film ends in the rail. Below it there is only soil.
+  if (side === 1) {
+    // Only over the room there is a second layer. The beds are seen through a single one.
+    const innerColumns = columnsAlong(hull, 2);
+    const innerRows = [weld, lerp(weld, 1, 0.5), 1];
+    film.add(
+      'inner',
+      innerRows.map((s) =>
+        innerColumns.map((a) => {
+          const { point, normal } = hull.base(a, s, side);
+          return point.addScaledVector(normal, -0.02 - hull.swell(a, s, side) * 0.75);
+        }),
+      ),
+      innerRows.map((s) => innerColumns.map((a) => place(a, s, false))),
+      { flip: true },
+    );
+  }
+  // Behind, the film ends in the rail. Below it there is only soil, and above lies the quilt.
   const foot = side === 1 ? 0 : (SILL_METERS - 0.04) / arc;
-  // The inner layer bulges into the room: together, the two are a cushion.
-  const innerColumns = columnsAlong(hull, 6);
-  const innerRows = rowsUp(weld, 10).map((s) => lerp(foot, 1, s));
-  film.add(
-    'inner',
-    innerRows.map((s) =>
-      innerColumns.map((a) => {
-        const { point, normal } = hull.base(a, s, side);
-        return point.addScaledVector(normal, -0.02 - hull.swell(a, s, side) * 0.75);
-      }),
-    ),
-    innerRows.map((s) => innerColumns.map((a) => place(a, s, false))),
-    { flip: side === 1 },
-  );
-  const columns = columnsAlong(hull, side === 1 ? 12 : 8);
-  const rows = rowsUp(weld, side === 1 ? 24 : 14);
-  const shareAt = (a: number, s: number): number => lerp(foot, hull.scallop(a), s);
+  const columns = columnsAlong(hull, COLUMNS);
+  const rows = side === 1 ? rowsUp(weld, 9) : BACK_ROWS;
+  const shareAt = (a: number, s: number): number =>
+    lerp(foot, side === 1 ? hull.scallop(a) : SHOULDER.low + 0.05, s);
   film.add(
     'outer',
     rows.map((s) => columns.map((a) => hull.skin(a, shareAt(a, s), side).point)),
     rows.map((s) => columns.map((a) => place(a, shareAt(a, s), true))),
     { flip: side === 1 },
   );
+  if (side === 1) return;
+  // Where the quilt is rolled up, the film goes on to the ridge.
+  for (let bay = 0; bay < hull.bays; bay += 1) {
+    if (!isRolledUp(bay)) continue;
+    const open = columns.slice(bay * COLUMNS, (bay + 1) * COLUMNS + 1);
+    const upper = [0, 0.5, 1];
+    const highAt = (a: number, s: number): number => lerp(SHOULDER.low + 0.05, hull.scallop(a), s);
+    film.add(
+      'outer',
+      upper.map((s) => open.map((a) => hull.skin(a, highAt(a, s), side).point)),
+      upper.map((s) => open.map((a) => place(a, highAt(a, s), true))),
+      {},
+    );
+  }
 }
 
 export function addFlanks(film: FilmBin, hull: Hull): void {

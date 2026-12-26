@@ -17,11 +17,20 @@ import {
   softBox,
   turned,
   webbing,
+  stage,
 } from '../../kit/shapes';
-import { circleLoop, contactShade, groundAnchor, type Spot, strap } from '../../kit/soft-parts';
+import {
+  circleLoop,
+  contactShade,
+  groundAnchor,
+  type Spot,
+  stay,
+  strap,
+} from '../../kit/soft-parts';
 import { v3 } from './furnish';
-import { ASIDE, type LandedForm, LOCK, TANK, WINDOW } from './landed-form';
-import { ShiftedBin } from './shifted-bin';
+import { addFrames, baysOf, FRAME, holesOf, hood, isPlated, onTank } from './landed-envelope';
+import { END, type LandedForm, LOCK, TANK, WINDOW } from './landed-form';
+import { MovedBin, shiftBy } from './moved-bin';
 
 /** Factory white outside, and the green primer wherever the ship was cut open. */
 export const WHITE = blend(PALETTE.linen, PALETTE.steel, 0.12);
@@ -29,83 +38,85 @@ export const WHITE_OLD = blend(PALETTE.linen, PALETTE.steel, 0.42);
 export const PRIMER = blend(PALETTE.shell, PALETTE.shellInside, 0.62);
 export const DARK = PALETTE.shellDark;
 /** The big window came out of the side of the ship, with its frame. */
-const FRAME = blend(PALETTE.shell, PALETTE.shellInside, 0.3);
+const FRAME_PAINT = blend(PALETTE.shell, PALETTE.shellInside, 0.3);
 
 const RAD = Math.PI / 180;
-export const onTank = (x: number, angle: number, radius: number): Vector3 =>
-  v3(x, TANK.y + radius * Math.sin(angle), radius * Math.cos(angle));
 
+/** What is left of the ship's plating: the belly, both ends, and the fields around the windows. */
 function addTank(parts: PartBin, form: LandedForm): void {
   const { left } = form;
   const { right, radius, y } = TANK;
-  const halfW = WINDOW.width / 2 + 0.02;
-  const halfH = WINDOW.height / 2 + 0.02;
-  const [low, high] = [
-    Math.asin((WINDOW.y - halfH - y) / radius),
-    Math.asin((WINDOW.y + halfH - y) / radius),
-  ];
-  const { porthole } = form;
-  const middle = Math.asin((porthole.y - y) / radius);
-  const hole = 0.31;
+  const holes = holesOf(form);
   const columns = [
     ...Array.from({ length: 15 }, (_, i) => lerp(left, right, i / 14)),
-    WINDOW.x - halfW,
-    WINDOW.x + halfW,
-    porthole.x - hole,
-    porthole.x + hole,
+    ...baysOf(form).flatMap(({ x0, x1 }) => [x0, x1]),
+    ...holes.flatMap(({ x, halfWidth }) => [x - halfWidth, x + halfWidth]),
   ].sort((a, b) => a - b);
   const angles = [
-    ...Array.from({ length: 41 }, (_, i) => (-180 + i * 6) * RAD),
-    low,
-    high,
-    middle - hole / radius,
-    middle + hole / radius,
+    ...Array.from({ length: 61 }, (_, i) => (-90 + i * 6) * RAD),
+    ...holes.flatMap(({ angle, halfAngle }) => [angle - halfAngle, angle + halfAngle]),
   ].sort((a, b) => a - b);
-  const isCut = (x: number, a: number): boolean =>
-    (Math.abs(x - WINDOW.x) < halfW && a > low && a < high) ||
-    (Math.abs(x - porthole.x) < hole && Math.abs(a - middle) * radius < hole);
   parts.add(
     'hard',
     gridSurface(
       angles.map((a) => columns.map((x) => onTank(x, a, radius))),
       {
-        keep: (r, c) =>
-          !isCut((columns[c]! + columns[c + 1]!) / 2, (angles[r]! + angles[r + 1]!) / 2),
+        keep: (r, c) => {
+          const [x, a] = [(columns[c]! + columns[c + 1]!) / 2, (angles[r]! + angles[r + 1]!) / 2];
+          const isCut = holes.some(
+            (h) => Math.abs(x - h.x) < h.halfWidth && Math.abs(a - h.angle) < h.halfAngle,
+          );
+          return !isCut && isPlated(form, x, a);
+        },
       },
     ),
     WHITE,
   );
-  // It was rolled from barrels, and it still shows.
-  const ringAt = (x: number, wide: number, tall: number, color: Color, full = true): void => {
-    const steps = full ? 64 : 30;
-    const path = Array.from({ length: steps + 1 }, (_, i) =>
-      full ? (i / steps - 0.25) * Math.PI * 2 : lerp(-125, 30, i / steps) * RAD,
-    );
+  const ends = form.isLong ? [left, right] : [left];
+  for (const x of ends) {
+    const inward = x === left ? 0.06 : -0.06;
     const rows = (
       [
-        [-wide, 0],
-        [-wide * 0.6, tall],
-        [wide * 0.6, tall],
-        [wide, 0],
+        [-0.08, 0],
+        [-0.05, 0.05],
+        [0.05, 0.05],
+        [0.08, 0],
       ] as const
-    ).map(([dx, up]) => path.map((a) => onTank(x + dx, a, radius + up)));
-    parts.add('hard', gridSurface(rows, { flip: true }), color);
-  };
-  for (const x of [left + 0.06, right - 0.06]) ringAt(x, 0.08, 0.05, WHITE_OLD);
-  for (const x of [left + 2.2, left + 2.34, 0.18]) ringAt(x, 0.022, 0.014, WHITE_OLD, false);
+    ).map(([dx, up]) =>
+      Array.from({ length: 65 }, (_, i) =>
+        onTank(x + inward + dx, (i / 64) * Math.PI * 2, radius + up),
+      ),
+    );
+    parts.add('hard', gridSurface(rows, { flip: true }), WHITE_OLD);
+  }
   const dome = Array.from({ length: 13 }, (_, i): [number, number] => {
     const t = (i / 12) * (Math.PI / 2);
     return [Math.max(0.004, radius * Math.cos(t) ** 0.86), TANK.dome * Math.sin(t)];
   });
-  for (const side of [-1, 1])
+  for (const x of ends)
     parts.add(
       'hard',
-      place(smoothTurned(dome, 48), [side < 0 ? left : right, y, 0], [0, (side * Math.PI) / 2, 0]),
+      place(smoothTurned(dome, 48), [x, y, 0], [0, ((x === left ? -1 : 1) * Math.PI) / 2, 0]),
       WHITE,
     );
+  // Eight welded gores meet at the pole of the dome, and one sees them from the hill.
+  for (const x of ends)
+    for (let k = 0; k < 8; k += 1) {
+      const a = (k / 8) * Math.PI * 2 + 0.2;
+      const side = x === left ? -1 : 1;
+      parts.add(
+        'hard',
+        rope(
+          dome.slice(0, 11).map(([r, out]) => onTank(x + side * (out + 0.004), a, r + 0.004)),
+          0.014,
+          5,
+        ),
+        WHITE_OLD,
+      );
+    }
   // The manhole through which men with brushes once climbed into the tank.
   const end = left - TANK.dome;
-  if (form.smallWindows >= 2)
+  if (form.isLong && form.smallWindows >= 2)
     clampedWindow(parts, {
       at: { position: [end - 0.02, y, 0], facing: [-1, 0, 0] },
       groups: { lining: 'snug' },
@@ -117,8 +128,7 @@ function addTank(parts: PartBin, form: LandedForm): void {
       boltPitch: 0.2,
       detail: 0.6,
     });
-  else {
-    const at = v3(end, y, 0);
+  else
     parts.add(
       'hard',
       place(
@@ -132,24 +142,11 @@ function addTank(parts: PartBin, form: LandedForm): void {
           [0, 0, 0],
           36,
         ),
-        at,
+        v3(end, y, 0),
         [0, 0, Math.PI / 2],
       ),
       WHITE_OLD,
     );
-    for (let i = 0; i < 14; i += 1) {
-      const a = ((i + 0.5) / 14) * Math.PI * 2;
-      parts.add(
-        'fittings',
-        place(
-          bolt(0, 0, 0, 0.022),
-          [end - 0.045, y + Math.sin(a) * 0.42, Math.cos(a) * 0.42],
-          [0, -Math.PI / 2, 0],
-        ),
-        PALETTE.steel,
-      );
-    }
-  }
 }
 
 function addWindows(parts: PartBin, form: LandedForm): void {
@@ -182,13 +179,21 @@ function addWindows(parts: PartBin, form: LandedForm): void {
     innerReach: 0.14,
     sill: true,
     detail: 0.8,
-    framePaint: wornEdges(FRAME),
+    framePaint: wornEdges(FRAME_PAINT),
     liningPaint: blend(PALETTE.wood, PALETTE.linen, 0.42),
   });
-  const { porthole } = form;
+  addPorthole(parts, form.porthole, [0, 0, 1], 'snug');
+}
+
+function addPorthole(
+  parts: PartBin,
+  position: Vector3,
+  facing: [number, number, number],
+  room: string,
+): void {
   clampedWindow(parts, {
-    at: { position: porthole },
-    groups: { lining: 'snug' },
+    at: { position, facing },
+    groups: { lining: room },
     width: 0.62,
     height: 0.62,
     radius: 0.31,
@@ -197,6 +202,79 @@ function addWindows(parts: PartBin, form: LandedForm): void {
     boltPitch: 0.2,
     detail: 0.6,
     liningPaint: blend(PALETTE.wood, PALETTE.linen, 0.2),
+  });
+}
+
+/**
+ * The end where the hold was sawn open. A plate closes it around the window, and the shares of the
+ * push that the window cannot take go through six stiffeners to the first frame.
+ */
+function addSawnEnd(home: PartBin): void {
+  const z = END.z;
+  const steps = 96;
+  const hole = roundedRectangle(WINDOW.width + 0.04, WINDOW.height + 0.04, WINDOW.radius, 9, 12);
+  const middle = v3(0, WINDOW.y - TANK.y, 0);
+  const inner = hole.map((p) => v3(p.x, p.y + middle.y, 0));
+  const rings = [0, 0.4, 0.6, 0.8, 1].map((t) =>
+    inner.map((p) => {
+      const edge = p.clone().setLength(TANK.radius);
+      const at = p.clone().lerp(edge, t);
+      // The plate is dished, as every plate is that holds air, and flat where the window sits.
+      const bulge = 0.055 * (1 - smoothstep(0.55, 1, t));
+      return v3(at.x, TANK.y + at.y, z + bulge);
+    }),
+  );
+  home.add('hard', gridSurface(rings, { closed: true, flip: true }), WHITE);
+  const rim = (r: number, dz: number): Vector3[] =>
+    Array.from({ length: steps }, (_, i) => {
+      const a = (i / steps) * Math.PI * 2;
+      return v3(r * Math.cos(a), TANK.y + r * Math.sin(a), z + dz);
+    });
+  home.add(
+    'hard',
+    gridSurface(
+      [
+        rim(1.7, 0.02),
+        rim(1.72, 0.07),
+        rim(1.93, 0.07),
+        rim(1.95, 0.03),
+        rim(1.95, -0.1),
+        rim(1.84, -0.1),
+      ],
+      {
+        closed: true,
+      },
+    ),
+    PRIMER,
+  );
+  for (let i = 0; i < 30; i += 1) {
+    const a = ((i + 0.5) / 30) * Math.PI * 2;
+    home.add(
+      'fittings',
+      bolt(1.83 * Math.cos(a), TANK.y + 1.83 * Math.sin(a), z + 0.07, 0.02),
+      PALETTE.steel,
+    );
+  }
+  for (const degrees of [-125, -90, -55, 55, 90, 125]) {
+    const a = degrees * RAD;
+    const start = degrees < 0 ? 1.08 : 0.98;
+    const at = (r: number): Vector3 => v3(r * Math.cos(a), TANK.y + r * Math.sin(a), z + 0.05);
+    home.add('hard', rod(at(start / Math.abs(Math.sin(a))), at(1.72), 0.035, 8), PRIMER);
+  }
+  clampedWindow(home, {
+    at: { position: [0, WINDOW.y, z + 0.06] },
+    groups: { lining: 'room' },
+    width: WINDOW.width,
+    height: WINDOW.height,
+    radius: WINDOW.radius,
+    depth: 0.4,
+    stand: 0.002,
+    reach: 0.17,
+    innerReach: 0.1,
+    sill: true,
+    detail: 0.8,
+    framePaint: wornEdges(FRAME_PAINT),
+    liningPaint: blend(PALETTE.shellInside, PALETTE.linen, 0.3),
   });
 }
 
@@ -290,217 +368,181 @@ function addShutter(parts: PartBin): void {
   }
 }
 
-const HEM = 31 * RAD;
-/** The coat ends below the widest part of the tank, where its shadow is. */
-const BACK = 222 * RAD;
-
-/** The tubes of the coat, and how high it stands over the tank at a place. */
-function coatOf(form: LandedForm): {
-  from: number;
-  pitch: number;
-  heightAt: (x: number, angle: number) => number;
-} {
-  const from = form.left + 0.1;
-  const pitch = (TANK.right - 0.02 - from) / form.build.tubes;
-  const tall = 0.2 + 0.12 * (pitch - 0.4);
-  const heightAt = (x: number, angle: number): number => {
-    const end = Math.min(angle - HEM, BACK - angle) * TANK.radius;
-    if (end <= 0) return 0;
-    const lane = (x - from) / pitch;
-    const across = (lane - Math.floor(lane)) * 2 - 1;
-    const round = Math.sqrt(Math.max(0, 1 - (1 - Math.min(1, end / 0.3)) ** 2));
-    // Air gathers where the tube is highest.
-    const full = 0.84 + 0.16 * Math.sin(angle);
-    return tall * (1 - Math.abs(across) ** 2.4) ** 0.6 * full * round;
-  };
-  return { from, pitch, heightAt };
-}
-
 /**
- * The parachute, sewn into long tubes and filled with air. On other worlds soil would go into them.
- * Here every kilogram hangs from an envelope, so they only keep warmth in and acid off the hull.
+ * The house's own way out. If the deck went down, this envelope would fill, the slings would be
+ * cut from the legs, and the hull would float off alone. It has lain folded above it ever since.
  */
-function addCoat(parts: PartBin, form: LandedForm, random: () => number): void {
-  const { tubes } = form.build;
-  const { from, pitch, heightAt } = coatOf(form);
-  const base = TANK.radius + 0.02;
-  const steps = 44;
-  const lanes = 8;
-  for (let g = 0; g < tubes; g += 1) {
-    const middle = from + pitch * (g + 0.5);
-    const loops = Array.from({ length: steps + 1 }, (_, i) => {
-      // Rows crowd at both hems, where a tube closes in a tight curve.
-      const u = i / steps;
-      const s = u < 0.5 ? 2 * u * u : 1 - 2 * (1 - u) ** 2;
-      const a = lerp(HEM, BACK, lerp(u, s, 0.55));
-      return Array.from({ length: lanes + 1 }, (__, k) => {
-        const across = (k / lanes) * 2 - 1;
-        // A hair inside the seam, so that both sides of it belong to this tube.
-        const height = heightAt(middle + across * pitch * 0.4999, a);
-        return onTank(middle + across * pitch * 0.515, a, base + height);
-      });
-    });
-    const isRed = g === Math.round(tubes * 0.17) || g === Math.round(tubes * 0.17) + 1;
-    const cloth = isRed ? blend(PALETTE.wool, PALETTE.canvas, 0.42) : PALETTE.canvas;
-    const tone = shade(cloth, 0.95 + 0.08 * random());
-    parts.add('cloth', gridSurface(loops), (_p, _n, index) => {
-      const lane = index % (lanes + 1);
-      return lane === 0 || lane === lanes ? shade(tone, 0.72) : tone;
-    });
-  }
-  addChannel(parts, form);
-}
-
-/** A channel under the hem catches what runs down the grooves. A hose leads it to the ballast. */
-function addChannel(parts: PartBin, form: LandedForm): void {
-  const line = (x: number, dy: number, dz: number): Vector3 => {
-    const p = onTank(x, HEM - 0.045, TANK.radius + 0.1);
-    return p.add(v3(0, dy - 0.035 * ((TANK.right - x) / 6), dz));
-  };
-  const section = [
-    [0.03, 0.055],
-    [-0.02, 0.05],
-    [-0.042, 0.02],
-    [-0.042, -0.02],
-    [-0.02, -0.05],
-    [0.03, -0.055],
-    [0.03, -0.045],
-    [-0.012, -0.04],
-    [-0.03, 0],
-    [-0.012, 0.04],
-    [0.03, 0.045],
-  ] as const;
-  const [start, stop] = [form.left + 0.02, TANK.right + 0.02];
-  parts.add(
-    'hard',
-    loftLoops(
-      [...section, section[0]].map(([dy, dz]) =>
-        Array.from({ length: 5 }, (_, i) => line(lerp(start, stop, i / 4), dy, dz)),
-      ),
-      { closed: false, orient: false },
-    ),
-    WHITE_OLD,
-  );
-  const mouth = line(start + 0.05, -0.04, 0);
-  parts.add(
-    'cloth',
-    rope(
-      [0, 0.12, 0.3, 0.6, 0.9, 1.2, 1.55, 1.85].map((down, i) => {
-        const a = HEM - 0.05 - down / TANK.radius;
-        return i === 0 ? mouth : onTank(mouth.x + 0.02, a, TANK.radius + 0.05);
-      }),
-      0.026,
-      10,
-    ),
-    blend(PALETTE.ink, PALETTE.steel, 0.35),
-  );
-}
-
-/**
- * The house's own way out. If the deck went down, this envelope would fill, the straps would be cut,
- * and the tank would float off alone. It has lain folded on the roof since the first year.
- */
-function addReserve(parts: PartBin, form: LandedForm): void {
-  const long = 1.75;
-  const x0 = form.left + 0.72;
-  const y = TANK.y + TANK.radius + 0.4;
-  const round = 0.34;
+function addReserve(parts: PartBin, y: number, x0: number, long: number): void {
+  const round = 0.3;
   const color = blend(PALETTE.accent, PALETTE.canvas, 0.22);
   const bands = [0.2, 0.5, 0.8];
   const rows = Array.from({ length: 41 }, (_, i) => {
     const u = i / 40;
-    const end = Math.min(u, 1 - u) / 0.13;
+    const end = Math.min(u, 1 - u) / 0.11;
     const close = end >= 1 ? 1 : Math.max(0.05, Math.sqrt(1 - (1 - end) ** 2));
     const pinch = bands.reduce((sum, b) => sum + 0.17 * Math.exp(-(((u - b) / 0.028) ** 2)), 0);
-    return Array.from({ length: 32 }, (__, k) => {
-      const a = (k / 32) * Math.PI * 2;
+    return Array.from({ length: 28 }, (__, k) => {
+      const a = (k / 28) * Math.PI * 2;
       const fold = 1 + 0.05 * Math.sin(a * 7 + Math.sin(u * 9) * 1.5) * close;
       const r = round * close * (1 - pinch) * fold;
-      // It has settled into the coat in all these years.
       return v3(
         x0 + long * u,
-        y + r * Math.sin(a) * (Math.sin(a) < 0 ? 0.62 : 0.84),
-        r * 1.4 * Math.cos(a),
+        y + r * Math.sin(a) * (Math.sin(a) < 0 ? 0.62 : 0.9),
+        r * 1.35 * Math.cos(a),
       );
     });
   });
   parts.add('cloth', orientOutward(gridSurface(rows, { closed: true })), color);
   for (const b of bands) {
     const x = x0 + long * b;
-    const path = Array.from({ length: 25 }, (_, i) => {
-      const a = lerp(200, -20, i / 24) * RAD;
-      const down = Math.max(0, -Math.sin(a)) * 0.3;
-      return v3(x, y + round * 0.78 * Math.sin(a) - down, round * 1.27 * Math.cos(a) * (1 + down));
+    const path = Array.from({ length: 29 }, (_, i) => {
+      const a = (i / 28) * Math.PI * 2;
+      return v3(
+        x,
+        y + round * 0.8 * Math.sin(a) * (Math.sin(a) < 0 ? 0.8 : 1),
+        round * 1.2 * Math.cos(a),
+      );
     });
-    const out = path.map((p) => v3(0, p.y - y + 0.02, p.z).normalize());
+    const out = path.map((p) => v3(0, p.y - y, p.z).normalize());
     parts.add('cloth', webbing(path, out, 0.075, 0.012), PALETTE.webbing);
     parts.add(
       'hard',
-      softBox([0.1, 0.05, 0.075], [x, y + 0.02, round * 1.27 + 0.012], 0.014),
+      softBox([0.1, 0.05, 0.075], [x, y + 0.02, round * 1.2 + 0.012], 0.014),
       PALETTE.wool,
     );
   }
-  // Lines lead from its mouth to the straps that would carry the house.
-  const spots = strapSpots(form).filter(({ isWhole }) => isWhole);
-  for (const [k, { x }] of spots.entries())
-    for (const angle of [58 * RAD, 122 * RAD]) {
-      const start = v3(x0 + long * (k === 0 ? 0.02 : 0.98), y - 0.02, 0);
-      const end = onTank(x, angle, TANK.radius + 0.26);
-      const path = Array.from({ length: 9 }, (_, i) => {
-        const u = i / 8;
-        const p = start.clone().lerp(end, u);
-        // It lies on the round of the roof.
-        const out = v3(0, p.y - TANK.y, p.z);
-        const lift = Math.max(0, TANK.radius + 0.25 - out.length());
-        return p.addScaledVector(out.normalize(), lift);
-      });
-      parts.add('cloth', rope(path, 0.011, 5), PALETTE.webbing);
+}
+
+/** Where the slings go around: clear of every window, and with the weight between them. */
+export const slingsOf = (form: LandedForm): [number, number] =>
+  form.isLong ? [form.left + 0.44, 0.38] : [form.left + 0.9, 0.24];
+
+/**
+ * The legs of the lander, stood up in pairs with a beam across. The hull hangs between them in two
+ * broad slings, as a boat hangs in its hoist, and no part of it touches the deck.
+ */
+function addHoist(yard: PartBin, form: LandedForm): void {
+  const { leg, lift } = form.build;
+  const middle = TANK.y + lift;
+  const top = middle + TANK.radius + 0.42;
+  const slings = slingsOf(form);
+  const [half, wide] = [2.16, 2.82];
+  const sling = blend(PALETTE.accent, PALETTE.webbing, 0.3);
+  slings.forEach((x, i) => stage(`hoist ${i}`, () => addPair(x)));
+  function addPair(x: number): void {
+    for (const side of [-1, 1]) {
+      landingLeg(yard, v3(x, top, side * half), v3(x, 0, side * wide), leg);
+      yard.add(
+        'hard',
+        softBox([0.24, 0.3, 0.26], [x, top - 0.02, side * half], 0.03, [0, 0, 0], 2),
+        DARK,
+      );
     }
+    yard.add(
+      'hard',
+      softBox([0.13, 0.2, half * 2], [x, top + 0.02, 0], 0.025, [0, 0, 0], 2),
+      WHITE_OLD,
+    );
+    // Drilled out by hand, to save the weight of a child.
+    for (let k = -4; k <= 4; k += 1)
+      for (const face of [-1, 1])
+        yard.add(
+          'hard',
+          rod(
+            v3(x + face * 0.06, top + 0.02, k * 0.42),
+            v3(x + face * 0.067, top + 0.02, k * 0.42),
+            0.055,
+            14,
+          ),
+          shade(DARK, 0.45),
+        );
+    // The sling: from one end of the beam, under the keel, to the other end.
+    const r = TANK.radius + 0.1;
+    const hook = v3(x, top - 0.2, 2.0);
+    const lean = Math.atan2(hook.y - middle, hook.z);
+    const leave = lean - Math.acos(Math.min(1, r / Math.hypot(hook.y - middle, hook.z)));
+    const around = Array.from({ length: 41 }, (_, i) => {
+      const a = lerp(leave, -Math.PI - leave, i / 40);
+      return {
+        p: v3(x, middle + r * Math.sin(a), r * Math.cos(a)),
+        n: v3(0, Math.sin(a), Math.cos(a)),
+      };
+    });
+    const first = around[0]!;
+    const last = around[40]!;
+    const path = [hook, ...around.map(({ p }) => p), hook.clone().setZ(-hook.z)];
+    const out = [first.n, ...around.map(({ n }) => n), last.n];
+    stage('slings', () => yard.add('cloth', webbing(path, out, 0.24, 0.016), sling));
+    for (const side of [-1, 1]) {
+      const at = hook.clone().setZ(hook.z * side);
+      yard.add(
+        'fittings',
+        rod(at.clone().add(v3(-0.16, 0, 0)), at.clone().add(v3(0.16, 0, 0)), 0.026, 10),
+        PALETTE.steel,
+      );
+      for (const dx of [-0.14, 0.14])
+        yard.add(
+          'fittings',
+          rod(at.clone().add(v3(dx, 0, 0)), v3(x + dx * 0.4, top - 0.06, at.z), 0.014, 8),
+          PALETTE.steel,
+        );
+    }
+  }
+  // One beam along both keeps the pairs from falling over, and carries what must not weigh on cloth.
+  const [a, b] = slings;
+  yard.add('hard', rod(v3(a - 0.45, top + 0.2, 0), v3(b + 0.35, top + 0.2, 0), 0.075, 14), DARK);
+  for (const [x, sign] of [
+    [a, 1],
+    [b, -1],
+  ] as const)
+    for (const side of [-1, 1])
+      yard.add(
+        'fittings',
+        rod(v3(x, top + 0.04, side * 1.5), v3(x + sign * 1.5, top + 0.2, 0), 0.016, 8),
+        PALETTE.steel,
+      );
+  stage('reserve', () => addReserve(yard, top + 0.46, a + 0.7, b - a - 1.5));
+  // It may sway a hand's width, no more: two thin lines at each end lead down to the deck.
+  for (const [x, dx] of [
+    [a, -0.7],
+    [b, 0.5],
+  ] as const)
+    for (const side of [-1, 1]) stage('tethers', () => addTether(x, dx, side));
+  function addTether(x: number, dx: number, side: number): void {
+    const from = v3(x, middle + 1.96 * Math.sin(-52 * RAD), side * 1.96 * Math.cos(-52 * RAD));
+    const at = v3(x + dx, 0, side * 0.7);
+    const ring = groundAnchor(yard, 'deck', {
+      at,
+      pull: from.clone().sub(at).normalize(),
+      detail: 0.5,
+    });
+    stay(yard, from, ring, { radiusMeters: 0.011, detail: 0.5, screwMeters: 0 });
+  }
 }
 
-/** Where a strap runs over the tank, and on which sides one can see it reach the deck. */
-function strapSpots({ left, weight }: LandedForm): { x: number; isWhole: boolean }[] {
-  const beside = left + 2.27;
-  const spots = [
-    { x: left + 0.3, isWhole: true },
-    { x: beside, isWhole: true },
-    { x: 0.4, isWhole: true },
-    { x: -1.75, isWhole: false },
-    { x: -0.55, isWhole: false },
-  ];
-  return weight === 0 ? spots.slice(0, 4) : spots;
-}
-
-/** Straps from ring to ring over the whole tank: nothing else keeps it on the deck in a gust. */
+/** Two straps over the roof hold a hull that lies on its belly. */
 function addStraps(parts: PartBin, form: LandedForm): void {
-  const { lift } = form.build;
-  const reach = TANK.radius + 0.02;
-  const { heightAt } = coatOf(form);
-  for (const { x, isWhole } of strapSpots(form))
-    for (const side of isWhole ? [1, -1] : [-1]) {
-      // The stair passes in front of the last strap of a tank that stands high.
-      const far = form.weight === 0 ? (x > 0 && side > 0 ? 1.98 : 2.95) : 2.55;
-      const height = TANK.y + lift;
+  const reach = TANK.radius + 0.09;
+  for (const x of slingsOf(form))
+    for (const side of [1, -1]) {
+      const far = 2.62;
+      const height = TANK.y + form.build.lift;
       const leave = -Math.atan2(height, far) + Math.acos(reach / Math.hypot(height, far));
-      const [a0, a1] = side > 0 ? [92 * RAD, leave] : [(isWhole ? 88 : 36) * RAD, Math.PI - leave];
-      const path: Spot[] = Array.from({ length: 40 }, (_, i) => {
-        const a = lerp(a0, a1, i / 39);
-        // It lies on the crests of the coat, pulled in a little, and passes over the channel.
-        const crest = Math.max(...[-0.04, 0, 0.04].map((dx) => heightAt(x + dx, a)));
-        const over = side > 0 ? 0.15 * Math.exp(-(((a - HEM + 0.04) / 0.07) ** 4)) : 0;
+      const [a0, a1] = side > 0 ? [92 * RAD, leave] : [88 * RAD, Math.PI - leave];
+      const path: Spot[] = Array.from({ length: 34 }, (_, i) => {
+        const a = lerp(a0, a1, i / 33);
         return {
-          point: form.up(onTank(x, a, reach + 0.01 + Math.max(crest, over))),
+          point: form.up(onTank(x, a, reach)),
           normal: v3(0, Math.sin(a), Math.cos(a)),
         };
       });
       const at = v3(x, 0, side * far);
-      const pull = path[39]!.point.clone().sub(at).normalize();
-      const ring = groundAnchor(parts, 'deck', { at, pull, detail: 0.6 });
+      const pull = path[33]!.point.clone().sub(at).normalize();
       strap(parts, path, {
-        widthMeters: form.weight === 2 ? 0.115 : 0.08,
-        color: blend(PALETTE.accent, PALETTE.webbing, 0.5),
+        widthMeters: 0.16,
+        color: blend(PALETTE.accent, PALETTE.webbing, 0.3),
         group: 'cloth',
-        ring,
+        ring: groundAnchor(parts, 'deck', { at, pull, detail: 0.6 }),
         stitched: false,
         buckle: 'ratchet',
         buckleMeters: 0.62,
@@ -508,19 +550,18 @@ function addStraps(parts: PartBin, form: LandedForm): void {
     }
 }
 
-const saddlesOf = ({ left, weight }: LandedForm): number[] =>
-  weight === 2 ? [left + 0.45, left + 1.95, -2.2, -1.15, -0.1] : [left + 1.02, 0.1];
+const saddlesOf = ({ left, isLong }: LandedForm): number[] =>
+  isLong
+    ? [left + 0.95, left + 2.1, -2.2, -1.15, -0.1]
+    : [left + 0.3, left + 1.75, left + 3.0, left + 4.3];
 
-/** What carries the tank: thin legs far apart, the ship's own legs, or a row of short props. */
-function addSupports(parts: PartBin, form: LandedForm): void {
-  const { leg, lift } = form.build;
-  const isDown = form.weight === 2;
+/** Where the slings tore, a row of short props stands under the hull, and wedges lift it off them. */
+function addProps(parts: PartBin, form: LandedForm): void {
+  const { leg } = form.build;
   for (const x of saddlesOf(form)) {
-    const isBesideWindow = x > WINDOW.x - 1.5;
-    const [a0, a1] = isDown
-      ? [-148 * RAD, (isBesideWindow ? -40 : -32) * RAD]
-      : [-160 * RAD, (isBesideWindow ? -38 : -22) * RAD];
-    const wide = isDown ? 0.13 : 0.06 + leg * 0.5;
+    const isBesideWindow = form.isLong && x > WINDOW.x - 1.5;
+    const [a0, a1] = [-148 * RAD, (isBesideWindow ? -40 : -32) * RAD];
+    const wide = 0.13;
     const rows = (
       [
         [-wide, 0],
@@ -541,44 +582,10 @@ function addSupports(parts: PartBin, form: LandedForm): void {
     for (const side of [1, -1]) {
       const degrees = isBesideWindow && side > 0 ? 45 : 33;
       const a = (side > 0 ? -degrees : degrees - 180) * RAD;
-      if (isDown) {
-        const head = form.up(onTank(x, a - side * 0.12, TANK.radius + 0.1));
-        prop(parts, v3(x, 0, side * 2.42), head, leg * 0.58);
-        continue;
-      }
-      const plate = form.up(onTank(x, a, TANK.radius + 0.12));
-      parts.add('hard', softBox([0.2 + leg, 0.4, 0.05], plate.toArray(), 0.014, [-a, 0, 0]), DARK);
-      const top = form.up(onTank(x, a, TANK.radius + 0.2));
-      parts.add(
-        'fittings',
-        rod(top.clone().add(v3(-0.16, 0, 0)), top.clone().add(v3(0.16, 0, 0)), 0.036, 16),
-        PALETTE.steel,
-      );
-      const isHigh = form.weight === 0;
-      landingLeg(parts, top, v3(x, 0, side * (isHigh ? 1.92 : 2.42)), leg);
+      const head = form.up(onTank(x, a - side * 0.12, TANK.radius + 0.1));
+      prop(parts, v3(x, 0, side * 2.42), head, leg * 0.58);
     }
   }
-  if (form.weight === 0) {
-    // Crossed wires turn four thin legs into a frame.
-    const [a, b] = saddlesOf(form);
-    for (const z of [1, -1])
-      for (const [from, to] of [
-        [a!, b!],
-        [b!, a!],
-      ] as const)
-        parts.add(
-          'fittings',
-          rod(v3(from, 0.2, z * 1.9), v3(to, TANK.y + lift - 1.2, z * 1.72), 0.009, 5),
-          PALETTE.steel,
-        );
-  }
-  const long = [form.left - 0.2, TANK.right + 0.2] as const;
-  const z = isDown ? 0.95 : 0.55;
-  contactShade(
-    parts,
-    [v3(long[0], 0, -z), v3(long[0], 0, z), v3(long[1], 0, z), v3(long[1], 0, -z)],
-    { reachMeters: isDown ? 0.75 : 1.1, strength: isDown ? 0.7 : 0.4 - 0.12 * lift },
-  );
 }
 
 /** A short round post with a plate at each end, driven in with a wedge. */
@@ -604,76 +611,54 @@ export function prop(parts: PartBin, foot: Vector3, head: Vector3, radius: numbe
 }
 
 /**
- * Water in sacks: what they drink, what they wash with, and what goes over the side first. One pull
- * at the cord that runs through all the pins lets every sack fall.
+ * Water in sacks: what they drink, what they wash with, and what goes over the side first. They
+ * hang below the keel, where they also keep the hull upright. One pull at the red cord drops them.
  */
-function addBallast(parts: PartBin, form: LandedForm): void {
-  const { left, weight } = form;
-  const count = weight === 1 ? 7 : 8;
-  const angle = (weight === 0 ? -66 : -50) * RAD;
-  const wet = blend(PALETTE.ink, PALETTE.canvas, 0.24);
-  const [from, to] = [left + 1.15, weight === 2 ? -2.55 : -0.35];
-  if (weight === 2) {
-    // Nothing can hang below a tank that lies on its belly. The sacks lean on it instead.
-    for (let i = 0; i < 6; i += 1) {
-      const x = [left + 0.82, left + 1.22, left + 1.6, -1.82, -1.5, -0.62][i]!;
-      sack(
-        parts,
-        v3(x, 0.02, 1.98 + 0.05 * (i % 2)),
-        0.2,
-        0.46,
-        shade(wet, 0.92 + 0.05 * (i % 3)),
-        0.16,
-      );
-      contactShade(parts, circleLoop(v3(x, 0, 2), 0.17), {
-        reachMeters: 0.14,
-        strength: 0.55,
-        detail: 0.4,
-      });
-    }
+function addBallast(yard: PartBin, form: LandedForm): void {
+  const wet = blend(PALETTE.ink, PALETTE.canvas, 0.5);
+  const [a, b] = slingsOf(form);
+  if (form.weight === 2) {
+    // Nothing can hang below a hull that lies on its belly. The sacks lean on it instead.
+    const spots = form.isLong ? [form.left + 1.5, -2.72, -1.68, -0.62] : [a + 1.65, a + 2.9];
+    for (const [i, x] of spots.entries())
+      for (const side of form.isLong ? [1] : [1, -1]) {
+        const foot = v3(x, 0.02, side * (2.02 + 0.06 * (i % 2)));
+        sack(yard, foot, 0.3, 0.56, shade(wet, 0.94 + 0.05 * (i % 3)), 0.16);
+        contactShade(yard, circleLoop(foot.clone().setY(0), 0.26), {
+          reachMeters: 0.16,
+          strength: 0.55,
+          detail: 0.4,
+        });
+      }
     return;
   }
-  const rail = (x: number): Vector3 => form.up(onTank(x, angle, TANK.radius + 0.1));
-  parts.add('hard', rod(rail(from - 0.25), rail(to + 0.25), 0.028, 10), DARK);
-  const tall = weight === 0 ? 0.62 : 0.5;
+  const count = 4;
+  const tall = form.weight === 0 ? 1.0 : 0.66;
+  const y = TANK.y + form.build.lift - TANK.radius * Math.sin(66 * RAD) - 0.1;
+  const z = (TANK.radius + 0.1) * Math.cos(66 * RAD);
+  const [from, to] = [a + 0.8, b - 0.8];
+  yard.add('hard', rod(v3(from - 0.4, y, z), v3(to + 0.4, y, z), 0.032, 10), DARK);
   const cord: Vector3[] = [];
   for (let i = 0; i < count; i += 1) {
     const x = lerp(from, to, i / (count - 1));
-    const at = rail(x);
-    sack(
-      parts,
-      at.clone().add(v3(0, -tall - 0.13, 0)),
-      0.17,
-      tall,
-      shade(wet, 0.9 + 0.05 * (i % 3)),
-    );
-    parts.add('fittings', rod(at, at.clone().add(v3(0, -0.14, 0)), 0.014, 8), PALETTE.steel);
-    parts.add(
-      'hard',
-      softBox([0.06, 0.05, 0.05], [at.x, at.y - 0.03, at.z + 0.03], 0.012),
-      PALETTE.wool,
-    );
-    cord.push(at.clone().add(v3(0, -0.03, 0.07)));
-    if (i + 1 < count)
-      cord.push(rail(lerp(from, to, (i + 0.5) / (count - 1))).add(v3(0, -0.12, 0.07)));
+    sack(yard, v3(x, y - tall - 0.1, z), 0.31, tall, shade(wet, 0.94 + 0.05 * (i % 3)));
+    yard.add('fittings', rod(v3(x, y, z), v3(x, y - 0.12, z), 0.018, 8), PALETTE.steel);
+    yard.add('hard', softBox([0.08, 0.07, 0.06], [x, y - 0.03, z + 0.04], 0.014), PALETTE.wool);
+    cord.push(v3(x, y - 0.03, z + 0.08));
+    if (i + 1 < count) cord.push(v3(x + (to - from) / (count - 1) / 2, y - 0.14, z + 0.08));
   }
-  const end = cord[cord.length - 1]!;
-  const grip = form.up(onTank(0.62, -30 * RAD, TANK.radius + 0.12));
-  cord.push(
-    end
-      .clone()
-      .lerp(grip, 0.5)
-      .add(v3(0, -0.06, 0.05)),
-    grip,
+  yard.add('cloth', rope(cord, 0.011, 5), PALETTE.wool);
+  const grip = cord[cord.length - 1]!.clone().add(v3(0.3, -0.12, 0.04));
+  yard.add(
+    'cloth',
+    rod(cord[cord.length - 1]!, grip.clone().add(v3(0, 0.08, 0)), 0.011, 5),
+    PALETTE.wool,
   );
-  parts.add('cloth', rope(cord, 0.009, 5), PALETTE.wool);
-  parts.add(
+  yard.add(
     'hard',
     rope(
-      circleLoop(v3(0, 0, 0), 0.07, 18).map((p) =>
-        v3(grip.x + p.x, grip.y - 0.07 + p.z, grip.z + 0.02),
-      ),
-      0.014,
+      circleLoop(v3(0, 0, 0), 0.075, 18).map((p) => v3(grip.x + p.x, grip.y + p.z, grip.z)),
+      0.015,
       8,
       true,
     ),
@@ -761,26 +746,28 @@ export function landingLeg(parts: PartBin, top: Vector3, foot: Vector3, radius: 
 }
 
 /**
- * The way from the tank to the lock has folds, because the two sway apart. A ring clamps them at
- * each end: one is welded to the dome, and one sits on a neck that goes through the nose.
+ * The way from the hull to the lock has folds, because the two sway apart. A ring clamps them at
+ * each end: one is welded to the hull, and one sits on a neck that goes into the lock. Drawn beside
+ * the lock, with `start` where the hull ends.
  */
-function addBellows(parts: PartBin): void {
-  const [from, to] = [TANK.right + 0.78, TANK.right + 1.44];
-  const axis = [LOCK.neckY, LOCK.neckZ] as const;
-  const [y, z] = axis;
+function addBellows(porch: PartBin, z: number, start: number, sunk: number): void {
+  const to = LOCK.x - 1.48;
+  const from = start + 0.02;
+  const y = LOCK.neckY;
   const along = (outline: [number, number][], color: Color, group: string): void => {
-    parts.add(group, place(smoothTurned(outline, 48), [0, y, z], [0, Math.PI / 2, 0]), color);
+    porch.add(group, place(smoothTurned(outline, 48), [0, y, z], [0, Math.PI / 2, 0]), color);
   };
   const r = LOCK.neck;
-  const folds = Array.from({ length: 49 }, (_, i): [number, number] => {
-    const u = i / 48;
-    const wave = 0.5 - 0.5 * Math.cos(u * 6 * Math.PI * 2);
+  const count = Math.max(4, Math.round((to - from) / 0.11));
+  const folds = Array.from({ length: count * 8 + 1 }, (_, i): [number, number] => {
+    const u = i / (count * 8);
+    const wave = 0.5 - 0.5 * Math.cos(u * count * Math.PI * 2);
     return [r - 0.03 + 0.085 * wave ** 0.8, lerp(from, to, u)];
   });
   along(folds, blend(PALETTE.webbing, PALETTE.steel, 0.4), 'cloth');
   for (const [a, b] of [
-    [from - 0.32, from + 0.03],
-    [to - 0.03, LOCK.x + ASIDE - 0.4],
+    [from - sunk, from + 0.03],
+    [to - 0.03, LOCK.x - 0.6],
   ] as const)
     along(
       [
@@ -790,6 +777,16 @@ function addBellows(parts: PartBin): void {
       WHITE_OLD,
       'hard',
     );
+  // What of the neck stands beside the round lock is closed with a dished plate.
+  along(
+    [
+      [r - 0.05, LOCK.x - 0.61],
+      [r - 0.12, LOCK.x - 0.53],
+      [0.004, LOCK.x - 0.46],
+    ],
+    WHITE_OLD,
+    'hard',
+  );
   for (const x of [from, to]) {
     along(
       [
@@ -806,7 +803,7 @@ function addBellows(parts: PartBin): void {
     for (let i = 0; i < 20; i += 1) {
       const a = ((i + 0.5) / 20) * Math.PI * 2;
       const at = v3(x, y + Math.sin(a) * (r + 0.09), z + Math.cos(a) * (r + 0.09));
-      parts.add(
+      porch.add(
         'fittings',
         softBox([0.055, 0.03, 0.03], at.toArray(), 0.008, [-a, 0, 0]),
         PALETTE.steel,
@@ -815,15 +812,55 @@ function addBellows(parts: PartBin): void {
   }
 }
 
-export function addLandedHull(parts: PartBin, form: LandedForm, random: () => number): void {
-  const tank = new ShiftedBin(parts, form.up(v3(0, 0, 0)));
-  addTank(tank, form);
-  addWindows(tank, form);
-  addShutter(tank);
-  addCoat(tank, form, random);
-  addReserve(tank, form);
-  addBellows(tank);
-  addStraps(parts, form);
-  addSupports(parts, form);
-  addBallast(parts, form);
+export function addLandedHull(parts: PartBin, form: LandedForm): void {
+  const tank = new MovedBin(parts, form.tank());
+  const yard = new MovedBin(parts, form.tank(false));
+  const home = new MovedBin(parts, shiftBy(0, form.build.lift, 0));
+  stage('tank', () => {
+    addTank(tank, form);
+    addFrames(tank, form);
+    if (form.isLong) return;
+    addSawnEnd(home);
+    tank.add('hard', rope(hood().hoop, form.build.rib * 1.1, 8), FRAME);
+  });
+  if (form.isLong) {
+    stage('windows', () => addWindows(tank, form));
+    stage('shutter', () => addShutter(tank));
+  } else {
+    stage('windows', () => {
+      for (const [i, { x }] of holesOf(form).entries())
+        addPorthole(
+          tank,
+          onTank(x, Math.PI - 0.06, TANK.radius + 0.05),
+          [0, 0, -1],
+          i ? 'room' : 'snug',
+        );
+    });
+  }
+  // The hull ends at its dome, or at the round of its side.
+  const [start, sunk] = form.isLong ? [0.58, 0.32] : [0.6, 0.45];
+  stage('bellows', () =>
+    addBellows(new MovedBin(parts, form.porchMatrix()), form.neckZ, start, sunk),
+  );
+  if (form.weight === 2) {
+    stage('props', () => addProps(yard, form));
+    stage('straps', () => addStraps(yard, form));
+    stage('reserve', () =>
+      addReserve(yard, TANK.y + form.build.lift + TANK.radius + 0.32, form.left + 0.9, 2.3),
+    );
+  } else stage('hoist', () => addHoist(yard, form));
+  stage('ballast', () => addBallast(yard, form));
+  contactShade(
+    yard,
+    [
+      v3(form.left, 0, -0.75),
+      v3(form.left, 0, 0.75),
+      v3(TANK.right, 0, 0.75),
+      v3(TANK.right, 0, -0.75),
+    ],
+    {
+      reachMeters: 1,
+      strength: form.weight === 2 ? 0.7 : 0.36 - 0.1 * form.build.lift,
+    },
+  );
 }

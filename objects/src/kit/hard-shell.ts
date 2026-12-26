@@ -56,16 +56,36 @@ export interface CrateShellOptions extends PartOptions {
   hoopHalfWidth?: number;
   paint?: Paint;
   rimPaint?: Paint;
+  /** Below 1 round corners get fewer steps, for a crate that stands in a town of many. */
+  detail?: number;
 }
+
+/** The same rims with few faces. */
+const PLAIN_RIM = (wall: number): [number, number][] => [
+  [0, -0.13],
+  [0.028, -0.11],
+  [0.024, 0],
+  [-wall, 0],
+  [-wall, -0.1],
+];
+const PLAIN_END: [number, number][] = [
+  [0, -0.03],
+  [-0.03, 0.012],
+  [-0.1, 0.014],
+  [-0.13, -0.031],
+];
 
 /** The rounded crate, its axis along z. Origin: its middle. */
 export function crateShell(parts: PartBin, options: CrateShellOptions): void {
   const { width, height, depth, radius = 0.28, wall = 0.13, hoops = [] } = options;
   const { front = 'open', back = 'closed', hoopHalfWidth = 0.06, bulkhead } = options;
   const { paint = PALETTE.shell, rimPaint = wornEdges(PALETTE.shellDark) } = options;
+  const { detail = 1 } = options;
+  // In a town of many, only the turns stay that one sees from the street.
+  const isPlain = detail < 0.5;
   const recess = options.recess ?? (front === 'open' && back === 'open' ? depth / 2 : 0.6);
   const bench = new Bench(parts, options);
-  const steps = stepsFor(radius);
+  const steps = Math.max(3, Math.round(stepsFor(radius) * detail));
   const shape: RingShape = { width, height, radius, cornerSteps: steps };
   const half = depth / 2;
   const [openCut, closedCut] = [half - 0.13, half - 0.03];
@@ -83,20 +103,22 @@ export function crateShell(parts: PartBin, options: CrateShellOptions): void {
         'hard',
         profileRing(
           shape,
-          [
-            [0, -0.13],
-            [0.028, -0.115],
-            [0.028, -0.024],
-            [0.022, -0.007],
-            [0.008, 0],
-            [-wall + 0.02, 0],
-            [-wall + 0.006, -0.006],
-            [-wall, -0.02],
-            [-wall, -0.1],
-            [0, -0.1],
-          ],
+          isPlain
+            ? PLAIN_RIM(wall)
+            : [
+                [0, -0.13],
+                [0.028, -0.115],
+                [0.028, -0.024],
+                [0.022, -0.007],
+                [0.008, 0],
+                [-wall + 0.02, 0],
+                [-wall + 0.006, -0.006],
+                [-wall, -0.02],
+                [-wall, -0.1],
+                [0, -0.1],
+              ],
           at,
-          { closeProfile: true },
+          isPlain ? { orient: false } : { closeProfile: true },
         ),
         rimPaint,
       );
@@ -119,14 +141,16 @@ export function crateShell(parts: PartBin, options: CrateShellOptions): void {
         'hard',
         profileRing(
           shape,
-          [
-            [0, -0.03],
-            [-0.012, -0.004],
-            [-0.035, 0.012],
-            [-0.1, 0.014],
-            [-0.13, -0.031],
-            [-0.42, -0.031],
-          ],
+          isPlain
+            ? PLAIN_END
+            : [
+                [0, -0.03],
+                [-0.012, -0.004],
+                [-0.035, 0.012],
+                [-0.1, 0.014],
+                [-0.13, -0.031],
+                [-0.42, -0.031],
+              ],
           at,
           { capEnd: true, orient: false },
         ),
@@ -155,7 +179,15 @@ export function crateShell(parts: PartBin, options: CrateShellOptions): void {
     [1, options.right ?? []],
     [-1, options.left ?? []],
   ] as const)
-    addSideWall(bench, { side, x: width / 2, height: height - radius * 2, cuts, holes, paint });
+    addSideWall(bench, {
+      side,
+      x: width / 2,
+      height: height - radius * 2,
+      cuts,
+      holes,
+      paint,
+      detail,
+    });
 
   if (bulkhead) {
     const plate = new Shape(
@@ -172,7 +204,7 @@ export function crateShell(parts: PartBin, options: CrateShellOptions): void {
       PALETTE.shellInside,
     );
   }
-  for (const z of hoops) addHoop(bench, shape, z, hoopHalfWidth);
+  for (const z of hoops) addHoop(bench, shape, z, hoopHalfWidth, isPlain);
 }
 
 function addSideWall(
@@ -184,8 +216,10 @@ function addSideWall(
     cuts: readonly [number, number];
     holes: readonly WallCut[];
     paint: Paint;
+    detail: number;
   },
 ): void {
+  const cornerSteps = Math.max(2, Math.round(14 * side.detail));
   const middle = (side.cuts[0] + side.cuts[1]) / 2;
   const toWall = (x: number, y: number, z: number): Vector3 =>
     new Vector3(side.side * (side.x + z), y, -side.side * x);
@@ -197,7 +231,7 @@ function addSideWall(
   for (const cut of side.holes)
     plate.holes.push(
       new Path(
-        roundedRectangle(cut.width, cut.height, cut.radius, 14)
+        roundedRectangle(cut.width, cut.height, cut.radius, cornerSteps)
           .map((p) => p.add(new Vector2(-side.side * cut.z, cut.y)))
           .reverse(),
       ),
@@ -212,7 +246,7 @@ function addSideWall(
     bench.add(
       'hard',
       profileRing(
-        { ...cut, cornerSteps: 14 },
+        { ...cut, cornerSteps },
         [
           [0, 0],
           [-0.014, -0.006],
@@ -233,21 +267,28 @@ function addSideWall(
   }
 }
 
-function addHoop(bench: Bench, shape: RingShape, z: number, half: number): void {
+function addHoop(bench: Bench, shape: RingShape, z: number, half: number, isPlain: boolean): void {
   bench.add(
     'hard',
     profileRing(
       shape,
-      [
-        [-0.01, z - half],
-        [0.024, z - half + 0.003],
-        [0.032, z - half + 0.012],
-        [0.032, z + half - 0.012],
-        [0.024, z + half - 0.003],
-        [-0.01, z + half],
-      ],
+      isPlain
+        ? [
+            [-0.01, z - half],
+            [0.032, z - half + 0.008],
+            [0.032, z + half - 0.008],
+            [-0.01, z + half],
+          ]
+        : [
+            [-0.01, z - half],
+            [0.024, z - half + 0.003],
+            [0.032, z - half + 0.012],
+            [0.032, z + half - 0.012],
+            [0.024, z + half - 0.003],
+            [-0.01, z + half],
+          ],
       flat,
-      { closeProfile: true },
+      isPlain ? { orient: false } : { closeProfile: true },
     ),
     PALETTE.shellDark,
   );

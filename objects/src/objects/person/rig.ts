@@ -1,37 +1,11 @@
 import { Euler, Matrix4, Quaternion, Vector3 } from 'three';
+import { BONE_NUMBERS, type BoneName, BONES, solveBones } from '../../body/bones.ts';
 import { type Pose, type Side, SIZE, type Triple } from '../../body/skeleton.ts';
+import { GROWN, type Stature } from '../../body/stature.ts';
 
-export { SIZE };
+export { type BoneName, BONES, SIZE };
 export type { ArmPose, LegPose, Pose, Side, Triple } from '../../body/skeleton.ts';
 
-/**
- * The skeleton is a flat list of rigid frames, solved from where the hands and feet should be. That
- * keeps feet planted while the body breathes and sways above them, in every pose.
- */
-export const BONES = [
-  'pelvis',
-  'chest',
-  'head',
-  'skull',
-  'armL',
-  'foreL',
-  'handL',
-  'armR',
-  'foreR',
-  'handR',
-  'thighL',
-  'shinL',
-  'footL',
-  'thighR',
-  'shinR',
-  'footR',
-  /** Does not move; whatever the person sits on hangs from it. */
-  'seat',
-  /** The front of the boot, which stays on the ground while the heel rises. */
-  'toeL',
-  'toeR',
-] as const;
-export type BoneName = (typeof BONES)[number];
 export const SIDES: readonly Side[] = ['L', 'R'];
 /** The figure looks along +z, so its own left is +x. */
 export const signOf = (side: Side): 1 | -1 => (side === 'L' ? 1 : -1);
@@ -43,7 +17,6 @@ const vector = (value: Triple): Vector3 => new Vector3(...value);
 const turnOf = ([x, y, z]: Triple): Quaternion =>
   new Quaternion().setFromEuler(new Euler(x, y, z, 'YXZ'));
 const ONE = new Vector3(1, 1, 1);
-const UP = new Vector3(0, 1, 0);
 
 /** A frame at `origin` whose y axis is `up` and whose z axis leans toward `front`. */
 export function frameFrom(origin: Vector3, up: Vector3, front: Vector3): Matrix4 {
@@ -88,64 +61,16 @@ export function thighFrame(
   return frameFrom(hip, hip.clone().sub(knee), pole);
 }
 
-export function solvePose(pose: Pose): Frames {
-  const pelvisTurn = turnOf(pose.pelvisTurn);
-  const chestTurn = turnOf(pose.chestTurn);
-  const pelvis = vector(pose.pelvis);
-  const waist = pelvis.clone().add(new Vector3(0, SIZE.waistUp, 0).applyQuaternion(pelvisTurn));
-  const inChest = (x: number, y: number, z: number): Vector3 =>
-    new Vector3(x, y, z).applyQuaternion(chestTurn).add(waist);
-
-  const frames = {
-    pelvis: new Matrix4().compose(pelvis, pelvisTurn, ONE),
-    chest: new Matrix4().compose(
-      waist,
-      chestTurn,
-      new Vector3(1 + pose.breath * 0.5, 1 + pose.breath * 0.25, 1 + pose.breath),
-    ),
-    seat: new Matrix4(),
-  } as Frames;
-  // The helmet is locked to the collar and can only turn on it. The head nods inside.
-  const toChest = chestTurn.clone().invert();
-  const look = new Vector3(0, 0, 1).applyQuaternion(turnOf(pose.headTurn)).applyQuaternion(toChest);
-  const onCollar = new Quaternion().setFromAxisAngle(UP, Math.atan2(look.x, look.z) * 0.9);
-  const helmetTurn = chestTurn.clone().multiply(onCollar);
-  const collar = inChest(0, SIZE.neckUp, 0.004);
-  frames.head = new Matrix4().compose(collar, helmetTurn, ONE);
-  frames.skull = new Matrix4().compose(
-    new Vector3(0, SIZE.napeUp, 0).applyQuaternion(helmetTurn).add(collar),
-    helmetTurn.clone().slerp(turnOf(pose.headTurn), 0.8),
-    ONE,
-  );
-
-  for (const side of SIDES) {
-    const sign = signOf(side);
-    const arm = pose.arms[side];
-    const shoulder = inChest(sign * SIZE.shoulderHalf, SIZE.shoulderUp, -0.008);
-    const armPole = vector(arm.pole);
-    const elbow = bend(shoulder, vector(arm.wrist), SIZE.upperArm, SIZE.foreArm, armPole);
-    const wrist = elbow
-      .clone()
-      .add(vector(arm.wrist).sub(elbow).normalize().multiplyScalar(SIZE.foreArm));
-    frames[`arm${side}`] = frameFrom(shoulder, shoulder.clone().sub(elbow), armPole);
-    frames[`fore${side}`] = frameFrom(elbow, elbow.clone().sub(wrist), armPole);
-    frames[`hand${side}`] = frameFrom(wrist, vector(arm.fingers).negate(), vector(arm.back));
-
-    const leg = pose.legs[side];
-    const legPole = vector(leg.pole);
-    const ankle = vector(leg.ankle);
-    const thigh = thighFrame(pose, side);
-    const knee = new Vector3(0, -SIZE.thigh, 0).applyMatrix4(thigh);
-    frames[`thigh${side}`] = thigh;
-    frames[`shin${side}`] = frameFrom(knee, knee.clone().sub(ankle), legPole);
-    frames[`foot${side}`] = new Matrix4().compose(
-      ankle,
-      new Quaternion().setFromEuler(new Euler(-leg.pitch, leg.yaw, 0, 'YXZ')),
-      ONE,
-    );
-    const toe = new Matrix4().makeRotationX(-(leg.toe ?? 0));
-    toe.setPosition(0, -SIZE.ankle, SIZE.ball);
-    frames[`toe${side}`] = frames[`foot${side}`].clone().multiply(toe);
-  }
-  return frames;
+/** The same frames as `solveBones` writes, as matrices with names. */
+export function solvePose(pose: Pose, stature: Stature = GROWN): Frames {
+  const numbers = solveBones(pose, new Float64Array(BONE_NUMBERS), 0, stature);
+  return Object.fromEntries(
+    BONES.map((name, bone) => {
+      const matrix = new Matrix4();
+      for (let row = 0; row < 3; row += 1)
+        for (let column = 0; column < 4; column += 1)
+          matrix.elements[column * 4 + row] = numbers[bone * 12 + row * 4 + column]!;
+      return [name, matrix];
+    }),
+  ) as Frames;
 }

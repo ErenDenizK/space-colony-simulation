@@ -2,10 +2,10 @@ import { type BufferGeometry, Vector3 } from 'three';
 import type { Footing } from '../../contract';
 import { PALETTE } from '../../kit/palette';
 import { clamp01, gridSurface, lerp, type PartBin, smoothstep } from '../../kit/shapes';
-import { ballastBag, boxLoop, contactShade, type GroundAt } from '../../kit/soft-parts';
+import { boxLoop, contactShade, type GroundAt } from '../../kit/soft-parts';
+import { addBag } from './bags';
 import { addBlocks } from './blocks';
 import { BAY_METERS, type Hull, NECK_METERS } from './form';
-import { TrimmingBin } from './trim';
 
 const FRONT_METERS = 2.42;
 const BACK_METERS = -1.86;
@@ -62,20 +62,20 @@ function addBank(parts: PartBin, hull: Hull): GroundAt {
     }
   };
   const bend = (x: number, z: number, from: number, to: number): void => {
-    for (let i = 1; i < 8; i += 1) {
-      const angle = lerp(from, to, i / 8);
+    for (let i = 1; i < 5; i += 1) {
+      const angle = lerp(from, to, i / 5);
       const out = new Vector3(Math.cos(angle), 0, Math.sin(angle));
       stations.push({ at: new Vector3(x, 0, z).addScaledVector(out, corner), out });
     }
   };
-  const long = hull.bays * 5 + 6;
+  const long = hull.bays * 2 + 3;
   const at = (x: number, z: number): Vector3 => new Vector3(x, 0, z);
   line(at(right, FRONT_METERS), at(left + corner, FRONT_METERS), at(0, 1), long);
   bend(left + corner, FRONT_METERS - corner, Math.PI / 2, Math.PI);
-  line(at(left, FRONT_METERS - corner), at(left, BACK_METERS + corner), at(-1, 0), 14);
+  line(at(left, FRONT_METERS - corner), at(left, BACK_METERS + corner), at(-1, 0), 6);
   bend(left + corner, BACK_METERS + corner, Math.PI, Math.PI * 1.5);
   line(at(left + corner, BACK_METERS), at(right, BACK_METERS), at(0, -1), long);
-  const rings = 11;
+  const rings = 7;
   const rows = Array.from({ length: rings + 1 }, (_, ring) => {
     const u = (ring / rings) ** 1.3;
     return stations.map(({ at: from, out }) => {
@@ -116,13 +116,7 @@ function smooth(
  * Each strap runs down over the back of one bag and presses it into the ground, so the bags lie
  * under the straps and not between them. They were filled by hand: no two are equally long or full.
  */
-function addBags(
-  parts: PartBin,
-  hull: Hull,
-  footing: Footing,
-  random: () => number,
-  groundAt?: GroundAt,
-): void {
+function addBags(parts: PartBin, hull: Hull, random: () => number, groundAt: GroundAt): void {
   const straps = hull.straps.slice(0, -1);
   const jitter = (by: number): number => (random() - 0.5) * 2 * by;
   // Places where one bag ends and the next begins. The outer two reach to the crate and the hoop.
@@ -138,26 +132,15 @@ function addBags(
       return new Vector3(hull.crateBack - at, -0.045, lerp(2.02, 2.34, along) + aside);
     };
     const long = to - from;
-    // The back of a bag and its collar lie against the rail, and its belly lies in the soil.
-    const outOfSight = new TrimmingBin(parts, ({ x, y, z }, group) => {
-      const behind = z - place(hull.crateBack - x, 0).z;
-      if (group !== 'canvas') return behind < -0.1;
-      return (behind < -0.1 && y < 0.24) || y < (groundAt?.(x, z) ?? 0) - 0.01;
-    });
-    ballastBag(outOfSight, footing, {
+    addBag(parts, {
       from: place(from, jitter(0.025)),
       to: place(to, jitter(0.025)),
-      outward: new Vector3(0, 0, 1),
-      depthMeters: 0.56 + random() * 0.07,
+      depth: 0.56 + random() * 0.07,
       // What a short bag lacks in length it has in height.
-      heightMeters: 0.365 + (1.05 - long) * 0.1 + random() * 0.05,
-      presses: [(a - from) / long],
-      pressMeters: 0.05,
-      detail: 0.5,
-      collarReachMeters: 0.12,
-      tone: 0.92 + random() * 0.13,
-      seed: random() * 9,
-      ...(groundAt && { groundAt }),
+      height: 0.39 + (1.05 - long) * 0.1 + random() * 0.05,
+      press: (a - from) / long,
+      tone: 0.74 + random() * 0.3,
+      groundAt,
     });
   });
 }
@@ -204,5 +187,5 @@ export function addGround(
     ...(groundAt && { groundAt }),
   });
   if (footing === 'ice' && groundAt) addBlocks(parts, hull, random, groundAt);
-  else addBags(parts, hull, footing, random, groundAt);
+  else if (groundAt) addBags(parts, hull, random, groundAt);
 }

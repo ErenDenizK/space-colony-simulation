@@ -19,6 +19,12 @@ export function ease(share: number): number {
   return t * t * t * (t * (t * 6 - 15) + 10);
 }
 
+/** How far a hand leaves the straight line between two places: 1 halfway, and nothing at both ends. */
+export function detour(share: number): number {
+  const t = clamp(share, 0, 1);
+  return 16 * t * t * (1 - t) * (1 - t);
+}
+
 /** Rises from `from` on, and is back at 0 at `to`. Both ways are hurried if the time is short. */
 export function during(time: number, from: number, to: number, rise: number, fall: number): number {
   if (time <= from || time >= to) return 0;
@@ -64,9 +70,13 @@ export function slotAt(time: number, beat: number, seed: number): Slot {
   return { index, start, seconds: border(index + 1, beat, seed) - start, into: time - start };
 }
 
-/** Whatever hangs swings on after a push, in the beat that the weight gives it. */
+/**
+ * Whatever hangs swings on after a push, in the beat that the weight gives it. The push itself takes
+ * a third of a beat, for nothing starts at full speed.
+ */
 export function swing(since: number, beatSeconds: number, damping = 0.16): number {
   if (since <= 0) return 0;
   const angle = (since / beatSeconds) * Math.PI * 2;
-  return Math.exp(-damping * angle) * Math.sin(angle);
+  if (angle * damping > 9) return 0;
+  return Math.exp(-damping * angle) * Math.sin(angle) * ease(since / (0.35 * beatSeconds));
 }

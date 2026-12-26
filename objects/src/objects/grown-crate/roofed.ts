@@ -1,289 +1,61 @@
 import type { Vector3 } from 'three';
 import { blend, PALETTE, shade } from '../../kit/palette';
 import { clamp01, gridSurface, lerp, rod, rope, smoothstep, softBox } from '../../kit/shapes';
-import { contactShade, boxLoop } from '../../kit/soft-parts';
 import {
   bamboo,
   cord,
   crateBox,
   jar,
   lash,
-  slack,
+  post,
   stone,
+  SUNK_METERS,
   facing,
   TINT,
+  toward,
   uneven,
+  UP,
   v3,
   vary,
   woven,
 } from './make';
+import { buildFly, frontPosts, standing } from './fly';
 import { addPatches } from './mending';
 import { range } from './mound';
-import { RIGHT, type Site, spineTop } from './site';
+import { RAISED, RIGHT, type Site, spineTop } from './site';
 import { bench } from './walls';
 
 /**
  * Worlds with air as thick as on Earth, or thicker. Nothing falls from this sky but rain, but the
- * wind works on the cloth day and night, and wet cloth rots. So the house gets a roof, first in a
- * hurry and then for good, and people begin to live under its edge.
+ * wind works on the cloth day and night, and wet cloth rots. So the house gets a second roof, first
+ * in a hurry, as in `fly.ts`, and then for good, and people begin to live under its edge.
  */
-
-/** Dark spot under whatever stands on the ground. */
-function standing({ parts }: Site, x: number, z: number, size: number): void {
-  contactShade(parts, boxLoop(v3(x, 0, z), size, size), {
-    reachMeters: 0.1,
-    strength: 0.55,
-    detail: 0.2,
-    steps: 2,
-  });
-}
-
-/** Posts along the front stand where nobody looks through: beside the window, never before it. */
-function frontPosts({ form, windowX }: Site, left: number, right: number): number[] {
-  const small = form.smallWindow;
-  return [left, windowX - 1.55, windowX + 1.55, right].filter(
-    (x, i, all) =>
-      (!small || Math.abs(x - small.center.x) > small.width / 2 + 0.16) &&
-      all.every((other, k) => k >= i || Math.abs(other - x) > 0.6),
-  );
-}
-
-// --- About eight years after the landing ---
-
-const PIECES = [
-  PALETTE.ballast,
-  blend(PALETTE.canvas, PALETTE.canvasSoil, 0.3),
-  blend(PALETTE.ink, PALETTE.canvas, 0.3),
-  blend(PALETTE.shell, PALETTE.canvas, 0.25),
-  blend(PALETTE.accent, PALETTE.canvas, 0.4),
-  blend(PALETTE.webbing, PALETTE.canvas, 0.25),
-] as const;
-
-/** A second roof of old cloth over the ridge, on poles, with air between it and the house. */
-function buildFly(site: Site): void {
-  const { parts, form, endX, random, between } = site;
-  const [left, right] = [endX - 1.45, 3.02];
-  const width = right - left;
-  const front = { z: 3.05, y: 2.98 };
-  const back = { z: -3.05, y: 2.35 };
-  const ridgeY = (x: number): number =>
-    spineTop(form, Math.max(x, endX - 0.95)) + 0.42 + 0.1 * smoothstep(right - 2, right, x);
-  const posts = frontPosts(site, left + 0.12, right - 0.08);
-  const backPosts = range(left + 0.12, right - 0.1, Math.max(3, Math.round(width / 2.4)));
-  /** 0 at a post, 1 midway between two. */
-  const away = (x: number, list: readonly number[]): number => {
-    const next = list.findIndex((p) => p >= x);
-    if (next <= 0) return 0;
-    const [a, b] = [list[next - 1]!, list[next]!];
-    return Math.sin((Math.PI * (x - a)) / (b - a)) * Math.min(1, (b - a) / 2.6);
-  };
-  /** `v` runs from the front edge (-1) over the ridge (0) to the back edge (1). */
-  const at = (x: number, v: number): Vector3 => {
-    const edge = v < 0 ? front : back;
-    const q = Math.abs(v);
-    const slackness = away(x, v < 0 ? posts : backPosts);
-    // Between two posts the edge draws in and hangs, and the middle of each side sags a little.
-    const z = edge.z * q * (1 - 0.075 * slackness * q ** 3);
-    const belly = 0.13 * Math.sin(Math.PI * q) + 0.1 * slackness * q ** 2;
-    const y = lerp(ridgeY(x), edge.y, q ** 0.94) - belly + 0.02 * uneven(x, 0, z, 0.8, 4);
-    return v3(x, y, z);
-  };
-
-  // Strips of whatever cloth there was, each lapped over the next like shingles.
-  const strips: { from: number; to: number }[] = [];
-  for (let x = left; x < right - 0.01;) {
-    let to = x + between(0.95, 1.75);
-    if (right - to < 0.7) to = right;
-    strips.push({ from: x, to });
-    x = to;
-  }
-  const first = Math.floor(random() * PIECES.length);
-  const vs = [
-    -1, -0.97, -0.85, -0.7, -0.52, -0.34, -0.16, -0.05, 0, 0.05, 0.16, 0.34, 0.52, 0.7, 0.85, 0.97,
-    1,
-  ];
-  strips.forEach(({ from, to }, i) => {
-    const tint = PIECES[(first + i * (i % 2 === 0 ? 1 : 2)) % PIECES.length]!;
-    const lift = (i % 2) * 0.02;
-    const xs = range(
-      from - 0.04,
-      Math.min(right, to + 0.04),
-      Math.max(4, Math.round((to - from) / 0.24)),
-    );
-    parts.add(
-      'cloth',
-      gridSurface(xs.map((x) => vs.map((v) => at(x, v).add(v3(0, lift, 0))))),
-      (p) =>
-        // Rain has run down it for years, and dust has gone with the rain.
-        shade(tint, 0.92 + 0.1 * uneven(p.x * 3, p.y * 0.4, p.z * 0.4, 0.9, i)),
-    );
-    if (i === 0) return;
-    for (const [a, b] of [
-      [-1, 0],
-      [0, 1],
-    ] as const)
-      parts.add(
-        'cloth',
-        rope(
-          range(a, b, 9).map((v) => at(from, v).add(v3(0, 0.026, 0))),
-          0.012,
-          4,
-        ),
-        PALETTE.webbing,
-      );
-  });
-  // Sheet metal where the cloth has torn out: panels from the hold, tied down through their holes.
-  for (const [x, v0, v1, tint] of [
-    [left + width * 0.3, -0.72, -0.34, PALETTE.shell],
-    [left + width * 0.68, -0.5, -0.12, PALETTE.shellInside],
-    [left + width * 0.55, 0.3, 0.78, PALETTE.shell],
-  ] as const) {
-    const half = between(0.42, 0.62);
-    const columns = range(-half, half, 12);
-    const plate = (lift: number): Vector3[][] =>
-      columns.map((dx, i) =>
-        [v0, (v0 + v1) / 2, v1].map((v) =>
-          at(x + dx, v).add(v3(0, 0.055 + lift + (i % 2) * 0.022, 0)),
-        ),
-      );
-    parts.add('hard', gridSurface(plate(0)), tint);
-    for (const v of [v0 + 0.05 * Math.sign(v1 - v0), v1 - 0.05 * Math.sign(v1 - v0)])
-      cord(
-        parts,
-        range(x - half - 0.2, x + half + 0.2, 4).map((px) => at(px, v).add(v3(0, 0.09, 0))),
-        0.008,
-      );
-  }
-  // Edge ropes, posts, and guys.
-  for (const v of [-1, 1])
-    cord(
-      parts,
-      range(left, right, 40).map((x) => at(x, v)),
-      0.014,
-      PALETTE.rope,
-    );
-  for (const x of [left, right])
-    cord(
-      parts,
-      vs.map((v) => at(x, v)),
-      0.014,
-      PALETTE.rope,
-    );
-  for (const [list, edge] of [
-    [posts, front],
-    [backPosts, back],
-  ] as const)
-    for (const [i, x] of list.entries()) {
-      const out = Math.sign(edge.z);
-      const top = v3(x, edge.y + 0.14, edge.z + out * 0.02);
-      bamboo(parts, v3(x + 0.02 * out, -0.05, edge.z + out * 0.12), top, 0.042);
-      lash(parts, top.clone().add(v3(0, -0.1, 0)), v3(0, 1, 0), 0.055);
-      const aside = i === 0 ? -0.5 : i === list.length - 1 ? 0.12 : x < site.windowX ? -0.3 : 0.3;
-      const peg = v3(x + aside, 0.02, edge.z + out * 1.0);
-      cord(parts, slack(top.clone().add(v3(0, -0.06, 0)), peg, 0.02, 3), 0.008);
-      parts.add(
-        'hard',
-        rod(
-          peg.clone().add(v3(0, -0.06, -0.05 * out)),
-          peg.clone().add(v3(0, 0.12, 0.05 * out)),
-          0.014,
-          5,
-        ),
-        PALETTE.woodDark,
-      );
-      standing(site, x + 0.02 * out, edge.z + out * 0.12, 0.09);
-    }
-  // The pole under the ridge, on crutches that stand on the spine.
-  const ridge = range(left - 0.12, right + 0.1, 12).map((x) => v3(x, ridgeY(x) - 0.05, 0));
-  parts.add('hard', rope(ridge, 0.045, 7), TINT.bamboo);
-  for (const x of form.straps.slice(1).map((t) => form.shiftAlong(t, 4) + 0.16))
-    for (const side of [-1, 1])
-      parts.add(
-        'hard',
-        rod(
-          v3(x + side * 0.02, spineTop(form, x) - 0.2, side * 0.11),
-          v3(x, ridgeY(x) - 0.04, -side * 0.05),
-          0.024,
-          6,
-        ),
-        TINT.bambooOld,
-      );
-
-  buildWindbreak(site, endX - 2.12);
-}
-
-/** A fence on the side where the wind meets the house: poles, old cloth, and lids of crates. */
-function buildWindbreak(site: Site, x: number): void {
-  const { parts, random, between } = site;
-  const stops = range(-3.4, 2.5, 5);
-  const top = (z: number): number => 1.75 + 0.12 * Math.sin(z * 2.3);
-  const lean = 0.16;
-  const at = (z: number, y: number): Vector3 => v3(x + lean * (y / 1.8), y, z);
-  for (const z of stops) {
-    bamboo(parts, at(z, -0.06), at(z, top(z) + between(0.08, 0.3)), 0.04);
-    // A strut on the lee side carries the push.
-    parts.add(
-      'hard',
-      rod(at(z, top(z) * 0.72), v3(x + 0.72, 0, z + 0.05), 0.024, 6),
-      TINT.bambooOld,
-    );
-    standing(site, x, z, 0.09);
-  }
-  for (let i = 0; i + 1 < stops.length; i += 1) {
-    const [a, b] = [stops[i]!, stops[i + 1]!];
-    const kind = i % 3;
-    if (kind === 1) {
-      woven(parts, at(a + 0.03, 0.08), v3(0, 0, b - a - 0.06), v3(lean * 0.86, 1.52, 0), {
-        seed: i,
-      });
-      continue;
-    }
-    if (kind === 2) {
-      for (const [k, y] of [0.42, 1.2].entries()) {
-        const middle = at((a + b) / 2, y);
-        parts.add(
-          'hard',
-          softBox([0.05, 0.74, b - a - 0.05], middle.toArray(), 0.03, [0, 0, -lean / 1.8]),
-          k === 0 ? PALETTE.shell : PALETTE.shellInside,
-        );
-      }
-      continue;
-    }
-    // Cloth fills with wind like a sail, and is laced to its poles.
-    const tint = PIECES[Math.floor(random() * PIECES.length)]!;
-    parts.add(
-      'cloth',
-      gridSurface(
-        range(0, 1, 8).map((u) =>
-          range(0, 1, 7).map((v) => {
-            const p = at(lerp(a + 0.05, b - 0.05, u), lerp(0.1, top(lerp(a, b, u)) - 0.06, v));
-            return p.add(v3(0.17 * Math.sin(Math.PI * u) * Math.sin(Math.PI * v) ** 0.7, 0, 0));
-          }),
-        ),
-      ),
-      tint,
-    );
-    for (const z of [a, b])
-      for (let k = 0; k < 6; k += 1) lash(parts, at(z, 0.2 + k * 0.28), v3(0, 1, 0), 0.043);
-  }
-}
-
-// --- About thirty-five years after the landing ---
 
 interface RoofPlan {
   left: number;
   right: number;
-  /** Where the eave steps back, so that the hood over the door can stay open. */
+  /** Where the eave at the back steps up, so that the radiator beside it can stay open. */
   step: number;
-  front: { z: number; y: number };
-  back: { z: number; y: number };
+  /** The eaves: how far out they lie, and how high. */
+  front: (x: number) => Edge;
+  back: Edge;
+}
+interface Edge {
+  z: number;
+  y: number;
 }
 type RoofAt = (x: number, share: number, side: 1 | -1) => Vector3;
+
+const edgeOf = (plan: RoofPlan, x: number, side: number): Edge =>
+  side === 1 ? plan.front(x) : plan.back;
+/** The share of the slope that is covered at a place. */
+const coveredAt = (plan: RoofPlan, x: number, side: number): number =>
+  side === -1 && x > plan.step ? 2 / 3 : 1;
 
 function roofSurface({ form, endX }: Site, plan: RoofPlan): RoofAt {
   const high = Math.max(5.95, spineTop(form, endX - 0.95) + 0.36);
   return (x, share, side) => {
-    const edge = side === 1 ? plan.front : plan.back;
+    const edge = edgeOf(plan, x, side);
     const along = clamp01((x - plan.left) / (plan.right - plan.left));
     // A straight ridge would lie on the spine in the middle, so this one follows it with a sag.
     const ridge = lerp(high, 4.42, along) - 0.16 * Math.sin(Math.PI * along);
@@ -300,18 +72,22 @@ function addTiles(site: Site, plan: RoofPlan, at: RoofAt): void {
   const columns = Math.round((plan.right - plan.left) / pitch);
   const wide = (plan.right - plan.left) / columns;
   const across = [
-    [0, 0.012],
-    [0.22, 0.048],
-    [0.44, 0.03],
-    [0.72, -0.008],
-    [1.1, 0.02],
+    [0, 0.008],
+    [0.28, 0.05],
+    [0.66, -0.008],
+    [1.1, 0.022],
   ] as const;
   for (const side of [1, -1] as const)
     for (let column = 0; column < columns; column += 1) {
       const x = plan.left + column * wide;
-      const last = x + wide / 2 > plan.step ? 8 : courses;
+      const last = Math.round(courses * coveredAt(plan, x + wide / 2, side));
       for (let course = 0; course < last; course += 1) {
-        const [upper, lower] = [course / courses, (course + 1.16) / courses];
+        // A tile begins where the nose of the one above ends. What lies hidden below that one is left
+        // out, so that every corner stands in the light and the field does not fade to black.
+        const [upper, lower] = [
+          course === 0 ? 0 : (course + 0.16) / courses,
+          (course + 1.16) / courses,
+        ];
         const slip = between(-0.012, 0.012);
         const tilt = between(-0.006, 0.01);
         const row = (share: number, lift: number): Vector3[] =>
@@ -319,7 +95,7 @@ function addTiles(site: Site, plan: RoofPlan, at: RoofAt): void {
             const p = at(x + dx * wide, Math.min(share, last / courses + 0.02), side);
             return p.add(v3(slip, y + lift, 0));
           });
-        const rows = [row(upper, 0.006), row(lower, 0.036 + tilt), row(lower, 0.012 + tilt)];
+        const nose = row(lower, 0.044 + tilt);
         // Fired in many batches, and gray with lichen where the rain runs longest.
         const batch = blend(
           TINT.tile,
@@ -328,7 +104,12 @@ function addTiles(site: Site, plan: RoofPlan, at: RoofAt): void {
         );
         const old = smoothstep(0.25, 1, uneven(x, course * 0.3, side, 1.6, 5) + 0.35);
         const tint = vary(blend(batch, PALETTE.shell, 0.42 * old * random()), random, 0.13);
-        parts.add('hard', gridSurface(rows, { flip: side === -1 }), tint);
+        parts.add('hard', toward(gridSurface([row(upper, 0.012), nose]), UP), tint);
+        parts.add(
+          'hard',
+          toward(gridSurface([nose, row(lower, 0.008)]), v3(0, 0, side)),
+          shade(tint, 0.8),
+        );
       }
     }
   // Round tiles close the ridge.
@@ -341,7 +122,10 @@ function addTiles(site: Site, plan: RoofPlan, at: RoofAt): void {
       );
     parts.add(
       'hard',
-      gridSurface([arc(a!, 0.105, -0.02), arc(Math.min(b!, plan.right + 0.03), 0.125, -0.005)]),
+      toward(
+        gridSurface([arc(a!, 0.105, -0.02), arc(Math.min(b!, plan.right + 0.03), 0.125, -0.005)]),
+        UP,
+      ),
       vary(blend(TINT.tile, PALETTE.shell, 0.4 * random()), random, 0.12),
     );
   }
@@ -352,39 +136,53 @@ function addRoofFrame(site: Site, plan: RoofPlan, at: RoofAt): void {
   const { parts, endX } = site;
   const share = 0.955;
   for (const side of [1, -1] as const) {
-    const edge = side === 1 ? plan.front : plan.back;
-    const z = edge.z * share;
+    // At the front, the last two stand at the corners of the porch, in line with its screens.
     const posts =
       side === 1
-        ? frontPosts(site, plan.left + 0.3, plan.step - 0.1)
+        ? [...frontPosts(site, plan.left + 0.3, SCREENS.left - 0.3), SCREENS.right]
         : range(plan.left + 0.3, plan.step - 0.1, 4);
-    const y = edge.y - 0.13;
-    bamboo(parts, v3(plan.left - 0.1, y, z), v3(plan.step + 0.06, y, z), 0.062, {
-      tint: TINT.bambooOld,
-    });
+    const beamAt = (x: number): Vector3 => {
+      const edge = edgeOf(plan, x, side);
+      return v3(x, edge.y - 0.13, edge.z * share);
+    };
+    const ends = [
+      plan.left - 0.1,
+      ...posts.slice(1, -1),
+      side === 1 ? plan.right : plan.step + 0.06,
+    ];
+    // One culm from post to post, wherever the eave bends.
+    const joints = side === 1 ? ends : [ends[0]!, ends.at(-1)!];
+    joints
+      .slice(1)
+      .forEach((to, i) =>
+        bamboo(parts, beamAt(joints[i]!), beamAt(to), 0.062, { tint: TINT.bambooOld }),
+      );
     for (const x of posts) {
+      const { y, z } = beamAt(x);
       bamboo(parts, v3(x, 0.1, z), v3(x, y - 0.05, z), 0.06, { sides: 8 });
       lash(parts, v3(x, y - 0.12, z), v3(0, 1, 0), 0.075);
-      // A flat stone keeps the foot out of the wet.
+      // A stone keeps the foot out of the wet. It was set deep.
       parts.add(
         'earth',
-        stone([0.34, 0.2, 0.32], v3(x, 0.02, z), facing(v3(1, 0, x)), site.random),
+        stone(
+          [0.34, 0.2 + SUNK_METERS, 0.32],
+          v3(x, 0.12 - (0.2 + SUNK_METERS) / 2, z),
+          facing(v3(1, 0, x)),
+          site.random,
+        ),
         TINT.stone,
       );
       for (const dx of [-1, 1]) {
-        if (x + dx * 0.5 > plan.step || x + dx * 0.5 < plan.left) continue;
-        parts.add(
-          'hard',
-          rod(v3(x, y - 0.52, z), v3(x + dx * 0.46, y - 0.03, z), 0.026, 6),
-          TINT.bamboo,
-        );
+        if (x + dx * 0.5 > ends.at(-1)! || x + dx * 0.5 < plan.left) continue;
+        const high = beamAt(x + dx * 0.46);
+        parts.add('hard', rod(v3(x, y - 0.52, z), high.setY(high.y - 0.03), 0.026, 6), TINT.bamboo);
       }
     }
     // Rafters. Only their lower ends show, so only these have knots.
     const count = Math.round((plan.right - plan.left) / 0.62);
     for (let i = 0; i <= count; i += 1) {
       const x = lerp(plan.left + 0.06, plan.right - 0.06, i / count);
-      const end = x > plan.step ? 8 / 12 : 1;
+      const end = coveredAt(plan, x, side);
       const p = (s: number): Vector3 => at(x, s, side).add(v3(0, -0.085, 0));
       bamboo(parts, p(end * 0.5), p(end + 0.012), 0.036, { tint: TINT.bambooOld });
       parts.add('hard', rod(p(0), p(end * 0.5), 0.034, 5), TINT.bambooOld);
@@ -393,22 +191,25 @@ function addRoofFrame(site: Site, plan: RoofPlan, at: RoofAt): void {
     const mat = (from: number, to: number, end: number): void => {
       parts.add(
         'hard',
-        gridSurface(
-          range(from, to, Math.max(2, Math.round((to - from) / 0.5))).map((x) =>
-            [0, 0.33, 0.67, 1].map((s) => at(x, s * end, side).add(v3(0, -0.035, 0))),
+        toward(
+          gridSurface(
+            range(from, to, Math.max(2, Math.round((to - from) / 0.5))).map((x) =>
+              [0, 0.33, 0.67, 1].map((s) => at(x, s * end, side).add(v3(0, -0.035, 0))),
+            ),
           ),
+          v3(0, -1, 0),
         ),
         (p) => shade(TINT.reedDark, 0.9 + 0.12 * Math.sin(p.x * 9)),
       );
     };
     mat(plan.left + 0.02, plan.step, 0.985);
-    mat(plan.step, plan.right - 0.02, 8 / 12 - 0.01);
+    mat(plan.step, plan.right - 0.02, coveredAt(plan, plan.right, side) - 0.012);
   }
   const ridge = [plan.left - 0.08, plan.right + 0.02].map((x) => at(x, 0, 1).add(v3(0, -0.13, 0)));
   bamboo(parts, ridge[0]!, ridge[1]!, 0.055, { tint: TINT.bambooOld });
   // What carries the ridge: a tall post at the end, and a short one on the roof of the crate.
   const x = endX - 1.52;
-  bamboo(parts, v3(x, 0.1, 0), at(x, 0, 1).add(v3(0, -0.17, 0)), 0.07, { sides: 8 });
+  post(parts, v3(x, 0, 0), at(x, 0, 1).add(v3(0, -0.17, 0)), 0.07, { sides: 8 });
   for (const side of [-1, 1])
     parts.add(
       'hard',
@@ -419,25 +220,25 @@ function addRoofFrame(site: Site, plan: RoofPlan, at: RoofAt): void {
     bamboo(parts, v3(px, 3.2, 0.12), at(px, 0, 1).add(v3(0, -0.15, 0)), 0.045);
 }
 
-/** Half a culm under the eave leads the rain to the jars beside the kitchen. */
+/** Half a culm under the eave leads the rain from the porch to the jars beside the kitchen. */
 function addGutter(site: Site, plan: RoofPlan): void {
   const { parts, endX, random } = site;
-  const z = plan.front.z + 0.05;
-  const [from, to] = [plan.step + 0.02, plan.left + 0.08];
-  const y = (x: number): number =>
-    lerp(plan.front.y - 0.02, plan.front.y - 0.13, (from - x) / (from - to));
+  const [from, to] = [plan.right - 0.04, plan.left + 0.08];
+  const y = (x: number): number => plan.front(x).y - lerp(0.02, 0.13, (from - x) / (from - to));
+  const outAt = (x: number): number => plan.front(x).z + 0.05;
   const trough = (radius: number): Vector3[][] =>
-    range(from, to, 14).map((x) =>
+    range(from, to, 16).map((x) =>
       range(Math.PI, Math.PI * 2, 6).map((angle) =>
-        v3(x, y(x) + Math.sin(angle) * radius, z + Math.cos(angle) * radius),
+        v3(x, y(x) + Math.sin(angle) * radius, outAt(x) + Math.cos(angle) * radius),
       ),
     );
   parts.add('hard', gridSurface(trough(0.062)), TINT.bamboo);
   parts.add('hard', gridSurface(trough(0.05), { flip: true }), TINT.bambooNode);
-  for (const x of range(from - 0.3, to + 0.3, 7))
-    lash(parts, v3(x, y(x) - 0.012, z), v3(1, 0, 0), 0.066);
+  for (const x of range(from - 0.3, to + 0.3, 8))
+    lash(parts, v3(x, y(x) - 0.012, outAt(x)), v3(1, 0, 0), 0.066);
   // A chain of cups, down which the water runs without a splash.
   const spout = to + 0.1;
+  const z = outAt(spout);
   const jarTop = 1.02;
   cord(parts, [v3(spout, y(spout) - 0.05, z), v3(spout, jarTop - 0.1, z)], 0.006, PALETTE.fitting);
   for (let cup = y(spout) - 0.16; cup > jarTop + 0.02; cup -= 0.15) {
@@ -452,21 +253,22 @@ function addGutter(site: Site, plan: RoofPlan): void {
       PALETTE.steel,
     );
   }
-  jar(parts, v3(spout, -0.02, z), 1.02, { tint: TINT.jar });
-  jar(parts, v3(spout + 0.72, -0.02, z - 0.1), 0.82, {
+  // The jars stand on one long slab, clear of the wet ground.
+  parts.add(
+    'earth',
+    softBox([1.98, SUNK_METERS, 0.86], [spout + 0.56, 0.05 - SUNK_METERS / 2, z - 0.02], 0.04),
+    TINT.stoneDark,
+  );
+  jar(parts, v3(spout, 0.03, z), 1.0, { tint: TINT.jar });
+  jar(parts, v3(spout + 0.72, 0.03, z - 0.1), 0.82, {
     tint: blend(TINT.jar, PALETTE.woodDark, 0.35),
     lid: true,
   });
   if (endX + 0.1 > spout + 1.3)
-    jar(parts, v3(spout + 1.25, -0.02, z + 0.06), 0.56, {
+    jar(parts, v3(spout + 1.25, 0.03, z + 0.06), 0.56, {
       tint: blend(TINT.jar, PALETTE.canvasSoil, 0.4),
       lid: random() < 0.5,
     });
-  for (const [dx, size] of [
-    [0, 0.42],
-    [0.72, 0.34],
-  ] as const)
-    standing(site, spout + dx, z, size);
 }
 
 /** Reeds in thick courses, combed downward. Each course shows its cut ends. */
@@ -484,7 +286,10 @@ function addThatch(site: Site, at: (u: number, v: number) => Vector3, columns: n
       );
     parts.add(
       'hard',
-      gridSurface([row(upper, 0.05, 0), row(lower, 0.1, 1), row(lower - 0.03, 0.02, 1)]),
+      toward(
+        gridSurface([row(upper, 0.05, 0), row(lower, 0.1, 1), row(lower - 0.03, 0.02, 1)]),
+        UP,
+      ),
       (_p, _n, index) => {
         const k = index % (columns + 1);
         const isCut = index >= columns + 1;
@@ -511,15 +316,18 @@ function addLeanTo(site: Site): void {
   );
   parts.add(
     'hard',
-    gridSurface(
-      [inner + 0.1, outer - 0.1].map((x) =>
-        [back - 0.16, front + 0.16].map((z) => v3(x, slope(x) + 0.012, z)),
+    toward(
+      gridSurface(
+        [inner + 0.1, outer - 0.1].map((x) =>
+          [back - 0.16, front + 0.16].map((z) => v3(x, slope(x) + 0.012, z)),
+        ),
       ),
+      v3(0, -1, 0),
     ),
     TINT.reedDark,
   );
   for (const z of [back, -0.2, front]) {
-    bamboo(parts, v3(outer, -0.05, z), v3(outer, slope(outer) - 0.02, z), 0.045);
+    post(parts, v3(outer, 0, z), v3(outer, slope(outer) - 0.02, z), 0.045);
     bamboo(
       parts,
       v3(inner + 0.12, slope(inner) - 0.03, z),
@@ -537,7 +345,7 @@ function addLeanTo(site: Site): void {
     v3(outer, slope(outer) - 0.07, front + 0.14),
     0.042,
   );
-  bamboo(parts, v3(inner, -0.05, front), v3(inner, slope(inner) - 0.05, front), 0.045);
+  post(parts, v3(inner, 0, front), v3(inner, slope(inner) - 0.05, front), 0.045);
   // Screens against the wind. The upper half of the long side stays open to let the smoke out.
   woven(parts, v3(outer, 0.06, back + 0.05), v3(0, 0, front - back - 0.1), v3(0, 1.18, 0), {
     stakes: 14,
@@ -548,7 +356,7 @@ function addLeanTo(site: Site): void {
   const middleX = outer + 0.36;
   parts.add('hard', softBox([0.56, 0.05, 2.1], [middleX, top, 0.55], 0.016), PALETTE.wood);
   for (const z of [-0.4, 1.5])
-    parts.add('hard', softBox([0.46, 0.8, 0.07], [middleX, 0.4, z], 0.016), PALETTE.woodDark);
+    parts.add('hard', softBox([0.46, 1.3, 0.07], [middleX, 0.15, z], 0.016), PALETTE.woodDark);
   parts.add('hard', softBox([0.46, 0.035, 1.9], [middleX, 0.32, 0.55], 0.012), PALETTE.woodDark);
   const wares = [TINT.jar, PALETTE.ink, PALETTE.linen, PALETTE.clay, PALETTE.leafDark];
   for (let i = 0; i < 5; i += 1)
@@ -568,7 +376,7 @@ function addLeanTo(site: Site): void {
   const stove = v3(outer + 0.5, 0, -1.2);
   parts.add(
     'earth',
-    softBox([0.72, 0.78, 0.86], [stove.x, 0.38, stove.z], 0.12, [0, 0, 0], 2),
+    softBox([0.72, 1.3, 0.86], [stove.x, 0.12, stove.z], 0.12, [0, 0, 0], 2),
     TINT.earth,
   );
   parts.add(
@@ -636,11 +444,15 @@ function bunch({ parts, random }: Site, at: Vector3, tint: typeof PALETTE.leaf):
   }
 }
 
+/** Lines of the two woven screens beside the porch. */
+const SCREENS = { left: 2.98, right: RIGHT + 0.36 } as const;
+
 /** Mats against wind and glare: one beside the door, one rolled up over the window. */
 function addScreens(site: Site, plan: RoofPlan): void {
   const { parts, windowX, random } = site;
   // Rolled up, high over the window. It comes down when a storm is on its way.
-  const [y, z] = [plan.front.y - 0.3, plan.front.z * 0.955 - 0.13];
+  const eave = plan.front(windowX);
+  const [y, z] = [eave.y - 0.3, eave.z * 0.955 - 0.13];
   const half = 1.18;
   // Its turns do not lie quite even, so the ends are stepped, and every reed shows.
   const turns = 5;
@@ -665,27 +477,21 @@ function addScreens(site: Site, plan: RoofPlan): void {
       rod(v3(windowX + x - 0.02, y, z), v3(windowX + x + 0.02, y, z), 0.101, 12),
       PALETTE.webbing,
     );
-    cord(
-      parts,
-      [v3(windowX + x, y + 0.08, z), v3(windowX + x, plan.front.y - 0.12, z + 0.08)],
-      0.007,
-    );
+    cord(parts, [v3(windowX + x, y + 0.08, z), v3(windowX + x, eave.y - 0.12, z + 0.08)], 0.007);
   }
-  const right = RIGHT + 0.36;
+  const { left: low, right } = SCREENS;
   const run = 2.2;
   for (const [dz, height] of [
     [0, 2.1],
     [run / 2, 2.0],
     [run, 1.72],
   ] as const)
-    bamboo(parts, v3(right, -0.05, 2.1 + dz), v3(right, height, 2.1 + dz), 0.045);
+    post(parts, v3(right, 0, 2.1 + dz), v3(right, height, 2.1 + dz), 0.045);
   woven(parts, v3(right, 0.08, 2.14), v3(0, 0, run / 2 - 0.08), v3(0, 1.86, 0), { seed: 2 });
   woven(parts, v3(right, 0.08, 2.14 + run / 2), v3(0, 0, run / 2 - 0.08), v3(0, 1.5, 0), {
     seed: 7,
   });
-  const low = 2.98;
-  for (const dz of [0, 1.45])
-    bamboo(parts, v3(low, -0.05, 3.1 + dz), v3(low, 1.22, 3.1 + dz), 0.042);
+  for (const dz of [0, 1.45]) post(parts, v3(low, 0, 3.1 + dz), v3(low, 1.22, 3.1 + dz), 0.042);
   woven(parts, v3(low, 0.08, 3.14), v3(0, 0, 1.38), v3(0, 0.98, 0), { seed: 11 });
   bench(
     site,
@@ -698,13 +504,19 @@ function addScreens(site: Site, plan: RoofPlan): void {
 }
 
 function buildRoof(site: Site): void {
-  const { endX } = site;
+  const { endX, household } = site;
   const plan: RoofPlan = {
     left: endX - 1.72,
-    right: RIGHT + 0.22,
+    right: RIGHT + 0.56,
     step: 3.04,
-    front: { z: 3.08, y: 3.02 },
-    back: { z: -3.0, y: 2.84 },
+    // Toward the door the eave swings out and up, so that one steps from the lock under a roof. The
+    // rain runs along it the other way, to the jars.
+    front: (x) => {
+      const porch = smoothstep(0.5, 3.1, x);
+      return { z: 3.1 + 0.98 * porch, y: 3.08 + 0.5 * porch };
+    },
+    // It clears the eave of the house, and where that is propped up, it reaches out over the poles.
+    back: household.raised ? { z: RAISED.z - 0.2, y: 3.36 } : { z: -3.14, y: 2.98 },
   };
   const at = roofSurface(site, plan);
   addTiles(site, plan, at);
@@ -712,15 +524,49 @@ function buildRoof(site: Site): void {
   addGutter(site, plan);
   addLeanTo(site);
   addScreens(site, plan);
-  // Flat stones from the door to the kitchen, laid when somebody was tired of the mud.
-  const { parts, random, between } = site;
+  addPath(site, plan);
+}
+
+/**
+ * Trodden soil along the front with flat stones in it, laid when somebody was tired of the mud. The
+ * house stands level and the land does not, so the soil was heaped a little toward its low side.
+ */
+function addPath({ parts, endX, random, between }: Site, { left, right }: RoofPlan): void {
+  const across = [
+    [2.35, 0.03],
+    [3.1, 0.045],
+    [4.05, 0.035],
+    [4.45, -0.03],
+    [4.95, -0.26],
+    [5.45, -0.7],
+  ] as const;
+  const along = [left - 1.1, left - 0.75, left - 0.35, ...range(left, right, 12), right + 0.5];
+  const down = (x: number): number => 0.7 * smoothstep(left - 0.2, left - 1.1, x);
+  parts.add(
+    'ground',
+    toward(
+      gridSurface(
+        along.map((x) =>
+          across.map(([z, y]) =>
+            v3(
+              x,
+              y - down(x) + 0.012 * Math.sin(x * 2.9 + z * 4),
+              z + 0.12 * Math.sin(x * 1.3 + z),
+            ),
+          ),
+        ),
+      ),
+      UP,
+    ),
+    PALETTE.linen,
+  );
   for (let x = 2.5; x > endX - 0.1; x -= between(0.52, 0.66)) {
     const size = between(0.36, 0.5);
     parts.add(
       'earth',
       stone(
-        [size, 0.09, size * 0.78],
-        v3(x, 0.005, 3.62 + 0.12 * Math.sin(x * 2.3)),
+        [size, 0.16, size * 0.78],
+        v3(x, 0.02, 3.62 + 0.12 * Math.sin(x * 2.3)),
         facing(v3(1, 0, between(-0.5, 0.5))),
         random,
       ),

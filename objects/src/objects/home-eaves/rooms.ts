@@ -6,12 +6,15 @@ import {
   SphereGeometry,
   Vector3,
 } from 'three';
-import type { HomeDescription } from '../../homes/description';
 import { blend, PALETTE, shade } from '../../kit/palette';
 import { gridSurface, lerp, rod, rope, softBox, turned } from '../../kit/shapes';
 import { addStool } from '../house/room';
-import { byWeight, type Form, type House } from './form';
-import { cane, type Hole, holeOf, lashing, sheet, ticks } from './shapes';
+import { byWeight, type House } from './form';
+import { berthLampOf, nicheOf, plantOf, planRoom, type RoomPlan } from './room-plan';
+import { addBoards, addCabinShell, addSweepShell, print } from './room-shell';
+import { addStoveRoom } from './room-stove';
+import { addWorkshop } from './room-workshop';
+import { cane, sheet, ticks } from './shapes';
 import { addCushion, addMattress, addRadio, at, book, drape, mug, plant, pot } from './things';
 import {
   addBread,
@@ -23,151 +26,24 @@ import {
   bowl,
 } from './made-here';
 import { BIRCH, CANE, CORD, FIRED, REED_NEW, SAGE, TILE, vary } from './tints';
-import { basket, wallTone } from './walls';
+import { basket } from './things-outside';
+import { wallTone } from './walls';
 
-type Stand = HomeDescription['stands'][number];
+export { planRoom, type RoomPlan };
 
-/** Places that the lamps, the people, and the furniture share. */
-export interface RoomPlan {
-  table: { x: number; z: number; high: number };
-  lamp: Vector3;
-  /** All lamps in the living room, the one over the table first. */
-  lamps: Vector3[];
-  stands: Stand[];
+/** Furnishes the room behind the large window. */
+export function addRoom(house: House, plan: RoomPlan): void {
+  const { isBorn, isOther } = house.form.wishes;
+  if (isBorn) (isOther ? addStoveRoom : addBowRoom)(house, plan);
+  else (isOther ? addWorkshop : addKitchenRoom)(house, plan);
 }
-
-export function planRoom(form: Form): RoomPlan {
-  const { window, floor, room, wishes } = form;
-  const w = window.x;
-  const stand = (x: number, z: number, heading: number, more: Partial<Stand> = {}): Stand => ({
-    at: [x, floor, z],
-    heading,
-    seated: false,
-    ...more,
-  });
-  if (!wishes.isBorn) {
-    const table = { x: w - 0.2, z: -0.42, high: 0.74 };
-    const lamp = at(table.x + 0.12, floor + 1.92, table.z);
-    return {
-      table,
-      lamp,
-      lamps: [
-        lamp,
-        at(w - 2.35, floor + berthLampOf(form), room.back + 0.13),
-        at(w + 0.9, floor + 1.32, -1.62),
-        at(w + 1.75, floor + 1.7, -0.6),
-        at(w - 0.95, floor + 2.1, 0.45),
-      ],
-      stands: [
-        stand(w - 0.42, 0.62, -0.5, { task: 'plant' }),
-        stand(w - 1.02, -0.32, 0.75, { seated: true }),
-        stand(w + 0.92, -0.32, -0.35, { seated: true }),
-        stand(w + 0.32, 0.5, 0.15, { low: true }),
-        stand(w - 0.25, -1.16, 0.05, { task: 'table' }),
-        stand(w + 0.74, -1.12, -0.1),
-        // Where everything is heavy the bed lies on the floor, and nobody sits on it.
-        ...(wishes.weight < 2 ? [stand(w - 1.3, -1.12, 0.3, { seated: true })] : []),
-      ],
-    };
-  }
-  const table = { x: w - 0.25, z: -0.5, high: 0.74 };
-  const hang = byWeight(wishes, 2.05, 1.95, 1.9);
-  const lamp = at(table.x + 0.1, floor + hang, table.z);
-  const bed = nicheOf(form).y0 - floor;
-  return {
-    table,
-    lamp,
-    lamps: [
-      lamp,
-      at(table.x + 0.42, floor + hang + 0.22, table.z - 0.12),
-      at(table.x - 0.24, floor + hang + 0.3, table.z + 0.1),
-      at(w - 1.9, floor + bed + 0.86, room.back - 0.55),
-      at(w + 1.15, floor + 1.72, room.back + 0.32),
-    ],
-    stands: [
-      stand(plantOf(form) + 0.42, 0.36, -0.55, { task: 'plant' }),
-      stand(w - 1.2, -0.42, 0.85, { seated: true }),
-      stand(w + 0.78, -0.4, -0.4, { seated: true }),
-      stand(w + 0.3, 0.36, 0.15, { low: true }),
-      stand(w - 0.3, -1.22, 0.05, { task: 'table' }),
-      stand(w + 0.42, -1.18, -0.05),
-      // The bench at the wall shows only through a wide window.
-      ...(window.width > 2.4 ? [stand(w - 2.05, -0.66, 0.9, { seated: true })] : []),
-    ],
-  };
-}
-
-/** Height of the light at the berth: below the bunk where one hops up to it. */
-const berthLampOf = ({ wishes }: Form): number => byWeight(wishes, 1.24, 1.72, 1.3);
-
-/** Place of the large plant beside the window of the born. */
-const plantOf = ({ window }: Form): number =>
-  window.x - window.width / 2 + (window.width > 2.4 ? 0.22 : 0.02);
-
-/** What stands on a floor, for the soft shade below it: middle, half sizes, and strength. */
-type Footprint = readonly [x: number, z: number, halfX: number, halfZ: number, dark: number];
-
-/** Boards toward the window, darker where something stands on them. */
-function addBoards(
-  { parts, form, random }: House,
-  color: Color,
-  wide: number,
-  prints: readonly Footprint[],
-): void {
-  const { room, floor } = form;
-  const count = Math.round((room.right - room.left) / wide);
-  const zs = ticks(room.back, room.front, 0.12);
-  for (let i = 0; i < count; i += 1) {
-    const [a, b] = [
-      lerp(room.left, room.right, i / count),
-      lerp(room.left, room.right, (i + 1) / count),
-    ];
-    const own = vary(color, 0.07, random);
-    parts.add(
-      'room',
-      gridSurface(
-        zs.map((z) => [at(a + 0.004, floor, z), at(b - 0.004, floor, z)]),
-        { flip: true },
-      ),
-      (p) =>
-        prints.reduce((tone, [x, z, hx, hz, dark]) => {
-          const away = Math.hypot(
-            Math.max(0, Math.abs(p.x - x) - hx),
-            Math.max(0, Math.abs(p.z - z) - hz),
-          );
-          return shade(tone, 1 - dark * Math.max(0, 1 - away / 0.4) ** 2);
-        }, own),
-    );
-  }
-  parts.add(
-    'room',
-    gridSurface(
-      [
-        [at(room.left, floor - 0.01, room.back), at(room.right, floor - 0.01, room.back)],
-        [at(room.left, floor - 0.01, room.front), at(room.right, floor - 0.01, room.front)],
-      ],
-      { flip: true },
-    ),
-    shade(color, 0.3),
-  );
-}
-
-const print = (x: number, z: number, hx: number, hz: number, dark = 0.55): Footprint => [
-  x,
-  z,
-  hx,
-  hz,
-  dark,
-];
 
 /** The cabin inside: curved lining of the ship, crates for a kitchen, and what fit in one trunk. */
-export function addLandedRoom(house: House, plan: RoomPlan): void {
+function addKitchenRoom(house: House, plan: RoomPlan): void {
   const { parts, form, random } = house;
-  const { room, floor, window, others } = form;
+  const { room, floor, window } = form;
   const w = window.x;
-  const high = floor + 2.4;
   const { table } = plan;
-  const wall = blend(PALETTE.lining, PALETTE.linen, 0.3);
   addBoards(house, shade(BIRCH, 0.82), 0.19, [
     print(table.x, table.z, 0.2, 0.2, 0.5),
     print(w + 0.75, -1.7, 1.3, 0.2, 0.65),
@@ -176,82 +52,30 @@ export function addLandedRoom(house: House, plan: RoomPlan): void {
     print(w + 0.95, -0.35, 0.2, 0.2, 0.5),
     print(w - 1.0, 0.7, 0.1, 0.1, 0.5),
   ]);
-  // One lining from the front wall over the ceiling to the back wall.
-  const holes: Hole[] = [window, ...others].map((o) => holeOf(o, 0.05));
-  const xs = ticks(
-    room.left,
-    room.right,
-    0.45,
-    holes.flatMap(({ x0, x1 }) => [x0, x1]),
-  );
-  const corner = 0.42;
-  const ys = ticks(
-    floor,
-    high - corner,
-    0.3,
-    holes.flatMap(({ y0, y1 }) => [y0, y1]),
-  );
-  const front = ys.map((y): [number, number] => [room.front, y]);
-  const arc = (z: number, from: number): [number, number][] =>
-    Array.from({ length: 7 }, (_, i) => {
-      const angle = from + ((i / 6) * Math.PI) / 2;
-      return [z + Math.cos(angle) * corner, high - corner + Math.sin(angle) * corner];
-    });
-  const section = [
-    ...front.slice(0, -1),
-    ...arc(room.front - corner, 0),
-    ...arc(room.back + corner, Math.PI / 2),
-    [room.back, floor + 1] as [number, number],
-    [room.back, floor] as [number, number],
-  ];
-  parts.add(
-    'room',
-    gridSurface(
-      section.map(([z, y]) => xs.map((x) => at(x, y, z))),
-      {
-        flip: true,
-        keep: (r, c) => {
-          if (r >= front.length - 1) return true;
-          const [x, y] = [(xs[c]! + xs[c + 1]!) / 2, (section[r]![1] + section[r + 1]![1]) / 2];
-          return !holes.some((h) => x > h.x0 && x < h.x1 && y > h.y0 && y < h.y1);
-        },
-      },
-    ),
-    wall,
-  );
-  for (const [x, flip] of [
-    [room.left, false],
-    [room.right, true],
-  ] as const)
-    parts.add(
-      'room',
-      gridSurface(
-        [0, 0.5, 1].map((v) =>
-          ticks(room.back, room.front, 0.5).map((z) => at(x, lerp(floor, high, v), z)),
-        ),
-        { flip: !flip },
-      ),
-      blend(wall, SAGE, 0.35),
-    );
-  // Ribs of the hull, painted like the wall.
-  for (const x of [w - 1.36, w + 1.36, w + 2.9]) {
-    if (x > room.right - 0.1) continue;
-    const rib = section
-      .slice(front.length - 2)
-      .map(([z, y]) =>
-        at(
-          x,
-          Math.min(y, high - 0.02),
-          Math.max(room.back + 0.025, Math.min(room.front - 0.025, z)),
-        ),
-      );
-    parts.add('room', cane(rib, 0.035, 7, 1), blend(SAGE, PALETTE.linen, 0.2));
-  }
+  // Sage up to where hands and boots reach, as in the corridors of the ship.
+  const linen = blend(PALETTE.lining, PALETTE.linen, 0.55);
+  const sage = blend(SAGE, PALETTE.leafDark, 0.12);
+  addCabinShell(house, {
+    from: room.left,
+    to: room.right,
+    windows: [window, ...form.others],
+    ribs: [w - 1.36, w + 1.36, w + 2.9],
+    wall: ({ y }) => (y < floor + 1.05 ? sage : y < floor + 1.1 ? shade(sage, 0.7) : linen),
+  });
+  addSeedRack(house, plan);
+  addCoats(house, form.others[0]!.x + 0.02);
   addShipKitchen(house, w);
   addShelves(house, w);
   addBerth(house, w);
   addRoundTable(house, plan);
   addStool(parts, at(w - 1.02, floor, -0.32), 0.6);
+  addCushion(
+    parts,
+    [0.36, 0.1, 0.34],
+    [w - 1.02, floor + 0.425, -0.32],
+    blend(PALETTE.accent, PALETTE.clay, 0.3),
+    [0, 0.6, 0],
+  );
   addCrewSeat(house, at(w + 0.95, floor, -0.38), -0.35);
 
   // Things at the window: the first tomatoes, a radio that hears the ship, a cat.
@@ -286,7 +110,7 @@ export function addLandedRoom(house: House, plan: RoomPlan): void {
   const { lamp } = plan;
   parts.add(
     'room',
-    rod(at(lamp.x, lamp.y + 0.15, lamp.z), at(lamp.x, high, lamp.z), 0.006, 6),
+    rod(at(lamp.x, lamp.y + 0.15, lamp.z), at(lamp.x, floor + 2.4, lamp.z), 0.006, 6),
     PALETTE.ink,
   );
   parts.add(
@@ -308,6 +132,162 @@ export function addLandedRoom(house: House, plan: RoomPlan): void {
   parts.add(
     'lantern',
     new SphereGeometry(0.06, 16, 12).translate(lamp.x, lamp.y - 0.015, lamp.z),
+    PALETTE.linen,
+  );
+}
+
+/** Coats for a weather that nobody here can go out into without a mask. Seen through the small window. */
+function addCoats({ parts, form }: House, x: number): void {
+  const { floor, room } = form;
+  const z = room.back;
+  const y = floor + 1.72;
+  parts.add('room', softBox([1.05, 0.09, 0.03], [x, y, z + 0.02], 0.01), BIRCH);
+  for (const [i, [long, wide, color]] of (
+    [
+      [0.95, 0.36, blend(PALETTE.accent, PALETTE.clay, 0.2)],
+      [0.72, 0.3, PALETTE.ink],
+      [0.5, 0.22, PALETTE.wool],
+    ] as const
+  ).entries()) {
+    const px = x - 0.34 + i * 0.34;
+    parts.add('room', rod(at(px, y, z), at(px, y + 0.02, z + 0.12), 0.012, 7), PALETTE.steel);
+    const rows = [
+      [0.05, 0.02],
+      [0.5, 0.05],
+      [0.94, 0.1],
+      [1, 0.46],
+      [1.05, long],
+    ].map(([share, down]) =>
+      Array.from({ length: 17 }, (_, k) => {
+        const angle = (k / 16) * Math.PI * 2;
+        const fold = 1 + 0.07 * Math.sin(angle * 5 + i) * Math.min(1, down! * 2);
+        return at(
+          px + Math.cos(angle) * (wide / 2) * share! * fold,
+          y + 0.02 - down!,
+          z + 0.11 + Math.sin(angle) * 0.075 * share! * fold,
+        );
+      }),
+    );
+    parts.add('room', gridSurface(rows), color);
+  }
+  // A hat with a brim. The sun of this place has its own ideas.
+  parts.add(
+    'room',
+    turned(
+      [
+        [0.17, 0],
+        [0.1, 0.02],
+        [0.085, 0.1],
+        [0.001, 0.12],
+      ],
+      [0, 0, 0],
+      18,
+    )
+      .rotateX(1.2)
+      .translate(x + 0.02, y + 0.26, z + 0.03),
+    REED_NEW,
+  );
+}
+
+/** Behind the small window the first seeds grow under tubes of the ship. The whole lane watches them. */
+function addSeedRack({ parts, form, random }: House, plan: RoomPlan): void {
+  const { floor, room, wishes } = form;
+  const x = room.right - 0.36;
+  const [z0, z1] = [-1.15, 0.2];
+  const levels = byWeight(wishes, [0.35, 0.95, 1.55], [0.35, 0.95, 1.5], [0.3, 0.95]);
+  const top = plan.lamps[3]!.y + 0.08;
+  for (const z of [z0, z1])
+    for (const dx of [-0.22, 0.22])
+      parts.add('room', rod(at(x + dx, floor, z), at(x + dx, top, z), 0.014, 7), PALETTE.steel);
+  parts.add('room', softBox([0.5, 0.03, z1 - z0], [x, top, (z0 + z1) / 2], 0.01), PALETTE.steel);
+  for (const [i, y] of levels.entries()) {
+    parts.add(
+      'room',
+      softBox([0.48, 0.09, z1 - z0], [x, floor + y, (z0 + z1) / 2], 0.02),
+      i % 2 ? SAGE : PALETTE.linen,
+    );
+    const over = i + 1 < levels.length ? floor + levels[i + 1]! - 0.07 : top - 0.04;
+    parts.add(
+      'lantern',
+      rod(at(x - 0.08, over, z0 + 0.1), at(x - 0.08, over, z1 - 0.1), 0.018, 8),
+      PALETTE.linen,
+    );
+    for (let k = 0; k < 6; k += 1)
+      plant(
+        parts,
+        at(x - 0.1 + 0.2 * (k % 2), floor + y + 0.04, lerp(z0 + 0.12, z1 - 0.12, k / 5)),
+        {
+          leaves: 7,
+          height: byWeight(wishes, 0.24, 0.16, 0.1) * (1 + 0.3 * i),
+          reach: 0.12,
+          width: 0.024,
+          droop: 0.03 + 0.03 * wishes.weight,
+          seed: k + i * 3 + random(),
+        },
+      );
+  }
+}
+
+/** What a loom needs is light from two sides, so it stands at the second window. */
+function addLoom({ parts, form }: House, plan: RoomPlan): void {
+  const { floor, wishes } = form;
+  const lamp = plan.lamps[4]!;
+  const [x, z] = [form.window.x + 2.62, -1.0];
+  const high = byWeight(wishes, 1.85, 1.62, 1.34);
+  const wide = 0.86;
+  const wood = shade(CANE, 1.05);
+  const post = byWeight(wishes, 0.024, 0.034, 0.055);
+  // It leans against the wall a little, and turns toward the glass.
+  const turn = -0.3;
+  const lay = (u: number, y: number, away = 0): Vector3 => {
+    const deep = away - 0.14 * (y / high);
+    return at(
+      x + Math.cos(turn) * u + Math.sin(turn) * deep,
+      floor + y,
+      z - Math.sin(turn) * u + Math.cos(turn) * deep,
+    );
+  };
+  for (const u of [-wide / 2, wide / 2])
+    parts.add('room', rod(lay(u, 0), lay(u, high), post, 9), wood);
+  for (const y of [0.3, high - 0.08])
+    parts.add('room', rod(lay(-wide / 2 - 0.1, y), lay(wide / 2 + 0.1, y), post * 0.9, 9), wood);
+  const [low, up] = [0.32, high - 0.1];
+  const done = lerp(low, up, 0.56);
+  const tones = [
+    PALETTE.linen,
+    FIRED,
+    PALETTE.ink,
+    PALETTE.linen,
+    PALETTE.accent,
+    SAGE,
+    PALETTE.linen,
+  ];
+  let y = low;
+  for (const [i, tone] of [...tones, ...tones].entries()) {
+    const next = Math.min(done, y + (0.05 + 0.05 * ((i * 0.618) % 1)) * (high / 1.6));
+    if (next - y < 0.005) break;
+    const row = (at0: number): Vector3[] =>
+      [-0.5, 0, 0.5].map((u) => lay(u * (wide - 0.14), at0, 0.01));
+    parts.add('room', gridSurface([row(y), row(next)]), tone);
+    y = next;
+  }
+  for (let i = 0; i < 22; i += 1) {
+    const u = ((i + 0.5) / 22 - 0.5) * (wide - 0.14);
+    parts.add('room', rod(lay(u, done - 0.01), lay(u, up), 0.0035, 4), PALETTE.linen);
+  }
+  // Balls of yarn below it.
+  for (const [i, color] of [PALETTE.accent, SAGE, FIRED].entries()) {
+    const p = lay(-0.25 + i * 0.22, 0.07, 0.24 + 0.05 * (i % 2));
+    parts.add('room', new SphereGeometry(0.07, 12, 9).translate(p.x, p.y, p.z), color);
+  }
+  parts.add(
+    'room',
+    rod(lamp, at(lamp.x, form.roof.heightAt(lamp.x, lamp.z, -form.thick - 0.05), lamp.z), 0.005, 5),
+    PALETTE.ink,
+  );
+  parts.add(
+    'lantern',
+    new SphereGeometry(0.075, 16, 12).translate(lamp.x, lamp.y, lamp.z),
     PALETTE.linen,
   );
 }
@@ -740,14 +720,13 @@ function addRoundTable({ parts, form }: House, { table }: RoomPlan): void {
 }
 
 /** The room under the sweep: arches overhead, a bed in the wall, clay, cane, and cloth. */
-export function addBornRoom(house: House, plan: RoomPlan): void {
+function addBowRoom(house: House, plan: RoomPlan): void {
   const { parts, form, random } = house;
-  const { room, floor, window, others, roof, thick, wishes, frame, bays } = form;
+  const { room, floor, window, wishes } = form;
   const w = window.x;
-  const wall = wallTone(form);
+  // Plaster with leaf green in it, because evenings are long and the reed is brown.
+  const wall = blend(wallTone(form), SAGE, 0.42);
   const { table } = plan;
-  const lift = -thick - 0.05;
-  const under = (x: number, z: number): number => roof.heightAt(x, z, lift);
   addBoards(
     house,
     wishes.weight === 2 ? blend(FIRED, PALETTE.linen, 0.12) : shade(CANE, 0.74),
@@ -760,84 +739,10 @@ export function addBornRoom(house: House, plan: RoomPlan): void {
       print(plantOf(form), 0.42, 0.13, 0.13, 0.5),
     ],
   );
-  // Ceiling: a mat below the reed.
-  const xs = ticks(room.left, room.right, 0.35);
-  const rows = 14;
-  parts.add(
-    'room',
-    gridSurface(
-      Array.from({ length: rows + 1 }, (_, i) =>
-        xs.map((x) => {
-          const z = lerp(room.front + 0.05, room.back - 0.05, i / rows);
-          return at(x, under(x, z), z);
-        }),
-      ),
-      { flip: true },
-    ),
-    blend(CANE, PALETTE.linen, 0.45),
-  );
-  for (const x of bays) {
-    if (x < room.left + 0.1 || x > room.right - 0.1) continue;
-    const path = Array.from({ length: 13 }, (_, i) => {
-      const z = lerp(room.front, room.back, i / 12);
-      return at(x, under(x, z) - frame * 0.42, z);
-    });
-    const r = wishes.weight === 2 ? 0.17 : frame * 0.36;
-    for (const dx of wishes.weight === 2 ? [0] : [-r * 0.8, r * 0.8])
-      parts.add(
-        'room',
-        cane(
-          path.map((p) => p.clone().add(at(dx, 0, 0))),
-          r,
-          9,
-          1,
-        ),
-        wishes.weight === 2 ? blend(FIRED, PALETTE.linen, 0.2) : CANE,
-      );
-    if (wishes.weight < 2)
-      for (const i of [2, 5, 8, 11])
-        lashing(parts, 'room', path[i]!, path[i + 1]!.clone().sub(path[i - 1]!), r * 1.75, CORD, 3);
-  }
-  // Side walls, and the front from inside.
-  const zs = ticks(room.back, room.front, 0.3);
-  for (const [x, flip] of [
-    [room.left, false],
-    [room.right, true],
-  ] as const)
-    parts.add(
-      'room',
-      gridSurface(
-        [0, 0.25, 0.5, 0.75, 1].map((v) => zs.map((z) => at(x, lerp(floor, under(x, z), v), z))),
-        { flip: !flip },
-      ),
-      wall,
-    );
-  const holes = [window, ...others].map((o) => holeOf(o, 0.03));
-  const lintel = window.y + window.height / 2 + 0.2;
-  parts.add(
-    'room',
-    sheet(
-      ticks(
-        room.left,
-        room.right,
-        0.6,
-        holes.flatMap(({ x0, x1 }) => [x0, x1]),
-      ),
-      ticks(
-        floor,
-        lintel,
-        0.6,
-        holes.flatMap(({ y0, y1 }) => [y0, y1]),
-      ),
-      holes,
-      (x, y) => at(x, y, room.front),
-      true,
-    ),
-    wall,
-  );
-
+  const under = addSweepShell(house, wall);
   addBackWall(house, wall, under);
   addHearthSide(house);
+  addLoom(house, plan);
   addLongTable(house, plan);
   addSeats(house, plan);
 
@@ -935,21 +840,6 @@ const facing = (x: number, y: number, z: number): Matrix4 =>
     .makeTranslation(x, y, z)
     .multiply(new Matrix4().makeRotationX(Math.PI / 2))
     .multiply(new Matrix4().makeTranslation(-x, -y, -z));
-
-/**
- * The opening of the bed. On a light world it lies as high as one hops; on a heavy one nobody climbs.
- * It ends below the arches, which come down behind its wall.
- */
-function nicheOf({ window, floor, room, roof, thick, frame, wishes }: Form): Hole {
-  const [x0, x1] = [window.x - 2.28, window.x - 0.62];
-  const ceiling = roof.heightAt((x0 + x1) / 2, room.back - 0.96, -thick - 0.05) - frame - 0.1;
-  const high = byWeight(wishes, 1.2, 1.22, 1.12);
-  const y0 = Math.max(
-    floor + 0.28,
-    Math.min(floor + byWeight(wishes, 1.5, 0.42, 0.28), ceiling - high),
-  );
-  return { x0, x1, y0, y1: Math.min(y0 + high, ceiling) };
-}
 
 /** The bed is a deep niche in the back wall, under the low end of the roof. */
 function addBackWall(

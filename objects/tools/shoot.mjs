@@ -133,7 +133,7 @@ try {
         await page.goto(`${origin}${values.page}?${query}`);
         await page.waitForFunction(() => window.stageReport, null, { timeout: 280_000 });
         const report = await page.evaluate(() => window.stageReport);
-        const file = path.join(out, `${object}-${setting}-${view}.jpg`);
+        const file = path.join(out, `${object.replaceAll('/', '-')}-${setting}-${view}.jpg`);
         await page.screenshot({ path: file, type: 'jpeg', quality: 92, timeout: 120_000 });
         taken.push(file);
         if (report.error || problems.length > 0) failed = true;

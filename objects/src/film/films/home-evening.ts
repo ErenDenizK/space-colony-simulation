@@ -35,9 +35,10 @@ export const film: Film = {
         },
         {
           version: 17,
-          x: -0.02,
-          z: -0.55,
-          heading: 0.05,
+          // Close enough to the mother for a hand on the shoulder.
+          x: -0.16,
+          z: 0.06,
+          heading: 0.3,
           self: { ageYears: 10, tired },
           dyes: { top: 0xa9803a, hair: 0x241a14, skin: 0xa4714f },
         },

@@ -26,15 +26,18 @@ export function addWindows({ parts, form }: House): void {
       stand: 0.002,
       mullions: [0.66],
       sill: true,
-      detail: 0.9,
+      detail: 0.35,
+      isPlain: true,
+      boltPitch: 0.3,
     });
   if (form.smallWindow)
     clampedWindow(parts, {
       ...inHouse(form.smallWindow),
       innerReach: 0.15,
       stand: 0.002,
-      boltPitch: 0.28,
-      detail: 0.6,
+      boltPitch: 0.34,
+      detail: 0.28,
+      isPlain: true,
     });
   // The small round opening bends the canvas more, so its flange has to reach farther and stand
   // higher. Inside, a narrow ring stays clear of the worktop and the shelves.
@@ -43,7 +46,8 @@ export function addWindows({ parts, form }: House): void {
     innerReach: 0.15,
     reach: 0.213,
     stand: 0.048,
-    boltPitch: 0.26,
-    detail: 0.55,
+    boltPitch: 0.3,
+    detail: 0.45,
+    isPlain: true,
   });
 }

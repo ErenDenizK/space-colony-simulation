@@ -1,4 +1,4 @@
-import { type BufferGeometry, Color, SphereGeometry, Vector3 } from 'three';
+import { type BufferGeometry, Color, Matrix4, SphereGeometry, Vector3 } from 'three';
 import { blend, PALETTE, shade } from '../../kit/palette';
 import {
   gridSurface,
@@ -32,11 +32,20 @@ export class Furnisher {
     private readonly parts: PartBin,
     readonly origin: Vector3,
     private readonly group = 'room',
+    /** Stands in a wall that looks another way: its own right and out instead of x and z. */
+    private readonly frame?: { origin: Vector3; right: Vector3; out: Vector3 },
   ) {}
 
   add(geometry: BufferGeometry, paint: Paint, group = this.group): this {
     const { x, y, z } = this.origin;
-    this.parts.add(group, geometry.translate(x, y, z), paint);
+    geometry.translate(x, y, z);
+    if (this.frame) {
+      const { origin, right, out } = this.frame;
+      geometry.applyMatrix4(
+        new Matrix4().makeBasis(right, new Vector3(0, 1, 0), out).setPosition(origin),
+      );
+    }
+    this.parts.add(group, geometry, paint);
     return this;
   }
 
@@ -60,8 +69,10 @@ export class Furnisher {
     at: Triple,
     color: Color,
     sides = 18,
+    group = this.group,
+    rotation: Triple = [0, 0, 0],
   ): this {
-    return this.add(turned(outline, at, sides), color);
+    return this.add(place(turned(outline, [0, 0, 0], sides), at, rotation), color, group);
   }
 
   /** A bamboo pole with its knots. */
