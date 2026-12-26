@@ -24,12 +24,13 @@ import type { ObjectModel } from '../objects/model.ts';
 import { SCREEN_VERTEX } from '../shaders/passes.ts';
 import type { ShownColony } from '../shown.ts';
 import type { Town } from '../town.ts';
+import { GroundSight } from './ground-sight.ts';
 import { HeatSight } from './heat-sight.ts';
 import type { Moment, Sight } from './sight.ts';
 import { StoresSight } from './stores-sight.ts';
 
 /** The eyes that there are. */
-type EyeName = 'heat' | 'stores';
+type EyeName = 'heat' | 'stores' | 'ground';
 /**
  * What a visitor can open: an eye, or one with another look of its picture after a colon. The heat eye
  * shows grays from cold to warm, `heat:iron` the same in the colors of real cameras, and `heat:loss`
@@ -90,6 +91,7 @@ export class Eyes {
     this.made = {
       heat: () => new HeatSight(materials, shared),
       stores: () => new StoresSight(materials, shared),
+      ground: () => new GroundSight(),
     };
   }
 
@@ -151,6 +153,7 @@ export class Eyes {
     for (const { kind, share } of this.open) {
       const { sight, towns } = this.drawer(kind);
       if (kind === this.kind) sight.wear?.(this.look);
+      sight.look?.(moment);
       for (const town of towns)
         if (!colonies.some((colony) => colony.town === town)) {
           sight.forget(town);

@@ -24,6 +24,8 @@ export interface Moment {
 }
 
 export interface Sight {
+  /** Looks at the world itself, before `tell`, and also where nobody lives. */
+  look?(moment: Moment): void;
   /**
    * Brings what it knows of a colony to a moment. It is called before every picture, so it has to
    * see by itself whether anything has changed. Until the eye `isOpen` all the way, it may spread
