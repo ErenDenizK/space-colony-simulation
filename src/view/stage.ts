@@ -553,6 +553,8 @@ export class Stage {
   private craters: Craters | null = null;
   /** The skin of the land, drawn once and kept. Null while each pixel works it out. */
   private pages: GroundPages | null = null;
+  /** Whether the last picture lacked pages, so that another one of the same moment shows more. */
+  private waitsForPages = false;
   /** The program of the fine mesh around the eye, as long as no pages are read. */
   private nearMaterial: Material | Material[] | null = null;
   /** The middle of the fine mesh for which it was chosen. */
@@ -1672,7 +1674,7 @@ export class Stage {
 
   /** Whether more pictures of the same moment would still make it finer. See `render`. */
   get isUnfinished(): boolean {
-    return this.gathers && this.gathering.isUnfinished;
+    return this.waitsForPages || (this.gathers && this.gathering.isUnfinished);
   }
 
   /** Makes the images of all steps, as large as the pictures are now. */
@@ -2136,9 +2138,8 @@ export class Stage {
     camera.updateMatrixWorld();
     // Two towns on one ground would need two sets of pages.
     const isPaged = this.pages !== null && near && parts.length === 1 && isKeepable(this.world);
-    const isWhole = !isPaged || this.pages!.prepare(camera, perRadian / this.scale, this.town);
+    this.waitsForPages = isPaged && !this.pages!.prepare(camera, perRadian / this.scale, this.town);
     this.readPages(isPaged);
-    if (!isWhole) this.onChange();
     const { gathering, gathers } = this;
     const sight = {
       toClip: new Matrix4()
@@ -2149,7 +2150,7 @@ export class Stage {
       eye: (this.town.flotilla ? pose : eye).position,
     };
     if (gathers) {
-      const { x, y } = gathering.shift(this.scale, rests && isWhole);
+      const { x, y } = gathering.shift(this.scale, rests && !this.waitsForPages);
       camera.projectionMatrix.elements[8]! -= (2 * x) / width;
       camera.projectionMatrix.elements[9]! -= (2 * y) / height;
     }
