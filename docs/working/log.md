@@ -26,6 +26,12 @@ An entry is a few lines: what happened, why, and what it cost or saved. Name the
 - **The real shader on a flat plain is a good sketch.** The skin of the ground now has a preview that runs its own shader without a world. It answers in half a minute, so ten trials cost less than one picture of the town.
 - **Two faults had the wrong name.** The lid on the horizon was the town's own heap of soil, and the pale band below a mountain was a row of houses. Find out what a thing is before repairing what it looks like.
 
+## 2026-12-26: The strip of lights at any size
+
+- **The measurement was fine while every window was dark.** A table of colors was read with fractions as an index, so all warm light vanished, and the strip met its budget all the same. Only comparing pictures with the version before showed it. Whoever measures speed has to compare the result in the same go.
+- **Two large towns made one jump.** Whether somebody had jumped through time was decided by the changes of both futures together. With two towns of 5,000, ordinary play counted as a jump several times and cost 15 ms instead of 1. Ask of each limit what happens when there are two of the thing.
+- **`npx vite` in a linked worktree writes into the cache of the main checkout,** because `node_modules` is a link. Use the studio, which has a cache of its own, or set `cacheDir`.
+
 ## 2026-12-25: A colony that lives by the calendar
 
 - **One question was answered in four places.** Whether a visitor looks at today was put together from the day, the years, and the followed life, each time a little differently. A reader with scripts found four faults behind it: a picture that jumped eleven years, a button that did something else than it said, news that nobody was told, and a step that pulled people away. One function answers now. If a second place needs the same condition, give it a name first.
