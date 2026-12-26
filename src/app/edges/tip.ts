@@ -1,12 +1,13 @@
 /**
- * The name of whatever the pointer rests on, with its letter on the keyboard. There is only one of
- * it. It waits before it speaks for the first time, and then it glides from key to key.
+ * The name of whatever the pointer rests on, with its letter on the keyboard or a word on how it
+ * is. There is only one of it. At a key it waits before it speaks for the first time, and then it
+ * glides from key to key. A thing in the land says its name at once.
  */
 
 import { make } from '../dom.ts';
 import type { Pane, Place } from '../frost/pane.ts';
 import type { Box } from './outline.ts';
-import { EDGE, type Room } from './room.ts';
+import { EDGE, INSET, type Room } from './room.ts';
 
 /** Milliseconds that somebody rests on a key before its name comes, and before it goes. */
 const PATIENCE = 420;
@@ -17,9 +18,12 @@ const AWAY = 7;
 /** Something with a name: a key, or a thing in the land. */
 interface Named {
   readonly words: string;
-  readonly letter: string;
+  /** What stands after its name: a letter of the keyboard, or how it is. */
+  readonly more: string;
   /** What it belongs to, so that the same name is not said anew. */
-  readonly of: object;
+  readonly of: object | string;
+  /** A thing in the land may walk, or the eye may turn, so the name has to stay with it. */
+  readonly isInLand: boolean;
   readonly place: () => Place;
 }
 
@@ -40,7 +44,13 @@ export class Tip {
       if (event.pointerType !== 'touch') this.nameKey(find(event));
     });
     document.addEventListener('pointerdown', (event) => {
-      this.silenced = find(event);
+      const key = find(event);
+      // What has to be held says so while a finger is on it.
+      if (key?.classList.contains('held-key')) {
+        this.nameKey(key);
+        return;
+      }
+      this.silenced = key;
       this.want(null);
     });
     document.addEventListener('focusin', (event) => {
@@ -53,23 +63,40 @@ export class Tip {
 
   private nameKey(key: HTMLElement | null): void {
     if (key !== this.silenced) this.silenced = null;
+    // The land may be asked for its names again as soon as the pointer is over it.
+    if (!key && this.wanted?.isInLand) return;
     if (!key || key === this.silenced) this.want(null);
     else {
       const { tip = '', letter = '' } = key.dataset;
-      this.want({ words: tip, letter, of: key, place: () => beside(key) });
+      this.want({
+        words: tip,
+        more: letter,
+        of: key,
+        isInLand: false,
+        place: () => beside(key),
+      });
     }
   }
 
-  /** Says what the mouse rests on in the land, over the box around it. */
-  nameThing(words: string | null, box: Box | null): void {
-    if (words === null || !box) {
-      this.want(null);
+  /** Says what the mouse rests on in the land, over the box around it. Runs for every picture. */
+  nameThing(named: { words: string; more: string } | null, box: Box | null): void {
+    if (!named || !box) {
+      if (this.wanted?.isInLand) this.want(null);
       return;
     }
     const middle = Math.round((box.left + box.right) / 2);
-    const left = Math.max(EDGE + 50, Math.min(innerWidth - EDGE - 50, middle));
-    const place = { left, top: Math.round(box.top) - AWAY - 5, x: 0.5, y: 1 };
-    this.want({ words, letter: '', of: box, place: () => place });
+    const left = Math.max(EDGE + 60, Math.min(innerWidth - EDGE - 60, middle));
+    // Over a thing that reaches out of the picture, there is no room for its name.
+    const top = Math.max(INSET + 20, Math.round(box.top) - AWAY - 8);
+    const place = { left, top, x: 0.5, y: 1 };
+    const { words, more } = named;
+    const next = { words, more, of: `${words} ${more}`, isInLand: true, place: () => place };
+    if (next.of !== this.wanted?.of) this.want(next);
+    else {
+      this.wanted = next;
+      if (this.said?.of === next.of) this.said = next;
+      if (this.pane.isOpen && this.said === next) this.pane.follow(place);
+    }
   }
 
   private want(next: Named | null): void {
@@ -89,10 +116,11 @@ export class Tip {
       }
       return;
     }
-    if (wanted === said || (!pane.isOpen && waits < PATIENCE)) return;
+    const patience = wanted.isInLand ? 0 : PATIENCE;
+    if (wanted === said || (!pane.isOpen && waits < patience)) return;
     this.said = wanted;
-    const { words, letter } = wanted;
-    pane.fill(make('div', { class: 'tip-words' }, words, letter && make('kbd', { text: letter })));
+    const { words, more } = wanted;
+    pane.fill(make('div', { class: 'tip-words' }, words, more && make('kbd', { text: more })));
     if (pane.isOpen) pane.glide(wanted.place());
     else pane.stand(wanted.place());
   }

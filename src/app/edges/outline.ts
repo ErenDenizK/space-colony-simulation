@@ -16,6 +16,10 @@ export interface Box {
   readonly bottom: number;
 }
 
+/** Whether something can be seen in the window, with so many pixels of it to spare. */
+export const isInWindow = ({ left, top, right, bottom }: Box, spare = 0): boolean =>
+  right > spare && left < innerWidth - spare && bottom > spare && top < innerHeight - spare;
+
 /** Smallest size of a box, so that somebody far away can still be seen in it, in pixels. */
 const LEAST = 14;
 const UP = new Vector3(0, 1, 0);
@@ -40,7 +44,6 @@ export class Outline {
 
   /** The box around the chosen thing in this picture, or null while it is not in it. */
   read(thing: Thing, future: number, spot: Spot): Box | null {
-    if (!spot.isSeen) return null;
     if (thing.kind === 'structure') {
       const things = this.visit.view.thingsOf(future);
       if (thing !== this.thing || things !== this.things) {
@@ -48,8 +51,11 @@ export class Outline {
         this.thing = thing;
         this.piece = this.pieceAt(spot, things, thing);
       }
-      if (this.piece) return this.around(this.piece);
+      // Of a large one close by, the top can be over the picture while its walls are in it.
+      const box = this.piece && this.around(this.piece);
+      return box && isInWindow(box) ? box : null;
     }
+    if (!spot.isSeen) return null;
     const { x, y } = spot;
     const height = Math.max(LEAST, spot.height);
     const width = thing.kind === 'sky' ? height : Math.max(LEAST, height * 0.6);
@@ -79,20 +85,25 @@ export class Outline {
     return [((point.x + 1) / 2) * innerWidth, ((1 - point.y) / 2) * innerHeight];
   }
 
-  private around({ x, y, z, heading, size }: Answering): Box {
+  /** The box around all corners, or null for what is behind the eye. */
+  private around({ x, y, z, heading, size }: Answering): Box | null {
     const [width, height, depth] = size;
+    const { camera } = this.visit.view.stage;
+    const ahead = camera.getWorldDirection(new Vector3());
     let [left, top, right, bottom] = [Infinity, Infinity, -Infinity, -Infinity];
     for (const across of [-0.5, 0.5])
       for (const along of [-0.5, 0.5])
         for (const up of [0, 1]) {
           const corner = new Vector3(across * width, up * height, along * depth);
           corner.applyAxisAngle(UP, heading).add(new Vector3(x, y, z));
+          if (corner.clone().sub(camera.position).dot(ahead) <= camera.near) continue;
           const [atX, atY] = this.onScreen(corner);
           left = Math.min(left, atX);
           right = Math.max(right, atX);
           top = Math.min(top, atY);
           bottom = Math.max(bottom, atY);
         }
+    if (left === Infinity) return null;
     const empty = ((right - left) * (1 - FILLED)) / 2;
     return { left: left + empty, top, right: right - empty, bottom };
   }

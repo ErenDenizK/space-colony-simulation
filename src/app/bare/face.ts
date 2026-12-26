@@ -22,7 +22,7 @@ export class Bare extends PlayFace {
     return this.play;
   }
   protected update(): void {
-    const { card, deeds, tools, tool } = this.play;
+    const { card, commands, tools, tool } = this.play;
     this.text.textContent = JSON.stringify(
       {
         year: this.year,
@@ -30,7 +30,7 @@ export class Bare extends PlayFace {
         main: this.visit.mainWords,
         offers: this.visit.offers.map((o) => o.text),
         card,
-        deeds: deeds.map((d) => d.words),
+        deeds: commands.map((d) => d.words),
         tools: tools.map((t) => t.name),
         tool,
         news: this.news.slice(0, 2).map((n) => n.text),

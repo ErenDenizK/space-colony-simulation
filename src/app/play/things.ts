@@ -3,16 +3,24 @@
  * while the days pass, although what there is to say about it changes.
  */
 
-import { countOf, typeOf } from '../../core/colony/colony.ts';
-import { DAYS_PER_YEAR, type ColonyState, type Structure } from '../../core/colony/types.ts';
+import { countOf, spokenDays, structureName, typeOf } from '../../core/colony/colony.ts';
+import {
+  DAYS_PER_YEAR,
+  type ColonyState,
+  type Person,
+  type Structure,
+} from '../../core/colony/types.ts';
 import type { PlanetFacts } from '../../core/planet/physics.ts';
 import type { Asked } from '../../view/asking.ts';
 import { statusAt } from '../../view/windows.ts';
 import { answerTo } from '../answers.ts';
-import { answerOfSky, type Sky } from '../deeds.ts';
+import type { Sky } from '../deeds.ts';
 import { spoken } from '../dom.ts';
-import { isHere } from '../known.ts';
-import { portrait } from '../people.ts';
+import { aboutShips } from '../far.ts';
+import { isHere, knownLine } from '../known.ts';
+import { HOW_ONE_DIES } from '../people.ts';
+import { ageAndTrade, ageOn, closeTo, homeOn, residentsOf, type Near } from './close-by.ts';
+import { pastOf, type ThingPast } from './past-of.ts';
 
 export type Thing =
   | { readonly kind: 'structure'; readonly structure: number }
@@ -20,24 +28,18 @@ export type Thing =
   | { readonly kind: 'stone'; readonly person: number }
   | Sky;
 
-/** Somebody who belongs to a thing, such as whoever lives in a house. */
-export interface Somebody {
-  readonly person: number;
-  readonly name: string;
-  readonly note: string;
-}
-
 /** What there is to say about a thing on a day. */
 export interface Card {
   readonly title: string;
-  /** How it is, in a few words: "Broken for 12 days", "Miner, 34". */
+  /** The verdict, in a few words: "Broken for 12 days", "34, miner". */
   readonly state: string;
   /** Whether something is wrong with it. */
   readonly isTrouble: boolean;
-  /** One to three sentences from the record. */
+  /** One sentence, or two short ones. Empty where the verdict and the past have said it all. */
   readonly text: string;
-  readonly rows: readonly (readonly [label: string, value: string])[];
-  readonly people: readonly Somebody[];
+  readonly past: ThingPast;
+  /** Whoever and whatever belongs to it. */
+  readonly near: readonly Near[];
 }
 
 export function thingOf(asked: Asked | Sky): Thing {
@@ -57,115 +59,165 @@ export function isSame(a: Thing | null, b: Thing | null): boolean {
   return a.kind === 'sky' || a.person === (b as typeof a).person;
 }
 
-const ageOn = (bornDay: number, day: number): number => Math.floor((day - bornDay) / DAYS_PER_YEAR);
-
-const homeOn = (homes: readonly { day: number; house: number | null }[], day: number) =>
-  homes.findLast((home) => home.day <= day)?.house ?? null;
-
-/** Everybody who lives in a house on a day, the oldest first. */
-export function residentsOf(state: ColonyState, house: number, day: number): Somebody[] {
-  return state.people
-    .filter((person) => isHere(person, day) && homeOn(person.homes, day) === house)
-    .sort((a, b) => a.bornDay - b.bornDay)
-    .map(({ id, name, bornDay, occupation }) => {
-      const age = ageOn(bornDay, day);
-      return {
-        person: id,
-        name,
-        note: occupation && age >= 16 ? `${age}, ${occupation}` : String(age),
-      };
-    });
-}
-
-const STATES = {
-  unbuilt: 'Not built yet',
-  working: 'Working',
-  broken: 'Broken',
-  ruined: 'In ruins',
-} as const;
-
-function aboutStructure(state: ColonyState, structure: Structure, day: number): Card {
-  const status = statusAt(structure, day);
-  const type = typeOf(structure);
-  const people = structure.kind === 'house' ? residentsOf(state, structure.id, day) : [];
-  const breaks = structure.timeline.filter(
-    (change) => change.day <= day && change.status === 'broken',
-  ).length;
-  const rows: [string, string][] = [
-    [
-      'Built',
-      structure.builtDay < 1 ? 'With the first ship' : `Year ${yearOf(structure.builtDay)}`,
-    ],
-  ];
-  if (structure.kind !== 'house') rows.push(['For', type.use]);
-  if (breaks > 0) rows.push(['Broke down', countOf(breaks, 'time')]);
-  if (type.power > 0) rows.push(['Draws', `${spoken(type.power)} kW`]);
-  return {
-    title: `${type.label} ${structure.number}`,
-    state:
-      structure.kind === 'house' && status === 'working'
-        ? people.length === 0
-          ? 'Empty'
-          : countOf(people.length, 'person', 'people')
-        : STATES[status],
-    isTrouble: status !== 'working',
-    text: answerTo(state, { kind: 'structure', structure: structure.id }, day)?.text ?? '',
-    rows,
-    people,
-  };
-}
-
 const yearOf = (day: number): number => Math.floor(day / DAYS_PER_YEAR);
+const capital = (words: string): string => words.charAt(0).toUpperCase() + words.slice(1);
 
-/** What there is to say about a thing on a day, or null while it is not there. */
-export function cardOf(
+// ---------------------------------------------------------------------------
+// The verdict
+
+function stateOfStructure(state: ColonyState, structure: Structure, day: number): string {
+  switch (statusAt(structure, day)) {
+    case 'broken': {
+      const { day: since } = structure.timeline.findLast((change) => change.day <= day)!;
+      return day - since < 1 ? 'Just broke' : `Broken for ${spokenDays(day - since)}`;
+    }
+    case 'ruined':
+      return 'In ruins';
+    case 'unbuilt':
+      return 'Not built yet';
+    case 'working': {
+      if (structure.kind !== 'house') return 'Working';
+      const count = state.people.filter(
+        (person) => isHere(person, day) && homeOn(person, day) === structure.id,
+      ).length;
+      return count === 0 ? 'Empty' : countOf(count, 'person', 'people');
+    }
+  }
+}
+
+function stateOfPerson(person: Person, day: number): string {
+  if (isHere(person, day)) return ageAndTrade(person, day);
+  const { kind, day: gone } = person.end!;
+  return `${kind === 'left' ? 'Went home' : 'Died'} at ${ageOn(person, gone)}`;
+}
+
+/** The name of a thing and its verdict, or null while it is not there. Quick enough for a mouse. */
+export function nameOf(
   thing: Thing,
   state: ColonyState,
-  facts: PlanetFacts,
   day: number,
-): Card | null {
-  const plain = { isTrouble: false, rows: [], people: [] };
+): Pick<Card, 'title' | 'state' | 'isTrouble'> | null {
   switch (thing.kind) {
     case 'sky': {
       const storm = state.environment.storms.findLast((one) => one.startDay <= day);
-      const isStorm = storm !== undefined && storm.endDay > day;
-      const { text } = answerOfSky(state, facts, day);
+      const isTrouble = storm !== undefined && storm.endDay > day;
       return {
-        ...plain,
         title: 'The sky',
-        state: isStorm ? 'Storm' : 'Calm',
-        isTrouble: isStorm,
-        text,
+        state: isTrouble ? `Storm for ${spokenDays(Math.max(1, day - storm.startDay))}` : 'Calm',
+        isTrouble,
       };
     }
     case 'structure': {
       const structure = state.structures[thing.structure];
       if (!structure || structure.builtDay > day) return null;
-      return aboutStructure(state, structure, day);
+      return {
+        title: structureName(structure),
+        state: stateOfStructure(state, structure, day),
+        isTrouble: statusAt(structure, day) !== 'working',
+      };
     }
-    case 'stone': {
-      const person = state.people[thing.person]!;
-      if (isHere(person, day)) return null;
-      const reply = answerTo(state, { kind: 'stone', person: thing.person }, day);
-      return { ...plain, title: person.name, state: 'A stone', text: reply?.text ?? '' };
-    }
-    case 'person': {
+    default: {
       const person = state.people[thing.person];
       if (!person || person.arrivedDay > day) return null;
-      const { name, lines } = portrait(state, thing.person, day);
-      const gone = !isHere(person, day);
-      const [first = '', ...rest] = lines;
+      if (thing.kind === 'stone' && isHere(person, day)) return null;
       return {
-        ...plain,
-        title: name,
-        state: gone
-          ? person.end!.kind === 'left'
-            ? 'Went home'
-            : 'Dead'
-          : first.replace(/\.$/, ''),
-        isTrouble: gone,
-        text: (gone ? lines : rest).join(' '),
+        title: person.name,
+        state: stateOfPerson(person, day),
+        isTrouble: !isHere(person, day),
       };
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// The sentence
+
+/** Why a thing stands still, and whether somebody is on it. */
+function aboutBreak(state: ColonyState, { id, timeline }: Structure, day: number): string {
+  const change = timeline.findLast((one) => one.day <= day)!;
+  const event = state.log.find(
+    (one) => one.day === change.day && one.kind === 'failure' && one.structures.includes(id),
+  );
+  const facts = (event?.causes ?? []).flatMap((cause) => ('fact' in cause ? [cause.fact] : []));
+  const reason = facts.at(-1) ?? (event?.text.includes('quake') ? 'A quake cracked it.' : '');
+  const waits = day < (change.workFrom ?? 0) ? 'It waits for parts.' : 'Somebody is mending it.';
+  return `${reason} ${waits}`.trim();
+}
+
+function aboutStructure(state: ColonyState, structure: Structure, day: number): string {
+  const type = typeOf(structure);
+  switch (statusAt(structure, day)) {
+    case 'broken':
+      return aboutBreak(state, structure, day);
+    case 'ruined': {
+      const name = structureName(structure);
+      const text = answerTo(state, { kind: 'structure', structure: structure.id }, day)?.text ?? '';
+      // Its name stands over the sentence already.
+      return capital(text.replace(name, 'it'));
+    }
+    default:
+      if (structure.kind === 'house') return '';
+      return `For ${type.use}.${type.power > 0 ? ` Takes ${spoken(type.power)} kW.` : ''}`;
+  }
+}
+
+/** What somebody is out for at this very hour, as the picture shows it. */
+function aboutErrand(state: ColonyState, person: Person, asked: Asked, day: number): string {
+  if (asked.kind === 'sitters') return 'Looks at the town from the bench.';
+  const text = answerTo(state, asked, day)?.text ?? '';
+  // "Lucia Fischer, 35, goes home." The name and the age stand over the sentence already.
+  const [name, ...rest] = [person.name, ...text.slice(person.name.length).split(', ')];
+  if (!text.startsWith(name)) return text;
+  const isAside = (part: string): boolean => /^(\d+|[a-z]+)$/.test(part);
+  const said = rest[0] === '' && isAside(rest[1] ?? '') ? rest.slice(2) : rest;
+  return capital(said.join(', ').trim());
+}
+
+/** How somebody died, and who still knew them. */
+function aboutGone(state: ColonyState, person: Person, day: number): string {
+  const { kind, cause, day: gone } = person.end!;
+  const fate =
+    kind === 'left'
+      ? `By ship in year ${yearOf(gone)}.`
+      : `${capital(HOW_ONE_DIES[cause!])}, in year ${yearOf(gone)}.`;
+  const memory = knownLine(state, person, day).replace(
+    /^[^.]*\b(?:died|went home) in [^.]*\. ?/,
+    '',
+  );
+  return `${fate} ${memory}`.trim();
+}
+
+/**
+ * What there is to say about a thing on a day, or null while it is not there. `asked` is what a
+ * person does in the picture at this hour. Without it, they are at home, or the days pass too
+ * quickly to say.
+ */
+export function cardOf(
+  thing: Thing,
+  state: ColonyState,
+  facts: PlanetFacts,
+  day: number,
+  asked: Asked | null = null,
+): Card | null {
+  const name = nameOf(thing, state, day);
+  if (!name) return null;
+  const past = pastOf(state, thing, day);
+  switch (thing.kind) {
+    case 'sky':
+      return { ...name, past, near: [], text: aboutShips(state, facts, day) };
+    case 'structure': {
+      const structure = state.structures[thing.structure]!;
+      const near = structure.kind === 'house' ? residentsOf(state, structure.id, day) : [];
+      return { ...name, past, near, text: aboutStructure(state, structure, day) };
+    }
+    default: {
+      const person = state.people[thing.person]!;
+      const text = !isHere(person, day)
+        ? aboutGone(state, person, day)
+        : asked
+          ? aboutErrand(state, person, asked, day)
+          : '';
+      return { ...name, past, near: closeTo(state, person, day), text };
     }
   }
 }
