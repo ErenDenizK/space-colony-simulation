@@ -282,6 +282,8 @@ describe('the numbers on their way to the shaders', () => {
     const first: unknown = uniforms.uMakeup!.value;
     sight.look({ ...moment, day: 900 });
     expect(uniforms.uMakeup!.value).toBe(first);
+    // An old world weighs tens of megabytes, so the eye must not keep it.
+    expect(Object.values(sight)).not.toContain(moment.place.world);
   });
 
   it('color a deck of clouds in the pass that sees it, by what its droplets hold', () => {

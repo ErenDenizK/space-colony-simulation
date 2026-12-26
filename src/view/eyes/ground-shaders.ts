@@ -17,7 +17,7 @@ export const PALETTE = {
   ICE: [0.25, 0.455, 0.545],
   /** Snow, and ice on a sea. */
   RIME: [0.6, 0.76, 0.82],
-  AIR_ICE: [0.9, 0.755, 0.6],
+  AIR_ICE: [0.92, 0.75, 0.545],
   /** Bare rock. */
   WINE: [0.138, 0.032, 0.048],
   LOOSE_ON_ROCK: [0.225, 0.183, 0.147],
@@ -97,7 +97,7 @@ vec3 shone(vec3 color, vec3 at, Lamp lamp, vec3 n, vec3 up, float open, float li
   vec3 rich = max(mix(vec3(dot(color, vec3(0.2126, 0.7152, 0.0722))), color, richer), 0.0);
   // What the sky alone lights is a little blue, so that ivory ground is snow and not sand.
   vec3 byNight = rich * (vec3(0.8, 0.97, 1.24) * 0.2 * sky
-    + vec3(1.0, 0.985, 0.98) * 1.15 * raised * side * side * mix(lit, 1.0, 0.3) * mix(0.4, 1.0, open));
+    + vec3(1.0, 0.985, 0.98) * 1.4 * raised * side * side * mix(lit, 1.0, 0.3) * mix(0.4, 1.0, open));
   byNight /= 1.0 + ${NIGHT_SHOULDER.toFixed(2)} * dot(byNight, vec3(0.333));
   return mix(byNight, byDay, lamp.day);
 }
@@ -268,9 +268,9 @@ void main() {
 
     // Around a town, a pixel is smaller than what is known of the land. Drawn as strongly there, chance would
     // drown out houses and ways. From orbit it would look like fur, and basins and craters carry the picture.
-    float calm = mix(0.4, 1.1, smoothstep(0.5, 7.0, foot)) * mix(1.0, 0.34, smoothstep(35.0, 100.0, foot));
+    float calm = mix(0.4, 1.1, smoothstep(0.5, 7.0, foot)) * mix(1.0, 0.24, smoothstep(35.0, 100.0, foot));
     // Borders stay ragged down to the pixel, also where the relief is calm.
-    float torn = mix(0.62, 1.0, smoothstep(3.0, 14.0, foot)) * mix(1.0, 0.5, smoothstep(35.0, 100.0, foot));
+    float torn = mix(0.62, 1.0, smoothstep(3.0, 14.0, foot)) * mix(1.0, 0.85, smoothstep(35.0, 100.0, foot));
     // Dust slides off what is steep, and a young crater has thrown out what lay below it.
 #ifdef CRATERS
     float rays = uRays[0].w > 0.0 ? raysAt(planet) : 0.0;
@@ -302,7 +302,7 @@ void main() {
       cracks = drawn * smoothstep(wide, 0.0, net(at / 15.0)) * (1.0 - share.r);
     }
     // The more ice there is, the more ground shows it. A little of it shows only in the best places.
-    float bareIce = smoothstep(0.36, 0.64, 0.12 + 0.28 * makeup.x + 0.55 * swept + shaded + hollow + 0.95 * broad.y + 1.05 * torn * fine.y - 0.55 * cracks);
+    float bareIce = smoothstep(0.36, 0.64, 0.12 + 0.28 * makeup.x + 0.55 * swept + shaded + hollow + mix(0.95, 0.7, smoothstep(35.0, 100.0, foot)) * broad.y + 1.05 * torn * fine.y - 0.55 * cracks);
     float ice = smoothstep(0.0, 0.25, makeup.x) * mix(0.2 * makeup.x, mix(0.72, 0.92, makeup.x), bareIce);
     // Feet and wheels bring dust, so a way through a town is no strip of ice.
     ice *= 1.0 - 0.85 * worn;
