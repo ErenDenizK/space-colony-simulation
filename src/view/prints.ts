@@ -55,15 +55,16 @@ const MOST_WHEELS = 4;
 /**
  * The way of a rover out of a gate. It first drives so many meters straight ahead, until its load
  * is clear of the posts, and only then swings onto the way that feet have taken from the door.
+ * It starts `from` meters before the door, or behind it where a rover fits through.
  */
-function swung(points: Walk['points'], gate: number, ahead: number): Walk['points'] {
+function swung(points: Walk['points'], gate: number, from: number, ahead: number): Walk['points'] {
   const [x, z] = points[0]!;
   const out = (meters: number): readonly [number, number] => [
     x + Math.sin(gate) * meters,
     z + Math.cos(gate) * meters,
   ];
   const joins = points.findIndex(([toX, toZ]) => Math.hypot(toX - x, toZ - z) > 1.7 * ahead);
-  return joins < 0 ? points : [out(-1), out(ahead), ...points.slice(joins)];
+  return joins < 0 ? points : [out(from), out(ahead), ...points.slice(joins)];
 }
 
 /** All walks that have left prints which are still there. */
@@ -100,7 +101,10 @@ export function walksOf(
     for (let i = 0; i < Math.max(passes, loads >= 1 ? 1 : 0); i += 1)
       walks.push({
         key: `wheels ${key} ${i}`,
-        points: gate === null ? points : swung(points, gate, random.between(3.5, 7)),
+        points:
+          gate === null
+            ? points
+            : swung(points, gate, loads >= 1 ? -1 : 2.4, random.between(3.5, 7)),
         walkers: 0,
         spread: 0,
         rover: true,

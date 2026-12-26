@@ -47,6 +47,24 @@ describe('where a thing touches the ground', () => {
     expect(at(contact, wideLow, 0, 2.2)).toBeGreaterThan(0.9);
   });
 
+  it('is no sheet on the ground, no thin foot of a slope, and nothing that lies buried', () => {
+    const room = [4, 1, 4, 0, 0, 0] as const;
+    const alone = contactOf(modelOf(room))!;
+    for (const flat of [
+      [9, 0.03, 9, 0, 0, 0],
+      [9, 0.3, 9, 0, -0.3, 0],
+    ] as const) {
+      const both = contactOf(modelOf(room, flat))!;
+      for (const x of [2.5, 3.5, 4.4]) {
+        expect(at(both, both.away, x, 0)).toBeCloseTo(at(alone, alone.away, x, 0), 0);
+        expect(at(both, both.awayLow, x, 0)).toBeCloseTo(at(alone, alone.awayLow, x, 0), 0);
+      }
+    }
+    // A step of 0.3 m gathers less than a wall does.
+    const step = contactOf(modelOf([4, 0.3, 4, 0, 0, 0]))!;
+    expect(at(step, step.wideLow, 2.3, 0)).toBeLessThan(0.7 * at(alone, alone.wideLow, 2.3, 0));
+  });
+
   it('is known as far around as any drift reaches', () => {
     expect(contact.half[0]).toBeGreaterThan(3 + CONTACT_REACH - 0.1);
     expect(contact.half[1]).toBeGreaterThan(2 + CONTACT_REACH - 0.1);

@@ -472,11 +472,12 @@ void main() {
   vec2 blown = vec2(dot(vAt, uWind), dot(vAt, vec2(-uWind.y, uWind.x)));
   float tongue = textureLod(uNoise, vec3(blown.x / 31.0, vSize.w, blown.y / 6.5), 1.0).g;
   feet *= 1.0 - 0.6 * uTread.w * smoothstep(0.42, 0.8, tongue) * (1.0 - 0.8 * vSize.y / (vSize.y + 4.0));
-  // Wheels keep to two ruts, and a rover presses as much as six people.
+  // Wheels keep to two ruts, and a rover presses as much as six people. Where one comes by once a
+  // month, its tracks are prints like others.
   float gauge = abs(abs(dot(q, vec2(-to.y, to.x)) + sway) - 0.95);
   float beyond = max(abs(ahead - 0.5 * long_) - 0.5 * long_, 0.0);
   float rut = max(0.2, 0.8 * texel);
-  float wheels = 0.8 * trampled(uPress.y * 0.6 * vSize.z) * exp(-0.5 * gauge * gauge / (rut * rut)) * smoothstep(0.4, 0.1, beyond) * 0.2 / rut;
+  float wheels = 0.8 * smoothstep(0.08, 0.6, vSize.z) * trampled(uPress.y * 0.6 * vSize.z) * exp(-0.5 * gauge * gauge / (rut * rut)) * smoothstep(0.4, 0.1, beyond) * 0.2 / rut;
   trodden(1.0 - (1.0 - feet) * (1.0 - wheels));
 #endif
 #elif defined(THAWED)
