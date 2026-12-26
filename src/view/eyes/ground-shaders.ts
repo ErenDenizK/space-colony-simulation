@@ -238,7 +238,7 @@ void main() {
     float clean = clamp(0.6 + 1.1 * broad.x + 0.7 * fine.x, 0.0, 1.0);
     vec3 sheet = mix(mix(ICE, RIME, clean), AIR_ICE, 0.72 * climateAt(planet).r * makeup.y) * (0.86 + 0.6 * fine.y);
     // The bed of a shallow sea shines through a little.
-    vec3 liquid = uLiquid.rgb * mix(1.0, 2.6, smoothstep(-9.0, 0.0, sea) * uLiquid.a);
+    vec3 liquid = uLiquid.rgb * mix(1.0, 1.9, pow(smoothstep(-30.0, 0.0, sea), 2.0) * uLiquid.a) * (1.0 + 0.5 * broad.y);
     color = mix(color, mix(liquid, sheet, frozen), wet);
     dug = 1.0 - wet;
     n = normalize(mix(n, up, wet));
