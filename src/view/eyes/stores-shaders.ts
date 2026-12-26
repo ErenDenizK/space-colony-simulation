@@ -106,7 +106,7 @@ in vec3 vNormal;
 flat in vec4 vCrate;
 layout(location = 0) out vec4 outColor;
 const vec3 STRAW = vec3(0.80, 0.68, 0.45);
-const vec3 COPPER = vec3(0.68, 0.36, 0.21);
+const vec3 COPPER = vec3(0.60, 0.35, 0.235);
 const vec3 WATER = vec3(0.60, 0.77, 0.90);
 vec3 paint() { return vCrate.x < 0.5 ? STRAW : vCrate.x < 1.5 ? COPPER : WATER; }
 /** Light comes from above, and little of it gets far down. */
