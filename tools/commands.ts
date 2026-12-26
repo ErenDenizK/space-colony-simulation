@@ -32,6 +32,7 @@ interface Life {
 
 interface Pair {
   world: string;
+  seed: number;
   command: string;
   was: Life;
   now: Life;
@@ -83,6 +84,7 @@ function measure({ world, seed, day, years }: Job): Pair[] {
   const was = lifeOf(continueColony(shared, experiment).state, day);
   return commands.map(([command, question]) => ({
     world,
+    seed,
     command,
     was,
     now: lifeOf(continueColony(shared, askedOf(experiment, question, true, null)).state, day),
@@ -153,6 +155,12 @@ async function main(): Promise<void> {
     }),
   );
   print(pairs);
+  for (const world of worlds) {
+    const lived = new Set(pairs.filter((pair) => pair.world === world).map(({ seed }) => seed))
+      .size;
+    const gone = jobs.length / worlds.length - lived;
+    if (gone > 0) console.log(`${world}: ${gone} colonies were gone before that day`);
+  }
 }
 
 if (isMainThread) await main();
