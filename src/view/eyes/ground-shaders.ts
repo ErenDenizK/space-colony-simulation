@@ -61,9 +61,9 @@ vec4 fieldsAt(vec3 planet, vec3 way, float foot) {
   vec3 stretched = vec3(1.0, 1.0 + 0.9 * uGrain.x, 1.0);
   vec4 sum = vec4(0.0);
   vec2 weight = vec2(0.0);
-  float size = 9100.0;
+  float size = 33000.0;
   small = 0.0;
-  for (int i = 0; i < 10; i++) {
+  for (int i = 0; i < 12; i++) {
     float pixels = size / foot;
     float shows = smoothstep(1.5, 6.0, pixels);
     if (shows <= 0.0) break;
@@ -163,8 +163,8 @@ void main() {
     if (!block) cover = coverAt(vPosition, planet, up, vCover, thrown, walls, altitude, foot, n, open, land);
     vec3 share = coveredGround(vPosition, planet, altitude, dot(n, up), 0.0, bare, vGround.b, vGround.g, worn, n, open);
     if (!block) settle(settled, even, n, cover, land, share);
-#ifndef SEA
     float close = 1.0 - smoothstep(0.5, 1.4, foot);
+#ifndef SEA
     if (!block && close > 0.0 && cover.deep > -land.unsure) {
       // Close by, the floor has prints, pebbles, and ripples.
       vec3 trodden = share;
@@ -177,6 +177,8 @@ void main() {
       open = mix(open, hollow, loose);
     }
 #endif
+    // From higher up, ways are only darker, because boots have pressed them.
+    share *= 1.0 - 0.5 * worn * (1.0 - close);
     share = max(coverColor(cover, land, planet, altitude, foot, share), 0.0);
     float tone = share.r + share.g + share.b;
     share /= max(tone, 1e-4);
@@ -193,8 +195,8 @@ void main() {
     vec2 fine = fields.zw;
 
     // Around a town, a pixel is smaller than what is known of the land. Drawn as strongly there, chance would
-    // drown out houses and ways.
-    float calm = mix(0.35, 1.0, smoothstep(1.0, 14.0, foot));
+    // drown out houses and ways. From orbit it would look like fur, and basins and craters carry the picture.
+    float calm = mix(0.35, 1.0, smoothstep(1.0, 14.0, foot)) * mix(1.0, 0.4, smoothstep(35.0, 100.0, foot));
     // Dust slides off what is steep, and a young crater has thrown out what lay below it.
     float rays = uRays[0].w > 0.0 ? raysAt(planet) : 0.0;
     float steep = 1.0 - smoothstep(0.82, 1.0, dot(n, up));
@@ -210,11 +212,11 @@ void main() {
     float rest = max(1.0 - rock - frost, 0.0);
 
     // Ice in the ground shows where the dust is thin. Elsewhere the dust only takes on a breath of it.
-    float bareIce = smoothstep(0.14, 0.92, 0.38 + 0.8 * swept + 0.8 * broad.y + 0.8 * calm * fine.y);
+    float bareIce = smoothstep(0.14, 0.92, 0.38 + 0.8 * swept + 0.95 * broad.y + 0.8 * calm * fine.y);
     float ice = makeup.x * mix(0.16, 0.85, bareIce);
 
     // Tones within a kind of ground are stretched, as in every picture of this sort.
-    float light = pow(clamp(tone, 0.2, 1.7), 1.6) * max(1.0 + 0.3 * calm * fine.x + 0.25 * broad.y + 0.25 * rays, 0.2);
+    float light = pow(clamp(tone, 0.2, 1.7), 1.6) * max(1.0 + 0.3 * mix(0.75, 1.0, calm) * fine.x + 0.25 * broad.y + 0.25 * rays, 0.2);
     // Plains under dust are smooth, and bare ground is rough.
     rough = calm * mix(0.2, 1.0, clamp(0.45 + 1.6 * broad.y + 0.8 * swept + 0.4 * share.r - 0.3 * frost, 0.0, 1.0)) * (1.0 - 0.8 * settled.packed);
     vec3 loose = mix(LOOSE, LOOSE_ON_ROCK, uTownMakeup.y);
