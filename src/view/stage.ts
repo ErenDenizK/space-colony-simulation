@@ -50,6 +50,7 @@ import {
   WebGLRenderTarget,
   ZeroFactor,
   type IUniform,
+  type Material,
   type ShaderMaterialParameters,
   type Texture,
 } from 'three';
@@ -106,6 +107,7 @@ import { NEAR_HALF, nearMiddle } from './ground-map.ts';
 import { NearGround } from './near-ground.ts';
 import { buildChop } from './sea.ts';
 import { SEA_LAMPS } from './shaders/sea.ts';
+import { OPEN_SEA_FRAGMENT } from './shaders/open-sea.ts';
 import { SPRAY_FRAGMENT, SPRAY_VERTEX } from './shaders/spray.ts';
 import { SHORE_STONES, pickStones } from './shore-stones.ts';
 import { sprayPlaces } from './spray.ts';
@@ -1078,7 +1080,8 @@ export class Stage {
     ]);
     set('uShadowOn', look.star ? 1 : 0);
 
-    for (const patch of this.terrain.children) (patch as Mesh).geometry.dispose();
+    for (const patch of [...this.terrain.children, ...this.terrainDepth.children])
+      (patch as Mesh).geometry.dispose();
     this.terrain.clear();
     this.terrainDepth.clear();
     const corners = {
@@ -1091,23 +1094,29 @@ export class Stage {
     };
     const index = new BufferAttribute(mesh.indices, 1);
     // A deck of clouds is no surface. The pass that draws the air draws it.
-    for (const { start, count, center, radius } of look.cloudWorld ? [] : mesh.patches) {
-      const geometry = new BufferGeometry();
-      for (const [name, attribute] of Object.entries(corners))
-        geometry.setAttribute(name, attribute);
-      geometry.setIndex(index);
-      geometry.setDrawRange(start, count);
-      // three.js leaves a patch out of any view, a shadow's too, that misses this ball.
-      geometry.boundingSphere = new Sphere(new Vector3(...center), radius);
-      for (const [group, material] of [
-        [this.terrain, world.sea ? this.materials.shore : this.materials.terrain],
-        [this.terrainDepth, this.materials.terrainDepth],
-      ] as const) {
-        const patch = new Mesh(geometry, material);
-        patch.matrixAutoUpdate = false;
-        patch.name = 'ground';
-        group.add(patch);
-      }
+    const { terrain, dryLand, shore, openSea, terrainDepth } = this.materials;
+    for (const patch of look.cloudWorld ? [] : mesh.patches) {
+      const [land, edge, water] = patch.kinds ?? [patch.count, 0, 0];
+      const ball = new Sphere(new Vector3(...patch.center), patch.radius);
+      const draw = (to: Group, name: string, material: Material, from: number, count: number) => {
+        if (count === 0) return;
+        const geometry = new BufferGeometry();
+        for (const [attribute, values] of Object.entries(corners))
+          geometry.setAttribute(attribute, values);
+        geometry.setIndex(index);
+        geometry.setDrawRange(patch.start + from, count);
+        // three.js leaves a patch out of any view, a shadow's too, that misses this ball.
+        geometry.boundingSphere = ball;
+        const part = new Mesh(geometry, material);
+        part.matrixAutoUpdate = false;
+        part.name = name;
+        to.add(part);
+      };
+      draw(this.terrain, 'ground', world.sea ? dryLand : terrain, 0, land);
+      draw(this.terrain, 'ground', shore, land, edge);
+      draw(this.terrain, 'open sea', openSea, land + edge, water);
+      // Level water throws no shadow that anybody could see.
+      draw(this.terrainDepth, 'ground', terrainDepth, 0, land + edge);
     }
     this.buildSpray(world);
     if (!look.cloudWorld)
@@ -1180,6 +1189,22 @@ export class Stage {
         vertexShader: TERRAIN_VERTEX,
         fragmentShader: TERRAIN_FRAGMENT,
         uniforms: this.shared,
+      }),
+      /** Land at a sea that no wave reaches. */
+      dryLand: new RawShaderMaterial({
+        glslVersion,
+        vertexShader: TERRAIN_VERTEX,
+        fragmentShader: TERRAIN_FRAGMENT,
+        uniforms: this.shared,
+        defines: { DRY: 1 },
+      }),
+      /** Water that never shows its bed. `open-sea.ts` says what belongs to it. */
+      openSea: new RawShaderMaterial({
+        glslVersion,
+        vertexShader: TERRAIN_VERTEX,
+        fragmentShader: OPEN_SEA_FRAGMENT,
+        uniforms: this.shared,
+        defines: { SEA: 1 },
       }),
       /** Ground with a sea. Worlds without one do not pay for it. */
       shore: new RawShaderMaterial({

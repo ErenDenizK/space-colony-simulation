@@ -185,7 +185,7 @@ uniform vec4 uStone[${SHORE_STONES}]; // x, z, radius in meters, strength from 0
 uniform int uStones;
 `;
 
-/** Everything that makes the look of the water. Needs `AIR`, `LIGHT`, and `COVER`. */
+/** Everything that makes the look of the water. Needs `AIR` and `LIGHT`. */
 export const WATER = /* glsl */ `
 #define CHOPS ${CHOP_LAYERS}
 #define LAYERS ${CHOP_LAYERS + FAR_LAYERS} // with the two that stand for the long waves far away
@@ -695,6 +695,10 @@ Shore shoreAt(vec2 at, float lift, vec4 coast, vec2 fall, float edge, float away
   return shore;
 }
 
+`;
+
+/** What the waves have made of the beach. Belongs to the ground, behind `WATER` and `COVER`. */
+export const BEACH = /* glsl */ `
 /** A bell around 0 with a width of about 1. */
 float bellOf(float x) { return exp(-x * x); }
 
