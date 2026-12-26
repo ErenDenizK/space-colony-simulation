@@ -1,0 +1,626 @@
+{
+  "maren-1000-high-star": {
+    "ms": 48,
+    "eye": [
+      -84313,
+      12220,
+      1766
+    ],
+    "star": 0.8,
+    "error": 0,
+    "triangles": 2419560,
+    "calls": 392,
+    "textures": 15
+  },
+  "maren-1000-edge-of-night": {
+    "ms": 39,
+    "eye": [
+      -84313,
+      12220,
+      1766
+    ],
+    "star": 0.04,
+    "error": 0,
+    "triangles": 3016388,
+    "calls": 435,
+    "textures": 15
+  },
+  "maren-5000-high-star": {
+    "ms": 419,
+    "eye": [
+      -84313,
+      12220,
+      1766
+    ],
+    "star": 0.8,
+    "error": 0,
+    "triangles": 3369016,
+    "calls": 634,
+    "textures": 15
+  },
+  "maren-5000-edge-of-night": {
+    "ms": 52,
+    "eye": [
+      -84313,
+      12220,
+      1766
+    ],
+    "star": 0.04,
+    "error": 0,
+    "triangles": 3964579,
+    "calls": 675,
+    "textures": 15
+  },
+  "maren-20000-high-star": {
+    "ms": 46,
+    "eye": [
+      -84313,
+      12220,
+      1766
+    ],
+    "star": 0.8,
+    "error": 0,
+    "triangles": 3359510,
+    "calls": 616,
+    "textures": 15
+  },
+  "maren-20000-edge-of-night": {
+    "ms": 39,
+    "eye": [
+      -84313,
+      12220,
+      1766
+    ],
+    "star": 0.04,
+    "error": 0,
+    "triangles": 3955073,
+    "calls": 657,
+    "textures": 15
+  },
+  "mars-1000-high-star": {
+    "ms": 47,
+    "eye": [
+      21058,
+      25867,
+      -3777
+    ],
+    "star": 0.77,
+    "error": 0,
+    "triangles": 2529988,
+    "calls": 304,
+    "textures": 11
+  },
+  "mars-1000-edge-of-night": {
+    "ms": 47,
+    "eye": [
+      4677,
+      25867,
+      20902
+    ],
+    "star": 0.05,
+    "error": 0,
+    "triangles": 3058122,
+    "calls": 342,
+    "textures": 11
+  },
+  "mars-5000-high-star": {
+    "ms": 418,
+    "eye": [
+      21058,
+      25867,
+      -3777
+    ],
+    "star": 0.77,
+    "error": 0,
+    "triangles": 3098423,
+    "calls": 462,
+    "textures": 13
+  },
+  "mars-5000-edge-of-night": {
+    "ms": 42,
+    "eye": [
+      4677,
+      25867,
+      20902
+    ],
+    "star": 0.05,
+    "error": 0,
+    "triangles": 3634222,
+    "calls": 503,
+    "textures": 13
+  },
+  "mars-20000-high-star": {
+    "ms": 29,
+    "eye": [
+      21058,
+      25867,
+      -3777
+    ],
+    "star": 0.77,
+    "error": 0,
+    "triangles": 3086859,
+    "calls": 442,
+    "textures": 13
+  },
+  "mars-20000-edge-of-night": {
+    "ms": 30,
+    "eye": [
+      4677,
+      25867,
+      20902
+    ],
+    "star": 0.05,
+    "error": 0,
+    "triangles": 3634222,
+    "calls": 503,
+    "textures": 13
+  },
+  "trappist-1e-1000-high-star": {
+    "ms": 48,
+    "eye": [
+      27676,
+      33928,
+      5117
+    ],
+    "star": 0.16,
+    "error": 0,
+    "triangles": 2649185,
+    "calls": 397,
+    "textures": 15
+  },
+  "trappist-1e-1000-edge-of-night": {
+    "ms": 49,
+    "eye": [
+      27676,
+      33928,
+      5117
+    ],
+    "star": 0.16,
+    "error": 0,
+    "triangles": 449454,
+    "calls": 164,
+    "textures": 15
+  },
+  "trappist-1e-5000-high-star": {
+    "ms": 49,
+    "eye": [
+      27676,
+      33928,
+      5117
+    ],
+    "star": 0.16,
+    "error": 0,
+    "triangles": 473870,
+    "calls": 183,
+    "textures": 15
+  },
+  "trappist-1e-5000-edge-of-night": {
+    "ms": 55,
+    "eye": [
+      27676,
+      33928,
+      5117
+    ],
+    "star": 0.16,
+    "error": 0,
+    "triangles": 473870,
+    "calls": 172,
+    "textures": 15
+  },
+  "trappist-1e-20000-high-star": {
+    "ms": 414,
+    "eye": [
+      27676,
+      33928,
+      5117
+    ],
+    "star": 0.16,
+    "error": 0,
+    "triangles": 3472487,
+    "calls": 626,
+    "textures": 15
+  },
+  "trappist-1e-20000-edge-of-night": {
+    "ms": 45,
+    "eye": [
+      27676,
+      33928,
+      5117
+    ],
+    "star": 0.16,
+    "error": 0,
+    "triangles": 1220952,
+    "calls": 325,
+    "textures": 15
+  },
+  "titan-1000-high-star": {
+    "ms": 45,
+    "eye": [
+      -55656,
+      9487,
+      -34511
+    ],
+    "star": 0.31,
+    "error": 0,
+    "triangles": 2700942,
+    "calls": 530,
+    "textures": 13
+  },
+  "titan-1000-edge-of-night": {
+    "ms": 41,
+    "eye": [
+      -55656,
+      9487,
+      -34511
+    ],
+    "star": 0.05,
+    "error": 0,
+    "triangles": 2734431,
+    "calls": 517,
+    "textures": 13
+  },
+  "titan-5000-high-star": {
+    "ms": 39,
+    "eye": [
+      -55656,
+      9487,
+      -34511
+    ],
+    "star": 0.31,
+    "error": 0,
+    "triangles": 2783769,
+    "calls": 543,
+    "textures": 13
+  },
+  "titan-5000-edge-of-night": {
+    "ms": 40,
+    "eye": [
+      -55656,
+      9487,
+      -34511
+    ],
+    "star": 0.05,
+    "error": 0,
+    "triangles": 2814612,
+    "calls": 529,
+    "textures": 13
+  },
+  "titan-20000-high-star": {
+    "ms": 48,
+    "eye": [
+      -55656,
+      9487,
+      -34511
+    ],
+    "star": 0.31,
+    "error": 0,
+    "triangles": 2758561,
+    "calls": 525,
+    "textures": 13
+  },
+  "titan-20000-edge-of-night": {
+    "ms": 47,
+    "eye": [
+      -55656,
+      9487,
+      -34511
+    ],
+    "star": 0.05,
+    "error": 0,
+    "triangles": 2789404,
+    "calls": 511,
+    "textures": 13
+  },
+  "venus-1000-high-star": {
+    "ms": 30,
+    "eye": [
+      11761,
+      33961,
+      26762
+    ],
+    "star": 0.8,
+    "error": 0,
+    "triangles": 45280,
+    "calls": 80,
+    "textures": 7
+  },
+  "venus-1000-edge-of-night": {
+    "ms": 30,
+    "eye": [
+      5452,
+      33961,
+      28718
+    ],
+    "star": 0.05,
+    "error": 0,
+    "triangles": 58076,
+    "calls": 81,
+    "textures": 7
+  },
+  "venus-5000-high-star": {
+    "ms": 24,
+    "eye": [
+      11761,
+      33961,
+      26762
+    ],
+    "star": 0.8,
+    "error": 0,
+    "triangles": 45116,
+    "calls": 79,
+    "textures": 7
+  },
+  "venus-5000-edge-of-night": {
+    "ms": 26,
+    "eye": [
+      5452,
+      33961,
+      28718
+    ],
+    "star": 0.05,
+    "error": 0,
+    "triangles": 58076,
+    "calls": 81,
+    "textures": 7
+  },
+  "venus-20000-high-star": {
+    "ms": 83,
+    "eye": [
+      11761,
+      33961,
+      26762
+    ],
+    "star": 0.8,
+    "error": 0,
+    "triangles": 349017,
+    "calls": 179,
+    "textures": 15
+  },
+  "venus-20000-edge-of-night": {
+    "ms": 19,
+    "eye": [
+      5452,
+      33961,
+      28718
+    ],
+    "star": 0.05,
+    "error": 0,
+    "triangles": 399280,
+    "calls": 183,
+    "textures": 15
+  },
+  "undine-1000-high-star": {
+    "ms": 36,
+    "eye": [
+      20667,
+      34164,
+      19325
+    ],
+    "star": 0.8,
+    "error": 0,
+    "triangles": 692519,
+    "calls": 117,
+    "textures": 15
+  },
+  "undine-1000-edge-of-night": {
+    "ms": 48,
+    "eye": [
+      5659,
+      34164,
+      27666
+    ],
+    "star": 0.04,
+    "error": 0,
+    "triangles": 1114060,
+    "calls": 151,
+    "textures": 15
+  },
+  "undine-5000-high-star": {
+    "ms": 43,
+    "eye": [
+      20667,
+      34164,
+      19325
+    ],
+    "star": 0.8,
+    "error": 0,
+    "triangles": 706415,
+    "calls": 118,
+    "textures": 15
+  },
+  "undine-5000-edge-of-night": {
+    "ms": 38,
+    "eye": [
+      5659,
+      34164,
+      27666
+    ],
+    "star": 0.04,
+    "error": 0,
+    "triangles": 1154804,
+    "calls": 134,
+    "textures": 15
+  },
+  "undine-20000-high-star": {
+    "ms": 55,
+    "eye": [
+      20667,
+      34164,
+      19325
+    ],
+    "star": 0.8,
+    "error": 0,
+    "triangles": 1202196,
+    "calls": 308,
+    "textures": 15
+  },
+  "undine-20000-edge-of-night": {
+    "ms": 41,
+    "eye": [
+      5659,
+      34164,
+      27666
+    ],
+    "star": 0.04,
+    "error": 0,
+    "triangles": 1644354,
+    "calls": 339,
+    "textures": 15
+  },
+  "moon-1000-high-star": {
+    "ms": 571,
+    "eye": [
+      16400,
+      20042,
+      -3040
+    ],
+    "star": 0.47,
+    "error": 0,
+    "triangles": 3472481,
+    "calls": 550,
+    "textures": 13
+  },
+  "moon-1000-edge-of-night": {
+    "ms": 60,
+    "eye": [
+      4620,
+      20042,
+      15850
+    ],
+    "star": 0.05,
+    "error": 0,
+    "triangles": 3721475,
+    "calls": 556,
+    "textures": 13
+  },
+  "moon-5000-high-star": {
+    "ms": 37,
+    "eye": [
+      16400,
+      20042,
+      -3040
+    ],
+    "star": 0.47,
+    "error": 0,
+    "triangles": 3462467,
+    "calls": 532,
+    "textures": 13
+  },
+  "moon-5000-edge-of-night": {
+    "ms": 34,
+    "eye": [
+      4620,
+      20042,
+      15850
+    ],
+    "star": 0.05,
+    "error": 0,
+    "triangles": 3736707,
+    "calls": 558,
+    "textures": 13
+  },
+  "moon-20000-high-star": {
+    "ms": 29,
+    "eye": [
+      16400,
+      20042,
+      -3040
+    ],
+    "star": 0.47,
+    "error": 0,
+    "triangles": 3462467,
+    "calls": 532,
+    "textures": 13
+  },
+  "moon-20000-edge-of-night": {
+    "ms": 28,
+    "eye": [
+      4620,
+      20042,
+      15850
+    ],
+    "star": 0.05,
+    "error": 0,
+    "triangles": 3736707,
+    "calls": 558,
+    "textures": 13
+  },
+  "r244-1000-high-star": {
+    "ms": 53,
+    "eye": [
+      6818,
+      35240,
+      28389
+    ],
+    "star": 0.8,
+    "error": 0,
+    "triangles": 2271531,
+    "calls": 399,
+    "textures": 15
+  },
+  "r244-1000-edge-of-night": {
+    "ms": 53,
+    "eye": [
+      5370,
+      35240,
+      28692
+    ],
+    "star": 0.05,
+    "error": 0,
+    "triangles": 2765740,
+    "calls": 460,
+    "textures": 15
+  },
+  "r244-5000-high-star": {
+    "ms": 81,
+    "eye": [
+      6818,
+      35240,
+      28389
+    ],
+    "star": 0.8,
+    "error": 0,
+    "triangles": 2265691,
+    "calls": 395,
+    "textures": 15
+  },
+  "r244-5000-edge-of-night": {
+    "ms": 55,
+    "eye": [
+      5370,
+      35240,
+      28692
+    ],
+    "star": 0.05,
+    "error": 0,
+    "triangles": 2764078,
+    "calls": 439,
+    "textures": 15
+  },
+  "r244-20000-high-star": {
+    "ms": 413,
+    "eye": [
+      6818,
+      35240,
+      28389
+    ],
+    "star": 0.8,
+    "error": 0,
+    "triangles": 3339109,
+    "calls": 686,
+    "textures": 15
+  },
+  "r244-20000-edge-of-night": {
+    "ms": 46,
+    "eye": [
+      5370,
+      35240,
+      28692
+    ],
+    "star": 0.05,
+    "error": 0,
+    "triangles": 3866917,
+    "calls": 733,
+    "textures": 15
+  }
+}

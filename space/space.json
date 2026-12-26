@@ -1,0 +1,921 @@
+[
+  {
+    "load": {
+      "planet": "maren",
+      "seed": 1,
+      "years": 31,
+      "quality": "medium",
+      "width": 1440,
+      "height": 900
+    },
+    "shots": [
+      {
+        "name": "maren-1000-high-star",
+        "year": 30,
+        "sine": 0.8,
+        "space": {
+          "height": 38,
+          "shift": [
+            0,
+            0
+          ],
+          "toMiddle": 0.3,
+          "fov": 46,
+          "radii": 0.234,
+          "fromStar": 48
+        }
+      },
+      {
+        "name": "maren-1000-edge-of-night",
+        "year": 30,
+        "sine": 0.05,
+        "space": {
+          "height": 38,
+          "shift": [
+            0,
+            0
+          ],
+          "toMiddle": 0.3,
+          "fov": 46,
+          "radii": 0.234,
+          "fromStar": 104
+        }
+      },
+      {
+        "name": "maren-5000-high-star",
+        "year": 30,
+        "sine": 0.8,
+        "space": {
+          "height": 38,
+          "shift": [
+            0,
+            0
+          ],
+          "toMiddle": 0.8,
+          "fov": 46,
+          "radii": 1.169,
+          "fromStar": 48
+        }
+      },
+      {
+        "name": "maren-5000-edge-of-night",
+        "year": 30,
+        "sine": 0.05,
+        "space": {
+          "height": 38,
+          "shift": [
+            0,
+            0
+          ],
+          "toMiddle": 0.8,
+          "fov": 46,
+          "radii": 1.169,
+          "fromStar": 104
+        }
+      },
+      {
+        "name": "maren-20000-high-star",
+        "year": 30,
+        "sine": 0.8,
+        "space": {
+          "height": 38,
+          "shift": [
+            0,
+            0
+          ],
+          "toMiddle": 1,
+          "fov": 36,
+          "radii": 4.678,
+          "fromStar": 48
+        }
+      },
+      {
+        "name": "maren-20000-edge-of-night",
+        "year": 30,
+        "sine": 0.05,
+        "space": {
+          "height": 38,
+          "shift": [
+            0,
+            0
+          ],
+          "toMiddle": 1,
+          "fov": 36,
+          "radii": 4.678,
+          "fromStar": 104
+        }
+      }
+    ]
+  },
+  {
+    "load": {
+      "planet": "mars",
+      "seed": 1,
+      "years": 31,
+      "quality": "medium",
+      "width": 1440,
+      "height": 900
+    },
+    "shots": [
+      {
+        "name": "mars-1000-high-star",
+        "year": 30,
+        "sine": 0.8,
+        "space": {
+          "height": 38,
+          "shift": [
+            0,
+            0
+          ],
+          "toMiddle": 0.3,
+          "fov": 46,
+          "radii": 0.295,
+          "fromStar": 48
+        }
+      },
+      {
+        "name": "mars-1000-edge-of-night",
+        "year": 30,
+        "sine": 0.05,
+        "space": {
+          "height": 38,
+          "shift": [
+            0,
+            0
+          ],
+          "toMiddle": 0.3,
+          "fov": 46,
+          "radii": 0.295,
+          "fromStar": 104
+        }
+      },
+      {
+        "name": "mars-5000-high-star",
+        "year": 30,
+        "sine": 0.8,
+        "space": {
+          "height": 38,
+          "shift": [
+            0,
+            0
+          ],
+          "toMiddle": 0.8,
+          "fov": 46,
+          "radii": 1.475,
+          "fromStar": 48
+        }
+      },
+      {
+        "name": "mars-5000-edge-of-night",
+        "year": 30,
+        "sine": 0.05,
+        "space": {
+          "height": 38,
+          "shift": [
+            0,
+            0
+          ],
+          "toMiddle": 0.8,
+          "fov": 46,
+          "radii": 1.475,
+          "fromStar": 104
+        }
+      },
+      {
+        "name": "mars-20000-high-star",
+        "year": 30,
+        "sine": 0.8,
+        "space": {
+          "height": 38,
+          "shift": [
+            0,
+            0
+          ],
+          "toMiddle": 1,
+          "fov": 36,
+          "radii": 5.898,
+          "fromStar": 48
+        }
+      },
+      {
+        "name": "mars-20000-edge-of-night",
+        "year": 30,
+        "sine": 0.05,
+        "space": {
+          "height": 38,
+          "shift": [
+            0,
+            0
+          ],
+          "toMiddle": 1,
+          "fov": 36,
+          "radii": 5.898,
+          "fromStar": 104
+        }
+      }
+    ]
+  },
+  {
+    "load": {
+      "planet": "trappist-1e",
+      "seed": 1,
+      "years": 31,
+      "quality": "medium",
+      "width": 1440,
+      "height": 900
+    },
+    "shots": [
+      {
+        "name": "trappist-1e-1000-high-star",
+        "year": 30,
+        "sine": 0.8,
+        "space": {
+          "height": 38,
+          "shift": [
+            0,
+            0
+          ],
+          "toMiddle": 0.3,
+          "fov": 46,
+          "radii": 0.171,
+          "fromStar": 48
+        }
+      },
+      {
+        "name": "trappist-1e-1000-edge-of-night",
+        "year": 30,
+        "sine": 0.05,
+        "space": {
+          "height": 38,
+          "shift": [
+            0,
+            0
+          ],
+          "toMiddle": 0.3,
+          "fov": 46,
+          "radii": 0.171,
+          "fromStar": 104
+        }
+      },
+      {
+        "name": "trappist-1e-5000-high-star",
+        "year": 30,
+        "sine": 0.8,
+        "space": {
+          "height": 38,
+          "shift": [
+            0,
+            0
+          ],
+          "toMiddle": 0.8,
+          "fov": 46,
+          "radii": 0.857,
+          "fromStar": 48
+        }
+      },
+      {
+        "name": "trappist-1e-5000-edge-of-night",
+        "year": 30,
+        "sine": 0.05,
+        "space": {
+          "height": 38,
+          "shift": [
+            0,
+            0
+          ],
+          "toMiddle": 0.8,
+          "fov": 46,
+          "radii": 0.857,
+          "fromStar": 104
+        }
+      },
+      {
+        "name": "trappist-1e-20000-high-star",
+        "year": 30,
+        "sine": 0.8,
+        "space": {
+          "height": 38,
+          "shift": [
+            0,
+            0
+          ],
+          "toMiddle": 1,
+          "fov": 36,
+          "radii": 3.428,
+          "fromStar": 48
+        }
+      },
+      {
+        "name": "trappist-1e-20000-edge-of-night",
+        "year": 30,
+        "sine": 0.05,
+        "space": {
+          "height": 38,
+          "shift": [
+            0,
+            0
+          ],
+          "toMiddle": 1,
+          "fov": 36,
+          "radii": 3.428,
+          "fromStar": 104
+        }
+      }
+    ]
+  },
+  {
+    "load": {
+      "planet": "titan",
+      "seed": 1,
+      "years": 31,
+      "quality": "medium",
+      "width": 1440,
+      "height": 900
+    },
+    "shots": [
+      {
+        "name": "titan-1000-high-star",
+        "year": 30,
+        "sine": 0.8,
+        "space": {
+          "height": 38,
+          "shift": [
+            0,
+            0
+          ],
+          "toMiddle": 0.3,
+          "fov": 46,
+          "radii": 0.388,
+          "fromStar": 48
+        }
+      },
+      {
+        "name": "titan-1000-edge-of-night",
+        "year": 30,
+        "sine": 0.05,
+        "space": {
+          "height": 38,
+          "shift": [
+            0,
+            0
+          ],
+          "toMiddle": 0.3,
+          "fov": 46,
+          "radii": 0.388,
+          "fromStar": 104
+        }
+      },
+      {
+        "name": "titan-5000-high-star",
+        "year": 30,
+        "sine": 0.8,
+        "space": {
+          "height": 38,
+          "shift": [
+            0,
+            0
+          ],
+          "toMiddle": 0.8,
+          "fov": 46,
+          "radii": 1.941,
+          "fromStar": 48
+        }
+      },
+      {
+        "name": "titan-5000-edge-of-night",
+        "year": 30,
+        "sine": 0.05,
+        "space": {
+          "height": 38,
+          "shift": [
+            0,
+            0
+          ],
+          "toMiddle": 0.8,
+          "fov": 46,
+          "radii": 1.941,
+          "fromStar": 104
+        }
+      },
+      {
+        "name": "titan-20000-high-star",
+        "year": 30,
+        "sine": 0.8,
+        "space": {
+          "height": 38,
+          "shift": [
+            0,
+            0
+          ],
+          "toMiddle": 1,
+          "fov": 36,
+          "radii": 7.766,
+          "fromStar": 48
+        }
+      },
+      {
+        "name": "titan-20000-edge-of-night",
+        "year": 30,
+        "sine": 0.05,
+        "space": {
+          "height": 38,
+          "shift": [
+            0,
+            0
+          ],
+          "toMiddle": 1,
+          "fov": 36,
+          "radii": 7.766,
+          "fromStar": 104
+        }
+      }
+    ]
+  },
+  {
+    "load": {
+      "planet": "venus",
+      "seed": 1,
+      "years": 31,
+      "quality": "medium",
+      "width": 1440,
+      "height": 900
+    },
+    "shots": [
+      {
+        "name": "venus-1000-high-star",
+        "year": 30,
+        "sine": 0.8,
+        "space": {
+          "height": 38,
+          "shift": [
+            0,
+            0
+          ],
+          "toMiddle": 0.3,
+          "fov": 46,
+          "radii": 0.165,
+          "fromStar": 48
+        }
+      },
+      {
+        "name": "venus-1000-edge-of-night",
+        "year": 30,
+        "sine": 0.05,
+        "space": {
+          "height": 38,
+          "shift": [
+            0,
+            0
+          ],
+          "toMiddle": 0.3,
+          "fov": 46,
+          "radii": 0.165,
+          "fromStar": 104
+        }
+      },
+      {
+        "name": "venus-5000-high-star",
+        "year": 30,
+        "sine": 0.8,
+        "space": {
+          "height": 38,
+          "shift": [
+            0,
+            0
+          ],
+          "toMiddle": 0.8,
+          "fov": 46,
+          "radii": 0.827,
+          "fromStar": 48
+        }
+      },
+      {
+        "name": "venus-5000-edge-of-night",
+        "year": 30,
+        "sine": 0.05,
+        "space": {
+          "height": 38,
+          "shift": [
+            0,
+            0
+          ],
+          "toMiddle": 0.8,
+          "fov": 46,
+          "radii": 0.827,
+          "fromStar": 104
+        }
+      },
+      {
+        "name": "venus-20000-high-star",
+        "year": 30,
+        "sine": 0.8,
+        "space": {
+          "height": 38,
+          "shift": [
+            0,
+            0
+          ],
+          "toMiddle": 1,
+          "fov": 36,
+          "radii": 3.308,
+          "fromStar": 48
+        }
+      },
+      {
+        "name": "venus-20000-edge-of-night",
+        "year": 30,
+        "sine": 0.05,
+        "space": {
+          "height": 38,
+          "shift": [
+            0,
+            0
+          ],
+          "toMiddle": 1,
+          "fov": 36,
+          "radii": 3.308,
+          "fromStar": 104
+        }
+      }
+    ]
+  },
+  {
+    "load": {
+      "planet": "undine",
+      "seed": 1,
+      "years": 31,
+      "quality": "medium",
+      "width": 1440,
+      "height": 900
+    },
+    "shots": [
+      {
+        "name": "undine-1000-high-star",
+        "year": 30,
+        "sine": 0.8,
+        "space": {
+          "height": 38,
+          "shift": [
+            0,
+            0
+          ],
+          "toMiddle": 0.3,
+          "fov": 46,
+          "radii": 0.169,
+          "fromStar": 48
+        }
+      },
+      {
+        "name": "undine-1000-edge-of-night",
+        "year": 30,
+        "sine": 0.05,
+        "space": {
+          "height": 38,
+          "shift": [
+            0,
+            0
+          ],
+          "toMiddle": 0.3,
+          "fov": 46,
+          "radii": 0.169,
+          "fromStar": 104
+        }
+      },
+      {
+        "name": "undine-5000-high-star",
+        "year": 30,
+        "sine": 0.8,
+        "space": {
+          "height": 38,
+          "shift": [
+            0,
+            0
+          ],
+          "toMiddle": 0.8,
+          "fov": 46,
+          "radii": 0.845,
+          "fromStar": 48
+        }
+      },
+      {
+        "name": "undine-5000-edge-of-night",
+        "year": 30,
+        "sine": 0.05,
+        "space": {
+          "height": 38,
+          "shift": [
+            0,
+            0
+          ],
+          "toMiddle": 0.8,
+          "fov": 46,
+          "radii": 0.845,
+          "fromStar": 104
+        }
+      },
+      {
+        "name": "undine-20000-high-star",
+        "year": 30,
+        "sine": 0.8,
+        "space": {
+          "height": 38,
+          "shift": [
+            0,
+            0
+          ],
+          "toMiddle": 1,
+          "fov": 36,
+          "radii": 3.382,
+          "fromStar": 48
+        }
+      },
+      {
+        "name": "undine-20000-edge-of-night",
+        "year": 30,
+        "sine": 0.05,
+        "space": {
+          "height": 38,
+          "shift": [
+            0,
+            0
+          ],
+          "toMiddle": 1,
+          "fov": 36,
+          "radii": 3.382,
+          "fromStar": 104
+        }
+      }
+    ]
+  },
+  {
+    "load": {
+      "planet": "moon",
+      "custom": {
+        "id": "moon",
+        "name": "The far side of the Moon",
+        "summary": "No air, no sound, and a night of two weeks.",
+        "provenance": {},
+        "mission": {
+          "crew": 60,
+          "cargoTonnes": 400
+        },
+        "parameters": {
+          "starMassSolar": 1,
+          "systemAgeGigayears": 4.6,
+          "orbitAu": 1,
+          "eccentricity": 0.0167,
+          "axialTiltDegrees": 1.54,
+          "rotationHours": 708.7,
+          "tidallyLocked": false,
+          "massEarth": 0.0123,
+          "ironShare": 0.02,
+          "waterShare": 0,
+          "internalHeat": 0.018,
+          "magneticField": 0,
+          "pressureBar": 0,
+          "air": {
+            "co2": 0.951,
+            "n2": 0.047,
+            "o2": 0.002,
+            "h2": 0,
+            "ch4": 0
+          },
+          "hazeOpticalDepth": 0,
+          "cloudOpticalDepth": 0,
+          "windMetersPerSecond": 0,
+          "waterCoverage": 0,
+          "groundIceShare": 0.1,
+          "reliefKilometers": 16,
+          "siteAltitudeKilometers": 0,
+          "siteAngleDegrees": 62,
+          "giantMassJupiter": 0,
+          "giantDistanceKm": 760000,
+          "moonEccentricity": 0.001,
+          "siteTurnDegrees": -75,
+          "ringShare": 0,
+          "homeOrbitAu": 0.63,
+          "supplyCargoTonnes": 100,
+          "calibration": {
+            "starLuminosity": 1,
+            "starRadius": 1,
+            "planetRadius": 0.84,
+            "albedo": 1,
+            "greenhouse": 1,
+            "winterTurn": 0.25
+          }
+        }
+      },
+      "seed": 1,
+      "years": 31,
+      "quality": "medium",
+      "width": 1440,
+      "height": 900
+    },
+    "shots": [
+      {
+        "name": "moon-1000-high-star",
+        "year": 30,
+        "sine": 0.8,
+        "space": {
+          "height": 38,
+          "shift": [
+            0,
+            0
+          ],
+          "toMiddle": 0.3,
+          "fov": 46,
+          "radii": 0.692,
+          "fromStar": 48
+        }
+      },
+      {
+        "name": "moon-1000-edge-of-night",
+        "year": 30,
+        "sine": 0.05,
+        "space": {
+          "height": 38,
+          "shift": [
+            0,
+            0
+          ],
+          "toMiddle": 0.3,
+          "fov": 46,
+          "radii": 0.692,
+          "fromStar": 104
+        }
+      },
+      {
+        "name": "moon-5000-high-star",
+        "year": 30,
+        "sine": 0.8,
+        "space": {
+          "height": 38,
+          "shift": [
+            0,
+            0
+          ],
+          "toMiddle": 0.8,
+          "fov": 46,
+          "radii": 3.458,
+          "fromStar": 48
+        }
+      },
+      {
+        "name": "moon-5000-edge-of-night",
+        "year": 30,
+        "sine": 0.05,
+        "space": {
+          "height": 38,
+          "shift": [
+            0,
+            0
+          ],
+          "toMiddle": 0.8,
+          "fov": 46,
+          "radii": 3.458,
+          "fromStar": 104
+        }
+      },
+      {
+        "name": "moon-20000-high-star",
+        "year": 30,
+        "sine": 0.8,
+        "space": {
+          "height": 38,
+          "shift": [
+            0,
+            0
+          ],
+          "toMiddle": 1,
+          "fov": 36,
+          "radii": 13.833,
+          "fromStar": 48
+        }
+      },
+      {
+        "name": "moon-20000-edge-of-night",
+        "year": 30,
+        "sine": 0.05,
+        "space": {
+          "height": 38,
+          "shift": [
+            0,
+            0
+          ],
+          "toMiddle": 1,
+          "fov": 36,
+          "radii": 13.833,
+          "fromStar": 104
+        }
+      }
+    ]
+  },
+  {
+    "load": {
+      "planet": "r244",
+      "seed": 1,
+      "years": 31,
+      "quality": "medium",
+      "width": 1440,
+      "height": 900
+    },
+    "shots": [
+      {
+        "name": "r244-1000-high-star",
+        "year": 30,
+        "sine": 0.8,
+        "space": {
+          "height": 38,
+          "shift": [
+            0,
+            0
+          ],
+          "toMiddle": 0.3,
+          "fov": 46,
+          "radii": 0.159,
+          "fromStar": 48
+        }
+      },
+      {
+        "name": "r244-1000-edge-of-night",
+        "year": 30,
+        "sine": 0.05,
+        "space": {
+          "height": 38,
+          "shift": [
+            0,
+            0
+          ],
+          "toMiddle": 0.3,
+          "fov": 46,
+          "radii": 0.159,
+          "fromStar": 104
+        }
+      },
+      {
+        "name": "r244-5000-high-star",
+        "year": 30,
+        "sine": 0.8,
+        "space": {
+          "height": 38,
+          "shift": [
+            0,
+            0
+          ],
+          "toMiddle": 0.8,
+          "fov": 46,
+          "radii": 0.794,
+          "fromStar": 48
+        }
+      },
+      {
+        "name": "r244-5000-edge-of-night",
+        "year": 30,
+        "sine": 0.05,
+        "space": {
+          "height": 38,
+          "shift": [
+            0,
+            0
+          ],
+          "toMiddle": 0.8,
+          "fov": 46,
+          "radii": 0.794,
+          "fromStar": 104
+        }
+      },
+      {
+        "name": "r244-20000-high-star",
+        "year": 30,
+        "sine": 0.8,
+        "space": {
+          "height": 38,
+          "shift": [
+            0,
+            0
+          ],
+          "toMiddle": 1,
+          "fov": 36,
+          "radii": 3.177,
+          "fromStar": 48
+        }
+      },
+      {
+        "name": "r244-20000-edge-of-night",
+        "year": 30,
+        "sine": 0.05,
+        "space": {
+          "height": 38,
+          "shift": [
+            0,
+            0
+          ],
+          "toMiddle": 1,
+          "fov": 36,
+          "radii": 3.177,
+          "fromStar": 104
+        }
+      }
+    ]
+  }
+]
