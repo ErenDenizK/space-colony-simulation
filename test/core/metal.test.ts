@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { STRUCTURE_TYPES } from '../../src/core/colony/content.ts';
 import { foundColony, runColony, stepColony } from '../../src/core/colony/engine.ts';
-import { metalInStore, metalShare } from '../../src/core/colony/metal.ts';
+import { endHalt, haltBuilding, metalInStore, metalShare } from '../../src/core/colony/metal.ts';
+import { traceCauses } from '../../src/core/colony/report.ts';
 import { PARTS_RUN_OUT } from '../../src/core/colony/systems/maintenance.ts';
 import type { ColonyContext } from '../../src/core/colony/types.ts';
 import { createExperiment } from '../../src/core/experiment.ts';
@@ -106,6 +107,41 @@ describe('metal without rock', () => {
     const out = state.log.findIndex(({ text }) => text === PARTS_RUN_OUT);
     expect(scarce).toBeGreaterThan(0);
     if (out >= 0) expect(scarce).toBeLessThan(out);
+  });
+
+  it('stops the council only on days when it begins nothing', () => {
+    const on = (day: number) => state.log.filter((event) => event.day === day);
+    const stops = state.log.filter(({ text }) => text.startsWith('The council stops building'));
+    expect(stops.length).toBeGreaterThan(0);
+    for (const { day } of stops)
+      expect(on(day).filter(({ text }) => text.includes('decides to build'))).toEqual([]);
+  });
+
+  it('is scarce because of whoever ended the ships', () => {
+    const venus = createExperiment(findPreset('venus'), 1, {}, 5);
+    const { state } = runColony({ ...venus, interventions: [{ kind: 'end-ships', day: 1090 }] });
+    const scarce = state.log.find(({ text }) => text.startsWith('Metal is getting scarce'))!;
+    const chain = traceCauses(state, scarce.id).map(({ text }) => text);
+    expect(chain).toContain('The program ends. No more ships will come.');
+  });
+
+  it('keeps the council waiting while a ship is still to come', () => {
+    const context = foundColony(createExperiment(findPreset('titan'), 1));
+    expect(context.state.supply.nextShipDay).not.toBeNull();
+    const last = () => context.state.log.at(-1)!.text;
+    haltBuilding(context, 1000);
+    expect(last()).toBe('The council waits for the next ship before it builds again.');
+    const told = context.state.log.length;
+    haltBuilding(context, 1000);
+    expect(context.state.log).toHaveLength(told);
+    context.state.supply.nextShipDay = null;
+    haltBuilding(context, 1000);
+    expect(last()).toMatch(/^The council stops building/);
+    // Without ships, a little metal more does not end it, but full stores do.
+    endHalt(context, metalInStore(context.state));
+    expect(context.state.metal!.halted).not.toBeNull();
+    endHalt(context, 0);
+    expect(context.state.metal!.halted).toBeNull();
   });
 
   it('does not end because the last foundry was taken apart for a workshop', () => {

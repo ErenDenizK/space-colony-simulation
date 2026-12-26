@@ -4,14 +4,59 @@ Several sessions work on this project at the same time, each on its own machine.
 
 If a session breaks off, somebody else continues from three things: this page, the branch, and the handover page of that session.
 
+## Where this is going
+
+On 26 December, Eren looked at the page and decided. His words, passed on by the planning session:
+
+- "Bu bir oyun mantığıyla çalışacak bir simülasyon." It is a simulation that works like a game: the visitor moves the camera, looks into things, steps in, sometimes decides, and analyzes. What stays: a colony grows by itself, computation decides how it ends, and nobody can touch the shared colony. Control is what becomes game-like, not the picture.
+- **A free camera** from the star system down to a small window. Today's way down stays as a film mode.
+- "Mac'de 60 kare istiyorum." Sixty pictures a second on a MacBook.
+- "Kesilen prosesler olmamalı." Nothing that grows, is built, or is born may pop into the picture.
+- Stepping in: the visitor changes something while looking at it, and then sees what came of it and why.
+- "Ses yapalım." Sound, made from the numbers of the world.
+
+The order, also his: first the mode of today, in which one watches, steps in, tries things out, and reads what came of it. The system behind it, the picture, the movement, and the use of it have to be at their best. Then speed is brought to its goal. A mode in which the visitor decides for the colony comes later. Nobody builds it now, and nobody builds anything that stands in its way.
+
+The measure for the picture: "Her açıdan, her uzaklıktan, her mesafeden her şey inanılmaz kaliteli gözükecek." The frames named in [the choice of the look](../look/choice.md) are the floor, not the goal. Nine of ten views drawn by lot, from any height, direction, hour, and world, have to reach it. Somebody who did not build it judges.
+
+`docs/brief.md` does not say this yet. See [For Eren](#for-eren).
+
 ## Sessions
 
 | Session | Branch | Owns | Now |
 |---|---|---|---|
-| Lead | `claude/clever-keller-fah63r` | Everything that is not listed below, all merging, the rules in `src/core/`, the picture in `src/view/` | Merges, transitions of the ground, towns at sea and above the clouds, windows of far homes, clouds |
-| Objects | `claude/youthful-sagan-fspb3n` | `objects/` | Homes, bodies, and things of this world |
+| Lead | `claude/clever-keller-fah63r` | Everything that is not listed below, all merging, the rules in `src/core/`, the picture in `src/view/` | Sixty pictures a second, land and sea that cost little, processes without cuts, ways to step in |
+| Objects | `claude/youthful-sagan-fspb3n` | `objects/` | Stages of building, roofs and backs for a free camera, things for towns at sea |
 | Interface | `claude/interface` | `src/app/` and `index.html` | A new interface beside the old one |
-| Eyes | `claude/eyes` | `src/view/eyes/`, `tools/sweep.ts` and its results | Seeing heat, supplies, and what lies underground; long runs of numbers |
+| Eyes | `claude/eyes` | `src/view/camera/`, `src/view/eyes/`, `tools/sweep.ts` and its results | The free camera. Then ways of seeing |
+
+## Measure on the Mac
+
+There is no graphics card where the lead works. Whoever has the MacBook measures from this list and sends the numbers to the lead. Newest first.
+
+| Commit | What to do | What should be seen |
+|---|---|---|
+| Next push after `84f1d7c` | Mars 924, year 40, clock 0.62, from 14, 38, 95, and 200 m, as in the pictures that showed the empty ground | Heaps, hollows, and ways now stay at every height, because the fine patch lies where the eye looks. What does it cost at 95 m? The land between the ways is still missing its features of half a meter to ten meters; they come next |
+| The same | Any view of Undine or Maren with clouds | The combs at the edges of clouds are gone. Does the sky cost less or more than before? |
+| The push that holds `a92056c` | `npm run measure -- --only hill`, then the same with `--scale 0.5` | Pictures of half the size whose samples add up over time. Everything that grows with pixels should fall to about a quarter; two new passes come on top. The page does not use it yet, because rows of dots still show while the eye moves |
+
+### What it said
+
+On `82f5ca2`, in milliseconds, at medium quality. The canvas was 1440 by 900 at a sharpness of 2. All numbers from before that commit were taken with coarse stand-in meshes, so do not compare with them. Gains below about 5 ms are noise.
+
+| View | Whole picture | No ground | No objects | Neither | No pixels | One sample instead of four |
+|---|---|---|---|---|---|---|
+| Mars from the hill | 70 | 35 | 51 | 18 | 20 | 49 |
+| Mars, halfway down | 72 | 34 | 59 | 18 | 20 | 51 |
+| Mars beside a house | 96 | 42 | 69 | 21 | 24 | 76 |
+| Mars from orbit | 73 | 33 | 73 | 31 | 33 | 65 |
+| Sea from the hill | 168 | 44 | 150 | 36 | 35 | 112 |
+| Sea in a storm | 150 | 33 | 138 | 24 | 25 | 106 |
+| Sea from orbit | 60 | 17 | 60 | 15 | 15 | 39 |
+
+- The ground and the sea, computed for every pixel, take half of the picture on Mars and three quarters at sea. Leaving out craters alone saves 21 ms on Mars, the look of the water 59 ms at sea.
+- Even without ground and objects, 18 ms remain. The goal is 16.7, so the fixed part has to fall as well.
+- Windows of far homes are lit at night.
 
 ## How sessions work together
 
@@ -30,6 +75,14 @@ Some pages were written for a stage that is over. Where they disagree with this 
 - [Batch 1](../batches/01-foundation.md), [batch 1b](../batches/01b-objects.md), and [batch 2](../batches/02-depth.md) tell the story of finished tasks. Their hours, their numbers of helpers, and "no ultracode" no longer apply. Their limits do: nothing goes to `main`, nothing is published, no money is spent, nothing personal is written down, and nobody claims what was not run.
 - `CONTRIBUTING.md` says that branches are cut from `main` and are named after their type. Until the first pull request is merged, they start from the lead's branch and carry the names in the table above. Everything else in it holds.
 - The look is settled: [docs/look/choice.md](../look/choice.md) wins over [the art directions](../art-directions.md) and the three directions in [visual-direction](../visual-direction/README.md).
-- `docs/plan.md` and the states in `docs/opportunities.md` lag behind the code. `docs/model.md`, `docs/architecture.md`, and `docs/decisions/` are up to date.
-- The numbers of decisions 0001 to 0034 are taken. The interface uses 0040 to 0049, the eyes use 0050 to 0059, so that two sessions never take the same one.
-- There is no closing hour. Work goes on as long as it makes the result better.
+- The numbers of decisions 0001 to 0039 are taken. The interface uses 0040 to 0049, the camera and the eyes use 0050 to 0059, so that two sessions never take the same one.
+- **26 December, in UTC.** Until 03:15, full speed. From 03:15 on, nothing long begins. At 03:40 the side sessions have pushed a state that works and have stopped. The lead merges, writes down here what remains, and has stopped by 03:55. After that nobody works until Eren writes. The limit may run out earlier, so everybody commits and pushes each finished part at once, and holds nothing back for more than 20 minutes.
+
+## For Eren
+
+Only Eren decides these. Nobody changes them before that.
+
+- **The brief.** It does not yet say that this is a simulation game. Proposal, as a new paragraph after the first one: "It works like a game. The visitor moves freely between the star system and a single window, looks into anything, steps in, and sees what came of it. The colony still lives by itself, and computation decides how it ends. Nobody can change the shared colony."
+- **`CONTRIBUTING.md`** says that branches start from `main`. Proposal: "from `main`, or from the branch that `docs/working/board.md` names".
+- **`CLAUDE.md`** could name this page among the ones to read first.
+- **The shared colony:** on which day it begins, and whether the bare address opens it.

@@ -35,7 +35,7 @@ const float DECK_SOFT = 20.0;
  * How much brighter than they are the lamps of the town light the deck. The picture shows the night
  * far brighter than it is against a lamp, and they would drown in it.
  */
-const float LAMPS_ON_DECK = 16.0;
+const float LAMPS_ON_DECK = 40.0;
 
 /** What does not hang together with the town passes below it. */
 vec3 deckPlace(vec3 p) {
@@ -132,13 +132,19 @@ float underTown(vec3 p, float sine) {
   // The star is no point, and light wanders sideways inside of the cloud before it comes out again.
   float away = length(p + uCenter);
   float spread = (away * uStarWidth + 11.0) * length(vec3(uShadowMatrix[2][0].x, uShadowMatrix[2][1].x, uShadowMatrix[2][2].x));
+  // Every fourth place first. Where all of those are lit, no shadow is near. With so few alone, the
+  // decks of a raft and the gaps between them would weave a net.
   float sum = 0.0;
-  for (int k = 0; k < 9; k++) {
-    float turn = float(k) * 2.3999632;
-    vec2 q = at.xy + vec2(cos(turn), sin(turn)) * spread * sqrt((float(k) + 0.5) / 9.0);
+  int count = 0;
+  for (int k = 0; k < 36; k++) {
+    if (k == 9 && sum > 8.99) break;
+    int n = k < 9 ? 4 * k + 3 : (4 * (k - 9)) / 3;
+    float turn = float(n) * 2.3999632;
+    vec2 q = at.xy + vec2(cos(turn), sin(turn)) * spread * sqrt((float(n) + 0.5) / 36.0);
     sum += starTap(2, clamp(q, 0.001, 0.999), min(at.z, 0.9995));
+    count++;
   }
-  return lit * mix(1.0, sum / 9.0, inside * smoothstep(0.03, 0.1, sine));
+  return lit * mix(1.0, sum / float(count), inside * smoothstep(0.03, 0.1, sine));
 }
 
 /**
@@ -214,7 +220,8 @@ Cloud marchDeck(vec3 from, vec3 ray, float t0, float t1, float cosine) {
     if (lost > 0.0015) {
       // Light comes from where the cloud begins to be thick, and not from the end of the step.
       float back = above > gap ? clamp((above + 0.35 * soft) / max(above - gap, 1.0), 0.0, 1.0) : 0.5;
-      float at = mix(before, t, mix(back, 1.0, 0.25));
+      // Neither may show how long the step was, or shadows on the deck would come out in stripes.
+      float at = before + stretch * back + min(0.25 * stretch * (1.0 - back), 0.4 * soft);
       vec3 s = from + ray * at;
       float high = length(s) - uRadius;
       float sine = dot(s, uStarDirection) / length(s);
@@ -233,7 +240,7 @@ Cloud marchDeck(vec3 from, vec3 ray, float t0, float t1, float cosine) {
       vec3 around = uStarLight * skyAt(high, sine) / PI * (0.26 + 0.75 * open) + uNight * (0.24 + 0.92 * open);
       // Lamps shine down on the clouds below the town.
       vec3 to = s - townAt;
-      around += townLight * (LAMPS_ON_DECK * uWindowLight + 0.9 * uGlowBoost * highAbove()) / (dot(to, to) + 9e4);
+      around += townLight * (0.4 + 0.9 * open) * (LAMPS_ON_DECK * uWindowLight + 0.9 * uGlowBoost * highAbove()) / (dot(to, to) + 9e4);
       // Light that comes out of a hollow has met more cloud and taken on more of its color.
       vec3 tint = pow(color, vec3(0.75 + 1.5 * (1.0 - open) + 0.7 * (1.0 - exp(-0.08 * depth))));
       last = tint * (lit + around);

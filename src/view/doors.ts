@@ -42,6 +42,12 @@ function doorOf({ kind, variant }: Placement): (Doorway & { seconds: number }) |
   };
 }
 
+/** Middle of the threshold of a door in the space of its building, and the way it looks, if any. */
+export function floorOf(building: Placement): Pick<Doorway, 'at' | 'heading'> | null {
+  const door = doorOf(building);
+  return door && { at: door.at, heading: door.heading };
+}
+
 /** The way through a door, from the ground in front of it to where nobody outside sees anyone. */
 export interface Passage {
   /** Row of the building. */
