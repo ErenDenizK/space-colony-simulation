@@ -93,7 +93,8 @@ describe('people outside', () => {
     const known = seen.filter(({ errand }) => errand);
     expect(known.length).toBeGreaterThan(4);
     // Whoever was somebody else a moment ago still has to get in, and that door has to open first.
-    const between = seen.filter((one) => fromDoor(one) > 1.5);
+    // Nobody becomes somebody else before the last of their company has come out.
+    const between = seen.filter((one) => fromDoor(one) > 2.6);
     const named = between.filter(({ errand }) => errand);
     expect(named.length / between.length).toBeGreaterThan(0.85);
     const people = known.map(({ person }) => person);
@@ -134,7 +135,7 @@ describe('people outside', () => {
 describe('a way through doors', () => {
   const trip: Trip = {
     ...{ outMeters: 3.8, wayMeters: 60, inMeters: 3.8, speed: 1 },
-    ...{ outOpens: 1.4, inOpens: 1.4, moving: false, behind: 1.1, staySeconds: 60 },
+    ...{ outOpens: 1.4, inOpens: 1.4, moving: false, gaps: [0], staySeconds: 60 },
   };
 
   it('leads through open doors, and hides people only behind closed ones', () => {
