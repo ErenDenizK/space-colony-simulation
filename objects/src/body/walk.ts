@@ -56,12 +56,15 @@ export interface Moment {
   distance: number;
   /** Speed of the center of mass, in meters per second. */
   speed: number;
-  /** For the figure of 1.75 m, around its own origin. Scale the figure by `Journey.scale`. */
+  /** In the lengths of the figure of 1.75 m, around its own origin. `solveBones` fits it to a child. */
   pose: Pose;
 }
 
 export interface Journey {
-  /** Size of this person compared with the figure of 1.75 m. */
+  /**
+   * Meters for each unit of a pose: the size of this person's bones next to those of the figure of
+   * 1.75 m. The copy of a figure gets `outlineOf(self).size`, which is the same for grown people.
+   */
   scale: number;
   /** Until the walker is back where they began. After that, everything repeats. */
   seconds: number;
@@ -148,6 +151,7 @@ export function journeyOf(
 
 /** A walk in place that repeats exactly, for figures that are moved from outside. */
 export interface Tread {
+  /** As in `Journey`. */
   scale: number;
   /** Seconds and meters until both feet have done the same again. */
   seconds: number;
@@ -318,7 +322,7 @@ function bodyOf(
   /** Seconds after which everything has to be as it was, or 0. */
   round = 0,
 ): (time: number, clock: number) => Moment {
-  const { key, scale, gravity, lightness, old, tired, habit, heavy, child, tone } = habits;
+  const { key, scale, helmet, gravity, lightness, old, tired, habit, heavy, child, tone } = habits;
   const { beats } = plan;
   const last = beats.length - 1;
   const inAir: Flight = { share: 0, x: 0, y: 0, z: 0, pitch: 0, toe: 0 };
@@ -490,8 +494,11 @@ function bodyOf(
     const chestTurn: Triple = [
       lerp(upright, 1.14 + 0.02 * breathing, rest) + pitchWind,
       late('twist', time, 0.08 * swing) + 0.22 * aside + shoulders,
-      -0.55 * drop - lurch - 0.055 * loose + rollWind + sway + mark('topples'),
+      -0.55 * drop - lurch - 0.6 * child * drop - 0.055 * loose + rollWind + sway + mark('topples'),
     ];
+    // There is more to see for a child, and it does not keep its eyes on the way.
+    const looksAround =
+      (1 - tired) * (0.05 * slow(11, 64) + 0.2 * child * Math.tanh(1.8 * slow(5.7, 90)));
     const headTurn: Triple = [
       0.04 +
         0.16 * old +
@@ -506,7 +513,7 @@ function bodyOf(
         0.02 * slow(5.3, 63) -
         0.05 * child,
       clamp(
-        aside + turning + 0.05 * slow(11, 64) * (1 - tired) + 0.4 * facesGust * shield,
+        aside + turning + looksAround + 0.4 * facesGust * shield,
         chestTurn[1] - 1.2,
         chestTurn[1] + 1.2,
       ),
@@ -635,7 +642,9 @@ function bodyOf(
       0.0016 * softly(inPack, 4, 9);
     // An arm needs a moment to float up, and a landing flings it down again.
     const raised = rises(0.35 + 0.65 * borne);
-    const [elbow, apart] = [1.25 * raised, 0.1 + 0.36 * raised + 0.04 * old];
+    // Small children carry bent arms well away from the body, for balance. That goes with the years.
+    const elbow = 1.25 * raised + 0.42 * child;
+    const apart = 0.1 + 0.36 * raised + 0.04 * old + 0.17 * child;
     // Arms are thrown against a fall: back when the trunk tips forward, and out on the other side.
     const [tips, topples] = [late('tips', time, 0.14), late('topples', time, 0.14)];
     /** 0 to 1: the forearm is up. People take it down when a gust lets go of them. */
@@ -686,7 +695,8 @@ function bodyOf(
       const first = limb(facing, sign * out, flex);
       const second = limb(
         facing - sign * (0.2 + 0.35 * lower - 1.1 * spread),
-        sign * (out * 0.8 + 0.25 * balance),
+        // The elbows of a child stand out, and its hands come back in.
+        sign * (out * (0.8 - 0.45 * child) + 0.25 * balance),
         flex + bend,
       );
       const fingers = limb(
@@ -720,8 +730,8 @@ function bodyOf(
           waist,
           chest,
           sign * (0.07 + 0.3 * shaken),
-          0.545 - 0.8 * shaken - 0.09 * (1 - shields),
-          0.22 - 0.5 * shaken,
+          SIZE.neckUp + 0.14 * helmet - 0.8 * shaken - 0.09 * (1 - shields),
+          0.22 * helmet - 0.5 * shaken,
         );
         arm = between(arm, shields, {
           wrist: before,

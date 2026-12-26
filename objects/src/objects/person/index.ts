@@ -1,11 +1,13 @@
 import { Color, DoubleSide, Group, Mesh, type MeshStandardMaterial, Vector3 } from 'three';
 import type { ColonyObject, Lamp, Motion, ObjectDefinition, ParameterValues } from '../../contract';
+import { GROWN, type Stature, STATURES } from '../../body/stature.ts';
 import type { BodySelf, BodyWorld } from '../../body/traits.ts';
 import { type Tread, treadOf, waitOf } from '../../body/walk.ts';
 import { lerp } from '../../kit/shapes';
 import { createBody } from './body';
 import { addBoots } from './boots';
-import { addFace, createPerson } from './face';
+import { addFace, asChild, createPerson } from './face';
+import { fitTo } from './fit';
 import { createContact, createLip } from './footing';
 import { addHands } from './hands';
 import { addHelmet, FACE_LAMP, visorGleam } from './helmet';
@@ -17,12 +19,14 @@ import { ACCENTS, addSuit } from './suit';
 import { addDriver, addTether } from './tool';
 
 const COLLAR_LIGHT = new Color(1, 0.86, 0.7);
+const HELMET_SCALE = new Vector3();
 
 /** A person who can be put into any pose, such as the moments of a `Journey`. */
 export interface Figure extends ColonyObject {
   show: (pose: Pose) => void;
   /** The pose whose bones do not bend the figure at all, for `bonesFrom`. */
   sculptedIn: Pose;
+  stature: Stature;
 }
 
 /** What the walk follows from: the world, and who walks. */
@@ -79,6 +83,13 @@ export const definition = {
     tired: { label: 'Walk: tiredness', min: 0, max: 1, step: 0.05, initial: 0.1 },
     suit: { label: 'Walk: suit and pack, kg', min: 0, max: 90, step: 1, initial: 40 },
     key: { label: 'Walk: who', min: 0, max: 99, step: 1, initial: 3 },
+    build: {
+      label: 'Build: grown, about five, about ten',
+      min: 0,
+      max: STATURES.length - 1,
+      step: 1,
+      initial: 0,
+    },
   },
   shots: {
     whole: { position: [1.35, 1.35, 2.75], target: [0.02, 0.87, 0], fovDegrees: 40 },
@@ -94,14 +105,22 @@ export const definition = {
   build: ({ surfaces, random, nightness, footing }, values): Figure => {
     const { pose = 0, accent = 0, wear = 0.5, dust = 0.5, seat = 1, lit = 1 } = values;
     const name = POSES[Math.round(pose)] ?? 'stand';
-    const person = createPerson(random);
+    const stature = STATURES[Math.round(values.build ?? 0)] ?? GROWN;
+    const { young } = stature;
+    const grown = createPerson(random);
+    const person = young > 0 ? asChild(grown, young) : grown;
     const girth = lerp(0.95, 1.06, random());
     const sink = footing === 'soil' ? 0.014 : footing === 'ice' ? 0.004 : 0;
     const [self, world] = bodyFrom(values);
     const walk = treadOf(self, world);
     const stance = createStance(name, sink, random, walk.at);
     const rest = solvePose(stance.sculptAt);
-    const bin = new SkinBin(rest, wear);
+    const bones = solvePose(stance.sculptAt, stature);
+    const bin = new SkinBin(
+      rest,
+      wear,
+      stature === GROWN ? undefined : fitTo(stature, rest, bones),
+    );
     const body = createBody(rest, { girth, shoulders: lerp(0.98, 1.05, person.jaw) });
 
     addSuit(bin, body, rest, {
@@ -144,6 +163,7 @@ export const definition = {
       dust: settle * 0.5,
       dustBandMeters: 0.12,
     });
+    const inHelmet = (p: Vector3): Vector3 => p.clone().multiplyScalar(stature.helmet);
     const light = lit * lerp(0.22, 1, nightness);
     const face = surfaces.createSurface({
       ...open,
@@ -151,7 +171,7 @@ export const definition = {
       dust: 0,
       variation: 0,
       room: {
-        position: FACE_LAMP.clone().applyMatrix4(rest.head),
+        position: inHelmet(FACE_LAMP).applyMatrix4(bones.head),
         color: COLLAR_LIGHT,
         intensity: light * 0.62,
       },
@@ -188,8 +208,9 @@ export const definition = {
     gleam.matrixAutoUpdate = false;
     gleam.frustumCulled = false;
     root.add(gleam);
-    if (footing === 'soil' && name !== 'walk') root.add(createLip(surfaces.ground, rest, sink));
-    const contact = createContact(surfaces);
+    if (footing === 'soil' && name !== 'walk')
+      root.add(createLip(surfaces.ground, bones, sink, stature));
+    const contact = createContact(surfaces, stature);
     root.add(contact.group);
 
     const lamp: Lamp = {
@@ -202,15 +223,15 @@ export const definition = {
     };
     const roomLamp = (face as MeshStandardMaterial).userData.surface.roomLamp as { value: Vector3 };
     const put = (pose: Pose): void => {
-      const frames = solvePose(pose);
+      const frames = solvePose(pose, stature);
       bin.pose(frames);
       contact.follow(frames);
-      gleam.matrix.copy(frames.head);
+      gleam.matrix.copy(frames.head).scale(HELMET_SCALE.setScalar(stature.helmet));
       gleam.matrixWorldNeedsUpdate = true;
       // The light is worn, so it moves with the head.
-      roomLamp.value.copy(FACE_LAMP).applyMatrix4(frames.head);
+      roomLamp.value.copy(inHelmet(FACE_LAMP)).applyMatrix4(frames.head);
       // High behind the pane: lower down it would only graze the chest and burn out the hands.
-      lamp.position.set(0, 0.2, 0.13).applyMatrix4(frames.head);
+      lamp.position.set(0, 0.2, 0.13).multiplyScalar(stature.helmet).applyMatrix4(frames.head);
       lamp.target.set(0, -1.1, 0.95).applyMatrix4(frames.head);
     };
     const update = (time: number): void => put(stance.at(time));
@@ -219,8 +240,8 @@ export const definition = {
     const looping = ({ seconds, meters, at, scale }: Tread): Motion => ({
       seconds,
       loops: true,
-      // The figure keeps its size of 1.75 m here. Whoever plays it scales it, and the way with it.
-      ...(meters > 0 && { meters: meters / scale }),
+      // The figure keeps the size that it was sculpted in. Whoever plays it scales it, and the way too.
+      ...(meters > 0 && { meters: (meters / scale) * stature.joints }),
       pose: (time) => put(sunk(at(time), sink)),
     });
     // Hands are sculpted around what they hold, so a figure has the movements that suit its hands.
@@ -238,6 +259,7 @@ export const definition = {
       update,
       show: (pose) => put(sunk(pose, sink)),
       sculptedIn: stance.sculptAt,
+      stature,
       motions,
     };
   },

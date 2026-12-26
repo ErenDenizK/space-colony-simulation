@@ -52,9 +52,10 @@ function planOf({ young, old, jaw }: Body): Plan {
   const chinUp = lerp(0.0725, 0.084, young) - 0.0075 * jaw;
   const eye = {
     x: lerp(0.0322, 0.0345, young),
-    y: lerp(0.1565, 0.146, young),
-    z: lerp(0.0655, 0.067, young),
-    radius: lerp(0.0162, 0.0176, young),
+    y: lerp(0.1565, 0.1435, young),
+    z: lerp(0.0655, 0.0652, young),
+    // Eyes are nearly grown at five, in a face that is not.
+    radius: lerp(0.0162, 0.0194, young),
   };
   const cranium = ellipsoid([0, 0.188, -0.012], [lerp(0.0755, 0.079, young), 0.086, 0.093]);
   const front = ellipsoid(
@@ -84,7 +85,7 @@ function planOf({ young, old, jaw }: Body): Plan {
     [0, lerp(0.168, 0.15, young), lerp(0.079, 0.0815, young)],
     [0, tip, lerp(0.0965, 0.0915, young) + jaw * 0.0015 + old * 0.002],
     lerp(0.0062, 0.005, young),
-    0.0088 + jaw * 0.0016 - young * 0.0008,
+    0.0088 + jaw * 0.0016 - young * 0.0018,
   );
   const wings = [-1, 1].map((s) =>
     ellipsoid([s * (0.0086 + jaw * 0.0037), tip - 0.003, 0.0865], [0.0074, 0.0066, 0.009]),
@@ -92,7 +93,10 @@ function planOf({ young, old, jaw }: Body): Plan {
   const mouth = lerp(0.0995, 0.1015, young) - 0.002 * jaw;
   const muzzle = ellipsoid([0, mouth, 0.066], [0.026, 0.02, 0.0205]);
   const sockets = [-1, 1].map((s) =>
-    ellipsoid([s * eye.x, eye.y + 0.001, 0.0915], [0.021, 0.014, 0.0165]),
+    ellipsoid(
+      [s * eye.x, eye.y + 0.001, 0.0915],
+      [0.021 + 0.001 * young, 0.014 + 0.002 * young, 0.0165],
+    ),
   );
   const grown = 1 - 0.75 * young;
   return {
@@ -245,7 +249,7 @@ export function addHead(
       strands(beard),
     );
 
-  for (const side of [-1, 1] as const) addEye(put, plan, look, side);
+  for (const side of [-1, 1] as const) addEye(put, plan, look, side, young);
   const worry = look.worry ?? 0;
   for (const side of [-1, 1]) {
     // One brow a little higher than the other: that is most of a living expression.
@@ -259,7 +263,7 @@ export function addHead(
         [0.0485, -0.0036 - 0.0022 * worry],
       ] as const
     ).map(([x, y]) => onSkin(skull, side * x, raise + y, -0.0002));
-    const heavy = lerp(0.72, 1.38, body.jaw) * lerp(1, 0.75, young);
+    const heavy = lerp(0.72, 1.38, body.jaw) * lerp(1, 0.55, young);
     put(
       'hair',
       rope(path, (t) => heavy * (0.0004 + 0.0027 * Math.sin(Math.PI * t ** 0.8) ** 0.7), 6),
@@ -271,7 +275,7 @@ export function addHead(
 }
 
 /** A ball with an iris, set behind two lids that have an edge and lashes. */
-function addEye(put: Put, plan: Plan, look: Look, side: 1 | -1): void {
+function addEye(put: Put, plan: Plan, look: Look, side: 1 | -1, young: number): void {
   const { eye } = plan;
   const { open = 0.55, gaze } = look;
   const center = new Vector3(side * eye.x, eye.y, eye.z);
@@ -358,12 +362,17 @@ function addEye(put: Put, plan: Plan, look: Look, side: 1 | -1): void {
         return onLid(
           lean,
           from + (far - from) * share,
-          R + (row === 0 ? 0.0002 : 0.0021 - share * 0.0012),
+          // Lids of children are thin, and nothing hangs below them yet.
+          R + (row === 0 ? 0.0002 : (0.0021 - share * 0.0012) * (1 - 0.45 * young)),
         );
       }),
     );
     // The rows run from the edge of the lid outward, so the two lids wind in opposite ways.
-    put('skin', gridSurface(rows, { flip: upper !== side > 0 }), gray(upper ? 0.86 : 0.95));
+    put(
+      'skin',
+      gridSurface(rows, { flip: upper !== side > 0 }),
+      gray(lerp(upper ? 0.86 : 0.95, 0.97, 0.8 * young)),
+    );
     if (!upper) continue;
     const lash = leans.map((lean) => onLid(lean, edge(upper, lean), R + 0.0017));
     put(

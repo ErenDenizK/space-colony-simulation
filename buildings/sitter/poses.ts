@@ -1,4 +1,5 @@
 import { Vector3 } from 'three';
+import { FIVE, GROWN, type Stature } from '../../objects/src/body/stature.ts';
 import type { Grip } from '../../objects/src/objects/person/poses';
 import {
   type ArmPose,
@@ -20,10 +21,8 @@ const REST = 0.098;
 export interface Sitting {
   pose: Pose;
   grips: Record<Side, Grip>;
-  /** Size compared with a grown person. */
-  scale: number;
-  /** The helmet of a child is large for its body. */
-  head: number;
+  /** The figure that sits. The pose is in the lengths of a grown one, whoever it is. */
+  stature: Stature;
   /** Whether the soles stand on the ground, and whether they have sunk in with their whole length. */
   stands: boolean;
   flat: boolean;
@@ -105,8 +104,7 @@ function leaning(seat: number, sole: number): Sitting {
       arms: { L: prop('L'), R: prop('R') },
     },
     grips: { L: 'edge', R: 'edge' },
-    scale: 1,
-    head: 1,
+    stature: GROWN,
     stands: true,
     flat: false,
   };
@@ -137,8 +135,7 @@ function resting(seat: number, sole: number): Sitting {
   return {
     pose: { ...trunk, legs, arms: { L: over('L', 0.12), R: over('R', -0.1) } },
     grips: { L: 'rest', R: 'rest' },
-    scale: 1,
-    head: 1,
+    stature: GROWN,
     stands: true,
     flat: true,
   };
@@ -172,17 +169,15 @@ function talking(seat: number, sole: number): Sitting {
       },
     },
     grips: { L: 'thigh', R: 'thigh' },
-    scale: 1,
-    head: 1,
+    stature: GROWN,
     stands: true,
     flat: true,
   };
 }
 
-/** A child of about seven, whose feet do not reach the ground. */
+/** A child of about five, whose feet do not reach the ground. */
 function dangling(seatMeters: number): Sitting {
-  const scale = 0.68;
-  const seat = seatMeters / scale;
+  const seat = seatMeters / FIVE.joints;
   const hip = seat + REST;
   const trunk: Trunk = {
     pelvis: [0, hip, 0],
@@ -210,8 +205,7 @@ function dangling(seatMeters: number): Sitting {
       arms: { L: hold('L'), R: hold('R') },
     },
     grips: { L: 'edge', R: 'edge' },
-    scale,
-    head: 1.16,
+    stature: FIVE,
     stands: false,
     flat: false,
   };

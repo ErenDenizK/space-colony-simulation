@@ -1,4 +1,5 @@
 import { Mesh, MeshStandardMaterial, PlaneGeometry } from 'three';
+import { outlineOf } from '../../body/stature.ts';
 import type { BodySelf, BodyWorld } from '../../body/traits';
 import {
   type Journey,
@@ -62,8 +63,10 @@ export async function enter(
 ): Promise<Walker> {
   const { accent = 0, seed = 1, line = [0, 0, 60, 0], options = { back: false } } = look;
   const journey = journeyOf(self, world, line, options);
-  const figure = (await studio.place(definition, { pose: 1, accent }, { seed })) as Figure;
-  figure.root.scale.setScalar(journey.scale);
+  const { size, stature } = outlineOf(self, world.gravity);
+  const values = { pose: 1, accent, build: stature.version };
+  const figure = (await studio.place(definition, values, { seed })) as Figure;
+  figure.root.scale.setScalar(size);
   return {
     journey,
     figure,

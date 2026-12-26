@@ -101,6 +101,8 @@ export interface Doorway {
   outMeters: number;
   /** From the threshold in to where nobody outside sees them once the door is closed. */
   inMeters: number;
+  /** How much higher the floor behind the threshold is, where one steps over a sill. */
+  sillMeters?: number;
 }
 
 export interface ObjectEntry {

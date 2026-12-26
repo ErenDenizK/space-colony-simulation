@@ -11,6 +11,8 @@ import {
   softBox,
   turned,
 } from '../../kit/shapes';
+import { clearOfLeaf, type HomeDoorway, intoLock } from '../../homes/doorway';
+import { reachOfWay } from './court';
 import type { Colors, Form } from './form';
 import { Furnisher } from './furniture';
 import { outlineOf } from './openings';
@@ -169,6 +171,22 @@ export function addPorchDoor(
   return {
     door: { leaf: hung, hinge: inPorch(-leaf.a - 0.012, 0, porchDepth + 0.05), angle: 1.62 },
     lockLamp,
+  };
+}
+
+/** From the open land, through the deep porch, and past the leaf, which swings into the lock. */
+export function bornDoorway(form: Form): HomeDoorway {
+  const { wall, door, leaf, porchDepth, sill } = form;
+  const { out } = wall.station(door.s);
+  const at = wall.atHeight(door.s, door.y).addScaledVector(out, -porchDepth);
+  const { floor, ground } = reachOfWay(form);
+  return {
+    motion: 'door',
+    at: [at.x, sill, at.z],
+    heading: Math.atan2(out.x, out.z),
+    floorMeters: porchDepth + floor,
+    outMeters: porchDepth + ground,
+    inMeters: intoLock(LOCK_DEPTH, clearOfLeaf(leaf.a * 2)),
   };
 }
 

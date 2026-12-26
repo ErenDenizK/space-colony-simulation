@@ -1,5 +1,6 @@
 import type { BufferGeometry, Mesh, Object3D, Vector3 } from 'three';
 import type { HomeDescription } from '../../homes/description';
+import { mirrorDoorway } from '../../homes/doorway';
 
 /**
  * The same plan with its sides changed. A house turns its closed end to the wind and its open one to
@@ -38,5 +39,5 @@ export const mirrorDescription = (about: HomeDescription): HomeDescription => ({
   lamps: about.lamps.map((lamp) => ({ ...lamp, at: flipped(lamp.at) })),
   windows: about.windows.map((o) => ({ ...o, center: flipped(o.center), heading: -o.heading })),
   stands: about.stands.map((s) => ({ ...s, at: flipped(s.at), heading: -s.heading })),
-  door: flipped(about.door),
+  ...(about.door && { door: mirrorDoorway(about.door) }),
 });

@@ -19,6 +19,7 @@ import {
   type V3,
 } from './math.ts';
 import { byWay, clearOfChest, letGo, onTable, onThigh, type Rest, restingHand } from './hands.ts';
+import { cupTurn, TURNED, type Turning } from './apart.ts';
 import { figureIsChild } from './legs.ts';
 import { type Act, actSlot, carry, type Moment, partly, type Trunk, turnPoles } from './moment.ts';
 import { leaningAt } from './posture.ts';
@@ -159,8 +160,14 @@ interface PutDown {
 }
 
 /** A mug is put down on a table, waits there, and is taken up again. */
-function putDownAt({ room, temper, time, seed }: Moment): PutDown {
+function putDownAt({ room, temper, time, seed, aloof }: Moment): PutDown {
   if (room.tableMeters === undefined) return { down: 0, off: 0 };
+  if (aloof !== 0) {
+    // The cup stays where it is, with both hands around it, and is hardly ever drunk from.
+    const slot = slotAt(time, 31, seed ^ 0x2f6);
+    const lifts = chance(seed ^ 0x2f5, slot.index) < 0.45 ? 1 : 0;
+    return { down: 1 - lifts * during(slot.into, 2, 15, 1.7, 1.8), off: 0 };
+  }
   const { slow, fall, lift, sink, pause } = temper;
   const { index, into, seconds } = slotAt(time, 24 * pause, seed ^ 0x2f7);
   const roll = (question: number): number => chance(seed ^ (0x2f8 + question), index);
@@ -228,7 +235,8 @@ export const mug: Act = {
     // Arms that weigh little stay where they are, away from the body.
     const home = outOf(trunk.moved, add(thing!.at, [0, 0.055 * temper.light, 0.03 * temper.light]));
     const { lean } = leaningAt(moment);
-    const free = either(letGo(moment, 0x2b1), moment.seat.push);
+    // Both hands hold on to the cup of whoever does not talk.
+    const free = either(moment.aloof ? 0 : letGo(moment, 0x2b1), moment.seat.push);
     // Elbows on the thighs carry the mug out between the knees.
     const { limb, thigh } = figure.sizes;
     const between: V3 = [-0.035, figure.pelvis[1] + 0.045 * limb, figure.pelvis[2] + thigh * 0.93];
@@ -255,15 +263,27 @@ export const mug: Act = {
     // A tremor grows as the goal comes near.
     const held = add(mix3(resting, lips, near), scale(shake, 0.6 + near));
     const { down, off } = putDownAt(moment);
-    const place: V3 = [thing!.at[0], (room.tableMeters ?? 0) + MUG_HALF, thing!.at[2] + 0.07];
+    const { aloof } = moment;
+    const place: V3 = [
+      thing!.at[0] + 0.55 * TURNED * thing!.at[2] * aloof,
+      (room.tableMeters ?? 0) + MUG_HALF,
+      thing!.at[2] + (aloof ? 0.02 : 0.07),
+    ];
     const at = mix3(held, place, down);
     turnPoles(moment, trunk, pose);
     elbowsOut(moment, pose);
-    const moved = motion({ p: thing!.at, q: thing!.turn }, { p: at, q: turn });
-    carry(moment, pose, 'L', moved);
-    carry(moment, pose, 'R', moved);
+    const sculpted = { p: thing!.at, q: thing!.turn };
+    const around: Turning = aloof ? cupTurn(moment) : { cup: 0, hands: 0, open: 0 };
+    const turnedBy = (angle: number): Frame =>
+      motion(sculpted, { p: at, q: angle ? after(turn, turnOf(0, angle * down, 0)) : turn });
+    const moved = turnedBy(around.cup);
+    // The hands stand askew to whoever they belong to, as the shoulders do.
+    const grip = turnedBy(around.hands + 0.45 * aloof * down);
+    carry(moment, pose, 'L', grip);
+    carry(moment, pose, 'R', grip);
+    pose.fingers = { L: -0.22 * around.open, R: -0.22 * around.open };
     const clear = clearOfChest(moment, trunk, [pose.hands.L, pose.hands.R], 0.035);
-    if (off > 0) pose.thing = { p: add(moved.p, scale(clear, 1 - near)), q: moved.q };
+    if (off > 0 || aloof) pose.thing = { p: add(moved.p, scale(clear, 1 - near)), q: moved.q };
     else pose.carrier = 'R';
     for (const side of SIDES)
       pose.hands[side] = {
@@ -272,8 +292,12 @@ export const mug: Act = {
       };
     // Unsteady hands come back to help on the way up.
     const helps = near * clamp(1.6 * temper.old + temper.load, 0, 1);
-    parted(moment, trunk, pose, 'L', either(free * (1 - helps), off));
+    // One hand is enough for a rare sip, and the other one stays on the table.
+    const spare = aloof ? ease(1.6 * (1 - down)) : free;
+    parted(moment, trunk, pose, 'L', either(spare * (1 - helps), off));
     parted(moment, trunk, pose, 'R', off);
+    // The mouth is turned away from the table, so the elbow would fly up on the way there.
+    if (aloof) pose.poles.R = mix3(pose.poles.R, [-0.35, -0.9, 0.25], ease(near * 2.5));
     slosh(moment, pose, turn, near);
   },
 };
