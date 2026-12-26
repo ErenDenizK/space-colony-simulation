@@ -4,6 +4,26 @@ Surprises worth remembering, newest first. The [guide](guide.md#learning-as-we-g
 
 An entry is a few lines: what happened, why, and what it cost or saved. Name the model and effort when they mattered.
 
+## 2026-12-26: The price of a sea
+
+- **A black ball hung over the sea, and two good views had hidden it.** Light worked out at the corners of triangles fell below zero in one pixel at the horizon, and the glow spread it. The view from the hill looked right, and only a line in the log of the storm view warned of it. It was published before the view from above was drawn. A change of the ground is seen only when it has been seen from the hill and from above, and a warning about a broken pixel stops everything.
+- **"The same picture" was said too early.** Two views matched to 0.06 % of their pixels. The third one, from above, showed that damp ground had become lighter, because its line stood among those of the sea.
+- **A merge without a conflict took the clouds away from the water.** One branch had moved them into a block of their own, and the other had moved the code that reads them. No text overlapped. Only compiling every program showed it.
+
+## 2026-12-26: The land in pages
+
+- **A comparison with itself says nothing.** The pictures of the old version had been drawn from files that were being edited, so old and new agreed to the last bit. A difference of exactly zero is a reason to look at what was compared. A script now draws each version from its commit.
+- **Code that never runs still costs time.** On a laptop, craters took 20 to 30 ms of each picture on planets that have next to none. What a world does not have must not be in its program.
+- **The first page was half right, and the edge between the halves named the fault.** It ran straight through the town along one axis, so no texture could be the cause. A script counted the triangles above a point on the map: two instead of one, and the second came from the far side of the planet. That took a minute, and a picture took ten.
+- **Software drawing makes a page look broken that is only slow.** 115 pages of 128 texels take two minutes. A count of pages in the output of the tool tells the two apart.
+
+## 2026-12-26: Half of all triangles were leaves
+
+- **Greenhouses were half of a town's triangles, and an older repair had caused it.** With plainer leaves they had turned brown, so they were kept twice as fine as all else. One even surface over each bed keeps the green with a fraction of the triangles. Count by kind before making everything plainer.
+- **A new step fell between two old limits.** Cards before far windows could stand out by twice the error of their mesh, and the steps to try were a fixed list. At the new error, the next step lay 5 cm beyond the limit, and five homes had a dark window. The test over all objects found it. Pictures of the town would not have.
+- **The name of a row turned a table around.** "Corners alone: 12.3" was a gain without pixels, and it was read as the price of corners. A row should say in its own name what was left out.
+- **A test went in before it had run.** It was stopped for lack of time, committed, and turned out to fail. The fault was in the test, but nobody could know.
+
 ## 2026-12-26: Where people tread
 
 - **A page hung because of one rounded sum.** A loop ran up to a height that a sum had passed by the last digit, divided by zero, and never ended. The tests used simple boxes, and only the real meshes had such heights. Rules about homes now run over all homes.
@@ -11,6 +31,27 @@ An entry is a few lines: what happened, why, and what it cost or saved. Name the
 - **A dark line was a trench, and a test for the wrong side had let it through.** The first test only asked that no ground comes in, so holding down too much was free. Whoever sets a limit also has to test what must stay.
 - **The curb around the houses got two wrong names.** It was taken for a bank and then for the rim of a trodden ring, and each repair cost a round of pictures. Drawing every layer of the map alone took two minutes and showed it at once: the ground had piled up against parts of the model that lie flat or buried.
 - **More detail from above cost 33 ms, and no count of texture reads showed it.** The likely cause was a mesh with triangles of a few pixels. Whatever grows with the picture needs a limit in pixels.
+
+## 2026-12-26: Small pictures
+
+- **The dots had another cause than expected.** Small pictures that add up left rows of dots while the eye turned. The usual suspect is the step that cuts old colors, and four rules for it changed nothing. The cause was the weight of the new samples: each counted for one pixel and hardly for the next. Recording the small pictures once, and replaying them through any version of the pass, gave five answers in one minute instead of one in five minutes (Opus 5.6).
+- **A smaller picture had a wider glow.** The glow is built by halving the picture again and again, so half the width meant twice the reach. Nobody would have seen it in a still. It would have shown as breathing light whenever the size changes. For each effect that is counted in pixels, ask whose pixels they are.
+- **A tool that waits must not hold the lock.** The first version of that player kept the shared lock for drawing while it waited for its next order, and another agent waited for four minutes. Take a lock for the work and not for the session.
+
+## 2026-12-26: A town at sea
+
+- **A change of the rules broke 22 of 24 towns in the picture.** Each building had taken the best place on its raft, and that was fine for the companies that the old rules made. The test knew three towns. It now also holds companies that no rule makes, because the picture has to stand whatever the rules send.
+- **The visitor stood in the town and saw no sea.** Three rounds went into railings and wet planks before the coordinator asked where the visitor stands. From the sea anchor outside the rim, the same town was readable at once. Choose the place of the eye before the details.
+- **People stood on the decks of a dead town, but only in the test pictures.** `tools/shoot.ts` shows the walkers of the first picture until a shot has `wait`. The rules were right. Ask the state before you mend the picture.
+- **Decks looked like camouflage.** The noise repeats after one unit, so a layer that is divided by 1.3 repeats every 1.3 meters. The same fault came back twice in other layers, as bricks and as stripes. Search for every small divisor at once.
+- **A test measured the foot of the mast and not the ropes.** All layout tests passed while the block of a rope hung in the air before the visitor. The size of a thing in a test should come from its mesh, not from the number that the layout uses.
+- **A raft sank and nobody saw it.** It leaned so early that the visitor had only water before the eyes. The state was right, and the moment was lost. It now hangs at the surface for some weeks.
+
+## 2026-12-26: The loved frames
+
+- **A frame that is tied to a thing moves with the thing.** Six hours after the owner had seen it, the eye beside a certain boulder showed houses and no sun, because the boulders had been laid anew. The picture came back only by asking the older code where that boulder had stood. A frame that somebody loves is now pinned in numbers and kept as a picture, too.
+- **Descriptions do not lead back to a picture for sure.** Of the frames that he described, one was not found at all and several fit more than one picture. Every sheet that he sees should carry the numbers that draw it again.
+- **Drawing twice cost half of the night's pictures.** The tool drew every picture until its meshes had arrived and then once more. Keeping the first complete picture was a change of ten lines.
 
 ## 2026-12-25: Towns above the clouds
 
@@ -34,6 +75,12 @@ An entry is a few lines: what happened, why, and what it cost or saved. Name the
 - **A shader that did not compile looked almost right.** A merge had brought one function twice, so the map of the ground stayed empty. The picture was only a little plain, and the tool reported nothing before its end. A script that compiles the shaders in a browser without a window takes 7 seconds, and a drawing took 8 minutes.
 - **The real shader on a flat plain is a good sketch.** The skin of the ground now has a preview that runs its own shader without a world. It answers in half a minute, so ten trials cost less than one picture of the town.
 - **Two faults had the wrong name.** The lid on the horizon was the town's own heap of soil, and the pale band below a mountain was a row of houses. Find out what a thing is before repairing what it looks like.
+## 2026-12-26: A camera for heat
+
+- **Three strangers read it as heat, and it was still wrong.** The first heat eye painted warm things red, and everybody understood it at once. The owner saw a made-up camera. Asking whether a picture is understood does not ask whether it is true. Set it beside a real one of its kind before showing it.
+- **Shapes came from the physics, not from tricks.** Factors for angle, height, and folds had made round things look round. Solving one balance of heat for each pixel, with a cold sky above, did all of that better and took the factors away.
+- **Counting a picture in few numbers made steps.** The range of the camera jumped by 13 grays when something tiny and hot came into view, because each building counted as five sharp temperatures. A test that lets the hot thing grow slowly found it at once.
+- **A texture repeats, also for heat.** From above, the patches of dust lay in a grid of 41 meters. Any pattern has to fade before its copies can be counted.
 
 ## 2026-12-25: A colony that lives by the calendar
 

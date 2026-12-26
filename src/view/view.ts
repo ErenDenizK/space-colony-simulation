@@ -5,7 +5,7 @@ import { clamp, lerp, smoothstep } from '../core/math.ts';
 import type { ColonyState } from '../core/colony/types.ts';
 import type { Planet } from '../core/planet/parameters.ts';
 import { derivePlanet } from '../core/planet/physics.ts';
-import { askAt, type Asked, type Pointer } from './asking.ts';
+import { askAt, type Answering, type Asked, type Pointer } from './asking.ts';
 import { Surroundings, type Landmark } from './company.ts';
 import {
   ViewCamera,
@@ -445,6 +445,12 @@ export class ColonyView {
     return lead?.target ? lead.plan.placements[lead.target.placement] : undefined;
   }
 
+  /** The land, and everything that stands on it now, for tools that look for places. */
+  get site(): { place: Place; standing: Answering[] } | null {
+    const { place, lead } = this;
+    return place && lead && { place, standing: lead.answering() };
+  }
+
   /** Somebody who is outside for this just now, as they were last drawn. */
   outsideFor(kind: ErrandKind): Outsider | undefined {
     return this.lead?.outside.find(({ errand }) => errand?.kind === kind);
@@ -754,7 +760,10 @@ export class ColonyView {
   private whereIs(target: CameraTarget): Whereabouts | null {
     const { lead } = this;
     if (!lead) return target === 'town' ? { position: new Vector3(), size: 400 } : null;
-    if (target === 'town') return { position: lead.middle, size: 260 };
+    if (target === 'town') {
+      const among = lead.livedIn();
+      return { position: lead.middle, size: among.length > 0 ? 60 : 260, among };
+    }
     if (typeof target !== 'object') return null;
     if ('person' in target) {
       const there = lead.whereIs(target.person);

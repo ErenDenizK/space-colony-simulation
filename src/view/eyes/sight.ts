@@ -9,6 +9,8 @@ import {
   RGBAFormat,
   type IUniform,
   type Material,
+  type Object3D,
+  type PerspectiveCamera,
 } from 'three';
 import type { ShownColony, Place } from '../shown.ts';
 import type { Town } from '../town.ts';
@@ -22,17 +24,31 @@ export interface Moment {
 }
 
 export interface Sight {
+  /** Looks at the world itself, before `tell`, and also where nobody lives. */
+  look?(moment: Moment): void;
   /**
    * Brings what it knows of a colony to a moment. It is called before every picture, so it has to
-   * see by itself whether anything has changed.
+   * see by itself whether anything has changed. Until the eye `isOpen` all the way, it may spread
+   * long work over some pictures.
    */
-  tell(colony: ShownColony, moment: Moment): void;
+  tell(colony: ShownColony, moment: Moment, isOpen: boolean): void;
   /** Lets go of all that belongs to a town, because nobody lives there or nobody looks. */
   forget(town: Town): void;
   /** Puts the numbers of a town into its uniforms. Returns false if it knows nothing of that town. */
   hold(town: Town): boolean;
+  /**
+   * Pixels along the longer side of what it draws, if it sees less sharply than the screen shows.
+   * Without samples, it draws twice as many.
+   */
+  pixels?: number;
+  /** Hears from where the picture is taken, once all towns are told and before anything is drawn. */
+  aim?(camera: PerspectiveCamera, pixelsWide: number, pixelsHigh: number): void;
+  /** Takes one of the looks that this eye offers. See `EyeKind`. */
+  wear?(look: string | undefined): void;
   /** What draws a thing for this eye, or null for what it does not show, such as stars and spray. */
   materialFor(light: RawShaderMaterial): RawShaderMaterial | null;
+  /** Things that only this eye shows. They stand among the others while it is open. */
+  extra?: Object3D;
   /**
    * The last pass, which makes the picture. It reads `uImage`, the ordinary picture, `uBefore`,
    * what was seen before this eye opened, `uDrawn`, what `materialFor` has drawn, and `uShare`, how
@@ -58,8 +74,9 @@ export function likeness(
   light: RawShaderMaterial,
   fragmentShader: string,
   uniforms: Record<string, IUniform>,
+  vertexShader = light.vertexShader,
 ): RawShaderMaterial {
-  const { vertexShader, side, transparent, depthWrite, blending, blendSrc, blendDst } = light;
+  const { side, transparent, depthWrite, blending, blendSrc, blendDst } = light;
   const material = new RawShaderMaterial({
     glslVersion: GLSL3,
     vertexShader,

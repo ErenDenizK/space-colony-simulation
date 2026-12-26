@@ -526,9 +526,9 @@ function wholeScreen(): BufferGeometry {
   return triangle;
 }
 
-/** Whether pages can hold the skin of a world. At a sea, each pixel still works it out. */
-function isKeepable({ look, sea }: WorldData): boolean {
-  return !look.cloudWorld && !sea;
+/** Whether pages can hold the skin of a world. Clouds have none. */
+function isKeepable({ look }: WorldData): boolean {
+  return !look.cloudWorld && !look.landless;
 }
 
 /** Farther from the town, or for a wider piece of ground, nobody looks whether it has craters. */
@@ -549,8 +549,10 @@ export class Stage {
   private craters: Craters | null = null;
   /** The skin of the land, drawn once and kept. Null while each pixel works it out. */
   private pages: GroundPages | null = null;
+  /** Whether the last picture lacked pages, so that another one of the same moment shows more. */
+  private waitsForPages = false;
   /** The program of the fine mesh around the eye, as long as no pages are read. */
-  private nearMaterial: Material | null = null;
+  private nearMaterial: Material | Material[] | null = null;
   /** The middle of the fine mesh for which it was chosen. */
   private nearFits = '';
   /** How clouds shade the ground of each town. */
@@ -662,6 +664,8 @@ export class Stage {
       for (const town of this.towns) town.forget();
       for (const shade of this.shades.values()) shade.forget();
       this.pages?.forget();
+      this.programs.forget();
+      if (this.foresees && this.world) this.programs.prepare(this.allPrograms(this.world));
     });
 
     const noise = new Data3DTexture(buildNoiseBlock(64), 64, 64, 64);
@@ -766,6 +770,8 @@ export class Stage {
       uFloor: value<Texture | null>(null),
       uFloorTiles: value([new Vector3(), new Vector3(), new Vector3()]),
       uGrain: value(new Vector3()),
+      uBelts: value(new Vector2()),
+      uDeckShade: value(new Vector4()),
       uCraters: value(new Vector4()),
       uFilled: value(0),
       uCraterSeed: value(new Vector3()),
@@ -1152,6 +1158,7 @@ export class Stage {
       (this.shared.uTowers!.value as Vector4[])[i]!.set(east * r, up * r, south * r, rise);
     });
     set('uGrain', new Vector3(look.grain.streaks, look.grain.pits, look.grain.nets));
+    set('uBelts', new Vector2(look.belts.count, look.belts.contrast));
     const craters = new Craters(look);
     craters.settle(frame.up);
     this.craters = craters;
@@ -1344,15 +1351,20 @@ export class Stage {
     this.layPages(this.world);
   }
 
+  /** How many pages of the land are kept, and how many have been drawn so far. Null without any. */
+  get pageCount(): { kept: number; drawn: number } | null {
+    return this.pages && { kept: this.pages.kept, drawn: this.pages.drawn };
+  }
+
   /** Gives the pages the ground that they show. */
   private layPages(world: WorldData): void {
     if (!this.pages || !isKeepable(world)) return;
-    const patches = this.terrain.children.slice(0, GROUND_PATCHES) as Mesh[];
-    this.pages.setGround(
-      world.mesh,
-      { radius: world.look.radius, distance: world.frame.distance },
-      patches.map(({ geometry }) => geometry),
-    );
+    const { attributes, index } = (this.terrain.children[0] as Mesh).geometry;
+    const geometry = new BufferGeometry();
+    geometry.attributes = attributes;
+    geometry.setIndex(index);
+    const { look, frame, mesh } = world;
+    this.pages.setGround(mesh, { radius: look.radius, distance: frame.distance }, geometry);
   }
 
   /** Lets the ground read its pages, or work everything out for each pixel. */
@@ -1363,6 +1375,8 @@ export class Stage {
       [materials.smooth, materials.smoothLand],
       [materials.nearTerrain, materials.nearLand],
       [materials.nearSmooth, materials.nearSmoothLand],
+      [materials.dryLand, materials.land],
+      [materials.nearDryLand, materials.nearLand],
     ]);
     const choose = (own: Material): Material => {
       const paged = isPaged ? kept.get(own) : undefined;
@@ -1370,7 +1384,8 @@ export class Stage {
     };
     for (const patch of this.terrain.children as Mesh[])
       patch.material = choose((patch.userData as { own: Material }).own);
-    if (this.nearMaterial) nearGround.mesh.material = choose(this.nearMaterial);
+    const { nearMaterial: near } = this;
+    if (near) nearGround.mesh.material = Array.isArray(near) ? near.map(choose) : choose(near);
   }
 
   /**
@@ -1757,7 +1772,7 @@ export class Stage {
 
   /** Whether more pictures of the same moment would still make it finer. See `render`. */
   get isUnfinished(): boolean {
-    return this.gathers && this.gathering.isUnfinished;
+    return this.waitsForPages || (this.gathers && this.gathering.isUnfinished);
   }
 
   /** Makes the images of all steps, as large as the pictures are now. */
@@ -2158,9 +2173,30 @@ export class Stage {
     const fits = `${x} ${z} ${wide}`;
     if (this.nearFits === fits) return;
     this.nearFits = fits;
-    const { nearShore, nearSmooth, nearTerrain } = this.materials;
-    if (this.world!.sea) this.nearMaterial = nearShore;
+    const { nearDryLand, nearShore, nearSea, nearSmooth, nearTerrain } = this.materials;
+    if (this.world!.sea) this.nearMaterial = [nearDryLand, nearShore, nearSea];
     else this.nearMaterial = this.isCratered(x, z, wide * Math.SQRT2) ? nearTerrain : nearSmooth;
+  }
+
+  /** By day, the shade on the clouds shows from orbit where a floating settlement is. */
+  private shadeDeck({ reach }: Town, eye: EyePose): void {
+    const { shared } = this;
+    const { look } = this.world!;
+    const sine = this.starDirection.y;
+    const shade = shared.uDeckShade!.value as Vector4;
+    if (!look.cloudWorld || !look.star || reach <= 0 || sine <= 0.05) {
+      shade.w = 0;
+      return;
+    }
+    const fall = look.floatHeight / Math.max(sine, 0.2);
+    const foot = eye.position.length() / (shared.uPixelsPerRadian!.value as number);
+    const radius = Math.max(reach * 0.9, foot * 3.2 * (shared.uPixelRatio!.value as number));
+    shade.set(
+      this.starDirection.x * -fall,
+      this.starDirection.y * -fall,
+      this.starDirection.z * -fall,
+      radius * smoothstep(0.05, 0.2, sine),
+    );
   }
 
   /** Finds out where the clouds over a town shade the ground. Things below them read it. */
@@ -2238,9 +2274,8 @@ export class Stage {
       parts.length === 1 &&
       isKeepable(this.world) &&
       Object.values(this.pages.materials).every((one) => this.canDraw(one));
-    const isWhole = !isPaged || this.pages!.prepare(camera, perRadian / this.scale, this.town);
+    this.waitsForPages = isPaged && !this.pages!.prepare(camera, perRadian / this.scale, this.town);
     this.readPages(isPaged);
-    if (!isWhole) this.onChange();
     const { gathering, gathers } = this;
     const sight = {
       toClip: new Matrix4()
@@ -2251,7 +2286,7 @@ export class Stage {
       eye: (this.town.flotilla ? pose : eye).position,
     };
     if (gathers) {
-      const { x, y } = gathering.shift(this.scale, rests && isWhole);
+      const { x, y } = gathering.shift(this.scale, rests && !this.waitsForPages);
       camera.projectionMatrix.elements[8]! -= (2 * x) / width;
       camera.projectionMatrix.elements[9]! -= (2 * y) / height;
     }
@@ -2314,6 +2349,7 @@ export class Stage {
         if (this.world?.sea) this.mirroredSky.prepare(renderer);
         this.float(town);
         this.findShoreStones(town, eye);
+        this.shadeDeck(town, eye);
         this.shadeUnder(town);
         step(town);
       }

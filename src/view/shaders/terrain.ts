@@ -421,8 +421,7 @@ Skin skinOf(vec3 p, vec3 up, vec3 land, float cover, float worn, float firm, ino
   color *= 1.0 - 0.24 * smoothstep(0.3, 0.95, mix(worn, pressed, 0.55)) * shown;
   skin.snow *= 1.0 - pressed * (1.0 - deep) * 0.7;
   // Damp soil is dark, and darkest where water stands.
-  vec4 patchy = texture(uNoise, vec3(at, 1.7) / 47.0);
-  color *= mix(1.0, 0.3 + 0.3 * smoothstep(0.3, 0.8, patchy.g), wet * (1.0 - cover) * (1.0 - 0.7 * smoothstep(900.0, 6000.0, length(at))));
+  color *= mix(1.0, 0.52, wet * (1.0 - cover) * (1.0 - 0.7 * smoothstep(900.0, 6000.0, length(at))));
   float soaked = 0.0;
   float pool = 0.0;
   if (wet > 0.0) {

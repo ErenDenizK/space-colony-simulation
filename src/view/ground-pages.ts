@@ -49,15 +49,14 @@ import {
   PAGE_STRETCH,
   PAGE_VERTEX,
   SKETCHED_TO,
+  SKETCHES,
   SKETCH_SIDE,
   TABLE_SIDE,
 } from './shaders/pages.ts';
 import { TERRAIN_FRAGMENT } from './shaders/terrain.ts';
-import type { TerrainMeshData } from './terrain-mesh.ts';
+import { GROUND_PATCHES, type TerrainMeshData } from './terrain-mesh.ts';
 import type { Town } from './town.ts';
 
-/** Reliefs that are drawn before the pages that need them. */
-const SKETCHES = 8;
 /** Pages with finer texels than this show what the light of the hour does to small relief, in meters. */
 const SHADED_TO = 1.3;
 /** The star moves on by this angle before pages are drawn anew, in radians. */
@@ -86,6 +85,8 @@ export class GroundPages {
   isPatient = false;
   /** Pages in each picture. */
   most = 10;
+  /** Pages drawn since the start. */
+  drawn = 0;
   private readonly renderer: WebGLRenderer;
   private readonly shared: Record<string, IUniform>;
   private readonly book: PageBook;
@@ -93,7 +94,7 @@ export class GroundPages {
   private readonly sketches: WebGLArrayRenderTarget;
   private readonly table: DataTexture;
   private readonly scene = new Scene();
-  readonly materials: Record<'land' | 'shore', RawShaderMaterial>;
+  readonly materials: Record<'land' | 'dryLand', RawShaderMaterial>;
   private readonly own = {
     uPage: { value: new Vector4() },
     uSketch: { value: null as Texture | null },
@@ -101,8 +102,9 @@ export class GroundPages {
   };
   /** Direction of the star, or of a lamp, that the relief of each page is shaded from. */
   private readonly shades = new Map<number, number>();
-  /** Edges of each patch of the mesh on the map. */
-  private patches: { mesh: Mesh; low: Corner; high: Corner }[] = [];
+  /** The whole ground. Its groups are the pieces that the next page needs. */
+  private readonly ground = new Mesh();
+  private pieces: Piece[] = [];
   /** The town whose ground the pages show, and up to which change of it. */
   private town: { settled: GroundMap; version: number } | null = null;
   private written = -1;
@@ -127,7 +129,7 @@ export class GroundPages {
       texture.name = 'pages';
       return texture;
     });
-    this.sketches = new WebGLArrayRenderTarget(SKETCH_SIDE, SKETCH_SIDE, SKETCHES, {
+    this.sketches = new WebGLArrayRenderTarget(SKETCH_SIDE, SKETCH_SIDE, 2 * SKETCHES, {
       type: HalfFloatType,
       format: RGBAFormat,
       depthBuffer: false,
@@ -159,41 +161,35 @@ export class GroundPages {
         depthTest: false,
         depthWrite: false,
       });
-    this.materials = { land: material({}), shore: material({ SEA: 1 }) };
+    this.materials = { land: material({}), dryLand: material({ DRY: 1 }) };
+    this.ground.frustumCulled = false;
+    this.ground.matrixAutoUpdate = false;
+    this.scene.add(this.ground);
   }
 
   /**
-   * Takes the ground of another planet. `patches` are the parts of its mesh, and `isLand` says
-   * whether anything in a square is read from pages. Only worlds with a sea need it.
+   * Takes the ground of another planet: `geometry` holds the corners and indices of its mesh. Of a
+   * world with a sea, only the land that no wave reaches is read from pages.
    */
   setGround(
     mesh: TerrainMeshData,
     { radius, distance }: { radius: number; distance: number },
-    patches: readonly BufferGeometry[],
-    isLand?: (square: Square) => boolean,
+    geometry: BufferGeometry,
   ): void {
-    this.scene.clear();
-    const { indices } = mesh;
     const corners = cornersOnMap(mesh, distance);
-    this.patches = patches.map((geometry) => {
-      const low: Corner = [Infinity, Infinity];
-      const high: Corner = [-Infinity, -Infinity];
-      const { start, count } = geometry.drawRange;
-      for (let i = start; i < start + count; i += 1)
-        for (const axis of [0, 1] as const) {
-          const value = corners[indices[i]! * 2 + axis]!;
-          if (value < low[axis]) low[axis] = value;
-          if (value > high[axis]) high[axis] = value;
-        }
-      const patch = new Mesh(geometry, isLand ? this.materials.shore : this.materials.land);
-      patch.frustumCulled = false;
-      patch.matrixAutoUpdate = false;
-      this.scene.add(patch);
-      return { mesh: patch, low, high };
-    });
+    const isAtSea = mesh.patches.some(({ kinds }) => kinds);
+    const isLand = isAtSea ? dryPlaces(mesh, corners) : null;
+    this.pieces = piecesOf(mesh, corners, radius);
+    this.ground.geometry = geometry;
+    this.ground.material = [isAtSea ? this.materials.dryLand : this.materials.land];
     const heightAt = drawnGround(mesh, radius * 0.88);
     this.book.setGround({ radius, distance, heightAt, ...(isLand && { isLand }) });
     this.shades.clear();
+  }
+
+  /** How many pages there are now. */
+  get kept(): number {
+    return this.book.pages.size;
   }
 
   /** The graphics card has lost everything, or the whole ground has changed. */
@@ -233,6 +229,7 @@ export class GroundPages {
       this.isPatient ? Infinity : this.most,
       (page) => this.isWorn(page, shade),
     );
+    this.drawn += pages.length;
     for (let i = 0; i < pages.length; i += SKETCHES)
       this.draw(pages.slice(i, i + SKETCHES), shade, skin);
     this.shared.uPageBias!.value = this.book.bias;
@@ -330,15 +327,27 @@ export class GroundPages {
       this.settle(page, skin);
       own.uPage.value.set(x, z, half, texel);
       own.uSketchLayer.value = Math.max(sketched.indexOf(page), 0);
-      for (const { mesh, low, high } of this.patches)
-        mesh.visible =
-          low[0] < x + half && high[0] > x - half && low[1] < z + half && high[1] > z - half;
+      this.chooseGround([x - half, z - half], [x + half, z + half]);
       renderer.setRenderTarget(this.target, page.layer);
       renderer.clear(true, false, false);
       renderer.render(this.scene, FLAT);
       this.shades.set(page.key, shade);
     }
     this.show(skin.settled.uniforms);
+  }
+
+  /** Leaves out all ground but what may lie in a part of the map. */
+  private chooseGround(low: Readonly<Corner>, high: Readonly<Corner>): void {
+    const { geometry } = this.ground;
+    geometry.clearGroups();
+    for (const piece of this.pieces) {
+      if (piece.low[0] > high[0] || piece.high[0] < low[0]) continue;
+      if (piece.low[1] > high[1] || piece.high[1] < low[1]) continue;
+      const last = geometry.groups.at(-1);
+      // Neighbors go to the graphics card together.
+      if (last && last.start + last.count === piece.start) last.count += piece.count;
+      else geometry.addGroup(piece.start, piece.count, 0);
+    }
   }
 
   /** Chooses the map of what has settled that is fine enough for a page. */
@@ -389,6 +398,70 @@ export function cornersOnMap(
       i * 2,
     );
   return corners;
+}
+
+/** Some neighboring triangles of the mesh, and their edges on the map. */
+export interface Piece {
+  /** First index, and how many follow. */
+  start: number;
+  count: number;
+  low: Corner;
+  high: Corner;
+}
+
+/** Indices in each piece. A page near the town needs only some of the triangles in a whole patch. */
+const PIECE = 3 * 256;
+
+/**
+ * Cuts the ground into pieces. The point opposite the town has no place on the map: it is the whole
+ * rim. The triangles around it would cover all pages, so they are left out.
+ */
+export function piecesOf(
+  { indices, patches }: Pick<TerrainMeshData, 'indices' | 'patches'>,
+  corners: Float32Array,
+  radius: number,
+): Piece[] {
+  const pieces: Piece[] = [];
+  for (const { start, count } of patches.slice(0, GROUND_PATCHES)) {
+    let piece: Piece | null = null;
+    for (let i = start; i < start + count; i += 3) {
+      const [a, b, c] = [indices[i]! * 2, indices[i + 1]! * 2, indices[i + 2]! * 2];
+      const [ax, bx, cx] = [corners[a]!, corners[b]!, corners[c]!];
+      const [az, bz, cz] = [corners[a + 1]!, corners[b + 1]!, corners[c + 1]!];
+      const low: Corner = [Math.min(ax, bx, cx), Math.min(az, bz, cz)];
+      const high: Corner = [Math.max(ax, bx, cx), Math.max(az, bz, cz)];
+      if (Math.max(high[0] - low[0], high[1] - low[1]) > radius) {
+        piece = null;
+        continue;
+      }
+      if (!piece || piece.count >= PIECE) pieces.push((piece = { start: i, count: 0, low, high }));
+      piece.count += 3;
+      for (const axis of [0, 1] as const) {
+        piece.low[axis] = Math.min(piece.low[axis], low[axis]);
+        piece.high[axis] = Math.max(piece.high[axis], high[axis]);
+      }
+    }
+  }
+  return pieces;
+}
+
+/** Tells whether a square of the map holds any land that no wave reaches. */
+function dryPlaces(
+  { indices, patches }: Pick<TerrainMeshData, 'indices' | 'patches'>,
+  corners: Float32Array,
+): (square: Square) => boolean {
+  const squares = landSquares();
+  for (const { start, count, kinds } of patches.slice(0, GROUND_PATCHES))
+    for (let i = start; i < start + (kinds?.[0] ?? count); i += 3) {
+      const [a, b, c] = [indices[i]! * 2, indices[i + 1]! * 2, indices[i + 2]! * 2];
+      const [ax, bx, cx] = [corners[a]!, corners[b]!, corners[c]!];
+      const [az, bz, cz] = [corners[a + 1]!, corners[b + 1]!, corners[c + 1]!];
+      squares.add(
+        [Math.min(ax, bx, cx), Math.min(az, bz, cz)],
+        [Math.max(ax, bx, cx), Math.max(az, bz, cz)],
+      );
+    }
+  return squares.has;
 }
 
 /**

@@ -42,7 +42,7 @@ export function middleLand(
   return {
     rock,
     ridges:
-      smoothstep(0.25, 0.4, windReach) * (1 - 0.8 * wet) * lerp(0.2, 0.5, Math.max(moved, snow)),
+      smoothstep(0.25, 0.4, windReach) * (1 - 0.8 * wet) * lerp(0.2, 0.32, Math.max(moved, snow)),
     ridgeMeters: clamp(dune, 2.4, 9),
     // On a methane world the seasons are too even for this, and without air the ice near the top is gone.
     nets:

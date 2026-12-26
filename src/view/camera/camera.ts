@@ -24,6 +24,7 @@ import {
   usualSteep,
   type Eye,
   type Orbit,
+  steepOf,
 } from './orbit.ts';
 
 /** A place in the picture, as shares of its width and height from the top left corner. */
@@ -52,6 +53,8 @@ export interface Whereabouts {
   size: number;
   /** Direction that it faces, as an angle around y, if one should see it from the front. */
   facing?: number;
+  /** All that should be in the picture, instead of one place. `size` is then the least height. */
+  among?: readonly Vector3[];
 }
 
 /** What the eye can go to. Places are meters east and south of the middle of the town. */
@@ -104,6 +107,10 @@ const OVER_ROOF = 1.6;
 const BESIDE_WALL = 2.6;
 /** The eye never comes closer than for a picture of this height, in meters. */
 const CLOSEST = 1.9;
+/** Share of the places at each side that may run out of a picture of all of them. */
+const LEFT_OUT = 0.02;
+/** Room around them. What is close to the eye is larger than what is far, and roofs stand up. */
+const MARGIN = 1.32;
 /** What the film looks at counts as lying on the ground if it is this close to it, in meters. */
 const NEAR_GROUND = 30;
 /** How fast the eye follows what a visitor asks for, per second. */
@@ -918,14 +925,54 @@ export class ViewCamera {
     if ('facing' in there && there.facing !== undefined)
       goal.ahead.set(-Math.sin(there.facing), 0, -Math.cos(there.facing));
     square(goal);
+    if ('among' in there && there.among && there.among.length > 0) {
+      this.takeIn(goal, there.among, there.size);
+      return goal;
+    }
     const lift = from.length() - world.ground(goal.up, 2);
     if (typeof target === 'object' && !('x' in target)) goal.lift = Math.max(0, lift);
     goal.size = clamp(there.size, Math.max(CLOSEST, world.finest(goal.up)), 2.4 * world.radius);
     return goal;
   }
+
+  /**
+   * Moves a view so that nearly all of some places are in it, and as large as they can be. The few
+   * that lie farthest out may run out of the picture, or a single house would make a town tiny.
+   */
+  private takeIn(goal: Orbit, among: readonly Vector3[], least: number): void {
+    const { center, radius } = this.world!;
+    goal.size = least;
+    // A larger picture looks down more steeply, and then it needs another size.
+    for (let i = 0; i < 6; i += 1) {
+      const right = new Vector3().crossVectors(goal.ahead, goal.up);
+      const middle = center.clone().addScaledVector(goal.up, this.world!.ground(goal.up, 2));
+      const [west, east] = spanOf(among.map((place) => place.clone().sub(middle).dot(right)));
+      const [near, far] = spanOf(among.map((place) => place.clone().sub(middle).dot(goal.ahead)));
+      const steep = steepOf(goal, radius);
+      const high = Math.max(
+        ((east - west) * MARGIN) / this.aspect,
+        (far - near) * Math.sin(steep) * MARGIN,
+      );
+      goal.size = clamp(high, least, 2.4 * radius);
+      const up = middle
+        .addScaledVector(right, (west + east) / 2)
+        .addScaledVector(goal.ahead, (near + far) / 2)
+        .sub(center)
+        .normalize();
+      carry(goal, goal.up, up);
+      square(goal);
+    }
+  }
 }
 
 const TOWN_UP = new Vector3(0, 1, 0);
+
+/** Smallest and largest of some numbers, without the few at both ends. */
+function spanOf(numbers: readonly number[]): [number, number] {
+  const sorted = numbers.toSorted((a, b) => a - b);
+  const left = Math.floor(sorted.length * LEFT_OUT);
+  return [sorted[left]!, sorted[sorted.length - 1 - left]!];
+}
 
 function blank(): Orbit {
   return {

@@ -34,7 +34,7 @@ export class Programs {
   /** Materials whose program the card is making. */
   private readonly sent = new Set<Material>();
   /** The version of each material for which a program was sent. */
-  private readonly versions = new WeakMap<Material, number>();
+  private versions = new WeakMap<Material, number>();
   /** Keys of all programs that were asked for before any picture needed them. */
   private readonly foreseen = new Set<string>();
   /** Materials that only a picture has brought up. */
@@ -65,6 +65,13 @@ export class Programs {
     const missed = materials.filter((one) => !this.isKnown(one));
     for (const one of missed) if (!this.queue.includes(one)) this.found.add(one);
     if (missed.length > 0) this.prepare(missed);
+  }
+
+  /** The card has lost all programs. */
+  forget(): void {
+    this.versions = new WeakMap();
+    this.queue = [];
+    this.sent.clear();
   }
 
   /** Whether something can be drawn with a material without waiting. */

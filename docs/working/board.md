@@ -36,13 +36,12 @@ There is no graphics card where the lead works. Whoever has the MacBook measures
 
 | Commit | What to do | What should be seen |
 |---|---|---|
-| Next push after `84f1d7c` | Mars 924, year 40, clock 0.62, from 14, 38, 95, and 200 m, as in the pictures that showed the empty ground | Heaps, hollows, and ways now stay at every height, because the fine patch lies where the eye looks. What does it cost at 95 m? The land between the ways is still missing its features of half a meter to ten meters; they come next |
-| The same | Any view of Undine or Maren with clouds | The combs at the edges of clouds are gone. Does the sky cost less or more than before? |
-| `30907bc` | On the page: drag, wheel, right button, W A S D, double click on a person or a building, H for home. [How it works](../camera.md) | The free camera is here. Where does it jerk, get lost, or show something ugly? Which height is the slowest? |
-| The push after `30907bc` | `npm run measure -- --only sea-from-the-hill`, then the same with `--ground` | Dry land, the shore, and open water have programs of their own, so no pixel of deep water runs the code of the ground. We expect 50 to 80 ms less than 168 |
-| The same | Mars 924 from 14, 38, 95, and 200 m, for time | The mesh near the eye ends where its steps would be too coarse, hidden ground is no longer shaded twice, and drifts ask for fewer shadows. The 33 ms at 95 m should fall. The rock also has thinner layers and fewer dotted cracks |
-| `21fdb11` | `npm run measure -- --only hill` four times: as it is, with `--scale 0.5`, with `--scale 0.7 --samples 1`, and with `--scale 0.5 --samples 1` | Small pictures whose samples add up over time. We expect 31, 33, and 25 ms on Mars instead of 70. The page does not use it yet, because rows of dots still show while the eye moves. `?pace` in the address turns it on |
-| The same | Mars 924 from 14, 38, 95, and 200 m again | The land between the ways now has its plates of rock, ridges of sand, gravel, and craters. We know that `8b473f5` costs 33 ms more at 95 m than before and look for the reason. What does this step add? |
+| The newest push | `npm run measure -- --pages --only mars` | The skin of the land comes from pages that are drawn once and kept. The tool times pages and pixels one after the other. The ground on the hill should fall by more than half. Look at the count of triangles too: if it is far higher with pages, they are drawn again in every picture. This matters most |
+| The same | `npm run measure -- 838b24c` | The color of plates and gravel now comes from the maps of the floor, so Mars from the hill should be back at 80 ms or less instead of 140. Clouds shade the ground through a small map, which should save about 15 ms at sea |
+| The same | The sea from the hill once more | The pixel that was darker than black must be gone |
+| The same | `npm run measure -- --only hill --scale 0.7 --samples 1`, and the page with `?pace` | While the eye turns, no rows of dots should show anymore. If the picture is good, the page will use it |
+| The same | Eyes, keys 1 to 5 on the page | Heat, supplies, and the ground have new looks |
+
 
 ### What it said
 
@@ -61,6 +60,21 @@ On `82f5ca2`, in milliseconds, at medium quality. The canvas was 1440 by 900 at 
 - The ground and the sea, computed for every pixel, take half of the picture on Mars and three quarters at sea. Leaving out craters alone saves 21 ms on Mars, the look of the water 59 ms at sea.
 - Even without ground and objects, 18 ms remain. The goal is 16.7, so the fixed part has to fall as well.
 - Windows of far homes are lit at night.
+
+On `838b24c` against `30907bc`, taken in turns, while the MacBook was also busy with something else:
+
+| What | Before | After |
+|---|---|---|
+| Sea from the hill, whole picture | 181 and 190 | 129 and 148 |
+| Its ground alone | 139 and 132 | 85 and 90 |
+| Mars from the hill, whole picture | 115 to 139 | 141 and 139 |
+
+- One call was the reason on Mars. The color of the new plates and gravel was worked out again for every pixel, though the map of the floor knew it already. Without that call, the picture took 83 instead of 126 ms.
+- Small pictures alone do not reach 60 pictures a second. At half the size with one sample, Mars took 38 ms and the sea 50.
+- The free camera works with a real mouse and real keys: turning, going down to a house, walking, and going out to the whole system. Nothing jumped or got lost.
+- **The page freezes on the first landing**, for 2 s with a town and for up to 9 s without one. A program is only compiled when something is drawn with it for the first time.
+- `H` does not bring the town on Mars into the middle.
+- In the evening, the ground seen from above is one flat dark color, and the page opens in the evening.
 
 ## How sessions work together
 

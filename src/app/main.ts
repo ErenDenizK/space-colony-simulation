@@ -24,7 +24,7 @@ import { FIRST_WORLD, PRESETS, findPreset } from '../core/planet/presets.ts';
 import { arrivalClock, eclipseClock, eveningClock } from '../view/sky.ts';
 import { Pace, SCALES } from '../view/pace.ts';
 import { QUALITIES, type Quality } from '../view/stage.ts';
-import type { Pointer } from '../view/asking.ts';
+import { targetOf, type Pointer } from '../view/asking.ts';
 import { bindGestures } from '../view/camera/gestures.ts';
 import { ColonyView } from '../view/view.ts';
 import type { WorldData } from '../view/world.ts';
@@ -1560,9 +1560,9 @@ bindGestures(canvas, view.camera, {
   // Goes to the building that somebody points at, or goes along with a person.
   onDouble: (event) => {
     const asked = run && worldReady ? view.ask(pointerOf(event), false)?.asked : undefined;
-    if (asked?.kind === 'walker') return view.camera.follow({ person: asked.person });
-    if (asked?.kind === 'structure') return view.camera.goTo({ structure: asked.structure });
-    return false;
+    const target = asked ? targetOf(asked) : null;
+    if (!target) return false;
+    return 'person' in target ? view.camera.follow(target) : view.camera.goTo(target);
   },
   onHover: (event) => {
     if (!run || event.timeStamp - lastHover <= HOVER_PAUSE) return;
