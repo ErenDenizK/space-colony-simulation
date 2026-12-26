@@ -39,7 +39,6 @@ uniform vec3 uDrift;
 uniform vec4 uCloud; // coverage, optical depth per meter, base, top
 uniform vec3 uCloudColor;
 uniform float uCloudWorld;
-uniform sampler2D uCloudMap;
 uniform float uCloudTurn;
 uniform vec4 uSkySide; // color toward a low star, and how much brighter that side is
 uniform float uFairClouds; // share of the ground near the town that small clouds shade, on a fair day
@@ -100,7 +99,11 @@ vec3 hazePhase(float cosine) {
     0.82 * lobe(uHazeForward.b, cosine) + back
   );
 }
+`;
 
+/** Where clouds are, for programs that draw them or mirror them. Needs `AIR`. */
+export const CLOUDS = /* glsl */ `
+uniform sampler2D uCloudMap;
 vec2 cloudPlace(vec3 onSphere) {
   vec3 d = normalize(onSphere);
   d = uTurn[0] * d.x + uTurn[1] * d.y + uTurn[2] * d.z;
@@ -180,8 +183,32 @@ float layAt(vec2 at, float otherwise) {
 }
 `;
 
+/**
+ * How clouds shade the ground, in one small map of the whole planet that `cloud-shade.ts` draws. The
+ * town is in its middle, where it is finest. It keeps areas on the way out, and the far side of the
+ * planet is its rim.
+ */
+export const SHADE_MAP = /* glsl */ `
+const float SHADE_CENTER = 0.2; // the smaller, the more of the map belongs to the land around the town
+/** Where the map holds a direction from the planet's center. */
+vec2 onShade(vec3 way) {
+  float flat_ = length(way.xz);
+  float a = way.y > -0.9 ? flat_ / sqrt(2.0 * (1.0 + way.y)) : sqrt(0.5 - 0.5 * way.y);
+  return 0.5 + 0.5 * way.xz / max(flat_, 1e-6) * a * (1.0 + SHADE_CENTER) / (a + SHADE_CENTER);
+}
+/** The direction that a place on the map stands for. */
+vec3 fromShade(vec2 uv) {
+  vec2 to = uv * 2.0 - 1.0;
+  float s = min(length(to), 1.0);
+  float a = SHADE_CENTER * s / (1.0 + SHADE_CENTER - s);
+  return vec3(to / max(length(to), 1e-6) * 2.0 * a * sqrt(max(1.0 - a * a, 0.0)), 1.0 - 2.0 * a * a).xzy;
+}
+`;
+
 /** Everything that lights a surface: star, sky, night, and the colony itself. */
 export const LIGHT = /* glsl */ `
+${SHADE_MAP}
+uniform sampler2D uCloudShade; // cover of the clouds, the same times their height, and the veil far above them
 ${STAR_SHADOW}
 uniform vec4 uShadowTexel; // size of one shadow texel in meters, per map
 uniform float uShadowStep; // the same as a share of a map
@@ -345,14 +372,15 @@ Light lightAt(vec3 p, vec3 n, float open, vec3 ground) {
   if (uCloud.x > 0.0 && height < uCloud.z) {
     // Where the star's ray crosses the cloud layer decides whether this spot lies in shade.
     float climb = (0.5 * (uCloud.z + uCloud.w) - height) / max(sine, 0.12);
-    vec3 cross_ = normalize(out_ + uStarDirection * climb) * uRadius;
-    vec2 field = cloudField(cross_);
+    vec2 field = textureLod(uCloudShade, onShade(normalize(out_ + uStarDirection * climb)), 0.0).xy;
     float depth = uCloud.y * (uCloud.w - uCloud.z);
     direct *= exp(-field.x * depth * 0.55);
-    float rise = (uVeil.y - height) / max(sine, 0.12);
-    direct *= exp(-veilAt(out_ + uStarDirection * rise) * 0.8);
+    if (uVeil.x > 0.0) {
+      float rise = (uVeil.y - height) / max(sine, 0.12);
+      direct *= exp(-textureLod(uCloudShade, onShade(normalize(out_ + uStarDirection * rise)), 0.0).z * 0.8);
+    }
     overcast = uCloud.x * (1.0 - exp(-depth * 0.35));
-    thin = 1.0 - field.y * field.x;
+    thin = 1.0 - field.y;
   }
   float facing = max(dot(n, uStarDirection), 0.0);
   float shade = sine > -0.3 && facing > starFrom ? starShadow(p, facing > 0.0 ? n : up) : 0.0;

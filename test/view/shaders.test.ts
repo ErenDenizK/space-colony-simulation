@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import * as bodies from '../../src/view/shaders/bodies.ts';
+import * as cloudShade from '../../src/view/shaders/cloud-shade.ts';
 import * as floor from '../../src/view/shaders/floor.ts';
+import * as land from '../../src/view/shaders/land.ts';
 import * as object from '../../src/view/shaders/object.ts';
+import * as pages from '../../src/view/shaders/pages.ts';
 import * as passes from '../../src/view/shaders/passes.ts';
 import * as spray from '../../src/view/shaders/spray.ts';
 import * as settled from '../../src/view/shaders/settled.ts';
@@ -90,6 +93,8 @@ function variants(source: string): Defines[] {
   if (asks('TORN')) shapes.push({ TORN: '1' });
   if (asks('SEA')) shapes.push({ SEA: '1' });
   if (asks('FINE')) shapes.push({ FINE: '1' }, { FINE: '1', SEA: '1' });
+  if (asks('BLOCK')) shapes.push({ BLOCK: '1' });
+  if (asks('PAGE')) shapes.push({ PAGE: '1' }, { PAGE: '1', SEA: '1' });
   for (const layer of ['WAYS', 'SWEPT', 'THAWED', 'PAD', 'HEAPED', 'BOWL', 'CONTACT', 'SILL'])
     if (asks(layer)) shapes.push({ [layer]: '1' }, { [layer]: '1', CLEARS: '1' });
   if (asks('CONTACT'))
@@ -99,10 +104,28 @@ function variants(source: string): Defines[] {
   if (asks('SILL')) shapes.push({ SILL: '1', LIMITS: '1' });
   if (asks('INDOORS')) shapes.push({ CONTACT: '1', INDOORS: '1' });
   if (asks('EVER')) shapes.push({ SWEPT: '1', CLEARS: '1', EVER: '1' });
-  return asks('HOSTED') ? shapes.flatMap((shape) => [shape, { ...shape, HOSTED: '1' }]) : shapes;
+  // What a planet has is built in for all of its ground.
+  const planets = asks('CRATERS') ? [{}, { CRATERS: '1', VENTS: '1' }] : [{}];
+  const hosts = asks('HOSTED') ? [{}, { HOSTED: '1' }] : [{}];
+  return shapes.flatMap((shape) =>
+    planets.flatMap((planet) => hosts.map((host) => ({ ...shape, ...planet, ...host }))),
+  );
 }
 
-const programs = [bodies, floor, object, passes, settled, spray, terrain, unseen].flatMap((file) =>
+const files = [
+  bodies,
+  cloudShade,
+  floor,
+  land,
+  object,
+  pages,
+  passes,
+  settled,
+  spray,
+  terrain,
+  unseen,
+];
+const programs = files.flatMap((file) =>
   Object.entries(file).filter(
     (entry): entry is [string, string] =>
       typeof entry[1] === 'string' && entry[1].includes('void main'),
@@ -113,7 +136,7 @@ describe('programs for the graphics card', () => {
   it('are all looked at', () => {
     expect(programs.length).toBeGreaterThan(12);
     const known = new Set(
-      'BAR FILM TORN HOSTED CLOUD_DECK SEA NEAR FAR FINE WAYS SWEPT THAWED PAD HEAPED EVER CLEARS SOILED BOWL CONTACT PRESSED VISITED CLOSE WORN SILL LIMITS INDOORS defined'.split(
+      'BAR FILM TORN HOSTED CLOUD_DECK SEA NEAR FAR FINE WAYS SWEPT THAWED PAD HEAPED EVER CLEARS SOILED BOWL CONTACT PRESSED VISITED CLOSE WORN SILL LIMITS INDOORS PAGE BLOCK CRATERS VENTS defined'.split(
         ' ',
       ),
     );

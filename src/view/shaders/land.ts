@@ -29,7 +29,9 @@ centroid in float vHole;
 in float vLift;
 #endif
 layout(location = 0) out vec4 outColor;
+#ifdef VENTS
 ${MOLTEN}
+#endif
 
 /** Share of a light that no ridge, stone, or drift holds back. The vector toward points to it from level ground. */
 float unshaded(float horizon, vec3 toward) {
@@ -62,7 +64,11 @@ void main() {
   // From orbit a wall is thinner than a pixel. Its light would break up into dashes.
   float flatter = 0.5 * smoothstep(9000.0, 34000.0, away);
   n = normalize(mix(n, up, flatter));
+#ifdef CRATERS
   Craters craters = cratersAt(planet, turned(eye), turned(uStarDirection), turned(normalize(mix(broad, up, flatter))), away / uPixelsPerRadian);
+#else
+  Craters craters = NO_CRATERS;
+#endif
 
   Skin skin;
   skin.film = page.film;
@@ -78,13 +84,18 @@ void main() {
   else skin.lit = unshaded(page.horizon, leveled(uStarDirection, up));
 
   vec3 color = page.color * grainsAt(at, skin.foot, skin.snow);
-  vec2 fresh = uVents > 0 ? molten(planet, away) : vec2(0.0);
+#ifdef VENTS
+  vec2 fresh = molten(planet, away);
   color = mix(color, FRESH_ROCK, 0.93 * fresh.x);
+#endif
   n = leaned(n, up, craters.slope);
   filled = -up * vHole;
   Light light = lightAt(vPosition + up * vRaise, n, page.open * standingShade(vPosition) * craters.open, uPlain);
   holeLight(craters, 1.0, uPlain, altitude, dot(up, uStarDirection), color, light);
-  vec3 result = answered(skin, color, vPosition, n, up, eye, light) + ember(fresh.y);
+  vec3 result = answered(skin, color, vPosition, n, up, eye, light);
+#ifdef VENTS
+  result += ember(fresh.y);
+#endif
   // Above 1, the last number says how much of this light is a mirror image. See COMPOSE_FRAGMENT.
   outColor = vec4(result, 1.0 + imaged);
 }

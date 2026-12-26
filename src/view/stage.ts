@@ -62,9 +62,11 @@ import { Bodies, type BodySight, type ShownBody } from './bodies.ts';
 import type { CloudMap } from './clouds.ts';
 import type { ModelMaterials } from './copies.ts';
 import { takeFirstCorner } from './first-corner.ts';
+import { CloudShade } from './cloud-shade.ts';
 import { feelUniforms } from './floor.ts';
 import { middleUniforms } from './middle.ts';
 import { showUnseen, unseenUniforms } from './unseen.ts';
+import { CLOUD_SHADE_FRAGMENT } from './shaders/cloud-shade.ts';
 import { UNSEEN_FRAGMENT } from './shaders/unseen.ts';
 import { climateAt, type ClimateLook, type Look, type Medium, type Rgb } from './look.ts';
 import { onArrival } from './objects/library.ts';
@@ -100,8 +102,8 @@ import {
   TERRAIN_FRAGMENT,
   TERRAIN_VERTEX,
 } from './shaders/terrain.ts';
-import { LEAST_STEP } from './terrain-mesh.ts';
-import { Craters, RAYS } from './craters.ts';
+import { GROUND_PATCHES, LEAST_STEP } from './terrain-mesh.ts';
+import { Craters, RAYS, craterNumbers } from './craters.ts';
 import { CLEAR_AIR, clearShare, clearnessAt, gloryOf } from './cloud-deck.ts';
 import { nearPatch, NEAR_HALF, type NearPatch } from './ground-map.ts';
 import { NearGround } from './near-ground.ts';
@@ -495,6 +497,9 @@ function wholeScreen(): BufferGeometry {
   return triangle;
 }
 
+/** Farther from the town, or for a wider piece of ground, nobody looks whether it has craters. */
+const FARTHEST_SMOOTH = 700;
+
 export class Stage {
   readonly renderer: WebGLRenderer;
   readonly camera = new PerspectiveCamera(36, 1, 0.1, 1000);
@@ -506,6 +511,11 @@ export class Stage {
   private readonly terrain = new Group();
   private readonly terrainDepth = new Group();
   private readonly nearGround: NearGround;
+  private craters: Craters | null = null;
+  /** The middle of the fine mesh for which its program was chosen. */
+  private nearFits = '';
+  /** How clouds shade the ground of each town. */
+  private readonly shades = new Map<Town, CloudShade>();
   /** The map of the land around the settlement. */
   private layTexture: Texture | null = null;
   private readonly barScene = new Scene();
@@ -538,6 +548,7 @@ export class Stage {
   private airMaterial: RawShaderMaterial;
   /** The same air over a closed deck of clouds. */
   private deckMaterial: RawShaderMaterial;
+  private readonly shadeMaterial: RawShaderMaterial;
   private readonly composeMaterial: RawShaderMaterial;
   private readonly downMaterial: RawShaderMaterial;
   private readonly upMaterial: RawShaderMaterial;
@@ -589,6 +600,7 @@ export class Stage {
     canvas.addEventListener('webglcontextrestored', () => {
       takeFirstCorner(this.renderer.getContext());
       for (const town of this.towns) town.forget();
+      for (const shade of this.shades.values()) shade.forget();
     });
 
     const noise = new Data3DTexture(buildNoiseBlock(64), 64, 64, 64);
@@ -704,8 +716,6 @@ export class Stage {
       uAfloat: value(ASHORE),
       uDecks: value(NO_DECKS),
       uLayHalf: value(0),
-      uBelts: value(new Vector2()),
-      uDeckShade: value(new Vector4()),
       uDroplet: value(new Vector4()),
       uAirFoot: value(0),
       uStarWidth: value(0),
@@ -719,6 +729,7 @@ export class Stage {
       uNearGround: value(new Vector4(0, 0, 1, 0)),
       uGroundStep: value((Math.PI * 2) / quality.terrainSegments),
       uCloudMap: value<Texture | null>(null),
+      uCloudShade: value<Texture | null>(null),
       uCloudTurn: value(0),
       uFairClouds: value(0),
       uLit: value<Texture | null>(null),
@@ -780,6 +791,7 @@ export class Stage {
     this.screenScene.add(this.screen);
     this.airMaterial = this.createAirMaterial();
     this.deckMaterial = this.createAirMaterial({ CLOUD_DECK: 1 });
+    this.shadeMaterial = this.pass(CLOUD_SHADE_FRAGMENT, {});
     this.composeMaterial = this.pass(COMPOSE_FRAGMENT, {
       uScene: value<Texture | null>(null),
       uAway: value(0),
@@ -1048,7 +1060,6 @@ export class Stage {
     // Steam rises at about 6 m/s, and the wind carries it along (the speed is invented).
     const lean = Math.min(1.2, windMetersPerSecond / 6);
     set('uCraterLean', new Vector3(Math.sin(wind), 0, Math.cos(wind)).multiplyScalar(lean));
-    set('uBelts', new Vector2(look.belts.count, look.belts.contrast));
     set('uDroplet', new Vector4(...gloryOf(look.droplets)));
     set('uStarWidth', look.star?.angularRadius ?? 0);
     towersAround(world.front).forEach(({ x, z, rise }, i) => {
@@ -1058,6 +1069,10 @@ export class Stage {
     });
     set('uGrain', new Vector3(look.grain.streaks, look.grain.pits, look.grain.nets));
     const craters = new Craters(look);
+    craters.settle(frame.up);
+    this.craters = craters;
+    this.nearFits = '';
+    this.fitGround(world);
     const { shares, filled, seed, flatter } = craters.numbers;
     set('uCraters', new Vector4(...shares, filled));
     set('uCraterSeed', new Vector3(...seed, flatter));
@@ -1098,7 +1113,9 @@ export class Stage {
     };
     const index = new BufferAttribute(mesh.indices, 1);
     // A deck of clouds is no surface. The pass that draws the air draws it.
-    for (const { start, count, center, radius } of look.cloudWorld ? [] : mesh.patches) {
+    const { materials } = this;
+    for (const [i, patch] of (look.cloudWorld ? [] : mesh.patches).entries()) {
+      const { start, count, center, radius } = patch;
       const geometry = new BufferGeometry();
       for (const [name, attribute] of Object.entries(corners))
         geometry.setAttribute(name, attribute);
@@ -1107,13 +1124,22 @@ export class Stage {
       // three.js leaves a patch out of any view, a shadow's too, that misses this ball.
       geometry.boundingSphere = new Sphere(new Vector3(...center), radius);
       for (const [group, material] of [
-        [this.terrain, world.sea ? this.materials.shore : this.materials.terrain],
-        [this.terrainDepth, this.materials.terrainDepth],
+        [
+          this.terrain,
+          i >= GROUND_PATCHES
+            ? materials.blocks
+            : world.sea
+              ? materials.shore
+              : this.isCratered(center[0], center[2], radius)
+                ? materials.terrain
+                : materials.smooth,
+        ],
+        [this.terrainDepth, materials.terrainDepth],
       ] as const) {
-        const patch = new Mesh(geometry, material);
-        patch.matrixAutoUpdate = false;
-        patch.name = 'ground';
-        group.add(patch);
+        const part = new Mesh(geometry, material);
+        part.matrixAutoUpdate = false;
+        part.name = 'ground';
+        group.add(part);
       }
     }
     this.buildSpray(world);
@@ -1123,6 +1149,34 @@ export class Stage {
         world.sea ? this.materials.nearShore : this.materials.nearTerrain,
       );
     for (const town of this.towns) town.forget();
+  }
+
+  /**
+   * Builds into the programs of the ground only what this planet has. What is never used costs time
+   * as well: the graphics card keeps room for it at every pixel.
+   */
+  private fitGround({ look, vents }: WorldData): void {
+    const { smooth, nearSmooth } = this.materials;
+    for (const material of Object.values(this.materials)) {
+      if (material.vertexShader !== TERRAIN_VERTEX) continue;
+      const defines = { ...(material.defines as Record<string, number>) };
+      delete defines.CRATERS;
+      delete defines.VENTS;
+      const isSmooth = material === smooth || material === nearSmooth;
+      if (craterNumbers(look).shares[0] > 0 && !isSmooth) defines.CRATERS = 1;
+      if (vents.length > 0) defines.VENTS = 1;
+      if (JSON.stringify(defines) === JSON.stringify(material.defines)) continue;
+      material.defines = defines;
+      // three.js keeps the program of every planet that has been here.
+      material.needsUpdate = true;
+    }
+  }
+
+  /** Whether a crater may reach the ground within so many meters of a place. */
+  private isCratered(x: number, z: number, meters: number): boolean {
+    // Far out, there is always one, and looking for it would take long.
+    if (meters > FARTHEST_SMOOTH || Math.hypot(x, z) > FARTHEST_SMOOTH) return true;
+    return this.craters!.reaches(directionFromSite(this.world!.frame, x, 0, z), meters);
   }
 
   /** Lays out where spray can fly up. */
@@ -1187,6 +1241,28 @@ export class Stage {
         vertexShader: TERRAIN_VERTEX,
         fragmentShader: TERRAIN_FRAGMENT,
         uniforms: this.shared,
+      }),
+      /** Ground that no crater reaches, on a planet that has some. */
+      smooth: new RawShaderMaterial({
+        glslVersion,
+        vertexShader: TERRAIN_VERTEX,
+        fragmentShader: TERRAIN_FRAGMENT,
+        uniforms: this.shared,
+      }),
+      nearSmooth: new RawShaderMaterial({
+        glslVersion,
+        vertexShader: TERRAIN_VERTEX,
+        fragmentShader: TERRAIN_FRAGMENT,
+        uniforms: this.shared,
+        defines: { FINE: 1 },
+      }),
+      /** Fallen blocks, far from the eye. */
+      blocks: new RawShaderMaterial({
+        glslVersion,
+        vertexShader: TERRAIN_VERTEX,
+        fragmentShader: TERRAIN_FRAGMENT,
+        uniforms: this.shared,
+        defines: { BLOCK: 1 },
       }),
       /** Ground with a sea. Worlds without one do not pay for it. */
       shore: new RawShaderMaterial({
@@ -1746,27 +1822,19 @@ export class Stage {
     }
     nearGround.show(x, z, wide);
     area.set(x, z, wide, step);
+    const fits = `${x} ${z} ${wide}`;
+    if (this.world!.sea || this.nearFits === fits) return;
+    this.nearFits = fits;
+    const { nearSmooth, nearTerrain } = this.materials;
+    nearGround.mesh.material = this.isCratered(x, z, wide * Math.SQRT2) ? nearTerrain : nearSmooth;
   }
 
-  /** By day, the shade on the clouds shows from orbit where a floating settlement is. */
-  private shadeDeck({ reach }: Town, eye: EyePose): void {
-    const { shared } = this;
-    const { look } = this.world!;
-    const sine = this.starDirection.y;
-    const shade = shared.uDeckShade!.value as Vector4;
-    if (!look.cloudWorld || !look.star || reach <= 0 || sine <= 0.05) {
-      shade.w = 0;
-      return;
-    }
-    const fall = look.floatHeight / Math.max(sine, 0.2);
-    const foot = eye.position.length() / (shared.uPixelsPerRadian!.value as number);
-    const radius = Math.max(reach * 0.9, foot * 3.2 * (shared.uPixelRatio!.value as number));
-    shade.set(
-      this.starDirection.x * -fall,
-      this.starDirection.y * -fall,
-      this.starDirection.z * -fall,
-      radius * smoothstep(0.05, 0.2, sine),
-    );
+  /** Finds out where the clouds over a town shade the ground. Things below them read it. */
+  private shadeUnder(town: Town): void {
+    let shade = this.shades.get(town);
+    if (!shade) this.shades.set(town, (shade = new CloudShade()));
+    this.shared.uCloudShade!.value = shade.target.texture;
+    shade.update(this.shared, (target) => this.draw(this.shadeMaterial, target));
   }
 
   /**
@@ -1883,7 +1951,7 @@ export class Stage {
         this.breathe(town);
         this.float(town);
         this.findShoreStones(town, camera.position);
-        this.shadeDeck(town, eye);
+        this.shadeUnder(town);
         step();
       }
     };

@@ -123,7 +123,7 @@ export class GroundPages {
       texture.magFilter = LinearFilter;
       texture.anisotropy = PAGE_STRETCH;
       texture.generateMipmaps = false;
-      texture.isRenderTargetTexture = true;
+      Object.assign(texture, { isRenderTargetTexture: true });
       texture.name = 'pages';
       return texture;
     });
@@ -343,7 +343,9 @@ export class GroundPages {
     });
   }
 
-  private show(maps: Pick<GroundMap['uniforms'], 'uSettled' | 'uSettledTown' | 'uSettledNear'>): void {
+  private show(
+    maps: Pick<GroundMap['uniforms'], 'uSettled' | 'uSettledTown' | 'uSettledNear'>,
+  ): void {
     this.shared.uSettled!.value = maps.uSettled;
     this.shared.uSettledTown!.value = maps.uSettledTown;
     this.shared.uSettledNear!.value = maps.uSettledNear;
