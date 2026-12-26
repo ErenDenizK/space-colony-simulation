@@ -25,7 +25,7 @@ import type { Placement } from '../../src/view/settlement.ts';
 import { passageOf } from '../../src/view/doors.ts';
 import { doorOf, type Pad, type Settling } from '../../src/view/settling.ts';
 import { ShownColony } from '../../src/view/shown.ts';
-import type { Town } from '../../src/view/town.ts';
+import { FOLDED, type Town } from '../../src/view/town.ts';
 import { RACK_STEPS } from '../../src/view/objects/racks.ts';
 import { troddenBy, waysOf, type Way } from '../../src/view/ways.ts';
 import { buildWorld, terrainOf } from '../../src/view/world.ts';
@@ -60,6 +60,8 @@ interface Thing {
   lamps: readonly number[];
   /** Whether somebody is where a door hides them, or lets them out. */
   isAtDoor?: boolean;
+  /** Whether a closed hall of cloth stands over it, so that nobody sees it. */
+  isHidden?: boolean;
 }
 
 /** Something that did not pass smoothly from one moment to the next. */
@@ -148,15 +150,23 @@ class NotingTown {
   /** Everything that stands in the picture now, by a name that it keeps. */
   things(): Map<string, Thing> {
     const things = new Map<string, Thing>();
+    const placeOf = ({ x, z }: Placement): string => `${x.toFixed(1)}/${z.toFixed(1)}`;
+    const closed = new Set(
+      this.placements.flatMap((p, row) =>
+        p.kind === 'site-tent' && this.grown[row] === 1 ? [placeOf(p)] : [],
+      ),
+    );
     this.placements.forEach((p, row) => {
-      const grown = this.grown[row]!;
+      const isHall = p.kind === 'site-tent';
+      // A hall stands up first, and then opens over the site.
+      const grown = isHall ? Math.min(1, this.grown[row]! / FOLDED.standing) : this.grown[row]!;
       if (grown <= 0) return;
       const { height, lamps } = objectModel(p.kind, p.variant);
       const wreck = wreckIn(this.worn[row]!);
       const left = isTakenApart(this.marks[row]!) ? Math.min(1, height) / height : 0.8;
       // One thing in the place of another is still the same thing for whoever looks.
       const isSwapped = p.replaces || p.isReplaced;
-      const which = isSwapped ? `${p.x.toFixed(1)}/${p.z.toFixed(1)}` : row;
+      const which = isSwapped || isHall ? placeOf(p) : row;
       things.set(`${p.kind}#${which}`, {
         name: p.kind,
         x: p.x,
@@ -166,6 +176,7 @@ class NotingTown {
         shape: `${p.kind}/${p.variant}`,
         wreck: wreck * (1 - left),
         lamps: [...this.lights.subarray(row * MAX_LAMPS, row * MAX_LAMPS + lamps.length)],
+        isHidden: !isHall && closed.has(placeOf(p)),
       });
     });
     const count = new Map<string, number>();
@@ -262,7 +273,7 @@ function compare(
   for (const [key, one] of now) {
     const seen = is(one);
     const old = before.get(key);
-    if (seen.scale === 0) continue;
+    if (seen.scale === 0 || (one.isHidden && old?.isHidden !== false)) continue;
     // People come out of doors, and go in there.
     if (!old && one.isAtDoor) continue;
     if (!old) {
@@ -289,7 +300,8 @@ function compare(
       note(one.name, 'lamp', WINDOW * seen.scale);
   }
   for (const [key, old] of before)
-    if (!now.has(key) && !old.isAtDoor) note(old.name, 'goes', old.height * was(old).scale);
+    if (!now.has(key) && !old.isAtDoor && !old.isHidden)
+      note(old.name, 'goes', old.height * was(old).scale);
 }
 
 /** Where nothing is to be seen from. */

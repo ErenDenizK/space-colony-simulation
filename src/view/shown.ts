@@ -51,6 +51,7 @@ import {
   type SettlementPlan,
   versionOf,
 } from './settlement.ts';
+import { Sites, type Hall, type Turn } from './sites.ts';
 import { giantBearing, starDirection } from './sky.ts';
 import {
   bankOf,
@@ -100,6 +101,11 @@ import { groundAt, shoreAt, type WorldData } from './world.ts';
 
 /** Days that a new structure takes to rise in the picture. */
 const RISE_DAYS = 40;
+/** What a household adds to its house is the work of two weeks. */
+const ADDING_DAYS = 14;
+/** Hours in which lamps burn at a building site, and how bright, against a lamp in a home. */
+const SITE_HOURS = [0.2, 0.93] as const;
+const SITE_LAMP = 0.36;
 /** Steps in which a thing rises. In the largest one, a house next to the eye grows by a few pixels. */
 const RISING_STEPS = 60;
 /** The shelves waver by so much without anybody taking notice, as a share of what they hold. */
@@ -287,6 +293,9 @@ export class ShownColony {
   /** Whether a tool draws single pictures. Then nobody waits for a body of their own. */
   isExact = false;
   private rotors: Rotor[] = [];
+  private readonly sites: Sites;
+  /** The halls of cloth over building sites, as last drawn. */
+  private halls: readonly Hall[] = [];
   /** Who comes to the bench on the heap in these evenings. */
   private sitters: Sitter[] = [];
   private readonly visit = new BenchVisit();
@@ -371,6 +380,7 @@ export class ShownColony {
     // Rafts sway, and only what carries the number of a structure sways with them.
     if (!this.plan.fleet)
       this.plan.placements.push(...additionsTo(this.plan.placements, state, facts));
+    this.sites = new Sites(this.plan.placements);
     this.windward = world.surface.wind + Math.PI;
     this.flotilla = this.plan.fleet ? new Flotilla(this.plan.fleet, world) : null;
     const { footing } = world.surface;
@@ -456,7 +466,8 @@ export class ShownColony {
   /** How much of a thing should stand on this day. */
   private wantedOf(placement: Placement): number {
     if (placement.kind === 'landing-ship') return this.shipHeight() === null ? 0 : 1;
-    const rising = this.pace.days(secondsFor(placement.kind), RISE_DAYS);
+    const least = placement.kind === 'grown' ? ADDING_DAYS : RISE_DAYS;
+    const rising = this.pace.days(secondsFor(placement.kind), least);
     if (this.plan.fleet) return this.afloat(placement, rising);
     if (placement.structure === null) {
       const { from = 0, until = Infinity, on } = placement;
@@ -474,6 +485,21 @@ export class ShownColony {
     if (placement.until === undefined) return risen;
     // The wreck is gone before the new walls rise.
     return risen * leftBefore(placement.until - rising, this.day, rising);
+  }
+
+  /** In which direction the work on a row goes. See `sites.ts`. */
+  private turnOf(row: number): Turn {
+    const placement = this.plan.placements[row]!;
+    if (!this.isGoing(placement)) return 'comes';
+    const { structure, until } = placement;
+    const isCleared =
+      structure === null || leftOfWreck(this.state.structures[structure]!, this.day) < 1;
+    return until === undefined || isCleared ? 'goes' : 'makes room';
+  }
+
+  /** Whether a hall of cloth stands over a house now. */
+  private isUnderCloth(row: number): boolean {
+    return this.halls.some(({ over, cover }) => over === row && cover > 0.1);
   }
 
   /** At sea, nothing falls into itself: it appears, and it goes down with its raft. */
@@ -712,7 +738,7 @@ export class ShownColony {
 
   /** Puts everything into the picture. With `closeUp`, people stand in the rooms near the target. */
   appear(closeUp: boolean, watch: Watch): void {
-    const { state, plan, lights } = this;
+    const { state, plan, lights, day } = this;
     const inside = this.rooms.fit(
       closeUp ? this.households() : [],
       this.passed,
@@ -723,6 +749,13 @@ export class ShownColony {
     const wind = this.place.facts.site.windMetersPerSecond;
     this.rotors = [];
     const stores = this.stores.at(0);
+    const { shown, halls } = this.sites.on(
+      plan.placements.map((_, row) => this.growthOf(row)),
+      (row) => this.turnOf(row),
+      closeUp && this.target ? this.target.placement : null,
+    );
+    this.halls = halls;
+    const firstInside = plan.placements.length + halls.length;
     let stones = 0;
     const placements = [
       ...plan.placements.map((p, row) => {
@@ -738,14 +771,27 @@ export class ShownColony {
         if (rotor) this.rotors.push(rotor);
         return p;
       }),
+      ...this.halls.map(({ placement }) => placement),
       ...inside.map((p) => p.placement),
     ];
     const allLights = new Float32Array(placements.length * MAX_LAMPS);
     allLights.set(lights);
+    const isAtWork =
+      day < this.neglect.endedDay &&
+      (this.hour === null || (this.hour > SITE_HOURS[0] && this.hour < SITE_HOURS[1]));
+    halls.forEach(({ over, cover, placement }, i) => {
+      // Nobody sees the windows of a house through the cloth. The hall itself shines instead.
+      const house = over * MAX_LAMPS;
+      for (let lamp = house; lamp < house + MAX_LAMPS; lamp += 1) allLights[lamp]! *= 1 - cover;
+      const { lamps } = objectModel(placement.kind, placement.variant);
+      const level = isAtWork ? (SITE_LAMP * cover ** 2) / lamps.length : 0;
+      const first = (plan.placements.length + i) * MAX_LAMPS;
+      allLights.fill(level, first, first + lamps.length);
+    });
     inside.forEach((p, i) => {
       // Things in a room stand in the light of its house.
       const house = lights.subarray(p.house * MAX_LAMPS, (p.house + 1) * MAX_LAMPS);
-      allLights.set(house, (plan.placements.length + i) * MAX_LAMPS);
+      allLights.set(house, (firstInside + i) * MAX_LAMPS);
     });
 
     // Neglect moves in small steps, so that the settlement is not rebuilt for every day.
@@ -761,6 +807,7 @@ export class ShownColony {
         if (p.structure === null && p.from === undefined) return '';
         return `${Math.round(this.growthOf(row) * RISING_STEPS)}`;
       }),
+      ...halls.map(({ over, cover }) => `${over}/${Math.round(cover * RISING_STEPS)}`),
       flying,
       this.leaning.shaken(this.day).toFixed(1),
       placements.filter(({ kind }) => kind === 'staffed-electronics-works').length,
@@ -775,7 +822,7 @@ export class ShownColony {
       this.town.setSettlement(
         placements,
         plan.paths,
-        (row) => this.growthOf(row),
+        (row) => shown[row] ?? halls[row - shown.length]?.cover ?? 1,
         (row) => wear[row]!,
         (row) => marks[row]!,
       );
@@ -820,6 +867,7 @@ export class ShownColony {
       if (p.kind !== 'house' || p.structure === null) return;
       if (Math.hypot(p.x - place.x, p.y - place.y, p.z - place.z) > COMES_TO * 1.5) return;
       if (this.growthOf(row) < 1 || this.isTakenApart(p.structure)) return;
+      if (this.isUnderCloth(row)) return;
       const window = { placement: row, slot: 0 };
       const away = this.town.windowPosition(window).distanceTo(place);
       if (away >= least) return;

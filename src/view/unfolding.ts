@@ -11,6 +11,8 @@ import type { ObjectKind } from './objects/catalog.ts';
 
 /** Seconds of the visitor that a building takes to rise, or a ship to come down. */
 export const BUILDING_SECONDS = 2.6;
+/** Seconds that a hall of cloth takes to come over a site, stand there, and go again. */
+export const COVERED_SECONDS = 4;
 /** Seconds for what one person sets up: a stone, a battery, a lamp on a pole. */
 const SMALL_SECONDS = 1.2;
 /** Seconds in which a lamp comes on or goes off. */
@@ -26,12 +28,45 @@ export const HEAP_SECONDS = 60;
 const SMALL = new Set<ObjectKind>([
   ...(['stone', 'name-plate', 'boulder', 'mast', 'battery-bank', 'deck-lamp'] as const),
 ]);
-export const isBuilt = (kind: ObjectKind): boolean => !SMALL.has(kind);
+/** What a hall of cloth stands over while people build it. See `sites.ts`. */
+const COVERED = new Set<ObjectKind>([
+  ...(['house', 'grown', 'greenhouse', 'reactor', 'water-plant', 'oxygen-plant'] as const),
+  ...(['foundry', 'workshop', 'electronics-works', 'clinic', 'school'] as const),
+]);
+export const isCovered = (kind: ObjectKind): boolean => COVERED.has(kind);
+/** What is light or slim, and goes up from its feet with all of its parts. */
+const OPENS = new Set<ObjectKind>([
+  ...SMALL,
+  ...(['solar-field', 'heat-well', 'high-kite', 'stores-rack'] as const),
+]);
+/** So much of the work is over when a tall thing lies on the ground, ready to be raised. */
+const LIES_READY = 0.3;
+
+/**
+ * How a thing looks with a share of the work done: how tall it is, how much of its walls stands, and
+ * how far it leans, in radians.
+ */
+export function standing(
+  kind: ObjectKind,
+  share: number,
+): { tall: number; built: number; lean: number } {
+  // `Town` draws a hall out by itself.
+  if (kind === 'site-tent') return { tall: 1, built: 1, lean: 0 };
+  if (OPENS.has(kind)) return { tall: share, built: 1, lean: 0 };
+  if (kind !== 'wind-turbine') return { tall: 1, built: share, lean: 0 };
+  // People put it together on the ground, and then pull it up around its foot.
+  return {
+    tall: Math.min(1, share / LIES_READY),
+    built: 1,
+    lean: (Math.PI / 2) * smoothstep(1, LIES_READY, share),
+  };
+}
+
 /** So few seconds that the next picture shows all of it. */
 export const AT_ONCE = 1e-6;
 /** Seconds of the visitor that a thing takes to rise. */
 export const secondsFor = (kind: ObjectKind): number =>
-  isBuilt(kind) ? BUILDING_SECONDS : SMALL_SECONDS;
+  isCovered(kind) ? COVERED_SECONDS : SMALL.has(kind) ? SMALL_SECONDS : BUILDING_SECONDS;
 /** After a longer pause, nobody remembers what the picture looked like. */
 const FORGOTTEN_SECONDS = 1;
 /** Time over which the speed of the years is averaged, in seconds. */

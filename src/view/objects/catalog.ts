@@ -19,6 +19,7 @@ import { designedModel, versionsOf } from './library.ts';
 import type { ObjectModel } from './model.ts';
 import { RACK_STEPS } from './racks.ts';
 import { namePlate, PLATE_VARIANTS } from './name-plates.ts';
+import { siteTent, tentSizes } from './site-tent.ts';
 import { sparWalk, watchSpar } from './watch-spar.ts';
 import { HULL_SLICES, raft, RAFT_VARIANTS, raftLink, shipHull } from './rafts.ts';
 import { RESIDENTS } from './people.ts';
@@ -62,7 +63,8 @@ export type SceneryKind =
   | 'raft-edge'
   | 'breakwater'
   | 'ship-hull'
-  | 'name-plate';
+  | 'name-plate'
+  | 'site-tent';
 export type ObjectKind = StructureKind | SceneryKind;
 
 export interface CatalogEntry {
@@ -156,6 +158,13 @@ export const CATALOG: Record<ObjectKind, CatalogEntry> = {
   flotsam: { variants: FLOTSAM_VARIANTS, create: flotsam },
   'ship-hull': { variants: HULL_SLICES + 1, create: shipHull },
   'name-plate': { variants: PLATE_VARIANTS, create: namePlate },
+  // One for each size that a site has asked for. `src/view/sites.ts` chooses.
+  'site-tent': {
+    get variants() {
+      return tentSizes().length;
+    },
+    create: (variant) => siteTent(tentSizes()[variant]!),
+  },
   // On soil, on ice, and on a deck.
   bench: designed('lookout-bench', 'lookout-bench-ice', 'lookout-bench-deck'),
   // Leaning back, resting on the knees, turned to somebody, and a child.
