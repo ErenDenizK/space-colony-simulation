@@ -284,16 +284,53 @@ function along(
 /** How deep a boot is drawn into this ground at most, in meters. The map only bends the light. */
 const DEEPEST = 0.07;
 
+/** What one person or one rover has left in a tile. */
+interface Track extends Prints {
+  /** From 0 to 1, or more for wheels, over which everybody has walked since. */
+  age: number;
+}
+
+/** The tracks of each walk in one tile and on one ground, by the key of the walk. */
+export type KnownTracks = Map<string, { walk: Walk; tracks: Track[] }>;
+
 /**
  * Every print in a tile, the oldest first, because a later one wipes out what lies under it.
+ * Walks that are `known` and still the same are not walked again, and the new ones are added there.
+ */
+export function printsOf(
+  walks: readonly Walk[],
+  footing: Footing,
+  tile: Tile,
+  known: KnownTracks = new Map(),
+): Prints {
+  const near = walks.filter((walk) => walk.faded < 1 && comesTo(walk, tile));
+  const all = near.map((walk) => {
+    const old = known.get(walk.key);
+    return old && isSameWalk(old.walk, walk)
+      ? old
+      : { walk, tracks: tracksOf(walk, footing, tile) };
+  });
+  known.clear();
+  for (const one of all) known.set(one.walk.key, one);
+  const tracks = all.flatMap((one) => one.tracks).sort((a, b) => b.age - a.age);
+  return {
+    spots: tracks.flatMap(({ spots }) => spots),
+    presses: tracks.flatMap(({ presses }) => presses),
+  };
+}
+
+/**
+ * What a walk has left in a tile.
  *
  * A town has hundreds of thousands of prints, and nearly all of them are far away. So each walker
  * has random numbers of their own, and each of their steps too: a print looks the same in every
  * tile and stays as it is when somebody else moves in.
  */
-export function printsOf(walks: readonly Walk[], footing: Footing, tile: Tile): Prints {
-  const spots: number[] = [];
-  const presses: number[] = [];
+function tracksOf(walk: Walk, footing: Footing, tile: Tile): Track[] {
+  const { key, points, rover, spread, faded } = walk;
+  const tracks: Track[] = [];
+  const line = rounded(points);
+  let track: Track;
   const bootSinks = footing.sinkMillimeters / 1000;
   const deep = smoothstep(0.06, 0.2, bootSinks);
   // Drawn a little deeper than they are. On a small screen, a centimeter would not be seen.
@@ -308,18 +345,18 @@ export function printsOf(walks: readonly Walk[], footing: Footing, tile: Tile): 
     Math.max(Math.abs(x - tile.x), Math.abs(z - tile.y)) <= tile.z + more;
   const keep = (x: number, z: number, heading: number, size: number, press: number[]): void => {
     if (!isWithin(x, z, 1)) return;
-    spots.push(x, z, heading, size);
-    presses.push(...press);
+    track.spots.push(x, z, heading, size);
+    track.presses.push(...press);
   };
-  const near = walks.filter((walk) => walk.faded < 1 && comesTo(walk, tile));
-  for (const { key, points, rover, faded } of near) {
-    if (!rover) continue;
+  if (rover) {
+    track = { age: 2, spots: [], presses: [] };
+    tracks.push(track);
     const random = new RandomStream('tracks', key);
     const aside = strayOf(random, ROVER_SPREAD);
     const age = lerp(random.between(0.1, 0.2 + 0.7 * oldest), 1, faded);
     const near = (x: number, z: number, half: number): boolean =>
       isWithin(x, z, half + WHEEL_ASIDE + Math.abs(aside) + 1);
-    along(rounded(points), 0.42, near, (x, z, heading, at) => {
+    along(line, 0.42, near, (x, z, heading, at) => {
       for (const side of [-WHEEL_ASIDE, WHEEL_ASIDE]) {
         const o = side + aside;
         const [toX, toZ] = [x + Math.cos(heading) * o, z - Math.sin(heading) * o];
@@ -328,18 +365,12 @@ export function printsOf(walks: readonly Walk[], footing: Footing, tile: Tile): 
     });
   }
 
-  const walkers = near
-    .flatMap((walk) => {
-      const line = rounded(walk.points);
-      return Array.from({ length: walk.walkers }, (_, walker) => {
-        const own = openKey('prints', walk.key, walker);
-        const random = RandomStream.after(own, 0);
-        return { walk, line, own, random, age: random.between(0, oldest) };
-      });
-    })
-    .sort((a, b) => b.age - a.age);
-  for (const { walk, line, own, random, age } of walkers) {
-    const { points, spread, faded } = walk;
+  for (let walker = 0; walker < walk.walkers; walker += 1) {
+    const own = openKey('prints', key, walker);
+    const random = RandomStream.after(own, 0);
+    const age = random.between(0, oldest);
+    track = { age, spots: [], presses: [] };
+    tracks.push(track);
     // Some carry a load, and sink in deeper with shorter steps.
     const isLoaded = random.chance(0.22);
     const depth = sink * random.between(0.75, 1) * (isLoaded ? 1.3 : 1);
@@ -401,8 +432,16 @@ export function printsOf(walks: readonly Walk[], footing: Footing, tile: Tile): 
       );
     });
   }
-  return { spots, presses };
+  return tracks;
 }
+
+const isSameWalk = (a: Walk, b: Walk): boolean =>
+  a.walkers === b.walkers &&
+  a.spread === b.spread &&
+  a.rover === b.rover &&
+  a.faded === b.faded &&
+  a.points.length === b.points.length &&
+  a.points.every(([x, z], i) => x === b.points[i]![0] && z === b.points[i]![1]);
 
 /** What differs between two sets of walks, as it was and as it is. */
 export function changedWalks(before: readonly Walk[], now: readonly Walk[]): Walk[] {
@@ -411,14 +450,7 @@ export function changedWalks(before: readonly Walk[], now: readonly Walk[]): Wal
   for (const walk of now) {
     const old = known.get(walk.key);
     known.delete(walk.key);
-    const isSame =
-      old?.walkers === walk.walkers &&
-      old.spread === walk.spread &&
-      old.rover === walk.rover &&
-      old.faded === walk.faded &&
-      old.points.length === walk.points.length &&
-      old.points.every(([x, z], i) => x === walk.points[i]![0] && z === walk.points[i]![1]);
-    if (isSame) continue;
+    if (old && isSameWalk(old, walk)) continue;
     changed.push(walk);
     if (old) changed.push(old);
   }

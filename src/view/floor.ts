@@ -35,7 +35,15 @@ import {
 import { clamp } from '../core/math.ts';
 import type { Footing } from '../core/planet/footing.ts';
 import { lookedAt } from './ground-map.ts';
-import { changedWalks, comesTo, printsOf, walksOf, type InUse, type Walk } from './prints.ts';
+import {
+  changedWalks,
+  comesTo,
+  printsOf,
+  walksOf,
+  type InUse,
+  type KnownTracks,
+  type Walk,
+} from './prints.ts';
 import type { Placement } from './settlement.ts';
 import {
   CONTACT_FRAGMENT,
@@ -102,8 +110,11 @@ export class Floor {
   };
   private walked: { walks: readonly Walk[]; footing: Footing } | null = null;
   private stale = true;
-  /** The prints in each tile, as long as they stay the same. */
-  private readonly prints = new Map<number, { tile: Vector3; mesh: Mesh | null }>();
+  /** The prints in each tile, and the tracks from which only those of new walks have to be redone. */
+  private readonly prints = new Map<
+    number,
+    { tile: Vector3; mesh: Mesh | null; tracks: KnownTracks; isStale: boolean }
+  >();
 
   constructor(shared: Record<string, IUniform>, size: number) {
     this.size = size;
@@ -185,11 +196,11 @@ export class Floor {
     this.walked = { walks, footing };
     const changed = before?.footing === footing ? changedWalks(before.walks, walks) : null;
     // While years pass, most days bring nobody new near the eye.
-    for (const [layer, { tile, mesh }] of this.prints) {
-      if (changed && !changed.some((walk) => comesTo(walk, tile))) continue;
+    for (const known of this.prints.values()) {
+      if (changed && !changed.some((walk) => comesTo(walk, known.tile))) continue;
       this.stale = true;
-      mesh?.geometry.dispose();
-      this.prints.delete(layer);
+      known.isStale = true;
+      if (!changed) known.tracks.clear();
     }
   }
 
@@ -263,15 +274,21 @@ export class Floor {
 
   private printsNear(layer: number, tile: Vector3): Mesh | null {
     const known = this.prints.get(layer);
-    if (known?.tile.equals(tile)) return known.mesh;
+    const isSamePlace = known?.tile.equals(tile) ?? false;
+    if (known && isSamePlace && !known.isStale) return known.mesh;
     known?.mesh?.geometry.dispose();
-    const mesh = this.walked && this.meshOf(tile, this.walked);
-    this.prints.set(layer, { tile: tile.clone(), mesh });
+    const tracks: KnownTracks = known && isSamePlace ? known.tracks : new Map();
+    const mesh = this.walked && this.meshOf(tile, this.walked, tracks);
+    this.prints.set(layer, { tile: tile.clone(), mesh, tracks, isStale: false });
     return mesh;
   }
 
-  private meshOf(tile: Vector3, { walks, footing }: NonNullable<Floor['walked']>): Mesh | null {
-    const { spots: near, presses: how } = printsOf(walks, footing, tile);
+  private meshOf(
+    tile: Vector3,
+    { walks, footing }: NonNullable<Floor['walked']>,
+    tracks: KnownTracks,
+  ): Mesh | null {
+    const { spots: near, presses: how } = printsOf(walks, footing, tile, tracks);
     if (near.length === 0) return null;
     const geometry = squares();
     geometry.setAttribute('spot', new InstancedBufferAttribute(new Float32Array(near), 4));
