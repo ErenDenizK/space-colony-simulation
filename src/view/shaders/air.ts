@@ -226,12 +226,20 @@ float tap(int map, vec3 at, float texel) {
     + high.y * (low.x * starTap(map, vec2(a.x, b.y), at.z) + high.x * starTap(map, b, at.z))) / 9.0;
 }
 
-/** The same over a wider area, for the map that the eye comes closest to. */
+/**
+ * The same over a wider area, for the map that the eye comes closest to. Most places lie wholly in
+ * the light or wholly in a shadow. Nine taps find that out, because each of them mixes four texels
+ * and no gap is left between them. Only at an edge the other sixteen follow.
+ */
 float tapWide(int map, vec3 at, float texel) {
   float sum = 0.0;
+  for (int y = -2; y <= 2; y += 2)
+    for (int x = -2; x <= 2; x += 2) sum += starTap(map, at.xy + vec2(x, y) * texel * 1.15, at.z);
+  if (sum <= 0.0) return 0.0;
+  if (sum >= 8.999) return 1.0;
   for (int y = -2; y <= 2; y++)
     for (int x = -2; x <= 2; x++)
-      sum += starTap(map, at.xy + vec2(x, y) * texel * 1.15, at.z);
+      if (((x | y) & 1) != 0) sum += starTap(map, at.xy + vec2(x, y) * texel * 1.15, at.z);
   return sum / 25.0;
 }
 
@@ -249,23 +257,25 @@ vec3 filled = vec3(0.0);
  */
 float starFrom = -1.0;
 
-/** Share of direct starlight at a point. Maps are fixed to the settlement, never to the camera. */
+/** Share of direct starlight at a point. Maps lie on a fixed grid of texels, so no shadow crawls as the eye moves. */
 float starShadow(vec3 p, vec3 n) {
   if (uShadowOn < 0.5) return 1.0;
   float lit = 0.0;
   float open = 1.0;
   float facing = clamp(dot(n, uStarDirection), 0.0, 1.0);
   float slant = sqrt(1.0 - facing * facing);
+  // From close up a texel is wider than a pixel. Where the map has grown with the picture, it is not.
+  bool isClose = uShadowTexel[0] < 31.0 * uShadowStep;
   for (int i = 0; i < 4; i++) {
     float size = uShadowTexel[i];
     // Lifted so far that no tap of the filter can reach the ground's own depth.
-    vec3 q = p + n * size * (0.6 + (i == 0 ? 3.1 : 1.9) * slant);
+    vec3 q = p + n * size * (0.6 + (i == 0 && isClose ? 3.1 : 1.9) * slant);
     if (i == 3) q += filled;
     vec3 at = (uShadowMatrix[i] * vec4(q, 1.0)).xyz;
     vec2 border = abs(at.xy - 0.5) * 2.0;
     float inside = 1.0 - smoothstep(0.82, 0.97, max(border.x, border.y));
     if (inside <= 0.0 || at.z <= 0.0 || at.z >= 1.0) continue;
-    lit += (i == 0 ? tapWide(i, at, uShadowStep) : tap(i, at, uShadowStep)) * inside * open;
+    lit += (i == 0 && isClose ? tapWide(i, at, uShadowStep) : tap(i, at, uShadowStep)) * inside * open;
     open *= 1.0 - inside;
     if (open < 0.01) break;
   }

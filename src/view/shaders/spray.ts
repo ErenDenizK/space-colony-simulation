@@ -14,6 +14,7 @@ uniform mat4 viewMatrix;
 uniform mat4 projectionMatrix;
 uniform vec3 cameraPosition;
 uniform vec3 uPlain;
+uniform float uPixelsPerRadian;
 uniform vec2 uSeaWind;
 uniform vec4 uSpray; // strength, speed of the wind in meters per second, gravity, distance from the planet's center to the still sea
 in vec2 corner;
@@ -73,11 +74,15 @@ void main() {
   vec3 middle = vec3(at.x, still + pushed + max(rise, 0.2), at.y);
   vec3 eye = normalize(cameraPosition - middle);
   float away = length(cameraPosition - middle);
-  vec3 right = normalize(cross(vec3(0.0, 1.0, 0.0), eye));
+  // Straight from above, any side will do.
+  vec3 right = normalize(cross(vec3(0.0, 1.0, 0.0), eye) + vec3(1e-4, 0.0, 0.0));
+  vec3 upward = cross(eye, right);
   // The wind draws it out.
   float along = abs(dot(right.xz, uSeaWind));
-  vec3 p = middle + right * corner.x * size * (1.0 + along) + vec3(0.0, 1.0, 0.0) * corner.y * size * 0.8;
+  vec3 p = middle + right * corner.x * size * (1.0 + along) + upward * corner.y * size * 0.8;
   vPuff.x = thrown * smoothstep(0.0, 0.12, share) * (1.0 - share) * (1.0 - share) * smoothstep(1.5, 6.0, away);
+  // Drops smaller than a pixel would only flicker.
+  vPuff.x *= smoothstep(1.0, 3.0, size * uPixelsPerRadian / away);
   Light light = lightAt(middle, vec3(0.0, 1.0, 0.0), 1.0, uPlain);
   // Drops send most light onward, so spray glows in front of the star.
   float onward = max(dot(-eye, uStarDirection), 0.0);

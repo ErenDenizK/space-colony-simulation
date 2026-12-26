@@ -57,6 +57,7 @@ import { clamp, lerp, smoothstep } from '../core/math.ts';
 import type { Unseen } from '../core/planet/unseen.ts';
 import { RandomStream } from '../core/random.ts';
 import { AIR_TABLES, lightAtSite, type AirTables } from './air.ts';
+import { Eyes } from './eyes/eyes.ts';
 import { towersAround } from './aloft.ts';
 import { Bodies, type BodySight, type ShownBody } from './bodies.ts';
 import type { CloudMap } from './clouds.ts';
@@ -210,6 +211,22 @@ export interface EyePose {
   height: number;
   /** 0 in orbit and below, 1 where the whole system is in view. */
   outside?: number;
+  /** Only for an eye that a visitor moves. The film stays above its town. */
+  hand?: HandPose;
+}
+
+/** What a free eye tells about itself, because its distance does not say how large things look. */
+export interface HandPose {
+  /** The place that it looks at, on the ground. */
+  focus: Vector3;
+  /** Which way is up there, of length one. */
+  up: Vector3;
+  /** Height of the picture there, in meters. */
+  size: number;
+  /** Height of the eye above the ground at that place, in meters. */
+  above: number;
+  /** How much closer things look than through the usual lens, from 0 to 1: 1 is the usual one. */
+  closer: number;
 }
 
 /** What stands in the sky at one moment, and what it does to the light. */
@@ -571,6 +588,8 @@ export class Stage {
   private daylight = 0;
   /** What no eye can see around this planet, to be drawn into the scene. Null for the usual eye. */
   unseen: Unseen | null = null;
+  /** Other ways of seeing the same scene. */
+  readonly eyes: Eyes;
   /** Called when the picture would look different although nothing was asked of it. */
   onChange: () => void = () => {};
   /** Called when the graphics card refuses a program, so that something is missing in the picture. */
@@ -758,6 +777,7 @@ export class Stage {
       uMotions: MOTIONS.uniform,
     };
     this.materials = this.createMaterials();
+    this.eyes = new Eyes(this.renderer, this.shared, this.modelMaterials, quality.samples);
     this.nearGround = new NearGround(NEAR_HALF * NEAR_MESH, quality.nearStep);
 
     this.stars = this.createStars();
@@ -1722,7 +1742,7 @@ export class Stage {
     const { flotilla } = this.town;
     if (!flotilla || !this.world) return eye;
     flotilla.ride(this.airOver(this.town).water?.moment ?? null);
-    const position = flotilla.aboard(eye.position);
+    const position = flotilla.aboard(eye);
     return { ...eye, position, target: eye.target.clone().add(position).sub(eye.position) };
   }
 
@@ -1766,13 +1786,16 @@ export class Stage {
   }
 
   /** Tells the shaders around which stones the surf foams. */
-  private findShoreStones(town: Town, eye: Vector3): void {
+  private findShoreStones(town: Town, { position, hand }: EyePose): void {
     const { lay, sea } = this.world!;
     const { uStone, uStones } = this.shared;
     // From farther away, that foam is narrower than a pixel.
-    const near = sea && lay && eye.length() < 1500;
+    const near =
+      sea && lay && (hand ? hand.size / this.sceneTarget!.height < 0.55 : position.length() < 1500);
+    // A free eye stands far beside the stones that it looks at.
+    const from = hand ? { x: hand.focus.x, y: hand.size / 2, z: hand.focus.z } : position;
     uStones!.value = near
-      ? pickStones(town.shoreStones(lay), eye, uStone!.value as Float32Array)
+      ? pickStones(town.shoreStones(lay), from, uStone!.value as Float32Array)
       : 0;
   }
 
@@ -1869,8 +1892,9 @@ export class Stage {
     camera.lookAt(eye.target);
     camera.fov = eye.fieldOfView;
     // From far outside, the nearest thing is the world itself, and depth has to tell its hills apart.
+    // A free eye stands farther away from the same things, so it needs more of that depth.
     camera.near = Math.max(
-      clamp(eye.clearance * 0.06, 0.06, 4000),
+      clamp(eye.clearance * (eye.hand ? 0.25 : 0.06), 0.06, 4000),
       (away - 1.6 * look.radius) * 0.5,
     );
     camera.far = eye.position.length() + look.radius * 4;
@@ -1935,13 +1959,13 @@ export class Stage {
     this.spray.visible =
       this.spray.geometry.instanceCount > 0 &&
       this.spray.geometry.instanceCount < Infinity &&
-      camera.position.length() < 2500;
+      (eye.hand ? eye.hand.size / height < 1 : camera.position.length() < 2500);
     this.solids.visible = near;
     this.lines.visible = near;
 
     // Two towns share every image, each in its own part. The later steps look a little over the
     // border, so all parts of one image are finished before the next one begins.
-    const each = (target: WebGLRenderTarget, step: () => void): void => {
+    const each = (target: WebGLRenderTarget, step: (town: Town) => void): void => {
       for (const { town, from, to } of parts) {
         const left = Math.round(from * target.width);
         target.scissorTest = parts.length > 1;
@@ -1949,9 +1973,9 @@ export class Stage {
         town.hold();
         this.breathe(town);
         this.float(town);
-        this.findShoreStones(town, camera.position);
+        this.findShoreStones(town, eye);
         this.shadeDeck(town, eye);
-        step();
+        step(town);
       }
     };
 
@@ -2045,7 +2069,10 @@ export class Stage {
     this.developMaterial.uniforms.uImage!.value = image.texture;
     this.developMaterial.uniforms.uGlowImage!.value = below.texture;
     this.draw(this.developMaterial, this.developed);
-    const seen = this.developed!.texture;
+    const { eyes, scene } = this;
+    let seen = this.developed!.texture;
+    if (eyes.isOpen)
+      seen = eyes.draw({ scene, camera, image: seen, each }, (pass, to) => this.draw(pass, to));
     if (gathers) {
       this.draw(this.gatherMaterial, gathering.prepare(seen, sight, this.scale));
       this.draw(this.sharpenMaterial, null);
