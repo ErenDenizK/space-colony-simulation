@@ -32,7 +32,9 @@ Measured on a MacBook with an M1 Pro on 26 December 2026, at medium quality, one
 | 1440 x 900 | whole | 2160 x 1350 | 102 ms | 100% | 12.3 W |
 | 1440 x 900 | small ones that add up (`scale=0.5`) | 2160 x 1350 | 43 ms | 54% | 5.7 W |
 
-With nothing open, the card draws no power that can be measured. The cost lies in the pixels and not in the town: about 35 ms for a million of them. So the window is to draw small pictures that add up, because its eye stands still. That waits for two repairs, which are C10 on the [board](../working/board.md#work-for-the-mac).
+With nothing open, the card draws no power that can be measured. The cost lies in the pixels and not in the town: about 35 ms for a million of them.
+
+So the window draws small pictures that add up, because its eye stands still. Two things suffered from that at first. Thin posts turned into dots, and people left a smear. Now what has been gathered is kept wherever it explains the new samples, and it follows everybody who walks. After that change, the large window took 50 ms a picture, kept the card 61% busy, and drew 6.9 W, against 12.9 W for whole pictures at the same hour. In the small window it was 0.9 W against 2.3 W. People stay a little softer than in whole pictures ([crops](../look/film/README.md)). The film keeps whole pictures only on a canvas of up to a million pixels.
 
 ## What it has shown already
 
