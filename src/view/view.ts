@@ -655,7 +655,13 @@ export class ColonyView {
     return asked ? { asked, future } : null;
   }
 
-  render(aspect: number, override?: EyePose): void {
+  /**
+   * Draws the picture. `rests` says that nothing has changed since the last one, so that this one
+   * only makes it finer. It is worth it as long as `stage.isUnfinished`.
+   */
+  render(aspect: number, override?: EyePose, rests = false): void {
+    // No wind blows between two pictures of one moment.
+    if (rests) this.sinceDrawn = 0;
     this.lightSky();
     for (const colony of this.colonies) colony.refine();
     const pose = override ?? this.pose(aspect);
@@ -676,6 +682,7 @@ export class ColonyView {
     this.sinceDrawn = 0;
     if (!this.calm) this.stage.setDrift(this.drift);
     this.stage.setSeaTime(this.seaSeconds);
-    if (pose) this.stage.render(pose, other ? { other: this.otherTown!, at: this.split } : null);
+    if (!pose) return;
+    this.stage.render(pose, other ? { other: this.otherTown!, at: this.split } : null, rests);
   }
 }
