@@ -68,7 +68,6 @@ import { CloudShade } from './cloud-shade.ts';
 import { Gathering } from './gathering.ts';
 import { feelUniforms } from './floor.ts';
 import { GroundPages } from './ground-pages.ts';
-import { middleUniforms } from './middle.ts';
 import { showUnseen, unseenUniforms } from './unseen.ts';
 import { CLOUD_SHADE_FRAGMENT } from './shaders/cloud-shade.ts';
 import { LAND_FRAGMENT } from './shaders/land.ts';
@@ -116,6 +115,7 @@ import { nearPatch, NEAR_HALF, type NearPatch } from './ground-map.ts';
 import { NearGround } from './near-ground.ts';
 import { buildChop } from './sea.ts';
 import { SEA_LAMPS } from './shaders/sea.ts';
+import { OPEN_SEA_FRAGMENT } from './shaders/open-sea.ts';
 import { SPRAY_FRAGMENT, SPRAY_VERTEX } from './shaders/spray.ts';
 import { SHORE_STONES, pickStones } from './shore-stones.ts';
 import { sprayPlaces } from './spray.ts';
@@ -264,8 +264,11 @@ export interface Split {
 
 /** Half the width of the finer mesh against that of the finer map, so its steps fit a fixed grid. */
 const NEAR_MESH = 25 / 32;
-/** With longer steps than this, it would be no finer than the mesh of the planet, in meters. */
-const COARSEST_NEAR_STEP = 1.6;
+/**
+ * With longer steps than this, there is no finer mesh, in meters. Its triangles would be a few pixels
+ * wide by then, and a card shades every pixel at an edge twice. The light still knows all forms.
+ */
+const COARSEST_NEAR_STEP = 0.46;
 const WARM: Rgb = [1, 0.62, 0.27];
 /** Share of the lost light, on a scale of powers, by which a storm looks darker than a clear day. */
 const STORM_DIMMING = 0.42;
@@ -815,6 +818,9 @@ export class Stage {
     this.eyes = new Eyes(this.renderer, this.shared, this.modelMaterials, quality.samples);
     this.nearGround = new NearGround(NEAR_HALF * NEAR_MESH, quality.nearStep);
 
+    // Drawn first, it hides the coarse mesh below it, which then costs nothing.
+    this.nearGround.mesh.renderOrder = -1;
+
     this.stars = this.createStars();
     this.bodies = new Bodies(this.shared.uNoise!);
     this.point = new Bodies(this.shared.uNoise!);
@@ -1106,14 +1112,14 @@ export class Stage {
     set('uSeaColor', vector(look.sea.color));
     set('uIceColor', vector(look.sea.iceColor));
     if (world.sea) this.shared.uChop!.value ??= chopTexture();
-    const { footing, wind, windMetersPerSecond } = world.surface;
+    const { footing, wind, windMetersPerSecond, middle } = world.surface;
     const [feel, snowFeel, windFeel] = feelUniforms(footing, look.surfaceBar);
     set('uFeel', feel);
     set('uSnowFeel', snowFeel);
     set('uWindFeel', windFeel);
-    const [middle, middleSize] = middleUniforms(footing, look.surfaceBar);
-    set('uMiddle', middle);
-    set('uMiddleSize', middleSize);
+    const { rock, ridges, nets, pits, ridgeMeters, netMeters, plateMeters, rounded } = middle;
+    set('uMiddle', new Vector4(rock, ridges, nets, pits));
+    set('uMiddleSize', new Vector4(ridgeMeters, netMeters, plateMeters, rounded));
     set('uWind', new Vector2(Math.sin(wind), Math.cos(wind)));
     // Steam rises at about 6 m/s, and the wind carries it along (the speed is invented).
     const lean = Math.min(1.2, windMetersPerSecond / 6);
@@ -1158,7 +1164,8 @@ export class Stage {
     ]);
     set('uShadowOn', look.star ? 1 : 0);
 
-    for (const patch of this.terrain.children) (patch as Mesh).geometry.dispose();
+    for (const patch of [...this.terrain.children, ...this.terrainDepth.children])
+      (patch as Mesh).geometry.dispose();
     this.terrain.clear();
     this.terrainDepth.clear();
     const corners = {
@@ -1171,35 +1178,33 @@ export class Stage {
     };
     const index = new BufferAttribute(mesh.indices, 1);
     // A deck of clouds is no surface. The pass that draws the air draws it.
-    const { materials } = this;
+    const { terrain, smooth, blocks, dryLand, shore, openSea, terrainDepth } = this.materials;
     for (const [i, patch] of (look.cloudWorld ? [] : mesh.patches).entries()) {
-      const { start, count, center, radius } = patch;
-      const geometry = new BufferGeometry();
-      for (const [name, attribute] of Object.entries(corners))
-        geometry.setAttribute(name, attribute);
-      geometry.setIndex(index);
-      geometry.setDrawRange(start, count);
-      // three.js leaves a patch out of any view, a shadow's too, that misses this ball.
-      geometry.boundingSphere = new Sphere(new Vector3(...center), radius);
-      for (const [group, material] of [
-        [
-          this.terrain,
-          i >= GROUND_PATCHES
-            ? materials.blocks
-            : world.sea
-              ? materials.shore
-              : this.isCratered(center[0], center[2], radius)
-                ? materials.terrain
-                : materials.smooth,
-        ],
-        [this.terrainDepth, materials.terrainDepth],
-      ] as const) {
+      const isBlocks = i >= GROUND_PATCHES;
+      const [x, , z] = patch.center;
+      const dry = world.sea ? dryLand : this.isCratered(x, z, patch.radius) ? terrain : smooth;
+      const [land, edge, water] = patch.kinds ?? [patch.count, 0, 0];
+      const ball = new Sphere(new Vector3(...patch.center), patch.radius);
+      const draw = (to: Group, name: string, material: Material, from: number, count: number) => {
+        if (count === 0) return;
+        const geometry = new BufferGeometry();
+        for (const [attribute, values] of Object.entries(corners))
+          geometry.setAttribute(attribute, values);
+        geometry.setIndex(index);
+        geometry.setDrawRange(patch.start + from, count);
+        // three.js leaves a patch out of any view, a shadow's too, that misses this ball.
+        geometry.boundingSphere = ball;
         const part = new Mesh(geometry, material);
         part.matrixAutoUpdate = false;
-        part.name = 'ground';
+        part.name = name;
         part.userData.own = material;
-        group.add(part);
-      }
+        to.add(part);
+      };
+      draw(this.terrain, 'ground', isBlocks ? blocks : dry, 0, land);
+      draw(this.terrain, 'ground', isBlocks ? blocks : shore, land, edge);
+      draw(this.terrain, 'open sea', openSea, land + edge, water);
+      // Level water throws no shadow that anybody could see.
+      draw(this.terrainDepth, 'ground', terrainDepth, 0, land + edge);
     }
     this.layPages(world);
     this.buildSpray(world);
@@ -1380,6 +1385,22 @@ export class Stage {
         fragmentShader: TERRAIN_FRAGMENT,
         uniforms: this.shared,
         defines: { BLOCK: 1 },
+      }),
+      /** Land at a sea that no wave reaches. */
+      dryLand: new RawShaderMaterial({
+        glslVersion,
+        vertexShader: TERRAIN_VERTEX,
+        fragmentShader: TERRAIN_FRAGMENT,
+        uniforms: this.shared,
+        defines: { DRY: 1 },
+      }),
+      /** Water that never shows its bed. `open-sea.ts` says what belongs to it. */
+      openSea: new RawShaderMaterial({
+        glslVersion,
+        vertexShader: TERRAIN_VERTEX,
+        fragmentShader: OPEN_SEA_FRAGMENT,
+        uniforms: this.shared,
+        defines: { SEA: 1 },
       }),
       /** Ground with a sea. Worlds without one do not pay for it. */
       shore: new RawShaderMaterial({

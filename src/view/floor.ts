@@ -58,6 +58,8 @@ const PRINT_SQUARE = 20.48;
 const MOST_SQUARES = 160;
 /** A print is lost in texels wider than this, in meters. */
 const PRINT_TEXEL = 0.12;
+/** From more than so many texels of a map above the ground, nobody sees them any more. */
+const SHARP_FROM = 3800;
 /** Above this height nobody sees the skin of the ground. */
 const SEEN_FROM = 420;
 const FLAT = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
@@ -264,6 +266,12 @@ export class Floor {
     HALVES.forEach((usual, layer) => {
       const half = usual * wider;
       const tile = this.tiles[layer]!;
+      const texel = (2 * half) / this.size;
+      // From high above, a pixel holds so many texels that the next map says the same.
+      if (layer + 1 < HALVES.length && height > SHARP_FROM * texel) {
+        tile.z = 0;
+        return;
+      }
       // The lower edge of a picture shows ground about three times as far away as the eye is high,
       // unless it looks down.
       const far = Math.min(
@@ -274,7 +282,6 @@ export class Floor {
       const z = eye.z + (ahead.z / level) * far;
       if (!this.stale && tile.z === half && Math.hypot(tile.x - x, tile.y - z) < half * 0.22)
         return;
-      const texel = (2 * half) / this.size;
       tile.set(Math.round(x / texel) * texel, Math.round(z / texel) * texel, half);
       this.draw(renderer, layer, texel);
     });

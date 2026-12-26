@@ -562,7 +562,7 @@ vec3 shaded() {
       color = coveredGround(vPosition, planet, altitude, level, 0.0, 1.0,
         mixed, 0.0, worn, n, soilOpen);
 #ifndef BAR
-      skin = skinOf(vPosition, up, n, snowAt(color), worn, color, n, soilOpen);
+      skin = skinOf(vPosition, up, n, snowAt(color), worn, 0.0, color, n, soilOpen);
 #endif
 #if !defined(BAR) && !defined(FILM) && !defined(HOSTED)
       color = blackened(color, settledAt(vPosition.xz).dark);
