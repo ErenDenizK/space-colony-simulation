@@ -3,6 +3,7 @@ import { Vector3 } from 'three';
 import type { CameraShot, ObjectDefinition } from './contract';
 import { makingOf } from './kit/making';
 import { RAFT } from './kit/sea';
+import { planFor } from './making';
 import { loadDefinition, OBJECT_IDS } from './registry';
 import { findSettlement, SETTLEMENT_IDS } from './settlements';
 import { allShots, applyShot, roundShots } from './stage/cameras';
@@ -93,7 +94,7 @@ async function objectScene(id: string, settingId: string): Promise<Scene> {
       const seed = Number(query.get('seed') ?? 1);
       const built = await stage.place(definition, readParameters(), { y, seed });
       const work = query.get('work');
-      if (work !== null) showMaking(built.root, makingOf(built))(Number(work));
+      if (work !== null) showMaking(built.root, makingOf(built, planFor(id, built)))(Number(work));
     },
   };
 }

@@ -17,6 +17,7 @@ import {
   softBox,
   turned,
   webbing,
+  stage,
 } from '../../kit/shapes';
 import {
   circleLoop,
@@ -413,7 +414,7 @@ function addReserve(parts: PartBin, y: number, x0: number, long: number): void {
 }
 
 /** Where the slings go around: clear of every window, and with the weight between them. */
-const slingsOf = (form: LandedForm): [number, number] =>
+export const slingsOf = (form: LandedForm): [number, number] =>
   form.isLong ? [form.left + 0.44, 0.38] : [form.left + 0.9, 0.24];
 
 /**
@@ -427,7 +428,8 @@ function addHoist(yard: PartBin, form: LandedForm): void {
   const slings = slingsOf(form);
   const [half, wide] = [2.16, 2.82];
   const sling = blend(PALETTE.accent, PALETTE.webbing, 0.3);
-  for (const x of slings) {
+  slings.forEach((x, i) => stage(`hoist ${i}`, () => addPair(x)));
+  function addPair(x: number): void {
     for (const side of [-1, 1]) {
       landingLeg(yard, v3(x, top, side * half), v3(x, 0, side * wide), leg);
       yard.add(
@@ -470,7 +472,7 @@ function addHoist(yard: PartBin, form: LandedForm): void {
     const last = around[40]!;
     const path = [hook, ...around.map(({ p }) => p), hook.clone().setZ(-hook.z)];
     const out = [first.n, ...around.map(({ n }) => n), last.n];
-    yard.add('cloth', webbing(path, out, 0.24, 0.016), sling);
+    stage('slings', () => yard.add('cloth', webbing(path, out, 0.24, 0.016), sling));
     for (const side of [-1, 1]) {
       const at = hook.clone().setZ(hook.z * side);
       yard.add(
@@ -499,22 +501,23 @@ function addHoist(yard: PartBin, form: LandedForm): void {
         rod(v3(x, top + 0.04, side * 1.5), v3(x + sign * 1.5, top + 0.2, 0), 0.016, 8),
         PALETTE.steel,
       );
-  addReserve(yard, top + 0.46, a + 0.7, b - a - 1.5);
+  stage('reserve', () => addReserve(yard, top + 0.46, a + 0.7, b - a - 1.5));
   // It may sway a hand's width, no more: two thin lines at each end lead down to the deck.
   for (const [x, dx] of [
     [a, -0.7],
     [b, 0.5],
   ] as const)
-    for (const side of [-1, 1]) {
-      const from = v3(x, middle + 1.96 * Math.sin(-52 * RAD), side * 1.96 * Math.cos(-52 * RAD));
-      const at = v3(x + dx, 0, side * 0.7);
-      const ring = groundAnchor(yard, 'deck', {
-        at,
-        pull: from.clone().sub(at).normalize(),
-        detail: 0.5,
-      });
-      stay(yard, from, ring, { radiusMeters: 0.011, detail: 0.5, screwMeters: 0 });
-    }
+    for (const side of [-1, 1]) stage('tethers', () => addTether(x, dx, side));
+  function addTether(x: number, dx: number, side: number): void {
+    const from = v3(x, middle + 1.96 * Math.sin(-52 * RAD), side * 1.96 * Math.cos(-52 * RAD));
+    const at = v3(x + dx, 0, side * 0.7);
+    const ring = groundAnchor(yard, 'deck', {
+      at,
+      pull: from.clone().sub(at).normalize(),
+      detail: 0.5,
+    });
+    stay(yard, from, ring, { radiusMeters: 0.011, detail: 0.5, screwMeters: 0 });
+  }
 }
 
 /** Two straps over the roof hold a hull that lies on its belly. */
@@ -813,31 +816,40 @@ export function addLandedHull(parts: PartBin, form: LandedForm): void {
   const tank = new MovedBin(parts, form.tank());
   const yard = new MovedBin(parts, form.tank(false));
   const home = new MovedBin(parts, shiftBy(0, form.build.lift, 0));
-  addTank(tank, form);
-  addFrames(tank, form);
-  if (form.isLong) {
-    addWindows(tank, form);
-    addShutter(tank);
-  } else {
+  stage('tank', () => {
+    addTank(tank, form);
+    addFrames(tank, form);
+    if (form.isLong) return;
     addSawnEnd(home);
     tank.add('hard', rope(hood().hoop, form.build.rib * 1.1, 8), FRAME);
-    for (const [i, { x }] of holesOf(form).entries())
-      addPorthole(
-        tank,
-        onTank(x, Math.PI - 0.06, TANK.radius + 0.05),
-        [0, 0, -1],
-        i ? 'room' : 'snug',
-      );
+  });
+  if (form.isLong) {
+    stage('windows', () => addWindows(tank, form));
+    stage('shutter', () => addShutter(tank));
+  } else {
+    stage('windows', () => {
+      for (const [i, { x }] of holesOf(form).entries())
+        addPorthole(
+          tank,
+          onTank(x, Math.PI - 0.06, TANK.radius + 0.05),
+          [0, 0, -1],
+          i ? 'room' : 'snug',
+        );
+    });
   }
   // The hull ends at its dome, or at the round of its side.
-  if (form.isLong) addBellows(new MovedBin(parts, form.porchMatrix()), form.neckZ, 0.58, 0.32);
-  else addBellows(new MovedBin(parts, form.porchMatrix()), form.neckZ, 0.6, 0.45);
+  const [start, sunk] = form.isLong ? [0.58, 0.32] : [0.6, 0.45];
+  stage('bellows', () =>
+    addBellows(new MovedBin(parts, form.porchMatrix()), form.neckZ, start, sunk),
+  );
   if (form.weight === 2) {
-    addProps(yard, form);
-    addStraps(yard, form);
-    addReserve(yard, TANK.y + form.build.lift + TANK.radius + 0.32, form.left + 0.9, 2.3);
-  } else addHoist(yard, form);
-  addBallast(yard, form);
+    stage('props', () => addProps(yard, form));
+    stage('straps', () => addStraps(yard, form));
+    stage('reserve', () =>
+      addReserve(yard, TANK.y + form.build.lift + TANK.radius + 0.32, form.left + 0.9, 2.3),
+    );
+  } else stage('hoist', () => addHoist(yard, form));
+  stage('ballast', () => addBallast(yard, form));
   contactShade(
     yard,
     [

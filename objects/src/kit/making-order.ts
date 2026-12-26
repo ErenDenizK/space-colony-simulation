@@ -62,7 +62,7 @@ interface Item {
 }
 
 /** Work that nobody has named: it finds an order of its own, from the ground to the lamps. */
-export function planRest(parts: readonly Part[], settled: Map<Part, Settled>): void {
+export function planRest(parts: readonly Part[], settled: Map<Part, Settled>, restFrom = 0): void {
   if (parts.length === 0) return;
   const whole = bodyOf([...parts]);
   const items = describe(parts, whole);
@@ -90,6 +90,57 @@ export function planRest(parts: readonly Part[], settled: Map<Part, Settled>): v
       on: host.part,
     });
   for (const item of shades) settled.set(item.part, shadeOf(item, settled));
+  if (restFrom > 0) holdBack(settled, named, restFrom);
+}
+
+/** How much of the work after `restFrom` is for what would have come before it. */
+const CATCH_UP = 0.3;
+
+/**
+ * Lets all that no step names wait. Its order stays: what would have come earlier comes in the first
+ * part of the time that is left.
+ */
+function holdBack(
+  settled: Map<Part, Settled>,
+  named: ReadonlyMap<Part, Settled>,
+  restFrom: number,
+): void {
+  const until = restFrom + (LAST - restFrom) * CATCH_UP;
+  const lerp = (a: number, b: number, share: number): number => a + (b - a) * share;
+  const later = (time: number): number => {
+    // Lamps come when all is done, whatever waited.
+    if (time > LAST) return time;
+    return time < restFrom
+      ? lerp(restFrom, until, time / restFrom)
+      : lerp(until, LAST, (time - restFrom) / (LAST - restFrom));
+  };
+  const hosts = new Set([...named.values()].map(({ field }) => field));
+  for (const [part, how] of settled) {
+    if (named.has(part)) continue;
+    const { field, way, on } = how;
+    if (hosts.has(field)) {
+      // It would have come up with a wall that stands by now, so it grows where it is.
+      const window = windowOf(part, field, later);
+      settled.set(part, { way: 'fits', on, field: grown(bodyOf([part]), window) });
+    } else
+      settled.set(part, {
+        way,
+        on,
+        field: (x, y, z, out) => {
+          field(x, y, z, out);
+          out.done = later(out.done);
+          out.comes = Math.min(later(out.comes), out.done - SHORTEST);
+        },
+      });
+  }
+}
+
+function windowOf(part: Part, field: Field, later: (time: number) => number): Window {
+  const move: Move = { comes: 0, done: 1, goes: 2, x: 0, y: 0, z: 0 };
+  const { x, y, z } = part.middle;
+  field(x, y, z, move);
+  const done = later(move.done);
+  return [Math.max(0, done - SHORTEST * 1.5), done];
 }
 
 /** The dark film below a thing comes with it. */

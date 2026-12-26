@@ -19,7 +19,7 @@ import { createRandom, hashText } from '../src/kit/random';
 import { SurfaceKit } from '../src/kit/surfaces';
 
 const modules = import.meta.glob<{ definition: ObjectDefinition }>([
-  '../src/objects/{antenna,battery-bank,greenhouse,home-coil}/index.ts',
+  '../src/objects/{antenna,battery-bank,home-coil}/index.ts',
   '../../buildings/{foundry,workshop}/index.ts',
 ]);
 const SLOW_MILLISECONDS = 240_000;

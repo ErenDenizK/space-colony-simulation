@@ -12,6 +12,7 @@ import {
   smoothstep,
   sweepInPlane,
   turned,
+  stage,
 } from '../../kit/shapes';
 import { boxLoop, groundAnchor, soilLip, type Spot, stay } from '../../kit/soft-parts';
 import { beam, chest } from './beam';
@@ -548,13 +549,13 @@ export function addFrame(
   hull: Hull,
   footing: Footing,
 ): void {
-  addSpine(parts, hull);
-  addHoop(parts, hull, footing);
-  addEndWall(parts, film, hull);
-  addStay(parts, hull, footing);
-  addStraps(parts, hull, footing);
-  addRidge(parts, hull);
-  addShoulder(parts, cloth, hull);
-  addNeck(parts, hull);
-  addRails(parts, hull, footing);
+  stage('spine', () => addSpine(parts, hull));
+  stage('hoop', () => addHoop(parts, hull, footing));
+  stage('end wall', () => addEndWall(parts, film, hull));
+  stage('stay', () => addStay(parts, hull, footing));
+  stage('straps', () => addStraps(parts, hull, footing));
+  stage('ridge', () => addRidge(parts, hull));
+  stage('shoulder', () => addShoulder(parts, cloth, hull));
+  stage('neck', () => addNeck(parts, hull));
+  stage('rails', () => addRails(parts, hull, footing));
 }

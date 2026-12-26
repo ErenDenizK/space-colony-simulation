@@ -3,7 +3,7 @@ import type { Footing } from '../../contract';
 import { crateShell, doorHole, grabRail, lampStrip, type Space } from '../../kit/hard-parts';
 import { Bench, toSpace } from '../../kit/hard-space';
 import { PALETTE, shade } from '../../kit/palette';
-import { type PartBin, place, rod, softBox, turned } from '../../kit/shapes';
+import { type PartBin, place, rod, softBox, stage, turned } from '../../kit/shapes';
 import { boxLoop, contactShade, soilLip } from '../../kit/soft-parts';
 import { beam } from './beam';
 import { addDoor } from './door';
@@ -236,6 +236,6 @@ function addPorch(parts: PartBin, hull: Hull, footing: Footing): void {
 }
 
 export function addCrate(parts: PartBin, hull: Hull, footing: Footing): void {
-  addShell(parts, hull, footing);
-  addPorch(parts, hull, footing);
+  stage('crate', () => addShell(parts, hull, footing));
+  stage('porch', () => addPorch(parts, hull, footing));
 }

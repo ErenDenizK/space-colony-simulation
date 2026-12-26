@@ -16,6 +16,7 @@ import {
   softBox,
   turned,
   webbing,
+  stage,
 } from '../../kit/shapes';
 import { circleLoop, contactShade, groundAnchor, stay } from '../../kit/soft-parts';
 import { DECK, FLOOR, type LandedForm, LOCK, NOSE, NOSE_FOOT, PORCH } from './landed-form';
@@ -362,12 +363,14 @@ function addNoseLegs(ground: PartBin, form: LandedForm, shell: Shell): void {
   ] as const) {
     const from = spot(degrees, lerp(NOSE.bend, build.noseTop, 0.38), 0.02);
     const at = v3(x, 0, z);
-    const ring = groundAnchor(ground, 'deck', {
-      at,
-      pull: from.clone().sub(at).normalize(),
-      detail: 0.6,
+    stage('nose stays', () => {
+      const ring = groundAnchor(ground, 'deck', {
+        at,
+        pull: from.clone().sub(at).normalize(),
+        detail: 0.6,
+      });
+      stay(ground, from, ring, { radiusMeters: 0.012 + build.leg * 0.05, detail: 0.6 });
     });
-    stay(ground, from, ring, { radiusMeters: 0.012 + build.leg * 0.05, detail: 0.6 });
     ground.add(
       'hard',
       softBox([0.1, 0.12, 0.1], from.toArray(), 0.02, [0, (degrees * Math.PI) / 180, 0]),
@@ -934,13 +937,12 @@ function addNook(parts: PartBin): void {
 export function addLandedPorch(parts: PartBin, form: LandedForm): void {
   const porch = new MovedBin(parts, form.porchMatrix());
   const ground = new MovedBin(parts, form.porchMatrix(false));
-  if (form.isLong) addNose(ground, porch, form);
-  else addWing(ground, porch, form);
-  addLantern(porch, form);
-  addLock(porch);
-  addPlatform(ground, porch, form);
-  addWayUp(ground, porch, form);
-  addNook(form.isLong ? porch : new MovedBin(porch, shiftBy(-0.42, 0, 0.1)));
+  stage('nose', () => (form.isLong ? addNose(ground, porch, form) : addWing(ground, porch, form)));
+  stage('lantern', () => addLantern(porch, form));
+  stage('lock', () => addLock(porch));
+  stage('platform', () => addPlatform(ground, porch, form));
+  stage('way up', () => addWayUp(ground, porch, form));
+  stage('nook', () => addNook(form.isLong ? porch : new MovedBin(porch, shiftBy(-0.42, 0, 0.1))));
   if (form.weight < 2) return;
   contactShade(
     ground,

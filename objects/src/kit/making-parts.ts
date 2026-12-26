@@ -1,4 +1,5 @@
 import { Matrix4, type Mesh, Vector3 } from 'three';
+import type { StageSpan } from './shapes';
 
 /** Corners closer than this are one place, in meters. */
 const WELD_METERS = 0.0001;
@@ -9,6 +10,8 @@ export interface Part {
   /** Number within the object. */
   id: number;
   mesh: Mesh;
+  /** What `stage` in `shapes.ts` said while it was built, or ''. */
+  stage: string;
   /** Corners of the mesh that belong to it. */
   corners: number[];
   low: Vector3;
@@ -182,6 +185,7 @@ function partOfMesh(
   return {
     id: 0,
     mesh,
+    stage: stageAt(mesh, corners[0]!),
     corners,
     low,
     high,
@@ -207,4 +211,9 @@ function partOfMesh(
       }
     },
   };
+}
+
+function stageAt(mesh: Mesh, corner: number): string {
+  const spans = (mesh.userData.stages ?? []) as readonly StageSpan[];
+  return spans.find(({ end }) => corner < end)?.stage ?? '';
 }

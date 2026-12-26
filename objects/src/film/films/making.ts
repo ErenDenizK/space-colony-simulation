@@ -1,6 +1,7 @@
 import { Color, PMREMGenerator, Scene } from 'three';
 import type { Footing } from '../../contract';
 import { makingOf } from '../../kit/making';
+import { planFor } from '../../making';
 import { loadDefinition } from '../../registry';
 import { showMaking } from '../../stage/making-view';
 import type { Film } from '../main';
@@ -25,7 +26,8 @@ export const film: Film = {
     sky.background = new Color(0xb9b6ae);
     studio.scene.environment = new PMREMGenerator(studio.renderer).fromScene(sky).texture;
     studio.scene.environmentIntensity = 0.12;
-    const definition = await loadDefinition(query.get('object') ?? 'antenna');
+    const id = query.get('object') ?? 'antenna';
+    const definition = await loadDefinition(id);
     const values = Object.fromEntries(
       [...query]
         .filter(([key]) => key.startsWith('p.'))
@@ -35,14 +37,14 @@ export const film: Film = {
       seed: number('seed', 1),
       footing: (query.get('footing') ?? 'soil') as Footing,
     });
-    const making = makingOf(built, number('plain', 0) === 1 ? {} : undefined);
+    const making = makingOf(built, number('plain', 0) === 1 ? {} : planFor(id, built));
     if (number('report', 0) === 1)
       console.info(
         making.report
           .filter(({ sizeMeters }) => sizeMeters > number('least', 0.9))
           .sort((a, b) => a.comes - b.comes)
-          .map(({ mesh, way, comes, done, middle, sizeMeters, on }) =>
-            [mesh, way, comes, done, ...middle, sizeMeters, on]
+          .map(({ mesh, stage, way, comes, done, middle, sizeMeters, on }) =>
+            [mesh, stage || '-', way, comes, done, ...middle, sizeMeters, on]
               .map((value) => (typeof value === 'number' ? value.toFixed(2) : value))
               .join(' '),
           )

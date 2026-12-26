@@ -15,6 +15,7 @@ import {
   softBox,
   sweepInPlane,
   turned,
+  stage,
 } from '../../kit/shapes';
 import { blend, PALETTE, shade } from '../../kit/palette';
 import {
@@ -532,12 +533,12 @@ function addHoodLamp({ parts, form }: House): void {
 
 /** `originX` is where the object's origin lies along the house, for what must stay on a deck. */
 export function addFrame(house: House, originX: number): void {
-  addSpine(house);
-  addEndFrame(house);
-  addStays(house, originX);
-  addEndWall(house);
-  addHoodLacing(house);
-  addHoodLamp(house);
+  stage('spine', () => addSpine(house));
+  stage('mast', () => addEndFrame(house));
+  stage('stays', () => addStays(house, originX));
+  stage('end wall', () => addEndWall(house));
+  stage('lacing', () => addHoodLacing(house));
+  stage('hood lamp', () => addHoodLamp(house));
 }
 
 /** How far the clamp stands out from the smooth shape: as far as the canvas has swelled there. */

@@ -5,7 +5,17 @@ import { type Body, bodyOf, findParts, type Part, type Pieces } from './making-p
 import type { Field, MakingPlan, Move, Step } from './making-ways';
 
 export type { Box, MakingPlan, Step, Triple, Where, Window } from './making-ways';
-export { drawnOut, fits, grows, laid, raised, rises, setDown } from './making-ways';
+export {
+  byHand,
+  drawnOut,
+  fits,
+  grows,
+  laid,
+  raised,
+  rises,
+  setDown,
+  setFront,
+} from './making-ways';
 
 /**
  * How a building comes into being, for the whole project.
@@ -81,6 +91,8 @@ export interface Making {
 
 export interface PartReport {
   mesh: string;
+  /** What `stage` said while it was built, or ''. */
+  stage: string;
   /** The name of the way, such as `rises`, or `rides` for what moves with its neighbor. */
   way: string;
   comes: number;
@@ -97,7 +109,7 @@ export interface PartReport {
  */
 export function makingOf(built: ColonyObject, plan: MakingPlan = built.making ?? {}): Making {
   const { root } = built;
-  const { steps = [], temporary = [] } = plan;
+  const { steps = [], temporary = [], restFrom } = plan;
   root.updateWorldMatrix(true, true);
   const toObject = new Matrix4().copy(root.matrixWorld).invert();
   // The root's own place belongs to whoever puts the object somewhere.
@@ -126,6 +138,7 @@ export function makingOf(built: ColonyObject, plan: MakingPlan = built.making ??
   planRest(
     finished.flatMap(({ parts: list }) => list),
     settled,
+    restFrom,
   );
   for (const pieces of [...finished, ...passing]) write(pieces, settled);
   return {
@@ -147,6 +160,7 @@ function ownGeometries(meshes: readonly Mesh[]): void {
 
 function applyStep(step: Step, parts: readonly Part[], settled: Map<Part, Settled>): void {
   const chosen = parts.filter((part) => !settled.has(part) && step.takes(part));
+  if (chosen.length === 0 && step.mayMiss) return;
   if (chosen.length === 0) throw new Error(`A step names no part: ${step.says}`);
   const bodies: Body[] = step.apart ? chosen.map((part) => bodyOf([part])) : [bodyOf(chosen)];
   const fields = step.fields(bodies, bodyOf(parts.filter((part) => !chosen.includes(part))));
@@ -187,6 +201,7 @@ function reportOn(part: Part, { way, field, on }: Settled): PartReport {
   }
   return {
     mesh: part.mesh.name,
+    stage: part.stage,
     way,
     comes,
     done,

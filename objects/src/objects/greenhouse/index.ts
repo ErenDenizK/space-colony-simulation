@@ -1,7 +1,7 @@
 import { Color, DoubleSide, Group, type Material, Vector3 } from 'three';
 import type { Lamp, ObjectDefinition } from '../../contract';
 import type { SurfaceOptions } from '../../kit/surfaces';
-import { PartBin } from '../../kit/shapes';
+import { inStage, PartBin, stage } from '../../kit/shapes';
 import { contactMesh } from '../../kit/soft-parts';
 import { addBeds } from './beds';
 import { Blanket } from './blanket';
@@ -11,6 +11,7 @@ import { addFlanks, createFilmMaterial, FilmBin, type FilmLook } from './film';
 import { Hull } from './form';
 import { addFrame } from './frame';
 import { addGround } from './ground';
+import { addPassing, CARRIER, greenhouseMaking } from './making';
 import { LAMP_LINE } from './lamp-line';
 import { LitCloth } from './lit-cloth';
 import { withoutLamps, withoutSpecks, withShadeBelow } from './shading';
@@ -55,10 +56,13 @@ export const definition: ObjectDefinition = {
     const cloth = new LitCloth();
     addFrame(parts, film, cloth, hull, footing);
     addFlanks(film, hull);
-    new Blanket(hull, values.blanket ?? 0.5, values.wear ?? 0.35).add(parts, cloth);
+    stage('blanket', () =>
+      new Blanket(hull, values.blanket ?? 0.5, values.wear ?? 0.35).add(parts, cloth),
+    );
     addCrate(parts, hull, footing);
     addBeds(parts, hull, { random, growth: values.growth ?? 0.9 });
-    addGround(parts, hull, footing, random);
+    stage('ground', () => addGround(parts, hull, footing, random));
+    addPassing(parts, hull);
 
     const paint = (options: SurfaceOptions) => withoutSpecks(surfaces.createSurface(options));
     const base = { vertexColors: true, color: 0xffffff, side: DoubleSide } as const;
@@ -96,22 +100,20 @@ export const definition: ObjectDefinition = {
     // The offset grows with the slope. A film seen edge-on would jump through doors and leaves and
     // leave black specks there, so only the constant part stays.
     (contact.material as Material).polygonOffsetFactor = 0;
+    const hard = paint({
+      ...base,
+      roughness: 0.62,
+      metalness: 0.05,
+      dust,
+      dustBandMeters: 0.4,
+      variation: 0.25,
+    });
     const root = new Group();
     root.add(
       parts.mesh('canvas', canvas),
       shadowless,
       parts.mesh('webbing', webbing),
-      parts.mesh(
-        'hard',
-        paint({
-          ...base,
-          roughness: 0.62,
-          metalness: 0.05,
-          dust,
-          dustBandMeters: 0.4,
-          variation: 0.25,
-        }),
-      ),
+      parts.mesh('hard', hard),
       parts.mesh(
         'porch',
         paint({
@@ -174,8 +176,15 @@ export const definition: ObjectDefinition = {
     );
     if (footing !== 'deck') root.add(parts.mesh('ground', surfaces.ground));
 
-    const motions = hangDoors(root, parts, hull, { surfaces, nightness, lit });
-    return { root, lamps: createLamps(hull, lit), motions };
+    const motions = inStage('porch', () =>
+      hangDoors(root, parts, hull, { surfaces, nightness, lit }),
+    );
+    return {
+      root,
+      lamps: createLamps(hull, lit),
+      motions,
+      making: greenhouseMaking(hull, [parts.mesh(CARRIER, hard)]),
+    };
   },
 };
 

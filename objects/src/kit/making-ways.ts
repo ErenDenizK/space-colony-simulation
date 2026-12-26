@@ -24,10 +24,14 @@ export interface Box {
   z?: readonly [number, number];
 }
 
+type Names = string | readonly string[] | RegExp;
+
 /** Which parts a step means. Everything that is given has to hold. */
 export interface Where {
   /** Names of meshes. */
-  mesh?: string | readonly string[] | RegExp;
+  mesh?: Names;
+  /** What `stage` in `shapes.ts` said while it was built. */
+  stage?: Names;
   /** The middle of the part lies in this box. */
   middle?: Box;
   /** The whole part lies in this box. */
@@ -43,6 +47,8 @@ export interface Step {
   says: string;
   /** Whether each part moves on its own. Otherwise all parts of the step move as one body. */
   apart: boolean;
+  /** For designs of many shapes: it is no mistake if no part of this one is meant. */
+  mayMiss?: boolean;
   takes: (part: Part) => boolean;
   fields: (bodies: readonly Body[], rest: Body) => Field[];
 }
@@ -55,6 +61,11 @@ export interface MakingPlan {
    * "making-", and each needs a step with `goes`.
    */
   temporary?: readonly Mesh[];
+  /**
+   * What no step names waits until this share of the work, whatever it leans on. Then nothing hangs
+   * in a wall that is still wet.
+   */
+  restFrom?: number;
 }
 
 /** Options that every way knows. */
@@ -68,6 +79,8 @@ export interface Common {
   inTurn?: Triple | true;
   /** 0: each waits for the one before. 1: all at once. */
   overlap?: number;
+  /** Some variants of the object have nothing of the kind, such as a deck without sandbags. */
+  maybe?: boolean;
 }
 
 /** Shorter moves look like a jump when years pass quickly. */
@@ -83,25 +96,33 @@ const within = (value: number, side?: readonly [number, number]): boolean =>
 const holds = (box: Box, { x, y, z }: Vector3): boolean =>
   within(x, box.x) && within(y, box.y) && within(z, box.z);
 
-function takes({ mesh, middle, inside, test }: Where): (part: Part) => boolean {
-  const named = (name: string): boolean => {
-    if (mesh === undefined) return true;
-    if (mesh instanceof RegExp) return mesh.test(name);
-    return typeof mesh === 'string' ? mesh === name : mesh.includes(name);
-  };
+function named(name: string, names: Names | undefined): boolean {
+  if (names === undefined) return true;
+  if (names instanceof RegExp) return names.test(name);
+  return typeof names === 'string' ? names === name : names.includes(name);
+}
+
+function takes({ mesh, stage, middle, inside, test }: Where): (part: Part) => boolean {
   return (part) =>
     // What stands only for a while has to be named, or a step for the whole house would take it.
     (mesh !== undefined || !part.mesh.name.startsWith('making-')) &&
-    named(part.mesh.name) &&
+    named(part.mesh.name, mesh) &&
+    named(part.stage, stage) &&
     (!middle || holds(middle, part.middle)) &&
     (!inside || (holds(inside, part.low) && holds(inside, part.high))) &&
     (!test || test(part));
 }
 
-type Way = (body: Body, window: Window, rest: Body) => Field;
+export type Way = (body: Body, window: Window, rest: Body) => Field;
 
-function step(way: string, where: Where, window: Window, common: Common, make: Way): Step {
-  const { goes = 2, inTurn, overlap = 0.5 } = common;
+/** A way of its own, for what no other way can show, such as a skin with a changing section. */
+export function byHand(where: Where, window: Window, way: Way, options: Common = {}): Step {
+  return step('by hand', where, window, options, way);
+}
+
+/** Makes a way of moving into a step. For new ways; a design uses those below. */
+export function step(way: string, where: Where, window: Window, common: Common, make: Way): Step {
+  const { goes = 2, inTurn, overlap = 0.5, maybe = false } = common;
   const [comes, done] = window;
   if (!(comes >= 0 && done <= 1 && done - comes >= SHORTEST - 1e-9))
     throw new Error(`"${way}" needs at least ${SHORTEST} of the work between 0 and 1`);
@@ -109,8 +130,9 @@ function step(way: string, where: Where, window: Window, common: Common, make: W
     throw new Error(`"${way}": what goes at ${goes} would not be gone when the work is done`);
   return {
     way,
-    says: `${way} ${JSON.stringify({ ...where, mesh: String(where.mesh ?? 'any') })}`,
+    says: `${way} ${JSON.stringify({ ...where, mesh: String(where.mesh ?? 'any'), stage: String(where.stage ?? 'any') })}`,
     apart: inTurn !== undefined,
+    mayMiss: maybe,
     takes: takes(where),
     fields: (bodies, rest) => {
       const windows = inTurn ? share(bodies, window, inTurn, overlap) : bodies.map(() => window);
@@ -152,7 +174,7 @@ function share(
  * Times for a front that passes at a steady pace. A corner at `share` of the way leaves so that all
  * who still travel are at the same height, and stops there when the front has reached its place.
  */
-function setFront(out: Move, share: number, [comes, done]: Window, open = 0): void {
+export function setFront(out: Move, share: number, [comes, done]: Window, open = 0): void {
   const k = Math.min(1, Math.max(0, share));
   const whole = done - comes;
   const length = Math.max(k * whole * (1 - open), Math.min(whole, SHORTEST));

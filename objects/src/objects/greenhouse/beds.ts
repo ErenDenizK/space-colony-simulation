@@ -9,6 +9,7 @@ import {
   rope,
   softBox,
   turned,
+  stage,
 } from '../../kit/shapes';
 import { beam } from './beam';
 import { fillCrate, growBlock, growClover, LOW_CROPS } from './crops';
@@ -347,9 +348,9 @@ export function addBeds(
   options: { random: () => number; growth: number },
 ): void {
   const planting: Planting = { ...options, foliage: new Foliage() };
-  addFloor(parts, hull);
-  addCrops(parts, hull, planting);
-  addTable(parts, hull, planting);
-  addLights(parts, hull);
+  stage('floor', () => addFloor(parts, hull));
+  stage('beds', () => addCrops(parts, hull, planting));
+  stage('table', () => addTable(parts, hull, planting));
+  stage('lights', () => addLights(parts, hull));
   planting.foliage.addTo(parts, 'plants');
 }
