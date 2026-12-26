@@ -46,13 +46,14 @@ export class Fade {
   /** Lets time pass. Returns whether it still changes. */
   advance(seconds: number): boolean {
     const { way, whenGone } = this;
-    if (!way.advance(seconds, 0.01)) return false;
-    this.draw();
+    const moves = way.advance(seconds, 0.01);
+    if (moves) this.draw();
+    // What was hidden already when it was let go is gone at once.
     if (way.rests && way.goal === 0 && whenGone) {
       this.whenGone = null;
       whenGone();
     }
-    return true;
+    return moves;
   }
 
   private draw(): void {
