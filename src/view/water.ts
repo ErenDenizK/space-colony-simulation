@@ -95,18 +95,22 @@ export class Water {
   };
   private readonly causes: SeaCauses;
   private readonly scale: SeaScale;
-  private readonly open: number;
+  /** Share of the sea that is free of ice. */
+  private open = 1;
   private lay: Lay;
   /** Distance from the planet's center to the still sea. */
   private readonly seaRadius: number;
   private readonly period: number;
   /** Height times length of the waves on a calm day. */
-  private readonly usual: number;
+  private usual = 0;
   /** How high the last storm has climbed the beach, in meters. */
-  private readonly stormLine: number;
-  private state: SeaState;
-  private surf: Surf;
+  private stormLine = 0;
+  private state!: SeaState;
+  private surf!: Surf;
   private seconds = 0;
+  private storm = 0;
+  /** How high the wind piles up ice at the shore, in meters, and how much of it (both invented). */
+  private readonly heaps: readonly [number, number];
 
   /**
    * `ice` is the share of the sea at the settlement that is frozen. Ice does not heave. `airless` is 1
@@ -125,17 +129,12 @@ export class Water {
     this.lay = lay;
     this.seaRadius = seaRadius;
     this.scale = seaScale(causes);
-    this.open = 1 - ice;
     this.period = surfPeriod(this.scale);
-    this.state = this.stateIn(0);
-    this.usual = this.state.heightMeters * this.state.lengthMeters;
-    this.surf = this.surfIn(this.state);
-    this.stormLine = highestClimb(this.surfIn(this.stateIn(causes.stormDepth)));
     this.uniforms.uSeaScale.set([1, meshStep.ratio, meshStep.least, 0]);
     this.uniforms.uSeaWind.set([Math.sin(causes.heading), Math.cos(causes.heading)]);
     this.uniforms.uSwallow.set(causes.swallow);
     this.uniforms.uSurfStep.set([surfStep.ratio, surfStep.least]);
-    this.uniforms.uBeyond.set([...lay.beyond, BEYOND_DEPTH, BEYOND_REACH * this.open]);
+    this.uniforms.uBeyond.set([...lay.beyond, BEYOND_DEPTH, 0]);
     // Wind piles up the ice that it pushes against the shore. Without wind, the sheet itself grows
     // and lifts its rim, most of all without air, where noon and night are far apart. Where a stone
     // weighs less, it lies higher. All of these numbers are invented.
@@ -143,8 +142,20 @@ export class Water {
     const heaps =
       (lerp(0.35, 0.8, airless) + 1.1 * push) * clamp(Math.sqrt(9.8 / causes.gravity), 0.7, 1.6);
     this.uniforms.uSheet.set([push, airless]);
-    this.uniforms.uIce.set([smoothstep(0.75, 0.95, ice), heaps, 0.05 + 0.3 * push, 0]);
-    this.setStorm(0);
+    this.heaps = [heaps, 0.05 + 0.3 * push];
+    this.freeze(ice);
+  }
+
+  /** Sets the share of the sea in the picture that is frozen. Ice does not heave. */
+  freeze(ice: number): void {
+    const { uBeyond, uIce } = this.uniforms;
+    this.open = 1 - ice;
+    const calm = this.stateIn(0);
+    this.usual = calm.heightMeters * calm.lengthMeters;
+    this.stormLine = highestClimb(this.surfIn(this.stateIn(this.causes.stormDepth)));
+    uBeyond[3] = BEYOND_REACH * this.open;
+    uIce.set([smoothstep(0.75, 0.95, ice), ...this.heaps]);
+    this.setStorm(this.storm);
   }
 
   private stateIn(storm: number): SeaState {
@@ -160,6 +171,7 @@ export class Water {
 
   /** Lets the wind of a storm raise the sea. Lengths of waves stay, so nothing jumps. */
   setStorm(depth: number): void {
+    this.storm = depth;
     this.state = this.stateIn(depth);
     this.surf = this.surfIn(this.state);
     const { heightMeters, chop, ripples, whitecaps, streaks } = this.state;

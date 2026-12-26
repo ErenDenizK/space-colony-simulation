@@ -12,6 +12,8 @@ import {
   type Object3D,
   type PerspectiveCamera,
 } from 'three';
+import { OPEN_SEA_VERTEX } from '../shaders/open-sea.ts';
+import { TERRAIN_VERTEX } from '../shaders/terrain.ts';
 import type { ShownColony, Place } from '../shown.ts';
 import type { Town } from '../town.ts';
 
@@ -65,7 +67,7 @@ export function subjectOf({
   visible,
 }: Material & { vertexShader?: string }): 'ground' | 'thing' | null {
   if (!visible || !vertexShader) return null;
-  if (vertexShader.includes('in vec4 cover;')) return 'ground';
+  if (vertexShader === OPEN_SEA_VERTEX || vertexShader.includes('in vec4 cover;')) return 'ground';
   return vertexShader.includes('in vec4 trait;') ? 'thing' : null;
 }
 
@@ -74,15 +76,17 @@ export function likeness(
   light: RawShaderMaterial,
   fragmentShader: string,
   uniforms: Record<string, IUniform>,
-  vertexShader = light.vertexShader,
+  vertexShader?: string,
 ): RawShaderMaterial {
+  // Open water has a program of its own, but an eye looks at it as at any other coast.
+  const isOpenSea = light.vertexShader === OPEN_SEA_VERTEX;
   const { side, transparent, depthWrite, blending, blendSrc, blendDst } = light;
   const material = new RawShaderMaterial({
     glslVersion: GLSL3,
-    vertexShader,
+    vertexShader: vertexShader ?? (isOpenSea ? TERRAIN_VERTEX : light.vertexShader),
     fragmentShader,
     uniforms: { ...light.uniforms, ...uniforms },
-    defines: { ...light.defines },
+    defines: isOpenSea ? { SEA: 1 } : { ...light.defines },
     side,
     transparent,
     depthWrite,
