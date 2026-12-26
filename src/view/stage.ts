@@ -93,6 +93,7 @@ import {
   AIR_FRAGMENT,
   COMPOSE_FRAGMENT,
   DEVELOP_FRAGMENT,
+  SETTLE_FRAGMENT,
   DOWN_FRAGMENT,
   FINISH_FRAGMENT,
   GALAXY_FRAGMENT,
@@ -383,6 +384,9 @@ function vector(color: Rgb, factor = 1): Vector3 {
   return new Vector3(color[0] * factor, color[1] * factor, color[2] * factor);
 }
 
+/** Meters to what stands in the middle of a view over a town. */
+const SEEN_FAR = 1000;
+
 /** How much of the opposite of a light's color an eye sees in the shade beside it (invented). */
 const COLORED_SHADE = 0.4;
 
@@ -614,6 +618,7 @@ export class Stage {
   /** Made when somebody first asks for it. */
   private unseenMaterial: RawShaderMaterial | null = null;
   private readonly developMaterial: RawShaderMaterial;
+  private readonly settleMaterial: RawShaderMaterial;
   private readonly finishMaterial: RawShaderMaterial;
   /** Small pictures that add up to one of the size of the canvas, as long as it `gathers`. */
   private readonly gathering = new Gathering();
@@ -632,8 +637,10 @@ export class Stage {
   private developed: WebGLRenderTarget | null = null;
   private downs: WebGLRenderTarget[] = [];
   private ups: WebGLRenderTarget[] = [];
+  private settled: WebGLRenderTarget[] = [];
   private readonly starDirection = new Vector3(0, 1, 0);
   private exposureNow = 1;
+  private dazzle = 0;
   /** Share of the sea that is frozen where the eye looks. */
   private seaIce = 0;
   /** 0 by night, 1 in full daylight. */
@@ -712,6 +719,8 @@ export class Stage {
       uDrift: value(new Vector3()),
       uLow: value(new Vector4()),
       uFogBanks: value(0),
+      uNoonHaze: value(new Vector4()),
+      uNoonColor: value(new Vector3()),
       uSkySide: value(new Vector4(1, 1, 1, 0)),
       uDusk: value(new Vector4(1, 1, 1, 0)),
       uLowColor: value(new Vector3()),
@@ -816,6 +825,7 @@ export class Stage {
       uGroundStep: value((Math.PI * 2) / quality.terrainSegments),
       uCloudMap: value<Texture | null>(null),
       uCloudShade: value<Texture | null>(null),
+      uLandTone: value(new Vector3()),
       uPageTable: value<Texture | null>(null),
       uPageColor: value<Texture | null>(null),
       uPageShape: value<Texture | null>(null),
@@ -932,6 +942,14 @@ export class Stage {
       uPivot: value(0.2),
       uHalo: value(new Vector3()),
       uShade: value(new Vector3(1, 1, 1)),
+      uSettled: value<Texture | null>(null),
+      uDazzle: value(new Vector4()),
+      uStarGlare: value(new Vector3()),
+    });
+    this.settleMaterial = this.pass(SETTLE_FRAGMENT, {
+      uImage: value<Texture | null>(null),
+      uWay: value(new Vector2()),
+      uStep: value(0),
     });
     this.finishMaterial = this.pass(FINISH_FRAGMENT, {
       uImage: value<Texture | null>(null),
@@ -1129,6 +1147,9 @@ export class Stage {
     this.seaIce = climateAt(look.climate.ice, frame.up[1]);
     const { cloud, low } = look;
     set('uLowColor', vector(low.color));
+    const { extinction, scaleHeight, settled, whirls, color } = look.noon;
+    set('uNoonHaze', new Vector4(extinction, scaleHeight, settled, whirls));
+    set('uNoonColor', vector(color));
     set(
       'uShells',
       [0, 1].map((i) => {
@@ -1169,6 +1190,21 @@ export class Stage {
     const { footing, wind, windMetersPerSecond, middle } = world.surface;
     const [feel, snowFeel, windFeel] = feelUniforms(footing, look.surfaceBar);
     set('uFeel', feel);
+    // What clouds see below them for miles around: soil, darker where it is wet, or snow, and the sea.
+    const snowy = this.shared.uFrost!.value as number;
+    const water = look.sea.color.map((c, i) => 0.04 + lerp(c, look.sea.iceColor[i]!, this.seaIce));
+    set(
+      'uLandTone',
+      vector(
+        look.ground.plain.map((c, i) =>
+          lerp(
+            lerp(c * (1 - 0.4 * feel.z), look.ground.frostColor[i]! * 0.9, snowy),
+            water[i]!,
+            look.sea.coverage,
+          ),
+        ) as unknown as Rgb,
+      ),
+    );
     set('uSnowFeel', snowFeel);
     set('uWindFeel', windFeel);
     const { rock, ridges, nets, pits, ridgeMeters, netMeters, plateMeters, rounded } = middle;
@@ -1851,6 +1887,7 @@ export class Stage {
       this.developed,
       ...this.downs,
       ...this.ups,
+      ...this.settled,
     ])
       target?.dispose();
     const depthTexture = new DepthTexture(w, h, FloatType);
@@ -1889,6 +1926,9 @@ export class Stage {
       this.downs.push(new WebGLRenderTarget(dw, dh, plain));
       this.ups.push(new WebGLRenderTarget(dw, dh, plain));
     }
+    // Always about a hundred lines high, so that the eye settles over the same angle in any picture.
+    const low = [Math.max(1, Math.round((w * 112) / h)), 112] as const;
+    this.settled = [0, 1].map(() => new WebGLRenderTarget(...low, plain));
     this.shared.uPixelRatio!.value = (canvasSize.ratio * w) / canvasSize.width;
     // `tools/cost.ts` and debuggers of graphics cards tell the passes apart by these names.
     for (const [name, targets] of Object.entries({
@@ -2037,13 +2077,47 @@ export class Stage {
     const adaptedTo = lerp(0.05, wide * lerp(1, lowStar, 0.4), this.daylight);
     develop.uPivot!.value = lerp(adaptedTo * 0.62, 0.22, height) * (1 - 1.1 * veil);
     this.shared.uExposure!.value = exposure;
-    this.sideTheSky(airs, sine, height);
     // Drops between a lamp and the eye turn a part of its light aside, by a little and often. The
     // thicker the air, the wider and the softer the light around everything bright.
     const hazy =
       airs.reduce((sum, { haze: { extinction } }) => sum + extinction[1], 0) / airs.length +
       0.3 * look.low.spray;
     const mist = hazy * Math.exp(-Math.max(altitude, 0) / haze.scaleHeight) * (1 - height);
+    // Ground under a high star sends so much light into the eye that it no longer tells bright things
+    // apart. That starts at a few thousand lux, and an overcast day on Earth already has more. It fades
+    // with the height of the star, since a low one shines past the ground and is looked at through haze.
+    const dazzle =
+      smoothstep(0.5, 0.74, sine) *
+      smoothstep(-5.5, -1.5, Math.log2(Math.max(arriving, 1e-6))) *
+      (1 - look.smog) *
+      (1 - smoothstep(0, 0.3, height));
+    // Share of light that the haze overhead turns aside. An eye used to such a veil sees through it.
+    const tau =
+      airs.reduce((sum, one) => sum + one.haze.extinction[1] * one.haze.scaleHeight, 0) /
+      airs.length;
+    const veiled = -Math.expm1(-tau);
+    // Lit haze before the land is brighter than the land, and the eye closes for it. How bright thick
+    // haze is follows from the share of light that each of its grains keeps (two streams of light).
+    const kept = airs.reduce((sum, one) => sum + luminance(one.haze.albedo), 0) / airs.length;
+    const lost = Math.sqrt(1 - Math.min(kept, 1));
+    const hidden = -Math.expm1(-mist * SEEN_FAR);
+    const before = lerp(white, (1 - lost) / (1 + lost), hidden);
+    const letIn = 1.55 - Math.log2(before / white);
+    (develop.uDazzle!.value as Vector4).set(dazzle, adaptedTo, letIn, veiled);
+    develop.uGlowShare!.value = lerp(0.1, 0.05, dazzle);
+    this.dazzle = dazzle;
+    const glaring = develop.uStarGlare!.value as Vector3;
+    glaring.set(0, 0, 0);
+    if (star)
+      for (const { tables, clouds } of airs) {
+        const { direct } = lightAtSite(look, tables, look.floatHeight, sine);
+        const passes =
+          (star.irradiance * share * (1 - 0.8 * clouds.coverage * shade)) / airs.length;
+        const { adapted } = this.world!;
+        const seen = direct.map((d, i) => d * star.color[i]! * adapted[i]!) as unknown as Rgb;
+        glaring.add(vector(seen, passes * exposure * dazzle));
+      }
+    this.sideTheSky(airs, sine, height);
     const thickness = airs.reduce((sum, one) => sum + one.haze.scaleHeight, 0) / airs.length;
     (this.composeMaterial.uniforms.uMist!.value as Vector2).set(mist, 1 / thickness);
     // By day fog is brighter than any lamp in it, and by night each lamp stands in a ball of light.
@@ -2054,7 +2128,7 @@ export class Stage {
         lerp(60, 3, byDay),
       ),
     );
-    this.glowSpread = lerp(0.74, 0.6, Math.exp(-900 * mist));
+    this.glowSpread = lerp(lerp(0.74, 0.6, Math.exp(-900 * mist)), 0.8, dazzle);
     (develop.uShade!.value as Vector3).copy(
       star ? vector(shadeBeside(star.color, this.daylight)) : new Vector3(1, 1, 1),
     );
@@ -2094,6 +2168,24 @@ export class Stage {
     // sky at dawn, and by day none of them is left.
     (this.stars.material as RawShaderMaterial).uniforms.uStars!.value =
       (7 / exposure) * Math.min(1.15, (2 * dark) / total);
+  }
+
+  /** Finds what a dazzled eye has settled to at each place of the picture. */
+  private settle(): void {
+    const { settled, settleMaterial, developMaterial } = this;
+    const { uniforms } = settleMaterial;
+    const { width, height } = settled[0]!;
+    // The level of the pyramid that has about as many lines as the result.
+    let source = this.downs.find((down) => down.height < 1.5 * height) ?? this.downs[0]!;
+    for (let i = 0; i < 4; i += 1) {
+      const target = settled[i % 2]!;
+      uniforms.uStep!.value = i;
+      uniforms.uImage!.value = source.texture;
+      (uniforms.uWay!.value as Vector2).set(i % 2 ? 0 : 1 / width, i % 2 ? 1 / height : 0);
+      this.draw(settleMaterial, target);
+      source = target;
+    }
+    developMaterial.uniforms.uSettled!.value = source.texture;
   }
 
   /** Tells the shaders where in the air a free eye looks, and what it looks past. */
@@ -2522,6 +2614,7 @@ export class Stage {
       this.draw(this.upMaterial, this.ups[i]!);
       below = this.ups[i]!;
     }
+    if (this.dazzle > 0) this.settle();
     this.developMaterial.uniforms.uImage!.value = image.texture;
     this.developMaterial.uniforms.uGlowImage!.value = below.texture;
     this.draw(this.developMaterial, this.developed);

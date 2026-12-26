@@ -264,6 +264,7 @@ vec3 fromShade(vec2 uv) {
 export const WEATHER = /* glsl */ `
 ${SHADE_MAP}
 uniform sampler2D uCloudShade; // cover of the clouds, the same times their height, and the veil far above them
+uniform vec3 uLandTone; // mean color of land and sea for miles around, as the clouds see it from above
 /**
  * Light that arrives at a place, before anything there turns it back. It changes over hundreds of
  * meters, so whatever has small triangles can work it out at their corners.
@@ -273,6 +274,11 @@ struct Weather {
   vec3 sky; // light of the sky by day on level ground, per unit of starlight
   float overcast;
 };
+/**
+ * How far the light is that of a high star, from 0 to 1. Only then does the map of the star's shadows
+ * tell what covers a place from above, and only then is the ground the second lamp of the day.
+ */
+float highStar(float sine) { return smoothstep(0.52, 0.76, sine); }
 const int SHADE_TAPS = 16;
 /**
  * What the clouds around a place let through on average, as somebody sees it for whom a day passes
@@ -299,6 +305,17 @@ Weather weatherAt(vec3 p, float sine) {
   vec3 out_ = p - uCenter;
   float height = length(out_) - uRadius;
   Weather weather = Weather(starlightAt(height, sine), skyAt(height, sine), 0.0);
+  float bright = highStar(sine);
+  if (bright > 0.0 && height < uHazeHeight) {
+    // Wind lifts dust in banks a few hundred meters wide. Where one drifts past the star, less of its
+    // light comes through, and a part of what is lost arrives from the sky around the star instead.
+    vec3 q = (out_ + uDrift) / vec3(620.0, 5200.0, 620.0);
+    float bank = textureLod(uNoise, q, 0.0).r * 0.7 + textureLod(uNoise, q * 2.7 + 0.37, 0.0).g * 0.3;
+    float more = (mix(0.2, 2.8, smoothstep(0.49, 0.65, bank)) - 1.0) * bright * (1.0 - uShadeBlurred);
+    vec3 through = exp(-uHaze * uHazeHeight * more / max(sine, 0.12));
+    weather.sky += 0.55 * weather.direct * sine * (1.0 - through) * uHazeAlbedo;
+    weather.direct *= through;
+  }
   if (uCloud.x <= 0.0) return weather;
   float thin = 0.0;
   if (height < uCloud.z) {
@@ -306,11 +323,33 @@ Weather weatherAt(vec3 p, float sine) {
     float climb = (0.5 * (uCloud.z + uCloud.w) - height) / max(sine, 0.12);
     vec2 field = textureLod(uCloudShade, onShade(normalize(out_ + uStarDirection * climb)), 0.0).xy;
     float depth = uCloud.y * (uCloud.w - uCloud.z);
-    float open = exp(-field.x * depth * 0.55 * uShadeKept);
+    // Under broken clouds and a high star, the shade of each cloud is a body of its own. A cover that
+    // is nearly whole has no gaps that could be bright beside it.
+    float broken = highStar(sine) * (1.0 - smoothstep(0.75, 0.97, uCloud.x));
+    float tall = field.y / max(field.x, 0.05);
+    float torn = field.x;
+    // Farther out the map is coarser still, and a firm edge would show its texels as a saw.
+    float coarse = smoothstep(700.0, 3000.0, length(p.xz));
+#ifdef FINE_SHADE
+    // The map is too coarse for the tufts at the edge of a cloud, which its shade shows as well.
+    float near = broken * (1.0 - coarse);
+    if (near > 0.0 && torn > 0.0 && torn < 1.0) {
+      vec3 q = out_ + uStarDirection * climb + uDrift * 1.3;
+      float tufts = textureLod(uNoise, q / 760.0, 0.0).r * 0.65 + textureLod(uNoise, q / 270.0, 0.0).g * 0.35 - 0.5;
+      torn = clamp(torn + 9.0 * near * tufts * torn * (1.0 - torn), 0.0, 1.0);
+    }
+#endif
+    float dense = mix(field.x, smoothstep(mix(0.2, 0.0, coarse), mix(0.55, 0.85, coarse), torn), broken);
+    // The thin edge of a cloud turns light aside by a little only, and most of all toward the place
+    // that the star has just left. So a line of stronger light runs around each shade.
+    float rim = broken * smoothstep(0.0, 0.14, torn) * (1.0 - smoothstep(0.14, 0.4, torn));
+    float open = exp(-dense * depth * 0.55 * uShadeKept);
     float veiled = 1.0;
     if (uVeil.x > 0.0) {
       float rise = (uVeil.y - height) / max(sine, 0.12);
       veiled = exp(-textureLod(uCloudShade, onShade(normalize(out_ + uStarDirection * rise)), 0.0).z * 0.8);
+      // Crystals of ice turn half of the light aside by so little that it still comes from the star.
+      veiled = mix(veiled, sqrt(veiled), broken);
     }
     if (uShadeBlurred > 0.0) {
       vec3 mean = meanShade(out_, 3.0 * uCloud.w, depth);
@@ -318,9 +357,25 @@ Weather weatherAt(vec3 p, float sine) {
       field.y = mix(field.y, mean.y, uShadeBlurred);
       if (uVeil.x > 0.0) veiled = mix(veiled, mean.z, uShadeBlurred);
     }
-    weather.direct *= open * veiled;
+    weather.direct *= open * veiled * (1.0 + 0.3 * rim);
     weather.overcast = uCloud.x * (1.0 - exp(-depth * 0.35));
     thin = 1.0 - field.y;
+    if (broken > 0.0) {
+      vec3 day = starlightAt(uCloud.w, sine) * max(sine, 0.0) + weather.sky;
+      // Below a cloud, its dark base takes the place of the brightest half of the sky. The rest stays
+      // blue. In a gap, clouds hand down light from their sunlit sides.
+      float under = 1.0 - open;
+      float through = 1.0 / (1.0 + 0.6 * depth * tall);
+      vec3 parted = weather.sky * (1.0 - 0.4 * uCloud.x) * (1.0 - 0.5 * under) + day * through * 0.5 * under
+        + day * 0.5 * weather.overcast * (1.0 - 0.85 * under);
+      // What the land throws back meets the clouds and comes down again, over and over. So over snow
+      // no shade is deep, over sand it is warm, and over the dark sea it stays dark.
+      vec3 again = uLandTone * uCloud.x * 0.6;
+      parted += day * (1.0 - 0.6 * uCloud.x) * again / (1.0 - again) * (0.6 + 0.4 * under);
+      vec3 even = mix(weather.sky, day * 0.45 * (0.5 + 1.15 * thin), weather.overcast);
+      weather.sky = mix(even, parted, broken);
+      return weather;
+    }
   }
   // Clouds trade direct light for a soft gray light from everywhere.
   vec3 above = starlightAt(uCloud.w, sine) * max(sine, 0.0) + weather.sky;
@@ -344,6 +399,7 @@ vec3 nightOver(vec3 n, float dome) {
 
 /** Everything that lights a surface: star, sky, night, and the colony itself. */
 export const LIGHT = /* glsl */ `
+#define FINE_SHADE
 ${WEATHER}
 ${STAR_SHADOW}
 uniform vec4 uShadowTexel; // size of one shadow texel in meters, per map
@@ -435,6 +491,51 @@ float starShadow(vec3 p, vec3 n) {
   return lit + open;
 }
 
+/** Whether the star reaches a point in the open air, read once from a map no finer than \`fine\` meters. */
+float starReaches(vec3 q, float fine) {
+  for (int i = 0; i < 4; i++) {
+    if (i < 3 && uShadowTexel[i] < fine) continue;
+    vec3 at = (uShadowMatrix[i] * vec4(q + uStarDirection * uShadowTexel[i] * 2.0 + (i == 3 ? filled : vec3(0.0)), 1.0)).xyz;
+    vec2 border = abs(at.xy - 0.5) * 2.0;
+    if (max(border.x, border.y) < 0.96 && at.z > 0.0 && at.z < 1.0) return starTap(i, at.xy, at.z);
+  }
+  return 1.0;
+}
+const int COVER_TAPS = 10;
+/**
+ * Share of the high sky that a place sees past roofs, canopies, and neighbors. A high star looks down
+ * almost as the sky does, so air that it does not reach lies under something. The air is asked in a
+ * widening spiral up to a few meters away.
+ */
+float skyPast(vec3 p, vec3 n, vec3 up) {
+  if (uShadowOn < 0.5) return 1.0;
+  vec3 a = normalize(cross(up, vec3(0.31, 0.0, 0.95)));
+  vec3 b = cross(a, up);
+  vec3 out_ = n - up * dot(n, up);
+  float sum = 0.0;
+  for (int i = 0; i < COVER_TAPS; i++) {
+    float s = (float(i) + 0.5) / float(COVER_TAPS);
+    float far = 0.35 + 4.6 * s * s;
+    float turn = float(i) * 2.39996;
+    vec3 q = p + n * 0.3 + up * (0.25 + 0.2 * far) + (a * cos(turn) + b * sin(turn) + out_ * 0.8) * far;
+    sum += starReaches(q, 0.12 * far);
+  }
+  return sum / float(COVER_TAPS);
+}
+/** Share of the ground in front of a surface, and below it, that the star shines on. */
+float groundLit(vec3 p, vec3 n, vec3 up) {
+  if (uShadowOn < 0.5 || uCloudWorld > 0.5) return 1.0;
+  float high = aboveGround(p);
+  float reach = clamp(high, 0.5, 7.0);
+  vec3 out_ = n - up * dot(n, up);
+  vec3 side = cross(up, out_);
+  vec3 foot = p - up * (high - 0.2);
+  return 0.24 * starReaches(foot + out_ * 0.5 * reach + side * 0.4 * reach, 0.1)
+    + 0.24 * starReaches(foot + out_ * 0.8 * reach - side * 0.5 * reach, 0.1)
+    + 0.28 * starReaches(foot + out_ * 1.5 * reach, 0.1)
+    + 0.24 * starReaches(foot + out_ * 2.8 * reach + side * 0.5 * reach, 0.1);
+}
+
 /** Share of the target room's lamp that reaches a place inside the room. */
 float lampInside(vec3 p, vec3 n) {
   vec3 away = uLampPosition.xyz - p;
@@ -507,6 +608,9 @@ vec3 colonyAt(vec3 p, vec3 n, float upward) {
   return light + uWindowLight * (LAMP_ON_GROUND * lampReach(p, n) * uLampPosition.w);
 }
 
+/** Set for what stands in a room. Its openness already says how much of the day comes in by the window. */
+bool indoors = false;
+
 /** What a surface gets of the light that arrives. \`open\` is how much of the sky the point sees. */
 Light lightIn(Weather weather, vec3 p, vec3 n, float open, vec3 ground) {
   vec3 up = normalize(p - uCenter);
@@ -523,7 +627,30 @@ Light lightIn(Weather weather, vec3 p, vec3 n, float open, vec3 ground) {
   float dome = domeOver(n, up, sine, weather.overcast);
   vec3 bounce = (weather.direct * max(sine, 0.0) + sky) * ground * (0.5 - 0.5 * upward);
   light.night = nightOver(n, dome) * last * mix(open, 1.0, 0.1);
-  light.sky = uStarLight * (sky * dome + bounce * 0.8) * open + light.night;
+  vec3 given = (sky * dome + bounce * 0.8) * open;
+  float high = indoors ? 0.0 : highStar(sine);
+  if (high > 0.0) {
+    float past = 1.0;
+    // Beyond the edge of a sliver, a number that is mixed between corners leaves its range.
+    float free = clamp(open, 0.0, 1.0);
+    // Both numbers tell of some of the same walls, which must not count twice.
+    float seen = mix(free * past, min(free, past), 0.6);
+    // What little gets under a roof has met the ground and the walls on its way, and took their color.
+    vec3 kept = seen / (1.0 - ground * (1.0 - seen));
+    float faced = 0.5 - 0.5 * upward;
+    vec3 lamp = weather.direct * sine * 1.0 + sky * past;
+    // It shines from below, so what looks down gets a quarter more than from an even glow.
+    vec3 below = lamp * ground * faced * (1.0 + 0.25 * max(-upward, 0.0));
+    // Where the lit ground outside is not far, some of its light finds the way in by the walls.
+    below += weather.direct * sine * ground * past * (1.0 - past) * 0.9;
+    // Dust and drops turn light aside by a little, so what they send comes from around the star. That
+    // lights whatever lies open to it, and walls hardly at all.
+    float around = 0.8 * high * min(0.5 * uHaze.g * uHazeHeight / max(weather.sky.g, 1e-3), 1.0);
+    float toStar = (1.0 + dot(n, uStarDirection)) / (1.0 + sine);
+    dome = mix(dome, toStar * toStar * toStar, around);
+    given = mix(given, sky * dome * kept + below * mix(free, 1.0, 0.3), high);
+  }
+  light.sky = uStarLight * given + light.night;
   light.colony = colonyAt(p, n, upward);
   return light;
 }

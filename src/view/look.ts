@@ -49,6 +49,18 @@ export interface LowHaze {
   spray: number;
 }
 
+/** What hangs over the ground under a high star, as deep as a row of houses is long. */
+export interface NoonHaze {
+  /** Extinction per meter at the ground. */
+  extinction: number;
+  scaleHeight: number;
+  color: Rgb;
+  /** Share of the haze that has sunk into it, so that the air above is clearer. */
+  settled: number;
+  /** How often whirls of warm air draw dust up into a column, from 0 to 1. */
+  whirls: number;
+}
+
 /** A thin sheet of haze high above the rest, as rockets saw it over Titan and Mars. */
 export interface HazeShell {
   height: number;
@@ -182,6 +194,7 @@ export interface Look {
   gas: Medium;
   haze: Medium;
   low: LowHaze;
+  noon: NoonHaze;
   shells: readonly HazeShell[];
   /** Share of the sky under thin ice clouds, far above the others. */
   veil: number;
@@ -436,6 +449,7 @@ export function createLook(planet: Planet, facts: PlanetFacts): Look {
     gas: floating ? thinForFloating(gas, facts) : gas,
     haze,
     low: { ...lowHaze(footing, facts, ground, dustColor), spray: hasSea ? sprayOver(facts) : 0 },
+    noon: noonHaze(footing, facts, haze, gasHeight, hasSea, floating),
     // Sunlight breaks up gas high above the haze, where it gathers in sheets. Thick smog has more.
     shells:
       floating || bar < 1e-3
@@ -535,6 +549,44 @@ function lowHaze(
       Math.max(wet, snow) * 0.8,
     ),
     forward: lerp(0.72, 0.8, crystals),
+  };
+}
+
+/**
+ * A high star heats the ground, and the ground stirs the air above it. Dust of loose ground rises
+ * with it, and so does the vapor of wet ground. Wind tears drops from a sea, and cold air over snow
+ * is full of crystals. All of it hangs in the lowest tens of meters. The shares are invented.
+ */
+function noonHaze(
+  { wet, snow, loose, windReach }: Footing,
+  facts: PlanetFacts,
+  haze: Medium,
+  gasHeight: number,
+  hasSea: boolean,
+  floating: boolean,
+): NoonHaze {
+  const { pressureBar, temperatureKelvin, smogAbove, windMetersPerSecond } = facts.site;
+  const clear = floating ? 0 : exp(-4 * smogAbove) * smoothstep(0, 0.02, facts.insolationEarth);
+  const air = smoothstep(0.002, 0.3, pressureBar);
+  const heat = smoothstep(0.02, 0.4, facts.insolationEarth);
+  const warm = heat * smoothstep(262, 300, temperatureKelvin);
+  // What already hangs in the air of a dusty world is thickest where the ground gives it off.
+  const land = facts.landless ? 0 : 1;
+  const dry = land * heat * loose * (1 - wet) * (1 - snow);
+  const dust = dry * (2.8 * haze.extinction[1] + 0.0007 * air * smoothstep(0.6, 2.6, windReach));
+  const vapor = land * wet * warm * 0.0005;
+  // Whitecaps grow far faster than the wind that tears them.
+  const spray = hasSea ? 0.2 * sprayOver(facts) * Math.min(3, (windMetersPerSecond / 8) ** 2) : 0;
+  const crystals = snow * air * smoothstep(262, 235, temperatureKelvin) * 0.0009;
+  const all = dust + vapor + spray + crystals + 1e-9;
+  return {
+    // However much rises, the eye still sees through to about a kilometer, or it would be a storm.
+    extinction: clear * 0.0014 * (1 - exp(-all / 0.0014)),
+    scaleHeight:
+      (dust * 0.06 * gasHeight + vapor * 26 + spray * 35 + crystals * 0.02 * gasHeight + 2e-8) / all,
+    color: mix([0.985, 0.988, 0.99], haze.albedo.map((c) => c ** 2) as unknown as Rgb, dust / all),
+    settled: clear * 0.75 * smoothstep(0, 0.0004, all),
+    whirls: hasSea ? 0 : clear * smoothstep(0.4, 0.8, dry) * smoothstep(0.001, 0.005, pressureBar),
   };
 }
 

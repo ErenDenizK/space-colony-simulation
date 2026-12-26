@@ -98,6 +98,12 @@ float farFrom(vec3 p) { return length(cameraPosition - p); }
 #endif
 ${MIDDLE_GROUND}
 
+/** What the open ground around the town throws back: soil, darker when it is wet, or snow. */
+vec3 groundTone(float sine) {
+  vec3 bare = uPlain * mix(1.0, 0.6, uFeel.z);
+  return mix(uPlain, mix(bare, uFrostColor * 0.9, uFrost), smoothstep(0.52, 0.76, sine));
+}
+
 vec3 onPlanet(vec3 p) {
   return turned(p - uCenter);
 }
@@ -942,7 +948,7 @@ void main() {
   }
   n = leaned(n, up, craters.slope * dug);
   filled = -up * vHole;
-  Light light = lightAt(vPosition + up * settled.lift, n, open * mix(1.0, craters.open, dug), uPlain);
+  Light light = lightAt(vPosition + up * settled.lift, n, open * mix(1.0, craters.open, dug), groundTone(dot(up, uStarDirection)));
   if (settledShare(uSettledNear, vPosition.xz) > 0.0)
     light.star *= settledShade(vPosition.xz, settled.lift, dot(up, uStarDirection), foot);
   holeLight(craters, dug, uPlain, altitude, dot(up, uStarDirection), color, light);

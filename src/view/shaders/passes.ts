@@ -1,6 +1,6 @@
 /** Full-screen passes: air, composition, glow, and the final image. */
 
-import { AIR, CLOUDS, LAY, STAR_SHADOW } from './air.ts';
+import { AIR, CLOUDS, LAY, SHADE_MAP, STAR_SHADOW } from './air.ts';
 import { CLOUD_DECK } from './cloud-deck.ts';
 
 export const SCREEN_VERTEX = /* glsl */ `
@@ -92,6 +92,15 @@ uniform vec3 uForward;
 ${STAR_SHADOW}
 uniform vec4 uLow; // extinction at the ground, height, how far it scatters forward, extinction of spray
 uniform vec3 uLowColor;
+uniform vec4 uNoonHaze; // under a high star: extinction at the ground, height, share of the haze that has sunk into it, how often whirls draw up dust
+#ifndef CLOUD_DECK
+uniform vec3 uPlain;
+#endif
+uniform vec3 uFrostColor;
+uniform float uFrost;
+uniform vec3 uNoonColor;
+uniform sampler2D uCloudShade; // see WEATHER
+${SHADE_MAP}
 uniform float uFogBanks; // how much of the haze is fog of a storm, from 0 to 1
 uniform vec3 uShells[2]; // height, thickness, optical depth
 uniform vec4 uLampPosition; // xyz, strength
@@ -508,6 +517,154 @@ float nearShadow(vec3 p) {
   return farShadow(p);
 }
 
+/** Share of the star's light that clouds let through to a place in the air, seen from the planet's center. */
+float underClouds(vec3 out_, float sine) {
+  float height = length(out_) - uRadius;
+  if (uCloud.x <= 0.0 || height > uCloud.w) return 1.0;
+  float climb = (0.5 * (uCloud.z + uCloud.w) - height) / max(sine, 0.12);
+  float cover = textureLod(uCloudShade, onShade(normalize(out_ + uStarDirection * climb)), 0.0).x;
+  return exp(-cover * uCloud.y * (uCloud.w - uCloud.z) * 0.55 * uShadeKept);
+}
+
+/**
+ * Light that clouds have taken from the star and give back from everywhere, for level ground. Under
+ * a closed deck it is all there is, and between single clouds the blue sky takes its place.
+ */
+vec3 fromClouds(float sine, float open) {
+  return uStarLight * starlightAt(uCloud.w, sine) * max(sine, 0.0) * 0.45 * uCloud.x * (1.0 - open);
+}
+
+/** 1 under a high star, for an eye that is down in the air. Below 30 degrees nothing of it is left. */
+float noonHere(vec3 from) {
+  float height = length(from) - uRadius;
+  return smoothstep(0.52, 0.74, dot(from, uStarDirection) / length(from)) * (1.0 - smoothstep(500.0, 1500.0, height));
+}
+
+/** Meters between the places where a whirl of dust can stand. */
+const float WHIRLS_APART = 760.0;
+/**
+ * Air over hot ground rises in whirls, which draw up dust. Gives the way to the nearest one that the ray
+ * crosses, how much of the light it takes, and how far its lit side faces the eye there.
+ */
+vec3 whirlOn(vec3 ray, float t1) {
+  float level = length(ray.xz);
+  if (uNoonHaze.w <= 0.02 || level < 0.3) return vec3(1e9, 0.0, 0.0);
+  vec2 way = ray.xz / level;
+  vec2 aside = vec2(-way.y, way.x);
+  vec2 start = airEye.xz + uDrift.xz;
+  vec3 found = vec3(1e9, 0.0, 0.0);
+  float s = 0.0;
+  for (int i = 0; i < 9; i++) {
+    vec2 cell = floor((start + way * (s + 0.5)) / WHIRLS_APART);
+    vec2 toEdge = ((cell + step(0.0, way)) * WHIRLS_APART - start) / (abs(way) + 1e-5) * sign(way + 1e-9);
+    s = max(min(toEdge.x, toEdge.y), s + 1.0);
+    vec4 chance = fract(sin(vec4(dot(cell, vec2(127.1, 311.7)), dot(cell, vec2(269.5, 183.3)), dot(cell, vec2(419.2, 371.9)), dot(cell, vec2(53.7, 97.3)))) * 43758.5453);
+    if (chance.x > 0.7 * uNoonHaze.w) continue;
+    vec2 foot = (cell + 0.3 + 0.4 * chance.yz) * WHIRLS_APART - start;
+    if (length(foot + airEye.xz - uPoolArea.xy) < uPoolArea.z + 60.0) continue;
+    float t = dot(foot, way) / level;
+    if (t < 150.0 || t > t1) continue;
+    vec3 p = airEye + ray * t;
+    float risen = length(p - uCenter) - length(uCenter);
+    float height = p.y - layAt(p.xz, p.y - risen);
+    float tall = mix(110.0, 380.0, chance.w * chance.w);
+    float up = height / tall;
+    if (up > 1.0 || height < -30.0) continue;
+    height = max(height, 0.0);
+    // It leans with the wind and bends on its way up.
+    vec2 bend = uWind * height * 0.22 + (textureLod(uNoise, vec3(height / 900.0, chance.yz), 0.0).rg - 0.5) * height * 0.35;
+    float wide = tall * (0.03 + 0.09 * max(up, 0.0)) * (1.0 + 3.0 * exp(-height / (0.06 * tall)));
+    float off = (dot(foot + bend, aside)) / wide;
+    if (abs(off) > 1.6) continue;
+    float torn = textureLod(uNoise, vec3(off * 0.22 + chance.y, height / 90.0 - off * 0.12, chance.z + uDrift.x / 300.0), 0.0).r * 0.6
+      + textureLod(uNoise, vec3(off * 0.6, height / 34.0 - off * 0.3, chance.y), 0.0).g * 0.4;
+    float body = 1.0 - smoothstep(0.1, 1.5, abs(off) + (torn - 0.5) * 1.1);
+    // Where it stands, it spreads out into the dust on the ground and has no edge.
+    float loss = 1.9 * body * (0.1 + 1.6 * torn) * pow(1.0 - max(up, 0.0), 1.3) * mix(0.25, 1.0, smoothstep(0.0, 0.3, up))
+      * smoothstep(0.0, tall, t1 - t) * uNoonHaze.w;
+    if (loss > found.y) found = vec3(t, loss, clamp(-off, -1.0, 1.0) * dot(aside, uStarDirection.xz));
+  }
+  return found;
+}
+
+/**
+ * Light of a high star in the air just above the ground. Some goes on almost straight, passed on by
+ * several grains, so the haze glows toward the star. The rest has met the ground and comes from below.
+ */
+void noonLight(float sine, float cosine, out vec3 straight, out vec3 bounced) {
+  vec3 star = uStarLight * starlightAt(0.0, sine);
+  straight = star * 2.7 * (0.85 * lobe(0.38, cosine) + 0.15 * lobe(-0.2, cosine));
+  bounced = star * sine * (0.25 + 0.65 * mix(uPlain, uFrostColor, uFrost)) / PI;
+}
+
+const int NOON_STEPS = 30;
+/**
+ * What a high star lifts from the ground: dust, vapor, spray, or crystals. It is thin beside the
+ * eye and closes between the houses and the hills, so the feet of the hills stand in light and their
+ * tops rise out of it. What clouds, cliffs, or houses shade keeps only the light of the sky.
+ */
+void throughNoon(vec3 ray, float t1, float foot, float cosine, float noon, inout vec3 light, inout vec3 kept) {
+  if (uNoonHaze.x <= 0.0 || noon <= 0.0) return;
+  vec3 from = airEye - uCenter;
+  float deep = uNoonHaze.y * 5.0;
+  float begins = max(sphere(from, ray, foot - uCenter.y + deep).x, 0.0);
+  if (length(from) + uCenter.y - foot < deep) begins = 0.0;
+  float far = min(t1, begins + 7000.0) - begins;
+  if (far <= 0.0) return;
+  vec3 up = normalize(from);
+  float sine = dot(up, uStarDirection);
+  vec3 sky = uStarLight * skyAt(0.0, sine) / PI;
+  vec3 straight;
+  vec3 bounced;
+  noonLight(sine, cosine, straight, bounced);
+  vec3 whirl = whirlOn(ray, t1);
+  float before = 0.0;
+  float gone = 0.0;
+  vec3 sum = vec3(0.0);
+  for (int i = 0; i < NOON_STEPS; i++) {
+    float after = pow(float(i + 1) / float(NOON_STEPS), 2.2);
+    float t = begins + mix(before, after, 0.5) * far;
+    float dt = (after - before) * far;
+    float ends = begins + after * far;
+    before = after;
+    vec3 p = airEye + ray * t;
+    float risen = length(p - uCenter) + uCenter.y - foot;
+    bool out_ = risen > deep && dot(ray, p - uCenter) > 0.0;
+    // A whirl stands higher than all else that has risen.
+    if (whirl.x < ends || (out_ && whirl.x < 1e8)) {
+      vec3 at = airEye + ray * whirl.x;
+      vec3 here = (straight * (1.0 + 0.8 * whirl.z) + bounced * (1.0 + 0.9 * whirl.z)) * underClouds(at - uCenter, sine) + sky;
+      float loss = whirl.y * noon;
+      sum += here * exp(-gone) * (1.0 - exp(-loss));
+      gone += loss;
+      whirl.x = 1e9;
+    }
+    if (risen > deep) {
+      if (out_) break;
+      continue;
+    }
+    // It fills hollows first, so its floor follows the ground only by a third.
+    float bowed = p.y - risen;
+    float height = max(mix(risen, p.y - layAt(p.xz, bowed), 0.35), 0.0);
+    // Wind draws it out in flat banks, one above the other, with clearer air between them.
+    vec2 on = vec2(dot(p.xz, uWind), dot(p.xz, vec2(-uWind.y, uWind.x)));
+    vec3 q = vec3(on.x + uDrift.x, risen * 9.0, on.y * 1.8);
+    // Steps lie farther apart than the small ones, so their level of detail follows from the step.
+    float grain = log2(dt * 64.0) + 0.5;
+    float bank = 0.65 * noiseLevel(q / 1700.0, grain - 10.7).g + 0.35 * noiseLevel(q / 610.0, grain - 9.2).r;
+    float loss = uNoonHaze.x * exp(-height / uNoonHaze.y) * (0.1 + 1.9 * smoothstep(0.34, 0.72, bank)) * noon * dt;
+    // Thick dust overhead passes through as slow, wide shade. In clear air there is none.
+    float above = textureLod(uNoise, vec3(on.x + uDrift.x, 900.0, on.y) / 2900.0, 1.0).b;
+    float open = underClouds(p - uCenter, sine) * exp(-3.0 * uHaze.g * uHazeHeight * uNoonHaze.w * smoothstep(0.5, 0.75, above));
+    float shade = nearShadow(p) * open;
+    vec3 here = straight * shade + bounced * mix(0.3 * open, open, 0.4 + 0.6 * shade) + sky + fromClouds(sine, open) / PI;
+    sum += here * exp(-gone) * (1.0 - exp(-loss));
+    gone += loss;
+  }
+  light = uNoonColor * sum + light * exp(-gone);
+  kept *= exp(-gone);
+}
+
 const int LOW_STEPS = 16;
 /** Height of the mist that surf beats out of the sea, in meters. */
 const float SPRAY_HEIGHT = 24.0;
@@ -518,7 +675,7 @@ const float HILLS = 60.0;
  * cut their shade out of it, so low light arrives in shafts. \`foot\` is how high the ground lies
  * above the town's level where no map tells it.
  */
-void throughLow(vec3 ray, float t1, float foot, float cosine, inout vec3 light, inout vec3 kept) {
+void throughLow(vec3 ray, float t1, float foot, float cosine, float noon, inout vec3 light, inout vec3 kept) {
   float level = uFree.w > 0.0 ? length(airEye - uCenter) + uCenter.y : uEye.y;
   if (uLow.x <= 0.0 || level > 900.0) return;
   float deep = max(uLow.y, uLow.w > 0.0 ? SPRAY_HEIGHT : 0.0) * 6.0;
@@ -540,6 +697,12 @@ void throughLow(vec3 ray, float t1, float foot, float cosine, inout vec3 light, 
   vec3 above = skyAt(0.0, sine);
   // Mist is as bright as the sky around it, or it would stand before it as a dark strip.
   vec3 around = uStarLight * skySide(cosine) * (above * (uLow.w > 0.0 ? 0.95 : 0.6) + (above + starlightAt(0.0, sine) * max(sine, 0.0)) * 0.16) / PI + uNight;
+  if (noon > 0.0) {
+    vec3 straight;
+    vec3 bounced;
+    noonLight(sine, cosine, straight, bounced);
+    star = mix(star, (0.5 * straight + bounced) * underClouds(airEye - uCenter, sine), 0.25 * noon * step(uFogBanks, 0.0));
+  }
   float before = 0.0;
   float gone = 0.0;
   vec3 sum = vec3(0.0);
@@ -760,6 +923,7 @@ void main() {
   float crossed = max(uGas.b + uHaze.g, uGas.r + uHaze.r) * exp(-min(height0, uAirTop) / max(uGasHeight, uHazeHeight)) * (t1 - t0);
   if (height0 > 0.15 * uAirTop) crossed = 1.0;
   int steps = int(ceil(mix(min(6.0, float(STEPS)), float(STEPS), smoothstep(0.0, 0.35, crossed))));
+  float noon = noonHere(from);
   float before = 0.0;
   vec3 along[STEPS + 1];
   along[0] = kept;
@@ -777,7 +941,7 @@ void main() {
     vec3 site = p + uCenter;
     vec3 gas = uGas * exp(-height / uGasHeight);
     vec3 haze = uHaze * exp(-height / uHazeHeight);
-    haze *= hazePattern(site, height, haze.g * dt);
+    haze *= hazePattern(site, height, haze.g * dt) * (1.0 - noon * uNoonHaze.z * exp(-height / (0.45 * uHazeHeight)));
 #ifdef CLOUD_DECK
     haze *= clearness(length(site));
 #endif
@@ -785,6 +949,12 @@ void main() {
     vec3 dust = haze * uHazeAlbedo;
     vec3 direct = starlightAt(height, sine) * farShadow(site);
     vec3 many = scatteredAt(height, sine) * filtered;
+    if (noon > 0.0) {
+      // Air below a cloud is dark next to the air beside it, though light still wanders in.
+      float open = mix(1.0, underClouds(p, sine), noon);
+      direct *= mix(0.4 * (1.0 - uCloud.x), 1.0, open);
+      many *= mix(0.75 + 0.25 * open, 1.0, uCloud.x * uCloud.x);
+    }
     // What haze throws straight on is neither scattered nor lost.
     vec3 straight = dust * 0.75 * uHazeForward;
     vec3 source = uStarLight * (direct * (gas * phaseGas + dust * phaseHaze)
@@ -859,7 +1029,8 @@ void main() {
   // Where no map tells how high the ground is, a free eye takes it from what it sees there. But the
   // ground before a far mountain does not lie as high as its slope, or all of the way would be mist.
   float foot = open || uFree.w <= 0.0 ? uFree.z : min(uFree.z, length(from + ray * reach) + uCenter.y);
-  throughLow(ray, t1, foot, cosine, light, kept);
+  throughNoon(ray, t1, foot, cosine, noon, light, kept);
+  throughLow(ray, t1, foot, cosine, noon, light, kept);
 #endif
   light += shaftOfWindow(ray, t1);
 
@@ -1166,9 +1337,48 @@ void main() {
 }
 `;
 
+/**
+ * What a dazzled eye has settled to at each place: a wide average of the brightness in stops, which
+ * still follows the edges of large shapes (a guided filter, after He 2010). Each of the four passes
+ * goes one way. The first two gather mean and spread, and the last two smooth what follows from them.
+ */
+export const SETTLE_FRAGMENT = /* glsl */ `
+precision highp float;
+uniform sampler2D uImage;
+uniform vec2 uWay; // from one sample to the next
+uniform float uExposure;
+uniform int uStep;
+in vec2 vUv;
+layout(location = 0) out vec4 outColor;
+void main() {
+  vec2 sum = vec2(0.0);
+  float count = 0.0;
+  for (int i = -9; i <= 9; i++) {
+    float w = exp(-float(i * i) / 32.0);
+    vec4 here = textureLod(uImage, clamp(vUv + uWay * float(i), 0.0, 1.0), 0.0);
+    if (uStep == 0) {
+      float stops = log2(max(dot(here.rgb, vec3(0.25, 0.6, 0.15)) * uExposure, 1e-3));
+      here.xy = vec2(stops, stops * stops);
+    }
+    sum += here.xy * w;
+    count += w;
+  }
+  sum /= count;
+  if (uStep == 1) {
+    float spread = max(sum.y - sum.x * sum.x, 0.0);
+    float kept = spread / (spread + 0.6);
+    sum = vec2(kept, sum.x * (1.0 - kept));
+  }
+  outColor = vec4(sum, 0.0, 1.0);
+}
+`;
+
 /** Brings the light into the range of a screen. */
 export const DEVELOP_FRAGMENT = /* glsl */ `
 precision highp float;
+${RAY}
+uniform vec3 uStarDirection;
+uniform vec3 uStarGlare; // light of the star that falls on the eye itself
 uniform sampler2D uImage;
 uniform sampler2D uGlowImage;
 uniform float uExposure;
@@ -1178,6 +1388,8 @@ uniform float uColorfulness; // 1 leaves colors as they are
 uniform float uPivot; // brightness that the contrast leaves as it is
 uniform vec3 uHalo; // light that fog adds around a lamp, where it hides everything
 uniform vec3 uShade; // color that dark places take on beside colored light
+uniform sampler2D uSettled; // how the eye has settled at each place, see SETTLE_FRAGMENT
+uniform vec4 uDazzle; // how far the light of the ground dazzles the eye, brightness of that ground, stops that the eye lets in more, and share of the light that haze overhead turns aside
 in vec2 vUv;
 layout(location = 0) out vec4 outColor;
 
@@ -1194,6 +1406,53 @@ vec3 develop(vec3 c) {
   float over = smoothstep(0.55, 6.0, peak);
   return mix(kept, vec3(mapped), over * 0.42) * 0.75 + min(each, vec3(1.0)) * 0.25;
 }
+/** The shoulder of a dazzled eye: bright things crowd together near white and burn out softly. */
+vec3 burn(vec3 c) {
+  const float FROM = 0.42;
+  float peak = max(max(c.r, c.g), max(c.b, 1e-6));
+  float mapped = peak < FROM ? peak : 1.0 - (1.0 - FROM) * exp(-(peak - FROM) / (1.0 - FROM));
+  vec3 each = mix(c, 1.0 - (1.0 - FROM) * exp(-(c - FROM) / (1.0 - FROM)), step(FROM, c));
+  return mix(c * (mapped / peak), each, 0.6);
+}
+/** What a dazzled eye makes of a place, before the shoulder. */
+vec3 dazzled(vec3 color, vec3 spread) {
+  // Light that strays inside the eye. Only what outshines the ground counts, so shade stays dark.
+  float strays = dot(spread, vec3(0.25, 0.6, 0.15)) / uDazzle.y;
+  float glare = smoothstep(0.7, 2.4, strays);
+  color += max(spread - color, 0.0) * 0.4 * glare;
+  // The star itself veils what lies toward it, by the square of the angle (Stiles and Holladay, 1929).
+  vec3 ray = rayAt(vUv);
+  float toward = dot(ray, uStarDirection);
+  float angle = max(degrees(acos(clamp(toward, -1.0, 1.0))), 6.0);
+  color += uStarGlare * (10.0 / (angle * angle) * max(toward, 0.0));
+  float light = max(dot(color, vec3(0.25, 0.6, 0.15)), 1e-4);
+  float stops = log2(light);
+  vec2 settled = texture(uSettled, vUv).xy;
+  float ground = log2(uDazzle.y);
+  float wide = settled.x * max(stops, -9.97) + settled.y - ground;
+  float fine = stops - ground - wide;
+  // Sunlit things crowd together. Large places that outshine the ground stay below white, and what is
+  // small on them may still reach it. Far below the ground light falls away steeply.
+  // An eye used to some haze tells more apart, but thick fog leaves nothing to tell apart.
+  float used = uDazzle.w * (1.0 - uDazzle.w);
+  float rise = 1.3 + 4.0 * used;
+  float fall = mix(rise, uContrast + 0.75 + 1.9 * used, smoothstep(0.3, 2.2, ground - stops));
+  float large = wide > 0.0 ? rise * wide / (1.0 + wide * rise / 1.15) : wide * mix(rise, fall, 0.86);
+  // Where all is much alike, the eye gets used to that too, and sees small differences more clearly.
+  float alike = 0.6 * used * (1.0 - smoothstep(0.0, 0.5, settled.x));
+  float small = fine * (fine > 0.0 ? 1.5 : max(fall, 1.5)) + alike * clamp(fine, -0.7, 0.7);
+  float seen = large + small;
+  color = max(mix(vec3(light), color, uColorfulness), color * 0.55);
+  color *= exp2(seen + ground + uDazzle.z - stops);
+  // Strong light looks yellowish, and weak light bluish, whatever the color of the star.
+  float over = stops - ground;
+  color *= mix(vec3(1.0), over > 0.0 ? vec3(1.04, 1.0, 0.86) : vec3(0.93, 1.0, 1.14), over > 0.0 ? smoothstep(0.6, 2.6, over) : min(-over / 1.8, 1.0));
+  // A lens gathers less light toward the edge of its picture. Bare glass loses it by the fourth power
+  // of the angle from the middle, and a good lens by about half of that.
+  float aside = dot(ray, rayAt(vec2(0.5)));
+  color *= aside * aside;
+  return burn(color * mix(uShade, vec3(1.0), smoothstep(-1.2, 1.4, seen)));
+}
 vec3 encode(vec3 c) {
   c = clamp(c, 0.0, 1.0);
   return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
@@ -1206,12 +1465,13 @@ void main() {
   // A lamp shines in all directions, and fog sends some of that light here as well.
   color += uHalo * (spread.a * (1.0 - image.a));
   color *= uExposure;
+  vec3 dazzle = uDazzle.x > 0.0 ? dazzled(color, spread.rgb * uExposure) : vec3(0.0);
   float light = dot(color, vec3(0.25, 0.6, 0.15));
   // Under smog blue is so faint that this would push it below black, and orange would turn to mustard.
   color = max(mix(vec3(light), color, uColorfulness), color * 0.55);
   color *= pow(max(light, 1e-5) / uPivot, uContrast - 1.0);
   color *= mix(uShade, vec3(1.0), smoothstep(-1.2, 1.4, log2(max(light, 1e-5) / uPivot)));
-  vec3 shown = encode(develop(color));
+  vec3 shown = encode(mix(develop(color), dazzle, uDazzle.x));
   outColor = vec4(shown, dot(shown, vec3(0.299, 0.587, 0.114)));
 }
 `;
