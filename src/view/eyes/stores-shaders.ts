@@ -351,7 +351,7 @@ void main() {
   float hides = smoothstep(0.0, 0.19, drawn.a) * smoothstep(0.0, 0.008, max(drawn.r, drawn.b)) * shows * mix(clear, 1.0, uCloudWorld);
 
   // The surface stays as a thin film with its stones and tracks, and the night sky lies on it.
-  float flatness = pow(1.0 - clamp(-ray.y, 0.0, 1.0), 5.0);
+  float flatness = pow(clamp(1.0 + ray.y, 0.0, 1.0), 5.0);
   vec3 ground = mix(ink, CLEAR + ink * 0.2 + MOON * 0.22 * flatness, clear);
   if (clear > 0.01) {
     ground += scatteredLight() * 0.55 * shows * clear * (1.0 - hides);

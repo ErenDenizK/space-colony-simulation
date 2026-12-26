@@ -76,6 +76,43 @@ On `838b24c` against `30907bc`, taken in turns, while the MacBook was also busy 
 - `H` does not bring the town on Mars into the middle.
 - In the evening, the ground seen from above is one flat dark color, and the page opens in the evening.
 
+## What remains
+
+Written on 26 December 2026 at 03:30 UTC, when everybody stopped. The most valuable work stands first. "Agents" is how many can work on it side by side without touching the same file.
+
+| | Work | What a visitor will notice | Size | Depends on | Agents |
+|---|---|---|---|---|---|
+| 1 | **Take over the 3D session's newest objects**: backs of halls and homes, doors that open, houses that grow. [How](remaining-objects.md) | A town that is worth walking around, also from behind, and houses that show the years | medium, plus two hours of baking with nothing else running | Close the torn far walls of homes in coils first, in the same bake | 1 |
+| 2 | **Draw the loved frames on the newest state** (`node tools/look/loved.ts output/loved`) and repair what is worse than the kept ones | The pictures that Eren loved, and no longer a Mars without craters near the town, an evening sky burnt out to white, or a home on Neral without clear footprints | medium | nothing | 2: light, ground |
+| 3 | **Sixty pictures a second, first part: small pictures.** Save pictures from the page itself while it turns, find out why they differ from the recordings, then let the page choose its size alone | Smooth turning on the MacBook. At 0.7 of the size with one sample, Mars takes 32 ms and the sea 53, so this alone does not reach the goal | small to decide, medium to finish | Mac | 1 |
+| 4 | **Sixty, second part: what is left at full size.** Pages of the land as the default once their fixed price is found, waves from maps, cheaper clouds, joined passes. Reasons in [decision 0062](../decisions/0062-the-skin-of-the-land-in-pages.md) and [what remains at the sea](remaining-shore.md) | Nothing but speed. Mars from the hill took 70 ms, the sea 91 | large | 3, Mac | 3: soil, shore, frame |
+| 5 | **From 1 to 22 km up by day**, haze turns the land into one flat color. Under a high star, the ground is smooth and craters look painted on. At night from above, only lamps are left | The way down, and every free look from the air. Four of 24 views by lot reached the bar, nearly all of the others failed here | large | 2 | 2: air, ground |
+| 6 | **Judge the 24 views blind**, then draw the next 24 after the repairs (`node tools/lots.ts`). The goal is nine of ten | Nothing directly. It says what to do next | small | 5 | 1 and judges |
+| 7 | **The new interface.** Eren opens `?ui=edges`, `?ui=island`, and `?ui=near` and chooses. Then the other two go, and the chosen one gets the hour of the day, the eclipse, the copied link, the shared colony, and a phone layout. [Handover](handover-interface.md) | A game instead of a page with a sheet | medium | Eren | 1 |
+| 8 | **Sound**: a button, then tune the levels after somebody has listened. [Decision 0038](../decisions/0038-sound-from-the-numbers.md) | Waves, wind, a town that hums, a window with music | small | 7, Eren's ears | 1 |
+| 9 | **Land far from the town.** Pages have to cover it. What they have to solve stands in [the handover of the eyes](handover-eyes.md) | A free eye that can go down anywhere on the planet | large | 4 | 1 |
+| 10 | **How rich the lives are.** Ten rules that the balance asks to change, largest first, and the table of what each command does. [Balance](balance-18.md) | Worlds that are neither safe nor hopeless: today, 43 % of the colonies live for a century on Titan, 27 % on the starless planet, and 39 % on worlds by lot | medium | New rules need a new version and new recorded runs | 1 |
+| 11 | **Building sites**: a staked plot, stacked parts, and scaffolds, with the 3D session's stages for each triangle | Houses that are built and do not only rise. Now the roof hangs in the openings like a curtain | medium | 1 | 1 |
+| 12 | **Sitting down, getting up, and walking to the bench at sea and in the air** | People no longer appear at the bench of a raft | small, and a motion from the 3D session | 1 | 1 |
+| 13 | **A storm that can be felt at the shore**, foam from close by, ice at cliffs, seas of methane. [List](remaining-shore.md) | A sea that is wild when it should be | medium | 4 | 1 |
+| 14 | **The coast beside Maren's town** has a sharp corner, and the sea from orbit has become darker than it was | A coast that bends | medium | Pictures of all towns by a sea | 1 |
+| 15 | **Towns above the clouds**: shade of clouds with hard edges from 4 km up, seams of decks that glitter at Undine, Venus an even disc from space, a mast before the eye | Venus and Undine worth a visit from any side | medium | 5 | 1 |
+| 16 | **The town at sea**: a faster first plan, splashes on the sides of rafts, lanterns, ice between rafts | Smaller things, seen from close by | medium | nothing | 1 |
+| 17 | **What a visitor caused**: the log turns the eye to its building, a crater answers once, soot on a world with air | The past of a town that can be read in the town | small | 7 | 1 |
+| 18 | **Weather that settles**: rime on masts, shelter behind a hill | Ice that the wind has built | medium | 13 | 1 |
+| 19 | **Two towns under one star** | A neighbor on another planet, seen as a light in the sky | large | 10 | 2 |
+| 20 | **The game itself**: the visitor decides for the colony | See "For Eren" | large | 7, 10, Eren | 2 |
+
+Known faults that are small enough to mend in passing:
+
+- A short row of steps beside the landing pad on Mars, from 38 m.
+- Snow lies on the sea ice of Neral in even patches.
+- By day, a town glows from afar as if it were night.
+- From orbit, the edge of the globe is a polygon on a world without air.
+- The lower half of a burned room is black.
+- The drum before the round back window of a grown house on a world of soil is full of soil.
+- Nobody has looked at the cliff of r57651, at closed decks of clouds from orbit, or at Titan's clouds since the clouds were made cheaper.
+
 ## How sessions work together
 
 - **Start from the lead's branch, not from `main`.** `main` is almost empty until Eren approves the first pull request. Merge the lead's branch at the start of each job and again before you hand over. Merge, never rebase or force-push.
@@ -93,7 +130,7 @@ Some pages were written for a stage that is over. Where they disagree with this 
 - [Batch 1](../batches/01-foundation.md), [batch 1b](../batches/01b-objects.md), and [batch 2](../batches/02-depth.md) tell the story of finished tasks. Their hours, their numbers of helpers, and "no ultracode" no longer apply. Their limits do: nothing goes to `main`, nothing is published, no money is spent, nothing personal is written down, and nobody claims what was not run.
 - `CONTRIBUTING.md` says that branches are cut from `main` and are named after their type. Until the first pull request is merged, they start from the lead's branch and carry the names in the table above. Everything else in it holds.
 - The look is settled: [docs/look/choice.md](../look/choice.md) wins over [the art directions](../art-directions.md) and the three directions in [visual-direction](../visual-direction/README.md).
-- The numbers of decisions 0001 to 0039 are taken. The interface uses 0040 to 0049, the camera and the eyes use 0050 to 0059, so that two sessions never take the same one.
+- The numbers of decisions 0001 to 0039 and 0060 to 0062 are taken. The interface uses 0040 to 0049, the camera and the eyes use 0050 to 0059. The next free one is 0063.
 - **26 December, in UTC.** Until 03:15, full speed. From 03:15 on, nothing long begins. At 03:40 the side sessions have pushed a state that works and have stopped. The lead merges, writes down here what remains, and has stopped by 03:55. After that nobody works until Eren writes. The limit may run out earlier, so everybody commits and pushes each finished part at once, and holds nothing back for more than 20 minutes.
 
 ## For Eren
