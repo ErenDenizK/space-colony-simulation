@@ -70,7 +70,14 @@ describe('stones around the eye', () => {
     const house: Placement = {
       ...{ kind: 'house', variant: 0, structure: 1, x: 8, y: 0, z: 4, heading: 1, scale: 1 },
     } as const;
-    const way = { from: [-30, 0], to: [-27, 0], half: 1, load: 1 } as const;
+    const way = {
+      from: [-30, 0],
+      to: [-27, 0],
+      half: 1,
+      load: 1,
+      loads: 0,
+      meets: [0, 0],
+    } as const;
     near.avoid([house], [way]);
     const stones = loose(near.around(0, 0, 1.7)!.stones);
     expect(stones.length).toBeGreaterThan(20);

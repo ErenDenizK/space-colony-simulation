@@ -401,8 +401,9 @@ void main() {
     float slow = clamp(uKinds.y * length(vPlace[0]), 1.0, uKinds.x);
     kelvin = groundKelvin(vPosition, planet, n, vec3(0.0, 1.0, 0.0), slow, open, overhead ? starShadow(vPosition, n) : 1.0);
   } else {
-    // A shell can have slits that nobody meant. The back of a room in one of them is wall.
-    bool isInside = ofRoom && gl_FrontFacing && (finish == ${FINISH.room} || vTrait.z < 0.12);
+    // A shell can have slits that nobody meant. In one of them, the room of a home is wall, or it would
+    // look as if warmth leaked there. Its panes are shut, and behind its door lies a cold lock.
+    bool isInside = ofRoom && gl_FrontFacing && warmth.y <= 0.0 && (finish == ${FINISH.room} || vTrait.z < 0.12);
     float depth = ofRoom ? 0.3 : depthOf(vLocal);
     // No filling is quite even (assumed).
     float uneven = 0.7 + 0.6 * texture(uNoise, vLocal / 5.3 + vState.z).r;
@@ -421,8 +422,10 @@ void main() {
       if (finish == ${FINISH.lamp}) watts += 25.0 * vKind.z;
       // Neither is it equally dry, and dry earth lets go of the day sooner (assumed).
       float holds = heavy ? uKinds.z * (0.35 + 1.3 * mix(texture(uNoise, vLocal / 7.1 + vState.z).g, texture(uNoise, vLocal.zyx / 1.7).r, 0.4)) : 0.0;
-      // Whatever is strapped to such a wall is nearly as warm. The wall hides half of its view.
-      holds = max(holds, 0.6 * uKinds.z * uEarthen * smoothstep(0.85, 0.6, vTrait.z));
+      // Whatever is strapped to such a wall is nearly as warm. It is close to a room, or the wall hides
+      // half of its view.
+      float touches = max(smoothstep(2.0, 1.6, depth), smoothstep(0.85, 0.6, vTrait.z));
+      holds = max(holds, 0.7 * uKinds.z * uEarthen * touches);
       kelvin = balanced(n.y, open, watts + star, holds, uGroundNow.x);
       if (finish == ${FINISH.soil}) {
         // The soil against a wall is warm at the wall and as cold as the land at its foot.

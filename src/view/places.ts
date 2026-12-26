@@ -22,10 +22,12 @@ export interface Place {
   readonly heading: number;
   /** Seconds that they spend here. */
   readonly staySeconds: number;
+  /** Rows of the rafts that ever lie below this place. While none is there, nobody goes. */
+  readonly rafts?: readonly number[];
 }
 
 /** Seconds that people spend behind a door, at a stone, at work on something, and anywhere else. */
-const STAY = { inside: 60, stone: 40, work: 60, other: 20 };
+const STAY = { inside: 60, stone: 40, work: 60, rail: 90, other: 20 };
 /** Foot and top of the stair of a ship, and a place behind its door, in the space of the ship. */
 const SHIP_STAIR = [
   [1.84, 0.1, 3.7],
@@ -70,6 +72,9 @@ export class Places {
 
   /** The place of a goal. `mends` is set for whoever works on a building from outside. */
   of(goal: Goal, person: number, mends = false): Place | null {
+    // At sea, the evening and the dead lead to the same place: the rail before the open water.
+    if (this.plan.rail && 'stone' in goal) return this.atRail(goal.stone);
+    if (this.plan.rail && 'place' in goal && goal.place === 'square') return this.atRail(person);
     const key =
       'structure' in goal
         ? `${mends ? 'mend' : 'structure'} ${goal.structure}`
@@ -102,6 +107,20 @@ export class Places {
   ): number[] {
     this.net ??= new Net(waysOf(this.plan.placements, this.plan.paths));
     return this.net.between(from, to, isThere) ?? wayBetween(from, to);
+  }
+
+  /** A place at the rail of the outermost raft. Everybody has a usual one. */
+  private atRail(person: number): Place | null {
+    const { rail = [] } = this.plan;
+    if (rail.length === 0) return null;
+    const row = new RandomStream('rail', person).integer(0, rail.length - 1);
+    const key = `rail ${row}`;
+    const known = this.known.get(key);
+    if (known) return known;
+    const { path, heading, rafts } = rail[row]!;
+    const place = { key, path, passage: null, heading, staySeconds: STAY.rail, rafts };
+    this.known.set(key, place);
+    return place;
   }
 
   private building(structure: number, key: string, mends: boolean): Place | null {
