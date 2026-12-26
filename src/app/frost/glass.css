@@ -107,7 +107,8 @@
   position: fixed;
   left: 0;
   top: 0;
-  overflow: hidden;
+  /* Unlike `hidden`, this cannot be scrolled by a key that gets the keyboard beyond the edge. */
+  overflow: clip;
   will-change: transform, width, height;
 }
 

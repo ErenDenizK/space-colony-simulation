@@ -18,6 +18,8 @@ export type Step =
   | { hover: [x: number, y: number] }
   /** Clicks on a place of the picture, as shares of its width and height. */
   | { point: [x: number, y: number] }
+  /** Clicks on the bare land between the houses. */
+  | { land: true }
   /** Clicks on the largest thing of a kind that is in the picture, wherever that is. */
   | { pick: 'house' | 'machine' | 'person' | 'stone' | 'sky' }
   /** Puts the eye on a place of the way: 0 in orbit, 'rest' on the hill, 1 at the window. */
@@ -78,6 +80,12 @@ const DOINGS: readonly Place[] = [
     query: town('mars', 3, 88),
     backdrop: 'mars-large',
     steps: [...ON_THE_HILL, { pick: 'house' }, { wait: 1000 }],
+  },
+  {
+    name: 'land',
+    query: YOUNG,
+    backdrop: 'mars-young',
+    steps: [...ON_THE_HILL, { land: true }, { wait: 1000 }],
   },
   {
     name: 'open-hands',
@@ -159,12 +167,15 @@ const FILMS: readonly Place[] = [
     backdrop: 'mars-young',
     steps: ON_THE_HILL,
     film: {
+      // The land comes first, because some faces show their tools only there.
       acts: [
-        { at: 1, step: { click: '[data-open="hands"]' } },
-        { at: 14, step: { click: '[data-open="eyes"]' } },
-        { at: 26, step: { press: 'Escape' } },
+        { at: 1, step: { land: true } },
+        { at: 14, step: { click: '[data-open="hands"]' } },
+        { at: 27, step: { click: '[data-open="eyes"]' } },
+        { at: 39, step: { press: 'Escape' } },
+        { at: 42, step: { press: 'Escape' } },
       ],
-      frames: 36,
+      frames: 52,
       every: 34,
     },
   },

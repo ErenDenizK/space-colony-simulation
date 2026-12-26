@@ -5,12 +5,15 @@
  * Its box is moved by springs. So it can be sent elsewhere, filled with something else, or closed at
  * any moment, and it goes on from where it is. Its content never stretches with it: the old words
  * fade while the new ones come up, and both keep their size.
+ *
+ * It can be fastened to a point that moves, such as a house while the eye turns. The springs then
+ * work beside that point, so it follows without a delay even while it is still opening.
  */
 
 import { make } from '../dom.ts';
 import { CLOSING, OPENING, Spring, type Feel } from './spring.ts';
 
-/** Where a pane grows from and goes back to, in pixels of the window. */
+/** Where a pane grows from and goes back to, in pixels from the point that it is fastened to. */
 export interface Origin {
   readonly x: number;
   readonly y: number;
@@ -28,13 +31,14 @@ export interface Hold {
 }
 
 export interface Place extends Hold {
-  /** Where that part of the pane stands in the window. */
+  /** Where that part of the pane stands, from the point that it is fastened to. */
   readonly left: number;
   readonly top: number;
 }
 
-/** Milliseconds in which old words fade. The new ones come while they do. */
-const FADE = 130;
+/** Milliseconds in which old words fade, and after which the new ones come up. */
+const FADE = 100;
+const NEXT = 70;
 
 export class Pane {
   readonly node: HTMLElement;
@@ -46,9 +50,16 @@ export class Pane {
   private content: HTMLElement | null = null;
   private place: Place = { left: 0, top: 0, x: 0.5, y: 0.5 };
   private origin: Origin = { x: 0, y: 0 };
+  /** The point of the window that everything else is measured from. */
+  private readonly point = { x: 0, y: 0 };
+  /** Whether that point has moved since the last picture. */
+  private isCarried = false;
   private readonly watch: ResizeObserver;
-  private size = { width: 0, height: 0 };
+  /** What it will measure once it rests. */
+  size = { width: 0, height: 0 };
   isOpen = false;
+  /** Seconds that it still waits before it opens, so that several can follow each other. */
+  private wait = 0;
   /** With less motion, it is where it should be at once, and only fades. */
   private readonly calm: boolean;
 
@@ -67,9 +78,14 @@ export class Pane {
     if (old) {
       this.watch.unobserve(old);
       old.inert = true;
-      old.animate([{ opacity: 1 }, { opacity: 0 }], { duration: FADE, fill: 'forwards' });
-      setTimeout(() => old.remove(), FADE + 40);
+      const fading = old.animate([{ opacity: 1 }, { opacity: 0 }], {
+        duration: FADE,
+        fill: 'forwards',
+      });
+      fading.onfinish = () => old.remove();
     }
+    // Somebody who changes their mind quickly gets back what is still on its way out.
+    for (const fading of content.getAnimations()) fading.cancel();
     this.content = content;
     content.classList.add('pane-content');
     content.inert = false;
@@ -80,7 +96,7 @@ export class Pane {
           { opacity: 0, transform: 'translateY(4px)' },
           { opacity: 1, transform: 'none' },
         ],
-        { duration: 220, delay: 60, fill: 'backwards', easing: 'cubic-bezier(0.2, 0, 0, 1)' },
+        { duration: 200, delay: NEXT, fill: 'backwards', easing: 'cubic-bezier(0.2, 0, 0, 1)' },
       );
     this.watch.observe(content);
     this.measure();
@@ -94,8 +110,8 @@ export class Pane {
     if (this.isOpen) this.aim(OPENING);
   }
 
-  /** Grows out of an origin to its place. */
-  open(origin: Origin, place: Place): void {
+  /** Grows out of an origin to its place, after `delay` seconds. */
+  open(origin: Origin, place: Place, delay = 0): void {
     this.origin = origin;
     this.place = place;
     if (!this.isOpen && this.shown.value < 0.02) {
@@ -104,6 +120,13 @@ export class Pane {
       this.y.jump(origin.y);
       this.width.jump(width);
       this.height.jump(height);
+      this.wait = this.calm ? 0 : delay;
+      // The glass comes first, and then the words on it, so that none is seen cut in half.
+      this.content?.animate([{ opacity: 0 }, { opacity: 1 }], {
+        duration: 180,
+        delay: delay * 1000 + NEXT,
+        fill: 'backwards',
+      });
     }
     this.isOpen = true;
     this.node.inert = false;
@@ -118,6 +141,7 @@ export class Pane {
     if (!this.isOpen) return;
     this.origin = origin;
     this.isOpen = false;
+    this.wait = 0;
     this.node.inert = true;
     this.node.classList.remove('open');
     const { x, y, width = 0, height = 0 } = origin;
@@ -128,28 +152,48 @@ export class Pane {
     this.shown.aim(0, { seconds: 0.24, damping: 1 });
   }
 
-  /**
-   * Follows something that moves, such as a house while the eye turns. While it is still opening,
-   * the spring leads it there. Then it holds on to the thing without a delay.
-   */
-  follow(place: Place): void {
-    const wasThere = this.x.rests && this.y.rests;
-    this.place = place;
-    if (!this.isOpen) return;
-    const [x, y] = this.middle();
-    if (wasThere) {
-      this.x.jump(x);
-      this.y.jump(y);
-    } else {
-      this.x.aim(x);
-      this.y.aim(y);
-    }
+  /** Whether nothing of it can be seen any more. */
+  get isGone(): boolean {
+    return !this.isOpen && this.shown.rests;
   }
 
+  /** How much of its width it has, from 0 to 1. */
+  get openness(): number {
+    return this.size.width > 0 ? Math.min(1, this.width.value / this.size.width) : 0;
+  }
+
+  /** Goes somewhere else beside the point that it is fastened to. Runs as often as one likes. */
+  moveTo(place: Place): void {
+    const { left, top, x, y } = this.place;
+    if (left === place.left && top === place.top && x === place.x && y === place.y) return;
+    this.place = place;
+    if (this.isOpen) this.aim(OPENING);
+  }
+
+  /** Is somewhere else at once, because a hand pulls it there. */
+  pullTo(place: Place): void {
+    this.place = place;
+    const [x, y] = this.middle();
+    this.x.jump(x);
+    this.y.jump(y);
+    this.draw();
+  }
+
+  /** Moves the point that it is fastened to. The pane comes along at once. */
+  carry(x: number, y: number): void {
+    const { point } = this;
+    if (point.x === x && point.y === y) return;
+    point.x = x;
+    point.y = y;
+    this.isCarried = true;
+    this.draw();
+  }
+
+  /** Whole pixels at the end of every way, so that no letter and no edge comes to rest blurred. */
   private middle(): [number, number] {
     const { left, top, x, y } = this.place;
     const { width, height } = this.size;
-    return [left + (0.5 - x) * width, top + (0.5 - y) * height];
+    return [Math.round(left - x * width) + width / 2, Math.round(top - y * height) + height / 2];
   }
 
   private aim(feel: Feel): void {
@@ -168,13 +212,20 @@ export class Pane {
     for (const spring of [this.x, this.y, this.width, this.height]) spring.jump(spring.goal);
   }
 
-  /** Lets time pass. Returns whether it still moves, so that the picture behind it is drawn. */
+  /** Lets time pass. Returns whether it still moves. */
   advance(seconds: number): boolean {
+    if (this.wait > 0) {
+      this.wait -= seconds;
+      return true;
+    }
     const moved = [this.x, this.y, this.width, this.height]
       .map((spring) => spring.advance(seconds, 0.2))
       .includes(true);
     const faded = this.shown.advance(seconds, 0.004);
-    if (moved || faded) this.draw();
+    // The first picture after the point has come to rest puts everything on whole pixels.
+    const settles = this.isCarried;
+    this.isCarried = false;
+    if (moved || faded || settles) this.draw();
     return moved || faded;
   }
 
@@ -187,8 +238,10 @@ export class Pane {
     style.opacity = String(shown);
     style.width = `${width.toFixed(1)}px`;
     style.height = `${height.toFixed(1)}px`;
-    const left = this.x.value - width / 2;
-    const top = this.y.value - height / 2;
-    style.transform = `translate(${left.toFixed(1)}px, ${top.toFixed(1)}px)`;
+    const rests = !this.isCarried && this.x.rests && this.y.rests;
+    const exact = (value: number): number => (rests ? Math.round(value) : Number(value.toFixed(2)));
+    const left = exact(this.point.x + this.x.value - width / 2);
+    const top = exact(this.point.y + this.y.value - height / 2);
+    style.transform = `translate(${left}px, ${top}px)`;
   }
 }
