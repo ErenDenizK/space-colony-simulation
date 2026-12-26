@@ -366,6 +366,9 @@ float cloudSlopes(vec3 from, vec3 ray, float t0, float t1) {
   return slopes;
 }
 
+/** Meters after which the lumps of far clouds repeat. */
+const float LUMPS = 2900.0;
+
 /**
  * A cloud turns opaque within a few dozen meters, and a step is several times as long. If each step
  * had the density of one place, the near side of the cloud would lie on a few flat slices, and its
@@ -439,7 +442,15 @@ Cloud marchCloud(vec3 from, vec3 ray, float t0, float t1, float cosine) {
     // At a flat angle they lie closer together than pixels do.
     float flat_ = max(abs(dot(ray, up)), 0.04);
     float torn = textureLod(uNoise, (p + uDrift * 1.3) / 690.0, log2(max(t / (2900.0 * flat_), 1.0))).b;
-    torn = mix(0.5, torn, 1.0 - smoothstep(4000.0, 14000.0, t));
+    // From afar and near the horizon nothing is left of them. The eye sees the side of the cloud there,
+    // so larger lumps take their place. They tear its rim and give it a lit side.
+    float distant = smoothstep(4000.0, 14000.0, t);
+    torn = mix(0.5, torn, 1.0 - distant);
+    float aside = max(distant, 1.0 - smoothstep(0.15, 0.45, flat_)) * (1.0 - high);
+    vec3 lump = (p + uDrift * 1.3) / LUMPS;
+    float fine = log2(max(t / (LUMPS * 2.5), 1.0));
+    float lumps = aside > 0.0 ? textureLod(uNoise, lump, fine).b : 0.5;
+    thick *= mix(1.0, smoothstep(0.36, 0.6, lumps) * 1.6, aside);
     thick *= 0.25 + 1.5 * torn;
     float kept = exp(-thick);
     float height = r - uRadius;
@@ -458,10 +469,15 @@ Cloud marchCloud(vec3 from, vec3 ray, float t0, float t1, float cosine) {
       shade *= uCloud.y * reach * 0.8;
     }
     vec3 direct = uStarLight * starlightAt(height, sine);
+    float body = 1.0;
+    if (aside > 0.0 && cloud.kept * (1.0 - kept) > 0.03) {
+      float starward = textureLod(uNoise, lump + uStarDirection * 0.06, fine).b;
+      body = mix(1.0, clamp(1.0 + 3.0 * (lumps - starward) + 1.2 * (lumps - 0.5), 0.45, 1.45), aside);
+    }
     // Two terms stand for light that crossed the cloud once and light that bounced around in it.
-    vec3 lit = direct * slopes * (0.8 + 0.4 * torn) * (phase * exp(-shade) + soft * bounced * exp(-shade * 0.22));
+    vec3 lit = direct * slopes * body * (0.8 + 0.4 * torn) * (phase * exp(-shade) + soft * bounced * exp(-shade * 0.22));
     float h = clamp((height - uCloud.z) / (uCloud.w - uCloud.z), 0.0, 1.0);
-    vec3 around = uStarLight * skyAt(height, sine) / PI * (0.45 + 0.75 * h) + uNight * (0.5 + 0.7 * h);
+    vec3 around = body * uStarLight * skyAt(height, sine) / PI * (0.45 + 0.75 * h) + uNight * (0.5 + 0.7 * h);
     // Lamps shine into the clouds above the town, so it can be found under a closed deck. Whoever
     // stands below sees little of that, or a brown ceiling would take the place of the blue night.
     vec3 gap = p - townAt;
