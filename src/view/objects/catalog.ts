@@ -2,9 +2,9 @@
 
 import type { StructureKind } from '../../core/colony/types.ts';
 import { spoilHeap } from '../lookout.ts';
-import { deckLamp, RACK_VARIANTS, skiff, SKIFF_VARIANTS, weedRack } from './deck-things.ts';
+import { breakwater, deckLamp, RACK_VARIANTS, raftEdge, skiff, SKIFF_VARIANTS, weedRack } from './deck-things.ts';
 import { HOUSES } from './homes.ts';
-import { designedModel } from './library.ts';
+import { designedModel, versionsOf } from './library.ts';
 import type { ObjectModel } from './model.ts';
 import { RACK_STEPS } from './racks.ts';
 import { namePlate, PLATE_VARIANTS } from './name-plates.ts';
@@ -38,6 +38,8 @@ export type SceneryKind =
   | 'skiff'
   | 'weed-rack'
   | 'deck-lamp'
+  | 'raft-edge'
+  | 'breakwater'
   | 'ship-hull'
   | 'name-plate';
 export type ObjectKind = StructureKind | SceneryKind;
@@ -63,6 +65,11 @@ const designed = (...ids: string[]): CatalogEntry => ({
     return model;
   },
 });
+/** A design once it is made, called `name` and a number, and until then a plain version. */
+const designedOr = (name: string, plainly: CatalogEntry): CatalogEntry => {
+  const ids = versionsOf(name);
+  return ids.length > 0 ? designed(...ids) : plainly;
+};
 const [LONG, SHORT, REEFED] = ['solar-field-0', 'solar-field-1', 'solar-field-2'] as const;
 
 export const CATALOG: Record<ObjectKind, CatalogEntry> = {
@@ -108,11 +115,14 @@ export const CATALOG: Record<ObjectKind, CatalogEntry> = {
   stone: plain(standIns.stone, standIns.STONE_VARIANTS),
   // What a town at sea stands on.
   raft: { variants: RAFT_VARIANTS, create: raft },
-  'raft-link': { variants: 3, create: raftLink },
-  'raft-stand': { variants: 1, create: raftStand },
-  skiff: { variants: SKIFF_VARIANTS, create: skiff },
-  'weed-rack': { variants: RACK_VARIANTS, create: weedRack },
-  'deck-lamp': { variants: 1, create: deckLamp },
+  'raft-link': designedOr('raft-link', { variants: 3, create: raftLink }),
+  'raft-stand': designedOr('raft-stand', { variants: 1, create: raftStand }),
+  skiff: designedOr('skiff', { variants: SKIFF_VARIANTS, create: skiff }),
+  'weed-rack': designedOr('weed-rack', { variants: RACK_VARIANTS, create: weedRack }),
+  // The first one at a bridge, and the second one at an outer corner of the town.
+  'deck-lamp': designedOr('lantern-mast', { variants: 1, create: deckLamp }),
+  'raft-edge': designedOr('raft-edge', { variants: 4, create: raftEdge }),
+  breakwater: designedOr('breakwater', { variants: 1, create: breakwater }),
   'ship-hull': { variants: HULL_SLICES + 1, create: shipHull },
   'name-plate': { variants: PLATE_VARIANTS, create: namePlate },
   // On soil, on ice, and on a deck.

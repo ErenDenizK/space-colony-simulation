@@ -1,0 +1,97 @@
+/** Where a bridge and its joints touch the two rafts, and how each variant has aged. */
+import { Color, Vector3 } from 'three';
+import { blend, PALETTE, shade } from '../../kit/palette';
+import { RAFT, SEA, type SeaPlace } from '../../kit/sea';
+
+/**
+ * Heights above the still water and distances from the middle of the gap, in meters. Raft A lies
+ * toward -z and raft B toward +z.
+ */
+export const GAP = {
+  deck: RAFT.deck,
+  /** The beam: its top, its underside, its outer face, and its inner face. */
+  beam: RAFT.deck + RAFT.beam.top,
+  under: RAFT.deck + RAFT.beam.bottom,
+  face: RAFT.gap / 2,
+  inner: RAFT.gap / 2 + RAFT.beam.depth,
+  /** The line on which the rail stands, and the posts of the gate. */
+  rail: RAFT.gap / 2 - RAFT.rail.z,
+  post: RAFT.gate.half,
+  /** The pipe that carries the side of a raft: its middle and its radius. */
+  pipe: { y: RAFT.deck + RAFT.pipe.y, z: RAFT.gap / 2 - RAFT.pipe.z, radius: RAFT.pipe.radius },
+} as const;
+
+/** People step on the bridge at this height. The page lets them walk at 2.32 m. */
+export const FLOOR = 2.335;
+/** A joint lies on each side of the bridge, this far from its middle. */
+export const JOINT = { x: 8.6, y: 1.2 } as const;
+
+/** Between two rafts, the wind blows along the lane more than across it. */
+export const LANE: SeaPlace = { water: 0, windward: new Vector3(0.8, 0, 0.6), spray: 0.45 };
+
+/** Fat from the sea, dark with worn steel. */
+export const GREASE = shade(blend(PALETTE.accent, PALETTE.woodDark, 0.6), 0.3);
+/** The arms and sleeves were the legs of the ship, and still wear its paint. */
+export const SHIP_PAINT = blend(PALETTE.shell, PALETTE.steel, 0.25);
+/** Steel that slides stays bare under its grease. */
+export const BARE = shade(blend(PALETTE.steel, PALETTE.shellInside, 0.3), 1.05);
+
+export interface Age {
+  rope: Color;
+  board: Color;
+  /** Boards that somebody replaced with split bamboo, by their number from raft A. */
+  bamboo: readonly number[];
+  /** Places that are only covered by a loose board. */
+  covered?: number;
+  /** The side on which bamboo splints hold a cracked beam. */
+  splinted?: -1 | 1;
+  /** The side on which the sleeve has cracked and is wound with rope from end to end. */
+  wound?: -1 | 1;
+  /** The side on which a wheel is turned from wood, because the first one broke. */
+  woodenWheel?: -1 | 1;
+  /** Cloth where hands or posts wear the ropes. */
+  cloth: boolean;
+  /** Where somebody leaves the pot of grease. */
+  pot: boolean;
+  /** Turns of rope around each sleeve. */
+  turns: number;
+}
+
+export const AGES: readonly [Age, Age, Age, Age] = [
+  {
+    rope: SEA.rope,
+    board: shade(blend(SEA.board, PALETTE.ballast, 0.34), 1.12),
+    bamboo: [],
+    cloth: false,
+    pot: true,
+    turns: 5,
+  },
+  {
+    rope: blend(SEA.rope, SEA.oldRope, 0.45),
+    board: blend(SEA.board, PALETTE.steel, 0.3),
+    bamboo: [3, 4, 9],
+    woodenWheel: 1,
+    cloth: true,
+    pot: true,
+    turns: 6,
+  },
+  {
+    rope: SEA.oldRope,
+    board: blend(SEA.board, PALETTE.steel, 0.52),
+    bamboo: [1, 10],
+    covered: 6,
+    splinted: 1,
+    wound: 1,
+    cloth: true,
+    pot: false,
+    turns: 6,
+  },
+  {
+    rope: blend(SEA.rope, SEA.oldRope, 0.7),
+    board: blend(SEA.board, PALETTE.steel, 0.4),
+    bamboo: [2, 5],
+    cloth: true,
+    pot: false,
+    turns: 6,
+  },
+];
