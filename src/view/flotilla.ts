@@ -3,7 +3,7 @@
 import { Vector3 } from 'three';
 import { cellAt, placeOf } from '../core/colony/honeycomb.ts';
 import { smoothstep } from '../core/math.ts';
-import { anchorAt, isAfloat, SINKING_DAYS, type Fleet } from './afloat.ts';
+import { airFrom, anchorAt, isAfloat, SINKING_DAYS, type Fleet } from './afloat.ts';
 import { Moorings, type Berth } from './berth.ts';
 import { DECK_HEIGHT } from './objects/rafts.ts';
 import { openSides, RimSpray } from './rim-spray.ts';
@@ -35,6 +35,8 @@ export class Flotilla {
   readonly decks: [number, number];
   /** One bit for each cell in which a raft lies. */
   readonly cells = new Uint32Array(4);
+  /** For `uSinking`: where a raft goes down, and how much air rises from it. */
+  readonly sinking: [number, number, number] = [0, 0, 0];
   readonly shelter: Shelter;
   readonly spray = new RimSpray();
   /** Where the ship lies on the day that is shown. */
@@ -88,11 +90,16 @@ export class Flotilla {
         this.cells[at >> 5]! |= 1 << (at & 31);
       }
     }
+    this.sinking[2] = 0;
+    for (const { x, z, until } of rafts) {
+      const air = airFrom(until, day);
+      if (air > this.sinking[2]) this.sinking.splice(0, 3, x, z, air);
+    }
     this.berth = this.moorings.on(day);
     this.riders = [this.anchor, ...this.rafts];
     if (this.berth) this.riders.unshift(this.shipIn(this.berth, afloat));
-    for (const { cell, x, z, from, until } of this.fleet.marks) {
-      if (day < from || day >= until) continue;
+    for (const { cell, x, z, since, until } of this.fleet.marks) {
+      if (day < since || day >= until) continue;
       const rows = rowsBefore(afloat, x, z, this.wind);
       this.riders.unshift({ cell, x, z, rows, until: Infinity, free: [0, 0], isSmall: true });
     }

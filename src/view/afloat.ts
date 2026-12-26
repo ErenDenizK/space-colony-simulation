@@ -129,6 +129,8 @@ export interface Fleet {
 export interface Mark extends RaftLife {
   /** The raft from which somebody tends its light. */
   tended: number;
+  /** The day on which nothing but open water is left there. */
+  since: number;
 }
 
 /** A bench on a deck, and the days on which it is there. */
@@ -332,8 +334,8 @@ function linksOf(
     for (let side = 0; side < 3; side += 1) {
       for (const other of byCell.get(neighbors(raft.cell)[side]!) ?? []) {
         const from = Math.max(raft.from, other.from);
-        const until = Math.min(raft.until, other.until);
-        if (from >= until) continue;
+        if (from >= Math.min(raft.until, other.until)) continue;
+        const until = Math.min(raft.until, other.until) + TORN_DAYS;
         const [x, z] = [(raft.x + other.x) / 2, (raft.z + other.z) / 2];
         links.push({
           kind: 'raft-link',
@@ -366,6 +368,12 @@ export function sunkAt(until: number, day: number): { depth: number; lean: numbe
     depth: SINKS_METERS * Math.min(1.4, 0.12 * smoothstep(0, 0.4, share) + 0.9 * share ** 4),
     lean: SINKS_LEAN * smoothstep(0, 0.62, share),
   };
+}
+
+/** How much air rises from a raft that goes down, from 0 to 1. Some of it comes later than the raft goes. */
+export function airFrom(until: number, day: number): number {
+  const share = (day - until) / SINKING_DAYS;
+  return smoothstep(0.1, 0.55, share) * smoothstep(1.7, 0.95, share);
 }
 
 /**
@@ -414,6 +422,9 @@ export function overlook(
   };
 }
 
+/** Days for which the bridges to a raft that sinks still hold, so that its people get off. */
+export const TORN_DAYS = 22;
+
 /** Days after which people have anchored a buoy where a raft has gone down. */
 const MARKED_DAYS = SINKING_DAYS + 30;
 /** From the middle of the gap toward the open sea, from where the boats come, in meters. */
@@ -442,7 +453,7 @@ export function marksOf(rafts: readonly RaftLife[]): Mark[] {
       {
         ...raft,
         ...{ x: raft.x * (1 + MARK_OUT / far), z: raft.z * (1 + MARK_OUT / far) },
-        ...{ from, until, tended: host.id },
+        ...{ from, until, tended: host.id, since: raft.until + SINKING_DAYS },
       },
     ];
   });
@@ -489,7 +500,7 @@ function anchorOf(
       const [atX, atZ] = [x + gate.x, z + gate.z];
       return {
         ...{ kind: 'spar-walk', variant: 0, structure: null, x: atX, y: level(atX, atZ), z: atZ },
-        ...{ heading, scale: 1, from, until },
+        ...{ heading, scale: 1, from, until: until + TORN_DAYS },
       };
     });
   return [watch, ...ways];

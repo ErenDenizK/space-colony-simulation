@@ -11,6 +11,7 @@ import { CELLS } from './riding.ts';
 export const WASH = /* glsl */ `
 ${CELLS}
 uniform uvec4 uRafts; // one bit for each cell in which a raft lies
+uniform vec3 uSinking; // x and z of a raft that goes down, and how much air rises from it
 /** Whether a raft lies in a cell. */
 bool isRaft(vec2 steps) {
   if (max(abs(steps.x), abs(steps.y)) > ${(RIDE_RINGS + 0.5).toFixed(1)}) return false;
@@ -54,6 +55,13 @@ vec3 nearestSide(vec2 at) {
  * its way down between them.
  */
 float washed(vec2 at, float lift, float foot, inout Shore shore) {
+  float sunk = length(at - uSinking.xy);
+  if (uSinking.z > 0.0 && sunk < 44.0) {
+    // The air of its floats boils up in patches, which join where the raft has gone.
+    float boils = noiseAt(vec3(at.x / 13.0, uCaps.w * 6.0, at.y / 13.0), foot / 13.0).g;
+    float air = uSinking.z * smoothstep(36.0, 13.0, sunk + 20.0 * (boils - 0.5));
+    shore.foam = max(shore.foam, 0.9 * netOf(at, air * mix(0.45, 1.0, smoothstep(0.35, 0.65, boils)), 1.1, 0.71, foot));
+  }
   vec3 side = nearestSide(at);
   float off = side.z + 0.25;
   if (off > 24.0) return 1.0;

@@ -376,4 +376,40 @@ describe('a raft that goes down', () => {
     }
     expect(before).toBeGreaterThan(12);
   });
+
+  const { state } = runColony(createExperiment(undine, 1, {}, 90));
+  const { placements } = planSettlement(state.structures, flat, 'sea', FRONT, 'undine');
+  const [lost] = state.structures.filter(
+    ({ kind, sunkDay }) => kind === 'raft' && sunkDay !== null,
+  );
+  const sunkDay = lost!.sunkDay!;
+  const middle = placeOfCell(placeOf(lost!.cell!), FRONT);
+
+  it('keeps its bridges for as long as its deck is above the water', () => {
+    const ends = placements
+      .filter(({ kind, x, z }) => {
+        return kind === 'raft-link' && Math.hypot(x - middle.x, z - middle.z) < RAFT_HALF + 5;
+      })
+      .map(({ until }) => until!);
+    expect(ends.length).toBeGreaterThan(2);
+    for (const until of ends) {
+      const { depth } = sunkAt(sunkDay, until);
+      expect(until).toBeGreaterThan(sunkDay + 10);
+      expect(depth).toBeLessThan(DECK_HEIGHT);
+    }
+  });
+
+  it('leaves wreckage in the gap, on the side to which the wind blows, and people take it out', () => {
+    const wind = windAtSea(FRONT);
+    const pieces = placements.filter(({ kind }) => kind === 'flotsam');
+    expect(pieces.length).toBeGreaterThan(4);
+    for (const { x, z, from, until } of pieces) {
+      expect(cellAt(...nearestCell(x, z, FRONT))).toBe(lost!.cell);
+      expect((x - middle.x) * Math.sin(wind) + (z - middle.z) * Math.cos(wind)).toBeGreaterThan(0);
+      // Until then, the raft itself lies in this cell and would take them down with it.
+      expect(from).toBeGreaterThanOrEqual(sunkDay + SINKING_DAYS);
+      expect(until! - from!).toBeLessThan(500);
+    }
+    expect(new Set(pieces.map(({ until }) => until)).size).toBe(pieces.length);
+  });
 });

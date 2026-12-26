@@ -935,7 +935,7 @@ precision highp float;
 uniform vec4 uPoolArea;
 in vec2 corner;
 in vec4 spot; // x, z, heading, reach
-in vec4 light; // color, height of the window; or width, depth, share of open sky, -1 for shade; or color, -2 for a beacon
+in vec4 light; // color, height of the window; or width, depth, share of open sky, -1 for shade; or color, -2 for a beacon, or below -3 by its height for a lamp that shines down
 out vec2 vAt;
 flat out vec4 vLight;
 flat out float vReach;
@@ -958,6 +958,12 @@ flat in vec4 vLight;
 flat in float vReach;
 layout(location = 0) out vec4 outColor;
 void main() {
+  if (vLight.a < -3.0) {
+    float high = -3.0 - vLight.a;
+    float way = dot(vAt, vAt) + high * high;
+    outColor = vec4(vLight.rgb * high * high / (way * way) * (1.0 - smoothstep(0.6, 1.0, length(vAt) / vReach)), 0.0);
+    return;
+  }
   if (vLight.a < -1.5) {
     // A beacon shines to all sides. Its light is softened, so that no hard spot lies under it.
     float all = dot(vAt, vAt);

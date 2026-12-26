@@ -699,6 +699,7 @@ export class Stage {
       uLay: value<Texture | null>(null),
       uRide: value(new Float32Array(RIDE_CELLS * 4)),
       uRafts: value(new Uint32Array(4)),
+      uSinking: value([0, 0, 0]),
       uAfloat: value(ASHORE),
       uDecks: value(NO_DECKS),
       uLayHalf: value(0),
@@ -1671,6 +1672,7 @@ export class Stage {
     flotilla.ride(this.airOver(town).water?.moment ?? null);
     shared.uRide!.value = flotilla.planes;
     shared.uRafts!.value = flotilla.cells;
+    shared.uSinking!.value = flotilla.sinking;
     this.renderer.initTexture(flotilla.shelter.texture);
   }
 

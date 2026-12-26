@@ -1015,7 +1015,7 @@ function planOnRafts(
     level,
     (structure) => roomOnDeck(structure.kind, versionOf(structure, homes)),
   );
-  placements.push(...keptOnDecks(structures, fleet.rafts, front, fleet.corner, level));
+  placements.push(...keptOnDecks(structures, fleet, level));
   const days = names.map(({ day }) => day);
   placements.push(...namesOnRail(days, front, fleet.corner, level));
   const { paths, rail, crossed } = planDeckWays(
