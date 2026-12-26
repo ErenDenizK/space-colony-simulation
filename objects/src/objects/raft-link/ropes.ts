@@ -13,7 +13,7 @@ import {
   tube,
 } from '../../kit/sea';
 import { type Paint, type PartBin, softBox } from '../../kit/shapes';
-import { boltHead, v3, windings, wrap } from './forms';
+import { addWindings, boltHead, v3, wrap } from './forms';
 import { type Age, GAP, LANE } from './layout';
 
 /** Ropes to hold on to: heights above the deck, radii, and how far they hang in the middle. */
@@ -36,19 +36,16 @@ export const handLine = (side: number, hand: Hand): Vector3[] =>
 export function addKnot(parts: PartBin, side: number, end: number, hand: Hand, age: Age): void {
   const half = hand.radius * 2.9;
   const post = (y: number): Vector3 => v3(side * GAP.post, hand.y + y, end * GAP.rail);
-  parts.add(
-    'rope',
-    windings({
-      from: post(-half),
-      to: post(half),
-      half: [POST_RADIUS, POST_RADIUS],
-      first: v3(1, 0, 0),
-      turns: hand.radius > 0.015 ? 3 : 2,
-      thick: hand.radius * 1.9,
-      sides: 8,
-    }),
-    age.rope,
-  );
+  addWindings(parts, {
+    from: post(-half),
+    to: post(half),
+    half: [POST_RADIUS, POST_RADIUS],
+    first: v3(1, 0, 0),
+    turns: hand.radius > 0.015 ? 3 : 2,
+    thick: hand.radius * 1.9,
+    sides: 8,
+    color: age.rope,
+  });
   const start = v3(side * (GAP.post + POST_RADIUS + hand.radius), hand.y - 0.02, end * GAP.rail);
   const tail = [
     start,
@@ -62,7 +59,7 @@ export function addKnot(parts: PartBin, side: number, end: number, hand: Hand, a
 function knot(parts: PartBin, at: Vector3, radius: number, color: Age['rope']): void {
   const path = [-1, 0, 1].map((t) => at.clone().add(v3(0, t * radius * 1.5, 0)));
   const girth = (t: number): number => radius * (t > 0.1 && t < 0.9 ? 1.1 : 0.35);
-  parts.add('rope', tube(path, girth, 5), color);
+  parts.add('rope', tube(path, girth, 4), color);
 }
 
 /** Droppers between the two ropes, so that no child slips through. */
@@ -83,7 +80,7 @@ export function addDroppers(
 /** Cloth around a hand rope, where hands take it first. */
 export function addGrip(parts: PartBin, line: readonly Vector3[], hand: Hand): void {
   const near = resampled(line, 0.05).slice(3, 11);
-  parts.add('cloth', wrap(near, hand.radius), PALETTE.wool);
+  parts.add('cloth', wrap(near, hand.radius), PALETTE.ink);
 }
 
 /** One side of the bridge: both ropes, tied to the posts at both gates. */
@@ -126,7 +123,7 @@ function addCleat(parts: PartBin, { position, along, length = 0.3 }: CleatAt, me
   const horn = [-0.5, -0.25, 0, 0.25, 0.5].map((a) => at(a, 0.19 + 0.28 * a * a));
   parts.add(
     'cast',
-    tube(horn, (t) => length * 0.062 * (1 - 0.5 * (2 * t - 1) ** 4), 8),
+    tube(horn, (t) => length * 0.062 * (1 - 0.5 * (2 * t - 1) ** 4), 6),
     metal,
   );
   for (const side of [-1, 1])
@@ -169,7 +166,7 @@ export function addTie(
   ends.forEach((where, i) => {
     const edge = (i === 0 ? first : last)[0]!;
     addCleat(fixed, where, metal);
-    const hitch = resampled(cleatHitch(where, TIE * 0.9, edge), TIE * 3.6);
+    const hitch = resampled(cleatHitch(where, TIE * 0.9, edge), TIE * 5.4);
     fixed.add('rope', tube(hitch, TIE, 5), age.rope);
     const bend = smooth(i === 0 ? first : last, 5).slice(2);
     fixed.add('cloth', wrap(bend, TIE), age.cloth ? PALETTE.ink : PALETTE.canvas);

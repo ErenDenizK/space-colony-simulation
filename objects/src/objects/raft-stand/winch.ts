@@ -1,14 +1,15 @@
 /**
- * The winch below the landing. Whoever hauls turns the star of poles. A band brakes the drum, and what
- * pulls the band tight is a bucket of sea water on a lever: when the sea pulls harder than the bucket,
- * the drum gives way instead of the raft.
+ * The winch below the landing. The line takes three turns around a barrel on the deck, which holds the
+ * town, and its tail lies on the drum. A band brakes that, and what pulls the band tight is a bucket of sea
+ * water on a lever: when the sea pulls too hard, line runs out instead of the raft going under. Whoever
+ * hauls turns the star of poles, once the trip line has emptied the great cone.
  */
 import { Vector3 } from 'three';
 import { blend, PALETTE, shade } from '../../kit/palette';
 import { castBeam, helix, layRope, oldSteel, SEA, seaworn, tube } from '../../kit/sea';
 import { gridSurface, lerp, loftLoops, type PartBin, smoothstep } from '../../kit/shapes';
-import { bamboo, bind, strut, stud, UP, v3, wheel } from './pieces';
-import { DRUM, LINE, PLACE } from './plan';
+import { bamboo, bind, plate, strut, stud, UP, v3, wheel } from './pieces';
+import { BARREL, DRUM, LINE, PLACE } from './plan';
 
 const metal = seaworn(SEA.magnesium, PLACE);
 const X = v3(1, 0, 0);
@@ -33,7 +34,7 @@ const aroundDrum = (angle: number, radius: number, x: number): Vector3 =>
 
 /** The rope on the drum, turn beside turn. The upper layer ends where the line leaves it. */
 function addWound(parts: PartBin): void {
-  const [sides, rows] = [26, 3];
+  const [sides, rows] = [18, 2];
   const pitch = LINE * 2;
   const long = 2 * (DRUM.half - 0.004);
   const turns = Math.floor(long / pitch);
@@ -65,7 +66,7 @@ function addDrum(parts: PartBin): void {
   const { half, flange, brake } = DRUM;
   const disc = (side: number, outline: [number, number][]): void => {
     const middle = v3(side * half, MID.y, MID.z);
-    parts.add('cast', wheel(outline, middle, v3(side, 0, 0), 36), metal);
+    parts.add('cast', wheel(outline, middle, v3(side, 0, 0), 24), metal);
   };
   const flat: [number, number][] = [
     [0.38, 0],
@@ -78,7 +79,7 @@ function addDrum(parts: PartBin): void {
   ];
   disc(1, [...flat, [brake, 0.03], [brake, 0.155], [brake - 0.03, 0.155], [brake - 0.04, 0.04]]);
   disc(-1, [...flat, [flange - 0.13, 0.03]]);
-  // Six arms on either side carry the rims.
+  // Five arms on either side carry the rims.
   for (const side of [-1, 1]) {
     const x = side * (half + 0.035);
     parts.add(
@@ -111,17 +112,12 @@ function addDrum(parts: PartBin): void {
       ),
       shade(SEA.magnesium, 0.62),
     );
-    for (let i = 0; i < 6; i += 1) {
-      const angle = (i / 6) * Math.PI * 2 + 0.2;
+    for (let i = 0; i < 5; i += 1) {
+      const angle = (i / 5) * Math.PI * 2 + 0.2;
+      const spoke = [aroundDrum(angle, 0.1, x + side * 0.012), aroundDrum(angle, 0.49, x)];
       parts.add(
         'cast',
-        strut(aroundDrum(angle, 0.1, x + side * 0.012), aroundDrum(angle, 0.49, x), {
-          width: 0.085,
-          height: 0.05,
-          taper: 0.75,
-          soften: 0.014,
-          up: X,
-        }),
+        tube(spoke, (t) => lerp(0.042, 0.031, t), 7),
         metal,
       );
     }
@@ -131,7 +127,7 @@ function addDrum(parts: PartBin): void {
 
 /** Teeth on the other rim, and the pawl that falls into them while people rest. */
 function addRatchet(parts: PartBin): void {
-  const count = 26;
+  const count = 22;
   const x = -DRUM.half - 0.046;
   const teeth = Array.from({ length: count * 2 }, (_, i) => {
     const angle = -(Math.floor(i / 2) / count) * Math.PI * 2;
@@ -195,9 +191,8 @@ function addTrestles(parts: PartBin): void {
         strut(foot, v3(x, MID.y - 0.03, MID.z + z * 0.12), { ...leg, up: X }),
         metal,
       );
-      const aside = v3(x + side * 0.03, 0.07, MID.z + z * 1.19);
-      stud(parts, aside, UP, 0.017);
-      stud(parts, aside.clone().setX(x - side * 0.03), UP, 0.017);
+      const aside = v3(x, 0.07, MID.z + z * 1.19);
+      stud(parts, aside, UP, 0.019);
     }
     parts.add(
       'cast',
@@ -212,24 +207,10 @@ function addTrestles(parts: PartBin): void {
         ],
         v3(x, MID.y, MID.z),
         X,
-        16,
+        12,
       ),
       metal,
     );
-    for (const z of [-0.13, 0.13]) {
-      const lug = v3(x, MID.y, MID.z + z);
-      parts.add(
-        'cast',
-        castBeam(lug.clone().add(v3(0, -0.04, 0)), lug.clone().add(v3(0, 0.03, 0)), {
-          width: 0.08,
-          height: 0.1,
-          soften: 0.016,
-          up: X,
-        }),
-        metal,
-      );
-      stud(parts, lug.add(v3(0, 0.028, 0)), UP, 0.016);
-    }
   }
   for (const z of [0.7, -0.84])
     parts.add(
@@ -255,7 +236,7 @@ function addTrestles(parts: PartBin): void {
       ],
       MID,
       X,
-      14,
+      10,
     ),
     oldSteel,
   );
@@ -293,7 +274,7 @@ function addStar(parts: PartBin): void {
       ],
       hub,
       X,
-      18,
+      14,
     ),
     metal,
   );
@@ -302,19 +283,24 @@ function addStar(parts: PartBin): void {
     const spot = (radius: number): Vector3 => aroundDrum(angle, radius, STAR.x);
     const isNew = i === 1;
     const tone = isNew ? blend(PALETTE.wood, PALETTE.canvas, 0.25) : shade(SEA.oldBamboo, 1);
-    bamboo(parts, spot(0.1), spot(STAR.reach), { radius: 0.025, tone, step: 0.26 }, PLACE);
+    bamboo(
+      parts,
+      spot(0.1),
+      spot(STAR.reach),
+      { radius: 0.025, tone, step: 0.36, sides: 6 },
+      PLACE,
+    );
     parts.add(
       'cast',
       wheel(
         [
-          [0.027, 0],
           [0.042, 0],
           [0.036, 0.055],
-          [0.027, 0.06],
+          [0.024, 0.06],
         ],
         spot(0.115),
         spot(1).sub(spot(0)),
-        10,
+        8,
       ),
       metal,
     );
@@ -325,7 +311,7 @@ function addStar(parts: PartBin): void {
       tube(
         [from, from.clone().lerp(to, 0.06), from.clone().lerp(to, 0.94), to],
         (t) => (t < 0.01 || t > 0.99 ? 0.028 : 0.034),
-        10,
+        8,
       ),
       isNew ? SEA.rope : PALETTE.accent,
     );
@@ -465,10 +451,10 @@ function addBucket(parts: PartBin, from: Vector3): void {
   const [top, low] = [from.y - 0.36, 0.13];
   const tall = top - low;
   const outline = (t: number): number => lerp(0.185, 0.21, t) * (1 + 0.05 * Math.sin(Math.PI * t));
-  const loops = Array.from({ length: 8 }, (_, i) => {
-    const t = i / 7;
-    return Array.from({ length: 20 }, (_, k) => {
-      const angle = (k / 20) * Math.PI * 2;
+  const loops = Array.from({ length: 6 }, (_, i) => {
+    const t = i / 5;
+    return Array.from({ length: 16 }, (_, k) => {
+      const angle = (k / 16) * Math.PI * 2;
       // The canvas is pinched where the ropes of its bail run down.
       const pinch = 1 - 0.035 * Math.max(0, Math.cos(angle * 2)) ** 6 * Math.sin(Math.PI * t);
       const r = outline(t) * pinch * (i === 0 ? 0.86 : 1);
@@ -494,7 +480,7 @@ function addBucket(parts: PartBin, from: Vector3): void {
       radius: r,
       turns: 1,
       pitch: 0,
-      steps: 22,
+      steps: 16,
     });
     parts.add('wood', tube(hoop, 0.013, 6), SEA.bamboo);
   }
@@ -506,14 +492,14 @@ function addBucket(parts: PartBin, from: Vector3): void {
       layRope(parts, [hook, rim], { radius: 0.0085, color: SEA.rope });
       bind(
         parts,
-        { center: rim.clone().add(v3(0, -0.01, 0)), axis: UP, radius: 0.014, turns: 3 },
-        { radius: 0.006 },
+        { center: rim.clone().add(v3(0, -0.01, 0)), axis: UP, radius: 0.014, turns: 1 },
+        { radius: 0.0085 },
       );
     }
   bind(
     parts,
-    { center: from.clone().add(v3(0, -0.005, 0)), axis: v3(0, 0, 1), radius: 0.043, turns: 5 },
-    { radius: 0.009 },
+    { center: from.clone().add(v3(0, -0.005, 0)), axis: v3(0, 0, 1), radius: 0.043, turns: 3 },
+    { radius: 0.011 },
   );
 }
 
@@ -558,27 +544,60 @@ function addAxe(parts: PartBin): void {
   );
   for (const y of [1.0, 1.42]) {
     const middle = v3(x, y, z).addScaledVector(lean, 0.035);
-    const loop = Array.from({ length: 19 }, (_, i) => {
-      const angle = (i / 18) * Math.PI * 2;
+    const loop = Array.from({ length: 13 }, (_, i) => {
+      const angle = (i / 12) * Math.PI * 2;
       return middle
         .clone()
         .addScaledVector(lean, Math.cos(angle) * 0.103)
         .addScaledVector(across, Math.sin(angle) * lerp(0.068, 0.03, 0.5 + 0.5 * Math.cos(angle)));
     });
-    for (const up of [-0.007, 0.007])
-      parts.add(
-        'rope',
-        tube(
-          loop.map((p) => p.clone().add(v3(0, up, 0))),
-          0.0065,
-          5,
-        ),
-        SEA.rope,
-      );
+    parts.add('rope', tube(loop, 0.011, 4), SEA.rope);
+  }
+}
+
+/**
+ * The town does not hang on the brake, but on the deck: three turns of the line around a barrel that never
+ * turns. Rope that slips there is paid out by the hand's breadth, and the drum needs to hold only a tail.
+ */
+function addBarrel(parts: PartBin): void {
+  const { center, radius, half } = BARREL;
+  const outline = [
+    [radius + 0.045, -half - 0.01],
+    [radius + 0.04, -half + 0.018],
+    [radius + 0.008, -half + 0.05],
+    [radius, -half + 0.08],
+    [radius, half - 0.08],
+    [radius + 0.008, half - 0.05],
+    [radius + 0.04, half - 0.018],
+    [radius + 0.045, half + 0.01],
+  ] as const;
+  // Rope has polished it.
+  parts.add('cast', wheel(outline, center, X, 20), shade(SEA.magnesium, 1.15));
+  for (const side of [-1, 1]) {
+    const x = side * (half + 0.03);
+    const at = (y: number, z: number): Vector3 => v3(x, y, center.z + z);
+    const round = [-0.9, -0.3, 0.3, 0.9].map((angle) =>
+      at(center.y + Math.cos(angle) * 0.22, Math.sin(angle) * 0.22),
+    );
+    const cheek = [at(0.03, -0.42), ...round, at(0.03, 0.24)];
+    parts.add('cast', plate(cheek, X, 0.055, 0.012), metal);
+    const foot = v3(side * (half + 0.075), 0.022, center.z - 0.09);
+    parts.add(
+      'cast',
+      castBeam(foot.clone().add(v3(0, 0, -0.37)), foot.clone().add(v3(0, 0, 0.36)), {
+        width: 0.15,
+        height: 0.05,
+        soften: 0.014,
+      }),
+      metal,
+    );
+    for (const z of [-0.29, 0.28])
+      stud(parts, foot.clone().add(v3(side * 0.035, 0.025, z)), UP, 0.02);
   }
 }
 
 export function addWinch(parts: PartBin): void {
+  addBarrel(parts);
   addWound(parts);
   addDrum(parts);
   addTrestles(parts);

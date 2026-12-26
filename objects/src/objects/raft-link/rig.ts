@@ -17,7 +17,7 @@ import { PartBin } from '../../kit/shapes';
 /** How much of a movement a place on a rope follows, from 0 to 1. */
 type Share = (position: Vector3) => number;
 
-interface Stiff {
+export interface Stiff {
   parts: PartBin;
   node: Group;
   /** Where the node was when its parts were built, in the space of the object. */

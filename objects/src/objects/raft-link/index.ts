@@ -29,7 +29,7 @@ const overGap = ({ z }: Vector3): number => 1 - smoothstep(0.1, GAP.face, Math.a
 
 /** The steel of one joint. When the rafts lean toward each other, its middle rises. */
 function wholeJoint(rig: Rig, side: number, age: Age, phase: number): Pose {
-  for (const end of [-1, 1]) addBracket(rig.fixed, side, end);
+  for (const end of [-1, 1]) addBracket(rig.fixed, side, end, age);
   const arms = [-1, 1].map((end) => {
     const arm = rig.part('arm', v3(side * JOINT.x, JOINT.y, end * PIN_Z));
     addArm(arm.parts, side, end);
@@ -44,7 +44,7 @@ function wholeJoint(rig: Rig, side: number, age: Age, phase: number): Pose {
       addWinding(sleeve.parts, side, { from, turns: age.turns, radius: 0.017 }, age.rope);
     }
   const sling = rig.ropes(withSleeve);
-  addSling(sling.parts, side, { sag: 0.1, color: age.rope });
+  addSling(sling.parts, side, 0.1, age.rope);
   return (turn) => {
     const lean = SLIDES.arm * Math.sin(turn + phase);
     const slide = SLIDES.sleeve * Math.sin(turn + phase + 1.1);
@@ -56,7 +56,7 @@ function wholeJoint(rig: Rig, side: number, age: Age, phase: number): Pose {
 
 function wholeBridge(rig: Rig, age: Age, random: () => number): Pose {
   const bridge = rig.part('bridge');
-  const wheels = addBridge(rig, bridge.parts, age, [], random);
+  const wheels = addBridge(rig, bridge, age, [], random);
   for (const side of [-1, 1]) {
     addHinge(rig.fixed, side);
     addTrack(rig.fixed, side);
@@ -77,7 +77,7 @@ function looseRopes(rig: Rig, side: number, age: Age): Pose {
   const hand = rig.ropes(overGap);
   addHandRopes(hand.parts, rig.fixed, side, age);
   const tie = rig.ropes(overGap);
-  addTie(tie.parts, rig.fixed, side, age, { sag: 0.34, twice: age.wound === side });
+  addTie(tie.parts, rig.fixed, side, age, { sag: 0.34 });
   return (turn) => {
     hand.bone.position.set(
       0.02 * Math.sin(turn + 0.6),
@@ -90,7 +90,7 @@ function looseRopes(rig: Rig, side: number, age: Age): Pose {
 
 function build(rig: Rig, age: Age, random: () => number): Pose[] {
   const poses = [wholeBridge(rig, age, random)];
-  for (const end of [-1, 1]) addStep(rig.fixed, end, age, random);
+  for (const end of [-1, 1]) addStep(rig, end, age, random);
   for (const side of [-1, 1])
     poses.push(wholeJoint(rig, side, age, side * 0.7), looseRopes(rig, side, age));
   if (age.pot) addPot(rig.fixed, 1);

@@ -3,9 +3,15 @@
 `sea-page.patch` was made on `f4a2d86`. The page has changed since, and six files conflict: `lab.ts`,
 `deck-life.ts`, `flotilla.ts`, `catalog.ts`, `riding.ts`, and `view.ts`. Read it as a plan for the wiring.
 
-One question is open. A skiff rides on the plane of its raft and not on the water beside it, so the sea
-sometimes stands inside it. The cure is in the page: let it follow the long waves, and blend its lines
-over to the raft between 0.9 and 2.25 m.
+The patch also holds what the second version of the things needs. Each part was seen in a page of its own, and the
+three were put together at the end. Types, lint, and 8 tests pass with all of it. Nobody has drawn them together yet.
+
+- A skiff lies on the long waves (`onWater` in `shaders/riding.ts`), and its lines blend over to the raft between 0.9
+  and 2.25 m. Before, the sea stood inside it now and then.
+- A joint tears when the record says that a raft is `broken`, and stays wound with rope after it is mended (`linksOf`
+  in `afloat.ts`). It never cuts anybody off from the first raft.
+- The lantern lights the deck around its foot (`town.ts`).
+- The plain fenders and bollards in `rafts.ts` are gone, because `raft-edge` brings better ones.
 
 Paths are from the root of the repository. The changes outside `objects/` are in `sea-page.patch`.
 
@@ -38,15 +44,15 @@ Paths are from the root of the repository. The changes outside `objects/` are in
 That is all. The page takes the design as soon as ids `<name>-0`, `<name>-1`, ... exist, and the plain
 version until then (`designedOr` in `src/view/objects/catalog.ts`). These names count:
 
-| Name           | Kind in the page | Versions that the page asks for                                   |
-| -------------- | ---------------- | ----------------------------------------------------------------- |
-| `skiff`        | `skiff`          | any number; a random one, and version 1 in the lane               |
-| `weed-rack`    | `weed-rack`      | any number, a random one                                          |
-| `lantern-mast` | `deck-lamp`      | 0 beside each bridge home, 1 at an outer corner                   |
-| `raft-link`    | `raft-link`      | see `raftLink` in `rafts.ts`: the plain one has 3                  |
-| `raft-stand`   | `raft-stand`     | 0                                                                 |
-| `raft-edge`    | `raft-edge`      | 0 fenders, 1 ladder, 2 bollards, 3 line and ring (done)           |
-| `breakwater`   | `breakwater`     | any number: along a row they take turns, 0, 1, 2, ...             |
+| Name           | Kind in the page | Versions that the page asks for                         |
+| -------------- | ---------------- | ------------------------------------------------------- |
+| `skiff`        | `skiff`          | any number; a random one, and version 1 in the lane     |
+| `weed-rack`    | `weed-rack`      | any number, a random one                                |
+| `lantern-mast` | `deck-lamp`      | 0 beside each bridge home, 1 at an outer corner         |
+| `raft-link`    | `raft-link`      | 0 and 1 whole, 2 mended, 3 torn                         |
+| `raft-stand`   | `raft-stand`     | 0                                                       |
+| `raft-edge`    | `raft-edge`      | 0 fenders, 1 ladder, 2 bollards, 3 line and ring (done) |
+| `breakwater`   | `breakwater`     | any number: along a row they take turns, 0, 1, 2, ...   |
 
 If a kind has fewer versions than the page asks for, they repeat from 0.
 
@@ -58,7 +64,10 @@ const glow = { center: [...at], width: 1.3, height: 1.3, room: 0 };
 versionsAtSea('lantern-mast', definition, [{ variant: 0 }, { variant: 1 }], () => ({
   lamps: [{ at: [...at], room: 0 }],
   // The size of the glow, once for each way it shines.
-  windows: [{ ...glow, heading: 0 }, { ...glow, heading: Math.PI }],
+  windows: [
+    { ...glow, heading: 0 },
+    { ...glow, heading: Math.PI },
+  ],
   shining: { flame: 0 },
 }));
 ```
@@ -107,9 +116,9 @@ I tried this with a ball on a pole, and it shone in the page at night. The numbe
 - `skiff`: still water, 4.5 by 1.5 m, bow toward +z, tied up toward +x. The page puts its middle 0.95 m
   outside the beam.
 - `weed-rack`, `raft-stand`, `lantern-mast`: the deck. For `raft-stand`, see `src/view/objects/raft-stand.ts`.
-- `lantern-mast` 1 stands 1.3 m inside the corner of a raft, with +z toward the sea.
+- `lantern-mast` 1 stands 1.3 m inside the corner of a raft, with +z toward the sea. It carries two lights since the second version.
 - `raft-link`: still water in the middle between two rafts, and it leads along z.
 - `raft-edge`: the deck at the outer edge of the beam, +z outward.
 - `breakwater` (new): still water below the middle of one length, +z toward the open sea, length along x.
-  The plain one is 8 by 2.8 m, and its slats lie 0.4 m above the water. Two lengths are not joined: what
-  joins them is yours, and must reach over 0.5 m or make the gap smaller (`BARRIER.gap`).
+  It is a bar of canes with floats now, and weed grows on
+  lines between it and the raft.

@@ -1,6 +1,9 @@
-/** Two bollards on one plate, and the line that somebody made fast there. It leads down to an anchor. */
+/**
+ * Two bollards on one plate, and the line that somebody made fast there. A pot of bamboo hangs from it in
+ * the sea, against the pipe, and keeps alive what the raft will eat this week.
+ */
 import { Vector3 } from 'three';
-import { blend, PALETTE } from '../../kit/palette';
+import { blend, PALETTE, shade } from '../../kit/palette';
 import {
   bollard,
   bolt,
@@ -9,19 +12,21 @@ import {
   heap,
   layRope,
   RAFT,
+  fringe,
+  helix,
   resampled,
   SEA,
   type SeaPlace,
   seaworn,
   smooth,
+  tube,
   wetUpTo,
-  weedTuft,
 } from '../../kit/sea';
-import { type PartBin, smoothstep, softBox } from '../../kit/shapes';
+import { loftLoops, type PartBin, smoothstep, softBox } from '../../kit/shapes';
 
 const v3 = (x: number, y: number, z: number): Vector3 => new Vector3(x, y, z);
 
-const LINE = 0.024;
+const LINE = 0.018;
 /** The posts: how far they stand from the middle, where, and how thick they are, in meters. */
 const POST = { x: 0.24, z: -0.8, radius: 0.072, height: 0.4 };
 const PLATE = 0.035;
@@ -29,7 +34,9 @@ const PLATE = 0.035;
 const HALF_TURNS = 5;
 /** Where the line leaves the raft. */
 const CHOCK = v3(-0.42, RAFT.beam.top, -0.11);
-const GOES_UNDER = v3(-1.5, -RAFT.deck - 0.4, 1.75);
+/** The pot: its middle leans on the pipe, and its lid stays above the water so that nothing drowns in weed. */
+const POT = { x: -0.5, top: -1.74, bottom: -2.62, radius: 0.33, knot: -1.28, staves: 18 };
+const POT_Z = RAFT.pipe.z + RAFT.pipe.radius + POT.radius + 0.018;
 
 /** The line on the posts: a figure of eight that climbs, each crossing on top of the last. */
 function madeFast(): Vector3[] {
@@ -101,6 +108,108 @@ function addChock(parts: PartBin, place: SeaPlace): void {
   }
 }
 
+const around = (radius: number, y: number, sides: number, turn = 0): Vector3[] =>
+  Array.from({ length: sides }, (_, i) => {
+    const angle = turn + (i / sides) * Math.PI * 2;
+    return v3(POT.x + Math.cos(angle) * radius, y, POT_Z + Math.sin(angle) * radius);
+  });
+
+/** Staves of split bamboo inside of three hoops. Water goes through, and what is kept does not. */
+function addPot(parts: PartBin, place: SeaPlace, random: () => number): void {
+  const { top, bottom, radius, staves } = POT;
+  const cane = seaworn(SEA.oldBamboo, place);
+  const metal = seaworn(SEA.magnesium, place, { chalks: true });
+  const [high, low] = [around(radius, top, staves), around(radius * 0.86, bottom, staves)];
+  const water = wetUpTo(place);
+  high.forEach((from, i) => {
+    // Bands of tone need a cut where the water stands.
+    const cut = from.clone().lerp(low[i]!, (top - water + 0.08) / (top - bottom));
+    parts.add('wood', tube([from, cut, low[i]!], 0.019, 5), cane);
+  });
+  for (const share of [0.03, 0.42, 0.97]) {
+    const y = top + (bottom - top) * share;
+    const wide = radius * (1 - 0.14 * share) + 0.008;
+    const start = v3(POT.x, y, POT_Z);
+    const hoop = helix({ start, axis: v3(0, 1, 0), radius: wide, turns: 1, pitch: 0, steps: 18 });
+    parts.add('cast', tube(hoop, share < 0.1 ? 0.017 : 0.012, 6), metal);
+  }
+  // The lid is a round of pressed board, with a hole for a hand.
+  const board = shade(SEA.oldBamboo, 0.7);
+  parts.add(
+    'wood',
+    loftLoops(
+      [
+        around(radius * 0.93, top - 0.006, 15),
+        around(radius * 0.95, top + 0.02, 15),
+        around(0.085, top + 0.03, 15),
+        around(0.08, top - 0.006, 15),
+        around(radius * 0.93, top - 0.006, 15),
+      ],
+      { orient: true },
+    ),
+    seaworn(board, place),
+  );
+  // A dark crowd of shells, up to a hand below the lid.
+  parts.add(
+    'wood',
+    loftLoops(
+      [
+        [0.75, bottom + 0.03],
+        [0.8, top - 0.3],
+        [0.68, top - 0.19],
+        [0.3, top - 0.14],
+      ].map(([wide, y], i) =>
+        around(radius * wide!, y!, 11, i * 0.3).map((p, k) => p.add(v3(0, k % 2 ? 0.03 : 0, 0))),
+      ),
+      { capStart: true, capEnd: true },
+    ),
+    (_p, _n, index) => shade(blend(PALETTE.ink, SEA.weed, 0.5), index % 3 === 0 ? 0.75 : 0.4),
+  );
+  // Weed grows through the staves. It has light there, and nobody scrapes a pot.
+  fringe(
+    parts,
+    {
+      roots: [...around(radius, water - 0.05, 7, 0.5), ...around(radius * 0.95, water - 0.2, 6)],
+      middle: v3(POT.x, 0, POT_Z),
+      length: 0.42,
+      width: 0.034,
+      color: shade(SEA.weed, 1.2),
+      drift: v3(0.08, 0, 0.03),
+    },
+    random,
+  );
+}
+
+/** Three legs of rope from the hoop up to the knot, so that the pot hangs level. */
+function addBridle(parts: PartBin, knot: Vector3): void {
+  for (const foot of around(POT.radius, POT.top, 3, 0.52)) {
+    const down = foot.clone().sub(knot).normalize();
+    parts.add(
+      'rope',
+      tube([knot, foot.clone().addScaledVector(down, 0.01)], 0.0105, 6),
+      SEA.oldRope,
+    );
+    const turns = helix({
+      start: foot.clone().addScaledVector(down, -0.07),
+      axis: down,
+      radius: 0.0125,
+      turns: 3,
+      pitch: 0.018,
+      steps: 7,
+    });
+    parts.add('rope', tube(turns, 0.0065, 4), SEA.rope);
+  }
+  parts.add(
+    'rope',
+    tube(
+      [v3(0, 0.05, 0), v3(0, 0.02, 0), v3(0, -0.02, 0), v3(0, -0.045, 0)].map((p) => p.add(knot)),
+      (t) => (t > 0.1 && t < 0.9 ? 0.037 : 0.022),
+      8,
+    ),
+    shade(SEA.rope, 0.9),
+  );
+}
+
 export function addBitts(parts: PartBin, place: SeaPlace, random: () => number): void {
   addPosts(parts, place);
   addChock(parts, place);
@@ -110,27 +219,26 @@ export function addBitts(parts: PartBin, place: SeaPlace, random: () => number):
   const overEdge = [
     inChock,
     v3(-0.445, RAFT.beam.top + 0.02 + LINE, -0.045),
-    v3(-0.475, RAFT.beam.top - 0.005, 0.025),
-    v3(-0.56, RAFT.beam.top - 0.16, 0.12),
+    v3(-0.465, RAFT.beam.top - 0.005, LINE * 1.35),
+    v3(-0.475, RAFT.beam.bottom + 0.08, LINE * 1.9),
   ];
   const last = turns.at(-1)!;
   const lead = smooth([last, last.clone().lerp(inChock, 0.5), ...overEdge], 5);
-  const taut = [lead.at(-1)!, GOES_UNDER];
-  const strands = { radius: LINE, strands: true };
-  layRope(parts, [...turns, ...lead.slice(1)], strands);
-  layRope(parts, resampled(taut, 0.3), { ...strands, wetBelow: wetUpTo(place) + 0.12 });
-  chafeGuard(parts, resampled(lead.slice(-13), 0.03), {
+  const knot = v3(POT.x, POT.knot, POT_Z * 0.86);
+  const strands = { radius: LINE, strands: true, lay: 0.5 };
+  layRope(
+    parts,
+    [...turns, ...lead.slice(1), ...resampled([lead.at(-1)!, knot], 0.2).slice(1)],
+    strands,
+  );
+  chafeGuard(parts, resampled(lead.slice(-11, -3), 0.03), {
     radius: LINE,
-    color: blend(PALETTE.ink, PALETTE.canvas, 0.3),
+    color: blend(PALETTE.ink, PALETTE.canvas, 0.45),
   });
-  for (const share of [0.79, 0.85])
-    weedTuft(
-      parts,
-      { root: taut[0]!.clone().lerp(GOES_UNDER, share), length: 0.22, count: 5, spread: 0.03 },
-      random,
-    );
+  addBridle(parts, knot);
+  addPot(parts, place, random);
 
-  // What is left of the line lies where it fell.
+  // What hands have hauled in lies where it fell.
   const loose = heap(
     { center: v3(0.88, 0, POST.z - 0.02), reach: 0.36, radius: LINE, loops: 4 },
     random,

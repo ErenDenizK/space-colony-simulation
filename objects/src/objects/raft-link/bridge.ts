@@ -3,13 +3,23 @@
  * each beam between two lugs. At raft B, each beam stands on a wheel, which rolls on a worn plate as
  * the rafts lean and the gap opens and closes.
  */
-import { Vector3 } from 'three';
+import type { Color, Vector3 } from 'three';
 import { blend, PALETTE, shade } from '../../kit/palette';
 import { oldSteel, SEA, seaworn, tube } from '../../kit/sea';
-import { button, lerp, type PartBin, rod, smoothstep, softBox } from '../../kit/shapes';
-import { arc, board, boltHead, hole, plate, turnedAlong, type Upright, v3 } from './forms';
-import { type Age, FLOOR, GAP, LANE } from './layout';
-import type { Rig } from './rig';
+import { lerp, type Paint, type PartBin, rod, smoothstep, softBox } from '../../kit/shapes';
+import {
+  arc,
+  board,
+  boltHead,
+  hole,
+  plate,
+  turnedAcross,
+  turnedAlong,
+  type Upright,
+  v3,
+} from './forms';
+import { type Age, BROKEN, FLOOR, GAP, LANE } from './layout';
+import type { Rig, Stiff } from './rig';
 
 /** The cast beams: how far they stand from the middle, how thick they are, and their upper edge. */
 export const BEAM = { x: 0.74, thick: 0.08, top: 2.405, bottom: GAP.beam + 0.018, belly: 0.3 };
@@ -33,13 +43,13 @@ const MENDED = blend(SEA.bamboo, SEA.oldBamboo, 0.4);
 
 /** Outline of a beam. It ends in an eye at raft A, and in a fork at raft B. */
 function beamOutline(fork: number): Upright[] {
-  const lower = Array.from({ length: 19 }, (_, i): Upright => {
-    const z = lerp(-1.9, 1.9, i / 18);
+  const lower = Array.from({ length: 11 }, (_, i): Upright => {
+    const z = lerp(-1.9, 1.9, i / 10);
     return [z, lowerEdge(z)];
   });
   const middle = (BEAM.top + BEAM.bottom) / 2;
   const half = (BEAM.top - BEAM.bottom) / 2;
-  const eye = arc([-PIN.z - 0.03, middle], half, Math.PI / 2, Math.PI * 1.5, 6);
+  const eye = arc([-PIN.z - 0.03, middle], half, Math.PI / 2, Math.PI * 1.5, 4);
   return [...eye, ...lower, [fork, BEAM.bottom], [fork, BEAM.top], [-1.5, BEAM.top + 0.006]];
 }
 
@@ -47,7 +57,7 @@ function beamOutline(fork: number): Upright[] {
 const WINDOWS = [-1.22, -0.62, 0, 0.62, 1.22].map((z) => {
   const low = lowerEdge(z) + 0.055;
   const high = FLOOR - 0.075;
-  return hole([z, (low + high) / 2], [0.19, (high - low) / 2], 10);
+  return hole([z, (low + high) / 2], [0.19, (high - low) / 2], 8);
 });
 
 function addBeams(parts: PartBin): void {
@@ -69,7 +79,7 @@ function addBeams(parts: PartBin): void {
     ] as const) {
       const arm: Upright[] = [
         [1.95, PIN.y - high],
-        ...arc([PIN.z + 0.005, PIN.y], high, -Math.PI / 2, Math.PI / 2, 6),
+        ...arc([PIN.z + 0.005, PIN.y], high, -Math.PI / 2, Math.PI / 2, 4),
         [1.95, PIN.y + high],
       ];
       parts.add('cast', plate(arm, { x: x + beside, thick: 0.016, bevel: 0.004 }), metal);
@@ -78,9 +88,9 @@ function addBeams(parts: PartBin): void {
     parts.add('steel', rod(axle(-0.046), axle(0.046), 0.011, 6), oldSteel);
     // Cast ties between the beams, under the boards.
     if (side > 0)
-      for (const z of [-1.55, -0.8, 0, 0.8, 1.55]) {
+      for (const z of [-1.4, 0, 1.4]) {
         const inside = BEAM.x - BEAM.thick / 2 + 0.01;
-        parts.add('cast', rod(v3(-inside, 2.235, z), v3(inside, 2.235, z), 0.022, 7), metal);
+        parts.add('cast', rod(v3(-inside, 2.235, z), v3(inside, 2.235, z), 0.024, 6), metal);
       }
   }
 }
@@ -114,6 +124,15 @@ function addTies(parts: PartBin, z: number, age: Age): void {
   }
 }
 
+/** A board of a way: feet keep its middle pale and bare, and what they never reach goes dark. */
+const trodden =
+  (base: Color): Paint =>
+  ({ x }, { y }) => {
+    if (y < 0.5) return shade(base, 0.68);
+    const walked = 1 - smoothstep(0.3, 0.55, Math.abs(x));
+    return blend(shade(base, 0.8), shade(blend(base, PALETTE.ballast, 0.55), 1.12), walked);
+  };
+
 function addFloor(parts: PartBin, age: Age, lost: readonly number[], random: () => number): void {
   const poles = blend(SEA.bamboo, SEA.oldBamboo, 0.4);
   // Two poles under the boards take them to the ties. They end before the beams of the rafts.
@@ -134,50 +153,7 @@ function addFloor(parts: PartBin, age: Age, lost: readonly number[], random: () 
     const base = shade(age.board, light);
     const top = v3(0, FLOOR, z);
     const shape = { half, wide: BOARDS.pitch - 0.022, thick: BOARDS.thick, turn };
-    parts.add('wood', board({ top, ...shape, hollow: 0.007 }), ({ x }, { y }) => {
-      // Feet keep the middle bare and bright. Salt lies where nobody steps.
-      const walked = 1 - smoothstep(0.24, 0.5, Math.abs(x));
-      const lies = y > 0.5 ? 1 : 0;
-      const dry = blend(base, SEA.salt, 0.3 * lies * (1 - walked));
-      return shade(blend(dry, PALETTE.ballast, 0.34 * lies * walked), 1 - 0.3 * (1 - lies));
-    });
-  }
-  if (age.covered === undefined) return;
-  // Somebody laid a spare board over a cracked one, a little askew, and tied it down.
-  const top = v3(0.03, FLOOR + 0.03, boardZ(age.covered) + 0.03);
-  const spare = { half: 0.61, wide: 0.27, thick: 0.03, turn: 0.07 };
-  parts.add('wood', board({ top, ...spare }), shade(MENDED, 0.95));
-  for (const x of [-0.4, 0.4]) {
-    const over = [
-      [-0.15, -0.03],
-      [-0.137, 0.006],
-      [0.137, 0.006],
-      [0.15, -0.03],
-    ].map(([z = 0, y = 0]) => v3(top.x + x, top.y + y, top.z + z - x * 0.07));
-    parts.add('rope', tube(over, 0.009, 5), age.rope);
-  }
-}
-
-/** Poles along a cracked beam, bound to it so that it carries on. */
-function addSplint(parts: PartBin, side: number, age: Age): void {
-  const x = side * (BEAM.x + BEAM.thick / 2 + 0.024);
-  const [from, to] = [-1.15, 0.35];
-  for (const y of [2.145, 2.21])
-    parts.add('wood', tube([v3(x, y, from), v3(x, y, to)], 0.025, 7), MENDED);
-  for (const z of [from + 0.12, -0.32, to - 0.12]) {
-    const [inside, outside] = [side * (BEAM.x - 0.05), x + side * 0.034];
-    for (const k of [-1, 0, 1]) {
-      const at = z + k * 0.02;
-      const low = Math.min(lowerEdge(at) - 0.01, 2.11);
-      const loop = [
-        v3(inside, low, at),
-        v3(outside, low, at),
-        v3(outside, 2.245, at),
-        v3(inside, 2.29, at + 0.012),
-        v3(inside, low, at + 0.02),
-      ];
-      parts.add('rope', tube(loop, 0.0105, 5), age.rope);
-    }
+    parts.add('wood', board({ top, ...shape, hollow: 0.007 }), trodden(base));
   }
 }
 
@@ -206,21 +182,31 @@ export function addHinge(parts: PartBin, side: number, isBroken = false): void {
       : [
           [z - 0.085, top + 0.008],
           [z + 0.085, top + 0.008],
-          ...arc([z, top + high], 0.05, 0.2, Math.PI - 0.2, 7),
+          ...arc([z, top + high], 0.05, 0.2, Math.PI - 0.2, 4),
         ];
     parts.add('cast', plate(lug, { x, thick, bevel: 0.006 }), torn ? BROKEN : metal);
   }
   for (const beside of [-0.125, 0.125])
     parts.add('steel', boltHead(v3(side * 0.745, top + 0.012, z + beside), UP, 0.015), oldSteel);
   if (isBroken) return;
-  const at = (out: number): Vector3 => v3(side * (BEAM.x + out), PIN.y, z);
-  parts.add('steel', rod(at(-0.09), at(0.1), PIN.radius, 8), oldSteel);
-  parts.add('steel', button(at(0.08), v3(side, 0, 0), 0.03, 0.018, 8), oldSteel);
-  parts.add('steel', button(at(-0.079), v3(-side, 0, 0), 0.026, 0.012, 8), oldSteel);
+  // One pin, with a head outside and a ring inside.
+  const pin: [number, number][] = [
+    [0.026, -0.091],
+    [0.026, -0.079],
+    [PIN.radius, -0.078],
+    [PIN.radius, 0.08],
+    [0.03, 0.081],
+    [0.026, 0.1],
+  ];
+  parts.add(
+    'steel',
+    turnedAcross(
+      pin.map(([radius, out]) => [radius, out * side] as const),
+      [PIN.y, z],
+    ).translate(side * BEAM.x, 0, 0),
+    oldSteel,
+  );
 }
-
-/** Fresh metal where a casting broke. */
-export const BROKEN = shade(blend(SEA.magnesium, PALETTE.linen, 0.35), 1.12);
 
 /** The plate at raft B on which a wheel rolls, bright in its track, with a lip at each end. */
 export function addTrack(parts: PartBin, side: number): void {
@@ -242,16 +228,18 @@ export function addTrack(parts: PartBin, side: number): void {
       softBox([0.17, 0.026, 0.024], [x, GAP.beam + 0.018, z], 0),
       shade(SEA.magnesium, 0.86),
     );
-  for (const beside of [-0.073, 0.073])
-    for (const z of [near + 0.06, far - 0.06])
-      parts.add('steel', boltHead(v3(x + beside, GAP.beam + WHEEL.plate, z), UP, 0.011), oldSteel);
+  for (const [beside, z] of [
+    [-0.073, near + 0.06],
+    [0.073, far - 0.06],
+  ] as const)
+    parts.add('steel', boltHead(v3(x + beside, GAP.beam + WHEEL.plate, z), UP, 0.012), oldSteel);
 }
 
 /** A step of boards on the deck, as high as the beam, so that nobody stumbles over it. */
-export function addStep(parts: PartBin, end: number, age: Age, random: () => number): void {
+export function addStep(rig: Rig, end: number, age: Age, random: () => number): void {
   const [near, far] = [GAP.inner + 0.012, GAP.inner + 0.36];
   for (const x of [-0.5, 0.5])
-    parts.add(
+    rig.fixed.add(
       'cast',
       softBox([0.07, 0.078, far - near - 0.03], [x, GAP.deck + 0.036, end * ((near + far) / 2)], 0),
       shade(SEA.magnesium, 0.7),
@@ -261,14 +249,12 @@ export function addStep(parts: PartBin, end: number, age: Age, random: () => num
     const base = shade(age.board, lerp(0.85, 1.05, random()));
     const top = v3(0, GAP.beam + 0.003, end * (near + (k + 0.5) * wide));
     const shape = { half: 0.68 - 0.02 * random(), wide: wide - 0.012, thick: 0.034, hollow: 0.01 };
-    parts.add('wood', board({ top, ...shape }), ({ x }, { y }) =>
-      y > 0.5 && Math.abs(x) < 0.4 ? blend(base, PALETTE.ballast, 0.38) : base,
-    );
+    rig.fixed.add('wood', board({ top, ...shape }), trodden(base));
   }
 }
 
-/** Wheel that carries one side of the bridge. Two bolt heads on each face show how it turns. */
-export function addWheel(parts: PartBin, side: number, isWooden: boolean): void {
+/** Wheel that carries one side of the bridge. */
+function addWheel(parts: PartBin, side: number): void {
   const x = side * BEAM.x;
   const { radius, wide } = WHEEL;
   const wheel = turnedAlong(
@@ -279,30 +265,27 @@ export function addWheel(parts: PartBin, side: number, isWooden: boolean): void 
       [radius - 0.006, wide / 2],
     ],
     [0, 0],
-    16,
+    10,
   );
   wheel.rotateY(Math.PI / 2).translate(x, PIN.y, PIN.z);
-  parts.add(isWooden ? 'wood' : 'cast', wheel, (_p, normal) =>
-    isWooden
-      ? shade(SEA.bamboo, Math.abs(normal.x) > 0.5 ? 0.75 : 1)
-      : shade(SEA.magnesium, Math.abs(normal.x) > 0.5 ? 0.62 : 1.15),
+  parts.add('cast', wheel, (_p, normal) =>
+    shade(SEA.magnesium, Math.abs(normal.x) > 0.5 ? 0.62 : 1.15),
   );
 }
 
 /** The whole bridge as one stiff part, level. Its wheels are parts of their own. */
 export function addBridge(
   rig: Rig,
-  parts: PartBin,
+  bridge: Stiff,
   age: Age,
   lost: readonly number[],
   random: () => number,
-): ReturnType<Rig['part']>[] {
-  addBeams(parts);
-  addFloor(parts, age, lost, random);
-  if (age.splinted) addSplint(parts, age.splinted, age);
+): Stiff[] {
+  addBeams(bridge.parts);
+  addFloor(bridge.parts, age, lost, random);
   return [-1, 1].map((side) => {
     const wheel = rig.part('wheel', v3(side * BEAM.x, PIN.y, PIN.z));
-    addWheel(wheel.parts, side, age.woodenWheel === side);
+    addWheel(wheel.parts, side);
     return wheel;
   });
 }

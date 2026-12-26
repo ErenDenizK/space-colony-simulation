@@ -3,13 +3,12 @@ import { Vector3 } from 'three';
 import { lerp, smoothstep } from '../../kit/shapes';
 
 export const LENGTH = 4.5;
-/** Pressed board is light, so the boat draws no more than 15 cm, and most of that is its keel. */
 /** Height of the boards that people stand on. Below them, no water shows, even when it stands high. */
-export const SOLE = 0.125;
+export const SOLE = 0.08;
 /** Upper side of the thwarts. */
-export const THWART = 0.35;
+export const THWART = 0.305;
 /** Bottom of keel and skeg. */
-export const KEEL = -0.15;
+export const KEEL = -0.255;
 /** Thickness of a strake. Pressed weed has to be thicker than wood, and that makes the laps bold. */
 export const BOARD = 0.015;
 
@@ -29,9 +28,10 @@ const halfWidth = (t: number): number => {
 };
 /** Height of the edge: lowest behind the middle, and highest at the bow, which meets the waves. */
 const sheer = (t: number): number =>
-  0.485 + 0.7 * Math.max(0, t - 0.38) ** 2 + 0.5 * Math.max(0, 0.38 - t) ** 2;
+  0.44 + 0.7 * Math.max(0, t - 0.38) ** 2 + 0.5 * Math.max(0, 0.38 - t) ** 2;
+/** The hull itself draws 20 cm. With less, it would seem to lie on the water like a leaf. */
 const bottom = (t: number): number =>
-  -0.105 + 0.05 * (1 - smoothstep(0, 0.4, t)) + 0.045 * smoothstep(0.7, 1, t);
+  -0.195 + 0.05 * (1 - smoothstep(0, 0.4, t)) + 0.045 * smoothstep(0.7, 1, t);
 
 /** Where the transom lies at a share of its height. It leans back, and that throws off a following sea. */
 const transomZ = (share: number): number => -2.03 - 0.17 * share;

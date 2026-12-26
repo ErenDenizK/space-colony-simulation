@@ -3,7 +3,7 @@ import { Vector3 } from 'three';
 import { blend, PALETTE, shade } from '../../kit/palette';
 import { oldSteel, SEA, seaworn, type SeaPlace, smooth, tube } from '../../kit/sea';
 import { button, loftLoops, type PartBin, rod, softBox, turned } from '../../kit/shapes';
-import { boltHead, v3, windings } from '../raft-link/forms';
+import { addWindings, boltHead, v3 } from '../raft-link/forms';
 import { addBamboo, addLantern, addPull, HOOD_TOP, LANTERN_FOOT } from './lantern';
 
 /** Middle of the light. The page knows it. */
@@ -20,19 +20,16 @@ export const boundUpright = (
   { turns, thick, color }: { turns: number; thick: number; color: ReturnType<typeof shade> },
 ): void => {
   const long = (turns * thick) / 1.9;
-  parts.add(
-    'rope',
-    windings({
-      from: v3(x, y - long / 2, z),
-      to: v3(x, y + long / 2, z),
-      half,
-      first: v3(1, 0, 0),
-      turns,
-      thick,
-      sides: 10,
-    }),
+  addWindings(parts, {
+    from: v3(x, y - long / 2, z),
+    to: v3(x, y + long / 2, z),
+    half,
+    first: v3(1, 0, 0),
+    turns,
+    thick,
+    sides: 10,
     color,
-  );
+  });
 };
 
 /** A cast shoe on four bolts, with ribs, and two wedges that hold the pole in it. */
@@ -76,26 +73,30 @@ function addCrook(parts: PartBin, place: SeaPlace): void {
   const [x, y] = LAMP_LIGHT;
   const tang = POLE.radius + 0.016;
   const hook = y + HOOD_TOP + 0.034;
-  const line = smooth(
+  // Two parts, because the page draws a thin bar of more than 0.7 m as if it ran one way only.
+  const bend = smooth(
     [
-      v3(tang, 2.12, 0),
-      v3(tang, 2.36, 0),
-      v3(tang - 0.004, 2.52, 0),
-      v3(tang + 0.02, 2.66, 0),
-      v3(0.16, 2.755, 0),
-      v3(0.28, 2.752, 0),
-      v3(x, hook + 0.032, 0),
-      v3(x + 0.012, hook - 0.004, 0),
+      v3(tang, 2.44, 0),
+      v3(tang + 0.012, 2.6, 0),
+      v3(tang + 0.075, 2.715, 0),
+      v3(0.23, 2.762, 0),
+      v3(x - 0.035, hook + 0.055, 0),
+      v3(x + 0.008, hook - 0.004, 0),
     ],
-    4,
+    3,
   );
+  const straight = [v3(tang, 2.12, 0), v3(tang, 2.45, 0)];
+  parts.add('cast', tube(straight, 0.021, 8), metal);
   parts.add(
     'cast',
-    tube(line, (t) => 0.021 - 0.009 * t * t, 8),
+    tube(bend, (t) => 0.021 - 0.009 * t * t, 8),
     metal,
   );
+  // The cable of the lamp is tied to it.
+  const beside = bend.slice(0, -2).map((p, i) => p.clone().setZ(-0.026 + 0.0008 * i));
+  parts.add('cloth', tube(beside, 0.008, 5), PALETTE.rubber);
   // A rib in the bend, where the weight pulls.
-  const rib = [v3(tang, 2.43, 0), v3(0.13, 2.6, 0), v3(0.235, 2.735, 0)];
+  const rib = [v3(tang, 2.43, 0), v3(0.12, 2.62, 0), v3(0.205, 2.752, 0)];
   parts.add('cast', tube(smooth(rib, 3), 0.009, 6), metal);
   const low = y - LANTERN_FOOT + 0.012;
   parts.add('cast', rod(v3(0.02, low - 0.02, 0), v3(x - 0.02, low, 0), 0.011, 6), metal);
@@ -140,22 +141,12 @@ function addCell(parts: PartBin, place: SeaPlace): void {
       v3(0.075, 1.24, z + 0.03),
       v3(0.02, 1.4, -POLE.radius - 0.008),
       v3(0, 1.62, -POLE.radius - 0.008),
-      v3(0, 2.26, -POLE.radius - 0.008),
+      v3(0, 2.2, -POLE.radius - 0.008),
+      v3(POLE.radius + 0.016, 2.44, -0.026),
     ],
     4,
   );
   parts.add('cloth', tube(cable, 0.008, 5), PALETTE.rubber);
-  const up = smooth(
-    [
-      v3(0, 2.26, -POLE.radius - 0.008),
-      v3(0.05, 2.5, -0.046),
-      v3(0.16, 2.72, -0.028),
-      v3(0.3, 2.735, -0.024),
-      v3(0.345, 2.6, -0.02),
-    ],
-    4,
-  );
-  parts.add('cloth', tube(up, 0.008, 5), PALETTE.rubber);
   for (const y of [1.46, 1.86])
     boundUpright(parts, [0, y, -0.007], [POLE.radius, POLE.radius + 0.011], {
       turns: 2,

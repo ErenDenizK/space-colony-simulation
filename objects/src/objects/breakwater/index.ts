@@ -1,64 +1,128 @@
-import { Group } from 'three';
+import {
+  Bone,
+  Float32BufferAttribute,
+  Group,
+  Mesh,
+  type MeshStandardMaterial,
+  Skeleton,
+  SkinnedMesh,
+  Uint16BufferAttribute,
+} from 'three';
 import type { ColonyObject, ObjectDefinition } from '../../contract';
 import { dressSea } from '../../kit/sea';
 import { PartBin } from '../../kit/shapes';
-import { addBay, BAYS } from './bay';
-import { placeOf } from './plan';
-
-/** From one wave to the next, in seconds, and how much later each bay feels it, as an angle. */
-const WAVE = { seconds: 7, later: 0.35, roll: 0.05, heave: 0.05 };
+import { addBar, addBooms } from './bar';
+import { BACK, BAR, BOOM, placeOf } from './plan';
+import { addWeed } from './weed';
 
 /**
- * A floating bar that takes the edge off the waves before they work the joints between the rafts. Three
- * bays hang together like links, because one stiff bar would break. In each, an old tank of the ship
- * meets the wave, a net full of weed wears it out, and a boom on cast floats keeps the net spread.
+ * Short waves run through the field from front to back. `lift` is what they lift its front by, and
+ * `long` is the length of a wave of that many seconds. Little of them is left at the back.
+ */
+const WAVE = { seconds: 3.5, long: 19, lift: 0.1, left: 0.25 };
+/** Two waves, the second a little lower. */
+const LOOP = 2 * WAVE.seconds;
+/** Lines across the field that rise and fall as one. The last is where the booms meet the raft. */
+const LINES = [BAR.z, 4.1, 2, -0.1, -2.2, BACK, BOOM.raft] as const;
+
+const liftAt = (z: number, seconds: number): number => {
+  const share = (BAR.z - z) / (BAR.z - BACK);
+  const phase = (seconds / WAVE.seconds + (z - BAR.z) / WAVE.long) * Math.PI * 2;
+  return WAVE.lift * WAVE.left ** share * (Math.sin(phase) + 0.3 * Math.sin(phase / 2 + 1));
+};
+
+/** Shares of two neighbors among the lines, for a place at z. */
+function between(z: number): [first: number, second: number, share: number] {
+  const here = LINES.findIndex((line) => line <= z);
+  const next = here < 0 ? LINES.length - 1 : Math.max(1, here);
+  const [a, b] = [LINES[next - 1]!, LINES[next]!];
+  return [next - 1, next, Math.min(1, Math.max(0, (a - z) / (a - b)))];
+}
+
+/** Stiff booms hang between their two ends, and everything else gives way to each wave. */
+const onEnds = (z: number): [first: number, second: number, share: number] => [
+  0,
+  LINES.length - 1,
+  Math.min(1, Math.max(0, (BAR.z - z) / (BAR.z - BOOM.raft))),
+];
+
+/** Hangs the meshes of a group on the bones. */
+function hung(group: Group, skeleton: Skeleton, shares: typeof between): SkinnedMesh[] {
+  return group.children
+    .filter((mesh) => mesh instanceof Mesh)
+    .map((mesh) => {
+      const geometry = mesh.geometry;
+      const { position } = geometry.attributes;
+      const [bones, weights]: [number[], number[]] = [[], []];
+      for (let i = 0; i < position!.count; i += 1) {
+        const [a, b, share] = shares(position!.getZ(i));
+        bones.push(a, b, 0, 0);
+        weights.push(1 - share, share, 0, 0);
+      }
+      geometry.setAttribute('skinIndex', new Uint16BufferAttribute(bones, 4));
+      geometry.setAttribute('skinWeight', new Float32BufferAttribute(weights, 4));
+      const skin = new SkinnedMesh(geometry, mesh.material as MeshStandardMaterial);
+      skin.name = mesh.name;
+      skin.castShadow = skin.receiveShadow = true;
+      skin.bind(skeleton);
+      return skin;
+    });
+}
+
+/**
+ * A field of weed that also is the breakwater of the town. A bar on floats keeps its front in place, and
+ * two booms hold it off the raft. It is too light to stop the long swell and lies on it like a cloth. What
+ * it takes away are the short waves that would beat against ladders and boats, and their spray.
  *
- * The origin is the still water below its middle. Waves come from +z, and its length lies along x.
+ * The origin is the still water. Waves come from +z, the raft lies 7 m behind the origin, and the length
+ * lies along x.
  */
 export const definition: ObjectDefinition = {
   id: 'breakwater',
-  title: 'Breakwater',
-  radiusMeters: 7.4,
-  heightMeters: 1,
+  title: 'Weed field that breaks the waves',
+  radiusMeters: 9,
+  heightMeters: 1.4,
   atSea: { origin: 'water' },
   parameters: {
     variant: { label: 'Worn', min: 0, max: 1, step: 1, initial: 0 },
     spray: { label: 'Spray', min: 0, max: 1, step: 0.05, initial: 0.9 },
   },
   shots: {
-    close: { position: [6.2, 3.6, 7.6], target: [0.6, 0, 0], fovDegrees: 46 },
-    deck: { position: [2.5, 4.2, -8], target: [0.4, 0, 0], fovDegrees: 60 },
-    float: { position: [3.6, 1.6, -4], target: [1.2, 0.1, -0.6], fovDegrees: 46 },
-    joint: { position: [3.6, 1.3, 3.2], target: [2.3, 0.1, 0.5], fovDegrees: 44 },
-    end: { position: [-10, 1.2, 3], target: [-5, 0.1, 0], fovDegrees: 44 },
+    close: { position: [9, 6, 13], target: [0.4, 0, 0.6], fovDegrees: 50 },
+    bar: { position: [6.6, 1.7, 10], target: [3.6, 0.1, 5.4], fovDegrees: 46 },
+    weed: { position: [-1, 2.4, -4.6], target: [0.6, 0, 0.6], fovDegrees: 56 },
+    deck: { position: [2.5, 4.2, -8], target: [0.4, 0, 1], fovDegrees: 60 },
+    top: { position: [0, 20, 1], target: [0, 0, 0], fovDegrees: 50 },
     forty: { position: [14, 6, 38], target: [0, 0, 0], fovDegrees: 24 },
   },
   build: (context, { variant = 0, spray = 0.9 }): ColonyObject => {
+    const shape = { isWorn: Math.round(variant) === 1, place: placeOf(spray) };
+    const [soft, stiff] = [new PartBin(), new PartBin()];
+    addBar(soft, shape);
+    addWeed(soft, shape, context.random);
+    addBooms(stiff, shape);
+
     const root = new Group();
-    const place = placeOf(spray);
-    const bays = BAYS.map((x, i) => {
-      const parts = new PartBin();
-      addBay(parts, { bay: i, isWorn: Math.round(variant) === 1, place }, context.random);
-      const bay = dressSea(parts, context);
-      bay.name = `bay-${i}`;
-      bay.position.x = x;
-      root.add(bay);
-      return bay;
-    });
+    const bones = LINES.map(() => new Bone());
+    root.add(...bones);
+    root.updateMatrixWorld(true);
+    const skeleton = new Skeleton(bones);
+    const field = dressSea(soft, context);
+    // Weed never dries here. On anything less smooth, the page would let salt settle and turn it gray.
+    for (const mesh of field.children)
+      if (mesh instanceof Mesh && mesh.name === 'cloth')
+        (mesh.material as MeshStandardMaterial).roughness = 0.3;
+    root.add(...hung(field, skeleton, between));
+    root.add(...hung(dressSea(stiff, context), skeleton, onEnds));
     return {
       root,
       motions: {
         ride: {
-          seconds: WAVE.seconds,
+          seconds: LOOP,
           loops: true,
-          pose: (seconds) => {
-            bays.forEach((bay, i) => {
-              // The waves come a little from one side.
-              const turn = (seconds / WAVE.seconds) * Math.PI * 2 - i * WAVE.later;
-              bay.rotation.x = WAVE.roll * Math.sin(turn);
-              bay.position.y = WAVE.heave * Math.sin(turn + 0.9);
-            });
-          },
+          pose: (seconds) =>
+            // The end at the raft stays where it is.
+            bones.slice(0, -1).forEach((bone, i) => bone.position.setY(liftAt(LINES[i]!, seconds))),
         },
       },
     };

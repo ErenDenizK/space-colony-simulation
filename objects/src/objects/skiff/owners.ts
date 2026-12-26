@@ -1,7 +1,7 @@
 /** Four boats and the people they belong to, told by what each has left in the boat. */
 import { Vector3 } from 'three';
 import { blend, PALETTE, shade } from '../../kit/palette';
-import { castBeam, coil, SEA, seaworn, smooth, tube } from '../../kit/sea';
+import { castBeam, coil, oldSteel, SEA, seaworn, smooth, tube } from '../../kit/sea';
 import {
   button,
   gridSurface,
@@ -13,7 +13,7 @@ import {
   softBox,
   webbing,
 } from '../../kit/shapes';
-import { blade, bladder, weedTone } from '../weed-rack/kelp';
+import { blade, bladder, holdfast, weedTone } from '../weed-rack/kelp';
 import {
   besideSkin,
   BOARD,
@@ -63,91 +63,89 @@ const stowedOar = (
 
 // --- The weed cutter ----------------------------------------------------------------------------
 
-const HEAP = { x: -0.14, z: 0.36, wide: 0.47, long: 0.43, high: 0.33 };
+/** Wet weed lies flat and slides. It fills the boat between two thwarts, from side to side. */
+const LOAD = { aft: -0.2, fore: 0.79, high: 0.2 };
+/** The heads of the thwart before it, over which some of it has slid. */
+const OVER = { aft: THWARTS.fore - 0.115, fore: THWARTS.fore + 0.115 };
 
-/** The page darkens all that lies so close to the water, so the weed itself is paler than on the rack. */
-const LIMP = 0.42;
-
-/** Height of the heap above the boards. */
-function heapAt(x: number, z: number): number {
-  const [u, w] = [(x - HEAP.x) / HEAP.wide, (z - HEAP.z) / HEAP.long];
-  const off = Math.min(1, Math.hypot(u, w));
-  const lumps = 1 + 0.12 * Math.sin(9 * x + 2) * Math.cos(8 * z);
-  return SOLE + HEAP.high * (1 - off ** 2.4) * lumps;
+/** Height of the load above the water. */
+function loadAt(x: number, z: number): number {
+  const along = (z - LOAD.aft) / (LOAD.fore - LOAD.aft);
+  const rise = smoothstep(0, 0.3, along) * (1 - 0.35 * smoothstep(0.7, 1, along));
+  // It leans toward the side over which it came in.
+  const lean = 1 - 0.55 * smoothstep(-0.35, 0.6, x);
+  const lumps = 1 + 0.13 * Math.sin(7 * x + 1) * Math.cos(9 * z);
+  return SOLE + 0.012 + LOAD.high * rise * lean * lumps;
 }
 
-function addHeap(weed: PartBin, random: Random): void {
-  const rows = [1, 0.86, 0.66, 0.44, 0.2, 0.02].map((share) =>
-    Array.from({ length: 16 }, (_, k) => {
-      const angle = (k / 16) * Math.PI * 2;
-      const z = HEAP.z + Math.sin(angle) * share * HEAP.long;
-      const room = roomAt(z, SOLE + 0.1) - 0.01;
-      const x = Math.max(-room, HEAP.x + Math.cos(angle) * share * HEAP.wide);
-      return v3(x, heapAt(x, z) - 0.012, z);
-    }),
-  );
-  weed.add('weed', gridSurface(rows, { closed: true, flip: true }), shade(weedTone(LIMP), 0.8));
-  // Blades as they fell from the hook: across the heap, one over the other.
-  const count = 17;
-  for (let i = 0; i < count; i += 1) {
-    const aside = lerp(-0.9, 0.9, ((i * 7) % count) / (count - 1));
-    const turn = lerp(-0.5, 0.5, random()) + (i % 2 ? Math.PI : 0);
-    const [c, s] = [Math.cos(turn), Math.sin(turn)];
-    const long = Math.sqrt(1 - aside * aside);
-    const high = 0.006 + 0.022 * (i / count);
-    const path = Array.from({ length: 7 }, (_, k) => {
-      const along = lerp(-0.75, 1, k / 6) * long;
-      const bent = aside + 0.16 * Math.sin(k * 0.9 + i);
-      const [u, w] = [along * c - bent * s, along * s + bent * c];
-      const off = Math.max(1, Math.hypot(u, w) / 0.97);
-      const p = v3(HEAP.x + (u / off) * HEAP.wide, 0, HEAP.z + (w / off) * HEAP.long);
-      p.y = heapAt(p.x, p.z) + high;
-      const room = roomAt(p.z, p.y) - 0.05;
-      p.x = Math.max(-room, p.x);
-      return p;
+/** Highest of all that lies in the boat there. */
+const topAt = (x: number, z: number): number => {
+  if (z > OVER.aft - 0.03 && z < OVER.fore + 0.03) return THWART;
+  return z < OVER.aft ? loadAt(x, z) : SOLE;
+};
+
+function addLoad(weed: PartBin, random: Random): void {
+  const rows = Array.from({ length: 9 }, (_, i) => {
+    const z = lerp(LOAD.aft, LOAD.fore, i / 8);
+    return Array.from({ length: 9 }, (_unused, k) => {
+      const room = roomAt(z, loadAt(0, z)) - 0.004;
+      const x = lerp(-room, room, k / 8);
+      return v3(x, loadAt(x, z), z);
     });
-    const width = lerp(0.085, 0.125, random());
-    blade(weed, { path, facing: UP, width, dry: LIMP + 0.25 * random(), ruffle: 0.012 }, random);
+  });
+  weed.add('weed', gridSurface(rows, { flip: true }), shade(weedTone(0), 0.7));
+  // Straps as they slid from the hook: along the boat, one over the other. Four went on over the thwart.
+  const count = 19;
+  for (let i = 0; i < count; i += 1) {
+    const isLong = i % 4 === 1;
+    const start = lerp(-0.12, 0.12, random());
+    const end = isLong ? lerp(1.3, 1.62, random()) : lerp(0.55, 0.75, random());
+    const across = lerp(-0.46, 0.4, ((i * 7) % count) / (count - 1));
+    const sway = lerp(-0.13, 0.13, random());
+    const lift = 0.006 + 0.02 * (i / count);
+    const steps = isLong ? 11 : 6;
+    const path = Array.from({ length: steps + 1 }, (_, k) => {
+      const z = lerp(start, end, k / steps);
+      const bent = across + sway * Math.sin(k * 1.1 + i) + 0.1 * Math.sin(z * 4 + i);
+      const y = topAt(bent, z) + lift;
+      const room = roomAt(z, y) - 0.045;
+      return v3(Math.max(-room, Math.min(room, bent)), y, z);
+    });
+    const width = lerp(0.055, 0.085, random());
+    blade(weed, { path, facing: UP, width, dry: 0.12 * random(), ruffle: 0.009 }, random);
   }
+  holdfast(weed, v3(0.05, loadAt(0.05, 0.4) + 0.055, 0.4), v3(0.6, 1, 0.2), 0.055, weedTone(0.3));
 }
 
-/** What still hangs over the side where it was hauled in. */
+/** What still hangs over the side where it was hauled in. The ends trail in the water. */
 function addOverhang(weed: PartBin, random: Random): void {
-  for (const [i, z] of [0.12, 0.22, 0.31, 0.42, 0.52, 0.6].entries()) {
+  for (const [i, z] of [0.08, 0.15, 0.24, 0.31, 0.42, 0.49, 0.58].entries()) {
     const edge = edgeAt(z);
     const { t } = placeOnSkin(z, edge);
     const wale = besideSkin(t, 1, -1, 0.06);
-    const drop = [0.3, 0.52, 0.42, 0.58, 0.36, 0.24][i]!;
-    const drift = lerp(-0.06, 0.05, random());
+    const drop = [0.34, 0.66, 0.52, 0.72, 0.44, 0.62, 0.3][i]!;
+    const drift = lerp(-0.1, 0.05, random());
+    const layer = 0.007 * (i % 2);
     const path = smooth(
       [
-        v3(-0.3, heapAt(-0.3, z) + 0.035, z - 0.04),
-        v3(wale.x + 0.16, edge + 0.01, z),
-        v3(wale.x + 0.055, edge + 0.034, z),
-        v3(wale.x - 0.016 - 0.004 * (i % 2), edge - 0.02, z + drift * 0.2),
-        v3(wale.x - 0.014, edge - drop * 0.5, z + drift * 0.6),
-        v3(wale.x + 0.012, edge - drop, z + drift),
+        v3(-0.26, loadAt(-0.26, z) + 0.03, z - 0.05),
+        v3(wale.x + 0.15, edge - 0.02, z),
+        v3(wale.x + 0.055, edge + 0.034 + layer, z),
+        v3(wale.x - 0.016 - layer, edge - 0.02, z + drift * 0.2),
+        v3(wale.x - 0.018 - layer, edge - drop * 0.5, z + drift * 0.6),
+        v3(wale.x - 0.012 - layer, edge - drop, z + drift),
       ],
       2,
     );
-    blade(
-      weed,
-      {
-        path,
-        facing: v3(-0.4, 1, 0),
-        width: lerp(0.075, 0.105, random()),
-        dry: LIMP + 0.12,
-        ruffle: 0.01,
-      },
-      random,
-    );
-    if (i % 2 === 0)
+    const width = lerp(0.05, 0.078, random());
+    blade(weed, { path, facing: v3(-0.4, 1, 0), width, dry: 0.08, ruffle: 0.012 }, random);
+    if (i % 3 === 0)
       bladder(
         weed,
         path[3]!.clone().add(v3(0, 0.02, 0.04)),
         v3(1, 0.2, 0.4),
-        0.019,
-        weedTone(LIMP + 0.3, 0.9),
+        0.018,
+        weedTone(0.35, 0.9),
       );
   }
 }
@@ -179,9 +177,15 @@ function addSickle(parts: PartBin): void {
 }
 
 const cutter: Owner = (parts, weed, random) => {
-  const lime = blend(SEA.chalk, TONES.board, 0.25);
-  addHull(parts, { sheer: lime, transom: shade(TONES.board, 1.1), age: 0.35 });
-  addHeap(weed, random);
+  // Lime costs nothing here: it grows on every pump.
+  const lime = blend(SEA.chalk, PALETTE.linen, 0.4);
+  addHull(parts, {
+    sheer: lime,
+    transom: lime,
+    strakes: [undefined, undefined, undefined, shade(lime, 0.92)],
+    age: 0.35,
+  });
+  addLoad(weed, random);
   addOverhang(weed, random);
   addSickle(parts);
   // Wet weed is heavy. Old rope around the edge saves the cane from it.
@@ -201,8 +205,8 @@ const cutter: Owner = (parts, weed, random) => {
 // --- The diver ----------------------------------------------------------------------------------
 
 /**
- * A bottle from the ship. The air here holds no oxygen, so its steel stays gray, except around the
- * valve: there, oxygen has leaked for years, and it is the only orange thing on this sea.
+ * A bottle from the ship. The air here holds no oxygen, so its steel has gone black, and pale crusts
+ * grow on it. Only in the seat of the valve, where a little oxygen always leaks, is there a ring of rust.
  */
 function addBottle(
   parts: PartBin,
@@ -228,24 +232,21 @@ function addBottle(
       return foot.clone().add(v3(Math.cos(angle) * radius, Math.sin(angle) * radius, along));
     }),
   );
-  const rust = blend(PALETTE.accent, PALETTE.clay, 0.55);
-  parts.add('cast', loftLoops(loops, { capStart: true, capEnd: true }), (p) =>
-    blend(
-      tone,
-      rust,
-      smoothstep(long - 0.13, long - 0.03, p.z - foot.z - 0.03 * Math.sin(p.x * 60)),
-    ),
-  );
+  const bare = blend(SEA.steel, SEA.magnesium, 0.12);
+  parts.add('cast', loftLoops(loops, { capStart: true, capEnd: true }), (p, n) => {
+    // Paint wears off the shoulder first, and crust grows where drops hang.
+    const along = p.z - foot.z - 0.014 * Math.sin(p.x * 60);
+    const metal = blend(bare, SEA.carbonate, 0.55 * smoothstep(0.2, 0.8, -n.y));
+    return blend(tone, metal, smoothstep(long - 0.13, long - 0.09, along));
+  });
   const top = foot.clone().add(v3(0, 0, long + 0.028));
+  const rust = shade(blend(PALETTE.accent, PALETTE.clay, 0.6), 0.75);
+  parts.add('steel', button(top.clone().add(v3(0, 0, -0.024)), v3(0, 0, 1), 0.03, 0.008, 9), rust);
+  parts.add('steel', softBox([0.04, 0.04, 0.05], [top.x, top.y, top.z + 0.02], 0.009), oldSteel);
   parts.add(
     'steel',
-    softBox([0.04, 0.04, 0.05], [top.x, top.y, top.z + 0.02], 0.009),
-    blend(SEA.steel, rust, 0.4),
-  );
-  parts.add(
-    'cast',
     button(top.clone().add(v3(0, 0.018, 0.022)), UP, 0.028, 0.02, 8),
-    PALETTE.accent,
+    blend(SEA.steel, SEA.carbonate, 0.35),
   );
 }
 
@@ -333,7 +334,12 @@ function addSteps(parts: PartBin): void {
 const diver: Owner = (parts, _weed, random) => {
   // Bright, because whoever comes up from below looks for it.
   const bright = blend(PALETTE.accent, PALETTE.canvas, 0.1);
-  addHull(parts, { sheer: bright, transom: bright, age: 0.15 });
+  addHull(parts, {
+    sheer: bright,
+    transom: bright,
+    strakes: [undefined, undefined, undefined, shade(bright, 0.94)],
+    age: 0.15,
+  });
   addBottles(parts);
   addSteps(parts);
   // The hose lies on the stern seat in the order in which it runs out.
@@ -499,7 +505,7 @@ function toyBoat(parts: PartBin, at: Vector3, turn: number): void {
     [0.78, 0.032],
   ].map(([k, y]) => outline.map(([x, z]) => to(x * k!, y!, z * k!)));
   parts.add('wood', loftLoops(loops, { capStart: true, capEnd: true }), (p) =>
-    p.y - at.y > 0.02 ? PALETTE.clay : TONES.thwart,
+    p.y - at.y > 0.02 ? PALETTE.accent : TONES.thwart,
   );
   parts.add('wood', tube([to(0, 0.03, 0.03), to(0.012, 0.25, 0.02)], 0.0055, 5), CANE);
   const sail = [
@@ -515,10 +521,15 @@ function toyBoat(parts: PartBin, at: Vector3, turn: number): void {
 const SEAT = SOLE + 0.11;
 
 const family: Owner = (parts) => {
-  const coral = blend(PALETTE.clay, PALETTE.canvas, 0.14);
-  addHull(parts, { sheer: coral, transom: coral, age: 0.25 });
+  const blue = blend(PALETTE.ink, PALETTE.canvas, 0.22);
+  addHull(parts, {
+    sheer: blue,
+    transom: blue,
+    strakes: [undefined, undefined, undefined, PALETTE.linen],
+    age: 0.25,
+  });
   // A star that somebody small has painted, as high as the arm reached.
-  const sun = v3(0.24, 0.31, transomAt(0.31) - 0.0135);
+  const sun = v3(0.24, 0.265, transomAt(0.265) - 0.0135);
   parts.add('wood', button(sun, v3(0, -TRANSOM_LEAN, -1), 0.085, 0.006, 14), PALETTE.accent);
   addGrabLine(parts);
   // A seat of its own, so low that small feet reach the boards.
@@ -527,14 +538,14 @@ const family: Owner = (parts) => {
   oar(parts, {
     grip: v3(-0.1, THWART + 0.0145, -0.27),
     tip: v3(-0.33, THWART + 0.0145, -1.66),
-    paint: PALETTE.clay,
+    paint: PALETTE.accent,
     blade: [0.4, 0.15],
     radius: 0.0135,
     collar: null,
   });
   toyBoat(parts, v3(0.2, THWART, -1.74), 0.7);
   // A blanket, folded over the bow seat.
-  const wool = blend(PALETTE.wool, PALETTE.canvas, 0.12);
+  const wool = blend(PALETTE.leaf, PALETTE.canvas, 0.3);
   for (const [i, tone] of [shade(wool, 0.8), PALETTE.linen, wool].entries())
     parts.add(
       'cloth',
@@ -685,48 +696,25 @@ function addCover(parts: PartBin): void {
 const spare: Owner = (parts) => {
   const { board } = TONES;
   const look: HullLook = {
-    sheer: blend(PALETTE.shell, SEA.chalk, 0.35),
+    sheer: blend(PALETTE.shell, SEA.chalk, 0.5),
     transom: shade(board, 1.15),
     // Nobody has scraped off the weed below the water for a year.
     strakes: [
       SEA.weed,
       blend(board, SEA.weed, 0.5),
       blend(board, PALETTE.ballast, 0.35),
-      shade(board, 0.8),
+      blend(board, SEA.chalk, 0.32),
     ],
     age: 0.9,
   };
   addHull(parts, look, 1);
-  patch(parts, -1, [0.2, 0.36], [0.68, 0.93], blend(PALETTE.accent, TONES.thwart, 0.55));
-  patch(parts, -1, [0.52, 0.62], [0.6, 0.79], shade(TONES.sole, 1.15));
+  patch(parts, -1, [0.22, 0.37], [0.68, 0.93], blend(TONES.thwart, PALETTE.canvas, 0.35));
   patch(parts, 1, [0.4, 0.56], [0.66, 0.9], SEA.magnesium);
-  patch(parts, -1, [0.8, 0.9], [0.66, 0.92], PALETTE.clay);
   addCover(parts);
   const ridge = (z: number): Vector3 => v3(0, RIDGE.low + RIDGE.rise * (z + 0.42), z);
   oar(parts, { grip: ridge(1.8), tip: ridge(-0.42), blade: [0.5, 0.12], collar: null });
-  // The other one broke once. Two splints of cane hold it together.
   const [grip, tip] = [v3(-0.3, ON_THWART, 0.02), v3(-0.02, ON_THWART, -2.12)];
   oar(parts, { grip, tip, tone: SEA.oldBamboo, blade: [0.56, 0.13], collar: 0.55 });
-  const axis = tip.clone().sub(grip).normalize();
-  for (const along of [0.86, 1.12])
-    wound(parts, grip.clone().addScaledVector(axis, along), axis, 0.026, 0.07);
-  const mid = grip.clone().addScaledVector(axis, 0.99);
-  const across = v3(axis.z, 0, -axis.x);
-  for (const side of [1, -1]) {
-    const beside = mid
-      .clone()
-      .addScaledVector(across, side * 0.02)
-      .add(v3(0, 0.004, 0));
-    parts.add(
-      'wood',
-      tube(
-        [beside.clone().addScaledVector(axis, -0.2), beside.clone().addScaledVector(axis, 0.2)],
-        0.009,
-        5,
-      ),
-      CANE,
-    );
-  }
   for (const side of [1, -1] as const) rowlock(parts, ROWLOCK, side);
   bailer(parts, v3(0.2, SOLE, -1.25), 0.4);
 };

@@ -1,5 +1,6 @@
 /** The bridge between two rafts and the lamps on their decks: what must hold in every moment. */
 import {
+  Box3,
   type BufferGeometry,
   Color,
   Mesh,
@@ -12,21 +13,23 @@ import { GAP as WATER } from '../../src/view/honeycomb';
 import type { ColonyObject, ObjectDefinition } from '../src/contract';
 import { createRandom } from '../src/kit/random';
 import { SurfaceKit } from '../src/kit/surfaces';
-import { ANCHORS } from '../src/objects/lantern-mast/beacon';
+import { ANCHORS, BEACON_LIGHTS } from '../src/objects/lantern-mast/beacon';
 import { definition as mast } from '../src/objects/lantern-mast/index';
 import { PIN, WHEEL } from '../src/objects/raft-link/bridge';
 import {
   board,
   boltHead,
+  limpTail,
   plate,
+  turnedAcross,
   turnedAlong,
   v3,
   windings,
   wrap,
 } from '../src/objects/raft-link/forms';
 import { definition as link, RIDE_SECONDS } from '../src/objects/raft-link/index';
-import { pipeTop } from '../src/objects/raft-link/joint';
-import { FLOOR, GAP } from '../src/objects/raft-link/layout';
+import { PIN_Z, pipeTop } from '../src/objects/raft-link/joint';
+import { FLOOR, GAP, JOINT } from '../src/objects/raft-link/layout';
 
 const WHOLE = [0, 1, 2];
 const BROKEN = 3;
@@ -106,6 +109,15 @@ describe('shapes of a bridge', () => {
       ],
       [0, 1],
     ),
+    'turned across': turnedAcross(
+      [
+        [0.1, -0.2],
+        [0.1, 0.2],
+      ],
+      [0, 1],
+      8,
+    ),
+    'limp tail': limpTail(v3(0, 0, 0), 0.4, v3(0.6, 0, 0.8), 0.3, 0.05),
     windings: windings({ ...turns, half: [0.05, 0.04] }),
     wrap: wrap(along, 0.02),
   };
@@ -189,6 +201,22 @@ describe('a broken bridge', () => {
       expect(Math.min(...onEdge.map(({ y }) => y))).toBeLessThan(GAP.beam + 0.02);
     }
   });
+
+  it('hangs the steel of the torn joint clear of raft B and the water', async () => {
+    const object = await built(link, BROKEN);
+    // The arms of the whole joint, on the other side, still sit on both of their pins.
+    const torn = (): Vector3[] => cornersOf(object, 'arm').filter(({ x }) => x > 0);
+    expect(torn().length).toBeGreaterThan(50);
+    for (const moment of MOMENTS) {
+      object.motions!.ride!.pose(moment);
+      const steel = torn();
+      expect(steel.filter((at) => isInRaft(at, 0.004))).toHaveLength(0);
+      expect(Math.min(...steel.map(({ y }) => y))).toBeGreaterThan(0.1);
+      // Its far end has left its place between the cheeks.
+      const end = steel.filter(({ z }) => z > PIN_Z - 0.25);
+      expect(Math.max(...end.map(({ y }) => y))).toBeLessThan(JOINT.y - 0.3);
+    }
+  });
 });
 
 describe('the bracket of a joint', () => {
@@ -199,14 +227,36 @@ describe('the bracket of a joint', () => {
 });
 
 describe('a lantern mast', () => {
-  it('has its light where it glows', async () => {
-    for (const variant of [0, 1]) {
-      const object = await built(mast, variant);
-      const flame = object.root.getObjectByName('flame') as Mesh;
-      flame.geometry.computeBoundingBox();
-      const middle = flame.geometry.boundingBox!.getCenter(new Vector3());
-      expect(middle.distanceTo(object.lamps![0]!.position)).toBeLessThan(0.01);
+  it.each([
+    [0, 1],
+    [1, 2],
+  ])('has each light where it glows: %i', async (variant, count) => {
+    const object = await built(mast, variant);
+    const places = object.lamps!.map(({ position }) => position);
+    expect(places).toHaveLength(count);
+    const glows = places.map(() => new Box3());
+    for (const corner of cornersOf(object, 'flame')) {
+      const distances = places.map((at) => at.distanceTo(corner));
+      glows[distances.indexOf(Math.min(...distances))]!.expandByPoint(corner);
     }
+    places.forEach((at, i) =>
+      expect(glows[i]!.getCenter(new Vector3()).distanceTo(at)).toBeLessThan(0.01),
+    );
+  });
+
+  it('shows two lights above each other, and both clear of the mast', () => {
+    const [high, low] = BEACON_LIGHTS;
+    expect([low[0], low[2]]).toEqual([high[0], high[2]]);
+    // From far away, a smaller distance melts to one light.
+    expect(high[1] - low[1]).toBeGreaterThan(0.9);
+    // The hood of a lantern is 0.3 m wide on each side, and the mast ends 0.14 m before the axis.
+    expect(high[2]).toBeGreaterThan(0.3 + 0.14 + 0.1);
+  });
+
+  it('ties the line of the lanterns to a ring on the deck, inside of the beam', () => {
+    // Straight ahead, both sides that meet at the corner are equally near.
+    const fromEdge = (1.3 - BEACON_LIGHTS[1][2]) * Math.cos(Math.PI / 6);
+    expect(fromEdge).toBeGreaterThan(0.42 + 0.05);
   });
 
   it('keeps the light beside a bridge where the page had it', async () => {

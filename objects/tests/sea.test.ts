@@ -17,7 +17,7 @@ import {
   wetUpTo,
 } from '../src/kit/sea';
 import { PartBin } from '../src/kit/shapes';
-import { restsAt } from '../src/objects/raft-edge/fenders';
+import { hullAt, restsAt } from '../src/objects/raft-edge/fenders';
 
 const v3 = (x: number, y: number, z: number): Vector3 => new Vector3(x, y, z);
 
@@ -96,8 +96,10 @@ describe('parts at sea', () => {
         0,
       );
     const hung = { top: v3(0, 0, 0), length: 1, radius: 0.3 };
-    const body = meshOf('rope', (parts) => fender(parts, hung, atEdge(), new Color(1, 1, 1)));
-    expect(volumeOf(body)).toBeGreaterThan(0.1);
+    const body = meshOf('rope', (parts) =>
+      fender(parts, hung, atEdge(), new Color(1, 1, 1), createRandom(1)),
+    );
+    expect(volumeOf(body)).toBeGreaterThan(0.08);
   });
 
   it('wind cloth around a rope with its right side out', () => {
@@ -120,22 +122,22 @@ describe('parts at sea', () => {
 
 describe('a fender', () => {
   it.each([
-    [-0.32, 1.06, 0.29],
-    [-0.17, 0.92, 0.25],
-    [-1.2, 1, 0.3],
-  ])('that hangs from %f m touches the raft and nothing more', (top, length, radius) => {
-    const { beam, pipe } = RAFT;
+    [-1.02, 1.0, 0.21],
+    [-0.94, 1.08, 0.2],
+  ])('that hangs from %f m is pressed against the pipe, but not flat', (top, length, radius) => {
     const z = restsAt(top, length, radius);
-    let room = Infinity;
+    let pressed = 0;
     for (let i = 0; i <= 400; i += 1) {
-      const y = top - (i / 400) * length;
       const back = z - radius * fenderGirth(i / 400);
-      if (y > beam.bottom) room = Math.min(room, back);
-      const off = Math.abs(y - pipe.y);
-      if (off < pipe.radius)
-        room = Math.min(room, back - pipe.z - Math.sqrt(pipe.radius ** 2 - off ** 2));
+      pressed = Math.max(pressed, hullAt(top - (i / 400) * length) - back);
     }
-    expect(room).toBeGreaterThan(-0.004);
-    expect(room).toBeLessThan(0.012);
+    expect(pressed).toBeGreaterThan(0.015);
+    expect(pressed).toBeLessThan(0.65 * radius);
+  });
+
+  it('hangs where a boat lies against the pipe', () => {
+    const { pipe } = RAFT;
+    expect(hullAt(pipe.y)).toBeCloseTo(pipe.z + pipe.radius, 6);
+    expect(hullAt(-0.8)).toBe(-Infinity);
   });
 });

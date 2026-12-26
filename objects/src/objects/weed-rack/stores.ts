@@ -2,9 +2,16 @@
 import { type Color, Vector3 } from 'three';
 import { blend, PALETTE, shade } from '../../kit/palette';
 import { SEA, smooth, tube } from '../../kit/sea';
-import { gridSurface, lerp, loftLoops, type PartBin, smoothstep } from '../../kit/shapes';
+import {
+  gridSurface,
+  lerp,
+  loftLoops,
+  type Paint,
+  type PartBin,
+  smoothstep,
+} from '../../kit/shapes';
 import { knot, v3 } from './frame';
-import { blade, weedTone } from './kelp';
+import { blade, holdfast, weedTone } from './kelp';
 
 type Random = () => number;
 
@@ -30,7 +37,7 @@ export function basket(parts: PartBin, at: Vector3, { radius = 0.33, height = 0.
         (i + k) % 2 === 0 ? bump : -bump,
       ),
     );
-  const tone = blend(SEA.bamboo, SEA.oldBamboo, 0.35);
+  const tone = blend(SEA.bamboo, SEA.oldBamboo, 0.9);
   parts.add('wood', gridSurface(skin(0, 0.008), { closed: true, flip: true }), (_p, _n, index) =>
     shade(tone, (Math.floor(index / sides) + (index % sides)) % 2 === 0 ? 1.08 : 0.55),
   );
@@ -47,7 +54,7 @@ export function basket(parts: PartBin, at: Vector3, { radius = 0.33, height = 0.
         ),
       );
   });
-  parts.add('wood', tube(turn, 0.019, 6), SEA.bamboo);
+  parts.add('wood', tube(turn, 0.019, 6), blend(SEA.bamboo, SEA.oldBamboo, 0.5));
   for (const side of [1, -1]) {
     const r = wide(1) - 0.004;
     const grip = smooth(
@@ -92,83 +99,187 @@ export function heapOfWeed(
       const y = lift(r) + 0.008 + 0.034 * layer + 0.012 * Math.sin(Math.PI * share);
       return at.clone().add(v3(Math.cos(angle) * r, y, Math.sin(angle) * r));
     });
-    const width = lerp(0.1, 0.14, random());
+    const width = lerp(0.055, 0.085, random());
     blade(weed, { path, facing: v3(0, 1, 0), width, dry, ruffle: 0.008 }, random);
   }
+  // The claw with which one of them held on to a hull lies on top.
+  const claw = at.clone().add(v3(radius * 0.2, lift(radius * 0.25) + 0.07, radius * 0.15));
+  holdfast(weed, claw, v3(0.5, 1, 0.3), 0.055, shade(weedTone(dry, 0.9), 0.9));
 }
 
-export interface SackShape {
+/** Cloth pressed from weed: it was white once, and salt and hands have made it gray. */
+const CLOTH = blend(PALETTE.canvas, PALETTE.webbing, 0.5);
+const STAIN = blend(PALETTE.webbing, SEA.weed, 0.35);
+
+/** It stands on a wet deck, and water climbs in it as in a wick. */
+const stained =
+  (tone: Color): Paint =>
+  ({ x, y, z }, n) => {
+    const line = 0.085 + 0.022 * Math.sin(x * 21 + z * 9) + 0.012 * Math.sin(z * 37);
+    const dry = smoothstep(line - 0.03, line + 0.02, y);
+    const rim = Math.exp(-(((y - line - 0.025) / 0.018) ** 2));
+    return blend(STAIN, shade(tone, 0.9 + 0.14 * Math.max(0, n.y)), dry - 0.35 * rim);
+  };
+
+interface FullSack {
   at: Vector3;
-  height?: number;
-  radius?: number;
-  /** How far its top leans over, in meters. */
-  lean?: readonly [x: number, z: number];
-  isOpen?: boolean;
-  tone?: Color;
+  height: number;
+  radius: number;
+  /** Which way it has sunk, as an angle from +x toward +z, and how far, from 0 to 1. */
+  toward: number;
+  sunk: number;
+  /** Turned over so far, in radians, and lying on its side. */
+  fallen?: number;
+  /** Holds it back where it leans on something. */
+  pressed?: (at: Vector3) => Vector3;
 }
 
-/** Dry weed weighs little, so a full sack is as round as a pillow and leans on whatever is near. */
-export function sack(parts: PartBin, weed: PartBin, shape: SackShape, random: Random): void {
-  const { at, height = 0.66, radius = 0.24, lean = [0, 0], isOpen = false } = shape;
-  const tone = shape.tone ?? PALETTE.canvas;
+/** Height, girth, and how far the cloth is drawn into folds, from the foot to the end above the cord. */
+const FULL: readonly (readonly [number, number, number])[] = [
+  [0, 0.78, 0],
+  [0.05, 1, 0],
+  [0.19, 1.13, 0.16],
+  [0.34, 1.08, 0.36],
+  [0.46, 0.95, 0.6],
+  [0.58, 0.9, 0.8],
+  [0.7, 0.68, 0.85],
+  [0.79, 0.36, 1],
+  [0.84, 0.2, 0.5],
+  [0.9, 0.34, 1],
+  [1, 0.44, 1],
+];
+/** Where the cord has gathered folds, as angles. No hand spaces them evenly. */
+const FOLDS = [0.3, 1.15, 2.4, 3.05, 4.3, 5.35];
+
+/** A full sack is light. It sinks into itself, creases on that side, and its tied end falls over. */
+function fullSack(parts: PartBin, shape: FullSack): void {
+  const { at, height, radius, toward, sunk, fallen = 0, pressed = (p) => p } = shape;
+  const way = v3(Math.cos(toward), 0, Math.sin(toward));
+  const over = v3(0, 1, 0).cross(way).normalize();
+  const place = (p: Vector3): Vector3 => {
+    if (fallen > 0) p.applyAxisAngle(over, fallen).add(v3(0, radius * 0.86, 0));
+    return pressed(p.setY(Math.max(0.002, p.y)).add(at));
+  };
+  const middle = (share: number): Vector3 => {
+    const flop = Math.max(0, share - 0.84) * height;
+    const lean = sunk * height * 0.34 * share ** 1.6 + flop * 1.5;
+    return way
+      .clone()
+      .multiplyScalar(lean)
+      .setY(share * height * (1 - 0.12 * sunk) - flop * 1.1);
+  };
+  const sides = 20;
+  const rows = FULL.map(([share, girth, drawn]) => {
+    const center = middle(share);
+    return Array.from({ length: sides }, (_, k) => {
+      const angle = (k / sides) * Math.PI * 2;
+      const fold = FOLDS.reduce((sum, one) => {
+        const off = Math.abs(((angle - one + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
+        return sum + Math.exp(-((off / 0.21) ** 2));
+      }, 0);
+      const inward = Math.max(0, Math.cos(angle - toward));
+      // On the side to which it sinks, the belly hangs over a crease.
+      const crease =
+        sunk * inward * (0.3 * bump(share, 0.46, 0.07) - 0.16 * bump(share, 0.26, 0.12));
+      const oval = 1 + 0.1 * Math.cos(2 * (angle - toward) + 0.8);
+      const r = radius * girth * oval * (1 - 0.24 * drawn * fold - crease);
+      return place(center.clone().add(v3(Math.cos(angle) * r, 0, Math.sin(angle) * r)));
+    });
+  });
+  const paint = stained(CLOTH);
+  parts.add('cloth', loftSmooth(rows), (p, n, index) => {
+    const tone = typeof paint === 'function' ? paint(p, n, index) : paint;
+    return shade(tone, Math.floor(index / sides) === 8 ? 0.6 : 1);
+  });
+  const top = rows.at(-1)!;
+  const dip = place(middle(0.9));
+  parts.add(
+    'cloth',
+    gridSurface([top.map((p) => p.clone()), top.map(() => dip.clone())], {
+      closed: true,
+      flip: true,
+    }),
+    shade(CLOTH, 0.55),
+  );
+  const [below, above] = [place(middle(0.8)), place(middle(0.88))];
+  knot(parts, place(middle(0.84)), above.sub(below).normalize(), radius * 0.25, 0.042, SEA.oldRope);
+}
+
+const bump = (share: number, at: number, wide: number): number =>
+  Math.exp(-(((share - at) / wide) ** 2));
+
+/** Three full sacks, put down in a hurry: two lean on each other, and one has fallen over before them. */
+export function fullSacks(parts: PartBin): void {
+  // Soft things that lean on each other are flat where they meet.
+  const between = { x: 2.72, z: 0.115 };
+  fullSack(parts, {
+    at: v3(2.98, 0, -0.2),
+    height: 0.74,
+    radius: 0.25,
+    toward: 2.5,
+    sunk: 0.45,
+    pressed: (p) => p.set(Math.max(p.x, between.x + 0.003), p.y, Math.min(p.z, between.z)),
+  });
+  fullSack(parts, {
+    at: v3(2.46, 0, -0.24),
+    height: 0.7,
+    radius: 0.24,
+    toward: 0.15,
+    sunk: 1,
+    pressed: (p) => p.set(Math.min(p.x, between.x - 0.003), p.y, Math.min(p.z, between.z)),
+  });
+  fullSack(parts, {
+    at: v3(2.42, 0, 0.4),
+    height: 0.72,
+    radius: 0.22,
+    toward: 0.12,
+    sunk: 0.75,
+    fallen: 1.42,
+    pressed: (p) => p.setZ(Math.max(p.z, between.z + 0.004)),
+  });
+}
+
+export interface OpenSack {
+  at: Vector3;
+  height: number;
+  radius: number;
+}
+
+/** A sack that somebody is still filling. Its edge is rolled down, so that a hand can reach in. */
+export function openSack(
+  parts: PartBin,
+  weed: PartBin,
+  { at, height, radius }: OpenSack,
+  random: Random,
+): void {
   const sides = 16;
   const phase = random() * 6;
-  // Height, girth, and depth of the folds below the cord.
-  const outline: [number, number, number][] = isOpen
-    ? [
-        [0, 0.72, 0],
-        [0.03, 0.9, 0],
-        [0.16, 1.04, 0.01],
-        [0.36, 1.02, 0.015],
-        [0.6, 0.94, 0.03],
-        [0.84, 0.94, 0.03],
-      ]
-    : [
-        [0, 0.72, 0],
-        [0.03, 0.9, 0],
-        [0.18, 1.04, 0.01],
-        [0.4, 1.0, 0.02],
-        [0.6, 0.84, 0.05],
-        [0.74, 0.55, 0.12],
-        [0.82, 0.24, 0.16],
-        [0.86, 0.17, 0.1],
-        [0.93, 0.36, 0.3],
-        [1, 0.52, 0.34],
-      ];
   const middle = (share: number): Vector3 =>
-    at.clone().add(v3(lean[0] * share * share, share * height, lean[1] * share * share));
-  const round = ([share, girth, fold]: [number, number, number]): Vector3[] =>
-    ring(
-      middle(share),
-      radius * girth,
-      sides,
-      (k) =>
-        radius * girth * fold * Math.sin(k * ((Math.PI * 2 * 5) / sides) + phase) +
-        0.008 * Math.sin(k * 0.8 + phase),
-    );
-  const rows = outline.map(round);
-  const paint = (p: Vector3, n: Vector3): Color =>
-    shade(tone, lerp(0.72, 1.05, smoothstep(0, 0.2, p.y - at.y)) * (0.9 + 0.12 * Math.max(0, n.y)));
-  parts.add('cloth', loftSmooth(rows), paint);
-  if (!isOpen) {
-    const top = rows.at(-1)!.map((p) => p.clone());
-    const dip = middle(0.9);
-    parts.add(
-      'cloth',
-      gridSurface([top, top.map(() => dip.clone())], { closed: true, flip: true }),
-      shade(tone, 0.6),
-    );
-    const axis = middle(0.9).sub(middle(0.8)).normalize();
-    knot(parts, middle(0.855), axis, radius * 0.24, 0.045, SEA.rope);
-    return;
-  }
+    at.clone().add(v3(0.05 * share * share, share * height, 0.03 * share * share));
+  const round = ([share, girth, fold]: readonly [number, number, number]): Vector3[] =>
+    ring(middle(share), radius * girth, sides, (k) => {
+      const angle = (k / sides) * Math.PI * 2;
+      const slack = fold * Math.sin(5 * angle + phase) + 0.07 * Math.cos(2 * angle + phase);
+      return radius * girth * slack;
+    });
+  parts.add('cloth', loftSmooth(HALF_FULL.map(round)), stained(CLOTH));
   // Its edge is rolled outward, so there the inner side of the cloth shows.
-  parts.add('cloth', gridSurface(ROLL.map(round), { closed: true }), shade(tone, 0.96));
-  heapOfWeed(weed, middle(0.76), { radius: radius * 0.93, high: 0.1, dry: 0.95, count: 9 }, random);
+  parts.add('cloth', gridSurface(ROLL.map(round), { closed: true }), shade(CLOTH, 1.08));
+  heapOfWeed(weed, middle(0.76), { radius: radius * 0.9, high: 0.1, dry: 0.95, count: 9 }, random);
 }
 
+const HALF_FULL: readonly (readonly [number, number, number])[] = [
+  [0, 0.76, 0],
+  [0.05, 0.98, 0],
+  [0.2, 1.12, 0.02],
+  [0.4, 1.02, 0.05],
+  [0.52, 0.93, 0.07],
+  [0.66, 0.97, 0.05],
+  [0.84, 0.9, 0.03],
+];
+
 /** The rolled edge of an open sack, from its inside over the top to the hem. */
-const ROLL: [number, number, number][] = [
+const ROLL: readonly (readonly [number, number, number])[] = [
   [0.72, 0.86, 0.03],
   [0.9, 0.95, 0.03],
   [0.93, 1.03, 0.03],
@@ -206,7 +317,7 @@ export function foldedSack(parts: PartBin, at: Vector3, turn: number): void {
         capStart: true,
         capEnd: true,
       }),
-      shade(PALETTE.canvas, tone),
+      shade(CLOTH, tone),
     );
   }
 }

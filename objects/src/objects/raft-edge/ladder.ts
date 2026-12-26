@@ -4,6 +4,7 @@ import { blend, PALETTE, shade } from '../../kit/palette';
 import {
   bolt,
   castBeam,
+  fringe,
   hanging,
   helix,
   lashing,
@@ -14,9 +15,8 @@ import {
   seaworn,
   smooth,
   tube,
-  weedTuft,
 } from '../../kit/sea';
-import { lerp, type PartBin, softBox } from '../../kit/shapes';
+import { lerp, loftLoops, orientOutward, type PartBin, softBox } from '../../kit/shapes';
 
 const v3 = (x: number, y: number, z: number): Vector3 => new Vector3(x, y, z);
 
@@ -117,16 +117,26 @@ function addRungs(parts: PartBin, place: SeaPlace, random: () => number): void {
   const count = Math.floor((RUNG.first - FOOT) / RUNG.step);
   for (let i = 0; i <= count; i += 1) {
     const y = RUNG.first - i * RUNG.step;
-    // One of them is new.
-    const tone =
-      i === 2
-        ? blend(PALETTE.wood, PALETTE.canvas, 0.25)
-        : shade(SEA.oldBamboo, lerp(0.8, 1, random()));
-    addRung(parts, y, tone, place);
+    addRung(parts, y, shade(SEA.oldBamboo, lerp(0.8, 1, random())), place);
     if (i === 4) spliced(parts, y);
   }
-  for (const x of [-0.17, 0.02, 0.15])
-    weedTuft(parts, { root: v3(x, -2.13, OUT), length: 0.24, count: 5, spread: 0.035 }, random);
+  // Soft weed holds on where no foot goes: at the ends of the rungs that are always wet.
+  const y = RUNG.first - 7 * RUNG.step;
+  for (const side of [-1, 1])
+    fringe(
+      parts,
+      {
+        roots: Array.from({ length: 8 }, (_, i) =>
+          v3(side * lerp(0.1, HALF + 0.05, i / 7), y - 0.012, OUT + (i % 2 ? 0.018 : -0.016)),
+        ),
+        middle: v3(side * HALF, y, OUT - 0.1),
+        length: 0.46,
+        width: 0.034,
+        color: shade(SEA.weed, 1.15),
+        drift: v3(0.07, 0, 0.05),
+      },
+      random,
+    );
 }
 
 /** A rung that split and still holds, because somebody wound it with cord from end to end. */
@@ -144,11 +154,13 @@ function spliced(parts: PartBin, y: number): void {
   parts.add('rope', tube(line, cord, 4), blend(SEA.rope, SEA.oldRope, 0.4));
 }
 
-/** A bar across, padded with old rope, that rests against the pipe and takes the blows of the sea. */
-function addBumper(parts: PartBin, place: SeaPlace): void {
+/** Rags wound around the bar as thick as an arm, until it no longer rang against the pipe at night. */
+const PAD = { radius: 0.11, turns: 4, squeezed: 0.72 };
+
+/** A bar across, padded with rags, that rests against the pipe and takes the blows of the sea. */
+function addBumper(parts: PartBin, place: SeaPlace, random: () => number): void {
   const { pipe } = RAFT;
-  const thick = 0.052;
-  const z = pipe.z + pipe.radius + thick;
+  const z = pipe.z + pipe.radius + PAD.radius * PAD.squeezed;
   const metal = seaworn(SEA.magnesium, place, { chalks: true });
   for (const x of [-HALF, HALF])
     parts.add(
@@ -156,17 +168,45 @@ function addBumper(parts: PartBin, place: SeaPlace): void {
       castBeam(v3(x, pipe.y, OUT), v3(x, pipe.y, z), { width: 0.044, height: 0.07, soften: 0.01 }),
       metal,
     );
-  const line = [v3(-HALF - 0.1, pipe.y, z), v3(HALF + 0.1, pipe.y, z)];
-  parts.add('cast', tube(line, 0.03, 8), metal);
-  const turns = helix({
-    start: v3(-HALF + 0.05, pipe.y, z),
-    axis: v3(1, 0, 0),
-    radius: 0.035,
-    turns: 12,
-    pitch: (2 * HALF - 0.1) / 12,
-    steps: 9,
+  parts.add(
+    'cast',
+    tube([v3(-HALF - 0.07, pipe.y, z), v3(HALF + 0.07, pipe.y, z)], 0.03, 8),
+    metal,
+  );
+  // Each rag bulges, and where the next one begins, twine cuts into both.
+  const sides = 10;
+  const reach = HALF - 0.035;
+  const rows = Array.from({ length: PAD.turns * 3 + 1 }, (_, i) => {
+    const thick = PAD.radius * (i % 3 === 0 ? 0.74 : lerp(0.9, 1.08, random()));
+    const x = lerp(-reach, reach, i / (PAD.turns * 3));
+    return Array.from({ length: sides }, (_unused, k) => {
+      const angle = (k / sides) * Math.PI * 2;
+      const back = Math.max(Math.sin(angle) * thick, -PAD.radius * PAD.squeezed);
+      return v3(x + 0.022 * Math.cos(angle), pipe.y + Math.cos(angle) * thick, z + back);
+    });
   });
-  parts.add('rope', tube(turns, 0.017, 6), seaworn(SEA.oldRope, place));
+  const tones = [0.95, 0.72, 0.84].map((tone) =>
+    shade(blend(PALETTE.canvas, SEA.oldRope, 0.5), tone),
+  );
+  const worn = tones.map((tone) => seaworn(tone, place));
+  parts.add(
+    'cloth',
+    orientOutward(loftLoops(rows, { capStart: true, capEnd: true })),
+    (position, normal, index) => {
+      const share = (position.x + reach) / (2 * reach);
+      const turn = Math.max(0, Math.min(PAD.turns - 1, Math.floor(share * PAD.turns)));
+      const paint = worn[(turn * 2) % 3]!;
+      return typeof paint === 'function' ? paint(position, normal, index) : paint;
+    },
+  );
+  for (let i = 1; i < PAD.turns; i += 1) {
+    const center = v3(lerp(-reach, reach, i / PAD.turns), pipe.y, z);
+    lashing(
+      parts,
+      { center, axis: v3(1, 0, 0), radius: PAD.radius * 0.72, turns: 2 },
+      { radius: 0.008, color: shade(SEA.oldRope, 0.7) },
+    );
+  }
 }
 
 /** The rope across the gate. A toggle lets one hand open it, and it keeps children from the ladder. */
@@ -233,6 +273,6 @@ export function addLadder(parts: PartBin, place: SeaPlace, random: () => number)
     addStile(parts, x, place);
   }
   addRungs(parts, place, random);
-  addBumper(parts, place);
+  addBumper(parts, place, random);
   addGateRope(parts, place);
 }

@@ -4,7 +4,7 @@ import { PartBin } from '../../kit/shapes';
 import { addFrame, stool, v3 } from './frame';
 import { hang, type Load } from './hanging';
 import { weedMesh } from './kelp';
-import { basket, foldedSack, heapOfWeed, sack } from './stores';
+import { basket, foldedSack, fullSacks, heapOfWeed, openSack } from './stores';
 
 interface Season {
   loads: readonly Load[];
@@ -15,18 +15,44 @@ interface Season {
 
 const SEASONS: readonly Season[] = [
   {
+    // Two have worked toward each other from both ends, and have not met yet.
     wet: 1,
     loads: [
-      { cane: 0, from: -1.7, to: 1.7, count: 10, dry: 0.08, long: 0.47 },
-      { cane: 1, from: -1.66, to: 1.7, count: 10, dry: 0.02, long: 0.92 },
-      { cane: 2, from: -1.7, to: 1.1, count: 8, dry: 0.05, long: 0.88 },
+      {
+        cane: 0,
+        dry: 0.03,
+        long: 0.9,
+        straps: [
+          [-1.7, 0.42, 17],
+          [0.98, 1.68, 6],
+        ],
+        slipped: 0.7,
+      },
+      {
+        cane: 1,
+        dry: 0,
+        long: 1.17,
+        straps: [
+          [-1.72, -0.42, 18],
+          [-0.12, 0.94, 11],
+        ],
+      },
+      {
+        cane: 2,
+        dry: 0.02,
+        long: 1.17,
+        straps: [
+          [-1.55, 0.3, 15],
+          [0.62, 1.7, 13],
+        ],
+      },
     ],
     beside: (parts, weed, random) => {
       basket(parts, v3(2.92, 0, 0.12));
       heapOfWeed(
         weed,
         v3(2.92, 0.32, 0.12),
-        { radius: 0.29, high: 0.14, dry: 0.05, count: 13 },
+        { radius: 0.29, high: 0.14, dry: 0, count: 16 },
         random,
       );
       stool(parts, v3(2.2, 0, 0.42), 0.5);
@@ -35,16 +61,39 @@ const SEASONS: readonly Season[] = [
   {
     wet: 0.4,
     loads: [
-      { cane: 0, from: -1.7, to: 1.7, count: 10, dry: 0.78, long: 0.46, taken: [8, 9] },
-      { cane: 1, from: -1.66, to: 1.7, count: 10, dry: 0.55, long: 0.86, taken: [9] },
-      { cane: 2, from: -1.7, to: 1.7, count: 10, dry: 0.38, long: 0.84, taken: [0] },
+      {
+        cane: 0,
+        dry: 0.8,
+        long: 0.6,
+        straps: [[-1.7, -0.1, 13]],
+        sheaves: [0.5, 0.78, 1.2],
+        cords: [1.62],
+      },
+      {
+        cane: 1,
+        dry: 0.5,
+        long: 1.06,
+        straps: [
+          [-1.7, -0.62, 14],
+          [-0.3, 0.86, 11],
+        ],
+      },
+      {
+        cane: 2,
+        dry: 0.36,
+        long: 1.1,
+        straps: [
+          [-1.6, 0.1, 14],
+          [0.44, 1.66, 13],
+        ],
+      },
     ],
     beside: (parts, weed, random) => {
       basket(parts, v3(2.95, 0, 0.05));
       heapOfWeed(
         weed,
         v3(2.95, 0.12, 0.05),
-        { radius: 0.27, high: 0.07, dry: 0.75, count: 7 },
+        { radius: 0.27, high: 0.07, dry: 0.75, count: 9 },
         random,
       );
       stool(parts, v3(2.24, 0, 0.44), -0.4);
@@ -56,39 +105,23 @@ const SEASONS: readonly Season[] = [
     loads: [
       {
         cane: 0,
-        from: -1.7,
-        to: 1.7,
-        count: 10,
         dry: 1,
-        long: 0.44,
-        taken: [2, 3, 4, 5, 6, 7, 8, 9],
+        long: 0.5,
+        sheaves: [-1.62, -1.38, -0.96],
+        cords: [-0.62, -0.31, 0.04, 0.3, 0.72, 1.06, 1.5],
       },
+      { cane: 1, dry: 0.95, long: 0.95, straps: [[-1.7, -0.78, 11]], cords: [0.2, 0.55, 1.3] },
       {
-        cane: 1,
-        from: -1.66,
-        to: 1.7,
-        count: 10,
-        dry: 1,
-        long: 0.76,
-        taken: [3, 4, 5, 6, 7, 8, 9],
+        cane: 2,
+        dry: 0.9,
+        long: 0.95,
+        sheaves: [-1.5, -1.17],
+        cords: [-0.7, -0.35, 0.1, 0.62, 1.4],
       },
-      { cane: 2, from: -1.7, to: 1.7, count: 10, dry: 0.92, long: 0.74, taken: [5, 6, 7, 8, 9] },
     ],
     beside: (parts, weed, random) => {
-      sack(parts, weed, { at: v3(2.98, 0, -0.14), lean: [-0.1, 0.05], height: 0.72 }, random);
-      sack(
-        parts,
-        weed,
-        { at: v3(2.45, 0, -0.31), lean: [0.1, 0.06], height: 0.68, radius: 0.23 },
-        random,
-      );
-      sack(
-        parts,
-        weed,
-        { at: v3(2.76, 0, 0.36), lean: [0.03, -0.1], height: 0.62, radius: 0.24 },
-        random,
-      );
-      sack(parts, weed, { at: v3(1.25, 0, 0.36), isOpen: true, height: 0.6, radius: 0.25 }, random);
+      fullSacks(parts);
+      openSack(parts, weed, { at: v3(1.25, 0, 0.36), height: 0.6, radius: 0.25 }, random);
       stool(parts, v3(0.62, 0, 0.46), 0.2);
       foldedSack(parts, v3(0.62, 0.36, 0.46), 0.35);
     },

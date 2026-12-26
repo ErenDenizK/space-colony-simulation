@@ -107,21 +107,14 @@ function addLegs(parts: PartBin): void {
   for (const side of [-1, 1])
     for (const [x, z] of feet) {
       const place = at([side * x, z], 0);
-      const line = [0.03, 0.9, 1.8, upTo - 0.01].map((y) => v3(place.x, y, z));
+      const line = [0.03, 1.3, upTo - 0.01].map((y) => v3(place.x, y, z));
       parts.add(
         'cast',
-        tube(line, (t) => lerp(0.066, 0.053, t), 12),
+        tube(line, (t) => lerp(0.066, 0.053, t), 10),
         metal,
       );
-      parts.add('cast', wheel(foot, place, UP, 12), metal);
-      parts.add('cast', wheel(head, v3(place.x, upTo - 0.12, z), UP, 12), metal);
-      for (const angle of [0.8, 2.9, 5])
-        stud(
-          parts,
-          v3(place.x + Math.cos(angle) * 0.103, 0.024, z + Math.sin(angle) * 0.103),
-          UP,
-          0.011,
-        );
+      parts.add('cast', wheel(foot, place, UP, 10), metal);
+      parts.add('cast', wheel(head, v3(place.x, upTo - 0.12, z), UP, 10), metal);
     }
 }
 
@@ -142,17 +135,20 @@ function addBraces(parts: PartBin): void {
         for (const [leg, y] of [
           [from, start.y],
           [to, end.y],
-        ] as const)
+        ] as const) {
+          // Up there the floor keeps it in the dark.
+          if (y > 1) continue;
           bind(
             parts,
             {
               center: v3(side * leg[0], y, leg[1]),
               axis: UP,
-              radius: y < 1 ? 0.064 : 0.054,
-              turns: 2,
+              radius: 0.064,
+              turns: 1,
             },
-            { radius: 0.011, color: SEA.rope },
+            { radius: 0.0125, color: SEA.rope },
           );
+        }
         if (isRising) addPin(parts, start, end);
       }
 }
@@ -203,40 +199,41 @@ function addRail(parts: PartBin, random: () => number): void {
     const base = isBack ? foot - 0.05 : foot;
     const post = [
       [0.046, 0.01],
-      [0.03, 0.022],
-      [0.024, 0.09],
+      [0.024, 0.05],
       [0.023, TOP - base - 0.03],
-      [0.029, TOP - base - 0.018],
       [0.034, TOP - base + 0.002],
-      [0.027, TOP - base + 0.024],
       [0, TOP - base + 0.031],
     ] as const;
-    parts.add('cast', wheel(post, at(spot, base), UP, 8), metal);
+    parts.add('cast', wheel(post, at(spot, base), UP, 7), metal);
     if (!leads) return;
     const next = POSTS[i + 1]!.at;
     const [from, to] = [at(spot, TOP), at(next, TOP)];
     parts.add('cast', tube([from, from.clone().lerp(to, 0.5), to], RAIL_RADIUS, 9), metal);
+    // Behind the canvas, nobody can fall.
+    if (spot[0] === WIDE && next[0] === WIDE && spot[1] <= SIDE_BACK) return;
     for (const high of [0.36, 0.7]) {
       const line = hanging(
         at(spot, FLOOR + high),
         at(next, FLOOR + high),
         lerp(0.02, 0.05, random()),
-        7,
+        5,
       );
       layRope(parts, line, { radius: 0.0105 });
       const ahead = line[1]!.clone().sub(line[0]!);
       bind(
         parts,
-        { center: at(spot, FLOOR + high), axis: UP, radius: 0.0235, turns: 2 },
-        { radius: 0.0095 },
+        { center: at(spot, FLOOR + high), axis: UP, radius: 0.0235, turns: 1 },
+        { radius: 0.0105 },
       );
+      // Farther off, nobody sees how it is done.
+      if (spot[1] < SIDE_BACK - 0.01) continue;
       // The end comes back around the post and is bound to its own rope.
       const splice = [0.04, 0.055, 0.13, 0.145].map((way) =>
         line[0]!.clone().addScaledVector(ahead.normalize(), way),
       );
       parts.add(
         'rope',
-        tube(splice, (t) => (t < 0.1 || t > 0.9 ? 0.012 : 0.0165), 6),
+        tube(splice, (t) => (t < 0.1 || t > 0.9 ? 0.012 : 0.0165), 5),
         SEA.oldRope,
       );
     }
@@ -263,7 +260,7 @@ function addSteps(parts: PartBin): void {
       v3(side * ENTRY, TOP - 0.03, -DEPTH),
       v3(side * ENTRY, 0.86, -DEPTH - run),
     ];
-    bamboo(parts, low, high, { radius: 0.021, tone: SEA.bamboo, step: 0.5 }, PLACE, {
+    bamboo(parts, low, high, { radius: 0.021, tone: SEA.bamboo, step: 0.75, sides: 6 }, PLACE, {
       rubbed: () => 0.8,
     });
     parts.add(
@@ -271,8 +268,8 @@ function addSteps(parts: PartBin): void {
       tube([v3(low.x, 0.16, low.z + 0.05), v3(low.x, 0.89, low.z)], 0.021, 9),
       metal,
     );
-    bind(parts, { center: low, axis: high.clone().sub(low), radius: 0.023, turns: 4 });
-    bind(parts, { center: high.clone().lerp(low, 0.012), axis: UP, radius: 0.033, turns: 4 });
+    bind(parts, { center: low, axis: high.clone().sub(low), radius: 0.023, turns: 2 });
+    bind(parts, { center: high.clone().lerp(low, 0.012), axis: UP, radius: 0.033, turns: 2 });
   }
   for (let i = 1; i < count; i += 1) {
     const { y, z } = spot(0, i / count);

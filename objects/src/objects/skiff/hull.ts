@@ -35,7 +35,7 @@ export const SIDES = [1, -1] as const;
 export const CANE = blend(SEA.bamboo, SEA.rope, 0.4);
 
 /** A boat rises with the water. So it stays wet to a lower line than a raft does. */
-export const AFLOAT: SeaPlace = { water: -0.25, windward: v3(-1, 0, 0), spray: 0.3 };
+export const AFLOAT: SeaPlace = { water: -0.17, windward: v3(-1, 0, 0), spray: 0.3 };
 
 export const TONES = {
   board: blend(SEA.board, PALETTE.ballast, 0.42),
@@ -50,13 +50,13 @@ export interface HullLook {
   /** Paint of the uppermost strake, and of the boards of the transom. */
   sheer: Color;
   transom?: Color;
-  /** Tone of the other strakes, from the keel up. */
-  strakes?: readonly Color[];
+  /** Tone of the other strakes, from the keel up. Paint on the fourth makes an owner known from afar. */
+  strakes?: readonly (Color | undefined)[];
   /** 0 for a new boat, 1 for one that is old. */
   age: number;
 }
 
-const ROWS = 22;
+const ROWS = 19;
 const rows = (count = ROWS): number[] => Array.from({ length: count + 1 }, (_, i) => i / count);
 
 /** Turns a sheet over that was drawn for the other side. */
@@ -84,7 +84,7 @@ function addStrakes(parts: PartBin, look: HullLook): void {
       parts.add('wood', sheet(outer, side), seaworn(base, AFLOAT));
       if (k > 0) parts.add('wood', sheet(edge, side), seaworn(shade(base, 0.62), AFLOAT));
       if (k === 0) continue;
-      const inner = rows(16).map((t) => [
+      const inner = rows(14).map((t) => [
         at(t, from, -BOARD * 1.1),
         at(t, middle, -BOARD * 0.6),
         at(t, top, -BOARD * 0.35),
@@ -102,9 +102,9 @@ function addStrakes(parts: PartBin, look: HullLook): void {
 function addStitches(parts: PartBin): void {
   const [half, high] = [0.0075, 0.008];
   for (const lap of [LAPS[2], LAPS[3], LAPS[4]])
-    for (let i = 1; i < 31; i += 1)
+    for (let i = 1; i < 23; i += 1)
       for (const side of SIDES) {
-        const t = 0.012 + (i / 31) * 0.965;
+        const t = 0.012 + (i / 23) * 0.965;
         const spot = (dt: number, ds: number, out: number) =>
           besideSkin(t + dt, lap + ds, side, out);
         const [a, b] = [spot(-0.0025, 0.026, BOARD), spot(0.0035, -0.058, BOARD * 0.25)];
@@ -127,7 +127,7 @@ function addWales(parts: PartBin, look: HullLook): void {
   const pale = blend(CANE, SEA.oldBamboo, 0.1 + 0.6 * look.age);
   for (const side of SIDES) {
     const along = (out: number, up: number): Vector3[] =>
-      rows(26).map((t) => besideSkin(lerp(0.002, 0.992, t), 1, side, out).add(v3(0, up, 0)));
+      rows(22).map((t) => besideSkin(lerp(0.002, 0.992, t), 1, side, out).add(v3(0, up, 0)));
     parts.add('wood', tube(along(BOARD * 0.5 + 0.02, -0.008), 0.0215, 8), pale);
     const inner = along(-0.021, -0.008).filter(({ x }) => Math.abs(x) > 0.045);
     parts.add('wood', tube(inner, 0.016, 7), shade(pale, 0.92));
@@ -136,7 +136,7 @@ function addWales(parts: PartBin, look: HullLook): void {
       besideSkin(t, 1, side, -BOARD * 0.6),
     ]);
     parts.add('wood', sheet(cap, side), shade(TONES.board, 0.8));
-    for (const t of [0.07, 0.19, 0.31, 0.43, 0.55, 0.67, 0.79, 0.9]) band(parts, t, side);
+    for (const t of [0.07, 0.25, 0.43, 0.61, 0.78, 0.91]) band(parts, t, side);
   }
 }
 
@@ -148,10 +148,10 @@ function band(parts: PartBin, t: number, side: 1 | -1): void {
     .setY(0)
     .normalize();
   const along = v3(-out.z, 0, out.x);
-  const loops = [-2, -1, 0, 1, 2].map((i) =>
-    Array.from({ length: 8 }, (_, k) => {
-      const angle = ((k + 0.5) / 8) * Math.PI * 2;
-      const grown = i % 2 === 0 ? 0 : 0.004;
+  const loops = [-2, -0.7, 0.7, 2].map((i) =>
+    Array.from({ length: 7 }, (_, k) => {
+      const angle = ((k + 0.5) / 7) * Math.PI * 2;
+      const grown = Math.abs(i) === 2 ? 0 : 0.0045;
       return middle
         .clone()
         .addScaledVector(along, i * 0.0095)

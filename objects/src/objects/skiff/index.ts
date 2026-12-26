@@ -1,9 +1,10 @@
 import type { ObjectDefinition } from '../../contract';
-import { dressSea } from '../../kit/sea';
+import { shade } from '../../kit/palette';
+import { dressSea, SEA } from '../../kit/sea';
 import { PartBin } from '../../kit/shapes';
 import { weedMesh } from '../weed-rack/kelp';
 import { edgeAt } from './form';
-import { mooring } from './gear';
+import { mooring, sausage } from './gear';
 import { mooringPost, v3 } from './hull';
 import { OWNERS } from './owners';
 
@@ -40,9 +41,17 @@ export const definition: ObjectDefinition = {
     OWNERS[variantOf(variant)]!(parts, weed, context.random);
     const [bow, stern] = [1.86, -2.199];
     mooringPost(parts, v3(0, edgeAt(bow) - 0.012, bow));
-    mooringPost(parts, v3(0.34, 0.561, stern), 0.105, 0.0175);
-    mooring(parts, v3(0, edgeAt(bow) + 0.04, bow), 1.3, 0.24);
-    mooring(parts, v3(0.34, 0.612, stern), -1.3, 0.2);
+    mooringPost(parts, v3(0.34, 0.516, stern), 0.105, 0.0175);
+    // Led far ahead and far astern, the lines let her rise and fall without leaving her place.
+    mooring(parts, v3(0, edgeAt(bow) + 0.04, bow), 3.3, 0.42);
+    mooring(parts, v3(0.34, 0.567, stern), -3.3, 0.4);
+    const { random } = context;
+    sausage(parts, { z: 0.98, length: 0.5, radius: 0.135, tone: shade(SEA.oldRope, 0.95) }, random);
+    sausage(
+      parts,
+      { z: -1.12, length: 0.46, radius: 0.125, tone: shade(SEA.oldRope, 0.8) },
+      random,
+    );
     const root = dressSea(parts, context);
     const plants = weedMesh(weed, context);
     if (plants) root.add(plants);

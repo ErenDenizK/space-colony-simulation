@@ -4,7 +4,7 @@
  */
 import { Color, Vector3 } from 'three';
 import { blend, PALETTE, shade } from '../../kit/palette';
-import { oldSteel, SEA, seaworn, type SeaPlace, tube } from '../../kit/sea';
+import { oldSteel, SEA, type SeaPlace, tube } from '../../kit/sea';
 import { button, loftLoops, type PartBin, rod, smoothstep, turned } from '../../kit/shapes';
 
 export const LIGHT = new Color(1, 0.7, 0.36);
@@ -41,32 +41,64 @@ export const HOOD_TOP = 0.268;
 /** Lowest point of the lantern below the middle of the light. */
 export const LANTERN_FOOT = 0.17;
 
-function addHood(parts: PartBin, { center, size }: LanternAt, place: SeaPlace): void {
-  const sides = 18;
-  const loops = HOOD.map(([radius, height], row) =>
-    Array.from({ length: sides }, (_, i) => {
-      const angle = (i / sides) * Math.PI * 2;
-      const way = new Vector3(Math.cos(angle), 0, Math.sin(angle));
-      // The rim hangs lower toward the wind.
-      const lower = row > 2 && row < 8 ? 0.055 * smoothstep(0, 1, way.dot(place.windward)) : 0;
-      return center
-        .clone()
-        .addScaledVector(way, radius * size)
-        .add(new Vector3(0, (height - lower) * size, 0));
-    }),
+const SIDES = 18;
+/** Where somebody once ran a pole into the rim, as an angle from +x toward +z. */
+const DENT = 0.3;
+/** Where the sheet of the hood laps over itself. */
+const SEAM = 2.2;
+
+/** A place on the hood, on one of its rows. */
+function onHood({ center, size }: LanternAt, place: SeaPlace, row: number, angle: number): Vector3 {
+  const [radius, height] = HOOD[row]!;
+  const way = new Vector3(Math.cos(angle), 0, Math.sin(angle));
+  const isRim = row > 2 && row < 8;
+  // The rim hangs lower toward the wind.
+  const lower = isRim ? 0.055 * smoothstep(0, 1, way.dot(place.windward)) : 0;
+  const off = Math.atan2(Math.sin(angle - DENT), Math.cos(angle - DENT));
+  const dent = isRim ? 0.05 * Math.exp(-((off / 0.4) ** 2)) : 0;
+  return center
+    .clone()
+    .addScaledVector(way, (radius - dent) * size)
+    .add(new Vector3(0, (height - lower + 0.4 * dent) * size, 0));
+}
+
+function addHood(parts: PartBin, lantern: LanternAt, place: SeaPlace): void {
+  const loops = HOOD.map((_, row) =>
+    Array.from({ length: SIDES }, (_unused, i) =>
+      onHood(lantern, place, row, (i / SIDES) * Math.PI * 2),
+    ),
   );
-  const metal = seaworn(SEA.magnesium, place);
   const inside = blend(PALETTE.linen, SEA.magnesium, 0.4);
-  parts.add(
-    'cast',
-    loftLoops(loops, { capStart: true, capEnd: true }),
-    (position, normal, index) => {
-      // Each step between two rings has corners of its own.
-      const isInside = Math.floor(index / (2 * sides)) >= INSIDE_FROM - 1;
-      if (isInside) return inside;
-      return typeof metal === 'function' ? metal(position, normal, index) : metal;
-    },
-  );
+  const bare = shade(SEA.magnesium, 0.7);
+  parts.add('cast', loftLoops(loops, { capStart: true, capEnd: true }), (_at, _normal, index) => {
+    // Each step between two rings has corners of its own.
+    const row = Math.floor(index / (2 * SIDES));
+    if (row >= INSIDE_FROM - 1) return inside;
+    // Spray dries on the weather side and runs down from there in stripes.
+    const angle = ((index % SIDES) / SIDES) * Math.PI * 2;
+    const way = new Vector3(Math.cos(angle), 0, Math.sin(angle));
+    const stripe = [1, 0.25, 0.8, 0.45][(index % SIDES) % 4]!;
+    return blend(bare, SEA.salt, 0.85 * stripe * smoothstep(-0.1, 0.75, way.dot(place.windward)));
+  });
+  addSeam(parts, lantern, place);
+}
+
+/** The hood is a sheet that somebody rolled to a cone. Its edges lap over each other. */
+function addSeam(parts: PartBin, lantern: LanternAt, place: SeaPlace): void {
+  const { center, size } = lantern;
+  const loops = [1, 2, 3, 4].map((row) => {
+    const at = onHood(lantern, place, row, SEAM);
+    const out = at.clone().sub(center).setY(0).normalize();
+    const across = new Vector3(-out.z, 0, out.x);
+    const spot = (aside: number, high: number): Vector3 =>
+      at
+        .clone()
+        .addScaledVector(across, aside * size)
+        .addScaledVector(out, high * size * 0.6)
+        .add(new Vector3(0, high * size * 0.8, 0));
+    return [spot(-0.013, -0.006), spot(-0.013, 0.006), spot(0.013, 0.006), spot(0.013, -0.006)];
+  });
+  parts.add('cast', loftLoops(loops, { capStart: true, capEnd: true }), shade(SEA.magnesium, 0.52));
 }
 
 /** The lens is three belts of glass, each thickest in its middle, with a thin ring between them. */
@@ -78,14 +110,13 @@ function addLens(parts: PartBin, { center, size }: LanternAt): void {
     const low = -LENS.half + i * belt;
     outline.push(
       [LENS.radius * 0.86, low + 0.004],
-      [LENS.radius, low + belt * 0.36],
-      [LENS.radius, low + belt * 0.64],
+      [LENS.radius, low + belt * 0.5],
       [LENS.radius * 0.86, low + belt - 0.004],
     );
   }
   outline.push([0.01, LENS.half]);
   const scaled = outline.map(([r, y]) => [r * size, y * size] as const);
-  parts.add('flame', turned(scaled, at, 14), LIGHT);
+  parts.add('flame', turned(scaled, at, 12), LIGHT);
   for (const share of [1, 2]) {
     const y = (-LENS.half + share * belt) * size;
     const ring: Ring[] = [
@@ -94,41 +125,43 @@ function addLens(parts: PartBin, { center, size }: LanternAt): void {
       [LENS.radius * 1.03 * size, y + 0.006 * size],
       [LENS.radius * 0.8 * size, y + 0.008 * size],
     ];
-    parts.add('steel', turned(ring, at, 14), SEA.steel);
+    parts.add('steel', turned(ring, at, 12), SEA.steel);
   }
 }
 
+/** Bars that keep a rope or an elbow off the lens. They meet below it, so that light still falls down. */
 function addCage(parts: PartBin, { center, size, bars }: LanternAt): void {
-  const at = center.toArray();
   const metal = shade(SEA.magnesium, 0.82);
-  const cup: Ring[] = [
-    [0.03, -LANTERN_FOOT],
-    [0.06, -0.162],
-    [0.125, -0.128],
-    [0.13, -0.116],
-    [0.126, -0.104],
-    [0.07, -0.1],
-  ];
-  parts.add(
-    'cast',
-    turned(
-      cup.map(([r, y]) => [r * size, y * size]),
-      at,
-      16,
-    ),
-    metal,
+  const spot = (angle: number, radius: number, y: number): Vector3 =>
+    center
+      .clone()
+      .add(new Vector3(Math.cos(angle) * radius, y, Math.sin(angle) * radius).multiplyScalar(size));
+  const ring = [
+    [0.106, -0.12],
+    [0.13, -0.12],
+    [0.13, -0.102],
+    [0.106, -0.102],
+    [0.106, -0.12],
+  ].map(([radius = 0, y = 0]) =>
+    Array.from({ length: 14 }, (_, i) => spot((i / 14) * Math.PI * 2, radius, y)),
   );
+  parts.add('cast', loftLoops(ring), metal);
   for (let i = 0; i < bars; i += 1) {
     const angle = ((i + 0.5) / bars) * Math.PI * 2;
-    const way = new Vector3(Math.cos(angle), 0, Math.sin(angle));
-    const spot = (radius: number, y: number): Vector3 =>
-      center
-        .clone()
-        .addScaledVector(way, radius * size)
-        .add(new Vector3(0, y * size, 0));
-    const bar = [spot(0.114, -0.112), spot(LENS.cage + 0.004, 0), spot(0.108, 0.16)];
-    parts.add('cast', tube(bar, 0.0075 * size, 5), metal);
+    const bar = [
+      spot(angle, 0.108, 0.16),
+      spot(angle, LENS.cage + 0.004, 0),
+      spot(angle, 0.116, -0.112),
+      spot(angle, 0.07, -0.15),
+      spot(angle, 0, -0.162),
+    ];
+    parts.add('cast', tube(bar, 0.0078 * size, 5), metal);
   }
+  parts.add(
+    'cast',
+    button(spot(0, 0, -LANTERN_FOOT), new Vector3(0, 1, 0), 0.024 * size, 0.02 * size, 8),
+    metal,
+  );
 }
 
 /** Adds the lantern, with a steel eye on top of its hood. */

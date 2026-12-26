@@ -1,10 +1,10 @@
 /** Where somebody always sits: a bench in the lee of a cloth, a blanket, a mug, and what the brake says. */
 import { type BufferGeometry, type Color, Vector3 } from 'three';
 import { blend, PALETTE, shade } from '../../kit/palette';
-import { helix, layRope, SEA, smooth, tube } from '../../kit/sea';
+import { layRope, SEA, smooth, tube } from '../../kit/sea';
 import { clamp01, lerp, loftLoops, type PartBin, smoothstep, softBox } from '../../kit/shapes';
 import { bind, bindCross, bamboo, board, thickCloth, UP, v3, wheel } from './pieces';
-import { alongRail, DEPTH, ENTRY, FLOOR, PLACE, RAIL, RAIL_RADIUS, SIDE_BACK, WIDE } from './plan';
+import { DEPTH, ENTRY, FLOOR, PLACE, RAIL, RAIL_RADIUS, SIDE_BACK, WIDE } from './plan';
 import { LEVER } from './winch';
 
 const TOP = FLOOR + RAIL;
@@ -13,7 +13,6 @@ const TOP = FLOOR + RAIL;
 function addDodger(parts: PartBin): void {
   const middle = (SIDE_BACK - DEPTH) / 2;
   const canvas = blend(PALETTE.canvas, PALETTE.ballast, 0.25);
-  const patch = blend(PALETTE.clay, PALETTE.canvas, 0.45);
   const [low, high] = [FLOOR + 0.1, TOP - 0.055];
   const bays = [
     [SIDE_BACK - 0.05, middle + 0.045],
@@ -34,19 +33,11 @@ function addDodger(parts: PartBin): void {
       Array.from({ length: columns + 1 }, (_, c) => at(r, c)),
     );
     const salted: Color = blend(canvas, SEA.salt, 0.6);
-    parts.add('cloth', thickCloth(grid, 0.012), (p, n) => {
+    parts.add('cloth', thickCloth(grid, 0.02), (p, n) => {
       const outside = clamp01(n.x);
       const wet = 1 - smoothstep(low, low + 0.28, p.y);
       return blend(canvas, salted, outside).multiplyScalar(1 - 0.28 * wet);
     });
-    if (bay === 0) {
-      const mend = Array.from({ length: 4 }, (_, r) =>
-        Array.from({ length: 5 }, (_, c) =>
-          at(1.7 + r * 0.72, 4.4 + c * 0.75).add(v3(-0.011, 0, 0)),
-        ),
-      );
-      parts.add('cloth', thickCloth(mend, 0.008), patch);
-    }
     addLacing(parts, at, [rows, columns], [from, to]);
   });
 }
@@ -74,7 +65,7 @@ function addLacing(
       line.push(v3(bar.x + wide, bar.y, lerp(z, next, 0.7)));
       line.push(hem.clone().add(v3(0.014, 0, (next - z) * 0.92)));
     }
-    parts.add('rope', tube(smooth(line.slice(0, -1), 2), 0.0055, 3), SEA.rope);
+    parts.add('rope', tube(line.slice(0, -1), 0.0065, 3), SEA.rope);
   }
 }
 
@@ -85,7 +76,7 @@ function addSeat(parts: PartBin): void {
   const { x, z, y, wide, deep, back } = SEAT;
   const tone = blend(SEA.bamboo, SEA.oldBamboo, 0.25);
   const pole = (from: Vector3, to: Vector3, radius = 0.021): void =>
-    bamboo(parts, from, to, { radius, tone, step: 0.3 }, PLACE, { rubbed: () => 0.6 });
+    bamboo(parts, from, to, { radius, tone, step: 0.36, sides: 6 }, PLACE, { rubbed: () => 0.6 });
   const [r, half] = [0.021, wide / 2];
   for (const side of [-1, 1]) {
     const post = x + side * (half - 0.05);
@@ -126,7 +117,7 @@ function addSeat(parts: PartBin): void {
         center: v3(x + side * (half - 0.05), y + high, z + lean + r),
         axis: v3(1, 0.9, 0),
         radius: 0.034,
-        turns: 3,
+        turns: 2,
       });
   }
   const cushion = pillow(v3(x + 0.02, y - 0.012, z + 0.03), [wide - 0.1, 0.075, deep - 0.05]);
@@ -156,7 +147,7 @@ function pillow(foot: Vector3, [w, h, d]: readonly [number, number, number]) {
 /** The blanket hangs over the back, as whoever got up threw it off. Its stripe is somebody's own. */
 function addBlanket(parts: PartBin): void {
   const { x, z, y, deep, back } = SEAT;
-  const [rows, columns] = [24, 12];
+  const [rows, columns] = [24, 8];
   const top = y + back - 0.01;
   const over = z - deep / 2 - 0.045;
   // From the hem behind the bench, over the pole, down to the seat, over its edge, and down.
@@ -253,66 +244,55 @@ function rowsOf(
   return cut;
 }
 
-const SHELF = { along: 1.1975, wide: 0.17, long: 0.72 };
+/** From the corner of the rail: how far the shelf reaches along the side toward the visitor, and back. */
+const SHELF = { ahead: 0.7, back: 0.56, thick: 0.022 };
 
-/** A board on the rail before the visitor. A rim and a cord keep things on it when the raft heaves. */
+/**
+ * A board in the corner of the rail, tied to both of its sides. It lies beside the view and not in it, and
+ * only the mug at its end still shows there.
+ */
 function addShelf(parts: PartBin): void {
-  const middle = alongRail(-1, SHELF.along, 0.045, TOP + RAIL_RADIUS);
-  const angle = -Math.PI / 6;
-  const [c, s] = [Math.cos(angle), Math.sin(angle)];
-  /** Meters along the shelf toward the corner of the raft, up from its top, and inward. */
-  const at = (along: number, up: number, inward: number): Vector3 =>
-    v3(
-      middle.x + along * c - inward * -s,
-      middle.y + 0.022 + up,
-      middle.z - along * s - inward * c,
-    );
-  const { long, wide } = SHELF;
-  const outline = (
-    [
-      [-long / 2, -wide / 2],
-      [long / 2, -wide / 2],
-      [long / 2, wide / 2],
-      [-long / 2, wide / 2],
-    ] as const
-  ).map(([a, b]) => {
-    const p = at(a, 0, b);
-    return [p.x, p.z] as const;
-  });
+  const [corner, top] = [v3(-WIDE, 0, SIDE_BACK), TOP + RAIL_RADIUS + SHELF.thick];
+  // Along either rail, and across it toward the floor.
+  const ahead = { along: v3(Math.sqrt(3) / 2, 0, 0.5), inward: v3(0.5, 0, -Math.sqrt(3) / 2) };
+  const back = { along: v3(0, 0, -1), inward: v3(1, 0, 0) };
+  const at = ({ along, inward }: typeof back, far: number, deep: number, up = 0): Vector3 =>
+    corner
+      .clone()
+      .addScaledVector(along, far)
+      .addScaledVector(inward, deep)
+      .setY(top + up);
+  const outline = [
+    at(back, SHELF.back, -0.035),
+    at(back, -0.02, -0.035),
+    at(ahead, SHELF.ahead, -0.035),
+    at(ahead, SHELF.ahead, 0.085),
+    at(back, SHELF.back, 0.12),
+  ].map(({ x, z }) => [x, z] as const);
   const tone = blend(PALETTE.wood, SEA.oldBamboo, 0.55);
-  parts.add('wood', board(outline, middle.y + 0.022, 0.022, 0.007), (p) =>
-    blend(tone, SEA.salt, 0.12 + 0.1 * Math.sin(p.x * 13)),
+  parts.add('wood', board(outline, top, SHELF.thick, 0.007), (p) =>
+    blend(tone, SEA.salt, 0.12 + 0.08 * Math.sin(p.x * 13)),
   );
-  for (const side of [-1, 1]) {
-    const edge = [-long / 2 + 0.02, long / 2 - 0.02].map((a) =>
-      at(a, 0.009, side * (wide / 2 - 0.012)),
-    );
-    parts.add('wood', tube([edge[0]!, edge[1]!], 0.0095, 7), SEA.bamboo);
-    // The names of the dead hang below. These lashings go down between two of them.
-    const spot = side * 0.285;
-    for (const beside of [-0.007, 0.007]) {
-      const [near, far, low] = [0.03 - 0.045, -0.03 - 0.045, -0.022 - 2 * RAIL_RADIUS - 0.005];
-      const loop = [
-        at(spot + beside, 0.005, near),
-        at(spot + beside, -0.03, near + 0.002),
-        at(spot + beside, low, near - 0.016),
-        at(spot + beside, low, far + 0.016),
-        at(spot + beside, -0.03, far - 0.002),
-        at(spot + beside, 0.005, far),
-        at(spot + beside, 0.005, near),
-      ];
-      parts.add('rope', tube(loop, 0.0062, 5), SEA.rope);
-    }
+  // The names of the dead hang below. The turns in front go down between two of them.
+  const low = -SHELF.thick - 2 * RAIL_RADIUS - 0.006;
+  for (const [side, far] of [
+    [ahead, 0.3625],
+    [ahead, 0.6475],
+    [back, 0.4],
+  ] as const) {
+    const loop = [
+      [-0.032, 0.004],
+      [-0.032, -0.03],
+      [-0.014, low],
+      [0.014, low],
+      [0.032, -0.03],
+      [0.032, 0.004],
+      [-0.032, 0.004],
+    ].map(([deep, up]) => at(side, far, deep!, up));
+    parts.add('rope', tube(loop, 0.0095, 5), SEA.rope);
   }
-  addMug(parts, at(0.17, 0, 0.01), Math.PI * 0.86);
-  addMittens(parts, at);
-  const cord = [
-    at(-long / 2 + 0.06, 0.004, -0.062),
-    at(-0.2, 0.034, -0.03),
-    at(-0.11, 0.036, 0.02),
-    at(-0.02, 0.004, 0.064),
-  ];
-  parts.add('rope', tube(smooth(cord, 5), 0.0042, 5), SEA.oldRope);
+  addMug(parts, at(ahead, 0.55, 0.035), Math.PI * 0.3);
+  addMittens(parts, (along, up, inward) => at(back, 0.02 - along, 0.045 + inward, up));
 }
 
 /** Enamel from the ship, chipped at the rim, with a ring of what was in it. */
@@ -330,7 +310,7 @@ function addMug(parts: PartBin, foot: Vector3, turn: number): void {
     [0.04, 0.048],
     [0.001, 0.047],
   ];
-  parts.add('cast', wheel(outline, foot, UP, 22), (p) => {
+  parts.add('cast', wheel(outline, foot, UP, 18), (p) => {
     const high = p.y - foot.y;
     const inside = Math.hypot(p.x - foot.x, p.z - foot.z) < 0.0405 && high > 0.04;
     if (high > 0.083) return PALETTE.ink;
@@ -351,7 +331,7 @@ function addMug(parts: PartBin, foot: Vector3, turn: number): void {
       .addScaledVector(out, away!)
       .add(v3(0, up!, 0)),
   );
-  parts.add('cast', tube(smooth(ear, 4), 0.0053, 8), PALETTE.ink);
+  parts.add('cast', tube(smooth(ear, 3), 0.0053, 7), PALETTE.ink);
 }
 
 /** Two mittens, one on the other, below the cord. They are knitted for a small hand. */
@@ -375,8 +355,8 @@ function addMittens(
     };
     const sock = (points: readonly (readonly [number, number, number])[]) => {
       const loops = points.map(([long, wide, half]) =>
-        Array.from({ length: 12 }, (_, k) => {
-          const angle = (k / 12) * Math.PI * 2;
+        Array.from({ length: 10 }, (_, k) => {
+          const angle = (k / 10) * Math.PI * 2;
           const high = Math.max(0.003, Math.min(0.0115, half * 0.42));
           return spot(long, wide + Math.cos(angle) * half, high * (1 + Math.sin(angle)));
         }),
@@ -484,55 +464,10 @@ function addStrain(parts: PartBin): void {
   );
 }
 
-/** The short line that is thrown to a boat, coiled and hung up at the post beside the way in. */
-function addHeavingLine(parts: PartBin): void {
-  const hook = v3(-WIDE + 0.045, TOP - 0.06, (SIDE_BACK - DEPTH) / 2);
-  const line = helix({
-    start: v3(0, 0, 0),
-    axis: v3(1, 0, 0),
-    radius: 1,
-    turns: 6,
-    pitch: 1,
-    steps: 13,
-  });
-  const path = line.map((p, i) => {
-    const turn = i / 13;
-    const wide = 0.115 + 0.012 * Math.sin(turn * 2.6);
-    const long = 0.2 + 0.014 * Math.sin(turn * 4.1);
-    const spread = 0.0165 * ((Math.floor(turn) * 3) % 7) * 0.5;
-    const hang = lerp(0.35, 1, 0.5 - p.y / 2);
-    return v3(hook.x + 0.012 + spread * hang, hook.y - 0.19 + p.y * long, hook.z + p.z * wide);
-  });
-  layRope(parts, path, { radius: 0.0085 });
-  bind(
-    parts,
-    { center: v3(hook.x + 0.03, hook.y - 0.09, hook.z), axis: UP, radius: 0.062, turns: 4 },
-    { radius: 0.0085 },
-  );
-  parts.add(
-    'cast',
-    tube(
-      smooth(
-        [
-          v3(-WIDE, hook.y + 0.012, hook.z),
-          v3(hook.x + 0.02, hook.y + 0.002, hook.z),
-          v3(hook.x + 0.062, hook.y + 0.004, hook.z),
-          v3(hook.x + 0.074, hook.y + 0.035, hook.z),
-        ],
-        4,
-      ),
-      0.008,
-      7,
-    ),
-    SEA.magnesium,
-  );
-}
-
 export function addWatch(parts: PartBin): void {
   addDodger(parts);
   addSeat(parts);
   addBlanket(parts);
   addShelf(parts);
   addStrain(parts);
-  addHeavingLine(parts);
 }

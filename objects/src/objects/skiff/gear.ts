@@ -2,6 +2,8 @@
 import { type Color, Vector3 } from 'three';
 import { blend, PALETTE, shade } from '../../kit/palette';
 import {
+  fender,
+  fenderGirth,
   hanging,
   helix,
   layRope,
@@ -23,8 +25,8 @@ import {
   smoothstep,
   turned,
 } from '../../kit/shapes';
-import { edgeAt, roomAt } from './form';
-import { CANE, mooringPost, v3 } from './hull';
+import { besideSkin, BOARD, edgeAt, placeOnSkin, roomAt, THWART } from './form';
+import { AFLOAT, CANE, mooringPost, v3 } from './hull';
 
 export interface OarShape {
   /** The end that hands hold, and the tip of the blade. */
@@ -119,8 +121,8 @@ export function wound(
   if (side.lengthSq() < 0.05) side = way.clone().cross(v3(1, 0, 0));
   side.normalize();
   const other = way.clone().cross(side);
-  const count = Math.max(3, Math.round(long / 0.022));
-  const sides = Math.round(8 + radius * 40);
+  const count = Math.max(3, Math.round(long / (radius > 0.03 ? 0.036 : 0.027)));
+  const sides = Math.round(6 + radius * 70);
   const loops = Array.from({ length: count * 2 + 1 }, (_, i) => {
     const r = radius + (i % 2 === 0 ? 0.0045 : 0.0095) * (radius > 0.03 ? 1.3 : 1);
     return Array.from({ length: sides }, (_, k) => {
@@ -200,7 +202,7 @@ export function mooring(
   const start = eye(parts, from, 0.021 + LINE, v3(BEAM.edge, 0, z));
   const y = BEAM.top + LINE;
   const lip = v3(BEAM.edge - LINE * 0.7, BEAM.top - 0.022, z);
-  const hung = hanging(start, lip, sag, 11);
+  const hung = hanging(start, lip, sag, 14);
   const over = smooth(
     [
       hung.at(-1)!,
@@ -272,6 +274,49 @@ function sleeve(parts: PartBin, path: readonly Vector3[]): void {
       );
     },
   );
+}
+
+/** How far the hull reaches out toward +x, at a place along it and a height. */
+function hullAt(z: number, y: number): number {
+  const { t, s } = placeOnSkin(z, y);
+  return s < 0.02 ? 0 : besideSkin(t, s, 1, BOARD).x;
+}
+
+/**
+ * A sausage of old rope between the boat and the pipe, which is rough with crust and would saw through
+ * a strake in a month. Both have pressed it flat. Its line goes over the edge to the strip below the
+ * thwarts.
+ */
+export function sausage(
+  parts: PartBin,
+  { z, length, radius, tone }: { z: number; length: number; radius: number; tone: Color },
+  random: () => number,
+): void {
+  const edge = edgeAt(z);
+  const top = edge - 0.06;
+  const middle = Math.max(
+    ...Array.from({ length: 9 }, (_, i) => {
+      const share = i / 8;
+      return hullAt(z, top - share * length) + radius * (fenderGirth(share) - 0.4);
+    }),
+  );
+  const pressed = (p: Vector3): Vector3 =>
+    p.setX(Math.min(Math.max(p.x, hullAt(p.z, p.y) + 0.004), middle + radius * 0.72));
+  fender(parts, { top: v3(middle, top, z), length, radius, pressed }, AFLOAT, tone, random);
+  const wale = besideSkin(placeOnSkin(z, 9).t, 1, 1, BOARD * 0.5 + 0.02).x;
+  const line = smooth(
+    [
+      v3(middle, top - 0.02, z),
+      v3(Math.max(middle, wale + 0.034), top + 0.03, z),
+      v3(wale + 0.032, edge - 0.004, z),
+      v3(wale + 0.008, edge + 0.026, z),
+      v3(wale - 0.062, edge + 0.02, z),
+      v3(wale - 0.075, edge - 0.03, z),
+      v3(roomAt(z, THWART - 0.043) - 0.012, THWART - 0.034, z),
+    ],
+    2,
+  );
+  parts.add('rope', tube(line, 0.0095, 5), SEA.rope);
 }
 
 /** A cup of cane with a handle. Every boat leaks, and a sewn one leaks at every seam until it swells. */

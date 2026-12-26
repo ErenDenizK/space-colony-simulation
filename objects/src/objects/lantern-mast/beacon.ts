@@ -19,8 +19,16 @@ import { arc, boltHead, hole, plate, type Upright, v3 } from '../raft-link/forms
 import { boundUpright } from './lamp';
 import { addBamboo, addLantern, HOOD_TOP, LANTERN_FOOT } from './lantern';
 
-/** Middle of the light. */
-export const BEACON_LIGHT = [0, 5.14, 0.54] as const;
+type Spot = readonly [x: number, y: number, z: number];
+
+/**
+ * Middle of each light. All windows of the town are of one color, so two lights that stand one above the
+ * other are the sign for home.
+ */
+export const BEACON_LIGHTS: readonly [high: Spot, low: Spot] = [
+  [0, 5.14, 0.66],
+  [0, 4.1, 0.66],
+];
 const SIZE = 1.45;
 const UP = v3(0, 1, 0);
 const LOWER = { radius: 0.05, top: 3.3 };
@@ -157,54 +165,52 @@ function addStay(parts: PartBin, anchor: Vector3, place: SeaPlace, color: Color)
   }
 }
 
-/** The arm over which the line of the lantern runs, and the ball that shows the corner by day. */
+const [HIGH, LOW] = BEACON_LIGHTS;
+/** Height of the end of the arm. */
+const HOOK = HIGH[1] + HOOD_TOP * SIZE + 0.1;
+
+/** The arm over which the line of the lanterns runs, and the ball that shows the corner by day. */
 function addHead(parts: PartBin, place: SeaPlace): void {
   const metal = seaworn(SEA.magnesium, place);
-  const [, y, z] = BEACON_LIGHT;
-  const hook = y + HOOD_TOP * SIZE + 0.1;
+  const z = HIGH[2];
   const start = UPPER.z + UPPER.radius;
+  // It holds the lanterns so far off that they clear the mast when the raft rolls.
   const arm = smooth(
     [
-      v3(0, hook - 0.24, start),
-      v3(0, hook - 0.05, start + 0.05),
-      v3(0, hook + 0.07, start + 0.2),
-      v3(0, hook + 0.06, z),
+      v3(0, HOOK - 0.2, start),
+      v3(0, HOOK - 0.03, start + 0.09),
+      v3(0, HOOK + 0.06, start + 0.26),
+      v3(0, HOOK + 0.06, z),
     ],
     4,
   );
   parts.add(
     'cast',
-    tube(arm, (t) => 0.024 - 0.006 * t, 8),
+    tube(arm, (t) => 0.027 - 0.008 * t, 8),
     metal,
   );
-  parts.add(
-    'cast',
-    rod(v3(0, hook - 0.27, start + 0.014), v3(0, hook + 0.1, start + 0.014), 0.018, 7),
-    metal,
-  );
-  parts.add(
-    'cast',
-    tube([v3(0, hook + 0.08, start), v3(0, hook + 0.066, start + 0.2)], 0.012, 6),
-    metal,
-  );
-  for (const at of [hook - 0.21, hook + 0.05])
+  const [low, high] = [v3(0, HOOK - 0.55, start + 0.014), v3(0, HOOK + 0.11, start + 0.014)];
+  parts.add('cast', rod(low, high, 0.018, 7), metal);
+  // A brace takes the weight of both lanterns down to the pole.
+  parts.add('cast', rod(v3(0, HOOK - 0.5, start), v3(0, HOOK + 0.045, z - 0.2), 0.013, 6), metal);
+  for (const at of [HOOK - 0.47, HOOK + 0.04])
     boundUpright(parts, [0, at, UPPER.z + 0.014], [UPPER.radius, UPPER.radius + 0.018], {
       turns: 4,
       thick: 0.02,
       color: SEA.rope,
     });
   // The wheel for the line, between two small cheeks.
-  const wheel = button(v3(-0.013, hook + 0.045, z), v3(1, 0, 0), 0.04, 0.026, 12);
+  const wheel = button(v3(-0.013, HOOK + 0.045, z), v3(1, 0, 0), 0.04, 0.026, 12);
   parts.add('wood', wheel, shade(PALETTE.woodDark, 0.8));
   for (const side of [-1, 1])
     parts.add(
       'cast',
       plate(
         [
-          [z - 0.05, hook + 0.02],
-          [z + 0.03, hook + 0.02],
-          [z + 0.03, hook + 0.075],
-          [z - 0.05, hook + 0.09],
+          [z - 0.05, HOOK + 0.02],
+          [z + 0.03, HOOK + 0.02],
+          [z + 0.03, HOOK + 0.075],
+          [z - 0.05, HOOK + 0.09],
         ],
         { x: side * 0.022, thick: 0.012, bevel: 0.003 },
       ),
@@ -215,7 +221,7 @@ function addHead(parts: PartBin, place: SeaPlace): void {
 
 /** A ball of cloth over hoops of bamboo. By day it says what the light says by night. */
 function addBall(parts: PartBin): void {
-  const [rows, sides, radius] = [9, 18, 0.21];
+  const [rows, sides, radius] = [8, 18, 0.21];
   const center = v3(0, UPPER.top + 0.13, UPPER.z);
   const at = (row: number, turn: number, out = 0): Vector3 => {
     const angle = (row / rows) * Math.PI;
@@ -235,16 +241,18 @@ function addBall(parts: PartBin): void {
   );
   for (let k = 0; k < 6; k += 1) {
     const hoop = Array.from({ length: 9 }, (_, i) =>
-      at(0.6 + (i / 8) * 7.8, (k / 6) * Math.PI * 2),
+      at(0.6 + (i / 8) * 6.8, (k / 6) * Math.PI * 2),
     );
     parts.add('wood', tube(hoop, 0.008, 4), shade(SEA.bamboo, 0.8));
   }
 }
 
-/** The line of the lantern: up from the cleat, over the wheel, and down again from its foot. */
+/**
+ * The line of the lanterns: up from the cleat, over the wheel, down through both lanterns and a ring on
+ * the deck, and back. It is tight all around, so nothing on it can swing against the mast.
+ */
 function addHalyard(parts: PartBin, place: SeaPlace): void {
-  const [, y, z] = BEACON_LIGHT;
-  const hook = y + HOOD_TOP * SIZE + 0.1;
+  const [, , z] = HIGH;
   const front = LOWER.radius;
   const where = { position: v3(0, 1.16, front - 0.004), along: UP, up: v3(0, 0, 1), length: 0.24 };
   cleat(parts, where, seaworn(SEA.magnesium, place));
@@ -255,17 +263,17 @@ function addHalyard(parts: PartBin, place: SeaPlace): void {
   });
   const line = 0.0085;
   const from = v3(0.012, 1.4, front + 0.05);
-  parts.add('rope', tube([v3(0.012, hook + 0.045, z - 0.048), from], line, 5), SEA.rope);
-  parts.add(
-    'rope',
-    tube([v3(0, hook + 0.05, z + 0.046), v3(0, y + HOOD_TOP * SIZE + 0.04, z)], line, 5),
-    SEA.rope,
-  );
-  parts.add(
-    'rope',
-    tube([v3(0, y - LANTERN_FOOT * SIZE + 0.01, z), v3(-0.012, 1.4, front + 0.055)], line, 5),
-    SEA.oldRope,
-  );
+  const ring = addEye(parts, v3(0, 0, z), v3(0, 0, 1), place);
+  const foot = ([x, y]: Spot): Vector3 => v3(x, y - (LANTERN_FOOT - 0.01) * SIZE, z);
+  const eye = ([x, y]: Spot): Vector3 => v3(x, y + HOOD_TOP * SIZE + 0.04, z);
+  const runs = [
+    [v3(0.012, HOOK + 0.045, z - 0.048), from],
+    [v3(0, HOOK + 0.05, z + 0.046), eye(HIGH)],
+    [foot(HIGH), eye(LOW)],
+    [foot(LOW), ring],
+    [ring, v3(-0.012, 1.02, front + 0.02)],
+  ];
+  for (const run of runs) parts.add('rope', tube(run, line, 5), SEA.rope);
   parts.add('rope', tube(cleatHitch(where, line, from), line, 5), SEA.rope);
   // The rest of the line hangs in long loops from the upper horn.
   for (const [i, drop] of [0.5, 0.56, 0.47].entries()) {
@@ -295,5 +303,6 @@ export function addBeacon(parts: PartBin, place: SeaPlace): void {
   for (const anchor of ANCHORS) addStay(parts, anchor, place, SEA.oldRope);
   addHead(parts, place);
   addHalyard(parts, place);
-  addLantern(parts, { center: v3(...BEACON_LIGHT), size: SIZE, bars: 6 }, place);
+  for (const at of BEACON_LIGHTS)
+    addLantern(parts, { center: v3(...at), size: SIZE, bars: 4 }, place);
 }

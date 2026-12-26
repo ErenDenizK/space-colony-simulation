@@ -22,7 +22,7 @@ const v3 = (x: number, y: number, z: number): Vector3 => new Vector3(x, y, z);
 export const WEED = 'weed';
 
 /** Tones from the sea to the pantry. Dry weed turns pale and grows a bloom of its own salt. */
-const WET = shade(blend(PALETTE.leafDark, PALETTE.woodDark, 0.42), 1.12);
+const WET = shade(blend(PALETTE.leafDark, PALETTE.woodDark, 0.46), 0.82);
 const DRY = blend(blend(PALETTE.leaf, PALETTE.ballast, 0.62), PALETTE.canvas, 0.16);
 
 /** Tone of weed: 0 just out of the water, 1 dry. */
@@ -41,16 +41,22 @@ export interface Blade {
   /** How far its edges rise and fall. Dry ones curl more. */
   ruffle?: number;
   twist?: number;
+  /** Width at its start, as a share of its widest place: 1 where a blade is folded over something. */
+  neck?: number;
+  /** How much of its length the sea has torn off on one side of the tip, up to a half. */
+  torn?: number;
 }
 
-/** Width of a blade along its length: narrow at the stem, wide soon after, and a torn tip. */
-const girth = (share: number): number =>
-  lerp(0.34, 1, smoothstep(0, 0.34, share)) * (1 - 0.7 * smoothstep(0.72, 1, share) ** 1.3);
+/** Width of a strap along its length: soon as wide as it gets, and a little less toward the tip. */
+const girth = (share: number, neck: number): number =>
+  lerp(neck, 1, smoothstep(0, 0.22, share)) * (1 - 0.45 * smoothstep(0.7, 1, share));
 
+/** One long strap of weed with a thick middle and ruffled edges, and an end that waves have torn. */
 export function blade(parts: PartBin, shape: Blade, random: () => number): void {
-  const { path, facing, width, dry, ruffle = 0.02 + 0.006 * dry, twist = 0 } = shape;
+  const { path, facing, width, dry, ruffle = 0.016 + 0.006 * dry, twist = 0, neck = 0.4 } = shape;
+  const { torn = 0.06 + 0.16 * random() } = shape;
   const last = path.length - 1;
-  const [phase, pace, luck] = [random() * 6.28, lerp(1.35, 1.75, random()), random()];
+  const [phase, pace, luck] = [random() * 6.28, lerp(2.5, 3.0, random()), random()];
   const sections = path.map((point, i) => {
     const share = i / last;
     const along = path[Math.min(last, i + 1)]!.clone()
@@ -59,14 +65,17 @@ export function blade(parts: PartBin, shape: Blade, random: () => number): void 
     const front = facing.clone().addScaledVector(along, -facing.dot(along)).normalize();
     front.applyAxisAngle(along, twist * share);
     const across = along.clone().cross(front);
-    const half = (width / 2) * girth(share) * (1 + 0.09 * Math.sin(phase * 2 + i * 2.2) * share);
-    const wave = ruffle * smoothstep(0, 0.25, share) * Math.min(1, half * 30);
+    const half =
+      (width / 2) *
+      girth(share, neck) *
+      (1 + 0.16 * Math.sin(phase * 2 + i * 2.7) * Math.min(1, share * 3));
+    const wave = ruffle * smoothstep(0.02, 0.25, share) * Math.min(1, half * 40);
     const edge = (side: number, turn: number): Vector3 =>
       point
         .clone()
         .addScaledVector(across, side * half)
         .addScaledVector(front, wave * Math.sin(phase + i * pace + turn));
-    const thick = 0.006;
+    const thick = 0.005;
     return {
       left: edge(-1, 0),
       right: edge(1, 1.9),
@@ -74,8 +83,12 @@ export function blade(parts: PartBin, shape: Blade, random: () => number): void 
       under: point.clone().addScaledVector(front, -thick),
     };
   });
+  // The tip runs out at a slant, and its short side is as good as a tear.
+  const [end, before] = [sections[last]!, sections[last - 1]!];
+  const side = luck > 0.5 ? 'left' : 'right';
+  end[side].lerp(before[side], Math.min(0.9, torn * last));
   const tone = weedTone(dry, luck);
-  const pale = blend(tone, SEA.salt, 0.12 + 0.3 * dry);
+  const pale = blend(tone, SEA.salt, 0.05 + 0.3 * dry);
   /** The middle rib is thick and light comes through the edges, so they differ even in flat light. */
   const paint: Paint = (_p, _n, index) => {
     const share = Math.floor(index / 3) / last;
@@ -184,7 +197,8 @@ export function weedMesh(parts: PartBin, { surfaces }: BuildContext, wet = 1): M
     color: 0xffffff,
     dust: 0,
     variation: 0.08,
-    roughness: lerp(0.9, 0.5, wet),
+    // Below 0.38, the page lets hardly any salt settle: nothing dries on what still drips.
+    roughness: lerp(0.9, 0.34, wet),
   });
   return parts.mesh(WEED, surface);
 }

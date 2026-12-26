@@ -3,7 +3,7 @@
  * that swings with it. The tube keeps the line off the raft and out of the hands of the waves. A pole
  * on the upper end of the tube shows the watch above which way the town is pulled.
  */
-import { type Color, Vector3 } from 'three';
+import { Vector3 } from 'three';
 import { blend, PALETTE, shade } from '../../kit/palette';
 import {
   castBeam,
@@ -11,14 +11,16 @@ import {
   helix,
   layRope,
   oldSteel,
+  RAFT,
   SEA,
   seaworn,
+  smooth,
   tube,
   weedTuft,
   wetUpTo,
 } from '../../kit/sea';
 import { button, lerp, loftLoops, type PartBin, softBox } from '../../kit/shapes';
-import { bamboo, bind, plate, strut, stud, thickCloth, UP, v3, wheel } from './pieces';
+import { bamboo, bind, plate, strut, stud, UP, v3, wheel } from './pieces';
 import {
   alongTube,
   ARC,
@@ -54,34 +56,20 @@ function addNose(parts: PartBin): void {
       }),
       metal,
     );
+    // Two legs carry the pull of the line down to the corner of the raft, so the floor above has none of it.
+    const [head, toe] = [
+      v3(side * 0.15, 1.99, 0.41),
+      v3(side * 0.225, RAFT.beam.top + 0.03, -0.03),
+    ];
     parts.add(
       'cast',
-      strut(
-        v3(side * 0.47, 1.6, LEGS.front[1] + 0.02),
-        v3(x, NOSE.y - NOSE.height / 2 + 0.025, 0.2),
-        {
-          width: 0.06,
-          height: 0.09,
-          soften: 0.02,
-        },
-      ),
+      strut(toe, head, { width: 0.075, height: 0.1, soften: 0.022, taper: 0.9, up: Z }),
       metal,
     );
-    parts.add(
-      'cast',
-      wheel(
-        [
-          [0.052, -0.07],
-          [0.078, -0.06],
-          [0.078, 0.06],
-          [0.052, 0.07],
-        ],
-        v3(side * 0.47, 1.6, LEGS.front[1]),
-        UP,
-        14,
-      ),
-      metal,
-    );
+    const shoe = v3(toe.x, RAFT.beam.top + 0.012, toe.z);
+    parts.add('cast', softBox([0.17, 0.032, 0.2], shoe.toArray(), 0.01), metal);
+    for (const z of [-0.075, 0.075])
+      stud(parts, shoe.clone().add(v3(side * 0.055, 0.016, z)), UP, 0.017);
     // A cheek hangs from each beam. The pin of the sheave goes through both.
     const cheek = (y: number, z: number): Vector3 => v3(side * 0.118, y, z);
     const outline = [
@@ -149,7 +137,7 @@ function addSheave(parts: PartBin): void {
     [0.075, 0.052],
     [0.03, 0.05],
   ];
-  parts.add('cast', wheel(outline, center, X, 32), (p) => {
+  parts.add('cast', wheel(outline, center, X, 24), (p) => {
     const deep = Math.hypot(p.y - center.y, p.z - center.z);
     if (deep < 0.1) return shade(SEA.steel, 0.5);
     return shade(SEA.magnesium, Math.abs(p.x) < 0.03 && deep > 0.2 ? 1.2 : 0.95);
@@ -165,12 +153,11 @@ function addFork(parts: PartBin): void {
       v3(side * 0.255, 1.8, 0.64),
       v3(side * 0.262, PIVOT.y, PIVOT.z),
     ];
-    for (let i = 1; i < arm.length; i += 1)
-      parts.add(
-        'cast',
-        castBeam(arm[i - 1]!, arm[i]!, { width: 0.075, height: 0.04, soften: 0.014, up: X }),
-        metal,
-      );
+    parts.add(
+      'cast',
+      tube(arm, (t) => lerp(0.043, 0.034, t), 7),
+      metal,
+    );
     parts.add(
       'cast',
       wheel(
@@ -192,15 +179,16 @@ function addFork(parts: PartBin): void {
       oldSteel,
     );
   }
-  const ring = helix({ start: PIVOT, axis: UP, radius: 0.205, turns: 1, pitch: 0, steps: 26 });
-  parts.add('cast', tube(ring, 0.024, 8), metal);
+  const ring = helix({ start: PIVOT, axis: UP, radius: 0.205, turns: 1, pitch: 0, steps: 20 });
+  parts.add('cast', tube(ring, 0.024, 6), metal);
 }
 
 /** The line on its way through the open. In the tube nobody sees it. */
 function addLine(parts: PartBin): void {
-  const run = runOfLine();
-  const into = alongTube(0.05);
-  layRope(parts, [...run, into], { radius: LINE, strands: true });
+  const { slack, turns, taut } = runOfLine();
+  // Nobody comes close to what lies below the floor, so only the part before the eye shows its strands.
+  layRope(parts, [...slack, ...turns.slice(1)], { radius: LINE });
+  layRope(parts, [...taut, alongTube(0.05)], { radius: LINE, strands: true });
 }
 
 function addTubeLine(parts: PartBin): void {
@@ -239,7 +227,7 @@ function addTube(parts: PartBin, random: () => number): void {
         [radius + 0.026, from + 0.06],
         [radius, from + 0.09],
       );
-    const rows = Math.round((to - from) / 0.24);
+    const rows = Math.round((to - from) / 0.45);
     for (let k = 1; k < rows; k += 1) outline.push([radius, lerp(from + 0.1, to, k / rows)]);
     if (i < 2) outline.push([radius, to]);
     else
@@ -250,14 +238,14 @@ function addTube(parts: PartBin, random: () => number): void {
         [radius - 0.03, to - 0.03],
       );
     const tone = shade(SEA.magnesium, light);
-    parts.add('cast', wheel(outline, PIVOT, DOWN, 20), seaworn(tone, PLACE, { chalks: true }));
+    parts.add('cast', wheel(outline, PIVOT, DOWN, 16), seaworn(tone, PLACE, { chalks: true }));
   });
   for (const from of joints)
     for (const off of [-0.14, 0.1])
       bind(
         parts,
-        { center: alongTube(from + off), axis: DOWN, radius: radius + 0.002, turns: 3 },
-        { radius: 0.014, color: from > 3 ? shade(SEA.oldRope, 0.42) : SEA.oldRope },
+        { center: alongTube(from + off), axis: DOWN, radius: radius + 0.002, turns: 2 },
+        { radius: 0.017, color: from > 3 ? shade(SEA.oldRope, 0.42) : SEA.oldRope },
       );
   // Soft rope lines its mouth, and is new more often than anything else here.
   const mouth = helix({
@@ -323,7 +311,7 @@ function addGuys(parts: PartBin): void {
       start,
       leg.clone().add(v3(-side * 0.02, 0, 0.065)),
       side > 0 ? 0.13 : 0.03,
-      14,
+      8,
     );
     layRope(parts, line, { radius: 0.0125, color: side > 0 ? SEA.rope : SEA.oldRope });
     bind(parts, { center: leg, axis: UP, radius: 0.064, turns: 3 }, { radius: 0.0125 });
@@ -342,57 +330,62 @@ function addPointer(parts: PartBin): void {
       { center: alongTube(-y).add(v3(0, 0, 0.08)), axis: DOWN, radius: 0.108, turns: 3 },
       { radius: 0.009 },
     );
-  // A rag at its tip, red so that a tired eye finds it.
-  const rag: Color = PALETTE.wool;
+  // Red cord, wound around its tip, so that a tired eye finds it. The two ends hang as they were left.
+  const wound = [0.2, 0.19, 0.06, 0.05].map((low) => spot(long - low));
   parts.add(
     'cloth',
-    tube(
-      [spot(long - 0.2), spot(long - 0.19), spot(long - 0.13), spot(long - 0.12)],
-      (t) => (t < 0.1 || t > 0.9 ? 0.017 : 0.024),
-      8,
-    ),
-    rag,
+    tube(wound, (t) => (t < 0.1 || t > 0.9 ? 0.017 : 0.0215), 8),
+    PALETTE.wool,
   );
-  const knot = spot(long - 0.16).add(v3(-0.02, 0, 0));
-  const rows = Array.from({ length: 6 }, (_, i) => {
-    const t = i / 5;
-    const middle = knot
-      .clone()
-      .add(v3(-0.19 * t, -0.05 * t - 0.012 * Math.sin(t * 7), -0.016 * Math.sin(t * 6)));
-    return [-1, 1].map((side) => middle.clone().add(v3(0, side * lerp(0.012, 0.03, t), 0)));
-  });
-  parts.add('cloth', thickCloth(rows, 0.006), shade(rag, 0.94));
+  for (const [beside, low] of [
+    [0.017, 0.15],
+    [0.03, 0.11],
+  ] as const) {
+    const knot = spot(long - 0.19).add(v3(beside * 0.6, 0.012, 0.012));
+    const end = [
+      knot,
+      knot.clone().add(v3(beside, -0.02, 0.008)),
+      knot.clone().add(v3(beside * 1.2, -low, 0.004)),
+    ];
+    parts.add('cloth', tube(smooth(end, 3), 0.0055, 5), shade(PALETTE.wool, 0.94));
+  }
 }
 
-/** The scale: a cast bar with a peg for each step of a tenth, and a ring of twine that marks yesterday. */
+/**
+ * The scale: five marks on a cast bar. In a calm, the pole stands in the notch of the middle one. Where it
+ * comes to the red end, the line slants so far that somebody lets out more of it. A ring of twine marks
+ * yesterday.
+ */
 function addScale(parts: PartBin): void {
   const { half, radius } = ARC;
-  const steps = 14;
-  const count = 6;
-  for (let i = -count; i <= count; i += 1) {
-    const angle = (i / count) * (half - 0.03);
-    const isLong = i % 3 === 0;
-    const from = onArc(angle, radius - 0.03, ARC.z + 0.04);
-    const to = onArc(angle, radius + (isLong ? 0.062 : 0.028), ARC.z + 0.04);
-    parts.add(
-      'wood',
-      tube([from, to], isLong ? 0.0095 : 0.0075, 6),
-      i === 0 ? PALETTE.accent : SEA.bamboo,
-    );
-  }
+  const steps = 12;
+  const peg = (angle: number, up: number, thick: number): void => {
+    const [from, to] = [-0.03, up].map((more) => onArc(angle, radius + more, ARC.z + 0.04));
+    parts.add('wood', tube([from!, to!], thick, 6), SEA.bamboo);
+  };
+  for (const share of [-1, -0.5, 0.5, 1]) peg(share * (half - 0.04), 0.028, 0.009);
+  for (const side of [-1, 1]) peg(side * 0.016, 0.06, 0.0095);
   const band = Array.from({ length: steps + 1 }, (_, i) => lerp(-half, half, i / steps));
   const [low, high] = [radius - 0.052, radius - 0.008];
   addRibbon(parts, band, low, high);
-  const yesterday = LEANS + 0.12;
+  const red = [-half + 0.025, -half + 0.03, -0.31, -0.275, -0.27].map((angle) =>
+    onArc(angle, (low + high) / 2, ARC.z + 0.04),
+  );
+  parts.add(
+    'cloth',
+    tube(red, (t) => (t < 0.01 || t > 0.99 ? 0.027 : 0.032), 7),
+    PALETTE.wool,
+  );
+  const yesterday = LEANS + 0.1;
   bind(
     parts,
     {
       center: onArc(yesterday, (low + high) / 2, ARC.z + 0.04),
       axis: v3(Math.cos(yesterday), -Math.sin(yesterday), 0),
       radius: 0.026,
-      turns: 4,
+      turns: 3,
     },
-    { radius: 0.006, color: PALETTE.clay },
+    { radius: 0.006, color: SEA.rope },
   );
   for (const side of [-1, 1]) {
     const foot = v3(side * 0.17, NOSE.y + 0.03, NOSE.end - 0.02);
@@ -402,7 +395,7 @@ function addScale(parts: PartBin): void {
       foot
         .clone()
         .lerp(top, 0.4)
-        .add(v3(side * 0.05, 0, 0.03)),
+        .add(v3(side * 0.03, 0, 0.03)),
       top,
     ];
     parts.add(
@@ -438,6 +431,53 @@ function addRibbon(parts: PartBin, angles: readonly number[], low: number, high:
     );
 }
 
+/**
+ * Nobody could haul the great cone while it is full. This thin line goes down to its tip and turns it over,
+ * and then two people wind it up. Its reel sits on a leg, and it runs into the tube through an eye.
+ */
+function addTripLine(parts: PartBin): void {
+  const leg = v3(LEGS.front[0], 1.32, LEGS.front[1]);
+  const reel = leg.clone().add(v3(0.17, 0, 0));
+  const spool = [
+    [0.02, -0.06],
+    [0.115, -0.06],
+    [0.115, -0.045],
+    [0.03, -0.045],
+  ] as const;
+  for (const side of [-1, 1]) parts.add('cast', wheel(spool, reel, v3(side, 0, 0), 14), metal);
+  const wound = [
+    [0.08, -0.046],
+    [0.088, -0.02],
+    [0.084, 0.02],
+    [0.08, 0.046],
+  ] as const;
+  parts.add('rope', wheel(wound, reel, X, 12), SEA.oldRope);
+  const [near, far] = [leg.clone().add(v3(0.03, 0, 0)), reel.clone().add(v3(0.1, 0, 0))];
+  parts.add('cast', tube([near, far], 0.017, 7), metal);
+  const crank = far.clone().add(v3(-0.012, -0.09, 0.05));
+  parts.add('cast', tube([far.clone().add(v3(-0.012, 0, 0)), crank], 0.012, 6), metal);
+  parts.add('wood', tube([crank, crank.clone().add(v3(0.09, 0, 0))], 0.017, 7), PALETTE.accent);
+  bind(parts, { center: leg, axis: UP, radius: 0.06, turns: 3 }, { radius: 0.0125 });
+
+  const eye = v3(0.2, 1.735, 0.6);
+  const ring = helix({
+    start: eye,
+    axis: v3(0.2, 0.75, 0.6),
+    radius: 0.03,
+    turns: 1,
+    pitch: 0,
+    steps: 10,
+  });
+  parts.add('cast', tube(ring, 0.009, 5), metal);
+  const start = reel.clone().add(v3(0, 0.08, 0.035));
+  const line = [
+    ...hanging(start, eye, 0.05, 6),
+    v3(0.1, 1.62, 0.675),
+    alongTube(0.12).add(v3(0.06, 0, 0)),
+  ];
+  layRope(parts, line, { radius: 0.0095, color: SEA.rope });
+}
+
 /** What stands still. */
 export function addHawse(parts: PartBin): void {
   addNose(parts);
@@ -446,6 +486,7 @@ export function addHawse(parts: PartBin): void {
   addLine(parts);
   addGuys(parts);
   addScale(parts);
+  addTripLine(parts);
 }
 
 /** What swings around `PIVOT` with the line. */

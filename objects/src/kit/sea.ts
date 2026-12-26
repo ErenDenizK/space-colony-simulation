@@ -21,7 +21,7 @@ import {
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { BuildContext } from '../contract';
 import { blend, PALETTE, shade } from './palette';
-import { helix, lengthOf, resampled, tangents } from './sea-lines';
+import { helix, lengthOf, resampled, smooth, tangents } from './sea-lines';
 import {
   button,
   gridSurface,
@@ -141,6 +141,8 @@ export interface RopeLook {
    * thick ropes that somebody may look at from a few steps away.
    */
   strands?: boolean;
+  /** How strongly the strands stand out from each other: 1 for a hard new rope, less for a soft one. */
+  lay?: number;
   /** Below this height the rope is wet: darker, and thicker by an eighth. */
   wetBelow?: number;
   /** The group it goes to. The default is `rope`. */
@@ -166,12 +168,12 @@ export function tube(
 const STRAND = { half: 0.8, lean: 0.85, twist: 1.44, step: 1.6 };
 
 /** The skin of a rope laid from three strands. It is a little lumpy, as rope is. */
-function laid(path: readonly Vector3[], radius: number): BufferGeometry {
+function laid(path: readonly Vector3[], radius: number, lay: number): BufferGeometry {
   const rows = resampled(path, radius * STRAND.step);
   const { places, normals, indices } = ringsAlong(rows, 6, (i, k) => {
     const side = k % 2 === 0 ? -1 : 1;
     const angle = (Math.floor(k / 2) * Math.PI * 2) / 3 + side * STRAND.half + i * STRAND.twist;
-    return { angle, radius, lean: side * STRAND.lean };
+    return { angle, radius, lean: side * STRAND.lean * lay };
   });
   return solidOf(rows, places, normals, indices, 6);
 }
@@ -251,6 +253,7 @@ function solidOf(
  */
 export function layRope(parts: PartBin, path: readonly Vector3[], look: RopeLook): void {
   const { radius, color = SEA.rope, strands = false, wetBelow = -Infinity, group = 'rope' } = look;
+  const { lay = 1 } = look;
   for (const { points, isBelow } of cutAt(path, wetBelow)) {
     const thick = isBelow ? radius * 1.12 : radius;
     const tone = isBelow ? shade(blend(color, PALETTE.webbing, 0.5), 0.5) : color;
@@ -260,7 +263,7 @@ export function layRope(parts: PartBin, path: readonly Vector3[], look: RopeLook
     }
     // What is left of it from afar, when the strands are too small to be drawn.
     if (lengthOf(points) > 0.7) parts.add(group, tube(points, thick * 0.78, 5), shade(tone, 0.86));
-    parts.add(group, laid(points, thick), tone);
+    parts.add(group, laid(points, thick, lay), tone);
   }
 }
 
@@ -538,6 +541,51 @@ export function cleatHitch(where: CleatAt, radius: number, from: Vector3): Vecto
   return resampled([from, ...turns], radius * 2.4);
 }
 
+/**
+ * A rope belayed so that anybody can read it and cast it off in the dark: one round turn about the foot,
+ * two crossings over the horns, and a hitch that locks. `from` is where the rope comes from.
+ */
+export function belayed(where: CleatAt, radius: number, from: Vector3): Vector3[] {
+  const { at, length: l } = frameOf(where);
+  const low = l * 0.09;
+  const [long, wide] = [l * 0.27, l * 0.115 + radius * 1.1];
+  const line: Vector3[] = [];
+  // Around the foot, below the horns.
+  for (let i = 0; i <= 12; i += 1) {
+    const angle = Math.PI * (0.9 + (i / 12) * 2);
+    line.push(at(Math.cos(angle) * long, low + (i / 12) * radius * 1.9, Math.sin(angle) * wide));
+  }
+  // Up over the middle, and around below each horn by turns.
+  const lift = l * 0.25 + radius;
+  for (let k = 0; k < 3; k += 1) {
+    const end = k % 2 === 0 ? 1 : -1;
+    const over = lift + k * radius * 1.7;
+    line.push(at(0, over, 0));
+    for (const [x, y, z] of [
+      [0.2, 0.7, 1.15],
+      [0.36, 0.1, 1.05],
+      [0.45, 0, 0],
+      [0.36, 0.1, -1.05],
+      [0.2, 0.7, -1.15],
+    ] as const)
+      line.push(
+        at(
+          end * l * x,
+          lerp(low + radius * (1.2 + k * 0.8), over, y),
+          end * z * (l * 0.07 + radius),
+        ),
+      );
+  }
+  // The end goes under the last crossing and lies along the raft.
+  line.push(
+    at(0, lift + radius * 1.2, l * 0.09),
+    at(-l * 0.16, low + radius, l * 0.3),
+    at(-l * 0.4, radius, l * 0.42),
+    at(-l * 0.72, radius, l * 0.36),
+  );
+  return resampled([from, ...smooth(line, 3)], radius * 2);
+}
+
 /** A post for ropes, cast hollow, with a head that keeps them from slipping off. */
 export function bollard(
   parts: PartBin,
@@ -584,60 +632,138 @@ export interface FenderShape {
   top: Vector3;
   length: number;
   radius: number;
+  /** Moves what would reach into a hull, or what has been rubbed flat, back to where it lies. */
+  pressed?: (at: Vector3) => Vector3;
 }
 
-/** Radius of a fender at a share of its length, from its top. */
+/** Radius of a fender at a share of its length, from its top: drawn together at both ends. */
 export const fenderGirth = (share: number): number =>
-  Math.max(0.16, Math.min(1, 1.08 * Math.sin(Math.PI * lerp(0.05, 0.95, share)) ** 0.55));
+  lerp(0.36, 1, smoothstep(0, 0.2, share) * (1 - 0.8 * smoothstep(0.84, 1, share)));
+
+/** The plait: how thick a strand is, how far it swings, and how long one swing is, in radii of all. */
+const PLAIT = { strand: 0.34, wide: 0.66, deep: 0.4, swing: 1.95 };
 
 /**
- * A fender that somebody plaited from worn-out rope around a core of dry weed. Its strands run
- * around it both ways of a day's work: a spiral of ridges, and hoops that keep it from bursting.
+ * A fender that somebody plaited from three hanks of worn-out rope, as thick as a thigh and as soft. What
+ * was left over hangs from its lower end and frays.
  */
 export function fender(
   parts: PartBin,
-  { top, length, radius }: FenderShape,
+  { top, length, radius, pressed = (at) => at }: FenderShape,
   place: SeaPlace,
-  color: Color = SEA.oldRope,
+  color: Color,
+  random: () => number,
 ): void {
-  const [sides, rows, strands] = [26, 11, 13];
-  const at = (row: number, k: number): Vector3 => {
-    const share = row / rows;
-    const isRidge = k % 2 === 0;
-    const angle = ((k / sides) * strands * 2 * Math.PI) / strands + share * 2.1;
-    const r = radius * fenderGirth(share) * (isRidge ? 1 : 0.915);
-    return new Vector3(
-      top.x + Math.cos(angle) * r,
-      top.y - share * length,
-      top.z + Math.sin(angle) * r,
+  const steps = Math.round((length / (radius * PLAIT.swing)) * (radius > 0.16 ? 9 : 7));
+  for (let i = 0; i < 3; i += 1) {
+    const path = Array.from({ length: steps + 1 }, (_, k) => {
+      const share = k / steps;
+      const angle =
+        (share * length * Math.PI * 2) / (radius * PLAIT.swing * 2) + (i / 3) * Math.PI * 2;
+      const wide = radius * fenderGirth(share);
+      return top
+        .clone()
+        .add(
+          new Vector3(
+            Math.sin(angle) * wide * PLAIT.wide,
+            -share * length,
+            Math.sin(2 * angle) * wide * PLAIT.deep,
+          ),
+        );
+    });
+    const strand = tube(
+      path,
+      (t) => radius * PLAIT.strand * Math.sqrt(fenderGirth(t)),
+      radius > 0.16 ? 8 : 7,
     );
-  };
-  const loops = Array.from({ length: rows + 1 }, (_, row) =>
-    Array.from({ length: sides }, (_, k) => at(row, k)),
-  );
-  const worn = seaworn(color, place);
-  const body = gridSurface(loops, { closed: true });
-  const caps = [
-    loftLoops([loops[0]!.map((p) => p.clone())], { capStart: true, orient: false }),
-    loftLoops([loops[rows]!.map((p) => p.clone())], { capEnd: true, orient: false }),
-  ];
-  const whole = outwardFrom(
-    mergeGeometries([body, ...caps]),
-    new Vector3(top.x, top.y - length / 2, top.z),
-  );
-  parts.add('rope', whole, (position, normal, index) => {
-    const tone = typeof worn === 'function' ? worn(position, normal, index) : worn;
-    const isGroove = index < (rows + 1) * sides && (index % sides) % 2 === 1;
-    return tone.clone().multiplyScalar(isGroove ? 0.62 : 1);
+    const position = strand.getAttribute('position');
+    for (let k = 0; k < position.count; k += 1) {
+      const at = pressed(new Vector3().fromBufferAttribute(position, k));
+      position.setXYZ(k, at.x, at.y, at.z);
+    }
+    strand.computeVertexNormals();
+    parts.add('rope', strand, seaworn(shade(color, [0.86, 1.08, 0.96][i]!), place));
+  }
+  // Twine draws both ends together.
+  for (const share of [0.02, 0.97]) {
+    const center = top.clone().add(new Vector3(0, -share * length, 0));
+    const turns = [
+      [-0.12, 0.46],
+      [-0.09, 0.54],
+      [0, 0.5],
+      [0.09, 0.54],
+      [0.12, 0.46],
+    ].map(([high, wide]) =>
+      Array.from({ length: 10 }, (_, k) => {
+        const angle = (k / 10) * Math.PI * 2;
+        const way = new Vector3(Math.cos(angle) * wide!, -high!, Math.sin(angle) * wide!);
+        return pressed(center.clone().addScaledVector(way, radius));
+      }),
+    );
+    parts.add('rope', gridSurface(turns, { closed: true, flip: true }), shade(color, 0.6));
+  }
+  const strands = radius > 0.16 ? 18 : 12;
+  const low = top.y - length;
+  const roots = Array.from({ length: strands }, (_, i) => {
+    const angle = (i / strands) * Math.PI * 2;
+    const r = radius * (i % 3 === 0 ? 0.2 : 0.46);
+    return pressed(
+      new Vector3(top.x + Math.cos(angle) * r, low + 0.05, top.z + Math.sin(angle) * r),
+    );
   });
-  for (const share of [0.13, 0.5, 0.87]) {
-    const center = new Vector3(top.x, top.y - share * length, top.z);
-    const tone = shade(color, center.y < wetUpTo(place) ? 0.42 : 0.82);
-    lashing(
-      parts,
-      { center, axis: new Vector3(0, 1, 0), radius: radius * fenderGirth(share) * 0.97, turns: 2 },
-      { radius: radius * 0.055, color: tone },
-    );
+  fringe(
+    parts,
+    {
+      roots,
+      middle: new Vector3(top.x, low, top.z),
+      length: Math.min(0.36, length * 0.5),
+      width: radius * 0.34,
+      color: shade(color, low < wetUpTo(place) ? 0.5 : 0.85),
+      pressed,
+    },
+    random,
+  );
+}
+
+export interface FringeShape {
+  /** Where each strand begins, and the middle from which they spread. */
+  roots: readonly Vector3[];
+  middle: Vector3;
+  length: number;
+  width: number;
+  color: Color;
+  /** Where the wind or the water takes the loose ends, in meters. */
+  drift?: Vector3;
+  group?: string;
+  pressed?: (at: Vector3) => Vector3;
+}
+
+/** Loose ends that hang and curl, each its own way: the strands of an old rope, or soft weed. */
+export function fringe(parts: PartBin, shape: FringeShape, random: () => number): void {
+  const { roots, middle, length, width, color, drift = new Vector3(), group = 'rope' } = shape;
+  const { pressed = (at) => at } = shape;
+  for (const root of roots) {
+    const out = root.clone().sub(middle).setY(0);
+    if (out.lengthSq() < 1e-6) out.set(random() - 0.5, 0, random() - 0.5);
+    out.normalize();
+    const side = new Vector3(-out.z, 0, out.x);
+    const long = length * lerp(0.55, 1, random());
+    const [bend, spread] = [lerp(-0.22, 0.22, random()), lerp(0.02, 0.2, random())];
+    const rows = [0, 0.3, 0.65, 1].map((t) => {
+      const at = root
+        .clone()
+        .addScaledVector(out, long * spread * Math.sin(t * 2.2))
+        .addScaledVector(side, long * bend * t * t)
+        .addScaledVector(drift, t * t);
+      at.y -= long * t * (1 - 0.12 * t);
+      const half = (width / 2) * (1 - 0.72 * t * t);
+      return [
+        pressed(at.clone().addScaledVector(side, -half)),
+        pressed(at.clone().addScaledVector(out, half * 0.5)),
+        pressed(at.addScaledVector(side, half)),
+      ];
+    });
+    parts.add(group, gridSurface(rows, { flip: true }), shade(color, lerp(0.72, 1.25, random())));
   }
 }
 

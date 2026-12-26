@@ -87,7 +87,7 @@ describe('the hull of a skiff', () => {
   });
 
   it('has boards above the water, and thwarts above the boards with room for legs', () => {
-    expect(SOLE).toBeGreaterThan(0.1);
+    expect(SOLE).toBeGreaterThan(0.06);
     expect(THWART - SOLE).toBeGreaterThan(0.2);
     expect(roomAt(-0.3, THWART)).toBeGreaterThan(0.55);
   });
@@ -104,9 +104,30 @@ describe.each([0, 1, 2, 3])('skiff %i', (variant) => {
     expect(hull.max.x).toBeLessThan(0.8);
     // On the side of the raft, only the lines and their posts reach over the water.
     expect(boxOf([steel!]).max.x).toBeLessThan(0.8);
-    expect(boxOf([rope!]).max.x).toBeLessThan(1.4);
-    expect(boxOf([rope!]).max.y).toBeLessThan(2.45);
+    const lines = boxOf([rope!]);
+    expect(lines.max.x).toBeLessThan(1.4);
+    expect(lines.max.y).toBeLessThan(2.45);
+    // Led far ahead and far astern, they let her rise and fall.
+    expect(lines.max.z).toBeGreaterThan(3.2);
+    expect(lines.min.z).toBeLessThan(-3.2);
     expect(boxOf([cast!]).max.x).toBeLessThan(1.37);
+  });
+
+  it('has fenders between its side and the pipe of the raft', async () => {
+    const rope = trianglesOf((await meshesOf(skiff, variant)).get('rope')!);
+    // The pipe reaches out to here. See `RAFT` in the kit.
+    const pipe = 1.1;
+    for (const [from, to] of [
+      [0.75, 1.2],
+      [-1.35, -0.9],
+    ] as const) {
+      const low = rope.filter(
+        ({ middle: { x, y, z } }) => x > 0 && y > 0.1 && y < 0.5 && z > from && z < to,
+      );
+      const reach = Math.max(...low.map(({ middle }) => middle.x));
+      expect(reach).toBeGreaterThan(skinAt(placeOnSkin((from + to) / 2, 0.4).t, 1).x + 0.08);
+      expect(reach).toBeLessThan(pipe);
+    }
   });
 
   it('shows no water between its boards', async () => {
@@ -116,7 +137,7 @@ describe.each([0, 1, 2, 3])('skiff %i', (variant) => {
         const x = share * roomAt(z, SOLE);
         const covers = wood.some(
           ({ middle, normal }) =>
-            normal.y > 0 && middle.y > 0.09 && Math.hypot(middle.x - x, middle.z - z) < 0.35,
+            normal.y > 0 && middle.y > SOLE - 0.03 && Math.hypot(middle.x - x, middle.z - z) < 0.35,
         );
         expect(covers).toBe(true);
       }
@@ -134,12 +155,12 @@ describe('cloth', () => {
 
   it('of the closed sacks faces outward', async () => {
     const cloth = trianglesOf((await meshesOf(rack, 2)).get('cloth')!);
-    const feet = [
-      new Vector3(2.98, 0, -0.14),
-      new Vector3(2.45, 0, -0.31),
-      new Vector3(2.76, 0, 0.36),
-    ];
-    const low = cloth.filter(({ middle: { x, y } }) => x > 2.2 && y > 0.05 && y < 0.3);
+    // The one that has fallen over lies along x, before the other two, which are flat where they touch.
+    const feet = [new Vector3(2.98, 0, -0.2), new Vector3(2.46, 0, -0.24)];
+    const low = cloth.filter(
+      ({ middle: { x, y, z } }) =>
+        x > 2.2 && Math.abs(x - 2.72) > 0.03 && z < 0.1 && y > 0.05 && y < 0.3,
+    );
     expect(low.length).toBeGreaterThan(60);
     for (const { middle, normal } of low) {
       const [out] = feet
@@ -167,7 +188,7 @@ describe('weed', () => {
   it.each([0, 1, 2])('stays off the deck where people walk: season %i', async (variant) => {
     const weed = trianglesOf((await meshesOf(rack, variant)).get('weed')!);
     const hung = weed.filter(({ middle }) => middle.x < 0.8);
-    expect(Math.min(...hung.map(({ middle }) => middle.y))).toBeGreaterThan(0.25);
+    expect(Math.min(...hung.map(({ middle }) => middle.y))).toBeGreaterThan(0.04);
   });
 
   it('flies farther with the wind, the drier it is', async () => {

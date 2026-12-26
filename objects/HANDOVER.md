@@ -1,5 +1,18 @@
 # Homes and bodies for the page
 
+State of 2026-12-26, 03:30 UTC. Nothing is running, and nobody works here until Eren writes.
+
+| Part                                                                     | State                                                                                        |
+| ------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------- |
+| Houses that grow, doors, the child's body                                | done, seen in the page on four worlds                                                        |
+| Second version of halls, plants, masts, racks, homes                     | done, seen in the lab only                                                                   |
+| How buildings come to stand                                              | done in the lab; the page does not show it yet, and additions to houses have no plan         |
+| Town at sea, second version                                              | done, seen in a trial page of older date; not reviewed again, not wired into the newest page |
+| People asleep, ill, at a bedside, silent, child                          | done in the lab; not reviewed blind, not in the page                                         |
+| What hangs under a deck, lamps at night, the drill rig on the frozen sea | not begun                                                                                    |
+
+Six tests fail on purpose until `handover/page.patch` is applied: they need the child in the page's list of figures.
+
 What the page needs to know to use what was made here. Nothing in `objects/` places anything: the page decides where a home stands and where a person goes.
 
 ## Which home a house is
@@ -64,7 +77,7 @@ grownId(grownWorld(world), 2, crate); // from `second` on
 
 ## The town at sea
 
-`skiff`, `weed-rack`, `lantern-mast`, `raft-link`, `raft-edge`, `raft-stand`, and `breakwater`. `handover/sea.md` has origins, versions, and what the page needs.
+`skiff`, `weed-rack`, `lantern-mast`, `raft-link`, `raft-edge`, `raft-stand`, and `breakwater`. This is their second version, after a review. `handover/sea.md` has origins, versions, and what the page needs.
 
 ## People at home
 

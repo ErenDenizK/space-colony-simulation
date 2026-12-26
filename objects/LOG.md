@@ -4,6 +4,9 @@ Surprises worth remembering, newest first. The [guide](../docs/working/guide.md#
 
 ## 2026-12-26: Every side, every stage, every door
 
+- **A repair that saves light hid a wall of plants.** The page puts a lit card where a plain mesh dims a window. A greenhouse is one large window, so from 60 m on a flat green slab stood before it. Only a picture from far away showed it. Look at every object from its middle distance too.
+- **One line in a shared tool costs an hour of baking.** Every object depends on it, and all four cores were busy. Look first in the page with what is baked already, and change shared tools last.
+- **A blind review found what the makers called done.** Boats that flood, lamps that light nothing, and weed that would not dry were all in the first town at sea. The makers had looked at the same pictures.
 - **A name that nobody passed on kept every door shut.** The door of each home was designed, baked, and tested. The page worked out the way in with rays and forgot to name the motion. Before you build something new, find out where the old one gets lost.
 - **Rays that feel for a door find curtains and rails.** The design knows where its threshold is. Let it say so.
 - **Backs were bare because every picture looked at the front.** One sheet with 24 views from around, above, and afar shows it at once. `&round=1` draws it.

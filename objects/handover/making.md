@@ -22,26 +22,25 @@ show(work); // 0 is bare ground, 1 is finished; the same number backward takes i
 
 ## Temporary parts of what is framed and raised
 
-| Building (limit 2,500) | Triangles | In `making-site`: stands only for a while |
-| --- | --- | --- |
-| home-eaves, landed | 2032 | string, carrier, poles, boards, crutches, ridge rope |
-| home-eaves, `hands=1` | 668 | string, poles, boards, crutches, ridge rope |
-| workshop | 1366 | string, carrier, cart, poles, winch, cloth roll |
-| foundry | 2492 | string, carrier, cart, scaffold, hoops, poles, roll, props |
-| clinic | 2006 | string, carrier, cart, hoops, poles, roll, hoist |
-| school | 1890 | string, carrier, roll, winches, mast lines |
-| electronics-works | 1282 | string, carrier, cart, jacks, roll, ladder |
-| oxygen-plant | 1524 | string, carrier, cart, roll, winch, line |
-| stores-rack | 652 | string, cart, poles, pallet of flat bins |
-| reactor | 1002 | string, carrier, poles, roll |
-| heat-well | 1394 | string, carrier, cart, trestles, poles, gin pole, lines |
-| water-plant | 1444 | string, carrier, cart, roll |
-| battery-bank | 2360 | string, carrier (four flights), cart, roll |
-| wind-turbine | 1022 | string, carrier, cart, trestles, gin pole, lines |
-| landing-pad | 444 | sheet roll, two stacks of mats |
-| solar-field | 954 | string, carrier, cart, poles |
-| antenna | 874 | string, carrier, cart, poles |
-
+| Building (limit 2,500) | Triangles | In `making-site`: stands only for a while                  |
+| ---------------------- | --------- | ---------------------------------------------------------- |
+| home-eaves, landed     | 2032      | string, carrier, poles, boards, crutches, ridge rope       |
+| home-eaves, `hands=1`  | 668       | string, poles, boards, crutches, ridge rope                |
+| workshop               | 1366      | string, carrier, cart, poles, winch, cloth roll            |
+| foundry                | 2492      | string, carrier, cart, scaffold, hoops, poles, roll, props |
+| clinic                 | 2006      | string, carrier, cart, hoops, poles, roll, hoist           |
+| school                 | 1890      | string, carrier, roll, winches, mast lines                 |
+| electronics-works      | 1282      | string, carrier, cart, jacks, roll, ladder                 |
+| oxygen-plant           | 1524      | string, carrier, cart, roll, winch, line                   |
+| stores-rack            | 652       | string, cart, poles, pallet of flat bins                   |
+| reactor                | 1002      | string, carrier, poles, roll                               |
+| heat-well              | 1394      | string, carrier, cart, trestles, poles, gin pole, lines    |
+| water-plant            | 1444      | string, carrier, cart, roll                                |
+| battery-bank           | 2360      | string, carrier (four flights), cart, roll                 |
+| wind-turbine           | 1022      | string, carrier, cart, trestles, gin pole, lines           |
+| landing-pad            | 444       | sheet roll, two stacks of mats                             |
+| solar-field            | 954       | string, carrier, cart, poles                               |
+| antenna                | 874       | string, carrier, cart, poles                               |
 
 ## Seen as weak
 

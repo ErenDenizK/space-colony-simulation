@@ -35,6 +35,29 @@ export const CANES: readonly Cane[] = [
   }),
 ];
 
+/** Bamboo turns gray in light and salt, except where hands take hold of it every day. */
+const GRAY = blend(SEA.oldBamboo, SEA.chalk, 0.12);
+const HANDLED = blend(SEA.bamboo, SEA.oldBamboo, 0.6);
+
+/** One cane that hands have kept bare from one place to another, in meters from its start. */
+function handled(
+  parts: PartBin,
+  from: Vector3,
+  to: Vector3,
+  radius: number,
+  marks: readonly number[],
+  first: number,
+): void {
+  const length = from.distanceTo(to);
+  const at = (along: number): Vector3 => from.clone().lerp(to, along / length);
+  const cuts = [0, ...marks, length];
+  for (let i = 0; i + 1 < cuts.length; i += 1) {
+    const tone = i % 2 === 0 ? GRAY : HANDLED;
+    // It turns bare from one joint to the next.
+    cane(parts, at(cuts[i]!), at(cuts[i + 1]!), radius, tone, i === 0 ? first : 0.014);
+  }
+}
+
 /** Bamboo with its joints. From afar, the cane is one line, and the joints are gone. */
 export function cane(
   parts: PartBin,
@@ -48,7 +71,7 @@ export function cane(
   const axis = to.clone().sub(from);
   const length = axis.length();
   axis.normalize();
-  for (let along = first; along < length - 0.08; along += lerp(0.36, 0.42, (along * 7.3) % 1)) {
+  for (let along = first; along < length - 0.08; along += lerp(0.44, 0.58, (along * 7.3) % 1)) {
     const ring = [-0.014, 0, 0.014].map((d, i) =>
       circle(
         from.clone().addScaledVector(axis, along + d),
@@ -108,8 +131,8 @@ export function bind(
       [0.5, 1],
       [1, 0],
     ] as const;
-    const rows = Array.from({ length: 9 }, (_, i) => {
-      const angle = (i / 8) * Math.PI * 2;
+    const rows = Array.from({ length: 8 }, (_, i) => {
+      const angle = (i / 7) * Math.PI * 2;
       const [c, s] = [Math.cos(angle), Math.sin(angle)];
       const way = out
         .clone()
@@ -221,14 +244,8 @@ function addTrestle(parts: PartBin, side: 1 | -1): void {
     const way = v3(0, up.y, up.z * z);
     const foot = v3(x, 0.014, STANCE * z);
     const top = foot.clone().addScaledVector(way, 1.92 / way.y);
-    cane(
-      parts,
-      foot.clone().addScaledVector(way, 0.014),
-      top,
-      LEG,
-      blend(SEA.bamboo, SEA.oldBamboo, z > 0 ? 0.25 : 0.55),
-      0.22 + 0.09 * z,
-    );
+    const start = foot.clone().addScaledVector(way, 0.014);
+    handled(parts, start, top, LEG, z > 0 ? [0.72, 1.13] : [], 0.22 + 0.09 * z);
     shoe(parts, foot, way);
     const y = 1.245;
     const normal = v3(0, Math.sin(slant), z * Math.cos(slant));
@@ -268,7 +285,7 @@ function addTrestle(parts: PartBin, side: 1 | -1): void {
     low.clone().add(v3(side * 0.08, -0.08, -0.03)),
     high.clone().add(v3(-side * 0.05, 0.075, 0.022)),
     0.021,
-    SEA.oldBamboo,
+    GRAY,
     0.3,
   );
   const run = high.clone().sub(low).normalize();
@@ -293,14 +310,9 @@ function addTrestle(parts: PartBin, side: 1 | -1): void {
 export function addFrame(parts: PartBin): void {
   CANES.forEach(({ y, z }, i) => {
     const [left, right] = [2.14 - 0.05 * i, 2.08 + 0.04 * i];
-    cane(
-      parts,
-      v3(-left, y, z),
-      v3(right, y, z),
-      POLE,
-      i === 1 ? SEA.bamboo : blend(SEA.bamboo, SEA.oldBamboo, 0.3),
-      0.21 + 0.08 * i,
-    );
+    // Hands lift each cane out of its place at both ends.
+    const marks = [0.02, 0.2, left + right - 0.22, left + right - 0.02];
+    handled(parts, v3(-left, y, z), v3(right, y, z), POLE, marks, 0.21 + 0.08 * i);
   });
   for (const side of [1, -1] as const) {
     addTrestle(parts, side);
@@ -316,7 +328,7 @@ export function stool(parts: PartBin, at: Vector3, turn: number): void {
   const to = (x: number, y: number, z: number): Vector3 =>
     at.clone().add(v3(x * c + z * s, y, -x * s + z * c));
   // Pressed weed, like the boats.
-  const board = blend(shade(PALETTE.wood, 0.9), PALETTE.ballast, 0.7);
+  const board = blend(shade(PALETTE.ballast, 0.8), SEA.oldBamboo, 0.6);
   parts.add(
     'wood',
     castBeam(to(-0.21, 0.345, 0), to(0.21, 0.345, 0), { width: 0.24, height: 0.03, soften: 0.01 }),

@@ -2,20 +2,25 @@ import type { ColonyObject } from '../src/contract';
 import { definition } from '../src/objects/lantern-mast/index';
 import { type SeaDescription, versionsAtSea } from './sea';
 
-/** The page needs to know where the light is, and how far around it the air glows. */
-function describe({ lamps }: ColonyObject): SeaDescription {
-  const at = lamps![0]!.position.toArray();
-  // The high one is larger and brighter.
-  const glow = at[1] > 3 ? 2 : 1.3;
-  const window = { center: at, width: glow, height: glow, room: 0 };
+/** `outside` names the lamps whose light falls on the mast itself. */
+type Lit = SeaDescription & { outside: { room: number; lamps: number[] } };
+
+/** The page needs to know where the lights are, and how far around them the air glows. */
+function describe({ lamps = [] }: ColonyObject): Lit {
+  const places = lamps.map(({ position }) => position.toArray());
+  // Two lights of the beacon share one glow.
+  const glow = places.length > 1 ? 1.15 : 1.3;
   return {
-    lamps: [{ at, room: 0 }],
-    windows: [0, Math.PI].map((heading) => ({ ...window, heading })),
+    lamps: places.map((at) => ({ at, room: 0 })),
+    windows: [0, Math.PI].flatMap((heading) =>
+      places.map((center) => ({ center, width: glow, height: glow, heading, room: 0 })),
+    ),
     shining: { flame: 0 },
+    outside: { room: 0, lamps: places.map((_, i) => i) },
   };
 }
 
-/** The lamp beside a bridge, and the high one at the outer corner of a raft. */
+/** The lamp beside a bridge, and the beacon with two lights at the outer corner of a raft. */
 export const recipes = versionsAtSea(
   'lantern-mast',
   definition,

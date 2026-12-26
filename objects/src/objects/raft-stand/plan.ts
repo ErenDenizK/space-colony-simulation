@@ -3,7 +3,7 @@
  * the corner, and +z leads out over the water. y counts from the deck.
  */
 import { Vector3 } from 'three';
-import { RAFT, type SeaPlace } from '../../kit/sea';
+import { hanging, RAFT, type SeaPlace } from '../../kit/sea';
 import { v3 } from './pieces';
 
 /** Heights of the floor and of its rail, and length of the two rails that meet in the corner. */
@@ -62,6 +62,8 @@ export const DRUM = {
   ends: 0.1,
   brake: 0.515,
 } as const;
+/** A fixed barrel on the deck. Three turns around it take the pull, and the drum only holds the rest. */
+export const BARREL = { center: v3(0, 0.52, -0.66), radius: 0.15, half: 0.2, turns: 2 } as const;
 export const SHEAVE = { center: v3(0, 2.06, 0.42), radius: 0.27, flange: 0.305 } as const;
 
 /** The way that the line leads down: toward the wind, because the town drifts away from its anchor. */
@@ -70,28 +72,55 @@ export const DOWN = v3(0.215, -1, 0.06).normalize();
 export const PIVOT = v3(0, 1.58, SHEAVE.center.z + SHEAVE.radius);
 export const TUBE = { radius: 0.125, long: 4.5 };
 /** Bar over which the pointer of the tube moves: its distance from the pivot, and half its angle. */
-export const ARC = { radius: 2.36, half: 0.37, z: 0.87 };
+export const ARC = { radius: 1.95, half: 0.37, z: 0.87 };
 
 export const alongTube = (meters: number): Vector3 => PIVOT.clone().addScaledVector(DOWN, meters);
 
-/** The line from the drum, over the sheave, to the pivot of the tube. It is taut everywhere. */
-export function runOfLine(): Vector3[] {
-  const [a, b] = [DRUM.center, SHEAVE.center];
-  const [dy, dz] = [b.y - a.y, b.z - a.z];
-  const slope = Math.atan2(dy, dz);
-  // Both circles touch the same side of the line, so it leans by what their radii differ.
-  const lean = slope - Math.asin((DRUM.layer - SHEAVE.radius) / Math.hypot(dy, dz));
-  const out = v3(0, Math.cos(lean), -Math.sin(lean));
-  const start = a
+/** The way out from the middle of two circles to a line that lies on top of both. */
+function onTop(from: Vector3, to: Vector3, radii: readonly [number, number]): Vector3 {
+  const [dy, dz] = [to.y - from.y, to.z - from.z];
+  const angle = Math.atan2(dy, dz) + Math.acos((radii[0] - radii[1]) / Math.hypot(dy, dz));
+  const back = Math.atan2(dy, dz) - Math.acos((radii[0] - radii[1]) / Math.hypot(dy, dz));
+  const way = Math.sin(angle) > Math.sin(back) ? angle : back;
+  return v3(0, Math.sin(way), Math.cos(way));
+}
+
+/** The line in three parts: from the drum to the barrel, around that, and on over the sheave. */
+export function runOfLine(): { slack: Vector3[]; turns: Vector3[]; taut: Vector3[] } {
+  const wound = BARREL.radius + LINE;
+  const near = onTop(BARREL.center, DRUM.center, [wound, DRUM.layer]);
+  const far = onTop(BARREL.center, SHEAVE.center, [wound, SHEAVE.radius]);
+  const wide = BARREL.half * 0.52;
+  const start = DRUM.center
     .clone()
-    .addScaledVector(out, DRUM.layer)
+    .addScaledVector(near, DRUM.layer)
     .setX(DRUM.ends - LINE * 1.2);
-  const on = b.clone().addScaledVector(out, SHEAVE.radius);
-  const over = Array.from({ length: 9 }, (_, i) => {
-    const angle = Math.atan2(out.y, out.z) * (1 - (i + 1) / 9);
-    return b.clone().add(v3(0, Math.sin(angle), Math.cos(angle)).multiplyScalar(SHEAVE.radius));
+  // It leaves the top of the barrel toward the drum, and goes down behind it from the sheave.
+  const [first, last] = [
+    Math.atan2(near.y, near.z) + Math.PI * 2 * (BARREL.turns + 1),
+    Math.atan2(far.y, far.z),
+  ];
+  const steps = 30;
+  const turns = Array.from({ length: steps + 1 }, (_, i) => {
+    const angle = first + ((last - first) * i) / steps;
+    const on = v3(0, Math.sin(angle), Math.cos(angle)).multiplyScalar(wound);
+    return BARREL.center
+      .clone()
+      .add(on)
+      .setX(wide * (1 - (2 * i) / steps));
   });
-  return [start, start.clone().lerp(on, 0.5), on, ...over];
+  const on = SHEAVE.center.clone().addScaledVector(far, SHEAVE.radius);
+  const over = Array.from({ length: 9 }, (_, i) => {
+    const angle = last * (1 - (i + 1) / 9);
+    return SHEAVE.center
+      .clone()
+      .add(v3(0, Math.sin(angle), Math.cos(angle)).multiplyScalar(SHEAVE.radius));
+  });
+  return {
+    slack: hanging(start, turns[0]!, 0.035, 6),
+    turns,
+    taut: [turns.at(-1)!, turns.at(-1)!.clone().lerp(on, 0.5), on, ...over],
+  };
 }
 
 /** The place of the pointer's tip, or of anything on its scale, at an angle to the side. */

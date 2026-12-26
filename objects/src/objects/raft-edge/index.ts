@@ -25,6 +25,7 @@ export const definition: ObjectDefinition = {
     close: { position: [2.1, 0.6, 3.4], target: [0, -0.5, 0], fovDegrees: 42 },
     deck: { position: [1.6, 1.65, -3.2], target: [0, 0.3, 0], fovDegrees: 46 },
     water: { position: [-2.6, -1.3, 4.2], target: [0, -0.7, 0], fovDegrees: 42 },
+    fast: { position: [-1.0, 1.0, -0.9], target: [-0.45, 0.1, -0.1], fovDegrees: 34 },
     front: { position: [0, 0.2, 6], target: [0, -0.3, 0], fovDegrees: 40 },
     forty: { position: [14, 4, 37], target: [0, 0, 0], fovDegrees: 14 },
   },

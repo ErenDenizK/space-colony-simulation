@@ -118,7 +118,7 @@ function addLine(parts: PartBin, place: SeaPlace, random: () => number): void {
   const top = turns.at(-1)!;
   const ahead = top.clone().sub(turns.at(-3)!).normalize().multiplyScalar(0.16);
   const up = smooth([top, top.clone().add(ahead), ...hanging(top, knot, 0.1, 4).slice(2)], 5);
-  layRope(parts, [...turns, ...up.slice(1)], { radius: LINE, strands: true });
+  layRope(parts, [...turns, ...up.slice(1)], { radius: LINE, strands: true, lay: 0.5 });
 
   const eye = v3(-0.86, 0.045, -0.62);
   const start = turns[0]!;

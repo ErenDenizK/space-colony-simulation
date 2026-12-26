@@ -8,22 +8,22 @@
 Types and lint pass with it. On 2026-12-26 it was drawn at 1100 by 680 with the software renderer of the cloud, and
 no picture reported an error:
 
-| World | Seen | Not right yet |
-|---|---|---|
-| Mars, years 14 and 39 | from above, houses that grew, front and back, a school, a workshop, greenhouses near and far | The long back of soil on a grown house is empty. The drum that keeps soil from the round window is full of soil (`addSleeve` in `grown-crate/buried.ts`), because the hill has no hole there. |
-| The starless planet, years 14 and 39 | from above, a house with a wall of ice | Backs are nearly black. |
-| TRAPPIST-1e, year 39 | from above, houses that grew, front and back, greenhouses | Nothing that stands out. |
-| Venus, year 25 | from above, the back of a house with kites and patches | Nothing that stands out. |
+| World                                | Seen                                                                                         | Not right yet                                                                                                                                                                                 |
+| ------------------------------------ | -------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Mars, years 14 and 39                | from above, houses that grew, front and back, a school, a workshop, greenhouses near and far | The long back of soil on a grown house is empty. The drum that keeps soil from the round window is full of soil (`addSleeve` in `grown-crate/buried.ts`), because the hill has no hole there. |
+| The starless planet, years 14 and 39 | from above, a house with a wall of ice                                                       | Backs are nearly black.                                                                                                                                                                       |
+| TRAPPIST-1e, year 39                 | from above, houses that grew, front and back, greenhouses                                    | Nothing that stands out.                                                                                                                                                                      |
+| Venus, year 25                       | from above, the back of a house with kites and patches                                       | Nothing that stands out.                                                                                                                                                                      |
 
 These pictures show the objects of commit `2c6589d`. The second versions of the halls, plants, masts, racks, and homes
 came after it. They were seen in the lab, but not in the page. The frame rate was not measured.
 
-| Change | Files |
-|---|---|
-| Halls, plants, racks, sitters, and residents come from `objects/src/objects/` | `tools/objects/thread/recipes/` |
-| Doors open, and a lock has an inner door | `homes.ts`, `doors.ts`, `traffic.ts`, `places.ts`, `manifest.ts` |
-| A child has its own body | `walkers.ts`, `traffic.ts`, `people.ts`, `catalog.ts`, `recipes/person.ts` |
-| Houses from the ship grow | `homes.ts`, `objects/homes.ts`, `shown.ts`, `settling.ts`, `town.ts`, `recipes/grown-crate.ts` |
+| Change                                                                        | Files                                                                                          |
+| ----------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| Halls, plants, racks, sitters, and residents come from `objects/src/objects/` | `tools/objects/thread/recipes/`                                                                |
+| Doors open, and a lock has an inner door                                      | `homes.ts`, `doors.ts`, `traffic.ts`, `places.ts`, `manifest.ts`                               |
+| A child has its own body                                                      | `walkers.ts`, `traffic.ts`, `people.ts`, `catalog.ts`, `recipes/person.ts`                     |
+| Houses from the ship grow                                                     | `homes.ts`, `objects/homes.ts`, `shown.ts`, `settling.ts`, `town.ts`, `recipes/grown-crate.ts` |
 
 - The green slab before greenhouses far away was a card of `glow.ts`, which takes the film for a window. A recipe can
   name such windows now (`clear`).

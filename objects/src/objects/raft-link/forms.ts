@@ -1,12 +1,22 @@
 /** Shapes that the parts of a bridge share: boards, plates with holes, and round bars that lie level. */
-import { BufferGeometry, ExtrudeGeometry, Path, Quaternion, Shape, Vector2, Vector3 } from 'three';
+import {
+  BufferGeometry,
+  type Color,
+  ExtrudeGeometry,
+  Path,
+  Quaternion,
+  Shape,
+  Vector2,
+  Vector3,
+} from 'three';
 import {
   mergeGeometries,
   mergeVertices,
   toCreasedNormals,
 } from 'three/addons/utils/BufferGeometryUtils.js';
+import { shade } from '../../kit/palette';
 import { lengthOf, resampled, tube } from '../../kit/sea';
-import { loftLoops, orientOutward } from '../../kit/shapes';
+import { gridSurface, loftLoops, orientOutward, type PartBin } from '../../kit/shapes';
 
 export const v3 = (x: number, y: number, z: number): Vector3 => new Vector3(x, y, z);
 
@@ -90,7 +100,7 @@ export interface BoardShape {
 }
 
 /** Shares of half its length at which a board has corners, so that wear can show between them. */
-const ALONG = [-1, -0.62, -0.3, 0.3, 0.62, 1];
+const ALONG = [-1, -0.42, 0.42, 1];
 
 /** A board that lies across a way. Its long edges are cut, and it has corners where feet wear it. */
 export function board({
@@ -132,14 +142,10 @@ export function board({
   return orientOutward(mergeGeometries([skin, ...ends]));
 }
 
-/**
- * Turns of rope that lie side by side around something: a row of ridges. It has a third of the corners
- * of a rope that is laid around it, and looks the same from a step away. `at` gives the middle of the
- * turns by a share of their way, and `half` the two half axes of what they go around.
- */
-export function windings(shape: {
+interface WindingShape {
   from: Vector3;
   to: Vector3;
+  /** The two half axes of what the turns go around. */
   half: readonly [first: number, second: number];
   /** What they go around, if it is no ellipse: its corners along both half axes, in order. */
   around?: readonly (readonly [first: number, second: number])[];
@@ -148,7 +154,10 @@ export function windings(shape: {
   turns: number;
   thick: number;
   sides?: number;
-}): BufferGeometry {
+}
+
+/** Rows of corners across turns of rope: a groove, a ridge, a groove, and so on. */
+function windingRows(shape: WindingShape): Vector3[][] {
   const { from, to, half, first, turns, thick, around, sides = 10 } = shape;
   const axis = to.clone().sub(from).normalize();
   const second = axis.clone().cross(first).normalize();
@@ -158,8 +167,10 @@ export function windings(shape: {
       const angle = ((k + 0.5) / sides) * Math.PI * 2;
       return [Math.cos(angle) * half[0], Math.sin(angle) * half[1]] as const;
     });
-  const ring = (share: number, out: number): Vector3[] => {
-    const middle = from.clone().lerp(to, share);
+  return Array.from({ length: 2 * turns + 1 }, (_, row) => {
+    const middle = from.clone().lerp(to, row / (2 * turns));
+    const isEnd = row === 0 || row === 2 * turns;
+    const out = row % 2 === 1 ? thick : isEnd ? -0.003 : thick * 0.5;
     return corners.map(([along, across]) => {
       const more = 1 + out / Math.hypot(along, across);
       return middle
@@ -167,15 +178,26 @@ export function windings(shape: {
         .addScaledVector(first, along * more)
         .addScaledVector(second, across * more);
     });
-  };
-  const loops = [ring(0, -0.003)];
-  for (let i = 0; i < turns; i += 1)
-    loops.push(
-      ring((i + 0.24) / turns, thick),
-      ring((i + 0.76) / turns, thick),
-      ring((i + 1) / turns, i + 1 < turns ? thick * 0.35 : -0.003),
-    );
-  return loftLoops(loops);
+  });
+}
+
+/**
+ * Turns of rope that lie side by side around something: a row of round ridges. It has a quarter of the
+ * corners of a rope that is laid around it, and looks the same from a step away.
+ */
+export const windings = (shape: WindingShape): BufferGeometry =>
+  orientOutward(gridSurface(windingRows(shape), { closed: true }));
+
+/** The same as a part, with dark grooves, so that the turns can still be counted without shadows. */
+export function addWindings(
+  parts: PartBin,
+  { color, ...shape }: WindingShape & { color: Color },
+): void {
+  const around = shape.around?.length ?? shape.sides ?? 10;
+  const dark = shade(color, 0.6);
+  parts.add('rope', windings(shape), (_position, _normal, index) =>
+    Math.floor(index / around) % 2 === 1 ? color : dark,
+  );
 }
 
 /** Head of a bolt, sunk a little into what it holds. A washer would be smaller than a pixel. */
@@ -186,17 +208,22 @@ export function boltHead(at: Vector3, facing: Vector3, radius: number): BufferGe
       const angle = (i / 6) * Math.PI * 2;
       return new Vector3(Math.cos(angle) * r, y, Math.sin(angle) * r).applyQuaternion(turn).add(at);
     });
-  return loftLoops(
-    [loop(radius * 1.25, -0.003), loop(radius * 1.1, radius), loop(radius * 0.8, radius * 1.15)],
-    {
-      capEnd: true,
-    },
-  );
+  return loftLoops([loop(radius * 1.2, -0.003), loop(radius, radius * 1.05)], { capEnd: true });
 }
+
+/** A solid turned around a level line along x, from an outline of radius and x. */
+export const turnedAcross = (
+  outline: readonly (readonly [radius: number, x: number])[],
+  [y, z]: readonly [y: number, z: number],
+  sides = 8,
+): BufferGeometry =>
+  turnedAlong(outline, [0, 0], sides)
+    .rotateY(Math.PI / 2)
+    .translate(0, y, z);
 
 /** Cloth wound around a rope and tied at both ends: fuller in its middle, in uneven folds. */
 export function wrap(path: readonly Vector3[], radius: number): BufferGeometry {
-  const folds = 7;
+  const folds = 6;
   const line = resampled(path, lengthOf(path) / folds);
   const last = line.length - 1;
   return tube(
@@ -207,6 +234,43 @@ export function wrap(path: readonly Vector3[], radius: number): BufferGeometry {
       if (i === 1 || i === last - 1) return radius * 1.24;
       return radius * (i % 2 === 0 ? 1.62 : 1.44);
     },
-    7,
+    6,
   );
+}
+
+/**
+ * An end of limp cloth that hangs out of a knot: a band of one width, closed all around and cut off
+ * square. It falls `aside` meters away from the knot, sways to `lee`, and turns a little.
+ */
+export function limpTail(
+  from: Vector3,
+  length: number,
+  lee: Vector3,
+  twist: number,
+  aside: number,
+): BufferGeometry {
+  const loops = [0, 0.18, 0.42, 0.7, 1].map((share) => {
+    const middle = from
+      .clone()
+      .addScaledVector(lee, length * (0.05 * Math.sin(share * 6 + twist) + 0.12 * share * share))
+      .add(v3(aside * Math.sqrt(share), -length * share, 0));
+    const angle = twist * (0.4 + 2 * share);
+    const wide = share === 0 ? 0.012 : 0.031;
+    const across = v3(Math.cos(angle), 0, Math.sin(angle));
+    const out = v3(-across.z, 0, across.x);
+    return (
+      [
+        [1, 0],
+        [0.15, 0.008],
+        [-1, 0],
+        [-0.15, -0.008],
+      ] as const
+    ).map(([a, b]) =>
+      middle
+        .clone()
+        .addScaledVector(across, a * wide)
+        .addScaledVector(out, b),
+    );
+  });
+  return loftLoops(loops, { capStart: true, capEnd: true });
 }

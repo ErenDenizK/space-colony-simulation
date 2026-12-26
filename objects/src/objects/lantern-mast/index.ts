@@ -2,7 +2,7 @@ import { Color, Vector3 } from 'three';
 import type { ColonyObject, Lamp, ObjectDefinition } from '../../contract';
 import { dressSea, type SeaPlace } from '../../kit/sea';
 import { PartBin } from '../../kit/shapes';
-import { addBeacon, BEACON_LIGHT } from './beacon';
+import { addBeacon, BEACON_LIGHTS } from './beacon';
 import { addLamp, LAMP_LIGHT } from './lamp';
 import { LIGHT } from './lantern';
 
@@ -11,18 +11,21 @@ const WINDY: SeaPlace = { water: -2.2, windward: new Vector3(0.45, 0, 0.893), sp
 
 const variantOf = (value = 0): 0 | 1 => (value >= 0.5 ? 1 : 0);
 
+const LIGHTS = [[LAMP_LIGHT], BEACON_LIGHTS] as const;
+
 /** The light falls on the deck around the mast. */
-const lampOf = (variant: 0 | 1): Lamp => {
-  const position = new Vector3(...(variant === 0 ? LAMP_LIGHT : BEACON_LIGHT));
-  return {
-    position,
-    target: position.clone().setY(0),
-    halfAngle: 1.15,
-    color: new Color(1, 0.72, 0.42),
-    intensity: variant === 0 ? 1.4 : 2,
-    sizeMeters: 0.16,
-  };
-};
+const lampsOf = (variant: 0 | 1): Lamp[] =>
+  LIGHTS[variant].map((at) => {
+    const position = new Vector3(...at);
+    return {
+      position,
+      target: position.clone().setY(0),
+      halfAngle: 1.15,
+      color: new Color(1, 0.72, 0.42),
+      intensity: 1.4,
+      sizeMeters: 0.16,
+    };
+  });
 
 /**
  * Lamps on the deck of a raft. Variant 0 stands beside a bridge, with its light over the way toward +x.
@@ -49,6 +52,6 @@ export const definition: ObjectDefinition = {
     const parts = new PartBin();
     const which = variantOf(variant);
     (which === 0 ? addLamp : addBeacon)(parts, WINDY);
-    return { root: dressSea(parts, context, { flame: [LIGHT, 4] }), lamps: [lampOf(which)] };
+    return { root: dressSea(parts, context, { flame: [LIGHT, 4] }), lamps: lampsOf(which) };
   },
 };

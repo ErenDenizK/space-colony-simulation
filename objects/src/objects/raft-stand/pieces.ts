@@ -53,18 +53,28 @@ export function board(
   });
 }
 
+export interface Cane {
+  radius: number;
+  tone: Color;
+  /** About so far from one node to the next, in meters. */
+  step?: number;
+  sides?: number;
+  bend?: (point: Vector3) => Vector3;
+}
+
 /**
- * Bamboo from one point to another, with a ring at each node. `rubbed` works as in `seaworn`.
+ * Bamboo from one point to another, with a ring at each node. `rubbed` works as in `seaworn`, and
+ * `bend` moves each of its points, for a pole that a load has bent.
  */
 export function bamboo(
   parts: PartBin,
   from: Vector3,
   to: Vector3,
-  shape: { radius: number; tone: Color; step?: number; sides?: number },
+  shape: Cane,
   place: SeaPlace,
   options: Weathering = {},
 ): void {
-  const { radius, tone, step = 0.42, sides = 7 } = shape;
+  const { radius, tone, step = 0.42, sides = 7, bend = (p) => p } = shape;
   const long = from.distanceTo(to);
   const count = Math.max(1, Math.round(long / step));
   const shares = [0];
@@ -75,7 +85,7 @@ export function bamboo(
     shares.push(node - near, node, node + near);
   }
   shares.push(1);
-  const line = shares.map((t) => from.clone().lerp(to, t));
+  const line = shares.map((t) => bend(from.clone().lerp(to, t)));
   const last = shares.length - 1;
   const girth = (t: number): number => {
     const i = Math.round(t * last);
@@ -114,8 +124,7 @@ export function thickCloth(rows: readonly Vector3[][], thick = 0.012): BufferGeo
       .toReversed()
       .map((row) => row[0]!),
   ];
-  // The way around the rim runs against the way that the front faces.
-  const hem = gridSurface([rim(front), rim(back)], { closed: true });
+  const hem = gridSurface([rim(front), rim(back)], { closed: true, flip: true });
   return joined([gridSurface(front), gridSurface(back, { flip: true }), hem]);
 }
 
@@ -164,7 +173,7 @@ export function strut(from: Vector3, to: Vector3, shape: BeamShape): BufferGeome
     ] as const
   ).map(([along, wide]) => {
     const size = wide * lerp(1, taper, along / long);
-    return roundedRectangle(width * size, height * size, soften, 2).map(({ x, y }) =>
+    return roundedRectangle(width * size, height * size, soften, 1).map(({ x, y }) =>
       from.clone().addScaledVector(axis, along).addScaledVector(side, x).addScaledVector(high, y),
     );
   });
@@ -230,7 +239,7 @@ export function bind(
 ): void {
   const { center, axis, radius, turns = 3 } = at;
   const pitch = look.radius * 1.95;
-  const steps = Math.round(5 + 45 * radius);
+  const steps = Math.min(10, Math.round(5 + 45 * radius));
   const start = center.clone().addScaledVector(axis.clone().normalize(), (-turns / 2) * pitch);
   // Straight pieces cut the corners of a circle, so the turns lie a little farther out.
   const wide = (radius + look.radius * 0.8) / Math.cos(Math.PI / steps);
@@ -256,7 +265,11 @@ export function bindCross(
   radius: number,
 ): void {
   for (const sign of [-1, 1])
-    bind(parts, { center, axis: first.clone().addScaledVector(second, sign), radius, turns: 2 });
+    bind(
+      parts,
+      { center, axis: first.clone().addScaledVector(second, sign), radius, turns: 1 },
+      { radius: 0.0095 },
+    );
 }
 
 /** Half of the room that a loop has to reach around, up and to the side. */

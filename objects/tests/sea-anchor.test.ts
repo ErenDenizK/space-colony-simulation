@@ -6,22 +6,28 @@ import {
   Mesh,
   MeshStandardMaterial,
   type Object3D,
+  SkinnedMesh,
   Vector3,
 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { alongStand, STAND_FLOOR, STAND_RAIL, STAND_SIDE } from '../../src/view/objects/raft-stand';
 import type { ColonyObject, ObjectDefinition } from '../src/contract';
 import { createRandom } from '../src/kit/random';
+import { RAFT } from '../src/kit/sea';
 import { SurfaceKit } from '../src/kit/surfaces';
-import { BAYS } from '../src/objects/breakwater/bay';
 import { definition as breakwater } from '../src/objects/breakwater/index';
-import { FLOAT, TANK } from '../src/objects/breakwater/plan';
+import { BOOM, FLOAT, ROLLER } from '../src/objects/breakwater/plan';
+import { thickCloth } from '../src/objects/raft-stand/pieces';
 import { definition as stand } from '../src/objects/raft-stand/index';
 import {
   alongRail,
+  ARC,
+  BARREL,
   DEPTH,
   DRUM,
   FLOOR,
+  LINE,
+  onArc,
   RAIL,
   runOfLine,
   SHEAVE,
@@ -145,14 +151,27 @@ describe('the watch over the sea anchor', () => {
   it('leaves the view of the visitor free', async () => {
     const triangles = trianglesOf((await built(stand)).root);
     // From the eye out over the water, on either side of the way that it looks.
-    const view = new Box3(new Vector3(-3.4, FLOOR + 1.45, -3), new Vector3(1.2, FLOOR + 2.2, 0.8));
-    expect(triangles.filter((triangle) => reaches(triangle, view))).toHaveLength(0);
+    const view = new Box3(new Vector3(-3.4, FLOOR + 1.2, -3), new Vector3(1.2, FLOOR + 2.2, 0.8));
+    const inWay = triangles.filter((triangle) => reaches(triangle, view));
+    // Only the mug at the end of the shelf stands up a little over the rail.
+    const mug = new Box3(new Vector3(-2, FLOOR, -1.3), new Vector3(-1.7, FLOOR + 1.25, -0.9));
+    expect(inWay.filter((triangle) => !triangle.every((p) => mug.containsPoint(p)))).toEqual([]);
     // Where the visitor stands.
     const body = new Box3(
       new Vector3(-1.3, FLOOR + 0.05, -3.2),
       new Vector3(-0.7, FLOOR + 2.2, -2.6),
     );
     expect(triangles.filter((triangle) => reaches(triangle, body))).toHaveLength(0);
+  });
+
+  it('keeps its scale below the rail, as the visitor sees it', () => {
+    const eye = new Vector3(-1, FLOOR + 1.65, -2.9);
+    for (const share of [-1, 0, 1]) {
+      const tip = onArc(share * ARC.half, ARC.radius + 0.07);
+      // Height at which the way from the eye to the tip passes over the post in the corner.
+      const at = eye.clone().lerp(tip, -eye.z / (tip.z - eye.z));
+      expect(at.y).toBeLessThan(FLOOR + RAIL - 0.03);
+    }
   });
 
   it('leaves room for the plates with names below both rails', async () => {
@@ -171,16 +190,24 @@ describe('the watch over the sea anchor', () => {
     expect(insideOut((await built(stand)).root)).toHaveLength(1);
   }, 60_000);
 
-  it('runs its line taut over the sheave', () => {
-    const line = runOfLine();
-    const [first, , on, ...over] = line;
-    expect(Math.hypot(first!.y - DRUM.center.y, first!.z - DRUM.center.z)).toBeCloseTo(DRUM.layer);
+  it('runs its line around the barrel and over the sheave without a gap', () => {
+    const { slack, turns, taut } = runOfLine();
+    expect(slack.at(-1)!.distanceTo(turns[0]!)).toBeCloseTo(0);
+    expect(turns.at(-1)!.distanceTo(taut[0]!)).toBeCloseTo(0);
+    const flat = (p: Vector3, center: Vector3): Vector3 => p.clone().setX(0).sub(center);
+    expect(flat(slack[0]!, DRUM.center).length()).toBeCloseTo(DRUM.layer);
+    for (const p of turns)
+      expect(flat(p, BARREL.center).length()).toBeCloseTo(BARREL.radius + LINE);
+    const [off, , on, ...over] = taut;
     for (const p of [on!, ...over])
-      expect(p.clone().setX(0).distanceTo(SHEAVE.center)).toBeCloseTo(SHEAVE.radius);
-    // Where the line meets the drum and the sheave, it touches them and does not bend.
-    const way = on!.clone().sub(first!).setX(0).normalize();
-    expect(way.dot(on!.clone().setX(0).sub(SHEAVE.center).normalize())).toBeCloseTo(0);
-    expect(way.dot(first!.clone().setX(0).sub(DRUM.center).normalize())).toBeCloseTo(0);
+      expect(flat(p, SHEAVE.center).length()).toBeCloseTo(SHEAVE.radius);
+    // Where the taut part meets barrel and sheave, it touches them and does not bend.
+    const way = on!.clone().sub(off!).setX(0).normalize();
+    expect(way.dot(flat(on!, SHEAVE.center).normalize())).toBeCloseTo(0);
+    expect(way.dot(flat(off!, BARREL.center).normalize())).toBeCloseTo(0);
+    // Turn lies beside turn, and there are enough of them to hold a town.
+    const perTurn = (turns[0]!.x - turns.at(-1)!.x) / (BARREL.turns + 0.75);
+    expect(perTurn).toBeGreaterThan(2 * LINE);
   });
 
   it('reaches the water with its tube, and swings without a jump', async () => {
@@ -205,64 +232,84 @@ describe('the watch over the sea anchor', () => {
   });
 });
 
+describe('thick cloth', () => {
+  it('faces outward on both sides and along its hem', () => {
+    const rows = [0, 1, 2].map((z) => [0, 1, 2].map((x) => new Vector3(x, 0, z)));
+    const { position, normal } = thickCloth(rows, 0.2).attributes;
+    for (let i = 0; i < position!.count; i += 1) {
+      const out = new Vector3().fromBufferAttribute(position!, i).sub(new Vector3(1, 0, 1));
+      expect(out.dot(new Vector3().fromBufferAttribute(normal!, i))).toBeGreaterThan(0);
+    }
+  });
+});
+
 describe('the breakwater', () => {
   it.each([0, 1])('fits its place in the row, as variant %i', async (variant) => {
     const { root } = await built(breakwater, variant);
-    const box = new Box3().setFromObject(root);
+    const box = new Box3().setFromPoints(trianglesOf(root).flat());
     const size = box.getSize(new Vector3());
+    // The page lays lengths side by side by this width.
     expect(size.x).toBeGreaterThan(13.4);
     expect(size.x).toBeLessThanOrEqual(14.1);
     expect(Math.abs(box.min.x + box.max.x)).toBeLessThan(0.3);
-    expect(size.z).toBeLessThan(4.5);
-    // It floats: some of it is below the water, and some above.
-    expect(box.min.y).toBeLessThan(-0.5);
-    expect(box.max.y).toBeGreaterThan(0.4);
+    // The raft begins 7 m behind the origin. Only the rollers reach in under its beam, to its pipe.
+    expect(box.min.z).toBeGreaterThan(-7.2);
+    expect(box.max.z).toBeLessThan(7.2);
+    expect(box.min.y).toBeLessThan(-0.15);
+  });
+
+  it('meets the pipe of the raft with its rollers', () => {
+    const outside = -7 + RAFT.pipe.z + RAFT.pipe.radius;
+    expect(ROLLER.z - ROLLER.radius).toBeLessThan(outside + 0.06);
+    expect(ROLLER.z - ROLLER.radius).toBeGreaterThan(outside - 0.03);
+    expect(BOOM.end).toBeCloseTo(RAFT.deck + RAFT.pipe.y, 0);
   });
 
   it.each([0, 1])(
     'shows its outer side everywhere, as variant %i',
     async (variant) => {
-      expect(insideOut((await built(breakwater, variant)).root)).toEqual([]);
+      const { root } = await built(breakwater, variant);
+      const weed = meshesOf(root).filter(({ name }) => name === 'cloth');
+      expect(weed.length).toBeGreaterThan(0);
+      for (const { geometry } of weed) {
+        const up = geometry.attributes.normal!;
+        // Weed is a sheet that lies on the water, so it must face the sky.
+        for (let i = 0; i < up.count; i += 1) expect(up.getY(i)).toBeGreaterThan(0.2);
+      }
+      weed.forEach((mesh) => mesh.removeFromParent());
+      expect(insideOut(root)).toEqual([]);
     },
     60_000,
   );
 
   it('has lost one float when it is worn', async () => {
     const floats = async (variant: number): Promise<number> => {
-      const pieces = piecesOf(trianglesOf((await built(breakwater, variant)).root));
-      const wide = pieces
-        .map((piece) => new Box3().setFromPoints(piece.flat()).getSize(new Vector3()))
-        // A float is as long as it is wide, and its rim stands out a little.
-        .filter(
-          ({ x, z }) =>
-            Math.abs(x - 2.1 * FLOAT.radius) < 0.04 && Math.abs(z - 2.3 * FLOAT.radius) < 0.03,
-        );
-      return wide.length;
+      const { root } = await built(breakwater, variant);
+      return piecesOf(trianglesOf(root)).filter((piece) => {
+        const { y } = new Box3().setFromPoints(piece.flat()).getSize(new Vector3());
+        return Math.abs(y - 2 * FLOAT.radius) < 0.03;
+      }).length;
     };
     const [whole, worn] = [await floats(0), await floats(1)];
-    expect(whole).toBe(6);
-    expect(worn).toBe(5);
+    expect(whole).toBeGreaterThan(0);
+    expect(worn / whole).toBeCloseTo((FLOAT.at.length - 1) / FLOAT.at.length);
   }, 60_000);
 
-  it('rides the waves without a jump, and never pulls its bays apart', async () => {
+  it('lets waves run through and die away, and keeps its rollers in place', async () => {
     const { root, motions } = await built(breakwater);
     const { pose, seconds } = motions!.ride!;
-    const lug = new Vector3(TANK.half, TANK.y, TANK.z);
-    const bays = BAYS.map((_, i) => root.getObjectByName(`bay-${i}`)!);
-    const ends = (): Vector3[] =>
-      bays.flatMap((bay) => {
-        bay.updateMatrixWorld(true);
-        return [-1, 1].map((side) => bay.localToWorld(lug.clone().setX(side * lug.x)));
-      });
-    pose(0);
-    const start = ends();
-    for (let i = 0; i <= 40; i += 1) {
-      pose((i / 40) * seconds);
-      const now = ends();
-      // The ring of rope between two lugs has this much room.
-      expect(Math.abs(now[1]!.y - now[2]!.y)).toBeLessThan(0.04);
-      expect(Math.abs(now[3]!.y - now[4]!.y)).toBeLessThan(0.04);
-    }
-    ends().forEach((end, i) => expect(end.distanceTo(start[i]!)).toBeLessThan(1e-6));
+    const skin = root.children.find((part) => part instanceof SkinnedMesh)!;
+    const bones = skin.skeleton.bones;
+    const heights = (time: number): number[] => {
+      pose(time);
+      return bones.map((bone) => bone.position.y);
+    };
+    const start = heights(0);
+    heights(seconds).forEach((y, i) => expect(y).toBeCloseTo(start[i]!, 6));
+    const all = Array.from({ length: 40 }, (_, i) => heights((i / 40) * seconds));
+    const swing = bones.map((_, i) => Math.max(...all.map((now) => Math.abs(now[i]!))));
+    expect(swing[0]).toBeGreaterThan(0.08);
+    expect(swing.at(-2)).toBeLessThan(swing[0]! / 2);
+    expect(swing.at(-1)).toBe(0);
   });
 });
