@@ -11,7 +11,11 @@ import { SurfaceKit } from '../src/kit/surfaces';
  * Whether the picture can use a home. It builds every home the way the tool of the page does, in
  * plain Node without a browser, and reads it with the tool's own reader.
  */
-const modules = import.meta.glob<HomeModule>('../src/objects/home-*/index.ts', { eager: true });
+const modules = import.meta.glob<HomeModule>(
+  // The ship that people live in is no home of one family. It has tests of its own.
+  ['../src/objects/home-*/index.ts', '!../src/objects/home-ship/index.ts'],
+  { eager: true },
+);
 const MOST_TRIANGLES = 240_000;
 /** The space that a settlement keeps free for a house. */
 const MOST_WIDTH = 14.5;

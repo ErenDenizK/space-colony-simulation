@@ -150,20 +150,27 @@ const doorBeams = (by: Vector3): Beam[] => [
   },
 ];
 
-/** The work lamp over the ramp, and what the lit hold and the ramp throw up to the canopy. */
+/** The work lamp over the ramp, and what hold and ramp throw up to the canopy and back to the wall. */
 export const rampBeams = ({ door }: HoldPlan, x = 0): Beam[] => [
   {
     position: v(x + door.x, HOLD.top - 0.35, WALL + 0.4),
     target: v(x + door.x, 0, FRONT + 3.4),
     halfAngle: 0.9,
-    intensity: 9,
+    intensity: 22,
     isLamp: true,
   },
   {
     position: v(x + door.x, HOLD.floor + 0.8, FRONT + 0.4),
     target: v(x + door.x, HOLD.top + 2, FRONT + 2.8),
     halfAngle: 1.2,
-    intensity: 6,
+    intensity: 14,
+    isLamp: false,
+  },
+  {
+    position: v(x + door.x + 0.9, HOLD.floor + 2.1, FRONT + 3),
+    target: v(x + door.x + 1.4, HOLD.floor + 2.1, WALL),
+    halfAngle: 1.2,
+    intensity: 5,
     isLamp: false,
   },
 ];
@@ -223,6 +230,35 @@ export function addGate(parts: PartBin, footing: Footing, at: Vector3): Entry {
   };
 }
 
+/**
+ * Cover plates over the wires and pipes in the front wall. They also give the evening something to
+ * lie on: light is kept at corners, and a plain wall has none between its doors.
+ */
+function addCovers(parts: PartBin, { width, door, lock }: HoldPlan): void {
+  const [left, right] = [-1, 1].map((side) => door.x + side * (door.width / 2 + 0.43)) as [
+    number,
+    number,
+  ];
+  const edge = width / 2 - 0.36;
+  const covers: [from: number, to: number, low: number, high: number][] = [
+    [-edge, left, 1.7, 3.55],
+    [-edge, left, 3.62, 5.3],
+  ];
+  if (lock) {
+    const [near, far] = [lock.x - 0.9, lock.x + 0.96];
+    covers.push([right, near, 1.62, 3.55], [right, near, 3.62, 5.3]);
+    covers.push([near + 0.07, far - 0.07, 3.92, 5.3]);
+    covers.push([far, edge, 1.62, 3.55], [far, edge, 3.62, 5.3]);
+  }
+  covers.forEach(([from, to, low, high], i) =>
+    parts.add(
+      'hard',
+      softBox([to - from, high - low, 0.06], [(from + to) / 2, (low + high) / 2, WALL - 0.008], 0.012),
+      shade(blend(PALETTE.shellInside, PALETTE.shell, 0.25), i % 3 ? 1.04 : 0.97),
+    ),
+  );
+}
+
 /** The wall with both doors, a step behind the lip of the crate. */
 function addFrontWall(parts: PartBin, plan: HoldPlan): void {
   const { width, top, bottom, radius, door, lock } = plan;
@@ -242,8 +278,9 @@ function addFrontWall(parts: PartBin, plan: HoldPlan): void {
   parts.add(
     'hard',
     new ExtrudeGeometry(plate, { depth: 0.16, bevelEnabled: false }).translate(0, y, WALL - 0.16),
-    blend(PALETTE.shellInside, PALETTE.shell, 0.25),
+    shade(PALETTE.shell, 0.86),
   );
+  addCovers(parts, plan);
   // The frame of the wide door has a seat for its leaf and a seal that is still good.
   const at = (x: number, up: number, z: number): Vector3 => v(door.x + x, DOOR_Y + up, WALL + z);
   parts.add(
