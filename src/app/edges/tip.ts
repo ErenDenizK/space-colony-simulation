@@ -13,6 +13,8 @@ const PATIENCE = 420;
 const LEAVING = 90;
 /** Distance to the key, in pixels. */
 const AWAY = 7;
+/** Width of the longest words, in pixels. The style knows it as well. */
+const WIDEST = 300;
 
 /** What is said, and the key that it belongs to, so that the same name is not said anew. */
 interface Named {
@@ -113,12 +115,14 @@ function beside(key: HTMLElement): Place {
   const { left, right, top, bottom, width, height } = key.getBoundingClientRect();
   const card = key.closest('.beside')?.getBoundingClientRect();
   if (card) {
-    // On the card it would hide what somebody is reading, so it stands under it, or over it.
+    // On the card it would hide what somebody is reading. Under it, or over it, it keeps to one
+    // edge, so that it does not wander from key to key.
     const isLow = card.bottom + INSET > innerHeight;
+    const isRight = card.left + WIDEST > innerWidth;
     return {
-      left: Math.round(left + width / 2),
+      left: Math.round(isRight ? card.right : card.left),
       top: Math.round(isLow ? card.top - AWAY : card.bottom + AWAY),
-      x: 0.5,
+      x: isRight ? 1 : 0,
       y: isLow ? 1 : 0,
     };
   }

@@ -1,10 +1,14 @@
 import { describe, expect, it } from 'vitest';
+import { between, joined } from '../../src/app/edges/thing-line.ts';
+import { cameOf } from '../../src/app/play/came-of.ts';
 import { closeTo, inGroups, residentsOf } from '../../src/app/play/close-by.ts';
 import { commandsAt } from '../../src/app/play/commands.ts';
 import { pastOf } from '../../src/app/play/past-of.ts';
 import { cardOf, nameOf } from '../../src/app/play/things.ts';
+import { DEED_TOOLS } from '../../src/app/play/tools.ts';
 import { isHere } from '../../src/app/known.ts';
 import { runColony } from '../../src/core/colony/engine.ts';
+import { questionsAt, type Question } from '../../src/core/colony/questions.ts';
 import { DAYS_PER_YEAR } from '../../src/core/colony/types.ts';
 import { createExperiment } from '../../src/core/experiment.ts';
 import { findPreset } from '../../src/core/planet/presets.ts';
@@ -63,6 +67,76 @@ describe('the way from card to card', () => {
     expect(words(one('son', 'Lars'), one('son', 'Pavel'))).toEqual(['sons']);
     expect(words(one('son', 'Lars'), one('daughter', 'Mei'))).toEqual(['children']);
     expect(words(one('', 'Lars'), one('', 'Mei'))).toEqual(['']);
+  });
+});
+
+describe('two people with one first name', () => {
+  it('get a letter more in the same list', () => {
+    for (const person of here) {
+      const names = closeTo(state, person, day).map(({ name }) => name);
+      const firsts = names.map((name) => name.replace(/ \w\.$/, ''));
+      names.forEach((name, i) => {
+        const isShared = firsts.filter((one) => one === firsts[i]).length > 1;
+        expect(name.endsWith('.')).toBe(isShared);
+      });
+    }
+  });
+});
+
+describe('the line of the past', () => {
+  it('leaves no crumb between two gaps or at an end', () => {
+    const ends: [number, number] = [0, 100];
+    const gaps = joined(
+      [
+        [40, 40],
+        [2, 10],
+        [45, 50],
+        [97, 98],
+      ],
+      ends,
+    );
+    expect(gaps).toEqual([
+      [0, 10],
+      [38, 50],
+      [95.5, 100],
+    ]);
+    expect(between(gaps, ends)).toEqual([
+      [10, 38],
+      [50, 95.5],
+    ]);
+    expect(between([], ends)).toEqual([ends]);
+  });
+});
+
+describe('what came of a deed', () => {
+  /** Does something on the shown day, and lives through the years after it. */
+  function after(kind: string): { question: Question; came: (days: number) => string } {
+    const question = questionsAt(state, experiment, day).findLast(
+      (one) => one.intervention.kind === kind && one.day >= day - 20,
+    )!;
+    const interventions = [...experiment.interventions, question.intervention];
+    const { state: then } = runColony({ ...experiment, interventions });
+    return { question, came: (days) => cameOf(then, question, question.intervention.day + days) };
+  }
+
+  it('is first what the record says, and later what it has led to', () => {
+    const { came } = after('burn-stores');
+    expect(came(0)).toMatch(/^\d+ tonnes of parts are gone\.$/);
+    const later = Array.from({ length: 100 }, (_, i) => came(i * 10));
+    expect(later.some((text) => /^Now \d+ machines? waits? for parts\.$/.test(text))).toBe(true);
+  });
+
+  it('is nothing before the deed, and never repeats it', () => {
+    const { came } = after('send-home');
+    expect(came(-1)).toBe('');
+    expect(came(0)).toMatch(/^\d+ stay\.$/);
+  });
+});
+
+describe('the hint of a key', () => {
+  it('goes on after "Hold to" where the key has to be held', () => {
+    for (const { effect, isHeavy } of DEED_TOOLS)
+      expect(effect).toMatch(isHeavy ? /^[a-z].*[^.]$/ : /^[A-Z].*\.$/);
   });
 });
 

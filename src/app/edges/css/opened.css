@@ -49,8 +49,7 @@
 .tip-words {
   display: flex;
   gap: 6px;
-  max-width: 190px;
-  text-wrap: balance;
+  max-width: 300px;
   padding: 3px 7px;
   color: var(--text);
   font-size: 11.5px;

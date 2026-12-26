@@ -43,7 +43,7 @@ export class CardPage {
   private readonly back: HTMLButtonElement;
   private readonly close: HTMLButtonElement;
   private readonly more: HTMLElement;
-  private readonly goBack: HTMLButtonElement;
+  private readonly goThere: HTMLButtonElement;
   private readonly turning: Turning;
   /** What it was about when it was written last. */
   private about: Thing | null = null;
@@ -74,24 +74,24 @@ export class CardPage {
       letter: 'Esc',
       act: () => play.letGo(),
     });
-    this.goBack = make('button', {
+    this.goThere = make('button', {
       class: 'go-there',
       attributes: { type: 'button', 'data-tip': 'Go there' },
       on: { click: () => play.goThere() },
     });
-    this.goBack.append(arrow(14));
+    this.goThere.append(arrow(14));
     this.more = make('div', { class: 'more' }, this.text, this.line.node, this.near, this.deeds);
     this.node = make(
       'section',
-      { class: 'about', attributes: { 'aria-live': 'polite' } },
+      { class: 'about' },
       make('header', {}, this.back, this.title, this.state),
       this.close,
       this.more,
-      this.goBack,
+      this.goThere,
     );
-    const { back, title, state, text, near, deeds, close, goBack } = this;
+    const { back, title, state, text, near, deeds, close, goThere } = this;
     this.turning = new Turning(
-      [back, title, state, text, this.line.node, near, deeds, close, goBack],
+      [back, title, state, text, this.line.node, near, deeds, close, goThere],
       { title, list: near, foot: deeds },
       visit.view.calm,
     );
@@ -105,19 +105,21 @@ export class CardPage {
 
   /** Becomes a name, a card, or an arrow. What does not belong to that form fades. */
   take(form: Form): void {
-    const { node, more, back, close, goBack, state, turning } = this;
+    const { node, more, back, close, goThere, state, turning } = this;
     this.form = form;
+    // Somebody who listens hears of what is chosen, and not of all that a mouse passes.
+    node.setAttribute('aria-live', form === 'card' ? 'polite' : 'off');
     turning.turn(() => {
       for (const one of ['name', 'card', 'arrow']) node.classList.toggle(`is-${one}`, one === form);
       node.classList.remove('to-the-left');
     });
     for (const part of [more, back, close]) part.inert = form !== 'card';
-    goBack.inert = form !== 'arrow';
+    goThere.inert = form !== 'arrow';
     turning.drop();
     turning.show((part) => {
       if (part === this.title) return true;
       if (part === state) return form !== 'arrow';
-      return part === goBack ? form === 'arrow' : form === 'card';
+      return part === goThere ? form === 'arrow' : form === 'card';
     });
   }
 
@@ -135,7 +137,7 @@ export class CardPage {
     say(this.title, title);
     say(this.state, state);
     this.state.classList.toggle('trouble', isTrouble);
-    this.goBack.setAttribute('aria-label', `Go to ${title}`);
+    this.goThere.setAttribute('aria-label', `Go to ${title}`);
   }
 
   /** Turns the arrow at the name, and the one on the key that leads to an unseen thing. */

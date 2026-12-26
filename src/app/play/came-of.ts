@@ -7,7 +7,7 @@
 import { countOf } from '../../core/colony/colony.ts';
 import type { Question } from '../../core/colony/questions.ts';
 import { YOURS } from '../../core/colony/systems/interventions.ts';
-import type { ColonyEvent, ColonyState } from '../../core/colony/types.ts';
+import type { ColonyEvent, ColonyState, Intervention } from '../../core/colony/types.ts';
 
 const capital = (words: string): string => words.charAt(0).toUpperCase() + words.slice(1);
 
@@ -28,13 +28,20 @@ const waitingSince = ({ structures }: ColonyState, from: number, day: number): n
     return last?.status === 'broken' && last.day >= from && day < (last.workFrom ?? 0);
   }).length;
 
+/** Of these, the words for the deed say everything already. */
+const TOLD: ReadonlySet<Intervention['kind']> = new Set<Intervention['kind']>([
+  'renew',
+  'break-machine',
+  'end-ships',
+  'keep-ships',
+]);
+
 /** What the record says about the day itself, without what the visitor has read as the deed. */
 const firstWords = ({ text }: ColonyEvent): string =>
   capital(
     text
-      .replace(/^A fire burns the stores, and /, '')
+      .replace(/^A fire burns the stores, and (.*) of spare parts and electronics/, '$1 of parts')
       .replace(/^A ship lands/, 'It lands')
-      .replace(/^The program ends\. /, '')
       .replace(/^\d+ people board a ship and go home\. /, ''),
   );
 
@@ -47,10 +54,10 @@ export function cameOf(state: ColonyState, { intervention }: Question, day: numb
   );
   if (kind === 'burn-stores') {
     const waiting = waitingSince(state, from, day);
-    if (waiting > 0)
-      return `${countOf(waiting, 'machine waits', 'machines wait')} for parts since then.`;
+    if (waiting > 0) return `Now ${countOf(waiting, 'machine waits', 'machines wait')} for parts.`;
   }
   if (!own) return '';
-  const last = followersOf(own, since).findLast(({ weight }) => weight > 0);
-  return last ? last.text.split(/(?<=\.) /)[0]! : firstWords(own);
+  const last = followersOf(own, since).findLast((one) => one.day > from && one.weight > 0);
+  if (last) return last.text.split(/(?<=\.) /)[0]!;
+  return TOLD.has(kind) ? '' : firstWords(own);
 }

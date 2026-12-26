@@ -47,9 +47,8 @@ function pastOfStructure(state: ColonyState, id: number, day: number): ThingPast
     const isQuake = cause?.causes.some(
       (one) => 'event' in one && state.log[one.event]?.kind === 'quake',
     );
-    const words = `${isQuake ? 'A quake cracked it' : 'Broke down'} ${inYear(change.day)}`;
-    const mended =
-      next?.status === 'working' ? `, mended after ${spokenDays(next.day - change.day)}` : '';
+    const words = `Broke ${isQuake ? 'in a quake ' : ''}${inYear(change.day)}`;
+    const mended = next?.status === 'working' ? `, for ${spokenDays(next.day - change.day)}` : '';
     marks.push({
       day: change.day,
       kind: 'loss',
