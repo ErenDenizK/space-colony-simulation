@@ -56,7 +56,7 @@ It looks different in every respect. About 150 real images were measured for thi
 ## What is only assumed
 
 - **How heat spreads inside a wall.** The simulation has one number for each house. The filling is taken to conduct the same everywhere, up to a third more or less from place to place, and 0.15 m more than its depth counts for the skins. So frames and corners close to a room glow. The first version said that the heat of frames is not simulated and so not shown. It is still not simulated. It is shown now as an assumption, because a wall without it would be a flat sheet, and no wall is.
-- **The lock behind a front door is not heated.**
+- **The lock behind a front door and cupboards are not heated.** A room needs 3.5 m² of floor for that.
 - **A pane lets 1 W through each square meter for each kelvin**, and mirrors 13% straight on, all of it at its edge (from memory).
 - **Walls of earth** keep the day with a thermal inertia of 1000 J/m²K√s (from memory).
 - **What a suit loses where.** A pressure suit gives half of its heat to a plate on the back of its pack, and a mask leaves nearly all to the clothes. Real packs often boil water off instead.
@@ -77,7 +77,7 @@ It looks different in every respect. About 150 real images were measured for thi
 ## Consequences
 
 - While the eye is open, the scene is drawn a second time, into an image of at most 640 pixels, or 1280 where the card takes one sample, and one more pass over the whole picture follows, which reads 50 texels. While it opens over another eye, both are drawn. When all are shut, nothing is drawn, and the images are given back.
-- When the eye opens for the first time in a town, it measures the walls of up to some thirty designs, one for each picture. That took 80 to 180 ms each on a busy machine without a graphics card. How smooth the opening is on a real computer has not been measured.
+- When the eye opens for the first time in a town, it measures the walls of up to some thirty designs, one for each picture. That took 30 to 170 ms each on a busy machine. How smooth the opening is on a real computer has not been measured.
 - The grain of the picture changes whenever the picture is drawn. A still page keeps it.
 - A new eye implements `Sight` in `src/view/eyes/sight.ts` and gets one line in `eyes.ts`. It can ask for fewer pixels, hear where the camera stands, and offer looks.
 - The range in degrees, which real cameras write into a corner, is known to the eye and not shown yet.
