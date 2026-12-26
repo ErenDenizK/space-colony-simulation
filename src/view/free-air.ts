@@ -1,0 +1,105 @@
+/**
+ * What the air and the light need to know about an eye that a visitor moves.
+ *
+ * The film always looks at the town with the same lens, and much of the picture relies on that: the
+ * hour of the town is the hour of the picture, y is the height, and the eye passes the clouds
+ * through a gap that the weather leaves above the town. A free eye looks at any place of the globe,
+ * through a lens that lets it stand far away. Without a `hand`, all numbers here are those of the
+ * film.
+ */
+
+import { Vector3 } from 'three';
+import { clamp, lerp, smoothstep } from '../core/math.ts';
+import type { Look } from './look.ts';
+import type { EyePose } from './stage.ts';
+
+export interface FreeAir {
+  /** Way up at the place in the picture. Its hour is the hour of the picture. */
+  up: Vector3;
+  /** Height of the eye above the town's level, in meters, as it would be with the usual lens. */
+  altitude: number;
+  /** 1 where the eye looks at the place below the star, and -1 where it has it behind. */
+  toward: number;
+  /** How much closer the lens makes things look. 1 is the usual one. */
+  closer: number;
+  /** Way in front of the eye whose air is left out, in meters. */
+  skipped: number;
+  /** Height of the ground that the eye looks at above the town's level, in meters. */
+  ground: number;
+  /** Radius of the hole in the clouds in front of the place that the eye looks at, in meters. */
+  opening: number;
+  /** How far the clouds have opened, from 0 to 1. */
+  opened: number;
+}
+
+const TOWN_UP = new Vector3(0, 1, 0);
+/** Heights of the picture, in meters, between which the clouds open for whoever comes nearer. */
+const OPENS = { from: 12_000, to: 2_000 };
+/** Radius of the whole opening in heights of the picture. The corners lie at 0.94 of them. */
+const OPEN_WIDE = 0.95;
+/** Angles of the upper edge of the picture to the horizon in which the bright sky comes in. */
+const SKY_SHOWS = { from: 0.25, to: -0.2 };
+/** What `toward` counts as where no sky is in the picture: the star stands to the side. */
+const ASIDE = -0.1;
+/**
+ * How far an eye closes as it is turned toward a low star, next to the film. The film turns once and
+ * slowly. Under a hand, the same change would look as if somebody dimmed the ground.
+ */
+const TURNED = 0.45;
+
+const half = (degrees: number): number => (degrees * Math.PI) / 360;
+
+/** Cosine between the ways to two things over level ground. 0 where one of them is straight up. */
+function levelCosine(a: Vector3, b: Vector3, up: Vector3): number {
+  const [flatA, flatB] = [a, b].map((way) => way.clone().addScaledVector(up, -way.dot(up)));
+  return flatA!.dot(flatB!) / Math.max(flatA!.length() * flatB!.length(), 1e-6);
+}
+
+/**
+ * @param usualLens Field of view of the film for this shape of the picture, in degrees.
+ * @param distance From the middle of the globe to the town, in meters.
+ */
+export function freeAir(
+  { position, target, fieldOfView, focus, hand }: EyePose,
+  star: Vector3,
+  { cloud, cloudWorld }: Pick<Look, 'cloud' | 'cloudWorld'>,
+  distance: number,
+  usualLens: number,
+): FreeAir {
+  const look = target.clone().sub(position).normalize();
+  const film: FreeAir = {
+    up: TOWN_UP,
+    altitude: position.y,
+    toward: levelCosine(look, star, TOWN_UP),
+    closer: 1,
+    skipped: 0,
+    ground: 0,
+    opening: 0,
+    opened: 0,
+  };
+  if (!hand) return film;
+  // Right after the film, the lens is still that of the film. So this follows the lens itself.
+  const closer = Math.min(1, Math.tan(half(fieldOfView)) / Math.tan(half(usualLens)));
+  const skipped = focus * (1 - closer);
+  const center = new Vector3(0, -distance, 0);
+  const altitude = position.clone().addScaledVector(look, skipped).distanceTo(center) - distance;
+  // With a deck of clouds for ground, a hole in it would lead nowhere.
+  const above = cloudWorld ? 0 : smoothstep(0.7 * cloud.base, cloud.base, altitude);
+  const near =
+    1 - smoothstep(Math.log(OPENS.to), Math.log(OPENS.from), Math.log(Math.max(hand.size, 1)));
+  const edge = Math.asin(clamp(-look.dot(hand.up), -1, 1)) - half(fieldOfView);
+  const sky = 1 - smoothstep(SKY_SHOWS.to, SKY_SHOWS.from, edge);
+  const toward = lerp(ASIDE, levelCosine(look, star, hand.up), sky * TURNED);
+  const share = hand.share ?? 1;
+  const opened = above * near * share;
+  return {
+    up: film.up.clone().lerp(hand.up, share).normalize(),
+    altitude: lerp(film.altitude, altitude, share),
+    toward: lerp(film.toward, toward, share),
+    closer,
+    skipped,
+    ground: (hand.focus.distanceTo(center) - distance) * share,
+    opening: OPEN_WIDE * hand.size * opened,
+    opened,
+  };
+}

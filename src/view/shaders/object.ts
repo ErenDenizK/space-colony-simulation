@@ -710,7 +710,7 @@ float covered(vec3 ray) {
 
 /** Puts the air between the eye and the bar in front of it. */
 vec3 throughAir(vec3 color, float away) {
-  float goal = away * 0.25;
+  float goal = max(away - uFree.y, 0.0) * 0.25;
   vec2 spot = gl_FragCoord.xy / vec2(textureSize(uDepth, 0)) * uAirSize - 0.5;
   float best = 1e9;
   ivec2 at = ivec2(0);

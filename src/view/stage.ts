@@ -102,6 +102,8 @@ import {
 } from './shaders/terrain.ts';
 import { LEAST_STEP } from './terrain-mesh.ts';
 import { Craters, RAYS } from './craters.ts';
+import { fieldOfViewFor } from './descent.ts';
+import { freeAir, type FreeAir } from './free-air.ts';
 import { clearShare, clearnessAt, gloryOf } from './cloud-deck.ts';
 import { NEAR_HALF, nearMiddle } from './ground-map.ts';
 import { NearGround } from './near-ground.ts';
@@ -224,6 +226,8 @@ export interface HandPose {
   above: number;
   /** How much closer things look than through the usual lens, from 0 to 1: 1 is the usual one. */
   closer: number;
+  /** 0 where the film has just let go of the eye, 1 as soon as nothing of it is left. */
+  share?: number;
 }
 
 /** What stands in the sky at one moment, and what it does to the light. */
@@ -754,6 +758,9 @@ export class Stage {
       uNearLoss: value(new Vector3()),
       uPixelsPerRadian: value(1000),
       uLens: value(new Vector3()),
+      uFree: value(new Vector4(1, 0, 0, 0)),
+      uFreeUp: value(new Vector3(0, 1, 0)),
+      uOpening: value(new Vector4()),
       uSkyTurn: value(new Matrix4()),
       uPixelRatio: value(1),
       uExposure: value(1),
@@ -1484,16 +1491,18 @@ export class Stage {
 
   /**
    * Chooses how bright the picture is, as an eye would. It depends on the light
-   * at the settlement, on the height of the eye, and on how far it is turned toward
+   * at the place that it looks at, on the height of the eye, and on how far it is turned toward
    * the star, never on the picture itself, so nothing can make it flicker.
-   *
-   * @param toward 1 where the eye looks at the place below the star, and -1 where it has it behind.
    */
-  private adapt(height: number, altitude: number, toward: number, airs: readonly ShownAir[]): void {
+  private adapt(
+    height: number,
+    { up, altitude, toward, opened }: FreeAir,
+    airs: readonly ShownAir[],
+  ): void {
     const { look } = this.world!;
     const { star } = look;
     const share = this.company?.starShare ?? 1;
-    const sine = this.starDirection.y;
+    const sine = this.starDirection.dot(up);
     let arriving = 0;
     let calm = 0;
     if (star) {
@@ -1524,7 +1533,7 @@ export class Stage {
     const dark = NIGHT_LIGHT * faint;
     const giant = this.company?.giant ?? null;
     const giantLight = giant
-      ? giant.light * smogLets * smoothstep(-0.02, 0.15, giant.direction.y)
+      ? giant.light * smogLets * smoothstep(-0.02, 0.15, giant.direction.dot(up))
       : 0;
     const night = dark + giantLight;
     const total = arriving + night;
@@ -1543,7 +1552,8 @@ export class Stage {
     const ground = 0.16 + pale * luminance(look.ground.plain) + 0.1 * look.ground.frost;
     // Above a closed deck, the clouds are the ground: far brighter than the land under them.
     const deck = smoothstep(0.35, 0.8, look.cloud.coverage) * (look.cloudWorld ? 0 : 1);
-    const above = deck * smoothstep(look.cloud.base, look.cloud.top * 1.25, altitude);
+    const above =
+      deck * smoothstep(look.cloud.base, look.cloud.top * 1.25, altitude) * (1 - opened);
     const white = lerp(ground, 0.46, above) * lerp(1, 1 / (1 - look.cloud.coverage * 0.36), above);
     // A storm darkens the day, and the eye follows only part of the way.
     const dimmed = Math.pow(Math.min(1, total / (calm + night)), STORM_DIMMING);
@@ -1646,6 +1656,19 @@ export class Stage {
     // sky at dawn, and by day none of them is left.
     (this.stars.material as RawShaderMaterial).uniforms.uStars!.value =
       (7 / exposure) * Math.min(1.15, (2 * dark) / total);
+  }
+
+  /** Tells the shaders where in the air a free eye looks, and what it looks past. */
+  private airOf(eye: EyePose): FreeAir {
+    const { shared, starDirection, camera } = this;
+    const { look, frame } = this.world!;
+    const air = freeAir(eye, starDirection, look, frame.distance, fieldOfViewFor(camera.aspect));
+    (shared.uFree!.value as Vector4).set(air.closer, air.skipped, air.ground, eye.hand ? 1 : 0);
+    (shared.uFreeUp!.value as Vector3).copy(air.up);
+    const opening = shared.uOpening!.value as Vector4;
+    if (eye.hand) opening.set(...eye.hand.focus.toArray(), air.opening);
+    else opening.w = 0;
+    return air;
   }
 
   /**
@@ -1810,12 +1833,10 @@ export class Stage {
       if (near) town.prepare(this.world, eye, ground);
     }
     this.layNearGround(eye, near && eye.position.y - ground < NEAR_GROUND_BELOW);
-    const ahead = eye.target.clone().sub(eye.position).setY(0).normalize();
-    const { x, z } = this.starDirection;
+    const free = this.airOf(eye);
     this.adapt(
       eye.height,
-      eye.position.y,
-      (ahead.x * x + ahead.z * z) / Math.max(Math.hypot(x, z), 1e-3),
+      free,
       parts.map(({ town }) => this.airOver(town)),
     );
 
