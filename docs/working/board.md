@@ -113,9 +113,10 @@ In this order. Each step is small, somebody looks at the result, and only then t
 | Sound from the numbers of the world | `src/sound`, [decision 0038](../decisions/0038-sound-from-the-numbers.md) | No page creates it, there is no button, and nobody has listened | Scenes 1 and 3 |
 | Greeting and news after an absence | `src/app/shared.ts` | Only the old page shows them | Scene 1 |
 | The shared colony | `src/app/shared.ts`, `?shared=rehearsal` | No date, and no link in the new layouts. In the new layouts, nothing seems to keep a visitor from choosing another world in it (read in the code, not tried) | Scene 1 |
-| People who sleep, are ill, sit at a bedside, are silent, talk, and get up | `objects/src/body/life`, [how](../../objects/handover/people.md) | The page draws a still pose in each room. It needs the household near the eye, a bed, and the reasons from the record | Scene 2 |
+| People who sleep, are ill, sit at a bedside, are silent, talk, and get up | `objects/src/body/life`, [how](../../objects/handover/people.md) | The page draws a still pose in each room. It needs residents that are baked with bones (["People at home"](../../objects/HANDOVER.md)), the household near the eye, a bed, and the reasons from the record. An unfinished start lies in `fee7492` | Scene 2 |
 | Walkers who brace themselves, wait for a gust, and give up | `journeyOf`, `waitOf`, `canStand` in `objects/src/body/walk.ts` | The page lets walkers lean and nothing else | Scene 3 |
 | Stages of building | `makingOf` in `objects/src/kit/making.ts`, [how](../../objects/handover/making.md) | The bake drops the two values that each corner needs, and the shader does not know them | Scene 1 |
+| The watch over the sea anchor, and an airlock for shelters under the ground | `raft-stand` and `airlock` in `objects/src/objects` | Neither has a kind or a recipe. The visitor at sea stands on a spar, and houses under the ground have doors of their own | Later |
 | Two more looks of the thermal camera: iron, and lost heat | `src/view/eyes/eyes.ts` | No key in any layout | Later |
 | The three eyes: warmth, stores, ground | `src/view/eyes` | Keys in the new layouts only. The first opening stops the page for about 2 s | Later |
 | Hour of the day, and the eclipse | `src/app/visit.ts` | Keys on the old page only | Scene 5 |
@@ -152,7 +153,6 @@ Known faults that are small enough to mend in passing:
 - `npm run land` has ended only for Mars, where it found no unforeseen program among 56. Run it for all worlds, now that the objects lie in the cache, and then in CI.
 - The programs of the three eyes are still compiled when an eye is opened for the first time, which stops the page for more than 2 s on the MacBook. They can be prepared as those of the plain picture are.
 - Swapping the finer ground near the eye sends 1.7 MB in one picture. Send it in parts if the MacBook stutters there.
-- Snow lies on the sea ice of Neral in even patches.
 - At night, from behind and from about 100 m on, the first houses (`house-0` to `house-5`) show up to 3 m² of their rooms through the back wall, because it tears in meshes that are off by 17 cm or more. The next bake can mend it: make such a mesh again with half the error whenever `roomsSeen` finds more light than in the finest one. `isKnown` in `tools/objects/thread/glow.test.ts` can go then.
 - An addition to a house throws no soft shade on the ground (`CASTS_SHADE` in `town.ts`). Where it reaches beyond its house, look whether it seems to hover.
 - An inner door plays only while no outer door of that building is open, because a building has one motion at a time. Two groups at one greenhouse are worth a look.
