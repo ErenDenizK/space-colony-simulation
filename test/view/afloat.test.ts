@@ -450,10 +450,14 @@ describe('a raft that goes down', () => {
   const middle = placeOfCell(placeOf(lost!.cell!), FRONT);
 
   it('keeps its bridges for as long as its deck is above the water', () => {
-    const ends = placements
-      .filter(({ kind, x, z }) => {
-        return kind === 'raft-link' && Math.hypot(x - middle.x, z - middle.z) < RAFT_HALF + 5;
-      })
+    const links = placements.filter(({ kind }) => kind === 'raft-link');
+    const ends = links
+      .filter(({ x, z }) => Math.hypot(x - middle.x, z - middle.z) < RAFT_HALF + 5)
+      // A torn or mended bridge takes the place of the one before it, so that one does not end.
+      .filter(
+        ({ x, z, until }) =>
+          !links.some((next) => next.x === x && next.z === z && next.from === until),
+      )
       .map(({ until }) => until!);
     expect(ends.length).toBeGreaterThan(2);
     for (const until of ends) {

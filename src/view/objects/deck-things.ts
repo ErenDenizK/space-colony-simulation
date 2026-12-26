@@ -470,6 +470,19 @@ export function flotsam(variant: number): ObjectModel {
   return withLevels(build, { width: 2, depth: 2, height: 0.35 });
 }
 
+/** A plain fender at the edge of a deck, until the things that people keep there are designed. */
+export function raftEdge(): ObjectModel {
+  const build = (fine: boolean): ObjectMesh => {
+    const shape = new Shape();
+    shape.use({ color: toned(ROPE, 0.5), gloss: 0.05 });
+    shape.bar([0, -1.6, 0.3], [0, -0.6, 0.3], 0.27, fine ? 14 : 6);
+    shape.use({ color: ROPE, gloss: 0.02 });
+    shape.cord([[0, -0.6, 0.3], [0, 0.11, 0.02]], 0.016, fine ? 6 : 3);
+    return shape.build();
+  };
+  return withLevels(build, { width: 0.6, depth: 1.2, height: 0.1 });
+}
+
 function withLevels(
   build: (fine: boolean) => ObjectMesh,
   size: { width: number; depth: number; height: number },

@@ -8,6 +8,7 @@ import { Moorings, type Berth } from './berth.ts';
 import { DECK_HEIGHT } from './objects/rafts.ts';
 import { openSides, RimSpray } from './rim-spray.ts';
 import {
+  BUOY_HALF,
   indexOf,
   liftAround,
   nearestCell,
@@ -105,7 +106,8 @@ export class Flotilla {
     for (const { cell, x, z, since, until } of this.fleet.marks) {
       if (day < since || day >= until) continue;
       const rows = rowsBefore(afloat, x, z, this.wind);
-      this.riders.unshift({ cell, x, z, rows, until: Infinity, free: [0, 0], isSmall: true });
+      const half = BUOY_HALF;
+      this.riders.unshift({ cell, x, z, rows, half, until: Infinity, free: [0, 0] });
     }
   }
 

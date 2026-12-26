@@ -474,9 +474,13 @@ export class ShownColony {
   }
 
   /** At sea, nothing falls into itself: it appears, and it goes down with its raft. */
-  private afloat({ structure, from = 0, until = Infinity }: Placement, days: number): number {
+  private afloat(
+    { structure, from = 0, until = Infinity, replaces }: Placement,
+    days: number,
+  ): number {
     const { day } = this;
     if (day >= until) return 0;
+    if (replaces) return day >= from ? 1 : 0;
     if (structure === null) return risenAt(from, day, days);
     const one = this.state.structures[structure]!;
     const { builtDay, sunkDay, raft } = one;

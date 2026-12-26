@@ -2,6 +2,19 @@
 
 import { GAP, PITCH, RAFT_HALF } from '../honeycomb.ts';
 import { RIDE_CELLS, RIDE_RINGS, RIDE_SIDE } from '../riding.ts';
+import { SWELL_WAVES } from '../sea.ts';
+
+/** Things that stand no farther than this from the middle of a raft ride with it, in meters. */
+const ABOARD = RAFT_HALF + 0.05;
+/** Up to here lie boats that are tied to it, in meters. */
+const MOORED = RAFT_HALF + 1.5;
+/**
+ * Boats lie beside the gates, at least this far along a side from its middle, in meters. What begins
+ * in front of a gate, such as the gangway to the watch, is no boat.
+ */
+const BESIDE_GATE = 2.5;
+/** Heights between which the lines of a boat go over from the water to the raft, in meters. */
+const LINES = { low: 0.9, high: 2.25 };
 
 /** The honeycomb: which cell a place lies in, and which of its sides is near. */
 export const CELLS = /* glsl */ `
@@ -51,12 +64,37 @@ float exposureAt(vec2 at) { return max(abs(planeAt(cellAt(at).xy).w) - 1.0, 0.0)
 vec3 onPlane(vec4 plane, vec2 middle, vec3 p) {
   return p + vec3(-plane.y * p.y, plane.x + dot(plane.yz, p.xz - middle), -plane.z * p.y);
 }
+uniform vec4 uWave[${SWELL_WAVES}]; // as in \`SWELL\`
+#ifndef LAID
+uniform highp sampler2D uLay; // as in \`LAY\`
+uniform float uLayHalf;
+#endif
+/**
+ * Something small on the long waves: it lies on the water where it is, as \`seaLift\` draws that. \`uLay\`
+ * says how much of the waves the town lets through.
+ */
+vec3 onWater(vec2 origin, vec3 p) {
+  float free = uLayHalf > 0.0 ? textureLod(uLay, origin / uLayHalf * 0.5 + 0.5, 0.0).a : 0.0;
+  vec4 plane = vec4(0.0);
+  for (int i = 0; i < ${SWELL_WAVES}; i++) {
+    vec4 one = uWave[i];
+    float angle = dot(one.xy, origin) + one.w;
+    float steep = one.z * length(one.xy);
+    plane.x += free * one.z * (cos(angle) + 0.5 * steep * cos(2.0 * angle));
+    plane.yz -= free * one.z * one.xy * (sin(angle) + steep * sin(2.0 * angle));
+  }
+  return onPlane(plane, origin, p);
+}
 vec3 ridden(vec2 origin, vec3 p) {
   if (uAfloat.z < 0.5) return p;
   vec4 cell = cellAt(origin);
   vec3 moved = onPlane(planeAt(cell.xy), cell.zw, p);
   vec4 side = sideOf(origin - cell.zw);
-  if (dot(origin - cell.zw, side.xy) < ${(RAFT_HALF - 0.05).toFixed(2)}) return moved;
+  if (dot(origin - cell.zw, side.xy) < ${ABOARD.toFixed(2)}) return moved;
+  // The lines of a boat stretch between the water and the raft.
+  if (dot(origin - cell.zw, side.xy) < ${MOORED.toFixed(2)}
+    && abs(dot(origin - cell.zw, vec2(-side.y, side.x))) > ${BESIDE_GATE.toFixed(1)})
+    return mix(onWater(origin, p), moved, smoothstep(${LINES.low.toFixed(2)}, ${LINES.high.toFixed(2)}, p.y));
   float share = clamp((dot(p.xz - cell.zw, side.xy) - ${RAFT_HALF.toFixed(1)}) / ${GAP.toFixed(1)}, 0.0, 1.0);
   return mix(moved, onPlane(planeAt(cell.xy + side.zw), cell.zw + side.xy * ${PITCH.toFixed(1)}, p), share);
 }
@@ -67,7 +105,7 @@ vec3 seenFrom(vec2 origin, vec3 eye) {
   vec4 plane = planeAt(cell.xy);
   vec2 middle = cell.zw;
   vec4 side = sideOf(origin - middle);
-  if (dot(origin - middle, side.xy) > ${(RAFT_HALF - 0.05).toFixed(2)}) {
+  if (dot(origin - middle, side.xy) > ${ABOARD.toFixed(2)}) {
     // Seen from halfway between two rafts, the plane is that between theirs.
     vec4 other = planeAt(cell.xy + side.zw);
     vec2 beyond = middle + side.xy * ${PITCH.toFixed(1)};

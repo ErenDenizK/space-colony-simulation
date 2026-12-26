@@ -128,6 +128,15 @@ const TORN = { homes: /^home-hull-/, errorMeters: 0.5 };
 export const isTorn = (id: string, { error }: LevelEntry): boolean =>
   error === TORN.errorMeters && TORN.homes.test(id);
 
+/**
+ * The versions of a design that are made, called by its name and a number from 0. There are none
+ * as long as nobody has written its recipe.
+ */
+export function versionsOf(name: string): string[] {
+  const ids = Object.keys(manifest).filter((id) => id.replace(/-\d+$/, '') === name);
+  return ids.sort((a, b) => a.localeCompare(b, 'en', { numeric: true }));
+}
+
 export function designedModel(id: string): ObjectModel {
   const entry: ObjectEntry | undefined = manifest[id];
   if (!entry) throw new Error(`No object is called "${id}".`);

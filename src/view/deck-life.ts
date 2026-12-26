@@ -10,8 +10,7 @@ import { neighbors, placeOf } from '../core/colony/honeycomb.ts';
 import type { Structure } from '../core/colony/types.ts';
 import { RandomStream } from '../core/random.ts';
 import { SINKING_DAYS, windAtSea, type Fleet, type Mark, type RaftLife } from './afloat.ts';
-import { wayHome } from './deck-ways.ts';
-import { RAFT_HALF } from './honeycomb.ts';
+import { RAFT_HALF, wayHome } from './honeycomb.ts';
 import { FLOTSAM_VARIANTS, RACK_VARIANTS, SKIFF_VARIANTS } from './objects/deck-things.ts';
 import { DECK_HEIGHT, RAFT_CORNER } from './objects/rafts.ts';
 import type { Placement } from './settlement.ts';
@@ -20,10 +19,15 @@ import type { Placement } from './settlement.ts';
 const SKIFF_AT = { out: RAFT_HALF + 0.95, along: 4.9 };
 /** From the middle to the rack in a corner of the deck, in meters. */
 const RACK_OUT = 23.2;
+/** So far aside, that nobody has to climb over sacks to open the hatch in that corner, in meters. */
+const RACK_ASIDE = 1.85;
 /** Where a lamp stands beside the gate, in meters: out from the middle, and along the side. */
 const LAMP_AT = { out: RAFT_HALF - 0.75, along: -1.4 };
-/** From the middle of a raft to the lantern in its outermost corner, in meters. */
-const LANTERN_OUT = RAFT_CORNER - 0.75;
+/**
+ * From the middle of a raft to the lantern in its outermost corner, in meters. The post of the rail
+ * stands behind it.
+ */
+const LANTERN_OUT = RAFT_CORNER - 1.3;
 /**
  * What floats up from a raft that went down: how many pieces, how far from the middle of the gap the
  * waves push them together, how wide they lie there, in meters, and for how many days.
@@ -32,6 +36,23 @@ const FLOTSAM = { pieces: 9, out: [16.5, 22.4], wide: 11, days: [70, 420] } as c
 
 /** Days after which people have made room for more than what they need at once. */
 const SETTLED_DAYS = 200;
+/** Versions of `raft-edge`: what people keep at the edge of a raft. */
+const EDGE = { fenders: 0, ladder: 1, bollards: 2, lifeline: 3 } as const;
+type EdgeKind = keyof typeof EDGE;
+/** Only rafts in the first cells get them. */
+const EDGED_CELLS = 7;
+/** Middles between two posts of the rail, from the gate along the side, in meters. See `railPosts`. */
+const BAY = { fourth: 8.405, last: 12.665 };
+/** The first day on which another raft comes to lie at that side. */
+const arrivalBeside = (raft: RaftLife, side: number, rafts: readonly RaftLife[]): number =>
+  Math.min(
+    ...rafts
+      .filter(({ cell, until }) => cell === neighbors(raft.cell)[side] && until > raft.from)
+      .map(({ from }) => from),
+    Infinity,
+  );
+
+/** What people keep on their rafts and beside them, over all the years of a town. */
 export function keptOnDecks(
   structures: readonly Structure[],
   { rafts, front, corner, marks }: Fleet,
@@ -84,13 +105,14 @@ export function keptOnDecks(
         .sort((a, b) => value(b) - value(a))[0]!;
       things.push({
         kind: 'deck-lamp',
-        variant: 0,
+        // The higher one with two lights, which boats see from far out.
+        variant: 1,
         structure: raft.id,
         x: raft.x + LANTERN_OUT * Math.sin(angle),
         y: still + DECK_HEIGHT,
         z: raft.z + LANTERN_OUT * Math.cos(angle),
-        // Its arm reaches out over the water.
-        heading: angle - Math.PI / 2,
+        // It faces the sea.
+        heading: angle,
         scale: 1,
         from: raft.from,
         until: raft.until + SINKING_DAYS,
@@ -109,13 +131,7 @@ export function keptOnDecks(
 
     // The side that lies most in the lee, as long as no other raft comes to lie there.
     const lee = (side: number): number => Math.cos(front + (side * Math.PI) / 3 - wind);
-    const arrives = (side: number): number =>
-      Math.min(
-        ...rafts
-          .filter(({ cell, until }) => cell === neighbors(raft.cell)[side] && until > raft.from)
-          .map(({ from }) => from),
-        Infinity,
-      );
+    const arrives = (side: number): number => arrivalBeside(raft, side, rafts);
     const from = raft.from + (raft.from > 0 ? SETTLED_DAYS : 0);
     const best = [0, 1, 2, 3, 4, 5].sort((a, b) => lee(b) - lee(a))[0]!;
     const along = luck.chance(0.5) ? SKIFF_AT.along : -SKIFF_AT.along;
@@ -130,6 +146,33 @@ export function keptOnDecks(
         from,
         Math.min(raft.until, arrives(best) - SETTLED_DAYS),
       );
+
+    /** A thing at the edge. It lies on the deck, or hangs down from it. */
+    const atEdge = (
+      kind: EdgeKind,
+      side: number,
+      place: number,
+      span: { from: number; until: number },
+    ): void =>
+      beside(
+        'raft-edge',
+        EDGE[kind],
+        side,
+        { out: RAFT_HALF, along: place },
+        DECK_HEIGHT,
+        0,
+        span.from,
+        span.until,
+      );
+    // What hangs at the edge goes down with its raft.
+    const down = raft.until + SINKING_DAYS;
+    if (raft.cell < EDGED_CELLS) {
+      atEdge('fenders', (raft.cell + 2) % 6, BAY.last, { from, until: down });
+      atEdge('lifeline', (raft.cell + 1) % 6, BAY.fourth, { from, until: down });
+      // A ladder needs open water before it.
+      atEdge('ladder', best, 0, { from, until: Math.min(down, arrives(best) - SETTLED_DAYS) });
+    }
+
     const eaten = structures
       .filter(({ kind, raft: on }) => on === raft.id && (kind === 'greenhouse' || kind === 'house'))
       .map(({ builtDay }) => builtDay);
@@ -141,9 +184,9 @@ export function keptOnDecks(
       kind: 'weed-rack',
       variant: luck.integer(0, RACK_VARIANTS - 1),
       structure: raft.id,
-      x: raft.x + RACK_OUT * Math.sin(heading),
+      x: raft.x + RACK_OUT * Math.sin(heading) + RACK_ASIDE * Math.cos(heading),
       y: still + DECK_HEIGHT,
-      z: raft.z + RACK_OUT * Math.cos(heading),
+      z: raft.z + RACK_OUT * Math.cos(heading) - RACK_ASIDE * Math.sin(heading),
       heading,
       scale: 1,
       from: Math.max(from, Math.min(...eaten)),
