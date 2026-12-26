@@ -1,0 +1,1514 @@
+/*
+ * At the hand: one small state in a corner, and beads of glass wherever somebody touches the world.
+ * All distances are multiples of 4 pixels, and there are three sizes of letters.
+ */
+
+.near {
+  --small: 12px;
+  --body-size: 13px;
+  --title: 14px;
+  --line: rgb(255 255 255 / 0.12);
+  --hover: rgb(255 255 255 / 0.1);
+  /* A little more than elsewhere, because small letters stand in it. */
+  --faint: rgb(255 255 255 / 0.54);
+  font-size: var(--body-size);
+}
+
+.near h2 {
+  font-size: var(--title);
+  font-weight: 620;
+  letter-spacing: 0.002em;
+}
+
+.near h3 {
+  font-size: var(--small);
+  font-weight: 450;
+  color: var(--faint);
+}
+
+.near button,
+.near .record-head {
+  user-select: none;
+}
+
+/* The pointer over the land is a small ring, because everything there can be touched. */
+.near #view {
+  cursor:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' fill='none'%3E%3Ccircle cx='12' cy='12' r='6.5' stroke='%23000' stroke-opacity='.35' stroke-width='3.5'/%3E%3Ccircle cx='12' cy='12' r='6.5' stroke='%23fff' stroke-width='1.5'/%3E%3C/svg%3E")
+      12 12,
+    pointer;
+}
+
+.near #view.answers {
+  cursor:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' fill='none'%3E%3Ccircle cx='12' cy='12' r='6.5' stroke='%23000' stroke-opacity='.35' stroke-width='3.5'/%3E%3Ccircle cx='12' cy='12' r='6.5' stroke='%23fff' stroke-width='1.5'/%3E%3Ccircle cx='12' cy='12' r='2.5' fill='%23fff'/%3E%3C/svg%3E")
+      12 12,
+    pointer;
+}
+
+.near #view.holding {
+  cursor:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' fill='none'%3E%3Ccircle cx='12' cy='12' r='6.5' stroke='%23000' stroke-opacity='.35' stroke-width='3.5'/%3E%3Ccircle cx='12' cy='12' r='6.5' stroke='%23ffd9a3' stroke-width='1.5'/%3E%3C/svg%3E")
+      12 12,
+    crosshair;
+}
+
+.near #view.holding.aims {
+  cursor:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' fill='none'%3E%3Ccircle cx='12' cy='12' r='6.5' stroke='%23000' stroke-opacity='.35' stroke-width='3.5'/%3E%3Ccircle cx='12' cy='12' r='6.5' stroke='%23ffd9a3' stroke-width='1.5'/%3E%3Ccircle cx='12' cy='12' r='2.5' fill='%23ffd9a3'/%3E%3C/svg%3E")
+      12 12,
+    crosshair;
+}
+
+/* A whisper in its middle says that the keyboard is here. */
+.near #view:focus-visible {
+  outline: none;
+}
+
+/* ---------------------------------------------------------------------------
+ * The keys
+ */
+
+.near .sign-key {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 10px;
+  color: var(--quiet);
+  transition:
+    color 0.15s,
+    background 0.15s;
+}
+
+.near .sign-key.small {
+  width: 24px;
+  height: 24px;
+  border-radius: 8px;
+}
+
+.near .word-key {
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 8px;
+  font-size: var(--small);
+  line-height: 24px;
+  color: var(--text);
+  background: var(--line);
+  white-space: nowrap;
+  transition: background 0.15s;
+}
+
+.near .sign-key:hover,
+.near .choice:hover,
+.near .tab:hover {
+  color: var(--text);
+  background: var(--hover);
+}
+
+.near .word-key:hover {
+  background: rgb(255 255 255 / 0.2);
+}
+
+.near .word-key:disabled {
+  opacity: 0.4;
+}
+
+.near .word-key.main {
+  color: #14161c;
+  background: rgb(255 255 255 / 0.88);
+  font-weight: 560;
+}
+
+.near .word-key.main:hover {
+  background: #fff;
+}
+
+/* What goes on beyond an edge fades out there, instead of being cut off. */
+.fades {
+  --above: 0px;
+  --below: 0px;
+  overflow: auto;
+  scrollbar-width: none;
+}
+
+.more-above {
+  --above: 16px;
+}
+
+.more-below {
+  --below: 20px;
+}
+
+.more-above,
+.more-below {
+  mask: linear-gradient(
+    transparent,
+    #000 var(--above),
+    #000 calc(100% - var(--below)),
+    rgb(0 0 0 / 0.08)
+  );
+}
+
+/* ---------------------------------------------------------------------------
+ * The corner
+ */
+
+.corner,
+.record {
+  --radius: 14px;
+}
+
+.corner {
+  position: fixed;
+  left: 16px;
+  top: 16px;
+  width: max-content;
+  min-width: 240px;
+  max-width: calc(100vw - 32px);
+  overflow: hidden;
+  contain: layout;
+  /* Numbers that change while somebody reads them keep their width. */
+  font-variant-numeric: tabular-nums;
+  transition:
+    opacity 0.24s,
+    visibility 0.24s;
+}
+
+.corner.away {
+  opacity: 0;
+  visibility: hidden;
+}
+
+.corner.empty .time {
+  display: none;
+}
+
+.corner.empty {
+  min-width: 0;
+}
+
+.fold {
+  overflow: hidden;
+  flex: none;
+}
+
+/* The past rises out of the line below it, and sinks back into it. */
+.life > .fold {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+
+.life > .fold > * {
+  flex: none;
+}
+
+.fold-width > * {
+  width: max-content;
+}
+
+.now {
+  display: flex;
+  align-items: center;
+  height: 32px;
+  /* The planet and the last sign stand right over the ends of the line below them. */
+  padding: 2px 9px 0 7px;
+}
+
+.near .world-key {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 28px;
+  padding: 0 8px 0 5px;
+  border-radius: 10px;
+  transition: background 0.15s;
+}
+
+.near .world-key:hover {
+  background: var(--hover);
+}
+
+.world-key .name {
+  font-weight: 560;
+  white-space: nowrap;
+}
+
+.globe {
+  display: block;
+  flex: none;
+  border-radius: 50%;
+}
+
+.time {
+  display: flex;
+  align-items: center;
+  margin-left: auto;
+  padding-left: 12px;
+}
+
+.year {
+  margin-right: 4px;
+  color: var(--quiet);
+  white-space: nowrap;
+}
+
+.year b {
+  font-weight: 560;
+  color: var(--text);
+}
+
+.speeds {
+  display: flex;
+  margin-left: 2px;
+}
+
+.near .speed {
+  display: grid;
+  place-items: center;
+  width: 12px;
+  height: 28px;
+  color: var(--faint);
+  transition: color 0.15s;
+}
+
+.near .speed.on {
+  color: var(--text);
+}
+
+.speeds:hover .speed {
+  color: var(--quiet);
+}
+
+.speeds:hover .speed.on,
+.speed:hover {
+  color: var(--text);
+}
+
+.speed path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* The years, as one line that everything else hangs on. */
+
+.life {
+  padding: 0 12px;
+}
+
+.past {
+  display: block;
+  width: 0;
+  min-width: 100%;
+  height: 46px;
+  overflow: visible;
+}
+
+.past path {
+  fill: none;
+  stroke-width: 1.25;
+  stroke-linejoin: round;
+}
+
+.past .area {
+  fill: rgb(255 255 255 / 0.13);
+}
+
+.past .curve {
+  stroke: rgb(255 255 255 / 0.85);
+}
+
+.past .after {
+  stroke: rgb(255 255 255 / 0.3);
+}
+
+.past .other {
+  stroke: rgb(255 255 255 / 0.6);
+  stroke-dasharray: 2 2.5;
+}
+
+.past .here {
+  fill: #fff;
+}
+
+.century {
+  position: relative;
+  height: 14px;
+  cursor: pointer;
+  touch-action: none;
+}
+
+.century i {
+  position: absolute;
+  display: block;
+  pointer-events: none;
+}
+
+.century .years,
+.century .lived {
+  left: 0;
+  top: 6px;
+  height: 2px;
+  border-radius: 1px;
+}
+
+.century .years {
+  right: 0;
+  background: rgb(255 255 255 / 0.2);
+}
+
+.century .lived {
+  background: rgb(255 255 255 / 0.85);
+}
+
+.century .marks i {
+  top: 3px;
+  width: 1px;
+  height: 8px;
+  margin-left: -0.5px;
+  background: rgb(255 255 255 / 0.75);
+  opacity: 0;
+}
+
+.century .marks .told {
+  opacity: 1;
+}
+
+.century .knob {
+  top: 3px;
+  width: 8px;
+  height: 8px;
+  margin-left: -4px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 2px rgb(20 22 28 / 0.35);
+  transition: scale 0.15s;
+}
+
+.century:hover .knob {
+  scale: 1.3;
+}
+
+.glance {
+  display: flex;
+  align-items: center;
+  height: 30px;
+  margin: 0 -6px;
+  padding-bottom: 4px;
+}
+
+.near .reading {
+  height: 24px;
+  padding: 0 6px;
+  border-radius: 8px;
+  font-size: var(--small);
+  line-height: 24px;
+  color: var(--quiet);
+  white-space: nowrap;
+  transition:
+    color 0.15s,
+    background 0.15s;
+}
+
+.reading b {
+  font-weight: 560;
+  color: var(--text);
+}
+
+.near .reading:hover {
+  background: var(--hover);
+}
+
+.near .reading.chosen {
+  color: var(--text);
+  background: var(--line);
+}
+
+/* What asks for attention is as white as it can be. */
+.near .reading.alarm {
+  color: var(--text);
+}
+
+.reading.alarm b {
+  font-weight: 760;
+}
+
+.glance .sign-key {
+  margin-left: auto;
+}
+
+.saying {
+  width: 0;
+  min-width: 100%;
+  padding: 1px 12px 10px;
+  font-size: var(--body-size);
+  line-height: 1.36;
+}
+
+.saying svg {
+  display: inline-block;
+  margin: 0 2px 0 -1px;
+  vertical-align: -2.5px;
+}
+
+.saying .when {
+  color: var(--faint);
+}
+
+.saying .why {
+  color: var(--quiet);
+}
+
+.saying.lit .what,
+.saying.lit svg {
+  color: var(--lit);
+}
+
+.near .told {
+  display: block;
+}
+
+.told:hover .what {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+.saying-keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 7px;
+}
+
+/* While a century is worked out, its years pass along a line like the one of the corner. */
+.running p:first-of-type::after {
+  content: '';
+  display: block;
+  height: 2px;
+  margin: 8px 0 4px;
+  border-radius: 1px;
+  background:
+    linear-gradient(90deg, transparent, #fff) no-repeat 0 0 / 30% 100%,
+    rgb(255 255 255 / 0.2);
+  animation: years-pass 1.5s infinite linear;
+}
+
+@keyframes years-pass {
+  from {
+    background-position:
+      -45% 0,
+      0 0;
+  }
+  to {
+    background-position:
+      145% 0,
+      0 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .running p:first-of-type::after {
+    animation: none;
+  }
+}
+
+/* What is switched on takes one line: its name, and the key that ends it. */
+.saying.short {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-right: 8px;
+  padding-bottom: 8px;
+}
+
+.saying.short .saying-keys {
+  flex: none;
+  margin-top: 0;
+}
+
+/* ---------------------------------------------------------------------------
+ * The ring: beads around a place, and the pane beside it
+ */
+
+.ring {
+  transition: opacity 0.16s;
+}
+
+/* What it belongs to is out of the picture for a moment. */
+.ring.lost {
+  opacity: 0;
+}
+
+.ring > div:not(.pane) {
+  display: contents;
+}
+
+.bead {
+  --radius: 14px;
+}
+
+.near .bead-key {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 6px 0 12px;
+  white-space: nowrap;
+}
+
+.bead-key svg {
+  flex: none;
+  opacity: 0.8;
+}
+
+.bead:has(.bead-key:hover) {
+  --body: rgb(255 255 255 / 0.14);
+}
+
+.bead-key:focus-visible {
+  outline: none;
+}
+
+.bead:has(.bead-key:focus-visible) {
+  box-shadow: 0 0 0 1.5px var(--lit);
+}
+
+.near .bead-key.lit {
+  color: var(--lit);
+}
+
+.bead-key.lit svg {
+  opacity: 1;
+}
+
+.bead:has(.main) {
+  --body: rgb(255 255 255 / 0.88);
+  --edge-light: #fff;
+  color: #14161c;
+  font-weight: 560;
+}
+
+.bead:has(.main:hover) {
+  --body: #fff;
+}
+
+.beside {
+  --radius: 14px;
+}
+
+.card {
+  max-width: 236px;
+  padding: 9px 14px 11px;
+}
+
+.card header {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.card .state {
+  font-size: var(--small);
+  color: var(--quiet);
+}
+
+.card.trouble .state {
+  color: var(--text);
+}
+
+.card p,
+.saying p {
+  text-wrap: pretty;
+}
+
+.card .said {
+  margin-top: 1px;
+  color: var(--quiet);
+}
+
+.card .aside {
+  margin-top: 5px;
+  font-size: var(--small);
+  color: var(--faint);
+}
+
+/* Lists */
+
+.list {
+  display: grid;
+  max-height: min(60vh, 440px);
+  padding: 4px;
+}
+
+.list h3 {
+  padding: 6px 10px 4px;
+}
+
+.near .choice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 28px;
+  padding: 4px 12px 4px 10px;
+  border-radius: 10px;
+  transition: background 0.15s;
+}
+
+.choice > svg {
+  flex: none;
+  opacity: 0.8;
+}
+
+.choice .why {
+  color: var(--quiet);
+  font-size: var(--small);
+}
+
+.choice.lit .what,
+.choice.lit > svg {
+  color: var(--lit);
+  opacity: 1;
+}
+
+.sights .choice-words,
+.tools .choice-words {
+  display: grid;
+  grid-template-columns: 84px auto;
+  align-items: baseline;
+  white-space: nowrap;
+}
+
+.sights .choice-words {
+  grid-template-columns: 62px auto;
+}
+
+.residents .choice-words {
+  display: flex;
+  flex: 1;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 20px;
+  white-space: nowrap;
+}
+
+.questions {
+  max-width: 300px;
+}
+
+.worlds .choice {
+  padding-block: 5px;
+}
+
+.worlds .choice > svg {
+  margin: 0 4px;
+}
+
+.worlds .choice-words {
+  display: grid;
+  max-width: 252px;
+  line-height: 1.32;
+}
+
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 8px 6px;
+}
+
+.foot > span {
+  flex: 1;
+  padding: 0 4px;
+  font-size: var(--small);
+  color: var(--quiet);
+}
+
+/* ---------------------------------------------------------------------------
+ * The world and its values
+ */
+
+.beside .world-page {
+  width: 296px;
+}
+
+/* The beads around it do the same. */
+.beside .world-page .foot {
+  display: none;
+}
+
+.beside .world-page .values {
+  margin-bottom: 6px;
+}
+
+.near .facts {
+  display: grid;
+  grid-template-columns: repeat(3, auto);
+  justify-content: space-between;
+  gap: 6px 12px;
+  padding: 10px 14px;
+  font-size: var(--small);
+}
+
+.near .facts > div {
+  max-width: 92px;
+}
+
+.near .facts dt {
+  color: var(--faint);
+  white-space: nowrap;
+}
+
+.warnings:empty {
+  display: none;
+}
+
+.warnings {
+  padding: 0 14px 8px;
+  font-size: var(--small);
+  color: var(--quiet);
+}
+
+.tabs {
+  display: flex;
+}
+
+.near .tab {
+  height: 24px;
+  padding: 0 7px;
+  border-radius: 8px;
+  font-size: var(--small);
+  line-height: 24px;
+  color: var(--quiet);
+  white-space: nowrap;
+}
+
+.near .tab.on {
+  color: var(--text);
+  background: var(--line);
+}
+
+.groups {
+  justify-content: space-between;
+  padding: 6px 7px 4px;
+  border-top: 1px solid var(--line);
+}
+
+.near .groups .tab {
+  padding: 0 5px;
+}
+
+.values {
+  max-height: min(38vh, 320px);
+  padding: 0 4px;
+}
+
+.near .row-head,
+.near .row-choice {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 26px;
+  padding: 4px 10px;
+  border-radius: 8px;
+}
+
+.near .row-head:hover {
+  background: var(--hover);
+}
+
+.row-value {
+  white-space: nowrap;
+}
+
+.row-number {
+  font-weight: 560;
+}
+
+.row-unit {
+  margin-left: 4px;
+  font-size: var(--small);
+  color: var(--faint);
+}
+
+.row-detail {
+  display: grid;
+  grid-template-rows: 0fr;
+}
+
+.row-detail > div {
+  overflow: hidden;
+  min-height: 0;
+}
+
+.row.open .row-detail {
+  grid-template-rows: 1fr;
+}
+
+.row-detail p,
+.row-switch p {
+  padding: 2px 10px 8px;
+  font-size: var(--small);
+  color: var(--quiet);
+}
+
+.row-switch p {
+  padding-top: 0;
+}
+
+.row-origin,
+.row-origin a {
+  color: var(--faint);
+}
+
+.row.idle .row-head,
+.row.idle .row-choice {
+  opacity: 0.5;
+}
+
+.near input[type='range'] {
+  appearance: none;
+  display: block;
+  width: calc(100% - 20px);
+  height: 20px;
+  margin: 0 10px;
+  background: linear-gradient(rgb(255 255 255 / 0.25) 0 0) center / 100% 2px no-repeat;
+  cursor: pointer;
+}
+
+.near input[type='range']::-webkit-slider-thumb {
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #fff;
+}
+
+.near input[type='range']::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+}
+
+.near input[type='checkbox'] {
+  appearance: none;
+  align-self: center;
+  flex: none;
+  width: 26px;
+  height: 16px;
+  border-radius: 8px;
+  background: radial-gradient(circle at 8px 50%, #fff 5px, transparent 5.6px) rgb(255 255 255 / 0.2);
+  cursor: pointer;
+}
+
+.near input[type='checkbox']:checked {
+  background: radial-gradient(circle at 18px 50%, #14161c 5px, transparent 5.6px)
+    rgb(255 255 255 / 0.88);
+}
+
+.world-page .foot {
+  border-top: 1px solid var(--line);
+}
+
+.world-page .foot .main {
+  margin-left: auto;
+}
+
+/* ---------------------------------------------------------------------------
+ * The record
+ */
+
+.record-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  height: 36px;
+  padding: 0 6px;
+  cursor: grab;
+  touch-action: none;
+}
+
+.record-head:active {
+  cursor: grabbing;
+}
+
+/* It is as wide as the corner that it hangs under. */
+.record-content {
+  width: var(--record-width, 288px);
+}
+
+.record-body {
+  max-height: min(58vh, 520px);
+}
+
+.record-body .world-page .facts {
+  padding-top: 3px;
+}
+
+.readings {
+  padding: 0 6px 8px;
+}
+
+.readings h3 {
+  padding: 8px 8px 2px;
+}
+
+.readings h3:first-child {
+  padding-top: 0;
+}
+
+.near .reading-head {
+  display: grid;
+  grid-template-columns: 1fr 52px 44px 82px;
+  align-items: baseline;
+  column-gap: 4px;
+  width: 100%;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 8px;
+  line-height: 24px;
+}
+
+.near .reading-head:hover {
+  background: var(--hover);
+}
+
+.spark {
+  align-self: center;
+  overflow: visible;
+}
+
+/* A name that has no past beside it may take its place. */
+.near .reading-head > .long {
+  grid-column: 1 / 3;
+}
+
+.near .reading-head > .long + .spark {
+  display: none;
+}
+
+.spark path {
+  fill: none;
+  stroke: rgb(255 255 255 / 0.6);
+  stroke-width: 1.25;
+  stroke-linejoin: round;
+}
+
+.amount {
+  font-weight: 560;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.unit {
+  font-size: var(--small);
+  color: var(--faint);
+  white-space: nowrap;
+}
+
+.reading-why {
+  padding: 0 8px 6px;
+  font-size: var(--small);
+  color: var(--quiet);
+}
+
+.near .readings .facts {
+  grid-template-columns: 1fr 1fr;
+  padding: 2px 8px 0;
+}
+
+/* The story */
+
+.story,
+.answer {
+  padding: 2px 14px 12px;
+}
+
+.story ol,
+.story ul,
+.answer ol {
+  list-style: none;
+  padding: 0;
+}
+
+.report:not(.open),
+.lines.all,
+.story .earlier {
+  display: none;
+}
+
+.story.deep .lines.beats {
+  display: none;
+}
+
+.story.deep .lines.all,
+.story.deep .earlier.open {
+  display: block;
+}
+
+.story.apart .depth {
+  display: none;
+}
+
+.report > div,
+.answer > div {
+  display: grid;
+  gap: 7px;
+  color: var(--quiet);
+}
+
+.report > div {
+  padding-bottom: 14px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.report h2,
+.answer h2 {
+  color: var(--text);
+  line-height: 1.3;
+}
+
+.report h3,
+.answer h3 {
+  margin-top: 7px;
+}
+
+.chain {
+  display: grid;
+  gap: 5px;
+}
+
+.chain li {
+  position: relative;
+  padding-left: 14px;
+}
+
+.chain li::before {
+  content: '';
+  position: absolute;
+  left: 2px;
+  top: 7px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--faint);
+}
+
+.chain li:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  left: 3.5px;
+  top: 14px;
+  bottom: -9px;
+  width: 1px;
+  background: var(--line);
+}
+
+/* The two futures have their own keys for this. */
+.answer p:has(> .link) {
+  display: none;
+}
+
+.near .link {
+  display: inline;
+  color: inherit;
+}
+
+.link:hover,
+.line .what button:hover {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+.lives {
+  display: grid;
+  gap: 2px;
+  margin: 0 -8px;
+}
+
+.near .lives button {
+  display: grid;
+  width: 100%;
+  padding: 4px 8px;
+  border-radius: 8px;
+}
+
+.near .lives button:hover {
+  background: var(--hover);
+}
+
+.lives .who {
+  color: var(--text);
+}
+
+.lives .why {
+  font-size: var(--small);
+}
+
+.line {
+  padding-bottom: 11px;
+}
+
+.line .when {
+  font-size: var(--small);
+  color: var(--faint);
+}
+
+.line .why {
+  color: var(--quiet);
+}
+
+.near .story .quiet {
+  height: 24px;
+  margin-top: 5px;
+  padding: 0 8px;
+  border-radius: 8px;
+  font-size: var(--small);
+  line-height: 24px;
+  background: var(--line);
+}
+
+.story .quiet.if {
+  height: auto;
+  padding-block: 4px;
+  line-height: 1.35;
+}
+
+.story .quiet:hover {
+  background: rgb(255 255 255 / 0.2);
+}
+
+.lucks {
+  display: grid;
+  gap: 8px;
+}
+
+.lucks-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: end;
+  gap: 0 8px;
+  font-size: var(--small);
+}
+
+.lucks-row > span:first-child {
+  grid-column: 1 / -1;
+}
+
+.lucks .holds {
+  fill: #fff;
+}
+
+.lucks .ends {
+  fill: rgb(255 255 255 / 0.32);
+}
+
+.lucks .ground {
+  fill: var(--faint);
+}
+
+/* ---------------------------------------------------------------------------
+ * Over the world
+ */
+
+.ground-marks {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.ground-marks path {
+  fill: none;
+  stroke-width: 1.5;
+  opacity: 0;
+  transition: opacity 0.16s;
+}
+
+.ground-marks .on {
+  opacity: 1;
+}
+
+.ground-marks .chosen,
+.ground-marks .aims {
+  stroke: var(--lit);
+}
+
+.ground-marks .dots {
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+
+.ground-marks .under {
+  stroke: rgb(255 255 255 / 0.7);
+}
+
+.aim-keys button {
+  position: fixed;
+  left: -9px;
+  top: -9px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.whisper,
+.held {
+  --radius: 12px;
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 3;
+  height: 24px;
+  padding: 0 10px;
+  font-size: var(--small);
+  line-height: 24px;
+  white-space: nowrap;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 0.12s,
+    visibility 0.12s;
+}
+
+.whisper {
+  pointer-events: none;
+}
+
+.whisper.on,
+.held.on {
+  opacity: 1;
+  visibility: visible;
+}
+
+.whisper kbd {
+  margin-left: 6px;
+  font: inherit;
+  color: var(--faint);
+}
+
+.near .held {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 12px 0 8px;
+  border-radius: 14px;
+  font-size: var(--body-size);
+  color: var(--lit);
+  pointer-events: none;
+}
+
+.near .held.waits {
+  left: 50%;
+  top: auto;
+  bottom: 16px;
+  transform: translateX(-50%) !important;
+  pointer-events: auto;
+}
+
+/* Two futures */
+
+.border {
+  position: fixed;
+  top: 0;
+  width: 32px;
+  margin-left: -16px;
+  cursor: ew-resize;
+  touch-action: none;
+}
+
+.border::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 50%;
+  width: 1px;
+  background: rgb(255 255 255 / 0.5);
+}
+
+.border:hover::before {
+  background: #fff;
+}
+
+.border span {
+  display: none;
+}
+
+.futures {
+  position: fixed;
+  left: 0;
+  bottom: 16px;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 0.24s,
+    visibility 0.24s;
+}
+
+.futures.on {
+  opacity: 1;
+  visibility: visible;
+}
+
+.futures > * {
+  position: absolute;
+  bottom: 0;
+}
+
+.future {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 6px 0 14px;
+  white-space: nowrap;
+}
+
+.future b {
+  font-weight: 560;
+}
+
+.future.was {
+  right: 22px;
+}
+
+.future.now {
+  left: 22px;
+}
+
+.future-name {
+  color: var(--quiet);
+}
+
+.near .future-key {
+  height: 24px;
+  margin-left: 4px;
+  padding: 0 10px;
+  border-radius: 10px;
+  font-size: var(--small);
+  line-height: 24px;
+  background: var(--line);
+}
+
+.near .future-key:hover {
+  background: rgb(255 255 255 / 0.22);
+}
+
+.answer-key {
+  left: -18px;
+  padding: 4px;
+  border-radius: 18px;
+}
+
+.answer-key .sign-key {
+  border-radius: 14px;
+}
+
+/* The way out into the system: thin orbits, names, and a few words over the picture. */
+
+.far,
+.far svg {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.far {
+  overflow: hidden;
+  text-shadow: 0 0 10px #000c;
+}
+
+.orbit,
+.flown {
+  fill: none;
+  stroke: rgb(255 255 255 / 0.32);
+  stroke-width: 1;
+}
+
+.flown {
+  stroke: rgb(255 255 255 / 0.8);
+}
+
+.far-name {
+  position: absolute;
+  left: 0;
+  top: 0;
+  line-height: 22px;
+  white-space: nowrap;
+  color: var(--quiet);
+  opacity: 0;
+  transition: opacity 0.4s ease;
+}
+
+.far-name.open {
+  opacity: 1;
+}
+
+.far-name.colony {
+  color: var(--text);
+}
+
+.far-words {
+  position: absolute;
+  display: grid;
+  align-items: end;
+}
+
+.far-words > div {
+  grid-area: 1 / 1;
+  max-width: 34em;
+  font-size: 15px;
+}
+
+.far-words > .fine {
+  grid-area: 2 / 1;
+  margin-top: 8px;
+  font-size: var(--small);
+  color: var(--quiet);
+}
+
+.far-words .gone {
+  visibility: hidden;
+}
+
+/* A phone gets a layout of its own later. Until then, nothing may break there. */
+@media (max-width: 600px) {
+  .card,
+  .worlds .choice-words {
+    max-width: 200px;
+  }
+
+  .sights .choice-words,
+  .tools .choice-words {
+    grid-template-columns: 1fr;
+    white-space: normal;
+  }
+
+  .tools {
+    max-width: 260px;
+  }
+
+  .future-key,
+  .future-name {
+    display: none;
+  }
+}

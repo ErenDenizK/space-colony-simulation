@@ -129,7 +129,16 @@ async function pick(
       const isNear = spot.x > innerWidth * 0.2 && spot.x < innerWidth * 0.8;
       if (!spot.isSeen || !isNear || spot.height <= best.size || spot.y > innerHeight * 0.8)
         continue;
-      best = { x: spot.x, y: spot.y + spot.height * 0.55, size: spot.height };
+      const at = { x: spot.x, y: spot.y + spot.height * 0.55 };
+      // Something else may stand in front of it.
+      const pointer = { ...at, width: innerWidth, height: innerHeight, isFinger: false };
+      const found = visit.meantBy(pointer, false)?.asked;
+      const isFree =
+        found?.kind === asked.kind &&
+        (asked.kind !== 'structure' ||
+          (found as { structure: number }).structure === asked.structure);
+      if (!isFree) continue;
+      best = { ...at, size: spot.height };
     }
     return best.size > 0 ? best : null;
   }, kind);
@@ -138,11 +147,34 @@ async function pick(
   if (after > 0) await tick(page, after);
 }
 
+/** Clicks on the bare land, away from everything that would answer by itself. */
+async function clickLand(page: Page): Promise<void> {
+  const place = await page.evaluate(() => {
+    const { visit } = window.page;
+    const [width, height] = [innerWidth, innerHeight];
+    for (const down of [0.82, 0.76, 0.88, 0.7])
+      for (const across of [0.42, 0.5, 0.34, 0.58]) {
+        const [x, y] = [across * width, down * height];
+        const isBare = !visit.meantBy({ x, y, width, height, isFinger: false }, false);
+        if (isBare && document.elementFromPoint(x, y) === visit.canvas) return { x, y };
+      }
+    return null;
+  });
+  if (!place) throw new Error('No bare land is in the picture.');
+  await page.mouse.click(place.x, place.y);
+}
+
 /** Does one step. A film shows what comes of it from the first moment on, so `after` is 0 there. */
 async function take(page: Page, step: Step, after = 100): Promise<void> {
   if ('wait' in step) await tick(page, step.wait);
   else if ('click' in step) {
-    await page.locator(step.click).first().click();
+    const wanted = page.locator(step.click).first();
+    // Some faces show their tools only where somebody has touched the land.
+    if (after > 0 && !(await wanted.isVisible())) {
+      await clickLand(page);
+      await tick(page, 600);
+    }
+    await wanted.click();
     if (after === 0) return;
     await tick(page, after);
     await waitUntilReady(page);
@@ -154,6 +186,9 @@ async function take(page: Page, step: Step, after = 100): Promise<void> {
   } else if ('point' in step) {
     const { width, height } = page.viewportSize()!;
     await page.mouse.click(step.point[0] * width, step.point[1] * height);
+    if (after > 0) await tick(page, after);
+  } else if ('land' in step) {
+    await clickLand(page);
     if (after > 0) await tick(page, after);
   } else if ('pick' in step) await pick(page, step.pick, after);
   else if ('stand' in step) {
@@ -174,17 +209,24 @@ async function take(page: Page, step: Step, after = 100): Promise<void> {
     }, step.year);
 }
 
-/** The fades of the browser have a clock of their own. In a film, both go at the same pace. */
-async function passFades(page: Page, milliseconds: number): Promise<void> {
-  await page.evaluate((time) => {
-    for (const one of document.getAnimations()) {
-      one.pause();
-      const end = Number(one.effect?.getComputedTiming().endTime ?? 0);
-      const next = Number(one.currentTime ?? 0) + time;
-      if (next >= end) one.finish();
-      else one.currentTime = next;
-    }
-  }, milliseconds);
+/**
+ * Lets one frame of a film pass. The fades of the browser have a clock of their own, so they are
+ * stopped in the same breath in which they begin, and go at the pace of the page.
+ */
+async function passFrame(page: Page, milliseconds: number): Promise<void> {
+  await page.evaluate(
+    ([time, step]) => {
+      (window as never as { tick(a: number, b: number): void }).tick(time!, step!);
+      for (const one of document.getAnimations()) {
+        one.pause();
+        const end = Number(one.effect?.getComputedTiming().endTime ?? 0);
+        const next = Number(one.currentTime ?? 0) + time!;
+        if (next >= end) one.finish();
+        else one.currentTime = next;
+      }
+    },
+    [milliseconds, STEP],
+  );
 }
 
 async function shoot(browser: Browser, address: string, scene: Scene): Promise<void> {
@@ -232,8 +274,7 @@ async function shoot(browser: Browser, address: string, scene: Scene): Promise<v
       if (act) await take(page, act.step, 0);
       const name = `${scene.name}-${String(i).padStart(2, '0')}.png`;
       await page.screenshot({ path: path.join(folder!, name), timeout: 120_000 });
-      await tick(page, every);
-      await passFades(page, every);
+      await passFrame(page, every);
     }
   } else await page.screenshot({ path: path.join(folder!, `${scene.name}.png`), timeout: 120_000 });
   console.log(scene.name);

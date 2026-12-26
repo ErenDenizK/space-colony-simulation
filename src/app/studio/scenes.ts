@@ -20,6 +20,8 @@ export type Step =
   | { over: string; at: number }
   /** Clicks on a place of the picture, as shares of its width and height. */
   | { point: [x: number, y: number] }
+  /** Clicks on the bare land between the houses. */
+  | { land: true }
   /** Clicks on the largest thing of a kind that is in the picture, wherever that is. */
   | { pick: 'house' | 'machine' | 'person' | 'stone' | 'sky' }
   /** Puts the eye on a place of the way: 0 in orbit, 'rest' on the hill, 1 at the window. */
@@ -80,6 +82,12 @@ const DOINGS: readonly Place[] = [
     query: town('mars', 3, 88),
     backdrop: 'mars-large',
     steps: [...ON_THE_HILL, { pick: 'house' }, { wait: 1000 }],
+  },
+  {
+    name: 'land',
+    query: YOUNG,
+    backdrop: 'mars-young',
+    steps: [...ON_THE_HILL, { land: true }, { wait: 1000 }],
   },
   {
     name: 'open-hands',
@@ -185,6 +193,22 @@ const FILMS: readonly Place[] = [
         { at: 26, step: { press: 'Escape' } },
       ],
       frames: 36,
+      every: 34,
+    },
+  },
+  {
+    name: 'film-reading',
+    query: YOUNG,
+    backdrop: 'mars-young',
+    steps: ON_THE_HILL,
+    film: {
+      // The past of one reading, then of another before the first has settled, and then none.
+      acts: [
+        { at: 1, step: { click: '[data-reading="food"]' } },
+        { at: 15, step: { click: '[data-reading="people"]' } },
+        { at: 29, step: { press: 'Escape' } },
+      ],
+      frames: 40,
       every: 34,
     },
   },

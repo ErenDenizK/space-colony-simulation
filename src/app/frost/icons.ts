@@ -60,6 +60,12 @@ const PATHS = {
   values:
     'M3 6.2h5.6M12.8 6.2H17M3 13.8h4.2M11.4 13.8H17M10.7 8.1a1.9 1.9 0 1 0 0-3.8 1.9 1.9 0 0 0 0 3.8ZM9.3 15.7a1.9 1.9 0 1 0 0-3.8 1.9 1.9 0 0 0 0 3.8Z',
   film: 'M4 3.6v12.8M16 3.6v12.8M4 10h12M4 6.8H2.6M4 13.2H2.6M16 6.8h1.4M16 13.2h1.4',
+  /** Down to the land, and away from it. */
+  land: 'M10 3v9.6M6.2 9 10 12.8 13.8 9M4 16.6h12',
+  leave: 'M10 13V3.4M6.2 7.2 10 3.4l3.8 3.8M4 16.6h12',
+  /** A value that can be moved. */
+  change:
+    'M3 6.4h7.4M14.2 6.4H17M3 13.6h2.8M9.6 13.6H17M12.3 8.3a1.9 1.9 0 1 0 0-3.8 1.9 1.9 0 0 0 0 3.8ZM7.7 15.5a1.9 1.9 0 1 0 0-3.8 1.9 1.9 0 0 0 0 3.8Z',
 } as const;
 
 export type IconName = keyof typeof PATHS;
