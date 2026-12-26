@@ -5,8 +5,8 @@
 `git apply --3way objects/handover/page.patch` from the root. Without it, the page does not compile, because
 `describeHome().door` is a `HomeDoorway` now and no longer a point.
 
-Types and lint pass with it. The doors, the child, and the grown houses have each been seen in the page in
-separate copies. All of it together has not been baked and looked at.
+Types and lint pass with it. On 2026-12-26 everything was baked and drawn together once: Mars in years 14 and 39,
+with the school, a workshop, and a greenhouse from behind. Other worlds and the frame rate were not looked at.
 
 | Change | Files |
 |---|---|
