@@ -4,7 +4,11 @@
  * both read this list, so a program that is missing here is missing in both. The test finds it.
  */
 
-import { GROUND_OVER_FRAGMENT, groundFragment } from '../../src/view/eyes/ground-shaders.ts';
+import {
+  GROUND_OVER_FRAGMENT,
+  groundFragment,
+  thingFragment,
+} from '../../src/view/eyes/ground-shaders.ts';
 import * as eyes from '../../src/view/eyes/shaders.ts';
 import * as stores from '../../src/view/eyes/stores-shaders.ts';
 import * as bodies from '../../src/view/shaders/bodies.ts';
@@ -30,6 +34,7 @@ const BORROWED: readonly (readonly [string, string])[] = [
   ['WARM_OBJECT_FRAGMENT', eyes.warmObjectFragment()],
   ['WARM_OBJECT_VERTEX', eyes.warmVertex(object.OBJECT_VERTEX)],
   ['GROUND_EYE_FRAGMENT', groundFragment()],
+  ['THING_EYE_FRAGMENT', thingFragment()],
   ['QUIET_FRAGMENT', stores.quietFragment()],
 ];
 
@@ -114,6 +119,7 @@ const CORNERS: Readonly<Record<string, readonly string[]>> = {
   QUIET_FRAGMENT: ['OBJECT_VERTEX'],
   SPRAY_FRAGMENT: ['SPRAY_VERTEX', 'RIM_SPRAY_VERTEX'],
   TERRAIN_FRAGMENT: ['TERRAIN_VERTEX', 'PAGE_VERTEX'],
+  THING_EYE_FRAGMENT: ['OBJECT_VERTEX'],
   TRACE_FRAGMENT: ['CRATE_VERTEX'],
   WARM_TERRAIN_FRAGMENT: ['TERRAIN_VERTEX'],
 };

@@ -1,3 +1,4 @@
+import { Vector3, type InstancedMesh } from 'three';
 import { describe, expect, it } from 'vitest';
 import { foundColony, stepColony } from '../../src/core/colony/engine.ts';
 import { living } from '../../src/core/colony/colony.ts';
@@ -5,6 +6,7 @@ import type { ColonyState, Intervention, Stocks } from '../../src/core/colony/ty
 import { createExperiment } from '../../src/core/experiment.ts';
 import { generatePlanet } from '../../src/core/planet/generate.ts';
 import type { Planet } from '../../src/core/planet/parameters.ts';
+import { derivePlanet } from '../../src/core/planet/physics.ts';
 import { findPreset } from '../../src/core/planet/presets.ts';
 import {
   CRATE_KILOGRAMS,
@@ -16,13 +18,18 @@ import {
 } from '../../src/view/eyes/stores.ts';
 import {
   CRATE_FRAGMENT,
+  CRATE_IS,
   quietFragment,
   STORES_FRAGMENT,
   TRACE_FRAGMENT,
 } from '../../src/view/eyes/stores-shaders.ts';
-import { layYards } from '../../src/view/eyes/yards.ts';
+import { loadOf } from '../../src/view/eyes/loads.ts';
+import { StoresSight } from '../../src/view/eyes/stores-sight.ts';
+import { CRATE, layYards } from '../../src/view/eyes/yards.ts';
 import { objectModel } from '../../src/view/objects/catalog.ts';
 import { planSettlement } from '../../src/view/settlement.ts';
+import type { Place, ShownColony } from '../../src/view/shown.ts';
+import type { Town } from '../../src/view/town.ts';
 
 /** What a run really had in store, noted after each step. */
 interface Witness {
@@ -235,6 +242,52 @@ describe('the yards', () => {
     expect(lay()).toEqual(lay());
   });
 
+  it('lie to the left for food, in the middle for parts, and to the right for water', () => {
+    const plan = planOn(mars.state, 'yards');
+    const yards = layYards(plan, new StoreRecord(mars.state).most(), () => 0, 'test');
+    const { x, z, heading } = plan.lookout!;
+    // Whoever looks toward (sin h, cos h) with the sky above has (-cos h, sin h) to the right.
+    const [food, parts, water] = STORES.map((store) => {
+      const offs = yards[store].map(
+        (one) => (one.z - z) * Math.sin(heading) - (one.x - x) * Math.cos(heading),
+      );
+      return offs.reduce((sum, off) => sum + off, 0) / offs.length;
+    });
+    expect(food).toBeLessThan(parts!);
+    expect(parts).toBeLessThan(water!);
+  });
+
+  it('move no crate when a store grows, or when the same colony is laid out once more', () => {
+    const plan = planOn(mars.state, 'yards');
+    const most = new StoreRecord(mars.state).most();
+    const before = layYards(plan, most, () => 0, 'test');
+    const more = { ...most, food: 3 * most.food };
+    for (const store of STORES)
+      expect(layYards(plan, more, () => 0, 'test', before.spots)[store]).toEqual(
+        expect.arrayContaining(before[store]),
+      );
+    // Another future has another plan. What is not built over stays where it was.
+    const other = watch(findPreset('mars'), 791, 20, [{ day: 3650, kind: 'end-ships' }]);
+    const after = layYards(
+      planOn(other.state, 'yards'),
+      new StoreRecord(other.state).most(),
+      () => 0,
+      'test',
+      before.spots,
+    );
+    const day = 3600;
+    const seen = new StoreRecord(mars.state).at(day);
+    let [moved, all] = [0, 0];
+    for (const store of STORES)
+      for (let i = 0; i < cratesFor(seen[store]); i += 1) {
+        const [a, b] = [before[store][i]!, after[store][i]!];
+        all += 1;
+        if (Math.hypot(a.x - b.x, a.z - b.z) > 0.01) moved += 1;
+      }
+    expect(all).toBeGreaterThan(60);
+    expect(moved).toBeLessThan(0.4 * all);
+  });
+
   it('hang below the decks where there is no ground', () => {
     for (const [run, pattern] of [
       [undine, 'sea'],
@@ -249,6 +302,58 @@ describe('the yards', () => {
         for (const { x, z } of yards[store])
           expect(Math.min(...decks.map((d) => Math.hypot(d.x - x, d.z - z)))).toBeLessThan(24);
       }
+    }
+  });
+});
+
+describe('the sight itself', () => {
+  it('shows as many crates as there are, marks the others, and lets go of a town', () => {
+    const planet = findPreset('venus');
+    const { state } = watch(planet, 5, 12);
+    const plan = planSettlement(state.structures, () => ({ y: 0, steep: false }), null, 0, 'test', {
+      glow: 1,
+      scale: 1,
+      stones: [],
+    });
+    const town = {} as Town;
+    const colony = { state, plan, town, middle: new Vector3() } as unknown as ShownColony;
+    const place = { planet, facts: derivePlanet(planet.parameters) } as unknown as Place;
+    const sight = new StoresSight(new Map(), {});
+    const record = new StoreRecord(state);
+    const counted = (): number[][] =>
+      STORES.map((_, kind) => {
+        const loads = sight.extra.children
+          .map((one) => (one as InstancedMesh).geometry.getAttribute('crate'))
+          .filter((crate) => crate.getX(0) === kind);
+        // The first mesh of each kind shows what is there, and the second what is gone.
+        const rows = Array.from({ length: loads[0]!.count }, (_row, i) => loads[0]!.getW(i));
+        return [CRATE_IS.there, CRATE_IS.gone].map((is) => rows.filter((w) => w === is).length);
+      });
+    for (const day of [0, 2000, 4000]) {
+      sight.tell(colony, { place, day, clock: 0.5 });
+      const [left, most] = [record.at(day), record.most(day)];
+      expect(counted()).toEqual(
+        STORES.map((store) => [
+          cratesFor(left[store]),
+          cratesFor(most[store]) - cratesFor(left[store]),
+        ]),
+      );
+    }
+    expect(sight.hold(town)).toBe(true);
+    sight.forget(town);
+    expect(sight.extra.children).toHaveLength(0);
+    expect(sight.hold(town)).toBe(false);
+  });
+
+  it('has a shape of its own for each store, as large as such a load is', () => {
+    for (const store of STORES) {
+      const shape = loadOf(store);
+      shape.computeBoundingBox();
+      const size = shape.boundingBox!.getSize(new Vector3()).toArray();
+      CRATE[store].forEach((meters, i) =>
+        expect(Math.abs(size[i]! - meters)).toBeLessThan(0.12 * meters),
+      );
+      expect(shape.getAttribute('position').count / 3).toBeLessThan(600);
     }
   });
 });
