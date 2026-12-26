@@ -60,7 +60,7 @@
 }
 
 .story .number {
-  color: rgb(255 255 255 / 0.62);
+  color: rgb(255 255 255 / 0.76);
 }
 
 .story .line:hover .number {
@@ -87,7 +87,7 @@
 /* In which of two futures it happens, or in which month. */
 .story .line .rest {
   grid-column: 2;
-  color: rgb(255 255 255 / 0.62);
+  color: rgb(255 255 255 / 0.76);
 }
 
 .story .line .rest::first-letter {
@@ -286,7 +286,7 @@
   content: attr(data-year);
   position: absolute;
   left: 0;
-  color: var(--faint);
+  color: rgb(255 255 255 / 0.76);
   font-weight: 450;
 }
 
