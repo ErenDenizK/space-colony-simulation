@@ -14,7 +14,7 @@ type Rgb = readonly [number, number, number];
 /** What each kind of ground sends back of white light, in linear light. */
 export const PALETTE = {
   /** Ice in the ground, and what lies below all dust on worlds like Titan. */
-  ICE: [0.225, 0.448, 0.555],
+  ICE: [0.25, 0.455, 0.545],
   /** Snow, and ice on a sea. */
   RIME: [0.6, 0.76, 0.82],
   AIR_ICE: [0.9, 0.72, 0.54],
@@ -28,7 +28,7 @@ export const PALETTE = {
 export const DECK_TINT = [0.7, 1.02, 1.13] as const;
 
 /** How much stronger colors are by night, and how early bright ground is held back then. */
-export const NIGHT_CHROMA = 1.55;
+export const NIGHT_CHROMA = 1.6;
 export const NIGHT_SHOULDER = 1.9;
 
 const COLORS = Object.entries(PALETTE)
@@ -257,7 +257,7 @@ void main() {
 
     // Around a town, a pixel is smaller than what is known of the land. Drawn as strongly there, chance would
     // drown out houses and ways. From orbit it would look like fur, and basins and craters carry the picture.
-    float calm = mix(0.35, 1.0, smoothstep(1.0, 14.0, foot)) * mix(1.0, 0.4, smoothstep(35.0, 100.0, foot));
+    float calm = mix(0.4, 1.1, smoothstep(0.5, 7.0, foot)) * mix(1.0, 0.4, smoothstep(35.0, 100.0, foot));
     // Borders stay ragged down to the pixel, also where the relief is calm.
     float torn = mix(0.62, 1.0, smoothstep(3.0, 14.0, foot)) * mix(1.0, 0.75, smoothstep(35.0, 100.0, foot));
     // Dust slides off what is steep, and a young crater has thrown out what lay below it.
@@ -284,14 +284,14 @@ void main() {
       cracks = drawn * smoothstep(wide, 0.0, net(at / 15.0)) * (1.0 - share.r);
     }
     // The more ice there is, the more ground shows it. A little of it shows only in the best places.
-    float bareIce = smoothstep(0.36, 0.64, 0.12 + 0.32 * makeup.x + 0.55 * swept + shaded + hollow + 0.95 * broad.y + 0.85 * torn * fine.y - 0.3 * cracks);
+    float bareIce = smoothstep(0.36, 0.64, 0.12 + 0.28 * makeup.x + 0.55 * swept + shaded + hollow + 0.95 * broad.y + 1.05 * torn * fine.y - 0.55 * cracks);
     float ice = smoothstep(0.0, 0.25, makeup.x) * mix(0.2 * makeup.x, mix(0.72, 0.92, makeup.x), bareIce);
     // Feet and wheels bring dust, so a way through a town is no strip of ice.
     ice *= 1.0 - 0.85 * worn;
 
     // Tones within a kind of ground are stretched, as in every picture of this sort.
     float light = pow(clamp(tone, 0.2, 1.7), 1.6) * max(1.0 + 0.3 * mix(0.75, 1.0, calm) * fine.x + 0.25 * broad.y + 0.25 * rays, 0.2);
-    light *= 1.0 - 0.22 * cracks;
+    light *= 1.0 - 0.3 * cracks;
     // Plains under dust are smooth, and bare ground is rough.
     rough = calm * mix(0.2, 1.0, clamp(0.45 + 1.6 * broad.y + 0.8 * swept + 0.9 * share.r - 0.3 * frost, 0.0, 1.0)) * (1.0 - 0.8 * settled.packed);
     vec3 loose = mix(LOOSE, LOOSE_ON_ROCK, uTownMakeup.y);
