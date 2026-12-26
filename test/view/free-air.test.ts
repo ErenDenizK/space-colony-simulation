@@ -4,8 +4,17 @@ import { freeAir } from '../../src/view/free-air.ts';
 import type { Medium } from '../../src/view/look.ts';
 import type { EyePose, HandPose } from '../../src/view/stage.ts';
 
+const GAS: Medium = {
+  scaleHeight: 900,
+  extinction: [1e-5, 2e-5, 4e-5],
+  albedo: [1, 1, 1],
+  forward: [0, 0, 0],
+};
 const LOOK = {
+  gas: GAS,
+  haze: GAS,
   cloudWorld: false,
+  radius: 37_900,
   cloud: {
     coverage: 1,
     opticalDepth: 8,
@@ -15,12 +24,6 @@ const LOOK = {
     fair: 0,
   },
 } as const;
-const GAS: Medium = {
-  scaleHeight: 900,
-  extinction: [1e-5, 2e-5, 4e-5],
-  albedo: [1, 1, 1],
-  forward: [0, 0, 0],
-};
 const SMOG: Medium = { ...GAS, scaleHeight: 3600, extinction: [4e-4, 5e-4, 8e-4] };
 /** From the middle of the globe to the town, in meters. */
 const DISTANCE = 38_000;
@@ -62,7 +65,7 @@ describe('the air before a free eye', () => {
     expect(air.altitude).toBe(film.position.y);
     expect(air.up.toArray()).toEqual([0, 1, 0]);
     expect([air.closer, air.skipped, air.steep]).toEqual([1, 0, 0]);
-    expect([air.ground, air.opening, air.opened]).toEqual([0, 0, 0]);
+    expect([air.ground, air.opening, air.shade]).toEqual([0, 0, 1]);
     expect(air.toward).toBeCloseTo(1, 6);
   });
 
@@ -94,11 +97,16 @@ describe('the air before a free eye', () => {
     const wide = [20_000, 9000, 6000, 4000, 3000].map((size) => of(eyeAt({ size })));
     expect(wide[0]!.opening).toBe(0);
     for (let i = 1; i < wide.length; i += 1)
-      expect(wide[i]!.opened).toBeGreaterThan(wide[i - 1]!.opened);
+      expect(wide[i]!.opening / wide[i]!.shade).toBeGreaterThan(
+        wide[i - 1]!.opening / wide[i - 1]!.shade,
+      );
     // An eye inside of the layer sees all of its picture.
     const inside = of(eyeAt({ size: 1200 }));
     expect(inside.opening).toBeGreaterThan(1.1 * 1200 * 0.8);
     expect(of(eyeAt({ size: 300 })).opening).toBe(0);
+    // Clouds keep their height over the globe. Above a town high up on it, they lie low.
+    const high = { ...LOOK, radius: (DISTANCE - 700) as never };
+    expect(of(eyeAt({ size: 400 }), high).opening).toBeGreaterThan(0.9 * 0.95 * 400);
     const aloft = of(eyeAt({ size: 1200 }), { ...LOOK, cloudWorld: true as never });
     expect(aloft.opening).toBe(0);
   });
@@ -111,8 +119,14 @@ describe('the air before a free eye', () => {
     };
     expect(seen(300)).toBeCloseTo((5e-4 * 150) / Math.tan(Math.PI / 10), 2);
     expect(seen(2000)).toBeLessThan(1.3);
-    expect(seen(3000)).toBeLessThan(seen(5000));
-    expect(seen(20_000)).toBeGreaterThan(10);
+    expect(seen(4000)).toBeLessThan(1.3);
+    expect(seen(9000)).toBeLessThan(seen(20_000));
+    expect(seen(45_000)).toBeGreaterThan(20);
+  });
+
+  it('closes less in front of clear air than the film', () => {
+    const { hand, ...film } = eyeAt({ size: 3000 });
+    expect(of({ ...film, hand: hand! }).glare).toBeLessThan(0.5 * of(film).glare);
   });
 
   it('takes over from the film without a jump', () => {
