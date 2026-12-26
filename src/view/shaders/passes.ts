@@ -722,6 +722,8 @@ vec4 veilLight(vec3 from, vec3 ray, float t1, float cosine) {
   vec3 p = from + ray * t;
   vec3 up = normalize(p);
   float depth = veilAt(p) * stillClosed(p);
+  // It is a sheet without thickness. An eye that passes through it must not lose it at once.
+  depth *= smoothstep(0.0, 0.8 * uVeil.y, abs(length(from) - uRadius - uVeil.y));
   // Far away and seen flat, it would only be a white line along the horizon.
   float flat_ = abs(dot(ray, up));
   depth *= smoothstep(0.03, mix(0.2, 0.34, highAbove()), flat_);
