@@ -31,7 +31,7 @@ came after it. They were seen in the lab, but not in the page. The frame rate wa
 - Additions to houses are left out of towns at sea, because only what carries the number of a structure
   sways with a raft.
 - `workshop`, `clinic`, `school`, `foundry`, and `electronics-works` have solid parts behind them now, up to
-  2.9 m. They stand where the soft bank of soil lay. The airlock reaches 4.7 m further back into its heap.
+  2.9 m. They stand where the soft bank of soil lay. The airlock, which the page does not use, reaches 4.7 m further back into its heap.
   `home-eaves` and `home-strata` are up to 0.6 m wider.
 - Making is not in the patch. Read `making.md` beside this file, and `objects/src/kit/MAKING.md`.
 

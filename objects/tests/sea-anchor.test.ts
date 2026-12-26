@@ -10,7 +10,6 @@ import {
   Vector3,
 } from 'three';
 import { describe, expect, it } from 'vitest';
-import { alongStand, STAND_FLOOR, STAND_RAIL, STAND_SIDE } from '../../src/view/objects/raft-stand';
 import type { ColonyObject, ObjectDefinition } from '../src/contract';
 import { createRandom } from '../src/kit/random';
 import { RAFT } from '../src/kit/sea';
@@ -31,7 +30,6 @@ import {
   RAIL,
   runOfLine,
   SHEAVE,
-  SIDE,
 } from '../src/objects/raft-stand/plan';
 
 async function built(definition: ObjectDefinition, variant = 0): Promise<ColonyObject> {
@@ -138,16 +136,6 @@ const insideOut = (root: Object3D): string[] =>
     });
 
 describe('the watch over the sea anchor', () => {
-  it('has the measures that the page counts on', () => {
-    expect([FLOOR, RAIL, SIDE]).toEqual([STAND_FLOOR, STAND_RAIL, STAND_SIDE]);
-    for (const side of [1, -1] as const) {
-      const [x, z] = alongStand(side, 1.3, 0.03);
-      const here = alongRail(side, 1.3, 0.03, 0);
-      expect(here.x).toBeCloseTo(x, 6);
-      expect(here.z).toBeCloseTo(z, 6);
-    }
-  });
-
   it('leaves the view of the visitor free', async () => {
     const triangles = trianglesOf((await built(stand)).root);
     // From the eye out over the water, on either side of the way that it looks.

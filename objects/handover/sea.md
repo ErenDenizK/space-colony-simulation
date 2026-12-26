@@ -50,9 +50,11 @@ version until then (`designedOr` in `src/view/objects/catalog.ts`). These names 
 | `weed-rack`    | `weed-rack`      | any number, a random one                                |
 | `lantern-mast` | `deck-lamp`      | 0 beside each bridge home, 1 at an outer corner         |
 | `raft-link`    | `raft-link`      | 0 and 1 whole, 2 mended, 3 torn                         |
-| `raft-stand`   | `raft-stand`     | 0                                                       |
 | `raft-edge`    | `raft-edge`      | 0 fenders, 1 ladder, 2 bollards, 3 line and ring (done) |
 | `breakwater`   | `breakwater`     | any number: along a row they take turns, 0, 1, 2, ...   |
+
+The page does not ask for `raft-stand` any more: the visitor stands on a spar, so nothing is left for the
+watch over the anchor to carry. Its design and its tests stay here.
 
 If a kind has fewer versions than the page asks for, they repeat from 0.
 
@@ -115,7 +117,7 @@ I tried this with a ball on a pole, and it shone in the page at night. The numbe
 
 - `skiff`: still water, 4.5 by 1.5 m, bow toward +z, tied up toward +x. The page puts its middle 0.95 m
   outside the beam.
-- `weed-rack`, `raft-stand`, `lantern-mast`: the deck. For `raft-stand`, see `src/view/objects/raft-stand.ts`.
+- `weed-rack`, `lantern-mast`: the deck.
 - `lantern-mast` 1 stands 1.3 m inside the corner of a raft, with +z toward the sea. It carries two lights since the second version.
 - `raft-link`: still water in the middle between two rafts, and it leads along z.
 - `raft-edge`: the deck at the outer edge of the beam, +z outward.
