@@ -1093,6 +1093,7 @@ async function loadWorld(chosen: boolean): Promise<void> {
   if (!world || wanted !== planet) return;
   if (!arriving) keepLastFrame();
   view.setWorld(wanted, world);
+  pace?.forget();
   if (arriving) clock = shared?.clock ?? arrivalClock(wanted.parameters, facts, ARRIVAL_SINE);
   view.setMoment(0, clock);
   worldReady = true;
@@ -1565,11 +1566,10 @@ bindGestures(canvas, view.camera, {
 });
 
 /**
- * How fine the pictures are while things move. It works only for those who ask for `pace` in the
- * address, because small pictures still leave rows of dots while the eye moves. `scale` there holds
- * one size, to look at it.
+ * How fine the pictures are while things move. Whoever asks for a quality in the address gets whole
+ * ones, however long they take, and `scale` there holds one size, to look at it.
  */
-const pace = options.has('pace') ? new Pace() : null;
+const pace = options.has('quality') || options.has('scale') ? null : new Pace();
 /** Whether the last step of the clock drew a picture in which something moved. */
 let hasMoved = false;
 /** Where the eye was when the pace began to learn what the card can do there. */
