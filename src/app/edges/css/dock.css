@@ -49,7 +49,7 @@
   --radius: 13px;
 }
 
-.told > * {
+.world-words .told > * {
   bottom: 0;
   left: 0;
   width: 222px;
@@ -58,11 +58,11 @@
   text-wrap: balance;
 }
 
-.told b {
+.world-words .told b {
   font-weight: 640;
 }
 
-.told p {
+.world-words .told p {
   color: rgb(255 255 255 / 0.9);
 }
 
