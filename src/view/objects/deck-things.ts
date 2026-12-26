@@ -414,7 +414,7 @@ export function flotsam(variant: number): ObjectModel {
         up + (dips * along) / half,
         z + along * c - across * s,
       ];
-      const [low, high] = [-0.045, 0.035];
+      const [low, high] = [-0.06, 0.012];
       const rim = [
         [-half, -wide],
         [half, -wide],
@@ -430,7 +430,7 @@ export function flotsam(variant: number): ObjectModel {
     };
     if (variant % 4 === 0) {
       // A drum with some air in it lies on its side. Its ribs and lids show above the water.
-      const along = (t: number): Point => [0.44 * t, -0.06 + 0.07 * t, 0.06 * t];
+      const along = (t: number): Point => [0.44 * t, -0.17 + 0.08 * t, 0.06 * t];
       shape.use({ color: toned(STEEL, 1.15), gloss: 0.26 });
       shape.bar(along(-1), along(1), 0.285, fine ? 22 : 8);
       // Its paint has held between the ribs, where nothing rubs.
@@ -441,12 +441,12 @@ export function flotsam(variant: number): ObjectModel {
       for (const t of [-0.97, -0.34, 0.34, 0.97])
         shape.bar(along(t - 0.03), along(t + 0.03), 0.3, fine ? 22 : 8);
       shape.use({ color: ROPE, gloss: 0.02 });
-      shape.cord(hanging([0.44, 0.06, 0.1], [1.5, 0.01, 0.7], 0.03, 12), 0.014, thin);
+      shape.cord(hanging([0.44, 0, 0.1], [1.5, -0.03, 0.7], 0.02, 12), 0.014, thin);
     } else if (variant % 4 === 1) {
       shape.use({ color: toned(BOARD, 1.5), gloss: 0.06 });
-      shape.box([0, 0, 0], [0.78, 0.46, 0.58], fine ? 0.02 : 0);
+      shape.box([0, -0.09, 0], [0.78, 0.46, 0.58], fine ? 0.02 : 0);
       shape.use({ color: toned(BOARD, 1.1), gloss: 0.06 });
-      for (const x of [-0.34, 0.34]) shape.box([x, 0, 0], [0.09, 0.5, 0.62], 0);
+      for (const x of [-0.34, 0.34]) shape.box([x, -0.09, 0], [0.09, 0.5, 0.62], 0);
       board(0.9, 0.5, 1.9, 0.42, 0.29, 0.03);
     } else if (variant % 4 === 2) {
       for (let i = 0; i < 4; i += 1) {

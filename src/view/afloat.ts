@@ -153,9 +153,13 @@ export interface Overlook {
 /** A tower would cut the view of the visitor in two, so it stands at the side. */
 const isTall = ({ kind }: Structure): boolean => kind === 'wind-turbine';
 
+/** The longest home, for which the ground beside the watch is kept. */
+const HOME: Size = { width: 16.8, depth: 7.7 };
 /** The largest hall and a greenhouse, which may still come to a raft with free places, in meters. */
 const HALL: Size = { width: 27.4, depth: 13.6 };
 const BEDS: Size = { width: 32.8, depth: 17.8 };
+/** Where a raft holds more halls than it has room for, the last ones are so small. */
+const SMALL_HALL: Size = { width: 0.72 * HALL.width, depth: 0.72 * HALL.depth };
 /** Between two halls, a greenhouse has to be this much smaller. */
 const FEW_BEDS: Size = { width: 0.85 * BEDS.width, depth: 0.85 * BEDS.depth };
 /**
@@ -164,12 +168,12 @@ const FEW_BEDS: Size = { width: 0.85 * BEDS.width, depth: 0.85 * BEDS.depth };
  */
 const LEAVING: readonly (readonly (readonly (readonly Size[])[])[])[] = [
   [[]],
-  [[[HALL]], []],
-  [[[BEDS]], [[FEW_BEDS]], [[HALL]], []],
+  [[[HALL]], [[SMALL_HALL]], []],
+  [[[BEDS]], [[FEW_BEDS]], [[HALL]], [[SMALL_HALL]], []],
   [[[BEDS], [FEW_BEDS, HALL]], [[BEDS]], [[HALL]], []],
 ];
 /** Where a raft is full, people build smaller. */
-const SHRINKS = [1, 0.95, 0.9, 0.85, 0.8, 0.75, 0.7];
+const SHRINKS = [1, 0.95, 0.9, 0.85, 0.8, 0.75, 0.7, 0.64, 0.6, 0.55, 0.5];
 
 /**
  * A place for a building on its deck, and the scale at which it fits there. The rules count places
@@ -294,8 +298,6 @@ export function planAtSea(
     if (cell === cellAt(...corner)) stands.set(id, [{ spot: { ...BENCH }, until: Infinity }]);
   /** Rafts on which more than homes stand. */
   const works = new Set<number>();
-  const homes = structures.filter(({ kind }) => kind === 'house');
-  const [usual] = homes.map(roomOf);
   for (const structure of inOrder) {
     const raft = rafts.get(structure.raft!);
     if (!raft) continue;
@@ -339,7 +341,7 @@ export function planAtSea(
     stands.set(raft.id, there);
     const others = there.filter((one) => one.until > structure.builtDay).map((one) => one.spot);
     // Nothing else comes too close to the ground that waits for a home.
-    if (kept?.spot && !takesKept && isEmpty(kept.slot) && usual) others.push(kept.spot(usual));
+    if (kept?.spot && !takesKept && isEmpty(kept.slot)) others.push(kept.spot(HOME));
     const exact = takesKept ? kept.spot?.(roomOf(structure)) : undefined;
     const left = until.filter((day) => day <= structure.builtDay).length;
     const [spot, shrunk] = exact

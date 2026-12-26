@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { runColony } from '../../src/core/colony/engine.ts';
-import type { ColonyState, Structure } from '../../src/core/colony/types.ts';
+import type { ColonyState, Structure, StructureKind } from '../../src/core/colony/types.ts';
 import { createExperiment } from '../../src/core/experiment.ts';
 import { findPreset } from '../../src/core/planet/presets.ts';
 import {
@@ -81,6 +81,37 @@ function inside(b: ReturnType<typeof buildings>[number], x: number, z: number): 
   return Math.min(b.width / 2 - Math.abs(dx * c - dz * s), b.depth / 2 - Math.abs(dx * s + dz * c));
 }
 
+/** How far the outermost corner of a building lies from the middle of its raft, in meters. */
+function cornersOut(b: ReturnType<typeof buildings>[number]): number {
+  const [s, c] = [Math.sin(b.heading), Math.cos(b.heading)];
+  return Math.max(
+    ...[-0.5, 0.5].flatMap((u) =>
+      [-0.5, 0.5].map((v) => {
+        const [right, ahead] = [u * b.width, v * b.depth];
+        return outAt(b.x + right * c + ahead * s, b.z + ahead * c - right * s).out;
+      }),
+    ),
+  );
+}
+
+/** How deep a building stands in the others, in meters. */
+function deepestIn(
+  a: ReturnType<typeof buildings>[number],
+  others: ReturnType<typeof buildings>,
+): number {
+  const [s, c] = [Math.sin(a.heading), Math.cos(a.heading)];
+  let deepest = 0;
+  for (let u = -0.5; u <= 0.5; u += 1 / 32)
+    for (let v = -0.5; v <= 0.5; v += 1 / 32) {
+      const [right, ahead] = [u * a.width, v * a.depth];
+      const [x, z] = [a.x + right * c + ahead * s, a.z + ahead * c - right * s];
+      const within = Math.min(a.width * (0.5 - Math.abs(u)), a.depth * (0.5 - Math.abs(v)));
+      for (const b of others)
+        if (b !== a) deepest = Math.max(deepest, Math.min(inside(b, x, z), within));
+    }
+  return deepest;
+}
+
 describe('a town at sea', () => {
   it('stands every building on the raft that the state names', () => {
     for (const { state, plan } of towns)
@@ -96,18 +127,10 @@ describe('a town at sea', () => {
   it('lets no building reach over the edge of its raft', () => {
     for (const { state, plan } of towns)
       for (const b of buildings(state, plan.placements)) {
-        const [s, c] = [Math.sin(b.heading), Math.cos(b.heading)];
-        for (const [u, v] of [
-          [-1, -1],
-          [-1, 1],
-          [1, -1],
-          [1, 1],
-        ] as const) {
-          const [right, ahead] = [(u * b.width) / 2, (v * b.depth) / 2];
-          const { out } = outAt(b.x + right * c + ahead * s, b.z + ahead * c - right * s);
-          // Beside a foundry, the last tunnel of a greenhouse reaches over the rail with its corner.
-          expect(out, `${b.structure.kind} ${b.structure.id}`).toBeLessThan(RAFT_HALF + 0.9);
-        }
+        // Beside a foundry, the last tunnel of a greenhouse reaches over the rail with its corner.
+        expect(cornersOut(b), `${b.structure.kind} ${b.structure.id}`).toBeLessThan(
+          RAFT_HALF + 0.9,
+        );
       }
   });
 
@@ -115,24 +138,8 @@ describe('a town at sea', () => {
     for (const { state, plan } of towns) {
       const all = buildings(state, plan.placements);
       for (const a of all) {
-        const others = all.filter((b) => b !== a && meet(a.structure, b.structure));
-        const [s, c] = [Math.sin(a.heading), Math.cos(a.heading)];
-        let deepest = 0;
-        for (let u = -0.5; u <= 0.5; u += 1 / 32)
-          for (let v = -0.5; v <= 0.5; v += 1 / 32) {
-            const [right, ahead] = [u * a.width, v * a.depth];
-            const [x, z] = [a.x + right * c + ahead * s, a.z + ahead * c - right * s];
-            for (const b of others)
-              deepest = Math.max(
-                deepest,
-                Math.min(
-                  inside(b, x, z),
-                  a.width * (0.5 - Math.abs(u)),
-                  a.depth * (0.5 - Math.abs(v)),
-                ),
-              );
-          }
-        expect(deepest, `${a.structure.kind} ${a.structure.id}`).toBeLessThan(0.3);
+        const others = all.filter((b) => meet(a.structure, b.structure));
+        expect(deepestIn(a, others), `${a.structure.kind} ${a.structure.id}`).toBeLessThan(0.3);
       }
     }
   });
@@ -261,6 +268,41 @@ describe('a town at sea', () => {
       expect(low).toBe(0);
       // Where a deck is full, a door opens closer to the next wall than people need.
       expect(within / steps).toBeLessThan(0.012);
+    }
+  });
+});
+
+describe('a full raft', () => {
+  // Combinations that no rule makes today. The rules count places on a raft, and know no lengths.
+  const companies: StructureKind[][] = [
+    ['foundry', 'electronics-works', 'school'],
+    ['clinic', 'school', 'greenhouse'],
+    ['clinic', 'house', 'greenhouse'],
+    ['greenhouse', 'greenhouse'],
+    ['house', 'school', 'workshop', 'foundry'],
+    ['workshop', 'workshop', 'clinic'],
+    ['water-plant', 'oxygen-plant', 'reactor', 'battery-bank'],
+    ['solar-field'],
+  ];
+  it.each(companies)('holds %s %s %s %s, each beside the others', (...company) => {
+    const { state } = towns[0]!;
+    const kinds = company.filter((kind) => kind !== undefined);
+    const [any] = state.structures.filter(({ kind }) => kind === 'house');
+    const host = state.structures.find(({ kind, cell }) => kind === 'raft' && cell === 3)!;
+    const others = state.structures.map((one) =>
+      one.kind === 'raft' ? one : { ...one, raft: null },
+    );
+    const own = kinds.map((kind, i): Structure => {
+      const lasts = { clearedDay: null, sunkDay: null, builtDay: 100 * i };
+      return { ...any!, ...lasts, id: others.length + i, kind, raft: host.id };
+    });
+    const all = [...others, ...own];
+    const { placements } = planSettlement(all, flat, 'sea', FRONT, 'undine');
+    const stand = buildings({ ...state, structures: own }, placements);
+    expect(stand).toHaveLength(kinds.length);
+    for (const b of stand) {
+      expect(cornersOut(b), b.structure.kind).toBeLessThan(RAFT_HALF + 0.9);
+      expect(deepestIn(b, stand), b.structure.kind).toBeLessThan(0.45);
     }
   });
 });
