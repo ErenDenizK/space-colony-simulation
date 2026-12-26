@@ -896,7 +896,11 @@ void main() {
   float cover = covered(normalize(ray));
   float ahead = uAfloat.z > 0.5 ? axisDistance(gl_FragCoord.z) : dot(ray, uForward);
   float behind = axisDistance(texelFetch(uDepth, ivec2(gl_FragCoord.xy), 0).r);
-  if (vBar.w >= 1.0 || cover < 0.02 || ahead > behind * 1.003 + 0.03) discard;
+  // A bar is drawn wider than it is, so its own front counts, and not the one that is drawn. What it
+  // lies on may slope within a pixel. More room than that, and stakes would show through a fence
+  // that is woven around them.
+  ahead += dot(vAxis - vPosition, uForward) - vBar.w * vBar.y;
+  if (vBar.w >= 1.0 || cover < 0.02 || ahead > behind + 0.7 * vBar.y + 0.004) discard;
   outColor = vec4(throughAir(shaded(), ray), 1.0) * cover;
 #endif
 }
