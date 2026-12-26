@@ -7,7 +7,7 @@
  * the edge of the sea is left out as well.
  */
 
-import { AIR, LAY, LIGHT, WEATHER } from './air.ts';
+import { AIR, CLOUDS, LAY, LIGHT, WEATHER } from './air.ts';
 import { ICE } from './ice.ts';
 import { GUSTS, STONES, SURF, SWELL, WATER } from './sea.ts';
 import { SETTLED_VERTEX } from './settled.ts';
@@ -82,6 +82,7 @@ ${SURF}
 ${ICE}
 ${SWELL}
 ${STONES}
+${CLOUDS}
 ${WATER}
 ${WASH}
 in vec3 vPosition;
