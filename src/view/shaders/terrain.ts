@@ -550,6 +550,10 @@ in float vLift;
 #else
 uniform float uPixelsPerRadian;
 #endif
+#ifdef DRY
+uniform vec4 uCaps; // the third one: how well the liquid foams, 1 for sea water
+uniform vec4 uIce; // the first one: 1 where the sea at the town is frozen
+#endif
 uniform vec2 uBelts; // number, contrast
 uniform float uLava; // how lively the volcanoes are, from 0 to 1
 uniform int uVents;
@@ -827,6 +831,11 @@ void main() {
     vec3 left = mix(color, vec3(dot(color, vec3(0.3, 0.5, 0.2))), 0.4) * 0.9;
     color = mix(color, mix(mix(top, uSeaColor * 1.6, cracks), left, dust), wet);
   }
+#endif
+
+#ifdef DRY
+  // Damp ground is as dark as beside the water, or a border would show where no wave has ever been.
+  color *= mix(1.0, mix(0.4, 0.58, uCaps.z), cover.damp * (1.0 - uIce.x));
 #endif
 
   // Thin cloud lies in the gaps between billows and in front of distant ones.
