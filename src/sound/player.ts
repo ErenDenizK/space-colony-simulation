@@ -67,7 +67,7 @@ const IDLE_SECONDS = 4;
 const MOST_STROKES = 24;
 
 /** Makes up for the tones that each part of a wave leaves out. */
-const WAVE_LIFT = 2;
+const WAVE_LIFT = 3;
 
 interface Playing {
   source: AudioBufferSourceNode;

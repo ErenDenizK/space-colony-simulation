@@ -661,10 +661,11 @@ export class ColonyView {
   /** What there is to hear where the eye was in the last picture, or null without a world. */
   heard(): Moment | null {
     const { place, lead, calm } = this;
-    if (!place) return null;
+    const { position } = this.stage.camera;
+    // Before the first picture, the eye is nowhere.
+    if (!place || position.lengthSq() === 0) return null;
     if (this.hearing?.place !== place)
       this.hearing = { place, ear: new Hearing(place.facts, place.world, place.terrain) };
-    const { position } = this.stage.camera;
     const ahead = this.stage.camera.getWorldDirection(new Vector3());
     const town = lead?.heard(this.walked) ?? null;
     // Whoever wants a picture that rests still hears waves arrive and blades pass.

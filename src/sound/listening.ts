@@ -118,7 +118,9 @@ const ROPED: ReadonlySet<Machine['kind']> = new Set([
 /** Seconds between two sounds of what happens while years pass. */
 const PLAYED_PAUSE = 5;
 /** What never stops on a shore, below the waves that break near the ear, in decibels (estimate). */
-const SURF_BED = 14;
+const SURF_BED = 19;
+/** What whitecaps lose until a shore, in decibels (estimate). */
+const FOAM_OFFSHORE = 14;
 /** Strokes of the bell when people are called inside, and the seconds between them. */
 const BELL = { strokes: 6, seconds: 1.35 };
 /** Seconds for which a landing is heard. */
@@ -361,13 +363,15 @@ export class Listening {
       }
     }
     const surf = breakers.map((breaker) => this.surfLevel(moment, breaker) - SURF_BED);
-    const foam = swell ? foamLevel(air, swell.whitecaps) - this.above(ear) : -Infinity;
+    // Whoever stands on land has the whitecaps far away, behind the surf.
+    const off = this.above(ear) + (world.footing === 'ground' ? FOAM_OFFSHORE : 0);
+    const foam = swell ? foamLevel(air, swell.whitecaps) - off : -Infinity;
     const [first] = breakers;
     const bed = together([...surf, foam]);
     levels.surf = {
       decibels: bed,
       // The waves that break near the ear are single sounds, but an ear gets used to them as well.
-      loud: together([bed, ...surf.map((level) => level + SURF_BED - 5)]),
+      loud: together([bed, ...surf.map((level) => level + SURF_BED - 2)]),
       hertz: Math.min(2_000, dullBy(air, first ? metersTo(ear, first) : 60)),
       pan: first ? 0.6 * sideOf(ear, first) : 0,
     };
