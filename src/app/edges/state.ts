@@ -147,6 +147,11 @@ export class State {
     this.detail.advance(seconds);
   }
 
+  /** Whether the past of one reading stands open. */
+  get isAsked(): boolean {
+    return this.past.isOpen;
+  }
+
   /** Closes what stands open here. Returns whether something did. */
   closeOne(): boolean {
     if (!this.past.isOpen) return false;

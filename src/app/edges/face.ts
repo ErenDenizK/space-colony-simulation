@@ -150,11 +150,13 @@ export class Edges extends PlayFace {
   }
 
   /**
-   * A narrow window has room for the story or for what another key has called, but not for both.
-   * Whatever was called last stays.
+   * One reading opens where the values of the world stand. And a narrow window has room for the
+   * story or for what another key has called, but not for both. Whatever was called last stays.
    */
   private makeRoom(): void {
     const { room, told, readings, world, state, dock, wasStory } = this;
+    // The world lets go of an open reading by itself, so here the reading came later.
+    if (state.isAsked && world.isOpen) world.close();
     this.wasStory = told.isStory;
     if (!isNarrow() || !told.isStory || !(room.isAsked || readings.isOpen)) return;
     if (wasStory) {
