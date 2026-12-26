@@ -17,7 +17,7 @@ export const PALETTE = {
   ICE: [0.225, 0.448, 0.555],
   /** Snow, and ice on a sea. */
   RIME: [0.6, 0.76, 0.82],
-  AIR_ICE: [0.88, 0.735, 0.5],
+  AIR_ICE: [0.9, 0.72, 0.54],
   /** Bare rock. */
   WINE: [0.138, 0.032, 0.048],
   LOOSE_ON_ROCK: [0.225, 0.183, 0.147],
@@ -28,8 +28,8 @@ export const PALETTE = {
 export const DECK_TINT = [0.7, 1.02, 1.13] as const;
 
 /** How much stronger colors are by night, and how early bright ground is held back then. */
-export const NIGHT_CHROMA = 1.65;
-export const NIGHT_SHOULDER = 1.7;
+export const NIGHT_CHROMA = 1.55;
+export const NIGHT_SHOULDER = 1.9;
 
 const COLORS = Object.entries(PALETTE)
   .map(
@@ -74,10 +74,10 @@ Lamp lampAt(vec3 up) {
  * Light that the ground sends back. The first of the last three numbers is the share of the sky that it sees,
  * the second is 0 in the shadow of a crater, and the third is how much its finest relief faces the light.
  */
-vec3 shone(vec3 color, Lamp lamp, vec3 n, vec3 up, float open, float lit, float raised) {
+vec3 shone(vec3 color, vec3 at, Lamp lamp, vec3 n, vec3 up, float open, float lit, float raised) {
   float sky = open * (0.5 + 0.5 * dot(n, up));
   float facing = max(dot(n, uStarDirection), 0.0);
-  float sun = lamp.day > 0.0 && facing > 0.0 ? facing * (lamp.day > 0.3 ? lit : 1.0) * starShadow(vPosition, n) : 0.0;
+  float sun = lamp.day > 0.0 && facing > 0.0 ? facing * (lamp.day > 0.3 ? lit : 1.0) * starShadow(at, n) : 0.0;
   // A photograph is exposed for the light that there is, so a low star is not a weak one.
   sun /= max(0.33, pow(max(lamp.sine, 0.0), 0.8));
   // Maps are photographed under a low star, because a high one leaves no relief. So where it stands
@@ -90,7 +90,7 @@ vec3 shone(vec3 color, Lamp lamp, vec3 n, vec3 up, float open, float lit, float 
   // By night, a long exposure. It holds back what is brightest, as film does, and keeps its hue, or fields
   // of frost would turn the night into day and drown the lamps.
   vec3 rich = max(mix(vec3(dot(color, vec3(0.2126, 0.7152, 0.0722))), color, ${NIGHT_CHROMA.toFixed(2)}), 0.0);
-  vec3 byNight = rich * vec3(0.96, 0.99, 1.04)
+  vec3 byNight = rich * vec3(0.99, 0.985, 1.02)
     * (0.2 * sky + 1.15 * raised * side * side * mix(lit, 1.0, 0.3) * mix(0.4, 1.0, open));
   byNight /= 1.0 + ${NIGHT_SHOULDER.toFixed(2)} * dot(byNight, vec3(0.333));
   return mix(byNight, byDay, lamp.day);
@@ -287,14 +287,23 @@ void main() {
     float rest = max(1.0 - rock - frost, 0.0);
 
     // Ice in the ground shows where the dust is thin. Elsewhere the dust only takes on a breath of it.
+    // Ground that is full of ice cracks into polygons when it cools, and dust gathers in the cracks.
+    float cracks = 0.0;
+    float drawn = (1.0 - smoothstep(0.9, 2.4, foot)) * smoothstep(0.35, 0.8, makeup.x);
+    if (drawn > 0.0 && !block) {
+      vec2 at = vPosition.xz + 9.0 * (texture(uNoise, vec3(vPosition.xz / 90.0, 0.43)).rg - 0.5);
+      float wide = max(0.16, 0.1 * foot);
+      cracks = drawn * smoothstep(wide, 0.0, net(at / 15.0)) * (1.0 - share.r);
+    }
     // The more ice there is, the more ground shows it. A little of it shows only in the best places.
-    float bareIce = smoothstep(0.33, 0.67, 0.12 + 0.32 * makeup.x + 0.55 * swept + shaded + hollow + 0.95 * broad.y + 0.85 * torn * fine.y);
+    float bareIce = smoothstep(0.36, 0.64, 0.12 + 0.32 * makeup.x + 0.55 * swept + shaded + hollow + 0.95 * broad.y + 0.85 * torn * fine.y - 0.3 * cracks);
     float ice = smoothstep(0.0, 0.25, makeup.x) * mix(0.2 * makeup.x, mix(0.72, 0.92, makeup.x), bareIce);
     // Feet and wheels bring dust, so a way through a town is no strip of ice.
     ice *= 1.0 - 0.85 * worn;
 
     // Tones within a kind of ground are stretched, as in every picture of this sort.
     float light = pow(clamp(tone, 0.2, 1.7), 1.6) * max(1.0 + 0.3 * mix(0.75, 1.0, calm) * fine.x + 0.25 * broad.y + 0.25 * rays, 0.2);
+    light *= 1.0 - 0.22 * cracks;
     // Plains under dust are smooth, and bare ground is rough.
     rough = calm * mix(0.2, 1.0, clamp(0.45 + 1.6 * broad.y + 0.8 * swept + 0.9 * share.r - 0.3 * frost, 0.0, 1.0)) * (1.0 - 0.8 * settled.packed);
     vec3 loose = mix(LOOSE, LOOSE_ON_ROCK, uTownMakeup.y);
@@ -315,7 +324,7 @@ void main() {
     float clean = clamp(0.6 + 1.1 * broad.x + 0.7 * fine.x, 0.0, 1.0);
 // Frozen air lies on them in sheets of its own. Mixed, the two would only be gray.
     float snowed = climateAt(planet).r * makeup.y;
-    snowed = smoothstep(0.35, 0.65, snowed * 1.1 + 0.55 * broad.x + 0.5 * fine.x - 0.08) * smoothstep(0.0, 0.2, snowed);
+    snowed = smoothstep(0.35, 0.65, snowed + 0.9 * broad.x + 0.5 * fine.x - 0.2) * smoothstep(0.0, 0.2, snowed);
     vec3 sheet = mix(mix(ICE, RIME, clean), AIR_ICE, 0.9 * snowed) * (0.86 + 0.6 * fine.y);
     // The bed of a shallow sea shines through a little.
     vec3 liquid = uLiquid.rgb * mix(0.8, 2.6, pow(smoothstep(-30.0, 0.0, sea), 2.0) * uLiquid.a) * (1.0 + 0.5 * broad.y);
@@ -333,10 +342,10 @@ void main() {
   n = leaned(n, up, craters.slope * dug * (1.0 + 0.8 * smoothstep(3000.0, 20000.0, away)));
   filled = -up * vHole;
   float raised = clamp(1.0 + 0.13 * rough * small, 0.35, 1.7);
-  color = shone(color, lamp, n, up, open * mix(1.0, craters.open, dug), craters.lit, raised);
+  color = shone(color, vPosition, lamp, n, up, open * mix(1.0, craters.open, dug), craters.lit, raised);
   if (shine > 0.0) {
     float low = pow(clamp(1.0 - dot(eye, up), 0.0, 1.0), 4.0);
-    color += shine * low * shone(vec3(0.05, 0.07, 0.085), lamp, n, up, 1.0, 1.0, 1.0);
+    color += shine * low * shone(vec3(0.05, 0.07, 0.085), vPosition, lamp, n, up, 1.0, 1.0, 1.0);
   }
   outColor = vec4(color, 1.0) * (1.0 - glow);
 }
@@ -401,7 +410,9 @@ void main() {
     if (vTrait.x > 0.5) share.rg = (share.r + share.g) * vec2(0.3, 0.7) + 0.3 * (share.r - 0.3) * vec2(1.0, -1.0);
     vec3 below = uTownMakeup.z > 0.5 ? ICE * 0.7 : WINE;
     vec3 color = mix(LOOSE, LOOSE_ON_ROCK, uTownMakeup.y) * share.g + below * share.r + mix(RIME, AIR_ICE, makeupAt(planet).y) * share.b;
-    outColor = vec4(shone(color * pow(clamp(tone, 0.2, 1.7), 1.6), lampAt(up), n, up, open, 1.0, 1.0), 1.0);
+// A little above the heap, because the shadow map knows its slopes only in steps.
+    vec3 at = vPosition + up * (vTrait.x > 0.5 ? 1.5 : 0.0);
+    outColor = vec4(shone(color * pow(clamp(tone, 0.2, 1.7), 1.6), at, lampAt(up), n, up, open, 1.0, 1.0), 1.0);
     return;
   }
 #endif
