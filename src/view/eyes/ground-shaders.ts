@@ -329,11 +329,11 @@ void main() {
   float warmth = seen.r - seen.b - 1.3 * around;
   float solid = 1.0 - step(1.0, texture(uDepth, vUv).r);
   float lamp = smoothstep(0.06, 0.28, warmth) * smoothstep(0.2, 0.55, light) * solid * smoothstep(0.12, 0.5, kept);
-  lamp *= night;
+  lamp *= mix(0.7, 1.0, night);
 
   // What is not ground keeps its light and its shape and gives its color away.
   vec3 gray = vec3(light) * mix(vec3(1.0), vec3(0.96, 0.99, 1.05), night);
-  vec3 things = mix(gray, seen, 0.06);
+  vec3 things = gray;
   // Smog before the sky would shine like a lamp of its own around a ground that this eye sees clearly.
   things = mix(things * mix(vec3(0.34, 0.37, 0.42), vec3(1.0), max(solid, kept)), seen, lamp);
 
