@@ -283,6 +283,12 @@ The traces are drawn into the map of the ground (`ground-map.ts`) by the program
 
 That map has two halves: one for the whole town, and a finer one for the place that the eye looks at (`nearPatch` in `ground-map.ts`). The finer half grows with the distance to that place, from 80 m across at the door to some hundred from high above. The finer mesh of `near-ground.ts` grows with it until its triangles would be only a few pixels wide. `GroundMap.squareAround` draws the same map for any other square, and `changedSince` says where it has changed.
 
+### A town at sea
+
+A world without land has no ground to stand on, so other files lay out its town. `afloat.ts` puts each raft into the cell that the rules give it, and each building onto its raft. `deck-layout.ts` finds the room there, `deck-tower.ts` that for a wind turbine and its ropes, and `deck-ways.ts` the ways over bridges to the first raft. `deck-life.ts` adds what people keep there, and what floats up where a raft went down. `honeycomb.ts` turns a cell into meters.
+
+`flotilla.ts` holds all of that for one day and moment. `riding.ts` lays a plane through the waves under each raft, and `shaders/riding.ts` moves everything that stands there with it. Light is worked out as if the raft lay still, so nothing on a deck swims. `shelter.ts` writes how much of the waves is left between and behind the rafts into the map from which the shaders of the sea read the lay of the land. `shaders/wash.ts` draws the foam beside a raft, and `rim-spray.ts` throws up water where a crest meets one. `overlook` in `afloat.ts` says where the visitor stands ([decision 0060](decisions/0060-the-shape-of-a-town-at-sea.md)).
+
 ### Storms
 
 A storm is a depth of dust or cloud over the town on a day. `weather.ts` works out the light of the planet's air ahead of time for a few depths and mixes the nearest two, so a storm can rise and settle within days without a new computation. Each town has its own weather, because two futures may differ in it.

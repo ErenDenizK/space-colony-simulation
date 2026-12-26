@@ -31,6 +31,15 @@ An entry is a few lines: what happened, why, and what it cost or saved. Name the
 - **A smaller picture had a wider glow.** The glow is built by halving the picture again and again, so half the width meant twice the reach. Nobody would have seen it in a still. It would have shown as breathing light whenever the size changes. For each effect that is counted in pixels, ask whose pixels they are.
 - **A tool that waits must not hold the lock.** The first version of that player kept the shared lock for drawing while it waited for its next order, and another agent waited for four minutes. Take a lock for the work and not for the session.
 
+## 2026-12-26: A town at sea
+
+- **A change of the rules broke 22 of 24 towns in the picture.** Each building had taken the best place on its raft, and that was fine for the companies that the old rules made. The test knew three towns. It now also holds companies that no rule makes, because the picture has to stand whatever the rules send.
+- **The visitor stood in the town and saw no sea.** Three rounds went into railings and wet planks before the coordinator asked where the visitor stands. From the sea anchor outside the rim, the same town was readable at once. Choose the place of the eye before the details.
+- **People stood on the decks of a dead town, but only in the test pictures.** `tools/shoot.ts` shows the walkers of the first picture until a shot has `wait`. The rules were right. Ask the state before you mend the picture.
+- **Decks looked like camouflage.** The noise repeats after one unit, so a layer that is divided by 1.3 repeats every 1.3 meters. The same fault came back twice in other layers, as bricks and as stripes. Search for every small divisor at once.
+- **A test measured the foot of the mast and not the ropes.** All layout tests passed while the block of a rope hung in the air before the visitor. The size of a thing in a test should come from its mesh, not from the number that the layout uses.
+- **A raft sank and nobody saw it.** It leaned so early that the visitor had only water before the eyes. The state was right, and the moment was lost. It now hangs at the surface for some weeks.
+
 ## 2026-12-25: Towns above the clouds
 
 - **The preview showed deep clouds and the picture pale ones.** A small program had drawn the new deck first, with good shadows. In the real picture, mist that creeps over the ground was also drawn below a town that has no ground, and it filled 900 m of air. When a part looks right alone and wrong in place, look for what lies between it and the eye.

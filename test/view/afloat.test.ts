@@ -283,6 +283,8 @@ describe('a full raft', () => {
     ['workshop', 'workshop', 'clinic'],
     ['water-plant', 'oxygen-plant', 'reactor', 'battery-bank'],
     ['solar-field'],
+    ['wind-turbine', 'wind-turbine', 'workshop', 'house'],
+    ['wind-turbine', 'greenhouse', 'house'],
   ];
   it.each(companies)('holds %s %s %s %s, each beside the others', (...company) => {
     const { state } = towns[0]!;
@@ -304,6 +306,45 @@ describe('a full raft', () => {
       expect(cornersOut(b), b.structure.kind).toBeLessThan(RAFT_HALF + 0.9);
       expect(deepestIn(b, stand), b.structure.kind).toBeLessThan(0.45);
     }
+  });
+});
+
+describe('a wind turbine', () => {
+  /** The blocks that hold its ropes, and the corners of the house of its machine, in meters. */
+  const feet = [
+    [0, 11.3],
+    [0, -11.3],
+    [-11.3, 0],
+    ...[9.7, 14.3].flatMap((right) => [-5.5, 0.3, 6.1].map((ahead) => [right, ahead] as const)),
+  ] as const;
+
+  it('stands on its raft with everything that holds it, and in no other building', () => {
+    let count = 0;
+    for (const { state, plan } of towns) {
+      const all = buildings(state, plan.placements);
+      for (const p of plan.placements) {
+        if (p.kind !== 'wind-turbine') continue;
+        const own = all.find(({ structure }) => structure.id === p.structure)!;
+        const raft = plan.fleet!.rafts.find(({ id }) => id === own.structure.raft)!;
+        const others = all.filter((b) => b !== own && meet(b.structure, own.structure));
+        const [s, c] = [Math.sin(p.heading), Math.cos(p.heading)];
+        for (const [right, ahead] of feet) {
+          const x = p.x + p.scale * (right * c + ahead * s);
+          const z = p.z + p.scale * (ahead * c - right * s);
+          expect(cellAt(...nearestCell(x, z, FRONT))).toBe(raft.cell);
+          expect(outAt(x, z).out).toBeLessThan(RAFT_HALF);
+          for (const b of others) {
+            const [dx, dz] = [x - b.x, z - b.z];
+            const across = Math.abs(dx * Math.cos(b.heading) - dz * Math.sin(b.heading));
+            const along = Math.abs(dx * Math.sin(b.heading) + dz * Math.cos(b.heading));
+            const isInside = across < b.width / 2 && along < b.depth / 2;
+            expect(isInside, `${b.structure.kind} at a foot`).toBe(false);
+          }
+        }
+        count += 1;
+      }
+    }
+    expect(count).toBeGreaterThan(5);
   });
 });
 
