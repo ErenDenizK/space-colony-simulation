@@ -70,7 +70,7 @@ import { Pointing } from './pointing.ts';
 import { Quiet } from './quiet.ts';
 import { shownOf, type Shown } from './reading.ts';
 import { Readings } from './readings.ts';
-import { EDGE, INSET, Room, isNarrow } from './room.ts';
+import { BAR, EDGE, GAP, INSET, Room, isNarrow } from './room.ts';
 import { State } from './state.ts';
 import { Tip } from './tip.ts';
 import { TOOL_SIGNS } from './trays.ts';
@@ -262,7 +262,8 @@ export class Edges extends PlayFace {
       left: EDGE * 2,
       right: innerWidth - EDGE * 2,
       top: INSET + EDGE,
-      bottom: innerHeight - INSET - EDGE,
+      // In a narrow window the tools stand in a row of their own, over the line of the years.
+      bottom: innerHeight - INSET - EDGE - (isNarrow() ? BAR + GAP : 0),
     };
     this.over.draw(room, `${INSET}px`);
   }
