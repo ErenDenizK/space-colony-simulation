@@ -22,6 +22,7 @@ import {
   survivors,
   welded,
 } from './levels.ts';
+import { opener } from './openness.ts';
 import { readObject, STRIDE, type RawMesh } from './raw.ts';
 import { pointOf, type Description, type Recipe } from './recipe.ts';
 import { shade, soften, spill, treeOf } from './shade.ts';
@@ -158,6 +159,7 @@ export async function bake(recipe: Recipe, log = (text: string): void => void te
   const shaded = apart(finest, fines);
   const levels: RawMesh[] = [];
   let relit: ReturnType<typeof relighter> = (mesh) => mesh;
+  let opened: ReturnType<typeof opener> = (mesh) => mesh;
   errors.forEach((error, i) => {
     const beds = error < BEDS_FROM ? shaded : shaded.map((one) => withBeds(one, error * BED_CELL));
     const mesh = i === 0 && !fine ? finest : together(plainer(beds, error));
@@ -170,9 +172,10 @@ export async function bake(recipe: Recipe, log = (text: string): void => void te
     const drawn = compacted(joined([mesh, drawBars(shown, BAR_SIDES[i]!, error * 0.5, moving?.farthest)]));
     if (i === 0) {
       relit = relighter(drawn, about.lamps, about.windows ?? []);
+      opened = opener(drawn);
       lights = lightsIn(drawn);
     }
-    const level = i === 0 ? drawn : relit(drawn, error);
+    const level = i === 0 ? drawn : opened(relit(drawn, error));
     mark(`level ${error}: ${level.corners.length / STRIDE} corners, ${level.indices.length / 3} triangles, ${shown.length} bars`);
     levels.push(level);
   });
