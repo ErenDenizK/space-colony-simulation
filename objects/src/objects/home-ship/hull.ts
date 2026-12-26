@@ -291,10 +291,11 @@ function addWayIn(
   const floor = origin.y + 0.12;
   return {
     entry: addGate(parts, context.footing, v(x, floor, lip)),
+    // The cloth ends within its walls, so that the room behind does not show around them from afar.
     solid: crateSolid(
       [x - origin.x, 0.12 + (GATE.above - GATE.below) / 2],
-      [GATE.width - 0.03, GATE.above + GATE.below - 0.03],
-      0.33,
+      [GATE.width - 0.3, GATE.above + GATE.below - 0.3],
+      0.2,
       [lip - origin.z - GATE.depth, lip - origin.z],
     ),
   };

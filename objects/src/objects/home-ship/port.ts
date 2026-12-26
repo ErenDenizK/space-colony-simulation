@@ -37,6 +37,8 @@ export interface Port extends PortPlan {
 }
 
 const FRAME = 0.17;
+/** The cloth ends within the frame, so that no lit wall shows between them from afar. */
+const HEM = 0.09;
 
 /** Radius of the corners of an opening, one third of its shorter side. */
 const cornerOf = (width: number, height: number): number => Math.min(width, height) * 0.32;
@@ -54,8 +56,8 @@ export function portAt(shape: Shape, plan: PortPlan): Port {
   const front = Math.max(low, high) + 0.17 + stand;
   const deep = 0.6 + stand + Math.abs(low - high);
   const origin = middle.addScaledVector(out, front);
-  const [halfX, halfY] = [width / 2 + FRAME - 0.012, height / 2 + FRAME - 0.012];
-  const radius = cornerOf(width, height) + FRAME * 0.8;
+  const [halfX, halfY] = [width / 2 + HEM, height / 2 + HEM];
+  const radius = cornerOf(width, height) + HEM * 0.8;
   const from = new Vector3();
   return {
     ...plan,
@@ -142,7 +144,7 @@ export function addPort(parts: PartBin, veils: Veils, port: Port, dress: PortDre
       [
         [-0.02, -0.205],
         [0.0, -0.215],
-        [0.1, -0.16 - deep],
+        [0.05, -0.16 - deep],
       ],
       space,
       { orient: false },

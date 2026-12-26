@@ -1,4 +1,5 @@
 import { type Color, Vector3 } from 'three';
+import { type Solid, TrimmingBin } from '../../kit/hall/trim';
 import { blend, PALETTE, shade } from '../../kit/palette';
 import { gridSurface, lerp, type PartBin, softBox } from '../../kit/shapes';
 import { outward, type Shape } from './cloak';
@@ -75,6 +76,20 @@ const BLANKETS = [
   PALETTE.clay,
   blend(PALETTE.ink, PALETTE.linen, 0.4),
 ] as const;
+
+/** The cloth that lines the outer wall of a room for everybody, but for what stands in it. */
+export function addLining(
+  parts: PartBin,
+  slice: Slice,
+  solids: readonly Solid[],
+  color: Color,
+): void {
+  const at = placeIn(slice);
+  const rows = [1, 0.5, 0].map((v) =>
+    Array.from({ length: 29 }, (_, i) => at(i / 28, 1, v * slice.height)),
+  );
+  new TrimmingBin(parts, solids).add(slice.room, gridSurface(rows), color);
+}
 
 /** What five people keep in a room for some months: bunks, a table, and what they hung up. */
 export function addCabin(parts: PartBin, veils: Veils, slice: Slice, random: () => number): void {

@@ -2,7 +2,7 @@ import { Vector3 } from 'three';
 import type { Solid } from '../../kit/hall/trim';
 import { blend, PALETTE, shade } from '../../kit/palette';
 import { gridSurface, type PartBin, rod, softBox, turned } from '../../kit/shapes';
-import { addSliceWalls, type Slice } from './cabin';
+import { addLining, addSliceWalls, type Slice } from './cabin';
 import { addCloak, addRing, type CloakWear, outward, Shape } from './cloak';
 import { type CommonName, COMMONS, WALL_METERS, WELL_METERS } from './plan';
 import { addPort, type Port, portAt, type PortPlan } from './port';
@@ -41,10 +41,11 @@ export function addCommon(parts: PartBin, veils: Veils, plan: CommonPlan): Commo
   const { from, to, lobes, decks } = COMMONS[plan.cloak];
   const shape = new Shape(from, to, lobes);
   const ports = plan.ports.map((port) => portAt(shape, port));
+  const inCloth = [...ports.map(({ solid }) => solid), ...solids];
   addCloak(parts, {
     shape,
     belts: [],
-    solids: [...ports.map(({ solid }) => solid), ...solids],
+    solids: inCloth,
     ports,
     wear,
     random,
@@ -63,7 +64,7 @@ export function addCommon(parts: PartBin, veils: Veils, plan: CommonPlan): Commo
   addRing(parts, shape, shape.height - 0.03, { height: 0.12, out: 0.05 });
   const [{ floor, height }] = decks;
   const slice: Slice = { shape, from: 0, to: 1, floor, height, room, veil };
-  return { shape, ports, ...furnish(parts, veils, slice, plan) };
+  return { shape, ports, ...furnish(parts, veils, slice, plan, inCloth) };
 }
 
 /** Two posts keep the pane of a large window from bending under the air of the room. */
@@ -81,9 +82,12 @@ export function furnish(
   veils: Veils,
   slice: Slice,
   plan: Pick<CommonPlan, 'tables' | 'random'> & { ports: readonly { angle?: number }[] },
+  solids: readonly Solid[],
 ): { lamps: Vector3[]; spots: Spot[] } {
   const { random } = plan;
-  addSliceWalls(parts, slice, { wall: blend(PALETTE.lining, PALETTE.accent, 0.12) });
+  const wall = blend(PALETTE.lining, PALETTE.accent, 0.12);
+  addSliceWalls(parts, slice, { wall });
+  addLining(parts, slice, solids, shade(wall, 0.96));
   const { shape, floor, height } = slice;
   const middle = shape.middle(floor + 1);
   const put = (angle: number, reach: number, y: number): Vector3 =>
@@ -216,9 +220,9 @@ export function furnish(
   }
   const lamp = (angle: number): Vector3 => put(angle, reach * 0.9, height - 0.8);
   // Two stand at the large window, and the others sit at the tables and look out.
-  const wall = shape.radius(floor + 1) - WALL_METERS - 0.55;
+  const near = shape.radius(floor + 1) - WALL_METERS - 0.55;
   const spots = [-0.6, 0.6].map((x) => ({
-    at: put(sill + x / wall, wall, 0),
+    at: put(sill + x / near, near, 0),
     heading: sill,
     seated: false,
   }));

@@ -248,7 +248,8 @@ function addFrontWall(parts: PartBin, plan: HoldPlan): void {
 function addLock(parts: PartBin, lock: Lock): void {
   const { floor } = HOLD;
   const [near, far] = [WALL - 0.17, WALL - 1.95];
-  const [w, h] = [2.1, 2.3];
+  // Well within the crate, or its walls would shine past the edge of the plate from afar.
+  const [w, h] = [1.6, 2.16];
   const z = (near + far) / 2;
   const add = (
     size: [number, number, number],
@@ -271,7 +272,7 @@ function addLock(parts: PartBin, lock: Lock): void {
       [PALETTE.wool, PALETTE.ink, PALETTE.accent][i]!,
     );
   });
-  add([0.6, 1.3, 0.05], [lock.x + 0.2, floor + 1.1, far + 0.04], PALETTE.shell);
+  add([0.6, 1.3, 0.05], [lock.x + 0.16, floor + 1.1, far + 0.04], PALETTE.shell);
   lampStrip(parts, {
     at: { position: [lock.x, floor + 2.24, WALL + 0.12], facing: [0, -0.8, 0.6] },
     groups: { glow: 'doorlamp', lining: 'hard' },

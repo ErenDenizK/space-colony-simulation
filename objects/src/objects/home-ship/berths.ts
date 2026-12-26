@@ -138,7 +138,8 @@ export function addBerths(
       if (!common) throw new Error('A deck without cabins needs a plan');
       const { floor, height } = deck;
       const slice = { shape, from: 0, to: 1, floor, height, room: common.room, veil: common.veil };
-      Object.assign(shared, furnish(parts, veils, slice, { ...common, random }));
+      const inCloth = [...commonPorts.map(({ solid }) => solid), ...(common.solids ?? [])];
+      Object.assign(shared, furnish(parts, veils, slice, { ...common, random }, inCloth));
       return;
     }
     const walls = wallsOf(lobes, deck, d);
