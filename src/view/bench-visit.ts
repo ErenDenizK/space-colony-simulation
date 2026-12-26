@@ -23,7 +23,7 @@ const SETS_OFF = 0.8;
 /** The second one follows after so many seconds. */
 const LATER = 0.7;
 /** Number of the first figure. All others outside count up from zero. */
-const FIRST_FIGURE = -10;
+export const FIRST_FIGURE = -10;
 
 const WAY = Math.hypot(ASIDE, BACK);
 

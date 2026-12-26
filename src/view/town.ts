@@ -52,7 +52,7 @@ import { CRATES } from './objects/homes.ts';
 import { MAX_LAMPS, type ObjectModel, type Opening } from './objects/model.ts';
 import type { Movement } from './objects/motions.ts';
 import type { WornPath } from './paths.ts';
-import { isTrodden, stretchesOf, waysOf, type Way } from './ways.ts';
+import { troddenBy, stretchesOf, waysOf, type Way } from './ways.ts';
 import type { NearStone, NearStones } from './near-stones.ts';
 import type { InUse } from './prints.ts';
 import type { Placement } from './settlement.ts';
@@ -208,7 +208,7 @@ export class Town {
   private paths: readonly WornPath[] = [];
   private ways: readonly Way[] = [];
   /** Whether anybody goes there by now, for each of them. */
-  private trodden: readonly boolean[] = [];
+  private trodden: readonly number[] = [];
   /** The ground around all that stands here, for whoever draws finer things on it. */
   readonly settled: GroundMap;
   private sparks: Points | null = null;
@@ -452,7 +452,7 @@ export class Town {
     if (isNew) this.ways = paths.length > 0 ? waysOf(this.placements, paths) : [];
     this.paths = paths;
     const growth = (row: number): number => this.grown[row]!;
-    const used = this.ways.map((way) => isTrodden(way, growth));
+    const used = this.ways.map((way) => troddenBy(way, growth));
     if (!isNew && used.every((one, i) => one === this.trodden[i])) return;
     this.trodden = used;
     this.settled.setWays(stretchesOf(this.ways, growth));

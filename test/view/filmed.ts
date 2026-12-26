@@ -13,6 +13,8 @@ import { DAYS_PER_YEAR } from '../../src/core/colony/types.ts';
 import { derivePlanet } from '../../src/core/planet/physics.ts';
 import type { Planet } from '../../src/core/planet/parameters.ts';
 import { fieldOfViewFor } from '../../src/view/descent.ts';
+import { FIRST_FIGURE } from '../../src/view/bench-visit.ts';
+
 import type { Flotilla } from '../../src/view/flotilla.ts';
 import { isTakenApart } from '../../src/view/marks.ts';
 import { wreckIn } from '../../src/view/neglect.ts';
@@ -20,11 +22,11 @@ import { MAX_LAMPS } from '../../src/view/objects/model.ts';
 import { objectModel } from '../../src/view/objects/catalog.ts';
 import type { WornPath } from '../../src/view/paths.ts';
 import type { Placement } from '../../src/view/settlement.ts';
-import type { Pad, Settling } from '../../src/view/settling.ts';
+import { doorOf, type Pad, type Settling } from '../../src/view/settling.ts';
 import { ShownColony } from '../../src/view/shown.ts';
 import type { Town } from '../../src/view/town.ts';
 import { RACK_STEPS } from '../../src/view/objects/racks.ts';
-import { isTrodden, waysOf, type Way } from '../../src/view/ways.ts';
+import { troddenBy, waysOf, type Way } from '../../src/view/ways.ts';
 import { buildWorld, terrainOf } from '../../src/view/world.ts';
 
 /** Seconds between two moments that the page shows while years pass. */
@@ -38,6 +40,8 @@ const WAY = 1.4;
 
 /** Nobody walks farther from one moment to the next, in meters. */
 const WALKED = 0.25;
+/** This close to a door, somebody may come out of it, in meters. */
+const AT_DOOR = 2.5;
 
 /** One thing in the picture at one moment. */
 interface Thing {
@@ -51,6 +55,8 @@ interface Thing {
   shape: string;
   wreck: number;
   lamps: readonly number[];
+  /** Whether somebody is where a door hides them, or lets them out. */
+  isAtDoor?: boolean;
 }
 
 /** Something that did not pass smoothly from one moment to the next. */
@@ -139,18 +145,36 @@ class NotingTown {
       });
     });
     const count = new Map<string, number>();
+    const doors = this.placements.flatMap((p, row) =>
+      this.grown[row]! > 0 ? [doorOf(p) ?? []].flat() : [],
+    );
     for (const p of this.moving) {
       const nth = count.get(p.kind) ?? 0;
       count.set(p.kind, nth + 1);
-      const name = 'figure' in p ? 'somebody outside' : p.kind;
-      things.set('figure' in p ? `figure#${String(p.figure)}` : `moving-${p.kind}#${nth}`, {
+      const figure = 'figure' in p ? Number(p.figure) : null;
+      const isSitter = p.kind === 'sitter';
+      // Whoever gets up from the bench is the same person as before.
+      const isVisitor = isSitter || (figure !== null && figure <= FIRST_FIGURE);
+      const name = isVisitor
+        ? 'somebody at the bench'
+        : figure === null
+          ? p.kind
+          : 'somebody outside';
+      const key = isVisitor
+        ? `bench#${isSitter ? nth : FIRST_FIGURE - figure!}`
+        : figure === null
+          ? `moving-${p.kind}#${nth}`
+          : `figure#${figure}`;
+      things.set(key, {
         name,
+        isAtDoor:
+          figure !== null && doors.some(({ x, z }) => Math.hypot(x - p.x, z - p.z) < AT_DOOR),
         x: p.x,
         y: p.y,
         z: p.z,
         height: objectModel(p.kind, p.variant).height * p.scale,
         // Whoever walks changes from one pose to the next all the time.
-        shape: name,
+        shape: isSitter ? 'sitting' : name,
         wreck: 0,
         lamps: [],
       });
@@ -166,9 +190,10 @@ class NotingTown {
         height: Math.hypot(pad.slope[0] * pad.halfWidth, pad.slope[1] * pad.halfDepth) + pad.sunk,
       });
     this.ways.forEach((way, row) => {
-      if (!isTrodden(way, (end) => this.grown[end]!)) return;
+      const share = troddenBy(way, (end) => this.grown[end]!);
+      if (share === 0) return;
       const [x, z] = way.points[Math.floor(way.points.length / 2)]!;
-      things.set(`way#${row}`, { ...flat, name: 'way', x, y: 0, z, height: WAY });
+      things.set(`way#${row}`, { ...flat, name: 'way', x, y: 0, z, height: WAY * share });
     });
     return things;
   }
@@ -211,6 +236,8 @@ function compare(
     const seen = is(one);
     const old = before.get(key);
     if (seen.scale === 0) continue;
+    // People come out of doors, and go in there.
+    if (!old && one.isAtDoor) continue;
     if (!old) {
       note(one.name, 'comes', one.height * seen.scale);
       continue;
@@ -228,14 +255,14 @@ function compare(
       meters * seen.scale,
     ];
     // What comes into the picture from outside was not to be seen before.
-    const isWalking = one.name === 'somebody outside' && meters < WALKED;
+    const isWalking = one.name.startsWith('somebody') && meters < WALKED;
     if (ago.scale > 0 && !isWalking) note(one.name, 'moves', Math.min(onTheHeap, inTheTown));
     note(one.name, 'falls', Math.abs(one.wreck - old.wreck) * one.height * seen.scale);
     if (one.lamps.some((light, i) => Math.abs(light - (old.lamps[i] ?? 0)) > 0.5))
       note(one.name, 'lamp', WINDOW * seen.scale);
   }
   for (const [key, old] of before)
-    if (!now.has(key)) note(old.name, 'goes', old.height * was(old).scale);
+    if (!now.has(key) && !old.isAtDoor) note(old.name, 'goes', old.height * was(old).scale);
 }
 
 /** Seconds of the story at which the visitor stops the years, and for how long. */

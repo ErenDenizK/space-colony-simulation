@@ -473,9 +473,16 @@ function piecesOf(ways: readonly Way[]): readonly (readonly number[])[] {
   return pieces;
 }
 
-/** Whether both ends of a way have risen far enough for anybody to go there. */
-export function isTrodden({ ends }: Way, grown: (row: number) => number): boolean {
-  return ends.every((row) => grown(row) >= 0.2);
+/** Steps in which a way is trodden in. Each of them lays the ground of the whole town anew. */
+const TREAD_STEPS = 5;
+
+/**
+ * How far a way has been trodden in, from 0 to 1. The first feet come with the walls at its ends,
+ * and it is as wide as it will be when both stand.
+ */
+export function troddenBy({ ends }: Way, grown: (row: number) => number): number {
+  const risen = Math.min(...ends.map(grown));
+  return Math.ceil(clamp((risen - 0.2) / 0.8, 0, 1) * TREAD_STEPS) / TREAD_STEPS;
 }
 
 /**
@@ -489,8 +496,10 @@ export function stretchesOf(ways: readonly Way[], grown: (row: number) => number
   >();
   const numbers = piecesOf(ways);
   ways.forEach((way, row) => {
-    if (!isTrodden(way, grown)) return;
-    const { points, used, half } = way;
+    const share = troddenBy(way, grown);
+    if (share === 0) return;
+    const { points } = way;
+    const [used, half] = [way.used * share, way.half * share];
     numbers[row]!.forEach((number, i) => {
       const known = pieces.get(number);
       if (known) {
