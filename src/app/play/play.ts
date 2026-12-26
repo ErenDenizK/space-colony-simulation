@@ -10,6 +10,7 @@ import { DAYS_PER_YEAR } from '../../core/colony/types.ts';
 import type { Answering, Asked, Pointer } from '../../view/asking.ts';
 import type { EyeKind } from '../../view/eyes/eyes.ts';
 import type { Visit } from '../visit.ts';
+import { cameOf } from './came-of.ts';
 import { commandsAt, recipientOf, type Command } from './commands.ts';
 import { Eye } from './eye.ts';
 import { DEED_TOOLS, deedOf, type DeedName, type DeedTool } from './tools.ts';
@@ -258,14 +259,15 @@ export class Play {
     this.refresh();
   }
 
-  /** What was done to the chosen thing a short time ago, or null. */
-  get done(): { readonly question: Question; readonly did: string } | null {
+  /** What was done to the chosen thing a short time ago, and what came of it, or null. */
+  get done(): { readonly question: Question; readonly text: string } | null {
     const { last, thing, visit } = this;
     const { run, other, followed, day } = visit;
     if (!last?.thing || !isSame(last.thing, thing) || other || followed) return null;
-    const { question } = last;
+    const { question, did } = last;
     const isLast = run?.deeds.at(-1) === question;
-    return isLast && day >= question.day && day < question.day + FRESH_DAYS ? last : null;
+    if (!run || !isLast || day < question.day || day >= question.day + FRESH_DAYS) return null;
+    return { question, text: `${did} ${cameOf(run.state, question, day)}`.trim() };
   }
 
   see(eye: EyeKind | null): void {

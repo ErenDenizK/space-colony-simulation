@@ -8,9 +8,10 @@ import type { Play } from '../play/play.ts';
 import { isSame, nameOf, thingOf, type Thing } from '../play/things.ts';
 import { DEED_TOOLS, deedOf } from '../play/tools.ts';
 import type { Visit } from '../visit.ts';
+import type { Beside } from './about.ts';
+import type { Name } from './card.ts';
 import type { Marks } from './marks.ts';
 import { Outline } from './outline.ts';
-import type { Tip } from './tip.ts';
 
 /** Milliseconds between two looks at what lies under the mouse. */
 const PAUSE = 40;
@@ -23,10 +24,7 @@ interface Found {
   readonly future: number;
 }
 
-interface Words {
-  readonly words: string;
-  /** How it is. */
-  readonly more: string;
+interface Words extends Name {
   readonly isForTool: boolean;
 }
 
@@ -34,7 +32,7 @@ export class Pointing {
   private readonly visit: Visit;
   private readonly play: Play;
   private readonly marks: Marks;
-  private readonly tip: Tip;
+  private readonly beside: Beside;
   private readonly outline: Outline;
   private pointer: Pointer | null = null;
   private looked = -Infinity;
@@ -46,11 +44,11 @@ export class Pointing {
   private words: Words | null = null;
   private known: unknown[] = [];
 
-  constructor(visit: Visit, play: Play, marks: Marks, tip: Tip) {
+  constructor(visit: Visit, play: Play, marks: Marks, beside: Beside) {
     this.visit = visit;
     this.play = play;
     this.marks = marks;
-    this.tip = tip;
+    this.beside = beside;
     this.outline = new Outline(visit);
     const { canvas } = visit;
     canvas.addEventListener('pointermove', ({ clientX: x, clientY: y, pointerType, buttons }) => {
@@ -99,11 +97,11 @@ export class Pointing {
   }
 
   private draw(): void {
-    const { marks, tip, shown, pointer } = this;
+    const { marks, beside, shown, pointer } = this;
     const words = shown && this.wordsFor(shown);
     const box = words && pointer ? this.outline.near(shown.thing, shown.future, pointer) : null;
     marks.hint(shown?.thing ?? null, box, words?.isForTool);
-    tip.nameThing(words, box);
+    beside.nameThing(shown?.thing ?? null, words, box);
   }
 
   /** What is said about a thing. It is found out anew only when something has changed. */
@@ -116,8 +114,8 @@ export class Pointing {
     const name = state && !isSame(thing, play.thing) ? nameOf(thing, state, visit.day) : null;
     const tool = name && this.toolFor(thing);
     this.words = name && {
-      words: tool ? `${tool} ${name.title}` : name.title,
-      more: name.state,
+      ...name,
+      title: tool ? `${tool} ${name.title}` : name.title,
       isForTool: Boolean(tool),
     };
     return this.words;

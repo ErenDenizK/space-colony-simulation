@@ -12,11 +12,16 @@ const FLYING = { seconds: 0.36, damping: 0.88 };
 const FADING = { seconds: 0.18, damping: 1 };
 const SIDES = ['left', 'top', 'right', 'bottom'] as const;
 
+export interface FinderLook {
+  readonly name: string;
+  /** Room between the thing and the corners, in pixels: at rest, and before they close in. */
+  readonly close: number;
+  readonly wide: number;
+}
+
 export class Finder {
   readonly node: HTMLElement;
-  /** Room between the thing and the corners, in pixels: at rest, and before they close in. */
-  private readonly close: number;
-  private readonly wide: number;
+  private look: FinderLook;
   /** How far each side still is from where it belongs. */
   private readonly ways = SIDES.map(() => new Spring(0, FLYING));
   private readonly room: Spring;
@@ -24,15 +29,21 @@ export class Finder {
   private box: Box | null = null;
   private written = '';
 
-  constructor(name: string, close: number, wide: number) {
+  constructor(look: FinderLook) {
     this.node = make(
       'div',
-      { class: `finder ${name}` },
+      { class: `finder ${look.name}` },
       ...['a', 'b', 'c', 'd'].map((corner) => make('i', { class: corner })),
     );
-    this.close = close;
-    this.wide = wide;
-    this.room = new Spring(wide, FLYING);
+    this.look = look;
+    this.room = new Spring(look.wide, FLYING);
+  }
+
+  /** The same corners mean something else from now on, and tighten or loosen on the way. */
+  become(look: FinderLook): void {
+    this.node.classList.replace(this.look.name, look.name);
+    this.look = look;
+    this.room.aim(look.close);
   }
 
   /** The place that is drawn now, or null while nothing is to be seen. */
@@ -45,7 +56,7 @@ export class Finder {
       number,
       number,
     ];
-    const away = room.value - this.close;
+    const away = room.value - this.look.close;
     return {
       left: box.left + left - away,
       top: box.top + top - away,
@@ -61,7 +72,7 @@ export class Finder {
       way.jump(from ? from[side] - box[side] : 0);
       way.aim(0);
     });
-    if (from) this.room.jump(this.close);
+    if (from) this.room.jump(this.look.close);
     else this.grip();
     this.box = box;
     this.shown.aim(1);
@@ -69,8 +80,8 @@ export class Finder {
 
   /** Opens and closes in again, as an answer to what has been done to the thing. */
   grip(): void {
-    this.room.jump(this.wide);
-    this.room.aim(this.close);
+    this.room.jump(this.look.wide);
+    this.room.aim(this.look.close);
   }
 
   /** The same thing is somewhere else in this picture, or not in it any more. */
@@ -83,7 +94,7 @@ export class Finder {
   leave(): void {
     if (this.shown.goal === 0) return;
     this.shown.aim(0);
-    this.room.aim(this.close + 5);
+    this.room.aim(this.look.close + 5);
   }
 
   advance(seconds: number): void {

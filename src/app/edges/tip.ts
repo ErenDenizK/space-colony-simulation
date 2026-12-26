@@ -1,14 +1,12 @@
 /**
- * The name of whatever the pointer rests on, with its letter on the keyboard or a word on how it
- * is. There is only one of it. At a key it waits before it speaks for the first time, and then it
- * glides from key to key. A thing in the land says its name at once.
+ * The name of the key that the pointer rests on, with its letter on the keyboard. There is only one
+ * of it. It waits before it speaks for the first time, and then it glides from key to key. A mark on
+ * a line has no sign of its own, so it says at once what it stands for.
  */
 
 import { make } from '../dom.ts';
-import type { Origin, Pane, Place } from '../frost/pane.ts';
-import type { Box } from './outline.ts';
-import { originOf } from './parts.ts';
-import { EDGE, INSET, type Room } from './room.ts';
+import type { Pane, Place } from '../frost/pane.ts';
+import { INSET, type Room } from './room.ts';
 
 /** Milliseconds that somebody rests on a key before its name comes, and before it goes. */
 const PATIENCE = 420;
@@ -16,16 +14,12 @@ const LEAVING = 90;
 /** Distance to the key, in pixels. */
 const AWAY = 7;
 
-/** Something with a name: a key, or a thing in the land. */
+/** What is said, and the key that it belongs to, so that the same name is not said anew. */
 interface Named {
   readonly words: string;
-  /** What stands after its name: a letter of the keyboard, or how it is. */
-  readonly more: string;
-  /** What it belongs to, so that the same name is not said anew. */
-  readonly of: object | string;
-  /** A thing in the land may walk, or the eye may turn, so the name has to stay with it. */
-  readonly isInLand: boolean;
-  readonly place: () => Place;
+  /** Its letter on the keyboard. */
+  readonly letter: string;
+  readonly of: HTMLElement;
 }
 
 export class Tip {
@@ -72,52 +66,11 @@ export class Tip {
 
   private nameKey(key: HTMLElement | null): void {
     if (key !== this.silenced) this.silenced = null;
-    // The land may be asked for its names again as soon as the pointer is over it.
-    if (!key && this.wanted?.isInLand) return;
     if (!key || key === this.silenced) this.want(null);
     else {
       const { tip = '', letter = '' } = key.dataset;
-      this.want({
-        words: tip,
-        more: letter,
-        of: key,
-        isInLand: false,
-        place: () => beside(key),
-      });
+      this.want({ words: tip, letter, of: key });
     }
-  }
-
-  /** Says what the mouse rests on in the land, over the box around it. Runs for every picture. */
-  nameThing(named: { words: string; more: string } | null, box: Box | null): void {
-    if (!named || !box) {
-      if (this.wanted?.isInLand) this.want(null);
-      return;
-    }
-    const middle = Math.round((box.left + box.right) / 2);
-    const left = Math.max(EDGE + 60, Math.min(innerWidth - EDGE - 60, middle));
-    // Over a thing that reaches out of the picture, there is no room for its name.
-    const top = Math.max(INSET + 20, Math.round(box.top) - AWAY - 8);
-    const place = { left, top, x: 0.5, y: 1 };
-    const { words, more } = named;
-    const next = { words, more, of: `${words} ${more}`, isInLand: true, place: () => place };
-    if (next.of !== this.wanted?.of) {
-      this.want(next);
-      return;
-    }
-    // The same name at another place. It follows there without being said anew.
-    this.wanted = next;
-    if (this.said?.of === next.of) this.said = next;
-  }
-
-  /** Where the name of a thing stands now. The card about the thing grows out of it. */
-  handOver(): Origin | null {
-    const { pane, said } = this;
-    if (!pane.isOpen || !said?.isInLand) return null;
-    const origin = originOf(pane.node);
-    this.wanted = null;
-    this.said = null;
-    pane.vanish();
-    return origin;
   }
 
   private want(next: Named | null): void {
@@ -130,7 +83,7 @@ export class Tip {
   advance(now: number): void {
     const { of } = this.wanted ?? {};
     // A key that has gone takes its name along.
-    if (of instanceof Element && (!of.isConnected || of.closest('[inert]'))) this.want(null);
+    if (of && (!of.isConnected || of.closest('[inert]'))) this.want(null);
     const { pane, wanted, said } = this;
     const waits = now - this.since;
     if (!wanted?.words) {
@@ -140,18 +93,18 @@ export class Tip {
       }
       return;
     }
-    const patience = wanted.isInLand ? 0 : PATIENCE;
+    const patience = wanted.of instanceof HTMLElement ? PATIENCE : 0;
     if (wanted === said) {
-      // What it belongs to may still be growing, or may walk.
-      pane.follow(wanted.place());
+      // What it belongs to may still be growing.
+      pane.follow(beside(wanted.of));
       return;
     }
     if (!pane.isOpen && waits < patience) return;
     this.said = wanted;
-    const { words, more } = wanted;
-    pane.fill(make('div', { class: 'tip-words' }, words, more && make('kbd', { text: more })));
-    if (pane.isOpen) pane.glide(wanted.place());
-    else pane.stand(wanted.place());
+    const { words, letter } = wanted;
+    pane.fill(make('div', { class: 'tip-words' }, words, letter && make('kbd', { text: letter })));
+    if (pane.isOpen) pane.glide(beside(wanted.of));
+    else pane.stand(beside(wanted.of));
   }
 }
 

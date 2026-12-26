@@ -21,11 +21,16 @@ export interface Near {
   readonly note: string;
   /** Whether it is only a memory. */
   readonly isGone: boolean;
-  /** The whole name and a little more, for whoever rests on it. */
+  /** The whole name and a little more, for whoever rests on it. Empty where nothing is to add. */
   readonly hint: string;
 }
 
 const first = ({ name }: Person): string => name.split(' ')[0]!;
+/** The first name, and a letter more for whoever shares it with somebody in the same list. */
+const called = (person: Person, among: readonly Person[]): string =>
+  among.some((other) => other !== person && first(other) === first(person))
+    ? `${first(person)} ${person.name.split(' ').at(-1)![0]}.`
+    : first(person);
 const yearOf = (day: number): number => Math.floor(day / DAYS_PER_YEAR);
 export const ageOn = ({ bornDay }: Person, day: number): number => yearOf(day - bornDay);
 
@@ -47,17 +52,17 @@ export const thingOfPerson = ({ id, end }: Person, day: number): Thing =>
 
 /** Everybody who lives in a house on a day, the oldest first. */
 export function residentsOf(state: ColonyState, house: number, day: number): Near[] {
-  return state.people
+  const all = state.people
     .filter((person) => isHere(person, day) && homeOn(person, day) === house)
-    .sort((a, b) => a.bornDay - b.bornDay)
-    .map((person) => ({
-      thing: { kind: 'person', person: person.id },
-      word: '',
-      name: first(person),
-      note: String(ageOn(person, day)),
-      isGone: false,
-      hint: `${person.name}, ${ageAndTrade(person, day)}`,
-    }));
+    .sort((a, b) => a.bornDay - b.bornDay);
+  return all.map((person) => ({
+    thing: { kind: 'person', person: person.id },
+    word: '',
+    name: called(person, all),
+    note: String(ageOn(person, day)),
+    isGone: false,
+    hint: `${person.name}, ${ageAndTrade(person, day)}`,
+  }));
 }
 
 /** The home of somebody and everybody who matters to them, the closest first, and then the dead. */
@@ -74,7 +79,7 @@ export function closeTo(state: ColonyState, person: Person, day: number): Near[]
             name: structureName(state.structures[house]!),
             note: '',
             isGone: false,
-            hint: 'Where they live',
+            hint: '',
           },
         ];
   const living = tiesOf(state, person.id, day).map(({ person: id }) => people[id]!);
@@ -89,10 +94,10 @@ export function closeTo(state: ColonyState, person: Person, day: number): Near[]
       !living.includes(other) && other.arrivedDay <= day && (other.end?.day ?? Infinity) <= day,
   );
   const left = isHere(person, day) ? [] : family.filter((other) => isHere(other, day));
-  const all = new Set([...living, ...left, ...others]);
+  const all = [...new Set([...living, ...left, ...others])];
   return [
     ...home,
-    ...[...all].map((other): Near => {
+    ...all.map((other): Near => {
       const { end } = other;
       const isGone = !isHere(other, day);
       const quarrel = isGone ? null : quarrelOf(state, person.id, other.id, day);
@@ -104,7 +109,7 @@ export function closeTo(state: ColonyState, person: Person, day: number): Near[]
       return {
         thing: thingOfPerson(other, day),
         word: wordOn(state, person, other, day) ?? '',
-        name: first(other),
+        name: called(other, all),
         note: '',
         isGone,
         hint: `${other.name}, ${more}`,

@@ -1,0 +1,56 @@
+/**
+ * What came of a deed up to a day, in one sentence. On the day itself, the record says what it did.
+ * Later on, its last consequence counts more: machines that wait for the parts that were burned, or
+ * whatever the record leads back to the deed.
+ */
+
+import { countOf } from '../../core/colony/colony.ts';
+import type { Question } from '../../core/colony/questions.ts';
+import { YOURS } from '../../core/colony/systems/interventions.ts';
+import type { ColonyEvent, ColonyState } from '../../core/colony/types.ts';
+
+const capital = (words: string): string => words.charAt(0).toUpperCase() + words.slice(1);
+
+/** Everything on record that began with an event, without the event itself. */
+function followersOf(event: ColonyEvent, since: readonly ColonyEvent[]): ColonyEvent[] {
+  const known = new Set([event.id]);
+  return since.filter(({ id, causes }) => {
+    const follows = causes.some((cause) => 'event' in cause && known.has(cause.event));
+    if (follows) known.add(id);
+    return follows;
+  });
+}
+
+/** Machines that broke after a day and stand still, because nobody has the parts to mend them. */
+const waitingSince = ({ structures }: ColonyState, from: number, day: number): number =>
+  structures.filter(({ timeline }) => {
+    const last = timeline.findLast((change) => change.day <= day);
+    return last?.status === 'broken' && last.day >= from && day < (last.workFrom ?? 0);
+  }).length;
+
+/** What the record says about the day itself, without what the visitor has read as the deed. */
+const firstWords = ({ text }: ColonyEvent): string =>
+  capital(
+    text
+      .replace(/^A fire burns the stores, and /, '')
+      .replace(/^A ship lands/, 'It lands')
+      .replace(/^The program ends\. /, '')
+      .replace(/^\d+ people board a ship and go home\. /, ''),
+  );
+
+export function cameOf(state: ColonyState, { intervention }: Question, day: number): string {
+  const { day: from, kind } = intervention;
+  const since = state.log.filter((event) => event.day >= from && event.day <= day);
+  const own = since.find(
+    (event) =>
+      event.day === from && event.causes.some((one) => 'fact' in one && one.fact === YOURS),
+  );
+  if (kind === 'burn-stores') {
+    const waiting = waitingSince(state, from, day);
+    if (waiting > 0)
+      return `${countOf(waiting, 'machine waits', 'machines wait')} for parts since then.`;
+  }
+  if (!own) return '';
+  const last = followersOf(own, since).findLast(({ weight }) => weight > 0);
+  return last ? last.text.split(/(?<=\.) /)[0]! : firstWords(own);
+}
