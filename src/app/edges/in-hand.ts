@@ -76,8 +76,8 @@ export function inHand(visit: Visit, play: Play, justDone: Question | undefined)
         'div',
         { class: 'done' },
         make('span', { text: justDone.label }),
-        key({ words: 'Take it back', act: act('take back') }),
         key({ words: 'See it without', act: act('see without') }),
+        key({ words: 'Take it back', act: act('take back') }),
       ),
   };
 }

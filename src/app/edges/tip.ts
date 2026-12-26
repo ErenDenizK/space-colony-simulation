@@ -141,6 +141,17 @@ export class Tip {
 /** On the side of a key that looks into the picture, and never outside of the window. */
 function beside(key: HTMLElement): Place {
   const { left, right, top, bottom, width, height } = key.getBoundingClientRect();
+  const card = key.closest('.beside')?.getBoundingClientRect();
+  if (card) {
+    // On the card it would hide what somebody is reading, so it stands under it, or over it.
+    const isLow = card.bottom + INSET > innerHeight;
+    return {
+      left: Math.round(left + width / 2),
+      top: Math.round(isLow ? card.top - AWAY : card.bottom + AWAY),
+      x: 0.5,
+      y: isLow ? 1 : 0,
+    };
+  }
   if (left > innerWidth - 60 && top > 60 && bottom < innerHeight - 60)
     return { left: left - AWAY, top: top + height / 2, x: 1, y: 0.5 };
   if (key.classList.contains('line')) {
