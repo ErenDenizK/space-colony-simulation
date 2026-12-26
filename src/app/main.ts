@@ -25,6 +25,7 @@ import { arrivalClock, eclipseClock, eveningClock } from '../view/sky.ts';
 import { Pace, SCALES } from '../view/pace.ts';
 import { QUALITIES, type Quality } from '../view/stage.ts';
 import type { Pointer } from '../view/asking.ts';
+import { bindGestures } from '../view/camera/gestures.ts';
 import { ColonyView } from '../view/view.ts';
 import type { WorldData } from '../view/world.ts';
 import { Telling, chooseBeats, tellBoth } from './beats.ts';
@@ -57,8 +58,6 @@ const FIRST_LOOK_SECONDS = 3;
 const NEARLY_THERE = 0.02;
 /** Seconds in which one window for ships passes, or one year where nobody comes, seen from outside. */
 const WINDOW_SECONDS = 10;
-/** Pause, in milliseconds, after which the wheel begins a new pull. */
-const PULL_PAUSE = 250;
 /** Height of the star, as a sine, when a planet appears: enough light to see what the place is. */
 const ARRIVAL_SINE = 0.34;
 /** Height of the star once people live there: dusk, so that their windows can be seen. */
@@ -1511,53 +1510,6 @@ function keepLastFrame(): void {
   still.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 700, easing: 'ease-in-out' });
 }
 
-/** The stretch of the way that one pull of the wheel or the finger may cover. */
-let reach: [number, number] = [0, 1];
-let lastWheel = -Infinity;
-
-/**
- * A pull ends in orbit. Only a new one goes on to the other side, so that nobody falls out of
- * orbit, or down from it, without wanting to.
- */
-function reachFrom(by: number): [number, number] {
-  const outward = view.position < 0 || (view.position === 0 && by < 0);
-  if (outward) return mayGoOut() ? [-1, 0] : [0, 0];
-  return run ? [0, 1] : [0, 0];
-}
-
-/** Moves the eye along its way by hand. */
-function pullBy(by: number): void {
-  say(null);
-  stopYears();
-  heading = null;
-  passing = false;
-  view.resting = false;
-  drift = 0;
-  if (view.position === 0 && by > 0 && reach[1] > 0) chooseWindow();
-  // A pull covers the same part of a distance on both sides of the orbit.
-  const pace = reach[0] < 0 ? DESCENT_SECONDS / view.outwardSeconds(innerWidth / innerHeight) : 1;
-  view.position = clamp(view.position + by * pace, ...reach);
-}
-
-canvas.addEventListener(
-  'wheel',
-  (event) => {
-    event.preventDefault();
-    if (!worldReady) return;
-    const now = performance.now();
-    if (now - lastWheel > PULL_PAUSE) reach = reachFrom(event.deltaY);
-    lastWheel = now;
-    const lines = event.deltaMode === 1 ? 30 : 1;
-    pullBy(event.deltaY * lines * 0.00016);
-    showResident();
-    showActions();
-    dirty = true;
-  },
-  { passive: false },
-);
-
-/** Way that a finger may tremble while it points at something, in pixels. */
-const TREMBLE = 6;
 /** Pause between two looks at what lies under the mouse, in milliseconds. */
 const HOVER_PAUSE = 80;
 let lastHover = -Infinity;
@@ -1579,54 +1531,39 @@ function answerAt(event: PointerEvent): void {
   dirty = true;
 }
 
-/**
- * The finger or mouse that pulls the eye up and down. Others are ignored. It pulls once it has
- * moved further than a finger trembles.
- */
-let pull: {
-  id: number;
-  from: [x: number, y: number];
-  y: number;
-  pulls: boolean;
-  reach: [number, number] | null;
-} | null = null;
-canvas.addEventListener('pointerdown', (event) => {
-  // A touch alone is enough to be free, on any way. The eye glides to a stop.
-  if (awaited || heading !== null) {
-    stopYears();
+/** Whoever moves the eye by hand ends the film, wherever it is. */
+view.camera.onChange = () => {
+  if (view.camera.isFree) {
+    // This may end the opening, which would send the eye to the hill, so it comes first.
+    if (awaited || opening.isOn) stopYears();
     heading = null;
     passing = false;
-    showActions();
+    view.resting = false;
+    drift = 0;
+    say(null);
   }
-  if (pull) return;
-  const { pointerId: id, clientX, clientY: y } = event;
-  pull = { id, from: [clientX, y], y, pulls: false, reach: null };
-  canvas.setPointerCapture(event.pointerId);
-});
-canvas.addEventListener('pointermove', (event) => {
-  if (!pull && event.pointerType === 'mouse' && run && event.timeStamp - lastHover > HOVER_PAUSE) {
+  showActions();
+  dirty = true;
+};
+bindGestures(canvas, view.camera, {
+  isReady: () => worldReady,
+  onMove: () => {
+    dirty = true;
+  },
+  onTap: answerAt,
+  // Goes to the building that somebody points at, or goes along with a person.
+  onDouble: (event) => {
+    const asked = run && worldReady ? view.ask(pointerOf(event), false)?.asked : undefined;
+    if (asked?.kind === 'walker') return view.camera.follow({ person: asked.person });
+    if (asked?.kind === 'structure') return view.camera.goTo({ structure: asked.structure });
+    return false;
+  },
+  onHover: (event) => {
+    if (!run || event.timeStamp - lastHover <= HOVER_PAUSE) return;
     lastHover = event.timeStamp;
     canvas.classList.toggle('answers', view.ask(pointerOf(event), false) !== null);
-  }
-  if (pull?.id !== event.pointerId || !worldReady || event.clientY === pull.y) return;
-  const [x, y] = pull.from;
-  pull.pulls ||= Math.hypot(event.clientX - x, event.clientY - y) >= TREMBLE;
-  if (!pull.pulls) return;
-  const by = ((pull.y - event.clientY) / innerHeight) * 0.6;
-  reach = pull.reach ??= reachFrom(by);
-  pullBy(by);
-  pull.y = event.clientY;
-  dirty = true;
-  showActions();
+  },
 });
-for (const end of ['pointerup', 'pointercancel'] as const) {
-  canvas.addEventListener(end, (event) => {
-    if (pull?.id !== event.pointerId) return;
-    const { pulls } = pull;
-    pull = null;
-    if (end === 'pointerup' && !pulls) answerAt(event);
-  });
-}
 
 /**
  * How fine the pictures are while things move. It works only for those who ask for `pace` in the

@@ -1,6 +1,7 @@
 /** Finds what a visitor points at in the picture: somebody, a stone, or a building. */
 
 import { Vector2, Vector3, type PerspectiveCamera } from 'three';
+import type { HeightProbe } from './places.ts';
 import type { Errand } from './errands.ts';
 
 export type Asked =
@@ -41,14 +42,23 @@ export interface Pointer {
 const REACH = { walker: [24, 32], sitters: [40, 48], stone: [10, 20] } as const;
 /** A building this much nearer than somebody hides them, in meters. */
 const HIDES = 1.5;
+/** Ground that rises this much over the line to somebody hides them, in meters. */
+const HILL = 1;
+/** Places on that line at which the ground is looked at. */
+const STEPS = 24;
 
 /** The nearest thing that a pointer means. People come before stones, and stones before walls. */
 export function askAt(
   camera: PerspectiveCamera,
   pointer: Pointer,
   things: readonly Answering[],
+  ground: HeightProbe = () => -Infinity,
 ): Asked | null {
   const from = camera.position;
+  const isBehindHill = (to: Vector3): boolean =>
+    Array.from({ length: STEPS - 1 }, (_, i) => from.clone().lerp(to, (i + 1) / STEPS)).some(
+      ({ x, y, z }) => ground(x, z) > y + HILL,
+    );
   const ray = new Vector3(
     (pointer.x / pointer.width) * 2 - 1,
     1 - (pointer.y / pointer.height) * 2,
@@ -61,7 +71,9 @@ export function askAt(
   for (const thing of things) {
     if (thing.asked.kind !== 'structure') continue;
     const away = awayAlong(ray, from, thing);
-    if (away !== null && away < (wall?.away ?? Infinity)) wall = { asked: thing.asked, away };
+    if (away === null || away >= (wall?.away ?? Infinity)) continue;
+    if (isBehindHill(ray.clone().multiplyScalar(away).add(from))) continue;
+    wall = { asked: thing.asked, away };
   }
   const hidden = (wall?.away ?? Infinity) + HIDES;
   let best: { asked: Asked; miss: number } | null = null;
@@ -70,7 +82,7 @@ export function askAt(
     if (asked.kind === 'structure') continue;
     const middle = new Vector3(x, y + size[1] / 2, z);
     if (middle.distanceTo(from) > hidden) continue;
-    const seen = middle.project(camera);
+    const seen = middle.clone().project(camera);
     if (seen.z > 1) continue;
     const at = new Vector2(((seen.x + 1) / 2) * pointer.width, ((1 - seen.y) / 2) * pointer.height);
     // Up close, somebody is larger than the reach of a pointer.
@@ -79,6 +91,7 @@ export function askAt(
     const reach = Math.max(REACH[asked.kind][pointer.isFinger ? 1 : 0], tall / 2);
     const miss = at.distanceTo(point) / reach + (asked.kind === 'stone' ? 1 : 0);
     if (miss - (asked.kind === 'stone' ? 1 : 0) > 1 || miss >= (best?.miss ?? Infinity)) continue;
+    if (isBehindHill(middle)) continue;
     best = { asked, miss };
   }
   return best?.asked ?? wall?.asked ?? null;

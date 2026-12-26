@@ -8,6 +8,7 @@ import { Moorings, type Berth } from './berth.ts';
 import { DECK_HEIGHT } from './objects/rafts.ts';
 import {
   indexOf,
+  liftAround,
   nearestCell,
   ride,
   RIDE_CELLS,
@@ -18,10 +19,13 @@ import {
 } from './riding.ts';
 import type { SeaState } from './sea.ts';
 import { Shelter } from './shelter.ts';
+import type { EyePose } from './stage.ts';
 import type { WorldData } from './world.ts';
 
-/** Heights between which the eye goes over from the air to a raft, in meters. */
+/** Heights between which the eye of the film goes over from the air to a raft, in meters. */
 const BOARDS = { from: 90, to: 14 };
+/** Heights of the picture between which a free eye does, in meters. */
+const HELD = { from: 60, to: 15 };
 
 /** The sea anchor stands in deep water, which is still, so it makes only this share of the motion. */
 const ANCHOR_FOLLOWS = 0.16;
@@ -102,8 +106,19 @@ export class Flotilla {
     ride(this.planes, this.riders, day, this.radius, this.fleet.front, sea);
   }
 
-  /** How far the raft under an eye is lifted, in meters. High above the town, nothing lifts it. */
-  aboard({ x, y, z }: Vector3): Vector3 {
+  /**
+   * Where an eye is that rides with the town. That of the film stands over the raft that it visits. A
+   * free one stands beside what it looks at, and rides with that, so the middle of its picture is
+   * still. High above the town, nothing lifts either.
+   */
+  aboard({ position, hand }: Pick<EyePose, 'position' | 'hand'>): Vector3 {
+    const { x, y, z } = position;
+    if (hand) {
+      const lift =
+        smoothstep(HELD.from, HELD.to, hand.size) *
+        liftAround(this.planes, this.fleet.front, hand.focus);
+      return new Vector3(x, y + lift, z);
+    }
     const steps = nearestCell(x, z, this.fleet.front);
     const share =
       this.planes[indexOf(steps) * 4 + 3] === 0 ? 0 : smoothstep(BOARDS.from, BOARDS.to, y);

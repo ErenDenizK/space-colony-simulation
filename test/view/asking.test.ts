@@ -55,6 +55,13 @@ describe('pointing at the picture', () => {
     expect(askAt(camera, at(1, 1, 10, 28, true), [walker(7, 1, 10)])).toMatchObject({ person: 7 });
   });
 
+  it('does not mean anybody behind a hill', () => {
+    const things = [house(1, 0, 0), walker(7, 1, 10)];
+    const hill = (_x: number, z: number): number => (z > 20 && z < 50 ? 12 : 0);
+    expect(askAt(camera, at(1, 1, 10), things, hill)).toBe(null);
+    expect(askAt(camera, at(1, 1, 10), things, () => 0)).toMatchObject({ person: 7 });
+  });
+
   it('does not mean somebody behind a wall', () => {
     const things = [house(1, 0, 0), walker(7, 0, -12)];
     expect(askAt(camera, at(0, 2, 0), things)).toEqual({ kind: 'structure', structure: 1 });

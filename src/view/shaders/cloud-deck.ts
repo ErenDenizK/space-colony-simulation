@@ -238,9 +238,10 @@ Cloud marchDeck(vec3 from, vec3 ray, float t0, float t1, float cosine) {
       float flat_ = LOST * (0.85 + 0.6 * smoothstep(0.2, 0.9, sine));
       vec3 lit = star * (silver * exp(-depth) + bent * exp(-0.32 * depth) + flat_ * rings * mix(0.4 + 0.72 * open, 1.0, 0.85 * along) * exp(-0.115 * depth));
       vec3 around = uStarLight * skyAt(high, sine) / PI * (0.26 + 0.75 * open) + uNight * (0.24 + 0.92 * open);
-      // Lamps shine down on the clouds below the town.
+      // Lamps shine down on the clouds below the town, and by day nobody sees that.
       vec3 to = s - townAt;
-      around += townLight * (0.4 + 0.9 * open) * (LAMPS_ON_DECK * uWindowLight + 0.9 * uGlowBoost * highAbove()) / (dot(to, to) + 9e4);
+      float dark = smoothstep(0.12, -0.08, sine);
+      around += townLight * (0.4 + 0.9 * open) * (LAMPS_ON_DECK * dark * uWindowLight + mix(0.3, 0.9, dark) * uGlowBoost * highAbove()) / (dot(to, to) + 9e4);
       // Light that comes out of a hollow has met more cloud and taken on more of its color.
       vec3 tint = pow(color, vec3(0.75 + 1.5 * (1.0 - open) + 0.7 * (1.0 - exp(-0.08 * depth))));
       last = tint * (lit + around);
