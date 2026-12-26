@@ -47,6 +47,8 @@ const browser = await chromium.launch({
 await makeObjects();
 for (const landing of LANDINGS.filter(({ planet }) => !wanted || planet === wanted)) {
   const page = await browser.newPage({ viewport: SIZE });
+  // Without a card, a busy machine takes minutes for some steps.
+  page.setDefaultTimeout(0);
   page.on('console', (message) => {
     if (message.type() !== 'error') return;
     process.exitCode = 1;

@@ -12,6 +12,11 @@ An entry is a few lines: what happened, why, and what it cost or saved. Name the
 - **Baking everything again takes two hours, and nobody had planned them.** A change to a shared file of the objects makes all of them anew. Gather such changes, and do one bake while nothing else runs.
 - **Memory was the limit, not the processor.** With a dozen browsers open, the machine ended some of them without a word, and the error only said that a page had crashed. One browser for each agent, and fewer agents that draw, would have been faster.
 
+## 2026-12-26: The first landing stood still
+
+- **Only an empty profile showed it.** A browser keeps finished programs, so whoever works on the page never waits for them. A visitor on Mars waited for nine seconds, twice. Measure a first visit with an empty profile.
+- **Waiting for the card needs an end.** The first version kept the last picture until every program was ready. A card that never says so would have hidden the planet for ever. The review asked for a last moment before anything else, and it was right.
+
 ## 2026-12-26: Sound that nobody could hear
 
 - **A guard against loud moments made everything louder.** The compressor of the browser adds gain by itself, about 5 dB with our settings, and two scenes clipped behind it. Rendering scenes to files and measuring them showed it at once. Code that can only be judged by ear needs a tool that writes numbers first.
