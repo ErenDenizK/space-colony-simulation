@@ -5,7 +5,7 @@
 
 import { make } from '../dom.ts';
 import type { Visit } from '../visit.ts';
-import { fadesBelow } from './edge.ts';
+import { fadesAtEdges } from './edge.ts';
 import { wordKey, type Page } from './pages.ts';
 
 /** Short names of the groups, for a row of small keys. */
@@ -46,7 +46,7 @@ export class WorldPage implements Page {
       this.choose();
     });
     const values = make('div', { class: 'values' }, parts.planet, parts.crew);
-    fadesBelow(values);
+    fadesAtEdges(values);
     this.node = make(
       'div',
       { class: 'world-page' },

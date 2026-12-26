@@ -82,7 +82,11 @@ export class Pane {
         duration: FADE,
         fill: 'forwards',
       });
-      fading.onfinish = () => old.remove();
+      fading.onfinish = () => {
+        old.remove();
+        // Or it would still be faded when somebody asks for it again.
+        fading.cancel();
+      };
     }
     // Somebody who changes their mind quickly gets back what is still on its way out.
     for (const fading of content.getAnimations()) fading.cancel();

@@ -9,7 +9,7 @@ import { Pane, type Origin } from '../frost/pane.ts';
 import { givesWay } from '../frost/press.ts';
 import { make, svg } from '../dom.ts';
 import type { Field, Measure } from '../play/measures.ts';
-import { fadesBelow } from './edge.ts';
+import { fadesAtEdges } from './edge.ts';
 import type { Page } from './pages.ts';
 
 export type Chapter = 'answer' | 'story' | 'readings' | 'world';
@@ -22,6 +22,8 @@ export const CHAPTER_WORDS: Record<Chapter, string> = {
 
 /** Free room at the edges of the window. */
 const EDGE = 16;
+/** Free room between the corner and the record that hangs under it. */
+const GAP = 8;
 
 export class RecordWindow {
   readonly pane: Pane;
@@ -33,6 +35,8 @@ export class RecordWindow {
   private at = { left: EDGE, top: 0 };
   /** The lowest that it may reach on its own, in pixels. A hand may pull it further. */
   private floor = innerHeight;
+  /** Whether it hangs under the corner, as long as no hand has taken it away from there. */
+  private hangs = false;
   private shown = '';
 
   constructor(calm: boolean, choose: (chapter: Chapter) => void, close: () => void) {
@@ -51,7 +55,7 @@ export class RecordWindow {
     this.content = make('div', { class: 'record-content' }, this.head, this.body);
     this.pane.node.setAttribute('role', 'dialog');
     this.pane.node.setAttribute('aria-label', 'The record');
-    fadesBelow(this.body);
+    fadesAtEdges(this.body);
     this.pane.fill(this.content);
     this.tabs.addEventListener('click', ({ target }) => {
       const { chapter } = (target as HTMLElement).dataset;
@@ -74,6 +78,7 @@ export class RecordWindow {
       head.setPointerCapture(event.pointerId);
       grip = { x: event.clientX - this.at.left, y: event.clientY - this.at.top };
       this.floor = innerHeight;
+      this.hangs = false;
     });
     head.addEventListener('pointermove', (event) => {
       if (!grip) return;
@@ -99,14 +104,23 @@ export class RecordWindow {
     this.pane.moveTo({ ...this.at, x: 0, y: 0 });
   }
 
-  /**
-   * Grows out of a key. Unless it is open already, it stands at a place of its own at first, and
-   * nothing of it reaches below `floor`.
-   */
-  open(origin: Origin, at: { left: number; top: number }, floor: number): void {
+  /** Grows out of a key of the corner, and hangs under it until a hand takes it away. */
+  openUnder(origin: Origin, corner: DOMRect): void {
     if (!this.isOpen) {
-      this.at = at;
+      this.hangs = true;
+      this.at = { left: corner.left, top: corner.bottom + GAP };
+      this.floor = innerHeight;
+    }
+    this.pane.open(origin, { ...this.at, x: 0, y: 0 });
+  }
+
+  /** Grows out of a key that stands lower, and stands above it. */
+  openOver(origin: Origin, floor: number): void {
+    if (!this.isOpen) {
+      const { width, height } = this.pane.size;
+      this.hangs = false;
       this.floor = floor;
+      this.at = { left: origin.x - width / 2, top: floor - EDGE - height };
     }
     this.pane.open(origin, { ...this.at, x: 0, y: 0 });
   }
@@ -139,11 +153,18 @@ export class RecordWindow {
     page.node.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180 });
   }
 
-  /** Follows its content when that has grown over the edge of the window. */
-  advance(seconds: number): boolean {
-    const { height } = this.pane.size;
-    const floor = Math.min(this.floor, innerHeight) - EDGE;
-    if (this.isOpen && this.at.top + height > floor && this.at.top > EDGE) this.settle();
+  /** Gives way to the corner, and to the edge of the window when its content has grown. */
+  advance(seconds: number, corner: HTMLElement): boolean {
+    if (this.isOpen && this.hangs) {
+      const top = corner.offsetTop + corner.offsetHeight + GAP;
+      if (top !== this.at.top) {
+        this.at = { ...this.at, top };
+        this.pane.moveTo({ ...this.at, x: 0, y: 0 });
+      }
+    } else if (this.isOpen) {
+      const floor = Math.min(this.floor, innerHeight) - EDGE;
+      if (this.at.top + this.pane.size.height > floor && this.at.top > EDGE) this.settle();
+    }
     return this.pane.advance(seconds);
   }
 }

@@ -134,6 +134,7 @@ class Card {
     set(this.text, hinted || subject.text);
     set(this.aside, hinted ? '' : subject.aside);
     this.node.classList.toggle('trouble', subject.isTrouble);
+    this.node.classList.toggle('running', subject.isRunning === true);
   }
 }
 
@@ -183,6 +184,8 @@ export class Ring {
         this.beads.delete(slot);
         old.pane.close();
         this.leaving.push(old);
+        // Nobody can take the pointer off a bead that is gone.
+        this.card.hint('');
       }
     for (const [slot, bead] of wanted) {
       let one = this.beads.get(slot);
@@ -201,9 +204,19 @@ export class Ring {
   }
 
   /** Puts the arc and the pane around a thing, wherever that is now. */
-  layout({ box }: Standing, taken: Box | null): void {
+  layout({ box: walls, line, isSeen }: Standing, taken: Box | null): void {
+    this.node.classList.toggle('lost', !isSeen);
+    this.node.inert = !isSeen;
+    if (!isSeen && this.isOpen) return;
+    // The line around its feet belongs to a thing as well.
+    const box = {
+      ...walls,
+      left: Math.min(walls.left, ...line.map(({ x }) => x)),
+      right: Math.max(walls.right, ...line.map(({ x }) => x)),
+    };
     const middle = { x: (box.left + box.right) / 2, y: (box.top + box.bottom) / 2 };
     const half = (box.right - box.left) / 2;
+    const tall = (box.bottom - box.top) / 2;
     const beads = [...this.beads.values()];
     const { width, height } = this.pane.size;
     const [right, bottom] = [innerWidth - EDGE, innerHeight - EDGE];
@@ -211,7 +224,9 @@ export class Ring {
     const arc = (wide: number) =>
       beads.map(({ bead, pane }) => {
         const y = (bead.slot - 2) * PITCH;
-        const x = BEAD / 2 - Math.max(REACH, wide + CLEAR + 14) * Math.sqrt(1 - (y / HALF) ** 2);
+        const round = BEAD / 2 - Math.max(REACH, wide + BEAD) * Math.sqrt(1 - (y / HALF) ** 2);
+        const isBeside = Math.abs(y) < tall + BEAD / 2 + 4;
+        const x = isBeside ? Math.min(round, -wide - GAP) : round;
         return { y, x, left: x - pane.size.width };
       });
     let ends = arc(half);
@@ -291,9 +306,11 @@ export class Ring {
     return moves;
   }
 
-  /** Puts the keyboard on its first bead. */
-  focus(): void {
-    this.node.querySelector<HTMLElement>('.bead-key')?.focus();
+  /** Puts the keyboard on its first bead. Returns whether that is there already. */
+  focus(): boolean {
+    const [first] = this.node.querySelectorAll<HTMLElement>('.bead-key');
+    first?.focus();
+    return first === document.activeElement;
   }
 
   /** The arrows go from bead to bead, and to the right into the pane. */

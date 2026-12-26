@@ -49,6 +49,8 @@ export interface Subject {
   readonly title: string;
   readonly state: string;
   readonly isTrouble: boolean;
+  /** Whether a century is being worked out. */
+  readonly isRunning?: boolean;
   readonly text: string;
   /** A second thought, more quietly. */
   readonly aside: string;
@@ -162,7 +164,8 @@ export function worldSubject(context: Context): Subject {
       title: visit.base.name,
       state: '',
       isTrouble: false,
-      text: `${visit.mainWords} …`,
+      isRunning: true,
+      text: visit.mainWords,
       aside: '',
       beads,
     };

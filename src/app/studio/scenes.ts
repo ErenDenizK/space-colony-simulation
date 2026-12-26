@@ -124,6 +124,24 @@ const DOINGS: readonly Place[] = [
     steps: [...ON_THE_HILL, { click: '[data-open="compare"]' }, { wait: 1000 }],
   },
   {
+    name: 'one-reading',
+    query: YOUNG,
+    backdrop: 'mars-young',
+    steps: [...ON_THE_HILL, { click: '[data-reading="food"]' }, { wait: 1000 }],
+  },
+  {
+    name: 'all-readings',
+    query: YOUNG,
+    backdrop: 'mars-young',
+    steps: [
+      ...ON_THE_HILL,
+      { click: '[data-reading="food"]' },
+      { wait: 500 },
+      { click: '[data-open="readings"]' },
+      { wait: 1000 },
+    ],
+  },
+  {
     name: 'open-story',
     query: town('starless', 1, 54.7),
     backdrop: 'starless-dying',
@@ -176,6 +194,22 @@ const FILMS: readonly Place[] = [
         { at: 42, step: { press: 'Escape' } },
       ],
       frames: 52,
+      every: 34,
+    },
+  },
+  {
+    name: 'film-reading',
+    query: YOUNG,
+    backdrop: 'mars-young',
+    steps: ON_THE_HILL,
+    film: {
+      // The past of one reading, then of another before the first has settled, and then none.
+      acts: [
+        { at: 1, step: { click: '[data-reading="food"]' } },
+        { at: 15, step: { click: '[data-reading="people"]' } },
+        { at: 29, step: { press: 'Escape' } },
+      ],
+      frames: 40,
       every: 34,
     },
   },

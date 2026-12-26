@@ -42,11 +42,13 @@ export class Fold {
     if (this.follows && this.spring.rests) this.spring.jump(isOpen ? 0 : this.size);
     this.isOpen = isOpen;
     this.node.inert = !isOpen;
+    this.node.hidden = false;
     this.measure();
     this.aim();
   }
 
   private measure(): void {
+    if (this.node.hidden) return;
     const size = this.side === 'width' ? this.inner.offsetWidth : this.inner.offsetHeight;
     if (size === this.size) return;
     this.size = size;
@@ -73,7 +75,8 @@ export class Fold {
   private draw(): void {
     const { style } = this.node;
     const value = Math.max(0, this.spring.value);
-    style.visibility = value === 0 ? 'hidden' : 'visible';
+    // Once it is closed, it takes no room along the other side either.
+    this.node.hidden = value === 0 && !this.isOpen;
     const isFree = this.follows && this.isOpen && this.spring.rests;
     style[this.side] = isFree ? 'auto' : `${value.toFixed(1)}px`;
     style.opacity = this.size > 0 ? Math.min(1, value / this.size).toFixed(3) : '0';

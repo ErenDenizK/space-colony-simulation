@@ -8,7 +8,7 @@ import { make } from '../dom.ts';
 import { Globe } from '../frost/globe.ts';
 import { icon, type IconName } from '../frost/icons.ts';
 import { DEED_TOOLS, SIGHTS } from '../play/tools.ts';
-import { fadesBelow } from './edge.ts';
+import { fadesAtEdges } from './edge.ts';
 import { iconOf, type Context, type PageName } from './subjects.ts';
 
 /** Something that stands in a pane. It says itself anew whenever anything has changed. */
@@ -58,7 +58,7 @@ function listPage(
   read: () => { key: string; write: () => (HTMLElement | null)[] },
 ): Page {
   const node = make('div', { class: `list ${className}` });
-  fadesBelow(node);
+  fadesAtEdges(node);
   let shown: string | null = null;
   const page = {
     node,

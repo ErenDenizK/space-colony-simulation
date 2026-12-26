@@ -1,12 +1,16 @@
-/** Lets a list fade out at its lower edge only as long as there is more below. */
-export function fadesBelow(node: HTMLElement): void {
+/** Lets a list fade out at an edge as long as there is more beyond it, instead of being cut off. */
+export function fadesAtEdges(node: HTMLElement): void {
   const look = (): void => {
-    const isShort = node.scrollTop + node.clientHeight >= node.scrollHeight - 2;
-    if (node.classList.contains('is-short') !== isShort) node.classList.toggle('is-short', isShort);
+    const hasMoreAbove = node.scrollTop > 1;
+    const hasMoreBelow = node.scrollTop + node.clientHeight < node.scrollHeight - 1;
+    for (const [name, has] of [
+      ['more-above', hasMoreAbove],
+      ['more-below', hasMoreBelow],
+    ] as const)
+      if (node.classList.contains(name) !== has) node.classList.toggle(name, has);
   };
-  node.classList.add('is-short');
+  node.classList.add('fades');
   node.addEventListener('scroll', look, { passive: true });
-  const watch = new ResizeObserver(look);
-  watch.observe(node);
+  new ResizeObserver(look).observe(node);
   new MutationObserver(look).observe(node, { childList: true, subtree: true });
 }

@@ -26,8 +26,8 @@ const circle = ({ box }: Standing, radius: number): string => {
   return `M${(x - radius).toFixed(1)} ${y.toFixed(1)}a${radius} ${radius} 0 1 0 ${2 * radius} 0a${radius} ${radius} 0 1 0 ${-2 * radius} 0Z`;
 };
 
-/** Width in pixels below which a thing gets a dot, because its line would only be a stroke. */
-const SMALL = 34;
+/** Depth in pixels below which a line on the ground is only a stroke. A dot stands there instead. */
+const FLAT = 8;
 
 /** One line on the ground that comes and goes with the class `on`. */
 class Mark {
@@ -73,13 +73,16 @@ export class Marks {
 
   /** Marks what the tool can be used on. The keys on them are there for the keyboard. */
   aim(aims: readonly Aim[]): void {
-    const isSmall = ({ standing: { box } }: Aim): boolean => box.right - box.left < SMALL;
+    const isFlat = ({ standing: { line } }: Aim): boolean => {
+      const down = line.map(({ y }) => y);
+      return Math.max(...down) - Math.min(...down) < FLAT;
+    };
     const line = aims
-      .filter((aim) => !isSmall(aim))
+      .filter((aim) => !isFlat(aim))
       .map(({ standing }) => path(standing.line))
       .join('');
     const dots = aims
-      .filter(isSmall)
+      .filter(isFlat)
       .map(({ standing: { box } }) => {
         const x = (box.left + box.right) / 2;
         return `M${x.toFixed(1)} ${(box.top - 5).toFixed(1)}h0`;

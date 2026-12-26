@@ -23,6 +23,7 @@ import './near.css';
 import type { Vector3 } from 'three';
 import { DAYS_PER_YEAR } from '../../core/colony/types.ts';
 import type { Beat } from '../beats.ts';
+import { make } from '../dom.ts';
 import { factRows } from '../facts.ts';
 import type { Origin } from '../frost/pane.ts';
 import { advancePresses } from '../frost/press.ts';
@@ -138,7 +139,7 @@ export class Near extends PlayFace {
       this.century,
       {
         showWorld: () => this.showRecord('world', '.world-key'),
-        showRecord: () => this.showRecord('story', '[data-open="story"]'),
+        showRecord: () => this.showRecord('story', '.glance [data-open="story"]'),
         goHome: () => this.goHome(),
         play: () => this.playOrPause(),
         chooseSpeed: (index) => this.chooseSpeed(index),
@@ -211,8 +212,7 @@ export class Near extends PlayFace {
 
   private makePages(): Record<Chapter, Page> {
     const { visit } = this;
-    const answer = document.createElement('div');
-    answer.className = 'answer';
+    const answer = make('div', { class: 'answer' });
     return {
       answer: {
         node: answer,
@@ -305,7 +305,10 @@ export class Near extends PlayFace {
     const { visit } = this;
     if (name === 'world') {
       this.record.pane.close();
-      this.page = { name, page: this.worldPage };
+      // The record shows the same values, so the pane gets them in a frame of its own.
+      const { worldPage } = this;
+      const node = make('div', {}, worldPage.node);
+      this.page = { name, page: { node, update: () => worldPage.update() } };
       return;
     }
     if (name === 'compare') visit.openQuestions();
@@ -381,8 +384,8 @@ export class Near extends PlayFace {
       else if (key === 'Enter' && target === canvas) {
         this.wasOpen = this.isBusy;
         this.click(innerWidth / 2, innerHeight * 0.6);
-        // The ring takes the keyboard as soon as it is there.
-        requestAnimationFrame(() => this.ring?.focus());
+        this.hand.whisperAt('', '', 0, 0);
+        this.wantsKeyboard = this.called !== null;
       } else if (key === '1' || key === '2' || key === '3') this.chooseSpeed(Number(key) - 1);
       else if (key === 'h' || key === 'H') this.goHome();
       else return;
@@ -415,7 +418,6 @@ export class Near extends PlayFace {
     const key =
       typeof from === 'string' ? this.corner.node.querySelector<HTMLElement>(from)! : from;
     const box = key.getBoundingClientRect();
-    const corner = this.corner.node.getBoundingClientRect();
     if (this.page?.name === 'world') this.closePage();
     record.chapter = chapter;
     record.show(chapter, this.chapters, this.pages[chapter]);
@@ -425,15 +427,9 @@ export class Near extends PlayFace {
       width: box.width,
       height: box.height,
     };
-    const { width, height } = record.pane.size;
-    const isInCorner = this.corner.node.contains(key);
-    record.open(
-      origin,
-      isInCorner
-        ? { left: corner.left, top: corner.bottom + 8 }
-        : { left: origin.x - width / 2, top: box.top - 12 - height },
-      isInCorner ? innerHeight : box.top,
-    );
+    if (this.corner.node.contains(key))
+      record.openUnder(origin, this.corner.node.getBoundingClientRect());
+    else record.openOver(origin, box.top);
     this.touch();
   }
 
@@ -500,6 +496,9 @@ export class Near extends PlayFace {
       this.closePage();
       this.resumes = false;
       this.chosen = other ? 'people' : null;
+      this.isAsked = false;
+      // The key that the answer came from is gone with the other future.
+      if (!other && this.record.chapter === 'answer') this.record.pane.close();
     }
     // Whoever follows a life goes to its window, and needs no ring on the way.
     if (followed && play.thing?.kind === 'person' && play.thing.person === followed.life.person) {
@@ -606,7 +605,7 @@ export class Near extends PlayFace {
     const said: Saying[] = [];
     if (!run) return said;
     if (trouble) said.push({ id: 'trouble', text: trouble });
-    if (visit.running) said.push({ id: 'running', text: `${visit.mainWords} …` });
+    if (visit.running) said.push({ id: 'running', text: visit.mainWords, isRunning: true });
     const sight = play.sight && SIGHTS.find(({ eye }) => eye === play.sight);
     if (sight)
       said.push({
@@ -668,7 +667,8 @@ export class Near extends PlayFace {
       keys: [
         {
           words: 'All readings',
-          act: () => this.showRecord('readings', '.saying-keys .word-key'),
+          open: 'readings',
+          act: () => this.showRecord('readings', '[data-open="readings"]'),
         },
       ],
     };
@@ -742,7 +742,10 @@ export class Near extends PlayFace {
     const { visit, play, ring, hand, marks } = this;
     const { camera } = visit.view.stage;
     const at = ring ? this.ringAt : null;
-    if (ring && at) {
+    if (this.called && at && !at.isSeen) {
+      // The eye has turned away from the place where somebody called.
+      this.letGo();
+    } else if (ring && at) {
       const { left, top, right, bottom } = this.corner.node.getBoundingClientRect();
       ring.layout(at, visit.run ? { left, top, right, bottom } : null);
     }
@@ -765,6 +768,8 @@ export class Near extends PlayFace {
   }
 
   private whispers = false;
+  /** Whether the ring was called by a key, and takes the keyboard as soon as it can be seen. */
+  private wantsKeyboard = false;
 
   /** Everything that the tool in the hand can be used on. */
   private aims(): Aim[] {
@@ -784,6 +789,8 @@ export class Near extends PlayFace {
     const { scale } = this.play.eye;
     if (scale !== this.scale) {
       this.scale = scale;
+      // What was opened at one of them has no place at the next.
+      if (this.visit.run && !this.visit.awaited) this.letGo();
       this.touch();
     }
     if (this.wantedDay !== null) {
@@ -794,9 +801,10 @@ export class Near extends PlayFace {
     const moves = [
       this.corner.advance(seconds),
       this.ring?.advance(seconds) ?? false,
-      this.record.advance(seconds),
+      this.record.advance(seconds, this.corner.node),
       advancePresses(seconds),
     ].includes(true);
+    if (this.wantsKeyboard && this.ring) this.wantsKeyboard = !this.ring.focus();
     if (moves || this.needsPlace) {
       this.needsPlace = false;
       this.fasten();
@@ -812,8 +820,12 @@ export class Near extends PlayFace {
   /** The picture has been drawn, so the eye may have moved. */
   override drawOver(): void {
     const { visit } = this;
-    const room = { left: 24, right: innerWidth - 24, top: 120, bottom: innerHeight - 24 };
-    this.over.draw(room, '0px');
+    const { chart } = this.over;
+    // In the town there is nothing to write over the picture, so nothing is written at all.
+    if (visit.other || visit.view.position < 0 || !chart.node.hidden) {
+      const room = { left: 24, right: innerWidth - 24, top: 120, bottom: innerHeight - 24 };
+      this.over.draw(room, '0px');
+    }
     this.futures.place(visit.view.split);
     this.fasten();
   }

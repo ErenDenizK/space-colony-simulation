@@ -123,17 +123,30 @@
   background: #fff;
 }
 
-/* What goes on below an edge fades out there, instead of being cut off. */
-.list,
-.values,
-.record-body {
+/* What goes on beyond an edge fades out there, instead of being cut off. */
+.fades {
+  --above: 0px;
+  --below: 0px;
   overflow: auto;
   scrollbar-width: none;
-  mask: linear-gradient(#000 calc(100% - 18px), rgb(0 0 0 / 0.1));
 }
 
-.is-short {
-  mask: none;
+.more-above {
+  --above: 16px;
+}
+
+.more-below {
+  --below: 20px;
+}
+
+.more-above,
+.more-below {
+  mask: linear-gradient(
+    transparent,
+    #000 var(--above),
+    #000 calc(100% - var(--below)),
+    rgb(0 0 0 / 0.08)
+  );
 }
 
 /* ---------------------------------------------------------------------------
@@ -149,6 +162,8 @@
   max-width: calc(100vw - 32px);
   overflow: hidden;
   contain: layout;
+  /* Numbers that change while somebody reads them keep their width. */
+  font-variant-numeric: tabular-nums;
   transition:
     opacity 0.24s,
     visibility 0.24s;
@@ -223,11 +238,8 @@
 }
 
 .year b {
-  display: inline-block;
-  min-width: 1.15em;
   font-weight: 560;
   color: var(--text);
-  text-align: right;
 }
 
 .speeds {
@@ -456,6 +468,38 @@
   margin-top: 7px;
 }
 
+/* While a century is worked out, its years pass along a line like the one of the corner. */
+.running p:first-of-type::after {
+  content: '';
+  display: block;
+  height: 2px;
+  margin: 8px 0 4px;
+  border-radius: 1px;
+  background:
+    linear-gradient(90deg, transparent, #fff) no-repeat 0 0 / 30% 100%,
+    rgb(255 255 255 / 0.2);
+  animation: years-pass 1.5s infinite linear;
+}
+
+@keyframes years-pass {
+  from {
+    background-position:
+      -45% 0,
+      0 0;
+  }
+  to {
+    background-position:
+      145% 0,
+      0 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .running p:first-of-type::after {
+    animation: none;
+  }
+}
+
 /* What is switched on takes one line: its name, and the key that ends it. */
 .saying.short {
   display: flex;
@@ -474,6 +518,15 @@
 /* ---------------------------------------------------------------------------
  * The ring: beads around a place, and the pane beside it
  */
+
+.ring {
+  transition: opacity 0.16s;
+}
+
+/* What it belongs to is out of the picture for a moment. */
+.ring.lost {
+  opacity: 0;
+}
 
 .ring > div:not(.pane) {
   display: contents;
@@ -688,11 +741,12 @@
 }
 
 .near .facts > div {
-  max-width: 88px;
+  max-width: 92px;
 }
 
 .near .facts dt {
   color: var(--faint);
+  white-space: nowrap;
 }
 
 .warnings:empty {
@@ -1037,6 +1091,11 @@
   bottom: -9px;
   width: 1px;
   background: var(--line);
+}
+
+/* The two futures have their own keys for this. */
+.answer p:has(> .link) {
+  display: none;
 }
 
 .near .link {
@@ -1415,7 +1474,7 @@
 
   .sights .choice-words,
   .tools .choice-words {
-    display: block;
+    grid-template-columns: 1fr;
     white-space: normal;
   }
 

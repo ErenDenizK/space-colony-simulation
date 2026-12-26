@@ -15,6 +15,13 @@ import type { Visit } from '../visit.ts';
 import { Fold } from './fold.ts';
 import type { Century } from './century.ts';
 
+export interface SayingKey {
+  readonly words: string;
+  readonly act: () => void;
+  /** The chapter of the record that it opens, if it opens one. */
+  readonly open?: string;
+}
+
 /** Something that the corner says, as long as it holds. */
 export interface Saying {
   /** The same thing said in other words keeps its place. */
@@ -22,13 +29,15 @@ export interface Saying {
   readonly icon?: IconName;
   /** Whether it is about something that the visitor holds or has switched on. */
   readonly isLit?: boolean;
+  /** Whether a century is being worked out. */
+  readonly isRunning?: boolean;
   /** When it was, if not now. */
   readonly when?: string;
   readonly text: string;
   readonly after?: string;
   /** Leads to the place that it tells of. */
   readonly go?: () => void;
-  readonly keys?: readonly { readonly words: string; readonly act: () => void }[];
+  readonly keys?: readonly SayingKey[];
 }
 
 /** What a visitor can do here. */
@@ -88,6 +97,7 @@ class SayingLine {
     ].filter((word) => word !== '');
     const spaced = words.flatMap((word, i) => (i > 0 ? [' ', word] : [word]));
     this.node.classList.toggle('lit', isLit);
+    this.node.classList.toggle('running', saying.isRunning === true);
     this.node.classList.toggle('short', isLit && keys.length === 1);
     this.node.replaceChildren(
       go
@@ -102,11 +112,11 @@ class SayingLine {
             make(
               'div',
               { class: 'saying-keys' },
-              ...keys.map(({ words: name, act }) =>
+              ...keys.map(({ words: name, act, open }) =>
                 make('button', {
                   class: 'word-key',
                   text: name,
-                  attributes: { type: 'button' },
+                  attributes: { type: 'button', ...(open ? { 'data-open': open } : {}) },
                   on: { click: act },
                 }),
               ),
@@ -273,6 +283,7 @@ export class Corner {
       const after = isPeople ? (value === '1' ? 'person' : 'people') : measure.unit.split(' ')[0]!;
       if (key.textContent !== `${before}${value} ${after}`)
         key.replaceChildren(before, make('b', { text: value }), ` ${after}`);
+      key.dataset['reading'] = measure.name;
       key.classList.toggle('alarm', measure.alarm >= 0.5);
       key.classList.toggle('chosen', measure.name === chosen);
       key.setAttribute('aria-expanded', String(measure.name === chosen));
