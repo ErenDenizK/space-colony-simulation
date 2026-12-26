@@ -5,10 +5,12 @@ import { DAYS_PER_YEAR } from '../../../core/colony/types.ts';
 import {
   amount,
   COUNTED,
+  inYears,
   lastYear,
   lastingSince,
   NOW,
   percent,
+  shared,
   SO_FAR,
   type Draft,
   type Moment,
@@ -40,12 +42,13 @@ export function readTown(moment: Moment): Draft[] {
       level: sample.morale,
       telling: 0.6,
       past: past.lineOf('mood', day, ({ morale }) => morale),
+      says: shared,
     });
   const vote = voteOn(past, day);
   if (vote)
     drafts.push({
       name: 'leaving',
-      label: 'Going home',
+      label: 'Giving up',
       ...lastingSince(vote.day, day),
       when: 'since the vote',
     });
@@ -102,13 +105,15 @@ export function readTown(moment: Moment): Draft[] {
         day,
         (on) => past.natives.on(on) / Math.max(1, past.people.on(on)),
       ),
+      says: shared,
     },
     {
       name: 'age',
       label: 'Average age',
       value: String(Math.round(past.meanAge(day))),
-      unit: 'years',
+      unit: 'years old',
       past: past.dailyLineOf('age', day, (on) => past.meanAge(on)),
+      says: inYears,
     },
   );
   const houses = past.works(day, 'house');
@@ -138,6 +143,7 @@ export function readTown(moment: Moment): Draft[] {
         when: COUNTED,
         level: sample.caution,
         past: past.lineOf('caution', day, ({ caution }) => caution),
+        says: shared,
       },
       {
         name: 'knowledge',
@@ -147,6 +153,7 @@ export function readTown(moment: Moment): Draft[] {
         when: COUNTED,
         level: sample.technology,
         past: past.lineOf('knowledge', day, ({ technology }) => technology),
+        says: shared,
       },
     );
   return drafts;

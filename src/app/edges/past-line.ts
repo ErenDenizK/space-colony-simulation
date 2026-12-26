@@ -10,11 +10,52 @@ export interface PastLook {
   readonly height: number;
   /** Day at the right end. Without it, the line ends with its last value. */
   readonly until?: number;
-  /** The value at the upper edge. Without it, the highest one of the past. */
-  readonly most?: number;
+  /** The least that the upper edge stands for, such as the whole of a share. */
+  readonly least?: number;
 }
 
 export type Past = readonly { readonly day: number; readonly value: number }[];
+
+/** Values that hardly differ look calm, and not like a mountain. As a share of their size. */
+const LEAST_SPAN = 0.2;
+
+/**
+ * What the lower and the upper edge stand for. Most values begin at nothing. Those below zero,
+ * such as a cold, have no such ground, so there the edges are what they have been.
+ */
+export function rangeOf(pasts: readonly Past[], least = 0): readonly [number, number] {
+  let low = Infinity;
+  let high = -Infinity;
+  for (const past of pasts)
+    for (const { value } of past) {
+      low = Math.min(low, value);
+      high = Math.max(high, value);
+    }
+  if (low === Infinity || low >= 0) return [0, Math.max(1e-6, least, high)];
+  const missing = Math.max(0, LEAST_SPAN * Math.max(-low, high) - (high - low)) / 2;
+  return [low - missing, high + missing];
+}
+
+/** A value between two that are known. */
+export function valueAt(past: Past, day: number): number {
+  const next = after(past, day);
+  const a = past[Math.max(0, next - 1)]!;
+  const b = past[Math.min(next, past.length - 1)]!;
+  if (b.day <= a.day || day <= a.day) return a.value;
+  return a.value + ((b.value - a.value) * (day - a.day)) / (b.day - a.day);
+}
+
+/** How many of the values are known up to a day. */
+export function after(past: Past, day: number): number {
+  let from = 0;
+  let to = past.length;
+  while (from < to) {
+    const middle = (from + to) >> 1;
+    if (past[middle]!.day <= day) from = middle + 1;
+    else to = middle;
+  }
+  return from;
+}
 
 export class PastLine {
   readonly node: SVGSVGElement;
@@ -34,24 +75,26 @@ export class PastLine {
   }
 
   /** Draws the past of a value, and beside it the same value in another future. */
-  show(past: Past, other: Past = [], look: Pick<PastLook, 'until' | 'most'> = this.look): void {
+  show(past: Past, other: Past = [], look: Pick<PastLook, 'until' | 'least'> = this.look): void {
     const { width, height } = this.look;
     const last = Math.max(1, look.until ?? past.at(-1)?.day ?? 1);
-    const most = Math.max(1e-6, look.most ?? highest(past, other));
+    // Many of them are asked for every picture, and hardly ever is there anything new.
+    const ends = [past, other].flatMap((one) => [one.length, one[0]?.value, one.at(-1)?.value]);
+    const shown = [...ends, last].join();
+    if (shown === this.drawn) return;
+    this.drawn = shown;
+    const [low, high] = rangeOf([past, other], look.least);
     const point = ({ day, value }: Past[number]): [number, number] => [
       (Math.min(day, last) / last) * (width - ROOM),
-      height - 1 - (value / most) * (height - 1 - ROOM),
+      height - 1 - ((value - low) / (high - low)) * (height - 1 - ROOM),
     ];
     const path = (values: Past): string =>
       thinned(values, width)
         .map((one, i) => `${i === 0 ? 'M' : 'L'}${point(one).map(short).join(' ')}`)
         .join('');
     const drawn = path(past);
-    const otherDrawn = path(other);
-    if (drawn + otherDrawn === this.drawn) return;
-    this.drawn = drawn + otherDrawn;
     this.line.setAttribute('d', drawn);
-    this.other.setAttribute('d', otherDrawn);
+    this.other.setAttribute('d', path(other));
     const [x, y] = point(past.at(-1) ?? { day: 0, value: 0 });
     this.ground.setAttribute('d', drawn && `${drawn}V${height}H0Z`);
     this.end.setAttribute('cx', short(x));
@@ -60,9 +103,6 @@ export class PastLine {
 }
 
 const short = (value: number): string => value.toFixed(1);
-
-const highest = (...pasts: Past[]): number =>
-  Math.max(0, ...pasts.flatMap((past) => past.map(({ value }) => value)));
 
 /** Leaves out what would fall on the same pixel anyway. */
 function thinned(past: Past, width: number): Past {

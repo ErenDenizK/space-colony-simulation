@@ -9,15 +9,18 @@ import { make } from '../dom.ts';
 import { Globe } from '../frost/globe.ts';
 import { icon } from '../frost/icons.ts';
 import type { Pane } from '../frost/pane.ts';
-import type { MeasureName } from '../play/measures.ts';
+import { Detail, type Reach } from './detail.ts';
 import { Flyout } from './flyout.ts';
+import { Glance } from './glance.ts';
 import { key, mark, say, show } from './parts.ts';
-import { ReadingKey, ReadingPast, type Shown } from './reading.ts';
+import type { ReadingKey, Shown } from './reading.ts';
 import type { Readings } from './readings.ts';
 import { EDGE, underTop, type Room } from './room.ts';
 
 /** Parts of a day after which the light on the small planet is drawn anew. */
 const HOURS = 48;
+/** Width of the line of the past under a reading, in pixels. */
+const LINE_WIDTH = 196;
 
 export class State {
   readonly pane: Pane;
@@ -32,18 +35,17 @@ export class State {
     make('p'),
     make('p', { class: 'quiet' }),
   );
-  private readonly place = make('div', { class: 'reading-keys' });
-  private readonly keys = new Map<MeasureName, ReadingKey>();
+  private readonly glance: Glance;
   private readonly allKey: HTMLButtonElement;
   private readonly past: Flyout;
-  private pastWords = new ReadingPast();
+  private readonly detail: Detail;
   private readonly all: Readings;
   /** The reading of which the past is shown. */
   private open: ReadingKey | null = null;
   private globeShows = '';
   private day = 0;
 
-  constructor(room: Room, all: Readings, openWorld: (key: HTMLElement) => void) {
+  constructor(room: Room, all: Readings, reach: Reach, openWorld: (key: HTMLElement) => void) {
     this.all = all;
     this.worldKey = key({
       class: 'world-key',
@@ -59,12 +61,14 @@ export class State {
       data: { open: 'readings' },
       act: (own) => this.toggleAll(own),
     });
+    this.glance = new Glance(room, this.allKey, (own) => this.toggle(own));
+    this.detail = new Detail(room, LINE_WIDTH, reach);
     this.past = new Flyout(room, 'below', (box) => {
       const left = Math.max(EDGE, box.left);
       return { left, top: underTop(), x: 0, y: 0 };
     });
     this.past.onClose = () => (this.open = null);
-    const row = make('div', { class: 'bar state' }, this.worldKey, this.place, this.allKey);
+    const row = make('div', { class: 'bar state' }, this.worldKey, this.glance.node, this.allKey);
     this.pane = room.pane('piece');
     this.pane.node.setAttribute('role', 'group');
     this.pane.node.setAttribute('aria-label', 'The state of the world');
@@ -103,48 +107,44 @@ export class State {
 
   /** The few readings that count now, and the past of the one that somebody has touched. */
   showReadings(glance: readonly Shown[], day: number, hasMore: boolean): void {
-    const names = new Set(glance.map(({ now }) => now.name));
-    for (const [name, one] of this.keys) {
-      if (names.has(name)) continue;
-      if (one === this.open) this.past.close();
-      one.node.remove();
-      this.keys.delete(name);
-    }
-    glance.forEach((shown, i) => {
-      let one = this.keys.get(shown.now.name);
-      if (one) one.write(shown);
-      else {
-        one = new ReadingKey(shown, (own) => this.toggle(own));
-        this.keys.set(shown.now.name, one);
-      }
-      if (this.place.children[i] !== one.node)
-        this.place.insertBefore(one.node, this.place.children[i] ?? null);
-    });
-    show(this.place, glance.length > 0);
+    this.day = day;
+    this.glance.write(glance);
     show(this.allKey, hasMore);
     this.pane.measure();
-    if (this.open) this.pastWords.write(this.open.shown, day);
-    this.day = day;
+    this.glance.settle();
+    if (!this.open) return;
+    if (this.glance.keyOf(this.open.shown.now.name)) this.detail.write(this.open.shown, day, true);
+    else this.past.close();
   }
 
   private toggle(own: ReadingKey): void {
+    if (this.all.isOpen) {
+      this.all.choose(own.shown.now.name);
+      return;
+    }
     if (this.past.isOf(own.node)) {
       this.past.close();
       return;
     }
+    // From one reading to the next, the numbers fade and the line bends.
+    this.detail.write(own.shown, this.day, this.past.isOpen);
+    this.past.open(own.node, this.detail.node);
     this.open = own;
-    // Each reading has a page of its own, so that one fades into the other.
-    this.pastWords = new ReadingPast();
-    this.pastWords.write(own.shown, this.day);
-    this.past.open(own.node, this.pastWords.node);
   }
 
   private toggleAll(own: HTMLElement): void {
-    if (this.all.isOpen) this.all.close();
-    else {
-      this.past.close();
-      this.all.open(own);
+    if (this.all.isOpen) {
+      this.all.close();
+      return;
     }
+    const name = this.open?.shown.now.name;
+    this.past.close();
+    this.all.open(own, name);
+  }
+
+  advance(seconds: number): void {
+    this.glance.advance(seconds);
+    this.detail.advance(seconds);
   }
 
   /** Closes what stands open here. Returns whether something did. */

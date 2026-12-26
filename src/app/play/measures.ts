@@ -8,13 +8,13 @@
  * town every hundred days, and say so. Some follow from the world alone. What the simulation only
  * knows of its last day, such as who is ill, is not here, and neither is what nobody knew yet.
  *
- * The readings of each field are in `measuring/`, in the order in which a visitor asks for them.
+ * What each of them reads is in `measuring/`.
  */
 
 import type { ColonyState } from '../../core/colony/types.ts';
 import type { PlanetFacts } from '../../core/planet/physics.ts';
 import { ASKS, DANGER, Alarms } from './measuring/alarms.ts';
-import { NOW, type Draft, type Moment } from './measuring/draft.ts';
+import { counted, NOW, type Draft, type Moment } from './measuring/draft.ts';
 import { Past } from './measuring/past.ts';
 import { reasonOf } from './measuring/reasons.ts';
 import { readShips } from './measuring/ships.ts';
@@ -23,78 +23,98 @@ import { readStores } from './measuring/stores.ts';
 import { readPeople, readTown } from './measuring/town.ts';
 import { readWorks } from './measuring/works.ts';
 
-export type MeasureName =
-  // Who lives here
-  | 'people'
-  | 'mood'
-  | 'leaving'
-  | 'strike'
-  | 'illness'
-  | 'births'
-  | 'deaths'
-  | 'arrivals'
-  | 'departures'
-  | 'children'
-  | 'natives'
-  | 'age'
-  | 'houses'
-  | 'council'
-  | 'caution'
-  | 'knowledge'
-  // What is in store
-  | 'food'
-  | 'water'
-  | 'oxygen'
-  | 'parts'
-  | 'electronics'
-  | 'nitrogen'
-  | 'metal'
-  // What runs
-  | 'power'
-  | 'power-made'
-  | 'power-needed'
-  | 'power-homes'
-  | 'power-greenhouses'
-  | 'power-works'
-  | 'reactors'
-  | 'solar'
-  | 'turbines'
-  | 'kites'
-  | 'wells'
-  | 'fuel'
-  | 'batteries'
-  | 'frost'
-  | 'balloons'
-  | 'rafts'
-  | 'greenhouses'
-  | 'crops'
-  | 'buildings'
-  | 'breakdowns'
-  | 'waiting'
-  | 'repairs'
-  // What the world does
-  | 'storm'
-  | 'storm-strength'
-  | 'temperature'
-  | 'wind'
-  | 'waves'
-  | 'daylight'
-  | 'pressure'
-  | 'air'
-  | 'gravity'
-  | 'radiation'
-  | 'starlight'
-  | 'day'
-  | 'year'
-  | 'ship'
-  | 'ships';
+/**
+ * Every reading, under the question that it answers, in the order in which people ask. What comes
+ * and goes, such as a storm, stands last, so that nothing else changes its place.
+ */
+export const FIELDS = {
+  /** How do they fare? */
+  people: [
+    'people',
+    'mood',
+    'births',
+    'deaths',
+    'arrivals',
+    'departures',
+    'children',
+    'age',
+    'natives',
+    'council',
+    'knowledge',
+    'caution',
+    'illness',
+    'strike',
+    'leaving',
+  ],
+  /** What keeps them alive? */
+  needs: [
+    'food',
+    'water',
+    'oxygen',
+    'nitrogen',
+    'greenhouses',
+    'houses',
+    'balloons',
+    'rafts',
+    'crops',
+    'frost',
+  ],
+  /** What works? */
+  machines: [
+    'power',
+    'buildings',
+    'power-made',
+    'power-needed',
+    'power-homes',
+    'power-greenhouses',
+    'power-works',
+    'breakdowns',
+    'waiting',
+    'repairs',
+    'parts',
+    'electronics',
+    'metal',
+    'batteries',
+    'reactors',
+    'fuel',
+    'solar',
+    'turbines',
+    'kites',
+    'wells',
+  ],
+  /** What is it like outside? */
+  outside: [
+    'temperature',
+    'wind',
+    'waves',
+    'daylight',
+    'pressure',
+    'air',
+    'gravity',
+    'radiation',
+    'starlight',
+    'day',
+    'year',
+    'ship',
+    'ships',
+    'storm',
+    'storm-strength',
+  ],
+} as const;
 
-/** What a measure is about. */
-export type Field = 'sky' | 'town' | 'stores' | 'works';
+export type Field = keyof typeof FIELDS;
+export type MeasureName = (typeof FIELDS)[Field][number];
+
+/** A number as short as it can be, and what it counts. */
+export interface Words {
+  readonly value: string;
+  readonly unit: string;
+}
+
+export type Saying = (value: number) => Words;
 
 export interface Measure {
   readonly name: MeasureName;
-  readonly field: Field;
   readonly label: string;
   /** The number alone, as short as it can be: "41", "98", "−62". A word where there is none. */
   readonly value: string;
@@ -118,6 +138,8 @@ export interface Measure {
    * numbers, not always in the unit of `value`: shares from 0 to 1, days, and kilograms.
    */
   readonly past: readonly { readonly day: number; readonly value: number }[];
+  /** Says one of these plain numbers in the words of this reading. */
+  readonly says: Saying;
 }
 
 /** What never changes about a run is found once. A changed colony is another state. */
@@ -145,28 +167,26 @@ export function measuresOn(
 ): Measure[] {
   const { past, alarms } = recordOf(state);
   const moment: Moment = { past, facts, day, clock, sample: past.sampleOn(day) };
-  const finish =
-    (field: Field) =>
-    (draft: Draft): Measure => ({
-      unit: '',
-      when: NOW,
-      level: null,
-      telling: 0,
-      past: [],
-      ...draft,
-      field,
-      alarm: alarms.on(draft.name, day),
-      why: reasonOf(draft.name, past, facts, day),
-    });
-  const sky = readSky(moment).map(finish('sky'));
+  const finish = (draft: Draft): Measure => ({
+    unit: '',
+    when: NOW,
+    level: null,
+    telling: 0,
+    past: [],
+    says: counted,
+    ...draft,
+    alarm: alarms.on(draft.name, day),
+    why: reasonOf(draft.name, past, facts, day),
+  });
+  const sky = readSky(moment).map(finish);
   // Machines run on in the record after the last person is gone, but nobody measures them.
-  if (past.people.on(day) === 0) return [finish('town')(readPeople(moment)), ...sky];
+  if (past.people.on(day) === 0) return [finish(readPeople(moment)), ...sky];
   return [
-    ...readTown(moment).map(finish('town')),
-    ...readStores(moment).map(finish('stores')),
-    ...readWorks(moment).map(finish('works')),
+    ...readTown(moment).map(finish),
+    ...readStores(moment).map(finish),
+    ...readWorks(moment).map(finish),
     ...sky,
-    ...readShips(moment).map(finish('sky')),
+    ...readShips(moment).map(finish),
   ];
 }
 

@@ -14,11 +14,14 @@ import type { MeasureName } from '../measures.ts';
 import {
   amount,
   COUNTED,
+  inKilowatts,
+  inMegawattHours,
   lasting,
   lastingSince,
   lastYear,
   NOW,
   percent,
+  shared,
   SO_FAR,
   type Draft,
   type Moment,
@@ -35,7 +38,7 @@ const powerShare = ({ powerGeneration, powerDemand }: Sample): number =>
 /** Whom the power reaches, in the order in which the town serves them. */
 const SERVED = [
   ['power-homes', 'Power for homes', ({ lifeSupport }: Sample) => lifeSupport],
-  ['power-greenhouses', 'Power for greenhouses', ({ farming }: Sample) => farming],
+  ['power-greenhouses', 'Power for crops', ({ farming }: Sample) => farming],
   ['power-works', 'Power for works', ({ industry }: Sample) => industry],
 ] as const;
 
@@ -76,6 +79,7 @@ function readPower(moment: Moment, sample: Sample): Draft[] {
       level: clamp(share, 0, 1),
       telling: 0.9,
       past: past.lineOf('power', day, (one) => Math.min(3, powerShare(one))),
+      says: shared,
     },
     {
       name: 'power-made',
@@ -84,6 +88,7 @@ function readPower(moment: Moment, sample: Sample): Draft[] {
       unit: 'kW',
       when: COUNTED,
       past: past.lineOf('power-made', day, ({ powerGeneration }) => powerGeneration),
+      says: inKilowatts,
     },
     {
       name: 'power-needed',
@@ -92,6 +97,7 @@ function readPower(moment: Moment, sample: Sample): Draft[] {
       unit: 'kW',
       when: COUNTED,
       past: past.lineOf('power-needed', day, ({ powerDemand }) => powerDemand),
+      says: inKilowatts,
     },
   ];
   for (const [name, label, read] of SERVED)
@@ -103,6 +109,7 @@ function readPower(moment: Moment, sample: Sample): Draft[] {
       when: SINCE_COUNT,
       level: read(sample),
       past: past.lineOf(name, day, read),
+      says: shared,
     });
   for (const kind of GENERATORS) {
     const source = SOURCES[kind];
@@ -115,6 +122,7 @@ function readPower(moment: Moment, sample: Sample): Draft[] {
       unit: 'kW',
       when: `${past.works(day, kind)} running now, at their best`,
       past: past.lineOf(name, day, (one) => atBest(moment, kind, one.day, one.technology)),
+      says: inKilowatts,
     });
   }
   return drafts;
@@ -132,6 +140,7 @@ export function readWorks(moment: Moment): Draft[] {
       ...lasting(fuel),
       when: 'now, in the fullest reactor',
       past: past.dailyLineOf('fuel', day, (on) => fuelDaysOn(past, on) ?? 0),
+      says: lasting,
     });
   const batteries = (on: number): number =>
     (past.works(on, 'battery-bank') * BATTERY_KILOWATT_HOURS) / 1000;
@@ -143,12 +152,13 @@ export function readWorks(moment: Moment): Draft[] {
       unit: 'MWh',
       when: `${past.works(day, 'battery-bank')} running now, at their best`,
       past: past.dailyLineOf('batteries', day, batteries),
+      says: inMegawattHours,
     });
   const frost = past.lack('warmth', day);
   if (frost)
     drafts.push({
       name: 'frost',
-      label: /cooled/.test(frost.told.text) ? 'Heat in the houses' : 'Frost in the houses',
+      label: /cooled/.test(frost.told.text) ? 'Heat indoors' : 'Frost indoors',
       ...lastingSince(frost.since, day),
       when: SO_FAR,
     });
@@ -194,6 +204,7 @@ export function readWorks(moment: Moment): Draft[] {
       unit: '% of the harvest lost',
       level: 1 - blight.share,
       past: past.dailyLineOf('crops', day, (on) => blightOn(past, on)?.share ?? 0),
+      says: shared,
     });
 
   const running = past.works(day);
@@ -202,9 +213,9 @@ export function readWorks(moment: Moment): Draft[] {
   drafts.push(
     {
       name: 'buildings',
-      label: 'Buildings and machines',
+      label: 'Running',
       value: amount(running),
-      unit: `of ${amount(standing)} work`,
+      unit: `of ${amount(standing)} machines and buildings`,
       level: running / Math.max(1, standing),
       past: past.dailyLineOf('buildings', day, (on) => past.works(on)),
     },
@@ -217,8 +228,9 @@ export function readWorks(moment: Moment): Draft[] {
     },
     {
       name: 'waiting',
-      label: 'Waiting for spare parts',
+      label: 'Waiting',
       value: amount(past.waiting.on(day)),
+      unit: 'for spare parts',
       past: past.dailyLineOf('waiting', day, (on) => past.waiting.on(on)),
     },
     {

@@ -29,7 +29,7 @@ export function readShips({ past, facts, day }: Moment): Draft[] {
         next.kind === 'flying'
           ? 'Ship lands in'
           : next.kind === 'waiting'
-            ? 'Next ship leaves in'
+            ? 'Next ship in'
             : 'Next ship',
       value:
         next.kind === 'none'

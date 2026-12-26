@@ -15,7 +15,7 @@ import {
 import type { ColonyState, Sample, Stocks } from '../../../core/colony/types.ts';
 import { clamp } from '../../../core/math.ts';
 import { foodLevel } from './alarms.ts';
-import { COUNTED, lasting, mass, percent, type Draft, type Moment } from './draft.ts';
+import { COUNTED, lasting, mass, percent, shared, type Draft, type Moment } from './draft.ts';
 import type { Past } from './past.ts';
 
 const IF_NO_MORE = `${COUNTED}, if no more came in`;
@@ -128,6 +128,7 @@ export function readStores({ past, facts, day, sample }: Moment): Draft[] {
       when: sample ? when : LANDED,
       level: sample ? clamp(level(sample, state), 0, 1) : null,
       past: past.lineOf(name, day, read, first),
+      says: say,
     });
   }
   if (!sample) return drafts;
@@ -135,12 +136,13 @@ export function readStores({ past, facts, day, sample }: Moment): Draft[] {
     const filling = fillingOf(sample.oxygenShare);
     drafts.push({
       name: 'nitrogen',
-      label: 'Nitrogen in the rooms',
+      label: 'Nitrogen indoors',
       value: percent(filling),
       unit: '% of the usual',
       when: COUNTED,
       level: filling,
       past: past.lineOf('nitrogen', day, (one) => fillingOf(one.oxygenShare), 1),
+      says: shared,
     });
   }
   const { metalShare } = sample;
@@ -153,6 +155,7 @@ export function readStores({ past, facts, day, sample }: Moment): Draft[] {
       when: 'the least so far',
       level: clamp(metalShare, 0, 1),
       past: past.lineOf('metal', day, (one) => one.metalShare ?? 1, 1),
+      says: shared,
     });
   return drafts;
 }
