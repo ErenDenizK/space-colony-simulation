@@ -1,6 +1,7 @@
 import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { freeAir } from '../../src/view/free-air.ts';
+import type { Medium } from '../../src/view/look.ts';
 import type { EyePose, HandPose } from '../../src/view/stage.ts';
 
 const LOOK = {
@@ -14,6 +15,13 @@ const LOOK = {
     fair: 0,
   },
 } as const;
+const GAS: Medium = {
+  scaleHeight: 900,
+  extinction: [1e-5, 2e-5, 4e-5],
+  albedo: [1, 1, 1],
+  forward: [0, 0, 0],
+};
+const SMOG: Medium = { ...GAS, scaleHeight: 3600, extinction: [4e-4, 5e-4, 8e-4] };
 /** From the middle of the globe to the town, in meters. */
 const DISTANCE = 38_000;
 const CENTER = new Vector3(0, -DISTANCE, 0);
@@ -41,8 +49,10 @@ function eyeAt({ arc = 0, size = 400, steep = 0.65, heading = 0, lens = 22 }): E
   };
 }
 
-const of = (eye: EyePose, star = new Vector3(0, 0.1, -1).normalize(), look: typeof LOOK = LOOK) =>
-  freeAir(eye, star, look, DISTANCE, USUAL);
+const STAR = new Vector3(0, 0.1, -1).normalize();
+
+const of = (eye: EyePose, look: typeof LOOK = LOOK, media: readonly Medium[] = [GAS]) =>
+  freeAir(eye, STAR, look, media, DISTANCE, USUAL);
 
 describe('the air before a free eye', () => {
   it('leaves an eye of the film as it was', () => {
@@ -88,8 +98,20 @@ describe('the air before a free eye', () => {
     const inside = of(eyeAt({ size: 1200 }));
     expect(inside.opening).toBeGreaterThan(1.1 * 1200 * 0.8);
     expect(of(eyeAt({ size: 300 })).opening).toBe(0);
-    const aloft = of(eyeAt({ size: 1200 }), undefined, { ...LOOK, cloudWorld: true as never });
+    const aloft = of(eyeAt({ size: 1200 }), { ...LOOK, cloudWorld: true as never });
     expect(aloft.opening).toBe(0);
+  });
+
+  it('sees the land through smog, and the smog from far out', () => {
+    const seen = (size: number): number => {
+      const eye = eyeAt({ size });
+      const way = eye.focus - of(eye, LOOK, [SMOG]).skipped;
+      return 5e-4 * way;
+    };
+    expect(seen(300)).toBeCloseTo((5e-4 * 150) / Math.tan(Math.PI / 10), 2);
+    expect(seen(2000)).toBeLessThan(1.3);
+    expect(seen(3000)).toBeLessThan(seen(5000));
+    expect(seen(20_000)).toBeGreaterThan(10);
   });
 
   it('takes over from the film without a jump', () => {

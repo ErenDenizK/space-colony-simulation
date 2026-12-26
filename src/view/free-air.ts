@@ -10,7 +10,7 @@
 
 import { Vector3 } from 'three';
 import { clamp, lerp, smoothstep } from '../core/math.ts';
-import type { Look } from './look.ts';
+import type { Look, Medium } from './look.ts';
 import type { EyePose } from './stage.ts';
 
 export interface FreeAir {
@@ -33,10 +33,12 @@ export interface FreeAir {
 }
 
 const TOWN_UP = new Vector3(0, 1, 0);
-/** Heights of the picture, in meters, between which the clouds open for whoever comes nearer. */
+/** Heights of the picture, in meters, between which clouds and smog open for whoever comes nearer. */
 const OPENS = { from: 12_000, to: 2_000 };
 /** Radius of the whole opening in heights of the picture. The corners lie at 0.94 of them. */
 const OPEN_WIDE = 0.95;
+/** Optical depth, along the line of sight, behind which land is still told apart from sky. */
+const CLEAR_DEPTH = 0.9;
 /** Angles of the upper edge of the picture to the horizon in which the bright sky comes in. */
 const SKY_SHOWS = { from: 0.25, to: -0.2 };
 /** What `toward` counts as where no sky is in the picture: the star stands to the side. */
@@ -56,6 +58,28 @@ function levelCosine(a: Vector3, b: Vector3, up: Vector3): number {
 }
 
 /**
+ * The longest way to the ground through which an eye still sees something, in meters, for a line of
+ * sight that falls by `sine` per meter.
+ */
+function clearWay(media: readonly Medium[], sine: number): number {
+  const depthTo = (way: number): number =>
+    media.reduce(
+      (sum, { extinction, scaleHeight }) =>
+        sum - (extinction[1] * scaleHeight * Math.expm1((-way * sine) / scaleHeight)) / sine,
+      0,
+    );
+  let [near, far] = [0, 1e5];
+  if (depthTo(far) <= CLEAR_DEPTH) return Infinity;
+  for (let i = 0; i < 24; i += 1) {
+    const middle = (near + far) / 2;
+    if (depthTo(middle) > CLEAR_DEPTH) far = middle;
+    else near = middle;
+  }
+  return near;
+}
+
+/**
+ * @param media The gas and the haze of this day.
  * @param usualLens Field of view of the film for this shape of the picture, in degrees.
  * @param distance From the middle of the globe to the town, in meters.
  */
@@ -63,6 +87,7 @@ export function freeAir(
   { position, target, fieldOfView, focus, hand }: EyePose,
   star: Vector3,
   { cloud, cloudWorld }: Pick<Look, 'cloud' | 'cloudWorld'>,
+  media: readonly Medium[],
   distance: number,
   usualLens: number,
 ): FreeAir {
@@ -80,18 +105,22 @@ export function freeAir(
   if (!hand) return film;
   // Right after the film, the lens is still that of the film. So this follows the lens itself.
   const closer = Math.min(1, Math.tan(half(fieldOfView)) / Math.tan(half(usualLens)));
-  const skipped = focus * (1 - closer);
+  const share = hand.share ?? 1;
+  const near =
+    (1 - smoothstep(Math.log(OPENS.to), Math.log(OPENS.from), Math.log(Math.max(hand.size, 1)))) *
+    share;
+  // Under thick smog or in a storm, nothing would be left of the land long before the clouds begin.
+  const usualWay = focus * closer;
+  const clear = clearWay(media, clamp(-look.dot(hand.up), 0.2, 1));
+  const skipped = focus - usualWay * Math.pow(Math.min(1, clear / usualWay), near);
   const center = new Vector3(0, -distance, 0);
   const altitude = position.clone().addScaledVector(look, skipped).distanceTo(center) - distance;
   // With a deck of clouds for ground, a hole in it would lead nowhere.
   const above = cloudWorld ? 0 : smoothstep(0.7 * cloud.base, cloud.base, altitude);
-  const near =
-    1 - smoothstep(Math.log(OPENS.to), Math.log(OPENS.from), Math.log(Math.max(hand.size, 1)));
   const edge = Math.asin(clamp(-look.dot(hand.up), -1, 1)) - half(fieldOfView);
   const sky = 1 - smoothstep(SKY_SHOWS.to, SKY_SHOWS.from, edge);
   const toward = lerp(ASIDE, levelCosine(look, star, hand.up), sky * TURNED);
-  const share = hand.share ?? 1;
-  const opened = above * near * share;
+  const opened = above * near;
   return {
     up: film.up.clone().lerp(hand.up, share).normalize(),
     altitude: lerp(film.altitude, altitude, share),

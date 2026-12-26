@@ -1677,7 +1677,9 @@ export class Stage {
   private airOf(eye: EyePose): FreeAir {
     const { shared, starDirection, camera } = this;
     const { look, frame } = this.world!;
-    const air = freeAir(eye, starDirection, look, frame.distance, fieldOfViewFor(camera.aspect));
+    const media = [look.gas, this.airOver(this.town).haze];
+    const usual = fieldOfViewFor(camera.aspect);
+    const air = freeAir(eye, starDirection, look, media, frame.distance, usual);
     (shared.uFree!.value as Vector4).set(air.closer, air.skipped, air.ground, eye.hand ? 1 : 0);
     (shared.uFreeUp!.value as Vector3).copy(air.up);
     const opening = shared.uOpening!.value as Vector4;

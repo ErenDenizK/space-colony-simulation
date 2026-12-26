@@ -45,7 +45,7 @@ The eye keeps 1.6 m above the ground, the heap, and the decks, and rises over a 
 `free-air.ts` turns the pose into a few numbers for `Stage.adapt` and the shaders. Without a `hand` in the pose, they are those of the film.
 
 - **The light is that of the place in the picture.** Its own hour, and not that of the town, sets the exposure, the stars, and the colors of a low sky. The exposure depends on the pose alone. Over a town it does not change as the eye turns. In a street, where the sky is in view, it closes a little toward a low star.
-- **The lens brings no additional air.** All ways through the air begin where the usual lens would stand (`uFree.y`), so haze and storms lie over a picture of 400 m as they did before.
+- **The lens brings no additional air.** All ways through the air begin where the usual lens would stand (`uFree.y`), so haze and storms lie over a picture of 400 m as they did before. Where smog or a storm would hide the land, they begin nearer still, by the same steps by which clouds open.
 - **Clouds open.** From pictures 12 km high down to 2 km, a hole grows in the clouds and the ice above them, around the line of sight. Only the picture opens: the ground keeps the shade of the clouds. Below them they close again, and over a deck of clouds they never open.
 - **Low fog and dust** count from the ground that the eye sees, also on the other side of the globe. The steps through them begin right above them.
 - **The sea** freezes and heaves as at the latitude in the picture. Beyond the map of the coast, waves reach only the beaches that face them. Far around the globe, their patterns are laid out along the arc.
