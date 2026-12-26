@@ -30,6 +30,8 @@ const server = await createServer({
   appType: 'custom',
   logLevel: 'error',
 });
+// Listing the meshes can take minutes on a busy machine, and `ssrLoadModule` gives up after one.
+await server.environments.ssr.transformRequest('virtual:objects');
 const scenes = (await server.ssrLoadModule('/tools/listen/scenes.ts')) as {
   sceneOf: typeof sceneOf;
   STEP_SECONDS: number;
