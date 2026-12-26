@@ -10,6 +10,7 @@
 
 import { Vector3 } from 'three';
 import { clamp, lerp, smoothstep } from '../core/math.ts';
+import { CLEAR_AIR } from './cloud-deck.ts';
 import type { Look, Medium } from './look.ts';
 import type { EyePose } from './stage.ts';
 
