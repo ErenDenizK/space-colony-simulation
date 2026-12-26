@@ -200,7 +200,7 @@ Middle middleOf(vec2 at, float texel, float sag, float coarse, float yard) {
     float out_ = smoothstep(-soft, soft, top);
     float keep = resolves(uMiddleSize.z * 0.5, texel);
     m.rock = mix(smoothstep(-0.12, 0.3, thin * 0.7 - 0.05), out_ * (1.0 - 0.85 * gap), keep);
-    m.height += keep * out_ * max(top, 0.0) * mix(1.0 - gap * mix(0.12, 0.5, both.x * both.x), 0.3, powder);
+    m.height += keep * out_ * max(top, 0.0) * mix(1.0 - gap * mix(0.12, 0.5, both.x * both.x), 0.08, powder);
     m.tone = keep * m.rock * ((plate.lot.y - 0.5) * 0.6 + broken * (piece.lot.y - 0.5) * 0.35 + 0.5 * sheet - 0.2);
   }
 
@@ -222,7 +222,7 @@ Middle middleOf(vec2 at, float texel, float sag, float coarse, float yard) {
       float edge = plateAt(bent, uMiddleSize.y, 97).edge;
       float trough = exp(-edge * edge / mix(0.2, 0.9, powder));
       float bank = exp(-(edge - 1.05) * (edge - 1.05) / 0.3);
-      m.height += field * uMiddle.z * resolves(1.0, texel) * (0.09 * bank - 0.2 * trough);
+      m.height += field * uMiddle.z * resolves(1.0, texel) * (0.07 * bank - 0.17 * trough);
       m.gravel = max(m.gravel, 0.8 * field * trough * resolves(0.7, texel));
     }
   }
@@ -288,7 +288,8 @@ Middle middleOf(vec2 at, float texel, float sag, float coarse, float yard) {
     float lies = smoothstep(-0.12, 0.16, deep);
     float keep = resolves(size * 0.4, texel);
     float high = lies * mix(0.25, 1.0, crest);
-    m.height += keep * high * size * 0.07 * (ridge - 0.33);
+    // In the trough between two of them, both have the same height.
+    m.height += keep * size * 0.07 * (high * ridge - 0.2 * lies);
     pit *= 1.0 - lies;
     m.sand = clamp(lies * mix(0.6, smoothstep(0.0, 0.35, ridge * crest + 0.3 * lies), keep), 0.0, 1.0) * (1.0 - m.rock);
   }

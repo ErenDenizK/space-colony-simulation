@@ -179,6 +179,12 @@ A calibration factor multiplies a general relation so that a real planet comes o
 | Ripples | In pockets of loose sand, 10 to 15 times as long as high. Between the pockets the ground is flat | On Earth it is [15 to 20 times][ripple-index] (search excerpt, not opened). Ours are a little higher, or nobody would see them. The pockets are invented |
 | Thin snow | It fills hollows up to one level. The troughs of the ripples fill first | Theoretical form, depth of the hollows invented |
 | Foot of the soil heap | 0.15 of its height where the steep part ends, and it runs out over about half of that height | Form of old slopes from memory, numbers invented |
+| Rock on open ground | Plates look out on up to 30% of the land where wind can lift grains, 16% where much sand moves, 14% where it rains, and nowhere without air | The causes are theoretical, the shares invented. Without air, impacts have ground rock to dust many meters deep |
+| Width of a plate | About 3.4 m, and some have broken on into pieces of 1.2 m. They lie in sheets of 22 cm | Invented |
+| Ridges of sand | Across the wind, on 20 to 50% of the land. As far apart as the smallest dune: about 53 grains, times the density of a grain over that of the air, within 2.4 and 9 m | The law is by [Claudin and Andreotti 2006][dune-law] (abstract), its factor from memory. On Mars, ridges are mostly [30 to 60 m apart][ridges] (search excerpt), so ours are the small ones |
+| Nets over ice in the ground | 4.3 m wide, with troughs up to 17 cm deep. Only where water ice is near the surface and there are seasons | Measured on Mars by the Phoenix lander, after a [search excerpt][nets] about the landing site (not opened) |
+| Craters of the size of a room | Radius 0.5 to 12 m, twice as wide means a quarter as many. None below air of more than about 0.03 bar. Where wind blows, sand fills them | Theoretical form, numbers invented |
+| Beds of rain on open land | 1.3 to 3.2 m wide and 24 cm deep, with gravel | Invented |
 | Steepest ground with loose rock | 37°, a height of 0.75 of the distance | Estimated from the slope at which loose rock comes to rest, from memory |
 | Water on the ground | It stands where the ground rises less than 3.5%, and up to 10% in ruts and prints. Steeper ground shows wet streaks | Invented |
 | Where puddles lie | In few hollows of 40 to 70 m, most of them in the low parts of the land, and along ways. After rain they cover 2 to 4% of the ground | Invented |
@@ -644,6 +650,9 @@ The table shows, for each planet, how many colonies survive, their size, their c
 [drift-cube]: https://www.jstage.jst.go.jp/article/jsse1986/15/4/15_4_283/_article/-char/en
 [trails]: https://doi.org/10.1038/40353
 [ripple-index]: https://personal.math.ubc.ca/~njb/Research/ripples.pdf
+[dune-law]: https://arxiv.org/abs/cond-mat/0603656
+[ridges]: https://hirise.lpl.arizona.edu/ESP_038227_2020
+[nets]: https://hirise.lpl.arizona.edu/PSP_008301_2480
 [repose]: https://en.wikipedia.org/wiki/Angle_of_repose
 [fillets]: https://arxiv.org/abs/2109.00052
 [layers]: https://pmc.ncbi.nlm.nih.gov/articles/PMC11918532/

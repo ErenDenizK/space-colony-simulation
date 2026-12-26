@@ -49,7 +49,7 @@ export function middleLand(
       liquid === 'methane'
         ? 0
         : smoothstep(0.1, 0.3, frozen) * (1 - 0.6 * snow) * (air.pressureBar > 1e-3 ? 1 : 0),
-    netMeters: 6,
+    netMeters: 4.3,
     pits: 1 - smoothstep(-4, -1.5, Math.log10(Math.max(air.pressureBar, 1e-12))),
     plateMeters: 3.4,
     rounded: smoothstep(0.15, 0.4, wet),

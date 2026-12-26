@@ -329,7 +329,7 @@ void main() {
     // Rock is not smooth. Its thinnest layers end in low steps, and sand has pitted them.
     float t = 5.0 * (0.7 * middle.r + 0.3 * wide.a);
     float etched = 0.06 * smoothstep(0.4, 0.75, wide.b) * ((floor(t) + smoothstep(0.75, 1.0, fract(t))) / 5.0 - 0.5) * shows(0.25) + (fine.g - 0.5) * 0.012 * shows(0.1);
-    height = mix(height, 0.25 * height + etched, wider.rock * free);
+    height = mix(height, 0.25 * height + etched, wider.rock * free * (1.0 - powder));
   }
   height += wider.height * free;
   if (abs(wider.stone) > abs(stone)) stone = wider.stone * free;

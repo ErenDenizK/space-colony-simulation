@@ -4,6 +4,11 @@ Surprises worth remembering, newest first. The [guide](guide.md#learning-as-we-g
 
 An entry is a few lines: what happened, why, and what it cost or saved. Name the model and effort when they mattered.
 
+## 2026-12-26: The land between grain and hill
+
+- **A sketch in a minute decided the design.** Plates, ridges, and craters were drawn on an empty plain from five heights with the real shaders, before anything was wired into the page. Six rounds took one hour. One picture of the town takes four to ten minutes when the machine is shared.
+- **A dotted line is a jump.** Three times, a crack or a ledge broke up into dots. Each time, the two sides computed a different height for the same line. Both sides now use the mean of both plates.
+
 ## 2026-12-25: What stands on the ground
 
 - **White scraps were a sampling fault.** Puddles far away looked like torn paper, and the first idea was to draw fewer. The rule set a hard limit on noise that was finer than the steps of the map, so every outline became a stair. A port of the formula to a script showed it in a minute, and counted the water as well: 8 to 15% of the ground instead of 2 to 4%. Before changing a rule, look at it at the size of the grid that carries it.
