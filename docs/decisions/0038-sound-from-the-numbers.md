@@ -41,6 +41,6 @@ sound.hear(() => view.heard()); // after each picture, or on any timer
 ## Consequences
 
 - **Nobody has listened to it.** Levels, spectra, clipping, and clicks were checked as numbers and pictures, from files that `tools/listen.ts` writes. Whether it sounds good is open until somebody hears it.
-- `node tools/listen.ts <folder> tools/listen.json` renders six scenes to files, without a loudspeaker. Five of them lie between -16.3 and -18.7 LUFS, and none reaches full scale. In the sixth, the power fails.
+- `node tools/listen.ts <folder> tools/listen.json` renders six scenes to files, without a loudspeaker. Five of them lie between -15.9 and -18.7 LUFS, and none reaches full scale. In the sixth, the power fails.
 - The class has run in Chromium with its worker, from a click to a hidden page and back. Other browsers and phones were not tried.
 - There is no music. A very quiet bed of tones is possible, for example from the hum of the town itself, but it would no longer come from the world. It is not proposed for now.
