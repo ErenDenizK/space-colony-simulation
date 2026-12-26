@@ -7,6 +7,7 @@
 
 import { DAYS_PER_YEAR, type ColonyState, type Person } from '../core/colony/types.ts';
 import { clamp } from '../core/math.ts';
+import { inFrame, ON_WATCH, type Watch } from './aloft.ts';
 import { placeOnHeap, standingBack, type Ground, type Lookout } from './lookout.ts';
 import type { Movement } from './objects/motions.ts';
 import type { Placement } from './settlement.ts';
@@ -110,16 +111,50 @@ export function pennantAt(
   return { variant: 0, motion: { name: 'fly', share: seconds * waves } };
 }
 
+/** Who sits on a bench just now, and what the wind does beside it. */
+interface Company {
+  sitters: readonly number[];
+  pennant: Pennant;
+  wind: number;
+}
+
+type Spot = Pick<Placement, 'x' | 'y' | 'z'>;
+
+/** A bench with those who sit on it, who all look in one direction. */
+function bench(
+  middle: Spot,
+  heading: number,
+  variant: number,
+  sitters: readonly number[],
+  thing: Pick<Placement, 'structure' | 'scale' | 'dug'>,
+): Placement[] {
+  return [
+    { ...thing, ...middle, heading, kind: 'bench', variant },
+    ...sitters.map((look): Placement => {
+      const [left, forward] = SEATS[look]!;
+      return {
+        ...thing,
+        // They sit on the bench, and not on the ground below them.
+        x: middle.x + Math.cos(heading) * left + Math.sin(heading) * forward,
+        y: middle.y,
+        z: middle.z - Math.sin(heading) * left + Math.cos(heading) * forward,
+        heading,
+        kind: 'sitter',
+        variant: look,
+      };
+    }),
+  ];
+}
+
 /** The bench, those who sit on it, and the pennant, on a heap of this size. */
 export function benchOn(
   lookout: Lookout,
   scale: number,
   ground: Ground,
-  { sitters, pennant, wind }: { sitters: readonly number[]; pennant: Pennant; wind: number },
+  { sitters, pennant, wind }: Company,
 ): Placement[] {
   const back = standingBack(lookout, scale) - BENCH.ahead;
   if (back + BENCH.ahead < ROOM) return [];
-  const { heading } = lookout;
   const middle = placeOnHeap(lookout, scale, BENCH.right, back, ground);
   const mast = placeOnHeap(
     lookout,
@@ -130,20 +165,21 @@ export function benchOn(
   );
   const thing = { structure: null, scale: 1, dug: true };
   return [
-    { ...thing, ...middle, heading, kind: 'bench', variant: 0 },
+    ...bench(middle, lookout.heading, 0, sitters, thing),
     { ...thing, ...mast, heading: wind, kind: 'pennant', ...pennant },
-    ...sitters.map((variant): Placement => {
-      const [left, forward] = SEATS[variant]!;
-      return {
-        ...thing,
-        // They sit on the bench, and not on the ground below them.
-        x: middle.x + Math.cos(heading) * left + Math.sin(heading) * forward,
-        y: middle.y,
-        z: middle.z - Math.sin(heading) * left + Math.cos(heading) * forward,
-        heading,
-        kind: 'sitter',
-        variant,
-      };
-    }),
+  ];
+}
+
+/** The same on the watch of a floating town. */
+export function benchAloft({ deck }: Watch, { sitters, pennant, wind }: Company): Placement[] {
+  const at = ({ right, ahead }: { right: number; ahead: number }): Spot => {
+    const { x, z } = inFrame(deck.heading, right, ahead);
+    return { x: deck.x + x, y: deck.y, z: deck.z + z };
+  };
+  const thing = { structure: null, scale: 1 };
+  return [
+    // It stands on feet that suit a deck, and looks back at the town.
+    ...bench(at(ON_WATCH.bench), deck.heading + Math.PI, 2, sitters, thing),
+    { ...thing, ...at(ON_WATCH.pennant), heading: wind, kind: 'pennant', ...pennant },
   ];
 }

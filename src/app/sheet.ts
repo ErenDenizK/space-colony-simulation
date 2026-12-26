@@ -158,10 +158,7 @@ export class Sheet implements Face {
     );
     this.over = new Over(visit);
     this.build();
-    takeHands(visit, () => {
-      this.showResident();
-      this.showActions();
-    });
+    takeHands(visit);
   }
 
   private build(): void {
@@ -421,12 +418,12 @@ export class Sheet implements Face {
       write(this.residentLife, resident.text);
     }
     this.smallWords.textContent =
-      answer?.text ?? (visit.view.position > 0.77 ? residentName.textContent : this.timeline.words);
+      answer?.text ?? (visit.nearness > 0.5 ? residentName.textContent : this.timeline.words);
   }
 
   showAnswer(): void {
-    const { answer, view } = this.visit;
-    const near = view.position > 0.77 ? 1 : 0;
+    const { answer } = this.visit;
+    const near = this.visit.nearness > 0.5 ? 1 : 0;
     if (answer) this.heads[near].append(this.answerLine);
     this.answerLine.textContent = answer?.text ?? '';
     this.planetSummary.hidden = answer !== null && near === 0;
@@ -532,4 +529,7 @@ export class Sheet implements Face {
     };
     this.over.draw(room, `${bottom * 100}%`);
   }
+
+  /** Everything on the sheet stands still while the eye moves. */
+  placeOver(): void {}
 }

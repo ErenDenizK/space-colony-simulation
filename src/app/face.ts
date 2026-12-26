@@ -55,4 +55,6 @@ export interface Face {
   follow(now: number): void;
   /** Draws what stands over the picture, after it was drawn. */
   drawOver(): void;
+  /** Puts what stands beside a thing in its place, after every picture, or it would trail behind. */
+  placeOver(now: number): void;
 }

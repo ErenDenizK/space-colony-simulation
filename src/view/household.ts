@@ -6,7 +6,13 @@
  * to them stand or sit beside them.
  */
 
-import { DAYS_PER_YEAR, type ColonyState, type Person, type Sample } from '../core/colony/types.ts';
+import {
+  DAYS_PER_YEAR,
+  type ColonyState,
+  type Occupation,
+  type Person,
+  type Sample,
+} from '../core/colony/types.ts';
 import type { Stand } from './objects/manifest.ts';
 import { DYES, type Pose, type Resident } from './objects/people.ts';
 
@@ -72,11 +78,11 @@ export function poseOf(
   place: { first: boolean; company: boolean; tasks: readonly Stand['task'][] },
   life: Weather,
   ageYears: number,
+  trade: Occupation | null,
 ): Pose {
   if (life.cold || life.fortune === 'empty') return 'cold';
   if (place.first && ageYears > 9 && person.id % 3 !== 1) {
-    const isGreen =
-      person.occupation === null || person.occupation === 'grower' || person.id % 2 === 0;
+    const isGreen = trade === null || trade === 'grower' || person.id % 2 === 0;
     const work: Pose[] = isGreen ? ['watering', 'working'] : ['working', 'watering'];
     const doable = work.find((pose) => place.tasks.includes(TASKS[pose]));
     if (doable) return doable;

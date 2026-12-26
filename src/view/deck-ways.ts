@@ -2,13 +2,14 @@
  * Where people walk in a town at sea: from each door to the middle of its raft, and over the
  * bridges to the first raft.
  *
- * Buildings leave a cross free in the middle of a deck and a way along its rail. Every corner below
- * is shared by all who pass it, so ways that meet are one.
+ * On each deck, all ways meet in one place near its middle. They lead around what stands there, and
+ * everybody who passes a gate takes the same way, so ways that meet are one.
  */
 
 import { neighbors, placeOf } from '../core/colony/honeycomb.ts';
 import type { Structure } from '../core/colony/types.ts';
-import { isOnAvenue, VIEW_TURN, type RaftLife } from './afloat.ts';
+import type { RaftLife, Stands } from './afloat.ts';
+import { DeckMap, type Flat, type Spot } from './deck-layout.ts';
 import { doorstepOf } from './doors.ts';
 import { GAP, PITCH, placeOfCell, RAFT_HALF } from './honeycomb.ts';
 import { DECK_HEIGHT } from './objects/rafts.ts';
@@ -17,37 +18,45 @@ import { nearestCell } from './riding.ts';
 import type { Placement } from './settlement.ts';
 import { keepWays } from './ways.ts';
 
-type Flat = readonly [right: number, ahead: number];
-
-const MIDDLE: Flat = [0, 0];
 /** From the middle of a side to where people turn along the rail, in meters. */
 const INSIDE = 2.4;
-/** The four ends of the cross, in meters from the middle. */
-const ENDS = { ahead: [0, 18.6], behind: [0, -18.6], right: [18.8, 0], left: [-18.8, 0] } as const;
 
-/** Turns a place on a raft of the avenue, whose homes stand along the view of the visitor. */
-const onAvenue = (right: number, ahead: number): Flat => {
-  const [s, c] = [Math.sin(VIEW_TURN), Math.cos(VIEW_TURN)];
-  return [right * c + ahead * s, ahead * c - right * s];
-};
-const [FAR, NEAR, BESIDE] = [onAvenue(0, 17.4), onAvenue(0, -17.4), 5] as const;
+/** The ways of one raft: from each gate, and from any door, to where they all meet. */
+class RaftWays {
+  private readonly map: DeckMap;
+  private readonly legs = new Map<number, Flat[]>();
 
-/** How to get from the gate in the middle of a side to the middle of the raft. */
-function fromGate(side: number, cell: number): Flat[] {
-  const angle = (side * Math.PI) / 3;
-  const at = (out: number): Flat => [Math.sin(angle) * out, Math.cos(angle) * out];
-  const ends = isOnAvenue(cell)
-    ? [FAR, FAR, at(BESIDE), NEAR, NEAR, at(BESIDE)]
-    : [ENDS.ahead, ENDS.right, ENDS.right, ENDS.behind, ENDS.left, ENDS.left];
-  return [at(PITCH / 2), at(RAFT_HALF - INSIDE), ends[side]!];
-}
+  constructor(spots: readonly Spot[]) {
+    this.map = new DeckMap(spots);
+  }
 
-/** The way over a raft from one gate to another. */
-function across(from: number, to: number, cell: number): Flat[] {
-  const [come, go] = [fromGate(from, cell), fromGate(to, cell).toReversed()];
-  const [end, begins] = [come.at(-1)!, go[0]!];
-  // Two gates on the same side of the deck need no way through its middle.
-  return end === begins ? [...come, ...go.slice(1)] : [...come, MIDDLE, ...go];
+  /** From the middle of the bridge at a side to the middle of the raft. */
+  fromGate(side: number): Flat[] {
+    const known = this.legs.get(side);
+    if (known) return known;
+    const angle = (side * Math.PI) / 3;
+    const at = (out: number): Flat => [Math.sin(angle) * out, Math.cos(angle) * out];
+    const gate = at(RAFT_HALF - INSIDE);
+    const leg = [at(PITCH / 2), at(RAFT_HALF - 0.4), gate, ...this.map.toHub(...gate).slice(1)];
+    this.legs.set(side, leg);
+    return leg;
+  }
+
+  fromDoor(right: number, ahead: number): Flat[] {
+    return this.map.toHub(right, ahead);
+  }
+
+  /** From one gate to another. Whoever would only turn around in the middle leaves that part out. */
+  across(from: number, to: number): Flat[] {
+    const [come, go] = [this.fromGate(from), this.fromGate(to)];
+    let shared = 0;
+    const isSame = (i: number): boolean => {
+      const [a, b] = [come.at(-1 - i), go.at(-1 - i)];
+      return a !== undefined && b !== undefined && a[0] === b[0] && a[1] === b[1];
+    };
+    while (isSame(shared + 1)) shared += 1;
+    return [...come.slice(0, come.length - shared), ...go.slice(0, -1 - shared).toReversed()];
+  }
 }
 
 /** For each cell, the side through which people leave it for the first raft, by the shortest way. */
@@ -72,11 +81,26 @@ export function planDeckWays(
   placements: readonly Placement[],
   structures: readonly Structure[],
   rafts: readonly RaftLife[],
+  stands: Stands,
   front: number,
 ): WornPath[] {
   const [s, c] = [Math.sin(front), Math.cos(front)];
   const raftOf = new Map(rafts.map((raft) => [raft.id, raft]));
   const outBy = wayHome(rafts.map(({ cell }) => cell));
+
+  // One deck for each cell, with everything that ever stands there.
+  const ways = new Map<number, RaftWays>();
+  const waysOf = (cell: number): RaftWays => {
+    const known = ways.get(cell);
+    if (known) return known;
+    const spots = rafts
+      .filter((raft) => raft.cell === cell)
+      .flatMap(({ id }) => stands.get(id) ?? [])
+      .map(({ spot }) => spot);
+    const made = new RaftWays(spots);
+    ways.set(cell, made);
+    return made;
+  };
 
   const paths: WornPath[] = [];
   placements.forEach((p, row) => {
@@ -92,29 +116,21 @@ export function planDeckWays(
       for (const [right, ahead] of line)
         points.push(x + right * c + ahead * s, z + ahead * c - right * s);
     };
-    // From the step in front of the door to the nearest arm of the cross.
     const [dx, dz] = [doorX - raft.x, doorZ - raft.z];
-    const [right, ahead] = [dx * c - dz * s, dx * s + dz * c];
     let { cell } = raft;
-    if (isOnAvenue(cell)) {
-      const side = Math.sign(right * Math.cos(VIEW_TURN) - ahead * Math.sin(VIEW_TURN));
-      add(cell, [onAvenue(side * 20.6, 0), onAvenue(side * BESIDE, 0)]);
-    } else if (Math.abs(ahead) > 9.5) {
-      const end = ahead > 0 ? ENDS.ahead : ENDS.behind;
-      add(cell, [[right, Math.sign(ahead) * Math.max(Math.abs(ahead) + 0.8, 17.4)], end]);
-    } else add(cell, [[right, 0]]);
-    add(cell, [MIDDLE]);
-    // Then from raft to raft. Whoever passes a middle twice would only turn around there.
+    add(cell, waysOf(cell).fromDoor(dx * c - dz * s, dx * s + dz * c));
+    // Then from raft to raft. Every line ends with the middle of a bridge, or of the first raft.
+    let line = cell === 0 ? [] : waysOf(cell).fromGate(outBy.get(cell)!).toReversed().slice(1);
     while (cell !== 0) {
+      add(cell, line);
       const side = outBy.get(cell)!;
-      add(cell, fromGate(side, cell).toReversed());
       cell = neighbors(cell)[side]!;
       const entered = (side + 3) % 6;
-      if (cell === 0) add(cell, [...fromGate(entered, 0).slice(1), MIDDLE]);
-      else {
-        const line = across(entered, outBy.get(cell)!, cell);
-        add(cell, line.slice(1, -fromGate(0, cell).length));
-      }
+      line =
+        cell === 0
+          ? waysOf(cell).fromGate(entered).slice(1)
+          : waysOf(cell).across(entered, outBy.get(cell)!).slice(1);
+      if (cell === 0) add(cell, line);
     }
     paths.push({ placement: row, points: Float32Array.from(points), width: 1.2 });
   });
@@ -128,6 +144,8 @@ export function planDeckWays(
       ]),
       used: 1,
       half: 0.3,
+      loads: 0,
+      gate: null,
     })),
   );
   return paths;

@@ -1,7 +1,7 @@
 /** Gives up what a shrinking colony can no longer keep, so that the rest can go on. */
 
 import { ageYears, endStructure, living, luck, move, record, standing, typeOf } from '../colony.ts';
-import { GREENHOUSE_FEEDS, HOUSE_CAPACITY } from '../content.ts';
+import { GREENHOUSE_FEEDS, HOUSE_CAPACITY, STRUCTURE_KINDS, STRUCTURE_TYPES } from '../content.ts';
 import { mainLoss } from '../burden.ts';
 import {
   DAYS_PER_YEAR,
@@ -19,19 +19,22 @@ export const SAVED_SHARE = 0.45;
  * How many buildings of a kind so few people still need. Other kinds always stay.
  * It never keeps fewer than the planner would build again.
  */
-function keptCounts(context: ColonyContext): Partial<Record<StructureKind, number>> {
+function keptCounts(context: ColonyContext): [StructureKind, number][] {
   const { state } = context;
   const people = living(state);
   const count = people.length;
   const children = people.some((person) => ageYears(state, person) < 16);
-  return {
-    house: Math.ceil((count * 1.15) / HOUSE_CAPACITY) + 1,
-    greenhouse: Math.ceil((count * 1.35) / GREENHOUSE_FEEDS) + 1,
-    clinic: 1 + Math.floor(count / 150),
-    school: children ? 1 + Math.floor(count / 210) : 0,
-    foundry: 1 + Math.floor(count / 85),
-    workshop: 1 + Math.floor(count / 70),
-  };
+  const kept: [StructureKind, number][] = [
+    ['house', Math.ceil((count * 1.15) / HOUSE_CAPACITY) + 1],
+    ['greenhouse', Math.ceil((count * 1.35) / GREENHOUSE_FEEDS) + 1],
+    ['workshop', 1 + Math.floor(count / 70)],
+  ];
+  for (const kind of STRUCTURE_KINDS) {
+    const { wanted } = STRUCTURE_TYPES[kind];
+    if (wanted === 'planner.ts') continue;
+    kept.push([kind, wanted.forChildren && !children ? 0 : 1 + Math.floor(count / wanted.each)]);
+  }
+  return kept;
 }
 
 export const retreatSystem: ColonySystem = {
@@ -51,8 +54,8 @@ export const retreatSystem: ColonySystem = {
     if (!luck(context, 'retreat').chance(0.12)) return;
 
     const surplus: Structure[] = [];
-    for (const [kind, kept] of Object.entries(keptCounts(context))) {
-      const all = [...standing(state, kind as StructureKind)].sort(
+    for (const [kind, kept] of keptCounts(context)) {
+      const all = [...standing(state, kind)].sort(
         (a, b) =>
           Number(b.status === 'working') - Number(a.status === 'working') ||
           b.condition - a.condition ||

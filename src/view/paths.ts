@@ -8,6 +8,7 @@
 import { RandomStream } from '../core/random.ts';
 import { doorstepOf } from './doors.ts';
 import { objectModel } from './objects/catalog.ts';
+import { Plot } from './plot.ts';
 import type { Placement } from './settlement.ts';
 
 export interface WornPath {
@@ -126,9 +127,13 @@ export function planPaths(placements: readonly Placement[], key: string): WornPa
       z: p.z + c * front,
       heading: heap ? p.heading + Math.PI : p.heading,
     };
-    let cell = cellOf(x + 3 * Math.sin(heading), z + 3 * Math.cos(heading));
+    // Walls beside a door are narrower than a cell, so a way leads straight on until it has passed them.
+    const plot = new Plot(p);
+    const off = plot.leftFrom([x, z], heading);
+    let cell = cellOf(off[0] + 1.5 * Math.sin(heading), off[1] + 1.5 * Math.cos(heading));
     if (cell < 0) return;
-    const points: [number, number][] = [[x, z]];
+    const straight: [number, number][] = off[0] === x && off[1] === z ? [] : [[x, z]];
+    const points: [number, number][] = [off];
     for (let guard = 0; cell >= 0 && guard < 600; guard += 1) {
       const i = cell % SIZE;
       const k = (cell - i) / SIZE;
@@ -137,7 +142,7 @@ export function planPaths(placements: readonly Placement[], key: string): WornPa
     }
     paths.push({
       placement: row,
-      points: smooth(points),
+      points: Float32Array.from([...straight, ...plot.around(smooth(points))].flat()),
       width: field || heap || p.kind === 'landing-pad' ? 2.6 : 1.5,
     });
   });
@@ -145,7 +150,7 @@ export function planPaths(placements: readonly Placement[], key: string): WornPa
 }
 
 /** Rounds the corners of a path. */
-function smooth(points: [number, number][]): Float32Array {
+function smooth(points: [number, number][]): [number, number][] {
   let line = points;
   for (let round = 0; round < 3; round += 1) {
     // First relax the zigzag of the grid, then cut the corners.
@@ -155,12 +160,12 @@ function smooth(points: [number, number][]): Float32Array {
       return a && b ? [(a[0] + 2 * p[0] + b[0]) / 4, (a[1] + 2 * p[1] + b[1]) / 4] : p;
     });
   }
-  const out: number[] = [];
+  const out: [number, number][] = [];
   line.forEach((p, i) => {
     const next = line[i + 1];
-    if (i === 0) out.push(p[0], p[1]);
-    if (next) out.push((p[0] + next[0]) / 2, (p[1] + next[1]) / 2);
-    else out.push(p[0], p[1]);
+    if (i === 0) out.push(p);
+    if (next) out.push([(p[0] + next[0]) / 2, (p[1] + next[1]) / 2]);
+    else out.push(p);
   });
-  return Float32Array.from(out);
+  return out;
 }

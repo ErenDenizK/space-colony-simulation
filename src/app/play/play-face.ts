@@ -63,7 +63,7 @@ export abstract class PlayFace implements Face {
       (life) => visit.follow(life),
     );
     document.body.append(this.over.border, this.over.chart.node);
-    takeHands(visit, () => this.touch(), {
+    takeHands(visit, {
       isOver: (pointer: Pointer) => this.play.isOver(pointer),
       pick: (pointer: Pointer) => this.play.pick(pointer),
     });
@@ -72,7 +72,10 @@ export abstract class PlayFace implements Face {
   /** Writes everything anew that can be read or done. Runs at most once for a picture. */
   protected abstract update(): void;
 
-  /** Puts whatever stands beside something in the world in its place. Runs for every picture. */
+  /**
+   * Puts whatever stands beside something in the world in its place, and lets the panes move on.
+   * Runs after every picture, so that nothing trails behind the eye.
+   */
   protected abstract place(now: number): void;
 
   /** Makes sure that `update` runs before the next picture. */
@@ -85,12 +88,14 @@ export abstract class PlayFace implements Face {
     return { left: 0, bottom: 0 };
   }
 
-  follow(now: number): void {
-    if (this.isStale) {
-      this.isStale = false;
-      this.over.showActions();
-      this.update();
-    }
+  follow(): void {
+    if (!this.isStale) return;
+    this.isStale = false;
+    this.over.showActions();
+    this.update();
+  }
+
+  placeOver(now: number): void {
     this.place(now);
   }
 

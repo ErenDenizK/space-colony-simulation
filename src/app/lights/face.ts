@@ -146,10 +146,7 @@ export class Lights implements Face {
     );
     this.worlds = new Worlds(visit, wayIn());
     this.build();
-    takeHands(visit, () => {
-      this.showResident();
-      this.showActions();
-    });
+    takeHands(visit);
   }
 
   private build(): void {
@@ -568,6 +565,8 @@ export class Lights implements Face {
     world.style.visibility = turned >= 1 ? 'hidden' : 'visible';
     resident.style.visibility = turned <= 0 ? 'hidden' : 'visible';
   }
+
+  placeOver(): void {}
 
   drawOver(): void {
     const { left } = this.visit.view.covered;

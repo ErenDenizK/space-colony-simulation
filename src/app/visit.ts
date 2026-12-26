@@ -210,6 +210,10 @@ export class Visit {
   private heading: number | 'rest' | null = null;
   /** Speed of the eye along the way, in ways per second. */
   private drift = 0;
+  /** How far the page has changed from the world to whoever lives at the window, from 0 to 1. */
+  nearness = 0;
+  /** Where a hand has brought the eye, as far as the page has said it. */
+  private noticed = '';
   /** Whether the eye passes through orbit without stopping there. */
   private passing = false;
   /** The way of the star to another hour: the first evening after the landing, or an eclipse. */
@@ -308,7 +312,8 @@ export class Visit {
   get isDown(): boolean {
     // The opening only passes by the window, on its way to the hill.
     if (this.opening.isOn) return false;
-    return this.heading === null ? this.view.position > 0.7 : this.heading === 1;
+    const { position, isAtWindow } = this.view;
+    return this.heading === null ? position > 0.7 && isAtWindow : this.heading === 1;
   }
 
   /** Whether the eye is on its way out into the system, or already there. */
@@ -535,11 +540,6 @@ export class Visit {
     return (
       this.heading === 'rest' && this.view.position > this.restOn && !this.followed && !this.other
     );
-  }
-
-  /** How far the eye has come into the room of somebody, from 0 to 1. */
-  get nearness(): number {
-    return smoothstep(0.66, 0.88, this.view.position);
   }
 
   /** Two sentences about one thing, each with the future that it belongs to. */
@@ -793,10 +793,12 @@ export class Visit {
     const { view } = this;
     const still = this.options.has('still');
     const place = goal === 'rest' ? this.restOn : goal;
-    if (view.position < 0 || goal === 1 || (!still && view.position < place)) this.heading = goal;
+    const { isFree } = view.camera;
+    const isAbove = isFree || view.position < place;
+    if (view.position < 0 || goal === 1 || (!still && isAbove)) this.heading = goal;
     this.passing = view.position < 0;
-    this.awaited =
-      !still && Math.abs(place - view.position) > NEARLY_THERE && this.heading === goal;
+    const isFar = isFree || Math.abs(place - view.position) > NEARLY_THERE;
+    this.awaited = !still && isFar && this.heading === goal;
     this.playing = !still && !this.awaited;
   }
 
@@ -1319,7 +1321,7 @@ export class Visit {
     this.clock = shared.clock;
     const isLive = this.isToday;
     if (isLive && shared.hasNews) void this.liveOn();
-    if (isLive) shared.remember(view.position > 0.95 ? this.whoIsThere() : null);
+    if (isLive) shared.remember(view.position > 0.95 && view.isAtWindow ? this.whoIsThere() : null);
     view.setMoment(isLive ? shared.day : this.day, this.clock);
     this.redraw();
   }
@@ -1355,39 +1357,27 @@ export class Visit {
     still.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 700, easing: 'ease-in-out' });
   }
 
-  /**
-   * The stretch of the way that one pull may cover. A pull ends in orbit. Only a new one goes on to
-   * the other side, so that nobody falls out of orbit, or down from it, without wanting to.
-   */
-  reachFrom(by: number): [number, number] {
-    const { position } = this.view;
-    const outward = position < 0 || (position === 0 && by < 0);
-    if (outward) return this.mayGoOut ? [-1, 0] : [0, 0];
-    return this.run ? [0, 1] : [0, 0];
-  }
-
-  /** Moves the eye along its way by hand. */
-  pullBy(by: number, reach: [number, number]): void {
-    const { view } = this;
-    this.say(null);
-    this.stopYears();
-    this.heading = null;
-    this.passing = false;
-    view.resting = false;
-    this.drift = 0;
-    if (view.position === 0 && by > 0 && reach[1] > 0) this.chooseWindow();
-    // A pull covers the same part of a distance on both sides of the orbit.
-    const pace = reach[0] < 0 ? DESCENT_SECONDS / view.outwardSeconds(innerWidth / innerHeight) : 1;
-    view.position = clamp(view.position + by * pace, ...reach);
+  /** A hand has taken the eye, or has given it back. Whoever moves the eye by hand ends the film. */
+  changeHands(): void {
+    if (this.view.camera.isFree) {
+      // This may end the opening, which would send the eye to the hill, so it comes first.
+      if (this.awaited || this.opening.isOn) this.stopYears();
+      this.heading = null;
+      this.passing = false;
+      this.view.resting = false;
+      this.drift = 0;
+      this.say(null);
+    }
+    this.face.showActions();
     this.redraw();
   }
 
-  /** Lets the eye glide to a stop, wherever it was going. */
-  setFree(): void {
-    if (!this.awaited && this.heading === null) return;
-    this.stopYears();
-    this.heading = null;
-    this.passing = false;
+  /** Lets the page say what can be done where a hand has brought the eye. */
+  private noticePlace(): void {
+    const place = [this.isDown, this.isOutside, this.isInOrbit, this.whoIsThere()].join();
+    if (place === this.noticed) return;
+    this.noticed = place;
+    this.face.showResident();
     this.face.showActions();
   }
 
@@ -1478,8 +1468,10 @@ export class Visit {
       this.passRooms(seconds),
       this.passSlide(now),
       this.passBorder(now, seconds),
+      this.passHeads(seconds),
     ];
     const moving = moves.includes(true);
+    if (moving && this.view.camera.isFree) this.noticePlace();
     this.face.follow(now);
     if (moving || this.dirty) {
       Object.assign(this.view.covered, this.face.covered());
@@ -1492,6 +1484,7 @@ export class Visit {
       if (moving) this.adapt(elapsed);
       this.dirty = false;
     }
+    this.face.placeOver(now);
     requestAnimationFrame((next) => this.frame(next));
   }
 
@@ -1547,7 +1540,9 @@ export class Visit {
           : this.awaited || isWithdrawing
             ? ARRIVAL_SECONDS
             : DESCENT_SECONDS;
-      if (this.awaited && !opening.isOn && Math.abs(way) < NEARLY_THERE) this.beginYears();
+      const { isReturning } = view.camera;
+      const isClose = Math.abs(way) < NEARLY_THERE && !isReturning;
+      if (this.awaited && !opening.isOn && isClose) this.beginYears();
       // Both ways are slow where they meet, in orbit. Whoever only passes there does not wait.
       const hurry = this.passing ? 1 + 2 * Math.max(0, 1 - Math.abs(view.position) / 0.14) : 1;
       // The way itself is slow at both ends. Anywhere else, the eye slows down before it stops.
@@ -1557,9 +1552,11 @@ export class Visit {
           : hurry / wholeWay;
       this.drift += (Math.sign(way) * wanted - this.drift) * Math.min(1, seconds * 3);
       const next = clamp(view.position + this.drift * seconds, -1, 1);
-      const there = this.drift * way > 0 && Math.abs(next - view.position) >= Math.abs(way);
+      const there =
+        way === 0 || (this.drift * way > 0 && Math.abs(next - view.position) >= Math.abs(way));
       view.position = there ? goal : next;
-      if (there) {
+      // A hand that has let go may still be on its way to the film.
+      if (there && !isReturning) {
         view.resting = this.heading === 'rest';
         this.heading = null;
         this.passing = false;
@@ -1585,10 +1582,13 @@ export class Visit {
   private passRooms(seconds: number): boolean {
     const { view } = this;
     // From the lookout nobody sees into the rooms, and years pass more smoothly without them.
-    const seesRooms = view.position > this.restOn + 0.05;
+    // A hand that wavers there may not send them in and out.
+    const isFree = view.camera.isFree;
+    const seesRooms = view.position > this.restOn + (isFree && view.furnished ? 0.02 : 0.05);
     view.furnished = this.heading === 1 || seesRooms;
     // On its last steps to the hill, the eye would rise over the town if the host moved house.
-    if (this.host !== null && this.keepsUp !== (seesRooms || this.heading !== 'rest')) {
+    const keepsUp = seesRooms || this.heading !== 'rest';
+    if (this.host !== null && !isFree && this.keepsUp !== keepsUp) {
       this.keepsUp = !this.keepsUp;
       view.follow(this.keepsUp ? this.host : null);
     }
@@ -1606,6 +1606,17 @@ export class Visit {
       this.slideDone = null;
       view.position = 0;
     }
+    return true;
+  }
+
+  /** Tells about whoever lives behind the window, but only at that window. */
+  private passHeads(seconds: number): boolean {
+    const { view } = this;
+    const wanted = view.isAtWindow ? smoothstep(0.66, 0.88, view.position) : 0;
+    if (wanted === this.nearness) return false;
+    // A hand comes to a window from anywhere, so the words need a moment to change places.
+    const step = view.camera.isFree ? seconds * 3 : 1;
+    this.nearness += clamp(wanted - this.nearness, -step, step);
     return true;
   }
 

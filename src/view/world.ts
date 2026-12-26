@@ -4,6 +4,7 @@ import type { Planet } from '../core/planet/parameters.ts';
 import { derivePlanet, type PlanetFacts } from '../core/planet/physics.ts';
 import { frontAtSea } from './afloat.ts';
 import { buildAirTables, lightAtSite, type AirTables } from './air.ts';
+import { frontAloft } from './aloft.ts';
 import { buildCloudMap, type CloudMap } from './clouds.ts';
 import { createLook, type Look, type Rgb } from './look.ts';
 import { lerp, smoothstep } from '../core/math.ts';
@@ -31,7 +32,9 @@ const PAD = { inner: 190, outer: 430 };
 /** Meshes with at least so many segments get smaller triangles in the surf. */
 export const FINE_SEGMENTS = 500;
 
-/** Hour of the evening toward which a town at sea turns, as a share of the day. */
+/** Segments of a mesh that nobody sees. */
+const LEAST_SEGMENTS = 24;
+/** Hour of the evening toward which a town without ground turns, as a share of the day. */
 const EVENING_HOUR = 0.76;
 
 export interface WorldData {
@@ -72,7 +75,11 @@ export function buildWorld(planet: Planet, segments: number): WorldData {
   const giant = giantBearing(planet.parameters, facts);
   const site = chooseSite(terrain, siteAngleDegrees, tidallyLocked, giant);
   const { up, against } = site;
-  const front = look.landless ? frontAtSea(eveningAt(planet, facts)) : site.front;
+  const front = look.landless
+    ? frontAtSea(eveningAt(planet, facts))
+    : look.cloudWorld
+      ? frontAloft(eveningAt(planet, facts))
+      : site.front;
   const frame = prepareSite(terrain, up);
   terrain.bringVolcano(frame, volcanoBearing(front, against, giant));
   const air = buildAirTables(look);
@@ -88,7 +95,8 @@ export function buildWorld(planet: Planet, segments: number): WorldData {
     : look.cloudWorld
       ? null
       : layAround(terrain, frame, sea);
-  const mesh = buildTerrainMesh(terrain, frame, segments);
+  // The picture draws clouds without a mesh. See `shaders/cloud-deck.ts`.
+  const mesh = buildTerrainMesh(terrain, frame, look.cloudWorld ? LEAST_SEGMENTS : segments);
   return {
     look,
     air,
