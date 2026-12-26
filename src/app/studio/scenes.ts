@@ -16,6 +16,8 @@ export type Step =
   | { click: string }
   | { press: string }
   | { hover: [x: number, y: number] }
+  /** Rests on an element of the page, at a share of its width. */
+  | { over: string; at: number }
   /** Clicks on a place of the picture, as shares of its width and height. */
   | { point: [x: number, y: number] }
   /** Clicks on the largest thing of a kind that is in the picture, wherever that is. */
@@ -128,6 +130,24 @@ const DOINGS: readonly Place[] = [
     steps: [{ wait: 1000 }, { click: '[data-open="world"]' }, { wait: 1000 }],
   },
   {
+    name: 'one-reading',
+    query: town('starless', 1, 54.7),
+    backdrop: 'starless-dying',
+    steps: [...ON_THE_HILL, { click: '[data-reading="food"]' }, { wait: 1000 }],
+  },
+  {
+    name: 'all-readings',
+    query: town('starless', 1, 54.7),
+    backdrop: 'starless-dying',
+    steps: [...ON_THE_HILL, { click: '[data-open="readings"]' }, { wait: 1000 }],
+  },
+  {
+    name: 'point-at-year',
+    query: YOUNG,
+    backdrop: 'mars-young',
+    steps: [...ON_THE_HILL, { over: '[aria-label="Year"]', at: 0.224 }, { wait: 1000 }],
+  },
+  {
     name: 'two-futures',
     query: `${town('starless', 1, 54.7)}&if=10950_luck_7`,
     backdrop: 'starless-dying',
@@ -163,6 +183,22 @@ const FILMS: readonly Place[] = [
         { at: 1, step: { click: '[data-open="hands"]' } },
         { at: 14, step: { click: '[data-open="eyes"]' } },
         { at: 26, step: { press: 'Escape' } },
+      ],
+      frames: 36,
+      every: 34,
+    },
+  },
+  {
+    name: 'film-years',
+    query: YOUNG,
+    backdrop: 'mars-young',
+    steps: ON_THE_HILL,
+    film: {
+      // Points at a year of which nothing is told, then at one with a told moment, and leaves.
+      acts: [
+        { at: 1, step: { over: '[aria-label="Year"]', at: 0.174 } },
+        { at: 13, step: { over: '[aria-label="Year"]', at: 0.2186 } },
+        { at: 25, step: { hover: [600, 300] } },
       ],
       frames: 36,
       every: 34,

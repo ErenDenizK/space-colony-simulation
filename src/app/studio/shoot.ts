@@ -11,6 +11,9 @@
  *   so a click finds them. This is for work on the interface. Whatever is shown to somebody else
  *   is taken with `--real`.
  *
+ * - With `--sharp`, a photograph lies behind a page that is drawn as on a fine screen, with two
+ *   pixels for one, so that its small parts can be judged.
+ *
  * `--port 5173` uses a server that runs already. Ends with an error if the page complains.
  */
 
@@ -33,9 +36,11 @@ const ui = has('--ui') ? valueOf('--ui')! : 'bare';
 const [folder, wanted = ''] = words.filter(
   (word, i) => !word.startsWith('--') && words[i - 1] !== '--port' && words[i - 1] !== '--ui',
 );
-if (!folder) throw new Error('Usage: node src/app/studio/shoot.ts <folder> [names] [--real]');
+if (!folder)
+  throw new Error('Usage: node src/app/studio/shoot.ts <folder> [names] [--real] [--sharp]');
 const takesBackdrops = has('--backdrops');
 const isReal = has('--real') || takesBackdrops;
+const isSharp = (isReal && !takesBackdrops) || has('--sharp');
 const chosen = SCENES.filter(({ name }) => wanted.split(',').some((part) => name.includes(part)));
 if (chosen.length === 0) throw new Error(`No scene is called ${wanted}.`);
 mkdirSync(takesBackdrops ? BACKDROPS : folder, { recursive: true });
@@ -143,7 +148,10 @@ async function take(page: Page, step: Step, after = 100): Promise<void> {
     await waitUntilReady(page);
   } else if ('press' in step) await page.keyboard.press(step.press);
   else if ('hover' in step) await page.mouse.move(...step.hover);
-  else if ('point' in step) {
+  else if ('over' in step) {
+    const { x, y, width, height } = (await page.locator(step.over).first().boundingBox())!;
+    await page.mouse.move(x + width * step.at, y + height / 2);
+  } else if ('point' in step) {
     const { width, height } = page.viewportSize()!;
     await page.mouse.click(step.point[0] * width, step.point[1] * height);
     if (after > 0) await tick(page, after);
@@ -183,7 +191,7 @@ async function shoot(browser: Browser, address: string, scene: Scene): Promise<v
   const size = SIZES[scene.size];
   const context = await browser.newContext({
     viewport: { width: size.width, height: size.height },
-    deviceScaleFactor: isReal && !takesBackdrops ? 2 : 1,
+    deviceScaleFactor: isSharp ? 2 : 1,
     hasTouch: size.touch,
     isMobile: size.touch,
   });

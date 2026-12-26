@@ -29,7 +29,8 @@
   -webkit-font-smoothing: antialiased;
 }
 
-.with-glass * {
+/* These only take away what the browser adds. They weigh nothing, so any class of a face wins. */
+:where(.with-glass) * {
   box-sizing: border-box;
   margin: 0;
 }
@@ -63,7 +64,7 @@
   pointer-events: none;
 }
 
-.with-glass button {
+:where(.with-glass button) {
   font: inherit;
   color: inherit;
   background: none;

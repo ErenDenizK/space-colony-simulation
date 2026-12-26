@@ -10,6 +10,12 @@ const options = new URLSearchParams(location.search);
  * others opens with its name in the address.
  */
 const FACES: Record<string, () => Promise<(visit: Visit) => Face>> = {
+  edges: () =>
+    import('./edges/face.ts').then(
+      ({ Edges }) =>
+        (made) =>
+          new Edges(made),
+    ),
   bare: () =>
     import('./bare/face.ts').then(
       ({ Bare }) =>
