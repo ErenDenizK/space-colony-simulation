@@ -619,9 +619,14 @@ void main() {
     float t = clamp(behind / long_, 0.0, 1.0);
     float ridge = drift((c + 1.3 * bent * wide * t) / (wide * mix(1.15, 0.2, t)));
     lift += grown * 0.46 * h * ridge * (1.0 - t) * smoothstep(-0.9 * wide, 0.2 * wide, s);
-    float hollow = hump((d - 0.25 * wide) / (0.6 * wide)) * smoothstep(-0.1, 0.8, faces);
+    // At the very foot it is shallow, because the stone has settled into it.
+    float hollow = hump((d - 0.25 * wide) / (0.6 * wide)) * smoothstep(-0.1, 0.8, faces) * mix(0.4, 1.0, smoothstep(0.0, 0.25 * wide, d));
     lift += grown * h * (0.05 * drift((d - 1.1 * wide) / (0.8 * wide)) * smoothstep(0.0, 0.9, faces) - 0.15 * hollow);
     coarse += grown * hollow * smoothstep(-0.1, 0.3, ragged(vAt, 7.0)) * 0.6;
+    // Frost and heat break small pieces off it. They lie close by, and most of them where neither
+    // wind nor water comes.
+    float broken = d / ((0.5 + 0.9 * wide) * (1.0 - 0.4 * faces + 1.2 * ragged(vAt, 13.0)));
+    coarse += 0.75 * exp(-broken * broken);
     lift += 0.12 * h * exp(-d / (0.3 * wide)) * (1.0 - grown * smoothstep(-0.2, 0.5, faces));
     // Without wind, a low skirt lies all around, hollow like any slope that small impacts wear
     // down, and what they have broken off the stone lies in it.
