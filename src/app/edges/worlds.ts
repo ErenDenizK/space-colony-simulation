@@ -201,6 +201,7 @@ export class WorldRow {
 
   private draw({ key: own, picture, raised, born }: Place): void {
     // The row makes room for a new world while it grows.
+    own.classList.toggle('being-born', !born.rests);
     own.style.width = born.rests ? '' : `${PITCH * Math.min(1, born.value)}px`;
     const isGlobe = picture instanceof HTMLCanvasElement;
     const small = isGlobe ? SMALL / LARGE : 1;

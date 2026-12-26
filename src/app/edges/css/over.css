@@ -44,9 +44,18 @@
   color: #fff;
   white-space: nowrap;
   transition: opacity 0.18s;
+  /* Even the brightest sky leaves them readable. */
   text-shadow:
-    0 0 2px rgb(0 0 0 / 0.55),
-    0 1px 8px rgb(0 0 0 / 0.45);
+    0 0 2px rgb(0 0 0 / 0.75),
+    0 0 6px rgb(0 0 0 / 0.55),
+    0 0 14px rgb(0 0 0 / 0.4);
+}
+
+/* In a narrow window, the news stands where they would be. */
+@media (width < 760px) {
+  .border span {
+    top: 122px;
+  }
 }
 
 .border span + span {

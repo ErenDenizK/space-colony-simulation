@@ -26,6 +26,11 @@
   background: var(--press);
 }
 
+/* Its place is marked once it has grown. */
+.globe-key.being-born {
+  background: none;
+}
+
 /* The one under the mouse rises out of the glass, over its edge. */
 .pane.choosing {
   overflow: visible;
