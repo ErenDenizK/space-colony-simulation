@@ -85,6 +85,8 @@ const KEPT_MAPS = 2;
 const DARK_BELOW = -0.08;
 /** Texels along each side of what that lamp sees. */
 const LAMP_MAP = 1024;
+/** How wide one of them is five meters from the lamp. Meshes that are off by 14 mm are enough. */
+const LAMP_TEXEL = 0.0205;
 /** Ground on which nobody has ever walked. */
 const UNTRODDEN: Treading = { depth: 0, rim: 0, bowl: 0, sink: 0, walks: 0 };
 /** The ground may sink so far before its shadows are drawn anew, in meters. */
@@ -1335,7 +1337,7 @@ export class Town {
         {
           square: way === 1 ? 0 : 1,
           camera,
-          choose: (part, which) => this.chooseCasters(part, 0, 0.02, which),
+          choose: (part, which) => this.chooseCasters(part, 0, LAMP_TEXEL, which),
         },
         LAMP_MAP,
         isKept ? [] : [null],
