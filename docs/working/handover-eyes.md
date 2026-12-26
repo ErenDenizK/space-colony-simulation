@@ -85,7 +85,7 @@ Done under rules 18: [what the sweep found](balance-18.md), with ten rules to ch
 
 ## Half done
 
-- **The eyes were not judged to the end.** The heat eye had its strangers but no independent judge, and the last repairs of the stores and ground eyes (03:13 UTC) have only been compiled, tested and drawn, not shown to anyone.
+- **The eyes were not judged to the end.** The heat eye had its strangers but no independent judge, and the stores and ground eyes were judged once by a stranger and a reviewer. Their repairs since then have been compiled, tested and drawn, but not judged again, and both repairers were stopped at 03:27 UTC before their final report.
 - **One test fails:** `test/view/craters.test.ts`, "count the same cells". It looks for `const float SIDES` in the shader, which is gone. It fails on `claude/clever-keller-fah63r` too, and nothing of the eyes touches it.
 - **No eye has a button on the page.** Whoever builds one should add a line of words: the ground eye shows the world as it was found, blue is ice, red is bare rock, and gray is dust. A stranger who saw the picture alone was not sure that anything had been revealed.
 - **The stores are dark and small from above.** At more than about 500 m the crates are patches of color. At sea they cannot be seen from the watch, and below decks in the air hardly at all.
