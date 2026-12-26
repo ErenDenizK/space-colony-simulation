@@ -62,7 +62,14 @@ export interface Experiment {
   colony: ColonyParameters;
   years: number;
   interventions: Intervention[];
+  /**
+   * How the town begins. In a finished founding, robots have built it before anybody lands. In a
+   * gradual one, people live in their ship and build it themselves. Missing means finished.
+   */
+  founding?: Founding;
 }
+
+export type Founding = 'finished' | 'gradual';
 
 /** Stocks in kilograms. */
 export interface Stocks {
@@ -115,8 +122,8 @@ export type StructureStatus = 'working' | 'broken' | 'ruined';
 
 /**
  * How the life of a structure ended. People take one apart for its parts, a reactor is spent when
- * its fuel is burned, a deck is cut loose, a raft sinks with all that stands on it, and the rest
- * falls to age, fire, or a meteorite.
+ * its fuel is burned, and so is the foundry that robots ran until people came, a deck is cut loose,
+ * a raft sinks with all that stands on it, and the rest falls to age, fire, or a meteorite.
  */
 export type Ending =
   'taken apart' | 'spent' | 'fallen' | 'burned' | 'struck' | 'cut loose' | 'sunk';
@@ -325,6 +332,7 @@ export type EventKind =
   | 'season'
   | 'deposit'
   | 'built'
+  | 'moved'
   | 'failure'
   | 'repaired'
   | 'abandoned'
@@ -362,6 +370,10 @@ export interface ColonyEvent {
   structures: number[];
   /** What runs short, for the beginning and the end of a shortage. */
   shortage?: ShortageKind;
+  /** For a decision in a gradual founding: what the council wanted next, and put off. */
+  second?: StructureKind;
+  /** Days for which there is still enough of what that would make. */
+  secondLasts?: number;
 }
 
 export type ShortageKind =
@@ -528,12 +540,54 @@ export interface LaborState {
   spare: number;
   /** The same by trade. What people do outside their own trade counts for less already. */
   free: Record<Occupation, number>;
+  /** Person-days of the last step that no site and no crate needed. */
+  idle: number;
+}
+
+/** What a ship held and who slept in it at the end of a step. */
+export interface ShipDay {
+  day: number;
+  aboard: number;
+  /** Days for which the filters would last one person. */
+  filterDays: number;
+  /** Tonnes in the hold. */
+  holdTonnes: number;
+}
+
+/** The ship in which the first people live until there are houses for them. */
+export interface HomeShip {
+  beds: number;
+  /** Power for the town, for as long as the ship runs. */
+  kilowatts: number;
+  /** The day on which it flies home, or on which its reactor has burned its fuel. */
+  until: number;
+  /** Days for which the filters would last one person. Without them, nobody can sleep there. */
+  filterDays: number;
+  /** Kilograms of the stocks that nobody has carried out yet. */
+  hold: number;
+  /** The town that was planned at home, as a number for each kind of building. */
+  plan: Partial<Record<StructureKind, number>>;
+  /** How many people sleep there. */
+  aboard: number;
+  /** One entry for each step in which something changed, from the day of the landing. */
+  days: ShipDay[];
+  /** Who carried crates out of the hold, and when. */
+  unloading: Spell[];
+  /** The event that said how long people can still sleep there. */
+  warned: number | null;
+  /** The event that said why nobody can build now, until the council starts something again. */
+  waits: number | null;
+  /** The event of the first night on which nobody slept there. */
+  ended: number | null;
 }
 
 /** A building that is not finished yet. */
 export interface Project extends Site {
   id: number;
+  /** Person-days of building so far. */
   laborDone: number;
+  /** Person-days that it still takes to carry everything here. Always 0 in a finished founding. */
+  haul: number;
   /** The log entry of the council's decision. */
   decision: number;
 }
@@ -743,6 +797,8 @@ export interface ColonyState {
   /** What the sea does to the town, or null where nobody lives on rafts. */
   afloat: AfloatState | null;
   labor: LaborState;
+  /** Null where the town was finished on the day of the landing. */
+  ship: HomeShip | null;
   projects: Project[];
   society: SocietyState;
   /** Rules that blows have left behind, the oldest first. Dropped ones stay in the list. */

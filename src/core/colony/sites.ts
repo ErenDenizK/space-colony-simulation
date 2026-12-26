@@ -4,9 +4,17 @@
  */
 
 import { clamp } from '../math.ts';
-import type { ColonyState, Project, Site, Spell, Structure, StructureKind } from './types.ts';
+import {
+  STEP_DAYS,
+  type ColonyState,
+  type Project,
+  type Site,
+  type Spell,
+  type Structure,
+  type StructureKind,
+} from './types.ts';
 
-/** A finished building names everybody who worked on it, up to this many (invented). */
+/** A building goes on naming everybody who worked on it, up to this many (invented). */
 export const MOST_NAMES = 30;
 
 /** Days of the colony with two digits, which is a quarter of an hour. More would only fill files. */
@@ -55,9 +63,20 @@ export function addGrowth({ growth }: Site, from: number, day: number, labor: nu
   growth.push({ day, labor: roundDay(labor) });
 }
 
-/** What a building keeps of the people who built it, once it is finished. */
-export function namesToKeep({ spells, lead, crew }: Site): Spell[] {
-  return crew > MOST_NAMES ? spells.filter(({ person }) => person === lead) : spells;
+/**
+ * Lets the buildings of the last step forget a large crew down to who led it. In that step itself
+ * they still name everybody, because the page shows the last days of the work, and the people who
+ * worked longest on a house move in. The first houses, built while people still slept in the ship,
+ * never forget.
+ */
+export function forgetLargeCrews({ structures, ship, clock }: ColonyState): void {
+  for (let i = structures.length - 1; i >= 0; i -= 1) {
+    const structure = structures[i]!;
+    const { builtDay, kind, crew, spells, lead } = structure;
+    if (builtDay < clock.day - STEP_DAYS) return;
+    if (crew <= MOST_NAMES || (kind === 'house' && ship && ship.ended === null)) continue;
+    structure.spells = spells.filter(({ person }) => person === lead);
+  }
 }
 
 /** Everybody who worked on something on a day, in the order in which they came. */

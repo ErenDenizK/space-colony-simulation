@@ -29,6 +29,7 @@ import {
   WATER_PLANT_OUTPUT,
 } from '../content.ts';
 import { mainLoss } from '../burden.ts';
+import { AIR_WON_BACK, peopleAboard } from '../home-ship.ts';
 import { blameLapse, praiseRule, sealedDays, SEALED_SPOILS } from '../rules.ts';
 import { outageCauses, updateShortage } from '../trouble.ts';
 import {
@@ -68,7 +69,11 @@ export function dailyNeeds(context: ColonyContext): DailyNeeds {
   // Crops give back the oxygen that eating them uses, but only while they grow.
   const fromCrops = Math.min(eaters, dailyHarvest(context) / FOOD_USE) * OXYGEN_USE * 0.75;
   const ration = 1 - 0.3 * state.society.rationing;
-  const breath = facts.breathable ? 0 : Math.max(0.05 * eaters, eaters * OXYGEN_USE - fromCrops);
+  // The ship wins back a part of what is breathed out there.
+  const won = peopleAboard(state).length * OXYGEN_USE * AIR_WON_BACK;
+  const breath = facts.breathable
+    ? 0
+    : Math.max(0.05 * eaters, eaters * OXYGEN_USE - fromCrops - won);
   return {
     oxygen: facts.breathable ? 0 : breath + leak,
     breath,
@@ -204,6 +209,7 @@ export const lifeSupportSystem: ColonySystem = {
     'rules',
     'air',
     'farm',
+    'ship',
   ],
   writes: ['stocks', 'flows', 'site', 'people', 'society', 'shortages', 'log'],
   step(context) {

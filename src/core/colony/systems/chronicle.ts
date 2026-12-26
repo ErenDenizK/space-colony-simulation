@@ -19,7 +19,8 @@ function countPower({ tally, power }: ColonyState): void {
   tally.industry += power.industry;
 }
 
-function takeSample(context: ColonyContext): void {
+/** Writes down one line of statistics. */
+export function takeSample(context: ColonyContext): void {
   const { state } = context;
   // The last sample can fall on the day of an ordinary one, with no step in between.
   const mean = (sum: number, now: number): number =>
@@ -179,6 +180,7 @@ export const chronicleSystem: ColonySystem = {
     'air',
     'environment',
     'labor',
+    'ship',
     'farm',
     'metal',
   ],

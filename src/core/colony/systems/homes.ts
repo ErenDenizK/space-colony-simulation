@@ -6,7 +6,19 @@
  * empty house, a house is too full, or a parent's house passes to a child.
  */
 
-import { ageYears, currentHome, living, standing, structuresOf } from '../colony.ts';
+import {
+  ageYears,
+  countOf,
+  currentHome,
+  eventsOf,
+  listOf,
+  living,
+  record,
+  standing,
+  structureName,
+  structuresOf,
+} from '../colony.ts';
+import { peopleAboard, shipBeds } from '../home-ship.ts';
 import { HOUSE_CAPACITY, HOUSE_CROWDED } from '../content.ts';
 import type { ColonyContext, ColonyState, Person, Structure } from '../types.ts';
 
@@ -28,6 +40,8 @@ interface Town {
   houses: readonly Structure[];
   /** By structure number. A list is much faster to read than a map. */
   load: Int32Array;
+  /** Who has left the ship in this step, and for which house. */
+  leftShip: Map<number, Person[]>;
 }
 
 export function assignHomes(context: ColonyContext): void {
@@ -40,7 +54,7 @@ export function assignHomes(context: ColonyContext): void {
     const broke = house.status === 'broken' ? (house.timeline.at(-1)?.day ?? 0) : null;
     if (broke === null || state.clock.day - broke < PATIENCE_DAYS) load[house.id] = 0;
   }
-  const town: Town = { state, houses, load };
+  const town: Town = { state, houses, load, leftShip: new Map() };
 
   let claimed = false;
   for (const person of people) {
@@ -59,12 +73,15 @@ export function assignHomes(context: ColonyContext): void {
   }
   if (claimed) comeBack(town, people);
   passOn(town);
+  moveOut(town, people);
   placeHomeless(town, people);
-  if (state.clock.step % 3 !== 0) return;
-  const households = householdsOf(town, people);
-  joinFamilies(town, households);
-  relieveCrowding(town, households);
-  leaveParents(town, households);
+  if (state.clock.step % 3 === 0) {
+    const households = householdsOf(town, people);
+    joinFamilies(town, households);
+    relieveCrowding(town, households);
+    leaveParents(town, households);
+  }
+  for (const [house, moved] of town.leftShip) tellOfMove(state, state.structures[house]!, moved);
 }
 
 /** Someone, their partner, and the children who still need them. */
@@ -87,6 +104,8 @@ function livesIn(town: Town, person: Person, house: number): void {
   if (before === house) return;
   if (before !== null && town.load[before] !== NO_HOUSE) town.load[before]! -= 1;
   town.load[house]! += 1;
+  if (person.homes.length > 0 && before === null && shipBeds(town.state) > 0)
+    town.leftShip.set(house, [...(town.leftShip.get(house) ?? []), person]);
   person.homes.push({ day: town.state.clock.day, house });
 }
 
@@ -196,9 +215,68 @@ function passOn(town: Town): void {
   }
 }
 
+/**
+ * While people sleep in the ship, a house goes to those who worked on it longest, with whoever
+ * belongs to them. Later on, a free bed goes to the next of them.
+ */
+function moveOut(town: Town, people: readonly Person[]): void {
+  const { state, load } = town;
+  if (shipBeds(state) === 0) return;
+  let aboard = people.filter((person) => currentHome(person) === null);
+  for (const house of town.houses) {
+    if (aboard.length === 0) return;
+    if (load[house.id] === NO_HOUSE || load[house.id]! >= HOUSE_CAPACITY) continue;
+    const work = new Map<number, number>();
+    for (const { person, days } of house.spells) work.set(person, (work.get(person) ?? 0) + days);
+    const byWork = [...aboard].sort((a, b) => (work.get(b.id) ?? 0) - (work.get(a.id) ?? 0));
+    const moved: Person[] = [];
+    for (const person of byWork) {
+      if (moved.includes(person)) continue;
+      const household = householdOf(state, person).filter((one) => aboard.includes(one));
+      if (load[house.id]! + household.length > HOUSE_CAPACITY) continue;
+      for (const member of household) livesIn(town, member, house.id);
+      moved.push(...household);
+    }
+    aboard = aboard.filter((person) => !moved.includes(person));
+  }
+}
+
+/** Writes down who has left the ship for a house, and why it was their turn. */
+function tellOfMove(state: ColonyState, house: Structure, moved: readonly Person[]): void {
+  const isNew = house.builtDay === state.clock.day;
+  const built = isNew
+    ? eventsOf(state, 'built').findLast(({ structures }) => structures.includes(house.id))
+    : undefined;
+  const joins = moved.every(({ partner }) => {
+    const other = partner === null ? undefined : state.people[partner];
+    return other && !moved.includes(other) && currentHome(other) === house.id;
+  });
+  const aboard = peopleAboard(state).length;
+  record(state, {
+    kind: 'moved',
+    weight: eventsOf(state, 'moved').length === 0 ? 2 : 0,
+    text: `${listOf(moved.map(({ name }) => name))} ${moved.length === 1 ? 'moves' : 'move'} from the ship into ${structureName(house)}.`,
+    causes: [
+      ...(built ? [{ event: built.id }] : []),
+      {
+        fact: joins
+          ? `${listOf(moved.map(({ partner }) => state.people[partner!]!.name))} already ${moved.length === 1 ? 'lives there, and they are a couple' : 'live there, and they are couples'}.`
+          : `${isNew ? '' : 'A bed was free. '}Whoever worked longest on a house goes first.`,
+      },
+      ...(aboard > 0
+        ? [{ fact: `${countOf(aboard, 'person still sleeps', 'people still sleep')} aboard.` }]
+        : []),
+    ],
+    people: moved.map(({ id }) => id),
+    structures: [house.id],
+  });
+}
+
 /** Newborns, newcomers, and those whose house is gone find a bed. */
 function placeHomeless(town: Town, people: readonly Person[]): void {
   const { state, load } = town;
+  // As long as there is a bunk for everybody, nobody squeezes in with strangers.
+  const hasBunks = shipBeds(state) > 0;
   const homeless = (person: Person): boolean => {
     const home = currentHome(person);
     return home === null || load[home] === NO_HOUSE;
@@ -212,10 +290,15 @@ function placeHomeless(town: Town, people: readonly Person[]): void {
       .map((relative) => (relative ? currentHome(relative) : null))
       .find((house) => {
         if (house === null || load[house] === NO_HOUSE) return false;
-        return load[house]! < HOUSE_CROWDED - 1;
+        return load[house]! < (hasBunks ? HOUSE_CAPACITY : HOUSE_CROWDED - 1);
       });
     if (typeof family === 'number') {
       livesIn(town, person, family);
+      continue;
+    }
+    if (hasBunks) {
+      if (currentHome(person) !== null || person.homes.length === 0)
+        person.homes.push({ day: state.clock.day, house: null });
       continue;
     }
     // A family that lost its house stays together where it can.

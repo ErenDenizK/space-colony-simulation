@@ -21,8 +21,9 @@ import {
   whileStepping,
 } from './colony.ts';
 import { FOOD_USE, OXYGEN_USE, STRUCTURE_TYPES } from './content.ts';
+import { describeLanding, packAgain } from './founding.ts';
 import { afloatSystem } from './systems/afloat.ts';
-import { chronicleSystem } from './systems/chronicle.ts';
+import { chronicleSystem, takeSample } from './systems/chronicle.ts';
 import { constructionSystem } from './systems/construction.ts';
 import { councilSystem } from './systems/council.ts';
 import { environmentSystem } from './systems/environment.ts';
@@ -40,7 +41,8 @@ import { maintenanceSystem } from './systems/maintenance.ts';
 import { assessNeeds, bestGenerator, isPoorInPower, plannerSystem } from './systems/planner.ts';
 import { addPerson, populationSystem } from './systems/population.ts';
 import { nitrogenSystem } from './systems/nitrogen.ts';
-import { powerSystem } from './systems/power.ts';
+import { powerSystem, sharePower } from './systems/power.ts';
+import { noteShipDay, shipSystem } from './systems/ship.ts';
 import { societySystem } from './systems/society.ts';
 import { retreatSystem } from './systems/retreat.ts';
 import { rulesSystem } from './systems/rules.ts';
@@ -81,6 +83,7 @@ export const SYSTEMS: readonly ColonySystem[] = [
   plannerSystem,
   healthSystem,
   populationSystem,
+  shipSystem,
   tiesSystem,
   societySystem,
   councilSystem,
@@ -149,7 +152,9 @@ function blankState(experiment: Experiment): ColonyState {
       workshops: 1,
       spare: 0,
       free: even(0),
+      idle: 0,
     },
+    ship: null,
     projects: [],
     society: {
       morale: 0.65,
@@ -188,6 +193,9 @@ function blankState(experiment: Experiment): ColonyState {
     outcome: null,
   };
 }
+
+/** Kilograms of wall panels that robots have cast beyond what the town needed (invented). */
+const PANELS_LEFT = 40_000;
 
 /** A reactor in the first cargo, before it is set up. */
 const FIRST_KIT_KILOGRAMS = 8_000;
@@ -306,25 +314,35 @@ export function foundColony(experiment: Experiment): ColonyContext {
       material: cargo * 0.4,
     });
   }
+  const isGradual = experiment.founding === 'gradual';
   // On the ground and at sea, robots have worked ahead. In the air, they have drawn carbon out of
   // the clouds for the walls, but nothing is left over.
   if (facts.site.kind === 'floating') hangBalloons(context);
-  else move(state, 'material won', { material: 40_000 });
+  else if (!isGradual) move(state, 'material won', { material: PANELS_LEFT });
+  if (isGradual) packAgain(context, facts.site.kind === 'floating' ? 0 : PANELS_LEFT);
 
   assignHomes(context);
   const below = describeBelow(facts);
+  const landing = isGradual
+    ? describeLanding(context)
+    : {
+        text: isAfloat(context)
+          ? `${colony.crew} people step onto the first raft of ${colony.name}.`
+          : `${colony.crew} people land and open the doors of ${colony.name}.`,
+        causes: [
+          {
+            fact: isAfloat(context)
+              ? 'Robots had been casting rafts out of the sea for ten years.'
+              : 'Robots had prepared the place for two years.',
+          },
+        ],
+      };
   record(state, {
     kind: 'landing',
     weight: 3,
-    text: isAfloat(context)
-      ? `${colony.crew} people step onto the first raft of ${colony.name}.`
-      : `${colony.crew} people land and open the doors of ${colony.name}.`,
+    text: landing.text,
     causes: [
-      {
-        fact: isAfloat(context)
-          ? 'Robots had been casting rafts out of the sea for ten years.'
-          : 'Robots had prepared the place for two years.',
-      },
+      ...landing.causes,
       ...(below ? [{ fact: `${below} A short well finds plenty of heat for power.` }] : []),
       ...(packed < 0.95
         ? [
@@ -339,7 +357,18 @@ export function foundColony(experiment: Experiment): ColonyContext {
   });
   noteArrival(context);
   noteFarRock(context);
+  if (isGradual) beginFirstDay(context);
   return context;
+}
+
+/** The first evening of a gradual founding: people share out the work and decide what to build. */
+function beginFirstDay(context: ColonyContext): void {
+  const { state } = context;
+  laborSystem.step(context);
+  state.power = sharePower(context);
+  noteShipDay(state);
+  takeSample(context);
+  plannerSystem.step(context);
 }
 
 /** Hangs enough balloons for everything on board, down to the last crate. */

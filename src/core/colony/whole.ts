@@ -9,6 +9,7 @@ import { PRESETS } from '../planet/presets.ts';
 import { runColonyUntil } from './engine.ts';
 import type {
   Growth,
+  HomeShip,
   AfloatState,
   Blight,
   ColonyEvent,
@@ -56,6 +57,20 @@ const SPORES: Spores = { disease: '', event: 0, endDay: 0 };
 const OUTBREAK: Outbreak = { event: 0, name: '', endDay: 0, spread: 0, lethality: 0 };
 const SPELL: Spell = { person: 0, from: 0, until: 0, days: 0 };
 const GROWTH: Growth = { day: 0, labor: 0 };
+const SHIP: HomeShip = {
+  beds: 0,
+  kilowatts: 0,
+  until: 0,
+  filterDays: 0,
+  hold: 0,
+  plan: {},
+  aboard: 0,
+  days: [{ day: 0, aboard: 0, filterDays: 0, holdTonnes: 0 }],
+  unloading: [SPELL],
+  warned: null,
+  waits: null,
+  ended: null,
+};
 const PROJECT: Project = {
   id: 0,
   kind: 'house',
@@ -67,6 +82,7 @@ const PROJECT: Project = {
   spells: [SPELL],
   growth: [GROWTH],
   laborDone: 0,
+  haul: 0,
   decision: 0,
 };
 const RULE: Rule = {
@@ -129,6 +145,7 @@ export function exampleFor(experiment: Experiment, state: ColonyState): ColonySt
     ],
     flows: bookLike(state.flows, stocks),
     structures: [{ ...structures[0]!, spells: [SPELL], growth: [GROWTH] }],
+    ship: { ...SHIP, plan: state.ship?.plan ?? {} },
     projects: [PROJECT],
     society: { ...society, strike: { event: 0, endDay: 0 }, outbreak: OUTBREAK },
     rules: [RULE],

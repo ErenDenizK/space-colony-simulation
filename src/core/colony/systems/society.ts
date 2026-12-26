@@ -6,6 +6,7 @@ import { holdElection } from './council.ts';
 import { roomForAll } from './supply.ts';
 import { exodus, griefOf } from './ties.ts';
 import { WORKING_AGE } from './labor.ts';
+import { shipBeds } from '../home-ship.ts';
 import {
   ageYears,
   currentHome,
@@ -93,11 +94,13 @@ function updateMood(context: ColonyContext, people: readonly Person[]): void {
   const lost = 1 - people.length / most;
   const emptiness = 0.2 * lost * lost;
   const shared = 0.68 - load * 0.55 - emptiness - 0.18 * society.rationing - dark - alone;
+  // A bunk in the ship is not a home, but it is dry, warm, and one's own.
+  const without = shipBeds(state) > 0 ? -0.06 : -0.12;
   let total = 0;
   for (const person of people) {
     const bonds =
       (person.partner === null ? -0.02 : 0.05) + Math.min(person.children.length, 3) * 0.015;
-    const home = currentHome(person) === null ? -0.12 : 0;
+    const home = currentHome(person) === null ? without : 0;
     const target = clamp(
       shared + bonds + home + person.temperament - griefOf(state, person, people.length),
       0,
@@ -288,7 +291,7 @@ function considerLeaving(context: ColonyContext, people: readonly Person[]): voi
 export const societySystem: ColonySystem = {
   id: 'society',
   purpose: 'Follows mood, caution, and knowledge, and what people do when hope runs out.',
-  reads: ['clock', 'structures', 'labor', 'supply', 'history', 'shortages', 'ties'],
+  reads: ['clock', 'structures', 'labor', 'supply', 'history', 'shortages', 'ties', 'ship'],
   writes: ['society', 'people', 'log'],
   step(context) {
     const people = living(context.state);

@@ -21,6 +21,7 @@ import {
   type ColonyContext,
   type ColonyState,
   type Experiment,
+  type Founding,
   type Project,
 } from './colony/types.ts';
 import { UPGRADES, upgradeColony, type Saved } from './colony/upgrade.ts';
@@ -47,6 +48,8 @@ export interface SharedPlan extends Landing {
   world: string;
   crew: number;
   cargoTonnes: number;
+  /** Whether people build the town themselves. Without it, robots have done so. */
+  founding?: Founding;
   /** Set for a colony that only tries things out. It gets a luck of its own. */
   rehearsal?: number;
   /** Days of the colony in one real day. Without it, `COLONY_DAYS_PER_DAY`. */
@@ -65,14 +68,17 @@ export function rehearsalOf(
 }
 
 /**
- * A first try at a colony of one's own: a week passes there in every real hour. It landed ten real
- * days before this was written, so that it is a small town already.
+ * A first try at a colony of one's own: a week passes there in every real hour. Its people arrive
+ * with a ship and build their town themselves, and they land in the morning, so that whoever works
+ * beside it sees the first houses rise on the first day.
  */
 export const TRIAL: SharedPlan = {
-  begins: '2026-12-16',
+  begins: '2026-12-28',
+  landsAtHour: 6,
   world: 'maren',
   crew: 80,
   cargoTonnes: 900,
+  founding: 'gradual',
   rehearsal: 0,
   daysPerDay: 24 * 7,
 };
@@ -133,8 +139,11 @@ export function sharedExperiment(plan: SharedPlan): Experiment {
     plan.rehearsal === undefined
       ? hashKey('shared', plan.begins)
       : hashKey('shared', 'rehearsal', plan.rehearsal);
-  const { crew, cargoTonnes } = plan;
-  return createExperiment(findPreset(plan.world), seed, { crew, cargoTonnes }, ENDLESS_YEARS);
+  const { crew, cargoTonnes, founding } = plan;
+  const planet = findPreset(plan.world);
+  const experiment = createExperiment(planet, seed, { crew, cargoTonnes }, ENDLESS_YEARS);
+  // A plan that says nothing leaves nothing in the experiment, or old ones would not be the same.
+  return founding ? { ...experiment, founding } : experiment;
 }
 
 /**
@@ -164,7 +173,8 @@ function siteAfter({ projects, structures }: ColonyState, project: Project): Pro
   if (!done) return project;
   const { kind, number, begunDay, lead, crew, spells, growth } = done;
   const laborDone = STRUCTURE_TYPES[kind].labor;
-  return { id, kind, plot, number, decision, begunDay, lead, crew, spells, growth, laborDone };
+  const rest = { begunDay, lead, crew, spells, growth, laborDone, haul: 0 };
+  return { id, kind, plot, number, decision, ...rest };
 }
 
 export function foundShared(plan: SharedPlan): ColonyContext {

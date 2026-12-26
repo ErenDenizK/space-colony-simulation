@@ -2,7 +2,7 @@
 
 import { clamp, exp, smoothstep } from '../math.ts';
 import { RandomStream, openKey, type KeyPart } from '../random.ts';
-import { namesToKeep, stakeOut } from './sites.ts';
+import { stakeOut } from './sites.ts';
 import { FLOATING_MATERIAL_SHARE, STRUCTURE_TYPES, type StructureType } from './content.ts';
 import {
   DAYS_PER_YEAR,
@@ -216,8 +216,8 @@ export function typeOf(structure: Structure): StructureType {
   return STRUCTURE_TYPES[structure.kind];
 }
 
-export function structureName(structure: Structure): string {
-  return `${typeOf(structure).label} ${structure.number}`;
+export function structureName({ kind, number }: Pick<Site, 'kind' | 'number'>): string {
+  return `${STRUCTURE_TYPES[kind].label} ${number}`;
 }
 
 /**
@@ -362,7 +362,7 @@ export function addStructure(
     doneDay,
     lead: site.lead,
     crew: site.crew,
-    spells: namesToKeep(site),
+    spells: site.spells,
     growth: site.growth,
     status: 'working',
     condition: 1,

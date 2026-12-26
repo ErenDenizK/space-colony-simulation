@@ -122,7 +122,15 @@ function live(before: Checkpoint, day: number): Checkpoint {
   return { ...before, day: state.clock.day, state };
 }
 
-const PLAN_KEYS = ['begins', 'landsAtHour', 'world', 'crew', 'cargoTonnes', 'rehearsal'] as const;
+const PLAN_KEYS = [
+  'begins',
+  'landsAtHour',
+  'world',
+  'crew',
+  'cargoTonnes',
+  'founding',
+  'rehearsal',
+] as const;
 
 /** Hands the stored colony to this code, on the day on which the old code has stopped. */
 export function handOver(

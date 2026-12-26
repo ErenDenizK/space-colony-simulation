@@ -192,6 +192,8 @@ function noteTrades({ state }: Saved): void {
 function stakeSites({ state }: Saved): void {
   const { counters, labor, projects, structures } = state;
   labor.free = { engineer: 0, grower: 0, medic: 0, builder: 0, miner: 0, teacher: 0 };
+  labor.idle = 0;
+  state.ship = null;
   counters.plot = 0;
   for (const structure of structures) {
     const { builtDay, id } = structure;
@@ -206,7 +208,7 @@ function stakeSites({ state }: Saved): void {
   for (const { id, kind, laborDone, decision } of open) {
     const site = stakeOut(state, kind, decision);
     if (laborDone > 0) addGrowth(site, state.clock.day, state.clock.day, laborDone);
-    projects.push({ ...site, id, laborDone, decision });
+    projects.push({ ...site, id, laborDone, haul: 0, decision });
   }
 }
 

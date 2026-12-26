@@ -18,9 +18,12 @@ import {
 } from '../types.ts';
 import { freeHands, type Hand } from './labor.ts';
 
-/** What is done on one site in one step. */
+/** What is done in one place in one step. */
 export interface Shift {
-  site: Site;
+  /** Null for carrying crates out of the ship. */
+  site: Site | null;
+  /** Where it is written down who came. */
+  spells: Spell[];
   /** Person-days of work. */
   days: number;
   /** All the work that is done here once this is. */
@@ -98,13 +101,14 @@ export function sendCrews(context: ColonyContext, shifts: readonly Shift[]): num
   // Whoever was at a site when the last step ended goes on there, and so does its lead.
   const placeOf = new Map<Worker, number>();
   const regulars = shifts.map(({ site }, index) => {
+    if (!site) return [];
     nameLead(state, site, workers);
     const lead = site.lead === null ? undefined : byId.get(site.lead);
     if (lead) placeOf.set(lead, index);
     return lead ? [lead] : [];
   });
-  shifts.forEach(({ site }, index) => {
-    const stayed = site.spells
+  shifts.forEach(({ spells }, index) => {
+    const stayed = spells
       .filter(({ until }) => until >= start)
       .sort((a, b) => b.days - a.days || a.person - b.person);
     for (const { person } of stayed) {
@@ -119,7 +123,7 @@ export function sendCrews(context: ColonyContext, shifts: readonly Shift[]): num
   const work = shifts.map((): Spell[] => []);
   /** The last stretch of each worker in this step, if its site is still open at the end of it. */
   const open = new Map<Worker, Spell>();
-  const ends = shifts.map(({ days, most }, index) => {
+  const ends = shifts.map(({ site, days, most }, index) => {
     const isLast = days < most - 1e-9;
     const crew = new Set<Worker>();
     let give = 0;
@@ -132,7 +136,8 @@ export function sendCrews(context: ColonyContext, shifts: readonly Shift[]): num
       }
     };
     take(regulars[index]!);
-    take(pool);
+    // Whoever builds best goes to the sites, and the others carry.
+    take(site ? pool : [...pool].reverse());
     // Only when nobody else is free does somebody leave the site where they belong.
     take(workers);
     // A crew that finishes early leaves together. Otherwise the last one gives only a part.
@@ -159,8 +164,9 @@ export function sendCrews(context: ColonyContext, shifts: readonly Shift[]): num
   });
   // Somebody whom no other site needs does not go home on the fifth day. They take it easier.
   for (const spell of open.values()) spell.until = state.clock.day;
-  shifts.forEach(({ site, done }, index) => {
-    for (const spell of work[index]!) addSpell(site.spells, spell);
+  shifts.forEach(({ site, spells, done }, index) => {
+    for (const spell of work[index]!) addSpell(spells, spell);
+    if (!site) return;
     site.crew = new Set(site.spells.map(({ person }) => person)).size;
     site.begunDay ??= Math.min(state.clock.day, ...site.spells.map(({ from }) => from));
     addGrowth(site, start, ends[index]!, done);

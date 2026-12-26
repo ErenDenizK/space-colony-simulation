@@ -239,6 +239,8 @@ export const laborSystem: ColonySystem = {
     const left = helped > 0 ? (helpers / helped) * HELPER_SHARE : 0;
     for (const occupation of ORDER) free[occupation] *= left;
     free.builder = builders;
-    context.state.labor = { capacity, demand, coverage, industry, workshops, spare, free };
+    // Construction says at the end of the step what nobody needed.
+    const { idle } = context.state.labor;
+    context.state.labor = { capacity, demand, coverage, industry, workshops, spare, free, idle };
   },
 };

@@ -19,6 +19,7 @@ import {
 } from '../colony.ts';
 import { HOUSE_CAPACITY } from '../content.ts';
 import { YOURS } from '../events.ts';
+import { shipBeds, sickBay } from '../home-ship.ts';
 import { DISTANCE_SPREAD, WATCHED_ACCIDENTS, blameLapse, praiseRule, ruleOf } from '../rules.ts';
 import { safetyFromKnowledge } from '../trouble.ts';
 import {
@@ -67,14 +68,14 @@ export function medicalCare(context: ColonyContext): number {
   const { state } = context;
   const clinics = structuresOf(state, 'clinic').length;
   const people = living(state).length;
-  const room = clamp((clinics * 160) / Math.max(1, people), 0, 1);
+  const room = clamp((clinics * 160) / Math.max(1, people) + sickBay(state), 0, 1);
   return clamp((0.35 + 0.65 * room) * state.labor.coverage.medic, 0, 1);
 }
 
 export const healthSystem: ColonySystem = {
   id: 'health',
   purpose: 'Decides who falls ill, who recovers, and who dies, and of what.',
-  reads: ['clock', 'structures', 'labor', 'shortages', 'rules', 'ties', 'environment'],
+  reads: ['clock', 'structures', 'labor', 'shortages', 'rules', 'ties', 'environment', 'ship'],
   writes: ['people', 'society', 'log'],
   step(context) {
     const { state, facts, experiment } = context;
@@ -244,7 +245,7 @@ function runOutbreak(context: ColonyContext, people: readonly Person[], care: nu
   }
   if (society.outbreak) return society.outbreak;
 
-  const beds = standing(state, 'house').length * HOUSE_CAPACITY;
+  const beds = standing(state, 'house').length * HOUSE_CAPACITY + shipBeds(state);
   const crowding = clamp(people.length / Math.max(1, beds), 0.5, 2);
   const lastShip = eventsOf(state, 'ship-arrived').at(-1);
   const fresh = lastShip && state.clock.day - lastShip.day < 60 ? 3 : 1;

@@ -16,6 +16,7 @@ import {
   takeUpTrade,
 } from '../colony.ts';
 import { FIRST_NAMES_FEMALE, FIRST_NAMES_MALE, HOUSE_CAPACITY, LAST_NAMES } from '../content.ts';
+import { shipBeds } from '../home-ship.ts';
 import { updateShortage } from '../trouble.ts';
 import {
   DAYS_PER_YEAR,
@@ -282,7 +283,7 @@ function retrain(context: ColonyContext, people: readonly Person[]): void {
 export const populationSystem: ColonySystem = {
   id: 'population',
   purpose: 'Gives people homes, partners, children, and a trade.',
-  reads: ['clock', 'structures', 'labor', 'society', 'shortages', 'air', 'metal'],
+  reads: ['clock', 'structures', 'labor', 'society', 'shortages', 'air', 'metal', 'ship'],
   writes: ['people', 'counters', 'shortages', 'log'],
   step(context) {
     const { state } = context;
@@ -294,7 +295,7 @@ export const populationSystem: ColonySystem = {
     noticeSilence(context, people);
     growUp(context, people);
 
-    const beds = structuresOf(state, 'house').length * HOUSE_CAPACITY;
+    const beds = structuresOf(state, 'house').length * HOUSE_CAPACITY + shipBeds(state);
     updateShortage(context, {
       kind: 'housing',
       depth: clamp(1 - beds / people.length, 0, 1),
@@ -304,6 +305,7 @@ export const populationSystem: ColonySystem = {
       causes: () =>
         state.air.noNewRooms === null
           ? [
+              ...(state.ship?.ended == null ? [] : [{ event: state.ship.ended }]),
               ...(state.metal?.halted ? [{ event: state.metal.halted }] : []),
               ...recentEvents(state, ['abandoned', 'worn-out', 'impact', 'ship-arrived'], 700, 2),
             ]

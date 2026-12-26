@@ -104,9 +104,9 @@ describe('a site', () => {
     let named = 0;
     for (const { context, seen } of lives) {
       for (const structure of built(context)) {
-        const { crew, spells, lead, kind } = structure;
+        const { crew, spells, lead, kind, builtDay } = structure;
         expect(lead).not.toBeNull();
-        if (crew > MOST_NAMES) {
+        if (crew > MOST_NAMES && builtDay < context.state.clock.day) {
           expect(spells.every(({ person }) => person === lead)).toBe(true);
           continue;
         }
