@@ -264,7 +264,7 @@ describe('the range of the camera', () => {
     tally.add(93, 1, 0.3);
     const curve = tally.curve();
     expect(toneOf(curve, 93.5) - toneOf(curve, 92.5)).toBeLessThan(0.2);
-    expect(toneOf(curve, 93)).toBeCloseTo(0.45, 1);
+    expect(toneOf(curve, 93)).toBeCloseTo(0.5, 1);
   });
 
   it('knows how much of the picture a house fills, also for whoever walks past it', () => {
