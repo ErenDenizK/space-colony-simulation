@@ -571,8 +571,10 @@ void main() {
     + 0.3 * grain(vec2(at.x, 0.5), vec2(3.0, 811.0)) + 0.16 * grain(vec2(0.5, at.y), vec2(977.0, 5.0))
     + 1.6 * (texture(uNoise, vec3(vUv * vec2(0.9, 0.6), 0.37)).r - 0.5);
   float weak = clamp(pow(uGrain.y / max(kelvin, 1.0), 3.0), 0.5, 2.6);
-  float wrong = errs * uGrain.x * weak;
-  float tone = toneOf(kelvin + wrong);
+  float usual = uGrain.x * weak;
+  // Where few kelvin get many grays, a camera smooths its errors, so that they stay quiet.
+  float shown = toneOf(kelvin + usual) - toneOf(kelvin - usual);
+  float tone = toneOf(kelvin + errs * usual * min(1.0, 0.016 / max(shown, 1e-4)));
   // The camera draws edges a little sharper than its lens does.
   tone = clamp(tone + 0.28 * (toneOf(kelvin) - toneOf(around)), 0.0, 1.0);
 
