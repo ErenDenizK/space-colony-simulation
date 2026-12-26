@@ -65,7 +65,8 @@ export class World {
   private readonly blamed = new Map<Dial, PlanetIssue>();
   private gravest: PlanetIssue | undefined;
 
-  constructor(room: Room, visit: Visit) {
+  /** `onClose` runs whenever the panel goes, so that what had to give way to it can come back. */
+  constructor(room: Room, visit: Visit, onClose: () => void) {
     this.visit = visit;
     this.luckKey = key({
       words: 'Other luck',
@@ -130,6 +131,7 @@ export class World {
       x: 0,
       y: 0,
     }));
+    this.flyout.onClose = onClose;
   }
 
   private get luck() {
