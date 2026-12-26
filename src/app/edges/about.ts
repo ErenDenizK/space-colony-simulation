@@ -68,6 +68,8 @@ export class Beside {
       this.away = null;
       return;
     }
+    const isAnswer = thing === this.thing && this.hadDone !== (done !== null);
+    this.hadDone = done !== null;
     if (thing !== this.thing) {
       this.away = null;
       this.thing = thing;
@@ -82,9 +84,13 @@ export class Beside {
       this.side = this.sideFor(this.box, isHere ? this.side : null);
       const origin = this.tip.handOver() ?? middleOf(this.box);
       pane.open(origin, this.placeAt(this.box, this.side));
+    } else if (isAnswer) {
+      // Its new words come up while the old ones fade, and the corners close in once more.
+      this.page = new CardPage(visit, play, this.isUnseen);
+      this.page.write(card);
+      if (!this.away) pane.fill(this.page.node);
+      this.marks.answer();
     } else this.page!.write(card);
-    if (done && !this.hadDone) this.marks.answer();
-    this.hadDone = done !== null;
   }
 
   private boxNow(): Box | null {

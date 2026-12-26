@@ -70,8 +70,8 @@ export class ThingLine {
       svg('path', { class: 'was', d: `M${at(from)} ${MIDDLE}H${at(until)}` }),
       svg('path', { class: 'lasts', d: path }),
       ...marks.filter(({ kind }) => kind === 'gain').map(({ day }) => pointAt(at(day), 'came')),
-      ...(own !== null && own <= until ? [pointAt(at(own), 'own')] : []),
       ...(isOver ? [] : [pointAt(at(until), isBroken ? 'now broken' : 'now')]),
+      ...(own !== null && own <= until ? [pointAt(at(own), 'own')] : []),
       ...marks.map((mark) => this.markAt(mark, (at(mark.day) + at(mark.until ?? mark.day)) / 2)),
     );
   }
