@@ -300,7 +300,13 @@ export function planAtSea(
       scale: 1,
     });
   }
-  placements.push(...linksOf([...rafts.values()], front, level));
+  const stays = structures.flatMap(({ raft, builtDay, clearedDay, sunkDay }) => {
+    const carrier = raft === null ? undefined : rafts.get(raft);
+    if (!carrier) return [];
+    const until = Math.min(clearedDay ?? Infinity, sunkDay ?? Infinity);
+    return [{ cell: carrier.cell, from: builtDay, until }];
+  });
+  placements.push(...linksOf([...rafts.values()], front, level, stays));
   const corner = cornerOf([...rafts.values()].map(({ cell }) => cell));
   placements.push(...anchorOf([...rafts.values()], front, corner, level));
 
@@ -423,34 +429,95 @@ const TORN_LINK = 3;
 /** The one whose joint has been wound with rope. A joint that broke once never looks new again. */
 const MENDED_LINK = 2;
 
-/** A bridge with its joints for every two rafts that ever lay side by side. */
+/** Nobody counts the days after this one. */
+const FAR_DAYS = 200 * 365;
+
+/**
+ * The side through which people leave each cell for the first raft, for somebody who lives there from
+ * one day to another. Their way hardly ever meets a gap.
+ */
+export function homewardOver(
+  rafts: readonly RaftLife[],
+): (from: number, until: number) => Map<number, number> {
+  const cells = new Set(rafts.map(({ cell }) => cell));
+  const homes = new Map<string, Map<number, number>>();
+  return (from, until) => {
+    const end = Math.min(until, FAR_DAYS);
+    const missing = (cell: number): number => {
+      let days = end - from;
+      for (const raft of rafts)
+        if (raft.cell === cell)
+          days -= Math.max(0, Math.min(end, raft.until) - Math.max(from, raft.from));
+      return Math.max(days, 0);
+    };
+    const key = [...cells].map((cell) => Math.ceil(missing(cell))).join();
+    const known = homes.get(key) ?? wayHome(cells, missing);
+    homes.set(key, known);
+    return known;
+  };
+}
+
+/** Somebody or something whose way home begins in a cell, from one day to another. */
+interface Stay extends Span {
+  cell: number;
+}
+
+const overlaps = (a: Span, b: Span): boolean => a.from < b.until && b.from < a.until;
+
+/** Two cells side by side, whichever is named first. */
+const pairOf = (a: number, b: number): string => (a < b ? `${a} ${b}` : `${b} ${a}`);
+
+/**
+ * A bridge with its joints for every two rafts that ever lay side by side. A joint that breaks is
+ * one that nobody of those who stay there needs on the way home.
+ */
 export function linksOf(
   rafts: readonly RaftLife[],
   front: number,
   level: (x: number, z: number) => number,
+  stays: readonly Stay[] = rafts,
 ): Placement[] {
   const links: Placement[] = [];
   const byCell = new Map<number, RaftLife[]>();
   for (const raft of rafts) byCell.set(raft.cell, [...(byCell.get(raft.cell) ?? []), raft]);
-  const home = wayHome(byCell.keys());
-  const isWayHome = (cell: number, side: number): boolean =>
-    home.get(cell) === side || home.get(neighbors(cell)[side]!) === (side + 3) % 6;
-  /** Side on which the joint of a raft breaks: one with a bridge that nobody needs on the way home. */
-  const tornSide = ({ cell }: RaftLife): number =>
-    [0, 1, 2, 3, 4, 5].findIndex(
-      (side) => byCell.has(neighbors(cell)[side]!) && !isWayHome(cell, side),
-    );
+
+  const homeward = homewardOver(rafts);
+  const needed = stays.map(({ cell: first, from, until }) => {
+    const outBy = homeward(from, until);
+    const over = new Set<string>();
+    for (let cell = first; cell !== 0 && outBy.has(cell);) {
+      const next = neighbors(cell)[outBy.get(cell)!]!;
+      over.add(pairOf(cell, next));
+      cell = next;
+    }
+    return { from, until, over };
+  });
+  /** The two cells between which each joint breaks, and when. */
+  const torn = new Map<string, Span[]>();
+  for (const { cell, until, broken } of rafts)
+    for (const span of broken ?? []) {
+      const ways = needed.filter((way) => overlaps(way, span));
+      const other = neighbors(cell).find(
+        (one) =>
+          byCell.get(one)?.some((raft) => raft.from <= span.from && span.from < raft.until) &&
+          !ways.some(({ over }) => over.has(pairOf(cell, one))),
+      );
+      if (other === undefined) continue;
+      const pair = pairOf(cell, other);
+      // A raft that goes down with a broken joint takes the torn bridge along.
+      const end = span.until >= until ? Infinity : span.until;
+      torn.set(pair, [...(torn.get(pair) ?? []), { from: span.from, until: end }]);
+    }
+
   for (const raft of rafts)
     for (let side = 0; side < 3; side += 1) {
-      for (const other of byCell.get(neighbors(raft.cell)[side]!) ?? []) {
+      const cell = neighbors(raft.cell)[side]!;
+      const spans = (torn.get(pairOf(raft.cell, cell)) ?? []).sort((a, b) => a.from - b.from);
+      for (const other of byCell.get(cell) ?? []) {
         const from = Math.max(raft.from, other.from);
         if (from >= Math.min(raft.until, other.until)) continue;
         const until = Math.min(raft.until, other.until) + TORN_DAYS;
         const [x, z] = [(raft.x + other.x) / 2, (raft.z + other.z) / 2];
-        const torn = [
-          ...(tornSide(raft) === side ? (raft.broken ?? []) : []),
-          ...(tornSide(other) === side + 3 ? (other.broken ?? []) : []),
-        ].sort((a, b) => a.from - b.from);
         const add = (variant: number, since: number, to: number): void => {
           if (since >= to) return;
           links.push({
@@ -465,11 +532,12 @@ export function linksOf(
             from: since,
             until: to,
             replaces: since > from,
+            isReplaced: to < until,
           });
         };
         let whole = (raft.cell * 3 + side) % 3;
         let day = from;
-        for (const span of torn) {
+        for (const span of spans) {
           const [since, to] = [Math.max(day, span.from), Math.min(until, span.until)];
           if (since >= to) continue;
           add(whole, day, since);

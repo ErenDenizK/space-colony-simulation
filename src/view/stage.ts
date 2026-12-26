@@ -116,7 +116,7 @@ import { clearShare, clearnessAt, gloryOf } from './cloud-deck.ts';
 import { nearPatch, NEAR_HALF, type NearPatch } from './ground-map.ts';
 import { NearGround } from './near-ground.ts';
 import { Programs } from './programs.ts';
-import { buildChop } from './sea.ts';
+import { buildChop, SWELL_WAVES } from './sea.ts';
 import { SEA_LAMPS } from './shaders/sea.ts';
 import { MirroredSky } from './mirrored-sky.ts';
 import { OPEN_SEA_FRAGMENT, OPEN_SEA_VERTEX } from './shaders/open-sea.ts';
@@ -749,7 +749,7 @@ export class Stage {
       uTurn: value([new Vector3(1, 0, 0), new Vector3(0, 1, 0), new Vector3(0, 0, 1)]),
       uSeaColor: value(new Vector3()),
       uChop: value<Texture | null>(null),
-      uWave: value(new Float32Array(1)),
+      uWave: value(new Float32Array(SWELL_WAVES * 4)),
       uSeaScale: value(new Float32Array(4)),
       uChopPlace: value(new Float32Array(1)),
       uChopSlope: value(new Float32Array(4)),

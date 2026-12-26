@@ -45,6 +45,8 @@ export interface Placement {
   until?: number;
   /** It takes the place of another thing, so it stands there from its first day instead of growing. */
   replaces?: boolean;
+  /** Another thing takes its place, so it is gone at once instead of sinking. */
+  isReplaced?: boolean;
   /** Day on which scenery appears. Without one, it has always been there. */
   from?: number;
   /** Row of the house that it is a part of. It rises and vanishes with it. */

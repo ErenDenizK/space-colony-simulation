@@ -8,10 +8,10 @@
 
 import { cellAt, neighbors, placeOf } from '../core/colony/honeycomb.ts';
 import type { Structure } from '../core/colony/types.ts';
-import type { RaftLife, Stands } from './afloat.ts';
+import { homewardOver, type RaftLife, type Stands } from './afloat.ts';
 import { DeckMap, type Flat, type Spot } from './deck-layout.ts';
 import { doorstepOf } from './doors.ts';
-import { GAP, PITCH, placeOfCell, RAFT_HALF, type Steps, wayHome } from './honeycomb.ts';
+import { GAP, PITCH, placeOfCell, RAFT_HALF, type Steps } from './honeycomb.ts';
 import { DECK_HEIGHT } from './objects/rafts.ts';
 import type { WornPath } from './paths.ts';
 import { nearestCell } from './riding.ts';
@@ -83,8 +83,6 @@ const AT_RAIL: readonly (readonly [side: number, along: number])[] = [
 const RAIL_OUT = RAFT_HALF - 1.15;
 /** They look a little more to where the wind comes from than straight out. */
 const RAIL_TURN = 0.35;
-/** Nobody counts the days after this one. */
-const FAR_DAYS = 200 * 365;
 
 /** Ways from every door of a town at sea, as `planPaths` draws them on land, and from the rail. */
 export function planDeckWays(
@@ -97,23 +95,7 @@ export function planDeckWays(
 ): { paths: WornPath[]; rail: AtRail[]; crossed: Map<number, readonly number[]> } {
   const [s, c] = [Math.sin(front), Math.cos(front)];
   const raftOf = new Map(rafts.map((raft) => [raft.id, raft]));
-  const cells = new Set(rafts.map(({ cell }) => cell));
-  const homes = new Map<string, Map<number, number>>();
-  /** The way home for somebody who lives there from one day to another. It hardly ever meets a gap. */
-  const homeward = (from: number, until: number): Map<number, number> => {
-    const end = Math.min(until, FAR_DAYS);
-    const missing = (cell: number): number => {
-      let days = end - from;
-      for (const raft of rafts)
-        if (raft.cell === cell)
-          days -= Math.max(0, Math.min(end, raft.until) - Math.max(from, raft.from));
-      return Math.max(days, 0);
-    };
-    const key = [...cells].map((cell) => Math.ceil(missing(cell))).join();
-    const known = homes.get(key) ?? wayHome(cells, missing);
-    homes.set(key, known);
-    return known;
-  };
+  const homeward = homewardOver(rafts);
 
   // One deck for each cell, with everything that ever stands there.
   const ways = new Map<number, RaftWays>();

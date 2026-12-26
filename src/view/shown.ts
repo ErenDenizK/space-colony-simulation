@@ -81,6 +81,7 @@ import { Places } from './places.ts';
 import { Rooms, type Inside } from './rooms.ts';
 import { stretchesOf, waysOf } from './ways.ts';
 import {
+  AT_ONCE,
   BUILDING_SECONDS,
   FALLING_SECONDS,
   HEAP_SECONDS,
@@ -520,7 +521,12 @@ export class ShownColony {
     this.risen.follow(
       placements.map((p) => this.wantedOf(p)),
       seconds,
-      (row) => secondsFor(placements[row]!.kind),
+      (row) => {
+        const { kind, replaces, isReplaced, until = Infinity } = placements[row]!;
+        // One thing in the place of another: nobody may see the gap between them.
+        const isSwap = this.day >= until ? isReplaced : replaces;
+        return isSwap ? AT_ONCE : secondsFor(kind);
+      },
       (row) => !this.isGoing(placements[row]!),
     );
     this.stores.follow([this.storesNow(seconds)], seconds, () => STORES_SECONDS);

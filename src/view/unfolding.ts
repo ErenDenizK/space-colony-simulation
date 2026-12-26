@@ -27,6 +27,8 @@ const SMALL = new Set<ObjectKind>([
   ...(['stone', 'name-plate', 'boulder', 'mast', 'battery-bank', 'deck-lamp'] as const),
 ]);
 export const isBuilt = (kind: ObjectKind): boolean => !SMALL.has(kind);
+/** So few seconds that the next picture shows all of it. */
+export const AT_ONCE = 1e-6;
 /** Seconds of the visitor that a thing takes to rise. */
 export const secondsFor = (kind: ObjectKind): number =>
   isBuilt(kind) ? BUILDING_SECONDS : SMALL_SECONDS;
