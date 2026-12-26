@@ -22,6 +22,7 @@ import {
   type Structure,
   type StructureKind,
   type StructureStatus,
+  type Intervention,
 } from './types.ts';
 
 export function emptyStocks(): Stocks {
@@ -85,11 +86,19 @@ export function isDue(context: ColonyContext, day: number): boolean {
   return due > now - STEP_DAYS && due <= now;
 }
 
+/** What a visitor wants of one kind in this step, or undefined. */
+export function ordered<K extends Intervention['kind']>(
+  context: ColonyContext,
+  kind: K,
+): (Intervention & { kind: K }) | undefined {
+  return context.experiment.interventions.find(
+    (item): item is Intervention & { kind: K } => item.kind === kind && isDue(context, item.day),
+  );
+}
+
 /** Whether a visitor wants chance to bring nothing in this step. */
 export function isSpared(context: ColonyContext): boolean {
-  return context.experiment.interventions.some(
-    (item) => item.kind === 'spare' && isDue(context, item.day),
-  );
+  return ordered(context, 'spare') !== undefined;
 }
 
 /**

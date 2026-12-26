@@ -17,7 +17,7 @@ import type { Vector } from './terrain.ts';
 
 /** How many grids lie over each other, and how much finer each one is than the one before. */
 export const LAYERS = 20;
-const FINER = 1.5;
+export const FINER = 1.5;
 /** Cells along each side of the cube, for each layer. */
 export const SIDES: readonly number[] = Array.from({ length: LAYERS }, (_, i) =>
   Math.round(2 * FINER ** i),
@@ -148,6 +148,9 @@ export function profileSlope(): number {
   return slopeThere;
 }
 
+/** With a smaller share than this, a planet has a handful of craters that nobody would ever find. */
+const FEW = 0.002;
+
 /** Everything that the shader needs to find the same craters. */
 export interface CraterNumbers {
   /** Share of the cells with a crater, for large and for small ones, and the smallest radius. */
@@ -162,12 +165,13 @@ export interface CraterNumbers {
 export function craterNumbers(look: Look): CraterNumbers {
   const random = new RandomStream(look.key, 'craters', 5);
   const { pits } = look.grain;
+  const craters = look.craters < FEW ? 0 : look.craters;
   return {
     // Without air, the ground holds as many as it can: a new one wipes out an old one. Where there
     // is some air, wind and dust have buried many of the old ones.
     shares: [
-      look.craters * (lerp(0.36, 0.6, pits) + 0.3 * smoothstep(0.6, 1, pits)),
-      look.craters * (0.6 * pits + 0.3 * smoothstep(0.6, 1, pits)),
+      craters * (lerp(0.36, 0.6, pits) + 0.3 * smoothstep(0.6, 1, pits)),
+      craters * (0.6 * pits + 0.3 * smoothstep(0.6, 1, pits)),
       look.smallestCrater / 2,
     ],
     flatter: FLATTER_ON_THE_MOON * (MOON_GRAVITY / look.gravity),
@@ -378,6 +382,52 @@ export class Craters {
       }
     }
     return most;
+  }
+
+  /** Whether a crater of any size that is drawn reaches the ground within so many meters of a place. */
+  reaches(d: Vector, meters: number): boolean {
+    const { town, planet, most } = this;
+    const [large, , smallest] = this.numbers.shares;
+    if (large <= 0) return false;
+    // Two directions across, to look around the place.
+    const flat = Math.hypot(d[0], d[2]);
+    const [ax, az] = flat > 0.01 ? [d[2] / flat, -d[0] / flat] : [1, 0];
+    const b: Vector = [d[1] * az, d[2] * ax - d[0] * az, -d[1] * ax];
+    const far = town
+      ? Math.hypot(d[0] - town[0], d[1] - town[1], d[2] - town[2]) * planet + meters
+      : Infinity;
+    for (let layer = 0; layer < LAYERS && most[layer]! >= smallest * 0.8; layer += 1) {
+      const radius = most[layer]!;
+      // People have filled those of this size around their town. See `keptOf`.
+      const isWalked = radius < MESH_ALL * 0.8 * MESH_LEAST && far + radius < WALKED[0];
+      if (isWalked || (radius < 200 && far + radius < TOWN_FILLS[0])) continue;
+      const around = meters + REACH * BULGE * radius;
+      // No cell is narrower than about 0.6 of what it would be on a plane.
+      const step = (0.5 * planet) / SIDES[layer]!;
+      const steps = Math.ceil(meters / step);
+      for (let i = -steps; i <= steps; i += 1)
+        for (let k = -steps; k <= steps; k += 1) {
+          const [u, v] = [(i * meters) / (steps * planet), (k * meters) / (steps * planet)];
+          const near: Vector = [
+            d[0] + ax * u + b[0] * v,
+            d[1] + b[1] * v,
+            d[2] + az * u + b[2] * v,
+          ];
+          this.look(near);
+          const side = SIDES[layer]!;
+          const column = Math.min(Math.floor(this.u * side), side - 1);
+          const crater = this.at(
+            layer,
+            this.face,
+            column,
+            Math.min(Math.floor(this.v * side), side - 1),
+          );
+          if (!crater || crater.kept <= 0) continue;
+          const { direction: c } = crater;
+          if (Math.hypot(d[0] - c[0], d[1] - c[1], d[2] - c[2]) * planet < around) return true;
+        }
+    }
+    return false;
   }
 
   /** Whether a place lies in a hole that is more than half a meter deep, or on its rim. */
