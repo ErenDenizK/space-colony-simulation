@@ -1,10 +1,13 @@
 /** Greenhouses. Their crops grow behind clear film, and lamps feed them by night. */
 
 import type { ColonyObject } from '../../../../objects/src/contract';
+import { greenhouseDoorway, lockLamp } from '../../../../objects/src/objects/greenhouse/door';
+import { Hull } from '../../../../objects/src/objects/greenhouse/form';
 import { definition } from '../../../../objects/src/objects/greenhouse/index';
 import { pointOf, type Description, type Recipe } from '../recipe.ts';
 
-function describe({ lamps }: ColonyObject): Description {
+function describe({ lamps }: ColonyObject, { values }: Recipe): Description {
+  const hull = new Hull(values.length!, 0);
   const beds = lamps!.slice(0, 5);
   const [left, right] = [beds[2]!.position.x, beds[0]!.position.x];
   const middle = (left + right) / 2;
@@ -15,6 +18,7 @@ function describe({ lamps }: ColonyObject): Description {
   return {
     lamps: [
       { at: [middle, 2.35, 0.36], room: 0, reach, tint },
+      { at: pointOf(lockLamp(hull)), room: 2 },
       { at: pointOf(door), room: 1 },
     ],
     windows: [
@@ -22,8 +26,9 @@ function describe({ lamps }: ColonyObject): Description {
       { center: [middle, 1.5, -2.4], heading: Math.PI, width: 2 * reach, height: 1, room: 0 },
       { center: [door.x + 0.3, 1.5, door.z], heading: Math.PI / 2, width: 1.5, height: 2, room: 1 },
     ],
-    rooms: { room: 0, plants: 0, porch: 1, 'film inner': 0, 'film outer': 0 },
+    rooms: { room: 0, plants: 0, porch: 1, lock: 2, 'inner-left': 2, 'inner-right': 2, 'film inner': 0, 'film outer': 0 },
     shining: { glow: 0 },
+    door: greenhouseDoorway(hull),
     outside: { room: 1, lamps: [5] },
   };
 }

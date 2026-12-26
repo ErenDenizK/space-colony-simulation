@@ -5,6 +5,7 @@
 
 import {
   ballOf,
+  dangles,
   heelOf,
   type LifePose,
   type Rig,
@@ -253,8 +254,50 @@ export function reseat(moment: Moment): {
 
 export const figureIsChild = ({ figure }: Moment): boolean => figure.build.includes('child');
 
+/**
+ * Feet that do not reach the floor. A shin that hangs is a pendulum, so it swings slowly on a light
+ * world and quickly on a heavy one. A child keeps it going with little pushes, one leg against the
+ * other, forgets about it, and begins again.
+ */
+function hangingFeet(moment: Moment, draft: Draft): void {
+  const { temper, time, seed, figure } = moment;
+  const { shin } = figure.sizes;
+  // Shin, foot, and shoe weigh as much as a point at about this share of the way to the ankle.
+  const pace = Math.sqrt(temper.gravity / (0.72 * shin));
+  const { index, into, seconds } = slotAt(time, 9, seed ^ 0x5e);
+  const kind = chance(seed ^ 0x5f, index);
+  const lively = (1 - 0.8 * temper.sink) * (1 - 0.6 * temper.chill) * (1 - 0.8 * moment.gust.share);
+  const swings = kind < 0.75 ? during(into, 0.3, seconds, 1.4, 2.2) : 0;
+  const wide = (0.05 + swings * (0.2 + 0.22 * chance(seed ^ 0x60, index))) * lively;
+  // Both legs together now and then, and otherwise by turns.
+  const apart = Math.PI * mix(chance(seed ^ 0x59, 0), 1, 0.7);
+  for (const side of SIDES) {
+    const { ankle, pole } = figure.legs[side];
+    const hip = figure.pelvis[2];
+    // How far ahead the shin hangs in the pose that the figure is made in.
+    const still = Math.asin(clamp((ankle[2] - hip - figure.sizes.thigh * 0.985) / shin, -0.9, 0.9));
+    const wave = Math.sin(pace * time + (side === 'L' ? 0 : apart));
+    // The edge of the seat stops a calf that swings back.
+    const angle = mix(still, 0.16, 0.5) - still + wide * (wave > 0 ? wave : 0.45 * wave);
+    draft.feet[side] = stepOf({
+      at: [
+        0.012 * Math.sign(pole[0]) * wide * wave,
+        shin * (Math.cos(still) - Math.cos(still + angle)),
+        shin * (Math.sin(still + angle) - Math.sin(still)),
+      ],
+      // The foot follows a little later than the shin.
+      pitch: 0.8 * angle + 0.25 * wide * Math.sin(pace * time - 0.9 + (side === 'L' ? 0 : apart)),
+      hang: 1,
+    });
+  }
+}
+
 /** Feet of somebody who sits. */
 export function seatedFeet(moment: Moment, draft: Draft): void {
+  if (dangles(moment.figure)) {
+    hangingFeet(moment, draft);
+    return;
+  }
   const { temper, time, seed, figure, seat } = moment;
   const { index, into, lasts, seconds } = reseat(moment);
   const { ankle: below } = standingPlace(figure);

@@ -1,6 +1,7 @@
 import { Euler, Matrix4, Quaternion, Vector3 } from 'three';
 import { BONE_NUMBERS, type BoneName, BONES, solveBones } from '../../body/bones.ts';
 import { type Pose, type Side, SIZE, type Triple } from '../../body/skeleton.ts';
+import { GROWN, type Stature } from '../../body/stature.ts';
 
 export { type BoneName, BONES, SIZE };
 export type { ArmPose, LegPose, Pose, Side, Triple } from '../../body/skeleton.ts';
@@ -61,8 +62,8 @@ export function thighFrame(
 }
 
 /** The same frames as `solveBones` writes, as matrices with names. */
-export function solvePose(pose: Pose): Frames {
-  const numbers = solveBones(pose, new Float64Array(BONE_NUMBERS));
+export function solvePose(pose: Pose, stature: Stature = GROWN): Frames {
+  const numbers = solveBones(pose, new Float64Array(BONE_NUMBERS), 0, stature);
   return Object.fromEntries(
     BONES.map((name, bone) => {
       const matrix = new Matrix4();

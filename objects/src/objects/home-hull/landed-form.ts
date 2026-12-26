@@ -1,4 +1,5 @@
 import { Matrix4, type Vector3 } from 'three';
+import type { HomeDoorway } from '../../homes/doorway';
 import { v3 } from './furnish';
 import type { WeightClass } from './born-form';
 import { shiftBy } from './moved-bin';
@@ -147,14 +148,20 @@ export class LandedForm {
     return r0 + ((r1 - r0) * (y - y0)) / Math.max(1e-6, y1 - y0);
   }
 
-  /** Where feet reach the deck. */
-  get wayUp(): Vector3 {
-    const { left, front } = PORCH;
-    const at =
-      this.weight === 0 && this.isLong
-        ? v3(left - 3.1, 0, front - 0.5)
-        : v3(LOCK.x, 0, front + [2.9, 2.35, 2.35][this.weight]!);
-    return at.applyMatrix4(this.porchMatrix(false));
+  /** Up the stairs, across the platform, and over the sill. No straight way where stairs lead aside. */
+  get doorway(): HomeDoorway | undefined {
+    if (this.weight === 0 && this.isLong) return undefined;
+    const { x, y, z } = this.porch(v3(LOCK.x, DECK, LOCK.doorZ)).add(this.shift);
+    const floorMeters = PORCH.front - LOCK.doorZ;
+    return {
+      motion: 'door',
+      at: [x, y, z],
+      heading: 0,
+      floorMeters,
+      outMeters: floorMeters + [2.9, 2.35, 2.35][this.weight]!,
+      inMeters: 1.2,
+      sillMeters: FLOOR - DECK,
+    };
   }
 
   /** Where the shell of the nose ends. */

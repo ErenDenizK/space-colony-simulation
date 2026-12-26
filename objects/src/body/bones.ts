@@ -7,6 +7,7 @@
  * scene graph.
  */
 import { RIBBON_AT, RIBBON_PIECE, RIBBON_PIECES } from './ribbon.ts';
+import { GROWN, type Stature } from './stature.ts';
 import {
   kneeOf,
   type Matrix,
@@ -181,8 +182,22 @@ export const shoulderOf = (
   sign: 1 | -1,
 ): Triple => moved(waist, chest, sign * SIZE.shoulderHalf, SIZE.shoulderUp + shrug, -0.008);
 
-/** Writes the frame of each bone in figure space, in the order of `BONES`, twelve numbers each. */
-export function solveBones<T extends Numbers>(pose: Pose, out: T, at = 0): T {
+/** A place in a part that is larger or smaller than the bones around it, such as the glove of a child. */
+const sized = ([x, y, z]: Triple, size: number): Triple => [x * size, y * size, z * size];
+
+/**
+ * Writes the frame of each bone in the space of a figure, in the order of `BONES`, twelve numbers
+ * each. The same pose fits every figure of `STATURES`: bones keep their proportions, and helmet,
+ * gloves, and pack turn around the joints that they have in that figure.
+ */
+export function solveBones<T extends Numbers>(
+  pose: Pose,
+  out: T,
+  at = 0,
+  stature: Stature = GROWN,
+): T {
+  const { joints } = stature;
+  const [helmetSize, handSize] = [stature.helmet / joints, stature.hands / joints];
   const hips = turnMatrix(pose.pelvisTurn);
   const chest = turnMatrix(pose.chestTurn);
   const waist = moved(pose.pelvis, hips, 0, SIZE.waistUp - (pose.sag ?? 0), 0);
@@ -213,7 +228,7 @@ export function solveBones<T extends Numbers>(pose: Pose, out: T, at = 0): T {
     out,
     at + PLACE.skull,
     turnBetween(helmet, look, 0.8),
-    moved(collar, helmet, 0, SIZE.napeUp, 0),
+    moved(collar, helmet, 0, SIZE.napeUp * helmetSize, 0),
   );
 
   for (const side of ['L', 'R'] as const satisfies readonly Side[]) {
@@ -231,13 +246,13 @@ export function solveBones<T extends Numbers>(pose: Pose, out: T, at = 0): T {
     const curl = pose.curl?.[side] ?? 0;
     const bends = curl > 0 ? FIST : OPEN;
     const palm = times(hand, turnMatrix([curl * bends[0], 0, 0]));
-    const knuckles = moved(wrist, hand, ...KNUCKLES);
+    const knuckles = moved(wrist, hand, ...sized(KNUCKLES, handSize));
     put(out, at + PLACE[`palm${side}`], palm, knuckles);
     put(
       out,
       at + PLACE[`fingers${side}`],
       times(palm, turnMatrix([curl * bends[1], 0, 0])),
-      moved(knuckles, palm, ...MIDDLE_JOINTS),
+      moved(knuckles, palm, ...sized(MIDDLE_JOINTS, handSize)),
     );
 
     const leg = pose.legs[side];
@@ -256,7 +271,14 @@ export function solveBones<T extends Numbers>(pose: Pose, out: T, at = 0): T {
   }
 
   const level = turnMatrix([0, pose.chestTurn[1], 0]);
-  let joint = moved(packAt, pack, ...RIBBON_AT);
+  const [packWide, packTall, packDeep] = stature.pack;
+  let joint = moved(
+    packAt,
+    pack,
+    (RIBBON_AT[0] * packWide) / joints,
+    (RIBBON_AT[1] * packTall) / joints,
+    (RIBBON_AT[2] * packDeep) / joints,
+  );
   for (let i = 0; i < RIBBON_PIECES; i += 1) {
     const [x, y, z] = pose.ribbon?.[i] ?? HANGING;
     // The shortest turn from hanging straight down, so the band never spins around itself.
@@ -267,26 +289,51 @@ export function solveBones<T extends Numbers>(pose: Pose, out: T, at = 0): T {
     put(out, at + PLACE.ribbon1 + i * 12, turn, joint);
     joint = [joint[0] + x * RIBBON_PIECE, joint[1] + y * RIBBON_PIECE, joint[2] + z * RIBBON_PIECE];
   }
+  if (joints !== 1)
+    for (let bone = 0; bone < BONE_NUMBERS; bone += 12)
+      for (let row = 3; row < 12; row += 4) out[at + bone + row]! *= joints;
   return out;
 }
 
-export type BoneWriter = (pose: Pose, out: Float32Array, at?: number, scale?: number) => void;
+export type BoneWriter = (
+  pose: Pose,
+  out: Float32Array,
+  at?: number,
+  scale?: number,
+  girth?: number,
+) => void;
+
+/** Bones around which somebody can be thin, by their places in `BONES`. A helmet, a glove, or a boot has one width for all. */
+export const FLESH: ReadonlySet<number> = new Set(
+  (
+    [
+      ...(['pelvis', 'chest', 'armL', 'foreL', 'armR', 'foreR'] as const),
+      ...(['thighL', 'shinL', 'thighR', 'shinR'] as const),
+    ] as const
+  ).map((name) => BONES.indexOf(name)),
+);
 
 /**
  * Makes the function that a page calls for each living person and picture. It writes, for each bone
  * in the order of `BONES`, three rows of four numbers: the bone's frame times the inverse of its
  * frame in the pose that the figure was sculpted in, which is what skinning multiplies a corner by.
- * `scale` is the size of the person, as in `Journey.scale`.
+ * `scale` is the size of the copy and `girth` how stout it is, both as in `outlineOf`. For the grown
+ * figure, `scale` is also `Journey.scale`.
  */
-export function bonesFrom(sculptedIn: Pose): BoneWriter {
+export function bonesFrom(sculptedIn: Pose, stature: Stature = GROWN): BoneWriter {
   const rest = new Float64Array(BONE_NUMBERS);
-  solveBones(sculptedIn, rest);
   // Each frame is rigid while the breath is 0, so its inverse is its transpose.
-  if (sculptedIn.breath !== 0) solveBones({ ...sculptedIn, breath: 0 }, rest);
+  solveBones({ ...sculptedIn, breath: 0 }, rest, 0, stature);
   const now = new Float64Array(BONE_NUMBERS);
-  return (pose, out, at = 0, scale = 1) => {
-    solveBones(pose, now);
+  return (pose, out, at = 0, scale = 1, girth = 1) => {
+    solveBones(pose, now, 0, stature);
     for (let bone = 0; bone < BONE_NUMBERS; bone += 12) {
+      // Bones run along their own y.
+      if (girth !== 1 && FLESH.has(bone / 12))
+        for (let row = 0; row < 12; row += 4) {
+          now[bone + row]! *= girth;
+          now[bone + row + 2]! *= girth;
+        }
       const [x, y, z] = [rest[bone + 3]!, rest[bone + 7]!, rest[bone + 11]!];
       for (let row = 0; row < 12; row += 4) {
         const from = bone + row;

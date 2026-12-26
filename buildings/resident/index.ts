@@ -2,7 +2,7 @@ import { Color, DoubleSide, Group, Matrix4, Vector3 } from 'three';
 import type { ObjectDefinition } from '../../objects/src/contract';
 import { PartBin } from '../../objects/src/kit/shapes';
 import { RESIDENTS } from '../../src/view/objects/people.ts';
-import { BODIES, solve } from './body';
+import { BODIES, fullOf, solve } from './body';
 import { dress, type Put } from './clothes';
 import { addHand } from './hands';
 import { addHead, PIVOT } from './head';
@@ -67,6 +67,7 @@ export const definition: ObjectDefinition = {
         body.hand,
         Math.max(0.12, (scene.outfit.bare ?? 0) + 0.08),
         covered,
+        fullOf(body),
       );
     for (const { thing, frame } of scene.things) addThing(put, thing, frame);
 

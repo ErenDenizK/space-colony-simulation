@@ -6,6 +6,7 @@ import { PRESETS } from '../../src/core/planet/presets.ts';
 import { momentOf, passageOf, tripSeconds, type Trip } from '../../src/view/doors.ts';
 import { ErrandRecord } from '../../src/view/errands.ts';
 import { planSettlement } from '../../src/view/settlement.ts';
+import { objectModel } from '../../src/view/objects/catalog.ts';
 import { MOST_WALKERS, Traffic, type Outsider } from '../../src/view/traffic.ts';
 import { Places } from '../../src/view/places.ts';
 import { statusAt } from '../../src/view/windows.ts';
@@ -91,7 +92,10 @@ describe('people outside', () => {
     const seen = walkers(traffic, 10);
     const known = seen.filter(({ errand }) => errand);
     expect(known.length).toBeGreaterThan(4);
-    expect(known.length / seen.length).toBeGreaterThan(0.85);
+    // Whoever was somebody else a moment ago still has to get in, and that door has to open first.
+    const between = seen.filter((one) => fromDoor(one) > 1.5);
+    const named = between.filter(({ errand }) => errand);
+    expect(named.length / between.length).toBeGreaterThan(0.85);
     const people = known.map(({ person }) => person);
     expect(new Set(people).size).toBe(people.length);
     for (const id of people) {
@@ -146,6 +150,37 @@ describe('a way through doors', () => {
     }
     expect(last).toBeCloseTo(67.6, 5);
     expect(momentOf(trip, tripSeconds(trip) - 1).hidden).toBe(true);
+  });
+
+  it('opens the inner door of a lock only while the outer one is shut, and once', () => {
+    const lock: Trip = { ...trip, innerOpens: 1.9 };
+    let most = 0;
+    let wasHidden = false;
+    for (let t = 30; t < tripSeconds(lock); t += 0.05) {
+      const { hidden, inOpen, innerOpen } = momentOf(lock, t);
+      expect(Math.min(inOpen, innerOpen)).toBe(0);
+      // They stand in the lock until they can leave it on the other side.
+      if (hidden && !wasHidden) expect(innerOpen).toBeGreaterThan(0.95);
+      wasHidden = hidden;
+      most = Math.max(most, innerOpen);
+    }
+    expect(most).toBe(1);
+    const last = momentOf(lock, tripSeconds(lock) - 1);
+    expect([last.hidden, last.inOpen, last.innerOpen]).toEqual([true, 0, 0]);
+  });
+
+  it('leads over the sill of a lock, and opens every door that has a motion', () => {
+    for (const kind of ['house', 'greenhouse'] as const) {
+      const { door, joints } = objectModel(kind, 0);
+      const building = { ...{ kind, variant: 0, structure: null }, ...{ x: 5, y: 1, z: 2 } };
+      const way = passageOf({ ...building, heading: 0.7, scale: 1 }, 3, () => 0)!;
+      expect(way.openSeconds).toBe(joints!.motions.door!.seconds);
+      expect(way.innerSeconds).toBe(joints!.motions.inner!.seconds);
+      const heights = way.points.map(([, y]) => y);
+      expect(heights[0]).toBe(0);
+      expect(heights[1]).toBeCloseTo(1 + door!.at[1], 6);
+      expect(heights.at(-1)).toBeCloseTo(1 + door!.at[1] + (door!.sillMeters ?? 0), 6);
+    }
   });
 });
 

@@ -13,6 +13,7 @@ import {
   type ArmPose,
   type Body,
   type Frames,
+  fullOf,
   type LegPose,
   SIDES,
   solve,
@@ -360,6 +361,7 @@ export function sculptLiving(version: number): Map<string, BufferGeometry> {
       body.hand,
       Math.max(0.12, (scene.outfit.bare ?? 0) + 0.08),
       covered,
+      fullOf(body),
     );
   scene.things.forEach(({ thing, frame }, i) => {
     const parts = inOrder(bin, thing, thingParts(thing, frame, i > 0));

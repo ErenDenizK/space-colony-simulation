@@ -365,16 +365,20 @@ export function floorSlab(plan: ShellPlan, { ring, wall, body }: Volume): Buffer
   const loop = (y: number): Vector3[] =>
     Array.from({ length: count }, (_, i) => {
       const s = (i / count) * ring.lengthMeters;
-      // It stays behind the doors, which reach down to their own steps.
-      const near = Math.max(
+      // It stays behind the doors, which reach down to their own steps, and behind the lock whose
+      // floor lies on the ground.
+      const free = Math.max(
         0,
         ...[plan.doorOpening, plan.backOpening]
           .filter((opening) => wall.openings.includes(opening))
-          .map((opening) =>
-            smooth(clamp01((opening.halfWidth + 0.7 - Math.abs(s - opening.center)) / 0.5)),
-          ),
+          .map((opening) => {
+            const isLock = form.isBorn && opening === plan.doorOpening;
+            const wide = opening.halfWidth + (isLock ? 1 : 0.7);
+            const near = smooth(clamp01((wide - Math.abs(s - opening.center)) / 0.5));
+            return near * (form.recess + (isLock ? 1.75 : 0.1));
+          }),
       );
-      const [x, , z] = facePoint(wall, s, y, body.thickness[0] * 0.7 + near * (form.recess + 0.1));
+      const [x, , z] = facePoint(wall, s, y, body.thickness[0] * 0.7 + free);
       return new Vector3(x, y, z);
     });
   const [low, high] = [form.lift + 0.02, form.lift + 0.14];
