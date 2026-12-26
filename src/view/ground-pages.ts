@@ -31,7 +31,7 @@ import {
   type WebGLRenderer,
 } from 'three';
 import { drawnGround } from './drawn-ground.ts';
-import type { Floor } from './floor.ts';
+import { SKETCHED_PRINTS } from './floor.ts';
 import type { GroundMap } from './ground-map.ts';
 import {
   PageBook,
@@ -54,6 +54,7 @@ import {
 } from './shaders/pages.ts';
 import { TERRAIN_FRAGMENT } from './shaders/terrain.ts';
 import type { TerrainMeshData } from './terrain-mesh.ts';
+import type { Town } from './town.ts';
 
 /** Reliefs that are drawn before the pages that need them. */
 const SKETCHES = 8;
@@ -62,24 +63,21 @@ const SHADED_TO = 1.3;
 /** The star moves on by this angle before pages are drawn anew, in radians. */
 const TURNS = 0.044;
 /**
- * Pages with texels up to this width need what has settled finer than the map of the town has it, in
- * meters. Each of them lies within the good part of a square of this half width on such a grid.
+ * Pages of these levels need what has settled finer than the map of the town has it. Each reads it
+ * from a map around the wider page that it is part of.
  */
-const SETTLED_TO = 0.17;
-const SETTLED_HALF = 40;
+const SETTLED = [
+  { to: 2, within: 4 },
+  { to: 4, within: 5 },
+] as const;
+/** Share of such a map that is good, up to its edge, and what a page reads beyond its own. */
+const SETTLED_GOOD = 0.8;
+const SETTLED_BEYOND = 1.1;
 
 const FLAT = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
 
-/** A rectangle in which the ground has changed. */
-export type Changed = readonly [minX: number, minZ: number, maxX: number, maxZ: number];
-
 /** What the pages have to know about the town that they lie under. */
-export interface Skin {
-  floor: Floor;
-  settled: GroundMap;
-  /** What has changed since the last picture. */
-  changed: readonly Changed[];
-}
+export type Skin = Pick<Town, 'floor' | 'settled'>;
 
 type Corner = [x: number, z: number];
 
@@ -95,7 +93,7 @@ export class GroundPages {
   private readonly sketches: WebGLArrayRenderTarget;
   private readonly table: DataTexture;
   private readonly scene = new Scene();
-  private readonly materials: Record<'land' | 'shore', RawShaderMaterial>;
+  readonly materials: Record<'land' | 'shore', RawShaderMaterial>;
   private readonly own = {
     uPage: { value: new Vector4() },
     uSketch: { value: null as Texture | null },
@@ -105,6 +103,8 @@ export class GroundPages {
   private readonly shades = new Map<number, number>();
   /** Edges of each patch of the mesh on the map. */
   private patches: { mesh: Mesh; low: Corner; high: Corner }[] = [];
+  /** The town whose ground the pages show, and up to which change of it. */
+  private town: { settled: GroundMap; version: number } | null = null;
   private written = -1;
   private isSetUp = false;
 
@@ -198,15 +198,19 @@ export class GroundPages {
 
   /** The graphics card has lost everything, or the whole ground has changed. */
   forget(): void {
+    this.forgetPages();
+    this.isSetUp = false;
+  }
+
+  private forgetPages(): void {
     this.book.clear();
     this.shades.clear();
-    this.isSetUp = false;
   }
 
   /** Draws what this picture needs, or a part of it. The uniforms are those of the town. */
   prepare(camera: PerspectiveCamera, perRadian: number, skin: Skin): void {
     this.setUp();
-    this.wear(skin.changed);
+    this.wear(skin);
     const frustum = new Frustum().setFromProjectionMatrix(
       new Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
     );
@@ -277,22 +281,31 @@ export class GroundPages {
   }
 
   /** Marks what has changed. */
-  private wear(changed: readonly Changed[]): void {
-    if (changed.length === 0) return;
+  private wear({ floor, settled }: Skin): void {
+    const isOther = this.town?.settled !== settled;
+    const area = isOther ? null : settled.changedSince(this.town!.version);
+    const isTouched = floor.takeChanges();
+    this.town = { settled, version: settled.version };
+    if (isOther) this.forgetPages();
+    if (!area && !isTouched) return;
+    const place = new Vector3();
     for (const page of this.book.pages.values()) {
       const width = widthOf(page.level);
+      const texel = texelOf(page.level);
+      const [x, z] = middleOf(page);
       // Its relief reaches beyond its edges.
-      const more = 0.25 * width;
-      const [x, z] = [page.x * width, page.z * width];
-      page.isStale ||= changed.some(
-        ([minX, minZ, maxX, maxZ]) =>
-          // What is far smaller than a texel changes nothing.
-          Math.max(maxX - minX, maxZ - minZ) > 4 * texelOf(page.level) &&
-          minX < x + width + more &&
-          maxX > x - more &&
-          minZ < z + width + more &&
-          maxZ > z - more,
-      );
+      const half = 0.6 * width;
+      if (area) {
+        const [minX, minZ, maxX, maxZ] = area;
+        // What is far smaller than a texel changes nothing.
+        page.isStale ||=
+          Math.max(maxX - minX, maxZ - minZ) > 4 * texel &&
+          minX < x + half &&
+          maxX > x - half &&
+          minZ < z + half &&
+          maxZ > z - half;
+      }
+      if (texel <= SKETCHED_PRINTS) page.isStale ||= isTouched?.(place.set(x, z, half)) ?? false;
     }
   }
 
@@ -318,6 +331,7 @@ export class GroundPages {
         mesh.visible =
           low[0] < x + half && high[0] > x - half && low[1] < z + half && high[1] > z - half;
       renderer.setRenderTarget(this.target, page.layer);
+      renderer.clear(true, false, false);
       renderer.render(this.scene, FLAT);
       this.shades.set(page.key, shade);
     }
@@ -330,12 +344,15 @@ export class GroundPages {
     const { uSettledTown: town } = uniforms;
     const [x, z] = middleOf(page);
     const isNear = Math.max(Math.abs(x), Math.abs(z)) - widthOf(page.level) < town.z;
-    if (town.w === 0 || !isNear || texelOf(page.level) > SETTLED_TO) {
+    const finer = SETTLED.find(({ to }) => page.level <= to);
+    if (town.w === 0 || !isNear || !finer) {
       this.show(uniforms);
       return;
     }
-    const on = (value: number): number => Math.round(value / SETTLED_HALF) * SETTLED_HALF;
-    const square = settled.squareAround(on(x), on(z), SETTLED_HALF);
+    let around: Square = page;
+    while (around.level < finer.within) around = parentOf(around);
+    const half = (widthOf(finer.within) / 2 / SETTLED_GOOD) * SETTLED_BEYOND;
+    const square = settled.squareAround(...middleOf(around), half);
     this.show({
       uSettled: square.texture,
       uSettledTown: square.town,

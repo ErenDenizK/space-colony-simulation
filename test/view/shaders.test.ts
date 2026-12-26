@@ -71,6 +71,12 @@ function unknownCalls(source: string): string[] {
   return [...unknown];
 }
 
+/** Types that two parts of a program define under one name. */
+function twice(source: string): string[] {
+  const names = [...source.matchAll(/^\s*struct\s+(\w+)/gm)].map(([, name]) => name!);
+  return names.filter((name, i) => names.indexOf(name) !== i);
+}
+
 /** Functions that stand there twice for the same types of values. Merges leave them behind as well. */
 function repeated(source: string): string[] {
   const seen = new Set<string>();
@@ -95,7 +101,8 @@ function variants(source: string): Defines[] {
   if (asks('SEA')) shapes.push({ SEA: '1' });
   if (asks('FINE')) shapes.push({ FINE: '1' }, { FINE: '1', SEA: '1' });
   if (asks('BLOCK')) shapes.push({ BLOCK: '1' });
-  if (asks('PAGE')) shapes.push({ PAGE: '1' }, { PAGE: '1', SEA: '1' });
+  // Whoever reads pages is never drawn into one.
+  if (asks('PAGE') && !source.includes('uPageTable')) shapes.push({ PAGE: '1' }, { PAGE: '1', SEA: '1' });
   for (const layer of ['WAYS', 'SWEPT', 'THAWED', 'PAD', 'HEAPED', 'BOWL', 'CONTACT', 'SILL'])
     if (asks(layer)) shapes.push({ [layer]: '1' }, { [layer]: '1', CLEARS: '1' });
   if (asks('CONTACT'))
@@ -158,6 +165,7 @@ describe('programs for the graphics card', () => {
       expect(unclosed(text), `brackets of ${what}`).toBe('');
       expect(unknownCalls(text), `functions of ${what}`).toEqual([]);
       expect(repeated(text), `functions of ${what}`).toEqual([]);
+      expect(twice(text), `types of ${what}`).toEqual([]);
       const names = [...text.matchAll(/^\s*uniform\b.*?(\w+)(?:\[\w+\])?;/gm)].map(
         ([, one]) => one,
       );

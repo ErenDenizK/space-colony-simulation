@@ -52,7 +52,7 @@ const HALVES = [12, 62, 325] as const;
 /** Prints are too small for the widest map. */
 const PRINTED = 2;
 /** Coarser texels than this do not show prints, in meters. */
-const SKETCHED_PRINTS = 0.05;
+export const SKETCHED_PRINTS = 0.05;
 /** Width of the squares that prints are looked for in, in meters, and how many of them are kept. */
 const PRINT_SQUARE = 20.48;
 const MOST_SQUARES = 160;
@@ -111,6 +111,10 @@ export class Floor {
   private readonly prints = new Map<number, { tile: Vector3; mesh: Mesh | null }>();
   /** The same for the squares that pages of the land are part of. */
   private readonly squares = new Map<string, { tile: Vector3; mesh: Mesh | null }>();
+  /** What has changed since pages last asked. Null stands for everything. */
+  private changedWalks: Walk[] | null = [];
+  private stones = new Set<string>();
+  private newStones: Vector3[] = [];
 
   constructor(shared: Record<string, IUniform>, size: number) {
     this.size = size;
@@ -191,6 +195,7 @@ export class Floor {
     const before = this.walked;
     this.walked = { walks, footing };
     const changed = before?.footing === footing ? changedWalks(before.walks, walks) : null;
+    this.changedWalks = changed && this.changedWalks ? [...this.changedWalks, ...changed] : null;
     // While years pass, most days bring nobody new near the eye.
     for (const [layer, { tile, mesh }] of this.prints) {
       if (changed && !changed.some((walk) => comesTo(walk, tile))) continue;
@@ -219,6 +224,29 @@ export class Floor {
     );
     geometry.instanceCount = stones.length;
     this.contacts.visible = stones.length > 0;
+    // Where a stone has gone, nobody is near enough to see its shade.
+    const before = this.stones;
+    this.stones = new Set(stones.map(({ x, z }) => `${x} ${z}`));
+    for (const { x, z, scale } of stones)
+      if (!before.has(`${x} ${z}`)) this.newStones.push(new Vector3(x, z, scale));
+  }
+
+  /**
+   * Finds out where people or stones have changed the skin since the last call. The answer tells it
+   * for a square around a place, whose third number is half the width. Null if nothing has changed.
+   */
+  takeChanges(): ((place: Vector3) => boolean) | null {
+    const { changedWalks: walks, newStones: stones } = this;
+    this.changedWalks = [];
+    this.newStones = [];
+    if (walks?.length === 0 && stones.length === 0) return null;
+    return (place) =>
+      !walks ||
+      walks.some((walk) => comesTo(walk, place)) ||
+      stones.some(
+        ({ x, y: z, z: radius }) =>
+          Math.max(Math.abs(x - place.x), Math.abs(z - place.y)) < place.z + 2 * radius,
+      );
   }
 
   /**

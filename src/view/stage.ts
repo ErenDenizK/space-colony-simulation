@@ -50,6 +50,7 @@ import {
   WebGLRenderTarget,
   ZeroFactor,
   type IUniform,
+  type Material,
   type ShaderMaterialParameters,
   type Texture,
 } from 'three';
@@ -65,9 +66,12 @@ import { takeFirstCorner } from './first-corner.ts';
 import { CloudShade } from './cloud-shade.ts';
 import { Gathering } from './gathering.ts';
 import { feelUniforms } from './floor.ts';
+import { GroundPages } from './ground-pages.ts';
 import { middleUniforms } from './middle.ts';
 import { showUnseen, unseenUniforms } from './unseen.ts';
 import { CLOUD_SHADE_FRAGMENT } from './shaders/cloud-shade.ts';
+import { LAND_FRAGMENT } from './shaders/land.ts';
+import { PAGE_VERTEX } from './shaders/pages.ts';
 import { UNSEEN_FRAGMENT } from './shaders/unseen.ts';
 import { climateAt, type ClimateLook, type Look, type Medium, type Rgb } from './look.ts';
 import { onArrival } from './objects/library.ts';
@@ -145,6 +149,8 @@ export interface Quality {
   settledSize: number;
   /** Distance between two corners of the fine ground around the eye, in meters. */
   nearStep: number;
+  /** Most pages of the land that are kept. */
+  pages: number;
 }
 
 export const QUALITIES: Record<Quality['name'], Quality> = {
@@ -162,6 +168,7 @@ export const QUALITIES: Record<Quality['name'], Quality> = {
     terrainSegments: 360,
     settledSize: 512,
     nearStep: 0.5,
+    pages: 256,
   },
   medium: {
     name: 'medium',
@@ -177,6 +184,7 @@ export const QUALITIES: Record<Quality['name'], Quality> = {
     terrainSegments: 560,
     settledSize: 1024,
     nearStep: 0.3125,
+    pages: 640,
   },
   high: {
     name: 'high',
@@ -192,6 +200,7 @@ export const QUALITIES: Record<Quality['name'], Quality> = {
     terrainSegments: 768,
     settledSize: 1024,
     nearStep: 0.25,
+    pages: 1024,
   },
 };
 
@@ -499,6 +508,11 @@ function wholeScreen(): BufferGeometry {
   return triangle;
 }
 
+/** Whether pages can hold the skin of a world. At a sea, each pixel still works it out. */
+function isKeepable({ look, sea }: WorldData): boolean {
+  return !look.cloudWorld && !sea;
+}
+
 /** Farther from the town, or for a wider piece of ground, nobody looks whether it has craters. */
 const FARTHEST_SMOOTH = 700;
 
@@ -514,7 +528,11 @@ export class Stage {
   private readonly terrainDepth = new Group();
   private readonly nearGround: NearGround;
   private craters: Craters | null = null;
-  /** The middle of the fine mesh for which its program was chosen. */
+  /** The skin of the land, drawn once and kept. Null while each pixel works it out. */
+  private pages: GroundPages | null = null;
+  /** The program of the fine mesh around the eye, as long as no pages are read. */
+  private nearMaterial: Material | null = null;
+  /** The middle of the fine mesh for which it was chosen. */
   private nearFits = '';
   /** How clouds shade the ground of each town. */
   private readonly shades = new Map<Town, CloudShade>();
@@ -612,6 +630,7 @@ export class Stage {
       takeFirstCorner(this.renderer.getContext());
       for (const town of this.towns) town.forget();
       for (const shade of this.shades.values()) shade.forget();
+      this.pages?.forget();
     });
 
     const noise = new Data3DTexture(buildNoiseBlock(64), 64, 64, 64);
@@ -742,6 +761,11 @@ export class Stage {
       uGroundStep: value((Math.PI * 2) / quality.terrainSegments),
       uCloudMap: value<Texture | null>(null),
       uCloudShade: value<Texture | null>(null),
+      uPageTable: value<Texture | null>(null),
+      uPageColor: value<Texture | null>(null),
+      uPageShape: value<Texture | null>(null),
+      uPageBias: value(0),
+      uShadeFrom: value(new Vector4()),
       uCloudTurn: value(0),
       uFairClouds: value(0),
       uLit: value<Texture | null>(null),
@@ -1153,9 +1177,11 @@ export class Stage {
         const part = new Mesh(geometry, material);
         part.matrixAutoUpdate = false;
         part.name = 'ground';
+        part.userData.own = material;
         group.add(part);
       }
     }
+    this.layPages(world);
     this.buildSpray(world);
     if (!look.cloudWorld)
       this.nearGround.setGround(
@@ -1166,18 +1192,60 @@ export class Stage {
   }
 
   /**
+   * Keeps the skin of the land in pages, or lets each pixel work it out as before. With `isPatient`,
+   * every picture waits for all of its pages.
+   */
+  keepLand(isKept: boolean, isPatient = false): void {
+    if (!isKept) this.pages = null;
+    else {
+      this.pages ??= new GroundPages(this.renderer, this.shared, this.quality.pages);
+      this.pages.isPatient = isPatient;
+    }
+    if (!this.world) return;
+    this.fitGround(this.world);
+    this.layPages(this.world);
+  }
+
+  /** Gives the pages the ground that they show. */
+  private layPages(world: WorldData): void {
+    if (!this.pages || !isKeepable(world)) return;
+    const patches = this.terrain.children.slice(0, GROUND_PATCHES) as Mesh[];
+    this.pages.setGround(
+      world.mesh,
+      { radius: world.look.radius, distance: world.frame.distance },
+      patches.map(({ geometry }) => geometry),
+    );
+  }
+
+  /** Lets the ground read its pages, or work everything out for each pixel. */
+  private readPages(isPaged: boolean): void {
+    const { materials, nearGround } = this;
+    const kept = new Map<unknown, Material>([
+      [materials.terrain, materials.land],
+      [materials.smooth, materials.smoothLand],
+      [materials.nearTerrain, materials.nearLand],
+      [materials.nearSmooth, materials.nearSmoothLand],
+    ]);
+    const choose = (own: Material): Material => (isPaged && kept.get(own)) || own;
+    for (const patch of this.terrain.children as Mesh[])
+      patch.material = choose((patch.userData as { own: Material }).own);
+    if (this.nearMaterial) nearGround.mesh.material = choose(this.nearMaterial);
+  }
+
+  /**
    * Builds into the programs of the ground only what this planet has. What is never used costs time
    * as well: the graphics card keeps room for it at every pixel.
    */
   private fitGround({ look, vents }: WorldData): void {
-    const { smooth, nearSmooth } = this.materials;
-    for (const material of Object.values(this.materials)) {
-      if (material.vertexShader !== TERRAIN_VERTEX) continue;
+    const { smooth, nearSmooth, smoothLand, nearSmoothLand } = this.materials;
+    const smoothOnes = new Set<Material>([smooth, nearSmooth, smoothLand, nearSmoothLand]);
+    const all = [...Object.values(this.materials), ...Object.values(this.pages?.materials ?? {})];
+    for (const material of all) {
+      if (![TERRAIN_VERTEX, PAGE_VERTEX].includes(material.vertexShader)) continue;
       const defines = { ...(material.defines as Record<string, number>) };
       delete defines.CRATERS;
       delete defines.VENTS;
-      const isSmooth = material === smooth || material === nearSmooth;
-      if (craterNumbers(look).shares[0] > 0 && !isSmooth) defines.CRATERS = 1;
+      if (craterNumbers(look).shares[0] > 0 && !smoothOnes.has(material)) defines.CRATERS = 1;
       if (vents.length > 0) defines.VENTS = 1;
       if (JSON.stringify(defines) === JSON.stringify(material.defines)) continue;
       material.defines = defines;
@@ -1246,6 +1314,16 @@ export class Stage {
     };
   }
 
+  private landMaterial(defines: Record<string, number>): RawShaderMaterial {
+    return new RawShaderMaterial({
+      glslVersion: GLSL3,
+      vertexShader: TERRAIN_VERTEX,
+      fragmentShader: LAND_FRAGMENT,
+      uniforms: this.shared,
+      defines,
+    });
+  }
+
   /** Made once. three.js never forgets a material that is dropped without being disposed. */
   private createMaterials() {
     const glslVersion = GLSL3;
@@ -1270,6 +1348,11 @@ export class Stage {
         uniforms: this.shared,
         defines: { FINE: 1 },
       }),
+      /** The four from above, as they read their skin from pages. */
+      land: this.landMaterial({}),
+      smoothLand: this.landMaterial({}),
+      nearLand: this.landMaterial({ FINE: 1 }),
+      nearSmoothLand: this.landMaterial({ FINE: 1 }),
       /** Fallen blocks, far from the eye. */
       blocks: new RawShaderMaterial({
         glslVersion,
@@ -1875,10 +1958,11 @@ export class Stage {
     nearGround.show(x, z, wide);
     area.set(x, z, wide, step);
     const fits = `${x} ${z} ${wide}`;
-    if (this.world!.sea || this.nearFits === fits) return;
+    if (this.nearFits === fits) return;
     this.nearFits = fits;
-    const { nearSmooth, nearTerrain } = this.materials;
-    nearGround.mesh.material = this.isCratered(x, z, wide * Math.SQRT2) ? nearTerrain : nearSmooth;
+    const { nearShore, nearSmooth, nearTerrain } = this.materials;
+    if (this.world!.sea) this.nearMaterial = nearShore;
+    else this.nearMaterial = this.isCratered(x, z, wide * Math.SQRT2) ? nearTerrain : nearSmooth;
   }
 
   /** Finds out where the clouds over a town shade the ground. Things below them read it. */
@@ -1969,6 +2053,10 @@ export class Stage {
     (shared.uClip!.value as Vector2).set(camera.near, camera.far);
     camera.getWorldDirection(shared.uForward!.value as Vector3);
     shared.uPixelsPerRadian!.value = perRadian;
+    // Two towns on one ground would need two sets of pages.
+    const isPaged = this.pages !== null && near && parts.length === 1 && isKeepable(this.world);
+    if (isPaged) this.pages!.prepare(camera, perRadian, this.town);
+    this.readPages(isPaged);
     // By day, no eye would find these paths.
     const dark = this.world.look.star ? 1 - smoothstep(-0.06, 0.14, this.starDirection.y) : 1;
     shared.uSeaLampGain!.value = NIGHT_LAMP_GAIN * dark;
