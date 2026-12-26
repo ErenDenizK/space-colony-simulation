@@ -44,15 +44,18 @@
   background: none;
 }
 
+/* Its width stays the same from world to world, so that only the words change. */
 .pane.world-words {
   --radius: 13px;
 }
 
-.told {
-  width: max-content;
-  max-width: 266px;
-  padding: 7px 13px 8px;
+.told > * {
+  bottom: 0;
+  left: 0;
+  width: 222px;
+  padding: 7px 10px 8px;
   text-align: center;
+  text-wrap: balance;
 }
 
 .told b {
@@ -60,8 +63,7 @@
 }
 
 .told p {
-  color: var(--quiet);
-  text-wrap: balance;
+  color: rgb(255 255 255 / 0.9);
 }
 
 .flying {
@@ -72,19 +74,29 @@
   pointer-events: none;
 }
 
-/* The words about a world come once its planet is there. */
+/* The corner tells of the old world until the new one is there. Then its name comes up. */
 .world-name {
-  transition: opacity 0.3s;
+  transition: opacity 0.26s;
 }
 
-.arriving .world-name,
+.here-soon .world-name {
+  opacity: 0;
+  transition-duration: 0.12s;
+}
+
+.here-soon .world-key .globe {
+  opacity: 0;
+  transition: opacity 0.14s;
+}
+
 .arriving .welcome.on {
   opacity: 0;
-  transition: none;
+  transition: opacity 0.2s;
 }
 
 /* A century is being lived through: the days of this very planet fly by. */
 .passing {
+  justify-content: center;
   gap: 9px;
   padding: 0 14px 0 6px;
 }

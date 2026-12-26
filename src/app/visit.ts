@@ -80,7 +80,7 @@ const BORDER_MILLISECONDS = 1600;
 /** Height above the horizon, as a sine, from which on nobody means the land any more. */
 const SKY_SINE = 0.12;
 
-const INVITATION = `Settle this planet and watch ${YEARS} years pass. Every person has a name, and nobody knows how it ends.`;
+export const INVITATION = `Settle this planet and watch ${YEARS} years pass. Every person has a name, and nobody knows how it ends.`;
 const OLD_LINK =
   'This link was made with older rules, so its story, or even its planet, may have changed.';
 
@@ -1618,7 +1618,9 @@ export class Visit {
     const { view, slideFrom, slideEnd } = this;
     if (view.slide === slideEnd) return false;
     const slid = Math.min(1, (now - this.slideStart) / SLIDE_MILLISECONDS);
-    view.slide = slideFrom + (slideEnd - slideFrom) * smoothstep(0, 1, slid);
+    // One planet leaves faster and faster, and the next one comes to rest, so space is hardly empty.
+    const share = slideEnd === 1 ? slid * slid : 1 - (1 - slid) ** 2;
+    view.slide = slideFrom + (slideEnd - slideFrom) * share;
     if (slid >= 1 && this.slideDone) {
       this.slideDone();
       this.slideDone = null;

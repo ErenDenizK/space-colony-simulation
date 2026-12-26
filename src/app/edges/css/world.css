@@ -1,16 +1,12 @@
 /* The world */
 
-.world .scroll,
-.story-page .scroll {
-  max-height: min(520px, calc(100vh - 130px));
-}
-
 .world {
   width: 280px;
   padding: 0;
 }
 
 .world .scroll {
+  max-height: min(520px, calc(100vh - 130px));
   padding: 10px 12px 12px;
 }
 
@@ -37,19 +33,6 @@
   text-align: right;
 }
 
-.warnings,
-.warning {
-  color: var(--quiet);
-}
-
-.warnings {
-  margin-top: 8px;
-}
-
-.world .impossible {
-  color: var(--text);
-}
-
 /* The groups */
 
 .tabs {
@@ -71,8 +54,9 @@
   color: var(--text);
 }
 
-/* Something in this group cannot be so. */
-.key.tab.warns::after {
+/* Something in this group, or on this line, cannot be so. */
+.key.tab.warns::after,
+.dial.warns .dial-value::before {
   content: '';
   position: absolute;
   top: 3px;
@@ -83,6 +67,13 @@
   background: #fff;
 }
 
+.dial.warns .dial-value::before {
+  position: static;
+  display: inline-block;
+  margin-right: 6px;
+  vertical-align: 2.5px;
+}
+
 /* One value on one line */
 
 .dial-hand {
@@ -90,9 +81,9 @@
   display: flex;
   justify-content: space-between;
   gap: 10px;
-  height: 27px;
+  height: 30px;
   margin: 0 -7px;
-  padding: 3px 7px 0;
+  padding: 2px 7px 0;
   border-radius: 7px;
   cursor: ew-resize;
   touch-action: pan-y;
@@ -114,9 +105,10 @@
 }
 
 .dial-line {
+  --travel: calc(100% - 3px);
   position: absolute;
   right: 7px;
-  bottom: 5px;
+  bottom: 6px;
   left: 7px;
   height: 1px;
   background: rgb(255 255 255 / 0.18);
@@ -131,28 +123,28 @@
 /* Where the value was at first. It shows once the needle has left it. */
 .notch {
   top: -2px;
-  left: calc(var(--first) * 100%);
+  left: calc(var(--first) * var(--travel) + 1px);
   width: 1px;
   height: 5px;
-  margin-left: -0.5px;
   background: rgb(255 255 255 / 0.55);
 }
 
 .way {
   top: 0;
-  left: calc(min(var(--at), var(--first)) * 100%);
-  width: calc((max(var(--at), var(--first)) - min(var(--at), var(--first))) * 100%);
+  left: calc(min(var(--at), var(--first)) * var(--travel) + 1.5px);
+  width: calc((max(var(--at), var(--first)) - min(var(--at), var(--first))) * var(--travel));
   height: 1px;
   background: #fff;
 }
 
 .needle {
-  top: -4px;
-  left: calc(var(--at) * 100%);
+  top: -3px;
+  left: calc(var(--at) * var(--travel));
   width: 3px;
-  height: 9px;
-  margin-left: -1.5px;
+  height: 7px;
   background: #fff;
+  /* It grows downward, away from the name over it. */
+  transform-origin: top;
   transition: transform 0.16s;
 }
 
@@ -166,7 +158,7 @@
 }
 
 .dial-hand:hover .needle {
-  transform: scaleY(1.35);
+  transform: scaleY(1.25);
 }
 
 /* The one color belongs to what is in the hand. */
@@ -180,7 +172,7 @@
 }
 
 .dial.pulled .needle {
-  transform: scaleY(1.7);
+  transform: scaleY(1.5);
 }
 
 .dial.idle .dial-hand {
@@ -213,15 +205,11 @@
   outline-offset: -1px;
 }
 
-.warning {
-  padding: 1px 0 6px;
-}
-
 .dial-choice {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  height: 27px;
+  height: 30px;
   color: var(--quiet);
   cursor: pointer;
 }
@@ -235,30 +223,35 @@
   cursor: default;
 }
 
-/* What a line does. Its room does not change with its words. */
+/* Gases that could be in the air. */
+.absent {
+  display: flex;
+  gap: 4px;
+  margin: 4px -4px 0;
+}
+
+.absent .key {
+  height: 22px;
+  padding: 0 7px;
+  border-radius: 11px;
+  color: var(--quiet);
+}
+
+/* What a line does, or what is wrong with it. Its room does not change with its words. */
 .world .words {
   min-height: 48px;
-  margin: 8px 0 -4px;
+  margin: 8px 0 0;
   color: var(--quiet);
+}
+
+.world .words.impossible {
+  color: var(--text);
 }
 
 .world .words a {
   color: inherit;
   text-decoration-color: rgb(255 255 255 / 0.4);
   text-underline-offset: 2.5px;
-}
-
-.other-worlds {
-  display: flex;
-  justify-content: space-between;
-  margin: 8px -7px -6px;
-  padding-top: 6px;
-  border-top: 1px solid var(--line);
-}
-
-.other-worlds .globe-key {
-  width: 25px;
-  min-width: 25px;
 }
 
 .edges input[type='checkbox'] {

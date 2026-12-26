@@ -7,11 +7,13 @@ import { settle } from '../../core/planet/neighbors.ts';
 import {
   PARAMETER_DEFINITIONS,
   type AirMix,
+  type Basis,
   type NumericParameterKey,
   type PlanetParameters,
 } from '../../core/planet/parameters.ts';
 import { GAS_NAMES } from '../../core/planet/physics.ts';
-import { CREW_ROWS, GASES, LUCK_ROW, showOrigin } from '../controls.ts';
+import { CREW_ROWS, GASES, LUCK_ROW } from '../controls.ts';
+import { make } from '../dom.ts';
 import type { Visit } from '../visit.ts';
 import { Dial, type Value } from './dial.ts';
 
@@ -77,6 +79,53 @@ export const GROUPS: readonly Group[] = [
   },
 ];
 
+/** How much dust or cloud a number of its optical depth is, each up to a number. */
+const THICKNESS: readonly (readonly [upTo: number, words: string])[] = [
+  [0.1, 'hardly any'],
+  [0.7, 'thin'],
+  [2, 'thick'],
+  [Infinity, 'very thick'],
+];
+const thicknessOf = (depth: number): string => THICKNESS.find(([upTo]) => depth < upTo)![1];
+
+/** What is said in plain words here, where the definition of a value has the word of a science. */
+const PLAIN: Partial<Record<NumericParameterKey, Partial<Value>>> = {
+  hazeOpticalDepth: {
+    unit: '',
+    inWords: thicknessOf,
+    effect: 'Dust and mist, as optical depth. Smog from methane comes by itself.',
+  },
+  cloudOpticalDepth: {
+    unit: '',
+    inWords: thicknessOf,
+    effect: 'They cool the planet and hide the star. The number is their optical depth.',
+  },
+};
+
+const BASIS: Readonly<Record<Basis, string>> = {
+  measured: 'Measured',
+  derived: 'Calculated',
+  theoretical: 'From theory, not measured',
+  invented: 'Imagined',
+};
+
+/** Where a value comes from. The word itself leads to the source. */
+function tellSource(place: HTMLElement, basis: Basis, source = ''): void {
+  const words = BASIS[basis];
+  const link =
+    /^https?:/.test(source) &&
+    make('a', {
+      text: words,
+      attributes: {
+        href: source,
+        target: '_blank',
+        rel: 'noreferrer',
+        'data-tip': new URL(source).hostname.replace(/^www\./, ''),
+      },
+    });
+  place.replaceChildren(link || words, '.');
+}
+
 /** Digits of a share of the air that are kept, so that an address stays short. */
 const DIGITS = 4;
 
@@ -103,13 +152,14 @@ export function dialsOf({ keys, holds }: Group, visit: Visit): Dial[] {
     const definition = PARAMETER_DEFINITIONS.find((one) => one.key === key)!;
     return {
       ...definition,
+      ...PLAIN[key],
       now: () => visit.planet.parameters[key],
       first: () => visit.base.parameters[key],
       without: () => ({ ...visit.planet.parameters, [key]: visit.base.parameters[key] }),
       idle: () => whyIdle(key, visit.planet.parameters, visit.facts),
       source: (place) => {
         const { basis, source } = visit.base.provenance[key] ?? { basis: 'invented' };
-        showOrigin(place, basis, source);
+        tellSource(place, basis, source);
       },
       change: (value, isResting) => change({ [key]: value }, isResting),
     };
@@ -132,6 +182,7 @@ function gases(
     maximum: 100,
     now: () => shareOf(visit.planet.parameters.air, gas),
     first: () => shareOf(visit.base.parameters.air, gas),
+    isAbsent: () => visit.planet.parameters.air[gas] === 0 && visit.base.parameters.air[gas] === 0,
     without: () => {
       const { parameters } = visit.planet;
       const share = shareOf(visit.base.parameters.air, gas) / 100;
@@ -140,7 +191,7 @@ function gases(
     idle: () => (visit.planet.parameters.pressureBar > 0 ? null : 'There is no air here.'),
     source: (place) => {
       const { basis, source } = visit.base.provenance.air ?? { basis: 'invented' };
-      showOrigin(place, basis, source);
+      tellSource(place, basis, source);
     },
     change: (value, isResting) => {
       before ??= visit.planet.parameters.air;
@@ -170,7 +221,7 @@ function crew(visit: Visit): Value[] {
     now: () => (pulled?.label === look.label ? pulled.value : now()),
     first,
     idle: () => null,
-    source: (place) => showOrigin(place, 'invented'),
+    source: (place) => tellSource(place, 'invented'),
     change: (next, isResting) => {
       pulled = isResting ? null : { label: look.label, value: next };
       if (isResting) keep(next);

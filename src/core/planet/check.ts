@@ -29,6 +29,9 @@ const MOLAR_KILOGRAMS: Record<GasName, number> = {
   ch4: 0.01604,
 };
 
+/** The page tells every heat in the same unit. */
+const celsius = (kelvin: number): string => `${Math.round(kelvin - 273.15)} °C`.replace('-', '−');
+
 /** Temperature of the thin outermost air, where gas escapes (rough estimate). */
 function escapeTemperature(facts: PlanetFacts): number {
   return Math.max(facts.surfaceKelvin * 0.6, 40 + 700 * Math.sqrt(facts.insolationEarth));
@@ -156,7 +159,7 @@ export function checkPlanet(
       const left = frostPressureBar(gas, facts.surfaceKelvin);
       issues.push({
         severity: 'note',
-        message: `At ${Math.round(facts.surfaceKelvin)} K most of the ${GAS_LABELS[gas]} lies frozen on the ground${left > 1e-4 ? '' : ', and almost none is left in the air'}.`,
+        message: `At ${celsius(facts.surfaceKelvin)} most of the ${GAS_LABELS[gas]} lies frozen on the ground${left > 1e-4 ? '' : ', and almost none is left in the air'}.`,
       });
     }
   }
@@ -172,7 +175,7 @@ export function checkPlanet(
     if (facts.site.temperatureKelvin < 60 && facts.meanMolarMass > 10) {
       issues.push({
         severity: 'impossible',
-        message: `At ${Math.round(facts.site.temperatureKelvin)} K, the air at this height would freeze and fall.`,
+        message: `At ${celsius(facts.site.temperatureKelvin)}, the air at this height would freeze and fall.`,
       });
     }
   }
@@ -185,7 +188,7 @@ export function checkPlanet(
           : 'The ground';
     issues.push({
       severity: 'impossible',
-      message: `${place} is ${Math.round(facts.site.temperatureKelvin)} K hot. No machine lasts there, so nobody can settle.`,
+      message: `${place} is ${celsius(facts.site.temperatureKelvin)} hot. No machine lasts there, so nobody can settle.`,
     });
   } else if (facts.site.pressureBar > 60) {
     issues.push({

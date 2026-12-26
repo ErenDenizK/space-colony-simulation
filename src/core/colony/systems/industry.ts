@@ -120,7 +120,7 @@ function describeHands(state: ColonyState): EventCause {
     else if (age < 16) young += 1;
   }
   return {
-    fact: `Of ${people.length} people, ${old} are past sixty-two and ${young} are children.`,
+    fact: `Of ${people.length} people, ${old} are past 62 and ${young} are children.`,
   };
 }
 

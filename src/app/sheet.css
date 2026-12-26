@@ -521,6 +521,11 @@ input[type='range']::-moz-range-thumb {
   display: block;
 }
 
+/* Only the playable faces have room for the years at both ends. */
+.lucks-ends {
+  display: none;
+}
+
 .lucks-count {
   text-align: right;
   font-variant-numeric: tabular-nums;

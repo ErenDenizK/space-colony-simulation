@@ -137,7 +137,8 @@ function becameOf(fate: Fate, { state }: Future): string {
 /** Tells one pair of futures: as it was, and as it would have been. */
 export function compareFutures(was: Future, now: Future, { label, day }: Question): Comparison {
   const [before, after] = [fateOf(was.state), fateOf(now.state)];
-  const years = Math.round((after.day - before.day) / DAYS_PER_YEAR);
+  // The next sentence names both years, so the headline has to be their difference.
+  const years = yearOf(after.day) - yearOf(before.day);
   const longer = `${Math.abs(years)} ${Math.abs(years) === 1 ? 'year' : 'years'}`;
   const headline =
     before.alive && after.alive
@@ -160,9 +161,9 @@ export function compareFutures(was: Future, now: Future, { label, day }: Questio
   const gap = widestGap(was.state, now.state, day, until);
   if (gap) sentences.push(gap);
   if (parting) {
-    const [here, there] = wasFirst ? ['as it was', lower(label)] : [lower(label), 'as it was'];
+    const [here, there] = wasFirst ? ['As it was', lower(label)] : [label, 'as it was'];
     sentences.push(
-      `The two futures part in year ${yearOf(parting.day)}, ${here}: “${parting.text}” That never happens ${there}.`,
+      `The change in year ${yearOf(day)} first shows in year ${yearOf(parting.day)}. ${here}: “${parting.text}” That never happens ${there}.`,
     );
   }
   return { headline, sentences, partingDay: parting?.day ?? null };

@@ -1,6 +1,7 @@
 /**
  * The upper right corner: what has just happened. A told moment comes, leads to its place, and once
- * there was time to read it, it goes back into the sign from which the whole story opens.
+ * there was time to read it, it goes back into the sign from which the whole story opens. The story
+ * grows out of the same glass, and the sign stays under the hand.
  */
 
 import { DAYS_PER_YEAR } from '../../core/colony/types.ts';
@@ -8,19 +9,21 @@ import type { Beat } from '../beats.ts';
 import { make } from '../dom.ts';
 import type { Pane } from '../frost/pane.ts';
 import type { Visit } from '../visit.ts';
-import { Drawer } from './drawer.ts';
-import { Flyout } from './flyout.ts';
-import { key } from './parts.ts';
-import { EDGE, NEWS_ROW, isNarrow, underTop, type Room } from './room.ts';
+import { Layers } from './layers.ts';
+import { key, mark } from './parts.ts';
+import { BAR, EDGE, NEWS_ROW, isNarrow, type Room } from './room.ts';
 
 export class News {
   readonly pane: Pane;
   private readonly visit: Visit;
-  private readonly drawer: Drawer;
+  private readonly room: Room;
+  /** The note and the story share one piece of glass, so that one grows out of the other. */
+  private readonly layers = new Layers('news', BAR, () => this.pane.measure());
   private readonly storyKey: HTMLButtonElement;
-  private readonly story: Flyout;
   private readonly page: HTMLElement;
   private readonly goTo: (beat: Beat) => void;
+  private isStory = false;
+  private note: HTMLElement | null = null;
   private shown = '';
   /** Whether what is told has been read, so that only the sign is left. */
   private isRead = false;
@@ -29,10 +32,11 @@ export class News {
 
   constructor(room: Room, visit: Visit, story: HTMLElement, goTo: (beat: Beat) => void) {
     this.visit = visit;
+    this.room = room;
     this.goTo = goTo;
     this.page = make(
       'section',
-      { class: 'sheet story-page' },
+      { class: 'story-page', attributes: { 'aria-label': 'The story' } },
       make('div', { class: 'scroll' }, story),
     );
     this.storyKey = key({
@@ -41,23 +45,20 @@ export class News {
       data: { open: 'story' },
       act: () => this.toggleStory(),
     });
-    this.drawer = new Drawer(room, 'news', 'left', make('div', { class: 'bar' }, this.storyKey));
+    this.layers.node.append(make('div', { class: 'bar' }, this.storyKey));
     this.pane = room.pane('piece');
     this.pane.node.setAttribute('role', 'group');
     this.pane.node.setAttribute('aria-label', 'News');
-    this.pane.fill(this.drawer.node);
-    this.story = new Flyout(room, 'story-pane', () => ({
-      left: innerWidth - EDGE,
-      top: underTop(),
-      x: 1,
-      y: 0,
-    }));
-    this.story.onClose = () => this.draw();
+    this.pane.fill(this.layers.node);
   }
 
   settle(): void {
     if (this.pane.isOpen) this.pane.follow(this.place);
-    this.story.settle();
+  }
+
+  /** Lets time pass. Runs for every picture. */
+  advance(seconds: number): void {
+    this.layers.advance(seconds, this.pane.node);
   }
 
   private get place(): { left: number; top: number; x: number; y: number } {
@@ -66,13 +67,20 @@ export class News {
 
   private toggleStory(): void {
     this.isRead = true;
-    this.story.toggle(this.storyKey, this.page);
+    this.isStory = !this.isStory;
+    // Whoever came with the keyboard goes on inside, and comes back to the sign.
+    const isByKeyboard = this.pane.node.querySelector(':focus-visible') !== null;
     this.draw();
+    if (!isByKeyboard) return;
+    this.room.afterwards(() => {
+      const first = this.page.querySelector<HTMLElement>('[class~="open"] button, .lines button');
+      (this.isStory && first ? first : this.storyKey).focus({ preventScroll: true });
+    });
   }
 
   closeStory(): boolean {
-    if (!this.story.isOpen) return false;
-    this.story.close();
+    if (!this.isStory) return false;
+    this.toggleStory();
     return true;
   }
 
@@ -80,7 +88,7 @@ export class News {
   update(beat: Beat | undefined, failure: string): void {
     const { visit, pane } = this;
     if (!visit.run) {
-      this.story.close();
+      this.isStory = false;
       this.shown = '';
       if (pane.isOpen) pane.vanish();
       return;
@@ -90,8 +98,8 @@ export class News {
     const shows = failure || `${beat?.day} ${beat?.text} ${beat?.future ?? ''} ${isEnd}`;
     if (shows !== this.shown) {
       this.shown = shows;
-      this.isRead = this.story.isOpen;
-      if (beat || failure) this.drawer.hold(this.write(beat, failure, isEnd));
+      this.isRead = this.isStory;
+      this.note = beat || failure ? this.write(beat, failure, isEnd) : null;
     }
     // It is told for as long as the years wait for whoever reads it. When they stand still, it stays.
     if (beat && visit.playing && !isEnd && !this.isRead) {
@@ -103,15 +111,11 @@ export class News {
   }
 
   private draw(): void {
-    const { drawer } = this;
-    const isRead = this.isEnd ? this.story.isOpen : this.isRead;
-    const isTold = this.shown !== '' && !isRead;
-    if (isTold !== drawer.isOpen) {
-      if (isTold) drawer.reopen();
-      else drawer.hold(null);
-    }
-    drawer.fit();
-    this.pane.node.classList.toggle('telling', drawer.isOpen);
+    const { layers, storyKey, page, note, isStory } = this;
+    const isTold = this.isEnd || !this.isRead;
+    layers.show(isStory ? page : isTold ? note : null);
+    mark(storyKey, 'aria-expanded', String(isStory));
+    this.pane.node.classList.toggle('telling', isStory || (isTold && note !== null));
     this.pane.measure();
   }
 
@@ -139,7 +143,7 @@ export class News {
     };
     return make(
       'div',
-      {},
+      { class: 'ended' },
       told,
       make(
         'div',

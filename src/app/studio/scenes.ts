@@ -61,6 +61,8 @@ const PLACES: readonly Place[] = [
   { name: 'mars-large', query: town('mars', 3, 88), steps: ON_THE_HILL },
   { name: 'venus-over', query: town('venus', 4, 16), steps: ON_THE_HILL },
   { name: 'starless-dying', query: town('starless', 1, 54.7), steps: ON_THE_HILL },
+  // Nobody is left, and every window is dark.
+  { name: 'starless-over', query: town('starless', 1, 60.2), steps: ON_THE_HILL },
   { name: 'trappist-day', query: town('trappist-1e', 2, 40), steps: ON_THE_HILL },
   { name: 'titan-window', query: town('titan', 4, 45), steps: [{ stand: 1 }, EVENING] },
   { name: 'mars-outside', query: town('mars', 3, 40), steps: [{ stand: -0.92 }, EVENING] },
@@ -138,7 +140,7 @@ const DOINGS: readonly Place[] = [
   {
     name: 'end-story',
     query: town('starless', 1, 56),
-    backdrop: 'starless-dying',
+    backdrop: 'starless-over',
     steps: [...ON_THE_HILL, { click: '[data-open="story"]' }, { wait: 1000 }],
   },
   {

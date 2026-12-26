@@ -1,23 +1,40 @@
-/* News */
+/* News: a sign, and what comes and goes in the same piece of glass */
 
-.news > .bar {
+.layers > * {
   position: absolute;
-  top: 0;
-  right: 0;
 }
 
-.news .drawer-words {
+.news > * {
   top: 0;
+  right: 0;
+  width: max-content;
 }
 
-.news .drawer-words > .leaving {
-  right: 0;
+/* Where the glass still grows or draws back, words dissolve at its edge. */
+.news > :not(.bar) {
+  mask:
+    linear-gradient(
+      90deg,
+      transparent var(--lacks-width, 0),
+      #000 calc(var(--lacks-width, 0) + 6px)
+    ),
+    linear-gradient(
+      0deg,
+      transparent var(--lacks-height, 0),
+      #000 calc(var(--lacks-height, 0) * 1.2)
+    );
+  mask-composite: intersect;
+}
+
+/* The sign keeps its place over whatever the glass holds. */
+.news > .bar {
+  z-index: 1;
 }
 
 .moment {
   display: block;
-  max-width: 236px;
-  padding: 7px 4px 7px 12px;
+  max-width: 266px;
+  padding: 7px 34px 7px 12px;
   color: var(--text);
   text-wrap: pretty;
 }
@@ -27,7 +44,16 @@
   color: var(--quiet);
 }
 
+/* At an end the note is as wide as the story, which only has to unroll from it. */
+.ended {
+  width: 300px;
+}
+
+.ended .moment {
+  max-width: none;
+}
+
 .news .deeds {
   margin: 0;
-  padding: 0 0 7px 10px;
+  padding: 0 10px 7px 10px;
 }

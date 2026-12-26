@@ -1,20 +1,30 @@
 /*
  * The story: a narrow page to read. The years stand in a column of their own, so the eye can run
- * down the time without reading, and every line leads to its day.
+ * down the time without reading, and every line leads to its day. All words begin at one edge, and
+ * all entries at a second one.
  */
 
 .story-page {
+  --left: 14px;
   --years: 24px;
+  /* Where every entry begins. Between the years and the entries runs the thread of a chain. */
+  --entry: 40px;
   width: 300px;
-  padding: 0;
   font-size: 13px;
   line-height: 19px;
 }
 
 .story-page .scroll {
-  padding: 14px 16px 24px 12px;
-  /* Lines come up from the lower edge and leave at the upper one without being cut. */
-  mask: linear-gradient(transparent, #000 13px, #000 calc(100% - 26px), transparent);
+  max-height: min(560px, calc(100vh - 96px));
+  padding: 11px 14px 34px var(--left);
+  /*
+   * Lines come up from the lower edge and leave at the upper one without being cut. In the corner
+   * they give way to the sign that has opened the page.
+   */
+  mask:
+    radial-gradient(circle at calc(100% - 15px) 15px, transparent 15px, #000 24px),
+    linear-gradient(transparent, #000 11px, #000 calc(100% - 44px), transparent);
+  mask-composite: intersect;
 }
 
 .story button {
@@ -34,7 +44,6 @@
   margin-bottom: 3px;
   color: var(--quiet);
   font-size: 11px;
-  text-align: right;
 }
 
 .story .aside {
@@ -43,7 +52,6 @@
 
 .story .number {
   color: rgb(255 255 255 / 0.62);
-  text-align: right;
 }
 
 .story .line:hover .number {
@@ -52,8 +60,7 @@
 
 .story .line > div {
   display: grid;
-  grid-template-columns: var(--years) 1fr;
-  column-gap: 10px;
+  grid-template-columns: var(--entry) 1fr;
 }
 
 .story .line > div > * {
@@ -76,6 +83,13 @@
 
 .story .line .rest::first-letter {
   text-transform: uppercase;
+}
+
+/* A future is named once, above the moments of it that follow each other. */
+.story .of-was + .of-was .rest,
+.story .of-both + .of-both .rest,
+.story .of-other + .of-other .rest {
+  display: none;
 }
 
 .story .line + .line {
@@ -130,7 +144,7 @@
 
 .story .depth,
 .story .earlier {
-  margin: 14px 0 0 calc(var(--years) + 10px);
+  margin: 14px 0 0 var(--entry);
 }
 
 .story.deep .all {
@@ -149,7 +163,7 @@
 
 .story .report.open {
   display: block;
-  margin-bottom: 18px;
+  margin-bottom: 16px;
   padding-bottom: 18px;
   border-bottom: 1px solid var(--line);
 }
@@ -160,11 +174,9 @@
   display: none;
 }
 
-.report > div {
-  padding-left: 4px;
-}
-
+/* The sign has its place beside the first line. */
 .report h2 {
+  padding-right: 20px;
   font-size: 16px;
   line-height: 21px;
   text-wrap: balance;
@@ -181,7 +193,7 @@
 }
 
 .chain {
-  margin: 8px 0 0 -4px;
+  margin: 8px 0 0;
 }
 
 .chain li {
@@ -193,7 +205,7 @@
 .chain li::after {
   content: '';
   position: absolute;
-  left: calc(var(--years) + 9.5px);
+  left: calc(var(--years) + 6.5px);
   background: rgb(255 255 255 / 0.3);
 }
 
@@ -237,7 +249,7 @@
   display: block;
   position: relative;
   width: 100%;
-  padding: 4px 6px 4px calc(var(--years) + 21px);
+  padding: 4px 0 4px var(--entry);
   color: var(--quiet);
   text-decoration: none;
 }
@@ -254,8 +266,6 @@
 .chain .when {
   position: absolute;
   left: 0;
-  width: var(--years);
-  text-align: right;
 }
 
 .chain .number {
@@ -263,8 +273,17 @@
   font-weight: 450;
 }
 
+.chain span[data-year]::before {
+  content: attr(data-year);
+  position: absolute;
+  left: 0;
+  color: var(--faint);
+  font-weight: 450;
+}
+
+/* The same year as one step above: it is there, but nobody has to read it again. */
 .chain .same-year .number {
-  display: none;
+  color: var(--faint);
 }
 
 /* Three lives, each with its part of the whole time */
@@ -327,8 +346,28 @@
   grid-column: 1 / -1;
 }
 
+/* A row that stands alone has been named by the headline. */
+.lucks-row:only-child > span:first-child,
+.report .progress {
+  display: none;
+}
+
+.lucks-ends {
+  display: flex;
+  justify-content: space-between;
+  width: 190px;
+  color: var(--quiet);
+  font-size: 11px;
+  line-height: 14px;
+}
+
 .lucks-row svg {
   display: block;
+}
+
+/* Nothing is counted before there is something to count. */
+.lucks-count[data-of='0'] {
+  visibility: hidden;
 }
 
 .lucks-count {
