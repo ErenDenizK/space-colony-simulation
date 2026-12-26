@@ -304,15 +304,17 @@ function addTies(house: House): void {
     const eave = roof.at(x, -0.006, 0.02);
     const low = eave.y - 0.75;
     const path = [
-      at(x, low, eave.z + 0.01),
       at(x, eave.y - 0.1, eave.z + 0.03),
       ...over,
       at(x, 0.05, over.at(-1)!.z - 0.35),
     ];
     const normals = path.map((_, i) =>
-      i < 2 ? at(0, 0, 1) : roof.normal(x, Math.min(1, (i - 2) / 33)),
+      i < 1 ? at(0, 0, 1) : roof.normal(x, Math.min(1, (i - 1) / 33)),
     );
     parts.add('hard', strap(path, normals, 0.075), PALETTE.webbing);
+    // The crate hangs on a round rope. Seen from the street, a flat strap is so thin that the plainer
+    // meshes lose it, and the crate would float.
+    parts.add('hard', rope([at(x, low - 0.02, eave.z + 0.02), at(x, eave.y, eave.z + 0.03)], 0.016, 8), PALETTE.webbing);
     crateWeight(house, at(x, low, eave.z + 0.01));
     // Behind the house a stake goes deep, and the strap runs through its eye.
     const { z } = path.at(-1)!;

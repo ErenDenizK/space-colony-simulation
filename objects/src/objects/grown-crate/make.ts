@@ -409,13 +409,19 @@ export function woven(
       .addScaledVector(along, u)
       .addScaledVector(up, v)
       .addScaledVector(out, lift + bulge * Math.sin(Math.PI * u));
+  // Stakes are split bamboo, flat enough for the strips to pass on both sides. Round ones would be
+  // drawn as bars, which stay as thick from afar, while the waves of the strips do not.
+  const half = 0.014 / length;
   for (let i = 0; i <= stakes; i += 1) {
     const top = 1 + 0.05 + 0.04 * Math.sin(i * 3.7 + seed);
-    parts.add(
-      'hard',
-      rope([at(i / stakes, -0.02, 0), at(i / stakes, top, 0)], 0.014, 5),
-      TINT.bambooOld,
-    );
+    const ring = (v: number): Vector3[] =>
+      [
+        [-half, -0.005],
+        [half, -0.005],
+        [half, 0.005],
+        [-half, 0.005],
+      ].map(([u, lift]) => at(i / stakes + u!, v, lift!));
+    parts.add('hard', orientOutward(gridSurface([ring(-0.02), ring(top)], { closed: true })), TINT.bambooOld);
   }
   const gap = 0.1 / strips;
   for (let row = 0; row < strips; row += 1) {

@@ -6,12 +6,27 @@
  * in the Antarctic do. They take what differs most from the ground that they live on.
  */
 
+import { Vector2 } from 'three';
+import { BONES } from '../../objects/src/body/bones.ts';
 import type { Look, Rgb } from './look.ts';
 import type { ObjectModel } from './objects/model.ts';
 
 /** A person in a suit, whose cloth gets the dye of this world. */
 export interface SuitedModel extends ObjectModel {
   suited: true;
+}
+
+/** Meters from the hem of a hood to its top. */
+const HOOD_METERS = 0.34;
+
+/**
+ * Where the hood is, which keeps the color of its canvas: the number of the joint that carries it,
+ * and for somebody who only sits, and has no joints, the height at which it begins.
+ */
+export function hoodOf({ joints, height }: Pick<SuitedModel, 'joints' | 'height'>): Vector2 {
+  if (!joints) return new Vector2(-1, height - HOOD_METERS);
+  // Joint 0 stands still, so the shader counts from 1.
+  return new Vector2((joints.bones ?? []).indexOf(BONES.indexOf('head')) + 1 || -1, Infinity);
 }
 
 /** What a small workshop can make from minerals and simple chemistry, as linear colors. */

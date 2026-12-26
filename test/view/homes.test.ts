@@ -58,6 +58,17 @@ describe('the houses of a colony', () => {
     expect(names.some((name) => name.includes('landed'))).toBe(true);
   }, 60_000);
 
+  it('are three different crates wherever three are built in a row', () => {
+    for (const seed of [1, 2, 3])
+      for (const id of ['maren', 'mars', 'undine']) {
+        const crates = housesOn(id, seed, 15).filter(({ name }) => name.startsWith('house-'));
+        crates.forEach(({ name }, i) => {
+          const before = crates.slice(Math.max(0, i - 2), i).map((other) => other.name);
+          expect(before, `crate ${i} on ${id}, seed ${seed}`).not.toContain(name);
+        });
+      }
+  });
+
   it('differ from one world to another', () => {
     const last = (id: string): string => housesOn(id, 1, 15).at(-1)!.name;
     expect(last('titan')).toContain('eaves-landed-ice');

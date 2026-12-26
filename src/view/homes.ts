@@ -40,6 +40,9 @@ function bornHereOn(day: number, { people }: ColonyState): number {
   return young.filter(({ bornHere }) => bornHere).length / Math.max(1, young.length);
 }
 
+/** So many homes in a row, in the order of building, never look the same. */
+const APART = 3;
+
 /**
  * The version of every house in the catalog, by the number of its structure.
  *
@@ -52,13 +55,20 @@ export function homesOf(state: ColonyState, facts: PlanetFacts): Map<number, num
   const world = homeWorldOf(facts);
   const crew = state.people.filter(({ arrivedDay }) => arrivedDay <= 0).length;
   const houses = state.structures.filter(({ kind }) => kind === 'house');
+  const crates: number[] = [];
   return new Map(
     houses.map(({ id, builtDay }, number) => {
       const lot = new RandomStream('home', id);
       const bornHere = lot.chance(bornHereOn(builtDay, state)) ? 1 : 0;
       const plan = planHome(world, { number, crew, bornHere });
       const { way } = plan;
-      return [id, way === 'crate' ? id % CRATES : homeVariant({ ...plan, way }, number)];
+      if (way !== 'crate') return [id, homeVariant({ ...plan, way }, number)];
+      // Homes that follow one another in time stand side by side, and two tents with the same
+      // patches must not. Whatever was built before stays as it is.
+      let crate = id % CRATES;
+      while (crates.slice(1 - APART).includes(crate)) crate = (crate + 1) % CRATES;
+      crates.push(crate);
+      return [id, crate];
     }),
   );
 }

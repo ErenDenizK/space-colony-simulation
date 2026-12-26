@@ -166,6 +166,7 @@ uniform float uPixelsPerRadian;
 uniform vec3 uLens;
 uniform vec3 uPlain;
 uniform float uSuited; // 1 for people in suits
+uniform vec2 uHood; // number of the joint that carries the hood, and where it begins on who sits
 uniform vec3 uDyes[2]; // of the suits here: the usual one, and the other
 ${WEAR}
 ${MARKS}
@@ -287,7 +288,8 @@ void main() {
     finish = ${FINISH.room};
   }
 #endif
-  if (uSuited > 0.5 && finish == 0) vColor = dyed(vColor, state.z);
+  // The hood keeps the color of its canvas, so that a head can be told from a back.
+  if (uSuited > 0.5 && finish == 0 && abs(joint.x - uHood.x) > 0.5 && position.y < uHood.y) vColor = dyed(vColor, state.z);
   vKind = vec3(float(finish), room, finish == 3 || finish == 4 || finish == 6 ? roomLevel(int(room + 0.5), int(state.x + 0.5)) : 0.0);
   float spill = finish == 0 || finish == 1 ? trait.y * trait.y * ${SPILL_MOST}.0 : 0.0;
   vTrait = vec4(trait.x, trait.z * ${SOILED_MOST}, max(normal.w, 0.0),
@@ -894,7 +896,11 @@ void main() {
   float cover = covered(normalize(ray));
   float ahead = uAfloat.z > 0.5 ? axisDistance(gl_FragCoord.z) : dot(ray, uForward);
   float behind = axisDistance(texelFetch(uDepth, ivec2(gl_FragCoord.xy), 0).r);
-  if (vBar.w >= 1.0 || cover < 0.02 || ahead > behind * 1.003 + 0.03) discard;
+  // A bar is drawn wider than it is, so its own front counts, and not the one that is drawn. What it
+  // lies on may slope within a pixel. More room than that, and stakes would show through a fence
+  // that is woven around them.
+  ahead += dot(vAxis - vPosition, uForward) - vBar.w * vBar.y;
+  if (vBar.w >= 1.0 || cover < 0.02 || ahead > behind + 0.7 * vBar.y + 0.004) discard;
   outColor = vec4(throughAir(shaded(), ray), 1.0) * cover;
 #endif
 }

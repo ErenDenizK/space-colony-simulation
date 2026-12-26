@@ -124,7 +124,7 @@ import { RIM_SPRAY_VERTEX } from './shaders/rim-spray.ts';
 import { SPRAY_FRAGMENT, SPRAY_VERTEX } from './shaders/spray.ts';
 import { SHORE_STONES, pickStones } from './shore-stones.ts';
 import { sprayPlaces } from './spray.ts';
-import { suitDyes, type SuitedModel } from './suits.ts';
+import { hoodOf, suitDyes, type SuitedModel } from './suits.ts';
 import { Water } from './water.ts';
 import { airIn, cloudsIn, hazeIn, wetStorm, type StormAir } from './weather.ts';
 import { RIDE_CELLS } from './riding.ts';
@@ -1494,6 +1494,7 @@ export class Stage {
       ...this.shared,
       uSize,
       uSuited: { value: 'suited' in model ? 1 : 0 },
+      uHood: { value: 'suited' in model ? hoodOf(model) : new Vector2(-1, 0) },
       ...(!model.hosted && 'levels' in model && lampUniforms(model)),
     };
     const material = (

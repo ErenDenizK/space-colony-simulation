@@ -24,6 +24,9 @@ const THICKEST_METERS = 0.07;
 const SHORTEST_METERS = 0.7;
 const SLIMMEST = 26;
 
+const keyOf = ({ corners }: RawMesh, corner: number): string =>
+  [0, 1, 2].map((axis) => Math.round(corners[corner * STRIDE + axis]! * 5000)).join();
+
 /** Joins corners that share a place, so that parts can be told from each other. */
 function partsOf(mesh: RawMesh): Int32Array {
   const count = mesh.corners.length / STRIDE;
@@ -38,7 +41,7 @@ function partsOf(mesh: RawMesh): Int32Array {
   };
   const places = new Map<string, number>();
   for (let i = 0; i < count; i += 1) {
-    const key = [0, 1, 2].map((axis) => Math.round(mesh.corners[i * STRIDE + axis]! * 5000)).join();
+    const key = keyOf(mesh, i);
     const same = places.get(key);
     if (same === undefined) places.set(key, i);
     else owner[find(i)] = find(same);
@@ -51,8 +54,76 @@ function partsOf(mesh: RawMesh): Int32Array {
   return owner.map((_, i) => find(i));
 }
 
-/** Reads a part as a tube, or returns null if it is none. */
-function readBar(mesh: RawMesh, triangles: readonly number[]): Bar | null {
+/** Triangles that close the open ends of a part, as three corners each. Most ropes have such ends. */
+function lidsOf(mesh: RawMesh, triangles: readonly number[]): [number, number, number][] {
+  const edges = new Map<string, readonly [from: string, to: string, corner: number]>();
+  for (const t of triangles) {
+    const three = [0, 1, 2].map((k) => mesh.indices[t + k]!);
+    const keys = three.map((corner) => keyOf(mesh, corner));
+    for (let k = 0; k < 3; k += 1) {
+      const [from, to] = [keys[k]!, keys[(k + 1) % 3]!];
+      // An edge between two triangles is walked once in each direction.
+      if (!edges.delete(`${to}|${from}`)) edges.set(`${from}|${to}`, [from, to, three[k]!]);
+    }
+  }
+  const after = new Map([...edges.values()].map(([from, to, corner]) => [from, { to, corner }]));
+  const lids: [number, number, number][] = [];
+  for (const start of after.keys()) {
+    const loop: number[] = [];
+    for (let at = start, step = after.get(at); step; at = step.to, step = after.get(at)) {
+      loop.push(step.corner);
+      after.delete(at);
+    }
+    for (let i = 2; i < loop.length; i += 1) lids.push([loop[0]!, loop[i]!, loop[i - 1]!]);
+  }
+  return lids;
+}
+
+/**
+ * Which way each corner of a part faces, with every triangle counted by its angle there. three.js
+ * counts them by their area. In a long quad, one corner has two triangles and its neighbor has one,
+ * so there the normals of a rope stand askew.
+ */
+function facings(mesh: RawMesh, triangles: readonly number[]): Map<number, Vector3> {
+  const sums = new Map<number, Vector3>();
+  for (const t of triangles) {
+    const three = [0, 1, 2].map((k) => mesh.indices[t + k]!);
+    const places = three.map((corner) => new Vector3().fromArray(mesh.corners, corner * STRIDE + AT.place));
+    three.forEach((corner, k) => {
+      const one = places[(k + 1) % 3]!.clone().sub(places[k]!);
+      const other = places[(k + 2) % 3]!.clone().sub(places[k]!);
+      const angle = one.angleTo(other);
+      const sum = sums.get(corner) ?? new Vector3();
+      sums.set(corner, sum.addScaledVector(one.cross(other).normalize(), angle));
+    });
+  }
+  for (const sum of sums.values()) sum.normalize();
+  return sums;
+}
+
+/**
+ * Reads a part as a tube, or returns null if it is none. A tube of few flat sides holds less than a
+ * round one of the same radius, so it is tried as round first, and then with five, four, and three.
+ */
+export function readBar(mesh: RawMesh, triangles: readonly number[]): Bar | null {
+  const lids = lidsOf(mesh, triangles);
+  const own = facings(mesh, triangles);
+  for (const facing of [null, own])
+    for (const sides of [Infinity, 5, 4, 3]) {
+      const bar = readTube(mesh, triangles, lids, sides, facing);
+      if (bar) return bar;
+    }
+  return null;
+}
+
+function readTube(
+  mesh: RawMesh,
+  triangles: readonly number[],
+  lids: readonly (readonly number[])[],
+  sides: number,
+  /** Which way corners face, if not the way that the mesh says. */
+  facing: ReadonlyMap<number, Vector3> | null,
+): Bar | null {
   const { corners, indices } = mesh;
   const at = (corner: number, offset: number): Vector3 =>
     new Vector3().fromArray(corners, corner * STRIDE + offset);
@@ -68,15 +139,22 @@ function readBar(mesh: RawMesh, triangles: readonly number[]): Bar | null {
     volume += a.dot(b.clone().cross(c)) / 6;
     area += b.sub(a).cross(c.sub(a)).length() / 2;
   }
-  // For a long tube, the area is 2 pi r l, and the volume is pi r^2 l.
-  const radius = (2 * Math.abs(volume)) / area;
-  const length = area / (2 * Math.PI * radius);
+  for (const lid of lids) {
+    const [a, b, c] = lid.map((corner) => at(corner, AT.place).sub(origin)) as [Vector3, Vector3, Vector3];
+    volume += a.dot(b.cross(c)) / 6;
+  }
+  // For a long round tube, the area is 2 pi r l, and the volume is pi r^2 l. With flat sides, twice
+  // the volume over the area is the way from the middle to a side, and not to a corner.
+  const isRound = sides === Infinity;
+  const half = isRound ? 0 : Math.PI / sides;
+  const radius = (2 * Math.abs(volume)) / area / Math.cos(half);
+  const length = area / ((isRound ? 2 * Math.PI : 2 * sides * Math.sin(half)) * radius);
   if (!(radius > 0.0005 && radius < THICKEST_METERS)) return null;
   if (length < SHORTEST_METERS || length < SLIMMEST * radius) return null;
   // Along the normals, all corners of a tube meet on its middle line, and its sides shrink to nothing.
   const used = [...new Set(triangles.flatMap((t) => [0, 1, 2].map((k) => indices[t + k]!)))];
   const middle = new Map(
-    used.map((i) => [i, at(i, AT.place).addScaledVector(at(i, AT.facing), -radius)] as const),
+    used.map((i) => [i, at(i, AT.place).addScaledVector(facing?.get(i) ?? at(i, AT.facing), -radius)] as const),
   );
   let left = 0;
   for (const t of triangles) {
