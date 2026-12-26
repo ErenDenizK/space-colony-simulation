@@ -343,7 +343,8 @@ export class Floor {
 
   /**
    * Draws the skin of any square into a layer of another image: around `place`, whose third number
-   * is half the width. With `isLast`, coarser copies of all layers follow.
+   * is half the width. What its color needs goes into the second half of the layers. With `isLast`,
+   * coarser copies of all layers follow.
    */
   sketch(
     renderer: WebGLRenderer,
@@ -362,12 +363,12 @@ export class Floor {
       this.printScene.clear();
       if (mesh) steps.push(this.printScene.add(mesh));
     }
+    target.texture.generateMipmaps = false;
     renderer.setRenderTarget(target, layer);
-    steps.forEach((step, i) => {
-      target.texture.generateMipmaps = isLast && i === steps.length - 1;
-      renderer.render(step, FLAT);
-    });
-    target.texture.generateMipmaps = true;
+    for (const step of steps) renderer.render(step, FLAT);
+    renderer.setRenderTarget(target, target.depth / 2 + layer);
+    target.texture.generateMipmaps = isLast;
+    renderer.render(this.shadesScene, FLAT);
   }
 
   /** Prints for a small square. Neighbors share them, because looking for them takes long. */

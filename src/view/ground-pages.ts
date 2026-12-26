@@ -49,6 +49,7 @@ import {
   PAGE_STRETCH,
   PAGE_VERTEX,
   SKETCHED_TO,
+  SKETCHES,
   SKETCH_SIDE,
   TABLE_SIDE,
 } from './shaders/pages.ts';
@@ -56,8 +57,6 @@ import { TERRAIN_FRAGMENT } from './shaders/terrain.ts';
 import { GROUND_PATCHES, type TerrainMeshData } from './terrain-mesh.ts';
 import type { Town } from './town.ts';
 
-/** Reliefs that are drawn before the pages that need them. */
-const SKETCHES = 8;
 /** Pages with finer texels than this show what the light of the hour does to small relief, in meters. */
 const SHADED_TO = 1.3;
 /** The star moves on by this angle before pages are drawn anew, in radians. */
@@ -129,7 +128,7 @@ export class GroundPages {
       texture.name = 'pages';
       return texture;
     });
-    this.sketches = new WebGLArrayRenderTarget(SKETCH_SIDE, SKETCH_SIDE, SKETCHES, {
+    this.sketches = new WebGLArrayRenderTarget(SKETCH_SIDE, SKETCH_SIDE, 2 * SKETCHES, {
       type: HalfFloatType,
       format: RGBAFormat,
       depthBuffer: false,
