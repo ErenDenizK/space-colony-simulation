@@ -4,7 +4,7 @@
  *   node tools/landing.ts [name of a planet]
  *
  * On a real graphics card, the page would stand still for each of them, on some for many seconds
- * (see `src/view/programs.ts`). It runs without a card, so it cannot say how long.
+ * (see `src/view/programs.ts`). It also fails if the last picture shows nothing. It runs without a card, so it cannot say how long.
  */
 
 import { chromium } from 'playwright';
@@ -13,8 +13,10 @@ import { makeObjects } from './objects/make.ts';
 
 const SIZE = { width: 320, height: 200 };
 /** A dry world with craters, one with a sea, one with thick air, and a town above the clouds. */
-const LANDINGS = [
+const LANDINGS: { planet: string; years: number; land?: string; isSilent?: boolean }[] = [
   { planet: 'mars', years: 0 },
+  // A card that never says that it is done must not keep the planet away.
+  { planet: 'mars', years: 0, isSilent: true },
   { planet: 'mars', years: 40 },
   { planet: 'mars', years: 40, land: 'pages' },
   { planet: 'maren', years: 40 },
@@ -25,7 +27,10 @@ const STEPS = 12;
 
 interface Lab {
   load(request: unknown): unknown;
-  land(steps: number, shot: unknown): Promise<{ made: number; unforeseen: string[] }>;
+  land(
+    steps: number,
+    shot: unknown,
+  ): Promise<{ made: number; unforeseen: string[]; seconds: number; shades: number }>;
 }
 
 const [wanted] = process.argv.slice(2);
@@ -51,9 +56,19 @@ for (const landing of LANDINGS.filter(({ planet }) => !wanted || planet === want
     process.exitCode = 1;
     console.log('[page error]', error.message);
   });
+  if (landing.isSilent)
+    await page.addInitScript(() => {
+      const { prototype } = WebGL2RenderingContext;
+
+      const ask = prototype.getProgramParameter;
+      prototype.getProgramParameter = function (program, name): unknown {
+        // COMPLETION_STATUS_KHR
+        return name === 0x91b1 ? false : ask.call(this, program, name);
+      };
+    });
   await page.goto(`http://127.0.0.1:${address.port}/lab.html`);
   await page.waitForFunction(() => 'lab' in window);
-  const { made, unforeseen } = await page.evaluate(
+  const { made, unforeseen, seconds, shades } = await page.evaluate(
     async ([request, steps]) => {
       const { lab } = window as never as { lab: Lab };
       lab.load(request);
@@ -61,7 +76,13 @@ for (const landing of LANDINGS.filter(({ planet }) => !wanted || planet === want
     },
     [{ ...landing, ...SIZE, quality: 'low', foresees: true }, STEPS] as const,
   );
-  console.log(JSON.stringify(landing), `${made} programs, ${unforeseen.length} not foreseen`);
+  console.log(
+    JSON.stringify(landing),
+    `first picture after ${seconds.toFixed(1)} s, ${shades} shades in the last one,`,
+    `${made} programs, ${unforeseen.length} not foreseen`,
+  );
+  // An empty canvas has one.
+  if (shades < 16) process.exitCode = 1;
   for (const key of unforeseen) console.log(`  ${key}`);
   if (unforeseen.length > 0) process.exitCode = 1;
   await page.close();
