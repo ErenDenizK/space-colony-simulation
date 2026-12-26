@@ -6,6 +6,8 @@
  *   node tools/film.ts <folder> --seconds 3,10.5    single pictures as JPEG, without a film
  *   node tools/film.ts <folder> --fps 1             a quick look: fewer pictures of the same days
  *
+ * - `--until 2026-12-26T20:00Z`: the moment before which the two days lie. Two films show the same days
+ *   only with the same moment. Without it, that is now.
  * - `--query "quality=high"`: more of the address of the page, after `ui=window`.
  * - `--clock 0.17`: the hour there at which the film begins, from 0 at midnight to 1.
  * - `--stills 5`: how many pictures of a film are kept as JPEG as well.
@@ -44,6 +46,9 @@ const fps = numberAfter('--fps', STEPS);
 const width = numberAfter('--width', 1440);
 const height = numberAfter('--height', 900);
 const sharpness = numberAfter('--sharpness', 2);
+/** The real moment at which the page believes to be. */
+const until = Date.parse(textAfter('--until', new Date().toISOString()));
+if (!Number.isFinite(until)) throw new Error('--until needs a moment such as 2026-12-26T20:00Z.');
 const wanted = textAfter('--seconds', `0-${SECONDS}`);
 const [folder] = words;
 if (!folder || words.length > 1)
@@ -85,9 +90,14 @@ interface Driven {
 }
 
 /** Runs in the page. Stops its clocks at the hour in which the film begins. */
-async function takeOver(clockThere: number): Promise<string> {
+async function takeOver([clockThere, until]: readonly [number, number]): Promise<string> {
   const { visit } = window.page;
   const shared = visit.shared!;
+  const kept = shared as never as { means: { now(): number }; latest: number };
+  const { means } = kept;
+  // Opening the page took a while, and never the same. The colony never goes back by itself.
+  means.now = () => until;
+  kept.latest = 0;
   let ahead = 0;
   const awayFrom = (seconds: number): number => {
     const away = Math.abs(shared.clockIn(seconds) - clockThere);
@@ -98,9 +108,9 @@ async function takeOver(clockThere: number): Promise<string> {
     if (awayFrom(seconds) < awayFrom(ahead) - 1e-4) ahead = seconds;
   const scope = window as never as { filmMs: number };
   scope.filmMs = 0;
-  const [page, real] = [performance.now(), Date.now() + ahead * 1000];
+  const [page, real] = [performance.now(), until + ahead * 1000];
   performance.now = () => page + scope.filmMs;
-  (shared as never as { means: { now(): number } }).means.now = () => real + scope.filmMs;
+  means.now = () => real + scope.filmMs;
   // One picture is already asked for. It asks for the next one, and nobody answers.
   const callLater = window.requestAnimationFrame.bind(window);
   window.requestAnimationFrame = () => 0;
@@ -174,7 +184,7 @@ async function openTown(page: Page, address: string): Promise<void> {
     process.exitCode = 1;
     console.log('[page error]', error.message);
   });
-  await page.goto(`${address}/?ui=window&${query}`);
+  await page.goto(`${address}/?ui=window&now=${new Date(until).toISOString()}&${query}`);
   await page.waitForFunction(() => document.documentElement.classList.contains('stands'));
   const failure = page.locator('.failure');
   if ((await failure.count()) > 0) throw new Error(await failure.innerText());
@@ -196,7 +206,7 @@ try {
     deviceScaleFactor: sharpness,
   });
   await openTown(page, `http://127.0.0.1:${address.port}`);
-  console.log(await page.evaluate(takeOver, clock));
+  console.log(await page.evaluate(takeOver, [clock, until] as const));
 
   const ms = 1000 / STEPS;
   for (let i = 0; i < REHEARSED; i += 1)
