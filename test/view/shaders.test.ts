@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GROUND_OVER, groundFragment } from '../../src/view/eyes/ground-shaders.ts';
+import { GROUND_OVER, groundFragment, thingFragment } from '../../src/view/eyes/ground-shaders.ts';
 import {
   HEAT_FRAGMENT,
   warmObjectFragment,
@@ -141,6 +141,7 @@ const eyes: [string, string][] = [
   ['warmObjectFragment', warmObjectFragment()],
   ['warmVertex of OBJECT_VERTEX', warmVertex(object.OBJECT_VERTEX)],
   ['groundFragment', groundFragment()],
+  ['thingFragment', thingFragment()],
   ['GROUND_OVER', GROUND_OVER],
 ];
 
