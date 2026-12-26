@@ -155,7 +155,7 @@ void main() {
   // Where two of them nearly touch, it is dark.
   float open = smoothstep(-0.04, 0.16, edge + 0.05);
   float up = vBox.y + 0.5;
-  float side = 0.34 + 0.1 * dot(normalize(vNormal), normalize(vec3(0.5, 0.0, 0.85)));
+  float side = 0.46 + 0.12 * dot(normalize(vNormal), normalize(vec3(0.5, 0.0, 0.85)));
   float light = lid ? mix(0.78, 1.1, open) : side * mix(0.35, 1.0, up * up) * mix(0.7, 1.0, open);
   color *= light * reaching(vCrate.y + (1.0 - up) * vSize.y);
   outColor = vec4(color, ${CRATE});

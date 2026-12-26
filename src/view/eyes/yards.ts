@@ -40,6 +40,8 @@ export const CRATE: Record<Store, readonly [number, number, number]> = {
 const STEP = { across: 2.15, along: 1.62, up: 1.14, aisle: 1.5 };
 /** Radius of the ground that a yard takes, in meters. */
 const YARD = 6.2;
+/** Height of one load of crates below a deck, in meters. */
+const LOAD = 2.7;
 /** Ground between two yards beyond that, in meters. */
 const APART = 3;
 /** From the ground to the lids of the upper crates, in meters. */
@@ -53,12 +55,14 @@ interface Spot {
   top: number;
   /** From there to the lids of the upper crates, in meters. */
   cover: number;
+  /** Rows of crates in it. */
+  rows: number;
 }
 
 /** Adds one yard, the crates that go last first. Nobody stacks things in perfect rows. */
 function stack(spot: Spot, random: RandomStream, into: CratePlace[], room: number): void {
   const pairs = 2;
-  const rows = random.chance(0.4) ? 5 : 6;
+  const { rows } = spot;
   const across = Array.from({ length: pairs * 2 }, (_, i) => {
     const wide = pairs * 2 * STEP.across + (pairs - 1) * STEP.aisle;
     return (i + 0.5) * STEP.across + Math.floor(i / 2) * STEP.aisle - wide / 2;
@@ -174,6 +178,7 @@ function onGround(
         heading: turn + random.between(-0.06, 0.06),
         top: heightAt(x, z),
         cover: COVER + random.between(0, 1.5),
+        rows: random.chance(0.4) ? 5 : 6,
       },
       random,
       yards[store],
@@ -184,9 +189,22 @@ function onGround(
   return yards;
 }
 
-/** Below the decks, each kind has its own side, so all three lie under every deck. */
+interface Deck {
+  x: number;
+  y: number;
+  z: number;
+  heading: number;
+  /** First day on which it is there. */
+  from: number;
+}
+
+/**
+ * Below the decks, each kind has its own side, so all three lie under every deck. The decks of the
+ * first day carry two loads, one below the other, because much of what a ship brings lies there
+ * before the town has grown.
+ */
 function underDecks(
-  decks: readonly { x: number; y: number; z: number; heading: number }[],
+  decks: readonly Deck[],
   offsets: Record<Store, readonly [right: number, ahead: number]>,
   cover: number,
   most: Kilograms,
@@ -194,7 +212,16 @@ function underDecks(
 ): Yards {
   const random = new RandomStream(key, 'yards');
   const yards: Yards = { food: [], parts: [], water: [] };
-  for (const { x, y, z, heading } of decks)
+  const landed = decks[0]?.from ?? 0;
+  const first = decks.filter(({ from }) => from <= landed + 1);
+  const loads = [
+    ...first.map((deck) => ({ ...deck, below: 0 })),
+    ...first.map((deck) => ({ ...deck, below: LOAD })),
+    ...decks.slice(first.length).map((deck) => ({ ...deck, below: 0 })),
+    ...decks.slice(first.length).map((deck) => ({ ...deck, below: LOAD })),
+    ...decks.flatMap((deck) => [2, 3, 4, 5].map((n) => ({ ...deck, below: n * LOAD }))),
+  ];
+  for (const { x, y, z, heading, below } of loads)
     for (const store of STORES) {
       const [right, ahead] = offsets[store];
       const [s, c] = [Math.sin(heading), Math.cos(heading)];
@@ -203,7 +230,8 @@ function underDecks(
         z: z + ahead * c - right * s,
         heading: heading + random.between(-0.05, 0.05),
         top: y,
-        cover: cover + random.between(0, 0.5),
+        cover: cover + below + random.between(0, 0.4),
+        rows: 4,
       };
       stack(spot, random, yards[store], cratesFor(most[store]));
     }
@@ -221,7 +249,7 @@ export function layYards(
     const rafts = plan.fleet.rafts
       .filter(({ until }) => until === Infinity)
       .sort((a, b) => a.from - b.from || a.id - b.id)
-      .map(({ x, z }) => ({ x, y: heightAt(x, z), z, heading: plan.front }));
+      .map(({ x, z, from }) => ({ x, y: heightAt(x, z), z, heading: plan.front, from }));
     const out = RAFT_HALF * 0.48;
     return underDecks(
       rafts,
@@ -235,8 +263,18 @@ export function layYards(
     const decks = plan.placements
       .filter(({ kind, until }) => kind === 'platform' && until === undefined)
       .slice(0, plan.aloft ? -1 : undefined)
-      .sort((a, b) => (a.from ?? 0) - (b.from ?? 0));
-    return underDecks(decks, { food: [-11, 0], parts: [0, 0], water: [11, 0] }, 2.4, most, key);
+      .map(({ x, y, z, heading, from = 0 }) => ({ x, y, z, heading, from: Math.max(from, 0) }))
+      .sort((a, b) => a.from - b.from);
+    const yards = underDecks(
+      decks,
+      { food: [-11, 0], parts: [0, 0], water: [11, 0] },
+      2.4,
+      most,
+      key,
+    );
+    // In the open air, nothing sinks into the dark.
+    for (const store of STORES) for (const place of yards[store]) place.depth = 1;
+    return yards;
   }
   return onGround(plan, most, heightAt, key);
 }
