@@ -265,6 +265,8 @@ void main() {
   vec3 byDay = mix(1.0, raised, 0.3) * vec3(0.18, 0.187, 0.2) * sky + vec3(1.0, 0.98, 0.94) * 1.0 * sun;
   float side = max(dot(n, moon), 0.0);
   vec3 byNight = vec3(0.96, 0.99, 1.04) * (0.2 * sky + 1.15 * raised * side * side * mix(craters.lit, 1.0, 0.3) * mix(0.4, 1.0, open));
+  // Fields of frost would turn that night into day and drown the lamps.
+  byNight *= 1.0 - 0.55 * smoothstep(0.25, 0.75, dot(color, vec3(0.333)));
   vec3 light = mix(byNight, byDay, dayTime);
   color *= light;
   if (shine > 0.0) {
