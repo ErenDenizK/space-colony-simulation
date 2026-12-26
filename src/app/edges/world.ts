@@ -210,10 +210,21 @@ export class World {
         key({
           words: `+ ${value.label}`,
           name: `Add some ${value.label.toLowerCase()} to the air`,
-          act: () => value.change(FIRST_SHARE, true),
+          act: () => {
+            value.change(FIRST_SHARE, true);
+            this.waitForGlass();
+          },
         }),
       ),
     );
+  }
+
+  /** What stands below a new line comes again once the glass has grown for it. */
+  private waitForGlass(): void {
+    for (const node of [this.words, this.deeds])
+      node.animate([{ opacity: 0 }, { opacity: 0, offset: 0.5 }, { opacity: 1 }], {
+        duration: 420,
+      });
   }
 
   private dialOf(target: EventTarget | null): Dial | null {

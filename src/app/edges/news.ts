@@ -69,11 +69,11 @@ export class News {
     this.isRead = true;
     this.isStory = !this.isStory;
     // Whoever came with the keyboard goes on inside, and comes back to the sign.
-    const isByKeyboard = this.pane.node.querySelector(':focus-visible') !== null;
+    const isByKeyboard = this.pane.node.contains(document.activeElement);
     this.draw();
     if (!isByKeyboard) return;
     this.room.afterwards(() => {
-      const first = this.page.querySelector<HTMLElement>('[class~="open"] button, .lines button');
+      const first = this.page.querySelector<HTMLElement>('.report.open button, .lines button');
       (this.isStory && first ? first : this.storyKey).focus({ preventScroll: true });
     });
   }

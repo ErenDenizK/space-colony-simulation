@@ -173,10 +173,24 @@ export class Dock {
     }
     this.hour = HOUR;
     this.worlds.update();
-    say(landKey.querySelector('span')!, visit.mainWords);
+    const { isLeft, undoKey } = this;
+    say(landKey.querySelector('span')!, isLeft ? 'Settle here' : visit.mainWords);
+    mark(undoKey, 'data-tip', isLeft ? 'Back to the colony' : 'Undo the change');
+    mark(undoKey, 'aria-label', undoKey.dataset['tip']!);
     landKey.disabled = !visit.isMainReady;
-    show(this.undoKey, this.offer('undo') !== undefined);
+    show(undoKey, this.offer('undo') !== undefined);
     this.stand(this.landing);
+  }
+
+  /** Whether somebody has only left a colony, and changed nothing that it depends on. */
+  private get isLeft(): boolean {
+    const { earlier, planet, colony, seed } = this.visit;
+    return (
+      earlier !== null &&
+      earlier.planet === planet &&
+      earlier.seed === seed &&
+      JSON.stringify(earlier.colony) === JSON.stringify(colony)
+    );
   }
 
   private updateTools(): void {
