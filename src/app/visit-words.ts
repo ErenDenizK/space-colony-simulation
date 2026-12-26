@@ -21,7 +21,14 @@ import {
   sharedDay,
   type Landing,
 } from '../core/shared.ts';
-import { aboardOn, builtBetween, sleepsAboard } from './building-words.ts';
+import {
+  aboardOn,
+  builtBetween,
+  nightsLeft,
+  proudestOf,
+  sharesOf,
+  sleepsAboard,
+} from './building-words.ts';
 import { isHere } from './known.ts';
 import { HOW_ONE_DIES } from './people.ts';
 import { endOf, populationOn } from './timeline.ts';
@@ -165,6 +172,8 @@ function changeFor(absence: Absence, person: Person): string | null {
     return `${gone} ${afterwards(absence, person)}`.trimEnd();
   }
 
+  const ill = aboutTheirIllness(absence, person);
+  if (ill) return `${known} ${ill}`;
   const born = peopleOf(state, person.children).filter(
     (child) => during(absence, child.bornDay) && isHere(child, to),
   );
@@ -214,16 +223,37 @@ function changeFor(absence: Absence, person: Person): string | null {
   const broken = aboutTheirHouse(absence, person);
   if (broken) return broken;
   const [then, now] = [homeOn(person, from), homeOn(person, to)];
-  if (then !== now && now !== null)
-    return sleepsAboard(state, then, from)
-      ? `${known} has moved from the ship into ${structureName(state.structures[now]!)}.`
-      : `${known} has moved to another house.`;
+  if (then !== now && now !== null) {
+    if (!sleepsAboard(state, then, from)) return `${known} has moved to another house.`;
+    const isTheirs = sharesOf(state, person.id, to).some(
+      ({ site }) => site.plot === state.structures[now]!.plot,
+    );
+    return `${known} has moved from the ship into ${structureName(state.structures[now]!)}${isTheirs ? `, which ${she(person)} helped to build` : ''}.`;
+  }
 
   const age = ageOn(person, to);
   const trade = tradeOn(person, to);
   if (age >= GROWN_UP && ageOn(person, from) < GROWN_UP && trade)
     return `${known} is grown up now, and works as ${trade === 'engineer' ? 'an' : 'a'} ${trade}.`;
+  const latest = sharesOf(state, person.id, to).findLast(({ isLead }) => isLead);
+  if (latest && latest.last > from) return `${known} ${proudestOf(state, person.id, to)}.`;
   return null;
+}
+
+/** An illness that began or ended in somebody's absence, as the end of "Ada Kim ...", or null. */
+function aboutTheirIllness({ state, from, to }: Absence, person: Person): string | null {
+  const event = state.log.findLast(
+    ({ kind, day, people }) =>
+      (kind === 'illness' || kind === 'illness-ended') && day <= to && people[0] === person.id,
+  );
+  if (event?.kind === 'illness') {
+    const medic = state.people[event.people[1] ?? -1];
+    const care = medic
+      ? ` ${medic.name}, a medic, looks after ${person.female ? 'her' : 'him'}.`
+      : '';
+    return `is seriously ill.${care}`;
+  }
+  return event && event.day > from ? 'was seriously ill, and is well again.' : null;
 }
 
 /** Somebody for whom nothing changed but the years. */
@@ -240,6 +270,9 @@ function stillThere(absence: Absence, person: Person): string {
   const years = bond?.until === null ? roundYears(absence, bond.from, 5) : null;
   if (bond && years)
     return `${still} ${capital(she(person))} and ${first(state.people[bond.id]!)} have been together for ${inWords(years)} years.`;
+  // What somebody has done here says more about them than their age, as long as that is the same.
+  const work = grew(person) ? null : proudestOf(state, person.id, to);
+  if (work) return `${still} ${capital(she(person))} ${work}.`;
   return `${still} ${capital(she(person))} is ${inWords(ageOn(person, to))}${grew(person) ? ' now' : ''}.`;
 }
 
@@ -297,6 +330,10 @@ const PAST: readonly (readonly [RegExp, string])[] = [
   [/ leads it, at\b/, ' led it, at'],
   [/\bis the last to leave it\b/, 'was the last to leave it'],
   [/\bare used up\b/, 'were used up'],
+  [/\bflies home\b/, 'flew home'],
+  [/\bhas burned its fuel\b/, 'had burned its fuel'],
+  [/\bThere is no house yet\b/, 'There was no house yet'],
+  [/\b(people|person) sleeps?\b/, '$1 slept'],
   [/\bha(?:ve|s) to move in\b/, 'had to move in'],
   [/\bis back and takes\b/, 'came back and took'],
   [/\btakes\b/, 'took'],
@@ -447,15 +484,32 @@ function comingAndGoing(absence: Absence): string | null {
   return `${names(born)} ${born.length === 1 ? 'was' : 'were'} born, and ${listOf(died.map(({ name }) => name))} died.`;
 }
 
-/** What they have built since, as long as they still live in the ship that brought them. */
-function settlingIn({ state, from, to }: Absence): string | null {
-  if (aboardOn(state, from) === 0) return null;
+/** Who still sleeps aboard on a day, and for how much longer they can. */
+function stillAboard(state: ColonyState, day: number): string | null {
+  const [aboard, nights] = [aboardOn(state, day), nightsLeft(state, day)];
+  if (nights === null) return null;
+  const who = aboard === 1 ? 'one person' : `${inWords(aboard)} people`;
+  const air =
+    nights < 10
+      ? 'the air filters there are nearly used up'
+      : `the air filters there last another ${stretch(nights).replace(/^an? /, '')}`;
+  return `${capital(who)} still ${aboard === 1 ? 'sleeps' : 'sleep'} aboard the ship, and ${air}.`;
+}
+
+/** What they have built since, and what became of those who still lived in the ship. */
+function settlingIn(absence: Absence): string | null {
+  const { state, from, to, blows } = absence;
+  const { ship } = state;
+  if (!ship || aboardOn(state, from) === 0) return null;
   const built = builtBetween(state, from, to);
-  const aboard = aboardOn(state, to);
+  // How long the air lasts is said as of today, and not as of the day of the warning.
+  if (ship.warned !== null) blows.add(ship.warned);
+  const end = ship.ended === null ? undefined : state.log[ship.ended];
+  const isEmpty = end !== undefined && during(absence, end.day);
+  if (isEmpty) blows.add(end.id);
   const words = [
     built && `They have finished ${built}.`,
-    aboard > 0 &&
-      `${capital(aboard === 1 ? 'one person' : `${inWords(aboard)} people`)} still ${aboard === 1 ? 'sleeps' : 'sleep'} aboard the ship.`,
+    isEmpty ? inThePast(end.text) : stillAboard(state, to),
   ].filter((one) => one);
   return words.length > 0 ? words.join(' ') : null;
 }

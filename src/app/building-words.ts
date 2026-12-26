@@ -87,6 +87,72 @@ export function aboutSite(
   return { title: structureName(site), lines: [...lines, ...whyItIsBuilt(state, site)] };
 }
 
+/** What somebody did on a building until a day, for the page about them and for the greeting. */
+export interface Share {
+  site: Project | Structure;
+  /** Whether they led the work. */
+  isLead: boolean;
+  /** Days of work, or 0 if only the lead of a large crew is remembered. */
+  days: number;
+  /** Whether nobody worked there longer, as far as that is still known. */
+  isLongest: boolean;
+  /** The day on which they came for the last time, or for a lead, on which it was finished. */
+  last: number;
+}
+
+/** Everything that somebody has built with others until a day, the oldest first. */
+export function sharesOf(state: ColonyState, person: number, day: number): Share[] {
+  if (!state.ship) return [];
+  const shares: Share[] = [];
+  for (const site of [...state.structures, ...state.projects]) {
+    if (site.begunDay === null || site.begunDay > day) continue;
+    const isLead = site.lead === person;
+    const work = new Map<number, number>();
+    let last = site.begunDay;
+    for (const spell of site.spells) {
+      if (spell.from > day) continue;
+      const part = (Math.min(spell.until, day) - spell.from) / (spell.until - spell.from);
+      const days = spell.days * part;
+      work.set(spell.person, (work.get(spell.person) ?? 0) + days);
+      if (spell.person === person) last = Math.max(last, Math.min(spell.until, day));
+    }
+    const mine = work.get(person) ?? 0;
+    if (!isLead && mine <= 0) continue;
+    if (isLead && 'doneDay' in site && site.doneDay <= day) last = site.doneDay;
+    const isCut = new Set(site.spells.map((spell) => spell.person)).size < site.crew;
+    shares.push({
+      site,
+      isLead,
+      days: isCut ? 0 : Math.round(mine),
+      isLongest: !isCut && mine >= Math.max(...work.values()),
+      last,
+    });
+  }
+  return shares.sort((a, b) => a.last - b.last);
+}
+
+/** The finest thing that somebody has built, as the end of "She ...", or null if there is none. */
+export function proudestOf(state: ColonyState, person: number, day: number): string | null {
+  const shares = sharesOf(state, person, day);
+  const led = shares.findLast(({ isLead }) => isLead);
+  const isDone = ({ site }: Share): boolean => 'doneDay' in site && site.doneDay <= day;
+  if (led) {
+    const name = structureName(led.site);
+    return isDone(led) ? `led the work on ${name}` : `leads the work on ${name} now`;
+  }
+  const longest = shares.filter(({ days }) => days > 0).sort((a, b) => b.days - a.days)[0];
+  if (!longest) return null;
+  const work = `worked on ${structureName(longest.site)} for ${countOf(longest.days, 'day')}`;
+  return longest.isLongest ? `${work}, longer than anybody else` : work;
+}
+
+/** Days for which people can still sleep aboard on a day, or null if nobody does. */
+export function nightsLeft({ ship }: Pick<ColonyState, 'ship'>, day: number): number | null {
+  const now = ship?.days.findLast((one) => one.day <= day);
+  if (!ship || !now || now.aboard === 0) return null;
+  return Math.max(0, Math.min(now.filterDays / now.aboard - (day - now.day), ship.until - day));
+}
+
 /** People who slept aboard the ship on a day. 0 in a town that never needed it. */
 export function aboardOn({ ship }: Pick<ColonyState, 'ship'>, day: number): number {
   return ship?.days.findLast((one) => one.day <= day)?.aboard ?? 0;

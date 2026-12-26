@@ -6,11 +6,15 @@ import {
   aboutSite,
   builtBetween,
   howItBegan,
+  nightsLeft,
+  proudestOf,
+  sharesOf,
   whyItIsBuilt,
 } from '../../src/app/building-words.ts';
 import { answerTo } from '../../src/app/answers.ts';
 import { greet, inThePast } from '../../src/app/visit-words.ts';
 import { openSites } from '../../src/core/colony/sites.ts';
+import type { Structure } from '../../src/core/colony/types.ts';
 import {
   landingMillis,
   rehearsalOf,
@@ -104,7 +108,51 @@ describe('the greeting while people still sleep in the ship', () => {
     const { state } = life.on(161);
     const words = at(23, 9);
     expect(words).toContain(`They have finished ${builtBetween(state, 60, 160)}.`);
-    expect(words).toContain(`${aboardOn(state, 160)} people still sleep aboard the ship.`);
+    // The stored warning gives the time that was left when it was written, so it is not used.
+    const aboard = aboardOn(state, 160);
+    const months = Math.round(nightsLeft(state, 160)! / 30.4);
+    expect(words).toMatch(
+      new RegExp(
+        `${aboard} people still sleep aboard the ship, and the air filters there last another \\w+ months\\.`,
+      ),
+    );
+    expect(months).toBeGreaterThan(3);
+    expect(words).not.toContain('will be used up');
+  });
+
+  it('says why the nights aboard ended, with the words of that day', () => {
+    const { state } = life.on(700);
+    const end = state.log[state.ship!.ended!]!;
+    const words = at(Math.ceil(end.day / 7) + 6, Math.floor(end.day / 7) - 10);
+    expect(words).toContain(inThePast(end.text));
+    expect(words).not.toContain('aboard the ship, and the air');
+    expect(words).not.toContain('will be used up');
+  });
+
+  it('names what somebody has built, and that they are ill', () => {
+    const { state } = life.on(700);
+    const { lead } = state.structures.find(({ kind, number }) => kind === 'house' && number === 1)!;
+    expect(proudestOf(state, lead!, 100)).toMatch(/^led the work on/);
+    const share = sharesOf(state, lead!, 100).find(({ isLead }) => isLead)!;
+    const structure = share.site as Structure;
+    expect(share.last).toBe(structure.doneDay);
+    // Before the first crew has begun, nobody has built anything.
+    expect(sharesOf(state, lead!, 0)).toEqual([]);
+
+    const sick = structuredClone(life.on(700).state);
+    const [person, medic] = sick.people;
+    sick.log.push({
+      ...sick.log[0]!,
+      id: sick.log.length,
+      day: 690,
+      kind: 'illness',
+      people: [person!.id, medic!.id],
+    });
+    const now = begins + 100 * HOUR;
+    const visit = { begins: TRIAL.begins, day: 90 * 7, person: person!.id };
+    const { lines } = greet({ ...TRIAL, state: sick, world: 'Maren', now, before: visit });
+    expect(lines[0]).toContain('is seriously ill.');
+    expect(lines[0]).toContain(medic!.name);
   });
 
   it('goes back to its usual words once the ship is empty', () => {
@@ -114,13 +162,17 @@ describe('the greeting while people still sleep in the ship', () => {
   });
 
   it('has the news of a founding in the past tense', () => {
-    const { log } = life.on(600).state;
+    const { log, ship } = life.on(600).state;
     const past = log
       .filter(({ kind, weight }) => kind === 'moved' || (kind === 'milestone' && weight > 0))
+      // The greeting says itself how long the air lasts, as of today.
+      .filter(({ id }) => id !== ship!.warned)
       .map(({ text }) => inThePast(text));
     expect(past.length).toBeGreaterThan(5);
     for (const text of past)
-      expect(text).not.toMatch(/\b(moves? from|leaves|begins|leads|is the last|are used up)\b/);
+      expect(text).not.toMatch(
+        /\b(moves? from|leaves|begins|leads|is the last|are used up|flies|sleeps?)\b/,
+      );
   });
 });
 
