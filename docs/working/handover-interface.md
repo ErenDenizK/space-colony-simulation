@@ -9,11 +9,11 @@ Read [interface.md](../interface.md) first. It has the owner's words and the rul
 - **The logic is shared.** `visit.ts` holds one visit and knows no element of the page. `sheet.ts` is the old face. Three moments of the old page are the same to the last pixel before and after the split.
 - **Stepping in.** `visit.stepIn` lives a colony again from a day on with one thing changed, and that becomes its life. It can be seen beside the life without it, and be taken back. The address holds what was done (`did=`). Tried in the browser on Mars with two deeds in a row. The log before the day stays the same, and the link brings back the same people.
 - **Towns keep their places** when somebody steps in, because the new faces build them with `view.grow`. With `view.setRun`, a greenhouse jumped 60 meters.
+- **Three layouts of the same material,** so that the owner can compare. `?ui=edges`: small pieces at the edges. `?ui=island`: one row in the middle that turns into whatever is asked for. `?ui=near`: a corner that says what is, and a ring at the hand that holds what can be done. Three judges who knew nothing compared them. Two put the island first, and the one who judged with the owner's words put the edges first, because what opens there never covers the town. All three saw the edges with gray stand-ins for the planets. `island/` and `near/` are frozen, with panes of their own, and go when the owner has chosen.
 - **What every playable face shares:** `play/`, `frost/`, and `studio/`, as listed in [interface.md](../interface.md).
 
 ## Half done, each on a local branch in `.claude/worktrees/`
 
-- **Two more layouts** from the same material, `?ui=island` and `?ui=near`, so that the owner can compare. Judges who know nothing look at all three.
 - **Five pieces of `?ui=edges`**, each built, doubted by fresh eyes, and mended: the readings, the time control, what appears beside a thing, the worlds, and the pointer on the land. Branches `piece/readings`, `piece/time`, `piece/things`, `piece/worlds`, and `piece/eye`.
 
 ## Next
