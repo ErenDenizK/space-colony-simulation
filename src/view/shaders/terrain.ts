@@ -386,13 +386,13 @@ Skin skinOf(vec3 p, vec3 up, vec3 land, float cover, float worn, float firm, flo
   float beyond;
   vec4 shades = mapAt(at, dx, dy, 3.0, beyond);
   if (beyond > 0.02) shades += meanShades(at) * beyond;
-  // The map knows only the plain. What is as steep as a ledge there does not go up a heap.
-  slope *= mix(1.0, min(0.25 / max(length(slope), 1e-3), 1.0) * (1.0 - 0.8 * shades.x), heaped);
+  // The map knows only the plain, and its cracks and ledges would go up a heap. A heap has its own grain.
+  slope *= 1.0 - heaped;
   shades.xw *= 1.0 - heaped;
   // Hollows see less of the sky than the ground around them.
   float unpressed = open;
   float around = floorAt(at, vec2(0.3, 0.0), vec2(0.0, 0.3)).x;
-  open *= mix(1.0, clamp(1.0 + (here.x - around) * mix(9.0, 4.5, cover), 0.45, 1.08), covered);
+  open *= mix(1.0, clamp(1.0 + (here.x - around) * mix(9.0, 4.5, cover), 0.45, 1.08), covered * (1.0 - heaped));
 #ifdef PAGE
   n = normalize(n - unleveled(vec3(slope.x, 0.0, slope.y), up) * covered);
 #else
