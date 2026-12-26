@@ -154,7 +154,10 @@ class NotingTown {
       const { height, lamps } = objectModel(p.kind, p.variant);
       const wreck = wreckIn(this.worn[row]!);
       const left = isTakenApart(this.marks[row]!) ? Math.min(1, height) / height : 0.8;
-      things.set(`${p.kind}#${row}`, {
+      // One thing in the place of another is still the same thing for whoever looks.
+      const isSwapped = p.replaces || p.isReplaced;
+      const which = isSwapped ? `${p.x.toFixed(1)}/${p.z.toFixed(1)}` : row;
+      things.set(`${p.kind}#${which}`, {
         name: p.kind,
         x: p.x,
         y: p.y,

@@ -18,6 +18,8 @@ const KNOWN: readonly string[] = [
   'somebody at the bench',
   // It comes down from 2,600 meters in a few seconds.
   'landing-ship',
+  // The joint of a bridge tears at one blow, and it falls on one side.
+  'raft-link turns into another',
 ];
 
 /** A century has thousands of moments. On a busy machine, the one on Mars takes over a minute. */
@@ -58,7 +60,9 @@ describe('a century as it is told', () => {
       const jumps = filmYears(planet, state);
       const file = process.env['JUMPS'];
       if (file) appendFileSync(file, `${id}\n  ${worstOf(jumps, 4).join('\n  ')}\n`);
-      const unknown = jumps.filter(({ what }) => !KNOWN.includes(what));
+      const unknown = jumps.filter(
+        ({ what, change }) => !KNOWN.includes(what) && !KNOWN.includes(`${what} ${change}`),
+      );
       expect(worstOf(unknown, LARGEST)).toEqual([]);
     },
     PATIENCE_MILLISECONDS,
