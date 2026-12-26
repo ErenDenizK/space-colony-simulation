@@ -78,3 +78,21 @@ node tools/look/loved.ts output/loved wind,volcano    # only some
 ```
 
 Run it before and after every change to light, ground, water, houses, or speed. It ends with an error when a frame has moved, and then somebody has to look at `output/loved/sheet.jpg`. The recipes stand in `tools/look/loved-frames.ts`. Only replace the kept frames, with `--keep`, after somebody who did not build the change has preferred the new ones.
+
+### What the light has to do with it
+
+The loved frames seem to share a low star from the side or from ahead, a haze that glows, and few things. To test the first part, one home on Mars and one piece of bare ground were drawn at eight hours of the same day, with nothing else changed (Mars, seed 4, year 40). The contrast of ripples is the spread of brightness against a blurred copy, divided by the mean brightness of the ground.
+
+| Hour | Sine of the star's height | Ripples before the home | Ripples on bare ground |
+|---|---|---|---|
+| 0.265 | 0.07 | 0.109 | 0.040 |
+| 0.30 | 0.24 | 0.103 | 0.029 |
+| 0.38 | 0.56 | 0.050 | 0.013 |
+| 0.50 | 0.77 | 0.031 | 0.010 |
+| 0.62 | 0.56 | 0.047 | 0.019 |
+| 0.70 | 0.24 | 0.050 | 0.046 |
+| 0.735 | 0.07 | 0.051 | 0.024 |
+
+- **The ground needs a low star.** Ripples are three to five times stronger when the star is low than at noon. At noon the same ground is a flat color.
+- **A low star is not enough.** In the morning the light comes from the side and the frame is good. In the evening the star stands behind the same home: the sky burns out to white, the home and the ground before it go nearly black, and the frame is the worst of the eight by day. `wind-low-sun` looks into the star as well and is loved, so looking into the light can work.
+- This is one world, one home, and the eye of one agent. It is a direction for whoever works on light and not a proof.
