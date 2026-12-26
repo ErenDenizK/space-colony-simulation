@@ -13,6 +13,8 @@ import type { Vector } from '../../src/view/terrain.ts';
 /** A globe of 44 pixels on a screen with two pixels for each. */
 const PIXELS = 88;
 const EVENING = 0.72;
+/** Sines and roots that a processor finds in about 6 milliseconds. */
+const STEADY_WORK = 400_000;
 /** Lava, a sea, craters, ice, darkness, smog: planets of the generator that have little in common. */
 const IMAGINED = [1, 9, 25, 27, 29, 32, 45, 49];
 
@@ -210,7 +212,7 @@ describe('the planet instead of an icon', () => {
     const { parameters } = planet;
     const facts = derivePlanet(parameters);
     const side = likelySide(parameters);
-    /** The fastest of many runs. Other programs on the same machine only ever add to it. */
+    /** The fastest of many runs, in milliseconds. */
     const fastest = (runs: number, work: (run: number) => void): number => {
       let best = Infinity;
       for (let run = 0; run < runs; run += 1) {
@@ -221,12 +223,19 @@ describe('the planet instead of an icon', () => {
       return best;
     };
     let picture = new GlobePicture(createLook(planet, facts), parameters, side, PIXELS);
+    // A machine that also does other things is slower at everything. So the measure is not a clock
+    // but some work that is always the same: it takes about 6 milliseconds where nothing else runs.
+    let sum = 0;
+    const measure = fastest(25, () => {
+      for (let i = 0; i < STEADY_WORK; i += 1) sum += Math.sin(i) * Math.sqrt(i);
+    });
+    expect(sum).not.toBe(0);
     const first = fastest(25, () => {
       picture = new GlobePicture(createLook(planet, facts), parameters, side, PIXELS);
       picture.light(starAt(planet, EVENING, side.site));
     });
     const hour = fastest(60, (run) => picture.light(starAt(planet, run / 60, side.site)));
-    expect(first).toBeLessThan(30);
-    expect(hour).toBeLessThan(2);
+    expect(first / measure).toBeLessThan(5);
+    expect(hour / measure).toBeLessThan(0.4);
   });
 });
