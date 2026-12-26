@@ -1,7 +1,7 @@
 /**
  * Draws the frames that the owner loves, and compares them with the kept ones.
  *
- *   node tools/look/loved.ts <folder> [part of a name, or several with commas] [--keep] [--drawn]
+ *   node tools/look/loved.ts <folder> [beginnings of names, with commas] [--keep] [--drawn]
  *
  * Run it before and after a change that touches the picture. It writes the frames, a sheet with the
  * kept frame on the left and the new one on the right, and a table, and it ends with an error when
@@ -20,10 +20,13 @@ import { LOVED, type LovedFrame } from './loved-frames.ts';
 
 const KEPT = 'tools/look/loved';
 const SIZE = { width: 640, height: 400, quality: 'medium' };
-/** Below this likeness, between 0 and 1, the shapes in a frame are no longer the same. */
-const LEAST_LIKENESS = 0.9;
-/** Changes of brightness and of fine contrast that an eye notices, as shares. */
-const MOST_CHANGE = { light: 0.06, detail: 0.15 };
+/**
+ * Below this likeness, between 0 and 1, the shapes in a frame are no longer the same. The same code
+ * drawn twice gives 0.98, because the kept frames are JPEGs, and three walkers in another step 0.94.
+ */
+const LEAST_LIKENESS = 0.96;
+/** Changes of brightness and of fine contrast, as shares. The same code gives up to 0 and 0.04. */
+const MOST_CHANGE = { light: 0.03, detail: 0.1 };
 
 const options = process.argv.slice(2);
 const keep = options.includes('--keep');
@@ -31,7 +34,7 @@ const isDrawn = options.includes('--drawn');
 const [folder, wanted = ''] = options.filter((option) => !option.startsWith('--'));
 if (!folder) throw new Error('Usage: node tools/look/loved.ts <folder> [names] [--keep]');
 const names = wanted.split(',');
-const frames = LOVED.filter(({ name }) => names.some((part) => name.includes(part)));
+const frames = LOVED.filter(({ name }) => names.some((part) => name.startsWith(part)));
 if (frames.length === 0) throw new Error(`No loved frame is called ${wanted}.`);
 
 /** Frames of one run share a page, because building a planet takes seconds. */

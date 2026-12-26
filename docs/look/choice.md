@@ -73,7 +73,7 @@ His choice reached us as descriptions, so each frame was looked for among our ow
 Draw them, and compare them with the kept ones in `tools/look/loved/`:
 
 ```sh
-node tools/look/loved.ts output/loved                 # all of them, about 10 minutes without a graphics card
+node tools/look/loved.ts output/loved                 # all of them, about half an hour on a busy machine without a graphics card
 node tools/look/loved.ts output/loved wind,volcano    # only some
 ```
 
