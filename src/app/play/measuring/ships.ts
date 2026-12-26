@@ -23,6 +23,10 @@ export function readShips({ past, facts, day }: Moment): Draft[] {
   const drafts: Draft[] = [];
   if (facts.supply) {
     const next = nextShip(shipsOf(past.state), facts, day);
+    const [value = 'None', unit = ''] =
+      next.kind === 'none'
+        ? []
+        : spokenDays(next.kind === 'flying' ? Math.max(1, next.landsIn) : next.leavesIn).split(' ');
     drafts.push({
       name: 'ship',
       label:
@@ -31,10 +35,8 @@ export function readShips({ past, facts, day }: Moment): Draft[] {
           : next.kind === 'waiting'
             ? 'Next ship in'
             : 'Next ship',
-      value:
-        next.kind === 'none'
-          ? 'None'
-          : spokenDays(next.kind === 'flying' ? Math.max(1, next.landsIn) : next.leavesIn),
+      value,
+      unit,
     });
   }
   const landed = past.ships.until(day);

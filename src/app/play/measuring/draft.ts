@@ -49,7 +49,11 @@ const finely =
   (value) => ({ value: spoken(Number(value.toFixed(1))), unit });
 export const inWind = finely('m/s');
 export const inMeters = finely('m');
-export const inKilowatts = finely('kW');
+/** Kilowatts as a short number with its unit. */
+export const inWatts: Saying = (kilowatts) =>
+  kilowatts < 1000
+    ? { value: spoken(kilowatts), unit: 'kW' }
+    : { value: spoken(kilowatts / 1000), unit: 'MW' };
 export const inMegawattHours = finely('MWh');
 
 /** A whole number with a real minus, which is as wide as a digit. */

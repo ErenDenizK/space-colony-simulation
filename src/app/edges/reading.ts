@@ -89,7 +89,8 @@ export class Value {
     const room = Math.max(digits, Math.min(this.room, digits && digits + 1));
     if (room === this.room) return;
     this.room = room;
-    this.number.style.minWidth = room > 1 ? `${room}ch` : '';
+    // The style writes these digits where nobody sees them. No unit is as wide as a real one.
+    mark(this.number, 'data-room', '0'.repeat(room));
   }
 }
 
@@ -146,7 +147,7 @@ export class ReadingKey {
 }
 
 /** Width of the past in a cell, in pixels. */
-const CELL_LINE = 121;
+const CELL_LINE = 130;
 
 /** What stands where nothing is measured on the shown day, such as a storm in calm weather. */
 const NONE: Words = { value: '–', unit: '' };
@@ -155,7 +156,7 @@ const NONE: Words = { value: '–', unit: '' };
 export class ReadingCell {
   readonly node: HTMLButtonElement;
   private readonly label = make('span', { class: 'label' });
-  private readonly line = new PastLine({ width: CELL_LINE, height: 6 });
+  private readonly line = new PastLine({ width: CELL_LINE, height: 8 });
   private readonly value = new Value(true);
 
   constructor(name: MeasureName, act: () => void) {
@@ -168,7 +169,7 @@ export class ReadingCell {
     this.value.write(now, other);
     this.line.show(now.past, other?.past, {
       until: Math.max(seen.at(-1)?.day ?? 1, otherSeen.at(-1)?.day ?? 1),
-      least: leastOf(now),
+      fits: true,
     });
     markTrouble(this.node, now.alarm);
     this.node.disabled = false;

@@ -8,50 +8,14 @@
 import { clamp } from '../../core/math.ts';
 import { make, svg } from '../dom.ts';
 import { OPENING, Spring, type Feel } from '../frost/spring.ts';
-import { rangeOf, valueAt, type Past } from './past-line.ts';
+import { Curve, heightsOf } from './past-curve.ts';
+import { rangeOf, type Past } from './past-line.ts';
 
-/** Room for the point at both ends of the line, in pixels. */
-const END = 3;
+/** Room for the point above the line, in pixels. */
+const ROOM = 3;
 /** The point follows the pointer closely, and comes back at its ease. */
 const TO_POINTER: Feel = { seconds: 0.14, damping: 1 };
 const BACK: Feel = { seconds: 0.4, damping: 1 };
-
-/** A line as one height for each pixel of its width, so that it can bend into any other. */
-class Curve {
-  readonly faint = svg('path', { class: 'past-line' });
-  readonly bright = svg('path', { class: 'past-line' });
-  readonly ground = svg('path', { class: 'past-ground' });
-  readonly point = svg('circle', { class: 'past-end', r: 2.4 });
-  private from: number[] = [];
-  private to: number[] = [];
-  private now: number[] = [];
-
-  /** Where it goes from here. `flows` bends it there. A line on its way goes on from where it is. */
-  aim(heights: number[], flows: boolean, isOnItsWay: boolean): void {
-    if (flows && this.now.length > 0) this.from = this.now;
-    else if (!isOnItsWay || this.from.length === 0) this.from = heights;
-    this.to = heights;
-  }
-
-  bend(way: number, left: number, bottom: number): void {
-    this.now = this.to.map((goal, i) => this.from[i]! + (goal - this.from[i]!) * way);
-    const path = this.now
-      .map((y, i) => `${i === 0 ? 'M' : 'L'}${left + i} ${y.toFixed(1)}`)
-      .join('');
-    this.faint.setAttribute('d', path);
-    this.bright.setAttribute('d', path);
-    this.ground.setAttribute('d', path && `${path}V${bottom}H${left}Z`);
-  }
-
-  /** Puts its point at a place of its width. */
-  stand(x: number, left: number): void {
-    const y = this.now[clamp(Math.round(x - left), 0, this.now.length - 1)];
-    this.point.toggleAttribute('hidden', y === undefined);
-    if (y === undefined) return;
-    this.point.setAttribute('cx', x.toFixed(1));
-    this.point.setAttribute('cy', y.toFixed(1));
-  }
-}
 
 export interface PlotLook {
   readonly width: number;
@@ -69,10 +33,10 @@ export class PastPlot {
   private readonly aim = svg('rect', { class: 'past-aim', y: 0, width: 1 });
   /** Cuts off the bright line behind the point. */
   private readonly lived = svg('svg', {});
-  private readonly x = new Spring(END, BACK);
+  private readonly x = new Spring(0, BACK);
   private readonly way = new Spring(1);
   private last = 1;
-  private today = END;
+  private today = 0;
   private meant: number | null = null;
   private past: Past = [];
   private otherPast: Past = [];
@@ -106,8 +70,10 @@ export class PastPlot {
       this.past = past;
       this.otherPast = other;
       const range = rangeOf([past, other], least);
-      this.own.aim(this.heightsOf(past, range), flows, !this.way.rests);
-      this.other.aim(this.heightsOf(other, range), flows, !this.way.rests);
+      const size = { width: this.look.width, height: this.look.height, room: ROOM };
+      const isOnItsWay = !this.way.rests;
+      this.own.aim(heightsOf(past, this.last, range, size), flows, isOnItsWay);
+      this.other.aim(heightsOf(other, this.last, range, size), flows, isOnItsWay);
       if (flows) this.way.jump(0);
       this.way.aim(1, OPENING);
       this.bend();
@@ -126,40 +92,27 @@ export class PastPlot {
     if (this.x.advance(seconds, 0.05) || bends) this.stand();
   }
 
-  private get reach(): number {
-    return this.look.width - 2 * END;
-  }
-
   private placeOf(day: number): number {
-    return END + clamp(day / this.last, 0, 1) * this.reach;
-  }
-
-  private heightsOf(past: Past, [low, high]: readonly [number, number]): number[] {
-    if (past.length < 2) return [];
-    const { height } = this.look;
-    return Array.from({ length: this.reach + 1 }, (_, i) => {
-      const share = (valueAt(past, (i / this.reach) * this.last) - low) / (high - low);
-      return height - 1 - share * (height - 1 - END);
-    });
+    return clamp(day / this.last, 0, 1) * this.look.width;
   }
 
   private bend(): void {
-    for (const curve of [this.own, this.other]) curve.bend(this.way.value, END, this.look.height);
+    for (const curve of [this.own, this.other]) curve.bend(this.way.value);
   }
 
   private stand(): void {
     const x = this.x.value;
     this.lived.setAttribute('width', Math.max(0, x).toFixed(1));
     this.aim.setAttribute('x', (x - 0.5).toFixed(1));
-    this.own.stand(x, END);
-    this.other.stand(x, END);
+    this.own.stand(x);
+    this.other.stand(x);
   }
 
   private takePointer(): void {
     const { node, look } = this;
     const dayAt = ({ clientX }: MouseEvent): number => {
       const x = clientX - node.getBoundingClientRect().left;
-      return clamp((x - END) / this.reach, 0, 1) * this.last;
+      return clamp(x / look.width, 0, 1) * this.last;
     };
     node.addEventListener('pointermove', (event) => {
       this.meant = dayAt(event);

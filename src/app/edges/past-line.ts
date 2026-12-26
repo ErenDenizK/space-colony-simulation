@@ -10,8 +10,8 @@ export interface PastLook {
   readonly height: number;
   /** Day at the right end. Without it, the line ends with its last value. */
   readonly until?: number;
-  /** The least that the upper edge stands for, such as the whole of a share. */
-  readonly least?: number;
+  /** Whether the edges are what it has been, so that a tiny line still has a shape. */
+  readonly fits?: boolean;
 }
 
 export type Past = readonly { readonly day: number; readonly value: number }[];
@@ -20,10 +20,15 @@ export type Past = readonly { readonly day: number; readonly value: number }[];
 const LEAST_SPAN = 0.2;
 
 /**
- * What the lower and the upper edge stand for. Most values begin at nothing. Those below zero,
- * such as a cold, have no such ground, so there the edges are what they have been.
+ * What the lower and the upper edge stand for. Most values begin at nothing, and the upper edge is
+ * at least `least`. Those below zero, such as a cold, have no such ground, so there the edges are
+ * what they have been, and so they are where the line has to fit.
  */
-export function rangeOf(pasts: readonly Past[], least = 0): readonly [number, number] {
+export function rangeOf(
+  pasts: readonly Past[],
+  least = 0,
+  fits = false,
+): readonly [number, number] {
   let low = Infinity;
   let high = -Infinity;
   for (const past of pasts)
@@ -31,8 +36,8 @@ export function rangeOf(pasts: readonly Past[], least = 0): readonly [number, nu
       low = Math.min(low, value);
       high = Math.max(high, value);
     }
-  if (low === Infinity || low >= 0) return [0, Math.max(1e-6, least, high)];
-  const missing = Math.max(0, LEAST_SPAN * Math.max(-low, high) - (high - low)) / 2;
+  if (low === Infinity || (low >= 0 && !fits)) return [0, Math.max(1e-6, least, high)];
+  const missing = Math.max(0, LEAST_SPAN * Math.max(-low, high, 1e-6) - (high - low)) / 2;
   return [low - missing, high + missing];
 }
 
@@ -75,7 +80,7 @@ export class PastLine {
   }
 
   /** Draws the past of a value, and beside it the same value in another future. */
-  show(past: Past, other: Past = [], look: Pick<PastLook, 'until' | 'least'> = this.look): void {
+  show(past: Past, other: Past = [], look: Pick<PastLook, 'until' | 'fits'> = this.look): void {
     const { width, height } = this.look;
     const last = Math.max(1, look.until ?? past.at(-1)?.day ?? 1);
     // Many of them are asked for every picture, and hardly ever is there anything new.
@@ -83,7 +88,7 @@ export class PastLine {
     const shown = [...ends, last].join();
     if (shown === this.drawn) return;
     this.drawn = shown;
-    const [low, high] = rangeOf([past, other], look.least);
+    const [low, high] = rangeOf([past, other], 0, look.fits);
     const point = ({ day, value }: Past[number]): [number, number] => [
       (Math.min(day, last) / last) * (width - ROOM),
       height - 1 - ((value - low) / (high - low)) * (height - 1 - ROOM),

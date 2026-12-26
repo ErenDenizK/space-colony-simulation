@@ -82,6 +82,14 @@
   text-align: right;
 }
 
+/* Digits that nobody sees keep the room of the widest number, so that nothing beside it moves. */
+.reading-key b[data-room]::before {
+  content: attr(data-room);
+  display: block;
+  height: 0;
+  overflow: hidden;
+}
+
 .unit {
   font-weight: 460;
   color: var(--quiet);

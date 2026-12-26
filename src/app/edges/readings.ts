@@ -29,7 +29,7 @@ const QUESTIONS: Record<Field, { readonly words: string; readonly asks: string }
 const ALL_FIELDS = Object.keys(QUESTIONS) as Field[];
 
 /** Width of the line of the past in full, in pixels. */
-const LINE_WIDTH = 256;
+const LINE_WIDTH = 276;
 /** How far a page comes from the side of its key, in pixels. */
 const SLIDE = 18;
 /** How far a pointer has to go before it pulls the window and no longer means a key. */

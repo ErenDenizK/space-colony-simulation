@@ -14,7 +14,7 @@ import type { MeasureName } from '../measures.ts';
 import {
   amount,
   COUNTED,
-  inKilowatts,
+  inWatts,
   inMegawattHours,
   lasting,
   lastingSince,
@@ -84,20 +84,18 @@ function readPower(moment: Moment, sample: Sample): Draft[] {
     {
       name: 'power-made',
       label: 'Power made',
-      value: spoken(sample.powerGeneration),
-      unit: 'kW',
+      ...inWatts(sample.powerGeneration),
       when: COUNTED,
       past: past.lineOf('power-made', day, ({ powerGeneration }) => powerGeneration),
-      says: inKilowatts,
+      says: inWatts,
     },
     {
       name: 'power-needed',
       label: 'Power needed',
-      value: spoken(sample.powerDemand),
-      unit: 'kW',
+      ...inWatts(sample.powerDemand),
       when: COUNTED,
       past: past.lineOf('power-needed', day, ({ powerDemand }) => powerDemand),
-      says: inKilowatts,
+      says: inWatts,
     },
   ];
   for (const [name, label, read] of SERVED)
@@ -118,11 +116,10 @@ function readPower(moment: Moment, sample: Sample): Draft[] {
     drafts.push({
       name,
       label,
-      value: spoken(atBest(moment, kind, day, sample.technology)),
-      unit: 'kW',
+      ...inWatts(atBest(moment, kind, day, sample.technology)),
       when: `${past.works(day, kind)} running now, at their best`,
       past: past.lineOf(name, day, (one) => atBest(moment, kind, one.day, one.technology)),
-      says: inKilowatts,
+      says: inWatts,
     });
   }
   return drafts;
