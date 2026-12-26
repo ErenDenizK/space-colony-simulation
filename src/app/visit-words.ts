@@ -6,7 +6,7 @@
  * speaks of people first, says at most four things, and says nothing about what is still to come.
  */
 
-import { listOf, tradeOn } from '../core/colony/colony.ts';
+import { listOf, structureName, tradeOn } from '../core/colony/colony.ts';
 import {
   DAYS_PER_YEAR,
   type ColonyEvent,
@@ -21,6 +21,7 @@ import {
   sharedDay,
   type Landing,
 } from '../core/shared.ts';
+import { aboardOn, builtBetween, sleepsAboard } from './building-words.ts';
 import { isHere } from './known.ts';
 import { HOW_ONE_DIES } from './people.ts';
 import { endOf, populationOn } from './timeline.ts';
@@ -140,6 +141,8 @@ function heirsOf(absence: Absence, person: Person): Person[] {
 /** What a home is like after its owner has gone. */
 function afterwards(absence: Absence, person: Person): string {
   const [heir] = heirsOf(absence, person);
+  const { state, to } = absence;
+  if (sleepsAboard(state, homeOn(person, to), Math.min(to, person.end?.day ?? to))) return '';
   if (!heir) return 'Nobody lives there now.';
   absence.told.add(heir.id);
   if (heir.id === person.partners.at(-1)?.id) return `${heir.name} still lives there.`;
@@ -159,7 +162,7 @@ function changeFor(absence: Absence, person: Person): string | null {
       end.kind === 'left'
         ? `${known} went home by ship${long}.`
         : `${known} died${long}${end.cause === 'old age' ? '' : ` ${HOW_ONE_DIES[end.cause!]}`}. ${capital(she(person))} was ${ageOn(person, end.day)}.`;
-    return `${gone} ${afterwards(absence, person)}`;
+    return `${gone} ${afterwards(absence, person)}`.trimEnd();
   }
 
   const born = peopleOf(state, person.children).filter(
@@ -210,8 +213,11 @@ function changeFor(absence: Absence, person: Person): string | null {
   }
   const broken = aboutTheirHouse(absence, person);
   if (broken) return broken;
-  if (homeOn(person, from) !== homeOn(person, to) && homeOn(person, to) !== null)
-    return `${known} has moved to another house.`;
+  const [then, now] = [homeOn(person, from), homeOn(person, to)];
+  if (then !== now && now !== null)
+    return sleepsAboard(state, then, from)
+      ? `${known} has moved from the ship into ${structureName(state.structures[now]!)}.`
+      : `${known} has moved to another house.`;
 
   const age = ageOn(person, to);
   const trade = tradeOn(person, to);
@@ -283,6 +289,15 @@ const GROWN_UP = 16;
 /** Turns a sentence of the log, which stands in the present, into one about the past. */
 const PAST: readonly (readonly [RegExp, string])[] = [
   [/\bis born\b/, 'was born'],
+  [/\bmoves? from the ship\b/, 'moved from the ship'],
+  [/\bNobody can build now\. There are\b/, 'For a while, nobody could build. There were'],
+  [/\bcome down the ramp\b/, 'came down the ramp'],
+  [/\bleaves the ship\b.*/, 'left the ship.'],
+  [/\bbegins to build\b/, 'began to build'],
+  [/ leads it, at\b/, ' led it, at'],
+  [/\bis the last to leave it\b/, 'was the last to leave it'],
+  [/\bare used up\b/, 'were used up'],
+  [/\bha(?:ve|s) to move in\b/, 'had to move in'],
   [/\bis back and takes\b/, 'came back and took'],
   [/\btakes\b/, 'took'],
   [/\bshakes\b/, 'shook'],
@@ -358,7 +373,9 @@ function newsOf(absence: Absence): string[] {
       !known(event),
   );
   const away = to - from;
-  const most = away > LONG_ABSENCE && away < HALF_A_LIFE * DAYS_PER_YEAR ? 2 : 1;
+  // While the town is being built, what was finished gets a line of its own.
+  const isSettling = aboardOn(state, from) > 0;
+  const most = away > LONG_ABSENCE && away < HALF_A_LIFE * DAYS_PER_YEAR && !isSettling ? 2 : 1;
   const chosen: ColonyEvent[] = [];
   const toll = (event: ColonyEvent): number =>
     10 * event.weight + (event.kind === 'death' ? Math.min(9, event.people.length) : 0);
@@ -430,6 +447,19 @@ function comingAndGoing(absence: Absence): string | null {
   return `${names(born)} ${born.length === 1 ? 'was' : 'were'} born, and ${listOf(died.map(({ name }) => name))} died.`;
 }
 
+/** What they have built since, as long as they still live in the ship that brought them. */
+function settlingIn({ state, from, to }: Absence): string | null {
+  if (aboardOn(state, from) === 0) return null;
+  const built = builtBetween(state, from, to);
+  const aboard = aboardOn(state, to);
+  const words = [
+    built && `They have finished ${built}.`,
+    aboard > 0 &&
+      `${capital(aboard === 1 ? 'one person' : `${inWords(aboard)} people`)} still ${aboard === 1 ? 'sleeps' : 'sleep'} aboard the ship.`,
+  ].filter((one) => one);
+  return words.length > 0 ? words.join(' ') : null;
+}
+
 /** What the page needs to know to greet somebody. */
 export interface Arrival extends Landing {
   state: ColonyState;
@@ -488,9 +518,17 @@ export function greet(arrival: Arrival): Greeting {
   if (!before) {
     const landed = `People landed on ${world} on ${dateOf(landingMillis(arrival))}. For them, that was ${stretch(Math.max(1, day))} ago.`;
     if (over) return { opening: landed, lines: [farewellTo(arrival, end)] };
+    const aboard = aboardOn(state, day);
     return {
       opening: landed,
-      lines: [`${capital(paceFor(daysPerDay))} for them. Nobody can change what happens here.`],
+      lines: [
+        ...(aboard > 0
+          ? [
+              `They are building their town now. ${capital(inWords(aboard))} of them sleep in the ship.`,
+            ]
+          : []),
+        `${capital(paceFor(daysPerDay))} for them. Nobody can change what happens here.`,
+      ],
     };
   }
 
@@ -512,7 +550,12 @@ export function greet(arrival: Arrival): Greeting {
   const person = before.person === null ? undefined : state.people[before.person];
   if (person) absence.told.add(person.id);
   const change = person ? changeFor(absence, person) : null;
-  const town = [...newsOf(absence), foundersLeft(absence), comingAndGoing(absence)];
+  const town = [
+    settlingIn(absence),
+    ...newsOf(absence),
+    foundersLeft(absence),
+    comingAndGoing(absence),
+  ];
   const lines = [change ?? (person ? stillThere(absence, person) : null), ...town].filter(
     (line) => line !== null,
   );

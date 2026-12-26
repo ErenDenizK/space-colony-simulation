@@ -16,6 +16,7 @@ import {
 } from '../core/colony/types.ts';
 import { clamp } from '../core/math.ts';
 import type { Beat } from './beats.ts';
+import { sleepsAboard } from './building-words.ts';
 import { known } from './known.ts';
 import { HOW_ONE_DIES } from './people.ts';
 
@@ -284,13 +285,23 @@ function factsOf(record: Record, person: Person): Fact[] {
   }
 
   // Homes
-  const [home] = person.homes;
+  // Whoever slept in the ship until there was a house begins with that house.
+  const cameFromShip = sleepsAboard(state, person.homes[0]?.house ?? null, from);
+  const home = cameFromShip ? person.homes.find(({ house }) => house !== null) : person.homes[0];
   const settled = person.homes.every(({ house }) => house === null || house === home?.house);
-  if (home && home.house !== null && settled && until - from > ONE_HOUSE_YEARS * DAYS_PER_YEAR) {
+  const since = cameFromShip && home ? home.day : from;
+  if (home && home.house !== null && settled && until - since > ONE_HOUSE_YEARS * DAYS_PER_YEAR) {
     const number = state.structures[home.house]?.number;
-    const day = from + ONE_HOUSE_YEARS * DAYS_PER_YEAR;
-    const text = `${first(person)} has lived in House ${number} for ${ONE_HOUSE_YEARS} years, and nowhere else.`;
-    add('one house', 1.6, day, text, `who never lived anywhere but House ${number}`);
+    const day = since + ONE_HOUSE_YEARS * DAYS_PER_YEAR;
+    const elsewhere = cameFromShip ? 'in no other house' : 'nowhere else';
+    const text = `${first(person)} has lived in House ${number} for ${ONE_HOUSE_YEARS} years, and ${elsewhere}.`;
+    add(
+      'one house',
+      1.6,
+      day,
+      text,
+      `who never lived ${cameFromShip ? 'in any house' : 'anywhere'} but House ${number}`,
+    );
   }
 
   const widowed = person.partners.filter(

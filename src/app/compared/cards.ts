@@ -73,7 +73,11 @@ function aboutStructure(state: ColonyState, structure: Structure, day: number): 
   const rows: [string, string][] = [
     [
       'Built',
-      structure.builtDay < 1 ? 'With the first ship' : `Year ${yearOf(structure.builtDay)}`,
+      structure.builtDay >= 1
+        ? `Year ${yearOf(structure.builtDay)}`
+        : state.ship
+          ? 'By robots'
+          : 'With the first ship',
     ],
   ];
   if (structure.kind !== 'house') rows.push(['For', type.use]);
