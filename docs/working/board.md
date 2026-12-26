@@ -21,9 +21,20 @@ The measure for the picture: "Her açıdan, her uzaklıktan, her mesafeden her �
 
 | Session | Branch | Owns | Now |
 |---|---|---|---|
-| Lead | `claude/clever-keller-fah63r` | Everything | Works through [what remains](#what-remains) |
+| Lead | `claude/clever-keller-fah63r` | Everything but the files below | Works through [what remains](#what-remains) |
+| Mac | `claude/mac` | `tools/film.ts`, `docs/look/film/`, and light, clouds, air, and exposure in `src/view` | [Work for the Mac](#work-for-the-mac) |
 
 The objects, interface, and eyes sessions have ended. All of their work is merged: `claude/youthful-sagan-fspb3n` up to `6e3d56d`, `claude/interface` up to `a1d2a9a`, and `claude/eyes` up to `0708f8a`. What was left on branches that nobody could merge is listed in [kept work](kept-work.md).
+
+## Work for the Mac
+
+The Mac session has a graphics card, and the lead has none. It watches the branch of the lead, reads this list after every push, works from the top, and sends its answers as messages. Each entry has a number that never changes. What is finished is taken out by the lead.
+
+- **C5. Push what the halls look like.** From the film of `47b9a5c`: the seconds in which a hall is largest, in which one folds away, and a crop of each, into `docs/look/film/`. The lead builds them anew: smaller, with a front that shows a site, and without a tunnel behind a finished house.
+- **C6. The light of the film.** The three films, then the repair: average shade while days fly by, passing shade for whoever watches live. Say how many jumps of the mean brightness are left, out of 21.
+- **C7. What small pictures cost that add up.** The page already draws them with `&scale=0.5`: a quarter of the pixels, shifted each time. Measure the quiet window at 1440 x 900 with `quality=medium`, `quality=medium&scale=0.5`, and `quality=high&scale=0.5`: milliseconds for a picture, share of the card, watts. Then look for one minute whether ropes, the edge of the water, or distant hills shimmer while nothing moves. The passes one by one are only needed if this does not bring the load down.
+- **C8. The black dots.** Find the cause of the dark pixels along ropes and seams, and name it before anything is changed.
+- **C9. Noon.** Light at noon is flat, and the dark hours impress. Eren wants a trial of a direction of art for it. First half a page on how others have solved it: films in the desert, painters of white light, games. Then three directions that really differ, as quick prototypes in the same four places at noon: the small window on Maren, the hill on Mars, a town on ice, a town at sea. Everything has to follow from the numbers of the world, and the loved frames stay as they are (`tools/look/loved.ts`). Somebody who has built none of it judges blind. Then stop, and send one sheet with the cost of each and a recommendation. Eren chooses.
 
 ## Measure on the Mac
 
