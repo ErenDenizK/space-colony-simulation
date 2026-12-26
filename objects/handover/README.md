@@ -5,8 +5,18 @@
 `git apply --3way objects/handover/page.patch` from the root. Without it, the page does not compile, because
 `describeHome().door` is a `HomeDoorway` now and no longer a point.
 
-Types and lint pass with it. On 2026-12-26 everything was baked and drawn together once: Mars in years 14 and 39,
-with the school, a workshop, and a greenhouse from behind. Other worlds and the frame rate were not looked at.
+Types and lint pass with it. On 2026-12-26 it was drawn at 1100 by 680 with the software renderer of the cloud, and
+no picture reported an error:
+
+| World | Seen | Not right yet |
+|---|---|---|
+| Mars, years 14 and 39 | from above, houses that grew, front and back, a school, a workshop, greenhouses near and far | The long back of soil on a grown house is empty, and its drain looks like a broken tube. |
+| The starless planet, years 14 and 39 | from above, a house with a wall of ice | Backs are nearly black. |
+| TRAPPIST-1e, year 39 | from above, houses that grew, front and back, greenhouses | Nothing that stands out. |
+| Venus, year 25 | from above, the back of a house with kites and patches | Nothing that stands out. |
+
+These pictures show the objects of commit `2c6589d`. The second versions of the halls, plants, masts, racks, and homes
+came after it. They were seen in the lab, but not in the page. The frame rate was not measured.
 
 | Change | Files |
 |---|---|
@@ -23,8 +33,7 @@ with the school, a workshop, and a greenhouse from behind. Other worlds and the 
 - `workshop`, `clinic`, `school`, `foundry`, and `electronics-works` have solid parts behind them now, up to
   2.9 m. They stand where the soft bank of soil lay. The airlock reaches 4.7 m further back into its heap.
   `home-eaves` and `home-strata` are up to 0.6 m wider.
-- Making is not in the patch. Read `objects/src/kit/MAKING.md`: bake `makingTime` and `makingFrom`, and give
-  the shader `work` from 0 to 1. `makingOf(built)` gives the temporary meshes.
+- Making is not in the patch. Read `making.md` beside this file, and `objects/src/kit/MAKING.md`.
 
 ## Later: the town at sea
 

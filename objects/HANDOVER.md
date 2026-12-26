@@ -60,6 +60,7 @@ grownId(grownWorld(world), 2, crate); // from `second` on
 - Every object works. Without a plan of its own, `makingOf` finds an order by itself.
 - About twenty have a plan: house, greenhouse, the homes with coils, layers, eaves, and tanks, the halls, plants, masts, racks, and the pad. `src/making/` holds those that are framed and raised. The others sit next to their object.
 - The additions to the ship's houses use the default order for now.
+- `handover/making.md` lists what the page needs, how many temporary triangles each building has, and what is still weak.
 
 ## The town at sea
 
