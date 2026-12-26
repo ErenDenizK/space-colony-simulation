@@ -64,7 +64,7 @@ On `b9f36a6` (M1 Pro, headless Chrome with the real card, 1440 x 900 with two pi
 
 - The page keeps 60 pictures a second, with frosted glass and with `glass=off`. Without the limit of the screen it reaches 56 with both, so glass costs nothing that can be measured, and there is hardly any reserve.
 - Time stood still in this trial, and no window on a screen has been measured.
-- The pictures of the interface that came with it show homes as coarse lumps. The likely cause is the tool, which did not wait for the fine meshes. A repair is being tried.
+- The pictures of the interface that came with it show homes as coarse lumps. The tool took its picture before the fine meshes were drawn. It waits for them now, and the same scene shows whole homes. No need to draw the others again before the interface has moved on.
 
 On `1c1220e`, with an empty browser profile, on Mars (seed 924, year 40), at medium quality:
 
