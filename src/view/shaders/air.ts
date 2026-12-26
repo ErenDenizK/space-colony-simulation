@@ -38,6 +38,7 @@ uniform highp sampler3D uNoise;
 uniform vec3 uDrift;
 uniform vec4 uCloud; // coverage, optical depth per meter, base, top
 uniform vec3 uCloudColor;
+uniform float uCloudShade; // share of the shade of the clouds that reaches the ground, less than 1 where they have opened for a free eye
 uniform float uCloudWorld;
 uniform sampler2D uCloudMap;
 uniform float uCloudTurn;
@@ -340,7 +341,7 @@ Light lightAt(vec3 p, vec3 n, float open, vec3 ground) {
     vec3 cross_ = normalize(out_ + uStarDirection * climb) * uRadius;
     vec2 field = cloudField(cross_);
     float depth = uCloud.y * (uCloud.w - uCloud.z);
-    direct *= exp(-field.x * depth * 0.55);
+    direct *= exp(-field.x * depth * 0.55 * uCloudShade);
     float rise = (uVeil.y - height) / max(sine, 0.12);
     direct *= exp(-veilAt(out_ + uStarDirection * rise) * 0.8);
     overcast = uCloud.x * (1.0 - exp(-depth * 0.35));

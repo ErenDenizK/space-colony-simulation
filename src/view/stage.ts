@@ -763,6 +763,7 @@ export class Stage {
       uFree: value(new Vector4(1, 0, 0, 0)),
       uFreeUp: value(new Vector3(0, 1, 0)),
       uOpening: value(new Vector4()),
+      uCloudShade: value(1),
       uSkyTurn: value(new Matrix4()),
       uPixelRatio: value(1),
       uExposure: value(1),
@@ -1511,7 +1512,7 @@ export class Stage {
    */
   private adapt(
     height: number,
-    { up, altitude, toward, opened }: FreeAir,
+    { up, altitude, toward, aboveClouds, shade, glare }: FreeAir,
     airs: readonly ShownAir[],
   ): void {
     const { look } = this.world!;
@@ -1526,7 +1527,7 @@ export class Stage {
       // With two futures in one picture, the eye settles between their skies.
       const under = (air: AirTables, coverage: number): number => {
         const { direct, sky } = lightAtSite(look, air, look.floatHeight, sine);
-        const facing = steep * (1 - coverage * 0.55);
+        const facing = steep * (1 - coverage * 0.55 * shade);
         return (
           star.irradiance *
           share *
@@ -1567,8 +1568,7 @@ export class Stage {
     const ground = 0.16 + pale * luminance(look.ground.plain) + 0.1 * look.ground.frost;
     // Above a closed deck, the clouds are the ground: far brighter than the land under them.
     const deck = smoothstep(0.35, 0.8, look.cloud.coverage) * (look.cloudWorld ? 0 : 1);
-    const above =
-      deck * smoothstep(look.cloud.base, look.cloud.top * 1.25, altitude) * (1 - opened);
+    const above = deck * aboveClouds;
     const white = lerp(ground, 0.46, above) * lerp(1, 1 / (1 - look.cloud.coverage * 0.36), above);
     // A storm darkens the day, and the eye follows only part of the way.
     const dimmed = Math.pow(Math.min(1, total / (calm + night)), STORM_DIMMING);
@@ -1582,14 +1582,10 @@ export class Stage {
       : near;
     // From above, a layer of lit haze lies over the land. The eye closes until it sees through, and
     // tells apart what little is left of light and shade. From orbit the layer is only a thin rim.
-    const { gas, haze } = look;
-    const layer = haze.extinction[1] * haze.scaleHeight + gas.extinction[1] * gas.scaleHeight;
+    const { haze } = look;
     const veil =
       this.daylight *
-      Math.min(
-        0.36,
-        (1 - Math.exp(-2.2 * layer)) * -Math.expm1(-Math.max(altitude, 0) / haze.scaleHeight),
-      ) *
+      Math.min(0.36, glare * -Math.expm1(-Math.max(altitude, 0) / haze.scaleHeight)) *
       (1 - smoothstep(0.55, 0.95, height));
     const exposure =
       Math.exp(lerp(Math.log(near), Math.log(orbit), height)) * Math.exp(-2.6 * veil);
@@ -1682,6 +1678,7 @@ export class Stage {
     const air = freeAir(eye, starDirection, look, media, frame.distance, usual);
     (shared.uFree!.value as Vector4).set(air.closer, air.skipped, air.ground, air.steep);
     (shared.uFreeUp!.value as Vector3).copy(air.up);
+    shared.uCloudShade!.value = air.shade;
     const opening = shared.uOpening!.value as Vector4;
     if (eye.hand) opening.set(...eye.hand.focus.toArray(), air.opening);
     else opening.w = 0;
