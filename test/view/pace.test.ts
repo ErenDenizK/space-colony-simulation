@@ -57,6 +57,12 @@ describe('the pace', () => {
     expect(scales.at(-1)).toBe(0.5);
   });
 
+  it('helps a computer whose every picture takes longer than a pause', () => {
+    const pace = new Pace();
+    play(pace, { fixed: 100, painted: 900, beats: 60 }, 6);
+    expect(pace.scale).toBe(0.5);
+  });
+
   it('does not swing between two sizes', () => {
     // The finer of two steps is just too much, which a screen shows only by late pictures.
     for (const painted of [14, 16, 18, 20, 22, 24, 30]) {

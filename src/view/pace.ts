@@ -24,6 +24,8 @@ const VERY_LATE = 1.3;
 const ROOM = 0.9;
 /** Longer gaps are no pictures: the page was hidden, or made something large. */
 const GAP = 400;
+/** Unless so many of them follow each other. Then every picture takes that long. */
+const GAPS = 3;
 /** Pictures after a gap or a new size that say nothing, because the card has yet to get going. */
 const UNSURE = 4;
 /** Pictures that are judged together: fewer when each takes long. */
@@ -53,6 +55,8 @@ export class Pace {
   private step = FIRST;
   private times: number[] = [];
   private unsure = 2 * UNSURE;
+  /** Gaps in a row. */
+  private gaps = 0;
   /** Milliseconds since pictures were late. */
   private calm = 0;
   /** Whether the last few pictures were a little late. Only twice in a row counts. */
@@ -96,8 +100,12 @@ export class Pace {
   take(milliseconds: number): boolean {
     if (!(milliseconds > 0) || milliseconds > GAP) {
       this.pause();
-      return false;
+      this.gaps += 1;
+      if (this.gaps < GAPS || this.step === SMALLEST) return false;
+      this.step = SMALLEST;
+      return true;
     }
+    this.gaps = 0;
     if (this.unsure > 0) {
       this.unsure -= 1;
       return false;
