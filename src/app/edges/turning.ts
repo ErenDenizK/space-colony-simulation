@@ -125,6 +125,8 @@ export class Turning {
   /** Copies of what is not there any more, as long as they fade. */
   private ghosts: Part[] = [];
   private readonly calm: boolean;
+  /** Size of the glass in the last picture. */
+  private glass = { width: 0, height: 0 };
 
   /** The roles belong to some of the parts. With `calm`, everything only fades. */
   constructor(parts: readonly HTMLElement[], roles: Roles, calm: boolean) {
@@ -170,7 +172,7 @@ export class Turning {
     const before = parts.map(({ node, area, x, y, shown, isWanted }) => ({
       area: { ...area, left: area.left + x.value, top: area.top + y.value },
       isSeen: !node.hidden && isWanted && shown.value > 0.05,
-      words: node.innerHTML,
+      words: wordsIn(node),
       copy: node.cloneNode(true) as HTMLElement,
     }));
     const start = from && wordsOf(from);
@@ -186,7 +188,7 @@ export class Turning {
     parts.forEach((part, i) => {
       const { node, shown, x, y } = part;
       const { area, words, copy, isSeen } = before[i]!;
-      if (isSeen && !node.hidden && node.innerHTML === words) {
+      if (isSeen && !node.hidden && wordsIn(node) === words) {
         if (!calm) part.startAt(area);
         return;
       }
@@ -200,18 +202,19 @@ export class Turning {
       x.jump(0);
       y.jump(0);
     });
-    if (calm) return;
-    if (start) {
+    if (start && !calm) {
       title.startAt(start);
       title.shown.jump(1);
     }
-    const home = to?.();
+    const home = calm ? null : to?.();
     const old = home && this.ghosts.find(({ node }) => node.matches('h2'));
     if (home && old) {
       const { left, top } = wordsOf(home);
       old.x.aim(left - old.area.left);
       old.y.aim(top - old.area.top);
     }
+    // The next picture may be drawn before time passes here again.
+    this.advance(0, this.glass.width, this.glass.height);
   }
 
   private leave({ node }: Part, copy: HTMLElement, area: Area): Part {
@@ -223,6 +226,7 @@ export class Turning {
       left: `${area.left}px`,
       top: `${area.top}px`,
       width: `${area.width + 1}px`,
+      margin: '0',
       translate: '',
     });
     node.parentElement!.append(copy);
@@ -235,6 +239,7 @@ export class Turning {
   /** Lets time pass. The glass is so large in this picture. */
   advance(seconds: number, width: number, height: number): void {
     const { parts, title, list, foot } = this;
+    this.glass = { width, height };
     const hasFoot = foot.isWanted && !foot.node.hidden && foot.shown.value > 0.1;
     const floor = hasFoot ? Math.min(height, foot.top) : height;
     for (const part of parts) {
@@ -252,6 +257,10 @@ export class Turning {
     });
   }
 }
+
+/** What somebody reads in a part. A picture has no words, so all of it counts. */
+const wordsIn = (node: HTMLElement): string =>
+  node.querySelector('[role="img"]') ? node.innerHTML : (node.textContent ?? '');
 
 /** Where the words of a name begin, inside of its key. It has to be on the page. */
 function wordsOf(name: HTMLElement): Spot {
