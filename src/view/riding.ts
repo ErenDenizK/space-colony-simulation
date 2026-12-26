@@ -22,6 +22,9 @@ export const RIDE_RINGS = 4;
 export const RIDE_SIDE = 2 * RIDE_RINGS + 1;
 export const RIDE_CELLS = RIDE_SIDE * RIDE_SIDE;
 
+/** Steps to a cell itself and to its neighbors. */
+const AROUND: readonly Steps[] = [0, ...neighbors(0)].map(placeOf);
+
 /** Depth of the plates around a raft below the water, in meters. */
 const SKIRT = 2.5;
 
@@ -220,6 +223,32 @@ export function riddenAt(
     y + height + slopeX * (x - middle.x) + slopeZ * (z - middle.z),
     z - slopeZ * y,
   ];
+}
+
+/**
+ * How far the rafts around a place are lifted, in meters. Between two of them it goes over from one to
+ * the other, and to 0 beside the town, so whoever slides over them feels no step.
+ */
+export function liftAround(
+  planes: Float32Array,
+  front: number,
+  { x, z }: { x: number; z: number },
+): number {
+  const [q, r] = nearestCell(x, z, front);
+  let sum = 0;
+  let weights = 0;
+  for (const [dq, dr] of AROUND) {
+    const steps: Steps = [q + dq, r + dr];
+    const middle = placeOfCell(steps, front);
+    const [aside, along] = [x - middle.x, z - middle.z];
+    const weight = Math.max(0, 1 - Math.hypot(aside, along) / PITCH) ** 2;
+    weights += weight;
+    if (Math.max(...steps.map(Math.abs)) > RIDE_RINGS) continue;
+    const at = indexOf(steps) * 4;
+    // Where no raft lies, the table is empty.
+    sum += weight * (planes[at]! + planes[at + 1]! * aside + planes[at + 2]! * along);
+  }
+  return sum / weights;
 }
 
 /** The cell that a place lies in. */
