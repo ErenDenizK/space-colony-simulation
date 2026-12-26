@@ -66,7 +66,6 @@ import type { ModelMaterials } from './copies.ts';
 import { takeFirstCorner } from './first-corner.ts';
 import { Gathering } from './gathering.ts';
 import { feelUniforms } from './floor.ts';
-import { middleUniforms } from './middle.ts';
 import { showUnseen, unseenUniforms } from './unseen.ts';
 import { UNSEEN_FRAGMENT } from './shaders/unseen.ts';
 import { climateAt, type ClimateLook, type Look, type Medium, type Rgb } from './look.ts';
@@ -113,6 +112,7 @@ import { buildChop } from './sea.ts';
 import { SEA_LAMPS } from './shaders/sea.ts';
 import { MirroredSky } from './mirrored-sky.ts';
 import { OPEN_SEA_FRAGMENT, OPEN_SEA_VERTEX } from './shaders/open-sea.ts';
+import { RIM_SPRAY_VERTEX } from './shaders/rim-spray.ts';
 import { SPRAY_FRAGMENT, SPRAY_VERTEX } from './shaders/spray.ts';
 import { SHORE_STONES, pickStones } from './shore-stones.ts';
 import { sprayPlaces } from './spray.ts';
@@ -552,6 +552,8 @@ export class Stage {
   private readonly point: Bodies;
   /** Spray above the surf. */
   private readonly spray: Mesh<InstancedBufferGeometry, RawShaderMaterial>;
+  /** Spray at the outer rafts of a town at sea. Each town brings its own places. */
+  private readonly rimSpray: Mesh<InstancedBufferGeometry, RawShaderMaterial>;
   private company: Company | null = null;
   private world: WorldData | null = null;
   private storms: StormAir = [];
@@ -740,6 +742,7 @@ export class Stage {
       uLay: value<Texture | null>(null),
       uRide: value(new Float32Array(RIDE_CELLS * 4)),
       uRafts: value(new Uint32Array(4)),
+      uSinking: value([0, 0, 0]),
       uAfloat: value(ASHORE),
       uDecks: value(NO_DECKS),
       uLayHalf: value(0),
@@ -800,6 +803,10 @@ export class Stage {
     this.spray = new Mesh(new InstancedBufferGeometry(), this.materials.spray);
     this.spray.frustumCulled = false;
     this.spray.renderOrder = 15;
+    this.rimSpray = new Mesh(new InstancedBufferGeometry(), this.materials.rimSpray);
+    this.rimSpray.frustumCulled = false;
+    this.rimSpray.visible = false;
+    this.rimSpray.renderOrder = 15;
     this.galaxy = this.createGalaxy();
     this.scene.add(
       this.galaxy,
@@ -809,6 +816,7 @@ export class Stage {
       this.nearGround.mesh,
       this.solids,
       this.spray,
+      this.rimSpray,
     );
     this.shadowScene.add(this.terrainDepth, this.depths);
     this.barScene.add(this.lines, this.point.mesh);
@@ -1082,14 +1090,14 @@ export class Stage {
     set('uSeaColor', vector(look.sea.color));
     set('uIceColor', vector(look.sea.iceColor));
     if (world.sea) this.shared.uChop!.value ??= chopTexture();
-    const { footing, wind, windMetersPerSecond } = world.surface;
+    const { footing, wind, windMetersPerSecond, middle } = world.surface;
     const [feel, snowFeel, windFeel] = feelUniforms(footing, look.surfaceBar);
     set('uFeel', feel);
     set('uSnowFeel', snowFeel);
     set('uWindFeel', windFeel);
-    const [middle, middleSize] = middleUniforms(footing, look.surfaceBar);
-    set('uMiddle', middle);
-    set('uMiddleSize', middleSize);
+    const { rock, ridges, nets, pits, ridgeMeters, netMeters, plateMeters, rounded } = middle;
+    set('uMiddle', new Vector4(rock, ridges, nets, pits));
+    set('uMiddleSize', new Vector4(ridgeMeters, netMeters, plateMeters, rounded));
     set('uWind', new Vector2(Math.sin(wind), Math.cos(wind)));
     // Steam rises at about 6 m/s, and the wind carries it along (the speed is invented).
     const lean = Math.min(1.2, windMetersPerSecond / 6);
@@ -1237,6 +1245,18 @@ export class Stage {
   /** Made once. three.js never forgets a material that is dropped without being disposed. */
   private createMaterials() {
     const glslVersion = GLSL3;
+    const puffs = (vertexShader: string): RawShaderMaterial =>
+      new RawShaderMaterial({
+        glslVersion,
+        vertexShader,
+        fragmentShader: SPRAY_FRAGMENT,
+        uniforms: this.shared,
+        transparent: true,
+        depthWrite: false,
+        blending: CustomBlending,
+        blendSrc: OneFactor,
+        blendDst: OneMinusSrcAlphaFactor,
+      });
     return {
       terrain: new RawShaderMaterial({
         glslVersion,
@@ -1358,17 +1378,8 @@ export class Stage {
         blendDstAlpha: OneFactor,
         side: DoubleSide,
       }),
-      spray: new RawShaderMaterial({
-        glslVersion,
-        vertexShader: SPRAY_VERTEX,
-        fragmentShader: SPRAY_FRAGMENT,
-        uniforms: this.shared,
-        transparent: true,
-        depthWrite: false,
-        blending: CustomBlending,
-        blendSrc: OneFactor,
-        blendDst: OneMinusSrcAlphaFactor,
-      }),
+      spray: puffs(SPRAY_VERTEX),
+      rimSpray: puffs(RIM_SPRAY_VERTEX),
       hidden: new RawShaderMaterial({ visible: false }),
     };
   }
@@ -1789,10 +1800,13 @@ export class Stage {
     shared.uAfloat!.value = flotilla?.turn ?? ASHORE;
     shared.uDecks!.value = flotilla?.decks ?? NO_DECKS;
     shared.uLay!.value = flotilla?.shelter.texture ?? this.layTexture;
+    this.rimSpray.visible = flotilla !== null;
     if (!flotilla) return;
+    this.rimSpray.geometry = flotilla.spray.geometry;
     flotilla.ride(this.airOver(town).water?.moment ?? null);
     shared.uRide!.value = flotilla.planes;
     shared.uRafts!.value = flotilla.cells;
+    shared.uSinking!.value = flotilla.sinking;
     this.renderer.initTexture(flotilla.shelter.texture);
   }
 

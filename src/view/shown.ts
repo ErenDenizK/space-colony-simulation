@@ -20,6 +20,7 @@ import { deckAt } from './deck-ways.ts';
 import { ErrandRecord } from './errands.ts';
 import type { Wall } from './camera/camera.ts';
 import {
+  benchAfloat,
   benchAloft,
   benchOn,
   feelLikeSitting,
@@ -689,7 +690,9 @@ export class ShownColony {
           const { structure, until } = plan.placements[row]!;
           const isThere =
             structure === null || statusAt(state.structures[structure]!, day) === 'working';
-          return isThere && (until === undefined || until > day);
+          // Whoever is cut off by a gap stays where they are.
+          const isCutOff = plan.crossed?.get(row)?.some((cell) => !this.flotilla!.hasRaft(cell));
+          return isThere && !isCutOff && (until === undefined || until > day);
         },
       },
       (person) => (day - state.people[person]!.bornDay) / DAYS_PER_YEAR,
@@ -940,6 +943,20 @@ export class ShownColony {
       moving.push({ ...thing, ...body, y: body ? this.openAt({ ...thing, y }) : y });
     }
     this.seated = [];
+    const isByDay = this.hour !== null && this.hour > 0.27 && this.hour < 0.7;
+    const isBenchLit = this.sitters.length > 0 && !isByDay;
+    const neglect = packNeglect(this.neglect.at(null, this.day));
+    // The bench goes down with its raft, and nobody sits on it then.
+    const raft = this.plan.fleet?.benches.find(
+      ({ from, until }) => from <= this.day && this.day < until + SINKING_DAYS,
+    );
+    if (raft) {
+      const sitters = this.day < raft.until ? this.sittersNow.map(({ look }) => look) : [];
+      const bench = benchAfloat(raft, { sitters });
+      this.seated = bench.filter(({ kind }) => kind === 'sitter');
+      for (const thing of bench)
+        moving.push({ ...thing, dark: thing.kind === 'bench' && !isBenchLit, neglect });
+    }
     const { heap } = this;
     if (lookout && heap > 0.05) {
       const scenery = { structure: null, variant: 0 };
@@ -949,9 +966,6 @@ export class ShownColony {
     }
     if (aloft || (lookout && heap > 0.05)) {
       const { facts } = this.place;
-      const isDark = this.hour !== null && this.hour > 0.27 && this.hour < 0.7;
-      const isLit = this.sitters.length > 0 && !isDark;
-      const neglect = packNeglect(this.neglect.at(null, this.day));
       const company = {
         sitters: this.sittersNow.map(({ look }) => look),
         pennant: pennantAt(facts.site, facts.gravity, walked),
@@ -962,7 +976,7 @@ export class ShownColony {
         : benchOn(lookout!, heap, this.ground, company);
       this.seated = bench.filter(({ kind }) => kind === 'sitter');
       for (const thing of bench)
-        moving.push({ ...thing, dark: thing.kind === 'bench' && !isLit, neglect });
+        moving.push({ ...thing, dark: thing.kind === 'bench' && !isBenchLit, neglect });
     }
     this.town.setTraffic(moving, shadows);
   }
