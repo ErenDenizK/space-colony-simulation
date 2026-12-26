@@ -340,7 +340,9 @@ Weather weatherAt(vec3 p, float sine) {
       // read backward it gives the place within the cloud. See \`cloudBorder\`. Near its border a
       // cloud is low as well, and the same number says how much of the layer it fills.
       float border = 0.5 - sin(asin(clamp(1.0 - 2.0 * field.x, -1.0, 1.0)) / 3.0);
-      float deep = cloudDepth((border * 0.46 - 0.06) / uCloud.x);
+      float place = clamp((border * 0.46 - 0.06) / uCloud.x, 0.0, 1.0);
+      // The same as in \`marchCloud\`. In a sky with hardly a cloud, all of them are only veils.
+      float deep = cloudDepth(min(mix(place, border, 0.4), 1.6 * border));
       open = mix(open, exp(-BEAM * deep * field.x / max(sine, 0.12) * uShadeKept), uFar);
     }
     float veiled = 1.0;
