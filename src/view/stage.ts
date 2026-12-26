@@ -119,6 +119,7 @@ import { Programs } from './programs.ts';
 import { buildChop, SWELL_WAVES } from './sea.ts';
 import { SEA_LAMPS } from './shaders/sea.ts';
 import { MirroredSky } from './mirrored-sky.ts';
+import { dayInSight } from './night.ts';
 import { OPEN_SEA_FRAGMENT, OPEN_SEA_VERTEX } from './shaders/open-sea.ts';
 import { RIM_SPRAY_VERTEX } from './shaders/rim-spray.ts';
 import { SPRAY_FRAGMENT, SPRAY_VERTEX } from './shaders/spray.ts';
@@ -1936,9 +1937,13 @@ export class Stage {
    * Chooses how bright the picture is, as an eye would. It depends on the light
    * at the place that it looks at, on the height of the eye, and on how far it is turned toward
    * the star, never on the picture itself, so nothing can make it flicker.
+   *
+   * @param height 0 for an eye that stands on the ground, 1 for one in orbit.
+   * @param toDay The same, but only as far as the eye has the day in sight from there.
    */
   private adapt(
     height: number,
+    toDay: number,
     { up, altitude, toward, aboveClouds, shade, glare }: FreeAir,
     airs: readonly ShownAir[],
   ): void {
@@ -2000,7 +2005,8 @@ export class Stage {
     // A storm darkens the day, and the eye follows only part of the way.
     const dimmed = Math.pow(Math.min(1, total / (calm + night)), STORM_DIMMING);
     const near = (key * dimmed * Math.PI) / (white * total);
-    // From orbit the lit side is in view, so the eye settles for it.
+    // From orbit the lit side is in view, so the eye settles for it. Above the night there is none,
+    // and the eye stays as wide as it is on the ground there.
     const orbit = star
       ? lerp(4.0, 6.0, smoothstep(0, 0.05, look.surfaceBar)) /
         Math.pow(star.irradiance * (0.35 + lerp(ground, 0.78, deck)), 0.85) /
@@ -2014,8 +2020,7 @@ export class Stage {
       this.daylight *
       Math.min(0.36, glare * -Math.expm1(-Math.max(altitude, 0) / haze.scaleHeight)) *
       (1 - smoothstep(0.55, 0.95, height));
-    const exposure =
-      Math.exp(lerp(Math.log(near), Math.log(orbit), height)) * Math.exp(-2.6 * veil);
+    const exposure = Math.exp(lerp(Math.log(near), Math.log(orbit), toDay)) * Math.exp(-2.6 * veil);
     this.exposureNow = exposure;
     const develop = this.developMaterial.uniforms;
     // In thick smog everything has nearly one tone, and an eye there learns to tell the rest apart.
@@ -2024,18 +2029,18 @@ export class Stage {
     const dusk = 0.8 * (1 - lowStar) * this.daylight;
     develop.uContrast!.value = lerp(
       1.27 + 0.3 * smog + 0.16 * look.cloud.coverage * this.daylight + dusk,
-      star ? 1.34 : 1.2,
-      height,
+      1.34,
+      toDay,
     );
     develop.uContrast!.value += 2.7 * veil;
     // Contrast draws color out as well, except where a low star or smog has already given it enough.
     const contrast = develop.uContrast!.value as number;
     develop.uColorfulness!.value =
-      1 + (contrast - 1 - 2.4 * veil) * 0.8 - (dusk * 0.4 + 0.2 * look.smog) * (1 - height);
+      1 + (contrast - 1 - 2.4 * veil) * 0.8 - (dusk * 0.4 + 0.2 * look.smog) * (1 - toDay);
     // What the eye has adapted to stays; what is brighter or darker moves away from it. Before a low
     // star it closes further than it adapts, so that all of the land sinks below the lights in it.
     const adaptedTo = lerp(0.05, wide * lerp(1, lowStar, 0.4), this.daylight);
-    develop.uPivot!.value = lerp(adaptedTo * 0.62, 0.22, height) * (1 - 1.1 * veil);
+    develop.uPivot!.value = lerp(adaptedTo * 0.62, 0.22, toDay) * (1 - 1.1 * veil);
     this.shared.uExposure!.value = exposure;
     this.sideTheSky(airs, sine, height);
     // Drops between a lamp and the eye turn a part of its light aside, by a little and often. The
@@ -2068,7 +2073,7 @@ export class Stage {
     const overhead = lightAtSite(look, this.world!.air, look.floatHeight, 0.6);
     // By day under smog, the light of the night sky would drown the orange.
     const nightShare = lerp(1, night / total, look.smog);
-    const glow = nightShare * 0.00055 * Math.pow(open, 0.75) * lerp(1, 0.6, height);
+    const glow = nightShare * 0.00055 * Math.pow(open, 0.75) * lerp(1, 0.6, toDay);
     const nightly = NIGHT_BLUE.map(
       (blue, i) =>
         (blue + (GIANT_WHITE[i]! * giantLight) / dark) *
@@ -2324,8 +2329,15 @@ export class Stage {
     this.layNearGround(nearPatch(eye, ground), near);
     this.freezeSea(eye);
     const free = this.airOf(eye);
+    const outlook = {
+      position: eye.position.clone().sub(center),
+      toward: eye.target.clone().sub(eye.position).normalize(),
+      half: Math.atan((height / 2 / perRadian) * Math.hypot(1, camera.aspect)),
+    };
+    const day = dayInSight(outlook, look.star && this.starDirection, look.radius);
     this.adapt(
       eye.height,
+      eye.height * day,
       free,
       parts.map(({ town }) => this.airOver(town)),
     );
