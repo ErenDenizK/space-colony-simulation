@@ -318,7 +318,11 @@ export function heapGrowth(
 function edgeOf(scale: number): number {
   const top = shapeAt(0, 0);
   let edge = RAMP.edge;
-  while (edge < FRONT && (top - shapeAt(0, edge)) * scale < EDGE_DROP) edge += 0.1;
+  const fallen = (at: number): number => (top - shapeAt(0, at)) * scale;
+  while (edge < FRONT && fallen(edge) < EDGE_DROP) edge += 0.1;
+  // Between two of these steps, or the eye would jump by one now and then while the heap grows.
+  const [before, after] = [fallen(edge - 0.1), fallen(edge)];
+  if (edge > RAMP.edge && after > EDGE_DROP) edge -= (0.1 * (after - EDGE_DROP)) / (after - before);
   return edge * scale;
 }
 

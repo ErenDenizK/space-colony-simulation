@@ -493,6 +493,8 @@ export class ViewCamera {
       up: eye.up.clone().applyQuaternion(turn),
       fieldOfView: pose.fieldOfView * Math.pow(seam.lens, share),
       shift: [seam.shift[0] * share, seam.shift[1] * share],
+      // The light and the clouds go over from the film as softly as the eye does.
+      ...(pose.hand && { hand: { ...pose.hand, share: 1 - share } }),
     };
   }
 
@@ -1017,6 +1019,7 @@ function mixed(a: EyePose, b: EyePose, share: number): EyePose {
     clearance: Math.exp(lerp(Math.log(a.clearance), Math.log(b.clearance), share)),
     focus: Math.exp(lerp(Math.log(a.focus), Math.log(b.focus), share)),
     height: lerp(a.height, b.height, share),
+    ...(a.hand && { hand: { ...a.hand, share: 1 - share } }),
     outside: lerp(a.outside ?? 0, b.outside ?? 0, share),
   };
 }

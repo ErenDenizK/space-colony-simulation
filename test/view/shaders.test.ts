@@ -1,6 +1,13 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { GROUND_OVER, groundFragment } from '../../src/view/eyes/ground-shaders.ts';
+import {
+  HEAT_FRAGMENT,
+  warmObjectFragment,
+  warmTerrainFragment,
+  warmVertex,
+} from '../../src/view/eyes/shaders.ts';
 import * as bodies from '../../src/view/shaders/bodies.ts';
 import * as cloudShade from '../../src/view/shaders/cloud-shade.ts';
 import * as floor from '../../src/view/shaders/floor.ts';
@@ -109,8 +116,8 @@ function variants(source: string): Defines[] {
   if (asks('DEEP')) shapes.push({ DEEP: '1' });
   if (asks('FINE')) shapes.push({ FINE: '1' }, { FINE: '1', SEA: '1' });
   if (asks('BLOCK')) shapes.push({ BLOCK: '1' });
-  // Whoever reads pages is never drawn into one.
-  if (asks('PAGE') && !source.includes('uPageTable'))
+  // Whoever reads pages is never drawn into one, and neither is what an eye sees.
+  if (asks('PAGE') && !source.includes('uPageTable') && !eyes.some(([, eye]) => eye === source))
     shapes.push({ PAGE: '1' }, { PAGE: '1', SEA: '1' });
   for (const layer of ['WAYS', 'SWEPT', 'THAWED', 'PAD', 'HEAPED', 'BOWL', 'CONTACT', 'SILL'])
     if (asks(layer)) shapes.push({ [layer]: '1' }, { [layer]: '1', CLEARS: '1' });
@@ -129,6 +136,16 @@ function variants(source: string): Defines[] {
   );
 }
 
+/** The eyes borrow the programs of the ground and of things, and give them another end. */
+const eyes: [string, string][] = [
+  ['HEAT_FRAGMENT', HEAT_FRAGMENT],
+  ['warmTerrainFragment', warmTerrainFragment()],
+  ['warmObjectFragment', warmObjectFragment()],
+  ['warmVertex of OBJECT_VERTEX', warmVertex(object.OBJECT_VERTEX)],
+  ['groundFragment', groundFragment()],
+  ['GROUND_OVER', GROUND_OVER],
+];
+
 const programs = [
   bodies,
   cloudShade,
@@ -145,12 +162,14 @@ const programs = [
   spray,
   terrain,
   unseen,
-].flatMap((file) =>
-  Object.entries(file).filter(
-    (entry): entry is [string, string] =>
-      typeof entry[1] === 'string' && entry[1].includes('void main'),
-  ),
-);
+]
+  .flatMap((file) =>
+    Object.entries(file).filter(
+      (entry): entry is [string, string] =>
+        typeof entry[1] === 'string' && entry[1].includes('void main'),
+    ),
+  )
+  .concat(eyes);
 
 describe('programs for the graphics card', () => {
   it('are all looked at', () => {
@@ -181,6 +200,9 @@ describe('programs for the graphics card', () => {
         ([, one]) => one,
       );
       expect(names, `uniforms of ${what}`).toEqual([...new Set(names)]);
+      const read = [...text.replaceAll(/\/\/.*|\/\*[^]*?\*\//g, '').matchAll(/\bu[A-Z]\w*/g)];
+      const missing = new Set(read.map(([one]) => one).filter((one) => !names.includes(one)));
+      expect([...missing], `uniforms that ${what} lacks`).toEqual([]);
       expect(sum(uniforms.filter(isTexture)), `textures of ${what}`).toBeLessThanOrEqual(
         LEAST.textures,
       );

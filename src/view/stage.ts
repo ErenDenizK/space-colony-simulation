@@ -110,7 +110,9 @@ import {
 } from './shaders/terrain.ts';
 import { GROUND_PATCHES, LEAST_STEP } from './terrain-mesh.ts';
 import { Craters, RAYS, craterNumbers } from './craters.ts';
-import { CLEAR_AIR, clearShare, clearnessAt, gloryOf } from './cloud-deck.ts';
+import { fieldOfViewFor } from './descent.ts';
+import { freeAir, type FreeAir } from './free-air.ts';
+import { clearShare, clearnessAt, gloryOf } from './cloud-deck.ts';
 import { nearPatch, NEAR_HALF, type NearPatch } from './ground-map.ts';
 import { NearGround } from './near-ground.ts';
 import { Programs } from './programs.ts';
@@ -241,6 +243,8 @@ export interface HandPose {
   above: number;
   /** How much closer things look than through the usual lens, from 0 to 1: 1 is the usual one. */
   closer: number;
+  /** 0 where the film has just let go of the eye, 1 as soon as nothing of it is left. */
+  share?: number;
 }
 
 /** What stands in the sky at one moment, and what it does to the light. */
@@ -566,6 +570,8 @@ export class Stage {
   private readonly modelMaterials = new Map<ObjectModel, ModelMaterials>();
   /** Materials with every program that an object can need, in a town and as part of another one. */
   private readonly samples: readonly RawShaderMaterial[];
+  /** The same for what an object writes into the shadow maps. */
+  private readonly depthSample: RawShaderMaterial;
   /** Makes programs while the page goes on. */
   readonly programs: Programs;
   private foresees = false;
@@ -624,6 +630,8 @@ export class Stage {
   private ups: WebGLRenderTarget[] = [];
   private readonly starDirection = new Vector3(0, 1, 0);
   private exposureNow = 1;
+  /** Share of the sea that is frozen where the eye looks. */
+  private seaIce = 0;
   /** 0 by night, 1 in full daylight. */
   private daylight = 0;
   /** What no eye can see around this planet, to be drawn into the scene. Null for the usual eye. */
@@ -827,6 +835,10 @@ export class Stage {
       uNearLoss: value(new Vector3()),
       uPixelsPerRadian: value(1000),
       uLens: value(new Vector3()),
+      uFree: value(new Vector4(1, 0, 0, 0)),
+      uFreeUp: value(new Vector3(0, 1, 0)),
+      uOpening: value(new Vector4()),
+      uShadeKept: value(1),
       uSkyTurn: value(new Matrix4()),
       uPixelRatio: value(1),
       uExposure: value(1),
@@ -865,8 +877,11 @@ export class Stage {
     );
     this.shadowScene.add(this.terrainDepth, this.depths);
     this.barScene.add(this.lines, this.point.mesh);
+    this.depthSample = this.objectDepth({ value: new Vector3(1, 1, 1) });
     this.samples = [true, false].flatMap((hosted) => {
-      const { solid, torn, bars, lines, films } = this.objectMaterials({ hosted });
+      const { solid, torn, bars, lines, films } = this.objectMaterials({
+        ...{ hosted, width: 1, height: 1, depth: 1 },
+      });
       return [solid, torn, bars, lines, films];
     });
     this.town = this.addTown();
@@ -1103,6 +1118,7 @@ export class Stage {
     this.storms = [];
     for (const shown of this.airs.values()) shown.texture.dispose();
     this.airs.clear();
+    this.seaIce = climateAt(look.climate.ice, frame.up[1]);
     const { cloud, low } = look;
     set('uLowColor', vector(low.color));
     set(
@@ -1273,8 +1289,11 @@ export class Stage {
     );
   }
 
+  /** Whether a picture may use a material. If not, its program is asked for, so the answer changes. */
   private canDraw(material: Material): boolean {
-    return !this.foresees || this.programs.isReady(material);
+    if (!this.foresees || this.programs.isReady(material)) return true;
+    this.programs.catchUp([material]);
+    return false;
   }
 
   /** What every picture needs, and what the maps of a town are drawn with. */
@@ -1290,7 +1309,7 @@ export class Stage {
       this.sharpenMaterial,
       ...[this.stars, this.galaxy, this.bodies.mesh].map((one) => one.material as Material),
       ...(sea ? [this.mirroredSky.material] : []),
-      ...[own.terrainDepth, own.objectDepth, own.pools],
+      ...[own.terrainDepth, this.depthSample, own.pools],
       ...town.programs,
     ];
   }
@@ -1434,10 +1453,36 @@ export class Stage {
     this.spray.visible = places !== null && places.count > 0;
   }
 
+  /** What an object writes into the shadow maps. `uSize` is its size. */
+  private objectDepth(uSize: IUniform<Vector3>): RawShaderMaterial {
+    const { uLay, uLayHalf, uAfloat, uMotions, uSettled, uSettledTown, uSettledNear, uTread } = this
+      .shared as Record<string, IUniform>;
+    return still(
+      new RawShaderMaterial({
+        glslVersion: GLSL3,
+        vertexShader: OBJECT_DEPTH_VERTEX,
+        // What lies on the ground follows it in the shadow maps too.
+        uniforms: {
+          ...{ uSize, uLay: uLay!, uLayHalf: uLayHalf!, uAfloat: uAfloat!, uMotions: uMotions! },
+          ...{ uSettled: uSettled!, uSettledTown: uSettledTown!, uSettledNear: uSettledNear! },
+          uTread: uTread!,
+        },
+        fragmentShader: DEPTH_FRAGMENT,
+        side: DoubleSide,
+      }),
+    );
+  }
+
   /** The lamps of an object are its own, so each object needs its own materials. */
-  private objectMaterials(model: Pick<ObjectModel, 'hosted'> | ObjectModel): ModelMaterials {
-    const hasLamps = !model.hosted && 'levels' in model;
-    const uniforms = hasLamps ? { ...this.shared, ...lampUniforms(model) } : this.shared;
+  private objectMaterials(
+    model: Pick<ObjectModel, 'hosted' | 'width' | 'height' | 'depth'> | ObjectModel,
+  ): ModelMaterials {
+    const uSize = { value: new Vector3(model.width, model.height, model.depth) };
+    const uniforms = {
+      ...this.shared,
+      uSize,
+      ...(!model.hosted && 'levels' in model && lampUniforms(model)),
+    };
     const material = (
       defines: Record<string, string | number>,
       more: ShaderMaterialParameters = {},
@@ -1466,7 +1511,7 @@ export class Stage {
       bars: material({ BAR: 'NEAR', TORN: 1 }),
       lines: material({ BAR: 'FAR', TORN: 1 }, { ...over, depthWrite: true }),
       films: material({ FILM: 1, TORN: 1 }, over),
-      depth: this.materials.objectDepth,
+      depth: this.objectDepth(uSize),
       hidden: this.materials.hidden,
     };
   }
@@ -1597,25 +1642,6 @@ export class Stage {
         fragmentShader: DEPTH_FRAGMENT,
         side: DoubleSide,
       }),
-      objectDepth: still(
-        new RawShaderMaterial({
-          glslVersion,
-          vertexShader: OBJECT_DEPTH_VERTEX,
-          // What lies on the ground follows it in the shadow maps too.
-          uniforms: {
-            uLay: this.shared.uLay!,
-            uLayHalf: this.shared.uLayHalf!,
-            uAfloat: this.shared.uAfloat!,
-            uMotions: this.shared.uMotions!,
-            uSettled: this.shared.uSettled!,
-            uSettledTown: this.shared.uSettledTown!,
-            uSettledNear: this.shared.uSettledNear!,
-            uTread: this.shared.uTread!,
-          },
-          fragmentShader: DEPTH_FRAGMENT,
-          side: DoubleSide,
-        }),
-      ),
       sparks: new RawShaderMaterial({
         glslVersion,
         vertexShader: SPARK_VERTEX,
@@ -1673,7 +1699,7 @@ export class Stage {
   private airOver(town: Town): ShownAir {
     const known = this.airs.get(town);
     if (known) return known;
-    const { look, air, sea, frame } = this.world!;
+    const { look, air, sea } = this.world!;
     const shown: ShownAir = {
       depth: 0,
       tables: air,
@@ -1685,7 +1711,7 @@ export class Stage {
             sea,
             this.world!.lay!,
             this.world!.seaRadius,
-            climateAt(look.climate.ice, frame.up[1]),
+            this.seaIce,
             {
               ratio: (Math.PI * 2) / this.quality.terrainSegments,
               least: LEAST_STEP,
@@ -1722,10 +1748,22 @@ export class Stage {
     for (const { water } of this.airs.values()) water?.setTime(seconds);
   }
 
-  /** Whether there is water near the settlement that moves. */
+  /** Whether there is water in the picture that moves. */
   get heaves(): boolean {
-    const { world } = this;
-    return !!world?.sea && climateAt(world.look.climate.ice, world.frame.up[1]) < 0.9;
+    return !!this.world?.sea && this.seaIce < 0.9;
+  }
+
+  /** The sea freezes and heaves as it does where the eye looks, and not as at the town. */
+  private freezeSea({ hand }: EyePose): void {
+    const { look, frame, sea } = this.world!;
+    if (!sea) return;
+    const { x, y, z } = hand?.up ?? new Vector3(0, 1, 0);
+    const along = frame.east[1] * x + frame.up[1] * y + frame.south[1] * z;
+    const ice = climateAt(look.climate.ice, along);
+    // Whoever only looks around near the town changes nothing, and no wave has to be worked out.
+    if (Math.abs(ice - this.seaIce) < (hand ? 0.02 : 1e-6)) return;
+    this.seaIce = ice;
+    for (const { water } of this.airs.values()) water?.freeze(ice);
   }
 
   /**
@@ -1873,16 +1911,18 @@ export class Stage {
 
   /**
    * Chooses how bright the picture is, as an eye would. It depends on the light
-   * at the settlement, on the height of the eye, and on how far it is turned toward
+   * at the place that it looks at, on the height of the eye, and on how far it is turned toward
    * the star, never on the picture itself, so nothing can make it flicker.
-   *
-   * @param toward 1 where the eye looks at the place below the star, and -1 where it has it behind.
    */
-  private adapt(height: number, altitude: number, toward: number, airs: readonly ShownAir[]): void {
+  private adapt(
+    height: number,
+    { up, altitude, toward, aboveClouds, shade, glare }: FreeAir,
+    airs: readonly ShownAir[],
+  ): void {
     const { look } = this.world!;
     const { star } = look;
     const share = this.company?.starShare ?? 1;
-    const sine = this.starDirection.y;
+    const sine = this.starDirection.dot(up);
     let arriving = 0;
     let calm = 0;
     if (star) {
@@ -1891,7 +1931,7 @@ export class Stage {
       // With two futures in one picture, the eye settles between their skies.
       const under = (air: AirTables, coverage: number): number => {
         const { direct, sky } = lightAtSite(look, air, look.floatHeight, sine);
-        const facing = steep * (1 - coverage * 0.55);
+        const facing = steep * (1 - coverage * 0.55 * shade);
         return (
           star.irradiance *
           share *
@@ -1913,7 +1953,7 @@ export class Stage {
     const dark = NIGHT_LIGHT * faint;
     const giant = this.company?.giant ?? null;
     const giantLight = giant
-      ? giant.light * smogLets * smoothstep(-0.02, 0.15, giant.direction.y)
+      ? giant.light * smogLets * smoothstep(-0.02, 0.15, giant.direction.dot(up))
       : 0;
     const night = dark + giantLight;
     const total = arriving + night;
@@ -1932,7 +1972,7 @@ export class Stage {
     const ground = 0.16 + pale * luminance(look.ground.plain) + 0.1 * look.ground.frost;
     // Above a closed deck, the clouds are the ground: far brighter than the land under them.
     const deck = smoothstep(0.35, 0.8, look.cloud.coverage) * (look.cloudWorld ? 0 : 1);
-    const above = deck * smoothstep(look.cloud.base, look.cloud.top * 1.25, altitude);
+    const above = deck * aboveClouds;
     const white = lerp(ground, 0.46, above) * lerp(1, 1 / (1 - look.cloud.coverage * 0.36), above);
     // A storm darkens the day, and the eye follows only part of the way.
     const dimmed = Math.pow(Math.min(1, total / (calm + night)), STORM_DIMMING);
@@ -1946,17 +1986,10 @@ export class Stage {
       : near;
     // From above, a layer of lit haze lies over the land. The eye closes until it sees through, and
     // tells apart what little is left of light and shade. From orbit the layer is only a thin rim.
-    const { gas, haze } = look;
-    // Below a floating town lie bright clouds and no land, through air that is clearer than elsewhere.
-    const layer =
-      (haze.extinction[1] * haze.scaleHeight + gas.extinction[1] * gas.scaleHeight) *
-      (look.cloudWorld ? CLEAR_AIR.share : 1);
+    const { haze } = look;
     const veil =
       this.daylight *
-      Math.min(
-        0.36,
-        (1 - Math.exp(-2.2 * layer)) * -Math.expm1(-Math.max(altitude, 0) / haze.scaleHeight),
-      ) *
+      Math.min(0.36, glare * -Math.expm1(-Math.max(altitude, 0) / haze.scaleHeight)) *
       (1 - smoothstep(0.55, 0.95, height));
     const exposure =
       Math.exp(lerp(Math.log(near), Math.log(orbit), height)) * Math.exp(-2.6 * veil);
@@ -2038,6 +2071,22 @@ export class Stage {
     // sky at dawn, and by day none of them is left.
     (this.stars.material as RawShaderMaterial).uniforms.uStars!.value =
       (7 / exposure) * Math.min(1.15, (2 * dark) / total);
+  }
+
+  /** Tells the shaders where in the air a free eye looks, and what it looks past. */
+  private airOf(eye: EyePose): FreeAir {
+    const { shared, starDirection, camera } = this;
+    const { look, frame } = this.world!;
+    const media = [look.gas, this.airOver(this.town).haze];
+    const usual = fieldOfViewFor(camera.aspect);
+    const air = freeAir(eye, starDirection, look, media, frame.distance, usual);
+    (shared.uFree!.value as Vector4).set(air.closer, air.skipped, air.ground, air.steep);
+    (shared.uFreeUp!.value as Vector3).copy(air.up);
+    shared.uShadeKept!.value = air.shade;
+    const opening = shared.uOpening!.value as Vector4;
+    if (eye.hand) opening.set(...eye.hand.focus.toArray(), air.opening);
+    else opening.w = 0;
+    return air;
   }
 
   /**
@@ -2243,12 +2292,11 @@ export class Stage {
       if (near) town.prepare(this.world, eye, ground);
     }
     this.layNearGround(nearPatch(eye, ground), near);
-    const ahead = eye.target.clone().sub(eye.position).setY(0).normalize();
-    const { x, z } = this.starDirection;
+    this.freezeSea(eye);
+    const free = this.airOf(eye);
     this.adapt(
       eye.height,
-      eye.position.y,
-      (ahead.x * x + ahead.z * z) / Math.max(Math.hypot(x, z), 1e-3),
+      free,
       parts.map(({ town }) => this.airOver(town)),
     );
 

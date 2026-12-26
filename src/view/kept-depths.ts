@@ -36,6 +36,8 @@ export interface DepthTools {
 export class KeptDepths {
   /** What the shaders read. */
   readonly target: WebGLRenderTarget;
+  /** For each square that keeps something, whether the map shows more than that. */
+  readonly hasMore = [false, false];
   private kept: WebGLRenderTarget | null = null;
   private readonly tools: DepthTools;
   private readonly size: number;
@@ -85,16 +87,24 @@ export class KeptDepths {
     renderer.render(shadows, camera);
   }
 
-  /** Brings what is kept of a square into the map. */
-  restore(square: number): void {
+  /**
+   * Brings what is kept of some squares into the map. All of them come in one copy, because a card
+   * that draws in tiles reads and writes the whole image each time it turns to it.
+   */
+  restore(squares: readonly number[]): void {
+    if (squares.length === 0) return;
     const { size, target, kept } = this;
+    const [first, end] = [Math.min(...squares), Math.max(...squares) + 1];
     // A copy obeys the borders of the last drawing.
-    this.frame(target, square, null);
-    const from = new Vector2(square * size, 0);
+    target.viewport.set(first * size, 0, (end - first) * size, size);
+    target.scissor.copy(target.viewport);
+    target.scissorTest = true;
+    this.tools.renderer.setRenderTarget(target);
+    const from = new Vector2(first * size, 0);
     this.tools.renderer.copyTextureToTexture(
       kept!.depthTexture!,
       target.depthTexture!,
-      new Box2(from, from.clone().addScalar(size)),
+      new Box2(from, new Vector2(end * size, size)),
       from,
     );
   }

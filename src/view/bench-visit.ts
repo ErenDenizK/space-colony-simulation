@@ -1,0 +1,101 @@
+/**
+ * How people come to the bench on the heap, and how they leave it.
+ *
+ * It stands right in front of the eye, so nobody may be there from one picture to the next. While
+ * years pass, a visit would last for less than a picture, so the bench stays empty, and whoever
+ * sits there gets up first. Once the years stand still, somebody walks up and sits down.
+ */
+
+import { smoothstep } from '../core/math.ts';
+import type { Sitter } from './bench.ts';
+import type { Placement } from './settlement.ts';
+import { gait, type Outsider } from './traffic.ts';
+
+/** How far somebody goes aside until they are out of the picture, and back toward the eye, in meters. */
+const ASIDE = 4.2;
+const BACK = 0.8;
+/** Whoever has got up stands so far in front of the bench, in meters. */
+const BEFORE_BENCH = 0.45;
+/** People stroll here, in meters per second. */
+const SPEED = 1.1;
+/** Meters over which they set off, or come to stand. */
+const SETS_OFF = 0.8;
+/** The second one follows after so many seconds. */
+const LATER = 0.7;
+/** Number of the first figure. All others outside count up from zero. */
+export const FIRST_FIGURE = -10;
+
+const WAY = Math.hypot(ASIDE, BACK);
+
+export class BenchVisit {
+  /** Whoever sits there, comes, or leaves. */
+  private company: readonly Sitter[] = [];
+  private doing: 'sit' | 'come' | 'leave' = 'sit';
+  private since = 0;
+
+  /** People who sit there now. */
+  get seated(): readonly Sitter[] {
+    return this.doing === 'sit' ? this.company : [];
+  }
+
+  /**
+   * Fits the visit to the moment. `wanted` is who should sit there. With `atOnce`, they do, as in
+   * the first picture and after a jump.
+   */
+  fit(wanted: readonly Sitter[], seconds: number, atOnce: boolean): void {
+    if (atOnce) {
+      this.company = wanted;
+      this.doing = 'sit';
+      return;
+    }
+    if (this.doing !== 'sit') {
+      const last = (this.company.length - 1) * LATER;
+      if (seconds - this.since < WAY / SPEED + last) return;
+      if (this.doing === 'leave') this.company = [];
+      this.doing = 'sit';
+    }
+    const isSame =
+      wanted.length === this.company.length &&
+      wanted.every(({ person }, i) => person === this.company[i]!.person);
+    if (isSame) return;
+    this.doing = this.company.length > 0 ? 'leave' : 'come';
+    if (this.doing === 'come') this.company = wanted;
+    this.since = seconds;
+  }
+
+  /**
+   * Those who are on their way. `seatOf` tells where somebody would sit, `scaleOf` how tall they
+   * are, and `height` how high the heap is.
+   */
+  walking(
+    seconds: number,
+    seatOf: (look: number) => Placement | undefined,
+    scaleOf: (person: number) => number,
+    height: (x: number, z: number) => number,
+  ): Outsider[] {
+    if (this.doing === 'sit') return [];
+    const isComing = this.doing === 'come';
+    return this.company.flatMap(({ person, look }, i): Outsider[] => {
+      const seat = seatOf(look);
+      if (!seat) return [];
+      const gone = Math.min(WAY, Math.max(0, seconds - this.since - i * LATER) * SPEED);
+      const away = isComing ? WAY - gone : gone;
+      if (away >= WAY) return [];
+      const [sin, cos] = [Math.sin(seat.heading), Math.cos(seat.heading)];
+      const left = (away / WAY) * ASIDE;
+      const ahead = BEFORE_BENCH - (away / WAY) * BACK;
+      const x = seat.x + cos * left + sin * ahead;
+      const z = seat.z - sin * left + cos * ahead;
+      const way = Math.atan2(cos * ASIDE - sin * BACK, -sin * ASIDE - cos * BACK);
+      const scale = scaleOf(person);
+      return [
+        {
+          ...{ kind: 'walker', variant: 0, structure: null },
+          ...{ x, y: height(x, z), z, heading: isComing ? way + Math.PI : way, scale },
+          motion: gait(gone / scale, smoothstep(0, SETS_OFF, away)),
+          ...{ figure: FIRST_FIGURE - i, person, errand: null, homeward: !isComing },
+        },
+      ];
+    });
+  }
+}

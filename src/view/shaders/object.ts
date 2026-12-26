@@ -62,11 +62,30 @@ bool isTakenApart(float packed) { return markOf(packed, ${mark('takenApart')}) >
 bool isBurned(float packed) { return markOf(packed, ${mark('burned')}) > 0.5; }
 /** 0 without a crack, 1 or 3 with an open one, and 2 or 4 with a closed one. From 3 on, it runs across. */
 float crackOf(float packed) { return markOf(packed, ${mark('crack')}); }
+/** How much of a building stands, from 0 to 1. */
+float builtOf(float packed) { return 1.0 - markOf(packed, ${mark('unbuilt')}) / ${(MARK_CHOICES.unbuilt - 1).toFixed(1)}; }
 /** People take a building apart from the top down. This high it still stands, in meters. */
 float leftOf(float wreck) { return ${FLOOR_LEFT.toFixed(2)} * exp2(5.0 * (1.0 - wreck)); }
 /** Soil that lay on a roof has nothing below it any more. It slides in behind the low walls, and below the floor. */
 float slidIn(float high, float left) {
   return high < left ? high : max(left - 2.0 * (high - left), -1.0);
+}
+uniform vec3 uSize; // width, height, and depth of the whole object, in meters
+/**
+ * Where a corner is while a building goes up. The walls rise to their full height first. What lies
+ * flat between them, as a roof does, waits on the floor and is lifted into its place at the end.
+ * People heap soil on it last of all. Nothing jumps on the way, and no pixel has to be thrown away.
+ */
+vec3 goingUp(vec3 p, float flatness, bool isSoil, float built) {
+  float lift = smoothstep(0.7, 1.0, built);
+  if (isSoil) return vec3(p.x, p.y * lift, p.z);
+  float walls = uSize.y * min(1.0, built / 0.7);
+  vec2 out4 = pow(abs(p.xz) / max(uSize.xz * 0.5, vec2(0.1)), vec2(4.0));
+  // The layers of a printed wall are flat on top as well, but they stand along the edge.
+  float inside = 1.0 - smoothstep(0.7, 0.84, pow(out4.x + out4.y, 0.25));
+  float lies = min(p.y, min(walls, 0.2 + 0.02 * p.y));
+  p.y = mix(min(p.y, walls), mix(lies, p.y, lift), smoothstep(0.45, 0.6, flatness) * inside);
+  return p;
 }
 `;
 
@@ -199,6 +218,14 @@ void main() {
     vec3 alongB = slumped(here + b * 0.05, wear.y, state.z) - at;
     n = normalize(cross(alongA, alongB));
   }
+#ifndef HOSTED
+  float built = builtOf(state.w);
+#ifdef BAR
+  if (built < 1.0) at = goingUp(at, 0.0, false, built);
+#else
+  if (built < 1.0) at = goingUp(at, abs(n.y), finish == 1, built);
+#endif
+#endif
 #ifdef BAR
   vec3 middle = at - n * bar;
   vAxis = (instanceMatrix * vec4(middle, 1.0)).xyz;
@@ -746,8 +773,9 @@ float covered(vec3 ray) {
 }
 
 /** Puts the air between the eye and the bar in front of it. */
-vec3 throughAir(vec3 color, float away) {
-  float goal = away * 0.25;
+vec3 throughAir(vec3 color, vec3 ray) {
+  float away = length(ray);
+  float goal = max(away - airless(ray / away), 0.0) * 0.25;
   vec2 spot = gl_FragCoord.xy / vec2(textureSize(uDepth, 0)) * uAirSize - 0.5;
   float best = 1e9;
   ivec2 at = ivec2(0);
@@ -850,7 +878,7 @@ void main() {
   float ahead = uAfloat.z > 0.5 ? axisDistance(gl_FragCoord.z) : dot(ray, uForward);
   float behind = axisDistance(texelFetch(uDepth, ivec2(gl_FragCoord.xy), 0).r);
   if (vBar.w >= 1.0 || cover < 0.02 || ahead > behind * 1.003 + 0.03) discard;
-  outColor = vec4(throughAir(shaded(), length(ray)), 1.0) * cover;
+  outColor = vec4(throughAir(shaded(), ray), 1.0) * cover;
 #endif
 }
 `;
@@ -886,6 +914,8 @@ void main() {
     if (finishOf() == 1) at.y = slidIn(here.y, left);
     else if (here.y > left) at.y = abs(normal.y) > 0.4 * length(normal.xyz) ? 0.0 : left;
   }
+  float built = builtOf(state.w);
+  if (built < 1.0) at = goingUp(at, abs(normal.y) / max(length(normal.xyz), 1e-4), finishOf() == 1, built);
   vec4 world = instanceMatrix * vec4(at, 1.0);
   if (isAfoot()) world.y += settledLift(instanceMatrix[3].xz);
   float lies = instanceMatrix[3].y;
