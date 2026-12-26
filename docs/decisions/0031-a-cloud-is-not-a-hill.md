@@ -59,11 +59,13 @@ droplets throw back surrounds it. In the morning, one sees the same from the rai
 | Color of the deck and its belts, haze, light at every height | Derived already, unchanged |
 | Radius of the droplets: 1.2 µm for acid, 10 µm for water above 236 K, crystals below | From memory: Venus after Markiewicz et al. 2014, water as in clouds on Earth |
 | Rings of the glory: 13° in green over acid, 1.5° over water, none over crystals | Theoretical: the first ring lies at 3.05 λ / 2πr. Venus Express saw it at 11 to 13° |
+| How much brighter the ring is than the cloud, a third | From memory: photographs of glories show a tenth to a third |
 | Thickness of the cloud, 0.034 per meter | Invented, inside of what real clouds have |
 | Heights and widths of the clouds, waves in calm parts | Invented |
 | Haze near the town at 40% of what lies farther off | Invented |
 | Height of the town above the deck, 900 m | Invented earlier |
-| Length and lag of the lines, sizes of clumps, distances | Invented |
+| What hangs from a deck, how long, and how far the lines trail | Invented. Which rafts have a net follows from their water plants |
+| Sizes of clumps, distances between rafts | Invented |
 
 ## Consequences
 

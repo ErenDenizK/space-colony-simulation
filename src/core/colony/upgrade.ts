@@ -178,6 +178,8 @@ function noteTrades({ state }: Saved): void {
     const day = bornHere ? bornDay + WORKING_AGE * DAYS_PER_YEAR : arrivedDay;
     person.trades = occupation ? [{ day, occupation }] : [];
   }
+  // Nor did anybody write down how warm it had been outside.
+  for (const sample of state.history) sample.outsideKelvin = null;
 }
 
 /** Changes a stored colony in place, one version of the rules after the other. */

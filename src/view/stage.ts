@@ -102,7 +102,7 @@ import {
 } from './shaders/terrain.ts';
 import { LEAST_STEP } from './terrain-mesh.ts';
 import { Craters, RAYS } from './craters.ts';
-import { clearShare, clearnessAt, gloryOf } from './cloud-deck.ts';
+import { CLEAR_AIR, clearShare, clearnessAt, gloryOf } from './cloud-deck.ts';
 import { NEAR_HALF, nearMiddle } from './ground-map.ts';
 import { NearGround } from './near-ground.ts';
 import { buildChop } from './sea.ts';
@@ -687,6 +687,7 @@ export class Stage {
       uSpray: value(new Float32Array(4)),
       uSurfStep: value(new Float32Array(2)),
       uIce: value(new Float32Array(4)),
+      uSheet: value(new Float32Array(2)),
       uStone: value(new Float32Array(SHORE_STONES * 4)),
       uStones: value(0),
       uSeaWind: value(new Float32Array(2)),
@@ -1333,6 +1334,7 @@ export class Stage {
               least: LEAST_STEP,
             },
             this.quality.terrainSegments >= FINE_SEGMENTS ? SURF_STEP : undefined,
+            look.grain.pits,
           )
         : null,
     };
@@ -1558,7 +1560,10 @@ export class Stage {
     // From above, a layer of lit haze lies over the land. The eye closes until it sees through, and
     // tells apart what little is left of light and shade. From orbit the layer is only a thin rim.
     const { gas, haze } = look;
-    const layer = haze.extinction[1] * haze.scaleHeight + gas.extinction[1] * gas.scaleHeight;
+    // Below a floating town lie bright clouds and no land, through air that is clearer than elsewhere.
+    const layer =
+      (haze.extinction[1] * haze.scaleHeight + gas.extinction[1] * gas.scaleHeight) *
+      (look.cloudWorld ? CLEAR_AIR.share : 1);
     const veil =
       this.daylight *
       Math.min(

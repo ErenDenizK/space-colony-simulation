@@ -9,6 +9,7 @@ import {
   NEGLECT_STEPS,
   NeglectRecord,
   WRECK_STEPS,
+  leftOfWreck,
   neglectAfter,
   packNeglect,
   wreckIn,
@@ -26,6 +27,25 @@ function colony(structures: Structure[], people: Person[], endedDay: number | nu
   const outcome = endedDay === null ? null : { kind: 'died-out', day: endedDay, event: 0 };
   return { structures, people, outcome } as unknown as ColonyState;
 }
+
+describe('a wreck that people carry away', () => {
+  const wreck = (clearedDay: number | null, ending: 'fallen' | 'cut loose' = 'fallen') => ({
+    clearedDay,
+    timeline: [{ day: 1000, status: 'ruined' as const, ending }],
+  });
+
+  it('gets smaller over its last year, and is gone on the day that the log names', () => {
+    expect(leftOfWreck(wreck(1400), 1035)).toBe(1);
+    expect(leftOfWreck(wreck(1400), 1217)).toBeCloseTo(0.5, 1);
+    expect(leftOfWreck(wreck(1400), 1400)).toBe(0);
+    expect(leftOfWreck(wreck(1400), 9000)).toBe(0);
+  });
+
+  it('stays where there is ore, and does not fade before a platform cuts it loose', () => {
+    expect(leftOfWreck(wreck(null), 9000)).toBe(1);
+    expect(leftOfWreck(wreck(1000, 'cut loose'), 900)).toBe(1);
+  });
+});
 
 describe('the neglect curve', () => {
   it('reaches a half after 6 years and 0.9 after 25', () => {

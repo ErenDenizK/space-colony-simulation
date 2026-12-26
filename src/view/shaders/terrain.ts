@@ -264,29 +264,6 @@ struct Skin {
 };
 
 /**
- * Where water has run down a slope, from 0 to 1: a few long, soft streaks that point downhill. The
- * vector rises points uphill along x and z.
- */
-float runnels(vec2 at, vec2 rises) {
-  // The direction changes from place to place, and turning the whole plane with it would tear the
-  // streaks. So they are read along two fixed directions next to it, and mixed.
-  float turn = atan(rises.y, rises.x) / 6.2831853 * 16.0;
-  float first = floor(turn);
-  float sum = 0.0;
-  for (int i = 0; i < 2; i++) {
-    float angle = (first + float(i)) / 16.0 * 6.2831853;
-    vec2 down = vec2(cos(angle), sin(angle));
-    vec2 q = vec2(dot(at, down), dot(at, vec2(-down.y, down.x)));
-    // Without the finest parts of the noise, because water runs together.
-    float streak = textureLod(uNoise, vec3(q.x / 83.0, q.y / 9.0, 0.29), 2.0).g;
-    sum += (i == 0 ? 1.0 - (turn - first) : turn - first) * streak;
-  }
-  // Most of a slope drains without a trace.
-  float field = textureLod(uNoise, vec3(at / 97.0, 0.61), 1.0).r;
-  return smoothstep(0.48, 0.85, sum) * smoothstep(0.4, 0.7, field);
-}
-
-/**
  * Presses the relief of the floor into a place: its slopes, its hollows, what lies in them, and
  * what boots have brought up. The vector land is the normal of the ground without all of that.
  */
@@ -306,13 +283,18 @@ Skin skinOf(vec3 p, vec3 up, vec3 land, float cover, float worn, inout vec3 colo
   float covered = uFloorTiles[2].z > 0.0 ? 1.0 - smoothstep(0.78, 0.97, max(abs(at.x - uFloorTiles[2].x), abs(at.y - uFloorTiles[2].y)) / uFloorTiles[2].z) : 0.0;
   covered *= flat_;
   // Hollows see less of the sky than the ground around them.
+  float unpressed = open;
   float around = floorAt(at, vec2(0.3, 0.0), vec2(0.0, 0.3)).x;
   open *= mix(1.0, clamp(1.0 + (here.x - around) * mix(9.0, 4.5, cover), 0.45, 1.08), covered);
   n = normalize(n - vec3(slope.x, 0.0, slope.y) * covered);
 
   float pressed = mix(worn, here.y, covered);
   float lying = here.z * covered;
-  float stone = here.w * covered;
+  float stone = max(here.w, 0.0) * covered;
+  // Below its widest part a stone lets no light in, so the ground is dark where the two meet.
+  float shaded = max(-here.w, 0.0) * covered;
+  open *= 1.0 - 0.75 * shaded;
+  color *= 1.0 - 0.45 * shaded;
   float wet = uFeel.z;
   float deep = smoothstep(0.03, 0.15, uSnowFeel.y);
   skin.snow = cover * (1.0 - stone);
@@ -357,15 +339,22 @@ Skin skinOf(vec3 p, vec3 up, vec3 land, float cover, float worn, inout vec3 colo
     float steep = length(rises);
     float holds = mix(0.035, 0.1, here.y * covered);
     float stands = 1.0 - smoothstep(holds, 2.2 * holds, steep);
-    pool = lying * stands;
-    soaked = pool;
+    // Read as wide as a pixel is long, which is many times its width where one looks along the ground.
+    // Otherwise the small lumps at the edge of a puddle would become a row of steps.
+    pool = floorAt(at, vec2(wide, 0.0), vec2(0.0, wide)).z * covered * stands;
+    // The ground draws water up around it, over half a meter and more.
+    float drawn = max(wide, 0.6);
+    soaked = max(pool, floorAt(at, vec2(drawn, 0.0), vec2(0.0, drawn)).z * covered * stands);
     if (stands < 1.0) soaked += (1.0 - stands) * 0.5 * covered * runnels(at, rises) * smoothstep(0.0, 0.4, wet);
   }
   // Around each puddle the ground is wet and dark. A pixel that holds both water and bank shows a
-  // share of each, or the edge of a puddle far away would be a row of steps.
+  // share of each.
   color *= 1.0 - 0.55 * smoothstep(0.08, 0.62, soaked);
   float mixed = clamp(0.5 * fwidth(pool), 0.0, 0.4);
-  skin.film = smoothstep(0.6 - mixed, 0.86 + mixed, pool) * mix(1.0, 0.75, smoothstep(0.02, 0.12, skin.foot));
+  skin.film = smoothstep(0.6 - mixed, 0.76 + mixed, pool) * mix(1.0, 0.75, smoothstep(0.02, 0.12, skin.foot));
+  // Below water, little light and shadow is left of the relief.
+  n = normalize(mix(n, land, 0.85 * skin.film));
+  open = mix(open, unpressed, 0.85 * skin.film);
   float dusted = uFeel.z > 0.0 ? 0.0 : lying * (1.0 - cover);
   color = mix(color, uFrostColor, dusted * 0.85);
   skin.snow = max(skin.snow, dusted);
@@ -374,7 +363,7 @@ Skin skinOf(vec3 p, vec3 up, vec3 land, float cover, float worn, inout vec3 colo
 
   skin.lit = 1.0;
   skin.lamp = 1.0;
-  float sharp = covered * (1.0 - smoothstep(0.02, 0.09, skin.foot));
+  float sharp = covered * (1.0 - skin.film) * (1.0 - smoothstep(0.02, 0.09, skin.foot));
   if (sharp > 0.0) {
     float sine = dot(up, uStarDirection);
     if (uShadowOn > 0.5 && sine > 0.0 && sine < 0.85)
@@ -437,7 +426,8 @@ vec3 answered(Skin skin, vec3 color, vec3 p, vec3 n, vec3 up, vec3 eye, Light li
   float damp = uFeel.z * (1.0 - skin.snow) * 0.28 * smoothstep(0.0, 0.3, uFeel.z);
   float film = max(skin.film, damp);
   if (film > 0.01) {
-    vec3 calm = normalize(mix(n, up, 0.93 * skin.film));
+    // The share of a pixel that is water is already flat.
+    vec3 calm = normalize(mix(n, up, 0.95 * smoothstep(0.0, 0.3, skin.film)));
     float fresnel = 0.02 + 0.98 * pow(clamp(1.0 - dot(calm, eye), 0.0, 1.0), 5.0);
     vec3 way = reflect(-eye, calm);
     vec3 mirrored = skyOnWet(way, up, light.sky) * smoothstep(-0.05, 0.1, dot(way, up));
@@ -719,6 +709,8 @@ void main() {
     vec3 smoothNormal = n;
     float smoothOpen = open;
     skin = skinOf(vPosition, up, normalize(vNormal), snowAt(color), worn, color, n, open);
+    // What holds water is full of mud, so no rock looks out of a puddle.
+    cover.deep = mix(cover.deep, max(cover.deep, 3.0 * land.unsure), smoothstep(0.0, 0.5, skin.film));
     // Only loose ground has this skin. Rock, blocks, and what the sea has washed have their own.
     float own = block ? 1.0 : smoothstep(land.unsure, -land.unsure, cover.deep);
 #ifdef SEA
@@ -748,11 +740,14 @@ void main() {
   color *= mix(1.0, mix(0.4, 0.58, uCaps.z), cover.damp * (1.0 - ice)) * mix(1.0, 0.7, soaked);
   color = mix(color, max(color * 1.3, mix(vec3(0.46, 0.38, 0.27), vec3(0.62, 0.61, 0.58), uCaps.z)), shore.salt * (1.0 - ice) * (1.0 - wet));
   float cracks = 0.0;
+  float dust = 0.0;
   if (ice * wet > 0.0) {
     vec3 bent = n;
-    vec3 top = iceLook(vPosition, planet, landward, frozen, coast.x, away, up, bent, open, cracks);
+    vec3 top = iceLook(vPosition, planet, landward, frozen, coast.x, away, up, bent, open, cracks, dust);
     n = normalize(mix(n, bent, ice * wet));
-    color = mix(color, mix(top, uSeaColor * 1.6, cracks), wet);
+    // What stays behind from the ice is finer than the dust of the land, and grayer.
+    vec3 left = mix(color, vec3(dot(color, vec3(0.3, 0.5, 0.2))), 0.4) * 0.9;
+    color = mix(color, mix(mix(top, uSeaColor * 1.6, cracks), left, dust), wet);
   }
 #endif
 
@@ -781,7 +776,8 @@ void main() {
   float dug = 1.0;
   if (uRays[0].w > 0.0) color = mix(color, min(color * 1.3 + 0.1, 0.72), 0.8 * raysAt(planet));
 #ifdef SEA
-  dug = 1.0 - wet;
+  // Small stones hit old ice as they hit the land.
+  dug = 1.0 - wet * (1.0 - ice * uSheet.y);
 #endif
   if (block) {
     craters.slope = vec3(0.0);
@@ -816,7 +812,7 @@ void main() {
     float low = pow(clamp(1.0 - dot(mirrored, up), 0.0, 1.0), 3.0);
     vec3 sky = uStarLight * skyAt(altitude, sine) / PI * (1.0 + 0.7 * low + 1.5 * pow(max(dot(mirrored, uStarDirection), 0.0), 4.0)) + uNight;
     float shine = pow(max(dot(normalize(eye + uStarDirection), up), 0.0), 60.0);
-    vec3 sent = wet * ice * 0.22 * fresnel * (sky + uStarLight * starlightAt(altitude, sine) * shine * 0.6);
+    vec3 sent = wet * ice * (1.0 - dust) * 0.22 * fresnel * (sky + uStarLight * starlightAt(altitude, sine) * shine * 0.6);
     result += sent;
     imaged = max(imaged * (1.0 - wet), wet * ice * clamp(dot(sent, vec3(0.333)) / max(dot(result, vec3(0.333)), 1e-9), 0.0, 1.0));
   }

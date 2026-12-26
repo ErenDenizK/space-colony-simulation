@@ -15,6 +15,10 @@ On 26 December, Eren looked at the page and decided. His words, passed on by the
 - Stepping in: the visitor changes something while looking at it, and then sees what came of it and why.
 - "Ses yapalım." Sound, made from the numbers of the world.
 
+The order, also his: first the mode of today, in which one watches, steps in, tries things out, and reads what came of it. The system behind it, the picture, the movement, and the use of it have to be at their best. Then speed is brought to its goal. A mode in which the visitor decides for the colony comes later. Nobody builds it now, and nobody builds anything that stands in its way.
+
+The measure for the picture: "Her açıdan, her uzaklıktan, her mesafeden her şey inanılmaz kaliteli gözükecek." The frames named in [the choice of the look](../look/choice.md) are the floor, not the goal. Nine of ten views drawn by lot, from any height, direction, hour, and world, have to reach it. Somebody who did not build it judges.
+
 `docs/brief.md` does not say this yet. See [For Eren](#for-eren).
 
 ## Sessions
@@ -32,7 +36,9 @@ There is no graphics card where the lead works. Whoever has the MacBook measures
 
 | Commit | What to do | What should be seen |
 |---|---|---|
-| The push of 23:45 UTC on 25 December | Look at a large town at night from the hill: `node tools/shoot.ts out '[{"load":{"planet":"maren","seed":1,"years":60,"width":1440,"height":900},"shots":[{"name":"night","year":50,"sine":-0.4,"rest":true}]}]'` | Windows of far homes are lit. The first corner of a triangle decided its color on Apple chips, the last one here, so nobody could see the error here |
+| Next push after `6a58b62` | `npm run measure -- --objects --only mars-from-the-hill`, then `npm run measure -- --ground --only mars-from-the-hill` and the same with `--only sea-from-the-hill` | Nothing falls yet. We need the whole tables: they leave out one part of the shaders at a time, and what follows is built on them |
+| The same | `npm run measure -- --passes --only from-the-hill` | What each pass takes. Also: which number of triangles stands behind "scene:"? Here it is 1.7 million from the hill, and an older table said 6.6 |
+| `6a58b62` | Look at a large town at night from the hill: `node tools/shoot.ts out '[{"load":{"planet":"maren","seed":1,"years":60,"width":1440,"height":900},"shots":[{"name":"night","year":50,"sine":-0.4,"rest":true}]}]'` | Windows of far homes are lit. The first corner of a triangle decided its color on Apple chips, the last one here, so nobody could see the error here |
 | The same | `npm run measure -- --only mars` | The first number to compare with. The meshes are new, and ways, heaps, and clouds have been added |
 
 ## How sessions work together
