@@ -12,8 +12,7 @@ A search compared all of it with the files on 26 December 2026. No test was run 
 
 | What | What he needs for it |
 |---|---|
-| **Choose the new interface.** Three layouts run in the living scene: `?ui=edges`, `?ui=island`, `?ui=near` | Real pictures of all three first. The Mac session has been asked for them (C20 on the [board](board.md#work-for-the-mac)) |
-| **What should impress a guest in the first half minute?** The bare address still opens the old page | Decide it together with the interface |
+| **What should impress a guest in the first half minute?** The bare address still opens the old page | A proposal in the edges, the layout that he has chosen |
 | **Keep `?ui=window` open for an hour beside other work.** Does the eye drift to it, and does the computer stay quiet? | Not yet. Today's town stands finished, and every 86 minutes the calendar steps on and everybody outside is exchanged at once. Both are in work ([0064](../decisions/0064-a-small-window-beside-the-work.md)) |
 | **Choose a direction for the light at noon** | One sheet with three directions, C9 on the [board](board.md#work-for-the-mac) |
 | **Approve the first pull request.** Number 2 holds all of the code, but it leads into `docs/visual-direction` and not into `main`. Number 1 is still open and only holds a part of it | The lead points number 2 at `main` and proposes to close number 1. With 1,600 files nobody can read it, so he decides by trying the page |
@@ -33,7 +32,9 @@ Until 26 December, these stood on no page, or no step held them. A line moves to
 |---|---|---|
 | **Towns on slopes, with terraces and retaining walls.** Today the ground is leveled for free 190 m around a town (`PAD` in `src/view/world.ts`), and the simulation knows no slope | Promise | Eren agreed that it comes later. First the rules charge work for it, then the picture ([Later](../plan.md#later)). It comes to him as an idea of its own once the founding has settled |
 | **Small faults on gentle slopes,** such as heat wells on Maren that hang in the air | Promise | He was told that they stood on a list, and they stood on none. Repair them, with a test that compares the foot of each thing with the ground ([Next](../plan.md#next)) |
-| **How does the interface stand?** The test pictures show only scenes | Wish | The Mac draws it. The answer names what works and what is missing |
+| **How does the interface stand?** The test pictures show only scenes | Wish | He has seen three layouts and heard what works and what is missing. Next time over a living scene of today |
+| **A town on Mars that he finds poor in everything:** far distance, ground, depth, light, no contrast that an artist would have set, and nothing of what he loves. The sand beside the homes is one shape copied, and feels unnatural | Criticism | One view of Mars, finished to the end (C21 on the [board](board.md#work-for-the-mac)). The picture was of 25 December. He expects more faults of this kind, so look for them without being told |
+| **The measure was too mild.** Two blind judges gave that very picture 7 and 8 of 10, and it stood among the frames that he loves. He calls it nothing | Criticism | It leaves the loved frames and becomes the picture that marks the lower end for every judge |
 | **His two ideas for far views:** finer levels of detail or another way of drawing, and the effects of a camera lens | Promise | The design for depth says yes or no to both, with reasons |
 | **How far may the camera go?** His example: a drag turns around the scene, the wheel goes to what lies under the pointer, nobody looks from straight above or from below the ground or gets into a building, and from farthest away the eye glides back to a well-set view of the whole | Open | Today a drag slides, straight down is allowed, and nothing leads back but a key. Perhaps with rests at planet, town, and window. Decide when the 48 views have been judged again, and guide or close what still fails |
 | **What he loves in a picture:** haze that glows, light that spreads, windows that stand out in the dark, water | Taste | Noon, night, and far views have to keep it. The [judges](../look/lots-1226.md#5-what-is-good-and-must-survive) miss the glowing haze in towns. [What carries it](../look/handover.md#what-he-loved-and-what-carries-it) |
@@ -97,7 +98,7 @@ The reasons stand in [decision 0063](../decisions/0063-a-colony-that-lives-on.md
 
 | What | State | Where it is, or what comes next |
 |---|---|---|
-| As cared for as the simulation itself: small and plain, like frosted glass, with a clear order, motion where it helps, the same on every planet | Partly | [Rules](../interface.md). Three layouts are built, none is chosen, and none has run on a real graphics card |
+| As cared for as the simulation itself: small and plain, like frosted glass, with a clear order, motion where it helps, the same on every planet | Partly | [Rules](../interface.md). Eren leans to the edges and wants to go on from there ([0047](../decisions/0047-the-edges-carry-the-interface.md)). It has not run on a real graphics card |
 | Like the operating system of a world that lives by itself | Partly | [0042](../decisions/0042-the-operating-system-of-the-simulation.md). Not joined with the colony of one's own |
 | The old page stays until the new one is approved, and nothing it can do gets lost | Partly | The [handover](handover-interface.md) lists it. Still missing: hour of the day, eclipse, a key that copies the link, shared colony, phone |
 

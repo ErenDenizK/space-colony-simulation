@@ -8,7 +8,7 @@ As of 26 December 2026.
 
 - **Where it goes:** a colony of one's own that lives on while its owner is away. One comes back to see what happened and why.
 - **What one can do today:** choose or shape a planet, settle it, watch a century, move the eye freely from the whole system to a window, read why things happened, and keep a trial colony in a small window (`?ui=window`).
-- **What is still missing:** nobody can found a colony and come back to it yet. The new interface exists in three layouts, and none is chosen. None of the [five scenes](scenes.md) has passed its measure.
+- **What is still missing:** nobody can found a colony and come back to it yet. The new interface has a layout, the edges, and does not know the colony of one's own yet. None of the [five scenes](scenes.md) has passed its measure.
 - **How good the picture is:** strangers gave 7 of 10 or more to [10 of 48 views by lot](look/lots-1226.md). The goal is nine of ten. Most of the loss is night, and far views are weak.
 - **How fast it is:** the small window is light on the computer. While the eye moves in the full page, one picture takes four to six times too long.
 - **Now:** a founding that takes time, building sites, night, depth, and noon. All of it is begun and none of it is merged ([now](#now), [next](#next), [later](#later)).
@@ -29,7 +29,7 @@ As of 26 December 2026.
 - **The shared colony** that lives by the real calendar is built and rehearsed. It has no beginning yet: Eren chooses the day.
 - **Many runs** (`tools/sweep.ts`): under rules 18, 63% of the colonies on the known worlds live for a hundred years, from 90% on TRAPPIST-1e to 27% on the starless planet, and 39% on 40 drawn worlds. [The balance](working/balance-18.md) names ten rules to change.
 - **A free camera** ([how to use it](camera.md)), and three more ways of seeing: a thermal camera, what the town has left, and what the ground is made of. The eyes have keys only in the new layouts.
-- **Stepping in:** a visitor can send a ship or strike the town, and the log names what came of it. It is played in the new interface, which waits for Eren's choice (`?ui=edges`, `?ui=island`, `?ui=near`).
+- **Stepping in:** a visitor can send a ship or strike the town, and the log names what came of it. It is played in the new interface (`?ui=edges`).
 - **Nothing pops** while years pass: houses rise, lamps fade, and people change rooms in the dark. A test fails when anything but a few named things, such as somebody who sits down, jumps by more than 25 pixels. When the calendar of a colony that lives by the clock steps on, some things still jump.
 - **A small window beside the work** (`?ui=window`): one trial colony lives a week in every real hour, and one key shows its last two days as a film. Its town stands nearly finished on the day of the landing.
 - **Sound** from the numbers of the world (`src/sound`) is built and silent. It has no button, and nobody has listened to it yet.
@@ -50,7 +50,6 @@ Begun, and not merged yet. Finish these before anything new begins.
 | **A founding that takes time** (`work/founding`, `work/ship`, then the picture that joins them) | In the small window one can watch people live in their ship and move into one home after another, each built by people with names |
 | **Depth of the ground, and far views** (`work/depth`) | The design names the causes and the share of the test settings, answers [Eren's two ideas](working/agreed.md#almost-lost), and shows before and after, or says that it failed |
 | **Light at noon** ([C9](working/board.md#work-for-the-mac)) | Eren has one sheet with three directions and has chosen |
-| **Pictures of the interface** (C20 on the board) | Eren has seen all three layouts, with what works and what is missing |
 
 The rules and the picture of the founding belong together. If only the rules are merged, people live in a ship that nobody sees.
 
@@ -58,6 +57,7 @@ The rules and the picture of the founding belong together. If only the rules are
 
 | Work | It waits for | It is done when |
 |---|---|---|
+| **One view of Mars, finished to the end** (C21 on the board): far distance, ground, depth, light, and what stands around the homes, in one place until Eren is impressed | Noon, night, and depth, because all three reach the same picture | Eren has seen it moving and says so. Then its means go to the other worlds |
 | **Judge the same 48 views again** ([by lot](look/lots-1226.md)) | Night, ice, and craters | Strangers have judged them blind, and the [loved frames](look/choice.md) that had become worse are repaired. The goal is nine of ten at 7 of 10 or more |
 | **Limits for the free camera** | The 48 views | Every angle that is allowed holds |
 | **The planet from space,** three of [eight steps](look/planet-from-space.md) | The sheet for noon | Eren has seen before and after, and says whether the rest is worth it |
@@ -65,7 +65,7 @@ The rules and the picture of the founding belong together. If only the rules are
 | **Rules that tell the truth:** water plants, then wrong reasons ([balance](working/balance-18.md)), then every setting at both ends | The founding, because both change the rules | Towns no longer starve beside full stores, the story names the real cause, and whatever can be set changes something in a direction that makes sense |
 | **Coming back:** found a colony of one's own, keep it, and read on return what happened | The founding | After a day away, one reads the outcome and its chain in a few lines, and can see one moment again |
 | **Daily life:** names for repairs and nursing, and steps of days while a colony is small | The founding, and the reason why a century of daily steps ended every colony on Maren | An unfinished matter that somebody in the colony has to solve gives a reason to come back, and it matters who can solve it |
-| **One interface** instead of three layouts | Eren's choice | The other two are gone |
+| **One interface:** the edges, which Eren has chosen | Nothing | The other two are gone, and the words speak of a colony that one comes back to instead of a century that passes |
 | **The code on `main`** | A quiet moment, and Eren's approval | `main` holds what runs, and branches start from it again |
 
 ### Later

@@ -1,6 +1,6 @@
 # 0047: The edges carry the interface
 
-- **Status:** proposed. The choice is the owner's, and all three layouts open for him to compare.
+- **Status:** accepted. The owner saw pictures of all three on 26 December, called the edges the best, and wants to go on from there. He has not yet used any of them.
 - **Date:** 2026-12-26
 
 ## Context
