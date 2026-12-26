@@ -329,7 +329,7 @@ uniform vec2 uWind;
 uniform float uRain; // how much drips from the roofs, from 0 to 1
 uniform vec4 uTread;
 uniform vec3 uBank; // height of loose ground along every wall and how far it runs out, in meters, and how much of it is snow
-uniform vec3 uPress; // how high ground is pushed up around a foot, in meters; walks to one house that the wind has not wiped out yet; and how deep feet dig before a step, in meters
+uniform vec3 uPress; // how high ground is pushed up around a foot, in meters; walks to one house that the ground still remembers; and how deep feet dig before a step, in meters
 #ifdef CONTACT
 uniform highp sampler2DArray uContact; // for each model, meters to whatever touches the ground, below 0 under it, and half the width of that; then the same for whatever hangs close above it
 #endif

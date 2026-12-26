@@ -199,7 +199,12 @@ export interface Treading {
   sink: number;
   /** Walks from one house to the square since wind last wiped out what they left. */
   walks: number;
+  /** The same for the ground itself, which stays pressed when the prints are gone. */
+  pressing: number;
 }
+
+/** Pressed ground remembers at least so many days, however fast rain and wind wipe out prints. */
+const PRESSED_DAYS = 1.5;
 
 /**
  * Share of a way that so many walks have pressed. The same as in the shader. It keeps growing for
@@ -230,6 +235,7 @@ export function treadOf(footing: Footing): Treading {
     // A house stands on few feet, and each presses several times as hard as a boot.
     sink: clamp(0.003 + shown + 4 * boot * loose, 0.003, 0.13),
     walks,
+    pressing: Math.max(walks, WALKS_A_DAY * PRESSED_DAYS),
   };
 }
 
