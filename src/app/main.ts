@@ -16,6 +16,12 @@ const FACES: Record<string, () => Promise<(visit: Visit) => Face>> = {
         (made) =>
           new Lights(made),
     ),
+  island: () =>
+    import('./island/face.ts').then(
+      ({ Island }) =>
+        (made) =>
+          new Island(made),
+    ),
   bare: () =>
     import('./bare/face.ts').then(
       ({ Bare }) =>

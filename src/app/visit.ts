@@ -79,7 +79,8 @@ const BORDER_MILLISECONDS = 1600;
 /** Height above the horizon, as a sine, from which on nobody means the land any more. */
 const SKY_SINE = 0.12;
 
-const INVITATION = `Settle this planet and watch ${YEARS} years pass. Every person has a name, and nobody knows how it ends.`;
+/** What a planet says to somebody new, as long as there is nothing else to say. */
+export const INVITATION = `Settle this planet and watch ${YEARS} years pass. Every person has a name, and nobody knows how it ends.`;
 const OLD_LINK =
   'This link was made with older rules, so its story, or even its planet, may have changed.';
 

@@ -4,6 +4,12 @@ Surprises worth remembering, newest first. The [guide](guide.md#learning-as-we-g
 
 An entry is a few lines: what happened, why, and what it cost or saved. Name the model and effort when they mattered.
 
+## 2026-12-26: One island of glass
+
+- **Blurred glass and its own edge ended on different pixels.** The blur behind an element is cut to whole pixels, and its painted edge is not. In motion, a dark line flickered beside the glass that no still picture showed. Both now end on whole pixels.
+- **A dry run of the merge found what no picture could.** The free camera and sixty readings were being built elsewhere. A trial merge, thrown away afterward, showed a pane that followed its house out of the window, and units that ran into the curves.
+- **Pictures looked right, and the page took 15 ms for each.** Every key asked for the same list of tools. The studio moves the clock by hand, so it never notices. Run a face once on its own clock, and count what it costs and what it writes while nothing moves.
+
 ## 2026-12-26: A planet as large as a thumbnail
 
 - **The first run of code is another program.** Drawing a globe took 8 ms, but 40 ms the first time in a page, and a third less work hardly changed that. The browser had not translated the code yet. Measure the first run on its own, in a new page. What helped was to cut the work into two steps.

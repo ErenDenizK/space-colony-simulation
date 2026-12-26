@@ -128,6 +128,18 @@ const DOINGS: readonly Place[] = [
     steps: [{ wait: 1000 }, { click: '[data-open="world"]' }, { wait: 1000 }],
   },
   {
+    name: 'one-reading',
+    query: town('starless', 1, 54.7),
+    backdrop: 'starless-dying',
+    steps: [...ON_THE_HILL, { click: '[data-reading="food"]' }, { wait: 1000 }],
+  },
+  {
+    name: 'all-readings',
+    query: YOUNG,
+    backdrop: 'mars-young',
+    steps: [...ON_THE_HILL, { press: 'r' }, { wait: 1000 }],
+  },
+  {
     name: 'two-futures',
     query: `${town('starless', 1, 54.7)}&if=10950_luck_7`,
     backdrop: 'starless-dying',
@@ -165,6 +177,21 @@ const FILMS: readonly Place[] = [
         { at: 26, step: { press: 'Escape' } },
       ],
       frames: 36,
+      every: 34,
+    },
+  },
+  {
+    name: 'film-years',
+    query: YOUNG,
+    backdrop: 'mars-young',
+    steps: ON_THE_HILL,
+    film: {
+      // Goes from the year to the whole century, and back.
+      acts: [
+        { at: 1, step: { click: '[data-open="time"]' } },
+        { at: 16, step: { press: 'Escape' } },
+      ],
+      frames: 28,
       every: 34,
     },
   },
