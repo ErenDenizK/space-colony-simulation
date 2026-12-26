@@ -8,6 +8,7 @@ import {
   inFrame,
   type Load,
   type Watch,
+  levelAt,
 } from '../../src/view/aloft.ts';
 import { bendAround, descentPose, restOn, type DescentPath } from '../../src/view/descent.ts';
 
@@ -122,5 +123,19 @@ describe('the watch', () => {
       });
     }
     expect(open / all).toBeGreaterThan(0.7);
+  });
+});
+
+describe('the level of a town in the air', () => {
+  it('is that of the deck one looks at, and never jumps between two', () => {
+    const decks = [
+      { x: 0, y: 4, z: 0 },
+      { x: 48, y: -3, z: 0 },
+    ];
+    expect(levelAt(decks, 0, 0)).toBeCloseTo(4, 0);
+    expect(levelAt(decks, 48, 0)).toBeCloseTo(-3, 0);
+    expect(levelAt(decks, 5000, 0)).toBeCloseTo(0, 6);
+    for (let x = -300; x < 300; x += 1)
+      expect(Math.abs(levelAt(decks, x + 1, 0) - levelAt(decks, x, 0))).toBeLessThan(0.4);
   });
 });

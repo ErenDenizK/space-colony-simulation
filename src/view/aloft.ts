@@ -367,10 +367,33 @@ export function blockedBy(
     });
 }
 /** Heights above a deck, in meters: the lowest place of an envelope, and the highest roof. */
-const BELLY = 11;
+export const BELLY = 11;
 const ROOFS = 6;
 /** From where on something is in the way at the edge of an empty deck, in meters. */
 const RAILS = { right: 16.2, ahead: 6.8, top: 1.15 };
+
+/** How far around a deck its height still counts, in meters. */
+const LEVELS = 30;
+
+/**
+ * Height of the town at a place: that of the deck there, and between decks something between them.
+ * Nobody stands on it, but an eye that slides over the town needs a ground.
+ */
+export function levelAt(
+  decks: readonly { x: number; y: number; z: number }[],
+  x: number,
+  z: number,
+) {
+  // Far from every deck, the middle of the town counts, which hangs at 0.
+  let [sum, weight] = [0, 1e-4];
+  for (const deck of decks) {
+    const far = Math.hypot(deck.x - x, deck.z - z) / LEVELS;
+    const share = Math.exp(-far * far * 2);
+    sum += deck.y * share;
+    weight += share;
+  }
+  return sum / weight;
+}
 
 /** Places on the watch, to the right of its middle and ahead, in meters. */
 export const ON_WATCH = {

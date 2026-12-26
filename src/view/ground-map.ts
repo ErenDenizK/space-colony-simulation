@@ -28,6 +28,7 @@ import {
   WebGLRenderTarget,
   ZeroFactor,
   type IUniform,
+  type Texture,
   type WebGLRenderer,
 } from 'three';
 import { ContactImages } from './contact.ts';
@@ -37,11 +38,16 @@ import { TRACE_CODES } from './traces.ts';
 import type { Ring } from './warmth.ts';
 import type { Stretch } from './ways.ts';
 
-/** Half the width of the fine map around the eye, and how far the eye goes before it follows. */
+/** Half the width of the fine map where the eye is close to the ground, in meters. */
 export const NEAR_HALF = 40;
-export const NEAR_STEP = 4;
-/** From this height above the ground on, the map of the whole town is fine enough. */
-const NEAR_BELOW = 60;
+/** A fine map wider than this share of the map of the town would say hardly more than that one. */
+const WIDEST_NEAR = 0.7;
+/** Width of a usual window against its height. */
+const WINDOW = 1.55;
+/** Squares that are kept for others, two in each image. */
+const SQUARES = 6;
+/** So many of the last changes are known by their place. */
+const KNOWN_CHANGES = 24;
 /** Widest half of the map of the town, in meters. */
 const TOWN_HALF = 640;
 /** Warmth ends at this share of a ring's radius, and is a half at 1. */
@@ -61,6 +67,17 @@ export const NOTHING: Settling = {
 };
 
 const FLAT = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
+
+/** Smallest x and z, and largest x and z, in meters. */
+export type Area = readonly [minX: number, minZ: number, maxX: number, maxZ: number];
+const EVERYWHERE: Area = [-Infinity, -Infinity, Infinity, Infinity];
+
+/** A finely drawn square of the ground, for `uSettled`, `uSettledTown`, and `uSettledNear`. */
+export interface Square {
+  texture: Texture;
+  town: Vector4;
+  near: Vector4;
+}
 
 export class GroundMap {
   /** What the shaders read. The town that is shown puts them into the shared ones. */
@@ -98,18 +115,21 @@ export class GroundMap {
   private standing: Settling = NOTHING;
   private treaded: readonly Stretch[] = [];
   private warm: readonly Ring[] = [];
+  /** The rows of each group of layers, by its first layer. */
+  private readonly rows = new Map<Mesh, readonly (readonly number[])[]>();
+  private readonly squares: (Square & {
+    target: WebGLRenderTarget;
+    right: 0 | 1;
+    drawn: number;
+  })[] = [];
+  /** The last changes, the newest one last. */
+  private changes: { version: number; area: Area }[] = [{ version: 1, area: EVERYWHERE }];
   private townStale = true;
   private nearStale = true;
 
   constructor(renderer: WebGLRenderer, shared: Record<string, IUniform>, size: number) {
     this.renderer = renderer;
-    this.target = new WebGLRenderTarget(size * 2, size, {
-      type: HalfFloatType,
-      format: RGBAFormat,
-      depthBuffer: false,
-      minFilter: LinearFilter,
-      magFilter: LinearFilter,
-    });
+    this.target = imageOf(size);
     this.uniforms = {
       uSettled: this.target.texture,
       uSettledTown: new Vector4(0, 0, 1, 0),
@@ -216,39 +236,46 @@ export class GroundMap {
     rain: number,
     tread: Vector4,
     { height, reach, snow }: Bank,
-    { sink, walks, bowl }: Treading,
+    { sink, pressing, bowl }: Treading,
   ): void {
     const { pads, obstacles, doorsteps, touching, sills, traces } = settling;
-    this.press.value.set(sink, walks, bowl);
+    const before = [this.press.value, this.uniforms.uTread, this.bank.value].map((one) =>
+      one.toArray(),
+    );
+    this.press.value.set(sink, pressing, bowl);
     this.standing = settling;
-    this.rain.value = rain;
     this.uniforms.uTread.copy(tread);
     this.bank.value.set(height, reach, snow);
-    fill(
+    const now = [this.press.value, this.uniforms.uTread, this.bank.value].map((one) =>
+      one.toArray(),
+    );
+    if (this.rain.value !== rain || !isSame(before.flat(), now.flat())) this.change(EVERYWHERE);
+    this.rain.value = rain;
+    this.lay(
       [this.pads],
+      (row) => widthOf(row) + 12,
       pads.map((p) => [
         ...[p.x, p.z, Math.sin(p.heading), Math.cos(p.heading)],
         ...[p.halfWidth, p.halfDepth, 0, Math.abs(p.x * 0.37 + p.z * 0.61) % 1],
         ...[p.slope[0], p.slope[1], p.sunk, 0],
       ]),
     );
-    fill(
-      [this.laid],
-      [
-        ...obstacles.map(rowOf),
-        ...traces.map((t) => [
-          ...[t.x, t.z, Math.sin(t.heading), Math.cos(t.heading)],
-          ...[t.halfWidth, t.halfDepth, t.depth, t.chance],
-          ...[t.left, 0, TRACE_CODES[t.kind], 0],
-        ]),
-      ],
-    );
-    fill(
+    this.lay([this.laid], driftOf, [
+      ...obstacles.map(rowOf),
+      ...traces.map((t) => [
+        ...[t.x, t.z, Math.sin(t.heading), Math.cos(t.heading)],
+        ...[t.halfWidth, t.halfDepth, t.depth, t.chance],
+        ...[t.left, 0, TRACE_CODES[t.kind], 0],
+      ]),
+    ]);
+    this.lay(
       [this.heaped],
+      driftOf,
       obstacles.filter(({ banked, isStone }) => banked > 0 && !isStone).map(rowOf),
     );
-    fill(
+    this.lay(
       this.doors,
+      roundOf,
       doorsteps.map((d) => [
         ...[d.x, d.z, Math.sin(d.heading), Math.cos(d.heading)],
         ...[d.radius, d.radius, 1, Math.abs(d.x * 0.37 + d.z * 0.61) % 1],
@@ -256,8 +283,9 @@ export class GroundMap {
       ]),
     );
     const steps = doorsteps.filter(({ worn, isStep }) => isStep && worn > 0.02);
-    fill(
+    this.lay(
       this.bowls,
+      () => 5,
       steps.map((d) => [
         ...[d.x, d.z, Math.sin(d.heading), Math.cos(d.heading)],
         ...[0.95, 0, 0, Math.abs(d.x * 0.37 + d.z * 0.61) % 1],
@@ -266,16 +294,18 @@ export class GroundMap {
     );
     const images = this.contacts.numbers(touching.map(({ contact }) => contact));
     this.contactImages.value = this.contacts.texture;
-    fill(
+    this.lay(
       this.sills,
+      (row) => widthOf(row) + 5,
       sills.map(({ x, z, heading, halfWidth, halfDepth, most, slope, heap }) => [
         ...[x, z, Math.sin(heading), Math.cos(heading)],
         ...[halfWidth, halfDepth, most, Math.abs(x * 0.37 + z * 0.61) % 1],
         ...[...slope, heap, 0],
       ]),
     );
-    fill(
+    this.lay(
       [this.indoors],
+      imageWidthOf,
       touching.flatMap(({ x, z, heading, scale, contact, indoors }, i) =>
         indoors
           ? [
@@ -288,8 +318,9 @@ export class GroundMap {
           : [],
       ),
     );
-    fill(
+    this.lay(
       this.feet,
+      imageWidthOf,
       touching.map(({ x, z, heading, scale, contact, grown, visited }, i) => [
         ...[x, z, Math.sin(heading), Math.cos(heading)],
         ...[...contact.half, images[i]!, scale],
@@ -308,12 +339,13 @@ export class GroundMap {
   /** Takes the ways on which people go. */
   setWays(stretches: readonly Stretch[]): void {
     this.treaded = stretches;
-    fill(
+    this.lay(
       this.ways,
-      stretches.map(({ from, to, half, load }) => [
+      null,
+      stretches.map(({ from, to, half, load, loads, meets }) => [
         ...[from[0], from[1], to[0], to[1]],
-        ...[half, load, 0, 0.37],
-        ...[0, 0, 0, 0],
+        ...[half, load, loads, 0.37],
+        ...[...meets, 0, 0],
       ]),
     );
     this.measure();
@@ -327,8 +359,9 @@ export class GroundMap {
     };
     if (rings.length === this.warm.length && rings.every(same)) return;
     this.warm = rings;
-    fill(
+    this.lay(
       [this.thawed],
+      roundOf,
       rings.map(({ x, z, radius }) => [
         ...[x, z, 0, 1],
         ...[radius, radius, 0, 0],
@@ -336,6 +369,57 @@ export class GroundMap {
       ]),
     );
     this.measure();
+  }
+
+  /**
+   * Gives layers new rectangles, unless they have the same ones already. `reach` says how far from
+   * its place a row changes the ground, or null for rows that go from one place to another.
+   */
+  private lay(
+    layers: readonly Mesh[],
+    reach: ((row: readonly number[]) => number) | null,
+    rows: readonly (readonly number[])[],
+  ): void {
+    const before = this.rows.get(layers[0]!) ?? [];
+    let area: Area | null = null;
+    for (let i = 0; i < Math.max(before.length, rows.length); i += 1) {
+      const [old, now] = [before[i], rows[i]];
+      if (old && now && isSame(old, now)) continue;
+      for (const row of [old, now]) {
+        if (!row) continue;
+        const [x, z] = [row[0]!, row[1]!];
+        // A way holds its other end next, and half its width after that.
+        const [toX, toZ] = reach ? [x, z] : [row[2]!, row[3]!];
+        const far = reach ? reach(row) : 6 * row[4]! + 8;
+        area = joined(area, [
+          ...[Math.min(x, toX) - far, Math.min(z, toZ) - far],
+          ...[Math.max(x, toX) + far, Math.max(z, toZ) + far],
+        ] as unknown as Area);
+      }
+    }
+    if (!area) return;
+    this.rows.set(layers[0]!, rows);
+    fill(layers, rows);
+    this.change(area);
+  }
+
+  private change(area: Area): void {
+    this.townStale = this.nearStale = true;
+    this.changes.push({ version: this.version + 1, area });
+    if (this.changes.length > KNOWN_CHANGES) this.changes.shift();
+  }
+
+  /** Grows with every change of the map. The stones around the eye do not count. */
+  get version(): number {
+    return this.changes.at(-1)!.version;
+  }
+
+  /** Where the map has changed since it had a version, or null if it has not. */
+  changedSince(version: number): Area | null {
+    if (version < this.changes[0]!.version - 1) return EVERYWHERE;
+    return this.changes
+      .filter((change) => change.version > version)
+      .reduce<Area | null>((all, { area }) => joined(all, area), null);
   }
 
   /** Makes the map of the town as wide as it has to be. */
@@ -349,13 +433,11 @@ export class GroundMap {
     for (const { x, z, radius } of this.warm) reach(x, z, radius * WARM_REACH);
     const isEmpty = half === 0 && this.standing.obstacles.length === 0;
     // The map fades out before its edge.
-    this.uniforms.uSettledTown.set(
-      0,
-      0,
-      Math.min(Math.max(half * 1.2, 60), TOWN_HALF),
-      isEmpty ? 0 : 1,
-    );
-    this.forget();
+    const wide = Math.min(Math.max(half * 1.2, 60), TOWN_HALF);
+    const { uSettledTown: town } = this.uniforms;
+    if (town.z === wide && town.w === (isEmpty ? 0 : 1)) return;
+    town.set(0, 0, wide, isEmpty ? 0 : 1);
+    this.townStale = this.nearStale = true;
   }
 
   /** Whether anything on the map has changed since it was last drawn. */
@@ -365,33 +447,73 @@ export class GroundMap {
 
   /** The next frame draws the map anew. */
   forget(): void {
-    this.townStale = this.nearStale = true;
+    this.change(EVERYWHERE);
+  }
+
+  /** Brings the map up to date for an eye that needs a part of the ground in more detail. */
+  prepare({ x, z, half }: NearPatch): void {
+    const { uSettledNear: near, uSettledTown: town } = this.uniforms;
+    const isUseful = town.w > 0 && half < WIDEST_NEAR * town.z;
+    if (!isUseful) near.w = 0;
+    else {
+      if (near.w === 0 || near.x !== x || near.y !== z || near.z !== half) this.nearStale = true;
+      near.set(x, z, half, 1);
+    }
+    if (this.townStale && town.w > 0) this.drawTile(this.target, town, 0, false);
+    if (this.nearStale && isUseful) this.drawTile(this.target, near, 1, true);
+    this.townStale = false;
+    if (isUseful) this.nearStale = false;
   }
 
   /**
-   * Brings the map up to date for an eye that looks at a place, both in the town's own frame.
-   * `ground` is the height of the ground below the eye.
+   * The same map for any other square, with half as many texels along each side and without what the
+   * stones around the eye do. The last ones are kept until something in them changes, so the values
+   * are good until the next few calls.
    */
-  prepare(eye: Vector3, target: Vector3, ground: number): void {
-    const { uSettledNear: near, uSettledTown: town } = this.uniforms;
-    const isLow = town.w > 0 && eye.y - ground < NEAR_BELOW;
-    if (!isLow) near.w = 0;
-    else {
-      const [x, z] = nearMiddle(eye, target);
-      if (near.w === 0 || near.x !== x || near.y !== z || near.z !== NEAR_HALF)
-        this.nearStale = true;
-      near.set(x, z, NEAR_HALF, 1);
-    }
-    if (this.townStale && town.w > 0) this.drawTile(this.uniforms.uSettledTown, 0);
-    if (this.nearStale && isLow) this.drawTile(near, 1);
-    this.townStale = false;
-    if (isLow) this.nearStale = false;
+  squareAround(x: number, z: number, half: number): Square {
+    const { squares, uniforms, target } = this;
+    const at = squares.findIndex(({ town, near }) => {
+      const { x: ownX, y: ownZ, z: own } = town.w > 0 ? town : near;
+      return ownX === x && ownZ === z && own === half;
+    });
+    let square = squares[at];
+    if (square) squares.splice(at, 1);
+    else if (squares.length < SQUARES) {
+      const last = squares.at(-1);
+      // Two squares lie side by side in one image, like the two halves above.
+      const right = squares.length % 2 === 0 ? 0 : 1;
+      const own = right === 1 && last ? last.target : imageOf(target.height / 2);
+      square = {
+        ...{ target: own, texture: own.texture, right, drawn: 0 },
+        ...{ town: new Vector4(0, 0, 1, 0), near: new Vector4(0, 0, 1, 0) },
+      };
+    } else square = squares.shift()!;
+    squares.push(square);
+    const tile = square.right === 1 ? square.near : square.town;
+    const isKept = tile.x === x && tile.y === z && tile.z === half;
+    tile.set(x, z, half, uniforms.uSettledTown.w);
+    const changed = this.changedSince(square.drawn);
+    const isTouched =
+      changed !== null &&
+      changed[0] < x + half &&
+      changed[2] > x - half &&
+      changed[1] < z + half &&
+      changed[3] > z - half;
+    if (tile.w > 0 && (!isKept || isTouched))
+      this.drawTile(square.target, tile, square.right, false);
+    square.drawn = this.version;
+    return square;
   }
 
-  private drawTile({ x, y, z }: Vector4, right: 0 | 1): void {
-    const { renderer, target, tile } = this;
+  private drawTile(
+    target: WebGLRenderTarget,
+    { x, y, z }: Vector4,
+    right: 0 | 1,
+    withStones: boolean,
+  ): void {
+    const { renderer, tile } = this;
     tile.set(x, y, z, right);
-    this.strewn.visible = right === 1;
+    this.strewn.visible = withStones;
     target.scissorTest = true;
     target.scissor.set((right * target.width) / 2, 0, target.width / 2, target.height);
     renderer.setRenderTarget(target);
@@ -401,14 +523,67 @@ export class GroundMap {
   }
 }
 
-/** Middle of the fine map and the fine mesh: a little ahead of the eye, on an even grid. */
-export function nearMiddle(eye: Vector3, target: Vector3): [x: number, z: number] {
-  const ahead = new Vector3().subVectors(target, eye).setY(0);
-  const far = Math.min(ahead.length(), NEAR_HALF * 0.5);
-  if (far > 0) ahead.setLength(far);
-  const on = (value: number): number => Math.round(value / NEAR_STEP) * NEAR_STEP;
-  return [on(eye.x + ahead.x), on(eye.z + ahead.z)];
+/** Where the finer map and the finer mesh lie: their middle, and half the width of the map, in meters. */
+export interface NearPatch {
+  x: number;
+  z: number;
+  half: number;
 }
+
+/**
+ * The ground that an eye needs in more detail: around the place that it looks at, and as wide as the
+ * picture is there. So a texel stays about as large as a pixel, from the door as well as from high
+ * above. `ground` is the height of the ground below the eye, and the field of view is in degrees.
+ */
+export function nearPatch(
+  eye: { position: Vector3; target: Vector3; fieldOfView: number },
+  ground: number,
+): NearPatch {
+  const to = new Vector3().subVectors(eye.target, eye.position);
+  const height = Math.max(eye.position.y - ground, 1);
+  const ahead = lookedAt(eye.position, eye.target, height);
+  // Toward the horizon, a pixel holds far more than a texel, and closer ground fills the picture.
+  const far = Math.min(ahead, Math.max(0.5 * NEAR_HALF, 2.5 * height));
+  const wide = WINDOW * Math.tan((eye.fieldOfView * Math.PI) / 360) * Math.hypot(far, height);
+  // Few sizes, or a slow flight upward would draw it anew in every frame.
+  const half = NEAR_HALF * 2 ** (Math.max(Math.round(2 * Math.log2(wide / NEAR_HALF)), 0) / 2);
+  // It follows in steps that are whole numbers of texels and of the steps of every fine mesh.
+  const step = half / 8;
+  const on = (value: number): number => Math.round(value / step) * step;
+  const share = far / (Math.hypot(to.x, to.z) || 1);
+  return { x: on(eye.position.x + to.x * share), z: on(eye.position.z + to.z * share), half };
+}
+
+/** How far away the middle of the picture meets level ground, along it and in meters. */
+export function lookedAt(eye: Vector3, target: Vector3, height: number): number {
+  const down = eye.y - target.y;
+  return down > 0 ? (height * Math.hypot(target.x - eye.x, target.z - eye.z)) / down : Infinity;
+}
+
+const imageOf = (size: number): WebGLRenderTarget =>
+  new WebGLRenderTarget(size * 2, size, {
+    type: HalfFloatType,
+    format: RGBAFormat,
+    depthBuffer: false,
+    minFilter: LinearFilter,
+    magFilter: LinearFilter,
+  });
+
+const isSame = (a: readonly number[], b: readonly number[]): boolean =>
+  a.length === b.length && a.every((value, i) => value === b[i]);
+
+const joined = (a: Area | null, b: Area): Area =>
+  a ? [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])] : b;
+
+// How far from its place a row changes the ground, never less than `SETTLING_VERTEX` has it.
+const widthOf = (row: readonly number[]): number => Math.hypot(row[4]!, row[5]!);
+const roundOf = (row: readonly number[]): number => 2 * (row[4]! + 2);
+const imageWidthOf = (row: readonly number[]): number =>
+  (widthOf(row) + Math.hypot(row[8]!, row[9]!)) * row[7]!;
+const driftOf = (row: readonly number[]): number => {
+  const [wide, height] = [widthOf(row), row[6]!];
+  return 15 + 9 * wide + 3 * height + 6.4 * Math.cbrt(4 * wide * wide * height);
+};
 
 const rowOf = (o: Obstacle): number[] => [
   ...[o.x, o.z, Math.sin(o.heading), Math.cos(o.heading)],

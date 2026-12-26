@@ -90,7 +90,7 @@ describe('the marks of the past', () => {
       colony(
         [house],
         [
-          { id: 0, day: 100, kind: 'quake', causes: [], structures: [] },
+          { id: 0, day: 100, kind: 'quake', text: '', causes: [], structures: [] },
           { id: 1, day: 100, kind: 'failure', text: '', causes: [{ event: 0 }], structures: [0] },
           // A worn pump leaves no crack.
           {

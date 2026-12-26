@@ -136,6 +136,8 @@ export class Surroundings {
   private landings: readonly number[] = [];
   /** How far this world has gone around its star while the eye was outside. */
   private spun = 0;
+  /** Angle by which the last step has turned the eye with the fixed stars. */
+  turnedBy = 0;
 
   constructor(planet: Planet, facts: PlanetFacts, look: Look) {
     const { parameters } = planet;
@@ -203,7 +205,8 @@ export class Surroundings {
     );
     if (calm || left < 0.002) share = 1;
     this.angles = glide(before, goal, share);
-    if (follow) this.spun = shortWay(0, this.spun + shortWay(before.own, this.angles.own));
+    this.turnedBy = follow ? shortWay(before.own, this.angles.own) : 0;
+    this.spun = shortWay(0, this.spun + this.turnedBy);
     this.settled = share === 1;
     return true;
   }

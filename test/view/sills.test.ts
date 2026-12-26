@@ -69,9 +69,9 @@ function outlineAt({ x, z, heading, scale, contact }: Touching, atX: number, atZ
   return contact.awayInside[v * CONTACT_SIZE + u]! * scale;
 }
 
-/** What the map would hold if the wind had buried the whole town 30 m deep. */
-function buried({ sills, touching }: Settling, x: number, z: number): number {
-  let lift = 30;
+/** What the map would hold if the wind had buried the whole town, 30 m deep or as deep as given. */
+function buried({ sills, touching }: Settling, x: number, z: number, deep = 30): number {
+  let lift = deep;
   for (const sill of sills) lift = Math.min(lift, mostAt(sill, x, z));
   for (const thing of touching) {
     if (!thing.indoors) continue;
@@ -84,15 +84,45 @@ function buried({ sills, touching }: Settling, x: number, z: number): number {
 }
 
 /** The same after the coarsest mesh around the eye has rounded it off, as `settledHeight` does. */
-function drawn(settling: Settling, ground: OpenGround, x: number, z: number): number {
+function drawn(settling: Settling, ground: OpenGround, x: number, z: number, deep = 30): number {
   const step = 1.15 * 0.5;
   let sum = 0;
   for (let i = -1; i <= 1; i += 1)
     for (let k = -1; k <= 1; k += 1)
       sum +=
         (((2 - Math.abs(i)) * (2 - Math.abs(k))) / 16) *
-        buried(settling, x + step * i, z + step * k);
-  return ground(x, z) + Math.min(sum, buried(settling, x, z) + MESH_FILLS);
+        buried(settling, x + step * i, z + step * k, deep);
+  return ground(x, z) + Math.min(sum, buried(settling, x, z, deep) + MESH_FILLS);
+}
+
+/** Cells of this width tell how high a home stands over a place, in meters. */
+const ROOF_CELL = 0.2;
+/** The highest point of a home over each cell, in its own space. Nothing is known where it is not. */
+function roofOf(variant: number): Map<string, number> {
+  const roof = new Map<string, number>();
+  const { mesh } = objectModel('house', variant).levels.find((level) => level.mesh)!;
+  const at = mesh!.geometry.getAttribute('position').array;
+  const index = mesh!.geometry.getIndex()!.array;
+  for (let i = 0; i < index.length; i += 3) {
+    const [a, b, c] = [0, 1, 2].map((k) => [0, 1, 2].map((n) => at[index[i + k]! * 3 + n]!)) as [
+      number[],
+      number[],
+      number[],
+    ];
+    const size = Math.max(
+      ...[0, 1, 2].map((n) => Math.max(a[n]!, b[n]!, c[n]!) - Math.min(a[n]!, b[n]!, c[n]!)),
+    );
+    const steps = Math.max(1, Math.ceil(size / (0.7 * ROOF_CELL)));
+    for (let u = 0; u <= steps; u += 1)
+      for (let v = 0; u + v <= steps; v += 1) {
+        const [x, y, z] = [0, 1, 2].map(
+          (n) => (a[n]! * u + b[n]! * v + c[n]! * (steps - u - v)) / steps,
+        ) as [number, number, number];
+        const cell = `${Math.floor(x / ROOF_CELL)} ${Math.floor(z / ROOF_CELL)}`;
+        if (y > (roof.get(cell) ?? -9)) roof.set(cell, y);
+      }
+  }
+  return roof;
 }
 
 describe('the ground at a window', () => {
@@ -180,6 +210,39 @@ describe('the ground at a window', () => {
           }
         expect(places, where).toBeGreaterThan(20);
       }, neglect);
+  }, 400_000);
+
+  it('lies in no trench around a home, because all that is held down lies below its shell', () => {
+    let deep = 0;
+    for (const { name, variant } of homes) {
+      const roof = roofOf(variant);
+      for (const dug of new Set([0, dugDepth(variant)])) {
+        const level: OpenGround = () => 0;
+        const p = { ...homeOn(variant, level, dug, 0), x: 0, z: 0 };
+        const { footing } = worlds[0]!;
+        const standing = { risen: 1, years: 0, neglect: 0, slope: [0, 0] as const };
+        const settling = settlingOf([p], () => standing, footing, [], level);
+        const only = { ...settling, sills: [] };
+        const [home] = settling.touching;
+        const [middle, half] = [home!.contact.middle, home!.contact.half];
+        let held = 0;
+        for (let x = middle[0] - half[0]; x < middle[0] + half[0]; x += ROOF_CELL)
+          for (let z = middle[1] - half[1]; z < middle[1] + half[1]; z += ROOF_CELL) {
+            if (drawn(only, level, x, z, 0) > -0.05) continue;
+            held += 1;
+            let shell = -9;
+            for (const i of [-1, 0, 1])
+              for (const k of [-1, 0, 1]) {
+                const cell = `${Math.floor(x / ROOF_CELL) + i} ${Math.floor(z / ROOF_CELL) + k}`;
+                shell = Math.max(shell, roof.get(cell) ?? -9);
+              }
+            expect(p.y + shell, `${name}, dug ${dug}, at ${x} ${z}`).toBeGreaterThan(0.1);
+          }
+        if (held > 100) deep += 1;
+      }
+    }
+    // Homes with a high floor hold nothing down.
+    expect(deep).toBeGreaterThan(20);
   }, 400_000);
 
   it('knows the inside of every home', () => {

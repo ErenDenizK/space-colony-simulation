@@ -1,0 +1,104 @@
+/**
+ * Keeps a map of the shade that clouds throw. Everything that the star lights would otherwise work out
+ * the clouds above itself, for each pixel and in each picture, and they hardly change.
+ */
+
+import {
+  HalfFloatType,
+  LinearFilter,
+  RGBAFormat,
+  Vector2,
+  Vector3,
+  Vector4,
+  WebGLRenderTarget,
+  type IUniform,
+  type Texture,
+} from 'three';
+
+/** Texels along each side. Around the town, one is about 25 m wide. */
+const SIDE = 1024;
+/** While the weather changes slowly, each picture draws one of so many strips. */
+const STRIPS = 8;
+/** From this change of the cover on, or if the clouds have drifted so far, all of it is drawn at once. */
+const JUMP = { cover: 0.004, meters: 25 };
+
+/** What the map was drawn for. */
+interface Weather {
+  clouds: Texture | null;
+  layer: Vector4;
+  drift: Vector3;
+  fair: number;
+  veil: number;
+}
+
+export class CloudShade {
+  readonly target = new WebGLRenderTarget(SIDE, SIDE, {
+    type: HalfFloatType,
+    format: RGBAFormat,
+    minFilter: LinearFilter,
+    magFilter: LinearFilter,
+    depthBuffer: false,
+  });
+  /** What each strip shows. */
+  private readonly strips: (Weather | null)[] = Array.from({ length: STRIPS }, () => null);
+  private next = 0;
+
+  constructor() {
+    this.target.texture.name = 'cloud shade';
+  }
+
+  /** The graphics card has lost it, or the planet is another one. */
+  forget(): void {
+    this.strips.fill(null);
+  }
+
+  /** Draws what no longer fits the weather in the uniforms. */
+  update(shared: Record<string, IUniform>, draw: (target: WebGLRenderTarget) => void): void {
+    const layer = shared.uCloud!.value as Vector4;
+    // Without clouds, nobody reads it.
+    if (layer.x <= 0) return;
+    const now: Weather = {
+      clouds: shared.uCloudMap!.value as Texture | null,
+      layer: layer.clone(),
+      drift: (shared.uDrift!.value as Vector3).clone(),
+      fair: shared.uFairClouds!.value as number,
+      veil: (shared.uVeil!.value as Vector2).x,
+    };
+    const { target, strips } = this;
+    const width = target.height / STRIPS;
+    target.scissorTest = true;
+    if (strips.some((strip) => !strip || hasJumped(strip, now))) {
+      target.scissor.set(0, 0, target.width, target.height);
+      draw(target);
+      strips.fill(now);
+      return;
+    }
+    for (let i = 0; i < STRIPS; i += 1) {
+      const at = (this.next + i) % STRIPS;
+      if (isSame(strips[at]!, now)) continue;
+      target.scissor.set(0, at * width, target.width, width);
+      draw(target);
+      strips[at] = now;
+      this.next = at + 1;
+      return;
+    }
+  }
+}
+
+function hasJumped(before: Weather, now: Weather): boolean {
+  return (
+    before.clouds !== now.clouds ||
+    before.veil !== now.veil ||
+    Math.abs(before.layer.x - now.layer.x) > JUMP.cover ||
+    Math.abs(before.fair - now.fair) > JUMP.cover ||
+    (now.fair > 0 && before.drift.distanceTo(now.drift) > JUMP.meters)
+  );
+}
+
+function isSame(before: Weather, now: Weather): boolean {
+  return (
+    before.layer.x === now.layer.x &&
+    before.fair === now.fair &&
+    (now.fair <= 0 || before.drift.equals(now.drift))
+  );
+}

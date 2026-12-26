@@ -1,4 +1,4 @@
-# 0035: What a visitor can send into a colony
+# 0037: What a visitor can send into a colony
 
 - **Status:** accepted. Which commands stay is open until the measurement is in.
 - **Date:** 2026-12-26

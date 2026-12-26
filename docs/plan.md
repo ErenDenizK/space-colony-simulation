@@ -19,13 +19,17 @@ One page: what stands, what comes next, and what could go wrong. The [board](wor
 
 ## What comes next
 
-1. The [new interface](working/board.md#sessions), beside the old one until Eren chooses.
-2. Eyes: ways of seeing that show where a colony loses its heat and what it has left.
-3. The four places where one thing meets another, judged once more in gray: shore, foot of a house, foot of a hill, around a stone.
-4. Windows of far homes at night, the edges of clouds, and the cost of ground and sea on a real graphics card.
-5. The balance of all worlds under the present rules.
-6. The [drill](opportunities.md#x-the-drill): somebody who knows nothing adds a world, a structure, and an event from the documents alone.
-7. After that, whatever a fresh reviewer or a draw by lot names as the weakest place.
+It becomes a simulation game: one moves freely, looks into things, and steps in. The [board](working/board.md#where-this-is-going) quotes the decision.
+
+1. A free camera, from the star system to a small window, and sixty pictures a second on a MacBook.
+2. The new interface, beside the old one until Eren chooses.
+3. Land that is beautiful from above and from every side, and the four places where one thing meets another, judged once more in gray.
+4. Stepping in: change something in the town, and see what came of it and why.
+5. Processes without cuts: homes that are built in stages, and nothing that pops up.
+6. Ways of seeing: where a colony loses its heat, and what it has left.
+7. The balance of all worlds under the present rules.
+8. Sound from the numbers of the world.
+9. The [drill](opportunities.md#x-the-drill): somebody who knows nothing adds a world, a structure, and an event from the documents alone.
 
 ## Risks
 

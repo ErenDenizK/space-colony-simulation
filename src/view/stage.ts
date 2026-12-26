@@ -50,6 +50,7 @@ import {
   WebGLRenderTarget,
   ZeroFactor,
   type IUniform,
+  type Material,
   type ShaderMaterialParameters,
   type Texture,
 } from 'three';
@@ -57,13 +58,20 @@ import { clamp, lerp, smoothstep } from '../core/math.ts';
 import type { Unseen } from '../core/planet/unseen.ts';
 import { RandomStream } from '../core/random.ts';
 import { AIR_TABLES, lightAtSite, type AirTables } from './air.ts';
+import { Eyes } from './eyes/eyes.ts';
 import { towersAround } from './aloft.ts';
 import { Bodies, type BodySight, type ShownBody } from './bodies.ts';
 import type { CloudMap } from './clouds.ts';
 import type { ModelMaterials } from './copies.ts';
 import { takeFirstCorner } from './first-corner.ts';
+import { CloudShade } from './cloud-shade.ts';
+import { Gathering } from './gathering.ts';
 import { feelUniforms } from './floor.ts';
+import { GroundPages } from './ground-pages.ts';
 import { showUnseen, unseenUniforms } from './unseen.ts';
+import { CLOUD_SHADE_FRAGMENT } from './shaders/cloud-shade.ts';
+import { LAND_FRAGMENT } from './shaders/land.ts';
+import { PAGE_VERTEX } from './shaders/pages.ts';
 import { UNSEEN_FRAGMENT } from './shaders/unseen.ts';
 import { climateAt, type ClimateLook, type Look, type Medium, type Rgb } from './look.ts';
 import { onArrival } from './objects/library.ts';
@@ -93,19 +101,23 @@ import {
   SCREEN_VERTEX,
   UP_FRAGMENT,
 } from './shaders/passes.ts';
+import { GATHER_FRAGMENT, SHARPEN_FRAGMENT } from './shaders/gather.ts';
 import {
   DEPTH_FRAGMENT,
   TERRAIN_DEPTH_VERTEX,
   TERRAIN_FRAGMENT,
   TERRAIN_VERTEX,
 } from './shaders/terrain.ts';
-import { LEAST_STEP } from './terrain-mesh.ts';
-import { Craters, RAYS } from './craters.ts';
-import { clearShare, clearnessAt, gloryOf } from './cloud-deck.ts';
-import { NEAR_HALF, nearMiddle } from './ground-map.ts';
+import { GROUND_PATCHES, LEAST_STEP } from './terrain-mesh.ts';
+import { Craters, RAYS, craterNumbers } from './craters.ts';
+import { CLEAR_AIR, clearShare, clearnessAt, gloryOf } from './cloud-deck.ts';
+import { nearPatch, NEAR_HALF, type NearPatch } from './ground-map.ts';
 import { NearGround } from './near-ground.ts';
 import { buildChop } from './sea.ts';
 import { SEA_LAMPS } from './shaders/sea.ts';
+import { MirroredSky } from './mirrored-sky.ts';
+import { OPEN_SEA_FRAGMENT, OPEN_SEA_VERTEX } from './shaders/open-sea.ts';
+import { RIM_SPRAY_VERTEX } from './shaders/rim-spray.ts';
 import { SPRAY_FRAGMENT, SPRAY_VERTEX } from './shaders/spray.ts';
 import { SHORE_STONES, pickStones } from './shore-stones.ts';
 import { sprayPlaces } from './spray.ts';
@@ -140,6 +152,8 @@ export interface Quality {
   settledSize: number;
   /** Distance between two corners of the fine ground around the eye, in meters. */
   nearStep: number;
+  /** Most pages of the land that are kept. */
+  pages: number;
 }
 
 export const QUALITIES: Record<Quality['name'], Quality> = {
@@ -157,6 +171,7 @@ export const QUALITIES: Record<Quality['name'], Quality> = {
     terrainSegments: 360,
     settledSize: 512,
     nearStep: 0.5,
+    pages: 384,
   },
   medium: {
     name: 'medium',
@@ -171,7 +186,8 @@ export const QUALITIES: Record<Quality['name'], Quality> = {
     floorSize: 1536,
     terrainSegments: 560,
     settledSize: 1024,
-    nearStep: 0.32,
+    nearStep: 0.3125,
+    pages: 768,
   },
   high: {
     name: 'high',
@@ -187,6 +203,7 @@ export const QUALITIES: Record<Quality['name'], Quality> = {
     terrainSegments: 768,
     settledSize: 1024,
     nearStep: 0.25,
+    pages: 1024,
   },
 };
 
@@ -207,6 +224,22 @@ export interface EyePose {
   height: number;
   /** 0 in orbit and below, 1 where the whole system is in view. */
   outside?: number;
+  /** Only for an eye that a visitor moves. The film stays above its town. */
+  hand?: HandPose;
+}
+
+/** What a free eye tells about itself, because its distance does not say how large things look. */
+export interface HandPose {
+  /** The place that it looks at, on the ground. */
+  focus: Vector3;
+  /** Which way is up there, of length one. */
+  up: Vector3;
+  /** Height of the picture there, in meters. */
+  size: number;
+  /** Height of the eye above the ground at that place, in meters. */
+  above: number;
+  /** How much closer things look than through the usual lens, from 0 to 1: 1 is the usual one. */
+  closer: number;
 }
 
 /** What stands in the sky at one moment, and what it does to the light. */
@@ -231,8 +264,13 @@ export interface Split {
   at: number;
 }
 
-/** From this height above the ground on, nobody sees that its mesh is coarse. */
-const NEAR_GROUND_BELOW = 45;
+/** Half the width of the finer mesh against that of the finer map, so its steps fit a fixed grid. */
+const NEAR_MESH = 25 / 32;
+/**
+ * With longer steps than this, there is no finer mesh, in meters. Its triangles would be a few pixels
+ * wide by then, and a card shades every pixel at an edge twice. The light still knows all forms.
+ */
+const COARSEST_NEAR_STEP = 0.46;
 const WARM: Rgb = [1, 0.62, 0.27];
 /** Share of the lost light, on a scale of powers, by which a storm looks darker than a clear day. */
 const STORM_DIMMING = 0.42;
@@ -492,6 +530,14 @@ function wholeScreen(): BufferGeometry {
   return triangle;
 }
 
+/** Whether pages can hold the skin of a world. At a sea, each pixel still works it out. */
+function isKeepable({ look, sea }: WorldData): boolean {
+  return !look.cloudWorld && !sea;
+}
+
+/** Farther from the town, or for a wider piece of ground, nobody looks whether it has craters. */
+const FARTHEST_SMOOTH = 700;
+
 export class Stage {
   readonly renderer: WebGLRenderer;
   readonly camera = new PerspectiveCamera(36, 1, 0.1, 1000);
@@ -501,8 +547,18 @@ export class Stage {
   private readonly shared: Record<string, IUniform>;
   private readonly materials: ReturnType<Stage['createMaterials']>;
   private readonly terrain = new Group();
+  private readonly mirroredSky: MirroredSky;
   private readonly terrainDepth = new Group();
   private readonly nearGround: NearGround;
+  private craters: Craters | null = null;
+  /** The skin of the land, drawn once and kept. Null while each pixel works it out. */
+  private pages: GroundPages | null = null;
+  /** The program of the fine mesh around the eye, as long as no pages are read. */
+  private nearMaterial: Material | null = null;
+  /** The middle of the fine mesh for which it was chosen. */
+  private nearFits = '';
+  /** How clouds shade the ground of each town. */
+  private readonly shades = new Map<Town, CloudShade>();
   /** The map of the land around the settlement. */
   private layTexture: Texture | null = null;
   private readonly barScene = new Scene();
@@ -523,6 +579,8 @@ export class Stage {
   private readonly point: Bodies;
   /** Spray above the surf. */
   private readonly spray: Mesh<InstancedBufferGeometry, RawShaderMaterial>;
+  /** Spray at the outer rafts of a town at sea. Each town brings its own places. */
+  private readonly rimSpray: Mesh<InstancedBufferGeometry, RawShaderMaterial>;
   private company: Company | null = null;
   private world: WorldData | null = null;
   private storms: StormAir = [];
@@ -535,14 +593,26 @@ export class Stage {
   private airMaterial: RawShaderMaterial;
   /** The same air over a closed deck of clouds. */
   private deckMaterial: RawShaderMaterial;
+  private readonly shadeMaterial: RawShaderMaterial;
   private readonly composeMaterial: RawShaderMaterial;
   private readonly downMaterial: RawShaderMaterial;
   private readonly upMaterial: RawShaderMaterial;
+  /** Share of the light that each level of the glow takes from the wider ones. */
+  private glowSpread = 0.6;
   private readonly lensMaterial: RawShaderMaterial;
   /** Made when somebody first asks for it. */
   private unseenMaterial: RawShaderMaterial | null = null;
   private readonly developMaterial: RawShaderMaterial;
   private readonly finishMaterial: RawShaderMaterial;
+  /** Small pictures that add up to one of the size of the canvas, as long as it `gathers`. */
+  private readonly gathering = new Gathering();
+  private gathers = false;
+  private readonly gatherMaterial: RawShaderMaterial;
+  private readonly sharpenMaterial: RawShaderMaterial;
+  /** Size of the canvas in device pixels, and how many of them make one pixel of the page. */
+  private readonly canvasSize = { width: 1, height: 1, ratio: 1 };
+  /** Width of a picture as a share of the width of the canvas. */
+  private scale = 1;
 
   private sceneTarget: WebGLRenderTarget | null = null;
   private airTarget: WebGLRenderTarget | null = null;
@@ -557,6 +627,8 @@ export class Stage {
   private daylight = 0;
   /** What no eye can see around this planet, to be drawn into the scene. Null for the usual eye. */
   unseen: Unseen | null = null;
+  /** Other ways of seeing the same scene. */
+  readonly eyes: Eyes;
   /** Called when the picture would look different although nothing was asked of it. */
   onChange: () => void = () => {};
   /** Called when the graphics card refuses a program, so that something is missing in the picture. */
@@ -586,6 +658,8 @@ export class Stage {
     canvas.addEventListener('webglcontextrestored', () => {
       takeFirstCorner(this.renderer.getContext());
       for (const town of this.towns) town.forget();
+      for (const shade of this.shades.values()) shade.forget();
+      this.pages?.forget();
     });
 
     const noise = new Data3DTexture(buildNoiseBlock(64), 64, 64, 64);
@@ -614,6 +688,7 @@ export class Stage {
       uNight: value(new Vector3()),
       uNightSide: value(NIGHT_SIDE.clone()),
       uAirTables: value<Texture | null>(null),
+      uMirrored: value<Texture | null>(null),
       uNoise: value(noise),
       uDrift: value(new Vector3()),
       uLow: value(new Vector4()),
@@ -668,6 +743,7 @@ export class Stage {
       uSpray: value(new Float32Array(4)),
       uSurfStep: value(new Float32Array(2)),
       uIce: value(new Float32Array(4)),
+      uSheet: value(new Float32Array(2)),
       uStone: value(new Float32Array(SHORE_STONES * 4)),
       uStones: value(0),
       uSeaWind: value(new Float32Array(2)),
@@ -682,6 +758,8 @@ export class Stage {
       uFeel: value(new Vector4()),
       uSnowFeel: value(new Vector4()),
       uWindFeel: value(new Vector4()),
+      uMiddle: value(new Vector4()),
+      uMiddleSize: value(new Vector4()),
       uWind: value(new Vector2()),
       uFloor: value<Texture | null>(null),
       uFloorTiles: value([new Vector3(), new Vector3(), new Vector3()]),
@@ -696,11 +774,10 @@ export class Stage {
       uLay: value<Texture | null>(null),
       uRide: value(new Float32Array(RIDE_CELLS * 4)),
       uRafts: value(new Uint32Array(4)),
+      uSinking: value([0, 0, 0]),
       uAfloat: value(ASHORE),
       uDecks: value(NO_DECKS),
       uLayHalf: value(0),
-      uBelts: value(new Vector2()),
-      uDeckShade: value(new Vector4()),
       uDroplet: value(new Vector4()),
       uAirFoot: value(0),
       uStarWidth: value(0),
@@ -714,6 +791,12 @@ export class Stage {
       uNearGround: value(new Vector4(0, 0, 1, 0)),
       uGroundStep: value((Math.PI * 2) / quality.terrainSegments),
       uCloudMap: value<Texture | null>(null),
+      uCloudShade: value<Texture | null>(null),
+      uPageTable: value<Texture | null>(null),
+      uPageColor: value<Texture | null>(null),
+      uPageShape: value<Texture | null>(null),
+      uPageBias: value(0),
+      uShadeFrom: value(new Vector4()),
       uCloudTurn: value(0),
       uFairClouds: value(0),
       uLit: value<Texture | null>(null),
@@ -741,7 +824,12 @@ export class Stage {
       uMotions: MOTIONS.uniform,
     };
     this.materials = this.createMaterials();
-    this.nearGround = new NearGround(NEAR_HALF * 0.8, quality.nearStep);
+    this.mirroredSky = new MirroredSky(this.shared);
+    this.eyes = new Eyes(this.renderer, this.shared, this.modelMaterials, quality.samples);
+    this.nearGround = new NearGround(NEAR_HALF * NEAR_MESH, quality.nearStep);
+
+    // Drawn first, it hides the coarse mesh below it, which then costs nothing.
+    this.nearGround.mesh.renderOrder = -1;
 
     this.stars = this.createStars();
     this.bodies = new Bodies(this.shared.uNoise!);
@@ -751,6 +839,10 @@ export class Stage {
     this.spray = new Mesh(new InstancedBufferGeometry(), this.materials.spray);
     this.spray.frustumCulled = false;
     this.spray.renderOrder = 15;
+    this.rimSpray = new Mesh(new InstancedBufferGeometry(), this.materials.rimSpray);
+    this.rimSpray.frustumCulled = false;
+    this.rimSpray.visible = false;
+    this.rimSpray.renderOrder = 15;
     this.galaxy = this.createGalaxy();
     this.scene.add(
       this.galaxy,
@@ -760,6 +852,7 @@ export class Stage {
       this.nearGround.mesh,
       this.solids,
       this.spray,
+      this.rimSpray,
     );
     this.shadowScene.add(this.terrainDepth, this.depths);
     this.barScene.add(this.lines, this.point.mesh);
@@ -775,6 +868,7 @@ export class Stage {
     this.screenScene.add(this.screen);
     this.airMaterial = this.createAirMaterial();
     this.deckMaterial = this.createAirMaterial({ CLOUD_DECK: 1 });
+    this.shadeMaterial = this.pass(CLOUD_SHADE_FRAGMENT, {});
     this.composeMaterial = this.pass(COMPOSE_FRAGMENT, {
       uScene: value<Texture | null>(null),
       uAway: value(0),
@@ -790,7 +884,7 @@ export class Stage {
       uImage: value<Texture | null>(null),
       uBelow: value<Texture | null>(null),
       uTexel: value(new Vector2()),
-      uSpread: value(0.6),
+      uSpread: value(new Vector2()),
     });
     this.lensMaterial = this.pass(LENS_FRAGMENT, { uImage: value<Texture | null>(null) });
     this.developMaterial = this.pass(DEVELOP_FRAGMENT, {
@@ -808,6 +902,8 @@ export class Stage {
       uTexel: value(new Vector2()),
       uSmooth: value(1),
     });
+    this.gatherMaterial = this.pass(GATHER_FRAGMENT, this.gathering.uniforms);
+    this.sharpenMaterial = this.pass(SHARPEN_FRAGMENT, this.gathering.sharpening);
   }
 
   /**
@@ -1031,16 +1127,18 @@ export class Stage {
     set('uSeaColor', vector(look.sea.color));
     set('uIceColor', vector(look.sea.iceColor));
     if (world.sea) this.shared.uChop!.value ??= chopTexture();
-    const { footing, wind, windMetersPerSecond } = world.surface;
+    const { footing, wind, windMetersPerSecond, middle } = world.surface;
     const [feel, snowFeel, windFeel] = feelUniforms(footing, look.surfaceBar);
     set('uFeel', feel);
     set('uSnowFeel', snowFeel);
     set('uWindFeel', windFeel);
+    const { rock, ridges, nets, pits, ridgeMeters, netMeters, plateMeters, rounded } = middle;
+    set('uMiddle', new Vector4(rock, ridges, nets, pits));
+    set('uMiddleSize', new Vector4(ridgeMeters, netMeters, plateMeters, rounded));
     set('uWind', new Vector2(Math.sin(wind), Math.cos(wind)));
     // Steam rises at about 6 m/s, and the wind carries it along (the speed is invented).
     const lean = Math.min(1.2, windMetersPerSecond / 6);
     set('uCraterLean', new Vector3(Math.sin(wind), 0, Math.cos(wind)).multiplyScalar(lean));
-    set('uBelts', new Vector2(look.belts.count, look.belts.contrast));
     set('uDroplet', new Vector4(...gloryOf(look.droplets)));
     set('uStarWidth', look.star?.angularRadius ?? 0);
     towersAround(world.front).forEach(({ x, z, rise }, i) => {
@@ -1050,6 +1148,10 @@ export class Stage {
     });
     set('uGrain', new Vector3(look.grain.streaks, look.grain.pits, look.grain.nets));
     const craters = new Craters(look);
+    craters.settle(frame.up);
+    this.craters = craters;
+    this.nearFits = '';
+    this.fitGround(world);
     const { shares, filled, seed, flatter } = craters.numbers;
     set('uCraters', new Vector4(...shares, filled));
     set('uCraterSeed', new Vector3(...seed, flatter));
@@ -1077,7 +1179,8 @@ export class Stage {
     ]);
     set('uShadowOn', look.star ? 1 : 0);
 
-    for (const patch of this.terrain.children) (patch as Mesh).geometry.dispose();
+    for (const patch of [...this.terrain.children, ...this.terrainDepth.children])
+      (patch as Mesh).geometry.dispose();
     this.terrain.clear();
     this.terrainDepth.clear();
     const corners = {
@@ -1090,31 +1193,115 @@ export class Stage {
     };
     const index = new BufferAttribute(mesh.indices, 1);
     // A deck of clouds is no surface. The pass that draws the air draws it.
-    for (const { start, count, center, radius } of look.cloudWorld ? [] : mesh.patches) {
-      const geometry = new BufferGeometry();
-      for (const [name, attribute] of Object.entries(corners))
-        geometry.setAttribute(name, attribute);
-      geometry.setIndex(index);
-      geometry.setDrawRange(start, count);
-      // three.js leaves a patch out of any view, a shadow's too, that misses this ball.
-      geometry.boundingSphere = new Sphere(new Vector3(...center), radius);
-      for (const [group, material] of [
-        [this.terrain, world.sea ? this.materials.shore : this.materials.terrain],
-        [this.terrainDepth, this.materials.terrainDepth],
-      ] as const) {
-        const patch = new Mesh(geometry, material);
-        patch.matrixAutoUpdate = false;
-        patch.name = 'ground';
-        group.add(patch);
-      }
+    const { terrain, smooth, blocks, dryLand, shore, surf, openSea, terrainDepth } = this.materials;
+    for (const [i, patch] of (look.cloudWorld ? [] : mesh.patches).entries()) {
+      const isBlocks = i >= GROUND_PATCHES;
+      const [x, , z] = patch.center;
+      const dry = world.sea ? dryLand : this.isCratered(x, z, patch.radius) ? terrain : smooth;
+      const [land, edge, near, deep] = patch.kinds ?? [patch.count, 0, 0, 0];
+      const ball = new Sphere(new Vector3(...patch.center), patch.radius);
+      const draw = (to: Group, name: string, material: Material, from: number, count: number) => {
+        if (count === 0) return;
+        const geometry = new BufferGeometry();
+        for (const [attribute, values] of Object.entries(corners))
+          geometry.setAttribute(attribute, values);
+        geometry.setIndex(index);
+        geometry.setDrawRange(patch.start + from, count);
+        // three.js leaves a patch out of any view, a shadow's too, that misses this ball.
+        geometry.boundingSphere = ball;
+        const part = new Mesh(geometry, material);
+        part.matrixAutoUpdate = false;
+        part.name = name;
+        part.userData.own = material;
+        to.add(part);
+      };
+      draw(this.terrain, 'ground', isBlocks ? blocks : dry, 0, land);
+      draw(this.terrain, 'ground', isBlocks ? blocks : shore, land, edge);
+      draw(this.terrain, 'open sea', surf, land + edge, near);
+      draw(this.terrain, 'open sea', openSea, land + edge + near, deep);
+      // Level water throws no shadow that anybody could see.
+      draw(this.terrainDepth, 'ground', terrainDepth, 0, land + edge);
     }
+    this.layPages(world);
     this.buildSpray(world);
     if (!look.cloudWorld)
       this.nearGround.setGround(
         mesh,
-        world.sea ? this.materials.nearShore : this.materials.nearTerrain,
+        world.sea
+          ? [this.materials.nearDryLand, this.materials.nearShore, this.materials.nearSea]
+          : this.materials.nearTerrain,
       );
     for (const town of this.towns) town.forget();
+  }
+
+  /**
+   * Keeps the skin of the land in pages, or lets each pixel work it out as before. With `isPatient`,
+   * every picture waits for all of its pages.
+   */
+  keepLand(isKept: boolean, isPatient = false): void {
+    if (!isKept) this.pages = null;
+    else {
+      this.pages ??= new GroundPages(this.renderer, this.shared, this.quality.pages);
+      this.pages.isPatient = isPatient;
+    }
+    if (!this.world) return;
+    this.fitGround(this.world);
+    this.layPages(this.world);
+  }
+
+  /** Gives the pages the ground that they show. */
+  private layPages(world: WorldData): void {
+    if (!this.pages || !isKeepable(world)) return;
+    const patches = this.terrain.children.slice(0, GROUND_PATCHES) as Mesh[];
+    this.pages.setGround(
+      world.mesh,
+      { radius: world.look.radius, distance: world.frame.distance },
+      patches.map(({ geometry }) => geometry),
+    );
+  }
+
+  /** Lets the ground read its pages, or work everything out for each pixel. */
+  private readPages(isPaged: boolean): void {
+    const { materials, nearGround } = this;
+    const kept = new Map<unknown, Material>([
+      [materials.terrain, materials.land],
+      [materials.smooth, materials.smoothLand],
+      [materials.nearTerrain, materials.nearLand],
+      [materials.nearSmooth, materials.nearSmoothLand],
+    ]);
+    const choose = (own: Material): Material => (isPaged && kept.get(own)) || own;
+    for (const patch of this.terrain.children as Mesh[])
+      patch.material = choose((patch.userData as { own: Material }).own);
+    if (this.nearMaterial) nearGround.mesh.material = choose(this.nearMaterial);
+  }
+
+  /**
+   * Builds into the programs of the ground only what this planet has. What is never used costs time
+   * as well: the graphics card keeps room for it at every pixel.
+   */
+  private fitGround({ look, vents }: WorldData): void {
+    const { smooth, nearSmooth, smoothLand, nearSmoothLand } = this.materials;
+    const smoothOnes = new Set<Material>([smooth, nearSmooth, smoothLand, nearSmoothLand]);
+    const all = [...Object.values(this.materials), ...Object.values(this.pages?.materials ?? {})];
+    for (const material of all) {
+      if (![TERRAIN_VERTEX, PAGE_VERTEX].includes(material.vertexShader)) continue;
+      const defines = { ...(material.defines as Record<string, number>) };
+      delete defines.CRATERS;
+      delete defines.VENTS;
+      if (craterNumbers(look).shares[0] > 0 && !smoothOnes.has(material)) defines.CRATERS = 1;
+      if (vents.length > 0) defines.VENTS = 1;
+      if (JSON.stringify(defines) === JSON.stringify(material.defines)) continue;
+      material.defines = defines;
+      // three.js keeps the program of every planet that has been here.
+      material.needsUpdate = true;
+    }
+  }
+
+  /** Whether a crater may reach the ground within so many meters of a place. */
+  private isCratered(x: number, z: number, meters: number): boolean {
+    // Far out, there is always one, and looking for it would take long.
+    if (meters > FARTHEST_SMOOTH || Math.hypot(x, z) > FARTHEST_SMOOTH) return true;
+    return this.craters!.reaches(directionFromSite(this.world!.frame, x, 0, z), meters);
   }
 
   /** Lays out where spray can fly up. */
@@ -1170,15 +1357,87 @@ export class Stage {
     };
   }
 
+  private landMaterial(defines: Record<string, number>): RawShaderMaterial {
+    return new RawShaderMaterial({
+      glslVersion: GLSL3,
+      vertexShader: TERRAIN_VERTEX,
+      fragmentShader: LAND_FRAGMENT,
+      uniforms: this.shared,
+      defines,
+    });
+  }
+
   /** Made once. three.js never forgets a material that is dropped without being disposed. */
   private createMaterials() {
     const glslVersion = GLSL3;
+    const puffs = (vertexShader: string): RawShaderMaterial =>
+      new RawShaderMaterial({
+        glslVersion,
+        vertexShader,
+        fragmentShader: SPRAY_FRAGMENT,
+        uniforms: this.shared,
+        transparent: true,
+        depthWrite: false,
+        blending: CustomBlending,
+        blendSrc: OneFactor,
+        blendDst: OneMinusSrcAlphaFactor,
+      });
     return {
       terrain: new RawShaderMaterial({
         glslVersion,
         vertexShader: TERRAIN_VERTEX,
         fragmentShader: TERRAIN_FRAGMENT,
         uniforms: this.shared,
+      }),
+      /** Ground that no crater reaches, on a planet that has some. */
+      smooth: new RawShaderMaterial({
+        glslVersion,
+        vertexShader: TERRAIN_VERTEX,
+        fragmentShader: TERRAIN_FRAGMENT,
+        uniforms: this.shared,
+      }),
+      nearSmooth: new RawShaderMaterial({
+        glslVersion,
+        vertexShader: TERRAIN_VERTEX,
+        fragmentShader: TERRAIN_FRAGMENT,
+        uniforms: this.shared,
+        defines: { FINE: 1 },
+      }),
+      /** The four from above, as they read their skin from pages. */
+      land: this.landMaterial({}),
+      smoothLand: this.landMaterial({}),
+      nearLand: this.landMaterial({ FINE: 1 }),
+      nearSmoothLand: this.landMaterial({ FINE: 1 }),
+      /** Fallen blocks, far from the eye. */
+      blocks: new RawShaderMaterial({
+        glslVersion,
+        vertexShader: TERRAIN_VERTEX,
+        fragmentShader: TERRAIN_FRAGMENT,
+        uniforms: this.shared,
+        defines: { BLOCK: 1 },
+      }),
+      /** Land at a sea that no wave reaches. */
+      dryLand: new RawShaderMaterial({
+        glslVersion,
+        vertexShader: TERRAIN_VERTEX,
+        fragmentShader: TERRAIN_FRAGMENT,
+        uniforms: this.shared,
+        defines: { DRY: 1 },
+      }),
+      /** Water that never shows its bed. `open-sea.ts` says what belongs to it. */
+      surf: new RawShaderMaterial({
+        glslVersion,
+        vertexShader: OPEN_SEA_VERTEX,
+        fragmentShader: OPEN_SEA_FRAGMENT,
+        uniforms: this.shared,
+      }),
+      /** Water in which no wave feels the ground. */
+      openSea: new RawShaderMaterial({
+        glslVersion,
+        vertexShader: OPEN_SEA_VERTEX,
+        fragmentShader: OPEN_SEA_FRAGMENT,
+        uniforms: this.shared,
+        defines: { DEEP: 1 },
       }),
       /** Ground with a sea. Worlds without one do not pay for it. */
       shore: new RawShaderMaterial({
@@ -1193,6 +1452,20 @@ export class Stage {
         glslVersion,
         vertexShader: TERRAIN_VERTEX,
         fragmentShader: TERRAIN_FRAGMENT,
+        uniforms: this.shared,
+        defines: { FINE: 1 },
+      }),
+      nearDryLand: new RawShaderMaterial({
+        glslVersion,
+        vertexShader: TERRAIN_VERTEX,
+        fragmentShader: TERRAIN_FRAGMENT,
+        uniforms: this.shared,
+        defines: { DRY: 1, FINE: 1 },
+      }),
+      nearSea: new RawShaderMaterial({
+        glslVersion,
+        vertexShader: OPEN_SEA_VERTEX,
+        fragmentShader: OPEN_SEA_FRAGMENT,
         uniforms: this.shared,
         defines: { FINE: 1 },
       }),
@@ -1257,17 +1530,8 @@ export class Stage {
         blendDstAlpha: OneFactor,
         side: DoubleSide,
       }),
-      spray: new RawShaderMaterial({
-        glslVersion,
-        vertexShader: SPRAY_VERTEX,
-        fragmentShader: SPRAY_FRAGMENT,
-        uniforms: this.shared,
-        transparent: true,
-        depthWrite: false,
-        blending: CustomBlending,
-        blendSrc: OneFactor,
-        blendDst: OneMinusSrcAlphaFactor,
-      }),
+      spray: puffs(SPRAY_VERTEX),
+      rimSpray: puffs(RIM_SPRAY_VERTEX),
       hidden: new RawShaderMaterial({ visible: false }),
     };
   }
@@ -1313,6 +1577,7 @@ export class Stage {
               least: LEAST_STEP,
             },
             this.quality.terrainSegments >= FINE_SEGMENTS ? SURF_STEP : undefined,
+            look.grain.pits,
           )
         : null,
     };
@@ -1371,8 +1636,38 @@ export class Stage {
     this.renderer.setPixelRatio(ratio);
     this.renderer.setSize(width, height, false);
     this.camera.aspect = width / height;
-    const w = Math.max(1, Math.floor(width * ratio));
-    const h = Math.max(1, Math.floor(height * ratio));
+    Object.assign(this.canvasSize, {
+      width: Math.max(1, Math.floor(width * ratio)),
+      height: Math.max(1, Math.floor(height * ratio)),
+      ratio,
+    });
+    this.makeRoom();
+  }
+
+  /**
+   * Draws pictures of this share of the canvas's width, and lets them add up to whole ones if it
+   * `gathers`. Without that, and at 1, every picture is complete by itself, as tools need it.
+   */
+  setScale(scale: number, gathers: boolean): void {
+    if (scale === this.scale && gathers === this.gathers) return;
+    this.scale = scale;
+    this.gathers = gathers;
+    if (!gathers) this.gathering.dispose();
+    this.makeRoom();
+  }
+
+  /** Whether more pictures of the same moment would still make it finer. See `render`. */
+  get isUnfinished(): boolean {
+    return this.gathers && this.gathering.isUnfinished;
+  }
+
+  /** Makes the images of all steps, as large as the pictures are now. */
+  private makeRoom(): void {
+    const { canvasSize, scale } = this;
+    if (this.gathers) this.gathering.resize(canvasSize.width, canvasSize.height);
+    const w = Math.max(1, Math.round(canvasSize.width * scale));
+    const h = Math.max(1, Math.round(canvasSize.height * scale));
+    if (this.sceneTarget?.width === w && this.sceneTarget.height === h) return;
     for (const target of [
       this.sceneTarget,
       this.airTarget,
@@ -1419,7 +1714,7 @@ export class Stage {
       this.downs.push(new WebGLRenderTarget(dw, dh, plain));
       this.ups.push(new WebGLRenderTarget(dw, dh, plain));
     }
-    this.shared.uPixelRatio!.value = ratio;
+    this.shared.uPixelRatio!.value = (canvasSize.ratio * w) / canvasSize.width;
     // `tools/cost.ts` and debuggers of graphics cards tell the passes apart by these names.
     for (const [name, targets] of Object.entries({
       scene: [this.sceneTarget],
@@ -1538,7 +1833,10 @@ export class Stage {
     // From above, a layer of lit haze lies over the land. The eye closes until it sees through, and
     // tells apart what little is left of light and shade. From orbit the layer is only a thin rim.
     const { gas, haze } = look;
-    const layer = haze.extinction[1] * haze.scaleHeight + gas.extinction[1] * gas.scaleHeight;
+    // Below a floating town lie bright clouds and no land, through air that is clearer than elsewhere.
+    const layer =
+      (haze.extinction[1] * haze.scaleHeight + gas.extinction[1] * gas.scaleHeight) *
+      (look.cloudWorld ? CLEAR_AIR.share : 1);
     const veil =
       this.daylight *
       Math.min(
@@ -1586,7 +1884,7 @@ export class Stage {
         lerp(60, 3, byDay),
       ),
     );
-    this.upMaterial.uniforms.uSpread!.value = lerp(0.74, 0.6, Math.exp(-900 * mist));
+    this.glowSpread = lerp(0.74, 0.6, Math.exp(-900 * mist));
     (develop.uShade!.value as Vector3).copy(
       star ? vector(shadeBeside(star.color, this.daylight)) : new Vector3(1, 1, 1),
     );
@@ -1654,10 +1952,13 @@ export class Stage {
     shared.uAfloat!.value = flotilla?.turn ?? ASHORE;
     shared.uDecks!.value = flotilla?.decks ?? NO_DECKS;
     shared.uLay!.value = flotilla?.shelter.texture ?? this.layTexture;
+    this.rimSpray.visible = flotilla !== null;
     if (!flotilla) return;
+    this.rimSpray.geometry = flotilla.spray.geometry;
     flotilla.ride(this.airOver(town).water?.moment ?? null);
     shared.uRide!.value = flotilla.planes;
     shared.uRafts!.value = flotilla.cells;
+    shared.uSinking!.value = flotilla.sinking;
     this.renderer.initTexture(flotilla.shelter.texture);
   }
 
@@ -1666,7 +1967,7 @@ export class Stage {
     const { flotilla } = this.town;
     if (!flotilla || !this.world) return eye;
     flotilla.ride(this.airOver(this.town).water?.moment ?? null);
-    const position = flotilla.aboard(eye.position);
+    const position = flotilla.aboard(eye);
     return { ...eye, position, target: eye.target.clone().add(position).sub(eye.position) };
   }
 
@@ -1675,11 +1976,18 @@ export class Stage {
     const { texture, haze, water, clouds, depth } = this.airOver(town);
     const { cloud, low } = this.world!.look;
     const wet = wetStorm(this.world!.look, depth);
+    // Heights count from the mean ground. Above a deep sea that covers it, clouds would hang so low
+    // that they look like boards, so they rise with the place where the town stands.
+    const ground =
+      this.world!.look.floatHeight > 0
+        ? 0
+        : -this.shared.uCenter!.value.y - this.shared.uRadius!.value;
+    const lift = Math.max(0, ground - 0.25 * cloud.base);
     (this.shared.uCloud!.value as Vector4).set(
       clouds.coverage,
       clouds.opticalDepth / Math.max((cloud.top - cloud.base) * 0.62, 1),
-      cloud.base,
-      cloud.top,
+      cloud.base + lift,
+      cloud.top + lift,
     );
     this.shared.uFairClouds!.value = clouds.fair;
     (this.shared.uLow!.value as Vector4).set(
@@ -1703,13 +2011,16 @@ export class Stage {
   }
 
   /** Tells the shaders around which stones the surf foams. */
-  private findShoreStones(town: Town, eye: Vector3): void {
+  private findShoreStones(town: Town, { position, hand }: EyePose): void {
     const { lay, sea } = this.world!;
     const { uStone, uStones } = this.shared;
     // From farther away, that foam is narrower than a pixel.
-    const near = sea && lay && eye.length() < 1500;
+    const near =
+      sea && lay && (hand ? hand.size / this.sceneTarget!.height < 0.55 : position.length() < 1500);
+    // A free eye stands far beside the stones that it looks at.
+    const from = hand ? { x: hand.focus.x, y: hand.size / 2, z: hand.focus.z } : position;
     uStones!.value = near
-      ? pickStones(town.shoreStones(lay), eye, uStone!.value as Float32Array)
+      ? pickStones(town.shoreStones(lay), from, uStone!.value as Float32Array)
       : 0;
   }
 
@@ -1723,45 +2034,40 @@ export class Stage {
   }
 
   /** Lays the finer mesh around the eye, or takes it away where nobody would see it. */
-  private layNearGround({ position, target }: EyePose, isLow: boolean): void {
+  private layNearGround({ x, z, half }: NearPatch, isNear: boolean): void {
     const { nearGround } = this;
     const area = this.shared.uNearGround!.value as Vector4;
-    const [x, z] = nearMiddle(position, target);
-    if (!isLow || this.world!.look.cloudWorld || !nearGround.reaches(x, z)) {
+    const [wide, step] = [half * NEAR_MESH, (half / NEAR_HALF) * this.quality.nearStep];
+    const isFiner = isNear && step < COARSEST_NEAR_STEP;
+    if (!isFiner || this.world!.look.cloudWorld || !nearGround.reaches(x, z, wide)) {
       nearGround.hide();
       area.w = 0;
       return;
     }
-    nearGround.show(x, z);
-    area.set(x, z, NEAR_HALF * 0.8, this.quality.nearStep);
+    nearGround.show(x, z, wide);
+    area.set(x, z, wide, step);
+    const fits = `${x} ${z} ${wide}`;
+    if (this.nearFits === fits) return;
+    this.nearFits = fits;
+    const { nearShore, nearSmooth, nearTerrain } = this.materials;
+    if (this.world!.sea) this.nearMaterial = nearShore;
+    else this.nearMaterial = this.isCratered(x, z, wide * Math.SQRT2) ? nearTerrain : nearSmooth;
   }
 
-  /** By day, the shade on the clouds shows from orbit where a floating settlement is. */
-  private shadeDeck({ reach }: Town, eye: EyePose): void {
-    const { shared } = this;
-    const { look } = this.world!;
-    const sine = this.starDirection.y;
-    const shade = shared.uDeckShade!.value as Vector4;
-    if (!look.cloudWorld || !look.star || reach <= 0 || sine <= 0.05) {
-      shade.w = 0;
-      return;
-    }
-    const fall = look.floatHeight / Math.max(sine, 0.2);
-    const foot = eye.position.length() / (shared.uPixelsPerRadian!.value as number);
-    const radius = Math.max(reach * 0.9, foot * 3.2 * (shared.uPixelRatio!.value as number));
-    shade.set(
-      this.starDirection.x * -fall,
-      this.starDirection.y * -fall,
-      this.starDirection.z * -fall,
-      radius * smoothstep(0.05, 0.2, sine),
-    );
+  /** Finds out where the clouds over a town shade the ground. Things below them read it. */
+  private shadeUnder(town: Town): void {
+    let shade = this.shades.get(town);
+    if (!shade) this.shades.set(town, (shade = new CloudShade()));
+    this.shared.uCloudShade!.value = shade.target.texture;
+    shade.update(this.shared, (target) => this.draw(this.shadeMaterial, target));
   }
 
   /**
    * Draws a frame. With a split, the settlement stands on the left of the border and the other
-   * one on the right, on the same ground and under the same sky.
+   * one on the right, on the same ground and under the same sky. `rests` says that nothing at all
+   * has changed since the last picture, so that this one only adds to it.
    */
-  render(pose: EyePose, split: Split | null = null): void {
+  render(pose: EyePose, split: Split | null = null, rests = false): void {
     if (!this.world || !this.sceneTarget) return;
     const eye = this.aboard(pose);
     const { renderer, camera, shared } = this;
@@ -1789,7 +2095,7 @@ export class Stage {
       this.float(town);
       if (near) town.prepare(this.world, eye, ground);
     }
-    this.layNearGround(eye, near && eye.position.y - ground < NEAR_GROUND_BELOW);
+    this.layNearGround(nearPatch(eye, ground), near);
     const ahead = eye.target.clone().sub(eye.position).setY(0).normalize();
     const { x, z } = this.starDirection;
     this.adapt(
@@ -1804,16 +2110,36 @@ export class Stage {
     camera.lookAt(eye.target);
     camera.fov = eye.fieldOfView;
     // From far outside, the nearest thing is the world itself, and depth has to tell its hills apart.
+    // A free eye stands farther away from the same things, so it needs more of that depth.
     camera.near = Math.max(
-      clamp(eye.clearance * 0.06, 0.06, 4000),
+      clamp(eye.clearance * (eye.hand ? 0.25 : 0.06), 0.06, 4000),
       (away - 1.6 * look.radius) * 0.5,
     );
     camera.far = eye.position.length() + look.radius * 4;
     camera.updateProjectionMatrix();
     camera.projectionMatrix.elements[8]! += eye.shift[0] * 2;
     camera.projectionMatrix.elements[9]! += eye.shift[1] * 2;
-    camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
     camera.updateMatrixWorld();
+    // Two towns on one ground would need two sets of pages.
+    const isPaged = this.pages !== null && near && parts.length === 1 && isKeepable(this.world);
+    const isWhole = !isPaged || this.pages!.prepare(camera, perRadian / this.scale, this.town);
+    this.readPages(isPaged);
+    if (!isWhole) this.onChange();
+    const { gathering, gathers } = this;
+    const sight = {
+      toClip: new Matrix4()
+        .extractRotation(camera.matrixWorld)
+        .invert()
+        .premultiply(camera.projectionMatrix),
+      // On a raft, what is near rises and falls with the eye.
+      eye: (this.town.flotilla ? pose : eye).position,
+    };
+    if (gathers) {
+      const { x, y } = gathering.shift(this.scale, rests && isWhole);
+      camera.projectionMatrix.elements[8]! -= (2 * x) / width;
+      camera.projectionMatrix.elements[9]! -= (2 * y) / height;
+    }
+    camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
 
     (shared.uEye!.value as Vector3).copy(camera.position);
     const rotation = new Matrix4().extractRotation(camera.matrixWorld);
@@ -1856,29 +2182,31 @@ export class Stage {
     this.spray.visible =
       this.spray.geometry.instanceCount > 0 &&
       this.spray.geometry.instanceCount < Infinity &&
-      camera.position.length() < 2500;
+      (eye.hand ? eye.hand.size / height < 1 : camera.position.length() < 2500);
     this.solids.visible = near;
     this.lines.visible = near;
 
     // Two towns share every image, each in its own part. The later steps look a little over the
     // border, so all parts of one image are finished before the next one begins.
-    const each = (target: WebGLRenderTarget, step: () => void): void => {
+    const each = (target: WebGLRenderTarget, step: (town: Town) => void): void => {
       for (const { town, from, to } of parts) {
         const left = Math.round(from * target.width);
         target.scissorTest = parts.length > 1;
         target.scissor.set(left, 0, Math.round(to * target.width) - left, target.height);
         town.hold();
         this.breathe(town);
+        if (this.world?.sea) this.mirroredSky.prepare(renderer);
         this.float(town);
-        this.findShoreStones(town, camera.position);
-        this.shadeDeck(town, eye);
-        step();
+        this.findShoreStones(town, eye);
+        this.shadeUnder(town);
+        step(town);
       }
     };
 
     each(this.sceneTarget, () => {
       if (near)
-        for (const { town } of parts) if (town.solids.visible) town.choose(camera, perRadian);
+        for (const { town } of parts)
+          if (town.solids.visible) town.choose(camera, perRadian / this.scale);
       renderer.setRenderTarget(this.sceneTarget);
       renderer.setClearColor(0x000000, 0);
       renderer.clear(true, true, false);
@@ -1959,13 +2287,26 @@ export class Stage {
       u.uImage!.value = this.downs[i]!.texture;
       u.uBelow!.value = below.texture;
       (u.uTexel!.value as Vector2).set(1 / below.width, 1 / below.height);
+      // The finest level of a small picture is coarser. It stands for those that are left out, or
+      // the glow would be wider than in a whole picture.
+      const levels = i === 0 ? 1 - Math.log2(this.scale) : 1;
+      (u.uSpread!.value as Vector2).set(this.glowSpread ** levels, 0.8 ** levels);
       this.draw(this.upMaterial, this.ups[i]!);
       below = this.ups[i]!;
     }
     this.developMaterial.uniforms.uImage!.value = image.texture;
     this.developMaterial.uniforms.uGlowImage!.value = below.texture;
     this.draw(this.developMaterial, this.developed);
-    this.finishMaterial.uniforms.uImage!.value = this.developed!.texture;
+    const { eyes, scene } = this;
+    let seen = this.developed!.texture;
+    if (eyes.isOpen)
+      seen = eyes.draw({ scene, camera, image: seen, each }, (pass, to) => this.draw(pass, to));
+    if (gathers) {
+      this.draw(this.gatherMaterial, gathering.prepare(seen, sight, this.scale));
+      this.draw(this.sharpenMaterial, null);
+      return;
+    }
+    this.finishMaterial.uniforms.uImage!.value = seen;
     (this.finishMaterial.uniforms.uTexel!.value as Vector2).set(1 / width, 1 / height);
     this.draw(this.finishMaterial, null);
   }
