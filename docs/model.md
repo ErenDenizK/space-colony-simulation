@@ -617,7 +617,7 @@ The table shows, for each planet, how many colonies survive, their size, their c
 [smog-cools]: https://ntrs.nasa.gov/citations/19920059300
 [pluto-haze]: https://arxiv.org/abs/1702.07771
 [pluto-air]: https://arxiv.org/abs/1704.01511
-[kilopower]: https://ntrs.nasa.gov/citations/20180005431
+[kilopower]: https://ntrs.nasa.gov/citations/20180004431
 [vega]: https://www.osti.gov/etdeweb/biblio/5086756
 [dose]: https://www.michaeleisen.org/blog/wp-content/uploads/2013/12/Science-2013-Hassler-science.1244797.pdf
 [swri]: https://www.swri.org/newsroom/press-releases/swri-scientists-publish-first-radiation-measurements-the-surface-of-mars

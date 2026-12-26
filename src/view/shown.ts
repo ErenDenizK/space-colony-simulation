@@ -294,6 +294,8 @@ export class ShownColony {
   /** Where the wind comes from, as an angle around y. */
   /** Ways from the watch to houses that were looked for already. */
   private readonly bends = new Map<number, Bend | null>();
+  /** What stood on the day that was asked about last. */
+  private stood: { day: number; things: readonly Answering[] } = { day: NaN, things: [] };
   private readonly windward: number;
   /** Size of the heap of soil on any day. */
   private readonly growth: (day: number) => number;
@@ -536,7 +538,9 @@ export class ShownColony {
   /** Whether people have taken something apart, or begun to carry its wreck away. */
   private isTakenApart(structure: number | null): boolean {
     if (this.marks.endOf(structure, this.day)?.ending === 'taken apart') return true;
-    return structure !== null && leftOfWreck(this.state.structures[structure]!, this.day) < 1;
+    // Two futures ask each other, and one of them may never build what stands in the other.
+    const own = structure === null ? undefined : this.state.structures[structure];
+    return own !== undefined && leftOfWreck(own, this.day) < 1;
   }
 
   /** Whether people have taken the house apart that the descent ends at. */
@@ -1178,12 +1182,7 @@ export class ShownColony {
 
   /** Everything that a visitor can ask about just now, where it is drawn. */
   answering(): Answering[] {
-    const { plan, day } = this;
     const things: Answering[] = [];
-    const box = ({ kind, variant, scale }: Placement, high?: number): Answering['size'] => {
-      const { width, height, depth } = objectModel(kind, variant);
-      return [width * scale, high ?? height * scale, depth * scale];
-    };
     for (const walker of this.outside) {
       const { person, errand, homeward } = walker;
       if (person < 0) continue;
@@ -1197,6 +1196,17 @@ export class ShownColony {
       const asked = { kind: 'sitters', people: all } as const;
       things.push({ ...placeOf(sitter), asked, size: box(sitter) });
     });
+    return [...things, ...this.standing];
+  }
+
+  /**
+   * The part of it that only changes with the day. A mouse that moves over a large town asks many
+   * times a second, and looking at thousands of placements each time took longer than a picture.
+   */
+  private get standing(): readonly Answering[] {
+    const { plan, day } = this;
+    if (this.stood.day === day) return this.stood.things;
+    const things: Answering[] = [];
     let stones = 0;
     for (const [row, placement] of plan.placements.entries()) {
       const isStone = placement.kind === 'stone' || placement.kind === 'name-plate';
@@ -1225,6 +1235,7 @@ export class ShownColony {
         size: [2 * halfWidth, 0.2, kind === 'soot' ? halfDepth : 2 * halfDepth],
       });
     }
+    this.stood = { day, things };
     return things;
   }
 
@@ -1431,4 +1442,10 @@ export class ShownColony {
     }
     return last?.person ?? null;
   }
+}
+
+/** Width, height, and depth of an object, in meters. `high` is what is left of its height. */
+function box({ kind, variant, scale }: Placement, high?: number): Answering['size'] {
+  const { width, height, depth } = objectModel(kind, variant);
+  return [width * scale, high ?? height * scale, depth * scale];
 }

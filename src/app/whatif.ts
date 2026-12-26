@@ -72,6 +72,8 @@ class Row {
   readonly node: HTMLElement;
   private readonly picture = svg('svg', { width: WIDTH, role: 'img' });
   private readonly count = make('span', { class: 'lucks-count' });
+  /** The years at both ends of the line. Only a face with room for them shows them. */
+  private readonly ends = make('span', { class: 'lucks-ends' });
   private readonly label: string;
 
   constructor(label: string) {
@@ -82,6 +84,7 @@ class Row {
       make('span', { text: label }),
       this.picture as unknown as HTMLElement,
       this.count,
+      this.ends,
     );
   }
 
@@ -115,6 +118,10 @@ class Row {
     );
     this.picture.setAttribute('aria-label', `${this.label}: ${alive} of ${fates.length} hold on.`);
     this.count.textContent = String(alive);
+    this.count.dataset['of'] = String(fates.length);
+    this.ends.replaceChildren(
+      ...[from, to].map((day) => make('span', { text: `${Math.floor(day / DAYS_PER_YEAR)}` })),
+    );
   }
 }
 
@@ -149,7 +156,7 @@ export class Answer {
       this.verdict,
       make(
         'p',
-        {},
+        { class: 'leave' },
         make('button', {
           class: 'link',
           text: 'Leave it as it was',
@@ -176,9 +183,19 @@ export class Answer {
     const { trials, question } = this;
     const year = yearAsked(question);
     const done = trials.length >= LUCKS;
-    this.words.textContent = done
-      ? `Twenty other lucks from year ${year} on${this.onlyLuck ? '' : ', each lived twice'}. A dot is a colony, at the year of its end. The bright ones hold on.`
-      : `Living through twenty other lucks from year ${year} on. ${trials.length} are done.`;
+    const dots = `A dot is a colony, at the year of its end.${done ? ' The bright ones hold on.' : ''}`;
+    this.words.replaceChildren(
+      done
+        ? `Twenty other lucks from year ${year} on${this.onlyLuck ? '' : ', each lived twice'}. ${dots}`
+        : `Living through twenty other lucks from year ${year} on.`,
+      done ? '' : make('span', { class: 'meaning', text: ` ${dots}` }),
+      done
+        ? ''
+        : make('span', {
+            class: 'progress',
+            text: ` ${trials.length} ${trials.length === 1 ? 'is' : 'are'} done.`,
+          }),
+    );
     this.rows.at(-1)!.show(
       trials.map((trial) => (this.onlyLuck ? trial.was : trial.now)),
       question.day,

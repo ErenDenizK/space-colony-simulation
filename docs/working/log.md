@@ -36,6 +36,33 @@ An entry is a few lines: what happened, why, and what it cost or saved. Name the
 - **The name of a row turned a table around.** "Corners alone: 12.3" was a gain without pixels, and it was read as the price of corners. A row should say in its own name what was left out.
 - **A test went in before it had run.** It was stopped for lack of time, committed, and turned out to fail. The fault was in the test, but nobody could know.
 
+## 2026-12-26: Five finished pieces, and one page
+
+- **Faults lived where the pieces met.** Each piece had been polished and judged alone. A careless visitor, 60 seconds of random clicks on the whole, found within minutes what no judge of one piece could see: a card over an open window, a tray with nothing in it, and a crash with two futures side by side. The crash was older than the interface: one future was asked about a building that only the other one builds. Run the careless visitor after every merge, and not only at the end.
+- **A test with a stopwatch measured the neighbors.** "The globe takes less than 30 ms" failed while eight helpers shared four cores. It now measures against some work that is always the same.
+- **Merging each piece early was cheaper than merging all of them late.** The first versions went in while their makers were still mending. What came later were small steps, and each conflict was fresh in mind.
+
+## 2026-12-26: One island of glass
+
+- **Blurred glass and its own edge ended on different pixels.** The blur behind an element is cut to whole pixels, and its painted edge is not. In motion, a dark line flickered beside the glass that no still picture showed. Both now end on whole pixels.
+- **A dry run of the merge found what no picture could.** The free camera and sixty readings were being built elsewhere. A trial merge, thrown away afterward, showed a pane that followed its house out of the window, and units that ran into the curves.
+- **Pictures looked right, and the page took 15 ms for each.** Every key asked for the same list of tools. The studio moves the clock by hand, so it never notices. Run a face once on its own clock, and count what it costs and what it writes while nothing moves.
+
+## 2026-12-26: A window that stuck to the mouse
+
+- **A test that clicks politely found nothing.** A quick hand is out of a small window before its first movement arrives, so the window never heard that it was let go, and from then on it followed a mouse that held nothing. One long throw in the running page showed it, and with it two more faults: Space pressed the key by which somebody had pulled, and Enter did nothing after a pull. Use a piece carelessly before calling it done.
+- **Two pieces that are finished apart have to be tried together.** The new glass looks after every word by itself, and so do the rows of the readings. A trial merge, filmed and then undone, showed in a minute where both did the same work.
+
+## 2026-12-26: A judge who saw the stage and not the play
+
+- **A photograph behind the page looked like a fault of the page.** Films without `--real` keep one photograph of the land while the eye turns. A reviewer saw a card that ran away from its house, and corners around nobody, because the photograph has no people on the bench. Six pictures of 640 by 400, drawn for real, settled both in five minutes. Film whatever moves with the land in a small window with `--real`, or say what stands still.
+- **One wrong number was invisible and looked like a matter of taste.** A distance read from an element that had just left the page was `NaN`, and the browser ignores that in a style without a word. The name simply did not travel, and it could have passed for a dull animation.
+
+## 2026-12-26: A planet as large as a thumbnail
+
+- **The first run of code is another program.** Drawing a globe took 8 ms, but 40 ms the first time in a page, and a third less work hardly changed that. The browser had not translated the code yet. Measure the first run on its own, in a new page. What helped was to cut the work into two steps.
+- **On a busy machine, the clock on the wall says nothing.** At a load of 17 on four cores, the same work took between 100 and 200 ms. The time that the thread itself was running was 47 to 54 ms (`process.threadCpuUsage` in Node; in a page, `Performance.enable` with `threadTicks`).
+
 ## 2026-12-26: Where people tread
 
 - **A page hung because of one rounded sum.** A loop ran up to a height that a sum had passed by the last digit, divided by zero, and never ended. The tests used simple boxes, and only the real meshes had such heights. Rules about homes now run over all homes.
@@ -99,6 +126,12 @@ An entry is a few lines: what happened, why, and what it cost or saved. Name the
 ## 2026-12-26: Programs that nobody compiled
 
 - **The first run of a check found a fault that nobody was looking for.** `npm run shaders` was written because merges had broken the ground of every sea world three times in one night. On its first run, the eye for warmth had no ground on any world without lava: it asked for the vents, which are only built in where there are some. Text checks had passed, because they never looked at the programs of the eyes.
+
+## 2026-12-26: The strip of lights at any size
+
+- **The measurement was fine while every window was dark.** A table of colors was read with fractions as an index, so all warm light vanished, and the strip met its budget all the same. Only comparing pictures with the version before showed it. Whoever measures speed has to compare the result in the same go.
+- **Two large towns made one jump.** Whether somebody had jumped through time was decided by the changes of both futures together. With two towns of 5,000, ordinary play counted as a jump several times and cost 15 ms instead of 1. Ask of each limit what happens when there are two of the thing.
+- **`npx vite` in a linked worktree writes into the cache of the main checkout,** because `node_modules` is a link. Use the studio, which has a cache of its own, or set `cacheDir`.
 
 ## 2026-12-25: A colony that lives by the calendar
 

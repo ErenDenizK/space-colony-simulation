@@ -33,12 +33,13 @@ interface Whirl {
 const WIDTH = 1024;
 const HEIGHT = 512;
 
-export function buildCloudMap(
-  look: Look,
-  parameters: PlanetParameters,
-  frame: SiteFrame,
-): CloudMap | null {
-  if (look.cloud.coverage <= 0.01) return null;
+/**
+ * How early clouds form at a place, in no unit: only the order of places counts. `finest` leaves out
+ * swirls that are smaller than this, in radii of the planet, for pictures that could not show them.
+ */
+export type CloudField = (latitude: number, longitude: number, finest?: number) => number;
+
+export function cloudFieldOf(look: Look, parameters: PlanetParameters): CloudField {
   const random = new RandomStream(look.key, 'clouds');
   const noise = new Noise(look.key, 'cloud-field');
   const bend = new Noise(look.key, 'cloud-bend');
@@ -60,54 +61,67 @@ export function buildCloudMap(
     });
   }
 
+  return (latitude, longitude, finest = 0) => {
+    const flat = Math.cos(latitude);
+    let x = flat * Math.cos(longitude);
+    let y = Math.sin(latitude);
+    let z = flat * Math.sin(longitude);
+    const pole = y;
+    let core = 0;
+    for (const w of whirls) {
+      const near = x * w.x + y * w.y + z * w.z;
+      const away = 2 * (1 - near); // squared distance on the unit sphere
+      const size = w.radius * w.radius;
+      if (away > size * 5) continue;
+      const pull = Math.exp(-away / size);
+      const angle = w.twist * pull;
+      const s = Math.sin(angle);
+      const c = Math.cos(angle);
+      // Rotate around the middle of the storm (Rodrigues).
+      const k = near * (1 - c);
+      const nx = x * c + (w.y * z - w.z * y) * s + w.x * k;
+      const ny = y * c + (w.z * x - w.x * z) * s + w.y * k;
+      const nz = z * c + (w.x * y - w.y * x) * s + w.z * k;
+      x = nx;
+      y = ny;
+      z = nz;
+      core += 0.3 * pull * smoothstep(0, 0.12, away / size);
+    }
+    const bx = bend.value(x * 2.1, y * 2.1 * stretch, z * 2.1);
+    const bz = bend.value(x * 2.1 + 31, y * 2.1 * stretch, z * 2.1 + 17);
+    const px = x + bx * 0.28;
+    const py = y * stretch + bz * 0.1;
+    const pz = z + bz * 0.28;
+    let value = noise.value(px * 2.3, py * 2.3, pz * 2.3);
+    value += 0.55 * noise.value(px * 5.1 + 9, py * 5.1, pz * 5.1);
+    value += 0.34 * noise.value(px * 11.3, py * 11.3 + 5, pz * 11.3);
+    if (finest < 1 / 24) value += 0.2 * noise.value(px * 24, py * 24, pz * 24 + 3);
+    if (finest < 1 / 51) value += 0.11 * noise.value(px * 51 + 2, py * 51, pz * 51);
+    value += core;
+    if (locked) value += 0.75 * smoothstep(-0.1, 0.95, pole);
+    else value += 0.16 * Math.cos(latitude * 6) * smoothstep(0.1, 1, spin);
+    return value;
+  };
+}
+
+export function buildCloudMap(
+  look: Look,
+  parameters: PlanetParameters,
+  frame: SiteFrame,
+): CloudMap | null {
+  if (look.cloud.coverage <= 0.01) return null;
+  const field = cloudFieldOf(look, parameters);
   const raw = new Float32Array(WIDTH * HEIGHT);
   for (let row = 0; row < HEIGHT; row += 1) {
     const latitude = ((row + 0.5) / HEIGHT - 0.5) * Math.PI;
-    const flat = Math.cos(latitude);
     for (let column = 0; column < WIDTH; column += 1) {
       const longitude = ((column + 0.5) / WIDTH - 0.5) * Math.PI * 2;
-      let x = flat * Math.cos(longitude);
-      let y = Math.sin(latitude);
-      let z = flat * Math.sin(longitude);
-      const pole = y;
-      let core = 0;
-      for (const w of whirls) {
-        const near = x * w.x + y * w.y + z * w.z;
-        const away = 2 * (1 - near); // squared distance on the unit sphere
-        const size = w.radius * w.radius;
-        if (away > size * 5) continue;
-        const pull = Math.exp(-away / size);
-        const angle = w.twist * pull;
-        const s = Math.sin(angle);
-        const c = Math.cos(angle);
-        // Rotate around the middle of the storm (Rodrigues).
-        const k = near * (1 - c);
-        const nx = x * c + (w.y * z - w.z * y) * s + w.x * k;
-        const ny = y * c + (w.z * x - w.x * z) * s + w.y * k;
-        const nz = z * c + (w.x * y - w.y * x) * s + w.z * k;
-        x = nx;
-        y = ny;
-        z = nz;
-        core += 0.3 * pull * smoothstep(0, 0.12, away / size);
-      }
-      const bx = bend.value(x * 2.1, y * 2.1 * stretch, z * 2.1);
-      const bz = bend.value(x * 2.1 + 31, y * 2.1 * stretch, z * 2.1 + 17);
-      const px = x + bx * 0.28;
-      const py = y * stretch + bz * 0.1;
-      const pz = z + bz * 0.28;
-      let value = noise.value(px * 2.3, py * 2.3, pz * 2.3);
-      value += 0.55 * noise.value(px * 5.1 + 9, py * 5.1, pz * 5.1);
-      value += 0.34 * noise.value(px * 11.3, py * 11.3 + 5, pz * 11.3);
-      value += 0.2 * noise.value(px * 24, py * 24, pz * 24 + 3);
-      value += 0.11 * noise.value(px * 51 + 2, py * 51, pz * 51);
-      value += core;
-      if (locked) value += 0.75 * smoothstep(-0.1, 0.95, pole);
-      else value += 0.16 * Math.cos(latitude * 6) * smoothstep(0.1, 1, spin);
-      raw[row * WIDTH + column] = value;
+      raw[row * WIDTH + column] = field(latitude, longitude);
     }
   }
   const data = spreadEvenly(raw);
-  return { width: WIDTH, height: HEIGHT, data, turn: chooseTurn(data, look, frame, locked) };
+  const turn = chooseTurn(data, look, frame, parameters.tidallyLocked);
+  return { width: WIDTH, height: HEIGHT, data, turn };
 }
 
 /** Replaces values by their rank over the sphere, so that a threshold is a share of the sky. */

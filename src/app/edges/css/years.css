@@ -1,0 +1,201 @@
+/* Time */
+
+.years {
+  touch-action: none;
+}
+
+.years > .keys {
+  position: absolute;
+  bottom: 1px;
+  left: 1px;
+  display: flex;
+}
+
+/* On a narrow window, it unfolds over the keys beside it. */
+.piece:has(> .years.open) {
+  z-index: 4;
+}
+
+/* One row of words beside the keys. It says the day that is shown, or the one that is pointed at. */
+.years > .year,
+.years > .told {
+  position: absolute;
+  bottom: 0;
+  height: 30px;
+  line-height: 30px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.years > .year {
+  left: 98px;
+  color: var(--quiet);
+}
+
+.years b {
+  font-weight: 640;
+  color: var(--text);
+}
+
+.years > .told {
+  left: 158px;
+  width: calc(var(--open-width) - 158px - 14px);
+  display: flex;
+  align-items: center;
+  line-height: 14px;
+  white-space: normal;
+  text-wrap: balance;
+  color: var(--text);
+}
+
+.years > .told.long {
+  translate: 0 -2px;
+}
+
+/* ---------------------------------------------------------------------------------------------- */
+/* Keys */
+
+/* One key, and the sign of what it does next: go on, stop, or begin once more. */
+.play > svg {
+  display: none;
+}
+
+.years:not(.playing, .at-end) .play > svg:nth-of-type(1),
+.playing .play > svg:nth-of-type(2),
+.at-end .play > svg:nth-of-type(3) {
+  display: block;
+}
+
+.play > svg:nth-of-type(1) {
+  fill: currentColor;
+}
+
+.play > svg:nth-of-type(2) {
+  stroke-width: 2.2;
+}
+
+.play {
+  color: var(--text);
+}
+
+.speeds {
+  display: flex;
+}
+
+.key.speed {
+  min-width: 11px;
+  width: 11px;
+  border-radius: 6px;
+  color: rgb(255 255 255 / 0.5);
+}
+
+.key.speed svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.key.speed.on {
+  color: var(--text);
+}
+
+.key.speed:hover {
+  color: var(--text);
+}
+
+.key.watch svg {
+  stroke-width: 1.4;
+}
+
+/* The line is drawn by strip.ts. This is only for the keyboard and for whoever listens. */
+.edges .years input[type='range'] {
+  position: absolute;
+  right: 14px;
+  bottom: 0;
+  width: 116px;
+  height: 30px;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.years:has(input:focus-visible) .point {
+  fill: var(--lit);
+}
+
+/* ---------------------------------------------------------------------------------------------- */
+/* The line and its lights */
+
+.strip {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.strip > canvas {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  transform-origin: 0 100%;
+}
+
+.strip > svg {
+  position: absolute;
+  top: 0;
+  left: 0;
+  overflow: visible;
+}
+
+.strip > span {
+  position: absolute;
+  top: 0;
+  left: 0;
+  color: var(--quiet);
+  white-space: nowrap;
+}
+
+.strip rect {
+  rx: 1px;
+}
+
+/* Once the lights are there, what has been lived steps back under them. */
+.strip > svg > :is(.lived, .known) {
+  opacity: calc(1 - 0.4 * var(--bloom));
+}
+
+/* On the short line, the moments would only be thorns. They come with the lights. */
+.strip :is(.marks, .fork) {
+  opacity: var(--bloom);
+}
+
+.strip .future {
+  fill: rgb(255 255 255 / 0.32);
+}
+
+.strip .known {
+  fill: rgb(255 255 255 / 0.5);
+}
+
+.strip :is(.lived, .marks, .point) {
+  fill: #fff;
+}
+
+.strip .aim {
+  fill: rgb(255 255 255 / 0.5);
+}
+
+.strip .one {
+  fill: #fff;
+}
+
+.strip .fork {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}

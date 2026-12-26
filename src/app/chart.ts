@@ -159,6 +159,12 @@ export class Chart {
     this.node.hidden = true;
   }
 
+  /** While years pass, the remarks change every second. A screen reader reads them once time stands. */
+  hush(isHushed: boolean): void {
+    const live = isHushed ? 'off' : 'polite';
+    if (this.words.ariaLive !== live) this.words.ariaLive = live;
+  }
+
   /** Shows a picture of the system, or nothing in orbit and below. Sizes are in pixels. */
   show(
     chart: SystemChart | null,
@@ -167,7 +173,8 @@ export class Chart {
     height: number,
     room: Room,
   ): void {
-    this.node.hidden = chart === null;
+    // A page at rest stays untouched, although the picture goes on.
+    if (this.node.hidden !== (chart === null)) this.node.hidden = chart === null;
     if (!chart) return;
     const { way } = chart;
     const path = (lines: readonly OnCanvas[][]): string =>
