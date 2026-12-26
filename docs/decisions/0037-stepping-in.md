@@ -15,7 +15,7 @@ Stepping in exists to understand why a colony holds on or perishes. It is not a 
 - **Only what reaches a colony from outside, or simply happens to it, is a command.** What its people decide stays theirs. A mode in which a visitor decides for them can come later: it would add its own entries to the experiment and take nothing away from these.
 - **A command is a question of "What if" with a button.** `commandsAt` in `src/core/colony/commands.ts` returns questions, so two futures, twenty lucks, the report, and the address work as they do for any other.
 - **Each goes through the rules of chance.** Only the roll of the dice is replaced. A storm that somebody sends is a storm in the log, in the picture, and in the report.
-- **What a visitor sends is as strong as the rarest of its kind.** The old buttons sent an average storm and broke any machine, and an average blow is what a town is built for.
+- **What a visitor sends is as strong as few of its kind.** Chance alone brings such a storm, flare, or quake once in 34 to 73 times. The old buttons sent an average storm and broke any machine, and an average blow is what a town is built for.
 - **Nobody can change the shared colony.** It offers no commands, and a stored state with one in it can be neither written nor read.
 
 ## The commands

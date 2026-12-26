@@ -37,6 +37,22 @@ A visitor can change one thing on one day (`systems/interventions.ts`). All of i
 - **A day is spared:** no storm, flare, quake, impact, illness, blight, lost ship, or cut of the budget begins on it.
 - **Other luck:** from this day on, chance falls out differently.
 
+From `commandsAt` in `commands.ts`, a visitor can also send a blow. It goes through the rule for its kind, and only the roll of the dice is replaced:
+
+| Command | What it does | Where |
+|---|---|---|
+| A great storm | a strength of 2.4, for as long as the longest storms there last | where storms blow and take light or work |
+| A great flare | a strength of 8 | where at least 8 mSv reach people outside, or cables suffer |
+| A violent quake | a strength of 4 | on ground |
+| An illness | one that no medicine stops, as rarely comes to large towns | from 8 people |
+| A torn wall | all the air of one building is lost, and people inside may die | where thin or foul air is outside |
+| A stone from the sky | destroys one building | where small stones reach the ground more often than once in 100,000 years |
+| A broken machine | one machine stops until somebody repairs it | everywhere |
+| Two reactors | they only have to be set up | everywhere |
+| A lost ship | the next one never lands, and the one after it comes as planned | while ships come |
+
+1 is an ordinary storm, flare, or quake. The strengths are invented, so that something can come of them. Chance alone brings a storm so strong once in 50 storms, such a flare once in 34, and such a quake once in 73. [Decision 0037](decisions/0037-stepping-in.md) says why, and what the log tells.
+
 The page asks each question again under twenty other lucks. It speaks of help or harm where the pairs that differ would split so unevenly in fewer than 5 of 100 fair draws (a sign test). With twenty pairs, a small effect stays hidden, and the page then says that luck decides more.
 
 ## The planet

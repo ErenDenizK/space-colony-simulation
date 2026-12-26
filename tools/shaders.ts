@@ -11,6 +11,7 @@
 
 import { readdirSync, readFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
+import { availableParallelism } from 'node:os';
 import { chromium } from 'playwright';
 import type { Link } from './cost/programs.ts';
 
@@ -117,30 +118,40 @@ const chosen = links().filter(({ name }) =>
 if (chosen.length === 0) throw new Error(`No program is called ${words.join(' ')}.`);
 
 const start = performance.now();
-const browser = await chromium.launch({
-  args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
-});
-const page = await browser.newPage();
 const places = readLines();
+const waiting = [...chosen];
 let most = 0;
 let failed = 0;
 let busy = 0;
-for (const link of chosen) {
-  const { textures, faults, milliseconds } = await page.evaluate(compile, link);
-  most = Math.max(most, textures);
-  busy += milliseconds;
-  if (words.length > 0)
-    console.log(`${link.name}: ${textures} textures, ${Math.round(milliseconds)} ms`);
-  if (faults.length === 0 && textures <= MOST_TEXTURES) continue;
-  failed += 1;
-  console.log(`${link.name} fails.`);
-  if (textures > MOST_TEXTURES)
-    console.log(`    It reads ${textures} textures, and ${MOST_TEXTURES} is the most.`);
-  for (const { part, log } of faults)
-    console.log(explain(log, part === 'vertex' ? link.vertex : link.fragment, places));
+
+/** One browser that takes programs until none is left. */
+async function serve(): Promise<void> {
+  const browser = await chromium.launch({
+    args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
+  });
+  const page = await browser.newPage();
+  for (let link = waiting.shift(); link; link = waiting.shift()) {
+    const { textures, faults, milliseconds } = await page.evaluate(compile, link);
+    most = Math.max(most, textures);
+    busy += milliseconds;
+    if (words.length > 0)
+      console.log(`${link.name}: ${textures} textures, ${Math.round(milliseconds)} ms`);
+    if (faults.length === 0 && textures <= MOST_TEXTURES) continue;
+    failed += 1;
+    const lines = [`${link.name} fails.`];
+    if (textures > MOST_TEXTURES)
+      lines.push(`    It reads ${textures} textures, and ${MOST_TEXTURES} is the most.`);
+    for (const { part, log } of faults)
+      lines.push(explain(log, part === 'vertex' ? link.vertex : link.fragment, places));
+    console.log(lines.join('\n'));
+  }
+  await browser.close();
 }
-await browser.close();
+
+// A browser compiles one program after another, so each core gets a browser.
+const lanes = Math.min(4, availableParallelism(), chosen.length);
+await Promise.all(Array.from({ length: lanes }, serve));
 console.log(
-  `${chosen.length - failed} of ${chosen.length} programs compile and link, with ${most} textures at most, in ${Math.round((performance.now() - start) / 1000)} s (${Math.round(busy / 1000)} s of them in the browser).`,
+  `${chosen.length - failed} of ${chosen.length} programs compile and link, with ${most} textures at most, in ${Math.round((performance.now() - start) / 1000)} s (${Math.round(busy / 1000)} s for ${lanes} browsers together).`,
 );
 process.exit(failed > 0 ? 1 : 0);
