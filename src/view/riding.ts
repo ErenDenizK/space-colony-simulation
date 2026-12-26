@@ -50,13 +50,14 @@ export function planeOf(
   z: number,
   seconds: number,
   rows: number,
+  half = RAFT_HALF,
 ): Plane {
   const plane: Plane = { height: 0, slopeX: 0, slopeZ: 0 };
   for (const wave of swell) {
     const number = Math.hypot(wave.x, wave.z);
     const amplitude = wave.amplitude * through(number) ** rows;
     if (amplitude < 1e-5) continue;
-    const across = number * RAFT_HALF;
+    const across = number * half;
     const [sine, cosine] = [Math.sin(across), Math.cos(across)];
     const angle = wave.x * x + wave.z * z + phaseAt(wave, seconds);
     plane.height += ((amplitude * sine) / across) * Math.cos(angle);
@@ -81,6 +82,8 @@ export interface Rider {
   z: number;
   /** Rows of rafts that broke the waves before they came here. */
   rows: number;
+  /** For something smaller than a raft: half its length across the waves, in meters. */
+  half?: number;
   /** Day on which it goes down, or infinity, and the way to its free side. */
   until: number;
   free: readonly [x: number, z: number];
@@ -183,9 +186,9 @@ export function ride(
   sea: { state: Pick<SeaState, 'swell'>; seconds: number } | null,
 ): void {
   planes.fill(0);
-  for (const { cell, x, z, rows, until, free } of riders) {
+  for (const { cell, x, z, rows, half, until, free } of riders) {
     const plane = sea
-      ? planeOf(sea.state, x, z, sea.seconds, rows)
+      ? planeOf(sea.state, x, z, sea.seconds, rows, half)
       : { height: 0, slopeX: 0, slopeZ: 0 };
     const { depth, lean } = sunkAt(until, day);
     const slopeX = plane.slopeX - x / radius - free[0] * Math.tan(lean);
@@ -194,7 +197,9 @@ export function ride(
     const steps = placeOf(cell);
     const middle = placeOfCell(steps, front);
     const height = plane.height - depth + slopeX * (middle.x - x) + slopeZ * (middle.z - z);
-    planes.set([height, slopeX, slopeZ, 1 + USUAL_SHARE ** rows], indexOf(steps) * 4);
+    // Spray flies over what is no raft, so its place counts as open water.
+    const reached = (1 + USUAL_SHARE ** rows) * (half === undefined ? 1 : -1);
+    planes.set([height, slopeX, slopeZ, reached], indexOf(steps) * 4);
   }
 }
 

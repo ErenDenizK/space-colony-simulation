@@ -1,14 +1,16 @@
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { Vector3 } from 'three';
-import type { CameraShot } from './contract';
+import type { CameraShot, ObjectDefinition } from './contract';
+import { RAFT } from './kit/sea';
 import { loadDefinition, OBJECT_IDS } from './registry';
 import { findSettlement, SETTLEMENT_IDS } from './settlements';
 import { allShots, applyShot } from './stage/cameras';
-import { findSetting, SETTING_IDS } from './stage/settings';
+import { findSetting, type Setting, SETTING_IDS } from './stage/settings';
 import { type ObjectCost, Stage } from './stage/stage';
 
 /**
- * URL: ?object=<id>&setting=day|night|starless|ice|clouds&view=far|near|close&still=1&time=4&p.length=9
+ * URL: ?object=<id>&setting=day|night|starless|ice|clouds|sea|sea-night&view=far|near|close&still=1&time=4&p.length=9
+ * `sun=30` moves the star around, for example behind the eye.
  * or ?settlement=soil&view=wide for many objects together.
  * `still` draws one frame, hides the controls, and reports through `window.stageReport`.
  */
@@ -58,10 +60,22 @@ interface Scene {
   build: (stage: Stage) => Promise<void>;
 }
 
+/** Height of an object's origin above the water. */
+const heightAtSea = ({ atSea }: ObjectDefinition): number =>
+  atSea?.origin === 'deck' || atSea?.origin === 'edge' ? RAFT.deck : 0;
+
+/** The light of a setting, from another side if the page asks for `sun=<degrees from +z toward +x>`. */
+function settingOf(id: string): Setting {
+  const setting = findSetting(id);
+  const azimuthDegrees = Number(query.get('sun') ?? setting.sun.azimuthDegrees);
+  return { ...setting, sun: { ...setting.sun, azimuthDegrees } };
+}
+
 async function objectScene(id: string, settingId: string): Promise<Scene> {
   const definition = await loadDefinition(id);
   const isCloud = findSetting(settingId).land === 'cloud';
-  const y = isCloud ? 0 : (definition.floatsAtMeters ?? 0);
+  const isSea = findSetting(settingId).land === 'sea';
+  const y = isCloud ? 0 : isSea ? heightAtSea(definition) : (definition.floatsAtMeters ?? 0);
   const shots = Object.entries(allShots(definition)).map(([key, shot]) => [key, raise(shot, y)]);
   return {
     settingId,
@@ -71,6 +85,7 @@ async function objectScene(id: string, settingId: string): Promise<Scene> {
     firstShot: 'near',
     build: async (stage) => {
       if (isCloud && !definition.floatsAtMeters) stage.addPlainDeck(definition.radiusMeters);
+      if (isSea && definition.atSea) stage.addRaft(definition.atSea, readParameters());
       const seed = Number(query.get('seed') ?? 1);
       await stage.place(definition, readParameters(), { y, seed });
     },
@@ -113,7 +128,7 @@ async function start(): Promise<void> {
 
   const stage = new Stage({
     canvas,
-    setting: findSetting(scene.settingId),
+    setting: settingOf(scene.settingId),
     samples: 4,
     shadowMapSize: Number(query.get('shadow') ?? 4096),
   });

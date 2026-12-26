@@ -310,11 +310,21 @@ export class ColonyView {
    * Where the first thing of a kind stands. Without a kind, the house that the descent ends at.
    * With `like`, only houses count whose version has that in its name.
    */
-  placeOf(kind?: ObjectKind, nth = 0, like = ''): Placement | undefined {
+  placeOf(
+    kind?: ObjectKind,
+    nth = 0,
+    like = '',
+    on: { day?: number | undefined; variant?: number | undefined } = {},
+  ): Placement | undefined {
     const { lead } = this;
     if (kind)
       return lead?.plan.placements
         .filter((p) => p.kind === kind && (HOUSES[p.variant] ?? '').includes(like))
+        .filter((p) => on.variant === undefined || p.variant === on.variant)
+        .filter(
+          ({ from = 0, until = Infinity }) =>
+            on.day === undefined || (from <= on.day && on.day < until),
+        )
         .at(nth);
     return lead?.target ? lead.plan.placements[lead.target.placement] : undefined;
   }
@@ -365,7 +375,8 @@ export class ColonyView {
           p.kind === 'wind-turbine' ||
           p.kind === 'raft' ||
           p.kind === 'raft-link' ||
-          p.kind === 'raft-stand'
+          p.kind === 'raft-stand' ||
+          p.kind === 'raft-edge'
         )
           continue;
         const model = objectModel(p.kind, p.variant);
