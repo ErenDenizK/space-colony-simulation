@@ -17,7 +17,7 @@ export const PALETTE = {
   ICE: [0.25, 0.455, 0.545],
   /** Snow, and ice on a sea. */
   RIME: [0.6, 0.76, 0.82],
-  AIR_ICE: [0.9, 0.72, 0.54],
+  AIR_ICE: [0.9, 0.755, 0.6],
   /** Bare rock. */
   WINE: [0.138, 0.032, 0.048],
   LOOSE_ON_ROCK: [0.225, 0.183, 0.147],
@@ -27,9 +27,12 @@ export const PALETTE = {
 /** The color of droplets that are worth catching, next to gray. */
 export const DECK_TINT = [0.7, 1.02, 1.13] as const;
 
-/** How much stronger colors are by night, and how early bright ground is held back then. */
-export const NIGHT_CHROMA = 1.6;
-export const NIGHT_SHOULDER = 1.9;
+/**
+ * How much stronger colors are by night: the first number for gray, less by the second for pure colors. And
+ * how early bright ground is held back then.
+ */
+export const NIGHT_CHROMA = [2, 1.2] as const;
+export const NIGHT_SHOULDER = 1.3;
 
 const COLORS = Object.entries(PALETTE)
   .map(
@@ -89,9 +92,12 @@ vec3 shone(vec3 color, vec3 at, Lamp lamp, vec3 n, vec3 up, float open, float li
   float side = max(dot(n, lamp.moon), 0.0);
   // By night, a long exposure. It holds back what is brightest, as film does, and keeps its hue, or fields
   // of frost would turn the night into day and drown the lamps.
-  vec3 rich = max(mix(vec3(dot(color, vec3(0.2126, 0.7152, 0.0722))), color, ${NIGHT_CHROMA.toFixed(2)}), 0.0);
-  vec3 byNight = rich * vec3(0.99, 0.985, 1.02)
-    * (0.2 * sky + 1.15 * raised * side * side * mix(lit, 1.0, 0.3) * mix(0.4, 1.0, open));
+  float pure = 1.0 - min(color.r, min(color.g, color.b)) / max(max(color.r, max(color.g, color.b)), 1e-4);
+  float richer = ${NIGHT_CHROMA[0].toFixed(2)} - ${NIGHT_CHROMA[1].toFixed(2)} * pure;
+  vec3 rich = max(mix(vec3(dot(color, vec3(0.2126, 0.7152, 0.0722))), color, richer), 0.0);
+  // What the sky alone lights is a little blue, so that ivory ground is snow and not sand.
+  vec3 byNight = rich * (vec3(0.8, 0.97, 1.24) * 0.2 * sky
+    + vec3(1.0, 0.985, 0.98) * 1.15 * raised * side * side * mix(lit, 1.0, 0.3) * mix(0.4, 1.0, open));
   byNight /= 1.0 + ${NIGHT_SHOULDER.toFixed(2)} * dot(byNight, vec3(0.333));
   return mix(byNight, byDay, lamp.day);
 }
