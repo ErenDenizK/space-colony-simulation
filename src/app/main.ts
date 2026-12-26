@@ -1628,10 +1628,11 @@ for (const end of ['pointerup', 'pointercancel'] as const) {
 }
 
 /**
- * How fine the pictures are while things move. Whoever asks for a quality in the address gets whole
- * ones, however long they take, and `scale` there holds one size, to look at it.
+ * How fine the pictures are while things move. It works only for those who ask for `pace` in the
+ * address, because small pictures still leave rows of dots while the eye moves. `scale` there holds
+ * one size, to look at it.
  */
-const pace = options.has('quality') || options.has('scale') ? null : new Pace();
+const pace = options.has('pace') ? new Pace() : null;
 /** Whether the last step of the clock drew a picture in which something moved. */
 let hasMoved = false;
 /** Where the eye was when the pace began to learn what the card can do there. */
