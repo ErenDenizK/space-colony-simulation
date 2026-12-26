@@ -8,3 +8,8 @@ Pictures for judging how the worlds look. This branch is never merged.
   the night. `space.json` holds the jobs and `said.json` the numbers of the eye.
 
 Drawn from f6e5d82 on an Apple M1 Pro with the installed Chrome.
+
+## The interface on December 27
+
+`interface-1227/` holds real pictures of the interface at `b9f36a6`, 1280 x 800 with two pixels for one, taken with
+`node src/app/studio/shoot.ts <folder> <names> --ui <face> --real` on an Apple M1 Pro. The face is the first word of each name.
