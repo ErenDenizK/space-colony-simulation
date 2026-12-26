@@ -16,7 +16,8 @@ A test now films a century at play speed on three worlds. It compares every mome
 3. **When the years stop, what has begun stays as a building site.** The alternative was to take it down again.
 4. **Walls rise first. Then the roof, which lies on the floor between them, is lifted into its place.** Only corners move, and no pixel is thrown away, because that costs most on Apple chips. This stands in for the stages that the designs will bring.
 5. **The bench is empty while years pass.** Whoever sits there gets up and walks out of the picture, and somebody walks up once the years stand still.
-6. **After a jump, everything is there at once.** Somebody who drags the line of years to another day has asked for another picture.
+6. **People at home change in the dark.** When somebody comes, goes, or has grown into another figure, the lamp goes out for a moment first. While years pass, a room stays as it is for at least 3.5 seconds. Behind the window of one life on Mars, that had been 88 jumps of 400 to 565 pixels in a century.
+7. **After a jump, everything is there at once.** Somebody who drags the line of years to another day has asked for another picture.
 
 ## Reasons for the details
 
@@ -24,6 +25,7 @@ A test now films a century at play speed on three worlds. It compares every mome
 - **The speed of the years is averaged over a third of a second.** The story slows down at each of its moments, and a building that had begun must not sink back into the ground.
 - **The shelves stand for some seconds.** They really go up and down every few months. While years fly, they show the mean, and they ignore what only wavers.
 - **A ship that could not get away before the next one comes stays on its pad.** Otherwise it would bob up and down.
+- **The roof hangs like a curtain while the walls rise.** It is one closed surface, and only its corners can move, so it seems to close the openings from within. The stages of the designs will say for each triangle when it comes, and then it is gone.
 - **The eye used to jump as well.** It stands on a heap that grows, and its place was looked for in steps of a tenth of a meter.
 
 ## Consequences

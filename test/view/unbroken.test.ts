@@ -10,6 +10,8 @@ import { filmYears, worstOf } from './filmed.ts';
 
 /** The largest jump from one moment to the next that is left today, in pixels of 1,080 lines. */
 const LARGEST = 25;
+/** The same behind a window from four meters away, where somebody is as high as half the picture. */
+const IN_ROOM = 25;
 /** What may change more, and why. */
 const KNOWN: readonly string[] = [
   // The body that walks cannot sit down yet, so somebody sits in one picture and stands in the next.
@@ -31,7 +33,7 @@ describe('a life behind one window', () => {
     const jumps = filmYears(planet, state, eldest(state));
     const file = process.env['JUMPS'];
     if (file) appendFileSync(file, `window\n  ${worstOf(jumps, 4).join('\n  ')}\n`);
-    expect(worstOf(jumps, 1000)).toEqual([]);
+    expect(worstOf(jumps, IN_ROOM)).toEqual([]);
   });
 });
 

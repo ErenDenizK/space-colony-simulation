@@ -126,13 +126,13 @@ class NotingTown {
     return new Vector3();
   }
 
-  /** The people in the room behind the lit window of a house, by where they are. */
-  room(row: number | null): Map<string, Thing> {
+  /** The people behind the window of a house, by where they are, or null where it is dark. */
+  room(row: number | null): Map<string, Thing> | null {
     const things = new Map<string, Thing>();
-    if (row === null) return things;
+    if (row === null) return null;
     const light = this.lights[row * MAX_LAMPS]!;
     // In the dark, nobody sees who comes or goes.
-    if (light < DARK) return things;
+    if (light < DARK) return null;
     for (const p of this.placements) {
       if (p.host !== row) continue;
       const height = objectModel(p.kind, p.variant).height * p.scale;
@@ -332,6 +332,11 @@ export function filmYears(
       target: NOWHERE,
     };
     const things = follow === null ? town.things() : town.room(row);
+    if (!things) {
+      before = null;
+      if (day >= lastDayOf(state)) return jumps;
+      continue;
+    }
     const now = [things, lens(stand.eye, stand.target)] as const;
     // The eye takes its time to another house, and sees nothing of this one then.
     if (before && (follow === null || !isElsewhere))
