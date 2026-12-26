@@ -131,6 +131,11 @@ export class Surroundings {
   readonly sky: SkyGiant | null;
   /** Where the eye begins, so that the giant is in the first picture. Null without one. */
   readonly rise: Rise | null;
+  /**
+   * Whether it gets dark when something stands before the star. In a film of many days, one daily
+   * eclipse would be a flash of night.
+   */
+  hasEclipses = true;
   /** How far the eye is on its way out, from 0 to 1. */
   way = 0;
   private landings: readonly number[] = [];
@@ -281,7 +286,7 @@ export class Surroundings {
       const size = Math.tan(star.angularRadius) * system.star.distance;
       const cover = (body: Vector3, wide: number, starWide: number): void => {
         const away = body.length();
-        if (away >= system.star!.distance) return;
+        if (away >= system.star!.distance || !this.hasEclipses) return;
         const apart = Math.acos(clamp(body.dot(toStar) / away, -1, 1));
         starShare *= visibleShare(apart, starWide, Math.asin(clamp(wide / away, 0, 1)));
       };

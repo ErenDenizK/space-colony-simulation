@@ -797,7 +797,7 @@ export class Visit {
   /** Stops the years, or keeps them from beginning by themselves. */
   stopYears(): void {
     this.playing = false;
-    this.recap = null;
+    this.endRecap();
     this.awaited = false;
     if (this.opening.end()) this.heading = 'rest';
   }
@@ -1571,9 +1571,19 @@ export class Visit {
       shared?.clockIn(seconds) ?? this.clock,
       (clock) => starDirection(planet.parameters, facts, clock).y,
     );
+    // An eclipse of every morning would be a flash of night, unless the film ends in one.
+    const [covered, { giant }] = [eclipseClock(planet.parameters, facts), facts];
+    const isDark =
+      covered !== null && Math.abs(hourAt(1) - covered) < giant!.eclipseHours / giant!.dayHours / 2;
+    this.view.setEclipses(isDark);
     this.recap = { from: Math.max(0, to - days), to, seconds, passed: 0, hourAt };
     this.playing = true;
     this.moveTo(this.recap.from);
+  }
+
+  private endRecap(): void {
+    this.recap = null;
+    this.view.setEclipses(true);
   }
 
   private passRecap(now: number, elapsed: number): boolean {
@@ -1583,7 +1593,7 @@ export class Visit {
     const share = Math.min(1, recap.passed / recap.seconds);
     this.clock = recap.hourAt(share);
     if (share >= 1) {
-      this.recap = null;
+      this.endRecap();
       this.moveTo(this.lastDay);
     } else if (now - this.lastMoment > 90) {
       this.lastMoment = now;

@@ -301,6 +301,11 @@ export class ColonyView {
     this.stage.setStar(starDirection(this.place.planet.parameters, this.place.facts, clock), false);
   }
 
+  /** Whether it gets dark when a giant stands before the star. */
+  setEclipses(hasEclipses: boolean): void {
+    if (this.around) this.around.hasEclipses = hasEclipses;
+  }
+
   /** The town as one sees it from its lookout, or null without one. See `ShownColony.outlook`. */
   get outlook(): ReturnType<ShownColony['outlook']> {
     return this.colonies[0]?.outlook() ?? null;

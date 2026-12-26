@@ -118,6 +118,10 @@ describe('a giant in the sky', () => {
     };
     expect(at(middle).starShare).toBe(0);
     expect(at(middle).giant!.light).toBeLessThan(1e-6);
+    // The film of many days goes without, so that no night flashes up in it.
+    one.hasEclipses = false;
+    expect(at(middle).starShare).toBe(1);
+    one.hasEclipses = true;
     const full = at(middle + 0.5);
     expect(full.starShare).toBe(1);
     const place = (clock: number) =>

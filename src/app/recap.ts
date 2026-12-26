@@ -3,6 +3,7 @@
  *
  * Their own days and nights would only flicker. So one day of light passes over all of them, and it
  * ends with the light of now. Most of it is day, because in the dark nobody sees what has changed.
+ * Dawn and dusk take their time, for they are what is worth looking at in the light itself.
  */
 
 import { lerp, smoothstep } from '../core/math.ts';
@@ -11,6 +12,8 @@ import { lerp, smoothstep } from '../core/math.ts';
 const NIGHT = 0.2;
 /** Heights of the star, as sines, between which it becomes night. */
 const DUSK = { dark: -0.2, light: 0.02 };
+/** Heights between which dusk and dawn pass, and how much longer each moment of them stays. */
+const TWILIGHT = { night: -0.32, dark: -0.16, light: 0, day: 0.16, longer: 1.6 };
 const STEPS = 240;
 
 /**
@@ -27,8 +30,11 @@ export function lightOver(
   // How much of the film has passed when each step of the day begins.
   const passed = [0];
   for (let i = 0; i < STEPS; i += 1) {
-    const isDay = smoothstep(DUSK.dark, DUSK.light, sineAt(hourAt(i + 0.5)));
-    passed.push(passed[i]! + lerp(NIGHT, 1, isDay));
+    const sine = sineAt(hourAt(i + 0.5));
+    const isDay = smoothstep(DUSK.dark, DUSK.light, sine);
+    const { night, dark, light, day, longer } = TWILIGHT;
+    const isTwilight = smoothstep(night, dark, sine) * smoothstep(day, light, sine);
+    passed.push(passed[i]! + lerp(NIGHT, 1, isDay) + longer * isTwilight);
   }
   const whole = passed[STEPS]!;
   return (share) => {

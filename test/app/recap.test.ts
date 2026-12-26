@@ -24,10 +24,18 @@ describe('lightOver', () => {
     expect(whole).toBeCloseTo(1, 6);
   });
 
-  it('shows the day for most of the time', () => {
+  it('leaves it dark only for a short while', () => {
     const hourAt = lightOver(0.9, overEquator);
-    const lit = shares.filter((share) => overEquator(hourAt(share)) > 0).length;
-    expect(lit / shares.length).toBeGreaterThan(0.7);
+    const dark = shares.filter((share) => overEquator(hourAt(share)) < -0.2).length;
+    expect(dark / shares.length).toBeGreaterThan(0.05);
+    expect(dark / shares.length).toBeLessThan(0.18);
+  });
+
+  it('lets dawn and dusk last', () => {
+    const hourAt = lightOver(0.5, overEquator);
+    const twilight = shares.filter((share) => Math.abs(overEquator(hourAt(share)) + 0.05) < 0.15);
+    // Two tenths of a film of twenty seconds are two seconds for each of them.
+    expect(twilight.length / shares.length).toBeGreaterThan(0.18);
   });
 
   it('passes evenly where the star never moves', () => {
